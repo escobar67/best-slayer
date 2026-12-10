@@ -22,7 +22,8 @@ func test_simulation_never_reads_input_singleton() -> void:
 	# CA-08 : seul LocalInput lit `Input` côté héros
 	for path in ["res://src/gameplay/player/player.gd", "res://src/gameplay/player/hero_movement.gd",
 			"res://src/gameplay/player/hero_skill.gd", "res://src/gameplay/player/hero_ultimate.gd",
-			"res://src/gameplay/player/hero_sheet.gd"]:
+			"res://src/gameplay/player/hero_sheet.gd", "res://src/gameplay/player/hero_attack.gd",
+			"res://src/gameplay/player/hero_plunge.gd", "res://src/gameplay/player/hero_rush.gd"]:
 		var src := FileAccess.get_file_as_string(path)
 		var regex := RegEx.create_from_string("\\bInput\\.(?!mouse_mode)")
 		assert_object(regex.search(src)).override_failure_message("%s lit Input directement" % path).is_null()

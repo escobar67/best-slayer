@@ -171,3 +171,57 @@ func test_emprise_and_ultimate_relays_without_marks() -> void:
 	hero.call("_use_ultimate")
 	assert_float(float(hero.get("_ult_windup_left"))).is_equal(-1.0)
 	assert_float(float(hero.call("get_ultimate_ratio"))).is_equal(0.0)
+
+
+# --- Partie 3 (audit AAA 2026-12-09, constat 24) : attaque de base, attaque sautée, ruées et dash -------------------
+
+const HeroAttack := preload("res://src/gameplay/player/hero_attack.gd")
+const HeroPlunge := preload("res://src/gameplay/player/hero_plunge.gd")
+const HeroRush := preload("res://src/gameplay/player/hero_rush.gd")
+
+
+func test_hero_owns_one_module_per_part_three_piece() -> void:
+	var parts := {"_attack_part": HeroAttack, "_plunge_part": HeroPlunge, "_rush_part": HeroRush}
+	for member: String in parts:
+		var part: Object = _hero.get(member)
+		assert_object(part).is_not_null()
+		assert_object(part.get_script()).is_same(parts[member])
+		assert_bool(part is RefCounted).is_true()
+		assert_object(part.get("_h")).is_same(_hero)
+
+
+func test_attack_relays_read_and_write_the_hero_state() -> void:
+	var hero := _hero_with_stats()
+	var n: int = (hero.get("combo_damage") as Array).size()
+	# Finisher : dernier coup du combo, hors coup spécial
+	hero.set("_combo_step", n - 1)
+	assert_bool(bool(hero.call("_is_finisher"))).is_true()
+	hero.set("_special_kind", "dash")
+	assert_bool(bool(hero.call("_is_finisher"))).is_false()
+	# Coupe de retour : armée par la recharge de coupe, bonus de la fiche, puis désarmée à l'annulation
+	hero.set("_return_cut_ticks", 5)
+	hero.call("_consume_return_cut")
+	assert_bool(bool(hero.get("_return_cut"))).is_true()
+	assert_int(int(hero.get("_return_cut_ticks"))).is_equal(0)
+	assert_float(float(hero.call("_return_cut_bonus"))).is_greater(0.0)
+	hero.set("is_attacking", true)
+	hero.call("_cancel_attack")
+	assert_bool(bool(hero.get("is_attacking"))).is_false()
+	assert_bool(bool(hero.get("_return_cut"))).is_false()
+	assert_str(str(hero.get("_special_kind"))).is_empty()
+	# Curseur de visée : lecture seule, premier coup du combo hors combo en cours
+	var preview: Dictionary = hero.call("aim_preview")
+	assert_int(int(preview.get("step"))).is_equal(0)
+	assert_float(float(preview.get("reach"))).is_equal(float(hero.call("melee_reach")))
+
+
+func test_lunge_relay_starts_a_rush_on_the_hero() -> void:
+	var hero := _hero_with_stats()
+	hero.set("body", auto_free(Node3D.new()))   # `@onready var body` : pas de scène ici
+	var cfg := {"damage": 1.0, "knockback": 0.0, "strike_ticks": 7, "tag": "dash_attack"}
+	hero.call("start_lunge", Vector3.LEFT, cfg, "charge")
+	assert_bool(bool(hero.get("is_attacking"))).is_true()
+	assert_str(str(hero.get("_special_kind"))).is_equal("charge")
+	assert_int(int(hero.get("_strike_ticks_left"))).is_equal(7)
+	assert_that(hero.get("_attack_dir")).is_equal(Vector3.LEFT)
+	assert_int(int(hero.get("_combo_step"))).is_equal(-1)

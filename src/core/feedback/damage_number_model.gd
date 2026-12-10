@@ -49,6 +49,22 @@ func add(target_id: int, now_s: float, amount: float, crit := false) -> Dictiona
 	return {"merge": false, "total": amount, "hits": 1, "crit": crit}
 
 
+## Plafond du nombre de chiffres visibles (audit AAA 2026-12-09, constat 11 : « 36 12 36 48 30 » au centre de l'écran).
+## `live` = montants des chiffres encore à l'écran, `amount` = le nouveau, `max_count` = plafond (0 : sans plafond).
+## Renvoie -1 s'il reste de la place ; l'index du plus petit chiffre de `live` s'il doit céder sa place au nouveau,
+## plus gros ; -2 si le nouveau ne dépasse aucun chiffre affiché : il n'apparaît pas (à égalité, l'ancien reste).
+##   cap_slot([10.0, 30.0], 50.0, 2)  # -> 0 (le 10 cède sa place)
+##   cap_slot([10.0, 30.0], 5.0, 2)   # -> -2
+static func cap_slot(live: Array, amount: float, max_count: int) -> int:
+	if max_count <= 0 or live.size() < max_count:
+		return -1
+	var smallest := 0
+	for i in live.size():
+		if float(live[i]) < float(live[smallest]):
+			smallest = i
+	return smallest if amount > float(live[smallest]) else -2
+
+
 ## Oublie les chiffres fermés (appel périodique, évite la croissance du dictionnaire).
 func prune(now_s: float) -> void:
 	for id in _open.keys():
