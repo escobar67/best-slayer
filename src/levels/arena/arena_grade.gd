@@ -155,9 +155,10 @@ static func apply_ambiance(env: Environment, a: Dictionary) -> void:
 ## (`saturation_at` → `set_decor_saturation`, la Cour) ; effets, ennemis, héros gardent alors leur saturation.
 ## `with_ambiance` faux : l'ambiance commune (`apply_ambiance`) n'est pas posée (rendu « Classique » de comparaison).
 static func apply(env: Environment, id: String, cap_environment := true, with_ambiance := true) -> void:
-	# Les télégraphes au sol suivent le même moment de la journée (audit du 2026-12-04, point 26)
-	TelegraphDecal.set_light_profile(id)
 	var p := profile(id)
+	# Les télégraphes au sol suivent le même moment de la journée (audit du 2026-12-04, point 26) ; un profil d'arène
+	# (« radome ») peut nommer celui de ses télégraphes (`telegraph_profile`, ex. « day ») : mêmes télégraphes, courbe à lui
+	TelegraphDecal.set_light_profile(str(p.get("telegraph_profile", id)))
 	if env == null or p.is_empty():
 		return
 	if with_ambiance:
