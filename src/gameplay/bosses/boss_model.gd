@@ -15,6 +15,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const BossArrival := preload("res://src/vfx/boss_arrival.gd")
 const ChaineVivante := preload("res://src/gameplay/bosses/chaine_vivante.gd")
 const GrappinChaine := preload("res://src/gameplay/bosses/grappin_chaine.gd")
+const BossShatter := preload("res://src/vfx/boss_shatter.gd")
 
 ## États de boss_base.gd (State).
 enum { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED, REPOSITION }
@@ -329,10 +330,23 @@ func _make_corpse(xf: Transform3D) -> void:
 	global_transform = xf
 	_play("death", 1.0, true)
 	var length := player.get_animation("death").length if player.has_animation("death") else 0.5
+	var depth := CORPSE_SINK_DEPTH * float(cfg.get("scale", 2.0))
 	var tween := create_tween()
-	tween.tween_interval(length + CORPSE_LINGER)
-	tween.tween_property(self, "position:y", position.y - CORPSE_SINK_DEPTH * float(cfg.get("scale", 2.0)),
-			CORPSE_SINK_TIME).set_ease(Tween.EASE_IN)
+	# Mort en éclats (model.shatter, Astrarique 2026-12-10) : le spasme du clip, puis l'éclatement au temps `at_s`
+	var shatter_cfg: Dictionary = cfg.get("shatter", {})
+	var shatter: Node = BossShatter.install(self, shatter_cfg) \
+			if not shatter_cfg.is_empty() and bool(shatter_cfg.get("enabled", true)) else null
+	if shatter != null:
+		shatter.set("ground_y", xf.origin.y)
+		tween.tween_interval(float(shatter.get("cfg")["at_s"]))
+		tween.tween_callback(func() -> void:
+			player.pause()   # pose figée au sommet du spasme : les morceaux partent de là
+			shatter.call("burst"))
+		tween.tween_interval(float(shatter.get("cfg")["linger_s"]))
+		tween.tween_callback(shatter.call.bind("sink", depth, CORPSE_SINK_TIME))
+	else:
+		tween.tween_interval(length + CORPSE_LINGER)
+	tween.tween_property(self, "position:y", position.y - depth, CORPSE_SINK_TIME).set_ease(Tween.EASE_IN)
 	tween.tween_callback(queue_free)
 
 
