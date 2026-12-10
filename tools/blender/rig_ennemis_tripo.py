@@ -1,0 +1,551 @@
+"""Rig des modèles Tripo des ennemis de base (Pétard, Tank au bouclier, Faucheur), 2026-12-09.
+
+Usage :  python3 tools/blender/rig_ennemis_tripo.py <petard|tank|faucheur> --src <GLB Tripo brut> [--out <glb>] [--blend]
+         (module `bpy` de Blender 5.3 ; bruts : /mnt/project-files/ennemis-squelettes/bruts/)
+Sortie : assets/models/enemies/enm_<id>_tripo_rig.glb (PAS branché sur le jeu : enemy_shapes.gd > RIGGED_MODELS
+         pointe toujours sur enm_<id>_rig.glb ; le branchement est une tâche à part, après validation au PC).
+
+Choix de Juan David (2026-12-09, option « mixte ») :
+  * Pétard et Tank : squelette simple aux MÊMES noms et à la même hiérarchie que build_enemies.py ; leurs 6 clips
+    (idle, move, attack_windup, attack, hit, death, + shield_up du Tank) sont repris tels quels depuis build_enemies.py.
+    Pièces dures : chaque île de maillage (ou région, pour le gros bloc du Tank) suit UN os à 100 %.
+  * Faucheur : on garde le squelette humanoïde Mixamo posé par Tripo (65 os), on corrige les poids (faux et épaulettes
+    collées au cou, haillons aux épaules, pagne aux cuisses), on ajoute l'os « faux » (sous RightShoulder) et on
+    reporte les 6 clips du Faucheur de build_enemies.py sur l'humanoïde (rotations converties en espace monde).
+
+Corrections communes : soudure des sommets dupliqués, taille des anciens modèles (pieds au sol, avant vers -Y),
+réduction des triangles (budget ennemi), textures 4K -> 2K WEBP (le JPEG sRGB de Blender porte un profil ICC que Godot 4.7.2 refuse de lire).
+"""
+import math
+import os
+import sys
+
+import bpy  # avant bmesh
+import bmesh
+from mathutils import Matrix, Quaternion, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, HERE)
+import build_enemies as BE  # noqa: E402  (make_rig, add_clips, clips d'origine)
+
+OUT_DIR = os.path.join(ROOT, "assets", "models", "enemies")
+TEX = 2048
+
+# Hauteur des anciens modèles (enm_<id>_rig.glb) ; triangles = budget d'un ennemi riggé (ADR-0012, enemy_animator_test).
+CONFIG = {
+    "petard": {"height": 1.088, "tris": 6000},
+    "tank": {"height": 2.13, "tris": 6000},
+    "faucheur": {"height": 2.0, "tris": 6000},
+}
+
+
+# --- Outils communs ---------------------------------------------------------------------------------------------------
+def arg(name, default=None):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
+
+
+def old_clips(enemy_id):
+    """Les clips d'origine de build_enemies.py (le modèle procédural est construit puis jeté)."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    _B, _rig, clips = BE.BUILDERS[enemy_id]()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.scene.render.fps = BE.FPS
+    return clips
+
+
+def import_tripo(src):
+    bpy.ops.import_scene.gltf(filepath=src)
+    for ob in list(bpy.data.objects):
+        if ob.name.startswith("Icosphere"):   # objet parasite du bpy pip
+            bpy.data.objects.remove(ob)
+    mesh = [o for o in bpy.data.objects if o.type == "MESH"][0]
+    arm = next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
+    return mesh, arm
+
+
+def weld(mesh):
+    bm = bmesh.new()
+    bm.from_mesh(mesh.data)
+    n = len(bm.verts)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.to_mesh(mesh.data)
+    bm.free()
+    print("SOUDURE", n, "->", len(mesh.data.vertices))
+
+
+def tris(mesh):
+    return sum(len(p.vertices) - 2 for p in mesh.data.polygons)
+
+
+def decimate(mesh, target):
+    t0 = tris(mesh)
+    if t0 <= target:
+        return
+    mod = mesh.modifiers.new("Decimate", "DECIMATE")
+    mod.ratio = target / t0
+    mod.use_collapse_triangulate = True
+    bpy.context.view_layer.objects.active = mesh
+    bpy.ops.object.modifier_move_to_index(modifier="Decimate", index=0)
+    bpy.ops.object.modifier_apply(modifier="Decimate")
+    print("TRIANGLES", t0, "->", tris(mesh))
+
+
+def shrink_textures(mesh, enemy_id):
+    """Textures 4K -> 2K, renommées <id>_tripo_<base|normal|rm> (noms ASCII stables pour l'import Godot)."""
+    for mat in mesh.data.materials:
+        if mat:
+            mat.name = "%s_tripo" % enemy_id
+    for mat in mesh.data.materials:
+        if not mat or not mat.node_tree:
+            continue
+        for node in mat.node_tree.nodes:
+            if node.type == "TEX_IMAGE" and node.image:
+                low = node.image.name.lower()
+                kind = "normal" if "normal" in low else "rm" if ("_rm" in low or "rough" in low) else "base"
+                node.image.name = "%s_tripo_%s" % (enemy_id, kind)
+            if node.type == "TEX_IMAGE" and node.image and max(node.image.size) > TEX:
+                old = tuple(node.image.size)
+                node.image.scale(TEX, TEX)
+                node.image.pack()
+                print("TEXTURE", node.image.name, old, "->", TEX)
+        # Tripo pose des extensions que Godot ignore (volume, spéculaire) : sans effet, on ne touche à rien d'autre
+
+
+def bbox(mesh):
+    pts = [mesh.matrix_world @ v.co for v in mesh.data.vertices]
+    mn = Vector([min(p[i] for p in pts) for i in range(3)])
+    mx = Vector([max(p[i] for p in pts) for i in range(3)])
+    return mn, mx
+
+
+def normalize_static(mesh, height):
+    """Maillage sans os : transformations appliquées, pieds à z = 0, centré en x/y, hauteur voulue."""
+    bpy.ops.object.select_all(action="DESELECT")
+    mesh.parent = None
+    mesh.select_set(True)
+    bpy.context.view_layer.objects.active = mesh
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    mn, mx = bbox(mesh)
+    s = height / (mx.z - mn.z)
+    off = Vector(((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, mn.z))
+    mesh.data.transform(Matrix.Diagonal((s, s, s, 1)) @ Matrix.Translation(-off))
+    for ob in list(bpy.data.objects):
+        if ob.type == "EMPTY":
+            bpy.data.objects.remove(ob)
+    return s
+
+
+def islands(mesh):
+    """Listes d'indices de sommets connexes."""
+    me = mesh.data
+    adj = [[] for _ in me.vertices]
+    for e in me.edges:
+        a, b = e.vertices
+        adj[a].append(b)
+        adj[b].append(a)
+    seen = [False] * len(me.vertices)
+    out = []
+    for i in range(len(me.vertices)):
+        if seen[i]:
+            continue
+        seen[i] = True
+        stack, isl = [i], []
+        while stack:
+            v = stack.pop()
+            isl.append(v)
+            for w in adj[v]:
+                if not seen[w]:
+                    seen[w] = True
+                    stack.append(w)
+        out.append(isl)
+    return out
+
+
+def assign_rigid(mesh, rig, owner_of_vertex):
+    """Chaque sommet suit un seul os (pièces dures, comme build_enemies.py)."""
+    groups = {}
+    for b in rig.data.bones:
+        groups[b.name] = mesh.vertex_groups.new(name=b.name)
+    by_bone = {}
+    for i, bone in enumerate(owner_of_vertex):
+        by_bone.setdefault(bone, []).append(i)
+    for bone, idx in by_bone.items():
+        groups[bone].add(idx, 1.0, "REPLACE")
+    print("POIDS", {k: len(v) for k, v in sorted(by_bone.items())})
+    mesh.parent = rig
+    mod = mesh.modifiers.new("Armature", "ARMATURE")
+    mod.object = rig
+
+
+def export(mesh, rig, out_path):
+    bpy.ops.object.select_all(action="DESELECT")
+    mesh.select_set(True)
+    rig.select_set(True)
+    mn, mx = bbox(mesh)
+    print("STATS tris=%d taille x=%.3f y=%.3f z=%.3f (z min %.3f) os=%d" % (
+        tris(mesh), mx.x - mn.x, mx.y - mn.y, mx.z - mn.z, mn.z, len(rig.data.bones)))
+    bpy.ops.export_scene.gltf(
+        filepath=out_path, export_format="GLB", use_selection=True, export_image_format="WEBP",
+        export_image_quality=90, export_animations=True, export_animation_mode="NLA_TRACKS",
+        export_force_sampling=True, export_optimize_animation_size=True, export_skins=True, export_yup=True,
+        export_tangents=False, export_apply=False, export_materials="EXPORT",
+    )
+    if "--blend" in sys.argv:
+        bpy.ops.wm.save_as_mainfile(filepath=out_path.replace(".glb", ".blend"))
+    print("ECRIT", out_path)
+
+
+# --- Pétard -----------------------------------------------------------------------------------------------------------
+def rig_petard(src):
+    clips = old_clips("petard")
+    mesh, _ = import_tripo(src)
+    weld(mesh)
+    s = normalize_static(mesh, CONFIG["petard"]["height"]) / 1.0
+    # repères mesurés sur le brut (1 m de haut), remis à l'échelle
+    k = CONFIG["petard"]["height"] / 0.999
+    rig = BE.make_rig([
+        ("root", (0, 0, 0), None), ("body", (0, 0, 0.30 * k), "root"), ("fuse", (0, 0.02 * k, 0.86 * k), "body"),
+        ("arm_L", (0.25 * k, 0, 0.49 * k), "body"), ("arm_R", (-0.25 * k, 0, 0.49 * k), "body"),
+        ("leg_L", (0.11 * k, 0, 0.29 * k), "root"), ("leg_R", (-0.11 * k, 0, 0.29 * k), "root"),
+    ])
+    me = mesh.data
+    owner = ["body"] * len(me.vertices)
+    for isl in islands(mesh):
+        pts = [me.vertices[i].co for i in isl]
+        c = sum(pts, Vector()) / len(pts)
+        zmax = max(p.z for p in pts) / k
+        cx, cz = c.x / k, c.z / k
+        if cz > 0.865:
+            bone = "fuse"                                   # tresse de la mèche (le culot de cuivre reste au corps)
+        elif zmax < 0.31 and abs(cx) > 0.03:
+            bone = "leg_L" if cx > 0 else "leg_R"           # bottes, tibias, genoux
+        elif abs(cx) > 0.22 and 0.38 < cz < 0.62:
+            bone = "arm_L" if cx > 0 else "arm_R"           # rotules d'épaule, tiges, clés
+        else:
+            continue
+        for i in isl:
+            owner[i] = bone
+    decimate_after = CONFIG["petard"]["tris"]
+    assign_rigid(mesh, rig, owner)
+    decimate(mesh, decimate_after)
+    shrink_textures(mesh, "petard")
+    BE.add_clips(rig, clips)
+    return mesh, rig
+
+
+# --- Tank au bouclier -------------------------------------------------------------------------------------------------
+TANK_SHOULDER_R = Vector((-0.165, -0.03, 0.68))   # pivot de l'épaule droite (brut, 0,91 m)
+TANK_ARM_DROP = -68.0                              # bras droit tendu -> pendant (rotation autour de l'axe avant)
+
+
+def rig_tank(src):
+    clips = old_clips("tank")
+    mesh, _ = import_tripo(src)
+    weld(mesh)
+    me = mesh.data
+    # 1) classement sur le brut (repères mesurés en 0..0,912 m)
+    isls = islands(mesh)
+    owner = [None] * len(me.vertices)
+    shield = max((isl for isl in isls), key=lambda isl: (min(me.vertices[i].co.x for i in isl) > 0.25 and
+                                                         max(me.vertices[i].co.z for i in isl) > 0.85, len(isl)))
+    for i in shield:
+        owner[i] = "shield"
+    for isl in isls:
+        if isl is shield:
+            continue
+        pts = [me.vertices[i].co for i in isl]
+        c = sum(pts, Vector()) / len(pts)
+        if len(isl) < 5000:                                  # petites pièces : un os pour toute l'île
+            bone = tank_region(c)
+            if c.x > 0.29 and c.z < 0.52:
+                bone = "shield"                              # rivets et cornières du bas du bouclier
+            for i in isl:
+                owner[i] = bone
+        else:                                                # gros bloc (corps, jambes, bras droit) : par sommet
+            for i in isl:
+                owner[i] = tank_region(me.vertices[i].co)
+    # 2) bras droit baissé dans la pose de repos
+    rot = Matrix.Translation(TANK_SHOULDER_R) @ Matrix.Rotation(math.radians(TANK_ARM_DROP), 4, "Y") \
+        @ Matrix.Translation(-TANK_SHOULDER_R)
+    for i, v in enumerate(me.vertices):
+        if owner[i] in ("arm_R", "forearm_R"):
+            v.co = rot @ v.co
+    elbow = rot @ Vector((-0.33, -0.08, 0.68))
+    # 3) taille et squelette
+    k = CONFIG["tank"]["height"] / 0.912
+    normalize_static(mesh, CONFIG["tank"]["height"])
+    sh = TANK_SHOULDER_R
+    rig = BE.make_rig([
+        ("root", (0, 0, 0), None), ("hips", (0, 0, 0.44 * k), "root"), ("torso", (0, 0, 0.53 * k), "hips"),
+        ("head", (0, -0.04 * k, 0.74 * k), "torso"), ("arm_R", (sh.x * k, sh.y * k, sh.z * k), "torso"),
+        ("forearm_R", (elbow.x * k, elbow.y * k, elbow.z * k), "arm_R"), ("arm_L", (0.17 * k, 0, 0.70 * k), "torso"),
+        ("shield", (0.33 * k, -0.02 * k, 0.48 * k), "torso"),
+        ("thigh_L", (0.09 * k, 0, 0.40 * k), "hips"), ("shin_L", (0.10 * k, -0.02 * k, 0.22 * k), "thigh_L"),
+        ("thigh_R", (-0.09 * k, 0, 0.40 * k), "hips"), ("shin_R", (-0.10 * k, -0.02 * k, 0.22 * k), "thigh_R"),
+        ("rag", (0, -0.09 * k, 0.53 * k), "hips"),
+    ])
+    assign_rigid(mesh, rig, owner)
+    decimate(mesh, CONFIG["tank"]["tris"])
+    shrink_textures(mesh, "tank")
+    BE.add_clips(rig, clips)
+    return mesh, rig
+
+
+def tank_region(p):
+    """Os d'un point du brut (x : gauche du perso = +x ; avant = -y ; 0,912 m de haut)."""
+    x, y, z = p.x, p.y, p.z
+    if x < -0.33 and z > 0.5:
+        return "forearm_R"
+    if x < -0.12 and z > 0.55:
+        return "arm_R"                     # épaulière et haut du bras droit
+    if x > 0.24 and z > 0.36:
+        return "shield" if z < 0.52 else "arm_L"     # avant-bras qui tient le bouclier / épaulière gauche
+    if x > 0.12 and z > 0.60:
+        return "arm_L"
+    if z > 0.74 and abs(x) < 0.12:
+        return "head"
+    if y < -0.055 and abs(x) < 0.13 and 0.15 < z < 0.55:
+        return "rag"                       # pagne rouge de devant
+    if z > 0.53:
+        return "torso"
+    if z > 0.40 or abs(x) < 0.03:
+        return "hips"
+    side = "L" if x > 0 else "R"
+    return ("thigh_" if z > 0.22 else "shin_") + side
+
+
+# --- Faucheur (humanoïde Tripo/Mixamo) --------------------------------------------------------------------------------
+MX = "mixamorig:"
+FAUCHEUR_AXIS_X = 0.055          # le brut est décalé : axe du corps à x = 0,055 (0,919 m de haut)
+# Os du Faucheur procédural -> os de l'humanoïde. `chest` est réparti sur les 3 vertèbres.
+FAUCHEUR_MAP = {"hips": ["Hips"], "head": ["Head"], "arm_R": ["RightArm"], "forearm_R": ["RightForeArm"],
+                "arm_L": ["LeftArm"], "forearm_L": ["LeftForeArm"], "thigh_L": ["LeftUpLeg"], "shin_L": ["LeftLeg"],
+                "thigh_R": ["RightUpLeg"], "shin_R": ["RightLeg"]}
+FAUCHEUR_OLD_PARENT = {"hips": None, "chest": "hips", "head": "chest", "cape": "chest", "arm_R": "chest",
+                       "forearm_R": "arm_R", "arm_L": "chest", "forearm_L": "arm_L", "thigh_L": "hips",
+                       "shin_L": "thigh_L", "thigh_R": "hips", "shin_R": "thigh_R", "rag_F": "hips", "rag_B": "hips"}
+FAUCHEUR_ARM_DROP = 72.0         # bras en T (repos Tripo) -> bras pendants (repos du Faucheur procédural)
+FAUCHEUR_KEYED = ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "LeftShoulder", "RightShoulder", "LeftArm",
+                  "RightArm", "LeftForeArm", "RightForeArm", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "faux"]
+
+
+def rig_faucheur(src):
+    clips = old_clips("faucheur")
+    mesh, arm = import_tripo(src)
+    # 1) transformations des parents (RootNode, node_0...) appliquées : monde = données
+    bpy.ops.object.select_all(action="DESELECT")
+    for ob in (mesh, arm):
+        ob.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    for ob in list(bpy.data.objects):
+        if ob.type == "EMPTY":
+            bpy.data.objects.remove(ob)
+    weld(mesh)
+    fix_faucheur_weights(mesh, arm)
+    # 2) taille : pieds au sol, axe du corps en x = 0
+    mn, mx = bbox(mesh)
+    s = CONFIG["faucheur"]["height"] / (mx.z - mn.z)
+    tm = Matrix.Diagonal((s, s, s, 1)) @ Matrix.Translation(Vector((-FAUCHEUR_AXIS_X, 0, -mn.z)))
+    mesh.data.transform(tm)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for eb in arm.data.edit_bones:
+        eb.transform(tm, scale=True, roll=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    mesh.parent = arm
+    mesh.matrix_parent_inverse = Matrix()
+    decimate(mesh, CONFIG["faucheur"]["tris"])
+    shrink_textures(mesh, "faucheur")
+    add_humanoid_clips(arm, clips, hips_scale=arm.data.bones[MX + "Hips"].head_local.z / 0.95)
+    return mesh, arm
+
+
+def fix_faucheur_weights(mesh, arm):
+    """Faux et épaulettes collées au cou, haillons aux épaules : reportés sur les bons os (repères du brut)."""
+    me = mesh.data
+    vg = {g.name: g for g in mesh.vertex_groups}
+    idx = {g.index: g.name for g in mesh.vertex_groups}
+    ax = FAUCHEUR_AXIS_X
+    is_cloth = cloth_test(mesh)
+    faux_pts = []
+    moves = {}
+    for v in me.vertices:
+        if not v.groups:
+            continue
+        dom = idx[max(v.groups, key=lambda g: g.weight).group]
+        x, y, z = v.co
+        target = None
+        if dom == MX + "Neck":
+            if x < -0.10 and is_cloth(v.index):
+                target = MX + "Spine2"                            # haillon rouge accroché près de la faux
+            elif x < -0.10 and (z > 0.66 or x < -0.25):
+                target = "faux"                                   # les deux faux et leurs bras mécaniques
+            elif x < -0.10:
+                target = MX + "Spine2"                            # haut des haillons de droite
+            elif x - ax > 0.05:
+                target = MX + ("LeftShoulder" if z > 0.68 else "Spine2")    # épaulette / haillon gauche
+            elif x - ax < -0.05:
+                target = MX + ("RightShoulder" if z > 0.68 else "Spine2")
+            elif z < 0.70:
+                target = MX + "Spine2"
+        elif dom in (MX + "RightShoulder", MX + "LeftShoulder") and z < 0.66:
+            target = MX + "Spine2"                                # haillons pendus aux épaules
+        elif dom in (MX + "LeftUpLeg", MX + "RightUpLeg") and abs(x - ax) < 0.05 and 0.2 < z < 0.52:
+            target = "pagne"                                      # pan central du pagne : bassin surtout
+        if target:
+            moves[v.index] = (target, dom)
+            if target == "faux":
+                faux_pts.append(v.co.copy())
+    # os de la faux : à l'attache, sous l'épaule droite
+    near = sorted(faux_pts, key=lambda p: -p.x)[: max(20, len(faux_pts) // 50)]
+    mount = sum(near, Vector()) / len(near)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones.new("faux")
+    eb.head = mount
+    eb.tail = mount + Vector((0, 0, 0.06))
+    eb.parent = arm.data.edit_bones[MX + "RightShoulder"]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    vg["faux"] = mesh.vertex_groups.new(name="faux")
+    counts = {}
+    for i, (target, dom) in moves.items():
+        for g in list(me.vertices[i].groups):
+            mesh.vertex_groups[g.group].remove([i])
+        if target == "pagne":
+            vg[MX + "Hips"].add([i], 0.75, "REPLACE")
+            vg[dom].add([i], 0.25, "REPLACE")
+        else:
+            vg[target].add([i], 1.0, "REPLACE")
+        counts[target] = counts.get(target, 0) + 1
+    print("POIDS corrigés", counts, "attache faux", tuple(round(c, 3) for c in mount))
+
+
+def cloth_test(mesh):
+    """Sommet -> True s'il est peint en tissu rouge (couleur de base lue sous ses UV)."""
+    import numpy as np
+    me = mesh.data
+    img = next(n.image for n in mesh.data.materials[0].node_tree.nodes
+               if n.type == "TEX_IMAGE" and n.image and "base" in n.image.name.lower())
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    uv = me.uv_layers.active.data
+    red = set()
+    for loop in me.loops:
+        u, v = uv[loop.index].uv
+        r, g, b, _a = px[min(h - 1, max(0, int((v % 1.0) * h))), min(w - 1, max(0, int((u % 1.0) * w)))]
+        if r > 0.08 and r > 1.8 * g and r > 1.4 * b:
+            red.add(loop.vertex_index)
+    print("TISSU rouge", len(red), "sommets")
+    return lambda i: i in red
+
+
+def _old_world(q_local):
+    """Rotation locale d'un os vertical de build_enemies.py (X monde, Y haut, Z avant) -> rotation monde."""
+    r = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))   # colonnes : X, Z monde, -Y monde
+    return (r @ q_local.to_matrix() @ r.inverted()).to_quaternion()
+
+
+def add_humanoid_clips(arm, clips, hips_scale):
+    """Reporte les clips du Faucheur procédural sur l'humanoïde : même rotation monde pour chaque membre."""
+    bones = arm.data.bones
+    rest = {b.name: b.matrix_local.to_3x3().normalized().to_quaternion() for b in bones}
+    drop = {"LeftArm": Quaternion((0, 1, 0), math.radians(FAUCHEUR_ARM_DROP)),
+            "RightArm": Quaternion((0, 1, 0), math.radians(-FAUCHEUR_ARM_DROP))}
+    drop["LeftForeArm"], drop["RightForeArm"] = drop["LeftArm"], drop["RightArm"]
+    order = [b.name for b in bones]   # parents avant enfants
+    bpy.context.view_layer.objects.active = arm
+    arm.animation_data_create()
+    bpy.ops.object.mode_set(mode="POSE")
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+
+    def solve(pose):
+        # rotation monde cumulée de chaque os procédural
+        W = {}
+        for o in FAUCHEUR_OLD_PARENT:
+            p = FAUCHEUR_OLD_PARENT[o]
+            w = _old_world(BE.local_quat(*pose.get(o, (0, 0, 0))))
+            W[o] = (W[p] @ w) if p else w
+        target = {}
+        for o, news in FAUCHEUR_MAP.items():
+            for n in news:
+                target[MX + n] = W[o] @ drop.get(n, Quaternion()) @ rest[MX + n]
+        wc = _old_world(BE.local_quat(*pose.get("chest", (0, 0, 0))))
+        for k, n in enumerate(("Spine", "Spine1", "Spine2")):
+            target[MX + n] = W["hips"] @ Quaternion().slerp(wc, (k + 1) / 3) @ rest[MX + n]
+        target["faux"] = W["arm_R"] @ rest["faux"]
+        posed, basis = {}, {}
+        for name in order:
+            b = bones[name]
+            p = b.parent.name if b.parent else None
+            if name in target:
+                posed[name] = target[name]
+            elif p:
+                posed[name] = posed[p] @ rest[p].inverted() @ rest[name]
+            else:
+                posed[name] = rest[name]
+            if p:
+                basis[name] = rest[name].inverted() @ rest[p] @ posed[p].inverted() @ posed[name]
+            else:
+                basis[name] = rest[name].inverted() @ posed[name]
+        d = pose.get("hips@loc", (0, 0, 0))
+        loc = rest[MX + "Hips"].inverted() @ (Vector((d[0], -d[1], d[2])) * hips_scale)
+        return basis, loc
+
+    for clip, (duration, keys) in clips.items():
+        action = bpy.data.actions.new(clip)
+        action.use_fake_user = True
+        arm.animation_data.action = action
+        frames = max(2, round(duration * BE.FPS))
+        prev = {}
+        for t, pose in keys:
+            frame = 1 + round(t * frames)
+            basis, loc = solve(pose)
+            for n in FAUCHEUR_KEYED:
+                name = n if n == "faux" else MX + n
+                q = basis[name].normalized()
+                if name in prev and prev[name].dot(q) < 0:
+                    q.negate()
+                prev[name] = q.copy()
+                pb = arm.pose.bones[name]
+                pb.rotation_quaternion = q
+                pb.keyframe_insert("rotation_quaternion", frame=frame)
+            hp = arm.pose.bones[MX + "Hips"]
+            hp.location = loc
+            hp.keyframe_insert("location", frame=frame)
+        for layer in action.layers:
+            for strip in layer.strips:
+                for bag in strip.channelbags:
+                    for curve in bag.fcurves:
+                        for point in curve.keyframe_points:
+                            point.interpolation = "BEZIER"
+                            point.handle_left_type = point.handle_right_type = "AUTO_CLAMPED"
+                        curve.update()
+        track = arm.animation_data.nla_tracks.new()
+        track.name = clip
+        track.strips.new(clip, 1, action)
+        print("CLIP", clip, frames)
+    arm.animation_data.action = None
+    for pb in arm.pose.bones:
+        pb.matrix_basis = Matrix()
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+RIGGERS = {"petard": rig_petard, "tank": rig_tank, "faucheur": rig_faucheur}
+
+
+def main():
+    enemy_id = next(a for a in sys.argv if a in RIGGERS)
+    src = arg("--src")
+    out = arg("--out", os.path.join(OUT_DIR, "enm_%s_tripo_rig.glb" % enemy_id))
+    mesh, rig = RIGGERS[enemy_id](src)
+    export(mesh, rig, out)
+
+
+if __name__ == "__main__":
+    main()

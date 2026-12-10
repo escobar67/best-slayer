@@ -44,6 +44,10 @@
 			"instable": { "label": "Instable", "radius": 3.5, "damage": 25, "delay": 0.8, "knockback": 8.0, "damage_type": "foudre" }
 		}
 	},
+	"modeles_tripo": {
+		"_doc": "Modèles Tripo riggés du Faucheur, du Tank et du Pétard (2026-12-09, tools/blender/rig_ennemis_tripo.py, src/gameplay/enemies/enemy_shapes.gd > TRIPO_MODELS). actif = false : retour aux modèles procéduraux de build_enemies.py, sans rien changer d'autre.",
+		"actif": true
+	},
 	"materials": {
 		"_doc": "Matières des modèles 3D par type (audit 2026-12-04 point 44, src/core/toon.gd > material_settings) : metallic, roughness, specular remplacent le bridage par défaut du rendu peint (rugosité ≥ 0,75, métal ≤ 0,15) ; un type absent le garde. surfaces > <nom du matériau du GLB> : réglages propres à ce matériau. wear : usure procédurale sans image (bruit en rugosité × [roughness_min, 1] ; grime = assombrissement maximal en salissure, grime_scale = répétitions par mètre). warm_glow : les parties laiton / ambre de la texture (teinte hue_min à hue_max, 0-1) s'allument en color à energy — ambre discret, hors du rouge (corps à corps) et de l'orange vif (feu), bible artistique §4.",
 		"tank": {

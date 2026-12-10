@@ -193,6 +193,19 @@
   coup (16°, peut-être à monter), démarrage/arrêt (glissement léger des pieds au démarrage). **Reste** : pas latéraux
   et virage (aucun clip CC0 de pas latéral avec épée ; le héros fait face à sa course, `hero_lean.gd` penche déjà dans
   les virages), Sévère / Demain-9 / Brèche (`roster_animator.gd`) pas encore traités.
+- 2026-12-09 (Claude, squelettes des ennemis Tripo, option « mixte » choisie par Juan David) : **Faucheur, Tank au
+  bouclier et Pétard Tripo riggés et branchés**. Script unique `tools/blender/rig_ennemis_tripo.py <id> --src <brut>`
+  (bruts : `/mnt/project-files/ennemis-squelettes/bruts/`). Pétard (7 os) et Tank (13 os) : mêmes noms d'os que
+  `build_enemies.py`, leurs clips sont repris tels quels ; pièces dures (une île = un os) ; bras droit du Tank baissé
+  dans le repos. Faucheur : humanoïde Tripo gardé (65 os Mixamo + os `faux`), faux/épaulettes décollées du cou,
+  haillons reportés sur le buste (repérés à la couleur), pagne surtout au bassin ; ses 6 clips sont reportés depuis
+  `build_enemies.py` en rotations monde (bras en T abaissés de 72°). Tailles des anciens (2,0 / 2,13 / 1,09 m),
+  6 000 triangles chacun (budget du test), textures 2K WEBP (le JPEG sRGB de Blender, avec profil ICC, n'est pas lu
+  par Godot 4.7.2). Interrupteur `enemies.json > modeles_tripo > actif` (false = anciens modèles) ;
+  `enemy_shapes.gd > TRIPO_MODELS / model_path`. PV, types et IA inchangés. data_version non relevé (l’empreinte de contenu change ; évite un conflit à chaque fusion). Preuves :
+  `production/qa/evidence/ennemis-tripo-2026-12-09/` (`tools/qa/capture_ennemis_tripo.gd`). À valider au PC par
+  Juan David : déformations en mouvement, matière du Faucheur (rose pâle sous le rendu peint), bouclier du Tank tenu
+  sur le côté alors que le jeu le traite de face (`shield_half_angle`).
 - 2026-12-09 (Claude, audit AAA constat 17 « texte en français seulement ») : **jeu jouable en anglais**.
   Nouveau `assets/i18n/en.po` (1356 entrées, mêmes clés que `fr.po` + textes de contenu), ajouté à
   `locale/translations`, `fallback` = en. Convention : les textes de contenu (JSON, modèles) ont le français pour
