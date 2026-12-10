@@ -660,6 +660,8 @@ func play_hit_squash(packet: RefCounted) -> void:
 	var c: Dictionary = (GameData.get_domain("feedback").get("hit_common", {}) as Dictionary).get("squash", {})
 	if c.is_empty() or is_dead or body == null or is_in_group("boss") or ai_phase == Phase.WINDUP:
 		return
+	if enemy_id in (c.get("rigid", []) as Array):
+		return   # métal rigide (Tireur, 2026-12-10) : pas d'écrasement, le recul et la bascule suffisent
 	if bool(packet.soft) or str(packet.team) != "hero" or int(packet.final_damage) <= 0:
 		return
 	var heavy := bool(packet.is_crit) or bool(packet.empowered) \
