@@ -23,6 +23,12 @@ uniform float warp = 0.09;
 uniform float warp_speed = 1.4;
 // Étirement des braises le long de la vitesse
 uniform float stretch = 3.0;
+// Hauteur des flammes (× largeur) : hautes flammes du centre, courtes langues du bord
+uniform float tall = 1.35;
+// Variété (2e passe du 2026-12-10) : part de hauteur tirée au hasard par flamme (0 = toutes pareilles) et balancement
+// de la pointe (cisaillement, × hauteur) pour que les flammes ne montent pas en bloc
+uniform float tall_jitter = 0.45;
+uniform float sway = 0.12;
 // Fondu près de la caméra (m)
 uniform vec2 near_fade = vec2(0.6, 1.6);
 // Mode photosensible : crépitement des arcs adouci
@@ -46,7 +52,10 @@ void vertex() {
 		vec3 y = vec3(0.0, 1.0, 0.0);
 		vec3 x = normalize(cross(y, to_cam + vec3(0.0001)));
 		vec3 z = cross(x, y);
-		m = mat4(vec4(x * sx, 0.0), vec4(y * sx * 1.35, 0.0), vec4(z * sx, 0.0), vec4(pos + y * sx * 0.55, 1.0));
+		float th = tall * (1.0 - tall_jitter * 0.5 + tall_jitter * fract(v_rnd * 7.13));
+		float lean = sin(TIME * (1.3 + v_rnd) + v_rnd * 6.28) * sway;
+		vec3 up = y + x * lean;
+		m = mat4(vec4(x * sx, 0.0), vec4(up * sx * th, 0.0), vec4(z * sx, 0.0), vec4(pos + up * sx * th * 0.42, 1.0));
 	} else if (mode == 1) {
 		vec3 y = normalize(MODEL_MATRIX[1].xyz);
 		vec3 x = normalize(cross(y, to_cam));
