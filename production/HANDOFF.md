@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, retour de Juan David) : **plus de musique de boss « 8 bits »**. Les 9 boucles synthétiques
+  `assets/audio/music/boss_<boss>_0..2.wav` et leur générateur `tools/gen_music_placeholders.py` sont supprimés (Juan
+  ne veut plus jamais de musique faite par un agent). Combat de boss : `combat_final` / `combat_<boss>` / repli
+  `combat_contremaitre.wav` du dossier local (`audio.json > music.boss_local_fallback`, `MusicModel.boss_local_themes`),
+  sinon `arena.ogg` (CC0). Test garde-fou : toute piste de `assets/audio/music` doit être créditée dans `CREDITS.md`.
+  Vérifié en jeu (Entraînement, Mère-Crachat et Grand Recycleur) ; capture `production/qa/evidence/musique-boss-sans-8bits-2026-12-10.jpg`.
+  Le clone `best-slayer-neuf` du PC n'avait pas le dossier local de musique : copié depuis l'ancien `best-slayer`.
 - 2026-12-10 (Claude, audit AAA constat 11, fin) : **objets ramassés dans un fil discret à gauche**, au-dessus des
   offres en réserve, au lieu des bandeaux du haut-centre (« PUISSANCE BRUTE », « ÉRUPTION ARDENTE » empilés en combat).
   Une ligne par objet (nom à la couleur de rareté, effet dessous, plaque sombre), 3 au plus, 3 s chacune ; le fil

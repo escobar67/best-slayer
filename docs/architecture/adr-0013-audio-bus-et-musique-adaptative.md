@@ -71,7 +71,7 @@ Le GDD Sons & musique exige des effets à voix limitées, des volumes réglables
 4. **Thèmes** : `arena` et `boss_<id>` ; fichiers `assets/audio/music/<thème>_<couche>.wav` (0 ambiance, 1 tension, 2 combat). Les couches d'un thème démarrent ensemble (même instant) et bouclent à durée égale pour rester synchronisées.
 5. **Menus et hub** : thème `arena`, couche d'ambiance seule (0,8).
 6. **Mise en pause** : `MusicService` est en `PROCESS_MODE_ALWAYS` ; la pause ne coupe pas la musique ; l'écran d'amélioration peut abaisser la couche de combat (réglage futur).
-7. **Formats** : WAV provisoires (boucles générées par `tools/gen_music_placeholders.py`) ; la musique finale sera en OGG Vorbis en streaming (les couches restent de durée identique).
+7. **Formats** : plus aucune boucle générée (retirées le 2026-12-10, retour de Juan David) ; la musique finale sera en OGG Vorbis en streaming (les couches restent de durée identique).
 8. **Son 3D** : les effets sont non spatialisés au MVP ; la spatialisation (`AudioStreamPlayer3D`) est une extension, limitée par le même plafond de voix.
 
 ### Architecture Diagram

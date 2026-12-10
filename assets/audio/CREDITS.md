@@ -17,7 +17,7 @@ versionnées : le dépôt doit rester **privé** tant qu'il contient ces sons mo
 
 `arena.ogg` (musique de combat des vagues) est [Determined Pursuit (Epic Orchestra Loop)](https://opengameart.org/content/determined-pursuit-epic-orchestra-loop) d’emmama, publiée sous [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Boucle de 108 s, convertie du WAV d’origine en OGG Vorbis (q5) ; tempo relevé à 80 BPM (`audio.json > music.tempo.arena`).
 
-Les couches provisoires restantes des boss proviennent de `tools/gen_music_placeholders.py` (synthèse maison).
+Boss : aucune piste générée (les boucles synthétiques « 8 bits » ont été retirées le 2026-12-10 à la demande de Juan David, ne jamais en remettre). Sans thème de boss publié, le combat de boss joue `arena.ogg` ; dans l'éditeur, les pistes locales `combat_<boss>.wav`, `combat_final.wav` ou `combat_contremaitre.wav` (`audio.json > music.boss_local_fallback`).
 
 ## Fichiers attendus (à produire) — epic Sons & musique, 2026-11-12
 

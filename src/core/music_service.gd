@@ -280,10 +280,10 @@ func _follow_match(delta: float) -> void:
 	_update_low_health(delta, not dead and hp_ratio <= float(Model.setting("low_health_ratio"))
 		and phase in ["WAVE", "BOSS"])
 	if phase == "BOSS" and not boss_id.is_empty():
-		if wm != null and bool(wm.get("_boss_is_final")) and _select_local_theme("combat_final"):
-			return
-		if _select_local_theme("combat_" + boss_id):
-			return
+		var is_final: bool = wm != null and bool(wm.get("_boss_is_final"))
+		for local_theme: String in Model.boss_local_themes(boss_id, is_final):
+			if _select_local_theme(local_theme):
+				return
 	_current_theme = _playable_theme(t["theme"])
 	_target_layers = t["layers"]
 

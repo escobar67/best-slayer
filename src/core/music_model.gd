@@ -33,6 +33,7 @@ const DEFAULTS := {
 	"boss_layers": {"intro": [1.0, 0.0, 0.0], "first": [1.0, 1.0, 0.0], "last": [1.0, 1.0, 1.0]},
 	"low_health_ratio": 0.2,
 	"low_health_db": -27.0,
+	"boss_local_fallback": "combat_contremaitre",  # piste locale d'un boss sans thème à lui (jamais de musique générée)
 	"bar_sync": true,                # fondus calés sur la prochaine mesure (audit point 66)
 	"bpm": 120.0,                    # tempo par défaut d'un thème absent de `tempo`
 	"beats_per_bar": 4,              # temps par mesure par défaut (4/4)
@@ -83,6 +84,21 @@ static func theme_for(phase: String, boss_id: String) -> String:
 static func all_themes() -> Array:
 	var out: Array = [ARENA_THEME]
 	out.append_array(BOSS_THEMES.values())
+	return out
+
+
+## Pistes locales (dossier de musique de Juan David) à essayer, dans l'ordre, pendant un combat de boss :
+## `combat_final` pour le boss final, puis `combat_<boss>`, puis la piste de repli `boss_local_fallback`
+## (retour de Juan David, 2026-12-10 : un vrai thème de boss plutôt qu'une boucle générée). Pure.
+## Exemple : boss_local_themes("mere_crachat", false) → ["combat_mere_crachat", "combat_contremaitre"]
+static func boss_local_themes(boss_id: String, is_final: bool) -> Array:
+	var out: Array = []
+	if is_final:
+		out.append("combat_final")
+	out.append("combat_" + boss_id)
+	var fallback := str(setting("boss_local_fallback")).strip_edges()
+	if fallback != "" and not out.has(fallback):
+		out.append(fallback)
 	return out
 
 
