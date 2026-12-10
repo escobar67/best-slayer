@@ -40,8 +40,10 @@
 		"name": "L’ASTRARIQUE",
 		"epithet": "Gardienne des astres morts",
 		"model": {
-			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB, scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
-			"scene": "res://assets/models/bosses/bos_astrarique_rig.glb",
+			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
+			"scene": "res://assets/models/bosses/bos_astrarique_tripo.glb",
+			"scene_repli": "res://assets/models/bosses/bos_astrarique_rig.glb",
+			"glow_tint": "#1E1030",
 			"scale": 2.4,
 			"loops": ["attack_orbits", "attack_pendulum"],
 			"step_interval": 0.0,
@@ -151,7 +153,7 @@
 		},
 		"name": "LE CONTREMAÎTRE",
 		"model": {
-			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB, scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
+			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
 			"scene": "res://assets/models/bosses/bos_contremaitre_rig.glb",
 			"scale": 2.1,
 			"loops": ["attack_pilon", "attack_chain"],
@@ -273,8 +275,10 @@
 	"mere_crachat": {
 		"name": "LA MÈRE-CRACHAT",
 		"model": {
-			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB, scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
-			"scene": "res://assets/models/bosses/bos_mere_crachat_rig.glb",
+			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
+			"scene": "res://assets/models/bosses/bos_mere_crachat_tripo.glb",
+			"scene_repli": "res://assets/models/bosses/bos_mere_crachat_rig.glb",
+			"glow_tint": "#1A2A0A",
 			"scale": 1.75,
 			"loops": ["attack_jet", "attack_gulp"],
 			"step_interval": 0.3,
@@ -375,8 +379,10 @@
 	"grand_recycleur": {
 		"name": "LE GRAND RECYCLEUR",
 		"model": {
-			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB, scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
-			"scene": "res://assets/models/bosses/bos_grand_recycleur_rig.glb",
+			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
+			"scene": "res://assets/models/bosses/bos_grand_recycleur_tripo.glb",
+			"scene_repli": "res://assets/models/bosses/bos_grand_recycleur_rig.glb",
+			"glow_tint": "#2E1606",
 			"scale": 2.1,
 			"loops": [],
 			"step_interval": 0.5,

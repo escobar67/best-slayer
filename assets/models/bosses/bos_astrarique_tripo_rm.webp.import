@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c0sdpvpgcdkms"
-path="res://.godot/imported/bos_astrarique_tripo_normal.jpg-29f36b9cf98751a9fba756116295f3ba.ctex"
+uid="uid://dj1nihqlqc481"
+path="res://.godot/imported/bos_astrarique_tripo_rm.webp-9adb5f334a99957be5b7da95e7c97c4b.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "0179e914b49b1f939e86012eb1a9ba8f"
+"md5": "fd080cd73d74ac3fe56e2fe2a29afa95"
 }
 
 [deps]
 
-source_file="res://assets/models/bosses/bos_astrarique_tripo_normal.jpg"
-dest_files=["res://.godot/imported/bos_astrarique_tripo_normal.jpg-29f36b9cf98751a9fba756116295f3ba.ctex"]
+source_file="res://assets/models/bosses/bos_astrarique_tripo_rm.webp"
+dest_files=["res://.godot/imported/bos_astrarique_tripo_rm.webp-9adb5f334a99957be5b7da95e7c97c4b.ctex"]
 
 [params]
 
