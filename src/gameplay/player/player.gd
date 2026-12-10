@@ -21,7 +21,6 @@ const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const AimRules := preload("res://src/gameplay/player/aim_rules.gd")
-const AimAssistRules := preload("res://src/gameplay/player/aim_assist_rules.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const RosterKit := preload("res://src/gameplay/player/roster_kit.gd")
@@ -245,26 +244,29 @@ var _last_input_dir := Vector3.ZERO
 var _attack_runner: RefCounted = AttackRunner.new()
 var _attack_phases: Array = AttackRunner.DEFAULT_PHASES
 var _finisher_phases: Array = AttackRunner.DEFAULT_FINISHER_PHASES
-var _base_fov := 75.0
+## Caméra du héros (bras, épaule, champ de vision, secousse, plan d'ultime, visée) : `hero_camera.gd`, nœud enfant
+## « HeroCamera » (audit AAA 2026-12-09, constat 24). Créée avec le héros : les relais marchent avant `_ready`.
+var _cam_rig: Node = HeroCameraScript.new(self)
+## Champ de vision de base du joueur (relais de `HeroCamera.base_fov`).
+var _base_fov: float:
+	get:
+		return _cam_rig.base_fov
+	set(value):
+		_cam_rig.base_fov = value
 var _was_on_floor := true
-var _shake := 0.0
-## Secousse (bruit lisse, F2) et coup de caméra directionnel des coups du héros, lus dans feedback.json (2026-12-03).
-var _shake_model: RefCounted = null
-var _kick: RefCounted = null
-## Plan d'ultime (2026-11-25) : zoom pendant la préparation, éjection et coup de lentille à la frappe ; réglages par
-## héros dans `heroes/<héros>.json > vfx > aaa > ult_camera` (absent = pas de plan). Caméra locale seulement.
-var _cast_cam := CastCamera.new()
-var _screen_punch: CanvasLayer
+## Traumatisme de secousse (relais de `HeroCamera.shake`, lu par `Feedback._apply_roll`).
+var _shake: float:
+	get:
+		return _cam_rig.shake
+	set(value):
+		_cam_rig.shake = value
 var _body_mat: StandardMaterial3D
 var _slash_side := 1.0
 const SwordArc := preload("res://src/vfx/sword_arc.gd")
 const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const SevereFx := preload("res://src/vfx/severe_fx.gd")
-const CastCamera := preload("res://src/gameplay/player/cast_camera.gd")
-const ShakeModel := preload("res://src/core/feedback/shake_model.gd")
-const CameraKickModel := preload("res://src/core/feedback/camera_kick_model.gd")
+const HeroCameraScript := preload("res://src/gameplay/player/hero_camera.gd")
 const SequenceCamera := preload("res://src/gameplay/camera/sequence_camera.gd")
-const ScreenPunch := preload("res://src/vfx/screen_punch.gd")
 const BrecheFx := preload("res://src/vfx/breche_fx.gd")
 const DemainFx := preload("res://src/vfx/demain_fx.gd")
 const WeaponAura := preload("res://src/vfx/weapon_aura.gd")
@@ -447,21 +449,14 @@ func _ready() -> void:
 		# Héros distant ou bot (plan multijoueur E03a) : ni clavier, ni souris capturée, ni caméra courante. S'il est
 		# entré le premier dans l'arbre, sa caméra a pu devenir courante : elle passe la main (au héros local).
 		camera.current = false
-	_build_shake_models()
-	shake_strength = float(_shake_model.max_offset) * float(_setting_gameplay("screen_shake", 1.0))
+	add_child(_cam_rig)
+	_cam_rig.setup_shake()
 	_progression = GameData.get_domain("progression")
 	_build_stat_block()
 	health = max_health
 	if hub_mode:
 		ult_charge = ult_max()
-	spring_arm.add_excluded_object(get_rid())
-	var cam_cfg: Dictionary = GameData.get_domain("hero_controller").get("camera", {})
-	var pitch := start_pitch_deg if not is_nan(start_pitch_deg) else float(cam_cfg.get("pitch_deg", -10.0))
-	spring_arm.rotation.x = deg_to_rad(clampf(pitch, pitch_min_deg, pitch_max_deg))
-	_apply_camera_settings()
-	var settings := get_node_or_null("/root/Settings")
-	if settings != null:
-		settings.video_changed.connect(_apply_camera_settings)
+	_cam_rig.setup_view()
 	_body_mat = ($Body/Mesh as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D
 
 
@@ -557,6 +552,11 @@ var net_extra_step := false
 var hub_mode := false
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_cam_rig) and _cam_rig.get_parent() == null:
+		_cam_rig.free()
+
+
 func is_invulnerable() -> bool:
 	# La ruée invulnérable est celle du dash ; les coups chargés (Estoc, Élan) restent vulnérables (engagement)
 	return hub_mode or net_absent or is_dashing or (_strike_ticks_left > 0 and _special_kind == "dash") or _hurt_ticks > 0 or _dead \
@@ -597,79 +597,44 @@ func special_count(special: String) -> int:
 
 
 ## Recul et tangage ajoutés à la caméra par les aides de lisibilité (mêlée, `hero_readability.gd`), présentation
-## seulement : le tangage choisi par le joueur reste `spring_arm.rotation.x - camera_pitch_offset`.
-var camera_extra_distance := 0.0
+## seulement : le tangage choisi par le joueur reste `spring_arm.rotation.x - camera_pitch_offset`. Relais de
+## `HeroCamera` (extra_distance, pitch_offset, shoulder_scale).
+var camera_extra_distance: float:
+	get:
+		return _cam_rig.extra_distance
+	set(value):
+		_cam_rig.extra_distance = value
 var _blade_ult_stop_ms := -100000
-var camera_pitch_offset := 0.0
-var _camera_distance := -1.0
+var camera_pitch_offset: float:
+	get:
+		return _cam_rig.pitch_offset
+	set(value):
+		_cam_rig.pitch_offset = value
 ## Vue à l'épaule (2026-11-23) : part du décalage voulu, de 1 (à l'épaule) à 0 (héros centré, mêlée).
-var camera_shoulder_scale := 1.0
-var _shoulder_offset := 0.0
-var _shoulder_margin := 0.3
-var _shoulder_k := 6.0
+var camera_shoulder_scale: float:
+	get:
+		return _cam_rig.shoulder_scale
+	set(value):
+		_cam_rig.shoulder_scale = value
 
 
-## Héros local : pose sur la trame la visée du viseur fixe (centre de l'écran). Le rayon de la caméra touche le décor
-## ou un ennemi (sinon il s'arrête à `max_range_m`) ; le héros vise ce point depuis sa poitrine (`AimRules.aim_from`).
+## Héros local : visée du viseur fixe posée sur la trame (`HeroCamera.aimed`).
 func _aimed(frame: RefCounted) -> RefCounted:
-	if camera == null or not camera.is_inside_tree():
-		return frame
-	var cfg := _aim_cfg()
-	var from := camera.global_position
-	var dir := -camera.global_basis.z
-	var reach := float(cfg.get("max_range_m", 80.0))
-	var point := from + dir * reach
-	var ray := PhysicsRayQueryParameters3D.create(from, point, 1 | HitQuery.LAYER_ENEMY, [get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
-	if not hit.is_empty():
-		point = hit["position"]
-	var aim := AimRules.aim_from(global_position + Vector3.UP * float(cfg.get("origin_height", 1.2)), point, dir,
-		float(cfg.get("min_point_m", 2.0)))
-	return frame.call("with_aim", aim.x, aim.y)
+	return _cam_rig.aimed(frame)
 
 
 func _aim_cfg() -> Dictionary:
 	return GameData.get_domain("hero_controller").get("aim", {})
 
 
-## Aide à la visée à la manette (viseur fixe, morceau 2 ; `AimAssistRules`, `aim > assist`) pour ce tick de stick droit
-## appuyé à `stick` (0 à 1) : `{"slow": facteur de vitesse de la caméra, "pull": Vector2(lacet, tangage) de collage}`.
-## Rien (`{}`) sans caméra, option coupée ou aucun ennemi visible près du centre de l'écran.
+## Aide à la visée à la manette pour ce tick (`HeroCamera.gamepad_aim_assist`, lu par `LocalInput`).
 func gamepad_aim_assist(stick: float, delta: float) -> Dictionary:
-	if camera == null or not camera.is_inside_tree() or not bool(_setting_gameplay("aim_assist", true)):
-		return {}
-	var cfg: Dictionary = _aim_cfg().get("assist", {})
-	if cfg.is_empty():
-		return {}
-	var cam_pos := camera.global_position
-	var cam_dir := -camera.global_basis.z
-	var reach := float(cfg.get("max_range_m", 30.0))
-	var points: Array = []
-	for enemy: Node in get_tree().get_nodes_in_group("enemy"):
-		var e := enemy as Node3D
-		if e == null or not e.is_inside_tree() or e.get("is_dead") == true \
-				or e.global_position.distance_to(global_position) > reach:
-			continue
-		points.append(e.global_position + Vector3.UP * float(cfg.get("target_height", 1.0)))
-	var cone := float(cfg.get("cone_deg", 6.0))
-	var i := AimAssistRules.pick(cam_pos, cam_dir, points, cone, reach + spring_arm.spring_length + 2.0)
-	if i < 0:
-		return {}
-	var target: Vector3 = points[i]
-	# Pas d'aide à travers un mur : la cible doit être vue depuis la caméra
-	var ray := PhysicsRayQueryParameters3D.create(cam_pos, target, 1, [get_rid()])
-	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
-		return {}
-	var angle := rad_to_deg(cam_dir.angle_to(target - cam_pos))
-	return {"slow": AimAssistRules.slowdown(angle, cone, float(cfg.get("slow_factor", 0.55))),
-		"pull": AimAssistRules.pull(AimAssistRules.error_to(cam_pos, cam_dir, target), stick,
-			float(cfg.get("pull_deg_s", 14.0)), delta)}
+	return _cam_rig.gamepad_aim_assist(stick, delta)
 
 
-## Tourne la caméra de `yaw` et `pitch` radians (positif = gauche, haut) sans l'inversion de l'axe vertical des options :
-## sert aux corrections automatiques (aide à la visée), pas aux gestes du joueur.
+## Correction automatique de la caméra (aide à la visée), sans l'inversion de l'axe vertical (`HeroCamera.nudge`).
 func nudge_camera(yaw: float, pitch: float) -> void:
-	_rotate_camera(yaw, -pitch if bool(_setting_gameplay("invert_y", false)) else pitch)
+	_cam_rig.nudge(yaw, pitch)
 
 
 ## Direction à plat de la visée (viseur fixe, morceau 2 du 2026-12-03) : compétences, charges, ultimes, plongée et
@@ -694,20 +659,6 @@ func aim_ground_distance(max_m: float) -> float:
 	return AimRules.ground_distance(aim_pitch, height, minf(float(cfg.get("ground_min_m", 1.5)), max_m), max_m)
 
 
-## Caméra : distance et hauteur depuis hero_controller.json > camera, champ de vision depuis Options > Vidéo.
-func _apply_camera_settings() -> void:
-	var cam_cfg: Dictionary = GameData.get_domain("hero_controller").get("camera", {})
-	_camera_distance = float(cam_cfg.get("distance", spring_arm.spring_length))
-	spring_arm.spring_length = _camera_distance + camera_extra_distance
-	pivot.position.y = float(cam_cfg.get("pivot_height", pivot.position.y))
-	_shoulder_offset = float(cam_cfg.get("shoulder_offset", 0.0))
-	_shoulder_margin = float(cam_cfg.get("shoulder_wall_margin", 0.3))
-	_shoulder_k = float(cam_cfg.get("shoulder_k", 6.0))
-	var settings := get_node_or_null("/root/Settings")
-	_base_fov = float(settings.video.get("fov", camera.fov)) if settings != null else camera.fov
-	camera.fov = _base_fov
-
-
 ## Options de rendu « peint » du modèle : valeurs par défaut du code, remplacées par le bloc `look` des données du
 ## héros (outline, rim, rim_tint, brightness, glow). Exemple : `{"brightness": 1.0, "glow": 1.2}`.
 func _look(defaults: Dictionary) -> Dictionary:
@@ -721,28 +672,16 @@ func _setting_gameplay(key: String, fallback: Variant) -> Variant:
 	return settings.gameplay.get(key, fallback)
 
 
+## Geste du joueur sur la caméra (souris, stick droit ; `HeroCamera.turn`).
 func _rotate_camera(yaw_delta: float, pitch_delta: float) -> void:
-	if bool(_setting_gameplay("invert_y", false)):
-		pitch_delta = -pitch_delta
-	pivot.rotation.y += yaw_delta
-	var user_pitch := clampf(spring_arm.rotation.x - camera_pitch_offset + pitch_delta,
-		deg_to_rad(pitch_min_deg), deg_to_rad(pitch_max_deg))
-	set_camera_assist(camera_extra_distance, camera_pitch_offset, user_pitch)
+	_cam_rig.turn(yaw_delta, pitch_delta)
 
 
 ## Aide de caméra en mêlée (`hero_readability.gd`) : `extra_distance` m ajoutés au bras, `pitch_offset` rad ajoutés au
-## tangage du joueur, sans jamais sortir de [pitch_min_deg, pitch_max_deg] ; 0, 0 rend la caméra du joueur.
-## `user_pitch` (interne) : tangage du joueur, par défaut celui du moment.
+## tangage du joueur, bornés à [pitch_min_deg, pitch_max_deg] ; 0, 0 rend la caméra du joueur (`HeroCamera.set_assist`).
 ## Exemple : `hero.set_camera_assist(1.6, deg_to_rad(-10.0))`.
 func set_camera_assist(extra_distance: float, pitch_offset: float, user_pitch := NAN) -> void:
-	if is_nan(user_pitch):
-		user_pitch = spring_arm.rotation.x - camera_pitch_offset
-	var total := clampf(user_pitch + pitch_offset, deg_to_rad(pitch_min_deg), deg_to_rad(pitch_max_deg))
-	camera_pitch_offset = total - user_pitch
-	spring_arm.rotation.x = total
-	camera_extra_distance = maxf(extra_distance, 0.0)
-	if _camera_distance >= 0.0:
-		spring_arm.spring_length = _camera_distance + camera_extra_distance
+	_cam_rig.set_assist(extra_distance, pitch_offset, user_pitch)
 
 
 ## Entrées : `LocalInput` pour le héros local ; sinon paquets injectés (réseau, rejeu, tests) via `submit_frame`.
@@ -2325,47 +2264,14 @@ static func _sec_to_ticks(seconds: float) -> int:
 	return maxi(0, roundi(seconds * 60.0))
 
 
-## Réglages du plan d'ultime du héros (vide = aucun) : `heroes/<héros>.json > vfx > aaa > ult_camera`, seulement en
-## rendu AAA du héros, sur la caméra de CE poste (jamais pour un héros distant ou un bot) et si la secousse n'est pas
-## coupée dans les options.
-func _cast_camera_cfg() -> Dictionary:
-	if not camera.current or _motion_scale() <= 0.0:
-		return {}
-	var v: Dictionary = hero.get("vfx", {})
-	if str(v.get("style", "aaa")) != "aaa":
-		return {}
-	return (v.get("aaa", {}) as Dictionary).get("ult_camera", {})
-
-
 ## Part de mouvement d'écran voulue par le joueur (Options > secousse de l'écran, 0..1).
 func _motion_scale() -> float:
-	return clampf(float(_setting_gameplay("screen_shake", 1.0)), 0.0, 1.0)
-
-
-func _start_cast_camera(windup: float) -> void:
-	var c := _cast_camera_cfg()
-	if c.is_empty() or puppet:
-		return   # marionnette : l'ultime d'un autre joueur ne prend ni la caméra ni l'écran de ce poste
-	_cast_cam.begin(windup, c)
-	if _screen_punch == null:
-		_screen_punch = ScreenPunch.attach(self)
-	_screen_punch.call("charge", windup, c, _motion_scale())
-
-
-func _release_cast_camera() -> void:
-	if not _cast_cam.active():
-		return
-	var c := _cast_camera_cfg()
-	_cast_cam.release(c)
-	if _screen_punch != null:
-		_screen_punch.call("release", c, _motion_scale())
+	return _cam_rig.motion_scale()
 
 
 func _die() -> void:
 	_entrance_lock_ticks = 0
-	_cast_cam.cancel()
-	if _screen_punch != null:
-		_screen_punch.call("stop")
+	_cam_rig.cancel_cast()
 	_dead = true
 	Audio.play_voice("hero_death", global_position, hero_id)   # réplique de mort (R10, vide tant qu'aucune voix n'est livrée)
 	_moves.cancel(true)
@@ -2609,10 +2515,7 @@ func _resync_discrete(ack: Dictionary) -> void:
 		prediction.call("mark_ult", t)
 	elif host_ult < 0 and int(then[4]) >= 0 and _ult_windup_ticks >= 0:
 		_ult_windup_ticks = -1   # refusé chez l'hôte : la préparation s'arrête ici aussi
-		_cast_cam.cancel()
-		spring_arm.spring_length = _camera_distance + camera_extra_distance
-		if _screen_punch != null:
-			_screen_punch.call("stop")
+		_cam_rig.cancel_cast(true)
 		prediction.call("mark_ult", t)
 
 
@@ -3157,99 +3060,31 @@ func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
 		body.rotation.y = lerp_angle(body.rotation.y, target_yaw, 1.0 - exp(-turn_speed * delta))
 
 
-## FOV visé hors caméra d'ultime : base du joueur, plus le kick du dash réduit par l'option « Secousse de l'écran »
-## (audit 2026-12-04, point 34 : à 0, le dash n'élargit plus le champ de vision).
+## FOV visé hors caméra d'ultime (`HeroCamera.dash_fov_target`).
 func _dash_fov_target(dashing: bool) -> float:
-	return _base_fov + (dash_fov_kick * _motion_scale() if dashing else 0.0)
+	return _cam_rig.dash_fov_target(dashing)
 
 
+## Un pas de caméra (`HeroCamera.update`) : épaule, champ de vision, secousse et kick.
 func _update_camera(delta: float) -> void:
-	_update_shoulder(delta)
-	var target_fov := _dash_fov_target(is_dashing)
-	var fov_rate := fov_lerp_k
-	if _cast_cam.active():
-		var o := _cast_cam.tick(delta) * _motion_scale()
-		target_fov += o.x
-		fov_rate = 40.0   # l'éjection doit être franche
-		spring_arm.spring_length = _camera_distance + camera_extra_distance + o.y
-		if _screen_punch != null and _screen_punch.visible and camera.is_inside_tree():
-			var vp := get_viewport().get_visible_rect().size
-			_screen_punch.call("set_center", camera.unproject_position(global_position + Vector3.UP * 1.2) / vp)
-		if not _cast_cam.active():
-			spring_arm.spring_length = _camera_distance + camera_extra_distance
-	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-fov_rate * delta))
-	# Secousse F2 (2026-12-03) : décroissance et bruit lisse du ShakeModel (même horloge que le roulis de
-	# Feedback._apply_roll), plus le kick directionnel ; horloge réelle : la caméra bouge pendant l'arrêt sur image.
-	if _shake_model == null:
-		_build_shake_models()
-	_shake = maxf(_shake - delta * float(_shake_model.decay), 0.0)
-	_shake_model.trauma = _shake
-	var now_s := Time.get_ticks_msec() / 1000.0
-	var o: Vector3 = _shake_model.offset(now_s, shake_strength / maxf(float(_shake_model.max_offset), 0.001))
-	var k: Vector2 = _kick.offset(now_s, _motion_scale())
-	camera.h_offset = o.x + k.x
-	camera.v_offset = o.y + k.y
+	_cam_rig.update(delta)
 
 
-## Décalage d'épaule voulu (m) : `offset × part` (part bornée à [0, 1]), réduit pour garder `margin` m devant un
-## obstacle à `free_distance` m à droite du héros (INF = rien). Jamais négatif. Pure.
-## Exemple : `shoulder_target(0.75, 1.0, 0.6, 0.3)` → 0,3.
+## Décalage d'épaule voulu (m), pur : `HeroCamera.shoulder_target`.
 static func shoulder_target(offset: float, part: float, free_distance: float, margin: float) -> float:
-	var want := offset * clampf(part, 0.0, 1.0)
-	if want <= 0.0:
-		return 0.0
-	return clampf(minf(want, free_distance - margin), 0.0, want)
+	return HeroCameraScript.shoulder_target(offset, part, free_distance, margin)
 
 
-## Vue à l'épaule : glisse le bras de caméra à droite du pivot (le héros passe à gauche de l'écran). Un rayon depuis le
-## pivot vers la droite réduit le décalage devant un mur, pour que la caméra ne le traverse pas. Affichage seulement.
-func _update_shoulder(delta: float) -> void:
-	var free := INF
-	var want := _shoulder_offset * clampf(camera_shoulder_scale, 0.0, 1.0)
-	if want > 0.0 and is_inside_tree():
-		var from := pivot.global_position
-		var q := PhysicsRayQueryParameters3D.create(from, from + pivot.global_basis.x * (want + _shoulder_margin),
-			spring_arm.collision_mask, [get_rid()])
-		var hit := get_world_3d().direct_space_state.intersect_ray(q)
-		if not hit.is_empty():
-			free = from.distance_to(hit["position"])
-	var target := shoulder_target(_shoulder_offset, camera_shoulder_scale, free, _shoulder_margin)
-	# Devant un mur on rentre tout de suite ; sinon glissement doux
-	var x := target if target < spring_arm.position.x else \
-		lerpf(spring_arm.position.x, target, 1.0 - exp(-_shoulder_k * delta))
-	spring_arm.position.x = x
-
-
+## Secousse de caméra (`HeroCamera.add_shake`), appelée par les coups, le kit et `Feedback`.
 func add_shake(amount: float) -> void:
-	_shake = minf(_shake + amount, 1.0)
+	_cam_rig.add_shake(amount)
 
 
 ## Coup de caméra directionnel (« kick ») d'un coup du héros : `kind` = "light", "crit" ou "finisher"
-## (`feedback.json > shake > kick > <kind>_m`), `world_dir` = sens du coup. Réduit ou coupé par Options > Secousse de
-## l'écran (appliqué dans `_update_camera`). Présentation locale seulement (ADR-0005).
+## (`HeroCamera.add_kick`).
 ##   add_kick("crit", _attack_dir)
 func add_kick(kind: String, world_dir: Vector3) -> void:
-	if not is_local or camera == null:
-		return
-	if _kick == null:
-		_build_shake_models()
-	var amount := float(_kick_cfg().get(kind + "_m", 0.0))
-	_kick.kick(Time.get_ticks_msec() / 1000.0, amount, CameraKickModel.screen_dir(world_dir, camera.global_basis))
-
-
-## Réglages du kick : `feedback.json > shake > kick` ({} si absent : pas de kick).
-func _kick_cfg() -> Dictionary:
-	var sh: Variant = Feedback.cfg.get("shake", {})
-	var kc: Variant = (sh as Dictionary).get("kick", {}) if sh is Dictionary else {}
-	return kc if kc is Dictionary else {}
-
-
-func _build_shake_models() -> void:
-	var fb: Dictionary = Feedback.cfg
-	_shake_model = ShakeModel.new(float(fb.get("shake_max_offset", 0.35)), float(fb.get("shake_max_roll_deg", 2.0)),
-			float(fb.get("shake_decay_per_s", 2.5)))
-	var kc := _kick_cfg()
-	_kick = CameraKickModel.new(float(kc.get("in_s", 0.03)), float(kc.get("out_s", 0.12)))
+	_cam_rig.add_kick(kind, world_dir)
 
 
 ## Arrêt sur image LOCAL (ADR-0005) : fige l'affichage du corps du héros (arme comprise) et des cibles touchées ;
@@ -3533,7 +3368,7 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 	if windup_ticks >= 0:
 		_ult_windup_ticks = windup_ticks
 	ultimate_windup.emit(_ult_windup_left)
-	_start_cast_camera(_ult_windup_left)
+	_cam_rig.start_cast(_ult_windup_left)
 	_cancel_attack()
 	Audio.play(_attack_sfx("ult_windup", "ultimate"), global_position)
 	Audio.play_voice("hero_ult", global_position, hero_id)   # réplique d'ultime (R10, vide tant qu'aucune voix n'est livrée)
@@ -3578,7 +3413,7 @@ func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
 
 func _release_ultimate() -> void:
 	var u: Dictionary = hero.get("ultimate", {})
-	_release_cast_camera()
+	_cam_rig.release_cast()
 	_hurt_ticks = maxi(_hurt_ticks, _sec_to_ticks(float(u.get("invulnerability", 0.5)) - float(u.get("windup", 0.3))))
 	if _roster_kit:
 		_roster_kit.ultimate(aim_forward())
