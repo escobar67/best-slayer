@@ -191,3 +191,144 @@ func test_fade_mode_in_the_data_is_prepass() -> void:
 	var o: Dictionary = (GameData.get_domain("feedback")["hero_readability"] as Dictionary)["occlusion"]
 	# Assert
 	assert_str(str(o.get("enemy_fade_mode", ""))).is_equal("prepass")
+
+
+# --- Qui est « devant » le héros (audit AAA 2026-12-09, constat 3c) -------------------------------------------------
+
+func test_wide_enemy_hugging_the_hero_counts_as_in_front() -> void:
+	# Arrange / Act : Tank d'1 m de demi-largeur, centre 0,2 m derrière le héros, face avant 0,9 m devant lui
+	var front := HeroOcclusion.is_occluder(4.1, 5.2, 5.0, {"enemy_depth_margin_m": 0.4, "enemy_center_behind_m": 0.5})
+	# Assert
+	assert_bool(front).is_true()
+
+
+func test_enemy_whose_centre_is_well_behind_the_hero_is_not_in_front() -> void:
+	# Arrange / Act : grande boîte dont le coin avant déborde, mais centre 0,8 m derrière le héros
+	var front := HeroOcclusion.is_occluder(4.0, 5.8, 5.0, {"enemy_depth_margin_m": 0.4, "enemy_center_behind_m": 0.5})
+	# Assert
+	assert_bool(front).is_false()
+
+
+func test_enemy_level_with_the_hero_is_not_in_front() -> void:
+	# Arrange / Act : face avant dans la marge de 0,4 m
+	var front := HeroOcclusion.is_occluder(4.7, 5.3, 5.0, {"enemy_depth_margin_m": 0.4, "enemy_center_behind_m": 0.5})
+	# Assert
+	assert_bool(front).is_false()
+
+
+func test_enemy_behind_the_lens_is_never_in_front() -> void:
+	# Arrange / Act : coin derrière la caméra (profondeur négative)
+	var front := HeroOcclusion.is_occluder(-0.2, 1.0, 5.0, {"enemy_depth_margin_m": 0.4, "enemy_center_behind_m": 0.5})
+	# Assert
+	assert_bool(front).is_false()
+
+
+func test_enemy_winding_up_fades_less_so_its_attack_reads() -> void:
+	# Arrange
+	var cfg := CFG.duplicate()
+	cfg["windup_max_transparency"] = 0.3
+	# Act : même ennemi, couvrant la moitié du héros, au repos puis en préparation
+	var idle := HeroOcclusion.enemy_fade_target(3.5, 5.0, 0.5, cfg)
+	var winding := HeroOcclusion.enemy_fade_target(3.5, 5.0, 0.5, cfg, true)
+	# Assert
+	assert_float(idle).is_equal_approx(0.6, 0.0001)
+	assert_float(winding).is_equal_approx(0.3, 0.0001)
+
+
+func test_fade_keeps_the_windup_rim_pass_untouched() -> void:
+	# Arrange : liseré de préparation posé en passe suivante (`rim_flash`)
+	var mi := _mesh()
+	var m := mi.get_surface_override_material(0) as StandardMaterial3D
+	var rim := ShaderMaterial.new()
+	rim.shader = load("res://assets/shaders/rim_flash.gdshader")
+	rim.set_shader_parameter("strength", 1.2)
+	m.next_pass = rim
+	# Act
+	HeroOcclusion.set_material_fade(mi, 0.65, "prepass")
+	# Assert : la passe additive reste à pleine force, seul le corps s'efface
+	assert_object(m.next_pass).is_same(rim)
+	assert_float(float(rim.get_shader_parameter("strength"))).is_equal_approx(1.2, 0.0001)
+	assert_float(m.albedo_color.a).is_equal_approx(0.35, 0.001)
+
+
+func test_occlusion_settings_name_who_is_in_front() -> void:
+	# Arrange / Act
+	var o: Dictionary = (GameData.get_domain("feedback")["hero_readability"] as Dictionary)["occlusion"]
+	# Assert
+	assert_float(float(o["enemy_center_behind_m"])).is_between(0.0, 1.5)
+	assert_float(float(o["windup_max_transparency"])).is_between(0.2, float(o["enemy_max_transparency"]))
+
+
+# --- Scan en scène : seul le héros local compte (coop : chaque joueur dégage son propre héros) ---------------------
+
+## Ennemi d'essai : corps `Body` avec une boîte de `size` m (matériau standard propre), dans le groupe `enemy`.
+func _enemy(parent: Node3D, at: Vector3, size: Vector3) -> Node3D:
+	var en: Node3D = Node3D.new()
+	var body := Node3D.new()
+	body.name = "Body"
+	en.add_child(body)
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mi.mesh = box
+	mi.position = Vector3(0.0, size.y * 0.5, 0.0)
+	mi.set_surface_override_material(0, StandardMaterial3D.new())
+	body.add_child(mi)
+	parent.add_child(en)
+	en.global_position = at
+	en.add_to_group(&"enemy")
+	return en
+
+
+## Scène : caméra à 10 m derrière le héros (regard vers -Z), héros à l'origine. Renvoie [racine, caméra, héros].
+func _stage() -> Array:
+	var root: Node3D = auto_free(Node3D.new())
+	add_child(root)
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	cam.global_position = Vector3(0.0, 2.0, 10.0)
+	cam.look_at(Vector3(0.0, 1.0, 0.0))
+	var hero := Node3D.new()
+	root.add_child(hero)
+	return [root, cam, hero]
+
+
+## Un scan puis une seconde de lissage, comme `hero_readability.gd`.
+func _scan_and_settle(occl: RefCounted, cam: Camera3D, hero: Node3D, enemies: Array) -> void:
+	var cfg := {"enemies": true, "decor": false, "enemy_depth_margin_m": 0.4, "enemy_center_behind_m": 0.5,
+		"enemy_max_transparency": 0.65, "coverage_gain": 2.5, "enemy_near_camera_m": [0.0, 0.0], "fade_in_k": 12.0,
+		"fade_out_k": 6.0}
+	var rect := Rect2(cam.unproject_position(hero.global_position + Vector3(-0.45, 1.9, 0.0)), Vector2.ZERO) \
+		.expand(cam.unproject_position(hero.global_position + Vector3(0.45, 0.0, 0.0)))
+	occl.call("scan", cam, hero, rect, enemies, cfg)
+	for i in 60:
+		occl.call("tick", cam, hero, rect, 1.0 / 60.0)
+
+
+func test_scan_fades_a_wide_enemy_hugging_the_hero_from_the_camera_side() -> void:
+	# Arrange : Tank de 2 m de large, centre 0,2 m derrière le héros (l'ancien test du centre le laissait opaque)
+	var s := _stage()
+	var tank := _enemy(s[0], Vector3(0.0, 0.0, -0.2), Vector3(2.0, 2.0, 2.0))
+	var occl: RefCounted = HeroOcclusion.new()
+	# Act
+	_scan_and_settle(occl, s[1], s[2], [tank])
+	# Assert
+	assert_float(float(occl.call("enemy_transparency", tank))).is_greater(0.5)
+	occl.call("release")
+
+
+func test_scan_leaves_enemies_behind_the_local_hero_opaque_even_in_front_of_an_ally() -> void:
+	# Arrange : un allié 6 m plus loin ; un ennemi entre l'allié et le héros local, donc derrière ce dernier
+	var s := _stage()
+	var ally := Node3D.new()
+	(s[0] as Node3D).add_child(ally)
+	ally.global_position = Vector3(0.0, 0.0, -6.0)
+	var between := _enemy(s[0], Vector3(0.0, 0.0, -3.0), Vector3(1.0, 2.0, 1.0))
+	var front := _enemy(s[0], Vector3(0.3, 0.0, 3.0), Vector3(1.0, 2.0, 1.0))
+	var occl: RefCounted = HeroOcclusion.new()
+	# Act : le scan de CE client ne regarde que son héros local
+	_scan_and_settle(occl, s[1], s[2], [between, front])
+	# Assert : seul l'ennemi devant le héros local s'efface
+	assert_float(float(occl.call("enemy_transparency", between))).is_equal(0.0)
+	assert_float(float(occl.call("enemy_transparency", front))).is_greater(0.3)
+	occl.call("release")
