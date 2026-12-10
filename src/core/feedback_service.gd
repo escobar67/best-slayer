@@ -823,6 +823,7 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	# Particules des effets figées pendant l'arrêt sur image (constat 16 ; rien à faire tant que l'état ne change pas)
 	FxFreeze.update(get_tree(), enabled and _hitstop.is_frozen(now), _freeze_cfg())
+	FxFlipbooks.set_hero(local_hero())   # effets du héros estompés devant lui (règle des 50 %, constat 16)
 	if not _frozen.is_empty() and not _hitstop.is_frozen(now):
 		release_all()
 	elif not _frozen.is_empty():

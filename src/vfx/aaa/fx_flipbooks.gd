@@ -26,6 +26,8 @@ static var _materials := {}
 static var _quad: QuadMesh
 static var _fade: GradientTexture1D
 static var _curves := {}
+static var _hero_materials: Array[ShaderMaterial] = []
+static var _hero_pos := Vector3(0.0, -1000.0, 0.0)
 static var _orbs_alive := 0
 ## Configuration injectée (tests) ; vide = feedback.json > flipbooks
 static var override_cfg := {}
@@ -163,6 +165,25 @@ static func tint_orb(root: Node3D, color: Color) -> void:
 			(p.process_material as ParticleProcessMaterial).color = color
 
 
+## Position du héros local (pieds), lue par les effets du héros (`flipbooks > hero_effects`) : leurs particules placées
+## entre la caméra et lui s'estompent (`hero_cover > fade`). Appelée une fois par image par le service Feedback.
+##   FxFlipbooks.set_hero(Feedback.local_hero())
+static func set_hero(hero: Node3D) -> void:
+	if hero == null or not is_instance_valid(hero) or not hero.is_inside_tree():
+		return
+	var p := hero.global_position
+	if p.is_equal_approx(_hero_pos):
+		return
+	_hero_pos = p
+	for m in _hero_materials:
+		m.set_shader_parameter("hero_pos", p)
+
+
+## Matériaux des effets du héros (tests, diagnostic).
+static func hero_materials() -> Array[ShaderMaterial]:
+	return _hero_materials
+
+
 ## Nombre d'orbes qui portent une planche (tests, diagnostic).
 static func orbs_alive() -> int:
 	return _orbs_alive
@@ -243,6 +264,13 @@ static func _material(effect: String, idx: int, l: Dictionary, s: Dictionary, ph
 	m.set_shader_parameter("erode", Vector2(float(er[0]), float(er[1])))
 	var nf: Array = cfg().get("near_fade_m", [0.6, 1.6])
 	m.set_shader_parameter("near_fade", Vector2(float(nf[0]), float(nf[1])))
+	if effect in (cfg().get("hero_effects", []) as Array):
+		var hc: Dictionary = cfg().get("hero_cover", {}) if cfg().get("hero_cover") is Dictionary else {}
+		m.set_shader_parameter("hero_fade", float(hc.get("fade", 0.0)))
+		m.set_shader_parameter("hero_radius", float(hc.get("radius_m", 0.7)))
+		m.set_shader_parameter("hero_chest", float(hc.get("chest_m", 0.9)))
+		m.set_shader_parameter("hero_pos", _hero_pos)
+		_hero_materials.append(m)
 	_materials[key] = m
 	return m
 

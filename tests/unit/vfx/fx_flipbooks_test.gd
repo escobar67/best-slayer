@@ -79,6 +79,31 @@ func test_dash_layers_stay_below_half_the_hero_height() -> void:
 		assert_float(float(l.get("up", 0.0)) + size_max * 0.5).is_less_equal(top)
 
 
+func test_hero_effects_fade_in_front_of_the_hero_but_enemy_effects_do_not() -> void:
+	# Arrange : un coup du héros et une explosion ennemie
+	var host: Node3D = auto_free(Node3D.new())
+	add_child(host)
+	var hero: Node3D = auto_free(Node3D.new())
+	add_child(hero)
+	hero.global_position = Vector3(4, 0, -2)
+	FxFlipbooks.play(host, "hit_light", Vector3.ZERO, Vector3.FORWARD, Color.CYAN)
+	FxFlipbooks.play(host, "explosion", Vector3(10, 0, 0), Vector3.UP, Color("#FF8A1F"))
+	# Act
+	FxFlipbooks.set_hero(hero)
+	# Assert
+	var fade := float((_cfg()["hero_cover"] as Dictionary)["fade"])
+	assert_float(fade).is_greater(0.0)
+	for p in _emitters(host):
+		var m := p.material_override as ShaderMaterial
+		var mine := m in FxFlipbooks.hero_materials()
+		var hf: Variant = m.get_shader_parameter("hero_fade")   # jamais réglé = défaut du shader, 0
+		assert_float(float(hf) if hf != null else 0.0).is_equal(fade if mine else 0.0)
+		if mine:
+			assert_vector(m.get_shader_parameter("hero_pos") as Vector3).is_equal(Vector3(4, 0, -2))
+	assert_bool(FxFlipbooks.hero_materials().is_empty()).is_false()
+	_free_pool(host)
+
+
 func test_worst_case_particle_count_stays_within_budget() -> void:
 	# Arrange
 	var c := _cfg()

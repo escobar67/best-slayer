@@ -28,9 +28,17 @@ uniform float erode_soft = 0.18;
 uniform float erode_from = 0.2;
 // Fondu près de la caméra (m) : une particule ne bouche jamais l'écran
 uniform vec2 near_fade = vec2(0.6, 1.6);
+// Lisibilité du héros (règle M1 : jamais couvert à plus de 50 % par ses propres effets) : une particule d'un effet du
+// héros placée entre la caméra et lui (à moins de hero_radius m de l'axe caméra → buste) perd hero_fade de son opacité.
+// hero_fade = 0 : désactivé (effets ennemis, toujours lisibles). hero_pos = pieds du héros local (FxFlipbooks.set_hero).
+uniform vec3 hero_pos = vec3(0.0, -1000.0, 0.0);
+uniform float hero_fade = 0.0;
+uniform float hero_radius = 0.7;
+uniform float hero_chest = 0.9;
 
 varying float v_age;
 varying float v_near;
+varying float v_hero;
 
 void vertex() {
 	v_age = INSTANCE_CUSTOM.y;
@@ -38,6 +46,14 @@ void vertex() {
 	float sx = length(MODEL_MATRIX[0].xyz);
 	vec3 to_cam = CAMERA_POSITION_WORLD - pos;
 	v_near = smoothstep(near_fade.x, near_fade.y, length(to_cam));
+	// Distance de la particule (bord de son panneau) à l'axe caméra → buste du héros, seulement devant lui
+	vec3 cam = CAMERA_POSITION_WORLD;
+	vec3 axis = hero_pos + vec3(0.0, hero_chest, 0.0) - cam;
+	float along = dot(pos - cam, axis) / max(dot(axis, axis), 0.0001);
+	vec3 closest = cam + axis * clamp(along, 0.0, 1.0);
+	float gap = length(pos - closest) - length(MODEL_MATRIX[0].xyz) * 0.5;
+	float in_front = 1.0 - smoothstep(0.95, 1.05, along);
+	v_hero = 1.0 - hero_fade * in_front * (1.0 - smoothstep(hero_radius * 0.5, hero_radius, gap));
 	to_cam = normalize(to_cam);
 	mat4 m;
 	float a = INSTANCE_CUSTOM.x;
@@ -83,5 +99,5 @@ void fragment() {
 	vec3 col = mix(tint * cold, tint, smoothstep(0.0, 0.6, s.r));
 	col = mix(col, vec3(1.0), smoothstep(0.65, 1.0, s.r) * core_white);
 	ALBEDO = col * energy;
-	ALPHA = clamp(dens * COLOR.a * v_near, 0.0, 1.0);
+	ALPHA = clamp(dens * COLOR.a * v_near * v_hero, 0.0, 1.0);
 }

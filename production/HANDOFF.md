@@ -29,8 +29,13 @@
   `crit_flash_test.gd` adapté (plafonds du point 36 appliqués à l'éclat de planche). Preuves
   `production/qa/evidence/vfx-planches-2026-12-09/` (`tools/qa/capture_flipbooks.gd`, Vulkan logiciel ;
   `planche-avant-apres.jpg`, et `7-gel-a/b` : explosion figée pendant le gel). Couverture du Fantassin par ses propres
-  effets (`tools/qa/mesure_couverture_heros.gd`, Vulkan) : pire 17,5 % (« attaque après dash »), dash 13,9 %
-  (`production/qa/lisibilite/couverture-fantassin-planches.md`). Note : `amount_ratio` d'un GPUParticles3D tire les
+  effets (`tools/qa/mesure_couverture_heros.gd`, Vulkan) : les effets du héros (`flipbooks > hero_effects`)
+  s'effacent entre la caméra et lui (`hero_cover > fade / radius_m`, `FxFlipbooks.set_hero`). Mesures après rebase
+  sur la PR 290 : toutes les images ≤ 12,5 % sauf « attaque après dash », déjà à **50,6 % sans les planches**
+  (`couverture-fantassin-sans-planches.md`) et 54 à 62 % avec (trois passages : le bruit d'un passage à l'autre est
+  de ±5 points ; avec le fondu, le groupe des planches seul tombe de 67 % à 33 %). Sur cette image, un seul
+  `Label3D` affiché seul donne déjà 71 à 78 % : la mesure n'y est pas fiable (héros dans un Tank estompé).
+  Avant la PR 290 : 17,5 %. Note : `amount_ratio` d'un GPUParticles3D tire les
   particules au hasard (une gerbe de 3 sur 6 en donnait de 0 à 6) ; FxFlipbooks fixe donc `amount` par émetteur,
   FxBursts garde l'ancien procédé (nombre d'étincelles variable). Reste à juger
   en jeu : tailles et durées (fumées de mort, explosion), lisibilité dans une grosse mêlée ; planches prêtes mais pas
