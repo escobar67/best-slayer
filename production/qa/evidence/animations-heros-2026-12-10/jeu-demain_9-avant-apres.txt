@@ -1,0 +1,20 @@
+  AVANT démarrage : Sprint_Loop à 0.00 s, vitesse 0.55
+  AVANT arrêt : Idle_Loop à 0.00 s, vitesse 1.00
+  AVANT coup 1 : kick_jab à 0.00 s, vitesse 4.62
+  AVANT finisher : kick_heel à 0.97 s, vitesse 2.40
+  AVANT compétence : Slide_Start à 0.27 s, vitesse 2.19
+  AVANT dash : Slide_Start à 0.52 s, vitesse 3.62
+  AVANT saut : flip_jump à 0.56 s, vitesse 4.19
+  AVANT réception : Idle_Loop à 0.00 s, vitesse 1.00
+  AVANT coup de côté : Hit_Chest à 0.19 s, vitesse 1.28
+  AVANT gros coup : Hit_Chest à 0.17 s, vitesse 1.28
+  APRÈS démarrage : kit/run_start à 0.00 s, vitesse 1.00
+  APRÈS arrêt : kit/run_stop à 0.00 s, vitesse 1.00
+  APRÈS coup 1 : kit/combo_1 à 0.11 s, vitesse 1.00
+  APRÈS finisher : kit/combo_3 à 0.43 s, vitesse 1.00
+  APRÈS compétence : kit/skill_out à 0.12 s, vitesse 1.00
+  APRÈS dash : kit/dash à 0.14 s, vitesse 1.00
+  APRÈS saut : kit/jump_start à 0.13 s, vitesse 1.00
+  APRÈS réception : kit/land à 0.14 s, vitesse 1.00
+  APRÈS coup de côté : kit/hit_front à 0.14 s, vitesse 1.00
+  APRÈS gros coup : kit/hit_heavy à 0.14 s, vitesse 1.00

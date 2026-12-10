@@ -4,8 +4,8 @@ extends CharacterBody3D
 ## points de vie, expérience, objets et leurs effets spéciaux.
 ## Réglages de base : Inspecteur de Godot. Objets et progression : dossier data/.
 
+const HeroLeanScript := preload("res://src/gameplay/player/hero_lean.gd")
 const BoomerangScript := preload("res://src/gameplay/player/boomerang.gd")
-const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const Fx := preload("res://src/core/fx.gd")
@@ -20,7 +20,6 @@ const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const AimRules := preload("res://src/gameplay/player/aim_rules.gd")
-const AimAssistRules := preload("res://src/gameplay/player/aim_assist_rules.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const RosterKit := preload("res://src/gameplay/player/roster_kit.gd")
@@ -36,6 +35,7 @@ const ItemPickupFx := preload("res://src/vfx/item_pickup_fx.gd")
 const TransformationAura := preload("res://src/vfx/transformation_aura.gd")
 const HeroLight := preload("res://src/vfx/hero_light.gd")
 const ItemBehaviors := preload("res://src/gameplay/items/item_behaviors.gd")
+const HeroAccent := preload("res://src/vfx/hero_accent.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
 @export var hero_id := "fantassin"
@@ -64,6 +64,9 @@ const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
 const HERO_ENERGY := Color(0.25, 0.95, 0.85)
 ## Attaques spéciales : "dash" (attaque en dash), "plunge" (attaque sautée plongeante)
 signal special_attack(kind: String)
+## Coup reçu qui fait reculer le héros (pas les dégâts « doux », ni ceux parés) : `origin` = d'où vient le coup,
+## `knockback` = recul (m/s). Lu par `HeroAnimator` pour la réaction par direction (audit AAA 2026-12-09, constat 9).
+signal hurt(origin: Vector3, knockback: float)
 signal plunge_landed(hits: int)
 signal combo_cue(kind: String)
 ## Esquive au dernier moment : un vrai coup ennemi a été évité pendant le dash (`hero_controller.json > read_dodge`).
@@ -241,45 +244,57 @@ var _last_input_dir := Vector3.ZERO
 var _attack_runner: RefCounted = AttackRunner.new()
 var _attack_phases: Array = AttackRunner.DEFAULT_PHASES
 var _finisher_phases: Array = AttackRunner.DEFAULT_FINISHER_PHASES
-var _base_fov := 75.0
+## Caméra du héros (bras, épaule, champ de vision, secousse, plan d'ultime, visée) : `hero_camera.gd`, nœud enfant
+## « HeroCamera » (audit AAA 2026-12-09, constat 24). Créée avec le héros : les relais marchent avant `_ready`.
+var _cam_rig: Node = HeroCameraScript.new(self)
+## Champ de vision de base du joueur (relais de `HeroCamera.base_fov`).
+var _base_fov: float:
+	get:
+		return _cam_rig.base_fov
+	set(value):
+		_cam_rig.base_fov = value
 var _was_on_floor := true
-var _shake := 0.0
-## Secousse (bruit lisse, F2) et coup de caméra directionnel des coups du héros, lus dans feedback.json (2026-12-03).
-var _shake_model: RefCounted = null
-var _kick: RefCounted = null
-## Plan d'ultime (2026-11-25) : zoom pendant la préparation, éjection et coup de lentille à la frappe ; réglages par
-## héros dans `heroes/<héros>.json > vfx > aaa > ult_camera` (absent = pas de plan). Caméra locale seulement.
-var _cast_cam := CastCamera.new()
-var _screen_punch: CanvasLayer
+## Traumatisme de secousse (relais de `HeroCamera.shake`, lu par `Feedback._apply_roll`).
+var _shake: float:
+	get:
+		return _cam_rig.shake
+	set(value):
+		_cam_rig.shake = value
 var _body_mat: StandardMaterial3D
-var _slash_side := 1.0
-const SwordArc := preload("res://src/vfx/sword_arc.gd")
 const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const SevereFx := preload("res://src/vfx/severe_fx.gd")
-const CastCamera := preload("res://src/gameplay/player/cast_camera.gd")
-const ShakeModel := preload("res://src/core/feedback/shake_model.gd")
-const CameraKickModel := preload("res://src/core/feedback/camera_kick_model.gd")
+const HeroCameraScript := preload("res://src/gameplay/player/hero_camera.gd")
 const SequenceCamera := preload("res://src/gameplay/camera/sequence_camera.gd")
-const ScreenPunch := preload("res://src/vfx/screen_punch.gd")
 const BrecheFx := preload("res://src/vfx/breche_fx.gd")
 const DemainFx := preload("res://src/vfx/demain_fx.gd")
-const WeaponAura := preload("res://src/vfx/weapon_aura.gd")
-const SWORD_MODEL := preload("res://assets/models/weapons/wpn_epee_fantassin.glb")
-const ENERGY_BLADE_SHADER := preload("res://assets/shaders/energy_blade.gdshader")
+const HitPresentScript := preload("res://src/gameplay/player/hero_hit_present.gd")
 ## Énergie bleue de l'épée du Fantassin (trace des coups, aura de la lame)
-const SWORD_ENERGY := Color(0.22, 0.72, 1.0)
-var _sword_energy: StandardMaterial3D
-var _weapon_aura: ShaderMaterial
-var _sword_pulse: Tween
-var _sword_glow_rest := 0.7
-var _sword_mesh: MeshInstance3D
-## Rallonge d'énergie au bout de l'épée (augment et forge « Rallonge d'énergie »).
-var _sword_extension: MeshInstance3D
-var _extension_aura: ShaderMaterial
-## Largeur de la rallonge à sa base (repère de l'épée) : largeur de la lame là où sa pointe commence.
-var _extension_width := 0.0
-## Milieu de la lame (x local) là où la rallonge commence : elle y est posée, puis penche vers la pointe.
-var _extension_base_x := 0.0
+const SWORD_ENERGY := HitPresentScript.SWORD_ENERGY
+## Présentation des coups (épée et rallonge d'énergie, auras des armes, arcs et entailles) : `hero_hit_present.gd`,
+## nœud enfant « HeroHitPresent » (audit AAA 2026-12-09, constat 24).
+var _hit_fx: Node = HitPresentScript.new(self)
+const HeroUltimateScript := preload("res://src/gameplay/player/hero_ultimate.gd")
+const HeroEmpriseScript := preload("res://src/gameplay/player/hero_emprise.gd")
+const HeroSkillScript := preload("res://src/gameplay/player/hero_skill.gd")
+const HeroHurtScript := preload("res://src/gameplay/player/hero_hurt.gd")
+const HeroItemsScript := preload("res://src/gameplay/player/hero_items.gd")
+const HeroSheetScript := preload("res://src/gameplay/player/hero_sheet.gd")
+## Parties du héros sorties de `player.gd` (audit AAA 2026-12-09, constat 24, partie 2) : ultime, passif Emprise,
+## compétence et lames, dégâts reçus et esquive lue, objets et transformations, fiche et touches. Modules sans nœud
+## (RefCounted) créés avec le héros : les relais marchent avant `_ready` ; l'état reste sur le héros.
+var _ult_part: RefCounted = HeroUltimateScript.new(self)
+var _rust_part: RefCounted = HeroEmpriseScript.new(self)
+var _skill_part: RefCounted = HeroSkillScript.new(self)
+var _hurt_part: RefCounted = HeroHurtScript.new(self)
+var _items_part: RefCounted = HeroItemsScript.new(self)
+var _sheet_part: RefCounted = HeroSheetScript.new(self)
+## Lame d'acier et rallonge d'énergie de l'épée du Fantassin (relais de `HeroHitPresent`, lus par les tests et outils).
+var _sword_mesh: MeshInstance3D:
+	get:
+		return _hit_fx.sword_mesh
+var _sword_extension: MeshInstance3D:
+	get:
+		return _hit_fx.sword_extension
 ## Attaque en dash (« percée ») : le héros garde l'élan du dash et traverse les ennemis
 var _strike_ticks_left := 0
 var _strike_recover := 0
@@ -356,6 +371,8 @@ static func _cooldown_ticks(seconds: float) -> int:
 
 
 func _ready() -> void:
+	add_child(_hit_fx)
+	add_child(_net_pred)
 	add_to_group("player")
 	_setup_input_map()
 	load_controller_settings()
@@ -374,7 +391,7 @@ func _ready() -> void:
 		_ram_cfg = hero_dash
 	var model := get_node_or_null("Body/Model")
 	if hero_id == "fantassin" and model != null:
-		# ESSAI (branche de test) : modèle Tripo du Fantassin, clips cuits sur son squelette (tripo_swap.gd)
+		# Modèle Tripo du Fantassin (version retenue), clips cuits sur son squelette (tripo_swap.gd)
 		model = TripoSwap.replace_model(model as Node3D)
 	if hero_id != "fantassin":
 		_roster_kit = RosterKit.new(self, hero_id, hero)
@@ -386,7 +403,7 @@ func _ready() -> void:
 		visual.name = "Model"
 		body.add_child(visual)
 		_model_mats = Toon.stylize(visual, _look({"outline": 0.009, "rim": 0.38}))
-		_attach_weapon_auras(visual)
+		_hit_fx.attach_weapon_auras(visual)
 		if hero_id == "severe":
 			_roster_kit.setup_crescents(visual)
 		$DashTrail.set_model(visual, Roster.COLORS[hero_id])
@@ -400,17 +417,26 @@ func _ready() -> void:
 		roster_animator.setup(self, visual, _roster_kit)
 	elif model != null:
 		_model_mats = Toon.stylize(model, _look({"outline": 0.012, "rim": 0.6, "rim_tint": 0.25}))
-		_fit_sword(model)
+		_hit_fx.fit_sword(model)
 		var animator := preload("res://src/gameplay/player/hero_animator.gd").new()
 		animator.name = "HeroAnimator"
 		add_child(animator)
 		animator.setup(self, model)
 		# Cape vivante (2026-11-27, présentation seule) : chaînes à ressort du GLB v27, `fantassin.json > cape`
 		CapeVivante.install(model, hero.get("cape", {}))
+	# Liseré d'accent : contre-jour à la couleur du héros, qui n'éclaire que son modèle (audit AAA constat 5, hero_accent.gd)
+	var shown := get_node_or_null("Body/Model") as Node3D
+	if shown != null:
+		HeroAccent.install(self, shown, hero.get("look", {}) as Dictionary)
 	_entrance = HeroEntrance.new()
 	_entrance.name = "HeroEntrance"
 	add_child(_entrance)
 	_entrance.call("setup", self, body)
+	# Penché du corps dans l'élan, le freinage et les virages (2026-12-08, présentation seule, hero_lean.gd)
+	var lean := HeroLeanScript.new()
+	lean.name = "HeroLean"
+	add_child(lean)
+	lean.call("setup", self)
 	Combat.events().killed.connect(_on_combat_killed)
 	Combat.events().hit_landed.connect(_on_hit_landed_for_ult)
 	Combat.events().interrupted.connect(_on_combat_interrupted)
@@ -438,21 +464,14 @@ func _ready() -> void:
 		# Héros distant ou bot (plan multijoueur E03a) : ni clavier, ni souris capturée, ni caméra courante. S'il est
 		# entré le premier dans l'arbre, sa caméra a pu devenir courante : elle passe la main (au héros local).
 		camera.current = false
-	_build_shake_models()
-	shake_strength = float(_shake_model.max_offset) * float(_setting_gameplay("screen_shake", 1.0))
+	add_child(_cam_rig)
+	_cam_rig.setup_shake()
 	_progression = GameData.get_domain("progression")
 	_build_stat_block()
 	health = max_health
 	if hub_mode:
 		ult_charge = ult_max()
-	spring_arm.add_excluded_object(get_rid())
-	var cam_cfg: Dictionary = GameData.get_domain("hero_controller").get("camera", {})
-	var pitch := start_pitch_deg if not is_nan(start_pitch_deg) else float(cam_cfg.get("pitch_deg", -10.0))
-	spring_arm.rotation.x = deg_to_rad(clampf(pitch, pitch_min_deg, pitch_max_deg))
-	_apply_camera_settings()
-	var settings := get_node_or_null("/root/Settings")
-	if settings != null:
-		settings.video_changed.connect(_apply_camera_settings)
+	_cam_rig.setup_view()
 	_body_mat = ($Body/Mesh as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D
 
 
@@ -510,32 +529,21 @@ var frame_source: Callable
 ## Stats de mouvement du héros prédit telles que l'hôte les calcule (objets, forge, pactes, ralentissements) :
 ## {nom de stat: valeur}. Lues par `stat` à la place du bloc local pour ces noms seulement.
 var net_motion_stats := {}
-var _net_acks: Array = []
-var _tick_budget := 0.0
-var _net_smooth_keep := 0.8
-## Écart visuel restant (correction douce) et part déjà appliquée au corps et à la caméra.
-var _net_offset := Vector3.ZERO
-var _net_offset_applied := Vector3.ZERO
-## Pas en cours du héros prédit : position au début du pas, vitesse donnée au glissement, sol avant, déplacement hors
-## glissement avant lui, position juste après lui.
-var _rec_from := Vector3.ZERO
-var _rec_vel_in := Vector3.ZERO
-var _rec_floor := false
-var _rec_pre := Vector3.ZERO
-var _rec_after := Vector3.ZERO
+## Prédiction de l'invité (accusés, rejeu, correction douce, contact prédit) : `hero_prediction.gd`, nœud enfant
+## « HeroPrediction » (audit AAA 2026-12-09, constat 24).
+var _net_pred: Node = HeroPredictionScript.new(self)
+## Pas en réserve du héros prédit (relais de `HeroPrediction.tick_budget`, posé par les tests du lien réseau).
+var _tick_budget: float:
+	get:
+		return _net_pred.tick_budget
+	set(value):
+		_net_pred.tick_budget = value
 ## Tick du dernier ultime lancé ici par le héros prédit (−1 : aucun) : la jauge de l'hôte n'est pas reprise pendant
 ## `_ult_grace_ticks` ticks, le temps qu'il reçoive l'appui (net.json > prediction_ult_grace_ticks).
 var _ult_local_at := -1
-## Décalage du coup du combo reçu de l'hôte, en attente de la fin du coup en cours (0 : aucun).
-var _combo_resync := 0
 var _ult_grace_ticks := 45
-## Marge ajoutée au rayon d'un geste pour prédire son contact avec une réplique d'ennemi (net.json >
-## prediction_contact_margin_m, environ le rayon d'un ennemi).
-var _contact_margin := 0.45
-## Avance (s) de la position d'une réplique d'ennemi pour prédire un contact : son retard d'affichage plus l'avance de
-## l'invité (net.json > prediction_contact_lookahead_s).
-var _contact_lookahead := 0.18
 const Prediction := preload("res://src/net/prediction.gd")
+const HeroPredictionScript := preload("res://src/gameplay/player/hero_prediction.gd")
 const InputChannel := preload("res://src/net/input_channel.gd")
 ## Chez l'hôte, héros prédit chez son invité : vrai pendant un tick sans trame reçue, le héros attend au lieu de
 ## répéter sa dernière trame (NetSession, E19). Toujours faux en solo.
@@ -546,6 +554,14 @@ var net_extra_step := false
 
 ## Hub : aucun dégât subi (GDD Menus & hub R2)
 var hub_mode := false
+
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
+	for rig in [_cam_rig, _hit_fx, _net_pred]:
+		if is_instance_valid(rig) and rig.get_parent() == null:
+			rig.free()
 
 
 func is_invulnerable() -> bool:
@@ -574,7 +590,7 @@ func _build_stat_block() -> void:
 ## F5 (Stats) : les PV actuels suivent le changement de PV max ; un changement de stat ne tue jamais.
 func _on_stat_changed(stat_name: StringName, old_value: float, new_value: float) -> void:
 	if stat_name == &"sword_reach_mult":
-		_update_sword_extension()
+		_hit_fx.update_sword_extension()
 	if stat_name != &"max_health":
 		return
 	var r := StatFormulas.apply_max_health_change(health, old_value, new_value)
@@ -588,79 +604,43 @@ func special_count(special: String) -> int:
 
 
 ## Recul et tangage ajoutés à la caméra par les aides de lisibilité (mêlée, `hero_readability.gd`), présentation
-## seulement : le tangage choisi par le joueur reste `spring_arm.rotation.x - camera_pitch_offset`.
-var camera_extra_distance := 0.0
-var _blade_ult_stop_ms := -100000
-var camera_pitch_offset := 0.0
-var _camera_distance := -1.0
+## seulement : le tangage choisi par le joueur reste `spring_arm.rotation.x - camera_pitch_offset`. Relais de
+## `HeroCamera` (extra_distance, pitch_offset, shoulder_scale).
+var camera_extra_distance: float:
+	get:
+		return _cam_rig.extra_distance
+	set(value):
+		_cam_rig.extra_distance = value
+var camera_pitch_offset: float:
+	get:
+		return _cam_rig.pitch_offset
+	set(value):
+		_cam_rig.pitch_offset = value
 ## Vue à l'épaule (2026-11-23) : part du décalage voulu, de 1 (à l'épaule) à 0 (héros centré, mêlée).
-var camera_shoulder_scale := 1.0
-var _shoulder_offset := 0.0
-var _shoulder_margin := 0.3
-var _shoulder_k := 6.0
+var camera_shoulder_scale: float:
+	get:
+		return _cam_rig.shoulder_scale
+	set(value):
+		_cam_rig.shoulder_scale = value
 
 
-## Héros local : pose sur la trame la visée du viseur fixe (centre de l'écran). Le rayon de la caméra touche le décor
-## ou un ennemi (sinon il s'arrête à `max_range_m`) ; le héros vise ce point depuis sa poitrine (`AimRules.aim_from`).
+## Héros local : visée du viseur fixe posée sur la trame (`HeroCamera.aimed`).
 func _aimed(frame: RefCounted) -> RefCounted:
-	if camera == null or not camera.is_inside_tree():
-		return frame
-	var cfg := _aim_cfg()
-	var from := camera.global_position
-	var dir := -camera.global_basis.z
-	var reach := float(cfg.get("max_range_m", 80.0))
-	var point := from + dir * reach
-	var ray := PhysicsRayQueryParameters3D.create(from, point, 1 | HitQuery.LAYER_ENEMY, [get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
-	if not hit.is_empty():
-		point = hit["position"]
-	var aim := AimRules.aim_from(global_position + Vector3.UP * float(cfg.get("origin_height", 1.2)), point, dir,
-		float(cfg.get("min_point_m", 2.0)))
-	return frame.call("with_aim", aim.x, aim.y)
+	return _cam_rig.aimed(frame)
 
 
 func _aim_cfg() -> Dictionary:
 	return GameData.get_domain("hero_controller").get("aim", {})
 
 
-## Aide à la visée à la manette (viseur fixe, morceau 2 ; `AimAssistRules`, `aim > assist`) pour ce tick de stick droit
-## appuyé à `stick` (0 à 1) : `{"slow": facteur de vitesse de la caméra, "pull": Vector2(lacet, tangage) de collage}`.
-## Rien (`{}`) sans caméra, option coupée ou aucun ennemi visible près du centre de l'écran.
+## Aide à la visée à la manette pour ce tick (`HeroCamera.gamepad_aim_assist`, lu par `LocalInput`).
 func gamepad_aim_assist(stick: float, delta: float) -> Dictionary:
-	if camera == null or not camera.is_inside_tree() or not bool(_setting_gameplay("aim_assist", true)):
-		return {}
-	var cfg: Dictionary = _aim_cfg().get("assist", {})
-	if cfg.is_empty():
-		return {}
-	var cam_pos := camera.global_position
-	var cam_dir := -camera.global_basis.z
-	var reach := float(cfg.get("max_range_m", 30.0))
-	var points: Array = []
-	for enemy: Node in get_tree().get_nodes_in_group("enemy"):
-		var e := enemy as Node3D
-		if e == null or not e.is_inside_tree() or e.get("is_dead") == true \
-				or e.global_position.distance_to(global_position) > reach:
-			continue
-		points.append(e.global_position + Vector3.UP * float(cfg.get("target_height", 1.0)))
-	var cone := float(cfg.get("cone_deg", 6.0))
-	var i := AimAssistRules.pick(cam_pos, cam_dir, points, cone, reach + spring_arm.spring_length + 2.0)
-	if i < 0:
-		return {}
-	var target: Vector3 = points[i]
-	# Pas d'aide à travers un mur : la cible doit être vue depuis la caméra
-	var ray := PhysicsRayQueryParameters3D.create(cam_pos, target, 1, [get_rid()])
-	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
-		return {}
-	var angle := rad_to_deg(cam_dir.angle_to(target - cam_pos))
-	return {"slow": AimAssistRules.slowdown(angle, cone, float(cfg.get("slow_factor", 0.55))),
-		"pull": AimAssistRules.pull(AimAssistRules.error_to(cam_pos, cam_dir, target), stick,
-			float(cfg.get("pull_deg_s", 14.0)), delta)}
+	return _cam_rig.gamepad_aim_assist(stick, delta)
 
 
-## Tourne la caméra de `yaw` et `pitch` radians (positif = gauche, haut) sans l'inversion de l'axe vertical des options :
-## sert aux corrections automatiques (aide à la visée), pas aux gestes du joueur.
+## Correction automatique de la caméra (aide à la visée), sans l'inversion de l'axe vertical (`HeroCamera.nudge`).
 func nudge_camera(yaw: float, pitch: float) -> void:
-	_rotate_camera(yaw, -pitch if bool(_setting_gameplay("invert_y", false)) else pitch)
+	_cam_rig.nudge(yaw, pitch)
 
 
 ## Direction à plat de la visée (viseur fixe, morceau 2 du 2026-12-03) : compétences, charges, ultimes, plongée et
@@ -685,20 +665,6 @@ func aim_ground_distance(max_m: float) -> float:
 	return AimRules.ground_distance(aim_pitch, height, minf(float(cfg.get("ground_min_m", 1.5)), max_m), max_m)
 
 
-## Caméra : distance et hauteur depuis hero_controller.json > camera, champ de vision depuis Options > Vidéo.
-func _apply_camera_settings() -> void:
-	var cam_cfg: Dictionary = GameData.get_domain("hero_controller").get("camera", {})
-	_camera_distance = float(cam_cfg.get("distance", spring_arm.spring_length))
-	spring_arm.spring_length = _camera_distance + camera_extra_distance
-	pivot.position.y = float(cam_cfg.get("pivot_height", pivot.position.y))
-	_shoulder_offset = float(cam_cfg.get("shoulder_offset", 0.0))
-	_shoulder_margin = float(cam_cfg.get("shoulder_wall_margin", 0.3))
-	_shoulder_k = float(cam_cfg.get("shoulder_k", 6.0))
-	var settings := get_node_or_null("/root/Settings")
-	_base_fov = float(settings.video.get("fov", camera.fov)) if settings != null else camera.fov
-	camera.fov = _base_fov
-
-
 ## Options de rendu « peint » du modèle : valeurs par défaut du code, remplacées par le bloc `look` des données du
 ## héros (outline, rim, rim_tint, brightness, glow). Exemple : `{"brightness": 1.0, "glow": 1.2}`.
 func _look(defaults: Dictionary) -> Dictionary:
@@ -712,28 +678,16 @@ func _setting_gameplay(key: String, fallback: Variant) -> Variant:
 	return settings.gameplay.get(key, fallback)
 
 
+## Geste du joueur sur la caméra (souris, stick droit ; `HeroCamera.turn`).
 func _rotate_camera(yaw_delta: float, pitch_delta: float) -> void:
-	if bool(_setting_gameplay("invert_y", false)):
-		pitch_delta = -pitch_delta
-	pivot.rotation.y += yaw_delta
-	var user_pitch := clampf(spring_arm.rotation.x - camera_pitch_offset + pitch_delta,
-		deg_to_rad(pitch_min_deg), deg_to_rad(pitch_max_deg))
-	set_camera_assist(camera_extra_distance, camera_pitch_offset, user_pitch)
+	_cam_rig.turn(yaw_delta, pitch_delta)
 
 
 ## Aide de caméra en mêlée (`hero_readability.gd`) : `extra_distance` m ajoutés au bras, `pitch_offset` rad ajoutés au
-## tangage du joueur, sans jamais sortir de [pitch_min_deg, pitch_max_deg] ; 0, 0 rend la caméra du joueur.
-## `user_pitch` (interne) : tangage du joueur, par défaut celui du moment.
+## tangage du joueur, bornés à [pitch_min_deg, pitch_max_deg] ; 0, 0 rend la caméra du joueur (`HeroCamera.set_assist`).
 ## Exemple : `hero.set_camera_assist(1.6, deg_to_rad(-10.0))`.
 func set_camera_assist(extra_distance: float, pitch_offset: float, user_pitch := NAN) -> void:
-	if is_nan(user_pitch):
-		user_pitch = spring_arm.rotation.x - camera_pitch_offset
-	var total := clampf(user_pitch + pitch_offset, deg_to_rad(pitch_min_deg), deg_to_rad(pitch_max_deg))
-	camera_pitch_offset = total - user_pitch
-	spring_arm.rotation.x = total
-	camera_extra_distance = maxf(extra_distance, 0.0)
-	if _camera_distance >= 0.0:
-		spring_arm.spring_length = _camera_distance + camera_extra_distance
+	_cam_rig.set_assist(extra_distance, pitch_offset, user_pitch)
 
 
 ## Entrées : `LocalInput` pour le héros local ; sinon paquets injectés (réseau, rejeu, tests) via `submit_frame`.
@@ -791,24 +745,14 @@ func _physics_process(delta: float) -> void:
 			if net_extra_step:
 				_step(delta)   # chez l'hôte, rattrapage d'un invité prédit après une rafale perdue (E19)
 		return
-	# Héros prédit de l'invité (E19) : accusés de l'hôte d'abord, puis 0, 1 ou 2 pas selon la dilatation d'horloge
-	# (±5 % au plus : un pas de plus ou de moins tous les 20 ticks au pire, jamais Engine.time_scale)
-	_apply_net_acks()
-	_tick_budget += float(prediction.get("dilation"))
-	var steps := clampi(floori(_tick_budget), 0, 2)
-	_tick_budget -= float(steps)
-	for i in steps:
-		_step(delta)
-	if steps == 0:
-		_update_camera(delta)
-	_net_offset = Prediction.decay_offset(_net_offset, _net_smooth_keep)
-	_apply_net_offset()
+	# Héros prédit de l'invité (E19) : accusés de l'hôte, 0, 1 ou 2 pas, correction douce (`HeroPrediction`)
+	_net_pred.physics_step(delta)
 
 
 ## Un pas de simulation du héros (un tick).
 func _step(delta: float) -> void:
 	_sim_tick += 1
-	_rec_from = global_position
+	_net_pred.rec_from = global_position
 	if _local_input != null:
 		_local_input.gamepad_look(delta)
 	if replica and not predicted and not puppet:
@@ -1584,7 +1528,7 @@ func _start_attack() -> void:
 			velocity += _attack_dir * (4.5 if finisher else 3.4)
 		else:
 			velocity += _attack_dir * (5.0 if finisher else 2.5)
-		_play_slash()
+		_hit_fx.play_slash()
 	_swing_hits.reset()
 	_swing_cut_done = false
 	_swing_landed = false
@@ -1918,151 +1862,24 @@ func _kit_state(extra: Dictionary) -> Dictionary:
 	return state
 
 
+## Appui sur la compétence : lancer, rappel ou compétence du roster (relais de `HeroSkill.use`).
 func _use_skill() -> void:
-	var recast: bool = _roster_kit.has_recast() if _roster_kit else _has_boomerang_out()
-	if HeroKit.skill_refusal(_kit_state({"cooldown_left": _skill_cooldown_left, "recast": recast,
-			"locked": _breche_locked() or _severe_casting() or _demain_casting() or (hero_id == "breche" and is_dashing)})) != HeroKit.OK:
-		return
-	# La compétence part : charge et piqué s'arrêtent. Le rappel de la lame du Fantassin garde la charge (Estoc chargé armé)
-	if _roster_kit or not recast:
-		_moves.cancel()
-	if _roster_kit:
-		var aim := aim_forward()
-		_roster_kit.use_skill(aim)
-		if not recast:
-			_skill_cooldown_left = _skill_cooldown_total()
-		skill_used.emit()
-		return
-	if recast:
-		var recalled_primary := false
-		for i in _boomerangs.size():
-			var b = _boomerangs[i]
-			if is_instance_valid(b):
-				var recalled: bool = b.call("recall")
-				if i == 0 and recalled:
-					_manual_recall = true
-					recalled_primary = true
-		if recalled_primary and special_count("unique_recall_blades") > 0:
-			var aim := AimRules.vector(aim_yaw, maxf(aim_pitch, 0.0))   # même hauteur que la lame principale
-			var count := int(ItemDB.special_param("unique_recall_blades", "count", 4.0))
-			var spread := ItemDB.special_param("unique_recall_blades", "spread_rad", 0.6)
-			for i in count:
-				var angle := lerpf(-spread * 0.5, spread * 0.5, float(i) / maxf(count - 1, 1))
-				_spawn_boomerang(aim.rotated(Vector3.UP, angle), false)
-		return
-	# Lame vers le viseur, en hauteur aussi (un viseur baissé la garde à plat : à 1,1 m elle touche déjà les ennemis au sol)
-	var dir := AimRules.vector(aim_yaw, maxf(aim_pitch, 0.0))
-	_manual_recall = false
-	body.rotation.y = aim_yaw
-	_boomerangs.clear()
-	if _spin_throw_open():
-		_spin_throw(dir)
-		return
-	# « Boomerang Jumeau » et « Lame de renfort » : lames supplémentaires en éventail, sans limite de nombre
-	var total := 1 + special_count("twin_boomerang") + roundi(stat("blade_count_add"))
-	var spread := HeroKit.blade_fan_step(total, ItemDB.special_param("twin_boomerang", "angle_deg", 22.0),
-			float(hero.get("skill", {}).get("max_fan_deg", 75.0)))
-	for i in total:
-		_spawn_boomerang(dir.rotated(Vector3.UP, HeroKit.blade_fan_offset(i, spread)), i == 0)
-	_skill_cooldown_left = _skill_cooldown_total()
-	_rust_cut_left = float(hero.get("passive", {}).get("cooldown_cut_max_per_throw", -1.0))
-	Audio.play(_attack_sfx("blade_throw", "blade_throw"), global_position)
-	if hero_id == "fantassin" and FantassinFx.enabled(self):
-		FantassinFx.blade_throw(get_parent(), global_position + Vector3.UP * 1.1, dir, stat("sword_reach_mult"))
-	_squash(Vector3(1.15, 0.9, 1.15))
-	skill_used.emit()
+	_skill_part.use()
 
 
-## Moulinet-Lame (audit des héros 2026-12-05, §3.2 n° 3 ; `combos > spin_throw`) : vrai pendant les ticks actifs du
-## Moulinet et les `late_ticks` ticks suivants.
-func _spin_throw_open() -> bool:
-	var c: Dictionary = hero.get("combos", {}).get("spin_throw", {})
-	if c.is_empty() or not is_attacking or _variant != "pause" or hero_id != "fantassin":
-		return false
-	if _attack_runner.phase == AttackRunner.Phase.ACTIVE:
-		return true
-	return _attack_runner.phase == AttackRunner.Phase.RECOVERY \
-		and int(_attack_runner.phases[2]) - _attack_runner.ticks_left() < int(c.get("late_ticks", 6))
-
-
-## Lance `blades` lames en cercle autour du héros (dégâts et portée réduits) ; la première est la lame principale.
-func _spin_throw(dir: Vector3) -> void:
-	var c: Dictionary = hero["combos"]["spin_throw"]
-	var count := maxi(int(c.get("blades", 8)), 1)
-	var flat := Vector3(dir.x, 0.0, dir.z).normalized()
-	for i in count:
-		_spawn_boomerang(flat.rotated(Vector3.UP, TAU * float(i) / float(count)), i == 0)
-		var blade := _boomerangs[_boomerangs.size() - 1]
-		blade.set("damage", float(blade.get("damage")) * float(c.get("damage_mult", 0.5)))
-		blade.set("max_distance", float(c.get("range", 6.0)) * stat("blade_range_mult"))
-	_skill_cooldown_left = _skill_cooldown_total()
-	_rust_cut_left = float(hero.get("passive", {}).get("cooldown_cut_max_per_throw", -1.0))
-	Audio.play(_attack_sfx("blade_throw", "blade_throw"), global_position)
-	if FantassinFx.enabled(self):
-		FantassinFx.moulinet(get_parent(), global_position, flat, float(c.get("range", 6.0)) * 0.5, stat("sword_reach_mult"))
-	combo_cue.emit("spin_throw")
-	skill_used.emit()
-
-
-## Estoc chargé armé (audit des héros 2026-12-05, §3.2 n° 4 ; `combos > armed_thrust`) : appelé au relâchement de
-## l'Estoc chargé. Dans la fenêtre de rappel, le bonus de rappel est multiplié et le début de la ruée est invulnérable.
+## Estoc chargé armé : vrai si le rappel de la lame l'arme (relais de `HeroSkill.arm_charged_thrust`).
 func arm_charged_thrust() -> bool:
-	var c: Dictionary = hero.get("combos", {}).get("armed_thrust", {})
-	if c.is_empty() or _return_cut_ticks <= 0:
-		return false
-	_consume_return_cut()
-	_return_cut_mult = float(c.get("bonus_mult", 2.0))
-	_lunge_invuln_pending = int(c.get("invulnerable_ticks", 4))   # converti par `start_lunge`, qui connaît la durée
-	combo_cue.emit("armed_thrust")
-	return true
+	return _skill_part.arm_charged_thrust()
 
 
+## Lance une lame boomerang vers `dir` (relais de `HeroSkill.spawn_boomerang`).
 func _spawn_boomerang(dir: Vector3, primary: bool) -> void:
-	var boomerang := BoomerangScript.new() as Node3D
-	boomerang.set("thrower", self)
-	boomerang.set("direction", dir)
-	boomerang.set("damage", skill_damage * stat("skill_damage_mult"))
-	boomerang.set("max_distance", skill_range * stat("blade_range_mult"))
-	boomerang.set("return_damage_mult", stat("blade_return_mult"))
-	get_parent().add_child(boomerang)
-	boomerang.global_position = global_position + Vector3(0.0, 1.1, 0.0) + dir * 0.8
-	if primary:
-		boomerang.connect("caught", _on_boomerang_caught)
-		# La croix quitte le dos du Fantassin pendant le vol (bible §5)
-		_set_back_blades_visible(false)
-		# Méthode liée, pas de fonction anonyme qui capture le héros : la connexion meurt avec lui (audit point 73)
-		boomerang.tree_exited.connect(_set_back_blades_visible.bind(true))
-	_boomerangs.append(boomerang)
+	_skill_part.spawn_boomerang(dir, primary)
 
 
-func _set_back_blades_visible(on: bool) -> void:
-	if not is_inside_tree():
-		return
-	var model := get_node_or_null("Body/Model")   # ancien ou nouveau modèle (le chemin du squelette diffère)
-	var blades := model.find_child("Lames", true, false) as Node3D if model != null else null
-	if blades:
-		blades.visible = on
-
-
+## Vrai tant qu'une lame lancée est en vol (relais de `HeroSkill.has_boomerang_out`).
 func _has_boomerang_out() -> bool:
-	for b in _boomerangs:
-		if is_instance_valid(b) and not b.is_queued_for_deletion():
-			return true
-	return false
-
-
-func _on_boomerang_caught() -> void:
-	Audio.play(_attack_sfx("blade_catch", "blade_catch"), global_position)
-	if hero_id == "fantassin" and FantassinFx.enabled(self):
-		FantassinFx.blade_catch(get_parent(), global_position + Vector3.UP * 1.2)
-	_skill_cooldown_left *= 1.0 - skill_catch_refund
-	if bool(_hero_light().get("body_flash_on_catch", true)):
-		_flash(HERO_ENERGY)
-	if _manual_recall and not _dead:
-		_return_cut_ticks = int(hero.get("skill", {}).get("return_cut_ticks", 18))
-		_pulse_sword(3.5)
-		combo_cue.emit("return_cut_ready")
-	_manual_recall = false
+	return _skill_part.has_boomerang_out()
 
 
 func get_dash_cooldown_ratio() -> float:
@@ -2071,12 +1888,9 @@ func get_dash_cooldown_ratio() -> float:
 	return _dash_cooldown_left / _dash_cooldown_total()
 
 
+## Part de recharge restante de la compétence (0 à 1, HUD) (relais de `HeroSkill.cooldown_ratio`).
 func get_skill_cooldown_ratio() -> float:
-	if replica and not predicted and _net_skill_ratio >= 0.0:
-		return _net_skill_ratio
-	if _has_boomerang_out():
-		return 1.0
-	return _skill_cooldown_left / _skill_cooldown_total()
+	return _skill_part.cooldown_ratio()
 
 
 ## Secondes de recharge restantes du dash, pour l'affichage chiffré du HUD (audit du 2026-12-04, point 39).
@@ -2093,12 +1907,9 @@ func is_skill_in_flight() -> bool:
 	return hero_id == "fantassin" and _has_boomerang_out()
 
 
+## Texte de l'invite de la compétence (HUD) (relais de `HeroSkill.prompt`).
 func skill_prompt() -> String:
-	if _roster_kit and _roster_kit.has_recast():
-		return "Lancer les remparts" if hero_id == "breche" else "Retour"
-	if hero_id == "fantassin" and _has_boomerang_out():
-		return "Rappeler la lame"
-	return str(hero.get("skill", {}).get("name", "Lame"))
+	return _skill_part.prompt()
 
 
 func crescent_prompt() -> String:
@@ -2119,12 +1930,9 @@ func skill_recast_ratio() -> float:
 	return _roster_kit.recast_ratio() if _roster_kit else -1.0
 
 
+## Hub : coup du mannequin encaissé par la garde de Brèche (relais de `HeroSkill.practice_guard_impact`).
 func practice_guard_impact() -> bool:
-	if not hub_mode or hero_id != "breche" or _roster_kit.guard_left <= 0.0:
-		return false
-	_roster_kit.store_impact(8.0)
-	Audio.play(_attack_sfx("parry", "shield_block"), global_position)
-	return true
+	return _skill_part.practice_guard_impact()
 
 
 # --- Esquive au dernier moment ---------------------------------------------------
@@ -2139,86 +1947,31 @@ func is_read_empowered() -> bool:
 	return _read_ticks > 0
 
 
-## Appelé par `Combat.apply` (serveur seulement) quand un coup est ignoré parce que le héros est invulnérable.
-## Un vrai coup ennemi évité pendant le dash (ou la ruée invulnérable qui le prolonge) est « lu », une fois par dash :
-## le dash redevient prêt peu après la fin du dash en cours et le prochain coup est renforcé (GDD Contrôleur du héros,
-## Player Fantasy). Aucun ralenti : le multijoueur partage le temps.
+## Combat : coup ignoré pendant l'invulnérabilité (esquive lue) (relais de `HeroHurt.on_hit_evaded`).
 func on_hit_evaded(packet: RefCounted) -> void:
-	var cfg := _read_cfg()
-	if _dead or not bool(cfg.get("enabled", false)):
-		return
-	var dodging := is_dashing or (_strike_ticks_left > 0 and _special_kind == "dash")
-	if not HeroKit.is_read_dodge(dodging, _read_this_dash, packet.soft):
-		return
-	_read_this_dash = true
-	var dash_left := float(_dash_ticks_left) / TICKS_PER_SECOND if is_dashing else 0.0
-	var floor_extra := float(GameData.get_domain("hero_controller").get("dash", {}).get("cooldown_min_extra_seconds", 0.25))
-	_dash_cooldown_left = HeroKit.read_dodge_cooldown(_dash_cooldown_left, dash_left,
-		float(cfg.get("refill_after_dash_seconds", 0.25)), floor_extra)
-	_read_ticks = _cooldown_ticks(float(cfg.get("empowered_seconds", 1.5)))
-	_read_spent = false
-	read_dodge.emit()
-	combo_cue.emit("esquive_lue")
-	var color := Color(str(cfg.get("flash_color", "#ffd25a")))
-	_flash(color, float(cfg.get("flash_strength", 1.0)))
-	Audio.play(str(cfg.get("sound", "esquive_lue")), global_position)
-	# Éclat or de part et d'autre du buste, en travers du dash (jamais un cercle au sol : leçon du 2026-11-22)
-	var sp: Dictionary = cfg.get("sparks", {})
-	var side := _dash_direction.cross(Vector3.UP)
-	if side.length() < 0.1:
-		side = Vector3.RIGHT
-	for s in [-1.0, 1.0]:
-		ImpactSparks.spawn(get_parent(), global_position + Vector3(0.0, 1.1, 0.0), side * s + Vector3(0.0, 0.6, 0.0),
-			color, int(float(sp.get("count", 14)) * 0.5), float(sp.get("speed", 7.5)), float(sp.get("life", 0.32)),
-			float(sp.get("size", 1.0)))
+	_hurt_part.on_hit_evaded(packet)
 
 
-## Le coup renforcé a touché `target` : étincelles or sur la première cible, bonus retiré au tick suivant.
+## Le coup renforcé par l'esquive lue a touché `target` (relais de `HeroHurt.spend_read_dodge`).
 func _spend_read_dodge(target: Object) -> void:
-	if _read_spent:
-		return
-	_read_spent = true
-	var cfg := _read_cfg()
-	var hs: Dictionary = cfg.get("hit_sparks", {})
-	if target is Node3D and is_instance_valid(target):
-		# Gerbes sur les côtés et vers le haut : vers l'avant, la cible elle-même les cacherait à la caméra
-		var at: Vector3 = (target as Node3D).global_position + Vector3(0.0, 1.0, 0.0)
-		var side := (at - global_position).cross(Vector3.UP).normalized()
-		if side.length() < 0.1:
-			side = Vector3.RIGHT
-		for s in [-1.0, 1.0]:
-			ImpactSparks.spawn(get_parent(), at, side * s + Vector3(0.0, 0.8, 0.0), Color(str(cfg.get("flash_color", "#ffd25a"))),
-				int(float(hs.get("count", 10)) * 0.5), float(hs.get("speed", 8.0)), float(hs.get("life", 0.28)),
-				float(hs.get("size", 1.0)))
+	_hurt_part.spend_read_dodge(target)
 
 
 # --- Dégâts reçus -------------------------------------------------------------
 
-## Profil lu par Combat.apply (armure en points, résistances par type, invulnérabilités).
+## Profil lu par Combat.apply (armure, résistances, invulnérabilités) (relais de `HeroHurt.combat_profile`).
 func combat_profile() -> Dictionary:
-	return {"armor": stat("armor"), "resist": StatCatalog.resistances(stat_block),
-			"invulnerable": is_invulnerable(), "dead": _dead, "team": "hero"}
+	return _hurt_part.combat_profile()
 
 
+## Multiplicateur des dégâts reçus (garde, mutateurs, Mur d'acier) (relais de `HeroHurt.incoming_multiplier`).
 func incoming_multiplier(packet: RefCounted) -> float:
-	# « damage_taken_mult » : dégâts subis (mutateur Sang Chaud, GDD Mutateurs F3)
-	return (_roster_kit.guard_multiplier() if _roster_kit else 1.0) * stat("damage_taken_mult") * _front_block(packet)
+	return _hurt_part.incoming_multiplier(packet)
 
 
-## Mur d'acier (Brèche, clic maintenu) : multiplicateur des dégâts d'un coup venu de face pendant la charge.
+## Mur d'acier (Brèche) : multiplicateur d'un coup venu de face (relais de `HeroHurt.front_block`).
 func _front_block(packet: RefCounted) -> float:
-	if not is_charging() or not (hero.get("combos", {}) as Dictionary).get("charge", {}).has("front_block"):
-		return 1.0
-	# Seuls les coups d'un ennemi sont parés : pas les dégâts sur la durée ni les pièges du décor. Les orbes des tireurs
-	# (`projectile`, sans source : le tireur peut être mort) sont des coups d'ennemi venus de face (audit 2026-12-04, point 22)
-	if packet.soft:
-		return 1.0
-	var enemy_shot: bool = packet.tag == "projectile" and packet.team == "enemy"
-	if not enemy_shot and (packet.source == null or not is_instance_valid(packet.source)):
-		return 1.0
-	var c: Dictionary = hero["combos"]["charge"]
-	return HeroMoves.front_block_multiplier(global_position, aim_forward(),
-		packet.origin, float(c.get("front_half_angle_deg", 70.0)), float(c.get("front_block", 0.6)))
+	return _hurt_part.front_block(packet)
 
 
 ## Vrai pendant une charge de clic maintenu (combos avancés).
@@ -2257,7 +2010,7 @@ func on_damage(final: int, packet: RefCounted) -> void:
 	if _roster_kit and _roster_kit.guard_left > 0.0:
 		# Audit des héros 2026-12-05 : le stock part du coup reçu avant la garde et l'armure (`packet.base`),
 		# sinon plus Brèche avait d'armure, moins elle stockait
-		_roster_kit.store_impact(maxf(float(packet.base), dmg), soft)
+		_roster_kit.store_impact(maxf(float(packet.base), dmg), soft, packet.source)
 		Audio.play(_attack_sfx("parry", "shield_block"), global_position)
 		if health <= 0.0:
 			_die()
@@ -2286,6 +2039,7 @@ func on_damage(final: int, packet: RefCounted) -> void:
 	Audio.play("hurt", global_position)
 	add_shake(Feedback.trauma("hurt"))
 	_hit_stop(Feedback.ms("hurt"))
+	hurt.emit(from, knockback)
 	if health <= 0.0:
 		_die()
 
@@ -2325,74 +2079,14 @@ static func _sec_to_ticks(seconds: float) -> int:
 	return maxi(0, roundi(seconds * 60.0))
 
 
-## Réglages du plan d'ultime du héros (vide = aucun) : `heroes/<héros>.json > vfx > aaa > ult_camera`, seulement en
-## rendu AAA du héros, sur la caméra de CE poste (jamais pour un héros distant ou un bot) et si la secousse n'est pas
-## coupée dans les options.
-func _cast_camera_cfg() -> Dictionary:
-	if not camera.current or _motion_scale() <= 0.0:
-		return {}
-	var v: Dictionary = hero.get("vfx", {})
-	if str(v.get("style", "aaa")) != "aaa":
-		return {}
-	return (v.get("aaa", {}) as Dictionary).get("ult_camera", {})
-
-
 ## Part de mouvement d'écran voulue par le joueur (Options > secousse de l'écran, 0..1).
 func _motion_scale() -> float:
-	return clampf(float(_setting_gameplay("screen_shake", 1.0)), 0.0, 1.0)
+	return _cam_rig.motion_scale()
 
 
-func _start_cast_camera(windup: float) -> void:
-	var c := _cast_camera_cfg()
-	if c.is_empty() or puppet:
-		return   # marionnette : l'ultime d'un autre joueur ne prend ni la caméra ni l'écran de ce poste
-	_cast_cam.begin(windup, c)
-	if _screen_punch == null:
-		_screen_punch = ScreenPunch.attach(self)
-	_screen_punch.call("charge", windup, c, _motion_scale())
-
-
-func _release_cast_camera() -> void:
-	if not _cast_cam.active():
-		return
-	var c := _cast_camera_cfg()
-	_cast_cam.release(c)
-	if _screen_punch != null:
-		_screen_punch.call("release", c, _motion_scale())
-
-
+## Mort du héros (relais de `HeroHurt.die`).
 func _die() -> void:
-	_entrance_lock_ticks = 0
-	_cast_cam.cancel()
-	if _screen_punch != null:
-		_screen_punch.call("stop")
-	_dead = true
-	_moves.cancel(true)
-	_clear_combo_flags()
-	_air_cast_left = 0
-	# Tous les héros (audit 2026-11-13) : tué en pleine plongée, le héros réapparaissait en frappant le sol
-	_plunging = false
-	_plunge_recover = 0
-	if hero_id == "breche":
-		is_dashing = false
-		_ram_armed = false
-	# Tous les héros (audit 2026-12-04, point 21) : tué pendant un coup ou une ruée (Estoc chargé, attaque en dash), le
-	# héros reprenait ce coup à sa réapparition
-	_cancel_attack()
-	_strike_ticks_left = 0
-	if _roster_kit:
-		_roster_kit.reset()
-	_ult_windup_left = -1.0
-	for b in _boomerangs:
-		if is_instance_valid(b):
-			b.queue_free()
-	_boomerangs.clear()
-	body.visible = true
-	died.emit()
-	# Mort propre à chaque héros : vrai clip de squelette (HeroEntrance, 2026-11-25). Sans données, le clip de mort du
-	# modèle joué par l'animateur (signal `died`). Le corps n'est plus jamais aplati.
-	if _entrance != null:
-		_entrance.call("play", "death")
+	_hurt_part.die()
 
 
 ## Réplique (invité réseau, plan multijoueur E10a) : PV, PV max et état « à terre » donnés par l'hôte. Affichage seulement
@@ -2416,36 +2110,9 @@ func apply_replica_state(hp: float, hp_max: float, dead: bool) -> void:
 				_entrance.call("stop")
 
 
-## Réplique (E13d) : transformation `id` gagnée chez l'hôte. Seulement ce qui se voit (taille, aura, éclat, bannière
-## du HUD) : les stats et effets restent ceux de l'hôte.
+## Réplique (E13d) : transformation `id` gagnée chez l'hôte, montrée seulement (relais de `HeroItems.apply_replica_transformation`).
 func apply_replica_transformation(id: String) -> void:
-	if not replica or transformations.has(id):
-		return
-	var catalog := ItemDB.data()
-	var found := Transformations.awakening_def(catalog, hero_id)
-	if str(found.get("id", "")) != id:
-		found = {}
-		for family: String in (Transformations.config(catalog).get("families", {}) as Dictionary):
-			var def := Transformations.family_def(catalog, family)
-			if str(def.get("id", "")) == id:
-				found = def
-				break
-	if found.is_empty():
-		return
-	transformations.append(id)
-	var scale_mult := float(found.get("scale", 1.0))
-	if scale_mult != 1.0 and body != null:
-		body.scale *= scale_mult
-	var color := Color(str(found.get("color", "#ffffff")))
-	if _transfo_aura == null:
-		_transfo_aura = TransformationAura.new()
-		_transfo_aura.name = "AuraTransformations"
-		add_child(_transfo_aura)
-	_transfo_aura.call("add_transformation", color)
-	_flash(color)
-	if is_inside_tree() and get_parent() != null:
-		ItemPickupFx.transformation(get_parent(), self, found)
-	transformation_gained.emit(found)
+	_items_part.apply_replica_transformation(id)
 
 
 ## Réplique (E13d) : `flags` (SnapshotCodec.HERO_*), jauge d'ultime et recharges de l'hôte (parts de 0 à 1). Le HUD
@@ -2468,62 +2135,25 @@ func apply_replica_status(flags: int, ult_ratio: float, dash_ratio: float, skill
 		ultimate_changed.emit(float(_ult.charge), top)
 
 
-## `move_and_slide()` du pas ; le héros prédit note en plus la vitesse donnée, le sol avant le pas et la position
-## obtenue (historique du rejeu, E19).
+## Glissement du pas, noté pour le rejeu du héros prédit (`HeroPrediction.slide_and_record`).
 func _slide_and_record() -> void:
-	if not predicted:
-		move_and_slide()
-		return
-	_rec_vel_in = velocity
-	_rec_floor = is_on_floor()
-	_rec_pre = global_position - _rec_from   # pas du kit avant le glissement (Aller-retour de Demain-9 : move_and_collide)
-	move_and_slide()
-	_rec_after = global_position
+	_net_pred.slide_and_record()
 
 
-## Héros prédit, fin du pas : note le tick dans l'historique du rejeu (E19), avec ce qui l'a déplacé hors du glissement.
+## Héros prédit, fin du pas : tick noté dans l'historique du rejeu (`HeroPrediction.record_step`).
 func _record_step() -> void:
-	if predicted:
-		_apply_combo_resync()
-		prediction.call("record", _sim_tick, _rec_vel_in, _rec_floor, global_position, _combo_as_host(), _dash_cd_ticks,
-			_skill_cd_ticks, _rec_pre, global_position - _rec_after, net_lock_ticks(), velocity, _ult_windup_ticks)
+	_net_pred.record_step()
 
 
 ## Invité réseau (plan multijoueur E19) : ce héros LOCAL passe en prédiction (voir `predicted`). `cfg` : net.json
-## (réglages prediction_*). Crée le corps fantôme du rejeu : mêmes formes de collision, calque 0 (rien ne le heurte),
-## même masque que le héros. Sans effet hors réplique ou déjà fait.
+## (réglages prediction_*). Sans effet hors réplique ou déjà fait (`HeroPrediction.enable`).
 func enable_prediction(cfg: Dictionary) -> void:
-	if not replica or predicted:
-		return
-	prediction = Prediction.new()
-	prediction.call("configure", cfg)
-	var ghost := CharacterBody3D.new()
-	ghost.name = "PredictionGhost"
-	ghost.top_level = true
-	ghost.collision_layer = 0
-	ghost.collision_mask = collision_mask
-	for prop in ["floor_snap_length", "floor_max_angle", "safe_margin", "max_slides", "floor_stop_on_slope",
-			"floor_block_on_wall", "floor_constant_speed", "slide_on_ceiling", "wall_min_slide_angle", "up_direction"]:
-		ghost.set(prop, get(prop))
-	for child in get_children():
-		if child is CollisionShape3D:
-			ghost.add_child((child as CollisionShape3D).duplicate())
-	add_child(ghost)
-	ghost.global_position = global_position
-	ghost.add_collision_exception_with(self)
-	prediction.set("ghost", ghost)
-	_net_smooth_keep = float(cfg.get("prediction_smooth_keep", _net_smooth_keep))
-	_ult_grace_ticks = int(cfg.get("prediction_ult_grace_ticks", _ult_grace_ticks))
-	_contact_margin = float(cfg.get("prediction_contact_margin_m", _contact_margin))
-	_contact_lookahead = float(cfg.get("prediction_contact_lookahead_s", _contact_lookahead))
-	_tick_budget = 0.5
-	predicted = true
+	_net_pred.enable(cfg)
 
 
 ## Héros prédit : accusé de l'hôte (`Prediction.decode_ack`), appliqué au début du prochain tick.
 func queue_net_ack(ack: Dictionary) -> void:
-	if predicted:
-		_net_acks.append(ack)
+	_net_pred.queue_ack(ack)
 
 
 ## Chez l'hôte : stats de mouvement de ce héros (`Prediction.MOTION_STATS`), envoyées au héros prédit de son invité.
@@ -2534,105 +2164,10 @@ func motion_stats() -> Dictionary:
 	return out
 
 
-func _apply_net_acks() -> void:
-	for ack: Dictionary in _net_acks:
-		prediction.call("on_depth", float(ack.get("depth", 0.0)), int(ack.get("starved", 0)))
-		prediction.set("gravity", gravity * gravity_multiplier * stat("gravity_mult"))
-		prediction.set("lock_decel_floor", acceleration)
-		prediction.set("lock_decel_air", acceleration * air_control)
-		var r: Dictionary = prediction.call("reconcile", ack, global_position)
-		_resync_discrete(ack)
-		if r.is_empty():
-			continue
-		global_position = r["pos"]
-		var stagger := int(r["stagger"])
-		if stagger > 0:
-			if _stagger_ticks <= 0:
-				# Coup reçu chez l'hôte, pas encore vu ici : même arrêt que chez l'hôte (attaque et combo coupés)
-				_cancel_attack()
-				_moves.cancel()
-			_stagger_ticks = stagger
-			velocity = r["vel"]
-		elif bool(r.get("carried", false)):
-			# Élan vertical de l'hôte (rebond du piqué, chute) rejoué : le héros le reprend, sinon il retombait de sa vitesse
-			# prédite et chaque accusé suivant le recorrigeait (yo-yo de Demain-9 en coop, 2026-12-03). Rebond chez l'hôte
-			# seulement : le piqué prédit ici s'arrête (il imposait sa vitesse vers le bas à chaque tick).
-			velocity = r["vel"]
-			if _moves.diving and velocity.y > 0.0:
-				_moves.diving = false
-		# Correction douce : le corps et la caméra restent où ils étaient et rejoignent le héros en quelques ticks
-		_net_offset = Vector3.ZERO if bool(r["snap"]) else _net_offset - (r["move"] as Vector3)
-	_net_acks.clear()
-
-
-## Héros prédit : recale le coup du combo et les recharges du dash et de la compétence sur l'hôte quand ils différaient
-## au tick confirmé (geste refusé ou décalé chez lui). Sans ce recalage, un seul coup décalé changeait le coup final de
-## toute la série suivante, et donc le pas en avant de chaque coup (mesuré au harnais, 2026-11-22).
-func _resync_discrete(ack: Dictionary) -> void:
-	var t := int(ack.get("tick", -1))
-	var then: Array = prediction.call("discrete_at", t)
-	if then.is_empty():
-		return
-	var n := combo_damage.size()
-	var combo_delta := 0
-	if n > 0 and int(ack.get("combo", -1)) != int(then[0]):
-		# −1 (aucun coup) se lit comme le dernier coup du combo : dans les deux cas, le suivant est le premier
-		combo_delta = posmod(posmod(int(ack.get("combo", -1)), n) - posmod(int(then[0]), n), n)
-		if combo_delta != 0:
-			# Jamais au milieu d'un coup : ses phases ont été choisies à son départ (coup final plus long) ; le décalage
-			# attend la fin du coup (`_apply_combo_resync`)
-			_combo_resync = posmod(_combo_resync + combo_delta, n)
-			_apply_combo_resync()
-	var dash_delta := int(ack.get("dash_cd", int(then[1]))) - int(then[1])
-	_dash_cd_ticks = maxi(_dash_cd_ticks + dash_delta, 0)
-	var skill_delta := int(ack.get("skill_cd", int(then[2]))) - int(then[2])
-	_skill_cd_ticks = maxi(_skill_cd_ticks + skill_delta, 0)
-	# Blocage (récupération d'une percée, d'un piqué raté, d'une ruée) : sa durée dépend du contact, décidé chez l'hôte
-	var lock_delta := int(ack.get("lock", int(then[3]))) - int(then[3])
-	if lock_delta != 0:
-		if int(ack.get("lock", 0)) > 0:
-			_dash_strike_connected = int(ack.get("flags", 0)) & Prediction.ACK_CONNECTED != 0
-		if _plunge_recover > _strike_recover:
-			_plunge_recover = maxi(_plunge_recover + lock_delta, 0)
-		elif _strike_recover > 0:
-			# jamais 0 d'un coup : la fin de la percée (combo qui suit, fin de l'attaque) doit passer par son dernier tick
-			_strike_recover = maxi(_strike_recover + lock_delta, 1)
-		else:
-			_strike_recover = maxi(lock_delta, 0)
-	if combo_delta != 0 or dash_delta != 0 or skill_delta != 0 or lock_delta != 0:
-		prediction.call("shift_discrete", t, combo_delta, n, dash_delta, skill_delta, lock_delta)
-	# Ultime : lancé chez l'hôte et pas ici (jauge pas encore pleine ici), ou l'inverse (refusé chez l'hôte)
-	var host_ult := int(ack.get("ultw", -1))
-	if host_ult >= 0 and int(then[4]) == -1 and _ult_windup_ticks < 0 and not _dead:
-		_begin_ultimate(maxi(host_ult - (_sim_tick - t), 0), false)
-		prediction.call("mark_ult", t)
-	elif host_ult < 0 and int(then[4]) >= 0 and _ult_windup_ticks >= 0:
-		_ult_windup_ticks = -1   # refusé chez l'hôte : la préparation s'arrête ici aussi
-		_cast_cam.cancel()
-		spring_arm.spring_length = _camera_distance + camera_extra_distance
-		if _screen_punch != null:
-			_screen_punch.call("stop")
-		prediction.call("mark_ult", t)
-
-
 ## Héros prédit (E19) : vrai si une réplique d'ennemi vivante touche le segment `from` → `to` élargi de `radius` + la
-## marge de contact. Chez l'invité, les répliques n'ont pas de collision (les balayages de coups n'y trouvent rien) : les
-## gestes dont le MOUVEMENT dépend du contact (piqué qui rebondit, percée qui touche) le prédisent ainsi. L'hôte décide du
-## coup réel ; son accusé corrige la position si la réplique, montrée un peu en retard, n'était plus là.
+## marge de contact (`HeroPrediction.predicted_contact`).
 func predicted_contact(from: Vector3, to: Vector3, radius: float) -> bool:
-	var reach := radius + _contact_margin
-	for n in get_tree().get_nodes_in_group("enemy"):
-		var e := n as Node3D
-		var dead: Variant = e.get("is_dead") if e != null and is_instance_valid(e) else true
-		if e == null or (dead != null and bool(dead)):
-			continue
-		# La réplique est montrée en retard (interpolation) et l'invité vit en avance : position prolongée par sa vitesse
-		var c := e.global_position + Vector3.UP * 0.9
-		if e is CharacterBody3D:
-			c += (e as CharacterBody3D).velocity * Vector3(1.0, 0.0, 1.0) * _contact_lookahead
-		if Geometry3D.get_closest_point_to_segment(c, from, to).distance_to(c) <= reach:
-			return true
-	return false
+	return _net_pred.predicted_contact(from, to, radius)
 
 
 ## Ticks où ce héros reste bloqué sur place (récupération d'une percée ou d'un piqué raté, préparation de l'ultime de
@@ -2644,29 +2179,9 @@ func net_lock_ticks() -> int:
 	return lock
 
 
-## Héros prédit : applique le décalage de combo en attente dès qu'aucun coup n'est en cours.
-func _apply_combo_resync() -> void:
-	var n := combo_damage.size()
-	if _combo_resync == 0 or n <= 0 or is_attacking:
-		return
-	_combo_step = posmod(posmod(_combo_step, n) + _combo_resync, n)
-	_combo_resync = 0
-
-
 ## Coup du combo tel que l'hôte le voit : celui du héros, plus le décalage pas encore appliqué (noté dans l'historique).
 func _combo_as_host() -> int:
-	var n := combo_damage.size()
-	return _combo_step if _combo_resync == 0 or n <= 0 else posmod(posmod(_combo_step, n) + _combo_resync, n)
-
-
-## Décale le corps et la caméra de l'écart visuel restant (correction douce de la prédiction).
-func _apply_net_offset() -> void:
-	var d := _net_offset - _net_offset_applied
-	if d == Vector3.ZERO or body.top_level:
-		return   # corps figé par un arrêt sur coup (Feedback.hitstop) : l'écart sera posé à sa libération
-	body.position += d
-	pivot.position += d
-	_net_offset_applied = _net_offset
+	return _net_pred.combo_as_host()
 
 
 ## Écouteur Objets/ultime : un ennemi tué par ce héros (ou ses lames) — Combat.events().killed.
@@ -2709,36 +2224,14 @@ func on_enemy_killed(_enemy: Node3D) -> void:
 			combo_cue.emit("second_wind_ready")
 
 
-## Second souffle (Cape du Dernier Souffle) : 1 PV, invulnérabilité courte, onde qui repousse, puis riposte
-## pendant laquelle chaque coup porté soigne. La cape se réarme après `recharge_kills` kills (special_params).
+## Second souffle (Cape du Dernier Souffle) (relais de `HeroHurt.second_wind`).
 func _second_wind() -> void:
-	health = 1.0
-	health_changed.emit(health, max_health)
-	_hurt_ticks = _sec_to_ticks(ItemDB.special_param("last_breath", "invuln", 1.5))
-	_riposte_left = ItemDB.special_param("last_breath", "riposte_time", 4.0)
-	_riposte_healed = 0.0
-	_breath_kills_left = int(ItemDB.special_param("last_breath", "recharge_kills", 30.0))
-	var radius := ItemDB.special_param("last_breath", "burst_radius", 4.0)
-	for enemy in HitQuery.disc(get_world_3d(), global_position, radius, HitQuery.LAYER_ENEMY, [self]):
-		Combat.hit(enemy, ItemDB.special_param("last_breath", "burst_damage", 15.0), global_position,
-			ItemDB.special_param("last_breath", "burst_knockback", 16.0), _hero_opts({"area": true, "tag": "second_souffle"}))
-	_flash(Color(1.0, 0.85, 0.3))
-	Fx.ground_hit(get_parent(), global_position, radius, Color(1.0, 0.85, 0.3, 0.9))
-	Fx.pillar(get_parent(), global_position, Color(1.0, 0.85, 0.3), 1.6, 9.0, 0.8)
-	add_shake(0.8)
-	combo_cue.emit("second_wind")
+	_hurt_part.second_wind()
 
 
-## Soin de riposte : une part des dégâts infligés, plafonnée par riposte à `riposte_heal_cap` × PV max.
+## Soin de riposte du Second souffle (relais de `HeroHurt.riposte_heal`).
 func _riposte_heal(dealt: float) -> void:
-	var cap := ItemDB.special_param("last_breath", "riposte_heal_cap", 0.5) * max_health
-	var amount := HeroKit.riposte_heal(dealt, ItemDB.special_param("last_breath", "riposte_heal", 0.6),
-		cap - _riposte_healed, max_health - health)
-	if amount <= 0.0:
-		return
-	_riposte_healed += amount
-	health += amount
-	health_changed.emit(health, max_health)
+	_hurt_part.riposte_heal(dealt)
 
 
 ## Second souffle prêt (aucun kill restant à faire) et kills restants : lu par le HUD et les tests.
@@ -2765,6 +2258,7 @@ func add_xp(amount: int) -> void:
 		level += 1
 		_apply_level_bonus(level)
 		Audio.play("level_up")
+		Audio.play_voice("hero_level_up", global_position, hero_id)
 		Fx.ground_hit(get_parent(), global_position, 3.0, Color(0.4, 0.9, 1.0, 0.9))
 		Fx.pillar(get_parent(), global_position, Color(0.45, 0.92, 1.0), 0.8, 6.0, 0.6)
 		leveled_up.emit(level)
@@ -2779,266 +2273,26 @@ func _apply_level_bonus(new_level: int) -> void:
 	stat_block.add_modifier(&"damage_mult", "add", float(bonus["damage_add"]), source)
 
 
+## Objet pris : stats, effet spécial, éclat, puis transformations atteintes (relais de `HeroItems.add`).
 func add_item(item: Dictionary) -> void:
-	picked_items.append(item.duplicate(true))
-	var id := str(item.get("id", ""))
-	inventory[id] = int(inventory.get(id, 0)) + 1
-	StatCatalog.apply_item(stat_block, item)
-	sync_crescents()
-	var special := str(item.get("special", ""))
-	if special != "":
-		specials[special] = special_count(special) + 1
-	if not _replaying_items:
-		_flash(Color(str(ItemDB.rarity_info(str(item.get("rarity", "commun"))).get("color", "#66e6ff"))))
-		if is_inside_tree() and get_parent() != null:
-			var now := Time.get_ticks_msec()
-			var text_ms := int(float((ItemDB.data().get("pickup_fx", {}) as Dictionary).get("text_seconds", 1.6)) * 1000.0)
-			_pickup_text_ms = _pickup_text_ms.filter(func(t: int) -> bool: return now - t < text_ms)
-			ItemPickupFx.play(get_parent(), self, item, ItemDB.data(), _pickup_text_ms.size())
-			_pickup_text_ms.append(now)
-			if _is_local_hero():
-				var fx := ItemPickupFx.rarity_fx(ItemDB.data(), str(item.get("rarity", "commun")))
-				Audio.play(str(fx.get("sound", "item_gain")))
-	item_added.emit(item)
-	_check_transformations()
+	_items_part.add(item)
 
 
-## Vrai si ce héros est celui du joueur local (sons d'interface, secousses) ; vrai hors partie (tests).
-func _is_local_hero() -> bool:
-	var local: Variant = Feedback.local_hero() if Feedback.has_method("local_hero") else null
-	return local == null or local == self
-
-
-## R14, R15 : applique les transformations nouvellement atteintes (stats sous `transfo:<id>`, +1 à l'effet),
-## une seule fois par partie, puis aura, éclat, son et signal (sans éclat ni son pendant une reprise).
-func _check_transformations() -> void:
-	for t: Dictionary in Transformations.newly_reached(picked_items, hero_id, ItemDB.data(), transformations):
-		var id := str(t.get("id", ""))
-		transformations.append(id)
-		StatCatalog.apply_item(stat_block, t, {}, Transformations.source(t))
-		var special := str(t.get("special", ""))
-		if special != "":
-			specials[special] = special_count(special) + 1
-		var scale_mult := float(t.get("scale", 1.0))
-		if scale_mult != 1.0 and body != null:
-			body.scale *= scale_mult
-		var color := Color(str(t.get("color", "#ffffff")))
-		if _transfo_aura == null:
-			_transfo_aura = TransformationAura.new()
-			_transfo_aura.name = "AuraTransformations"
-			add_child(_transfo_aura)
-		_transfo_aura.call("add_transformation", color)
-		if not _replaying_items:
-			_flash(color)
-			if is_inside_tree() and get_parent() != null:
-				ItemPickupFx.transformation(get_parent(), self, t)
-			if _is_local_hero():
-				Audio.play("transformation", global_position)
-				add_shake(0.5)
-		transformation_gained.emit(t)
-	sync_crescents()
-
-
-## Bastion (`bulwark_pulse`) : un coup reçu libère une onde de choc autour du héros (dégâts de base + part de
-## l'armure), au plus une fois par `cooldown` secondes de simulation.
+## Bastion : onde de choc sur un coup reçu (relais de `HeroItems.try_bulwark_pulse`).
 func _try_bulwark_pulse() -> void:
-	var stacks := special_count("bulwark_pulse")
-	if stacks <= 0 or _sim_tick < _bulwark_ready_tick or not is_inside_tree():
-		return
-	var cooldown := ItemDB.special_param("bulwark_pulse", "cooldown", 1.5)
-	_bulwark_ready_tick = _sim_tick + roundi(cooldown * Engine.physics_ticks_per_second)
-	var damage := (ItemDB.special_param("bulwark_pulse", "damage", 18.0)
-		+ stat("armor") * ItemDB.special_param("bulwark_pulse", "armor_ratio", 0.25)) * stacks
-	var radius := ItemDB.special_param("bulwark_pulse", "radius", 3.2)
-	_damage_area(global_position, radius, damage, ItemDB.special_param("bulwark_pulse", "knockback", 10.0), "bulwark_pulse")
-	Fx.ground_hit(get_parent(), global_position, radius, Color(0.73, 0.78, 0.85), 0.32)
-	Audio.play("bulwark_pulse", global_position)
+	_items_part.try_bulwark_pulse()
 
 
 # --- Feedback ("juice") --------------------------------------------------------
-
-## Remplace la lame du modèle animé par l'épée d'énergie (`wpn_epee_fantassin.glb`, même attache de main droite :
-## +Y vers la pointe, poignée à l'origine), à l'échelle de `weapon.scale` (plus fine que le modèle source), avec un
-## liseré et un reflet bleus, et la rallonge d'énergie qui suit `sword_reach_mult`.
-## `weapon.model_blade` (2026-11-27, modèle v22) : garde l'épée du modèle animé (sa matière, à `model_glow_rest`) au
-## lieu de la remplacer ; pulsations, aura et rallonge d'énergie restent les mêmes.
-func _fit_sword(model: Node) -> void:
-	var weapon: Dictionary = hero.get("weapon", {})
-	var size: Array = weapon.get("scale", [1.0, 1.0, 1.0])
-	var keep := bool(weapon.get("model_blade", false))
-	_sword_glow_rest = float(weapon.get("model_glow_rest" if keep else "glow_rest", _sword_glow_rest))
-	var source := SWORD_MODEL.instantiate()
-	var blade := source.find_child("Epee", true, false) as MeshInstance3D
-	if blade == null and source is MeshInstance3D:
-		blade = source as MeshInstance3D
-	for mi: MeshInstance3D in model.find_children("Epee*", "MeshInstance3D", true, false):
-		if blade == null:
-			break
-		var base := mi.get_active_material(0) as StandardMaterial3D
-		if not keep or base == null:
-			mi.mesh = blade.mesh
-			mi.scale = Vector3(float(size[0]), float(size[1]), float(size[2]))
-			for surface in mi.get_surface_override_material_count():
-				mi.set_surface_override_material(surface, null)
-			base = blade.mesh.surface_get_material(0) as StandardMaterial3D
-		_sword_energy = base.duplicate() as StandardMaterial3D
-		_sword_energy.emission_energy_multiplier = _sword_glow_rest
-		mi.set_surface_override_material(0, _sword_energy)
-		_weapon_aura = WeaponAura.attach(mi, WeaponAura.BLADE)
-		_sword_mesh = mi
-		# L'épée compte comme une partie du héros pour le contour et la silhouette (2026-11-23) : sans cela, elle
-		# n'écrit pas le stencil du héros et la silhouette vue à travers les obstacles dessinait le bras par-dessus
-		# la lame quand l'épée passait devant lui (« on voit à travers l'épée »).
-		_model_mats.append(_sword_energy)
-	source.free()
-	_update_sword_extension()
-
-
-## Rallonge d'énergie : lame de lumière fine qui prolonge la lame d'acier, d'autant plus longue que la portée du
-## combo a augmenté (`sword_reach_mult`). Elle part de l'endroit où la pointe d'acier commence à s'effiler, avec la
-## largeur et l'épaisseur de la lame à cet endroit, et s'effile jusqu'au nouveau bout : la silhouette de l'épée
-## s'allonge, sans marche d'épaisseur (avant le 2026-11-14 : pyramide plus large que la pointe, « flèche »).
-## Lame à pointe en biseau (épée du splash art, 2026-11-23) : la rallonge part du milieu de la lame à sa base et penche
-## jusqu'à finir dans l'axe de la pointe d'acier (`lean` du shader), au lieu de sortir du milieu du biseau.
-## Invisible sans bonus de portée. Présentation seulement.
-func _update_sword_extension() -> void:
-	if _sword_mesh == null or not is_instance_valid(_sword_mesh):
-		return
-	var weapon: Dictionary = hero.get("weapon", {})
-	var reach_mult := stat("sword_reach_mult") if stat_block != null else 1.0
-	var world_length := HeroKit.energy_extension_length(reach_mult, attack_range,
-		float(weapon.get("extension_per_reach", 0.45)))
-	var box := _sword_mesh.mesh.get_aabb()
-	# borné sous la pointe : la rallonge garde une base posée sur l'acier (fondu d'entrée du shader)
-	var base := lerpf(box.position.y, box.end.y, clampf(float(weapon.get("extension_from", 0.8)), 0.0, 0.98))
-	if _sword_extension == null:
-		var section := _blade_section(_sword_mesh.mesh, base, box.size.y * 0.02)
-		_sword_extension = MeshInstance3D.new()
-		_sword_extension.name = "RallongeEnergie"
-		_sword_extension.mesh = _energy_blade_mesh(section.y / maxf(section.x, 0.001))
-		_extension_aura = ShaderMaterial.new()
-		_extension_aura.shader = ENERGY_BLADE_SHADER
-		_extension_aura.set_shader_parameter("color", SWORD_ENERGY)
-		_extension_aura.set_meta("rest", 1.0)
-		_sword_extension.material_override = _extension_aura
-		_sword_extension.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_extension_width = section.x * float(weapon.get("extension_width_ratio", 1.0))
-		_extension_base_x = _blade_middle_x(_sword_mesh.mesh, base, box.size.y * 0.02)
-		var tip_x := _blade_middle_x(_sword_mesh.mesh, box.end.y, box.size.y * 0.02)
-		_extension_aura.set_shader_parameter("lean", (tip_x - _extension_base_x) / maxf(_extension_width, 0.001))
-		_sword_extension.extra_cull_margin = absf(tip_x - _extension_base_x)
-		_sword_mesh.add_child(_sword_extension)
-	var local_length := world_length / maxf(_sword_mesh.global_basis.get_scale().y, 0.001)
-	var overlap := box.end.y - base
-	_sword_extension.visible = world_length > 0.01
-	_sword_extension.scale = Vector3(_extension_width, overlap + maxf(local_length, 0.001), _extension_width)
-	_sword_extension.position = Vector3(_extension_base_x, base, 0.0)
-	_extension_aura.set_shader_parameter("overlap", overlap / (overlap + maxf(local_length, 0.001)))
-
-
-## Largeur (x) et épaisseur (z) de la lame à la hauteur `y` du maillage de l'épée (repère local), mesurées sur les
-## sommets à ± `band` de cette hauteur.
-static func _blade_section(mesh: Mesh, y: float, band: float) -> Vector2:
-	var lo := Vector2(INF, INF)
-	var hi := Vector2(-INF, -INF)
-	for surface in mesh.get_surface_count():
-		var arrays := mesh.surface_get_arrays(surface)
-		if arrays.size() <= Mesh.ARRAY_VERTEX or not (arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array):
-			continue
-		for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
-			if absf(v.y - y) <= band:
-				lo = Vector2(minf(lo.x, v.x), minf(lo.y, v.z))
-				hi = Vector2(maxf(hi.x, v.x), maxf(hi.y, v.z))
-	return (hi - lo) if hi.x > lo.x else Vector2(0.1, 0.03)
-
-
-## Milieu de la lame en largeur (x) à la hauteur `y` du maillage de l'épée, mesuré sur les sommets à ± `band` ;
-## 0 si aucun sommet n'y tombe. Vaut 0 pour une lame symétrique, se décale vers la pointe pour une lame en biseau.
-static func _blade_middle_x(mesh: Mesh, y: float, band: float) -> float:
-	var lo := INF
-	var hi := -INF
-	for surface in mesh.get_surface_count():
-		var arrays := mesh.surface_get_arrays(surface)
-		if arrays.size() <= Mesh.ARRAY_VERTEX or not (arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array):
-			continue
-		for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
-			if absf(v.y - y) <= band:
-				lo = minf(lo, v.x)
-				hi = maxf(hi, v.x)
-	return (lo + hi) * 0.5 if hi >= lo else 0.0
-
-
-## Deux rubans croisés de hauteur 1 (base en y = 0) : le large dans le plan de la lame, l'étroit dans son épaisseur
-## (`thickness` = épaisseur / largeur). UV.x en travers, UV.y de la base au bout (energy_blade.gdshader).
-static func _energy_blade_mesh(thickness: float) -> ArrayMesh:
-	var verts := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	for side: Vector3 in [Vector3(0.5, 0.0, 0.0), Vector3(0.0, 0.0, 0.5 * thickness)]:
-		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-			verts.append(side * (corner.x * 2.0 - 1.0) + Vector3(0.0, corner.y, 0.0))
-			uvs.append(corner)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
-
-
-## Auras des armes des héros du roster : voile violet des remparts de Brèche, flammes des croissants de Sévère.
-func _attach_weapon_auras(visual: Node3D) -> void:
-	match hero_id:
-		"breche":
-			for wall_name in ["RempartL", "RempartR"]:
-				var wall := visual.find_child(wall_name, true, false) as MeshInstance3D
-				if wall != null:
-					var stone := wall.get_surface_override_material(0) as BaseMaterial3D
-					if stone != null:
-						stone.albedo_color = Color(0.8, 0.78, 0.76)  # l'ivoire garde son relief sous l'éclairage de l'arène
-					var aura := WeaponAura.attach(wall, WeaponAura.RAMPART)
-					if _weapon_aura == null:
-						_weapon_aura = aura
-					else:
-						wall.get_node("Aura").material_override = _weapon_aura
-		"severe":
-			# éclats d'obsidienne fins à la place des cornes du modèle ; lueur de braise collée à la pierre
-			var shape: Dictionary = hero.get("crescent_shape", {})
-			var pieces := visual.find_children("Fragment*", "MeshInstance3D", true, false)
-			for i in pieces.size():
-				var piece := pieces[i] as MeshInstance3D
-				piece.mesh = ObsidianShard.build(i, shape)
-				piece.material_override = null
-				for surface in piece.get_surface_override_material_count():
-					piece.set_surface_override_material(surface, null)
-				var glow := WeaponAura.attach(piece, WeaponAura.OBSIDIAN)
-				if _weapon_aura == null:
-					_weapon_aura = glow
-				else:
-					piece.get_node("Aura").material_override = _weapon_aura
-
-
-
 
 ## Réglages de la lumière des attaques (`feedback.json > hero_light`) ; vide si les données ne sont pas chargées.
 func _hero_light() -> Dictionary:
 	return HeroLight.cfg()
 
 
-## Montée brève de l'éclat de l'épée sur un coup. Retenue (`feedback.json > hero_light`, 2026-12-08) : la lumière du
-## coup vient de la traîne et de l'impact, pas de l'arme qui s'allumait à 3,7-5,8 à chaque coup.
+## Montée brève de l'éclat de l'arme sur un coup (`HeroHitPresent.pulse_sword`, appelée aussi par le kit).
 func _pulse_sword(strength: float) -> void:
-	var aura_peak := HeroLight.aura_peak(_hero_light(), 0.6 + strength * 0.42)
-	WeaponAura.pulse(self, _weapon_aura, aura_peak, 0.34)
-	if _sword_extension != null and _sword_extension.visible:
-		WeaponAura.pulse(self, _extension_aura, aura_peak, 0.34)
-	if _sword_energy == null:
-		return
-	if _sword_pulse:
-		_sword_pulse.kill()
-	_sword_energy.emission_energy_multiplier = HeroLight.weapon_emission(_hero_light(), _sword_glow_rest, strength)
-	_sword_pulse = create_tween()
-	_sword_pulse.tween_property(_sword_energy, "emission_energy_multiplier", _sword_glow_rest, 0.3)
+	_hit_fx.pulse_sword(strength)
 
 
 ## Son d'attaque propre au héros (`assets/data/heroes/<héros>.json > sfx > <key>`), sinon `fallback` (son commun).
@@ -3047,95 +2301,9 @@ func _attack_sfx(key: String, fallback := "") -> String:
 	return str((hero.get("sfx", {}) as Dictionary).get(key, fallback))
 
 
-## Mémorise le sens du coup ; l'arc est affiché au premier tick actif (synchro avec l'impact de l'animation).
-func _play_slash() -> void:
-	_slash_side = 1.0 if _combo_step % 2 == 0 else -1.0
-
-
+## Effets du coup en cours au premier tick actif (`HeroHitPresent.show_sword_arc`).
 func _show_sword_arc() -> void:
-	var origin := global_position + Vector3(0.0, 1.0, 0.0)
-	var accent: Color = Roster.COLORS[hero_id]
-	if hero_id != "fantassin":
-		var side := Vector3(_attack_dir.z, 0.0, -_attack_dir.x)
-		var hl := _hero_light()
-		WeaponAura.pulse(self, _weapon_aura, float(hl.get("swing_aura_peak_finisher", 2.6)) if _is_finisher() \
-			else float(hl.get("swing_aura_peak", 1.9)), 0.4)
-		match hero_id:
-			"breche":
-				if BrecheFx.enabled(self):
-					BrecheFx.swing(get_parent(), global_position + _attack_dir * 1.5, _attack_dir, _is_finisher())
-				else:
-					for sign_side in [-1.0, 1.0]:
-						Fx.beam(get_parent(), origin + side * sign_side * 0.8, origin + _attack_dir * 2.0 + side * sign_side * 0.5, Color(accent, 0.9), 0.24)
-					Fx.ground_hit(get_parent(), global_position + _attack_dir * 1.5, 1.5 if _is_finisher() else 0.85, Color(accent, 0.8))
-			"severe":
-				if SevereFx.enabled(self) and SevereFx.aaa() and _special_kind == "dash":
-					# Attaque en dash : comète de feu sur la longueur de la ruée (vitesse × durée)
-					SevereFx.comet(get_parent(), self, origin + Vector3.UP * 0.1, _attack_dir,
-						float(_strike_cfg.get("strike_speed", 20.0)) * float(_strike_cfg.get("strike_ticks", 9)) \
-						/ float(Engine.physics_ticks_per_second))
-				elif SevereFx.enabled(self):
-					SevereFx.cast_flick(get_parent(), origin + Vector3.UP * 0.2, _attack_dir, _is_finisher())
-				else:
-					Fx.beam(get_parent(), origin, origin + _attack_dir * (2.6 if _is_finisher() else 1.8), Color(accent, 0.9), 0.2, 0.25)
-					Fx.ground_hit(get_parent(), global_position + _attack_dir * 1.8, 1.3 if _is_finisher() else 0.7, Color(1.0, 0.25, 0.06, 0.9))
-			"demain_9":
-				if DemainFx.enabled(self):
-					DemainFx.kick(get_parent(), self, origin, _attack_dir, _slash_side, _combo_step, _is_finisher(),
-						_special_kind)
-					return
-				var shoe_light := Color(0.74, 0.96, 0.30)
-				if _is_finisher() or _combo_step == 1:
-					SwordArc.spawn(get_parent(), origin - Vector3.UP * 0.28, _attack_dir,
-						1.85, 62.0 if _is_finisher() else 41.0, _slash_side, -12.0, 0.22, 0.17, shoe_light)
-				else:
-					Fx.beam(get_parent(), origin - Vector3.UP * 0.58 + side * 0.22,
-						origin + _attack_dir * 1.65 - Vector3.UP * 0.25, Color(shoe_light, 0.82), 0.13, 0.15)
-		return
-	_pulse_sword(5.8 if _return_cut else (4.8 if _is_finisher() else 3.7))
-	# Souffle de la lame, au moment où l'entaille se trace (le son du coup qui touche est joué à l'impact)
-	var swing := _attack_sfx("thrust" if _special_kind == "charge" else ("spin" if _variant == "pause" else \
-		("finisher" if _is_finisher() and _special_kind != "dash" else "swing")))
-	if swing != "":
-		Audio.play(swing, global_position)
-	if FantassinFx.enabled(self):
-		_fantassin_slash_fx(origin)
-		return
-	# Éclats d'énergie arrachés à la lame dans le sens du coup
-	var sweep := Vector3(_attack_dir.z, 0.0, -_attack_dir.x) * _slash_side
-	ImpactSparks.spawn(get_parent(), origin + _attack_dir * attack_range * 0.7 + Vector3.UP * 0.1,
-			(_attack_dir + sweep * 0.8).normalized(), SWORD_ENERGY.lightened(0.35), 9 if _is_finisher() else 5, 6.5, 0.24, 0.8)
-	if _special_kind == "dash":
-		SwordArc.spawn(get_parent(), origin, _attack_dir, 2.4, 55.0, 1.0, -8.0,
-				1.08 if _return_cut else 0.7, 0.32 if _return_cut else 0.22, SWORD_ENERGY)
-	elif _is_finisher():
-		SwordArc.spawn(get_parent(), origin + Vector3(0, 0.2, 0), _attack_dir, melee_reach() + 0.6, 75.0, 1.0, 30.0, 1.3, 0.32, SWORD_ENERGY)
-	else:
-		SwordArc.spawn(get_parent(), origin, _attack_dir, melee_reach(), attack_half_angle_deg, _slash_side,
-				24.0 * _slash_side, 1.14 if _return_cut else 0.9, 0.32 if _return_cut else 0.27, SWORD_ENERGY)
-
-
-## Effets du Fantassin refaits le 2026-11-22 (`src/vfx/fantassin_fx.gd`) : entaille qui se trace, finisher qui fend
-## la dalle. Le rendu « Classique » des options garde l'ancien arc (`SwordArc`) pour comparer.
-func _fantassin_slash_fx(origin: Vector3) -> void:
-	var tilts: Array = FantassinFx.cfg().get("tilt_deg", [22.0, -18.0, 72.0])
-	if _special_kind == "charge":
-		var reach := float(_strike_cfg.get("strike_speed", 26.0)) * float(_strike_cfg.get("strike_ticks", 10)) / 60.0
-		FantassinFx.thrust(get_parent(), global_position, _attack_dir, reach, clampf(reach / 6.0, 0.0, 1.0))
-	elif _special_kind == "dash":
-		FantassinFx.slash(get_parent(), origin, _attack_dir, 2.4, 60.0, 1.0, -8.0, FantassinFx.DASH)
-	elif _variant == "pause":
-		pass   # Moulinet : ses entailles en tour complet sont tracées au premier tick actif du coup
-	elif _is_finisher():
-		# Revue AAA (2026-11-25) : finisher moins haut (il occupait plus de 40 % de la hauteur de l'écran)
-		var fin: Dictionary = FantassinFx.cfg().get("finisher", {})
-		FantassinFx.slash(get_parent(), origin + Vector3(0.0, 0.25, 0.0), _attack_dir,
-			melee_reach() + float(fin.get("slash_radius_add", 0.5)), float(fin.get("slash_half_deg", 80.0)), 1.0,
-			float(tilts[2]), FantassinFx.FINISHER, stat("sword_reach_mult"))
-		FantassinFx.finisher_impact(get_parent(), global_position, _attack_dir, melee_reach())
-	else:
-		FantassinFx.slash(get_parent(), origin, _attack_dir, melee_reach(), attack_half_angle_deg, _slash_side,
-			float(tilts[_combo_step % 2]) * _slash_side, FantassinFx.COMBO, stat("sword_reach_mult"))
+	_hit_fx.show_sword_arc()
 
 
 func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
@@ -3156,99 +2324,31 @@ func _update_body_rotation(delta: float, input_dir: Vector3) -> void:
 		body.rotation.y = lerp_angle(body.rotation.y, target_yaw, 1.0 - exp(-turn_speed * delta))
 
 
-## FOV visé hors caméra d'ultime : base du joueur, plus le kick du dash réduit par l'option « Secousse de l'écran »
-## (audit 2026-12-04, point 34 : à 0, le dash n'élargit plus le champ de vision).
+## FOV visé hors caméra d'ultime (`HeroCamera.dash_fov_target`).
 func _dash_fov_target(dashing: bool) -> float:
-	return _base_fov + (dash_fov_kick * _motion_scale() if dashing else 0.0)
+	return _cam_rig.dash_fov_target(dashing)
 
 
+## Un pas de caméra (`HeroCamera.update`) : épaule, champ de vision, secousse et kick.
 func _update_camera(delta: float) -> void:
-	_update_shoulder(delta)
-	var target_fov := _dash_fov_target(is_dashing)
-	var fov_rate := fov_lerp_k
-	if _cast_cam.active():
-		var o := _cast_cam.tick(delta) * _motion_scale()
-		target_fov += o.x
-		fov_rate = 40.0   # l'éjection doit être franche
-		spring_arm.spring_length = _camera_distance + camera_extra_distance + o.y
-		if _screen_punch != null and _screen_punch.visible and camera.is_inside_tree():
-			var vp := get_viewport().get_visible_rect().size
-			_screen_punch.call("set_center", camera.unproject_position(global_position + Vector3.UP * 1.2) / vp)
-		if not _cast_cam.active():
-			spring_arm.spring_length = _camera_distance + camera_extra_distance
-	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-fov_rate * delta))
-	# Secousse F2 (2026-12-03) : décroissance et bruit lisse du ShakeModel (même horloge que le roulis de
-	# Feedback._apply_roll), plus le kick directionnel ; horloge réelle : la caméra bouge pendant l'arrêt sur image.
-	if _shake_model == null:
-		_build_shake_models()
-	_shake = maxf(_shake - delta * float(_shake_model.decay), 0.0)
-	_shake_model.trauma = _shake
-	var now_s := Time.get_ticks_msec() / 1000.0
-	var o: Vector3 = _shake_model.offset(now_s, shake_strength / maxf(float(_shake_model.max_offset), 0.001))
-	var k: Vector2 = _kick.offset(now_s, _motion_scale())
-	camera.h_offset = o.x + k.x
-	camera.v_offset = o.y + k.y
+	_cam_rig.update(delta)
 
 
-## Décalage d'épaule voulu (m) : `offset × part` (part bornée à [0, 1]), réduit pour garder `margin` m devant un
-## obstacle à `free_distance` m à droite du héros (INF = rien). Jamais négatif. Pure.
-## Exemple : `shoulder_target(0.75, 1.0, 0.6, 0.3)` → 0,3.
+## Décalage d'épaule voulu (m), pur : `HeroCamera.shoulder_target`.
 static func shoulder_target(offset: float, part: float, free_distance: float, margin: float) -> float:
-	var want := offset * clampf(part, 0.0, 1.0)
-	if want <= 0.0:
-		return 0.0
-	return clampf(minf(want, free_distance - margin), 0.0, want)
+	return HeroCameraScript.shoulder_target(offset, part, free_distance, margin)
 
 
-## Vue à l'épaule : glisse le bras de caméra à droite du pivot (le héros passe à gauche de l'écran). Un rayon depuis le
-## pivot vers la droite réduit le décalage devant un mur, pour que la caméra ne le traverse pas. Affichage seulement.
-func _update_shoulder(delta: float) -> void:
-	var free := INF
-	var want := _shoulder_offset * clampf(camera_shoulder_scale, 0.0, 1.0)
-	if want > 0.0 and is_inside_tree():
-		var from := pivot.global_position
-		var q := PhysicsRayQueryParameters3D.create(from, from + pivot.global_basis.x * (want + _shoulder_margin),
-			spring_arm.collision_mask, [get_rid()])
-		var hit := get_world_3d().direct_space_state.intersect_ray(q)
-		if not hit.is_empty():
-			free = from.distance_to(hit["position"])
-	var target := shoulder_target(_shoulder_offset, camera_shoulder_scale, free, _shoulder_margin)
-	# Devant un mur on rentre tout de suite ; sinon glissement doux
-	var x := target if target < spring_arm.position.x else \
-		lerpf(spring_arm.position.x, target, 1.0 - exp(-_shoulder_k * delta))
-	spring_arm.position.x = x
-
-
+## Secousse de caméra (`HeroCamera.add_shake`), appelée par les coups, le kit et `Feedback`.
 func add_shake(amount: float) -> void:
-	_shake = minf(_shake + amount, 1.0)
+	_cam_rig.add_shake(amount)
 
 
 ## Coup de caméra directionnel (« kick ») d'un coup du héros : `kind` = "light", "crit" ou "finisher"
-## (`feedback.json > shake > kick > <kind>_m`), `world_dir` = sens du coup. Réduit ou coupé par Options > Secousse de
-## l'écran (appliqué dans `_update_camera`). Présentation locale seulement (ADR-0005).
+## (`HeroCamera.add_kick`).
 ##   add_kick("crit", _attack_dir)
 func add_kick(kind: String, world_dir: Vector3) -> void:
-	if not is_local or camera == null:
-		return
-	if _kick == null:
-		_build_shake_models()
-	var amount := float(_kick_cfg().get(kind + "_m", 0.0))
-	_kick.kick(Time.get_ticks_msec() / 1000.0, amount, CameraKickModel.screen_dir(world_dir, camera.global_basis))
-
-
-## Réglages du kick : `feedback.json > shake > kick` ({} si absent : pas de kick).
-func _kick_cfg() -> Dictionary:
-	var sh: Variant = Feedback.cfg.get("shake", {})
-	var kc: Variant = (sh as Dictionary).get("kick", {}) if sh is Dictionary else {}
-	return kc if kc is Dictionary else {}
-
-
-func _build_shake_models() -> void:
-	var fb: Dictionary = Feedback.cfg
-	_shake_model = ShakeModel.new(float(fb.get("shake_max_offset", 0.35)), float(fb.get("shake_max_roll_deg", 2.0)),
-			float(fb.get("shake_decay_per_s", 2.5)))
-	var kc := _kick_cfg()
-	_kick = CameraKickModel.new(float(kc.get("in_s", 0.03)), float(kc.get("out_s", 0.12)))
+	_cam_rig.add_kick(kind, world_dir)
 
 
 ## Arrêt sur image LOCAL (ADR-0005) : fige l'affichage du corps du héros (arme comprise) et des cibles touchées ;
@@ -3285,124 +2385,38 @@ func _squash(amount: Vector3) -> void:
 # --- Touches ------------------------------------------------------------------
 # Touches "physiques" : W/A/S/D en QWERTY = Z/Q/S/D en AZERTY, automatiquement.
 
+## Touches de secours (l'InputMap appartient à Settings, ADR-0010) (relais de `HeroSheet.setup_input_map`).
 func _setup_input_map() -> void:
-	# L'InputMap est possédée par l'autoload Settings (ADR-0010) ; repli si absent (tests unitaires).
-	var settings := get_node_or_null("/root/Settings")
-	if settings != null:
-		settings.apply_input()
-		return
-	_add_key_action("move_forward", KEY_W)
-	_add_key_action("move_back", KEY_S)
-	_add_key_action("move_left", KEY_A)
-	_add_key_action("move_right", KEY_D)
-	_add_key_action("jump", KEY_SPACE)
-	_add_key_action("dash", KEY_SHIFT)
-	_add_mouse_action("attack", MOUSE_BUTTON_LEFT)
-	_add_mouse_action("skill", MOUSE_BUTTON_RIGHT)
-	_add_key_action("ultimate", KEY_E)
-
-
-func _add_key_action(action: StringName, physical_key: Key) -> void:
-	if InputMap.has_action(action):
-		return
-	InputMap.add_action(action)
-	var ev := InputEventKey.new()
-	ev.physical_keycode = physical_key
-	InputMap.action_add_event(action, ev)
-
-
-func _add_mouse_action(action: StringName, button: MouseButton) -> void:
-	if InputMap.has_action(action):
-		return
-	InputMap.add_action(action)
-	var ev := InputEventMouseButton.new()
-	ev.button_index = button
-	InputMap.action_add_event(action, ev)
+	_sheet_part.setup_input_map()
 
 
 # --- Fiche du héros ---------------------------------------------------------------
 
-## Réglages communs du contrôleur (audit, point 52) : `hero_controller.json > movement, jump, dash`. Les valeurs
-## `@export` ne sont que des valeurs de secours. Appelé au début de `_ready()`, avant `_load_hero()` : la fiche du
-## héros (`dash.speed`, `dash.ticks`) garde le dernier mot.
+## Réglages communs du contrôleur (`hero_controller.json`), avant la fiche du héros (relais de `HeroSheet.load_controller_settings`).
 func load_controller_settings() -> void:
-	var cfg: Dictionary = GameData.get_domain("hero_controller")
-	var mv: Dictionary = cfg.get("movement", {})
-	acceleration = float(mv.get("acceleration", acceleration))
-	air_control = float(mv.get("air_control", air_control))
-	turn_speed = float(mv.get("turn_speed", turn_speed))
-	var jp: Dictionary = cfg.get("jump", {})
-	jump_velocity = float(jp.get("velocity", jump_velocity))
-	gravity_multiplier = float(jp.get("gravity_multiplier", gravity_multiplier))
-	var ds: Dictionary = cfg.get("dash", {})
-	dash_speed = float(ds.get("speed", dash_speed))
-	dash_ticks = int(ds.get("duration_ticks", dash_ticks))
-	dash_fov_kick = float(ds.get("fov_kick_deg", dash_fov_kick))
-	fov_lerp_k = float(ds.get("fov_lerp_k", fov_lerp_k))
+	_sheet_part.load_controller_settings()
 
 
+## Fiche du héros (`heroes/<id>.json`) : stats, attaque, compétence, ultime (relais de `HeroSheet.load_hero`).
 func _load_hero() -> void:
-	hero = GameData.get_domain("hero_%s" % hero_id)
-	if hero.is_empty():
-		return
-	if hero_id == "fantassin":
-		BoomerangScript.prewarm()   # audit 2026-11-13 : le premier lancer lisait le modèle des lames (≈ 29 ms)
-	var st: Dictionary = hero.get("stats", {})
-	max_health = float(st.get("max_health", max_health))
-	move_speed = float(st.get("move_speed", move_speed))
-	dash_cooldown = float(st.get("dash_cooldown", dash_cooldown))
-	var atk: Dictionary = hero.get("attack", {})
-	if atk.has("combo_damage"):
-		combo_damage.assign(atk["combo_damage"])
-	if atk.has("combo_knockback"):
-		combo_knockback.assign(atk["combo_knockback"])
-	attack_range = float(atk.get("range", attack_range))
-	attack_half_angle_deg = float(atk.get("half_angle_deg", attack_half_angle_deg))
-	attack_duration = float(atk.get("duration", attack_duration))
-	combo_window = float(atk.get("combo_window", combo_window))
-	_attack_phases = atk.get("phases", AttackRunner.DEFAULT_PHASES)
-	_dash_attack_cfg.merge(hero.get("dash_attack", {}), true)
-	_plunge_cfg.merge(hero.get("plunge", {}), true)
-	_levitation = hero.get("levitation", {})
-	_finisher_phases = atk.get("finisher_phases", AttackRunner.DEFAULT_FINISHER_PHASES)
-	_attack_runner.combo_window_ticks = int(atk.get("combo_window_ticks", roundi(combo_window * 60.0)))
-	attack_move_factor = float(atk.get("move_factor", attack_move_factor))
-	_ult.configure(hero.get("ultimate", {}))
-	var sk: Dictionary = hero.get("skill", {})
-	skill_cooldown = float(sk.get("cooldown", skill_cooldown))
-	skill_catch_refund = float(sk.get("catch_refund", skill_catch_refund))
-	skill_damage = float(sk.get("damage", skill_damage))
-	skill_range = float(sk.get("range", skill_range))
+	_sheet_part.load_hero()
 
 
 # --- Passif : Emprise ---------------------------------------------------------
 
-## Marques de CE Fantassin sur `enemy` (plan multijoueur E07, GDD Héros & compétences CA-12) : un nœud par héros,
-## « RustMarks » pour le joueur 1 (et hors partie), « RustMarks<emplacement> » pour les autres ; seules celles du héros
-## local sont affichées. Deux Fantassins sur le même ennemi gardent ainsi chacun leurs marques.
+## Étiquette des marques de ce héros sur `enemy` (relais de `HeroEmprise.marks_label`).
 func _rust_label(enemy: Node3D, create: bool) -> Label3D:
-	var node_name: String = RustMarksScript.node_name_for(slot)
-	var label := enemy.get_node_or_null(node_name) as Label3D
-	if label == null and create:
-		label = RustMarksScript.attach(enemy, node_name, slot, is_local,
-			float(hero.get("passive", {}).get("mark_duration", 4.0)))
-	return label
+	return _rust_part.marks_label(enemy, create)
 
 
-## Marques d'Emprise posées par ce héros sur `enemy` (0 sans marque).
+## Marques d'Emprise posées par ce héros sur `enemy` (0 sans marque) (relais de `HeroEmprise.marks_on`).
 func rust_marks_on(enemy: Node3D) -> int:
-	var label := _rust_label(enemy, false) if is_instance_valid(enemy) else null
-	return int(label.get("count")) if label != null else 0
+	return _rust_part.marks_on(enemy)
 
 
+## Pose `count` marques d'Emprise sur `enemy` (relais de `HeroEmprise.add`).
 func _add_rust(enemy: Node3D, count := 1) -> void:
-	# Marques d’Emprise : uniquement sur de vrais ennemis (pas le mannequin du hub)
-	if hero_id != "fantassin" or not is_instance_valid(enemy) or not enemy.is_in_group("enemy") or enemy.get("is_dead") == true:
-		return
-	var label := _rust_label(enemy, true)
-	var base_marks := int(hero.get("passive", {}).get("max_marks", 3))
-	for i in maxi(count, 1):
-		label.call("add_mark", base_marks + int(stat("rust_marks_add")), base_marks)
+	_rust_part.add(enemy, count)
 
 
 ## Augment « Tranche dévorante » : marques en plus posées par un coup armé par le rappel de la lame.
@@ -3410,73 +2424,19 @@ func _recall_rust_extra() -> int:
 	return roundi(stat("recall_rust_marks")) if _return_cut else 0
 
 
-## Touche de lame (boomerang) : arrache l’Emprise ; pendant la Tempête dévorante, le légendaire « Tempête
-## d’Emprise » les arrache puis les repose (`special_params.storm_rust.marks`).
+## Touche de lame : arrache l'Emprise (et la repose pendant la Tempête d'Emprise) (relais de `HeroEmprise.blade_rust`).
 func blade_rust(enemy: Node3D, from_ult: bool) -> float:
-	if from_ult and special_count("storm_rust") > 0:
-		var bonus := rust_rip(enemy, false)
-		_add_rust(enemy, int(ItemDB.special_param("storm_rust", "marks", 3.0)))
-		return bonus
-	return rust_rip(enemy, not from_ult)
+	return _rust_part.blade_rust(enemy, from_ult)
 
 
-## Appelé par la lame quand elle touche : arrache les marques et renvoie les dégâts bonus.
+## Arrache les marques de `enemy` et renvoie les dégâts bonus (relais de `HeroEmprise.rip`).
 func rust_rip(enemy: Node3D, reduce_cooldown: bool) -> float:
-	var label := _rust_label(enemy, false)
-	if label == null:
-		return 0.0
-	var marks := int(label.call("take_all"))
-	if marks <= 0:
-		return 0.0
-	var p: Dictionary = hero.get("passive", {})
-	if reduce_cooldown:
-		# Plafond par lancer (`passive.cooldown_cut_max_per_throw`) : un groupe très marqué ne rend pas la lame aussitôt
-		var cut := HeroKit.capped_cut(float(p.get("cooldown_cut_per_mark", 0.3)) * marks, _rust_cut_left)
-		if _rust_cut_left >= 0.0:
-			_rust_cut_left -= cut
-		_skill_cooldown_left = maxf(_skill_cooldown_left - cut, 0.0)
-	var new_fx := FantassinFx.enabled(self)
-	if new_fx:
-		# Emprise arrachée : la brume de l'ennemi file vers le Fantassin qui la dévore
-		FantassinFx.emprise_rip(get_parent(), enemy.global_position, marks, self)
-	if _attack_sfx("emprise_rip") != "":
-		Audio.play(_attack_sfx("emprise_rip"), enemy.global_position)
-	if not new_fx:
-		Fx.ground_hit(get_parent(), enemy.global_position + Vector3(0, 0.1, 0), 0.6 + 0.3 * marks, Color(HERO_ENERGY, 0.9), 0.2)
-	if marks >= int(p.get("max_marks", 3)):
-		# L'Emprise éclate autour de l'ennemi
-		var radius := float(p.get("burst_radius", 2.0))
-		var burst := float(p.get("burst_damage", 10.0))
-		var others := HitQuery.disc(get_world_3d(), enemy.global_position, radius, HitQuery.LAYER_ENEMY, [self, enemy])
-		for other in others:
-			Combat.hit(other, burst, enemy.global_position, 4.0, _hero_opts({"area": true, "tag": "rust_burst"}))
-		if new_fx:
-			FantassinFx.emprise_burst(get_parent(), enemy.global_position, radius)
-		else:
-			Fx.ground_hit(get_parent(), enemy.global_position, radius, Color(HERO_ENERGY.lightened(0.3), 0.95))
-		if _attack_sfx("emprise_burst") != "":
-			Audio.play(_attack_sfx("emprise_burst"), enemy.global_position)
-		add_shake(0.3)
-		# Audit des héros 2026-12-05 : un éclat dans le vide ne charge plus l'ultime (un ultime toutes les 18 s sur un boss)
-		if _burst_gain_lock_ticks <= 0 and not others.is_empty():
-			_ult.gain("burst")
-	return float(p.get("rip_damage_per_mark", 12.0)) * marks * stat("skill_damage_mult")
+	return _rust_part.rip(enemy, reduce_cooldown)
 
 
-## La lame (ou l'ultime) a touché un ennemi. La jauge est remplie par `_on_hit_landed_for_ult` (tous les coups).
-## Lame boomerang qui touche (revue AAA du 2026-11-25) : elle était muette et sans arrêt sur image. Son de touche du
-## héros et arrêt léger ; les lames de la Tempête (ultime) donnent un arrêt lourd, au plus une fois par
-## `blade_ult_hitstop_gap_s` (`feedback.json`), le budget par seconde faisant le reste. Présentation seulement.
+## La lame (ou l'ultime) a touché : son et arrêt sur image (relais de `HeroEmprise.on_blade_hit`).
 func on_blade_hit(from_ult: bool) -> void:
-	if _attack_sfx("impact") != "":
-		Audio.play(_attack_sfx("impact"), global_position)
-	if not from_ult:
-		_hit_stop(Feedback.ms("hit"))
-		return
-	var now := Time.get_ticks_msec()
-	if now - _blade_ult_stop_ms >= int(float(Feedback.cfg.get("blade_ult_hitstop_gap_s", 0.35)) * 1000.0):
-		_blade_ult_stop_ms = now
-		_hit_stop(Feedback.ms("heavy"))
+	_rust_part.on_blade_hit(from_ult)
 
 
 # --- Ultime : Tempête dévorante ----------------------------------------------------------
@@ -3490,16 +2450,9 @@ func add_ult_charge(amount: float) -> void:
 	_ult.add(amount)
 
 
-## F2 : +gain_hit par ennemi touché par ce héros (combo, compétence, zones), sauf les coups de l'ultime.
-## Combat n'émet `hit_landed` que sur le serveur : la jauge est tenue par l'autorité (TR-heros-002).
+## F2 : charge d'ultime d'un coup porté par ce héros (relais de `HeroUltimate.on_hit_landed`).
 func _on_hit_landed_for_ult(packet: RefCounted, target: Object) -> void:
-	if packet.source == self and not _dead and target != self:
-		_ult.gain_hit(packet.tag)
-		# Seul un coup qui a vraiment reçu le bonus dépense l'esquive lue (audit 2026-12-04 point 24)
-		if _read_ticks > 0 and packet.empowered:
-			_spend_read_dodge(target)
-		if _riposte_left > 0.0:
-			_riposte_heal(float(packet.final_damage))
+	_ult_part.on_hit_landed(packet, target)
 
 
 ## F2 : +gain_interrupt quand un coup de ce héros interrompt une préparation ennemie.
@@ -3508,156 +2461,19 @@ func _on_combat_interrupted(_target: Object, source: Object) -> void:
 		_ult.gain("interrupt")
 
 
+## Appui sur l'ultime : refusé ou lancé (relais de `HeroUltimate.use`).
 func _use_ultimate() -> void:
-	if HeroKit.ultimate_refusal(_kit_state({"gauge_full": _ult.is_full(), "casting": _ult_windup_left >= 0.0,
-			"locked": _breche_locked() or _demain_casting() or (hero_id in ["breche", "severe", "demain_9"] and (is_dashing or _plunging or _strike_ticks_left > 0))})) != HeroKit.OK:
-		return
-	_begin_ultimate(-1, true)
+	_ult_part.use()
 
 
-## Départ de l'ultime (préparation, visuels, arrêt ou bond). `windup_ticks` < 0 : la préparation des données du héros ;
-## sinon celle qui reste (héros prédit qui apprend par l'accusé que l'hôte a lancé l'ultime, E19). `hop` : le bond du
-## Fantassin (sans lui pour un départ tardif : le rejeu de l'accusé a déjà donné la vitesse de l'hôte).
+## Départ de l'ultime (préparation, visuels, arrêt ou bond) (relais de `HeroUltimate.begin`).
 func _begin_ultimate(windup_ticks: int, hop: bool) -> void:
-	var u: Dictionary = hero.get("ultimate", {})
-	_moves.cancel()   # l'ultime part : charge et piqué s'arrêtent
-	_ult.consume()
-	_ult_local_at = _sim_tick
-	_ult_windup_left = float(u.get("windup", 0.3))
-	if windup_ticks >= 0:
-		_ult_windup_ticks = windup_ticks
-	ultimate_windup.emit(_ult_windup_left)
-	_start_cast_camera(_ult_windup_left)
-	_cancel_attack()
-	Audio.play(_attack_sfx("ult_windup", "ultimate"), global_position)
-	if hero_id == "severe":
-		velocity.x = 0.0
-		velocity.z = 0.0
-		_roster_kit.crescents.charge_ultimate()
-	elif hero_id == "breche":
-		velocity.x = 0.0
-		velocity.z = 0.0
-		_squash(Vector3(1.12, 0.84, 1.12))
-	elif hero_id == "demain_9":
-		velocity.x = 0.0
-		velocity.z = 0.0
-		special_attack.emit("demain_ultimate_windup")
-	else:
-		if hop:
-			velocity.y = 5.0
-		_squash(Vector3(0.8, 1.3, 0.8))
-	# Brèche en rendu AAA : éclat ivoire-améthyste sombre (ni violet Faille, ni blanc : l'ivoire pur blanchissait tout son corps).
-	# 2026-12-08 : coupé par défaut (`hero_light > body_flash_on_ultimate`) : c'est l'effet de l'ultime qui éclaire, pas le corps
-	if bool(_hero_light().get("body_flash_on_ultimate", true)):
-		_flash(BrecheFx.GEM.lerp(BrecheFx.LIGHT, 0.4).darkened(0.55) if hero_id == "breche" and BrecheFx.enabled(self) and BrecheFx.aaa() else Roster.COLORS[hero_id])
-	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
-	if hero_id == "severe" and SevereFx.enabled(self):
-		SevereFx.crown_windup(get_parent(), global_position, float(u.get("windup", 0.3)),
-			aim_forward())
-	elif hero_id == "breche" and BrecheFx.enabled(self):
-		BrecheFx.citadel_windup(get_parent(), global_position, float(u.get("windup", 0.3)),
-			aim_forward())
-	elif hero_id == "demain_9" and DemainFx.enabled(self):
-		DemainFx.ultimate_windup(self, float(u.get("windup", 0.3)))
-	elif hero_id == "fantassin" and FantassinFx.enabled(self):
-		FantassinFx.ult_windup(get_parent(), global_position, int(u.get("blades", 8)),
-			float(FantassinFx.cfg().get("ultimate", {}).get("windup_radius", 1.3)), float(u.get("windup", 0.3)) + 0.1,
-			BoomerangScript._blade_mesh(), BoomerangScript._energy_material(0.8))
-	else:
-		if hero_id != "severe":
-			Fx.ring(get_parent(), global_position, 1.6, Color(Roster.COLORS[hero_id], 0.9), float(u.get("windup", 0.3)))
-		Fx.pillar(get_parent(), global_position, Color(Roster.COLORS[hero_id], 0.7), 0.6, 4.5, float(u.get("windup", 0.3)) + 0.15)
+	_ult_part.begin(windup_ticks, hop)
 
 
+## Fin de la préparation : l'ultime frappe (relais de `HeroUltimate.release`).
 func _release_ultimate() -> void:
-	var u: Dictionary = hero.get("ultimate", {})
-	_release_cast_camera()
-	_hurt_ticks = maxi(_hurt_ticks, _sec_to_ticks(float(u.get("invulnerability", 0.5)) - float(u.get("windup", 0.3))))
-	if _roster_kit:
-		_roster_kit.ultimate(aim_forward())
-		if hero_id == "severe" and SevereFx.enabled(self):
-			SevereFx.crown_release(get_parent(), global_position, aim_forward(),
-				float(u.get("half_angle_deg", 33.0)))
-		elif hero_id == "breche" and BrecheFx.enabled(self):
-			pass   # l'onde de la Citadelle porte déjà tout l'effet (pics, déchirures, éclats)
-		elif hero_id == "demain_9" and DemainFx.enabled(self):
-			DemainFx.ultimate_release(self)
-		else:
-			Fx.pillar(get_parent(), global_position, Roster.COLORS[hero_id], 0.9, 8.0, 0.6)
-			Fx.nova(get_parent(), global_position, 4.5, Roster.COLORS[hero_id], 8)
-		add_shake(0.6)
-		ultimate_used.emit()
-		if hero_id == "demain_9" and not _roster_kit.ultimate_travelling():
-			special_attack.emit("demain_ultimate_land")
-		if hub_mode:
-			add_ult_charge(ult_max())
-		return
-	# Objet « Tempête élargie » (pièce `ultimate` du Fantassin, GDD R8) : lames supplémentaires
-	var storm_bonus := 1.0 + (ItemDB.special_param("storm_rust", "damage_bonus", 0.5) if special_count("storm_rust") > 0 else 0.0)
-	var count := int(u.get("blades", 8)) + special_count("storm_blades") * int(ItemDB.special_param("storm_blades", "blades_add", 4.0))
-	for i in count:
-		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * float(i) / float(count))
-		var start := global_position + Vector3(0.0, 1.1, 0.0) + dir * 0.8
-		_spawn_storm_blade(u, start, dir, storm_bonus)
-	if special_count("storm_undertow") > 0:
-		_spawn_storm_undertow(u, storm_bonus)
-	# Légendaire « Tempête d’Emprise » : la lame est prête aussitôt, et les éclats ne rechargent pas la jauge un moment
-	if special_count("storm_rust") > 0:
-		_skill_cooldown_left = 0.0
-		_burst_gain_lock_ticks = _sec_to_ticks(ItemDB.special_param("storm_rust", "burst_gain_lock", 5.0))
-	if _attack_sfx("ult_release") != "":
-		Audio.play(_attack_sfx("ult_release"), global_position)
-	if FantassinFx.enabled(self):
-		FantassinFx.ult_release(get_parent(), global_position, count)
-	else:
-		Fx.ground_hit(get_parent(), global_position, 4.0, Color(HERO_ENERGY, 0.95))
-		Fx.ground_hit(get_parent(), global_position, 7.0, Color(0.75, 0.96, 1.0, 0.5), 0.45)   # onde de choc pâle
-		Fx.pillar(get_parent(), global_position, HERO_ENERGY, 0.9, 8.0, 0.6)
-		Fx.nova(get_parent(), global_position, 5.0, HERO_ENERGY, 8)
-	add_shake(0.6)
-	_hit_stop(Feedback.ms("ultimate"))
-	ultimate_used.emit()
-	if hub_mode:
-		add_ult_charge(ult_max())
-
-
-func _spawn_storm_blade(config: Dictionary, start: Vector3, direction: Vector3, power: float,
-		convergence_hits: RefCounted = null) -> void:
-	var blade := BoomerangScript.new()
-	blade.thrower = self
-	blade.direction = direction
-	blade.damage = float(config.get("damage", 18.0)) * stat("skill_damage_mult") * power
-	blade.max_distance = float(config.get("distance", 9.0))
-	blade.knockback = float(config.get("knockback", 5.0))
-	blade.from_ult = true
-	blade.convergence_hits = convergence_hits
-	get_parent().add_child(blade)
-	blade.global_position = start
-	if convergence_hits != null:
-		blade.recall()
-
-
-## Légendaire « Ressac d’acier », refait après l'audit des héros (2026-12-05) : lames à pleine puissance, bonus de la
-## Tempête d’Emprise compris (`storm_bonus`), elles arrachent l'Emprise, et le ressac aspire les ennemis du cercle
-## vers le héros (`pull_force`, boss exclus) pour regrouper la meute.
-func _spawn_storm_undertow(config: Dictionary, storm_bonus := 1.0) -> void:
-	var count := int(ItemDB.special_param("storm_undertow", "blades", 4.0))
-	var radius := ItemDB.special_param("storm_undertow", "radius", 6.0)
-	var power := ItemDB.special_param("storm_undertow", "damage_ratio", 0.65) * storm_bonus
-	var pull := ItemDB.special_param("storm_undertow", "pull_force", 0.0)
-	var hits := HitRegistry.new()
-	var center := global_position + Vector3.UP * 1.1
-	if pull > 0.0:
-		for enemy in HitQuery.disc(get_world_3d(), global_position, radius, HitQuery.LAYER_ENEMY, [self]):
-			if enemy.has_method("pull_toward"):
-				enemy.pull_toward(global_position, pull)
-	for i in count:
-		var outward := Vector3.FORWARD.rotated(Vector3.UP, TAU * (float(i) + 0.5) / float(count))
-		var query := PhysicsRayQueryParameters3D.create(center, center + outward * radius, 1)
-		var wall := get_world_3d().direct_space_state.intersect_ray(query)
-		var start: Vector3 = wall["position"] - outward * 0.2 if not wall.is_empty() else query.to
-		if start.distance_squared_to(center) > 1.0:
-			_spawn_storm_blade(config, start, -outward, power, hits)
+	_ult_part.release()
 
 
 func get_ultimate_ratio() -> float:

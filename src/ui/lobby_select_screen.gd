@@ -181,7 +181,7 @@ func _slot_row(r: Dictionary) -> Control:
 	head.theme_type_variation = &"TechLabel"
 	head.add_theme_font_size_override("font_size", 20)
 	if empty:
-		head.text = "J%d" % int(r["slot"])
+		head.text = tr("J%d") % int(r["slot"])
 		head.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 	else:
 		head.text = tr("lobby.slot_tag") % [int(r["slot"]), str(r["name"])]

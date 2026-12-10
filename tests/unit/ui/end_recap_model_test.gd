@@ -173,7 +173,11 @@ func test_every_literal_hero_hit_tag_is_classified() -> void:
 func _literal_hero_tags() -> Array[String]:
 	var files := ["res://src/gameplay/player/player.gd", "res://src/gameplay/player/roster_kit.gd",
 		"res://src/gameplay/player/hero_moves.gd", "res://src/gameplay/player/boomerang.gd",
-		"res://src/gameplay/enemies/projectile.gd"]   # tirs renvoyés par le héros
+		"res://src/gameplay/enemies/projectile.gd",   # tirs renvoyés par le héros
+		# parties sorties de player.gd (audit AAA 2026-12-09, constat 24)
+		"res://src/gameplay/player/hero_ultimate.gd", "res://src/gameplay/player/hero_emprise.gd",
+		"res://src/gameplay/player/hero_skill.gd", "res://src/gameplay/player/hero_hurt.gd",
+		"res://src/gameplay/player/hero_items.gd"]
 	# Limite : une étiquette lue dans les données (`cur[2]`, `echo["tag"]`, `bolt["tag"]`, `impact.tag`) n'est vue que si
 	# son origine est écrite en clair dans ces fichiers, ce qui est le cas au 2026-12-02.
 	# Formes d'écriture d'une étiquette de coup dans ces fichiers (une ligne à la fois)

@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"_doc": "Mutateurs de partie (GDD Mutateurs de partie, n° 14). count_by_mode : [min, max] de mutateurs tirés par mode ([0, 0] = aucun). threat : menace de -2 à +2 ; la somme d'une partie reste dans [threat_min, threat_max]. scope : players | enemies | both (un modificateur peut porter son propre scope). hooks : crochets nommés lus par MatchServer, le directeur de vagues et l'habillage d'arène.",
+	"_doc": "Mutateurs de partie (GDD n° 14) : count_by_mode [min, max] ([0, 0] = aucun) ; threat de -2 à +2, somme dans [threat_min, threat_max] ; scope players | enemies | both ; hooks lus par MatchServer, le directeur de vagues et l'arène.",
 	"threat_min": -2,
 	"threat_max": 2,
 	"max_attempts": 8,
@@ -17,7 +17,8 @@
 		"exposure_mult": 0.9,
 		"fog_density_mult": 1.2,
 		"fog_darken": 0.45,
-		"visibility_floor": 0.3,
+		"_doc_visibility_floor": "Plancher de lumière ambiante sous Nuit Néon. 0,3 pour une ambiante de base de 0,36 ; ramené à 0,15 le 2026-12-09 quand la Cour est passée à 0,18 (audit AAA, constat 6 : braseros en bord de piste et lumière du héros portent désormais la lisibilité). Même rapport (environ 83 % de la base).",
+		"visibility_floor": 0.15,
 		"hero_glow_energy": 1.4,
 		"hero_glow_range": 9.0,
 		"enemy_glow_energy": 1.6,

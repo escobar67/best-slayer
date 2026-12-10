@@ -530,7 +530,7 @@ msgid "guide.severe.envol"
 msgstr "Envol de braise · [%s] puis [%s] : une couronne de braise repousse ceux qui t’entourent."
 
 msgid "guide.severe.eventail"
-msgstr "Éventail d’éclats · Maintiens [%s] puis relâche : de %d à %d éclats selon la charge."
+msgstr "Éventail d’éclats · Maintiens [%s] puis relâche : %d éclats (jusqu’à %d avec les croissants bonus), chacun explose au premier ennemi touché."
 
 msgid "guide.demain.talon"
 msgstr "Talon à retardement · [%s], [%s], une courte pause, [%s] : l’écho du talon refrappe."
@@ -2014,3 +2014,2099 @@ msgstr "Deutéranopie"
 
 msgid "options.colorblind.tritanopia"
 msgstr "Tritanopie"
+
+# --- Langue (constat 17 de l'audit AAA, 2026-12-09)
+msgid "options.language"
+msgstr "Langue"
+
+msgid "options.language.auto"
+msgstr "Automatique (système)"
+
+# --- Textes de contenu et de modèles dont le msgid EST le texte français (noms d'objets, héros, mutateurs, textes des JSON
+# de assets/data/ et des modèles d'interface). Le français les affiche tels quels ; en.po les traduit. Voir src/core/loc.gd.
+
+msgid "Copier"
+msgstr "Copier"
+
+msgid "Rejouer"
+msgstr "Rejouer"
+
+msgid "MANNEQUIN\nDernier coup : %d%s\nDPS (%d s) : %.0f"
+msgstr "MANNEQUIN\nDernier coup : %d%s\nDPS (%d s) : %.0f"
+
+msgid "Percée de rappel"
+msgstr "Percée de rappel"
+
+msgid "Tranche de rappel"
+msgstr "Tranche de rappel"
+
+msgid "Reprise de percée"
+msgstr "Reprise de percée"
+
+msgid "Finisher de plongée"
+msgstr "Finisher de plongée"
+
+msgid "Finisher"
+msgstr "Finisher"
+
+msgid "Percée"
+msgstr "Percée"
+
+msgid "Plongée"
+msgstr "Plongée"
+
+msgid "Lame boomerang"
+msgstr "Lame boomerang"
+
+msgid "Remparts"
+msgstr "Remparts"
+
+msgid "Remparts chargés"
+msgstr "Remparts chargés"
+
+msgid "Bélier"
+msgstr "Bélier"
+
+msgid "Séisme de Faille"
+msgstr "Séisme de Faille"
+
+msgid "Sceau de braise"
+msgstr "Sceau de braise"
+
+msgid "Détonation"
+msgstr "Détonation"
+
+msgid "Retour sur cible marquée"
+msgstr "Retour sur cible marquée"
+
+msgid "Appui de l’ultime"
+msgstr "Appui de l’ultime"
+
+msgid "Écho retardé"
+msgstr "Écho retardé"
+
+msgid "Objet introuvable"
+msgstr "Objet introuvable"
+
+msgid "[%s]  −%d %% PV max  →  objet épique"
+msgstr "[%s]  −%d %% PV max  →  objet épique"
+
+msgid "[%s]  Voir l'étal"
+msgstr "[%s]  Voir l'étal"
+
+msgid "La Faille est ouverte"
+msgstr "La Faille est ouverte"
+
+msgid "[%s] Entrer : vague plus dure\n+%d or, %d poussière et choix %s ou mieux"
+msgstr "[%s] Entrer : vague plus dure\n+%d or, %d poussière et choix %s ou mieux"
+
+msgid "Le marchand est parti"
+msgstr "Le marchand est parti"
+
+msgid "Déjà vendu"
+msgstr "Déjà vendu"
+
+msgid "Trop loin du marchand"
+msgstr "Trop loin du marchand"
+
+msgid "RÉCOMPENSE DU BOSS !"
+msgstr "RÉCOMPENSE DU BOSS !"
+
+msgid "NIVEAU %d !"
+msgstr "NIVEAU %d !"
+
+msgid "Nouveau"
+msgstr "Nouveau"
+
+msgid "J%d"
+msgstr "J%d"
+
+msgid "Dernière vague avant le boss !"
+msgstr "Dernière vague avant le boss !"
+
+msgid "VAGUE %d"
+msgstr "VAGUE %d"
+
+msgid "Niveau %d"
+msgstr "Niveau %d"
+
+msgid "ÉVEIL"
+msgstr "ÉVEIL"
+
+msgid "TRANSFORMATION"
+msgstr "TRANSFORMATION"
+
+msgid "%s : %s"
+msgstr "%s : %s"
+
+msgid "✦ %s"
+msgstr "✦ %s"
+
+msgid "Objets :"
+msgstr "Objets :"
+
+msgid "Graine : %s"
+msgstr "Graine : %s"
+
+msgid "%d  (−%.0f %% dégâts physiques)"
+msgstr "%d  (−%.0f %% dégâts physiques)"
+
+msgid "Niveau %s"
+msgstr "Niveau %s"
+
+msgid "Forge"
+msgstr "Forge"
+
+msgid "Série d'éliminations"
+msgstr "Série d'éliminations"
+
+msgid "Croissance"
+msgstr "Croissance"
+
+msgid "Héros"
+msgstr "Héros"
+
+msgid "%s%.0f %% de base"
+msgstr "%s%.0f %% de base"
+
+msgid "Série ×%d   +%.0f %% dégâts"
+msgstr "Série ×%d   +%.0f %% dégâts"
+
+msgid "Clic G"
+msgstr "Clic G"
+
+msgid "Clic D"
+msgstr "Clic D"
+
+msgid "Molette"
+msgstr "Molette"
+
+msgid "Prépare-toi…"
+msgstr "Prépare-toi…"
+
+msgid "Vague %d / %d"
+msgstr "Vague %d / %d"
+
+msgid "reste %s"
+msgstr "reste %s"
+
+msgid "Relances : %d"
+msgstr "Relances : %d"
+
+msgid "VICTOIRE"
+msgstr "VICTOIRE"
+
+msgid "DÉFAITE"
+msgstr "DÉFAITE"
+
+msgid "Temps écoulé"
+msgstr "Temps écoulé"
+
+msgid "Partie abandonnée"
+msgstr "Partie abandonnée"
+
+msgid "Le boss n'a pas pu apparaître"
+msgstr "Le boss n'a pas pu apparaître"
+
+msgid "Plus de réapparition"
+msgstr "Plus de réapparition"
+
+msgid "Temps : %s"
+msgstr "Temps : %s"
+
+msgid "Niveau : %d"
+msgstr "Niveau : %d"
+
+msgid "Vague atteinte : %d"
+msgstr "Vague atteinte : %d"
+
+msgid "Dégâts infligés : %d"
+msgstr "Dégâts infligés : %d"
+
+msgid "Boss"
+msgstr "Boss"
+
+msgid "PHASE %s"
+msgstr "PHASE %s"
+
+msgid "%s : %s · inchangé"
+msgstr "%s : %s · inchangé"
+
+msgid "Objet généré"
+msgstr "Objet généré"
+
+msgid "Rejouer  (Entrée)"
+msgstr "Rejouer  (Entrée)"
+
+msgid "Hub  (Échap)"
+msgstr "Hub  (Échap)"
+
+msgid "Affaire conclue."
+msgstr "Affaire conclue."
+
+msgid "MARCHAND LOUCHE"
+msgstr "MARCHAND LOUCHE"
+
+msgid "Reprendre la partie"
+msgstr "Reprendre la partie"
+
+msgid "%s  ·  %s  ·  %d or  (−%d %%)"
+msgstr "%s  ·  %s  ·  %d or  (−%d %%)"
+
+msgid "Maudit : %s"
+msgstr "Maudit : %s"
+
+msgid "« %s »"
+msgstr "« %s »"
+
+msgid "%d or"
+msgstr "%d or"
+
+msgid "OBJETS"
+msgstr "OBJETS"
+
+msgid "STATISTIQUES"
+msgstr "STATISTIQUES"
+
+msgid "Aucun objet pour l'instant."
+msgstr "Aucun objet pour l'instant."
+
+msgid "  (plafond)"
+msgstr "  (plafond)"
+
+msgid "Graine : %d"
+msgstr "Graine : %d"
+
+msgid "Réapparition dans %.1f s"
+msgstr "Réapparition dans %.1f s"
+
+msgid "+%d %s"
+msgstr "+%d %s"
+
+msgid "  ·  "
+msgstr "  ·  "
+
+msgid "de temps de recharge de la compétence"
+msgstr "de temps de recharge de la compétence"
+
+msgid "temps de recharge de la compétence"
+msgstr "temps de recharge de la compétence"
+
+msgid "Ressource inconnue : %s"
+msgstr "Ressource inconnue : %s"
+
+msgid "Coût invalide"
+msgstr "Coût invalide"
+
+msgid "Il manque %s"
+msgstr "Il manque %s"
+
+msgid " et "
+msgstr " et "
+
+msgid "Éveil"
+msgstr "Éveil"
+
+msgid "%s %d/%d → TRANSFORMATION : %s !"
+msgstr "%s %d/%d → TRANSFORMATION : %s !"
+
+msgid "La Faille"
+msgstr "La Faille"
+
+msgid "Autel du Pacte"
+msgstr "Autel du Pacte"
+
+msgid "PV max trop bas pour un autre pacte"
+msgstr "PV max trop bas pour un autre pacte"
+
+msgid "La partie est terminée"
+msgstr "La partie est terminée"
+
+msgid "Impossible pendant un K.O."
+msgstr "Impossible pendant un K.O."
+
+msgid "Acheteur absent de la partie"
+msgstr "Acheteur absent de la partie"
+
+msgid "Seul le serveur valide les transactions"
+msgstr "Seul le serveur valide les transactions"
+
+msgid "[%s]  Piller (%d or, embuscade)  ·  Rester près : escorter"
+msgstr "[%s]  Piller (%d or, embuscade)  ·  Rester près : escorter"
+
+msgid "%d coffre(s)  ·  %d s"
+msgstr "%d coffre(s)  ·  %d s"
+
+msgid "[%s]  Ouvrir : %d coffres en %d s… et ce qui en sort"
+msgstr "[%s]  Ouvrir : %d coffres en %d s… et ce qui en sort"
+
+msgid "Lancer les remparts"
+msgstr "Lancer les remparts"
+
+msgid "Retour"
+msgstr "Retour"
+
+msgid "Rappeler la lame"
+msgstr "Rappeler la lame"
+
+msgid "Lame"
+msgstr "Lame"
+
+msgid "Croissants en retour"
+msgstr "Croissants en retour"
+
+msgid "Croissants déployés · Finisher prêt"
+msgstr "Croissants déployés · Finisher prêt"
+
+msgid "Croissants à lancer  %d / %d"
+msgstr "Croissants à lancer  %d / %d"
+
+msgid "Code incomplet ou mal recopié."
+msgstr "Code incomplet ou mal recopié."
+
+msgid "Aucune partie jouée pour l'instant."
+msgstr "Aucune partie jouée pour l'instant."
+
+msgid "Franchis la Porte de l'Arène !"
+msgstr "Franchis la Porte de l'Arène !"
+
+msgid "Parties jouées : %d"
+msgstr "Parties jouées : %d"
+
+msgid "Victoires : %d  (%s)   ·   Défaites : %d   ·   Abandons : %d"
+msgstr "Victoires : %d  (%s)   ·   Défaites : %d   ·   Abandons : %d"
+
+msgid "Ennemis abattus : %d   ·   Dégâts infligés : %d"
+msgstr "Ennemis abattus : %d   ·   Dégâts infligés : %d"
+
+msgid "Temps de jeu : %s   ·   Meilleur temps : %s"
+msgstr "Temps de jeu : %s   ·   Meilleur temps : %s"
+
+msgid "Meilleur niveau : %d"
+msgstr "Meilleur niveau : %d"
+
+msgid "%d partie"
+msgstr "%d partie"
+
+msgid "%d parties"
+msgstr "%d parties"
+
+msgid "%d victoire"
+msgstr "%d victoire"
+
+msgid "%d victoires"
+msgstr "%d victoires"
+
+msgid "%s : %s  ·  %s (%s)  ·  meilleur temps %s  ·  niv. max %d"
+msgstr "%s : %s  ·  %s (%s)  ·  meilleur temps %s  ·  niv. max %d"
+
+msgid "%s  ·  %s  ·  %s  ·  %s  ·  niv. %d  ·  %s"
+msgstr "%s  ·  %s  ·  %s  ·  %s  ·  niv. %d  ·  %s"
+
+msgid "Reprendre la partie  —  %s · vague %d · %s"
+msgstr "Reprendre la partie  —  %s · vague %d · %s"
+
+msgid "Condition de déblocage à découvrir."
+msgstr "Condition de déblocage à découvrir."
+
+msgid "Suspendre et quitter"
+msgstr "Suspendre et quitter"
+
+msgid "Suspendre — Disponible à la fin de la vague"
+msgstr "Suspendre — Disponible à la fin de la vague"
+
+msgid "%d lames, %d dégâts chacune"
+msgstr "%d lames, %d dégâts chacune"
+
+msgid "PV %d   ·   Armure %d   ·   Vitesse %.1f m/s"
+msgstr "PV %d   ·   Armure %d   ·   Vitesse %.1f m/s"
+
+msgid "Attaque : combo de %d coups (%s dégâts), portée %.1f m"
+msgstr "Attaque : combo de %d coups (%s dégâts), portée %.1f m"
+
+msgid "Compétence : %s, %d dégâts de base, recharge %.1f s"
+msgstr "Compétence : %s, %d dégâts de base, recharge %.1f s"
+
+msgid "Ultime : %s"
+msgstr "Ultime : %s"
+
+msgid "LA FAILLE S'OUVRE"
+msgstr "LA FAILLE S'OUVRE"
+
+msgid "Entre dans la Faille : vague plus dure, meilleure récompense."
+msgstr "Entre dans la Faille : vague plus dure, meilleure récompense."
+
+msgid "VAGUE DE FAILLE"
+msgstr "VAGUE DE FAILLE"
+
+msgid "Survis, et la Faille paiera."
+msgstr "Survis, et la Faille paiera."
+
+msgid "HORDE !"
+msgstr "HORDE !"
+
+msgid "Ils sont beaucoup. Vraiment beaucoup."
+msgstr "Ils sont beaucoup. Vraiment beaucoup."
+
+msgid "FEU D'ARTIFICE !"
+msgstr "FEU D'ARTIFICE !"
+
+msgid "Garde tes distances… ou renvoie-les."
+msgstr "Garde tes distances… ou renvoie-les."
+
+msgid "LA GARDE"
+msgstr "LA GARDE"
+
+msgid "Contourne les boucliers."
+msgstr "Contourne les boucliers."
+
+msgid "CHASSE À L'ÉLITE"
+msgstr "CHASSE À L'ÉLITE"
+
+msgid "Deux gros poissons."
+msgstr "Deux gros poissons."
+
+msgid "Tranche rapide"
+msgstr "Tranche rapide"
+
+msgid "Partie complète"
+msgstr "Partie complète"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Deux réapparitions. La partie telle qu'elle est réglée."
+msgstr "Deux réapparitions. La partie telle qu'elle est réglée."
+
+msgid "Difficile"
+msgstr "Difficile"
+
+msgid "Une réapparition. Plus d'ennemis, plus solides, qui frappent plus fort."
+msgstr "Une réapparition. Plus d'ennemis, plus solides, qui frappent plus fort."
+
+msgid "Cauchemar"
+msgstr "Cauchemar"
+
+msgid "Une seule vie. Une marée d'ennemis dès la première vague."
+msgstr "Une seule vie. Une marée d'ennemis dès la première vague."
+
+msgid "Commun"
+msgstr "Commun"
+
+msgid "Rare"
+msgstr "Rare"
+
+msgid "Super rare"
+msgstr "Super rare"
+
+msgid "Épique"
+msgstr "Épique"
+
+msgid "Légendaire"
+msgstr "Légendaire"
+
+msgid "Unique"
+msgstr "Unique"
+
+msgid "Puissance brute"
+msgstr "Puissance brute"
+
+msgid "+10 % de dégâts."
+msgstr "+10 % de dégâts."
+
+msgid "Bottes Légères"
+msgstr "Bottes Légères"
+
+msgid "+10 % de vitesse de déplacement."
+msgstr "+10 % de vitesse de déplacement."
+
+msgid "Réserve vitale"
+msgstr "Réserve vitale"
+
+msgid "+20 PV max."
+msgstr "+20 PV max."
+
+msgid "Aimant Rouillé"
+msgstr "Aimant Rouillé"
+
+msgid "+2 m de portée pour ramasser l'XP."
+msgstr "+2 m de portée pour ramasser l'XP."
+
+msgid "Dague Phase"
+msgstr "Dague Phase"
+
+msgid "Ton dash laisse un écho qui frappe autour de son point de départ."
+msgstr "Ton dash laisse un écho qui frappe autour de son point de départ."
+
+msgid "Gant de Surcharge"
+msgstr "Gant de Surcharge"
+
+msgid "Tous les 5 coups portés, un éclair rebondit entre les ennemis proches."
+msgstr "Tous les 5 coups portés, un éclair rebondit entre les ennemis proches."
+
+msgid "Vampirisme Rouillé"
+msgstr "Vampirisme Rouillé"
+
+msgid "Chaque élimination te rend 2 PV."
+msgstr "Chaque élimination te rend 2 PV."
+
+msgid "Réflexes Vifs"
+msgstr "Réflexes Vifs"
+
+msgid "-20 % de recharge du dash."
+msgstr "-20 % de recharge du dash."
+
+msgid "Frénésie"
+msgstr "Frénésie"
+
+msgid "+25 % de vitesse d'attaque."
+msgstr "+25 % de vitesse d'attaque."
+
+msgid "Catalyseur"
+msgstr "Catalyseur"
+
+msgid "+30 % de dégâts de compétence, −10 % de temps de recharge."
+msgstr "+30 % de dégâts de compétence, −10 % de temps de recharge."
+
+msgid "Œil du Chasseur"
+msgstr "Œil du Chasseur"
+
+msgid "+20 % de chance de critique, critiques +50 % plus forts."
+msgstr "+20 % de chance de critique, critiques +50 % plus forts."
+
+msgid "Boomerang Jumeau"
+msgstr "Boomerang Jumeau"
+
+msgid "Lance une lame de plus, en éventail."
+msgstr "Lance une lame de plus, en éventail."
+
+msgid "Lame de renfort"
+msgstr "Lame de renfort"
+
+msgid "Lance une lame boomerang de plus en éventail. Jusqu’à 4 exemplaires."
+msgstr "Lance une lame boomerang de plus en éventail. Jusqu’à 4 exemplaires."
+
+msgid "Finisher Explosif"
+msgstr "Finisher Explosif"
+
+msgid "Le 3e coup du combo provoque une explosion."
+msgstr "Le 3e coup du combo provoque une explosion."
+
+msgid "Cœur de Réacteur Maudit"
+msgstr "Cœur de Réacteur Maudit"
+
+msgid "Dégâts ×1,5… mais −30 PV max. Qui a dit que c'était une bonne idée ?"
+msgstr "Dégâts ×1,5… mais −30 PV max. Qui a dit que c'était une bonne idée ?"
+
+msgid "Cape du Dernier Souffle"
+msgstr "Cape du Dernier Souffle"
+
+msgid "Un coup mortel te laisse à 1 PV et repousse tout ; 4 s où tes coups te soignent. Se recharge en 30 éliminations."
+msgstr "Un coup mortel te laisse à 1 PV et repousse tout ; 4 s où tes coups te soignent. Se recharge en 30 éliminations."
+
+msgid "Cadence de combat"
+msgstr "Cadence de combat"
+
+msgid "+15 % de vitesse d’attaque."
+msgstr "+15 % de vitesse d’attaque."
+
+msgid "Canalisation"
+msgstr "Canalisation"
+
+msgid "+30 % de dégâts de compétence."
+msgstr "+30 % de dégâts de compétence."
+
+msgid "Plaques de blindage"
+msgstr "Plaques de blindage"
+
+msgid "+15 d’armure."
+msgstr "+15 d’armure."
+
+msgid "Recharge tactique"
+msgstr "Recharge tactique"
+
+msgid "-15 % de temps de recharge de la compétence."
+msgstr "-15 % de temps de recharge de la compétence."
+
+msgid "+20 % de dégâts."
+msgstr "+20 % de dégâts."
+
+msgid "+40 PV max."
+msgstr "+40 PV max."
+
+msgid "+50 % de dégâts de compétence."
+msgstr "+50 % de dégâts de compétence."
+
+msgid "+27 d’armure."
+msgstr "+27 d’armure."
+
+msgid "-22 % de temps de recharge de la compétence. −2 % de recharge du dash."
+msgstr "-22 % de temps de recharge de la compétence. −2 % de recharge du dash."
+
+msgid "+30 % de dégâts."
+msgstr "+30 % de dégâts."
+
+msgid "+60 PV max."
+msgstr "+60 PV max."
+
+msgid "+40 % de vitesse d’attaque."
+msgstr "+40 % de vitesse d’attaque."
+
+msgid "+75 % de dégâts de compétence."
+msgstr "+75 % de dégâts de compétence."
+
+msgid "+40 d’armure."
+msgstr "+40 d’armure."
+
+msgid "-32 % de temps de recharge de la compétence. −4 % de recharge du dash."
+msgstr "-32 % de temps de recharge de la compétence. −4 % de recharge du dash."
+
+msgid "+40 % de dégâts."
+msgstr "+40 % de dégâts."
+
+msgid "+100 PV max."
+msgstr "+100 PV max."
+
+msgid "+70 % de vitesse d’attaque."
+msgstr "+70 % de vitesse d’attaque."
+
+msgid "+140 % de dégâts de compétence."
+msgstr "+140 % de dégâts de compétence."
+
+msgid "+68 d’armure."
+msgstr "+68 d’armure."
+
+msgid "-48 % de temps de recharge de la compétence. −9 % de recharge du dash."
+msgstr "-48 % de temps de recharge de la compétence. −9 % de recharge du dash."
+
+msgid "+50 % de dégâts."
+msgstr "+50 % de dégâts."
+
+msgid "+150 PV max."
+msgstr "+150 PV max."
+
+msgid "+100 % de vitesse d’attaque."
+msgstr "+100 % de vitesse d’attaque."
+
+msgid "+220 % de dégâts de compétence."
+msgstr "+220 % de dégâts de compétence."
+
+msgid "+110 d’armure."
+msgstr "+110 d’armure."
+
+msgid "-62 % de temps de recharge de la compétence. −20 % de recharge du dash."
+msgstr "-62 % de temps de recharge de la compétence. −20 % de recharge du dash."
+
+msgid "Bélier résonant"
+msgstr "Bélier résonant"
+
+msgid "+9 % au rayon de l’onde du Bélier et +20 % à ses dégâts."
+msgstr "+9 % au rayon de l’onde du Bélier et +20 % à ses dégâts."
+
+msgid "+27 % au rayon de l’onde du Bélier et +40 % à ses dégâts."
+msgstr "+27 % au rayon de l’onde du Bélier et +40 % à ses dégâts."
+
+msgid "Éclat d’obsidienne"
+msgstr "Éclat d’obsidienne"
+
+msgid "Un croissant de plus rejoint tes volées. Jusqu’à 6 croissants bonus, forge comprise."
+msgstr "Un croissant de plus rejoint tes volées. Jusqu’à 6 croissants bonus, forge comprise."
+
+msgid "Tempête élargie"
+msgstr "Tempête élargie"
+
+msgid "La Tempête dévorante projette 4 lames de plus (12 au lieu de 8)."
+msgstr "La Tempête dévorante projette 4 lames de plus (12 au lieu de 8)."
+
+msgid "Flammèches"
+msgstr "Flammèches"
+
+msgid "Chaque pulsation du Sceau de braise projette 1 flammèche vers un ennemi proche, d’abord hors du sceau."
+msgstr "Chaque pulsation du Sceau de braise projette 1 flammèche vers un ennemi proche, d’abord hors du sceau."
+
+msgid "Chaque pulsation du Sceau de braise projette 2 flammèches vers les ennemis proches, d’abord hors du sceau."
+msgstr "Chaque pulsation du Sceau de braise projette 2 flammèches vers les ennemis proches, d’abord hors du sceau."
+
+msgid "Gerbe de tessons"
+msgstr "Gerbe de tessons"
+
+msgid "Le finisher des croissants projette 2 tessons enflammés en éventail."
+msgstr "Le finisher des croissants projette 2 tessons enflammés en éventail."
+
+msgid "Le finisher des croissants projette 5 tessons enflammés en éventail."
+msgstr "Le finisher des croissants projette 5 tessons enflammés en éventail."
+
+msgid "Double couronne"
+msgstr "Double couronne"
+
+msgid "La Couronne ardente frappe une seconde fois à pleins dégâts, et cette vague pose 3 braises."
+msgstr "La Couronne ardente frappe une seconde fois à pleins dégâts, et cette vague pose 3 braises."
+
+msgid "Acier vivant"
+msgstr "Acier vivant"
+
+msgid "+70 % d’effet pour Acier résonant : l’armure gagnée donne plus de dégâts, plafond relevé d’autant."
+msgstr "+70 % d’effet pour Acier résonant : l’armure gagnée donne plus de dégâts, plafond relevé d’autant."
+
+msgid "Blindage réactif"
+msgstr "Blindage réactif"
+
+msgid "Chaque coup encaissé en garde donne +2 d’armure pour le reste de la partie (maximum +20)."
+msgstr "Chaque coup encaissé en garde donne +2 d’armure pour le reste de la partie (maximum +20)."
+
+msgid "Chaque coup encaissé en garde donne +4 d’armure pour le reste de la partie (maximum +40)."
+msgstr "Chaque coup encaissé en garde donne +4 d’armure pour le reste de la partie (maximum +40)."
+
+msgid "Emprise profonde"
+msgstr "Emprise profonde"
+
+msgid "+1 marque d'Emprise par ennemi : la lame arrache plus de dégâts et de recharge."
+msgstr "+1 marque d'Emprise par ennemi : la lame arrache plus de dégâts et de recharge."
+
+msgid "Rallonge d’énergie"
+msgstr "Rallonge d’énergie"
+
+msgid "Une lame d’énergie prolonge l’épée : +15 % de portée du combo."
+msgstr "Une lame d’énergie prolonge l’épée : +15 % de portée du combo."
+
+msgid "Une lame d’énergie prolonge l’épée : +35 % de portée du combo."
+msgstr "Une lame d’énergie prolonge l’épée : +35 % de portée du combo."
+
+msgid "Mesure d’avance"
+msgstr "Mesure d’avance"
+
+msgid "Un coup de Contretemps touché retire 0,2 s à l’Aller-retour. Recharge restante : au moins 1 s."
+msgstr "Un coup de Contretemps touché retire 0,2 s à l’Aller-retour. Recharge restante : au moins 1 s."
+
+msgid "Un coup de Contretemps touché retire 0,45 s à l’Aller-retour. Recharge restante : au moins 1 s."
+msgstr "Un coup de Contretemps touché retire 0,45 s à l’Aller-retour. Recharge restante : au moins 1 s."
+
+msgid "Tranche dévorante"
+msgstr "Tranche dévorante"
+
+msgid "Le coup armé par le rappel de la lame pose 2 marques d'Emprise de plus."
+msgstr "Le coup armé par le rappel de la lame pose 2 marques d'Emprise de plus."
+
+msgid "Le coup armé par le rappel pose 2 marques d'Emprise de plus et son bonus passe de +6 à +12 dégâts."
+msgstr "Le coup armé par le rappel pose 2 marques d'Emprise de plus et son bonus passe de +6 à +12 dégâts."
+
+msgid "Tempête d'Emprise"
+msgstr "Tempête d'Emprise"
+
+msgid "Les lames de la Tempête frappent 50 % plus fort, arrachent l'Emprise puis la reposent ; ta lame se recharge."
+msgstr "Les lames de la Tempête frappent 50 % plus fort, arrachent l'Emprise puis la reposent ; ta lame se recharge."
+
+msgid "Parade parfaite"
+msgstr "Parade parfaite"
+
+msgid "Un coup encaissé moins de 0,17 s après avoir levé la garde remplit le stock d'un coup."
+msgstr "Un coup encaissé moins de 0,17 s après avoir levé la garde remplit le stock d'un coup."
+
+msgid "Un coup encaissé moins de 0,27 s après avoir levé la garde remplit le stock, 30 % plus grand."
+msgstr "Un coup encaissé moins de 0,27 s après avoir levé la garde remplit le stock, 30 % plus grand."
+
+msgid "Citadelle chargée"
+msgstr "Citadelle chargée"
+
+msgid "La Citadelle ajoute 3 fois ton stock de garde, puis 3 s de garde ; le stock repris repart seul à la fin."
+msgstr "La Citadelle ajoute 3 fois ton stock de garde, puis 3 s de garde ; le stock repris repart seul à la fin."
+
+msgid "Soufflet ardent"
+msgstr "Soufflet ardent"
+
+msgid "Le Sceau de braise pulse une fois de plus (flammèches comprises)."
+msgstr "Le Sceau de braise pulse une fois de plus (flammèches comprises)."
+
+msgid "Le Sceau de braise pulse deux fois de plus (flammèches comprises)."
+msgstr "Le Sceau de braise pulse deux fois de plus (flammèches comprises)."
+
+msgid "Braise contenue"
+msgstr "Braise contenue"
+
+msgid "Détoner le Sceau ajoute ses pulsations restantes et lance les flammèches débloquées."
+msgstr "Détoner le Sceau ajoute ses pulsations restantes et lance les flammèches débloquées."
+
+msgid "Détoner le Sceau ajoute deux fois les dégâts des pulsations restantes et lance les flammèches débloquées."
+msgstr "Détoner le Sceau ajoute deux fois les dégâts des pulsations restantes et lance les flammèches débloquées."
+
+msgid "Chute ardente"
+msgstr "Chute ardente"
+
+msgid "L'onde de l'attaque aérienne fait détoner ton sceau à toute distance et rend 1 s de recharge."
+msgstr "L'onde de l'attaque aérienne fait détoner ton sceau à toute distance et rend 1 s de recharge."
+
+msgid "Premier pas"
+msgstr "Premier pas"
+
+msgid "L'aller de l'Aller-retour marque les ennemis traversés."
+msgstr "L'aller de l'Aller-retour marque les ennemis traversés."
+
+msgid "L’aller marque et inflige 50 % des dégâts de base du retour. La marque bonifie le retour."
+msgstr "L’aller marque et inflige 50 % des dégâts de base du retour. La marque bonifie le retour."
+
+msgid "Boucle temporelle"
+msgstr "Boucle temporelle"
+
+msgid "Un retour sur une cible marquée rend 35 % de la recharge de l'Aller-retour."
+msgstr "Un retour sur une cible marquée rend 35 % de la recharge de l'Aller-retour."
+
+msgid "Un retour sur une cible marquée rend 70 % de la recharge de l'Aller-retour."
+msgstr "Un retour sur une cible marquée rend 70 % de la recharge de l'Aller-retour."
+
+msgid "Temps rendu"
+msgstr "Temps rendu"
+
+msgid "Un retour sur une cible marquée remplit la réserve de soin de Temps volé."
+msgstr "Un retour sur une cible marquée remplit la réserve de soin de Temps volé."
+
+msgid "Un retour sur une cible marquée remplit la réserve de Temps volé, 50 % plus grande."
+msgstr "Un retour sur une cible marquée remplit la réserve de Temps volé, 50 % plus grande."
+
+msgid "Trois temps"
+msgstr "Trois temps"
+
+msgid "Les échos frappent deux fois plus fort et marquent 6 s. Le dernier recharge l’Aller-retour."
+msgstr "Les échos frappent deux fois plus fort et marquent 6 s. Le dernier recharge l’Aller-retour."
+
+msgid "Pointe plongeante"
+msgstr "Pointe plongeante"
+
+msgid "+20 % de dégâts pour la pointe et l’onde de l’Estoc plongeant."
+msgstr "+20 % de dégâts pour la pointe et l’onde de l’Estoc plongeant."
+
+msgid "Tranchant de retour"
+msgstr "Tranchant de retour"
+
+msgid "+20 % aux dégâts de base au retour du boomerang et +33 % au bonus du coup armé par rappel."
+msgstr "+20 % aux dégâts de base au retour du boomerang et +33 % au bonus du coup armé par rappel."
+
+msgid "Bélier de siège"
+msgstr "Bélier de siège"
+
+msgid "+20 % de dégâts pour la charge et l’onde du Bélier."
+msgstr "+20 % de dégâts pour la charge et l’onde du Bélier."
+
+msgid "Ligne de remparts"
+msgstr "Ligne de remparts"
+
+msgid "+20 % de portée pour les remparts du combo et +9 % de rayon pour l’onde du Bélier."
+msgstr "+20 % de portée pour les remparts du combo et +9 % de rayon pour l’onde du Bélier."
+
+msgid "Éruption ardente"
+msgstr "Éruption ardente"
+
+msgid "+20 % de dégâts pour l’attaque aérienne de Sévère."
+msgstr "+20 % de dégâts pour l’attaque aérienne de Sévère."
+
+msgid "Fournaise royale"
+msgstr "Fournaise royale"
+
+msgid "La Couronne refrappe à 20 % des dégâts. +15 % aux dégâts de base de la détonation du Sceau."
+msgstr "La Couronne refrappe à 20 % des dégâts. +15 % aux dégâts de base de la détonation du Sceau."
+
+msgid "Contrebas"
+msgstr "Contrebas"
+
+msgid "+20 % de dégâts au Piqué, bonus de rebond compris."
+msgstr "+20 % de dégâts au Piqué, bonus de rebond compris."
+
+msgid "Repli anticipé"
+msgstr "Repli anticipé"
+
+msgid "+14 % de délai pour revenir. Le retour marqué rend 18 % de recharge du dash."
+msgstr "+14 % de délai pour revenir. Le retour marqué rend 18 % de recharge du dash."
+
+msgid "Ressac d’acier"
+msgstr "Ressac d’acier"
+
+msgid "Quatre lames naissent aux abords de la Tempête, aspirent la meute vers toi et arrachent l'Emprise."
+msgstr "Quatre lames naissent aux abords de la Tempête, aspirent la meute vers toi et arrachent l'Emprise."
+
+msgid "Citadelle inversée"
+msgstr "Citadelle inversée"
+
+msgid "Attire les ennemis de loin, puis la Citadelle frappe 0,4 s après sans repousser et étourdit 0,6 s."
+msgstr "Attire les ennemis de loin, puis la Citadelle frappe 0,4 s après sans repousser et étourdit 0,6 s."
+
+msgid "Couronne des bûchers"
+msgstr "Couronne des bûchers"
+
+msgid "Laisse jusqu’à trois pièges de feu aux points d’impact de la Couronne. Ils explosent après une courte pause."
+msgstr "Laisse jusqu’à trois pièges de feu aux points d’impact de la Couronne. Ils explosent après une courte pause."
+
+msgid "Point zéro"
+msgstr "Point zéro"
+
+msgid "Le dernier écho se referme en explosion qui rejoue la moitié des dégâts de l’ultime autour de lui."
+msgstr "Le dernier écho se referme en explosion qui rejoue la moitié des dégâts de l’ultime autour de lui."
+
+msgid "dégâts de compétence"
+msgstr "dégâts de compétence"
+
+msgid "dégâts"
+msgstr "dégâts"
+
+msgid "vitesse d'attaque"
+msgstr "vitesse d'attaque"
+
+msgid "vitesse de déplacement"
+msgstr "vitesse de déplacement"
+
+msgid "recharge du dash"
+msgstr "recharge du dash"
+
+msgid "recharge de la compétence"
+msgstr "recharge de la compétence"
+
+msgid "chance de critique"
+msgstr "chance de critique"
+
+msgid "points d'armure"
+msgstr "points d'armure"
+
+msgid "PV max"
+msgstr "PV max"
+
+msgid "m de portée de ramassage"
+msgstr "m de portée de ramassage"
+
+msgid "dégâts critiques"
+msgstr "dégâts critiques"
+
+msgid "Rappeler la lame projette quatre nouvelles lames dans la direction visée."
+msgstr "Rappeler la lame projette quatre nouvelles lames dans la direction visée."
+
+msgid "Le premier coup encaissé en garde déclenche une onde autour de Brèche."
+msgstr "Le premier coup encaissé en garde déclenche une onde autour de Brèche."
+
+msgid "Le Sceau de braise explose toujours à sa dernière pulsation."
+msgstr "Le Sceau de braise explose toujours à sa dernière pulsation."
+
+msgid "Revenir à l'ancre fait exploser le point de départ."
+msgstr "Revenir à l'ancre fait exploser le point de départ."
+
+msgid "Ton dash laisse un écho qui frappe."
+msgstr "Ton dash laisse un écho qui frappe."
+
+msgid "Tous les 5 coups, un éclair rebondit."
+msgstr "Tous les 5 coups, un éclair rebondit."
+
+msgid "Chaque élimination te soigne."
+msgstr "Chaque élimination te soigne."
+
+msgid "Une lame boomerang de plus."
+msgstr "Une lame boomerang de plus."
+
+msgid "Le 3e coup du combo explose."
+msgstr "Le 3e coup du combo explose."
+
+msgid "Chaque élimination réduit tes recharges."
+msgstr "Chaque élimination réduit tes recharges."
+
+msgid "La Tempête dévorante projette plus de lames."
+msgstr "La Tempête dévorante projette plus de lames."
+
+msgid "Un coup mortel te laisse debout ; tes coups te soignent un moment."
+msgstr "Un coup mortel te laisse debout ; tes coups te soignent un moment."
+
+msgid "La Tempête dévorante pose l'Emprise."
+msgstr "La Tempête dévorante pose l'Emprise."
+
+msgid "Les échos de l'ultime marquent leurs cibles."
+msgstr "Les échos de l'ultime marquent leurs cibles."
+
+msgid "Un coup reçu libère une onde de choc."
+msgstr "Un coup reçu libère une onde de choc."
+
+msgid "La Rancune"
+msgstr "La Rancune"
+
+msgid "Le Pardon Tardif"
+msgstr "Le Pardon Tardif"
+
+msgid "L'Écho"
+msgstr "L'Écho"
+
+msgid "La Dernière Blague"
+msgstr "La Dernière Blague"
+
+msgid "Le Serment Rouillé"
+msgstr "Le Serment Rouillé"
+
+msgid "La Colère Polie"
+msgstr "La Colère Polie"
+
+msgid "Le Regret Brillant"
+msgstr "Le Regret Brillant"
+
+msgid "La Promesse Fêlée"
+msgstr "La Promesse Fêlée"
+
+msgid "Vulcain"
+msgstr "Vulcain"
+
+msgid "la Faille"
+msgstr "la Faille"
+
+msgid "l'Étoile Morte"
+msgstr "l'Étoile Morte"
+
+msgid "Madame Rancune"
+msgstr "Madame Rancune"
+
+msgid "Coach Bot-7"
+msgstr "Coach Bot-7"
+
+msgid "personne"
+msgstr "personne"
+
+msgid "ton pire ennemi"
+msgstr "ton pire ennemi"
+
+msgid "un dieu fatigué"
+msgstr "un dieu fatigué"
+
+msgid "Puissance"
+msgstr "Puissance"
+
+msgid "Cadence"
+msgstr "Cadence"
+
+msgid "Vitalité"
+msgstr "Vitalité"
+
+msgid "Armure"
+msgstr "Armure"
+
+msgid "Recharge"
+msgstr "Recharge"
+
+msgid "Bourreau"
+msgstr "Bourreau"
+
+msgid "Orage"
+msgstr "Orage"
+
+msgid "La foudre suit tes coups ; +10 % vitesse d'attaque."
+msgstr "La foudre suit tes coups ; +10 % vitesse d'attaque."
+
+msgid "Colosse"
+msgstr "Colosse"
+
+msgid "+30 PV max ; chaque élimination te soigne."
+msgstr "+30 PV max ; chaque élimination te soigne."
+
+msgid "Bastion"
+msgstr "Bastion"
+
+msgid "Chaque coup reçu libère une onde de choc."
+msgstr "Chaque coup reçu libère une onde de choc."
+
+msgid "Arcaniste"
+msgstr "Arcaniste"
+
+msgid "Compétence +45 % dégâts, −15 % recharge."
+msgstr "Compétence +45 % dégâts, −15 % recharge."
+
+msgid "Horloger"
+msgstr "Horloger"
+
+msgid "Dash plus fréquent, et il laisse un écho."
+msgstr "Dash plus fréquent, et il laisse un écho."
+
+msgid "Lame de l'Aube"
+msgstr "Lame de l'Aube"
+
+msgid "L'épée s'allonge et la Lame boomerang frappe plus fort."
+msgstr "L'épée s'allonge et la Lame boomerang frappe plus fort."
+
+msgid "Reine des Braises"
+msgstr "Reine des Braises"
+
+msgid "Une braise de plus, des détonations plus fortes."
+msgstr "Une braise de plus, des détonations plus fortes."
+
+msgid "Citadelle vivante"
+msgstr "Citadelle vivante"
+
+msgid "Ton armure frappe encore plus fort."
+msgstr "Ton armure frappe encore plus fort."
+
+msgid "Spectre de Demain"
+msgstr "Spectre de Demain"
+
+msgid "Coups de pied plus fréquents, critiques plus sûrs."
+msgstr "Coups de pied plus fréquents, critiques plus sûrs."
+
+msgid "Rapide"
+msgstr "Rapide"
+
+msgid "Blindé"
+msgstr "Blindé"
+
+msgid "Incendiaire"
+msgstr "Incendiaire"
+
+msgid "Instable"
+msgstr "Instable"
+
+msgid "L’ASTRARIQUE"
+msgstr "L’ASTRARIQUE"
+
+msgid "Gardienne des astres morts"
+msgstr "Gardienne des astres morts"
+
+msgid "LE CONTREMAÎTRE"
+msgstr "LE CONTREMAÎTRE"
+
+msgid "Maître des presses de la Fonderie"
+msgstr "Maître des presses de la Fonderie"
+
+msgid "LA MÈRE-CRACHAT"
+msgstr "LA MÈRE-CRACHAT"
+
+msgid "Matrice des cuves"
+msgstr "Matrice des cuves"
+
+msgid "LE GRAND RECYCLEUR"
+msgstr "LE GRAND RECYCLEUR"
+
+msgid "La mâchoire de l’arène"
+msgstr "La mâchoire de l’arène"
+
+msgid "« Tu esquives toujours à gauche. »"
+msgstr "« Tu esquives toujours à gauche. »"
+
+msgid "« Toujours à droite. Prévisible. »"
+msgstr "« Toujours à droite. Prévisible. »"
+
+msgid "« Tu recules encore ? Je viens te chercher. »"
+msgstr "« Tu recules encore ? Je viens te chercher. »"
+
+msgid "« Tu fonces toujours dans le tas. Parfait. »"
+msgstr "« Tu fonces toujours dans le tas. Parfait. »"
+
+msgid "Le Fantassin Consumé"
+msgstr "Le Fantassin Consumé"
+
+msgid "Combattant"
+msgstr "Combattant"
+
+msgid "Combo d'épée"
+msgstr "Combo d'épée"
+
+msgid "Estoc plongeant"
+msgstr "Estoc plongeant"
+
+msgid "Emprise"
+msgstr "Emprise"
+
+msgid "Tempête dévorante"
+msgstr "Tempête dévorante"
+
+msgid "Estoc chargé"
+msgstr "Estoc chargé"
+
+msgid "Lame montante"
+msgstr "Lame montante"
+
+msgid "Moulinet"
+msgstr "Moulinet"
+
+msgid "Rattrapage en dash"
+msgstr "Rattrapage en dash"
+
+msgid "Estoc dévorant"
+msgstr "Estoc dévorant"
+
+msgid "Moulinet-Lame"
+msgstr "Moulinet-Lame"
+
+msgid "Estoc chargé armé"
+msgstr "Estoc chargé armé"
+
+msgid "Clic maintenu"
+msgstr "Clic maintenu"
+
+msgid "Ruée à l'estoc, jusqu'à 72 dégâts ; s'il touche, le clic suivant est le finisher."
+msgstr "Ruée à l'estoc, jusqu'à 72 dégâts ; s'il touche, le clic suivant est le finisher."
+
+msgid "Clic puis saut"
+msgstr "Clic puis saut"
+
+msgid "Taille ascendante, puis enchaîne sur l'estoc plongeant."
+msgstr "Taille ascendante, puis enchaîne sur l'estoc plongeant."
+
+msgid "Saut + clic"
+msgstr "Saut + clic"
+
+msgid "Plonge et plante la lame ; onde de choc autour."
+msgstr "Plonge et plante la lame ; onde de choc autour."
+
+msgid "Clic, clic, pause, clic"
+msgstr "Clic, clic, pause, clic"
+
+msgid "Finisher en tour complet qui pose 2 marques d'Emprise."
+msgstr "Finisher en tour complet qui pose 2 marques d'Emprise."
+
+msgid "Dash près de la lame lancée"
+msgstr "Dash près de la lame lancée"
+
+msgid "Rattrape la lame en vol et ouvre le finisher."
+msgstr "Rattrape la lame en vol et ouvre le finisher."
+
+msgid "Estoc plongeant sur un ennemi marqué"
+msgstr "Estoc plongeant sur un ennemi marqué"
+
+msgid "Arrache les marques d'Emprise de la cible."
+msgstr "Arrache les marques d'Emprise de la cible."
+
+msgid "Lancer la lame pendant le Moulinet"
+msgstr "Lancer la lame pendant le Moulinet"
+
+msgid "La lame part en cercle sur 360°."
+msgstr "La lame part en cercle sur 360°."
+
+msgid "Estoc chargé juste après avoir rattrapé la lame"
+msgstr "Estoc chargé juste après avoir rattrapé la lame"
+
+msgid "Bonus de rappel doublé, ruée invulnérable un instant."
+msgstr "Bonus de rappel doublé, ruée invulnérable un instant."
+
+msgid "Brèche"
+msgstr "Brèche"
+
+msgid "Rempart"
+msgstr "Rempart"
+
+msgid "Droite, gauche, rupture"
+msgstr "Droite, gauche, rupture"
+
+msgid "Remparts impériaux"
+msgstr "Remparts impériaux"
+
+msgid "Citadelle de Faille"
+msgstr "Citadelle de Faille"
+
+msgid "Acier résonant"
+msgstr "Acier résonant"
+
+msgid "Mur d'acier"
+msgstr "Mur d'acier"
+
+msgid "Bond du bélier"
+msgstr "Bond du bélier"
+
+msgid "Chute du rempart"
+msgstr "Chute du rempart"
+
+msgid "Riposte de faille"
+msgstr "Riposte de faille"
+
+msgid "Bélier blindé"
+msgstr "Bélier blindé"
+
+msgid "Rupture chargée"
+msgstr "Rupture chargée"
+
+msgid "Ancre de rempart"
+msgstr "Ancre de rempart"
+
+msgid "Bastion relevé"
+msgstr "Bastion relevé"
+
+msgid "Clic maintenu, relâcher"
+msgstr "Clic maintenu, relâcher"
+
+msgid "Garde de face puis Poussée des remparts."
+msgstr "Garde de face puis Poussée des remparts."
+
+msgid "Bond vers l'avant dans la direction voulue."
+msgstr "Bond vers l'avant dans la direction voulue."
+
+msgid "Cercle d'impact puis faille en ligne devant lui."
+msgstr "Cercle d'impact puis faille en ligne devant lui."
+
+msgid "Relancer les remparts juste après un coup encaissé en garde"
+msgstr "Relancer les remparts juste après un coup encaissé en garde"
+
+msgid "Les remparts traversent et étourdissent."
+msgstr "Les remparts traversent et étourdissent."
+
+msgid "Dash en garde"
+msgstr "Dash en garde"
+
+msgid "Consomme la garde et renforce l'onde d'arrivée."
+msgstr "Consomme la garde et renforce l'onde d'arrivée."
+
+msgid "Clic juste après une Poussée à pleine charge"
+msgstr "Clic juste après une Poussée à pleine charge"
+
+msgid "Lance la Rupture aussitôt, sans les coups 1 et 2."
+msgstr "Lance la Rupture aussitôt, sans les coups 1 et 2."
+
+msgid "Plongée juste après la Rupture, près de son point"
+msgstr "Plongée juste après la Rupture, près de son point"
+
+msgid "La faille part du point de convergence, dégâts doublés."
+msgstr "La faille part du point de convergence, dégâts doublés."
+
+msgid "Ultime lancé en garde avec du stock"
+msgstr "Ultime lancé en garde avec du stock"
+
+msgid "Laisse des murs qui détruisent les projectiles."
+msgstr "Laisse des murs qui détruisent les projectiles."
+
+msgid "Sévère"
+msgstr "Sévère"
+
+msgid "Croissant d’obsidienne"
+msgstr "Croissant d’obsidienne"
+
+msgid "Couronne ardente"
+msgstr "Couronne ardente"
+
+msgid "Braise royale"
+msgstr "Braise royale"
+
+msgid "Éventail d'éclats"
+msgstr "Éventail d'éclats"
+
+msgid "Envol de braise"
+msgstr "Envol de braise"
+
+msgid "Sceau porté"
+msgstr "Sceau porté"
+
+msgid "Retour brûlant"
+msgstr "Retour brûlant"
+
+msgid "Éclats enflammés"
+msgstr "Éclats enflammés"
+
+msgid "Couronne scellée"
+msgstr "Couronne scellée"
+
+msgid "Contre-sort"
+msgstr "Contre-sort"
+
+msgid "Éclats en éventail qui explosent en fin de course."
+msgstr "Éclats en éventail qui explosent en fin de course."
+
+msgid "Couronne de braise sous elle pour se dégager."
+msgstr "Couronne de braise sous elle pour se dégager."
+
+msgid "Frappe céleste"
+msgstr "Frappe céleste"
+
+msgid "L'onde des croissants tombe devant elle."
+msgstr "L'onde des croissants tombe devant elle."
+
+msgid "Comète (attaque en dash) à travers le Sceau"
+msgstr "Comète (attaque en dash) à travers le Sceau"
+
+msgid "Entraîne le Sceau de 3 m."
+msgstr "Entraîne le Sceau de 3 m."
+
+msgid "Croissant qui revient dans le Sceau"
+msgstr "Croissant qui revient dans le Sceau"
+
+msgid "Prend une pulsation au Sceau et brûle les ennemis croisés."
+msgstr "Prend une pulsation au Sceau et brûle les ennemis croisés."
+
+msgid "Éclat de l'Éventail près d'un croissant posé"
+msgstr "Éclat de l'Éventail près d'un croissant posé"
+
+msgid "L'éclat s'enflamme et explose au premier contact."
+msgstr "L'éclat s'enflamme et explose au premier contact."
+
+msgid "Ultime qui atteint un Sceau actif"
+msgstr "Ultime qui atteint un Sceau actif"
+
+msgid "Le Sceau détone aussitôt, en plus fort."
+msgstr "Le Sceau détone aussitôt, en plus fort."
+
+msgid "Croissant qui renvoie un projectile ennemi"
+msgstr "Croissant qui renvoie un projectile ennemi"
+
+msgid "Raccourcit la recharge du Sceau."
+msgstr "Raccourcit la recharge du Sceau."
+
+msgid "Demain-9"
+msgstr "Demain-9"
+
+msgid "Assassine"
+msgstr "Assassine"
+
+msgid "Contretemps"
+msgstr "Contretemps"
+
+msgid "Aller-retour"
+msgstr "Aller-retour"
+
+msgid "Trois secondes d’avance"
+msgstr "Trois secondes d’avance"
+
+msgid "Temps volé"
+msgstr "Temps volé"
+
+msgid "Piqué"
+msgstr "Piqué"
+
+msgid "Élan"
+msgstr "Élan"
+
+msgid "Talon à retardement"
+msgstr "Talon à retardement"
+
+msgid "Paradoxe"
+msgstr "Paradoxe"
+
+msgid "Ancre plongeante"
+msgstr "Ancre plongeante"
+
+msgid "Élan inversé"
+msgstr "Élan inversé"
+
+msgid "Contre-temps"
+msgstr "Contre-temps"
+
+msgid "Talon suspendu"
+msgstr "Talon suspendu"
+
+msgid "Coup de pied en diagonale ; rebonds et +4 dégâts par rebond."
+msgstr "Coup de pied en diagonale ; rebonds et +4 dégâts par rebond."
+
+msgid "Genou volant ; à pleine charge, un écho rejoue le trajet."
+msgstr "Genou volant ; à pleine charge, un écho rejoue le trajet."
+
+msgid "Le talon frappe, puis son écho refrappe la zone."
+msgstr "Le talon frappe, puis son écho refrappe la zone."
+
+msgid "Retour de l'Aller-retour dans la zone d'un écho"
+msgstr "Retour de l'Aller-retour dans la zone d'un écho"
+
+msgid "L'écho part tout de suite, plus fort."
+msgstr "L'écho part tout de suite, plus fort."
+
+msgid "Piqué pendant que l'ancre est posée"
+msgstr "Piqué pendant que l'ancre est posée"
+
+msgid "Garde ouverte en l'air ; un rebond rend de la recharge."
+msgstr "Garde ouverte en l'air ; un rebond rend de la recharge."
+
+msgid "Élan à pleine charge, ancre posée"
+msgstr "Élan à pleine charge, ancre posée"
+
+msgid "L'écho part de l'ancre vers Demain-9."
+msgstr "L'écho part de l'ancre vers Demain-9."
+
+msgid "Retour de l'Aller-retour sur un ennemi qui prépare une attaque"
+msgstr "Retour de l'Aller-retour sur un ennemi qui prépare une attaque"
+
+msgid "L'interrompt et donne de la jauge d'ultime."
+msgstr "L'interrompt et donne de la jauge d'ultime."
+
+msgid "Percée (attaque en dash) sur une cible marquée"
+msgstr "Percée (attaque en dash) sur une cible marquée"
+
+msgid "Rend une part de la recharge du dash."
+msgstr "Rend une part de la recharge du dash."
+
+msgid "Remporter une partie"
+msgstr "Remporter une partie"
+
+msgid "Atteindre la vague 10"
+msgstr "Atteindre la vague 10"
+
+msgid "Enchaîner une série de 30 éliminations"
+msgstr "Enchaîner une série de 30 éliminations"
+
+msgid "Gagner avec le Fantassin"
+msgstr "Gagner avec le Fantassin"
+
+msgid "Atteindre le niveau 10"
+msgstr "Atteindre le niveau 10"
+
+msgid "Vaincre un boss en moins de 60 s"
+msgstr "Vaincre un boss en moins de 60 s"
+
+msgid "Gagner avec Brèche"
+msgstr "Gagner avec Brèche"
+
+msgid "Abattre 150 ennemis en une partie"
+msgstr "Abattre 150 ennemis en une partie"
+
+msgid "Gagner sans utiliser de réapparition"
+msgstr "Gagner sans utiliser de réapparition"
+
+msgid "Gagner avec Sévère"
+msgstr "Gagner avec Sévère"
+
+msgid "Vaincre 2 boss dans la même partie"
+msgstr "Vaincre 2 boss dans la même partie"
+
+msgid "Enchaîner une série de 60 éliminations"
+msgstr "Enchaîner une série de 60 éliminations"
+
+msgid "Gagner avec Demain-9"
+msgstr "Gagner avec Demain-9"
+
+msgid "Atteindre le niveau 15"
+msgstr "Atteindre le niveau 15"
+
+msgid "Fantassin"
+msgstr "Fantassin"
+
+msgid "Terminer une partie (victoire ou défaite)"
+msgstr "Terminer une partie (victoire ou défaite)"
+
+msgid "Vaincre un boss"
+msgstr "Vaincre un boss"
+
+msgid "Atteindre la vague 5 ou le rang 2"
+msgstr "Atteindre la vague 5 ou le rang 2"
+
+msgid "Recrue de la Cour"
+msgstr "Recrue de la Cour"
+
+msgid "Atteindre le rang 1"
+msgstr "Atteindre le rang 1"
+
+msgid "Écumeur de Faille"
+msgstr "Écumeur de Faille"
+
+msgid "Atteindre le rang 5"
+msgstr "Atteindre le rang 5"
+
+msgid "Fléau de la Fonderie"
+msgstr "Fléau de la Fonderie"
+
+msgid "Atteindre le rang 10"
+msgstr "Atteindre le rang 10"
+
+msgid "Sans filet"
+msgstr "Sans filet"
+
+msgid "Astre Mort"
+msgstr "Astre Mort"
+
+msgid "Atteindre le rang 25"
+msgstr "Atteindre le rang 25"
+
+msgid "Or"
+msgstr "Or"
+
+msgid "or"
+msgstr "or"
+
+msgid "Boutiques, coffres et relances de boutique. Paie aussi la forge."
+msgstr "Boutiques, coffres et relances de boutique. Paie aussi la forge."
+
+msgid "Ferrite d'Écho"
+msgstr "Ferrite d'Écho"
+
+msgid "ferrite"
+msgstr "ferrite"
+
+msgid "Forge : améliore les stats de l'arme."
+msgstr "Forge : améliore les stats de l'arme."
+
+msgid "Cendre d'Étoile Morte"
+msgstr "Cendre d'Étoile Morte"
+
+msgid "cendre"
+msgstr "cendre"
+
+msgid "Fusion d'objets."
+msgstr "Fusion d'objets."
+
+msgid "Sève de Néon"
+msgstr "Sève de Néon"
+
+msgid "sève"
+msgstr "sève"
+
+msgid "Enchantements d'objets."
+msgstr "Enchantements d'objets."
+
+msgid "Os de Rouille"
+msgstr "Os de Rouille"
+
+msgid "os de rouille"
+msgstr "os de rouille"
+
+msgid "Mutations de l'arme à la forge."
+msgstr "Mutations de l'arme à la forge."
+
+msgid "Poussière de Faille"
+msgstr "Poussière de Faille"
+
+msgid "poussière"
+msgstr "poussière"
+
+msgid "Événements et pactes. Rare : tombe des boss."
+msgstr "Événements et pactes. Rare : tombe des boss."
+
+msgid "Gravité Lunaire"
+msgstr "Gravité Lunaire"
+
+msgid "Sauts et dash plus longs, chutes lentes."
+msgstr "Sauts et dash plus longs, chutes lentes."
+
+msgid "Sang Chaud"
+msgstr "Sang Chaud"
+
+msgid "Chaque élimination vous soigne de 2 % ; dégâts subis ×1,5."
+msgstr "Chaque élimination vous soigne de 2 % ; dégâts subis ×1,5."
+
+msgid "Nuit Néon"
+msgstr "Nuit Néon"
+
+msgid "L'arène plonge dans le noir ; les ennemis luisent."
+msgstr "L'arène plonge dans le noir ; les ennemis luisent."
+
+msgid "Cadence Folle"
+msgstr "Cadence Folle"
+
+msgid "Recharges −40 % pour tous, ennemis compris."
+msgstr "Recharges −40 % pour tous, ennemis compris."
+
+msgid "Double Boss"
+msgstr "Double Boss"
+
+msgid "Deux boss à la fois, chacun à PV réduits."
+msgstr "Deux boss à la fois, chacun à PV réduits."
+
+msgid "Sacrifiez des PV max contre un objet épique"
+msgstr "Sacrifiez des PV max contre un objet épique"
+
+msgid "Marchand Louche"
+msgstr "Marchand Louche"
+
+msgid "Objets à prix cassé… parfois maudits"
+msgstr "Objets à prix cassé… parfois maudits"
+
+msgid "−20 PV max"
+msgstr "−20 PV max"
+
+msgid "Vitesse de déplacement −10 %"
+msgstr "Vitesse de déplacement −10 %"
+
+msgid "Recharge du dash +25 %"
+msgstr "Recharge du dash +25 %"
+
+msgid "Pas une égratignure. Juré."
+msgstr "Pas une égratignure. Juré."
+
+msgid "Il appartenait à ma grand-mère. Elle va très bien."
+msgstr "Il appartenait à ma grand-mère. Elle va très bien."
+
+msgid "Garanti sans malédiction. Enfin, presque."
+msgstr "Garanti sans malédiction. Enfin, presque."
+
+msgid "À ce prix-là, c'est moi qui perds de l'argent."
+msgstr "À ce prix-là, c'est moi qui perds de l'argent."
+
+msgid "Tombé d'un convoi. Personne n'a rien vu."
+msgstr "Tombé d'un convoi. Personne n'a rien vu."
+
+msgid "Le précédent propriétaire n'a jamais réclamé."
+msgstr "Le précédent propriétaire n'a jamais réclamé."
+
+msgid "Convoi Écrasé"
+msgstr "Convoi Écrasé"
+
+msgid "Pillez-le vite… ou escortez-le pour mieux"
+msgstr "Pillez-le vite… ou escortez-le pour mieux"
+
+msgid "Faille Instable"
+msgstr "Faille Instable"
+
+msgid "Ouvrez-la : des coffres à rafler en 25 s… et ce qui en sort"
+msgstr "Ouvrez-la : des coffres à rafler en 25 s… et ce qui en sort"
+
+msgid "Anomalie : Apesanteur"
+msgstr "Anomalie : Apesanteur"
+
+msgid "60 s : sauts plus hauts, chutes lentes"
+msgstr "60 s : sauts plus hauts, chutes lentes"
+
+msgid "Anomalie : Rage du Sang"
+msgstr "Anomalie : Rage du Sang"
+
+msgid "60 s : dégâts +40 %, dégâts subis +50 %"
+msgstr "60 s : dégâts +40 %, dégâts subis +50 %"
+
+msgid "Tranchant"
+msgstr "Tranchant"
+
+msgid "Résonance"
+msgstr "Résonance"
+
+msgid "Épée d’énergie"
+msgstr "Épée d’énergie"
+
+msgid "Une lame d’énergie prolonge l’épée : le combo porte plus loin."
+msgstr "Une lame d’énergie prolonge l’épée : le combo porte plus loin."
+
+msgid "Lame boomerang affûtée"
+msgstr "Lame boomerang affûtée"
+
+msgid "La lame boomerang frappe plus fort."
+msgstr "La lame boomerang frappe plus fort."
+
+msgid "Coup de rappel"
+msgstr "Coup de rappel"
+
+msgid "Le coup armé par le rappel de la lame frappe plus fort."
+msgstr "Le coup armé par le rappel de la lame frappe plus fort."
+
+msgid "Blindage des remparts"
+msgstr "Blindage des remparts"
+
+msgid "Plus d’armure : Brèche encaisse mieux et, par Acier résonant, frappe plus fort."
+msgstr "Plus d’armure : Brèche encaisse mieux et, par Acier résonant, frappe plus fort."
+
+msgid "Arches télescopiques"
+msgstr "Arches télescopiques"
+
+msgid "Les remparts lancés vont plus loin."
+msgstr "Les remparts lancés vont plus loin."
+
+msgid "Garde résonante"
+msgstr "Garde résonante"
+
+msgid "La garde stocke plus d’impact pour le lancer suivant."
+msgstr "La garde stocke plus d’impact pour le lancer suivant."
+
+msgid "Croissants d’obsidienne"
+msgstr "Croissants d’obsidienne"
+
+msgid "Croissant supplémentaire"
+msgstr "Croissant supplémentaire"
+
+msgid "Un croissant de plus tourne autour de Sévère et part avec ses volées."
+msgstr "Un croissant de plus tourne autour de Sévère et part avec ses volées."
+
+msgid "Le finisher projette un tesson de plus."
+msgstr "Le finisher projette un tesson de plus."
+
+msgid "Cœur de braise"
+msgstr "Cœur de braise"
+
+msgid "La détonation du Sceau de braise frappe plus fort."
+msgstr "La détonation du Sceau de braise frappe plus fort."
+
+msgid "Talons temporels"
+msgstr "Talons temporels"
+
+msgid "Nouvel appui"
+msgstr "Nouvel appui"
+
+msgid "Le retour sur une cible marquée rend une part de la recharge du dash."
+msgstr "Le retour sur une cible marquée rend une part de la recharge du dash."
+
+msgid "Écho prolongé"
+msgstr "Écho prolongé"
+
+msgid "Les échos de l’ultime frappent plus fort."
+msgstr "Les échos de l’ultime frappent plus fort."
+
+msgid "Chaque coup de Contretemps qui touche raccourcit la recharge de l’Aller-retour."
+msgstr "Chaque coup de Contretemps qui touche raccourcit la recharge de l’Aller-retour."
+
+msgid "Fil d'astre"
+msgstr "Fil d'astre"
+
+msgid "L'objet aiguise tous tes coups."
+msgstr "L'objet aiguise tous tes coups."
+
+msgid "Foudre"
+msgstr "Foudre"
+
+msgid "L'objet accélère tes attaques."
+msgstr "L'objet accélère tes attaques."
+
+msgid "Vif-argent"
+msgstr "Vif-argent"
+
+msgid "L'objet allège tes pas."
+msgstr "L'objet allège tes pas."
+
+msgid "Œil de Faille"
+msgstr "Œil de Faille"
+
+msgid "L'objet trouve les points faibles."
+msgstr "L'objet trouve les points faibles."
+
+msgid "Braise"
+msgstr "Braise"
+
+msgid "Tes coups critiques brûlent plus fort."
+msgstr "Tes coups critiques brûlent plus fort."
+
+msgid "Acier rouillé"
+msgstr "Acier rouillé"
+
+msgid "L'objet se couvre d'une croûte protectrice."
+msgstr "L'objet se couvre d'une croûte protectrice."
+
+msgid "Sève vive"
+msgstr "Sève vive"
+
+msgid "L'objet nourrit ta vitalité."
+msgstr "L'objet nourrit ta vitalité."
+
+msgid "Écho"
+msgstr "Écho"
+
+msgid "Tes compétences reviennent plus vite."
+msgstr "Tes compétences reviennent plus vite."
+
+msgid "Partie complète  —  20 vagues, 3 boss"
+msgstr "Partie complète  —  20 vagues, 3 boss"
+
+msgid "Tranche rapide  —  8 vagues + 1 boss (~5 min)"
+msgstr "Tranche rapide  —  8 vagues + 1 boss (~5 min)"
+
+msgid "Défaite"
+msgstr "Défaite"
+
+msgid "Le jeu a été ouvert ailleurs : ce profil passe en lecture seule."
+msgstr "Le jeu a été ouvert ailleurs : ce profil passe en lecture seule."
+
+msgid "Le jeu est déjà ouvert : ce profil est en lecture seule."
+msgstr "Le jeu est déjà ouvert : ce profil est en lecture seule."
+
+msgid "Ce profil vient d'une version plus récente du jeu : il est ouvert en lecture seule."
+msgstr "Ce profil vient d'une version plus récente du jeu : il est ouvert en lecture seule."
+
+msgid "Ta sauvegarde était abîmée : la copie de secours la plus récente a été restaurée."
+msgstr "Ta sauvegarde était abîmée : la copie de secours la plus récente a été restaurée."
+
+msgid "Ta sauvegarde était illisible : un nouveau profil a été créé (l'ancien fichier est conservé)."
+msgstr "Ta sauvegarde était illisible : un nouveau profil a été créé (l'ancien fichier est conservé)."
+
+msgid "Impossible d'écrire la sauvegarde"
+msgstr "Impossible d'écrire la sauvegarde"
+
+msgid "Sauvegarde illisible après écriture"
+msgstr "Sauvegarde illisible après écriture"
+
+msgid "Impossible d'ouvrir le dossier de sauvegarde"
+msgstr "Impossible d'ouvrir le dossier de sauvegarde"
+
+msgid "Impossible de remplacer la sauvegarde"
+msgstr "Impossible de remplacer la sauvegarde"
+
+msgid "Impossible d'écrire la partie suspendue"
+msgstr "Impossible d'écrire la partie suspendue"
+
+msgid "Partie suspendue illisible après écriture"
+msgstr "Partie suspendue illisible après écriture"
+
+msgid "Impossible d'enregistrer la partie suspendue"
+msgstr "Impossible d'enregistrer la partie suspendue"
+
+msgid "La partie suspendue ne peut pas être reprise (fichier modifié ou autre version du jeu) : elle compte comme une défaite."
+msgstr "La partie suspendue ne peut pas être reprise (fichier modifié ou autre version du jeu) : elle compte comme une défaite."
+
+msgid "Impossible de noter la progression de la partie en réseau"
+msgstr "Impossible de noter la progression de la partie en réseau"
+
+msgid "Déplacement"
+msgstr "Déplacement"
+
+msgid "Compétence (lame)"
+msgstr "Compétence (lame)"
+
+msgid "Tableau de bord (maintenir)"
+msgstr "Tableau de bord (maintenir)"
+
+msgid "Caméra gauche (manette)"
+msgstr "Caméra gauche (manette)"
+
+msgid "Caméra"
+msgstr "Caméra"
+
+msgid "Caméra droite (manette)"
+msgstr "Caméra droite (manette)"
+
+msgid "Caméra haut (manette)"
+msgstr "Caméra haut (manette)"
+
+msgid "Caméra bas (manette)"
+msgstr "Caméra bas (manette)"
+
+msgid "Échap"
+msgstr "Échap"
+
+msgid "Entrée"
+msgstr "Entrée"
+
+msgid "Impossible d'enregistrer les options"
+msgstr "Impossible d'enregistrer les options"
+
+msgid "Dégâts"
+msgstr "Dégâts"
+
+msgid "Vitesse de déplacement"
+msgstr "Vitesse de déplacement"
+
+msgid "Chance de critique"
+msgstr "Chance de critique"
+
+msgid "Dégâts critiques"
+msgstr "Dégâts critiques"
+
+msgid "Rayon de ramassage de l’XP"
+msgstr "Rayon de ramassage de l’XP"
+
+msgid "Dégâts de compétence"
+msgstr "Dégâts de compétence"
+
+msgid "Recharge de compétence"
+msgstr "Recharge de compétence"
+
+msgid "Recharge du dash"
+msgstr "Recharge du dash"
+
+msgid "Résistance au recul"
+msgstr "Résistance au recul"
+
+msgid "Résistance physique"
+msgstr "Résistance physique"
+
+msgid "Résistance feu"
+msgstr "Résistance feu"
+
+msgid "Résistance foudre"
+msgstr "Résistance foudre"
+
+msgid "Résistance faille"
+msgstr "Résistance faille"
+
+msgid "Portée des remparts"
+msgstr "Portée des remparts"
+
+msgid "Portée du séisme"
+msgstr "Portée du séisme"
+
+msgid "Impact maximal stocké"
+msgstr "Impact maximal stocké"
+
+msgid "Portée de la lame"
+msgstr "Portée de la lame"
+
+msgid "Dégâts de retour de la lame"
+msgstr "Dégâts de retour de la lame"
+
+msgid "Rayon du Sceau de braise"
+msgstr "Rayon du Sceau de braise"
+
+msgid "Dégâts de base de la détonation"
+msgstr "Dégâts de base de la détonation"
+
+msgid "Croissants par enchaînement"
+msgstr "Croissants par enchaînement"
+
+msgid "Fenêtre de retour"
+msgstr "Fenêtre de retour"
+
+msgid "Dégâts des échos"
+msgstr "Dégâts des échos"
+
+msgid "Soin de Temps volé"
+msgstr "Soin de Temps volé"
+
+msgid "Recharge de dash récupérée au retour"
+msgstr "Recharge de dash récupérée au retour"
+
+msgid "Rayon de l’onde du Bélier"
+msgstr "Rayon de l’onde du Bélier"
+
+msgid "Intervalle entre les pulsations"
+msgstr "Intervalle entre les pulsations"
+
+msgid "Dégâts bonus de base du coup de rappel"
+msgstr "Dégâts bonus de base du coup de rappel"
+
+msgid "Compétence"
+msgstr "Compétence"
+
+msgid "Défense"
+msgstr "Défense"
+
+msgid "Mobilité"
+msgstr "Mobilité"
+
+msgid "Avancer"
+msgstr "Avancer"
+
+msgid "Reculer"
+msgstr "Reculer"
+
+msgid "Gauche"
+msgstr "Gauche"
+
+msgid "Droite"
+msgstr "Droite"
+
+msgid "Saut"
+msgstr "Saut"
+
+msgid "Dash"
+msgstr "Dash"
+
+msgid "Attaque (combo)"
+msgstr "Attaque (combo)"
+
+msgid "Combat"
+msgstr "Combat"
+
+msgid "Ultime"
+msgstr "Ultime"
+
+msgid "Interface"
+msgstr "Interface"
+
+msgid "Interagir (hub, forgeron)"
+msgstr "Interagir (hub, forgeron)"
+
+msgid "Espace"
+msgstr "Espace"
+
+msgid "Vitesse d'attaque"
+msgstr "Vitesse d'attaque"
+
+msgid "Chance"
+msgstr "Chance"
+
+msgid "Feu"
+msgstr "Feu"
+
+msgid "Faille"
+msgstr "Faille"
+
+msgid "Critique"
+msgstr "Critique"
+
+msgid "Attaque"
+msgstr "Attaque"
+
+msgid "Butin"
+msgstr "Butin"
+
+msgid "Victoire"
+msgstr "Victoire"
+
+msgid "Abandon"
+msgstr "Abandon"
+
+
+msgid "Détoner le Sceau ajoute 1,5 × ses pulsations de base restantes et lance les flammèches restantes."
+msgstr "Détoner le Sceau ajoute 1,5 × ses pulsations de base restantes et lance les flammèches restantes."
+
+msgid "Un retour sur une cible marquée rend 50 % de la recharge de l'Aller-retour."
+msgstr "Un retour sur une cible marquée rend 50 % de la recharge de l'Aller-retour."

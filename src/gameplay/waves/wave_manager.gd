@@ -162,6 +162,9 @@ func _ready() -> void:
 	# Réverbération de la carte sur le bus Effets (audit point 65, `arena_maps.json > maps.<id>.reverb`), coupée à la sortie
 	Audio.set_arena_reverb(MapCatalog.reverb(GameData.get_domain("arena_maps"), map_id()))
 	tree_exiting.connect(Audio.set_arena_reverb.bind({}), CONNECT_ONE_SHOT)
+	# Boucle d'ambiance de la carte (constat 15 de l'audit AAA, `arena_maps.json > maps.<id>.ambience`), coupée à la sortie
+	Audio.play_ambience(MapCatalog.ambience(GameData.get_domain("arena_maps"), map_id()))
+	tree_exiting.connect(Audio.stop_ambience, CONNECT_ONE_SHOT)
 	enemy_cfg = GameData.get_domain("enemies")
 	_build_gate_portals()   # décor : avant les héros et le premier tirage de porte (collision des piliers)
 	mode = str(MatchSettings.mode) if MatchSettings.mode != "" else str(cfg.get("default_mode", "complete"))

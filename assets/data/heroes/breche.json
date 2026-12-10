@@ -47,17 +47,20 @@
     "cooldown": 5.0,
     "guard_time": 1.35,
     "guard_damage_mult": 0.25,
-    "_doc_audit": "Audit des héros 2026-12-05 : stock = coup reçu AVANT garde et armure × impact_conversion (0,6), plafond 40 (avant : dégâts finaux × 2, plafond 32, soit 6 à 16 par coup). auto_throw : la garde qui expire avec un stock relance les remparts au lieu de le jeter. guard_move_mult : vitesse en garde ; on ne frappe plus au combo en garde (la garde n'est plus gratuite).",
+    "_doc_audit": "Équilibrage de la garde : stock = coup reçu × impact_conversion (plafond impact_cap), auto_throw, guard_move_mult.",
     "impact_conversion": 0.6,
     "impact_cap": 40.0,
     "auto_throw": true,
     "guard_move_mult": 0.7,
+    "parry_window_s": 0.15,
+    "parry_stun_s": 0.5,
+    "_doc_parry": "Parade de base : un coup encaissé moins de parry_window_s s après la garde remplit le stock et étourdit l'attaquant parry_stun_s s.",
     "guard_armor_step": 2.0,
     "guard_armor_cap": 20.0
   },
   "ultimate": {
     "name": "Citadelle de Faille",
-    "_doc_audit": "Audit des héros 2026-12-05 : 76 → 90 (1,3 % des PV du Contremaître) ; stock_ratio : le stock de garde s'ajoute à la vague au lieu d'être jeté (Citadelle chargée ajoute encore citadel_stock_mult par-dessus).",
+    "_doc_audit": "Équilibrage de la Citadelle de Faille (dégâts, stock_ratio du stock de garde).",
     "damage": 90.0,
     "stock_ratio": 1.0,
     "distance": 8.3,
@@ -101,8 +104,26 @@
     "fall_speed": 29.0,
     "recover_ticks": 10
   },
+  "poses": {
+    "kit": {
+      "_doc": "Clips dédiés du modèle, présentation seule : lead_s et *_hold_s (s), heavy_knockback (m/s), flinch_deg / flinch_rise_s / flinch_decay_s, side_share, land_min_fall_speed (m/s), land_lock_moving_s (s), tail_cancel.",
+      "lead_s": 0.05,
+      "skill_hold_s": 0.38,
+      "ultimate_hold_s": 0.72,
+      "hit_hold_s": 0.26,
+      "hit_heavy_hold_s": 0.5,
+      "heavy_knockback": 12.0,
+      "flinch_deg": 16.0,
+      "flinch_rise_s": 0.05,
+      "flinch_decay_s": 0.3,
+      "side_share": 0.8,
+      "land_min_fall_speed": 4.0,
+      "land_lock_moving_s": 0.12,
+      "tail_cancel": true
+    }
+  },
   "combos": {
-    "_doc": "Combos avancés (2026-11-14, GDD Héros & compétences > Combos avancés). Durées en ticks (60 par seconde). charge = clic maintenu : la charge commence après hold_ticks d'appui, le coup part au relâchement après au moins min_ticks de charge (sinon rien), pleine charge à full_ticks ; une paire [min, max] s'interpole selon la charge. jump_cancel = saut pendant le combo (coup en cours ou fenêtre de combo ouverte). pause_finisher = clic, clic, puis un clic entre pause_min et pause_max ticks après la fin du 2e coup. plunge_line = faille en ligne devant lui à la réception de la Chute du rempart, de la limite du cercle de plongée jusqu'à length m plus loin. front_block = part des dégâts frontaux retirée pendant la charge.",
+    "_doc": "Combos avancés (durées en ticks, 60 par seconde) : charge (hold_ticks, min_ticks, full_ticks), jump_cancel, pause_finisher (pause_min à pause_max ticks après le 2e coup); plunge_line = faille en ligne à la réception ; front_block = part des dégâts frontaux retirée en charge.",
     "charge": {
       "name": "Mur d'acier",
       "release_name": "Poussée des remparts",
@@ -141,30 +162,30 @@
       "knockback": 18.0
     },
 		"riposte": {
-			"_doc": "Riposte de faille (audit des héros 2026-12-05, §3.2 n° 1) : relancer les remparts dans les window_s s qui suivent un coup encaissé en garde (lecture retenue du « coup parfait » : tout coup reçu en garde, sans l'augment Parade parfaite). Les deux remparts traversent (chacun touche une fois : 2 touches sur une cible, étiquette remparts_charges) et étourdissent stun_s s.",
+			"_doc": "Riposte de faille : relancer les remparts dans window_s s après un coup encaissé en garde ; ils traversent et étourdissent stun_s s.",
 			"name": "Riposte de faille",
 			"window_s": 0.3,
 			"stun_s": 0.5
 		},
 		"armored_ram": {
-			"_doc": "Bélier blindé (audit des héros 2026-12-05, §3.2 n° 2) : un dash en garde consomme la garde ; un stock de garde non nul arme l'onde d'arrivée du Bélier (comme un clic pendant le dash) et s'y ajoute × stock_mult.",
+			"_doc": "Bélier blindé : un dash en garde consomme la garde ; le stock arme l'onde d'arrivée (× stock_mult).",
 			"name": "Bélier blindé",
 			"stock_mult": 1.0
 		},
 		"charged_rupture": {
-			"_doc": "Rupture chargée (audit des héros 2026-12-05, §3.2 n° 3) : un clic dans les window_ticks ticks qui suivent une Poussée des remparts relâchée à pleine charge lance aussitôt la Rupture (finisher), sans les coups 1 et 2 ni la récupération de la Poussée.",
+			"_doc": "Rupture chargée : un clic dans window_ticks ticks après une Poussée pleine charge lance la Rupture (finisher).",
 			"name": "Rupture chargée",
 			"window_ticks": 12
 		},
 		"rupture_anchor": {
-			"_doc": "Ancre de rempart (audit des héros 2026-12-05, §3.2 n° 4) : une plongée lancée dans les window_s s qui suivent la convergence de la Rupture et qui retombe à moins de max_distance m de son point de convergence : la faille en ligne part du point de convergence (dans l'axe de la plongée) et frappe damage_mult × plunge_line.damage (26 → 52).",
+			"_doc": "Ancre de rempart : une plongée retombant à moins de max_distance m du point de convergence (window_s s) lance la faille en ligne (damage_mult × plunge_line.damage).",
 			"name": "Ancre de rempart",
 			"window_s": 0.4,
 			"max_distance": 2.5,
 			"damage_mult": 2.0
 		},
 		"bastion": {
-			"_doc": "Bastion relevé (audit des héros 2026-12-05, §3.2 n° 5) : l'ultime lancé en garde avec au moins min_stock de stock laisse walls murs pendant duration_s s, répartis autour du point d'impact à distance m, chacun de width m de large et thickness m d'épaisseur ; un projectile ennemi qui les touche est détruit.",
+			"_doc": "Bastion relevé : l'ultime en garde avec min_stock laisse walls murs (duration_s s, distance m, width × thickness m) qui détruisent les projectiles ennemis.",
 			"name": "Bastion relevé",
 			"min_stock": 20.0,
 			"walls": 3,
@@ -179,10 +200,10 @@
     "skill_hits_per_cast": 1,
     "skill_bonus_per_cast": 0.0,
     "control_bonus": 0.0,
-    "measured": {"_doc": "Mesure en jeu au banc d'essai (tools/balance/banc_mannequins.gd, 2026-12-02, niveau 1 sans objet, bot sans ultime) : DPS sur une cible au gabarit du Contremaître (boss_dps_l1, réparti entre combo et compétence ou passif : boss_melee / boss_skill) et moyenne d'un groupe serré et d'une vague étalée de 8 mannequins (wave_dps_l1). Recale le modèle des tests (balance_model.gd > calibration) et vérifie le profil de rôle (roles.json > damage_profile). À relancer après tout changement de kit.", "boss_dps_l1": 68.4, "wave_dps_l1": 401.2, "boss_melee_dps_l1": 60.2, "boss_skill_dps_l1": 8.2}
+    "measured": {"_doc": "Mesure en jeu au banc d'essai (banc_mannequins.gd, niveau 1, sans objet) : DPS sur un gabarit de boss (boss_dps_l1) et moyenne de 8 mannequins (wave_dps_l1) ; recale balance_model.gd et roles.json.", "boss_dps_l1": 68.4, "wave_dps_l1": 401.2, "boss_melee_dps_l1": 60.2, "boss_skill_dps_l1": 8.2}
   },
   "sfx": {
-    "_doc": "Sons d'attaque propres à Brèche (2026-11-25, événements de assets/data/audio.json, montés à partir de prises de son réelles par tools/audio/build_breche_sfx.py : pierre, acier lourd résonant, vide de la Faille ; aucune synthèse, GDD feedback-et-juice R-A9). swing = rempart lancé (coups 1 et 2), finisher = convergence des remparts, impact = rempart ou Bélier qui touche, thrust = Poussée des remparts (coup chargé), plunge = Chute du rempart et onde de l'attaque en dash, parry = coup encaissé en garde, dash = Bélier, ult_windup / ult_release = Citadelle de Faille. skill_throw = remparts lancés par la compétence, guard = garde posée, quake = onde de l'attaque en dash. Une clé absente rend l'ancien son. Visuel : vagues d'énergie (2026-11-25, choix de Juan David) ; sons : prises réelles.",
+    "_doc": "Événements sonores d'attaque du héros (audio.json) : swing, finisher, impact, thrust, plunge, ult_windup, ult_release et clés propres ; une clé absente rend le son commun. Clés propres : parry, skill_throw, guard, quake.",
     "swing": "breche_swing",
     "finisher": "breche_finisher",
     "impact": "breche_impact",
@@ -197,7 +218,7 @@
     "quake": "breche_plunge"
   },
   "vfx": {
-    "_doc": "Effets de Brèche refaits le 2026-11-22 (src/vfx/breche_fx.gd) : la Faille et la pierre. Déchirures verticales au cœur noir et aux bords violets, pics de pierre ivoire qui jaillissent du sol, éclats qui flottent, garde en mur de blocs de lumière ; plus aucun anneau au sol. wave = ondes (convergence des remparts, Bélier, chute, Citadelle) : couronnes de pics tous les ring_spacing m, un pic tous les spike_spacing m, au plus max_spikes par onde.",
+    "_doc": "Effets de Brèche (breche_fx.gd) : déchirures de Faille, pics de pierre ; wave = couronnes de pics (ring_spacing, spike_spacing en m, max_spikes par onde).",
     "rift_energy": 3.0,
     "wave": {
       "ring_spacing": 1.0,
@@ -216,7 +237,7 @@
     },
     "style": "aaa",
     "aaa": {
-      "_doc": "Attaques AAA de Brèche (2026-11-24, src/vfx/breche_fx.gd, GDD feedback-et-juice § Attaques AAA > Brèche). Langage NOBLE demandé par Juan David (« un vrai protecteur », référence Galio), puis « plutôt une vague d'énergie provoquée par ses remparts volants » : ses remparts libèrent des VAGUES D'ÉNERGIE en volume, dressées à mi-hauteur (shader fx_energy_wave), lumière ivoire à frange améthyste (ses gemmes). Jamais au sol, jamais entre la caméra et le héros. La Faille brute est réservée à un futur héros. style = \"aaa\" (défaut) ou \"peint\" (effets du 2026-11-22, pour comparer) ; les sons (sfx) ne dépendent pas du style. wave = vagues (max_waves vivantes au plus, moitié en qualité d'effets basse ; front dressé à height m, épaisseur radiale width m et hauteur thickness m ; éventail ±spread_deg tourné à l'opposé de la caméra quand la vague part du héros, ±spread_far_deg quand elle part plus loin (convergence : la moitié proche passe devant les ennemis) ; écho echo_ratio du rayon après echo_delay_s). arc = geste du lancer (croissant de lumière en volume du flanc vers l'avant). rempart = traîne et front de force du rempart qui vole. hit = touche (coup du combo : petite vague de wave_radius m, ±wave_half_deg, depuis la cible vers l'avant). ram = Bélier (dash). guard = bouclier d'énergie en ogive devant lui + voile discret. line = Chute du rempart (vague étroite en ligne). push = Poussée des remparts. citadel = ultime (deux arcs d'énergie qui tournent autour de lui en se resserrant, puis grande vague). Longueurs en m, durées en s, angles en degrés.",
+      "_doc": "Attaques AAA : vagues d'énergie en volume (wave : max_waves, height, width, thickness en m, spread_deg, echo_*), arc, rempart, hit, ram, guard, line, push, citadel ; style \"peint\" = ancien rendu.",
       "volume_scale": 1.0,
       "leap_radius": 1.6,
       "wave": {
@@ -358,8 +379,20 @@
       }
     }
   },
+	"look": {
+		"_doc": "Rendu du modèle (toon.gd) : brightness, glow, tint (teinte commune), saturation, roughness_scale / metallic_scale, rim / rim_tint, accent (contre-jour du héros seul) et accent_energy.",
+		"brightness": 0.88,
+		"tint": "#FFF4E8",
+		"saturation": 0.9,
+		"roughness_scale": 1.0,
+		"metallic_scale": 1.0,
+		"rim": 1.0,
+		"rim_tint": 0.0,
+		"accent": "#B9A0F0",
+		"accent_energy": 0.9
+	},
 	"entrance": {
-		"_doc": "Arrivée sur l'arène, mort, réapparition et relève (refonte squelettique 2026-11-25 : src/gameplay/player/hero_entrance.gd, hero_sequence.gd, entrance_rules.gd) : présentation seule, le corps n'est jamais mis à l'échelle. poses = poses nommées ({clip, at} image d'un clip ; {proc} pose fabriquée ; {base, ops} retouchée : hips/turn/limb/aim, repère du corps x droite y haut z devant, m et degrés). <phase>.keys = poses clés du squelette (t en s ; pose, ou clip joué de from à to ; ease linear|in|out|inout|snap ; blend en s). offset = décalage du corps (up, back en m) pendant une chute, une émergence ou une glissade seulement. walls = remparts de Brèche (spread 0 repliés à 1 déployés, drop 1 = au sol). arrival.lock_s = durée sans commandes (s, < prep_time). from + time_scale + offset_factor = reprend une autre phase en plus court. cancel_from = fraction après laquelle bouger rend la main (arrivée, réapparition, relève). wait_loading_max_s = attente max (s) de l'arrivée tant que l'écran de chargement couvre l'arène. blend_in = fondu d'entrée (s). fx = effets à l'instant at (0 à 1). color = teinte des effets.",
+		"_doc": "Arrivée, mort, réapparition et relève (présentation seule) : poses nommées, <phase>.keys (t en s, ease, blend en s), offset (m), walls, arrival.lock_s (s), cancel_from, fx (at 0 à 1), color.",
 		"style": "rift",
 		"color": "#a45cff",
 		"wait_loading_max_s": 2.0,
@@ -437,7 +470,7 @@
 			]
 		},
 		"camera": {
-			"_doc": "Plans de caméra des séquences (feedback.json > sequence_camera > _doc). Arrivée : plan au ras du sol face à la Faille, poussée lente pendant qu'elle émerge, secousse et recul quand les remparts s'ouvrent, puis passage par-dessus l'épaule jusqu'à la caméra de jeu.",
+			"_doc": "Plans de caméra de la séquence d'arrivée (réglages communs : feedback.json > sequence_camera).",
 			"arrival": {
 				"frame": "hero",
 				"return_s": 0.55,

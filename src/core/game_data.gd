@@ -10,6 +10,7 @@ extends RefCounted
 
 enum State { NOT_LOADED, READY, DEGRADED }
 
+const Loc := preload("res://src/core/loc.gd")
 const DEFAULT_DIR := "res://assets/data/"
 const MANIFEST_NAME := "data_manifest.json"
 
@@ -65,7 +66,7 @@ static func load_all(dir: String = DEFAULT_DIR) -> State:
 			_fail("Fichier sans schema_version entier : " + path, path)
 			continue
 		_check_required(domain, parsed, required.get(domain, {}), path)
-		_domains[domain] = parsed
+		_domains[domain] = Loc.localize_data(parsed)   # textes traduits si la langue n'est pas le français
 		hasher.update(domain.to_utf8_buffer())
 		hasher.update(text.replace("\r\n", "\n").to_utf8_buffer())
 	_check_unlisted_files(dir, files as Dictionary)
@@ -74,6 +75,12 @@ static func load_all(dir: String = DEFAULT_DIR) -> State:
 		_freeze(_domains[domain])
 	_state = State.READY if _errors.is_empty() else State.DEGRADED
 	return _state
+
+
+## Recharge les données si elles étaient déjà chargées (changement de langue : les textes sont traduits au chargement).
+static func reload_if_loaded() -> void:
+	if _state != State.NOT_LOADED:
+		load_all()
 
 
 static func get_state() -> State:

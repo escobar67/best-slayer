@@ -118,13 +118,29 @@ func test_crescent_returning_without_a_seal_does_not_burn() -> void:
 
 # --- 3. Éclats enflammés --------------------------------------------------------------------------------------------
 
-func _fan_shard(hero: Node) -> void:
+func _fan_shard(hero: Node, extra := {}) -> void:
 	var c: Dictionary = hero.hero["combos"]["charge"]
 	var forward: Vector3 = hero.aim_forward()
-	hero._roster_kit.bolts.spawn(hero.get_parent(), hero.global_position + Vector3.UP * 1.2 + forward * 0.6, forward, {
+	var config := {
 		"range": float(c["range"]), "speed": float(c["speed"]), "radius": float(c["hit_radius"]),
 		"damage": 14.0, "blast_radius": float(c["blast_radius"]), "blast_damage": 16.0, "piercing": true,
-		"knockback": 3.0, "tag": "eventail", "skill": false})
+		"knockback": 3.0, "tag": "eventail", "skill": false}
+	config.merge(extra, true)
+	hero._roster_kit.bolts.spawn(hero.get_parent(), hero.global_position + Vector3.UP * 1.2 + forward * 0.6, forward, config)
+
+
+## Relecture du 2026-12-07 : un éclat qui a déjà explosé au premier contact, puis s'enflamme sur un croissant posé,
+## explose encore (éclat enflammé) sur l'ennemi suivant.
+func test_shard_already_blasted_still_explodes_once_ignited() -> void:
+	var scene := await _practice(Vector3.FORWARD * 6.0)
+	var hero: Node = scene[0]
+	var fragment = hero._roster_kit.crescents.fragments()[0]
+	fragment.phase = SevereCrescents.Phase.PARKED
+	fragment.hold = 10.0
+	fragment.mesh.global_position = hero.global_position + Vector3.UP * 1.2 + hero.aim_forward() * 3.0
+	_fan_shard(hero, {"blast_on_contact": true, "blasted": true})
+	_tick(hero, 0, 30)
+	assert_int(_tagged("eclat_enflamme").size()).is_equal(1)
 
 
 func test_shard_through_a_parked_crescent_ignites_and_explodes_on_contact() -> void:
@@ -200,3 +216,23 @@ func test_shot_reflected_by_a_crescent_shortens_the_seal_cooldown() -> void:
 	assert_bool(shot.get("reflected")).is_true()
 	var spent := before - float(hero._skill_cooldown_left)
 	assert_float(spent).is_greater(20.0 / 60.0 + float(_combo(hero, "counter_spell")["refund_s"]) - 0.05)
+
+
+# --- Audit des héros 2026-12-05 : Éventail qui explose au premier contact ------------------------------------------
+
+## Un éclat de l'Éventail tiré par Sévère (réglages de `combos.charge`, pleine charge) explose sur le premier ennemi
+## touché, et une seule fois : avant, il traversait et explosait à 9 m, derrière la cible.
+func test_fan_shard_explodes_on_first_contact_only_once() -> void:
+	# Arrange : mannequin à 4 m devant
+	var scene := await _practice(Vector3.FORWARD * 4.0)
+	var hero: Node = scene[0]
+	# Act : un éclat comme celui du relâché, puis le temps d'atteindre le mannequin (pas encore les 9 m)
+	hero._moves._release_fan(hero.aim_forward(), 1.0)
+	_tick(hero, 0, 14)
+	var early := _tagged("eventail_explosion").size()
+	_tick(hero, 0, 40)
+	# Assert : explosion déjà partie au contact, aucune autre ensuite
+	var shots := int(_combo(hero, "charge")["base_projectiles"])
+	assert_int(early).is_greater_equal(1)
+	assert_int(_tagged("eventail_explosion").size()).is_equal(early)
+	assert_int(early).is_less_equal(shots)

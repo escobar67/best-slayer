@@ -184,6 +184,11 @@ ARM_KEEP = 0.5
 ## manche couvre le coude et que l'avant-bras en sorte au lieu de montrer son bord ouvert.
 ELBOW_T = 0.35
 ARM_FREE = 0.45
+## Cape décollée du bras (2026-12-07, 2e retour de Juan David en jeu : « la cape est toujours collée au coude, elle
+## n'est pas séparée ») : le tissu peint sur le bras gauche (au-dessus du coude) n'en garde que `CAPE_ARM_SHARE` ; le
+## reste va à la clavicule ou au buste le plus proche. Le bras lui-même reste sous la cape :
+## `src/gameplay/player/bras_sous_cape.gd` borne son écart au repos (il n'y a pas de bras modélisé sous le tissu).
+CAPE_ARM_SHARE = 0.25
 
 
 def _forearm_or_hand(name):
@@ -263,15 +268,23 @@ def fix_cape_weights(gltf, views, prim, args, cloth=None):
             return tight[j], TIGHT_FADE
         return radius[j], args.fade
 
+    upper = names.index(CAPE_SIDE + "Arm")
+    holders = torso + [names.index(CAPE_SIDE + "Shoulder")]
     moved = 0
     for v in range(len(pos)):
         p = pos[v]
         gift = 0.0
         sleeve = 0.0
+        shoulder = 0.0
         for k in range(4):
             j = int(joints[v, k])
             w = float(weights[v, k])
             if w <= 0.0 or j not in radius:
+                continue
+            if cloth is not None and cloth[v] and j == upper and not args.loose_arms:
+                f = 1.0 - CAPE_ARM_SHARE   # tissu sur le bras gauche : surtout à la clavicule et au buste
+                weights[v, k] = w * (1.0 - f)
+                shoulder += w * f
                 continue
             if cloth is not None and cloth[v] and j in tight_side:
                 f = 1.0   # tissu de cape peint sur l'avant-bras gauche : tout au tronc (ou à la manche, au coude)
@@ -285,10 +298,14 @@ def fix_cape_weights(gltf, views, prim, args, cloth=None):
                 f = min(1.0, (d - r) / fade)
             weights[v, k] = w * (1.0 - f)
             gift += w * f
-        if gift <= 0.0:
+        if gift <= 0.0 and shoulder <= 0.0:
             continue
-        upper = names.index(CAPE_SIDE + "Arm")
-        for target, part in ((min(torso, key=lambda t: seg_dist(p, t)), gift - sleeve), (upper, sleeve)):
+        if not args.loose_arms:   # la manche du coude suit le bras comme le reste du tissu du bras
+            shoulder += sleeve * (1.0 - CAPE_ARM_SHARE)
+            gift -= sleeve * (1.0 - CAPE_ARM_SHARE)
+            sleeve *= CAPE_ARM_SHARE
+        for target, part in ((min(torso, key=lambda t: seg_dist(p, t)), gift - sleeve), (upper, sleeve),
+                             (min(holders, key=lambda t: seg_dist(p, t)), shoulder)):
             if part <= 0.0:
                 continue
             slots = [s for s in range(4) if int(joints[v, s]) == target]

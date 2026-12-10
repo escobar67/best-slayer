@@ -78,6 +78,7 @@ func test_breche_guard_stocks_the_raw_hit_and_blocks_the_combo() -> void:
 	var kit = hero._roster_kit
 	var sk: Dictionary = _kit("breche")["skill"]
 	hero._use_skill()
+	kit.tick(float(sk["parry_window_s"]) + 0.02)   # hors parade de base (elle remplirait le stock d'un coup)
 	Combat.hit(hero, 40.0, hero.global_position + Vector3.FORWARD, 0.0, {"team": "enemy"})
 	assert_float(kit.stored_impact).is_equal_approx(40.0 * float(sk["impact_conversion"]), 0.01)
 	hero._request_attack()
@@ -127,9 +128,9 @@ func test_breche_guard_and_throw_animate_the_new_skeleton() -> void:
 	var skeleton := rig.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	var arm := _bone(skeleton, "RightArm")
 	hero._use_skill()
-	assert_str(str(playback.current_animation)).is_equal("Idle_Shield_Loop")
+	assert_str(str(playback.current_animation)).is_equal("kit/guard_up")   # clip dédié du kit (audit AAA 2026-12-09, constat 9)
 	hero._use_skill()
-	assert_str(str(playback.current_animation)).is_equal("OverhandThrow")
+	assert_str(str(playback.current_animation)).is_equal("kit/skill_throw")
 	playback.advance(0.12)
 	playback.seek(0.1, true)
 	var windup := skeleton.get_bone_pose_rotation(arm)
@@ -555,17 +556,17 @@ func test_demain_uses_a_kick_clip_and_recovers_slowly_on_a_missed_dash_attack() 
 	var playback := hero.get_node("Body/Model/Rig/RosterMotion") as AnimationPlayer
 	_tick_hero(hero, 0, 24)
 	_tick_hero(hero, InputFrame.ATTACK)
-	assert_str(str(playback.current_animation)).is_equal("kick_jab")
+	assert_str(str(playback.current_animation)).is_equal("kit/combo_1")   # coup de pied à sa vitesse d'origine (constat 9)
 	var skeleton := hero.get_node("Body/Model/Rig").find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	var leg := _bone(skeleton, "RightUpLeg")
 	playback.advance(0.12)
 	playback.seek(0.0, true)
 	var windup := skeleton.get_bone_pose_rotation(leg)
-	playback.seek(0.38, true)
+	playback.seek(0.18, true)   # contact du coup de pied (0,18 s sur 0,46)
 	assert_float(windup.angle_to(skeleton.get_bone_pose_rotation(leg))).is_greater(0.7)
 	_tick_hero(hero, InputFrame.DASH, 2)
 	_tick_hero(hero, InputFrame.ATTACK, 10)
-	assert_str(str(playback.current_animation)).is_equal("kick_skate")
+	assert_str(str(playback.current_animation)).is_equal("kit/dash_attack")
 	assert_int(hero._strike_recover).is_equal(16)
 	assert_bool(hero._can_jump()).is_false()
 	hero.hub_mode = false

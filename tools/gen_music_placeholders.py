@@ -7,8 +7,7 @@ import numpy as np, wave, os
 SR = 22050
 BARS = 4
 OUT = os.path.join(os.path.dirname(__file__), "..", "assets", "audio", "music")
-THEMES = {  # nom: (bpm, fondamentale Hz, gamme en demi-tons)
-    "arena": (96, 55.0, [0, 3, 5, 7, 10]),
+THEMES = {  # nom: (bpm, fondamentale Hz, gamme en demi-tons) ; « arena » a sa vraie piste CC0 (arena.ogg)
     "boss_contremaitre": (110, 49.0, [0, 1, 5, 7, 8]),
     "boss_grand_recycleur": (120, 46.2, [0, 2, 3, 7, 9]),
     "boss_mere_crachat": (104, 51.9, [0, 3, 6, 7, 10]),

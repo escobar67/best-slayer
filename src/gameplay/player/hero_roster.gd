@@ -8,9 +8,10 @@ const COLORS := {
 	"demain_9": Color(0.86, 0.9, 0.97),   # blanc argenté (choix de Juan David, 2026-11-22 : ne plus confondre avec le violet de Brèche)
 }
 const GameData := preload("res://src/core/game_data.gd")
-## Modèles des héros du roster. Refonte Tripo (2026-12-07, design/art/pipeline-tripo.md) : Sévère et Demain-9 passent sur leur
-## modèle Tripo, puis Brèche (squelette Mixamo, clips cuits par tools/art/cuire_heros_tripo.gd) ; repli : remettre la scène de
-## `LEGACY_MODELS`.
+## Modèles des héros du roster : **version retenue**, les modèles Tripo (décision de Juan David ; PR 256-258 et 261,
+## design/art/pipeline-tripo.md). Brèche a un squelette Mixamo, clips cuits par tools/art/cuire_heros_tripo.gd. Rendu
+## harmonisé et liseré d'accent : bloc `look` de chaque héros (design/art/art-bible.md § 5, src/vfx/hero_accent.gd).
+## Le Fantassin passe par `tripo_swap.gd`. Repli de dépannage seulement : remettre la scène de `LEGACY_MODELS`.
 const MODELS := {
 	"breche": preload("res://assets/models/characters/chr_breche_tripo.tscn"),
 	"severe": preload("res://assets/models/characters/chr_severe_tripo.tscn"),

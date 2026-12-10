@@ -2,7 +2,7 @@
 	"schema_version": 1,
 	"hitstop_ms": { "hit": 50, "heavy": 80, "crit": 90, "finisher": 100, "hurt": 80, "ultimate": 110, "projectile": 30 },
 	"sequence_camera": {
-		"_doc": "Caméra cinématique des séquences du héros LOCAL (2026-11-25, src/gameplay/camera/sequence_camera.gd + shot_rules.gd, GDD Feedback & juice R-F8, ADR-0017). Plans propres à chaque héros : heroes/<id>.json > entrance > camera > <phase> ; defaults = plans communs (mort, réapparition, relève) quand le héros n'en donne pas. Clés d'un plan : t (s), yaw (° autour de la cible, 0 = derrière comme la caméra de jeu, 90 = à droite, 180 = de face), elev (° au-dessus, négatif = contre-plongée), dist (m), fov (°), aim_up / aim_fwd / aim_side (m, cible depuis les pieds du héros), follow (0-1, part du décalage du corps suivie : chute, émergence, glissade), roll (°), ease (linear|in|out|inout|snap). Champs d'un plan : frame (hero = repère du corps ; camera = repère de la caméra de jeu au départ), blend_in_s (fondu depuis la caméra courante), return_at + return_s (réapparition, relève : début et durée du raccord ; arrivée : le raccord finit EXACTEMENT avec le verrou lock_s, sur return_s), shake [{t, amount (° au pic), decay_s}], drift_deg_s (dérive du lacet après la dernière clé : tenue de la mort), coop (champs remplacés en coop). Réglages communs : wall_margin (m gardés devant le décor), wall_out_k (1/s, retour après un obstacle), min_height (m au-dessus des pieds), follow_k (1/s, amortissement du suivi), cut_dist (m : réapparition plus loin que ça = coupe franche), input_return_s (s : le joueur bouge pendant une réapparition ou une relève = raccord dans ce temps), skip (passer l'arrivée : attaque ou dash après min_s s visibles ; le verrou tombe à blend_s s), reduced (Options > Plans cinématiques = Réduit : amount = part du mouvement gardée vers la pose de jeu, ni orbite, ni roulis, ni secousse ; max_blend_in_s), coop (ally_max_dist m, ally_weight = part du cadrage tirée vers l'allié, fit = distance mini en × écart corps-allié, ally_clear_deg = angle mini (°) entre l'objectif et l'allié vus du corps : en dessous la caméra de mort tourne pour que l'allié ne bouche pas le premier plan, ally_yaw_k = amortissement (1/s) de cette rotation), death_grade (étalonnage local de la mort : saturation gardée, vignette, teinte des ombres, fondus ; calque layer sous le HUD).",
+		"_doc": "Caméra de séquence du héros local (mort, réapparition, relève, arrivée) : t en s, angles en °, distances en m ; plans par héros dans heroes/<id>.json > entrance > camera.",
 		"wall_margin": 0.35,
 		"wall_out_k": 4.0,
 		"min_height": 0.3,
@@ -56,11 +56,11 @@
 		}
 	},
 	"hitstop_budget_ms_per_s": 160,
-	"hitstop_return": { "_doc": "Retour du corps figé par un arrêt sur image (audit 2026-12-04 point 33, src/core/feedback_service.gd > release_all / step_returns) : le corps repart de la pose affichée et rejoint son repère en s secondes (ease-out) au lieu de sauter ; écart > max_m m (réapparition, téléporteur) = retour sec. La caméra n'est jamais figée.", "s": 0.08, "max_m": 1.5 },
-	"hitstop_freeze": { "_doc": "Audit AAA 2026-12-09, constat 2 (src/core/feedback_service.gd > _pause_mixers, step_freeze_shake) : pendant l'arrêt sur image, les animations des corps figés s'arrêtent net (animations = true) et la cible (jamais le héros) tremble de shake_m m au plus à shake_hz Hz.", "animations": true, "shake_m": 0.025, "shake_hz": 30.0 },
-	"enemy_orb": { "_doc": "Orbe des tirs ennemis (audit AAA 2026-12-09, constat 12 ; src/gameplay/enemies/projectile.gd, assets/shaders/fx_enemy_orb.gdshader) : cœur clair de core_size (part de la sphère, 0-1) (core_color × core_energy), corps vert acide des tirs (body_color × energy) qui s'éteint vers le bord avec un liseré ; reflected_color une fois renvoyé par le héros ; invisible à moins de near_fade_m[0] m de la caméra, plein au-delà de near_fade_m[1] m (plus de grand disque devant l'écran).", "body_color": "#45F02A", "core_color": "#C9FFA8", "energy": 1.4, "core_energy": 1.7, "core_size": 0.18, "reflected_color": "#FFD94D", "near_fade_m": [0.8, 1.8] },
+	"hitstop_return": { "_doc": "Retour du corps figé par l'arrêt sur image : s = durée (ease-out), max_m = écart au-delà duquel le retour est sec.", "s": 0.08, "max_m": 1.5 },
+	"hitstop_freeze": { "_doc": "Pendant l'arrêt sur image : animations figées, cible qui tremble (shake_m en m, shake_hz en Hz), particules ralenties à particle_speed.", "animations": true, "shake_m": 0.025, "shake_hz": 30.0, "particles": true, "particle_speed": 0.0, "spare_frames": 1 },
+	"enemy_orb": { "_doc": "Orbe des tirs ennemis : cœur core_size (0-1), couleurs et énergies, fondu près de la caméra near_fade_m [début, plein] en m.", "body_color": "#45F02A", "core_color": "#C9FFA8", "energy": 1.4, "core_energy": 1.7, "core_size": 0.18, "reflected_color": "#FFD94D", "near_fade_m": [0.8, 1.8] },
 	"blade_ult_hitstop_gap_s": 0.35,
-	"shake": { "hit": 0.25, "crit": 0.4, "finisher": 0.55, "projectile": 0.15, "explosion": 0.4, "hurt": 0.7, "save": 0.8, "ultimate": 0.85, "kick": { "_doc": "Coup de caméra directionnel des coups du héros LOCAL (2026-12-03, src/core/feedback/camera_kick_model.gd, façon God of War 2018) : décalage en mètres dans le sens du coup vu à l'écran, montée in_s s puis retour out_s s ; light = coup de combo, crit = critique (ou coup spécial lourd), finisher = finisher. Multiplié par Options > Secousse de l'écran (0 % = coupé). Présentation seule (ADR-0005).", "light_m": 0.03, "crit_m": 0.06, "finisher_m": 0.09, "in_s": 0.03, "out_s": 0.12 } },
+	"shake": { "hit": 0.25, "crit": 0.4, "finisher": 0.55, "projectile": 0.15, "explosion": 0.4, "hurt": 0.7, "save": 0.8, "ultimate": 0.85, "kick": { "_doc": "Coup de caméra des coups du héros local : décalage en m, montée in_s puis retour out_s (s) ; × Options > Secousse.", "light_m": 0.03, "crit_m": 0.06, "finisher_m": 0.09, "in_s": 0.03, "out_s": 0.12 } },
 	"shake_max_offset": 0.35,
 	"shake_max_roll_deg": 2.0,
 	"shake_decay_per_s": 2.5,
@@ -72,7 +72,7 @@
 		"catch": "#FF8A1F",
 		"photosensitive_max_per_s": 3,
 		"photosensitive_enemy_mix": 0.45,
-		"_hit": "Flash d'un ennemi touché, courbe AAA (2026-12-03, src/vfx/hit_flash_curve.gd) : pic peak_color tenu hold_ms (2 images) sur tout le corps (core = part blanche du cœur, rim.hit_emission = éclat du corps), puis déclin curve en decay_ms vers la couleur d'attaque éclaircie (rim.hit_tint). Critique : rim.crit_strength / crit_emission et durées × crit_time_mult. Mode photosensibilité : pas de pic blanc ; au-delà de photosensitive_max_per_s, repli photosensitive_fallback (« rim » = liseré à photosensitive_rim_mix, au plus photosensitive_rim_max_per_s liserés par seconde tous ennemis confondus, au-delà rien ; « none » = rien). enemy_s reste la durée du fondu d'albédo des formes simples.",
+		"_hit": "Flash d'un ennemi touché : pic peak_color tenu hold_ms (ms), déclin decay_ms (ms), variantes critique et photosensible.",
 		"hold_ms": 33,
 		"decay_ms": 110,
 		"curve": "expo_out",
@@ -86,12 +86,12 @@
 	"numbers": {
 		"merge_window_s": 0.25,
 		"merge_window_overload_s": 0.5,
-		"_merge_max_s": "Un chiffre ne regroupe pas plus de merge_max_s secondes de coups (0 = sans limite) : une cible frappée sans pause (boss en coop, plusieurs joueurs) gardait un seul chiffre qui grossissait sans fin, jusqu'à « 50 000 » (retour du test coop du 2026-12-03). Le chiffre additionne les coups de TOUS les joueurs sur cette cible.",
+		"_merge_max_s": "Durée maximale (s) de coups regroupés dans un même chiffre ; 0 = sans limite.",
 		"merge_max_s": 0.6,
-		"_stack_merge_s": "Audit point 35 (2026-12-04) : un coup qui arrive moins de stack_merge_s secondes après le premier coup d'un chiffre s'y additionne (petit pop), même après une pause plus longue que merge_window_s, au lieu de faire naître un second chiffre poussé à côté. Plafonné par merge_max_s.",
+		"_stack_merge_s": "Un coup arrivé moins de stack_merge_s s après le premier d'un chiffre s'y additionne.",
 		"stack_merge_s": 0.6,
 		"reduced_ratio": 0.5,
-		"_max_height_px": "Audit AAA 2026-12-09 (constats 3 et 11) : hauteur maximale à l'écran d'un chiffre de police font, en px pour un écran de 1080 px de haut (proportionnelle à la hauteur réelle et à la police : un critique reste plus grand dans le même rapport). Un chiffre né sur un ennemi au premier plan ne remplit plus l'écran devant le héros (avant : jusqu'à ≈ 200 px). 0 = sans plafond. src/core/feedback_service.gd > capped_pixel_size.",
+		"_max_height_px": "Hauteur maximale à l'écran d'un chiffre (px pour 1080 px de haut) ; 0 = sans plafond.",
 		"max_height_px": 56.0,
 		"font": 42,
 		"crit_font": 64,
@@ -99,7 +99,7 @@
 		"merge_grow_max": 1.6,
 		"rise_m": 1.0,
 		"life_s": 0.6,
-		"_doc_crit": "Chiffre critique (2026-12-03) : pop d'échelle à l'apparition (crit_pop : de from à 1 en s secondes, courbe trans), vie crit_life_s, contour noir crit_outline_px (outline_px pour les autres). Couleur crit #FFD933 provisoire : proche de l'or des récompenses #FFC93C, arbitrage du créateur en attente.",
+		"_doc_crit": "Chiffre critique : pop d'échelle (crit_pop), vie crit_life_s (s), contour crit_outline_px (px) ; couleur or provisoire.",
 		"crit_life_s": 0.85,
 		"crit_pop": { "from": 1.8, "s": 0.14, "trans": "back" },
 		"outline_px": 10,
@@ -114,9 +114,9 @@
 		}
 	},
 	"readability": {
-		"_fx_max_alive": "Plafond dur d'effets d'ambiance vivants (anneaux brefs, éclairs, traînées, flammes, éclats) : au-delà, les nouveaux sont ignorés. Les télégraphes et les colonnes ne sont jamais coupés. Audit du 2026-11-13.",
+		"_fx_max_alive": "Plafond d'effets d'ambiance vivants ; les télégraphes et colonnes ne sont jamais coupés.",
 		"fx_max_alive": 240,
-		"_projectile_lights_max": "Orbes ennemies qui portent une lumière dynamique en même temps (les autres restent visibles, sans halo projeté).",
+		"_projectile_lights_max": "Nombre d'orbes ennemies qui portent une lumière dynamique en même temps.",
 		"projectile_lights_max": 8,
 		"weights": { "2": 2.0, "3": 1.0, "4": 0.5 },
 		"reduce_above": 60.0,
@@ -140,7 +140,7 @@
 		"offscreen_arrow_px": 34,
 		"offscreen_margin_px": 48,
 		"decal": {
-			"_doc": "Télégraphes au sol des boss, des flaques d'ennemis et des entraînements (audit visuel du 2026-12-03, axe 2 : « la bande rouge pure troue l'image »). src/vfx/telegraph_decal.gd + assets/shaders/fx_telegraph_decal.gdshader. Trois couches à la couleur de l'attaque : voile translucide (veil_alpha, plus dense près du bord : rim_veil_alpha), bord lumineux fin (edge_m de cœur, halo glow_m, en mètres) qui monte avec la préparation, jauge de timing qui se remplit de l'origine vers le bord (filled_alpha, plus dense derrière le front qu'à l'origine : fill_tail, front lumineux front_m / front_alpha) ; pulsation au-delà de pulse_from (fraction de la préparation, pulse_hz). progress = 1 : zone active (live_alpha en plus). hdr_boost > 1 : le bord et le front nourrissent le glow ; whiten : part de blanc au cœur ; body_shade : teinte assombrie du voile et du remplissage (lisible sur un sol clair de jour). hatch_* : hachures lentes très discrètes. strength = opacité de la couleur passée / reference_alpha, bornée à max_strength. max_alpha : plafond d'opacité (le sol reste visible). fade_s : effacement des disques d'entraînement.",
+			"_doc": "Télégraphe au sol : voile (alpha), bord lumineux (m), jauge de timing, pulsation ; strength = opacité / reference_alpha, bornée par max_strength.",
 			"reference_alpha": 0.3,
 			"max_strength": 2.2,
 			"veil_alpha": 0.08,
@@ -165,7 +165,7 @@
 			"pulse_alpha": 0.14,
 			"max_alpha": 0.85,
 			"fade_s": 0.12,
-			"_doc_aaa": "Refonte AAA des zones des boss (2026-12-08, demande de Juan David : « encore très primitives »). pattern_* : matière d'énergie de l'élément, choisie d'après la teinte (pattern_hues, bornes de teinte 0-1 : vert acide → bulles, violet/bleu → cercles gradués de la Faille, sinon sol qui se fend) ; pattern_m = taille du motif (m), pattern_alpha = opacité, pattern_hot = part qui brille. flow_* : ondes qui disent où va le coup (convergent vers le centre d'un disque, partent du boss sur une couronne ou un cône, chevrons dans le sens d'un couloir) : écart flow_m (m), vitesse flow_speed (écarts/s), opacité flow_alpha. front_jitter_m : front de la jauge irrégulier (m). ghost_m / ghost_alpha : ligne fantôme en tirets à ghost_m m du bord. edge_flicker : grésillement du bord. curtain_* : rideau de lumière vertical sur le pourtour, curtain_h m de haut quand le coup tombe (curtain_min de cette hauteur au début), curtain_alpha au pied ; 0 m = pas de rideau. Après le coup (jauge ≥ release_from) : la zone flambe (release_flash, × photosensitive_flash_mult en mode photosensible) puis se consume par plaques en release_s s ; une attaque interrompue s'efface tout de suite.",
+			"_doc_aaa": "Zones des boss AAA : motif d'énergie pattern_* (m), ondes flow_*, front et fantôme (m), rideau curtain_* (m), flambée release_* (s).",
 			"pattern_m": 1.1,
 			"pattern_alpha": 0.2,
 			"pattern_hot": 0.7,
@@ -184,7 +184,7 @@
 			"release_s": 0.4,
 			"release_flash": 1.6,
 			"photosensitive_flash_mult": 0.3,
-			"_doc_profiles": "Profils de lumière (audit du 2026-12-04, point 26 : sur le sol clair du Radôme de jour, le bord blanchi et surexposé et le voile léger donnaient un rose saumon). Clés qui remplacent les réglages ci-dessus selon le moment de la journée de l'arène (arena_maps.json > time), posé par ArenaGrade.apply. day : bord peu blanchi (whiten) et peu poussé (hdr_boost) pour rester rouge, bande plus dense et plus sombre (veil_alpha, rim_veil_alpha, filled_alpha, body_shade) pour couvrir le sol clair. reference_floor : couleur du sol du Radôme relevée à l'écran (capture du 2026-12-03), sert au test de régression (tests/unit/vfx/telegraph_decal_test.gd : teinte rouge ±15°, saturation du bord ≥ 0,7 et de la bande ≥ 0,4).",
+			"_doc_profiles": "Profils de lumière par moment de la journée de l'arène (day) : remplacent les réglages ci-dessus ; reference_floor = sol de référence du test.",
 			"profiles": {
 				"day": {
 					"reference_floor": "#405161",
@@ -201,7 +201,7 @@
 		}
 	},
 	"colorblind": {
-		"_doc": "Mode daltonien des codes danger (audit point 37, art bible § 4 ; src/core/danger_palette.gd). Options > Jeu > Mode daltonien : none (couleurs de l'art bible), protanopia, deuteranopia, tritanopia. base = couleurs de danger de l'art bible par rôle (melee rouge corps à corps, ranged vert acide des tirs, fire orange feu, lightning bleu foudre, rift violet Faille) ; une couleur à moins de match_tolerance (distance RVB 0-1) d'une couleur de base prend la couleur du même rôle dans la palette du mode (alpha gardé). Palettes : axe bleu-jaune et luminance pour protanopie et deutéranopie, axe rouge-vert et luminance pour la tritanopie ; la forme reste le premier code (art bible). Branché sur les télégraphes au sol (telegraph_decal.gd), le liseré de préparation des ennemis et des boss, les anneaux des flaques, la vie basse, l'alerte de vie basse et les flèches de danger du HUD. Palettes à valider au simulateur par la DA.",
+		"_doc": "Mode daltonien des codes danger : base = couleurs par rôle, palettes par mode, match_tolerance = distance RVB (0-1) de reconnaissance.",
 		"match_tolerance": 0.25,
 		"base": { "melee": "#E0331F", "ranged": "#6CFF4F", "fire": "#FF8A1F", "lightning": "#3FA8FF", "rift": "#9B4DFF" },
 		"palettes": {
@@ -217,7 +217,7 @@
 		"crit_mult": 1.6,
 		"finisher_mult": 1.8,
 		"hero_hits": false,
-		"_doc_hero_hits": "false (2026-12-03) : en style d'impact riche, un coup du héros sur un ennemi n'émet plus cette gerbe CPU (doublon de la gerbe GPU impact > aaa) ; elle reste pour le héros blessé (hero_hurt) et le style classique.",
+		"_doc_hero_hits": "false = un coup du héros n'émet plus la gerbe CPU (doublon de la gerbe GPU) ; elle reste pour le héros blessé.",
 		"colors": {
 			"physique": "#FFE9C4",
 			"feu": "#FF8A1F",
@@ -228,18 +228,18 @@
 	},
 	"death_pop": { "radius": 1.2, "duration_s": 0.25, "color": "#FFFFFF" },
 	"rim": {
-		"_doc": "Liseré lumineux des ennemis (visuels du combat 2026-11-15, src/vfx/rim_flash.gd). Coup reçu : liseré hit_color à hit_strength qui retombe en durée du flash × hit_time_mult, et léger éclat du corps (hit_emission) dans la couleur d'attaque éclaircie (hit_tint). Préparation d'attaque : liseré à la couleur du télégraphe, intensité = éclat × telegraph_per_glow ; le corps ne garde que telegraph_body_mix de l'ancien éclat.",
+		"_doc": "Liseré des ennemis : coup reçu (hit_color, hit_strength, hit_emission) et préparation d'attaque (telegraph_per_glow, telegraph_body_mix).",
 		"hit_color": "#FFF3DD",
 		"hit_strength": 2.5,
 		"hit_time_mult": 0.8,
 		"hit_emission": 0.5,
 		"crit_strength": 3.5,
 		"crit_emission": 0.8,
-		"_hit_tint": "Code couleur (chantier 2 du 2026-11-23) : le liseré et l'éclat d'un coup reçu prennent la couleur d'attaque de l'ennemi (telegraph.colors) éclaircie de hit_tint vers hit_color, au lieu d'un blanc qui délavait le rouge des Faucheurs et noyait le héros. 1 = ancien blanc.",
+		"_hit_tint": "Part d'éclaircie (0-1) de la couleur d'attaque vers hit_color pour le liseré d'un coup reçu ; 1 = blanc.",
 		"hit_tint": 0.35,
 		"telegraph_per_glow": 0.6,
 		"telegraph_body_mix": 0.0,
-		"_sharpness": "Finesse du liseré (exposant de Fresnel de rim_flash.gdshader, 0,5 à 8 ; 3 = ancien rendu). Rendu AAA du 2026-12-06 : à 3, le liseré de préparation couvrait tout le corps fin des Faucheurs (membres, lames) et la mêlée devenait un amas rose uni ; à 6, seul le bord de la silhouette s'allume et la texture peinte reste lisible ; telegraph_body_mix baissé de 0,04 à 0,015 (le corps entier virait au rouge sous l'éclat 4). Rendu AAA du 2026-12-07 : telegraph_body_mix à 0 ; même 0,015 × éclat 4 = 0,06 d'émission rouge dépassait l'albédo peint dans la pénombre (Faucheurs et Tank rouges unis, constaté en Forward+) : le liseré seul porte l'alerte, avec le télégraphe au sol. telegraph_sharpness : préparation d'attaque ; hit_sharpness : coup reçu.",
+		"_sharpness": "Finesse du liseré (exposant de Fresnel, 0,5 à 8) : telegraph_sharpness pour la préparation, hit_sharpness pour le coup reçu.",
 		"telegraph_sharpness": 6.0,
 		"hit_sharpness": 3.0
 	},
@@ -253,7 +253,7 @@
 		"color": "#FFE9C4"
 	},
 	"ground_hit": {
-		"_doc": "Impact au sol des attaques de héros (Fx.ground_hit, 2026-11-25, retour de Juan David : plus d'anneau ni de fissures) : onde d'air (shock_ratio × rayon, force shock_strength + shock_per_m × rayon, liseré shock_dust presque invisible : c'est l'air qui bouge, pas un cercle), bouffée de poussière (à partir de dust_min_radius m), lueur douce au sol (glow_alpha) teintée de la couleur demandée mêlée de gris (desaturate). Durée bornée à [min_s, max_s].",
+		"_doc": "Impact au sol des attaques de héros : onde d'air shock_*, poussière dust_*, lueur glow_alpha ; durée bornée à [min_s, max_s] (s).",
 		"min_s": 0.22,
 		"max_s": 0.45,
 		"desaturate": 0.55,
@@ -267,7 +267,7 @@
 		"glow_alpha": 0.3
 	},
 	"death_burst": {
-		"_doc": "Mort d'un ennemi (P3, hors boss) : gerbe d'étincelles vers le haut à la couleur du corps mêlée de blanc (white_mix), impact au sol sans anneau ni fissures (Fx.ground_hit, rayon ring × taille, 2026-11-25). radius n'est plus lu. Élite : × elite_mult.",
+		"_doc": "Mort d'un ennemi : gerbe d'étincelles (white_mix) et impact au sol ; Élite × elite_mult ; radius n'est plus lu.",
 		"sparks": 16,
 		"speed": 7.5,
 		"life_s": 0.45,
@@ -280,7 +280,7 @@
 		"color": "#FFE9C4"
 	},
 	"enemy_dissolve": {
-		"_doc": "Dissolution de la dépouille d'un ennemi (2026-12-02, src/vfx/enemy_dissolve.gd + assets/shaders/enemy_dissolve.gdshader, appelée par enemy_animator.gd > _make_corpse ; GDD Feedback & juice « Mort d'un ennemi : dissolution »). Avant : la dépouille restait au sol puis s'enfonçait d'un bloc. Réglages revus après relecture DA indépendante (1re passe : grain blanc qui saturait, couleur du corps perdue) : liseré fin teinté du corps, gros morceaux, calcination légère. La dissolution commence à start_frac du clip death (pendant la chute) et dure duration_s ; la dépouille s'affaisse de sink_m × taille pendant ce temps puis est libérée. Bruit 3D (noise_scale par mètre) mêlé à un gradient « pieds → tête » (height_bias : 0 = bruit pur, 1 = de la tête aux pieds en ligne) : l'axe suit l'os le plus haut du squelette pendant la chute (un corps couché part quand même de la tête) ; height_m = hauteur de repli sans squelette. Liseré : bande edge_width (unités de la valeur de dissolution 0..1) d'émission edge_energy, couleur edge_color teintée de la couleur du corps (body_mix) vers hot_color au cœur ; derrière lui, bande calcinée char_width vers char_color (char_strength). inside_dim assombrit l'intérieur vu par les trous. embers / smoke = braises et suie qui montent (FxBursts, P4 : réduites par le budget de lisibilité, absentes en qualité d'effets basse) ; ember_size, smoke_color, smoke_alpha. enabled false = ancien enfoncement. Présentation seule (ADR-0005).",
+		"_doc": "Dissolution de la dépouille : début start_frac, durée duration_s (s), affaissement sink_m (m), liseré, calcination, braises et suie ; enabled false = ancien rendu.",
 		"enabled": true,
 		"start_frac": 0.3,
 		"duration_s": 0.9,
@@ -303,16 +303,16 @@
 		"smoke_color": "#2B2523",
 		"smoke_alpha": 0.35
 	},
-	"shake_near": {"_doc": "Secousse d'un gros impact ennemi proche du héros local (2026-11-26, Feedback.shake_near) : trauma × (1 − distance / radius_m)², 0 au-delà. Le Pétard secouait avant à 0,4 fixe sous 12 m, pour tous les héros.", "tank_slam": {"trauma": 0.3, "radius_m": 8.0}, "petard_explosion": {"trauma": 0.5, "radius_m": 12.0}, "wall_slam": {"trauma": 0.12, "radius_m": 6.0}},
-	"wall_slam": {"_doc": "Présentation de la projection contre le décor (2026-12-02, src/vfx/wall_slam_fx.gd ; règle : enemies.json > ai > wall_slam ; 3e passe après la relecture DA) : son (audio.json > wall_slam, choc sourd de la banque existante boss_slam_1.wav coupé court) ; corps de l'ennemi figé hitstop_ms ms ; au-dessus de l'arête de l'obstacle (visible par-dessus les silhouettes qui cachent la face du bloc), éclats de pierre (debris, debris_color, debris_speed, debris_size, debris_life) et poussière (dust, dust_color, dust_size, dust_life) ; étincelles (sparks) et éclat bref plaqué sur la face (flash_size_m, flash_s, flash_color, alpha plafonné flash_alpha) au point de contact, jamais sous min_height_m ; au plein à speed_full m/s d'impact (40 % au moins). Repère « sonné » autour de la tête (mark_below_bar_m sous sa barre de vie) : mark_stars étoiles pleines à 5 branches, ivoire chaud mark_color (pas de blanc pur : les losanges de posture sont blancs), de mark_size_m, sur un cercle de mark_radius_m penché de mark_tilt_deg, un tour en mark_turn_s s. Secousse proche : shake_near > wall_slam.", "speed_full": 10.0, "min_height_m": 0.8, "hitstop_ms": 60, "debris": 16, "debris_color": "#9A968E", "debris_speed": 1.0, "debris_size": 1.5, "debris_life": 0.8, "dust": 6, "dust_color": "#8A847A", "dust_size": 1.4, "dust_life": 0.7, "sparks": 10, "spark_color": "#FFF4DE", "flash_size_m": 1.1, "flash_s": 0.14, "flash_color": "#FFF1D6", "flash_alpha": 0.6, "mark_stars": 3, "mark_color": "#F0E2BE", "mark_size_m": 0.4, "mark_radius_m": 0.42, "mark_tilt_deg": 25.0, "mark_below_bar_m": 0.45, "mark_turn_s": 1.0},
-	"enemy_weight": {"_doc": "Attaques ennemies pesantes (2026-11-26, src/gameplay/enemies/attack_weight_model.gd + enemy_animator.gd > _apply_weight, GDD Feedback & juice R-W1 à R-W3) : pose ajoutée au modèle selon la phase d'IA. Anticipation = recule le buste (lean_back_deg) et se ramasse (crouch_m), le gros du geste en fin de préparation ; frappe = bascule vers l'avant (strike_lean_deg, négatif = recul du tir) en strike_snap /s ; récupération = reste penché recover_lean × strike_lean pendant recover_hold de la récupération, puis se redresse, clip d'attaque ralenti à recover_rate. hit_hold_s = arrêt de frame de l'attaquant quand son coup touche un héros. windup_tremble × tremble_m = tremblement (mèche du Pétard). Présentation seule : les durées de l'IA ne changent pas. enabled false = ancien comportement.", "enabled": true, "defaults": {"lean_back_deg": 10, "crouch_m": 0.08, "strike_lean_deg": 14, "recover_lean": 0.7, "recover_hold": 0.35, "recover_rate": 0.75, "smooth": 14, "strike_snap": 40, "hit_hold_s": 0.07, "windup_tremble": 0, "tremble_m": 0.03}, "types": {"faucheur": {"lean_back_deg": 14, "crouch_m": 0.12, "strike_lean_deg": 22}, "tireur": {"lean_back_deg": 6, "crouch_m": 0.05, "strike_lean_deg": -10, "recover_lean": 1.0, "recover_hold": 0.2}, "tank": {"lean_back_deg": 16, "crouch_m": 0.15, "strike_lean_deg": 20, "recover_hold": 0.5, "recover_rate": 0.6, "hit_hold_s": 0.1}, "petard": {"lean_back_deg": 0, "crouch_m": 0.1, "strike_lean_deg": 0, "windup_tremble": 1}}},
-	"hit_common": {"_doc": "Impact commun sur chaque coup touché d'un ennemi, tous héros confondus (2026-11-26, GDD Feedback & juice « Impact commun ») : flash = flash.enemy_s + rim (couleur d'attaque éclaircie) ; recul = recul visuel du corps dans le sens du coup (mètres, feedback_service.gd > _hit_recoil, la position simulée ne bouge pas) ; particule = sparks, en priorité particle_priority (P3 : réduite après l'ambiance). Pas sur les boss ni les héros. light / heavy / area = coup de combo, coup lourd (critique ou heavy_tags), coup de zone ; lift = sursaut vertical en part du recul (la caméra est derrière le héros : un recul en profondeur ne se voit pas) ; elite_mult = part du recul gardée par un Élite ; max_m = plafond.", "recoil": {"light": 0.08, "heavy": 0.15, "area": 0.06, "lift": 0.6, "elite_mult": 0.5, "max_m": 0.2, "in_s": 0.04, "back_s": 0.16}, "particle_priority": "P3", "squash": {"_doc": "Écrasement du corps visuel d'un ennemi touché par un héros (2026-12-03, enemy_base.gd > play_hit_squash, src/vfx/hit_squash.gd) : Y × (1 − a), XZ à volume constant ; light / heavy = ampleur a d'un coup normal / lourd (critique, renforcé, heavy_tags) ; in_s / back_s = durées. Seule body.scale change. Pas sur les boss.", "light": 0.06, "heavy": 0.12, "in_s": 0.03, "back_s": 0.12}},
-	"hit_react": {"_doc": "Réaction du corps d'un ennemi touché par un héros (2026-11-23, feedback_service.gd > _hit_react) : bascule dans le sens du coup (radians) puis redressement avec rebond. light / heavy / area = coup de combo, coup lourd, coup de zone ; in_s et back_s = durées. Présentation seulement. Retirer la clé coupe la réaction.", "light": 0.2, "heavy": 0.42, "area": 0.14, "in_s": 0.04, "back_s": 0.28},
+	"shake_near": {"_doc": "Secousse d'un gros impact ennemi proche du héros local : trauma × (1 − distance / radius_m)², 0 au-delà.", "tank_slam": {"trauma": 0.3, "radius_m": 8.0}, "petard_explosion": {"trauma": 0.5, "radius_m": 12.0}, "wall_slam": {"trauma": 0.12, "radius_m": 6.0}},
+	"wall_slam": {"_doc": "Projection contre le décor : arrêt sur image, éclats, poussière, étincelles, flash (m, s) et repère « sonné » au-dessus de l'ennemi.", "speed_full": 10.0, "min_height_m": 0.8, "hitstop_ms": 60, "debris": 16, "debris_color": "#9A968E", "debris_speed": 1.0, "debris_size": 1.5, "debris_life": 0.8, "dust": 6, "dust_color": "#8A847A", "dust_size": 1.4, "dust_life": 0.7, "sparks": 10, "spark_color": "#FFF4DE", "flash_size_m": 1.1, "flash_s": 0.14, "flash_color": "#FFF1D6", "flash_alpha": 0.6, "mark_stars": 3, "mark_color": "#F0E2BE", "mark_size_m": 0.4, "mark_radius_m": 0.42, "mark_tilt_deg": 25.0, "mark_below_bar_m": 0.45, "mark_turn_s": 1.0},
+	"enemy_weight": {"_doc": "Pose des attaques ennemies pesantes : anticipation, frappe, récupération (° et m) ; présentation seule, les durées de l'IA ne changent pas.", "enabled": true, "defaults": {"lean_back_deg": 10, "crouch_m": 0.08, "strike_lean_deg": 14, "recover_lean": 0.7, "recover_hold": 0.35, "recover_rate": 0.75, "smooth": 14, "strike_snap": 40, "hit_hold_s": 0.07, "windup_tremble": 0, "tremble_m": 0.03}, "types": {"faucheur": {"lean_back_deg": 14, "crouch_m": 0.12, "strike_lean_deg": 22}, "tireur": {"lean_back_deg": 6, "crouch_m": 0.05, "strike_lean_deg": -10, "recover_lean": 1.0, "recover_hold": 0.2}, "tank": {"lean_back_deg": 16, "crouch_m": 0.15, "strike_lean_deg": 20, "recover_hold": 0.5, "recover_rate": 0.6, "hit_hold_s": 0.1}, "petard": {"lean_back_deg": 0, "crouch_m": 0.1, "strike_lean_deg": 0, "windup_tremble": 1}}},
+	"hit_common": {"_doc": "Impact commun sur un ennemi touché : recul visuel (m) par palier light / heavy / area, lift, elite_mult, plafond max_m ; pas sur les boss.", "recoil": {"light": 0.08, "heavy": 0.15, "area": 0.06, "lift": 0.6, "elite_mult": 0.5, "max_m": 0.2, "in_s": 0.04, "back_s": 0.16}, "particle_priority": "P3", "squash": {"_doc": "Écrasement du corps touché : ampleur light / heavy (0-1), durées in_s / back_s (s).", "light": 0.06, "heavy": 0.12, "in_s": 0.03, "back_s": 0.12}},
+	"hit_react": {"_doc": "Bascule du corps touché (radians) par palier light / heavy / area ; durées in_s / back_s (s) ; retirer la clé coupe la réaction.", "light": 0.2, "heavy": 0.42, "area": 0.14, "in_s": 0.04, "back_s": 0.28},
 	"impact": {
-		"_doc": "Impact riche d'un coup du héros (graphismes 2026-11-22, P3, src/vfx/hit_impact.gd) : éclat en étoile, entaille en croissant, onde de choc (wave_size 0 = coupée depuis le 2026-11-22 soir : elle lisait comme un cercle), lumière brève. style « riche » ou « classique » (trait seul du 2026-11-15, pour comparer). Tailles en mètres (demi-largeur du panneau) ; light / heavy / area = coup de combo, coup lourd (critique ou heavy_tags), coup de zone (sans entaille). Lumières : toutes en qualité haute, coups lourds seulement en moyenne, aucune en basse ; au plus lights_max en même temps, et au plus layers_max panneaux vivants (au-delà, seul l'éclat est dessiné). L'éclat est plafonné à star_mix de blanc pour ne pas effacer la couleur de lecture de l'ennemi touché.",
-		"aaa": {"_doc": "Impact AAA (2026-11-23, chantier attaques AAA) : éclat en étoile animé (flare = taille, flare_white = part de blanc) et gerbe d'étincelles GPU (sparks = nombre, spark_speed = multiplicateur), braises et fumée (qualité moyenne et haute). Retirer la clé aaa rend l'éclat du 2026-11-22. 2026-12-03 : crit et finisher = gerbes propres des coups directs critiques / finishers (cut = entaille, remplace aaa > cut) ; spread_deg = cône des étincelles (light pour combo et zone, heavy pour coups lourds), life_s = vie des étincelles (s). Ordre de lecture : crit > finisher > heavy > light. 2026-12-04 (audit, point 36) : flare_alpha = opacité de l'éclat (palier, sinon aaa, défaut 1) ; éclat critique plus petit (flare 1,6 → 1,1) et moins opaque (0,55) : il effaçait la cible et le héros. Le critique se lit par ses étincelles, son entaille, son flash de corps et son chiffre.", "flare_white": 0.35, "cut": 0.4, "light": {"flare": 0.9, "sparks": 10, "spark_speed": 1.0, "embers": 0, "smoke": 0}, "heavy": {"flare": 1.5, "sparks": 18, "spark_speed": 1.3, "embers": 6, "smoke": 2}, "crit": {"flare": 1.1, "flare_alpha": 0.55, "cut": 0.75, "sparks": 24, "spark_speed": 1.45, "embers": 4, "smoke": 2}, "finisher": {"flare": 1.8, "cut": 0.55, "sparks": 28, "spark_speed": 1.4, "embers": 4, "smoke": 2}, "spread_deg": {"light": 30, "heavy": 45}, "life_s": 0.28, "area": {"flare": 0.8, "sparks": 6, "spark_speed": 0.9, "embers": 0, "smoke": 0}},
+		"_doc": "Impact riche d'un coup du héros : éclat, entaille, onde, lumière brève ; tailles en m par palier ; lights_max et layers_max plafonnent.",
+		"aaa": {"_doc": "Impact AAA : éclat animé (flare, flare_white, flare_alpha), gerbe GPU (sparks, spark_speed, spread_deg, life_s), braises et fumée ; crit > finisher > heavy > light.", "flare_white": 0.35, "cut": 0.4, "light": {"flare": 0.9, "sparks": 10, "spark_speed": 1.0, "embers": 0, "smoke": 0}, "heavy": {"flare": 1.5, "sparks": 18, "spark_speed": 1.3, "embers": 6, "smoke": 2}, "crit": {"flare": 1.1, "flare_alpha": 0.55, "cut": 0.75, "sparks": 24, "spark_speed": 1.45, "embers": 4, "smoke": 2}, "finisher": {"flare": 1.8, "cut": 0.55, "sparks": 28, "spark_speed": 1.4, "embers": 4, "smoke": 2}, "spread_deg": {"light": 30, "heavy": 45}, "life_s": 0.28, "area": {"flare": 0.8, "sparks": 6, "spark_speed": 0.9, "embers": 0, "smoke": 0}},
 		"style": "riche",
-		"photosensitive": {"_doc": "Mode photosensible (option « Atténuer les flashs », lu sur FlashGate) : éclat × flare_mult, lumière de l'impact coupée si lights est faux.", "lights": false, "flare_mult": 0.5},
+		"photosensitive": {"_doc": "Mode photosensible : éclat × flare_mult, lumière d'impact coupée si lights est faux.", "lights": false, "flare_mult": 0.5},
 		"energy": 1.0,
 		"star_mix": 0.35,
 		"star_size": 0.34,
@@ -321,9 +321,9 @@
 		"wave_size": 0.0,
 		"wave_life_mult": 1.9,
 		"lights_max": 8,
-		"_light_boost": "Lumières des attaques (rendu AAA, 2026-12-08, src/vfx/hit_impact.gd > _flash_light) : toute lumière brève des coups, compétences et impacts (héros et boss) passe par ici. energy_mult / range_mult / life_mult multiplient l'énergie, la portée (m) et la durée (s) demandées par chaque effet (avant : trop faibles et trop brèves pour éclairer le sol PBR et les murs) ; rise_s = montée de l'éclair ; white_mix = part de blanc dans la couleur ; attenuation = chute avec la distance (Godot, 1 = linéaire, plus bas = plus étalé) ; specular = force des reflets de la lumière (flaques, métal). Plafond : lights_max lumières d'attaque vivantes (8 ; 4 avant), sans ombre.",
+		"_light_boost": "Lumières brèves des coups : multiplicateurs d'énergie, de portée (m) et de durée (s), montée rise_s, plafond lights_max.",
 		"light_boost": { "energy_mult": 2.4, "range_mult": 1.4, "life_mult": 1.6, "rise_s": 0.03, "white_mix": 0.2, "attenuation": 1.2, "specular": 1.0 },
-		"_ground_light": "Lumière d'un impact au sol (src/core/fx.gd > ring → HitImpact.ground_light : pilons et ondes des boss, Tank, Pétard, plongeon du héros), seulement à la résolution du coup, jamais pendant le télégraphe (la marque au sol reste la seule lumière de danger). Énergie = energy + energy_per_m × rayon, au plus max_energy ; portée = rayon × range_mult, au moins range_min m ; hauteur height m ; life_s s ; min_quality = qualité des effets minimale (1 moyen). Coupée en mode photosensible (photosensitive > lights). Couleur = celle de l'anneau d'impact.",
+		"_ground_light": "Lumière d'un impact au sol, à la résolution du coup : énergie, portée (m), hauteur (m), vie (s), qualité minimale ; coupée en mode photosensible.",
 		"ground_light": { "energy": 2.5, "energy_per_m": 0.6, "max_energy": 7.0, "range_mult": 1.8, "range_min": 4.0, "height": 1.2, "life_s": 0.32, "min_quality": 1 },
 		"layers_max": 48,
 		"light_range": 3.0,
@@ -334,7 +334,7 @@
 		"area": { "size": 0.8, "life_s": 0.12, "light_energy": 0.6 },
 		"hero_colors": { "fantassin": "#40F2D9", "breche": "#B363FF", "severe": "#FF5C26", "demain_9": "#DBE6F7" }
 	},
-	"_hero_light": "Lumière des attaques des héros (fil « Corriger la lumière des attaques », 2026-12-08). Règle de Juan David : la lumière vient de ce qui se passe à l'écran (impact, zone, trajectoire), jamais du héros ni de son arme. weapon_emission_mix : part de la montée d'émission de l'arme gardée à chaque coup (0 = l'arme reste à son éclat de repos, 1 = ancienne flambée de 3,7 à 5,8) ; weapon_aura_mix : idem pour l'aura de l'arme (WeaponAura) ; swing_aura_peak / swing_aura_peak_finisher : aura du rempart de Brèche et des éclats de Sévère à chaque coup (ancien 1,9 / 2,6). body_flash_on_ultimate et body_flash_on_catch : le corps du héros s'allume au lancement de l'ultime et au rattrapage de la lame (false = l'effet seul éclaire). bolt_light : petite lumière portée par chaque éclat de feu de Sévère en vol (énergie, portée m, max allumées à la fois ; energy 0 = aucune) ; elle remplace l'éclair qui partait de sa main.",
+	"_hero_light": "Lumière des attaques des héros : elle vient de l'écran, pas du héros ; mix d'émission de l'arme (0-1), pics d'aura, flash du corps, bolt_light de Sévère.",
 	"hero_light": {
 		"weapon_emission_mix": 0.15,
 		"weapon_aura_mix": 0.25,
@@ -344,32 +344,46 @@
 		"body_flash_on_catch": false,
 		"bolt_light": {"energy": 1.1, "range": 2.6, "max": 4}
 	},
-	"hero_readability": {
-		"_doc": "Voir son héros dans la mêlée (chantier lisibilité du 2026-11-23, src/vfx/hero_readability.gd). Présentation locale seulement (ADR-0005). enabled false = ancien comportement (pas de contour en solo, pas de silhouette, caméra fixe, barres et chiffres non déplacés).",
+	"hero_accent": {
+		"_doc": "Liseré d'accent des héros : contre-jour à la couleur d'accent, décalages back_m / up_m / side_m (m), calque layer, éclaire le héros seul ; enabled false = coupé.",
 		"enabled": true,
-		"_xray": "Silhouette du héros vue à travers ce qui le cache (assets/shaders/hero_xray.gdshader), à la couleur de son joueur : fill_alpha = opacité du remplissage, rim_alpha = opacité ajoutée sur les bords, rim_power = finesse du liseré (plus haut = plus fin), min_fx_quality = qualité des effets minimale (Options > Vidéo : 0 bas, 1 moyen, 2 haut) pour l'afficher, car elle redessine le modèle du héros.",
+		"layer": 12,
+		"energy": 5.0,
+		"range": 5.0,
+		"attenuation": 1.0,
+		"back_m": 2.5,
+		"up_m": 1.8,
+		"side_m": 0.0,
+		"specular": 0.4
+	},
+	"hero_readability": {
+		"_doc": "Lisibilité du héros dans la mêlée (présentation locale) ; enabled false = ancien comportement.",
+		"enabled": true,
+		"_xray": "Silhouette du héros à travers ce qui le cache : fill_alpha, rim_alpha, rim_power, min_fx_quality (0 bas à 2 haut).",
 		"xray": { "fill_alpha": 0.04, "rim_alpha": 0.45, "rim_power": 3.0, "min_fx_quality": 1 },
-		"_outline_alpha": "Opacité du contour du héros (couleur de son joueur) : un trait plein et constant fait « autocollant » sur le rendu peint (relecture DA du 2026-11-23).",
+		"_outline_alpha": "Opacité (0-1) du contour du héros, à la couleur de son joueur.",
 		"outline_alpha": 0.35,
-		"_camera_crowd": "Recul de caméra en mêlée : chaque ennemi à moins de radius m compte 1 au contact, 0 au bord ; la somme passe de start à full pour aller de 0 à 100 % du recul. extra_distance (m) s'ajoute au bras (hero_controller.json > camera.distance), extra_pitch_deg monte la caméra, shoulder_center ramène le héros vers le centre de l'écran (0 = reste à l'épaule, 1 = centré ; hero_controller.json > camera.shoulder_offset). rise_k / fall_k : vitesses d'aller et de retour (1/s ; retour lent pour ne pas pomper).",
-		"camera_crowd": { "radius": 4.5, "start": 1.5, "full": 4.5, "extra_distance": 1.5, "extra_pitch_deg": 14.0, "shoulder_center": 0.8, "rise_k": 2.5, "fall_k": 0.8 },
-		"_hero": "Taille du héros à l'écran pour les barres et les chiffres qui l'évitent : hauteur et largeur en mètres.",
+		"_camera_crowd": "Recul de caméra en mêlée : radius (m), start / full (somme d'ennemis), extra_distance (m), extra_pitch_deg (°), rise_k / fall_k (1/s), hold_s (s).",
+		"camera_crowd": { "radius": 4.5, "start": 1.0, "full": 4.5, "extra_distance": 1.5, "extra_pitch_deg": 14.0, "shoulder_center": 1.0, "rise_k": 6.0, "fall_k": 0.8, "hold_s": 0.5 },
+		"_rescan_move_m": "Distance (m) parcourue par le héros qui relance tout de suite la lecture des ennemis proches ; 0 = pas de relance.",
+		"rescan_move_m": 0.75,
+		"_hero": "Taille du héros à l'écran pour les barres et chiffres qui l'évitent : hauteur et largeur en m.",
 		"hero": { "height_m": 1.9, "width_m": 0.9 },
-		"_bars": "Barres de vie d'ennemis posées sur le héros à l'écran (marge hero_margin_px px) : opacité ramenée à faded_alpha, à fade_per_s d'opacité par seconde.",
+		"_bars": "Barres de vie sur le héros à l'écran (marge hero_margin_px en px) : opacité faded_alpha, fondu fade_per_s (1/s).",
 		"bars": { "hero_margin_px": 24.0, "faded_alpha": 0.1, "fade_per_s": 8.0 },
-		"_bar_size": "Largeur à l'écran des barres de vie d'ennemis (src/ui/health_bar_3d.gd, fin du chantier 1 du 2026-11-23) : la perspective est gardée entre min_px et max_px, en pixels pour un écran de ref_height px de haut (proportionnels à la hauteur réelle). Un ennemi au premier plan ne couvre plus la mêlée (jusqu'à ~280 px avant), un ennemi lointain garde une barre lisible. elite_mult agrandit ces deux bornes pour les Élites.",
-		"_marks_max_height_px": "Audit AAA 2026-12-09 (constats 3 et 11) : hauteur maximale à l'écran des losanges de marques (src/gameplay/player/rust_marks.gd), en px pour 1080 px de haut ; un ennemi au premier plan ne couvre plus le héros de losanges géants. 0 = sans plafond.",
+		"_bar_size": "Largeur à l'écran des barres de vie (min_px à max_px pour ref_height px de haut) ; elite_mult agrandit pour les Élites.",
+		"_marks_max_height_px": "Hauteur maximale à l'écran des losanges de marques (px pour 1080 px de haut) ; 0 = sans plafond.",
 		"marks_max_height_px": 26.0,
 		"bar_size": { "min_px": 58.0, "max_px": 104.0, "ref_height": 1080.0, "elite_mult": 1.3 },
-		"_numbers": "Chiffres de dégâts placés à l'écran sans se recouvrir ni couvrir le héros (src/core/feedback/number_layout.gd) : layout false = ancien décalage fixe ; gap_px = marge entre deux chiffres, hero_margin_px = marge autour du héros, max_up_px = écart maximal (px) au-dessus de la cible (au-delà, le chiffre ne dit plus à qui il appartient), rise_m = montée d'un chiffre (m) quand le placement est actif (remplace numbers.rise_m : une montée courte laisse plus de places libres près de la cible). over_hero_transparency = transparence (0 opaque, 1 invisible) d'un chiffre tant qu'il recouvre le héros local à l'écran, over_hero_fade_per_s = vitesse du fondu (2026-12-02, feuille de route M1 : le héros jamais couvert à plus de 50 % par ses effets ; un chiffre critique couvrait 62 % de Sévère).",
+		"_numbers": "Placement des chiffres de dégâts : gap_px, hero_margin_px, max_up_px (px), rise_m (m), transparence au-dessus du héros ; layout false = ancien décalage.",
 		"numbers": { "layout": true, "gap_px": 4.0, "hero_margin_px": 6.0, "max_up_px": 70.0,
-			"_max_side_px": "Audit point 35 (2026-12-04) : écart horizontal maximal (px) d'un chiffre à sa cible ; faute de place libre dans ces bornes, il recouvre un voisin plutôt que de se décrocher (vu jusqu'à ~700 px).",
+			"_max_side_px": "Écart horizontal maximal (px) d'un chiffre à sa cible.",
 			"max_side_px": 90.0, "rise_m": 0.45, "over_hero_transparency": 0.8, "over_hero_fade_per_s": 10.0 },
-		"_occlusion": "Occlusion caméra en mêlée (audit visuel du 2026-12-03, axe 5 ; src/vfx/hero_occlusion.gd). enemies : un ennemi plus proche de la caméra que le héros (de plus de enemy_depth_margin_m m) et qui le recouvre à l'écran devient translucide, jusqu'à enemy_max_transparency (0 opaque, 1 invisible) quand il en couvre 1/coverage_gain ou plus ; un ennemi devant le héros à moins de enemy_near_camera_m[1] m de l'objectif s'efface aussi (entièrement à [0] m), car au premier plan il bouche l'écran ; include_bosses false = boss toujours opaques. decor : le décor (pierre, murs, grilles, panneaux) entre la caméra et le héros est percé d'un trou tramé (assets/shaders/occlusion_cutout.gdshaderinc ; sols et dessus jamais percés) : rayon = demi-hauteur du héros à l'écran × decor_radius_scale, borné à [decor_radius_min, decor_radius_max] (part de la hauteur d'écran), decor_aspect allonge le trou en hauteur, decor_depth_margin_m épargne ce qui touche le héros, decor_feather = part du rayon en fondu. near_camera_m : décor effacé à moins de [0] m de l'objectif, entier à [1] m. fade_in_k / fade_out_k : vitesses d'apparition et de retour (1/s). enemy_fade_mode (rendu AAA du 2026-12-07) : « prepass » = fondu d'un bloc, profondeur écrite d'abord, seule la surface avant se mélange (pas de corps de verre ni de faces arrière) ; « dither » = trame fixe dans la passe opaque ; « alpha » = ancienne translucidité de toutes les faces. enabled false = ancien comportement.",
-		"occlusion": { "enabled": true, "enemies": true, "enemy_depth_margin_m": 0.4, "enemy_max_transparency": 0.65, "enemy_fade_mode": "prepass", "coverage_gain": 2.5, "enemy_near_camera_m": [2.2, 3.6], "include_bosses": false, "decor": true, "decor_radius_scale": 1.35, "decor_radius_min": 0.08, "decor_radius_max": 0.3, "decor_aspect": 1.3, "decor_depth_margin_m": 0.7, "decor_feather": 0.35, "near_camera_m": [0.35, 0.9], "fade_in_k": 12.0, "fade_out_k": 6.0 }
+		"_occlusion": "Occlusion caméra en mêlée : enemies (ennemis devant le héros translucides), decor (trou tramé dans le décor), vitesses fade_*_k (1/s), enemy_fade_mode ; enabled false = ancien.",
+		"occlusion": { "enabled": true, "enemies": true, "enemy_depth_margin_m": 0.4, "enemy_center_behind_m": 0.5, "windup_max_transparency": 0.45, "enemy_max_transparency": 0.65, "enemy_fade_mode": "prepass", "coverage_gain": 2.5, "enemy_near_camera_m": [2.2, 3.6], "include_bosses": false, "decor": true, "decor_radius_scale": 1.35, "decor_radius_min": 0.08, "decor_radius_max": 0.3, "decor_aspect": 1.3, "decor_depth_margin_m": 0.7, "decor_feather": 0.35, "near_camera_m": [0.35, 0.9], "fade_in_k": 18.0, "fade_out_k": 6.0 }
 	},
 	"boss_show": {
-		"_doc": "Mise en scène locale des boss (ADR-0005, 2026-12-03 ; 2026-12-04 : plus aucune phrase sous le nom, carte et effets « intro » à l'impact de l'arrivée, voir boss_arrival) : carte-titre à l'entrée et à chaque phase, bandes cinéma, flash d'écran, secousse et gel d'image court (hitstop, jamais Engine.time_scale). Les alphas de flash passent par Feedback.flash_strength (photosensibilité).",
+		"_doc": "Mise en scène locale des boss : carte-titre, bandes cinéma, flash, secousse, gel court ; alphas de flash via la photosensibilité.",
 		"card_seconds": 3.0,
 		"phase_card_seconds": 2.2,
 		"letterbox_px": 64.0,
@@ -380,8 +394,15 @@
 		"phase": {"shake": 0.9, "flash_alpha": 0.55, "hitstop_ms": 180},
 		"death": {"shake": 1.0, "flash_alpha": 0.7, "hitstop_ms": 260}
 	},
+	"crowd_variety": {
+		"_doc": "Variété des corps : phase et vitesse des boucles (loops), dépouille (death), inclinaison du héros (hero_lean) ; présentation seule, enabled false = ancien.",
+		"enabled": true,
+		"loops": {"phase_offset": true, "rate_jitter": 0.09},
+		"death": {"yaw_jitter_deg": 28.0, "slide_m": 0.3, "slide_heavy_m": 0.8, "slide_s": 0.22, "tip_min_deg": 3.0, "tip_max_deg": 14.0, "heavy_tip_mult": 1.5},
+		"hero_lean": {"enabled": true, "accel_k": 0.007, "accel_smooth": 12.0, "run_pitch_deg": 6.5, "run_speed": 6.0, "max_pitch_deg": 11.0, "max_roll_deg": 9.0, "roll_mult": 1.0, "spring": 9.0, "attack_mult": 0.4}
+	},
 	"boss_arrival": {
-		"_doc": "Arrivée des boss (src/vfx/boss_arrival.gd, demande du 2026-12-04 « pas juste un spawn random ») : présentation seule (ADR-0005), le boss reste invulnérable pendant bosses.json > intro_time. Temps en part de intro_time : rise_start = début de la sortie de terre, reveal_share = impact (carte-titre, flash, barre qui se remplit). depth_per_scale × échelle du modèle = profondeur d'enfouissement (m). Grondement : un à-coup toutes les pulse_s s, secousse de rumble_min à rumble_max, poussière et éclats sur un cercle de ring_m m, braises à la couleur du boss. Impact : onde d'air de shock_radius_m m, gerbes reveal_*, éclair light_flash qui retombe en light_fade_s s, bond de hop_m m en hop_s s. enabled false = ancien comportement (boss posé directement).",
+		"_doc": "Arrivée des boss : temps en part de intro_time (rise_start, reveal_share), enfouissement (m), grondement, onde et éclair d'impact ; enabled false = boss posé.",
 		"enabled": true,
 		"rise_start": 0.18,
 		"reveal_share": 0.55,
@@ -406,5 +427,6 @@
 		"hop_s": 0.35,
 		"debris_color": "#8E887E",
 		"dust_color": "#7C766C"
-	}
+	},
+	"flipbooks": {"_doc": "Planches animées : sheets (planches), effects (couches : tailles en m, durées en s), pool_max, near_fade_m, hero_cover, orb ; element_effects (coup du héros par type), zone_effects (zones au sol par rôle de couleur), loops (vortex du portail) ; enabled false = ancien rendu.", "enabled": true, "pool_max": 8, "near_fade_m": [0.6, 1.6], "photosensitive_energy": 0.5, "replace_flare": true, "explosion_ref_radius": 3.0, "explosion_color": "#FF8A1F", "element_effects": {"foudre": "elem_foudre", "feu": "elem_feu", "faille": "elem_faille"}, "zone_effects": {"lightning": "zone_foudre", "fire": "zone_feu"}, "zone_ref_radius": 1.5, "zone_refresh_s": 0.6, "loops": {"rift_portal": {"sheet": "rift_swirl", "count": 2, "life_s": 1.6, "size": [2.6, 2.8], "up": 2.2, "energy": 1.6, "alpha": 0.9, "speed": [0.0, 0.0], "radius": 0.0, "grow": [0.85, 1.1], "erode": [0.0, 0.0]}}, "hero_cover": {"max_top_m": 0.9, "hero_height_m": 1.8, "fade": 1.0, "radius_m": 1.0, "chest_m": 0.9}, "orb": {"sheet": "energy_orb", "trail_sheet": "energy_wisp", "ref_radius": 0.28, "max_alive": 24, "core": {"count": 1, "life_s": 0.9, "size": [1.05, 1.05], "energy": 1.6, "rot": false, "erode": [0.0, 0.0], "speed": [0.0, 0.0], "radius": 0.0}, "trail": {"count": 8, "life_s": 0.32, "size": [0.45, 0.6], "energy": 1.4, "speed": [0.0, 0.3], "spread": 180, "grow": [1.0, 0.4], "radius": 0.08}}, "sheets": {"smoke_puff": {"file": "res://assets/vfx/flipbooks/smoke_puff.png", "blend": "mix", "billboard": 0, "loops": 1, "amount": 6, "cold": 0.45, "core_white": 0.0}, "smoke_trail": {"file": "res://assets/vfx/flipbooks/smoke_trail.png", "blend": "mix", "billboard": 0, "loops": 1, "amount": 6, "cold": 0.45, "core_white": 0.0}, "fire_burst": {"file": "res://assets/vfx/flipbooks/fire_burst.png", "blend": "add", "billboard": 0, "loops": 1, "amount": 4}, "flame_lick": {"file": "res://assets/vfx/flipbooks/flame_lick.png", "blend": "add", "billboard": 0, "loops": 2, "amount": 4}, "dust_burst": {"file": "res://assets/vfx/flipbooks/dust_burst.png", "blend": "mix", "billboard": 0, "loops": 1, "amount": 2, "cold": 0.5, "core_white": 0.0}, "dust_kick": {"file": "res://assets/vfx/flipbooks/dust_kick.png", "blend": "mix", "billboard": 0, "loops": 1, "amount": 3, "cold": 0.5, "core_white": 0.0}, "lightning_bolt": {"file": "res://assets/vfx/flipbooks/lightning_bolt.png", "blend": "add", "billboard": 0, "loops": 1, "amount": 3}, "lightning_ring": {"file": "res://assets/vfx/flipbooks/lightning_ring.png", "blend": "add", "billboard": 0, "loops": 1, "amount": 2}, "spark_burst": {"file": "res://assets/vfx/flipbooks/spark_burst.png", "blend": "add", "billboard": 0, "loops": 1, "amount": 2}, "impact_star": {"file": "res://assets/vfx/flipbooks/impact_star.png", "blend": "add", "billboard": 0, "loops": 1, "amount": 2}, "impact_slash": {"file": "res://assets/vfx/flipbooks/impact_slash.png", "blend": "add", "billboard": 0, "loops": 1, "amount": 1}, "shockwave": {"file": "res://assets/vfx/flipbooks/shockwave.png", "blend": "add", "billboard": 2, "loops": 1, "amount": 1}, "energy_orb": {"file": "res://assets/vfx/flipbooks/energy_orb.png", "blend": "add", "billboard": 0, "loops": 1, "amount": 1}, "energy_wisp": {"file": "res://assets/vfx/flipbooks/energy_wisp.png", "blend": "add", "billboard": 0, "loops": 1, "amount": 10}, "rift_swirl": {"file": "res://assets/vfx/flipbooks/rift_swirl.png", "blend": "add", "billboard": 0, "loops": 2, "amount": 2}, "death_burst": {"file": "res://assets/vfx/flipbooks/death_burst.png", "blend": "add", "billboard": 0, "loops": 1, "amount": 1}, "ember_cluster": {"file": "res://assets/vfx/flipbooks/ember_cluster.png", "blend": "add", "billboard": 0, "loops": 1, "amount": 2}}, "effects": {"hit_light": [{"sheet": "impact_star", "count": 1, "life_s": 0.16, "size": [1.3, 1.4], "energy": 2.2, "flash": true, "erode": [0.0, 0.4]}, {"sheet": "spark_burst", "count": 1, "life_s": 0.2, "size": [1.5, 1.6], "energy": 2.0, "flash": true, "erode": [0.0, 0.3]}], "hit_heavy": [{"sheet": "impact_star", "count": 1, "life_s": 0.2, "size": [1.7, 1.8], "energy": 2.4, "flash": true, "erode": [0.0, 0.4]}, {"sheet": "spark_burst", "count": 1, "life_s": 0.24, "size": [2.0, 2.1], "energy": 2.2, "flash": true, "erode": [0.0, 0.3]}, {"sheet": "smoke_puff", "count": 2, "life_s": 0.6, "size": [0.9, 1.2], "speed": [0.4, 1.0], "spread": 60, "gravity": 0.4, "dir": "hit", "color": "#A39D95", "alpha": 0.7, "grow": [0.7, 1.3], "min_quality": 1}], "hit_area": [{"sheet": "spark_burst", "count": 1, "life_s": 0.2, "size": [1.2, 1.3], "energy": 1.8, "flash": true, "erode": [0.0, 0.3]}], "hit_crit": [{"sheet": "impact_star", "count": 1, "life_s": 0.22, "size": [1.05, 1.15], "energy": 2.0, "alpha": 0.55, "flash": true, "erode": [0.0, 0.4]}, {"sheet": "impact_slash", "count": 1, "life_s": 0.24, "size": [2.0, 2.1], "energy": 2.4, "flash": true, "rot": true, "erode": [0.0, 0.5]}, {"sheet": "spark_burst", "count": 1, "life_s": 0.26, "size": [2.0, 2.1], "energy": 2.2, "flash": true, "erode": [0.0, 0.3]}, {"sheet": "smoke_puff", "count": 2, "life_s": 0.6, "size": [0.9, 1.2], "speed": [0.4, 1.0], "spread": 60, "gravity": 0.4, "dir": "hit", "color": "#A39D95", "alpha": 0.7, "grow": [0.7, 1.3], "min_quality": 1}], "hit_finisher": [{"sheet": "impact_slash", "count": 1, "life_s": 0.28, "size": [2.6, 2.7], "energy": 2.6, "flash": true, "rot": true, "erode": [0.0, 0.5]}, {"sheet": "spark_burst", "count": 1, "life_s": 0.3, "size": [2.4, 2.5], "energy": 2.4, "flash": true, "erode": [0.0, 0.3]}, {"sheet": "shockwave", "count": 1, "life_s": 0.36, "size": [2.8, 3.0], "up": -0.8, "energy": 1.6, "alpha": 0.8, "flash": true, "erode": [0.0, 0.4]}, {"sheet": "smoke_puff", "count": 3, "life_s": 0.75, "size": [1.3, 1.7], "speed": [0.6, 1.6], "spread": 70, "gravity": 0.5, "dir": "hit", "color": "#A39D95", "alpha": 0.75, "grow": [0.6, 1.4], "min_quality": 1}, {"sheet": "ember_cluster", "count": 1, "life_s": 0.7, "size": [1.2, 1.3], "energy": 2.0, "min_quality": 1, "rot": false}], "death": [{"sheet": "death_burst", "count": 1, "life_s": 0.5, "size": [2.0, 2.1], "energy": 2.0, "white": 0.2, "flash": true, "erode": [0.0, 0.5]}, {"sheet": "smoke_puff", "count": 3, "life_s": 0.85, "size": [1.4, 1.9], "speed": [0.5, 1.4], "spread": 80, "gravity": 0.6, "color": "#7D776F", "alpha": 0.8, "grow": [0.6, 1.5]}, {"sheet": "dust_burst", "count": 1, "life_s": 0.7, "size": [2.8, 3.0], "up": -0.75, "color": "#8E887E", "alpha": 0.75, "rot": false, "min_quality": 1}, {"sheet": "ember_cluster", "count": 1, "life_s": 0.8, "size": [1.2, 1.3], "energy": 1.8, "min_quality": 1, "rot": false}], "dash": [{"sheet": "dust_burst", "count": 1, "life_s": 0.5, "size": [1.5, 1.6], "up": 0.0, "back": 0.6, "color": "#8E887E", "alpha": 0.6, "rot": false}, {"sheet": "dust_kick", "count": 2, "life_s": 0.45, "size": [0.8, 0.9], "up": 0.4, "back": 0.5, "speed": [0.2, 0.6], "spread": 30, "dir": "back", "color": "#8E887E", "alpha": 0.7, "rot": false}, {"sheet": "smoke_trail", "count": 3, "life_s": 0.5, "size": [0.5, 0.7], "up": 0.3, "back": 1.0, "speed": [0.3, 0.9], "spread": 40, "dir": "back", "color": "#8C8781", "alpha": 0.55, "grow": [0.7, 1.2]}, {"sheet": "energy_wisp", "count": 2, "life_s": 0.35, "size": [0.45, 0.55], "up": 0.35, "back": 0.7, "speed": [0.5, 1.2], "spread": 50, "dir": "back", "energy": 1.8, "min_quality": 1}], "explosion": [{"sheet": "fire_burst", "count": 3, "life_s": 0.6, "size": [2.4, 3.0], "up": 0.6, "speed": [0.5, 1.8], "spread": 90, "gravity": 1.0, "energy": 1.8, "radius": 0.5, "flash": true, "grow": [0.7, 1.2], "core_white": 0.45}, {"sheet": "smoke_puff", "count": 4, "life_s": 1.3, "size": [2.6, 3.4], "up": 1.0, "speed": [0.6, 1.6], "spread": 80, "gravity": 0.8, "color": "#5A544F", "alpha": 0.85, "radius": 0.6, "grow": [0.6, 1.4]}, {"sheet": "shockwave", "count": 1, "life_s": 0.4, "size": [6.0, 6.2], "up": 0.05, "energy": 1.6, "flash": true, "erode": [0.0, 0.4]}, {"sheet": "spark_burst", "count": 1, "life_s": 0.35, "size": [3.0, 3.2], "up": 0.7, "energy": 2.2, "flash": true}, {"sheet": "dust_burst", "count": 1, "life_s": 0.9, "size": [4.2, 4.6], "up": 0.4, "color": "#8E887E", "alpha": 0.7, "rot": false, "min_quality": 1}, {"sheet": "ember_cluster", "count": 2, "life_s": 1.0, "size": [2.0, 2.4], "up": 1.0, "energy": 2.0, "rot": false, "min_quality": 1}], "elem_foudre": [{"sheet": "lightning_bolt", "count": 1, "life_s": 0.22, "size": [1.5, 1.7], "energy": 2.4, "core_white": 0.7, "flash": true, "erode": [0.0, 0.4]}, {"sheet": "lightning_ring", "count": 1, "life_s": 0.28, "size": [1.7, 1.9], "energy": 1.8, "flash": true, "erode": [0.0, 0.5], "min_quality": 1}], "elem_feu": [{"sheet": "flame_lick", "count": 2, "life_s": 0.45, "size": [0.8, 1.0], "up": -0.1, "speed": [0.4, 1.0], "spread": 25, "gravity": 1.2, "radius": 0.25, "energy": 1.8, "core_white": 0.3, "cold": 0.6, "rot": false, "grow": [0.8, 1.1], "erode": [0.0, 0.6]}], "elem_faille": [{"sheet": "rift_swirl", "count": 1, "life_s": 0.5, "size": [1.4, 1.6], "energy": 1.8, "grow": [0.6, 1.15], "erode": [0.0, 0.6]}], "zone_foudre": [{"sheet": "lightning_ring", "count": 1, "life_s": 0.4, "size": [1.5, 1.6], "up": 0.3, "energy": 2.0, "flash": true, "erode": [0.0, 0.4]}, {"sheet": "lightning_bolt", "count": 3, "life_s": 0.3, "size": [0.8, 1.0], "up": 0.45, "ring": [0.3, 0.9], "energy": 1.8, "core_white": 0.3, "flash": true, "erode": [0.0, 0.4]}], "zone_feu": [{"sheet": "flame_lick", "count": 3, "life_s": 0.75, "size": [1.0, 1.3], "up": 0.45, "ring": [0.3, 1.0], "speed": [0.1, 0.4], "spread": 15, "gravity": 0.6, "energy": 1.8, "core_white": 0.25, "cold": 0.6, "rot": false, "grow": [0.7, 1.0], "erode": [0.0, 0.7]}]}, "hero_effects": ["hit_light", "hit_heavy", "hit_area", "hit_crit", "hit_finisher", "death", "dash", "elem_foudre", "elem_feu", "elem_faille"]}
 }
