@@ -6,6 +6,7 @@ const RARITY_ORDER := ["unique", "legendaire", "epique", "super_rare", "rare", "
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const SeedCode := preload("res://src/core/seed_code.gd")
 const HeroKit := preload("res://src/gameplay/player/hero_kit.gd")
+const Loc := preload("res://src/core/loc.gd")
 
 ## key, libellé, format : "mult" (×1,23), "pct" (12 %), "int", "num", "armor" (points + % de réduction)
 const STAT_ROWS: Array[Dictionary] = [
@@ -184,7 +185,7 @@ static func rarity_sections(grouped: Array) -> Array:
 
 ## Ligne « Graine : BS-… » du tableau de bord (GDD HUD R4) : le code partageable de la partie en cours.
 static func seed_line(master_seed: int) -> String:
-	return "Graine : %s" % SeedCode.encode(master_seed)
+	return _t("Graine : %s") % SeedCode.encode(master_seed)
 
 
 ## Ligne d'un mutateur (bandeau, fiche Tab) : `fmt` attend le nom puis la description (« Mutateur : %s — %s »).
@@ -194,13 +195,13 @@ static func mutator_line(fmt: String, line: Dictionary) -> String:
 
 static func format_value(fmt: String, value: float) -> String:
 	match fmt:
-		"mult": return "×" + ("%.2f" % value).replace(".", ",")
-		"pct": return String.num(value * 100.0, 2).replace(".", ",") + " %"
+		"mult": return "×" + Loc.decimal("%.2f" % value)
+		"pct": return Loc.decimal(String.num(value * 100.0, 2)) + Loc.percent_sign()
 		"int": return "%d" % roundi(value)
-		"s", "m", "m/s", "PV", "pts": return ("%.2f" % value).replace(".", ",") + " " + fmt
+		"s", "m", "m/s", "PV", "pts": return Loc.decimal("%.2f" % value) + " " + fmt
 		"armor":
 			var red := minf(value / (value + 100.0), 0.6) if value > 0.0 else 0.0
-			return "%d  (−%.0f %% dégâts physiques)" % [roundi(value), red * 100.0]
+			return _t("%d  (−%.0f %% dégâts physiques)") % [roundi(value), red * 100.0]
 	return "%.1f" % value
 
 
@@ -212,13 +213,13 @@ static func source_label(source: String, item_names: Dictionary = {}) -> String:
 	if source.begins_with("mutator:"):
 		return str(item_names.get(source, source.substr(8)))
 	if source.begins_with("level:"):
-		return "Niveau %s" % source.substr(6)
+		return _t("Niveau %s") % source.substr(6)
 	match source:
 		"kit:blindage_reactif": return _t("sheet.source_guard_armor")
-		"forge:arme": return "Forge"
-		"streak": return "Série d'éliminations"
-		"wave", "growth": return "Croissance"
-		"hero", "base": return "Héros"
+		"forge:arme": return _t("Forge")
+		"streak": return _t("Série d'éliminations")
+		"wave", "growth": return _t("Croissance")
+		"hero", "base": return _t("Héros")
 	return source
 
 
@@ -251,9 +252,9 @@ static func format_modifier(layer: String, value: float, fmt: String) -> String:
 	if layer == "mult":
 		return format_value("mult", value)
 	if layer == "add":
-		return "%s%.0f %% de base" % [sign, v * 100.0]
+		return _t("%s%.0f %% de base") % [sign, v * 100.0]
 	match fmt:
-		"pct", "mult": return "%s%.0f %%" % [sign, v * 100.0]
+		"pct", "mult": return "%s%.0f" % [sign, v * 100.0] + Loc.percent_sign()
 		"int": return "%s%d" % [sign, roundi(v)]
 		"m": return sign + format_value("m", v)
 	return "%s%.1f" % [sign, v]
@@ -314,7 +315,7 @@ static func danger_alpha(distance: float, near: float, far: float) -> float:
 static func streak_text(streak: int, bonus: float) -> String:
 	if streak <= 0:
 		return ""
-	return "Série ×%d   +%.0f %% dégâts" % [streak, bonus * 100.0]
+	return _t("Série ×%d   +%.0f %% dégâts") % [streak, bonus * 100.0]
 
 
 # --- Aperçu d'un objet (écran d'amélioration) ---------------------------------------
