@@ -1,0 +1,4083 @@
+# Best Slayer — interface texts, English. Same keys as fr.po (French is the reference language, ADR-0014 §3).
+# Positional parameters %s / %d are kept in the same order as the French source.
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8-bit\n"
+
+msgid "pause.title"
+msgstr "PAUSE"
+
+msgid "pause.combos"
+msgstr "Combos"
+
+msgid "pause.combos_back"
+msgstr "Back"
+
+msgid "pause.combos_none"
+msgstr "No combos listed for this hero."
+
+msgid "pause.resume"
+msgstr "Resume"
+
+msgid "pause.options"
+msgstr "Options"
+
+msgid "pause.abandon"
+msgstr "Abandon run"
+
+msgid "pause.back_to_hub"
+msgstr "Back to hub (abandons)"
+
+msgid "pause.quit"
+msgstr "Quit game"
+
+msgid "pause.abandon_title"
+msgstr "ABANDON?"
+
+msgid "pause.abandon_warning"
+msgstr "The run will count as a defeat."
+
+msgid "pause.abandon_yes"
+msgstr "Yes, abandon"
+
+msgid "pause.abandon_no"
+msgstr "No, keep playing"
+
+msgid "pause.hub_confirm"
+msgstr "Return to the hub? The run will count as a defeat."
+
+msgid "pause.hub_yes"
+msgstr "Yes, back to hub"
+
+msgid "pause.coop_running"
+msgstr "The run goes on: your hero stays vulnerable"
+
+msgid "pause.suspend_coop"
+msgstr "Suspend (solo only)"
+
+msgid "forge.unavailable"
+msgstr "The blacksmith is available between waves"
+
+msgid "pause.abandon_warning_coop"
+msgstr "You are leaving the run; your allies carry on without you."
+
+msgid "pause.abandon_warning_host"
+msgstr "You are the host: the run ends for every player."
+
+msgid "pause.quit_warning"
+msgstr "Quit the game? The current run will be lost."
+
+msgid "pause.quit_warning_coop"
+msgstr "Quit the game? You are leaving the run; your allies carry on without you."
+
+msgid "pause.quit_warning_host"
+msgstr "Quit the game? The run ends for every player."
+
+msgid "pause.quit_yes"
+msgstr "Yes, quit the game"
+
+msgid "pause.suspend"
+msgstr "Suspend and quit"
+
+msgid "pause.suspend_later"
+msgstr "Suspend — Available at the end of the wave"
+
+msgid "confirm.ok"
+msgstr "Confirm"
+
+msgid "confirm.cancel"
+msgstr "Cancel"
+
+msgid "save.icon_label"
+msgstr "Saving"
+
+msgid "save.failed"
+msgstr "The save could not be written (%s). Your previous progress is intact; the game will try again at the next step."
+
+msgid "options.hud_scale"
+msgstr "HUD size"
+
+msgid "options.hud_opacity"
+msgstr "HUD opacity"
+
+msgid "meta.pm_gained"
+msgstr "Mastery: +%d MP"
+
+msgid "meta.pm_capped"
+msgstr "Mastery: +%d MP (run cap reached)"
+
+msgid "meta.objective_done"
+msgstr "◆ %s  (+%d MP)"
+
+msgid "meta.victory_bonus"
+msgstr "◆ Victory  (+%d MP)"
+
+msgid "meta.no_objective"
+msgstr "No mastery objective completed this time."
+
+msgid "meta.unlocked"
+msgstr "Unlocked: %s"
+
+msgid "meta.kind_hero"
+msgstr "hero %s"
+
+msgid "meta.kind_title"
+msgstr "title “%s”"
+
+msgid "meta.rank"
+msgstr "Rank %d"
+
+msgid "meta.rank_up"
+msgstr "Rank %d  →  Rank %d"
+
+msgid "meta.rank_progress"
+msgstr "%d / %d MP"
+
+msgid "meta.rank_max"
+msgstr "Max rank"
+
+msgid "meta.hub_rank"
+msgstr "Mastery rank %d   ·   %d / %d MP"
+
+msgid "meta.hub_rank_max"
+msgstr "Mastery rank %d (max)   ·   %d MP"
+
+msgid "meta.hub_objectives"
+msgstr "Active mastery objectives"
+
+msgid "meta.hub_objective"
+msgstr "◇ %s  (+%d MP)"
+
+msgid "meta.hub_recent"
+msgstr "Recent unlocks: %s"
+
+msgid "meta.hub_no_recent"
+msgstr "Nothing unlocked yet."
+
+msgid "meta.hub_title_equipped"
+msgstr "Title: %s"
+
+msgid "meta.hub_title_none"
+msgstr "none"
+
+msgid "meta.hub_title_button"
+msgstr "Change title"
+
+msgid "meta.locked"
+msgstr "Locked — %s"
+
+msgid "meta.hub_title"
+msgstr "MASTERY"
+
+msgid "meta.hub_open"
+msgstr "Objectives and unlocks"
+
+msgid "meta.close"
+msgstr "Close"
+
+msgid "wallet.overflow"
+msgstr "Cap reached: +%d XP"
+
+msgid "wallet.sheet_title"
+msgstr "RESOURCES"
+
+msgid "wallet.sheet_line"
+msgstr "%s:  %d / %d"
+
+msgid "wallet.tooltip"
+msgstr "%s — %s"
+
+msgid "mutators.banner_line"
+msgstr "Mutator: %s — %s"
+
+msgid "mutators.sheet_none"
+msgstr "Mutators: none"
+
+msgid "sheet.plunge_damage"
+msgstr "Plunging Thrust damage"
+
+msgid "sheet.ram_damage"
+msgstr "Ram damage"
+
+msgid "sheet.eruption_damage"
+msgstr "Aerial strike damage"
+
+msgid "sheet.pique_damage"
+msgstr "Dive damage"
+
+msgid "sheet.sword_reach"
+msgstr "Sword combo reach"
+
+msgid "sheet.rust_marks"
+msgstr "Grasp marks per enemy"
+
+msgid "sheet.armor_power_cap"
+msgstr "Resonant Steel damage cap"
+
+msgid "sheet.armor_power"
+msgstr "Damage gained from armor"
+
+msgid "sheet.guard_armor"
+msgstr "Armor per blocked hit"
+
+msgid "sheet.shards"
+msgstr "Shards thrown by the finisher"
+
+msgid "sheet.blades"
+msgstr "Boomerang blades thrown"
+
+msgid "sheet.embers"
+msgstr "Embers per seal pulse"
+
+msgid "sheet.crown_echo"
+msgstr "Second Crown damage"
+
+msgid "sheet.kick_cooldown"
+msgstr "Cooldown gained per Offbeat hit"
+
+msgid "move.flammeche"
+msgstr "Ember"
+
+msgid "move.tesson"
+msgstr "Shard"
+
+msgid "move.couronne"
+msgstr "Blazing Crown"
+
+msgid "sheet.source_guard_armor"
+msgstr "Reactive Plating"
+
+msgid "sheet.source_soft_cap"
+msgstr "Diminishing returns"
+
+msgid "tag.kit_attack"
+msgstr "Attack"
+
+msgid "tag.kit_skill"
+msgstr "Skill"
+
+msgid "tag.kit_ultimate"
+msgstr "Ultimate"
+
+msgid "tag.kit_passive"
+msgstr "Passive"
+
+msgid "forge.materials"
+msgstr "Ferrite: elites, bosses, sometimes regular enemies  ·  Rust Bones: %s  ·  Neon Sap: fast or unstable elites, bosses, chests"
+
+msgid "forge.bones_tranche"
+msgstr "waves 4 and 6"
+
+msgid "forge.bones_complete"
+msgstr "mid-bosses"
+
+msgid "forge.prompt"
+msgstr "[%s / %s] Blacksmith"
+
+msgid "forge.bought"
+msgstr "Weapon upgraded."
+
+msgid "forge.mutated"
+msgstr "Mutation applied."
+
+msgid "forge.screen_title"
+msgstr "The Blacksmith"
+
+msgid "forge.intro"
+msgstr "Vulcain 2.0, the Court's blacksmith automaton, reinforces your weapon. Version 1 melted down."
+
+msgid "forge.step_choose"
+msgstr "Pick an upgrade"
+
+msgid "forge.step_pay"
+msgstr "Pay in gold and ferrite"
+
+msgid "forge.step_apply"
+msgstr "It applies immediately"
+
+msgid "forge.weapon_rank"
+msgstr "%s — rank %d / %d"
+
+msgid "forge.track_rank"
+msgstr "Rank %d / %d"
+
+msgid "forge.forge_button"
+msgstr "Forge  ·  %s"
+
+msgid "forge.mutate_button"
+msgstr "Mutate  ·  %s"
+
+msgid "forge.cost_gold"
+msgstr "%d gold"
+
+msgid "forge.cost_ferrite"
+msgstr "%d ferrite"
+
+msgid "forge.cost_bones"
+msgstr "%d bones"
+
+msgid "forge.cost_separator"
+msgstr "  ·  "
+
+msgid "forge.mastered"
+msgstr "Mastered"
+
+msgid "forge.mutations_header"
+msgstr "Mutations"
+
+msgid "forge.mutations_locked"
+msgstr "Unlock at weapon rank %d (your weapon is at rank %d)."
+
+msgid "forge.mutations_next"
+msgstr "The next one unlocks at weapon rank %d (current rank: %d)."
+
+msgid "forge.mutations_open"
+msgstr "One more permanent bonus, paid in gold and Rust Bones."
+
+msgid "forge.mutations_done"
+msgstr "All mutations are active."
+
+msgid "forge.mutation_on"
+msgstr "Active"
+
+msgid "forge.mutation_requires"
+msgstr "Weapon rank %d required"
+
+msgid "forge.tab_weapon"
+msgstr "Weapon"
+
+msgid "forge.tab_items"
+msgstr "Items  ·  %d sap"
+
+msgid "forge.enchants_header"
+msgstr "Enchantments"
+
+msgid "forge.enchant_open"
+msgstr "One extra effect on an item, paid in Neon Sap. The rarer the item, the stronger the effect."
+
+msgid "forge.enchant_none"
+msgstr "No item to enchant yet: pick one by leveling up."
+
+msgid "forge.enchant_done"
+msgstr "All your items are enchanted."
+
+msgid "forge.enchant_item"
+msgstr "%s (%s) · %d / %d"
+
+msgid "forge.enchant_button"
+msgstr "Enchant  ·  %s"
+
+msgid "forge.enchant_on"
+msgstr "Enchanted: %s"
+
+msgid "forge.enchanted"
+msgstr "Item enchanted."
+
+msgid "forge.cost_sap"
+msgstr "%d sap"
+
+msgid "forge.resume"
+msgstr "Resume run"
+
+msgid "forge.resume_hint"
+msgstr "Esc or %s"
+
+msgid "menu.new_game"
+msgstr "Start a run"
+
+msgid "menu.launch_title"
+msgstr "NEW RUN"
+
+msgid "menu.prepare_title"
+msgstr "RUN SETUP"
+
+msgid "menu.choose"
+msgstr "CHOOSE"
+
+msgid "menu.settings_title"
+msgstr "RUN SETTINGS"
+
+msgid "menu.game_name"
+msgstr "BEST SLAYER"
+
+msgid "menu.select_hero_title"
+msgstr "HERO SELECT"
+
+msgid "menu.back"
+msgstr "Back"
+
+msgid "menu.mode"
+msgstr "Mode"
+
+msgid "menu.difficulty"
+msgstr "Difficulty"
+
+msgid "menu.seed"
+msgstr "Seed (optional)"
+
+msgid "menu.seed_hint"
+msgstr "empty = random (BS-… code or any word)"
+
+msgid "menu.launch"
+msgstr "Start  —  %s · %s"
+
+msgid "hub.difficulty"
+msgstr "Difficulty:"
+
+msgid "options.ui_scale"
+msgstr "Interface size"
+
+msgid "forge.no_effect"
+msgstr "No effect: already at maximum"
+
+msgid "sheet.recall_marks"
+msgstr "Marks placed by the armed strike"
+
+msgid "sheet.perfect_guard"
+msgstr "Perfect parry window"
+
+msgid "sheet.citadel_stock"
+msgstr "Guard stock added to the Citadel"
+
+msgid "sheet.seal_pulses"
+msgstr "Ember Seal pulses"
+
+msgid "sheet.seal_contained"
+msgstr "Pulses kept on detonation"
+
+msgid "sheet.loop_refund"
+msgstr "Round Trip cooldown refunded on a marked return"
+
+msgid "cue.perfect_guard"
+msgstr "PERFECT PARRY  ·  stock full"
+
+msgid "cue.read_dodge"
+msgstr "READ DODGE  ·  dash ready, next hit empowered"
+
+msgid "cue.second_wind"
+msgstr "SECOND WIND  ·  strike to heal"
+
+msgid "cue.second_wind_ready"
+msgstr "LAST BREATH CLOAK READY"
+
+msgid "goal.lame_montante"
+msgstr "Hit with the Rising Blade (click then jump)"
+
+msgid "goal.estoc_charge"
+msgstr "Hit with the Charged Thrust (hold click)"
+
+msgid "goal.moulinet"
+msgstr "Hit with the Whirl (click, click, pause, click)"
+
+msgid "goal.faille_ligne"
+msgstr "Hit with the Rampart Fall's rift line"
+
+msgid "goal.poussee"
+msgstr "Hit with the Rampart Push (hold click)"
+
+msgid "goal.eventail"
+msgstr "Hit with the Shard Fan (hold click)"
+
+msgid "goal.envol_braise"
+msgstr "Hit with the Ember Rise (click then jump)"
+
+msgid "goal.pique"
+msgstr "Hit with the Dive (jump then click)"
+
+msgid "goal.elan"
+msgstr "Hit with the Surge (hold click)"
+
+msgid "goal.talon_echo"
+msgstr "Hit with the Delayed Heel's echo"
+
+msgid "cue.charge_ready"
+msgstr "CHARGE READY  ·  release [%s] to strike"
+
+msgid "cue.charge_full"
+msgstr "FULL CHARGE"
+
+msgid "cue.charge_followup"
+msgstr "CHARGED HIT LANDED  ·  [%s] for the finisher"
+
+msgid "guide.breche.chute"
+msgstr "Rampart Fall · [%s] then [%s]: it slams the ground and a rift runs ahead of him."
+
+msgid "guide.breche.bond"
+msgstr "Ram Leap · [%s] then [%s] during the combo: leap forward, perfect for lining up the fall."
+
+msgid "guide.breche.mur"
+msgstr "Steel Wall · Hold [%s]: ramparts up, frontal hits no longer push you back. Release: Rampart Push."
+
+msgid "guide.breche.citadelle"
+msgstr "Citadel · [%s] triggers a violet quake."
+
+msgid "guide.severe.frappe"
+msgstr "Skyfall Strike · [%s] then [%s]: the crescents hit the ground ahead of you."
+
+msgid "guide.severe.envol"
+msgstr "Ember Rise · [%s] then [%s]: a crown of embers pushes back everything around you."
+
+msgid "guide.severe.eventail"
+msgstr "Shard Fan · Hold [%s] then release: %d to %d shards depending on charge."
+
+msgid "guide.demain.talon"
+msgstr "Delayed Heel · [%s], [%s], a short pause, [%s]: the heel's echo strikes again."
+
+msgid "guide.demain.pique"
+msgstr "Dive · [%s] then [%s]: diagonal kick. Hit and you bounce: dive again up to %d times."
+
+msgid "guide.demain.elan"
+msgstr "Surge · Hold [%s] then release: flying knee. At full charge, its echo replays the path."
+
+msgid "guide.fantassin.lame_montante"
+msgstr "Rising Blade · [%s] → [%s] during the combo: upward slash, then [%s] in the air to dive."
+
+msgid "guide.fantassin.estoc"
+msgstr "Charged Thrust · Hold [%s] then release: a longer, stronger rush depending on charge. If it hits, [%s] = finisher."
+
+msgid "guide.fantassin.moulinet"
+msgstr "Whirl · [%s], [%s], a short pause, [%s]: a full spin that hits harder and farther than the finisher, and places 2 Grasp marks."
+
+msgid "move.lame_montante"
+msgstr "Rising Blade"
+
+msgid "move.estoc_charge"
+msgstr "Charged Thrust"
+
+msgid "move.moulinet"
+msgstr "Whirl"
+
+msgid "move.faille_ligne"
+msgstr "Rampart Fall rift"
+
+msgid "move.poussee"
+msgstr "Rampart Push"
+
+msgid "move.eventail"
+msgstr "Shard Fan"
+
+msgid "move.envol_braise"
+msgstr "Ember Rise"
+
+msgid "move.pique"
+msgstr "Dive"
+
+msgid "move.elan"
+msgstr "Surge"
+
+msgid "move.elan_echo"
+msgstr "Surge echo"
+
+msgid "move.talon_echo"
+msgstr "Heel echo"
+
+msgid "move.charge_finisher"
+msgstr "Finisher after charged hit"
+
+msgid "menu.tutorial"
+msgstr "Tutorial"
+
+msgid "menu.hub"
+msgstr "Hub"
+
+msgid "menu.court"
+msgstr "Cour des Astres Morts"
+
+msgid "menu.credits"
+msgstr "Credits"
+
+msgid "credits.title"
+msgstr "Credits"
+
+msgid "credits.subtitle"
+msgstr "Authors and licenses"
+
+msgid "credits.license"
+msgstr "License: %s"
+
+msgid "credits.scroll_hint"
+msgstr "Wheel, arrows or d-pad to scroll  ·  Esc or B to go back"
+
+msgid "credits.engine_show"
+msgstr "Full licenses"
+
+msgid "credits.engine_hide"
+msgstr "Hide licenses"
+
+msgid "credits.engine_title"
+msgstr "Full licenses: fonts, Godot Engine and its components"
+
+msgid "pause.back_home"
+msgstr "Back to the main menu"
+
+msgid "pause.home_confirm"
+msgstr "Leave training and return to the main menu?"
+
+msgid "pause.home_confirm_match"
+msgstr "Return to the main menu? The run will count as a defeat."
+
+msgid "pause.home_yes"
+msgstr "Back to the main menu"
+
+msgid "tuto.menu_hint"
+msgstr "Esc: menu"
+
+msgid "tuto.checklist_title"
+msgstr "Training · %s   %d / %d"
+
+msgid "tuto.goal.move"
+msgstr "Move around"
+
+msgid "tuto.goal.jump"
+msgstr "Jump"
+
+msgid "tuto.goal.dash"
+msgstr "Dash"
+
+msgid "tuto.goal.hit"
+msgstr "Hit a dummy"
+
+msgid "tuto.goal.combo"
+msgstr "Finish a combo on a dummy"
+
+msgid "tuto.goal.skill"
+msgstr "Use your skill"
+
+msgid "tuto.goal.ult"
+msgstr "Unleash your ultimate"
+
+msgid "tuto.goal.telegraph"
+msgstr "Step out of the red zone before impact"
+
+msgid "tuto.goal.card"
+msgstr "Pick a card at the altar"
+
+msgid "tuto.goal.rift"
+msgstr "Open the violet Rift"
+
+msgid "tuto.where"
+msgstr "Locker room (left): switch hero   ·   Anvil (right): the forge   ·   Esc: back to the main menu to start a run"
+
+msgid "tuto.keys_title"
+msgstr "Controls"
+
+msgid "tuto.key.move"
+msgstr "Move"
+
+msgid "tuto.key.jump"
+msgstr "Jump"
+
+msgid "tuto.key.dash"
+msgstr "Dash"
+
+msgid "tuto.key.attack"
+msgstr "Attack (combo)"
+
+msgid "tuto.key.skill"
+msgstr "Skill"
+
+msgid "tuto.key.ult"
+msgstr "Ultimate"
+
+msgid "tuto.key.interact"
+msgstr "Interact"
+
+msgid "tuto.key.pause"
+msgstr "Menu"
+
+msgid "tuto.station.wardrobe"
+msgstr "LOCKER ROOM · SWITCH HERO"
+
+msgid "tuto.station.forge"
+msgstr "ANVIL · THE FORGE"
+
+msgid "tuto.forge_title"
+msgstr "The forge"
+
+msgid "tuto.forge.what"
+msgstr "Vulcain 2.0, the automaton blacksmith, reinforces your weapon during the run: more damage, more projectiles, new effects."
+
+msgid "tuto.forge.when"
+msgstr "He only opens between two waves: a golden banner announces it at the top right of the screen."
+
+msgid "tuto.forge.how"
+msgstr "Then press [%s], pick an upgrade and pay for it: it applies immediately."
+
+msgid "tuto.forge.cost"
+msgstr "It costs gold and ferrite (elites, bosses, sometimes regular enemies). At rank 2, your weapon unlocks mutations."
+
+msgid "tuto.done"
+msgstr "Training complete!"
+
+msgid "tuto.station.cards"
+msgstr "CARD ALTAR"
+
+msgid "tuto.station.rift"
+msgstr "THE RIFT"
+
+msgid "tuto.cards_title"
+msgstr "Upgrade cards"
+
+msgid "tuto.cards.what"
+msgstr "Every time you level up, the game pauses and offers you 3 cards: you keep one. The frame and the diamonds show the rarity."
+
+msgid "tuto.cards.when"
+msgstr "Rerolls are limited per run. Try it: pick a card."
+
+msgid "tuto.rift_title"
+msgstr "The Rift"
+
+msgid "tuto.rift.what"
+msgstr "Between two waves, a violet portal may open in the arena. Ignoring it costs nothing."
+
+msgid "tuto.rift.risk"
+msgstr "Opening it makes the next wave harder, for the whole team."
+
+msgid "tuto.rift.reward"
+msgstr "Surviving it pays out gold, Rift Dust and a rare or better card."
+
+msgid "tuto.close"
+msgstr "Close"
+
+msgid "cue.telegraph_missed"
+msgstr "HIT  ·  [%s] to leave the red zone before impact"
+
+msgid "forge.available"
+msgstr "Forge open between waves"
+
+msgid "forge.available_key"
+msgstr "[%s / %s]  Blacksmith"
+
+msgid "menu.concept_art"
+msgstr "View 2D concept sheet"
+
+msgid "menu.rotate_hint"
+msgstr "Drag to rotate"
+
+msgid "hero.sheet.difficulty"
+msgstr "Learning curve"
+
+msgid "hero.sheet.kit"
+msgstr "Kit"
+
+msgid "hero.difficulty.1"
+msgstr "Accessible"
+
+msgid "hero.difficulty.2"
+msgstr "Intermediate"
+
+msgid "hero.difficulty.3"
+msgstr "Demanding"
+
+msgid "hero.stat.max_health"
+msgstr "Health"
+
+msgid "hero.stat.move_speed"
+msgstr "Speed"
+
+msgid "hero.stat.armor"
+msgstr "Armor"
+
+msgid "hero.stat.move_speed.value"
+msgstr "%.1f m/s"
+
+msgid "hero.kit.attack"
+msgstr "Attack"
+
+msgid "hero.kit.skill"
+msgstr "Skill"
+
+msgid "hero.kit.passive"
+msgstr "Passive"
+
+msgid "hero.kit.ultimate"
+msgstr "Ultimate"
+
+msgid "hero.fantassin.style"
+msgstr "Versatile swordfighter · melee and throwing"
+
+msgid "hero.fantassin.pitch"
+msgstr "A soldier devoured by his own power: sturdy, quick and easy to pick up. His sword places Grasp on enemies, then he rips it out with a blade throw that hits on the way out and on the way back."
+
+msgid "hero.fantassin.attack"
+msgstr "Three arcing strikes. The last, wider one interrupts enemy wind-ups."
+
+msgid "hero.fantassin.skill"
+msgstr "Thrown straight, the blade hits going out and coming back. Catching it refunds half the cooldown."
+
+msgid "hero.fantassin.passive"
+msgstr "Every sword hit places a Grasp mark; the blade rips them out and he feeds on their energy: extra damage, shorter cooldown. Three at once: the Grasp bursts."
+
+msgid "hero.fantassin.ultimate"
+msgstr "Eight energy blades fly out in a star around him and return, tearing out the Grasp."
+
+msgid "hero.breche.style"
+msgstr "Rampart · melee, soaks up and hits back"
+
+msgid "hero.breche.pitch"
+msgstr "A massive veteran advancing behind his ramparts: lots of health and armor, little speed. He soaks hits on guard, then returns them with a wave or a charge that smashes everything in its path."
+
+msgid "hero.breche.attack"
+msgstr "Throws his ramparts out to mid-range then brings them together: the impact triggers a wave."
+
+msgid "hero.breche.skill"
+msgstr "Closes the arches into a guard. Damage taken charges a throw, released by a second press."
+
+msgid "hero.breche.passive"
+msgstr "Each point of armor increases his damage, up to +40%."
+
+msgid "hero.breche.ultimate"
+msgstr "A violet quake spreads out from Brèche and pushes back every enemy in its path."
+
+msgid "hero.severe.style"
+msgstr "Arcanist · ranged shots and fire zones"
+
+msgid "hero.severe.pitch"
+msgstr "A sovereign who levitates above the melee. Fragile, she holds space with her obsidian shards and ember seals: her positioning makes all the difference."
+
+msgid "hero.severe.attack"
+msgstr "Each click throws a shard. Once they are all out, the next click spreads them apart for extra damage."
+
+msgid "hero.severe.skill"
+msgstr "Places a three-pulse seal; spreading her shards inside the seal makes it detonate."
+
+msgid "hero.severe.passive"
+msgstr "Coming soon: not active in game yet."
+
+msgid "hero.severe.ultimate"
+msgstr "Her shards spin in front of her for a second, then fly out in a cone that hurts and pushes back."
+
+msgid "hero.demain_9.style"
+msgstr "Assassin · fast melee and back-and-forth"
+
+msgid "hero.demain_9.pitch"
+msgstr "The fastest of the roster, and the most fragile. She kicks, marks her target, leaps and comes back to strike on the return: it is all about timing."
+
+msgid "hero.demain_9.attack"
+msgstr "Three quick kicks without losing momentum; the last one marks the target."
+
+msgid "hero.demain_9.skill"
+msgstr "Leaps and plants an anchor; a second press brings her back and strikes on the return, harder on marked targets."
+
+msgid "hero.demain_9.passive"
+msgstr "Part of the damage she deals in contact heals her, drawn from a small reserve that recharges."
+
+msgid "hero.demain_9.ultimate"
+msgstr "Three anchor strikes, then three echoes at the same positions."
+
+msgid "menu.report_bug"
+msgstr "Report a bug"
+
+msgid "menu.version_label"
+msgstr "Alpha %s · build %d · data v%d"
+
+msgid "menu.data_degraded"
+msgstr "Game data damaged (%s): some values may be missing. Please report it to the developers."
+
+msgid "hud.coop_respawn_in"
+msgstr "Respawning in %.1f s"
+
+msgid "hud.coop_wait_revive"
+msgstr "Down: an ally must revive you"
+
+msgid "hud.coop_being_revived"
+msgstr "An ally is reviving you: %d%%"
+
+msgid "hud.ally_down"
+msgstr "Ally P%d down · %d s"
+
+msgid "hud.ally_down_revive_only"
+msgstr "Ally P%d down · needs a revive"
+
+msgid "hud.ally.name"
+msgstr "P{slot} · {hero}"
+
+msgid "hud.ally.tag"
+msgstr "P{slot} · {hero}"
+
+msgid "hud.ally.level"
+msgstr "Lv {level}"
+
+msgid "hud.ally.offers"
+msgstr "◆{count}"
+
+msgid "hud.ally.down"
+msgstr "Down · back in {seconds} s"
+
+msgid "hud.ally.revive_only"
+msgstr "Down · needs a revive"
+
+msgid "hud.ally.reviving"
+msgstr "reviving {percent}%"
+
+msgid "hud.ally.absent"
+msgstr "Disconnected · may return"
+
+msgid "hud.end_team_wiped"
+msgstr "The whole team has fallen"
+
+msgid "Éliminations : %d"
+msgstr "Kills: %d"
+
+msgid "hud.end_team_kills"
+msgstr "Team kills: %d"
+
+msgid "hud.end_team_damage"
+msgstr "Team damage: %d"
+
+msgid "hud.end_my_kills"
+msgstr "Your kills: %d"
+
+msgid "hud.end_my_damage"
+msgstr "Your damage: %d"
+
+msgid "input.group_offers"
+msgstr "Upgrade offers (co-op)"
+
+msgid "input.open_offer"
+msgstr "Offers: open then take"
+
+msgid "input.offer_prev"
+msgstr "Offer: previous card"
+
+msgid "input.offer_next"
+msgstr "Offer: next card"
+
+msgid "input.offer_reroll"
+msgstr "Offer: reroll (hold)"
+
+msgid "input.team_signal"
+msgstr "Ping (enemy, item or rally)"
+
+msgid "hud.signal.who"
+msgstr "P%d"
+
+msgid "hud.signal.label"
+msgstr "P%d · %d m"
+
+msgid "offer.indicator_one"
+msgstr "◆ OFFER ×%d   [%s]"
+
+msgid "offer.indicator_many"
+msgstr "◆ OFFERS ×%d   [%s]"
+
+msgid "offer.indicator_boss_one"
+msgstr "★ OFFER ×%d   [%s]   incl. %d from bosses"
+
+msgid "offer.indicator_boss_many"
+msgstr "★ OFFERS ×%d   [%s]   incl. %d from bosses"
+
+msgid "offer.band_waiting"
+msgstr "◆ waiting after: %d"
+
+msgid "offer.band_hint_kb"
+msgstr "%s: switch  ·  %s or %s: take  ·  1 / 2 / 3  ·  %s held: reroll (%d)  ·  Esc: later"
+
+msgid "offer.band_hint_pad"
+msgstr "%s: switch  ·  %s: take  ·  %s held: reroll (%d)  ·  B: later"
+
+msgid "offer.band_locked"
+msgstr "…"
+
+msgid "input.mouse.left"
+msgstr "Left click"
+
+msgid "input.mouse.right"
+msgstr "Right click"
+
+msgid "input.mouse.middle"
+msgstr "Middle click"
+
+msgid "input.mouse.wheel_up"
+msgstr "Wheel ↑"
+
+msgid "input.mouse.wheel_down"
+msgstr "Wheel ↓"
+
+msgid "input.mouse.x1"
+msgstr "Mouse 4"
+
+msgid "input.mouse.x2"
+msgstr "Mouse 5"
+
+msgid "input.mouse.n"
+msgstr "Mouse %d"
+
+msgid "input.pad.a"
+msgstr "A"
+
+msgid "input.pad.b"
+msgstr "B"
+
+msgid "input.pad.x"
+msgstr "X"
+
+msgid "input.pad.y"
+msgstr "Y"
+
+msgid "input.pad.back"
+msgstr "View"
+
+msgid "input.pad.start"
+msgstr "Menu"
+
+msgid "input.pad.l3"
+msgstr "L3"
+
+msgid "input.pad.r3"
+msgstr "R3"
+
+msgid "input.pad.lb"
+msgstr "LB"
+
+msgid "input.pad.rb"
+msgstr "RB"
+
+msgid "input.pad.up"
+msgstr "D-pad ↑"
+
+msgid "input.pad.down"
+msgstr "D-pad ↓"
+
+msgid "input.pad.left"
+msgstr "D-pad ←"
+
+msgid "input.pad.right"
+msgstr "D-pad →"
+
+msgid "input.pad.n"
+msgstr "Pad %d"
+
+msgid "input.axis.lx_neg"
+msgstr "Left stick ←"
+
+msgid "input.axis.lx_pos"
+msgstr "Left stick →"
+
+msgid "input.axis.ly_neg"
+msgstr "Left stick ↑"
+
+msgid "input.axis.ly_pos"
+msgstr "Left stick ↓"
+
+msgid "input.axis.rx_neg"
+msgstr "Right stick ←"
+
+msgid "input.axis.rx_pos"
+msgstr "Right stick →"
+
+msgid "input.axis.ry_neg"
+msgstr "Right stick ↑"
+
+msgid "input.axis.ry_pos"
+msgstr "Right stick ↓"
+
+msgid "input.axis.lt"
+msgstr "LT"
+
+msgid "input.axis.rt"
+msgstr "RT"
+
+msgid "input.axis.n"
+msgstr "Axis %d%s"
+
+msgid "levelup.hint"
+msgstr "Click, keys 1 / 2 / 3 or gamepad (left/right + A) to choose  ·  Reroll: %s / %s"
+
+msgid "levelup.hint_locked"
+msgstr "Stop clicking to choose…"
+
+msgid "levelup.waiting"
+msgstr "Offers waiting: %d"
+
+msgid "levelup.later"
+msgstr "Esc: later"
+
+msgid "levelup.reroll_one"
+msgstr "Reroll [%s / %s]  —  %d left"
+
+msgid "levelup.reroll_many"
+msgstr "Reroll [%s / %s]  —  %d left"
+
+msgid "offer.reroll_denied"
+msgstr "No rerolls left"
+
+msgid "menu.net_host"
+msgstr "Host a co-op game (online)"
+
+msgid "menu.net_join"
+msgstr "Join a co-op game…"
+
+msgid "net.host_title"
+msgstr "ONLINE CO-OP: HOST"
+
+msgid "net.join_title"
+msgstr "JOIN A CO-OP GAME"
+
+msgid "net.notice_title"
+msgstr "ONLINE CO-OP"
+
+msgid "net.host_info"
+msgstr "Port {port} (UDP). Your friends enter one of the addresses below under “Join…”: same network, Tailscale / ZeroTier private network, or public address if the port is open."
+
+msgid "net.address_hint"
+msgstr "Host address (e.g. 192.168.1.20 or 192.168.1.20:24680)"
+
+msgid "net.connect"
+msgstr "Connect"
+
+msgid "net.cancel"
+msgstr "Leave lobby"
+
+msgid "net.back"
+msgstr "Back"
+
+msgid "net.mode"
+msgstr "Mode: {mode}"
+
+msgid "net.start"
+msgstr "Start the run (players: {count})"
+
+msgid "net.lobby.players"
+msgstr "Players: {count}/{max}"
+
+msgid "net.lobby.row"
+msgstr "P{slot}  ·  {hero}  ·  {state}"
+
+msgid "net.lobby.state.host"
+msgstr "host"
+
+msgid "net.lobby.state.ready"
+msgstr "ready"
+
+msgid "net.lobby.state.waiting"
+msgstr "not ready yet"
+
+msgid "net.lobby.you"
+msgstr "you"
+
+msgid "net.lobby.hero"
+msgstr "My hero:  ◀  {hero}  ▶"
+
+msgid "net.lobby.ready"
+msgstr "I'm ready"
+
+msgid "net.lobby.unready"
+msgstr "I'm no longer ready"
+
+msgid "net.lobby.difficulty"
+msgstr "Difficulty: {difficulty}"
+
+msgid "net.lobby.options"
+msgstr "Mode: {mode}  ·  Difficulty: {difficulty}  ·  Map: {map}"
+
+msgid "net.lobby.map"
+msgstr "Map: {map}"
+
+msgid "net.lobby.wait_ready"
+msgstr "Waiting for players ({ready}/{count} ready)"
+
+msgid "net.lobby.share"
+msgstr "Give these to your friends: {addresses}"
+
+msgid "net.lobby.share_none"
+msgstr "No network address found on this PC: check your connection."
+
+msgid "net.lobby.tunnel"
+msgstr "{address} (private network)"
+
+msgid "net.lobby.public"
+msgstr "{address} (Internet)"
+
+msgid "net.nat.searching"
+msgstr "Opening the port on your router automatically (UPnP)…"
+
+msgid "net.nat.open"
+msgstr "Port opened on your router (UPnP): your friends can also connect over the Internet."
+
+msgid "net.nat.cgnat"
+msgstr "Direct Internet connection impossible: your provider shares your address (CGNAT). Use Tailscale or ZeroTier and give out the “private network” address."
+
+msgid "net.nat.double_nat"
+msgstr "Direct Internet connection impossible: your router sits behind another router. Use Tailscale or ZeroTier and give out the “private network” address."
+
+msgid "net.nat.no_upnp"
+msgstr "Automatic port opening impossible (UPnP missing or disabled on your router): open the UDP port by hand, or use Tailscale or ZeroTier."
+
+msgid "net.nat.failed"
+msgstr "Your router refused to open the port: open the UDP port by hand, or use Tailscale or ZeroTier."
+
+msgid "net.status.connecting"
+msgstr "Connecting to {address}…"
+
+msgid "net.status.accepted"
+msgstr "Connected (player {slot}). Pick your hero, then “I'm ready”: the host starts the run."
+
+msgid "net.status.loading"
+msgstr "Loading the run…"
+
+msgid "net.status.host_failed"
+msgstr "Could not open the lobby: the port may already be in use by another program."
+
+msgid "net.fail.empty"
+msgstr "Enter the host's address."
+
+msgid "net.fail.bad_address"
+msgstr "Unreadable address."
+
+msgid "net.fail.bad_port"
+msgstr "Invalid port (1024 to 65535)."
+
+msgid "net.fail.connect_failed"
+msgstr "Could not connect: check the host's address, port and firewall."
+
+msgid "net.fail.rejoin_wait"
+msgstr "Your spot is still reserved: the host only accepts your return once it has seen you disconnect (15 s at most). Try again in a few seconds."
+
+msgid "net.notice.rejoin_wait"
+msgstr "Your spot is still reserved: the host only accepts your return once it has seen you disconnect (15 s at most). Try again in a few seconds."
+
+msgid "net.fail.connect_timeout"
+msgstr "The host is not answering: check the address and port. Over the Internet, the host must have opened their port (UPnP or by hand), otherwise use Tailscale or ZeroTier."
+
+msgid "net.fail.auth_failed"
+msgstr "The host did not answer the handshake."
+
+msgid "net.fail.bind_failed"
+msgstr "The port is already in use on this PC."
+
+msgid "net.refuse.protocol"
+msgstr "Refused: different network version (you {guest}, host {host}). Update the game."
+
+msgid "net.refuse.data_version"
+msgstr "Refused: different game data (you v{guest}, host v{host}). Update the game."
+
+msgid "net.refuse.content_hash"
+msgstr "Refused: data files differ from the host's (same version). Install the same build."
+
+msgid "net.refuse.gen_version"
+msgstr "Refused: different arena generator (you {guest}, host {host})."
+
+msgid "net.refuse.game_version"
+msgstr "Refused: different game version (you {guest}, host {host})."
+
+msgid "net.refuse.malformed"
+msgstr "Refused: unreadable connection message."
+
+msgid "net.refuse.full"
+msgstr "Refused: the game is full ({host} players at most)."
+
+msgid "net.refuse.in_progress"
+msgstr "Refused: the run has already started."
+
+msgid "net.refuse.bad_rejoin"
+msgstr "Refused: reconnection impossible."
+
+msgid "net.refuse.rejoin_busy"
+msgstr "Your spot is still reserved, but the host has not seen you disconnect yet: try again in a few seconds."
+
+msgid "net.notice.refused"
+msgstr "Refused by the host."
+
+msgid "net.notice.host_left"
+msgstr "The host left the game."
+
+msgid "net.reconnect.lost"
+msgstr "Connection to the host lost. Reconnecting… ({seconds} s)"
+
+msgid "net.reconnect.quit"
+msgstr "Esc / B: leave the game (meta gains kept)"
+
+msgid "net.notice.host_left_summary"
+msgstr "The host left the game. Your summary: wave {wave}, {kills} kills. Meta gains kept: +{pm} MP."
+
+msgid "net.notice.match_over"
+msgstr "Run over: {result}."
+
+msgid "net.notice.ready_timeout"
+msgstr "Your PC did not load the run in time: back to the menu."
+
+msgid "net.notice.start_timeout"
+msgstr "The host did not start the run in time."
+
+msgid "net.notice.bad_setup"
+msgstr "Unreadable run settings received from the host."
+
+msgid "net.notice.connect_failed"
+msgstr "Could not connect: check the host's address, port and firewall."
+
+msgid "net.notice.connect_timeout"
+msgstr "The host is not answering: check the address and port. Over the Internet, the host must have opened their port (UPnP or by hand), otherwise use Tailscale or ZeroTier."
+
+msgid "net.notice.auth_failed"
+msgstr "The host did not answer the handshake."
+
+msgid "net.result.won"
+msgstr "victory"
+
+msgid "net.result.lost"
+msgstr "defeat"
+
+msgid "net.result.abandoned"
+msgstr "abandoned"
+
+msgid "net.f3.link"
+msgstr "Network (%s) · ping %d ms · loss %.1f%%"
+
+msgid "net.f3.rates"
+msgstr "Received %.1f kB/s · sent %.1f kB/s · events %.1f kB/s"
+
+msgid "net.f3.snapshots"
+msgstr "Snapshots %d /s · %d bytes · %d entities"
+
+msgid "net.f3.hashes"
+msgstr "Matching hashes %d · different %d · snapshots dropped %d"
+
+msgid "net.f3.prediction"
+msgstr "Prediction · error %.1f cm · corrected %d · visible %d · clock ×%.3f"
+
+msgid "forge.refusal.unknown"
+msgstr "Unknown service"
+
+msgid "forge.refusal.max_rank"
+msgstr "Weapon at max rank"
+
+msgid "forge.refusal.track_max"
+msgstr "Track at maximum"
+
+msgid "forge.refusal.mutation_active"
+msgstr "Mutation active"
+
+msgid "forge.refusal.rank_required"
+msgstr "Weapon +%d required"
+
+msgid "forge.refusal.enchant_not_owned"
+msgstr "Item missing"
+
+msgid "forge.refusal.enchanted"
+msgstr "Already enchanted"
+
+msgid "forge.refusal.enchant_not_offered"
+msgstr "Offer expired"
+
+msgid "forge.refusal.enchant_host_only"
+msgstr "Host only for now"
+
+msgid "options.fx_quality"
+msgstr "Effects quality"
+
+msgid "options.taa"
+msgstr "Temporal smoothing (TAA)"
+
+msgid "options.fx_quality.low"
+msgstr "Low"
+
+msgid "options.fx_quality.medium"
+msgstr "Medium"
+
+msgid "options.fx_quality.high"
+msgstr "High"
+
+msgid "options.render_look"
+msgstr "Rendering"
+
+msgid "options.render_look.classic"
+msgstr "Classic (before 22/11)"
+
+msgid "options.render_look.painted"
+msgstr "Painted"
+
+msgid "hud.break.next_in"
+msgstr "Next wave in {s} s"
+
+msgid "hud.break.final_in"
+msgstr "Final boss in {s} s"
+
+msgid "hud.break.waiting"
+msgstr "Next wave: waiting for {players} (forge, merchant or offer)"
+
+msgid "end.replay_together"
+msgstr "Play again together  (Enter)"
+
+msgid "end.leave_to_hub"
+msgstr "Leave to the hub  (Esc)"
+
+msgid "net.status.back_in_lobby"
+msgstr "Run over: you are back in the lobby. Switch heroes if you like, get ready, and the host restarts."
+
+msgid "hud.break.final_waiting"
+msgstr "Final boss: waiting for {players} (forge, merchant or offer)"
+
+msgid "options.cinematic_camera"
+msgstr "Cinematic shots (arrival, death)"
+
+msgid "options.cinematic_camera.full"
+msgstr "Full"
+
+msgid "options.cinematic_camera.reduced"
+msgstr "Reduced"
+
+msgid "options.cinematic_camera.off"
+msgstr "Off"
+
+msgid "options.aim_cursor"
+msgstr "Aim cursor"
+
+msgid "options.aim_assist"
+msgstr "Aim assist (gamepad)"
+
+msgid "options.ui_style"
+msgstr "Interface style"
+
+msgid "options.ui_style.celeste"
+msgstr "New"
+
+msgid "options.ui_style.classic"
+msgstr "Classic"
+
+msgid "hud.kills_caption"
+msgstr "Kills"
+
+msgid "menu.map"
+msgstr "Map"
+
+msgid "map.cour"
+msgstr "Cour des Astres"
+
+msgid "map.cour.sub"
+msgstr "A gothic courtyard under the stars, with dais and basins."
+
+msgid "map.cour_jour.sub"
+msgstr "The same courtyard in broad daylight, under a cloudy sky: the terrain reads from afar."
+
+msgid "map.radome"
+msgstr "Radôme 12"
+
+msgid "map.radome.sub"
+msgstr "A high-mountain listening station with a big round track for playing with others."
+
+msgid "map.fonderie"
+msgstr "La Fonderie"
+
+msgid "map.fonderie.sub"
+msgstr "A fortress courtyard turned factory: dark slabs, a tighter yard, two low plinths to step over."
+
+msgid "map.time.night"
+msgstr "night"
+
+msgid "map.time.day"
+msgstr "day"
+
+msgid "map.button"
+msgstr "%s · %s"
+
+msgid "loading.title"
+msgstr "LOADING"
+
+msgid "loading.stage.load"
+msgstr "Loading the arena"
+
+msgid "loading.stage.build"
+msgstr "Setting up the arena"
+
+msgid "loading.stage.wait"
+msgstr "Waiting for the other players"
+
+msgid "loading.stage.ready"
+msgstr "Ready"
+
+msgid "loading.tip_label"
+msgstr "TIP"
+
+msgid "loading.you"
+msgstr "you"
+
+msgid "loading.slot_tag"
+msgstr "P%d  ·  %s"
+
+msgid "loading.tip.1"
+msgstr "On the upgrade screen, R rerolls all three cards. You get three rerolls per run."
+
+msgid "loading.tip.2"
+msgstr "Red: melee. Acid green: ranged shots. Orange: fire and explosions. Blue: lightning. Violet: the Rift. Gold: rewards."
+
+msgid "loading.tip.3"
+msgstr "The Reaper is pointy, the Shooter is round with a hole, the Tank is wide and square, the Firecracker is small with a fuse."
+
+msgid "loading.tip.4"
+msgstr "Attack warnings from enemies and bosses always draw above other effects: read the ground."
+
+msgid "loading.tip.5"
+msgstr "A seed copied from your history replays the exact same run."
+
+msgid "loading.tip.6"
+msgstr "Bosses close off the stages of a run: polish your build before facing them."
+
+msgid "loading.tip.7"
+msgstr "In co-op, several players can pick the same hero."
+
+msgid "loading.tip.8"
+msgstr "In solo, Esc pauses the game. In co-op, the game keeps running while you choose."
+
+msgid "loading.tip.9"
+msgstr "One well-placed hit beats ten hopeful ones."
+
+msgid "loading.quip.1"
+msgstr "Loading taking long? Think of those waiting for the boss."
+
+msgid "loading.quip.2"
+msgstr "Meanwhile, the enemies are warming up."
+
+msgid "loading.quip.3"
+msgstr "Take a deep breath. You'll need it."
+
+msgid "loading.quip.4"
+msgstr "The arena is not ready. Neither are you, but at least it's loading."
+
+msgid "loading.quip.5"
+msgstr "Don't trust loading bars. Or Tanks."
+
+msgid "loading.quip.6"
+msgstr "The dead never complain about loading times."
+
+msgid "loading.quip.7"
+msgstr "Every second here is a free second of survival."
+
+msgid "loading.quip.8"
+msgstr "It's simmering. So are the enemies."
+
+msgid "loading.quip.9"
+msgstr "Last chance to regret your build."
+
+msgid "lobby.title"
+msgstr "HERO SELECT"
+
+msgid "lobby.players"
+msgstr "TEAM"
+
+msgid "lobby.state.host"
+msgstr "HOST"
+
+msgid "lobby.state.locked"
+msgstr "LOCKED IN"
+
+msgid "lobby.state.choosing"
+msgstr "CHOOSING…"
+
+msgid "lobby.state.empty"
+msgstr "WAITING FOR A PLAYER…"
+
+msgid "lobby.you"
+msgstr "you"
+
+msgid "lobby.lock"
+msgstr "LOCK IN"
+
+msgid "lobby.unlock"
+msgstr "UNLOCK"
+
+msgid "lobby.heroes"
+msgstr "PICK YOUR HERO"
+
+msgid "lobby.drag_hint"
+msgstr "Drag to rotate the hero"
+
+msgid "lobby.slot_tag"
+msgstr "P%d  ·  %s"
+
+msgid "recap.sources_title"
+msgstr "Where your damage came from"
+
+msgid "recap.items_title"
+msgstr "Decisive items"
+
+msgid "recap.no_items"
+msgstr "No items picked up during this run."
+
+msgid "recap.piece.attack"
+msgstr "Attack"
+
+msgid "recap.piece.skill"
+msgstr "Skill"
+
+msgid "recap.piece.ultimate"
+msgstr "Ultimate"
+
+msgid "recap.piece.passive"
+msgstr "Passive"
+
+msgid "recap.piece.combos"
+msgstr "Combos, rushes, dives"
+
+msgid "recap.piece.reflect"
+msgstr "Reflected shots"
+
+msgid "recap.piece.item"
+msgstr "Item effect"
+
+msgid "recap.source_item"
+msgstr "%s (item)"
+
+msgid "recap.piece.other"
+msgstr "Other hits"
+
+msgid "hud.ult_percent"
+msgstr "%d%%"
+
+msgid "recap.percent"
+msgstr "%d%%"
+
+msgid "recap.percent_tiny"
+msgstr "< 1%"
+
+msgid "recap.item_effect"
+msgstr "Its effect dealt %d damage (%s of your damage)."
+
+msgid "recap.item_kit"
+msgstr "Empowers %s, which dealt %s of your damage."
+
+msgid "recap.item_count"
+msgstr "%s ×%d"
+
+msgid "options.fenetre"
+msgstr "Windowed"
+
+msgid "options.plein_ecran"
+msgstr "Fullscreen"
+
+msgid "options.plein_ecran_fenetre"
+msgstr "Borderless fullscreen"
+
+msgid "options.desactive"
+msgstr "Off"
+
+msgid "options.desactivees"
+msgstr "Off"
+
+msgid "options.elevees"
+msgstr "High"
+
+msgid "options.title"
+msgstr "OPTIONS"
+
+msgid "options.est_deja_utilise_par"
+msgstr "“%s” is already used by “%s”.\nSwap the keys of “%s” and “%s”?"
+
+msgid "options.echanger"
+msgstr "Swap"
+
+msgid "options.echange_avec"
+msgstr "Swapped with “%s”"
+
+msgid "options.remappage_annule"
+msgstr "Rebinding cancelled."
+
+msgid "options.commandes"
+msgstr "Controls"
+
+msgid "options.retablir_les_commandes_par"
+msgstr "Restore default controls"
+
+msgid "options.appuyez_sur_la_nouvelle"
+msgstr "Press the new input… (Esc to cancel)"
+
+msgid "options.video"
+msgstr "Video"
+
+msgid "options.mode_d_affichage"
+msgstr "Display mode"
+
+msgid "options.synchronisation_verticale"
+msgstr "Vertical sync"
+
+msgid "options.illimite"
+msgstr "Unlimited"
+
+msgid "options.fps"
+msgstr "%d FPS"
+
+msgid "options.limite_d_images_s"
+msgstr "Frame rate limit"
+
+msgid "options.anticrenelage_msaa"
+msgstr "Anti-aliasing (MSAA)"
+
+msgid "options.echelle_de_rendu_d"
+msgstr "3D render scale"
+
+msgid "options.resolution_native"
+msgstr "Native resolution (3D at screen size)"
+
+msgid "options.champ_de_vision"
+msgstr "Field of view"
+
+msgid "options.ombres"
+msgstr "Shadows"
+
+msgid "options.occlusion_ambiante_ssao"
+msgstr "Ambient occlusion (SSAO)"
+
+msgid "options.halo_lumineux_glow"
+msgstr "Glow"
+
+msgid "options.audio"
+msgstr "Audio"
+
+msgid "options.volume_general"
+msgstr "Master volume"
+
+msgid "options.musique"
+msgstr "Music"
+
+msgid "options.effets"
+msgstr "Effects"
+
+msgid "options.interface"
+msgstr "Interface"
+
+msgid "options.jeu"
+msgstr "Game"
+
+msgid "options.sensibilite_souris"
+msgstr "Mouse sensitivity"
+
+msgid "options.sensibilite_manette"
+msgstr "Gamepad sensitivity"
+
+msgid "options.inverser_l_axe_vertical"
+msgstr "Invert vertical axis"
+
+msgid "options.secousse_de_l_ecran"
+msgstr "Screen shake"
+
+msgid "options.arret_sur_image_a"
+msgstr "Hit-stop on impact"
+
+msgid "options.attenuer_les_flashs"
+msgstr "Reduce flashes"
+
+msgid "options.taille_des_chiffres_de"
+msgstr "Damage number size"
+
+msgid "goal.toucher_avec_un_finisher"
+msgstr "Hit with a finisher"
+
+msgid "goal.toucher_avec_la_reprise"
+msgstr "Hit with the follow-up after a dash strike"
+
+msgid "goal.toucher_avec_le_finisher"
+msgstr "Hit with the finisher after a plunge"
+
+msgid "goal.toucher_avec_une_tranche"
+msgstr "Hit with a recall-charged slice"
+
+msgid "goal.toucher_avec_une_percee"
+msgstr "Hit with a recall-charged dash strike"
+
+msgid "goal.bloquer_l_onde_puis"
+msgstr "Block the wave then hit with the throw"
+
+msgid "goal.toucher_avec_la_citadelle"
+msgstr "Hit with the Rift Citadel"
+
+msgid "goal.toucher_avec_le_sceau"
+msgstr "Hit with the Ember Seal"
+
+msgid "goal.faire_detoner_le_sceau"
+msgstr "Detonate the seal with a finisher"
+
+msgid "goal.toucher_avec_la_couronne"
+msgstr "Hit with the Blazing Crown"
+
+msgid "goal.revenir_en_frappant_une"
+msgstr "Return while striking a marked target"
+
+msgid "goal.toucher_avec_un_appui"
+msgstr "Hit with an ultimate anchor strike"
+
+msgid "goal.toucher_avec_un_echo"
+msgstr "Hit with a delayed echo"
+
+msgid "hub.porte_de_l_arene"
+msgstr "ARENA GATE"
+
+msgid "hub.vestiaire"
+msgstr "LOCKER ROOM"
+
+msgid "hub.tableau_des_records"
+msgstr "RECORDS BOARD"
+
+msgid "hub.etabli_options"
+msgstr "WORKBENCH (OPTIONS)"
+
+msgid "hub.guide_du_fantassin"
+msgstr "FANTASSIN'S GUIDE"
+
+msgid "hub.guide_de_combat"
+msgstr "COMBAT GUIDE"
+
+msgid "hub.guide_title_default"
+msgstr "Combat guide"
+
+msgid "hub.intro_hint"
+msgstr "Hub  —  explore, practice on the dummy, then step through the Arena Gate.   [%s] interact   [Esc] menu"
+
+msgid "hub.atelier_termine"
+msgstr "WORKSHOP COMPLETE"
+
+msgid "hub.atelier_de_combos"
+msgstr "COMBO WORKSHOP"
+
+msgid "hub.combo_title_progress"
+msgstr "%s  ·  %d/%d"
+
+msgid "hub.combo_goal_line"
+msgstr "%s  %s"
+
+msgid "hub.percee_touchee_pour_enchainer"
+msgstr "DASH STRIKE HIT  ·  [%s] to chain"
+
+msgid "hub.plongee_touchee_apres_la"
+msgstr "PLUNGE HIT  ·  [%s] after landing for the finisher"
+
+msgid "hub.lame_receptionnee_maintenant"
+msgstr "BLADE CAUGHT  ·  [%s] now"
+
+msgid "hub.charge_de_rappel_utilisee"
+msgstr "RECALL CHARGE USED"
+
+msgid "hub.onde_d_entrainement_pour"
+msgstr "TRAINING WAVE  ·  [%s] to drop the guard"
+
+msgid "hub.onde_bloquee_pour_relancer"
+msgstr "WAVE BLOCKED  ·  [%s] to throw the ramparts again"
+
+msgid "guide.breche.acier_resonant_chaque_point"
+msgstr "Resonant Steel · Each point of armor gained gives +0.5%% damage (max. +40%%). [%s] closes the arches."
+
+msgid "guide.breche.lancer_a_nouveau_avant"
+msgstr "Throw · [%s] again before the guard ends. Aim at the target so the arches pass through it."
+
+msgid "guide.breche.rupture_trois_lancent_droite"
+msgstr "Rupture · Three [%s] throw right, left, then both arches. When they meet, a wave goes off."
+
+msgid "guide.breche.belier_traverse_en_frappant"
+msgstr "Ram · [%s] charges through, striking. [%s] during the dash triggers a stationary wave."
+
+msgid "guide.severe.croissants_chaque_en_lance"
+msgstr "Crescents · each [%s] throws one, left then right. When all are out, one more click spreads them apart."
+
+msgid "guide.severe.sceau_de_braise_pour"
+msgstr "Ember Seal · [%s] to place four fire pulses in front of you."
+
+msgid "guide.severe.detonation_fais_toucher_la"
+msgstr "Detonation · Make the split hit a target inside the seal. The longer you wait, the harder it hits."
+
+msgid "guide.severe.braise_royale"
+msgstr "Royal Ember · Your crescents and shards leave embers (3 at most). The Seal's detonation consumes them: +10 damage per ember."
+
+msgid "guide.severe.couronne_ardente_charge_une"
+msgstr "Blazing Crown · [%s] charges for a second, then strikes and pushes back in a cone in front of you."
+
+msgid "guide.demain.aller_retour_laisse_un"
+msgstr "Round Trip · [%s] leaves an anchor. Press [%s] again to return, striking along the way."
+
+msgid "guide.demain.contretemps_trois_enchainent_coup"
+msgstr "Offbeat · Three [%s] chain a front kick, a hook and a spinning heel. The heel marks the target for the return."
+
+msgid "guide.demain.temps_vole_les_degats"
+msgstr "Stolen Time · Contact damage heals you. A missed dash kick leaves you exposed for longer."
+
+msgid "guide.demain.trois_secondes_d_avance"
+msgstr "Three Seconds Ahead · [%s] triggers three anchor strikes then replays their hits. Adjust the angle to hit with an anchor and its echo."
+
+msgid "guide.fantassin.combo_de_base_le"
+msgstr "Basic combo · [%s] × 3. The third hit is the finisher."
+
+msgid "guide.fantassin.percee_enchainee_si_la"
+msgstr "Chained dash strike · [%s] → [%s] → [%s]. If the dash strike hits, the follow-up starts at the second hit."
+
+msgid "guide.fantassin.plongee_en_l_air"
+msgstr "Plunge · [%s] → [%s] in the air. If the impact hits, attack after landing to land the finisher."
+
+msgid "guide.fantassin.tranche_de_rappel_pour"
+msgstr "Recall slice · [%s] to throw, then [%s] to recall. When caught, the sword pulses. Attack within %d ms."
+
+msgid "guide.fantassin.percee_de_rappel_au"
+msgstr "Recall dash strike · On the same signal, [%s] → [%s] to spend the charge while moving."
+
+msgid "hub.commencer_recommencer_l_atelier"
+msgstr "Start / restart the workshop"
+
+msgid "hub.choisi"
+msgstr "   ·   selected"
+
+msgid "hub.verrouille"
+msgstr "   ·   locked: "
+
+msgid "hub.graine"
+msgstr "Seed:"
+
+msgid "hub.vide_au_hasard_code"
+msgstr "empty = random  (BS-… code or any word)"
+
+msgid "hub.retour_au_hub"
+msgstr "Back to the hub"
+
+msgid "hub.la_partie_suspendue_sera"
+msgstr "The suspended run will count as a defeat."
+
+msgid "hub.lancer_quand_meme"
+msgstr "Start anyway"
+
+msgid "hub.partie_suspendue_illisible_ou"
+msgstr "Suspended run unreadable or from another version: counted as abandoned."
+
+msgid "hud.boss_final"
+msgstr "Final boss"
+
+msgid "hud.boss_intermediaire"
+msgstr "Mid-boss"
+
+msgid "hud.ko_title"
+msgstr "K.O.!"
+
+msgid "hud.ko_lives_one"
+msgstr "%d respawn left"
+
+msgid "hud.ko_lives_many"
+msgstr "%d respawns left"
+
+msgid "hud.boss"
+msgstr "BOSS"
+
+msgid "hud.desequilibre"
+msgstr "◆ OFF-BALANCE"
+
+msgid "hud.etourdi"
+msgstr "STUNNED!"
+
+msgid "menu.partie_suspendue_illisible_ou"
+msgstr "Suspended run unreadable or from another version: counted as a defeat."
+
+msgid "menu.parties_victoires_eliminations_meilleur"
+msgstr "Runs: %d   ·   Wins: %d   ·   Kills: %d   ·   Best time: %s   ·   Best level: %d"
+
+msgid "options.moyennes"
+msgstr "Medium"
+
+msgid "options.value_percent"
+msgstr "%d%%"
+
+msgid "options.value_degrees"
+msgstr "%d°"
+
+msgid "options.colorblind_mode"
+msgstr "Colorblind mode"
+
+msgid "options.colorblind.none"
+msgstr "None"
+
+msgid "options.colorblind.protanopia"
+msgstr "Protanopia"
+
+msgid "options.colorblind.deuteranopia"
+msgstr "Deuteranopia"
+
+msgid "options.colorblind.tritanopia"
+msgstr "Tritanopia"
+
+msgid "options.language"
+msgstr "Language"
+
+msgid "options.language.auto"
+msgstr "Automatic (system)"
+
+msgid "Copier"
+msgstr "Copy"
+
+msgid "Rejouer"
+msgstr "Replay"
+
+msgid "MANNEQUIN\nDernier coup : %d%s\nDPS (%d s) : %.0f"
+msgstr "DUMMY\nLast hit: %d%s\nDPS (%d s): %.0f"
+
+msgid "Percée de rappel"
+msgstr "Recall dash strike"
+
+msgid "Tranche de rappel"
+msgstr "Recall slice"
+
+msgid "Reprise de percée"
+msgstr "Dash strike follow-up"
+
+msgid "Finisher de plongée"
+msgstr "Plunge finisher"
+
+msgid "Finisher"
+msgstr "Finisher"
+
+msgid "Percée"
+msgstr "Dash strike"
+
+msgid "Plongée"
+msgstr "Plunge"
+
+msgid "Lame boomerang"
+msgstr "Boomerang Blade"
+
+msgid "Remparts"
+msgstr "Ramparts"
+
+msgid "Remparts chargés"
+msgstr "Charged ramparts"
+
+msgid "Bélier"
+msgstr "Ram"
+
+msgid "Séisme de Faille"
+msgstr "Rift Quake"
+
+msgid "Sceau de braise"
+msgstr "Ember Seal"
+
+msgid "Détonation"
+msgstr "Detonation"
+
+msgid "Retour sur cible marquée"
+msgstr "Return on marked target"
+
+msgid "Appui de l’ultime"
+msgstr "Ultimate anchor strike"
+
+msgid "Écho retardé"
+msgstr "Delayed echo"
+
+msgid "Objet introuvable"
+msgstr "Item not found"
+
+msgid "[%s]  −%d %% PV max  →  objet épique"
+msgstr "[%s]  −%d%% max HP  →  epic item"
+
+msgid "[%s]  Voir l'étal"
+msgstr "[%s]  Browse the stall"
+
+msgid "La Faille est ouverte"
+msgstr "The Rift is open"
+
+msgid "[%s] Entrer : vague plus dure\n+%d or, %d poussière et choix %s ou mieux"
+msgstr "[%s] Enter: harder wave\n+%d gold, %d dust and a %s or better pick"
+
+msgid "Le marchand est parti"
+msgstr "The merchant has left"
+
+msgid "Déjà vendu"
+msgstr "Already sold"
+
+msgid "Trop loin du marchand"
+msgstr "Too far from the merchant"
+
+msgid "RÉCOMPENSE DU BOSS !"
+msgstr "BOSS REWARD!"
+
+msgid "NIVEAU %d !"
+msgstr "LEVEL %d!"
+
+msgid "Nouveau"
+msgstr "New"
+
+msgid "J%d"
+msgstr "P%d"
+
+msgid "Dernière vague avant le boss !"
+msgstr "Last wave before the boss!"
+
+msgid "VAGUE %d"
+msgstr "WAVE %d"
+
+msgid "Niveau %d"
+msgstr "Level %d"
+
+msgid "ÉVEIL"
+msgstr "AWAKENING"
+
+msgid "TRANSFORMATION"
+msgstr "TRANSFORMATION"
+
+msgid "%s : %s"
+msgstr "%s: %s"
+
+msgid "✦ %s"
+msgstr "✦ %s"
+
+msgid "Objets :"
+msgstr "Items:"
+
+msgid "Graine : %s"
+msgstr "Seed: %s"
+
+msgid "%d  (−%.0f %% dégâts physiques)"
+msgstr "%d  (−%.0f%% physical damage)"
+
+msgid "Niveau %s"
+msgstr "Level %s"
+
+msgid "Forge"
+msgstr "Forge"
+
+msgid "Série d'éliminations"
+msgstr "Kill streak"
+
+msgid "Croissance"
+msgstr "Growth"
+
+msgid "Héros"
+msgstr "Hero"
+
+msgid "%s%.0f %% de base"
+msgstr "%s%.0f%% base"
+
+msgid "Série ×%d   +%.0f %% dégâts"
+msgstr "Streak ×%d   +%.0f%% damage"
+
+msgid "Clic G"
+msgstr "LMB"
+
+msgid "Clic D"
+msgstr "RMB"
+
+msgid "Molette"
+msgstr "Wheel"
+
+msgid "Prépare-toi…"
+msgstr "Get ready…"
+
+msgid "Vague %d / %d"
+msgstr "Wave %d / %d"
+
+msgid "reste %s"
+msgstr "%s left"
+
+msgid "Relances : %d"
+msgstr "Rerolls: %d"
+
+msgid "VICTOIRE"
+msgstr "VICTORY"
+
+msgid "DÉFAITE"
+msgstr "DEFEAT"
+
+msgid "Temps écoulé"
+msgstr "Time is up"
+
+msgid "Partie abandonnée"
+msgstr "Run abandoned"
+
+msgid "Le boss n'a pas pu apparaître"
+msgstr "The boss could not spawn"
+
+msgid "Plus de réapparition"
+msgstr "No respawns left"
+
+msgid "Temps : %s"
+msgstr "Time: %s"
+
+msgid "Niveau : %d"
+msgstr "Level: %d"
+
+msgid "Vague atteinte : %d"
+msgstr "Wave reached: %d"
+
+msgid "Dégâts infligés : %d"
+msgstr "Damage dealt: %d"
+
+msgid "Boss"
+msgstr "Boss"
+
+msgid "PHASE %s"
+msgstr "PHASE %s"
+
+msgid "%s : %s · inchangé"
+msgstr "%s: %s · unchanged"
+
+msgid "Objet généré"
+msgstr "Generated item"
+
+msgid "Rejouer  (Entrée)"
+msgstr "Replay  (Enter)"
+
+msgid "Hub  (Échap)"
+msgstr "Hub  (Esc)"
+
+msgid "Affaire conclue."
+msgstr "Deal done."
+
+msgid "MARCHAND LOUCHE"
+msgstr "SHADY MERCHANT"
+
+msgid "Reprendre la partie"
+msgstr "Resume run"
+
+msgid "%s  ·  %s  ·  %d or  (−%d %%)"
+msgstr "%s  ·  %s  ·  %d gold  (−%d%%)"
+
+msgid "Maudit : %s"
+msgstr "Cursed: %s"
+
+msgid "« %s »"
+msgstr "“%s”"
+
+msgid "%d or"
+msgstr "%d gold"
+
+msgid "OBJETS"
+msgstr "ITEMS"
+
+msgid "STATISTIQUES"
+msgstr "STATISTICS"
+
+msgid "Aucun objet pour l'instant."
+msgstr "No items yet."
+
+msgid "  (plafond)"
+msgstr "  (cap)"
+
+msgid "Graine : %d"
+msgstr "Seed: %d"
+
+msgid "Réapparition dans %.1f s"
+msgstr "Respawning in %.1f s"
+
+msgid "+%d %s"
+msgstr "+%d %s"
+
+msgid "  ·  "
+msgstr "  ·  "
+
+msgid "de temps de recharge de la compétence"
+msgstr "skill cooldown"
+
+msgid "temps de recharge de la compétence"
+msgstr "skill cooldown"
+
+msgid "Ressource inconnue : %s"
+msgstr "Unknown resource: %s"
+
+msgid "Coût invalide"
+msgstr "Invalid cost"
+
+msgid "Il manque %s"
+msgstr "Missing %s"
+
+msgid " et "
+msgstr " and "
+
+msgid "Éveil"
+msgstr "Awakening"
+
+msgid "%s %d/%d → TRANSFORMATION : %s !"
+msgstr "%s %d/%d → TRANSFORMATION: %s!"
+
+msgid "La Faille"
+msgstr "The Rift"
+
+msgid "Autel du Pacte"
+msgstr "Pact Altar"
+
+msgid "PV max trop bas pour un autre pacte"
+msgstr "Max HP too low for another pact"
+
+msgid "La partie est terminée"
+msgstr "The run is over"
+
+msgid "Impossible pendant un K.O."
+msgstr "Not possible while knocked out"
+
+msgid "Acheteur absent de la partie"
+msgstr "Buyer not in the run"
+
+msgid "Seul le serveur valide les transactions"
+msgstr "Only the server validates transactions"
+
+msgid "[%s]  Piller (%d or, embuscade)  ·  Rester près : escorter"
+msgstr "[%s]  Loot (%d gold, ambush)  ·  Stay close: escort"
+
+msgid "%d coffre(s)  ·  %d s"
+msgstr "%d chest(s)  ·  %d s"
+
+msgid "[%s]  Ouvrir : %d coffres en %d s… et ce qui en sort"
+msgstr "[%s]  Open: %d chests in %d s… and whatever comes out"
+
+msgid "Lancer les remparts"
+msgstr "Throw the ramparts"
+
+msgid "Retour"
+msgstr "Back"
+
+msgid "Rappeler la lame"
+msgstr "Recall the blade"
+
+msgid "Lame"
+msgstr "Blade"
+
+msgid "Croissants en retour"
+msgstr "Crescents returning"
+
+msgid "Croissants déployés · Finisher prêt"
+msgstr "Crescents spread · Finisher ready"
+
+msgid "Croissants à lancer  %d / %d"
+msgstr "Crescents to throw  %d / %d"
+
+msgid "Code incomplet ou mal recopié."
+msgstr "Incomplete or miscopied code."
+
+msgid "Aucune partie jouée pour l'instant."
+msgstr "No runs played yet."
+
+msgid "Franchis la Porte de l'Arène !"
+msgstr "Step through the Arena Gate!"
+
+msgid "Parties jouées : %d"
+msgstr "Runs played: %d"
+
+msgid "Victoires : %d  (%s)   ·   Défaites : %d   ·   Abandons : %d"
+msgstr "Wins: %d  (%s)   ·   Defeats: %d   ·   Abandons: %d"
+
+msgid "Ennemis abattus : %d   ·   Dégâts infligés : %d"
+msgstr "Enemies slain: %d   ·   Damage dealt: %d"
+
+msgid "Temps de jeu : %s   ·   Meilleur temps : %s"
+msgstr "Play time: %s   ·   Best time: %s"
+
+msgid "Meilleur niveau : %d"
+msgstr "Best level: %d"
+
+msgid "%d partie"
+msgstr "%d run"
+
+msgid "%d parties"
+msgstr "%d runs"
+
+msgid "%d victoire"
+msgstr "%d win"
+
+msgid "%d victoires"
+msgstr "%d wins"
+
+msgid "%s : %s  ·  %s (%s)  ·  meilleur temps %s  ·  niv. max %d"
+msgstr "%s: %s  ·  %s (%s)  ·  best time %s  ·  max lvl %d"
+
+msgid "%s  ·  %s  ·  %s  ·  %s  ·  niv. %d  ·  %s"
+msgstr "%s  ·  %s  ·  %s  ·  %s  ·  lvl %d  ·  %s"
+
+msgid "Reprendre la partie  —  %s · vague %d · %s"
+msgstr "Resume run  —  %s · wave %d · %s"
+
+msgid "Condition de déblocage à découvrir."
+msgstr "Unlock condition to be discovered."
+
+msgid "Suspendre et quitter"
+msgstr "Suspend and quit"
+
+msgid "Suspendre — Disponible à la fin de la vague"
+msgstr "Suspend — Available at the end of the wave"
+
+msgid "%d lames, %d dégâts chacune"
+msgstr "%d blades, %d damage each"
+
+msgid "PV %d   ·   Armure %d   ·   Vitesse %.1f m/s"
+msgstr "HP %d   ·   Armor %d   ·   Speed %.1f m/s"
+
+msgid "Attaque : combo de %d coups (%s dégâts), portée %.1f m"
+msgstr "Attack: %d-hit combo (%s damage), range %.1f m"
+
+msgid "Compétence : %s, %d dégâts de base, recharge %.1f s"
+msgstr "Skill: %s, %d base damage, cooldown %.1f s"
+
+msgid "Ultime : %s"
+msgstr "Ultimate: %s"
+
+msgid "LA FAILLE S'OUVRE"
+msgstr "THE RIFT OPENS"
+
+msgid "Entre dans la Faille : vague plus dure, meilleure récompense."
+msgstr "Step into the Rift: tougher wave, better reward."
+
+msgid "VAGUE DE FAILLE"
+msgstr "RIFT WAVE"
+
+msgid "Survis, et la Faille paiera."
+msgstr "Survive, and the Rift will pay."
+
+msgid "HORDE !"
+msgstr "HORDE!"
+
+msgid "Ils sont beaucoup. Vraiment beaucoup."
+msgstr "There are many. Really many."
+
+msgid "FEU D'ARTIFICE !"
+msgstr "FIREWORKS!"
+
+msgid "Garde tes distances… ou renvoie-les."
+msgstr "Keep your distance… or send them back."
+
+msgid "LA GARDE"
+msgstr "THE GUARD"
+
+msgid "Contourne les boucliers."
+msgstr "Go around the shields."
+
+msgid "CHASSE À L'ÉLITE"
+msgstr "ELITE HUNT"
+
+msgid "Deux gros poissons."
+msgstr "Two big fish."
+
+msgid "Tranche rapide"
+msgstr "Quick slice"
+
+msgid "Partie complète"
+msgstr "Full run"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Deux réapparitions. La partie telle qu'elle est réglée."
+msgstr "Two respawns. The run as it was tuned."
+
+msgid "Difficile"
+msgstr "Hard"
+
+msgid "Une réapparition. Plus d'ennemis, plus solides, qui frappent plus fort."
+msgstr "One respawn. More enemies, sturdier, hitting harder."
+
+msgid "Cauchemar"
+msgstr "Nightmare"
+
+msgid "Une seule vie. Une marée d'ennemis dès la première vague."
+msgstr "A single life. A tide of enemies from the very first wave."
+
+msgid "Commun"
+msgstr "Common"
+
+msgid "Rare"
+msgstr "Rare"
+
+msgid "Super rare"
+msgstr "Super rare"
+
+msgid "Épique"
+msgstr "Epic"
+
+msgid "Légendaire"
+msgstr "Legendary"
+
+msgid "Unique"
+msgstr "Unique"
+
+msgid "Puissance brute"
+msgstr "Raw Power"
+
+msgid "+10 % de dégâts."
+msgstr "+10% damage."
+
+msgid "Bottes Légères"
+msgstr "Light Boots"
+
+msgid "+10 % de vitesse de déplacement."
+msgstr "+10% movement speed."
+
+msgid "Réserve vitale"
+msgstr "Vital Reserve"
+
+msgid "+20 PV max."
+msgstr "+20 max HP."
+
+msgid "Aimant Rouillé"
+msgstr "Rusty Magnet"
+
+msgid "+2 m de portée pour ramasser l'XP."
+msgstr "+2 m pickup range for XP."
+
+msgid "Dague Phase"
+msgstr "Phase Dagger"
+
+msgid "Ton dash laisse un écho qui frappe autour de son point de départ."
+msgstr "Your dash leaves an echo that strikes around its starting point."
+
+msgid "Gant de Surcharge"
+msgstr "Overload Gauntlet"
+
+msgid "Tous les 5 coups portés, un éclair rebondit entre les ennemis proches."
+msgstr "Every 5 hits landed, a lightning bolt bounces between nearby enemies."
+
+msgid "Vampirisme Rouillé"
+msgstr "Rusty Vampirism"
+
+msgid "Chaque élimination te rend 2 PV."
+msgstr "Each kill restores 2 HP."
+
+msgid "Réflexes Vifs"
+msgstr "Sharp Reflexes"
+
+msgid "-20 % de recharge du dash."
+msgstr "-20% dash cooldown."
+
+msgid "Frénésie"
+msgstr "Frenzy"
+
+msgid "+25 % de vitesse d'attaque."
+msgstr "+25% attack speed."
+
+msgid "Catalyseur"
+msgstr "Catalyst"
+
+msgid "+30 % de dégâts de compétence, −10 % de temps de recharge."
+msgstr "+30% skill damage, −10% cooldown."
+
+msgid "Œil du Chasseur"
+msgstr "Hunter's Eye"
+
+msgid "+20 % de chance de critique, critiques +50 % plus forts."
+msgstr "+20% crit chance, crits hit 50% harder."
+
+msgid "Boomerang Jumeau"
+msgstr "Twin Boomerang"
+
+msgid "Lance une lame de plus, en éventail."
+msgstr "Throws one more blade, in a fan."
+
+msgid "Lame de renfort"
+msgstr "Reinforcement Blade"
+
+msgid "Lance une lame boomerang de plus en éventail. Jusqu’à 4 exemplaires."
+msgstr "Throws one more boomerang blade in a fan. Up to 4 copies."
+
+msgid "Finisher Explosif"
+msgstr "Explosive Finisher"
+
+msgid "Le 3e coup du combo provoque une explosion."
+msgstr "The combo's 3rd hit causes an explosion."
+
+msgid "Cœur de Réacteur Maudit"
+msgstr "Cursed Reactor Core"
+
+msgid "Dégâts ×1,5… mais −30 PV max. Qui a dit que c'était une bonne idée ?"
+msgstr "Damage ×1.5… but −30 max HP. Who said this was a good idea?"
+
+msgid "Cape du Dernier Souffle"
+msgstr "Cloak of the Last Breath"
+
+msgid "Un coup mortel te laisse à 1 PV et repousse tout ; 4 s où tes coups te soignent. Se recharge en 30 éliminations."
+msgstr "A lethal hit leaves you at 1 HP and pushes everything back; for 4 s your hits heal you. Recharges in 30 kills."
+
+msgid "Cadence de combat"
+msgstr "Combat Cadence"
+
+msgid "+15 % de vitesse d’attaque."
+msgstr "+15% attack speed."
+
+msgid "Canalisation"
+msgstr "Channeling"
+
+msgid "+30 % de dégâts de compétence."
+msgstr "+30% skill damage."
+
+msgid "Plaques de blindage"
+msgstr "Armor Plates"
+
+msgid "+15 d’armure."
+msgstr "+15 armor."
+
+msgid "Recharge tactique"
+msgstr "Tactical Recharge"
+
+msgid "-15 % de temps de recharge de la compétence."
+msgstr "-15% skill cooldown."
+
+msgid "+20 % de dégâts."
+msgstr "+20% damage."
+
+msgid "+40 PV max."
+msgstr "+40 max HP."
+
+msgid "+50 % de dégâts de compétence."
+msgstr "+50% skill damage."
+
+msgid "+27 d’armure."
+msgstr "+27 armor."
+
+msgid "-22 % de temps de recharge de la compétence. −2 % de recharge du dash."
+msgstr "-22% skill cooldown. −2% dash cooldown."
+
+msgid "+30 % de dégâts."
+msgstr "+30% damage."
+
+msgid "+60 PV max."
+msgstr "+60 max HP."
+
+msgid "+40 % de vitesse d’attaque."
+msgstr "+40% attack speed."
+
+msgid "+75 % de dégâts de compétence."
+msgstr "+75% skill damage."
+
+msgid "+40 d’armure."
+msgstr "+40 armor."
+
+msgid "-32 % de temps de recharge de la compétence. −4 % de recharge du dash."
+msgstr "-32% skill cooldown. −4% dash cooldown."
+
+msgid "+40 % de dégâts."
+msgstr "+40% damage."
+
+msgid "+100 PV max."
+msgstr "+100 max HP."
+
+msgid "+70 % de vitesse d’attaque."
+msgstr "+70% attack speed."
+
+msgid "+140 % de dégâts de compétence."
+msgstr "+140% skill damage."
+
+msgid "+68 d’armure."
+msgstr "+68 armor."
+
+msgid "-48 % de temps de recharge de la compétence. −9 % de recharge du dash."
+msgstr "-48% skill cooldown. −9% dash cooldown."
+
+msgid "+50 % de dégâts."
+msgstr "+50% damage."
+
+msgid "+150 PV max."
+msgstr "+150 max HP."
+
+msgid "+100 % de vitesse d’attaque."
+msgstr "+100% attack speed."
+
+msgid "+220 % de dégâts de compétence."
+msgstr "+220% skill damage."
+
+msgid "+110 d’armure."
+msgstr "+110 armor."
+
+msgid "-62 % de temps de recharge de la compétence. −20 % de recharge du dash."
+msgstr "-62% skill cooldown. −20% dash cooldown."
+
+msgid "Bélier résonant"
+msgstr "Resonant Ram"
+
+msgid "+9 % au rayon de l’onde du Bélier et +20 % à ses dégâts."
+msgstr "+9% Ram wave radius and +20% to its damage."
+
+msgid "+27 % au rayon de l’onde du Bélier et +40 % à ses dégâts."
+msgstr "+27% Ram wave radius and +40% to its damage."
+
+msgid "Éclat d’obsidienne"
+msgstr "Obsidian Shard"
+
+msgid "Un croissant de plus rejoint tes volées. Jusqu’à 6 croissants bonus, forge comprise."
+msgstr "One more crescent joins your volleys. Up to 6 bonus crescents, forge included."
+
+msgid "Tempête élargie"
+msgstr "Widened Storm"
+
+msgid "La Tempête dévorante projette 4 lames de plus (12 au lieu de 8)."
+msgstr "The Devouring Storm throws 4 more blades (12 instead of 8)."
+
+msgid "Flammèches"
+msgstr "Embers"
+
+msgid "Chaque pulsation du Sceau de braise projette 1 flammèche vers un ennemi proche, d’abord hors du sceau."
+msgstr "Each Ember Seal pulse throws 1 ember at a nearby enemy, preferring those outside the seal."
+
+msgid "Chaque pulsation du Sceau de braise projette 2 flammèches vers les ennemis proches, d’abord hors du sceau."
+msgstr "Each Ember Seal pulse throws 2 embers at nearby enemies, preferring those outside the seal."
+
+msgid "Gerbe de tessons"
+msgstr "Shard Spray"
+
+msgid "Le finisher des croissants projette 2 tessons enflammés en éventail."
+msgstr "The crescent finisher throws 2 flaming shards in a fan."
+
+msgid "Le finisher des croissants projette 5 tessons enflammés en éventail."
+msgstr "The crescent finisher throws 5 flaming shards in a fan."
+
+msgid "Double couronne"
+msgstr "Double Crown"
+
+msgid "La Couronne ardente frappe une seconde fois à pleins dégâts, et cette vague pose 3 braises."
+msgstr "The Blazing Crown strikes a second time at full damage, and this wave places 3 embers."
+
+msgid "Acier vivant"
+msgstr "Living Steel"
+
+msgid "+70 % d’effet pour Acier résonant : l’armure gagnée donne plus de dégâts, plafond relevé d’autant."
+msgstr "+70% effect for Resonant Steel: armor gained gives more damage, cap raised accordingly."
+
+msgid "Blindage réactif"
+msgstr "Reactive Plating"
+
+msgid "Chaque coup encaissé en garde donne +2 d’armure pour le reste de la partie (maximum +20)."
+msgstr "Each hit blocked on guard gives +2 armor for the rest of the run (maximum +20)."
+
+msgid "Chaque coup encaissé en garde donne +4 d’armure pour le reste de la partie (maximum +40)."
+msgstr "Each hit blocked on guard gives +4 armor for the rest of the run (maximum +40)."
+
+msgid "Emprise profonde"
+msgstr "Deep Grasp"
+
+msgid "+1 marque d'Emprise par ennemi : la lame arrache plus de dégâts et de recharge."
+msgstr "+1 Grasp mark per enemy: the blade rips out more damage and cooldown."
+
+msgid "Rallonge d’énergie"
+msgstr "Energy Extension"
+
+msgid "Une lame d’énergie prolonge l’épée : +15 % de portée du combo."
+msgstr "An energy blade extends the sword: +15% combo reach."
+
+msgid "Une lame d’énergie prolonge l’épée : +35 % de portée du combo."
+msgstr "An energy blade extends the sword: +35% combo reach."
+
+msgid "Mesure d’avance"
+msgstr "Head Start"
+
+msgid "Un coup de Contretemps touché retire 0,2 s à l’Aller-retour. Recharge restante : au moins 1 s."
+msgstr "An Offbeat hit that lands removes 0.2 s from the Round Trip. Remaining cooldown: at least 1 s."
+
+msgid "Un coup de Contretemps touché retire 0,45 s à l’Aller-retour. Recharge restante : au moins 1 s."
+msgstr "An Offbeat hit that lands removes 0.45 s from the Round Trip. Remaining cooldown: at least 1 s."
+
+msgid "Tranche dévorante"
+msgstr "Devouring Slice"
+
+msgid "Le coup armé par le rappel de la lame pose 2 marques d'Emprise de plus."
+msgstr "The strike armed by the blade recall places 2 more Grasp marks."
+
+msgid "Le coup armé par le rappel pose 2 marques d'Emprise de plus et son bonus passe de +6 à +12 dégâts."
+msgstr "The recall-armed strike places 2 more Grasp marks and its bonus goes from +6 to +12 damage."
+
+msgid "Tempête d'Emprise"
+msgstr "Grasp Storm"
+
+msgid "Les lames de la Tempête frappent 50 % plus fort, arrachent l'Emprise puis la reposent ; ta lame se recharge."
+msgstr "The Storm blades hit 50% harder, rip out the Grasp then place it again; your blade recharges."
+
+msgid "Parade parfaite"
+msgstr "Perfect Parry"
+
+msgid "Un coup encaissé moins de 0,17 s après avoir levé la garde remplit le stock d'un coup."
+msgstr "A hit taken less than 0.17 s after raising the guard fills the stock at once."
+
+msgid "Un coup encaissé moins de 0,27 s après avoir levé la garde remplit le stock, 30 % plus grand."
+msgstr "A hit taken less than 0.27 s after raising the guard fills the stock, 30% larger."
+
+msgid "Citadelle chargée"
+msgstr "Charged Citadel"
+
+msgid "La Citadelle ajoute 3 fois ton stock de garde, puis 3 s de garde ; le stock repris repart seul à la fin."
+msgstr "The Citadel adds 3 times your guard stock, then 3 s of guard; the stock taken back leaves on its own at the end."
+
+msgid "Soufflet ardent"
+msgstr "Blazing Bellows"
+
+msgid "Le Sceau de braise pulse une fois de plus (flammèches comprises)."
+msgstr "The Ember Seal pulses one more time (embers included)."
+
+msgid "Le Sceau de braise pulse deux fois de plus (flammèches comprises)."
+msgstr "The Ember Seal pulses two more times (embers included)."
+
+msgid "Braise contenue"
+msgstr "Contained Ember"
+
+msgid "Détoner le Sceau ajoute ses pulsations restantes et lance les flammèches débloquées."
+msgstr "Detonating the Seal adds its remaining pulses and throws the unlocked embers."
+
+msgid "Détoner le Sceau ajoute deux fois les dégâts des pulsations restantes et lance les flammèches débloquées."
+msgstr "Detonating the Seal adds twice the damage of the remaining pulses and throws the unlocked embers."
+
+msgid "Chute ardente"
+msgstr "Blazing Fall"
+
+msgid "L'onde de l'attaque aérienne fait détoner ton sceau à toute distance et rend 1 s de recharge."
+msgstr "The aerial attack wave detonates your seal from any distance and refunds 1 s of cooldown."
+
+msgid "Premier pas"
+msgstr "First Step"
+
+msgid "L'aller de l'Aller-retour marque les ennemis traversés."
+msgstr "The outward leg of the Round Trip marks the enemies it passes through."
+
+msgid "L’aller marque et inflige 50 % des dégâts de base du retour. La marque bonifie le retour."
+msgstr "The outward leg marks and deals 50% of the return’s base damage. The mark boosts the return."
+
+msgid "Boucle temporelle"
+msgstr "Time Loop"
+
+msgid "Un retour sur une cible marquée rend 35 % de la recharge de l'Aller-retour."
+msgstr "A return on a marked target refunds 35% of the Round Trip cooldown."
+
+msgid "Un retour sur une cible marquée rend 70 % de la recharge de l'Aller-retour."
+msgstr "A return on a marked target refunds 70% of the Round Trip cooldown."
+
+msgid "Temps rendu"
+msgstr "Time Returned"
+
+msgid "Un retour sur une cible marquée remplit la réserve de soin de Temps volé."
+msgstr "A return on a marked target fills the Stolen Time healing reserve."
+
+msgid "Un retour sur une cible marquée remplit la réserve de Temps volé, 50 % plus grande."
+msgstr "A return on a marked target fills the Stolen Time reserve, 50% larger."
+
+msgid "Trois temps"
+msgstr "Three Beats"
+
+msgid "Les échos frappent deux fois plus fort et marquent 6 s. Le dernier recharge l’Aller-retour."
+msgstr "Echoes hit twice as hard and mark for 6 s. The last one recharges the Round Trip."
+
+msgid "Pointe plongeante"
+msgstr "Plunging Point"
+
+msgid "+20 % de dégâts pour la pointe et l’onde de l’Estoc plongeant."
+msgstr "+20% damage for the tip and the wave of the Plunging Thrust."
+
+msgid "Tranchant de retour"
+msgstr "Return Edge"
+
+msgid "+20 % aux dégâts de base au retour du boomerang et +33 % au bonus du coup armé par rappel."
+msgstr "+20% base damage on the boomerang return and +33% to the recall-armed strike bonus."
+
+msgid "Bélier de siège"
+msgstr "Siege Ram"
+
+msgid "+20 % de dégâts pour la charge et l’onde du Bélier."
+msgstr "+20% damage for the Ram’s charge and wave."
+
+msgid "Ligne de remparts"
+msgstr "Rampart Line"
+
+msgid "+20 % de portée pour les remparts du combo et +9 % de rayon pour l’onde du Bélier."
+msgstr "+20% range for the combo ramparts and +9% radius for the Ram wave."
+
+msgid "Éruption ardente"
+msgstr "Blazing Eruption"
+
+msgid "+20 % de dégâts pour l’attaque aérienne de Sévère."
+msgstr "+20% damage for Sévère’s aerial attack."
+
+msgid "Fournaise royale"
+msgstr "Royal Furnace"
+
+msgid "La Couronne refrappe à 20 % des dégâts. +15 % aux dégâts de base de la détonation du Sceau."
+msgstr "The Crown strikes again at 20% damage. +15% base damage on the Seal’s detonation."
+
+msgid "Contrebas"
+msgstr "Low Ground"
+
+msgid "+20 % de dégâts au Piqué, bonus de rebond compris."
+msgstr "+20% Dive damage, bounce bonus included."
+
+msgid "Repli anticipé"
+msgstr "Early Retreat"
+
+msgid "+14 % de délai pour revenir. Le retour marqué rend 18 % de recharge du dash."
+msgstr "+14% time to return. The marked return refunds 18% of the dash cooldown."
+
+msgid "Ressac d’acier"
+msgstr "Steel Undertow"
+
+msgid "Quatre lames naissent aux abords de la Tempête, aspirent la meute vers toi et arrachent l'Emprise."
+msgstr "Four blades appear around the Storm, pull the pack toward you and rip out the Grasp."
+
+msgid "Citadelle inversée"
+msgstr "Inverted Citadel"
+
+msgid "Attire les ennemis de loin, puis la Citadelle frappe 0,4 s après sans repousser et étourdit 0,6 s."
+msgstr "Pulls enemies in from afar, then the Citadel strikes 0.4 s later without pushing back and stuns for 0.6 s."
+
+msgid "Couronne des bûchers"
+msgstr "Crown of Pyres"
+
+msgid "Laisse jusqu’à trois pièges de feu aux points d’impact de la Couronne. Ils explosent après une courte pause."
+msgstr "Leaves up to three fire traps at the Crown’s impact points. They explode after a short pause."
+
+msgid "Point zéro"
+msgstr "Ground Zero"
+
+msgid "Le dernier écho se referme en explosion qui rejoue la moitié des dégâts de l’ultime autour de lui."
+msgstr "The last echo collapses into an explosion that replays half the ultimate’s damage around it."
+
+msgid "dégâts de compétence"
+msgstr "skill damage"
+
+msgid "dégâts"
+msgstr "damage"
+
+msgid "vitesse d'attaque"
+msgstr "attack speed"
+
+msgid "vitesse de déplacement"
+msgstr "movement speed"
+
+msgid "recharge du dash"
+msgstr "dash cooldown"
+
+msgid "recharge de la compétence"
+msgstr "skill cooldown"
+
+msgid "chance de critique"
+msgstr "crit chance"
+
+msgid "points d'armure"
+msgstr "armor points"
+
+msgid "PV max"
+msgstr "max HP"
+
+msgid "m de portée de ramassage"
+msgstr "m pickup range"
+
+msgid "dégâts critiques"
+msgstr "crit damage"
+
+msgid "Rappeler la lame projette quatre nouvelles lames dans la direction visée."
+msgstr "Recalling the blade throws four new blades in the aimed direction."
+
+msgid "Le premier coup encaissé en garde déclenche une onde autour de Brèche."
+msgstr "The first hit blocked on guard triggers a wave around Brèche."
+
+msgid "Le Sceau de braise explose toujours à sa dernière pulsation."
+msgstr "The Ember Seal always explodes on its last pulse."
+
+msgid "Revenir à l'ancre fait exploser le point de départ."
+msgstr "Returning to the anchor makes the starting point explode."
+
+msgid "Ton dash laisse un écho qui frappe."
+msgstr "Your dash leaves an echo that strikes."
+
+msgid "Tous les 5 coups, un éclair rebondit."
+msgstr "Every 5 hits, a lightning bolt bounces."
+
+msgid "Chaque élimination te soigne."
+msgstr "Each kill heals you."
+
+msgid "Une lame boomerang de plus."
+msgstr "One more boomerang blade."
+
+msgid "Le 3e coup du combo explose."
+msgstr "The combo's 3rd hit explodes."
+
+msgid "Chaque élimination réduit tes recharges."
+msgstr "Each kill shortens your cooldowns."
+
+msgid "La Tempête dévorante projette plus de lames."
+msgstr "The Devouring Storm throws more blades."
+
+msgid "Un coup mortel te laisse debout ; tes coups te soignent un moment."
+msgstr "A lethal hit leaves you standing; your hits heal you for a while."
+
+msgid "La Tempête dévorante pose l'Emprise."
+msgstr "The Devouring Storm places the Grasp."
+
+msgid "Les échos de l'ultime marquent leurs cibles."
+msgstr "The ultimate’s echoes mark their targets."
+
+msgid "Un coup reçu libère une onde de choc."
+msgstr "A hit taken releases a shockwave."
+
+msgid "La Rancune"
+msgstr "Grudge"
+
+msgid "Le Pardon Tardif"
+msgstr "Late Pardon"
+
+msgid "L'Écho"
+msgstr "Echo"
+
+msgid "La Dernière Blague"
+msgstr "Last Joke"
+
+msgid "Le Serment Rouillé"
+msgstr "Rusty Oath"
+
+msgid "La Colère Polie"
+msgstr "Polite Wrath"
+
+msgid "Le Regret Brillant"
+msgstr "Shining Regret"
+
+msgid "La Promesse Fêlée"
+msgstr "Cracked Promise"
+
+msgid "Vulcain"
+msgstr "Vulcain"
+
+msgid "la Faille"
+msgstr "the Rift"
+
+msgid "l'Étoile Morte"
+msgstr "the Dead Star"
+
+msgid "Madame Rancune"
+msgstr "Madame Rancune"
+
+msgid "Coach Bot-7"
+msgstr "Coach Bot-7"
+
+msgid "personne"
+msgstr "nobody"
+
+msgid "ton pire ennemi"
+msgstr "your worst enemy"
+
+msgid "un dieu fatigué"
+msgstr "a tired god"
+
+msgid "Puissance"
+msgstr "Power"
+
+msgid "Cadence"
+msgstr "Cadence"
+
+msgid "Vitalité"
+msgstr "Vitality"
+
+msgid "Armure"
+msgstr "Armor"
+
+msgid "Recharge"
+msgstr "Cooldown"
+
+msgid "Bourreau"
+msgstr "Executioner"
+
+msgid "Orage"
+msgstr "Thunderstorm"
+
+msgid "La foudre suit tes coups ; +10 % vitesse d'attaque."
+msgstr "Lightning follows your hits; +10% attack speed."
+
+msgid "Colosse"
+msgstr "Colossus"
+
+msgid "+30 PV max ; chaque élimination te soigne."
+msgstr "+30 max HP; each kill heals you."
+
+msgid "Bastion"
+msgstr "Bastion"
+
+msgid "Chaque coup reçu libère une onde de choc."
+msgstr "Each hit taken releases a shockwave."
+
+msgid "Arcaniste"
+msgstr "Arcanist"
+
+msgid "Compétence +45 % dégâts, −15 % recharge."
+msgstr "Skill +45% damage, −15% cooldown."
+
+msgid "Horloger"
+msgstr "Clockmaker"
+
+msgid "Dash plus fréquent, et il laisse un écho."
+msgstr "More frequent dash, and it leaves an echo."
+
+msgid "Lame de l'Aube"
+msgstr "Blade of Dawn"
+
+msgid "L'épée s'allonge et la Lame boomerang frappe plus fort."
+msgstr "The sword lengthens and the Boomerang Blade hits harder."
+
+msgid "Reine des Braises"
+msgstr "Queen of Embers"
+
+msgid "Une braise de plus, des détonations plus fortes."
+msgstr "One more ember, stronger detonations."
+
+msgid "Citadelle vivante"
+msgstr "Living Citadel"
+
+msgid "Ton armure frappe encore plus fort."
+msgstr "Your armor hits even harder."
+
+msgid "Spectre de Demain"
+msgstr "Spectre of Tomorrow"
+
+msgid "Coups de pied plus fréquents, critiques plus sûrs."
+msgstr "More frequent kicks, more reliable crits."
+
+msgid "Rapide"
+msgstr "Fast"
+
+msgid "Blindé"
+msgstr "Armored"
+
+msgid "Incendiaire"
+msgstr "Incendiary"
+
+msgid "Instable"
+msgstr "Unstable"
+
+msgid "L’ASTRARIQUE"
+msgstr "THE ASTRARIQUE"
+
+msgid "Gardienne des astres morts"
+msgstr "Keeper of the dead stars"
+
+msgid "LE CONTREMAÎTRE"
+msgstr "THE FOREMAN"
+
+msgid "Maître des presses de la Fonderie"
+msgstr "Master of the Foundry presses"
+
+msgid "LA MÈRE-CRACHAT"
+msgstr "THE SPITMOTHER"
+
+msgid "Matrice des cuves"
+msgstr "Matrix of the vats"
+
+msgid "LE GRAND RECYCLEUR"
+msgstr "THE GREAT RECYCLER"
+
+msgid "La mâchoire de l’arène"
+msgstr "The jaw of the arena"
+
+msgid "« Tu esquives toujours à gauche. »"
+msgstr "“You always dodge left.”"
+
+msgid "« Toujours à droite. Prévisible. »"
+msgstr "“Always right. Predictable.”"
+
+msgid "« Tu recules encore ? Je viens te chercher. »"
+msgstr "“Backing away again? I’m coming for you.”"
+
+msgid "« Tu fonces toujours dans le tas. Parfait. »"
+msgstr "“You always charge into the crowd. Perfect.”"
+
+msgid "Le Fantassin Consumé"
+msgstr "The Consumed Fantassin"
+
+msgid "Combattant"
+msgstr "Fighter"
+
+msgid "Combo d'épée"
+msgstr "Sword combo"
+
+msgid "Estoc plongeant"
+msgstr "Plunging Thrust"
+
+msgid "Emprise"
+msgstr "Grasp"
+
+msgid "Tempête dévorante"
+msgstr "Devouring Storm"
+
+msgid "Estoc chargé"
+msgstr "Charged Thrust"
+
+msgid "Lame montante"
+msgstr "Rising Blade"
+
+msgid "Moulinet"
+msgstr "Whirl"
+
+msgid "Rattrapage en dash"
+msgstr "Dash catch"
+
+msgid "Estoc dévorant"
+msgstr "Devouring Thrust"
+
+msgid "Moulinet-Lame"
+msgstr "Blade Whirl"
+
+msgid "Estoc chargé armé"
+msgstr "Armed Charged Thrust"
+
+msgid "Clic maintenu"
+msgstr "Hold click"
+
+msgid "Ruée à l'estoc, jusqu'à 72 dégâts ; s'il touche, le clic suivant est le finisher."
+msgstr "Thrusting rush, up to 72 damage; if it hits, the next click is the finisher."
+
+msgid "Clic puis saut"
+msgstr "Click then jump"
+
+msgid "Taille ascendante, puis enchaîne sur l'estoc plongeant."
+msgstr "Upward slash, then chains into the plunging thrust."
+
+msgid "Saut + clic"
+msgstr "Jump + click"
+
+msgid "Plonge et plante la lame ; onde de choc autour."
+msgstr "Dives and plants the blade; shockwave around."
+
+msgid "Clic, clic, pause, clic"
+msgstr "Click, click, pause, click"
+
+msgid "Finisher en tour complet qui pose 2 marques d'Emprise."
+msgstr "Full-spin finisher that places 2 Grasp marks."
+
+msgid "Dash près de la lame lancée"
+msgstr "Dash near the thrown blade"
+
+msgid "Rattrape la lame en vol et ouvre le finisher."
+msgstr "Catches the blade in flight and opens the finisher."
+
+msgid "Estoc plongeant sur un ennemi marqué"
+msgstr "Plunging Thrust on a marked enemy"
+
+msgid "Arrache les marques d'Emprise de la cible."
+msgstr "Rips the target's Grasp marks out."
+
+msgid "Lancer la lame pendant le Moulinet"
+msgstr "Throw the blade during the Whirl"
+
+msgid "La lame part en cercle sur 360°."
+msgstr "The blade flies out in a 360° circle."
+
+msgid "Estoc chargé juste après avoir rattrapé la lame"
+msgstr "Charged Thrust right after catching the blade"
+
+msgid "Bonus de rappel doublé, ruée invulnérable un instant."
+msgstr "Recall bonus doubled, briefly invulnerable rush."
+
+msgid "Brèche"
+msgstr "Brèche"
+
+msgid "Rempart"
+msgstr "Rampart"
+
+msgid "Droite, gauche, rupture"
+msgstr "Right, left, rupture"
+
+msgid "Remparts impériaux"
+msgstr "Imperial Ramparts"
+
+msgid "Citadelle de Faille"
+msgstr "Rift Citadel"
+
+msgid "Acier résonant"
+msgstr "Resonant Steel"
+
+msgid "Mur d'acier"
+msgstr "Steel Wall"
+
+msgid "Bond du bélier"
+msgstr "Ram Leap"
+
+msgid "Chute du rempart"
+msgstr "Rampart Fall"
+
+msgid "Riposte de faille"
+msgstr "Rift Riposte"
+
+msgid "Bélier blindé"
+msgstr "Armored Ram"
+
+msgid "Rupture chargée"
+msgstr "Charged Rupture"
+
+msgid "Ancre de rempart"
+msgstr "Rampart Anchor"
+
+msgid "Bastion relevé"
+msgstr "Bastion Raised"
+
+msgid "Clic maintenu, relâcher"
+msgstr "Hold click, release"
+
+msgid "Garde de face puis Poussée des remparts."
+msgstr "Frontal guard then Rampart Push."
+
+msgid "Bond vers l'avant dans la direction voulue."
+msgstr "Leap forward in the chosen direction."
+
+msgid "Cercle d'impact puis faille en ligne devant lui."
+msgstr "Impact circle then a rift line ahead of him."
+
+msgid "Relancer les remparts juste après un coup encaissé en garde"
+msgstr "Throw the ramparts again right after a hit taken on guard"
+
+msgid "Les remparts traversent et étourdissent."
+msgstr "The ramparts pass through and stun."
+
+msgid "Dash en garde"
+msgstr "Dash while guarding"
+
+msgid "Consomme la garde et renforce l'onde d'arrivée."
+msgstr "Consumes the guard and strengthens the arrival wave."
+
+msgid "Clic juste après une Poussée à pleine charge"
+msgstr "Click right after a full-charge Push"
+
+msgid "Lance la Rupture aussitôt, sans les coups 1 et 2."
+msgstr "Launches the Rupture at once, skipping hits 1 and 2."
+
+msgid "Plongée juste après la Rupture, près de son point"
+msgstr "Plunge right after the Rupture, near its convergence point"
+
+msgid "La faille part du point de convergence, dégâts doublés."
+msgstr "The rift starts at the convergence point, damage doubled."
+
+msgid "Ultime lancé en garde avec du stock"
+msgstr "Ultimate cast on guard with stock"
+
+msgid "Laisse des murs qui détruisent les projectiles."
+msgstr "Leaves walls that destroy projectiles."
+
+msgid "Sévère"
+msgstr "Sévère"
+
+msgid "Croissant d’obsidienne"
+msgstr "Obsidian Crescent"
+
+msgid "Couronne ardente"
+msgstr "Blazing Crown"
+
+msgid "Braise royale"
+msgstr "Royal Ember"
+
+msgid "Éventail d'éclats"
+msgstr "Shard Fan"
+
+msgid "Envol de braise"
+msgstr "Ember Rise"
+
+msgid "Sceau porté"
+msgstr "Carried Seal"
+
+msgid "Retour brûlant"
+msgstr "Burning Return"
+
+msgid "Éclats enflammés"
+msgstr "Flaming Shards"
+
+msgid "Couronne scellée"
+msgstr "Sealed Crown"
+
+msgid "Contre-sort"
+msgstr "Counterspell"
+
+msgid "Éclats en éventail qui explosent en fin de course."
+msgstr "Fanned shards that explode at the end of their path."
+
+msgid "Couronne de braise sous elle pour se dégager."
+msgstr "A crown of embers beneath her to break free."
+
+msgid "Frappe céleste"
+msgstr "Skyfall Strike"
+
+msgid "L'onde des croissants tombe devant elle."
+msgstr "The crescents’ wave falls in front of her."
+
+msgid "Comète (attaque en dash) à travers le Sceau"
+msgstr "Comet (dash attack) through the Seal"
+
+msgid "Entraîne le Sceau de 3 m."
+msgstr "Drags the Seal 3 m."
+
+msgid "Croissant qui revient dans le Sceau"
+msgstr "Crescent returning into the Seal"
+
+msgid "Prend une pulsation au Sceau et brûle les ennemis croisés."
+msgstr "Takes a pulse from the Seal and burns enemies it crosses."
+
+msgid "Éclat de l'Éventail près d'un croissant posé"
+msgstr "Fan shard near a placed crescent"
+
+msgid "L'éclat s'enflamme et explose au premier contact."
+msgstr "The shard ignites and explodes on first contact."
+
+msgid "Ultime qui atteint un Sceau actif"
+msgstr "Ultimate reaching an active Seal"
+
+msgid "Le Sceau détone aussitôt, en plus fort."
+msgstr "The Seal detonates at once, stronger."
+
+msgid "Croissant qui renvoie un projectile ennemi"
+msgstr "Crescent that deflects an enemy projectile"
+
+msgid "Raccourcit la recharge du Sceau."
+msgstr "Shortens the Seal's cooldown."
+
+msgid "Demain-9"
+msgstr "Demain-9"
+
+msgid "Assassine"
+msgstr "Assassin"
+
+msgid "Contretemps"
+msgstr "Offbeat"
+
+msgid "Aller-retour"
+msgstr "Round Trip"
+
+msgid "Trois secondes d’avance"
+msgstr "Three Seconds Ahead"
+
+msgid "Temps volé"
+msgstr "Stolen Time"
+
+msgid "Piqué"
+msgstr "Dive"
+
+msgid "Élan"
+msgstr "Surge"
+
+msgid "Talon à retardement"
+msgstr "Delayed Heel"
+
+msgid "Paradoxe"
+msgstr "Paradox"
+
+msgid "Ancre plongeante"
+msgstr "Diving Anchor"
+
+msgid "Élan inversé"
+msgstr "Reverse Surge"
+
+msgid "Contre-temps"
+msgstr "Counter-time"
+
+msgid "Talon suspendu"
+msgstr "Hanging Heel"
+
+msgid "Coup de pied en diagonale ; rebonds et +4 dégâts par rebond."
+msgstr "Diagonal kick; bounces and +4 damage per bounce."
+
+msgid "Genou volant ; à pleine charge, un écho rejoue le trajet."
+msgstr "Flying knee; at full charge, an echo replays the path."
+
+msgid "Le talon frappe, puis son écho refrappe la zone."
+msgstr "The heel strikes, then its echo hits the area again."
+
+msgid "Retour de l'Aller-retour dans la zone d'un écho"
+msgstr "Round Trip return inside an echo’s zone"
+
+msgid "L'écho part tout de suite, plus fort."
+msgstr "The echo fires at once, stronger."
+
+msgid "Piqué pendant que l'ancre est posée"
+msgstr "Dive while the anchor is planted"
+
+msgid "Garde ouverte en l'air ; un rebond rend de la recharge."
+msgstr "Guard open in the air; a bounce refunds cooldown."
+
+msgid "Élan à pleine charge, ancre posée"
+msgstr "Full-charge Surge, anchor planted"
+
+msgid "L'écho part de l'ancre vers Demain-9."
+msgstr "The echo travels from the anchor to Demain-9."
+
+msgid "Retour de l'Aller-retour sur un ennemi qui prépare une attaque"
+msgstr "Round Trip return on an enemy winding up an attack"
+
+msgid "L'interrompt et donne de la jauge d'ultime."
+msgstr "Interrupts it and grants ultimate charge."
+
+msgid "Percée (attaque en dash) sur une cible marquée"
+msgstr "Dash strike (dash attack) on a marked target"
+
+msgid "Rend une part de la recharge du dash."
+msgstr "Refunds part of the dash cooldown."
+
+msgid "Remporter une partie"
+msgstr "Win a run"
+
+msgid "Atteindre la vague 10"
+msgstr "Reach wave 10"
+
+msgid "Enchaîner une série de 30 éliminations"
+msgstr "Chain a 30-kill streak"
+
+msgid "Gagner avec le Fantassin"
+msgstr "Win with the Fantassin"
+
+msgid "Atteindre le niveau 10"
+msgstr "Reach level 10"
+
+msgid "Vaincre un boss en moins de 60 s"
+msgstr "Defeat a boss in under 60 s"
+
+msgid "Gagner avec Brèche"
+msgstr "Win with Brèche"
+
+msgid "Abattre 150 ennemis en une partie"
+msgstr "Slay 150 enemies in one run"
+
+msgid "Gagner sans utiliser de réapparition"
+msgstr "Win without using a respawn"
+
+msgid "Gagner avec Sévère"
+msgstr "Win with Sévère"
+
+msgid "Vaincre 2 boss dans la même partie"
+msgstr "Defeat 2 bosses in the same run"
+
+msgid "Enchaîner une série de 60 éliminations"
+msgstr "Chain a 60-kill streak"
+
+msgid "Gagner avec Demain-9"
+msgstr "Win with Demain-9"
+
+msgid "Atteindre le niveau 15"
+msgstr "Reach level 15"
+
+msgid "Fantassin"
+msgstr "Fantassin"
+
+msgid "Terminer une partie (victoire ou défaite)"
+msgstr "Finish a run (win or lose)"
+
+msgid "Vaincre un boss"
+msgstr "Defeat a boss"
+
+msgid "Atteindre la vague 5 ou le rang 2"
+msgstr "Reach wave 5 or rank 2"
+
+msgid "Recrue de la Cour"
+msgstr "Court Recruit"
+
+msgid "Atteindre le rang 1"
+msgstr "Reach rank 1"
+
+msgid "Écumeur de Faille"
+msgstr "Rift Raider"
+
+msgid "Atteindre le rang 5"
+msgstr "Reach rank 5"
+
+msgid "Fléau de la Fonderie"
+msgstr "Scourge of the Foundry"
+
+msgid "Atteindre le rang 10"
+msgstr "Reach rank 10"
+
+msgid "Sans filet"
+msgstr "No Safety Net"
+
+msgid "Astre Mort"
+msgstr "Dead Star"
+
+msgid "Atteindre le rang 25"
+msgstr "Reach rank 25"
+
+msgid "Or"
+msgstr "Gold"
+
+msgid "or"
+msgstr "gold"
+
+msgid "Boutiques, coffres et relances de boutique. Paie aussi la forge."
+msgstr "Shops, chests and shop rerolls. Also pays for the forge."
+
+msgid "Ferrite d'Écho"
+msgstr "Echo Ferrite"
+
+msgid "ferrite"
+msgstr "ferrite"
+
+msgid "Forge : améliore les stats de l'arme."
+msgstr "Forge: upgrades weapon stats."
+
+msgid "Cendre d'Étoile Morte"
+msgstr "Dead Star Ash"
+
+msgid "cendre"
+msgstr "ash"
+
+msgid "Fusion d'objets."
+msgstr "Item fusion."
+
+msgid "Sève de Néon"
+msgstr "Neon Sap"
+
+msgid "sève"
+msgstr "sap"
+
+msgid "Enchantements d'objets."
+msgstr "Item enchantments."
+
+msgid "Os de Rouille"
+msgstr "Rust Bones"
+
+msgid "os de rouille"
+msgstr "rust bones"
+
+msgid "Mutations de l'arme à la forge."
+msgstr "Weapon mutations at the forge."
+
+msgid "Poussière de Faille"
+msgstr "Rift Dust"
+
+msgid "poussière"
+msgstr "dust"
+
+msgid "Événements et pactes. Rare : tombe des boss."
+msgstr "Events and pacts. Rare: dropped by bosses."
+
+msgid "Gravité Lunaire"
+msgstr "Lunar Gravity"
+
+msgid "Sauts et dash plus longs, chutes lentes."
+msgstr "Longer jumps and dashes, slow falls."
+
+msgid "Sang Chaud"
+msgstr "Hot Blood"
+
+msgid "Chaque élimination vous soigne de 2 % ; dégâts subis ×1,5."
+msgstr "Each kill heals you for 2%; damage taken ×1.5."
+
+msgid "Nuit Néon"
+msgstr "Neon Night"
+
+msgid "L'arène plonge dans le noir ; les ennemis luisent."
+msgstr "The arena plunges into darkness; enemies glow."
+
+msgid "Cadence Folle"
+msgstr "Mad Cadence"
+
+msgid "Recharges −40 % pour tous, ennemis compris."
+msgstr "Cooldowns −40% for everyone, enemies included."
+
+msgid "Double Boss"
+msgstr "Double Boss"
+
+msgid "Deux boss à la fois, chacun à PV réduits."
+msgstr "Two bosses at once, each with reduced HP."
+
+msgid "Sacrifiez des PV max contre un objet épique"
+msgstr "Sacrifice max HP for an epic item"
+
+msgid "Marchand Louche"
+msgstr "Shady Merchant"
+
+msgid "Objets à prix cassé… parfois maudits"
+msgstr "Bargain-bin items… sometimes cursed"
+
+msgid "−20 PV max"
+msgstr "−20 max HP"
+
+msgid "Vitesse de déplacement −10 %"
+msgstr "Movement speed −10%"
+
+msgid "Recharge du dash +25 %"
+msgstr "Dash cooldown +25%"
+
+msgid "Pas une égratignure. Juré."
+msgstr "Not a scratch. Swear."
+
+msgid "Il appartenait à ma grand-mère. Elle va très bien."
+msgstr "It belonged to my grandmother. She is doing great."
+
+msgid "Garanti sans malédiction. Enfin, presque."
+msgstr "Guaranteed curse-free. Well, almost."
+
+msgid "À ce prix-là, c'est moi qui perds de l'argent."
+msgstr "At this price, I'm the one losing money."
+
+msgid "Tombé d'un convoi. Personne n'a rien vu."
+msgstr "Fell off a convoy. Nobody saw a thing."
+
+msgid "Le précédent propriétaire n'a jamais réclamé."
+msgstr "The previous owner never complained."
+
+msgid "Convoi Écrasé"
+msgstr "Wrecked Convoy"
+
+msgid "Pillez-le vite… ou escortez-le pour mieux"
+msgstr "Loot it quick… or escort it for more"
+
+msgid "Faille Instable"
+msgstr "Unstable Rift"
+
+msgid "Ouvrez-la : des coffres à rafler en 25 s… et ce qui en sort"
+msgstr "Open it: chests to grab in 25 s… and whatever comes out"
+
+msgid "Anomalie : Apesanteur"
+msgstr "Anomaly: Weightlessness"
+
+msgid "60 s : sauts plus hauts, chutes lentes"
+msgstr "60 s: higher jumps, slow falls"
+
+msgid "Anomalie : Rage du Sang"
+msgstr "Anomaly: Blood Rage"
+
+msgid "60 s : dégâts +40 %, dégâts subis +50 %"
+msgstr "60 s: damage +40%, damage taken +50%"
+
+msgid "Tranchant"
+msgstr "Sharpness"
+
+msgid "Résonance"
+msgstr "Resonance"
+
+msgid "Épée d’énergie"
+msgstr "Energy Sword"
+
+msgid "Une lame d’énergie prolonge l’épée : le combo porte plus loin."
+msgstr "An energy blade extends the sword: the combo reaches farther."
+
+msgid "Lame boomerang affûtée"
+msgstr "Sharpened Boomerang Blade"
+
+msgid "La lame boomerang frappe plus fort."
+msgstr "The boomerang blade hits harder."
+
+msgid "Coup de rappel"
+msgstr "Recall Strike"
+
+msgid "Le coup armé par le rappel de la lame frappe plus fort."
+msgstr "The strike armed by the blade recall hits harder."
+
+msgid "Blindage des remparts"
+msgstr "Rampart Plating"
+
+msgid "Plus d’armure : Brèche encaisse mieux et, par Acier résonant, frappe plus fort."
+msgstr "More armor: Brèche takes hits better and, through Resonant Steel, hits harder."
+
+msgid "Arches télescopiques"
+msgstr "Telescopic Arches"
+
+msgid "Les remparts lancés vont plus loin."
+msgstr "Thrown ramparts travel farther."
+
+msgid "Garde résonante"
+msgstr "Resonant Guard"
+
+msgid "La garde stocke plus d’impact pour le lancer suivant."
+msgstr "The guard stores more impact for the next throw."
+
+msgid "Croissants d’obsidienne"
+msgstr "Obsidian Crescents"
+
+msgid "Croissant supplémentaire"
+msgstr "Extra Crescent"
+
+msgid "Un croissant de plus tourne autour de Sévère et part avec ses volées."
+msgstr "One more crescent orbits Sévère and flies out with her volleys."
+
+msgid "Le finisher projette un tesson de plus."
+msgstr "The finisher throws one more shard."
+
+msgid "Cœur de braise"
+msgstr "Heart of Embers"
+
+msgid "La détonation du Sceau de braise frappe plus fort."
+msgstr "The Ember Seal detonation hits harder."
+
+msgid "Talons temporels"
+msgstr "Temporal Heels"
+
+msgid "Nouvel appui"
+msgstr "New Anchor"
+
+msgid "Le retour sur une cible marquée rend une part de la recharge du dash."
+msgstr "The return on a marked target refunds part of the dash cooldown."
+
+msgid "Écho prolongé"
+msgstr "Extended Echo"
+
+msgid "Les échos de l’ultime frappent plus fort."
+msgstr "The ultimate’s echoes hit harder."
+
+msgid "Chaque coup de Contretemps qui touche raccourcit la recharge de l’Aller-retour."
+msgstr "Each Offbeat hit that lands shortens the Round Trip cooldown."
+
+msgid "Fil d'astre"
+msgstr "Star Thread"
+
+msgid "L'objet aiguise tous tes coups."
+msgstr "The item sharpens all your hits."
+
+msgid "Foudre"
+msgstr "Lightning"
+
+msgid "L'objet accélère tes attaques."
+msgstr "The item speeds up your attacks."
+
+msgid "Vif-argent"
+msgstr "Quicksilver"
+
+msgid "L'objet allège tes pas."
+msgstr "The item lightens your steps."
+
+msgid "Œil de Faille"
+msgstr "Rift Eye"
+
+msgid "L'objet trouve les points faibles."
+msgstr "The item finds weak points."
+
+msgid "Braise"
+msgstr "Ember"
+
+msgid "Tes coups critiques brûlent plus fort."
+msgstr "Your critical hits burn harder."
+
+msgid "Acier rouillé"
+msgstr "Rusted Steel"
+
+msgid "L'objet se couvre d'une croûte protectrice."
+msgstr "The item grows a protective crust."
+
+msgid "Sève vive"
+msgstr "Living Sap"
+
+msgid "L'objet nourrit ta vitalité."
+msgstr "The item feeds your vitality."
+
+msgid "Écho"
+msgstr "Echo"
+
+msgid "Tes compétences reviennent plus vite."
+msgstr "Your skills come back faster."
+
+msgid "Partie complète  —  20 vagues, 3 boss"
+msgstr "Full run  —  20 waves, 3 bosses"
+
+msgid "Tranche rapide  —  8 vagues + 1 boss (~5 min)"
+msgstr "Quick slice  —  8 waves + 1 boss (~5 min)"
+
+msgid "Défaite"
+msgstr "Defeat"
+
+msgid "Le jeu a été ouvert ailleurs : ce profil passe en lecture seule."
+msgstr "The game was opened elsewhere: this profile is now read-only."
+
+msgid "Le jeu est déjà ouvert : ce profil est en lecture seule."
+msgstr "The game is already open: this profile is read-only."
+
+msgid "Ce profil vient d'une version plus récente du jeu : il est ouvert en lecture seule."
+msgstr "This profile comes from a newer version of the game: it is opened read-only."
+
+msgid "Ta sauvegarde était abîmée : la copie de secours la plus récente a été restaurée."
+msgstr "Your save was damaged: the most recent backup copy has been restored."
+
+msgid "Ta sauvegarde était illisible : un nouveau profil a été créé (l'ancien fichier est conservé)."
+msgstr "Your save was unreadable: a new profile has been created (the old file is kept)."
+
+msgid "Impossible d'écrire la sauvegarde"
+msgstr "could not write the save"
+
+msgid "Sauvegarde illisible après écriture"
+msgstr "save unreadable after writing"
+
+msgid "Impossible d'ouvrir le dossier de sauvegarde"
+msgstr "could not open the save folder"
+
+msgid "Impossible de remplacer la sauvegarde"
+msgstr "could not replace the save"
+
+msgid "Impossible d'écrire la partie suspendue"
+msgstr "could not write the suspended run"
+
+msgid "Partie suspendue illisible après écriture"
+msgstr "suspended run unreadable after writing"
+
+msgid "Impossible d'enregistrer la partie suspendue"
+msgstr "could not save the suspended run"
+
+msgid "La partie suspendue ne peut pas être reprise (fichier modifié ou autre version du jeu) : elle compte comme une défaite."
+msgstr "The suspended run cannot be resumed (file modified or another game version): it counts as a defeat."
+
+msgid "Impossible de noter la progression de la partie en réseau"
+msgstr "could not record online run progress"
+
+msgid "Déplacement"
+msgstr "Movement"
+
+msgid "Compétence (lame)"
+msgstr "Skill (blade)"
+
+msgid "Tableau de bord (maintenir)"
+msgstr "Dashboard (hold)"
+
+msgid "Caméra gauche (manette)"
+msgstr "Camera left (gamepad)"
+
+msgid "Caméra"
+msgstr "Camera"
+
+msgid "Caméra droite (manette)"
+msgstr "Camera right (gamepad)"
+
+msgid "Caméra haut (manette)"
+msgstr "Camera up (gamepad)"
+
+msgid "Caméra bas (manette)"
+msgstr "Camera down (gamepad)"
+
+msgid "Échap"
+msgstr "Esc"
+
+msgid "Entrée"
+msgstr "Enter"
+
+msgid "Impossible d'enregistrer les options"
+msgstr "could not save the options"
+
+msgid "Dégâts"
+msgstr "Damage"
+
+msgid "Vitesse de déplacement"
+msgstr "Movement speed"
+
+msgid "Chance de critique"
+msgstr "Crit chance"
+
+msgid "Dégâts critiques"
+msgstr "Crit damage"
+
+msgid "Rayon de ramassage de l’XP"
+msgstr "XP pickup radius"
+
+msgid "Dégâts de compétence"
+msgstr "Skill damage"
+
+msgid "Recharge de compétence"
+msgstr "Skill cooldown"
+
+msgid "Recharge du dash"
+msgstr "Dash cooldown"
+
+msgid "Résistance au recul"
+msgstr "Knockback resistance"
+
+msgid "Résistance physique"
+msgstr "Physical resistance"
+
+msgid "Résistance feu"
+msgstr "Fire resistance"
+
+msgid "Résistance foudre"
+msgstr "Lightning resistance"
+
+msgid "Résistance faille"
+msgstr "Rift resistance"
+
+msgid "Portée des remparts"
+msgstr "Rampart range"
+
+msgid "Portée du séisme"
+msgstr "Quake range"
+
+msgid "Impact maximal stocké"
+msgstr "Max stored impact"
+
+msgid "Portée de la lame"
+msgstr "Blade range"
+
+msgid "Dégâts de retour de la lame"
+msgstr "Blade return damage"
+
+msgid "Rayon du Sceau de braise"
+msgstr "Ember Seal radius"
+
+msgid "Dégâts de base de la détonation"
+msgstr "Detonation base damage"
+
+msgid "Croissants par enchaînement"
+msgstr "Crescents per chain"
+
+msgid "Fenêtre de retour"
+msgstr "Return window"
+
+msgid "Dégâts des échos"
+msgstr "Echo damage"
+
+msgid "Soin de Temps volé"
+msgstr "Stolen Time healing"
+
+msgid "Recharge de dash récupérée au retour"
+msgstr "Dash cooldown refunded on return"
+
+msgid "Rayon de l’onde du Bélier"
+msgstr "Ram wave radius"
+
+msgid "Intervalle entre les pulsations"
+msgstr "Pulse interval"
+
+msgid "Dégâts bonus de base du coup de rappel"
+msgstr "Recall strike base bonus damage"
+
+msgid "Compétence"
+msgstr "Skill"
+
+msgid "Défense"
+msgstr "Defense"
+
+msgid "Mobilité"
+msgstr "Mobility"
+
+msgid "Avancer"
+msgstr "Move forward"
+
+msgid "Reculer"
+msgstr "Move back"
+
+msgid "Gauche"
+msgstr "Left"
+
+msgid "Droite"
+msgstr "Right"
+
+msgid "Saut"
+msgstr "Jump"
+
+msgid "Dash"
+msgstr "Dash"
+
+msgid "Attaque (combo)"
+msgstr "Attack (combo)"
+
+msgid "Combat"
+msgstr "Combat"
+
+msgid "Ultime"
+msgstr "Ultimate"
+
+msgid "Interface"
+msgstr "Interface"
+
+msgid "Interagir (hub, forgeron)"
+msgstr "Interact (hub, blacksmith)"
+
+msgid "Espace"
+msgstr "Space"
+
+msgid "Vitesse d'attaque"
+msgstr "Attack speed"
+
+msgid "Chance"
+msgstr "Luck"
+
+msgid "Feu"
+msgstr "Fire"
+
+msgid "Faille"
+msgstr "Rift"
+
+msgid "Critique"
+msgstr "Critical"
+
+msgid "Attaque"
+msgstr "Attack"
+
+msgid "Butin"
+msgstr "Loot"
+
+msgid "Victoire"
+msgstr "Victory"
+
+msgid "Abandon"
+msgstr "Abandon"
+
+
+msgid "Détoner le Sceau ajoute 1,5 × ses pulsations de base restantes et lance les flammèches restantes."
+msgstr "Detonating the Seal adds 1.5 × its remaining base pulses and throws the remaining embers."
+
+msgid "Un retour sur une cible marquée rend 50 % de la recharge de l'Aller-retour."
+msgstr "Returning onto a marked target refunds 50% of the Round Trip's cooldown."

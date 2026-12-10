@@ -419,11 +419,11 @@ func _make_records_panel() -> Control:
 		row.add_child(l)
 		var code := LaunchModel.seed_code_of(history[i])
 		var copy := Button.new()
-		copy.text = "Copier"
+		copy.text = tr("Copier")
 		copy.pressed.connect(func() -> void: DisplayServer.clipboard_set(code))
 		row.add_child(copy)
 		var replay := Button.new()
-		replay.text = "Rejouer"
+		replay.text = tr("Rejouer")
 		replay.pressed.connect(func() -> void:
 			_close_panel()
 			_on_station_used("arena_door")
@@ -562,7 +562,7 @@ func _make_door_panel() -> Control:
 		_resume_button = _button(box, LaunchModel.resume_label(info), _resume)
 	box.add_child(_difficulty_row())
 	for mode: String in LaunchModel.MODES:
-		_button(box, LaunchModel.MODES[mode], _launch.bind(mode))
+		_button(box, LaunchModel.mode_label(mode), _launch.bind(mode))
 	var row := HBoxContainer.new()
 	var l := Label.new()
 	l.text = tr("hub.graine")

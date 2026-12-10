@@ -7,6 +7,7 @@ signal closed
 const Model := preload("res://src/core/settings_model.gd")
 const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const Loc := preload("res://src/core/loc.gd")
 const WINDOW_MODES := ["options.fenetre", "options.plein_ecran", "options.plein_ecran_fenetre"]
 const MSAA := ["options.desactive", "2x", "4x", "8x"]
 const SHADOWS := ["options.desactivees", "options.moyennes", "options.elevees"]
@@ -40,6 +41,17 @@ func _ready() -> void:
 	add_to_group(&"ui_modal")   # options visibles : la bande d'offre (coop) ne prend aucune touche, remappage compris
 	custom_minimum_size = Vector2(760, 520)
 	add_theme_constant_override("separation", 10)
+	_build_ui()
+	Settings.bindings_changed.connect(_refresh_labels)
+	_refresh_labels()
+	# GDD Profil R4 : settings.cfg écrit une fois à la fermeture du menu, pas à chaque mouvement de curseur
+	visibility_changed.connect(_sync_edit_session)
+	_sync_edit_session()
+	Settings.language_changed.connect(_on_language_changed, CONNECT_DEFERRED)
+
+
+## Construit les onglets et le bouton retour (appelé au démarrage et quand la langue change).
+func _build_ui() -> void:
 	var title := Label.new()
 	title.text = tr("options.title")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -64,11 +76,24 @@ func _ready() -> void:
 	back.add_theme_font_size_override("font_size", 28)
 	back.pressed.connect(func() -> void: _cancel_capture(); closed.emit())
 	add_child(back)
-	Settings.bindings_changed.connect(_refresh_labels)
+
+
+## Nouvelle langue : les menus et le hub se rechargent (leurs textes sont posés à la construction) ; ailleurs
+## (menu pause en partie) seul cet écran est reconstruit, le reste suit à la prochaine ouverture.
+func _on_language_changed() -> void:
+	var scene := get_tree().current_scene
+	var path := scene.scene_file_path if scene != null else ""
+	if path.ends_with("main_menu.tscn") or path.ends_with("hub.tscn"):
+		_editing = false
+		Settings.end_edit()   # la langue est écrite tout de suite : la scène rechargée repart sans session d'édition
+		get_tree().reload_current_scene()
+		return
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	_binding_buttons.clear()
+	_build_ui()
 	_refresh_labels()
-	# GDD Profil R4 : settings.cfg écrit une fois à la fermeture du menu, pas à chaque mouvement de curseur
-	visibility_changed.connect(_sync_edit_session)
-	_sync_edit_session()
 
 
 var _editing := false
@@ -270,6 +295,10 @@ func _build_gameplay() -> void:
 		maxi(0, DangerPalette.MODES.find(str(Settings.gameplay.get("colorblind_mode", DangerPalette.MODE_NONE)))),
 		func(i: int) -> void: Settings.set_gameplay("colorblind_mode", DangerPalette.MODES[i]))
 	_slider(page, tr("options.taille_des_chiffres_de"), 0.5, 2.0, 0.1, float(Settings.gameplay["number_size"]), func(v: float) -> void: Settings.set_gameplay("number_size", v))
+	var lang_ids: Array = [Loc.AUTO] + Loc.LANGUAGES
+	var lang_labels: Array = [tr("options.language.auto")] + Loc.LANGUAGES.map(func(l: String) -> String: return Loc.NATIVE_NAMES[l])
+	_option(page, tr("options.language"), lang_labels, maxi(0, lang_ids.find(str(Settings.gameplay.get("language", Loc.AUTO)))),
+		func(i: int) -> void: Settings.set_gameplay("language", lang_ids[i]))
 	var hud_cfg: Dictionary = GameData.get_domain("hud")
 	_option(page, tr("options.ui_style"), UI_STYLE_LABELS.map(func(k: String) -> String: return tr(k)),
 		maxi(0, UI_STYLES.find(str(Settings.gameplay.get("ui_style", "celeste")))),
