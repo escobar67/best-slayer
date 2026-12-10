@@ -298,7 +298,7 @@ func _build_layer(l: Dictionary) -> void:
 	if n <= 0:
 		return
 	var p := GPUParticles3D.new()
-	p.name = "Layer_" + str(l.get("name", "fx"))
+	p.name = "Layer_" + str(l.get("layer", "fx"))
 	p.amount = n
 	var life: Array = l.get("life_s", [0.8, 1.2])
 	p.lifetime = maxf(float(life[1]), 0.05)
