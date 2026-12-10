@@ -10,10 +10,14 @@ extends SceneTree
 ## `clip@début:durée` : seulement la tranche [début, début + durée] (s) du clip (ce que l'écran montrait avant).
 ## `flinch:x:z` : garde au repos et réaction au coup (`HeroFlinch`) poussée vers (x, 0, z) (monde ; la caméra regarde
 ## le héros de trois quarts face, +x = sa gauche à l'écran), sur la durée de la réaction.
+## `hero=<id>` (après `n=`, facultatif) : Sévère, Demain-9 ou Brèche sur leur modèle Tripo du jeu (`hero_roster.gd`),
+## banque et clips du kit posés comme en jeu (`RosterAnimator.apply_bank`, `install_kit`). Défaut : Fantassin.
 
 const HeroFlinch := preload("res://src/gameplay/player/hero_flinch.gd")
 const TripoSwap := preload("res://src/gameplay/player/tripo_swap.gd")
 const HeroAnimator := preload("res://src/gameplay/player/hero_animator.gd")
+const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
+const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const TILE := Vector2i(200, 260)
 const FRAMES := 7
 ## Images par ligne (`n=12` en premier argument après le fichier).
@@ -29,6 +33,9 @@ func _run() -> void:
 	var out: String = args.pop_front() if not args.is_empty() else "/tmp/planche.jpg"
 	if not args.is_empty() and str(args[0]).begins_with("n="):
 		frames = int(str(args.pop_front()).substr(2))
+	var hero_id := "fantassin"
+	if not args.is_empty() and str(args[0]).begins_with("hero="):
+		hero_id = str(args.pop_front()).substr(5)
 	var world := Node3D.new()
 	root.add_child(world)
 	var env := WorldEnvironment.new()
@@ -58,13 +65,25 @@ func _run() -> void:
 	red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mark.material_override = red
 	world.add_child(mark)
-	var model := (load(TripoSwap.SCENE_PATH) as PackedScene).instantiate() as Node3D
+	var hero_data: Variant = JSON.parse_string(FileAccess.get_file_as_string(
+		"res://assets/data/heroes/%s.json" % hero_id))
+	var scene: PackedScene = load(TripoSwap.SCENE_PATH) if hero_id == "fantassin" else Roster.MODELS[hero_id]
+	var model := scene.instantiate() as Node3D
 	world.add_child(model)
 	await process_frame
-	var p := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	p.add_animation_library("quaternius", load(HeroAnimator.TRIPO_MOTION_PATH) as AnimationLibrary)
-	HeroAnimator.install_posture(p)
-	HeroAnimator.install_kit(p)
+	var p: AnimationPlayer
+	var idle := str(HeroAnimator.TRIPO_CLIPS["idle"])
+	if hero_id == "fantassin":
+		p = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		p.add_animation_library("quaternius", load(HeroAnimator.TRIPO_MOTION_PATH) as AnimationLibrary)
+		HeroAnimator.install_posture(p)
+		HeroAnimator.install_kit(p)
+	else:
+		p = model.get_node("Rig/RosterMotion") as AnimationPlayer
+		var profile := RosterAnimator.apply_bank(RosterAnimator.PROFILES[hero_id],
+			(hero_data as Dictionary).get("animation_bank", {}), p)
+		RosterAnimator.install_kit(p, hero_id)
+		idle = str(profile.idle)
 	var cam := Camera3D.new()
 	world.add_child(cam)
 	cam.fov = 38
@@ -76,7 +95,6 @@ func _run() -> void:
 	root.add_child(label)
 	var flinch := HeroFlinch.new()
 	(model.find_child("Skeleton3D", true, false) as Skeleton3D).add_child(flinch)
-	var hero_data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/heroes/fantassin.json"))
 	flinch.configure(hero_data["poses"]["kit"], p)
 	var sheet := Image.create(TILE.x * frames, TILE.y * args.size(), false, Image.FORMAT_RGB8)
 	for row in args.size():
@@ -86,7 +104,7 @@ func _run() -> void:
 		if clip.begins_with("flinch:"):
 			var xz := clip.split(":")
 			push = Vector3(float(xz[1]), 0.0, float(xz[2]))
-			clip = HeroAnimator.TRIPO_CLIPS["idle"]
+			clip = idle
 		if not p.has_animation(clip):
 			print("absent : ", clip)
 			continue
