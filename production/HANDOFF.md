@@ -22,10 +22,18 @@
   (`audio.json > enemy_shots`, `Audio.play_enemy_shot` au départ de l'orbe), préparation cliquetis + verrou, servo,
   coque de fer, panne ; Pétard : tic de minuterie `telegraph_petard`, mèche qui grésille UNE fois (avant : couinement
   à chaque bip, `play_telegraph(..., with_vocal)`), explosion propre `petard_explosion` (l'« explosion » des objets et
-  boss ne change pas), fer-blanc, mort qui s'éteint. data_version 198. Test `tests/unit/enemies/tireur_machine_test.gd`
+  boss ne change pas), fer-blanc, mort qui s'éteint. data_version 199. Test `tests/unit/enemies/tireur_machine_test.gd`
   (4 tests d'animation vus échouer sur l'ancien GLB). Captures `production/qa/evidence/tireur-machine-2026-12-10/`
   (`tools/qa/capture_tireur_machine.gd`). Reste : écoute et jugement en jeu par Juan ; à 3,5 m/s les petites pattes
   glissent encore un peu (cycle 0,4 s).
+- 2026-12-10 (Claude, fil « Demain-9 blanc et sur la pointe des pieds ») : **Demain-9 n'est plus blanche** : le liseré
+  du matériau (`look > rim` 1,0, `rim_tint` 0) ajoute dans Godot 4.7 toute la lumière de chaque lampe en blanc, sans
+  tenir compte de son angle, sur tout un modèle rugueux (cheveux et combinaison noirs rendus blancs). Les 4 héros
+  passent à rim 0,3, rim_tint 1 (liseré teinté par la matière). **Pieds à plat** : le pied de l'ancien modèle était
+  pointé de 31° dans son Idle, reporté tel quel sur le Tripo ; `cuire_heros_tripo.gd > flat_feet` retire ce décalage
+  de chaque image (clips de Demain-9 recuits). Mesure `tools/qa/mesure_pieds_heros.gd`. Test
+  `tests/unit/player/heros_blanc_pointe_test.gd`. Captures `production/qa/evidence/demain-9-blanc-pieds-2026-12-10/`.
+  data_version 198.
 - 2026-12-10 (Claude, fil « Audit AAA : lot de constats 2 », effets de combat) : **la fumée des explosions et des morts
   ne fait plus de nappes grises**. Vue depuis la caméra de jeu (`tools/qa/capture_combat.gd`), la fumée des Pétards
   (planche `smoke_puff`, rendu sans éclairage) sortait gris moyen, plus claire que la Cour de nuit, sur 3 à 4,7 m et
@@ -3322,6 +3330,9 @@
   `boss_shatter` (feedback.json), flash, son. Réglages `bosses.json > astrarique > model > shatter` (boss sans ce bloc :
   mort inchangée). Tests `tests/unit/vfx/boss_shatter_test.gd`. Planche `production/qa/evidence/boss-mort-2026-12-10/
   planche-astrarique-eclats.jpg`. À juger au PC par Juan David.
+  Suite (même jour, choix 2 de Juan David) : les débris ne s'enfoncent plus, ils restent posés jusqu'à la fin de
+  l'arène sur une cicatrice violette lumineuse (`fx_rift_scar.gdshader`, réglages `scar_*`). Capture longue :
+  `capture_boss_mort.gd -- astrarique long` → `planche-astrarique-debris.jpg`.
 - 2026-12-10 (Claude, fil « Animations de mort des 4 boss », branche `claude/project-thread-qvelb4`) : **vraies morts des
   boss**, demandé par Juan David (plus de voile blanc, les couleurs restent). Le voile blanc (flash du coup fatal resté
   allumé, `rim_flash.gd > clear()`) est corrigé par le fil « Brancher les nouveaux modèles 3D ». Ici : clés `death` de
