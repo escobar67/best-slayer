@@ -1556,15 +1556,14 @@
 		],
 		"_doc_test_track": "Nom facultatif d'une piste de test externe pour une build privée ; vide = musiques du jeu.",
 		"test_track_file": "",
+		"_doc_boss_local_fallback": "Piste locale de repli d'un boss sans thème combat_<boss>.wav ; sans dossier local, arena.ogg.",
+		"boss_local_fallback": "combat_contremaitre",
 		"_doc_tempo": "Calage des fondus sur la mesure : bar_sync (interrupteur), bpm et beats_per_bar par défaut, tempo par thème ; bpm 0 = pas de calage.",
 		"bar_sync": true,
 		"bpm": 120.0,
 		"beats_per_bar": 4,
 		"tempo": {
 			"arena": {"bpm": 80.0, "beats_per_bar": 4},
-			"boss_contremaitre": {"bpm": 110.0, "beats_per_bar": 4},
-			"boss_grand_recycleur": {"bpm": 120.0, "beats_per_bar": 4},
-			"boss_mere_crachat": {"bpm": 104.0, "beats_per_bar": 4},
 			"hub": {"bpm": 0.0, "beats_per_bar": 4}
 		}
 	},
