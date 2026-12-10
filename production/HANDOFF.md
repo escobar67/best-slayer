@@ -18,10 +18,17 @@
   sombre (#2B2522, alpha 0,75, 1,9-2,5 m, 1,0 s) éclairée par le feu à sa naissance (nouvelles clés de couche
   `underglow`, `underglow_energy`, `underglow_until` ; uniformes du même nom dans `fx_flipbook.gdshaderinc`, réduites en
   mode photosensible), fumées de mort et de coups lourds assombries et plus transparentes, poussières d'explosion et de
-  mort assombries. data_version 194. Tests : `fx_flipbooks_test.gd` (+3, les deux règles de données vues échouer sur
+  mort assombries. data_version 195. Tests : `fx_flipbooks_test.gd` (+3, les deux règles de données vues échouer sur
   l'ancien réglage). Planche `production/qa/evidence/fumee-combat-2026-12-10/planche-avant-apres.jpg`. Remesure de la
   couverture du héros par ses effets (`couverture-fantassin-lot2-avant.md`) : « attaque après dash » 18 %, le
   dépassement à 52 % noté le 2026-12-09 ne se reproduit plus. À juger en jeu (GPU) : fumée sur le Radôme de jour.
+- 2026-12-10 (Claude, fil « lot de constats libres », audit AAA constat 6, Cour de nuit) : **courbe en S de la Cour
+  de nuit** (`arena_grade.json > profiles.night.s_stops`), comme la Fonderie et le Radôme, mais centrée sur les tons
+  sombres de la scène : ombres plus noires à 0,08, pierre et personnages plus clairs à 0,3 ; noir, gris moyen et blanc
+  inchangés. Mesure sur la vue « vague » (`tools/qa/capture_eclairage.gd cour`) : luminance moyenne 0,125 → 0,124,
+  écart-type 0,073 → 0,085 (+16 %), 95e centile 0,26 → 0,31. Un premier essai à 0,22 / 0,75 assombrissait toute
+  l'image (moyenne 0,095) : la scène vit sous 0,4. Test `arena_grade_test.gd > test_night_has_an_s_curve...`.
+  Captures `production/qa/evidence/cour-courbe-s-2026-12-10/`. data_version 194.
 - 2026-12-10 (Claude, fil « Audit AAA : lot de constats 3 ») : **constat 23 étendu à tous les écrans** : 46 tailles
   de texte sous 18 px relevées à 18 (accueil, lancement, chargement, salon coop, hub, marchand, méta, crédits,
   entraînement, `levelup_ui` hors bande, `arena.tscn` Items) ; garde-fou `text_size_floor_test.gd` sur tout `src/ui`
