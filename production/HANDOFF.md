@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, fil « Ajouter un accès test aux boss », demande de Juan David) : **mode Entraînement** façon
+  Practice Tool, pour voir les boss sans jouer 20 manches. **Éditeur Godot seulement** (`OS.has_feature("editor")`,
+  `src/gameplay/match/practice_rules.gd`) : jamais dans un export, debug ou release. Accueil → « Entraînement (test des
+  boss) » (ligne à part sous Hub / Cour / Crédits) → arène de la carte choisie, sans vagues ni mutateurs, 999 vies.
+  **F1** ouvre le panneau (`src/ui/practice_panel.gd`, le jeu continue derrière) : invoquer Contremaître, Mère-Crachat,
+  Grand Recycleur ou Astrarique (PV et dégâts normaux, `wave_manager.gd > practice_spawn_boss`), retirer le boss,
+  invincible (`hub_mode` : invulnérable + ultime rechargé), dégâts ×1/×3/×10 et recharges rapides (modificateurs du
+  bloc de stats, source `practice`), +1 niveau (offre de niveau normale). Fin de partie non inscrite au profil
+  (`MatchServer.practice`), pas de suspension. Aucune donnée ni règle de combat touchée. Tests
+  `tests/unit/match/practice_rules_test.gd`, `tests/integration/match/practice_mode_test.gd` ; captures
+  `tools/qa/capture_entrainement.gd` → `production/qa/evidence/entrainement-2026-12-10/`.
 - 2026-12-09 (Claude, fil « Vérifier le squelette du robot », demande de Juan David) : **modèle Tripo « robot
   steampunk » corrigé pour le Contremaître** (le boss au grappin ; ses attaques seront revues ensuite).
   `assets/models/bosses/bos_contremaitre_robot.glb` (script `tools/blender/fix_contremaitre_robot.py`, brut dans

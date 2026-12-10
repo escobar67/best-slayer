@@ -4081,3 +4081,41 @@ msgstr "Detonating the Seal adds 1.5 × its remaining base pulses and throws the
 
 msgid "Un retour sur une cible marquée rend 50 % de la recharge de l'Aller-retour."
 msgstr "Returning onto a marked target refunds 50% of the Round Trip's cooldown."
+
+# Mode Entraînement (outil de test, éditeur seulement), 2026-12-10
+
+msgid "menu.practice"
+msgstr "Practice (boss test)"
+
+msgid "practice.hint"
+msgstr "PRACTICE  ·  F1: panel"
+
+msgid "practice.title"
+msgstr "Practice"
+
+msgid "practice.summon"
+msgstr "Summon: %s"
+
+msgid "practice.clear_boss"
+msgstr "Remove boss"
+
+msgid "practice.invincible"
+msgstr "Invincible: %s"
+
+msgid "practice.damage"
+msgstr "Damage: ×%d"
+
+msgid "practice.cooldowns"
+msgstr "Fast cooldowns: %s"
+
+msgid "practice.level_up"
+msgstr "+1 level"
+
+msgid "practice.close"
+msgstr "Close (F1)"
+
+msgid "practice.on"
+msgstr "on"
+
+msgid "practice.off"
+msgstr "off"

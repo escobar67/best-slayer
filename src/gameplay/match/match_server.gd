@@ -92,6 +92,8 @@ var phase := Phase.PREP
 var kills := 0
 var streak := 0
 var respawns_used := 0
+## Mode Entraînement (`practice_rules.gd`, éditeur seulement) : la fin de partie n'est pas inscrite au profil.
+var practice := false
 var outcome := MatchMath.Outcome.NONE
 var result := ""          # "won" | "lost" | "abandoned"
 var defeat_reason := ""
@@ -774,7 +776,8 @@ func end_match(new_outcome: int, new_result: String, reason := "") -> void:
 		hero_id = str(_heroes[0].get("hero_id"))
 	var meta_extra := run_stats.to_dict()
 	meta_extra["respawns_used"] = respawns_used
-	ProfileService.record_match(result, clock(), kills, level, master_seed, hero_id, damage_dealt, meta_extra)
+	if not practice:   # Entraînement : ni statistiques, ni monnaies, ni records
+		ProfileService.record_match(result, clock(), kills, level, master_seed, hero_id, damage_dealt, meta_extra)
 	if multi_profile != null and is_instance_valid(multi_profile):
 		multi_profile.call("record_multi", result, meta_run(multi_slot))   # hôte en réseau (E27) ; jamais en solo
 	match_ended.emit(outcome, result, reason)

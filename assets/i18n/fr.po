@@ -4110,3 +4110,41 @@ msgstr "Détoner le Sceau ajoute 1,5 × ses pulsations de base restantes et lanc
 
 msgid "Un retour sur une cible marquée rend 50 % de la recharge de l'Aller-retour."
 msgstr "Un retour sur une cible marquée rend 50 % de la recharge de l'Aller-retour."
+
+# Mode Entraînement (outil de test, éditeur seulement), 2026-12-10
+
+msgid "menu.practice"
+msgstr "Entraînement (test des boss)"
+
+msgid "practice.hint"
+msgstr "ENTRAÎNEMENT  ·  F1 : panneau"
+
+msgid "practice.title"
+msgstr "Entraînement"
+
+msgid "practice.summon"
+msgstr "Invoquer : %s"
+
+msgid "practice.clear_boss"
+msgstr "Retirer le boss"
+
+msgid "practice.invincible"
+msgstr "Invincible : %s"
+
+msgid "practice.damage"
+msgstr "Dégâts : ×%d"
+
+msgid "practice.cooldowns"
+msgstr "Recharges rapides : %s"
+
+msgid "practice.level_up"
+msgstr "+1 niveau"
+
+msgid "practice.close"
+msgstr "Fermer (F1)"
+
+msgid "practice.on"
+msgstr "oui"
+
+msgid "practice.off"
+msgstr "non"
