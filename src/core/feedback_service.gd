@@ -821,6 +821,13 @@ func _bind_combat_events() -> void:
 		ev.killed.connect(_on_killed)
 
 
+## Rebranchement aussi au pas physique : plusieurs pas physiques peuvent passer sans image de rendu (chargement
+## d'une arène), et un coup porté entre-temps sur un émetteur recréé restait sans retour (recul absent sur la CI
+## après heroes_models_anim_test, 2026-12-02 puis 2026-12-10).
+func _physics_process(_delta: float) -> void:
+	_bind_combat_events()
+
+
 func _process(_delta: float) -> void:
 	_bind_combat_events()
 	_fade_numbers_over_hero(_delta)
