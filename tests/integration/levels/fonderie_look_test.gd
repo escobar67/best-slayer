@@ -52,7 +52,8 @@ func test_fonderie_applies_the_common_grade() -> void:
 	assert_bool(_env().adjustment_enabled).is_true()
 	var colors := lut.gradient.colors
 	assert_bool(colors[0].is_equal_approx(Color(str(p["shadow"])))).is_true()
-	assert_bool(colors[2].is_equal_approx(Color(str(p["highlight"])))).is_true()
+	# dernier arrêt = blanc chaud (3 arrêts, ou courbe en S `s_stops` depuis l'audit AAA 2026-12-09, constat 6)
+	assert_bool(colors[colors.size() - 1].is_equal_approx(Color(str(p["highlight"])))).is_true()
 	assert_float(_env().adjustment_saturation).is_less_equal(float(p["saturation_cap"]) + 0.0001)
 	assert_bool(_env().fog_light_color.is_equal_approx(Color(str(p["fog_color"])))).is_true()
 

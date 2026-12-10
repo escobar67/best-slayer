@@ -3075,6 +3075,7 @@
   `tests/integration/bosses/boss_tripo_rigs_test.gd`. Analyse des attaques, notes « trop de projectiles » de la
   Mère-Crachat et écart GDD sur l'Astrarique en giga boss final : `design/art/squelettes-boss-tripo.md`. Reste : avis
   de Juan David sur les déformations, clips, matériaux.
+- 2026-12-10 (Claude, audit AAA constat 6, Fonderie) : **éclairage en 3 couches et îlots de props** — 8 feux de forge en bord de piste derrière le muret et haut-fourneau focal au nord avec sa coulée (`fonderie_decor.gd > _forges / _furnace`), soleil bas, contre-jour froid, ambiante 0,32 → 0,2, brouillard de hauteur toutes qualités, courbe en S (`arena_grade.json > profiles > fonderie > s_stops`), 4 îlots bas (≤ 1 m, 5-15 m du centre, collision) avec débris et suie (`fonderie_islands.gd`), tout réglé dans `arena_fonderie.json` (`forges`, `islands`, `lighting_peint`) ; data_version 180 ; tests verts (`tests/integration/levels/fonderie_islands_test.gd`), planche `production/qa/evidence/eclairage-fonderie-2026-12-10/` ; branche `claude/project-thread-uqky62-eclairage-fonderie` poussée, PR à ouvrir ; suite : valider en jeu (lisibilité des télégraphes près des feux, ennemis qui longent les îlots), puis le Radôme.
 
 ## En cours
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
