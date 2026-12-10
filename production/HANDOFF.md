@@ -11,6 +11,25 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 24, partiel : 3 extraits sur la cible) : **`player.gd` découpé, sans changement
+  de comportement**, de 3 796 à 3 199 lignes (−597). Trois nœuds enfants créés avec le héros (les relais marchent avant
+  `_ready`, nettoyés s'il est libéré hors de l'arbre) : `src/gameplay/player/hero_camera.gd` (« HeroCamera » : bras,
+  épaule, champ de vision du dash et plan d'ultime, secousse et kick, aide de mêlée, visée au centre de l'écran),
+  `hero_hit_present.gd` (« HeroHitPresent » : épée et rallonge d'énergie, auras des armes, arcs et entailles du coup),
+  `hero_prediction.gd` (« HeroPrediction » : pas prédits, rejeu, accusés de l'hôte, correction douce, contact prédit).
+  Code déplacé tel quel, mêmes appels aux mêmes endroits du pas, tweens et effets toujours créés sur le héros. Relais
+  fins gardés dans `player.gd` pour les autres fichiers, tests, outils et PR ouvertes (`add_shake`, `add_kick`,
+  `set_camera_assist`, `_rotate_camera`, `_update_camera`, `_pulse_sword`, `_show_sword_arc`, `enable_prediction`,
+  `queue_net_ack`, `predicted_contact`, propriétés `_shake`, `_base_fov`, `camera_*`, `_sword_mesh`, `_tick_budget`…).
+  Aucune donnée touchée. Test `tests/unit/player/player_split_test.gd` (5 cas). Intégration controller, coop,
+  heroes, net, combat, match, aim_cursor, roster_combat : verte avant et après chaque extrait (le bruit « p.d == 0 » de `aim_cursor_test` existe aussi sans la découpe, 1 passage sur 3). Preuves
+  `production/qa/evidence/player-decoupe-2026-12-09/` (`planche-avant-apres.jpg` : combat de l'audit
+  rejoué par `tools/qa/capture_melee_heros.gd`, OpenGL ; même cadrage, mêmes dégâts et PV, mesures de visibilité
+  identiques dans `avant/` et `apres/` ; seules les particules en temps réel diffèrent). Suite rapide après fusion de
+  main : 2 094 cas verts ; intégration (+ arena_combat, fonderie_layout) 583 cas verts. Pour
+  atteindre 1 500 lignes, il resterait à sortir : ultime (≈ 190 lignes), passif Emprise (≈ 110), compétence et lames
+  (≈ 220), dégâts reçus et esquive lue (≈ 160), attaque et ruées (≈ 600, le cœur du combat, touché par la PR 283),
+  objets et transformations (≈ 120), fiche du héros et touches (≈ 90).
 - 2026-12-10 (Claude, audit AAA constat 25) : **données moins chargées de prose**. Les champs `_doc` / `_<clé>` de
   `assets/data/feedback.json` (55,9 Ko -> 30,2 Ko, notes 32,5 Ko -> 6,8 Ko) et `audio.json` (38,1 Ko -> 34,9 Ko : seules
   5 Ko de notes, le reste est de la donnée) tiennent en une ligne par réglage (ce que c'est, unité, sens). L'ancien texte
