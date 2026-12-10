@@ -60,15 +60,16 @@ func _ready() -> void:
 	TelegraphDecal.attach_curtain(_disc)
 	_fx_kind = FxGroundZone.kind_of(color, DangerPalette.config())
 	tree_exiting.connect(_end_ground_fx)
-	# Zone qui explose (foudre de l'Instable) : l'effet naît dès l'avertissement et se charge
-	if burst_damage > 0.0 and _fx_kind == "lightning":
-		_spawn_ground_fx()
 
 
 func _physics_process(delta: float) -> void:
 	_t += delta
 	if _t < warn_time:
 		TelegraphDecal.set_progress(_mat, _t / warn_time)
+		# Zone qui explose (foudre de l'Instable) : l'effet naît dès l'avertissement et se charge. Pas dans `_ready` :
+		# l'appelant pose la position APRÈS add_child, l'effet naissait au centre de l'arène (arc géant vu le 2026-12-10)
+		if _ground_fx == null and burst_damage > 0.0 and _fx_kind == "lightning":
+			_spawn_ground_fx()
 		if _ground_fx != null and is_instance_valid(_ground_fx):
 			_ground_fx.call("set_charge", _t / warn_time)
 		return

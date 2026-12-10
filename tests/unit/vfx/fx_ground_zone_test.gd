@@ -166,10 +166,10 @@ func test_lightning_burst_charges_during_the_warning_then_bursts() -> void:
 	# Arrange : explosion de l'affixe Instable
 	var host := _host()
 	var hz := _hazard(host, {"radius": 3.5, "warn_time": 0.8, "burst_damage": 1.0, "color": INSTABLE})
+	# Act : mi-avertissement (l'effet naît à la première image, pas dans `_ready`)
+	hz._physics_process(0.4)
 	var fx: Node3D = _zones(host)[0]
 	var mat := (fx.get("ground") as MeshInstance3D).material_override as ShaderMaterial
-	# Act : mi-avertissement
-	hz._physics_process(0.4)
 	# Assert
 	assert_float(float(mat.get_shader_parameter("charge"))).is_equal_approx(0.5, 0.01)
 	# Act : l'éclat
@@ -179,6 +179,24 @@ func test_lightning_burst_charges_during_the_warning_then_bursts() -> void:
 	var sparks := (fx.get("emitters") as Array).filter(func(p: GPUParticles3D) -> bool: return bool(p.get_meta(&"on_burst")))
 	assert_int(sparks.size()).is_greater(0)
 	assert_bool((sparks[0] as GPUParticles3D).emitting).is_true()
+	fx.free()
+
+
+func test_lightning_charge_is_born_where_the_caller_places_the_zone() -> void:
+	# Arrange : comme les appelants, la position est posée APRÈS add_child (régression du 2026-12-10 : l'effet naissait
+	# au centre de l'arène, d'où un arc géant qui partait vers la caméra)
+	var host := _host()
+	var hz := _hazard(host, {"radius": 3.0, "warn_time": 0.8, "burst_damage": 1.0, "color": INSTABLE})
+	var where := Vector3(7.0, 0.0, -4.0)
+	hz.global_position = where
+	# Act
+	hz._physics_process(0.1)
+	# Assert : un seul effet, au pied de la zone
+	var zones := _zones(host)
+	assert_int(zones.size()).is_equal(1)
+	var fx: Node3D = zones[0]
+	var gap := Vector2(fx.global_position.x - where.x, fx.global_position.z - where.z).length()
+	assert_float(gap).is_less(0.01)
 	fx.free()
 
 
