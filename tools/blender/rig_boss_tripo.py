@@ -184,6 +184,18 @@ def crapaud_jaw(co, W, names, isl):
     """Mâchoire du Crapaud : tout ce qui est devant la charnière et sous la ligne de la bouche (lèvre basse, langue,
     menton, bave basse) suit `jaw` ; fondu de 7 cm à la charnière. Le canon (île rigide) n'est pas touché."""
     j, h = names.index("jaw"), names.index("head")
+    # Le canon est une île à part (717 sommets) mais trop épaisse pour le rayon de l'os : sans ça, il restait mêlé à la
+    # tête et à la mâchoire et « s'étirait vers le haut » quand la gueule fermait (retour de Juan David, 2026-12-10).
+    c = names.index("canon")
+    near = seg_dist(co, np.array((0, -0.12, 0.555)), np.array((0, -0.46, 0.555))) < 0.05
+    ids, counts = np.unique(isl[near], return_counts=True)
+    for i, n in zip(ids, counts):
+        size = int((isl == i).sum())
+        inside = n == size and size < 300   # petites pièces (rivets) posées sur le canon
+        if (size < 5000 and n > 100) or inside:
+            W[isl == i] = 0
+            W[isl == i, c] = 1
+            print(f"[crapaud] canon : île {i} ({size} sommets) rigide")
     y, z, x = co[:, 1], co[:, 2], np.abs(co[:, 0])
     split = 0.515 + (-0.19 - y) * 0.15            # ligne de la bouche : 0,515 à la charnière, 0,56 au bout du museau
     w = smooth(-0.17, -0.24, y) * smooth(0.0, 0.025, split - z) * smooth(0.30, 0.24, x) * smooth(0.33, 0.38, z)
