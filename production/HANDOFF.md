@@ -11,6 +11,33 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, audit AAA constat 9 : animations du héros, Fantassin) : **un clip dédié par pièce du kit, joué à
+  vitesse 1**, sur le modèle Tripo (en jeu). Coup 1/2/finisher, Estoc chargé (tenue + fente), Lame montante, Moulinet,
+  attaque en dash, Lame boomerang, dash : tranches de la Universal Animation Library 1 et 2 de Quaternius (CC0,
+  téléchargées sur opengameart.org), reciblées (`tools/art/recibler_ual_fantassin.gd`, rendues sur place : la racine
+  qui avance est retirée), tranchées à la durée du coup en jeu et mesurées (moment d'impact = pointe d'épée la plus
+  rapide, méta `impact`) par `tools/art/fabriquer_kit_fantassin.gd`, cuites par `cuire_animations_tripo.gd -- kit`
+  (`assets/animations/fantassin{,_tripo}_kit.res`). Avant : clips Mixamo accélérés ×2,6 à ×6,2, estoc chargé = coup 1
+  figé, Lame montante = coup 2, dash-attaque = coup 1. **Locomotion** : démarrage et arrêt de course (composés : garde ↔
+  course, buste penché, genoux fléchis ; la course reprend au même instant du cycle), impulsion et réception de saut
+  (`landed`, seulement si la chute dépasse `land_min_fall_speed`, brève si le héros court). **Coup reçu** : nouveau
+  signal `player.hurt(origin, knockback)` ; coup de face (`Hit_Chest`) + `src/gameplay/player/hero_flinch.gd`
+  (SkeletonModifier3D, « additif » sans AnimationTree : buste, poitrine et cou penchent à l'opposé de l'attaquant, de
+  face, de dos ou de côté) ; gros recul (≥ `heavy_knockback`) → garde brisée. La fin d'un geste au-delà de la durée du
+  coup s'efface dès que le héros bouge (`tail_cancel`). Réglages : `fantassin.json > poses > kit` (data_version 170).
+  Gel sur coup : `Feedback.hitstop` fige déjà tous les `AnimationMixer` du corps ; la réaction au coup lit ce gel et
+  s'arrête aussi (testé). Fenêtres de dégâts et timings inchangés (présentation seulement ; l'impact du clip est calé
+  sur le premier tick actif comme avant). Plongée : poses fabriquées `proc/plunge_*` déjà dédiées (le ralenti
+  d'`attack_3` ne sert plus qu'à l'ancien modèle). Ultime : clip UAL déjà dédié, joué à 1 (au lieu de 0,89).
+  Test : `tests/unit/player/fantassin_kit_clips_test.gd` (13 cas : chaque pièce a son clip, pas deux pièces sur le même,
+  vitesse dans [0,9 ; 1,15], impact présent, réaction par direction, gel) ; vus échouer avec une vitesse 2 et avec
+  l'ancien axe vertical. Preuves : `production/qa/evidence/animations-heros-2026-12-09/` (planches avant/après image par
+  image, caméra de jeu avant/après). Outils : `tools/qa/capture_animations_heros.gd`, `capture_kit_fantassin_jeu.gd`,
+  `legender_planche.py`. Crédits : `assets/animations/CREDITS-fantassin-posture.md`. **À juger en jeu** : poids des
+  nouveaux coups (UAL plus « mannequin » que Mixamo), épée qui passe parfois derrière le corps (coups 1-2), réaction au
+  coup (16°, peut-être à monter), démarrage/arrêt (glissement léger des pieds au démarrage). **Reste** : pas latéraux
+  et virage (aucun clip CC0 de pas latéral avec épée ; le héros fait face à sa course, `hero_lean.gd` penche déjà dans
+  les virages), Sévère / Demain-9 / Brèche (`roster_animator.gd`) pas encore traités.
 - 2026-12-09 (Claude, audit AAA constat 3, parties b, c, d ; la (a), distance de base et tangage, attend Juan David) :
   **le héros reste visible dans la mêlée**. (b) Recul en foule plus réactif : `feedback.json > hero_readability >
   camera_crowd` `start` 1.5 → 1.0, `rise_k` 2.5 → 6, `shoulder_center` 0.8 → 1.0, et `hold_s` 0.5 nouveau : la caméra
