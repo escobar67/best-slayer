@@ -500,6 +500,13 @@ les boss et les Élites y survivent.
 **Classement** : 8 **Logique** et 4 **Intégration**, tous bloquants pour le MVP (CA-12 en attente jusqu'à l'Alpha).
 Effets visuels et sonores : captures et test de jeu.
 
+## Historique des réglages de `assets/data/heroes/roles.json` (2026-12-10, audit AAA constat 25)
+
+Les champs `_doc` / `_<clé>` de ces fichiers ne gardent qu'une ligne par réglage (ce que c'est, l'unité, le sens). Le texte long d'avant, qui mêlait explication et historique des audits, est conservé ici tel quel, à raison d'une entrée par champ (fichier et chemin dans le JSON, puis l'ancien texte). Aucune valeur de réglage n'a changé.
+
+- **`heroes/roles.json` `damage_profile/_doc`** : Profil de dégâts par rôle (décision de Juan David, 2026-12-02 : « il est normal que tous les persos ne fassent pas les mêmes dégâts […] il y a un vrai juste milieu à avoir »). Rapports au héros de référence (power.reference_hero) des DPS mesurés au banc d'essai (heroes/<id>.json > balance > measured) : boss = cible unique, wave = groupe et vague. [min, max]. Un rôle absent n'a pas encore de profil. solo_boss_floor_mult : en solo, aucun héros ne met plus de ce multiple de la durée maximale visée pour tuer un boss (GDD Boss scriptés F1).
+- **`heroes/roles.json` `power/_doc`** : INDICATIF depuis le 2026-12-02 (décision de Juan David : le profil de dégâts par rôle et le plancher solo font la règle ; F1 est calculé et affiché, sans bloquer, en attendant des parties à la main). F1 : P = (EHP / EHP_ref)^ehp_weight × (DPS / DPS_ref)^dps_weight × (vitesse / reference_speed)^speed_weight × (1 + C). EHP suit Combat F1 (armure). DPS = combo enchaîné sans pause + compétence (balance.skill_hits_per_cast × dégâts + balance.skill_bonus_per_cast) / recharge, critique moyen inclus.
+
 ## Open Questions
 
 1. **Bonus de contrôle dans F1** : comment chiffrer recul, étourdissements et soins pour les Remparts et Soutiens ?

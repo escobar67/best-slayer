@@ -77,6 +77,16 @@ La récompense arrive **à la fin de partie, pas pendant** (ne perturbe pas le f
 | CA-04 | Profil altéré ⇒ ignoré avec avertissement, jeu jouable. | Intégration |
 | CA-05 | Un héros se débloque par défi unique. | Logique |
 
+## Historique des réglages de `assets/data/meta.json` (2026-12-10, audit AAA constat 25)
+
+Les champs `_doc` / `_<clé>` de ces fichiers ne gardent qu'une ligne par réglage (ce que c'est, l'unité, le sens). Le texte long d'avant, qui mêlait explication et historique des audits, est conservé ici tel quel, à raison d'une entrée par champ (fichier et chemin dans le JSON, puis l'ancien texte). Aucune valeur de réglage n'a changé.
+
+- **`meta.json` `_doc`** : Méta-progression (GDD design/gdd/meta-progression.md). AUCUNE PUISSANCE : rien ici ne modifie une valeur de jeu (CA-01, test de contrat tests/unit/meta/meta_contract_test.gd). F1 : PM d'une partie = min(pm_max, somme des objectifs ACTIFS atteints + victory_bonus si victoire) ; abandon = 0 PM. F2 : PM cumulés pour le rang r = rank.base × r^rank.exponent, rang maximal rank.max.
+- **`meta.json` `_doc_run_limits`** : Audit point 71 : bornes des mesures d'une partie en réseau reçues de l'hôte (un hôte modifié peut envoyer n'importe quoi). Une mesure négative, non numérique ou non entière (sauf duration et best_boss_time) est écartée ; au-delà de la borne, ramenée à la borne. wave, level et bosses_killed sont bornés en plus par les règles (arena_waves.json > modes > final_wave et boss ; progression.json > max_level) ; les autres n'ont pas de règle de jeu et prennent ces plafonds généreux par partie (2400 s = hard_cap de la partie complète, 60 ennemis vivants au plus).
+- **`meta.json` `_doc_rotation`** : active_objectives objectifs actifs. Un objectif accompli est remplacé dès la fin de la partie par le suivant de la liste (ordre du fichier, point de départ dérivé de l'identifiant de profil : aucun tirage au hasard). Toutes les rotation_every_matches parties terminées sans objectif accompli, les objectifs actifs sont remplacés. Quand tous sont accomplis, le cycle recommence.
+- **`meta.json` `_doc_objectives`** : metric : completed (1 si la partie n'est pas abandonnée), won (1/0), wave, level, kills, max_streak, bosses_killed, best_boss_time (secondes, absent sans boss vaincu), respawns_used, duration, damage_dealt. op : >=, <=, ==. hero (facultatif) : héros exigé. result (facultatif) : résultat exigé (won). pm : points de maîtrise.
+- **`meta.json` `_doc_unlocks`** : kind : hero (id = identifiant du héros) ou title. default : acquis d'office. challenges : défi unique, une seule des conditions suffit (même format qu'un objectif). rank : rang de maîtrise qui débloque aussi. Un déblocage ne s'efface jamais. Mutateurs et modes : à ajouter ici plus tard (kind supplémentaire).
+
 ## Open Questions
 1. Rang public (classement) ou privé au départ ? (lien avec Sessions & classement, Alpha.)
 2. Le défi de déblocage d'un héros est-il rejouable ou unique ?
