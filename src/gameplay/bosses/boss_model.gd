@@ -17,6 +17,7 @@ const ChaineVivante := preload("res://src/gameplay/bosses/chaine_vivante.gd")
 const GrappinChaine := preload("res://src/gameplay/bosses/grappin_chaine.gd")
 const ShockwaveFx := preload("res://src/vfx/shockwave_fx.gd")
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
+const BossShatter := preload("res://src/vfx/boss_shatter.gd")
 
 ## États de boss_base.gd (State).
 enum { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED, REPOSITION }
@@ -338,14 +339,26 @@ func _make_corpse(xf: Transform3D) -> void:
 	get_tree().create_timer(length + 0.5, false).timeout.connect(func() -> void:
 		if is_inside_tree():
 			remove_from_group("boss_corpse_falling"))
+	# Mort en éclats (model.shatter, Astrarique) : le spasme du clip, puis l'éclatement au temps `at_s`. Les morceaux
+	# restent au sol : plus d'enfoncement (Juan David, 2026-12-10)
+	var shatter_cfg: Dictionary = cfg.get("shatter", {})
+	var shatter: Node = BossShatter.install(self, shatter_cfg) \
+			if not shatter_cfg.is_empty() and bool(shatter_cfg.get("enabled", true)) else null
+	if shatter != null:
+		shatter.set("ground_y", xf.origin.y)
+		get_tree().create_timer(float(shatter.get("cfg")["at_s"]), false).timeout.connect(func() -> void:
+			if is_inside_tree():
+				player.pause()   # pose figée au sommet du spasme : les morceaux partent de là
+				shatter.call("burst"))
+	# Chocs : `t` = fraction du clip death, ou `at_s` = secondes depuis la mort ; le plus tardif est le choc final
 	var impacts: Array = cfg.get("death_impacts", DEFAULT_IMPACTS)
-	var last := 0.0
+	var times: Array[float] = []
 	for hit: Dictionary in impacts:
-		last = maxf(last, float(hit.get("t", 0.85)))
-	for hit: Dictionary in impacts:
-		var at := float(hit.get("t", 0.85))
-		get_tree().create_timer(length * at, false).timeout.connect(
-				_death_impact.bind(float(hit.get("power", 1.0)), is_equal_approx(at, last)))
+		times.append(float(hit["at_s"]) if hit.has("at_s") else length * float(hit.get("t", 0.85)))
+	var last: float = times.max() if not times.is_empty() else 0.0
+	for i in impacts.size():
+		get_tree().create_timer(times[i], false).timeout.connect(
+				_death_impact.bind(float(impacts[i].get("power", 1.0)), is_equal_approx(times[i], last)))
 
 
 ## Choc de la dépouille au sol, de force `power` (0..1) ; `final` = le dernier (le corps est à terre). Présentation.

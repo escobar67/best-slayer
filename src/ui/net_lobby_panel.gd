@@ -62,7 +62,7 @@ func _ready() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.name = "Status"
 	add_child(_status)
-	_share = _label("", 17)
+	_share = _label("", 18)
 	_share.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_share.name = "Share"
 	_share.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
@@ -74,7 +74,7 @@ func _ready() -> void:
 	_rows.name = "PlayerRows"
 	_rows.add_theme_constant_override("separation", 2)
 	add_child(_rows)
-	_options = _label("", 17)
+	_options = _label("", 18)
 	_options.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # mode, difficulté et carte : la ligne peut être longue
 	_options.custom_minimum_size = Vector2(620, 0)
 	_options.name = "Options"

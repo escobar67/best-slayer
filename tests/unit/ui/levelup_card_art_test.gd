@@ -61,6 +61,30 @@ func test_catalog_kit_pieces_of_a_hero_never_share_an_emblem() -> void:
 			seen[key] = piece
 
 
+## Audit AAA 2026-12-09 constat 21 (« aucun objet à effet spécial ne partage son icône ») : un objet qui change le jeu
+## (champ `special`) a son propre emblème, qui existe vraiment ; avant, « Lame du Carnage » portait l'épée de
+## « Puissance brute » et les trois objets de l'ultime du Fantassin le même médaillon.
+func test_special_items_never_share_their_emblem() -> void:
+	var art := CardArt.data()
+	var owners := {}   # clé d'emblème → ids des objets qui la portent
+	for item: Dictionary in ItemDB.data()["items"]:
+		var key := CardArt.art_key(item, art)
+		if not owners.has(key):
+			owners[key] = []
+		(owners[key] as Array).append(str(item["id"]))
+	var specials := 0
+	for item: Dictionary in ItemDB.data()["items"]:
+		if str(item.get("special", "")) == "":
+			continue
+		specials += 1
+		var key := CardArt.art_key(item, art)
+		assert_array(owners[key] as Array).override_failure_message("%s partage l'emblème « %s » avec %s" % [
+			item["id"], key, owners[key]]).has_size(1)
+		assert_str(CardArt.emblem_path(key, art)).override_failure_message("%s : emblème %s absent" % [item["id"], key]) \
+			.is_equal(str(art["emblem_path"]) % key)
+	assert_int(specials).is_greater(0)
+
+
 ## Seuls les objets sans famille ni héros tombent sur la gemme de repli : un nouvel objet doit recevoir un emblème.
 func test_only_unknown_items_fall_back() -> void:
 	var art := CardArt.data()
