@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, fil « Audit AAA : lot de constats 2 », effets de combat) : **la fumée des explosions et des morts
+  ne fait plus de nappes grises**. Vue depuis la caméra de jeu (`tools/qa/capture_combat.gd`), la fumée des Pétards
+  (planche `smoke_puff`, rendu sans éclairage) sortait gris moyen, plus claire que la Cour de nuit, sur 3 à 4,7 m et
+  1,3 s : deux murs de coton couvraient la mêlée et le dash. `feedback.json > flipbooks > effects` : fumée d'explosion
+  sombre (#2B2522, alpha 0,75, 1,9-2,5 m, 1,0 s) éclairée par le feu à sa naissance (nouvelles clés de couche
+  `underglow`, `underglow_energy`, `underglow_until` ; uniformes du même nom dans `fx_flipbook.gdshaderinc`, réduites en
+  mode photosensible), fumées de mort et de coups lourds assombries et plus transparentes, poussières d'explosion et de
+  mort assombries. data_version 197. Tests : `fx_flipbooks_test.gd` (+3, les deux règles de données vues échouer sur
+  l'ancien réglage). Planche `production/qa/evidence/fumee-combat-2026-12-10/planche-avant-apres.jpg`. Remesure de la
+  couverture du héros par ses effets (`couverture-fantassin-lot2-avant.md`) : « attaque après dash » 18 %, le
+  dépassement à 52 % noté le 2026-12-09 ne se reproduit plus. À juger en jeu (GPU) : fumée sur le Radôme de jour.
 - 2026-12-10 (Claude, fil « Audit AAA : lot de constats 1 », constat 21, suite) : **chaque objet à effet spécial a
   son propre emblème** sur les cartes d'amélioration. Avant, les 6 légendaires de famille (#283) portaient l'icône de
   l'objet de stats de leur famille (« Lame du Carnage » = épée de « Puissance brute ») et les objets d'une même pièce du

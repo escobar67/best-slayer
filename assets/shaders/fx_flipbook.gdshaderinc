@@ -35,6 +35,12 @@ uniform vec3 hero_pos = vec3(0.0, -1000.0, 0.0);
 uniform float hero_fade = 0.0;
 uniform float hero_radius = 0.7;
 uniform float hero_chest = 0.9;
+// Lueur du feu sous la fumée (lot 2 de l'audit AAA, 2026-12-10) : une fumée éclairée par l'explosion qui la crée.
+// Couleur ajoutée (HDR, × underglow_energy) au bas du panneau en début de vie, éteinte à l'âge underglow_until.
+// underglow_energy = 0 : désactivé (valeur par défaut, aucun changement pour les autres planches).
+uniform vec3 underglow : source_color = vec3(1.0, 0.45, 0.12);
+uniform float underglow_energy = 0.0;
+uniform float underglow_until = 0.4;
 
 varying float v_age;
 varying float v_near;
@@ -98,6 +104,9 @@ void fragment() {
 	vec3 tint = COLOR.rgb;
 	vec3 col = mix(tint * cold, tint, smoothstep(0.0, 0.6, s.r));
 	col = mix(col, vec3(1.0), smoothstep(0.65, 1.0, s.r) * core_white);
-	ALBEDO = col * energy;
+	// Lueur par-dessous : plus forte en bas du panneau (UV.y → 1) et sur les zones denses, qui s'éteint avec l'âge
+	float glow = underglow_energy * (1.0 - smoothstep(0.0, max(underglow_until, 0.01), age))
+		* mix(0.35, 1.0, smoothstep(0.2, 1.0, UV.y));
+	ALBEDO = col * energy + underglow * glow;
 	ALPHA = clamp(dens * COLOR.a * v_near * v_hero, 0.0, 1.0);
 }
