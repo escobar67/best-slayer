@@ -30,6 +30,37 @@
   planche `planche-avant-apres.jpg`), tutoriel (`tuto-*`) et invité en coop (`invite-*`, OpenGL) ; capture
   `tools/qa/capture_portails_aaa.gd` et `capture_portails_invite.gd`. Reste à juger en jeu : intensité de la
   distorsion en mouvement, lisibilité de 4 portes + Faille dans une grosse vague, vortex `rift_swirl` (réduit à 0,55).
+- 2026-12-10 (Claude, audit AAA constat 16, retour de Juan David « la flaque feu n'est pas bien ») : **zones au sol
+  et coups d'élément refaits en couches**. Nouveau module `src/vfx/aaa/fx_ground_zone.gd`, posé par `hazard.gd` à
+  côté de la zone (nœud du groupe `fx`, marqué `fx_local`, jamais répliqué ; le genre vient de la couleur, donc
+  l'invité joue le même effet) : (1) sol peint `fx_zone_ground.gdshader` — feu : sol carbonisé, veines de lave qui
+  pulsent, bord qui brûle, brûlure étoilée qui déborde ; foudre : anneau de runes et arcs qui rampent pendant la
+  charge, éclat, brûlure bleu-noir qui crépite puis s'éteint ; acide : bain sombre, bulles qui gonflent et crèvent,
+  ménisque vert vif ; naissance (la zone s'étend, chauffée à blanc) et fin (refroidit, s'évapore, se dissout) ;
+  (2) particules continues `fx_zone_particle.gdshader` (flammes peintes tordues par un bruit, braises étirées,
+  arcs, bulles) et `fx_zone_smoke.gdshader` (fumée éclairée par dessous) ; (3) lumière qui vacille ; (4) air qui
+  tremble au-dessus du feu (`fx_zone_haze.gdshader`, qualité haute). Le disque de télégraphe reste pendant
+  l'avertissement et s'efface quand la flaque brûle (le bord qui brûle marque le danger). Flaques d'acide sombres de
+  la Mère-Crachat reconnues par `zones > alias_colors`. Coups de foudre / feu / Faille : recettes en 4-5 couches
+  (toile d'arcs, éclairs, étoile, anneau, étincelles ; éclat de feu, langues de flamme, braises, fumée ; vortex,
+  étoile, volutes, onde au sol). Textures : **Particle Pack de Kenney, CC0** (OpenGameArt ; sources sous
+  `assets/vfx/textures_cc0/kenney_particle_pack/`, ignorées par Godot, crédit `assets/vfx/CREDITS.md`) → atlas
+  `assets/vfx/zones/` et planches `arc_web`, `flame_tongue` par `python3 tools/vfx/build_zone_textures.py`.
+  `fx_flipbook_add.gdshader` passe en `fog_disabled` (le brouillard s'ajoutait aux mélanges additifs). Budget :
+  `zones > max_rich` 8 zones avec particules (au plus 54 chacune, test ≤ 450), `max_lights` 4, réservoir des
+  planches inchangé (682 ≤ 700) ; qualité basse : couches optionnelles et air qui tremble retirés ; mode
+  photosensible : arcs adoucis, éclats ×0,4. Réglages : `feedback.json > zones` (nouveau), `flipbooks > sheets /
+  effects` ; data_version 178. Test : `tests/unit/vfx/fx_ground_zone_test.gd` (11 cas) et `fx_flipbooks_elements_test`
+  mis à jour. Preuves (Vulkan logiciel, caméra de jeu, 5 ennemis) : `production/qa/evidence/vfx-aaa-zones-2026-12-10/`
+  (`tools/qa/capture_vfx_zones.gd`). **Attention captures** : le `settings.cfg` de la machine garde
+  `colorblind_mode = tritanopia` (feu rose, foudre blanche : les preuves de la PR 303 en souffrent) ; le script de
+  capture force « none » sans enregistrer. Reste à juger en jeu : densité des flammes avec 6-8 flaques, lumière des
+  zones sur l'éclairage des arènes, lisibilité du bord de la flaque sous la mêlée ; le télégraphe partagé
+  (`fx_telegraph_decal`) n'a pas été touché.
+- 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, suite) : **`bosses.json` et `enemies.json`**
+  ramenés à des notes d'une ligne (18,1 → 13,0 Ko et 8,6 → 5,7 Ko) ; ancien texte tel quel dans `design/gdd/boss-scriptes.md`
+  et `design/gdd/ia-ennemie.md` (« Historique des réglages »). Aucune valeur ne change. `doc_fields_test.gd` couvre ces
+  deux fichiers. Reste : `loot_items.json` (après la PR 283) et les blocs `lighting_*` (constat 6, en cours dans ce fil).
 - 2026-12-09 (Claude, fil « Vérifier le squelette du robot », demande de Juan David) : **modèle Tripo « robot
   steampunk » corrigé pour le Contremaître** (le boss au grappin ; ses attaques seront revues ensuite).
   `assets/models/bosses/bos_contremaitre_robot.glb` (script `tools/blender/fix_contremaitre_robot.py`, brut dans
@@ -3090,6 +3121,7 @@
   `tests/integration/bosses/boss_tripo_rigs_test.gd`. Analyse des attaques, notes « trop de projectiles » de la
   Mère-Crachat et écart GDD sur l'Astrarique en giga boss final : `design/art/squelettes-boss-tripo.md`. Reste : avis
   de Juan David sur les déformations, clips, matériaux.
+- 2026-12-10 (Claude, audit AAA constat 6, Fonderie) : **éclairage en 3 couches et îlots de props** — 8 feux de forge en bord de piste derrière le muret et haut-fourneau focal au nord avec sa coulée (`fonderie_decor.gd > _forges / _furnace`), soleil bas, contre-jour froid, ambiante 0,32 → 0,2, brouillard de hauteur toutes qualités, courbe en S (`arena_grade.json > profiles > fonderie > s_stops`), 4 îlots bas (≤ 1 m, 5-15 m du centre, collision) avec débris et suie (`fonderie_islands.gd`), tout réglé dans `arena_fonderie.json` (`forges`, `islands`, `lighting_peint`) ; data_version 180 ; tests verts (`tests/integration/levels/fonderie_islands_test.gd`), planche `production/qa/evidence/eclairage-fonderie-2026-12-10/` ; branche `claude/project-thread-uqky62-eclairage-fonderie` poussée, PR à ouvrir ; suite : valider en jeu (lisibilité des télégraphes près des feux, ennemis qui longent les îlots), puis le Radôme.
 
 ## En cours
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :

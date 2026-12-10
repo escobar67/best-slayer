@@ -68,7 +68,9 @@
 			"fog_color": "#3B3E44",
 			"fog_sky_affect": 0.5,
 			"fog_aerial_perspective": 0.35,
-			"vol_fog_albedo": "#8E99AA"
+			"vol_fog_albedo": "#8E99AA",
+			"_doc_s_stops": "Audit AAA 2026-12-09, constat 6 : courbe en S (arena_grade.gd > curve). Mêmes noirs francs, même gris moyen et même blanc chaud que shadow / mid / highlight ci-dessus, plus deux arrêts : bas-médium sous la droite, neutre (#353638 à 0,2 au lieu de #43474D) et haut-médium au-dessus (#D2CEC6 à 0,72 au lieu de #C5C1BB) ; ombres plus profondes, lumières plus franches, gris moyen inchangé.",
+			"s_stops": [[0.0, "#05070A"], [0.2, "#353638"], [0.42, "#878D96"], [0.72, "#D2CEC6"], [1.0, "#FFF1DE"]]
 		}
 	}
 }

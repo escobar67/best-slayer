@@ -23,8 +23,9 @@ func test_every_bay_light_takes_the_alcove_settings() -> void:
 	# Arrange
 	var cfg := _cfg()
 	# Act
-	var lights := _decor().find_children("*", "OmniLight3D", true, false)
-	# Assert : 4 côtés × 6 travées, sans ombre, réglées par les données
+	var lights := _decor().find_children("*", "OmniLight3D", true, false) \
+		.filter(func(n: Node) -> bool: return not n.name.begins_with("Brasero") and n.name != "LueurFocale")
+	# Assert : 4 côtés × 6 travées, sans ombre, réglées par les données (feux de forge et haut-fourneau à part : constat 6)
 	assert_int(lights.size()).is_equal(24)
 	for l: OmniLight3D in lights:
 		assert_float(l.light_energy).is_equal_approx(float(cfg["light_energy"]), 0.001)
