@@ -63,3 +63,44 @@ func test_effect_tags_never_feed_another_effect() -> void:
 	for tag: String in ItemBehaviors.TAGS:
 		assert_bool(ItemBehaviors.is_effect_tag(tag)).is_true()
 	assert_bool(ItemBehaviors.is_effect_tag("combo")).is_false()
+
+
+# --- Lot 2 : épiques de famille (constat 8) ------------------------------------------------------------------------
+
+func _epic_generics() -> Array:
+	var out: Array = []
+	for item: Dictionary in ItemDB.data()["items"]:
+		if str(item.get("rarity", "")) == "epique" and str(item.get("hero", "")) == "" and str(item.get("family", "")) != "" \
+				and str(item.get("id", "")).ends_with("_epique"):
+			out.append(item)
+	return out
+
+
+## Les 6 épiques de famille changent un comportement, chacun avec un effet différent de celui du légendaire de sa famille.
+func test_every_generic_family_epic_changes_a_behavior_of_its_own() -> void:
+	var items := _epic_generics()
+	assert_int(items.size()).is_equal(6)
+	var legendary_effects: Array = []
+	for item: Dictionary in _legendary_generics():
+		legendary_effects.append(str(item["special"]))
+	var seen: Array = []
+	for item: Dictionary in items:
+		var effect := str(item.get("special", ""))
+		assert_str(effect).override_failure_message("%s sans effet" % item["id"]).is_not_empty()
+		assert_bool(ItemBehaviors.TAGS.has(effect)).override_failure_message(effect).is_true()
+		assert_bool(legendary_effects.has(effect) or seen.has(effect)).is_false()
+		seen.append(effect)
+
+
+func test_behavior_epics_stay_in_the_epic_budget() -> void:
+	var budget: Dictionary = ItemDB.data()["budget"]
+	for item: Dictionary in _epic_generics():
+		assert_bool(ItemBudget.within_budget(item, budget)) \
+				.override_failure_message("%s : %.2f points" % [item["id"], ItemBudget.points(item, budget)]).is_true()
+
+
+func test_nearest_orders_by_distance_within_range_without_randomness() -> void:
+	var pts: Array = [Vector3(5, 0, 0), Vector3(1, 0, 0), Vector3(9, 0, 0), Vector3(-1, 0, 0)]
+	assert_array(ItemBehaviors.nearest(Vector3.ZERO, pts, 2, 6.0)).is_equal([1, 3])   # égalité : ordre d'origine
+	assert_array(ItemBehaviors.nearest(Vector3.ZERO, pts, 5, 6.0)).is_equal([1, 3, 0])
+	assert_array(ItemBehaviors.nearest(Vector3.ZERO, pts, 0, 6.0)).is_equal([])
