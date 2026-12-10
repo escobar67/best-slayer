@@ -80,10 +80,16 @@ func test_hub_decor_has_portal_galleries_and_training_corner() -> void:
 		assert_object(hub.get_node_or_null(path)).override_failure_message("manque " + path).is_not_null()
 
 
-func test_stations_show_a_ground_ring_instead_of_a_post() -> void:
+func test_stations_show_a_light_pool_and_no_flat_ring() -> void:
+	# 2026-12-10 (Juan David) : plus aucun cercle plat au sol ; la zone se lit par une lueur et une vraie lumière
 	for n in hub.get_children():
 		if "station_id" in n:
-			assert_object(n.get_node_or_null("Cercle")).override_failure_message(str(n.station_id)).is_not_null()
+			assert_object(n.get_node_or_null("Cercle")).override_failure_message(str(n.station_id)).is_null()
+			var glow: Node = n.get_node_or_null("Lueur")
+			assert_object(glow).override_failure_message(str(n.station_id)).is_not_null()
+			assert_bool(glow.get_children().any(func(c: Node) -> bool: return c is OmniLight3D)).is_true()
+			for c: Node in n.find_children("*", "MeshInstance3D", true, false):
+				assert_bool((c as MeshInstance3D).mesh is TorusMesh).override_failure_message(str(n.station_id)).is_false()
 
 
 func test_station_centres_spawn_and_dummy_are_clear_of_decor_collisions() -> void:

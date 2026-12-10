@@ -4,6 +4,7 @@ extends Area3D
 signal used(station_id: String)
 
 const GameData := preload("res://src/core/game_data.gd")
+const LIGHT_POOL_SHADER := preload("res://assets/shaders/fx_light_pool.gdshader")
 ## Hauteur du nom de la station au-dessus du sol.
 const LABEL_HEIGHT := 2.2
 ## Marge par défaut (px à 1080p) si `hud.json > hub_station_label` manque (jamais utilisée avec les données du jeu).
@@ -36,7 +37,7 @@ func _ready() -> void:
 	if show_post:
 		add_child(_post())
 	else:
-		add_child(_ground_ring())
+		add_child(_ground_glow())
 	_label = Label3D.new()
 	_label.text = title
 	_label.position.y = LABEL_HEIGHT
@@ -67,25 +68,33 @@ func _post() -> MeshInstance3D:
 	return post
 
 
-## Cercle au sol à la couleur de la station (zone d'interaction), à peine plus petit que la zone réelle.
-func _ground_ring() -> MeshInstance3D:
-	var ring := MeshInstance3D.new()
-	ring.name = "Cercle"
-	var torus := TorusMesh.new()
-	torus.inner_radius = radius * 0.62
-	torus.outer_radius = radius * 0.66
-	torus.rings = 48
-	torus.ring_segments = 4
-	ring.mesh = torus
-	ring.scale = Vector3(1.0, 0.15, 1.0)
-	ring.position.y = 0.02
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(color, 0.55)
-	ring.material_override = mat
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return ring
+## Lueur au sol à la couleur de la station (zone d'interaction) : une flaque de lumière douce, sans bord (2026-12-10,
+## Juan David : plus aucun cercle plat au sol). Une vraie lumière (OmniLight3D) teinte aussi le sol et le héros qui
+## s'approche ; la flaque dessinée (`fx_light_pool.gdshader`) la rend lisible même en qualité basse.
+func _ground_glow() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Lueur"
+	var pool := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.orientation = PlaneMesh.FACE_Y
+	quad.size = Vector2.ONE * radius * 2.4
+	pool.mesh = quad
+	pool.position.y = 0.03
+	var mat := ShaderMaterial.new()
+	mat.shader = LIGHT_POOL_SHADER
+	mat.set_shader_parameter("color", Color(color, 0.85))
+	mat.set_shader_parameter("energy", 1.1)
+	pool.material_override = mat
+	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(pool)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = color
+	lamp.light_energy = 1.2
+	lamp.omni_range = radius * 1.6
+	lamp.omni_attenuation = 1.6
+	lamp.position.y = 1.1
+	root.add_child(lamp)
+	return root
 
 
 func _process(_delta: float) -> void:

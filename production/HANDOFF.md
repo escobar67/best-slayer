@@ -11,6 +11,22 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, fil « Supprimer les cercles au sol des attaques ») : **plus aucun cercle plat ni éclair « en
+  racine » au sol** (règle de Juan David pour tout le jeu). Retirés : anneaux des stations du hub et du tutoriel
+  (`hub_station.gd` → lueur `fx_light_pool.gdshader` + OmniLight), anneau d'or de l'autel des cartes (→ lumière dorée),
+  cercle de bronze gravé et fêlures lumineuses du parvis (`hub_decor.gd`), anneau des balises (`event_poi.gd`) et des
+  plateaux de héros du menu (`main_menu.gd`, `hero_stage.gd`), anneau de runes et onde annulaire des portails, veines
+  du sol des portails (`fx_portal_ground.gdshader`), anneau de l'aura de transformation (`transfo_ring.gdshader` →
+  lueur diffuse), tore des apparitions (`wave_manager.gd`) et de la stèle de réanimation (`revive_marker.gd`), tore du
+  sceau de Sévère hors rendu Peint (`roster_kit.gd`). `Fx.ring` ne dessine plus de tore (flaque de lumière + vraie
+  lumière + onde d'air) ; `Fx.impact` ne dessine plus de fissures (braises) ; `Fx.nova` jaillit vers le haut au lieu
+  de ramper au sol ; fentes du Fantassin (`FantassinFx.ground_gash`) → poussière, braises, onde et lumière
+  (`fx_ground_gash.gdshader` supprimé). Télégraphes (`fx_telegraph_decal.gdshader`) : bord organique éteint par
+  plaques, plus de ligne fantôme ni d'ondes concentriques, motif « fissures » → plaques de braise, motif « cercles
+  gradués » → nappes d'énergie, rideau sans liseré au pied ; zone de foudre (`fx_zone_ground.gdshader`) sans fissures
+  en étoile ni anneau de runes. Réglages `feedback.json > telegraph > decal` (edge_wobble_m, edge_breakup,
+  ghost_alpha 0, edge_alpha 0,6) ; data_version 198. Test garde-fou `tests/unit/vfx/no_ground_rings_test.gd` (vu
+  échouer sur main). Gardés : anneaux de pierre en volume du décor de la Cour, cerclages des cuves, grille du Radôme.
 - 2026-12-10 (Claude, fil « Audit AAA : lot de constats 2 », effets de combat) : **la fumée des explosions et des morts
   ne fait plus de nappes grises**. Vue depuis la caméra de jeu (`tools/qa/capture_combat.gd`), la fumée des Pétards
   (planche `smoke_puff`, rendu sans éclairage) sortait gris moyen, plus claire que la Cour de nuit, sur 3 à 4,7 m et

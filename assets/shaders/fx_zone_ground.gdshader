@@ -2,8 +2,8 @@
 // le sol sous la zone, qui la peint en plusieurs couches. Visuel local (ADR-0005), réglages `feedback.json > zones`.
 //   kind 0 = feu (flaque de l'Incendiaire) : sol carbonisé, veines de lave qui pulsent, bord qui brûle (liseré presque
 //            blanc, puis orange), marques de brûlure étoilées qui débordent, lueur au-delà du bord.
-//   kind 1 = foudre (explosion de l'Instable) : charge (arcs qui rampent du bord vers le centre), puis brûlure étoilée
-//            bleu-noir parcourue de veines électriques qui crépitent et s'éteignent.
+//   kind 1 = foudre (explosion de l'Instable) : charge (lueur froide qui gagne le sol du bord vers le centre), puis
+//            résidu bleu-noir qui s'éteint (plus d'arcs ni de fissures en étoile depuis le 2026-12-10).
 //   kind 2 = acide (flaques de la Mère-Crachat, impacts de mortier) : bain vert sombre translucide, bulles qui gonflent
 //            et crèvent, reflets qui coulent, ménisque vert acide vif et écume au bord.
 // birth 0 → 1 : naissance (la zone s'étend avec un léger dépassement, chauffée à blanc) ; death 0 → 1 : fin (la lave
@@ -177,7 +177,11 @@ void fragment() {
 		float front = 1.0 - charge;
 		float crawl = smoothstep(front - 0.05, front + 0.25, r) * inside;
 		float runes = exp(-pow((rr - 0.88) / 0.03, 2.0)) * (0.5 + 0.5 * step(0.5, fract(ang * 6.0 / 3.14159 + TIME * 0.6)));
-		float charge_glow = (arcs * crawl * flick * 1.6 + runes * 0.8) * charge * (1.0 - after);
+		// 2026-12-10 (Juan David : plus de cercles ni d'éclairs « en racine » au sol) : ni anneau de runes ni toile
+		// d'arcs peinte ; la charge est une lueur froide qui gagne le sol du bord vers le centre et crépite
+		runes = 0.0;
+		float glowfield = smoothstep(0.35, 0.8, nz(q * 2.2 + vec2(TIME * 0.7, seed)));
+		float charge_glow = crawl * (0.35 + 0.65 * glowfield) * mix(0.75, 1.0, flick) * charge * (1.0 - after);
 		// Après l'éclat (2e passe du 2026-12-10 : « des nuages bleus au sol ») : résidu sombre net, fissures fines en étoile
 		// depuis le centre qui crépitent (impulsions qui courent vers le bout), et de RARES arcs.
 		float residue = smoothstep(0.08, 0.5, g.r) * (1.0 - smoothstep(0.8, 1.15, r));
@@ -196,7 +200,8 @@ void fragment() {
 		float dist2 = abs(sect2 - idx2) * 6.28318 / (crack_count * 2.0) * r * radius_m;
 		float branch = (1.0 - smoothstep(width_m * 0.2, width_m * 0.7, dist2))
 				* smoothstep(0.3, 0.4, r) * (1.0 - smoothstep(len2 * 0.85 + 0.2, len2 + 0.2, r));
-		float cracks = max(crack, branch * 0.8);
+		// Plus de fissures en étoile ni de branches (2026-12-10) : seul le résidu sombre reste, avec une braise froide
+		float cracks = 0.0 * max(crack, branch);
 		float pulse = smoothstep(0.6, 1.0, fract(r * 3.0 - TIME * mix(5.0, 1.5, photo) + fract(idx * 0.37)));
 		float crackle = cracks * (0.45 + 0.55 * mix(pulse, 0.6, photo));
 		float rare = step(0.82, fract(sin(k * 7.31 + seed * 3.0) * 43758.5));          // un éclat sur six environ
@@ -205,13 +210,13 @@ void fragment() {
 		vec3 cold = tint.rgb;
 		col = dark.rgb * residue * after;
 		col += cold * charge_glow * energy;
-		col += mix(cold, hot.rgb, smoothstep(0.5, 1.0, crackle)) * (crackle * 1.6 + arcs * residue * rare * 0.8)
+		col += mix(cold, hot.rgb, smoothstep(0.5, 1.0, crackle)) * (crackle * 1.6 + 0.0 * arcs * residue * rare)
 				* live * after * energy;
 		col += mix(cold, vec3(1.0), 0.3) * burst * burst * 1.4 * (1.0 - smoothstep(0.0, 1.0, r));
-		float ring = exp(-pow((rr - 0.97) / 0.05, 2.0));
+		float ring = 0.0;   // plus d'anneau au bord (2026-12-10)
 		col += cold * ring * rim_energy * (0.4 * charge * (1.0 - after) + 0.8 * burst);
 		alpha = max(residue * 0.88 * after * (1.0 - smoothstep(0.5, 1.0, death)),
-			clamp(charge_glow + (crackle + arcs * residue * rare * 0.5) * live * after + ring * (charge + burst) * 0.6
+			clamp(charge_glow + crackle * live * after + ring * (charge + burst) * 0.6
 				+ burst * (1.0 - r), 0.0, 1.0));
 	} else {
 		// --- Acide (2e passe du 2026-12-10 : liquide corrosif vivant) ---------------------------------------------
