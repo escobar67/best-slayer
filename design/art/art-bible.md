@@ -115,6 +115,8 @@ Règles : les couleurs de danger ne dépassent jamais 5 % de la surface du déco
   Rempart bleu acier…) est abandonnée : elle prenait des couleurs réservées.
 - **Matière commune des héros** : textures Tripo ramenées dans la même lumière (`look` : `tint`, `saturation`,
   `brightness`, `roughness_scale`, `metallic_scale`) ; liseré d'accent par contre-jour (`feedback.json > hero_accent`).
+  Liseré du matériau (`look > rim`) : rim × (1 − rim_tint) ≤ 0,1 ; celui de Godot ignore l'angle de la lumière et
+  couvre tout un modèle rugueux, sinon le héros vire au blanc (Demain-9, 2026-12-10). Valeur retenue : rim 0,3, rim_tint 1.
 - **Cosmétiques** (VS) : changent matériaux et couleurs secondaires, **jamais la silhouette** ni la couleur d'accent du rôle.
 - **Niveau de détail** : 3 niveaux — silhouette (lisible de loin), formes secondaires (armure, armes), détails (visage,
   rivets) visibles seulement en gros plan (hub, Vestiaire).
