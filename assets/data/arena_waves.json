@@ -33,7 +33,8 @@
 		"wave_label": "VAGUE DE FAILLE",
 		"wave_sub": "Survis, et la Faille paiera.",
 		"reward_label": "LA FAILLE PAIE",
-		"color": "#a45cff"
+		"color": "#a45cff",
+		"look": { "_doc": "Portail de la Faille en couches (fx_portal.gd, vortex ovale, 2026-12-10) : mêmes clés que gates.look.fx ; open_time / close_time = ouverture et résorption (s).", "length": 3.8, "half_width": 1.25, "lift": 0.35, "glow": 3.2, "hot_mix": 0.55, "rip_flash": 0.5, "flipbook_scale": 0.55, "rim": 0.08, "halo": 0.7, "bolts": 0.6, "open_time": 1.2, "close_time": 0.7, "distortion": 0.022, "distortion_reach": 1.0, "distortion_min_quality": 1, "bloom": 0.7, "bloom_size": 6.0, "ground_size": 2.6, "ground_forward": 1.0, "ground_glow": 2.6, "rune_spin": 0.22, "suction_count": 32, "suction_radius": 3.0, "suction_accel": 7.0, "suction_glow": 2.6, "suction_min_quality": 1, "embers_count": 20, "embers_life": 1.6, "embers_glow": 4.0, "embers_rise": 0.9, "burst_count": 0, "flash": 5.0, "flash_size": 3.6, "flash_time": 0.4, "photo_flash": 0.35, "light_energy": 2.8, "light_range": 7.0, "light_height": 1.6, "light_forward": 0.0, "light_pulse": 0.2, "linger_s": 0.6 }
 	},
 	"budget_base": 12.0,
 	"budget_growth": 1.3,
@@ -114,7 +115,8 @@
 		"spread": 2.2,
 		"attempts": 10,
 		"color": "#c81e2e",
-		"look": { "style": "tear", "tear_width": 2.5, "tear_height": 4.0, "tear_open": 0.42, "tear_lift": 0.15, "open_time": 1.0, "close_time": 0.5, "scale": 1.0, "width": 5.2, "height": 7.0, "frame": 0.26, "stone": 0.7, "stone_color": "#56606b", "ground_reach": 3.5, "chevrons": 3, "chevron_size": 1.3, "chevron_gap": 1.5, "energy_announce": 1.0, "energy_open": 0.55, "fade": 0.35, "light_energy": 3.0, "light_range": 6.0, "sound_announce": "gate_announce", "sound_open": "gate_open" }
+		"look": { "style": "tear", "tear_width": 2.5, "tear_height": 4.0, "tear_open": 0.42, "tear_lift": 0.15, "open_time": 1.0, "close_time": 0.5, "scale": 1.0, "width": 5.2, "height": 7.0, "frame": 0.26, "stone": 0.7, "stone_color": "#56606b", "ground_reach": 3.5, "chevrons": 3, "chevron_size": 1.3, "chevron_gap": 1.5, "energy_announce": 1.0, "energy_open": 0.55, "fade": 0.35, "light_energy": 3.0, "light_range": 6.0, "sound_announce": "gate_announce", "sound_open": "gate_open",
+			"fx": { "_doc": "Déchirure en couches (fx_portal.gd, 2026-12-10) : mesures en m, durées en s, glow = HDR ; spawn_radius = ennemi né si près → flash et gerbe.", "length": 4.2, "half_width": 0.62, "lift": 0.2, "glow": 4.5, "rim": 0.07, "halo": 0.6, "bolts": 0.85, "energy_open": 0.85, "distortion": 0.02, "distortion_reach": 0.9, "distortion_min_quality": 1, "bloom": 1.1, "bloom_size": 5.5, "ground_size": 2.8, "ground_forward": 2.2, "ground_glow": 3.0, "suction_count": 28, "suction_radius": 3.2, "suction_accel": 9.0, "suction_glow": 3.0, "suction_min_quality": 1, "embers_count": 24, "embers_life": 1.4, "embers_glow": 5.0, "embers_rise": 1.2, "burst_count": 44, "burst_life": 0.7, "burst_glow": 6.0, "burst_speed": [4.0, 9.0], "burst_spread": 60.0, "burst_light": 3.0, "burst_gap": 0.15, "burst_min_gap": 0.34, "flash": 6.0, "flash_size": 3.4, "flash_time": 0.35, "ring_time": 0.55, "photo_flash": 0.35, "spawn_radius": 4.0, "spawn_scan_s": 0.1, "light_energy": 3.2, "light_range": 7.5, "light_height": 1.5, "light_forward": 0.9, "light_pulse": 0.22, "linger_s": 0.7 } }
 	},
 	"_doc_gate_portals": "Portails de pierre bâtis aux points de porte (wave_gate_portal.gd) : mesures en m (pillar_width, depth, socle, imposte, clé, corniche), tint, void_color, void_inset ; enabled false = arche seule.",
 	"gate_portals": { "enabled": false, "collide": true, "pillar_width": 1.0, "depth": 1.6, "head_extra": 0.8, "plinth_height": 0.5, "plinth_margin": 0.15, "impost_height": 0.35, "impost_margin": 0.12, "keystone_width": 0.7, "keystone_height": 1.0, "keystone_out": 0.12, "cornice_height": 0.45, "cornice_margin": 0.2, "arch_steps": 16, "tint": "#d8d4ce", "void_color": "#0c0e13", "void_inset": 0.35 },

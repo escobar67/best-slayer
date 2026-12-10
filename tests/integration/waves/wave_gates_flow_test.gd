@@ -88,7 +88,10 @@ func test_gates_close_once_the_queue_is_empty() -> void:
 	await _frames(2)
 	assert_int(int(server.phase)).is_equal(1)   # WAVE
 	assert_array(_gate_nodes()).is_empty()
-	await _frames(40)   # fondu de fermeture puis libération
+	# fondu de fermeture, implosion de la déchirure (`look.fx.linger_s`, portails AAA du 2026-12-10) puis libération
+	var look: Dictionary = (wm.get("cfg") as Dictionary)["gates"]["look"]
+	var linger := float((look.get("fx", {}) as Dictionary).get("linger_s", 0.0))
+	await _frames(int((float(look.get("close_time", 0.5)) + linger) * 60.0) + 20)
 	var left := arena.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool:
 		return n.get_script() == preload("res://src/vfx/wave_gate_marker.gd"))
 	assert_array(left).is_empty()
