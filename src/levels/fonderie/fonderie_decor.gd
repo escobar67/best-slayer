@@ -271,6 +271,14 @@ func _bay(h: Node3D, x: float, bay: float, kind: int, i: int) -> void:
 ## table d'acier, deux colonnes rondes à bagues et chapiteaux, sommier à goussets boulonnés, vérin tourné à brides,
 ## coulisseau, flexibles. Hauteurs comme avant (sommier à 6,6 m).
 func _press(h: Node3D, p: Vector3, i: int) -> void:
+	# modèle Blender détaillé s'il existe (tools/blender/fonderie/build_props.py > presse), sinon la version ci-dessous
+	var at := Node3D.new()
+	h.add_child(at)
+	at.position = p
+	if FonderieIslands.place_module(at, "presse", FonderieIslands.MODULE_NOMINAL["presse"],
+			{"rust": rust, "steel": steel, "stone": stone, "metal": _plate_mat()}):
+		return
+	at.queue_free()
 	_box(h, Vector3(3.8, 1.0, 2.6), p + Vector3(0, 0.5, 0), stone)                         # massif
 	_box(h, Vector3(4.0, 0.14, 2.8), p + Vector3(0, 0.93, 0), stone)                       # corniche
 	_box(h, Vector3(3.2, 0.25, 2.2), p + Vector3(0, 1.12, 0), steel)                       # table
