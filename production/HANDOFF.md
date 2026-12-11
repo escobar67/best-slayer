@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Rendre les boss plus imposants », audit AAA point 14) : **Contremaître ×1,5 + 2 attaques +
+  caméra de combat de boss**. `bosses.json > contremaitre > model.scale` 3,15 (capsule de `contremaitre.tscn` 2,55 ×
+  7,8 m), portées agrandies (pilon, moulinet, coulée, hauteur du grappin). Bélier (`ram`, phase 1+) : couloir jusqu'au
+  mur, charge à travers l'arène, onde à sauter et coincé 1,4 s ; 2 charges en phase 2. Chute de la presse (`leap`,
+  phase 2) : disque qui suit le héros puis se fige, saut de 7 m, impact + onde. Clips prêtés `model.clip_alias`
+  (`boss_model.add_clip_aliases`), sons prêtés dans `audio.json`. Caméra : `feedback.json > boss_fight_camera` (recul
+  2,6 m, +6° de champ, tous les boss, `HeroCamera.update_boss_fight`). Capture `tools/qa/capture_boss_imposant.gd --
+  <carte> <suffixe>`. data_version 213. Reste : clips dédiés (accord de Juan David pour toucher au GLB), changement de
+  décor par phase, mêmes ajouts pour les 3 autres boss.
 - 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v6, Juan David : « pas fan de l'effet du ressort », référence
   ArtStation « Mining Laser VFX » de Conor McLean, méthode 1MAFX ; seul le texte de la page est lisible ici, la vidéo et
   les images sont bloquées par le réseau) : couche « Helices » retirée, remplacée par **des volutes d'énergie érodées**

@@ -56,7 +56,10 @@ func _spawn(boss_id: String) -> Node3D:
 func _clips(boss_id: String) -> Array:
 	var cfg: Dictionary = (GameData.get_domain("bosses")[boss_id] as Dictionary)["model"]
 	var model: Node = auto_free(BossModel.scene_for(cfg).instantiate())
-	return Array((model.find_child("AnimationPlayer", true, false) as AnimationPlayer).get_animation_list())
+	var anim := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	# Clips prêtés (model.clip_alias), ajoutés au lancement comme le fait boss_model.gd
+	BossModel.add_clip_aliases(anim, cfg.get("clip_alias", {}))
+	return Array(anim.get_animation_list())
 
 
 @warning_ignore("integer_division")

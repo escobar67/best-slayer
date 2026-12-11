@@ -228,6 +228,106 @@ func test_furnace_burns_its_lanes_then_leaves_the_boss_exposed() -> void:
 	assert_int(int(boss.get("state"))).is_equal(RECOVER)
 
 
+# --- Contremaître : Bélier et Chute de la presse (audit AAA point 14, 2026-12-11) --------------------------
+
+const Contremaitre := preload("res://src/gameplay/bosses/contremaitre.gd")
+
+
+## Fait courir la charge : le boss figé avance comme le ferait sa physique (vitesse renvoyée, puis move_and_slide).
+func _run_moving(boss: Node3D, seconds: float) -> void:
+	var body := boss as CharacterBody3D
+	for i in int(ceil(seconds / TICK)):
+		if int(boss.get("state")) != ACTIVE:
+			return
+		boss.set("_state_ticks", int(boss.get("_state_ticks")) + 1)
+		var v: Vector3 = boss.call("_active_tick", TICK)
+		body.velocity = Vector3(v.x, 0.0, v.z)
+		body.move_and_slide()
+		boss.call("_boss_tick", TICK)
+		boss.call("_update_shockwaves", TICK)
+		await get_tree().physics_frame
+
+
+func test_ram_crosses_the_corridor_hits_the_hero_on_it_then_stays_stuck() -> void:
+	# Arrange : le héros à 12 m devant lui, sur l'axe
+	var boss := await _boss("contremaitre", Vector3(12.0, 0.0, 0.0))
+	var cfg := _cfg(boss, "ram")
+	var start := boss.global_position
+	_begin(boss, "ram")
+	assert_float(float(boss.get("_ram_len"))).is_greater_equal(12.0)
+	var hp := _hp()
+	# Act
+	_release(boss)
+	await _run_moving(boss, 4.0)
+	# Assert : touché, il est passé au-delà du héros, puis il reste coincé (fenêtre de punition)
+	assert_float(_hp()).is_less(hp)
+	var dir: Vector3 = boss.get("_ram_dir")
+	assert_float((boss.global_position - start).dot(dir)).is_greater(13.0)
+	assert_int(int(boss.get("state"))).is_equal(RECOVER)
+	assert_str(str(boss.get("anim_clip"))).is_equal("spent")
+	assert_float(float(boss.get("_stuck_left"))).is_greater(float(cfg["stuck"]) - 0.2)
+	assert_int(int((boss as CharacterBody3D).collision_mask)).is_equal(5)
+
+
+func test_ram_spares_a_hero_beside_its_corridor() -> void:
+	# Arrange
+	var boss := await _boss("contremaitre", Vector3(12.0, 0.0, 0.0))
+	var cfg := _cfg(boss, "ram")
+	_begin(boss, "ram")
+	var dir: Vector3 = boss.get("_ram_dir")
+	await _place_hero(boss.global_position + dir * 8.0 + dir.cross(Vector3.UP) * (float(cfg["width"]) * 0.5 + 3.0))
+	var hp := _hp()
+	# Act
+	_release(boss)
+	await _run_moving(boss, 4.0)
+	# Assert : la charge passe à côté ; l'onde du crash (au bout du couloir) ne l'atteint pas
+	assert_float(_hp()).is_equal(hp)
+
+
+func test_ram_length_stops_before_the_wall_and_the_arena_edge() -> void:
+	var cfg := {"max_length": 40.0, "min_length": 10.0, "wall_margin": 2.5}
+	# Sans mur : bord du carré (30 m) moins la marge
+	assert_float(Contremaitre.ram_length(Vector3.ZERO, Vector3.RIGHT, -1.0, 30.0, cfg)).is_equal_approx(27.5, 0.001)
+	# Mur à 20 m : avant le mur
+	assert_float(Contremaitre.ram_length(Vector3.ZERO, Vector3.RIGHT, 20.0, 30.0, cfg)).is_equal_approx(17.5, 0.001)
+	# Collé au mur : jamais moins que min_length (il s'y écrase aussitôt)
+	assert_float(Contremaitre.ram_length(Vector3(29.0, 0.0, 0.0), Vector3.RIGHT, 1.0, 30.0, cfg)).is_equal(10.0)
+
+
+func test_leap_lands_on_the_hero_spot_from_high_up_and_hurts_him() -> void:
+	# Arrange
+	var boss := await _boss("contremaitre", Vector3(10.0, 0.0, 0.0))
+	var cfg := _cfg(boss, "leap")
+	boss.call("_begin_attack", "leap")
+	var target := player.global_position
+	var hp := _hp()
+	# Act : mi-vol
+	_release(boss)
+	await _run(boss, float(cfg["air_time"]) * 0.5)
+	# Assert : il est en l'air, haut
+	assert_float(boss.global_position.y).is_greater(float(cfg["height"]) * 0.8)
+	# Act : atterrissage
+	await _run(boss, float(cfg["air_time"]) * 0.5 + 0.1)
+	# Assert : posé sur la zone du héros, qui est touché ; l'attaque est finie
+	assert_float(Vector2(boss.global_position.x - target.x, boss.global_position.z - target.z).length()).is_less(0.5)
+	assert_float(_hp()).is_less(hp)
+	assert_int(int(boss.get("state"))).is_equal(RECOVER)
+
+
+func test_leap_spares_a_hero_who_left_the_frozen_zone() -> void:
+	# Arrange : zone posée sous le héros, qui s'en va loin
+	var boss := await _boss("contremaitre", Vector3(10.0, 0.0, 0.0))
+	var cfg := _cfg(boss, "leap")
+	boss.call("_begin_attack", "leap")
+	await _place_hero(boss.global_position + FAR)
+	var hp := _hp()
+	# Act
+	_release(boss)
+	await _run(boss, float(cfg["air_time"]) + float(cfg["ring_time"]) + 0.2)
+	# Assert
+	assert_float(_hp()).is_equal(hp)
+
+
 # --- La Mère-Crachat ---------------------------------------------------------------------------------
 
 func test_mortar_puddles_never_exceed_the_cap() -> void:
