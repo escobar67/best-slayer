@@ -35,11 +35,11 @@ static func make(parent: Node, cfg: Dictionary) -> Node3D:
 	var energy := float(cfg.get("energy", 3.0))
 	root.add_child(_ribbon("Faisceau", float(cfg.get("radius", 0.6)) * 2.0 * float(cfg.get("halo_scale", 3.0)),
 			halo, color, core, energy, float(cfg.get("core_share", 0.16))))
+	((root.get_child(0) as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter(
+			"filament_strength", float(cfg.get("filaments", 0.8)))
 	root.add_child(_ribbon("Visee", float(cfg.get("sight_width", 0.22)), halo, color, core, energy * 0.6, 0.3))
 	root.add_child(_flare("Bouche", float(cfg.get("muzzle_flare", 2.4)), color, core, energy))
 	root.add_child(_flare("Impact", float(cfg.get("impact_flare", 4.5)), color, core, energy))
-	var ground := _ground_glow(float(cfg.get("impact_radius_fx", 2.6)), color)
-	root.add_child(ground)
 	root.add_child(_light("Lueur", color, float(cfg.get("light_range", 7.0))))
 	root.add_child(_light("LueurBouche", color, float(cfg.get("light_range", 7.0)) * 0.7))
 	root.add_child(_motes(cfg, color, core))
@@ -72,7 +72,6 @@ static func aim(beam: Node3D, from: Vector3, to: Vector3, delta: float) -> void:
 	(beam.get_node("Aspiration") as Node3D).global_position = from
 	(beam.get_node("LueurBouche") as Node3D).global_position = from
 	(beam.get_node("Impact") as Node3D).global_position = to + Vector3.UP * 0.6
-	(beam.get_node("Sol") as Node3D).global_position = Vector3(to.x, 0.04, to.z)
 	(beam.get_node("Lueur") as Node3D).global_position = to + Vector3.UP * 1.0
 	_tick_charge(beam, data, delta)
 	_tick_impact(beam, data, delta)
@@ -117,7 +116,6 @@ static func fire(beam: Node3D) -> void:
 	FxBursts.emit(parent, FxBursts.DEBRIS, to + Vector3.UP * 0.2, Vector3.UP, Color(0.2, 0.22, 0.18), 6, 0.8, 1.2, 1.0, 60.0)
 	FxBursts.emit(parent, FxBursts.SMOKE, to + Vector3.UP * 0.4, Vector3.UP, Color(0.24, 0.3, 0.18, 0.8), 8, 1.4, 1.6, 1.5)
 	FxBursts.emit(parent, FxBursts.EMBERS, to + Vector3.UP * 0.3, Vector3.UP, color, 18, 1.6, 1.0, 1.4)
-	_scorch(parent, to, data)
 	_refresh(beam, data)
 
 
@@ -155,11 +153,8 @@ static func _refresh(beam: Node3D, data: Dictionary) -> void:
 	var impact := beam.get_node("Impact") as MeshInstance3D
 	impact.visible = k > 0.001
 	impact.scale = Vector3.ONE * open * lerpf(0.5, 1.0, k)
-	(impact.material_override as ShaderMaterial).set_shader_parameter("intensity", k * open)
-	var ground := beam.get_node("Sol") as MeshInstance3D
-	ground.visible = k > 0.001
-	(ground.material_override as ShaderMaterial).set_shader_parameter("alpha", k)
-	(ground.material_override as ShaderMaterial).set_shader_parameter("fire", clampf(open - 1.0, 0.0, 1.0))
+	(impact.material_override as ShaderMaterial).set_shader_parameter("intensity",
+			k * open * (0.85 + 0.15 * sin(now * 31.0)))
 	(beam.get_node("Lueur") as OmniLight3D).light_energy = float(cfg.get("light", 6.0)) * k * open
 	(beam.get_node("LueurBouche") as OmniLight3D).light_energy = maxf(float(cfg.get("light", 6.0)) * k,
 			float(cfg.get("charge_light", 8.0)) * charge * charge * flicker)
@@ -247,8 +242,14 @@ static func _tick_impact(beam: Node3D, data: Dictionary, delta: float) -> void:
 	var color: Color = data["color"]
 	var back := -Vector3(to.x - from.x, 0.0, to.z - from.z).normalized()
 	var parent := beam.get_parent()
-	FxBursts.emit(parent, FxBursts.SPARKS, to + Vector3.UP * 0.1, (Vector3.UP + back * 0.7).normalized(), color.lightened(0.2), 7, 1.2)
-	FxBursts.emit(parent, FxBursts.SMOKE, to + Vector3.UP * 0.3, Vector3.UP, Color(0.26, 0.32, 0.2, 0.6), 1, 0.8, 1.3, 0.9)
+	# Le mur encaisse : gerbes d'étincelles qui rebondissent vers le boss, éclats, fumée épaisse, éclair toutes les 0,12 s
+	data["impact_n"] = int(data.get("impact_n", 0)) + 1
+	var spray := (Vector3.UP * 0.6 + back).normalized()
+	FxBursts.emit(parent, FxBursts.SPARKS, to, spray, color.lightened(0.3), 16, 1.6, 1.5, 1.2, 70.0)
+	FxBursts.emit(parent, FxBursts.SMOKE, to + Vector3.UP * 0.3, Vector3.UP, Color(0.22, 0.28, 0.16, 0.75), 2, 1.1, 1.6, 1.2)
+	if int(data["impact_n"]) % 3 == 0:
+		FxBursts.emit(parent, FxBursts.FLARE, to, Vector3.UP, Color(color.lightened(0.6), 1.0), 1, 1.0, 5.0, 1.2)
+		FxBursts.emit(parent, FxBursts.DEBRIS, to, spray, Color(0.2, 0.22, 0.18), 3, 0.8, 1.2, 1.0, 50.0)
 	# Le rayon rase le sol : braises et étincelles qui jaillissent quelque part le long du faisceau (cosmétique)
 	# Point suivant le long du faisceau : pas du nombre d'or, réparti sans hasard global (déterminisme des parties)
 	data["trail_k"] = fposmod(float(data.get("trail_k", 0.0)) + 0.618034, 1.0)
@@ -256,20 +257,16 @@ static func _tick_impact(beam: Node3D, data: Dictionary, delta: float) -> void:
 	FxBursts.emit(parent, FxBursts.EMBERS, along, Vector3.UP, color, 4, 1.0, 1.0, 1.0)
 
 
-## Brûlure acide qui reste au sol quelques secondes après l'impact (s'efface seule).
-static func _scorch(parent: Node, at: Vector3, data: Dictionary) -> void:
-	var cfg: Dictionary = data["cfg"]
-	var node := _ground_glow(float(cfg.get("scorch_radius", 2.0)), data["color"])
-	node.name = "Brulure"
-	parent.add_child(node)
-	node.global_position = Vector3(at.x, 0.03, at.z)
-	var mat := node.material_override as ShaderMaterial
-	mat.set_shader_parameter("locked", 1.0)
-	mat.set_shader_parameter("energy", 1.2)
-	var tw := node.create_tween()
-	tw.tween_method(func(a: float) -> void: mat.set_shader_parameter("alpha", a), 0.9, 0.0,
-			float(cfg.get("scorch_time", 2.5)))
-	tw.tween_callback(node.queue_free)
+## Le laser frappe un héros en `at` : éclair, gerbe d'étincelles et braises sur lui (cosmétique).
+static func hit_fx(beam: Node3D, at: Vector3) -> void:
+	if not is_instance_valid(beam):
+		return
+	var data: Dictionary = beam.get_meta(&"beam")
+	var color: Color = data["color"]
+	var parent := beam.get_parent()
+	FxBursts.emit(parent, FxBursts.FLARE, at, Vector3.UP, Color(color.lightened(0.6), 1.0), 1, 1.0, 4.0, 1.0)
+	FxBursts.emit(parent, FxBursts.SPARKS, at, Vector3.UP, color.lightened(0.3), 20, 1.4, 1.4, 1.1, 120.0)
+	FxBursts.emit(parent, FxBursts.EMBERS, at, Vector3.UP, color, 8, 1.2, 1.0, 1.2)
 
 
 static func _ribbon(ribbon_name: String, width: float, halo: Color, sheath: Color, core: Color, energy: float,
@@ -317,19 +314,20 @@ static func _flare(flare_name: String, size: float, color: Color, core: Color, e
 	return node
 
 
-## Lueur ronde posée au sol (cible figée + éclat) sous l'impact.
-static func _ground_glow(radius: float, color: Color) -> MeshInstance3D:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(radius * 2.0, radius * 2.0)
+## Cible verticale (face caméra) du laser : quad de `radius` m de demi-côté, `laser_reticle.gdshader`.
+static func _sight_quad(radius: float, color: Color) -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(radius * 2.0, radius * 2.0)
 	var node := MeshInstance3D.new()
-	node.name = "Sol"
-	node.mesh = plane
+	node.name = "Cible"
+	node.mesh = quad
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.extra_cull_margin = radius * 4.0
 	var mat := ShaderMaterial.new()
 	mat.shader = RETICLE_SHADER
 	mat.set_shader_parameter("color", color)
 	mat.set_shader_parameter("lock_color", color.lightened(0.4))
-	mat.set_shader_parameter("locked", 1.0)
+	mat.set_shader_parameter("locked", 0.0)
 	node.material_override = mat
 	return node
 
@@ -344,9 +342,10 @@ static func _light(light_name: String, color: Color, light_range: float) -> Omni
 	return light
 
 
-## Cible au sol qui suit le héros visé (`laser_reticle.gdshader`), enfant de `parent`. `cfg` : `jet > reticle`.
+## Cible verticale qui suit le héros visé, à hauteur de son buste (`laser_reticle.gdshader`, face caméra), enfant de
+## `parent`. Pas de cercle au sol (règle de Juan David du 2026-12-10). `cfg` : `jet > reticle`.
 static func make_reticle(parent: Node, cfg: Dictionary, color: Color) -> MeshInstance3D:
-	var node := _ground_glow(1.0, color)
+	var node := _sight_quad(1.0, color)
 	node.name = "CibleLaser"
 	var mat := node.material_override as ShaderMaterial
 	mat.set_shader_parameter("locked", 0.0)
@@ -356,12 +355,12 @@ static func make_reticle(parent: Node, cfg: Dictionary, color: Color) -> MeshIns
 	return node
 
 
-## Place la cible en `at` (au sol), de rayon `radius` m ; `locked` 0..1 (figée), `alpha` 0..1.
+## Place la cible en `at` (point visé, hauteur comprise), de rayon `radius` m ; `locked` 0..1 (figée), `alpha` 0..1.
 static func set_reticle(node: MeshInstance3D, at: Vector3, radius: float, locked: float, alpha: float) -> void:
 	if not is_instance_valid(node):
 		return
-	node.global_position = Vector3(at.x, 0.05, at.z)
-	node.scale = Vector3(radius, 1.0, radius)
+	node.global_position = at
+	node.scale = Vector3.ONE * radius
 	var mat := node.material_override as ShaderMaterial
 	mat.set_shader_parameter("locked", locked)
 	mat.set_shader_parameter("alpha", alpha)

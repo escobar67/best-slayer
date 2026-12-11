@@ -389,6 +389,11 @@ func test_jet_target_follows_the_hero_until_it_locks() -> void:
 	var lock: Vector3 = boss.get("_lock_point")
 	assert_float(Vector2(lock.x, lock.z).distance_to(Vector2(player.global_position.x, player.global_position.z))).is_less(0.3)
 	assert_bool(bool(boss.get("_locked"))).is_true()
+	# La cible est verticale, au niveau du buste du héros, pas un cercle au sol (3e retour de Juan David)
+	await get_tree().process_frame
+	var reticle := boss.get("_reticle") as Node3D
+	assert_float(reticle.global_position.y).is_equal_approx(float((cfg["reticle"] as Dictionary)["height"]), 0.01)
+	assert_bool(reticle.get("mesh") is QuadMesh).is_true()
 
 
 func test_jet_beam_crosses_the_arena_past_the_target() -> void:

@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », 3e retour) : **son de charge audible** (il était en
+  priorité 2 à −8 dB, donc éteint par la distance : priorité 1, −1 dB, baisse la musique) ; **cible verticale** face
+  caméra au buste du héros (`laser_reticle.gdshader`, plus aucun cercle au sol : lueur d'impact et brûlure au sol
+  retirées) ; **rayon plus puissant** (plus épais, filaments électriques dans le shader, impact au mur continu avec
+  éclairs, éclats et fumée, gerbe sur chaque héros touché : `LaserBeamFx.hit_fx`). data_version 208. Captures
+  `production/qa/evidence/laser-crapaud/v3/`.
 - 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **moment héros 3D à la victoire**
   (retour de Juan David : « pas digne d'un jeu AAA »). `src/gameplay/camera/victory_stage.gd` (présentation seule) :
   ennemis restants dissous en vague depuis le héros (`enemy_dissolve.gd`), caméra de cinéma qui tourne autour du

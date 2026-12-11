@@ -1264,17 +1264,19 @@
 			]
 		},
 		"bos_mere_crachat_windup_jet": {
-			"volume_db": -8.0,
+			"volume_db": -1.0,
 			"bus": "Effets",
-			"priority": 2,
+			"priority": 1,
+			"duck": true,
 			"files": [
 				"bos_mere_crachat_windup_jet_1.wav"
 			]
 		},
 		"bos_mere_crachat_attack_jet": {
-			"volume_db": -2.0,
+			"volume_db": 0.0,
 			"bus": "Effets",
 			"priority": 1,
+			"duck": true,
 			"files": [
 				"bos_mere_crachat_attack_jet_1.wav"
 			]
