@@ -14,6 +14,7 @@ const RimFlash := preload("res://src/vfx/rim_flash.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const BossArrival := preload("res://src/vfx/boss_arrival.gd")
 const BossDoorArrival := preload("res://src/vfx/boss_door_arrival.gd")
+const BossLeapArrival := preload("res://src/vfx/boss_leap_arrival.gd")
 const ChaineVivante := preload("res://src/gameplay/bosses/chaine_vivante.gd")
 const GrappinChaine := preload("res://src/gameplay/bosses/grappin_chaine.gd")
 const ShockwaveFx := preload("res://src/vfx/shockwave_fx.gd")
@@ -240,6 +241,13 @@ func _start_arrival() -> void:
 		arrival.name = "Arrival"
 		add_child(arrival)
 		arrival.call("setup", boss, self, float(data.get("intro_time", 2.0)), data["arrival"], door)
+		return
+	# Saut géant (Mère-Crachat, apparition M2 du 2026-12-11) : elle retombe du ciel à sa place
+	if BossLeapArrival.is_leap(data):
+		arrival = BossLeapArrival.new()
+		arrival.name = "Arrival"
+		add_child(arrival)
+		arrival.call("setup", boss, self, float(data.get("intro_time", 2.0)), data["arrival"])
 		return
 	var color := str(cfg.get("telegraph", ""))
 	arrival = BossArrival.new()

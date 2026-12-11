@@ -961,6 +961,9 @@
 		"porte_grincement": {"volume_db": -6.0, "bus": "Effets", "priority": 1, "duck": true, "files": ["porte_grincement_1.wav"]},
 		"porte_arrachee": {"volume_db": -1.5, "bus": "Effets", "priority": 1, "duck": true, "files": ["porte_arrachee_1.wav"]},
 		"porte_chute": {"volume_db": -3.0, "bus": "Effets", "priority": 1, "duck": true, "files": ["porte_chute_1.wav"]},
+		"crachat_saut": {"volume_db": -4.0, "bus": "Effets", "priority": 1, "files": ["crachat_saut_1.wav"]},
+		"crachat_chute": {"volume_db": -5.0, "bus": "Effets", "priority": 1, "files": ["crachat_chute_1.wav"]},
+		"crachat_atterrissage": {"volume_db": -1.0, "bus": "Effets", "priority": 1, "duck": true, "files": ["crachat_atterrissage_1.wav"]},
 		"bos_contremaitre_intro": {
 			"volume_db": -3.0,
 			"bus": "Effets",

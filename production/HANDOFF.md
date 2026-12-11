@@ -135,6 +135,16 @@
   l'ancien réglage). Planche `production/qa/evidence/fumee-combat-2026-12-10/planche-avant-apres.jpg`. Remesure de la
   couverture du héros par ses effets (`couverture-fantassin-lot2-avant.md`) : « attaque après dash » 18 %, le
   dépassement à 52 % noté le 2026-12-09 ne se reproduit plus. À juger en jeu (GPU) : fumée sur le Radôme de jour.
+- 2026-12-11 (Claude, fil « Caméra et apparition des boss ») : **la Mère-Crachat arrive d'un saut géant** (apparition
+  M2 choisie par Juan David : « que la vibration de l'atterrissage secoue l'écran »). Elle jaillit de derrière les murs
+  côté opposé au héros, arc de 22 m, sifflement qui enfle, souffle qui chasse la poussière, contact avec secousse
+  maximale et coup de caméra, répliques, onde d'air, débris, bile, éclair, corps écrasé qui se redresse, puis cri et
+  carte-titre. Code `src/vfx/boss_leap_arrival.gd` (présentation seulement, ADR-0005 ; le côté du saut suit le héros
+  local), branché dans `boss_model.gd` et `hud_extra.gd`. Données `bosses.json > mere_crachat > arrival` (style "leap",
+  intro_time 4,6). Sons `tools/audio/build_leap_sfx.py` (crachat_saut, crachat_chute, crachat_atterrissage, à partir de
+  sons du projet). Tests `tests/unit/vfx/boss_leap_arrival_test.gd`, `tests/integration/bosses/saut_geant_test.gd`.
+  Captures `production/qa/evidence/saut-geant-2026-12-11/` (`tools/qa/capture_saut_geant.gd -- fonderie|cour`).
+  data_version 206.
 - 2026-12-11 (Claude, fil « Caméra et apparition des boss ») : **le Contremaître enfonce une porte de forge** (apparition
   C2 choisie par Juan David, mécanisme B). Grande porte gothique de fer à deux battants, barrée côté arène, modélisée
   dans Blender (`tools/blender/porte_forge.py` → `assets/models/environment/env_porte_forge.glb`, clés de forme
