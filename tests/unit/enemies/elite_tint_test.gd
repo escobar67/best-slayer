@@ -47,15 +47,15 @@ func test_elite_tireur_keeps_type_tint_and_is_not_red() -> void:
 	var mats_n: Array = normal.get("_model_mats")
 	var mats_e: Array = elite.get("_model_mats")
 	assert_int(mats_e.size()).is_equal(mats_n.size())
-	# Le Tireur normal porte une variante de matière tirée de son instance (feedback.json > crowd_variety > looks,
-	# PR 362) : on la retire avant de comparer, sinon le test dépend de l'ordre des suites (ids d'instance).
-	var tint: Color = EnemyVariety.look(CrowdVariety.config(GameData.get_domain("feedback")), normal.get_instance_id(),
-			"tireur")["tint"]
+	# Le Tireur normal porte sa variante de matière (constat 10, enemy_variety.gd) : on la retire avant de comparer ;
+	# l'Élite, lui, garde la matière neutre de son type
+	var look := EnemyVariety.look(CrowdVariety.config(GameData.get_domain("feedback")), normal.get_instance_id(), "tireur")
+	var tint: Color = look["tint"]
 	for i in mats_e.size():
 		var a_n: Color = (mats_n[i] as BaseMaterial3D).albedo_color
-		var base := Color(a_n.r / maxf(tint.r, 0.001), a_n.g / maxf(tint.g, 0.001), a_n.b / maxf(tint.b, 0.001), a_n.a)
+		a_n = Color(a_n.r / tint.r, a_n.g / tint.g, a_n.b / tint.b, a_n.a)
 		var a_e: Color = (mats_e[i] as BaseMaterial3D).albedo_color
-		assert_bool(a_e.is_equal_approx(base)).is_true()
+		assert_bool(a_e.is_equal_approx(a_n)).is_true()
 
 
 func test_elite_is_marked_by_neutral_rim_from_data() -> void:
