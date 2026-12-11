@@ -163,5 +163,7 @@
 		"vol_fog_length": 64.0,
 		"vignette_alpha": 0.2,
 		"vignette_color": "#14162A"
-	}
+	},
+	"_boss_door": "Porte de forge du Contremaître (apparition C2) dans la Cour : galerie (Est, Ouest, Sud), travée, échelle, voûte creusée derrière (m).",
+	"boss_door": {"gallery": "Est", "bay": 4, "scale": 0.76, "vault_m": 5.0, "exit_m": 11.0, "inside_m": 1.5}
 }

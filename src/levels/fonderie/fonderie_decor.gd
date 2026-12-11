@@ -13,6 +13,8 @@ const StoneRelief := preload("res://src/levels/arena/stone_relief.gd")
 const GameData := preload("res://src/core/game_data.gd")
 ## Vacillement des flammes (même loi que les braseros de la Cour, audit AAA 2026-12-09, constat 6)
 const ArenaCour := preload("res://src/levels/arena/arena_cour.gd")
+## Porte de forge par où entre le Contremaître (apparition C2, 2026-12-10)
+const ForgeDoor := preload("res://src/levels/forge_door.gd")
 ## Feu en volume des braseros et éclats incandescents (refonte du décor, 2026-12-10)
 const FxMeshes := preload("res://src/vfx/aaa/fx_meshes.gd")
 const FonderieIslands := preload("res://src/levels/fonderie/fonderie_islands.gd")
@@ -156,13 +158,27 @@ func _side(side: int) -> void:
 	h.position = Vector3(0, 0, half).rotated(Vector3.UP, side * PI * 0.5)
 	var length := half * 2.0
 	var bay := length / bays
-	# muret et garde-corps (la collision est le mur invisible Geometry/Bounds, sur la même ligne)
-	_box(h, Vector3(length + 3.0, 0.55, 0.7), Vector3(0, 0.275, 0.35), stone)
-	_box(h, Vector3(length + 3.0, 0.08, 0.08), Vector3(0, 1.2, 0.2), rust)
-	_box(h, Vector3(length + 3.0, 0.06, 0.06), Vector3(0, 0.85, 0.2), rust)
+	# muret et garde-corps (la collision est le mur invisible Geometry/Bounds, sur la même ligne) ; coupés devant la
+	# porte de forge (le Contremaître en sort, `boss_door`)
+	var door_x := NAN
+	var door := _door_cfg()
+	if not door.is_empty() and int(door.get("side", -1)) == side:
+		door_x = -half + bay * (int(door.get("bay", 0)) + 0.5)
+	var runs: Array = [Vector2(-half - 1.5, half + 1.5)]
+	if not is_nan(door_x):
+		var gap := (bay - PIER) * 0.5
+		runs = [Vector2(-half - 1.5, door_x - gap), Vector2(door_x + gap, half + 1.5)]
+	for r: Vector2 in runs:
+		var mid := (r.x + r.y) * 0.5
+		_box(h, Vector3(r.y - r.x, 0.55, 0.7), Vector3(mid, 0.275, 0.35), stone)
+		_box(h, Vector3(r.y - r.x, 0.08, 0.08), Vector3(mid, 1.2, 0.2), rust)
+		_box(h, Vector3(r.y - r.x, 0.06, 0.06), Vector3(mid, 0.85, 0.2), rust)
 	var posts := int(length / 1.6)
 	for i in posts + 1:
-		_box(h, Vector3(0.08, 0.7, 0.08), Vector3(-half + i * (length / posts), 0.9, 0.2), rust)
+		var px := -half + i * (length / posts)
+		if not is_nan(door_x) and absf(px - door_x) < (bay - PIER) * 0.5:
+			continue
+		_box(h, Vector3(0.08, 0.7, 0.08), Vector3(px, 0.9, 0.2), rust)
 	# piliers, travées
 	_cur_side = side
 	for i in bays + 1:
@@ -245,6 +261,17 @@ func _bay(h: Node3D, x: float, bay: float, kind: int, i: int) -> void:
 	h.add_child(l)
 	# Profondeur (m depuis la face du muret) : au fond, la lumière dessine la machine et le mur au lieu de la seule arcade
 	l.position = Vector3(x, ny - float(alc.get("light_drop", 0.4)), float(alc.get("light_z", PIER_Z + 1.2)))
+	var door := _door_cfg()
+	if not door.is_empty() and int(door.get("side", -1)) == _cur_side and int(door.get("bay", -1)) == i:
+		# derrière la porte, la lumière froide de l'alcôve blanchissait la brèche : lueur de forge à la place
+		l.name = "PorteAlcove"
+		l.light_color = Color(str(door.get("light_color", "#FF6A1A")))
+		l.light_energy = float(door.get("light_energy", 0.6))
+		# Porte de forge dans l'arcade (alcôve vide derrière : le Contremaître s'y tient avant d'enfoncer la porte)
+		if not Engine.is_editor_hint():
+			ForgeDoor.place(h, Transform3D(Basis(Vector3.UP, PI), Vector3(x, 0.0, float(door.get("z", PIER_Z + 0.2)))), {},
+					float(door.get("vault_m", 4.0)))
+		return
 	var furnace := _forge_cfg().get("furnace", {}) as Dictionary
 	if not furnace.is_empty() and int(furnace.get("side", -1)) == _cur_side and int(furnace.get("bay", -1)) == i:
 		_furnace(h, x, furnace)
@@ -508,6 +535,13 @@ func _plate_mat() -> StandardMaterial3D:
 # et `focal_*` (posées par arena_look.gd > _set_braziers) ; formes et couleurs des braises : `arena_fonderie.json > forges`.
 
 ## Réglages des feux de forge (`arena_fonderie.json > forges`, {} si absent : aucun feu).
+## Porte de forge de l'arène (`arena_fonderie.json > boss_door` : côté, travée, profondeur) ; {} = pas de porte.
+func _door_cfg() -> Dictionary:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	return GameData.get_domain("arena_fonderie").get("boss_door", {}) as Dictionary
+
+
 func _forge_cfg() -> Dictionary:
 	if GameData.get_state() == GameData.State.NOT_LOADED:
 		GameData.load_all()

@@ -197,6 +197,9 @@ static func merge_by_material(root: Node3D, recursive := true) -> int:
 		# sommets et disparaissaient une fois fusionnées avec elles (capture du 2026-12-03)
 		if not (mi.mesh is PrimitiveMesh) or mi.mesh.get_surface_count() != 1:
 			continue
+		# pièces animées ou texturées par UV (fond de la porte de forge) : jamais fusionnées
+		if mi.has_meta(&"no_merge"):
+			continue
 		var mat: Material = mi.material_override if mi.material_override != null else mi.mesh.surface_get_material(0)
 		if mat == null:
 			continue

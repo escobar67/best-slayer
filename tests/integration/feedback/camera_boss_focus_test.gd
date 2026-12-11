@@ -3,6 +3,7 @@ extends GdUnitTestSuite
 ## boss, en jeu ou en practice tool ») : pendant l'entrée, les gestes du joueur ne tournent plus la caméra et elle se
 ## tourne vers le boss ; dès que le boss est apparu, le joueur reprend la main.
 
+const GameData := preload("res://src/core/game_data.gd")
 const SCENE := "res://src/levels/arena/arena.tscn"
 const PracticeRules := preload("res://src/gameplay/match/practice_rules.gd")
 const BossFocus := preload("res://src/gameplay/camera/boss_focus.gd")
@@ -31,7 +32,9 @@ func after_test() -> void:
 ## Écart de lacet (rad) entre le regard de la caméra et la direction du boss.
 func _yaw_error(hero: Node3D, boss: Node3D) -> float:
 	var pivot := hero.get("pivot") as Node3D
-	var ang := BossFocus.look_angles(pivot.global_position, boss.global_position)
+	# point visé par la règle : le boss, ou la porte de forge pendant les coups du Contremaître
+	var aim := BossFocus.aim_point(boss, GameData.get_domain("feedback").get("boss_focus", {}))
+	var ang := BossFocus.look_angles(pivot.global_position, aim)
 	return absf(wrapf(ang.x - pivot.global_rotation.y, -PI, PI))
 
 
