@@ -53,6 +53,9 @@ var shoulder_k := 6.0
 ## Verrou de la caméra sur un boss pendant son apparition (`boss_focus.gd`, `feedback.json > boss_focus`), créé au
 ## premier pas du héros local.
 var boss_focus: RefCounted = null
+## Recul du combat de boss (`feedback.json > boss_fight_camera`, audit AAA point 14) : part de 0 à 1, lissée.
+var boss_fight_share := 0.0
+var _fight_cfg := {}
 
 
 func _init(host: CharacterBody3D = null) -> void:
@@ -87,7 +90,7 @@ func apply_settings() -> void:
 	var camera: Camera3D = _h.camera
 	var cam_cfg: Dictionary = GameData.get_domain("hero_controller").get("camera", {})
 	distance = float(cam_cfg.get("distance", spring_arm.spring_length))
-	spring_arm.spring_length = distance + extra_distance
+	spring_arm.spring_length = arm_length()
 	_h.pivot.position.y = float(cam_cfg.get("pivot_height", _h.pivot.position.y))
 	shoulder_offset = float(cam_cfg.get("shoulder_offset", 0.0))
 	shoulder_margin = float(cam_cfg.get("shoulder_wall_margin", 0.3))
@@ -188,7 +191,7 @@ func set_assist(extra: float, pitch_add: float, user_pitch := NAN) -> void:
 	spring_arm.rotation.x = total
 	extra_distance = maxf(extra, 0.0)
 	if distance >= 0.0:
-		spring_arm.spring_length = distance + extra_distance
+		spring_arm.spring_length = arm_length()
 
 
 # --- Mise à jour par pas ----------------------------------------------------------
@@ -210,7 +213,8 @@ func update(delta: float) -> void:
 	var spring_arm: SpringArm3D = _h.spring_arm
 	update_shoulder(delta)
 	update_boss_focus(delta)
-	var target_fov := dash_fov_target(bool(_h.is_dashing))
+	update_boss_fight(delta)
+	var target_fov := dash_fov_target(bool(_h.is_dashing)) + float(_fight_cfg.get("fov_add_deg", 0.0)) * boss_fight_share
 	var fov_rate: float = _h.fov_lerp_k
 	if focus_fov > 0.0:
 		target_fov = minf(target_fov, focus_fov)   # gros plan d'une entrée de boss (porte de forge)
@@ -219,12 +223,12 @@ func update(delta: float) -> void:
 		var o := cast_cam.tick(delta) * motion_scale()
 		target_fov += o.x
 		fov_rate = 40.0   # l'éjection doit être franche
-		spring_arm.spring_length = distance + extra_distance + o.y
+		spring_arm.spring_length = arm_length() + o.y
 		if screen_punch != null and screen_punch.visible and camera.is_inside_tree():
 			var vp := _h.get_viewport().get_visible_rect().size
 			screen_punch.call("set_center", camera.unproject_position(_h.global_position + Vector3.UP * 1.2) / vp)
 		if not cast_cam.active():
-			spring_arm.spring_length = distance + extra_distance
+			spring_arm.spring_length = arm_length()
 	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-fov_rate * delta))
 	# Secousse F2 (2026-12-03) : décroissance et bruit lisse du ShakeModel (même horloge que le roulis de
 	# Feedback._apply_roll), plus le kick directionnel ; horloge réelle : la caméra bouge pendant l'arrêt sur image.
@@ -268,6 +272,34 @@ func update_shoulder(delta: float) -> void:
 	var x := target if target < spring_arm.position.x else \
 		lerpf(spring_arm.position.x, target, 1.0 - exp(-shoulder_k * delta))
 	spring_arm.position.x = x
+
+
+# --- Combat de boss --------------------------------------------------------------------
+
+## Longueur du bras : distance des données + aide de mêlée + recul du combat de boss.
+func arm_length() -> float:
+	return distance + extra_distance + float(_fight_cfg.get("extra_distance", 0.0)) * boss_fight_share
+
+
+## Héros local : recule la caméra et ouvre le champ tant qu'un boss se bat près de lui, pour le garder dans le cadre
+## (boss ×1,5, 2026-12-11). Revient en douceur quand le boss meurt.
+func update_boss_fight(delta: float) -> void:
+	if not bool(_h.is_local) or bool(_h.puppet) or not _h.is_inside_tree():
+		return
+	if _fight_cfg.is_empty():
+		_fight_cfg = GameData.get_domain("feedback").get("boss_fight_camera", {"enabled": false})
+	var want := 0.0
+	if bool(_fight_cfg.get("enabled", false)):
+		for b: Node in _h.get_tree().get_nodes_in_group("boss"):
+			if BossFocus.fighting(b, _h.global_position, float(_fight_cfg.get("range_m", 45.0))):
+				want = 1.0
+				break
+	var before := boss_fight_share
+	boss_fight_share = BossFocus.ease_share(boss_fight_share, want, float(_fight_cfg.get("k", 1.2)), delta)
+	if absf(boss_fight_share - want) < 0.001:
+		boss_fight_share = want
+	if boss_fight_share != before and distance >= 0.0 and not cast_cam.active():
+		(_h.spring_arm as SpringArm3D).spring_length = arm_length()
 
 
 # --- Apparition d'un boss ------------------------------------------------------------
@@ -401,6 +433,6 @@ func release_cast() -> void:
 func cancel_cast(reset_arm := false) -> void:
 	cast_cam.cancel()
 	if reset_arm:
-		(_h.spring_arm as SpringArm3D).spring_length = distance + extra_distance
+		(_h.spring_arm as SpringArm3D).spring_length = arm_length()
 	if screen_punch != null:
 		screen_punch.call("stop")
