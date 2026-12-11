@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v7, Juan David : « il y a pas de petites particules du
+  laser ? comme sur les vidéos ArtStation ») : **poussières d'énergie** (`Poussieres`, points lumineux) et **étincelles**
+  (`Etincelles`, traits alignés sur leur vitesse, qui retombent) émises sur toute la longueur du rayon, en coordonnées
+  monde, filant vers le mur (`laser_beam_fx.gd`, `bosses.json > jet > beam > dust_*, shed_*`). Aucun cercle au sol.
+  data_version 216. Captures `production/qa/evidence/laser-crapaud/v7/`.
 - 2026-12-11 (Claude, fil « Intégrer le Fissureur au jeu ») : **nouvel ennemi, le Fissureur** (contrôleur de zone,
   feu ; GLB Tripo « lava monster » envoyé par Juan David). Modèle : `tools/blender/rig_ennemis_tripo.py fissureur
   --src <brut>` (brut : /mnt/project-files/ennemis-squelettes/bruts/) → `assets/models/enemies/enm_fissureur_tripo_rig.glb`
