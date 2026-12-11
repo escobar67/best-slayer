@@ -18,7 +18,7 @@
   (→ ◆ ♥). Crédits et licences OFL : `assets/ui/credits.json`, `assets/ui/fonts/CREDITS.md`. Caméra :
   `feedback.json > victory_stage > shot` (recule puis avance jusqu'à 3,5 m de face). Écran « héros » : Maîtrise
   serrée (`MetaEndPanel.compact`) et colonne gauche bornée au-dessus des boutons (test
-  `test_hero_layout_left_column_stays_above_the_buttons`). data_version 208.
+  `test_hero_layout_left_column_stays_above_the_buttons`). data_version 209.
 - 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **moment héros 3D à la victoire**
   (retour de Juan David : « pas digne d'un jeu AAA »). `src/gameplay/camera/victory_stage.gd` (présentation seule) :
   ennemis restants dissous en vague depuis le héros (`enemy_dissolve.gd`), caméra de cinéma qui tourne autour du
@@ -168,7 +168,7 @@
   compte `clip_gain` fois, et de petites étincelles jaillissent du bord, de plus en plus avec la vitesse. Tests
   `tests/unit/vfx/boss_assemble_arrival_test.gd`, `tests/integration/bosses/recycleur_morceaux_test.gd`,
   `tests/unit/bosses/rouages_vivants_test.gd`. Captures `production/qa/evidence/assemblage-recycleur-2026-12-11/`
-  (`tools/qa/capture_assemblage.gd -- fonderie|cour`). data_version 208.
+  (`tools/qa/capture_assemblage.gd -- fonderie|cour`). data_version 209.
 - 2026-12-11 (Claude, fil « Caméra et apparition des boss ») : **l'Astrarique sort d'une très grande Faille**
   (apparition A2 choisie par Juan David : « une faille vraiment très grande »). La caméra se tourne vers un endroit
   vide, l'air craque, une fissure violette court à la verticale, puis la Faille s'ouvre en grand (vortex environ trois
