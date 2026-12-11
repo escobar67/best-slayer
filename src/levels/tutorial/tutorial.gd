@@ -92,7 +92,7 @@ func _build_stations() -> void:
 
 
 ## Autel des cartes : socle de pierre sombre et trois cartes de verre en éventail qui flottent au-dessus, aux couleurs
-## des raretés montrées (`tutorial.json > cards > rarities`, couleurs de `loot_items.json`), liseré d'or (récompense).
+## des raretés montrées (`tutorial.json > cards > rarities`, couleurs de `loot_items.json`), lumière dorée qui tombe sur la pierre (récompense).
 func _card_altar() -> Node3D:
 	var root := Node3D.new()
 	root.name = "CardAltar"
@@ -108,14 +108,15 @@ func _card_altar() -> Node3D:
 	base.material_override = stone
 	base.position.y = 0.5
 	root.add_child(base)
-	var rim := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.5
-	ring.outer_radius = 0.58
-	rim.mesh = ring
-	rim.material_override = Fx.glow_material(UiTheme.GOLD)
-	rim.position.y = 1.0
-	root.add_child(rim)
+	# Plus d'anneau d'or posé sur le socle (2026-12-10, Juan David : aucun cercle plat) : une vraie lumière dorée
+	# tombe des cartes sur la pierre (or = récompense)
+	var glow := OmniLight3D.new()
+	glow.name = "LumiereCartes"
+	glow.light_color = UiTheme.GOLD
+	glow.light_energy = 1.6
+	glow.omni_range = 3.2
+	glow.position.y = 1.6
+	root.add_child(glow)
 	var fan := Node3D.new()
 	fan.name = "Cartes"
 	fan.position.y = 1.75

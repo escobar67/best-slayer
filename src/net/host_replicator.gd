@@ -609,10 +609,11 @@ func _watch_changes(tick: int) -> void:
 			status[6], status[7]])
 
 
-## Progression d'une stèle (pas de 1/50) et présence d'un sauveteur (opacité du disque au-dessus du repos).
+## Progression d'une stèle (pas de 1/50) et présence d'un sauveteur (lueur de progression au-dessus du repos).
 static func marker_state(n: Node) -> Array:
 	var fill: Variant = n.get("_fill_mat")
-	var active := fill is StandardMaterial3D and (fill as StandardMaterial3D).albedo_color.a > MarkerScript.FILL_ALPHA_IDLE + 0.01
+	var active := fill is ShaderMaterial \
+			and float((fill as ShaderMaterial).get_shader_parameter("energy")) > MarkerScript.FILL_ENERGY_IDLE + 0.01
 	return [snappedf(float(n.get("progress")), 0.02), active]
 
 

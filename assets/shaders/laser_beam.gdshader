@@ -24,9 +24,14 @@ uniform float sheath_share = 0.42;
 // Ondes d'énergie le long du faisceau : nombre par mètre et vitesse (m/s) vers l'impact.
 uniform float pulse_density = 0.55;
 uniform float pulse_speed = 34.0;
+// Le faisceau visé sur le héros file souvent droit vers la caméra (placée derrière lui) : il s'efface entre
+// `cam_fade_near` et `cam_fade_far` m de la caméra au lieu de remplir l'écran de blanc.
+uniform float cam_fade_near = 2.5;
+uniform float cam_fade_far = 9.0;
 
 varying float along_m;
 varying float len_m;
+varying float cam_dist;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -45,6 +50,7 @@ void vertex() {
 	// Pincement à la bouche (le faisceau naît de la gueule) puis pleine largeur après 0,6 m
 	float pinch = mix(0.45, 1.0, smoothstep(0.0, 0.6 / len, UV.y));
 	VERTEX = pos + side * (UV.x - 0.5) * width * pinch;
+	cam_dist = length(cam - pos);
 	along_m = UV.y * len;
 	len_m = len;
 }
@@ -64,5 +70,5 @@ void fragment() {
 	vec3 col = halo_color.rgb * halo * (0.55 + 0.25 * boil)
 			+ sheath_color.rgb * sheath * (0.9 + 0.6 * wave)
 			+ core_color.rgb * core * (1.6 + 0.8 * wave);
-	ALBEDO = col * energy * intensity;
+	ALBEDO = col * energy * intensity * smoothstep(cam_fade_near, cam_fade_far, cam_dist);
 }

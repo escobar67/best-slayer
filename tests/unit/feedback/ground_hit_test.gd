@@ -42,15 +42,19 @@ func test_ground_hit_draws_no_ring_and_no_cracks() -> void:
 	await get_tree().process_frame
 
 
-func test_short_ring_still_draws_ring_and_cracks_for_enemies() -> void:
+func test_short_ring_draws_glow_and_light_but_no_flat_ring_nor_cracks() -> void:
 	# Arrange (témoin : le test précédent distingue bien les deux rendus)
 	var world: Node3D = auto_free(Node3D.new())
 	add_child(world)
 	# Act
 	Fx.ring(world, Vector3.ZERO, 2.0, Color(1.0, 0.55, 0.12, 0.95), 0.3)
 	# Assert
+	# 2026-12-10 (Juan David : plus aucun cercle au sol ni de fissures « en racine ») : halo et flaque de lumière,
+	# jamais d'anneau ni de fissures dessinées
 	var kinds := _meshes(world).map(func(m: Mesh) -> String: return m.get_class())
-	assert_array(kinds).contains(["TorusMesh", "ImmediateMesh"])
+	assert_array(kinds).not_contains(["TorusMesh", "ImmediateMesh"])
+	assert_array(kinds).contains(["QuadMesh"])
+	assert_int(world.find_children("*", "OmniLight3D", true, false).size()).is_greater(0)
 	world.queue_free()
 	await get_tree().process_frame
 

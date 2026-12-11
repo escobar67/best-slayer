@@ -13,6 +13,12 @@ const StoneRelief := preload("res://src/levels/arena/stone_relief.gd")
 const GameData := preload("res://src/core/game_data.gd")
 ## Vacillement des flammes (même loi que les braseros de la Cour, audit AAA 2026-12-09, constat 6)
 const ArenaCour := preload("res://src/levels/arena/arena_cour.gd")
+## Feu en volume des braseros et éclats incandescents (refonte du décor, 2026-12-10)
+const FxMeshes := preload("res://src/vfx/aaa/fx_meshes.gd")
+const FonderieIslands := preload("res://src/levels/fonderie/fonderie_islands.gd")
+const FIRE_SHADER := preload("res://assets/shaders/fx_fire_volume.gdshader")
+const FIRE_NOISE := preload("res://assets/vfx/textures/fx_noise.png")
+const FLARE_TEX := preload("res://assets/vfx/textures/fx_flare.png")
 
 ## Demi-côté de la cour jouable (face intérieure du muret) — doit suivre FonderieTest.HALF.
 @export var half := 24.0:
@@ -250,34 +256,68 @@ func _bay(h: Node3D, x: float, bay: float, kind: int, i: int) -> void:
 			_tank(h, Vector3(x - 1.3, 0, ALCOVE - 1.7))
 			_tank(h, Vector3(x + 1.5, 0, ALCOVE - 1.9), 0.7)
 		2:
-			# armoire de vannes + coudes de tuyaux
-			_box(h, Vector3(2.4, 1.1, 1.1), Vector3(x, 0.55, ALCOVE - 1.2), steel)
+			# réserve de caisses d'acier cerclées (refonte 2026-12-10 : remplace l'armoire-pavé) + coudes de tuyaux
+			var store := Node3D.new()
+			h.add_child(store)
+			store.position = Vector3(x, 0, ALCOVE - 1.5)
+			FonderieIslands._crates(store, Vector3(3.0, 1.5, 2.2), {"metal": _plate_mat(), "rust": rust})
 			_pipe(h, Vector3(x - 0.8, 1.1, ALCOVE - 1.2), Vector3(x - 0.8, 2.8, ALCOVE - 1.2), 0.2, rust)
 			_pipe(h, Vector3(x + 0.8, 1.1, ALCOVE - 1.2), Vector3(x + 0.8, 4.1, ALCOVE - 1.2), 0.14, steel)
 	if steam:
 		_steam(h, Vector3(x + 1.6 * (1 if i % 2 == 0 else -1), 0.3, ALCOVE - 2.0), 14, 0.8)
 
 
+## Presse hydraulique d'alcôve (refonte 2026-12-10 : colonnes tournées au lieu de pavés) : massif de pierre à corniche,
+## table d'acier, deux colonnes rondes à bagues et chapiteaux, sommier à goussets boulonnés, vérin tourné à brides,
+## coulisseau, flexibles. Hauteurs comme avant (sommier à 6,6 m).
 func _press(h: Node3D, p: Vector3, i: int) -> void:
+	# modèle Blender détaillé s'il existe (tools/blender/fonderie/build_props.py > presse), sinon la version ci-dessous
+	var at := Node3D.new()
+	h.add_child(at)
+	at.position = p
+	if FonderieIslands.place_module(at, "presse", FonderieIslands.MODULE_NOMINAL["presse"],
+			{"rust": rust, "steel": steel, "stone": stone, "metal": _plate_mat()}):
+		return
+	at.queue_free()
 	_box(h, Vector3(3.8, 1.0, 2.6), p + Vector3(0, 0.5, 0), stone)                         # massif
+	_box(h, Vector3(4.0, 0.14, 2.8), p + Vector3(0, 0.93, 0), stone)                       # corniche
 	_box(h, Vector3(3.2, 0.25, 2.2), p + Vector3(0, 1.12, 0), steel)                       # table
+	var col := FonderieIslands.lathe([Vector2(0.0, 0.0), Vector2(0.42, 0.0), Vector2(0.42, 0.16), Vector2(0.3, 0.24),
+		Vector2(0.26, 0.3), Vector2(0.26, 5.0), Vector2(0.34, 5.1), Vector2(0.38, 5.3), Vector2(0.0, 5.3)], 12)
+	var collar := FonderieIslands.lathe([Vector2(0.26, 0.0), Vector2(0.33, 0.03), Vector2(0.33, 0.15), Vector2(0.26, 0.18)], 12)
 	for s: float in [-1.0, 1.0]:
-		_box(h, Vector3(0.5, 5.4, 0.7), p + Vector3(1.45 * s, 3.7, 0), steel)                # colonnes
-		for y: float in [2.0, 3.6, 5.2]:
-			_box(h, Vector3(0.62, 0.14, 0.82), p + Vector3(1.45 * s, y, 0), rust)             # frettes
+		var c := MeshInstance3D.new()
+		c.mesh = col
+		c.material_override = steel
+		h.add_child(c)
+		c.position = p + Vector3(1.45 * s, 1.25, 0)
+		for y: float in [2.0, 3.6, 5.2]:                                                    # bagues
+			var r := MeshInstance3D.new()
+			r.mesh = collar
+			r.material_override = rust
+			h.add_child(r)
+			r.position = p + Vector3(1.45 * s, y, 0)
 	_box(h, Vector3(3.8, 0.9, 1.0), p + Vector3(0, 6.6, 0), rust)                           # sommier
+	_box(h, Vector3(4.0, 0.12, 1.2), p + Vector3(0, 7.11, 0), steel)
+	for s: float in [-1.0, 1.0]:                                                            # goussets et boulons
+		var g := _box(h, Vector3(0.9, 0.7, 0.08), p + Vector3(1.1 * s, 6.0, -0.46), rust)
+		g.rotation.z = 0.6 * s
+		for k in 3:
+			_box(h, Vector3(0.1, 0.1, 0.08), p + Vector3(s * (0.6 + 0.5 * k), 6.85, -0.53), steel)
 	var ram_y := 3.0 + 0.35 * float(i % 3)
 	_box(h, Vector3(2.4, 0.55, 1.4), p + Vector3(0, ram_y, 0), rust)                         # coulisseau
-	var c := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.34
-	cm.bottom_radius = 0.34
-	cm.height = 6.6 - ram_y
-	c.mesh = cm
-	c.material_override = steel
-	h.add_child(c)
-	c.position = p + Vector3(0, (6.6 + ram_y) * 0.5, 0)
+	_box(h, Vector3(2.6, 0.1, 1.5), p + Vector3(0, ram_y - 0.3, 0), steel)
+	# vérin tourné : chemise à brides, tige polie qui descend au coulisseau
+	var jack := MeshInstance3D.new()
+	var tall := 6.15 - ram_y
+	jack.mesh = FonderieIslands.lathe([Vector2(0.0, 0.0), Vector2(0.18, 0.0), Vector2(0.18, tall * 0.45),
+		Vector2(0.42, tall * 0.45), Vector2(0.42, tall * 0.5), Vector2(0.36, tall * 0.52), Vector2(0.36, tall * 0.94),
+		Vector2(0.46, tall * 0.94), Vector2(0.46, tall), Vector2(0.0, tall)], 14)
+	jack.material_override = steel
+	h.add_child(jack)
+	jack.position = p + Vector3(0, ram_y + 0.27, 0)
 	_pipe(h, p + Vector3(1.9, 6.4, 0.3), p + Vector3(1.9, 6.4, 1.6), 0.15, rust)
+	_pipe(h, p + Vector3(0.45, ram_y + tall * 0.75, 0.0), p + Vector3(1.1, ram_y + tall * 0.75, 0.9), 0.06, rust)
 
 
 func _tank(h: Node3D, p: Vector3, s := 1.0) -> void:
@@ -431,17 +471,33 @@ func _dress_plinths() -> void:
 		step.material_override = stone
 		holder.add_child(step)
 		step.position.y = -cm.height * 0.5 + 0.09
-		# disque de pierre plus claire sur le dessus (lisibilité du relief vu de haut)
+		# dessus (refonte 2026-12-10) : plaque d'acier PBR octogonale en retrait, bordée d'une cornière ; ceinture d'acier
+		# rivetée à mi-hauteur du flanc (le socle ne lit plus comme un cylindre nu)
+		var r_top := cm.top_radius
 		var top := MeshInstance3D.new()
-		var tm := CylinderMesh.new()
-		tm.top_radius = cm.top_radius - 0.35
-		tm.bottom_radius = cm.top_radius - 0.35
-		tm.height = 0.02
-		tm.radial_segments = 8
-		top.mesh = tm
-		top.material_override = _toon(Color(0.2, 0.21, 0.23), 0.0, 0.95, 0.0)
+		top.mesh = FonderieIslands.lathe([Vector2(0.0, 0.0), Vector2(r_top - 0.42, 0.0), Vector2(r_top - 0.36, 0.035),
+			Vector2(r_top - 0.3, 0.035)], 8)
+		top.material_override = _plate_mat()
 		holder.add_child(top)
-		top.position.y = cm.height * 0.5 + 0.005
+		top.position.y = cm.height * 0.5 + 0.002
+		var band := MeshInstance3D.new()
+		var rb := cm.bottom_radius + 0.03
+		band.mesh = FonderieIslands.lathe([Vector2(rb, 0.0), Vector2(rb + 0.02, 0.02), Vector2(rb + 0.02, 0.16),
+			Vector2(rb, 0.18)], 8)
+		band.material_override = steel
+		holder.add_child(band)
+		band.position.y = -0.12
+		for k in 16:
+			var a := TAU * (k + 0.5) / 16.0
+			var rivet := _box(holder, Vector3(0.06, 0.06, 0.04), Vector3(sin(a), 0.0, cos(a)) * (rb + 0.03) + Vector3(0, -0.03, 0), rust)
+			rivet.rotation.y = a
+
+
+## Tôle d'acier PBR du dessus des socles (même matière CC0 que les îlots, `arena_fonderie.json > islands`).
+func _plate_mat() -> StandardMaterial3D:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	return FonderieIslands._metal(GameData.get_domain("arena_fonderie").get("islands", {}) as Dictionary)
 
 
 # --- Feux de forge et haut-fourneau (audit AAA 2026-12-09, constat 6 : éclairage plat) ------------------------
@@ -478,47 +534,54 @@ func _forges() -> void:
 	set_process(not Engine.is_editor_hint() and not _forge_lights.is_empty())
 
 
-## Un foyer : socle de pierre, cuve de fonte, braises et deux langues de flamme émissives, lumière « Brasero<n> ».
+## Un foyer (refonte du décor, 2026-12-10 : les « boules de lumière » deviennent un vrai brasero) : socle de pierre à
+## corniche, vasque de fonte tournée (pied, fût, collerette, lèvre évasée, 6 nervures), lit de braises en éclats
+## incandescents, trois langues de flamme EN VOLUME (`fx_fire_volume.gdshader`, comme le feu de Sévère) et des
+## étincelles qui montent ; lumière « Brasero<n> ». Formes : `arena_fonderie.json > forges` (flame_*, sparks).
 func _forge(h: Node3D, foot: Vector3, cfg: Dictionary) -> void:
 	var base_h := float(cfg.get("base_height", 0.9))
 	_box(h, Vector3(1.3, base_h, 1.1), foot + Vector3(0, base_h * 0.5, 0), stone)
-	var bowl := CylinderMesh.new()
-	bowl.top_radius = 0.62
-	bowl.bottom_radius = 0.42
-	bowl.height = 0.4
-	bowl.radial_segments = 12
-	var b := MeshInstance3D.new()
-	b.mesh = bowl
-	b.material_override = rust
-	h.add_child(b)
-	b.position = foot + Vector3(0, base_h + 0.2, 0)
-	var embers := CylinderMesh.new()
-	embers.top_radius = 0.54
-	embers.bottom_radius = 0.54
-	embers.height = 0.04
-	embers.radial_segments = 12
-	var e := MeshInstance3D.new()
-	e.mesh = embers
-	e.material_override = _fire_mat(Color(str(cfg.get("ember_color", "#FF6A1F"))), float(cfg.get("ember_energy", 3.0)))
-	e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	h.add_child(e)
-	e.position = foot + Vector3(0, base_h + 0.39, 0)
+	_box(h, Vector3(1.5, 0.14, 1.3), foot + Vector3(0, base_h - 0.07, 0), stone)     # corniche
+	_box(h, Vector3(1.5, 0.2, 1.3), foot + Vector3(0, 0.1, 0), stone)                # plinthe
+	var bowl := MeshInstance3D.new()
+	bowl.mesh = brazier_mesh()
+	bowl.material_override = steel
+	h.add_child(bowl)
+	bowl.position = foot + Vector3(0, base_h, 0)
+	for k in 6:   # nervures de fonte le long de la paroi du bol (penchées comme elle, ≈ 52° de la verticale)
+		var a := TAU * k / 6.0
+		var rib := _box(h, Vector3(0.06, 0.5, 0.09), foot + Vector3(cos(a) * 0.55, base_h + 0.52, sin(a) * 0.55), rust)
+		rib.basis = Basis(Vector3.UP, -a) * Basis(Vector3.BACK, -0.9)
+	# lit de braises : éclats incandescents tassés dans la vasque (pas un disque plat)
+	var ember_mat := _fire_mat(Color(str(cfg.get("ember_color", "#FF6A1F"))), float(cfg.get("ember_energy", 3.0)))
+	for k in 7:
+		var a := TAU * (k + 0.3) / 7.0
+		var lump := MeshInstance3D.new()
+		lump.mesh = FxMeshes.rock_shard(0.22, 0.13, 5, k)
+		lump.material_override = ember_mat
+		lump.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		h.add_child(lump)
+		var r := 0.12 + 0.2 * float(k % 3) / 2.0
+		lump.position = foot + Vector3(cos(a) * r, base_h + 0.62, sin(a) * r)
+		lump.basis = Basis(Vector3.UP, a * 1.7) * Basis(Vector3.RIGHT, 1.2 + 0.3 * sin(k * 2.0))
 	var pivot := Node3D.new()
 	h.add_child(pivot)
-	pivot.position = foot + Vector3(0, base_h + 0.4, 0)
-	var flame_cols: Array = cfg.get("flame_colors", ["#FF9A3C", "#FFD08A"])
-	for k in flame_cols.size():
-		var tongue := SphereMesh.new()
-		tongue.radius = 0.44 - k * 0.15
-		tongue.height = 1.5 - k * 0.5
-		tongue.radial_segments = 10
-		tongue.rings = 6
+	pivot.position = foot + Vector3(0, base_h + 0.66, 0)
+	var flame_h := float(cfg.get("flame_height", 1.5))
+	var n_tongues := int(cfg.get("flame_tongues", 3))
+	for k in n_tongues:
 		var t := MeshInstance3D.new()
-		t.mesh = tongue
-		t.material_override = _fire_mat(Color(str(flame_cols[k])), float(cfg.get("flame_energy", 4.0)) + k * 2.0)
+		var main := k == 0
+		var hgt := flame_h * (1.0 if main else 0.62 + 0.12 * k)
+		t.mesh = FxMeshes.flame_tongue(hgt, (0.34 if main else 0.22), 0.25 + 0.1 * k, 0.0 if main else 0.18 * (1.0 if k % 2 == 0 else -1.0))
+		t.material_override = _flame_mat(cfg, float(k) * 1.7 + foot.x * 0.13)
 		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pivot.add_child(t)
-		t.position = Vector3(0, tongue.height * 0.42, 0)
+		var a := TAU * k / maxf(n_tongues, 1) + 0.6
+		t.position = Vector3.ZERO if main else Vector3(cos(a) * 0.2, 0.0, sin(a) * 0.2)
+		t.rotation.y = a
+	if steam:   # étincelles (présentation ; coupées avec la vapeur sur machine modeste et pour les captures fixes)
+		pivot.add_child(_sparks(cfg))
 	_forge_flames.append(pivot)
 	var l := OmniLight3D.new()
 	l.name = "Brasero%d" % (_forge_lights.size() + 1)
@@ -541,15 +604,50 @@ func _furnace(h: Node3D, x: float, f: Dictionary) -> void:
 	var w := float(f.get("width", 4.6))
 	var tall := float(f.get("height", 5.4))
 	var z := ALCOVE - 1.7
-	_box(h, Vector3(w, tall, 2.6), Vector3(x, tall * 0.5, z), stone)
-	_box(h, Vector3(w + 0.4, 0.5, 3.0), Vector3(x, tall + 0.25, z), rust)
-	_box(h, Vector3(w * 0.45, WALL_TOP - tall - 0.5, 1.6), Vector3(x, (WALL_TOP + tall + 0.5) * 0.5, z + 0.3), rust)
+	# Refonte 2026-12-10 (fini le pavé de pierre) : cuve octogonale de pierre qui s'effile, cerclée de trois frettes
+	# d'acier, posée sur un soubassement à corniche ; gueule encadrée d'un linteau et de jambages de fonte ; cheminée
+	# tronconique de tôle rivetée jusqu'au bandeau ; hauteur et largeur : `forges.furnace`.
+	var rb := w * 0.5
+	_box(h, Vector3(w + 0.4, 0.6, 3.0), Vector3(x, 0.3, z), stone)
+	_box(h, Vector3(w + 0.6, 0.14, 3.2), Vector3(x, 0.67, z), stone)
+	var body := MeshInstance3D.new()
+	body.mesh = FonderieIslands.lathe([Vector2(0.0, 0.0), Vector2(rb, 0.0), Vector2(rb * 0.96, tall * 0.55),
+		Vector2(rb * 0.8, tall - 0.74), Vector2(rb * 0.86, tall - 0.74), Vector2(rb * 0.86, tall - 0.5),
+		Vector2(rb * 0.5, tall - 0.5), Vector2(0.0, tall - 0.5)], 8)
+	body.material_override = stone
+	h.add_child(body)
+	body.position = Vector3(x, 0.74, z)
+	body.rotation.y = PI / 8.0   # un pan (pas une arête) face à la cour
+	for t: float in [0.18, 0.5, 0.8]:
+		var y := (tall - 0.74) * t
+		var r := lerpf(rb, rb * 0.8, t) + 0.02
+		var hoop := MeshInstance3D.new()
+		hoop.mesh = FonderieIslands.lathe([Vector2(r, 0.0), Vector2(r + 0.06, 0.04), Vector2(r + 0.06, 0.22), Vector2(r, 0.26)], 8)
+		hoop.material_override = steel
+		h.add_child(hoop)
+		hoop.position = Vector3(x, 0.74 + y, z)
+		hoop.rotation.y = PI / 8.0
+	var stack := MeshInstance3D.new()
+	var stack_h := WALL_TOP - tall - 0.3
+	stack.mesh = FonderieIslands.lathe([Vector2(rb * 0.55, 0.0), Vector2(rb * 0.34, stack_h * 0.3), Vector2(rb * 0.3, stack_h),
+		Vector2(rb * 0.36, stack_h), Vector2(rb * 0.36, stack_h + 0.25), Vector2(rb * 0.3, stack_h + 0.25)], 10)
+	stack.material_override = rust
+	h.add_child(stack)
+	stack.position = Vector3(x, tall + 0.24, z)
+	# encadrement de la gueule : linteau et jambages de fonte, boulons
+	var mh := float(f.get("mouth_height", 1.8))
+	var front := z - rb * cos(PI / 8.0)
+	_box(h, Vector3(w * 0.62, 0.3, 0.3), Vector3(x, 0.4 + mh + 0.15, front - 0.05), steel)
+	for sgn: float in [-1.0, 1.0]:
+		_box(h, Vector3(0.24, mh + 0.3, 0.3), Vector3(x + sgn * w * 0.28, 0.4 + mh * 0.5, front - 0.05), steel)
+		for k in 3:
+			_box(h, Vector3(0.08, 0.08, 0.06), Vector3(x + sgn * w * 0.28, 0.7 + k * mh * 0.35, front - 0.22), rust)
 	var mouth_col := Color(str(f.get("mouth_color", "#FF7A2A")))
 	var mouth := _box(h, Vector3(w * 0.5, float(f.get("mouth_height", 1.8)), 0.1),
-		Vector3(x, 0.4 + float(f.get("mouth_height", 1.8)) * 0.5, z - 1.31), _fire_mat(mouth_col, float(f.get("mouth_energy", 5.0))))
+		Vector3(x, 0.4 + float(f.get("mouth_height", 1.8)) * 0.5, front - 0.02), _fire_mat(mouth_col, float(f.get("mouth_energy", 5.0))))
 	mouth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# coulée de métal en fusion : rigole émissive de la gueule jusqu'au pied du muret (derrière lui : hors du jeu)
-	var run_from := z - 1.36
+	var run_from := front - 0.07
 	var run_to := float(f.get("run_to", 0.9))
 	var run := _box(h, Vector3(float(f.get("run_width", 0.45)), 0.03, run_from - run_to),
 		Vector3(x, 0.02, (run_from + run_to) * 0.5), _fire_mat(mouth_col, float(f.get("run_energy", 3.0))))
@@ -574,6 +672,78 @@ func _fire_mat(color: Color, energy: float) -> StandardMaterial3D:
 	m.emission = color
 	m.emission_energy_multiplier = energy
 	return m
+
+
+## Feu en volume d'un brasero (`fx_fire_volume.gdshader`, flamme entretenue) : rampe orange de feu (code couleur du
+## jeu : orange = feu), énergie `forges.flame_energy`.
+func _flame_mat(cfg: Dictionary, seed: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = FIRE_SHADER
+	m.set_shader_parameter("noise_tex", FIRE_NOISE)
+	var cols: Array = cfg.get("flame_colors", ["#FF9A3C", "#FFD08A"])
+	m.set_shader_parameter("deep_color", Color(str(cfg.get("flame_deep", "#7A1E06"))))
+	m.set_shader_parameter("body_color", Color(str(cols[0])))
+	m.set_shader_parameter("core_color", Color(str(cols[cols.size() - 1])))
+	var e := float(cfg.get("flame_energy", 4.0)) * 0.45
+	m.set_shader_parameter("energy", e)
+	m.set_shader_parameter("core_energy", e * 2.0)
+	m.set_shader_parameter("persistent", 1.0)
+	m.set_shader_parameter("scroll", float(cfg.get("flame_scroll", 1.1)))
+	m.set_shader_parameter("seed", seed)
+	return m
+
+
+## Étincelles d'un brasero : petites braises additives qui montent en tournoyant et s'éteignent (`forges.sparks`).
+func _sparks(cfg: Dictionary) -> CPUParticles3D:
+	var ps := CPUParticles3D.new()
+	ps.amount = int(cfg.get("sparks", 14))
+	ps.lifetime = 1.6
+	ps.preprocess = 1.6
+	ps.direction = Vector3.UP
+	ps.spread = 18.0
+	ps.initial_velocity_min = 1.2
+	ps.initial_velocity_max = 2.4
+	ps.gravity = Vector3(0, 0.6, 0)
+	ps.damping_min = 0.4
+	ps.damping_max = 0.9
+	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	ps.emission_sphere_radius = 0.3
+	ps.scale_amount_min = 0.5
+	ps.scale_amount_max = 1.0
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 0.85, 0.5, 1.0))
+	grad.set_color(1, Color(1.0, 0.35, 0.05, 0.0))
+	ps.color_ramp = grad
+	var q := QuadMesh.new()
+	q.size = Vector2(0.05, 0.05)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_texture = FLARE_TEX
+	m.albedo_color = Color(2.5, 2.0, 1.6)
+	q.material = m
+	ps.mesh = q
+	ps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return ps
+
+
+## Vasque de brasero tournée (profil de révolution, 16 pans, normales lisses), pied à y = 0 : pied large, fût, collerette,
+## bol, lèvre évasée et ourlée. Rayon de lèvre ≈ 0,66 m, hauteur ≈ 0,72 m. Construite une fois.
+static var _brazier_mesh: ArrayMesh
+
+
+static func brazier_mesh() -> ArrayMesh:
+	if _brazier_mesh != null:
+		return _brazier_mesh
+	# profil (rayon, hauteur) du pied vers la lèvre, puis l'intérieur du bol
+	var prof := [Vector2(0.0, 0.0), Vector2(0.44, 0.0), Vector2(0.44, 0.05), Vector2(0.36, 0.09), Vector2(0.16, 0.14),
+		Vector2(0.13, 0.26), Vector2(0.2, 0.3), Vector2(0.2, 0.34), Vector2(0.3, 0.37), Vector2(0.48, 0.48),
+		Vector2(0.6, 0.62), Vector2(0.7, 0.68), Vector2(0.71, 0.72), Vector2(0.64, 0.72), Vector2(0.56, 0.66),
+		Vector2(0.4, 0.58), Vector2(0.0, 0.55)]
+	_brazier_mesh = FonderieIslands.lathe(prof, 16)
+	return _brazier_mesh
 
 
 func _process(delta: float) -> void:
