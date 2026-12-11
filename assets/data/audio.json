@@ -1497,6 +1497,12 @@
 		"telegraph_petard": {"pitch_var": 0.03, "volume_db": -13.0, "bus": "Effets", "priority": 1, "files": ["telegraph_petard_1.wav"]},
 		"petard_explosion": {"pitch_var": 0.04, "volume_db": -3.5, "bus": "Effets", "priority": 2, "files": ["petard_explosion_1.wav", "petard_explosion_2.wav"]},
 		"enemy_petard_death": {"pitch_var": 0.05, "volume_db": -12.0, "bus": "Effets", "priority": 3, "files": ["enemy_petard_death_1.ogg", "enemy_petard_death_2.ogg"]},
+		"imp_fissureur_claque": {"_doc": "Sons du Fissureur (2026-12-11) PROVISOIRES : banque existante transposée vers le grave (roche lourde), à remplacer après écoute.", "pitch_var": 0.09, "volume_db": -11.0, "bus": "Effets", "priority": 4, "files": ["enemy_fissureur_hit_1.ogg", "enemy_fissureur_hit_2.ogg", "enemy_fissureur_hit_3.ogg"]},
+		"imp_fissureur_masse": {"pitch_var": 0.09, "volume_db": -15.0, "bus": "Effets", "priority": 4, "files": ["enemy_fissureur_body_1.ogg", "enemy_fissureur_body_2.ogg", "enemy_fissureur_body_3.ogg"]},
+		"enemy_fissureur_voc": {"pitch_var": 0.06, "volume_db": -9.0, "bus": "Effets", "priority": 3, "files": ["enemy_fissureur_voc_1.ogg", "enemy_fissureur_voc_2.ogg", "enemy_fissureur_voc_3.ogg"]},
+		"enemy_fissureur_death": {"pitch_var": 0.05, "volume_db": -8.0, "bus": "Effets", "priority": 3, "files": ["enemy_fissureur_death_1.ogg", "enemy_fissureur_death_2.ogg"]},
+		"telegraph_fissureur": {"pitch_var": 0.04, "volume_db": -6.0, "bus": "Effets", "priority": 1, "files": ["telegraph_fissureur_1.wav"]},
+		"fissureur_eruption": {"pitch_var": 0.05, "volume_db": -5.0, "bus": "Effets", "priority": 2, "files": ["fissureur_eruption_1.wav"]},
 		"amb_cour": {"volume_db": -14.0, "bus": "Ambiance", "priority": 4, "ui": true, "loop": true, "files": ["amb_cour.ogg"]},
 		"amb_radome": {"volume_db": -15.0, "bus": "Ambiance", "priority": 4, "ui": true, "loop": true, "files": ["amb_radome.ogg"]},
 		"amb_fonderie": {"volume_db": -15.0, "bus": "Ambiance", "priority": 4, "ui": true, "loop": true, "files": ["amb_fonderie.ogg"]},
@@ -1540,7 +1546,8 @@
 		"faucheur": "telegraph_faucheur",
 		"tireur": "telegraph_tireur",
 		"tank": "telegraph_tank",
-		"petard": "telegraph_petard"
+		"petard": "telegraph_petard",
+		"fissureur": "telegraph_fissureur"
 	},
 	"enemy_impacts": {
 		"faucheur": [
@@ -1558,6 +1565,10 @@
 		"petard": [
 			"imp_petard_claque",
 			"imp_petard_masse"
+		],
+		"fissureur": [
+			"imp_fissureur_claque",
+			"imp_fissureur_masse"
 		]
 	},
 	"_enemy_deaths": "Mort propre à chaque type d'ennemi, jouée au signal killed ; un type absent garde combat_events.killed.",
@@ -1565,7 +1576,8 @@
 		"faucheur": "enemy_faucheur_death",
 		"tireur": "enemy_tireur_death",
 		"tank": "enemy_tank_death",
-		"petard": "enemy_petard_death"
+		"petard": "enemy_petard_death",
+		"fissureur": "enemy_fissureur_death"
 	},
 	"_enemy_shots": "Tir d'un ennemi à distance, joué au départ du projectile ; vide ou absent = rien.",
 	"enemy_shots": {
@@ -1576,7 +1588,8 @@
 		"faucheur": "enemy_faucheur_voc",
 		"tireur": "enemy_tireur_voc",
 		"tank": "enemy_tank_voc",
-		"petard": "enemy_petard_voc"
+		"petard": "enemy_petard_voc",
+		"fissureur": "enemy_fissureur_voc"
 	},
 	"_ambience": "Boucles d'ambiance par arène (arena_maps.json > maps.<id>.ambience) sur le bus Ambiance ; ambience_fade_s = fondus (s).",
 	"ambience_fade_s": 2.5,

@@ -86,7 +86,8 @@ const HERO_SIGNALS := {HERO_ATTACK: "attacked", HERO_DASH: "dashed", HERO_JUMP: 
 const SCENES: Array[String] = ["", "res://src/gameplay/enemies/enemy.tscn", "res://src/gameplay/enemies/enemy_ranged.tscn",
 	"res://src/gameplay/enemies/tank.tscn", "res://src/gameplay/enemies/petard.tscn",
 	"res://src/gameplay/bosses/contremaitre.tscn", "res://src/gameplay/bosses/mere_crachat.tscn",
-	"res://src/gameplay/bosses/grand_recycleur.tscn", "res://src/gameplay/bosses/astrarique.tscn"]
+	"res://src/gameplay/bosses/grand_recycleur.tscn", "res://src/gameplay/bosses/astrarique.tscn",
+	"res://src/gameplay/enemies/fissureur.tscn"]   # ajouté en fin de liste : les indices existants ne bougent pas
 ## Types de dégâts (couleur des chiffres et des étincelles) ; inconnu = physique.
 const DAMAGE_TYPES: Array[String] = ["physique", "feu", "foudre", "faille", "acide", "givre", "poison", "saignement"]
 const HIT_BYTES := 12
