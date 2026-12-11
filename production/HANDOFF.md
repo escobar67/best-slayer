@@ -25,6 +25,12 @@
   `feedback.json > victory_stage > shot` (recule puis avance jusqu'à 3,5 m de face). Écran « héros » : Maîtrise
   serrée (`MetaEndPanel.compact`) et colonne gauche bornée au-dessus des boutons (test
   `test_hero_layout_left_column_stays_above_the_buttons`). data_version 208.
+- 2026-12-11 (Claude, fil « Éclairer et ombrer les héros », suite) : **les héros ne paraissent plus produire de la
+  lumière** (retour de Juan David sur les captures). Mesuré (`tools/qa/mesure_eclat_heros.gd`, luminance des pixels du
+  héros depuis la caméra de jeu) : la lumière principale propre au héros (3,5) et son liseré d'accent (5,0) le rendaient
+  12 à 23 % plus clair que l'arène seule. `feedback.json > hero_key_light > energy` 0,6 et `hero_accent > energy` 2,0
+  (garde-fou `heros_eclairage_test.gd > test_lumieres_propres_au_heros_restent_faibles`, vu échouer sur les anciennes
+  valeurs). data_version 209. Reste : l'ivoire de Brèche reste plus clair que le sol, même sans ces lumières.
 - 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **moment héros 3D à la victoire**
   (retour de Juan David : « pas digne d'un jeu AAA »). `src/gameplay/camera/victory_stage.gd` (présentation seule) :
   ennemis restants dissous en vague depuis le héros (`enemy_dissolve.gd`), caméra de cinéma qui tourne autour du
