@@ -22,7 +22,7 @@ const LOOK_KEYS := ["veil_alpha", "rim_veil_alpha", "filled_alpha", "fill_tail",
 		"glow_alpha", "front_m", "front_alpha", "hdr_boost", "whiten", "body_shade", "hatch_m", "hatch_alpha", "hatch_speed",
 		"pulse_from", "pulse_hz", "pulse_alpha", "max_alpha", "pattern_m", "pattern_alpha", "pattern_hot", "flow_m",
 		"flow_speed", "flow_alpha", "front_jitter_m", "ghost_m", "ghost_alpha", "edge_flicker", "curtain_h", "curtain_min",
-		"curtain_alpha", "release_flash"]
+		"curtain_alpha", "release_flash", "edge_wobble_m", "edge_breakup"]
 ## Motifs d'énergie du shader (refonte AAA du 2026-12-08), choisis d'après la teinte de l'attaque (`pattern_for`)
 const PATTERN_CRACKS := 0
 const PATTERN_ACID := 1

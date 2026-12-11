@@ -1,8 +1,7 @@
 // Sol des portails (audit AAA 2026-12-09, constat 16, 2026-12-10) : sous la fente, la pierre est brûlée (suie) et
-// fendue de veines incandescentes qui s'étendent avec l'ouverture et pulsent vers l'extérieur ; pour la Faille, un
-// cercle de runes tourne lentement (`rune_tex`). Onde au sol à chaque apparition (`ring_t` 0 → 1, −1 = aucune).
-// Plan couché (PlaneMesh, repère local XZ), −Z local = vers le centre de l'arène : les veines y portent plus loin
-// (`forward_k`), elles montrent d'où sortent les ennemis. Bord doux (jamais le bord net d'un télégraphe).
+// baignée d'une lueur qui respire. Ni veines, ni cercle de runes, ni onde annulaire depuis le 2026-12-10.
+// Plan couché (PlaneMesh, repère local XZ), −Z local = vers le centre de l'arène : la lueur y porte plus loin
+// (`forward_k`) et montre d'où sortent les ennemis. Bord doux (jamais le bord net d'un télégraphe).
 // Coût : 3 à 4 lectures de texture. Forward+ et Compatibilité.
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
@@ -49,16 +48,16 @@ void fragment() {
 	float vmask = 1.0 - smoothstep(reveal * 0.85, reveal * 0.85 + 0.2, r + (n2 - 0.5) * 0.25);
 	float travel = 0.5 + 0.5 * sin(r * 16.0 - t * 5.0 + n2 * 3.0);
 	float soot = (1.0 - smoothstep(0.0, 0.7, r + (n2 - 0.5) * 0.3)) * 0.5 * reveal;
-	float runes = 0.0;
-	if (rune > 0.5) {
-		float a = t * rune_spin;
-		vec2 ru = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * (p / (size_m * 0.75)) * 0.5 + 0.5;
-		float inb = step(0.0, ru.x) * step(ru.x, 1.0) * step(0.0, ru.y) * step(ru.y, 1.0);
-		runes = texture(rune_tex, ru).r * inb * reveal * (0.75 + 0.25 * sin(t * 2.3));
-	}
-	float ring = ring_t >= 0.0 ? exp(-abs(r - ring_t * 0.95) / 0.035) * (1.0 - ring_t) : 0.0;
+	// 2026-12-10 (Juan David : plus aucun cercle au sol) : plus de cercle de runes ni d'onde annulaire à chaque
+	// apparition ; la sortie se lit par l'éclat des veines (`flare`). `rune`, `rune_tex` et `ring_t` restent déclarés
+	// pour les appelants mais ne dessinent plus rien.
+	float runes = 0.0 * rune;
+	float ring = 0.0 * ring_t;
 	float lit = clamp(energy, 0.0, 1.5) + flare;
-	float v = vein * vmask * (0.35 + 0.65 * travel);
+	// 2026-12-10 (Juan David : « les éclairs au sol en forme de racine d'arbre, à bannir ») : plus de veines peintes ;
+	// la lueur du sol, allongée vers le centre de l'arène, dit seule d'où sortent les ennemis
+	float v = 0.0 * vein * vmask * travel;
+	pool = exp(-r * r * 4.0) * (0.85 + 0.15 * travel);
 	vec3 col = color.rgb * glow * lit * (v * 1.1 + pool * 0.35 + runes * 0.9 + ring * 1.4);
 	col += vec3(1.0, 0.92, 0.85) * glow * lit * v * pool * 0.6;
 	float a = clamp(soot + v + pool * 0.55 * reveal + runes + ring, 0.0, 1.0);

@@ -8,6 +8,7 @@ extends Node3D
 const LoadPolicy := preload("res://src/core/load_policy.gd")
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const LIGHT_POOL_SHADER := preload("res://assets/shaders/fx_light_pool.gdshader")
 const BossPreload := preload("res://src/gameplay/waves/boss_preload.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
@@ -764,31 +765,29 @@ func _process_spawning(delta: float) -> void:
 
 func _spawn_with_marker(entry: Dictionary, pos: Vector3, spawn_phase := Phase.WAVE) -> void:
 	var marker := MeshInstance3D.new()
-	# Anneau et non disque plein (code couleur, chantier 2 du 2026-11-23) : un disque rouge se lisait comme une flaque
-	# au sol, que l'art bible interdit ; l'anneau annonce l'arrivée sans tacher l'arène.
-	var disc := TorusMesh.new()
-	disc.inner_radius = 0.72
-	disc.outer_radius = 0.9
-	disc.rings = 48
-	disc.ring_segments = 6
-	marker.mesh = disc
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# 2026-12-10 (Juan David : plus aucun cercle au sol) : l'arrivée s'annonce par une lueur douce à la couleur du
+	# type, sans bord, qui se resserre sur le point d'arrivée (un télégraphe, lui, grandit ou se remplit)
+	var pool := QuadMesh.new()
+	pool.orientation = PlaneMesh.FACE_Y
+	pool.size = Vector2(2.4, 2.4)
+	marker.mesh = pool
+	var mat := ShaderMaterial.new()
+	mat.shader = LIGHT_POOL_SHADER
 	var ring_color := _marker_color(str(entry["type"]))
-	ring_color.a = 0.65   # moins opaque que les télégraphes d'attaque (0,9) : « arrivée », pas « attaque ici »
-	mat.albedo_color = ring_color
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_color.a = 0.65   # moins appuyée que les télégraphes d'attaque : « arrivée », pas « attaque ici »
+	mat.set_shader_parameter("color", ring_color)
+	mat.set_shader_parameter("energy", 1.6)
 	marker.material_override = mat
 	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(marker)
 	_spawn_markers.append(marker)
 	marker.position = pos + Vector3(0.0, 0.03, 0.0)
 	var size := 1.8 if bool(entry["elite"]) else 1.0
-	# Anneau aplati au ras du sol qui se resserre vers le point d'arrivée (un télégraphe, lui, grandit ou se remplit)
-	marker.scale = Vector3(size * 1.5, 0.25, size * 1.5)
+	# Lueur qui se resserre vers le point d'arrivée
+	marker.scale = Vector3(size * 1.5, 1.0, size * 1.5)
 	var marker_time := float(cfg.get("marker_time", 0.6))
 	var tween := marker.create_tween()
-	tween.tween_property(marker, "scale", Vector3(size, 0.25, size), marker_time)
+	tween.tween_property(marker, "scale", Vector3(size, 1.0, size), marker_time)
 	_announced.append({"marker": marker, "entry": entry.duplicate(), "pos": pos, "phase": spawn_phase,
 		"due_tick": int(server.tick) + roundi(marker_time * MatchServerScript.TICKS_PER_SECOND)})
 	spawn_announced.emit(entry.duplicate(), pos)
@@ -1360,7 +1359,14 @@ func _on_boss_died(_b: Node3D) -> void:
 	else:
 		var ui := get_parent().get_node_or_null("LevelUpUI")
 		if ui and ui.has_method("open_boss_offer"):
-			ui.call_deferred("open_boss_offer")
+			# Le temps de voir la dépouille s'écraser et la gerbe de victoire (retour de Juan David, 2026-12-10)
+			var wait := float(GameData.get_domain("feedback").get("boss_death", {}).get("offer_delay_s", 0.0))
+			if wait > 0.0:
+				get_tree().create_timer(wait, false).timeout.connect(func() -> void:
+					if is_instance_valid(ui):
+						ui.call("open_boss_offer"))
+			else:
+				ui.call_deferred("open_boss_offer")
 	_enter(Phase.BREAK)
 
 

@@ -12,8 +12,20 @@ extends Node3D
 ## - le corps (`body_bone`, avec le cœur) tombe lourdement : impact au sol (son, poussière, secousse) ;
 ## - des éclats (métal bronze et cristal violet lumineux) jaillissent du cœur et retombent ;
 ## - souffle de la Faille en planches animées (`fx`), éclair de lumière violette, secousse.
-## Les morceaux restent posés au sol, sans s'enfoncer (Juan David, 2026-12-10 : « vrais débris physiques »), chacun
-## sur une cicatrice de Faille violette lumineuse (`assets/shaders/fx_rift_scar.gdshader`) ; ils partent avec l'arène.
+## Les morceaux restent posés au sol, sans s'enfoncer (Juan David, 2026-12-10 : « vrais débris physiques »), puis
+## s'évaporent (`vanish`, 2026-12-11 : aucun corps ne reste toute la partie). Plus de cicatrice peinte au sol sous les débris (Juan David, 2026-12-10 : zones au sol et
+## éclairs « en racine » bannis) : seule une vraie lumière violette, faible, reste sous le corps (`residue_*`).
+## Mode `keep_body` (Grand Recycleur, 2026-12-10 : « les 2 rouages sont propulsés de son corps, ses deux bras se
+## détachent ») : seuls les morceaux listés partent ; le reste du maillage reste skinné et continue le clip `death`
+## (chute en arrière), sans les triangles arrachés. Options communes, toutes dans le même bloc :
+## - `piece_boost` : multiplicateur de vitesse par os (les rouages partent loin) ;
+## - `smoke` : fumée qui s'échappe d'os (moignons, four) pendant une fenêtre de temps ;
+## - `crater` : trou au sol (`fx_crater.gdshader`) et onde de choc au choc final ;
+## - `lights_off` : toutes les lumières du modèle (émission, surcouche, lampes) clignotent puis s'éteignent ;
+## - `chain_ground` : la chaîne retombe et se couche sur le sol en vraie corde (chaine_au_sol.gd, Verlet + sol) ;
+## - `puddle` : ventre qui éclate, flaque visqueuse qui s'étale sous le corps (`fx_acid_puddle.gdshader`) ;
+## - `vanish` : le corps et ses débris s'évaporent peu à peu (dissolution d'enemy_dissolve.gd, fumée), puis sont libérés.
+## Les temps de `smoke`, `crater` et `vanish` partent du début de la mort (pose du nœud).
 ## Réglages : bosses.json > <boss> > model > shatter.
 ##
 ## Exemple :
@@ -21,7 +33,13 @@ extends Node3D
 ##   shatter.burst()          # au sommet du spasme
 
 const Fx := preload("res://src/core/fx.gd")
-const SCAR_SHADER := preload("res://assets/shaders/fx_rift_scar.gdshader")
+const CRATER_SHADER := preload("res://assets/shaders/fx_crater.gdshader")
+const PUDDLE_SHADER := preload("res://assets/shaders/fx_acid_puddle.gdshader")
+const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
+const ShockwaveFx := preload("res://src/vfx/shockwave_fx.gd")
+const ChaineAuSol := preload("res://src/vfx/chaine_au_sol.gd")
+const EnemyDissolve := preload("res://src/vfx/enemy_dissolve.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 ## Valeurs par défaut (un bloc partiel garde un rendu correct).
 const DEFAULTS := {
@@ -33,7 +51,9 @@ const DEFAULTS := {
 	"shard_up": [2.0, 9.0], "glow_energy": 4.0, "glow_fade_s": 2.5,
 	"fx": "boss_shatter", "fx_size": 2.0, "flash_energy": 10.0, "flash_range": 16.0, "flash_s": 0.7,
 	"shake": 0.9, "land_shake": 0.6, "sound": "impact_faille", "sound_2": "rift_close", "land_sound": "boss_slam",
-	"scar_energy": 1.2, "scar_body_m": 3.2, "scar_piece_k": 0.9, "scar_pulse_hz": 0.35, "scar_fade_s": 0.6,
+	"keep_body": false, "piece_boost": {}, "smoke": [], "crater": {}, "puddle": {}, "vanish": {},
+	"lights_off": {}, "chain_ground": {},
+	"residue_energy": 0.6, "residue_range": 5.0, "residue_fade_s": 2.0,
 }
 
 var cfg := DEFAULTS.duplicate()
@@ -52,7 +72,16 @@ var _shards: Array = []   # MultiMeshInstance3D (métal, cristal)
 var _shard_state: Array = []   # par maillage : Array de {pos, vel, rest, basis, size, axis, spin}
 var _glow_mat: StandardMaterial3D
 var _glow_left := 0.0
-var _scar_n := 0
+var _t := 0.0   # temps depuis la mort (pose du nœud)
+var _arrays: Array = []   # tableaux d'origine de chaque surface (mode keep_body)
+var _surf_of: Array = []   # surface -> [MeshInstance3D, rang de surface]
+var _smoke_left: Array = []
+var _crater_done := false
+var _puddle_done := false
+var _lights: Array = []   # [matériau, énergie d'origine] (lights_off)
+var _lights_done := false
+var _vanish_mats: Array = []
+var _vanish_t := -1.0
 
 
 ## Pose le nœud sous `model` (boss_model.gd) et lance le découpage (null sans squelette). `p_cfg` : bloc `shatter`.
@@ -141,7 +170,7 @@ static func groups_of(parents: PackedInt32Array, piece_bones: Array) -> PackedIn
 ## d'au moins deux sommets, sinon celle du premier) ; ses sommets sont exprimés dans l'espace de cette attache (pose
 ## de liaison), pour être replacés d'un seul produit matriciel par attache à l'éclatement.
 ## `bind_group[j]` = groupe de l'attache j, `bind_pose[j]` = sa pose de liaison. Renvoie {groupe: {binds: {attache:
-## {verts, normals, uvs}}, order: [Vector2i(attache, rang)]}}.
+## {verts, normals, uvs}}, order: [Vector2i(attache, rang)], src: indices d'origine des sommets de ses triangles}}.
 static func split_surface(arrays: Array, bind_group: PackedInt32Array, bind_pose: Array) -> Dictionary:
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] if arrays[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
@@ -172,8 +201,10 @@ static func split_surface(arrays: Array, bind_group: PackedInt32Array, bind_pose
 		var bind := dom[a] if dom[a] == dom[b] or dom[a] == dom[c] else (dom[b] if dom[b] == dom[c] else dom[a])
 		var g := bind_group[bind] if bind < bind_group.size() else 0
 		if not out.has(g):
-			out[g] = {"binds": {}, "order": []}
+			out[g] = {"binds": {}, "order": [], "src": []}
 		var grp: Dictionary = out[g]
+		# Tableau (référence) : un PackedInt32Array lu dans un dictionnaire est une copie, l'ajout serait perdu
+		(grp["src"] as Array).append_array([a, b, c])
 		if not (grp["binds"] as Dictionary).has(bind):
 			grp["binds"][bind] = {"verts": PackedVector3Array(), "normals": PackedVector3Array(),
 					"uvs": PackedVector2Array()}
@@ -194,6 +225,9 @@ static func split_surface(arrays: Array, bind_group: PackedInt32Array, bind_pose
 func prepare(model: Node3D, sk: Skeleton3D) -> void:
 	_model = model
 	_skeleton = sk
+	if (cfg["pieces"] as Array).is_empty():
+		_group_bone = [maxi(sk.find_bone(str(cfg["body_bone"])), 0)]
+		return
 	var piece_bones: Array = []
 	for n: String in cfg["pieces"]:
 		piece_bones.append(sk.find_bone(n))
@@ -222,7 +256,10 @@ func prepare(model: Node3D, sk: Skeleton3D) -> void:
 			bind_pose.append(inst.skin.get_bind_pose(j))
 		for s in inst.mesh.get_surface_count():
 			_surfaces.append({"material": inst.get_active_material(s), "bind_bone": bind_bone})
-			jobs.append([inst.mesh.surface_get_arrays(s), bind_group, bind_pose])
+			var arrays := inst.mesh.surface_get_arrays(s)
+			_arrays.append(arrays)
+			_surf_of.append([inst, s])
+			jobs.append([arrays, bind_group, bind_pose])
 	_split.resize(jobs.size())
 	if jobs.is_empty():
 		return
@@ -240,8 +277,12 @@ func burst() -> void:
 		_task = -1
 	var sk := _skeleton
 	var center := _bone_world(int(_group_bone[0])).origin
-	var chunks := _build_chunks()
-	if not chunks.is_empty():
+	var keep := bool(cfg["keep_body"])
+	# Sans morceau listé (Crapaud, Contremaître) : seuls les effets minutés jouent, le maillage reste intact
+	var chunks := _build_chunks(keep) if not (cfg["pieces"] as Array).is_empty() else {}
+	if keep and not chunks.is_empty():
+		_strip_body()
+	elif not chunks.is_empty():
 		for inst: MeshInstance3D in _skinned:
 			inst.visible = false
 	for g: int in chunks:
@@ -251,11 +292,12 @@ func burst() -> void:
 		var aabb := mi.mesh.get_aabb()
 		var scale_k := xf.basis.get_scale().y
 		var seed := 31 + g * 7
+		var boost := float((cfg["piece_boost"] as Dictionary).get(_skeleton.get_bone_name(int(_group_bone[g])), 1.0))
 		var spin := deg_to_rad(lerpf(float(cfg["piece_spin_deg"][0]), float(cfg["piece_spin_deg"][1]), h(seed, 5)))
 		var mid := xf * aabb.get_center()
 		_pieces.append({"node": mi, "xf": xf, "pos": xf.origin, "rest": false, "body": body, "landed": false,
 				"vel": Vector3.UP * float(cfg["body_up"]) if body
-						else launch_velocity(mid - center, seed, cfg["piece_speed"], cfg["piece_up"]),
+						else launch_velocity(mid - center, seed, cfg["piece_speed"], cfg["piece_up"]) * boost,
 				"axis": Vector3(1.0, 0.0, 0.3).normalized() if body
 						else Vector3(h(seed, 6) - 0.5, h(seed, 7) - 0.5, h(seed, 8) - 0.5).normalized(),
 				"spin": deg_to_rad(30.0) if body else spin,
@@ -264,10 +306,13 @@ func burst() -> void:
 				"rest_m": maxf(-aabb.position.y * scale_k, 0.2) if body
 						else maxf(aabb.size.length() * scale_k * 0.12, 0.06)})
 	var color := Color(str(cfg["color"]))
-	_spawn_shards(center, color)
-	_flash(center, color)
-	Fx.flipbook(_fx_parent(), str(cfg["fx"]), center, Vector3.UP, color, float(cfg["fx_size"]))
-	Fx.ring(_fx_parent(), Vector3(center.x, ground_y + 0.05, center.z), 5.0, Color(color, 0.9), 0.5)
+	if int(cfg["shards"]) > 0:
+		_spawn_shards(center, color)
+	if float(cfg["flash_energy"]) > 0.0:
+		_flash(center, color)
+	if str(cfg["fx"]) != "":
+		Fx.flipbook(_fx_parent(), str(cfg["fx"]), center, Vector3.UP, color, float(cfg["fx_size"]))
+		Fx.ring(_fx_parent(), Vector3(center.x, ground_y + 0.05, center.z), 5.0, Color(color, 0.9), 0.5)
 	_shake(float(cfg["shake"]))
 	_sound(str(cfg["sound"]), center)
 	_sound(str(cfg["sound_2"]), center)
@@ -279,6 +324,8 @@ func piece_count() -> int:
 
 
 func _process(delta: float) -> void:
+	_t += delta
+	var timed := _timed(delta)
 	if not _active:
 		return
 	var gravity := float(cfg["gravity"])
@@ -300,44 +347,30 @@ func _process(delta: float) -> void:
 		if hit and bool(p["body"]) and not bool(p["landed"]):
 			p["landed"] = true
 			_land(xf.origin)
-		if bool(p["rest"]) and not bool(p["body"]):
-			scar(xf.origin, float(p["size"]) * float(cfg["scar_piece_k"]))
 	# Tout est posé et les éclats éteints : plus rien à calculer, les débris restent tels quels
-	if not _step_shards(delta, gravity, bounce, friction) and not moving:
+	if not _step_shards(delta, gravity, bounce, friction) and not moving and not timed:
 		set_process(false)
 
 
-## Pose une cicatrice de Faille au sol sous `at` (rayon `radius` m) : apparition douce, puis lueur qui pulse et reste.
-func scar(at: Vector3, radius: float) -> MeshInstance3D:
-	if radius <= 0.05 or not is_inside_tree():
+## Lueur violette qui reste sous le corps posé (vraie lumière, rien de peint au sol) : elle monte puis se stabilise.
+func residue_light(at: Vector3) -> OmniLight3D:
+	if not is_inside_tree():
 		return null
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * radius * 2.0
-	quad.orientation = PlaneMesh.FACE_Y
-	var mat := ShaderMaterial.new()
-	mat.shader = SCAR_SHADER
-	mat.set_shader_parameter("tint", Color(str(cfg["color"])))
-	mat.set_shader_parameter("energy", float(cfg["scar_energy"]))
-	mat.set_shader_parameter("pulse_hz", float(cfg["scar_pulse_hz"]))
-	mat.set_shader_parameter("seed", h(_scar_n, 21) * 10.0)
-	mat.set_shader_parameter("fade", 0.0)
-	var mi := MeshInstance3D.new()
-	mi.mesh = quad
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.name = "Cicatrice%d" % _scar_n
-	mi.top_level = true
-	add_child(mi)
-	# Légèrement au-dessus du sol, un cran par marque : deux marques qui se chevauchent ne scintillent pas
-	mi.global_position = Vector3(at.x, ground_y + 0.02 + 0.002 * float(_scar_n % 8), at.z)
-	mi.rotate_y(h(_scar_n, 22) * TAU)
-	_scar_n += 1
-	mi.create_tween().tween_property(mat, "shader_parameter/fade", 1.0, float(cfg["scar_fade_s"]))
-	return mi
+	var light := OmniLight3D.new()
+	light.name = "LueurFaille"
+	light.light_color = Color(str(cfg["color"]))
+	light.omni_range = float(cfg["residue_range"])
+	light.light_energy = 0.0
+	light.shadow_enabled = false
+	light.top_level = true
+	add_child(light)
+	light.global_position = Vector3(at.x, ground_y + 0.9, at.z)
+	light.create_tween().tween_property(light, "light_energy", float(cfg["residue_energy"]), float(cfg["residue_fade_s"]))
+	return light
 
 
 ## Morceaux rigides (MeshInstance3D par groupe) placés à la pose de l'éclatement.
-func _build_chunks() -> Dictionary:
+func _build_chunks(skip_body := false) -> Dictionary:
 	var sk := _skeleton
 	var chunks := {}
 	for si in _surfaces.size():
@@ -345,6 +378,8 @@ func _build_chunks() -> Dictionary:
 		var bind_bone: PackedInt32Array = surf["bind_bone"]
 		var parts: Dictionary = _split[si] if _split[si] is Dictionary else {}
 		for g: int in parts:
+			if skip_body and g == 0:
+				continue
 			var grp: Dictionary = parts[g]
 			var group_inv := sk.get_bone_global_pose(int(_group_bone[g])).affine_inverse()
 			var v := PackedVector3Array()
@@ -382,6 +417,275 @@ func _build_chunks() -> Dictionary:
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			mesh.surface_set_material(mesh.get_surface_count() - 1, surf["material"])
 	return chunks
+
+
+## Mode keep_body : chaque maillage skinné perd les triangles arrachés (il garde sa peau et continue le clip).
+func _strip_body() -> void:
+	var meshes := {}
+	for si in _surfaces.size():
+		var inst := _surf_of[si][0] as MeshInstance3D
+		var parts: Dictionary = _split[si] if _split[si] is Dictionary else {}
+		if not meshes.has(inst):
+			meshes[inst] = ArrayMesh.new()
+		var idx := PackedInt32Array((parts[0] as Dictionary)["src"]) if parts.has(0) else PackedInt32Array()
+		if idx.is_empty():
+			continue
+		var arrays: Array = (_arrays[si] as Array).duplicate()
+		arrays[Mesh.ARRAY_INDEX] = idx
+		var src_mesh := inst.mesh as ArrayMesh
+		var flags := src_mesh.surface_get_format(int(_surf_of[si][1])) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		var mesh := meshes[inst] as ArrayMesh
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, _surfaces[si]["material"])
+	for inst: MeshInstance3D in meshes:
+		for i in inst.get_surface_override_material_count():
+			inst.set_surface_override_material(i, null)
+		inst.mesh = meshes[inst]
+
+
+## Effets minutés depuis la mort : fumée, cratère et onde de choc, évaporation. Vrai tant qu'il en reste à jouer.
+func _timed(delta: float) -> bool:
+	var busy := false
+	var smokes: Array = cfg["smoke"]
+	if _smoke_left.size() != smokes.size():
+		_smoke_left.resize(smokes.size())
+		_smoke_left.fill(0.0)
+	for i in smokes.size():
+		var sm: Dictionary = smokes[i]
+		var from := float(sm.get("from_s", 0.0))
+		var to := from + float(sm.get("for_s", 6.0))
+		if _t > to:
+			continue
+		busy = true
+		if _t < from:
+			continue
+		_smoke_left[i] = float(_smoke_left[i]) - delta
+		if float(_smoke_left[i]) <= 0.0:
+			_smoke_left[i] = float(sm.get("every_s", 0.3))
+			_puff(sm, (_t - from) / maxf(to - from, 0.01))
+	var cr: Dictionary = cfg["crater"]
+	if not cr.is_empty() and not _crater_done:
+		busy = true
+		if _t >= float(cr.get("at_s", 2.5)):
+			_crater_done = true
+			_crater(cr)
+	var lo: Dictionary = cfg["lights_off"]
+	if not lo.is_empty() and not _lights_done:
+		busy = true
+		_lights_step(lo)
+	var cg: Dictionary = cfg["chain_ground"]
+	if not cg.is_empty() and not cg.has("_done") and _t >= float(cg.get("at_s", 0.0)):
+		cfg["chain_ground"] = cg.duplicate()
+		cfg["chain_ground"]["_done"] = true
+		_chain_to_ground(cg)
+	var pu: Dictionary = cfg["puddle"]
+	if not pu.is_empty() and not _puddle_done:
+		busy = true
+		if _t >= float(pu.get("at_s", 1.6)):
+			_puddle_done = true
+			_puddle(pu)
+	var va: Dictionary = cfg["vanish"]
+	if not va.is_empty():
+		busy = true
+		_vanish_step(va, delta)
+	return busy
+
+
+func _puff(sm: Dictionary, k: float) -> void:
+	var b := _skeleton.find_bone(str(sm.get("bone", ""))) if _skeleton != null else -1
+	if b < 0 or not is_inside_tree():
+		return
+	var xf := _bone_world(b)
+	var at := xf * Vector3(sm.get("offset", [0.0, 0.0, 0.0])[0], sm.get("offset", [0.0, 0.0, 0.0])[1],
+			sm.get("offset", [0.0, 0.0, 0.0])[2])
+	var c := Color(str(sm.get("color", "#2B2523")))
+	c.a = float(sm.get("alpha", 0.6)) * (1.0 - 0.6 * clampf(k, 0.0, 1.0))
+	FxBursts.emit(_fx_parent(), FxBursts.SMOKE, at, Vector3.UP, c, int(sm.get("count", 2)), float(sm.get("speed", 0.7)),
+			float(sm.get("size", 1.0)), float(sm.get("life", 1.6)))
+	if float(sm.get("embers", 0.0)) > 0.0:
+		FxBursts.emit(_fx_parent(), FxBursts.EMBERS, at, Vector3.UP, Color(str(sm.get("ember_color", "#FF8A2A"))),
+				int(sm.get("embers", 0.0)), 0.6, 0.7, 1.0)
+
+
+## Trou au sol sous l'os `bone` (cratère sombre, fissures qui rougeoient puis refroidissent) et onde de choc.
+func _crater(cr: Dictionary) -> void:
+	if not is_inside_tree():
+		return
+	var b := _skeleton.find_bone(str(cr.get("bone", ""))) if _skeleton != null else -1
+	var at := _bone_world(b).origin if b >= 0 else global_position
+	at.y = ground_y
+	var radius := float(cr.get("radius", 4.0))
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * radius * 2.0
+	quad.orientation = PlaneMesh.FACE_Y
+	var mat := ShaderMaterial.new()
+	mat.shader = CRATER_SHADER
+	mat.set_shader_parameter("ember", Color(str(cr.get("ember_color", "#FF6A1A"))))
+	mat.set_shader_parameter("heat", float(cr.get("heat", 2.5)))
+	mat.set_shader_parameter("seed", h(int(radius * 10.0), 23) * 10.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = quad
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.name = "Cratere"
+	mi.top_level = true
+	add_child(mi)
+	mi.global_position = at + Vector3.UP * 0.015
+	mi.create_tween().tween_property(mat, "shader_parameter/heat", float(cr.get("heat_rest", 0.25)),
+			float(cr.get("cool_s", 6.0))).set_ease(Tween.EASE_OUT)
+	var wave_r := float(cr.get("wave_m", 0.0))
+	if wave_r > 0.0:
+		var wave := ShockwaveFx.make(_fx_parent(), at, wave_r, float(cr.get("wave_width", 1.4)),
+				float(cr.get("wave_height", 0.7)), Color(str(cr.get("ember_color", "#FF6A1A"))))
+		var dur := float(cr.get("wave_s", 0.9))
+		var last := [0.0]
+		wave.create_tween().tween_method(func(k: float) -> void:
+			ShockwaveFx.advance(wave, lerpf(radius * 0.5, wave_r, k), k, (k - float(last[0])) * dur)
+			last[0] = k, 0.0, 1.0, dur)
+		wave.get_tree().create_timer(dur + 0.1).timeout.connect(wave.queue_free)
+	Fx.ground_hit(_fx_parent(), at + Vector3.UP * 0.05, radius, Color(str(cr.get("dust_color", "#6B625A"))), 0.6)
+	_shake(float(cr.get("shake", 0.8)))
+	_sound(str(cr.get("sound", "")), at)
+
+
+## Le robot se coupe : chaque émission du modèle clignote (`flicker` coupures en `flicker_s`) puis s'éteint en
+## `fade_s` ; les lampes (Light3D) du modèle suivent.
+func _lights_step(lo: Dictionary) -> void:
+	if _model == null:
+		return
+	var from := float(lo.get("at_s", 0.15))
+	if _t < from:
+		return
+	if _lights.is_empty():
+		for node: Node in _model.find_children("*", "GeometryInstance3D", true, false):
+			var gi := node as GeometryInstance3D
+			var mats: Array = []
+			if gi is MeshInstance3D and (gi as MeshInstance3D).mesh != null:
+				for i in (gi as MeshInstance3D).mesh.get_surface_count():
+					mats.append((gi as MeshInstance3D).get_active_material(i))
+			mats.append(gi.material_overlay)
+			mats.append(gi.material_override)
+			for m: Variant in mats:
+				if m is BaseMaterial3D and (m as BaseMaterial3D).emission_enabled:
+					_lights.append([m, (m as BaseMaterial3D).emission_energy_multiplier])
+		for node: Node in _model.find_children("*", "Light3D", true, false):
+			_lights.append([node, (node as Light3D).light_energy])
+		if _lights.is_empty():
+			_lights_done = true
+			return
+	var flicker_s := float(lo.get("flicker_s", 0.6))
+	var fade_s := maxf(float(lo.get("fade_s", 0.5)), 0.01)
+	var u := _t - from
+	var k := light_level(u, int(lo.get("flicker", 3)), flicker_s, fade_s)
+	for pair: Array in _lights:
+		var target: Variant = pair[0]
+		if target is BaseMaterial3D:
+			(target as BaseMaterial3D).emission_energy_multiplier = float(pair[1]) * k
+		elif target is Light3D and is_instance_valid(target):
+			(target as Light3D).light_energy = float(pair[1]) * k
+	if u >= flicker_s + fade_s:
+		_lights_done = true
+
+
+## Niveau des lumières (0..1) `u` s après la coupure : `flicker` coupures franches pendant `flicker_s` (chaque
+## rallumage un peu plus faible), puis extinction en `fade_s`. Logique pure, testée.
+static func light_level(u: float, flicker: int, flicker_s: float, fade_s: float) -> float:
+	if u < 0.0:
+		return 1.0
+	if u < flicker_s and flicker > 0:
+		var step := flicker_s / float(flicker * 2)
+		var i := int(u / step)
+		return 0.0 if i % 2 == 0 else 1.0 - 0.25 * float(i / 2 + 1)
+	var last := 1.0 - 0.25 * float(flicker) if flicker > 0 else 1.0
+	return clampf(maxf(last, 0.0) * (1.0 - (u - flicker_s) / maxf(fade_s, 0.01)), 0.0, 1.0)
+
+
+## La chaîne vivante lâche : plus raide pour tomber, plus souple pour se coucher, et un plan de collision au sol.
+func _chain_to_ground(cg: Dictionary) -> void:
+	if _skeleton == null:
+		return
+	# La chaîne vivante (ressorts) et le grappin s'arrêtent : la corde de chaine_au_sol.gd, posée en dernier sous le
+	# squelette, prend les os de la chaîne et la couche sur le sol (le plan de collision des ressorts ne la tenait pas)
+	for node: Node in _skeleton.find_children("*", "SpringBoneSimulator3D", false, false):
+		(node as SkeletonModifier3D).active = false
+	ChaineAuSol.install(_skeleton, cg.get("bones", ["chaine_1", "chaine_2", "chaine_3", "chaine_4", "crochet"]), cg,
+			ground_y)
+
+
+## Ventre qui éclate sous l'os `bone` : gerbe visqueuse, puis flaque qui s'étale en `grow_s` et reste.
+func _puddle(pu: Dictionary) -> void:
+	if not is_inside_tree():
+		return
+	var b := _skeleton.find_bone(str(pu.get("bone", ""))) if _skeleton != null else -1
+	var at := _bone_world(b).origin if b >= 0 else global_position
+	var color := Color(str(pu.get("color", "#294210")))
+	var splash := Color(str(pu.get("splash_color", "#7FD12A")))
+	FxBursts.emit(_fx_parent(), FxBursts.DEBRIS, at + Vector3.UP * 0.3, Vector3.UP, splash,
+			int(pu.get("splash", 14)), 0.9, 1.4, 1.0, 70.0)
+	FxBursts.emit(_fx_parent(), FxBursts.SMOKE, at + Vector3.UP * 0.4, Vector3.UP, Color(splash, 0.35), 3, 0.5, 1.2, 1.4)
+	at.y = ground_y
+	var radius := float(pu.get("radius", 3.0))
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * radius * 2.0
+	quad.orientation = PlaneMesh.FACE_Y
+	var mat := ShaderMaterial.new()
+	mat.shader = PUDDLE_SHADER
+	mat.set_shader_parameter("slime", color)
+	mat.set_shader_parameter("glow", splash)
+	mat.set_shader_parameter("glow_energy", float(pu.get("glow_energy", 0.6)))
+	mat.set_shader_parameter("seed", h(int(radius * 10.0), 27) * 10.0)
+	mat.set_shader_parameter("spread", 0.15)
+	var mi := MeshInstance3D.new()
+	mi.mesh = quad
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.name = "Flaque"
+	mi.top_level = true
+	add_child(mi)
+	mi.global_position = at + Vector3.UP * 0.02
+	mi.create_tween().tween_property(mat, "shader_parameter/spread", 1.0, float(pu.get("grow_s", 2.5))) \
+			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_sound(str(pu.get("sound", "")), at)
+
+
+## Évaporation : après `after_s`, le corps (et ses morceaux) se dissout en `duration_s` dans un voile de fumée qui
+## monte, puis le modèle est libéré.
+func _vanish_step(va: Dictionary, delta: float) -> void:
+	if _t < float(va.get("after_s", 8.0)) or _model == null:
+		return
+	if _vanish_t < 0.0:
+		_vanish_t = 0.0
+		var dcfg := EnemyDissolve.config(GameData.get_domain("feedback"))
+		for key: String in va:
+			if not key.begins_with("_"):
+				dcfg[key] = va[key]
+		_vanish_mats = EnemyDissolve.apply(_model, dcfg, Color(str(dcfg["edge_color"])), h(7, 24) * 50.0)
+		for mm: MultiMeshInstance3D in _shards:
+			mm.create_tween().tween_property(mm, "scale", Vector3.ZERO, float(va.get("duration_s", 5.0)))
+		# Traces au sol (cicatrices, cratère, flaque : quads à material_override, que la dissolution ne touche pas)
+		# s'effacent avec le corps au lieu de disparaître d'un coup à la libération du modèle
+		for node: Node in find_children("*", "MeshInstance3D", true, false):
+			var gi := node as GeometryInstance3D
+			if gi.material_override != null:
+				gi.create_tween().tween_property(gi, "transparency", 1.0, float(va.get("duration_s", 5.0)))
+		for node: Node in find_children("*", "OmniLight3D", true, false):
+			node.create_tween().tween_property(node, "light_energy", 0.0, float(va.get("duration_s", 5.0)))
+	_vanish_t += delta
+	var dur := maxf(float(va.get("duration_s", 5.0)), 0.1)
+	var k := clampf(_vanish_t / dur, 0.0, 1.0)
+	EnemyDissolve.set_progress(_vanish_mats, k)
+	if _skeleton != null and is_instance_valid(_skeleton):
+		EnemyDissolve.set_axis(_vanish_mats, EnemyDissolve.body_axis(_skeleton, _model.global_position))
+	var every := float(va.get("smoke_every_s", 0.2))
+	if fmod(_vanish_t, every) < delta and k < 0.95:
+		var c := Color(str(va.get("smoke_color", "#3A3532")))
+		c.a = float(va.get("smoke_alpha", 0.5))
+		var center := _model.global_position + Vector3(h(int(_vanish_t * 50.0), 25) - 0.5, 0.0,
+				h(int(_vanish_t * 50.0), 26) - 0.5) * float(va.get("smoke_spread_m", 3.0))
+		FxBursts.emit(_fx_parent(), FxBursts.SMOKE, center + Vector3.UP * 0.6, Vector3.UP, c,
+				int(va.get("smoke_count", 3)), 0.8, float(va.get("smoke_size", 1.6)), 2.0)
+	if k >= 1.0:
+		_model.queue_free()
 
 
 # --- Éclats ---------------------------------------------------------------------------------------------------------
@@ -471,7 +775,7 @@ func _land(at: Vector3) -> void:
 	Fx.flipbook(_fx_parent(), "death", foot + Vector3.UP * 0.25, Vector3.UP, Color(str(cfg["color"])), 1.6)
 	_shake(float(cfg["land_shake"]))
 	_sound(str(cfg["land_sound"]), at)
-	scar(at, float(cfg["scar_body_m"]))
+	residue_light(at)
 
 
 func _flash(at: Vector3, color: Color) -> void:

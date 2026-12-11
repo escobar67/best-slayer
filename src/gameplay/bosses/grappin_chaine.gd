@@ -29,6 +29,8 @@ var _link_index := 0
 var _target := Vector3.ZERO
 var _active := false
 var _spring: SkeletonModifier3D
+# Images à attendre avant de relancer la chaîne vivante (elle repart de la pose animée, pas de la chaîne tendue)
+var _wake_in := 0
 
 
 ## Installe le grappin sur `model` (GLB du robot). `spring` = simulateur de la chaîne vivante à suspendre pendant un
@@ -96,6 +98,7 @@ func reach(world: Vector3) -> void:
 	_target = sk.global_transform.affine_inverse() * world
 	if not _active:
 		_active = true
+		_wake_in = 0
 		if _spring != null:
 			_spring.active = false
 
@@ -107,10 +110,9 @@ func retract() -> void:
 	_active = false
 	if links != null and links.multimesh != null:
 		links.multimesh.visible_instance_count = 0
-	if _spring != null:
-		_spring.active = true
-		if _spring.has_method("reset"):
-			_spring.call("reset")
+	# La simulation reprend deux images plus tard, depuis la pose animée : relancée tout de suite, elle partirait de
+	# la chaîne tendue à 14 m et mettrait des secondes à revenir (os mous)
+	_wake_in = 2
 
 
 ## Vrai pendant un lancer.
@@ -133,7 +135,15 @@ func extra_links() -> int:
 
 func _process_modification_with_delta(_delta: float) -> void:
 	var sk := get_skeleton()
-	if sk == null or not _active or _chain.size() < 2:
+	if sk == null or _chain.size() < 2:
+		return
+	if not _active:
+		if _wake_in > 0:
+			_wake_in -= 1
+			if _wake_in == 0 and _spring != null:
+				_spring.active = true
+				if _spring.has_method("reset"):
+					_spring.call("reset")
 		return
 	var start := sk.get_bone_global_pose(_chain[0]).origin
 	var span := _target - start

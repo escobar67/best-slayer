@@ -19,7 +19,7 @@ Briques (code) : `CelesteBox` (pilule, panneau, éclat, barre, bandeau ; ornemen
 HUD : arche de vague, plaques latérales, bloc de vie à courbes, cartes), `CelesteOrnament` (étoile, constellation,
 filet lumineux, anneau, capsule), `HudAbilityIcon` (anneau de compétence avec recharge en secteur), `UiTheme`
 (`celeste_button`, `celeste_panel`, `card_style`). Les faisceaux 3D des balises (Autel, Marchand, Faille) :
-`fx_beacon.gdshader` + `fx_beacon_ring.gdshader`, montés par `event_poi.gd`.
+`fx_beacon.gdshader` + `fx_light_pool.gdshader` (flaque de lumière ; plus aucun anneau au sol depuis le 2026-12-10), montés par `event_poi.gd`.
 
 ## 2. Couleurs
 

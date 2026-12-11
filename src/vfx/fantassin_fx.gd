@@ -11,7 +11,6 @@ extends RefCounted
 ##   FantassinFx.ground_gash(get_parent(), pied, sens, 4.0)
 
 const SLASH_SHADER := preload("res://assets/shaders/fx_fantassin_slash.gdshader")
-const GASH_SHADER := preload("res://assets/shaders/fx_ground_gash.gdshader")
 const DUST_SHADER := preload("res://assets/shaders/fx_dust.gdshader")
 const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
 const HitImpact := preload("res://src/vfx/hit_impact.gd")
@@ -295,48 +294,39 @@ static func _arc(radius: float, half_deg: float, width: float, side: float) -> A
 
 # --- Sol fendu, poussière, débris ------------------------------------------------------------------------------------
 
-## Fente au sol qui part de `start` dans le sens `dir` (`rays` = 1), ou étoile de `rays` fentes centrée sur `start`.
+## Trace du coup au sol, de `start` dans le sens `dir` (`rays` = 1), ou en étoile de `rays` branches autour de
+## `start`. Depuis le 2026-12-10 (Juan David : « les éclairs au sol en forme de racine d'arbre, à bannir ») plus aucune
+## fente lumineuse peinte au sol : le long de chaque branche, la pierre souffle (poussière), des braises d'énergie
+## jaillissent et l'air se déforme ; une lumière brève à la couleur du héros éclaire la scène. `width` et `energy`
+## dosent la quantité. Mêmes appelants qu'avant.
 static func ground_gash(parent: Node, start: Vector3, dir: Vector3, length: float, width := 1.2, life := 0.9,
 		rays := 1, energy := -1.0) -> void:
 	if parent == null or not parent.is_inside_tree():
 		return
-	_count += 1
-	if _plane == null:
-		_plane = PlaneMesh.new()
-		_plane.size = Vector2(2.0, 2.0)
-	var mi := MeshInstance3D.new()
-	mi.mesh = _plane
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := ShaderMaterial.new()
-	mat.shader = GASH_SHADER
-	mat.set_shader_parameter("energy_color", ENERGY)
-	mat.set_shader_parameter("rays", float(rays))
-	mat.set_shader_parameter("seed", float(_count % 23) * 1.9)
 	var g: Dictionary = cfg().get("gash", {})
-	mat.set_shader_parameter("energy", energy if energy > 0.0 else float(g.get("energy", 3.0)))
-	# Étoile : le panneau est bien plus grand, la fente doit rester fine (largeurs en proportion du panneau)
-	# Style AAA : fissures fines à cœur lumineux (`gash > aaa_thin`), au lieu de larges rayons plats
-	var thin := float(g.get("aaa_thin", 0.45)) if _aaa() else 1.0
-	mat.set_shader_parameter("core_width", float(g.get("core_width", 0.13)) * (0.6 if rays > 1 else 1.0) * thin)
-	mat.set_shader_parameter("scorch_width", float(g.get("scorch_width", 0.5)) * (0.45 if rays > 1 else 1.0) * thin)
-	mi.material_override = mat
-	mi.extra_cull_margin = length
-	parent.add_child(mi)
+	var power := clampf((energy if energy > 0.0 else float(g.get("energy", 3.0))) / 3.0, 0.4, 1.5)
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
-	var lift := Vector3.UP * float(g.get("lift", 0.04))
+	var branches: Array[Vector3] = []
 	if rays > 1:
-		mi.global_position = start + lift
-		mi.scale = Vector3(length, 1.0, length)
-		mi.global_rotation.y = atan2(flat.x, flat.z)
+		for i in rays:
+			branches.append(flat.rotated(Vector3.UP, TAU * float(i) / float(rays)))
 	else:
-		# Le plan est en XZ, x = le long de la fente : on l'aligne sur `dir`
-		mi.global_position = start + flat * length * 0.5 + lift
-		mi.global_rotation.y = atan2(-flat.z, flat.x)
-		mi.scale = Vector3(length * 0.5, 1.0, width * 0.5)
-	var tw := mi.create_tween()
-	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("life", v), 0.0, 1.0, life)
-	tw.tween_callback(mi.queue_free)
+		branches.append(flat)
+	var steps := clampi(int(length / maxf(float(g.get("puff_spacing_m", 1.1)), 0.3)), 1, 5)
+	for d: Vector3 in branches:
+		for k in steps:
+			_count += 1
+			var t := (float(k) + 0.5) / float(steps)
+			var at := start + d * length * t
+			var delay_life := life * lerpf(0.5, 0.8, t)
+			FxBursts.emit(parent, FxBursts.SMOKE, at + Vector3.UP * 0.2, (Vector3.UP + d * 0.6).normalized(),
+				Color(0.62, 0.65, 0.7, 0.55), 1, 1.2, clampf(width * 0.6, 0.5, 1.2), delay_life)
+			FxBursts.emit(parent, FxBursts.EMBERS, at + Vector3.UP * 0.15, (Vector3.UP + d * 0.4).normalized(), ENERGY,
+				roundi(3.0 * power), 2.6, 0.9)
+	var mid := start if rays > 1 else start + flat * length * 0.5
+	shockwave(parent, mid, maxf(length * (0.6 if rays > 1 else 0.5), 1.0), life * 0.6, 0.7 * power)
+	HitImpact.flash_light(parent, mid + Vector3.UP * 0.8, ENERGY, 2.2 * power, maxf(length * 1.4, 3.0), 0.18)
 
 
 ## Bouffées de poussière de pierre réparties autour de `center` (rayon `radius`), qui gonflent et montent un peu.

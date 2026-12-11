@@ -1400,10 +1400,10 @@ msgid "hud.break.waiting"
 msgstr "Next wave: waiting for {players} (forge, merchant or offer)"
 
 msgid "end.replay_together"
-msgstr "Play again together  (Enter)"
+msgstr "Play again together"
 
 msgid "end.leave_to_hub"
-msgstr "Leave to the hub  (Esc)"
+msgstr "Leave to the hub"
 
 msgid "net.status.back_in_lobby"
 msgstr "Run over: you are back in the lobby. Switch heroes if you like, get ready, and the host restarts."
@@ -4243,3 +4243,88 @@ msgstr "Your skill releases a wave around you."
 
 msgid "Ton dash finit par une onde qui étourdit."
 msgstr "Your dash ends with a stunning wave."
+
+# Écran de fin refait (src/ui/end_screen_model.gd, hud_end_screen.gd), 2026-12-10
+msgid "end.replay"
+msgstr "Play again"
+
+msgid "end.hub"
+msgstr "Back to hub"
+
+msgid "end.key_replay"
+msgstr "ENTER"
+
+msgid "end.key_hub"
+msgstr "ESC"
+
+msgid "end.pad_replay"
+msgstr "A"
+
+msgid "end.pad_hub"
+msgstr "B"
+
+msgid "end.boss_fallen"
+msgstr "FINAL BOSS FELLED  ·  %s"
+
+msgid "end.sub_wave"
+msgstr "Wave %d / %d"
+
+msgid "end.sub_wave_only"
+msgstr "Wave %d"
+
+msgid "end.sub_level"
+msgstr "Level %d"
+
+msgid "end.section_summary"
+msgstr "Summary"
+
+msgid "end.section_mastery"
+msgstr "Mastery"
+
+msgid "end.tile_damage"
+msgstr "Damage dealt"
+
+msgid "end.tile_team_damage"
+msgstr "Team damage"
+
+msgid "end.tile_time"
+msgstr "Time"
+
+msgid "end.tile_kills"
+msgstr "Kills"
+
+msgid "end.tile_team_kills"
+msgstr "Kills (team)"
+
+msgid "end.tile_bosses"
+msgstr "Bosses defeated"
+
+msgid "end.me_line"
+msgstr "You: %d kills  ·  %s damage"
+
+msgid "end.victory_objective"
+msgstr "Victory"
+
+msgid "end.rank_next"
+msgstr "%d MP to Rank %d"
+
+msgid "end.pm_unit"
+msgstr "MP"
+
+msgid "end.pm_capped"
+msgstr "match cap reached"
+
+msgid "end.other_sources"
+msgstr "%d other sources"
+
+msgid "end.item_share"
+msgstr "OF DAMAGE"
+
+msgid "end.unlocked"
+msgstr "UNLOCKED"
+
+msgid "recap.item_effect_short"
+msgstr "Its effect: %s damage"
+
+msgid "recap.item_kit_short"
+msgstr "Boosts %s"

@@ -378,6 +378,7 @@
 				"gate_open_2.wav"
 			]
 		},
+		"victory": {"files": ["victory_1.wav"], "bus": "Interface", "volume_db": -2.0, "priority": 2, "ui": true},
 		"level_up": {
 			"volume_db": -0.2,
 			"bus": "Interface",
@@ -420,6 +421,34 @@
 				"boss_slam_1.wav"
 			],
 			"duck": true
+		},
+		"boss_corpse_fall": {
+			"volume_db": -1.0,
+			"bus": "Effets",
+			"priority": 1,
+			"pitch": 0.72,
+			"files": [
+				"boss_slam_1.wav"
+			]
+		},
+		"boss_corpse_rumble": {
+			"volume_db": -2.0,
+			"bus": "Effets",
+			"priority": 1,
+			"pitch": 0.85,
+			"files": [
+				"boss_arrival_rumble_1.wav"
+			]
+		},
+		"boss_victory": {
+			"volume_db": -1.0,
+			"bus": "Interface",
+			"priority": 1,
+			"ui": true,
+			"pitch": 0.84,
+			"files": [
+				"level_up_1.wav"
+			]
 		},
 		"shield_block": {
 			"volume_db": -5.6,
@@ -953,6 +982,14 @@
 			]
 		},
 		"bos_contremaitre_stunned": {
+			"volume_db": -7.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_contremaitre_stunned_1.wav"
+			]
+		},
+		"bos_contremaitre_spent": {
 			"volume_db": -7.0,
 			"bus": "Effets",
 			"priority": 2,
