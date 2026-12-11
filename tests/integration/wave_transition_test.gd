@@ -1,5 +1,6 @@
 extends GdUnitTestSuite
 
+const GameData := preload("res://src/core/game_data.gd")
 const Arena := preload("res://src/levels/arena/arena.tscn")
 const Director := preload("res://src/gameplay/waves/wave_manager.gd")
 const Enemy := preload("res://src/gameplay/enemies/enemy.tscn")
@@ -70,6 +71,9 @@ func test_mid_boss_cancels_wave_and_next_wave_is_normal() -> void:
 	director.boss.call("_die")
 	assert_int(director.phase).is_equal(Director.Phase.BREAK)
 	var offer := arena.get_node("LevelUpUI")
+	# L'offre attend que la dépouille s'écrase (feedback.json > boss_death > offer_delay_s)
+	var wait := float(GameData.get_domain("feedback").get("boss_death", {}).get("offer_delay_s", 0.0))
+	await get_tree().create_timer(wait + 0.1).timeout
 	await get_tree().process_frame
 	assert_bool(offer.get("_boss_offer")).is_true()
 	assert_int(director.current_wave).is_equal(8)

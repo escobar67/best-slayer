@@ -421,6 +421,34 @@
 			],
 			"duck": true
 		},
+		"boss_corpse_fall": {
+			"volume_db": -1.0,
+			"bus": "Effets",
+			"priority": 1,
+			"pitch": 0.72,
+			"files": [
+				"boss_slam_1.wav"
+			]
+		},
+		"boss_corpse_rumble": {
+			"volume_db": -2.0,
+			"bus": "Effets",
+			"priority": 1,
+			"pitch": 0.85,
+			"files": [
+				"boss_arrival_rumble_1.wav"
+			]
+		},
+		"boss_victory": {
+			"volume_db": -1.0,
+			"bus": "Interface",
+			"priority": 1,
+			"ui": true,
+			"pitch": 0.84,
+			"files": [
+				"level_up_1.wav"
+			]
+		},
 		"shield_block": {
 			"volume_db": -5.6,
 			"bus": "Effets",
@@ -960,6 +988,14 @@
 				"bos_contremaitre_stunned_1.wav"
 			]
 		},
+		"bos_contremaitre_spent": {
+			"volume_db": -7.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_contremaitre_stunned_1.wav"
+			]
+		},
 		"bos_contremaitre_phase": {
 			"volume_db": -3.0,
 			"bus": "Effets",
@@ -1435,6 +1471,7 @@
 		"imp_tireur_claque": {"pitch_var": 0.09, "volume_db": -12.0, "bus": "Effets", "priority": 4, "files": ["enemy_tireur_hit_1.ogg", "enemy_tireur_hit_2.ogg", "enemy_tireur_hit_3.ogg"]},
 		"imp_tireur_masse": {"pitch_var": 0.09, "volume_db": -15.0, "bus": "Effets", "priority": 4, "files": ["enemy_tireur_body_1.ogg", "enemy_tireur_body_2.ogg", "enemy_tireur_body_3.ogg"]},
 		"enemy_tireur_voc": {"pitch_var": 0.06, "volume_db": -11.0, "bus": "Effets", "priority": 3, "files": ["enemy_tireur_voc_1.ogg", "enemy_tireur_voc_2.ogg", "enemy_tireur_voc_3.ogg"]},
+		"enemy_tireur_shot": {"pitch_var": 0.05, "volume_db": -6.0, "bus": "Effets", "priority": 2, "files": ["enemy_tireur_shot_1.ogg", "enemy_tireur_shot_2.ogg", "enemy_tireur_shot_3.ogg"]},
 		"enemy_tireur_death": {"pitch_var": 0.05, "volume_db": -9.0, "bus": "Effets", "priority": 3, "files": ["enemy_tireur_death_1.ogg", "enemy_tireur_death_2.ogg"]},
 		"imp_tank_claque": {"pitch_var": 0.09, "volume_db": -9.0, "bus": "Effets", "priority": 4, "files": ["enemy_tank_hit_1.ogg", "enemy_tank_hit_2.ogg", "enemy_tank_hit_3.ogg"]},
 		"imp_tank_masse": {"pitch_var": 0.09, "volume_db": -13.0, "bus": "Effets", "priority": 4, "files": ["enemy_tank_body_1.ogg", "enemy_tank_body_2.ogg", "enemy_tank_body_3.ogg"]},
@@ -1442,7 +1479,9 @@
 		"enemy_tank_death": {"pitch_var": 0.05, "volume_db": -7.0, "bus": "Effets", "priority": 3, "files": ["enemy_tank_death_1.ogg", "enemy_tank_death_2.ogg"]},
 		"imp_petard_claque": {"pitch_var": 0.09, "volume_db": -13.0, "bus": "Effets", "priority": 4, "files": ["enemy_petard_hit_1.ogg", "enemy_petard_hit_2.ogg", "enemy_petard_hit_3.ogg"]},
 		"imp_petard_masse": {"pitch_var": 0.09, "volume_db": -17.0, "bus": "Effets", "priority": 4, "files": ["enemy_petard_body_1.ogg", "enemy_petard_body_2.ogg", "enemy_petard_body_3.ogg"]},
-		"enemy_petard_voc": {"pitch_var": 0.06, "volume_db": -11.0, "bus": "Effets", "priority": 3, "files": ["enemy_petard_voc_1.ogg", "enemy_petard_voc_2.ogg", "enemy_petard_voc_3.ogg"]},
+		"enemy_petard_voc": {"pitch_var": 0.06, "volume_db": -8.0, "bus": "Effets", "priority": 3, "files": ["enemy_petard_voc_1.ogg", "enemy_petard_voc_2.ogg", "enemy_petard_voc_3.ogg"]},
+		"telegraph_petard": {"pitch_var": 0.03, "volume_db": -8.0, "bus": "Effets", "priority": 1, "files": ["telegraph_petard_1.wav"]},
+		"petard_explosion": {"pitch_var": 0.04, "volume_db": -3.5, "bus": "Effets", "priority": 2, "files": ["petard_explosion_1.wav", "petard_explosion_2.wav"]},
 		"enemy_petard_death": {"pitch_var": 0.05, "volume_db": -10.0, "bus": "Effets", "priority": 3, "files": ["enemy_petard_death_1.ogg", "enemy_petard_death_2.ogg"]},
 		"amb_cour": {"volume_db": -14.0, "bus": "Ambiance", "priority": 4, "ui": true, "loop": true, "files": ["amb_cour.ogg"]},
 		"amb_radome": {"volume_db": -15.0, "bus": "Ambiance", "priority": 4, "ui": true, "loop": true, "files": ["amb_radome.ogg"]},
@@ -1487,7 +1526,7 @@
 		"faucheur": "telegraph_faucheur",
 		"tireur": "telegraph_tireur",
 		"tank": "telegraph_tank",
-		"petard": "fuse_beep"
+		"petard": "telegraph_petard"
 	},
 	"enemy_impacts": {
 		"faucheur": [
@@ -1513,6 +1552,10 @@
 		"tireur": "enemy_tireur_death",
 		"tank": "enemy_tank_death",
 		"petard": "enemy_petard_death"
+	},
+	"_enemy_shots": "Tir d'un ennemi à distance, joué au départ du projectile ; vide ou absent = rien.",
+	"enemy_shots": {
+		"tireur": "enemy_tireur_shot"
 	},
 	"_enemy_vocals": "Vocalisation par type d'ennemi, jouée avec la préparation en priorité 3 ; vide ou absent = rien.",
 	"enemy_vocals": {

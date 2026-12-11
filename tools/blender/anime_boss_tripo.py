@@ -394,20 +394,41 @@ def robot():
                     bones(Spine1=R(Z, 30), Head=R(Z, -20)))
     furnace_ready = P(arm("Left", 30, -10, 40, 40), arm("Right", 30, -10, 40, 40), crouch(0.05),
                       bones(Spine1=R(X, -18), Spine2=R(X, -8), Head=R(X, -18)))
-    furnace_blast = P(arm("Left", 40, 20, 50, 20), arm("Right", 40, 20, 50, 20), crouch(0.12),
-                      bones(Spine1=R(X, 14), Spine2=R(X, 8), Head=R(X, -6)))
-
+    # Marche de boss (retour de Juan David, 2026-12-10 : « ses mouvements ne sont pas dignes d'un boss ») : pas long,
+    # bassin qui s'écrase à chaque appui (poids), buste penché, épaules qui tournent (os Y = lacet, Z = roulis),
+    # bras du marteau lourd qui balance peu, bras de la chaîne plus libre
     def walk(ph):
-        return P(leg("Left", 24 * ph, 20 if ph < 0 else 4), leg("Right", -24 * ph, 20 if ph > 0 else 4),
-                 arm("Left", 70, -16 * ph, 0, 20), arm("Right", 70, 16 * ph, 0, 20),
-                 bones(Hips=[T(0, 0, -0.03), R(Z, 5 * ph)], Spine1=R(Z, -6 * ph)))
+        return P(leg("Left", 30 * ph, 26 if ph < 0 else 6), leg("Right", -30 * ph, 26 if ph > 0 else 6),
+                 arm("Left", 68, -20 * ph, 6, 24), arm("Right", 72, 10 * ph, 4, 30),
+                 bones(Hips=[T(0, 0, -0.07), R(Z, 4 * ph), R(Y, 7 * ph)], Spine=R(X, 7),
+                       Spine1=[R(Y, -10 * ph), R(Z, -3 * ph)], Head=[R(X, -5), R(Y, 4 * ph)]))
 
     def walk_mid(ph):
         lifted, planted = ("Left", "Right") if ph > 0 else ("Right", "Left")
-        return P(leg(lifted, 8, 45), leg(planted, -6, 3), stand, bones(Hips=T(0, 0, 0.03)))
+        return P(leg(lifted, 12, 58), leg(planted, -4, 5), arm("Left", 70, 0, 4, 22), arm("Right", 74, 0, 2, 28),
+                 bones(Hips=[T(0, 0, 0.03), R(Z, -3 * ph)], Spine=R(X, 5), Head=R(X, -4)))
 
-    def spin(deg):
-        return P(chain_ready, bones(Hips=R(Z, deg)))
+    # Moulinet : la main gauche tourne au-dessus de la tête, la vraie chaîne balaie l'anneau (grappin_chaine.gd la
+    # pose sur l'angle du coup) ; buste campé qui suit un peu la rotation, jambes écartées et fléchies
+    def whirl(k):
+        a = math.tau * k
+        return P(arm("Left", -55 + 10 * math.sin(a), 18 * math.cos(a), 12 * math.sin(a), 35),
+                 arm("Right", 62, 20, 12, 45), leg("Left", -8, 22), leg("Right", 14, 22),
+                 bones(Hips=T(0, 0, -0.1), Spine1=[R(Y, 9 * math.sin(a)), R(Z, 8 + 3 * math.cos(a))],
+                       Head=[R(X, -10), R(Z, -6)]))
+
+    # Coulée : les deux poings levés au-dessus de la tête, buste cambré (le fourneau s'ouvre), puis double coup de
+    # poings au sol à ses pieds : la fonte jaillit en étoile depuis l'impact. Il reste penché, poings dans la fonte,
+    # puis s'effondre essoufflé (clip `spent`, imposé par contremaitre.gd pendant l'essoufflement)
+    furnace_raise = P(arm("Left", -105, 10, -10, 35), arm("Right", -105, 10, -10, 35), leg("Left", -6, 10),
+                      leg("Right", 6, 10), bones(Hips=T(0, 0, 0.04), Spine=R(X, -10), Spine1=R(X, -16),
+                                                 Spine2=R(X, -8), Head=R(X, -22)))
+    furnace_slam = P(arm("Left", 62, 70, -10, 8), arm("Right", 62, 70, -10, 8), crouch(0.34),
+                     bones(Spine=R(X, 30), Spine1=R(X, 18), Spine2=R(X, 6), Head=R(X, -18)))
+    furnace_hold = P(furnace_slam, bones(Spine1=R(X, 21), Head=R(X, -14)))
+    spent = P(arm("Left", 78, 30, 8, 30), arm("Right", 80, 28, 6, 30), crouch(0.3),
+              bones(Spine=R(X, 26), Spine1=R(X, 14), Head=R(X, 26)))
+    spent_in = P(spent, bones(Spine1=R(X, 8), Spine2=R(X, -6), Head=R(X, 18)))
 
     return {
         "idle": (2.4, [(0.0, stand), (0.5, breathe), (1.0, stand)]),
@@ -456,13 +477,12 @@ def robot():
         "windup_pilon": (1.0, [(0.0, stand), (0.6, pilon_up), (1.0, P(pilon_up, bones(Spine1=R(X, -4))))]),
         "attack_pilon": (0.8, [(0.0, pilon_up), (0.2, pilon_down), (0.5, pilon_down), (0.75, pilon_up),
                                (1.0, pilon_up)]),
-        "windup_chain": (1.0, [(0.0, stand), (0.6, chain_ready), (1.0, P(chain_ready, bones(Spine1=R(Z, 8))))]),
-        "attack_chain": (0.9, [(0.0, spin(0)), (0.17, spin(-60)), (0.33, spin(-120)), (0.5, spin(-180)),
-                               (0.67, spin(-240)), (0.83, spin(-300)), (1.0, spin(-360))]),
-        "windup_furnace": (1.0, [(0.0, stand), (0.6, furnace_ready), (1.0, P(furnace_ready, bones(Head=R(X, -6))))]),
-        "attack_furnace": (0.8, [(0.0, furnace_ready), (0.2, furnace_blast),
-                                 (0.5, P(furnace_blast, bones(Spine1=R(Z, 4)))),
-                                 (0.75, P(furnace_blast, bones(Spine1=R(Z, -4)))), (1.0, stand)]),
+        "windup_chain": (1.0, [(0.0, stand), (0.5, chain_ready), (1.0, whirl(0.0))]),
+        "attack_chain": (0.9, [(k / 8, whirl(k / 8)) for k in range(9)]),
+        "windup_furnace": (1.0, [(0.0, stand), (0.35, furnace_ready), (1.0, furnace_raise)]),
+        "attack_furnace": (2.0, [(0.0, furnace_raise), (0.09, furnace_slam), (0.14, P(furnace_slam, crouch(0.38))),
+                                 (0.25, furnace_slam), (0.6, furnace_hold), (1.0, furnace_slam)]),
+        "spent": (1.6, [(0.0, spent), (0.5, spent_in), (1.0, spent)]),
     }
 
 
