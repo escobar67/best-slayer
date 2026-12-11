@@ -352,6 +352,25 @@
 		"body_flash_on_catch": false,
 		"bolt_light": {"energy": 1.1, "range": 2.6, "max": 4}
 	},
+	"hero_key_light": {
+		"_doc": "Lumière principale du héros (hero_key_light.gd) : projecteur à ombre fine, couleur du soleil de l'arène, côté caméra en trois quarts (mode camera : side_deg, elevation_deg ; mode sun : min_elevation_deg), n'éclaire que le héros. energy × look > key_energy. enabled false = coupé.",
+		"enabled": true,
+		"energy": 3.5,
+		"distance_m": 4.0,
+		"range": 8.0,
+		"angle_deg": 20.0,
+		"angle_attenuation": 0.5,
+		"mode": "camera",
+		"side_deg": 50.0,
+		"elevation_deg": 40.0,
+		"min_elevation_deg": 35.0,
+		"target_height_m": 1.0,
+		"specular": 0.3,
+		"shadow_bias": 0.03,
+		"shadow_normal_bias": 0.6,
+		"shadow_blur": 1.0,
+		"shadow_opacity": 1.0
+	},
 	"hero_accent": {
 		"_doc": "Liseré d'accent des héros : contre-jour à la couleur d'accent, décalages back_m / up_m / side_m (m), calque layer, éclaire le héros seul ; enabled false = coupé.",
 		"enabled": true,
