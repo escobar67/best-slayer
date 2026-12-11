@@ -301,6 +301,7 @@ func _tick_jet(delta: float) -> void:
 		if not LaserLock.can_hit(float(_jet_hit.get(id, -1.0)), _jet_time, _attack_cfg):
 			continue
 		_jet_hit[id] = _jet_time
+		LaserBeamFx.hit_fx(_beam, hero.global_position + Vector3.UP * 1.1)
 		var from := hero.global_position - LaserLock.push_dir(global_position, _jet_dir, hero.global_position)
 		Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 18.0))), from,
 				float(_attack_cfg.get("knockback", 9.0)), enemy_opts({"type": "faille", "area": true, "tag": "jet"}))
@@ -374,7 +375,9 @@ func _laser_frame(delta: float) -> void:
 		var rc: Dictionary = _attack_cfg.get("reticle", {})
 		var k := clampf(elapsed / maxf(float(_attack_cfg.get("lock_time", 1.0)), 0.01), 0.0, 1.0)
 		var radius := lerpf(float(rc.get("radius_start", 3.4)), float(rc.get("radius_lock", 1.5)), k * k * (3.0 - 2.0 * k))
-		LaserBeamFx.set_reticle(_reticle, _lock_point, radius, 1.0 if _locked else 0.0, minf(elapsed * 6.0, 1.0))
+		# Cible verticale au niveau du buste du héros visé (pas au sol : on comprend qu'il tire droit)
+		var at := Vector3(_lock_point.x, float(rc.get("height", 1.3)), _lock_point.z)
+		LaserBeamFx.set_reticle(_reticle, at, radius, 1.0 if _locked else 0.0, minf(elapsed * 6.0, 1.0))
 	elif state == State.ACTIVE:
 		LaserBeamFx.set_fire(_beam, LaserLock.fire_envelope(_jet_time, float(_attack_cfg.get("beam_time", 2.0)),
 				beam_cfg))

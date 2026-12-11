@@ -104,3 +104,57 @@ func test_nearest_orders_by_distance_within_range_without_randomness() -> void:
 	assert_array(ItemBehaviors.nearest(Vector3.ZERO, pts, 2, 6.0)).is_equal([1, 3])   # égalité : ordre d'origine
 	assert_array(ItemBehaviors.nearest(Vector3.ZERO, pts, 5, 6.0)).is_equal([1, 3, 0])
 	assert_array(ItemBehaviors.nearest(Vector3.ZERO, pts, 0, 6.0)).is_equal([])
+
+
+# --- Lot 3 : super rares de famille (constat 8) --------------------------------------------------------------------
+
+func _super_rare_generics() -> Array:
+	var out: Array = []
+	for item: Dictionary in ItemDB.data()["items"]:
+		if str(item.get("rarity", "")) == "super_rare" and str(item.get("hero", "")) == "" \
+				and str(item.get("id", "")).ends_with("_super_rare") and str(item.get("family", "")) == str(item.get("id", "")).trim_suffix("_super_rare"):
+			out.append(item)
+	return out
+
+
+## « À partir de super rare, chaque objet change un comportement » : les 6 super rares de famille ont un effet à eux,
+## différent de celui de l'épique et du légendaire de leur famille.
+func test_every_generic_family_super_rare_changes_a_behavior_of_its_own() -> void:
+	# Arrange
+	var items := _super_rare_generics()
+	var taken: Array = []
+	for item: Dictionary in _legendary_generics() + _epic_generics():
+		taken.append(str(item["special"]))
+	# Act / Assert
+	assert_int(items.size()).is_equal(6)
+	var seen: Array = []
+	for item: Dictionary in items:
+		var effect := str(item.get("special", ""))
+		assert_str(effect).override_failure_message("%s sans effet" % item["id"]).is_not_empty()
+		assert_bool(ItemBehaviors.TAGS.has(effect)).override_failure_message(effect).is_true()
+		assert_bool(taken.has(effect) or seen.has(effect)).override_failure_message(effect).is_false()
+		seen.append(effect)
+
+
+func test_behavior_super_rares_stay_in_the_super_rare_budget() -> void:
+	var budget: Dictionary = ItemDB.data()["budget"]
+	for item: Dictionary in _super_rare_generics():
+		assert_bool(ItemBudget.within_budget(item, budget)) \
+				.override_failure_message("%s : %.2f points" % [item["id"], ItemBudget.points(item, budget)]).is_true()
+
+
+func test_ward_absorbs_up_to_its_points_while_active() -> void:
+	assert_array(ItemBehaviors.ward_absorb(30.0, 20.0, 10, 100)).is_equal([10.0, 0.0])
+	assert_array(ItemBehaviors.ward_absorb(12.0, 20.0, 10, 100)).is_equal([0.0, 8.0])
+	assert_array(ItemBehaviors.ward_absorb(30.0, 20.0, 100, 100)).is_equal([30.0, 0.0])   # expiré
+	assert_array(ItemBehaviors.ward_absorb(30.0, 0.0, 10, 100)).is_equal([30.0, 0.0])
+
+
+func test_fan_spreads_blades_symmetrically_around_the_aim() -> void:
+	var dirs := ItemBehaviors.fan_dirs(Vector3.FORWARD, 3, 30.0)
+	assert_int(dirs.size()).is_equal(3)
+	assert_vector(dirs[1]).is_equal_approx(Vector3.FORWARD, Vector3.ONE * 0.001)
+	assert_float(rad_to_deg(dirs[0].angle_to(Vector3.FORWARD))).is_equal_approx(30.0, 0.01)
+	assert_float(rad_to_deg(dirs[2].angle_to(Vector3.FORWARD))).is_equal_approx(30.0, 0.01)
+	assert_float(dirs[0].x).is_equal_approx(-dirs[2].x, 0.001)
+	assert_int(ItemBehaviors.fan_dirs(Vector3.FORWARD, 0, 30.0).size()).is_equal(0)
