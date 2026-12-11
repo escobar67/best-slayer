@@ -36,7 +36,7 @@ static var _albedo_cache := {}
 ## `metallic`, `roughness`, `specular` remplacent le bridage par défaut ; `wear` ajoute l'usure procédurale.
 static func stylize_material(mat: BaseMaterial3D, opts: Dictionary = {}) -> BaseMaterial3D:
 	var pbr: Dictionary = opts.get("pbr", {})
-	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	mat.diffuse_mode = diffuse_mode(opts)
 	mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	# Cartes cuites seulement : une rugosité d'usure posée par `apply_wear` (méta PBR_META) n'en est pas une
 	var baked := is_pbr(mat) and not mat.has_meta(PBR_META)
@@ -76,6 +76,20 @@ static func stylize_material(mat: BaseMaterial3D, opts: Dictionary = {}) -> Base
 	# Plus de contour : on retire aussi une éventuelle passe héritée d'un ancien matériau
 	mat.next_pass = null
 	return mat
+
+
+## Modèle de diffusion d'après l'option `diffuse` : « wrap » (défaut, Lambert enveloppé du rendu peint : la lumière
+## fait le tour des formes), « burley » ou « lambert » (terminateur net : les formes ont un côté à l'ombre). Les héros
+## passent en « burley » (fil « Éclairer et ombrer les héros », 2026-12-10) : avec le Lambert enveloppé et leurs
+## matières rugueuses, une lampe de face ou de dos éclairait tout le corps et le héros paraissait plat. Pure.
+##   diffuse_mode({"diffuse": "burley"}) == BaseMaterial3D.DIFFUSE_BURLEY
+static func diffuse_mode(opts: Dictionary) -> BaseMaterial3D.DiffuseMode:
+	match str(opts.get("diffuse", "wrap")):
+		"burley":
+			return BaseMaterial3D.DIFFUSE_BURLEY
+		"lambert":
+			return BaseMaterial3D.DIFFUSE_LAMBERT
+	return BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 
 
 ## Saturation de la texture d'albédo de `mat` multipliée par `saturation` (audit AAA constat 5 : les textures Tripo

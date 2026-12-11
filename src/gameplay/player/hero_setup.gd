@@ -14,6 +14,8 @@ const CapeVivante := preload("res://src/gameplay/player/cape_vivante.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const HeroAccent := preload("res://src/vfx/hero_accent.gd")
+const HeroGlowLight := preload("res://src/vfx/hero_glow_light.gd")
+const HeroKeyLight := preload("res://src/vfx/hero_key_light.gd")
 const HeroEntrance := preload("res://src/gameplay/player/hero_entrance.gd")
 const HeroLeanScript := preload("res://src/gameplay/player/hero_lean.gd")
 const HeroMoves := preload("res://src/gameplay/player/hero_moves.gd")
@@ -94,6 +96,10 @@ func ready() -> void:
 	var shown := _h.get_node_or_null("Body/Model") as Node3D
 	if shown != null:
 		HeroAccent.install(_h, shown, _h.hero.get("look", {}) as Dictionary)
+		# Lueur de repos de la lame ou des gemmes, sur le héros et un peu au sol (hero_glow_light.gd, 2026-12-10)
+		HeroGlowLight.install(shown, _h.hero.get("look", {}) as Dictionary)
+		# Lumière principale à ombre fine dans l'axe du soleil : ombres du héros sur lui-même (hero_key_light.gd)
+		HeroKeyLight.install(_h, shown, _h.hero.get("look", {}) as Dictionary)
 	_h._entrance = HeroEntrance.new()
 	_h._entrance.name = "HeroEntrance"
 	_h.add_child(_h._entrance)

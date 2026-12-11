@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Éclairer et ombrer les héros comme dans l'arène ») : **les héros ont du relief et des
+  ombres sur eux-mêmes ; la lame du Fantassin et les gemmes de Brèche éclairent un peu**. Mesuré avant (caméra de jeu,
+  `tools/qa/capture_eclairage_heros.gd`, diagnostic lumière par lumière `tools/qa/diag_lumieres_heros.gd`) : à La
+  Fonderie le soleil arrive de face, la caméra derrière le héros ne voit que son côté à l'ombre, éclairé par des
+  appoints sans ombre, en Lambert enveloppé (`toon.gd`) : héros plats. 1) `look > diffuse` « burley » (nouvelle
+  option `Toon.diffuse_mode`, défaut inchangé « wrap » pour les ennemis et le décor). 2) `hero_key_light.gd` : projecteur
+  à ombre fine, couleur du soleil de l'arène, venu du côté caméra en trois quarts (50°, plongée 40°), qui n'éclaire et
+  n'ombre QUE le héros (calque de `hero_accent`, `shadow_caster_mask`) : pas de double ombre au sol ; réglages
+  `feedback.json > hero_key_light` (énergie 3,5), Brèche `look > key_energy` 0,7 (ivoire). 3) `hero_glow_light.gd` :
+  petite OmniLight3D sans ombre, fixe, sur la lame (`Epee`, turquoise, 0,6, 2,2 m) et sur chaque rempart de Brèche
+  (gemme, violet, 0,45, 2 m), `look > glow_lights` ; la règle « l'arme ne s'allume pas aux coups » (`hero_light.gd`)
+  reste tenue. data_version 200. Tests `tests/unit/player/heros_eclairage_test.gd` (11). Planche
+  `production/qa/evidence/eclairage-heros-2026-12-10/planche-avant-apres.jpg`. Reste : jugement en jeu par Juan
+  (GPU) ; gain faible sur le Fantassin (textures sombres et cape lumineuse) ; ivoire de Brèche plus clair ; Radôme et Cour
+  non capturés.
 - 2026-12-10 (Claude, fil « Revoir les animations et sons du Tireur ») : **le Tireur bouge et sonne comme une petite
   machine de métal, le Pétard comme une bombe en fer-blanc**. Animations du Tireur Tripo refaites
   (`tools/blender/rig_ennemis_tripo.py > tireur_clips_meca`, interpolation LINEAR, vanne en cliquet CONSTANT via le

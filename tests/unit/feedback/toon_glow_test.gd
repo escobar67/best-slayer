@@ -9,7 +9,9 @@ const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const GLOW := 1.7
 const REST_ENERGY := 1.4
 const LOOK_KEYS := ["outline", "rim", "rim_tint", "brightness", "glow", "saturation", "roughness_scale", "metallic_scale",
-	"accent_energy"]
+	"accent_energy", "key_energy"]
+## Clés non numériques vérifiées par `tests/unit/player/heros_eclairage_test.gd` (diffusion, lueurs de pièces).
+const LOOK_OTHER := ["diffuse", "glow_lights"]
 ## Clés de couleur du bloc `look` (audit AAA constat 5 : liseré d'accent, teinte commune) : couleurs hex.
 const LOOK_COLORS := ["accent", "tint"]
 ## Clés qui peuvent valoir 0 (liseré à la couleur de la lumière).
@@ -76,7 +78,7 @@ func test_hero_look_blocks_only_use_known_positive_numbers() -> void:
 	for id: String in Roster.IDS:
 		var look: Dictionary = GameData.load_json("res://assets/data/heroes/%s.json" % id).get("look", {})
 		for key: String in look:
-			if key.begins_with("_"):
+			if key.begins_with("_") or LOOK_OTHER.has(key):
 				continue
 			if LOOK_COLORS.has(key):
 				assert_bool(Color.html_is_valid(str(look[key]))).override_failure_message("%s : %s" % [id, key]).is_true()
