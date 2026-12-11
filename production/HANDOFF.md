@@ -15,13 +15,13 @@
   feu ; GLB Tripo « lava monster » envoyé par Juan David). Modèle : `tools/blender/rig_ennemis_tripo.py fissureur
   --src <brut>` (brut : /mnt/project-files/ennemis-squelettes/bruts/) → `assets/models/enemies/enm_fissureur_tripo_rig.glb`
   (1,2 m de haut, 2 m de long, 6 000 triangles, 14 os, poids souples lissés, 6 clips idle/move/attack_windup/attack/
-  hit/death, textures 2K WEBP). Jeu : `src/gameplay/enemies/fissureur.gd/.tscn` (garde 4,5-8 m, se cabre 0,9 s avec
-  ligne orange au sol figée à 60 %, puis fissure de lave 9 × 1,5 m vers le héros, éruption une fois par héros, brûlure
-  douce 1,4 s ; visuels `BossZones.mark_corridor` + `CouleeFx` + croûte en volume), `enemies.json > types/materials >
+  hit/death, textures 2K WEBP). Jeu : `src/gameplay/enemies/fissureur.gd/.tscn` (rôle validé par Juan David : garde 4,5-8 m,
+  S'ENFONCE dans le sol 0,8 s, file sous terre caché et intouchable vers le héros, ouvre 3 fissures 4 × 1,6 m annoncées
+  0,75 s là où il va frapper, éruption une fois par zone, brûlure douce 1,4 s, puis ressort vulnérable ; visuels `BossZones.mark_corridor` + `CouleeFx` + croûte en volume), `enemies.json > types/materials >
   fissureur` (veines de lave lumineuses par `warm_glow`), vagues dès la 5 (poids 1, 20 % max), réseau (fin de
   `EventBatch.SCENES`), `feedback.json` (télégraphe orange, poids, 3 matières basalte/cendre/obsidienne, secousse),
   sons PROVISOIRES dérivés de la banque (`assets/audio/sfx/*fissureur*`). Tests `tests/unit/enemies/fissureur_test.gd`,
-  `tests/integration/enemies/fissureur_fissure_test.gd`. Capture `tools/qa/capture_fissureur.gd`. data_version 212.
+  `tests/integration/enemies/fissureur_fissure_test.gd`. Capture `tools/qa/capture_fissureur.gd`. data_version 213.
   Branche partie de la PR 362 (variété des ennemis). Reste : avis de Juan David sur animations, sons et lisibilité.
 - 2026-12-11 (Claude, fil « Rendre les ennemis moins monotones », audit AAA constat 10) : **chaque ennemi a son
   aspect, sa réaction aux coups, sa manière de frapper et sa façon de mourir** (présentation seule, hachage de

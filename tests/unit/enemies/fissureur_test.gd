@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## Couvre : Fissureur (2026-12-11) — géométrie pure de la fissure (front qui court, couloir), données de
+## Couvre : Fissureur (2026-12-11) — géométrie pure des zones (centre devant lui, front qui court, couloir), données de
 ## `enemies.json > types > fissureur` (télégraphe ≥ minimum, feu, zone longue et étroite), couleur orange du feu.
 
 const Fissureur := preload("res://src/gameplay/enemies/fissureur.gd")
@@ -28,12 +28,21 @@ func test_point_is_in_fissure_only_once_the_front_passed_it() -> void:
 func test_data_keeps_a_readable_fire_zone() -> void:
 	var all := _data()
 	var d: Dictionary = all["types"]["fissureur"]
-	assert_float(float(d["windup"]) * (1.0 - float(all["prep_jitter"]))).is_greater_equal(float(all["min_telegraph"]))
+	assert_float(float(d["burrow"]) * (1.0 - float(all["prep_jitter"]))).is_greater_equal(float(all["min_telegraph"]))
+	# Chaque zone s'annonce au moins min_telegraph s avant de s'ouvrir, et elles ne s'empilent pas d'un coup
+	assert_float(float(d["zone_telegraph"])).is_greater_equal(float(all["min_telegraph"]))
+	assert_float(float(d["zone_interval"])).is_greater(float(d["fissure_rush"]))
 	assert_str(str(d["damage_type"])).is_equal("feu")
-	assert_float(float(d["fissure_length"])).is_greater(float(d["fissure_width"]) * 4.0)
+	assert_float(float(d["zone_length"])).is_greater(float(d["zone_width"]) * 2.0)
 	assert_float(float(d["burn_dps"])).is_less(float(d["damage"]))
 	# Il garde ses distances : sa portée d'attaque dépasse sa distance préférée
 	assert_float(float(d["trigger_range"])).is_greater(float(d["max_distance"]))
+
+
+func test_zone_opens_ahead_of_him_and_front_starts_at_its_back_end() -> void:
+	var c := Fissureur.zone_center(Vector3(2, 1, 0), Vector3(0, 0, -2), 1.5)
+	assert_vector(c).is_equal_approx(Vector3(2, 0, -1.5), Vector3.ONE * 0.001)
+	assert_vector(Fissureur.zone_origin(c, Vector3(0, 0, -1), 4.0)).is_equal_approx(Vector3(2, 0, 0.5), Vector3.ONE * 0.001)
 
 
 func test_telegraph_is_fire_orange() -> void:

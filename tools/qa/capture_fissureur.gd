@@ -1,8 +1,8 @@
 extends SceneTree
 ## Fissureur (2026-12-11) vu depuis la caméra de jeu à la Fonderie, au milieu des autres ennemis :
 ##   1. silhouettes : Faucheur, Tireur, Tank, Pétard et trois Fissureurs (basalte, cendre, obsidienne) côte à côte ;
-##   2. préparation : il se cabre, la ligne orange au sol montre la fissure qui va s'ouvrir vers le héros ;
-##   3. éruption : le front de lave court ; 4. brûlure : la fissure bouillonne puis refroidit.
+##   2. plongée : il s'enfonce dans le sol ; 3. zone annoncée : sous terre, couloir orange là où il va frapper ;
+##   4. éruption : la fissure s'ouvre, la suivante s'annonce ; 5. sortie : il jaillit du sol, les fissures brûlent.
 ## L'IA est figée (les phases sont posées à la main) : rien ne bouge hors de la mise en scène. ~10 min en OpenGL logiciel.
 ##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 --resolution 1600x900 \
 ##     --audio-driver Dummy -s res://tools/qa/capture_fissureur.gd -- <suffixe>
@@ -57,6 +57,10 @@ func _spawn(arena: Node, path: String, at: Vector3, face_to: Vector3) -> Node3D:
 
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	# Couleurs de base de l'art bible : la VM garde parfois un mode daltonien (tritanopie : feu rose). Rien n'est enregistré.
+	var prefs := root.get_node_or_null("Settings")
+	if prefs != null:
+		(prefs.get("gameplay") as Dictionary)["colorblind_mode"] = "none"
 	var settings := root.get_node("MatchSettings")
 	settings.set("hero", "fantassin")
 	settings.set("mutators", "off")
@@ -98,18 +102,21 @@ func _run() -> void:
 	print("VARIANTES ", seen.keys())
 	await create_timer(1.0).timeout
 	await _shot("1-silhouettes")
-	# Préparation du plus proche : il se cabre, la ligne se remplit vers le héros
+	# Plongée du plus proche, rapproché du héros pour que ses zones tombent sur lui
 	var f := fiss[0]
+	f.global_position = h + fwd * 3.2 + side * 0.4
 	f.call("set_phase", P.MOVE)
-	f.set("windup_time", 1.2)
+	f.set("burrow_time", 1.0)
 	f.call("set_phase", P.WINDUP)
-	f.call("set_glow", 3.0)   # posé par l'IA pendant la préparation (figée ici)
-	await create_timer(0.8).timeout
-	await _shot("2-preparation")
+	f.call("set_glow", 3.0)   # posé par l'IA pendant la plongée (figée ici)
+	await create_timer(0.3).timeout
+	await _shot("2-plongee")
 	f.call("set_phase", P.ACTIVE)
-	await create_timer(0.22).timeout
-	await _shot("3-eruption")
+	await create_timer(0.5).timeout
+	await _shot("3-zone-annoncee")
+	await create_timer(0.4).timeout
+	await _shot("4-eruption")
 	f.call("set_phase", P.RECOVER)
-	await create_timer(0.6).timeout
-	await _shot("4-brulure")
+	await create_timer(0.3).timeout
+	await _shot("5-sortie")
 	quit()

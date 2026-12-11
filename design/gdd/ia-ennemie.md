@@ -80,7 +80,7 @@ dos, envoie un Pétard exploser chez ses copains. Quand il encaisse, il sait ce 
 | **Tireur** (existe) | Tireur | Reste entre 7 et 12 m, tourne autour du héros | S'illumine en vert 0,6 s → orbe lent (11 m/s, 4 s), 10 faille → 0,4 s ; tir toutes les 2,4 s (±20 %) | Se décaler ; traverser au dash ; **renvoyer** l'orbe d'un coup (×1,8 vitesse, ×2 dégâts sur les ennemis) |
 | **Tank** (nouveau) | Tank à bouclier | Avance lentement face au héros ; bouclier frontal (120°) qui réduit de 80 % les dégâts venant de face | Lève le bouclier 0,8 s → coup de bouclier en cône 90°, 2,2 m, 20 phys., gros recul → **1,0 s dos exposé** | Le contourner ; frapper pendant la récupération ; la **lame boomerang au retour** le touche dans le dos |
 | **Pétard** (nouveau) | Kamikaze | Fonce (6 m/s) ; à 2,5 m, s'arrête et allume sa mèche | Clignote de plus en plus vite 1,0 s → explosion 3 m, 30 feu, touche **héros et ennemis** → meurt | Le tuer avant la mèche (12 PV) ; s'éloigner au dash ; le **repousser** au finisher dans un groupe d'ennemis |
-| **Fissureur** (2026-12-11) | Contrôleur de zone (feu) | Bête de roche basse et large ; lent (2,4 m/s), reste entre 4,5 et 8 m, tourne autour du héros | Se cabre, poings levés, ligne orange au sol 0,9 s (figée après 60 %) → écrase le sol : fissure de lave de 9 × 1,5 m vers le héros, ouverte en 0,3 s, 18 feu une fois par héros → brûle 1,4 s (6 feu/s, doux), reste accroupi 1,4 s | Se décaler sur le côté après le figement ; traverser au dash ; le frapper pendant qu'il est accroupi (55 PV, 20 armure) |
+| **Fissureur** (2026-12-11, rôle validé par Juan David) | Contrôleur de zone (feu), fouisseur | Bête de roche basse et large ; lent (2,4 m/s), reste entre 4,5 et 8 m, tourne autour du héros | S'enfonce dans le sol 0,8 s → sous terre, caché et intouchable, file vers le héros (5,5 m/s) ; toutes les 0,85 s, fissure annoncée 0,75 s (couloir orange 4 × 1,6 m) là où il va frapper, devant lui → la fissure s'ouvre (0,2 s), 16 feu une fois par zone, brûle 1,4 s (6 feu/s, doux) ; 3 zones (Élite : 4) → ressort et reste vulnérable 1,3 s | Sortir de la zone annoncée ou la traverser au dash ; le frapper à sa sortie (55 PV, 20 armure) |
 
 Précisions : un Pétard tué **pendant** sa mèche explose immédiatement à sa position ; tué avant, il n'explose pas. Le
 bouclier du Tank ne bloque pas le dos ni les dégâts de zone (explosions, sol en feu).
@@ -162,7 +162,7 @@ ou l'a repoussé dans les 2 dernières secondes (pour les effets d'objets et les
 | Tireur | 20 | 3,5 | 10 faille | 0 | foudre −25 % | 0 | 1 |
 | Tank | 70 | 2,8 | 20 phys. | 40 | physique +25 % | 0,5 | 3 |
 | Pétard | 12 | 6,0 | 30 feu | 0 | feu +50 % | 0 | 1 |
-| Fissureur | 55 | 2,4 | 18 feu (+ 6/s brûlure) | 20 | feu +50 %, givre −25 % | 0,4 | 4 |
+| Fissureur | 55 | 2,4 | 16 feu par zone (+ 6/s brûlure) | 20 | feu +50 %, givre −25 % | 0,4 | 4 |
 
 ## Edge Cases
 
