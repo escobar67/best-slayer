@@ -1,55 +1,47 @@
 extends VBoxContainer
-## Bloc « Récapitulatif » de l'écran de fin (idée retenue le 2026-12-02) : d'où viennent les dégâts du joueur (une barre
-## par pièce du kit ou effet d'objet, part en %) et ses objets décisifs (nom dans la couleur de rareté ET libellé de
-## rareté, puis la raison mesurée). Affichage seul : il lit le résultat de `EndRecapModel.build` et ne modifie rien.
-## Exemple : `panel.show_recap(Recap.build(by_tag, cfg, hero, picked), Color.CYAN, rarities)`
+## Bloc « Récapitulatif » de l'écran de fin (idée retenue le 2026-12-02), refait le 2026-12-10 (maquette validée) :
+## d'abord les objets décisifs en cartes (emblème de l'objet cerclé de sa rareté, rareté écrite en toutes lettres, nom,
+## raison courte, part des dégâts en grand), puis d'où viennent les dégâts (barres, les plus petites sources regroupées).
+## Affichage seul : il lit le résultat de `EndRecapModel.build` et ne modifie rien.
+## Exemple : `panel.show_recap(Recap.build(by_tag, cfg, hero, picked), Color.CYAN, rarities)` puis `panel.animate(t, anim)`.
 
 const UiThemeScript := preload("res://src/ui/ui_theme.gd")
 const Recap := preload("res://src/ui/end_recap_model.gd")
+const Model := preload("res://src/ui/end_screen_model.gd")
+const Parts := preload("res://src/ui/end_screen_parts.gd")
+const CardArt := preload("res://src/ui/levelup_card_art.gd")
 
 ## Largeurs (px, base 1920×1080) — `hud.json > end_recap` : barre, nom de la source, pourcentage, raison d'un objet.
-var bar_width := 220
-var name_width := 300
-var percent_width := 70
-var reason_width := 620
+var bar_width := 280
+var name_width := 230
+var percent_width := 64
+var reason_width := 380
+## Sources gardées telles quelles avant le regroupement « N autres sources » (`hud.json > end_screen_anim > source_keep`).
+var source_keep := 3
 var sources_box: VBoxContainer
 var items_box: VBoxContainer
+
+var _bars: Array = []   # [[ProgressBar, part]]
 
 
 func _init() -> void:
 	name = "EndRecapPanel"
-	add_theme_constant_override("separation", 8)
+	add_theme_constant_override("separation", 12)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_header(tr("recap.sources_title"))
-	sources_box = VBoxContainer.new()
-	sources_box.add_theme_constant_override("separation", 6)
-	add_child(sources_box)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 8)
-	add_child(gap)
-	_header(tr("recap.items_title"))
+	Parts.section(self, tr("recap.items_title"))
 	items_box = VBoxContainer.new()
-	items_box.add_theme_constant_override("separation", 10)
+	items_box.add_theme_constant_override("separation", 12)
+	items_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(items_box)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 14)
+	add_child(gap)
+	Parts.section(self, tr("recap.sources_title"))
+	sources_box = VBoxContainer.new()
+	sources_box.add_theme_constant_override("separation", 4)
+	sources_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(sources_box)
 	visible = false
-
-
-func _header(text: String) -> void:
-	var l := _label(self, 26, UiThemeScript.TEXT)
-	l.theme_type_variation = &"HeaderLabel"
-	l.add_theme_font_size_override("font_size", 28)
-	l.text = text
-
-
-func _label(parent: Control, size: int, color: Color) -> Label:
-	var l := Label.new()
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 4)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(l)
-	return l
 
 
 ## Affiche `recap` = {visible, sources, items} ; `accent` colore les pièces du kit, `rarities` = {id: {label, color}}
@@ -59,36 +51,39 @@ func show_recap(recap: Dictionary, accent: Color, rarities: Dictionary) -> void:
 		for c in box.get_children():
 			box.remove_child(c)
 			c.queue_free()
+	_bars.clear()
 	visible = bool(recap.get("visible", false))
 	if not visible:
 		return
-	for row: Dictionary in recap.get("sources", []):
+	for row: Dictionary in Model.compact_sources(recap.get("sources", []), source_keep):
 		var color := accent
 		if str(row.get("kind", "")) == "item":
 			color = _rarity_color(rarities, str(row.get("rarity", "")))
 		elif str(row.get("kind", "")) == "other":
 			color = UiThemeScript.TEXT_DIM
-		_source_row(str(row["label"]), float(row["share"]), color)
+		_source_row(str(row["label"]), float(row["share"]), color, str(row.get("kind", "")) == "other")
 	var items: Array = recap.get("items", [])
 	if items.is_empty():
-		var none := _label(items_box, 20, UiThemeScript.TEXT_DIM)
+		var none := Parts.label(items_box, 20, UiThemeScript.TEXT_DIM)
 		none.text = tr("recap.no_items")
 	for it: Dictionary in items:
-		_item_row(it, rarities)
+		_item_card(it, rarities)
+	animate(INF, {})
 
 
-func _source_row(label: String, share: float, color: Color) -> void:
+func _source_row(label: String, share: float, color: Color, dim: bool) -> void:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 14)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sources_box.add_child(row)
-	var name_label := _label(row, 21, UiThemeScript.TEXT)
+	var name_label := Parts.label(row, 19, UiThemeScript.TEXT_DIM if dim else UiThemeScript.TEXT)
 	name_label.text = label
 	name_label.custom_minimum_size = Vector2(name_width, 0)
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(bar_width, 14)
+	bar.custom_minimum_size = Vector2(bar_width, 10)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.max_value = 1.0
 	bar.step = 0.001
@@ -98,32 +93,110 @@ func _source_row(label: String, share: float, color: Color) -> void:
 	bar.add_theme_stylebox_override("fill", UiThemeScript.bar_fill(color))
 	bar.add_theme_stylebox_override("background", UiThemeScript.bar_background())
 	row.add_child(bar)
-	var pct := _label(row, 21, UiThemeScript.TEXT)
+	_bars.append([bar, clampf(share, 0.0, 1.0)])
+	var pct := Parts.label(row, 19, Color.WHITE)
 	pct.text = Recap.percent_text(share)
 	pct.custom_minimum_size = Vector2(percent_width, 0)
 	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
-func _item_row(it: Dictionary, rarities: Dictionary) -> void:
+## Carte d'un objet décisif. Enfants : [0] emblème, [1] textes (rareté, nom, raison), [2] part des dégâts.
+func _item_card(it: Dictionary, rarities: Dictionary) -> void:
 	var rarity := str(it.get("rarity", ""))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 0)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	items_box.add_child(box)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 10)
-	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(head)
-	var name_label := _label(head, 23, _rarity_color(rarities, rarity))
-	name_label.text = str(it.get("name", ""))
-	# Rareté lisible sans la couleur (règle de l'équipe Interface) : son libellé à côté du nom
-	var tier := _label(head, 19, UiThemeScript.TEXT_DIM)
+	var color := _rarity_color(rarities, rarity)
+	var card := PanelContainer.new()
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := Parts.tile_box(color, 14)
+	sb.border_width_left = 4
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	sb.shadow_color = Color(color, 0.18)
+	sb.shadow_size = 6
+	card.add_theme_stylebox_override("panel", sb)
+	items_box.add_child(card)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(row)
+	row.add_child(_emblem(it, color))
+	var texts := VBoxContainer.new()
+	texts.add_theme_constant_override("separation", 0)
+	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(texts)
+	# Rareté lisible sans la couleur (règle de l'équipe Interface) : son libellé au-dessus du nom
+	var tier := Parts.label(texts, 15, Color8(174, 184, 194), Parts.spaced_font(4, UiThemeScript.body_font()))
 	tier.text = str((rarities.get(rarity, {}) as Dictionary).get("label", rarity)).to_upper()
-	tier.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var reason := _label(box, 20, UiThemeScript.TEXT_DIM)
-	reason.text = str(it.get("reason", ""))
-	reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	reason.custom_minimum_size = Vector2(reason_width, 0)
+	var name_label := Parts.label(texts, 25, color, UiThemeScript.title_font())
+	name_label.text = str(it.get("name", ""))
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.custom_minimum_size = Vector2(reason_width - 60, 0)
+	var reason := Parts.label(texts, 18, Color8(174, 184, 194))
+	reason.text = str(it.get("short", it.get("reason", "")))
+	reason.clip_text = true
+	reason.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	reason.custom_minimum_size = Vector2(reason_width - 60, 0)
+	reason.tooltip_text = str(it.get("reason", ""))
+	var share := float(it.get("share", -1.0))
+	var right := VBoxContainer.new()
+	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	right.add_theme_constant_override("separation", -4)
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(right)
+	if share >= 0.0:
+		var pct := Parts.label(right, 34, Color.WHITE, UiThemeScript.number_font())
+		pct.text = Recap.percent_text(share)
+		pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var cap := Parts.label(right, 14, UiThemeScript.TEXT_DIM)
+		cap.text = tr("end.item_share")
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+
+## Emblème de l'objet (même art que la carte d'amélioration), cerclé de sa rareté.
+func _emblem(it: Dictionary, color: Color) -> Control:
+	var frame := PanelContainer.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.06, 0.08)
+	sb.border_color = color
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	sb.shadow_color = Color(color, 0.4)
+	sb.shadow_size = 8
+	frame.add_theme_stylebox_override("panel", sb)
+	var tex := TextureRect.new()
+	tex.custom_minimum_size = Vector2(72, 72)
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var art := CardArt.data()
+	var path := CardArt.emblem_path(CardArt.art_key(it, art), art)
+	if ResourceLoader.exists(path):
+		tex.texture = load(path)
+	frame.add_child(tex)
+	return frame
+
+
+## Pose l'entrée animée au temps `t` : cartes d'objets en cascade (glissent depuis la droite), puis barres qui poussent.
+## `t` = INF : état final.
+func animate(t: float, anim: Dictionary) -> void:
+	var at := float(anim.get("items_at", 0.9))
+	var gap := float(anim.get("items_gap", 0.14))
+	var dur := float(anim.get("items_s", 0.4))
+	var slide := float(anim.get("slide_px", 60.0))
+	var i := 0
+	for card: Node in items_box.get_children():
+		var k := Model.step(t, at + gap * i, dur)
+		(card as CanvasItem).modulate.a = k
+		(card as Control).position.x = slide * (1.0 - k) if k < 1.0 else 0.0
+		i += 1
+	var bars_at := float(anim.get("bars_at", 1.3))
+	var bars_s := float(anim.get("bars_s", 0.8))
+	for pair: Array in _bars:
+		(pair[0] as ProgressBar).value = float(pair[1]) * Model.step(t, bars_at, bars_s)
 
 
 static func _rarity_color(rarities: Dictionary, rarity: String) -> Color:

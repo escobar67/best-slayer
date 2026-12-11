@@ -61,6 +61,12 @@ Montés par `tools/audio/build_select_sfx.py` à partir de prises réelles CC0 (
 |---|---|---|---|
 | `sfx/spawn_group_1..2.wav` | BOOM Library, « Cinematic Series » gratuite (libre de droits pour les jeux, banque locale de Juan David) : `DSGNMisc_ZAP-Warp` et `WHSH_CINEMATIC ORGANIC FAST-Blurb` (Cinematic Motion - Designed), découpés, transposés, filtrés, réverbération de cour (`tools/audio/build_spawn_sfx.py`) | `spawn_group` | apparition d'un groupe d'ennemis et des renforts de boss, spatialisée (`wave_manager.gd > _announce_group_sound`) |
 
+### Victoire
+
+| Fichier | Source | Événement | Usage |
+|---|---|---|---|
+| `sfx/victory_1.wav` | Flame Sound « Free Cinematic SFX » (Inferno Free, `Boom - Big Reveal`) et BOOM Library « Nordic War Horns » gratuit (`WAR HORN-Freyrs Fanfare`, 4e prise), banque locale de Juan David ; impact puis cor, fondu de 1,6 s (`tools/audio/build_victory_sfx.py`) | `victory` | temps fort de la victoire, quand le boss final tombe (`hud.gd > _on_victory`) |
+
 ### Portail de Faille
 
 - Ouverture, fond sonore et fermeture par Qvantor, [Magic SFX: Spells, Sparkles, Teleports & Portals](https://qvantor.itch.io/magic-sfx-spells-sparkles-teleports-portals), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Le fond sonore a été ajusté pour le raccord en boucle.
