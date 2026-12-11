@@ -42,11 +42,19 @@ uniform float helix_pitch = 0.22;
 uniform float helix_speed = 3.5;
 // Anneaux de pression qui courent le long du faisceau : force, espacement (m), vitesse (m/s).
 uniform float rings = 0.0;
+// Énergie érodée (v6, d'après le laser de minage de Conor McLean / tutoriel 1MAFX que Juan David a montré) : un bruit
+// étiré qui file le long du faisceau est découpé au seuil `erosion` : des volutes d'énergie qui naissent, s'étirent
+// et se déchirent, au lieu de motifs réguliers. 0 = coupé ; `wisp_stretch` = longueur des volutes (m).
+uniform float erosion = 0.0;
+uniform float wisp_stretch = 6.0;
+uniform float wisp_speed = 26.0;
 uniform float ring_spacing = 6.0;
 uniform float ring_speed = 40.0;
 // Le faisceau qui file vers la caméra (placée derrière le héros visé) s'efface près d'elle.
 uniform float cam_fade_near = 2.5;
 uniform float cam_fade_far = 9.0;
+// Part gardée quand la caméra est dans le tube (0 = couche invisible de l'intérieur).
+uniform float inside_floor = 0.15;
 
 const float TAU_K = 6.28318530718;
 
@@ -109,7 +117,16 @@ void fragment() {
 	float r = pow(0.5 + 0.5 * cos((along_m - TIME * ring_speed) / ring_spacing * TAU_K), 24.0);
 	float ring_k = 1.0 + rings * r * 2.0;
 	// Bouts arrondis : naissance nette mais douce à la bouche, extinction sur 1 m à l'impact
+	// Volutes : deux octaves de bruit, étirées le long du faisceau, déformées par un bruit lent, puis érodées
+	float wq = along_m / wisp_stretch - TIME * wisp_speed / wisp_stretch;
+	float wn = noise(vec2(UV.x * 7.0 + noise(vec2(wq * 0.5, UV.x * 3.0)) * 1.5, wq)) * 0.65
+			+ noise(vec2(UV.x * 17.0, wq * 2.3 + 5.0)) * 0.35;
+	float wisp_k = mix(1.0, smoothstep(erosion, erosion + 0.18, wn) * 1.8, step(0.001, erosion));
 	float caps = smoothstep(0.0, 0.25, along_m) * smoothstep(0.0, 1.0, len_m - along_m);
 	float fade = smoothstep(cam_fade_near, cam_fade_far, length(cam - w_pos));
-	ALBEDO = color.rgb * body * streak_k * helix_k * ring_k * caps * fade * energy * intensity;
+	// Caméra dans le tube (héros pris dans le tir) : les parois rempliraient l'écran d'un aplat aux bords nets
+	vec3 axis_dir = normalize(p1 - p0);
+	float cam_axis = length(cross(cam - p0, axis_dir));
+	fade *= mix(inside_floor, 1.0, smoothstep(radius * 0.9, radius * 2.2, cam_axis));
+	ALBEDO = color.rgb * body * streak_k * helix_k * ring_k * wisp_k * caps * fade * energy * intensity;
 }

@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v6, Juan David : « pas fan de l'effet du ressort », référence
+  ArtStation « Mining Laser VFX » de Conor McLean, méthode 1MAFX ; seul le texte de la page est lisible ici, la vidéo et
+  les images sont bloquées par le réseau) : couche « Helices » retirée, remplacée par **des volutes d'énergie érodées**
+  (`erosion`, `wisp_*` dans `laser_tube.gdshader`) qui naissent, s'étirent et se déchirent en filant. Quand la
+  caméra est dans le tube (héros pris dans le tir), les couches s'effacent (`inside_floor`) : plus d'aplat vert à bords
+  nets. data_version 212. Captures `production/qa/evidence/laser-crapaud/v6/`.
 - 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v5, Juan David : « est-ce que tu trouves que le laser est
   bien ? » puis « oui » à la liste) : hélices **irrégulières** (brins qui ondulent et s'allument par paquets, tube qui
   respire), **brume de chaleur** autour du rayon (`assets/shaders/laser_heat.gdshader`, relit l'écran), **flux de

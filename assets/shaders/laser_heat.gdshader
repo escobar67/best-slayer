@@ -16,6 +16,8 @@ uniform float distortion = 0.01;
 uniform float flow_speed = 18.0;
 uniform float cam_fade_near = 2.5;
 uniform float cam_fade_far = 9.0;
+// Part gardée quand la caméra est dans le tube (0 = couche invisible de l'intérieur).
+uniform float inside_floor = 0.15;
 
 const float TAU_K = 6.28318530718;
 
@@ -56,6 +58,10 @@ void fragment() {
 	vec2 n = vec2(noise(q), noise(q * 1.7 + 13.1)) - 0.5;
 	float caps = smoothstep(0.0, 1.0, along_m) * smoothstep(0.0, 1.0, len_m - along_m);
 	float fade = smoothstep(cam_fade_near, cam_fade_far, length(cam - w_pos));
+	// Caméra dans le tube (héros pris dans le tir) : les parois rempliraient l'écran d'un aplat aux bords nets
+	vec3 axis_dir = normalize(p1 - p0);
+	float cam_axis = length(cross(cam - p0, axis_dir));
+	fade *= mix(inside_floor, 1.0, smoothstep(radius * 0.9, radius * 2.2, cam_axis));
 	float k = facing * facing * facing * caps * fade * intensity;
 	ALBEDO = texture(screen_tex, SCREEN_UV + n * 2.0 * distortion * k).rgb;
 	ALPHA = clamp(k * 3.0, 0.0, 1.0);

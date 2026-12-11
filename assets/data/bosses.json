@@ -644,7 +644,7 @@
 					"impact_flare": 4.5,
 					"light": 5.0,
 					"light_range": 8.0,
-					"spiral": "#5CFF2A",
+					"spiral": "#3CFF12",
 					"heat_radius": 1.1,
 					"heat_distortion": 0.006,
 					"ground_lights": 5,
@@ -659,8 +659,9 @@
 					"flux_length": 1.8,
 					"layers": [
 						{"id": "Faisceau", "radius": 0.15, "tint": "core", "energy": 2.0, "edge_power": 0.7, "streaks": 0.5, "wobble": 0.1},
-						{"id": "Gaine", "radius": 0.7, "tint": "color", "energy": 0.5, "edge_power": 1.1, "streaks": 1.0, "rings": 0.5, "wobble": 0.12},
-						{"id": "Helices", "radius": 0.85, "tint": "spiral", "energy": 0.75, "edge_power": 0.6, "helix": 1.0, "helix_strands": 3.0, "helix_pitch": 0.24, "helix_warp": 1.4, "helix_flicker": 1.0, "wobble": 0.2}
+						{"id": "Gaine", "radius": 0.7, "tint": "color", "energy": 0.35, "edge_power": 1.1, "streaks": 1.0, "rings": 0.5, "wobble": 0.12},
+						{"id": "Energie", "radius": 0.9, "tint": "spiral", "energy": 0.55, "edge_power": 0.7, "erosion": 0.5, "wobble": 0.15},
+						{"id": "Volutes", "radius": 1.0, "tint": "color", "energy": 0.3, "edge_power": 1.2, "erosion": 0.68, "wisp_stretch": 9.0, "wisp_speed": 18.0, "wobble": 0.25}
 					]
 				}
 			},

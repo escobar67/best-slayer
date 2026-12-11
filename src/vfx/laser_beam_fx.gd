@@ -5,7 +5,7 @@ extends RefCounted
 ##  - charge : un trait de visée file de la bouche à travers l'arène ; la gueule chauffe (éclat qui grossit et
 ##    vacille, lueur verte qui monte sur le boss), aspire des grains d'énergie et crépite d'étincelles ;
 ##  - tir : un gros faisceau en volume (couches de tubes `laser_tube.gdshader`, 4e retour du 2026-12-11 : cœur fin,
-##    gaine verte striée, hélices qui s'enroulent, halo doux ; plus de ruban plat ni de blanc qui noie la tête) part
+##    gaine verte striée, volutes d'énergie érodées (v6 : plus de ressort), halo doux ; plus de ruban plat ni de blanc qui noie la tête) part
 ##    d'un coup, s'élargit puis se stabilise ; éclat à la bouche, explosion à l'impact (éclat, gerbes, fumée, onde au
 ##    sol, brûlure qui reste), lumières à la bouche et à l'impact ;
 ##  - extinction : le faisceau s'amincit et s'éteint.
@@ -23,15 +23,16 @@ const RETICLE_SHADER := preload("res://assets/shaders/laser_reticle.gdshader")
 const TUBE_SHADER := preload("res://assets/shaders/laser_tube.gdshader")
 const HEAT_SHADER := preload("res://assets/shaders/laser_heat.gdshader")
 const POOL_SHADER := preload("res://assets/shaders/fx_light_pool.gdshader")
-## Tours du tube autour de l'axe (24 côtés : les hélices restent rondes près de la caméra).
+## Tours du tube autour de l'axe (24 côtés : les volutes restent rondes près de la caméra).
 const TUBE_SIDES := 24
-## Couches du faisceau si `beam > layers` manque : cœur fin, gaine striée, hélices (rayon × `radius` ; le halo vient du bloom).
+## Couches du faisceau si `beam > layers` manque : cœur fin, gaine striée, volutes d'énergie érodées (rayon × `radius` ; le halo vient du bloom).
 const DEFAULT_LAYERS := [
 	{"id": "Faisceau", "radius": 0.15, "tint": "core", "energy": 2.0, "edge_power": 0.7, "streaks": 0.5, "wobble": 0.1},
-	{"id": "Gaine", "radius": 0.7, "tint": "color", "energy": 0.5, "edge_power": 1.1, "streaks": 1.0, "rings": 0.5,
+	{"id": "Gaine", "radius": 0.7, "tint": "color", "energy": 0.35, "edge_power": 1.1, "streaks": 1.0, "rings": 0.5,
 			"wobble": 0.12},
-	{"id": "Helices", "radius": 0.85, "tint": "spiral", "energy": 0.75, "edge_power": 0.6, "helix": 1.0,
-			"helix_strands": 3.0, "helix_pitch": 0.24, "helix_warp": 1.4, "helix_flicker": 1.0, "wobble": 0.2},
+	{"id": "Energie", "radius": 0.9, "tint": "spiral", "energy": 0.55, "edge_power": 0.7, "erosion": 0.5, "wobble": 0.15},
+	{"id": "Volutes", "radius": 1.0, "tint": "color", "energy": 0.3, "edge_power": 1.2, "erosion": 0.68,
+			"wisp_stretch": 9.0, "wisp_speed": 18.0, "wobble": 0.25},
 ]
 ## Segments du ruban le long du faisceau (le pincement à la bouche et les ondes restent lisses).
 const SEGMENTS := 48
@@ -423,7 +424,7 @@ static func _tube(layer: Dictionary, radius: float, tint: Color, shader: Shader 
 	mat.set_shader_parameter("radius", r)
 	mat.set_shader_parameter("color", tint)
 	for key: String in ["energy", "edge_power", "streaks", "helix", "helix_strands", "helix_pitch", "helix_warp",
-			"helix_flicker", "wobble", "rings"]:
+			"helix_flicker", "wobble", "rings", "erosion", "wisp_stretch", "wisp_speed"]:
 		if layer.has(key):
 			mat.set_shader_parameter(key, float(layer[key]))
 	node.material_override = mat
