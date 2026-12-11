@@ -37,6 +37,8 @@ func _run() -> void:
 		video["fx_quality"] = 2
 		video["ssao"] = true
 		video["glow"] = true
+		# couleurs de l'art bible : la machine peut garder un mode daltonien d'un autre essai (rien n'est enregistré)
+		(settings.get("gameplay") as Dictionary)["colorblind_mode"] = "none"
 	var ms := root.get_node("MatchSettings")
 	ms.set("map", _map)
 	ms.set("hero", "fantassin")

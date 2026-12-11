@@ -161,7 +161,7 @@ func _build_light() -> void:
 	_back_mat.emission_enabled = true
 	# fond de forge : blanc-jaune au ras du sol (le métal en fusion), rouge sombre sous la voûte
 	var grad := Gradient.new()
-	grad.set_color(0, col.lerp(Color("#FFE2A8"), 0.55))
+	grad.set_color(0, col.lerp(Color("#FFE2A8"), float(look.get("core_mix", 0.55))))
 	grad.set_color(1, col.darkened(0.75))
 	grad.add_point(0.35, col)
 	var gt := GradientTexture2D.new()
@@ -172,6 +172,8 @@ func _build_light() -> void:
 	gt.height = 64
 	_back_mat.emission_texture = gt
 	_back_mat.emission = Color.WHITE
+	# multiplier, pas ajouter : en mode ADD (défaut) le blanc s'ajoute au dégradé et la brèche devient blanche
+	_back_mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	_back_mat.emission_energy_multiplier = float(look.get("back_rest", 0.15))
 	_back = MeshInstance3D.new()
 	var q := QuadMesh.new()
@@ -179,6 +181,7 @@ func _build_light() -> void:
 	_back.mesh = q
 	_back.material_override = _back_mat
 	_back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_back.set_meta(&"no_merge", true)   # la fusion du décor (Fonderie) perd les UV : fond blanc au lieu du dégradé
 	add_child(_back)
 	_back.position = Vector3(0.0, 5.25, -float(look.get("back_m", 2.2)))
 	_glow = OmniLight3D.new()
@@ -187,6 +190,7 @@ func _build_light() -> void:
 	_glow.omni_range = float(look.get("glow_range_m", 14.0))
 	_glow.light_energy = float(look.get("glow_rest", 0.0))
 	_glow.shadow_enabled = false
+	_glow.light_volumetric_fog_energy = float(look.get("glow_fog", 1.0))
 	add_child(_glow)
 	_glow.position = Vector3(0.0, 3.0, 1.6)
 	# lumière qui fuit sous la porte et rase le fer de bas en haut (le relief des rivets se lit même dans le noir)
@@ -226,6 +230,7 @@ func _build_vault() -> void:
 		bm.size = spec[0]
 		b.mesh = bm
 		b.material_override = stone
+		b.set_meta(&"no_merge", true)
 		add_child(b)
 		b.position = spec[1]
 	_back.position.z = -d + 0.35

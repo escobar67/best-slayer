@@ -263,9 +263,14 @@ func _bay(h: Node3D, x: float, bay: float, kind: int, i: int) -> void:
 	l.position = Vector3(x, ny - float(alc.get("light_drop", 0.4)), float(alc.get("light_z", PIER_Z + 1.2)))
 	var door := _door_cfg()
 	if not door.is_empty() and int(door.get("side", -1)) == _cur_side and int(door.get("bay", -1)) == i:
+		# derrière la porte, la lumière froide de l'alcôve blanchissait la brèche : lueur de forge à la place
+		l.name = "PorteAlcove"
+		l.light_color = Color(str(door.get("light_color", "#FF6A1A")))
+		l.light_energy = float(door.get("light_energy", 0.6))
 		# Porte de forge dans l'arcade (alcôve vide derrière : le Contremaître s'y tient avant d'enfoncer la porte)
 		if not Engine.is_editor_hint():
-			ForgeDoor.place(h, Transform3D(Basis(Vector3.UP, PI), Vector3(x, 0.0, float(door.get("z", PIER_Z + 0.2)))), {})
+			ForgeDoor.place(h, Transform3D(Basis(Vector3.UP, PI), Vector3(x, 0.0, float(door.get("z", PIER_Z + 0.2)))), {},
+					float(door.get("vault_m", 4.0)))
 		return
 	var furnace := _forge_cfg().get("furnace", {}) as Dictionary
 	if not furnace.is_empty() and int(furnace.get("side", -1)) == _cur_side and int(furnace.get("bay", -1)) == i:

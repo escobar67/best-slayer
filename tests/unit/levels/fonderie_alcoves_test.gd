@@ -26,8 +26,9 @@ func test_every_bay_light_takes_the_alcove_settings() -> void:
 	var lights := _decor().find_children("*", "OmniLight3D", true, false) \
 		.filter(func(n: Node) -> bool: return not n.name.begins_with("Brasero") and n.name != "LueurFocale" \
 				and not n.name.begins_with("Porte"))   # lumières de la porte de forge (apparition C2) : à part
-	# Assert : 4 côtés × 6 travées, sans ombre, réglées par les données (feux de forge et haut-fourneau à part : constat 6)
-	assert_int(lights.size()).is_equal(24)
+	# Assert : 4 côtés × 6 travées, sans ombre, réglées par les données (feux de forge et haut-fourneau à part : constat 6) ;
+	# la travée de la porte de forge garde sa lumière, teintée forge (« PorteAlcove », vérifiée à part)
+	assert_int(lights.size()).is_equal(23)
 	for l: OmniLight3D in lights:
 		assert_float(l.light_energy).is_equal_approx(float(cfg["light_energy"]), 0.001)
 		assert_float(l.omni_range).is_equal_approx(float(cfg["light_range"]), 0.001)
@@ -57,3 +58,14 @@ func test_neon_tubes_glow_above_the_bloom_threshold() -> void:
 	# Assert
 	assert_int(neon.shading_mode).is_not_equal(BaseMaterial3D.SHADING_MODE_UNSHADED)
 	assert_float(neon.emission_energy_multiplier * neon.emission.get_luminance()).is_greater(2.0)
+
+
+func test_door_bay_light_glows_like_the_forge() -> void:
+	# Arrange
+	var door: Dictionary = GameData.get_domain("arena_fonderie").get("boss_door", {})
+	# Act
+	var l := _decor().find_child("PorteAlcove", true, false) as OmniLight3D
+	# Assert : derrière la porte, plus de néon froid qui blanchissait la brèche
+	assert_object(l).is_not_null()
+	assert_bool(l.light_color.is_equal_approx(Color(str(door["light_color"])))).is_true()
+	assert_float(l.light_energy).is_equal_approx(float(door["light_energy"]), 0.001)
