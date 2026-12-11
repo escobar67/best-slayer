@@ -22,6 +22,13 @@ var rank_bar: Control
 var progress_label: Label
 var next_label: Label
 
+## Version serrée (disposition « héros » de l'écran de victoire) : lignes d'objectif plus basses et sans la ligne
+## « Encore … avant le Rang », que « 1415 / 1470 PM » dit déjà ; la colonne tient alors au-dessus des boutons.
+var compact := false:
+	set(v):
+		compact = v
+		_apply_compact()
+
 var _view: Dictionary = {}
 
 
@@ -93,7 +100,7 @@ func show_report(report: Dictionary) -> void:
 	rank_label.text = str(_view["rank_text"])
 	progress_label.text = str(_view["progress_text"])
 	next_label.text = str(_view["next_text"])
-	next_label.visible = next_label.text != ""
+	next_label.visible = next_label.text != "" and not compact
 	rank_bar.set("before", float(_view["ratio_before"]))
 	rank_bar.set("after", float(_view["ratio_after"]))
 	banner_label.text = str(old["banner"])
@@ -104,7 +111,7 @@ func show_report(report: Dictionary) -> void:
 func _objective_row(text: String, pm: int) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
-	row.custom_minimum_size = Vector2(0, 44)
+	row.custom_minimum_size = Vector2(0, _row_height())
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	objectives_box.add_child(row)
 	var d := Parts.Diamond.new()
@@ -148,3 +155,16 @@ func end_time(anim: Dictionary) -> float:
 	var n := objectives_box.get_child_count()
 	return float(anim.get("objectives_at", 1.4)) + float(anim.get("objective_gap", 0.28)) * n \
 		+ float(anim.get("rank_delay", 0.1)) + float(anim.get("rank_s", 0.7)) + 0.3
+
+
+func _row_height() -> float:
+	return 34.0 if compact else 44.0
+
+
+func _apply_compact() -> void:
+	if objectives_box == null:
+		return
+	for row: Control in objectives_box.get_children():
+		if row is HBoxContainer:
+			row.custom_minimum_size = Vector2(0, _row_height())
+	next_label.visible = next_label.text != "" and not compact
