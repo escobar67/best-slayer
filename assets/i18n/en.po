@@ -4328,3 +4328,12 @@ msgstr "Its effect: %s damage"
 
 msgid "recap.item_kit_short"
 msgstr "Boosts %s"
+
+msgid "end.details"
+msgstr "Details"
+
+msgid "end.key_details"
+msgstr "TAB"
+
+msgid "end.pad_details"
+msgstr "Y"

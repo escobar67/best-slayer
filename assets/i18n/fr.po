@@ -4357,3 +4357,12 @@ msgstr "Son effet : %s dégâts"
 
 msgid "recap.item_kit_short"
 msgstr "Renforce %s"
+
+msgid "end.details"
+msgstr "Détails"
+
+msgid "end.key_details"
+msgstr "TAB"
+
+msgid "end.pad_details"
+msgstr "Y"

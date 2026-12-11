@@ -245,6 +245,7 @@
 			"land_lock_moving_s": 0.12,
 			"tail_cancel": true
 		},
+		"victory_variant": "idle_moulinet",
 		"rest": {
 			"_doc": "Repos (hero_animator.gd) : après delay_s s d'immobilité (tirage min / max, hasard cosmétique), une variante d'attente selon son poids ; blend_in_s / blend_out_s (s) ; poids 0 = coupée.",
 			"delay_s": [3.5, 7.0],

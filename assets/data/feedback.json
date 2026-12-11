@@ -421,6 +421,22 @@
 		"phase": {"shake": 0.9, "flash_alpha": 0.55, "hitstop_ms": 180},
 		"death": {"shake": 1.0, "flash_alpha": 0.7, "hitstop_ms": 260}
 	},
+	"victory_stage": {
+		"_doc": "Moment héros de la victoire (src/gameplay/camera/victory_stage.gd) : plan de caméra comme sequence_camera (t s, angles °, m ; yaw 180 = face au héros), ennemis dissous en vague, contre-jour or, braises, étalonnage chaud.",
+		"enabled": true,
+		"shot": {"blend_in_s": 1.6, "drift_deg_s": 3.0, "keys": [
+			{"t": 0.0, "yaw": 160.0, "elev": 6.0, "dist": 4.6, "fov": 40.0, "aim_up": 1.05, "aim_side": 0.0},
+			{"t": 4.0, "yaw": 172.0, "elev": 2.0, "dist": 3.5, "fov": 36.0, "ease": "out"}
+		]},
+		"dissolve": {"speed_mps": 12.0, "delay_s": 0.05, "duration_s": 0.9, "edge_color": "#FFD27A"},
+		"rim_light": {"color": "#FFC766", "energy": 4.0, "range": 3.6, "offset": [0.5, 2.0, -1.2]},
+		"fill_light": {"color": "#FFE7C2", "energy": 0.7, "range": 5.0, "offset": [-1.0, 1.7, 2.2]},
+		"light_in_s": 0.8,
+		"embers": {"count": 48, "lifetime_s": 3.5, "radius_m": 2.6, "height_m": 0.8, "rise": 0.5, "speed_min": 0.2, "speed_max": 0.7, "size_m": 0.06, "scale_min": 0.4, "scale_max": 1.0, "color": "#FFB84D"},
+		"grade": {"layer": -4, "saturation": 0.75, "vignette": 0.6, "tint": "#2A1D0A", "tint_mix": 0.22, "fade_in_s": 1.2},
+		"variant_delay_s": 0.8,
+		"min_height_m": 0.3
+	},
 	"boss_death": {
 		"_doc": "Mort d'un boss (boss_model.gd > _death_impact) : sons du fracas, du grondement et de la récompense, secousse par choc, poussière, vague de poussière (m par unité d'échelle, s), gerbe dorée après reward_delay_s s ; offer_delay_s = attente avant l'offre de récompense (wave_manager.gd).",
 		"fall_sound": "boss_corpse_fall",

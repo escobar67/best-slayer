@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **moment héros 3D à la victoire**
+  (retour de Juan David : « pas digne d'un jeu AAA »). `src/gameplay/camera/victory_stage.gd` (présentation seule) :
+  ennemis restants dissous en vague depuis le héros (`enemy_dissolve.gd`), caméra de cinéma qui tourne autour du
+  héros jusqu'à le cadrer de face (raccord en orbite, réglage « Plans cinématiques » respecté), contre-jour or,
+  braises, étalonnage chaud ; le héros reste animé (variante `poses > victory_variant`). Réglages
+  `feedback.json > victory_stage`, `hud.json > victory_stage_beat_s`. L'écran passe en mise en page `hero` (titre et
+  bilan à gauche, objets en bas à droite, dégâts par source derrière « Détails » Y / TAB). Sans héros vivant :
+  l'ancienne mise en page avec l'illustration. Test `end_screen_test.gd > test_victory_plays_the_hero_moment`.
 - 2026-12-11 (Claude, fil « Éclairer et ombrer les héros comme dans l'arène ») : **les héros ont du relief et des
   ombres sur eux-mêmes ; la lame du Fantassin et les gemmes de Brèche éclairent un peu**. Mesuré avant (caméra de jeu,
   `tools/qa/capture_eclairage_heros.gd`, diagnostic lumière par lumière `tools/qa/diag_lumieres_heros.gd`) : à La
