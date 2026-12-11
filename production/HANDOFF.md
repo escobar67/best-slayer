@@ -56,6 +56,15 @@
   0,03 à intensité 0,8 qui couvrait toute la pierre vue de biais) ; passée en fin liseré (largeur 0,012, intensité 0,3,
   `swell` 0,3), les coups la font toujours monter. Le contre-jour d'accent n'y était pour rien (testé à 0). Captures
   Vulkan caméra de jeu : `production/qa/evidence/lumiere-severe-breche-2026-12-10/`. Reste : avis de Juan David au PC.
+- 2026-12-10 (Claude, fil « Caméra et apparition des boss ») : **la caméra se verrouille sur le boss pendant son
+  apparition**, puis rend la main dès qu'il est apparu. Une seule règle pour les 4 boss et tous les modes (partie,
+  Entraînement, Double Boss, réplique réseau ; le tutoriel n'a pas de boss aujourd'hui, il l'aura d'office) : elle lit le
+  groupe « boss » et l'état INTRO (`src/gameplay/camera/boss_focus.gd`), au plus `intro_time` + 0,5 s. Pendant le
+  verrou, `HeroCamera.turn` ignore souris et stick, la caméra tourne en douceur vers le boss (`HeroCamera.update_boss_focus`,
+  héros local seulement). Réglages `feedback.json > boss_focus`. Tests `tests/unit/camera/boss_focus_test.gd`,
+  `tests/integration/feedback/camera_boss_focus_test.gd`. Captures `production/qa/evidence/camera-boss-apparition-2026-12-10/`
+  (`tools/qa/capture_boss_focus.gd -- <boss_id>`). data_version 201. Suite : Juan David choisit les nouvelles apparitions
+  (3 propositions par boss dans le fil).
 - 2026-12-10 (Claude, fil « Demain-9 blanc et sur la pointe des pieds ») : **Demain-9 n'est plus blanche** : le liseré
   du matériau (`look > rim` 1,0, `rim_tint` 0) ajoute dans Godot 4.7 toute la lumière de chaque lampe en blanc, sans
   tenir compte de son angle, sur tout un modèle rugueux (cheveux et combinaison noirs rendus blancs). Les 4 héros

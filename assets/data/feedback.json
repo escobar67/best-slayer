@@ -419,6 +419,14 @@
 		"death": {"yaw_jitter_deg": 28.0, "slide_m": 0.3, "slide_heavy_m": 0.8, "slide_s": 0.22, "tip_min_deg": 3.0, "tip_max_deg": 14.0, "heavy_tip_mult": 1.5},
 		"hero_lean": {"enabled": true, "accel_k": 0.007, "accel_smooth": 12.0, "run_pitch_deg": 6.5, "run_speed": 6.0, "max_pitch_deg": 11.0, "max_roll_deg": 9.0, "roll_mult": 1.0, "spring": 9.0, "attack_mult": 0.4}
 	},
+	"boss_focus": {
+		"_doc": "Caméra verrouillée sur le boss pendant son apparition (boss_focus.gd). turn_k = vitesse de rotation (/s) ; aim_up_m = hauteur visée × échelle ; pitch_bias_deg = regard plongeant ; max_extra_s = marge après intro_time ; enabled false = pas de verrou.",
+		"enabled": true,
+		"turn_k": 6.0,
+		"aim_up_m": 1.6,
+		"pitch_bias_deg": -6.0,
+		"max_extra_s": 0.5
+	},
 	"boss_arrival": {
 		"_doc": "Arrivée des boss : temps en part de intro_time (rise_start, reveal_share), enfouissement (m), grondement, onde et éclair d'impact ; enabled false = boss posé.",
 		"enabled": true,
