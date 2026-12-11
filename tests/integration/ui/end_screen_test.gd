@@ -232,6 +232,32 @@ func test_victory_plays_the_hero_moment() -> void:
 	enemy.queue_free()
 
 
+
+## Disposition « héros » : la colonne de gauche (bilan, Maîtrise, rang) ne descend jamais sur les boutons, même
+## quand la ligne « Encore … avant le Rang » s'affiche (elle chevauchait « Rejouer » avec Barlow, 2026-12-11).
+func test_hero_layout_left_column_stays_above_the_buttons() -> void:
+	# Arrange : bilan le plus haut, 3 objectifs + victoire et ligne « Encore … avant le Rang »
+	var report := {"pm_gained": 80, "victory_bonus": 30, "rank_before": 5, "rank_after": 5, "pm_total": 1415,
+		"progress": {"floor": 1200, "next": 1470, "ratio": 0.8},
+		"accomplished": [{"label": "A", "pm": 30}, {"label": "B", "pm": 20}]}
+	# Act
+	(wm.get("server") as Node).call("win")
+	await get_tree().process_frame
+	var screen: Control = hud.get("end_screen")
+	screen.call("show_meta", report)
+	screen.call("_animate", 30.0)
+	screen.call("_animate", 30.0)
+	# Assert
+	var left: Control = screen.get("_left")
+	var buttons: Control = screen.get("_buttons")
+	assert_str(str(screen.get("layout"))).is_equal("hero")
+	assert_float(left.position.y + left.size.y).override_failure_message(
+		"bas de la colonne %.0f, haut des boutons %.0f" % [left.position.y + left.size.y, buttons.position.y]
+	).is_less_equal(buttons.position.y - 8.0)
+	var head: Control = screen.get("_head")
+	assert_float(left.position.y).override_failure_message("la colonne remonte sur le titre").is_greater_equal(
+		head.position.y + 250.0)
+
 ## Après la fin, une montée de niveau n'ouvre plus d'offre (elle mettait le jeu en pause par-dessus le bilan).
 func test_level_up_after_the_end_opens_no_offer() -> void:
 	# Arrange

@@ -74,7 +74,7 @@ func test_shipped_credits_are_valid_and_carry_mandatory_notices() -> void:
 	assert_array(Model.validate(data)).is_empty()
 	var notices := "\n".join(Model.required_notices(data))
 	for needle: String in ["\"Oculus Audio Pack 01\" by Oculus VR, LLC, licensed under CC BY 4.0", "creativecommons.org/licenses/by/4.0", "qubodup", "freesound.org/s/442827",
-			"Cinzel © 2020 The Cinzel Project Authors", "Inter © 2020 The Inter Project Authors", "Godot Engine", "MIT",
+			"Marcellus SC © 2012 Brian J. Bonislawsky", "Barlow Semi Condensed © 2017 The Barlow Project Authors", "Inter © 2020 The Inter Project Authors", "Godot Engine", "MIT",
 			"The FreeType Project"]:
 		assert_str(notices).override_failure_message("Mention absente des crédits : " + needle).contains(needle)
 
@@ -92,7 +92,7 @@ func test_long_author_list_moves_to_its_own_line() -> void:
 func test_font_license_texts_exist_and_are_exported() -> void:
 	var data := Model.load_data()
 	assert_array(Array(Model.missing_license_files(data))).is_empty()
-	assert_int(Model.license_files(data).size()).is_equal(2)
+	assert_int(Model.license_files(data).size()).is_equal(3)   # Marcellus SC, Barlow, Inter (secours des symboles)
 	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
 	var filters := 0
 	for line: String in presets.split("\n"):

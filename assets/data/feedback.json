@@ -422,11 +422,12 @@
 		"death": {"shake": 1.0, "flash_alpha": 0.7, "hitstop_ms": 260}
 	},
 	"victory_stage": {
-		"_doc": "Moment héros de la victoire (src/gameplay/camera/victory_stage.gd) : plan de caméra comme sequence_camera (t s, angles °, m ; yaw 180 = face au héros), ennemis dissous en vague, contre-jour or, braises, étalonnage chaud.",
+		"_doc": "Moment héros de la victoire (victory_stage.gd) : plan comme sequence_camera (t s, angles °, m ; yaw 180 = de face) ; la caméra recule puis avance vers le héros jusqu'à le cadrer de face. Ennemis dissous en vague, contre-jour or, braises, étalonnage chaud.",
 		"enabled": true,
-		"shot": {"blend_in_s": 1.6, "drift_deg_s": 3.0, "keys": [
-			{"t": 0.0, "yaw": 160.0, "elev": 6.0, "dist": 4.6, "fov": 40.0, "aim_up": 1.05, "aim_side": 0.0},
-			{"t": 4.0, "yaw": 172.0, "elev": 2.0, "dist": 3.5, "fov": 36.0, "ease": "out"}
+		"shot": {"blend_in_s": 1.4, "drift_deg_s": 2.0, "keys": [
+			{"t": 0.0, "yaw": 140.0, "elev": 12.0, "dist": 7.5, "fov": 44.0, "aim_up": 1.05, "aim_side": 0.0},
+			{"t": 1.6, "yaw": 160.0, "elev": 6.0, "dist": 5.0, "ease": "inout"},
+			{"t": 4.2, "yaw": 172.0, "elev": 2.0, "dist": 3.5, "fov": 36.0, "ease": "out"}
 		]},
 		"dissolve": {"speed_mps": 12.0, "delay_s": 0.05, "duration_s": 0.9, "edge_color": "#FFD27A"},
 		"rim_light": {"color": "#FFC766", "energy": 4.0, "range": 3.6, "offset": [0.5, 2.0, -1.2]},
