@@ -11,6 +11,34 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v6, Juan David : « pas fan de l'effet du ressort », référence
+  ArtStation « Mining Laser VFX » de Conor McLean, méthode 1MAFX ; seul le texte de la page est lisible ici, la vidéo et
+  les images sont bloquées par le réseau) : couche « Helices » retirée, remplacée par **des volutes d'énergie érodées**
+  (`erosion`, `wisp_*` dans `laser_tube.gdshader`) qui naissent, s'étirent et se déchirent en filant. Quand la
+  caméra est dans le tube (héros pris dans le tir), les couches s'effacent (`inside_floor`) : plus d'aplat vert à bords
+  nets. data_version 212. Captures `production/qa/evidence/laser-crapaud/v6/`.
+- 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v5, Juan David : « est-ce que tu trouves que le laser est
+  bien ? » puis « oui » à la liste) : hélices **irrégulières** (brins qui ondulent et s'allument par paquets, tube qui
+  respire), **brume de chaleur** autour du rayon (`assets/shaders/laser_heat.gdshader`, relit l'écran), **flux de
+  traits** qui filent de la gueule à l'impact (CPUParticles3D `Flux`, effacés près de la caméra), **sol éclairé**
+  sous tout le rayon (lueur `fx_light_pool` étirée + 5 lumières), impact au mur plus fourni. Réglages `heat_*`,
+  `ground_*`, `flux_*` de `jet > beam`. Test `test_laser_tir_anime_chaleur_flux_et_sol`. data_version 211.
+  Captures `production/qa/evidence/laser-crapaud/v5/`. Les lumières de sol ne se voient pas en Compatibilité
+  (capture Linux) : à confirmer en Forward+ sur le PC.
+- 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », 4e retour : « tellement lumineux qu'on ne voit plus la
+  tête », « un carré lumineux autour du rayon », « pas un laser travaillé ») : le faisceau n'est plus un ruban plat de
+  6 m mais des **tubes en volume** (`assets/shaders/laser_tube.gdshader`, bords effacés selon l'angle de vue, donc
+  aucun bord droit) : cœur fin, gaine verte striée avec anneaux de pression, **hélices** qui s'enroulent (fondues au
+  loin contre le moiré). Couches réglables dans `bosses.json > mere_crachat > attacks > jet > beam > layers`. Éclat de
+  bouche 5 → 1,3 m, lumières moins fortes : la tête reste visible. Test
+  `test_laser_en_volume_sans_ruban_plat_ni_eclat_qui_cache_la_tete`. data_version 210. Captures
+  `production/qa/evidence/laser-crapaud/v4/`.
+- 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », 3e retour) : **son de charge audible** (il était en
+  priorité 2 à −8 dB, donc éteint par la distance : priorité 1, −1 dB, baisse la musique) ; **cible verticale** face
+  caméra au buste du héros (`laser_reticle.gdshader`, plus aucun cercle au sol : lueur d'impact et brûlure au sol
+  retirées) ; **rayon plus puissant** (plus épais, filaments électriques dans le shader, impact au mur continu avec
+  éclairs, éclats et fumée, gerbe sur chaque héros touché : `LaserBeamFx.hit_fx`). data_version 209. Captures
+  `production/qa/evidence/laser-crapaud/v3/`.
 - 2026-12-11 (Claude, fil « Rendre les ennemis moins monotones », audit AAA constat 10) : **chaque ennemi a son
   aspect, sa réaction aux coups, sa manière de frapper et sa façon de mourir** (présentation seule, hachage de
   l'instance, jamais `Rng`). `src/vfx/enemy_variety.gd` + `feedback.json > crowd_variety > looks / flinch / strike /
