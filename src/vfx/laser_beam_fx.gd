@@ -69,6 +69,9 @@ static func make(parent: Node, cfg: Dictionary) -> Node3D:
 	for i in int(cfg.get("ground_lights", 5)):
 		root.add_child(_light("Sol%d" % i, color, float(cfg.get("ground_light_range", 6.0))))
 	root.add_child(_flux(cfg, color, core))
+	# v7 : poussières d'énergie et étincelles qui se détachent du rayon et filent vers le mur
+	root.add_child(_dust(cfg, color, core))
+	root.add_child(_shed_sparks(cfg, color, core))
 	root.add_child(_ground_pool(cfg, color))
 	root.set_meta(&"beam", {"cfg": cfg, "layers": layer_names, "color": color, "from": Vector3.ZERO, "to": Vector3.ZERO, "fire": 0.0,
 			"charge": 0.0, "fx_t": 0.0, "fired_t": -1.0, "crackle_t": 0.0})
@@ -114,6 +117,16 @@ static func aim(beam: Node3D, from: Vector3, to: Vector3, delta: float) -> void:
 	flux.global_position = from
 	if (to - from).length() > 0.1:
 		flux.look_at(to, Vector3.UP if absf((to - from).normalized().y) < 0.95 else Vector3.RIGHT)
+	# Poussières et étincelles : émises dans une boîte qui couvre tout le faisceau, tournée comme lui
+	var reach := (to - from).length()
+	for shed_name: String in ["Poussieres", "Etincelles"]:
+		var shed := beam.get_node(shed_name) as CPUParticles3D
+		shed.global_position = (from + to) * 0.5
+		if reach > 0.1:
+			shed.look_at(to, Vector3.UP if absf((to - from).normalized().y) < 0.95 else Vector3.RIGHT)
+		var r := float(data["cfg"].get("radius", 0.6)) * float(data["cfg"].get(
+				"dust_spread" if shed_name == "Poussieres" else "shed_spread", 1.2))
+		shed.emission_box_extents = Vector3(r, r, maxf(reach * 0.5, 0.1))
 	(beam.get_node("Impact") as Node3D).global_position = to + Vector3.UP * 0.6
 	(beam.get_node("Lueur") as Node3D).global_position = to + Vector3.UP * 1.0
 	_tick_charge(beam, data, delta)
@@ -209,6 +222,8 @@ static func _refresh(beam: Node3D, data: Dictionary) -> void:
 	heat.visible = k > 0.001
 	(heat.material_override as ShaderMaterial).set_shader_parameter("intensity", k)
 	(beam.get_node("Flux") as CPUParticles3D).emitting = k > 0.05
+	(beam.get_node("Poussieres") as CPUParticles3D).emitting = k > 0.05
+	(beam.get_node("Etincelles") as CPUParticles3D).emitting = k > 0.05
 	var pool := beam.get_node("SolLueur") as MeshInstance3D
 	pool.visible = k > 0.001
 	(pool.material_override as ShaderMaterial).set_shader_parameter("energy", float(cfg.get("ground_glow", 1.2)) * k * open)
@@ -334,6 +349,117 @@ static func _flux(cfg: Dictionary, color: Color, core: Color) -> CPUParticles3D:
 	ps.mesh = streak
 	ps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return ps
+
+
+## Poussières d'énergie : points fins et lumineux semés tout le long du faisceau, qui s'en écartent en dérivant vers
+## le mur (coordonnées monde : quand le rayon balaie, elles restent en traînée derrière lui). Cosmétique.
+static func _dust(cfg: Dictionary, color: Color, core: Color) -> CPUParticles3D:
+	var ps := CPUParticles3D.new()
+	ps.name = "Poussieres"
+	ps.emitting = false
+	ps.amount = int(cfg.get("dust_count", 220))
+	ps.lifetime = float(cfg.get("dust_life", 1.1))
+	ps.local_coords = false
+	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	ps.emission_box_extents = Vector3.ONE
+	ps.direction = Vector3(0.0, 0.0, -1.0)
+	ps.spread = 50.0
+	ps.gravity = Vector3(0.0, float(cfg.get("dust_lift", 0.6)), 0.0)
+	var speed := float(cfg.get("dust_speed", 5.0))
+	ps.initial_velocity_min = speed * 0.4
+	ps.initial_velocity_max = speed
+	ps.damping_min = speed * 0.5
+	ps.damping_max = speed * 0.9
+	ps.scale_amount_min = 0.4
+	ps.scale_amount_max = 1.2
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(core, 0.0))
+	ramp.add_point(0.08, Color(core, 1.0))
+	ramp.add_point(0.45, Color(color.lightened(0.2), 0.9))
+	ramp.set_color(ramp.get_point_count() - 1, Color(color, 0.0))
+	ps.color_ramp = ramp
+	ps.mesh = _dot_quad(float(cfg.get("dust_size", 0.07)))
+	ps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return ps
+
+
+## Étincelles qui jaillissent des flancs du faisceau : traits fins alignés sur leur vitesse, projetés vers le mur et
+## qui retombent (gravité). Coordonnées monde. Cosmétique.
+static func _shed_sparks(cfg: Dictionary, color: Color, core: Color) -> CPUParticles3D:
+	var ps := CPUParticles3D.new()
+	ps.name = "Etincelles"
+	ps.emitting = false
+	ps.amount = int(cfg.get("shed_count", 70))
+	ps.lifetime = float(cfg.get("shed_life", 0.55))
+	ps.local_coords = false
+	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	ps.emission_box_extents = Vector3.ONE
+	ps.direction = Vector3(0.0, 0.0, -1.0)
+	ps.spread = 65.0
+	ps.gravity = Vector3(0.0, -float(cfg.get("shed_gravity", 9.0)), 0.0)
+	var speed := float(cfg.get("shed_speed", 11.0))
+	ps.initial_velocity_min = speed * 0.5
+	ps.initial_velocity_max = speed
+	ps.damping_min = 2.0
+	ps.damping_max = 4.0
+	ps.particle_flag_align_y = true
+	ps.scale_amount_min = 0.5
+	ps.scale_amount_max = 1.2
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(core, 1.0))
+	ramp.add_point(0.5, Color(color.lightened(0.3), 1.0))
+	ramp.set_color(ramp.get_point_count() - 1, Color(color, 0.0))
+	ps.color_ramp = ramp
+	# Trait = deux quads croisés le long de Y (aligné sur la vitesse par particle_flag_align_y)
+	var half_w := 0.03
+	var half_l := float(cfg.get("shed_length", 0.35)) * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+		var c: Array[Vector3] = [side * -half_w + Vector3(0, -half_l, 0), side * half_w + Vector3(0, -half_l, 0),
+				side * half_w + Vector3(0, half_l, 0), side * -half_w + Vector3(0, half_l, 0)]
+		for idx: int in [0, 1, 2, 0, 2, 3]:
+			st.add_vertex(c[idx])
+	var streak := st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	mat.distance_fade_min_distance = 1.5
+	mat.distance_fade_max_distance = 4.0
+	streak.surface_set_material(0, mat)
+	ps.mesh = streak
+	ps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return ps
+
+
+## Point lumineux doux face caméra (disque en dégradé, additif), `size` m de côté.
+static func _dot_quad(size: float) -> QuadMesh:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(size, size)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var dot := GradientTexture2D.new()
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(0.5, 0.0)
+	dot.width = 32
+	dot.height = 32
+	var g := Gradient.new()
+	g.set_color(0, Color.WHITE)
+	g.add_point(0.3, Color(1, 1, 1, 0.8))
+	g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
+	dot.gradient = g
+	mat.albedo_texture = dot
+	quad.material = mat
+	return quad
 
 
 ## Lueur posée au sol sous le faisceau (`fx_light_pool.gdshader` étiré : une traînée de lumière douce, aucun bord ni

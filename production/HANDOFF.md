@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v7, Juan David : « il y a pas de petites particules du
+  laser ? comme sur les vidéos ArtStation ») : **poussières d'énergie** (`Poussieres`, points lumineux) et **étincelles**
+  (`Etincelles`, traits alignés sur leur vitesse, qui retombent) émises sur toute la longueur du rayon, en coordonnées
+  monde, filant vers le mur (`laser_beam_fx.gd`, `bosses.json > jet > beam > dust_*, shed_*`). Aucun cercle au sol.
+  data_version 213. Captures `production/qa/evidence/laser-crapaud/v7/`.
 - 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v6, Juan David : « pas fan de l'effet du ressort », référence
   ArtStation « Mining Laser VFX » de Conor McLean, méthode 1MAFX ; seul le texte de la page est lisible ici, la vidéo et
   les images sont bloquées par le réseau) : couche « Helices » retirée, remplacée par **des volutes d'énergie érodées**
