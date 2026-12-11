@@ -143,6 +143,17 @@
   l'ancien réglage). Planche `production/qa/evidence/fumee-combat-2026-12-10/planche-avant-apres.jpg`. Remesure de la
   couverture du héros par ses effets (`couverture-fantassin-lot2-avant.md`) : « attaque après dash » 18 %, le
   dépassement à 52 % noté le 2026-12-09 ne se reproduit plus. À juger en jeu (GPU) : fumée sur le Radôme de jour.
+- 2026-12-11 (Claude, fil « Caméra et apparition des boss ») : **l'Astrarique sort d'une très grande Faille**
+  (apparition A2 choisie par Juan David : « une faille vraiment très grande »). La caméra se tourne vers un endroit
+  vide, l'air craque, une fissure violette court à la verticale, puis la Faille s'ouvre en grand (vortex environ trois
+  fois une Faille de vague) pendant que le sol tremble par à-coups ; l'Astrarique en sort en marchant, crie face au
+  héros (secousse et coup de caméra), la Faille se résorbe, puis la carte-titre. Code `src/vfx/boss_rift_arrival.gd`
+  (présentation seulement, ADR-0005 ; la Faille est posée face au héros local), branché dans `boss_model.gd` et
+  `hud_extra.gd`. Données `bosses.json > astrarique > arrival` (style "rift", intro_time 5,4 ; `portal` surcharge
+  `arena_waves.json > rift > look`). Sons `tools/audio/build_rift_sfx.py` (faille_fissure, faille_dechirure,
+  faille_sortie, faille_fermeture). Tests `tests/unit/vfx/boss_rift_arrival_test.gd`,
+  `tests/integration/bosses/faille_geante_test.gd`. Captures `production/qa/evidence/faille-geante-2026-12-11/`
+  (`tools/qa/capture_faille_geante.gd -- cour`). data_version 207.
 - 2026-12-11 (Claude, fil « Caméra et apparition des boss ») : **la Mère-Crachat arrive d'un saut géant** (apparition
   M2 choisie par Juan David : « que la vibration de l'atterrissage secoue l'écran »). Elle jaillit de derrière les murs
   côté opposé au héros, arc de 22 m, sifflement qui enfle, souffle qui chasse la poussière, contact avec secousse
