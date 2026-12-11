@@ -4,6 +4,8 @@ extends GdUnitTestSuite
 
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const CrowdVariety := preload("res://src/vfx/crowd_variety.gd")
+const EnemyVariety := preload("res://src/vfx/enemy_variety.gd")
 
 const RANGED_SCENE := "res://src/gameplay/enemies/enemy_ranged.tscn"
 
@@ -45,8 +47,13 @@ func test_elite_tireur_keeps_type_tint_and_is_not_red() -> void:
 	var mats_n: Array = normal.get("_model_mats")
 	var mats_e: Array = elite.get("_model_mats")
 	assert_int(mats_e.size()).is_equal(mats_n.size())
+	# Le Tireur normal porte sa variante de matière (constat 10, enemy_variety.gd) : on la retire avant de comparer ;
+	# l'Élite, lui, garde la matière neutre de son type
+	var look := EnemyVariety.look(CrowdVariety.config(GameData.get_domain("feedback")), normal.get_instance_id(), "tireur")
+	var tint: Color = look["tint"]
 	for i in mats_e.size():
 		var a_n: Color = (mats_n[i] as BaseMaterial3D).albedo_color
+		a_n = Color(a_n.r / tint.r, a_n.g / tint.g, a_n.b / tint.b, a_n.a)
 		var a_e: Color = (mats_e[i] as BaseMaterial3D).albedo_color
 		assert_bool(a_e.is_equal_approx(a_n)).is_true()
 
