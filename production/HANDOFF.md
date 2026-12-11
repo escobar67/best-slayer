@@ -148,7 +148,9 @@
   à côté du haut-fourneau) et `arena_layout.json > boss_door` (Cour, galerie est). Sons : `tools/audio/build_door_sfx.py`
   (prises CC0 OpenGameArt). Radôme : pas de porte (sortie de terre). L'Entraînement répare la porte à chaque invocation.
   Tests `tests/unit/vfx/boss_door_arrival_test.gd`, `tests/integration/bosses/porte_forge_test.gd`. Captures
-  `production/qa/evidence/porte-forge-2026-12-10/` (`tools/qa/capture_porte_forge.gd -- fonderie|cour`).
+  `production/qa/evidence/porte-forge-2026-12-10/` (`tools/qa/capture_porte_forge.gd -- fonderie|cour`, planches `*-vf`).
+  Piège : un fond émissif texturé doit être en `EMISSION_OP_MULTIPLY` (en ajout, le blanc + le dégradé = brèche blanche) ;
+  la fusion du décor de la Fonderie perd les UV (méta `no_merge` pour l'exclure). data_version 205.
 - 2026-12-10 (Claude, fil « Audit AAA : lot de constats 1 », constat 21, suite) : **chaque objet à effet spécial a
   son propre emblème** sur les cartes d'amélioration. Avant, les 6 légendaires de famille (#283) portaient l'icône de
   l'objet de stats de leur famille (« Lame du Carnage » = épée de « Puissance brute ») et les objets d'une même pièce du
