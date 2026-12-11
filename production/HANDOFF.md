@@ -11,6 +11,7 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Revoir les animations et sons du Tireur », v3 du Tireur) : Juan David n'aimait toujours pas le tir ; il veut « qqch qui charge et qui libère la boule d'énergie ». 3 variantes montées depuis sa banque, il a choisi « B : bobine qui monte » : préparation = « Riser_Character_05 » relu en accélérant (-5 -> +7 demi-tons), tir = « HIT-SciFi 08 » + bulle de plasma (« Bubbling Filter Modulation 01 »). Seuls telegraph_tireur_1/2 et enemy_tireur_shot_1/3 changent (tools/audio/build_machines_sfx.py > tireur). Piège : relancer l'outil réécrit tous les .ogg avec d'autres octets (numéro de série Vorbis) ; ne garder que les fichiers voulus.
 - 2026-12-11 (Claude, fil « Revoir les animations et sons du Tireur », v2 des sons) : retour de Juan David, sons du
   Tireur « clic stressant, insupportable en boucle », Pétard « trop autre chose ». `tools/audio/build_machines_sfx.py`
   v2 : Tireur grave et filtré (tir < 2,6 kHz, plus de marteau ni de tic-tac ; préparation = moteur qui démarre,

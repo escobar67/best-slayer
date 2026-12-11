@@ -7,11 +7,10 @@ couinait (« cute_* ») à CHAQUE bip de sa mèche, et faisait « plop ». Mont�
 PC), jamais synthétisés : chaque couche est une prise de la banque, découpée, transposée, filtrée, superposée.
 
 Tireur (cuve à canon sur six pattes, fer et bronze) :
-  enemy_tireur_shot_N    tir : « Phasing Cannon 01/02 » (processed_impacts) transposé vers l'aigu (petit canon) +
-                         claquement de « Impact Small Iron Hammer » (Cinematic Metal CK) + culasse qui se réarme
-                         (« CLUNK-Container Box Latch », Metal Titan CK).
-  telegraph_tireur_N     préparation (0,6 s) : cliquetis d'horlogerie qui accélère (« Loop_Clock_03 », 99SxFS) puis
-                         verrou qui se ferme (« Container Box Latch ») : le canon est armé.
+  enemy_tireur_shot_N    tir (v3) : la boule d'énergie part : « HIT-SciFi 08 » (Cinematic Hits) aigu + bulle de
+                         plasma grave (« Bubbling Filter Modulation 01 », processed_impacts).
+  telegraph_tireur_N     préparation (v3, 0,55 s) : bobine qui se charge : « Riser_Character_05 » (99SxFS) relu en
+                         accélérant, de plus en plus fort.
   enemy_tireur_voc_N     servo qui oriente le canon (« Roll Suitcase Metal Bar Slow », Cinematic Motion CK, aigu).
   enemy_tireur_hit_N     coque de fer frappée (« Impact Small Iron Hammer »).
   enemy_tireur_body_N    tôle épaisse (« Impact Car Hood Outside », Metal CK, aigu : petite carrosserie).
@@ -73,6 +72,10 @@ SRC = {
     "hrattle": CK + "Cinematic Metal - Construction Kit/METLImpt_Impact Hammer Rattle P2_B00M_CMCK.wav",
     "punch": CK + "Cinematic Strikes - Designed/DSGNStngr_PUNCH-Stubby_B00M_CSDS.wav",
     "hollow": CK + "Cinematic Metal - Construction Kit/METLImpt_Impact Container Hollow P2_B00M_CMCK.wav",
+    # v3 du Tireur (2026-12-11, choix « B : bobine qui monte » de Juan David) : charge d'énergie puis boule lancée.
+    "coil": "99SxFS Cinematic Sounds/99SxFS Cinematic Sounds/SOUNDS/SFX/Riser_Character_05.wav",
+    "scifi": CK + "Cinematic Hits - Designed/DSGNTonl_HIT-SciFi 08_B00M_CHDS.wav",
+    "plasma": "processed_impacts_534mb/DSGNMisc_IMPACT-Bubbling Filter Modulation 01_B00M_PI.wav",
 }
 _cache = {}
 BANQUE = ""
@@ -189,18 +192,41 @@ def soft(x, fin=0.008):
     return fade(x, fin=fin, fout=0.0)
 
 
+def cut_pitch(key, start, dur, semis=0, lo=None, hi=None, db=0.0):
+    """Comme `take`, mais à un instant donné de la prise (s) plutôt qu'au n-ième coup détecté."""
+    return gain(band(pitch(cut(key, start, dur * 2.0 ** (semis / 12.0)), semis), lo, hi), db)
+
+
+def glide(key, start, dur, s0, s1, lo=None, hi=None):
+    """Varispeed : la prise est relue de plus en plus vite, sa hauteur monte de s0 à s1 demi-tons (une bobine qui
+    se charge). Le son reste celui de la banque, seule sa vitesse de lecture change."""
+    n = int(dur * SR)
+    rate = 2.0 ** ((s0 + (s1 - s0) * np.linspace(0, 1, n) ** 1.5) / 12.0)
+    pos = np.cumsum(rate)
+    x = cut(key, start, pos[-1] / SR + 0.01)
+    return band(np.interp(pos, np.arange(len(x)), x).astype(np.float32), lo, hi)
+
+
+def swell(x, power=2.0):
+    """Volume qui monte avec la charge (15 % -> 100 %)."""
+    return x * (np.linspace(0.15, 1.0, len(x)) ** power).astype(np.float32)
+
+
 def tireur():
-    # v2 (2026-12-11) : tout est plus grave et filtré (rien au-dessus de ~3 kHz pour le tir), aucune prise de
-    # marteau ni de cliquetis d'horloge ; le moteur qui monte en régime remplace le tic-tac de la préparation.
-    for i, (canon, k) in enumerate([("canon1", 0), ("canon2", 0), ("canon1", 1)]):
+    # v3 (2026-12-11, retour de Juan David : « le son de qqch qui charge et qui libère la boule d'énergie qu'il
+    # balance » ; variante « B : bobine qui monte » choisie à l'écoute parmi 3) :
+    #   préparation = « Riser_Character_05 » (99SxFS) relu en accélérant (-5 -> +7 demi-tons) et qui enfle ;
+    #   tir = « HIT-SciFi 08 » (Cinematic Hits) aigu, coupé à 0,45 s + bulle de plasma grave (« Bubbling Filter
+    #   Modulation 01 », processed_impacts). Rien au-dessus de 3,5 kHz, attaques adoucies : rond, pas de clic.
+    for i in range(3):
         write("enemy_tireur_shot_%d" % (i + 1), [
-            (soft(take(canon, k, 0.45, semis=-1 + i, lo=70, hi=2600)), 0.0),
-            (soft(take("boom", 0, 0.4, semis=3 + i, hi=500, db=-7)), 0.0)], dur=0.45, fout=0.15)
-    spin = band(cut("slowdown", 0.0, 1.0)[::-1].copy(), 60, 2200)   # « Downshifter - Slowdown » à l'envers : il démarre
+            (soft(cut_pitch("scifi", 0.0, 0.45, semis=5 + i, lo=80, hi=3000), 0.004), 0.0),
+            (soft(cut_pitch("plasma", 3.41, 0.3, semis=2 + i, lo=80, hi=2000, db=-4), 0.006), 0.0)],
+            dur=0.45, fout=0.18)
     for i in range(2):
         write("telegraph_tireur_%d" % (i + 1), [
-            (soft(pitch(spin[-int((0.55 + 0.05 * i) * SR):], i), 0.05), 0.0),
-            (soft(take("latch", i * 3, 0.15, semis=-3, lo=120, hi=1500, db=-9)), 0.47)], dur=0.6, fout=0.06, ext="wav")
+            (soft(swell(glide("coil", 1.0 + i, 0.55, -5, 7, lo=150, hi=3500)), 0.02), 0.0)],
+            dur=0.55, fout=0.02, ext="wav")
     for i, at in enumerate([0, 3, 5]):
         write("enemy_tireur_voc_%d" % (i + 1), [(soft(take("servo", at, 0.45, semis=2, lo=120, hi=2500), 0.03), 0.0)],
               dur=0.4, fout=0.15)
