@@ -11,6 +11,7 @@ extends "res://src/gameplay/bosses/boss_base.gd"
 
 const BossZones := preload("res://src/gameplay/bosses/boss_zones.gd")
 const GrappinChaine := preload("res://src/gameplay/bosses/grappin_chaine.gd")
+const CouleeFx := preload("res://src/vfx/coulee_fx.gd")
 const RED := Color(1.0, 0.15, 0.1, 0.30)
 const ORANGE := Color(1.0, 0.54, 0.12, 0.30)
 
@@ -41,6 +42,12 @@ var _lanes: Array[Vector3] = []
 var _burn_left := 0.0
 var _burn_tick := 0.0
 var _spent_left := 0.0
+var _coulee: Node3D
+var _coulee_t := 0.0
+## Clip imposé au modèle (boss_model.gd) : `spent` pendant l'essoufflement qui suit la Coulée, sinon "".
+var anim_clip := ""
+## Durée (s) sur laquelle le clip imposé est joué.
+var anim_clip_time := 1.6
 
 
 func _attack_data(id: String) -> Dictionary:
@@ -97,12 +104,22 @@ func _on_release(attack_id: String) -> bool:
 			_chain_time = 0.0
 			_chain_angle = atan2(forward().z, forward().x)
 			_chain_hits.clear()
+			# La vraie chaîne du modèle balaie l'anneau (le coup se décide toujours sur l'angle, au sol)
+			_grappin = GrappinChaine.find(self)
+			_place_whirl()
 		"furnace":
 			_burn_left = float(_attack_cfg.get("burn_time", 2.0))
 			_burn_tick = 0.0
-			for mark: MeshInstance3D in _marks:
-				BossZones.set_progress(mark, 1.0)
+			# Les couloirs du télégraphe cèdent la place à la fonte elle-même
+			BossZones.free_marks(_marks)
 			_burn(boss_damage(float(_attack_cfg.get("damage", 30.0))), float(_attack_cfg.get("knockback", 8.0)))
+			# Double coup de poings au sol : la fonte jaillit en étoile depuis ses pieds
+			var molten := Color(str(_attack_cfg.get("molten_color", "#FF7A1A")))
+			_free_coulee()
+			_coulee = CouleeFx.make(get_parent(), global_position, _lanes, float(_attack_cfg.get("start", 1.7)),
+					float(_attack_cfg.get("length", 12.0)), float(_attack_cfg.get("width", 1.8)), molten)
+			_coulee_t = 0.0
+			CouleeFx.burst(get_parent(), global_position, _lanes, molten)
 			Audio.play("boss_slam", global_position)
 			add_shake_to_heroes(0.6)
 	# Un pilon à un seul impact a déjà terminé l'attaque dans _pilon_strike
@@ -120,18 +137,27 @@ func _active_tick(delta: float) -> Vector3:
 		"furnace":
 			_burn_left -= delta
 			_burn_tick -= delta
+			_coulee_t += delta
+			CouleeFx.advance(_coulee, _coulee_t, _burn_left / maxf(float(_attack_cfg.get("burn_time", 2.0)), 0.01), delta,
+					float(_attack_cfg.get("flow_time", 0.18)))
 			if _burn_tick <= 0.0:
 				_burn_tick = float(_attack_cfg.get("tick", 0.5))
 				_burn(boss_damage(float(_attack_cfg.get("burn_dps", 16.0))) * _burn_tick, 0.0)
 			if _burn_left <= 0.0:
 				BossZones.free_marks(_marks)
 				_spent_left = float(_attack_cfg.get("exhausted", 1.5))
+				_free_coulee()
+				# Essoufflé : il s'affaisse, poings au sol, le temps de la fenêtre de punition
+				anim_clip = "spent"
+				anim_clip_time = _spent_left
 				finish_active(_spent_left)
 	return Vector3.ZERO
 
 
 func _boss_tick(delta: float) -> void:
 	_spent_left = maxf(_spent_left - delta, 0.0)
+	if _spent_left <= 0.0 and anim_clip == "spent":
+		anim_clip = ""
 	_place_link()
 
 
@@ -155,6 +181,8 @@ func _on_phase_changed(new_phase: int) -> void:
 
 func _cleanup_effects() -> void:
 	BossZones.free_marks(_marks)
+	_free_coulee()
+	anim_clip = ""
 	_clear_hook()
 	_hook_step = ""
 	_burn_left = 0.0
@@ -359,9 +387,20 @@ func _tick_chain(delta: float) -> void:
 			_chain_hits[hero.get_instance_id()] = turn
 			Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 22.0))), global_position,
 					float(_attack_cfg.get("knockback", 12.0)), enemy_opts({"area": true, "tag": "chain"}))
+	_place_whirl()
 	if _chain_time >= turn_time * float(_attack_cfg.get("turns", 2)):
 		BossZones.free_marks(_marks)
+		_clear_hook()
 		finish_active()
+
+
+## Bout de la chaîne du modèle sur l'angle du moulinet, au bord extérieur de l'anneau et à ras du sol.
+func _place_whirl() -> void:
+	if not is_instance_valid(_grappin):
+		return
+	var dir := Vector3(cos(_chain_angle), 0.0, sin(_chain_angle))
+	var reach := float(_attack_cfg.get("outer", 9.0)) * float(_attack_cfg.get("chain_reach", 0.95))
+	_grappin.call("reach", global_position + dir * reach + Vector3(0.0, float(_attack_cfg.get("chain_height", 0.35)), 0.0))
 
 
 # --- Coulée -------------------------------------------------------------------------------------------
@@ -374,3 +413,9 @@ func _burn(amount: float, knockback: float) -> void:
 				Combat.hit(hero, amount, global_position, knockback,
 						enemy_opts({"type": "feu", "area": true, "soft": knockback <= 0.0, "tag": "furnace"}))
 				break
+
+
+func _free_coulee() -> void:
+	if is_instance_valid(_coulee):
+		_coulee.queue_free()
+	_coulee = null
