@@ -20,6 +20,12 @@
   2,6 m, +6° de champ, tous les boss, `HeroCamera.update_boss_fight`). Capture `tools/qa/capture_boss_imposant.gd --
   <carte> <suffixe>`. data_version 210. Reste : clips dédiés (accord de Juan David pour toucher au GLB), changement de
   décor par phase, mêmes ajouts pour les 3 autres boss.
+- 2026-12-11 (Claude, fil « Revoir les animations et sons du Tireur », v3 du Tireur) : Juan David n'aimait toujours pas le tir ; il veut « qqch qui charge et qui libère la boule d'énergie ». 3 variantes montées depuis sa banque, il a choisi « B : bobine qui monte » : préparation = « Riser_Character_05 » relu en accélérant (-5 -> +7 demi-tons), tir = « HIT-SciFi 08 » + bulle de plasma (« Bubbling Filter Modulation 01 »). Seuls telegraph_tireur_1/2 et enemy_tireur_shot_1/3 changent (tools/audio/build_machines_sfx.py > tireur). Piège : relancer l'outil réécrit tous les .ogg avec d'autres octets (numéro de série Vorbis) ; ne garder que les fichiers voulus.
+- 2026-12-11 (Claude, fil « Revoir les animations et sons du Tireur », v2 des sons) : retour de Juan David, sons du
+  Tireur « clic stressant, insupportable en boucle », Pétard « trop autre chose ». `tools/audio/build_machines_sfx.py`
+  v2 : Tireur grave et filtré (tir < 2,6 kHz, plus de marteau ni de tic-tac ; préparation = moteur qui démarre,
+  « Downshifter - Slowdown » à l'envers), impacts en tôle sourde ; Pétard = mèche qui grésille + crépitements qui
+  accélèrent + « pof » rond et court (plus d'éclats de tôle ni de souffle SF). Volumes revus dans `audio.json`.
 - 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **défaite mise en scène comme la
   victoire** (retour de Juan David : « trop brutal, je ne vois même pas mon personnage mourir »). `VictoryStage.start(...,
   "defeat_stage")` : le clip de mort continue, plongée lente sur le corps, ennemis figés autour (pas de dissolution),
@@ -172,6 +178,24 @@
   l'ancien réglage). Planche `production/qa/evidence/fumee-combat-2026-12-10/planche-avant-apres.jpg`. Remesure de la
   couverture du héros par ses effets (`couverture-fantassin-lot2-avant.md`) : « attaque après dash » 18 %, le
   dépassement à 52 % noté le 2026-12-09 ne se reproduit plus. À juger en jeu (GPU) : fumée sur le Radôme de jour.
+- 2026-12-11 (Claude, fil « Caméra et apparition des boss ») : **le Grand Recycleur s'assemble à partir de ses
+  morceaux posés dans l'arène** (apparition R1 ; oui de Juan David pour tirer le boss final dès le début). Le boss
+  final est connu au début de la partie (`wave_manager.final_boss_for`, flux dérivé « final_boss » de la graine, plus
+  le flux « boss » au moment du boss). S'il s'agit du Recycleur (ou en Entraînement), `src/levels/recycler_scraps.gd`
+  pose 3 épaves solides (StaticBody3D ≤ 1 m, on monte dessus, les ennemis projetés s'y étourdissent) entre 8 et 18 m du
+  centre, à 3 m de passage du décor, et 6 à 8 petits morceaux sur les hauteurs hors de l'aire (rayon tombé du ciel) ;
+  places tirées de la graine (flux dérivé « recycleur ») et des collisions : mêmes chez l'hôte et l'invité. À
+  l'arrivée (`src/vfx/boss_assemble_arrival.gd`, style "assemble") : tremblement et grincement, envol aimanté en arcs,
+  chocs d'emboîtement, vapeur, cri, carte. À sa mort, les gros retombent entre 6 et 18 m, à plus de 3 m d'un héros, et
+  redeviennent solides ; les petits regagnent le décor. Modèles `tools/blender/boss_props.py scrap_four scrap_jaw
+  scrap_claw scrap_roller`. Sons `tools/audio/build_recycler_sfx.py`. Données `bosses.json > grand_recycleur >
+  arrival`, `scraps` (intro_time 5,0). **Scies d'épaule séparées** (retour de Juan David : « ça fait tourner toute
+  l'épaule ») : `tools/blender/rouages_separes.py` réécrit le GLB (disque 100 % sur `saw_L`/`saw_R`, le reste au
+  torse) ; `rouages_vivants.gd` tourne autour de l'axe vrai du disque (`axis_local`, `center_local`), le clip des Scies
+  compte `clip_gain` fois, et de petites étincelles jaillissent du bord, de plus en plus avec la vitesse. Tests
+  `tests/unit/vfx/boss_assemble_arrival_test.gd`, `tests/integration/bosses/recycleur_morceaux_test.gd`,
+  `tests/unit/bosses/rouages_vivants_test.gd`. Captures `production/qa/evidence/assemblage-recycleur-2026-12-11/`
+  (`tools/qa/capture_assemblage.gd -- fonderie|cour`). data_version 209.
 - 2026-12-11 (Claude, fil « Caméra et apparition des boss ») : **l'Astrarique sort d'une très grande Faille**
   (apparition A2 choisie par Juan David : « une faille vraiment très grande »). La caméra se tourne vers un endroit
   vide, l'air craque, une fissure violette court à la verticale, puis la Faille s'ouvre en grand (vortex environ trois

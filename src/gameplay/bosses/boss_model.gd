@@ -16,6 +16,7 @@ const BossArrival := preload("res://src/vfx/boss_arrival.gd")
 const BossDoorArrival := preload("res://src/vfx/boss_door_arrival.gd")
 const BossLeapArrival := preload("res://src/vfx/boss_leap_arrival.gd")
 const BossRiftArrival := preload("res://src/vfx/boss_rift_arrival.gd")
+const BossAssembleArrival := preload("res://src/vfx/boss_assemble_arrival.gd")
 const ChaineVivante := preload("res://src/gameplay/bosses/chaine_vivante.gd")
 const GrappinChaine := preload("res://src/gameplay/bosses/grappin_chaine.gd")
 const ShockwaveFx := preload("res://src/vfx/shockwave_fx.gd")
@@ -264,6 +265,14 @@ func _start_arrival() -> void:
 		arrival.name = "Arrival"
 		add_child(arrival)
 		arrival.call("setup", boss, self, float(data.get("intro_time", 2.0)), data["arrival"], door)
+		return
+	# Morceaux de l'arène qui s'assemblent (Grand Recycleur, apparition R1 du 2026-12-11), s'ils sont posés
+	var scraps: Node3D = BossAssembleArrival.scraps_in(get_tree()) if BossAssembleArrival.is_assemble(data) else null
+	if scraps != null:
+		arrival = BossAssembleArrival.new()
+		arrival.name = "Arrival"
+		add_child(arrival)
+		arrival.call("setup", boss, self, float(data.get("intro_time", 2.0)), data["arrival"], scraps)
 		return
 	# Très grande Faille (Astrarique, apparition A2 du 2026-12-11) : elle sort d'une Faille ouverte face au héros
 	if BossRiftArrival.is_rift(data):
