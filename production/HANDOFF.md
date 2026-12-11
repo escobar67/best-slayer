@@ -18,7 +18,7 @@
   (→ ◆ ♥). Crédits et licences OFL : `assets/ui/credits.json`, `assets/ui/fonts/CREDITS.md`. Caméra :
   `feedback.json > victory_stage > shot` (recule puis avance jusqu'à 3,5 m de face). Écran « héros » : Maîtrise
   serrée (`MetaEndPanel.compact`) et colonne gauche bornée au-dessus des boutons (test
-  `test_hero_layout_left_column_stays_above_the_buttons`). data_version 209.
+  `test_hero_layout_left_column_stays_above_the_buttons`). data_version 208.
 - 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **moment héros 3D à la victoire**
   (retour de Juan David : « pas digne d'un jeu AAA »). `src/gameplay/camera/victory_stage.gd` (présentation seule) :
   ennemis restants dissous en vague depuis le héros (`enemy_dissolve.gd`), caméra de cinéma qui tourne autour du
