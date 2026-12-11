@@ -968,6 +968,9 @@
 		"faille_dechirure": {"volume_db": -3.0, "bus": "Effets", "priority": 1, "duck": true, "files": ["faille_dechirure_1.wav"]},
 		"faille_sortie": {"volume_db": -2.0, "bus": "Effets", "priority": 1, "duck": true, "files": ["faille_sortie_1.wav"]},
 		"faille_fermeture": {"volume_db": -5.0, "bus": "Effets", "priority": 1, "files": ["faille_fermeture_1.wav"]},
+		"recycleur_envol": {"volume_db": -3.0, "bus": "Effets", "priority": 1, "duck": true, "files": ["recycleur_envol_1.wav"]},
+		"recycleur_emboite": {"volume_db": -4.0, "bus": "Effets", "priority": 1, "duck": false, "files": ["recycleur_emboite_1.wav"]},
+		"recycleur_vapeur": {"volume_db": -4.0, "bus": "Effets", "priority": 1, "duck": false, "files": ["recycleur_vapeur_1.wav"]},
 		"bos_contremaitre_intro": {
 			"volume_db": -3.0,
 			"bus": "Effets",
