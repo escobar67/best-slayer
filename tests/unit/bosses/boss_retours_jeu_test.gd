@@ -60,7 +60,7 @@ func test_laser_en_volume_sans_ruban_plat_ni_eclat_qui_cache_la_tete() -> void:
 	# Assert : chaque couche est un tube posé entre la bouche et l'impact, le cœur est la couche la plus fine
 	var radii: Array[float] = []
 	for layer: Dictionary in cfg["layers"]:
-		var mat := (beam.get_node(str(layer["name"])) as MeshInstance3D).material_override as ShaderMaterial
+		var mat := (beam.get_node(str(layer["id"])) as MeshInstance3D).material_override as ShaderMaterial
 		assert_str(mat.shader.resource_path).is_equal("res://assets/shaders/laser_tube.gdshader")
 		assert_vector(mat.get_shader_parameter("p0")).is_equal(Vector3(0, 3, 0))
 		assert_vector(mat.get_shader_parameter("p1")).is_equal(Vector3(0, 0, -30))

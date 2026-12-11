@@ -27,10 +27,10 @@ const POOL_SHADER := preload("res://assets/shaders/fx_light_pool.gdshader")
 const TUBE_SIDES := 24
 ## Couches du faisceau si `beam > layers` manque : cœur fin, gaine striée, hélices (rayon × `radius` ; le halo vient du bloom).
 const DEFAULT_LAYERS := [
-	{"name": "Faisceau", "radius": 0.15, "tint": "core", "energy": 2.0, "edge_power": 0.7, "streaks": 0.5, "wobble": 0.1},
-	{"name": "Gaine", "radius": 0.7, "tint": "color", "energy": 0.5, "edge_power": 1.1, "streaks": 1.0, "rings": 0.5,
+	{"id": "Faisceau", "radius": 0.15, "tint": "core", "energy": 2.0, "edge_power": 0.7, "streaks": 0.5, "wobble": 0.1},
+	{"id": "Gaine", "radius": 0.7, "tint": "color", "energy": 0.5, "edge_power": 1.1, "streaks": 1.0, "rings": 0.5,
 			"wobble": 0.12},
-	{"name": "Helices", "radius": 0.85, "tint": "spiral", "energy": 0.75, "edge_power": 0.6, "helix": 1.0,
+	{"id": "Helices", "radius": 0.85, "tint": "spiral", "energy": 0.75, "edge_power": 0.6, "helix": 1.0,
 			"helix_strands": 3.0, "helix_pitch": 0.24, "helix_warp": 1.4, "helix_flicker": 1.0, "wobble": 0.2},
 ]
 ## Segments du ruban le long du faisceau (le pincement à la bouche et les ondes restent lisses).
@@ -60,7 +60,7 @@ static func make(parent: Node, cfg: Dictionary) -> Node3D:
 	root.add_child(_light("LueurBouche", color, float(cfg.get("light_range", 7.0)) * 0.7))
 	root.add_child(_motes(cfg, color, core))
 	# v5 : brume de chaleur autour du faisceau, lumières qui éclairent le sol tout du long, flux de particules
-	var heat := _tube({"name": "Chaleur", "radius": float(cfg.get("heat_radius", 1.1))}, float(cfg.get("radius", 0.6)),
+	var heat := _tube({"id": "Chaleur", "radius": float(cfg.get("heat_radius", 1.1))}, float(cfg.get("radius", 0.6)),
 			color, HEAT_SHADER)
 	heat.material_override.render_priority = -1
 	(heat.material_override as ShaderMaterial).set_shader_parameter("distortion", float(cfg.get("heat_distortion", 0.006)))
@@ -413,7 +413,7 @@ static func _tube(layer: Dictionary, radius: float, tint: Color, shader: Shader 
 				st.set_uv(uv)
 				st.add_vertex(Vector3(uv.x, uv.y, 0.0))
 	var node := MeshInstance3D.new()
-	node.name = str(layer.get("name", "Couche"))
+	node.name = str(layer.get("id", "Couche"))
 	node.mesh = st.commit()
 	node.custom_aabb = CULL_BOX
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

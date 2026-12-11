@@ -658,9 +658,9 @@
 					"flux_spread": 0.6,
 					"flux_length": 1.8,
 					"layers": [
-						{"name": "Faisceau", "radius": 0.15, "tint": "core", "energy": 2.0, "edge_power": 0.7, "streaks": 0.5, "wobble": 0.1},
-						{"name": "Gaine", "radius": 0.7, "tint": "color", "energy": 0.5, "edge_power": 1.1, "streaks": 1.0, "rings": 0.5, "wobble": 0.12},
-						{"name": "Helices", "radius": 0.85, "tint": "spiral", "energy": 0.75, "edge_power": 0.6, "helix": 1.0, "helix_strands": 3.0, "helix_pitch": 0.24, "helix_warp": 1.4, "helix_flicker": 1.0, "wobble": 0.2}
+						{"id": "Faisceau", "radius": 0.15, "tint": "core", "energy": 2.0, "edge_power": 0.7, "streaks": 0.5, "wobble": 0.1},
+						{"id": "Gaine", "radius": 0.7, "tint": "color", "energy": 0.5, "edge_power": 1.1, "streaks": 1.0, "rings": 0.5, "wobble": 0.12},
+						{"id": "Helices", "radius": 0.85, "tint": "spiral", "energy": 0.75, "edge_power": 0.6, "helix": 1.0, "helix_strands": 3.0, "helix_pitch": 0.24, "helix_warp": 1.4, "helix_flicker": 1.0, "wobble": 0.2}
 					]
 				}
 			},
