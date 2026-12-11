@@ -138,3 +138,22 @@ func test_camera_direction_vient_du_cote_de_la_camera_en_plongee() -> void:
 	assert_float(dir.z).is_less(0.0)
 	assert_float(-dir.y).is_equal_approx(sin(deg_to_rad(45.0)), 0.001)
 	assert_float(absf(dir.x)).is_greater(0.3)
+
+
+## Retour de Juan David (2026-12-11) : « les personnages apparaissent lumineux, on dirait qu'ils produisent de la
+## lumière ». Mesure caméra de jeu (`tools/qa/mesure_eclat_heros.gd`) : lumière principale 3,5 et liseré 5,0 rendaient
+## le héros 12 à 23 % plus clair que ce que l'arène lui donne. Les lumières qui n'éclairent que le héros restent
+## faibles : elles dessinent le relief, l'arène fait la lumière.
+const KEY_ENERGY_MAX := 1.0
+const ACCENT_ENERGY_MAX := 2.0
+
+
+func test_lumieres_propres_au_heros_restent_faibles() -> void:
+	for id: String in HEROES:
+		var look: Dictionary = GameData.get_domain("hero_%s" % id).get("look", {})
+		var key := float(HeroKeyLight.config(HeroKeyLight.shared_config(), look).get("energy", 0.0))
+		var accent := float(HeroAccent.config(HeroAccent.shared_config(), look).get("energy", 0.0))
+		assert_float(key).override_failure_message("%s : lumière principale %.2f (max %.2f)" % [id, key,
+			KEY_ENERGY_MAX]).is_less_equal(KEY_ENERGY_MAX)
+		assert_float(accent).override_failure_message("%s : liseré d'accent %.2f (max %.2f)" % [id, accent,
+			ACCENT_ENERGY_MAX]).is_less_equal(ACCENT_ENERGY_MAX)
