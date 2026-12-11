@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, animations du Contremaître + vraies morts des boss) : **Contremaître** : moulinet refait (bras
+  gauche levé, jambes ancrées, la chaîne du modèle balaie bas autour de lui ; l'ancien tournait les hanches en roue),
+  marche lourde, **Fonte** = bras levés au-dessus de la tête puis frappe au sol, et la lave jaillit en coulées orange
+  (`src/vfx/coulee_fx.gd`, `bosses.json > contremaitre > furnace > molten_color/flow_time`), clip `spent` d'essoufflement.
+  Chaîne qui restait tendue après un grappin : ressort réveillé 2 images plus tard (`grappin_chaine.gd`). **Morts des
+  boss** : le corps ne s'enfonce plus, il reste au sol ; chocs de chute aux instants de `model.death_impacts` (son lourd,
+  tremblement, poussière), au dernier choc vague de poussière, grondement puis son et éclat dorés de victoire
+  (`boss_model.gd`, bloc `feedback.json > boss_death`). Astrarique : l'éclatement de #335 est gardé, ses morceaux restent au sol (plus de `sink`), choc final en `at_s`. Offre de boss et écran de fin attendent `offer_delay_s` (3,6 s)
+  pour laisser voir la chute. Sons : fichiers existants retravaillés (pitch). Captures
+  `production/qa/evidence/contremaitre-attaques-2026-12-10/`, `morts-boss-2026-12-10/`. data_version 200.
 - 2026-12-10 (Claude, fil « Revoir les animations et sons du Tireur ») : **le Tireur bouge et sonne comme une petite
   machine de métal, le Pétard comme une bombe en fer-blanc**. Animations du Tireur Tripo refaites
   (`tools/blender/rig_ennemis_tripo.py > tireur_clips_meca`, interpolation LINEAR, vanne en cliquet CONSTANT via le
@@ -26,6 +36,11 @@
   (4 tests d'animation vus échouer sur l'ancien GLB). Captures `production/qa/evidence/tireur-machine-2026-12-10/`
   (`tools/qa/capture_tireur_machine.gd`). Reste : écoute et jugement en jeu par Juan ; à 3,5 m/s les petites pattes
   glissent encore un peu (cycle 0,4 s).
+- 2026-12-10 (Claude, fil « Corriger la lumière de Sévère et de la Brèche ») : Sévère trop claire = liseré du matériau,
+  réglé par la PR 331. Brèche : remparts blanc-lavande à cause de l'aura additive `WeaponAura.RAMPART` (coque gonflée de
+  0,03 à intensité 0,8 qui couvrait toute la pierre vue de biais) ; passée en fin liseré (largeur 0,012, intensité 0,3,
+  `swell` 0,3), les coups la font toujours monter. Le contre-jour d'accent n'y était pour rien (testé à 0). Captures
+  Vulkan caméra de jeu : `production/qa/evidence/lumiere-severe-breche-2026-12-10/`. Reste : avis de Juan David au PC.
 - 2026-12-10 (Claude, fil « Demain-9 blanc et sur la pointe des pieds ») : **Demain-9 n'est plus blanche** : le liseré
   du matériau (`look > rim` 1,0, `rim_tint` 0) ajoute dans Godot 4.7 toute la lumière de chaque lampe en blanc, sans
   tenir compte de son angle, sur tout un modèle rugueux (cheveux et combinaison noirs rendus blancs). Les 4 héros
