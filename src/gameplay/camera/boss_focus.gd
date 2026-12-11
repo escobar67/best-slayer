@@ -100,7 +100,7 @@ static func aim_point(boss: Node3D, c: Dictionary) -> Vector3:
 	var scale := 1.0
 	if data is Dictionary and (data as Dictionary).get("model") is Dictionary:
 		scale = float(((data as Dictionary)["model"] as Dictionary).get("scale", 1.0))
-	return boss.global_position + Vector3.UP * float(c.get("aim_up_m", 1.6)) * clampf(scale, 0.5, 3.0)
+	return boss.global_position + Vector3.UP * float(c.get("aim_up_m", 1.6)) * clampf(scale, 0.5, 4.0)
 
 
 ## Hauteur (m) du sujet d'une entrée mise en scène à cadrer en gros plan (la porte de forge pendant les coups) ; -1
@@ -139,3 +139,16 @@ static func look_angles(from: Vector3, to: Vector3) -> Vector2:
 ## chemin. Pure. Exemple : `approach(0.0, PI / 2, 8.0, 1.0)` ≈ PI / 2.
 static func approach(current: float, target: float, k: float, dt: float) -> float:
 	return lerp_angle(current, target, 1.0 - exp(-maxf(k, 0.0) * maxf(dt, 0.0)))
+
+
+## Vrai si `boss` se bat (vivant, entrée finie) à moins de `range_m` m de `from` : la caméra du combat de boss recule
+## (`feedback.json > boss_fight_camera`, audit AAA point 14). Pur sur l'objet lu.
+static func fighting(boss: Object, from: Vector3, range_m: float) -> bool:
+	if not is_instance_valid(boss) or bool(boss.get("is_dead")) or entering(boss) or not boss is Node3D:
+		return false
+	return (boss as Node3D).global_position.distance_to(from) <= range_m
+
+
+## Part (0 à 1) du recul de combat qui avance vers `target` en `dt` s à la vitesse `k` (/s). Pure.
+static func ease_share(share: float, target: float, k: float, dt: float) -> float:
+	return lerpf(share, target, 1.0 - exp(-k * dt))

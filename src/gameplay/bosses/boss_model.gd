@@ -101,6 +101,27 @@ static func _first(has: Array, wanted: Array) -> String:
 	return ""
 
 
+## Clips prêtés (`model.clip_alias` : nom voulu -> clip existant) : une attaque neuve joue un clip du modèle tant que
+## le GLB n'a pas le sien (Bélier du Contremaître → `move`, 2026-12-11). Un clip déjà présent n'est jamais remplacé.
+## Renvoie les noms ajoutés.
+static func add_clip_aliases(anim: AnimationPlayer, aliases: Dictionary) -> Array[String]:
+	var added: Array[String] = []
+	if anim == null:
+		return added
+	# Bibliothèque par défaut (« ») : le clip prêté garde un nom nu, comme ceux du GLB
+	if not anim.has_animation_library(&""):
+		anim.add_animation_library(&"", AnimationLibrary.new())
+	var lib := anim.get_animation_library(&"")
+	for wanted: String in aliases:
+		var source := str(aliases[wanted])
+		if wanted.begins_with("_") or anim.has_animation(wanted) or not anim.has_animation(source):
+			continue
+		# Copie : la boucle se règle par nom de clip, l'original garde la sienne
+		lib.add_animation(wanted, anim.get_animation(source).duplicate() as Animation)
+		added.append(wanted)
+	return added
+
+
 ## Vrai si un coup reçu dans cet état joue `hit` (jamais pendant une préparation ou un coup : télégraphe lisible).
 static func hit_allowed(state: int) -> bool:
 	return state == CHOOSE or state == REPOSITION
@@ -151,6 +172,7 @@ func setup(p_boss: Node3D, model_cfg: Dictionary) -> Array:
 	_rouages = RouagesVivants.install(model, cfg.get("rouages_vivants", {}))
 	player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if player != null:
+		add_clip_aliases(player, cfg.get("clip_alias", {}))
 		var loops: Array = cfg.get("loops", [])
 		for clip: String in player.get_animation_list():
 			var looped := clip in ["idle", "move", "stunned", "recover"] or loops.has(clip)

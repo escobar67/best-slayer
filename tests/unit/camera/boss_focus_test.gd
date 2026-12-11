@@ -88,3 +88,31 @@ func test_aim_point_follows_model_scale() -> void:
 	b.global_position = Vector3(3, 0, 4)
 	var p := BossFocus.aim_point(b, CFG)
 	assert_vector(p).is_equal_approx(Vector3(3, 3.2, 4), Vector3.ONE * 0.001)
+
+
+# --- Recul du combat de boss (audit AAA point 14, 2026-12-11) -------------------------------------------
+
+func test_fighting_is_true_only_after_the_entry_and_within_range() -> void:
+	# Arrange
+	var b := _boss()
+	b.global_position = Vector3(10.0, 0.0, 0.0)
+	# Act / Assert : entrée en cours → pas encore de recul
+	assert_bool(BossFocus.fighting(b, Vector3.ZERO, 45.0)).is_false()
+	# Act / Assert : il se bat, à portée
+	b.state = 1
+	assert_bool(BossFocus.fighting(b, Vector3.ZERO, 45.0)).is_true()
+	# Act / Assert : trop loin, ou mort
+	assert_bool(BossFocus.fighting(b, Vector3.ZERO, 5.0)).is_false()
+	b.is_dead = true
+	assert_bool(BossFocus.fighting(b, Vector3.ZERO, 45.0)).is_false()
+
+
+func test_fight_share_eases_towards_its_target_without_overshoot() -> void:
+	# Arrange
+	var share := 0.0
+	# Act : une seconde à 60 images/s, k = 1,2
+	for i in 60:
+		share = BossFocus.ease_share(share, 1.0, 1.2, 1.0 / 60.0)
+	# Assert : 1 − e^(−1,2) ≈ 0,70, jamais au-delà de la cible
+	assert_float(share).is_equal_approx(1.0 - exp(-1.2), 0.01)
+	assert_float(BossFocus.ease_share(0.99, 1.0, 50.0, 1.0)).is_less_equal(1.0)

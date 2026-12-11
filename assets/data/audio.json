@@ -1231,6 +1231,38 @@
 				"bos_contremaitre_attack_furnace_1.wav"
 			]
 		},
+		"bos_contremaitre_windup_ram": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_contremaitre_windup_chain_1.wav"
+			]
+		},
+		"bos_contremaitre_attack_ram": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_contremaitre_attack_furnace_1.wav"
+			]
+		},
+		"bos_contremaitre_windup_leap": {
+			"volume_db": -8.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_contremaitre_windup_furnace_1.wav"
+			]
+		},
+		"bos_contremaitre_attack_leap": {
+			"volume_db": -5.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"bos_contremaitre_attack_pilon_1.wav"
+			]
+		},
 		"bos_mere_crachat_windup_mortar": {
 			"volume_db": -8.0,
 			"bus": "Effets",

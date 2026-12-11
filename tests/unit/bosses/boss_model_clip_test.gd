@@ -56,3 +56,22 @@ func test_hit_reaction_never_covers_a_telegraph_or_a_strike() -> void:
 func test_model_without_scene_is_ignored() -> void:
 	assert_object(BossModel.scene_for({})).is_null()
 	assert_object(BossModel.scene_for({"scene": "res://assets/models/bosses/absent.glb"})).is_null()
+
+
+func test_clip_alias_lends_an_existing_clip_under_the_new_name_without_touching_its_loop() -> void:
+	# Arrange : un lecteur avec `move` en boucle
+	var anim: AnimationPlayer = auto_free(AnimationPlayer.new())
+	var lib := AnimationLibrary.new()
+	var move := Animation.new()
+	move.loop_mode = Animation.LOOP_LINEAR
+	lib.add_animation(&"move", move)
+	lib.add_animation(&"idle", Animation.new())
+	anim.add_animation_library(&"", lib)
+	# Act : `attack_ram` emprunte `move`, `idle` existe déjà, `ghost` n'a pas de source
+	var added := BossModel.add_clip_aliases(anim, {"_doc": "x", "attack_ram": "move", "idle": "move", "ghost": "nope"})
+	anim.get_animation(&"attack_ram").loop_mode = Animation.LOOP_NONE
+	# Assert
+	assert_array(added).contains_exactly(["attack_ram"])
+	assert_bool(anim.has_animation(&"attack_ram")).is_true()
+	assert_bool(anim.has_animation(&"ghost")).is_false()
+	assert_int(anim.get_animation(&"move").loop_mode).is_equal(Animation.LOOP_LINEAR)

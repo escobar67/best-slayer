@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Rendre les boss plus imposants », audit AAA point 14) : **Contremaître ×1,5 + 2 attaques +
+  caméra de combat de boss**. `bosses.json > contremaitre > model.scale` 3,15 (capsule de `contremaitre.tscn` 2,55 ×
+  7,8 m), portées agrandies (pilon, moulinet, coulée, hauteur du grappin). Bélier (`ram`, phase 1+) : couloir jusqu'au
+  mur, charge à travers l'arène, onde à sauter et coincé 1,4 s ; 2 charges en phase 2. Chute de la presse (`leap`,
+  phase 2) : disque qui suit le héros puis se fige, saut de 7 m, impact + onde. Clips prêtés `model.clip_alias`
+  (`boss_model.add_clip_aliases`), sons prêtés dans `audio.json`. Caméra : `feedback.json > boss_fight_camera` (recul
+  2,6 m, +6° de champ, tous les boss, `HeroCamera.update_boss_fight`). Capture `tools/qa/capture_boss_imposant.gd --
+  <carte> <suffixe>`. data_version 210. Reste : clips dédiés (accord de Juan David pour toucher au GLB), changement de
+  décor par phase, mêmes ajouts pour les 3 autres boss.
 - 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **défaite mise en scène comme la
   victoire** (retour de Juan David : « trop brutal, je ne vois même pas mon personnage mourir »). `VictoryStage.start(...,
   "defeat_stage")` : le clip de mort continue, plongée lente sur le corps, ennemis figés autour (pas de dissolution),
