@@ -7,6 +7,8 @@ extends Node3D
 
 const LoadPolicy := preload("res://src/core/load_policy.gd")
 const Rng := preload("res://src/core/rng.gd")
+const RecyclerScraps := preload("res://src/levels/recycler_scraps.gd")
+const GameRngScript := preload("res://src/core/game_rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const LIGHT_POOL_SHADER := preload("res://assets/shaders/fx_light_pool.gdshader")
 const BossPreload := preload("res://src/gameplay/waves/boss_preload.gd")
@@ -103,6 +105,9 @@ var current_wave := 0
 ## et `_physics_process` ne doit rien tirer : audit du 2026-12-04, point 75 (portes tirées sans graine ou avec celle
 ## de la partie précédente).
 var _match_started := false
+## Boss final de la partie, tiré dès le début (apparition R1, oui de Juan David du 2026-12-11) : les morceaux du Grand
+## Recycleur doivent être dans l'arène avant qu'il arrive.
+var final_boss_id := ""
 var current_special := ""
 var boss: Node3D
 ## Scènes et modèles de boss déjà obtenus (gardés pour les boss suivants de la partie : le cache de Godot ne garde
@@ -218,6 +223,8 @@ func _ready() -> void:
 		server.practice = true
 	server.start(mode, cfg, chosen_seed, team_mode)
 	_match_started = true
+	final_boss_id = final_boss_for(mode_cfg, GameData.get_domain("bosses"), Rng.master_seed())
+	_place_recycler_scraps()
 	server.kills_changed.connect(func(k: int) -> void: kills_changed.emit(k))
 	server.respawns_changed.connect(func(n: int) -> void: lives_changed.emit(n))
 	server.hero_respawning.connect(func(s: float, n: int) -> void: hero_respawning.emit(s, n))
@@ -273,6 +280,8 @@ func _start_replica(players: Array, team_mode: String) -> void:
 		if p == Phase.BREAK:
 			Feedback.wave_finale())
 	_focus_local_camera()
+	final_boss_id = final_boss_for(mode_cfg, GameData.get_domain("bosses"), Rng.master_seed())
+	_place_recycler_scraps()   # même graine et même décor que l'hôte : mêmes places
 	_player = _local_hero()
 	_local_slot = server.slot_of_hero(_player) if is_instance_valid(_player) else 0
 	var session := get_tree().get_first_node_in_group(&"net_session")
@@ -1257,12 +1266,36 @@ func _start_mid_boss() -> void:
 func _start_final_boss() -> void:
 	_final_started = true
 	_boss_is_final = true
-	var boss_id := str(mode_cfg.get("final_boss", ""))
-	if boss_id == "random":
-		# Tranche verticale : un des boss du biome, tiré au hasard à graine
-		var pool: Array = GameData.get_domain("bosses").get("final_boss_pool", ["contremaitre"])
-		boss_id = str(Rng.stream("boss").pick(pool.duplicate()))
+	var boss_id := final_boss_id if final_boss_id != "" \
+			else final_boss_for(mode_cfg, GameData.get_domain("bosses"), Rng.master_seed())
 	_spawn_boss(boss_id, 1.0, 1.0)
+
+
+## Boss final d'un mode : son identifiant, ou pour "random" un boss de `final_boss_pool` tiré de la graine maître (flux
+## dérivé « final_boss », sans consommer les flux de jeu) ; même graine ⇒ même boss, connu dès le début de la partie.
+static func final_boss_for(mode_config: Dictionary, bosses: Dictionary, master: int) -> String:
+	var boss_id := str(mode_config.get("final_boss", ""))
+	if boss_id != "random":
+		return boss_id
+	var pool: Array = bosses.get("final_boss_pool", ["contremaitre"])
+	return str(GameRngScript.new(Rng.derive_stream_seed(master, "final_boss")).pick(pool.duplicate()))
+
+
+## Pose les morceaux du Grand Recycleur dans l'arène s'il est le boss final (ou en Entraînement), une fois le décor et
+## ses collisions en place (src/levels/recycler_scraps.gd).
+func _place_recycler_scraps() -> void:
+	var c: Variant = (GameData.get_domain("bosses").get("grand_recycleur", {}) as Dictionary).get("scraps", {})
+	if not (c is Dictionary) or (c as Dictionary).is_empty() or not bool((c as Dictionary).get("enabled", true)):
+		return
+	if not RecyclerScraps.wanted(final_boss_id, practice):
+		return
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_inside_tree() or get_parent().get_node_or_null(^"RecyclerScraps") != null:
+		return
+	var scraps := RecyclerScraps.new()
+	get_parent().add_child(scraps)
+	scraps.build(Rng.master_seed(), c, float(cfg.get("arena_half_size", 27.0)))
 
 
 ## Lance le chargement en tâche de fond des scènes des boss et de leurs modèles 3D (si ce poste le permet,

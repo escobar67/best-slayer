@@ -82,11 +82,12 @@ func test_other_bosses_still_rise_from_the_ground() -> void:
 	# Arrange
 	var waves := arena.get_node("WaveManager")
 	# Act
-	waves.call("practice_spawn_boss", "grand_recycleur")   # la Mère-Crachat saute depuis M2 (2026-12-11)
+	# la Mère-Crachat saute (M2), l'Astrarique sort d'une Faille (A2), le Recycleur s'assemble de ses morceaux (R1)
+	waves.call("practice_spawn_boss", "grand_recycleur")
 	var boss := waves.get("boss") as Node3D
 	await get_tree().process_frame
 	await get_tree().process_frame
 	# Assert
 	var arrival := boss.find_child("Arrival", true, false)
 	assert_object(arrival).is_not_null()
-	assert_bool(arrival.has_method("clip_request")).is_false()
+	assert_str(arrival.get_script().resource_path).not_contains("boss_door_arrival")
