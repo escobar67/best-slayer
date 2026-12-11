@@ -38,6 +38,8 @@ const MODELS := {
 }
 const Motion := preload("res://src/gameplay/enemies/enemy_motion.gd")
 const Animator := preload("res://src/gameplay/enemies/enemy_animator.gd")
+const CrowdVariety := preload("res://src/vfx/crowd_variety.gd")
+const EnemyVariety := preload("res://src/vfx/enemy_variety.gd")
 ## Scènes des modèles gardées en mémoire (audit du 2026-11-13) : sans référence, Godot libère le GLB dès qu'il est
 ## instancié et le relit à chaque apparition (2 à 11 ms par ennemi, une vague en fait apparaître plusieurs à la fois).
 static var _scenes := {}
@@ -130,7 +132,28 @@ static func _use_model(enemy: Node3D, body: Node3D, id: String) -> Array:
 			continue                            # cartes cuites ou réglé par les données
 		m.metallic *= 0.5                       # moins de reflets parasites sur la texture générée
 		m.roughness = maxf(m.roughness, 0.7)
+	_apply_look(enemy, model, id, mats)
 	return mats
+
+
+## Variante d'aspect propre à cet ennemi (audit AAA constat 10, 2026-12-11 ; feedback.json > crowd_variety > looks) :
+## teinte désaturée multipliée aux matériaux du modèle (déjà propres à l'ennemi), rugosité, carrure et taille du
+## modèle seul (collisions inchangées). Les couleurs de rôle (télégraphes, tirs, feu) ne passent pas par ici.
+static func _apply_look(enemy: Node3D, model: Node3D, id: String, mats: Array) -> void:
+	if bool(enemy.get("is_elite")):
+		return   # l'Élite garde la matière de son type : il se signale par sa taille et son liseré (constat 16)
+	var cfg := CrowdVariety.config(GameData.get_domain("feedback"))
+	var v := EnemyVariety.look(cfg, enemy.get_instance_id(), id)
+	if str(v["name"]) == "" and (v["scale"] as Vector3) == Vector3.ONE:
+		return
+	var tint: Color = v["tint"]
+	var rough := float(v["roughness_add"])
+	for m: BaseMaterial3D in mats:
+		var c := m.albedo_color
+		m.albedo_color = Color(c.r * tint.r, c.g * tint.g, c.b * tint.b, c.a)
+		m.roughness = clampf(m.roughness + rough, 0.0, 1.0)
+	model.scale *= v["scale"] as Vector3
+	enemy.set_meta(&"look", str(v["name"]))
 
 
 static func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg := Vector3.ZERO, scale := Vector3.ONE) -> MeshInstance3D:

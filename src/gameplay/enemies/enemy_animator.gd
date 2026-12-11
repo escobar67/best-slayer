@@ -16,6 +16,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const EnemyDissolve := preload("res://src/vfx/enemy_dissolve.gd")
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 const CrowdVariety := preload("res://src/vfx/crowd_variety.gd")
+const EnemyVariety := preload("res://src/vfx/enemy_variety.gd")
 ## Priorité « ambiance » du budget de lisibilité (readability_model.gd > P4) pour les braises de la dissolution.
 const P4_AMBIENT := 4
 
@@ -52,6 +53,14 @@ var _clock := 0.0
 ## Variété de la foule (2026-12-08, crowd_variety.gd) : réglages (vide = ancien comportement) et graine de l'instance.
 var _variety := {}
 var _vid := 0
+## Constat 10 de l'audit AAA (2026-12-11, enemy_variety.gd) : manière de frapper de l'instance, réaction au coup
+## (ressort angulaire : angle, vitesse, coup lourd en cours), recul visuel et lacet du buste.
+var _style := {}
+var _fl := Vector2.ZERO
+var _fl_v := Vector2.ZERO
+var _fl_soft := false
+var _step := Vector3.ZERO
+var _yaw := 0.0
 
 
 ## Branche l'animateur sur `p_enemy` ; `model` est le GLB instancié (enfant de ce nœud).
@@ -64,6 +73,7 @@ func setup(p_enemy: Node3D, model: Node, p_enemy_id: String) -> void:
 	prepare_player(player)
 	_variety = CrowdVariety.config(GameData.get_domain("feedback"))
 	_vid = enemy.get_instance_id()
+	_style = EnemyVariety.strike_style(_variety, _vid)
 	_last_health = float(enemy.get("health"))
 	if enemy.has_signal("ai_phase_changed"):
 		enemy.connect("ai_phase_changed", _on_phase_changed)
@@ -122,12 +132,14 @@ func _process(delta: float) -> void:
 		if _hold_left <= 0.0:
 			player.speed_scale = AttackWeight.recover_rate(_weight) if phase == Phase.RECOVER else 1.0
 		return
-	_apply_weight(phase, delta)
 	var health := float(enemy.get("health"))
-	if health < _last_health and health > 0.0 and hit_allowed(phase):
-		_play("hit", 1.0, true)
-		_lock_left = player.current_animation_length
+	if health < _last_health and health > 0.0:
+		_flinch(phase)
+		if hit_allowed(phase):
+			_play("hit", 1.0, true)
+			_lock_left = player.current_animation_length
 	_last_health = health
+	_apply_weight(phase, delta)
 	if _lock_left > 0.0:
 		return
 	var v: Vector3 = enemy.get("velocity")
@@ -142,10 +154,10 @@ func _process(delta: float) -> void:
 		player.speed_scale = AttackWeight.recover_rate(_weight)   # retour au repos ralenti : geste lourd
 
 
-## Pose d'anticipation, de frappe et de récupération ajoutée au modèle (ce nœud), lissée ; jamais à l'ennemi.
+## Pose ajoutée au modèle (ce nœud), lissée ; jamais à l'ennemi : anticipation, frappe et récupération (poids des
+## attaques), manière de frapper de l'instance (enroulement du buste, armement plus ou moins profond) et réaction
+## au dernier coup reçu (ressort angulaire, recul d'un pas sur un coup lourd).
 func _apply_weight(phase: int, delta: float) -> void:
-	if _weight.is_empty():
-		return
 	_clock += delta
 	var t := 0.0
 	if phase == Phase.WINDUP:
@@ -153,14 +165,51 @@ func _apply_weight(phase: int, delta: float) -> void:
 	elif phase == Phase.RECOVER:
 		var rec: Variant = enemy.get("recover_time")
 		t = float(enemy.get("phase_time")) / maxf(float(rec) if rec != null else 0.6, 0.05)
-	var target: Dictionary = AttackWeight.pose(phase, t, _weight)
-	var rate := float(_weight.get("strike_snap", 40.0)) if phase == Phase.ACTIVE else float(_weight.get("smooth", 14.0))
-	var k := 1.0 - exp(-rate * delta)
-	_lean = lerpf(_lean, float(target["lean"]), k)
-	_crouch = lerpf(_crouch, float(target["crouch"]), k)
-	rotation.x = -_lean   # + = buste vers l'avant (−Z)
-	var shake := float(target["tremble"]) * float(_weight.get("tremble_m", 0.03))
-	position = Vector3(sin(_clock * 55.0) * shake, -_crouch, 0.0)
+	var shake := 0.0
+	if not _weight.is_empty():
+		var target: Dictionary = AttackWeight.pose(phase, t, _weight)
+		var rate := float(_weight.get("strike_snap", 40.0)) if phase == Phase.ACTIVE else float(_weight.get("smooth", 14.0))
+		var k := 1.0 - exp(-rate * delta)
+		var depth := float(_style.get("depth", 1.0))
+		_lean = lerpf(_lean, float(target["lean"]) * depth, k)
+		_crouch = lerpf(_crouch, float(target["crouch"]) * depth, k)
+		shake = float(target["tremble"]) * float(_weight.get("tremble_m", 0.03))
+	var yaw_target := EnemyVariety.strike_yaw(_style, _variety, phase, t, Phase.WINDUP, Phase.ACTIVE, Phase.RECOVER)
+	var strike: Dictionary = _variety.get("strike", {})
+	var yaw_rate := float(strike.get("snap", 30.0)) if phase == Phase.ACTIVE else float(strike.get("smooth", 10.0))
+	_yaw = lerpf(_yaw, yaw_target, 1.0 - exp(-yaw_rate * delta))
+	if _fl != Vector2.ZERO or _fl_v != Vector2.ZERO:
+		var next := EnemyVariety.flinch_step(_variety, _fl, _fl_v, delta, _fl_soft)
+		_fl = next[0]
+		_fl_v = next[1]
+		if _fl.length() < 0.001 and _fl_v.length() < 0.01:
+			_fl = Vector2.ZERO
+			_fl_v = Vector2.ZERO
+			_fl_soft = false
+	if _step != Vector3.ZERO:
+		var back := float((_variety.get("flinch", {}) as Dictionary).get("step_return", 6.0))
+		_step = _step.lerp(Vector3.ZERO, 1.0 - exp(-back * delta))
+		if _step.length() < 0.002:
+			_step = Vector3.ZERO
+	rotation = Vector3(-_lean + _fl.x, _yaw, _fl.y)   # x : + = buste vers l'arrière (−_lean : penché avant)
+	position = Vector3(sin(_clock * 55.0) * shake, -_crouch, 0.0) + _step
+
+
+## Coup reçu : le corps visuel part dans le sens du coup (de face, de côté), plus fort et plus lent sur un coup
+## lourd, à peine pendant la préparation et le coup (le télégraphe reste lisible). Présentation seule.
+func _flinch(phase: int) -> void:
+	if _variety.is_empty() or not is_instance_valid(enemy):
+		return
+	var origin: Vector3 = enemy.get("last_hit_origin")
+	var push := enemy.global_position - origin
+	if origin == Vector3.ZERO:
+		push = Vector3.ZERO
+	var local := global_basis.inverse() * push if is_inside_tree() else push
+	var heavy := bool(enemy.get("last_hit_heavy"))
+	var kick := EnemyVariety.flinch_kick(_variety, local, heavy, not hit_allowed(phase))
+	_fl_v += kick["spin"] as Vector2
+	_fl_soft = _fl_soft or bool(kick["soft"])
+	_step += kick["step"] as Vector3
 
 
 ## Arrêt de frame de l'attaquant quand son coup touche un héros (feedback.json > enemy_weight > hit_hold_s).
@@ -262,7 +311,7 @@ func _make_corpse(xf: Transform3D) -> void:
 	player.play("death", 0.05)
 	current = "death"
 	var length := (player.get_animation("death").length if player.has_animation("death") else 0.5) / death_rate
-	_stage_death(corpse, xf)
+	length += _stage_death(corpse, xf, death_rate)
 	var cfg := EnemyDissolve.config(GameData.get_domain("feedback"))
 	if not bool(cfg.get("enabled", true)):
 		# Ancien comportement (réglage enabled = false) : le corps reste au sol puis s'enfonce d'un bloc
@@ -283,31 +332,66 @@ func _make_corpse(xf: Transform3D) -> void:
 
 
 ## Mise en scène propre à chaque mort (2026-12-08, crowd_variety.gd > death_plan) : la dépouille fait face au coup
-## qui l'a tuée, glisse dans son sens (plus loin sur un coup lourd) et bascule en arrière d'un angle qui lui est propre.
-## Présentation seule : la dépouille n'a ni collision ni groupe.
-func _stage_death(corpse: Node3D, xf: Transform3D) -> void:
+## qui l'a tuée, glisse dans son sens (plus loin sur un coup lourd) et bascule d'un angle qui lui est propre.
+## Façon de mourir (2026-12-11, enemy_variety.gd > death_style) : « chute » (en arrière), « avant » (tombe face au
+## sol), « projete » (coup lourd : soulevé, jeté loin en tournant), « agonie » (la machine tressaute, son geste
+## ralenti, puis lâche). Renvoie le temps (s) ajouté avant la fin de la chute. Présentation seule : la dépouille
+## n'a ni collision ni groupe.
+func _stage_death(corpse: Node3D, xf: Transform3D, death_rate: float) -> float:
 	if _variety.is_empty() or not is_instance_valid(enemy):
-		return
+		return 0.0
 	var origin: Vector3 = enemy.get("last_hit_origin")
 	var killer: Variant = enemy.get("killer")
 	if origin == Vector3.ZERO and killer is Node3D and is_instance_valid(killer):
 		origin = (killer as Node3D).global_position
-	var plan := CrowdVariety.death_plan(_variety, _vid, xf.origin, origin, -xf.basis.z, bool(enemy.get("last_hit_heavy")))
-	corpse.rotate_y(float(plan["yaw"]))
-	var tween := corpse.create_tween().set_parallel(true)
+	var heavy := bool(enemy.get("last_hit_heavy"))
+	var plan := CrowdVariety.death_plan(_variety, _vid, xf.origin, origin, -xf.basis.z, heavy)
+	var style := EnemyVariety.death_style(_variety, _vid, heavy)
+	var sp := EnemyVariety.death_params(_variety, style)
 	var push: Vector3 = plan["push"]
-	var slide := float(plan["slide_m"])
+	var slide := float(plan["slide_m"]) * float(sp.get("slide_mult", 1.0))
+	var tip := absf(float(plan["tip"])) * float(sp.get("tip_mult", 1.0))
+	var slide_s := maxf(float(plan["slide_s"]) * float(sp.get("time_mult", 1.0)), 0.01)
+	var yaw := float(plan["yaw"]) + CrowdVariety.signed(_vid, 89) * deg_to_rad(float(sp.get("spin_deg", 0.0)))
+	if style == "avant":
+		tip = -tip   # + = vers l'arrière (rotation.x = −penché avant, voir _apply_weight) : ici face au sol
+	corpse.rotate_y(yaw)
+	var delay := 0.0
+	var extra := 0.0
+	if style == "agonie":
+		# La machine refuse de tomber : geste ralenti et secousses, puis la chute reprend à son allure
+		delay = float(sp.get("hold_s", 0.4))
+		var slow := clampf(float(sp.get("clip_slow", 0.3)), 0.05, 1.0)
+		extra = delay * (1.0 - slow)
+		player.speed_scale = death_rate * slow
+		var shake_m := float(sp.get("shake_m", 0.04))
+		var hz := float(sp.get("shake_hz", 22.0))
+		var jolt := func(u: float) -> void:
+			var a := shake_m * (1.0 - u * 0.5)
+			position = Vector3(sin(u * delay * hz * TAU) * a, 0.0, cos(u * delay * hz * 0.7 * TAU) * a * 0.6)
+		var hold := corpse.create_tween()
+		hold.tween_method(jolt, 0.0, 1.0, delay)
+		hold.tween_callback(func() -> void:
+			position = Vector3.ZERO
+			if player != null:
+				player.speed_scale = death_rate)
+	var tween := corpse.create_tween().set_parallel(true)
 	if slide > 0.0:
-		var s := maxf(float(plan["slide_s"]), 0.01)
-		tween.tween_property(corpse, "position:x", corpse.position.x + push.x * slide, s) \
-			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tween.tween_property(corpse, "position:z", corpse.position.z + push.z * slide, s) \
-			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	var tip := float(plan["tip"])
+		tween.tween_property(corpse, "position:x", corpse.position.x + push.x * slide, slide_s) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(delay)
+		tween.tween_property(corpse, "position:z", corpse.position.z + push.z * slide, slide_s) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(delay)
+	var lift := float(sp.get("lift_m", 0.0)) * (float(enemy.get("_visual_scale")) if enemy.get("_visual_scale") != null else 1.0)
+	if lift > 0.0:
+		# Projeté : arc soulevé puis retombée, le temps de la glissade
+		var y0 := corpse.position.y
+		var arc := corpse.create_tween()
+		arc.tween_property(corpse, "position:y", y0 + lift, slide_s * 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		arc.tween_property(corpse, "position:y", y0, slide_s * 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if absf(tip) > 0.0001:
-		# + = vers l'arrière (rotation.x = −penché avant, voir _apply_weight)
-		tween.tween_property(self, "rotation:x", tip, float(plan["slide_s"]) * 1.6) \
-			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(self, "rotation:x", tip, slide_s * 1.6) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).set_delay(delay)
+	return extra
 
 
 ## Début de la dissolution : matériaux remplacés, avancement 0 → 1, léger affaissement, braises et suie ; la

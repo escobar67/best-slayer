@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Rendre les ennemis moins monotones », audit AAA constat 10) : **chaque ennemi a son
+  aspect, sa réaction aux coups, sa manière de frapper et sa façon de mourir** (présentation seule, hachage de
+  l'instance, jamais `Rng`). `src/vfx/enemy_variety.gd` + `feedback.json > crowd_variety > looks / flinch / strike /
+  death_styles` : 3 matières par type (teinte désaturée, `bright` pour éclaircir une texture sombre, carrure, taille
+  ±5 %, appliquées dans `enemy_shapes.gd > _apply_look`) ; le corps part dans le sens du coup (ressort amorti, coup
+  lourd : chancelle et recule de 0,35 m, à 20 % pendant préparation et coup) ; droitier ou gaucher (buste enroulé à la
+  préparation, déroulé au coup, durées inchangées) ; morts « chute », « avant », « projete » (coups lourds), « agonie »
+  (`enemy_animator.gd > _stage_death`). Tests `tests/unit/vfx/enemy_variety_test.gd`. Capture :
+  `tools/qa/capture_ennemis_variete.gd` (OpenGL, ≈ 1 min) → `production/qa/evidence/ennemis-variete-2026-12-11/`.
+  Reste : vrai renversement au sol (demande un état « à terre » côté IA, donc gameplay), clips « touché » de côté
+  dans les GLB, avis de Juan David en jeu.
 - 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **défaite mise en scène comme la
   victoire** (retour de Juan David : « trop brutal, je ne vois même pas mon personnage mourir »). `VictoryStage.start(...,
   "defeat_stage")` : le clip de mort continue, plongée lente sur le corps, ennemis figés autour (pas de dissolution),
