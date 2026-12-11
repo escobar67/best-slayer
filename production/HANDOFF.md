@@ -15,8 +15,16 @@
   priorité 2 à −8 dB, donc éteint par la distance : priorité 1, −1 dB, baisse la musique) ; **cible verticale** face
   caméra au buste du héros (`laser_reticle.gdshader`, plus aucun cercle au sol : lueur d'impact et brûlure au sol
   retirées) ; **rayon plus puissant** (plus épais, filaments électriques dans le shader, impact au mur continu avec
-  éclairs, éclats et fumée, gerbe sur chaque héros touché : `LaserBeamFx.hit_fx`). data_version 208. Captures
+  éclairs, éclats et fumée, gerbe sur chaque héros touché : `LaserBeamFx.hit_fx`). data_version 209. Captures
   `production/qa/evidence/laser-crapaud/v3/`.
+- 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **nouvelles polices du jeu entier +
+  caméra de victoire qui avance vers le héros**. Juan David trouvait Cinzel/Inter « trop casual » et a choisi
+  « Gravé + condensé » : Marcellus SC (titres, libellés courts) + Barlow Semi Condensed Medium/SemiBold/Bold (texte,
+  boutons, chiffres tabulaires), tout passe par `src/core/ui_fonts.gd` ; Inter reste seulement en secours des symboles
+  (→ ◆ ♥). Crédits et licences OFL : `assets/ui/credits.json`, `assets/ui/fonts/CREDITS.md`. Caméra :
+  `feedback.json > victory_stage > shot` (recule puis avance jusqu'à 3,5 m de face). Écran « héros » : Maîtrise
+  serrée (`MetaEndPanel.compact`) et colonne gauche bornée au-dessus des boutons (test
+  `test_hero_layout_left_column_stays_above_the_buttons`). data_version 208.
 - 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **moment héros 3D à la victoire**
   (retour de Juan David : « pas digne d'un jeu AAA »). `src/gameplay/camera/victory_stage.gd` (présentation seule) :
   ennemis restants dissous en vague depuis le héros (`enemy_dissolve.gd`), caméra de cinéma qui tourne autour du

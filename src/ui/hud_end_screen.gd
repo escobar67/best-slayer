@@ -218,6 +218,7 @@ func _apply_hero_layout() -> void:
 	_right.custom_minimum_size = Vector2(560, 0)
 	_right_bottom = BASE.y - 132.0
 	recap_panel.set("show_sources", false)
+	meta_panel.set("compact", true)
 	recap_panel.set("reason_width", 330)
 	_buttons.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_buttons.position = Vector2(_left_x, BASE.y - 40 - 62)
@@ -593,6 +594,9 @@ func _animate(t: float) -> void:
 	if layout == "hero":
 		_right.reset_size()
 		_right.position.y = _right_bottom - _right.size.y
+		# La colonne de gauche ne descend jamais sur les boutons : elle remonte si son contenu grandit (police, langue).
+		_left.reset_size()
+		_left.position.y = minf(318.0, _buttons.position.y - 24.0 - _left.size.y)
 	var count_at := float(anim.get("count_at", 0.75))
 	var count_s := float(anim.get("count_s", 1.1))
 	for tile: Dictionary in _tiles:
