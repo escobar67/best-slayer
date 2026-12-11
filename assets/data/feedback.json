@@ -490,7 +490,7 @@
 		"hero_lean": {"enabled": true, "accel_k": 0.007, "accel_smooth": 12.0, "run_pitch_deg": 6.5, "run_speed": 6.0, "max_pitch_deg": 11.0, "max_roll_deg": 9.0, "roll_mult": 1.0, "spring": 9.0, "attack_mult": 0.4}
 	},
 	"boss_focus": {
-		"_doc": "Caméra verrouillée sur le boss qui apparaît (boss_focus.gd) : turn_k rotation (/s), aim_up_m visée × échelle, pitch_bias_deg, max_extra_s marge ; entrée mise en scène : zoom pour que le sujet fasse frame_share de l'écran (min_fov_deg, zoom_k).",
+		"_doc": "Verrou sur le boss qui apparaît (boss_focus.gd) : turn_k /s, aim_up_m × échelle, pitch_bias_deg, max_extra_s ; entrée mise en scène : le sujet fait frame_share de l'écran (min_fov_deg, zoom_k).",
 		"enabled": true,
 		"turn_k": 6.0,
 		"aim_up_m": 1.6,
@@ -499,6 +499,14 @@
 		"frame_share": 0.42,
 		"min_fov_deg": 34.0,
 		"zoom_k": 2.5
+	},
+	"boss_fight_camera": {
+		"_doc": "Combat de boss : recul m, ouverture ° (boss à moins de range_m), k /s.",
+		"enabled": true,
+		"extra_distance": 2.6,
+		"fov_add_deg": 6.0,
+		"range_m": 45.0,
+		"k": 1.2
 	},
 	"boss_arrival": {
 		"_doc": "Arrivée des boss : temps en part de intro_time (rise_start, reveal_share), enfouissement (m), grondement, onde et éclair d'impact ; enabled false = boss posé.",

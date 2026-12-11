@@ -70,7 +70,10 @@ fer sombre riveté, laiton, chiffons rouges, lueur à la couleur du danger ; l'A
 Cour), mais leurs silhouettes sont refaites, ils font 3 à 5 fois la taille d'un héros, et **toutes leurs attaques
 sont nouvelles**. Les valeurs ci-dessous sont celles de `assets/data/bosses.json` au moment de la refonte.
 
-**Le Contremaître** (mi-parcours, corps à corps, rouge) — « le chantier te tombe dessus ». Colosse asymétrique : bras
+**Le Contremaître** (mi-parcours, corps à corps, rouge) — « le chantier te tombe dessus ». **Audit AAA point 14 (2026-12-11)** : modèle ×1,5 (`model.scale` 3,15, capsule 2,55 × 7,8 m), portées agrandies
+en proportion (pilon 4 m à 5,5 m devant lui, moulinet 4,5 à 10,5 m, coulée 2,6 m + 14 m), deux attaques ajoutées (Bélier, Chute
+de la presse) ; pendant tout combat de boss la caméra recule de 2,6 m et s'ouvre de 6° (`feedback.json > boss_fight_camera`).
+Clips prêtés en attendant des clips dédiés (`model.clip_alias`). Colosse asymétrique : bras
 droit en pilon de presse, bras gauche en flèche de grue avec chaîne et crochet, poitrine-fourneau grillagée.
 | Attaque (`id`) | Télégraphe | Effet | Contre |
 |---|---|---|---|
@@ -78,6 +81,8 @@ droit en pilon de presse, bras gauche en flèche de grue avec chaîne et crochet
 | Marche du pilon (`pilon`) | Cercles rouges successifs (rayon 3,5 m, 4 m devant lui), 0,55 s d'écart ; il avance entre chaque | 3 impacts à 26 phys. ; le dernier lance une onde en anneau (2 → 11 m, 24 phys.) | Reculer en diagonale, **sauter** l'onde finale |
 | Moulinet (`chain`) | Couronne rouge de 4 à 9 m, 0,8 s | La chaîne balaie la couronne à ras du sol pendant 2 tours de 0,9 s : 22 phys. et recul, une fois par tour | Se coller à lui (moins de 4 m), sortir, ou sauter |
 | Coulée (`furnace`, phase 2) | 5 couloirs orange en étoile (12 m × 1,8 m), 0,9 s | Les couloirs s'embrasent (30 feu) et brûlent 2 s (16 feu/s) ; puis il est essoufflé 1,5 s, fourneau ouvert : dégâts reçus ×1,5 | Se placer entre deux couloirs, puis le punir |
+| Bélier (`ram`, 2026-12-11) | Couloir rouge de 4 m de large, du boss à travers le héros jusqu'au mur (10 à 40 m), 1,0 s | Il traverse l'arène à 19 m/s : 34 phys. et éjection sur le côté ; au mur (ou contre un obstacle bas), onde à sauter (8 m, 18 phys.) puis **coincé 1,4 s**. Phase 2 : il revise le héros (0,6 s) et repart une 2e fois | Pas de côté, se cacher derrière un obstacle bas pour l'arrêter plus tôt, le punir coincé |
+| Chute de la presse (`leap`, phase 2, 2026-12-11) | Disque rouge (rayon 4,5 m) qui suit le héros sur 60 % des 0,9 s, puis se fige | Saut de 1 s à 7 m de haut, impact 32 phys. puis onde à sauter (4 → 14 m, 22 phys.) | Sortir du disque après qu'il se fige, sauter l'onde |
 | *Hors de portée* | — | Au-delà de 15 m (aucune attaque à portée), il marche 2,2 fois plus vite | On ne le promène pas à distance |
 | *Phase 2 (≤ 50 %)* | — | Siffle 2 Faucheurs au changement de phase ; le pilon frappe 4 fois ; un grappin raté finit en Moulinet une fois sur deux ; la Coulée devient disponible | Garder ses distances après un grappin raté |
 

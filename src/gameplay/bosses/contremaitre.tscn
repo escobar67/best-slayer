@@ -4,8 +4,8 @@
 [ext_resource type="PackedScene" path="res://src/ui/health_bar_3d.tscn" id="2_bar"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
-radius = 1.7
-height = 5.2
+radius = 2.55
+height = 7.8
 
 [sub_resource type="BoxMesh" id="body_mesh"]
 size = Vector3(1.82, 1.64, 1.32)
@@ -57,7 +57,7 @@ boss_id = "contremaitre"
 turn_speed = 4.0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9, 0)
 shape = SubResource("shape")
 
 [node name="Body" type="Node3D" parent="."]
@@ -181,4 +181,4 @@ mesh = SubResource("head_mesh")
 surface_material_override/0 = SubResource("metal_mat")
 
 [node name="HealthBar3D" parent="." instance=ExtResource("2_bar")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
