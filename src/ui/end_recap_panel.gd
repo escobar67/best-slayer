@@ -19,9 +19,18 @@ var reason_width := 380
 ## Sources gardées telles quelles avant le regroupement « N autres sources » (`hud.json > end_screen_anim > source_keep`).
 var source_keep := 3
 var sources_box: VBoxContainer
+## Dégâts par source visibles (titre, barres). Faux dans la mise en page « hero », où « Détails » les ouvre.
+var show_sources := true:
+	set(v):
+		show_sources = v
+		for n: Variant in [_sources_gap, _sources_title, sources_box]:
+			if n != null:
+				(n as CanvasItem).visible = v
 var items_box: VBoxContainer
 
 var _bars: Array = []   # [[ProgressBar, part]]
+var _sources_gap: Control
+var _sources_title: Control
 
 
 func _init() -> void:
@@ -33,10 +42,10 @@ func _init() -> void:
 	items_box.add_theme_constant_override("separation", 12)
 	items_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(items_box)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 14)
-	add_child(gap)
-	Parts.section(self, tr("recap.sources_title"))
+	_sources_gap = Control.new()
+	_sources_gap.custom_minimum_size = Vector2(0, 14)
+	add_child(_sources_gap)
+	_sources_title = Parts.section(self, tr("recap.sources_title"))
 	sources_box = VBoxContainer.new()
 	sources_box.add_theme_constant_override("separation", 4)
 	sources_box.mouse_filter = Control.MOUSE_FILTER_IGNORE

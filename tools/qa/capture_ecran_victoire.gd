@@ -103,10 +103,17 @@ func _run() -> void:
 	server.call("register_kill", true)
 	server.call("win")
 	var t0 := Time.get_ticks_msec()
-	for label: String in ["0-temps-fort", "1-titre", "2-entree", "3-pose"]:
-		var at: float = {"0-temps-fort": 0.5, "1-titre": 1.25, "2-entree": 2.1, "3-pose": 5.5}[label]
+	for label: String in ["0-temps-fort", "1-camera", "2-entree", "3-pose"]:
+		var at: float = {"0-temps-fort": 0.6, "1-camera": 1.8, "2-entree": 3.2, "3-pose": 8.0}[label]
 		while Time.get_ticks_msec() - t0 < int(at * 1000.0):
 			await process_frame
 		_shot(label)
+	var hud_node: Node = current_scene.get_node("HUD")
+	var screen: Node = hud_node.get("end_screen")
+	if screen != null and str(screen.get("layout")) == "hero":
+		screen.call("toggle_details")
+		for i in 6:
+			await process_frame
+		_shot("4-details")
 	print("PV du héros avant la victoire : ", hp_before, ", après : ", float(player.get("health")))
 	quit()

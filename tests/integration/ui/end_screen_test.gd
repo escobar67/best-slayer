@@ -202,7 +202,34 @@ func test_first_result_stays_on_screen() -> void:
 	assert_object(hud.get("end_screen")).is_same(first)
 	var screens := hud.get_children().filter(func(c: Node) -> bool: return c.has_method("show_summary"))
 	assert_int(screens.size()).is_equal(1)
-	assert_int(hud.find_children("EndBackdrop*", "", true, false).size()).is_equal(1)
+	# Victoire avec le héros vivant : moment héros 3D, pas d'illustration ; la défaite qui suit n'en ajoute aucune
+	assert_object(hud.get("victory_stage")).is_not_null()
+	assert_int(hud.find_children("EndBackdrop*", "", true, false).size()).is_equal(0)
+
+
+## Victoire, héros vivant (retour du 2026-12-11 « pas digne d'un jeu AAA ») : la caméra de victoire prend l'image,
+## l'écran passe en mise en page « hero » et les ennemis restants se dissolvent puis sont cachés.
+func test_victory_plays_the_hero_moment() -> void:
+	# Arrange
+	var enemy := Node3D.new()
+	enemy.add_to_group("enemy")
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	enemy.add_child(mesh)
+	arena.add_child(enemy)
+	# Act
+	(wm.get("server") as Node).call("win")
+	await get_tree().process_frame
+	var stage: Node = hud.get("victory_stage")
+	for i in 3:
+		stage.call("_update", 1.0)
+	# Assert
+	var screen: Control = hud.get("end_screen")
+	assert_str(str(screen.get("layout"))).is_equal("hero")
+	assert_bool((stage.get("cam") as Camera3D).is_current()).is_true()
+	assert_bool(enemy.visible).is_false()
+	assert_object(mesh.get_surface_override_material(0)).is_instanceof(ShaderMaterial)
+	enemy.queue_free()
 
 
 ## Après la fin, une montée de niveau n'ouvre plus d'offre (elle mettait le jeu en pause par-dessus le bilan).
