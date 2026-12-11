@@ -122,3 +122,18 @@ func test_big_scraps_leave_the_arena_center_clear() -> void:
 		for s: Dictionary in spots:
 			var foot := Vector2((s["size"] as Vector3).x, (s["size"] as Vector3).z).length() * 0.5
 			assert_float((s["pos"] as Vector2).length() - foot).is_greater_equal(clear)
+
+
+## Même au sol (repli), un petit morceau reste hors de l'aire carrée, y compris dans les diagonales.
+func test_decor_scraps_stay_outside_the_square_play_area() -> void:
+	# Arrange : sol plat partout (aucune hauteur), aire de jeu carrée de ±22,5 m
+	var c: Dictionary = _boss()["scraps"]
+	var ground := func(p: Vector2) -> Variant:
+		return Vector3(p.x, 0.0, p.y)
+	for seed_value in [1, 77, 1234, 98765, 4242]:
+		# Act
+		var spots := RecyclerScraps.plan_decor(seed_value, c, ground, 22.5)
+		# Assert
+		for s: Dictionary in spots:
+			var p := s["pos"] as Vector3
+			assert_float(maxf(absf(p.x), absf(p.z))).is_greater_equal(22.5 + float((c["decor"]["beyond_edge_m"] as Array)[0]) - 0.01)

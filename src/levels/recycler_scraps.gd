@@ -91,7 +91,9 @@ static func plan_decor(seed_value: int, c: Dictionary, top_at: Callable, edge_m:
 			break
 		var a := rng.range_f(0.0, TAU)
 		var r := edge_m + rng.range_f(float(reach[0]), float(reach[1]))
-		var p2 := Vector2(cos(a), sin(a)) * r
+		# Aire de jeu carrée : la distance se compte au bord du carré (sinon, en diagonale, un morceau tomberait dedans)
+		var dir := Vector2(cos(a), sin(a))
+		var p2 := dir * r / maxf(absf(dir.x), absf(dir.y))
 		var model := str(models[rng.int_range(0, models.size() - 1)])
 		var yaw := rng.range_f(0.0, TAU)
 		var sc := rng.range_f(float((d.get("scale", [0.5, 0.75]) as Array)[0]), float((d.get("scale", [0.5, 0.75]) as Array)[1]))
