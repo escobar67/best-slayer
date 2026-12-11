@@ -621,7 +621,7 @@
 					"lock_color": "#E4FF9A"
 				},
 				"beam": {
-					"_doc": "Faisceau (laser_beam_fx.gd) : bouche = os muzzle_bone + muzzle_bone_length ; bout à far_height m ; mur cherché à wall_ray_height m ; radius × halo_scale = demi-largeur ; charge_* = gueule qui chauffe ; fade s.",
+					"_doc": "Faisceau (laser_beam_fx.gd) : bouche = os muzzle_bone + muzzle_bone_length ; bout à far_height m ; mur cherché à wall_ray_height m ; layers = couches en volume (laser_tube.gdshader), rayon = layer.radius × radius m, tint = core/color/spiral/halo ; charge_* = gueule qui chauffe ; fade s.",
 					"muzzle_bone": "canon",
 					"muzzle_bone_length": 1.07,
 					"muzzle_forward": 2.5,
@@ -629,24 +629,27 @@
 					"far_height": 1.4,
 					"wall_ray_height": 2.2,
 					"radius": 1.5,
-					"halo_scale": 2.1,
-					"core_share": 0.26,
-					"filaments": 0.8,
 					"sight_width": 0.35,
-					"color": "#9BFF3C",
-					"core": "#F6FFE0",
+					"color": "#52FF1E",
+					"core": "#E6FFC0",
 					"halo": "#46F51C",
-					"energy": 3.0,
+					"energy": 2.0,
 					"open_burst": 0.7,
 					"open_time": 0.2,
 					"fade": 0.35,
-					"muzzle_flare": 5.0,
+					"muzzle_flare": 1.3,
 					"charge_radius": 3.5,
 					"charge_motes": 70,
-					"charge_light": 9.0,
-					"impact_flare": 6.0,
-					"light": 10.0,
-					"light_range": 10.0
+					"charge_light": 6.0,
+					"impact_flare": 3.0,
+					"light": 5.0,
+					"light_range": 8.0,
+					"spiral": "#5CFF2A",
+					"layers": [
+						{"name": "Faisceau", "radius": 0.13, "tint": "core", "energy": 1.3, "edge_power": 0.9, "streaks": 0.3},
+						{"name": "Gaine", "radius": 0.7, "tint": "color", "energy": 0.45, "edge_power": 1.1, "streaks": 1.0, "rings": 0.5},
+						{"name": "Helices", "radius": 0.8, "tint": "spiral", "energy": 0.7, "edge_power": 0.6, "helix": 1.0, "helix_strands": 3.0, "helix_pitch": 0.3}
+					]
 				}
 			},
 			"brood": {
