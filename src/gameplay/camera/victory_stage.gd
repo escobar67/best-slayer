@@ -14,6 +14,11 @@ extends Node
 ## Options > Jeu > « Plans cinématiques » : « réduit » garde la caméra proche de la caméra de jeu (pas d'orbite),
 ## « désactivé » laisse la caméra de jeu ; dissolution, lumière et braises restent.
 ##
+## Défaite (2026-12-11, retour de Juan David : « trop brutal, je ne vois même pas mon personnage mourir ») : même
+## moment avec les réglages `feedback.json > defeat_stage` (`start(..., "defeat_stage")`) : pas de dissolution (les
+## ennemis restent figés autour du corps), pas de variante de victoire (le clip de mort du héros continue), lumière
+## froide, cendres qui tombent (`embers > rise` négatif, `blend` "mix"), étalonnage désaturé, plongée sur le corps.
+##
 ## Exemple (HUD, à la victoire) :
 ##   var stage := VictoryStage.new(); hero.get_parent().add_child(stage); stage.start(hero, camera)
 
@@ -51,25 +56,27 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # la partie est figée : ce moment, lui, avance
 
 
-## Réglages complets (`feedback.json > victory_stage`), vide si absent ou coupé.
-static func config(feedback: Dictionary) -> Dictionary:
-	var c: Variant = feedback.get("victory_stage", {})
+## Réglages complets (`feedback.json > <key>`, `victory_stage` ou `defeat_stage`), vide si absent ou coupé.
+static func config(feedback: Dictionary, key := "victory_stage") -> Dictionary:
+	var c: Variant = feedback.get(key, {})
 	if not (c is Dictionary) or not bool((c as Dictionary).get("enabled", true)):
 		return {}
 	return c
 
 
 ## Lance le moment sur `hero` (héros local) depuis la caméra de jeu `game_camera`. `enemies` : nœuds à dissoudre
-## (par défaut, le groupe « enemy » vivant). Faux si rien à faire (réglages absents, héros invalide).
-func start(hero: Node3D, game_camera: Camera3D, enemies: Array = [], mode := "") -> bool:
-	_cfg = config(GameData.get_domain("feedback"))
+## (par défaut, le groupe « enemy » vivant). `key` : bloc de réglages (`victory_stage`, `defeat_stage`). Faux si rien
+## à faire (réglages absents, héros invalide).
+func start(hero: Node3D, game_camera: Camera3D, enemies: Array = [], mode := "", key := "victory_stage") -> bool:
+	_cfg = config(GameData.get_domain("feedback"), key)
 	if _cfg.is_empty() or hero == null or not hero.is_inside_tree():
 		return false
 	_hero = hero
 	_game_cam = game_camera
 	_anchor = hero.global_position
 	_wake_animation()
-	_dissolve(enemies if not enemies.is_empty() else hero.get_tree().get_nodes_in_group("enemy"))
+	if _cfg.has("dissolve"):
+		_dissolve(enemies if not enemies.is_empty() else hero.get_tree().get_nodes_in_group("enemy"))
 	_add_lights()
 	_add_embers()
 	_add_grade()
@@ -115,6 +122,8 @@ func _wake_animation() -> void:
 			n.process_mode = Node.PROCESS_MODE_ALWAYS
 	for n: Node in _hero.find_children("*", "AnimationMixer", true, false):
 		n.process_mode = Node.PROCESS_MODE_ALWAYS
+	if not bool(_cfg.get("play_variant", true)):
+		return   # défaite : le clip de mort en cours continue
 	var data: Variant = _hero.get("hero")
 	var clip := str(((data as Dictionary).get("poses", {}) as Dictionary).get("victory_variant", "")) \
 		if data is Dictionary else ""
@@ -186,7 +195,7 @@ func _add_embers() -> void:
 	p.preprocess = p.lifetime * 0.5
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = float(e.get("radius_m", 2.5))
-	p.direction = Vector3.UP
+	p.direction = Vector3.UP if float(e.get("rise", 0.6)) >= 0.0 else Vector3.DOWN
 	p.spread = 25.0
 	p.gravity = Vector3(0.0, float(e.get("rise", 0.6)), 0.0)
 	p.initial_velocity_min = float(e.get("speed_min", 0.2))
@@ -205,7 +214,7 @@ func _add_embers() -> void:
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	mat.billboard_keep_scale = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX if str(e.get("blend", "add")) == "mix" else BaseMaterial3D.BLEND_MODE_ADD
 	mat.albedo_color = Color(str(e.get("color", "#FFB84D")))
 	mat.albedo_texture = _dot_texture()
 	mat.vertex_color_use_as_albedo = true
@@ -251,9 +260,17 @@ func _add_grade() -> void:
 	add_child(_grade_layer)
 
 
-func _process(delta: float) -> void:
-	if active:
-		_update(delta)
+## Temps réel : le ralenti de la mort du héros ou du boss (Engine.time_scale) ne fige pas le plan.
+var _last_us := -1
+
+
+func _process(_delta: float) -> void:
+	if not active:
+		return
+	var now := Time.get_ticks_usec()
+	var dt := 0.0 if _last_us < 0 else minf(float(now - _last_us) / 1_000_000.0, 0.25)
+	_last_us = now
+	_update(dt)
 
 
 func _update(delta: float) -> void:

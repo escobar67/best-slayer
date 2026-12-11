@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **défaite mise en scène comme la
+  victoire** (retour de Juan David : « trop brutal, je ne vois même pas mon personnage mourir »). `VictoryStage.start(...,
+  "defeat_stage")` : le clip de mort continue, plongée lente sur le corps, ennemis figés autour (pas de dissolution),
+  lumière froide, cendres, étalonnage désaturé (`feedback.json > defeat_stage`) ; écran « hero » après
+  `hud.json > defeat_stage_beat_s` (2,4 s). Le plan avance en temps réel (le ralenti de mort le figeait). Capture :
+  `tools/qa/capture_ecran_victoire.gd -- 1080 defaite`. data_version 209. Non vu en Vulkan ni manette en main.
 - 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **nouvelles polices du jeu entier +
   caméra de victoire qui avance vers le héros**. Juan David trouvait Cinzel/Inter « trop casual » et a choisi
   « Gravé + condensé » : Marcellus SC (titres, libellés courts) + Barlow Semi Condensed Medium/SemiBold/Bold (texte,
