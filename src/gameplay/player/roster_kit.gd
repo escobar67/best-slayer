@@ -1491,21 +1491,8 @@ func _guard_close() -> void:
 
 func _show_seal() -> void:
 	_clear_seal()
-	if _severe_new_fx():
-		_seal_scorch = SevereFx.seal_zone(player.get_parent(), _zone, _braise_radius())
-		return
-	var radius := _braise_radius()
-	var ring := TorusMesh.new()
-	ring.inner_radius = radius - 0.075
-	ring.outer_radius = radius
-	_zone_fx = MeshInstance3D.new()
-	_zone_fx.mesh = ring
-	_zone_fx.material_override = Fx.glow_material(Color(accent, 0.65))
-	_zone_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	player.add_child(_zone_fx)
-	_zone_fx.top_level = true
-	_zone_fx.global_position = _zone + Vector3.UP * 0.07
-	_zone_fx.scale.y = 0.12
+	# Rendu « Peint » ou non, le sceau est un sol brûlé qui fume (SevereFx) : plus d'anneau plat (2026-12-10)
+	_seal_scorch = SevereFx.seal_zone(player.get_parent(), _zone, _braise_radius())
 
 
 func _clear_seal() -> void:

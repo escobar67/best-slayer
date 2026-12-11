@@ -104,17 +104,18 @@ func test_the_burst_happens_during_the_death_clip() -> void:
 	model.free()
 
 
-func test_a_rift_scar_is_laid_flat_on_the_ground_under_a_debris() -> void:
-	# Arrange
+func test_the_body_leaves_a_real_light_and_no_painted_ground_mark() -> void:
+	# Juan David, 2026-12-10 : plus de zones peintes au sol ni d'éclairs « en racine » sous les débris
 	var shatter: Node3D = auto_free(BossShatter.new())
 	add_child(shatter)
 	shatter.set("ground_y", 0.5)
-	# Act : un débris posé à 1,2 m au-dessus du sol, rayon 0,8 m
-	var mark := shatter.call("scar", Vector3(1.0, 1.7, 2.0), 0.8) as MeshInstance3D
-	# Assert : au ras du sol (pas sous lui), à la taille demandée
-	assert_object(mark).is_not_null()
-	assert_float(mark.global_position.y).is_between(0.5, 0.55)
-	assert_vector((mark.mesh as QuadMesh).size).is_equal(Vector2(1.6, 1.6))
+	# Act
+	var light := shatter.call("residue_light", Vector3(1.0, 1.7, 2.0)) as OmniLight3D
+	# Assert : une lumière au-dessus du sol, aucun quad posé à plat, plus de méthode « scar »
+	assert_object(light).is_not_null()
+	assert_float(light.global_position.y).is_greater(0.5)
+	assert_bool(shatter.has_method("scar")).is_false()
+	assert_array(shatter.find_children("*", "MeshInstance3D", true, false)).is_empty()
 
 
 func test_the_debris_never_sink_into_the_ground() -> void:

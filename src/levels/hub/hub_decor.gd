@@ -117,59 +117,15 @@ func build_hub(materials: ArenaMaterials = null) -> void:
 	_particles()
 
 
-# --- Sol : dalles mouillées, cercle gravé, fêlures froides ------------------------------------------
+# --- Sol : dalles mouillées (ni cercle gravé ni fêlures depuis le 2026-12-10) ------------------------------------------
 
 func _ground() -> void:
 	var g := Node3D.new()
 	g.name = "Sol"
 	add_child(g)
 	_box(g, Vector3(90.0, 1.0, 76.0), Vector3(0, -0.5, -8.0), mats.floor_mat)
-	# cercle gravé devant l'escalier (incrustation de bronze terni, au ras des dalles)
-	for r: float in [2.1, 4.6, 5.2]:
-		var ring := _mesh(g, ArenaMesh.ring(r, 0.09, 0.02, 0.0, TAU, 72), mats.bronze)
-		ring.position = Vector3(0, 0.01, -3.0)
-	for k in 8:
-		var a := TAU * k / 8.0
-		var tick := _box(g, Vector3(0.08, 0.02, 0.5), Vector3(cos(a) * 4.9, 0.01, -3.0 + sin(a) * 4.9), mats.bronze)
-		tick.rotation.y = -a + PI * 0.5
-	# fêlures froides qui partent du pied de l'escalier vers le parvis (hasard cosmétique, graine fixe)
-	var rng := GameRng.new(20261115)
-	var cracks := Node3D.new()
-	cracks.name = "Felures"
-	g.add_child(cracks)
-	for start: Vector3 in [Vector3(-3.5, 0, -10.2), Vector3(2.5, 0, -10.2), Vector3(-6.0, 0, -9.8), Vector3(5.5, 0, -9.6),
-			Vector3(8.0, 0, 2.0), Vector3(-7.5, 0, 6.0)]:
-		_crack(cracks, start, rng, rng.int_range(7, 11))
-
-
-## Fêlure lumineuse : ligne brisée posée sur le sol, quelques branches courtes.
-func _crack(parent: Node3D, start: Vector3, rng: GameRng, steps: int) -> void:
-	var p := start
-	var heading := rng.range_f(0.0, TAU) if start.z > -9.0 else rng.range_f(PI * 0.3, PI * 0.7)
-	var points := PackedVector3Array([p])
-	for i in steps:
-		heading += rng.range_f(-0.7, 0.7)
-		p += Vector3(cos(heading), 0, sin(heading)) * rng.range_f(0.5, 1.2)
-		points.append(p)
-		if i > 1 and rng.float01() < 0.25:
-			var b := heading + rng.range_f(0.8, 1.4) * (1.0 if rng.float01() < 0.5 else -1.0)
-			_strip(parent, PackedVector3Array([p, p + Vector3(cos(b), 0, sin(b)) * rng.range_f(0.6, 1.3)]), 0.035)
-	_strip(parent, points, 0.05)
-
-
-func _strip(parent: Node3D, points: PackedVector3Array, width: float) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.UP)
-	for i in points.size() - 1:
-		var a := points[i]
-		var b := points[i + 1]
-		var side := (b - a).cross(Vector3.UP).normalized() * width * (1.0 - float(i) / points.size() * 0.6)
-		var y := Vector3(0, 0.015, 0)
-		for v: Vector3 in [a - side, a + side, b + side, a - side, b + side, b - side]:
-			st.add_vertex(v + y)
-	var mi := _mesh(parent, st.commit(), _glow)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# 2026-12-10 (Juan David : plus aucun cercle au sol ni d'éclair « en racine ») : plus de cercle de bronze gravé ni
+	# de fêlures lumineuses sur le parvis ; les dalles mouillées et l'éclairage portent seuls le sol
 
 
 # --- Galeries à arcades ------------------------------------------------------------------------------

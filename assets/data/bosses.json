@@ -52,7 +52,7 @@
 			"glow": 0.7,
 			"glow_boost": 1.5,
 			"shatter": {
-				"_doc": "Mort en éclats de Faille (boss_shatter.gd) : at_s après le début du clip death ; pieces = os projetés, body_bone = corps ; m/s, °/s, m/s² ; shards = éclats ; scar_* = cicatrice violette sous chaque débris (m, énergie) ; débris gardés jusqu'à la fin de l'arène.",
+				"_doc": "Mort en éclats de Faille (boss_shatter.gd) : at_s après le début du clip death ; pieces = os projetés, body_bone = corps ; m/s, °/s, m/s² ; shards = éclats ; residue_* = lumière violette sous le corps (énergie, portée m, montée s) ; débris gardés jusqu'à la fin de l'arène.",
 				"at_s": 1.3,
 				"color": "#A45CFF",
 				"metal_color": "#4A3A2C",
@@ -82,11 +82,9 @@
 				"sound": "impact_faille",
 				"sound_2": "rift_close",
 				"land_sound": "boss_slam",
-				"scar_energy": 1.2,
-				"scar_body_m": 3.2,
-				"scar_piece_k": 0.9,
-				"scar_pulse_hz": 0.35,
-				"scar_fade_s": 0.6
+				"residue_energy": 0.6,
+				"residue_range": 5.0,
+				"residue_fade_s": 2.0
 			}
 		},
 		"health": 850.0,

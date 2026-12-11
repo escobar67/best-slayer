@@ -12,8 +12,9 @@ extends Node3D
 ## - le corps (`body_bone`, avec le cœur) tombe lourdement : impact au sol (son, poussière, secousse) ;
 ## - des éclats (métal bronze et cristal violet lumineux) jaillissent du cœur et retombent ;
 ## - souffle de la Faille en planches animées (`fx`), éclair de lumière violette, secousse.
-## Les morceaux restent posés au sol, sans s'enfoncer (Juan David, 2026-12-10 : « vrais débris physiques »), chacun
-## sur une cicatrice de Faille violette lumineuse (`assets/shaders/fx_rift_scar.gdshader`) ; ils partent avec l'arène.
+## Les morceaux restent posés au sol, sans s'enfoncer (Juan David, 2026-12-10 : « vrais débris physiques ») ; ils
+## partent avec l'arène. Plus de cicatrice peinte au sol sous les débris (Juan David, 2026-12-10 : zones au sol et
+## éclairs « en racine » bannis) : seule une vraie lumière violette, faible, reste sous le corps (`residue_*`).
 ## Réglages : bosses.json > <boss> > model > shatter.
 ##
 ## Exemple :
@@ -21,7 +22,6 @@ extends Node3D
 ##   shatter.burst()          # au sommet du spasme
 
 const Fx := preload("res://src/core/fx.gd")
-const SCAR_SHADER := preload("res://assets/shaders/fx_rift_scar.gdshader")
 
 ## Valeurs par défaut (un bloc partiel garde un rendu correct).
 const DEFAULTS := {
@@ -33,7 +33,7 @@ const DEFAULTS := {
 	"shard_up": [2.0, 9.0], "glow_energy": 4.0, "glow_fade_s": 2.5,
 	"fx": "boss_shatter", "fx_size": 2.0, "flash_energy": 10.0, "flash_range": 16.0, "flash_s": 0.7,
 	"shake": 0.9, "land_shake": 0.6, "sound": "impact_faille", "sound_2": "rift_close", "land_sound": "boss_slam",
-	"scar_energy": 1.2, "scar_body_m": 3.2, "scar_piece_k": 0.9, "scar_pulse_hz": 0.35, "scar_fade_s": 0.6,
+	"residue_energy": 0.6, "residue_range": 5.0, "residue_fade_s": 2.0,
 }
 
 var cfg := DEFAULTS.duplicate()
@@ -52,7 +52,6 @@ var _shards: Array = []   # MultiMeshInstance3D (métal, cristal)
 var _shard_state: Array = []   # par maillage : Array de {pos, vel, rest, basis, size, axis, spin}
 var _glow_mat: StandardMaterial3D
 var _glow_left := 0.0
-var _scar_n := 0
 
 
 ## Pose le nœud sous `model` (boss_model.gd) et lance le découpage (null sans squelette). `p_cfg` : bloc `shatter`.
@@ -300,40 +299,26 @@ func _process(delta: float) -> void:
 		if hit and bool(p["body"]) and not bool(p["landed"]):
 			p["landed"] = true
 			_land(xf.origin)
-		if bool(p["rest"]) and not bool(p["body"]):
-			scar(xf.origin, float(p["size"]) * float(cfg["scar_piece_k"]))
 	# Tout est posé et les éclats éteints : plus rien à calculer, les débris restent tels quels
 	if not _step_shards(delta, gravity, bounce, friction) and not moving:
 		set_process(false)
 
 
-## Pose une cicatrice de Faille au sol sous `at` (rayon `radius` m) : apparition douce, puis lueur qui pulse et reste.
-func scar(at: Vector3, radius: float) -> MeshInstance3D:
-	if radius <= 0.05 or not is_inside_tree():
+## Lueur violette qui reste sous le corps posé (vraie lumière, rien de peint au sol) : elle monte puis se stabilise.
+func residue_light(at: Vector3) -> OmniLight3D:
+	if not is_inside_tree():
 		return null
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * radius * 2.0
-	quad.orientation = PlaneMesh.FACE_Y
-	var mat := ShaderMaterial.new()
-	mat.shader = SCAR_SHADER
-	mat.set_shader_parameter("tint", Color(str(cfg["color"])))
-	mat.set_shader_parameter("energy", float(cfg["scar_energy"]))
-	mat.set_shader_parameter("pulse_hz", float(cfg["scar_pulse_hz"]))
-	mat.set_shader_parameter("seed", h(_scar_n, 21) * 10.0)
-	mat.set_shader_parameter("fade", 0.0)
-	var mi := MeshInstance3D.new()
-	mi.mesh = quad
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.name = "Cicatrice%d" % _scar_n
-	mi.top_level = true
-	add_child(mi)
-	# Légèrement au-dessus du sol, un cran par marque : deux marques qui se chevauchent ne scintillent pas
-	mi.global_position = Vector3(at.x, ground_y + 0.02 + 0.002 * float(_scar_n % 8), at.z)
-	mi.rotate_y(h(_scar_n, 22) * TAU)
-	_scar_n += 1
-	mi.create_tween().tween_property(mat, "shader_parameter/fade", 1.0, float(cfg["scar_fade_s"]))
-	return mi
+	var light := OmniLight3D.new()
+	light.name = "LueurFaille"
+	light.light_color = Color(str(cfg["color"]))
+	light.omni_range = float(cfg["residue_range"])
+	light.light_energy = 0.0
+	light.shadow_enabled = false
+	light.top_level = true
+	add_child(light)
+	light.global_position = Vector3(at.x, ground_y + 0.9, at.z)
+	light.create_tween().tween_property(light, "light_energy", float(cfg["residue_energy"]), float(cfg["residue_fade_s"]))
+	return light
 
 
 ## Morceaux rigides (MeshInstance3D par groupe) placés à la pose de l'éclatement.
@@ -471,7 +456,7 @@ func _land(at: Vector3) -> void:
 	Fx.flipbook(_fx_parent(), "death", foot + Vector3.UP * 0.25, Vector3.UP, Color(str(cfg["color"])), 1.6)
 	_shake(float(cfg["land_shake"]))
 	_sound(str(cfg["land_sound"]), at)
-	scar(at, float(cfg["scar_body_m"]))
+	residue_light(at)
 
 
 func _flash(at: Vector3, color: Color) -> void:

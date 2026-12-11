@@ -1,16 +1,17 @@
 // Télégraphe au sol (audit visuel du 2026-12-03, axe 2 ; refonte AAA du 2026-12-08 ; GDD IA ennemie R2, Boss scriptés
-// § télégraphes, Feedback et juice § Télégraphes). Toutes les couches sont à la couleur sémantique de l'attaque :
+// § télégraphes, Feedback et juice § Télégraphes). Refonte du 2026-12-10 (Juan David : « je ne veux plus voir ces
+// cercles […] ni les éclairs au sol en forme de racine ») : plus aucun trait géométrique ; la zone se lit comme une
+// matière qui s'allume sur le sol. Toutes les couches sont à la couleur sémantique de l'attaque :
 //   1. un voile translucide assombri, plus dense près du bord (on lit la forme sans masquer le sol) ;
 //   2. une matière d'énergie animée selon l'élément (`pattern`, choisi d'après la teinte par TelegraphDecal) :
-//      0 = sol qui se fend (fissures incandescentes : corps à corps rouge, feu et explosions orange),
-//      1 = bulles d'acide (vert acide des tirs), 2 = cercles et graduations (violet de la Faille, bleu de la foudre) ;
-//   3. des ondes qui disent où va le coup : elles convergent vers le centre d'un disque (point d'impact), partent du
-//      boss sur une couronne ou un cône, et des chevrons avancent dans le sens d'un couloir ;
-//   4. un double bord lumineux (cœur blanchi + halo, ligne fantôme intérieure) qui grésille et s'intensifie ;
+//      0 = sol qui chauffe (plaques de braise : corps à corps rouge, feu et explosions orange),
+//      1 = bulles d'acide (vert acide des tirs), 2 = nappes d'énergie tourbillonnantes (violet de la Faille, bleu de la foudre) ;
+//   3. des chevrons qui avancent dans le sens d'un couloir (plus d'ondes concentriques sur les disques) ;
+//   4. un bord organique : contour déformé par un bruit lent, lueur éteinte par plaques (braises), sans ligne fantôme ;
 //   5. une jauge de timing : le remplissage avance de l'origine vers le bord avec un front lumineux irrégulier.
 //      Plein = le coup tombe. Les dernières fractions pulsent ;
-//   6. un rideau de lumière vertical sur le pourtour (maillage enfant, UV2.x = 1, UV2.y = hauteur 0 → 1) qui monte
-//      avec la préparation : la zone se lit en volume depuis la caméra, même quand un ennemi la cache en partie ;
+//   6. un rideau de lumière vertical sur le pourtour (maillage enfant, UV2.x = 1, UV2.y = hauteur 0 → 1), coupé en
+//      langues qui montent avec la préparation : la zone se lit en volume depuis la caméra ;
 //   7. `release` (0 → 1) : après le coup, la zone flambe puis se consume par plaques (TelegraphDecal.burn_out).
 // `progress` = 1 : zone active (flamme du four, faisceau, flaque qui brûle) : voile plein et bord au maximum.
 // Coordonnées : position LOCALE du maillage (mètres), aucune texture lue ; Forward+ et Compatibility.
@@ -77,6 +78,10 @@ uniform float ghost_m = 0.32;
 uniform float ghost_alpha = 0.35;
 // Grésillement du bord (0 = bord régulier)
 uniform float edge_flicker = 0.3;
+// Bord organique (2026-12-10, Juan David : « plus aucun cercle ») : amplitude (m) du bruit qui déforme le contour
+// dessiné, et part du bord éteinte par plaques (0 = bord continu)
+uniform float edge_wobble_m = 0.3;
+uniform float edge_breakup = 0.55;
 // Rideau de lumière : hauteur pleine (m), part de la hauteur au début de la préparation, opacité au pied
 uniform float curtain_h = 0.9;
 uniform float curtain_min = 0.3;
@@ -176,9 +181,11 @@ void fragment() {
 		float fade = pow(1.0 - clamp(vh, 0.0, 1.0), 2.2);
 		float run = dot(p, vec2(1.7, -1.3));
 		float streak = vnoise(vec2(run * 2.6 + seed, vh * 2.5 - TIME * 1.8));
-		// Liseré vif au pied du rideau (la zone « tient » au sol), puis voile strié qui s'efface vers le haut
-		float foot = exp(-vh * 14.0);
-		float a = curtain_alpha * (fade * (0.45 + 0.55 * streak) + foot * 0.8) * mix(0.35, 1.0, prog);
+		// Voile strié qui s'efface vers le haut, coupé en langues de lumière (plus de liseré continu au pied : il
+		// dessinait un cercle au sol, 2026-12-10)
+		float foot = 0.0;
+		float tongues = smoothstep(0.3, 0.7, vnoise(vec2(run * 0.9 + seed * 2.0, TIME * 0.7)));
+		float a = curtain_alpha * fade * (0.2 + 0.8 * streak) * tongues * mix(0.35, 1.0, prog);
 		a += pulse_alpha * pulse * fade + live_alpha * live * fade;
 		a *= (1.0 + flash) * (1.0 - smoothstep(0.35, 1.0, rel));
 		float hot = clamp(foot + fade * 0.4 * prog + flash, 0.0, 1.0);
@@ -221,8 +228,10 @@ void fragment() {
 			flow_coord = along - abs(p.x) * 0.9;
 			along_edge = p.x + p.y;
 		}
-		// Bord net mais sans escalier, quelle que soit la distance de la caméra
-		float aa = smoothstep(0.0, max(fwidth(edge_d) * 1.5, 0.002), edge_d);
+		// Contour organique : le bord dessiné ondule (bruit lent), jamais un cercle ou un trait géométrique net
+		float wob = fbm(p * 0.55 + vec2(seed * 1.9, TIME * 0.08)) - 0.5;
+		edge_d += wob * edge_wobble_m * 2.0;
+		float aa = smoothstep(0.0, max(fwidth(edge_d) * 3.0, 0.06), edge_d);
 
 		// Voile : plus dense près du bord (la forme se lit, le centre reste transparent)
 		float rim_veil = 1.0 - smoothstep(0.0, glow_m * 2.5, edge_d);
@@ -236,19 +245,27 @@ void fragment() {
 		float behind = mix(fill_tail, 1.0, clamp(tw / max(prog, 0.001), 0.0, 1.0));
 		filled *= mix(behind, 1.0, live);
 		float front = exp(-pow((tw - prog) * size_m / front_m, 2.0)) * step(0.001, prog) * (1.0 - live);
+		// Front cassé par plaques (2026-12-10) : une vague de chaleur qui avance, jamais un anneau blanc continu
+		front *= smoothstep(0.3, 0.7, vnoise(p * 1.3 + vec2(seed * 2.3, -TIME * 0.9)));
+		// Disques et secteurs (2026-12-10, Juan David : plus aucun cercle) : un front radial dessine forcément un anneau.
+		// La jauge y devient une montée par plaques de toute la zone ; seuls les couloirs gardent la vague qui avance.
+		float radial = float(shape != 1);
+		float patches = smoothstep(0.25, 0.75, fbm(p * 0.9 + vec2(seed * 1.7, TIME * 0.35)));
+		float rise = clamp(prog * 1.15 - (1.0 - patches) * 0.35, 0.0, 1.0) * step(0.001, prog);
+		filled = mix(filled, mix(rise, 1.0, live), radial);
+		front *= 1.0 - radial;
 
 		// Matière de l'élément
 		vec2 q = p / max(pattern_m, 0.1) + vec2(seed * 3.7, seed * 1.3);
 		float tex = 0.0;
 		float tex_hot = 0.0;
 		if (pattern == 0) {
-			// Sol qui se fend : arêtes de Voronoï déformées, qui s'allument derrière le front
-			vec2 wq = q + (vec2(fbm(q * 0.8), fbm(q * 0.8 + 5.2)) - 0.5) * 0.9;
-			vec3 v = voronoi(wq, 0.0);
-			float crack = 1.0 - smoothstep(0.0, 0.07, v.y);
-			float fine = 1.0 - smoothstep(0.0, 0.05, voronoi(wq * 2.3 + 7.0, 0.0).y);
-			tex = max(crack, fine * 0.45) * filled;
-			tex_hot = crack * filled * (0.6 + 0.4 * vnoise(q * 3.0 + TIME * 2.0));
+			// Sol qui chauffe (2026-12-10 : plus de fissures en réseau « racines ») : plaques de braise qui
+			// rougeoient et dérivent derrière le front, cœur plus chaud par endroits
+			vec2 wq = q * 0.8 + vec2(fbm(q * 0.6 + TIME * 0.15), fbm(q * 0.6 + 5.2 - TIME * 0.12)) * 1.2;
+			float heat = smoothstep(0.45, 0.85, fbm(wq));
+			tex = heat * filled;
+			tex_hot = heat * heat * filled * (0.7 + 0.3 * vnoise(q * 2.0 + TIME * 1.5));
 		} else if (pattern == 1) {
 			// Bulles d'acide : cercles qui gonflent puis crèvent, chacun à son rythme
 			vec3 v = voronoi(q * 1.3, TIME * 0.7);
@@ -259,29 +276,33 @@ void fragment() {
 			tex = (bub + pool) * mix(0.35, 1.0, filled);
 			tex_hot = bub * 0.6;
 		} else {
-			// Cercles gradués de la Faille : anneaux fins en tirets qui tournent, graduations près du bord
-			float rr = (shape == 0) ? length(p) : abs(p.x) + abs(lpos.z) * 0.08;
-			float aa2 = (shape == 0) ? atan(p.y, p.x) : p.y * 0.4;
-			float ring_i = floor(rr / max(pattern_m * 0.7, 0.1));
-			float ring = 1.0 - smoothstep(0.0, 0.05, abs(fract(rr / max(pattern_m * 0.7, 0.1)) - 0.5) * pattern_m * 0.7);
-			float dir = mod(ring_i, 2.0) * 2.0 - 1.0;
-			float dash = step(0.35, fract(aa2 * (3.0 + ring_i * 2.0) / 6.2831853 + dir * TIME * 0.15 + ring_i * 0.37));
-			float ticks = step(0.8, fract(aa2 * 36.0 / 6.2831853)) * (1.0 - smoothstep(0.15, 0.45, edge_d));
-			tex = max(ring * dash, ticks) * mix(0.4, 1.0, filled);
-			tex_hot = ring * dash * filled;
+			// Énergie de la Faille ou de la foudre (2026-12-10 : plus de cercles gradués) : nappes d'énergie tourbillonnantes
+			// en déformation de domaine, qui se densifient derrière le front
+			vec2 wq = q * 0.7;
+			wq += vec2(fbm(wq + vec2(TIME * 0.3, 0.0)), fbm(wq + vec2(3.1, -TIME * 0.25))) * 1.6;
+			float swirl = fbm(wq * 1.3 + seed);
+			float sheet = smoothstep(0.5, 0.8, swirl);
+			tex = sheet * mix(0.4, 1.0, filled);
+			tex_hot = sheet * sheet * filled;
 		}
 
 		// Ondes de direction : traits fins qui avancent, plus marqués avec la préparation (rien en zone active)
 		float fs = fract(flow_coord / max(flow_m, 0.1) - TIME * flow_speed);
 		float flow = smoothstep(0.0, 0.08, fs) * (1.0 - smoothstep(0.08, 0.3, fs));
 		flow *= (1.0 - live) * smoothstep(0.0, 0.25, prog) * (1.0 - filled * 0.6);
+		// Secteurs et disques : plus d'ondes concentriques (elles dessinaient des cercles) ; chevrons des couloirs gardés
+		flow *= float(shape == 1);
 
 		// Bord : cœur fin qui grésille + halo ; ligne fantôme intérieure
 		float crackle = 1.0 - edge_flicker + edge_flicker * vnoise(vec2(along_edge * 4.0 + seed, TIME * 7.0));
+		// Bord éteint par plaques qui dérivent : des braises le long du contour, pas une ligne continue
+		crackle *= mix(1.0, smoothstep(0.35, 0.65, vnoise(p * 0.8 + vec2(seed * 3.0, TIME * 0.5))), edge_breakup);
 		float edge_core = (1.0 - smoothstep(edge_m * 0.5, edge_m, edge_d)) * crackle;
-		float edge_glow = exp(-edge_d / glow_m);
+		float edge_glow = exp(-max(edge_d, 0.0) / glow_m) * mix(1.0, crackle, 0.6);
 		float ghost = 1.0 - smoothstep(0.0, edge_m * 0.45, abs(edge_d - ghost_m));
 		ghost *= step(0.4, fract(along_edge * 0.9 - TIME * 0.4)) * mix(0.4, 1.0, prog);
+		// Plus de ligne fantôme intérieure (un second cercle) depuis le 2026-12-10
+		ghost = 0.0;
 		// Hachures lentes (matière d'énergie, très discrètes)
 		float s = fract((p.x + p.y) / hatch_m - TIME * hatch_speed);
 		float hatch = smoothstep(0.0, 0.08, s) * smoothstep(0.5, 0.42, s);
@@ -292,8 +313,9 @@ void fragment() {
 				+ ghost_alpha * ghost;
 		// Deux sortes de chaleur : le bord et le front blanchissent (cœur chauffé à blanc) ; le motif, les ondes, la ligne
 		// fantôme et la pulsation finale brillent dans la couleur de l'élément, sans délaver l'intérieur
-		float hot_white = clamp(edge_core * charge * (1.0 + pulse) + front, 0.0, 1.0);
-		float hot_col = clamp(pattern_hot * tex_hot + flow * 0.4 + ghost * 0.5 + pulse * edge_glow, 0.0, 1.0);
+		// Seul le bord (déjà cassé par plaques) blanchit ; le front brille dans la couleur de l'élément
+		float hot_white = clamp(edge_core * charge * (1.0 + pulse), 0.0, 1.0);
+		float hot_col = clamp(pattern_hot * tex_hot + flow * 0.4 + ghost * 0.5 + pulse * edge_glow + front, 0.0, 1.0);
 		// Après le coup : la zone flambe puis se consume par plaques, bord de braise sur la ligne qui recule
 		if (rel > 0.0) {
 			float n = fbm(p * 1.1 + seed);
