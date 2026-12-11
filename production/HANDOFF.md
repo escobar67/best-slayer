@@ -11,12 +11,26 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », 4e retour : « tellement lumineux qu'on ne voit plus la
+  tête », « un carré lumineux autour du rayon », « pas un laser travaillé ») : le faisceau n'est plus un ruban plat de
+  6 m mais des **tubes en volume** (`assets/shaders/laser_tube.gdshader`, bords effacés selon l'angle de vue, donc
+  aucun bord droit) : cœur fin, gaine verte striée avec anneaux de pression, **hélices** qui s'enroulent (fondues au
+  loin contre le moiré). Couches réglables dans `bosses.json > mere_crachat > attacks > jet > beam > layers`. Éclat de
+  bouche 5 → 1,3 m, lumières moins fortes : la tête reste visible. Test
+  `test_laser_en_volume_sans_ruban_plat_ni_eclat_qui_cache_la_tete`. data_version 210. Captures
+  `production/qa/evidence/laser-crapaud/v4/`.
 - 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », 3e retour) : **son de charge audible** (il était en
   priorité 2 à −8 dB, donc éteint par la distance : priorité 1, −1 dB, baisse la musique) ; **cible verticale** face
   caméra au buste du héros (`laser_reticle.gdshader`, plus aucun cercle au sol : lueur d'impact et brûlure au sol
   retirées) ; **rayon plus puissant** (plus épais, filaments électriques dans le shader, impact au mur continu avec
   éclairs, éclats et fumée, gerbe sur chaque héros touché : `LaserBeamFx.hit_fx`). data_version 209. Captures
   `production/qa/evidence/laser-crapaud/v3/`.
+- 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **défaite mise en scène comme la
+  victoire** (retour de Juan David : « trop brutal, je ne vois même pas mon personnage mourir »). `VictoryStage.start(...,
+  "defeat_stage")` : le clip de mort continue, plongée lente sur le corps, ennemis figés autour (pas de dissolution),
+  lumière froide, cendres, étalonnage désaturé (`feedback.json > defeat_stage`) ; écran « hero » après
+  `hud.json > defeat_stage_beat_s` (2,4 s). Le plan avance en temps réel (le ralenti de mort le figeait). Capture :
+  `tools/qa/capture_ecran_victoire.gd -- 1080 defaite`. data_version 209. Non vu en Vulkan ni manette en main.
 - 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **nouvelles polices du jeu entier +
   caméra de victoire qui avance vers le héros**. Juan David trouvait Cinzel/Inter « trop casual » et a choisi
   « Gravé + condensé » : Marcellus SC (titres, libellés courts) + Barlow Semi Condensed Medium/SemiBold/Bold (texte,
@@ -25,6 +39,12 @@
   `feedback.json > victory_stage > shot` (recule puis avance jusqu'à 3,5 m de face). Écran « héros » : Maîtrise
   serrée (`MetaEndPanel.compact`) et colonne gauche bornée au-dessus des boutons (test
   `test_hero_layout_left_column_stays_above_the_buttons`). data_version 208.
+- 2026-12-11 (Claude, fil « Éclairer et ombrer les héros », suite) : **les héros ne paraissent plus produire de la
+  lumière** (retour de Juan David sur les captures). Mesuré (`tools/qa/mesure_eclat_heros.gd`, luminance des pixels du
+  héros depuis la caméra de jeu) : la lumière principale propre au héros (3,5) et son liseré d'accent (5,0) le rendaient
+  12 à 23 % plus clair que l'arène seule. `feedback.json > hero_key_light > energy` 0,6 et `hero_accent > energy` 2,0
+  (garde-fou `heros_eclairage_test.gd > test_lumieres_propres_au_heros_restent_faibles`, vu échouer sur les anciennes
+  valeurs). data_version 209. Reste : l'ivoire de Brèche reste plus clair que le sol, même sans ces lumières.
 - 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **moment héros 3D à la victoire**
   (retour de Juan David : « pas digne d'un jeu AAA »). `src/gameplay/camera/victory_stage.gd` (présentation seule) :
   ennemis restants dissous en vague depuis le héros (`enemy_dissolve.gd`), caméra de cinéma qui tourne autour du

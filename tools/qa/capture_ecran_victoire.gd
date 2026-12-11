@@ -5,8 +5,10 @@ extends SceneTree
 ## Objets réels de `loot_items.json`, coups passés par le vrai signal `hit_landed` (étiquettes du kit). LIMITE : la
 ## répartition des dégâts et le boss final (nom seul) sont posés par l'outil, ce n'est pas une partie jouée.
 ## xvfb-run -a -s "-screen 0 1920x1080x24" <godot> --path . --rendering-driver opengl3 --resolution 1920x1080 \
-##   --audio-driver Dummy -s res://tools/qa/capture_ecran_victoire.gd -- <suffixe>
+##   --audio-driver Dummy -s res://tools/qa/capture_ecran_victoire.gd -- <suffixe> [defaite]
 ## Fichiers : production/qa/evidence/ecran-victoire-2026-12-10/victoire-<instant>-<suffixe>.png
+## Avec « defaite » (2026-12-11) : le héros meurt sans vie restante (vraie mort, clip et mise en scène de défaite),
+## fichiers defaite-<instant>-<suffixe>.png.
 
 const OUT := "res://production/qa/evidence/ecran-victoire-2026-12-10/"
 const Combat := preload("res://src/gameplay/combat/combat.gd")
@@ -20,12 +22,15 @@ const ITEMS := ["blade_count_epique", "boomerang_jumeau", "gant_surcharge", "lam
 
 var _started := false
 var _suffix := "1080"
+var _kind := "victoire"
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():
 		_suffix = args[0]
+	if args.size() > 1:
+		_kind = args[1]
 	_run.call_deferred()
 
 
@@ -36,7 +41,7 @@ func _wait(n: int) -> void:
 
 func _shot(label: String) -> void:
 	var img := root.get_viewport().get_texture().get_image()
-	var path := ProjectSettings.globalize_path(OUT + "victoire-%s-%s.png" % [label, _suffix])
+	var path := ProjectSettings.globalize_path(OUT + "%s-%s-%s.png" % [_kind, label, _suffix])
 	print("SHOT ", path, " ", img.save_png(path))
 
 
@@ -101,13 +106,26 @@ func _run() -> void:
 	wm.set("boss", fake)
 	var hp_before := float(player.get("health"))
 	server.call("register_kill", true)
-	server.call("win")
+	if _kind == "defaite":
+		server.set("respawns_used", int(server.call("respawns_total")))
+		player.set("health", 0.0)
+		player.call("_die")
+	else:
+		server.call("win")
 	var t0 := Time.get_ticks_msec()
 	for label: String in ["0-temps-fort", "1-camera", "2-entree", "3-pose"]:
 		var at: float = {"0-temps-fort": 0.6, "1-camera": 1.8, "2-entree": 3.2, "3-pose": 8.0}[label]
-		while Time.get_ticks_msec() - t0 < int(at * 1000.0):
+		# Temps du plan quand il existe (rendu logiciel lent : quelques images par seconde), sinon l'horloge
+		while true:
+			var stage: Node = current_scene.get_node("HUD").get("victory_stage")
+			var now := float(stage.get("_t")) if stage != null else float(Time.get_ticks_msec() - t0) / 1000.0
+			if now >= at or Time.get_ticks_msec() - t0 > 240000:
+				break
 			await process_frame
 		_shot(label)
+		var st: Node = current_scene.get_node("HUD").get("victory_stage")
+		if st != null:
+			print("plan ", label, " t=", st.get("_t"), " cam=", (st.get("cam") as Camera3D).global_position if st.get("cam") != null else Vector3.ZERO)
 	var hud_node: Node = current_scene.get_node("HUD")
 	var screen: Node = hud_node.get("end_screen")
 	if screen != null and str(screen.get("layout")) == "hero":
