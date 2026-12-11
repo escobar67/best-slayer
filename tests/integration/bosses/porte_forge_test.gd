@@ -82,7 +82,7 @@ func test_other_bosses_still_rise_from_the_ground() -> void:
 	# Arrange
 	var waves := arena.get_node("WaveManager")
 	# Act
-	waves.call("practice_spawn_boss", "mere_crachat")
+	waves.call("practice_spawn_boss", "grand_recycleur")   # la Mère-Crachat saute depuis M2 (2026-12-11)
 	var boss := waves.get("boss") as Node3D
 	await get_tree().process_frame
 	await get_tree().process_frame
