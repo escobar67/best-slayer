@@ -6,6 +6,8 @@ const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 
 const RANGED_SCENE := "res://src/gameplay/enemies/enemy_ranged.tscn"
+const EnemyVariety := preload("res://src/vfx/enemy_variety.gd")
+const CrowdVariety := preload("res://src/vfx/crowd_variety.gd")
 
 var _visual := {}
 
@@ -45,10 +47,15 @@ func test_elite_tireur_keeps_type_tint_and_is_not_red() -> void:
 	var mats_n: Array = normal.get("_model_mats")
 	var mats_e: Array = elite.get("_model_mats")
 	assert_int(mats_e.size()).is_equal(mats_n.size())
+	# Le Tireur normal porte sa variante d'aspect (teinte tirée de son identifiant, enemy_variety.gd, 2026-12-11) ;
+	# l'Élite n'en a pas : on compare à l'albédo du normal sans sa teinte (sinon le test dépend de l'identifiant)
+	var tint: Color = EnemyVariety.look(CrowdVariety.config(GameData.get_domain("feedback")), normal.get_instance_id(),
+			"tireur")["tint"]
 	for i in mats_e.size():
 		var a_n: Color = (mats_n[i] as BaseMaterial3D).albedo_color
+		var untinted := Color(a_n.r / maxf(tint.r, 0.001), a_n.g / maxf(tint.g, 0.001), a_n.b / maxf(tint.b, 0.001), a_n.a)
 		var a_e: Color = (mats_e[i] as BaseMaterial3D).albedo_color
-		assert_bool(a_e.is_equal_approx(a_n)).is_true()
+		assert_bool(a_e.is_equal_approx(untinted)).is_true()
 
 
 func test_elite_is_marked_by_neutral_rim_from_data() -> void:
