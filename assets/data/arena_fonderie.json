@@ -36,17 +36,17 @@
 		"wet_amount": 1.0, "wet_center": 0.0, "wet_inner": 12.0, "wet_outer": 18.0, "wet_square": true,
 		"damp_dark": 0.78, "damp_rough": 0.4, "puddle_level": 0.78, "puddle_spread": 0.8, "puddle_dark": 0.5, "puddle_rough": 0.04
 	},
-	"_forges": "Feux de forge en bord de piste, derrière le muret (constat 6, fonderie_decor.gd > _forges) : x (m le long du mur), z (m derrière la face), braises et flammes (émission), lumière (hauteur, avancée m) ; lumière : lighting_peint > brazier_*. furnace : haut-fourneau focal (side 2 = nord), focal_*.",
+	"_forges": "Feux de forge en bord de piste, derrière le muret (fonderie_decor.gd > _forges) : x (m le long du mur), z (m derrière la face), braises, flammes en volume (flame_*), sparks, lumière (hauteur, avancée m) ; lumière : lighting_peint > brazier_*. furnace : haut-fourneau focal (side 2 = nord), focal_*.",
 	"forges": {
 		"x": [-12.0, 12.0], "z": 1.4, "base_height": 0.9,
-		"ember_color": "#FF6A1F", "ember_energy": 3.0, "flame_colors": ["#FF9A3C", "#FFD08A"], "flame_energy": 4.0,
+		"ember_color": "#FF6A1F", "ember_energy": 3.0, "flame_colors": ["#FF9A3C", "#FFD08A"], "flame_deep": "#7A1E06", "flame_energy": 4.0, "flame_height": 2.0, "flame_tongues": 3, "flame_scroll": 1.1, "sparks": 14,
 		"light_height": 2.2, "light_forward": 0.6, "light_attenuation": 0.9, "light_specular": 0.2,
 		"furnace": {"side": 2, "bay": 3, "width": 4.6, "height": 5.4, "mouth_color": "#FF7A2A", "mouth_energy": 5.0, "mouth_height": 1.8, "run_width": 0.45, "run_energy": 3.0, "run_to": 0.9, "light_height": 2.4, "light_z": 1.6, "light_attenuation": 0.8}
 	},
 	"_islands": "Îlots de props bas à mi-distance (constat 6, fonderie_islands.gd) : kind, pos (x, z m), rot_deg, size (m, collision). Règles testées : min/max_center_dist, max_height, spawn_clear (portes, héros), min_passage. metal_* : texture CC0 teintée gris ; debris plats ; suie soot_*.",
 	"islands": {
 		"min_center_dist": 5.0, "max_center_dist": 15.0, "max_height": 1.0, "spawn_clear": 4.0, "min_passage": 3.0,
-		"metal_tint": "#A6A8AE", "metal_uv_scale": 0.5, "metal_metallic": 0.5,
+		"metal_tint": "#C9CBD0", "metal_uv_scale": 0.5, "metal_metallic": 0.25,
 		"debris": 6, "soot_color": "#050505", "soot_alpha": 0.55, "soot_margin": 1.6,
 		"items": [
 			{"kind": "lingots", "pos": [12.0, 3.0], "rot_deg": 25.0, "size": [3.0, 0.8, 2.0]},
@@ -57,10 +57,10 @@
 	},
 	"_lighting_peint": "Rendu « peint » de la Fonderie (arena_look.gd via fonderie_look.gd) : mêmes clés que arena_layout.json > lighting_peint (moon_* = soleil couvert, fill_*, fog_*, ambiance, vignette) ; étalonnage dans arena_grade.json > profiles > fonderie.",
 	"lighting_peint": {
-		"_doc_constat6": "Plan en 3 couches (constat 6) : soleil bas couvert (moon_*), 8 feux de forge brazier_* (energy_low en Classique ou qualité basse), contre-jour rim_* et fill_*, haut-fourneau focal_*, brouillard de hauteur fog_height m.",
+		"_doc_constat6": "Plan en 3 couches (constat 6) : soleil à 50° (moon_* ; à 16° l'ombre des murs barrait la cour), pénombre moon_soft_deg / moon_shadow_blur, 8 feux de forge brazier_* (energy_low en Classique ou qualité basse), contre-jour rim_* et fill_*, haut-fourneau focal_*, brouillard de hauteur fog_height m.",
 		"ambient_color": "#82848A", "ambient_energy": 0.2,
-		"moon_color": "#FFE2C8", "moon_energy": 1.3, "moon_soft_deg": 1.0,
-		"moon_rotation_deg": [-16.0, 35.0, 0.0], "moon_fog_energy": 1.6,
+		"moon_color": "#FFE2C8", "moon_energy": 1.3, "moon_soft_deg": 6.0, "moon_shadow_blur": 3.0,
+		"moon_rotation_deg": [-50.0, 35.0, 0.0], "moon_fog_energy": 1.6,
 		"brazier_color": "#FF8A3A", "brazier_range": 11.0, "brazier_energy": 9.0, "brazier_energy_low": 6.0,
 		"focal_color": "#FF7A2A", "focal_energy": 10.0, "focal_range": 18.0,
 		"fog_height": 0.8, "fog_height_density": 0.22,
