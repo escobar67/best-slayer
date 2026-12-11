@@ -63,6 +63,7 @@ const SCENES := {
 	"tireur": preload("res://src/gameplay/enemies/enemy_ranged.tscn"),
 	"tank": preload("res://src/gameplay/enemies/tank.tscn"),
 	"petard": preload("res://src/gameplay/enemies/petard.tscn"),
+	"fissureur": preload("res://src/gameplay/enemies/fissureur.tscn"),
 }
 ## Anciens identifiants (avant le 2026-11-11) encore présents dans les parties suspendues.
 const LEGACY_TYPES := {"rouillard": "faucheur", "cracheur": "tireur", "bastion": "tank"}
@@ -875,7 +876,7 @@ func _marker_color(type_id: String) -> Color:
 		return Color(c, 0.6)   # vague de Faille : repères violets
 	match type_id:
 		"tireur": return Color(0.4, 1.0, 0.3, 0.6)
-		"petard": return Color(1.0, 0.55, 0.1, 0.6)
+		"petard", "fissureur": return Color(1.0, 0.55, 0.1, 0.6)
 	return Color(1.0, 0.2, 0.1, 0.6)
 
 

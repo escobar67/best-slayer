@@ -9,7 +9,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const Rng := preload("res://src/core/rng.gd")
 const P := preload("res://src/gameplay/enemies/enemy_phases.gd").Phase
 const FAUCHEUR := "res://src/gameplay/enemies/enemy.tscn"
-const TYPES: Array[String] = ["faucheur", "tireur", "tank", "petard"]
+const TYPES: Array[String] = ["faucheur", "tireur", "tank", "petard", "fissureur"]
 
 
 func before_test() -> void:

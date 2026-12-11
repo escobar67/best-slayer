@@ -1,6 +1,6 @@
 """Rig des modèles Tripo des ennemis de base (Pétard, Tank au bouclier, Faucheur), 2026-12-09.
 
-Usage :  python3 tools/blender/rig_ennemis_tripo.py <petard|tank|faucheur|tireur> --src <GLB Tripo brut> [--out <glb>] [--blend]
+Usage :  python3 tools/blender/rig_ennemis_tripo.py <petard|tank|faucheur|tireur|fissureur> --src <GLB Tripo brut> [--out <glb>] [--blend]
          (module `bpy` de Blender 5.3 ; bruts : /mnt/project-files/ennemis-squelettes/bruts/)
 Sortie : assets/models/enemies/enm_<id>_tripo_rig.glb (PAS branché sur le jeu : enemy_shapes.gd > RIGGED_MODELS
          pointe toujours sur enm_<id>_rig.glb ; le branchement est une tâche à part, après validation au PC).
@@ -38,6 +38,7 @@ CONFIG = {
     "tank": {"height": 2.13, "tris": 6000},
     "faucheur": {"height": 2.0, "tris": 6000},
     "tireur": {"height": 1.70, "tris": 6000},
+    "fissureur": {"height": 1.20, "tris": 6000},
 }
 
 
@@ -700,7 +701,164 @@ def rig_tireur(src):
     return mesh, rig
 
 
-RIGGERS = {"petard": rig_petard, "tank": rig_tank, "faucheur": rig_faucheur, "tireur": rig_tireur}
+# --- Fissureur (2026-12-11, GLB « lava monster » envoyé par Juan David) ----------------------------------------------
+# Bête de roche et de lave à quatre pattes, basse et large : gros bras avant, pattes arrière courtes, queue. Brut de
+# 0,606 m de haut, 1 m de long, avant -Y, un seul maillage (96 îles : plaques de roche). Pas de squelette Tripo.
+# Squelette simple aux os verticaux de build_enemies.make_rig (convention des clips : rx + = pique du nez / membre
+# vers l'arrière, ry = lacet, rz + = bascule vers la droite du perso ; @loc = (côté, avant, haut)).
+# Poids : chaque sommet va à l'os dont le segment est le plus proche (moins son rayon), puis les poids sont lissés
+# le long des arêtes (articulations souples sur la peau continue) ; les plaques détachées restent rigides.
+FISS_BRUT_H = 0.606
+FISS_BONES = [   # nom, tête, bout du segment de poids, parent, rayon (m du brut)
+    ("root", (0, 0, 0), None, None, 0.0),
+    ("body", (0, 0.15, 0.27), (0, -0.15, 0.32), "root", 0.17),
+    ("chest", (0, -0.15, 0.34), (0, -0.32, 0.40), "body", 0.19),
+    ("head", (0, -0.33, 0.30), (0, -0.50, 0.24), "chest", 0.12),
+    ("arm_L", (0.22, -0.25, 0.44), (0.27, -0.26, 0.20), "chest", 0.07),
+    ("forearm_L", (0.27, -0.26, 0.20), (0.26, -0.36, 0.03), "arm_L", 0.06),
+    ("arm_R", (-0.22, -0.25, 0.44), (-0.27, -0.26, 0.20), "chest", 0.07),
+    ("forearm_R", (-0.27, -0.26, 0.20), (-0.26, -0.36, 0.03), "arm_R", 0.06),
+    ("thigh_L", (0.12, 0.0, 0.25), (0.15, 0.0, 0.12), "body", 0.06),
+    ("shin_L", (0.15, 0.0, 0.12), (0.18, 0.03, 0.02), "thigh_L", 0.05),
+    ("thigh_R", (-0.12, 0.0, 0.25), (-0.15, 0.0, 0.12), "body", 0.06),
+    ("shin_R", (-0.15, 0.0, 0.12), (-0.18, 0.03, 0.02), "thigh_R", 0.05),
+    ("tail_1", (0, 0.18, 0.27), (0, 0.33, 0.20), "body", 0.05),
+    ("tail_2", (0, 0.33, 0.20), (0, 0.50, 0.14), "tail_1", 0.04),
+]
+FISS_SMOOTH = 4          # passes de lissage des poids le long des arêtes
+FISS_MAX_INFLUENCES = 3
+
+
+def _seg_dist(p, a, b):
+    ab = b - a
+    t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-9)))
+    return (p - (a + ab * t)).length
+
+
+def fissureur_weights(mesh, k):
+    """Poids souples : os le plus proche (segment − rayon), lissés FISS_SMOOTH fois sur les arêtes."""
+    me = mesh.data
+    bones = [b for b in FISS_BONES if b[2] is not None]
+    names = [b[0] for b in bones]
+    segs = [(Vector(b[1]) * k, Vector(b[2]) * k, b[4] * k) for b in bones]
+    n = len(me.vertices)
+    w = []
+    for v in me.vertices:
+        d = [_seg_dist(v.co, a, b) - r for a, b, r in segs]
+        row = [0.0] * len(names)
+        row[d.index(min(d))] = 1.0
+        w.append(row)
+    adj = [[] for _ in range(n)]
+    for e in me.edges:
+        a, b = e.vertices
+        adj[a].append(b)
+        adj[b].append(a)
+    for _ in range(FISS_SMOOTH):
+        nxt = []
+        for i in range(n):
+            if not adj[i]:
+                nxt.append(w[i])
+                continue
+            m = [0.0] * len(names)
+            for j in adj[i]:
+                for c in range(len(names)):
+                    m[c] += w[j][c]
+            nxt.append([0.5 * w[i][c] + 0.5 * m[c] / len(adj[i]) for c in range(len(names))])
+        w = nxt
+    groups = {name: mesh.vertex_groups.new(name=name) for name in names}
+    counts = {}
+    for i, row in enumerate(w):
+        top = sorted(range(len(names)), key=lambda c: -row[c])[:FISS_MAX_INFLUENCES]
+        total = sum(row[c] for c in top) or 1.0
+        for c in top:
+            if row[c] > 0.02:
+                groups[names[c]].add([i], row[c] / total, "REPLACE")
+        counts[names[top[0]]] = counts.get(names[top[0]], 0) + 1
+    print("POIDS (os dominant)", dict(sorted(counts.items())))
+
+
+def fissureur_clips():
+    """Clips de la bête : lourde, organique (courbes souples), mêmes 6 noms que les autres ennemis. Le coup = les deux
+    poings écrasés au sol (la fissure part de là, fissureur.gd) ; préparation = la bête se cabre, poings levés."""
+    rest = {}
+    breathe = {"chest@loc": (0, 0, 0.018), "chest": (-3, 0, 0), "head": (-4, 6, 0), "tail_1": (0, 8, 0),
+               "tail_2": (0, 10, 0)}
+    breathe2 = {"chest@loc": (0, 0, 0.004), "chest": (-1, 0, 0), "head": (2, -5, 0), "tail_1": (0, -7, 0),
+                "tail_2": (0, -9, 0)}
+    idle = (2.2, [(0.0, rest), (0.3, breathe), (0.62, breathe2), (1.0, rest)])
+
+    # Marche lourde en diagonale : bras gauche + patte arrière droite ensemble ; le corps roule et pèse à chaque appui
+    def step(side, phase):
+        o = "R" if side == "L" else "L"
+        fwd, back = -24.0, 18.0
+        lift = phase == "lift"
+        pose = {
+            "arm_" + side: (fwd if lift else back * 0.3, 0, 0), "forearm_" + side: (-28 if lift else 0, 0, 0),
+            "arm_" + o: (back if lift else fwd * 0.3, 0, 0), "forearm_" + o: (8 if lift else 0, 0, 0),
+            "thigh_" + o: (-20 if lift else 12, 0, 0), "shin_" + o: (22 if lift else 0, 0, 0),
+            "thigh_" + side: (16 if lift else -8, 0, 0),
+            "chest": (2, 6 if side == "L" else -6, 5 if side == "L" else -5),
+            "body@loc": (0, 0, 0.03 if lift else -0.02), "head": (-2, -5 if side == "L" else 5, 0),
+            "tail_1": (0, -10 if side == "L" else 10, 0), "tail_2": (0, -14 if side == "L" else 14, 0),
+        }
+        return pose
+    move = (0.95, [(0.0, step("L", "plant")), (0.25, step("L", "lift")), (0.5, step("R", "plant")),
+                   (0.75, step("R", "lift")), (1.0, step("L", "plant"))])
+
+    # Préparation : se cabre sur ses pattes arrière, poings levés, tête rejetée (la lave s'allume, fissureur.gd)
+    rear = {"body": (-14, 0, 0), "body@loc": (0, 0.04, 0.06), "chest": (-12, 0, 0), "head": (-16, 0, 0),
+            "arm_L": (-34, 0, 10), "forearm_L": (-30, 0, 0), "arm_R": (-34, 0, -10), "forearm_R": (-30, 0, 0),
+            "thigh_L": (16, 0, 0), "thigh_R": (16, 0, 0), "shin_L": (-6, 0, 0), "shin_R": (-6, 0, 0),
+            "tail_1": (8, 0, 0), "tail_2": (10, 0, 0)}
+    rear_hi = dict(rear, chest=(-17, 0, 0), head=(-22, 0, 0), arm_L=(-44, 0, 12), arm_R=(-44, 0, -12))
+    windup = (0.9, [(0.0, rest), (0.45, rear), (0.85, rear_hi), (1.0, rear_hi)])
+
+    # Coup : les deux poings s'écrasent au sol devant lui, le corps plonge, tient (le sol se fend), puis se relève
+    slam = {"body": (10, 0, 0), "body@loc": (0, -0.05, -0.08), "chest": (14, 0, 0), "head": (8, 0, 0),
+            "arm_L": (-8, 0, 8), "forearm_L": (-16, 0, 0), "arm_R": (-8, 0, -8), "forearm_R": (-16, 0, 0),
+            "thigh_L": (-8, 0, 0), "thigh_R": (-8, 0, 0), "tail_1": (-12, 0, 0), "tail_2": (-14, 0, 0)}
+    settle = dict(slam, body=(6, 0, 0), chest=(9, 0, 0), head=(2, 0, 0))
+    settle["body@loc"] = (0, -0.03, -0.05)
+    attack = (0.75, [(0.0, rear_hi), (0.12, slam), (0.45, slam), (0.7, settle), (1.0, rest)])
+
+    # Coup reçu : la masse encaisse, recule d'un bloc, la tête part en arrière
+    jolt = {"chest": (-9, 0, 6), "head": (-14, 8, 0), "body@loc": (0, -0.06, 0.01), "arm_L": (8, 0, 0),
+            "arm_R": (8, 0, 0), "tail_1": (0, 12, 0)}
+    hit = (0.35, [(0.0, rest), (0.25, jolt), (1.0, rest)])
+
+    # Mort : les bras cèdent l'un après l'autre, le ventre s'écrase au sol, la tête retombe, la queue se pose
+    fold_l = {"arm_L": (-10, 0, 38), "forearm_L": (30, 0, 0), "chest": (10, 0, 12), "chest@loc": (0, 0, -0.08),
+              "head": (10, -8, 0), "body@loc": (0, 0, -0.03)}
+    flat = {"arm_L": (-18, 0, 55), "forearm_L": (40, 0, 0), "arm_R": (-18, 0, -55), "forearm_R": (40, 0, 0),
+            "chest": (14, 0, 4), "chest@loc": (0, 0, -0.14), "head": (26, -14, 10), "body@loc": (0, 0, -0.13),
+            "thigh_L": (-30, 0, 40), "thigh_R": (-30, 0, -40), "shin_L": (30, 0, 0), "shin_R": (30, 0, 0),
+            "tail_1": (14, 0, 0), "tail_2": (10, 12, 0)}
+    death = (1.2, [(0.0, rest), (0.12, jolt), (0.38, fold_l), (0.7, flat), (0.82, dict(flat, head=(30, -14, 10))),
+                   (1.0, flat)])
+    return {"idle": idle, "move": move, "attack_windup": windup, "attack": attack, "hit": hit, "death": death}
+
+
+def rig_fissureur(src):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.scene.render.fps = BE.FPS
+    clips = fissureur_clips()
+    mesh, _ = import_tripo(src)
+    weld(mesh)
+    k = CONFIG["fissureur"]["height"] / FISS_BRUT_H
+    normalize_static(mesh, CONFIG["fissureur"]["height"])
+    decimate(mesh, CONFIG["fissureur"]["tris"])
+    rig = BE.make_rig([(b[0], tuple(c * k for c in b[1]), b[3]) for b in FISS_BONES])
+    fissureur_weights(mesh, k)
+    mesh.parent = rig
+    mod = mesh.modifiers.new("Armature", "ARMATURE")
+    mod.object = rig
+    shrink_textures(mesh, "fissureur")
+    BE.add_clips(rig, clips)
+    return mesh, rig
+
+
+RIGGERS = {"petard": rig_petard, "tank": rig_tank, "faucheur": rig_faucheur, "tireur": rig_tireur,
+           "fissureur": rig_fissureur}
 
 
 def main():

@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Intégrer le Fissureur au jeu ») : **nouvel ennemi, le Fissureur** (contrôleur de zone,
+  feu ; GLB Tripo « lava monster » envoyé par Juan David). Modèle : `tools/blender/rig_ennemis_tripo.py fissureur
+  --src <brut>` (brut : /mnt/project-files/ennemis-squelettes/bruts/) → `assets/models/enemies/enm_fissureur_tripo_rig.glb`
+  (1,2 m de haut, 2 m de long, 6 000 triangles, 14 os, poids souples lissés, 6 clips idle/move/attack_windup/attack/
+  hit/death, textures 2K WEBP). Jeu : `src/gameplay/enemies/fissureur.gd/.tscn` (rôle validé par Juan David : garde 4,5-8 m,
+  S'ENFONCE dans le sol 0,8 s, file sous terre caché et intouchable vers le héros, ouvre 3 fissures 4 × 1,6 m annoncées
+  0,75 s là où il va frapper, éruption une fois par zone, brûlure douce 1,4 s, puis ressort vulnérable ; visuels `BossZones.mark_corridor` + `CouleeFx` + croûte en volume), `enemies.json > types/materials >
+  fissureur` (veines de lave lumineuses par `warm_glow`), vagues dès la 5 (poids 1, 20 % max), réseau (fin de
+  `EventBatch.SCENES`), `feedback.json` (télégraphe orange, poids, 3 matières basalte/cendre/obsidienne, secousse),
+  sons PROVISOIRES dérivés de la banque (`assets/audio/sfx/*fissureur*`). Tests `tests/unit/enemies/fissureur_test.gd`,
+  `tests/integration/enemies/fissureur_fissure_test.gd`. Capture `tools/qa/capture_fissureur.gd`. data_version 215.
+  Branche partie de la PR 362 (variété des ennemis). Reste : avis de Juan David sur animations, sons et lisibilité.
 - 2026-12-11 (Claude, fil « Rendre les boss plus imposants », audit AAA point 14) : **Contremaître ×1,5 + 2 attaques +
   caméra de combat de boss**. `bosses.json > contremaitre > model.scale` 3,15 (capsule de `contremaitre.tscn` 2,55 ×
   7,8 m), portées agrandies (pilon, moulinet, coulée, hauteur du grappin). Bélier (`ram`, phase 1+) : couloir jusqu'au

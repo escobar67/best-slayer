@@ -6,6 +6,7 @@ extends RefCounted
 ##   Tireur (tir) : cuve ronde, bouche cerclée, petites pattes.
 ##   Tank (tank) : carré, épaulières, casque, bouclier riveté.
 ##   Pétard (kamikaze) : petit, rond, cerclé, pattes courtes.
+##   Fissureur (zone, feu) : bête de roche à quatre pattes, basse et large, veines de lave (modèle Tripo seulement).
 
 const Toon := preload("res://src/core/toon.gd")
 const GameData := preload("res://src/core/game_data.gd")
@@ -28,6 +29,8 @@ const TRIPO_MODELS := {
 	"tank": "res://assets/models/enemies/enm_tank_tripo_rig.glb",
 	"petard": "res://assets/models/enemies/enm_petard_tripo_rig.glb",
 	"tireur": "res://assets/models/enemies/enm_tireur_tripo_rig.glb",
+	# Fissureur (2026-12-11, « lava monster » envoyé par Juan David) : pas d'ancien modèle, celui-ci sert toujours
+	"fissureur": "res://assets/models/enemies/enm_fissureur_tripo_rig.glb",
 }
 ## Repli : modèles statiques d'après les concepts du moodboard (TRELLIS, allégés), bougés par enemy_motion.gd.
 const MODELS := {
@@ -54,8 +57,9 @@ static func model_scene(id: String) -> PackedScene:
 
 
 ## Chemin du modèle de `id` : Tripo (si activé dans les données), sinon riggé, sinon statique, sinon "".
+## Un type qui n'a QUE son modèle Tripo (Fissureur) le garde même quand l'interrupteur est coupé.
 static func model_path(id: String) -> String:
-	var tables: Array[Dictionary] = [RIGGED_MODELS, MODELS]
+	var tables: Array[Dictionary] = [RIGGED_MODELS, MODELS, TRIPO_MODELS]
 	if tripo_models_enabled():
 		tables.push_front(TRIPO_MODELS)
 	for table: Dictionary in tables:
@@ -70,9 +74,9 @@ static func tripo_models_enabled() -> bool:
 	return bool(block.get("actif", false))
 
 
-## Charge à l'avance les quatre modèles (début de partie), pour que la première vague ne saccade pas.
+## Charge à l'avance les modèles de tous les types (début de partie), pour que la première vague ne saccade pas.
 static func preload_models() -> void:
-	for id: String in MODELS:
+	for id: String in MODELS.keys() + TRIPO_MODELS.keys():   # tous les types (le Fissureur n'a que son modèle Tripo)
 		model_scene(id)
 
 
