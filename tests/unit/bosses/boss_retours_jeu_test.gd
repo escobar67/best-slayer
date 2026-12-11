@@ -69,6 +69,31 @@ func test_laser_en_volume_sans_ruban_plat_ni_eclat_qui_cache_la_tete() -> void:
 	# L'éclat de la bouche reste plus petit que la tête du Crapaud (environ 2 m) : il ne la cache plus
 	assert_float(float(cfg["muzzle_flare"])).is_less(2.0)
 
+
+func test_laser_tir_anime_chaleur_flux_et_sol() -> void:
+	# 5e retour de Juan David (2026-12-11) : chaleur, particules qui filent le long du rayon, sol éclairé tout du long.
+	# Arrange
+	var cfg: Dictionary = GameData.load_json("res://assets/data/bosses.json")["mere_crachat"]["attacks"]["jet"]["beam"]
+	var holder := auto_free(Node3D.new()) as Node3D
+	add_child(holder)
+	var beam := LaserBeamFx.make(holder, cfg)
+	LaserBeamFx.aim(beam, Vector3(0, 3, 0), Vector3(0, 1.4, -40), 0.0)
+	# Act
+	LaserBeamFx.fire(beam)
+	LaserBeamFx.set_fire(beam, 1.0)
+	# Assert : brume tendue sur le faisceau, flux tourné vers l'impact et assez rapide pour le traverser
+	var heat := (beam.get_node("Chaleur") as MeshInstance3D).material_override as ShaderMaterial
+	assert_vector(heat.get_shader_parameter("p1")).is_equal(Vector3(0, 1.4, -40))
+	var flux := beam.get_node("Flux") as CPUParticles3D
+	assert_bool(flux.emitting).is_true()
+	assert_vector(-flux.global_basis.z).is_equal_approx(Vector3(0, -1.6, -40).normalized(), Vector3.ONE * 0.01)
+	assert_float(flux.initial_velocity_min * flux.lifetime).is_greater_equal(39.0)
+	# Sol : lueur couchée sous le faisceau, à hauteur du sol, et lumières allumées
+	var pool := beam.get_node("SolLueur") as MeshInstance3D
+	assert_bool(pool.visible).is_true()
+	assert_float(pool.global_position.y).is_less(0.2)
+	assert_float((beam.get_node("Sol0") as OmniLight3D).light_energy).is_greater(0.0)
+
 func test_vague_de_pierre_suit_le_rayon() -> void:
 	var holder := auto_free(Node3D.new()) as Node3D
 	add_child(holder)

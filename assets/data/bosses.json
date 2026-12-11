@@ -621,7 +621,7 @@
 					"lock_color": "#E4FF9A"
 				},
 				"beam": {
-					"_doc": "Faisceau (laser_beam_fx.gd) : bouche = os muzzle_bone + muzzle_bone_length ; bout à far_height m ; mur cherché à wall_ray_height m ; layers = couches en volume (laser_tube.gdshader), rayon = layer.radius × radius m, tint = core/color/spiral/halo ; charge_* = gueule qui chauffe ; fade s.",
+					"_doc": "Faisceau (laser_beam_fx.gd) : bouche = os muzzle_bone + muzzle_bone_length ; layers = couches en volume (laser_tube.gdshader, rayon = layer.radius × radius m) ; heat_* = brume ; ground_* = sol éclairé ; flux_* = traits vers l'impact ; charge_* = gueule qui chauffe",
 					"muzzle_bone": "canon",
 					"muzzle_bone_length": 1.07,
 					"muzzle_forward": 2.5,
@@ -641,14 +641,26 @@
 					"charge_radius": 3.5,
 					"charge_motes": 70,
 					"charge_light": 6.0,
-					"impact_flare": 3.0,
+					"impact_flare": 4.5,
 					"light": 5.0,
 					"light_range": 8.0,
 					"spiral": "#5CFF2A",
+					"heat_radius": 1.1,
+					"heat_distortion": 0.006,
+					"ground_lights": 5,
+					"ground_light": 4.0,
+					"ground_light_range": 6.0,
+					"ground_glow": 1.2,
+					"ground_glow_width": 5.0,
+					"ground_glow_falloff": 1.4,
+					"flux_count": 90,
+					"flux_life": 0.8,
+					"flux_spread": 0.6,
+					"flux_length": 1.8,
 					"layers": [
-						{"name": "Faisceau", "radius": 0.13, "tint": "core", "energy": 1.3, "edge_power": 0.9, "streaks": 0.3},
-						{"name": "Gaine", "radius": 0.7, "tint": "color", "energy": 0.45, "edge_power": 1.1, "streaks": 1.0, "rings": 0.5},
-						{"name": "Helices", "radius": 0.8, "tint": "spiral", "energy": 0.7, "edge_power": 0.6, "helix": 1.0, "helix_strands": 3.0, "helix_pitch": 0.3}
+						{"name": "Faisceau", "radius": 0.15, "tint": "core", "energy": 2.0, "edge_power": 0.7, "streaks": 0.5, "wobble": 0.1},
+						{"name": "Gaine", "radius": 0.7, "tint": "color", "energy": 0.5, "edge_power": 1.1, "streaks": 1.0, "rings": 0.5, "wobble": 0.12},
+						{"name": "Helices", "radius": 0.85, "tint": "spiral", "energy": 0.75, "edge_power": 0.6, "helix": 1.0, "helix_strands": 3.0, "helix_pitch": 0.24, "helix_warp": 1.4, "helix_flicker": 1.0, "wobble": 0.2}
 					]
 				}
 			},

@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v5, Juan David : « est-ce que tu trouves que le laser est
+  bien ? » puis « oui » à la liste) : hélices **irrégulières** (brins qui ondulent et s'allument par paquets, tube qui
+  respire), **brume de chaleur** autour du rayon (`assets/shaders/laser_heat.gdshader`, relit l'écran), **flux de
+  traits** qui filent de la gueule à l'impact (CPUParticles3D `Flux`, effacés près de la caméra), **sol éclairé**
+  sous tout le rayon (lueur `fx_light_pool` étirée + 5 lumières), impact au mur plus fourni. Réglages `heat_*`,
+  `ground_*`, `flux_*` de `jet > beam`. Test `test_laser_tir_anime_chaleur_flux_et_sol`. data_version 211.
+  Captures `production/qa/evidence/laser-crapaud/v5/`. Les lumières de sol ne se voient pas en Compatibilité
+  (capture Linux) : à confirmer en Forward+ sur le PC.
 - 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », 4e retour : « tellement lumineux qu'on ne voit plus la
   tête », « un carré lumineux autour du rayon », « pas un laser travaillé ») : le faisceau n'est plus un ruban plat de
   6 m mais des **tubes en volume** (`assets/shaders/laser_tube.gdshader`, bords effacés selon l'angle de vue, donc

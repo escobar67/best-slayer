@@ -21,14 +21,17 @@ const BEAM_SHADER := preload("res://assets/shaders/laser_beam.gdshader")
 const FLARE_SHADER := preload("res://assets/shaders/laser_flare.gdshader")
 const RETICLE_SHADER := preload("res://assets/shaders/laser_reticle.gdshader")
 const TUBE_SHADER := preload("res://assets/shaders/laser_tube.gdshader")
+const HEAT_SHADER := preload("res://assets/shaders/laser_heat.gdshader")
+const POOL_SHADER := preload("res://assets/shaders/fx_light_pool.gdshader")
 ## Tours du tube autour de l'axe (24 côtés : les hélices restent rondes près de la caméra).
 const TUBE_SIDES := 24
 ## Couches du faisceau si `beam > layers` manque : cœur fin, gaine striée, hélices (rayon × `radius` ; le halo vient du bloom).
 const DEFAULT_LAYERS := [
-	{"name": "Faisceau", "radius": 0.13, "tint": "core", "energy": 1.3, "edge_power": 0.9, "streaks": 0.3},
-	{"name": "Gaine", "radius": 0.7, "tint": "color", "energy": 0.45, "edge_power": 1.1, "streaks": 1.0, "rings": 0.5},
-	{"name": "Helices", "radius": 0.8, "tint": "spiral", "energy": 0.7, "edge_power": 0.6, "helix": 1.0,
-			"helix_strands": 3.0, "helix_pitch": 0.3},
+	{"name": "Faisceau", "radius": 0.15, "tint": "core", "energy": 2.0, "edge_power": 0.7, "streaks": 0.5, "wobble": 0.1},
+	{"name": "Gaine", "radius": 0.7, "tint": "color", "energy": 0.5, "edge_power": 1.1, "streaks": 1.0, "rings": 0.5,
+			"wobble": 0.12},
+	{"name": "Helices", "radius": 0.85, "tint": "spiral", "energy": 0.75, "edge_power": 0.6, "helix": 1.0,
+			"helix_strands": 3.0, "helix_pitch": 0.24, "helix_warp": 1.4, "helix_flicker": 1.0, "wobble": 0.2},
 ]
 ## Segments du ruban le long du faisceau (le pincement à la bouche et les ondes restent lisses).
 const SEGMENTS := 48
@@ -56,6 +59,16 @@ static func make(parent: Node, cfg: Dictionary) -> Node3D:
 	root.add_child(_light("Lueur", color, float(cfg.get("light_range", 7.0))))
 	root.add_child(_light("LueurBouche", color, float(cfg.get("light_range", 7.0)) * 0.7))
 	root.add_child(_motes(cfg, color, core))
+	# v5 : brume de chaleur autour du faisceau, lumières qui éclairent le sol tout du long, flux de particules
+	var heat := _tube({"name": "Chaleur", "radius": float(cfg.get("heat_radius", 1.1))}, float(cfg.get("radius", 0.6)),
+			color, HEAT_SHADER)
+	heat.material_override.render_priority = -1
+	(heat.material_override as ShaderMaterial).set_shader_parameter("distortion", float(cfg.get("heat_distortion", 0.006)))
+	root.add_child(heat)
+	for i in int(cfg.get("ground_lights", 5)):
+		root.add_child(_light("Sol%d" % i, color, float(cfg.get("ground_light_range", 6.0))))
+	root.add_child(_flux(cfg, color, core))
+	root.add_child(_ground_pool(cfg, color))
 	root.set_meta(&"beam", {"cfg": cfg, "layers": layer_names, "color": color, "from": Vector3.ZERO, "to": Vector3.ZERO, "fire": 0.0,
 			"charge": 0.0, "fx_t": 0.0, "fired_t": -1.0, "crackle_t": 0.0})
 	parent.add_child(root)
@@ -77,13 +90,29 @@ static func aim(beam: Node3D, from: Vector3, to: Vector3, delta: float) -> void:
 	var data: Dictionary = beam.get_meta(&"beam")
 	data["from"] = from
 	data["to"] = to
-	for ribbon_name: String in data["layers"] + ["Visee"]:
+	for ribbon_name: String in data["layers"] + ["Visee", "Chaleur"]:
 		var mat := (beam.get_node(ribbon_name) as MeshInstance3D).material_override as ShaderMaterial
 		mat.set_shader_parameter("p0", from)
 		mat.set_shader_parameter("p1", to)
 	(beam.get_node("Bouche") as Node3D).global_position = from
 	(beam.get_node("Aspiration") as Node3D).global_position = from
 	(beam.get_node("LueurBouche") as Node3D).global_position = from
+	# Lumières de sol réparties le long du faisceau, au-dessus du sol (le rayon éclaire tout son trajet)
+	var n_ground := int(data["cfg"].get("ground_lights", 5))
+	for i in n_ground:
+		var at := from.lerp(to, (float(i) + 0.5) / float(n_ground))
+		(beam.get_node("Sol%d" % i) as Node3D).global_position = Vector3(at.x, maxf(at.y - 0.6, 0.6), at.z)
+	# Lueur verte couchée sur le sol sous tout le faisceau (éclairage visible quel que soit le moteur de rendu)
+	var pool := beam.get_node("SolLueur") as MeshInstance3D
+	var flat := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	if flat.length() > 0.1:
+		var mid := (from + to) * 0.5
+		pool.global_position = Vector3(mid.x, to.y - float(data["cfg"].get("far_height", 1.4)) + 0.04, mid.z)
+		pool.global_basis = Basis.looking_at(flat.normalized(), Vector3.UP) * Basis.from_scale(Vector3(1.0, 1.0, flat.length()))
+	var flux := beam.get_node("Flux") as Node3D
+	flux.global_position = from
+	if (to - from).length() > 0.1:
+		flux.look_at(to, Vector3.UP if absf((to - from).normalized().y) < 0.95 else Vector3.RIGHT)
 	(beam.get_node("Impact") as Node3D).global_position = to + Vector3.UP * 0.6
 	(beam.get_node("Lueur") as Node3D).global_position = to + Vector3.UP * 1.0
 	_tick_charge(beam, data, delta)
@@ -115,6 +144,11 @@ static func fire(beam: Node3D) -> void:
 		return
 	var data: Dictionary = beam.get_meta(&"beam")
 	data["fired_t"] = 0.0
+	# Le flux de particules traverse tout le faisceau pendant sa durée de vie
+	var flux := beam.get_node("Flux") as CPUParticles3D
+	var reach := (Vector3(data["to"]) - Vector3(data["from"])).length()
+	flux.initial_velocity_min = reach / flux.lifetime
+	flux.initial_velocity_max = reach / flux.lifetime * 1.08
 	data["charge"] = 0.0
 	var to: Vector3 = data["to"]
 	var from: Vector3 = data["from"]
@@ -170,6 +204,15 @@ static func _refresh(beam: Node3D, data: Dictionary) -> void:
 	(impact.material_override as ShaderMaterial).set_shader_parameter("intensity",
 			k * open * (0.85 + 0.15 * sin(now * 31.0)))
 	(beam.get_node("Lueur") as OmniLight3D).light_energy = float(cfg.get("light", 6.0)) * k * open
+	var heat := beam.get_node("Chaleur") as MeshInstance3D
+	heat.visible = k > 0.001
+	(heat.material_override as ShaderMaterial).set_shader_parameter("intensity", k)
+	(beam.get_node("Flux") as CPUParticles3D).emitting = k > 0.05
+	var pool := beam.get_node("SolLueur") as MeshInstance3D
+	pool.visible = k > 0.001
+	(pool.material_override as ShaderMaterial).set_shader_parameter("energy", float(cfg.get("ground_glow", 1.2)) * k * open)
+	for i in int(cfg.get("ground_lights", 5)):
+		(beam.get_node("Sol%d" % i) as OmniLight3D).light_energy = float(cfg.get("ground_light", 4.0)) * k * open
 	(beam.get_node("LueurBouche") as OmniLight3D).light_energy = maxf(float(cfg.get("light", 6.0)) * k,
 			float(cfg.get("charge_light", 8.0)) * charge * charge * flicker)
 
@@ -241,6 +284,79 @@ static func _motes(cfg: Dictionary, color: Color, core: Color) -> CPUParticles3D
 	return ps
 
 
+## Flux d'énergie qui file de la bouche à l'impact pendant le tir : traits fins couchés le long du faisceau
+## (cosmétique, moteur de particules). Le nœud est tourné vers l'impact par `aim` (−Z = sens du tir).
+static func _flux(cfg: Dictionary, color: Color, core: Color) -> CPUParticles3D:
+	var ps := CPUParticles3D.new()
+	ps.name = "Flux"
+	ps.emitting = false
+	ps.amount = int(cfg.get("flux_count", 90))
+	ps.lifetime = float(cfg.get("flux_life", 0.8))
+	ps.local_coords = true
+	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	ps.emission_sphere_radius = float(cfg.get("radius", 0.6)) * float(cfg.get("flux_spread", 0.6))
+	ps.direction = Vector3(0.0, 0.0, -1.0)
+	ps.spread = 2.0
+	ps.gravity = Vector3.ZERO
+	ps.initial_velocity_min = 60.0
+	ps.initial_velocity_max = 66.0
+	ps.scale_amount_min = 0.6
+	ps.scale_amount_max = 1.4
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(core, 0.0))
+	ramp.add_point(0.1, Color(core, 1.0))
+	ramp.set_color(ramp.get_point_count() - 1, Color(color, 0.0))
+	ps.color_ramp = ramp
+	# Trait = deux quads croisés couchés le long de −Z (le sens du tir) : lisible de profil comme d'au-dessus,
+	# toujours aligné sur le faisceau, jamais un carré face caméra.
+	var half_w := 0.035
+	var half_l := float(cfg.get("flux_length", 1.8)) * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: Vector3 in [Vector3.RIGHT, Vector3.UP]:
+		var c: Array[Vector3] = [side * -half_w + Vector3(0, 0, -half_l), side * half_w + Vector3(0, 0, -half_l),
+				side * half_w + Vector3(0, 0, half_l), side * -half_w + Vector3(0, 0, half_l)]
+		for idx: int in [0, 1, 2, 0, 2, 3]:
+			st.add_vertex(c[idx])
+	var streak := st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Près de la caméra, les traits deviendraient de grosses barres plates : ils s'effacent avant
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	mat.distance_fade_min_distance = 3.0
+	mat.distance_fade_max_distance = 10.0
+	streak.surface_set_material(0, mat)
+	ps.mesh = streak
+	ps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return ps
+
+
+## Lueur posée au sol sous le faisceau (`fx_light_pool.gdshader` étiré : une traînée de lumière douce, aucun bord ni
+## anneau). Quad couché de `ground_glow_width` m de large sur 1 m de long, étiré par `aim` à la longueur du tir.
+static func _ground_pool(cfg: Dictionary, color: Color) -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.orientation = PlaneMesh.FACE_Y
+	quad.size = Vector2(float(cfg.get("ground_glow_width", 5.0)), 1.0)
+	var node := MeshInstance3D.new()
+	node.name = "SolLueur"
+	node.mesh = quad
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.extra_cull_margin = 80.0
+	var mat := ShaderMaterial.new()
+	mat.shader = POOL_SHADER
+	mat.set_shader_parameter("color", color)
+	mat.set_shader_parameter("energy", 0.0)
+	mat.set_shader_parameter("falloff", float(cfg.get("ground_glow_falloff", 1.4)))
+	mat.set_shader_parameter("breakup", 0.5)
+	node.material_override = mat
+	node.visible = false
+	return node
+
+
 static func _tick_impact(beam: Node3D, data: Dictionary, delta: float) -> void:
 	if float(data["fired_t"]) >= 0.0:
 		data["fired_t"] = float(data["fired_t"]) + delta
@@ -259,9 +375,9 @@ static func _tick_impact(beam: Node3D, data: Dictionary, delta: float) -> void:
 	# Le mur encaisse : gerbes d'étincelles qui rebondissent vers le boss, éclats, fumée épaisse, éclair toutes les 0,12 s
 	data["impact_n"] = int(data.get("impact_n", 0)) + 1
 	var spray := (Vector3.UP * 0.6 + back).normalized()
-	FxBursts.emit(parent, FxBursts.SPARKS, to, spray, color.lightened(0.3), 16, 1.6, 1.5, 1.2, 70.0)
+	FxBursts.emit(parent, FxBursts.SPARKS, to, spray, color.lightened(0.3), 26, 1.9, 1.7, 1.3, 75.0)
 	FxBursts.emit(parent, FxBursts.SMOKE, to + Vector3.UP * 0.3, Vector3.UP, Color(0.22, 0.28, 0.16, 0.75), 2, 1.1, 1.6, 1.2)
-	if int(data["impact_n"]) % 3 == 0:
+	if int(data["impact_n"]) % 2 == 0:
 		FxBursts.emit(parent, FxBursts.FLARE, to, Vector3.UP, Color(color.lightened(0.6), 1.0), 1, 1.0, 5.0, 1.2)
 		FxBursts.emit(parent, FxBursts.DEBRIS, to, spray, Color(0.2, 0.22, 0.18), 3, 0.8, 1.2, 1.0, 50.0)
 	# Le rayon rase le sol : braises et étincelles qui jaillissent quelque part le long du faisceau (cosmétique)
@@ -284,7 +400,7 @@ static func hit_fx(beam: Node3D, at: Vector3) -> void:
 
 
 ## Une couche du faisceau en volume (`laser_tube.gdshader`) : tube de `layer.radius × radius` m, teinte `tint`.
-static func _tube(layer: Dictionary, radius: float, tint: Color) -> MeshInstance3D:
+static func _tube(layer: Dictionary, radius: float, tint: Color, shader: Shader = TUBE_SHADER) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in SEGMENTS:
@@ -302,11 +418,12 @@ static func _tube(layer: Dictionary, radius: float, tint: Color) -> MeshInstance
 	node.custom_aabb = CULL_BOX
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := ShaderMaterial.new()
-	mat.shader = TUBE_SHADER
+	mat.shader = shader
 	var r := float(layer.get("radius", 0.5)) * radius
 	mat.set_shader_parameter("radius", r)
 	mat.set_shader_parameter("color", tint)
-	for key: String in ["energy", "edge_power", "streaks", "helix", "helix_strands", "helix_pitch", "rings"]:
+	for key: String in ["energy", "edge_power", "streaks", "helix", "helix_strands", "helix_pitch", "helix_warp",
+			"helix_flicker", "wobble", "rings"]:
 		if layer.has(key):
 			mat.set_shader_parameter(key, float(layer[key]))
 	node.material_override = mat

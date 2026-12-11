@@ -32,6 +32,11 @@ uniform float streak_speed = 30.0;
 // finesse du brin (plus haut = plus fin).
 uniform float helix = 0.0;
 uniform float helix_sharpness = 40.0;
+// Irrégularité des hélices (v5, « on dirait un ressort ») : les brins ondulent (warp), s'allument et s'éteignent par
+// paquets (flicker), et le tube lui-même respire (wobble, part du rayon).
+uniform float helix_warp = 0.0;
+uniform float helix_flicker = 0.0;
+uniform float wobble = 0.0;
 uniform float helix_strands = 2.0;
 uniform float helix_pitch = 0.22;
 uniform float helix_speed = 3.5;
@@ -70,7 +75,9 @@ void vertex() {
 	vec3 n = u * cos(a) + w * sin(a);
 	float m = UV.y * len;
 	float pinch = mix(muzzle_pinch, 1.0, smoothstep(0.0, flare_len, m));
-	VERTEX = p0 + axis * UV.y + n * radius * pinch;
+	// Le tube respire : bruit sans couture autour de l'axe (cos/sin de l'angle), qui file vers l'impact
+	float breathe = 1.0 + wobble * (noise(vec2(m * 0.45 - TIME * 6.0 + cos(a) * 1.3, sin(a) * 1.3)) - 0.5) * 2.0;
+	VERTEX = p0 + axis * UV.y + n * radius * pinch * breathe;
 	NORMAL = n;
 	w_pos = VERTEX;
 	w_nrm = n;
@@ -89,8 +96,12 @@ void fragment() {
 	s = s * 0.6 + 0.4 * noise(vec2(UV.x * 23.0, along_m * streak_density * 2.7 - TIME * streak_speed * streak_density * 1.6));
 	float streak_k = mix(1.0, 0.25 + 1.6 * smoothstep(0.35, 0.85, s), streaks);
 	// Hélices : brins fins qui tournent autour de l'axe en avançant
-	float h_phase = UV.x * helix_strands + along_m * helix_pitch * helix_strands - TIME * helix_speed;
+	float warp = (noise(vec2(along_m * 0.12 - TIME * 1.7, UV.x * 3.0)) - 0.5) * helix_warp;
+	float h_phase = UV.x * helix_strands + along_m * helix_pitch * helix_strands - TIME * helix_speed + warp;
 	float h = pow(0.5 + 0.5 * cos(h_phase * TAU_K), helix_sharpness);
+	// Paquets d'énergie : le brin s'allume et s'éteint par tronçons qui filent (plus de ressort régulier)
+	float packets = smoothstep(0.25, 0.75, noise(vec2(along_m * 0.3 - TIME * 14.0, UV.x * 4.0 + floor(h_phase))));
+	h *= mix(1.0, 0.15 + 1.6 * packets, helix_flicker);
 	// Au loin, les brins deviennent plus fins qu'un pixel (moiré) : on les fond en une lueur moyenne
 	float h_blur = smoothstep(0.04, 0.16, fwidth(h_phase));
 	float helix_k = mix(1.0, mix(h * 3.0, 0.45, h_blur), helix);
