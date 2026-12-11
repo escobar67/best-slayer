@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-10 (Claude, animations du Contremaître + vraies morts des boss) : **Contremaître** : moulinet refait (bras
+  gauche levé, jambes ancrées, la chaîne du modèle balaie bas autour de lui ; l'ancien tournait les hanches en roue),
+  marche lourde, **Fonte** = bras levés au-dessus de la tête puis frappe au sol, et la lave jaillit en coulées orange
+  (`src/vfx/coulee_fx.gd`, `bosses.json > contremaitre > furnace > molten_color/flow_time`), clip `spent` d'essoufflement.
+  Chaîne qui restait tendue après un grappin : ressort réveillé 2 images plus tard (`grappin_chaine.gd`). **Morts des
+  boss** : le corps ne s'enfonce plus, il reste au sol ; chocs de chute aux instants de `model.death_impacts` (son lourd,
+  tremblement, poussière), au dernier choc vague de poussière, grondement puis son et éclat dorés de victoire
+  (`boss_model.gd`, bloc `feedback.json > boss_death`). Astrarique : l'éclatement de #335 est gardé, ses morceaux restent au sol (plus de `sink`), choc final en `at_s`. Offre de boss et écran de fin attendent `offer_delay_s` (3,6 s)
+  pour laisser voir la chute. Sons : fichiers existants retravaillés (pitch). Captures
+  `production/qa/evidence/contremaitre-attaques-2026-12-10/`, `morts-boss-2026-12-10/`. data_version 200.
 - 2026-12-10 (Claude, fil « Revoir les animations et sons du Tireur ») : **le Tireur bouge et sonne comme une petite
   machine de métal, le Pétard comme une bombe en fer-blanc**. Animations du Tireur Tripo refaites
   (`tools/blender/rig_ennemis_tripo.py > tireur_clips_meca`, interpolation LINEAR, vanne en cliquet CONSTANT via le
