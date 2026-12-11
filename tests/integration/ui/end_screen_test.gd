@@ -52,6 +52,7 @@ func test_time_defeat_shows_cause_stats_and_focuses_replay() -> void:
 	await get_tree().process_frame
 	var screen: Control = hud.get("end_screen")
 	assert_object(screen).is_not_null()
+	screen.set("start_delay", 0.0)   # ni mise en scène de la défaite
 	screen.set("lock", 0.0)   # verrou levé pour lire le focus sans attendre
 	await get_tree().process_frame
 	# Assert
@@ -81,6 +82,7 @@ func _detached_screen(lock: float, quiet := 0.0, max_lock := 120.0) -> Control:
 	var screen: Control = hud.get("end_screen")
 	screen.disconnect("replay_requested", Callable(hud, "_replay"))
 	screen.disconnect("hub_requested", Callable(hud, "_go_hub"))
+	screen.set("start_delay", 0.0)   # pas d'attente de la mise en scène de fin : ces tests portent sur le verrou
 	screen.set("lock", lock)
 	screen.set("lock_quiet", quiet)
 	screen.set("lock_max", max_lock)
@@ -232,6 +234,33 @@ func test_victory_plays_the_hero_moment() -> void:
 	enemy.queue_free()
 
 
+
+
+## Défaite (retour du 2026-12-11 « trop brutal, je ne vois même pas mon personnage mourir ») : même moment 3D que
+## la victoire, réglages `defeat_stage` ; les ennemis restent visibles (pas de dissolution) et l'écran attend la mort.
+func test_defeat_plays_the_hero_moment_without_dissolving_enemies() -> void:
+	# Arrange
+	var enemy := Node3D.new()
+	enemy.add_to_group("enemy")
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	enemy.add_child(mesh)
+	arena.add_child(enemy)
+	# Act
+	(wm.get("server") as Node).call("lose", "no_lives")
+	await get_tree().process_frame
+	var stage: Node = hud.get("victory_stage")
+	for i in 3:
+		stage.call("_update", 1.0)
+	# Assert
+	var screen: Control = hud.get("end_screen")
+	assert_str(str(screen.get("layout"))).is_equal("hero")
+	assert_float(float(screen.get("start_delay"))).is_greater(0.0)
+	assert_bool((stage.get("cam") as Camera3D).is_current()).is_true()
+	assert_bool(enemy.visible).is_true()
+	assert_object(mesh.get_surface_override_material(0)).is_null()
+	assert_int(hud.find_children("EndBackdrop*", "", true, false).size()).is_equal(0)
+	enemy.queue_free()
 
 ## Disposition « héros » : la colonne de gauche (bilan, Maîtrise, rang) ne descend jamais sur les boutons, même
 ## quand la ligne « Encore … avant le Rang » s'affiche (elle chevauchait « Rejouer » avec Barlow, 2026-12-11).
