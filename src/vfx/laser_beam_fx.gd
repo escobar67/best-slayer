@@ -250,7 +250,9 @@ static func _tick_impact(beam: Node3D, data: Dictionary, delta: float) -> void:
 	FxBursts.emit(parent, FxBursts.SPARKS, to + Vector3.UP * 0.1, (Vector3.UP + back * 0.7).normalized(), color.lightened(0.2), 7, 1.2)
 	FxBursts.emit(parent, FxBursts.SMOKE, to + Vector3.UP * 0.3, Vector3.UP, Color(0.26, 0.32, 0.2, 0.6), 1, 0.8, 1.3, 0.9)
 	# Le rayon rase le sol : braises et étincelles qui jaillissent quelque part le long du faisceau (cosmétique)
-	var along := Vector3(from.x, 0.1, from.z).lerp(Vector3(to.x, 0.1, to.z), randf_range(0.15, 0.95))
+	# Point suivant le long du faisceau : pas du nombre d'or, réparti sans hasard global (déterminisme des parties)
+	data["trail_k"] = fposmod(float(data.get("trail_k", 0.0)) + 0.618034, 1.0)
+	var along := Vector3(from.x, 0.1, from.z).lerp(Vector3(to.x, 0.1, to.z), 0.15 + 0.8 * float(data["trail_k"]))
 	FxBursts.emit(parent, FxBursts.EMBERS, along, Vector3.UP, color, 4, 1.0, 1.0, 1.0)
 
 
