@@ -389,7 +389,10 @@
 		"rim": 0.3,
 		"rim_tint": 1.0,
 		"accent": "#B9A0F0",
-		"accent_energy": 0.9
+		"accent_energy": 0.9,
+		"diffuse": "burley",
+		"key_energy": 0.7,
+		"glow_lights": [{"node": "RempartL", "color": "#B98CFF", "energy": 0.45, "range": 2.0, "attenuation": 1.5, "specular": 0.1, "offset": [-0.22, 0, 0]}, {"node": "RempartR", "color": "#B98CFF", "energy": 0.45, "range": 2.0, "attenuation": 1.5, "specular": 0.1, "offset": [0.2, 0, 0]}]
 	},
 	"entrance": {
 		"_doc": "Arrivée, mort, réapparition et relève (présentation seule) : poses nommées, <phase>.keys (t en s, ease, blend en s), offset (m), walls, arrival.lock_s (s), cancel_from, fx (at 0 à 1), color.",

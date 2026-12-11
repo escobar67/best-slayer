@@ -1,5 +1,5 @@
 extends RefCounted
-## Effets visuels réutilisables : anneaux, éclairs, chiffres de dégâts.
+## Effets visuels réutilisables : souffles lumineux au sol, éclairs, chiffres de dégâts (aucun anneau plat).
 
 const Rng := preload("res://src/core/rng.gd")
 const UiFonts := preload("res://src/core/ui_fonts.gd")
@@ -29,32 +29,63 @@ static func shared_glow_material(color: Color) -> StandardMaterial3D:
 	return mat
 
 
-## Anneau qui s'élargit au sol (explosions, écho de dash, montée de niveau…)
+## Souffle lumineux au sol (explosions, écho de dash, montée de niveau, onde d'un boss…). Depuis le 2026-12-10 (Juan
+## David : « je ne veux plus voir ces cercles […] nulle part ») il n'y a plus d'anneau plat : une flaque de lumière
+## douce, sans bord, s'étend jusqu'à `radius` et s'éteint, éclairée par une vraie lumière (OmniLight3D) qui teinte le
+## sol, les ennemis et le héros ; l'air se déforme sur une onde (FxShock, sans couleur). Bref (≤ 0,36 s) : éclat
+## d'impact et lumière d'impact en plus. Même signature qu'avant pour tous les appelants.
+##
+## Exemple : `Fx.ring(get_parent(), global_position, 3.0, Color(1.0, 0.55, 0.12, 0.95))`
 static func ring(parent: Node, pos: Vector3, radius: float, color: Color, duration := 0.3) -> void:
-	# Anneau bref = effet d'ambiance (coupé au-delà du plafond) ; anneau long = télégraphe, toujours affiché
+	# Souffle bref = effet d'ambiance (coupé au-delà du plafond) ; souffle long = annonce, toujours affiché
 	if duration <= 0.36 and _over_cap():
 		return
-	var ring_mesh := MeshInstance3D.new()
-	ring_mesh.mesh = _shared_torus()
+	var glow := MeshInstance3D.new()
+	glow.mesh = _shared_ground_quad()
 	# Matériau partagé par couleur ; le fondu passe par la transparence de l'instance (audit point 48)
-	ring_mesh.material_override = shared_glow_material(color)
-	ring_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Réseau (ADR-0005, plan multijoueur E13c) : un anneau posé par un boss chez l'hôte est rejoué ICI chez l'invité par
+	glow.material_override = _shared_pool_material(color)
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Réseau (ADR-0005, plan multijoueur E13c) : un souffle posé par un boss chez l'hôte est rejoué ICI chez l'invité par
 	# ses paramètres, jamais envoyé comme nœud ; le groupe « fx » est posé avant l'entrée dans l'arbre
-	ring_mesh.set_meta(&"fx_ring", [pos, radius, color, duration])
-	_track(ring_mesh)
-	parent.add_child(ring_mesh)
-	ring_mesh.global_position = pos + Vector3(0.0, 0.15, 0.0)
-	ring_mesh.scale = Vector3(0.2, 0.3, 0.2) * radius
-	var tween := ring_mesh.create_tween().set_parallel()
-	tween.tween_property(ring_mesh, "scale", Vector3(radius, 0.3, radius), duration) \
+	glow.set_meta(&"fx_ring", [pos, radius, color, duration])
+	_track(glow)
+	parent.add_child(glow)
+	glow.global_position = pos + Vector3(0.0, 0.06, 0.0)
+	glow.scale = Vector3.ONE * maxf(radius, 0.3) * 0.9
+	# Vraie lumière : elle monte vite puis s'éteint avec la flaque (couleur réservée de l'attaque)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(color.r, color.g, color.b)
+	lamp.light_energy = 0.0
+	lamp.omni_range = maxf(radius, 0.5) * 1.6
+	lamp.shadow_enabled = false
+	glow.add_child(lamp)
+	lamp.position.y = 0.35   # repère de la flaque (mis à l'échelle avec elle) : ≈ 0,3 à 0,8 × rayon au-dessus du sol
+	var tween := glow.create_tween().set_parallel()
+	tween.tween_property(glow, "scale", Vector3.ONE * maxf(radius, 0.3) * 2.3, duration) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.tween_property(ring_mesh, "transparency", 1.0, duration).from(0.0)
-	tween.chain().tween_callback(ring_mesh.queue_free)
-	# Anneau bref = impact (les anneaux longs sont des télégraphes et restent sobres) : éclat au sol et fissures
+	tween.tween_property(glow, "transparency", 1.0, duration).from(0.0).set_ease(Tween.EASE_IN)
+	tween.tween_property(lamp, "light_energy", 1.6 * color.a, duration * 0.2)
+	tween.chain().tween_property(lamp, "light_energy", 0.0, duration * 0.8)
+	tween.chain().tween_callback(glow.queue_free)
+	# Souffle bref = impact : éclat au sol, onde d'air et lumière d'impact
 	if duration <= 0.36 and radius >= 0.5:
 		impact(parent, pos, radius, color, duration)
 		_ground_light(parent, pos, radius, color)
+		FxShockScript.spawn(parent, pos, radius * 1.1, duration + 0.1, 0.6, Color(color.r, color.g, color.b), 0.04)
+
+
+## Matériau de flaque lumineuse partagé pour `color` (additif, dégradé radial sans bord). Ne pas le modifier : faire
+## varier l'instance (`transparency`). Cache borné comme celui des matériaux lumineux.
+static func _shared_pool_material(color: Color) -> StandardMaterial3D:
+	var mat: StandardMaterial3D = _pool_cache.get(color)
+	if mat == null:
+		mat = _additive_material()
+		mat.vertex_color_use_as_albedo = false
+		mat.albedo_texture = _radial_texture()
+		mat.albedo_color = Color(color.r, color.g, color.b, 0.75 * color.a)
+		if _pool_cache.size() < GLOW_CACHE_MAX:
+			_pool_cache[color] = mat
+	return mat
 
 
 ## Impact au sol d'une attaque de HÉROS (2026-11-25, retour de Juan David : « cette espèce de cercle avec des fissures,
@@ -177,7 +208,7 @@ static func streak(parent: Node, from: Vector3, to: Vector3, color: Color, width
 	tween.tween_callback(node.queue_free)
 
 
-## Éclat d'impact au sol : halo bref + fissures lumineuses qui s'attardent (direction « Cour des Astres Morts »).
+## Éclat d'impact au sol : halo bref + braises qui jaillissent (plus de fissures lumineuses depuis le 2026-12-10).
 ## Effet d'ambiance (priorité 4) : réduit ou coupé par le budget de lisibilité.
 static func impact(parent: Node, pos: Vector3, radius: float, color: Color, duration := 0.3) -> void:
 	if parent == null or not parent.is_inside_tree() or _over_cap():
@@ -202,38 +233,10 @@ static func impact(parent: Node, pos: Vector3, radius: float, color: Color, dura
 	gt.tween_property(glow, "scale", Vector3.ONE * radius * 2.6, duration * 0.7).set_ease(Tween.EASE_OUT)
 	gt.tween_property(gm, "albedo_color:a", 0.0, duration * 0.7)
 	gt.chain().tween_callback(glow.queue_free)
-	# Fissures rayonnantes
-	var im := ImmediateMesh.new()
-	var count := maxi(roundi((5.0 + radius) * scale), 3)
-	var hot := Color(1.0, 1.0, 1.0, 0.9).lerp(Color(color.r, color.g, color.b, 0.9), 0.55)
-	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for c in count:
-		var angle := TAU * (float(c) + _h(c, 2)) / float(count)
-		var reach := radius * lerpf(0.7, 1.15, _h(c, 3))
-		var prev := Vector3(cos(angle), 0.0, sin(angle)) * radius * 0.18
-		var segs := 4
-		for k in segs:
-			var t := float(k + 1) / float(segs)
-			angle += (_h(c * 7 + k, 4) - 0.5) * 0.55
-			var next := prev + Vector3(cos(angle), 0.0, sin(angle)) * (reach - radius * 0.18) / float(segs)
-			var side := (next - prev).cross(Vector3.UP).normalized()
-			var w0 := 0.05 * (1.0 - float(k) / float(segs)) + 0.012
-			var w1 := 0.05 * (1.0 - t) + 0.012
-			var c0 := Color(hot, hot.a * (1.0 - 0.6 * float(k) / float(segs)))
-			var c1 := Color(hot, hot.a * (1.0 - 0.6 * t))
-			for v: Array in [[prev - side * w0, c0], [prev + side * w0, c0], [next + side * w1, c1],
-					[prev - side * w0, c0], [next + side * w1, c1], [next - side * w1, c1]]:
-				im.surface_set_color(v[1])
-				im.surface_add_vertex(v[0])
-			prev = next
-	im.surface_end()
-	var cracks := _additive_node(parent, im)
-	cracks.global_position = pos + Vector3(0.0, 0.05, 0.0)
-	var cm := cracks.material_override as StandardMaterial3D
-	var ct := cracks.create_tween()
-	ct.tween_interval(duration * 0.8)
-	ct.tween_property(cm, "albedo_color:a", 0.0, duration * 1.8)
-	ct.tween_callback(cracks.queue_free)
+	# Plus de fissures rayonnantes « en racine » (2026-12-10, Juan David : à bannir) : des braises jaillissent du point
+	# d'impact (réservoir partagé, omises si tous les émetteurs sont pris)
+	FxBurstsScript.emit(parent, FxBurstsScript.EMBERS, pos + Vector3.UP * 0.2, Vector3.UP, Color(color.r, color.g, color.b),
+		maxi(roundi((3.0 + radius) * scale), 2), 2.2, 0.8, duration * 3.0)
 
 
 ## Colonne de lumière (ultimes, montée de niveau, réapparition) : jaillit, s'affine et s'éteint.
@@ -263,7 +266,8 @@ static func pillar(parent: Node, pos: Vector3, color: Color, radius := 1.0, heig
 	tween.chain().tween_callback(node.queue_free)
 
 
-## Éclairs rayonnants au sol autour d'un point (libération d'ultime, explosion d'énergie).
+## Gerbe d'éclairs qui jaillissent vers le haut autour d'un point (libération d'ultime, explosion d'énergie) ; plus
+## aucun éclair rampant au sol (2026-12-10).
 ## Un seul passage au budget pour toute la nova (audit point 49) : à demi-budget, moitié moins d'éclairs ; chaque
 ## éclair reste compté au plafond (`_beam`).
 static func nova(parent: Node, pos: Vector3, radius: float, color: Color, bolts := 7, duration := 0.28) -> void:
@@ -272,12 +276,18 @@ static func nova(parent: Node, pos: Vector3, radius: float, color: Color, bolts 
 	var scale := _budget(parent, duration)
 	if scale <= 0.0:
 		return
-	var shown := maxi(roundi(float(bolts) * scale), 1)
+	# 2026-12-10 (Juan David : « les éclairs au sol en forme de racine d'arbre, à bannir ») : les arcs ne rampent plus
+	# au ras du sol, ils jaillissent en gerbe vers le haut (moitié moins nombreux) ; une gerbe d'étincelles et une
+	# lumière brève donnent l'impact
+	var shown := maxi(roundi(float(bolts) * scale * 0.5), 1)
 	for i in shown:
 		var angle := TAU * (float(i) + 0.5 * _h(i, 5)) / float(shown)
 		var dir := Vector3(cos(angle), 0.0, sin(angle))
-		_beam(parent, pos + Vector3(0.0, 0.25, 0.0) + dir * 0.4, pos + Vector3(0.0, 0.15, 0.0) + dir * radius, color,
-			duration, 1.0)
+		var top := pos + dir * radius * lerpf(0.35, 0.6, _h(i, 6)) + Vector3.UP * lerpf(1.1, 2.0, _h(i, 7))
+		_beam(parent, pos + Vector3(0.0, 0.5, 0.0) + dir * 0.3, top, color, duration, 0.7)
+	FxBurstsScript.emit(parent, FxBurstsScript.SPARKS, pos + Vector3.UP * 0.6, Vector3.UP, Color(color.r, color.g, color.b),
+		maxi(roundi(float(bolts) * 2.0 * scale), 4), clampf(radius * 1.5, 3.0, 9.0), 1.0, duration * 2.0)
+	_ground_light(parent, pos, radius, color)
 
 
 ## Bouffée de flamme : halo additif qui monte, rétrécit et s'éteint (traînée des croissants de Sévère).
@@ -345,14 +355,14 @@ static func _ground_light(parent: Node, pos: Vector3, radius: float, color: Colo
 	var photo := bool(fb.get("photosensitive")) if fb != null else false
 	HitImpactScript.ground_light(parent, pos, radius, Color(color.r, color.g, color.b), quality, photo)
 const GLOW_CACHE_MAX := 64
-static var _glow_cache := {}  # Color -> StandardMaterial3D (anneaux)
+static var _glow_cache := {}  # Color -> StandardMaterial3D (matériaux lumineux)
+static var _pool_cache := {}  # Color -> StandardMaterial3D (flaques de `ring`)
 static var _radial: GradientTexture2D
 ## Effets d'ambiance vivants et plafond (`feedback.json` > `readability.fx_max_alive`), audit du 2026-11-13 : sans
 ## plafond, une grosse mêlée empilait des centaines de nœuds transparents (coût GPU et lisibilité).
 static var _alive := 0
 static var _cap := -1
 ## Maillages partagés : la forme ne change jamais, seule l'échelle du nœud varie (avant : un maillage neuf par effet).
-static var _torus: TorusMesh
 static var _ground_quad: QuadMesh
 static var _quad: QuadMesh
 static var _pillar_mesh: CylinderMesh
@@ -379,14 +389,6 @@ static func _track(node: Node) -> void:
 	node.add_to_group(&"fx")
 	_alive += 1
 	node.tree_exited.connect(func() -> void: _alive = maxi(_alive - 1, 0), CONNECT_ONE_SHOT)
-
-
-static func _shared_torus() -> TorusMesh:
-	if _torus == null:
-		_torus = TorusMesh.new()
-		_torus.inner_radius = 0.88
-		_torus.outer_radius = 1.0
-	return _torus
 
 
 static func _shared_ground_quad() -> QuadMesh:

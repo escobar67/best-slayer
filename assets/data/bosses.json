@@ -52,11 +52,12 @@
 			"glow": 0.7,
 			"glow_boost": 1.5,
 			"shatter": {
-				"_doc": "Mort en éclats de Faille (boss_shatter.gd) : at_s après le début du clip death ; pieces = os projetés, body_bone = corps ; m/s, °/s, m/s² ; shards = éclats ; scar_* = cicatrice violette sous chaque débris (m, énergie) ; débris gardés jusqu'à la fin de l'arène.",
+				"_doc": "Mort en éclats de Faille (boss_shatter.gd) : at_s après le début du clip death ; pieces = os projetés, body_bone = corps ; m/s, °/s, m/s² ; shards = éclats ; residue_* = lumière violette sous le corps (énergie, portée m, montée s) ; puis vanish : tout s'évapore.",
 				"at_s": 1.3,
 				"color": "#A45CFF",
 				"metal_color": "#4A3A2C",
 				"pieces": ["arm_low_L", "arm_low_R", "arm_up_L", "arm_up_R", "chain_1", "crown", "ring", "moon_B", "moon_F", "moon_L", "moon_R", "petal_1", "petal_2", "petal_3", "petal_4", "petal_5", "petal_6", "petal_7", "petal_8", "petal_9", "petal_10"],
+				"vanish": {"after_s": 10.0, "duration_s": 5.0, "height_m": 3.0, "edge_color": "#A45CFF", "smoke_every_s": 0.18, "smoke_color": "#2A2238", "smoke_alpha": 0.5, "smoke_count": 3, "smoke_size": 1.8, "smoke_spread_m": 4.0},
 				"body_bone": "hover",
 				"piece_speed": [3.0, 7.5],
 				"piece_up": [3.5, 8.0],
@@ -82,11 +83,9 @@
 				"sound": "impact_faille",
 				"sound_2": "rift_close",
 				"land_sound": "boss_slam",
-				"scar_energy": 1.2,
-				"scar_body_m": 3.2,
-				"scar_piece_k": 0.9,
-				"scar_pulse_hz": 0.35,
-				"scar_fade_s": 0.6
+				"residue_energy": 0.6,
+				"residue_range": 5.0,
+				"residue_fade_s": 2.0
 			}
 		},
 		"health": 850.0,
@@ -211,8 +210,70 @@
 		"name": "LE CONTREMAÎTRE",
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
-			"death_impacts": [{"t": 0.47, "power": 0.6}, {"t": 0.89, "power": 1.0}],
+			"death_impacts": [{"t": 0.45, "power": 0.6}, {"t": 0.8, "power": 1.0}],
 			"scene": "res://assets/models/bosses/bos_contremaitre_robot.glb",
+			"shatter": {
+				"_doc": "Mort du Contremaître (Juan David, 2026-12-10) : il s'éteint (lumières qui clignotent puis s'éteignent), fumée de surchauffe, chaîne qui retombe au sol (s depuis la mort). Clés : voir astrarique.",
+				"at_s": 0.3,
+				"keep_body": true,
+				"pieces": [],
+				"body_bone": "mixamorig_Hips",
+				"shards": 0,
+				"fx": "",
+				"flash_energy": 0.0,
+				"shake": 0.0,
+				"sound": "",
+				"sound_2": "",
+				"land_sound": "",
+				"lights_off": {
+					"at_s": 0.3,
+					"flicker": 3,
+					"flicker_s": 0.7,
+					"fade_s": 0.5
+				},
+				"vanish": {"after_s": 8.0, "duration_s": 5.0, "height_m": 3.0, "edge_color": "#FF8A3A", "smoke_every_s": 0.18, "smoke_color": "#2E2926", "smoke_alpha": 0.5, "smoke_count": 3, "smoke_size": 1.8, "smoke_spread_m": 4.0},
+				"chain_ground": {
+					"_doc": "Corde de Verlet (chaine_au_sol.gd) à at_s : gravity m/s², drag, radius m au-dessus du sol, friction 0..1 au sol, end_length m (bout du crochet), iterations.",
+					"at_s": 0.3,
+					"gravity": 14.0,
+					"drag": 0.5,
+					"radius": 0.08,
+					"friction": 0.6,
+					"end_length": 0.3,
+					"iterations": 10
+				},
+				"smoke": [
+					{
+						"bone": "mixamorig_Spine2",
+						"from_s": 0.5,
+						"for_s": 11.0,
+						"every_s": 0.25,
+						"count": 2,
+						"size": 1.2,
+						"speed": 0.8,
+						"life": 2.2,
+						"color": "#2E2926",
+						"alpha": 0.6,
+						"offset": [
+							0.0,
+							0.1,
+							-0.25
+						]
+					},
+					{
+						"bone": "mixamorig_Neck",
+						"from_s": 0.9,
+						"for_s": 10.0,
+						"every_s": 0.4,
+						"count": 1,
+						"size": 0.8,
+						"speed": 0.6,
+						"life": 1.8,
+						"color": "#5A534E",
+						"alpha": 0.45
+					}
+				]
+			},
 			"scene_repli": "res://assets/models/bosses/bos_contremaitre_rig.glb",
 			"glow_tint": "#100402",
 			"scale": 2.1,
@@ -365,8 +426,34 @@
 		"name": "LA MÈRE-CRACHAT",
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
-			"death_impacts": [{"t": 0.75, "power": 1.0}],
+			"death_impacts": [{"t": 0.62, "power": 1.0}],
 			"scene": "res://assets/models/bosses/bos_mere_crachat_tripo.glb",
+			"shatter": {
+				"_doc": "Mort de la Mère-Crachat (Juan David, 2026-12-10) : à plat en étoile, ventre qui éclate et flaque visqueuse au choc (s depuis la mort). Clés : voir astrarique.",
+				"at_s": 1.6,
+				"keep_body": true,
+				"pieces": [],
+				"body_bone": "pelvis",
+				"shards": 0,
+				"fx": "",
+				"flash_energy": 0.0,
+				"shake": 0.0,
+				"sound": "",
+				"sound_2": "",
+				"land_sound": "",
+				"vanish": {"after_s": 8.0, "duration_s": 5.0, "height_m": 3.0, "edge_color": "#8BD62E", "smoke_every_s": 0.18, "smoke_color": "#2A3320", "smoke_alpha": 0.5, "smoke_count": 3, "smoke_size": 1.8, "smoke_spread_m": 4.0},
+				"puddle": {
+					"at_s": 1.6,
+					"bone": "pelvis",
+					"radius": 3.4,
+					"grow_s": 2.6,
+					"color": "#2A4312",
+					"splash_color": "#8BD62E",
+					"glow_energy": 0.5,
+					"splash": 16,
+					"sound": "petard_explosion"
+				}
+			},
 			"scene_repli": "res://assets/models/bosses/bos_mere_crachat_rig.glb",
 			"glow_tint": "#1A2A0A",
 			"scale": 1.75,
@@ -406,20 +493,24 @@
 				"recover": 0.9
 			},
 			"jet": {
-				"_doc": "Laser verrouillé (laser_lock.gd, 2026-12-10) : cible sur UN héros, suivie lock_time s à follow_speed m/s, figée le reste du windup (temps d'esquive), puis tir de beam_time s : damage une fois par héros sur la ligne basse (width) ou dans impact_radius autour du point visé (≤ max_range m).",
+				"_doc": "Laser verrouillé (laser_lock.gd, 2026-12-10) : cible sur UN héros suivie lock_time s, figée jusqu'à la fin du windup (esquive), puis laser horizontal jusqu'au mur (≤ max_length m) pendant beam_time s : damage toutes les tick s à TOUS les héros à moins de width/2 de l'axe, éjectés (knockback).",
 				"weight": 2,
-				"windup": 1.6,
-				"lock_time": 1.15,
+				"windup": 3.0,
+				"lock_time": 2.2,
 				"follow_speed": 12.0,
 				"turn_rate": 6.0,
-				"max_range": 20.0,
-				"beam_time": 0.8,
-				"damage": 40.0,
-				"knockback": 6.0,
-				"width": 2.0,
-				"impact_radius": 2.2,
-				"shake": 0.6,
-				"recover": 1.4,
+				"max_range": 40.0,
+				"max_length": 70.0,
+				"front": 1.0,
+				"beam_time": 2.0,
+				"damage": 18.0,
+				"tick": 0.25,
+				"knockback": 9.0,
+				"width": 4.5,
+				"shake": 0.75,
+				"hold_shake": 0.12,
+				"charge_shake": 0.06,
+				"recover": 1.6,
 				"reticle": {
 					"_doc": "Cible au sol : rayon radius_start m qui se resserre à radius_lock m en lock_time s ; lock_color une fois figée.",
 					"radius_start": 3.4,
@@ -428,30 +519,34 @@
 					"lock_color": "#E4FF9A"
 				},
 				"beam": {
-					"_doc": "Faisceau (laser_beam_fx.gd) : bouche = os muzzle_bone + muzzle_bone_length (sinon muzzle_forward/height m) ; touche sous hit_height m ; radius × halo_scale = demi-largeur du halo ; open_burst/open_time = éclat d'ouverture ; fade s d'extinction.",
+					"_doc": "Faisceau (laser_beam_fx.gd) : bouche = os muzzle_bone + muzzle_bone_length ; bout à far_height m ; mur cherché à wall_ray_height m ; radius × halo_scale = demi-largeur ; charge_* = gueule qui chauffe ; fade s.",
 					"muzzle_bone": "canon",
 					"muzzle_bone_length": 1.07,
 					"muzzle_forward": 2.5,
 					"muzzle_height": 3.0,
-					"hit_height": 1.9,
-					"radius": 0.55,
-					"halo_scale": 2.0,
-					"core_share": 0.16,
-					"sight_width": 0.2,
+					"far_height": 1.4,
+					"wall_ray_height": 2.2,
+					"radius": 1.2,
+					"halo_scale": 2.2,
+					"core_share": 0.2,
+					"sight_width": 0.35,
 					"color": "#9BFF3C",
 					"core": "#F6FFE0",
 					"halo": "#46F51C",
-					"energy": 2.3,
-					"open_burst": 0.8,
-					"open_time": 0.14,
-					"fade": 0.25,
-					"muzzle_flare": 2.6,
-					"impact_flare": 2.6,
-					"impact_radius_fx": 2.6,
-					"scorch_radius": 2.2,
-					"scorch_time": 2.5,
-					"light": 6.0,
-					"light_range": 8.0
+					"energy": 2.6,
+					"open_burst": 0.7,
+					"open_time": 0.2,
+					"fade": 0.35,
+					"muzzle_flare": 4.0,
+					"charge_radius": 3.5,
+					"charge_motes": 70,
+					"charge_light": 9.0,
+					"impact_flare": 4.0,
+					"impact_radius_fx": 3.0,
+					"scorch_radius": 2.6,
+					"scorch_time": 3.0,
+					"light": 8.0,
+					"light_range": 10.0
 				}
 			},
 			"brood": {
@@ -506,8 +601,135 @@
 		"name": "LE GRAND RECYCLEUR",
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
-			"death_impacts": [{"t": 0.46, "power": 0.6}, {"t": 0.89, "power": 1.0}],
+			"death_impacts": [{"t": 0.79, "power": 1.0}],
 			"scene": "res://assets/models/bosses/bos_grand_recycleur_tripo.glb",
+			"rouages_vivants": {
+				"_doc": "Rouages d'épaule qui tournent tant qu'il vit (rouages_vivants.gd) : tours/min, sens, étincelles (s entre deux gerbes).",
+				"bones": [
+					"saw_L",
+					"saw_R"
+				],
+				"spin_dir": [
+					1.0,
+					-1.0
+				],
+				"rpm": 240.0,
+				"spark_every_s": [
+					0.5,
+					1.6
+				],
+				"spark_count": 10,
+				"spark_speed": 0.8,
+				"spark_color": "#FFB347"
+			},
+			"shatter": {
+				"_doc": "Mort du Recycleur (Juan David, 2026-12-10) : rouages et bras arrachés (keep_body : le corps garde son clip), fumée, cratère et onde de choc au choc (s depuis la mort), puis évaporation. Clés : voir rouages et astrarique.",
+				"at_s": 0.45,
+				"keep_body": true,
+				"pieces": [
+					"saw_L",
+					"saw_R",
+					"shoulder_L",
+					"shoulder_R"
+				],
+				"body_bone": "chest",
+				"piece_speed": [
+					3.0,
+					5.5
+				],
+				"piece_up": [
+					3.5,
+					6.0
+				],
+				"piece_spin_deg": [
+					180.0,
+					540.0
+				],
+				"piece_boost": {
+					"saw_L": 2.6,
+					"saw_R": 2.6,
+					"shoulder_L": 0.7,
+					"shoulder_R": 0.7
+				},
+				"gravity": 16.0,
+				"bounce": 0.3,
+				"friction": 0.5,
+				"shards": 0,
+				"fx": "",
+				"flash_energy": 0.0,
+				"shake": 0.7,
+				"sound": "explosion",
+				"sound_2": "",
+				"land_sound": "",
+				"smoke": [
+					{
+						"bone": "shoulder_L",
+						"from_s": 0.45,
+						"for_s": 8.5,
+						"every_s": 0.22,
+						"count": 2,
+						"size": 1.1,
+						"speed": 0.7,
+						"life": 1.8,
+						"color": "#2B2523",
+						"alpha": 0.65,
+						"embers": 2
+					},
+					{
+						"bone": "shoulder_R",
+						"from_s": 0.45,
+						"for_s": 8.5,
+						"every_s": 0.22,
+						"count": 2,
+						"size": 1.1,
+						"speed": 0.7,
+						"life": 1.8,
+						"color": "#2B2523",
+						"alpha": 0.65,
+						"embers": 2
+					},
+					{
+						"bone": "press",
+						"from_s": 0.8,
+						"for_s": 8.2,
+						"every_s": 0.16,
+						"count": 3,
+						"size": 1.6,
+						"speed": 1.1,
+						"life": 2.4,
+						"color": "#1F1B19",
+						"alpha": 0.75,
+						"embers": 3
+					}
+				],
+				"crater": {
+					"at_s": 2.53,
+					"bone": "chest",
+					"radius": 4.2,
+					"heat": 2.5,
+					"heat_rest": 0.2,
+					"cool_s": 6.0,
+					"ember_color": "#FF6A1A",
+					"wave_m": 11.0,
+					"wave_width": 1.4,
+					"wave_height": 0.7,
+					"wave_s": 0.9,
+					"shake": 1.0,
+					"sound": "boss_slam"
+				},
+				"vanish": {
+					"after_s": 9.0,
+					"duration_s": 5.0,
+					"height_m": 3.0,
+					"edge_color": "#FFB070",
+					"smoke_every_s": 0.18,
+					"smoke_color": "#3A3532",
+					"smoke_alpha": 0.5,
+					"smoke_count": 3,
+					"smoke_size": 1.8,
+					"smoke_spread_m": 4.0
+				}
+			},
 			"scene_repli": "res://assets/models/bosses/bos_grand_recycleur_rig.glb",
 			"glow_tint": "#FFFFFF",
 			"scale": 2.1,

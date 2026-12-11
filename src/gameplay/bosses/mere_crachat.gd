@@ -2,9 +2,9 @@ extends "res://src/gameplay/bosses/boss_base.gd"
 ## Boss « La Mère-Crachat » (GDD Boss scriptés, refonte 2026-11-18) : « elle noie l'arène ».
 ##  - Mortier (`mortar`) : cercles verts, les crachats retombent en cloche et laissent des flaques d'acide.
 ##  - Laser verrouillé (`jet`, refait le 2026-12-10 à la demande de Juan David) : une cible se pose sur UN héros
-##    (en coop, un seul des quatre) et le suit, puis se fige ; la gueule se charge, et un gros laser part du canon
-##    sur le point figé (`laser_lock.gd`). Il passe au-dessus des têtes près d'elle (coup seulement là où le faisceau
-##    descend sous `beam.hit_height`) ; explosion au point visé.
+##    (en coop, un seul des quatre) et le suit, puis se fige ; la gueule chauffe et aspire l'énergie pendant une
+##    longue charge, puis un énorme laser horizontal traverse toute l'arène dans cette direction (jusqu'au mur)
+##    pendant 2 s : TOUS les héros dans le faisceau sont touchés et éjectés sur le côté (`laser_lock.gd`).
 ##  - Couvée (`brood`) : pond des œufs qui éclosent en Tireurs s'ils ne sont pas cassés ; un œuf brisé la déséquilibre.
 ##  - Gorgée (`gulp`, phase 2) : aspire les héros, ravale toutes les flaques et les recrache en gros orbes ; gueule
 ##    ouverte, les coups venus de face font plus mal.
@@ -31,7 +31,10 @@ var _lock_hero: Node3D        # héros visé (un seul, même en coop)
 var _lock_point := Vector3.ZERO   # point visé au sol : suit le héros, puis figé
 var _locked := false
 var _jet_time := 0.0
-var _jet_hit := {}             # héros déjà touchés par ce tir (un coup chacun)
+var _jet_hit := {}             # héros touchés : id -> instant du dernier coup (s depuis le tir)
+var _jet_dir := Vector3.FORWARD   # direction du tir au sol, figée au verrou
+var _jet_len := 0.0               # longueur du faisceau (jusqu'au mur), figée au verrou
+var _jet_shake_t := 0.0
 var _beam: Node3D
 var _reticle: MeshInstance3D
 # Gorgée
@@ -87,7 +90,10 @@ func _on_windup_start(attack_id: String) -> void:
 			var idx := LaserLock.pick_index(heroes.size(), rng.float01())
 			_lock_hero = heroes[idx] as Node3D if idx >= 0 else null
 			var aim := _lock_hero.global_position if _lock_hero != null else global_position + forward() * 8.0
-			_lock_point = LaserLock.clamp_range(global_position, aim, _attack_cfg)
+			_lock_point = Vector3(aim.x, 0.0, aim.z)
+			_jet_dir = LaserLock.aim_dir(global_position, _lock_point, forward())
+			_jet_len = LaserLock.beam_length(_wall_distance(_jet_dir), _attack_cfg)
+			_jet_shake_t = 0.0
 			_locked = false
 			_jet_hit.clear()
 			_free_laser()
@@ -286,42 +292,69 @@ func _lob(at: Vector3, flight: float) -> void:
 
 func _tick_jet(delta: float) -> void:
 	_jet_time += delta
-	var beam_time := float(_attack_cfg.get("beam_time", 0.8))
-	# Un coup par héros pris dans le tir (ligne basse du faisceau ou explosion au point visé) ; le dash l'évite
+	var beam_time := float(_attack_cfg.get("beam_time", 2.0))
+	# Tous les héros dans le faisceau, un coup toutes les `tick` s, éjectés sur le côté ; le dash latéral l'évite
 	for hero: Node3D in living_heroes():
-		if _jet_hit.has(hero.get_instance_id()):
+		if not LaserLock.hits(global_position, _jet_dir, _jet_len, hero.global_position, _attack_cfg):
 			continue
-		if LaserLock.hits(global_position, _lock_point, hero.global_position, _attack_cfg):
-			_jet_hit[hero.get_instance_id()] = true
-			Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 40.0))), _lock_point,
-					float(_attack_cfg.get("knockback", 6.0)), enemy_opts({"type": "faille", "area": true, "tag": "jet"}))
+		var id := hero.get_instance_id()
+		if not LaserLock.can_hit(float(_jet_hit.get(id, -1.0)), _jet_time, _attack_cfg):
+			continue
+		_jet_hit[id] = _jet_time
+		var from := hero.global_position - LaserLock.push_dir(global_position, _jet_dir, hero.global_position)
+		Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 18.0))), from,
+				float(_attack_cfg.get("knockback", 9.0)), enemy_opts({"type": "faille", "area": true, "tag": "jet"}))
+	# Le sol tremble tant que le rayon brûle (léger, par à-coups)
+	_jet_shake_t -= delta
+	if _jet_shake_t <= 0.0:
+		_jet_shake_t = 0.1
+		add_shake_to_heroes(float(_attack_cfg.get("hold_shake", 0.12)) * LaserLock.fire_envelope(_jet_time, beam_time,
+				_attack_cfg.get("beam", {})))
 	if _jet_time >= beam_time:
 		_free_laser()
 		finish_active()
+
+
+## Distance jusqu'au premier mur dans `dir`, à `beam.wall_ray_height` m du sol (au-dessus des obstacles bas),
+## -1 si aucun (couche 1 = décor). Le faisceau s'arrête là.
+func _wall_distance(dir: Vector3) -> float:
+	if not is_inside_tree():
+		return -1.0
+	var limit := float(_attack_cfg.get("max_length", 70.0))
+	var h := float((_attack_cfg.get("beam", {}) as Dictionary).get("wall_ray_height", 2.2))
+	var from := Vector3(global_position.x, h, global_position.z)
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * limit, 1, [get_rid()])
+	q.collide_with_areas = false
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return -1.0
+	return Vector2(from.x, from.z).distance_to(Vector2((hit["position"] as Vector3).x, (hit["position"] as Vector3).z))
 
 
 ## Visée (tick physique) : la cible suit le héros visé pendant `lock_time`, puis se fige ; le boss se tourne vers elle.
 func _lock_tick(elapsed: float, delta: float) -> void:
 	if not _locked:
 		if is_instance_valid(_lock_hero) and not bool(_lock_hero.get("_dead")):
-			_lock_point = LaserLock.clamp_range(global_position,
-					LaserLock.follow(_lock_point, _lock_hero.global_position, delta, _attack_cfg), _attack_cfg)
+			_lock_point = LaserLock.follow(_lock_point, _lock_hero.global_position, delta, _attack_cfg)
+		_jet_dir = LaserLock.aim_dir(global_position, _lock_point, _jet_dir)
 		if LaserLock.is_locked(elapsed, _attack_cfg):
 			_locked = true
+			_jet_len = LaserLock.beam_length(_wall_distance(_jet_dir), _attack_cfg)
 			Audio.play("bos_mere_crachat_lock", _lock_point)
-			# Ligne de tir figée au sol : de là où le faisceau descend assez bas jusqu'au point visé
-			var off := Vector3(_lock_point.x - global_position.x, 0.0, _lock_point.z - global_position.z)
-			var reach := LaserLock.beam_reach(off.length(), _attack_cfg.get("beam", {}))
-			if off.length() > reach + 0.1:
-				var dir := off.normalized()
-				_marks.append(BossZones.mark_corridor(get_parent(), global_position + dir * reach, dir,
-						off.length() - reach, float(_attack_cfg.get("width", 2.0)), GREEN))
+			# Couloir de tir figé au sol, sur toute la longueur du faisceau : TOUS les héros doivent en sortir
+			var front := float(_attack_cfg.get("front", 1.0))
+			_marks.append(BossZones.mark_corridor(get_parent(), global_position + _jet_dir * front, _jet_dir,
+					maxf(_jet_len - front, 0.5), float(_attack_cfg.get("width", 4.5)), GREEN))
 	elif not _marks.is_empty():
 		var hold := maxf(LaserLock.dodge_window(_windup, _attack_cfg), 0.01)
 		BossZones.set_progress(_marks[-1], (elapsed - float(_attack_cfg.get("lock_time", 1.0))) / hold)
-	var to_point := Vector3(_lock_point.x - global_position.x, 0.0, _lock_point.z - global_position.z)
-	if to_point.length() > 0.1:
-		face(to_point.normalized(), delta * float(_attack_cfg.get("turn_rate", 6.0)))
+	# La charge fait trembler le sol de plus en plus fort sur la fin
+	_jet_shake_t -= delta
+	if _jet_shake_t <= 0.0:
+		_jet_shake_t = 0.1
+		var k := clampf(elapsed / maxf(_windup, 0.01), 0.0, 1.0)
+		add_shake_to_heroes(float(_attack_cfg.get("charge_shake", 0.06)) * k * k)
+	face(_jet_dir, delta * float(_attack_cfg.get("turn_rate", 6.0)))
 
 
 ## Image affichée (après l'animation, `FxFollow`) : faisceau de la bouche du canon au point visé, charge de la
@@ -330,9 +363,11 @@ func _laser_frame(delta: float) -> void:
 	if not is_instance_valid(_beam):
 		return
 	var beam_cfg: Dictionary = _attack_cfg.get("beam", {})
-	var dir := Vector3(_lock_point.x - global_position.x, 0.0, _lock_point.z - global_position.z)
-	dir = dir.normalized() if dir.length() > 0.01 else forward()
-	LaserBeamFx.aim(_beam, _muzzle(dir, beam_cfg), Vector3(_lock_point.x, 0.05, _lock_point.z), delta)
+	# Avant le verrou, le trait de visée passe par le héros visé et file jusqu'au mur
+	var length := _jet_len if _locked or state == State.ACTIVE else LaserLock.beam_length(_wall_distance(_jet_dir), _attack_cfg)
+	var far := global_position + _jet_dir * length
+	far.y = float(beam_cfg.get("far_height", 1.4))
+	LaserBeamFx.aim(_beam, _muzzle(_jet_dir, beam_cfg), far, delta)
 	if state == State.WINDUP:
 		var elapsed := _state_time
 		LaserBeamFx.set_charge(_beam, clampf(elapsed / maxf(_windup, 0.01), 0.0, 1.0))
@@ -341,7 +376,7 @@ func _laser_frame(delta: float) -> void:
 		var radius := lerpf(float(rc.get("radius_start", 3.4)), float(rc.get("radius_lock", 1.5)), k * k * (3.0 - 2.0 * k))
 		LaserBeamFx.set_reticle(_reticle, _lock_point, radius, 1.0 if _locked else 0.0, minf(elapsed * 6.0, 1.0))
 	elif state == State.ACTIVE:
-		LaserBeamFx.set_fire(_beam, LaserLock.fire_envelope(_jet_time, float(_attack_cfg.get("beam_time", 0.8)),
+		LaserBeamFx.set_fire(_beam, LaserLock.fire_envelope(_jet_time, float(_attack_cfg.get("beam_time", 2.0)),
 				beam_cfg))
 
 

@@ -59,14 +59,14 @@ func _ready() -> void:
 	_rim.omni_range = 4.0
 	_rim.light_energy = 0.9
 	_stage.add_child(_rim)
-	var ring := MeshInstance3D.new()   # anneaux et graduations Céleste au sol, sans disque de pierre
+	var ring := MeshInstance3D.new()   # flaque de lumière au sol, sans aucun cercle (2026-12-10)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.7, 2.7)
 	quad.orientation = PlaneMesh.FACE_Y
 	ring.mesh = quad
 	ring.position.y = 0.01
 	_ring = ShaderMaterial.new()
-	_ring.shader = load("res://assets/shaders/fx_beacon_ring.gdshader")
+	_ring.shader = load("res://assets/shaders/fx_light_pool.gdshader")
 	ring.material_override = _ring
 	_stage.add_child(ring)
 	var camera := Camera3D.new()

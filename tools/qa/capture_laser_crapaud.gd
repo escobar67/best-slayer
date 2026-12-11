@@ -74,10 +74,10 @@ func _run() -> void:
 	var n := 0
 	# Prises par cycle d'attaque : [cycle, état, secondes dans l'état, nom].
 	var shots := [
-		[0, WINDUP, 0.5, "visee-1"], [0, WINDUP, 1.35, "verrou-1"],
-		[0, ACTIVE, 0.06, "tir-1"], [0, ACTIVE, 0.3, "tir-2"],
-		[1, WINDUP, 1.35, "profil-verrou"], [1, ACTIVE, 0.08, "profil-tir"],
-		[2, ACTIVE, 0.12, "tir-3"],
+		[0, WINDUP, 0.8, "visee-1"], [0, WINDUP, 1.9, "chauffe-1"], [0, WINDUP, 2.6, "verrou-1"],
+		[0, ACTIVE, 0.08, "tir-1"], [0, ACTIVE, 1.0, "tir-2"],
+		[1, WINDUP, 2.0, "profil-chauffe"], [1, ACTIVE, 0.5, "profil-tir"],
+		[2, ACTIVE, 0.6, "large-tir"],
 	]
 	var cycle := -1
 	var last_state := -1
@@ -95,7 +95,6 @@ func _run() -> void:
 		await process_frame
 		var st := int(boss.get("state"))
 		if st != last_state:
-			print("STATE ", last_state, "->", st, " t=", t, " cycle=", cycle, " st_time=", boss.get("_state_time"))
 			if st == WINDUP:
 				cycle += 1
 			last_state = st
@@ -120,7 +119,15 @@ func _run() -> void:
 				shots.erase(shot)
 				break
 		if name != "":
-			if name.begins_with("profil"):
+			if name.begins_with("large"):
+				var dir: Vector3 = boss.get("_jet_dir")
+				var right2 := dir.cross(Vector3.UP).normalized()
+				side.global_position = boss.global_position + dir * 10.0 + right2 * 16.0 + Vector3.UP * 14.0
+				side.look_at(boss.global_position + dir * 14.0)
+				side.make_current()
+				await _shot(name + ".jpg")
+				game_cam.make_current()
+			elif name.begins_with("profil"):
 				var fwd := -(boss.get_node("Body") as Node3D).global_transform.basis.z
 				var right := fwd.cross(Vector3.UP).normalized()
 				side.global_position = boss.global_position + right * 10.0 + fwd * 4.0 + Vector3.UP * 4.0

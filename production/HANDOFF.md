@@ -11,6 +11,48 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Éclairer et ombrer les héros comme dans l'arène ») : **les héros ont du relief et des
+  ombres sur eux-mêmes ; la lame du Fantassin et les gemmes de Brèche éclairent un peu**. Mesuré avant (caméra de jeu,
+  `tools/qa/capture_eclairage_heros.gd`, diagnostic lumière par lumière `tools/qa/diag_lumieres_heros.gd`) : à La
+  Fonderie le soleil arrive de face, la caméra derrière le héros ne voit que son côté à l'ombre, éclairé par des
+  appoints sans ombre, en Lambert enveloppé (`toon.gd`) : héros plats. 1) `look > diffuse` « burley » (nouvelle
+  option `Toon.diffuse_mode`, défaut inchangé « wrap » pour les ennemis et le décor). 2) `hero_key_light.gd` : projecteur
+  à ombre fine, couleur du soleil de l'arène, venu du côté caméra en trois quarts (50°, plongée 40°), qui n'éclaire et
+  n'ombre QUE le héros (calque de `hero_accent`, `shadow_caster_mask`) : pas de double ombre au sol ; réglages
+  `feedback.json > hero_key_light` (énergie 3,5), Brèche `look > key_energy` 0,7 (ivoire). 3) `hero_glow_light.gd` :
+  petite OmniLight3D sans ombre, fixe, sur la lame (`Epee`, turquoise, 0,6, 2,2 m) et sur chaque rempart de Brèche
+  (gemme, violet, 0,45, 2 m), `look > glow_lights` ; la règle « l'arme ne s'allume pas aux coups » (`hero_light.gd`)
+  reste tenue. data_version 204. Tests `tests/unit/player/heros_eclairage_test.gd` (11). Planche
+  `production/qa/evidence/eclairage-heros-2026-12-10/planche-avant-apres.jpg`. Reste : jugement en jeu par Juan
+  (GPU) ; captures faites avant #346 (soleil de la Fonderie passé de 16° à 50°) ; gain faible sur le Fantassin (textures sombres et cape lumineuse) ; ivoire de Brèche plus clair ; Radôme et Cour
+  non capturés.
+- 2026-12-11 (Claude, fil « Animations de mort des 4 boss », PR 348) : retours de Juan David sur le Contremaître
+  (« bras tendus en T-pose », « la chaîne passe à travers le sol », « il reste là toute la game ») et « ils restent
+  tous là ». 1) Bras couchés le long du corps (`lie_arm()` dans `robot()` de `anime_boss_tripo.py`, GLB régénéré).
+  2) Chaîne : corde de Verlet `src/vfx/chaine_au_sol.gd` (sol + frottement) qui remplace les ressorts à la mort
+  (`bosses.json > contremaitre > model > shatter > chain_ground`) ; le plan de collision de SpringBoneSimulator3D ne
+  la tenait pas. Mesure : `capture_boss_mort.gd` écrit `CHAIN y` (hauteurs des maillons). 3) Les 4 boss s'évaporent
+  (`shatter.vanish`, 8 à 10 s après la mort, 5 s) : corps, débris, cicatrices, cratère et flaque. Tests
+  `tests/unit/vfx/chaine_au_sol_test.gd`. data_version 203 (cicatrices retirées par la PR 341).
+- 2026-12-10 (Claude, fil « Supprimer les cercles au sol des attaques ») : **plus aucun cercle plat ni éclair « en
+  racine » au sol** (règle de Juan David pour tout le jeu). Retirés : anneaux des stations du hub et du tutoriel
+  (`hub_station.gd` → lueur `fx_light_pool.gdshader` + OmniLight), anneau d'or de l'autel des cartes (→ lumière dorée),
+  cercle de bronze gravé et fêlures lumineuses du parvis (`hub_decor.gd`), anneau des balises (`event_poi.gd`) et des
+  plateaux de héros du menu (`main_menu.gd`, `hero_stage.gd`), anneau de runes et onde annulaire des portails, veines
+  du sol des portails (`fx_portal_ground.gdshader`), anneau de l'aura de transformation (`transfo_ring.gdshader` →
+  lueur diffuse), tore des apparitions (`wave_manager.gd`) et de la stèle de réanimation (`revive_marker.gd`), tore du
+  sceau de Sévère hors rendu Peint (`roster_kit.gd`). `Fx.ring` ne dessine plus de tore (flaque de lumière + vraie
+  lumière + onde d'air) ; `Fx.impact` ne dessine plus de fissures (braises) ; `Fx.nova` jaillit vers le haut au lieu
+  de ramper au sol ; fentes du Fantassin (`FantassinFx.ground_gash`) → poussière, braises, onde et lumière
+  (`fx_ground_gash.gdshader` supprimé). Télégraphes (`fx_telegraph_decal.gdshader`) : bord organique éteint par
+  plaques, plus de ligne fantôme ni d'ondes concentriques, motif « fissures » → plaques de braise, motif « cercles
+  gradués » → nappes d'énergie, rideau sans liseré au pied, jauge des disques et secteurs = montée par plaques (plus
+  de front annulaire ; seuls les couloirs gardent la vague) ; zone de foudre (`fx_zone_ground.gdshader`) sans fissures
+  en étoile ni anneau de runes. Réglages `feedback.json > telegraph > decal` (edge_wobble_m, edge_breakup,
+  ghost_alpha 0, edge_alpha 0,35) ; data_version 202. Cicatrices de Faille sous les débris de l'Astrarique (`boss_shatter.gd`,
+  `fx_rift_scar.gdshader` supprimé) → vraie lumière violette faible sous le corps (`residue_*` dans bosses.json).
+  Test garde-fou `tests/unit/vfx/no_ground_rings_test.gd` (vu
+  échouer sur main). Gardés : anneaux de pierre en volume du décor de la Cour, cerclages des cuves, grille du Radôme.
 - 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **écran de victoire refait au niveau
   AAA** (maquette `maquette-victoire-v1` validée telle quelle par Juan David). Temps fort de 0,9 s (`hud.json >
   victory_beat_s`, sans ralenti : ADR-0005) avec le son `victory` (cor + révélation, `tools/audio/build_victory_sfx.py`),
@@ -36,6 +78,14 @@
   (`boss_model.gd`, bloc `feedback.json > boss_death`). Astrarique : l'éclatement de #335 est gardé, ses morceaux restent au sol (plus de `sink`), choc final en `at_s`. Offre de boss et écran de fin attendent `offer_delay_s` (3,6 s)
   pour laisser voir la chute. Sons : fichiers existants retravaillés (pitch). Captures
   `production/qa/evidence/contremaitre-attaques-2026-12-10/`, `morts-boss-2026-12-10/`. data_version 200.
+- 2026-12-10 (Claude, fil « Refaire le laser du Crapaud », 2e retour) : **le laser traverse toute l'arène** : charge
+  de 3 s (gueule qui chauffe et vacille, grains d'énergie aspirés, étincelles, lueur verte, sol qui tremble), verrou à
+  2,2 s avec couloir au sol sur toute la ligne, puis laser horizontal de 4,5 m jusqu'au premier mur (rayon couche 1 à
+  2,2 m, ≤ 70 m) pendant 2 s : tous les héros dedans, un coup toutes les 0,25 s, éjectés sur le côté
+  (`LaserLock.hits/can_hit/push_dir/beam_length`). Le faisceau s'efface près de la caméra (sinon écran blanc quand il
+  vise le héros). Sons refaits depuis la banque (braaam, Earth Core Ripper, Stellar Overdrive…,
+  `tools/audio/build_laser_crapaud_sfx.py`, extraits `laser_src2`). data_version 201. Captures
+  `production/qa/evidence/laser-crapaud/v2/`.
 - 2026-12-10 (Claude, fil « Revoir les animations et sons du Tireur ») : **le Tireur bouge et sonne comme une petite
   machine de métal, le Pétard comme une bombe en fer-blanc**. Animations du Tireur Tripo refaites
   (`tools/blender/rig_ennemis_tripo.py > tireur_clips_meca`, interpolation LINEAR, vanne en cliquet CONSTANT via le
@@ -3382,6 +3432,14 @@
 - 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
+- 2026-12-11 (Claude, fil « Animations de mort des 4 boss ») : **fins de mort des 3 autres boss** (choix de Juan David,
+  jamais d'enfoncement). Recycleur : rouages d'épaule qui tournent avec étincelles (`rouages_vivants.gd`), à la mort
+  rouages et bras arrachés (`boss_shatter.gd` mode `keep_body`), fumée bras et four, chute en arrière (clé `death`
+  refaite), cratère `fx_crater.gdshader` + onde de choc, puis évaporation (dissolution). Crapaud : croassement, à plat en
+  étoile, mâchoire sur le canon sorti, flaque visqueuse `fx_acid_puddle.gdshader`. Contremaître : s'éteint (lumières qui
+  clignotent), genoux puis à plat, fumée, chaîne couchée au sol (plan de collision). Poses couchées posées au sol par
+  `ground()` dans `anime_boss_tripo.py`. Réglages `bosses.json > <boss> > model > shatter`. Planches
+  `production/qa/evidence/boss-mort-2026-12-10/planche-*-fin.jpg`.
 - 2026-12-10 (Claude, fil « Animations de mort des 4 boss ») : **l'Astrarique éclate en morceaux** (demande de Juan David :
   explosion type Faille, pas de feu). `src/vfx/boss_shatter.gd` découpe le maillage skinné en morceaux rigides par os
   (bras, couronne, anneau, lunes, pétales), les projette, ils rebondissent et restent au sol ; éclats violets, souffle
