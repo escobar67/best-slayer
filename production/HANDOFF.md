@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Animations de mort des 4 boss », PR 348) : retours de Juan David sur le Contremaître
+  (« bras tendus en T-pose », « la chaîne passe à travers le sol », « il reste là toute la game ») et « ils restent
+  tous là ». 1) Bras couchés le long du corps (`lie_arm()` dans `robot()` de `anime_boss_tripo.py`, GLB régénéré).
+  2) Chaîne : corde de Verlet `src/vfx/chaine_au_sol.gd` (sol + frottement) qui remplace les ressorts à la mort
+  (`bosses.json > contremaitre > model > shatter > chain_ground`) ; le plan de collision de SpringBoneSimulator3D ne
+  la tenait pas. Mesure : `capture_boss_mort.gd` écrit `CHAIN y` (hauteurs des maillons). 3) Les 4 boss s'évaporent
+  (`shatter.vanish`, 8 à 10 s après la mort, 5 s) : corps, débris, cicatrices, cratère et flaque. Tests
+  `tests/unit/vfx/chaine_au_sol_test.gd`. data_version 202.
 - 2026-12-10 (Claude, animations du Contremaître + vraies morts des boss) : **Contremaître** : moulinet refait (bras
   gauche levé, jambes ancrées, la chaîne du modèle balaie bas autour de lui ; l'ancien tournait les hanches en roue),
   marche lourde, **Fonte** = bras levés au-dessus de la tête puis frappe au sol, et la lave jaillit en coulées orange

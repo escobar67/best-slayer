@@ -21,7 +21,7 @@ extends Node3D
 ## - `smoke` : fumée qui s'échappe d'os (moignons, four) pendant une fenêtre de temps ;
 ## - `crater` : trou au sol (`fx_crater.gdshader`) et onde de choc au choc final ;
 ## - `lights_off` : toutes les lumières du modèle (émission, surcouche, lampes) clignotent puis s'éteignent ;
-## - `chain_ground` : la chaîne vivante (chaine_vivante.gd) retombe et se couche sur le sol (plan de collision) ;
+## - `chain_ground` : la chaîne retombe et se couche sur le sol en vraie corde (chaine_au_sol.gd, Verlet + sol) ;
 ## - `puddle` : ventre qui éclate, flaque visqueuse qui s'étale sous le corps (`fx_acid_puddle.gdshader`) ;
 ## - `vanish` : le corps et ses débris s'évaporent peu à peu (dissolution d'enemy_dissolve.gd, fumée), puis sont libérés.
 ## Les temps de `smoke`, `crater` et `vanish` partent du début de la mort (pose du nœud).
@@ -37,6 +37,7 @@ const CRATER_SHADER := preload("res://assets/shaders/fx_crater.gdshader")
 const PUDDLE_SHADER := preload("res://assets/shaders/fx_acid_puddle.gdshader")
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 const ShockwaveFx := preload("res://src/vfx/shockwave_fx.gd")
+const ChaineAuSol := preload("res://src/vfx/chaine_au_sol.gd")
 const EnemyDissolve := preload("res://src/vfx/enemy_dissolve.gd")
 const GameData := preload("res://src/core/game_data.gd")
 
@@ -618,17 +619,12 @@ static func light_level(u: float, flicker: int, flicker_s: float, fade_s: float)
 func _chain_to_ground(cg: Dictionary) -> void:
 	if _skeleton == null:
 		return
+	# La chaîne vivante (ressorts) et le grappin s'arrêtent : la corde de chaine_au_sol.gd, posée en dernier sous le
+	# squelette, prend les os de la chaîne et la couche sur le sol (le plan de collision des ressorts ne la tenait pas)
 	for node: Node in _skeleton.find_children("*", "SpringBoneSimulator3D", false, false):
-		var sim := node as SpringBoneSimulator3D
-		for i in sim.setting_count:
-			sim.set_gravity(i, float(cg.get("gravity", 12.0)))
-			sim.set_stiffness(i, float(cg.get("stiffness", 0.005)))
-			sim.set_drag(i, float(cg.get("drag", 0.5)))
-		var plane := SpringBoneCollisionPlane3D.new()
-		plane.name = "SolDepouille"
-		sim.add_child(plane)
-		plane.global_transform = Transform3D(Basis.IDENTITY,
-				Vector3(_skeleton.global_position.x, ground_y + float(cg.get("lift_m", 0.04)), _skeleton.global_position.z))
+		(node as SkeletonModifier3D).active = false
+	ChaineAuSol.install(_skeleton, cg.get("bones", ["chaine_1", "chaine_2", "chaine_3", "chaine_4", "crochet"]), cg,
+			ground_y)
 
 
 ## Ventre qui éclate sous l'os `bone` : gerbe visqueuse, puis flaque qui s'étale en `grow_s` et reste.
@@ -681,6 +677,12 @@ func _vanish_step(va: Dictionary, delta: float) -> void:
 		_vanish_mats = EnemyDissolve.apply(_model, dcfg, Color(str(dcfg["edge_color"])), h(7, 24) * 50.0)
 		for mm: MultiMeshInstance3D in _shards:
 			mm.create_tween().tween_property(mm, "scale", Vector3.ZERO, float(va.get("duration_s", 5.0)))
+		# Traces au sol (cicatrices, cratère, flaque : quads à material_override, que la dissolution ne touche pas)
+		# s'effacent avec le corps au lieu de disparaître d'un coup à la libération du modèle
+		for node: Node in find_children("*", "MeshInstance3D", true, false):
+			var gi := node as GeometryInstance3D
+			if gi.material_override != null:
+				gi.create_tween().tween_property(gi, "transparency", 1.0, float(va.get("duration_s", 5.0)))
 	_vanish_t += delta
 	var dur := maxf(float(va.get("duration_s", 5.0)), 0.1)
 	var k := clampf(_vanish_t / dur, 0.0, 1.0)

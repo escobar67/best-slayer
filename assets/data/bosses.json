@@ -52,11 +52,12 @@
 			"glow": 0.7,
 			"glow_boost": 1.5,
 			"shatter": {
-				"_doc": "Mort en éclats de Faille (boss_shatter.gd) : at_s après le début du clip death ; pieces = os projetés, body_bone = corps ; m/s, °/s, m/s² ; shards = éclats ; scar_* = cicatrice violette sous chaque débris (m, énergie) ; débris gardés jusqu'à la fin de l'arène.",
+				"_doc": "Mort en éclats de Faille (boss_shatter.gd) : at_s après le début du clip death ; pieces = os projetés, body_bone = corps ; m/s, °/s, m/s² ; shards = éclats ; scar_* = cicatrice violette sous chaque débris (m, énergie), puis vanish : tout s'évapore.",
 				"at_s": 1.3,
 				"color": "#A45CFF",
 				"metal_color": "#4A3A2C",
 				"pieces": ["arm_low_L", "arm_low_R", "arm_up_L", "arm_up_R", "chain_1", "crown", "ring", "moon_B", "moon_F", "moon_L", "moon_R", "petal_1", "petal_2", "petal_3", "petal_4", "petal_5", "petal_6", "petal_7", "petal_8", "petal_9", "petal_10"],
+				"vanish": {"after_s": 10.0, "duration_s": 5.0, "height_m": 3.0, "edge_color": "#A45CFF", "smoke_every_s": 0.18, "smoke_color": "#2A2238", "smoke_alpha": 0.5, "smoke_count": 3, "smoke_size": 1.8, "smoke_spread_m": 4.0},
 				"body_bone": "hover",
 				"piece_speed": [3.0, 7.5],
 				"piece_up": [3.5, 8.0],
@@ -234,18 +235,22 @@
 					"flicker_s": 0.7,
 					"fade_s": 0.5
 				},
+				"vanish": {"after_s": 8.0, "duration_s": 5.0, "height_m": 3.0, "edge_color": "#FF8A3A", "smoke_every_s": 0.18, "smoke_color": "#2E2926", "smoke_alpha": 0.5, "smoke_count": 3, "smoke_size": 1.8, "smoke_spread_m": 4.0},
 				"chain_ground": {
+					"_doc": "Corde de Verlet (chaine_au_sol.gd) à at_s : gravity m/s², drag, radius m au-dessus du sol, friction 0..1 au sol, end_length m (bout du crochet), iterations.",
 					"at_s": 0.3,
-					"gravity": 12.0,
-					"stiffness": 0.005,
+					"gravity": 14.0,
 					"drag": 0.5,
-					"lift_m": 0.05
+					"radius": 0.08,
+					"friction": 0.6,
+					"end_length": 0.3,
+					"iterations": 10
 				},
 				"smoke": [
 					{
 						"bone": "mixamorig_Spine2",
 						"from_s": 0.5,
-						"for_s": 14.0,
+						"for_s": 11.0,
 						"every_s": 0.25,
 						"count": 2,
 						"size": 1.2,
@@ -419,6 +424,7 @@
 				"land_sound": "",
 				"scar_body_m": 0.0,
 				"scar_piece_k": 0.0,
+				"vanish": {"after_s": 8.0, "duration_s": 5.0, "height_m": 3.0, "edge_color": "#8BD62E", "smoke_every_s": 0.18, "smoke_color": "#2A3320", "smoke_alpha": 0.5, "smoke_count": 3, "smoke_size": 1.8, "smoke_spread_m": 4.0},
 				"puddle": {
 					"at_s": 1.6,
 					"bone": "pelvis",

@@ -381,6 +381,13 @@ def robot():
         return {b(side + "Arm"): [R(Y, down * s), R(X, -fwd), R(Y, -out * s), R(Z, twist * s)],
                 b(side + "ForeArm"): R(X, -elbow)}
 
+    def lie_arm(side, along=82.0, low=8.0, elbow=6.0):
+        # Couché à plat ventre (tête vers -Y) : le bras part du T (axe X du monde, que la bascule du corps autour de X
+        # ne change pas) et se rabat le long du corps vers les pieds (+Y), un peu plaqué au sol. `arm()` (rotation
+        # autour de Y) le laissait écarté en croix (retour de Juan David, 2026-12-11 : « les bras tendus en T-pose »)
+        s = 1 if side == "Left" else -1
+        return {b(side + "Arm"): [R(Z, along * s), R(X, -low)], b(side + "ForeArm"): R(X, -elbow)}
+
     def leg(side, swing=0.0, knee=0.0):
         return {b(side + "UpLeg"): R(X, -swing), b(side + "Leg"): R(X, knee), b(side + "Foot"): R(X, -knee * 0.3)}
 
@@ -455,7 +462,7 @@ def robot():
         "stunned": (1.8, [(0.0, slump), (0.5, P(slump, bones(Head=R(Z, 12), Spine1=R(Z, 5)))), (1.0, slump)]),
         # Mort (2026-12-10, 2e retour de Juan David : « le robot s'éteint ») : le coup fatal le secoue, puis il se
         # coupe (lumières éteintes par boss_model.gd) : la tête tombe, les bras pendent, les genoux cèdent et se posent
-        # au sol, il oscille un instant à genoux, puis bascule et s'écrase à plat ventre, bras écartés (gros choc vers
+        # au sol, il oscille un instant à genoux, puis bascule et s'écrase à plat ventre, bras le long du corps (gros choc vers
         # 0,8 du clip). Chaque pose couchée ou à genoux touche le sol (`_ground`) : pas de lévitation
         "death": (3.6, [(0.0, stand),
                         (0.04, P(arm("Left", 50, 15, 25, 35), arm("Right", 55, 10, 20, 30),
@@ -474,19 +481,19 @@ def robot():
                                  bones(Spine=R(X, 18), Spine1=R(X, 12), Head=[R(X, 42), R(Z, 8)]), _ground=True)),
                         (0.62, P(crouch(0.58), arm("Left", 85, -12, 12, 0), arm("Right", 85, -12, 12, 0),
                                  bones(Spine=R(X, 26), Spine1=R(X, 16), Head=[R(X, 46), R(Y, 6)]), _ground=True)),
-                        (0.72, P(crouch(0.6), arm("Left", 60, 30, 15, 10), arm("Right", 65, 25, 10, 5),
+                        (0.72, P(crouch(0.6), arm("Left", 84, 10, 6, 10), arm("Right", 85, 8, 6, 8),
                                  bones(Hips=[R(X, 40), T(0, -0.3, -0.18)], Spine=R(X, 26), Spine1=R(X, 14),
                                        Head=R(X, 20)), _ground=True)),
-                        (0.8, P(crouch(0.55), arm("Left", 50, 0, 40, 10), arm("Right", 50, 0, 35, 10),
+                        (0.8, P(crouch(0.55), lie_arm("Left", 70, 4, 14), lie_arm("Right", 72, 4, 14),
                                 bones(Hips=[R(X, 84), T(0, -0.8, -0.62)], Spine=R(X, 8), Spine1=R(X, 4),
                                       Head=[R(X, -10), R(Y, 22)]), _ground=True)),
-                        (0.85, P(crouch(0.5), arm("Left", 52, 4, 40, 14), arm("Right", 52, 4, 35, 14),
+                        (0.85, P(crouch(0.5), lie_arm("Left", 76, 8, 10), lie_arm("Right", 78, 8, 10),
                                  bones(Hips=[R(X, 80), T(0, -0.76, -0.57)], Spine=R(X, 9), Spine1=R(X, 5),
                                        Head=[R(X, -8), R(Y, 24)]), _ground=True)),
-                        (0.92, P(crouch(0.45), arm("Left", 50, -4, 45, 8), arm("Right", 50, -4, 40, 8),
+                        (0.92, P(crouch(0.45), lie_arm("Left", 80, 8, 6), lie_arm("Right", 82, 8, 6),
                                  bones(Hips=[R(X, 86), T(0, -0.8, -0.62)], Spine=R(X, 6), Spine1=R(X, 3),
                                        Head=[R(X, -12), R(Y, 28)]), _ground=True)),
-                        (1.0, P(crouch(0.45), arm("Left", 50, -4, 46, 8), arm("Right", 50, -4, 42, 8),
+                        (1.0, P(crouch(0.45), lie_arm("Left", 82, 8, 6), lie_arm("Right", 84, 8, 6),
                                 bones(Hips=[R(X, 86), T(0, -0.8, -0.62)], Spine=R(X, 6), Spine1=R(X, 3),
                                       Head=[R(X, -12), R(Y, 28)]), _ground=True))]),
         "windup_hook": (1.0, [(0.0, stand), (0.6, hook_back), (1.0, P(hook_back, bones(Spine1=R(Z, 6))))]),
