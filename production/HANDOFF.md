@@ -3324,6 +3324,14 @@
 - 2026-12-10 (Claude, audit AAA constat 6, Radôme) : **éclairage en couches et îlots de props, jour céleste gardé** — soleil plus bas et plus chaud (`look_aaa > sun_*`), contre-jour froid sans ombre (`rim_*`), 8 projecteurs en bord de piste derrière le muret (`decor_detail > floodlights`, `accent_*`), ambiante 0,32 → 0,18, brouillard de hauteur toutes qualités, courbe en S dans un profil `radome` (= day + `s_stops`, télégraphes du jour via `telegraph_profile`), 4 îlots bas à 11-15 m (fûts, caisses, parabole, poutrelles ; `arena_radome.json > islands`, constructeur partagé `fonderie_islands.gd`) ; data_version 181 ; tests verts (`tests/integration/levels/radome_islands_test.gd`), planche `production/qa/evidence/eclairage-radome-2026-12-10/` ; branche `claude/project-thread-uqky62-eclairage-radome` poussée, PR à ouvrir (`fonderie_islands.gd` et `arena_grade.gd > curve` sont aussi dans la PR Fonderie : garder la version du Radôme, qui ajoute les fûts et la parabole) ; suite : valider en jeu, projecteurs peu visibles de jour.
 
 ## En cours
+- 2026-12-11 (Claude, fil « Animations de mort des 4 boss ») : **fins de mort des 3 autres boss** (choix de Juan David,
+  jamais d'enfoncement). Recycleur : rouages d'épaule qui tournent avec étincelles (`rouages_vivants.gd`), à la mort
+  rouages et bras arrachés (`boss_shatter.gd` mode `keep_body`), fumée bras et four, chute en arrière (clé `death`
+  refaite), cratère `fx_crater.gdshader` + onde de choc, puis évaporation (dissolution). Crapaud : croassement, à plat en
+  étoile, mâchoire sur le canon sorti, flaque visqueuse `fx_acid_puddle.gdshader`. Contremaître : s'éteint (lumières qui
+  clignotent), genoux puis à plat, fumée, chaîne couchée au sol (plan de collision). Poses couchées posées au sol par
+  `ground()` dans `anime_boss_tripo.py`. Réglages `bosses.json > <boss> > model > shatter`. Planches
+  `production/qa/evidence/boss-mort-2026-12-10/planche-*-fin.jpg`.
 - 2026-12-10 (Claude, fil « Animations de mort des 4 boss ») : **l'Astrarique éclate en morceaux** (demande de Juan David :
   explosion type Faille, pas de feu). `src/vfx/boss_shatter.gd` découpe le maillage skinné en morceaux rigides par os
   (bras, couronne, anneau, lunes, pétales), les projette, ils rebondissent et restent au sol ; éclats violets, souffle

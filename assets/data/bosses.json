@@ -211,6 +211,66 @@
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
 			"scene": "res://assets/models/bosses/bos_contremaitre_robot.glb",
+			"shatter": {
+				"_doc": "Mort du Contremaître (Juan David, 2026-12-10) : il s'éteint (lumières qui clignotent puis s'éteignent), fumée de surchauffe, chaîne qui retombe au sol (s depuis la mort). Clés : voir astrarique.",
+				"at_s": 0.3,
+				"keep_body": true,
+				"pieces": [],
+				"body_bone": "mixamorig_Hips",
+				"shards": 0,
+				"fx": "",
+				"flash_energy": 0.0,
+				"shake": 0.0,
+				"sound": "",
+				"sound_2": "",
+				"land_sound": "",
+				"scar_body_m": 0.0,
+				"scar_piece_k": 0.0,
+				"lights_off": {
+					"at_s": 0.3,
+					"flicker": 3,
+					"flicker_s": 0.7,
+					"fade_s": 0.5
+				},
+				"chain_ground": {
+					"at_s": 0.3,
+					"gravity": 12.0,
+					"stiffness": 0.005,
+					"drag": 0.5,
+					"lift_m": 0.05
+				},
+				"smoke": [
+					{
+						"bone": "mixamorig_Spine2",
+						"from_s": 0.5,
+						"for_s": 14.0,
+						"every_s": 0.25,
+						"count": 2,
+						"size": 1.2,
+						"speed": 0.8,
+						"life": 2.2,
+						"color": "#2E2926",
+						"alpha": 0.6,
+						"offset": [
+							0.0,
+							0.1,
+							-0.25
+						]
+					},
+					{
+						"bone": "mixamorig_Neck",
+						"from_s": 0.9,
+						"for_s": 10.0,
+						"every_s": 0.4,
+						"count": 1,
+						"size": 0.8,
+						"speed": 0.6,
+						"life": 1.8,
+						"color": "#5A534E",
+						"alpha": 0.45
+					}
+				]
+			},
 			"scene_repli": "res://assets/models/bosses/bos_contremaitre_rig.glb",
 			"glow_tint": "#100402",
 			"scale": 2.1,
@@ -335,6 +395,33 @@
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
 			"scene": "res://assets/models/bosses/bos_mere_crachat_tripo.glb",
+			"shatter": {
+				"_doc": "Mort de la Mère-Crachat (Juan David, 2026-12-10) : à plat en étoile, ventre qui éclate et flaque visqueuse au choc (s depuis la mort). Clés : voir astrarique.",
+				"at_s": 1.6,
+				"keep_body": true,
+				"pieces": [],
+				"body_bone": "pelvis",
+				"shards": 0,
+				"fx": "",
+				"flash_energy": 0.0,
+				"shake": 0.0,
+				"sound": "",
+				"sound_2": "",
+				"land_sound": "",
+				"scar_body_m": 0.0,
+				"scar_piece_k": 0.0,
+				"puddle": {
+					"at_s": 1.6,
+					"bone": "pelvis",
+					"radius": 3.4,
+					"grow_s": 2.6,
+					"color": "#2A4312",
+					"splash_color": "#8BD62E",
+					"glow_energy": 0.5,
+					"splash": 16,
+					"sound": "petard_explosion"
+				}
+			},
 			"scene_repli": "res://assets/models/bosses/bos_mere_crachat_rig.glb",
 			"glow_tint": "#1A2A0A",
 			"scale": 1.75,
@@ -475,6 +562,135 @@
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
 			"scene": "res://assets/models/bosses/bos_grand_recycleur_tripo.glb",
+			"rouages_vivants": {
+				"_doc": "Rouages d'épaule qui tournent tant qu'il vit (rouages_vivants.gd) : tours/min, sens, étincelles (s entre deux gerbes).",
+				"bones": [
+					"saw_L",
+					"saw_R"
+				],
+				"spin_dir": [
+					1.0,
+					-1.0
+				],
+				"rpm": 240.0,
+				"spark_every_s": [
+					0.5,
+					1.6
+				],
+				"spark_count": 10,
+				"spark_speed": 0.8,
+				"spark_color": "#FFB347"
+			},
+			"shatter": {
+				"_doc": "Mort du Recycleur (Juan David, 2026-12-10) : rouages et bras arrachés (keep_body : le corps garde son clip), fumée, cratère et onde de choc au choc (s depuis la mort), puis évaporation. Clés : voir rouages et astrarique.",
+				"at_s": 0.45,
+				"keep_body": true,
+				"pieces": [
+					"saw_L",
+					"saw_R",
+					"shoulder_L",
+					"shoulder_R"
+				],
+				"body_bone": "chest",
+				"piece_speed": [
+					3.0,
+					5.5
+				],
+				"piece_up": [
+					3.5,
+					6.0
+				],
+				"piece_spin_deg": [
+					180.0,
+					540.0
+				],
+				"piece_boost": {
+					"saw_L": 2.6,
+					"saw_R": 2.6,
+					"shoulder_L": 0.7,
+					"shoulder_R": 0.7
+				},
+				"gravity": 16.0,
+				"bounce": 0.3,
+				"friction": 0.5,
+				"shards": 0,
+				"fx": "",
+				"flash_energy": 0.0,
+				"shake": 0.7,
+				"sound": "explosion",
+				"sound_2": "",
+				"land_sound": "",
+				"scar_body_m": 0.0,
+				"scar_piece_k": 0.0,
+				"smoke": [
+					{
+						"bone": "shoulder_L",
+						"from_s": 0.45,
+						"for_s": 8.5,
+						"every_s": 0.22,
+						"count": 2,
+						"size": 1.1,
+						"speed": 0.7,
+						"life": 1.8,
+						"color": "#2B2523",
+						"alpha": 0.65,
+						"embers": 2
+					},
+					{
+						"bone": "shoulder_R",
+						"from_s": 0.45,
+						"for_s": 8.5,
+						"every_s": 0.22,
+						"count": 2,
+						"size": 1.1,
+						"speed": 0.7,
+						"life": 1.8,
+						"color": "#2B2523",
+						"alpha": 0.65,
+						"embers": 2
+					},
+					{
+						"bone": "press",
+						"from_s": 0.8,
+						"for_s": 8.2,
+						"every_s": 0.16,
+						"count": 3,
+						"size": 1.6,
+						"speed": 1.1,
+						"life": 2.4,
+						"color": "#1F1B19",
+						"alpha": 0.75,
+						"embers": 3
+					}
+				],
+				"crater": {
+					"at_s": 2.53,
+					"bone": "chest",
+					"radius": 4.2,
+					"heat": 2.5,
+					"heat_rest": 0.2,
+					"cool_s": 6.0,
+					"ember_color": "#FF6A1A",
+					"wave_m": 11.0,
+					"wave_width": 1.4,
+					"wave_height": 0.7,
+					"wave_s": 0.9,
+					"shake": 1.0,
+					"sound": "boss_slam"
+				},
+				"vanish": {
+					"after_s": 9.0,
+					"duration_s": 5.0,
+					"height_m": 3.0,
+					"edge_color": "#FFB070",
+					"smoke_every_s": 0.18,
+					"smoke_color": "#3A3532",
+					"smoke_alpha": 0.5,
+					"smoke_count": 3,
+					"smoke_size": 1.8,
+					"smoke_spread_m": 4.0
+				}
+			},
 			"scene_repli": "res://assets/models/bosses/bos_grand_recycleur_rig.glb",
 			"glow_tint": "#FFFFFF",
 			"scale": 2.1,

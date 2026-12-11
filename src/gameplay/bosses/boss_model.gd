@@ -16,6 +16,7 @@ const BossArrival := preload("res://src/vfx/boss_arrival.gd")
 const ChaineVivante := preload("res://src/gameplay/bosses/chaine_vivante.gd")
 const GrappinChaine := preload("res://src/gameplay/bosses/grappin_chaine.gd")
 const BossShatter := preload("res://src/vfx/boss_shatter.gd")
+const RouagesVivants := preload("res://src/gameplay/bosses/rouages_vivants.gd")
 
 ## États de boss_base.gd (State).
 enum { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED, REPOSITION }
@@ -41,6 +42,7 @@ var _hit_lock := 0.0
 var _step_left := 0.0
 var _dead := false
 var _glow_mats: Array = []
+var _rouages: Node
 var _glow_rest: Array = []
 ## Arrivée du boss (sortie de terre, grondement, impact) tant qu'elle se joue ; null ensuite ou si elle est coupée.
 var arrival: Node
@@ -140,6 +142,8 @@ func setup(p_boss: Node3D, model_cfg: Dictionary) -> Array:
 		# Grappin lancé avec cette même chaîne (bosses.json > <boss> > grappin_chaine)
 		var spring: SkeletonModifier3D = chaine.get("simulator") if chaine != null else null
 		GrappinChaine.install(model, (boss_cfg as Dictionary).get("grappin_chaine", {}), spring)
+	# Rouages d'épaule du Grand Recycleur qui tournent tant qu'il vit (model.rouages_vivants)
+	_rouages = RouagesVivants.install(model, cfg.get("rouages_vivants", {}))
 	player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if player != null:
 		var loops: Array = cfg.get("loops", [])
@@ -307,6 +311,8 @@ func _on_died(_boss: Node3D) -> void:
 	if _dead or player == null:
 		return
 	_dead = true
+	if _rouages != null and is_instance_valid(_rouages):
+		_rouages.call("stop")
 	for i in _glow_mats.size():
 		var m := _glow_mats[i] as BaseMaterial3D
 		create_tween().tween_property(m, "emission_energy_multiplier", 0.0, 1.2)
@@ -340,8 +346,10 @@ func _make_corpse(xf: Transform3D) -> void:
 		# Les débris restent posés jusqu'à la fin de l'arène (Juan David, 2026-12-10) : ni enfoncement ni libération
 		shatter.set("ground_y", xf.origin.y)
 		tween.tween_interval(float(shatter.get("cfg")["at_s"]))
+		var keep := bool(shatter.get("cfg")["keep_body"])
 		tween.tween_callback(func() -> void:
-			player.pause()   # pose figée au sommet du spasme : les morceaux partent de là
+			if not keep:
+				player.pause()   # pose figée au sommet du spasme : les morceaux partent de là
 			shatter.call("burst"))
 		return
 	tween.tween_interval(length + CORPSE_LINGER)

@@ -122,3 +122,42 @@ func test_the_debris_never_sink_into_the_ground() -> void:
 	var shatter: Node3D = auto_free(BossShatter.new())
 	assert_bool(shatter.has_method("sink")).is_false()
 	assert_bool(_shatter_cfg().has("linger_s")).is_false()
+
+
+func test_split_surface_keeps_the_source_indices_of_each_group() -> void:
+	# Mode keep_body : le corps est reconstruit avec les indices d'origine de ses seuls triangles
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP, Vector3.ONE, Vector3.BACK, Vector3.LEFT])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 3, 4, 5])
+	arrays[Mesh.ARRAY_BONES] = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])
+	arrays[Mesh.ARRAY_WEIGHTS] = PackedFloat32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])
+	var out := BossShatter.split_surface(arrays, PackedInt32Array([0, 2]), [Transform3D.IDENTITY, Transform3D.IDENTITY])
+	assert_array(Array(out[0]["src"])).is_equal([0, 1, 2])
+	assert_array(Array(out[2]["src"])).is_equal([3, 4, 5])
+
+
+func test_the_robot_lights_flicker_then_go_out() -> void:
+	# 3 coupures en 0,6 s puis extinction en 0,5 s
+	assert_float(BossShatter.light_level(-0.1, 3, 0.6, 0.5)).is_equal(1.0)
+	assert_float(BossShatter.light_level(0.05, 3, 0.6, 0.5)).is_equal(0.0)   # 1re coupure
+	assert_float(BossShatter.light_level(0.15, 3, 0.6, 0.5)).is_greater(0.0)   # rallumage
+	assert_float(BossShatter.light_level(1.2, 3, 0.6, 0.5)).is_equal(0.0)   # éteint pour de bon
+
+
+func test_each_boss_death_names_bones_of_its_model() -> void:
+	for boss: String in ["grand_recycleur", "mere_crachat", "contremaitre"]:
+		var model_cfg: Dictionary = GameData.get_domain("bosses")[boss]["model"]
+		var c: Dictionary = model_cfg["shatter"]
+		var model := (load(str(model_cfg["scene"])) as PackedScene).instantiate()
+		var sk := model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		var bones: Array = (c.get("pieces", []) as Array).duplicate()
+		bones.append(c["body_bone"])
+		for sm: Dictionary in c.get("smoke", []):
+			bones.append(sm["bone"])
+		for key: String in ["crater", "puddle"]:
+			if c.has(key):
+				bones.append(c[key]["bone"])
+		for bone: String in bones:
+			assert_int(sk.find_bone(bone)).override_failure_message("%s : os absent %s" % [boss, bone]).is_greater_equal(0)
+		model.free()
