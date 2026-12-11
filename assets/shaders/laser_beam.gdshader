@@ -24,6 +24,8 @@ uniform float sheath_share = 0.42;
 // Ondes d'énergie le long du faisceau : nombre par mètre et vitesse (m/s) vers l'impact.
 uniform float pulse_density = 0.55;
 uniform float pulse_speed = 34.0;
+// Filaments électriques qui serpentent dans la gaine (« trop primitif », 3e retour de Juan David) : force et nombre.
+uniform float filament_strength = 0.0;
 // Le faisceau visé sur le héros file souvent droit vers la caméra (placée derrière lui) : il s'efface entre
 // `cam_fade_near` et `cam_fade_far` m de la caméra au lieu de remplir l'écran de blanc.
 uniform float cam_fade_near = 2.5;
@@ -67,7 +69,16 @@ void fragment() {
 	float halo = exp(-d * d * 5.5) * (1.0 - smoothstep(0.85, 1.0, d)) * caps;
 	// Ondes : bandes plus claires qui courent de la bouche vers l'impact
 	float wave = pow(0.5 + 0.5 * sin((along_m * pulse_density - TIME * pulse_speed * pulse_density) * 6.2831), 6.0);
-	vec3 col = halo_color.rgb * halo * (0.55 + 0.25 * boil)
+	// Filaments : deux fils fins qui serpentent autour du cœur et filent vers l'impact
+	float x = (UV.x - 0.5) * 2.0;
+	float fil = 0.0;
+	for (int i = 0; i < 2; i++) {
+		float fi = float(i);
+		float off = (noise(vec2(along_m * 0.35 - TIME * (18.0 + fi * 7.0), fi * 9.1)) - 0.5) * 1.2;
+		fil += exp(-pow((x - off) / 0.035, 2.0)) * (0.6 + 0.4 * noise(vec2(along_m * 2.0 - TIME * 50.0, fi)));
+	}
+	fil *= filament_strength * caps;
+	vec3 col = core_color.rgb * fil * 1.4 + halo_color.rgb * halo * (0.55 + 0.25 * boil)
 			+ sheath_color.rgb * sheath * (0.9 + 0.6 * wave)
 			+ core_color.rgb * core * (1.6 + 0.8 * wave);
 	ALBEDO = col * energy * intensity * smoothstep(cam_fade_near, cam_fade_far, cam_dist);

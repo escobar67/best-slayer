@@ -99,3 +99,14 @@ func test_fire_envelope_starts_full_and_fades_at_the_end() -> void:
 	assert_float(LaserLock.fire_envelope(0.0, 2.0, CFG["beam"])).is_equal(1.0)
 	assert_float(LaserLock.fire_envelope(1.9, 2.0, CFG["beam"])).is_equal_approx(0.5, 0.0001)
 	assert_float(LaserLock.fire_envelope(2.1, 2.0, CFG["beam"])).is_equal(0.0)
+
+
+func test_charge_and_shot_sounds_carry_across_the_arena() -> void:
+	# Arrange : la charge était inaudible de loin (priorité 2, −8 dB : atténuée jusqu'au silence à 40 m)
+	var events: Dictionary = GameData.get_domain("audio")["events"]
+	# Act / Assert : télégraphe de boss = priorité 1 (plancher d'atténuation) et baisse la musique
+	for id: String in ["bos_mere_crachat_windup_jet", "bos_mere_crachat_attack_jet"]:
+		var ev: Dictionary = events[id]
+		assert_int(int(ev["priority"])).is_equal(1)
+		assert_bool(bool(ev.get("duck", false))).is_true()
+		assert_float(float(ev["volume_db"])).is_greater_equal(-3.0)
