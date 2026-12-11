@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Revoir les animations et sons du Tireur », v2 des sons) : retour de Juan David, sons du
+  Tireur « clic stressant, insupportable en boucle », Pétard « trop autre chose ». `tools/audio/build_machines_sfx.py`
+  v2 : Tireur grave et filtré (tir < 2,6 kHz, plus de marteau ni de tic-tac ; préparation = moteur qui démarre,
+  « Downshifter - Slowdown » à l'envers), impacts en tôle sourde ; Pétard = mèche qui grésille + crépitements qui
+  accélèrent + « pof » rond et court (plus d'éclats de tôle ni de souffle SF). Volumes revus dans `audio.json`.
 - 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **moment héros 3D à la victoire**
   (retour de Juan David : « pas digne d'un jeu AAA »). `src/gameplay/camera/victory_stage.gd` (présentation seule) :
   ennemis restants dissous en vague depuis le héros (`enemy_dissolve.gd`), caméra de cinéma qui tourne autour du
