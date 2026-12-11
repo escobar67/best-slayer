@@ -253,6 +253,7 @@ func _snapshot_classic() -> void:
 		_classic["moon_color"] = _sun.light_color
 		_classic["moon_energy"] = _sun.light_energy
 		_classic["moon_soft"] = _sun.light_angular_distance
+		_classic["moon_blur"] = _sun.shadow_blur
 		_classic["moon_basis"] = _sun.basis
 		_classic["moon_fog_energy"] = _sun.light_volumetric_fog_energy
 	_classic["fog_density"] = _env.fog_density
@@ -363,6 +364,7 @@ func _apply_classic(video: Dictionary) -> void:
 		_sun.light_color = _classic["moon_color"]
 		_sun.light_energy = _classic["moon_energy"]
 		_sun.light_angular_distance = _classic["moon_soft"]
+		_sun.shadow_blur = _classic.get("moon_blur", 1.0)
 		_sun.basis = _classic["moon_basis"]
 		_sun.light_volumetric_fog_energy = _classic["moon_fog_energy"]
 	if _fill != null:
@@ -408,6 +410,8 @@ func _apply_painted(c: Dictionary, video: Dictionary) -> void:
 		_sun.light_color = Color(str(c.get("moon_color", "#C2D2FF")))
 		_sun.light_energy = float(c.get("moon_energy", 1.35))
 		_sun.light_angular_distance = float(c.get("moon_soft_deg", 0.9)) if high else 0.0
+		# Flou du bord des ombres hors qualité haute (sans PCSS, le bord serait net : trait dur au sol, 2026-12-10)
+		_sun.shadow_blur = float(c.get("moon_shadow_blur", _classic.get("moon_blur", 1.0)))
 		# Lumière principale basse (ombres longues, bible § 2 « Arène (début) ») : orientation du profil, sinon celle
 		# de la scène ; et part de lumière qu'elle donne au brouillard volumétrique (rayons dans la brume)
 		var r: Array = c.get("moon_rotation_deg", [])

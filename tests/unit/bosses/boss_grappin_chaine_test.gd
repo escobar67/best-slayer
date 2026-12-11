@@ -44,6 +44,10 @@ func test_le_retour_cache_les_maillons_et_rend_la_chaine_vivante() -> void:
 	g.call("_process_modification_with_delta", 0.016)
 	g.call("retract")
 	assert_int(int(g.call("extra_links"))).is_equal(0)
+	# Relancée deux images plus tard, depuis la pose animée (pas depuis la chaîne tendue)
+	assert_bool(spring.active).is_false()
+	g.call("_process_modification_with_delta", 0.016)
+	g.call("_process_modification_with_delta", 0.016)
 	assert_bool(spring.active).is_true()
 	assert_bool(bool(g.call("is_thrown"))).is_false()
 
