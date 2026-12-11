@@ -34,8 +34,10 @@
 	"end_screen_lock": 0.8,
 	"end_screen_lock_quiet": 0.35,
 	"end_screen_lock_max": 2.5,
-	"_doc_end_screen_anim": "Écran de fin refait le 2026-12-10 : victory_beat_s = temps fort avant l'écran (la mort du boss se joue) ; end_screen_anim = entrée animée en secondes réelles (titre, flash d'or hors mode photosensible, colonnes, décomptes, objectifs, rang, objets, barres, boutons). Détail : hud_end_screen.gd.",
+	"_doc_end_screen_anim": "Écran de fin (hud_end_screen.gd) : victory_beat_s = temps fort avant l'écran ; victory/defeat_stage_beat_s = idem avec le moment 3D (victoire, mort du héros) ; end_screen_anim = entrée animée en secondes réelles (titre, flash hors photosensible, colonnes, décomptes, objets, boutons).",
 	"victory_beat_s": 0.9,
+	"victory_stage_beat_s": 1.9,
+	"defeat_stage_beat_s": 2.4,
 	"end_screen_anim": {"title_s": 0.45, "title_from": 1.6, "flash_at": 0.12, "flash_s": 0.7, "flash_alpha": 0.45, "head_at": 0.35, "head_s": 0.4, "left_at": 0.6, "right_at": 0.75, "col_s": 0.45, "slide_px": 60, "count_at": 0.75, "count_s": 1.1, "pm_at": 1.2, "pm_s": 0.7, "objectives_at": 1.4, "objective_gap": 0.28, "objective_s": 0.3, "rank_delay": 0.1, "rank_s": 0.7, "items_at": 0.9, "items_gap": 0.14, "items_s": 0.4, "bars_at": 1.3, "bars_s": 0.8, "buttons_at": 0.6, "buttons_s": 0.4, "source_keep": 3, "sound": "victory"},
 	"loading_screen": {
 		"min_show_s": 1.6,

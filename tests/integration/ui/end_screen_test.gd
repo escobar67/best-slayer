@@ -52,6 +52,7 @@ func test_time_defeat_shows_cause_stats_and_focuses_replay() -> void:
 	await get_tree().process_frame
 	var screen: Control = hud.get("end_screen")
 	assert_object(screen).is_not_null()
+	screen.set("start_delay", 0.0)   # ni mise en scène de la défaite
 	screen.set("lock", 0.0)   # verrou levé pour lire le focus sans attendre
 	await get_tree().process_frame
 	# Assert
@@ -81,6 +82,7 @@ func _detached_screen(lock: float, quiet := 0.0, max_lock := 120.0) -> Control:
 	var screen: Control = hud.get("end_screen")
 	screen.disconnect("replay_requested", Callable(hud, "_replay"))
 	screen.disconnect("hub_requested", Callable(hud, "_go_hub"))
+	screen.set("start_delay", 0.0)   # pas d'attente de la mise en scène de fin : ces tests portent sur le verrou
 	screen.set("lock", lock)
 	screen.set("lock_quiet", quiet)
 	screen.set("lock_max", max_lock)
@@ -202,8 +204,88 @@ func test_first_result_stays_on_screen() -> void:
 	assert_object(hud.get("end_screen")).is_same(first)
 	var screens := hud.get_children().filter(func(c: Node) -> bool: return c.has_method("show_summary"))
 	assert_int(screens.size()).is_equal(1)
-	assert_int(hud.find_children("EndBackdrop*", "", true, false).size()).is_equal(1)
+	# Victoire avec le héros vivant : moment héros 3D, pas d'illustration ; la défaite qui suit n'en ajoute aucune
+	assert_object(hud.get("victory_stage")).is_not_null()
+	assert_int(hud.find_children("EndBackdrop*", "", true, false).size()).is_equal(0)
 
+
+## Victoire, héros vivant (retour du 2026-12-11 « pas digne d'un jeu AAA ») : la caméra de victoire prend l'image,
+## l'écran passe en mise en page « hero » et les ennemis restants se dissolvent puis sont cachés.
+func test_victory_plays_the_hero_moment() -> void:
+	# Arrange
+	var enemy := Node3D.new()
+	enemy.add_to_group("enemy")
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	enemy.add_child(mesh)
+	arena.add_child(enemy)
+	# Act
+	(wm.get("server") as Node).call("win")
+	await get_tree().process_frame
+	var stage: Node = hud.get("victory_stage")
+	for i in 3:
+		stage.call("_update", 1.0)
+	# Assert
+	var screen: Control = hud.get("end_screen")
+	assert_str(str(screen.get("layout"))).is_equal("hero")
+	assert_bool((stage.get("cam") as Camera3D).is_current()).is_true()
+	assert_bool(enemy.visible).is_false()
+	assert_object(mesh.get_surface_override_material(0)).is_instanceof(ShaderMaterial)
+	enemy.queue_free()
+
+
+
+
+## Défaite (retour du 2026-12-11 « trop brutal, je ne vois même pas mon personnage mourir ») : même moment 3D que
+## la victoire, réglages `defeat_stage` ; les ennemis restent visibles (pas de dissolution) et l'écran attend la mort.
+func test_defeat_plays_the_hero_moment_without_dissolving_enemies() -> void:
+	# Arrange
+	var enemy := Node3D.new()
+	enemy.add_to_group("enemy")
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	enemy.add_child(mesh)
+	arena.add_child(enemy)
+	# Act
+	(wm.get("server") as Node).call("lose", "no_lives")
+	await get_tree().process_frame
+	var stage: Node = hud.get("victory_stage")
+	for i in 3:
+		stage.call("_update", 1.0)
+	# Assert
+	var screen: Control = hud.get("end_screen")
+	assert_str(str(screen.get("layout"))).is_equal("hero")
+	assert_float(float(screen.get("start_delay"))).is_greater(0.0)
+	assert_bool((stage.get("cam") as Camera3D).is_current()).is_true()
+	assert_bool(enemy.visible).is_true()
+	assert_object(mesh.get_surface_override_material(0)).is_null()
+	assert_int(hud.find_children("EndBackdrop*", "", true, false).size()).is_equal(0)
+	enemy.queue_free()
+
+## Disposition « héros » : la colonne de gauche (bilan, Maîtrise, rang) ne descend jamais sur les boutons, même
+## quand la ligne « Encore … avant le Rang » s'affiche (elle chevauchait « Rejouer » avec Barlow, 2026-12-11).
+func test_hero_layout_left_column_stays_above_the_buttons() -> void:
+	# Arrange : bilan le plus haut, 3 objectifs + victoire et ligne « Encore … avant le Rang »
+	var report := {"pm_gained": 80, "victory_bonus": 30, "rank_before": 5, "rank_after": 5, "pm_total": 1415,
+		"progress": {"floor": 1200, "next": 1470, "ratio": 0.8},
+		"accomplished": [{"label": "A", "pm": 30}, {"label": "B", "pm": 20}]}
+	# Act
+	(wm.get("server") as Node).call("win")
+	await get_tree().process_frame
+	var screen: Control = hud.get("end_screen")
+	screen.call("show_meta", report)
+	screen.call("_animate", 30.0)
+	screen.call("_animate", 30.0)
+	# Assert
+	var left: Control = screen.get("_left")
+	var buttons: Control = screen.get("_buttons")
+	assert_str(str(screen.get("layout"))).is_equal("hero")
+	assert_float(left.position.y + left.size.y).override_failure_message(
+		"bas de la colonne %.0f, haut des boutons %.0f" % [left.position.y + left.size.y, buttons.position.y]
+	).is_less_equal(buttons.position.y - 8.0)
+	var head: Control = screen.get("_head")
+	assert_float(left.position.y).override_failure_message("la colonne remonte sur le titre").is_greater_equal(
+		head.position.y + 250.0)
 
 ## Après la fin, une montée de niveau n'ouvre plus d'offre (elle mettait le jeu en pause par-dessus le bilan).
 func test_level_up_after_the_end_opens_no_offer() -> void:

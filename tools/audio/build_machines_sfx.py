@@ -7,11 +7,10 @@ couinait (« cute_* ») à CHAQUE bip de sa mèche, et faisait « plop ». Mont�
 PC), jamais synthétisés : chaque couche est une prise de la banque, découpée, transposée, filtrée, superposée.
 
 Tireur (cuve à canon sur six pattes, fer et bronze) :
-  enemy_tireur_shot_N    tir : « Phasing Cannon 01/02 » (processed_impacts) transposé vers l'aigu (petit canon) +
-                         claquement de « Impact Small Iron Hammer » (Cinematic Metal CK) + culasse qui se réarme
-                         (« CLUNK-Container Box Latch », Metal Titan CK).
-  telegraph_tireur_N     préparation (0,6 s) : cliquetis d'horlogerie qui accélère (« Loop_Clock_03 », 99SxFS) puis
-                         verrou qui se ferme (« Container Box Latch ») : le canon est armé.
+  enemy_tireur_shot_N    tir (v3) : la boule d'énergie part : « HIT-SciFi 08 » (Cinematic Hits) aigu + bulle de
+                         plasma grave (« Bubbling Filter Modulation 01 », processed_impacts).
+  telegraph_tireur_N     préparation (v3, 0,55 s) : bobine qui se charge : « Riser_Character_05 » (99SxFS) relu en
+                         accélérant, de plus en plus fort.
   enemy_tireur_voc_N     servo qui oriente le canon (« Roll Suitcase Metal Bar Slow », Cinematic Motion CK, aigu).
   enemy_tireur_hit_N     coque de fer frappée (« Impact Small Iron Hammer »).
   enemy_tireur_body_N    tôle épaisse (« Impact Car Hood Outside », Metal CK, aigu : petite carrosserie).
@@ -73,6 +72,10 @@ SRC = {
     "hrattle": CK + "Cinematic Metal - Construction Kit/METLImpt_Impact Hammer Rattle P2_B00M_CMCK.wav",
     "punch": CK + "Cinematic Strikes - Designed/DSGNStngr_PUNCH-Stubby_B00M_CSDS.wav",
     "hollow": CK + "Cinematic Metal - Construction Kit/METLImpt_Impact Container Hollow P2_B00M_CMCK.wav",
+    # v3 du Tireur (2026-12-11, choix « B : bobine qui monte » de Juan David) : charge d'énergie puis boule lancée.
+    "coil": "99SxFS Cinematic Sounds/99SxFS Cinematic Sounds/SOUNDS/SFX/Riser_Character_05.wav",
+    "scifi": CK + "Cinematic Hits - Designed/DSGNTonl_HIT-SciFi 08_B00M_CHDS.wav",
+    "plasma": "processed_impacts_534mb/DSGNMisc_IMPACT-Bubbling Filter Modulation 01_B00M_PI.wav",
 }
 _cache = {}
 BANQUE = ""
@@ -184,59 +187,89 @@ def clock_ticks(n_from, t_from, t_to, every, semis=3):
     return layers
 
 
+def soft(x, fin=0.008):
+    """Attaque adoucie (2026-12-11, retour de Juan David : « un clic stressant ») : pas de transitoire sec en tête."""
+    return fade(x, fin=fin, fout=0.0)
+
+
+def cut_pitch(key, start, dur, semis=0, lo=None, hi=None, db=0.0):
+    """Comme `take`, mais à un instant donné de la prise (s) plutôt qu'au n-ième coup détecté."""
+    return gain(band(pitch(cut(key, start, dur * 2.0 ** (semis / 12.0)), semis), lo, hi), db)
+
+
+def glide(key, start, dur, s0, s1, lo=None, hi=None):
+    """Varispeed : la prise est relue de plus en plus vite, sa hauteur monte de s0 à s1 demi-tons (une bobine qui
+    se charge). Le son reste celui de la banque, seule sa vitesse de lecture change."""
+    n = int(dur * SR)
+    rate = 2.0 ** ((s0 + (s1 - s0) * np.linspace(0, 1, n) ** 1.5) / 12.0)
+    pos = np.cumsum(rate)
+    x = cut(key, start, pos[-1] / SR + 0.01)
+    return band(np.interp(pos, np.arange(len(x)), x).astype(np.float32), lo, hi)
+
+
+def swell(x, power=2.0):
+    """Volume qui monte avec la charge (15 % -> 100 %)."""
+    return x * (np.linspace(0.15, 1.0, len(x)) ** power).astype(np.float32)
+
+
 def tireur():
-    for i, (canon, k) in enumerate([("canon1", 0), ("canon2", 0), ("canon1", 1)]):
+    # v3 (2026-12-11, retour de Juan David : « le son de qqch qui charge et qui libère la boule d'énergie qu'il
+    # balance » ; variante « B : bobine qui monte » choisie à l'écoute parmi 3) :
+    #   préparation = « Riser_Character_05 » (99SxFS) relu en accélérant (-5 -> +7 demi-tons) et qui enfle ;
+    #   tir = « HIT-SciFi 08 » (Cinematic Hits) aigu, coupé à 0,45 s + bulle de plasma grave (« Bubbling Filter
+    #   Modulation 01 », processed_impacts). Rien au-dessus de 3,5 kHz, attaques adoucies : rond, pas de clic.
+    for i in range(3):
         write("enemy_tireur_shot_%d" % (i + 1), [
-            (take(canon, k, 0.5, semis=5, lo=160), 0.0),
-            (take("hammer", i + 2, 0.12, semis=4, lo=700, db=-5), 0.0),
-            (take("latch", i + 1, 0.3, semis=4, lo=250, db=-9), 0.16)], dur=0.55, fout=0.12)
-    for i, latch in enumerate([0, 3]):
-        write("telegraph_tireur_%d" % (i + 1),
-              clock_ticks(0, 0.0, 0.42, (0.11, 0.045), semis=2 + i) +
-              [(take("latch", latch, 0.2, semis=2, lo=180, db=-2), 0.42)], dur=0.6, fout=0.06, ext="wav")
+            (soft(cut_pitch("scifi", 0.0, 0.45, semis=5 + i, lo=80, hi=3000), 0.004), 0.0),
+            (soft(cut_pitch("plasma", 3.41, 0.3, semis=2 + i, lo=80, hi=2000, db=-4), 0.006), 0.0)],
+            dur=0.45, fout=0.18)
+    for i in range(2):
+        write("telegraph_tireur_%d" % (i + 1), [
+            (soft(swell(glide("coil", 1.0 + i, 0.55, -5, 7, lo=150, hi=3500)), 0.02), 0.0)],
+            dur=0.55, fout=0.02, ext="wav")
     for i, at in enumerate([0, 3, 5]):
-        write("enemy_tireur_voc_%d" % (i + 1), [(take("servo", at, 0.5, semis=7, lo=350, hi=9000), 0.0)],
-              dur=0.45, fout=0.15)
+        write("enemy_tireur_voc_%d" % (i + 1), [(soft(take("servo", at, 0.45, semis=2, lo=120, hi=2500), 0.03), 0.0)],
+              dur=0.4, fout=0.15)
     for i in range(3):
-        write("enemy_tireur_hit_%d" % (i + 1), [(take("hammer", 5 + i, 0.2, semis=2, lo=400), 0.0)], dur=0.2)
+        write("enemy_tireur_hit_%d" % (i + 1), [(soft(take("hood", 1 + 2 * i, 0.2, semis=3, lo=120, hi=4500)), 0.0)],
+              dur=0.2)
     for i in range(3):
-        write("enemy_tireur_body_%d" % (i + 1), [(take("hood", 1 + 2 * i, 0.24, semis=4, lo=90, hi=7000), 0.0)],
+        write("enemy_tireur_body_%d" % (i + 1), [(soft(take("hollow", 2 + i, 0.24, semis=3, lo=70, hi=2500)), 0.0)],
               dur=0.24, fout=0.1)
     write("enemy_tireur_death_1", [
-        (take("mech", 0, 0.8, semis=3, lo=80), 0.0),
-        (gain(band(pitch(cut("slowdown", 0.0, 1.2), 2), 60), -3), 0.05),
-        (take("rattle", 2, 0.6, semis=3, lo=300, db=-8), 0.25)], dur=1.1, fout=0.3)
+        (soft(take("mech", 0, 0.8, semis=1, lo=60, hi=4000)), 0.0),
+        (gain(band(pitch(cut("slowdown", 0.0, 1.2), 1), 50, 2500), -3), 0.05)], dur=1.1, fout=0.3)
     write("enemy_tireur_death_2", [
-        (take("collision", 0, 0.8, semis=3, lo=80), 0.0),
-        (gain(band(pitch(cut("flutter", 0.0, 1.2), 2), 60), -4), 0.05),
-        (take("rattle", 5, 0.6, semis=3, lo=300, db=-8), 0.3)], dur=1.1, fout=0.3)
+        (soft(take("collision", 0, 0.8, semis=1, lo=60, hi=4000)), 0.0),
+        (gain(band(pitch(cut("flutter", 0.0, 1.2), 1), 50, 2500), -4), 0.05)], dur=1.1, fout=0.3)
 
 
 def petard():
-    write("telegraph_petard_1", clock_ticks(0, 0.0, 0.01, (1.0, 1.0), semis=0) +
-          [(take("hammer", 9, 0.06, semis=7, lo=1200, db=-8), 0.0)], dur=0.09, fout=0.02, ext="wav")
+    # v2 (2026-12-11, « trop autre chose ») : un petit personnage rond à mèche. La mèche grésille tout du long
+    # (vocalisation, une fois), ses crépitements accélèrent (préparation répétée) et il finit en « pof » rond et court,
+    # plus en grosse explosion de film (ni éclats de tôle, ni souffle de science-fiction).
     sizzle_t = [0.3, 6.6, 14.8]   # débuts des trois rafales de grésillement de la prise (mesurés)
+    write("telegraph_petard_1", [(soft(band(cut("sizzle", 0.55, 0.08), 1200, 7000), 0.004), 0.0)], dur=0.08,
+          fout=0.03, ext="wav")
     for i in range(3):
         write("enemy_petard_voc_%d" % (i + 1), [
-            (gain(band(pitch(cut("ignite", 0.0, 0.5), 1 + i), 200), -1), 0.0),
-            (gain(band(cut("sizzle", sizzle_t[i], 1.0), 1500), -1), 0.08)],
-            dur=1.05, fout=0.25)
+            (soft(gain(band(pitch(cut("ignite", 0.0, 0.4), 2 + i), 150, 6000), -3)), 0.0),
+            (gain(band(cut("sizzle", sizzle_t[i], 1.2), 1200, 8000), 4), 0.05)], dur=1.2, fout=0.2)
     for i in range(2):
         write("petard_explosion_%d" % (i + 1), [
-            (take("fireball", i, 1.4, lo=40), 0.0),
-            (take("blast", i, 1.0, semis=-1, lo=60, db=-4), 0.0),
-            (take("shrapnel", i, 0.9, semis=3, lo=900, db=-9), 0.04),
-            (take("boom", 0, 1.2, semis=-1 - i, hi=300, db=-5), 0.0)], dur=1.4, fout=0.45, ext="wav")
+            (soft(take("punch", i, 0.5, semis=1, lo=50, hi=4000), 0.004), 0.0),
+            (soft(take("fireball", i, 0.8, semis=2, lo=60, hi=5000, db=-3)), 0.0),
+            (take("boom", 0, 0.6, semis=2, hi=250, db=-9), 0.0)], dur=0.8, fout=0.3, ext="wav")
     for i in range(3):
-        write("enemy_petard_hit_%d" % (i + 1), [(take("bicycle", 1 + 2 * i, 0.16, semis=4, lo=600), 0.0)], dur=0.16)
+        write("enemy_petard_hit_%d" % (i + 1), [(soft(take("hood", 2 + 2 * i, 0.16, semis=6, lo=200, hi=5000)), 0.0)],
+              dur=0.16)
     for i in range(3):
-        write("enemy_petard_body_%d" % (i + 1), [(take("hrattle", 2 + i, 0.16, semis=3, lo=90, hi=6000), 0.0)],
+        write("enemy_petard_body_%d" % (i + 1), [(soft(take("punch", 2 + i, 0.16, semis=5, lo=80, hi=3000)), 0.0)],
               dur=0.16, fout=0.06)
     for i in range(2):
         write("enemy_petard_death_%d" % (i + 1), [
-            (take("punch", i, 0.4, semis=2, lo=80), 0.0),
-            (take("hollow", 3 + i, 0.35, semis=7, lo=300, db=-6), 0.02),
-            (gain(band(cut("sizzle", sizzle_t[i] + 1.0, 0.45), 1500), -12), 0.05)], dur=0.5, fout=0.2)
+            (soft(take("punch", i, 0.35, semis=4, lo=80, hi=4000)), 0.0),
+            (gain(band(cut("sizzle", sizzle_t[i] + 1.0, 0.4), 1500, 7000), -10), 0.04)], dur=0.45, fout=0.2)
 
 
 def main():

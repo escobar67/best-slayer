@@ -245,6 +245,7 @@
 			"land_lock_moving_s": 0.12,
 			"tail_cancel": true
 		},
+		"victory_variant": "idle_moulinet",
 		"rest": {
 			"_doc": "Repos (hero_animator.gd) : après delay_s s d'immobilité (tirage min / max, hasard cosmétique), une variante d'attente selon son poids ; blend_in_s / blend_out_s (s) ; poids 0 = coupée.",
 			"delay_s": [3.5, 7.0],
@@ -319,7 +320,9 @@
 		"rim": 0.3,
 		"rim_tint": 1.0,
 		"accent": "#40F2D9",
-		"accent_energy": 0.7
+		"accent_energy": 0.7,
+		"diffuse": "burley",
+		"glow_lights": [{"node": "Epee", "color": "#40F2D9", "energy": 0.6, "range": 2.2, "attenuation": 1.5, "specular": 0.1, "offset": [0, 0, 0]}]
 	},
 	"entrance": {
 		"_doc": "Arrivée, mort, réapparition et relève (présentation seule) : poses nommées, <phase>.keys (t en s, ease, blend en s), offset (m), walls, arrival.lock_s (s), cancel_from, fx (at 0 à 1), color.",

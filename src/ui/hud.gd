@@ -11,6 +11,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const AbilityIcon := preload("res://src/ui/hud_ability_icon.gd")
 const Alerts := preload("res://src/ui/hud_alerts.gd")
 const EndScreen := preload("res://src/ui/hud_end_screen.gd")
+const VictoryStage := preload("res://src/gameplay/camera/victory_stage.gd")
 const EndScreenModel := preload("res://src/ui/end_screen_model.gd")
 const EndRecap := preload("res://src/ui/end_recap_model.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
@@ -85,6 +86,10 @@ var alerts: Control
 var end_screen: Control
 ## Illustration de fin (fondu piloté par l'écran de fin).
 var _end_bg: CanvasItem
+## Mise en page de l'écran de fin : « hero » quand le moment héros de la victoire tourne, sinon « full ».
+var _end_layout := "full"
+## Moment héros de la victoire (`victory_stage.gd`), null sans victoire ou sans héros vivant.
+var victory_stage: Node
 ## Sortie de la partie depuis l'écran de fin (« Rejouer », « Hub ») : reçoit le chemin de la scène visée. Injecté par
 ## les tests pour suivre les vrais boutons sans quitter l'arène ; invalide = vrai changement de scène.
 var leave_match: Callable = Callable()
@@ -780,18 +785,55 @@ func _on_victory(time: float, kills: int) -> void:
 	# l'écran arrivent (`hud.json > victory_beat_s`, moins l'attente de la chute du boss déjà jouée)
 	var beat := maxf(float(cfg.get("victory_beat_s", 0.0)) - wait, 0.0)
 	Audio.play(str((cfg.get("end_screen_anim", {}) as Dictionary).get("sound", "victory")))
-	_end_backdrop("bg_victoire")
+	# Moment héros (2026-12-11, « pas digne d'un jeu AAA ») : la caméra vient cadrer le héros dans l'arène, les ennemis
+	# se dissolvent ; l'écran se range sur le côté (`layout = "hero"`). Sans héros vivant, l'illustration de victoire.
+	_end_layout = "full"
+	if _start_victory_stage():
+		_end_layout = "hero"
+		_end_bg = null
+		_hide_combat_hud(null)
+		beat = maxf(beat, float(cfg.get("victory_stage_beat_s", 0.0)) - wait)
+	else:
+		_end_backdrop("bg_victoire")
 	_show_end_screen(true, "", time, kills, int(wave_manager.get("current_wave")) if wave_manager else 0, beat)
+
+
+## Lance `VictoryStage` sur le héros local s'il est vivant (victoire), ou même mort (défaite, `key` = "defeat_stage").
+## Faux sinon (coop : héros à terre à la victoire, réglages absents).
+func _start_victory_stage(key := "victory_stage") -> bool:
+	if not is_instance_valid(_player) or not _player.is_inside_tree():
+		return false
+	if key == "victory_stage" and float(_player.get("health")) <= 0.0:
+		return false
+	var cam := _player.get("camera") as Camera3D
+	var stage := VictoryStage.new()
+	_player.get_parent().add_child(stage)
+	if not stage.start(_player, cam, [], "", key):
+		stage.queue_free()
+		return false
+	victory_stage = stage
+	return true
 
 
 func _on_defeat(wave: int, kills: int) -> void:
 	if end_screen != null:
 		return
 	_game_over = true
-	_end_backdrop("bg_defaite")
+	# Défaite mise en scène comme la victoire (2026-12-11, « trop brutal, je ne vois même pas mon personnage
+	# mourir ») : le héros finit son clip de mort, la caméra descend sur lui, puis l'écran se range sur le côté
+	# (`hud.json > defeat_stage_beat_s`). Sans héros local, l'illustration de défaite comme avant.
+	_end_layout = "full"
+	var beat := 0.0
+	if _start_victory_stage("defeat_stage"):
+		_end_layout = "hero"
+		_end_bg = null
+		_hide_combat_hud(null)
+		beat = float(cfg.get("defeat_stage_beat_s", 0.0))
+	else:
+		_end_backdrop("bg_defaite")
 	var reason := str(wave_manager.get("defeat_reason")) if wave_manager else ""
 	var time := float(wave_manager.get("elapsed")) if wave_manager else 0.0
-	_show_end_screen(false, reason, time, kills, wave)
+	_show_end_screen(false, reason, time, kills, wave, beat)
 
 
 ## Écran du Forgeron (Vulcain 2.0), branché sur le serveur de partie.
@@ -819,6 +861,7 @@ func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: 
 	screen.start_delay = delay
 	screen.backdrop = _end_bg
 	screen.anim = cfg.get("end_screen_anim", {})
+	screen.layout = _end_layout
 	screen.photosensitive = bool(Feedback.get("photosensitive"))
 	add_child(screen)
 	screen.replay_requested.connect(_replay)

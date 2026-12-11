@@ -10,6 +10,9 @@ extends Node3D
 const ArenaMesh := preload("res://src/levels/arena/arena_mesh.gd")
 const ArenaMaterials := preload("res://src/levels/arena/arena_materials.gd")
 const StaticBatch := preload("res://src/core/static_batch.gd")
+const GameData := preload("res://src/core/game_data.gd")
+## Porte de forge par où entre le Contremaître (apparition C2, 2026-12-10)
+const ForgeDoor := preload("res://src/levels/forge_door.gd")
 
 const WALL := 30.5           # ligne des murs de collision
 const GALLERY_IN := 31.2     # nu des colonnes de la galerie
@@ -48,6 +51,7 @@ func build(materials: ArenaMaterials) -> void:
 	_far()
 	StaticBatch.merge(self)
 	# après la fusion : éléments animés ou en instances multiples
+	_boss_door()
 	_astrolabe()
 	_braziers()
 	_flames_multimesh()
@@ -74,8 +78,21 @@ func _gallery(side: String) -> void:
 	var depth := GALLERY_OUT - GALLERY_IN
 	# sol de la galerie et soubassement
 	_box(g, Vector3(length + 8.0, GALLERY_FLOOR, depth + 2.0), Vector3(0, GALLERY_FLOOR * 0.5, (GALLERY_IN + GALLERY_OUT) * 0.5), mats.stone_mid)
-	# mur du fond, sombre, percé d'arcades aveugles
-	_box(g, Vector3(length + 8.0, UPPER + 6.0, 1.2), Vector3(0, (UPPER + 6.0) * 0.5, GALLERY_OUT + 0.6), _stone_dark)
+	# mur du fond, sombre, percé d'arcades aveugles ; ouvert sur la porte de forge s'il y en a une (`boss_door`)
+	var door := door_cfg()
+	var door_x := NAN
+	if str(door.get("gallery", "")) == side:
+		door_x = -half + (int(door.get("bay", 0)) + 0.5) * BAY
+	if is_nan(door_x):
+		_box(g, Vector3(length + 8.0, UPPER + 6.0, 1.2), Vector3(0, (UPPER + 6.0) * 0.5, GALLERY_OUT + 0.6), _stone_dark)
+	else:
+		var hw := 3.25 * float(door.get("scale", 0.76)) + 0.15
+		var top := GALLERY_FLOOR + 11.1 * float(door.get("scale", 0.76))
+		var l0 := -half - 4.0
+		var r1 := half + 4.0
+		_box(g, Vector3(door_x - hw - l0, UPPER + 6.0, 1.2), Vector3((l0 + door_x - hw) * 0.5, (UPPER + 6.0) * 0.5, GALLERY_OUT + 0.6), _stone_dark)
+		_box(g, Vector3(r1 - door_x - hw, UPPER + 6.0, 1.2), Vector3((r1 + door_x + hw) * 0.5, (UPPER + 6.0) * 0.5, GALLERY_OUT + 0.6), _stone_dark)
+		_box(g, Vector3(hw * 2.0, UPPER + 6.0 - top, 1.2), Vector3(door_x, (UPPER + 6.0 + top) * 0.5, GALLERY_OUT + 0.6), _stone_dark)
 	# colonnade avant et arcs en plein cintre
 	var n := int(length / BAY)
 	for i in n + 1:
@@ -86,16 +103,20 @@ func _gallery(side: String) -> void:
 		var x := -half + (i + 0.5) * BAY
 		var arc := _mesh(g, ArenaMesh.arch((BAY - 1.3) * 0.5, (BAY - 1.3) * 0.5 + 0.55, 1.4, 14), mats.stone_pale)
 		arc.position = Vector3(x, GALLERY_FLOOR + COLUMN_H, GALLERY_IN + 0.6)
-		var back := _mesh(g, ArenaMesh.arch((BAY - 1.0) * 0.5, (BAY - 1.0) * 0.5 + 0.4, 0.4, 12, 0.18), _stone_dark)
-		back.position = Vector3(x, GALLERY_FLOOR + COLUMN_H - 1.0, GALLERY_OUT - 0.05)
+		var at_door := not is_nan(door_x) and absf(x - door_x) < 0.1
+		if not at_door:
+			var back := _mesh(g, ArenaMesh.arch((BAY - 1.0) * 0.5, (BAY - 1.0) * 0.5 + 0.4, 0.4, 12, 0.18), _stone_dark)
+			back.position = Vector3(x, GALLERY_FLOOR + COLUMN_H - 1.0, GALLERY_OUT - 0.05)
 		# écoinçons au-dessus des arcs, jusqu'au sol de la galerie haute
 		_box(g, Vector3(BAY, UPPER - (GALLERY_FLOOR + COLUMN_H + (BAY - 1.3) * 0.5) + 0.2, 1.2),
 			Vector3(x, (UPPER + GALLERY_FLOOR + COLUMN_H + (BAY - 1.3) * 0.5) * 0.5, GALLERY_IN + 0.7), mats.stone_pale)
-		if (i + side.length()) % 3 == 0:
+		if at_door:
+			pass   # porte de forge : rien ne pend devant la brèche
+		elif (i + side.length()) % 3 == 0:
 			_banner(g, Vector3(x, UPPER - 0.6, GALLERY_IN + 0.0), 2.2, 5.2)
 		elif (i + side.length()) % 3 == 1:
 			_swag(g, Vector3(x, GALLERY_FLOOR + COLUMN_H + 0.3, GALLERY_IN - 0.05), BAY - 0.8, 1.6)
-		if i % 2 == 0:
+		if i % 2 == 0 and not at_door:
 			_candelabra(g, Vector3(x, GALLERY_FLOOR, GALLERY_OUT - 2.2), i % 4 == 0)
 	# corniche, galerie haute avec balustrade, second niveau d'arcades
 	_box(g, Vector3(length + 4.0, 0.5, 2.4), Vector3(0, UPPER, GALLERY_IN + 0.7), mats.stone_pale)
@@ -269,6 +290,31 @@ func _local_to_root(node: Node3D, p: Vector3) -> Vector3:
 
 
 # --- Bord nord : balustrade sur le vide, ruines d'arcades, falaise ---------------------------------
+
+## Porte de forge de la Cour (`arena_layout.json > boss_door` : galerie, travée, échelle, voûte) ; {} = aucune.
+static func door_cfg() -> Dictionary:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	return GameData.get_domain("arena_layout").get("boss_door", {}) as Dictionary
+
+
+## Porte de forge au fond d'une galerie, devant une voûte de forge creusée dans le mur (posée après la fusion des
+## décors : ses battants bougent).
+func _boss_door() -> void:
+	var door := door_cfg()
+	var side := str(door.get("gallery", ""))
+	if side == "" or Engine.is_editor_hint():
+		return
+	var yaw := {"Est": PI * 0.5, "Ouest": -PI * 0.5, "Sud": 0.0}.get(side, 0.0) as float
+	var length := 54.0 if side != "Sud" else 66.0
+	var x := -length * 0.5 + (int(door.get("bay", 0)) + 0.5) * BAY
+	var sc := float(door.get("scale", 0.76))
+	var local := Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * sc), Vector3(x, GALLERY_FLOOR, GALLERY_OUT - 0.25))
+	var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO) * local
+	var d := ForgeDoor.place(self, xf, {}, float(door.get("vault_m", 5.0)) / sc)
+	d.set("exit_m", float(door.get("exit_m", -1.0)))   # la galerie est surélevée, hors du mur de collision
+	d.set("inside_m", float(door.get("inside_m", -1.0)))
+
 
 func _north() -> void:
 	var n := Node3D.new()

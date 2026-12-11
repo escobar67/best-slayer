@@ -55,6 +55,10 @@ var start_delay := 0.0
 var backdrop: CanvasItem
 ## Minutage de l'entrée (`hud.json > end_screen_anim`) ; vide = valeurs par défaut des modèles.
 var anim: Dictionary = {}
+## Mise en page : « full » (titre centré, deux colonnes, illustration derrière) ou « hero » (moment héros 3D de la
+## victoire, 2026-12-11 : titre et bilan à gauche, objets décisifs en bas à droite, le héros au centre ; les dégâts par
+## source passent derrière « Détails »). À poser avant l'ajout à l'arbre.
+var layout := "full"
 ## Mode photosensible : pas de flash d'or.
 var photosensitive := false
 ## Vrai dès que les boutons répondent.
@@ -80,6 +84,11 @@ var _me_label: Label
 var _buttons: HBoxContainer
 var _unlock: PanelContainer
 var _unlock_label: Label
+var _details_button: Button
+var _left_x := 84.0
+var _right_x := BASE.x - 84.0 - 600.0
+## Bas de la colonne de droite en mise en page « hero » (elle grandit vers le haut quand les détails s'ouvrent).
+var _right_bottom := 0.0
 
 
 func _ready() -> void:
@@ -119,6 +128,8 @@ func _ready() -> void:
 	_right.add_child(recap_panel)
 	_build_buttons()
 	_build_unlock()
+	if layout == "hero":
+		_apply_hero_layout()
 	_flash = ColorRect.new()
 	_flash.color = Color(1.0, 0.86, 0.45, 0.0)
 	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -137,6 +148,9 @@ func _ready() -> void:
 
 ## Ombres de lecture : côtés assombris (les colonnes), haut et bas, centre laissé à l'illustration.
 func _add_shade() -> void:
+	if layout == "hero":
+		_add_hero_shade()
+		return
 	for vertical: bool in [false, true]:
 		var g := Gradient.new()
 		var ink := UiThemeScript.INK
@@ -159,6 +173,71 @@ func _add_shade() -> void:
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(r)
 		r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## Mise en page « hero » : la gauche s'assombrit pour le texte, le bas pour les boutons, le héros reste à nu.
+func _add_hero_shade() -> void:
+	var ink := UiThemeScript.INK
+	for spec: Array in [[false, [0.0, 0.22, 0.42, 0.60, 0.80, 1.0], [0.9, 0.78, 0.35, 0.0, 0.25, 0.7]],
+			[true, [0.0, 0.18, 0.70, 1.0], [0.55, 0.0, 0.0, 0.85]]]:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array(spec[1])
+		var colors := PackedColorArray()
+		for a: float in spec[2]:
+			colors.append(Color(ink, a))
+		g.colors = colors
+		var tex := GradientTexture2D.new()
+		tex.gradient = g
+		tex.width = 4 if spec[0] else 256
+		tex.height = 256 if spec[0] else 4
+		tex.fill_to = Vector2(0, 1) if spec[0] else Vector2(1, 0)
+		var r := TextureRect.new()
+		r.texture = tex
+		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		r.stretch_mode = TextureRect.STRETCH_SCALE
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(r)
+		r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## Mise en page « hero » : en-tête aligné à gauche, colonne gauche sous le titre, objets décisifs en bas à droite
+## (sans les dégâts par source, ouverts par « Détails »), boutons en bas à gauche.
+func _apply_hero_layout() -> void:
+	_left_x = 96.0
+	_head.position = Vector2(_left_x, 40)
+	_head.size = Vector2(900, 280)
+	for l: Label in [kicker_label, title_label, cause_label, subtitle_label]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title_label.add_theme_font_size_override("font_size", 132)
+	_rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_glow.position = Vector2(-380, -260)
+	_glow.size = Vector2(1300, 780)
+	_left.position = Vector2(_left_x, 318)
+	_right_x = BASE.x - 96.0 - 560.0
+	_right.size = Vector2(560, 0)
+	_right.custom_minimum_size = Vector2(560, 0)
+	_right_bottom = BASE.y - 132.0
+	recap_panel.set("show_sources", false)
+	meta_panel.set("compact", true)
+	recap_panel.set("reason_width", 330)
+	_buttons.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_buttons.position = Vector2(_left_x, BASE.y - 40 - 62)
+	_buttons.size = Vector2(BASE.x - 2.0 * _left_x, 62)
+	_details_button = _button(tr("end.details"), tr("end.pad_details"), tr("end.key_details"), false)
+	_details_button.custom_minimum_size = Vector2(330, 62)
+	_details_button.pressed.connect(toggle_details)
+	hub_button.focus_neighbor_right = hub_button.get_path_to(_details_button)
+	_details_button.focus_neighbor_left = _details_button.get_path_to(hub_button)
+	_unlock.position = Vector2(BASE.x - 96.0 - 552.0, BASE.y - 40 - 62)
+
+
+## Ouvre ou ferme les dégâts par source (mise en page « hero »).
+func toggle_details() -> void:
+	if layout != "hero":
+		return
+	recap_panel.set("show_sources", not bool(recap_panel.get("show_sources")))
+	_right.reset_size()
+	_settled = false
 
 
 static func _radial(color: Color) -> GradientTexture2D:
@@ -382,7 +461,10 @@ func _build_tiles(tiles: Array) -> void:
 func _tile_panel(accent: Color) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_theme_stylebox_override("panel", Parts.tile_box(accent))
+	var sb := Parts.tile_box(accent)
+	if layout == "hero":
+		sb.draw_center = false   # moment héros : chiffres posés sur l'ombre, sans plaque (seul le filet d'accent reste)
+	p.add_theme_stylebox_override("panel", sb)
 	return p
 
 
@@ -505,10 +587,16 @@ func _animate(t: float) -> void:
 	var col_s := float(anim.get("col_s", 0.45))
 	var lk := EndModel.step(t, float(anim.get("left_at", 0.6)), col_s)
 	_left.modulate.a = lk
-	_left.position.x = 84.0 - slide * (1.0 - lk)
+	_left.position.x = _left_x - slide * (1.0 - lk)
 	var rk := EndModel.step(t, float(anim.get("right_at", 0.75)), col_s)
 	_right.modulate.a = rk
-	_right.position.x = BASE.x - 84.0 - 600.0 + slide * (1.0 - rk)
+	_right.position.x = _right_x + slide * (1.0 - rk)
+	if layout == "hero":
+		_right.reset_size()
+		_right.position.y = _right_bottom - _right.size.y
+		# La colonne de gauche ne descend jamais sur les boutons : elle remonte si son contenu grandit (police, langue).
+		_left.reset_size()
+		_left.position.y = minf(318.0, _buttons.position.y - 24.0 - _left.size.y)
 	var count_at := float(anim.get("count_at", 0.75))
 	var count_s := float(anim.get("count_s", 1.1))
 	for tile: Dictionary in _tiles:
@@ -531,6 +619,8 @@ func _refresh() -> void:
 	unlocked = true
 	replay_button.disabled = false
 	hub_button.disabled = false
+	if _details_button != null:
+		_details_button.disabled = false
 	replay_button.grab_focus()
 
 
@@ -553,6 +643,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if visible and unlocked and not answered and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_request_hub()
+	elif visible and unlocked and layout == "hero" and event.is_pressed() and not event.is_echo() and (
+			(event is InputEventKey and (event as InputEventKey).keycode == KEY_TAB)
+			or (event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index == JOY_BUTTON_Y)):
+		get_viewport().set_input_as_handled()
+		toggle_details()
 
 
 func _request_replay() -> void:

@@ -312,7 +312,8 @@
     "rim": 0.3,
     "rim_tint": 1.0,
     "accent": "#EDAA8A",
-    "accent_energy": 0.8
+    "accent_energy": 0.8,
+    "diffuse": "burley"
   },
   "sfx": {
     "_doc": "Événements sonores d'attaque du héros (audio.json) : swing, finisher, impact, thrust, plunge, ult_windup, ult_release et clés propres ; une clé absente rend le son commun.",

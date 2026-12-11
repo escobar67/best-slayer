@@ -115,7 +115,9 @@ func test_wall_holds_a_crowd_knocked_hard_against_it() -> void:
 func test_decor_boxes_are_merged_and_the_gothic_arches_kept() -> void:
 	var generated := arena.get_node("Terrain/Decor/Generated")
 	var meshes := generated.find_children("*", "MeshInstance3D", true, false)
-	var primitives := meshes.filter(func(n: Node) -> bool: return (n as MeshInstance3D).mesh is PrimitiveMesh)
+	# sauf les pièces marquées `no_merge` (fond et voûte de la porte de forge : la fusion perd les UV du dégradé)
+	var primitives := meshes.filter(func(n: Node) -> bool: return (n as MeshInstance3D).mesh is PrimitiveMesh \
+		and not n.has_meta(&"no_merge"))
 	var arches := meshes.filter(func(n: Node) -> bool: return (n as MeshInstance3D).mesh is ArrayMesh \
 		and not n.is_in_group("fonderie_merged"))
 	assert_int(primitives.size()).is_equal(0)

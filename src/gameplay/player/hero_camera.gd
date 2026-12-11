@@ -27,6 +27,9 @@ const BossFocus := preload("res://src/gameplay/camera/boss_focus.gd")
 var _h: CharacterBody3D
 ## Champ de vision de base du joueur (Options > Vidéo), sans kick de dash ni plan d'ultime.
 var base_fov := 75.0
+## Champ de vision du gros plan d'une entrée de boss mise en scène (0 = aucun) et sa vitesse d'approche (/s)
+var focus_fov := 0.0
+var focus_zoom_k := 2.5
 ## Traumatisme de secousse en cours (0 à 1), lu par `Feedback._apply_roll` (via le relais `_shake` du héros).
 var shake := 0.0
 ## Secousse (bruit lisse, F2) et coup de caméra directionnel des coups du héros, lus dans feedback.json (2026-12-03).
@@ -209,6 +212,9 @@ func update(delta: float) -> void:
 	update_boss_focus(delta)
 	var target_fov := dash_fov_target(bool(_h.is_dashing))
 	var fov_rate: float = _h.fov_lerp_k
+	if focus_fov > 0.0:
+		target_fov = minf(target_fov, focus_fov)   # gros plan d'une entrée de boss (porte de forge)
+		fov_rate = focus_zoom_k
 	if cast_cam.active():
 		var o := cast_cam.tick(delta) * motion_scale()
 		target_fov += o.x
@@ -279,9 +285,16 @@ func update_boss_focus(delta: float) -> void:
 	if boss_focus == null:
 		boss_focus = BossFocus.new(GameData.get_domain("feedback").get("boss_focus", {}))
 	var target: Node3D = boss_focus.call("tick", _h.get_tree().get_nodes_in_group("boss"), delta)
+	focus_fov = 0.0
 	if target == null:
 		return
 	var c: Dictionary = boss_focus.get("cfg")
+	var size := BossFocus.staged_size(target)
+	if size > 0.0:
+		var cam: Camera3D = _h.camera
+		focus_fov = BossFocus.zoom_fov(size, cam.global_position.distance_to(BossFocus.aim_point(target, c)),
+				float(c.get("frame_share", 0.42)), float(c.get("min_fov_deg", 34.0)), base_fov)
+		focus_zoom_k = float(c.get("zoom_k", 2.5))
 	var pivot: Node3D = _h.pivot
 	var ang: Vector2 = BossFocus.look_angles(pivot.global_position, BossFocus.aim_point(target, c))
 	if is_nan(ang.x):
@@ -318,6 +331,18 @@ func add_kick(kind: String, world_dir: Vector3) -> void:
 		build_shake_models()
 	var amount := float(kick_cfg().get(kind + "_m", 0.0))
 	kick.kick(Time.get_ticks_msec() / 1000.0, amount, CameraKickModel.screen_dir(world_dir, camera.global_basis))
+
+
+## Coup de caméra directionnel d'amplitude libre (`amount_m` m), pour un choc du monde (coups du Contremaître dans la
+## porte de forge, boss_door_arrival.gd) : même modèle et même réglage d'options que `add_kick`.
+##   add_kick_m(0.16, hero.global_position - porte)
+func add_kick_m(amount_m: float, world_dir: Vector3) -> void:
+	var camera: Camera3D = _h.camera
+	if not bool(_h.is_local) or camera == null or amount_m <= 0.0:
+		return
+	if kick == null:
+		build_shake_models()
+	kick.kick(Time.get_ticks_msec() / 1000.0, amount_m, CameraKickModel.screen_dir(world_dir, camera.global_basis))
 
 
 ## Réglages du kick : `feedback.json > shake > kick` ({} si absent : pas de kick).
