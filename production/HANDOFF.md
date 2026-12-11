@@ -3518,6 +3518,15 @@
 - 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
+- 2026-12-11 (Claude, tâche planifiée de nuit, branche `claude/nuit-1211`) : **les 6 super rares de famille changent
+  le combat** (audit AAA constat 8, lot 3 ; GDD Objets R16 lot 3). Élan du bourreau (`dash_strike`, frappe en zone à
+  la première touche après un dash), Lames en éventail (`skill_fan`, 3 lames avec la compétence), Sève de combat
+  (`hit_mend`, soin tous les 15 coups), Égide (`skill_ward`, bouclier après la compétence, absorbé dans
+  `hero_hurt.on_damage`), Contre-courant (`hurt_recharge`, un coup reçu raccourcit la recharge de compétence), Sursaut
+  (`skill_dash_reset`, la compétence recharge le dash). Stat réduite de moitié, `effect_points` 1,5, effets exclus des
+  Uniques (`unique_generator.excluded_effects`). Emblèmes `emblem_item_<id>_super_rare` (`gen_card_art.py --items`),
+  traductions fr/en. Captures `production/qa/evidence/objets-super-rares-2026-12-11/` (`capture_objets_comportement.gd --
+  super_rares`). data_version 212. Reste : synergies nommées ; ressenti manette en main.
 - 2026-12-11 (Claude, fil « Animations de mort des 4 boss ») : **fins de mort des 3 autres boss** (choix de Juan David,
   jamais d'enfoncement). Recycleur : rouages d'épaule qui tournent avec étincelles (`rouages_vivants.gd`), à la mort
   rouages et bras arrachés (`boss_shatter.gd` mode `keep_body`), fumée bras et four, chute en arrière (clé `death`

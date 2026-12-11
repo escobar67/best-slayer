@@ -287,63 +287,69 @@
 		},
 		{
 			"id": "puissance_super_rare",
-			"name": "Puissance brute",
+			"name": "Élan du bourreau",
 			"rarity": "super_rare",
-			"description": "+30 % de dégâts.",
+			"description": "Après un dash, ta prochaine attaque qui touche frappe en zone. +20 % de dégâts.",
 			"stats": {
-				"damage_mult": 0.3
+				"damage_mult": 0.2
 			},
+			"special": "dash_strike",
 			"family": "puissance"
 		},
 		{
 			"id": "vitalite_super_rare",
-			"name": "Réserve vitale",
+			"name": "Sève de combat",
 			"rarity": "super_rare",
-			"description": "+60 PV max.",
+			"description": "Tous les 15 coups portés, tu récupères 3 % de tes PV. +30 PV max.",
 			"stats": {
-				"max_health_add": 60
+				"max_health_add": 30
 			},
+			"special": "hit_mend",
 			"family": "vitalite"
 		},
 		{
 			"id": "cadence_super_rare",
-			"name": "Cadence de combat",
+			"name": "Lames en éventail",
 			"rarity": "super_rare",
-			"description": "+40 % de vitesse d’attaque.",
+			"description": "Ta compétence lance aussi 3 lames en éventail devant toi. +22 % de vitesse d’attaque.",
 			"stats": {
-				"attack_speed_mult": 0.4
+				"attack_speed_mult": 0.22
 			},
+			"special": "skill_fan",
 			"family": "cadence"
 		},
 		{
 			"id": "canalisation_super_rare",
-			"name": "Canalisation",
+			"name": "Contre-courant",
 			"rarity": "super_rare",
-			"description": "+75 % de dégâts de compétence.",
+			"description": "Chaque coup reçu raccourcit d’1 s la recharge de ta compétence (une fois toutes les 3 s). +40 % de dégâts de compétence.",
 			"stats": {
-				"skill_damage_mult": 0.75
+				"skill_damage_mult": 0.4
 			},
+			"special": "hurt_recharge",
 			"family": "canalisation"
 		},
 		{
 			"id": "armure_super_rare",
-			"name": "Plaques de blindage",
+			"name": "Égide",
 			"rarity": "super_rare",
-			"description": "+40 d’armure.",
+			"description": "Ta compétence te donne un bouclier de 20 points pendant 4 s. +22 d’armure.",
 			"stats": {
-				"armor": 40
+				"armor": 22
 			},
+			"special": "skill_ward",
 			"family": "armure"
 		},
 		{
 			"id": "recharge_super_rare",
-			"name": "Recharge tactique",
+			"name": "Sursaut",
 			"rarity": "super_rare",
-			"description": "-32 % de temps de recharge de la compétence. −4 % de recharge du dash.",
+			"description": "Ta compétence recharge aussitôt ton dash. −18 % de recharge de la compétence, −2 % de recharge du dash.",
 			"stats": {
-				"skill_cooldown_mult": -0.32,
-				"dash_cooldown_mult": -0.04
+				"skill_cooldown_mult": -0.18,
+				"dash_cooldown_mult": -0.02
 			},
+			"special": "skill_dash_reset",
 			"family": "recharge"
 		},
 		{
@@ -1262,6 +1268,45 @@
 			"stun": 0.3,
 			"color": "#c4e2ff"
 		},
+		"dash_strike": {
+			"_doc": "Élan du bourreau (constat 8, lot 3) : après un dash, la prochaine attaque qui touche frappe en zone autour du premier touché (rayon m, dégâts × exemplaires, recul).",
+			"radius": 2.2,
+			"damage": 18,
+			"knockback": 6,
+			"color": "#ff4d3d"
+		},
+		"skill_fan": {
+			"_doc": "Lames en éventail : chaque compétence lance count lames droites (length m, demi-largeur half_width m) écartées de spread_deg degrés ; dégâts × exemplaires.",
+			"count": 3,
+			"spread_deg": 30,
+			"length": 6.0,
+			"half_width": 0.5,
+			"damage": 12,
+			"knockback": 3,
+			"color": "#ff3b30"
+		},
+		"hit_mend": {
+			"_doc": "Sève de combat : tous les hits_needed ennemis touchés, soin heal_ratio × PV max × exemplaires.",
+			"hits_needed": 15,
+			"heal_ratio": 0.03,
+			"color": "#f2ead2"
+		},
+		"skill_ward": {
+			"_doc": "Égide : chaque compétence donne un bouclier de shield points × exemplaires pendant duration s, absorbé avant les PV.",
+			"shield": 20,
+			"duration": 4.0,
+			"color": "#d1dbeb"
+		},
+		"hurt_recharge": {
+			"_doc": "Contre-courant : un coup reçu (pas doux) retire cut s × exemplaires à la recharge de la compétence, au plus une fois toutes les cooldown s.",
+			"cut": 1.0,
+			"cooldown": 3.0,
+			"color": "#40f2d9"
+		},
+		"skill_dash_reset": {
+			"_doc": "Sursaut : chaque compétence recharge aussitôt le dash.",
+			"color": "#9ed6ff"
+		},
 		"bulwark_pulse": {
 			"damage": 18,
 			"armor_ratio": 0.25,
@@ -1323,7 +1368,13 @@
 		"kill_pulse": "Toutes les 5 éliminations, une onde te soigne et repousse.",
 		"guard_shock": "Tous les 3 coups reçus, une onde repousse.",
 		"skill_nova": "Ta compétence libère une onde autour de toi.",
-		"dash_landing": "Ton dash finit par une onde qui étourdit."
+		"dash_landing": "Ton dash finit par une onde qui étourdit.",
+		"dash_strike": "Après un dash, ta prochaine attaque frappe en zone.",
+		"skill_fan": "Ta compétence lance 3 lames en éventail.",
+		"hit_mend": "Tous les 15 coups portés, un peu de soin.",
+		"skill_ward": "Ta compétence te donne un bouclier.",
+		"hurt_recharge": "Les coups reçus rechargent ta compétence.",
+		"skill_dash_reset": "Ta compétence recharge ton dash."
 	},
 	"unique_generator": {
 		"skill_effects": {"fantassin": "unique_recall_blades", "breche": "unique_guard_burst", "severe": "unique_seal_burst", "demain_9": "unique_anchor_burst"},
@@ -1431,6 +1482,15 @@
 			8
 		],
 		"effect_max_points": 3,
+		"excluded_effects": [
+			"dash_strike",
+			"skill_fan",
+			"hit_mend",
+			"skill_ward",
+			"hurt_recharge",
+			"skill_dash_reset"
+		],
+		"_excluded_effects": "Effets d'objets de famille (super rares, constat 8 lot 3) : sous effect_max_points mais jamais tirés pour un Unique.",
 		"primary_share": 0.6,
 		"primary_pool": [
 			"damage_factor",
@@ -1536,7 +1596,13 @@
 			"kill_pulse": 3.5,
 			"guard_shock": 3.5,
 			"skill_nova": 3.5,
-			"dash_landing": 3.5
+			"dash_landing": 3.5,
+			"dash_strike": 1.5,
+			"skill_fan": 1.5,
+			"hit_mend": 1.5,
+			"skill_ward": 1.5,
+			"hurt_recharge": 1.5,
+			"skill_dash_reset": 1.5
 		},
 		"exempt": [
 			"lame_aiguisee",

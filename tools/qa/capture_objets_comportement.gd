@@ -5,9 +5,11 @@ extends SceneTree
 ##   --audio-driver Dummy -s res://tools/qa/capture_objets_comportement.gd
 ## Fichiers : production/qa/evidence/objets-comportement-2026-12-09/<sujet>.jpg (planche-effets.jpg assemblée à part)
 ## Lot 2 (épiques de famille) : ajouter `-- epiques` ; fichiers dans production/qa/evidence/objets-epiques-2026-12-10/.
+## Lot 3 (super rares de famille) : ajouter `-- super_rares` ; fichiers dans production/qa/evidence/objets-super-rares-2026-12-11/.
 
 const OUT_LEGENDAIRES := "res://production/qa/evidence/objets-comportement-2026-12-09/"
 const OUT_EPIQUES := "res://production/qa/evidence/objets-epiques-2026-12-10/"
+const OUT_SUPER_RARES := "res://production/qa/evidence/objets-super-rares-2026-12-11/"
 var OUT := OUT_LEGENDAIRES
 const ARENA := "res://src/levels/arena/arena.tscn"
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
@@ -96,6 +98,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("epiques"):
 		await _run_epics()
 		return
+	if OS.get_cmdline_user_args().has("super_rares"):
+		await _run_super_rares()
+		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	await _cards()
 	await _effect("lame-du-carnage", "puissance_legendaire", func(foes: Array) -> void:
@@ -160,6 +165,34 @@ func _run_epics() -> void:
 		_player.set("health", float(_player.get("max_health")) * 0.5)
 		for i in int(ItemDB.special_param("kill_pulse", "kills_needed", 5.0)):
 			_player.get("_item_fx").call("on_kill", null))
+	quit()
+
+
+## Lot 3 : cartes des super rares, puis chaque effet déclenché sur son événement.
+func _run_super_rares() -> void:
+	OUT = OUT_SUPER_RARES
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	await _cards(["puissance_super_rare", "cadence_super_rare", "recharge_super_rare"], "cartes-1")
+	await _cards(["vitalite_super_rare", "armure_super_rare", "canalisation_super_rare"], "cartes-2")
+	await _effect("elan-du-bourreau", "puissance_super_rare", func(foes: Array) -> void:
+		var fx: RefCounted = _player.get("_item_fx")
+		fx.call("on_dash_end", _player.global_position, _player.global_position)
+		fx.call("on_hits", 1, (foes[2] as Node3D).global_position))
+	await _effect("lames-en-eventail", "cadence_super_rare", func(_foes: Array) -> void:
+		_player.emit_signal("skill_used"))
+	await _effect("sursaut", "recharge_super_rare", func(_foes: Array) -> void:
+		_player.set("_dash_cooldown_left", 2.0)
+		_player.emit_signal("skill_used"))
+	await _effect("egide", "armure_super_rare", func(_foes: Array) -> void:
+		_player.emit_signal("skill_used"))
+	await _effect("contre-courant", "canalisation_super_rare", func(foes: Array) -> void:
+		var packet := DamagePacket.make(5.0, _player.global_position, 0.0)
+		packet.source = foes[0]
+		packet.team = "enemy"
+		_player.get("_item_fx").call("on_damage_taken", 5.0, packet, _player.get("health")))
+	await _effect("seve-de-combat", "vitalite_super_rare", func(_foes: Array) -> void:
+		_player.set("health", float(_player.get("max_health")) * 0.5)
+		_player.get("_item_fx").call("on_hits", int(ItemDB.special_param("hit_mend", "hits_needed", 15.0)), _player.global_position))
 	quit()
 
 

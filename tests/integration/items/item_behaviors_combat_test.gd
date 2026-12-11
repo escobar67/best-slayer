@@ -225,3 +225,93 @@ func test_crashing_arrival_strikes_and_stuns_at_the_dash_end() -> void:
 	assert_float(float(landing.get("health"))).is_less(1000.0)
 	assert_bool(landing.get("ai_phase") == landing.Phase.STUNNED).is_true()
 	assert_float(float(start.get("health"))).is_equal(1000.0)
+
+
+# --- Lot 3 : super rares de famille ---------------------------------------------------------------------------------
+
+func _blow(source: Node3D, amount := 5.0) -> RefCounted:
+	var packet := DamagePacket.make(amount, source.global_position, 0.0)
+	packet.source = source
+	packet.team = "enemy"
+	return packet
+
+
+func test_executioner_momentum_strikes_an_area_on_the_first_hit_after_a_dash_only() -> void:
+	# Arrange
+	var hero := await _hero()
+	var target := _enemy(hero, Vector3(6.0, 0.0, 0.0))
+	var near := _enemy(hero, Vector3(7.2, 0.0, 0.0))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	hero.add_item(_card("puissance_super_rare"))
+	# Act / Assert : sans dash, rien ; après le dash, la première touche frappe en zone, la suivante non
+	hero._item_fx.on_hits(1, target.global_position)
+	assert_float(float(near.get("health"))).is_equal(1000.0)
+	hero._item_fx.on_dash_end(hero.global_position, hero.global_position)
+	hero._item_fx.on_hits(1, target.global_position)
+	var after_strike := float(near.get("health"))
+	assert_float(after_strike).is_less(1000.0)
+	hero._item_fx.on_hits(1, target.global_position)
+	assert_float(float(near.get("health"))).is_equal(after_strike)
+
+
+func test_fan_of_blades_cuts_ahead_with_the_skill_not_behind() -> void:
+	var hero := await _hero()
+	hero.set("_attack_dir", Vector3.FORWARD)
+	var ahead := _enemy(hero, Vector3.FORWARD * 4.0)
+	var behind := _enemy(hero, Vector3.BACK * 4.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	hero.add_item(_card("cadence_super_rare"))
+	hero.skill_used.emit()
+	assert_float(float(ahead.get("health"))).is_less(1000.0)
+	assert_float(float(behind.get("health"))).is_equal(1000.0)
+
+
+func test_battle_sap_heals_after_enough_hits() -> void:
+	var hero := await _hero()
+	hero.add_item(_card("vitalite_super_rare"))
+	var max_hp: float = hero.max_health
+	hero.health = max_hp * 0.5
+	var needed := int(ItemDB.special_param("hit_mend", "hits_needed", 15.0))
+	hero._item_fx.on_hits(needed - 1, hero.global_position)
+	assert_float(hero.health).is_equal_approx(max_hp * 0.5, 0.01)
+	hero._item_fx.on_hits(1, hero.global_position)
+	assert_float(hero.health).is_equal_approx(max_hp * (0.5 + ItemDB.special_param("hit_mend", "heal_ratio", 0.03)), 0.01)
+
+
+func test_aegis_shield_from_the_skill_absorbs_a_blow_before_health() -> void:
+	var hero := await _hero()
+	var foe := _enemy(hero, Vector3(2.0, 0.0, 0.0))
+	await get_tree().physics_frame
+	hero.add_item(_card("armure_super_rare"))
+	var shield := ItemDB.special_param("skill_ward", "shield", 20.0)
+	# Sans compétence : pas de bouclier
+	assert_float(hero._item_fx.absorb(10.0)).is_equal(10.0)
+	hero.skill_used.emit()
+	var before: float = hero.health
+	hero.on_damage(int(shield - 5.0), _blow(foe, shield - 5.0))
+	assert_float(hero.health).is_equal(before)
+	# Le reste du bouclier (5) ne couvre qu'une part du coup suivant
+	assert_float(hero._item_fx.absorb(12.0)).is_equal(7.0)
+
+
+func test_countercurrent_cuts_the_skill_cooldown_once_per_window() -> void:
+	var hero := await _hero()
+	var foe := _enemy(hero, Vector3(2.0, 0.0, 0.0))
+	await get_tree().physics_frame
+	hero.add_item(_card("canalisation_super_rare"))
+	hero.set("_skill_cooldown_left", 5.0)
+	var cut := ItemDB.special_param("hurt_recharge", "cut", 1.0)
+	hero._item_fx.on_damage_taken(5.0, _blow(foe), hero.health)
+	assert_float(float(hero.get("_skill_cooldown_left"))).is_equal_approx(5.0 - cut, 0.001)
+	hero._item_fx.on_damage_taken(5.0, _blow(foe), hero.health)   # même fenêtre : rien
+	assert_float(float(hero.get("_skill_cooldown_left"))).is_equal_approx(5.0 - cut, 0.001)
+
+
+func test_rebound_recharges_the_dash_with_the_skill() -> void:
+	var hero := await _hero()
+	hero.add_item(_card("recharge_super_rare"))
+	hero.set("_dash_cooldown_left", 2.0)
+	hero.skill_used.emit()
+	assert_float(float(hero.get("_dash_cooldown_left"))).is_equal(0.0)

@@ -179,7 +179,8 @@ func riposte_heal(dealt: float) -> void:
 
 ## Appelé par Combat.apply avec les dégâts finaux (entiers) : PV, recul, réactions.
 func on_damage(final: int, packet: RefCounted) -> void:
-	var dmg := float(final)
+	# Égide (super rare d'armure, `item_behaviors.gd`) : le bouclier absorbe d'abord ce qu'il peut
+	var dmg: float = _h._item_fx.absorb(float(final))
 	var from: Vector3 = packet.origin
 	var knockback: float = packet.knockback
 	var soft: bool = packet.soft
