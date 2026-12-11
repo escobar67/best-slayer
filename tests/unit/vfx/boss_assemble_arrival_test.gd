@@ -107,3 +107,18 @@ func test_assembly_sounds_are_declared_and_exist() -> void:
 		assert_bool(events.has(e)).override_failure_message(e).is_true()
 		for f: String in (events[e] as Dictionary)["files"]:
 			assert_bool(FileAccess.file_exists("res://assets/audio/sfx/" + f)).override_failure_message(f).is_true()
+
+
+## Le centre de l'arène reste dégagé : aucune épave n'empiète sur `center_clear_m` (consignes des arènes).
+func test_big_scraps_leave_the_arena_center_clear() -> void:
+	# Arrange
+	var c: Dictionary = _boss()["scraps"]
+	var clear := float(c["center_clear_m"])
+	for seed_value in [1, 77, 1234, 98765]:
+		# Act
+		var spots := RecyclerScraps.plan_big(seed_value, c, _always_free, Vector2.ZERO, [], [], 0.0, clear)
+		# Assert
+		assert_int(spots.size()).is_equal(3)
+		for s: Dictionary in spots:
+			var foot := Vector2((s["size"] as Vector3).x, (s["size"] as Vector3).z).length() * 0.5
+			assert_float((s["pos"] as Vector2).length() - foot).is_greater_equal(clear)

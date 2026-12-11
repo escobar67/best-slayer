@@ -43,8 +43,9 @@ static func wanted(final_boss_id: String, practice: bool) -> bool:
 
 ## Places des gros morceaux : [{model, size: Vector3, pos: Vector2, yaw}] dans le repère de l'arène. `is_free(pos,
 ## size, yaw)` dit si l'emprise (élargie du passage) est libre et à plat. Même graine et même décor ⇒ mêmes places.
+## `clear_m` : aucune emprise à moins de `clear_m` du centre de l'arène (le centre reste dégagé).
 static func plan_big(seed_value: int, c: Dictionary, is_free: Callable, center := Vector2.ZERO,
-		radius: Array = [], avoid: Array = [], avoid_m := 0.0) -> Array:
+		radius: Array = [], avoid: Array = [], avoid_m := 0.0, clear_m := 0.0) -> Array:
 	var rng := GameRng.new(seed_value)
 	var out: Array = []
 	var passage := float(c.get("passage_m", 3.0))
@@ -57,7 +58,7 @@ static func plan_big(seed_value: int, c: Dictionary, is_free: Callable, center :
 			var a := rng.range_f(0.0, TAU)
 			var pos := center + Vector2(cos(a), sin(a)) * rng.range_f(float(band[0]), float(band[1]))
 			var yaw := rng.range_f(0.0, PI)
-			var ok := true
+			var ok := pos.length() - foot >= clear_m
 			for o: Dictionary in out:
 				var of := Vector2((o["size"] as Vector3).x, (o["size"] as Vector3).z).length() * 0.5
 				if pos.distance_to(o["pos"]) < foot + of + passage:
@@ -118,9 +119,8 @@ func build(master_seed: int, scraps_cfg: Dictionary, edge_m: float) -> void:
 	_seed = scraps_seed(master_seed)
 	name = "RecyclerScraps"
 	add_to_group(GROUP)
-	for p: Dictionary in plan_big(_seed, cfg, _is_free):
-		var body := _make_big(p)
-		body.global_position = global_transform * Vector3(p["pos"].x, _floor_y(p["pos"]), p["pos"].y)
+	for p: Dictionary in plan_big(_seed, cfg, _is_free, Vector2.ZERO, [], [], 0.0, float(cfg.get("center_clear_m", 0.0))):
+		_make_big(p, Vector3(p["pos"].x, _floor_y(p["pos"]), p["pos"].y))
 	for p: Dictionary in plan_decor(_seed, cfg, _top_at, edge_m):
 		var n := _make_visual(str(p["model"]))
 		n.name = "Decor%d" % decor.size()
@@ -265,7 +265,9 @@ func _landed(node: Node3D) -> void:
 		fb.call("shake", float(cfg.get("land_shake", 0.3)) * (1.0 if near else 0.4))
 
 
-func _make_big(p: Dictionary) -> StaticBody3D:
+## `at` : place dans le repère de ce nœud. Le corps est posé AVANT d'entrer dans l'arbre : ajouté à l'origine puis
+## déplacé, il repousserait le héros qui s'y tient (Jolt le désincruste au pas suivant).
+func _make_big(p: Dictionary, at: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = "Scrap%d" % big.size()
 	body.collision_layer = 1
@@ -279,8 +281,8 @@ func _make_big(p: Dictionary) -> StaticBody3D:
 	shape.position = Vector3(0.0, size.y * 0.5, 0.0)
 	body.add_child(shape)
 	body.add_child(_make_visual(str(p["model"])))
+	body.transform = Transform3D(Basis(Vector3.UP, float(p["yaw"])), at)
 	add_child(body)
-	body.rotation.y = float(p["yaw"])
 	big.append(body)
 	return body
 
