@@ -26,10 +26,25 @@
   gradués » → nappes d'énergie, rideau sans liseré au pied, jauge des disques et secteurs = montée par plaques (plus
   de front annulaire ; seuls les couloirs gardent la vague) ; zone de foudre (`fx_zone_ground.gdshader`) sans fissures
   en étoile ni anneau de runes. Réglages `feedback.json > telegraph > decal` (edge_wobble_m, edge_breakup,
-  ghost_alpha 0, edge_alpha 0,35) ; data_version 201. Cicatrices de Faille sous les débris de l'Astrarique (`boss_shatter.gd`,
+  ghost_alpha 0, edge_alpha 0,35) ; data_version 202. Cicatrices de Faille sous les débris de l'Astrarique (`boss_shatter.gd`,
   `fx_rift_scar.gdshader` supprimé) → vraie lumière violette faible sous le corps (`residue_*` dans bosses.json).
   Test garde-fou `tests/unit/vfx/no_ground_rings_test.gd` (vu
   échouer sur main). Gardés : anneaux de pierre en volume du décor de la Cour, cerclages des cuves, grille du Radôme.
+- 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **écran de victoire refait au niveau
+  AAA** (maquette `maquette-victoire-v1` validée telle quelle par Juan David). Temps fort de 0,9 s (`hud.json >
+  victory_beat_s`, sans ralenti : ADR-0005) avec le son `victory` (cor + révélation, `tools/audio/build_victory_sfx.py`),
+  HUD de combat effacé, puis entrée animée sur horloge réelle (`hud.json > end_screen_anim`, passable d'un appui, flash
+  coupé en mode photosensible) : titre or qui s'abat, bilan en tuiles qui comptent, Maîtrise +PM avec objectifs et
+  barre de rang, objets décisifs en cartes avec emblèmes, dégâts compacts, boutons A/Entrée et B/Échap. Modèle pur
+  `src/ui/end_screen_model.gd` (test `tests/unit/ui/end_screen_model_test.gd`), pièces `end_screen_parts.gd`.
+  Captures `production/qa/evidence/ecran-victoire-2026-12-10/` (`tools/qa/capture_ecran_victoire.gd`).
+- 2026-12-10 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **le combat s'arrête net à la fin de
+  la partie**. À la victoire, les ennemis restants frappaient encore le héros derrière l'écran de fin (on les
+  entendait). `MatchServer.end_match > _freeze_combat` : `Combat.halt_for(server)` fait refuser tout coup tant que la
+  partie finie est dans l'arbre (référence faible : une partie libérée ne fige plus rien), et les ennemis vivants,
+  projectiles, zones et héros de la partie passent en `PROCESS_MODE_DISABLED` (un boss déjà mort finit sa mort). Test
+  `tests/integration/match/victory_freeze_test.gd` (4 cas, dont un témoin sans fin de partie). Suite : refonte de
+  l'écran de victoire (maquette soumise à Juan David).
 - 2026-12-10 (Claude, animations du Contremaître + vraies morts des boss) : **Contremaître** : moulinet refait (bras
   gauche levé, jambes ancrées, la chaîne du modèle balaie bas autour de lui ; l'ancien tournait les hanches en roue),
   marche lourde, **Fonte** = bras levés au-dessus de la tête puis frappe au sol, et la lave jaillit en coulées orange
@@ -60,6 +75,15 @@
   0,03 à intensité 0,8 qui couvrait toute la pierre vue de biais) ; passée en fin liseré (largeur 0,012, intensité 0,3,
   `swell` 0,3), les coups la font toujours monter. Le contre-jour d'accent n'y était pour rien (testé à 0). Captures
   Vulkan caméra de jeu : `production/qa/evidence/lumiere-severe-breche-2026-12-10/`. Reste : avis de Juan David au PC.
+- 2026-12-10 (Claude, fil « Caméra et apparition des boss ») : **la caméra se verrouille sur le boss pendant son
+  apparition**, puis rend la main dès qu'il est apparu. Une seule règle pour les 4 boss et tous les modes (partie,
+  Entraînement, Double Boss, réplique réseau ; le tutoriel n'a pas de boss aujourd'hui, il l'aura d'office) : elle lit le
+  groupe « boss » et l'état INTRO (`src/gameplay/camera/boss_focus.gd`), au plus `intro_time` + 0,5 s. Pendant le
+  verrou, `HeroCamera.turn` ignore souris et stick, la caméra tourne en douceur vers le boss (`HeroCamera.update_boss_focus`,
+  héros local seulement). Réglages `feedback.json > boss_focus`. Tests `tests/unit/camera/boss_focus_test.gd`,
+  `tests/integration/feedback/camera_boss_focus_test.gd`. Captures `production/qa/evidence/camera-boss-apparition-2026-12-10/`
+  (`tools/qa/capture_boss_focus.gd -- <boss_id>`). data_version 201. Suite : Juan David choisit les nouvelles apparitions
+  (3 propositions par boss dans le fil).
 - 2026-12-10 (Claude, fil « Demain-9 blanc et sur la pointe des pieds ») : **Demain-9 n'est plus blanche** : le liseré
   du matériau (`look > rim` 1,0, `rim_tint` 0) ajoute dans Godot 4.7 toute la lumière de chaque lampe en blanc, sans
   tenir compte de son angle, sur tout un modèle rugueux (cheveux et combinaison noirs rendus blancs). Les 4 héros
@@ -3358,6 +3382,8 @@
 - 2026-12-10 (Claude, audit AAA constat 6, Radôme) : **éclairage en couches et îlots de props, jour céleste gardé** — soleil plus bas et plus chaud (`look_aaa > sun_*`), contre-jour froid sans ombre (`rim_*`), 8 projecteurs en bord de piste derrière le muret (`decor_detail > floodlights`, `accent_*`), ambiante 0,32 → 0,18, brouillard de hauteur toutes qualités, courbe en S dans un profil `radome` (= day + `s_stops`, télégraphes du jour via `telegraph_profile`), 4 îlots bas à 11-15 m (fûts, caisses, parabole, poutrelles ; `arena_radome.json > islands`, constructeur partagé `fonderie_islands.gd`) ; data_version 181 ; tests verts (`tests/integration/levels/radome_islands_test.gd`), planche `production/qa/evidence/eclairage-radome-2026-12-10/` ; branche `claude/project-thread-uqky62-eclairage-radome` poussée, PR à ouvrir (`fonderie_islands.gd` et `arena_grade.gd > curve` sont aussi dans la PR Fonderie : garder la version du Radôme, qui ajoute les fûts et la parabole) ; suite : valider en jeu, projecteurs peu visibles de jour.
 
 - 2026-12-10 (Claude, fil « Refaire le décor de La Fonderie ») : **trait de lumière corrigé et décor moins primitif** — cause du trait : soleil du rendu peint à 16°, l'ombre des murs crénelés (13,5 m) couvrait presque toute la cour avec un bord net en diagonale ; soleil remonté à 50°, pénombre `moon_soft_deg` 6 (qualité haute) et nouveau `moon_shadow_blur` 3 (autres qualités, `arena_look.gd`) dans `arena_fonderie.json > lighting_peint` ; test `tests/unit/levels/fonderie_sun_shadow_test.gd` (vu en échec sur les anciennes valeurs). Décor : braseros = vasque tournée + braises en éclats + flammes en volume (`fx_fire_volume`) + étincelles (fini les boules) ; îlots refaits dans `fonderie_islands.gd` (vrais lingots chanfreinés, creuset tourné renversé + coulée en scorie, poutrelles en I à raidisseurs, caisses à cornières et croix ; débris en éclats au lieu de plaques ; Radôme concerné aussi pour caisses et poutrelles), métal des îlots moins métallique (0,25) ; socles avec plaque d'acier et ceinture rivetée ; presses d'alcôve à colonnes tournées et vérin ; haut-fourneau octogonal cerclé avec cheminée ; data_version 200. Capture fixe `tools/qa/capture_fonderie_decor.gd`, planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-avant-apres.jpg`. Suite : vrais modèles (Blender ou Tripo HD) pour îlots et alcôves selon le choix de Juan David ; valider en jeu.
+
+- 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
 - 2026-12-10 (Claude, fil « Animations de mort des 4 boss ») : **l'Astrarique éclate en morceaux** (demande de Juan David :

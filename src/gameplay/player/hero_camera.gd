@@ -21,6 +21,7 @@ const CastCamera := preload("res://src/gameplay/player/cast_camera.gd")
 const ShakeModel := preload("res://src/core/feedback/shake_model.gd")
 const CameraKickModel := preload("res://src/core/feedback/camera_kick_model.gd")
 const ScreenPunch := preload("res://src/vfx/screen_punch.gd")
+const BossFocus := preload("res://src/gameplay/camera/boss_focus.gd")
 
 ## Le héros (`player.gd`) : ses nœuds de caméra, ses réglages et son état (dash, visée) sont lus à chaque appel.
 var _h: CharacterBody3D
@@ -46,6 +47,9 @@ var shoulder_scale := 1.0
 var shoulder_offset := 0.0
 var shoulder_margin := 0.3
 var shoulder_k := 6.0
+## Verrou de la caméra sur un boss pendant son apparition (`boss_focus.gd`, `feedback.json > boss_focus`), créé au
+## premier pas du héros local.
+var boss_focus: RefCounted = null
 
 
 func _init(host: CharacterBody3D = null) -> void:
@@ -158,6 +162,8 @@ func nudge(yaw: float, pitch: float) -> void:
 ## Geste du joueur (souris, stick droit) : lacet du pivot et tangage borné à [`pitch_min_deg`, `pitch_max_deg`], axe
 ## vertical inversé si l'option le demande.
 func turn(yaw_delta: float, pitch_delta: float) -> void:
+	if focus_locked():
+		return   # apparition d'un boss : la caméra le regarde, le joueur reprend la main dès qu'il est apparu
 	if bool(_h._setting_gameplay("invert_y", false)):
 		pitch_delta = -pitch_delta
 	_h.pivot.rotation.y += yaw_delta
@@ -200,6 +206,7 @@ func update(delta: float) -> void:
 	var camera: Camera3D = _h.camera
 	var spring_arm: SpringArm3D = _h.spring_arm
 	update_shoulder(delta)
+	update_boss_focus(delta)
 	var target_fov := dash_fov_target(bool(_h.is_dashing))
 	var fov_rate: float = _h.fov_lerp_k
 	if cast_cam.active():
@@ -255,6 +262,39 @@ func update_shoulder(delta: float) -> void:
 	var x := target if target < spring_arm.position.x else \
 		lerpf(spring_arm.position.x, target, 1.0 - exp(-shoulder_k * delta))
 	spring_arm.position.x = x
+
+
+# --- Apparition d'un boss ------------------------------------------------------------
+
+## Vrai pendant l'apparition d'un boss : la caméra est tenue sur lui et les gestes du joueur sont ignorés.
+func focus_locked() -> bool:
+	return boss_focus != null and boss_focus.call("locked")
+
+
+## Héros local seulement : suit les boss qui apparaissent (groupe « boss », tous modes) et tourne la caméra vers celui
+## qui joue son entrée (lacet du pivot, tangage du bras, bornés à [pitch_min_deg, pitch_max_deg]).
+func update_boss_focus(delta: float) -> void:
+	if not bool(_h.is_local) or bool(_h.puppet) or not _h.is_inside_tree():
+		return
+	if boss_focus == null:
+		boss_focus = BossFocus.new(GameData.get_domain("feedback").get("boss_focus", {}))
+	var target: Node3D = boss_focus.call("tick", _h.get_tree().get_nodes_in_group("boss"), delta)
+	if target == null:
+		return
+	var c: Dictionary = boss_focus.get("cfg")
+	var pivot: Node3D = _h.pivot
+	var ang: Vector2 = BossFocus.look_angles(pivot.global_position, BossFocus.aim_point(target, c))
+	if is_nan(ang.x):
+		return
+	var k := float(c.get("turn_k", 6.0))
+	# Le pivot ne tourne qu'en lacet sous le héros : lacet voulu = lacet monde − lacet du héros
+	var yaw := ang.x - _h.global_rotation.y
+	pivot.rotation.y = BossFocus.approach(pivot.rotation.y, yaw, k, delta)
+	var spring_arm: SpringArm3D = _h.spring_arm
+	var want := clampf(ang.y + deg_to_rad(float(c.get("pitch_bias_deg", -6.0))), deg_to_rad(_h.pitch_min_deg),
+		deg_to_rad(_h.pitch_max_deg))
+	var user_pitch := BossFocus.approach(spring_arm.rotation.x - pitch_offset, want - pitch_offset, k, delta)
+	set_assist(extra_distance, pitch_offset, user_pitch)
 
 
 # --- Secousse et kick -------------------------------------------------------------

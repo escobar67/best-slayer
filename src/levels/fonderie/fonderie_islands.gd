@@ -50,6 +50,8 @@ static func build(parent: Node3D, islands: Array[Dictionary], mats: Dictionary, 
 	var metal := _metal(cfg)
 	var m := mats.duplicate()
 	m["metal"] = metal
+	if not m.has("slag"):
+		m["slag"] = _slag()
 	var soot := _soot_texture()
 	for i in islands.size():
 		var isl := islands[i]
@@ -70,23 +72,78 @@ static func build(parent: Node3D, islands: Array[Dictionary], mats: Dictionary, 
 		var vis := Node3D.new()
 		vis.name = "Props"
 		body.add_child(vis)
-		match str(isl["kind"]):
-			"lingots":
-				_ingots(vis, size, m)
-			"creuset":
-				_crucible(vis, size, m)
-			"poutrelles":
-				_beams(vis, size, m)
-			"futs":
-				_drums(vis, size, m)
-			"parabole":
-				_dish(vis, size, m)
-			_:
-				_crates(vis, size, m)
+		# modèle Blender détaillé (tools/blender/fonderie/build_props.py), sinon forme procédurale
+		if not place_module(vis, str(isl["kind"]), size, m):
+			_procedural(vis, str(isl["kind"]), size, m)
 		_debris(body, size, i, int(cfg.get("debris", 6)), m)
 		_soot(body, size, cfg, soot)
 		out.append(body)
 	return out
+
+
+## Repli procédural d'un îlot (forme sans modèle, ou modèle absent).
+static func _procedural(vis: Node3D, kind: String, size: Vector3, m: Dictionary) -> void:
+	match kind:
+		"lingots":
+			_ingots(vis, size, m)
+		"creuset":
+			_crucible(vis, size, m)
+		"poutrelles":
+			_beams(vis, size, m)
+		"futs":
+			_drums(vis, size, m)
+		"parabole":
+			_dish(vis, size, m)
+		_:
+			_crates(vis, size, m)
+
+
+## Modèles Blender détaillés (2026-12-10, choix de Juan David) : un GLB par forme, un maillage par matériau nommé
+## « <forme>_<matériau> » ; le jeu pose ses matières (`MODULE_MATS` → clés de `mats`) et étire le modèle de sa taille
+## nominale (`MODULE_NOMINAL`, m : x, hauteur, z) à la taille de l'îlot. Les formes sans modèle restent procédurales.
+const MODULE_DIR := "res://assets/models/environment/fonderie/"
+const MODULE_NOMINAL := {"lingots": Vector3(3.0, 0.8, 2.0), "creuset": Vector3(2.6, 0.9, 2.2),
+	"poutrelles": Vector3(4.0, 0.5, 1.6), "caisses": Vector3(2.4, 1.0, 2.4), "presse": Vector3(3.8, 7.2, 2.6)}
+const MODULE_MATS := {"metal": "metal", "rouille": "rust", "acier": "steel", "pierre": "stone", "scorie": "slag"}
+static var _module_cache := {}
+
+
+## Maillages d'un module (nom du nœud → { mesh, xf }), mis en cache ; {} si le GLB manque.
+static func module_meshes(kind: String) -> Dictionary:
+	if _module_cache.has(kind):
+		return _module_cache[kind]
+	var out := {}
+	var path := MODULE_DIR + "env_fonderie_%s.glb" % kind
+	if ResourceLoader.exists(path):
+		var inst := (load(path) as PackedScene).instantiate()
+		for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+			out[str(mi.name)] = {"mesh": mi.mesh, "xf": mi.transform}
+		inst.free()
+	_module_cache[kind] = out
+	return out
+
+
+## Pose le module `kind` sous `parent`, étiré à `size` ; faux s'il n'existe pas. `mats` : rust, steel, stone, metal,
+## slag (repli : stone). Exemple : `place_module(vis, "lingots", Vector3(3, 0.8, 2), mats)`.
+static func place_module(parent: Node3D, kind: String, size: Vector3, mats: Dictionary) -> bool:
+	if not MODULE_NOMINAL.has(kind):
+		return false
+	var meshes := module_meshes(kind)
+	if meshes.is_empty():
+		return false
+	var holder := Node3D.new()
+	holder.name = "Modele"
+	holder.scale = size / (MODULE_NOMINAL[kind] as Vector3)
+	parent.add_child(holder)
+	for key: String in meshes:
+		var mi := MeshInstance3D.new()
+		mi.name = key
+		mi.mesh = meshes[key]["mesh"]
+		mi.transform = meshes[key]["xf"]
+		var mat_key: String = MODULE_MATS.get(key.trim_prefix(kind + "_"), "stone")
+		mi.material_override = mats.get(mat_key, mats.get("stone"))
+		holder.add_child(mi)
+	return true
 
 
 ## Plaques de métal rouillé PBR (CC0) en projection triplanaire, teinte grise désaturée (`islands.metal_tint`) : la
@@ -104,6 +161,15 @@ static func _metal(cfg: Dictionary) -> StandardMaterial3D:
 		mat.metallic_texture = load(METAL_DIR + "metal.jpg")
 	mat.roughness = 1.0
 	mat.metallic = float(cfg.get("metal_metallic", 0.5))
+	return mat
+
+
+## Scorie et coulée figée : noir de fonte mat, à peine bleuté (désaturé, bible § 6).
+static func _slag() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.07, 0.07, 0.08)
+	mat.roughness = 0.85
+	mat.metallic = 0.1
 	return mat
 
 

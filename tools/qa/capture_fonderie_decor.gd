@@ -18,6 +18,8 @@ const VIEWS := [
 	["3-jeu-sud-ouest", Vector3(-4, 0, -4), Vector3(4.0, 6.4, 2.0), Vector3(-10, 0.8, -10)],
 	["4-forge-ouest", Vector3(-16, 0, 6), Vector3(-8.0, 6.0, 10.0), Vector3(-24, 2.2, 4.0)],
 	["5-large", Vector3(0, 0, 0), Vector3(-18, 16, 24), Vector3(6, 3, -16)],
+	["6-ilots-proches", Vector3(-5, 0, -5), Vector3(-3.0, 4.2, -1.5), Vector3(-9.5, 0.3, -10.5)],
+	["7-lingots-proches", Vector3(8, 0, 6), Vector3(6.5, 3.6, 8.0), Vector3(12.0, 0.3, 3.0)],
 ]
 
 

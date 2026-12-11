@@ -378,6 +378,7 @@
 				"gate_open_2.wav"
 			]
 		},
+		"victory": {"files": ["victory_1.wav"], "bus": "Interface", "volume_db": -2.0, "priority": 2, "ui": true},
 		"level_up": {
 			"volume_db": -0.2,
 			"bus": "Interface",
