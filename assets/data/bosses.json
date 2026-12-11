@@ -41,6 +41,7 @@
 		"epithet": "Gardienne des astres morts",
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
+			"death_impacts": [{"at_s": 1.9, "power": 0.6}],
 			"scene": "res://assets/models/bosses/bos_astrarique_tripo.glb",
 			"scene_repli": "res://assets/models/bosses/bos_astrarique_rig.glb",
 			"glow_tint": "#1E1030",
@@ -210,6 +211,7 @@
 		"name": "LE CONTREMAÎTRE",
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
+			"death_impacts": [{"t": 0.47, "power": 0.6}, {"t": 0.89, "power": 1.0}],
 			"scene": "res://assets/models/bosses/bos_contremaitre_robot.glb",
 			"scene_repli": "res://assets/models/bosses/bos_contremaitre_rig.glb",
 			"glow_tint": "#100402",
@@ -316,6 +318,9 @@
 				"damage": 22.0,
 				"knockback": 12.0,
 				"jump_height": 0.6,
+				"chain_reach": 0.95,
+				"chain_height": 0.35,
+				"_doc": "Moulinet visuel : la vraie chaîne du modèle va jusqu'à outer × chain_reach m, à chain_height m du sol (grappin_chaine.gd).",
 				"recover": 1.1
 			},
 			"furnace": {
@@ -334,6 +339,9 @@
 				"tick": 0.5,
 				"exhausted": 1.5,
 				"exposed_mult": 1.5,
+				"molten_color": "#FF7A1A",
+				"flow_time": 0.18,
+				"_doc": "Coulée visuelle (coulee_fx.gd) : fonte molten_color, front qui atteint le bout des couloirs en flow_time s ; le modèle joue `spent` pendant l'essoufflement.",
 				"recover": 0.4
 			}
 		},
@@ -357,6 +365,7 @@
 		"name": "LA MÈRE-CRACHAT",
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
+			"death_impacts": [{"t": 0.75, "power": 1.0}],
 			"scene": "res://assets/models/bosses/bos_mere_crachat_tripo.glb",
 			"scene_repli": "res://assets/models/bosses/bos_mere_crachat_rig.glb",
 			"glow_tint": "#1A2A0A",
@@ -497,6 +506,7 @@
 		"name": "LE GRAND RECYCLEUR",
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
+			"death_impacts": [{"t": 0.46, "power": 0.6}, {"t": 0.89, "power": 1.0}],
 			"scene": "res://assets/models/bosses/bos_grand_recycleur_tripo.glb",
 			"scene_repli": "res://assets/models/bosses/bos_grand_recycleur_rig.glb",
 			"glow_tint": "#FFFFFF",

@@ -1365,7 +1365,14 @@ func _on_boss_died(_b: Node3D) -> void:
 	else:
 		var ui := get_parent().get_node_or_null("LevelUpUI")
 		if ui and ui.has_method("open_boss_offer"):
-			ui.call_deferred("open_boss_offer")
+			# Le temps de voir la dépouille s'écraser et la gerbe de victoire (retour de Juan David, 2026-12-10)
+			var wait := float(GameData.get_domain("feedback").get("boss_death", {}).get("offer_delay_s", 0.0))
+			if wait > 0.0:
+				get_tree().create_timer(wait, false).timeout.connect(func() -> void:
+					if is_instance_valid(ui):
+						ui.call("open_boss_offer"))
+			else:
+				ui.call_deferred("open_boss_offer")
 	_enter(Phase.BREAK)
 
 
