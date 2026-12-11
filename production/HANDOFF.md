@@ -16,6 +16,14 @@
   v2 : Tireur grave et filtré (tir < 2,6 kHz, plus de marteau ni de tic-tac ; préparation = moteur qui démarre,
   « Downshifter - Slowdown » à l'envers), impacts en tôle sourde ; Pétard = mèche qui grésille + crépitements qui
   accélèrent + « pof » rond et court (plus d'éclats de tôle ni de souffle SF). Volumes revus dans `audio.json`.
+- 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **nouvelles polices du jeu entier +
+  caméra de victoire qui avance vers le héros**. Juan David trouvait Cinzel/Inter « trop casual » et a choisi
+  « Gravé + condensé » : Marcellus SC (titres, libellés courts) + Barlow Semi Condensed Medium/SemiBold/Bold (texte,
+  boutons, chiffres tabulaires), tout passe par `src/core/ui_fonts.gd` ; Inter reste seulement en secours des symboles
+  (→ ◆ ♥). Crédits et licences OFL : `assets/ui/credits.json`, `assets/ui/fonts/CREDITS.md`. Caméra :
+  `feedback.json > victory_stage > shot` (recule puis avance jusqu'à 3,5 m de face). Écran « héros » : Maîtrise
+  serrée (`MetaEndPanel.compact`) et colonne gauche bornée au-dessus des boutons (test
+  `test_hero_layout_left_column_stays_above_the_buttons`). data_version 208.
 - 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **moment héros 3D à la victoire**
   (retour de Juan David : « pas digne d'un jeu AAA »). `src/gameplay/camera/victory_stage.gd` (présentation seule) :
   ennemis restants dissous en vague depuis le héros (`enemy_dissolve.gd`), caméra de cinéma qui tourne autour du
