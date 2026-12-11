@@ -241,6 +241,7 @@ func test_end_screen_hides_kills_caption() -> void:
 func _unlocked_screen_with_exits(exits: Array) -> Control:
 	hud.set("leave_match", func(path: String) -> void: exits.append(path))
 	var screen: Control = hud.get("end_screen")
+	screen.set("start_delay", 0.0)   # sans le temps fort de la victoire (mort du boss), réglé par hud.json
 	screen.set("lock", 0.0)
 	screen.set("lock_quiet", 0.0)
 	await get_tree().process_frame

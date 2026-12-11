@@ -1423,10 +1423,10 @@ msgid "hud.break.waiting"
 msgstr "Vague suivante : on attend {players} (forge, marchand ou offre)"
 
 msgid "end.replay_together"
-msgstr "Rejouer ensemble  (Entrée)"
+msgstr "Rejouer ensemble"
 
 msgid "end.leave_to_hub"
-msgstr "Quitter vers le hub  (Échap)"
+msgstr "Quitter vers le hub"
 
 msgid "net.status.back_in_lobby"
 msgstr "Partie finie : vous êtes de retour au salon. Changez de héros si vous voulez, mettez-vous prêts, et l'hôte relance."
@@ -4272,3 +4272,88 @@ msgstr "Ta compétence libère une onde autour de toi."
 
 msgid "Ton dash finit par une onde qui étourdit."
 msgstr "Ton dash finit par une onde qui étourdit."
+
+# Écran de fin refait (src/ui/end_screen_model.gd, hud_end_screen.gd), 2026-12-10
+msgid "end.replay"
+msgstr "Rejouer"
+
+msgid "end.hub"
+msgstr "Retour au hub"
+
+msgid "end.key_replay"
+msgstr "ENTRÉE"
+
+msgid "end.key_hub"
+msgstr "ÉCHAP"
+
+msgid "end.pad_replay"
+msgstr "A"
+
+msgid "end.pad_hub"
+msgstr "B"
+
+msgid "end.boss_fallen"
+msgstr "BOSS FINAL TERRASSÉ  ·  %s"
+
+msgid "end.sub_wave"
+msgstr "Vague %d / %d"
+
+msgid "end.sub_wave_only"
+msgstr "Vague %d"
+
+msgid "end.sub_level"
+msgstr "Niveau %d"
+
+msgid "end.section_summary"
+msgstr "Bilan"
+
+msgid "end.section_mastery"
+msgstr "Maîtrise"
+
+msgid "end.tile_damage"
+msgstr "Dégâts infligés"
+
+msgid "end.tile_team_damage"
+msgstr "Dégâts de l'équipe"
+
+msgid "end.tile_time"
+msgstr "Temps"
+
+msgid "end.tile_kills"
+msgstr "Éliminations"
+
+msgid "end.tile_team_kills"
+msgstr "Éliminations (équipe)"
+
+msgid "end.tile_bosses"
+msgstr "Boss vaincus"
+
+msgid "end.me_line"
+msgstr "Vous : %d éliminations  ·  %s dégâts"
+
+msgid "end.victory_objective"
+msgstr "Victoire"
+
+msgid "end.rank_next"
+msgstr "Encore %d PM avant le Rang %d"
+
+msgid "end.pm_unit"
+msgstr "PM"
+
+msgid "end.pm_capped"
+msgstr "plafond de la partie atteint"
+
+msgid "end.other_sources"
+msgstr "%d autres sources"
+
+msgid "end.item_share"
+msgstr "DES DÉGÂTS"
+
+msgid "end.unlocked"
+msgstr "DÉBLOQUÉ"
+
+msgid "recap.item_effect_short"
+msgstr "Son effet : %s dégâts"
+
+msgid "recap.item_kit_short"
+msgstr "Renforce %s"

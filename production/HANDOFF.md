@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **écran de victoire refait au niveau
+  AAA** (maquette `maquette-victoire-v1` validée telle quelle par Juan David). Temps fort de 0,9 s (`hud.json >
+  victory_beat_s`, sans ralenti : ADR-0005) avec le son `victory` (cor + révélation, `tools/audio/build_victory_sfx.py`),
+  HUD de combat effacé, puis entrée animée sur horloge réelle (`hud.json > end_screen_anim`, passable d'un appui, flash
+  coupé en mode photosensible) : titre or qui s'abat, bilan en tuiles qui comptent, Maîtrise +PM avec objectifs et
+  barre de rang, objets décisifs en cartes avec emblèmes, dégâts compacts, boutons A/Entrée et B/Échap. Modèle pur
+  `src/ui/end_screen_model.gd` (test `tests/unit/ui/end_screen_model_test.gd`), pièces `end_screen_parts.gd`.
+  Captures `production/qa/evidence/ecran-victoire-2026-12-10/` (`tools/qa/capture_ecran_victoire.gd`).
 - 2026-12-10 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **le combat s'arrête net à la fin de
   la partie**. À la victoire, les ennemis restants frappaient encore le héros derrière l'écran de fin (on les
   entendait). `MatchServer.end_match > _freeze_combat` : `Combat.halt_for(server)` fait refuser tout coup tant que la
