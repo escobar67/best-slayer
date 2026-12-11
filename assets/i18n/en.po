@@ -4337,3 +4337,57 @@ msgstr "TAB"
 
 msgid "end.pad_details"
 msgstr "Y"
+
+msgid "Élan du bourreau"
+msgstr "Executioner's Momentum"
+
+msgid "Après un dash, ta prochaine attaque qui touche frappe en zone. +20 % de dégâts."
+msgstr "After a dash, your next attack that lands strikes an area. +20% damage."
+
+msgid "Sève de combat"
+msgstr "Battle Sap"
+
+msgid "Tous les 15 coups portés, tu récupères 3 % de tes PV. +30 PV max."
+msgstr "Every 15 hits you land, you recover 3% of your HP. +30 max HP."
+
+msgid "Lames en éventail"
+msgstr "Fan of Blades"
+
+msgid "Ta compétence lance aussi 3 lames en éventail devant toi. +22 % de vitesse d’attaque."
+msgstr "Your skill also throws 3 blades in a fan ahead of you. +22% attack speed."
+
+msgid "Contre-courant"
+msgstr "Countercurrent"
+
+msgid "Chaque coup reçu raccourcit d’1 s la recharge de ta compétence (une fois toutes les 3 s). +40 % de dégâts de compétence."
+msgstr "Each hit you take cuts 1 s off your skill cooldown (once every 3 s). +40% skill damage."
+
+msgid "Égide"
+msgstr "Aegis"
+
+msgid "Ta compétence te donne un bouclier de 20 points pendant 4 s. +22 d’armure."
+msgstr "Your skill grants you a 20-point shield for 4 s. +22 armor."
+
+msgid "Sursaut"
+msgstr "Rebound"
+
+msgid "Ta compétence recharge aussitôt ton dash. −18 % de recharge de la compétence, −2 % de recharge du dash."
+msgstr "Your skill instantly recharges your dash. −18% skill cooldown, −2% dash cooldown."
+
+msgid "Après un dash, ta prochaine attaque frappe en zone."
+msgstr "After a dash, your next attack strikes an area."
+
+msgid "Ta compétence lance 3 lames en éventail."
+msgstr "Your skill throws 3 blades in a fan."
+
+msgid "Tous les 15 coups portés, un peu de soin."
+msgstr "Every 15 hits, a little healing."
+
+msgid "Ta compétence te donne un bouclier."
+msgstr "Your skill grants you a shield."
+
+msgid "Les coups reçus rechargent ta compétence."
+msgstr "Hits you take recharge your skill."
+
+msgid "Ta compétence recharge ton dash."
+msgstr "Your skill recharges your dash."

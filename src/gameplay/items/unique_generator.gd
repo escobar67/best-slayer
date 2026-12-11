@@ -19,8 +19,11 @@ static func generate(rng: GameRngScript, gen: Dictionary, budget: Dictionary, st
 	var effect_points: Dictionary = budget.get("effect_points", {})
 	var effects: Array = []
 	var skill_effect := str((gen.get("skill_effects", {}) as Dictionary).get(hero_id, ""))
+	# `excluded_effects` : effets des objets de famille (super rares du constat 8, lot 3), jamais tirés pour un Unique
+	var excluded: Array = gen.get("excluded_effects", [])
 	for id: String in effect_points:
-		if float(effect_points[id]) <= float(gen.get("effect_max_points", 3)) and not blocked_effects.has(id) and (skill_effect == "" or id == skill_effect):
+		if float(effect_points[id]) <= float(gen.get("effect_max_points", 3)) and not blocked_effects.has(id) \
+				and not excluded.has(id) and (skill_effect == "" or id == skill_effect):
 			effects.append(id)
 	effects.sort()
 	var effect := ""

@@ -106,7 +106,13 @@
 			"kill_pulse": "kill_pulse",
 			"guard_shock": "guard_shock",
 			"skill_nova": "skill_nova",
-			"dash_landing": "dash_landing"
+			"dash_landing": "dash_landing",
+			"dash_strike": "dash_strike",
+			"skill_fan": "skill_fan",
+			"hit_mend": "hit_mend",
+			"skill_ward": "skill_ward",
+			"hurt_recharge": "hurt_recharge",
+			"skill_dash_reset": "skill_dash_reset"
 		}
 	},
 	"team_signal": {
