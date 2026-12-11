@@ -26,10 +26,40 @@
   gradués » → nappes d'énergie, rideau sans liseré au pied, jauge des disques et secteurs = montée par plaques (plus
   de front annulaire ; seuls les couloirs gardent la vague) ; zone de foudre (`fx_zone_ground.gdshader`) sans fissures
   en étoile ni anneau de runes. Réglages `feedback.json > telegraph > decal` (edge_wobble_m, edge_breakup,
-  ghost_alpha 0, edge_alpha 0,35) ; data_version 200. Cicatrices de Faille sous les débris de l'Astrarique (`boss_shatter.gd`,
+  ghost_alpha 0, edge_alpha 0,35) ; data_version 201. Cicatrices de Faille sous les débris de l'Astrarique (`boss_shatter.gd`,
   `fx_rift_scar.gdshader` supprimé) → vraie lumière violette faible sous le corps (`residue_*` dans bosses.json).
   Test garde-fou `tests/unit/vfx/no_ground_rings_test.gd` (vu
   échouer sur main). Gardés : anneaux de pierre en volume du décor de la Cour, cerclages des cuves, grille du Radôme.
+- 2026-12-10 (Claude, animations du Contremaître + vraies morts des boss) : **Contremaître** : moulinet refait (bras
+  gauche levé, jambes ancrées, la chaîne du modèle balaie bas autour de lui ; l'ancien tournait les hanches en roue),
+  marche lourde, **Fonte** = bras levés au-dessus de la tête puis frappe au sol, et la lave jaillit en coulées orange
+  (`src/vfx/coulee_fx.gd`, `bosses.json > contremaitre > furnace > molten_color/flow_time`), clip `spent` d'essoufflement.
+  Chaîne qui restait tendue après un grappin : ressort réveillé 2 images plus tard (`grappin_chaine.gd`). **Morts des
+  boss** : le corps ne s'enfonce plus, il reste au sol ; chocs de chute aux instants de `model.death_impacts` (son lourd,
+  tremblement, poussière), au dernier choc vague de poussière, grondement puis son et éclat dorés de victoire
+  (`boss_model.gd`, bloc `feedback.json > boss_death`). Astrarique : l'éclatement de #335 est gardé, ses morceaux restent au sol (plus de `sink`), choc final en `at_s`. Offre de boss et écran de fin attendent `offer_delay_s` (3,6 s)
+  pour laisser voir la chute. Sons : fichiers existants retravaillés (pitch). Captures
+  `production/qa/evidence/contremaitre-attaques-2026-12-10/`, `morts-boss-2026-12-10/`. data_version 200.
+- 2026-12-10 (Claude, fil « Revoir les animations et sons du Tireur ») : **le Tireur bouge et sonne comme une petite
+  machine de métal, le Pétard comme une bombe en fer-blanc**. Animations du Tireur Tripo refaites
+  (`tools/blender/rig_ennemis_tripo.py > tireur_clips_meca`, interpolation LINEAR, vanne en cliquet CONSTANT via le
+  nouveau paramètre `interp` de `build_enemies.add_clips`) : poses par paliers, marche en trépied sur 6 pattes, canon
+  (os `lip`) qui se rétracte à la préparation et claque au tir, recul de la cuve, coup reçu sec, mort par paires de
+  pattes qui lâchent ; plus aucun gonflement (`enemies.json > tireur > windup_swell` = 0, `feedback.json > hit_common
+  > squash > rigid`, réglages `enemy_weight > tireur` plus secs). Sons montés depuis la banque de Juan
+  (`tools/audio/build_machines_sfx.py --banque <tools/audio/SFX>`) : nouveau tir `enemy_tireur_shot`
+  (`audio.json > enemy_shots`, `Audio.play_enemy_shot` au départ de l'orbe), préparation cliquetis + verrou, servo,
+  coque de fer, panne ; Pétard : tic de minuterie `telegraph_petard`, mèche qui grésille UNE fois (avant : couinement
+  à chaque bip, `play_telegraph(..., with_vocal)`), explosion propre `petard_explosion` (l'« explosion » des objets et
+  boss ne change pas), fer-blanc, mort qui s'éteint. data_version 199. Test `tests/unit/enemies/tireur_machine_test.gd`
+  (4 tests d'animation vus échouer sur l'ancien GLB). Captures `production/qa/evidence/tireur-machine-2026-12-10/`
+  (`tools/qa/capture_tireur_machine.gd`). Reste : écoute et jugement en jeu par Juan ; à 3,5 m/s les petites pattes
+  glissent encore un peu (cycle 0,4 s).
+- 2026-12-10 (Claude, fil « Corriger la lumière de Sévère et de la Brèche ») : Sévère trop claire = liseré du matériau,
+  réglé par la PR 331. Brèche : remparts blanc-lavande à cause de l'aura additive `WeaponAura.RAMPART` (coque gonflée de
+  0,03 à intensité 0,8 qui couvrait toute la pierre vue de biais) ; passée en fin liseré (largeur 0,012, intensité 0,3,
+  `swell` 0,3), les coups la font toujours monter. Le contre-jour d'accent n'y était pour rien (testé à 0). Captures
+  Vulkan caméra de jeu : `production/qa/evidence/lumiere-severe-breche-2026-12-10/`. Reste : avis de Juan David au PC.
 - 2026-12-10 (Claude, fil « Demain-9 blanc et sur la pointe des pieds ») : **Demain-9 n'est plus blanche** : le liseré
   du matériau (`look > rim` 1,0, `rim_tint` 0) ajoute dans Godot 4.7 toute la lumière de chaque lampe en blanc, sans
   tenir compte de son angle, sur tout un modèle rugueux (cheveux et combinaison noirs rendus blancs). Les 4 héros
@@ -3326,6 +3356,8 @@
 - 2026-12-10 (Claude, audit AAA constat 24, partie 3, partiel) : **attaque de base, attaque sautée, ruées et dash sortis de `player.gd`, sans changement de comportement** (2 605 → 1 950 lignes) dans trois modules sans nœud créés avec le héros comme en partie 2 (`src/gameplay/player/hero_attack.gd`, `hero_plunge.gd`, `hero_rush.gd`, état toujours sur le héros, branchements des légendaires `_item_fx` et autorité de `Combat.hit` inchangés, 15 relais gardés), tests `player_split_test.gd` (+3 cas) et suites rapide et complète vertes, branche `claude/project-thread-uqky62-player-attaque` poussée sans PR ; suite pour passer sous 1 500 lignes : `on_damage` et réactions aux kills, arrivée et réapparition, répliques réseau, XP, recharges du dash.
 - 2026-12-10 (Claude, audit AAA constat 24, partie 4) : **`player.gd` passe sous 1 500 lignes (1 950 → 1 477), sans changement de comportement** : quatre modules sans nœud de plus dans `src/gameplay/player/` (`hero_setup.gd` ancien `_ready`, `hero_progress.gd` kills et XP, `hero_life.gd` arrivée, réapparition et répliques réseau, `hero_tick.gd` pas de simulation), `on_damage` rejoint `hero_hurt.gd` et le plancher et les verrous du dash `hero_rush.gd`, branchements `_item_fx` (#283) et connexions de Combat aux méthodes du héros gardés, relais pour les appelants externes, tests `player_split_test.gd` (+4 cas) et suites rapide et complète vertes ; branche `claude/project-thread-uqky62-player-reste` poussée sans PR (part de la PR 316) ; suite : constat 24 fermé côté `player.gd`, `net_session.gd` (2 712 lignes) reste à découper.
 - 2026-12-10 (Claude, audit AAA constat 6, Radôme) : **éclairage en couches et îlots de props, jour céleste gardé** — soleil plus bas et plus chaud (`look_aaa > sun_*`), contre-jour froid sans ombre (`rim_*`), 8 projecteurs en bord de piste derrière le muret (`decor_detail > floodlights`, `accent_*`), ambiante 0,32 → 0,18, brouillard de hauteur toutes qualités, courbe en S dans un profil `radome` (= day + `s_stops`, télégraphes du jour via `telegraph_profile`), 4 îlots bas à 11-15 m (fûts, caisses, parabole, poutrelles ; `arena_radome.json > islands`, constructeur partagé `fonderie_islands.gd`) ; data_version 181 ; tests verts (`tests/integration/levels/radome_islands_test.gd`), planche `production/qa/evidence/eclairage-radome-2026-12-10/` ; branche `claude/project-thread-uqky62-eclairage-radome` poussée, PR à ouvrir (`fonderie_islands.gd` et `arena_grade.gd > curve` sont aussi dans la PR Fonderie : garder la version du Radôme, qui ajoute les fûts et la parabole) ; suite : valider en jeu, projecteurs peu visibles de jour.
+
+- 2026-12-10 (Claude, fil « Refaire le décor de La Fonderie ») : **trait de lumière corrigé et décor moins primitif** — cause du trait : soleil du rendu peint à 16°, l'ombre des murs crénelés (13,5 m) couvrait presque toute la cour avec un bord net en diagonale ; soleil remonté à 50°, pénombre `moon_soft_deg` 6 (qualité haute) et nouveau `moon_shadow_blur` 3 (autres qualités, `arena_look.gd`) dans `arena_fonderie.json > lighting_peint` ; test `tests/unit/levels/fonderie_sun_shadow_test.gd` (vu en échec sur les anciennes valeurs). Décor : braseros = vasque tournée + braises en éclats + flammes en volume (`fx_fire_volume`) + étincelles (fini les boules) ; îlots refaits dans `fonderie_islands.gd` (vrais lingots chanfreinés, creuset tourné renversé + coulée en scorie, poutrelles en I à raidisseurs, caisses à cornières et croix ; débris en éclats au lieu de plaques ; Radôme concerné aussi pour caisses et poutrelles), métal des îlots moins métallique (0,25) ; socles avec plaque d'acier et ceinture rivetée ; presses d'alcôve à colonnes tournées et vérin ; haut-fourneau octogonal cerclé avec cheminée ; data_version 200. Capture fixe `tools/qa/capture_fonderie_decor.gd`, planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-avant-apres.jpg`. Suite : vrais modèles (Blender ou Tripo HD) pour îlots et alcôves selon le choix de Juan David ; valider en jeu.
 
 ## En cours
 - 2026-12-10 (Claude, fil « Animations de mort des 4 boss ») : **l'Astrarique éclate en morceaux** (demande de Juan David :
