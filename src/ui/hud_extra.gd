@@ -17,6 +17,7 @@ const HudBossShow := preload("res://src/ui/hud_boss_show.gd")
 const BossArrival := preload("res://src/vfx/boss_arrival.gd")
 const BossDoorArrival := preload("res://src/vfx/boss_door_arrival.gd")
 const BossLeapArrival := preload("res://src/vfx/boss_leap_arrival.gd")
+const BossRiftArrival := preload("res://src/vfx/boss_rift_arrival.gd")
 
 ## Couleurs de la jauge de déséquilibre : ivoire en charge, blanc pur quand le boss est Étourdi. Jamais l'or,
 ## réservé aux récompenses (audit point 40).
@@ -383,6 +384,8 @@ func _on_boss(boss: Node) -> void:
 	var door_reveal := BossDoorArrival.planned_reveal(boss) if reveal > 0.0 else -1.0
 	if door_reveal < 0.0 and reveal > 0.0:
 		door_reveal = BossLeapArrival.planned_reveal(boss)   # saut géant : la carte tombe après l'atterrissage
+	if door_reveal < 0.0 and reveal > 0.0:
+		door_reveal = BossRiftArrival.planned_reveal(boss)   # très grande Faille : la carte tombe au cri
 	if door_reveal >= 0.0:
 		reveal = minf(door_reveal, intro)
 	var thresholds: Array = boss.call("phase_thresholds") if boss.has_method("phase_thresholds") else []

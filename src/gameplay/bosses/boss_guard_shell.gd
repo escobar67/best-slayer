@@ -50,9 +50,12 @@ func _process(delta: float) -> void:
 		return
 	var dead := bool(_boss.get("is_dead"))
 	var closed := not dead and BossGuard.is_closed(int(_boss.get("state")))
-	if _was_closed and not closed and not dead:
+	var staged := _boss.has_meta(&"intro_focus")
+	if staged:
+		closed = false   # entrée mise en scène (Faille géante…) : pas de dôme sur une place encore vide
+	if _was_closed and not closed and not dead and not staged:
 		_flash = maxf(_flash, float(_cfg.get("open_burst", 1.6)))   # elle s'ouvre : éclat bref, puis la coque s'efface
-	_was_closed = closed
+	_was_closed = closed or staged
 	var health := float(_boss.get("health"))
 	if closed and health < _last_health - 0.001:
 		_flash = maxf(_flash, 1.0)   # coup encaissé fermé : la coque s'illumine
