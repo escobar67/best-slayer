@@ -1528,7 +1528,7 @@ msgid "loading.tip.2"
 msgstr "Rouge : corps à corps. Vert acide : tir. Orange : feu et explosion. Bleu : foudre. Violet : la Faille. Or : récompense."
 
 msgid "loading.tip.3"
-msgstr "Le Faucheur est pointu, le Tireur est rond avec un orifice, le Tank est large et carré, le Pétard est petit avec une mèche."
+msgstr "Le Faucheur est pointu, le Tireur est rond avec un orifice, le Tank est large et carré, le Pétard est petit avec une mèche, le Fissureur est bas et large, veiné de lave."
 
 msgid "loading.tip.4"
 msgstr "Les annonces d'attaque des ennemis et des boss passent toujours au-dessus des autres effets : lis le sol."

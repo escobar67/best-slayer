@@ -48,18 +48,21 @@
 		"faucheur": 4,
 		"tireur": 2,
 		"petard": 2,
-		"tank": 1
+		"tank": 1,
+		"fissureur": 1
 	},
 	"type_unlock_wave": {
 		"faucheur": 1,
 		"tireur": 2,
 		"petard": 4,
-		"tank": 6
+		"tank": 6,
+		"fissureur": 5
 	},
 	"type_max_share": {
 		"tireur": 0.35,
 		"tank": 0.25,
-		"petard": 0.25
+		"petard": 0.25,
+		"fissureur": 0.2
 	},
 	"elite_from_wave": 3,
 	"elite_base": 0.45,

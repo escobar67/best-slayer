@@ -6,7 +6,7 @@ extends GdUnitTestSuite
 const AudioService := preload("res://src/core/audio_service.gd")
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const SFX_DIR := "res://assets/audio/sfx/"
-const TYPES := ["faucheur", "tireur", "tank", "petard"]
+const TYPES := ["faucheur", "tireur", "tank", "petard", "fissureur"]
 ## Moments de réplique prévus (R10) : ultime, mort et montée de niveau du héros ; entrée et phase des boss.
 const VOICE_KEYS := ["hero_ult", "hero_death", "hero_level_up", "boss_intro", "boss_phase"]
 

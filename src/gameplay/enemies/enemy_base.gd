@@ -88,7 +88,7 @@ const Toon := preload("res://src/core/toon.gd")
 ## Teintes de corps : la couleur rappelle la famille de danger, la forme dit le rôle
 const BODY_COLORS := {
 	"faucheur": Color(0.40, 0.13, 0.10), "tireur": Color(0.22, 0.38, 0.15),
-	"petard": Color(0.55, 0.28, 0.08), "tank": Color(0.20, 0.23, 0.29),
+	"petard": Color(0.55, 0.28, 0.08), "tank": Color(0.20, 0.23, 0.29), "fissureur": Color(0.20, 0.18, 0.17),
 }
 @export var turn_speed := 10.0
 

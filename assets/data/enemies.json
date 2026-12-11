@@ -45,7 +45,7 @@
 		}
 	},
 	"modeles_tripo": {
-		"_doc": "Modèles Tripo riggés du Faucheur, du Tank, du Pétard et du Tireur (enemy_shapes.gd > TRIPO_MODELS) ; actif false = modèles procéduraux.",
+		"_doc": "Modèles Tripo riggés du Faucheur, du Tank, du Pétard et du Tireur (enemy_shapes.gd > TRIPO_MODELS) ; actif false = modèles procéduraux. Le Fissureur n'a que son modèle Tripo (RIGGED_MODELS).",
 		"actif": true
 	},
 	"materials": {
@@ -56,6 +56,13 @@
 			"specular": 0.5,
 			"wear": { "size": 256, "seed": 44, "roughness_frequency": 0.08, "roughness_min": 0.6, "grime": 0.15, "grime_frequency": 0.025, "grime_scale": 1.5 },
 			"warm_glow": { "color": "#D9902E", "energy": 1.1, "hue_min": 0.09, "hue_max": 0.17, "saturation_min": 0.35, "value_min": 0.3 }
+		},
+		"fissureur": {
+			"_doc": "Roche mate (aucun métal) ; les veines de lave peintes dans la texture (orange, teinte 0 à 0,1) deviennent lumineuses (warm_glow) : seul l'orange du feu brille.",
+			"metallic": 0.0,
+			"roughness": 0.85,
+			"specular": 0.35,
+			"warm_glow": { "color": "#FF6A14", "energy": 2.2, "hue_min": 0.0, "hue_max": 0.1, "hue_soft": 0.02, "saturation_min": 0.5, "value_min": 0.35 }
 		}
 	},
 	"types": {
@@ -88,6 +95,17 @@
 			"fuse_range": 2.5, "fuse": 1.0, "radius": 3.0, "interruptible": false,
 			"knockback": 9.0, "credit_window": 2.0, "damage_type": "feu", "resist": { "feu": 0.5 },
 			"elite_mods": { "radius_mult": 1.3 }
+		},
+		"fissureur": {
+			"_doc": "Fissureur (GDD IA ennemie) : garde ses distances ; s'enfonce (burrow s), file sous terre, intouchable, vers le héros et ouvre zone_count fissures là où il va frapper (télégraphe zone_telegraph s), puis ressort (recover s).",
+			"health": 55, "speed": 2.4, "damage": 16, "armor": 20, "knockback_resist": 0.4, "xp": 4, "cost": 2.5,
+			"min_distance": 4.5, "max_distance": 8.0, "trigger_range": 9.0, "attack_cooldown": 3.2, "first_attack_delay": [1.0, 2.0],
+			"burrow": 0.8, "dig_depth": 1.6, "tunnel_speed": 5.5, "tunnel_stop_distance": 0.8, "recover": 1.3, "emerge_rise": 0.45,
+			"zone_count": 3, "zone_interval": 0.85, "zone_lead": 1.2, "zone_telegraph": 0.75,
+			"zone_length": 4.0, "zone_width": 1.6, "fissure_rush": 0.2, "knockback": 6.0,
+			"burn_time": 1.4, "burn_dps": 6.0, "burn_tick": 0.5, "molten_color": "#D8400A", "lava_hot_color": "#FF8A2A", "lava_energy": 0.7,
+			"damage_type": "feu", "resist": { "feu": 0.5, "givre": -0.25 },
+			"elite_mods": { "length_mult": 1.3, "width_mult": 1.3, "zones_bonus": 1 }
 		}
 	}
 }

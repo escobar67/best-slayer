@@ -133,6 +133,11 @@ Licence : **CC0 1.0** (aucune mention requise ; créditée par courtoisie). OGG 
 | `sfx/amb_radome.ogg` | `amb_radome` (bus Ambiance) | Radôme 12 : vent de montagne, bourdonnement d'appareils | SketchMan3, [wind whoosh loop](https://opengameart.org/content/wind-whoosh-loop) ; IgnasD, [Wind](https://opengameart.org/content/wind) ; rubberduck, [30 CC0 SFX loops](https://opengameart.org/content/30-cc0-sfx-loops) et [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) |
 | `sfx/amb_fonderie.ogg` | `amb_fonderie` (bus Ambiance) | La Fonderie : grondement de four, machines, marteaux au loin | PagDev, [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) ; rubberduck, [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2), [30 CC0 SFX loops](https://opengameart.org/content/30-cc0-sfx-loops), [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) |
 
+Fissureur (2026-12-11, sons PROVISOIRES) : `sfx/enemy_fissureur_{hit,body,voc,death}_*.ogg`, `telegraph_fissureur_1.wav`,
+`fissureur_eruption_1.wav` sont dérivés par ffmpeg (transposition vers le grave, passe-bas) des fichiers ci-dessus du Tank
+(`enemy_tank_body/voc/death`), de `boss_projectile_impact_1.wav`, `bos_contremaitre_step_1.wav` et `boss_slam_1.wav` :
+mêmes licences que leurs sources. À remplacer par des sons de la banque de Juan David après écoute.
+
 Prises écartées à la vérification de licence : « 15 monster grunt/pain/death sounds » (CC-BY 3.0), « Fleshy Fight
 Sounds » (OGA-BY), « Fire Loop » de qubodup (CC-BY 3.0), « 12/13 Ambient Machine Sounds » et « Dark Factory » (CC-BY),
 « Free General Ambience Sounds » (CC-BY-SA). Les impacts « 10 Impact/Shield Blocks » (CC0) sont saturés à la source.

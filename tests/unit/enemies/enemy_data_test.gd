@@ -7,7 +7,7 @@ const GameData := preload("res://src/core/game_data.gd")
 
 func test_four_mvp_types_have_base_values() -> void:
 	var types: Dictionary = GameData.load_json("res://assets/data/enemies.json")["types"]
-	for id in ["faucheur", "tireur", "tank", "petard"]:
+	for id in ["faucheur", "tireur", "tank", "petard", "fissureur"]:
 		assert_bool(types.has(id)).is_true()
 		var t: Dictionary = types[id]
 		for key in ["health", "speed", "damage", "xp", "cost"]:
