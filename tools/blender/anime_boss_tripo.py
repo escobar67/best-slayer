@@ -101,6 +101,14 @@ def crapaud():
     hop_land = P(closed, feet(B_L=lift(0, -0.06, 0.1), B_R=lift(0, -0.06, 0.1)),
                  pelvis=[T(0, -0.06, -0.12), R(X, 6)], spine=R(X, 7), head=R(X, 5), throat=S(1.1))
     splat = feet(F_L=lift(0.3, -0.12, 0), F_R=lift(-0.3, -0.12, 0), B_L=lift(0.32, 0.12, 0), B_R=lift(-0.32, 0.12, 0))
+    # Mort : pattes écartées en étoile (à moitié pendant la chute)
+    star = feet(F_L=lift(0.5, -0.3, 0), F_R=lift(-0.5, -0.3, 0), B_L=lift(0.55, 0.3, 0), B_R=lift(-0.55, 0.3, 0))
+    star_half = feet(F_L=lift(0.25, -0.15, 0.05), F_R=lift(-0.25, -0.15, 0.05), B_L=lift(0.28, 0.15, 0.05),
+                     B_R=lift(-0.28, 0.15, 0.05))
+
+    def dead_jaw(k):
+        # Mâchoire qui retombe sur le canon resté sorti : fermée à 55 % (au-delà, la lèvre traverserait le tube)
+        return {"jaw": R(X, -JAW_CLOSE * 0.55 * k)}
     return {
         "idle": (2.6, [(0.0, sit), (0.35, breathe), (0.55, P(breathe, throat=S(1.12))), (0.7, breathe), (1.0, sit)]),
         "move": (0.9, [(0.0, hop_crouch), (0.3, hop_push), (0.5, hop_air), (0.72, hop_land), (1.0, hop_crouch)]),
@@ -123,15 +131,25 @@ def crapaud():
         "hit": (0.36, [(0.0, sit), (0.3, P(mouth(0.3), pelvis=T(0, 0.1, -0.08), spine=[R(X, 6), R(Y, 5)],
                                            head=R(X, 7), throat=S(0.88))), (1.0, sit)]),
         "stunned": (1.8, [(0.0, slump), (0.5, P(slump, head=R(Z, 10), throat=S(1.05))), (1.0, slump)]),
-        "death": (2.4, [(0.0, sit), (0.12, P(mouth(0.5), pelvis=T(0, 0.04, 0.02))), (0.22, roar),
-                        (0.4, P(roar, head=R(Z, 10), throat=S(1.7))),
-                        (0.55, P(mouth(0.7), pelvis=[T(0.05, 0.04, -0.2), R(Y, 8)], spine=R(X, 8), head=R(X, 10))),
-                        (0.75, P(splat, mouth(0.7), pelvis=[T(0.12, 0.02, -0.5), R(Y, 16)], spine=R(X, 14),
-                                 head=R(X, 22), shell=R(X, 8), throat=S(0.85))),
-                        (0.85, P(splat, mouth(0.7), pelvis=[T(0.12, 0.02, -0.46), R(Y, 15)], spine=R(X, 13),
-                                 head=R(X, 20), shell=R(X, 8), throat=S(0.85))),
-                        (1.0, P(splat, mouth(0.65), pelvis=[T(0.13, 0.02, -0.5), R(Y, 16)], spine=R(X, 15),
-                                head=R(X, 24), shell=R(X, 9), throat=S(0.75)))]),
+        # Mort (2026-12-10, 2e retour de Juan David) : un dernier croassement (gorge gonflée, gueule ouverte), puis
+        # plus rien : il s'effondre d'un coup, à plat ventre, pattes écartées en étoile ; la mâchoire retombe sur le
+        # canon resté sorti (il ne le contrôle plus). Choc au sol vers 0,62 du clip (ventre qui éclate, flaque :
+        # boss_shatter.gd). Les pieds restent plantés (IK) ; le ventre se pose au sol
+        "death": (2.6, [(0.0, sit), (0.08, P(mouth(0.5), pelvis=T(0, 0.04, 0.02), throat=S(1.1))),
+                        (0.16, P(mouth(1.2), spine=R(X, -12), head=R(X, -16), throat=S(1.85), pelvis=T(0, 0.04, 0.03))),
+                        (0.3, P(mouth(1.25), spine=R(X, -13), head=[R(X, -17), R(Z, 4)], throat=S(1.95),
+                                pelvis=T(0, 0.04, 0.03))),
+                        (0.42, P(mouth(1.0), spine=R(X, -2), head=R(X, -4), throat=S(1.0), pelvis=T(0, 0.02, -0.12))),
+                        (0.54, P(star_half, dead_jaw(0.5), pelvis=[T(0.04, 0.02, -0.6), R(Y, 6)], spine=R(X, 10),
+                                 head=R(X, 16), throat=S(0.85))),
+                        (0.62, P(star, dead_jaw(0.85), pelvis=[T(0.06, 0.02, -0.85), R(Y, 10)], spine=R(X, 15),
+                                 head=R(X, 24), shell=R(X, 9), throat=S(0.75))),
+                        (0.68, P(star, dead_jaw(0.75), pelvis=[T(0.06, 0.02, -0.78), R(Y, 10)], spine=R(X, 13),
+                                 head=R(X, 20), shell=R(X, 8), throat=S(0.78))),
+                        (0.76, P(star, dead_jaw(1.0), pelvis=[T(0.06, 0.02, -0.85), R(Y, 10)], spine=R(X, 15),
+                                 head=R(X, 25), shell=R(X, 9), throat=S(0.72))),
+                        (1.0, P(star, dead_jaw(1.0), pelvis=[T(0.06, 0.02, -0.85), R(Y, 10)], spine=R(X, 15),
+                                head=R(X, 26), shell=R(X, 9), throat=S(0.7)))]),
         "windup_mortar": (1.0, [(0.0, sit), (0.6, aim_up), (1.0, P(aim_up, throat=S(1.25), pelvis=T(0, 0, -0.05)))]),
         "attack_mortar": (0.7, [(0.0, aim_up),
                                 (0.12, P(aim_up, stack_1=[S(1.3), R(X, 12)], spine=R(X, 3))), (0.3, aim_up),
@@ -211,38 +229,33 @@ def rouages():
         "hit": (0.4, [(0.0, rest), (0.3, P( arm("L", 10, 10, 10), arm("R", 4, 6, 4),chest=[R(X, -8), R(Z, 5)],
                                            press=R(X, -8))), (1.0, rest)]),
         "stunned": (1.8, [(0.0, slump), (0.5, P(slump, chest=R(Z, 6), crane=R(X, 10))), (1.0, slump)]),
-        # Mort (2026-12-10, retour de Juan David) : le coup fatal le rejette en arrière, bras écartés ; un dernier
-        # rugissement, il recule d'un pas en titubant, les genoux cèdent, il tombe à genoux puis s'effondre en avant,
-        # les pinces au sol, la grue et le four affaissés
-        "death": (3.6, [(0.0, rest),
-                        (0.05, P(arm("L", 25, 30, 25), arm("R", 20, 25, 20), claws(20), chest=[R(X, -16), R(Z, 6)],
+        # Mort (2026-12-10, 2e retour de Juan David) : le coup fatal le secoue, ses scies d'épaule et ses bras sont
+        # arrachés (boss_shatter.gd, mode `keep_body`, vers 0,45 s), il recule d'un pas, les genoux cèdent un peu,
+        # puis il bascule en arrière d'un bloc et s'écrase sur le dos (onde de choc et cratère au choc, vers 0,8 du
+        # clip) ; le four s'éteint, il rebondit à peine et reste couché, le dos posé au sol (`_ground`)
+        "death": (3.2, [(0.0, rest),
+                        (0.04, P(arm("L", 25, 30, 25), arm("R", 20, 25, 20), claws(20), chest=[R(X, -16), R(Z, 6)],
                                  crane=R(X, -12), hips=T(0, 0.06, 0.02))),
-                        (0.14, P(roar, chest=R(Z, -5))),
-                        (0.22, P(roar, chest=R(Z, 7), crane=R(X, -6))),
-                        (0.3, P(leg("L", -14, 8), leg("R", 10, 22), arm("L", 20, 35, 10), arm("R", 5, 20, 5),
-                                claws(10), chest=[R(X, -8), R(Z, -6)], hips=T(0, 0.12, -0.04), crane=R(X, 6))),
-                        (0.38, P(crouch(0.16), arm("L", 0, 15, -5), arm("R", 8, 25, 0), chest=[R(X, 12), R(Z, 8)],
-                                 press=R(X, -14), crane=R(X, 14))),
-                        (0.46, P(crouch(0.34), arm("L", -8, 10, -12), arm("R", -8, 10, -12), chest=[R(X, 22), R(Z, 4)],
-                                 press=R(X, -20), crane=R(X, 22))),
-                        (0.52, P(crouch(0.46), arm("L", -4, 14, -10), arm("R", -4, 14, -10), chest=[R(X, 28), R(Y, 6)],
-                                 press=R(X, -26), crane=R(X, 26))),
-                        (0.57, P(crouch(0.43), arm("L", -8, 12, -14), arm("R", -8, 12, -14), chest=[R(X, 22), R(Y, 5)],
-                                 press=R(X, -22), crane=R(X, 20))),
-                        (0.68, P(crouch(0.45), arm("L", -10, 12, -16), arm("R", -10, 12, -16),
-                                 chest=[R(X, 26), R(Y, 8)], press=R(X, -26), crane=R(X, 28))),
-                        (0.82, P(crouch(0.46), arm("L", 25, 18, -6), arm("R", 25, 18, -6), claws(-6),
-                                 hips=[R(X, 18), T(0, -0.12, -0.04)], chest=[R(X, 44), R(Y, 10)], press=R(X, -38),
-                                 crane=R(X, 40))),
-                        (0.89, P(crouch(0.47), arm("L", 32, 22, -2), arm("R", 32, 22, -2), claws(-8),
-                                 hips=[R(X, 24), T(0, -0.18, -0.08)], chest=[R(X, 52), R(Y, 12)], press=R(X, -44),
-                                 crane=R(X, 48))),
-                        (0.94, P(crouch(0.47), arm("L", 30, 22, -4), arm("R", 30, 22, -4), claws(-8),
-                                 hips=[R(X, 22), T(0, -0.17, -0.06)], chest=[R(X, 49), R(Y, 12)], press=R(X, -42),
-                                 crane=R(X, 44))),
-                        (1.0, P(crouch(0.47), arm("L", 31, 22, -3), arm("R", 31, 22, -3), claws(-8),
-                                hips=[R(X, 23), T(0, -0.18, -0.07)], chest=[R(X, 51), R(Y, 12)], press=R(X, -44),
-                                crane=R(X, 50)))]),
+                        (0.1, P(roar, chest=R(Z, -6))),
+                        (0.16, P(roar, chest=R(Z, 7), crane=R(X, -6))),
+                        (0.26, P(leg("L", -14, 8), leg("R", 10, 22), claws(10), chest=[R(X, -10), R(Z, -6)],
+                                 hips=T(0, 0.12, -0.04), crane=R(X, -8), press=R(X, -14), _ground=True)),
+                        (0.38, P(crouch(0.18), chest=[R(X, -6), R(Z, 5)], press=R(X, -20), crane=R(X, -14),
+                                 root=T(0, 0.12, 0), _ground=True)),
+                        (0.5, P(crouch(0.22), chest=R(X, -10), press=R(X, -24), crane=R(X, -18),
+                                root=[R(X, -14), T(0, 0.2, 0)], _ground=True)),
+                        (0.62, P(crouch(0.18), chest=R(X, -14), press=R(X, -26), crane=R(X, -22),
+                                 root=[R(X, -38), T(0, 0.3, 0)], _ground=True)),
+                        (0.72, P(crouch(0.12), chest=R(X, -16), press=R(X, -26), crane=R(X, -24),
+                                 root=[R(X, -68), T(0, 0.4, 0)], _ground=True)),
+                        (0.79, P(crouch(0.08), chest=R(X, -14), press=R(X, -24), crane=R(X, -26),
+                                 root=[R(X, -90), T(0, 0.45, 0)], _ground=True)),
+                        (0.84, P(crouch(0.1), chest=R(X, -10), press=R(X, -22), crane=R(X, -18),
+                                 root=[R(X, -83), T(0, 0.45, 0)], _ground=True)),
+                        (0.9, P(crouch(0.1), chest=R(X, -14), press=R(X, -24), crane=R(X, -28),
+                                root=[R(X, -90), T(0, 0.45, 0)], _ground=True)),
+                        (1.0, P(crouch(0.11), chest=[R(X, -14), R(Y, 6)], press=R(X, -24), crane=R(X, -30),
+                                root=[R(X, -90), T(0, 0.45, 0)], _ground=True))]),
         "windup_claws": (1.0, [(0.0, rest), (0.6, claws_up), (1.0, P(claws_up, chest=R(X, -14)))]),
         "attack_claws": (0.8, [(0.0, claws_up), (0.2, claws_down), (0.55, P(claws_down, claws(-6))), (1.0, rest)]),
         "windup_press": (1.0, [(0.0, rest), (0.6, press_up), (1.0, P(press_up, chest=R(X, -20)))]),
@@ -368,6 +381,13 @@ def robot():
         return {b(side + "Arm"): [R(Y, down * s), R(X, -fwd), R(Y, -out * s), R(Z, twist * s)],
                 b(side + "ForeArm"): R(X, -elbow)}
 
+    def lie_arm(side, along=82.0, low=8.0, elbow=6.0):
+        # Couché à plat ventre (tête vers -Y) : le bras part du T (axe X du monde, que la bascule du corps autour de X
+        # ne change pas) et se rabat le long du corps vers les pieds (+Y), un peu plaqué au sol. `arm()` (rotation
+        # autour de Y) le laissait écarté en croix (retour de Juan David, 2026-12-11 : « les bras tendus en T-pose »)
+        s = 1 if side == "Left" else -1
+        return {b(side + "Arm"): [R(Z, along * s), R(X, -low)], b(side + "ForeArm"): R(X, -elbow)}
+
     def leg(side, swing=0.0, knee=0.0):
         return {b(side + "UpLeg"): R(X, -swing), b(side + "Leg"): R(X, knee), b(side + "Foot"): R(X, -knee * 0.3)}
 
@@ -440,38 +460,42 @@ def robot():
         "hit": (0.36, [(0.0, stand), (0.3, P(arm("Left", 60, 10, 10, 30), arm("Right", 60, 10, 10, 30),
                                              bones(Spine1=[R(X, -10), R(Z, 6)], Head=R(X, -12)))), (1.0, stand)]),
         "stunned": (1.8, [(0.0, slump), (0.5, P(slump, bones(Head=R(Z, 12), Spine1=R(Z, 5)))), (1.0, slump)]),
-        # Mort (2026-12-10, retour de Juan David) : rejeté en arrière par le coup fatal, un dernier rugissement, il
-        # titube d'un pas, le marteau l'entraîne, les genoux cèdent, il tombe à genoux puis bascule face contre terre
+        # Mort (2026-12-10, 2e retour de Juan David : « le robot s'éteint ») : le coup fatal le secoue, puis il se
+        # coupe (lumières éteintes par boss_model.gd) : la tête tombe, les bras pendent, les genoux cèdent et se posent
+        # au sol, il oscille un instant à genoux, puis bascule et s'écrase à plat ventre, bras le long du corps (gros choc vers
+        # 0,8 du clip). Chaque pose couchée ou à genoux touche le sol (`_ground`) : pas de lévitation
         "death": (3.6, [(0.0, stand),
-                        (0.05, P(arm("Left", 35, 20, 35, 40), arm("Right", 45, 10, 30, 30),
-                                 bones(Spine1=R(X, -14), Spine2=R(X, -6), Head=R(X, -18), Hips=T(0, 0.06, 0)))),
-                        (0.14, roar),
-                        (0.22, P(roar, bones(Head=R(Z, 12), Spine1=R(Z, -5)))),
-                        (0.3, P(leg("Left", -16, 10), leg("Right", 10, 24), arm("Left", 55, 0, 25, 25),
-                                arm("Right", 75, 20, 0, 30),
-                                bones(Spine1=[R(X, -6), R(Z, -9)], Head=R(Z, 8), Hips=T(0, 0.12, -0.04)))),
-                        (0.38, P(crouch(0.2), arm("Left", 70, -4, 10, 12), arm("Right", 82, 6, 0, 10),
-                                 bones(Spine=R(X, 14), Spine1=R(Z, 8), Head=R(X, 12)))),
-                        (0.47, P(crouch(0.5), arm("Left", 82, -8, 8, 4), arm("Right", 85, -6, 6, 2),
-                                 bones(Spine=R(X, 24), Spine1=R(X, 10), Head=R(X, 18)))),
-                        (0.53, P(crouch(0.6), arm("Left", 84, -10, 10, 0), arm("Right", 85, -10, 10, 0),
-                                 bones(Spine=R(X, 32), Spine1=R(X, 16), Head=R(X, 24)))),
-                        (0.58, P(crouch(0.57), arm("Left", 82, -8, 10, 4), arm("Right", 85, -8, 8, 2),
-                                 bones(Spine=R(X, 26), Spine1=R(X, 12), Head=R(X, 16)))),
-                        (0.68, P(crouch(0.58), arm("Left", 85, -12, 12, 0), arm("Right", 85, -12, 12, 0),
-                                 bones(Spine=R(X, 30), Spine1=R(X, 16), Head=[R(X, 28), R(Y, 6)]))),
-                        (0.82, P(crouch(0.6), arm("Left", 60, 30, 15, 10), arm("Right", 65, 25, 10, 5),
-                                 bones(Hips=[R(X, 35), T(0, -0.3, -0.18)], Spine=R(X, 28), Spine1=R(X, 14),
-                                       Head=R(X, 20)))),
-                        (0.89, P(crouch(0.62), arm("Left", 30, 70, 20, 10), arm("Right", 35, 65, 15, 6),
-                                 bones(Hips=[R(X, 74), T(0, -0.8, -0.62)], Spine=R(X, 18), Spine1=R(X, 8),
-                                       Head=[R(X, -6), R(Y, 22)]))),
-                        (0.94, P(crouch(0.62), arm("Left", 32, 66, 20, 12), arm("Right", 37, 62, 15, 8),
-                                 bones(Hips=[R(X, 70), T(0, -0.76, -0.57)], Spine=R(X, 17), Spine1=R(X, 8),
-                                       Head=[R(X, -4), R(Y, 24)]))),
-                        (1.0, P(crouch(0.62), arm("Left", 30, 70, 22, 10), arm("Right", 35, 65, 16, 6),
-                                bones(Hips=[R(X, 74), T(0, -0.8, -0.62)], Spine=R(X, 18), Spine1=R(X, 8),
-                                      Head=[R(X, -6), R(Y, 28)])))]),
+                        (0.04, P(arm("Left", 50, 15, 25, 35), arm("Right", 55, 10, 20, 30),
+                                 bones(Spine1=R(X, -12), Spine2=R(X, -5), Head=R(X, -14), Hips=T(0, 0.04, 0)))),
+                        (0.1, P(arm("Left", 62, 8, 12, 30), arm("Right", 66, 6, 10, 28),
+                                bones(Spine1=R(X, -6), Head=[R(X, -6), R(Z, 6)]))),
+                        (0.2, P(arm("Left", 78, -2, 4, 8), arm("Right", 80, -2, 4, 6),
+                                bones(Spine=R(X, 6), Spine1=R(X, 8), Head=[R(X, 34), R(Z, 8)]))),
+                        (0.3, P(crouch(0.16), arm("Left", 82, -4, 6, 4), arm("Right", 84, -4, 4, 4),
+                                bones(Spine=R(X, 10), Spine1=R(X, 10), Head=[R(X, 40), R(Z, 10)]), _ground=True)),
+                        (0.42, P(crouch(0.52), arm("Left", 84, -6, 8, 2), arm("Right", 85, -6, 6, 2),
+                                 bones(Spine=R(X, 16), Spine1=R(X, 12), Head=[R(X, 44), R(Z, 10)]), _ground=True)),
+                        (0.47, P(crouch(0.6), arm("Left", 84, -10, 10, 0), arm("Right", 85, -10, 10, 0),
+                                 bones(Spine=R(X, 24), Spine1=R(X, 14), Head=[R(X, 46), R(Z, 8)]), _ground=True)),
+                        (0.51, P(crouch(0.57), arm("Left", 83, -8, 10, 4), arm("Right", 85, -8, 8, 2),
+                                 bones(Spine=R(X, 18), Spine1=R(X, 12), Head=[R(X, 42), R(Z, 8)]), _ground=True)),
+                        (0.62, P(crouch(0.58), arm("Left", 85, -12, 12, 0), arm("Right", 85, -12, 12, 0),
+                                 bones(Spine=R(X, 26), Spine1=R(X, 16), Head=[R(X, 46), R(Y, 6)]), _ground=True)),
+                        (0.72, P(crouch(0.6), arm("Left", 84, 10, 6, 10), arm("Right", 85, 8, 6, 8),
+                                 bones(Hips=[R(X, 40), T(0, -0.3, -0.18)], Spine=R(X, 26), Spine1=R(X, 14),
+                                       Head=R(X, 20)), _ground=True)),
+                        (0.8, P(crouch(0.55), lie_arm("Left", 70, 4, 14), lie_arm("Right", 72, 4, 14),
+                                bones(Hips=[R(X, 84), T(0, -0.8, -0.62)], Spine=R(X, 8), Spine1=R(X, 4),
+                                      Head=[R(X, -10), R(Y, 22)]), _ground=True)),
+                        (0.85, P(crouch(0.5), lie_arm("Left", 76, 8, 10), lie_arm("Right", 78, 8, 10),
+                                 bones(Hips=[R(X, 80), T(0, -0.76, -0.57)], Spine=R(X, 9), Spine1=R(X, 5),
+                                       Head=[R(X, -8), R(Y, 24)]), _ground=True)),
+                        (0.92, P(crouch(0.45), lie_arm("Left", 80, 8, 6), lie_arm("Right", 82, 8, 6),
+                                 bones(Hips=[R(X, 86), T(0, -0.8, -0.62)], Spine=R(X, 6), Spine1=R(X, 3),
+                                       Head=[R(X, -12), R(Y, 28)]), _ground=True)),
+                        (1.0, P(crouch(0.45), lie_arm("Left", 82, 8, 6), lie_arm("Right", 84, 8, 6),
+                                bones(Hips=[R(X, 86), T(0, -0.8, -0.62)], Spine=R(X, 6), Spine1=R(X, 3),
+                                      Head=[R(X, -12), R(Y, 28)]), _ground=True))]),
         "windup_hook": (1.0, [(0.0, stand), (0.6, hook_back), (1.0, P(hook_back, bones(Spine1=R(Z, 6))))]),
         "attack_hook": (0.7, [(0.0, hook_back), (0.2, hook_throw), (0.6, hook_throw), (1.0, stand)]),
         "windup_pilon": (1.0, [(0.0, stand), (0.6, pilon_up), (1.0, P(pilon_up, bones(Spine1=R(X, -4))))]),
@@ -576,6 +600,8 @@ def bake(arm, name, length, keys, rest=None):
         apply(arm, pose)
         if rest:
             plant_feet(arm, pose, rest)
+        if pose.get("_ground"):
+            ground(arm)
         f = 1 + round(t * frames)
         for pb in arm.pose.bones:
             pb.rotation_mode = "QUATERNION"
@@ -586,6 +612,28 @@ def bake(arm, name, length, keys, rest=None):
     track.name = name
     track.strips.new(name, 1, action)
     arm.animation_data.action = None
+
+
+def ground(arm):
+    """Pose couchée (`_ground` dans la pose) : descend ou monte l'os racine pour que le point le plus bas du maillage
+    touche juste le sol (z = 0), ni lévitation ni corps sous le sol (retour de Juan David, 2026-12-10)."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    low = None
+    for o in bpy.data.objects:
+        if o.type != "MESH":
+            continue
+        ev = o.evaluated_get(dg)
+        me = ev.to_mesh()
+        mw = ev.matrix_world
+        z = min((mw @ v.co).z for v in me.vertices) if len(me.vertices) else None
+        ev.to_mesh_clear()
+        if z is not None:
+            low = z if low is None else min(low, z)
+    if low is None:
+        return
+    root = [pb for pb in arm.pose.bones if pb.parent is None][0]
+    root.matrix = M.Translation(V((0.0, 0.0, -low))) @ root.matrix
+    bpy.context.view_layer.update()
 
 
 # Lueur du four du Recycleur : seul le foyer orange de la façade éclaire (retour de Juan David, 2026-12-10 : le voile de

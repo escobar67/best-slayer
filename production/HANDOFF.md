@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-11 (Claude, fil « Animations de mort des 4 boss », PR 348) : retours de Juan David sur le Contremaître
+  (« bras tendus en T-pose », « la chaîne passe à travers le sol », « il reste là toute la game ») et « ils restent
+  tous là ». 1) Bras couchés le long du corps (`lie_arm()` dans `robot()` de `anime_boss_tripo.py`, GLB régénéré).
+  2) Chaîne : corde de Verlet `src/vfx/chaine_au_sol.gd` (sol + frottement) qui remplace les ressorts à la mort
+  (`bosses.json > contremaitre > model > shatter > chain_ground`) ; le plan de collision de SpringBoneSimulator3D ne
+  la tenait pas. Mesure : `capture_boss_mort.gd` écrit `CHAIN y` (hauteurs des maillons). 3) Les 4 boss s'évaporent
+  (`shatter.vanish`, 8 à 10 s après la mort, 5 s) : corps, débris, cicatrices, cratère et flaque. Tests
+  `tests/unit/vfx/chaine_au_sol_test.gd`. data_version 203 (cicatrices retirées par la PR 341).
 - 2026-12-10 (Claude, fil « Supprimer les cercles au sol des attaques ») : **plus aucun cercle plat ni éclair « en
   racine » au sol** (règle de Juan David pour tout le jeu). Retirés : anneaux des stations du hub et du tutoriel
   (`hub_station.gd` → lueur `fx_light_pool.gdshader` + OmniLight), anneau d'or de l'autel des cartes (→ lumière dorée),
@@ -3394,6 +3402,14 @@
 - 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
+- 2026-12-11 (Claude, fil « Animations de mort des 4 boss ») : **fins de mort des 3 autres boss** (choix de Juan David,
+  jamais d'enfoncement). Recycleur : rouages d'épaule qui tournent avec étincelles (`rouages_vivants.gd`), à la mort
+  rouages et bras arrachés (`boss_shatter.gd` mode `keep_body`), fumée bras et four, chute en arrière (clé `death`
+  refaite), cratère `fx_crater.gdshader` + onde de choc, puis évaporation (dissolution). Crapaud : croassement, à plat en
+  étoile, mâchoire sur le canon sorti, flaque visqueuse `fx_acid_puddle.gdshader`. Contremaître : s'éteint (lumières qui
+  clignotent), genoux puis à plat, fumée, chaîne couchée au sol (plan de collision). Poses couchées posées au sol par
+  `ground()` dans `anime_boss_tripo.py`. Réglages `bosses.json > <boss> > model > shatter`. Planches
+  `production/qa/evidence/boss-mort-2026-12-10/planche-*-fin.jpg`.
 - 2026-12-10 (Claude, fil « Animations de mort des 4 boss ») : **l'Astrarique éclate en morceaux** (demande de Juan David :
   explosion type Faille, pas de feu). `src/vfx/boss_shatter.gd` découpe le maillage skinné en morceaux rigides par os
   (bras, couronne, anneau, lunes, pétales), les projette, ils rebondissent et restent au sol ; éclats violets, souffle
