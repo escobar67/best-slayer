@@ -47,7 +47,6 @@ enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg")
 [internationalization]
 
 locale/translations=PackedStringArray("res://assets/i18n/fr.po", "res://assets/i18n/en.po")
-locale/fallback="en"
 
 [physics]
 
