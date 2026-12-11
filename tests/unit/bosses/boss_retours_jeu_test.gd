@@ -31,15 +31,19 @@ func test_laser_eteint_puis_visee_puis_tir() -> void:
 	LaserBeamFx.aim(beam, Vector3(0, 3, 0), Vector3(0, 0, -10), 0.0)
 	# Assert : éteint à la création
 	assert_bool((beam.get_node("Faisceau") as Node3D).visible).is_false()
-	# Act / Assert : visée = trait fin seulement
+	assert_bool((beam.get_node("Aspiration") as CPUParticles3D).emitting).is_false()
+	# Act / Assert : charge = trait de visée, gueule qui aspire l'énergie et s'allume
 	LaserBeamFx.set_charge(beam, 0.5)
 	assert_bool((beam.get_node("Visee") as Node3D).visible).is_true()
 	assert_bool((beam.get_node("Faisceau") as Node3D).visible).is_false()
+	assert_bool((beam.get_node("Aspiration") as CPUParticles3D).emitting).is_true()
+	assert_float((beam.get_node("LueurBouche") as OmniLight3D).light_energy).is_greater(0.0)
 	# Act / Assert : tir = gros faisceau, plus de trait de visée
 	LaserBeamFx.fire(beam)
 	LaserBeamFx.set_fire(beam, 1.0)
 	assert_bool((beam.get_node("Faisceau") as Node3D).visible).is_true()
 	assert_bool((beam.get_node("Visee") as Node3D).visible).is_false()
+	assert_bool((beam.get_node("Aspiration") as CPUParticles3D).emitting).is_false()
 
 
 func test_vague_de_pierre_suit_le_rayon() -> void:

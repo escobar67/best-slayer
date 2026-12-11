@@ -36,6 +36,14 @@
   (`boss_model.gd`, bloc `feedback.json > boss_death`). Astrarique : l'éclatement de #335 est gardé, ses morceaux restent au sol (plus de `sink`), choc final en `at_s`. Offre de boss et écran de fin attendent `offer_delay_s` (3,6 s)
   pour laisser voir la chute. Sons : fichiers existants retravaillés (pitch). Captures
   `production/qa/evidence/contremaitre-attaques-2026-12-10/`, `morts-boss-2026-12-10/`. data_version 200.
+- 2026-12-10 (Claude, fil « Refaire le laser du Crapaud », 2e retour) : **le laser traverse toute l'arène** : charge
+  de 3 s (gueule qui chauffe et vacille, grains d'énergie aspirés, étincelles, lueur verte, sol qui tremble), verrou à
+  2,2 s avec couloir au sol sur toute la ligne, puis laser horizontal de 4,5 m jusqu'au premier mur (rayon couche 1 à
+  2,2 m, ≤ 70 m) pendant 2 s : tous les héros dedans, un coup toutes les 0,25 s, éjectés sur le côté
+  (`LaserLock.hits/can_hit/push_dir/beam_length`). Le faisceau s'efface près de la caméra (sinon écran blanc quand il
+  vise le héros). Sons refaits depuis la banque (braaam, Earth Core Ripper, Stellar Overdrive…,
+  `tools/audio/build_laser_crapaud_sfx.py`, extraits `laser_src2`). data_version 201. Captures
+  `production/qa/evidence/laser-crapaud/v2/`.
 - 2026-12-10 (Claude, fil « Revoir les animations et sons du Tireur ») : **le Tireur bouge et sonne comme une petite
   machine de métal, le Pétard comme une bombe en fer-blanc**. Animations du Tireur Tripo refaites
   (`tools/blender/rig_ennemis_tripo.py > tireur_clips_meca`, interpolation LINEAR, vanne en cliquet CONSTANT via le
