@@ -4357,3 +4357,57 @@ msgstr "Son effet : %s dégâts"
 
 msgid "recap.item_kit_short"
 msgstr "Renforce %s"
+
+msgid "Élan du bourreau"
+msgstr "Élan du bourreau"
+
+msgid "Après un dash, ta prochaine attaque qui touche frappe en zone. +20 % de dégâts."
+msgstr "Après un dash, ta prochaine attaque qui touche frappe en zone. +20 % de dégâts."
+
+msgid "Sève de combat"
+msgstr "Sève de combat"
+
+msgid "Tous les 15 coups portés, tu récupères 3 % de tes PV. +30 PV max."
+msgstr "Tous les 15 coups portés, tu récupères 3 % de tes PV. +30 PV max."
+
+msgid "Lames en éventail"
+msgstr "Lames en éventail"
+
+msgid "Ta compétence lance aussi 3 lames en éventail devant toi. +22 % de vitesse d’attaque."
+msgstr "Ta compétence lance aussi 3 lames en éventail devant toi. +22 % de vitesse d’attaque."
+
+msgid "Contre-courant"
+msgstr "Contre-courant"
+
+msgid "Chaque coup reçu raccourcit d’1 s la recharge de ta compétence (une fois toutes les 3 s). +40 % de dégâts de compétence."
+msgstr "Chaque coup reçu raccourcit d’1 s la recharge de ta compétence (une fois toutes les 3 s). +40 % de dégâts de compétence."
+
+msgid "Égide"
+msgstr "Égide"
+
+msgid "Ta compétence te donne un bouclier de 20 points pendant 4 s. +22 d’armure."
+msgstr "Ta compétence te donne un bouclier de 20 points pendant 4 s. +22 d’armure."
+
+msgid "Sursaut"
+msgstr "Sursaut"
+
+msgid "Ta compétence recharge aussitôt ton dash. −18 % de recharge de la compétence, −2 % de recharge du dash."
+msgstr "Ta compétence recharge aussitôt ton dash. −18 % de recharge de la compétence, −2 % de recharge du dash."
+
+msgid "Après un dash, ta prochaine attaque frappe en zone."
+msgstr "Après un dash, ta prochaine attaque frappe en zone."
+
+msgid "Ta compétence lance 3 lames en éventail."
+msgstr "Ta compétence lance 3 lames en éventail."
+
+msgid "Tous les 15 coups portés, un peu de soin."
+msgstr "Tous les 15 coups portés, un peu de soin."
+
+msgid "Ta compétence te donne un bouclier."
+msgstr "Ta compétence te donne un bouclier."
+
+msgid "Les coups reçus rechargent ta compétence."
+msgstr "Les coups reçus rechargent ta compétence."
+
+msgid "Ta compétence recharge ton dash."
+msgstr "Ta compétence recharge ton dash."

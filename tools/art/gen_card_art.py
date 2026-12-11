@@ -823,6 +823,78 @@ def emblem_recharge_epique(x, y):
     return body, union(cracks, shock, inter(straps, boot))
 
 
+def emblem_puissance_super_rare(x, y):
+    """Élan du bourreau : épée lancée en avant, traînée de dash derrière, gerbe au point d'impact."""
+    px, py = rot(x, y, math.radians(-45))
+    blade = polygon(px, py, [(-0.09, -0.02), (0.09, -0.02), (0.07, 0.66), (0.0, 0.80), (-0.07, 0.66)])
+    guard = box(px, py, 0.0, -0.06, 0.26, 0.045, r=0.02)
+    grip = box(px, py, 0.0, -0.26, 0.04, 0.15, r=0.02)
+    body = union(blade, guard, grip, circle(px, py, 0.0, -0.44, 0.065))
+    trail = union(*[capsule(x, y, -0.86 + 0.06 * i, -0.40 + 0.18 * i, -0.46 + 0.06 * i, -0.06 + 0.18 * i, 0.012 - 0.002 * i)
+                    for i in range(3)])
+    burst = star_burst(x, y, 0.56, 0.56, 0.10, 0.30, 7, 0.3)
+    return body, union(trail, burst, circle(x, y, 0.56, 0.56, 0.07))
+
+
+def emblem_cadence_super_rare(x, y):
+    """Lames en éventail : trois lames qui partent d'un même poing en éventail."""
+    blades = None
+    for a in (-0.52, 0.0, 0.52):
+        px, py = rot(x, y, a)
+        b = polygon(px, py, [(-0.07, -0.10), (0.07, -0.10), (0.05, 0.62), (0.0, 0.78), (-0.05, 0.62)])
+        blades = b if blades is None else union(blades, b)
+    hub = union(circle(x, y, 0.0, -0.24, 0.16), box(x, y, 0.0, -0.52, 0.05, 0.18, r=0.02))
+    body = union(blades, hub)
+    arcs = union(inter(ring(x, y, 0.0, -0.20, 0.92, 0.014), y - 0.30), inter(ring(x, y, 0.0, -0.20, 1.04, 0.009), y - 0.45))
+    return body, union(arcs, circle(x, y, 0.0, -0.24, 0.06))
+
+
+def emblem_vitalite_super_rare(x, y):
+    """Sève de combat : cœur traversé d'une lame, trois gouttes de sève qui remontent."""
+    outer = heart(x, y, 0.0, -0.10, 0.96)
+    inner = heart(x, y, 0.0, -0.08, 0.70)
+    px, py = rot(x, y, math.radians(35))
+    blade = polygon(px, py, [(-0.05, -0.70), (0.05, -0.70), (0.04, 0.50), (0.0, 0.62), (-0.04, 0.50)])
+    body = union(sub(outer, inner), inter(inner + 0.02, outer), blade)
+    drops = union(*[smooth_union(circle(x, y, -0.46 + 0.46 * i, 0.58 + 0.06 * (i % 2), 0.06),
+                                 polygon(x, y, [(-0.50 + 0.46 * i, 0.62 + 0.06 * (i % 2)), (-0.42 + 0.46 * i, 0.62 + 0.06 * (i % 2)),
+                                                (-0.46 + 0.46 * i, 0.76 + 0.06 * (i % 2))]), 0.02) for i in range(3)])
+    return body, union(drops, circle(x, y, 0.0, -0.14, 0.08))
+
+
+def emblem_armure_super_rare(x, y):
+    """Égide : écu rond derrière une bulle de bouclier."""
+    shield = union(circle(x, y, 0.0, -0.02, 0.50), polygon(x, y, [(-0.30, -0.36), (0.30, -0.36), (0.0, -0.74)]))
+    boss = circle(x, y, 0.0, -0.02, 0.14)
+    body = union(sub(shield, ring(x, y, 0.0, -0.02, 0.34, 0.012)), boss)
+    dome = union(inter(ring(x, y, 0.0, -0.02, 0.78, 0.018), y + 0.30), inter(ring(x, y, 0.0, -0.02, 0.90, 0.010), y + 0.10))
+    glints = union(circle(x, y, -0.52, 0.52, 0.04), circle(x, y, 0.58, 0.40, 0.03))
+    return body, union(dome, glints, circle(x, y, 0.0, -0.02, 0.06))
+
+
+def emblem_canalisation_super_rare(x, y):
+    """Contre-courant : cristal frappé, deux flèches courbes qui reviennent vers lui."""
+    crystal = polygon(x, y, [(0.0, 0.62), (0.22, 0.20), (0.16, -0.36), (0.0, -0.56), (-0.16, -0.36), (-0.22, 0.20)])
+    body = union(crystal, box(x, y, 0.0, -0.62, 0.20, 0.05, r=0.02))
+    left = inter(ring(x, y, 0.0, 0.0, 0.70, 0.020), np.maximum(x + 0.05, -y - 0.40))
+    right = inter(ring(x, y, 0.0, 0.0, 0.70, 0.020), np.maximum(-x + 0.05, y - 0.40))
+    heads = union(polygon(x, y, [(-0.06, 0.70), (-0.24, 0.82), (-0.24, 0.58)]), polygon(x, y, [(0.06, -0.70), (0.24, -0.82), (0.24, -0.58)]))
+    facets = capsule(x, y, 0.0, 0.52, 0.0, -0.46, 0.008)
+    return body, union(left, right, heads, inter(facets, crystal))
+
+
+def emblem_recharge_super_rare(x, y):
+    """Repli : sablier couché, une flèche de dash qui repart en arrière."""
+    frame = union(box(x, y, 0.0, 0.56, 0.40, 0.05, r=0.02), box(x, y, 0.0, -0.56, 0.40, 0.05, r=0.02))
+    glass = union(polygon(x, y, [(-0.30, 0.50), (0.30, 0.50), (0.04, 0.02), (-0.04, 0.02)]),
+                  polygon(x, y, [(-0.30, -0.50), (0.30, -0.50), (0.04, -0.02), (-0.04, -0.02)]))
+    body = union(frame, sub(glass, polygon(x, y, [(-0.20, 0.44), (0.20, 0.44), (0.0, 0.10)])))
+    sand = polygon(x, y, [(-0.22, -0.46), (0.22, -0.46), (0.0, -0.18)])
+    arrow = union(capsule(x, y, 0.86, 0.0, 0.40, 0.0, 0.03), polygon(x, y, [(0.30, 0.0), (0.50, 0.14), (0.50, -0.14)]))
+    trail = union(capsule(x, y, 0.92, 0.18, 0.66, 0.18, 0.010), capsule(x, y, 0.92, -0.18, 0.66, -0.18, 0.010))
+    return body, union(sand, arrow, trail)
+
+
 ITEM_EMBLEMS = {
     # id de l'objet (card_art.json > items) : (fonction, accent, teinte du métal)
     "dague_phase": (emblem_dague_phase, (0.55, 0.88, 1.00), (0.82, 0.86, 0.92)),
@@ -843,6 +915,13 @@ ITEM_EMBLEMS = {
     "armure_epique": (emblem_armure_epique, (0.80, 0.86, 0.94), (0.72, 0.74, 0.78)),
     "canalisation_epique": (emblem_canalisation_epique, TURQUOISE, (0.90, 0.80, 0.60)),
     "recharge_epique": (emblem_recharge_epique, (0.62, 0.84, 1.00), (0.84, 0.80, 0.70)),
+    # Super rares à effet (lot 3) : mêmes couleurs que leur effet en jeu ; ajoutés en fin de liste (graines inchangées)
+    "puissance_super_rare": (emblem_puissance_super_rare, BLOOD, (0.80, 0.80, 0.84)),
+    "cadence_super_rare": (emblem_cadence_super_rare, BLOOD, (0.86, 0.88, 0.92)),
+    "vitalite_super_rare": (emblem_vitalite_super_rare, (0.95, 0.92, 0.84), (0.86, 0.78, 0.72)),
+    "armure_super_rare": (emblem_armure_super_rare, (0.80, 0.86, 0.94), (0.72, 0.74, 0.78)),
+    "canalisation_super_rare": (emblem_canalisation_super_rare, TURQUOISE, (0.90, 0.80, 0.60)),
+    "recharge_super_rare": (emblem_recharge_super_rare, (0.62, 0.84, 1.00), (0.84, 0.80, 0.70)),
 }
 
 

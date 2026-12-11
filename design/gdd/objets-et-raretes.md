@@ -374,6 +374,22 @@ légendaire de la même famille ; l'objet garde environ la moitié de sa stat. E
 Budget F3 : chaque effet vaut 3,5 points (au-dessus de `unique_generator.effect_max_points` : jamais tiré pour un
 Unique), stat restante ≈ 2,3 points. Un ennemi tué par un effet d'élimination n'en relance aucun (profondeur 1).
 
+**Lot 3 (2026-12-11) — super rares de famille.** Un petit effet sur un troisième déclencheur, différent de ceux de
+l'épique et du légendaire de la même famille ; l'objet garde environ la moitié de sa stat. Effets cumulables.
+
+| Objet (id) | Effet | Règle | Couleur |
+|---|---|---|---|
+| Élan du bourreau (`puissance_super_rare`) | `dash_strike` | après un dash, la prochaine attaque qui touche frappe en zone (18, r 2,2 m) ; une seule frappe par dash | rouge |
+| Lames en éventail (`cadence_super_rare`) | `skill_fan` | chaque compétence lance 3 lames en éventail (±30°, 6 m, 12 chacune) | rouge |
+| Sève de combat (`vitalite_super_rare`) | `hit_mend` | tous les 15 ennemis touchés, +3 % PV max | ivoire |
+| Égide (`armure_super_rare`) | `skill_ward` | chaque compétence donne un bouclier de 20 points pendant 4 s, absorbé avant les PV | acier |
+| Contre-courant (`canalisation_super_rare`) | `hurt_recharge` | un coup reçu retire 1 s à la recharge de la compétence (au plus toutes les 3 s, plancher du héros) | turquoise |
+| Sursaut (`recharge_super_rare`) | `skill_dash_reset` | chaque compétence recharge aussitôt le dash | bleu pâle |
+
+Budget F3 : chaque effet vaut 1,5 point, stat restante ≈ 1,4 point. Ces effets sont sous
+`unique_generator.effect_max_points` : ils sont listés dans `unique_generator.excluded_effects` pour ne jamais être tirés
+pour un Unique.
+
 ### F5 — Budget d'une transformation
 Une transformation vaut entre un super rare et un épique : `points(transformation) ∈ [3 × 0,75 ; 5 × 1,25]` avec
 la méthode F3 (effet `bulwark_pulse` : 3 points). Elle se sent d'abord par son effet visible (explosion, éclair,
@@ -402,6 +418,7 @@ puissance (×0,8), cadence (×0,7) → probabilité armure 2 / 3,5 = 57 %.
 | CA-15 | R16 | Les 6 légendaires de famille ont un `special` ; chacun entre 6 et 10 points (`tests/unit/items/item_behaviors_test.gd`). |
 | CA-16 | R16 | Chaque effet se déclenche sur son événement et seulement sur lui (`tests/integration/items/item_behaviors_combat_test.gd`). |
 | CA-17 | R16 | Les 6 épiques de famille ont un `special` distinct de celui de leur légendaire et restent dans le budget épique (`item_behaviors_test.gd`). |
+| CA-18 | R16 | Les 6 super rares de famille ont un `special` distinct de ceux de l'épique et du légendaire de leur famille et restent dans le budget super rare (`item_behaviors_test.gd`). |
 
 ## Historique des réglages de `assets/data/loot_items.json` (2026-12-10, audit AAA constat 25)
 
