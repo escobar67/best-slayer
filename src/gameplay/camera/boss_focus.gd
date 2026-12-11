@@ -89,11 +89,39 @@ func tick(bosses: Array, dt: float) -> Node3D:
 
 ## Point visé sur le boss : sa position plus `aim_up_m` × l'échelle de son modèle (`bosses.json > model > scale`).
 static func aim_point(boss: Node3D, c: Dictionary) -> Vector3:
+	# Entrée mise en scène (porte de forge, boss_door_arrival.gd) : elle peut viser ailleurs que le boss un moment
+	if boss.has_meta(&"intro_focus"):
+		var stage: Variant = boss.get_meta(&"intro_focus")
+		if is_instance_valid(stage) and (stage as Object).has_method("focus_point"):
+			var p: Variant = (stage as Object).call("focus_point")
+			if p is Vector3:
+				return p
 	var data: Variant = boss.get("boss")
 	var scale := 1.0
 	if data is Dictionary and (data as Dictionary).get("model") is Dictionary:
 		scale = float(((data as Dictionary)["model"] as Dictionary).get("scale", 1.0))
 	return boss.global_position + Vector3.UP * float(c.get("aim_up_m", 1.6)) * clampf(scale, 0.5, 3.0)
+
+
+## Hauteur (m) du sujet d'une entrée mise en scène à cadrer en gros plan (la porte de forge pendant les coups) ; -1
+## sans mise en scène : pas de zoom.
+static func staged_size(boss: Node3D) -> float:
+	if not boss.has_meta(&"intro_focus"):
+		return -1.0
+	var stage: Variant = boss.get_meta(&"intro_focus")
+	if not is_instance_valid(stage) or not (stage as Object).has_method("focus_size_m"):
+		return -1.0
+	return float((stage as Object).call("focus_size_m"))
+
+
+## Champ de vision vertical (°) qui fait occuper `share` de la hauteur d'écran à un sujet de `size_m` m vu à `dist_m` m,
+## borné entre `min_deg` et `max_deg`. Pur.
+##   zoom_fov(11.0, 40.0, 0.42, 34.0, 75.0) → ≈ 37°
+static func zoom_fov(size_m: float, dist_m: float, share: float, min_deg: float, max_deg: float) -> float:
+	if size_m <= 0.0 or dist_m <= 0.01 or share <= 0.0:
+		return max_deg
+	var view_h := size_m / share
+	return clampf(rad_to_deg(2.0 * atan(view_h * 0.5 / dist_m)), min_deg, max_deg)
 
 
 ## Lacet et tangage (radians, x = lacet, y = tangage) qui font regarder de `from` vers `to`. Lacet 0 = vers −Z (la

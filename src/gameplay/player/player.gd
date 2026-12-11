@@ -1275,6 +1275,11 @@ func add_kick(kind: String, world_dir: Vector3) -> void:
 	_cam_rig.add_kick(kind, world_dir)
 
 
+## Coup de caméra directionnel d'amplitude libre en m (`HeroCamera.add_kick_m`) : chocs du monde, porte de forge.
+func add_kick_m(amount_m: float, world_dir: Vector3) -> void:
+	_cam_rig.add_kick_m(amount_m, world_dir)
+
+
 ## Arrêt sur image LOCAL (ADR-0005) : fige l'affichage du corps du héros (arme comprise) et des cibles touchées ;
 ## la caméra continue de suivre la visée (audit 2026-12-04 point 33). La simulation n'est jamais ralentie.
 func _hit_stop(duration_ms: int, extra_nodes: Array = []) -> void:

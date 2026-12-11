@@ -6,6 +6,7 @@ const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const BossModel := preload("res://src/gameplay/bosses/boss_model.gd")
 const Toon := preload("res://src/core/toon.gd")
+const BossDoorArrival := preload("res://src/vfx/boss_door_arrival.gd")
 
 const BOSSES := ["contremaitre", "mere_crachat", "astrarique", "grand_recycleur"]
 ## Clips que tout modèle de boss doit avoir, en plus de windup_<attaque> et attack_<attaque>.
@@ -134,8 +135,13 @@ func test_spawned_boss_wears_its_model_and_hides_its_primitives() -> void:
 		assert_object(model).override_failure_message(boss_id).is_not_null()
 		assert_object(model.get("player")).is_not_null()
 		# Arrivée (2026-12-04) : le boss sort de terre au repos, le clip d'entrée part à l'impact
-		assert_object(model.get("arrival")).is_not_null()
-		assert_str(str(model.get("current"))).is_equal("idle")
+		var arrival := model.get("arrival") as Object
+		assert_object(arrival).is_not_null()
+		# Porte de forge (2026-12-11) : le Contremaître qui enfonce une porte joue le clip que la mise en scène demande
+		var expected := "idle"
+		if arrival.get_script() == BossDoorArrival:
+			expected = str((arrival.call("clip_request") as Array)[0])
+		assert_str(str(model.get("current"))).override_failure_message(boss_id).is_equal(expected)
 		assert_array(boss.get("_model_mats")).is_not_empty()
 		assert_object(boss.get("_rim")).is_not_null()
 		# Les primitives restent dans la scène (le code de jeu les lit) mais ne sont plus dessinées
@@ -162,7 +168,8 @@ func test_model_follows_the_boss_from_intro_to_its_first_telegraph() -> void:
 		var clip := str(model.get("current"))
 		if not seen.has(clip):
 			seen.append(clip)
-		if clip.begins_with("attack_"):
+		# Porte de forge : les coups dans la porte jouent aussi windup_/attack_ ; on attend la sortie de l'entrée
+		if clip.begins_with("attack_") and int(boss.get("state")) != 0:
 			break
 	# Assert
 	assert_array(seen).contains(["intro"])

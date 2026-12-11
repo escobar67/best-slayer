@@ -24,7 +24,8 @@ func test_every_bay_light_takes_the_alcove_settings() -> void:
 	var cfg := _cfg()
 	# Act
 	var lights := _decor().find_children("*", "OmniLight3D", true, false) \
-		.filter(func(n: Node) -> bool: return not n.name.begins_with("Brasero") and n.name != "LueurFocale")
+		.filter(func(n: Node) -> bool: return not n.name.begins_with("Brasero") and n.name != "LueurFocale" \
+				and not n.name.begins_with("Porte"))   # lumières de la porte de forge (apparition C2) : à part
 	# Assert : 4 côtés × 6 travées, sans ombre, réglées par les données (feux de forge et haut-fourneau à part : constat 6)
 	assert_int(lights.size()).is_equal(24)
 	for l: OmniLight3D in lights:

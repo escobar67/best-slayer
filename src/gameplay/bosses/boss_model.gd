@@ -13,6 +13,7 @@ const Toon := preload("res://src/core/toon.gd")
 const RimFlash := preload("res://src/vfx/rim_flash.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const BossArrival := preload("res://src/vfx/boss_arrival.gd")
+const BossDoorArrival := preload("res://src/vfx/boss_door_arrival.gd")
 const ChaineVivante := preload("res://src/gameplay/bosses/chaine_vivante.gd")
 const GrappinChaine := preload("res://src/gameplay/bosses/grappin_chaine.gd")
 const BossShatter := preload("res://src/vfx/boss_shatter.gd")
@@ -44,6 +45,8 @@ var _glow_mats: Array = []
 var _glow_rest: Array = []
 ## Arrivée du boss (sortie de terre, grondement, impact) tant qu'elle se joue ; null ensuite ou si elle est coupée.
 var arrival: Node
+## Clé du dernier clip imposé par une entrée mise en scène (clip_request)
+var _staged_key := ""
 
 
 ## Scène du modèle déclarée pour ce boss (null s'il n'en a pas ou si aucun fichier n'existe).
@@ -195,6 +198,13 @@ func _process(delta: float) -> void:
 			_play(want, player.get_animation(want).length / seconds, true)
 	elif state == INTRO:
 		var intro := maxf(float((boss.get("boss") as Dictionary).get("intro_time", 2.0)), 0.2)
+		if is_instance_valid(arrival) and arrival.has_method("clip_request"):
+			# Entrée mise en scène (porte de forge) : elle choisit le clip et sa durée ; une nouvelle clé le relance
+			var req: Array = arrival.call("clip_request")
+			if req.size() >= 3 and player.has_animation(str(req[0])) and str(req[2]) != _staged_key:
+				_staged_key = str(req[2])
+				_play(str(req[0]), player.get_animation(str(req[0])).length / maxf(float(req[1]), 0.1), true)
+			return
 		if is_instance_valid(arrival) and not bool(arrival.get("_revealed")):
 			want = "idle"   # sous terre et pendant la sortie : le clip d'entrée part à l'impact
 		elif is_instance_valid(arrival) and want != current:
@@ -217,6 +227,15 @@ func _start_arrival() -> void:
 		return
 	var c: Dictionary = GameData.get_domain("feedback").get("boss_arrival", {})
 	if not bool(c.get("enabled", true)):
+		return
+	# Entrée par la porte de forge (Contremaître, 2026-12-10) quand l'arène en a une ; sinon sortie de terre
+	var data: Dictionary = boss.get("boss")
+	var door := BossDoorArrival.door_for(data, get_tree())
+	if door != null:
+		arrival = BossDoorArrival.new()
+		arrival.name = "Arrival"
+		add_child(arrival)
+		arrival.call("setup", boss, self, float(data.get("intro_time", 2.0)), data["arrival"], door)
 		return
 	var color := str(cfg.get("telegraph", ""))
 	arrival = BossArrival.new()

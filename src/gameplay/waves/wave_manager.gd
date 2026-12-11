@@ -9,6 +9,7 @@ const LoadPolicy := preload("res://src/core/load_policy.gd")
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const BossPreload := preload("res://src/gameplay/waves/boss_preload.gd")
+const BossDoorArrival := preload("res://src/vfx/boss_door_arrival.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
@@ -1323,7 +1324,11 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 	boss.set("health_multiplier", hp_mult)
 	boss.set("damage_scale", dmg_mult)
 	boss.set("arena_edge", boss_arena_edge())
-	var pos := _pick_spawn_position(_boss_is_final)
+	var pos := _pick_spawn_position(_boss_is_final)   # tiré même s'il ne sert pas : le flux de hasard reste le même
+	# Entrée par la porte de forge (Contremaître, C2) : le boss se tient devant la porte de l'arène
+	var at_door: Variant = BossDoorArrival.exit_position(GameData.get_domain("bosses").get(boss_id, {}), get_tree())
+	if at_door is Vector3:
+		pos = to_local(at_door)
 	boss.position = pos + Vector3(0.0, 0.3, 0.0)
 	add_child(boss)
 	boss.connect("died", _on_boss_died)
@@ -1373,6 +1378,7 @@ func practice_spawn_boss(boss_id: String) -> void:
 		return
 	practice_clear_boss()
 	_boss_is_final = false
+	get_tree().call_group(&"boss_door", "repair")   # chaque invocation rejoue l'entrée complète
 	_spawn_boss(boss_id, 1.0, 1.0)
 
 

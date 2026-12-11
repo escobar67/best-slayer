@@ -39,6 +39,20 @@
   l'ancien réglage). Planche `production/qa/evidence/fumee-combat-2026-12-10/planche-avant-apres.jpg`. Remesure de la
   couverture du héros par ses effets (`couverture-fantassin-lot2-avant.md`) : « attaque après dash » 18 %, le
   dépassement à 52 % noté le 2026-12-09 ne se reproduit plus. À juger en jeu (GPU) : fumée sur le Radôme de jour.
+- 2026-12-11 (Claude, fil « Caméra et apparition des boss ») : **le Contremaître enfonce une porte de forge** (apparition
+  C2 choisie par Juan David, mécanisme B). Grande porte gothique de fer à deux battants, barrée côté arène, modélisée
+  dans Blender (`tools/blender/porte_forge.py` → `assets/models/environment/env_porte_forge.glb`, clés de forme
+  `bombe1`/`bombe2` : le fer bombe vraiment), matières CC0 (`assets/textures/pbr/porte_*`, LICENCES.md). Trois coups
+  de plus en plus forts (secousse et kick de caméra distincts, `HeroCamera.add_kick_m`), fente incandescente, la barre
+  casse, un battant tombe à plat, l'autre pend, la forge inonde la brèche ; le boss sort, crie, puis la carte-titre.
+  Caméra : gros plan sur la porte puis sur le boss qui sort (`feedback.json > boss_focus > frame_share`). Code :
+  `src/levels/forge_door.gd`, `src/vfx/boss_door_arrival.gd` (présentation seulement, ADR-0005 ; le corps du boss est
+  posé devant la porte dès l'apparition, `wave_manager._spawn_boss` tire quand même sa position de hasard). Données :
+  `bosses.json > contremaitre > arrival` (intro_time 7,2), ancres `arena_fonderie.json > boss_door` (côté 2, travée 2,
+  à côté du haut-fourneau) et `arena_layout.json > boss_door` (Cour, galerie est). Sons : `tools/audio/build_door_sfx.py`
+  (prises CC0 OpenGameArt). Radôme : pas de porte (sortie de terre). L'Entraînement répare la porte à chaque invocation.
+  Tests `tests/unit/vfx/boss_door_arrival_test.gd`, `tests/integration/bosses/porte_forge_test.gd`. Captures
+  `production/qa/evidence/porte-forge-2026-12-10/` (`tools/qa/capture_porte_forge.gd -- fonderie|cour`).
 - 2026-12-10 (Claude, fil « Audit AAA : lot de constats 1 », constat 21, suite) : **chaque objet à effet spécial a
   son propre emblème** sur les cartes d'amélioration. Avant, les 6 légendaires de famille (#283) portaient l'icône de
   l'objet de stats de leur famille (« Lame du Carnage » = épée de « Puissance brute ») et les objets d'une même pièce du
