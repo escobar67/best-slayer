@@ -11,6 +11,8 @@ autour de la tête de l'os, comme pose_test_boss_tripo.py :
   ("petals", degrés)     (Astrarique) ouvre les 10 pétales vers l'extérieur
 Usage :
   python3 tools/blender/anime_boss_tripo.py -- <crapaud|rouages|arcanique|robot> <rig.glb> <sortie.glb>
+  python3 tools/blender/anime_boss_tripo.py -- --recuire <boss> <*_tripo.glb animé> <sortie.glb>
+      (refait seulement les clips d'un GLB déjà livré : anciens clips jetés, maillage, os et lueur gardés)
 """
 import math
 import sys
@@ -591,6 +593,11 @@ def plant_feet(arm, pose, rest):
 def bake(arm, name, length, keys, rest=None):
     action = bpy.data.actions.new(name)
     arm.animation_data_create()
+    # Pistes NLA des clips déjà cuits coupées pendant la cuisson : sinon le `view_layer.update()` de la première image
+    # rejoue la pose du clip précédent sous l'action encore vide, et la première clé en hérite (corps jusqu'à 2 m sous
+    # le sol au début de chaque clip, qui remonte ensuite : « il s'enfonce quand il charge », Juan David, 2026-12-12)
+    for track in arm.animation_data.nla_tracks:
+        track.mute = True
     arm.animation_data.action = action
     frames = max(2, round(length * FPS))
     for t, pose in keys:
@@ -602,21 +609,29 @@ def bake(arm, name, length, keys, rest=None):
             plant_feet(arm, pose, rest)
         if pose.get("_ground"):
             ground(arm)
+        else:
+            ground(arm, lift_only=True)
         f = 1 + round(t * frames)
         for pb in arm.pose.bones:
             pb.rotation_mode = "QUATERNION"
             pb.keyframe_insert("location", frame=f)
             pb.keyframe_insert("rotation_quaternion", frame=f)
             pb.keyframe_insert("scale", frame=f)
+    unsink(arm, frames)
     track = arm.animation_data.nla_tracks.new()
     track.name = name
     track.strips.new(name, 1, action)
+    track.mute = True
     arm.animation_data.action = None
 
 
-def ground(arm):
-    """Pose couchée (`_ground` dans la pose) : descend ou monte l'os racine pour que le point le plus bas du maillage
-    touche juste le sol (z = 0), ni lévitation ni corps sous le sol (retour de Juan David, 2026-12-10)."""
+# Enfoncement toléré sous le sol avant de remonter une pose debout (m, échelle du modèle) : un ventre ou un pied qui
+# effleure le sol reste tel quel, au-delà toute la pose remonte (Juan David, 2026-12-12 : « ils s'enfoncent dans le sol »)
+SINK_TOLERANCE = 0.04
+
+
+def lowest_z():
+    """Point le plus bas de tous les maillages déformés (m, repère Blender)."""
     dg = bpy.context.evaluated_depsgraph_get()
     low = None
     for o in bpy.data.objects:
@@ -629,7 +644,33 @@ def ground(arm):
         ev.to_mesh_clear()
         if z is not None:
             low = z if low is None else min(low, z)
-    if low is None:
+    return low
+
+
+def unsink(arm, frames):
+    """Entre deux images clés, l'interpolation des rotations peut faire passer une pièce sous le sol (chaînes,
+    anneau, genoux) alors que chaque clé est au-dessus : chaque image du clip est relue et, si elle s'enfonce de plus
+    de SINK_TOLERANCE, l'os racine y reçoit une clé qui la remonte au ras du sol."""
+    root = [pb for pb in arm.pose.bones if pb.parent is None][0]
+    scene = bpy.context.scene
+    for f in range(1, frames + 2):
+        scene.frame_set(f)
+        low = lowest_z()
+        if low is None or low >= -SINK_TOLERANCE:
+            continue
+        root.matrix = M.Translation(V((0.0, 0.0, -low))) @ root.matrix
+        bpy.context.view_layer.update()
+        root.keyframe_insert("location", frame=f)
+    scene.frame_set(1)
+
+
+def ground(arm, lift_only=False):
+    """Pose couchée (`_ground` dans la pose) : descend ou monte l'os racine pour que le point le plus bas du maillage
+    touche juste le sol (z = 0), ni lévitation ni corps sous le sol (retour de Juan David, 2026-12-10).
+    `lift_only` (toutes les autres poses) : remonte seulement une pose qui passerait sous le sol de plus de
+    SINK_TOLERANCE (accroupi, genoux pliés, corps qui retombe) ; une pose en l'air n'est jamais descendue."""
+    low = lowest_z()
+    if low is None or (lift_only and low >= -SINK_TOLERANCE):
         return
     root = [pb for pb in arm.pose.bones if pb.parent is None][0]
     root.matrix = M.Translation(V((0.0, 0.0, -low))) @ root.matrix
@@ -690,9 +731,19 @@ def emission_mask(me, zone):
 
 
 def main():
+    rebake = "--recuire" in sys.argv
     boss, src, out = sys.argv[-3], sys.argv[-2], sys.argv[-1]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=src)
+    if rebake:
+        # GLB déjà animé (assets/models/bosses/*_tripo.glb) : ses clips sont jetés et recuits, le reste est gardé
+        for o in bpy.data.objects:
+            if o.animation_data:
+                for track in list(o.animation_data.nla_tracks):
+                    o.animation_data.nla_tracks.remove(track)
+                o.animation_data.action = None
+        for action in list(bpy.data.actions):
+            bpy.data.actions.remove(action)
     for o in list(bpy.data.objects):
         if o.type == "MESH" and o.name.startswith("Icosphere"):
             bpy.data.objects.remove(o)
@@ -708,10 +759,12 @@ def main():
         for leg in LEGS:
             arm.pose.bones["shin_" + leg].constraints.remove(rest[leg]["con"])
             bpy.data.objects.remove(rest[leg]["target"])
+    for track in arm.animation_data.nla_tracks:
+        track.mute = False
     for pb in arm.pose.bones:
         pb.matrix_basis = M()
     bpy.ops.object.mode_set(mode="OBJECT")
-    if boss in GLOW_ZONES:
+    if boss in GLOW_ZONES and not rebake:   # recuisson : la carte de lueur est déjà dans le GLB
         emission_mask([o for o in bpy.data.objects if o.type == "MESH"][0], GLOW_ZONES[boss])
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_animation_mode="NLA_TRACKS",
                               export_image_format="WEBP", export_force_sampling=True, export_frame_range=False,

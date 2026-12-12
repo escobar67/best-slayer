@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-12 (Claude, fil « Corriger l'Astrarique qui s'enfonce au sol », Juan David : « quand il charge ses attaques,
+  l'Astrarix s'enfonce dans le sol », puis « le Crapaud aussi ») : **cause commune aux 4 boss Tripo** dans
+  `tools/blender/anime_boss_tripo.py` : pendant la cuisson d'un clip, les pistes NLA des clips déjà cuits restaient
+  actives, et la première clé héritait de la pose du clip précédent (corps jusqu'à 3,3 m sous le sol au début des
+  charges, qui remontait pendant la préparation). Corrigé : pistes coupées pendant la cuisson, et garde-fou qui relit
+  chaque image et remonte l'os racine si le maillage passe sous le sol (`SINK_TOLERANCE`, `unsink`). Clips recuits
+  depuis les GLB livrés (`--recuire`, maillage/os/lueur gardés, textures d'origine remises par
+  `tools/blender/garder_textures_glb.py`) : Astrarique, Mère-Crachat, Grand Recycleur, Contremaître robot. Test
+  `tests/integration/bosses/boss_clips_sol_test.gd` (rouge avant, vert après) ; mesure
+  `tools/qa/mesure_sol_boss.gd -- <boss>` ; captures `tools/qa/capture_boss_charges.gd -- <boss> <suffixe>` →
+  `production/qa/evidence/boss-sol-2026-12-12/`. Blender : `pip install bpy==5.3.1` (Python 3.13) suffit.
 - 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v7, Juan David : « il y a pas de petites particules du
   laser ? comme sur les vidéos ArtStation ») : **poussières d'énergie** (`Poussieres`, points lumineux) et **étincelles**
   (`Etincelles`, traits alignés sur leur vitesse, qui retombent) émises sur toute la longueur du rayon, en coordonnées
