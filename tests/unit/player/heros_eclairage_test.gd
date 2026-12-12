@@ -19,7 +19,8 @@ const GLOW_RANGE_MAX := 2.5
 
 
 func test_diffuse_mode_lit_l_option() -> void:
-	assert_int(Toon.diffuse_mode({})).is_equal(BaseMaterial3D.DIFFUSE_LAMBERT_WRAP)
+	assert_int(Toon.diffuse_mode({})).is_equal(BaseMaterial3D.DIFFUSE_BURLEY)
+	assert_int(Toon.diffuse_mode({"diffuse": "wrap"})).is_equal(BaseMaterial3D.DIFFUSE_LAMBERT_WRAP)
 	assert_int(Toon.diffuse_mode({"diffuse": "burley"})).is_equal(BaseMaterial3D.DIFFUSE_BURLEY)
 	assert_int(Toon.diffuse_mode({"diffuse": "lambert"})).is_equal(BaseMaterial3D.DIFFUSE_LAMBERT)
 
@@ -101,31 +102,24 @@ func test_key_direction_garde_un_soleil_haut() -> void:
 	assert_vector(HeroKeyLight.key_direction(sun, 35.0)).is_equal_approx(sun, Vector3.ONE * 0.001)
 
 
-func test_lumiere_principale_active_pour_les_heros() -> void:
+## Depuis le 2026-12-12 (physique de la lumière, retour de Juan David) : plus de lumière propre au héros.
+func test_lumiere_principale_coupee_pour_les_heros() -> void:
 	var shared := HeroKeyLight.shared_config()
 	for id: String in HEROES:
 		var c := HeroKeyLight.config(shared, GameData.get_domain("hero_%s" % id).get("look", {}))
-		assert_bool(HeroKeyLight.active(c)).override_failure_message("%s : pas de lumière principale" % id).is_true()
+		assert_bool(HeroKeyLight.active(c)).override_failure_message("%s : lumière principale encore active" % id).is_false()
 
 
-func test_lumiere_principale_n_eclaire_que_le_heros_avec_ombres() -> void:
+func test_lumiere_principale_coupee_ne_pose_rien() -> void:
 	# Arrange
 	var hero := auto_free(Node3D.new()) as Node3D
 	var model := Node3D.new()
-	var body := MeshInstance3D.new()
-	body.mesh = BoxMesh.new()
-	model.add_child(body)
 	hero.add_child(model)
 	# Act
 	var node := HeroKeyLight.install(hero, model, {})
 	# Assert
-	assert_object(node).is_not_null()
-	var light := node.get("light") as SpotLight3D
-	var mask := HeroAccent.layer_mask(HeroAccent.shared_config())
-	assert_bool(light.shadow_enabled).is_true()
-	assert_int(light.light_cull_mask).is_equal(mask)
-	assert_int(light.shadow_caster_mask).is_equal(mask)
-	assert_int(body.layers & mask).is_equal(mask)
+	assert_object(node).is_null()
+	assert_int(hero.get_child_count()).is_equal(1)
 
 
 func test_camera_direction_vient_du_cote_de_la_camera_en_plongee() -> void:

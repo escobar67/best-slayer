@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-12 (Claude, fil « Éclairer héros, ennemis et boss comme l'arène ») : **physique de la lumière sur les
+  personnages** (retour de Juan David : héros, ennemis, boss en aplats, sans ombre sur eux, pas en raccord avec
+  l'ambiance ; « de la physique de lumière, pas une règle de code »). Mesuré : les matières n'émettent rien ; la cause
+  est l'éclairage : feux et haut-fourneau sans ombre (leur lumière traversait les corps), lumières qui suivent la caméra
+  ou le héros, ambiance d'une couleur uniforme, diffusion enveloppée. Fait : `arena_look.gd > _apply_physics`
+  (`arena_fonderie.json > lighting_peint > physique` : ombres des lumières locales, SDFGI, ambiance du ciel, qualité
+  haute), fill / rim / hero_light à 0, `hero_key_light` et `hero_accent` coupés, `Toon.diffuse_mode` Burley par défaut.
+  Test `tests/unit/levels/lumiere_physique_test.gd` (vu échouer sur les anciennes données). Outils :
+  `tools/qa/diag_eclat_ennemis.gd`, `tools/qa/diag_ambiance_persos.gd`. data_version 217. À juger au PC : coût de
+  SDFGI et des ombres (34 lumières), autres arènes pas encore passées en `physique`.
 - 2026-12-12 (Claude, fil « Corriger l'Astrarique qui s'enfonce au sol », Juan David : « quand il charge ses attaques,
   l'Astrarix s'enfonce dans le sol », puis « le Crapaud aussi ») : **cause commune aux 4 boss Tripo** dans
   `tools/blender/anime_boss_tripo.py` : pendant la cuisson d'un clip, les pistes NLA des clips déjà cuits restaient
