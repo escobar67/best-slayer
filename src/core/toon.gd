@@ -1,6 +1,6 @@
 extends RefCounted
 ## Rendu « peint » façon League of Legends (décision de Juan David, 2026-11-13) : le détail vient des textures
-## peintes ; éclairage doux qui enveloppe les formes (Lambert enveloppé), reflets discrets, léger liseré de lumière
+## peintes ; diffusion physique (Burley, depuis le 2026-12-12), reflets discrets, léger liseré de lumière
 ## pour détacher la silhouette du décor. Ni aplats toon, ni contour noir : la coque de contour traversait les
 ## maillages générés et dessinait de grosses zones noires sur les héros. L'option `outline` est ignorée.
 ## Travaille sur les StandardMaterial3D existants : le code de jeu (flash, télégraphes) continue de fonctionner.
@@ -80,18 +80,17 @@ static func stylize_material(mat: BaseMaterial3D, opts: Dictionary = {}) -> Base
 	return mat
 
 
-## Modèle de diffusion d'après l'option `diffuse` : « wrap » (défaut, Lambert enveloppé du rendu peint : la lumière
-## fait le tour des formes), « burley » ou « lambert » (terminateur net : les formes ont un côté à l'ombre). Les héros
-## passent en « burley » (fil « Éclairer et ombrer les héros », 2026-12-10) : avec le Lambert enveloppé et leurs
-## matières rugueuses, une lampe de face ou de dos éclairait tout le corps et le héros paraissait plat. Pure.
-##   diffuse_mode({"diffuse": "burley"}) == BaseMaterial3D.DIFFUSE_BURLEY
+## Modèle de diffusion d'après l'option `diffuse` : « burley » (défaut depuis le 2026-12-12 : terminateur physique, les
+## formes ont un côté à l'ombre), « lambert », ou « wrap » (Lambert enveloppé de l'ancien rendu peint : la lumière fait le
+## tour des formes, personnages « en aplats » d'après Juan David). Pure.
+##   diffuse_mode({}) == BaseMaterial3D.DIFFUSE_BURLEY
 static func diffuse_mode(opts: Dictionary) -> BaseMaterial3D.DiffuseMode:
-	match str(opts.get("diffuse", "wrap")):
-		"burley":
-			return BaseMaterial3D.DIFFUSE_BURLEY
+	match str(opts.get("diffuse", "burley")):
+		"wrap":
+			return BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 		"lambert":
 			return BaseMaterial3D.DIFFUSE_LAMBERT
-	return BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	return BaseMaterial3D.DIFFUSE_BURLEY
 
 
 ## Saturation de la texture d'albédo de `mat` multipliée par `saturation` (audit AAA constat 5 : les textures Tripo
