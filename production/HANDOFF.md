@@ -22,6 +22,13 @@
   pour les cartes cuites). data_version 217. Captures `production/qa/evidence/contremaitre-teinte-2026-12-12/`
   (`tools/qa/capture_contremaitre_teinte.gd -- <carte> <suffixe>`, ≈ 5 min). Reste : bras plus larges que l'arche
   pendant la sortie (Cour), son et teinte à juger au PC.
+- 2026-12-12 (Claude, fil « Ajouter le son du laser de la Mère Crachat », Juan David : « il n'y a du son ni sur le
+  chargement du laser ni sur le laser lui-même ») : le code lançait bien `bos_mere_crachat_windup_jet` (charge),
+  `_lock` et `_attack_jet` (tir) — vérifié en jeu, Godot 4.7.2. Cause : les deux fichiers mettaient 90 % et 98 % de
+  leur énergie sous 250 Hz (infra-grave inaudible sur PC portable ou casque, masqué par la musique). Remixés par
+  `tools/audio/build_laser_crapaud_presence.py` avec la même banque (`laser_src` s1..s10) : grave d'origine gardé
+  + saturation, riser, sifflement, claquement et grésillement du rayon. Charge −28 → −17 dB(A), tir −33 → −20 dB(A),
+  mêmes durées (3,0 s / 2,7 s), aucun code ni donnée modifiés. Preuve `production/qa/evidence/laser-crapaud-son/`.
 - 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v7, Juan David : « il y a pas de petites particules du
   laser ? comme sur les vidéos ArtStation ») : **poussières d'énergie** (`Poussieres`, points lumineux) et **étincelles**
   (`Etincelles`, traits alignés sur leur vitesse, qui retombent) émises sur toute la longueur du rayon, en coordonnées
