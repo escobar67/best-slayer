@@ -248,7 +248,7 @@ func _begin_attack(id: String) -> void:
 	_windup_ticks = BossRules.telegraph_ticks(float(_attack_cfg.get("windup", 0.7)),
 			float(GameData.get_domain("bosses").get("min_telegraph", 0.5)))
 	_windup = float(_windup_ticks) / float(BossRules.TICKS_PER_SECOND)
-	Audio.play("telegraph", global_position)
+	Audio.play_boss_telegraph(boss_id, global_position)   # la sienne, jamais celle des monstres (2026-12-12)
 	_on_windup_start(_attack)
 	_enter(State.WINDUP)
 
