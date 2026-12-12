@@ -17,7 +17,8 @@ func _dump(tag: String) -> void:
 				" vol=", c.volume_db, " bus=", c.bus)
 
 func _run() -> void:
-	await create_timer(3.0).timeout
+	change_scene_to_file("res://src/ui/main_menu.tscn")
+	await create_timer(5.0).timeout
 	_dump("menu")
 	var LS := load("res://src/ui/loading_screen.gd")
 	var MC := load("res://src/core/map_catalog.gd") if ResourceLoader.exists("res://src/core/map_catalog.gd") else null

@@ -127,7 +127,7 @@ func set_arena_reverb(settings: Dictionary, bus_name := "Effets") -> AudioEffect
 
 
 ## Compensation de mixage d'un bus en dB (`audio.json` → `buses`), ajoutée au volume de chaque son qui y joue.
-## Exemple : `Audio.bus_trim_db("Musique")` → −3.0. Avant, elle était écrite sur le bus puis écrasée par les réglages.
+## Exemple : `Audio.bus_trim_db("Musique")` → −6.0. Avant, elle était écrite sur le bus puis écrasée par les réglages.
 func bus_trim_db(bus_name: String) -> float:
 	return float((cfg.get("buses", {}) as Dictionary).get(bus_name, 0.0))
 

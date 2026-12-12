@@ -39,6 +39,7 @@ const DEFAULTS := {
 	"beats_per_bar": 4,              # temps par mesure par défaut (4/4)
 	"tempo": {},                     # thème -> {"bpm", "beats_per_bar"} ; bpm 0 = pas de calage
 	"end_themes": {"victory": "victory", "defeat": "defeat"},  # piste jouée une fois en fin de partie
+	"theme_gain_db": {},             # thème (local : "local_<nom>") -> correction en dB ; absent = 0
 }
 
 static var _cfg := DEFAULTS.duplicate(true)
@@ -250,3 +251,9 @@ static func end_theme_for(outcome: int) -> String:
 		2:
 			return str(themes.get("defeat", ""))
 	return ""
+
+
+## Correction de volume propre à un thème, en dB (`theme_gain_db`) ; 0 si absent. Pure.
+## Exemple : avec {"local_home": -6.0}, theme_gain_db("local_home") → -6.0 ; theme_gain_db("arena") → 0.0.
+static func theme_gain_db(theme: String) -> float:
+	return float((setting("theme_gain_db") as Dictionary).get(theme, 0.0))

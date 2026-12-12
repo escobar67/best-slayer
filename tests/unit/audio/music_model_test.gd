@@ -162,3 +162,14 @@ func test_end_tracks_are_published_in_the_repo() -> void:
 	for outcome in [1, 2]:
 		var res := M.resolve_files(M.end_theme_for(outcome), func(p: String) -> bool: return ResourceLoader.exists(p))
 		assert_str(str(res["mode"])).override_failure_message("piste de fin %d absente" % outcome).is_equal("single")
+
+
+func test_home_menu_is_quieter_and_combat_louder_from_data() -> void:
+	# Arrange : réglages du jeu (retour de Juan David 2026-12-12 : accueil trop fort, combat inaudible)
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/audio.json"))
+	M.configure(cfg.get("music", {}))
+	# Act / Assert
+	assert_float(M.theme_gain_db("local_home")).is_less(0.0)
+	assert_float(M.theme_gain_db("arena")).is_greater(0.0)
+	assert_float(M.theme_gain_db("hub")).is_equal(0.0)
+	assert_float(M.theme_gain_db("inconnu")).is_equal(0.0)

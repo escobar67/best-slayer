@@ -126,7 +126,7 @@ func _process(delta: float) -> void:
 			var target := float(_applied_layers[i]) if theme == _applied_theme else 0.0
 			vols[i] = Model.step_volume(float(vols[i]), target, delta, -1.0 if theme == _applied_theme else fade_theme)
 			any_audible = any_audible or vols[i] > 0.001
-		_apply_volumes(t)
+		_apply_volumes(t, Model.theme_gain_db(theme))
 		if not any_audible and theme != _applied_theme and theme != _current_theme:
 			for p: AudioStreamPlayer in t["players"]:
 				p.stop()
@@ -199,11 +199,14 @@ func _apply_pause_filter(paused: bool) -> bool:
 	return false
 
 
-func _apply_volumes(t: Dictionary) -> void:
+## `gain_db` : correction propre au thème (`audio.json > music > theme_gain_db`), ajoutée sous le réglage Musique
+## des Options, qui reste la référence (il règle le bus).
+func _apply_volumes(t: Dictionary, gain_db := 0.0) -> void:
 	var vols: Array = t["vol"]
 	var players: Array = t["players"]
 	# Compensation du bus + ducking pendant un télégraphe de boss (R2, CA-03)
 	var trim := (Audio.bus_trim_db(BUS) + Audio.duck_db()) if Audio != null else 0.0
+	trim += gain_db
 	if str(t["mode"]) == "single":
 		var v := Model.single_volume(vols)
 		(players[0] as AudioStreamPlayer).volume_db = SILENT_DB if v <= 0.001 else linear_to_db(v) + trim
