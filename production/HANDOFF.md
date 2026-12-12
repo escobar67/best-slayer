@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-12 (Claude, fil « Brancher la musique de combat, victoire et défaite », Juan David : « aucune musique pendant
+  la game, ni victoire, ni défaite ») : **musique de fin de partie** + musique de combat plus audible. Sonde
+  `tools/qa/probe_musique.gd` (menu → écran de chargement → arène → victoire, avec ou sans dossier local) : `arena.ogg`
+  JOUE bien en partie (le `nordic_match.wav` du `match_theme` n'existe pas sur le PC, repli publié OK), mais trop bas :
+  réglage musique du PC 0,45 + correction fixe −6 dB du bus Musique, couverte par le combat → +3 dB sur les musiques de combat, et l'accueil local (`home.wav`, « explose les
+  oreilles » au lancement) −6 dB, par `audio.json > music > theme_gain_db` (le bus Musique garde −6 dB, le curseur
+  Musique des Options reste la référence). Fin de partie : avant, silence ; maintenant `victory.ogg` / `defeat.ogg`
+  (RandomMind, CC0, OpenGameArt), jouées une fois sans boucle (`audio.json > music > end_themes`,
+  `MusicModel.end_theme_for`, `music_service.gd > _end_theme`). Tests `tests/integration/audio/match_end_music_test.gd`
+  (vu échouer sans le correctif), `music_model_test.gd`. data_version 220. Reste : écoute par Juan David (volumes, choix
+  des pistes ; style médiéval-orchestral, à remplacer si ça ne colle pas à la DA).
 - 2026-12-12 (Claude, fil « Rouages du Grand Recycleur : vitesse et étincelles ») : **scies d'épaule** 720 tr/min
   (`bosses.json > grand_recycleur > model > rouages_vivants`), disques de flou de vitesse (`scie_flou.gdshader`, contre
   l'effet stroboscopique), jet d'étincelles permanent par scie + lumière qui vacille (`rouages_vivants.gd`).
