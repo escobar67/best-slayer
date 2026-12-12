@@ -11,6 +11,35 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-12 (Claude, fil « Brancher la musique de combat, victoire et défaite », Juan David : « aucune musique pendant
+  la game, ni victoire, ni défaite ») : **musique de fin de partie** + musique de combat plus audible. Sonde
+  `tools/qa/probe_musique.gd` (menu → écran de chargement → arène → victoire, avec ou sans dossier local) : `arena.ogg`
+  JOUE bien en partie (le `nordic_match.wav` du `match_theme` n'existe pas sur le PC, repli publié OK), mais trop bas :
+  réglage musique du PC 0,45 + correction fixe −6 dB du bus Musique, couverte par le combat → +3 dB sur les musiques de combat, et l'accueil local (`home.wav`, « explose les
+  oreilles » au lancement) −6 dB, par `audio.json > music > theme_gain_db` (le bus Musique garde −6 dB, le curseur
+  Musique des Options reste la référence). Fin de partie : avant, silence ; maintenant `victory.ogg` / `defeat.ogg`
+  (RandomMind, CC0, OpenGameArt), jouées une fois sans boucle (`audio.json > music > end_themes`,
+  `MusicModel.end_theme_for`, `music_service.gd > _end_theme`). Tests `tests/integration/audio/match_end_music_test.gd`
+  (vu échouer sans le correctif), `music_model_test.gd`. data_version 220. Reste : écoute par Juan David (volumes, choix
+  des pistes ; style médiéval-orchestral, à remplacer si ça ne colle pas à la DA).
+- 2026-12-12 (Claude, fil « Rouages du Grand Recycleur : vitesse et étincelles ») : **scies d'épaule** 720 tr/min
+  (`bosses.json > grand_recycleur > model > rouages_vivants`), disques de flou de vitesse (`scie_flou.gdshader`, contre
+  l'effet stroboscopique), jet d'étincelles permanent par scie + lumière qui vacille (`rouages_vivants.gd`).
+  **Sons des 4 boss** : boucles de présence suivant la vitesse (`boss_soundscape.gd`, `audio.json > boss_soundscape`),
+  pas lourds propres, préparation (`boss_telegraphs`, plus jamais le « telegraph » des monstres), voix, impacts reçus
+  (`boss_impacts`). Montage `tools/audio/build_boss_sounds_sfx.py`. data_version 218. Captures
+  `tools/qa/capture_rouages.gd`. Reste : écoute de Juan David ; l'Astrarique qui s'enfonce en chargeant (non traité).
+- 2026-12-12 (Claude, fil « Intégrer le Contremaître au décor », Juan David : « quand le contremaître frappe la porte,
+  ça passe à travers, on entend pas de bruits de coup de porte et il est un peu blanchâtre ») : **3 causes mesurées**
+  (`tools/qa/diag_porte_boss.gd -- <carte>`). 1) Depuis le ×1,5, ses mains passaient 2 m (Fonderie) à 3,5 m (Cour,
+  `inside_m` 1,5) devant la porte fermée : `arrival > inside_m` 6,5 m (override Cour retiré), sortie depuis
+  `walk_from_m` 3 m (le dernier coup l'emporte vers la brèche, `BossDoorArrival.lunge_ease`), voûtes `vault_m` 10.
+  2) Caméra à ~40 m de la porte : coups atténués à −18 dB (plancher P1) : `floor_db` −3 dans `audio.json` pour les
+  sons `porte_*` (`AudioService.distance_floor_db`). 3) Carte de rugosité Tripo très lisse (0,3) + liseré blanc :
+  `model > rim` 0,2, `rim_tint` 0,9, `specular` 0,3, `tint` #FFE9D4 (`BossModel.look_options`, `Toon` lit `specular`
+  pour les cartes cuites). data_version 217. Captures `production/qa/evidence/contremaitre-teinte-2026-12-12/`
+  (`tools/qa/capture_contremaitre_teinte.gd -- <carte> <suffixe>`, ≈ 5 min). Reste : bras plus larges que l'arche
+  pendant la sortie (Cour), son et teinte à juger au PC.
 - 2026-12-12 (Claude, fil « Éclairer héros, ennemis et boss comme l'arène ») : **physique de la lumière sur les
   personnages** (retour de Juan David : héros, ennemis, boss en aplats, sans ombre sur eux, pas en raccord avec
   l'ambiance ; « de la physique de lumière, pas une règle de code »). Mesuré : les matières n'émettent rien ; la cause
@@ -19,7 +48,7 @@
   (`arena_fonderie.json > lighting_peint > physique` : ombres des lumières locales, SDFGI, ambiance du ciel, qualité
   haute), fill / rim / hero_light à 0, `hero_key_light` et `hero_accent` coupés, `Toon.diffuse_mode` Burley par défaut.
   Test `tests/unit/levels/lumiere_physique_test.gd` (vu échouer sur les anciennes données). Outils :
-  `tools/qa/diag_eclat_ennemis.gd`, `tools/qa/diag_ambiance_persos.gd`. data_version 217. À juger au PC : coût de
+  `tools/qa/diag_eclat_ennemis.gd`, `tools/qa/diag_ambiance_persos.gd`. data_version 221. À juger au PC : coût de
   SDFGI et des ombres (34 lumières), autres arènes pas encore passées en `physique`.
 - 2026-12-12 (Claude, fil « Corriger l'Astrarique qui s'enfonce au sol », Juan David : « quand il charge ses attaques,
   l'Astrarix s'enfonce dans le sol », puis « le Crapaud aussi ») : **cause commune aux 4 boss Tripo** dans
@@ -3600,6 +3629,12 @@
 - 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
+- 2026-12-12 (Claude, tâche planifiée de nuit, branche `claude/nuit-1212`) : **regard extérieur du 12 décembre**
+  (`production/audits/2026-12-12.md`, 78 captures Forward+ sans mode daltonien). Notes : combat 2,5 ; lisibilité 2 ;
+  personnages 3 ; décor 3 ; ennemis et boss 3,5 ; interface 3,5 ; équilibrage 2 ; contenu 3,5 ; stabilité 3 ; audio 2.
+  Chantiers : 1 jetons d'attaque (déjà refusé par Juan David le 9, à revoir avec lui), 2 caméra et héros visible
+  (décision 3a), 3 outils de preuve (`capture_boss_epique`, `capture_levelup`, `capture_combat`, `recycler_scraps.gd:296`),
+  4 Fantassin, 5 télégraphes et zones au sol en volume.
 - 2026-12-11 (Claude, tâche planifiée de nuit, branche `claude/nuit-1211`) : **les 6 super rares de famille changent
   le combat** (audit AAA constat 8, lot 3 ; GDD Objets R16 lot 3). Élan du bourreau (`dash_strike`, frappe en zone à
   la première touche après un dash), Lames en éventail (`skill_fan`, 3 lames avec la compétence), Sève de combat

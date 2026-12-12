@@ -1,0 +1,7 @@
+SHOT radome-1-debut-audit1212-radome.jpg 0
+PERF 1-debut draw=991 objets=1470 prims=1284201
+ENEMIES 1-debut vivants=6 hors_muret=0
+SHOT radome-5-large-audit1212-radome.jpg 0
+PERF 5-large draw=998 objets=1477 prims=1291509
+ENEMIES 5-large vivants=6 hors_muret=0
+EXIT 0 DUREE 210s

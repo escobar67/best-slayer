@@ -1,0 +1,9 @@
+SHOT combat-breche-1-approche-audit1212-2026-12-12.png 0
+SHOT combat-breche-2-combo-audit1212-2026-12-12.png 0
+SHOT combat-breche-3-finisher-audit1212-2026-12-12.png 0
+SHOT combat-breche-4-competence-audit1212-2026-12-12.png 0
+SHOT combat-breche-5-melee-audit1212-2026-12-12.png 0
+SHOT combat-breche-6-dash-audit1212-2026-12-12.png 0
+SHOT combat-breche-7-vague-audit1212-2026-12-12.png 0
+SHOT combat-breche-8-apres-audit1212-2026-12-12.png 0
+EXIT 0 DUREE 127s

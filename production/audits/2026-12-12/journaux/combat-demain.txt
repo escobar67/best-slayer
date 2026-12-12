@@ -1,0 +1,9 @@
+SHOT combat-demain_9-1-approche-audit1212-2026-12-12.png 0
+SHOT combat-demain_9-2-combo-audit1212-2026-12-12.png 0
+SHOT combat-demain_9-3-finisher-audit1212-2026-12-12.png 0
+SHOT combat-demain_9-4-competence-audit1212-2026-12-12.png 0
+SHOT combat-demain_9-5-melee-audit1212-2026-12-12.png 0
+SHOT combat-demain_9-6-dash-audit1212-2026-12-12.png 0
+SHOT combat-demain_9-7-vague-audit1212-2026-12-12.png 0
+SHOT combat-demain_9-8-apres-audit1212-2026-12-12.png 0
+EXIT 0 DUREE 119s

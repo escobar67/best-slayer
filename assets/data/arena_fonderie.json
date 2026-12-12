@@ -77,5 +77,5 @@
 		"vignette_alpha": 0.32, "vignette_color": "#070A10"
 	},
 	"_boss_door": "Porte de forge du Contremaître (apparition C2) : côté et travée de l'arcade, profondeur z (m derrière la face du muret), voûte vault_m (m, sinon on voit le ciel par la brèche), lumière d'alcôve teintée forge (light_color, light_energy).",
-	"boss_door": {"side": 2, "bay": 2, "z": 1.8, "light_color": "#FF6A1A", "light_energy": 0.6, "vault_m": 4.0}
+	"boss_door": {"side": 2, "bay": 2, "z": 1.8, "light_color": "#FF6A1A", "light_energy": 0.6, "vault_m": 10.0}
 }

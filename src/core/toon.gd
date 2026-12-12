@@ -47,7 +47,9 @@ static func stylize_material(mat: BaseMaterial3D, opts: Dictionary = {}) -> Base
 		# cartes, pour que des modèles générés à part partagent la même matière (1 = la carte telle quelle).
 		mat.roughness = clampf(float(opts.get("roughness_scale", 1.0)), 0.0, 1.0)
 		mat.metallic = clampf(float(opts.get("metallic_scale", 1.0)), 0.0, 1.0)
-		mat.metallic_specular = PBR_SPECULAR
+		# `specular` : reflet des matières non métalliques (0,5 = PBR standard) ; plus bas, un modèle à carte de
+		# rugosité trop lisse cesse de refléter le ciel en voile blanc (Contremaître Tripo, 2026-12-12)
+		mat.metallic_specular = clampf(float(opts.get("specular", PBR_SPECULAR)), 0.0, 1.0)
 	else:
 		if pbr.has("roughness"):
 			mat.roughness = clampf(float(pbr["roughness"]), 0.0, 1.0)

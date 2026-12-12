@@ -190,11 +190,14 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 ## pas d'un héros. Statique et pure pour être testée sans lecteur audio.
 ##   AudioService.impact_layers(cfg, packet, faucheur)  # → ["imp_faucheur_claque", "imp_faucheur_masse"]
 static func impact_layers(config: Dictionary, packet: RefCounted, target: Object) -> Array:
-	if not is_instance_valid(target) or not target is Node or (target as Node).is_in_group("boss") \
-			or (target as Node).is_in_group("player"):
+	if not is_instance_valid(target) or not target is Node or (target as Node).is_in_group("player"):
 		return []
 	if bool(packet.soft) or str(packet.team) != "hero" or int(packet.final_damage) <= 0:
 		return []
+	# Boss (2026-12-12) : sa propre matière sonore (tôle, fonte, cristal de Faille, chair molle), `boss_impacts`
+	if (target as Node).is_in_group("boss"):
+		var bid := str(target.get("boss_id")) if "boss_id" in target else ""
+		return (config.get("boss_impacts", {}) as Dictionary).get(bid, []) as Array
 	return (config.get("enemy_impacts", {}) as Dictionary).get(str(target.get("enemy_id")), []) as Array
 
 
@@ -214,6 +217,34 @@ static func telegraph_event(config: Dictionary, enemy_id: String) -> String:
 func play_telegraph(enemy_id: String, at: Vector3, with_vocal := true) -> void:
 	play(telegraph_event(cfg, enemy_id), at)
 	var voc := vocal_event(cfg, enemy_id) if with_vocal else ""
+	if voc != "":
+		play(voc, at)
+
+
+## Son de préparation propre à un boss (2026-12-12, « l'Astrarique fait le même bruit que tous les monstres ») :
+## `audio.json > boss_telegraphs > <boss_id>`, sinon le « telegraph » commun. Statique et pure.
+##   AudioService.boss_telegraph_event(cfg, "astrarique")   # → "telegraph_astrarique"
+static func boss_telegraph_event(config: Dictionary, boss_id: String) -> String:
+	var ev := str((config.get("boss_telegraphs", {}) as Dictionary).get(boss_id, ""))
+	return ev if ev != "" and (config.get("events", {}) as Dictionary).has(ev) else "telegraph"
+
+
+## Voix d'un boss (croassement, soupape, plainte de Faille) : `audio.json > boss_vocals > <boss_id>`, "" sinon. Pure.
+static func boss_vocal_event(config: Dictionary, boss_id: String) -> String:
+	var ev := str((config.get("boss_vocals", {}) as Dictionary).get(boss_id, ""))
+	return ev if ev != "" and (config.get("events", {}) as Dictionary).has(ev) else ""
+
+
+## Joue la préparation d'attaque d'un boss (la sienne, priorité 1) et sa voix.
+## Exemple : `Audio.play_boss_telegraph(boss_id, global_position)` au passage en WINDUP.
+func play_boss_telegraph(boss_id: String, at: Vector3) -> void:
+	play(boss_telegraph_event(cfg, boss_id), at)
+	play_boss_vocal(boss_id, at)
+
+
+## Joue la voix d'un boss s'il en a une (préparation, ou de temps en temps au repos : boss_soundscape.gd).
+func play_boss_vocal(boss_id: String, at: Vector3) -> void:
+	var voc := boss_vocal_event(cfg, boss_id)
 	if voc != "":
 		play(voc, at)
 
@@ -388,7 +419,7 @@ func _make_player(ev: Dictionary, stream: AudioStream, at: Variant) -> Node:
 	var v: Dictionary = VoiceModel.variation(_u(), _u(), pitch_var_of(cfg, ev),
 		float(cfg.get("volume_variation_db", 2.0)))
 	var bus := str(ev.get("bus", ""))
-	var distance_db := 0.0 if ui else _distance_db(at as Vector3, int(ev.get("priority", 3)))
+	var distance_db := 0.0 if ui else distance_floor_db(_distance_db(at as Vector3, int(ev.get("priority", 3))), ev)
 	player.set("pitch_scale", float(v["pitch"]) * float(ev.get("pitch", 1.0)))   # « pitch » : transposition fixe
 	player.set("volume_db", float(ev.get("volume_db", 0.0)) + bus_trim_db(bus) + float(v["volume_db"]) + distance_db)
 	player.set("bus", resolve_bus(bus))
@@ -397,6 +428,13 @@ func _make_player(ev: Dictionary, stream: AudioStream, at: Variant) -> Node:
 	if not ui:
 		(player as Node3D).global_position = at
 	return player
+
+
+## Plancher d'atténuation d'un événement (`floor_db` dans audio.json, dB ≤ 0) : un son de mise en scène vu de loin
+## par la caméra (coups de la porte de forge, ~40 m) reste fort tout en gardant sa direction. Statique et pure.
+##   AudioService.distance_floor_db(-80.0, {"floor_db": -3.0})   # → -3.0
+static func distance_floor_db(distance_db: float, ev: Dictionary) -> float:
+	return maxf(distance_db, float(ev["floor_db"])) if ev.has("floor_db") else distance_db
 
 
 ## Variation de hauteur d'un événement (± fraction, audit point 28, 2026-12-04) : `pitch_var` de l'événement dans
