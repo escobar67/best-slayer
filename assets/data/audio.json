@@ -955,12 +955,12 @@
 				"boss_slam_1.wav"
 			]
 		},
-		"porte_coup_1": {"volume_db": -4.0, "bus": "Effets", "priority": 1, "duck": true, "files": ["porte_coup_1.wav"]},
-		"porte_coup_2": {"volume_db": -3.0, "bus": "Effets", "priority": 1, "duck": true, "files": ["porte_coup_2.wav"]},
-		"porte_coup_3": {"volume_db": -2.0, "bus": "Effets", "priority": 1, "duck": true, "files": ["porte_coup_3.wav"]},
-		"porte_grincement": {"volume_db": -6.0, "bus": "Effets", "priority": 1, "duck": true, "files": ["porte_grincement_1.wav"]},
-		"porte_arrachee": {"volume_db": -1.5, "bus": "Effets", "priority": 1, "duck": true, "files": ["porte_arrachee_1.wav"]},
-		"porte_chute": {"volume_db": -3.0, "bus": "Effets", "priority": 1, "duck": true, "files": ["porte_chute_1.wav"]},
+		"porte_coup_1": {"volume_db": -4.0, "bus": "Effets", "priority": 1, "floor_db": -3.0, "duck": true, "files": ["porte_coup_1.wav"]},
+		"porte_coup_2": {"volume_db": -3.0, "bus": "Effets", "priority": 1, "floor_db": -3.0, "duck": true, "files": ["porte_coup_2.wav"]},
+		"porte_coup_3": {"volume_db": -2.0, "bus": "Effets", "priority": 1, "floor_db": -3.0, "duck": true, "files": ["porte_coup_3.wav"]},
+		"porte_grincement": {"volume_db": -6.0, "bus": "Effets", "priority": 1, "floor_db": -3.0, "duck": true, "files": ["porte_grincement_1.wav"]},
+		"porte_arrachee": {"volume_db": -1.5, "bus": "Effets", "priority": 1, "floor_db": -3.0, "duck": true, "files": ["porte_arrachee_1.wav"]},
+		"porte_chute": {"volume_db": -3.0, "bus": "Effets", "priority": 1, "floor_db": -3.0, "duck": true, "files": ["porte_chute_1.wav"]},
 		"crachat_saut": {"volume_db": -4.0, "bus": "Effets", "priority": 1, "files": ["crachat_saut_1.wav"]},
 		"crachat_chute": {"volume_db": -5.0, "bus": "Effets", "priority": 1, "files": ["crachat_chute_1.wav"]},
 		"crachat_atterrissage": {"volume_db": -1.0, "bus": "Effets", "priority": 1, "duck": true, "files": ["crachat_atterrissage_1.wav"]},

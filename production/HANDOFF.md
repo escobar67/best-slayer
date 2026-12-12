@@ -20,8 +20,19 @@
   Musique des Options reste la référence). Fin de partie : avant, silence ; maintenant `victory.ogg` / `defeat.ogg`
   (RandomMind, CC0, OpenGameArt), jouées une fois sans boucle (`audio.json > music > end_themes`,
   `MusicModel.end_theme_for`, `music_service.gd > _end_theme`). Tests `tests/integration/audio/match_end_music_test.gd`
-  (vu échouer sans le correctif), `music_model_test.gd`. data_version 218. Reste : écoute par Juan David (volumes, choix
+  (vu échouer sans le correctif), `music_model_test.gd`. data_version 219. Reste : écoute par Juan David (volumes, choix
   des pistes ; style médiéval-orchestral, à remplacer si ça ne colle pas à la DA).
+- 2026-12-12 (Claude, fil « Intégrer le Contremaître au décor », Juan David : « quand le contremaître frappe la porte,
+  ça passe à travers, on entend pas de bruits de coup de porte et il est un peu blanchâtre ») : **3 causes mesurées**
+  (`tools/qa/diag_porte_boss.gd -- <carte>`). 1) Depuis le ×1,5, ses mains passaient 2 m (Fonderie) à 3,5 m (Cour,
+  `inside_m` 1,5) devant la porte fermée : `arrival > inside_m` 6,5 m (override Cour retiré), sortie depuis
+  `walk_from_m` 3 m (le dernier coup l'emporte vers la brèche, `BossDoorArrival.lunge_ease`), voûtes `vault_m` 10.
+  2) Caméra à ~40 m de la porte : coups atténués à −18 dB (plancher P1) : `floor_db` −3 dans `audio.json` pour les
+  sons `porte_*` (`AudioService.distance_floor_db`). 3) Carte de rugosité Tripo très lisse (0,3) + liseré blanc :
+  `model > rim` 0,2, `rim_tint` 0,9, `specular` 0,3, `tint` #FFE9D4 (`BossModel.look_options`, `Toon` lit `specular`
+  pour les cartes cuites). data_version 217. Captures `production/qa/evidence/contremaitre-teinte-2026-12-12/`
+  (`tools/qa/capture_contremaitre_teinte.gd -- <carte> <suffixe>`, ≈ 5 min). Reste : bras plus larges que l'arche
+  pendant la sortie (Cour), son et teinte à juger au PC.
 - 2026-12-12 (Claude, fil « Corriger l'Astrarique qui s'enfonce au sol », Juan David : « quand il charge ses attaques,
   l'Astrarix s'enfonce dans le sol », puis « le Crapaud aussi ») : **cause commune aux 4 boss Tripo** dans
   `tools/blender/anime_boss_tripo.py` : pendant la cuisson d'un clip, les pistes NLA des clips déjà cuits restaient

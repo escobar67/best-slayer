@@ -91,3 +91,27 @@ func test_other_bosses_still_rise_from_the_ground() -> void:
 	var arrival := boss.find_child("Arrival", true, false)
 	assert_object(arrival).is_not_null()
 	assert_str(arrival.get_script().resource_path).not_contains("boss_door_arrival")
+
+
+func test_contremaitre_blows_stop_on_the_closed_door() -> void:
+	# Arrange : retour de Juan David (2026-12-12) « quand il frappe la porte, ça passe à travers » (modèle ×1,5)
+	var door := get_tree().get_nodes_in_group(&"boss_door")[0] as Node3D
+	var waves := arena.get_node("WaveManager")
+	waves.call("practice_spawn_boss", "contremaitre")
+	var boss := waves.get("boss") as Node3D
+	var hits: Array = ((boss.get("boss") as Dictionary)["arrival"] as Dictionary)["hits"]
+	var burst_t := float((hits[hits.size() - 1] as Array)[0])
+	var to_door := Transform3D(door.global_basis.orthonormalized(), door.global_position).affine_inverse()
+	var reach := -INF
+	# Act : avancée maximale des os du modèle (repère de la porte, + = côté arène) tant que la porte tient
+	var elapsed := 0.0
+	while elapsed < burst_t - 0.05:
+		await get_tree().physics_frame
+		elapsed += 1.0 / Engine.physics_ticks_per_second
+		for s: Node in boss.find_children("*", "Skeleton3D", true, false):
+			var sk := s as Skeleton3D
+			for b in sk.get_bone_count():
+				reach = maxf(reach, (to_door * (sk.global_transform * sk.get_bone_global_pose(b).origin)).z)
+	# Assert : les mains (et le pilon qui les dépasse) restent derrière le fer
+	assert_float(reach).override_failure_message("os à %.2f m de la porte (côté arène si > 0)" % reach) \
+			.is_less(-1.2)

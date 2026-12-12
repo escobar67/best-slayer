@@ -388,7 +388,7 @@ func _make_player(ev: Dictionary, stream: AudioStream, at: Variant) -> Node:
 	var v: Dictionary = VoiceModel.variation(_u(), _u(), pitch_var_of(cfg, ev),
 		float(cfg.get("volume_variation_db", 2.0)))
 	var bus := str(ev.get("bus", ""))
-	var distance_db := 0.0 if ui else _distance_db(at as Vector3, int(ev.get("priority", 3)))
+	var distance_db := 0.0 if ui else distance_floor_db(_distance_db(at as Vector3, int(ev.get("priority", 3))), ev)
 	player.set("pitch_scale", float(v["pitch"]) * float(ev.get("pitch", 1.0)))   # « pitch » : transposition fixe
 	player.set("volume_db", float(ev.get("volume_db", 0.0)) + bus_trim_db(bus) + float(v["volume_db"]) + distance_db)
 	player.set("bus", resolve_bus(bus))
@@ -397,6 +397,13 @@ func _make_player(ev: Dictionary, stream: AudioStream, at: Variant) -> Node:
 	if not ui:
 		(player as Node3D).global_position = at
 	return player
+
+
+## Plancher d'atténuation d'un événement (`floor_db` dans audio.json, dB ≤ 0) : un son de mise en scène vu de loin
+## par la caméra (coups de la porte de forge, ~40 m) reste fort tout en gardant sa direction. Statique et pure.
+##   AudioService.distance_floor_db(-80.0, {"floor_db": -3.0})   # → -3.0
+static func distance_floor_db(distance_db: float, ev: Dictionary) -> float:
+	return maxf(distance_db, float(ev["floor_db"])) if ev.has("floor_db") else distance_db
 
 
 ## Variation de hauteur d'un événement (± fraction, audit point 28, 2026-12-04) : `pitch_var` de l'événement dans

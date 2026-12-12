@@ -92,3 +92,31 @@ func test_tank_and_contremaitre_have_material_data() -> void:
 	assert_bool(Toon.material_settings(block, "contremaitre_peint").has("roughness")).is_true()
 	# La lueur (point faible) garde son réglage d'émission : aucun bloc ne la vise
 	assert_bool(Toon.material_settings(block, "contremaitre_lueur").is_empty()).is_true()
+
+
+func test_baked_maps_take_specular_from_options_else_standard() -> void:
+	# Arrange : matière à cartes cuites (rugosité/métal en texture), comme le Contremaître Tripo
+	var a := StandardMaterial3D.new()
+	a.roughness_texture = ImageTexture.create_from_image(Image.create(2, 2, false, Image.FORMAT_RGB8))
+	var b := a.duplicate() as StandardMaterial3D
+	# Act
+	Toon.stylize_material(a, {"specular": 0.3})
+	Toon.stylize_material(b, {})
+	# Assert : reflet réglé par les données (2026-12-12, « un peu blanchâtre »), 0,5 PBR sinon
+	assert_float(a.metallic_specular).is_equal_approx(0.3, 0.0001)
+	assert_float(b.metallic_specular).is_equal_approx(Toon.PBR_SPECULAR, 0.0001)
+
+
+func test_contremaitre_look_is_toned_down_to_blend_with_the_arena() -> void:
+	# Arrange
+	const BossModel := preload("res://src/gameplay/bosses/boss_model.gd")
+	var model: Dictionary = (GameData.get_domain("bosses")["contremaitre"] as Dictionary)["model"]
+	# Act
+	var o := BossModel.look_options(model)
+	var plain := BossModel.look_options({})
+	# Assert : liseré moins blanc et reflet sous le PBR standard ; les autres boss gardent le rendu habituel
+	assert_float(float(o["rim"]) * (1.0 - float(o["rim_tint"]))).is_less(0.3 * (1.0 - 0.2))
+	assert_float(float(o["specular"])).is_less(Toon.PBR_SPECULAR)
+	assert_float(float(plain["rim"])).is_equal(0.3)
+	assert_float(float(plain["rim_tint"])).is_equal(0.2)
+	assert_bool(plain.has("specular")).is_false()
