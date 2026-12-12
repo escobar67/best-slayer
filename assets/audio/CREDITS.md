@@ -144,3 +144,4 @@ Sounds » (OGA-BY), « Fire Loop » de qubodup (CC-BY 3.0), « 12/13 Ambient Mac
 
 Voix (bus Voix) : aucune réplique publiée. Le branchement est prêt (`audio.json > voice_events`, vide) : voir
 `production/HANDOFF.md`, entrée du constat 15.
+| `sfx/bos_mere_crachat_lock_1.wav`, `bos_mere_crachat_windup_jet_1.wav`, `bos_mere_crachat_attack_jet_1.wav` (laser du Crapaud : verrou, charge, tir) | Montés par `tools/audio/build_laser_crapaud_sfx.py` (2026-12-10) à partir de la banque de Juan David (`tools/audio/SFX`, packs et extraits nommés dans l'en-tête du script) ; charge et tir rendus audibles le 2026-12-12 par `tools/audio/build_laser_crapaud_presence.py` (mêmes extraits, plus de grave seul) | Licences des packs d'origine de la banque |
