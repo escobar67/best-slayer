@@ -16,7 +16,7 @@
   l'effet stroboscopique), jet d'étincelles permanent par scie + lumière qui vacille (`rouages_vivants.gd`).
   **Sons des 4 boss** : boucles de présence suivant la vitesse (`boss_soundscape.gd`, `audio.json > boss_soundscape`),
   pas lourds propres, préparation (`boss_telegraphs`, plus jamais le « telegraph » des monstres), voix, impacts reçus
-  (`boss_impacts`). Montage `tools/audio/build_boss_sounds_sfx.py`. data_version 217. Captures
+  (`boss_impacts`). Montage `tools/audio/build_boss_sounds_sfx.py`. data_version 218. Captures
   `tools/qa/capture_rouages.gd`. Reste : écoute de Juan David ; l'Astrarique qui s'enfonce en chargeant (non traité).
 - 2026-12-12 (Claude, fil « Intégrer le Contremaître au décor », Juan David : « quand le contremaître frappe la porte,
   ça passe à travers, on entend pas de bruits de coup de porte et il est un peu blanchâtre ») : **3 causes mesurées**
