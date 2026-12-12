@@ -5,11 +5,14 @@ extends Node3D
 ## - 3 gros morceaux dans l'aire de jeu (`bosses.json > grand_recycleur > scraps > big`) : épaves solides
 ##   (StaticBody3D, calque 1) d'au plus 1 m de haut ; on monte dessus, les ennemis les contournent et un ennemi projeté
 ##   contre l'un d'eux est étourdi comme contre un mur (enemy_base.gd, `_check_wall_slam`).
-## - 6 à 8 petits morceaux dans le décor inaccessible mais visible (`decor`) : sommets de murs, galeries, corniches
-##   trouvés par un rayon tombé du ciel au-delà du bord de l'arène ; purement visuels.
+## - Petits morceaux dans le décor inaccessible mais visible (`decor`) : sommets de murs, galeries, corniches trouvés
+##   par un rayon tombé du ciel au-delà du bord de l'arène ; purement visuels. Un par secteur angulaire (2026-12-12,
+##   retour de Juan David : « répartir tous les morceaux sur toute l'arène et dans le décor ») : ils viennent de partout.
+## - Débris bas au sol de l'aire de jeu (`floor`), entre le centre dégagé et les murs, un par secteur ; visuels, sous
+##   0,5 m (on passe dessus), ils rejoignent le boss avec les autres.
 ## - Places tirées de la graine de la partie (flux dérivé « recycleur », sans consommer les flux de jeu) et des
 ##   collisions du décor : identiques chez tous les joueurs d'une coop.
-## - À l'arrivée du boss, boss_assemble_arrival.gd fait voler les morceaux jusqu'à lui (`lift_all`) ; à sa mort
+## - À l'arrivée du boss, boss_assemble_arrival.gd fait voler les morceaux jusqu'à lui un à un ; à sa mort
 ##   (`scatter`), les gros retombent ailleurs, entre `scatter_radius` m du point de mort et à plus de
 ##   `hero_clearance_m` d'un héros, et les petits regagnent le décor.
 ##
@@ -25,6 +28,9 @@ var big: Array[StaticBody3D] = []
 var decor: Array[Node3D] = []
 ## Places des petits morceaux dans le décor (repère global), où ils reviennent après la mort du boss.
 var decor_spots: Array[Transform3D] = []
+## Débris au sol de l'aire de jeu (visuels) et leurs places, où ils reviennent après la mort du boss.
+var floor_bits: Array[Node3D] = []
+var floor_spots: Array[Transform3D] = []
 var cfg := {}
 var _seed := 0
 var _scatters := 0
@@ -84,32 +90,73 @@ static func plan_decor(seed_value: int, c: Dictionary, top_at: Callable, edge_m:
 	var reach: Array = d.get("beyond_edge_m", [1.0, 12.0])
 	var min_h := float(d.get("min_height_m", 1.4))
 	var spacing := float(d.get("spacing_m", 5.0))
-	var tries := int(d.get("attempts", 120))
+	var tries := maxi(int(d.get("attempts_per_sector", 24)), 2)
+	var turn := rng.range_f(0.0, TAU)
 	var out: Array = []
-	for attempt in tries:
-		if out.size() >= count:
-			break
-		var a := rng.range_f(0.0, TAU)
-		var r := edge_m + rng.range_f(float(reach[0]), float(reach[1]))
-		# Aire de jeu carrée : la distance se compte au bord du carré (sinon, en diagonale, un morceau tomberait dedans)
-		var dir := Vector2(cos(a), sin(a))
-		var p2 := dir * r / maxf(absf(dir.x), absf(dir.y))
-		var model := str(models[rng.int_range(0, models.size() - 1)])
-		var yaw := rng.range_f(0.0, TAU)
-		var sc := rng.range_f(float((d.get("scale", [0.5, 0.75]) as Array)[0]), float((d.get("scale", [0.5, 0.75]) as Array)[1]))
-		var tilt := rng.range_f(-0.25, 0.25)
-		var hit: Variant = top_at.call(p2)
-		if not (hit is Vector3):
-			continue
-		if (hit as Vector3).y < min_h and attempt < tries / 2:
-			continue
-		var near := false
-		for o: Dictionary in out:
-			if Vector2((o["pos"] as Vector3).x, (o["pos"] as Vector3).z).distance_to(p2) < spacing:
-				near = true
+	# Un morceau par secteur angulaire (`count` secteurs égaux) : ils entourent l'arène au lieu de se grouper
+	for sector in count:
+		for attempt in tries:
+			var a := turn + TAU * (float(sector) + rng.range_f(0.1, 0.9)) / float(count)
+			var r := edge_m + rng.range_f(float(reach[0]), float(reach[1]))
+			# Aire de jeu carrée : la distance se compte au bord du carré (sinon, en diagonale, un morceau tomberait dedans)
+			var dir := Vector2(cos(a), sin(a))
+			var p2 := dir * r / maxf(absf(dir.x), absf(dir.y))
+			var model := str(models[rng.int_range(0, models.size() - 1)])
+			var yaw := rng.range_f(0.0, TAU)
+			var sc_band: Array = d.get("scale", [0.5, 0.75])
+			var sc := rng.range_f(float(sc_band[0]), float(sc_band[1]))
+			var tilt := rng.range_f(-0.25, 0.25)
+			var hit: Variant = top_at.call(p2)
+			if not (hit is Vector3):
+				continue
+			if (hit as Vector3).y < min_h and attempt < tries / 2:
+				continue
+			var near := false
+			for o: Dictionary in out:
+				if Vector2((o["pos"] as Vector3).x, (o["pos"] as Vector3).z).distance_to(p2) < spacing:
+					near = true
+					break
+			if not near:
+				out.append({"model": model, "pos": hit, "yaw": yaw, "scale": sc, "tilt": tilt})
 				break
-		if not near:
-			out.append({"model": model, "pos": hit, "yaw": yaw, "scale": sc, "tilt": tilt})
+	return out
+
+
+## Places des débris au sol de l'aire de jeu : [{model, pos: Vector2, yaw, scale}], un par secteur angulaire, entre
+## `floor > radius` m du centre (jamais sous `clear_m`) ; `is_free(pos, size, yaw)` comme pour les gros ; à plus de
+## `floor > spacing_m` des autres et de `avoid` (places des gros). Même graine ⇒ mêmes places. Pur.
+static func plan_floor(seed_value: int, c: Dictionary, is_free: Callable, avoid: Array = [], clear_m := 0.0) -> Array:
+	var rng := GameRng.new(seed_value ^ 0xF1002)
+	var f: Dictionary = c.get("floor", {})
+	if f.is_empty():
+		return []
+	var count := rng.int_range(int(f.get("count_min", 6)), int(f.get("count_max", 8)))
+	var models: Array = f.get("models", ["scrap_claw"])
+	var band: Array = f.get("radius", [13.0, 22.0])
+	var spacing := float(f.get("spacing_m", 4.0))
+	var foot := float(f.get("footprint_m", 1.0))
+	var tries := maxi(int(f.get("attempts_per_sector", 20)), 1)
+	var turn := rng.range_f(0.0, TAU)
+	var out: Array = []
+	for sector in count:
+		for attempt in tries:
+			var a := turn + TAU * (float(sector) + rng.range_f(0.1, 0.9)) / float(count)
+			var pos := Vector2(cos(a), sin(a)) * rng.range_f(maxf(float(band[0]), clear_m + foot), float(band[1]))
+			var yaw := rng.range_f(0.0, TAU)
+			var sc_band: Array = f.get("scale", [0.4, 0.55])
+			var sc := rng.range_f(float(sc_band[0]), float(sc_band[1]))
+			var model := str(models[rng.int_range(0, models.size() - 1)])
+			var ok := true
+			for o: Dictionary in out:
+				if pos.distance_to(o["pos"]) < spacing:
+					ok = false
+					break
+			for p: Vector2 in avoid:
+				if ok and pos.distance_to(p) < spacing:
+					ok = false
+			if ok and is_free.call(pos, Vector3(foot, 0.5, foot), yaw):
+				out.append({"model": model, "pos": pos, "yaw": yaw, "scale": sc})
+				break
 	return out
 
 
@@ -121,8 +168,19 @@ func build(master_seed: int, scraps_cfg: Dictionary, edge_m: float) -> void:
 	_seed = scraps_seed(master_seed)
 	name = "RecyclerScraps"
 	add_to_group(GROUP)
-	for p: Dictionary in plan_big(_seed, cfg, _is_free, Vector2.ZERO, [], [], 0.0, float(cfg.get("center_clear_m", 0.0))):
+	var clear := float(cfg.get("center_clear_m", 0.0))
+	var big_at: Array = []
+	for p: Dictionary in plan_big(_seed, cfg, _is_free, Vector2.ZERO, [], [], 0.0, clear):
 		_make_big(p, Vector3(p["pos"].x, _floor_y(p["pos"]), p["pos"].y))
+		big_at.append(p["pos"])
+	for p: Dictionary in plan_floor(_seed, cfg, _is_free, big_at, clear):
+		var n := _make_visual(str(p["model"]))
+		n.name = "Floor%d" % floor_bits.size()
+		add_child(n)
+		var at := Vector3(p["pos"].x, _floor_y(p["pos"]), p["pos"].y)
+		n.transform = Transform3D(Basis(Vector3.UP, float(p["yaw"])).scaled(Vector3.ONE * float(p["scale"])), at)
+		floor_bits.append(n)
+		floor_spots.append(n.global_transform)
 	for p: Dictionary in plan_decor(_seed, cfg, _top_at, edge_m):
 		var n := _make_visual(str(p["model"]))
 		n.name = "Decor%d" % decor.size()
@@ -140,11 +198,12 @@ func set_solid(on: bool) -> void:
 			b.collision_layer = 1 if on else 0
 
 
-## Tous les morceaux (gros puis petits), pour l'assemblage.
+## Tous les morceaux (gros, débris au sol, puis ceux du décor), pour l'assemblage.
 func all_pieces() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for b in big:
 		out.append(b)
+	out.append_array(floor_bits)
 	out.append_array(decor)
 	return out
 
@@ -183,6 +242,13 @@ func scatter(center: Vector3, heroes: Array) -> void:
 		n.visible = true
 		n.global_transform = Transform3D(n.global_transform.basis, center + Vector3.UP * 2.5)
 		fly(n, decor_spots[i], dur * 1.4 + 0.1 * i, float(cfg.get("scatter_apex_m", 6.0)) * 1.6, false)
+	for i in floor_bits.size():
+		var n := floor_bits[i]
+		if not is_instance_valid(n):
+			continue
+		n.visible = true
+		n.global_transform = Transform3D(n.global_transform.basis, center + Vector3.UP * 2.2)
+		fly(n, floor_spots[i], dur * 1.2 + 0.08 * i, float(cfg.get("scatter_apex_m", 6.0)), false)
 
 
 ## Branche la retombée sur la mort de `boss` (après `scatter_delay_s`, le temps que la dépouille éclate).

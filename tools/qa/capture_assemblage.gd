@@ -11,10 +11,16 @@ extends SceneTree
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const BossFocus := preload("res://src/gameplay/camera/boss_focus.gd")
-const OUT := "res://production/qa/evidence/assemblage-recycleur-2026-12-11/"
-## Instants (s depuis l'apparition) et noms des captures
-const PLAN := [[0.4, "03-tremble"], [1.1, "04-envol"], [1.8, "05-vol"], [2.5, "06-arrivee"], [3.05, "07-emboite"],
-	[3.3, "08-vapeur"], [3.8, "09-cri"], [4.4, "10-carte"]]
+const OUT := "res://production/qa/evidence/assemblage-recycleur-2026-12-12/"
+## Instants (s depuis l'apparition) et noms des captures, calés sur le calendrier un à un (2026-12-12) : n morceaux.
+## Chargé à l'exécution : le script d'arrivée nomme des autoloads absents au lancement de ce SceneTree.
+static func plan_for(n: int, c: Dictionary) -> Array:
+	var BAA: Script = load("res://src/vfx/boss_assemble_arrival.gd")
+	return [[0.4, "03-tremble"], [BAA.land_time(0, n, c) - 0.05, "04-premier"],
+		[BAA.land_time(n / 4, n, c) + 0.05, "05-quart"], [BAA.land_time(n / 2, n, c) + 0.05, "06-moitie"],
+		[BAA.land_time(3 * n / 4, n, c) + 0.05, "07-trois-quarts"], [BAA.land_time(n - 1, n, c) + 0.05, "08-dernier"],
+		[BAA.roar_time(n, c) + 0.05, "09-cri"], [BAA.reveal_time(n, c) + 0.3, "10-carte"]]
+
 
 var _map := "fonderie"
 var _suffix := "v1"
@@ -76,7 +82,9 @@ func _run() -> void:
 		await _shot("02-decor")
 	waves.call("practice_spawn_boss", "grand_recycleur")
 	var boss: Node3D = waves.get("boss")
-	var plan := PLAN.duplicate(true)
+	var n: int = (scraps.call("all_pieces") as Array).size()
+	var plan := plan_for(n, (GameData.get_domain("bosses")["grand_recycleur"] as Dictionary)["arrival"])
+	print("MORCEAUX ", n)
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
 	var elapsed := 0.0
 	Engine.max_physics_steps_per_frame = 1
