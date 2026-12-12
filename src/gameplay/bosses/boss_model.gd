@@ -23,6 +23,7 @@ const ShockwaveFx := preload("res://src/vfx/shockwave_fx.gd")
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 const BossShatter := preload("res://src/vfx/boss_shatter.gd")
 const RouagesVivants := preload("res://src/gameplay/bosses/rouages_vivants.gd")
+const BossSoundscape := preload("res://src/gameplay/bosses/boss_soundscape.gd")
 
 ## États de boss_base.gd (State).
 enum { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED, REPOSITION }
@@ -47,6 +48,8 @@ var _step_left := 0.0
 var _dead := false
 var _glow_mats: Array = []
 var _rouages: Node
+## Présence sonore continue (boucles, voix au repos ; boss_soundscape.gd), null si le boss n'en a pas.
+var soundscape: Node
 var _glow_rest: Array = []
 ## Arrivée du boss (sortie de terre, grondement, impact) tant qu'elle se joue ; null ensuite ou si elle est coupée.
 var arrival: Node
@@ -171,6 +174,8 @@ func setup(p_boss: Node3D, model_cfg: Dictionary) -> Array:
 		GrappinChaine.install(model, (boss_cfg as Dictionary).get("grappin_chaine", {}), spring)
 	# Rouages d'épaule du Grand Recycleur qui tournent tant qu'il vit (model.rouages_vivants)
 	_rouages = RouagesVivants.install(model, cfg.get("rouages_vivants", {}))
+	# Présence sonore du boss (audio.json > boss_soundscape, 2026-12-12 : « le boss ne fait aucun bruit »)
+	soundscape = BossSoundscape.install(self, boss, boss_id, _rouages)
 	player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if player != null:
 		add_clip_aliases(player, cfg.get("clip_alias", {}))
@@ -383,6 +388,8 @@ func _on_died(_boss: Node3D) -> void:
 	_dead = true
 	if _rouages != null and is_instance_valid(_rouages):
 		_rouages.call("stop")
+	if soundscape != null and is_instance_valid(soundscape):
+		soundscape.call("fade_out", 1.5)
 	for i in _glow_mats.size():
 		var m := _glow_mats[i] as BaseMaterial3D
 		create_tween().tween_property(m, "emission_energy_multiplier", 0.0, 1.2)

@@ -980,12 +980,15 @@
 			]
 		},
 		"bos_contremaitre_step": {
-			"pitch_var": 0.09,
-			"volume_db": -13.0,
+			"_doc": "Pas lourd du boss. Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"pitch_var": 0.08,
+			"volume_db": -3.0,
 			"bus": "Effets",
-			"priority": 3,
+			"priority": 2,
 			"files": [
-				"bos_contremaitre_step_1.wav"
+				"ct_pas_1.ogg",
+				"ct_pas_2.ogg",
+				"ct_pas_3.ogg"
 			]
 		},
 		"bos_contremaitre_hit": {
@@ -1038,12 +1041,15 @@
 			]
 		},
 		"bos_mere_crachat_step": {
-			"pitch_var": 0.09,
-			"volume_db": -13.0,
+			"_doc": "Pas lourd du boss. Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"pitch_var": 0.08,
+			"volume_db": -5.0,
 			"bus": "Effets",
-			"priority": 3,
+			"priority": 2,
 			"files": [
-				"bos_mere_crachat_step_1.wav"
+				"mc_pas_1.ogg",
+				"mc_pas_2.ogg",
+				"mc_pas_3.ogg"
 			]
 		},
 		"bos_mere_crachat_hop": {
@@ -1145,12 +1151,212 @@
 			]
 		},
 		"bos_grand_recycleur_step": {
-			"pitch_var": 0.09,
-			"volume_db": -13.0,
+			"_doc": "Pas lourd du boss. Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"pitch_var": 0.08,
+			"volume_db": -3.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"rec_pas_1.ogg",
+				"rec_pas_2.ogg",
+				"rec_pas_3.ogg"
+			]
+		},
+		"telegraph_grand_recycleur": {
+			"_doc": "Préparation propre au boss (remplace le « telegraph » des monstres). Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"volume_db": -1.0,
+			"bus": "Effets",
+			"priority": 1,
+			"duck": "boss",
+			"files": [
+				"telegraph_grand_recycleur_1.ogg"
+			]
+		},
+		"voc_grand_recycleur": {
+			"_doc": "Voix du boss : avec chaque préparation et de temps en temps au repos. Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"pitch_var": 0.06,
+			"volume_db": -4.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"voc_grand_recycleur_1.ogg",
+				"voc_grand_recycleur_2.ogg",
+				"voc_grand_recycleur_3.ogg"
+			]
+		},
+		"imp_grand_recycleur": {
+			"_doc": "Matière du boss quand un héros le frappe. Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"pitch_var": 0.08,
+			"volume_db": -7.0,
 			"bus": "Effets",
 			"priority": 3,
 			"files": [
-				"bos_grand_recycleur_step_1.wav"
+				"imp_grand_recycleur_1.ogg",
+				"imp_grand_recycleur_2.ogg",
+				"imp_grand_recycleur_3.ogg",
+				"imp_grand_recycleur_4.ogg"
+			]
+		},
+		"telegraph_contremaitre": {
+			"_doc": "Préparation propre au boss (remplace le « telegraph » des monstres). Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"volume_db": -1.0,
+			"bus": "Effets",
+			"priority": 1,
+			"duck": "boss",
+			"files": [
+				"telegraph_contremaitre_1.ogg"
+			]
+		},
+		"voc_contremaitre": {
+			"_doc": "Voix du boss : avec chaque préparation et de temps en temps au repos. Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"pitch_var": 0.06,
+			"volume_db": -4.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"voc_contremaitre_1.ogg",
+				"voc_contremaitre_2.ogg"
+			]
+		},
+		"imp_contremaitre": {
+			"_doc": "Matière du boss quand un héros le frappe. Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"pitch_var": 0.08,
+			"volume_db": -7.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"imp_contremaitre_1.ogg",
+				"imp_contremaitre_2.ogg",
+				"imp_contremaitre_3.ogg",
+				"imp_contremaitre_4.ogg"
+			]
+		},
+		"telegraph_astrarique": {
+			"_doc": "Préparation propre au boss (remplace le « telegraph » des monstres). Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"volume_db": -1.0,
+			"bus": "Effets",
+			"priority": 1,
+			"duck": "boss",
+			"files": [
+				"telegraph_astrarique_1.ogg"
+			]
+		},
+		"voc_astrarique": {
+			"_doc": "Voix du boss : avec chaque préparation et de temps en temps au repos. Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"pitch_var": 0.06,
+			"volume_db": -4.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"voc_astrarique_1.ogg",
+				"voc_astrarique_2.ogg",
+				"voc_astrarique_3.ogg"
+			]
+		},
+		"imp_astrarique": {
+			"_doc": "Matière du boss quand un héros le frappe. Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"pitch_var": 0.08,
+			"volume_db": -7.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"imp_astrarique_1.ogg",
+				"imp_astrarique_2.ogg",
+				"imp_astrarique_3.ogg",
+				"imp_astrarique_4.ogg"
+			]
+		},
+		"telegraph_mere_crachat": {
+			"_doc": "Préparation propre au boss (remplace le « telegraph » des monstres). Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"volume_db": -1.0,
+			"bus": "Effets",
+			"priority": 1,
+			"duck": "boss",
+			"files": [
+				"telegraph_mere_crachat_1.ogg"
+			]
+		},
+		"voc_mere_crachat": {
+			"_doc": "Voix du boss : avec chaque préparation et de temps en temps au repos. Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"pitch_var": 0.06,
+			"volume_db": -4.0,
+			"bus": "Effets",
+			"priority": 2,
+			"files": [
+				"voc_mere_crachat_1.ogg",
+				"voc_mere_crachat_2.ogg",
+				"voc_mere_crachat_3.ogg",
+				"voc_mere_crachat_4.ogg"
+			]
+		},
+		"imp_mere_crachat": {
+			"_doc": "Matière du boss quand un héros le frappe. Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"pitch_var": 0.08,
+			"volume_db": -7.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"imp_mere_crachat_1.ogg",
+				"imp_mere_crachat_2.ogg",
+				"imp_mere_crachat_3.ogg",
+				"imp_mere_crachat_4.ogg"
+			]
+		},
+		"rec_moteur_loop": {
+			"_doc": "Moteur du Grand Recycleur (boucle). Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"volume_db": 0.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"rec_moteur_loop.wav"
+			]
+		},
+		"rec_scies_loop": {
+			"_doc": "Scies d'épaule qui sifflent et grincent (boucle, hauteur = vitesse). Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"volume_db": 0.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"rec_scies_loop.wav"
+			]
+		},
+		"ct_chaine_loop": {
+			"_doc": "Chaîne du Contremaître qui cliquette (boucle). Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"volume_db": 0.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"ct_chaine_loop.wav"
+			]
+		},
+		"as_bourdon_loop": {
+			"_doc": "Bourdon psychique de l'Astrarique (boucle). Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"volume_db": 0.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"as_bourdon_loop.wav"
+			]
+		},
+		"mc_gargouille_loop": {
+			"_doc": "Gargouillis de la Mère-Crachat (boucle). Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"volume_db": 0.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"mc_gargouille_loop.wav"
+			]
+		},
+		"rec_etincelles": {
+			"_doc": "Crépitement d'une grosse gerbe d'étincelles des scies. Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+			"pitch_var": 0.1,
+			"volume_db": -9.0,
+			"bus": "Effets",
+			"priority": 3,
+			"files": [
+				"rec_etincelles_1.ogg",
+				"rec_etincelles_2.ogg",
+				"rec_etincelles_3.ogg"
 			]
 		},
 		"bos_grand_recycleur_hit": {
@@ -1627,6 +1833,99 @@
 		"tank": "enemy_tank_voc",
 		"petard": "enemy_petard_voc",
 		"fissureur": "enemy_fissureur_voc"
+	},
+	"_boss_telegraphs": "Préparation propre à chaque boss (boss_base.gd, Audio.play_boss_telegraph) ; absent = « telegraph » commun. 2026-12-12 : « l'Astrarique fait le même bruit que tous les monstres ».",
+	"boss_telegraphs": {
+		"grand_recycleur": "telegraph_grand_recycleur",
+		"contremaitre": "telegraph_contremaitre",
+		"astrarique": "telegraph_astrarique",
+		"mere_crachat": "telegraph_mere_crachat"
+	},
+	"_boss_vocals": "Voix de chaque boss, jouée avec la préparation et au repos (boss_soundscape.gd > idle_vocal_s).",
+	"boss_vocals": {
+		"grand_recycleur": "voc_grand_recycleur",
+		"contremaitre": "voc_contremaitre",
+		"astrarique": "voc_astrarique",
+		"mere_crachat": "voc_mere_crachat"
+	},
+	"_boss_impacts": "Matière sonore d'un boss frappé par un héros (AudioService.impact_layers).",
+	"boss_impacts": {
+		"grand_recycleur": [
+			"imp_grand_recycleur"
+		],
+		"contremaitre": [
+			"imp_contremaitre"
+		],
+		"astrarique": [
+			"imp_astrarique"
+		],
+		"mere_crachat": [
+			"imp_mere_crachat"
+		]
+	},
+	"_boss_soundscape": "Présence continue de chaque boss (boss_soundscape.gd) : boucles collées au boss (db au repos, + moving_db en marche, hauteur qui suit les rouages), voix au repos tous les idle_vocal_s.",
+	"boss_soundscape": {
+		"grand_recycleur": {
+			"loops": [
+				{
+					"event": "rec_moteur_loop",
+					"db": -11.0,
+					"moving_db": 4.0
+				},
+				{
+					"event": "rec_scies_loop",
+					"db": -10.0,
+					"moving_db": 0.0,
+					"pitch_from": "rpm",
+					"rpm_ref": 720.0,
+					"pitch_min": 0.85,
+					"pitch_max": 1.5
+				}
+			],
+			"idle_vocal_s": [
+				5.0,
+				9.0
+			]
+		},
+		"contremaitre": {
+			"loops": [
+				{
+					"event": "ct_chaine_loop",
+					"db": -17.0,
+					"moving_db": 10.0
+				}
+			],
+			"idle_vocal_s": [
+				6.0,
+				11.0
+			]
+		},
+		"astrarique": {
+			"loops": [
+				{
+					"event": "as_bourdon_loop",
+					"db": -9.0,
+					"moving_db": 2.0
+				}
+			],
+			"idle_vocal_s": [
+				4.0,
+				8.0
+			]
+		},
+		"mere_crachat": {
+			"loops": [
+				{
+					"event": "mc_gargouille_loop",
+					"db": -15.0,
+					"moving_db": 2.0
+				}
+			],
+			"idle_vocal_s": [
+				3.5,
+				7.0
+			]
+		}
 	},
 	"_ambience": "Boucles d'ambiance par arène (arena_maps.json > maps.<id>.ambience) sur le bus Ambiance ; ambience_fade_s = fondus (s).",
 	"ambience_fade_s": 2.5,

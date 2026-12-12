@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-12 (Claude, fil « Rouages du Grand Recycleur : vitesse et étincelles ») : **scies d'épaule** 720 tr/min
+  (`bosses.json > grand_recycleur > model > rouages_vivants`), disques de flou de vitesse (`scie_flou.gdshader`, contre
+  l'effet stroboscopique), jet d'étincelles permanent par scie + lumière qui vacille (`rouages_vivants.gd`).
+  **Sons des 4 boss** : boucles de présence suivant la vitesse (`boss_soundscape.gd`, `audio.json > boss_soundscape`),
+  pas lourds propres, préparation (`boss_telegraphs`, plus jamais le « telegraph » des monstres), voix, impacts reçus
+  (`boss_impacts`). Montage `tools/audio/build_boss_sounds_sfx.py`. data_version 217. Captures
+  `tools/qa/capture_rouages.gd`. Reste : écoute de Juan David ; l'Astrarique qui s'enfonce en chargeant (non traité).
 - 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v7, Juan David : « il y a pas de petites particules du
   laser ? comme sur les vidéos ArtStation ») : **poussières d'énergie** (`Poussieres`, points lumineux) et **étincelles**
   (`Etincelles`, traits alignés sur leur vitesse, qui retombent) émises sur toute la longueur du rayon, en coordonnées
