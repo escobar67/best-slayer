@@ -87,13 +87,11 @@ func _run() -> void:
 	await _wait(60)
 	await _shot("5-phase-2-barre.jpg")
 	boss.call("_die", true)
-	await _wait(10)
-	# L'offre de récompense du boss met le jeu en pause : la refermer pour enchaîner sur le boss final
-	var offer := current_scene.get_node_or_null("LevelUpUI")
-	if offer != null and bool(offer.get("_open")):
-		offer.set("_opened_ms", -100000)
-		offer.call("_pick", 0)
-	paused = false
+	# L'offre de récompense du boss met le jeu en pause et peut s'ouvrir après la séquence de mort (audit du
+	# 2026-12-12 : l'image 6 montrait « Récompense du boss ! ») : attendre puis refermer toutes les offres en file
+	for i in 12:
+		await _wait(10)
+		_close_offers()
 	_clear_adds()
 	await _wait(30)
 	boss = _boss(wm, player, "grand_recycleur", true)
@@ -103,11 +101,33 @@ func _run() -> void:
 	await _wait(60)
 	_hit(boss, player, mx * 0.05)
 	await _wait(30)
+	_close_offers()
+	await _wait(10)
 	var alive := is_instance_valid(boss) and not bool(boss.get("is_dead"))
-	var seen := alive and (player.get("camera") as Camera3D).is_position_in_frustum(boss.global_position + Vector3.UP * 2.0)
-	print("BOSS ", "OK" if seen else "ECHEC", " boss final vivant=%s à l'écran=%s" % [alive, seen])
+	var in_view := alive and (player.get("camera") as Camera3D).is_position_in_frustum(boss.global_position + Vector3.UP * 2.0)
+	# Le boss dans le cône de la caméra ne suffit pas : aucun écran ne doit le recouvrir (offre, pause)
+	var covered := _offer_open() or paused
+	var seen := in_view and not covered
+	print("BOSS ", "OK" if seen else "ECHEC", " boss final vivant=%s dans le champ=%s écran par-dessus=%s" % [alive, in_view, covered])
 	await _shot("6-final-3-phases.jpg")
 	quit(0 if seen else 1)
+
+
+## Vrai si une offre (montée de niveau, récompense) est ouverte par-dessus le jeu.
+func _offer_open() -> bool:
+	var offer := current_scene.get_node_or_null("LevelUpUI")
+	return offer != null and bool(offer.get("_open"))
+
+
+## Referme toutes les offres ouvertes (première carte choisie) et relance le jeu mis en pause par elles.
+func _close_offers() -> void:
+	var offer := current_scene.get_node_or_null("LevelUpUI")
+	var guard := 0
+	while offer != null and bool(offer.get("_open")) and guard < 10:
+		offer.set("_opened_ms", -100000)
+		offer.call("_pick", 0)
+		guard += 1
+	paused = false
 
 
 ## Retire les ennemis ordinaires (une vague a pu partir pendant le chargement) : les images montrent le boss.
