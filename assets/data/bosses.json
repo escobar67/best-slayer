@@ -944,7 +944,7 @@
 		"damage_mult": 1.6,
 		"intro_time": 9.0,
 		"arrival": {
-			"_doc": "Apparition R1 (boss_assemble_arrival.gd ; refaite le 2026-12-12) : les morceaux tremblent, puis partent UN À UN (tour de l'arène), volent flight_s, se posent tous les snap_every_s (resserré pour finir avant build_end_t, jamais sous snap_min_s) ; chaque pose = choc, gerbe, secousse + vibration manette (snap_shake, snap_shake_big pour les gros), et le corps se forme des pieds à la tête (build = dissolution inversée, liseré de métal en fusion). Le dernier posé : vapeur (join_delay_s), cri (roar_delay_s), carte (reveal_delay_s). Tout tient dans intro_time. Temps en s, distances en m.",
+			"_doc": "Apparition R1 (boss_assemble_arrival.gd, 2026-12-12) : morceaux un à un (flight_s, snap_every_s, fini avant build_end_t), chaque pose secoue et vibre (snap_shake*), corps formé des pieds à la tête (build) ; vapeur, cri, carte après le dernier. Tient dans intro_time. s, m.",
 			"style": "assemble",
 			"lift_t": 0.8,
 			"flight_s": 1.3,
@@ -996,7 +996,7 @@
 			}
 		},
 		"scraps": {
-			"_doc": "Morceaux posés dès le début (recycler_scraps.gd) : big = 3 épaves solides (taille de collision x, y, z m ; radius = distance au centre m), decor = petits sur les hauteurs hors de l'aire, un par secteur angulaire (2026-12-12 : tout autour) ; floor = débris bas (visuels) dans l'aire de jeu, un par secteur, entre radius m du centre. passage_m entre décor et morceau ; centre libre sur center_clear_m ; scatter_radius = retombée à sa mort.",
+			"_doc": "Morceaux posés dès le début (recycler_scraps.gd) : big = 3 épaves solides (collision x, y, z ; radius m) ; floor = débris bas dans l'aire ; decor = hauteurs hors de l'aire ; un par secteur. passage_m, center_clear_m, scatter_radius = retombée.",
 			"enabled": true,
 			"passage_m": 3.0,
 			"center_clear_m": 12.0,
