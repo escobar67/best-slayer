@@ -67,6 +67,10 @@ func _hold(action: StringName, frames: int) -> void:
 
 
 func _run() -> void:
+	# Le settings.cfg de la VM est en mode daltonien : forcé à « none » pour la capture, sans l'enregistrer
+	var player_settings := root.get_node_or_null("Settings")
+	if player_settings != null:
+		(player_settings.get("gameplay") as Dictionary)["colorblind_mode"] = "none"
 	var settings := root.get_node("MatchSettings")
 	settings.set("map", _map)
 	settings.set("hero", "fantassin")

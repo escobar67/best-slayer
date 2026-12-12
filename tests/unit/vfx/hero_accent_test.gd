@@ -33,13 +33,14 @@ func test_shared_settings_come_from_data() -> void:
 	assert_bool(shared.is_empty()).is_false()
 	for key in ["enabled", "layer", "energy", "range", "back_m", "up_m"]:
 		assert_bool(shared.has(key)).override_failure_message("feedback.json > hero_accent sans %s" % key).is_true()
-	assert_bool(bool(shared["enabled"])).is_true()
+	# Coupé depuis le 2026-12-12 (physique de la lumière, retour de Juan David) : plus de lumière propre au héros
+	assert_bool(bool(shared["enabled"])).is_false()
 
 
-func test_every_hero_has_an_active_accent_from_data() -> void:
+func test_no_hero_has_an_active_accent_light() -> void:
 	for id: String in Roster.IDS:
 		var c := HeroAccent.config(HeroAccent.shared_config(), _look(id))
-		assert_bool(HeroAccent.active(c)).override_failure_message("%s : pas de liseré d'accent" % id).is_true()
+		assert_bool(HeroAccent.active(c)).override_failure_message("%s : liseré d'accent encore actif" % id).is_false()
 
 
 func test_fantassin_accent_is_the_art_bible_turquoise() -> void:
@@ -96,23 +97,14 @@ func test_light_sits_behind_the_hero_seen_from_the_camera() -> void:
 	assert_bool(is_finite(top.x) and is_finite(top.z)).is_true()
 
 
-func test_install_lights_only_the_hero_layer() -> void:
+func test_install_does_nothing_while_disabled() -> void:
 	var hero := Node3D.new()
 	var model := Node3D.new()
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = BoxMesh.new()
-	model.add_child(mesh)
 	hero.add_child(model)
 	add_child(hero)
 	var node := HeroAccent.install(hero, model, _look("severe"))
-	assert_object(node).is_not_null()
-	var mask := HeroAccent.layer_mask(HeroAccent.shared_config())
-	var light := node.get("light") as OmniLight3D
-	assert_int(light.light_cull_mask).is_equal(mask)
-	assert_bool(light.shadow_enabled).is_false()
-	assert_float(light.light_volumetric_fog_energy).is_equal(0.0)
-	assert_int(mesh.layers & mask).is_equal(mask)
-	assert_int(mesh.layers & 1).is_equal(1)   # le héros reste sur le calque du monde (caméra, autres lumières)
+	assert_object(node).is_null()
+	assert_int(hero.get_child_count()).is_equal(1)
 	hero.free()
 
 
