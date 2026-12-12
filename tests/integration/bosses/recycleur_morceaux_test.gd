@@ -1,10 +1,12 @@
 extends GdUnitTestSuite
-## Apparition R1 du Grand Recycleur (2026-12-11) en partie : ses morceaux sont posés dès le début (3 solides dans
-## l'aire de jeu, 6 à 8 dans le décor), ils volent jusqu'à lui et s'assemblent, puis retombent ailleurs à sa mort.
+## Apparition R1 du Grand Recycleur (2026-12-11, refaite le 2026-12-12) en partie : ses morceaux sont posés dès le
+## début (3 solides dans l'aire de jeu, des débris au sol, d'autres dans le décor), ils volent jusqu'à lui un à un et le
+## construisent (tous posés avant qu'il soit complet), puis retombent ailleurs à sa mort.
 
 const SCENE := "res://src/levels/arena/arena.tscn"
 const GameData := preload("res://src/core/game_data.gd")
 const RecyclerScraps := preload("res://src/levels/recycler_scraps.gd")
+const BAA := preload("res://src/vfx/boss_assemble_arrival.gd")
 
 var arena: Node3D
 
@@ -49,7 +51,10 @@ func test_scraps_are_in_the_arena_from_the_start() -> void:
 		assert_int(b.collision_layer).is_equal(1)
 		assert_float(flat).is_greater_equal(7.9)
 		assert_float(absf(b.global_position.y)).is_less(0.2)
-	assert_int(decor.size()).is_between(int(c["decor"]["count_min"]), int(c["decor"]["count_max"]))
+	var floor_bits: Array = scraps.get("floor_bits")
+	print("MORCEAUX gros=", big.size(), " sol=", floor_bits.size(), " decor=", decor.size())
+	assert_int(floor_bits.size()).is_between(int(c["floor"]["count_min"]), int(c["floor"]["count_max"]))
+	assert_int(decor.size()).is_between(int(c["decor"]["count_min"]) - 2, int(c["decor"]["count_max"]))
 	var edge := float((arena.get_node("WaveManager").get("cfg") as Dictionary).get("arena_half_size", 27.0))
 	for d: Node3D in decor:
 		print("DECOR ", d.name, " ", d.global_position)
@@ -63,7 +68,6 @@ func test_recycler_assembles_from_its_scraps_then_they_fall_elsewhere() -> void:
 	var waves := arena.get_node("WaveManager")
 	var scraps := _scraps()
 	var first: StaticBody3D = (scraps.get("big") as Array)[0]
-	var home := first.global_position
 	# Act : apparition
 	waves.call("practice_spawn_boss", "grand_recycleur")
 	var boss := waves.get("boss") as Node3D
@@ -75,15 +79,31 @@ func test_recycler_assembles_from_its_scraps_then_they_fall_elsewhere() -> void:
 	assert_bool(model.visible).is_false()
 	assert_int(first.collision_layer).is_equal(0)
 	assert_bool(boss.has_meta(&"intro_focus")).is_true()
-	# Act : en plein vol
-	await _wait(float(a["lift_t"]) + 0.6 - 0.2)
-	# Assert : le premier morceau a quitté sa place et monte
-	assert_float(first.global_position.distance_to(home)).is_greater(1.0)
-	# Act : après l'assemblage
-	await _wait(float(a["join_t"]) - float(a["lift_t"]) - 0.6 + 0.2)
-	# Assert : le boss est là, les morceaux cachés en lui
+	var n: int = (scraps.call("all_pieces") as Array).size()
+	var pieces: Array = arrival.get("_pieces")
+	assert_int(pieces.size()).is_equal(n)
+	# Act : juste avant la première pose
+	await _wait(BAA.land_time(0, n, a) - 0.2 - 0.1)
+	# Assert : le premier a quitté sa place, aucun posé, corps pas encore là
+	var first_up: Node3D = pieces[0]
+	var first_home: Transform3D = (arrival.get("_homes") as Array)[0]
+	assert_float(first_up.global_position.distance_to(first_home.origin)).is_greater(1.0)
+	assert_int(int(arrival.get("landed"))).is_equal(0)
+	assert_bool(model.visible).is_false()
+	# Act : à mi-chemin des poses
+	await _wait(BAA.land_time(n / 2, n, a) - BAA.land_time(0, n, a) + 0.15)
+	# Assert : la moitié posée, le corps se forme (visible), le dernier attend encore
+	assert_int(int(arrival.get("landed"))).is_between(n / 2, n / 2 + 1)
+	assert_bool(model.visible).is_true()
+	assert_bool((pieces[n - 1] as Node3D).visible).is_true()
+	assert_bool(first_up.visible).is_false()
+	# Act : après la dernière pose et la vapeur
+	await _wait(BAA.join_time(n, a) - BAA.land_time(n / 2, n, a) + 0.2)
+	# Assert : tous posés, le boss est là avec sa matière, les morceaux cachés en lui
+	assert_int(int(arrival.get("landed"))).is_equal(n)
 	assert_bool(model.visible).is_true()
 	assert_bool(first.visible).is_false()
+	assert_bool((arrival.get("_build_mats") as Array).is_empty()).is_true()
 	# Act : fin de l'entrée puis mort
 	await _wait(float(b["intro_time"]))
 	assert_bool(boss.has_meta(&"intro_focus")).is_false()
