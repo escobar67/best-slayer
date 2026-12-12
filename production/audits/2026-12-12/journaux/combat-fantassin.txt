@@ -1,0 +1,14 @@
+SCRIPT ERROR: Cannot call method 'instantiate' on a null value.
+SCRIPT ERROR: Cannot call method 'instantiate' on a null value.
+SCRIPT ERROR: Cannot call method 'instantiate' on a null value.
+SCRIPT ERROR: Cannot call method 'instantiate' on a null value.
+SCRIPT ERROR: Invalid assignment of property or key 'name' with value of type 'String' on a base object of type 'Nil'.
+SHOT combat-fantassin-1-approche-audit1212-2026-12-12.png 0
+SHOT combat-fantassin-2-combo-audit1212-2026-12-12.png 0
+SHOT combat-fantassin-3-finisher-audit1212-2026-12-12.png 0
+SHOT combat-fantassin-4-competence-audit1212-2026-12-12.png 0
+SHOT combat-fantassin-5-melee-audit1212-2026-12-12.png 0
+SHOT combat-fantassin-6-dash-audit1212-2026-12-12.png 0
+SHOT combat-fantassin-7-vague-audit1212-2026-12-12.png 0
+SHOT combat-fantassin-8-apres-audit1212-2026-12-12.png 0
+EXIT 0 DUREE 183s

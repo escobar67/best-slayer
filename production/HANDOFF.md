@@ -11,6 +11,53 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-12 (Claude, fil « Brancher la musique de combat, victoire et défaite », Juan David : « aucune musique pendant
+  la game, ni victoire, ni défaite ») : **musique de fin de partie** + musique de combat plus audible. Sonde
+  `tools/qa/probe_musique.gd` (menu → écran de chargement → arène → victoire, avec ou sans dossier local) : `arena.ogg`
+  JOUE bien en partie (le `nordic_match.wav` du `match_theme` n'existe pas sur le PC, repli publié OK), mais trop bas :
+  réglage musique du PC 0,45 + correction fixe −6 dB du bus Musique, couverte par le combat → +3 dB sur les musiques de combat, et l'accueil local (`home.wav`, « explose les
+  oreilles » au lancement) −6 dB, par `audio.json > music > theme_gain_db` (le bus Musique garde −6 dB, le curseur
+  Musique des Options reste la référence). Fin de partie : avant, silence ; maintenant `victory.ogg` / `defeat.ogg`
+  (RandomMind, CC0, OpenGameArt), jouées une fois sans boucle (`audio.json > music > end_themes`,
+  `MusicModel.end_theme_for`, `music_service.gd > _end_theme`). Tests `tests/integration/audio/match_end_music_test.gd`
+  (vu échouer sans le correctif), `music_model_test.gd`. data_version 220. Reste : écoute par Juan David (volumes, choix
+  des pistes ; style médiéval-orchestral, à remplacer si ça ne colle pas à la DA).
+- 2026-12-12 (Claude, fil « Rouages du Grand Recycleur : vitesse et étincelles ») : **scies d'épaule** 720 tr/min
+  (`bosses.json > grand_recycleur > model > rouages_vivants`), disques de flou de vitesse (`scie_flou.gdshader`, contre
+  l'effet stroboscopique), jet d'étincelles permanent par scie + lumière qui vacille (`rouages_vivants.gd`).
+  **Sons des 4 boss** : boucles de présence suivant la vitesse (`boss_soundscape.gd`, `audio.json > boss_soundscape`),
+  pas lourds propres, préparation (`boss_telegraphs`, plus jamais le « telegraph » des monstres), voix, impacts reçus
+  (`boss_impacts`). Montage `tools/audio/build_boss_sounds_sfx.py`. data_version 218. Captures
+  `tools/qa/capture_rouages.gd`. Reste : écoute de Juan David ; l'Astrarique qui s'enfonce en chargeant (non traité).
+- 2026-12-12 (Claude, fil « Intégrer le Contremaître au décor », Juan David : « quand le contremaître frappe la porte,
+  ça passe à travers, on entend pas de bruits de coup de porte et il est un peu blanchâtre ») : **3 causes mesurées**
+  (`tools/qa/diag_porte_boss.gd -- <carte>`). 1) Depuis le ×1,5, ses mains passaient 2 m (Fonderie) à 3,5 m (Cour,
+  `inside_m` 1,5) devant la porte fermée : `arrival > inside_m` 6,5 m (override Cour retiré), sortie depuis
+  `walk_from_m` 3 m (le dernier coup l'emporte vers la brèche, `BossDoorArrival.lunge_ease`), voûtes `vault_m` 10.
+  2) Caméra à ~40 m de la porte : coups atténués à −18 dB (plancher P1) : `floor_db` −3 dans `audio.json` pour les
+  sons `porte_*` (`AudioService.distance_floor_db`). 3) Carte de rugosité Tripo très lisse (0,3) + liseré blanc :
+  `model > rim` 0,2, `rim_tint` 0,9, `specular` 0,3, `tint` #FFE9D4 (`BossModel.look_options`, `Toon` lit `specular`
+  pour les cartes cuites). data_version 217. Captures `production/qa/evidence/contremaitre-teinte-2026-12-12/`
+  (`tools/qa/capture_contremaitre_teinte.gd -- <carte> <suffixe>`, ≈ 5 min). Reste : bras plus larges que l'arche
+  pendant la sortie (Cour), son et teinte à juger au PC.
+- 2026-12-12 (Claude, fil « Corriger l'Astrarique qui s'enfonce au sol », Juan David : « quand il charge ses attaques,
+  l'Astrarix s'enfonce dans le sol », puis « le Crapaud aussi ») : **cause commune aux 4 boss Tripo** dans
+  `tools/blender/anime_boss_tripo.py` : pendant la cuisson d'un clip, les pistes NLA des clips déjà cuits restaient
+  actives, et la première clé héritait de la pose du clip précédent (corps jusqu'à 3,3 m sous le sol au début des
+  charges, qui remontait pendant la préparation). Corrigé : pistes coupées pendant la cuisson, et garde-fou qui relit
+  chaque image et remonte l'os racine si le maillage passe sous le sol (`SINK_TOLERANCE`, `unsink`). Clips recuits
+  depuis les GLB livrés (`--recuire`, maillage/os/lueur gardés, textures d'origine remises par
+  `tools/blender/garder_textures_glb.py`) : Astrarique, Mère-Crachat, Grand Recycleur, Contremaître robot. Test
+  `tests/integration/bosses/boss_clips_sol_test.gd` (rouge avant, vert après) ; mesure
+  `tools/qa/mesure_sol_boss.gd -- <boss>` ; captures `tools/qa/capture_boss_charges.gd -- <boss> <suffixe>` →
+  `production/qa/evidence/boss-sol-2026-12-12/`. Blender : `pip install bpy==5.3.1` (Python 3.13) suffit.
+- 2026-12-12 (Claude, fil « Ajouter le son du laser de la Mère Crachat », Juan David : « il n'y a du son ni sur le
+  chargement du laser ni sur le laser lui-même ») : le code lançait bien `bos_mere_crachat_windup_jet` (charge),
+  `_lock` et `_attack_jet` (tir) — vérifié en jeu, Godot 4.7.2. Cause : les deux fichiers mettaient 90 % et 98 % de
+  leur énergie sous 250 Hz (infra-grave inaudible sur PC portable ou casque, masqué par la musique). Remixés par
+  `tools/audio/build_laser_crapaud_presence.py` avec la même banque (`laser_src` s1..s10) : grave d'origine gardé
+  + saturation, riser, sifflement, claquement et grésillement du rayon. Charge −28 → −17 dB(A), tir −33 → −20 dB(A),
+  mêmes durées (3,0 s / 2,7 s), aucun code ni donnée modifiés. Preuve `production/qa/evidence/laser-crapaud-son/`.
 - 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v7, Juan David : « il y a pas de petites particules du
   laser ? comme sur les vidéos ArtStation ») : **poussières d'énergie** (`Poussieres`, points lumineux) et **étincelles**
   (`Etincelles`, traits alignés sur leur vitesse, qui retombent) émises sur toute la longueur du rayon, en coordonnées
@@ -3579,6 +3626,12 @@
   du jour et accepte `out=res://<dossier>` (n'écrase plus `levelup-offer-2026-12-03.png`). `recycler_scraps.gd`
   `_make_visual` : repli en boîte si le .glb existe sans être importé (`load` nul). Non fait : `capture_combat.gd` pose
   toujours ses ennemis pendant « Prépare-toi » (outil, pas un bug du jeu).
+- 2026-12-12 (Claude, tâche planifiée de nuit, branche `claude/nuit-1212`) : **regard extérieur du 12 décembre**
+  (`production/audits/2026-12-12.md`, 78 captures Forward+ sans mode daltonien). Notes : combat 2,5 ; lisibilité 2 ;
+  personnages 3 ; décor 3 ; ennemis et boss 3,5 ; interface 3,5 ; équilibrage 2 ; contenu 3,5 ; stabilité 3 ; audio 2.
+  Chantiers : 1 jetons d'attaque (déjà refusé par Juan David le 9, à revoir avec lui), 2 caméra et héros visible
+  (décision 3a), 3 outils de preuve (`capture_boss_epique`, `capture_levelup`, `capture_combat`, `recycler_scraps.gd:296`),
+  4 Fantassin, 5 télégraphes et zones au sol en volume.
 - 2026-12-11 (Claude, tâche planifiée de nuit, branche `claude/nuit-1211`) : **les 6 super rares de famille changent
   le combat** (audit AAA constat 8, lot 3 ; GDD Objets R16 lot 3). Élan du bourreau (`dash_strike`, frappe en zone à
   la première touche après un dash), Lames en éventail (`skill_fan`, 3 lames avec la compétence), Sève de combat

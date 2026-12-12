@@ -58,15 +58,17 @@ func test_distance_attenuation_follows_f2_with_p1_floor() -> void:
 	assert_float(Voices.attenuation_db(10.0, 1, 5.0, 40.0, -18.0)).is_greater(-18.0)
 
 
-## CA-06 : les ennemis ont chacun leur préparation (2026-12-02). Le « telegraph » générique ne reste que sous la
-## préparation propre de chaque boss (bos_<id>_windup_*), où il porte la baisse de la musique (R2).
+## CA-06 : les ennemis ont chacun leur préparation (2026-12-02), les boss aussi depuis le 2026-12-12 (« l'Astrarique
+## fait le même bruit que tous les monstres ») : plus personne ne joue le « telegraph » générique directement.
 func test_shared_telegraph_users_are_known() -> void:
 	var shared: Array[String] = []
 	for path in ["res://src/gameplay/enemies/enemy.gd", "res://src/gameplay/enemies/enemy_ranged.gd",
 			"res://src/gameplay/enemies/tank.gd", "res://src/gameplay/bosses/boss_base.gd"]:
 		if FileAccess.get_file_as_string(path).contains("Audio.play(\"telegraph\""):
 			shared.append(path.get_file())
-	assert_array(shared).contains_exactly_in_any_order(["boss_base.gd"])
+	assert_array(shared).is_empty()
+	assert_bool(FileAccess.get_file_as_string("res://src/gameplay/bosses/boss_base.gd")
+			.contains("Audio.play_boss_telegraph(boss_id")).is_true()
 	for path in ["res://src/gameplay/enemies/enemy.gd", "res://src/gameplay/enemies/enemy_ranged.gd",
 			"res://src/gameplay/enemies/tank.gd"]:
 		assert_bool(FileAccess.get_file_as_string(path).contains("Audio.play_telegraph(enemy_id")) \

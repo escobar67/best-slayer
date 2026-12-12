@@ -1,0 +1,10 @@
+SHOT fonderie-1-debut-audit1212.jpg 0
+PERF 1-debut draw=968 objets=1464 prims=2732356
+ENEMIES 1-debut vivants=6 hors_muret=0
+SHOT fonderie-5-large-audit1212.jpg 0
+PERF 5-large draw=1083 objets=1589 prims=3021224
+ENEMIES 5-large vivants=6 hors_muret=0
+SHOT fonderie-6-bord-audit1212.jpg 0
+PERF 6-bord draw=886 objets=1375 prims=2743979
+ENEMIES 6-bord vivants=6 hors_muret=0
+EXIT 0 DUREE 177s
