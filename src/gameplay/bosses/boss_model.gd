@@ -147,8 +147,7 @@ func setup(p_boss: Node3D, model_cfg: Dictionary) -> Array:
 	model.rotation.y = PI   # les modèles exportés regardent +Z ; l'avant des boss est −Z
 	model.scale = Vector3.ONE * float(cfg.get("scale", 2.0))
 	model.position.y = float(cfg.get("offset_y", 0.0))
-	var mats: Array = Toon.stylize(model, {"outline": 0.0, "brightness": float(cfg.get("brightness", 1.0)), "rim": 0.3,
-			"rim_tint": 0.2, "materials": cfg.get("materials", {})})
+	var mats: Array = Toon.stylize(model, look_options(cfg))
 	for m: BaseMaterial3D in mats:
 		if Toon.is_pbr(m) or m.has_meta(Toon.PBR_META):
 			continue   # cartes cuites (pbr_bake.py) ou métal et rugosité réglés par les données (point 44)
@@ -300,6 +299,20 @@ func _start_arrival() -> void:
 	arrival.call("setup", boss, self, float(cfg.get("scale", 2.0)),
 			float((boss.get("boss") as Dictionary).get("intro_time", 2.0)), c,
 			Color(color) if color != "" else Color("#E0331F"))
+
+
+## Options de rendu du modèle (Toon.stylize) lues dans `bosses.json > <boss> > model` : brightness, rim, rim_tint,
+## tint, saturation, specular (reflet des cartes cuites), roughness_scale, materials. Les clés absentes gardent le
+## rendu habituel des boss. Statique et pure.
+##   look_options({"rim": 0.1})["rim"]   # → 0.1
+static func look_options(model_cfg: Dictionary) -> Dictionary:
+	var o := {"outline": 0.0, "brightness": float(model_cfg.get("brightness", 1.0)),
+		"rim": float(model_cfg.get("rim", 0.3)), "rim_tint": float(model_cfg.get("rim_tint", 0.2)),
+		"materials": model_cfg.get("materials", {})}
+	for key: String in ["tint", "saturation", "specular", "roughness_scale"]:
+		if model_cfg.has(key):
+			o[key] = model_cfg[key]
+	return o
 
 
 ## L'éclat du matériau « lueur » (yeux, gueule, cœur) monte pendant la préparation d'une attaque.
