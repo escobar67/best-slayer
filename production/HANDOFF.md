@@ -3619,6 +3619,13 @@
 - 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
+- 2026-12-12 (Claude, tâche planifiée de nuit, branche `claude/nuit-1212-outils`) : **outils de preuve réparés**
+  (chantier 3 de l'audit du 12). `capture_boss_epique.gd` referme toutes les offres de récompense, y compris celle qui
+  s'ouvre après la séquence de mort, et ne dit « BOSS OK » que si aucun écran ne recouvre le boss (vérifié : image 6 =
+  Grand Recycleur, `production/qa/evidence/outils-preuve-2026-12-12/boss-epique/`). `capture_levelup.gd` date ses images
+  du jour et accepte `out=res://<dossier>` (n'écrase plus `levelup-offer-2026-12-03.png`). `recycler_scraps.gd`
+  `_make_visual` : repli en boîte si le .glb existe sans être importé (`load` nul). Non fait : `capture_combat.gd` pose
+  toujours ses ennemis pendant « Prépare-toi » (outil, pas un bug du jeu).
 - 2026-12-12 (Claude, tâche planifiée de nuit, branche `claude/nuit-1212`) : **regard extérieur du 12 décembre**
   (`production/audits/2026-12-12.md`, 78 captures Forward+ sans mode daltonien). Notes : combat 2,5 ; lisibilité 2 ;
   personnages 3 ; décor 3 ; ennemis et boss 3,5 ; interface 3,5 ; équilibrage 2 ; contenu 3,5 ; stabilité 3 ; audio 2.

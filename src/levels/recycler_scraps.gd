@@ -292,8 +292,10 @@ func _make_big(p: Dictionary, at: Vector3) -> StaticBody3D:
 ## Maillage d'un morceau (`assets/models/bosses/props/bos_prop_<model>.glb`) ; repli : boîte acier si le fichier manque.
 func _make_visual(model: String) -> Node3D:
 	var path := "res://assets/models/bosses/props/bos_prop_%s.glb" % model
-	if ResourceLoader.exists(path):
-		var n := (load(path) as PackedScene).instantiate() as Node3D
+	# Le fichier peut exister sans être importé (cache `.godot` en retard) : `load` rend alors null, on prend le repli
+	var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
+	if scene != null:
+		var n := scene.instantiate() as Node3D
 		n.name = "Visual"
 		return n
 	var mi := MeshInstance3D.new()
