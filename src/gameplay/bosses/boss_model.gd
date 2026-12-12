@@ -24,6 +24,7 @@ const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 const BossShatter := preload("res://src/vfx/boss_shatter.gd")
 const RouagesVivants := preload("res://src/gameplay/bosses/rouages_vivants.gd")
 const BossSoundscape := preload("res://src/gameplay/bosses/boss_soundscape.gd")
+const BossRagdoll := preload("res://src/gameplay/bosses/boss_ragdoll.gd")
 
 ## États de boss_base.gd (State).
 enum { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED, REPOSITION }
@@ -322,6 +323,10 @@ static func look_options(model_cfg: Dictionary) -> Dictionary:
 func _add_glow_overlay(model: Node3D, mats: Array) -> void:
 	var overlay := StandardMaterial3D.new()
 	overlay.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	# Sans brouillard : une couche additive brumisée rajoutait toute la couleur du brouillard de l'arène sur le boss
+	# (voile lavande #A3A3D6 dans la Cour, « blanchâtre », retour de Juan David du 2026-12-12), le décor n'en ayant
+	# qu'une fois
+	overlay.disable_fog = true
 	overlay.albedo_color = Color.BLACK
 	overlay.metallic_specular = 0.0
 	overlay.roughness = 1.0
@@ -445,6 +450,16 @@ func _make_corpse(xf: Transform3D) -> void:
 				if not keep:
 					player.pause()   # pose figée au sommet du spasme : les morceaux partent de là
 				shatter.call("burst"))
+	# Vraie chute physique (model.ragdoll, Contremaître, Juan David 2026-12-12) : le début du clip (le coup fatal le
+	# secoue, les genoux cèdent), puis le pantin articulé tombe de son poids ; les chocs viennent de ses contacts au sol
+	var rag_cfg: Dictionary = cfg.get("ragdoll", {})
+	if not rag_cfg.is_empty() and bool(rag_cfg.get("enabled", true)):
+		var skel := _skeleton()
+		var sim := BossRagdoll.build(skel, rag_cfg)
+		if sim != null:
+			get_tree().create_timer(float(rag_cfg.get("at_s", 0.9)), false).timeout.connect(
+					_drop_ragdoll.bind(sim, rag_cfg))
+			return
 	# Chocs : `t` = fraction du clip death, ou `at_s` = secondes depuis la mort ; le plus tardif est le choc final
 	var impacts: Array = cfg.get("death_impacts", DEFAULT_IMPACTS)
 	var times: Array[float] = []
@@ -454,6 +469,102 @@ func _make_corpse(xf: Transform3D) -> void:
 	for i in impacts.size():
 		get_tree().create_timer(times[i], false).timeout.connect(
 				_death_impact.bind(float(impacts[i].get("power", 1.0)), is_equal_approx(times[i], last)))
+
+
+## Lâche le pantin (BossRagdoll) : le clip s'arrête, le corps part vers l'arrière du boss (`push_mps`, poussé par le
+## coup fatal) et vers le bas ; les chocs suivent ses atterrissages (RagdollLandings).
+func _drop_ragdoll(sim: PhysicalBoneSimulator3D, rag: Dictionary) -> void:
+	if not is_inside_tree() or not is_instance_valid(sim):
+		return
+	player.pause()
+	var back := global_basis.z.normalized()   # l'avant des boss est −Z
+	# Le clip `death` penche le Contremaître en avant : la bascule (`topple_mps`) l'emmène face contre terre
+	BossRagdoll.start(sim, back * float(rag.get("push_mps", 1.5)) + Vector3.DOWN * float(rag.get("drop_mps", 1.0)),
+			-back * float(rag.get("topple_mps", 0.0)))
+	var watch := RagdollLandings.new()
+	watch.setup(sim, rag, _death_impact, -back)
+	add_child(watch)
+
+
+## Suit le bassin du pantin : un atterrissage (chute rapide puis arrêt net) déclenche un choc ; le dernier (corps
+## immobile, ou `max_landings` atteint) est le choc final. Présentation.
+class RagdollLandings extends Node:
+	var _sim: PhysicalBoneSimulator3D
+	var _hit: Callable
+	var _fall := -3.0
+	var _max := 2
+	var _powers: Array = [0.6, 1.0]
+	var _n := 0
+	var _prev_y := INF
+	var _vy := 0.0
+	var _armed := false
+	var _t := 0.0
+	var _limit := 6.0
+
+	## Bassin « arrêté » : sous SLUMP_REST_MPS m/s pendant SLUMP_REST_S s (les bras peuvent encore ballotter).
+	const SLUMP_REST_MPS := 0.4
+	const SLUMP_REST_S := 0.4
+	const SETTLED_S := 1.0
+	var _hips_rest := 0.0
+	var _slump_hips := 0.0
+	var _slump_mps := 0.0
+	var _slumps := 0
+	var _forward := Vector3.FORWARD
+
+	func setup(sim: PhysicalBoneSimulator3D, rag: Dictionary, hit: Callable, forward: Vector3) -> void:
+		_sim = sim
+		_hit = hit
+		_forward = forward
+		_slump_hips = float(rag.get("slump_hips_m", 0.0))
+		_slump_mps = float(rag.get("slump_mps", 0.0))
+		_slumps = int(rag.get("slumps", 0))
+		_fall = -absf(float(rag.get("landing_fall_mps", 3.0)))
+		_powers = rag.get("landing_powers", [0.6, 1.0])
+		_max = maxi(_powers.size(), 1)
+		_limit = float(rag.get("watch_s", 6.0))
+
+	func _physics_process(delta: float) -> void:
+		_t += delta
+		if not is_instance_valid(_sim):
+			queue_free()
+			return
+		var p := BossRagdoll.probe(_sim)
+		var y := float(p["hips"])
+		var hips_v := (_sim.get_child(0) as PhysicalBone3D).linear_velocity.length() if _sim.get_child_count() > 0 else 0.0
+		_hips_rest = _hips_rest + delta if hips_v < SLUMP_REST_MPS else 0.0
+		# Chocs joués : on attend que le corps soit posé pour l'endormir
+		if _n >= _max:
+			if bool(p["still"]) or (_hips_rest > SETTLED_S and y <= _slump_hips) or _t > _limit:
+				BossRagdoll.rest(_sim)
+				queue_free()
+			return
+		if _prev_y != INF:
+			_vy = (y - _prev_y) / maxf(delta, 0.001)
+		_prev_y = y
+		if _vy < _fall:
+			_armed = true
+		var landed := _armed and _vy > _fall * 0.25
+		# Resté à genoux, bassin arrêté : il s'affaisse du côté où il penche (`slump_*`), la chute continue
+		if _hips_rest > SLUMP_REST_S and y > _slump_hips and _slumps > 0 and _t < _limit:
+			_slumps -= 1
+			_hips_rest = 0.0
+			BossRagdoll.slump(_sim, _slump_mps, _forward)
+			return
+		# Couché, bassin arrêté depuis SETTLED_S : le corps est posé, même si un bras tremble encore
+		var settled := _hips_rest > SETTLED_S and y <= _slump_hips
+		if landed or (_t > _limit) or ((bool(p["still"]) or settled) and _t > 0.5):
+			_armed = false
+			_n += 1
+			var final := _n >= _max or bool(p["still"]) or settled or _t > _limit
+			_hit.call(float(_powers[mini(_n - 1, _powers.size() - 1)]) if not final else float(_powers[-1]), final)
+			if final:
+				_n = _max
+
+
+func _skeleton() -> Skeleton3D:
+	for s: Node in find_children("*", "Skeleton3D", true, false):
+		return s as Skeleton3D
+	return null
 
 
 ## Choc de la dépouille au sol, de force `power` (0..1) ; `final` = le dernier (le corps est à terre). Présentation.
