@@ -18,6 +18,17 @@
   pas lourds propres, préparation (`boss_telegraphs`, plus jamais le « telegraph » des monstres), voix, impacts reçus
   (`boss_impacts`). Montage `tools/audio/build_boss_sounds_sfx.py`. data_version 217. Captures
   `tools/qa/capture_rouages.gd`. Reste : écoute de Juan David ; l'Astrarique qui s'enfonce en chargeant (non traité).
+- 2026-12-12 (Claude, fil « Corriger l'Astrarique qui s'enfonce au sol », Juan David : « quand il charge ses attaques,
+  l'Astrarix s'enfonce dans le sol », puis « le Crapaud aussi ») : **cause commune aux 4 boss Tripo** dans
+  `tools/blender/anime_boss_tripo.py` : pendant la cuisson d'un clip, les pistes NLA des clips déjà cuits restaient
+  actives, et la première clé héritait de la pose du clip précédent (corps jusqu'à 3,3 m sous le sol au début des
+  charges, qui remontait pendant la préparation). Corrigé : pistes coupées pendant la cuisson, et garde-fou qui relit
+  chaque image et remonte l'os racine si le maillage passe sous le sol (`SINK_TOLERANCE`, `unsink`). Clips recuits
+  depuis les GLB livrés (`--recuire`, maillage/os/lueur gardés, textures d'origine remises par
+  `tools/blender/garder_textures_glb.py`) : Astrarique, Mère-Crachat, Grand Recycleur, Contremaître robot. Test
+  `tests/integration/bosses/boss_clips_sol_test.gd` (rouge avant, vert après) ; mesure
+  `tools/qa/mesure_sol_boss.gd -- <boss>` ; captures `tools/qa/capture_boss_charges.gd -- <boss> <suffixe>` →
+  `production/qa/evidence/boss-sol-2026-12-12/`. Blender : `pip install bpy==5.3.1` (Python 3.13) suffit.
 - 2026-12-12 (Claude, fil « Ajouter le son du laser de la Mère Crachat », Juan David : « il n'y a du son ni sur le
   chargement du laser ni sur le laser lui-même ») : le code lançait bien `bos_mere_crachat_windup_jet` (charge),
   `_lock` et `_attack_jet` (tir) — vérifié en jeu, Godot 4.7.2. Cause : les deux fichiers mettaient 90 % et 98 % de
