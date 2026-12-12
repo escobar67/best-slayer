@@ -1,0 +1,6 @@
+SHOT /home/user/best-slayer/production/qa/evidence/ecran-victoire-2026-12-10/victoire-0-temps-fort-audit1212.png 0
+SHOT /home/user/best-slayer/production/qa/evidence/ecran-victoire-2026-12-10/victoire-1-camera-audit1212.png 0
+SHOT /home/user/best-slayer/production/qa/evidence/ecran-victoire-2026-12-10/victoire-2-entree-audit1212.png 0
+SHOT /home/user/best-slayer/production/qa/evidence/ecran-victoire-2026-12-10/victoire-3-pose-audit1212.png 0
+SHOT /home/user/best-slayer/production/qa/evidence/ecran-victoire-2026-12-10/victoire-4-details-audit1212.png 0
+EXIT 0 DUREE 176s
