@@ -239,12 +239,15 @@ func _follow_match(delta: float) -> void:
 		return
 	var phase_names: Array = server.get_script().get_script_constant_map()["Phase"].keys()
 	var phase: String = phase_names[int(server.get("phase"))]
+	if phase == "OVER":
+		# Fin de partie (2026-12-12, retour de Juan David « ni musique de victoire, ni de défaite ») : la piste de
+		# victoire ou de défaite (`audio.json > music > end_themes`) joue une fois, sans boucle ; sinon le silence.
+		_update_low_health(delta, false)
+		var end_theme := _end_theme(Model.end_theme_for(int(server.get("outcome"))))
+		_current_theme = end_theme
+		_target_layers = [1.0, 0.0, 0.0] if end_theme != "" else [0.0, 0.0, 0.0]
+		return
 	if not match_theme.is_empty():
-		if phase == "OVER":
-			_update_low_health(delta, false)
-			_current_theme = ""
-			_target_layers = [0.0, 0.0, 0.0]
-			return
 		if _select_local_theme(match_theme):
 			_update_low_health(delta, false)
 			return
@@ -335,6 +338,26 @@ func _update_low_health(delta: float, active: bool) -> void:
 	_low_health.volume_db = move_toward(_low_health.volume_db, target, delta * 65.0)
 	if not active and _low_health.volume_db <= SILENT_DB:
 		_low_health.stop()
+
+
+## Thème de fin (victoire ou défaite) chargé une fois, en piste unique qui NE boucle PAS : il démarre quand il devient
+## le thème entendu (`_restart_if_silent`, calé sur la mesure) et se tait à la fin. "" si le fichier manque.
+func _end_theme(theme: String) -> String:
+	if theme == "":
+		return ""
+	if not _themes.has(theme):
+		var res := Model.resolve_files(theme, func(p: String) -> bool: return ResourceLoader.exists(p))
+		var list: Array = []
+		if str(res["mode"]) == "single":
+			var p := AudioStreamPlayer.new()
+			p.bus = BUS if AudioServer.get_bus_index(BUS) >= 0 else "Master"
+			p.volume_db = SILENT_DB
+			p.stream = load(str(res["files"][0]))
+			add_child(p)
+			list.append(p)
+		_themes[theme] = {"mode": "single" if not list.is_empty() else "none", "players": list,
+			"vol": [0.0, 0.0, 0.0]}
+	return theme if mode_of(theme) != "none" else ""
 
 
 ## Thème réellement jouable : lui-même s'il a des fichiers, sinon l'arène, sinon "" (silence propre).

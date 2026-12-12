@@ -6,7 +6,7 @@
 	"_pitch_var": "Variation de hauteur par défaut (± fraction) ; un événement la remplace par pitch_var. Hasard cosmétique.",
 	"volume_variation_db": 2.0,
 	"buses": {
-		"Musique": -6.0,
+		"Musique": -3.0,
 		"Effets": 0.0,
 		"Ambiance": 0.0,
 		"Voix": 0.0,
@@ -1681,6 +1681,8 @@
 		"_doc_boss_local_fallback": "Piste locale de repli d'un boss sans thème combat_<boss>.wav ; sans dossier local, arena.ogg.",
 		"boss_local_fallback": "combat_contremaitre",
 		"_doc_tempo": "Calage des fondus sur la mesure : bar_sync (interrupteur), bpm et beats_per_bar par défaut, tempo par thème ; bpm 0 = pas de calage.",
+		"_doc_end_themes": "Piste jouée une fois (sans boucle) en fin de partie selon le résultat ; vide = silence. Fichiers assets/audio/music/<nom>.ogg.",
+		"end_themes": {"victory": "victory", "defeat": "defeat"},
 		"bar_sync": true,
 		"bpm": 120.0,
 		"beats_per_bar": 4,

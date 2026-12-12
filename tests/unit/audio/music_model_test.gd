@@ -144,3 +144,21 @@ func test_every_published_music_track_is_credited_and_no_generator_remains() -> 
 		if f.get_extension() in ["ogg", "wav", "mp3"]:
 			assert_bool(credits.contains("`%s`" % f)).override_failure_message("%s sans crédit" % f).is_true()
 	assert_bool(FileAccess.file_exists("res://tools/gen_music_placeholders.py")).is_false()
+
+
+func test_end_theme_follows_outcome_victory_defeat_or_nothing() -> void:
+	# Arrange : réglages par défaut (before_test)
+	# Act / Assert : 1 = victoire, 2 = défaite, 0 = partie en cours
+	assert_str(M.end_theme_for(1)).is_equal("victory")
+	assert_str(M.end_theme_for(2)).is_equal("defeat")
+	assert_str(M.end_theme_for(0)).is_equal("")
+
+
+func test_end_tracks_are_published_in_the_repo() -> void:
+	# Arrange
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/audio.json"))
+	M.configure(cfg.get("music", {}))
+	# Act / Assert : chaque piste de fin déclarée existe en piste unique publiée (jamais le dossier local)
+	for outcome in [1, 2]:
+		var res := M.resolve_files(M.end_theme_for(outcome), func(p: String) -> bool: return ResourceLoader.exists(p))
+		assert_str(str(res["mode"])).override_failure_message("piste de fin %d absente" % outcome).is_equal("single")

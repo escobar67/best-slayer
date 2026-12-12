@@ -35,5 +35,5 @@ func test_music_volume_zero_mutes_music_but_not_effects() -> void:
 
 
 func test_bus_trims_come_from_data_and_are_not_written_on_buses() -> void:
-	assert_float(Audio.bus_trim_db("Musique")).is_equal(-6.0)
+	assert_float(Audio.bus_trim_db("Musique")).is_equal(-3.0)   # 2026-12-12 : -6 → -3, musique couverte par le combat
 	assert_float(Audio.bus_trim_db("Inconnu")).is_equal(0.0)

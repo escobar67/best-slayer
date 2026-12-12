@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-12 (Claude, fil « Brancher la musique de combat, victoire et défaite », Juan David : « aucune musique pendant
+  la game, ni victoire, ni défaite ») : **musique de fin de partie** + musique de combat plus audible. Sonde
+  `tools/qa/probe_musique.gd` (menu → écran de chargement → arène → victoire, avec ou sans dossier local) : `arena.ogg`
+  JOUE bien en partie (le `nordic_match.wav` du `match_theme` n'existe pas sur le PC, repli publié OK), mais trop bas :
+  réglage musique du PC 0,45 + correction fixe −6 dB du bus Musique, couverte par le combat → correction ramenée à −3 dB
+  (`audio.json > buses > Musique`). Fin de partie : avant, silence ; maintenant `victory.ogg` / `defeat.ogg`
+  (RandomMind, CC0, OpenGameArt), jouées une fois sans boucle (`audio.json > music > end_themes`,
+  `MusicModel.end_theme_for`, `music_service.gd > _end_theme`). Tests `tests/integration/audio/match_end_music_test.gd`
+  (vu échouer sans le correctif), `music_model_test.gd`. data_version 217. Reste : écoute par Juan David (volumes, choix
+  des pistes ; style médiéval-orchestral, à remplacer si ça ne colle pas à la DA).
 - 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v7, Juan David : « il y a pas de petites particules du
   laser ? comme sur les vidéos ArtStation ») : **poussières d'énergie** (`Poussieres`, points lumineux) et **étincelles**
   (`Etincelles`, traits alignés sur leur vitesse, qui retombent) émises sur toute la longueur du rayon, en coordonnées
