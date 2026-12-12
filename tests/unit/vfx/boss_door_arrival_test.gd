@@ -82,3 +82,30 @@ func test_door_sounds_are_declared() -> void:
 		assert_bool(events.has(ev)).override_failure_message(ev + " absent de audio.json").is_true()
 		for f: String in (events[ev] as Dictionary)["files"]:
 			assert_bool(ResourceLoader.exists("res://assets/audio/sfx/" + f)).override_failure_message(f).is_true()
+
+
+func test_door_sounds_stay_loud_from_the_far_game_camera() -> void:
+	# Arrange : la caméra de jeu est à ~40 m de la porte (diag 2026-12-12) : sans plancher, coups inaudibles
+	const AudioService := preload("res://src/core/audio_service.gd")
+	var events: Dictionary = GameData.get_domain("audio")["events"]
+	# Act / Assert
+	for ev: String in ["porte_coup_1", "porte_coup_2", "porte_coup_3", "porte_arrachee", "porte_chute"]:
+		var at_40m := AudioService.distance_floor_db(-80.0, events[ev])
+		assert_float(at_40m).override_failure_message(ev + " trop faible de loin").is_greater_equal(-6.0)
+	assert_float(AudioService.distance_floor_db(-20.0, {})).is_equal(-20.0)          # sans plancher : inchangé
+	assert_float(AudioService.distance_floor_db(-1.0, {"floor_db": -3.0})).is_equal(-1.0)   # jamais plus fort
+
+
+func test_last_blow_carries_him_to_the_breach_before_the_walk() -> void:
+	# Act / Assert : immobile jusqu'à l'arrachement, dans la brèche au début de la marche, sans recul
+	assert_float(BossDoorArrival.lunge_ease(2.0, 2.9, 3.2)).is_equal(0.0)
+	assert_float(BossDoorArrival.lunge_ease(2.9, 2.9, 3.2)).is_equal(0.0)
+	assert_float(BossDoorArrival.lunge_ease(3.2, 2.9, 3.2)).is_equal_approx(1.0, 0.0001)
+	assert_float(BossDoorArrival.lunge_ease(5.0, 2.9, 3.2)).is_equal_approx(1.0, 0.0001)
+	var last := 0.0
+	for i in 11:
+		var v := BossDoorArrival.lunge_ease(2.9 + 0.03 * i, 2.9, 3.2)
+		assert_float(v).is_greater_equal(last)
+		last = v
+	var a := _arrival()
+	assert_float(float(a["walk_from_m"])).is_less_equal(float(a["inside_m"]))

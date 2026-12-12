@@ -77,13 +77,82 @@ func test_arc_and_assembly_timing() -> void:
 			Vector3.ONE * 0.001)
 	assert_vector(RecyclerScraps.arc(Vector3(10, 0, 0), Vector3.ZERO, 6.0, 1.0)).is_equal_approx(Vector3.ZERO,
 			Vector3.ONE * 0.001)
-	assert_float(BossAssembleArrival.lift_time(1, a)).is_greater(BossAssembleArrival.lift_time(0, a))
-	for i in 11:
-		assert_float(BossAssembleArrival.land_time(i, 11, a)).is_greater(BossAssembleArrival.lift_time(i, a))
-		assert_float(BossAssembleArrival.land_time(i, 11, a)).is_less_equal(float(a["join_t"]))
-	assert_float(float(a["roar_t"])).is_greater(float(a["join_t"]))
-	assert_float(float(a["reveal_t"])).is_greater_equal(float(a["roar_t"]))
-	assert_float(float(a["reveal_t"])).is_less(float(_boss()["intro_time"]))
+	# Act / Assert (2026-12-12) : un à un, à écart constant ; tout posé avant la vapeur ; cri puis carte, dans intro_time
+	var c: Dictionary = _boss()["scraps"]
+	var most := (c["big"] as Array).size() + int(c["floor"]["count_max"]) + int(c["decor"]["count_max"])
+	for n in [1, 9, most]:
+		var step := BossAssembleArrival.snap_step(n, a)
+		for i in n:
+			assert_float(BossAssembleArrival.land_time(i, n, a)).is_greater(BossAssembleArrival.lift_time(i, n, a))
+			assert_float(BossAssembleArrival.land_time(i, n, a)).is_less(BossAssembleArrival.join_time(n, a))
+			if i > 0:
+				assert_float(BossAssembleArrival.land_time(i, n, a) - BossAssembleArrival.land_time(i - 1, n, a)) \
+						.is_equal_approx(step, 0.0001)
+		assert_float(BossAssembleArrival.roar_time(n, a)).is_greater(BossAssembleArrival.join_time(n, a))
+		assert_float(BossAssembleArrival.reveal_time(n, a)).is_greater_equal(BossAssembleArrival.roar_time(n, a))
+		assert_float(BossAssembleArrival.reveal_time(n, a)).is_less(float(_boss()["intro_time"]))
+	# Assez d'écart pour voir et sentir chaque pièce se poser
+	assert_float(BossAssembleArrival.snap_step(most, a)).is_greater_equal(0.2)
+
+
+## Chaque morceau posé forme une part égale du corps ; le boss n'est complet qu'au dernier.
+func test_body_is_built_piece_by_piece() -> void:
+	# Act / Assert
+	assert_float(BossAssembleArrival.built_share(0, 20)).is_equal(0.0)
+	assert_float(BossAssembleArrival.built_share(5, 20)).is_equal_approx(0.25, 0.0001)
+	assert_float(BossAssembleArrival.built_share(19, 20)).is_less(1.0)
+	assert_float(BossAssembleArrival.built_share(20, 20)).is_equal(1.0)
+
+
+## Les morceaux arrivent en faisant le tour de l'arène (tri par angle autour du boss, à partir de l'angle donné).
+func test_arrival_order_sweeps_around_the_boss() -> void:
+	# Arrange : quatre morceaux aux quatre points cardinaux, dans le désordre
+	var homes := [Vector3(0, 0, -10), Vector3(10, 0, 0), Vector3(-10, 0, 0), Vector3(0, 0, 10)]
+	# Act
+	var order := BossAssembleArrival.arrival_order(homes, Vector3.ZERO, 0.0)
+	# Assert : +X (0), +Z (π/2), −X (π), −Z (3π/2)
+	assert_array(order).is_equal([1, 3, 2, 0])
+
+
+func test_floor_scraps_spread_all_around_inside_the_play_area() -> void:
+	# Arrange
+	var c: Dictionary = _boss()["scraps"]
+	var f: Dictionary = c["floor"]
+	var clear := float(c["center_clear_m"])
+	for seed_value in [1, 77, 1234]:
+		# Act
+		var spots := RecyclerScraps.plan_floor(seed_value, c, _always_free, [], clear)
+		var again := RecyclerScraps.plan_floor(seed_value, c, _always_free, [], clear)
+		# Assert : nombre voulu, même graine ⇒ mêmes places, dans la couronne hors du centre, espacés
+		assert_int(spots.size()).is_between(int(f["count_min"]), int(f["count_max"]))
+		assert_bool((spots[0]["pos"] as Vector2).is_equal_approx(again[0]["pos"])).is_true()
+		for i in spots.size():
+			var r := (spots[i]["pos"] as Vector2).length()
+			assert_float(r).is_between(clear, float((f["radius"] as Array)[1]) + 0.01)
+			for j in range(i + 1, spots.size()):
+				assert_float((spots[i]["pos"] as Vector2).distance_to(spots[j]["pos"])).is_greater_equal(float(f["spacing_m"]))
+		assert_int(_quadrants(spots.map(func(s: Dictionary) -> Vector2: return s["pos"]))).is_equal(4)
+
+
+## Les morceaux du décor entourent l'arène : au moins un dans chaque quart.
+func test_decor_scraps_surround_the_arena() -> void:
+	# Arrange : un mur haut de 4 m tout autour au-delà de 25 m
+	var c: Dictionary = _boss()["scraps"]
+	var top := func(p: Vector2) -> Variant:
+		return Vector3(p.x, 4.0 if maxf(absf(p.x), absf(p.y)) > 25.0 else 0.0, p.y)
+	for seed_value in [3, 77, 4242]:
+		# Act
+		var spots := RecyclerScraps.plan_decor(seed_value, c, top, 22.5)
+		# Assert
+		assert_int(_quadrants(spots.map(func(s: Dictionary) -> Vector2:
+			return Vector2((s["pos"] as Vector3).x, (s["pos"] as Vector3).z)))).is_equal(4)
+
+
+func _quadrants(points: Array) -> int:
+	var seen := {}
+	for p: Vector2 in points:
+		seen[int(p.x >= 0.0) * 2 + int(p.y >= 0.0)] = true
+	return seen.size()
 
 
 func test_final_boss_is_known_from_the_start() -> void:

@@ -588,7 +588,7 @@ func _ram_crash(cfg: Dictionary) -> void:
 		_aim_ram()
 		_ram_step = "retarget"
 		_step_time = 0.0
-		Audio.play("telegraph", global_position)
+		Audio.play_boss_telegraph(boss_id, global_position)
 		return
 	_ram_step = ""
 	# Coincé contre le mur, sonné : la fenêtre de punition

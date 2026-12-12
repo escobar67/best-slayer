@@ -23,6 +23,7 @@ const ShockwaveFx := preload("res://src/vfx/shockwave_fx.gd")
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 const BossShatter := preload("res://src/vfx/boss_shatter.gd")
 const RouagesVivants := preload("res://src/gameplay/bosses/rouages_vivants.gd")
+const BossSoundscape := preload("res://src/gameplay/bosses/boss_soundscape.gd")
 
 ## États de boss_base.gd (State).
 enum { INTRO, CHOOSE, WINDUP, ACTIVE, RECOVER, TRANSITION, STUNNED, REPOSITION }
@@ -47,6 +48,8 @@ var _step_left := 0.0
 var _dead := false
 var _glow_mats: Array = []
 var _rouages: Node
+## Présence sonore continue (boucles, voix au repos ; boss_soundscape.gd), null si le boss n'en a pas.
+var soundscape: Node
 var _glow_rest: Array = []
 ## Arrivée du boss (sortie de terre, grondement, impact) tant qu'elle se joue ; null ensuite ou si elle est coupée.
 var arrival: Node
@@ -144,8 +147,7 @@ func setup(p_boss: Node3D, model_cfg: Dictionary) -> Array:
 	model.rotation.y = PI   # les modèles exportés regardent +Z ; l'avant des boss est −Z
 	model.scale = Vector3.ONE * float(cfg.get("scale", 2.0))
 	model.position.y = float(cfg.get("offset_y", 0.0))
-	var mats: Array = Toon.stylize(model, {"outline": 0.0, "brightness": float(cfg.get("brightness", 1.0)), "rim": 0.3,
-			"rim_tint": 0.2, "materials": cfg.get("materials", {})})
+	var mats: Array = Toon.stylize(model, look_options(cfg))
 	for m: BaseMaterial3D in mats:
 		if Toon.is_pbr(m) or m.has_meta(Toon.PBR_META):
 			continue   # cartes cuites (pbr_bake.py) ou métal et rugosité réglés par les données (point 44)
@@ -171,6 +173,8 @@ func setup(p_boss: Node3D, model_cfg: Dictionary) -> Array:
 		GrappinChaine.install(model, (boss_cfg as Dictionary).get("grappin_chaine", {}), spring)
 	# Rouages d'épaule du Grand Recycleur qui tournent tant qu'il vit (model.rouages_vivants)
 	_rouages = RouagesVivants.install(model, cfg.get("rouages_vivants", {}))
+	# Présence sonore du boss (audio.json > boss_soundscape, 2026-12-12 : « le boss ne fait aucun bruit »)
+	soundscape = BossSoundscape.install(self, boss, boss_id, _rouages)
 	player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if player != null:
 		add_clip_aliases(player, cfg.get("clip_alias", {}))
@@ -297,6 +301,20 @@ func _start_arrival() -> void:
 			Color(color) if color != "" else Color("#E0331F"))
 
 
+## Options de rendu du modèle (Toon.stylize) lues dans `bosses.json > <boss> > model` : brightness, rim, rim_tint,
+## tint, saturation, specular (reflet des cartes cuites), roughness_scale, materials. Les clés absentes gardent le
+## rendu habituel des boss. Statique et pure.
+##   look_options({"rim": 0.1})["rim"]   # → 0.1
+static func look_options(model_cfg: Dictionary) -> Dictionary:
+	var o := {"outline": 0.0, "brightness": float(model_cfg.get("brightness", 1.0)),
+		"rim": float(model_cfg.get("rim", 0.3)), "rim_tint": float(model_cfg.get("rim_tint", 0.2)),
+		"materials": model_cfg.get("materials", {})}
+	for key: String in ["tint", "saturation", "specular", "roughness_scale"]:
+		if model_cfg.has(key):
+			o[key] = model_cfg[key]
+	return o
+
+
 ## L'éclat du matériau « lueur » (yeux, gueule, cœur) monte pendant la préparation d'une attaque.
 ## Modèle sans carte de lueur (Tripo, 2026-12-10) : une couche additive (`material_overlay`) redessine le boss avec
 ## sa propre couleur teintée par `model.glow_tint`. Son éclat suit `_pulse_glow` comme une lueur peinte (repos
@@ -383,6 +401,8 @@ func _on_died(_boss: Node3D) -> void:
 	_dead = true
 	if _rouages != null and is_instance_valid(_rouages):
 		_rouages.call("stop")
+	if soundscape != null and is_instance_valid(soundscape):
+		soundscape.call("fade_out", 1.5)
 	for i in _glow_mats.size():
 		var m := _glow_mats[i] as BaseMaterial3D
 		create_tween().tween_property(m, "emission_energy_multiplier", 0.0, 1.2)

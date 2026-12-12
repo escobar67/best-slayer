@@ -462,6 +462,60 @@ func _apply_painted(c: Dictionary, video: Dictionary) -> void:
 		mat.set_shader_parameter("tint", Color(str(c.get("vignette_color", "#05070F"))))
 		ArenaGrade.apply_finish(mat, ArenaGrade.finish(), quality)
 		_vignette.visible = true
+	_apply_physics(c.get("physique", {}) as Dictionary)
+
+
+## Physique de la lumière (retour de Juan David, 2026-12-12 : personnages « en aplats », sans ombre sur eux, pas en
+## raccord avec l'ambiance ; « de la physique de lumière, pas une règle de code ») : bloc `lighting_peint* > physique`.
+## Les lumières locales du décor (feux, haut-fourneau, alcôves) projettent des ombres : elles ne traversent plus les
+## personnages. L'éclairage global SDFGI fait rebondir la lumière du décor et du ciel sur eux ; la lumière ambiante vient
+## du ciel (haut clair, bas sombre) au lieu d'une couleur uniforme. Qualité ≥ `min_quality` ; bloc absent = inchangé.
+func _apply_physics(p: Dictionary) -> void:
+	if p.is_empty() or _env == null:
+		return
+	var on := quality >= int(p.get("min_quality", 2))
+	_env.sdfgi_enabled = on and bool(p.get("sdfgi", true))
+	_env.sdfgi_energy = float(p.get("sdfgi_energy", 1.0))
+	_env.sdfgi_read_sky_light = true
+	_env.sdfgi_use_occlusion = true
+	if on and str(p.get("ambient_source", "")) == "sky":
+		_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		_env.ambient_light_sky_contribution = float(p.get("sky_contribution", 1.0))
+		_env.ambient_light_energy = float(p.get("sky_energy", _env.ambient_light_energy))
+	else:
+		_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	var shadows := on and bool(p.get("local_shadows", true))
+	for l in local_lights(get_parent(), float(p.get("min_energy", 1.5))):
+		l.shadow_enabled = shadows
+		l.shadow_blur = float(p.get("shadow_blur", 1.5))
+		l.shadow_bias = float(p.get("shadow_bias", 0.05))
+		l.shadow_normal_bias = float(p.get("shadow_normal_bias", 1.0))
+
+
+## Lumières locales du décor de `root` (omni et projecteurs d'au moins `min_energy`) : ni celles des personnages
+## (héros, ennemis, boss), ni les effets passagers. Pure (lecture de l'arbre).
+##   ArenaLook.local_lights(arena, 1.5) → [Brasero1, …, LueurFocale]
+static func local_lights(root: Node, min_energy: float) -> Array[Light3D]:
+	var out: Array[Light3D] = []
+	if root == null:
+		return out
+	for n in root.find_children("*", "Light3D", true, false):
+		if n is DirectionalLight3D:
+			continue
+		var l := n as Light3D
+		if l.light_energy < min_energy or _on_character(l):
+			continue
+		out.append(l)
+	return out
+
+
+static func _on_character(n: Node) -> bool:
+	var p := n.get_parent()
+	while p != null:
+		if p.is_in_group("player") or p.is_in_group("enemy") or p.is_in_group("boss") or p.is_in_group("vfx"):
+			return true
+		p = p.get_parent()
+	return false
 
 
 ## Le contre-jour vient de derrière les sujets, vers la caméra, un peu en plongée : il dessine un liseré sur les

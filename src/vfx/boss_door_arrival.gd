@@ -38,6 +38,7 @@ var _landed := false
 var _step_i := 0
 var _roared := false
 var _start := Vector3.ZERO
+var _walk_from := Vector3.ZERO
 var _faced := false
 
 
@@ -99,7 +100,12 @@ func setup(boss: Node3D, model: Node3D, intro_s: float, arrival: Dictionary, p_d
 	_broken_start = bool(door.get("broken"))
 	if _broken_start:
 		door.call("show_broken")
-	_start = door.call("inside_point", door_distance(door, cfg, "inside_m", 3.0) * (0.3 if _broken_start else 1.0))
+	# Coups : assez loin derrière la porte pour que le poing et le pilon (×1,5) s'arrêtent sur le fer au lieu de le
+	# traverser (`inside_m`, retour de Juan David du 2026-12-12) ; la sortie part de plus près (`walk_from_m`) : le
+	# dernier coup l'emporte vers la brèche (voir _apply), la marche garde sa cadence.
+	var inside := door_distance(door, cfg, "inside_m", 6.5)
+	_start = door.call("inside_point", inside * (0.3 if _broken_start else 1.0))
+	_walk_from = _start if _broken_start else door.call("inside_point", minf(float(cfg.get("walk_from_m", 3.0)), inside))
 	boss.set_meta(INTRO_META, self)
 	_apply()
 
@@ -189,6 +195,23 @@ func clip_request() -> Array:
 	return ["idle", 2.4, "attente"]
 
 
+## Élan du dernier coup (0 → 1) : immobile derrière la porte jusqu'à l'arrachement `burst_t`, puis il avance vers la
+## brèche, vite d'abord, et s'y trouve au début de la marche `walk_t`. Pure.
+static func lunge_ease(t_s: float, burst_t: float, walk_t: float) -> float:
+	if t_s <= burst_t:
+		return 0.0
+	var x := clampf((t_s - burst_t) / maxf(walk_t - burst_t, 0.01), 0.0, 1.0)
+	return 1.0 - (1.0 - x) * (1.0 - x)
+
+
+## Instant de l'arrachement (dernier coup) ; 0 si la porte est déjà enfoncée ou sans coups.
+func _burst_t() -> float:
+	var hits: Array = cfg.get("hits", [])
+	if _broken_start or hits.is_empty():
+		return 0.0
+	return float((hits[hits.size() - 1] as Array)[0])
+
+
 func _reveal_t() -> float:
 	if _broken_start:
 		return float((cfg.get("broken", {}) as Dictionary).get("reveal_t", 3.6))
@@ -252,8 +275,9 @@ func _apply() -> void:
 	var fwd: Vector3 = door.call("forward")
 	var out_basis := Basis.looking_at(fwd, Vector3.UP).scaled(rest_global.basis.get_scale())
 	var u := clampf((t - walk.x) / maxf(walk.y - walk.x, 0.01), 0.0, 1.0)
-	var pos := _start.lerp(rest_global.origin, walk_ease(u))
-	pos.y = lerpf(_start.y, rest_global.origin.y, clampf(u * 1.6 - 0.4, 0.0, 1.0))   # descend d'une galerie surélevée
+	var from := _start.lerp(_walk_from, lunge_ease(t, _burst_t(), walk.x))
+	var pos := from.lerp(rest_global.origin, walk_ease(u))
+	pos.y = lerpf(from.y, rest_global.origin.y, clampf(u * 1.6 - 0.4, 0.0, 1.0))   # descend d'une galerie surélevée
 	var turn := clampf((t - walk.y) / maxf(float(cfg.get("turn_s", 0.5)), 0.01), 0.0, 1.0)
 	var b := out_basis
 	if turn > 0.0:

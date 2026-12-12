@@ -354,8 +354,8 @@
 		"bolt_light": {"energy": 1.1, "range": 2.6, "max": 4}
 	},
 	"hero_key_light": {
-		"_doc": "Lumière principale du héros (hero_key_light.gd) : projecteur à ombre fine, couleur du soleil de l'arène, côté caméra en trois quarts (mode camera : side_deg, elevation_deg ; mode sun : min_elevation_deg), n'éclaire que le héros. energy × look > key_energy. enabled false = coupé.",
-		"enabled": true,
+		"_doc": "Lumière principale du héros (hero_key_light.gd) : projecteur à ombre fine, couleur du soleil, côté caméra (mode camera : side_deg, elevation_deg ; mode sun : min_elevation_deg), héros seul. energy × look > key_energy. enabled false = coupé (2026-12-12 : physique).",
+		"enabled": false,
 		"energy": 0.6,
 		"distance_m": 4.0,
 		"range": 8.0,
@@ -373,8 +373,8 @@
 		"shadow_opacity": 1.0
 	},
 	"hero_accent": {
-		"_doc": "Liseré d'accent des héros : contre-jour à la couleur d'accent, décalages back_m / up_m / side_m (m), calque layer, éclaire le héros seul ; enabled false = coupé.",
-		"enabled": true,
+		"_doc": "Liseré d'accent des héros : contre-jour à la couleur d'accent, décalages back_m / up_m / side_m (m), calque layer, éclaire le héros seul ; enabled false = coupé (2026-12-12 : physique).",
+		"enabled": false,
 		"layer": 12,
 		"energy": 2.0,
 		"range": 5.0,

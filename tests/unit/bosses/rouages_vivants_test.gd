@@ -89,3 +89,34 @@ func test_only_the_saw_disks_hang_on_the_saw_bones() -> void:
 		assert_int(carried).is_greater(300)
 		assert_int(far).override_failure_message("%s : %d sommets hors du disque" % [rv["bones"][k], far]).is_equal(0)
 	model.queue_free()
+
+
+func test_gears_spin_faster_than_before_and_blur_at_speed() -> void:
+	# Arrange : « accélère encore plus la vitesse de rotation des rouages » (2026-12-12, avant : 240 tours/min)
+	var cfg: Dictionary = GameData.get_domain("bosses")["grand_recycleur"]["model"]["rouages_vivants"]
+	# Assert
+	assert_float(float(cfg["rpm"])).is_greater_equal(600.0)
+	assert_float(RouagesVivants.blur_share(float(cfg["rpm"]), cfg)).is_greater(0.9)
+	assert_float(RouagesVivants.blur_share(0.0, cfg)).is_equal(0.0)
+
+
+func test_sparks_stream_without_pause_at_resting_speed() -> void:
+	# « des petites étincelles sur les rouages [...] il n'y en a toujours pas » (2026-12-12)
+	var cfg: Dictionary = GameData.get_domain("bosses")["grand_recycleur"]["model"]["rouages_vivants"]
+	assert_float(RouagesVivants.stream_rate(float(cfg["rpm"]), cfg)).is_greater_equal(40.0)
+	assert_float(RouagesVivants.stream_rate(0.0, cfg)).is_equal(0.0)
+
+
+func test_each_saw_gets_its_own_spark_stream_light_and_blur() -> void:
+	# Arrange
+	var model_cfg: Dictionary = GameData.get_domain("bosses")["grand_recycleur"]["model"]
+	var model := (load(str(model_cfg["scene"])) as PackedScene).instantiate()
+	add_child(model)
+	# Act
+	var node := RouagesVivants.install(model, model_cfg["rouages_vivants"])
+	# Assert : un émetteur dédié par scie (jamais pris par le réservoir des autres effets), lueur et 2 disques de flou
+	var saws := (model_cfg["rouages_vivants"]["bones"] as Array).size()
+	assert_int(node.find_children("*", "GPUParticles3D", false, false).size()).is_equal(saws)
+	assert_int(node.find_children("*", "OmniLight3D", false, false).size()).is_equal(saws)
+	assert_int(node.find_children("FlouScie*", "MeshInstance3D", false, false).size()).is_equal(saws * 2)
+	model.queue_free()

@@ -38,6 +38,8 @@ const DEFAULTS := {
 	"bpm": 120.0,                    # tempo par défaut d'un thème absent de `tempo`
 	"beats_per_bar": 4,              # temps par mesure par défaut (4/4)
 	"tempo": {},                     # thème -> {"bpm", "beats_per_bar"} ; bpm 0 = pas de calage
+	"end_themes": {"victory": "victory", "defeat": "defeat"},  # piste jouée une fois en fin de partie
+	"theme_gain_db": {},             # thème (local : "local_<nom>") -> correction en dB ; absent = 0
 }
 
 static var _cfg := DEFAULTS.duplicate(true)
@@ -237,3 +239,21 @@ static func layers_equal(a: Array, b: Array) -> bool:
 		if absf(float(a[i]) - float(b[i])) > 0.001:
 			return false
 	return true
+
+
+## Thème de fin de partie selon le résultat (`MatchMath.Outcome` : 1 victoire, 2 défaite ; 0 = rien). Pure.
+## Exemple : end_theme_for(1) → "victory" ; end_theme_for(2) → "defeat" ; end_theme_for(0) → "".
+static func end_theme_for(outcome: int) -> String:
+	var themes: Dictionary = setting("end_themes")
+	match outcome:
+		1:
+			return str(themes.get("victory", ""))
+		2:
+			return str(themes.get("defeat", ""))
+	return ""
+
+
+## Correction de volume propre à un thème, en dB (`theme_gain_db`) ; 0 si absent. Pure.
+## Exemple : avec {"local_home": -6.0}, theme_gain_db("local_home") → -6.0 ; theme_gain_db("arena") → 0.0.
+static func theme_gain_db(theme: String) -> float:
+	return float((setting("theme_gain_db") as Dictionary).get(theme, 0.0))

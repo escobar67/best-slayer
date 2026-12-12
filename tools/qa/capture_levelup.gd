@@ -4,10 +4,12 @@ extends SceneTree
 ## Windows : "<Godot_v4.7.2-stable_win64_console.exe>" --path . --resolution 1920x1080 -s res://tools/qa/capture_levelup.gd -- <scénario>
 ## Scénarios : offer (défaut : vraie montée de niveau), rarities (Unique + légendaire + épique, et la même en niveaux
 ## de gris), queue (deux montées de niveau : « (1/2) »), selected (2e carte sélectionnée à la manette, comparaison).
-## Fichiers : production/qa/evidence/levelup-<scénario>-<date>.png
+## Fichiers : production/qa/evidence/levelup-<scénario>-<date du jour>.png ; `out=res://<dossier>/` pour écrire ailleurs.
+## La date est celle du jour (avant le 2026-12-12 elle était figée : un nouveau passage écrasait la preuve suivie du
+## 2026-12-03).
 
-const OUT := "res://production/qa/evidence/"
-const DATE := "2026-12-03"
+var OUT := "res://production/qa/evidence/"
+var DATE := Time.get_date_string_from_system()
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 
 var player: Node
@@ -38,8 +40,12 @@ func _shot(name: String, grayscale := false) -> void:
 func _run() -> void:
 	var scenario := "offer"
 	var args := OS.get_cmdline_user_args()
-	if args.size() > 0:
-		scenario = args[0]
+	for a: String in args:
+		if a.begins_with("out="):
+			OUT = a.trim_prefix("out=").trim_suffix("/") + "/"
+			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+		elif scenario == "offer":
+			scenario = a
 	change_scene_to_file("res://src/levels/arena/arena.tscn")
 	await _wait(2)
 	arena = current_scene

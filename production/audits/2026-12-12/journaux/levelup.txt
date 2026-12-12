@@ -1,0 +1,2 @@
+SHOT levelup-offer-2026-12-03.png 0 (1600, 900)
+EXIT 0 DUREE 171s
