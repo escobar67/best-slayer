@@ -137,6 +137,18 @@ Licence : **CC0 1.0** (aucune mention requise ; créditée par courtoisie). OGG 
 | `sfx/amb_radome.ogg` | `amb_radome` (bus Ambiance) | Radôme 12 : vent de montagne, bourdonnement d'appareils | SketchMan3, [wind whoosh loop](https://opengameart.org/content/wind-whoosh-loop) ; IgnasD, [Wind](https://opengameart.org/content/wind) ; rubberduck, [30 CC0 SFX loops](https://opengameart.org/content/30-cc0-sfx-loops) et [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) |
 | `sfx/amb_fonderie.ogg` | `amb_fonderie` (bus Ambiance) | La Fonderie : grondement de four, machines, marteaux au loin | PagDev, [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) ; rubberduck, [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2), [30 CC0 SFX loops](https://opengameart.org/content/30-cc0-sfx-loops), [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) |
 
+Sons des 4 boss (2026-12-12) : `sfx/{rec,ct,as,mc}_*`, `sfx/telegraph_{grand_recycleur,contremaitre,astrarique,mere_crachat}_1.ogg`,
+`sfx/voc_<boss>_*.ogg`, `sfx/imp_<boss>_*.ogg`, `sfx/rec_etincelles_*.ogg` et les boucles `*_loop.wav`. Montés par
+`tools/audio/build_boss_sounds_sfx.py` à partir de prises réelles (découpe, transposition, filtres, superposition) :
+OpenGameArt CC0 : rubberduck, [30 CC0 SFX loops](https://opengameart.org/content/30-cc0-sfx-loops),
+[100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx), [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2),
+[100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx), « 80 CC0 RPG SFX », « 80 CC0
+creature SFX » 1 et 2, « 40 CC0 water/splash/slime SFX », « 25 CC0 mud SFX » ; bart, « Chain winch sounds » ; thimras,
+« Metal footsteps on concrete » ; antumdeluge, « Mutant frog » ; darsycho, « Big scary troll sounds » ; « 4 space portal
+sounds » ; spring-spring, « Steamboat engine sound » ; qubodup, « Ghost/monster voice ». Banque de Juan David (licences
+des packs gratuits, sources jamais versionnées brutes) : BOOM Library « Free sounds cinematic series » et « Processed
+impacts », Flame Sound « Free Cinematic SFX », Qvantor.
+
 Fissureur (2026-12-11, sons PROVISOIRES) : `sfx/enemy_fissureur_{hit,body,voc,death}_*.ogg`, `telegraph_fissureur_1.wav`,
 `fissureur_eruption_1.wav` sont dérivés par ffmpeg (transposition vers le grave, passe-bas) des fichiers ci-dessus du Tank
 (`enemy_tank_body/voc/death`), de `boss_projectile_impact_1.wav`, `bos_contremaitre_step_1.wav` et `boss_slam_1.wav` :
