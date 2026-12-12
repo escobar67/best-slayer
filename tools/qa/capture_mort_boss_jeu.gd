@@ -2,10 +2,11 @@ extends SceneTree
 ## Mort d'un boss en jeu (retour de Juan David, 2026-12-10) : chute lourde, fracas, poussière, gerbe dorée, la dépouille
 ## reste au sol. Boss invoqué depuis le panneau F1 du mode Entraînement, vu par la caméra de jeu.
 ## Linux : xvfb-run -a -s "-screen 0 1600x900x24" <godot> --path . --rendering-driver opengl3 --resolution 1600x900 \
-##   -s res://tools/qa/capture_mort_boss_jeu.gd -- [boss]
+##   -s res://tools/qa/capture_mort_boss_jeu.gd -- [boss] [dossier de sortie sous production/qa/evidence/]
 ## Windows : "<Godot_v4.7.2-stable_win64_console.exe>" --path . -s res://tools/qa/capture_mort_boss_jeu.gd -- [boss]
 
 const OUT := "res://production/qa/evidence/morts-boss-2026-12-10/"
+var _out := OUT
 
 
 func _initialize() -> void:
@@ -21,14 +22,16 @@ func _shot(name: String) -> void:
 	await process_frame
 	var img := root.get_viewport().get_texture().get_image()
 	img.convert(Image.FORMAT_RGB8)
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
-	var err := img.save_jpg(ProjectSettings.globalize_path(OUT + name), 0.9)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
+	var err := img.save_jpg(ProjectSettings.globalize_path(_out + name), 0.9)
 	print("SHOT ", name, " ", err, " ", img.get_size())
 
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var boss_id := str(args[0]) if args.size() > 0 else "grand_recycleur"
+	if args.size() > 1:
+		_out = "res://production/qa/evidence/%s/" % args[1]
 	change_scene_to_file("res://src/ui/main_menu.tscn")
 	await _wait(20)
 	var button := root.find_child("PracticeButton", true, false) as Button
