@@ -1,0 +1,6 @@
+SHOT 1-silhouettes-audit1212.jpg 0
+SHOT 2-plongee-audit1212.jpg 0
+SHOT 3-zone-annoncee-audit1212.jpg 0
+SHOT 4-eruption-audit1212.jpg 0
+SHOT 5-sortie-audit1212.jpg 0
+EXIT 0 DUREE 190s

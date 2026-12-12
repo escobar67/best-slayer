@@ -1,0 +1,5 @@
+SHOT res://production/qa/evidence/selection-fantassin-audit1212-1536x864.png 0
+SHOT res://production/qa/evidence/selection-breche-audit1212-1536x864.png 0
+SHOT res://production/qa/evidence/selection-severe-audit1212-1536x864.png 0
+SHOT res://production/qa/evidence/selection-demain_9-audit1212-1536x864.png 0
+EXIT 0 DUREE 64s

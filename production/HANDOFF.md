@@ -3619,6 +3619,12 @@
 - 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
+- 2026-12-12 (Claude, tâche planifiée de nuit, branche `claude/nuit-1212`) : **regard extérieur du 12 décembre**
+  (`production/audits/2026-12-12.md`, 78 captures Forward+ sans mode daltonien). Notes : combat 2,5 ; lisibilité 2 ;
+  personnages 3 ; décor 3 ; ennemis et boss 3,5 ; interface 3,5 ; équilibrage 2 ; contenu 3,5 ; stabilité 3 ; audio 2.
+  Chantiers : 1 jetons d'attaque (déjà refusé par Juan David le 9, à revoir avec lui), 2 caméra et héros visible
+  (décision 3a), 3 outils de preuve (`capture_boss_epique`, `capture_levelup`, `capture_combat`, `recycler_scraps.gd:296`),
+  4 Fantassin, 5 télégraphes et zones au sol en volume.
 - 2026-12-11 (Claude, tâche planifiée de nuit, branche `claude/nuit-1211`) : **les 6 super rares de famille changent
   le combat** (audit AAA constat 8, lot 3 ; GDD Objets R16 lot 3). Élan du bourreau (`dash_strike`, frappe en zone à
   la première touche après un dash), Lames en éventail (`skill_fan`, 3 lames avec la compétence), Sève de combat
