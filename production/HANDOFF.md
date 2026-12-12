@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-12 (Claude, fil « Refaire l'assemblage du Grand Recycleur », Juan David : « seuls 3-4 morceaux se
+  rejoignent puis le boss apparaît d'un coup ») : **assemblage R1 refait**. Les morceaux partent un à un (tour de
+  l'arène, `snap_every_s`, resserré pour finir avant `build_end_t`), chaque pose = choc + gerbe + secousse d'écran et
+  vibration manette (`snap_shake`, `snap_shake_big`) ; le corps se forme des pieds à la tête (dissolution inversée
+  d'`enemy_dissolve.gd`, bloc `arrival > build`), complet au dernier morceau (`src/vfx/boss_assemble_arrival.gd`).
+  Morceaux partout (`recycler_scraps.gd`) : 3 épaves + débris au sol de l'aire (`scraps > floor`, visuels) + décor
+  10-12, un par secteur angulaire (20-23 au total). `intro_time` 5 → 9 s. data_version 217. Captures
+  `tools/qa/capture_assemblage.gd -- <carte> <suffixe>` → `production/qa/evidence/assemblage-recycleur-2026-12-12/`.
 - 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v7, Juan David : « il y a pas de petites particules du
   laser ? comme sur les vidéos ArtStation ») : **poussières d'énergie** (`Poussieres`, points lumineux) et **étincelles**
   (`Etincelles`, traits alignés sur leur vitesse, qui retombent) émises sur toute la longueur du rayon, en coordonnées
