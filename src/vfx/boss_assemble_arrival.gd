@@ -5,16 +5,23 @@ extends Node
 ## Remplace la sortie de terre quand `bosses.json > <boss> > arrival > style` vaut "assemble" ET que l'arène a des
 ## morceaux (groupe `recycler_scraps`) ; sinon le boss sort de terre comme avant.
 ##
-## Refonte du 2026-12-12 (retour de Juan David : « seuls 3-4 morceaux se rejoignent, puis le boss apparaît d'un
-## coup ») : avant, tous les morceaux partaient presque ensemble, s'entassaient en ~1 s autour du boss (les lointains
-## hors du cadre), puis disparaissaient dans la vapeur et le modèle entier surgissait. Désormais :
+## Refonte du 2026-12-12 (retours de Juan David) :
+##   - « seuls 3-4 morceaux se rejoignent, puis le boss apparaît d'un coup » → TOUS les morceaux, un à un ;
+##   - « il apparaît petit à petit, c'est pas très beau ; qu'il se construise vraiment comme un Lego » → le boss est
+##     découpé en PIÈCES (groupes d'os, `lego > parts`, des pieds aux scies) ; chaque pièce apparaît d'un bloc, à sa
+##     taille et à sa place, quand ses morceaux l'ont rejointe (assets/shaders/boss_lego_build.gdshader) ;
+##   - « les rouages tournent alors qu'il n'est même pas présent ; qu'ils soient la dernière chose à s'activer » → les
+##     scies sont les dernières pièces posées, immobiles ; puis gros plan sur elles, elles démarrent et montent en
+##     régime ; à plein régime la caméra revient à la caméra de combat, cri, carte-titre, combat.
+## Déroulé :
 ##   1. 0 → `lift_t` : les morceaux tremblent et grincent (`porte_grincement`), étincelles ; la caméra cadre la place.
-##   2. Ils partent un à un, dans l'ordre du tour de l'arène (angle autour du boss), et volent `flight_s` en arc.
-##      Les arrivées sont espacées de `snap_every_s` (resserré si besoin pour finir avant `build_end_t`).
+##   2. Ils partent un à un, dans l'ordre du tour de l'arène, et volent `flight_s` en arc jusqu'à la pièce qu'ils forment.
+##      Arrivées espacées de `snap_every_s` (resserré pour finir avant `build_end_t`).
 ##   3. À chaque arrivée : choc métallique (`recycleur_emboite`), gerbe, petite secousse d'écran et vibration de la
-##      manette (Feedback.shake → rumble) ; le morceau s'enfonce dans le corps, qui se forme des pieds vers la tête
-##      (dissolution inversée d'enemy_dissolve.gd, liseré de métal en fusion) : k morceaux posés sur n = k/n du corps.
-##   4. Le dernier posé : jet de vapeur (`recycleur_vapeur`), éclair, le boss retrouve sa matière ; cri, carte-titre.
+##      manette ; le morceau reste accroché ; au dernier morceau d'une pièce, la pièce tombe en place (soudure orange)
+##      et ses morceaux s'y fondent.
+##   4. Boss complet (`join_delay_s`) : vapeur, matière d'origine rendue ; gros plan sur les scies (`spin`), qui montent
+##      de 0 au plein régime (son `rec_scies_loop` qui monte) ; retour à la caméra de jeu ; cri ; carte-titre.
 ##
 ## Présentation seulement (ADR-0005) : le corps du boss est à sa place dès l'apparition (invulnérable en INTRO pendant
 ## `intro_time`, que le calendrier ne dépasse jamais) ; seul le nœud visuel est construit. Les collisions des gros
@@ -24,25 +31,29 @@ signal revealed
 
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 const RecyclerScraps := preload("res://src/levels/recycler_scraps.gd")
-const EnemyDissolve := preload("res://src/vfx/enemy_dissolve.gd")
-const GameData := preload("res://src/core/game_data.gd")
+const ShotRules := preload("res://src/gameplay/camera/shot_rules.gd")
+const LEGO_SHADER := preload("res://assets/shaders/boss_lego_build.gdshader")
 const INTRO_META := &"intro_focus"
+const MAX_SEGS := 32
+const MAX_PARTS := 24
 
 var cfg := {}
 var intro := 5.0
 var t := 0.0
 var done := false
 var scraps: Node3D
-## Nombre de morceaux posés sur le boss (0..n).
+## Nombre de morceaux posés sur le boss (0..n) et de pièces du boss formées (0..parts).
 var landed := 0
+var parts_built := 0
 var _boss: Node3D
 var _model: Node3D
 var _skeleton: Skeleton3D
+var _rouages: Node
 var _world: Node
 var _rest := Transform3D.IDENTITY
 var _spot := Vector3.ZERO
 var _facing := Basis.IDENTITY
-## Morceaux dans l'ordre d'arrivée (tour de l'arène autour du boss), leurs places d'origine et d'arrivée.
+## Morceaux dans l'ordre d'arrivée (tour de l'arène autour du boss), leurs places d'origine, leur direction, leur pièce.
 var _pieces: Array[Node3D] = []
 var _homes: Array[Transform3D] = []
 var _dirs: Array[Vector3] = []
@@ -50,15 +61,24 @@ var _snapped: Array[bool] = []
 var _creaked := false
 var _hummed := false
 var _joined := false
+var _spun := false
 var _roared := false
 var _revealed := false
 var _spark_left := 0.0
 var _flash: OmniLight3D
-## Construction du corps : matériaux de dissolution, matériaux d'origine (surface → matériau), voiles de lueur ôtés.
+## Pièces du boss : os de chacune (indices), segments d'os (os, pièce), instant de pose de chaque pièce.
+var _part_bones: Array = []
+var _segs: Array = []   # [os, pièce]
+var _part_time: PackedFloat32Array = PackedFloat32Array()
 var _build_mats: Array[ShaderMaterial] = []
 var _saved_surfaces: Array = []   # [MeshInstance3D, surface, Material]
 var _saved_overlays: Array = []   # [MeshInstance3D, Material]
-var _built := 0.0
+## Gros plan sur les scies : caméra du plan, caméra de jeu, son de montée en régime.
+var _cam: Camera3D
+var _game_cam: Camera3D
+var _shot := Transform3D.IDENTITY
+var _spin_sound: AudioStreamPlayer
+var _cinematic := true
 
 
 ## Vrai si ce boss s'assemble à partir de morceaux (`arrival.style` = "assemble").
@@ -111,24 +131,57 @@ static func lift_time(i: int, count: int, c: Dictionary) -> float:
 	return land_time(i, count, c) - float(c.get("flight_s", 1.3))
 
 
-## Instant où le boss est complet (vapeur, éclair) : `join_delay_s` après le dernier morceau posé. Pur.
+## Instant où le boss est complet (vapeur, matière rendue) : `join_delay_s` après le dernier morceau posé. Pur.
 static func join_time(count: int, c: Dictionary) -> float:
 	return land_time(maxi(count - 1, 0), count, c) + float(c.get("join_delay_s", 0.25))
 
 
-## Instant du cri. Pur.
+## Début de la montée en régime des scies (après l'arrivée du gros plan). Pur.
+static func spin_start(count: int, c: Dictionary) -> float:
+	return join_time(count, c) + float((c.get("spin", {}) as Dictionary).get("in_s", 0.6))
+
+
+## Scies à plein régime : la caméra repart vers la caméra de jeu. Pur.
+static func spin_end(count: int, c: Dictionary) -> float:
+	return spin_start(count, c) + float((c.get("spin", {}) as Dictionary).get("ramp_s", 2.2))
+
+
+## Instant du cri : caméra de combat retrouvée. Pur.
 static func roar_time(count: int, c: Dictionary) -> float:
-	return join_time(count, c) + float(c.get("roar_delay_s", 0.45))
+	return spin_end(count, c) + float((c.get("spin", {}) as Dictionary).get("out_s", 0.5))
 
 
 ## Instant de la carte-titre. Pur.
 static func reveal_time(count: int, c: Dictionary) -> float:
-	return join_time(count, c) + float(c.get("reveal_delay_s", 0.75))
+	return roar_time(count, c) + float(c.get("reveal_delay_s", 0.3))
 
 
-## Part du corps formée quand `k` morceaux sur `count` sont posés (0 = rien, 1 = complet). Pur.
-static func built_share(k: int, count: int) -> float:
-	return 1.0 if count <= 0 else clampf(float(k) / float(count), 0.0, 1.0)
+## Régime des scies (0..1) à l'instant `time` : 0 avant `spin_start`, monte en accélérant (courbe `ramp_pow`), 1 à
+## `spin_end` et après. Pur.
+static func spin_power(time: float, count: int, c: Dictionary) -> float:
+	var a := spin_start(count, c)
+	var b := spin_end(count, c)
+	if time <= a:
+		return 0.0
+	if time >= b:
+		return 1.0
+	return pow((time - a) / maxf(b - a, 0.01), float((c.get("spin", {}) as Dictionary).get("ramp_pow", 2.0)))
+
+
+## Pièce du boss formée par le `i`-ème morceau sur `count`, pour `parts` pièces : parts égales, dans l'ordre (des pieds
+## aux scies). Pur.
+static func part_of_piece(i: int, count: int, parts: int) -> int:
+	if count <= 0 or parts <= 0:
+		return 0
+	return clampi(int(floor(float(i) * float(parts) / float(count))), 0, parts - 1)
+
+
+## Morceau (ordre d'arrivée) dont la pose fait apparaître la pièce `p` : le dernier de ses morceaux ; avec moins de
+## morceaux que de pièces, plusieurs pièces apparaissent ensemble. Pur.
+static func last_piece_of_part(p: int, count: int, parts: int) -> int:
+	if count <= 0 or parts <= 0:
+		return 0
+	return clampi(int(ceil(float(p + 1) * float(count) / float(parts))) - 1, 0, count - 1)
 
 
 ## Ordre d'arrivée : indices de `homes` (positions) triés par angle autour de `spot`, en partant de `start_angle` ;
@@ -160,6 +213,9 @@ func setup(boss: Node3D, model: Node3D, intro_s: float, arrival: Dictionary, the
 	_facing = rest_global.basis.orthonormalized()
 	var sk := model.find_children("*", "Skeleton3D", true, false)
 	_skeleton = sk[0] as Skeleton3D if not sk.is_empty() else null
+	_rouages = model.find_child("RouagesVivants", true, false)
+	if _rouages != null:
+		_rouages.set("power", 0.0)   # les scies ne tournent qu'une fois le boss entier
 	scraps.call("set_solid", false)
 	scraps.call("attach_boss", boss)
 	var all: Array[Node3D] = scraps.call("all_pieces")
@@ -177,17 +233,36 @@ func setup(boss: Node3D, model: Node3D, intro_s: float, arrival: Dictionary, the
 		_dirs.append(d.normalized() if d.length() > 0.1 else Vector3.FORWARD)
 		_snapped.append(false)
 		p.visible = true
+	_setup_parts()
 	_start_build()
+	var settings := get_node_or_null(^"/root/Settings")
+	if settings != null:
+		_cinematic = ShotRules.mode_of((settings.get("gameplay") as Dictionary).get("cinematic_camera", "full")) != "off"
 	boss.set_meta(INTRO_META, self)
-	_apply(0.0)
+	_apply()
 
 
-## Place d'arrivée du `i`-ème morceau : contre le corps, du côté d'où il vient, à la hauteur où le corps se forme.
+## Nombre de pièces du boss (groupes d'os de `lego > parts` présents sur le squelette).
+func part_count() -> int:
+	return _part_bones.size()
+
+
+## Centre (monde) de la pièce `p` : moyenne de ses os ; la place du boss sans squelette.
+func part_center(p: int) -> Vector3:
+	if _skeleton == null or p < 0 or p >= _part_bones.size():
+		return _spot + Vector3.UP * float(cfg.get("body_height_m", 4.6)) * 0.5
+	var sum := Vector3.ZERO
+	var bones: PackedInt32Array = _part_bones[p]
+	for b in bones:
+		sum += _skeleton.global_transform * _skeleton.get_bone_global_pose(b).origin
+	return sum / float(maxi(bones.size(), 1))
+
+
+## Place d'arrivée du `i`-ème morceau : contre sa pièce, du côté d'où il vient.
 func slot(i: int) -> Vector3:
-	var n := maxi(_pieces.size(), 1)
-	var h := float(cfg.get("body_height_m", 5.0)) * lerpf(0.12, 0.95, float(i) / float(maxi(n - 1, 1)))
+	var p := part_of_piece(i, _pieces.size(), maxi(part_count(), 1))
 	var dir: Vector3 = _dirs[i] if i < _dirs.size() else Vector3.FORWARD
-	return _spot + dir * float(cfg.get("slot_radius_m", 1.2)) + Vector3.UP * h
+	return part_center(p) + dir * float(cfg.get("slot_radius_m", 0.9))
 
 
 func _process(delta: float) -> void:
@@ -199,12 +274,15 @@ func _process(delta: float) -> void:
 	t += delta
 	_beats(delta)
 	_fly()
-	_apply(delta)
+	_apply()
+	_spin_up(delta)
+	_closeup()
 	if t >= intro:
 		finish()
 
 
-## Fin : le boss entier, matière d'origine, à son repère ; les morceaux restent cachés en lui jusqu'à sa mort.
+## Fin : le boss entier, matière d'origine, scies à plein régime, caméra de jeu ; les morceaux restent cachés en lui
+## jusqu'à sa mort.
 func finish() -> void:
 	if done:
 		return
@@ -216,6 +294,11 @@ func finish() -> void:
 			# Taille d'origine, au cœur du boss : à sa mort, ils jaillissent de lui (RecyclerScraps.scatter)
 			p.global_transform = Transform3D(_homes[i].basis, _spot + Vector3.UP * 1.5)
 	_end_build()
+	if is_instance_valid(_rouages):
+		_rouages.set("power", 1.0)
+	_release_camera()
+	if is_instance_valid(_spin_sound):
+		_spin_sound.queue_free()
 	if is_instance_valid(_model):
 		_model.transform = _rest
 		_model.visible = true
@@ -231,7 +314,7 @@ func _exit_tree() -> void:
 		finish()
 
 
-## Point visé par la caméra : la place du boss, où convergent les morceaux ; null au cri.
+## Point visé par la caméra de jeu : la place du boss, où convergent les morceaux ; null au cri.
 func focus_point() -> Variant:
 	if done or t >= roar_time(_pieces.size(), cfg):
 		return null
@@ -239,12 +322,12 @@ func focus_point() -> Variant:
 
 
 ## Hauteur (m) du sujet à cadrer : large au début (on voit les morceaux partir de tous côtés), puis de plus en plus
-## serré à mesure que le corps se forme, jusqu'à `frame_join_m` au dernier morceau ; -1 au cri.
+## serré à mesure que le corps se forme, jusqu'à `frame_join_m` ; -1 au cri.
 func focus_size_m() -> float:
 	if done or t >= roar_time(_pieces.size(), cfg):
 		return -1.0
-	return lerpf(float(cfg.get("frame_gather_m", 18.0)), float(cfg.get("frame_join_m", 9.0)),
-			built_share(landed, _pieces.size()))
+	var share := float(parts_built) / float(maxi(part_count(), 1))
+	return lerpf(float(cfg.get("frame_gather_m", 18.0)), float(cfg.get("frame_join_m", 9.0)), share)
 
 
 ## Clip voulu : [nom, durée voulue (s), clé].
@@ -255,7 +338,8 @@ func clip_request() -> Array:
 	return ["idle", 2.4, "assemblage"]
 
 
-## Grincement, envols, une arrivée à la fois (choc, gerbe, secousse, vibration), vapeur et éclair, cri, carte-titre.
+## Grincement, envols, une arrivée à la fois (choc, gerbe, secousse, vibration), pièces qui se posent, vapeur, cri,
+## carte-titre.
 func _beats(delta: float) -> void:
 	var n := _pieces.size()
 	var lift := float(cfg.get("lift_t", 0.8))
@@ -276,24 +360,23 @@ func _beats(delta: float) -> void:
 		_hummed = true
 		Audio.play("recycleur_envol", _spot)
 		_shake(float(cfg.get("lift_shake", 0.2)), Vector3.ZERO, 0.0)
-	var big_n := int(cfg.get("big_count", 3))
+	var parts := maxi(part_count(), 1)
 	for i in n:
 		if _snapped[i] or t < land_time(i, n, cfg):
 			continue
 		_snapped[i] = true
 		landed += 1
 		var at := slot(i)
-		var big := _pieces[i] is StaticBody3D and big_n > 0
+		var big := _pieces[i] is StaticBody3D
 		Audio.play("recycleur_emboite", at)
 		FxBursts.emit(_world, FxBursts.SPARKS, at, _dirs[i], color, int(cfg.get("snap_sparks", 14)) * (2 if big else 1),
 				7.0, 0.7, 0.5)
-		FxBursts.emit(_world, FxBursts.FLARE, at, _dirs[i], Color(str(cfg.get("glow_color", "#FF7A1F"))), 1, 0.0,
-				float(cfg.get("snap_flare_m", 1.6)) * (1.6 if big else 1.0), 0.18)
 		# Petite vibration à chaque pièce posée : secousse d'écran (et donc manette, HeroCamera.add_shake → rumble)
-		_shake(float(cfg.get("snap_shake_big" if big else "snap_shake", 0.16)), at,
-				float(cfg.get("snap_kick_m", 0.06)))
-	var join := join_time(n, cfg)
-	if not _joined and t >= join:
+		_shake(float(cfg.get("snap_shake_big" if big else "snap_shake", 0.16)), at, float(cfg.get("snap_kick_m", 0.06)))
+		for p in part_count():
+			if last_piece_of_part(p, n, parts) == i:
+				_place_part(p)
+	if not _joined and t >= join_time(n, cfg):
 		_joined = true
 		Audio.play("recycleur_vapeur", _spot)
 		FxBursts.emit(_world, FxBursts.SMOKE, _spot + Vector3.UP * 1.5, Vector3.UP, Color(str(cfg.get("steam_color",
@@ -320,9 +403,23 @@ func _beats(delta: float) -> void:
 		revealed.emit()
 
 
-## Tremblement au sol en attendant son tour, vol en arc vers sa place, puis il s'enfonce dans le corps (`absorb_s`).
+## Une pièce du boss se pose : elle apparaît d'un bloc, tombe en place, rougeoie ; choc plus fort.
+func _place_part(p: int) -> void:
+	parts_built += 1
+	if p < _part_time.size():
+		_part_time[p] = t
+	var at := part_center(p)
+	FxBursts.emit(_world, FxBursts.FLARE, at, Vector3.UP, Color(str(cfg.get("glow_color", "#FF7A1F"))), 1, 0.0,
+			float(cfg.get("snap_flare_m", 1.6)) * 1.4, 0.22)
+	FxBursts.emit(_world, FxBursts.SPARKS, at, Vector3.UP, Color(str(cfg.get("spark_color", "#FFB347"))),
+			int(cfg.get("snap_sparks", 14)) * 2, 8.0, 0.8, 0.5)
+
+
+## Tremblement au sol en attendant son tour, vol en arc vers sa pièce, accroché contre elle jusqu'à ce qu'elle se pose,
+## puis il s'y fond (`absorb_s`).
 func _fly() -> void:
 	var n := _pieces.size()
+	var parts := maxi(part_count(), 1)
 	var absorb := maxf(float(cfg.get("absorb_s", 0.22)), 0.01)
 	for i in n:
 		var p := _pieces[i]
@@ -339,64 +436,164 @@ func _fly() -> void:
 			p.global_transform = Transform3D(home.basis.rotated(Vector3.UP, sin(t * 37.0 + i) * amp * 0.5), home.origin + j)
 			continue
 		var to := slot(i)
+		var sc0 := float(cfg.get("slot_scale", 0.85))
 		if t < land:
 			var u := clampf((t - up) / maxf(land - up, 0.05), 0.0, 1.0)
 			var e := u * u * (3.0 - 2.0 * u)
 			var apex := float(cfg.get("apex_m", 6.0)) * (1.0 - 0.4 * float(i % 2))
 			var pos := RecyclerScraps.arc(home.origin, to, apex, e)
 			var spin := Basis(Vector3(0.3, 1.0, 0.2).normalized(), TAU * e * (1.0 + 0.5 * float(i % 3)))
-			var shrink := lerpf(1.0, float(cfg.get("slot_scale", 0.85)), e)
+			var shrink := lerpf(1.0, sc0, e)
 			p.global_transform = Transform3D((spin * home.basis.orthonormalized()).scaled(home.basis.get_scale() * shrink), pos)
 			p.visible = true
 			continue
-		# Posé : il s'enfonce dans le corps et disparaît
-		var k := clampf((t - land) / absorb, 0.0, 1.0)
-		var sc := lerpf(float(cfg.get("slot_scale", 0.85)), 0.05, k * k)
-		var inward := to.lerp(_spot + Vector3.UP * (to.y - _spot.y), k * 0.6)
+		# Accroché contre sa pièce jusqu'à ce qu'elle se pose, puis il s'y fond
+		var part := part_of_piece(i, n, parts)
+		var placed_at := land_time(last_piece_of_part(part, n, parts), n, cfg)
+		var k := clampf((t - placed_at) / absorb, 0.0, 1.0) if t >= placed_at else 0.0
+		var sc := lerpf(sc0, 0.05, k * k)
+		var inward := to.lerp(part_center(part), k)
 		p.global_transform = Transform3D(home.basis.orthonormalized().scaled(home.basis.get_scale() * sc), inward)
 		p.visible = k < 1.0
 
 
-## Corps du boss : caché tant qu'aucun morceau n'est posé, puis formé à mesure (`built_share`), adouci sur `grow_s`.
-func _apply(delta: float) -> void:
+## Pièces du boss : affichées d'un bloc à leur pose, chute avec rebond (`lego.drop_s`), soudure qui refroidit.
+func _apply() -> void:
 	if not is_instance_valid(_model):
 		return
-	if _joined:
-		_model.visible = true
+	if _joined or _build_mats.is_empty():
+		_model.visible = _joined or parts_built > 0 or _build_mats.is_empty() and landed > 0
 		return
-	var target := built_share(landed, _pieces.size())
-	var grow := maxf(float(cfg.get("grow_s", 0.2)), 0.01)
-	_built = move_toward(_built, target, delta / grow * maxf(target - _built, 0.05)) if delta > 0.0 else target
-	_model.visible = landed > 0
-	if _build_mats.is_empty():
-		return
-	EnemyDissolve.set_progress(_build_mats, 1.0 - _built)
-	if _skeleton != null and is_instance_valid(_skeleton):
-		EnemyDissolve.set_axis(_build_mats, EnemyDissolve.body_axis(_skeleton, _model.global_position))
+	_model.visible = parts_built > 0
+	var lg: Dictionary = cfg.get("lego", {})
+	var drop_s := maxf(float(lg.get("drop_s", 0.16)), 0.01)
+	var heat_s := maxf(float(lg.get("heat_s", 0.6)), 0.01)
+	var on := PackedFloat32Array()
+	var drop := PackedFloat32Array()
+	var heat := PackedFloat32Array()
+	on.resize(MAX_PARTS)
+	drop.resize(MAX_PARTS)
+	heat.resize(MAX_PARTS)
+	for p in mini(_part_time.size(), MAX_PARTS):
+		var since := t - _part_time[p]
+		if _part_time[p] < 0.0 or since < 0.0:
+			continue
+		on[p] = 1.0
+		drop[p] = drop_curve(since / drop_s)
+		heat[p] = clampf(1.0 - since / heat_s, 0.0, 1.0)
+	var a := PackedVector3Array()
+	var b := PackedVector3Array()
+	for s: Array in _segs:
+		var ends := _seg_ends(int(s[0]))
+		a.append(ends[0])
+		b.append(ends[1])
+	for m in _build_mats:
+		m.set_shader_parameter("part_on", on)
+		m.set_shader_parameter("part_drop", drop)
+		m.set_shader_parameter("part_heat", heat)
+		m.set_shader_parameter("seg_a", a)
+		m.set_shader_parameter("seg_b", b)
 
 
-## Pose les matériaux de construction (dissolution inversée) et ôte le voile de lueur additif le temps de l'entrée.
+## Chute d'une pièce qui se pose (part de `drop_m` restante) à `u` = temps / `drop_s` : 1 → 0, petit rebond sous 0
+## (enfoncée puis remontée), 0 au-delà de 1,4. Pur.
+static func drop_curve(u: float) -> float:
+	if u <= 0.0:
+		return 1.0
+	if u < 1.0:
+		return (1.0 - u) * (1.0 - u)
+	if u < 1.4:
+		return -0.12 * sin((u - 1.0) / 0.4 * PI)
+	return 0.0
+
+
+## Bouts (monde) du segment de l'os `b` : de l'os à la moyenne de ses enfants ; un os sans enfant prolonge son parent
+## de moitié.
+func _seg_ends(b: int) -> Array:
+	var xf := _skeleton.global_transform
+	var a := xf * _skeleton.get_bone_global_pose(b).origin
+	var kids := _skeleton.get_bone_children(b)
+	if kids.is_empty():
+		var parent := _skeleton.get_bone_parent(b)
+		if parent < 0:
+			return [a, a + Vector3.UP * 0.01]
+		var pa := xf * _skeleton.get_bone_global_pose(parent).origin
+		return [a, a + (a - pa) * 0.5]
+	var sum := Vector3.ZERO
+	for k in kids:
+		sum += xf * _skeleton.get_bone_global_pose(k).origin
+	return [a, sum / float(kids.size())]
+
+
+## Lit `lego > parts` (listes de noms d'os, des pieds aux scies) ; les os absents du squelette sont ignorés.
+func _setup_parts() -> void:
+	if _skeleton == null:
+		return
+	var lg: Dictionary = cfg.get("lego", {})
+	for names: Array in lg.get("parts", []):
+		var bones := PackedInt32Array()
+		for nm: Variant in names:
+			var b := _skeleton.find_bone(str(nm))
+			if b >= 0:
+				bones.append(b)
+		if not bones.is_empty() and _part_bones.size() < MAX_PARTS:
+			for b in bones:
+				if _segs.size() < MAX_SEGS:
+					_segs.append([b, _part_bones.size()])
+			_part_bones.append(bones)
+	_part_time.resize(_part_bones.size())
+	_part_time.fill(-1.0)
+
+
+## Pose les matériaux de construction (pièces) et ôte le voile de lueur additif le temps de l'entrée.
 func _start_build() -> void:
-	if not is_instance_valid(_model):
+	if not is_instance_valid(_model) or _part_bones.is_empty():
 		return
+	var parts := PackedInt32Array()
+	for s: Array in _segs:
+		parts.append(int(s[1]))
+	var lg: Dictionary = cfg.get("lego", {})
 	for node: Node in _model.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
-		if mi.mesh == null or not mi.visible:
+		if mi.mesh == null:
 			continue
 		for s in mi.mesh.get_surface_count():
-			_saved_surfaces.append([mi, s, mi.get_surface_override_material(s)])
+			var src: Material = mi.get_surface_override_material(s)
+			_saved_surfaces.append([mi, s, src])
+			if src == null:
+				src = mi.mesh.surface_get_material(s)
+			var m := make_material(src as BaseMaterial3D, lg)
+			m.set_shader_parameter("seg_part", parts)
+			m.set_shader_parameter("seg_count", _segs.size())
+			mi.set_surface_override_material(s, m)
+			_build_mats.append(m)
 		if mi.material_overlay != null:
 			_saved_overlays.append([mi, mi.material_overlay])
 			mi.material_overlay = null
-	var dcfg := EnemyDissolve.config(GameData.get_domain("feedback"))
-	var b: Variant = cfg.get("build", {})
-	if b is Dictionary:
-		for key: String in b:
-			if not key.begins_with("_"):
-				dcfg[key] = b[key]
-	_build_mats = EnemyDissolve.apply(_model, dcfg, Color(str(dcfg.get("edge_color", "#FF8A2A"))),
-			EnemyDissolve.seed_for(_boss.get_instance_id()))
-	EnemyDissolve.set_progress(_build_mats, 1.0)
+
+
+## Matériau de construction reprenant l'aspect de `src` (albédo, normales, rugosité, métal, liseré).
+static func make_material(src: BaseMaterial3D, lg: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = LEGO_SHADER
+	if src != null:
+		m.set_shader_parameter("albedo_tex", src.albedo_texture)
+		m.set_shader_parameter("use_tex", src.albedo_texture != null)
+		m.set_shader_parameter("albedo_color", src.albedo_color)
+		m.set_shader_parameter("use_normal", src.normal_enabled and src.normal_texture != null)
+		m.set_shader_parameter("normal_tex", src.normal_texture)
+		m.set_shader_parameter("normal_depth", src.normal_scale)
+		m.set_shader_parameter("roughness", src.roughness)
+		m.set_shader_parameter("metallic", src.metallic)
+		m.set_shader_parameter("specular", src.metallic_specular)
+		m.set_shader_parameter("rim", src.rim if src.rim_enabled else 0.0)
+		m.set_shader_parameter("rim_tint", src.rim_tint)
+	else:
+		m.set_shader_parameter("use_tex", false)
+	m.set_shader_parameter("drop_m", float(lg.get("drop_m", 0.7)))
+	m.set_shader_parameter("hot_color", Color(str(lg.get("hot_color", "#FF8A2A"))))
+	m.set_shader_parameter("hot_energy", float(lg.get("hot_energy", 3.0)))
+	return m
 
 
 ## Rend au boss sa matière et son voile de lueur (une seule fois).
@@ -410,6 +607,127 @@ func _end_build() -> void:
 	_saved_surfaces.clear()
 	_saved_overlays.clear()
 	_build_mats.clear()
+
+
+## Scies : immobiles pendant la construction, puis de 0 au plein régime ; le son monte avec elles.
+func _spin_up(_delta: float) -> void:
+	var n := _pieces.size()
+	var k := spin_power(t, n, cfg)
+	if is_instance_valid(_rouages):
+		_rouages.set("power", k)
+	var sp: Dictionary = cfg.get("spin", {})
+	if not _spun and t >= spin_start(n, cfg):
+		_spun = true
+		var path := str(sp.get("sound", ""))
+		if path != "" and ResourceLoader.exists(path):
+			_spin_sound = AudioStreamPlayer.new()
+			_spin_sound.stream = load(path)
+			_spin_sound.bus = str(sp.get("bus", "Effets"))
+			add_child(_spin_sound)
+			_spin_sound.play()
+	if is_instance_valid(_spin_sound):
+		var pitch: Array = sp.get("pitch", [0.45, 1.0])
+		_spin_sound.pitch_scale = lerpf(float(pitch[0]), float(pitch[1]), k)
+		var vol: Array = sp.get("volume_db", [-18.0, -2.0])
+		var fade := clampf((t - spin_end(n, cfg)) / maxf(float(sp.get("fade_s", 1.2)), 0.05), 0.0, 1.0)
+		_spin_sound.volume_db = lerpf(float(vol[0]), float(vol[1]), k) - 40.0 * fade * fade
+
+
+## Gros plan sur les scies (`spin`) : la caméra du plan quitte la caméra de jeu pendant `in_s`, tient pendant la
+## montée en régime (léger travelling avant), puis revient sur la caméra de jeu pendant `out_s`. Héros local seulement ;
+## coupé par Options > Jeu > « Plans cinématiques : désactivé ».
+func _closeup() -> void:
+	var n := _pieces.size()
+	var start := join_time(n, cfg)
+	var stop := roar_time(n, cfg)
+	if not _cinematic or t < start:
+		return
+	if t >= stop:
+		_release_camera()
+		return
+	if _cam == null:
+		var vp := get_viewport()
+		_game_cam = vp.get_camera_3d() if vp != null else null
+		if _game_cam == null or _skeleton == null or _world == null or not _world.is_inside_tree():
+			_cinematic = false
+			return
+		_cam = Camera3D.new()
+		_cam.name = "GrosPlanScies"
+		_world.add_child(_cam)
+		_cam.global_transform = _game_cam.global_transform
+		_cam.fov = _game_cam.fov
+		_cam.make_current()
+	var sp: Dictionary = cfg.get("spin", {})
+	var target := _saws_center()
+	var front := (_facing * Vector3.BACK)
+	front.y = 0.0
+	front = front.normalized() if front.length() > 0.01 else Vector3.BACK
+	var side := front.cross(Vector3.UP).normalized()
+	var a := spin_start(n, cfg)
+	var b := spin_end(n, cfg)
+	var push := clampf((t - a) / maxf(b - a, 0.01), 0.0, 1.0)
+	var dist := lerpf(float(sp.get("dist_m", 4.2)), float(sp.get("dist_end_m", 3.2)), push)
+	var pos := target + front * dist + side * float(sp.get("side_m", 1.0)) + Vector3.UP * float(sp.get("up_m", 0.4))
+	pos = _clear_shot(target, pos)
+	var shot := Transform3D(Basis.looking_at(target - pos, Vector3.UP), pos)
+	var fov := float(sp.get("fov_deg", 50.0))
+	var in_s := maxf(float(sp.get("in_s", 0.6)), 0.05)
+	var out_s := maxf(float(sp.get("out_s", 0.5)), 0.05)
+	var xf := shot
+	var f := fov
+	if t < start + in_s:
+		var u := _ease((t - start) / in_s)
+		xf = _game_cam.global_transform.interpolate_with(shot, u)
+		f = lerpf(_game_cam.fov, fov, u)
+	elif t > stop - out_s:
+		var u := _ease((t - (stop - out_s)) / out_s)
+		xf = shot.interpolate_with(_game_cam.global_transform, u)
+		f = lerpf(fov, _game_cam.fov, u)
+	_cam.global_transform = xf
+	_cam.fov = f
+
+
+## Milieu des scies (os `lego > saw_bones`, sinon le haut du boss).
+func _saws_center() -> Vector3:
+	var names: Array = (cfg.get("spin", {}) as Dictionary).get("bones", [])
+	var sum := Vector3.ZERO
+	var k := 0
+	if _skeleton != null:
+		for nm: Variant in names:
+			var b := _skeleton.find_bone(str(nm))
+			if b >= 0:
+				sum += _skeleton.global_transform * _skeleton.get_bone_global_pose(b).origin
+				k += 1
+	return sum / float(k) if k > 0 else _spot + Vector3.UP * float(cfg.get("body_height_m", 4.6)) * 0.8
+
+
+## Rapproche la caméra du plan si un mur la sépare des scies (calque du décor, corps du boss exclu).
+func _clear_shot(target: Vector3, pos: Vector3) -> Vector3:
+	if _world == null or not (_world is Node3D):
+		return pos
+	var space := (_world as Node3D).get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(target, pos, 1)
+	if _boss is CollisionObject3D:
+		q.exclude = [(_boss as CollisionObject3D).get_rid()]
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return pos
+	return (hit["position"] as Vector3).lerp(target, 0.15)
+
+
+static func _ease(u: float) -> float:
+	var k := clampf(u, 0.0, 1.0)
+	return k * k * (3.0 - 2.0 * k)
+
+
+func _release_camera() -> void:
+	if _cam == null:
+		return
+	if is_instance_valid(_game_cam) and _game_cam.is_inside_tree():
+		_game_cam.make_current()
+	if is_instance_valid(_cam):
+		_cam.queue_free()
+	_cam = null
 
 
 ## Secousse (trauma) et coup de caméra directionnel depuis `from` (rien si `kick_m` vaut 0).

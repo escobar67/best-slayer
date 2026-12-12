@@ -278,6 +278,10 @@ func _drop_cube(at: Vector3) -> void:
 		return node))
 	get_parent().add_child(cube)
 	cube.global_position = Vector3(at.x, 0.0, at.z)
+	# Le boss traverse ses propres cubes (retour de Juan David du 2026-12-12 : « le boss flotte ») : un cube posé sur
+	# lui, ou rappelé contre lui par l'Aimant, le hissait dessus (Jolt le désincruste vers le haut) et il restait
+	# perché à 2 m jusqu'à sa mort. Les héros, les scies et les ennemis butent toujours dessus.
+	add_collision_exception_with(cube)
 	_cubes.append(cube)
 	Fx.ring(get_parent(), at, size, Color(1.0, 0.54, 0.12, 0.9))
 

@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-12 (Claude, fil « Refaire l'assemblage du Grand Recycleur », 2e retour de Juan David : « qu'il se
+  construise comme un Lego », scies en dernier, boss qui flotte) : **Recycleur construit pièce par pièce**. Nouveau
+  shader `assets/shaders/boss_lego_build.gdshader` : chaque sommet est rattaché au segment d'os le plus proche, donc
+  à une pièce (`bosses.json > grand_recycleur > arrival > lego > parts`, 16 pièces des pieds aux scies) ; une pièce
+  absente est invisible, posée elle tombe en place (`drop_m`) et rougeoie (`hot_color`). GLB intact. Les scies
+  (`RouagesVivants.power`) restent à l'arrêt jusqu'à la fin, puis gros plan caméra sur elles (`arrival > spin`),
+  montée en vitesse + son `rec_scies_loop`, retour à la caméra de combat, cri, combat (`intro_time` 10,8 s).
+  **Boss qui flotte** : les cubes de Compactage/aimant posés sur lui le soulevaient (Jolt) ; exception de collision
+  boss/cube dans `grand_recycleur.gd > _drop_cube`, test `test_recycler_never_climbs_its_own_cubes`. data_version 222.
 - 2026-12-12 (Claude, fil « Refaire l'assemblage du Grand Recycleur », Juan David : « seuls 3-4 morceaux se
   rejoignent puis le boss apparaît d'un coup ») : **assemblage R1 refait**. Les morceaux partent un à un (tour de
   l'arène, `snap_every_s`, resserré pour finir avant `build_end_t`), chaque pose = choc + gerbe + secousse d'écran et
