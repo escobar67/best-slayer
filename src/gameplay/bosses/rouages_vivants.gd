@@ -42,6 +42,9 @@ var _spark_left := PackedFloat32Array()
 var _spark_n := 0
 var _small_n := 0
 var _running := true
+## Régime (0 = arrêtées, 1 = plein régime) : l'entrée du boss (boss_assemble_arrival.gd, 2026-12-12) les garde à 0 tant
+## qu'il se construit, puis les fait monter en régime en gros plan. Multiplie vitesse, flou et étincelles.
+var power := 1.0
 ## Par scie : disques de flou [avant, arrière], jet d'étincelles, lueur (créés à l'entrée dans l'arbre)
 var _blur: Array = []
 var _streams: Array[GPUParticles3D] = []
@@ -259,7 +262,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var sk := get_skeleton()
 	if sk == null or not _running:
 		return
-	var base_rpm := float(_cfg.get("rpm", 240.0))
+	var base_rpm := float(_cfg.get("rpm", 240.0)) * clampf(power, 0.0, 1.0)
 	_angle = fposmod(_angle + angle_after(base_rpm, delta), TAU)
 	for i in _bones.size():
 		var b := _bones[i]
@@ -276,6 +279,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		_clip_prev[i] = clip_angle
 		# Les Scies : le clip fait tourner la scie, `clip_gain` fois plus vite à l'écran (vraie montée en régime)
 		var gain := float(_cfg.get("clip_gain", 4.0))
+		clip_speed *= clampf(power, 0.0, 1.0)
 		_boost[i] = fposmod(_boost[i] + clip_speed * (gain - 1.0) * delta, TAU)
 		_rpm_now[i] = base_rpm + absf(clip_speed) * gain / TAU * 60.0
 		var spin := spin_about(rest * swing, _axes[i], _centers[i], _angle * _dirs[i] + clip_angle + _boost[i])
@@ -283,7 +287,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		sk.set_bone_pose_position(b, sk.get_bone_pose_position(b) + (spin[1] as Vector3))
 		_saw_fx(sk, i, _angle * _dirs[i] + clip_angle + _boost[i], delta)
 		_small_sparks(sk, i, delta)
-		_spark_left[i] -= delta
+		_spark_left[i] -= delta * clampf(power, 0.0, 1.0)
 		if _spark_left[i] <= 0.0:
 			_spark_n += 1
 			_spark_left[i] = spark_delay(i, _spark_n, _cfg)
