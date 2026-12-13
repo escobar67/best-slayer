@@ -592,6 +592,37 @@
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
 			"death_impacts": [{"at_s": 1.17, "power": 1.0}],
+			"ragdoll": {
+				"_doc": "Vrai pantin physique à la mort (boss_ragdoll.gd, Juan David 2026-12-13 : « la mort n'est toujours pas naturelle », « les doigts buggent ») : après le dernier croassement (at_s) le clip s'arrête, le corps tombe de son poids, les pattes s'écartent sous le ventre et les pieds (doigts compris) se couchent sur le sol. Clés : voir contremaitre.",
+				"at_s": 0.85,
+				"push_mps": 0.0,
+				"drop_mps": 1.5,
+				"topple_mps": 0.0,
+				"friction": 0.6,
+				"bounce": 0.05,
+				"linear_damp": 0.2,
+				"angular_damp": 3.0,
+				"landing_fall_mps": 2.5,
+				"landing_powers": [1.0],
+				"watch_s": 6.0,
+				"bones": [
+					{"bone": "pelvis", "tip": "spine", "radius": 0.5, "mass": 40, "joint": "none"},
+					{"bone": "spine", "tip": "head", "radius": 0.5, "mass": 35, "swing": 12, "twist": 6},
+					{"bone": "head", "length": 0.35, "radius": 0.3, "mass": 8, "swing": 20, "twist": 8},
+					{"bone": "leg_F_L", "tip": "shin_F_L", "radius": 0.14, "mass": 5, "swing": 80, "twist": 20},
+					{"bone": "shin_F_L", "tip": "foot_F_L", "radius": 0.12, "mass": 3, "swing": 55, "twist": 10},
+					{"bone": "foot_F_L", "length": 0.5, "radius": 0.1, "mass": 2, "swing": 30, "twist": 5},
+					{"bone": "leg_F_R", "tip": "shin_F_R", "radius": 0.14, "mass": 5, "swing": 80, "twist": 20},
+					{"bone": "shin_F_R", "tip": "foot_F_R", "radius": 0.12, "mass": 3, "swing": 55, "twist": 10},
+					{"bone": "foot_F_R", "length": 0.5, "radius": 0.1, "mass": 2, "swing": 30, "twist": 5},
+					{"bone": "leg_B_L", "tip": "shin_B_L", "radius": 0.15, "mass": 6, "swing": 80, "twist": 20},
+					{"bone": "shin_B_L", "tip": "foot_B_L", "radius": 0.13, "mass": 4, "swing": 55, "twist": 10},
+					{"bone": "foot_B_L", "length": 0.55, "radius": 0.1, "mass": 2, "swing": 30, "twist": 5},
+					{"bone": "leg_B_R", "tip": "shin_B_R", "radius": 0.15, "mass": 6, "swing": 80, "twist": 20},
+					{"bone": "shin_B_R", "tip": "foot_B_R", "radius": 0.13, "mass": 4, "swing": 55, "twist": 10},
+					{"bone": "foot_B_R", "length": 0.55, "radius": 0.1, "mass": 2, "swing": 30, "twist": 5}
+				]
+			},
 			"scene": "res://assets/models/bosses/bos_mere_crachat_tripo.glb",
 			"shatter": {
 				"_doc": "Mort de la Mère-Crachat (Juan David, 2026-12-10, refaite le 2026-12-12 en vraie physique : anime_boss_tripo.py > PHYSICS) : s'écrase à plat, pattes écartées, ventre qui éclate et flaque visqueuse au choc mesuré (1,17 s depuis la mort). Clés : voir astrarique.",
@@ -838,6 +869,30 @@
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
 			"death_impacts": [{"at_s": 1.97, "power": 0.45}, {"at_s": 2.13, "power": 1.0}],
+			"ragdoll": {
+				"_doc": "Vrai pantin physique à la mort (boss_ragdoll.gd, Juan David 2026-12-13 : « la mort n'est toujours pas naturelle ») : bras arrachés (shatter), puis le corps bascule en arrière (push_mps vers l'arrière, topple_mps < 0 : le haut part en arrière) et s'écrase de son poids. Clés : voir contremaitre.",
+				"at_s": 0.6,
+				"push_mps": 1.2,
+				"drop_mps": 0.5,
+				"topple_mps": -3.0,
+				"friction": 0.8,
+				"bounce": 0.05,
+				"linear_damp": 0.2,
+				"angular_damp": 3.0,
+				"landing_fall_mps": 2.5,
+				"landing_powers": [0.5, 1.0],
+				"watch_s": 6.0,
+				"bones": [
+					{"bone": "hips", "tip": "chest", "radius": 0.5, "mass": 40, "joint": "none"},
+					{"bone": "chest", "length": 0.95, "radius": 0.65, "mass": 60, "swing": 12, "twist": 6},
+					{"bone": "thigh_L", "tip": "shin_L", "radius": 0.2, "mass": 8, "swing": 60, "twist": 15},
+					{"bone": "shin_L", "tip": "foot_L", "radius": 0.17, "mass": 6, "swing": 60, "twist": 10},
+					{"bone": "foot_L", "length": 0.37, "radius": 0.13, "mass": 3, "swing": 30, "twist": 5},
+					{"bone": "thigh_R", "tip": "shin_R", "radius": 0.2, "mass": 8, "swing": 60, "twist": 15},
+					{"bone": "shin_R", "tip": "foot_R", "radius": 0.17, "mass": 6, "swing": 60, "twist": 10},
+					{"bone": "foot_R", "length": 0.37, "radius": 0.13, "mass": 3, "swing": 30, "twist": 5}
+				]
+			},
 			"scene": "res://assets/models/bosses/bos_grand_recycleur_tripo.glb",
 			"rouages_vivants": {
 				"_doc": "Scies d'épaule qui tournent tant qu'il vit (rouages_vivants.gd) : tours/min, sens, axe et centre du disque dans le repère de l'os (tools/blender/rouages_separes.py), clip_gain, étincelles selon la vitesse (min/full rpm, gerbes/s) et grosse gerbe (s).",
