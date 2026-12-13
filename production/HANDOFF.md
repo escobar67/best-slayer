@@ -19,7 +19,10 @@
   s'affaissait et `ground()` remontait toute la pose (`fix_leaked_weights`, `LEAK_FIX`). Crapaud : chute physique puis
   fondu vers la pose « torchon » (`settle`). Chocs `death_impacts` recalés (`bosses.json`). Test
   `tests/integration/bosses/boss_mort_physique_test.gd` (anciens GLB : 0,41/0,21/0,46 m, nouveaux 0,11/0,04/0,20 m).
-  Preuves : `production/qa/evidence/mort-physique-2026-12-12/` (avant/après, caméra de jeu). Astrarique inchangée.
+  Preuves : `production/qa/evidence/mort-physique-2026-12-12/` (avant/après, caméra de jeu). 2026-12-13 (« carrément
+  buggé ») : les morceaux arrachés de `boss_shatter.gd` (bras du Recycleur, Astrarique) sont de vrais RigidBody3D
+  (Jolt, calque `DEBRIS_LAYER` seul, sol invisible) au lieu d'une chute simulée à la main qui les figeait sur une pointe ;
+  test `boss_debris_rigides_test.gd`, mesure `tools/qa/mesure_debris_boss.gd -- <boss>`.
 - 2026-12-12 (Claude, fil « Refaire l'assemblage du Grand Recycleur », 2e retour de Juan David : « qu'il se
   construise comme un Lego », scies en dernier, boss qui flotte) : **Recycleur construit pièce par pièce**. Nouveau
   shader `assets/shaders/boss_lego_build.gdshader` : chaque sommet est rattaché au segment d'os le plus proche, donc
