@@ -1,10 +1,10 @@
 extends GdUnitTestSuite
 ## Couvre : audit AAA du 2026-12-09, constat 5 (direction artistique) — liseré d'accent des héros
 ## (src/vfx/hero_accent.gd ; feedback.json > hero_accent ; heroes/<id>.json > look > accent) et matières harmonisées
-## des 4 modèles Tripo (src/core/toon.gd : tint, roughness_scale, metallic_scale). Réglages lus depuis les données.
+## des 4 modèles Tripo (src/core/painted_look.gd : tint, roughness_scale, metallic_scale). Réglages lus depuis les données.
 
 const HeroAccent := preload("res://src/vfx/hero_accent.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const GameData := preload("res://src/core/game_data.gd")
 ## Couleurs réservées (design/art/art-bible.md § 4) : rouge corps à corps, vert acide tirs, orange feu, bleu foudre,
@@ -109,23 +109,23 @@ func test_install_does_nothing_while_disabled() -> void:
 
 
 func test_albedo_factor_combines_brightness_and_tint() -> void:
-	var f := Toon.albedo_factor({"brightness": 2.0, "tint": "#FF8000"})
+	var f := PaintedLook.albedo_factor({"brightness": 2.0, "tint": "#FF8000"})
 	assert_float(f.r).is_equal_approx(2.0, 0.01)
 	assert_float(f.g).is_equal_approx(1.004, 0.01)
 	assert_float(f.b).is_equal_approx(0.0, 0.01)
-	assert_that(Toon.albedo_factor({})).is_equal(Color.WHITE)
+	assert_that(PaintedLook.albedo_factor({})).is_equal(Color.WHITE)
 
 
 func test_baked_maps_follow_roughness_and_metallic_scales() -> void:
 	var img := Image.create(4, 4, false, Image.FORMAT_RGB8)
 	var mat := StandardMaterial3D.new()
 	mat.roughness_texture = ImageTexture.create_from_image(img)
-	Toon.stylize_material(mat, {"roughness_scale": 0.8, "metallic_scale": 0.5})
+	PaintedLook.stylize_material(mat, {"roughness_scale": 0.8, "metallic_scale": 0.5})
 	assert_float(mat.roughness).is_equal_approx(0.8, 0.0001)
 	assert_float(mat.metallic).is_equal_approx(0.5, 0.0001)
 	var plain := StandardMaterial3D.new()
 	plain.roughness_texture = ImageTexture.create_from_image(img)
-	Toon.stylize_material(plain, {})
+	PaintedLook.stylize_material(plain, {})
 	assert_float(plain.roughness).is_equal(1.0)
 	assert_float(plain.metallic).is_equal(1.0)
 
@@ -151,8 +151,8 @@ func test_saturation_option_desaturates_the_albedo_texture_once() -> void:
 	var b := StandardMaterial3D.new()
 	b.albedo_texture = source
 	# Act
-	Toon.stylize_material(a, {"saturation": 0.0})
-	Toon.stylize_material(b, {"saturation": 0.0})
+	PaintedLook.stylize_material(a, {"saturation": 0.0})
+	PaintedLook.stylize_material(b, {"saturation": 0.0})
 	# Assert : gris, et la même texture partagée par les deux matériaux
 	assert_object(a.albedo_texture).is_not_same(source)
 	assert_object(b.albedo_texture).is_same(a.albedo_texture)
@@ -166,5 +166,5 @@ func test_saturation_one_keeps_the_source_texture() -> void:
 	var source := ImageTexture.create_from_image(img)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = source
-	Toon.stylize_material(mat, {"saturation": 1.0})
+	PaintedLook.stylize_material(mat, {"saturation": 1.0})
 	assert_object(mat.albedo_texture).is_same(source)

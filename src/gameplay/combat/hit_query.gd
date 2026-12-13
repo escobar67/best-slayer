@@ -8,6 +8,10 @@ const LAYER_ENEMY := 4
 const LAYER_PROJECTILE := 8
 const MAX_RESULTS := 64
 
+## Débordement (PvP) : vrai pendant une partie de PvP. Une requête qui vise les ennemis voit aussi les héros ; `Combat.apply`
+## laisse passer le coup seulement vers une AUTRE équipe de PvP (`pvp_hero_combat.gd`), jamais vers un coéquipier.
+static var pvp_active := false
+
 static var _wedge_cache := {}
 static var _sphere := SphereShape3D.new()
 static var _capsule := CapsuleShape3D.new()
@@ -19,6 +23,8 @@ static func _run(world: World3D, shape: Shape3D, xform: Transform3D, mask: int, 
 	var out: Array[Node3D] = []
 	if world == null:
 		return out
+	if pvp_active and (mask & LAYER_ENEMY) != 0:
+		mask |= LAYER_HERO
 	var params := PhysicsShapeQueryParameters3D.new()
 	params.shape = shape
 	params.transform = xform

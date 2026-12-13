@@ -217,7 +217,7 @@ def bourdon(st=-9.0, dur=0.9, source="poele"):
     """Bourdon d'acier résonant : une poêle qui sonne, un gong ou une cloche d'église transposés très bas. Toujours
     mixé bas : c'est la résonance du rempart, pas une note."""
     if source == "poele":
-        x = part(bsb("cartoon-funny/frying-pan-bonk"), 0.0, dur * 2 ** (st / 12), 0.002, 0.4)
+        x = part(bsb("@@CT@@-funny/frying-pan-bonk"), 0.0, dur * 2 ** (st / 12), 0.002, 0.4)
     elif source == "gong":
         x = part(bsb("impacts-hits/gong-strike"), 0.0, dur * 2 ** (st / 12), 0.002, 0.4)
     elif source == "gros":
@@ -243,7 +243,7 @@ def corps(st=-5.0, dur=0.4, source="chute"):
 
 def pas(st=-6.0):
     """Pas lourd : un corps lâché sur le sol, transposé (le poids d'une impératrice en armure)."""
-    x = at_peak(bsb("cartoon-funny/body-fall-thud"), 0.004)
+    x = at_peak(bsb("@@CT@@-funny/body-fall-thud"), 0.004)
     return norm(lp(hp(pitch(part(x, 0.0, 0.3 * 2 ** (st / 12), 0.002, 0.12), st), 85), 900), -3)
 
 

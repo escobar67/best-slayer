@@ -179,8 +179,8 @@ func title() -> String:
 # --- Ouverture (R1) ---------------------------------------------------------------------------
 
 ## Solo : ouverture immédiate (avec pause). Multijoueur : l'offre attend l'action `open_offer` ou la mort du héros.
-static func should_auto_open(solo: bool, hero_dead: bool) -> bool:
-	return solo or hero_dead
+static func should_auto_open(solo: bool, hero_dead: bool, reserve := false) -> bool:
+	return (solo and not reserve) or hero_dead
 
 
 ## La pause n'existe qu'en solo (ADR-0011).

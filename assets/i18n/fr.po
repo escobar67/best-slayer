@@ -1450,7 +1450,10 @@ msgid "options.aim_cursor"
 msgstr "Viseur"
 
 msgid "options.aim_assist"
-msgstr "Aide à la visée (manette)"
+msgstr "Aide à la visée (manette et mêlée)"
+
+msgid "options.offer_reserve"
+msgstr "Niveaux en réserve en solo (sans pause)"
 
 msgid "options.ui_style"
 msgstr "Style d'interface"

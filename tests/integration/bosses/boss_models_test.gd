@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const BossModel := preload("res://src/gameplay/bosses/boss_model.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 const BossDoorArrival := preload("res://src/vfx/boss_door_arrival.gd")
 
 const BOSSES := ["contremaitre", "mere_crachat", "astrarique", "grand_recycleur"]
@@ -276,7 +276,7 @@ func test_boss_painted_material_keeps_its_baked_pbr_maps() -> void:
 		arena.add_child(boss)
 		await get_tree().process_frame
 		# Assert
-		var pbr: Array = (boss.get("_model_mats") as Array).filter(func(m: BaseMaterial3D) -> bool: return Toon.is_pbr(m))
+		var pbr: Array = (boss.get("_model_mats") as Array).filter(func(m: BaseMaterial3D) -> bool: return PaintedLook.is_pbr(m))
 		assert_array(pbr).override_failure_message("%s : aucun matériau PBR" % boss_id).is_not_empty()
 		for m: BaseMaterial3D in pbr:
 			assert_object(m.normal_texture).override_failure_message(boss_id).is_not_null()

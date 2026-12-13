@@ -11,7 +11,7 @@ const OUT := "res://production/qa/evidence/"
 const DATE := "2026-11-14"
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const FANTASSIN := "res://assets/models/characters/chr_fantassin_anim.glb"
 const FANTASSIN_EXTRA := "res://assets/animations/fantassin_quaternius.res"
@@ -81,7 +81,7 @@ func _face(hero: String, tag: String) -> void:
 	var model: Node3D = pair[0]
 	viewport.add_child(model)
 	model.rotation.y = PI if hero != "fantassin" else 0.0
-	var mats := Toon.stylize(model, Toon.look_options({"outline": 0.0, "rim": 0.38}, {}))
+	var mats := PaintedLook.stylize(model, PaintedLook.look_options({"outline": 0.0, "rim": 0.38}, {}))
 	(pair[1] as AnimationPlayer).stop()
 	for i in 4:
 		await process_frame
@@ -195,7 +195,7 @@ func _sheet(hero: String, tag: String) -> void:
 	var player: AnimationPlayer = pair[1]
 	viewport.add_child(model)
 	model.rotation.y = PI if hero != "fantassin" else 0.0
-	Toon.stylize(model, Toon.look_options({"outline": 0.0, "rim": 0.38}, {}))
+	PaintedLook.stylize(model, PaintedLook.look_options({"outline": 0.0, "rim": 0.38}, {}))
 	# armes et objets flottants placés par l'animateur en jeu : masqués pour juger le corps
 	for weapon in ["Outils", "Remparts"]:
 		if model.has_node(weapon):

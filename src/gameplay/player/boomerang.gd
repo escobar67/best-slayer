@@ -6,7 +6,7 @@ extends Node3D
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 const GHOST_SHADER := preload("res://assets/shaders/hero_ghost.gdshader")
 const SPIN_DISC_SHADER := preload("res://assets/shaders/fx_spin_disc.gdshader")
 const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
@@ -75,7 +75,7 @@ func _ready() -> void:
 	if from_ult:
 		blade.material_override = _energy_material(0.95)
 	else:
-		Toon.stylize(blade, {"outline": 0.01, "rim": 0.5, "rim_tint": 0.4})
+		PaintedLook.stylize(blade, {"outline": 0.01, "rim": 0.5, "rim_tint": 0.4})
 		blade.material_overlay = _energy_material(0.35)
 	_spinner.add_child(blade)
 	_blade = blade

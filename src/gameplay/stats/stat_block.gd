@@ -124,6 +124,17 @@ static func soft_capped(sum_add: float, k: float) -> float:
 	return sum_add / (1.0 + sum_add / k)
 
 
+## Rendements décroissants de la couche mult (questionnaire 2026-12-13 : « pas de plafond fixe, mais un calcul qui évite
+## ×2 + ×2 + ×2 ») : le produit `prod` des facteurs reste intact jusqu'à `free` (×2), puis la part au-dessus est compressée :
+## free + (prod − free) / (1 + (prod − free) / k). `k` ≤ 0 ou `prod` ≤ `free` : inchangé.
+## Exemples (free 2, k 4) : ×1,5 → ×1,5 ; ×2 → ×2 ; ×4 → ×3,33 ; ×8 → ×4,4 ; ×16 → ×5,1.
+static func mult_compressed(prod: float, k: float, free := 2.0) -> float:
+	if k <= 0.0 or prod <= free:
+		return prod
+	var extra := prod - free
+	return free + extra / (1.0 + extra / k)
+
+
 ## F12 : facteur de hâte d'une recharge avant la couche mult. Réduction (somme < 0) : 1 / (1 − somme) ; malus : 1 + somme.
 ## Exemples : haste_factor(−1.1) = 0,476 ; haste_factor(−0.48) = 0,676 ; haste_factor(0.2) = 1,2.
 static func haste_factor(sum_add: float) -> float:
@@ -145,11 +156,17 @@ func _raw(key: String) -> float:
 	var flats: Array = []
 	var adds: Array = []
 	var mults: Array = []
+	var exact_mult := 1.0
 	for m: Dictionary in _mods.get(key, []):
 		match m["layer"]:
 			"flat": flats.append(m["value"])
 			"add": adds.append(m["value"])
-			"mult": mults.append(m["value"])
+			"mult":
+				# Les triches de l'Entraînement (source « practice ») restent des facteurs exacts, hors compression
+				if str(m["source"]) == "practice":
+					exact_mult *= float(m["value"])
+				else:
+					mults.append(m["value"])
 	# Tri avant somme : le résultat ne dépend pas de l'ordre d'ajout, au bit près.
 	flats.sort()
 	adds.sort()
@@ -166,10 +183,11 @@ func _raw(key: String) -> float:
 	var base := float(entry.get("base", 0.0))
 	var kind := str(entry.get("kind", "normal"))
 	if kind == "cooldown":
-		return base * clampf((1.0 + sum_add) * prod_mult, COOLDOWN_MIN, COOLDOWN_MAX)
+		return base * clampf((1.0 + sum_add) * prod_mult * exact_mult, COOLDOWN_MIN, COOLDOWN_MAX)
 	if kind == "haste":
-		return base * clampf(prod_mult * haste_factor(sum_add), COOLDOWN_MIN, COOLDOWN_MAX)
-	return (base + sum_flat) * maxf(0.0, 1.0 + soft_capped(sum_add, float(entry.get("soft_cap", 0.0)))) * prod_mult
+		return base * clampf(prod_mult * exact_mult * haste_factor(sum_add), COOLDOWN_MIN, COOLDOWN_MAX)
+	return (base + sum_flat) * maxf(0.0, 1.0 + soft_capped(sum_add, float(entry.get("soft_cap", 0.0)))) \
+			* mult_compressed(prod_mult, float(entry.get("mult_soft_cap", 0.0)), float(entry.get("mult_free_until", 2.0))) * exact_mult
 
 
 func _compute(key: String) -> float:
