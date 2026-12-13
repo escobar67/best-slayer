@@ -127,3 +127,57 @@ func test_boss_attacks_no_longer_use_the_generic_slam_or_flat_light_pools() -> v
 		var src := FileAccess.get_file_as_string(path)
 		assert_int(src.count("\"boss_slam\"")).is_equal(0)
 		assert_int(src.count("Fx.ring(")).is_less_equal(1)   # l'éclosion d'un œuf de la Mère-Crachat (petit, 1,6 m)
+
+
+## P1-20 : l'onde finale du pilon naît sous le boss ; le coup de talon qui la lance est discret (pas de second son, secousse sous celle du pilon)
+func test_pilon_stomp_is_silent_and_softer_than_the_final_pilon() -> void:
+	var stomp := BossImpactFx.attack_cfg("contremaitre", "pilon_stomp")
+	var final := BossImpactFx.attack_cfg("contremaitre", "pilon_final")
+	assert_bool(stomp.is_empty()).is_false()
+	assert_str(str(stomp.get("sound", "x"))).is_equal("")
+	assert_float(float(stomp.get("trauma", 1.0))).is_less(float(final.get("trauma", 0.0)))
+
+
+## P2-28 : les gros impacts laissent un cratère sombre au rayon exact de la zone ; les petits n'en laissent pas
+func test_big_impacts_leave_a_crater_the_size_of_the_zone() -> void:
+	# Arrange
+	var world := _world()
+	var radius := 4.5
+	# Act
+	BossImpactFx.disc(world, Vector3(1.0, 0.0, -2.0), radius, "contremaitre", "leap")
+	BossImpactFx.disc(world, Vector3(8.0, 0.0, 8.0), 2.0, "contremaitre", "pilon")
+	# Assert
+	var craters := world.find_children("*", "Decal", true, false)
+	assert_int(craters.size()).is_equal(1)
+	var d := craters[0] as Decal
+	assert_float(d.size.x).is_equal_approx(radius * 2.0, 0.001)
+	var c := d.modulate
+	assert_float(maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b))).is_less(0.1)   # désaturé
+	assert_float(c.v).is_less(0.3)                                                    # sombre
+
+
+func test_craters_are_capped() -> void:
+	var world := _world()
+	var cap := int((BossImpactFx.settings().get("crater", {}) as Dictionary).get("max", 6))
+	for i in cap + 3:
+		BossImpactFx.crater(world, Vector3(float(i), 0.0, 0.0), 2.0)
+	await get_tree().process_frame
+	assert_int(world.find_children("*", "Decal", true, false).size()).is_less_equal(cap)
+
+
+## Captures du 2026-12-13 : les éclats des émetteurs en anneau sortaient à la taille du maillage de base (boîtes de 1 m
+## rouges ou noires en plein écran) ; ils doivent garder la taille des gerbes (`FxBursts.PRESETS > size`)
+func test_ring_emitters_keep_burst_particle_size() -> void:
+	# Arrange
+	var world := _world()
+	# Act
+	BossImpactFx.disc(world, Vector3.ZERO, 4.0, "grand_recycleur", "claws")
+	var wave := ShockwaveFx.make(world, Vector3.ZERO, 12.0, 1.0, 0.6, "ferraille")
+	# Assert
+	var parts := world.find_children("*", "GPUParticles3D", true, false)
+	assert_int(parts.size()).is_greater(0)
+	for p: GPUParticles3D in parts:
+		var pm := p.process_material as ParticleProcessMaterial
+		if p.draw_pass_1 is BoxMesh:
+			assert_float(pm.scale_max).is_less_equal(0.3)
+	assert_object(wave).is_not_null()

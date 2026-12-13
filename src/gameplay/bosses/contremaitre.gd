@@ -62,6 +62,7 @@ var _ram_mask := -1
 var _leap_from := Vector3.ZERO
 var _leap_to := Vector3.ZERO
 var _leap_t := -1.0
+var _leap_whistled := false
 ## Clip imposé au modèle (boss_model.gd) : `spent` pendant l'essoufflement qui suit la Coulée, sinon "".
 var anim_clip := ""
 ## Durée (s) sur laquelle le clip imposé est joué.
@@ -154,6 +155,7 @@ func _on_release(attack_id: String) -> bool:
 			BossZones.set_progress(_marks[0], 1.0)
 			_leap_from = global_position
 			_leap_t = 0.0
+			_leap_whistled = false
 			add_shake_to_heroes(0.3)
 		"furnace":
 			_burn_left = float(_attack_cfg.get("burn_time", 2.0))
@@ -384,6 +386,9 @@ func _pilon_strike() -> void:
 	_impact(_pilon_center, cfg, "pilon_final" if _pilon_done + 1 >= hits else "pilon")
 	_pilon_done += 1
 	if _pilon_done >= hits:
+		# L'onde naît sous le boss (zone inchangée, audit 2026-12-13 P1-20) : un coup de talon visible à son pied la fait partir
+		BossImpactFx.disc(get_parent(), Vector3(global_position.x, 0.0, global_position.z),
+				float(cfg.get("ring_start", 2.0)), boss_id, "pilon_stomp")
 		spawn_shockwave(float(cfg.get("ring_start", 2.0)), float(cfg.get("ring_end", 11.0)), float(cfg.get("ring_time", 0.9)),
 				float(cfg.get("ring_width", 1.0)), boss_damage(float(cfg.get("ring_damage", 24.0))),
 				float(cfg.get("jump_height", 0.6)))
@@ -610,8 +615,23 @@ func _leap_target() -> Vector3:
 
 
 ## Hauteur (m) du saut à la part `k` (0..1) de son vol, pour un sommet `height`. Pure.
-static func leap_height(k: float, height: float) -> float:
-	return sin(clampf(k, 0.0, 1.0) * PI) * height
+## Grammaire de chute (audit ondes 2026-12-13, P1-15) : montée qui ralentit jusqu'au sommet (`rise` du vol), sommet tenu
+## (`hold`), puis chute qui accélère (parabole : vitesse maximale au contact). Même durée de vol, donc même instant d'impact.
+static func leap_height(k: float, height: float, rise := 0.4, hold := 0.2) -> float:
+	k = clampf(k, 0.0, 1.0)
+	rise = clampf(rise, 0.05, 0.9)
+	hold = clampf(hold, 0.0, 0.9 - rise)
+	if k <= rise:
+		return sin(k / rise * PI * 0.5) * height
+	if k <= rise + hold:
+		return height
+	var f := (k - rise - hold) / maxf(1.0 - rise - hold, 0.01)
+	return (1.0 - f * f) * height
+
+
+## Part horizontale du trajet à la part `k` du vol : le boss arrive au-dessus de la zone au sommet, puis tombe droit. Pure.
+static func leap_glide(k: float, rise := 0.4, hold := 0.2) -> float:
+	return smoothstep(0.0, 1.0, clampf(k / maxf(rise + hold * 0.5, 0.05), 0.0, 1.0))
 
 
 func _tick_leap(delta: float) -> void:
@@ -622,7 +642,14 @@ func _tick_leap(delta: float) -> void:
 	_leap_t += delta
 	var k := clampf(_leap_t / air, 0.0, 1.0)
 	var ground := Vector3(_leap_to.x, _leap_from.y, _leap_to.z)
-	global_position = _leap_from.lerp(ground, k) + Vector3.UP * leap_height(k, float(cfg.get("height", 7.0)))
+	var rise := float(cfg.get("rise_share", 0.4))
+	var hold := float(cfg.get("hold_share", 0.2))
+	global_position = _leap_from.lerp(ground, leap_glide(k, rise, hold)) \
+			+ Vector3.UP * leap_height(k, float(cfg.get("height", 7.0)), rise, hold)
+	# Sifflement de la masse qui tombe, avant le contact (comme à son arrivée)
+	if not _leap_whistled and _leap_t >= air - float(cfg.get("whistle_lead_s", 0.6)):
+		_leap_whistled = true
+		Audio.play("crachat_chute", ground + Vector3.UP * 6.0)
 	velocity = Vector3.ZERO
 	for mark: MeshInstance3D in _marks:
 		BossZones.set_progress(mark, 1.0)
