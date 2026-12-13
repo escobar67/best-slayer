@@ -1268,6 +1268,11 @@ func add_shake(amount: float) -> void:
 	_cam_rig.add_shake(amount)
 
 
+## Secousse plancher des impacts de boss (`HeroCamera.raise_shake`) : monte à `amount` sans s'additionner.
+func raise_shake(amount: float) -> void:
+	_cam_rig.raise_shake(amount)
+
+
 ## Coup de caméra directionnel (« kick ») d'un coup du héros : `kind` = "light", "crit" ou "finisher"
 ## (`HeroCamera.add_kick`).
 ##   add_kick("crit", _attack_dir)

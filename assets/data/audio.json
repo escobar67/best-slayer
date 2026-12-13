@@ -413,6 +413,66 @@
 				"ultimate_1.wav"
 			]
 		},
+		"boss_impact_contremaitre": {
+			"_doc": "Impact au sol propre au boss (audit des ondes de choc 2026-12-13, P0-6) : 3 couches (matière, grave, queue) montées à partir des prises réelles du jeu, tools/audio/build_boss_impact_sfx.py.",
+			"volume_db": -9.0,
+			"pitch_var": 0.08,
+			"bus": "Effets",
+			"priority": 1,
+			"duck": true,
+			"files": ["boss_impact_contremaitre_1.ogg", "boss_impact_contremaitre_2.ogg", "boss_impact_contremaitre_3.ogg"]
+		},
+		"boss_impact_grand_recycleur": {
+			"_doc": "Impact au sol propre au boss (audit des ondes de choc 2026-12-13, P0-6) : 3 couches (matière, grave, queue) montées à partir des prises réelles du jeu, tools/audio/build_boss_impact_sfx.py.",
+			"volume_db": -9.0,
+			"pitch_var": 0.08,
+			"bus": "Effets",
+			"priority": 1,
+			"duck": true,
+			"files": ["boss_impact_grand_recycleur_1.ogg", "boss_impact_grand_recycleur_2.ogg", "boss_impact_grand_recycleur_3.ogg"]
+		},
+		"boss_impact_astrarique": {
+			"_doc": "Impact au sol propre au boss (audit des ondes de choc 2026-12-13, P0-6) : 3 couches (matière, grave, queue) montées à partir des prises réelles du jeu, tools/audio/build_boss_impact_sfx.py.",
+			"volume_db": -9.0,
+			"pitch_var": 0.08,
+			"bus": "Effets",
+			"priority": 1,
+			"duck": true,
+			"files": ["boss_impact_astrarique_1.ogg", "boss_impact_astrarique_2.ogg", "boss_impact_astrarique_3.ogg"]
+		},
+		"boss_impact_mere_crachat": {
+			"_doc": "Impact au sol propre au boss (audit des ondes de choc 2026-12-13, P0-6) : 3 couches (matière, grave, queue) montées à partir des prises réelles du jeu, tools/audio/build_boss_impact_sfx.py.",
+			"volume_db": -9.0,
+			"pitch_var": 0.08,
+			"bus": "Effets",
+			"priority": 1,
+			"duck": true,
+			"files": ["boss_impact_mere_crachat_1.ogg", "boss_impact_mere_crachat_2.ogg", "boss_impact_mere_crachat_3.ogg"]
+		},
+		"boss_grappin_plante": {
+			"_doc": "Crochet du grappin qui se plante : clang sec (remplace l'impact générique, audit des ondes P0-6).",
+			"volume_db": -8.0,
+			"pitch_var": 0.08,
+			"bus": "Effets",
+			"priority": 2,
+			"files": ["boss_grappin_plante_1.ogg"]
+		},
+		"boss_charge_depart": {
+			"_doc": "Départ de charge du Bélier : jet de vapeur et pas qui s'emballent (audit des ondes P0-6).",
+			"volume_db": -9.0,
+			"pitch_var": 0.08,
+			"bus": "Effets",
+			"priority": 2,
+			"files": ["boss_charge_depart_1.ogg"]
+		},
+		"boss_fonte_vague": {
+			"_doc": "Départ de chaque vague de la Fonte du Recycleur : soupape et « whump » grave (audit des ondes P1-19).",
+			"volume_db": -9.0,
+			"pitch_var": 0.08,
+			"bus": "Effets",
+			"priority": 1,
+			"files": ["boss_fonte_vague_1.ogg", "boss_fonte_vague_2.ogg"]
+		},
 		"boss_slam": {
 			"volume_db": -4.7,
 			"bus": "Effets",

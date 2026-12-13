@@ -168,8 +168,7 @@ func _on_release(attack_id: String) -> bool:
 					float(_attack_cfg.get("length", 12.0)), float(_attack_cfg.get("width", 1.8)), molten)
 			_coulee_t = 0.0
 			CouleeFx.burst(get_parent(), global_position, _lanes, molten)
-			Audio.play("boss_slam", global_position)
-			add_shake_to_heroes(0.6)
+			BossImpactFx.disc(get_parent(), global_position, float(_attack_cfg.get("start", 1.7)), boss_id, "furnace")
 	# Un pilon à un seul impact a déjà terminé l'attaque dans _pilon_strike
 	return attack_id != "pilon" or _pilon_wait >= 0.0
 
@@ -267,7 +266,7 @@ func _tick_hook(delta: float) -> void:
 					_set_hook_step("pull")
 					return
 			if _hook_dist >= float(cfg.get("range", 14.0)):
-				Audio.play("boss_slam", after)
+				Audio.play("boss_grappin_plante", after)   # clang sec du crochet (audit des ondes 2026-12-13 P0-6)
 				_set_hook_step("anchored")
 		"pull":
 			if not is_instance_valid(_hooked) or not living_heroes().has(_hooked):
@@ -381,9 +380,9 @@ func _pilon_target() -> Vector3:
 func _pilon_strike() -> void:
 	var cfg := _attack_data("pilon")
 	BossZones.free_marks(_marks)
-	_impact(_pilon_center, cfg)
-	_pilon_done += 1
 	var hits := int(cfg.get("hits_phase2" if phase >= 2 else "hits", 3))
+	_impact(_pilon_center, cfg, "pilon_final" if _pilon_done + 1 >= hits else "pilon")
+	_pilon_done += 1
 	if _pilon_done >= hits:
 		spawn_shockwave(float(cfg.get("ring_start", 2.0)), float(cfg.get("ring_end", 11.0)), float(cfg.get("ring_time", 0.9)),
 				float(cfg.get("ring_width", 1.0)), boss_damage(float(cfg.get("ring_damage", 24.0))),
@@ -418,14 +417,16 @@ func _tick_pilon(delta: float) -> Vector3:
 	return forward() * float(cfg.get("step_speed", 3.5)) if _pilon_wait > float(cfg.get("plant_time", 0.25)) else Vector3.ZERO
 
 
-func _impact(center: Vector3, cfg: Dictionary) -> void:
+## Coup au sol en disque (pilon, chute) ; `feel` = attaque dont l'impact, le son et la secousse sont joués
+## (`feedback.json > boss_impacts > attacks > contremaitre.<feel>`).
+func _impact(center: Vector3, cfg: Dictionary, feel := "pilon") -> void:
 	var radius := float(cfg.get("radius", 3.5))
 	for hero in HitQuery.disc(get_world_3d(), center, radius, HitQuery.LAYER_HERO, [self]):
 		Combat.hit(hero, boss_damage(float(cfg.get("damage", 26.0))), center, float(cfg.get("knockback", 10.0)),
 				enemy_opts({"area": true, "tag": "pilon"}))
-	Fx.ring(get_parent(), center, radius, Color(1.0, 0.3, 0.15, 0.9))
-	Audio.play("boss_slam", center)
-	add_shake_to_heroes(0.5)
+	# Impact à la taille EXACTE de la zone qui frappe (audit des ondes 2026-12-13 P0-1 : la flaque Fx.ring débordait
+	# de 2,5 fois le rayon)
+	BossImpactFx.disc(get_parent(), center, radius, boss_id, feel)
 	on_attack_performed(center)
 
 
@@ -534,7 +535,7 @@ func _start_ram_run() -> void:
 	collision_mask = 1
 	for mark: MeshInstance3D in _marks:
 		BossZones.set_progress(mark, 1.0)
-	Audio.play("boss_slam", global_position)
+	Audio.play("boss_charge_depart", global_position)   # jet de vapeur, plus l'impact générique (audit P0-6)
 
 
 func _tick_ram(delta: float) -> Vector3:
@@ -577,8 +578,9 @@ func _tick_ram(delta: float) -> Vector3:
 func _ram_crash(cfg: Dictionary) -> void:
 	BossZones.free_marks(_marks)
 	_restore_mask()
-	Audio.play("boss_slam", global_position)
-	add_shake_to_heroes(float(cfg.get("crash_shake", 0.7)))
+	# Le mur encaisse (audit P1-18) : éclats de pierre, poussière qui retombe, étincelles sur l'avant du robot
+	BossImpactFx.wall(get_parent(), global_position + _ram_dir * float(cfg.get("width", 4.0)) * 0.5, -_ram_dir, boss_id)
+	BossImpactFx.disc(get_parent(), global_position, 1.5, boss_id, "ram_crash")
 	spawn_shockwave(1.5, float(cfg.get("crash_ring_end", 8.0)), float(cfg.get("crash_ring_time", 0.6)),
 			float(cfg.get("crash_ring_width", 1.0)), boss_damage(float(cfg.get("crash_ring_damage", 18.0))),
 			float(cfg.get("jump_height", 0.6)))
@@ -629,8 +631,7 @@ func _tick_leap(delta: float) -> void:
 	_leap_t = -1.0
 	global_position = ground
 	BossZones.free_marks(_marks)
-	_impact(_leap_to, cfg)
-	add_shake_to_heroes(float(cfg.get("shake", 0.9)))
+	_impact(_leap_to, cfg, "leap")
 	spawn_shockwave(float(cfg.get("ring_start", 4.0)), float(cfg.get("ring_end", 14.0)), float(cfg.get("ring_time", 0.9)),
 			float(cfg.get("ring_width", 1.0)), boss_damage(float(cfg.get("ring_damage", 22.0))),
 			float(cfg.get("jump_height", 0.6)))

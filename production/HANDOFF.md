@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-13 (Claude, fil « Revoir les ondes de choc des boss, niveau AAA », Juan David : agent extérieur expert en
+  boss AAA, « trouver les failles, les corriger ») : audit extérieur `production/audits/2026-12-13-ondes-boss.md`
+  (4/10, 28 constats). Corrigé : **impacts à la taille exacte de leur zone** (`src/vfx/boss_impact_fx.gd` : disque,
+  secteur, rectangle, mur ; plus de flaque `Fx.ring` 2,5 × trop large sur les attaques), **Cadran** par secteur actif
+  seulement, **Presse** avec un vrai impact, **onde à sauter** (`shockwave_fx.gd`) collée à la bande qui frappe,
+  pleine tant qu'elle frappe puis retombée (`retire`), ruban ≈ 3 k triangles, fissures cellulaires, émetteurs du front
+  par vague, **signature de matière par boss** (forge, ferraille, fonte, astral, bile ; `feedback.json >
+  boss_impacts`), **son d'impact propre à chaque boss** (3 couches, 3 variantes, `tools/audio/build_boss_impact_sfx.py`),
+  **secousse atténuée par la distance et sans cumul** (`HeroCamera.raise_shake`), **coop** : impacts et ondes rejoués
+  chez l'invité (`E_FX` à 3 éléments, méta `fx_event`), crash du Bélier contre le mur, vagues 2-3 de la Fonte,
+  atterrissage du Crapaud, vague de mort sans crête. Dégâts, zones et autorité inchangés. data_version 223.
+  Reste : chute du Contremaître (élan, sifflement), caméra dans le décor (Recycleur), Mortier, décalques de cratère.
 - 2026-12-12 (Claude, fil « Refaire l'assemblage du Grand Recycleur », 2e retour de Juan David : « qu'il se
   construise comme un Lego », scies en dernier, boss qui flotte) : **Recycleur construit pièce par pièce**. Nouveau
   shader `assets/shaders/boss_lego_build.gdshader` : chaque sommet est rattaché au segment d'os le plus proche, donc

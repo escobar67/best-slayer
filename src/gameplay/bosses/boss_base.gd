@@ -18,6 +18,7 @@ const BossAttackSelector := preload("res://src/gameplay/bosses/boss_attack_selec
 const BossPhases := preload("res://src/gameplay/bosses/boss_phases.gd")
 const BossStagger := preload("res://src/gameplay/bosses/boss_stagger.gd")
 const ShockwaveFx := preload("res://src/vfx/shockwave_fx.gd")
+const BossImpactFx := preload("res://src/vfx/boss_impact_fx.gd")
 const BossModel := preload("res://src/gameplay/bosses/boss_model.gd")
 const BossAdaptive := preload("res://src/gameplay/bosses/boss_adaptive.gd")
 
@@ -343,22 +344,35 @@ func add_shake_to_heroes(amount: float) -> void:
 # --- Onde de choc en anneau (à sauter) ----------------------------------------------------------------
 
 ## Anneau qui s'étend de r0 à r1 en `dur` s ; touche une fois les héros AU SOL dans sa bande.
-func spawn_shockwave(r0: float, r1: float, dur: float, width: float, dmg: float, jump_h: float, delay := 0.0, color := Color(1.0, 0.3, 0.15)) -> void:
-	# Vague de pierre qui soulève le sol (ShockwaveFx) : crête de la largeur de la bande touchée, un peu sous la hauteur
-	# de saut qui l'évite (retour de Juan David, 2026-12-10 : l'anneau orange uni faisait « super primaire »)
-	var ring := ShockwaveFx.make(get_parent(), global_position, r1, width, jump_h * 0.9, color)
+## `sig` = signature de matière de la vague (`feedback.json > boss_impacts > signatures`, celle du boss si vide) ;
+## `feel` = attaque dont le son et la secousse (`boss_impacts > attacks > <boss>.<feel>`) partent avec la vague.
+## `color` n'est plus lu (gardé pour les appels existants) : la matière vient de la signature.
+func spawn_shockwave(r0: float, r1: float, dur: float, width: float, dmg: float, jump_h: float, delay := 0.0,
+		_color := Color(1.0, 0.3, 0.15), sig := "", feel := "") -> void:
+	var look := sig if sig != "" else BossImpactFx.signature_name(boss_id)
 	var center := Vector3(global_position.x, 0.25, global_position.z)
-	_waves.append({"node": ring, "t": -delay, "hit": {}, "center": center,
+	# Vague de pierre qui soulève le sol (ShockwaveFx), créée quand son délai expire (audit 2026-12-13 P1-12) : crête de
+	# la largeur EXACTE de la bande touchée, un peu sous la hauteur de saut qui l'évite
+	_waves.append({"node": null, "t": -delay, "hit": {}, "center": center, "sig": look, "feel": feel,
 		"r0": r0, "r1": r1, "dur": dur, "width": width, "dmg": dmg, "jump": jump_h})
 
 
 func _update_shockwaves(delta: float) -> void:
 	for w: Dictionary in _waves.duplicate():
 		w["t"] = float(w["t"]) + delta
-		var node := w["node"] as MeshInstance3D
 		var t := float(w["t"])
 		if t < 0.0:
 			continue
+		if w["node"] == null:
+			var c: Vector3 = w["center"]
+			var h := float(w["jump"]) * 0.9
+			# Rejouée chez l'invité par ses paramètres (événement « shock »), secousse et son compris
+			w["node"] = ShockwaveFx.make(get_parent(), c, float(w["r1"]), float(w["width"]), h, str(w["sig"]),
+					["shock", [Vector3(c.x, 0.0, c.z), float(w["r0"]), float(w["r1"]), float(w["dur"]), float(w["width"]), h,
+					str(w["sig"]), 0.0, str(w["feel"]), boss_id]])
+			if str(w["feel"]) != "":
+				BossImpactFx.feel(get_parent(), c, boss_id, str(w["feel"]))
+		var node := w["node"] as MeshInstance3D
 		var k := clampf(t / float(w["dur"]), 0.0, 1.0)
 		var radius := lerpf(float(w["r0"]), float(w["r1"]), k)
 		ShockwaveFx.advance(node, radius, k, delta)
@@ -373,7 +387,8 @@ func _update_shockwaves(delta: float) -> void:
 				if Combat.hit(hero, float(w["dmg"]), w["center"], 9.0, enemy_opts({"area": true, "tag": "shockwave"})) > 0:
 					(w["hit"] as Dictionary)[hero.get_instance_id()] = true
 		if t >= float(w["dur"]):
-			node.queue_free()
+			# Elle ne frappe plus : elle retombe en poussière (sans dégâts), au lieu de s'effacer en frappant encore
+			ShockwaveFx.retire(node)
 			_waves.erase(w)
 
 
