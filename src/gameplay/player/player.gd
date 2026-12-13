@@ -39,6 +39,8 @@ const HeroAccent := preload("res://src/vfx/hero_accent.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
 @export var hero_id := "fantassin"
+## Équipe de PvP (« » hors Débordement, sinon « rouge » ou « bleu ») : voir `pvp_hero_combat.gd`.
+var pvp_team := ""
 @export var use_roster_selection := false
 var _roster_kit: RefCounted
 
