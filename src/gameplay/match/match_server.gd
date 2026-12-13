@@ -75,6 +75,11 @@ var mode := "complete"
 ## héros inscrits (un joueur de coop seul dans sa partie n'a pas la pause du solo).
 var team_mode := "solo"
 const TEAM_MODES: Array[String] = ["solo", "coop", "pvp"]
+## Débordement (PvP) : point de réapparition d'un héros (`func(hero) -> Vector3`, devant la Foreuse de son équipe),
+## posé par le directeur du mode ; invalide ailleurs (point sûr F6 habituel).
+var respawn_point_provider: Callable
+## Débordement : multiplicateur des délais de réapparition PvP (×1,5 en mort subite, GDD D2 R6).
+var pvp_respawn_mult := 1.0
 ## Nombre maximal d'emplacements de joueurs (GDD Multijoueur PVE : coop de 2 à 4).
 const MAX_SLOTS := 4
 var mode_cfg := {}
@@ -438,7 +443,7 @@ func respawn_seconds(hero: Node = null) -> float:
 		var lv: Variant = hero.get("level") if is_instance_valid(hero) else null
 		var p: Dictionary = cfg.get("pvp_respawn", {})
 		return MatchMath.pvp_respawn_seconds(int(lv) if lv != null else 1, minutes, float(p.get("base", 6.0)),
-			float(p.get("per_level", 0.6)), float(p.get("per_minute", 0.3)), float(p.get("max", 30.0)))
+			float(p.get("per_level", 0.6)), float(p.get("per_minute", 0.3)), float(p.get("max", 30.0))) * pvp_respawn_mult
 	var c: Dictionary = cfg.get("coop_respawn", {})
 	var diff := str(cfg.get("difficulty", "normal"))
 	if not bool((c.get("auto_respawn", {}) as Dictionary).get(diff, true)):
@@ -616,7 +621,7 @@ func _tick_downs() -> void:
 			continue
 		_clear_down(slot)
 		var invuln_s := float(cfg.get("respawn_invulnerability", float(MatchMath.SPAWN_INVULN_TICKS) / TICKS_PER_SECOND))
-		hero.call("respawn", safe_point(), invuln_s)
+		hero.call("respawn", safe_point() if not respawn_point_provider.is_valid() else respawn_point_provider.call(hero), invuln_s)
 		hero_respawned.emit(hero)
 
 

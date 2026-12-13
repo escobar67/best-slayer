@@ -4483,3 +4483,114 @@ msgstr "Pari du combat"
 
 msgid "Sablier fêlé"
 msgstr "Sablier fêlé"
+
+msgid "Débordement (PvP)"
+msgstr "Débordement (PvP)"
+
+msgid "map.debordement"
+msgstr "Le Débordement"
+
+msgid "map.debordement.sub"
+msgstr "Deux moitiés, un mur bas, deux Foreuses : survivez mieux que l'adversaire et noyez-le sous vos envois."
+
+msgid "Envois de monstres (PvP)"
+msgstr "Envois de monstres (PvP)"
+
+msgid "MORT SUBITE — le débordement fait double dégâts"
+msgstr "MORT SUBITE — le débordement fait double dégâts"
+
+msgid "MA FOREUSE"
+msgstr "MA FOREUSE"
+
+msgid "FOREUSE ADVERSE"
+msgstr "FOREUSE ADVERSE"
+
+msgid "MA FOREUSE  %d %%"
+msgstr "MA FOREUSE  %d %%"
+
+msgid "%d %%  FOREUSE ADVERSE"
+msgstr "%d %%  FOREUSE ADVERSE"
+
+msgid "DÉBORDE !"
+msgstr "DÉBORDE !"
+
+msgid "%d / %d monstres"
+msgstr "%d / %d monstres"
+
+msgid "BRÈCHES OUVERTES  %d s"
+msgstr "BRÈCHES OUVERTES  %d s"
+
+msgid "Brèches dans %d:%02d"
+msgstr "Brèches dans %d:%02d"
+
+msgid "RANCUNE  %d    [B] envois"
+msgstr "RANCUNE  %d    [B] envois"
+
+msgid "%d. %s ×%d — %d"
+msgstr "%d. %s ×%d — %d"
+
+msgid "  (dans %d:%02d)"
+msgstr "  (dans %d:%02d)"
+
+msgid "LES BRÈCHES S'OUVRENT — envahissez, défendez !"
+msgstr "LES BRÈCHES S'OUVRENT — envahissez, défendez !"
+
+msgid "Brèches dans 10 secondes"
+msgstr "Brèches dans 10 secondes"
+
+msgid "Brèches fermées — retour dans votre moitié"
+msgstr "Brèches fermées — retour dans votre moitié"
+
+msgid "%s envoyé chez l'adversaire"
+msgstr "%s envoyé chez l'adversaire"
+
+msgid "L'adversaire vous envoie : %s ×%d"
+msgstr "L'adversaire vous envoie : %s ×%d"
+
+msgid "ÉGALITÉ"
+msgstr "ÉGALITÉ"
+
+msgid "DÉFAITE — votre Foreuse est tombée"
+msgstr "DÉFAITE — votre Foreuse est tombée"
+
+msgid "pvp.send.pack"
+msgstr "Meute"
+
+msgid "pvp.send.barrage"
+msgstr "Tir de barrage"
+
+msgid "pvp.send.petards"
+msgstr "Pluie de Pétards"
+
+msgid "pvp.send.wall"
+msgstr "Mur (Tank)"
+
+msgid "pvp.send.champion"
+msgstr "Champion"
+
+msgid "pvp.send.curse_fog"
+msgstr "Brouillard"
+
+msgid "pvp.send.curse_heavy"
+msgstr "Chair lourde"
+
+msgid "pvp.send.gift"
+msgstr "Cadeau empoisonné"
+
+msgid "pvp.send.miniboss"
+msgstr "Mini-boss"
+
+msgid "pvp.refuse.locked"
+msgstr "pas encore ouvert"
+
+msgid "pvp.refuse.funds"
+msgstr "Rancune insuffisante"
+
+msgid "pvp.refuse.cap"
+msgstr "trop d'envois en jeu"
+
+msgid "pvp.refuse.cooldown"
+msgstr "recharge d'équipe"
+
+msgid "pvp.refuse.unknown"
+msgstr "indisponible"

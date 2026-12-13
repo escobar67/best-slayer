@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-13 soir (Claude, fil « Finir le mode PvP à fond », Juan David : « on focalise le PvP ») : **Débordement
+  jouable en 2v2 contre des robots** (étape 1 : arène, Foreuses, Brèches, envois). Scène
+  `src/levels/pvp/debordement_arena.tscn` (F6 ; hérite de La Fonderie, `arena_debordement.json` : moitiés de 30 m,
+  mur bas central, fosse r 8, Foreuses à x = ±24). Vagues tirées une fois et posées en miroir dans les deux moitiés,
+  à l'horloge, sans Faille ni Autel. Foreuses (`src/gameplay/pvp/foreuse.gd`) : F-P9 débordement au-delà de 18
+  monstres, F-P10 1 PV par coup ennemi (½ si défendue, 3 coups/s max). Brèches (`debordement_rules.gd`) : 2:30 puis
+  toutes les 3 min, 45 s, seule fenêtre de duel (`PvpHeroCombat.duels_open`) ; mort subite 20:00, fin 25:00.
+  Envois de Rancune (menu B / R3, 1-5, flèches, Entrée/A) : Meute, Barrage, Pétards, Mur, Champion, arrivée au bord
+  adverse ; l'équipe sans humain envoie seule (`auto_send_teams`). Directeur `debordement_director.gd`, HUD
+  `src/ui/debordement_hud.gd` (tr(), fr/en). Valeurs : `pvp.json > modes > debordement > foreuse|breaches|end|sends`.
+  Tests `tests/unit/pvp/debordement_rules_test.gd`, `tests/integration/pvp/debordement_arena_test.gd`. Captures
+  `tools/qa/capture_debordement.gd` → `production/qa/evidence/pvp-debordement/`. data_version 234.
+  Reste : boss commun au centre, malédictions/cadeau/mini-boss, effets des 19 objets PvP, entrée par le menu, réseau.
 - 2026-12-13 (Claude, fil « Refaire la mort des boss avec une vraie physique », Juan David : « toujours buggé, les
   doigts du crapaud buggent, la mort n'est toujours pas naturelle ») : **pantin physique en jeu pour le Crapaud et le
   Grand Recycleur** (même système que le Contremaître, `boss_ragdoll.gd`) : `bosses.json > mere_crachat|grand_recycleur

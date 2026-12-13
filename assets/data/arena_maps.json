@@ -2,6 +2,7 @@
 	"schema_version": 1,
 	"_doc": "Cartes proposées au lancement d'une partie : scène, textes (clés de traduction), moment de la journée (time), réglages d'arène qui remplacent arena_waves.json (arena_overrides), online. Logique : src/core/map_catalog.gd.",
 	"default": "cour",
+	"_doc_debordement": "Débordement (PvP) : carte cachée du menu des cartes (absente de order, pvp_only), lancée par le mode PvP ; mur, Brèches et Foreuses dans arena_debordement.json.",
 	"_doc_fonderie": "Fonderie : cour carrée de 48 m (muret à 24 m, arena_fonderie.json) ; arena_half_size, escape_margin, boss_arena_edge, respawn_probe et portes calés sur le muret et les socles (détail dans le GDD Arène procédurale).",
 	"_doc_reverb": "Réverbération par carte : champs de AudioEffectReverb recopiés sur le bus Effets au chargement de l'arène (Audio.set_arena_reverb) ; wet ≤ 0,2 pour ne pas noyer les télégraphes ; carte sans « reverb » : sèche.",
 	"_doc_ambience": "Boucle d'ambiance de chaque carte : nom d'un événement de audio.json (amb_<arène>, bus Ambiance), lancé en fondu par Audio.play_ambience au chargement de l'arène ; carte sans « ambience » : aucune.",
@@ -46,6 +47,19 @@
 				"gate_portals": { "enabled": false, "collide": true, "pillar_width": 1.0, "depth": 1.6, "head_extra": 0.8, "plinth_height": 0.5, "plinth_margin": 0.15, "impost_height": 0.35, "impost_margin": 0.12, "keystone_width": 0.7, "keystone_height": 1.0, "keystone_out": 0.12, "cornice_height": 0.45, "cornice_margin": 0.2, "arch_steps": 16, "tint": "#a9adb1", "void_color": "#0c0e13", "void_inset": 0.35 } },
 			"reverb": { "room_size": 0.8, "damping": 0.35, "spread": 1.0, "hipass": 0.15, "dry": 1.0, "wet": 0.16, "predelay_msec": 60.0, "predelay_feedback": 0.3 },
 			"ambience": "amb_radome"
+		},
+		"debordement": {
+			"label_key": "map.debordement",
+			"sub_key": "map.debordement.sub",
+			"time_key": "map.time.day",
+			"time": "day",
+			"scene": "res://src/levels/pvp/debordement_arena.tscn",
+			"reflection_probe": { "enabled": true, "min_quality": 1, "size": [64.0, 16.0, 64.0], "center": [0.0, 6.0, 0.0], "origin_offset": [0.0, -4.0, 0.0], "intensity": 1.0, "blend_distance": 2.0, "box_projection": true, "interior": false, "shadows": true, "ambient_mode": "environment", "ambient_color": "#000000", "ambient_energy": 1.0 },
+			"online": false,
+			"pvp_only": true,
+			"arena_overrides": { "arena_half_size": 28.5, "boss_arena_edge": 7.5, "escape_margin": 1.8, "respawn_probe": true, "gate_points": [], "gate_portals": { "enabled": false } },
+			"reverb": { "room_size": 0.6, "damping": 0.25, "spread": 0.9, "hipass": 0.1, "dry": 1.0, "wet": 0.12, "predelay_msec": 40.0, "predelay_feedback": 0.35 },
+			"ambience": "amb_fonderie"
 		},
 		"fonderie": {
 			"label_key": "map.fonderie",

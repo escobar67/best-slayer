@@ -6,7 +6,8 @@
 	"max_attempts": 8,
 	"count_by_mode": {
 		"complete": [1, 2],
-		"tranche": [1, 1]
+		"tranche": [1, 1],
+		"debordement": [0, 0]
 	},
 	"banner_delay": 0.6,
 	"banner_seconds": 6.0,

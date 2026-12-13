@@ -17,10 +17,11 @@ static func ids(maps: Dictionary) -> Array[String]:
 	return out
 
 
-## Carte connue, sinon la carte par défaut (`default`, sinon la première).
+## Carte connue, sinon la carte par défaut (`default`, sinon la première). Une carte décrite dans `maps` mais absente
+## de `order` (carte cachée du menu, ex. « debordement », arène du PvP) reste connue : elle se lance, sans être proposée.
 static func resolve(maps: Dictionary, id: String) -> String:
 	var known := ids(maps)
-	if known.has(id):
+	if known.has(id) or (id != "" and (maps.get("maps", {}) as Dictionary).has(id)):
 		return id
 	var fallback := str(maps.get("default", ""))
 	return fallback if known.has(fallback) else (known[0] if not known.is_empty() else "")
