@@ -542,7 +542,7 @@
 				"stone": "#2A2622",
 				"rim": "#9C948A",
 				"ember": "#FF8A2A",
-				"ember_energy": 2.6,
+				"ember_energy": 1.8,
 				"metal": 0.55,
 				"crack_scale": 1.4,
 				"sparks": 0.8,
