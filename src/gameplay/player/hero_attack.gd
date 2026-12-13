@@ -12,6 +12,7 @@ extends RefCounted
 ##   var attack := HeroAttack.new(hero)
 ##   attack.request()   # clic d'attaque : coup du combo, percée, attaque sautée ou clic gardé
 
+const AimAssistRules := preload("res://src/gameplay/player/aim_assist_rules.gd")
 const AimRules := preload("res://src/gameplay/player/aim_rules.gd")
 const AttackRunner := preload("res://src/gameplay/combat/attack_runner.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
@@ -97,6 +98,23 @@ func request() -> void:
 
 
 ## Coup suivant du combo (ou finisher « pause »), vers le viseur ; Sévère lance le croissant prêt.
+## Lacet de la frappe : la visée, aimantée vers un ennemi proche dans `aim > assist > melee_snap_deg` (option « Aide à la
+## visée »). Seule la frappe tourne, jamais la caméra.
+func melee_yaw() -> float:
+	if not _h.is_inside_tree() or not bool(_h._setting_gameplay("aim_assist", true)):
+		return _h.aim_yaw
+	var cfg: Dictionary = (_h._aim_cfg() as Dictionary).get("assist", {})
+	var cone := float(cfg.get("melee_snap_deg", 0.0))
+	if cone <= 0.0:
+		return _h.aim_yaw
+	var points: Array = []
+	for enemy: Node in _h.get_tree().get_nodes_in_group("enemy"):
+		var e := enemy as Node3D
+		if e != null and e.is_inside_tree() and e.get("is_dead") != true:
+			points.append(e.global_position)
+	return AimAssistRules.melee_snap_yaw(_h.global_position, _h.aim_yaw, points, cone, float(cfg.get("melee_snap_range_m", 4.5)))
+
+
 func start() -> void:
 	_h._attack_buffered = false
 	if _h.hero_id == "severe":
@@ -127,9 +145,10 @@ func start() -> void:
 	var finisher := is_finisher()
 	_h._attack_runner.start(AttackRunner.scaled_phases(_h._finisher_phases if finisher else _h._attack_phases, _h.stat("attack_speed_mult")))
 	# On frappe vers le viseur (centre de l'écran), en hauteur aussi (décision de Juan David du 2026-12-02)
-	_h._attack_dir = Vector3.FORWARD.rotated(Vector3.UP, _h.aim_yaw)
-	_h._aim_dir = AimRules.vector(_h.aim_yaw, _h.aim_pitch)
-	_h.body.rotation.y = _h.aim_yaw
+	var strike_yaw := melee_yaw()
+	_h._attack_dir = Vector3.FORWARD.rotated(Vector3.UP, strike_yaw)
+	_h._aim_dir = AimRules.vector(strike_yaw, _h.aim_pitch)
+	_h.body.rotation.y = strike_yaw
 	if _h.hero_id == "severe":
 		_h._roster_kit.crescents.reserve(float(_h._attack_runner.phases[0]) / float(Engine.physics_ticks_per_second))
 	elif _h.hero_id != "breche":

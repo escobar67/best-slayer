@@ -386,7 +386,7 @@
 			"glow_boost": 1.5,
 			"brightness": 1.0,
 			"materials": {
-				"_doc": "Matières du modèle (toon.gd > material_settings), mêmes clés que enemies.json > materials.",
+				"_doc": "Matières du modèle (painted_look.gd > material_settings), mêmes clés que enemies.json > materials.",
 				"surfaces": {
 					"contremaitre_peint": {
 						"metallic": 0.35,

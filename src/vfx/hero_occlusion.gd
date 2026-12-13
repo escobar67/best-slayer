@@ -278,7 +278,7 @@ func _set_enemy(id: int, v: float) -> void:
 
 ## Fondu propre d'un maillage (rendu AAA du 2026-12-07). `GeometryInstance3D.transparency` (mode « alpha ») mélange
 ## TOUTES les faces de l'ennemi : faces arrière, bras derrière le torse, liseré rouge qui bave à travers, tri raté entre
-## ennemis — un corps de « verre ». Ici, ses matériaux (propres à l'ennemi : Toon.stylize les duplique) passent en
+## ennemis — un corps de « verre ». Ici, ses matériaux (propres à l'ennemi : PaintedLook.stylize les duplique) passent en
 ## `TRANSPARENCY_ALPHA_DEPTH_PRE_PASS` (mode « prepass ») : la profondeur est écrite d'abord, seule la surface la plus
 ## proche se mélange, l'ennemi s'efface d'un bloc comme un fondu de film. Mode « dither » : `TRANSPARENCY_ALPHA_HASH`
 ## (reste dans la passe opaque, mais trame fixe visible sans TAA). À `v` = 0, chaque matériau reprend son mode d'origine.

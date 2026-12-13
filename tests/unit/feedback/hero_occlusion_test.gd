@@ -148,7 +148,7 @@ func test_settings_are_in_the_data_and_on_by_default() -> void:
 	assert_float(float(o["enemy_max_transparency"])).is_between(0.3, 0.8)
 
 
-## Maillage d'essai à une surface, matériau standard opaque en surcharge (comme `Toon.stylize`).
+## Maillage d'essai à une surface, matériau standard opaque en surcharge (comme `PaintedLook.stylize`).
 func _mesh() -> MeshInstance3D:
 	var mi: MeshInstance3D = auto_free(MeshInstance3D.new())
 	mi.mesh = BoxMesh.new()

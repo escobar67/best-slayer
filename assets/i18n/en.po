@@ -1427,7 +1427,10 @@ msgid "options.aim_cursor"
 msgstr "Aim cursor"
 
 msgid "options.aim_assist"
-msgstr "Aim assist (gamepad)"
+msgstr "Aim assist (gamepad and melee)"
+
+msgid "options.offer_reserve"
+msgstr "Keep level-ups in reserve in solo (no pause)"
 
 msgid "options.ui_style"
 msgstr "Interface style"

@@ -35,6 +35,8 @@ const BossObserver := preload("res://src/gameplay/bosses/boss_observer.gd")
 const RiftRules := preload("res://src/gameplay/events/rift_rules.gd")
 const PLAYER_SCENE := preload("res://src/gameplay/player/player.tscn")
 const BotDriver := preload("res://src/gameplay/player/bot_driver.gd")
+const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
+const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const PracticeRules := preload("res://src/gameplay/match/practice_rules.gd")
 
 signal wave_started(wave: int, total: int)
@@ -217,6 +219,8 @@ func _ready() -> void:
 			return
 		_settle_party(party)
 		_focus_local_camera()
+		if team_mode == "pvp":
+			_assign_pvp_teams(party)
 	if practice:
 		cfg = cfg.duplicate(true)
 		cfg["solo_respawns"] = PracticeRules.RESPAWNS   # Entraînement : on peut mourir sans fin de partie
@@ -380,6 +384,21 @@ func _spawn_party(players: Array) -> Array[Node3D]:
 		get_parent().add_child.call_deferred(hero)
 		made.append(hero)
 	return made
+
+
+## Débordement (prototype local) : chaque héros prend l'équipe de PvP de son emplacement (`PvpHeroCombat.team_for_slot`) et les
+## requêtes de coups voient les héros. Remis à faux à la sortie de l'arène (`_exit_tree`).
+func _assign_pvp_teams(party: Array[Node3D]) -> void:
+	for hero in party:
+		hero.set("pvp_team", PvpHeroCombat.team_for_slot(int(hero.get("slot"))))
+	var local := get_parent().get_node_or_null("Player")
+	if local != null:
+		local.set("pvp_team", PvpHeroCombat.team_for_slot(int(local.get("slot"))))
+	HitQuery.pvp_active = true
+
+
+func _exit_tree() -> void:
+	HitQuery.pvp_active = false
 
 
 ## Points d'apparition des `count` héros ajoutés : un anneau de rayon `radius` autour de `center`, un quart de tour entre

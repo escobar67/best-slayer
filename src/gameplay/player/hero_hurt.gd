@@ -177,6 +177,19 @@ func riposte_heal(dealt: float) -> void:
 	_h.health_changed.emit(_h.health, _h.max_health)
 
 
+## Vrai si le coup reçu n'interrompt PAS l'attaque en cours : le héros attaque, la super-armure est active et la source
+## n'est ni un boss ni un type d'ennemi de la liste `interrupters` (Tank, Pétard). Source inconnue = coupe (prudence).
+static func keeps_attack(attacking: bool, source: Node, cfg: Dictionary) -> bool:
+	if not attacking or not bool(cfg.get("enabled", false)):
+		return false
+	if source == null or not is_instance_valid(source):
+		return false
+	if bool(cfg.get("bosses_interrupt", true)) and source.is_in_group("boss"):
+		return false
+	var id = source.get("enemy_id")
+	return id != null and not (cfg.get("interrupters", []) as Array).has(str(id))
+
+
 ## Appelé par Combat.apply avec les dégâts finaux (entiers) : PV, recul, réactions.
 func on_damage(final: int, packet: RefCounted) -> void:
 	# Égide (super rare d'armure, `item_behaviors.gd`) : le bouclier absorbe d'abord ce qu'il peut
@@ -212,6 +225,16 @@ func on_damage(final: int, packet: RefCounted) -> void:
 		return
 	if soft:
 		_h._flash(Color(1.0, 0.5, 0.1))
+		if _h.health <= 0.0:
+			_h._die()
+		return
+	# Super-armure du combo (questionnaire 2026-12-13) : en plein enchaînement, seuls les ennemis listés
+	# (`hero_controller.json > super_armor > interrupters`) et les boss coupent l'attaque ; les autres blessent sans interrompre
+	if keeps_attack(_h.is_attacking, packet.source, GameData.get_domain("hero_controller").get("super_armor", {})):
+		_h._hurt_ticks = _h.hurt_iframes_ticks
+		_h._flash(Color(1.0, 0.15, 0.1))
+		Audio.play("hurt", _h.global_position)
+		_h.add_shake(Feedback.trauma("hurt") * 0.5)
 		if _h.health <= 0.0:
 			_h._die()
 		return

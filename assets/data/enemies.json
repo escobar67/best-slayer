@@ -49,7 +49,7 @@
 		"actif": true
 	},
 	"materials": {
-		"_doc": "Matières par type (toon.gd > material_settings) : metallic, roughness, specular ; surfaces par matériau du GLB ; wear (usure) ; warm_glow (laiton ambre, hors rouge et orange).",
+		"_doc": "Matières par type (painted_look.gd > material_settings) : metallic, roughness, specular ; surfaces par matériau du GLB ; wear (usure) ; warm_glow (laiton ambre, hors rouge et orange).",
 		"tank": {
 			"metallic": 0.2,
 			"roughness": 0.6,

@@ -39,6 +39,8 @@ const HeroAccent := preload("res://src/vfx/hero_accent.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
 @export var hero_id := "fantassin"
+## Équipe de PvP (« » hors Débordement, sinon « rouge » ou « bleu ») : voir `pvp_hero_combat.gd`.
+var pvp_team := ""
 @export var use_roster_selection := false
 var _roster_kit: RefCounted
 
@@ -393,7 +395,7 @@ func _ready() -> void:
 
 ## Entrées (ADR-0010)
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 var _model_mats: Array[BaseMaterial3D] = []
 const AttackRunner := preload("res://src/gameplay/combat/attack_runner.gd")
 const LocalInputScript := preload("res://src/gameplay/player/local_input.gd")
@@ -584,7 +586,7 @@ func aim_ground_distance(max_m: float) -> float:
 ## Options de rendu « peint » du modèle : valeurs par défaut du code, remplacées par le bloc `look` des données du
 ## héros (outline, rim, rim_tint, brightness, glow). Exemple : `{"brightness": 1.0, "glow": 1.2}`.
 func _look(defaults: Dictionary) -> Dictionary:
-	return Toon.look_options(defaults, hero.get("look", {}) as Dictionary)
+	return PaintedLook.look_options(defaults, hero.get("look", {}) as Dictionary)
 
 
 func _setting_gameplay(key: String, fallback: Variant) -> Variant:
@@ -1299,7 +1301,7 @@ func _flash(color: Color, strength := 1.0) -> void:
 	if intensity <= 0.0:
 		return
 	if not _model_mats.is_empty():
-		Toon.flash(self, _model_mats, color, Feedback.enemy_flash_time(), 1.6 * intensity)
+		PaintedLook.flash(self, _model_mats, color, Feedback.enemy_flash_time(), 1.6 * intensity)
 		return
 	if _body_mat == null:
 		return

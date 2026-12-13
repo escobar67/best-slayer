@@ -12,6 +12,7 @@ const DamagePacket := preload("res://src/gameplay/combat/damage_packet.gd")
 const Rng := preload("res://src/core/rng.gd")
 const CombatEvents := preload("res://src/gameplay/combat/combat_events.gd")
 const AreaCover := preload("res://src/gameplay/combat/area_cover.gd")
+const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 
 static var _events: RefCounted
 ## Partie qui fige le combat une fois close (`MatchServer.end_match`) : plus aucun coup ne s'applique tant qu'elle est
@@ -66,7 +67,9 @@ static func apply(packet: RefCounted, target: Object) -> int:
 	if target == null or not is_instance_valid(target) or not target.has_method("combat_profile"):
 		return 0
 	var profile: Dictionary = target.call("combat_profile")
-	var ally: bool = packet.team != "" and packet.team == str(profile.get("team", "")) and not packet.friendly_fire
+	# Débordement : deux héros d'équipes de PvP différentes se touchent, même si leurs paquets portent la même équipe « hero »
+	var duel := PvpHeroCombat.is_duel(packet, target)
+	var ally: bool = packet.team != "" and packet.team == str(profile.get("team", "")) and not packet.friendly_fire and not duel
 	if not CombatMath.can_be_hit(bool(profile.get("invulnerable", false)), bool(profile.get("dead", false)), ally):
 		# Coup évité par invulnérabilité (dash) : la cible peut y réagir (esquive au dernier moment du héros)
 		if not ally and not bool(profile.get("dead", false)) and target.has_method("on_hit_evaded"):
@@ -81,6 +84,8 @@ static func apply(packet: RefCounted, target: Object) -> int:
 	var resist := float((profile.get("resist", {}) as Dictionary).get(packet.type, 0.0))
 	var final := CombatMath.resolve_damage(packet.base * mult, packet.damage_stat, packet.is_crit,
 			packet.crit_damage, resist, float(profile.get("armor", 0.0)), packet.type == "physique")
+	if duel and final > 0:
+		final = PvpHeroCombat.final_damage(packet, target, final, Engine.get_physics_frames())
 	if final <= 0:
 		return 0
 	packet.final_damage = final

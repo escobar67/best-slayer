@@ -10,7 +10,7 @@ extends SceneTree
 
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const GameData := preload("res://src/core/game_data.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 const ENEMIES := {
 	"faucheur": "res://src/gameplay/enemies/enemy.tscn",
 	"tireur": "res://src/gameplay/enemies/enemy_ranged.tscn",

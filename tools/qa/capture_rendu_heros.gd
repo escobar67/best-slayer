@@ -1,12 +1,12 @@
 extends SceneTree
-## Rendu des héros tel qu'en jeu (habillage Toon, contour, animation de repos) : plan rapproché trois quarts face et
+## Rendu des héros tel qu'en jeu (habillage PaintedLook, contour, animation de repos) : plan rapproché trois quarts face et
 ## plan entier, sur fond sombre, pour repérer les zones noires du contour et les défauts de visage.
 ## xvfb-run -a -s "-screen 0 1280x720x24" <godot> --path . --rendering-driver opengl3 --audio-driver Dummy -s res://tools/qa/capture_rendu_heros.gd -- <suffixe> [héros…]
 ## Fichiers : production/qa/evidence/rendu-<héros>-<suffixe>.png (2 vues de 700 × 900)
 
 const OUT := "res://production/qa/evidence/"
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 const FANTASSIN := "res://assets/models/characters/chr_fantassin_anim.glb"
 const TILE := Vector2i(700, 900)
 ## Mêmes valeurs par défaut que player.gd (Fantassin, puis héros de la liste)
@@ -53,7 +53,7 @@ func _run() -> void:
 		# le modèle regarde vers -Z (héros de la liste) ou +Z (Fantassin) : on le tourne vers la caméra (+Z)
 		model.rotation.y = PI if hero != "fantassin" else 0.0
 		var defaults: Dictionary = LOOK_FANTASSIN if hero == "fantassin" else LOOK_ROSTER
-		Toon.stylize(model, Toon.look_options(defaults, _hero_look(hero)))
+		PaintedLook.stylize(model, PaintedLook.look_options(defaults, _hero_look(hero)))
 		_play_idle(model)
 		for i in 20:
 			await process_frame
