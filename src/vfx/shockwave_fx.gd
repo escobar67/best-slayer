@@ -93,12 +93,16 @@ void fragment() {
 	// Cellules étirées le long du front : fissures surtout tangentielles (jamais en racines)
 	vec2 cp = vec2(ang * d * 0.55, (d - radius * 0.35) * 2.4) * crack_scale;
 	float crack = 1.0 - smoothstep(0.03, 0.09, cells(cp));
+	// Fissures coupées en tronçons courts (captures du 2026-12-13 : un réseau continu se lisait comme des éclairs en
+	// racine sur un anneau lumineux, interdit par la règle « sol sans cercles »)
+	crack *= smoothstep(0.45, 0.68, noise(cp * 0.6 + vec2(3.1, 7.7)));
 	// Chaleur : flambe sur le front, refroidit vers le dos
 	float heat = mix(0.25, 1.6, smoothstep(-1.0, 0.7, across));
 	vec3 hot = mix(ember * 0.35, ember, clamp(heat - 0.3, 0.0, 1.0));
 	vec3 base = stone * (0.7 + 0.6 * n);
 	// Liseré de poussière claire sur le front : la limite exacte qu'on saute
 	float rim = smoothstep(0.72, 0.98, across) * fade;
+	rim *= smoothstep(0.25, 0.6, noise(vec2(ang * d * 0.7, 1.3)));   // poussière par paquets, jamais un liseré continu
 	ALBEDO = mix(base, dust_rim, rim * 0.75);
 	METALLIC = metal;
 	ROUGHNESS = mix(0.95, 0.45, metal);
@@ -267,7 +271,7 @@ static func _add_front(node: MeshInstance3D, look: Dictionary, width: float, hei
 		kinds.append([FxBursts.SPARKS, _color(look.get("ember", "#FF7A1A")), int(float(look.get("sparks", 0.0)) * 40.0),
 				Vector2(4.0, 9.0), 0.4])
 	for k: Array in kinds:
-		var p := FxBursts._make(int(k[0]))
+		var p := make_emitter(int(k[0]), 1.5)
 		p.amount = maxi(int(k[2]), 4)
 		p.one_shot = false
 		p.explosiveness = 0.0
@@ -294,6 +298,17 @@ static func _add_front(node: MeshInstance3D, look: Dictionary, width: float, hei
 		p.position = Vector3(0.0, height * 0.5 + width * 0.05, 0.0)
 		list.append(p)
 	node.set_meta(&"front", list)
+
+
+## Émetteur `FxBursts` de type `kind` créé hors réservoir, à la taille de particule de son préréglage × `mult`
+## (`_make` laisse l'échelle à 1 : des éclats d'1 m, boîtes plein écran sur les captures du 2026-12-13).
+static func make_emitter(kind: int, mult := 1.0) -> GPUParticles3D:
+	var p := FxBursts._make(kind)
+	var s: Array = FxBursts.PRESETS[kind]["size"]
+	var pm := p.process_material as ParticleProcessMaterial
+	pm.scale_min = float(s[0]) * mult
+	pm.scale_max = float(s[1]) * mult
+	return p
 
 
 static func _kind(name: String) -> int:

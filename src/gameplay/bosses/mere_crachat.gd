@@ -133,9 +133,10 @@ func _windup_visual(t: float, delta: float, to_player: Vector3) -> void:
 func _on_release(attack_id: String) -> bool:
 	match attack_id:
 		"mortar":
-			for spot: Vector3 in _spots:
-				_pending.append({"t": float(_attack_cfg.get("flight", 0.5)), "at": spot})
-				_lob(spot, float(_attack_cfg.get("flight", 0.5)))
+			for i in _spots.size():
+				var spot: Vector3 = _spots[i]
+				_pending.append({"t": float(_attack_cfg.get("flight", 0.5)), "at": spot, "first": i == 0})
+				_lob(spot, float(_attack_cfg.get("flight", 0.5)), i)
 			Audio.play("explosion", global_position)
 		"jet":
 			_jet_time = 0.0
@@ -183,6 +184,9 @@ func _boss_tick(delta: float) -> void:
 		if float(shot["t"]) <= 0.0:
 			_pending.erase(shot)
 			_add_puddle(shot["at"])
+			# Éclaboussure à la taille exacte de la zone (audit des ondes 2026-12-13, P1-17) ; secousse une seule fois
+			BossImpactFx.disc(get_parent(), shot["at"], float(_attack_data("mortar").get("radius", 2.2)), boss_id,
+					"mortar" if bool(shot.get("first", false)) else "mortar_quiet")
 	# Bond entre trois positions (phase 2), une fois par attaque, pendant la récupération
 	if _hop_left > 0.0:
 		_hop_left = maxf(_hop_left - delta, 0.0)
@@ -275,8 +279,9 @@ func puddle_count() -> int:
 	return _puddles.filter(func(p: Variant) -> bool: return is_instance_valid(p)).size()
 
 
-## Crachat qui retombe en cloche sur `at` (visuel local).
-func _lob(at: Vector3, flight: float) -> void:
+## Crachat qui retombe en cloche sur `at` (visuel local). `order` : rang du crachat dans la salve ; les sons d'impact
+## s'égrènent (`sound_stagger_s`) au lieu de tomber tous sur la même image (audit des ondes 2026-12-13, P1-17).
+func _lob(at: Vector3, flight: float, order := 0) -> void:
 	var ball := SphereMesh.new()
 	ball.radius = 0.45
 	ball.height = 0.9
@@ -287,9 +292,10 @@ func _lob(at: Vector3, flight: float) -> void:
 	var tween := glob.create_tween()
 	tween.tween_method(func(k: float) -> void:
 		glob.global_position = from.lerp(at, k) + Vector3(0.0, sin(k * PI) * 6.0, 0.0), 0.0, 1.0, flight)
-	tween.tween_callback(func() -> void:
-		Audio.play("boss_projectile_impact", at)
-		glob.queue_free())
+	tween.tween_callback(glob.queue_free)
+	var sound := create_tween()   # pas sur le crachat : il est libéré à l'impact
+	sound.tween_interval(flight + float(order) * float(_attack_data("mortar").get("sound_stagger_s", 0.045)))
+	sound.tween_callback(func() -> void: Audio.play("boss_impact_mere_crachat", at))
 
 
 # --- Jet sous pression --------------------------------------------------------------------------------

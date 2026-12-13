@@ -88,6 +88,9 @@ uniform float curtain_min = 0.3;
 uniform float curtain_alpha = 0.55;
 // Après le coup : éclat blanc au début de `release`
 uniform float release_flash = 1.6;
+// Fin de zone (audit ondes 2026-12-13, « taches de léopard ») : grain fin et braise discrète, l'impact prend le relais
+uniform float burn_scale = 2.4;
+uniform float burn_ember_alpha = 0.35;
 
 varying vec3 lpos;
 varying vec3 lnormal;
@@ -267,11 +270,13 @@ void fragment() {
 			tex = heat * filled;
 			tex_hot = heat * heat * filled * (0.7 + 0.3 * vnoise(q * 2.0 + TIME * 1.5));
 		} else if (pattern == 1) {
-			// Bulles d'acide : cercles qui gonflent puis crèvent, chacun à son rythme
+			// Bulles d'acide en relief (audit des ondes 2026-12-13, P1-17 : plus de petits cercles tracés) : un dôme plein
+			// qui gonfle puis crève, éclairé d'un côté, chacun à son rythme
 			vec3 v = voronoi(q * 1.3, TIME * 0.7);
 			float life = fract(TIME * 0.6 + v.z * 7.0);
-			float bub = 1.0 - smoothstep(0.0, 0.07, abs(v.x - life * 0.42));
-			bub *= 1.0 - life;
+			float rad = max(life * 0.42, 0.02);
+			float dome = sqrt(max(1.0 - (v.x / rad) * (v.x / rad), 0.0));
+			float bub = dome * dome * (1.0 - life);
 			float pool = smoothstep(0.55, 0.15, v.x) * 0.35;
 			tex = (bub + pool) * mix(0.35, 1.0, filled);
 			tex_hot = bub * 0.6;
@@ -318,10 +323,11 @@ void fragment() {
 		float hot_col = clamp(pattern_hot * tex_hot + flow * 0.4 + ghost * 0.5 + pulse * edge_glow + front, 0.0, 1.0);
 		// Après le coup : la zone flambe puis se consume par plaques, bord de braise sur la ligne qui recule
 		if (rel > 0.0) {
-			float n = fbm(p * 1.1 + seed);
+			// Grain fin : la zone s'effrite en poussière de braise au lieu de laisser de grandes taches rondes
+			float n = fbm(p * burn_scale + seed);
 			float burn = smoothstep(rel - 0.12, rel + 0.02, n);
-			float ember = (1.0 - smoothstep(0.0, 0.1, abs(n - rel))) * step(0.02, rel);
-			a = (a + flash * 0.5) * burn + ember * 0.8;
+			float ember = (1.0 - smoothstep(0.0, 0.05, abs(n - rel))) * step(0.02, rel) * (1.0 - rel);
+			a = (a + flash * 0.5) * burn + ember * burn_ember_alpha;
 			hot_white = clamp(hot_white + flash, 0.0, 1.0);
 			hot_col = clamp(hot_col + ember, 0.0, 1.0);
 		}

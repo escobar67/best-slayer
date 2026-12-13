@@ -231,8 +231,11 @@ void fragment() {
 		// Bulles : chaque cellule gonfle puis crève (éclair bref au moment où elle crève)
 		float ph = fract(TIME * (0.4 + v.z * 0.6) + v.z * 3.1);
 		float bub_r = 0.12 + 0.36 * ph;
-		float ring_b = smoothstep(bub_r + 0.06, bub_r, v.x) * smoothstep(bub_r - 0.1, bub_r - 0.03, v.x);
-		float cap = (1.0 - smoothstep(0.0, bub_r, v.x)) * 0.35;                       // dôme de la bulle
+		// Bulle en relief, sans contour tracé (audit des ondes 2026-12-13, P1-17 : plus de petits cercles au sol) :
+		// dôme plein, reflet net au sommet
+		float dome = sqrt(max(1.0 - (v.x / bub_r) * (v.x / bub_r), 0.0));
+		float ring_b = pow(dome, 4.0) * 0.6;                                             // reflet au sommet
+		float cap = dome * 0.35;                                                         // dôme de la bulle
 		float popping = smoothstep(0.82, 0.9, ph) * (1.0 - smoothstep(0.9, 1.0, ph));
 		float bubble = (ring_b + cap) * (1.0 - smoothstep(0.85, 0.92, ph)) * step(0.3, v.z) + popping * ring_b * 3.0;
 		// Surface visqueuse : veines lumineuses qui coulent et scintillements qui glissent

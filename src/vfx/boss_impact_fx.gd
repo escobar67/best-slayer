@@ -61,6 +61,8 @@ static func disc(world: Node, center: Vector3, radius: float, boss_id: String, a
 	_edge_ring(holder, at, radius, look)
 	_light(holder, at, radius, look)
 	FxShock.spawn(world, at, radius, 0.35, 1.2, _c(look, "dust", "#6E655C"), 0.06)
+	if bool(attack_cfg(boss_id, attack).get("crater", false)):
+		crater(world, at, radius)
 	_feel(world, at, boss_id, attack, look)
 
 
@@ -205,6 +207,57 @@ static func _feel(world: Node, at: Vector3, boss_id: String, attack: String, loo
 		hero.call("add_kick_m", kick, hero.global_position - at)
 
 
+## Marque durable d'un gros impact (audit des ondes 2026-12-13, P2-28) : sol écrasé et noirci au rayon exact de la
+## zone, sombre et désaturé (jamais une couleur de danger), bord irrégulier, qui s'efface en `crater.life_s` s. Les plus
+## vieilles cèdent la place au-delà de `crater.max`. Présentation seulement : rejouée chez l'invité avec le disque.
+static func crater(world: Node, at: Vector3, radius: float) -> Decal:
+	var cfg: Dictionary = settings().get("crater", {})
+	_craters = _craters.filter(func(d: Variant) -> bool: return is_instance_valid(d))
+	while _craters.size() >= maxi(int(cfg.get("max", 6)), 1):
+		(_craters.pop_front() as Node).queue_free()
+	var d := Decal.new()
+	d.name = "BossCrater"
+	d.texture_albedo = _crater_texture()
+	d.size = Vector3(radius * 2.0, float(cfg.get("depth_m", 0.5)), radius * 2.0)
+	d.modulate = Color(str(cfg.get("color", "#2A2622")))
+	d.albedo_mix = clampf(float(cfg.get("alpha", 0.75)), 0.0, 1.0)
+	world.add_child(d)
+	d.global_position = Vector3(at.x, 0.05, at.z)
+	d.rotation.y = fposmod(at.x * 1.7 + at.z * 2.3, TAU)   # même rotation chez l'hôte et l'invité
+	var life := maxf(float(cfg.get("life_s", 8.0)), 0.5)
+	var tw := d.create_tween()
+	tw.tween_interval(life * 0.6)
+	tw.tween_property(d, "albedo_mix", 0.0, life * 0.4)
+	tw.tween_callback(d.queue_free)
+	_craters.append(d)
+	return d
+
+
+static var _craters: Array = []
+static var _crater_tex: Texture2D = null
+
+
+## Texture du cratère, calculée une fois : tache sombre au bord déchiqueté et fissures courtes (aucun anneau).
+static func _crater_texture() -> Texture2D:
+	if _crater_tex != null:
+		return _crater_tex
+	var n := 128
+	var noise := FastNoiseLite.new()
+	noise.seed = 7
+	noise.frequency = 0.045
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var p := Vector2(x, y) / float(n - 1) * 2.0 - Vector2.ONE
+			var nz := noise.get_noise_2d(x, y) * 0.5 + 0.5
+			var r := p.length() + (nz - 0.5) * 0.45
+			var body := 1.0 - smoothstep(0.55, 0.95, r)
+			var grit := 0.65 + 0.35 * (noise.get_noise_2d(x * 4.0, y * 4.0) * 0.5 + 0.5)
+			img.set_pixel(x, y, Color(grit, grit, grit, clampf(body * grit, 0.0, 1.0)))
+	_crater_tex = ImageTexture.create_from_image(img)
+	return _crater_tex
+
+
 static func _ok(world: Node) -> bool:
 	return world != null and world.is_inside_tree()
 
@@ -223,7 +276,7 @@ static func _holder(world: Node, event: Array) -> Node3D:
 
 # Poussière qui roule sur le bord exact de la zone et éclats de matière (un émetteur en anneau, pas le réservoir commun)
 static func _edge_ring(holder: Node3D, at: Vector3, radius: float, look: Dictionary) -> void:
-	var dust := FxBursts._make(FxBursts.SMOKE)
+	var dust := ShockwaveFx.make_emitter(FxBursts.SMOKE)
 	dust.amount = clampi(roundi(radius * 6.0), 12, 40)
 	_ring_shape(dust, radius, Vector2(0.4, 1.3))
 	(dust.process_material as ParticleProcessMaterial).color = _c(look, "dust", "#6E655C", 0.8)
@@ -231,7 +284,7 @@ static func _edge_ring(holder: Node3D, at: Vector3, radius: float, look: Diction
 	holder.add_child(dust)
 	dust.global_position = at + Vector3.UP * 0.25
 	dust.restart()
-	var bits := FxBursts._make(ShockwaveFx._kind(str(look.get("debris", "debris"))))
+	var bits := ShockwaveFx.make_emitter(ShockwaveFx._kind(str(look.get("debris", "debris"))), 1.5)
 	bits.amount = clampi(roundi(radius * 7.0), 14, 48)
 	_ring_shape(bits, radius * 0.85, Vector2(3.0, 7.0))
 	(bits.process_material as ParticleProcessMaterial).color = _c(look, "debris_color", "#5E564F")
