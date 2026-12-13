@@ -55,6 +55,7 @@ var _dir := ""
 
 
 func before_test() -> void:
+	Settings.gameplay["offer_reserve"] = true   # la référence a été enregistrée avec la réserve de niveaux (réglage par défaut)
 	# Profil isolé (comme end_screen_test.gd) : la fin de partie ou la méta-progression n'écrivent jamais dans user://
 	_saved_dir = ProfileService.dir
 	_saved_profile = ProfileService.profile

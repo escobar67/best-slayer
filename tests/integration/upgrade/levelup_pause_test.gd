@@ -13,6 +13,7 @@ var player: Node
 
 
 func before_test() -> void:
+	Settings.gameplay["offer_reserve"] = false   # ce test couvre l'ouverture immédiate du solo (la réserve est testée à part)
 	arena = Arena.instantiate()
 	add_child(arena)
 	await get_tree().physics_frame

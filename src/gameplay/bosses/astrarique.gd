@@ -135,8 +135,7 @@ func _on_release(attack_id: String) -> bool:
 			_marks.append(BossZones.mark_corridor(get_parent(), _axis_from, _axis_dir, float(_attack_cfg.get("length", 30.0)),
 					float(_attack_cfg.get("width", 2.2)), Color(0.82, 0.55, 1.0, 0.85)))
 			BossZones.set_progress(_marks[-1], 1.0)   # faisceau actif : zone pleine
-			Audio.play("boss_slam", global_position)
-			add_shake_to_heroes(0.5)
+			BossImpactFx.feel(get_parent(), global_position, boss_id, "alignment")
 		"dial":
 			_detonate(0)
 			_dial_stage = 1
@@ -296,7 +295,7 @@ func _swing(from: Vector3, dir: Vector3) -> void:
 	var tween := _weight.create_tween()
 	tween.tween_property(_weight, "global_position", from + dir * length + Vector3(0.0, 1.2, 0.0),
 			float(_attack_cfg.get("swing_time", 0.25)))
-	Audio.play("boss_slam", from + dir * length * 0.5)
+	BossImpactFx.feel(get_parent(), from + dir * length * 0.5, boss_id, "pendulum")
 
 
 # --- Cadran -------------------------------------------------------------------------------------------
@@ -330,6 +329,11 @@ func _detonate(stage: int) -> void:
 				Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 24.0))), _center,
 						float(_attack_cfg.get("knockback", 8.0)), enemy_opts({"type": "faille", "area": true, "tag": "dial"}))
 				break
-	Fx.ring(get_parent(), _center, float(_attack_cfg.get("radius", 14.0)), Color(0.73, 0.39, 1.0, 0.95))
-	Audio.play("boss_slam", _center)
-	add_shake_to_heroes(0.5)
+	# Seuls les secteurs qui frappent détonent (audit des ondes 2026-12-13 P0-2 : la flaque violette de 14 m couvrait
+	# tout l'écran, on ne voyait plus le couloir sûr) ; un seul son et une seule secousse par détonation
+	var first := true
+	for i in count:
+		if _in_stage(i, stage):
+			BossImpactFx.sector(get_parent(), _center, _dial_start + width * float(i), width,
+					float(_attack_cfg.get("radius", 14.0)), boss_id, "dial", first)
+			first = false

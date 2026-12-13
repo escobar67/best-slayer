@@ -72,7 +72,7 @@ static func second_affix_chance(heroes: int, cfg: Dictionary) -> float:
 
 
 ## F8 — multiplicateur des dégâts d'un ennemi (hors boss) apparu à la vague `w` :
-## (1 + `damage_growth_per_wave` × (w − 1)) × `enemy_damage_mult` de la difficulté. Exemple (0,04) : vague 20 → 1,76.
+## (1 + `damage_growth_per_wave` × (w − 1)) × `enemy_damage_mult` de la difficulté. Exemple (0,09) : vague 20 → 2,71.
 static func damage_multiplier(w: int, cfg: Dictionary) -> float:
 	return (1.0 + float(cfg.get("damage_growth_per_wave", 0.0)) * float(maxi(w, 1) - 1)) \
 			* float(cfg.get("enemy_damage_mult", 1.0))

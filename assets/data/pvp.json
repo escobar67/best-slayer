@@ -1,0 +1,154 @@
+{
+	"schema_version": 1,
+	"_doc": "Mode PvP « Débordement » (GDD multijoueur-pvp.md). Les valeurs sont à valider au premier essai.",
+	"combat": {
+		"_doc": "Règles de combat héros contre héros du mode Débordement (PvP). Proposition de l'agent d'équilibrage du 2026-12-13, calculée à la main, à valider au premier essai : voir audits/pvp-equilibrage-combat-2026-12-13.md. Ne touche que les paquets héros vers héros adverse.",
+		"power_soft_cap_k": 3.0,
+		"power_floor": -0.75,
+		"power_includes_cadence": true,
+		"crit_chance_max": 0.5,
+		"crit_damage_ratio": 0.5,
+		"execution_bonus_max": 1.25,
+		"read_dodge_damage_bonus": 0.25,
+		"ult_damage_mult": 1.25,
+		"damage_scale": 0.17,
+		"hero_damage_dealt": {
+			"fantassin": 0.99,
+			"severe": 1.0,
+			"demain_9": 0.93,
+			"breche": 1.06
+		},
+		"hero_damage_taken": {
+			"fantassin": 1.15,
+			"severe": 0.93,
+			"demain_9": 0.87,
+			"breche": 1.43
+		},
+		"item_health_soft_cap_k": 1.5,
+		"armor_k": 150.0,
+		"armor_cap": 0.5,
+		"armor_nonphysical_ratio": 0.5,
+		"salvo_window_s": 1.0,
+		"salvo_window_ult_s": 2.5,
+		"hit_soft_share": 0.2,
+		"hit_excess_ratio": 0.5,
+		"hit_cap_share": 0.3,
+		"ult_cap_share": 0.35,
+		"hero_burst_cap_per_s": 0.4,
+		"hero_burst_window_ticks": 60,
+		"i_frames_per_attacker": 0,
+		"i_frames_global": 0,
+		"monster_iframes_separate": true,
+		"tenacity_window_s": 3.0,
+		"tenacity_factor": 0.5,
+		"tenacity_immune_from": 2,
+		"interrupt_min_share": 0.04,
+		"knockback_mult": 0.6,
+		"knockback_max": 17.0,
+		"dash_invuln_ticks": 6,
+		"dash_cooldown_floor_mult": 0.6,
+		"dash_cooldown_floor_after_dash_s": 0.25,
+		"dash_cooldown_floor_min_s": 0.35,
+		"dash_strike_invulnerable": false,
+		"read_dodge_refill_respects_floor": true,
+		"ult_invuln_windup_max_s": 0.3,
+		"ult_invuln_total_max_s": 0.4,
+		"ult_telegraph_min_s": 0.4,
+		"ult_gain_per_hp_share_dealt": 0.04,
+		"ult_gain_per_hp_share_taken": 0.04,
+		"ult_monster_gain_mult": 0.35,
+		"ult_keep_on_death": 0.75,
+		"heal_wound_mult": 0.5,
+		"heal_wound_time_s": 4.0,
+		"last_breath_per_life": 1,
+		"last_breath_recharge_s": 120.0,
+		"last_breath_invuln_s": 0.75,
+		"spawn_invuln_s": 2.0,
+		"spawn_invuln_breaks_on_attack": true,
+		"guard_damage_mult": 0.4,
+		"guard_stock_uses_unscaled": true,
+		"rust_mark_duration_on_hero_s": 3.0,
+		"fractional_health": true
+	},
+	"modes": {
+		"debordement": {
+			"_doc": "Mode Débordement : économie de la Rancune et des envois (audit d'équilibrage du 2026-12-13, calculé à la main, à valider au premier essai). Les prix sont des bases multipliées par s(w) = budget(w) / budget(1).",
+			"duration_s": 1200,
+			"rancune_fresh_bonus": 0.6,
+			"rancune_fresh_s": 6.0,
+			"rancune_fresh_elite_s": 12.0,
+			"rancune_elite_mult": 8.0,
+			"rancune_clean_bonus": 0.3,
+			"rancune_clean_s": 25.0,
+			"troll_costs": {
+				"gift": 5,
+				"pack": 7,
+				"barrage": 8,
+				"petards": 8,
+				"wall": 9,
+				"curse_fog": 15,
+				"curse_heavy": 15,
+				"champion": 20,
+				"miniboss": 40
+			},
+			"send_units": {
+				"pack": 4,
+				"barrage": 3,
+				"petards": 4,
+				"wall": 2
+			},
+			"send_unlock_s": {
+				"small": 90,
+				"champion": 180,
+				"miniboss": 360
+			},
+			"troll_max_per_60s": 5,
+			"max_sent_alive": 12,
+			"troll_cooldown_s": 10.0,
+			"miniboss_cooldown_s": 120.0,
+			"overflow_weight": {
+				"elite": 2,
+				"miniboss": 4
+			},
+			"lead_entry": [
+				10.0,
+				25.0
+			],
+			"lead_exit": [
+				6.0,
+				20.0
+			],
+			"lead_level_weight": 4.0,
+			"catchup_hp_mult": [
+				1.0,
+				1.25,
+				1.5
+			],
+			"catchup_dmg_mult": [
+				1.0,
+				1.1,
+				1.2
+			],
+			"catchup_bounty": [
+				0.0,
+				0.5,
+				0.9
+			],
+			"catchup_bounty_cap": 0.3,
+			"catchup_total_cap": 0.4,
+			"opening_drill_floor": 0.5,
+			"opening_drill_until_s": 360,
+			"boss_hp_per_h": 1750.0,
+			"boss_breaches_s": [
+				690,
+				1050
+			],
+			"boss_window_s": 45.0,
+			"boss_rancune": 35.0,
+			"boss_repair": 0.06,
+			"gift_gold_per_level": 4,
+			"gift_gold_chance": 0.5,
+			"gift_refund": 3
+		}
+	}
+}

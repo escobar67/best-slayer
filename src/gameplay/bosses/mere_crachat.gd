@@ -190,6 +190,10 @@ func _boss_tick(delta: float) -> void:
 		global_position = _hop_from.lerp(_hop_to, k) + Vector3(0.0, sin(k * PI) * float(boss.get("hop_height", 2.5)), 0.0)
 		if _hop_left <= 0.0:
 			anim_clip = ""
+			# Atterrissage d'un crapaud géant (audit des ondes 2026-12-13 P1-16) : bile, poussière humide, son de chair
+			# lourde ; aucun dégât (la zone ne change pas)
+			BossImpactFx.disc(get_parent(), global_position, float((BossImpactFx.attack_cfg(boss_id, "hop")).get("dust_m",
+					3.0)), boss_id, "hop")
 	elif phase >= 2 and state == State.RECOVER and _hop_ready and has_target():
 		_hop_ready = false
 		_hop_from = global_position

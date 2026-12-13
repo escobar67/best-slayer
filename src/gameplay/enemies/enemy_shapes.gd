@@ -8,7 +8,7 @@ extends RefCounted
 ##   Pétard (kamikaze) : petit, rond, cerclé, pattes courtes.
 ##   Fissureur (zone, feu) : bête de roche à quatre pattes, basse et large, veines de lave (modèle Tripo seulement).
 
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 const GameData := preload("res://src/core/game_data.gd")
 
 
@@ -92,11 +92,11 @@ static func decorate(enemy: Node3D, body_mat: BaseMaterial3D) -> Array:
 	accent.albedo_color = Color(0.13, 0.12, 0.14)
 	accent.metallic = 0.4
 	accent.roughness = 0.6
-	Toon.stylize_material(accent, {"outline": 0.02, "rim": 0.25})
+	PaintedLook.stylize_material(accent, {"outline": 0.02, "rim": 0.25})
 	# Les autres pièces existantes (yeux, bouclier, tube, mèche) passent aussi en rendu peint
 	for c in body.get_children():
 		if c is MeshInstance3D and c.name != "Mesh":
-			Toon.stylize(c, {"outline": 0.015 if not c.name.begins_with("Eye") else 0.0, "rim": 0.3})
+			PaintedLook.stylize(c, {"outline": 0.015 if not c.name.begins_with("Eye") else 0.0, "rim": 0.3})
 	match str(enemy.get("enemy_id")):
 		"faucheur":
 			_faucheur(body, body_mat, accent)
@@ -129,10 +129,10 @@ static func _use_model(enemy: Node3D, body: Node3D, id: String) -> Array:
 	# Pas de contour : sur un maillage généré et allégé, la coque inversée crée des points noirs
 	# Métal, rugosité, usure et détails chauds par type (enemies.json > materials, audit 2026-12-04 point 44)
 	var block: Dictionary = (GameData.get_domain("enemies").get("materials", {}) as Dictionary).get(id, {})
-	var mats: Array = Toon.stylize(model, {"outline": 0.0, "brightness": 1.0, "rim": 0.3, "rim_tint": 0.2,
+	var mats: Array = PaintedLook.stylize(model, {"outline": 0.0, "brightness": 1.0, "rim": 0.3, "rim_tint": 0.2,
 			"materials": block})
 	for m: BaseMaterial3D in mats:
-		if Toon.is_pbr(m) or m.has_meta(Toon.PBR_META):
+		if PaintedLook.is_pbr(m) or m.has_meta(PaintedLook.PBR_META):
 			continue                            # cartes cuites ou réglé par les données
 		m.metallic *= 0.5                       # moins de reflets parasites sur la texture générée
 		m.roughness = maxf(m.roughness, 0.7)

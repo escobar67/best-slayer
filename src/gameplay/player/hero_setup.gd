@@ -26,7 +26,7 @@ const RosterAnimator := preload("res://src/gameplay/player/roster_animator.gd")
 const RosterKit := preload("res://src/gameplay/player/roster_kit.gd")
 const SequenceCamera := preload("res://src/gameplay/camera/sequence_camera.gd")
 const SevereFx := preload("res://src/vfx/severe_fx.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 const TripoSwap := preload("res://src/gameplay/player/tripo_swap.gd")
 
 ## Le héros (`player.gd`) : son état est lu et écrit ici.
@@ -70,7 +70,7 @@ func ready() -> void:
 			model.queue_free()
 		visual.name = "Model"
 		_h.body.add_child(visual)
-		_h._model_mats = Toon.stylize(visual, _h._look({"outline": 0.009, "rim": 0.38}))
+		_h._model_mats = PaintedLook.stylize(visual, _h._look({"outline": 0.009, "rim": 0.38}))
 		_h._hit_fx.attach_weapon_auras(visual)
 		if _h.hero_id == "severe":
 			_h._roster_kit.setup_crescents(visual)
@@ -84,7 +84,7 @@ func ready() -> void:
 		_h.add_child(roster_animator)
 		roster_animator.setup(_h, visual, _h._roster_kit)
 	elif model != null:
-		_h._model_mats = Toon.stylize(model, _h._look({"outline": 0.012, "rim": 0.6, "rim_tint": 0.25}))
+		_h._model_mats = PaintedLook.stylize(model, _h._look({"outline": 0.012, "rim": 0.6, "rim_tint": 0.25}))
 		_h._hit_fx.fit_sword(model)
 		var animator := preload("res://src/gameplay/player/hero_animator.gd").new()
 		animator.name = "HeroAnimator"

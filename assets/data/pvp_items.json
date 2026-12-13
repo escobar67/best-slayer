@@ -1,0 +1,271 @@
+{
+	"_doc": "Catalogue spécial PvP (Débordement), 19 objets chiffrés par l'audit du 2026-12-13 (liste exclusive au PvP). Données seules : les effets ne sont pas encore codés. points = coût d'effet ; copies = exemplaires max par partie.",
+	"schema_version": 1,
+	"rules": {
+		"p_ralenti": {
+			"cap": 0.25,
+			"exit_s": 1.2,
+			"immune_s": 2.0
+		},
+		"p_soins_objets": {
+			"cap_share_per_s": 0.05
+		},
+		"p_bouclier": {
+			"counts_in_cap": true
+		}
+	},
+	"items": {
+		"bouclier_rancune": {
+			"name": "Bouclier de Rancune",
+			"rarity": "rare",
+			"points": 2.0,
+			"copies": 1,
+			"status": "gardé",
+			"params": {
+				"trigger_min_hit_share": 0.03,
+				"shield_share": 0.1,
+				"duration_s": 4.0,
+				"cooldown_s": 10.0
+			}
+		},
+		"pas_fossoyeur": {
+			"name": "Pas du fossoyeur",
+			"rarity": "rare",
+			"points": 2.0,
+			"copies": 1,
+			"status": "gardé",
+			"params": {
+				"trail_width_m": 1.2,
+				"trail_s": 2.0,
+				"slow_monster": 0.35,
+				"slow_hero": 0.2,
+				"max_trails": 2
+			}
+		},
+		"armure_colere": {
+			"name": "Armure en colère",
+			"rarity": "rare",
+			"points": 2.03,
+			"copies": 1,
+			"status": "gardé",
+			"params": {
+				"armor": 8.0,
+				"knockback_scale_max": 1.0,
+				"hero_knockback_cap_mult": 1.5
+			}
+		},
+		"cape_fumee": {
+			"name": "Cape de fumée",
+			"rarity": "rare",
+			"points": 2.0,
+			"copies": 1,
+			"status": "gardé, remplaçant prêt : Cape de cendre",
+			"params": {
+				"stealth_s": 1.0,
+				"cooldown_s": 8.0,
+				"stealth_visible_alpha": 0.15,
+				"reveal_radius_m": 4.0
+			}
+		},
+		"relais_foule": {
+			"name": "Relais de la foule",
+			"rarity": "rare",
+			"points": 2.0,
+			"copies": 2,
+			"status": "gardé, soin d'équipe",
+			"params": {
+				"heal_share_kill": 0.01,
+				"heal_share_elite": 0.04,
+				"radius_m": 3.0,
+				"ally_share": 0.5,
+				"ally_radius_m": 8.0,
+				"hero_kill_share": 0.06
+			}
+		},
+		"sabots_foudre": {
+			"name": "Sabots de foudre",
+			"rarity": "rare",
+			"points": 2.0,
+			"copies": 1,
+			"status": "gardé",
+			"params": {
+				"charge_after_s": 3.0,
+				"min_speed_share": 0.5,
+				"dash_distance_mult": 2.0
+			}
+		},
+		"dernier_elan": {
+			"name": "Dernier élan",
+			"rarity": "commun",
+			"points": 1.0,
+			"copies": 1,
+			"status": "gardé",
+			"params": {
+				"hp_below": 0.25,
+				"speed_bonus": 0.25,
+				"speed_bonus_after_hero_hit": 0.15,
+				"hero_hit_window_s": 4.0,
+				"linger_s": 2.0
+			}
+		},
+		"coup_de_grace": {
+			"name": "Coup de grâce",
+			"rarity": "commun",
+			"points": 1.0,
+			"copies": 1,
+			"status": "gardé",
+			"params": {
+				"execute_below": 0.1,
+				"elite_below": 0.05,
+				"hero_below": 0.08,
+				"boss_damage_bonus_below_10": 0.2
+			}
+		},
+		"competence_voisine": {
+			"name": "Compétence voisine",
+			"rarity": "commun",
+			"points": 1.0,
+			"copies": 2,
+			"status": "gardé",
+			"params": {
+				"range_m": 4.0,
+				"share": 0.2,
+				"max_bounces": 4
+			}
+		},
+		"sceau_ultime": {
+			"name": "Sceau d'ultime",
+			"rarity": "commun",
+			"points": 1.0,
+			"copies": 1,
+			"status": "gardé",
+			"params": {
+				"heal_share": 0.1,
+				"per_extra_target": 0.02,
+				"cap": 0.2,
+				"hero_target_share": 0.05
+			}
+		},
+		"garde_brisee": {
+			"name": "Garde brisée",
+			"rarity": "super_rare",
+			"points": 3.0,
+			"copies": 1,
+			"status": "gardé, anti-garde",
+			"params": {
+				"hits": 3,
+				"window_s": 3.0,
+				"radius_m": 3.5,
+				"knockback": 14.0,
+				"armor_reduction": 0.3,
+				"armor_reduction_s": 3.0,
+				"cooldown_s": 6.0
+			}
+		},
+		"bouclier_dernier_coup": {
+			"name": "Bouclier du dernier coup",
+			"rarity": "rare",
+			"points": 2.0,
+			"copies": 1,
+			"status": "gardé, équipe ≥ 2",
+			"params": {
+				"ally_radius_m": 12.0,
+				"shield_share": 0.25,
+				"duration_s": 5.0,
+				"cooldown_s": 20.0,
+				"fallback_max_hp": 20.0
+			}
+		},
+		"ecorce_vive": {
+			"name": "Écorce vive",
+			"rarity": "commun",
+			"points": 1.0,
+			"copies": 2,
+			"status": "gardé",
+			"params": {
+				"still_s": 2.0,
+				"speed_below": 0.5,
+				"armor": 25.0,
+				"lose_after_move_s": 0.5
+			}
+		},
+		"pacte_sang": {
+			"name": "Pacte de sang",
+			"rarity": "rare",
+			"points": 2.5,
+			"copies": 1,
+			"status": "gardé",
+			"params": {
+				"lifesteal": 0.04,
+				"damage_taken_mult_add": 0.1
+			}
+		},
+		"chaine_poids": {
+			"name": "Chaîne de poids",
+			"rarity": "rare",
+			"points": 2.0,
+			"copies": 1,
+			"status": "gardé",
+			"params": {
+				"targets": 3,
+				"window_s": 2.0,
+				"slow": 0.3,
+				"slow_s": 2.0,
+				"slow_hero": 0.2,
+				"slow_hero_s": 1.2,
+				"cooldown_s": 4.0
+			}
+		},
+		"poche_profonde": {
+			"name": "Poche profonde",
+			"rarity": "commun",
+			"points": 1.0,
+			"copies": 2,
+			"status": "en sursis (remplaçant : Bourse de Rancune)",
+			"params": {
+				"drop_chance": 0.12,
+				"gold_base": 2.0,
+				"gold_per_wave": 0.04,
+				"elite_chance": 1.0,
+				"elite_mult": 6.0
+			}
+		},
+		"marchand_breche": {
+			"name": "Marchand de la Brèche",
+			"rarity": "rare",
+			"points": 2.0,
+			"copies": 1,
+			"status": "réinterprété",
+			"params": {
+				"rerolls_per_breach": 1,
+				"max_stored": 2
+			}
+		},
+		"pari_combat": {
+			"name": "Pari du combat",
+			"rarity": "commun",
+			"points": 1.0,
+			"copies": 1,
+			"status": "gardé",
+			"params": {
+				"per_hit": 0.02,
+				"cap": 0.2,
+				"hero_cap": 0.1,
+				"reset_idle_s": 3.0
+			}
+		},
+		"sablier_fele": {
+			"name": "Sablier fêlé",
+			"rarity": "commun",
+			"points": 1.0,
+			"copies": 1,
+			"status": "réinterprété, effet par équipe",
+			"params": {
+				"first_seconds": 10.0,
+				"speed_bonus": 0.15,
+				"monster_speed_bonus": 0.15,
+				"per_team": 1
+			}
+		}
+	}
+}

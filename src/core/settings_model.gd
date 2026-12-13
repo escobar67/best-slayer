@@ -84,6 +84,10 @@ const GAMEPLAY_DEFAULTS := {"mouse_sensitivity": 0.0025, "gamepad_sensitivity": 
 	"aim_cursor": true,
 	# Aide à la visée à la manette (2026-12-03, viseur fixe morceau 2 ; hero_controller.json > aim > assist)
 	"aim_assist": true,
+	# Solo : les niveaux gagnés restent en réserve (touche « open_offer ») au lieu de couper la partie (2026-12-13)
+	"offer_reserve": true,
+	# Plafond de dégâts par seconde à la place de la longue invulnérabilité après coup (essai comparatif, 2026-12-13)
+	"damage_cap": false,
 	# HUD de combat (story hud-007) : bornes 0,75 – 1,25 et 0,5 – 1,0 dans assets/data/hud.json
 	"hud_scale": 1.0, "hud_opacity": 1.0,
 	# Échelle de toute l'interface (ADR-0014) sur la base 1920×1080 : bornes ui_scale_min / ui_scale_max de hud.json

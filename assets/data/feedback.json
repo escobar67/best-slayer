@@ -508,6 +508,197 @@
 		"range_m": 45.0,
 		"k": 1.2
 	},
+	"boss_impacts": {
+		"flash_share": 0.35,
+		"light_range_share": 1.2,
+		"light_s": 0.25,
+		"min_share": 0.15,
+		"holder_life_s": 2.0,
+		"sector_step_m": 2.2,
+		"rect_step_m": 1.5,
+		"crush_s": 0.2,
+		"wall_height_m": 2.5,
+		"wave": {
+			"fade_out_s": 0.15,
+			"debris_amount": 56,
+			"dust_amount": 28
+		},
+		"signatures": {
+			"forge": {
+				"stone": "#2B2622",
+				"rim": "#A39A90",
+				"ember": "#FF7A1A",
+				"ember_energy": 3.5,
+				"crack_scale": 1.0,
+				"debris": "debris",
+				"debris_color": "#5E564F",
+				"dust": "#6E655C",
+				"flash": "#FFD9A8",
+				"light": "#FF8A3D",
+				"light_energy": 3.0,
+				"sound": "boss_impact_contremaitre"
+			},
+			"ferraille": {
+				"stone": "#2A2622",
+				"rim": "#9C948A",
+				"ember": "#FF8A2A",
+				"ember_energy": 2.6,
+				"metal": 0.55,
+				"crack_scale": 1.4,
+				"sparks": 0.8,
+				"debris": "scrap",
+				"debris_color": "#8A5A3A",
+				"dust": "#5E5850",
+				"flash": "#FFE2B8",
+				"light": "#FFA060",
+				"light_energy": 3.0,
+				"sound": "boss_impact_grand_recycleur"
+			},
+			"fonte": {
+				"stone": "#21140E",
+				"rim": "#C98A55",
+				"ember": "#FF6A10",
+				"ember_energy": 6.0,
+				"molten": 1.0,
+				"crack_scale": 0.8,
+				"sparks": 0.6,
+				"debris": "embers",
+				"debris_color": "#FF7A20",
+				"dust": "#4A3A30",
+				"flash": "#FFD39A",
+				"light": "#FF7A20",
+				"light_energy": 4.0,
+				"sound": "boss_fonte_vague"
+			},
+			"astral": {
+				"stone": "#1C1626",
+				"rim": "#B9A6D6",
+				"ember": "#B266FF",
+				"ember_energy": 5.0,
+				"crack_scale": 1.2,
+				"debris": "embers",
+				"debris_color": "#C59BFF",
+				"dust": "#5A4E70",
+				"flash": "#EBDCFF",
+				"light": "#B57CFF",
+				"light_energy": 3.2,
+				"sound": "boss_impact_astrarique"
+			},
+			"bile": {
+				"stone": "#2C281D",
+				"rim": "#8F8A6E",
+				"ember": "#7FA82E",
+				"ember_energy": 1.0,
+				"crack_scale": 0.9,
+				"debris": "debris",
+				"debris_color": "#4E5A2A",
+				"dust": "#5A503A",
+				"flash": "#D8E8B0",
+				"light": "#8DB23A",
+				"light_energy": 1.2,
+				"sound": "boss_impact_mere_crachat"
+			},
+			"poussiere": {
+				"stone": "#3A3530",
+				"rim": "#8E867D",
+				"ember": "#6E655C",
+				"ember_energy": 0.6,
+				"crack_scale": 1.0,
+				"height_mult": 0.4,
+				"debris": "smoke",
+				"debris_color": "#6E655C",
+				"dust": "#6E655C",
+				"flash": "#D9D0C4",
+				"light": "#C9B79F",
+				"light_energy": 1.0,
+				"sound": ""
+			}
+		},
+		"bosses": {
+			"contremaitre": "forge",
+			"grand_recycleur": "ferraille",
+			"astrarique": "astral",
+			"mere_crachat": "bile"
+		},
+		"attacks": {
+			"contremaitre.pilon": {
+				"trauma": 0.35,
+				"radius_m": 28.0,
+				"kick_m": 0.12
+			},
+			"contremaitre.pilon_final": {
+				"trauma": 0.55,
+				"radius_m": 32.0,
+				"kick_m": 0.22
+			},
+			"contremaitre.leap": {
+				"trauma": 0.8,
+				"radius_m": 36.0,
+				"kick_m": 0.35
+			},
+			"contremaitre.ram_crash": {
+				"trauma": 0.6,
+				"radius_m": 32.0,
+				"kick_m": 0.25
+			},
+			"contremaitre.furnace": {
+				"trauma": 0.5,
+				"radius_m": 28.0,
+				"kick_m": 0.18
+			},
+			"grand_recycleur.claws": {
+				"trauma": 0.35,
+				"radius_m": 26.0,
+				"kick_m": 0.12
+			},
+			"grand_recycleur.claws_final": {
+				"trauma": 0.55,
+				"radius_m": 30.0,
+				"kick_m": 0.22
+			},
+			"grand_recycleur.press": {
+				"trauma": 0.65,
+				"radius_m": 30.0,
+				"kick_m": 0.3
+			},
+			"grand_recycleur.cubes": {
+				"trauma": 0.3,
+				"radius_m": 24.0,
+				"kick_m": 0.1
+			},
+			"grand_recycleur.magnet": {
+				"trauma": 0.2,
+				"radius_m": 18.0,
+				"kick_m": 0.06
+			},
+			"grand_recycleur.meltdown_wave": {
+				"trauma": 0.4,
+				"radius_m": 30.0,
+				"kick_m": 0.15
+			},
+			"astrarique.dial": {
+				"trauma": 0.3,
+				"radius_m": 30.0,
+				"kick_m": 0.1
+			},
+			"astrarique.alignment": {
+				"trauma": 0.35,
+				"radius_m": 30.0,
+				"kick_m": 0.12
+			},
+			"astrarique.pendulum": {
+				"trauma": 0.2,
+				"radius_m": 20.0,
+				"kick_m": 0.0
+			},
+			"mere_crachat.hop": {
+				"trauma": 0.35,
+				"radius_m": 24.0,
+				"kick_m": 0.12,
+				"dust_m": 3.0
+			}
+		}
+	},
 	"boss_arrival": {
 		"_doc": "Arrivée des boss : temps en part de intro_time (rise_start, reveal_share), enfouissement (m), grondement, onde et éclair d'impact ; enabled false = boss posé.",
 		"enabled": true,

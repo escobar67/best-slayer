@@ -1,15 +1,15 @@
 extends RefCounted
 ## Rendu « peint » façon League of Legends (décision de Juan David, 2026-11-13) : le détail vient des textures
 ## peintes ; diffusion physique (Burley, depuis le 2026-12-12), reflets discrets, léger liseré de lumière
-## pour détacher la silhouette du décor. Ni aplats toon, ni contour noir : la coque de contour traversait les
+## pour détacher la silhouette du décor. Ni aplats, ni contour noir : la coque de contour traversait les
 ## maillages générés et dessinait de grosses zones noires sur les héros. L'option `outline` est ignorée.
 ## Travaille sur les StandardMaterial3D existants : le code de jeu (flash, télégraphes) continue de fonctionner.
 
 ## Métadonnée d'un matériau : énergie d'émission au repos de sa texture de détails lumineux.
-const GLOW_META := &"toon_glow"
+const GLOW_META := &"painted_glow"
 ## Métadonnée d'un matériau : vrai si son métal et sa rugosité viennent des données (bloc `materials`), que
 ## l'appelant ne doit plus brider.
-const PBR_META := &"toon_pbr"
+const PBR_META := &"painted_pbr"
 ## Réglages du rendu peint (peu de reflets : la lumière est déjà peinte dans les textures). Bridage par défaut,
 ## appliqué à toute matière qui n'a pas de valeur dans les données.
 const ROUGHNESS_MIN := 0.75
@@ -97,7 +97,7 @@ static func diffuse_mode(opts: Dictionary) -> BaseMaterial3D.DiffuseMode:
 ## des héros, générées à part, ramenées dans la même saturation que le monde ; 1 = texture telle quelle). La texture
 ## (même compressée) est relue, resaturée (`Image.adjust_bcs`) et remplacée par une ImageTexture partagée, faite une
 ## seule fois par texture source et par réglage. Sans image lisible (rendu factice), la texture reste telle quelle.
-## Exemple : `Toon.adjust_albedo(mat, 0.75)`.
+## Exemple : `PaintedLook.adjust_albedo(mat, 0.75)`.
 static func adjust_albedo(mat: BaseMaterial3D, saturation: float) -> void:
 	var tex := mat.albedo_texture
 	if tex == null or is_equal_approx(saturation, 1.0):
@@ -137,7 +137,7 @@ static func albedo_factor(opts: Dictionary) -> Color:
 ## `stylize_material`, `albedo_factor` et `adjust_albedo`), glow (multiplicateur de l'éclat des textures d'émission), et
 ## materials (bloc de données, voir `material_settings` : métal, rugosité, usure, détails chauds par matériau).
 ## Renvoie les matériaux, pour les effets (flash de dégâts).
-## Exemple : `Toon.stylize(model, {"rim": 0.3, "materials": {"metallic": 0.5, "surfaces": {"tank_peint": {...}}}})`.
+## Exemple : `PaintedLook.stylize(model, {"rim": 0.3, "materials": {"metallic": 0.5, "surfaces": {"tank_peint": {...}}}})`.
 static func stylize(root: Node, opts: Dictionary = {}) -> Array[BaseMaterial3D]:
 	var out: Array[BaseMaterial3D] = []
 	var block: Dictionary = opts.get("materials", {})

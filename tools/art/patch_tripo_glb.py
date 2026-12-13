@@ -6,7 +6,7 @@ Généralise `patch_fantassin_tripo_glb.py` (Fantassin, réglages figés) : un b
      l'écran), en JPEG (la carte rugosité/métal Tripo est un PNG 4K de 16 à 27 Mo).
   2. Double face : tissus d'une seule épaisseur (robe, manches, écharpe), sinon des trous selon l'angle de vue.
   3. Lueur (facultative, par héros) : carte d'émission tirée des texels de la couleur choisie (`glow`), traits fins à
-     100 %, grandes plages à `plage` ; `Toon.stylize` la traite comme « détail lumineux peint ».
+     100 %, grandes plages à `plage` ; `PaintedLook.stylize` la traite comme « détail lumineux peint ».
 
   4. Tissus (facultatif, par héros, `cloth`) : les pans peints par l'auto-rig sur les bras et les jambes, loin de l'os,
      passent au tronc (`fix_cape_weights` du Fantassin) : sinon la robe s'ouvre sur les jambes et les manches font voile.

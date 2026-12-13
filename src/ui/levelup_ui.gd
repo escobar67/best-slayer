@@ -737,6 +737,15 @@ func is_offer_open() -> bool:
 	return model.is_open()
 
 
+## Solo avec réserve (option « Niveaux en réserve », questionnaire 2026-12-13) : les offres attendent la touche `open_offer`
+## (le HUD affiche « ◆ OFFRE ×N ») ; la partie ne se fige plus à chaque niveau.
+func _reserve_mode() -> bool:
+	var settings := get_node_or_null(^"/root/Settings")
+	if settings == null or not _solo():
+		return false
+	return bool((settings.get("gameplay") as Dictionary).get("offer_reserve", true))
+
+
 func _solo() -> bool:
 	var srv := _server()
 	return srv == null or bool(srv.call("is_solo"))
@@ -752,7 +761,7 @@ func _open_if_allowed() -> void:
 		return
 	if model.pending_count() <= 0:
 		return
-	if LevelupModel.should_auto_open(_solo(), _hero_dead()):
+	if LevelupModel.should_auto_open(_solo(), _hero_dead(), _reserve_mode()):
 		_open_next()
 
 
