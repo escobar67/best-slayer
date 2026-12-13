@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-13 (Claude, fil « Refaire la mort des boss avec une vraie physique », Juan David : « toujours buggé, les
+  doigts du crapaud buggent, la mort n'est toujours pas naturelle ») : **pantin physique en jeu pour le Crapaud et le
+  Grand Recycleur** (même système que le Contremaître, `boss_ragdoll.gd`) : `bosses.json > mere_crachat|grand_recycleur
+  > model > ragdoll` (corps, tête, pattes et pieds en capsules articulées). Le corps s'affaisse sur le vrai sol de
+  l'arène, pieds (doigts) couchés. Test `tests/integration/bosses/boss_pantin_mort_test.gd` (bassin du Crapaud à
+  0,90 m, Recycleur 1,18 m, pieds à moins de 5 cm du sol, immobiles). Preuves `production/qa/evidence/mort-pantin-2026-12-13/`.
 - 2026-12-13 nuit (Claude, suite du fil « ondes de choc des boss », Juan David : « continue ») : décisions de nuit P1-20
   (zone du Pilon inchangée, coup de talon visible au pied du boss qui lance l'onde) et P2-24 (disques d'alerte gardés),
   notées dans `production/audits/2026-12-13-ondes-boss.md`. Fait aussi : fin des zones d'alerte en grain fin (plus de
