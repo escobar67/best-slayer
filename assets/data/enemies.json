@@ -104,6 +104,9 @@
 			"zone_count": 3, "zone_interval": 0.85, "zone_lead": 1.2, "zone_telegraph": 0.75,
 			"zone_length": 4.0, "zone_width": 1.6, "fissure_rush": 0.2, "knockback": 6.0,
 			"burn_time": 1.4, "burn_dps": 6.0, "burn_tick": 0.5, "molten_color": "#D8400A", "lava_hot_color": "#FF8A2A", "lava_energy": 0.7,
+			"_doc_fissure_look": "Crevasse en volume (FissureFx, 2026-12-13) : axe, plaques du sol soulevées (pas, taille [long, large, épaisse] m, inclinaison °, sortie m/s), cicatrice, lueurs, éclats, braises ; détail dans src/vfx/fissure_fx.gd. mark_alpha : opacité du couloir annoncé (référence 0,3).",
+			"mark_alpha": 0.08,
+			"fissure_look": { "axis_amp": 0.12, "slab_step": 0.42, "slab_size": [0.55, 0.42, 0.18], "slab_tilt_deg": [22.0, 42.0], "slab_rise": 0.16, "slab_rise_time": 0.14, "sink_from_heat": 0.3, "scar_width_mult": 2.6, "light_energy": 1.1, "light_range_mult": 2.2, "rock_tint": "#B0A9A2", "chunk_count": 2, "ember_every": 0.07 },
 			"damage_type": "feu", "resist": { "feu": 0.5, "givre": -0.25 },
 			"elite_mods": { "length_mult": 1.3, "width_mult": 1.3, "zones_bonus": 1 }
 		}

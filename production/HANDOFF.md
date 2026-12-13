@@ -16,7 +16,7 @@
   notées dans `production/audits/2026-12-13-ondes-boss.md`. Fait aussi : fin des zones d'alerte en grain fin (plus de
   « taches de léopard »), chute du Contremaître (sommet tenu, chute qui accélère, sifflement ; même instant d'impact),
   boss translucide quand la caméra entre dans son volume (`hero_occlusion.gd`), Mortier (éclaboussure au rayon exact,
-  sons égrenés, bulles en relief sans contour), cratères sombres 8 s après les gros impacts. data_version 230.
+  sons égrenés, bulles en relief sans contour), cratères sombres 8 s après les gros impacts. data_version 231.
 - 2026-12-13 (Claude, fil « Revoir les ondes de choc des boss, niveau AAA », Juan David : agent extérieur expert en
   boss AAA, « trouver les failles, les corriger ») : audit extérieur `production/audits/2026-12-13-ondes-boss.md`
   (4/10, 28 constats). Corrigé : **impacts à la taille exacte de leur zone** (`src/vfx/boss_impact_fx.gd` : disque,
@@ -3696,6 +3696,15 @@
 
 ## En cours
 - 2026-12-13 (Claude, nuit PvP/questionnaire, branche `claude/project-thread-0857yq`) : **toutes les réponses du questionnaire du 13**, une PR par lot. Fusionné (PR 381) : super-armure du combo, dégâts ennemis +9 %/vague, aimantation de mêlée 10°, niveaux en réserve en solo, rendements décroissants des multiplicateurs de dégâts, notion toon retirée, shader baker à l'export, socle PvP (`pvp.json`, règles de combat, économie Rancune/envois, duel branché sur `Combat.apply`). En cours : option de plafond de dégâts, historique de positions (latence), puis Débordement jouable, contenu. Journal des choix à relire : `production/audits/2026-12-13-nuit.md`.
+- 2026-12-13 (Claude, tâche planifiée de nuit, branche `claude/nuit-1213-fissures`, PR 380) : **fissures du
+  Fissureur en volume** (chantier 5 de l'audit du 12, partie ennemis ; les boss sont dans la PR 379). Fait :
+  `src/vfx/fissure_fx.gd` (cicatrice `fx_fissure_scar.gdshader` : bande annoncée qui s'assombrit et se fêle avec un bord
+  net, puis crevasse brisée, lave en dégradé avec croûte ; plaques du sol soulevées par leur bord intérieur, MultiMesh ;
+  lueurs ; éclats chauds), `src/vfx/rock_mesh.gd`, `FxBursts.ROCK`, et les débris `DEBRIS` de tout le jeu deviennent des
+  blocs de pierre texturés au lieu de cubes gris. Couloir de télégraphe du Fissureur à 0,08 d'opacité (`mark_alpha`).
+  Réglages `enemies.json > fissureur > fissure_look`, data_version 229. Relecture DA indépendante : 5/10 → 6,5/10 (OUI)
+  puis 3e passe. Reste : voir la fissure en vraie partie sur le PC (IA qui bouge) ; les autres débris (héros, boss)
+  sont à revoir à l'œil avec les nouveaux blocs.
 - 2026-12-12 (Claude, tâche planifiée de nuit, branche `claude/nuit-1212-outils`) : **outils de preuve réparés**
   (chantier 3 de l'audit du 12). `capture_boss_epique.gd` referme toutes les offres de récompense, y compris celle qui
   s'ouvre après la séquence de mort, et ne dit « BOSS OK » que si aucun écran ne recouvre le boss (vérifié : image 6 =
