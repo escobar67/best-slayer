@@ -35,7 +35,15 @@ var spin := 0.25
 var _limiter := Rules.HitLimiter.new()
 var _bit: Node3D
 var _ring_mat: StandardMaterial3D
+var _core_mat: StandardMaterial3D
+var _led_on: Material
+var _led_off: Material
+var _leds: Array[MeshInstance3D] = []
+var _pistons: Array[MeshInstance3D] = []
+var _light: OmniLight3D
+var _dust: CPUParticles3D
 var _flash := 0.0
+var _time := 0.0
 
 
 ## Prépare la Foreuse de `team` : rayon et hauteur de `layout`, PV de `deb.foreuse.health`.
@@ -66,6 +74,14 @@ func set_ring_color(c: Color) -> void:
 	if _ring_mat != null:
 		_ring_mat.albedo_color = c
 		_ring_mat.emission = c
+	if _core_mat != null:
+		_core_mat.albedo_color = c.darkened(0.6)
+		_core_mat.emission = c
+	if _led_on is StandardMaterial3D:
+		(_led_on as StandardMaterial3D).albedo_color = c
+		(_led_on as StandardMaterial3D).emission = c
+	if _light != null:
+		_light.light_color = c
 
 
 ## Interface de combat (`Combat.apply`) : jamais invulnérable tant qu'elle tient ; équipe à part (« structure »).
@@ -122,13 +138,35 @@ func ratio() -> float:
 
 
 func _process(delta: float) -> void:
+	_time += delta
 	if _bit != null:
 		_bit.rotate_y(TAU * spin * delta)
+	_flash = maxf(0.0, _flash - delta * 4.0)
+	var r := ratio()
+	# Cœur : il faiblit avec les PV et vacille sous 30 % ; éclat blanc à chaque coup de héros
+	var flicker := 1.0 if r > 0.3 else 0.55 + 0.45 * absf(sin(_time * 13.0) * sin(_time * 5.3))
+	var core_e := (0.6 + 2.4 * r) * flicker + 5.0 * _flash
+	if _core_mat != null:
+		_core_mat.emission_energy_multiplier = core_e
 	if _ring_mat != null:
-		_flash = maxf(0.0, _flash - delta * 4.0)
-		_ring_mat.emission_energy_multiplier = 2.0 + 4.0 * _flash + 1.5 * (1.0 - ratio())
+		_ring_mat.emission_energy_multiplier = 2.0 + 4.0 * _flash
+	if _light != null:
+		_light.light_energy = (0.4 + 1.4 * r) * flicker + 2.5 * _flash
+	# Jauge : un voyant par dixième de PV
+	var lit := ceili(r * float(_leds.size()) - 0.001)
+	for i in _leds.size():
+		_leds[i].material_override = _led_on if i < lit else _led_off
+	if _dust != null:
+		_dust.amount_ratio = clampf((spin - 0.2) / 1.3, 0.15, 1.0)
+	if _pistons.size() > 0:
+		var k := 0.5 + 0.5 * sin(_time * TAU * maxf(spin, 0.2) * 1.5)
+		for i in _pistons.size():
+			_pistons[i].position.y = float(_pistons[i].get_meta(&"y0")) + 0.18 * (k if i % 2 == 0 else 1.0 - k)
 
 
+## Présentation (2026-12-13, rendu AAA) : machine de forage sur quatre jambes, vis sans fin qui s'enfonce dans le sol
+## (poussière quand elle tourne), cœur lumineux à la couleur relative de l'équipe entre des cerclages d'acier, voyants de
+## PV autour du chapeau, pistons qui pompent au rythme de la mèche. Silhouette haute et lisible depuis l'autre moitié.
 func _build_look(radius: float, height: float, steel: Material, rust: Material) -> void:
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color("#2a2e34")
@@ -136,71 +174,172 @@ func _build_look(radius: float, height: float, steel: Material, rust: Material) 
 	dark.metallic = 0.5
 	var steel_m := steel if steel != null else dark
 	var rust_m := rust if rust != null else dark
-	var base := MeshInstance3D.new()
-	var bm := CylinderMesh.new()
-	bm.radial_segments = 8
-	bm.top_radius = radius * 1.05
-	bm.bottom_radius = radius * 1.2
-	bm.height = 0.8
-	base.mesh = bm
-	base.position.y = 0.4
-	base.material_override = steel_m
-	add_child(base)
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color("#0d0f12")
+	black.roughness = 0.9
+	# Semelles : quatre patins boulonnés au sol, reliés par un cadre octogonal bas (la vis reste visible au centre)
 	for i in 4:
-		var leg := MeshInstance3D.new()
-		var lm := BoxMesh.new()
-		lm.size = Vector3(0.35, height - 0.6, 0.35)
-		leg.mesh = lm
 		var a := TAU * (float(i) + 0.5) / 4.0
-		leg.position = Vector3(cos(a) * radius * 0.85, 0.8 + (height - 0.6) * 0.5 - 0.4, sin(a) * radius * 0.85)
-		leg.material_override = rust_m
-		add_child(leg)
-	var cap := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.radial_segments = 8
-	cm.top_radius = radius * 0.7
-	cm.bottom_radius = radius * 0.95
-	cm.height = 0.6
-	cap.mesh = cm
-	cap.position.y = height - 0.3
-	cap.material_override = steel_m
-	add_child(cap)
+		var foot := Vector3(cos(a), 0.0, sin(a)) * radius * 0.92
+		_mesh(_box_m(Vector3(0.9, 0.35, 0.9)), foot + Vector3(0, 0.175, 0), steel_m, Vector3(0, a, 0))
+		for b in 4:
+			var ba := TAU * float(b) / 4.0 + PI / 4.0
+			_mesh(_cyl_m(0.06, 0.06, 0.12, 6), foot + Vector3(cos(ba) * 0.32, 0.41, sin(ba) * 0.32), black)
+		# Jambe inclinée vers le chapeau
+		var top := Vector3(cos(a), 0.0, sin(a)) * radius * 0.62 + Vector3(0, height - 0.9, 0)
+		var bottom := foot + Vector3(0, 0.35, 0)
+		_strut(bottom, top, 0.2, rust_m)
+		# Piston le long de la jambe (pompe au rythme de la mèche)
+		var pmid := bottom.lerp(top, 0.35) - Vector3(cos(a), 0, sin(a)) * 0.28
+		var pist := _strut(pmid, pmid + Vector3(0, 1.1, 0), 0.08, steel_m)
+		pist.set_meta(&"y0", pist.position.y)
+		_pistons.append(pist)
+	for i in 8:
+		var a0 := TAU * float(i) / 8.0
+		var a1 := TAU * float(i + 1) / 8.0
+		_strut(Vector3(cos(a0), 0, sin(a0)) * radius * 0.92 + Vector3(0, 0.55, 0),
+			Vector3(cos(a1), 0, sin(a1)) * radius * 0.92 + Vector3(0, 0.55, 0), 0.09, steel_m)
+	# Vis sans fin : arbre, filets en hélice et pointe qui s'enfonce sous le sol
 	_bit = Node3D.new()
-	_bit.position.y = 0.8
 	add_child(_bit)
-	var cone := MeshInstance3D.new()
-	var co := CylinderMesh.new()
-	co.radial_segments = 6
-	co.top_radius = radius * 0.55
-	co.bottom_radius = 0.05
-	co.height = height - 1.6
-	cone.mesh = co
-	cone.position.y = (height - 1.6) * 0.5
-	cone.material_override = rust_m
-	_bit.add_child(cone)
-	for i in 3:
-		var fin := MeshInstance3D.new()
-		var fm := BoxMesh.new()
-		fm.size = Vector3(0.1, height - 1.8, radius * 0.9)
-		fin.mesh = fm
-		fin.position.y = (height - 1.8) * 0.5 + 0.2
-		fin.rotation.y = TAU * float(i) / 3.0
-		fin.material_override = steel_m
-		_bit.add_child(fin)
+	var shaft_h := 2.3
+	_mesh(_cyl_m(0.16, 0.16, shaft_h + 0.8, 10), Vector3(0, shaft_h * 0.5 - 0.4, 0), steel_m, Vector3.ZERO, _bit)
+	var flights := 22
+	for i in flights:
+		var t := float(i) / float(flights)
+		var y := -0.35 + t * shaft_h
+		var a := t * TAU * 3.0
+		var w := lerpf(0.58, 0.42, t)
+		var fl := _mesh(_box_m(Vector3(w, 0.05, 0.3)), Vector3(cos(a) * w * 0.5, y, sin(a) * w * 0.5), rust_m,
+			Vector3(0.35, -a, 0), _bit)
+		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Cœur : colonne lumineuse entre trois cerclages, à la couleur relative de l'équipe
+	_core_mat = StandardMaterial3D.new()
+	_core_mat.albedo_color = Color(ring_color, 1.0).darkened(0.6)
+	_core_mat.emission_enabled = true
+	_core_mat.emission = ring_color
+	_core_mat.emission_energy_multiplier = 3.0
+	_core_mat.roughness = 0.25
+	var core_y0 := shaft_h + 0.15
+	var core_h := height - 1.15 - core_y0
+	_mesh(_cyl_m(0.42, 0.42, core_h, 16), Vector3(0, core_y0 + core_h * 0.5, 0), _core_mat)
+	for k in 3:
+		var y := core_y0 + core_h * (0.08 + 0.42 * float(k))
+		_mesh(_cyl_m(0.56, 0.56, 0.16, 12), Vector3(0, y, 0), steel_m)
+	# Carter du moteur sous le cœur et chapeau sur le dessus, avec deux cheminées
+	_mesh(_cyl_m(radius * 0.62, radius * 0.7, 0.5, 8), Vector3(0, core_y0 - 0.1, 0), steel_m)
+	_mesh(_cyl_m(radius * 0.55, radius * 0.85, 0.55, 8), Vector3(0, height - 0.85, 0), steel_m)
+	_mesh(_cyl_m(radius * 0.35, radius * 0.55, 0.35, 8), Vector3(0, height - 0.4, 0), rust_m)
+	for s in [-1.0, 1.0]:
+		_mesh(_cyl_m(0.13, 0.15, 1.1, 8), Vector3(s * radius * 0.4, height - 0.05, radius * 0.18), black)
+	# Bandeau à la couleur de l'équipe (anneau d'acier émissif, posé haut : jamais un cercle au sol)
 	_ring_mat = StandardMaterial3D.new()
 	_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ring_mat.emission_enabled = true
 	_ring_mat.albedo_color = ring_color
 	_ring_mat.emission = ring_color
 	_ring_mat.emission_energy_multiplier = 2.0
-	var ring := MeshInstance3D.new()
-	var tm := CylinderMesh.new()
-	tm.top_radius = radius * 1.06
-	tm.bottom_radius = radius * 1.06
-	tm.height = 0.22
-	tm.radial_segments = 16
-	ring.mesh = tm
-	ring.position.y = height - 0.75
-	ring.material_override = _ring_mat
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ring)
+	var band := _mesh(_cyl_m(radius * 0.87, radius * 0.87, 0.12, 16), Vector3(0, height - 0.62, 0), _ring_mat)
+	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Voyants de PV : dix plots autour du chapeau
+	_led_on = StandardMaterial3D.new()
+	_led_on.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_led_on.albedo_color = ring_color
+	_led_on.emission_enabled = true
+	_led_on.emission = ring_color
+	_led_on.emission_energy_multiplier = 4.0
+	_led_off = black
+	for i in 10:
+		var a := TAU * float(i) / 10.0
+		_leds.append(_mesh(_box_m(Vector3(0.22, 0.14, 0.08)),
+			Vector3(cos(a), 0, sin(a)) * radius * 0.9 + Vector3(0, height - 0.95, 0), _led_on, Vector3(0, -a + PI * 0.5, 0)))
+	# Lumière du cœur
+	_light = OmniLight3D.new()
+	_light.light_color = ring_color
+	_light.omni_range = 7.0
+	_light.light_energy = 1.6
+	_light.shadow_enabled = false
+	_light.position.y = core_y0 + core_h * 0.5
+	add_child(_light)
+	# Poussière de forage au pied de la vis
+	_dust = CPUParticles3D.new()
+	_dust.amount = 18
+	_dust.lifetime = 2.2
+	_dust.preprocess = 2.0
+	_dust.direction = Vector3.UP
+	_dust.spread = 70.0
+	_dust.initial_velocity_min = 0.4
+	_dust.initial_velocity_max = 1.0
+	_dust.gravity = Vector3(0, 0.15, 0)
+	_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_dust.emission_sphere_radius = 0.45
+	_dust.scale_amount_min = 0.6
+	_dust.scale_amount_max = 1.4
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.55, 0.52, 0.48, 0.0))
+	grad.add_point(0.2, Color(0.5, 0.48, 0.45, 0.35))
+	grad.set_color(grad.get_point_count() - 1, Color(0.45, 0.44, 0.42, 0.0))
+	_dust.color_ramp = grad
+	var q := QuadMesh.new()
+	q.size = Vector2(0.9, 0.9)
+	var dm := StandardMaterial3D.new()
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.vertex_color_use_as_albedo = true
+	dm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	dm.albedo_texture = _soft_dot()
+	q.material = dm
+	_dust.mesh = q
+	_dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_dust.position.y = 0.15
+	add_child(_dust)
+
+
+func _mesh(m: Mesh, pos: Vector3, mat: Material, rot := Vector3.ZERO, parent: Node3D = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.position = pos
+	mi.rotation = rot
+	mi.material_override = mat
+	(parent if parent != null else self).add_child(mi)
+	return mi
+
+
+static func _box_m(size: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = size
+	return b
+
+
+static func _cyl_m(top: float, bottom: float, h: float, segs: int) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = top
+	c.bottom_radius = bottom
+	c.height = h
+	c.radial_segments = segs
+	c.rings = 1
+	return c
+
+
+## Poutre ronde de `a` à `b` (rayon `r`).
+func _strut(a: Vector3, b: Vector3, r: float, mat: Material) -> MeshInstance3D:
+	var mi := _mesh(_cyl_m(r, r, a.distance_to(b), 8), (a + b) * 0.5, mat)
+	var dir := (b - a).normalized()
+	if absf(dir.dot(Vector3.UP)) < 0.999:
+		mi.basis = Basis(Quaternion(Vector3.UP, dir))
+	return mi
+
+
+static var _dot_tex: ImageTexture
+
+
+static func _soft_dot() -> ImageTexture:
+	if _dot_tex != null:
+		return _dot_tex
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 32:
+			var d := Vector2(x - 15.5, y - 15.5).length() / 15.5
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - d, 0.0, 1.0) ** 2))
+	_dot_tex = ImageTexture.create_from_image(img)
+	return _dot_tex

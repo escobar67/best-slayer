@@ -23,6 +23,7 @@ const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
 const MatchState := preload("res://src/gameplay/pvp/pvp_match_state.gd")
 const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 const PvpEconomy := preload("res://src/gameplay/pvp/pvp_economy.gd")
+const CentreBoss := preload("res://src/gameplay/pvp/centre_boss.gd")
 
 ## Brèches ouvertes, fermées ou annoncées : `warn` vrai pendant l'annonce.
 signal breaches_changed(open: bool, warn: bool)
@@ -67,6 +68,8 @@ var _auto_next := {"rouge": 0.0, "bleu": 0.0}
 var _last_send := {"rouge": -INF, "bleu": -INF}
 var _wave_track := {}
 var _tier_timer := 0.0
+## Boss commun du centre (`centre_boss.gd`).
+var centre_boss: Node
 
 
 ## Branche le directeur sur la partie. Les Foreuses viennent de `p_layout_node.foreuses`.
@@ -91,6 +94,9 @@ func setup(p_wave_manager: Node, p_server: Node, p_layout_node: Node, p_half: fl
 			f.connect("destroyed", _on_foreuse_destroyed)
 	PvpHeroCombat.duels_open = false
 	Combat.events().killed.connect(_on_killed)
+	centre_boss = CentreBoss.new()
+	add_child(centre_boss)
+	centre_boss.call("setup", self)
 
 
 func _exit_tree() -> void:
@@ -121,6 +127,14 @@ func breach_seconds_left() -> float:
 	return maxf(0.0, (float(_breach.get("closes_at", 0.0)) if breach_open() else float(_breach.get("next_open", 0.0))) - t)
 
 
+## Index du boss commun que fera sortir la prochaine ouverture des Brèches (fermées), ou −1.
+func next_breach_has_boss() -> int:
+	if breach_open() or centre_boss == null:
+		return -1
+	var slot := Rules.centre_boss_slot(float(_breach.get("next_open", -100.0)), deb)
+	return -1 if slot < 0 or (centre_boss.get("_spawned_slots") as Array).has(slot) else slot
+
+
 func rancune(team: String) -> float:
 	return float((state.get("rancune") as Dictionary).get(team, 0.0))
 
@@ -129,6 +143,14 @@ func rancune(team: String) -> float:
 func team_color(team: String) -> String:
 	var colors: Dictionary = deb.get("colors", {})
 	return str(colors.get("ally", "#e8f6ff")) if team == local_team else str(colors.get("enemy", "#ff6fd8"))
+
+
+## Couleurs relatives des Foreuses (et de tout ce qui porte la couleur d'une équipe) pour le joueur de ce poste.
+func apply_team_colors() -> void:
+	for team: String in Rules.TEAMS:
+		var f := foreuse(team)
+		if f != null:
+			f.call("set_ring_color", Color(team_color(team)))
 
 
 ## Lueur d'arrivée d'un envoi : couleur relative de l'équipe qui l'envoie.
@@ -227,6 +249,8 @@ func _update_breaches(t: float) -> void:
 		if was_open and not bool(b["open"]):
 			_return_at = t + float((deb.get("breaches", {}) as Dictionary).get("return_grace_s", 3.0))
 		breaches_changed.emit(bool(b["open"]), bool(b["warn"]))
+		if centre_boss != null and bool(b["open"]) != was_open:
+			centre_boss.call("on_breach", bool(b["open"]), float(b.get("opens_at", t)))
 		if bool(b["open"]):
 			Audio.play("gate_open")
 		elif bool(b["warn"]):

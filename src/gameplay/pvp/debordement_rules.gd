@@ -168,6 +168,51 @@ static func send_arrival(target: String, send_index: int, layout: Dictionary, ha
 	return fold(Vector3((half - edge) * side(target), 0.0, clampf(z, -(half - edge), half - edge)), target, layout, half)
 
 
+# --- Boss commun du centre (audit pvp-equilibrage §3.6) ----------------------------------------------
+
+## Index de la Brèche qui fait apparaître le boss commun (`boss_breaches_s` : 11:30, 17:30), ou −1. `opens_at` = début de la
+## Brèche ouverte (`breach_state`), comparé à 1 s près.
+static func centre_boss_slot(opens_at: float, deb: Dictionary) -> int:
+	var times: Array = deb.get("boss_breaches_s", [])
+	for i in times.size():
+		if absf(float(times[i]) - opens_at) < 1.0:
+			return i
+	return -1
+
+
+## PV du boss commun : `boss_hp_per_h` × H(w), H(w) = multiplicateur de PV des monstres de la vague `w` (un héros).
+## Exemple : H(10) ≈ 6,5 → ≈ 11 400 PV.
+static func centre_boss_hp(h_of_w: float, deb: Dictionary) -> float:
+	return float(deb.get("boss_hp_per_h", 1750.0)) * maxf(h_of_w, 1.0)
+
+
+## Équipe qui remporte le boss commun : celle qui lui a infligé le plus de dégâts ; à `tie_ratio` près (5 %), celle du
+## dernier coup. Aucune (« ») si personne ne l'a touché. Exemple : {rouge: 6000, bleu: 5800}, dernier coup bleu → bleu.
+static func centre_boss_winner(damage: Dictionary, last_team: String, deb: Dictionary) -> String:
+	var r := float(damage.get("rouge", 0.0))
+	var b := float(damage.get("bleu", 0.0))
+	if r <= 0.0 and b <= 0.0:
+		return ""
+	var tie := float((deb.get("centre_boss", {}) as Dictionary).get("tie_ratio", 0.05))
+	if absf(r - b) <= tie * maxf(r, b) and (last_team == "rouge" or last_team == "bleu"):
+		return last_team
+	return "rouge" if r >= b else "bleu"
+
+
+## Récompense d'équipe du boss commun : {rancune, repair}. Rancune = `boss_rancune` × s(w) ; rattrapage : gagnant au palier 2
+## → ×`lead_rancune_mult` et pas de réparation ; gagnant en retard (indice ≤ `behind_index`) → ×`behind_rancune_mult`.
+static func centre_boss_reward(s_of_w: float, winner_tier: int, lead_index: float, deb: Dictionary) -> Dictionary:
+	var c: Dictionary = deb.get("centre_boss", {})
+	var rancune := float(deb.get("boss_rancune", 35.0)) * s_of_w
+	var repair := float(deb.get("boss_repair", 0.06))
+	if winner_tier >= 2:
+		rancune *= float(c.get("lead_rancune_mult", 0.75))
+		repair = 0.0
+	elif lead_index <= float(c.get("behind_index", -10.0)):
+		rancune *= float(c.get("behind_rancune_mult", 1.25))
+	return {"rancune": rancune, "repair": repair}
+
+
 ## Plafond de coups de héros comptés sur une Foreuse : au plus `hits_per_s` coups par héros et par seconde (F-P10).
 class HitLimiter:
 	extends RefCounted

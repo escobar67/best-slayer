@@ -423,6 +423,7 @@ func _setup_versus(party: Array[Node3D]) -> void:
 	if local != null:
 		heroes.append(local)
 		versus.set("local_team", str(local.get("pvp_team")))
+	versus.call("apply_team_colors")
 	versus.call("place_heroes", heroes)
 	var humans := {}
 	for e: Dictionary in MatchSettings.players:

@@ -121,3 +121,51 @@ func test_bot_team_sends_monsters_into_the_player_half() -> void:
 		assert_str(Rules.zone_of(e.global_position, layout)).is_equal("rouge")
 	assert_float(float(director.call("rancune", "bleu"))).is_less(200.0)
 	assert_array(catcher.errors).is_empty()
+
+
+func test_centre_boss_rises_at_11_30_and_rewards_the_team_with_most_damage() -> void:
+	var server: Node = await _start(686.0)
+	var director: Node = arena.get_node("DebordementDirector")
+	var cb: Node = director.get("centre_boss")
+	await _run_ticks(server, 6 * 60)
+	assert_bool(bool(director.call("breach_open"))).is_true()
+	assert_bool(bool(cb.call("alive"))).is_true()
+	var boss: Node3D = cb.get("boss")
+	assert_str(str(boss.get_meta("pvp_zone"))).is_equal("centre")
+	assert_float(Vector2(boss.global_position.x, boss.global_position.z).length()).is_less(2.0)
+	var heroes: Array = server.call("heroes")
+	var red: Node3D = heroes.filter(func(h: Node) -> bool: return str(h.get("pvp_team")) == "rouge")[0]
+	var blue: Node3D = heroes.filter(func(h: Node) -> bool: return str(h.get("pvp_team")) == "bleu")[0]
+	var f: Node = director.call("foreuse", "bleu")
+	f.call("lose", 200.0, 900.0)
+	var f_before := float(f.get("health"))
+	var r_before := float(director.call("rancune", "bleu"))
+	# L'entrée du boss attend qu'un héros descende dans la fosse
+	red.global_position = Vector3(-4.0, 0.1, 0.0)
+	blue.global_position = Vector3(4.0, 0.1, 0.0)
+	await _run_ticks(server, int(float(boss.get("boss").get("intro_time", 2.0)) * 60.0) + 30)
+	Combat.hit(boss, 100.0, red.global_position, 0.0, {"source": red, "team": "hero"})
+	var guard := 0
+	while bool(cb.call("alive")) and guard < 30 * 60:   # paliers de phase : le boss se relève avant de reprendre des coups
+		if guard % 6 == 0:
+			blue.global_position = Vector3(4.0, 0.1, 0.0)
+			Combat.hit(boss, 1500.0, blue.global_position, 0.0, {"source": blue, "team": "hero"})
+		guard += 1
+		await get_tree().physics_frame
+	assert_bool(bool(cb.call("alive"))).is_false()
+	assert_float(float(director.call("rancune", "bleu"))).is_greater(r_before + 30.0)
+	assert_float(float(f.get("health"))).is_greater(f_before)
+	assert_array(catcher.errors).is_empty()
+
+
+func test_centre_boss_withdraws_when_the_breaches_close() -> void:
+	var server: Node = await _start(730.0)   # Brèche de 11:30 ouverte, fermeture à 12:15
+	var director: Node = arena.get_node("DebordementDirector")
+	var cb: Node = director.get("centre_boss")
+	await _run_ticks(server, 30)
+	assert_bool(bool(cb.call("alive"))).is_true()
+	await _run_ticks(server, 8 * 60)
+	assert_bool(bool(director.call("breach_open"))).is_false()
+	assert_bool(bool(cb.call("alive"))).is_false()
+	assert_float(float(director.call("rancune", "rouge")) + 0.0).is_less(1000.0)
+	assert_array(catcher.errors).is_empty()

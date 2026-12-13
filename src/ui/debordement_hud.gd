@@ -24,6 +24,8 @@ var _banner_t := 0.0
 var _menu_open := false
 var _cursor := 0
 var _font_size := 18
+## Part des dégâts au boss commun (moi / eux), visible pendant le combat du centre.
+var _boss_share: Label
 
 
 func _ready() -> void:
@@ -47,6 +49,11 @@ func _ready() -> void:
 		director.connect("send_launched", _on_send_launched)
 		director.connect("send_resolved", _on_send_resolved)
 		director.connect("decided", _on_decided)
+		var cb: Node = director.get("centre_boss")
+		if cb != null:
+			cb.connect("appeared", _on_boss_appeared)
+			cb.connect("defeated", _on_boss_defeated)
+			cb.connect("withdrew", func() -> void: _show_banner(tr("Le boss se retire sous terre — personne ne l'emporte"), 3.0))
 
 
 func _label(size: int, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
@@ -107,6 +114,9 @@ func _build_top() -> void:
 			_breach = _label(_font_size, HORIZONTAL_ALIGNMENT_CENTER)
 			mid.add_child(_clock)
 			mid.add_child(_breach)
+			_boss_share = _label(_font_size - 2, HORIZONTAL_ALIGNMENT_CENTER)
+			_boss_share.visible = false
+			mid.add_child(_boss_share)
 			top.add_child(mid)
 		top.add_child(col)
 
@@ -165,8 +175,11 @@ func _process(delta: float) -> void:
 		_breach.text = tr("BRÈCHES OUVERTES  %d s") % ceili(left)
 		_breach.add_theme_color_override("font_color", Color("#e8f6ff"))
 	else:
-		_breach.text = tr("Brèches dans %d:%02d") % [int(left) / 60, int(left) % 60]
+		var boss_next := int(director.call("next_breach_has_boss")) >= 0
+		_breach.text = (tr("Brèches + BOSS dans %d:%02d") if boss_next else tr("Brèches dans %d:%02d")) \
+			% [int(left) / 60, int(left) % 60]
 		_breach.add_theme_color_override("font_color", Color(0.75, 0.78, 0.82))
+	_update_boss_share(mine, theirs)
 	_rancune.text = tr("RANCUNE  %d    [B] envois") % int(float(director.call("rancune", mine)))
 	if _menu_open:
 		_refresh_menu()
@@ -271,6 +284,34 @@ func _on_send_resolved(team: String, kind: String, ok: bool, reason: String) -> 
 	if ok or team != _team():
 		return
 	_show_banner(tr(str(NAMES.get(kind, kind))) + " : " + tr(str(REASONS.get(reason, reason))), 1.5)
+
+
+func _update_boss_share(mine: String, theirs: String) -> void:
+	var cb: Node = director.get("centre_boss")
+	var on := cb != null and bool(cb.call("alive"))
+	_boss_share.visible = on
+	if not on:
+		return
+	var dmg: Dictionary = cb.get("damage")
+	var total := maxf(float(dmg.get(mine, 0.0)) + float(dmg.get(theirs, 0.0)), 1.0)
+	var me := roundi(100.0 * float(dmg.get(mine, 0.0)) / total)
+	_boss_share.text = tr("BOSS  nous %d %%  ·  eux %d %%") % [me, 100 - me if float(dmg.get(theirs, 0.0)) > 0.0 else 0]
+	_boss_share.add_theme_color_override("font_color", Color("#e8f6ff") if me >= 50 else Color("#ff6fd8"))
+
+
+func _on_boss_appeared(boss: Node, _slot: int) -> void:
+	var data: Dictionary = boss.get("boss")
+	_show_banner(tr("%s surgit dans la fosse — le plus de dégâts l'emporte") % tr(str(data.get("name", "hud.boss"))), 4.0)
+
+
+func _on_boss_defeated(winner: String, _damage: Dictionary, reward: Dictionary) -> void:
+	if winner == "":
+		return
+	if winner == _team():
+		_show_banner(tr("BOSS REMPORTÉ  +%d Rancune · offre de boss · Foreuse +%d %%")
+			% [int(float(reward.get("rancune", 0.0))), roundi(100.0 * float(reward.get("repair", 0.0)))], 4.0)
+	else:
+		_show_banner(tr("L'adversaire remporte le boss"), 3.0)
 
 
 func _on_decided(winner: String, _reason: String) -> void:
