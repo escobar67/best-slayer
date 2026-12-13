@@ -59,3 +59,12 @@ func advance() -> int:
 	pending = false
 	phase = mini(phase + 1, phase_count())
 	return phase
+
+
+## Changement de phase à durée fixe (questionnaire du 2026-12-13, boss final) : vrai si le combat actif a duré au moins
+## `interval_ticks` × la phase en cours et qu'il reste une phase à jouer. `fight_ticks` ne compte que le combat actif.
+## Exemple : BossPhases.time_due(4500, 1, 4500, 3) → true ; BossPhases.time_due(4499, 1, 4500, 3) → false.
+static func time_due(fight_ticks: int, current_phase: int, interval_ticks: int, phase_count: int) -> bool:
+	if interval_ticks <= 0 or current_phase >= phase_count:
+		return false
+	return fight_ticks >= interval_ticks * current_phase
