@@ -24,6 +24,7 @@ const MarkerScript := preload("res://src/gameplay/match/revive_marker.gd")
 const WorldProps := preload("res://src/net/world_props.gd")
 const MatchMath := preload("res://src/gameplay/match/match_math.gd")
 const MatchServerScript := preload("res://src/gameplay/match/match_server.gd")
+const BossImpactFx := preload("res://src/vfx/boss_impact_fx.gd")
 const FxScript := preload("res://src/core/fx.gd")
 const EventPoiScript := preload("res://src/gameplay/events/event_poi.gd")
 const FxPortalScript := preload("res://src/vfx/aaa/fx_portal.gd")
@@ -481,7 +482,9 @@ func _apply_event(a: Array, live := true) -> void:
 					preload("res://src/gameplay/events/rift_director.gd").play_portal_hum(poi)
 				events_mirror.call("attach_poi", poi, pk)
 		EventBatch.E_FX:
-			if is_instance_valid(root):
+			if is_instance_valid(root) and a.size() == 3:
+				BossImpactFx.replay(root, str(a[1]), a[2])   # impact ou onde d'un boss, rejoué ici (secousse locale)
+			elif is_instance_valid(root):
 				FxScript.ring(root, a[2], float(a[3]), a[4], float(a[5]))   # rejoué ici, jamais un nœud réseau
 		EventBatch.E_DECO:
 			if not _entities.has(int(a[1])):

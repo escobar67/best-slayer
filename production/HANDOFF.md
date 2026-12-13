@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-13 (Claude, fil « Revoir les ondes de choc des boss, niveau AAA », Juan David : agent extérieur expert en
+  boss AAA, « trouver les failles, les corriger ») : audit extérieur `production/audits/2026-12-13-ondes-boss.md`
+  (4/10, 28 constats). Corrigé : **impacts à la taille exacte de leur zone** (`src/vfx/boss_impact_fx.gd` : disque,
+  secteur, rectangle, mur ; plus de flaque `Fx.ring` 2,5 × trop large sur les attaques), **Cadran** par secteur actif
+  seulement, **Presse** avec un vrai impact, **onde à sauter** (`shockwave_fx.gd`) collée à la bande qui frappe,
+  pleine tant qu'elle frappe puis retombée (`retire`), ruban ≈ 3 k triangles, fissures cellulaires, émetteurs du front
+  par vague, **signature de matière par boss** (forge, ferraille, fonte, astral, bile ; `feedback.json >
+  boss_impacts`), **son d'impact propre à chaque boss** (3 couches, 3 variantes, `tools/audio/build_boss_impact_sfx.py`),
+  **secousse atténuée par la distance et sans cumul** (`HeroCamera.raise_shake`), **coop** : impacts et ondes rejoués
+  chez l'invité (`E_FX` à 3 éléments, méta `fx_event`), crash du Bélier contre le mur, vagues 2-3 de la Fonte,
+  atterrissage du Crapaud, vague de mort sans crête. Dégâts, zones et autorité inchangés. data_version 224.
+  Reste : chute du Contremaître (élan, sifflement), caméra dans le décor (Recycleur), Mortier, décalques de cratère.
 - 2026-12-12 (Claude, fil « Refaire la mort des boss avec une vraie physique », Juan David : « il touche pas le sol,
   ses doigts sont buggés [...] une statue qui tombe ») : **mort physique des boss**. La fin du clip `death` est une
   simulation Bullet cuite dans Blender (`tools/blender/mort_physique.py`, réglages `PHYSICS` de
@@ -31,7 +43,7 @@
   `--recuire robot`) : `windup_ram`/`attack_ram` (course de sprinteur, plus de clip prêté), `windup_hook`/`attack_hook`
   (armé derrière l'épaule, lancer par-dessus). Mort : pantin Jolt (`src/gameplay/bosses/boss_ragdoll.gd`, données
   `bosses.json > contremaitre > model > ragdoll`) : bascule avant (`topple_mps`), affaissement s'il reste à genoux
-  (`slump_*`), endormi une fois posé (une main coincée tremblait). data_version 223. Tests
+  (`slump_*`), endormi une fois posé (une main coincée tremblait). data_version 224. Tests
   `tests/integration/bosses/contremaitre_physique_test.gd` (vus en échec sans le correctif). Captures
   `tools/qa/capture_contremaitre_gestes.gd -- <suffixe>`, `capture_mort_boss_jeu.gd -- contremaitre <dossier> <suffixe>`
   → `production/qa/evidence/contremaitre-2026-12-12/`. À juger sur PC : rythme de la course, lancer, chute (F1).
