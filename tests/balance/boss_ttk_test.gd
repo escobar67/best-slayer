@@ -40,7 +40,9 @@ const FIGHTS := {
 ## effet, non compté par le modèle) : le Fantassin passe à 58 s au boss de 20:00 et sort des écarts.
 ## 2026-12-10 (constat 8, lot 2) : même chose pour les épiques de famille ; le Fantassin passe à 118 s au boss final
 ## (bande 114-270) et sort aussi des écarts.
-const KNOWN_GAPS := {"20:00 severe": "court", "final severe": "court"}
+## 2026-12-13 (banc d'essai du 2026-12-08, PR 266) : les mesures recalées placent Sévère à 71 s (bande 67-135) et
+## 138 s (bande 133-270) : plus aucun écart connu.
+const KNOWN_GAPS := {}
 ## Coop (GDD Multijoueur PVE F7, hypothèse de calibrage) : le héros visé par le boss frappe 60 % du temps, les autres 80 %.
 const COOP_UPTIME_TARGETED := 0.6
 const COOP_UPTIME_OTHERS := 0.8
