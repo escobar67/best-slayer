@@ -1,11 +1,13 @@
 {
 	"schema_version": 1,
-	"data_version": 222,
+	"data_version": 232,
 	"files": {
 		"arena_waves": "arena_waves.json",
 		"loot_items": "loot_items.json",
 		"progression": "progression.json",
 		"stats": "stats.json",
+		"pvp": "pvp.json",
+		"pvp_items": "pvp_items.json",
 		"enemies": "enemies.json",
 		"bosses": "bosses.json",
 		"hero_fantassin": "heroes/fantassin.json",

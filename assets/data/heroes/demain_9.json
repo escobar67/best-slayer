@@ -193,7 +193,7 @@
     "skill_hits_per_cast": 1,
     "skill_bonus_per_cast": 12.0,
     "control_bonus": 0.0,
-    "measured": {"_doc": "Mesure en jeu au banc d'essai (banc_mannequins.gd, niveau 1, sans objet) : DPS sur un gabarit de boss (boss_dps_l1) et moyenne de 8 mannequins (wave_dps_l1) ; recale balance_model.gd et roles.json.", "_doc_audit": "Date et écarts de la dernière mesure au banc d'essai.", "boss_dps_l1": 111.0, "wave_dps_l1": 353.6, "boss_melee_dps_l1": 87.7, "boss_skill_dps_l1": 23.3}
+    "measured": {"_doc": "Mesure au banc d'essai (tools/balance/banc_mannequins.gd, 2026-12-08, niveau 1 sans objet, bot sans ultime) : boss_dps_l1 (gabarit Contremaître, melee/skill), wave_dps_l1, clear_s_l1 (vraie vague), expert_* (meilleure tactique). Recale balance_model.gd et roles.json.", "boss_dps_l1": 115.8, "wave_dps_l1": 449.9, "clear_s_l1": 10.2, "boss_melee_dps_l1": 92.6, "boss_skill_dps_l1": 23.2, "expert_boss_dps_l1": 115.8, "expert_wave_dps_l1": 489.5, "expert_clear_s_l1": 7.5}
   },
   "dash": {
     "_doc": "Dash de Demain-9 (valeurs sorties du code par l'audit du 2026-11-13, inchangées).",
@@ -303,7 +303,7 @@
     }
   },
 	"look": {
-		"_doc": "Rendu du modèle (toon.gd) : brightness, glow, tint (teinte commune), saturation, roughness_scale / metallic_scale, rim / rim_tint (rim × (1 − rim_tint) ≤ 0,1 : au-delà le héros vire au blanc), accent (contre-jour du héros seul) et accent_energy.",
+		"_doc": "Rendu du modèle (painted_look.gd) : brightness, glow, tint (teinte commune), saturation, roughness_scale / metallic_scale, rim / rim_tint (rim × (1 − rim_tint) ≤ 0,1 : au-delà le héros vire au blanc), accent (contre-jour du héros seul) et accent_energy.",
 		"brightness": 0.95,
 		"tint": "#FFF4E8",
 		"saturation": 0.6,

@@ -12,6 +12,7 @@ var director: Director
 
 
 func before_test() -> void:
+	Settings.gameplay["offer_reserve"] = false   # ce test couvre l'ouverture immédiate du solo (la réserve est testée à part)
 	var previous_mode := MatchSettings.mode
 	MatchSettings.mode = "complete"
 	arena = Arena.instantiate()

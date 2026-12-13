@@ -12,12 +12,13 @@ extends "res://src/gameplay/enemies/enemy_base.gd"
 ## Contre : sortir de la zone annoncée (ou la traverser au dash), le frapper à sa sortie.
 ##
 ## Lisibilité (règle « aucun cercle plat au sol », 2026-12-10) : couloirs à bord organique et rideau de lumière
-## (BossZones.mark_corridor), lave qui court en volume (CouleeFx : flammes, braises, fumée, lueur), terre projetée.
+## (BossZones.mark_corridor) ; la fissure est une vraie crevasse (FissureFx, 2026-12-13 : fêlures qui avancent pendant
+## l'annonce, puis terre brûlée, parois sombres, lave au fond, dalles de roche soulevées, éclats chauds), terre projetée.
 ## Dégâts décidés par l'hôte seul ; les zones affichées chez l'invité suivent la position reçue (ADR-0005).
 ## Toutes les valeurs viennent de `enemies.json > types > fissureur`.
 
 const BossZones := preload("res://src/gameplay/bosses/boss_zones.gd")
-const CouleeFx := preload("res://src/vfx/coulee_fx.gd")
+const FissureFx := preload("res://src/vfx/fissure_fx.gd")
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 
 const DIRT := Color(0.2, 0.16, 0.13)
@@ -47,9 +48,13 @@ var burn_time := 1.4
 var burn_dps := 6.0
 var burn_tick := 0.5
 var molten := Color("#D8400A")
-## Lave de la fissure : teinte chaude du flot et intensité (CouleeFx s'additionne au sol : trop fort, il blanchit)
+## Lave de la fissure : teinte chaude du fond de la crevasse et intensité de sa lueur (FissureFx)
 var lava_hot := Color("#FF8A2A")
 var lava_energy := 0.7
+## Réglages de la crevasse (FissureFx), lus dans `fissure_look`
+var fissure_look := {}
+## Opacité du couloir annoncé (référence des télégraphes : 0,3)
+var mark_alpha := 0.08
 
 var _cooldown := 1.5
 var _strafe_sign := 1.0
@@ -91,6 +96,11 @@ func _setup() -> void:
 	molten = Color(str(data.get("molten_color", "#D8400A")))
 	lava_hot = Color(str(data.get("lava_hot_color", "#FF8A2A")))
 	lava_energy = float(data.get("lava_energy", 0.7))
+	mark_alpha = float(data.get("mark_alpha", 0.08))
+	fissure_look = (data.get("fissure_look", {}) as Dictionary).duplicate(true)
+	fissure_look["molten"] = molten
+	fissure_look["hot"] = lava_hot
+	fissure_look["energy"] = lava_energy
 	_layer0 = collision_layer
 	if is_instance_valid(body):
 		_body_y0 = body.position.y
@@ -288,7 +298,7 @@ func _exit_tree() -> void:
 func _clear_fx() -> void:
 	for z: Dictionary in _fx_zones:
 		_free(z.get("mark"))
-		_free(z.get("coulee"))
+		_free(z.get("fissure"))
 	_fx_zones.clear()
 
 
@@ -323,11 +333,24 @@ func _spawn_fx_zone(center: Vector3, dir: Vector3) -> void:
 	if get_parent() == null:
 		return
 	var c := _telegraph_color()
-	var mark := BossZones.mark_corridor(get_parent(), zone_origin(center, dir, zone_length), dir, zone_length,
-			zone_width, Color(c.r, c.g, c.b, 0.3))
+	var origin := zone_origin(center, dir, zone_length)
+	# Couloir annoncé très discret (référence 0,3) : la bande qui s'assombrit et se fêle (FissureFx) porte l'annonce ;
+	# rempli à fond, l'aplat orange du couloir se lisait comme un tapis (audit du 2026-12-12)
+	var mark := BossZones.mark_corridor(get_parent(), origin, dir, zone_length, zone_width,
+			Color(c.r, c.g, c.b, mark_alpha))
 	mark.add_to_group(&"fx")
+	# Forme de la crevasse : hachage de la position (même forme chez l'hôte et l'invité, sans tirage de jeu)
+	var fissure := FissureFx.make(get_parent(), origin, dir, zone_length, zone_width, fissure_look,
+			fissure_seed(center, _fx_spawned))
+	fissure.add_to_group(&"fx")
 	Audio.play_telegraph(enemy_id, center)
-	_fx_zones.append({"center": center, "dir": dir, "age": 0.0, "mark": mark, "coulee": null, "crust": 0.0})
+	_fx_zones.append({"center": center, "dir": dir, "age": 0.0, "mark": mark, "fissure": fissure, "erupted": false,
+			"crust": 0.0})
+
+
+## Graine de forme d'une fissure : hachage de son centre (arrondi au décimètre) et de son rang. Pure.
+static func fissure_seed(center: Vector3, index: int) -> float:
+	return fposmod(roundf(center.x * 10.0) * 0.731 + roundf(center.z * 10.0) * 1.137 + float(index) * 3.71, 97.0)
 
 
 func _advance_fx_zones(delta: float) -> void:
@@ -337,34 +360,31 @@ func _advance_fx_zones(delta: float) -> void:
 		var t := float(z["age"]) - zone_telegraph
 		var origin := zone_origin(z["center"], z["dir"], zone_length)
 		if t < 0.0:
-			BossZones.set_progress(z["mark"], float(z["age"]) / maxf(zone_telegraph, 0.01))
+			var k := float(z["age"]) / maxf(zone_telegraph, 0.01)
+			BossZones.set_progress(z["mark"], k)
+			FissureFx.telegraph(z["fissure"], k)
 			# La terre se soulève le long de la future fissure (annonce en volume)
 			z["crust"] = float(z["crust"]) - delta
 			if float(z["crust"]) <= 0.0 and get_parent() != null:
 				z["crust"] = 0.15
-				var along := fposmod(float(z["age"]) * 3.1, 1.0) * zone_length
+				var along := fposmod(float(z["age"]) * 3.1, 1.0) * zone_length * k
 				FxBursts.emit(get_parent(), FxBursts.DEBRIS, origin + (z["dir"] as Vector3) * along + Vector3(0, 0.1, 0),
 						Vector3.UP, DIRT, 3, 0.5, 0.6, 0.7, 30.0)
 			continue
-		if z["coulee"] == null:
+		if not bool(z["erupted"]):
+			z["erupted"] = true
 			_free(z["mark"])
 			z["mark"] = null
-			var lanes: Array[Vector3] = [z["dir"]]
-			z["coulee"] = CouleeFx.make(get_parent(), origin, lanes, 0.0, zone_length, zone_width, molten)
-			for lane: Node in (z["coulee"] as Node).get_children():
-				if lane is MeshInstance3D:
-					var mat := (lane as MeshInstance3D).material_override as ShaderMaterial
-					mat.set_shader_parameter("hot", lava_hot)
-					mat.set_shader_parameter("energy", lava_energy)
-			CouleeFx.burst(get_parent(), origin, lanes, molten)
+			FissureFx.erupt(z["fissure"])
 			Audio.play("fissureur_eruption", z["center"])
 			Feedback.shake_near("fissureur_eruption", z["center"])
 		var heat := 1.0 - clampf((t - fissure_rush) / maxf(burn_time, 0.01), 0.0, 1.0)
-		CouleeFx.advance(z["coulee"], t, heat, delta, fissure_rush)
+		FissureFx.advance(z["fissure"], t, heat, delta, fissure_rush)
 		if t <= fissure_rush and get_parent() != null:
 			var at := origin + (z["dir"] as Vector3) * fissure_reach(t, fissure_rush, zone_length) + Vector3(0, 0.15, 0)
-			FxBursts.emit(get_parent(), FxBursts.DEBRIS, at, Vector3.UP, DIRT, 5, 0.9, 1.3, 0.9, 35.0)
+			FxBursts.emit(get_parent(), FxBursts.SMOKE, at + Vector3(0, 0.2, 0), Vector3.UP, Color(0.16, 0.13, 0.11, 0.6),
+					2, 1.0, 0.9, 0.8)
 			FxBursts.emit(get_parent(), FxBursts.SPARKS, at, Vector3.UP, molten.lightened(0.3), 6, 0.7, 1.0, 0.8, 30.0)
 		if heat <= 0.0:
-			_free(z["coulee"])
+			_free(z["fissure"])
 			_fx_zones.remove_at(i)

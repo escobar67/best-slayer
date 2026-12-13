@@ -9,7 +9,7 @@ extends SceneTree
 
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const GameData := preload("res://src/core/game_data.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 const ENEMIES := {
 	"faucheur": "res://src/gameplay/enemies/enemy.tscn",
 	"tireur": "res://src/gameplay/enemies/enemy_ranged.tscn",
@@ -177,7 +177,7 @@ func _run() -> void:
 	for m in all_mats:
 		saved.append([m.metallic, m.roughness, m.metallic_specular])
 	for m in all_mats:
-		if Toon.is_pbr(m):
+		if PaintedLook.is_pbr(m):
 			m.metallic = minf(m.metallic, 0.3)
 	await _report("metal_03", subjects, masks)
 	for m in all_mats:

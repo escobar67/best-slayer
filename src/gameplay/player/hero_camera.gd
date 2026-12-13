@@ -352,6 +352,17 @@ func add_shake(amount: float) -> void:
 		Feedback.rumble(amount)
 
 
+## Secousse PLANCHER : le trauma monte à `amount` s'il était plus bas, sans s'additionner (impacts de boss, audit des
+## ondes de choc 2026-12-13 P1-14 : trois pilons d'affilée ne saturent plus l'écran au maximum).
+func raise_shake(amount: float) -> void:
+	if amount <= shake:
+		return
+	var added := amount - shake
+	shake = minf(amount, 1.0)
+	if _h != null and bool(_h.get("is_local")):
+		Feedback.rumble(added)
+
+
 ## Coup de caméra directionnel (« kick ») d'un coup du héros : `kind` = "light", "crit" ou "finisher"
 ## (`feedback.json > shake > kick > <kind>_m`), `world_dir` = sens du coup. Réduit ou coupé par Options > Secousse de
 ## l'écran (appliqué dans `update`). Présentation locale seulement (ADR-0005).

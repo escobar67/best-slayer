@@ -220,7 +220,7 @@
     "skill_hits_per_cast": 3,
     "skill_bonus_per_cast": 115.0,
     "control_bonus": 0.0,
-    "measured": {"_doc": "Mesure en jeu au banc d'essai (banc_mannequins.gd, niveau 1, sans objet) : DPS sur un gabarit de boss (boss_dps_l1) et moyenne de 8 mannequins (wave_dps_l1) ; recale balance_model.gd et roles.json.", "boss_dps_l1": 74.5, "wave_dps_l1": 350.3, "boss_melee_dps_l1": 46.2, "boss_skill_dps_l1": 28.3}
+    "measured": {"_doc": "Mesure au banc d'essai (tools/balance/banc_mannequins.gd, 2026-12-08, niveau 1 sans objet, bot sans ultime) : boss_dps_l1 (gabarit Contremaître, melee/skill), wave_dps_l1, clear_s_l1 (vraie vague), expert_* (meilleure tactique). Recale balance_model.gd et roles.json.", "boss_dps_l1": 70.1, "wave_dps_l1": 258.9, "clear_s_l1": 6.4, "boss_melee_dps_l1": 46.3, "boss_skill_dps_l1": 23.8, "expert_boss_dps_l1": 70.1, "expert_wave_dps_l1": 284.9, "expert_clear_s_l1": 6.4}
   },
   "orbit": {
     "_doc": "Croissants au repos : ellipse radius [côté, avant] à height m, wave, lobes, tilt_deg, spin (rad/s), gap (rad), pattern_time / blend_time (s), size_first / size_extra.",
@@ -302,7 +302,7 @@
     "recover_ticks": 7
   },
   "look": {
-    "_doc": "Rendu du modèle (toon.gd) : brightness, glow, tint (teinte commune), saturation, roughness_scale / metallic_scale, rim / rim_tint (rim × (1 − rim_tint) ≤ 0,1 : au-delà le héros vire au blanc), accent (contre-jour du héros seul) et accent_energy.",
+    "_doc": "Rendu du modèle (painted_look.gd) : brightness, glow, tint (teinte commune), saturation, roughness_scale / metallic_scale, rim / rim_tint (rim × (1 − rim_tint) ≤ 0,1 : au-delà le héros vire au blanc), accent (contre-jour du héros seul) et accent_energy.",
     "brightness": 1.0,
     "glow": 1.0,
     "tint": "#FFF4E8",

@@ -44,6 +44,8 @@
 	"damage_profile": {
 		"_doc": "Profil de dégâts par rôle : rapports au héros de référence (power.reference_hero) des DPS mesurés (boss = cible unique, wave = groupe), [min, max] ; rôle absent = pas de profil ; solo_boss_floor_mult : multiple maximal de la durée visée pour tuer un boss en solo.",
 		"solo_boss_floor_mult": 1.5,
+		"wave_metric": "clear",
+		"_doc_wave_metric": "Axe « wave » (banc du 2026-12-08) : « clear » = vitesse sur une vraie vague aux PV réels (clear_s_l1, rapporté au Fantassin) ; « dps » = DPS sur mannequins (wave_dps_l1), qui compte des dégâts perdus sur des cibles déjà mortes. Choix entre les deux à trancher par Juan David.",
 		"roles": {
 			"combattant": {"boss": [0.95, 1.05], "wave": [0.95, 1.05]},
 			"rempart": {"boss": [0.65, 0.8], "wave": [0.9, 1.0]},

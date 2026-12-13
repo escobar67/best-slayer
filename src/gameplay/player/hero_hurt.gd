@@ -177,10 +177,51 @@ func riposte_heal(dealt: float) -> void:
 	_h.health_changed.emit(_h.health, _h.max_health)
 
 
+## Option « Plafond de dégâts » (questionnaire 2026-12-13 : comparer au 0,6 s d'invulnérabilité après coup) : la perte de PV est
+## plafonnée par fenêtre glissante (`hero_controller.json > damage_cap`) au lieu d'une longue invulnérabilité.
+func cap_enabled() -> bool:
+	return bool(_h._setting_gameplay("damage_cap", false)) and bool(GameData.get_domain("hero_controller").get("damage_cap", {}).get("enabled", false))
+
+
+## Ticks d'invulnérabilité après un coup : 36 par défaut, `damage_cap.iframes_ticks` (court) avec l'option de plafond.
+func iframes_ticks() -> int:
+	if cap_enabled():
+		return int(GameData.get_domain("hero_controller")["damage_cap"].get("iframes_ticks", 12))
+	return _h.hurt_iframes_ticks
+
+
+## Dégâts retenus après le plafond (inchangés sans l'option ou pour une brûlure « douce »).
+func capped_damage(dmg: float, soft: bool) -> float:
+	if soft or dmg <= 0.0 or not cap_enabled():
+		return dmg
+	if _cap_window == null:
+		_cap_window = (load("res://src/gameplay/pvp/pvp_combat_rules.gd") as GDScript).BurstWindow.new()
+	var cfg: Dictionary = GameData.get_domain("hero_controller")["damage_cap"]
+	var rules := {"hero_burst_cap_per_s": float(cfg.get("cap_share_per_s", 0.4)), "hero_burst_window_ticks": int(cfg.get("window_ticks", 60))}
+	return _cap_window.admit(dmg, Engine.get_physics_frames(), _h.max_health, rules)
+
+
+var _cap_window: RefCounted
+
+
+## Vrai si le coup reçu n'interrompt PAS l'attaque en cours : le héros attaque, la super-armure est active et la source
+## n'est ni un boss ni un type d'ennemi de la liste `interrupters` (Tank, Pétard). Source inconnue = coupe (prudence).
+static func keeps_attack(attacking: bool, source: Node, cfg: Dictionary) -> bool:
+	if not attacking or not bool(cfg.get("enabled", false)):
+		return false
+	if source == null or not is_instance_valid(source):
+		return false
+	if bool(cfg.get("bosses_interrupt", true)) and source.is_in_group("boss"):
+		return false
+	var id = source.get("enemy_id")
+	return id != null and not (cfg.get("interrupters", []) as Array).has(str(id))
+
+
 ## Appelé par Combat.apply avec les dégâts finaux (entiers) : PV, recul, réactions.
 func on_damage(final: int, packet: RefCounted) -> void:
 	# Égide (super rare d'armure, `item_behaviors.gd`) : le bouclier absorbe d'abord ce qu'il peut
 	var dmg: float = _h._item_fx.absorb(float(final))
+	dmg = capped_damage(dmg, bool(packet.soft))
 	var from: Vector3 = packet.origin
 	var knockback: float = packet.knockback
 	var soft: bool = packet.soft
@@ -215,11 +256,21 @@ func on_damage(final: int, packet: RefCounted) -> void:
 		if _h.health <= 0.0:
 			_h._die()
 		return
+	# Super-armure du combo (questionnaire 2026-12-13) : en plein enchaînement, seuls les ennemis listés
+	# (`hero_controller.json > super_armor > interrupters`) et les boss coupent l'attaque ; les autres blessent sans interrompre
+	if keeps_attack(_h.is_attacking, packet.source, GameData.get_domain("hero_controller").get("super_armor", {})):
+		_h._hurt_ticks = iframes_ticks()
+		_h._flash(Color(1.0, 0.15, 0.1))
+		Audio.play("hurt", _h.global_position)
+		_h.add_shake(Feedback.trauma("hurt") * 0.5)
+		if _h.health <= 0.0:
+			_h._die()
+		return
 	var dir := _h.global_position - from
 	dir.y = 0.0
 	_h.apply_knockback(dir, knockback)
 	_h.velocity.y = 3.0
-	_h._hurt_ticks = _h.hurt_iframes_ticks
+	_h._hurt_ticks = iframes_ticks()
 	_h.apply_stagger(_h.hurt_stagger_ticks)
 	_h._cancel_attack()
 	_h._moves.cancel()

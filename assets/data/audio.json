@@ -413,6 +413,66 @@
 				"ultimate_1.wav"
 			]
 		},
+		"boss_impact_contremaitre": {
+			"_doc": "Impact au sol propre au boss (audit des ondes de choc 2026-12-13, P0-6) : 3 couches (matière, grave, queue) montées à partir des prises réelles du jeu, tools/audio/build_boss_impact_sfx.py.",
+			"volume_db": -9.0,
+			"pitch_var": 0.08,
+			"bus": "Effets",
+			"priority": 1,
+			"duck": true,
+			"files": ["boss_impact_contremaitre_1.ogg", "boss_impact_contremaitre_2.ogg", "boss_impact_contremaitre_3.ogg"]
+		},
+		"boss_impact_grand_recycleur": {
+			"_doc": "Impact au sol propre au boss (audit des ondes de choc 2026-12-13, P0-6) : 3 couches (matière, grave, queue) montées à partir des prises réelles du jeu, tools/audio/build_boss_impact_sfx.py.",
+			"volume_db": -9.0,
+			"pitch_var": 0.08,
+			"bus": "Effets",
+			"priority": 1,
+			"duck": true,
+			"files": ["boss_impact_grand_recycleur_1.ogg", "boss_impact_grand_recycleur_2.ogg", "boss_impact_grand_recycleur_3.ogg"]
+		},
+		"boss_impact_astrarique": {
+			"_doc": "Impact au sol propre au boss (audit des ondes de choc 2026-12-13, P0-6) : 3 couches (matière, grave, queue) montées à partir des prises réelles du jeu, tools/audio/build_boss_impact_sfx.py.",
+			"volume_db": -9.0,
+			"pitch_var": 0.08,
+			"bus": "Effets",
+			"priority": 1,
+			"duck": true,
+			"files": ["boss_impact_astrarique_1.ogg", "boss_impact_astrarique_2.ogg", "boss_impact_astrarique_3.ogg"]
+		},
+		"boss_impact_mere_crachat": {
+			"_doc": "Impact au sol propre au boss (audit des ondes de choc 2026-12-13, P0-6) : 3 couches (matière, grave, queue) montées à partir des prises réelles du jeu, tools/audio/build_boss_impact_sfx.py.",
+			"volume_db": -9.0,
+			"pitch_var": 0.08,
+			"bus": "Effets",
+			"priority": 1,
+			"duck": true,
+			"files": ["boss_impact_mere_crachat_1.ogg", "boss_impact_mere_crachat_2.ogg", "boss_impact_mere_crachat_3.ogg"]
+		},
+		"boss_grappin_plante": {
+			"_doc": "Crochet du grappin qui se plante : clang sec (remplace l'impact générique, audit des ondes P0-6).",
+			"volume_db": -8.0,
+			"pitch_var": 0.08,
+			"bus": "Effets",
+			"priority": 2,
+			"files": ["boss_grappin_plante_1.ogg"]
+		},
+		"boss_charge_depart": {
+			"_doc": "Départ de charge du Bélier : jet de vapeur et pas qui s'emballent (audit des ondes P0-6).",
+			"volume_db": -9.0,
+			"pitch_var": 0.08,
+			"bus": "Effets",
+			"priority": 2,
+			"files": ["boss_charge_depart_1.ogg"]
+		},
+		"boss_fonte_vague": {
+			"_doc": "Départ de chaque vague de la Fonte du Recycleur : soupape et « whump » grave (audit des ondes P1-19).",
+			"volume_db": -9.0,
+			"pitch_var": 0.08,
+			"bus": "Effets",
+			"priority": 1,
+			"files": ["boss_fonte_vague_1.ogg", "boss_fonte_vague_2.ogg"]
+		},
 		"boss_slam": {
 			"volume_db": -4.7,
 			"bus": "Effets",
@@ -1983,13 +2043,16 @@
 		"_doc_end_themes": "Piste jouée une fois (sans boucle) en fin de partie selon le résultat ; vide = silence. Fichiers assets/audio/music/<nom>.ogg.",
 		"end_themes": {"victory": "victory", "defeat": "defeat"},
 		"_doc_theme_gain_db": "Correction de volume par thème (dB), sous le réglage Musique des Options. 2026-12-12 : accueil local (home) trop fort au lancement, -6 ; musiques de combat couvertes par les coups, +3.",
-		"theme_gain_db": {"local_home": -6.0, "arena": 3.0, "victory": 3.0, "defeat": 3.0, "local_combat_contremaitre": 3.0, "local_combat_final": 3.0},
+		"theme_gain_db": {"local_home": -6.0, "arena": 3.0, "victory": 3.0, "defeat": 3.0, "local_combat_contremaitre": 3.0, "local_combat_final": 3.0, "boss_contremaitre": 0.0, "boss_grand_recycleur": 0.0, "boss_mere_crachat": 0.0},
 		"bar_sync": true,
 		"bpm": 120.0,
 		"beats_per_bar": 4,
 		"tempo": {
 			"arena": {"bpm": 80.0, "beats_per_bar": 4},
-			"hub": {"bpm": 0.0, "beats_per_bar": 4}
+			"hub": {"bpm": 0.0, "beats_per_bar": 4},
+			"boss_contremaitre": {"bpm": 0.0, "beats_per_bar": 4},
+			"boss_grand_recycleur": {"bpm": 0.0, "beats_per_bar": 4},
+			"boss_mere_crachat": {"bpm": 0.0, "beats_per_bar": 4}
 		}
 	},
 	"duck_db": -4.0,

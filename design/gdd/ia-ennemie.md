@@ -82,6 +82,14 @@ dos, envoie un Pétard exploser chez ses copains. Quand il encaisse, il sait ce 
 | **Pétard** (nouveau) | Kamikaze | Fonce (6 m/s) ; à 2,5 m, s'arrête et allume sa mèche | Clignote de plus en plus vite 1,0 s → explosion 3 m, 30 feu, touche **héros et ennemis** → meurt | Le tuer avant la mèche (12 PV) ; s'éloigner au dash ; le **repousser** au finisher dans un groupe d'ennemis |
 | **Fissureur** (2026-12-11, rôle validé par Juan David) | Contrôleur de zone (feu), fouisseur | Bête de roche basse et large ; lent (2,4 m/s), reste entre 4,5 et 8 m, tourne autour du héros | S'enfonce dans le sol 0,8 s → sous terre, caché et intouchable, file vers le héros (5,5 m/s) ; toutes les 0,85 s, fissure annoncée 0,75 s (couloir orange 4 × 1,6 m) là où il va frapper, devant lui → la fissure s'ouvre (0,2 s), 16 feu une fois par zone, brûle 1,4 s (6 feu/s, doux) ; 3 zones (Élite : 4) → ressort et reste vulnérable 1,3 s | Sortir de la zone annoncée ou la traverser au dash ; le frapper à sa sortie (55 PV, 20 armure) |
 
+**Lecture des fissures du Fissureur (2026-12-13, chantier 5 de l'audit du 12)** : pendant l'annonce, toute la bande
+de 4 × 1,6 m s'assombrit et se fêle depuis le bout arrière, avec un bord net cassé (couloir de télégraphe à 0,08
+d'opacité en plus). À l'éruption, une crevasse brisée s'ouvre au fil du front : lave au fond (cœur jaune-orangé,
+rouge sombre contre les parois, croûte sombre qui gagne en refroidissant), plaques du sol soulevées par leur bord
+intérieur des deux côtés, éclats de roche chauds, lueurs. Tout retombe et s'efface sur le dernier cinquième de la
+brûlure. Visuel seulement (`src/vfx/fissure_fx.gd`, `enemies.json > fissureur > fissure_look`) : zones, timings et
+dégâts inchangés.
+
 Précisions : un Pétard tué **pendant** sa mèche explose immédiatement à sa position ; tué avant, il n'explose pas. Le
 bouclier du Tank ne bloque pas le dos ni les dégâts de zone (explosions, sol en feu).
 

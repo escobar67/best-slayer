@@ -84,7 +84,7 @@ signal died(enemy: Node3D)
 
 ## Identifiant dans enemies.json
 @export var enemy_id := "faucheur"
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 ## Teintes de corps : la couleur rappelle la famille de danger, la forme dit le rôle
 const BODY_COLORS := {
 	"faucheur": Color(0.40, 0.13, 0.10), "tireur": Color(0.22, 0.38, 0.15),
@@ -185,7 +185,7 @@ func _ready() -> void:
 	# Couleur de corps par type (bible artistique §3, §4) + rendu « peint » avec contour
 	if not is_in_group("boss"):
 		_mat.albedo_color = BODY_COLORS.get(enemy_id, _mat.albedo_color)
-	Toon.stylize_material(_mat, {"outline": 0.03, "rim": 0.3, "rim_tint": 0.2})
+	PaintedLook.stylize_material(_mat, {"outline": 0.03, "rim": 0.3, "rim_tint": 0.2})
 	_base_color = _mat.albedo_color
 	if not is_in_group("boss"):
 		_model_mats = preload("res://src/gameplay/enemies/enemy_shapes.gd").decorate(self, _mat)
@@ -511,8 +511,8 @@ func set_glow(amount: float) -> void:
 	var body_mix := float(rim.get("telegraph_body_mix", 0.35)) if _rim != null else 0.35
 	for m: BaseMaterial3D in _model_mats:
 		m.emission_enabled = true
-		# Détails lumineux au repos (détails chauds du Tank, Toon.GLOW_META) : ils se rallument à la fin de l'alerte
-		var rest := float(m.get_meta(Toon.GLOW_META, 0.0))
+		# Détails lumineux au repos (détails chauds du Tank, PaintedLook.GLOW_META) : ils se rallument à la fin de l'alerte
+		var rest := float(m.get_meta(PaintedLook.GLOW_META, 0.0))
 		m.emission = _mat.emission if amount > 0.0 or rest <= 0.0 else Color.BLACK
 		m.emission_energy_multiplier = amount * body_mix if amount > 0.0 else rest
 	if _rim != null:

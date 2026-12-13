@@ -187,7 +187,7 @@
 		"skill_hits_per_cast": 2,
 		"skill_bonus_per_cast": 0.0,
 		"control_bonus": 0.0,
-		"measured": {"_doc": "Mesure en jeu au banc d'essai (banc_mannequins.gd, niveau 1, sans objet) : DPS sur un gabarit de boss (boss_dps_l1) et moyenne de 8 mannequins (wave_dps_l1) ; recale balance_model.gd et roles.json.", "boss_dps_l1": 88.9, "wave_dps_l1": 438.2, "boss_melee_dps_l1": 47.1, "boss_skill_dps_l1": 41.8}
+		"measured": {"_doc": "Mesure au banc d'essai (tools/balance/banc_mannequins.gd, 2026-12-08, niveau 1 sans objet, bot sans ultime) : boss_dps_l1 (gabarit Contremaître, melee/skill), wave_dps_l1, clear_s_l1 (vraie vague), expert_* (meilleure tactique). Recale balance_model.gd et roles.json.", "boss_dps_l1": 89.1, "wave_dps_l1": 332.8, "clear_s_l1": 8.2, "boss_melee_dps_l1": 47.2, "boss_skill_dps_l1": 41.9, "expert_boss_dps_l1": 94.5, "expert_wave_dps_l1": 383.9, "expert_clear_s_l1": 8.2}
 	},
 	"weapon": {
 		"_doc": "Épée d'énergie (présentation seule) : scale [largeur, longueur, épaisseur], glow_rest, model_blade / model_glow_rest, rallonge d'énergie (extension_*, m).",
@@ -310,7 +310,7 @@
 		"ultimate": { "star_radius": 3.2, "star_energy": 0.8, "star_life_s": 0.7, "dust": 10, "dust_radius": 2.4, "debris": 12, "sparks": 24, "light_energy": 1.5, "windup_radius": 1.3, "shock_radius": 7.0, "lance_length": 3.4, "lances_max": 4, "flare_size": 2.0 }
 	},
 	"look": {
-		"_doc": "Rendu du modèle (toon.gd) : brightness, glow, tint (teinte commune), saturation, roughness_scale / metallic_scale, rim / rim_tint (rim × (1 − rim_tint) ≤ 0,1 : au-delà le héros vire au blanc), accent (contre-jour du héros seul) et accent_energy.",
+		"_doc": "Rendu du modèle (painted_look.gd) : brightness, glow, tint (teinte commune), saturation, roughness_scale / metallic_scale, rim / rim_tint (rim × (1 − rim_tint) ≤ 0,1 : au-delà le héros vire au blanc), accent (contre-jour du héros seul) et accent_energy.",
 		"brightness": 1.2,
 		"glow": 1.7,
 		"tint": "#FFF4E8",

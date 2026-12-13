@@ -129,7 +129,8 @@ func test_vague_de_pierre_suit_le_rayon() -> void:
 	assert_float(float(mat.get_shader_parameter("half_width"))).is_equal(0.6)
 	# Crête sous la hauteur de saut qui l'évite (BossRules.ring_hits : 0,6 m)
 	assert_float(float(mat.get_shader_parameter("height"))).is_less(0.6)
-	assert_float((wave.mesh as PlaneMesh).size.x).is_greater(24.0)
+	# Ruban déplacé par le shader (audit des ondes 2026-12-13) : boîte englobante à la taille finale de la vague
+	assert_float(wave.custom_aabb.size.x).is_greater(24.0)
 
 
 func test_le_coup_fatal_ne_laisse_pas_le_corps_allume() -> void:

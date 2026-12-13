@@ -11,6 +11,48 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-13 nuit (Claude, suite du fil « ondes de choc des boss », Juan David : « continue ») : décisions de nuit P1-20
+  (zone du Pilon inchangée, coup de talon visible au pied du boss qui lance l'onde) et P2-24 (disques d'alerte gardés),
+  notées dans `production/audits/2026-12-13-ondes-boss.md`. Fait aussi : fin des zones d'alerte en grain fin (plus de
+  « taches de léopard »), chute du Contremaître (sommet tenu, chute qui accélère, sifflement ; même instant d'impact),
+  boss translucide quand la caméra entre dans son volume (`hero_occlusion.gd`), Mortier (éclaboussure au rayon exact,
+  sons égrenés, bulles en relief sans contour), cratères sombres 8 s après les gros impacts. data_version 231.
+- 2026-12-13 (Claude, fil « Revoir les ondes de choc des boss, niveau AAA », Juan David : agent extérieur expert en
+  boss AAA, « trouver les failles, les corriger ») : audit extérieur `production/audits/2026-12-13-ondes-boss.md`
+  (4/10, 28 constats). Corrigé : **impacts à la taille exacte de leur zone** (`src/vfx/boss_impact_fx.gd` : disque,
+  secteur, rectangle, mur ; plus de flaque `Fx.ring` 2,5 × trop large sur les attaques), **Cadran** par secteur actif
+  seulement, **Presse** avec un vrai impact, **onde à sauter** (`shockwave_fx.gd`) collée à la bande qui frappe,
+  pleine tant qu'elle frappe puis retombée (`retire`), ruban ≈ 3 k triangles, fissures cellulaires, émetteurs du front
+  par vague, **signature de matière par boss** (forge, ferraille, fonte, astral, bile ; `feedback.json >
+  boss_impacts`), **son d'impact propre à chaque boss** (3 couches, 3 variantes, `tools/audio/build_boss_impact_sfx.py`),
+  **secousse atténuée par la distance et sans cumul** (`HeroCamera.raise_shake`), **coop** : impacts et ondes rejoués
+  chez l'invité (`E_FX` à 3 éléments, méta `fx_event`), crash du Bélier contre le mur, vagues 2-3 de la Fonte,
+  atterrissage du Crapaud, vague de mort sans crête. Dégâts, zones et autorité inchangés. data_version 224.
+  Reste : chute du Contremaître (élan, sifflement), caméra dans le décor (Recycleur), Mortier, décalques de cratère.
+- 2026-12-12 (Claude, fil « Refaire la mort des boss avec une vraie physique », Juan David : « il touche pas le sol,
+  ses doigts sont buggés [...] une statue qui tombe ») : **mort physique des boss**. La fin du clip `death` est une
+  simulation Bullet cuite dans Blender (`tools/blender/mort_physique.py`, réglages `PHYSICS` de
+  `anime_boss_tripo.py`) : Crapaud, Grand Recycleur (le Contremaître a son pantin en jeu, `boss_ragdoll.gd`, PR 378). Cause des doigts et du ventre en l'air du Crapaud :
+  142 sommets de doigts/orteils pondérés sur le buste et le bassin (Tripo) ; ils passaient sous le sol dès que le corps
+  s'affaissait et `ground()` remontait toute la pose (`fix_leaked_weights`, `LEAK_FIX`). Crapaud : chute physique puis
+  fondu vers la pose « torchon » (`settle`). Chocs `death_impacts` recalés (`bosses.json`). Test
+  `tests/integration/bosses/boss_mort_physique_test.gd` (anciens GLB : 0,41/0,21 m, nouveaux 0,11/0,04 m).
+  Preuves : `production/qa/evidence/mort-physique-2026-12-12/` (avant/après, caméra de jeu). 2026-12-13 (« carrément
+  buggé ») : les morceaux arrachés de `boss_shatter.gd` (bras du Recycleur, Astrarique) sont de vrais RigidBody3D
+  (Jolt, calque `DEBRIS_LAYER` seul, sol invisible) au lieu d'une chute simulée à la main qui les figeait sur une pointe ;
+  test `boss_debris_rigides_test.gd`, mesure `tools/qa/mesure_debris_boss.gd -- <boss>`.
+- 2026-12-12 (Claude, fil « Intégrer le Contremaître au décor », 2e retour de Juan David : « encore cette teinte
+  blanchâtre », « il court comme un Golmon », « un vrai lancer », « il flotte, c'est une statue ») : **voile, course,
+  lancer, mort physique du Contremaître**. Voile : la couche de lueur additive des boss Tripo (`boss_model.gd >
+  _add_glow_overlay`) recevait le brouillard une 2e fois (lavande `#A3A3D6` dans la Cour) → `disable_fog` ; le
+  brouillard léger du décor reste (choix de Juan David). Clips refaits dans le GLB (`anime_boss_tripo.py > robot`,
+  `--recuire robot`) : `windup_ram`/`attack_ram` (course de sprinteur, plus de clip prêté), `windup_hook`/`attack_hook`
+  (armé derrière l'épaule, lancer par-dessus). Mort : pantin Jolt (`src/gameplay/bosses/boss_ragdoll.gd`, données
+  `bosses.json > contremaitre > model > ragdoll`) : bascule avant (`topple_mps`), affaissement s'il reste à genoux
+  (`slump_*`), endormi une fois posé (une main coincée tremblait). data_version 224. Tests
+  `tests/integration/bosses/contremaitre_physique_test.gd` (vus en échec sans le correctif). Captures
+  `tools/qa/capture_contremaitre_gestes.gd -- <suffixe>`, `capture_mort_boss_jeu.gd -- contremaitre <dossier> <suffixe>`
+  → `production/qa/evidence/contremaitre-2026-12-12/`. À juger sur PC : rythme de la course, lancer, chute (F1).
 - 2026-12-12 (Claude, fil « Refaire l'assemblage du Grand Recycleur », 2e retour de Juan David : « qu'il se
   construise comme un Lego », scies en dernier, boss qui flotte) : **Recycleur construit pièce par pièce**. Nouveau
   shader `assets/shaders/boss_lego_build.gdshader` : chaque sommet est rattaché au segment d'os le plus proche, donc
@@ -985,6 +1027,16 @@
   `severe_seal_light_test.gd` ; captures `production/qa/evidence/zones-boss-2026-12-08/`
   (`tools/qa/capture_zones_boss.gd`). Reste : jugé en jeu par Juan David (mouvement, plusieurs boss/flaques), réglage
   fin des intensités au PC (GPU réel).
+- 2026-12-08 nuit (Claude, fil « Avancer le jeu chaque nuit ») : **banc d'essai des héros refait** (point 23 de l'audit
+  complet, décision de Juan David du 2026-12-04 : « corriger le banc, kit inchangé » ; point 6 de l'audit des héros).
+  `tools/balance/banc_mannequins.gd` : essais « meute » (8 Faucheurs qui convergent, héros intouchable) et
+  « nettoyage » (vraie vague 10 Faucheurs + 2 Tanks chronométrée), tactiques du bot (charge, rappel, plongeon, Bélier,
+  plus près), Sceau visé au pied de la cible, Tank contourné. Trouvé : depuis la « garde payante » (49727e9d) le bot de
+  Brèche restait 1,35 s en garde sans frapper (cible 68 → 58) ; il relance maintenant les remparts. Mesures recalées
+  (elles dataient du 2026-12-02) avec `clear_s_l1` et `expert_*`. Axe « wave » du profil par rôle = vitesse de
+  nettoyage (`roles.json > damage_profile > wave_metric` = `clear`, **proposé, à trancher par Juan David**) : Sévère
+  1,28 (dans sa bande), Demain-9 0,80 (dans sa bande), Brèche 1,71 (bande 0,9-1,0 : nettoie trop vite) ; sur boss
+  Sévère 0,79 pour 0,80. Écarts connus du test : Brèche « wave », Sévère « boss ». Aucun kit changé. data_version 160.
 - 2026-12-08 (Claude, fil « Ajouter lumières et reflets des attaques ») : **lumières des attaques** plus fortes et
   plus longues (toutes les lumières brèves des héros passent par `HitImpact._flash_light` : `feedback.json > impact >
   light_boost`, plafond `lights_max` 4 → 8) et **lumière des impacts au sol** (pilons et ondes des boss, Tank, Pétard,
@@ -3653,6 +3705,16 @@
 - 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
+- 2026-12-13 (Claude, nuit PvP/questionnaire, branche `claude/project-thread-0857yq`) : **toutes les réponses du questionnaire du 13**, une PR par lot. Fusionné (PR 381) : super-armure du combo, dégâts ennemis +9 %/vague, aimantation de mêlée 10°, niveaux en réserve en solo, rendements décroissants des multiplicateurs de dégâts, notion toon retirée, shader baker à l'export, socle PvP (`pvp.json`, règles de combat, économie Rancune/envois, duel branché sur `Combat.apply`). En cours : option de plafond de dégâts, historique de positions (latence), puis Débordement jouable, contenu. Journal des choix à relire : `production/audits/2026-12-13-nuit.md`.
+- 2026-12-13 (Claude, tâche planifiée de nuit, branche `claude/nuit-1213-fissures`, PR 380) : **fissures du
+  Fissureur en volume** (chantier 5 de l'audit du 12, partie ennemis ; les boss sont dans la PR 379). Fait :
+  `src/vfx/fissure_fx.gd` (cicatrice `fx_fissure_scar.gdshader` : bande annoncée qui s'assombrit et se fêle avec un bord
+  net, puis crevasse brisée, lave en dégradé avec croûte ; plaques du sol soulevées par leur bord intérieur, MultiMesh ;
+  lueurs ; éclats chauds), `src/vfx/rock_mesh.gd`, `FxBursts.ROCK`, et les débris `DEBRIS` de tout le jeu deviennent des
+  blocs de pierre texturés au lieu de cubes gris. Couloir de télégraphe du Fissureur à 0,08 d'opacité (`mark_alpha`).
+  Réglages `enemies.json > fissureur > fissure_look`, data_version 229. Relecture DA indépendante : 5/10 → 6,5/10 (OUI)
+  puis 3e passe. Reste : voir la fissure en vraie partie sur le PC (IA qui bouge) ; les autres débris (héros, boss)
+  sont à revoir à l'œil avec les nouveaux blocs.
 - 2026-12-12 (Claude, tâche planifiée de nuit, branche `claude/nuit-1212-outils`) : **outils de preuve réparés**
   (chantier 3 de l'audit du 12). `capture_boss_epique.gd` referme toutes les offres de récompense, y compris celle qui
   s'ouvre après la séquence de mort, et ne dit « BOSS OK » que si aucun écran ne recouvre le boss (vérifié : image 6 =

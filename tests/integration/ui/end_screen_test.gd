@@ -16,6 +16,7 @@ var _dir := ""
 ## Ces tests terminent des parties : chaque fin enregistre la méta-progression. Le profil réel n'est jamais touché
 ## (dossier de test injecté, profil neuf), sinon les points gagnés ici faussent les suites suivantes.
 func before_test() -> void:
+	Settings.gameplay["offer_reserve"] = false   # ce test couvre l'ouverture immédiate du solo (la réserve est testée à part)
 	_saved_dir = ProfileService.dir
 	_saved_profile = ProfileService.profile
 	_dir = "user://test_end_screen_%s" % Crypto.new().generate_random_bytes(8).hex_encode()

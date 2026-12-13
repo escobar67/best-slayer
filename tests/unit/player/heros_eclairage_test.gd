@@ -8,7 +8,7 @@ extends GdUnitTestSuite
 ##    bornée (`GLOW_ENERGY_MAX`, `GLOW_RANGE_MAX`) pour rester une lueur.
 
 const GameData := preload("res://src/core/game_data.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 const HeroGlowLight := preload("res://src/vfx/hero_glow_light.gd")
 const HeroKeyLight := preload("res://src/vfx/hero_key_light.gd")
 const HeroAccent := preload("res://src/vfx/hero_accent.gd")
@@ -19,15 +19,15 @@ const GLOW_RANGE_MAX := 2.5
 
 
 func test_diffuse_mode_lit_l_option() -> void:
-	assert_int(Toon.diffuse_mode({})).is_equal(BaseMaterial3D.DIFFUSE_BURLEY)
-	assert_int(Toon.diffuse_mode({"diffuse": "wrap"})).is_equal(BaseMaterial3D.DIFFUSE_LAMBERT_WRAP)
-	assert_int(Toon.diffuse_mode({"diffuse": "burley"})).is_equal(BaseMaterial3D.DIFFUSE_BURLEY)
-	assert_int(Toon.diffuse_mode({"diffuse": "lambert"})).is_equal(BaseMaterial3D.DIFFUSE_LAMBERT)
+	assert_int(PaintedLook.diffuse_mode({})).is_equal(BaseMaterial3D.DIFFUSE_BURLEY)
+	assert_int(PaintedLook.diffuse_mode({"diffuse": "wrap"})).is_equal(BaseMaterial3D.DIFFUSE_LAMBERT_WRAP)
+	assert_int(PaintedLook.diffuse_mode({"diffuse": "burley"})).is_equal(BaseMaterial3D.DIFFUSE_BURLEY)
+	assert_int(PaintedLook.diffuse_mode({"diffuse": "lambert"})).is_equal(BaseMaterial3D.DIFFUSE_LAMBERT)
 
 
 func test_stylize_material_applique_burley() -> void:
 	var mat := StandardMaterial3D.new()
-	Toon.stylize_material(mat, {"diffuse": "burley"})
+	PaintedLook.stylize_material(mat, {"diffuse": "burley"})
 	assert_int(mat.diffuse_mode).is_equal(BaseMaterial3D.DIFFUSE_BURLEY)
 
 

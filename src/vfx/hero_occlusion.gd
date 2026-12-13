@@ -125,24 +125,19 @@ func scan(cam: Camera3D, hero: Node3D, hero_rect: Rect2, enemies: Array, cfg: Di
 	var wide := hero_rect.grow(hero_rect.size.x * 0.25)
 	for e in enemies:
 		var en := e as Node3D
-		if en == null or en.get("is_dead") == true or (not bosses and en.is_in_group(&"boss")):
+		if en == null or en.get("is_dead") == true:
+			continue
+		if not bosses and en.is_in_group(&"boss"):
+			# Un boss reste opaque, sauf si la caméra est entrée dans son volume (audit des ondes 2026-12-13, P1-22)
+			var bt := boss_inside_target(cam.global_position, _box_of(en), cfg)
+			if bt > 0.0:
+				_track(en, bt)
 			continue
 		var depth := view_depth(cam, en.global_position + Vector3.UP)
 		if depth > hero_depth + behind or depth <= 0.0:
 			continue
-		var meshes := _meshes_of(en)
-		if meshes.is_empty():
-			continue
-		var box := AABB()
-		var first := true
-		for m in meshes:
-			var gi := m as GeometryInstance3D
-			if not is_instance_valid(gi) or not gi.is_visible_in_tree():
-				continue
-			var b: AABB = gi.global_transform * gi.get_aabb()
-			box = b if first else box.merge(b)
-			first = false
-		if first:
+		var box := _box_of(en)
+		if box.size == Vector3.ZERO:
 			continue
 		var front := aabb_near_depth(cam, box)
 		if not is_occluder(front, depth, hero_depth, cfg):
@@ -150,11 +145,39 @@ func scan(cam: Camera3D, hero: Node3D, hero_rect: Rect2, enemies: Array, cfg: Di
 		var winding := en.has_method("is_winding_up") and bool(en.call("is_winding_up"))
 		var t := enemy_fade_target(front, hero_depth, coverage(wide, aabb_screen_rect(cam, box)), cfg, winding)
 		if t > 0.0:
-			var id := en.get_instance_id()
-			_target[id] = t
-			_nodes[id] = en
-			if not _current.has(id):
-				_current[id] = 0.0
+			_track(en, t)
+
+
+func _track(en: Node3D, t: float) -> void:
+	var id := en.get_instance_id()
+	_target[id] = t
+	_nodes[id] = en
+	if not _current.has(id):
+		_current[id] = 0.0
+
+
+## Boîte monde des maillages visibles d'un ennemi (AABB vide s'il n'en a aucun).
+func _box_of(en: Node3D) -> AABB:
+	var box := AABB()
+	var first := true
+	for m in _meshes_of(en):
+		var gi := m as GeometryInstance3D
+		if not is_instance_valid(gi) or not gi.is_visible_in_tree():
+			continue
+		var b: AABB = gi.global_transform * gi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
+
+
+## Transparence visée pour un boss : `boss_inside_transparency` si la caméra `cam` est dans sa boîte élargie de
+## `boss_inside_pad_m` (elle filmerait l'intérieur du modèle : grands polygones noirs plein écran), 0 sinon. Pure.
+static func boss_inside_target(cam: Vector3, box: AABB, cfg: Dictionary) -> float:
+	if box.size == Vector3.ZERO:
+		return 0.0
+	if not box.grow(maxf(float(cfg.get("boss_inside_pad_m", 0.4)), 0.0)).has_point(cam):
+		return 0.0
+	return clampf(float(cfg.get("boss_inside_transparency", 0.75)), 0.0, 0.95)
 
 
 ## Profondeur (m, vue de la caméra) du coin le plus proche d'une boîte monde : sa face avant.
@@ -255,7 +278,7 @@ func _set_enemy(id: int, v: float) -> void:
 
 ## Fondu propre d'un maillage (rendu AAA du 2026-12-07). `GeometryInstance3D.transparency` (mode « alpha ») mélange
 ## TOUTES les faces de l'ennemi : faces arrière, bras derrière le torse, liseré rouge qui bave à travers, tri raté entre
-## ennemis — un corps de « verre ». Ici, ses matériaux (propres à l'ennemi : Toon.stylize les duplique) passent en
+## ennemis — un corps de « verre ». Ici, ses matériaux (propres à l'ennemi : PaintedLook.stylize les duplique) passent en
 ## `TRANSPARENCY_ALPHA_DEPTH_PRE_PASS` (mode « prepass ») : la profondeur est écrite d'abord, seule la surface la plus
 ## proche se mélange, l'ennemi s'efface d'un bloc comme un fondu de film. Mode « dither » : `TRANSPARENCY_ALPHA_HASH`
 ## (reste dans la passe opaque, mais trame fixe visible sans TAA). À `v` = 0, chaque matériau reprend son mode d'origine.
