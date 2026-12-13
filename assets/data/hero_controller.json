@@ -23,6 +23,12 @@
 		"gravity_multiplier": 2.2,
 		"coyote_ticks": 6
 	},
+	"super_armor": {
+		"_doc": "Super-armure du combo : en pleine attaque, seuls les ennemis listés et les boss interrompent le héros ; les autres font mal sans l'arrêter (questionnaire 2026-12-13).",
+		"enabled": true,
+		"interrupters": ["tank", "petard"],
+		"bosses_interrupt": true
+	},
 	"dash": {
 		"speed": 24.0,
 		"duration_ticks": 9,

@@ -43,7 +43,7 @@
 	"late_from_wave": 6,
 	"budget_growth_late": 0.05,
 	"health_growth_late": 0.017,
-	"damage_growth_per_wave": 0.04,
+	"damage_growth_per_wave": 0.09,
 	"type_weights": {
 		"faucheur": 4,
 		"tireur": 2,
