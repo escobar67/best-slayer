@@ -101,12 +101,12 @@ func _make_materials() -> void:
 	# Fond et voûte des alcôves (rendu AAA du 2026-12-07) : pierre gris-bleu sombre, plus un aplat presque noir, pour que
 	# la lumière des néons y dessine les presses et les citernes comme sur le moodboard (arena_fonderie.json > alcoves)
 	var alc := _alcoves()
-	stone_dark = _toon(Color(str(alc.get("back_color", "#0A0B0E"))), 0.0, float(alc.get("back_roughness", 1.0)), 0.0)
+	stone_dark = _painted(Color(str(alc.get("back_color", "#0A0B0E"))), 0.0, float(alc.get("back_roughness", 1.0)), 0.0)
 	# Rouille brune patinée, pas rouge (rendu AAA du 2026-12-06, écart 4 : le rouge est réservé au corps à corps, bible § 4 ;
 	# avec les noirs francs de l’étalonnage, l’ancien brun-rouge virait au rouge danger sur les treillis et les socles).
-	rust = _toon(Color(0.145, 0.118, 0.098), 0.45, 0.78, 0.06)
-	steel = _toon(Color(0.17, 0.18, 0.195), 0.4, 0.5, 0.15)
-	far = _toon(Color(0.13, 0.15, 0.19), 0.0, 1.0, 0.0)
+	rust = _painted(Color(0.145, 0.118, 0.098), 0.45, 0.78, 0.06)
+	steel = _painted(Color(0.17, 0.18, 0.195), 0.4, 0.5, 0.15)
+	far = _painted(Color(0.13, 0.15, 0.19), 0.0, 1.0, 0.0)
 	# Néon (rendu AAA du 2026-12-07) : un matériau « sans ombrage » ignore l'émission (le tube restait un trait blanc à
 	# 0,93, sous le seuil de lueur) ; ombré, albédo noir et émission seule, il dépasse le seuil et rayonne.
 	neon = StandardMaterial3D.new()
@@ -135,13 +135,13 @@ func _relief(part: String) -> Dictionary:
 
 
 ## Rendu « peint » (bible artistique §1) sans dépendre d'un script non-@tool.
-func _toon(col: Color, metal: float, rough: float, rim: float) -> StandardMaterial3D:
+func _painted(col: Color, metal: float, rough: float, rim: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.metallic = metal
 	m.roughness = rough
-	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	m.specular_mode = BaseMaterial3D.SPECULAR_TOON
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
+	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	if rim > 0.0:
 		m.rim_enabled = true
 		m.rim = rim
@@ -466,7 +466,7 @@ func _castle_merlons(st: SurfaceTool, t: Transform3D, size: Vector2, top: float,
 
 ## Ouvertures du château : plus sombres que la pierre lointaine, sans lumière (la brume les adoucit).
 func _castle_hole_mat() -> StandardMaterial3D:
-	return _toon(Color(0.035, 0.04, 0.05), 0.0, 1.0, 0.0)
+	return _painted(Color(0.035, 0.04, 0.05), 0.0, 1.0, 0.0)
 
 
 ## Socles : pierre « peinte », 8 équerres rouillées, marche basse (visuelle, 18 cm).

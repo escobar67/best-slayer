@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 
 const EventDirector := preload("res://src/gameplay/events/event_director.gd")
 const GameData := preload("res://src/core/game_data.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 
 ## Emprise au sol maximale (m) : la zone d'interaction du convoi (escort_radius 5 m) doit rester plus large.
 const MAX_FOOTPRINT := 5.0
@@ -71,7 +71,7 @@ func test_wreck_materials_keep_their_baked_pbr_maps() -> void:
 		var m := mi as MeshInstance3D
 		for i in m.get_surface_override_material_count():
 			var mat := m.get_surface_override_material(i) as BaseMaterial3D
-			if mat != null and Toon.is_pbr(mat):
+			if mat != null and PaintedLook.is_pbr(mat):
 				found += 1
 				assert_object(mat.normal_texture).is_not_null()
 				assert_float(mat.metallic).is_equal(1.0)

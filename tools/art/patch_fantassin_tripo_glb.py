@@ -4,7 +4,7 @@
 Ce que fait le script (2026-12-06, fil « Adopter le nouveau modèle du Fantassin ») :
   1. Lueur cyan : fabrique une carte d'émission à partir de la couleur de base (fissures et éclats cyan vifs, pleine
      intensité sur les traits fins, 8 % sur les grandes plages) et l'ajoute au matériau (emissiveTexture,
-     KHR_materials_emissive_strength). `Toon.stylize` la reconnaît comme « détail lumineux peint ».
+     KHR_materials_emissive_strength). `PaintedLook.stylize` la reconnaît comme « détail lumineux peint ».
   2. Éclats de cape : le matériau passe en double face (la cape n'a qu'une épaisseur : vue de l'intérieur, seules
      quelques faces restaient, d'où des éclats qui semblent flotter). Ensuite, la cape et le tablier étaient peints par
      l'auto-rig sur l'avant-bras, la main, les doigts et les cuisses : leur part de membre passe au tronc

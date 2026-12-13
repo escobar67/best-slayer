@@ -1,6 +1,6 @@
 extends SceneTree
 ## Gros plans des visages des quatre héros (2026-11-14) : de face et de trois quarts, cadrés sur l'os de la tête,
-## habillage du jeu (Toon.stylize), clip de repos. Sert à vérifier que les traits peints (nez, yeux, bouche) tombent
+## habillage du jeu (PaintedLook.stylize), clip de repos. Sert à vérifier que les traits peints (nez, yeux, bouche) tombent
 ## sur le relief du modèle.
 ## xvfb-run -a -s "-screen 0 1920x1080x24" <godot> --path . --rendering-driver opengl3 --audio-driver Dummy \
 ##   -s res://tools/qa/capture_visages.gd -- <étiquette> [héros…]
@@ -8,7 +8,7 @@ extends SceneTree
 
 const OUT := "res://production/qa/evidence/"
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 const FANTASSIN := "res://assets/models/characters/chr_fantassin_anim.glb"
 const TILE := Vector2i(520, 600)
 const LOOK_FANTASSIN := {"outline": 0.012, "rim": 0.6, "rim_tint": 0.25}
@@ -56,7 +56,7 @@ func _run() -> void:
 		viewport.add_child(model)
 		model.rotation.y = PI if hero != "fantassin" else 0.0   # le visage regarde la caméra (+Z)
 		var defaults: Dictionary = LOOK_FANTASSIN if hero == "fantassin" else LOOK_ROSTER
-		Toon.stylize(model, Toon.look_options(defaults, _hero_look(hero)))
+		PaintedLook.stylize(model, PaintedLook.look_options(defaults, _hero_look(hero)))
 		var anim := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		if anim:
 			for clip in ["Idle", "idle", "Idle_Shield_Loop", "Idle_Loop", "Idle_FoldArms_Loop"]:

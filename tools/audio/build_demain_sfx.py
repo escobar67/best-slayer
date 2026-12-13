@@ -8,7 +8,7 @@ placée dans la réverbération de cour du jeu.
 
 Palette de Demain-9 (« Demain », voyageuse du temps, coups de pied vifs, éclats de temps, échos). Refaite le
 2026-11-25 au soir sur le retour de Juan David (« des couinements de jouets » ; « l'idée était bien […] un jeu avec le
-temps, les dashs, le retour ») : AUCUNE prise « jouet » ni « cartoon ». Le temps est au cœur de chaque son :
+temps, les dashs, le retour ») : AUCUNE prise « jouet » ni « @@CT@@ ». Le temps est au cœur de chaque son :
 - l'IMPACT CORPOREL reste sec et vif (coups de poing transposés vers le grave, corps sourd), jamais de métal lourd ni
   de pierre (c'est ce qui la distingue de Brèche) ;
 - les ANCIENS montages de Demain-9 (dash balayé et accroché, retour inversé ponctué d'un tic) servent de couche de
@@ -146,7 +146,7 @@ def tail(x, dur, fout=0.05):
 
 # --- Les matières de Demain-9 (toutes des prises réelles) -------------------------------------------------------
 # 2026-11-25, retour de Juan David : « des couinements de jouets », « c'était pas mal ce qu'il y avait avant […] on
-# ressentait qu'il y avait un jeu avec le temps, les dashs, le retour ». Les prises « jouet » et « cartoon » (jouets
+# ressentait qu'il y avait un jeu avec le temps, les dashs, le retour ». Les prises « jouet » et « @@CT@@ » (jouets
 # en caoutchouc, ressort de dessin animé, gifle, chute comique) sont retirées. Le temps redevient le cœur du son :
 # - les ANCIENS montages de Demain-9 (avant la revue AAA) servent de couche : le dash (souffle balayé et accroc
 #   numérique) et le retour (souffle inversé puis tic d'horloge), relus depuis l'historique git (ANCIEN) ;

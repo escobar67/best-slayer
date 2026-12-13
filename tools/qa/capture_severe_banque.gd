@@ -7,7 +7,7 @@ extends SceneTree
 ## Fichier : production/qa/evidence/severe-banque-avant-apres-2026-12-03.png
 
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 const BANK := "res://assets/animations/severe_banque.res"
 const OUT := "res://production/qa/evidence/severe-banque-avant-apres-2026-12-03.png"
 const TILE := Vector2i(220, 300)
@@ -55,7 +55,7 @@ func _run() -> void:
 	cam.look_at(Vector3(0, 1.05, 0))
 	var model := (Roster.MODELS["severe"] as PackedScene).instantiate() as Node3D
 	viewport.add_child(model)
-	Toon.stylize(model, Toon.look_options({"outline": 0.0, "rim": 0.38}, {}))
+	PaintedLook.stylize(model, PaintedLook.look_options({"outline": 0.0, "rim": 0.38}, {}))
 	var player := model.get_node("Rig").find_child("AnimationPlayer", true, false) as AnimationPlayer
 	player.add_animation_library("banque", load(BANK) as AnimationLibrary)
 	var sheet := Image.create(TILE.x * FRAMES * 2 + 20, TILE.y * PAIRS.size(), false, Image.FORMAT_RGB8)

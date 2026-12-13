@@ -122,7 +122,7 @@ func test_nothing_in_solo() -> void:
 		assert_object(Color(m.stencil_color, 1.0)).is_equal(PlayerColors.of(1, waves))
 
 
-## Matériaux du modèle de `hero` (ceux que `Toon.stylize` a dupliqués pour lui).
+## Matériaux du modèle de `hero` (ceux que `PaintedLook.stylize` a dupliqués pour lui).
 func _model_mats(hero: Node) -> Array:
 	return hero.get("_model_mats")
 

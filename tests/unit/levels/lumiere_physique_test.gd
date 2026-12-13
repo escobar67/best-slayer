@@ -6,7 +6,7 @@ extends GdUnitTestSuite
 
 const GameData := preload("res://src/core/game_data.gd")
 const ArenaLook := preload("res://src/levels/arena/arena_look.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 
 
 func _painted() -> Dictionary:
@@ -34,7 +34,7 @@ func test_lumieres_propres_au_heros_coupees() -> void:
 
 func test_diffusion_physique_par_defaut() -> void:
 	var mat := StandardMaterial3D.new()
-	Toon.stylize_material(mat, {})
+	PaintedLook.stylize_material(mat, {})
 	assert_int(mat.diffuse_mode).is_equal(BaseMaterial3D.DIFFUSE_BURLEY)
 
 

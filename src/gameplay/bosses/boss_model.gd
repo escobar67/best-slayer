@@ -9,7 +9,7 @@ extends Node3D
 ## joue `bos_<boss>_step` à intervalle `model.step_interval`.
 ## Ne lit que l'état public du boss ; ne décide rien (ADR-0005, ADR-0006).
 
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 const RimFlash := preload("res://src/vfx/rim_flash.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const BossArrival := preload("res://src/vfx/boss_arrival.gd")
@@ -148,9 +148,9 @@ func setup(p_boss: Node3D, model_cfg: Dictionary) -> Array:
 	model.rotation.y = PI   # les modèles exportés regardent +Z ; l'avant des boss est −Z
 	model.scale = Vector3.ONE * float(cfg.get("scale", 2.0))
 	model.position.y = float(cfg.get("offset_y", 0.0))
-	var mats: Array = Toon.stylize(model, look_options(cfg))
+	var mats: Array = PaintedLook.stylize(model, look_options(cfg))
 	for m: BaseMaterial3D in mats:
-		if Toon.is_pbr(m) or m.has_meta(Toon.PBR_META):
+		if PaintedLook.is_pbr(m) or m.has_meta(PaintedLook.PBR_META):
 			continue   # cartes cuites (pbr_bake.py) ou métal et rugosité réglés par les données (point 44)
 		m.metallic *= 0.5
 		m.roughness = maxf(m.roughness, 0.7)
@@ -302,7 +302,7 @@ func _start_arrival() -> void:
 			Color(color) if color != "" else Color("#E0331F"))
 
 
-## Options de rendu du modèle (Toon.stylize) lues dans `bosses.json > <boss> > model` : brightness, rim, rim_tint,
+## Options de rendu du modèle (PaintedLook.stylize) lues dans `bosses.json > <boss> > model` : brightness, rim, rim_tint,
 ## tint, saturation, specular (reflet des cartes cuites), roughness_scale, materials. Les clés absentes gardent le
 ## rendu habituel des boss. Statique et pure.
 ##   look_options({"rim": 0.1})["rim"]   # → 0.1
@@ -339,12 +339,12 @@ func _add_glow_overlay(model: Node3D, mats: Array) -> void:
 	# Carte de lueur peinte dans le GLB (four du Recycleur, anime_boss_tripo.py > GLOW_ZONES) : c'est elle que le voile
 	# allume, à la place de toute la texture ; la matière peinte l'éteint pour ne pas la compter deux fois
 	for m: BaseMaterial3D in mats:
-		if m.emission_texture != null and float(m.get_meta(Toon.GLOW_META, 0.0)) > 0.0:
+		if m.emission_texture != null and float(m.get_meta(PaintedLook.GLOW_META, 0.0)) > 0.0:
 			overlay.emission_texture = m.emission_texture
 			m.emission_texture = null
 			m.emission = Color.BLACK
 			m.emission_energy_multiplier = 0.0
-			m.set_meta(Toon.GLOW_META, 0.0)
+			m.set_meta(PaintedLook.GLOW_META, 0.0)
 	for m: BaseMaterial3D in mats:
 		if overlay.emission_texture != null:
 			break
