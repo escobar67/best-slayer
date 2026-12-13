@@ -231,3 +231,13 @@ La base technique est saine : la vague de pierre se soulève par déplacement de
 
 Aucune instruction suspecte trouvée en mémoire ; je n'ai pas consulté la mémoire du projet.
 
+
+## Décisions de nuit (2026-12-13, Juan David : « tranche toi-même », à relire le matin)
+
+- **P1-20, onde du Pilon** : la zone ne change pas (l'onde part toujours de sous le boss, dégâts et esquive identiques).
+  À la place, un **coup de talon visible** au pied du boss lance l'onde (poussière, éclat, secousse légère, sans
+  second son ; `feedback.json > boss_impacts.attacks.contremaitre.pilon_stomp`). Raison : la consigne interdit de toucher
+  aux zones et aux dégâts, et le décalage se lisait surtout parce que rien ne se passait là où l'onde naît.
+- **P2-24, disques d'alerte au sol** : **gardés**. Raison : ce sont des télégraphes (code couleur rouge = corps à corps,
+  lisibilité avant tout dans un jeu d'action) ; ils respectent déjà la règle « sol sans cercles » (bord organique cassé,
+  pas de front annulaire, PR 341). Seules leurs taches de fin (« léopard ») sont traitées à part.

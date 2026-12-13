@@ -384,6 +384,9 @@ func _pilon_strike() -> void:
 	_impact(_pilon_center, cfg, "pilon_final" if _pilon_done + 1 >= hits else "pilon")
 	_pilon_done += 1
 	if _pilon_done >= hits:
+		# L'onde naît sous le boss (zone inchangée, audit 2026-12-13 P1-20) : un coup de talon visible à son pied la fait partir
+		BossImpactFx.disc(get_parent(), Vector3(global_position.x, 0.0, global_position.z),
+				float(cfg.get("ring_start", 2.0)), boss_id, "pilon_stomp")
 		spawn_shockwave(float(cfg.get("ring_start", 2.0)), float(cfg.get("ring_end", 11.0)), float(cfg.get("ring_time", 0.9)),
 				float(cfg.get("ring_width", 1.0)), boss_damage(float(cfg.get("ring_damage", 24.0))),
 				float(cfg.get("jump_height", 0.6)))

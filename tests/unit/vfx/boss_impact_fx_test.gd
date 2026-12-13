@@ -127,3 +127,12 @@ func test_boss_attacks_no_longer_use_the_generic_slam_or_flat_light_pools() -> v
 		var src := FileAccess.get_file_as_string(path)
 		assert_int(src.count("\"boss_slam\"")).is_equal(0)
 		assert_int(src.count("Fx.ring(")).is_less_equal(1)   # l'éclosion d'un œuf de la Mère-Crachat (petit, 1,6 m)
+
+
+## P1-20 : l'onde finale du pilon naît sous le boss ; le coup de talon qui la lance est discret (pas de second son, secousse sous celle du pilon)
+func test_pilon_stomp_is_silent_and_softer_than_the_final_pilon() -> void:
+	var stomp := BossImpactFx.attack_cfg("contremaitre", "pilon_stomp")
+	var final := BossImpactFx.attack_cfg("contremaitre", "pilon_final")
+	assert_bool(stomp.is_empty()).is_false()
+	assert_str(str(stomp.get("sound", "x"))).is_equal("")
+	assert_float(float(stomp.get("trauma", 1.0))).is_less(float(final.get("trauma", 0.0)))

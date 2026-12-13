@@ -631,6 +631,11 @@
 				"radius_m": 32.0,
 				"kick_m": 0.22
 			},
+			"contremaitre.pilon_stomp": {
+				"trauma": 0.2,
+				"radius_m": 20.0,
+				"sound": ""
+			},
 			"contremaitre.leap": {
 				"trauma": 0.8,
 				"radius_m": 36.0,
