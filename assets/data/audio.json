@@ -2043,13 +2043,16 @@
 		"_doc_end_themes": "Piste jouée une fois (sans boucle) en fin de partie selon le résultat ; vide = silence. Fichiers assets/audio/music/<nom>.ogg.",
 		"end_themes": {"victory": "victory", "defeat": "defeat"},
 		"_doc_theme_gain_db": "Correction de volume par thème (dB), sous le réglage Musique des Options. 2026-12-12 : accueil local (home) trop fort au lancement, -6 ; musiques de combat couvertes par les coups, +3.",
-		"theme_gain_db": {"local_home": -6.0, "arena": 3.0, "victory": 3.0, "defeat": 3.0, "local_combat_contremaitre": 3.0, "local_combat_final": 3.0},
+		"theme_gain_db": {"local_home": -6.0, "arena": 3.0, "victory": 3.0, "defeat": 3.0, "local_combat_contremaitre": 3.0, "local_combat_final": 3.0, "boss_contremaitre": 0.0, "boss_grand_recycleur": 0.0, "boss_mere_crachat": 0.0},
 		"bar_sync": true,
 		"bpm": 120.0,
 		"beats_per_bar": 4,
 		"tempo": {
 			"arena": {"bpm": 80.0, "beats_per_bar": 4},
-			"hub": {"bpm": 0.0, "beats_per_bar": 4}
+			"hub": {"bpm": 0.0, "beats_per_bar": 4},
+			"boss_contremaitre": {"bpm": 0.0, "beats_per_bar": 4},
+			"boss_grand_recycleur": {"bpm": 0.0, "beats_per_bar": 4},
+			"boss_mere_crachat": {"bpm": 0.0, "beats_per_bar": 4}
 		}
 	},
 	"duck_db": -4.0,
