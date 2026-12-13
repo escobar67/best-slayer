@@ -578,11 +578,11 @@
 		"name": "LA MÈRE-CRACHAT",
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
-			"death_impacts": [{"t": 0.62, "power": 1.0}],
+			"death_impacts": [{"at_s": 1.17, "power": 1.0}],
 			"scene": "res://assets/models/bosses/bos_mere_crachat_tripo.glb",
 			"shatter": {
-				"_doc": "Mort de la Mère-Crachat (Juan David, 2026-12-10) : à plat en étoile, ventre qui éclate et flaque visqueuse au choc (s depuis la mort). Clés : voir astrarique.",
-				"at_s": 1.6,
+				"_doc": "Mort de la Mère-Crachat (Juan David, 2026-12-10, refaite le 2026-12-12 en vraie physique : anime_boss_tripo.py > PHYSICS) : s'écrase à plat, pattes écartées, ventre qui éclate et flaque visqueuse au choc mesuré (1,17 s depuis la mort). Clés : voir astrarique.",
+				"at_s": 1.17,
 				"keep_body": true,
 				"pieces": [],
 				"body_bone": "pelvis",
@@ -595,14 +595,14 @@
 				"land_sound": "",
 				"vanish": {"after_s": 8.0, "duration_s": 5.0, "height_m": 3.0, "edge_color": "#8BD62E", "smoke_every_s": 0.18, "smoke_color": "#2A3320", "smoke_alpha": 0.5, "smoke_count": 3, "smoke_size": 1.8, "smoke_spread_m": 4.0},
 				"puddle": {
-					"at_s": 1.6,
+					"at_s": 1.17,
 					"bone": "pelvis",
-					"radius": 3.4,
-					"grow_s": 2.6,
-					"color": "#2A4312",
+					"radius": 4.6,
+					"grow_s": 2.2,
+					"color": "#355A14",
 					"splash_color": "#8BD62E",
-					"glow_energy": 0.5,
-					"splash": 16,
+					"glow_energy": 0.8,
+					"splash": 28,
 					"sound": "petard_explosion"
 				}
 			},
@@ -823,7 +823,7 @@
 		"name": "LE GRAND RECYCLEUR",
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
-			"death_impacts": [{"t": 0.79, "power": 1.0}],
+			"death_impacts": [{"at_s": 1.97, "power": 0.45}, {"at_s": 2.13, "power": 1.0}],
 			"scene": "res://assets/models/bosses/bos_grand_recycleur_tripo.glb",
 			"rouages_vivants": {
 				"_doc": "Scies d'épaule qui tournent tant qu'il vit (rouages_vivants.gd) : tours/min, sens, axe et centre du disque dans le repère de l'os (tools/blender/rouages_separes.py), clip_gain, étincelles selon la vitesse (min/full rpm, gerbes/s) et grosse gerbe (s).",
@@ -939,7 +939,7 @@
 					}
 				],
 				"crater": {
-					"at_s": 2.53,
+					"at_s": 2.13,
 					"bone": "chest",
 					"radius": 4.2,
 					"heat": 2.5,

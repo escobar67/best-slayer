@@ -17,8 +17,14 @@ Usage :
 import math
 import sys
 
+import json
+import os
+
 import bpy
 import mathutils
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mort_physique  # noqa: E402
 
 V = mathutils.Vector
 M = mathutils.Matrix
@@ -114,9 +120,19 @@ def crapaud():
     star_half = feet(F_L=lift(0.25, -0.15, 0.05), F_R=lift(-0.25, -0.15, 0.05), B_L=lift(0.28, 0.15, 0.05),
                      B_R=lift(-0.28, 0.15, 0.05))
 
+    # Mort : les pattes commencent à glisser vers l'extérieur, à plat sur le sol (la physique continue l'écart)
+    slide_out = feet(F_L=lift(0.55, -0.3, 0), F_R=lift(-0.55, -0.3, 0), B_L=lift(0.5, 0.25, 0),
+                     B_R=lift(-0.5, 0.25, 0))
+    slide_half = feet(F_L=lift(0.2, -0.1, 0), F_R=lift(-0.2, -0.1, 0), B_L=lift(0.18, 0.08, 0),
+                      B_R=lift(-0.18, 0.08, 0))
+
     def dead_jaw(k):
         # Mâchoire qui retombe sur le canon resté sorti : fermée à 55 % (au-delà, la lèvre traverserait le tube)
         return {"jaw": R(X, -JAW_CLOSE * 0.55 * k)}
+
+    CRAPAUD_FLAT.clear()
+    CRAPAUD_FLAT.update(P(star, dead_jaw(1.0), pelvis=[T(0.06, 0.02, -0.85), R(Y, 8)], spine=R(X, 12),
+                          head=R(X, 18), shell=R(X, 6), throat=S(0.7)))
     return {
         "idle": (2.6, [(0.0, sit), (0.35, breathe), (0.55, P(breathe, throat=S(1.12))), (0.7, breathe), (1.0, sit)]),
         "move": (0.9, [(0.0, hop_crouch), (0.3, hop_push), (0.5, hop_air), (0.72, hop_land), (1.0, hop_crouch)]),
@@ -139,25 +155,19 @@ def crapaud():
         "hit": (0.36, [(0.0, sit), (0.3, P(mouth(0.3), pelvis=T(0, 0.1, -0.08), spine=[R(X, 6), R(Y, 5)],
                                            head=R(X, 7), throat=S(0.88))), (1.0, sit)]),
         "stunned": (1.8, [(0.0, slump), (0.5, P(slump, head=R(Z, 10), throat=S(1.05))), (1.0, slump)]),
-        # Mort (2026-12-10, 2e retour de Juan David) : un dernier croassement (gorge gonflée, gueule ouverte), puis
-        # plus rien : il s'effondre d'un coup, à plat ventre, pattes écartées en étoile ; la mâchoire retombe sur le
-        # canon resté sorti (il ne le contrôle plus). Choc au sol vers 0,62 du clip (ventre qui éclate, flaque :
-        # boss_shatter.gd). Les pieds restent plantés (IK) ; le ventre se pose au sol
-        "death": (2.6, [(0.0, sit), (0.08, P(mouth(0.5), pelvis=T(0, 0.04, 0.02), throat=S(1.1))),
-                        (0.16, P(mouth(1.2), spine=R(X, -12), head=R(X, -16), throat=S(1.85), pelvis=T(0, 0.04, 0.03))),
-                        (0.3, P(mouth(1.25), spine=R(X, -13), head=[R(X, -17), R(Z, 4)], throat=S(1.95),
-                                pelvis=T(0, 0.04, 0.03))),
-                        (0.42, P(mouth(1.0), spine=R(X, -2), head=R(X, -4), throat=S(1.0), pelvis=T(0, 0.02, -0.12))),
-                        (0.54, P(star_half, dead_jaw(0.5), pelvis=[T(0.04, 0.02, -0.6), R(Y, 6)], spine=R(X, 10),
-                                 head=R(X, 16), throat=S(0.85))),
-                        (0.62, P(star, dead_jaw(0.85), pelvis=[T(0.06, 0.02, -0.85), R(Y, 10)], spine=R(X, 15),
-                                 head=R(X, 24), shell=R(X, 9), throat=S(0.75))),
-                        (0.68, P(star, dead_jaw(0.75), pelvis=[T(0.06, 0.02, -0.78), R(Y, 10)], spine=R(X, 13),
-                                 head=R(X, 20), shell=R(X, 8), throat=S(0.78))),
-                        (0.76, P(star, dead_jaw(1.0), pelvis=[T(0.06, 0.02, -0.85), R(Y, 10)], spine=R(X, 15),
-                                 head=R(X, 25), shell=R(X, 9), throat=S(0.72))),
-                        (1.0, P(star, dead_jaw(1.0), pelvis=[T(0.06, 0.02, -0.85), R(Y, 10)], spine=R(X, 15),
-                                head=R(X, 26), shell=R(X, 9), throat=S(0.7)))]),
+        # Mort (2026-12-12, 3e retour de Juan David : « ses doigts complètement buggés, il touche pas le sol [...] qu'il
+        # s'écrase comme un torchon ») : un dernier croassement (gorge gonflée, gueule ouverte), la gorge se vide, la
+        # gueule retombe sur le canon resté sorti, les pattes commencent à céder ; à `release` (PHYSICS) la vraie
+        # physique prend la main : le corps s'écrase de tout son poids, ventre au sol, pattes qui s'écartent et
+        # glissent, rebond court. Plus de pieds déplacés par IK pendant la mort (orteils tordus) : ils restent plantés
+        "death": (2.6, [(0.0, sit), (0.06, P(mouth(0.5), pelvis=T(0, 0.04, 0.02), throat=S(1.1))),
+                        (0.14, P(mouth(1.2), spine=R(X, -12), head=R(X, -16), throat=S(1.85), pelvis=T(0, 0.04, 0.03))),
+                        (0.26, P(mouth(1.25), spine=R(X, -13), head=[R(X, -17), R(Z, 4)], throat=S(1.95),
+                                 pelvis=T(0, 0.04, 0.03))),
+                        (0.33, P(slide_half, dead_jaw(0.4), spine=R(X, -4), head=R(X, -2), throat=S(1.2),
+                                 pelvis=T(0, 0.02, -0.1))),
+                        (0.38, P(slide_out, dead_jaw(0.8), pelvis=[T(0.03, 0.02, -0.22), R(Y, 5)], spine=R(X, 9),
+                                 head=R(X, 14), throat=S(0.85)))]),
         "windup_mortar": (1.0, [(0.0, sit), (0.6, aim_up), (1.0, P(aim_up, throat=S(1.25), pelvis=T(0, 0, -0.05)))]),
         "attack_mortar": (0.7, [(0.0, aim_up),
                                 (0.12, P(aim_up, stack_1=[S(1.3), R(X, 12)], spine=R(X, 3))), (0.3, aim_up),
@@ -239,8 +249,9 @@ def rouages():
         "stunned": (1.8, [(0.0, slump), (0.5, P(slump, chest=R(Z, 6), crane=R(X, 10))), (1.0, slump)]),
         # Mort (2026-12-10, 2e retour de Juan David) : le coup fatal le secoue, ses scies d'épaule et ses bras sont
         # arrachés (boss_shatter.gd, mode `keep_body`, vers 0,45 s), il recule d'un pas, les genoux cèdent un peu,
-        # puis il bascule en arrière d'un bloc et s'écrase sur le dos (onde de choc et cratère au choc, vers 0,8 du
-        # clip) ; le four s'éteint, il rebondit à peine et reste couché, le dos posé au sol (`_ground`)
+        # puis il bascule en arrière et s'écrase sur le dos : à partir de 0,5 du clip, c'est la vraie physique
+        # (PHYSICS, mort_physique.py, 2026-12-12) : chute accélérée, contact réel du dos au sol, rebond court,
+        # jambes qui retombent ; onde de choc et cratère calés sur le choc mesuré (bosses.json)
         "death": (3.2, [(0.0, rest),
                         (0.04, P(arm("L", 25, 30, 25), arm("R", 20, 25, 20), claws(20), chest=[R(X, -16), R(Z, 6)],
                                  crane=R(X, -12), hips=T(0, 0.06, 0.02))),
@@ -252,18 +263,7 @@ def rouages():
                                  root=T(0, 0.12, 0), _ground=True)),
                         (0.5, P(crouch(0.22), chest=R(X, -10), press=R(X, -24), crane=R(X, -18),
                                 root=[R(X, -14), T(0, 0.2, 0)], _ground=True)),
-                        (0.62, P(crouch(0.18), chest=R(X, -14), press=R(X, -26), crane=R(X, -22),
-                                 root=[R(X, -38), T(0, 0.3, 0)], _ground=True)),
-                        (0.72, P(crouch(0.12), chest=R(X, -16), press=R(X, -26), crane=R(X, -24),
-                                 root=[R(X, -68), T(0, 0.4, 0)], _ground=True)),
-                        (0.79, P(crouch(0.08), chest=R(X, -14), press=R(X, -24), crane=R(X, -26),
-                                 root=[R(X, -90), T(0, 0.45, 0)], _ground=True)),
-                        (0.84, P(crouch(0.1), chest=R(X, -10), press=R(X, -22), crane=R(X, -18),
-                                 root=[R(X, -83), T(0, 0.45, 0)], _ground=True)),
-                        (0.9, P(crouch(0.1), chest=R(X, -14), press=R(X, -24), crane=R(X, -28),
-                                root=[R(X, -90), T(0, 0.45, 0)], _ground=True)),
-                        (1.0, P(crouch(0.11), chest=[R(X, -14), R(Y, 6)], press=R(X, -24), crane=R(X, -30),
-                                root=[R(X, -90), T(0, 0.45, 0)], _ground=True))]),
+                        ]),
         "windup_claws": (1.0, [(0.0, rest), (0.6, claws_up), (1.0, P(claws_up, chest=R(X, -14)))]),
         "attack_claws": (0.8, [(0.0, claws_up), (0.2, claws_down), (0.55, P(claws_down, claws(-6))), (1.0, rest)]),
         "windup_press": (1.0, [(0.0, rest), (0.6, press_up), (1.0, P(press_up, chest=R(X, -20)))]),
@@ -529,8 +529,9 @@ def robot():
         "stunned": (1.8, [(0.0, slump), (0.5, P(slump, bones(Head=R(Z, 12), Spine1=R(Z, 5)))), (1.0, slump)]),
         # Mort (2026-12-10, 2e retour de Juan David : « le robot s'éteint ») : le coup fatal le secoue, puis il se
         # coupe (lumières éteintes par boss_model.gd) : la tête tombe, les bras pendent, les genoux cèdent et se posent
-        # au sol, il oscille un instant à genoux, puis bascule et s'écrase à plat ventre, bras le long du corps (gros choc vers
-        # 0,8 du clip). Chaque pose couchée ou à genoux touche le sol (`_ground`) : pas de lévitation
+        # au sol, il oscille un instant à genoux, puis bascule et s'écrase à plat ventre : à partir de 0,51 du clip,
+        # c'est la vraie physique (PHYSICS, mort_physique.py, 2026-12-12 : « il flotte, c'est une statue qui s'est
+        # écrasée ») : chute accélérée, contact réel au sol, rebond court, bras qui restent le long du corps
         "death": (3.6, [(0.0, stand),
                         (0.04, P(arm("Left", 50, 15, 25, 35), arm("Right", 55, 10, 20, 30),
                                  bones(Spine1=R(X, -12), Spine2=R(X, -5), Head=R(X, -14), Hips=T(0, 0.04, 0)))),
@@ -579,6 +580,48 @@ def robot():
     }
 
 
+# Pose « torchon » du Crapaud mort (remplie par crapaud()) : visée de la physique dirigée et du fondu final
+CRAPAUD_FLAT = {}
+
+
+# Chute physique du clip `death` (mort_physique.py) : groupes d'os = corps rigides (le premier est le corps principal),
+# `release` = part du clip où la physique prend la main (une clé doit y tomber). Unités du modèle Blender.
+PHYSICS = {
+    "crapaud": {
+        "release": 0.38, "gravity": 11.0, "mass": 1200.0, "friction": 0.9, "bounce": 0.12, "stiffness": 60.0,
+        "push": (0.0, -0.3, -2.2),
+        "damping": 0.5, "limit_deg": 40.0, "twist_deg": 15.0, "target": CRAPAUD_FLAT,
+        "settle": {"blend_s": 0.5},
+        # Cuisses et jambes hors des enveloppes : sinon elles calent le ventre au-dessus du sol (« porté par ses pattes »)
+        "no_hull": [f"{part}_{leg}" for leg in LEGS for part in ("leg", "shin")],
+        "groups": [
+            {"name": "bassin", "bones": ["pelvis"]},
+            {"name": "buste", "bones": ["spine", "shell", "stack_1", "stack_2", "stack_3", "throat"], "limit_deg": 18.0},
+            {"name": "tete", "bones": ["head", "jaw", "canon"], "limit_deg": 12.0},
+        ] + [{"name": f"{part}_{leg}", "bones": [f"{part}_{leg}"],
+              "limit_deg": {"leg": 85.0, "shin": 25.0, "foot": 20.0}[part],
+              "friction": 0.12 if part == "foot" else 0.35}
+             for leg in LEGS for part in ("leg", "shin", "foot")],
+    },
+    # Bascule en arrière (spin < 0 autour de X : le haut part vers +Y, l'arrière du boss) ; bras et scies arrachés par
+    # boss_shatter.gd : hors des enveloppes (`no_hull`), sinon ils caleraient le corps
+    "rouages": {
+        "release": 0.5, "gravity": 11.0, "mass": 2000.0, "friction": 0.7, "bounce": 0.14, "stiffness": 0.0,
+        "limit_deg": 30.0, "twist_deg": 15.0, "push": (0.0, 0.9, -0.4), "spin": (-1.6, 0.0, 0.0),
+        "no_hull": ["saw_L", "saw_R", "shoulder_L", "shoulder_R", "arm_L", "arm_R", "fore_L", "fore_R",
+                    "claw_low_L", "claw_up_L", "claw_low_R", "claw_up_R"],
+        "groups": [
+            {"name": "torse", "bones": ["chest", "crane", "press", "saw_L", "saw_R", "shoulder_L", "arm_L", "fore_L",
+                                        "claw_low_L", "claw_up_L", "shoulder_R", "arm_R", "fore_R", "claw_low_R",
+                                        "claw_up_R"]},
+            {"name": "bassin", "bones": ["hips", "magnet"], "limit_deg": 25.0},
+        ] + [{"name": f"{part}_{side}", "bones": [f"{part}_{side}"],
+              "limit_deg": {"thigh": 60.0, "shin": 50.0, "foot": 30.0}[part]}
+             for side in ("L", "R") for part in ("thigh", "shin", "foot")],
+    },
+}
+
+
 CLIPS = {"crapaud": crapaud, "rouages": rouages, "arcanique": arcanique, "robot": robot}
 
 
@@ -608,6 +651,40 @@ def apply(arm, pose):
             elif op[0] == "scale":
                 pb.scale = pb.scale * op[1]
             bpy.context.view_layer.update()
+
+
+# Pondérations automatiques de Tripo : des doigts et des orteils suivent le buste ou le bassin (Crapaud : 142 sommets).
+# Le corps qui s'affaisse les entraînait sous le sol, ground() remontait alors toute la pose (ventre jamais au sol) et
+# les doigts s'étiraient (« doigts buggés », Juan David, 2026-12-12). Préfixes des os vers lesquels un sommet est rendu
+# quand il en est géométriquement le plus proche alors qu'un autre os le porte.
+LEAK_FIX = {"crapaud": {"to": ("shin_", "foot_"), "limbs": ("leg_", "shin_", "foot_")}}
+
+
+def fix_leaked_weights(arm, fix):
+    """Pose de repos : tout sommet porté surtout par un os du tronc (hors `fix.limbs`) mais dont le segment d'os le plus
+    proche commence par un de `fix.to` passe entièrement à cet os (poids 1, autres groupes retirés)."""
+    prefixes = fix["to"]
+    segs = [(b.name, arm.matrix_world @ b.head_local, arm.matrix_world @ b.tail_local)
+            for b in arm.data.bones if b.parent is not None]
+    for me in [o for o in bpy.data.objects if o.type == "MESH" and o.parent == arm or
+               (o.type == "MESH" and any(m.type == "ARMATURE" and m.object == arm for m in o.modifiers))]:
+        names = {g.index: g.name for g in me.vertex_groups}
+        moved = 0
+        for v in me.data.vertices:
+            if not v.groups:
+                continue
+            dom = names[max(v.groups, key=lambda g: g.weight).group]
+            if dom.startswith(fix["limbs"]):
+                continue
+            q = me.matrix_world @ v.co
+            best = min(segs, key=lambda sg: mort_physique._seg_dist(q, sg[1], sg[2]))[0]
+            if not best.startswith(prefixes) or best not in me.vertex_groups:
+                continue
+            for g in list(v.groups):
+                me.vertex_groups[g.group].remove([v.index])
+            me.vertex_groups[best].add([v.index], 1.0, "REPLACE")
+            moved += 1
+        print(f"[poids] {me.name} : {moved} sommets rendus aux pattes")
 
 
 def setup_feet(arm):
@@ -642,7 +719,9 @@ def plant_feet(arm, pose, rest):
         r = rest[leg]
         off = V(wanted.get(leg, (0.0, 0.0, 0.0)))
         r["target"].location = r["at"] + off
-        planted[leg] = off.length < 1e-6
+        # Pied posé (décalage au ras du sol) : il glisse et reste à plat ; seul un pied levé suit l'angle de l'IK
+        # (sinon les orteils se tordent, « doigts buggés », Juan David 2026-12-12)
+        planted[leg] = abs(off.z) < 1e-6
         r["con"].influence = 1.0
     bpy.context.view_layer.update()
     solved = {leg: [arm.pose.bones[f"{part}_{leg}"].matrix.copy() for part in ("leg", "shin", "foot")] for leg in LEGS}
@@ -661,7 +740,13 @@ def plant_feet(arm, pose, rest):
         bpy.context.view_layer.update()
 
 
-def bake(arm, name, length, keys, rest=None):
+def bake(arm, name, length, keys, rest=None, physics=None):
+    """Cuit un clip. `physics` (clip `death`, PHYSICS) : les clés jusqu'à `release` seulement, puis chute simulée
+    (mort_physique.py) image par image jusqu'à la fin du clip ; renvoie les chocs mesurés (sinon [])."""
+    if physics:
+        release = physics["release"]
+        assert any(abs(t - release) < 1e-6 for t, _ in keys), f"{name} : pas de clé à release={release}"
+        keys = [(t, p) for t, p in keys if t <= release + 1e-6]
     action = bpy.data.actions.new(name)
     arm.animation_data_create()
     # Pistes NLA des clips déjà cuits coupées pendant la cuisson : sinon le `view_layer.update()` de la première image
@@ -688,12 +773,80 @@ def bake(arm, name, length, keys, rest=None):
             pb.keyframe_insert("location", frame=f)
             pb.keyframe_insert("rotation_quaternion", frame=f)
             pb.keyframe_insert("scale", frame=f)
+    impacts = []
+    if physics:
+        phys = dict(physics)
+        if "target" in phys:
+            # Pose visée de la physique dirigée (mort_physique.py) : posée comme une clé, au sol, lue puis effacée
+            for pb in arm.pose.bones:
+                pb.matrix_basis = M()
+            bpy.context.view_layer.update()
+            apply(arm, phys["target"])
+            if rest:
+                plant_feet(arm, phys["target"], rest)
+            ground(arm)
+            phys["_target"] = {pb.name: arm.matrix_world @ pb.matrix for pb in arm.pose.bones}
+        impacts = mort_physique.simulate(arm, phys, 1 + round(physics["release"] * frames), frames + 1, FPS)
+        if "settle" in phys and "_target" in phys:
+            settle(arm, phys, impacts, frames, rest)
     unsink(arm, frames)
     track = arm.animation_data.nla_tracks.new()
     track.name = name
     track.strips.new(name, 1, action)
     track.mute = True
     arm.animation_data.action = None
+    return impacts
+
+
+def settle(arm, phys, impacts, frames, rest=None):
+    """Après le premier choc du tronc, fond la pose simulée vers la pose visée (`target`) en `settle.blend_s` : le corps
+    garde la chute et le rebond de la physique, puis s'étale à plat au lieu de rouler sur le flanc (Crapaud, « comme un
+    torchon », Juan David, 2026-12-12). La pose visée suit la position et le cap du bassin simulé : pas de glissade."""
+    cfg = phys["settle"]
+    trunk = set(cfg.get("groups", ["bassin", "buste"]))
+    hits = [i["t"] for i in impacts if i["group"] in trunk]
+    if not hits:
+        return
+    f0 = 1 + round(min(hits) * FPS)
+    n = max(1, round(float(cfg.get("blend_s", 0.45)) * FPS))
+    scene = bpy.context.scene
+    bones = list(arm.pose.bones)
+    sim = {}
+    for f in range(f0, frames + 2):
+        scene.frame_set(f)
+        sim[f] = {pb.name: (pb.location.copy(), pb.rotation_quaternion.copy(), pb.scale.copy()) for pb in bones}
+    # Pose visée recalée sur le bassin simulé final (position au sol et cap)
+    pelvis = cfg.get("pelvis", "pelvis")
+    end_world = arm.matrix_world @ arm.pose.bones[pelvis].matrix
+    for pb in bones:
+        pb.matrix_basis = M()
+    bpy.context.view_layer.update()
+    apply(arm, phys["target"])
+    if rest:
+        plant_feet(arm, phys["target"], rest)
+    ground(arm)
+    tw = arm.matrix_world @ arm.pose.bones[pelvis].matrix
+    def yaw(m):
+        v = m.to_3x3() @ V((0.0, 1.0, 0.0))
+        return math.atan2(v.y, v.x)
+    shift = (M.Translation(V((end_world.translation.x, end_world.translation.y, tw.translation.z)))
+             @ M.Rotation(yaw(end_world) - yaw(tw), 4, "Z") @ M.Translation(-tw.translation))
+    root = [pb for pb in bones if pb.parent is None][0]
+    root.matrix = arm.matrix_world.inverted() @ shift @ arm.matrix_world @ root.matrix
+    bpy.context.view_layer.update()
+    goal = {pb.name: (pb.location.copy(), pb.rotation_quaternion.copy(), pb.scale.copy()) for pb in bones}
+    for f in range(f0, frames + 2):
+        x = min(1.0, (f - f0) / n)
+        w = x * x * (3.0 - 2.0 * x)
+        for pb in bones:
+            l0, q0, s0 = sim[f][pb.name]
+            l1, q1, s1 = goal[pb.name]
+            pb.location = l0.lerp(l1, w)
+            pb.rotation_quaternion = q0.slerp(q1, w)
+            pb.scale = s0.lerp(s1, w)
+            pb.keyframe_insert("location", frame=f)
+            pb.keyframe_insert("rotation_quaternion", frame=f)
+            pb.keyframe_insert("scale", frame=f)
 
 
 # Enfoncement toléré sous le sol avant de remonter une pose debout (m, échelle du modèle) : un ventre ou un pied qui
@@ -822,10 +975,19 @@ def main():
     bpy.context.scene.render.fps = FPS
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.mode_set(mode="POSE")
+    if boss in LEAK_FIX:
+        fix_leaked_weights(arm, LEAK_FIX[boss])
     clips = CLIPS[boss]()
     rest = setup_feet(arm)
+    report = {}
+    only = os.environ.get("BS_CLIPS", "")   # mise au point : ne cuire que ces clips (séparés par des virgules)
     for name, (length, keys) in clips.items():
-        bake(arm, name, length, keys, rest)
+        if only and name not in only.split(","):
+            continue
+        phys = PHYSICS.get(boss) if name == "death" else None
+        impacts = bake(arm, name, length, keys, rest, phys)
+        if phys:
+            report[name] = {"length": length, "release_s": round(phys["release"] * length, 3), "impacts": impacts}
     if rest:
         for leg in LEGS:
             arm.pose.bones["shin_" + leg].constraints.remove(rest[leg]["con"])
@@ -840,6 +1002,9 @@ def main():
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_animation_mode="NLA_TRACKS",
                               export_image_format="WEBP", export_force_sampling=True, export_frame_range=False,
                               export_anim_single_armature=True, export_def_bones=False, export_yup=True)
+    if report:
+        with open(out + ".chocs.json", "w") as fh:
+            json.dump(report, fh, indent=1)
     print(f"[{boss}] {len(clips)} clips -> {out}")
 
 

@@ -54,7 +54,12 @@ const DEFAULTS := {
 	"keep_body": false, "piece_boost": {}, "smoke": [], "crater": {}, "puddle": {}, "vanish": {},
 	"lights_off": {}, "chain_ground": {},
 	"residue_energy": 0.6, "residue_range": 5.0, "residue_fade_s": 2.0,
+	# Morceaux en vrais corps rigides (Jolt) : ils se couchent sur une face au lieu de rester sur une pointe
+	# (Juan David, 2026-12-13 : « carrément buggé »). Masse totale répartie au volume, en kg.
+	"rigid": true, "piece_mass": 400.0, "piece_damp": [0.05, 0.6],
 }
+## Calque physique propre aux débris : ils ne touchent que leur sol et ne gênent ni héros, ni ennemis, ni tirs.
+const DEBRIS_LAYER := 1 << 19
 
 var cfg := DEFAULTS.duplicate()
 ## Hauteur du sol (m, monde) sous la dépouille.
@@ -305,6 +310,8 @@ func burst() -> void:
 				# Repos : le bas du corps touche le sol ; un morceau se couche à une fraction de sa taille
 				"rest_m": maxf(-aabb.position.y * scale_k, 0.2) if body
 						else maxf(aabb.size.length() * scale_k * 0.12, 0.06)})
+	if bool(cfg["rigid"]) and not _pieces.is_empty():
+		_make_rigid()
 	var color := Color(str(cfg["color"]))
 	if int(cfg["shards"]) > 0:
 		_spawn_shards(center, color)
@@ -336,6 +343,11 @@ func _process(delta: float) -> void:
 		if bool(p["rest"]):
 			continue
 		moving = true
+		if p.has("rb"):
+			var rb := p["rb"] as RigidBody3D
+			if not is_instance_valid(rb) or rb.sleeping:
+				p["rest"] = true
+			continue
 		var hit := step(p, delta, gravity, ground_y + float(p["rest_m"]), bounce, friction)
 		var xf: Transform3D = p["xf"]
 		xf.basis = Basis(p["axis"], float(p["spin"]) * delta) * xf.basis
@@ -417,6 +429,79 @@ func _build_chunks(skip_body := false) -> Dictionary:
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			mesh.surface_set_material(mesh.get_surface_count() - 1, surf["material"])
 	return chunks
+
+
+## Chaque morceau devient un RigidBody3D (enveloppe convexe de son maillage) lancé avec la vitesse et la rotation
+## prévues, sur un sol invisible à `ground_y` (calque DEBRIS_LAYER seul). Il roule, bascule et se couche à plat.
+func _make_rigid() -> void:
+	var floor_body := StaticBody3D.new()
+	floor_body.name = "SolDebris"
+	floor_body.top_level = true
+	floor_body.collision_layer = DEBRIS_LAYER
+	floor_body.collision_mask = 0
+	var floor_shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(400.0, 2.0, 400.0)
+	floor_shape.shape = box
+	floor_body.add_child(floor_shape)
+	add_child(floor_body)
+	floor_body.global_position = Vector3(_model.global_position.x if _model else 0.0, ground_y - 1.0,
+			_model.global_position.z if _model else 0.0)
+	var mat := PhysicsMaterial.new()
+	mat.bounce = float(cfg["bounce"])
+	mat.friction = clampf(float(cfg["friction"]) * 1.6, 0.0, 1.0)
+	var volumes := []
+	var total := 0.0
+	for p: Dictionary in _pieces:
+		var mi := p["node"] as MeshInstance3D
+		var sz := mi.mesh.get_aabb().size * (p["xf"] as Transform3D).basis.get_scale()
+		var vol := maxf(sz.x * sz.y * sz.z, 0.001)
+		volumes.append(vol)
+		total += vol
+	for i in _pieces.size():
+		var p: Dictionary = _pieces[i]
+		var mi := p["node"] as MeshInstance3D
+		var xf: Transform3D = p["xf"]
+		var scale := xf.basis.get_scale()
+		var rb := RigidBody3D.new()
+		rb.name = "Corps" + str(mi.name)
+		rb.top_level = true
+		rb.collision_layer = DEBRIS_LAYER
+		rb.collision_mask = DEBRIS_LAYER
+		rb.physics_material_override = mat
+		rb.mass = maxf(float(cfg["piece_mass"]) * float(volumes[i]) / total, 1.0)
+		rb.linear_damp = float(cfg["piece_damp"][0])
+		rb.angular_damp = float(cfg["piece_damp"][1])
+		rb.gravity_scale = float(cfg["gravity"]) / maxf(float(ProjectSettings.get_setting(
+				"physics/3d/default_gravity", 9.8)), 0.1)
+		rb.continuous_cd = true
+		var shape := CollisionShape3D.new()
+		var hull := mi.mesh.create_convex_shape(true, true) as ConvexPolygonShape3D
+		if hull == null or hull.points.is_empty():
+			continue
+		var pts := PackedVector3Array()
+		for q: Vector3 in hull.points:
+			pts.append(q * scale)   # échelle portée par les points : un corps rigide doit rester à l'échelle 1
+		hull.points = pts
+		shape.shape = hull
+		rb.add_child(shape)
+		add_child(rb)
+		rb.global_transform = Transform3D(xf.basis.orthonormalized(), xf.origin)
+		mi.reparent(rb, false)
+		mi.top_level = false   # avant le placement : quitter top_level garde la transformation globale
+		mi.transform = Transform3D(Basis.from_scale(scale), Vector3.ZERO)
+		rb.linear_velocity = p["vel"]
+		rb.angular_velocity = (p["axis"] as Vector3) * float(p["spin"])
+		if bool(p["body"]):
+			rb.contact_monitor = true
+			rb.max_contacts_reported = 1
+			rb.body_entered.connect(_on_body_landed.bind(rb), CONNECT_ONE_SHOT)
+		p["rb"] = rb
+
+
+func _on_body_landed(_other: Node, rb: RigidBody3D) -> void:
+	if is_instance_valid(rb):
+		_land(rb.global_position)
 
 
 ## Mode keep_body : chaque maillage skinné perd les triangles arrachés (il garde sa peau et continue le clip).
