@@ -23,6 +23,13 @@
 		"gravity_multiplier": 2.2,
 		"coyote_ticks": 6
 	},
+	"damage_cap": {
+		"_doc": "Option « Plafond de dégâts » (Options > Jeu, éteinte par défaut) pour comparer au 0,6 s d'invulnérabilité après coup : le héros ne perd jamais plus de cap_share_per_s × PV max par fenêtre de window_ticks ticks, et l'invulnérabilité tombe à iframes_ticks.",
+		"enabled": true,
+		"cap_share_per_s": 0.4,
+		"window_ticks": 60,
+		"iframes_ticks": 12
+	},
 	"super_armor": {
 		"_doc": "Super-armure du combo : en pleine attaque, seuls les ennemis listés et les boss interrompent le héros ; les autres font mal sans l'arrêter (questionnaire 2026-12-13).",
 		"enabled": true,

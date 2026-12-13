@@ -291,6 +291,7 @@ func _build_gameplay() -> void:
 	_check(page, tr("options.aim_cursor"), bool(Settings.gameplay.get("aim_cursor", true)), func(on: bool) -> void: Settings.set_gameplay("aim_cursor", on))
 	_check(page, tr("options.aim_assist"), bool(Settings.gameplay.get("aim_assist", true)), func(on: bool) -> void: Settings.set_gameplay("aim_assist", on))
 	_check(page, tr("options.offer_reserve"), bool(Settings.gameplay.get("offer_reserve", true)), func(on: bool) -> void: Settings.set_gameplay("offer_reserve", on))
+	_check(page, tr("options.damage_cap"), bool(Settings.gameplay.get("damage_cap", false)), func(on: bool) -> void: Settings.set_gameplay("damage_cap", on))
 	_check(page, tr("options.arret_sur_image_a"), bool(Settings.gameplay["hitstop"]), func(on: bool) -> void: Settings.set_gameplay("hitstop", on))
 	_check(page, tr("options.attenuer_les_flashs"), bool(Settings.gameplay["photosensitive"]), func(on: bool) -> void: Settings.set_gameplay("photosensitive", on))
 	_option(page, tr("options.colorblind_mode"), COLORBLIND_LABELS.map(func(k: String) -> String: return tr(k)),

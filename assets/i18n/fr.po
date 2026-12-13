@@ -1452,6 +1452,9 @@ msgstr "Viseur"
 msgid "options.aim_assist"
 msgstr "Aide à la visée (manette et mêlée)"
 
+msgid "options.damage_cap"
+msgstr "Plafond de dégâts par seconde (essai)"
+
 msgid "options.offer_reserve"
 msgstr "Niveaux en réserve en solo (sans pause)"
 
