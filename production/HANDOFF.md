@@ -21,8 +21,32 @@
   boss_impacts`), **son d'impact propre à chaque boss** (3 couches, 3 variantes, `tools/audio/build_boss_impact_sfx.py`),
   **secousse atténuée par la distance et sans cumul** (`HeroCamera.raise_shake`), **coop** : impacts et ondes rejoués
   chez l'invité (`E_FX` à 3 éléments, méta `fx_event`), crash du Bélier contre le mur, vagues 2-3 de la Fonte,
-  atterrissage du Crapaud, vague de mort sans crête. Dégâts, zones et autorité inchangés. data_version 223.
+  atterrissage du Crapaud, vague de mort sans crête. Dégâts, zones et autorité inchangés. data_version 224.
   Reste : chute du Contremaître (élan, sifflement), caméra dans le décor (Recycleur), Mortier, décalques de cratère.
+- 2026-12-12 (Claude, fil « Refaire la mort des boss avec une vraie physique », Juan David : « il touche pas le sol,
+  ses doigts sont buggés [...] une statue qui tombe ») : **mort physique des boss**. La fin du clip `death` est une
+  simulation Bullet cuite dans Blender (`tools/blender/mort_physique.py`, réglages `PHYSICS` de
+  `anime_boss_tripo.py`) : Crapaud, Grand Recycleur (le Contremaître a son pantin en jeu, `boss_ragdoll.gd`, PR 378). Cause des doigts et du ventre en l'air du Crapaud :
+  142 sommets de doigts/orteils pondérés sur le buste et le bassin (Tripo) ; ils passaient sous le sol dès que le corps
+  s'affaissait et `ground()` remontait toute la pose (`fix_leaked_weights`, `LEAK_FIX`). Crapaud : chute physique puis
+  fondu vers la pose « torchon » (`settle`). Chocs `death_impacts` recalés (`bosses.json`). Test
+  `tests/integration/bosses/boss_mort_physique_test.gd` (anciens GLB : 0,41/0,21 m, nouveaux 0,11/0,04 m).
+  Preuves : `production/qa/evidence/mort-physique-2026-12-12/` (avant/après, caméra de jeu). 2026-12-13 (« carrément
+  buggé ») : les morceaux arrachés de `boss_shatter.gd` (bras du Recycleur, Astrarique) sont de vrais RigidBody3D
+  (Jolt, calque `DEBRIS_LAYER` seul, sol invisible) au lieu d'une chute simulée à la main qui les figeait sur une pointe ;
+  test `boss_debris_rigides_test.gd`, mesure `tools/qa/mesure_debris_boss.gd -- <boss>`.
+- 2026-12-12 (Claude, fil « Intégrer le Contremaître au décor », 2e retour de Juan David : « encore cette teinte
+  blanchâtre », « il court comme un Golmon », « un vrai lancer », « il flotte, c'est une statue ») : **voile, course,
+  lancer, mort physique du Contremaître**. Voile : la couche de lueur additive des boss Tripo (`boss_model.gd >
+  _add_glow_overlay`) recevait le brouillard une 2e fois (lavande `#A3A3D6` dans la Cour) → `disable_fog` ; le
+  brouillard léger du décor reste (choix de Juan David). Clips refaits dans le GLB (`anime_boss_tripo.py > robot`,
+  `--recuire robot`) : `windup_ram`/`attack_ram` (course de sprinteur, plus de clip prêté), `windup_hook`/`attack_hook`
+  (armé derrière l'épaule, lancer par-dessus). Mort : pantin Jolt (`src/gameplay/bosses/boss_ragdoll.gd`, données
+  `bosses.json > contremaitre > model > ragdoll`) : bascule avant (`topple_mps`), affaissement s'il reste à genoux
+  (`slump_*`), endormi une fois posé (une main coincée tremblait). data_version 224. Tests
+  `tests/integration/bosses/contremaitre_physique_test.gd` (vus en échec sans le correctif). Captures
+  `tools/qa/capture_contremaitre_gestes.gd -- <suffixe>`, `capture_mort_boss_jeu.gd -- contremaitre <dossier> <suffixe>`
+  → `production/qa/evidence/contremaitre-2026-12-12/`. À juger sur PC : rythme de la course, lancer, chute (F1).
 - 2026-12-12 (Claude, fil « Refaire l'assemblage du Grand Recycleur », 2e retour de Juan David : « qu'il se
   construise comme un Lego », scies en dernier, boss qui flotte) : **Recycleur construit pièce par pièce**. Nouveau
   shader `assets/shaders/boss_lego_build.gdshader` : chaque sommet est rattaché au segment d'os le plus proche, donc

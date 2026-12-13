@@ -338,13 +338,44 @@
 			"rim_tint": 0.9,
 			"specular": 0.3,
 			"tint": "#FFE9D4",
+			"ragdoll": {
+				"_doc": "Vraie chute physique à la mort (boss_ragdoll.gd, Juan David 2026-12-12) : at_s s après la mort le clip death s'arrête et le pantin tombe ; push_mps recul, topple_mps bascule avant (tête 100 %, pieds 0) ; radius m, mass, joint cone (swing, twist °) ou hinge.",
+				"at_s": 0.9,
+				"push_mps": 0.0,
+				"drop_mps": 1.0,
+				"topple_mps": 3.5,
+				"slump_hips_m": 2.3,
+				"slump_mps": 3.0,
+				"slumps": 2,
+				"_slump_doc": "Resté à genoux immobile (bassin au-dessus de slump_hips_m m) : le haut du corps reçoit slump_mps m/s du côté où il penche, slumps fois au plus.",
+				"prefix": "mixamorig_",
+				"friction": 0.9,
+				"bounce": 0.05,
+				"linear_damp": 0.2,
+				"angular_damp": 4.0,
+				"landing_fall_mps": 3.0,
+				"landing_powers": [0.6, 1.0],
+				"watch_s": 8.0,
+				"bones": [
+					{"bone": "Hips", "tip": "Spine1", "radius": 0.36, "mass": 30, "joint": "none"},
+					{"bone": "Spine1", "tip": "Neck", "radius": 0.36, "mass": 40, "swing": 30, "twist": 15},
+					{"bone": "Head", "tip": "HeadTop_End", "radius": 0.18, "mass": 10, "swing": 60, "twist": 30},
+					{"bone": "LeftArm", "tip": "LeftForeArm", "radius": 0.17, "mass": 8, "swing": 70, "twist": 30},
+					{"bone": "LeftForeArm", "tip": "LeftHand", "radius": 0.15, "mass": 6, "joint": "hinge"},
+					{"bone": "RightArm", "tip": "RightForeArm", "radius": 0.17, "mass": 8, "swing": 70, "twist": 30},
+					{"bone": "RightForeArm", "tip": "RightHand", "radius": 0.15, "mass": 10, "joint": "hinge"},
+					{"bone": "LeftUpLeg", "tip": "LeftLeg", "radius": 0.2, "mass": 14, "swing": 50, "twist": 15},
+					{"bone": "LeftLeg", "tip": "LeftFoot", "radius": 0.18, "mass": 10, "joint": "hinge"},
+					{"bone": "RightUpLeg", "tip": "RightLeg", "radius": 0.2, "mass": 14, "swing": 50, "twist": 15},
+					{"bone": "RightLeg", "tip": "RightFoot", "radius": 0.18, "mass": 10, "joint": "hinge"}
+				]
+			},
 			"_look_doc": "Fondu dans le décor (2026-12-12) : carte de rugosité Tripo très lisse, donc reflet (specular, 0,5 = PBR) et liseré (rim, rim_tint 1 = couleur de la lumière) baissés ; tint chaude contre le violet du ciel nocturne.",
 			"scale": 3.15,
 			"_scale_doc": "×1,5 (audit AAA point 14) ; la capsule de contremaitre.tscn suit.",
 			"clip_alias": {
 				"_doc": "Clips prêtés tant que le modèle n'a pas les siens (boss_model.gd) : nom voulu -> clip existant du GLB.",
-				"windup_ram": "windup_chain",
-				"attack_ram": "move",
+				"_ram_doc": "windup_ram et attack_ram sont dans le GLB depuis le 2026-12-12 (course de sprinteur).",
 				"windup_leap": "windup_furnace",
 				"attack_leap": "attack_pilon"
 			},
@@ -547,11 +578,11 @@
 		"name": "LA MÈRE-CRACHAT",
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
-			"death_impacts": [{"t": 0.62, "power": 1.0}],
+			"death_impacts": [{"at_s": 1.17, "power": 1.0}],
 			"scene": "res://assets/models/bosses/bos_mere_crachat_tripo.glb",
 			"shatter": {
-				"_doc": "Mort de la Mère-Crachat (Juan David, 2026-12-10) : à plat en étoile, ventre qui éclate et flaque visqueuse au choc (s depuis la mort). Clés : voir astrarique.",
-				"at_s": 1.6,
+				"_doc": "Mort de la Mère-Crachat (Juan David, 2026-12-10, refaite le 2026-12-12 en vraie physique : anime_boss_tripo.py > PHYSICS) : s'écrase à plat, pattes écartées, ventre qui éclate et flaque visqueuse au choc mesuré (1,17 s depuis la mort). Clés : voir astrarique.",
+				"at_s": 1.17,
 				"keep_body": true,
 				"pieces": [],
 				"body_bone": "pelvis",
@@ -564,14 +595,14 @@
 				"land_sound": "",
 				"vanish": {"after_s": 8.0, "duration_s": 5.0, "height_m": 3.0, "edge_color": "#8BD62E", "smoke_every_s": 0.18, "smoke_color": "#2A3320", "smoke_alpha": 0.5, "smoke_count": 3, "smoke_size": 1.8, "smoke_spread_m": 4.0},
 				"puddle": {
-					"at_s": 1.6,
+					"at_s": 1.17,
 					"bone": "pelvis",
-					"radius": 3.4,
-					"grow_s": 2.6,
-					"color": "#2A4312",
+					"radius": 4.6,
+					"grow_s": 2.2,
+					"color": "#355A14",
 					"splash_color": "#8BD62E",
-					"glow_energy": 0.5,
-					"splash": 16,
+					"glow_energy": 0.8,
+					"splash": 28,
 					"sound": "petard_explosion"
 				}
 			},
@@ -792,7 +823,7 @@
 		"name": "LE GRAND RECYCLEUR",
 		"model": {
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
-			"death_impacts": [{"t": 0.79, "power": 1.0}],
+			"death_impacts": [{"at_s": 1.97, "power": 0.45}, {"at_s": 2.13, "power": 1.0}],
 			"scene": "res://assets/models/bosses/bos_grand_recycleur_tripo.glb",
 			"rouages_vivants": {
 				"_doc": "Scies d'épaule qui tournent tant qu'il vit (rouages_vivants.gd) : tours/min, sens, axe et centre du disque dans le repère de l'os (tools/blender/rouages_separes.py), clip_gain, étincelles selon la vitesse (min/full rpm, gerbes/s) et grosse gerbe (s).",
@@ -908,7 +939,7 @@
 					}
 				],
 				"crater": {
-					"at_s": 2.53,
+					"at_s": 2.13,
 					"bone": "chest",
 					"radius": 4.2,
 					"heat": 2.5,
