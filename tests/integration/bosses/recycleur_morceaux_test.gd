@@ -92,7 +92,7 @@ func test_recycler_assembles_from_its_scraps_then_they_fall_elsewhere() -> void:
 	assert_bool(model.visible).is_false()
 	# Act : à mi-chemin des poses
 	await _wait(BAA.land_time(n / 2, n, a) - BAA.land_time(0, n, a) + 0.15)
-	# Assert : la moitié posée, le corps se forme (visible), le dernier attend encore
+	# Assert : la moitié posée, des pièces du boss sont là (visible), le dernier morceau attend encore
 	assert_int(int(arrival.get("landed"))).is_between(n / 2, n / 2 + 1)
 	assert_bool(model.visible).is_true()
 	assert_bool((pieces[n - 1] as Node3D).visible).is_true()
@@ -104,6 +104,11 @@ func test_recycler_assembles_from_its_scraps_then_they_fall_elsewhere() -> void:
 	assert_bool(model.visible).is_true()
 	assert_bool(first.visible).is_false()
 	assert_bool((arrival.get("_build_mats") as Array).is_empty()).is_true()
+	assert_int(int(arrival.get("parts_built"))).is_equal(int(arrival.call("part_count")))
+	# Les scies ne tournent qu'après : figées au moment où le boss est complet
+	var rouages := model.find_child("RouagesVivants", true, false)
+	if rouages != null:
+		assert_float(float(rouages.get("power"))).is_equal(0.0)
 	# Act : fin de l'entrée puis mort
 	await _wait(float(b["intro_time"]))
 	assert_bool(boss.has_meta(&"intro_focus")).is_false()
@@ -121,3 +126,21 @@ func test_recycler_assembles_from_its_scraps_then_they_fall_elsewhere() -> void:
 	var hero := get_tree().get_first_node_in_group("player") as Node3D
 	assert_float(Vector2(first.global_position.x - hero.global_position.x,
 			first.global_position.z - hero.global_position.z).length()).is_greater(2.5)
+
+
+## Retour de Juan David (2026-12-12) : le boss flottait, perché sur un cube de Compactage posé contre lui. Il traverse
+## désormais ses propres cubes et reste au sol.
+func test_recycler_never_climbs_its_own_cubes() -> void:
+	# Arrange
+	var b: Dictionary = GameData.get_domain("bosses")["grand_recycleur"]
+	var waves := arena.get_node("WaveManager")
+	waves.call("practice_spawn_boss", "grand_recycleur")
+	var boss := waves.get("boss") as CharacterBody3D
+	await _wait(float(b["intro_time"]) + 0.3)
+	var ground := boss.global_position.y
+	# Act : un cube tombe pile sur lui
+	boss.call("_drop_cube", boss.global_position)
+	await _wait(1.0)
+	# Assert
+	print("BOSS Y avant=", snappedf(ground, 0.01), " après=", snappedf(boss.global_position.y, 0.01))
+	assert_float(boss.global_position.y - ground).is_less(0.3)
