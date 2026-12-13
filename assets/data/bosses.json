@@ -555,6 +555,9 @@
 				"ring_width": 1.0,
 				"ring_damage": 22.0,
 				"jump_height": 0.6,
+				"rise_share": 0.4,
+				"hold_share": 0.2,
+				"whistle_lead_s": 0.6,
 				"recover": 1.0
 			}
 		},
@@ -684,6 +687,7 @@
 				"puddle_time": 6.0,
 				"puddle_dps": 10.0,
 				"puddle_tick": 0.5,
+				"sound_stagger_s": 0.045,
 				"puddles_max": 10,
 				"recover": 0.9
 			},

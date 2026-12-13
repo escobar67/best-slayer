@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-13 nuit (Claude, suite du fil « ondes de choc des boss », Juan David : « continue ») : décisions de nuit P1-20
+  (zone du Pilon inchangée, coup de talon visible au pied du boss qui lance l'onde) et P2-24 (disques d'alerte gardés),
+  notées dans `production/audits/2026-12-13-ondes-boss.md`. Fait aussi : fin des zones d'alerte en grain fin (plus de
+  « taches de léopard »), chute du Contremaître (sommet tenu, chute qui accélère, sifflement ; même instant d'impact),
+  boss translucide quand la caméra entre dans son volume (`hero_occlusion.gd`), Mortier (éclaboussure au rayon exact,
+  sons égrenés, bulles en relief sans contour), cratères sombres 8 s après les gros impacts. data_version 229.
 - 2026-12-13 (Claude, fil « Revoir les ondes de choc des boss, niveau AAA », Juan David : agent extérieur expert en
   boss AAA, « trouver les failles, les corriger ») : audit extérieur `production/audits/2026-12-13-ondes-boss.md`
   (4/10, 28 constats). Corrigé : **impacts à la taille exacte de leur zone** (`src/vfx/boss_impact_fx.gd` : disque,

@@ -332,3 +332,13 @@ func test_scan_leaves_enemies_behind_the_local_hero_opaque_even_in_front_of_an_a
 	assert_float(float(occl.call("enemy_transparency", between))).is_equal(0.0)
 	assert_float(float(occl.call("enemy_transparency", front))).is_greater(0.3)
 	occl.call("release")
+
+
+## Audit des ondes 2026-12-13, P1-22 : un boss reste opaque, sauf si la caméra est entrée dans son volume
+## (grands polygones noirs plein écran pendant le combat contre le Grand Recycleur)
+func test_boss_fades_only_when_the_camera_is_inside_its_volume() -> void:
+	var box := AABB(Vector3(-3.0, 0.0, -3.0), Vector3(6.0, 8.0, 6.0))
+	var cfg := {"boss_inside_pad_m": 0.4, "boss_inside_transparency": 0.75}
+	assert_float(HeroOcclusion.boss_inside_target(Vector3(0.0, 3.0, 3.2), box, cfg)).is_equal_approx(0.75, 0.001)
+	assert_float(HeroOcclusion.boss_inside_target(Vector3(0.0, 3.0, 5.0), box, cfg)).is_equal(0.0)
+	assert_float(HeroOcclusion.boss_inside_target(Vector3.ZERO, AABB(), cfg)).is_equal(0.0)

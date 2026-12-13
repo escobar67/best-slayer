@@ -136,3 +136,30 @@ func test_pilon_stomp_is_silent_and_softer_than_the_final_pilon() -> void:
 	assert_bool(stomp.is_empty()).is_false()
 	assert_str(str(stomp.get("sound", "x"))).is_equal("")
 	assert_float(float(stomp.get("trauma", 1.0))).is_less(float(final.get("trauma", 0.0)))
+
+
+## P2-28 : les gros impacts laissent un cratère sombre au rayon exact de la zone ; les petits n'en laissent pas
+func test_big_impacts_leave_a_crater_the_size_of_the_zone() -> void:
+	# Arrange
+	var world := _world()
+	var radius := 4.5
+	# Act
+	BossImpactFx.disc(world, Vector3(1.0, 0.0, -2.0), radius, "contremaitre", "leap")
+	BossImpactFx.disc(world, Vector3(8.0, 0.0, 8.0), 2.0, "contremaitre", "pilon")
+	# Assert
+	var craters := world.find_children("*", "Decal", true, false)
+	assert_int(craters.size()).is_equal(1)
+	var d := craters[0] as Decal
+	assert_float(d.size.x).is_equal_approx(radius * 2.0, 0.001)
+	var c := d.modulate
+	assert_float(maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b))).is_less(0.1)   # désaturé
+	assert_float(c.v).is_less(0.3)                                                    # sombre
+
+
+func test_craters_are_capped() -> void:
+	var world := _world()
+	var cap := int((BossImpactFx.settings().get("crater", {}) as Dictionary).get("max", 6))
+	for i in cap + 3:
+		BossImpactFx.crater(world, Vector3(float(i), 0.0, 0.0), 2.0)
+	await get_tree().process_frame
+	assert_int(world.find_children("*", "Decal", true, false).size()).is_less_equal(cap)
