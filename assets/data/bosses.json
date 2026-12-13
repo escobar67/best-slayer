@@ -558,7 +558,17 @@
 				"recover": 1.0
 			}
 		},
-		"adaptive": {
+		"armor": {
+		"_doc": "Armure du boss final : le cumul de dégâts sur window_ticks au-delà de threshold_share des PV max monte un palier (max_tier), chacun retire reduction_per_tier ; il retombe après calm_ticks sans dégât.",
+		"enabled": true,
+		"final_only": true,
+		"window_ticks": 300,
+		"threshold_share": 0.12,
+		"max_tier": 3,
+		"reduction_per_tier": 0.15,
+		"calm_ticks": 180
+	},
+	"adaptive": {
 			"_doc": "Contres du Contremaître (GDD Boss adaptatifs R3) : habitude d'esquive -> poids de l'attaque-contre × (1 + force).",
 			"counters": {
 				"dodge_left": "chain",
