@@ -69,5 +69,86 @@
 		"guard_stock_uses_unscaled": true,
 		"rust_mark_duration_on_hero_s": 3.0,
 		"fractional_health": true
+	},
+	"modes": {
+		"debordement": {
+			"_doc": "Mode Débordement : économie de la Rancune et des envois (audit d'équilibrage du 2026-12-13, calculé à la main, à valider au premier essai). Les prix sont des bases multipliées par s(w) = budget(w) / budget(1).",
+			"duration_s": 1200,
+			"rancune_fresh_bonus": 0.6,
+			"rancune_fresh_s": 6.0,
+			"rancune_fresh_elite_s": 12.0,
+			"rancune_elite_mult": 8.0,
+			"rancune_clean_bonus": 0.3,
+			"rancune_clean_s": 25.0,
+			"troll_costs": {
+				"gift": 5,
+				"pack": 7,
+				"barrage": 8,
+				"petards": 8,
+				"wall": 9,
+				"curse_fog": 15,
+				"curse_heavy": 15,
+				"champion": 20,
+				"miniboss": 40
+			},
+			"send_units": {
+				"pack": 4,
+				"barrage": 3,
+				"petards": 4,
+				"wall": 2
+			},
+			"send_unlock_s": {
+				"small": 90,
+				"champion": 180,
+				"miniboss": 360
+			},
+			"troll_max_per_60s": 5,
+			"max_sent_alive": 12,
+			"troll_cooldown_s": 10.0,
+			"miniboss_cooldown_s": 120.0,
+			"overflow_weight": {
+				"elite": 2,
+				"miniboss": 4
+			},
+			"lead_entry": [
+				10.0,
+				25.0
+			],
+			"lead_exit": [
+				6.0,
+				20.0
+			],
+			"lead_level_weight": 4.0,
+			"catchup_hp_mult": [
+				1.0,
+				1.25,
+				1.5
+			],
+			"catchup_dmg_mult": [
+				1.0,
+				1.1,
+				1.2
+			],
+			"catchup_bounty": [
+				0.0,
+				0.5,
+				0.9
+			],
+			"catchup_bounty_cap": 0.3,
+			"catchup_total_cap": 0.4,
+			"opening_drill_floor": 0.5,
+			"opening_drill_until_s": 360,
+			"boss_hp_per_h": 1750.0,
+			"boss_breaches_s": [
+				690,
+				1050
+			],
+			"boss_window_s": 45.0,
+			"boss_rancune": 35.0,
+			"boss_repair": 0.06,
+			"gift_gold_per_level": 4,
+			"gift_gold_chance": 0.5,
+			"gift_refund": 3
+		}
 	}
 }
