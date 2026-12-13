@@ -2,17 +2,15 @@ extends GdUnitTestSuite
 ## Couvre : retour de Juan David du 2026-12-12 (« il touche pas le sol [...] je veux qu'il s'écrase comme un torchon
 ## par terre [...] ça ressemble à une statue qui tombe », Crapaud puis Contremaître « il flotte »). La fin du clip
 ## `death` est cuite par une vraie simulation physique (tools/blender/mort_physique.py) : le corps lui-même (ventre du
-## Crapaud, dos du Recycleur, buste du Contremaître), pas seulement un pied, doit reposer au sol à la fin du clip.
+## Crapaud, dos du Recycleur), pas seulement un pied, doit reposer au sol à la fin du clip.
 ## Avant, le Crapaud restait porté par ses pattes, ventre à ~0,7 m du sol (échelle du jeu).
 
 ## Os du corps qui doit toucher le sol à la fin du clip `death`, par boss (noms du squelette Godot).
-const BODY := {"mere_crachat": ["pelvis", "spine"], "grand_recycleur": ["chest"],
-	"contremaitre": ["mixamorig_Hips", "mixamorig_Spine", "mixamorig_Spine1", "mixamorig_Spine2", "mixamorig_LeftShoulder",
-		"mixamorig_RightShoulder", "mixamorig_Neck", "mixamorig_Head"]}
+## Le Contremaître tombe en pantin dans le jeu (boss_ragdoll.gd, contremaitre_physique_test.gd).
+const BODY := {"mere_crachat": ["pelvis", "spine"], "grand_recycleur": ["chest"]}
 ## Hauteur maximale (m, échelle du jeu) du bas du corps à la fin du clip : il est posé. Mesuré avant/après le
-## 2026-12-12 (0,5e centile) : anciens clips 0,41 / 0,21 / 0,46 m (Crapaud, Recycleur, Contremaître), nouveaux
-## 0,11 / 0,04 / 0,20 m (le Contremaître couché sur le flanc garde l'épaisseur de son buste).
-const TOUCH_M := 0.25
+## 2026-12-12 (0,5e centile) : anciens clips 0,41 / 0,21 m (Crapaud, Recycleur), nouveaux 0,11 / 0,04 m.
+const TOUCH_M := 0.2
 const VERTEX_STEP := 3
 ## Part des sommets du corps ignorés par le bas (quelques poids de peau qui débordent encore sur les pattes).
 const LOW_SHARE := 0.005
