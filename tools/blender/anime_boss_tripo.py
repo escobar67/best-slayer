@@ -38,6 +38,12 @@ def S(f):
     return ("scale", f)
 
 
+def AIM(x, y, z):
+    """Oriente l'os (tête -> queue) vers la direction (x, y, z) du monde Blender, quelle que soit la pose de ses
+    parents : pour les gestes amples des bras (lancer) que les rotations sur les axes du monde décrivent mal."""
+    return ("aim", (x, y, z))
+
+
 def P(*poses, **bones):
     """Fusionne des poses (os -> liste d'opérations) ; les mots-clés ajoutent une opération ou une liste à un os."""
     out = {}
@@ -452,8 +458,67 @@ def robot():
               bones(Spine=R(X, 26), Spine1=R(X, 14), Head=R(X, 26)))
     spent_in = P(spent, bones(Spine1=R(X, 8), Spine2=R(X, -6), Head=R(X, 18)))
 
+    # Bélier (retour de Juan David, 2026-12-12 : « il court comme un Golmon ») : vraie course de sprinteur lourd. Buste
+    # penché en avant, genou d'attaque levé haut, jambe d'appui qui pousse loin derrière, bassin qui plonge à l'appui et
+    # remonte dans la phase de vol, bras opposés aux jambes (le marteau balance moins que la chaîne), épaules qui
+    # tournent contre le bassin. Un cycle = deux foulées (0,72 s à 19 m/s : ~7 m par foulée à l'échelle du jeu).
+    def run(ph):   # appui : jambe avant plantée, jambe arrière en poussée (ph = +1 gauche devant, -1 droite devant)
+        front, back = ("Left", "Right") if ph > 0 else ("Right", "Left")
+        return P(leg(front, 30, 12), leg(back, -30, 8),
+                 arm("Left", 72, -42 * ph, 8, 70), arm("Right", 74, 28 * ph, 6, 80),
+                 bones(Hips=[T(0, 0, -0.16), R(X, 10), R(Y, 8 * ph)], Spine=R(X, 14),
+                       Spine1=[R(X, 6), R(Y, -12 * ph)], Head=R(X, -18)))
+
+    def run_air(ph):   # vol : genou d'attaque monté haut, l'autre jambe repliée derrière
+        lead, trail = ("Right", "Left") if ph > 0 else ("Left", "Right")
+        return P(leg(lead, 62, 70), leg(trail, -16, 64),
+                 arm("Left", 70, 30 * ph, 8, 80), arm("Right", 72, -22 * ph, 6, 85),
+                 bones(Hips=[T(0, 0, 0.04), R(X, 10), R(Y, -4 * ph)], Spine=R(X, 14),
+                       Spine1=[R(X, 6), R(Y, 6 * ph)], Head=R(X, -18)))
+
+    # Préparation du Bélier : il se ramasse, épaule gauche en avant, gratte le sol du pied droit comme un taureau
+    ram_set = P(leg("Left", 24, 40), leg("Right", -26, 42), arm("Left", 74, -10, 18, 80), arm("Right", 70, 20, 10, 90),
+                bones(Hips=[T(0, 0, -0.3), R(X, 18), R(Z, -12)], Spine=R(X, 16), Spine1=[R(X, 10), R(Z, -10)],
+                      Head=R(X, -26)))
+    ram_paw = P(ram_set, leg("Right", 8, 30))
+
+    # Grappin (retour de Juan David, 2026-12-12 : « je veux un vrai lancer ») : lancer par-dessus l'épaule, main
+    # gauche (chaîne et crochet). Armé : poids sur la jambe arrière, buste tourné, coude haut, main au-dessus et
+    # derrière l'épaule ; bras droit tendu vers la cible pour viser. Le lancer déroule la chaîne du corps : bassin, puis
+    # buste, puis coude qui passe devant, puis l'avant-bras qui fouette ; lâcher bras tendu vers l'avant et le haut ;
+    # accompagnement : la main finit croisée devant le genou droit, la jambe arrière revient vers l'avant.
+    hook_set = P(leg("Left", -6, 22), leg("Right", 8, 20), arm("Left", 60, 0, 10, 40), arm("Right", 55, 30, 0, 40),
+                 bones(Hips=T(0, 0, -0.08), Spine1=[R(Z, 12), R(X, 6)], Head=R(Z, -10)))
+    hook_cock = P(leg("Left", -16, 4), leg("Right", 24, 18),
+                  bones(Hips=[T(0, 0, -0.1), R(Z, 22)], Spine=R(X, -4), Spine1=[R(Z, 30), R(X, -8)],
+                        Spine2=R(Z, 10), Head=R(Z, -48),
+                        LeftArm=AIM(0.55, 0.55, 0.5), LeftForeArm=AIM(0.05, 0.35, 1.0), LeftHand=AIM(0.0, 0.4, 1.0),
+                        RightArm=AIM(-0.45, -0.85, 0.15), RightForeArm=AIM(-0.2, -1.0, 0.1)))
+    hook_whip = P(leg("Left", -20, 8), leg("Right", 22, 20),
+                  bones(Hips=[T(0, 0, -0.12), R(Z, 4)], Spine1=[R(Z, 4), R(X, 2)], Head=R(Z, -10),
+                        LeftArm=AIM(0.6, -0.15, 0.62), LeftForeArm=AIM(0.1, 0.55, 0.85), LeftHand=AIM(0.0, 0.6, 0.8),
+                        RightArm=AIM(-0.75, -0.2, -0.4), RightForeArm=AIM(-0.3, 0.2, -0.9)))
+    hook_release = P(leg("Left", -24, 18), leg("Right", 20, 26),
+                     bones(Hips=[T(0, 0, -0.14), R(Z, -14)], Spine=R(X, 8), Spine1=[R(Z, -22), R(X, 12)],
+                           Head=R(Z, 10),
+                           LeftArm=AIM(0.25, -0.85, 0.48), LeftForeArm=AIM(0.08, -0.92, 0.38),
+                           LeftHand=AIM(0.0, -0.95, 0.3),
+                           RightArm=AIM(-0.6, 0.45, -0.65), RightForeArm=AIM(-0.2, 0.5, -0.85)))
+    hook_follow = P(leg("Left", 6, 58), leg("Right", 18, 30),
+                    bones(Hips=[T(0, 0, -0.16), R(Z, -24)], Spine=R(X, 16), Spine1=[R(Z, -32), R(X, 18)],
+                          Head=[R(Z, 16), R(X, -12)],
+                          LeftArm=AIM(-0.15, -0.75, -0.62), LeftForeArm=AIM(-0.55, -0.45, -0.7),
+                          LeftHand=AIM(-0.6, -0.3, -0.75),
+                          RightArm=AIM(-0.5, 0.5, -0.7), RightForeArm=AIM(-0.1, 0.4, -0.9)))
+    hook_settle = P(leg("Left", 4, 20), leg("Right", 10, 18), arm("Left", 66, 30, 0, 40), arm("Right", 66, 10, 0, 30),
+                    bones(Hips=T(0, 0, -0.06), Spine1=[R(Z, -10), R(X, 8)], Head=R(X, -4)))
+
     return {
         "idle": (2.4, [(0.0, stand), (0.5, breathe), (1.0, stand)]),
+        "windup_ram": (1.0, [(0.0, stand), (0.3, ram_set), (0.5, ram_paw), (0.7, ram_set), (0.85, ram_paw),
+                             (1.0, ram_set)]),
+        "attack_ram": (0.72, [(0.0, run(1)), (0.25, run_air(1)), (0.5, run(-1)), (0.75, run_air(-1)),
+                              (1.0, run(1))]),
         "move": (1.1, [(0.0, walk(1)), (0.25, walk_mid(-1)), (0.5, walk(-1)), (0.75, walk_mid(1)), (1.0, walk(1))]),
         "intro": (2.0, [(0.0, slump), (0.35, slump), (0.6, roar), (0.75, P(roar, bones(Head=R(Z, 10)))),
                         (0.88, P(roar, bones(Head=R(Z, -10)))), (1.0, stand)]),
@@ -498,8 +563,10 @@ def robot():
                         (1.0, P(crouch(0.45), lie_arm("Left", 82, 8, 6), lie_arm("Right", 84, 8, 6),
                                 bones(Hips=[R(X, 86), T(0, -0.8, -0.62)], Spine=R(X, 6), Spine1=R(X, 3),
                                       Head=[R(X, -12), R(Y, 28)]), _ground=True))]),
-        "windup_hook": (1.0, [(0.0, stand), (0.6, hook_back), (1.0, P(hook_back, bones(Spine1=R(Z, 6))))]),
-        "attack_hook": (0.7, [(0.0, hook_back), (0.2, hook_throw), (0.6, hook_throw), (1.0, stand)]),
+        "windup_hook": (1.0, [(0.0, stand), (0.35, hook_set), (0.8, hook_cock),
+                              (1.0, P(hook_cock, bones(Spine1=R(Z, 6), Hips=T(0, 0, -0.02))))]),
+        "attack_hook": (0.9, [(0.0, hook_cock), (0.1, hook_whip), (0.2, hook_release), (0.42, hook_follow),
+                              (0.62, hook_follow), (0.82, hook_settle), (1.0, stand)]),
         "windup_pilon": (1.0, [(0.0, stand), (0.6, pilon_up), (1.0, P(pilon_up, bones(Spine1=R(X, -4))))]),
         "attack_pilon": (0.8, [(0.0, pilon_up), (0.2, pilon_down), (0.5, pilon_down), (0.75, pilon_up),
                                (1.0, pilon_up)]),
@@ -531,6 +598,10 @@ def apply(arm, pose):
             h = arm.matrix_world @ pb.head
             if op[0] == "rot":
                 r = M.Rotation(math.radians(op[2]), 4, V(op[1]))
+                pb.matrix = M.Translation(h) @ r @ M.Translation(-h) @ pb.matrix
+            elif op[0] == "aim":
+                cur = ((arm.matrix_world @ pb.tail) - h).normalized()
+                r = cur.rotation_difference(V(op[1]).normalized()).to_matrix().to_4x4()
                 pb.matrix = M.Translation(h) @ r @ M.Translation(-h) @ pb.matrix
             elif op[0] == "move":
                 pb.matrix = M.Translation(V(op[1])) @ pb.matrix

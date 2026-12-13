@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-12 (Claude, fil « Intégrer le Contremaître au décor », 2e retour de Juan David : « encore cette teinte
+  blanchâtre », « il court comme un Golmon », « un vrai lancer », « il flotte, c'est une statue ») : **voile, course,
+  lancer, mort physique du Contremaître**. Voile : la couche de lueur additive des boss Tripo (`boss_model.gd >
+  _add_glow_overlay`) recevait le brouillard une 2e fois (lavande `#A3A3D6` dans la Cour) → `disable_fog` ; le
+  brouillard léger du décor reste (choix de Juan David). Clips refaits dans le GLB (`anime_boss_tripo.py > robot`,
+  `--recuire robot`) : `windup_ram`/`attack_ram` (course de sprinteur, plus de clip prêté), `windup_hook`/`attack_hook`
+  (armé derrière l'épaule, lancer par-dessus). Mort : pantin Jolt (`src/gameplay/bosses/boss_ragdoll.gd`, données
+  `bosses.json > contremaitre > model > ragdoll`) : bascule avant (`topple_mps`), affaissement s'il reste à genoux
+  (`slump_*`), endormi une fois posé (une main coincée tremblait). data_version 223. Tests
+  `tests/integration/bosses/contremaitre_physique_test.gd` (vus en échec sans le correctif). Captures
+  `tools/qa/capture_contremaitre_gestes.gd -- <suffixe>`, `capture_mort_boss_jeu.gd -- contremaitre <dossier> <suffixe>`
+  → `production/qa/evidence/contremaitre-2026-12-12/`. À juger sur PC : rythme de la course, lancer, chute (F1).
 - 2026-12-12 (Claude, fil « Refaire l'assemblage du Grand Recycleur », 2e retour de Juan David : « qu'il se
   construise comme un Lego », scies en dernier, boss qui flotte) : **Recycleur construit pièce par pièce**. Nouveau
   shader `assets/shaders/boss_lego_build.gdshader` : chaque sommet est rattaché au segment d'os le plus proche, donc
