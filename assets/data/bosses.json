@@ -593,7 +593,7 @@
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
 			"death_impacts": [{"at_s": 1.17, "power": 1.0}],
 			"ragdoll": {
-				"_doc": "Vrai pantin physique à la mort (boss_ragdoll.gd, Juan David 2026-12-13 : « la mort n'est toujours pas naturelle », « les doigts buggent ») : après le dernier croassement (at_s) le clip s'arrête, le corps tombe de son poids, les pattes s'écartent sous le ventre et les pieds (doigts compris) se couchent sur le sol. Clés : voir contremaitre.",
+				"_doc": "Pantin à la mort (boss_ragdoll.gd), clés : voir contremaitre.",
 				"at_s": 0.85,
 				"push_mps": 0.0,
 				"drop_mps": 1.5,
@@ -625,7 +625,7 @@
 			},
 			"scene": "res://assets/models/bosses/bos_mere_crachat_tripo.glb",
 			"shatter": {
-				"_doc": "Mort de la Mère-Crachat (Juan David, 2026-12-10, refaite le 2026-12-12 en vraie physique : anime_boss_tripo.py > PHYSICS) : s'écrase à plat, pattes écartées, ventre qui éclate et flaque visqueuse au choc mesuré (1,17 s depuis la mort). Clés : voir astrarique.",
+				"_doc": "Mort de la Mère-Crachat : ventre qui éclate et flaque visqueuse au choc (s depuis la mort). Clés : voir astrarique.",
 				"at_s": 1.17,
 				"keep_body": true,
 				"pieces": [],
@@ -870,7 +870,7 @@
 			"_doc": "Modèle riggé (boss_model.gd) : scene = GLB (scene_repli = ancien GLB si scene manque), glow_tint (lueur additive des modèles sans carte de lueur, couleur × glow), scale, loops (clips en boucle), step_interval s, telegraph (couleur), glow, glow_boost, brightness (1 = tel quel), offset_y m.",
 			"death_impacts": [{"at_s": 1.97, "power": 0.45}, {"at_s": 2.13, "power": 1.0}],
 			"ragdoll": {
-				"_doc": "Vrai pantin physique à la mort (boss_ragdoll.gd, Juan David 2026-12-13 : « la mort n'est toujours pas naturelle ») : bras arrachés (shatter), puis le corps bascule en arrière (push_mps vers l'arrière, topple_mps < 0 : le haut part en arrière) et s'écrase de son poids. Clés : voir contremaitre.",
+				"_doc": "Pantin à la mort, bascule en arrière (topple_mps < 0). Voir contremaitre.",
 				"at_s": 0.6,
 				"push_mps": 1.2,
 				"drop_mps": 0.5,
