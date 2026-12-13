@@ -163,3 +163,21 @@ func test_craters_are_capped() -> void:
 		BossImpactFx.crater(world, Vector3(float(i), 0.0, 0.0), 2.0)
 	await get_tree().process_frame
 	assert_int(world.find_children("*", "Decal", true, false).size()).is_less_equal(cap)
+
+
+## Captures du 2026-12-13 : les éclats des émetteurs en anneau sortaient à la taille du maillage de base (boîtes de 1 m
+## rouges ou noires en plein écran) ; ils doivent garder la taille des gerbes (`FxBursts.PRESETS > size`)
+func test_ring_emitters_keep_burst_particle_size() -> void:
+	# Arrange
+	var world := _world()
+	# Act
+	BossImpactFx.disc(world, Vector3.ZERO, 4.0, "grand_recycleur", "claws")
+	var wave := ShockwaveFx.make(world, Vector3.ZERO, 12.0, 1.0, 0.6, "ferraille")
+	# Assert
+	var parts := world.find_children("*", "GPUParticles3D", true, false)
+	assert_int(parts.size()).is_greater(0)
+	for p: GPUParticles3D in parts:
+		var pm := p.process_material as ParticleProcessMaterial
+		if p.draw_pass_1 is BoxMesh:
+			assert_float(pm.scale_max).is_less_equal(0.3)
+	assert_object(wave).is_not_null()

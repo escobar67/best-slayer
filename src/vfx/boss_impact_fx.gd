@@ -276,7 +276,7 @@ static func _holder(world: Node, event: Array) -> Node3D:
 
 # Poussière qui roule sur le bord exact de la zone et éclats de matière (un émetteur en anneau, pas le réservoir commun)
 static func _edge_ring(holder: Node3D, at: Vector3, radius: float, look: Dictionary) -> void:
-	var dust := FxBursts._make(FxBursts.SMOKE)
+	var dust := ShockwaveFx.make_emitter(FxBursts.SMOKE)
 	dust.amount = clampi(roundi(radius * 6.0), 12, 40)
 	_ring_shape(dust, radius, Vector2(0.4, 1.3))
 	(dust.process_material as ParticleProcessMaterial).color = _c(look, "dust", "#6E655C", 0.8)
@@ -284,7 +284,7 @@ static func _edge_ring(holder: Node3D, at: Vector3, radius: float, look: Diction
 	holder.add_child(dust)
 	dust.global_position = at + Vector3.UP * 0.25
 	dust.restart()
-	var bits := FxBursts._make(ShockwaveFx._kind(str(look.get("debris", "debris"))))
+	var bits := ShockwaveFx.make_emitter(ShockwaveFx._kind(str(look.get("debris", "debris"))), 1.5)
 	bits.amount = clampi(roundi(radius * 7.0), 14, 48)
 	_ring_shape(bits, radius * 0.85, Vector2(3.0, 7.0))
 	(bits.process_material as ParticleProcessMaterial).color = _c(look, "debris_color", "#5E564F")

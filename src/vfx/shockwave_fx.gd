@@ -271,7 +271,7 @@ static func _add_front(node: MeshInstance3D, look: Dictionary, width: float, hei
 		kinds.append([FxBursts.SPARKS, _color(look.get("ember", "#FF7A1A")), int(float(look.get("sparks", 0.0)) * 40.0),
 				Vector2(4.0, 9.0), 0.4])
 	for k: Array in kinds:
-		var p := FxBursts._make(int(k[0]))
+		var p := make_emitter(int(k[0]), 1.5)
 		p.amount = maxi(int(k[2]), 4)
 		p.one_shot = false
 		p.explosiveness = 0.0
@@ -298,6 +298,17 @@ static func _add_front(node: MeshInstance3D, look: Dictionary, width: float, hei
 		p.position = Vector3(0.0, height * 0.5 + width * 0.05, 0.0)
 		list.append(p)
 	node.set_meta(&"front", list)
+
+
+## Émetteur `FxBursts` de type `kind` créé hors réservoir, à la taille de particule de son préréglage × `mult`
+## (`_make` laisse l'échelle à 1 : des éclats d'1 m, boîtes plein écran sur les captures du 2026-12-13).
+static func make_emitter(kind: int, mult := 1.0) -> GPUParticles3D:
+	var p := FxBursts._make(kind)
+	var s: Array = FxBursts.PRESETS[kind]["size"]
+	var pm := p.process_material as ParticleProcessMaterial
+	pm.scale_min = float(s[0]) * mult
+	pm.scale_max = float(s[1]) * mult
+	return p
 
 
 static func _kind(name: String) -> int:
