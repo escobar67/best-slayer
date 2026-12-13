@@ -13,6 +13,7 @@ var fire_interval := 2.4
 var windup_base := 0.6
 var windup_time := 0.6
 var projectile_speed := 11.0
+var windup_swell := 0.15
 
 var _fire_cooldown := 1.5
 var _strafe_sign := 1.0
@@ -31,6 +32,7 @@ func _setup() -> void:
 	windup_base = float(data.get("windup", 0.6))
 	projectile_speed = float(data.get("projectile_speed", 11.0))
 	recover_time = float(data.get("recover", 0.4))
+	windup_swell = float(data.get("windup_swell", 0.15))
 	los_reposition_after = float(data.get("los_reposition_after", 3.0))
 	if not Rng.is_authority():
 		return   # invité réseau (plan multijoueur E13a) : une réplique ne tire aucun hasard ; l'hôte décide
@@ -72,7 +74,9 @@ func _think(delta: float) -> Vector3:
 		Phase.WINDUP:
 			var t := clampf(phase_time / windup_time, 0.0, 1.0)
 			set_glow(t * 5.0)
-			body.scale = Vector3.ONE * _visual_scale * (1.0 + 0.15 * t)
+			# Gonflement (enemies.json > tireur > windup_swell ; 0 depuis 2026-12-10 : fer rigide, la préparation se lit
+			# à l'animation mécanique et à la lueur)
+			body.scale = Vector3.ONE * _visual_scale * (1.0 + windup_swell * t)
 			if phase_time >= windup_time:
 				set_phase(Phase.ACTIVE)
 				_fire(dir)
@@ -101,6 +105,8 @@ func _fire(dir: Vector3) -> void:
 	projectile.set("reflect_damage_mult", float(data.get("reflect_damage_mult", 2.0)))
 	get_parent().add_child(projectile)
 	projectile.global_position = global_position + Vector3(0.0, 1.0 * _visual_scale, 0.0) + dir * 0.7
+	# Coup de canon métallique (audio.json > enemy_shots ; 2026-12-10, « une petite machine de métal »)
+	Audio.play_enemy_shot(enemy_id, projectile.global_position)
 
 
 func _has_line_of_sight() -> bool:

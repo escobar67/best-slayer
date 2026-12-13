@@ -29,6 +29,7 @@ func after_test() -> void:
 
 
 func _start_solo() -> void:
+	Settings.gameplay["offer_reserve"] = false   # ce test couvre l'ouverture immédiate du solo (la réserve est testée à part)
 	arena = (load("res://src/levels/arena/arena.tscn") as PackedScene).instantiate()
 	add_child(arena)
 	await get_tree().physics_frame

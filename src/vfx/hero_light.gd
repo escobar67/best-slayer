@@ -1,7 +1,9 @@
 extends RefCounted
 ## Règles de la lumière des attaques des héros (fil « Corriger la lumière des attaques », 2026-12-08).
 ## Règle de Juan David : la lumière vient de ce qui se passe à l'écran (impact, zone, trajectoire), jamais du héros ni
-## de son arme. Réglages `feedback.json > hero_light`. Présentation locale seulement (ADR-0005) : rien ici ne touche
+## de son arme. Réglages `feedback.json > hero_light`. Nuance (Juan David, 2026-12-10) : au repos, la lame du Fantassin et
+## les gemmes de Brèche portent une très faible lueur, fixe, sur le héros et le sol tout près (`hero_glow_light.gd`) ;
+## elle ne monte jamais pendant les coups. Présentation locale seulement (ADR-0005) : rien ici ne touche
 ## aux dégâts ni à la simulation.
 ##   var e := HeroLight.weapon_emission(HeroLight.cfg(), 3.0, 4.8)   # éclat de l'épée au pic d'un coup
 

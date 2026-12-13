@@ -339,6 +339,57 @@ transformation propre au personnage, sur le même modèle que R14 :
 Fantassin « Lame de l'Aube », Sévère « Reine des Braises », Brèche « Citadelle vivante », Demain-9 « Spectre de
 Demain ». Les valeurs sont dans `transformations.awakenings`.
 
+### R16 — Légendaires de comportement (audit AAA 2026-12-09, constat 8 — lot 1, à valider par Juan David)
+Un légendaire commun à tous les héros ne se contente plus d'un pourcentage : il **change une règle du combat**. Il
+garde une stat de sa famille (≈ la moitié de son budget, il compte toujours pour R14) et ajoute un effet visible
+(`assets/data/loot_items.json > special_params`, code `src/gameplay/items/item_behaviors.gd`).
+
+| Objet (id) | Effet | Règle | Couleur |
+|---|---|---|---|
+| Lame du Carnage (`puissance_legendaire`) | `kill_burst` | une victime explose (20, r 3 m) ; une victime de l'explosion n'explose pas | orange (explosion) |
+| Lame-tempête (`cadence_legendaire`) | `blade_wave` | tous les 6 ennemis touchés, onde tranchante en ligne (9 m, 26) | rouge (corps à corps) |
+| Cœur de titan (`vitalite_legendaire`) | `blood_nova` | passer sous 35 % de PV : +25 % PV max, onde qui repousse ; recharge 25 s | ivoire |
+| Carapace d'épines (`armure_legendaire`) | `thorns` | l'attaquant au contact (≤ 4,5 m) prend 60 % du coup + 6 et est étourdi 0,4 s | acier |
+| Catalyseur (`canalisation_legendaire`) | `skill_empower` | après la compétence, les 3 attaques suivantes qui touchent explosent (24, r 2,6 m) | turquoise |
+| Pas de foudre (`recharge_legendaire`) | `dash_through` | fin du dash : les ennemis traversés prennent 18 (foudre) et sont étourdis 0,6 s | bleu électrique |
+
+Règles communes : dégâts par `Combat.hit` (rien sans l'autorité), étiquette propre à chaque effet (bilan de fin de
+partie, `hud.json > end_recap > item_tags`), un dégât d'effet ne relance aucun effet (profondeur ≤ 1), aucun tirage
+aléatoire. Budget F3 : chaque effet vaut 4 points ; stat restante ≈ 4 points (Lame du Carnage : 2,3, famille exemptée).
+Suite prévue (lots 2 et 3) : les épiques puis les super rares génériques, pour atteindre « à partir de super rare, chaque
+objet change un comportement » ; synergies nommées entre deux familles.
+
+**Lot 2 (2026-12-10) — épiques de famille.** Même principe, effet plus modeste et sur un autre déclencheur que le
+légendaire de la même famille ; l'objet garde environ la moitié de sa stat. Effets cumulables (dégâts × exemplaires).
+
+| Objet (id) | Effet | Règle | Couleur |
+|---|---|---|---|
+| Éclats du bourreau (`puissance_epique`) | `kill_shards` | une victime projette 2 éclats (16) vers les 2 ennemis les plus proches à 7 m | rouge |
+| Danse des lames (`cadence_epique`) | `whirl_cleave` | tous les 10 ennemis touchés, tourbillon autour du héros (14, r 3 m) | rouge |
+| Sang de la meute (`vitalite_epique`) | `kill_pulse` | toutes les 5 éliminations, +6 % PV max et onde qui repousse (8, r 3 m) | ivoire |
+| Plaques réactives (`armure_epique`) | `guard_shock` | tous les 3 coups reçus, onde qui repousse (12, r 3,5 m) | acier |
+| Résonance (`canalisation_epique`) | `skill_nova` | chaque compétence libère une onde autour du héros (20, r 3,2 m) | turquoise |
+| Arrivée fracassante (`recharge_epique`) | `dash_landing` | fin du dash : onde au point d'arrivée (12, r 2,4 m), étourdit 0,3 s | bleu pâle |
+
+Budget F3 : chaque effet vaut 3,5 points (au-dessus de `unique_generator.effect_max_points` : jamais tiré pour un
+Unique), stat restante ≈ 2,3 points. Un ennemi tué par un effet d'élimination n'en relance aucun (profondeur 1).
+
+**Lot 3 (2026-12-11) — super rares de famille.** Un petit effet sur un troisième déclencheur, différent de ceux de
+l'épique et du légendaire de la même famille ; l'objet garde environ la moitié de sa stat. Effets cumulables.
+
+| Objet (id) | Effet | Règle | Couleur |
+|---|---|---|---|
+| Élan du bourreau (`puissance_super_rare`) | `dash_strike` | après un dash, la prochaine attaque qui touche frappe en zone (18, r 2,2 m) ; une seule frappe par dash | rouge |
+| Lames en éventail (`cadence_super_rare`) | `skill_fan` | chaque compétence lance 3 lames en éventail (±30°, 6 m, 12 chacune) | rouge |
+| Sève de combat (`vitalite_super_rare`) | `hit_mend` | tous les 15 ennemis touchés, +3 % PV max | ivoire |
+| Égide (`armure_super_rare`) | `skill_ward` | chaque compétence donne un bouclier de 20 points pendant 4 s, absorbé avant les PV | acier |
+| Contre-courant (`canalisation_super_rare`) | `hurt_recharge` | un coup reçu retire 1 s à la recharge de la compétence (au plus toutes les 3 s, plancher du héros) | turquoise |
+| Sursaut (`recharge_super_rare`) | `skill_dash_reset` | chaque compétence recharge aussitôt le dash | bleu pâle |
+
+Budget F3 : chaque effet vaut 1,5 point, stat restante ≈ 1,4 point. Ces effets sont sous
+`unique_generator.effect_max_points` : ils sont listés dans `unique_generator.excluded_effects` pour ne jamais être tirés
+pour un Unique.
+
 ### F5 — Budget d'une transformation
 Une transformation vaut entre un super rare et un épique : `points(transformation) ∈ [3 × 0,75 ; 5 × 1,25]` avec
 la méthode F3 (effet `bulwark_pulse` : 3 points). Elle se sent d'abord par son effet visible (explosion, éclair,
@@ -364,6 +415,22 @@ puissance (×0,8), cadence (×0,7) → probabilité armure 2 / 3,5 = 57 %.
 | CA-12 | F5 | Chaque transformation et chaque Éveil valent entre 2,25 et 6,25 points (F5). |
 | CA-13 | R13 | Même graine ⇒ mêmes offres ; sur 20 000 tirages, Brèche reçoit plus d'armure que Sévère. |
 | CA-14 | R12 | La prise d'un objet crée l'effet visuel sur le héros (capture `production/qa/evidence/objets-*`). |
+| CA-15 | R16 | Les 6 légendaires de famille ont un `special` ; chacun entre 6 et 10 points (`tests/unit/items/item_behaviors_test.gd`). |
+| CA-16 | R16 | Chaque effet se déclenche sur son événement et seulement sur lui (`tests/integration/items/item_behaviors_combat_test.gd`). |
+| CA-17 | R16 | Les 6 épiques de famille ont un `special` distinct de celui de leur légendaire et restent dans le budget épique (`item_behaviors_test.gd`). |
+| CA-18 | R16 | Les 6 super rares de famille ont un `special` distinct de ceux de l'épique et du légendaire de leur famille et restent dans le budget super rare (`item_behaviors_test.gd`). |
+
+## Historique des réglages de `assets/data/loot_items.json` (2026-12-10, audit AAA constat 25)
+
+Les champs `_doc` / `_<clé>` de ce fichier ne gardent qu'une ligne par réglage (ce que c'est, l'unité, le sens). Le texte long d'avant, qui mêlait explication et historique des audits, est conservé ici tel quel, à raison d'une entrée par champ (chemin dans le JSON, puis l'ancien texte). Aucune valeur de réglage n'a changé.
+
+- **`loot_items.json` `special_params/storm_undertow/_doc`** : Refonte (audit des héros 2026-12-05) : pleine puissance (0,65 → 1,0) avec le bonus de la Tempête d'Emprise, arrachement autorisé, aspiration vers le héros (boss exclus).
+- **`loot_items.json` `unique_generator/_doc`** : GDD Objets & raretés F4 : budget int_range(budget), effet de ≤ effect_max_points, stat principale ceil(primary_share × (B − e)) points en couche mult (clés *_x de main_pool), le reste en add/flat (secondary_pool) ; primary_pool : lu seulement par tools/balance/multijoueur/pve/sim.py ; points comptés avec la table `budget` (seule table de budget, audit point 53). Nom tiré sans remise (préfixe × propriétaire). stat_pool et special_pool : ancien générateur, conservés pour référence. max_per_match : Uniques au plus par joueur et par partie (GDD Objets R9, GDD Multijoueur PVE CA-13 ; 0 = sans limite), lu par ItemDB.roll_choices.
+- **`loot_items.json` `budget/_comment`** : GDD Objets & raretés F3 : budget de puissance par rareté (tolérance ±25 %), valeur d'un point par stat, coût des effets. Couche mult : points = 1,5 × |facteur − 1| / unité. Malus comptés à 50 %.
+- **`loot_items.json` `budget/_exempt_doc`** : return_skill_refund_legendaire : audit des héros 2026-12-05, 0,7 → 0,5 pour casser Premier pas + Boucle temporelle ; sa valeur seule (5 points) reste sous la cible légendaire, sa force est dans la combinaison.
+- **`loot_items.json` `hero_affinity/_doc`** : GDD Objets & raretés R13, F6 : poids d'une famille dans le tirage d'un objet d'une rareté donnée, par héros (1 par défaut, borné à [0,25 ; 3]). Ne change pas la rareté de l'offre. Réglées le 2026-11-22 pour la parité des héros à 20 min (GDD Multijoueur PVE B10, CA-16 ; tests/balance/power_curve_test.gd) : plus d'offensif pour le Fantassin et Brèche, moins pour Demain-9 (ses critiques s'empilaient), sans toucher au niveau 1 (R7).
+- **`loot_items.json` `transformations/_doc`** : GDD Objets & raretés R14, R15, F5 : `threshold` exemplaires d'une famille (ou `awakening_threshold` augments de kit du héros) transforment le héros une fois par partie. stats : même format qu'un objet (source transfo:<id>) ; special : +1 au compteur de l'effet. color : aura et bannière, hors des couleurs réservées (GDD Multijoueur PVE L1 : le Bourreau est argent acier depuis le 2026-11-22, il était rouge comme le corps à corps ennemi). Budget : entre un super rare et un épique (F5 : [3 × 0,75 ; 5 × 1,25] points). scale : taille du modèle (présentation).
+- **`loot_items.json` `pickup_fx/_doc`** : GDD Objets & raretés R12 : retour visuel et sonore à la prise d'un objet (présentation locale, aucune pause). ring : rayon de l'anneau au sol (m) ; pillar : hauteur de la colonne (m, 0 = aucune) ; seconds : durée ; sound : événement audio. Texte du nom et de l'effet (2026-12-02, audit du 30 : il couvrait le héros et les ennemis près de la caméra d'épaule) : text_seconds durée (s), text_rise montée (m), text_height hauteur de départ au-dessus des pieds (m), text_stack décalage entre deux textes (m), text_font_size taille de police, text_fixed_size taille constante à l'écran quelle que soit la distance, text_pixel_size taille d'un pixel de police (avec text_fixed_size, rapportée à l'écran). Audit visuel du 2026-12-03 (axe 3) : nom en Cinzel (text_font_size), ligne d'effet dessous en Inter plus petite (text_effect_font_size), texte décalé à droite du héros de text_offset_x pixels de police pour ne plus couvrir sa tête ni l'action devant lui.
 
 ## Open Questions
 

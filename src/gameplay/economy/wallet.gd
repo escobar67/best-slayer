@@ -94,12 +94,12 @@ func refusal(costs: Dictionary) -> String:
 		var id := str(key)
 		var n := int(costs[key])
 		if not has_resource(id):
-			return "Ressource inconnue : %s" % id
+			return TranslationServer.translate("Ressource inconnue : %s") % id
 		if n < 0:
-			return "Coût invalide"
+			return TranslationServer.translate("Coût invalide")
 		if amount(id) < n:
 			missing.append("%d %s" % [n - amount(id), short_name(id)])
-	return "Il manque " + " et ".join(missing) if not missing.is_empty() else ""
+	return TranslationServer.translate("Il manque %s") % TranslationServer.translate(" et ").join(missing) if not missing.is_empty() else ""
 
 
 ## Dépense tout ou rien. Renvoie {"ok": bool, "reason": String} ; un refus ne modifie rien.

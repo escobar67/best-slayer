@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"_doc": "Forge de l'arme (Vulcain 2.0), par héros. Chaque achat monte une voie d'un rang ; le rang de l'arme est la somme des voies. Coût du prochain rang r (0 = premier) : or = ceil(gold_base × gold_growth^r), ferrite = r + 1. Les stats d'une voie utilisent les clés d'objet (item_stat_map de stats.json) et se cumulent par rang. Mutations : or + os de rouille, débloquées aux rangs d'arme `ranks`.",
+	"_doc": "Forge de l'arme par héros : chaque achat monte une voie d'un rang ; coût du rang r = or ceil(gold_base × gold_growth^r) + ferrite r + 1 ; stats en clés d'objet (item_stat_map), cumulées par rang ; mutations aux rangs `ranks`.",
 	"max_rank": 7,
 	"cost": {
 		"gold_base": 40,
@@ -159,7 +159,7 @@
 		}
 	},
 	"enchant": {
-		"_doc": "Enchantement d'objets (GDD Artisanat d'objets n° 19, règle 3 et F3). Un objet détenu reçoit UN effet secondaire choisi parmi `choices` propositions tirées (flux craft:<slot>, pondérées par `weight` (entier), gardées pour cet objet : rouvrir l'écran ne relance pas). Puissance = stats × rarity_power[rareté de l'objet] (commun ×1 ≈ la moitié d'un objet commun de la même stat). Coût : `cost` (Sève de Néon + or). Stats en clés d'objet (item_stat_map de stats.json), posées sous la source enchant:<objet>.",
+		"_doc": "Enchantement d'objets (GDD Artisanat d'objets n° 19) : UN effet secondaire parmi `choices` propositions tirées (flux craft:<slot>, poids entier, conservées) ; puissance = stats × rarity_power[rareté] ; coût `cost` ; source enchant:<objet>.",
 		"cost": {
 			"sap": 1,
 			"gold": 30

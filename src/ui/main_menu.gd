@@ -19,6 +19,7 @@ const ConfirmDialog := preload("res://src/ui/confirm_dialog.gd")
 const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const LoadingScreen := preload("res://src/ui/loading_screen.gd")
+const PracticeRules := preload("res://src/gameplay/match/practice_rules.gd")
 const ObsidianShard := preload("res://src/vfx/obsidian_shard.gd")
 const HeroSheet := preload("res://src/ui/hero_sheet_model.gd")
 const HeroWatermark := preload("res://src/ui/hero_watermark.gd")
@@ -37,6 +38,19 @@ const SWORD_MODEL := preload("res://assets/models/weapons/wpn_epee_fantassin.glb
 
 var _resume_button: Button
 var _tutorial_button: Button
+## Accueil (refonte AAA du 2026-12-10) : marge gauche commune (base 1920×1080), largeur des entrées, des colonnes de la
+## grille secondaire et du logo ; voile, aide des touches et apparition en cascade.
+const MENU_MARGIN := 132
+const MENU_W := 470
+const SECONDARY_W := 252
+const SECONDARY_GAP := 12
+const LOGO_SIZE := Vector2(520, 174)
+const IVORY_DIM := Color(0.82, 0.8, 0.76)
+var _veil: Control
+var _hints: Control
+var _hint_cap: Label
+var _logo_rect: Control
+var _intro: Tween
 const OptionsMenu := preload("res://src/ui/options_menu.gd")
 const CreditsScreen := preload("res://src/ui/credits_screen.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
@@ -118,14 +132,27 @@ func _ready() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_backdrop = UiTheme.backdrop("bg_accueil")
 	add_child(_backdrop)
-	# Menu dans la moitié gauche, sombre sur l'illustration ; le héros et l'orage restent visibles à droite
+	# Voile sombre à gauche (refonte AAA du 2026-12-10) : le menu ne flotte plus sur l'architecture ; le héros reste net
+	_veil = _menu_veil()
+	add_child(_veil)
+	# Sous-écrans (options, crédits, salon) centrés dans la moitié gauche ; l'accueil, lui, s'aligne sur une marge fixe
 	var center := CenterContainer.new()
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.anchor_right = 0.43
+	var frame := MarginContainer.new()
+	frame.name = "MenuFrame"
+	add_child(frame)
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame.anchor_right = 0.46
+	frame.add_theme_constant_override("margin_left", MENU_MARGIN)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	center.add_child(box)
+	box.name = "MainBox"
+	box.add_theme_constant_override("separation", 4)
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	frame.add_child(box)
 	_main_box = box
 	_options = OptionsMenu.new()
 	_options.visible = false
@@ -144,14 +171,8 @@ func _ready() -> void:
 	_net_panel.connect("closed", func() -> void:
 		_main_box.visible = true
 		_hero_button.grab_focus())
-	var title := TextureRect.new()
-	title.name = "Logo"
-	title.texture = UiTheme.texture("title")
-	title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	title.custom_minimum_size = Vector2(440, 147)
-	box.add_child(title)
-	box.add_child(_spacer(2))
+	box.add_child(_logo())
+	box.add_child(_spacer(26))
 	if ProfileService.has_suspend():
 		var info: Dictionary = ProfileService.suspend_info()
 		_resume_button = _button(LaunchModel.resume_label(info), _resume)
@@ -178,45 +199,69 @@ func _ready() -> void:
 		bug.name = "BugReportButton"
 		box.add_child(bug)
 	# Salon en ligne : l'adieu part avant la fermeture (délai borné, audit point 10) ; hors session : immédiat
-	box.add_child(_button(tr("pause.quit"), func() -> void: NetSession.quit_game(get_tree())))
-	# Ligne secondaire : le hub (records, vestiaire, maîtrise) et la Cour des Astres Morts, plus discrets
-	var extra_row := HBoxContainer.new()
+	var quit := _button(tr("pause.quit"), func() -> void: NetSession.quit_game(get_tree()))
+	quit.name = "QuitButton"
+	box.add_child(quit)
+	# Filet de séparation : les entrées principales d'un côté, les liens secondaires de l'autre
+	box.add_child(_spacer(14))
+	box.add_child(_separator())
+	box.add_child(_spacer(8))
+	# Liens secondaires (refonte AAA du 2026-12-10) : une seule grille à deux colonnes de même largeur, alignée sur la
+	# marge des entrées principales : hub, Cour des Astres Morts, crédits, Entraînement (outil de test, éditeur seul),
+	# puis la coop en ligne. L'ordre validé des entrées principales ne change pas.
+	var extra_row := GridContainer.new()
 	extra_row.name = "ExtraRow"
-	extra_row.add_theme_constant_override("separation", 8)
-	for b: Button in [_button(tr("menu.hub"), func() -> void: get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")),
+	extra_row.columns = 2
+	extra_row.add_theme_constant_override("h_separation", SECONDARY_GAP)
+	extra_row.add_theme_constant_override("v_separation", 2)
+	var extras: Array[Button] = [_button(tr("menu.hub"), func() -> void: get_tree().change_scene_to_file("res://src/levels/hub/hub.tscn")),
 			_button(tr("menu.court"), func() -> void:
 				get_tree().change_scene_to_file("res://src/levels/astres_morts/cour_des_astres_morts.tscn")),
-			_credits_entry()]:
-		b.custom_minimum_size = Vector2(0, 38)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 15)
-		b.modulate = Color(1, 1, 1, 0.8)
+			_credits_entry()]
+	# Mode Entraînement (outil de test, `practice_rules.gd`) : seulement depuis l'éditeur, jamais dans un export ; un
+	# petit cartouche « TEST » le distingue des vrais modes de jeu (et rien d'or : l'or est réservé aux récompenses)
+	if PracticeRules.available(OS.has_feature("editor")):
+		var practice := _button(tr("menu.practice"), _start_practice)
+		practice.name = "PracticeButton"
+		practice.add_child(_tag(tr("menu.practice_tag")))
+		extras.append(practice)
+	for b: Button in extras:
+		_secondary(b)
 		extra_row.add_child(b)
 	box.add_child(extra_row)
-	# Coop en réseau, PROVISOIRE (plan multijoueur E10a) : ligne secondaire, comme le hub, pour ne pas changer l'ordre
-	# validé de l'accueil. « Héberger » ouvre le salon de l'hôte ; « Rejoindre… » demande l'adresse de l'hôte.
+	# Coop en réseau, PROVISOIRE (plan multijoueur E10a) : même grille. « Héberger » ouvre le salon de l'hôte ;
+	# « Rejoindre… » demande l'adresse de l'hôte.
 	var net_row := HBoxContainer.new()
 	net_row.name = "NetRow"
-	net_row.add_theme_constant_override("separation", 8)
+	net_row.add_theme_constant_override("separation", SECONDARY_GAP)
 	for pair in [["NetHostButton", tr("menu.net_host"), "host"], ["NetJoinButton", tr("menu.net_join"), "join"]]:
 		var nb := _button(str(pair[1]), _open_net.bind(str(pair[2])))
 		nb.name = str(pair[0])
-		nb.custom_minimum_size = Vector2(0, 38)
-		nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nb.add_theme_font_size_override("font_size", 15)
-		nb.modulate = Color(1, 1, 1, 0.8)
+		_secondary(nb)
 		net_row.add_child(nb)
 	box.add_child(net_row)
 	if UiTheme.is_celeste():
 		_style_menu_column(box)
-	box.add_child(_spacer(4))
-	_stats = _label("", 14, Color(0.75, 0.78, 0.84))
-	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_stats.custom_minimum_size = Vector2(440, 0)
-	box.add_child(_stats)
+	_wire_menu_feedback(box)
+	# Statistiques du profil : pied de page discret au-dessus de la version (plus dans la colonne du menu)
+	_stats = _label("", 18, Color(IVORY_DIM, 0.62))
+	_stats.name = "StatsLabel"
+	_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	add_child(_stats)
+	_stats.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_stats.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_stats.offset_left = 16.0
+	_stats.offset_right = 1016.0
+	_stats.offset_top = -66.0
+	_stats.offset_bottom = -42.0
+	_main_box.visibility_changed.connect(func() -> void: _stats.visible = _main_box.visible)
 	_show_stats()
+	# Aide des touches en bas à droite : clavier ou manette selon le dernier appareil utilisé
+	_hints = _key_hints()
+	add_child(_hints)
+	_main_box.visibility_changed.connect(func() -> void: _hints.visible = _main_box.visible)
 	# Version du build (testeurs) en bas à gauche : version, build et data_version
-	var version := _label(BuildInfo.label(build_info, GameData.data_version, tr("menu.version_label")), 14, Color(0.7, 0.72, 0.78, 0.85))
+	var version := _label(BuildInfo.label(build_info, GameData.data_version, tr("menu.version_label")), 14, Color(IVORY_DIM, 0.5))
 	version.name = "VersionLabel"
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	add_child(version)
@@ -234,10 +279,12 @@ func _ready() -> void:
 		var roster_open := _roster_panel != null and _roster_panel.visible
 		_backdrop.texture = UiTheme.texture("bg_selection_heros" if roster_open else "bg_accueil")
 		_backdrop.modulate = Color(0.55, 0.55, 0.6) if not _main_box.visible else Color.WHITE
+		_veil.visible = _main_box.visible
 	_main_box.visibility_changed.connect(relayout)
 	_roster_panel.visibility_changed.connect(relayout)
 	# CA-02 : « Reprendre la partie » (s'il existe) a le focus à l'ouverture (navigation manette)
 	(_resume_button if _resume_button != null else _tutorial_button).grab_focus.call_deferred()
+	_play_intro()
 	# Retour forcé d'une coop en réseau (refus, hôte parti, partie finie) : le message s'affiche à l'arrivée
 	var notice := NetSession.take_notice()
 	var session := NetSession.find(get_tree())
@@ -333,7 +380,7 @@ func _build_roster_panel() -> void:
 	_roster_panel.add_child(_choose_button)
 	_back_hero = _button(tr("menu.back"), _close_roster)
 	_back_hero.custom_minimum_size = Vector2(120, 40)
-	_back_hero.add_theme_font_size_override("font_size", 16)
+	_back_hero.add_theme_font_size_override("font_size", 18)
 	_place(_back_hero, Rect2(0.025, 0.035, 0.09, 0.055))
 	_roster_panel.add_child(_back_hero)
 	var actions := HBoxContainer.new()
@@ -504,7 +551,7 @@ func _build_launch_settings() -> VBoxContainer:
 	for mode: String in LaunchModel.MODES:
 		var b := _button(LaunchModel.MODES[mode], _pick_mode.bind(mode))
 		b.custom_minimum_size = Vector2(0, 40)
-		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_font_size_override("font_size", 18)
 		UiTheme.compact_button(b, 6)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.toggle_mode = true
@@ -523,23 +570,23 @@ func _build_launch_settings() -> VBoxContainer:
 		var b := _button(str(DifficultyRules.level(waves, id).get("label", id)), _set_difficulty.bind(id))
 		b.custom_minimum_size = Vector2(0, 40)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_font_size_override("font_size", 18)
 		UiTheme.compact_button(b)
 		b.toggle_mode = true
 		b.button_group = difficulty_group
 		row.add_child(b)
 		_difficulty_buttons[id] = b
-	_difficulty_info = _left(_label("", 13, Color(0.82, 0.84, 0.9)))
+	_difficulty_info = _left(_label("", 18, Color(0.82, 0.84, 0.9)))
 	_difficulty_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_difficulty_info.custom_minimum_size = Vector2(0, 36)
 	column.add_child(_difficulty_info)
-	column.add_child(_tech(_left(_label(tr("menu.seed"), 16, Color.WHITE))))
+	column.add_child(_tech(_left(_label(tr("menu.seed"), 18, Color.WHITE))))
 	_seed_edit = LineEdit.new()
 	_seed_edit.placeholder_text = tr("menu.seed_hint")
 	_seed_edit.custom_minimum_size = Vector2(0, 36)
-	_seed_edit.add_theme_font_size_override("font_size", 13)
+	_seed_edit.add_theme_font_size_override("font_size", 18)
 	column.add_child(_seed_edit)
-	_seed_error = _left(_label("", 14, Color(1, 0.4, 0.35)))
+	_seed_error = _left(_label("", 18, Color(1, 0.4, 0.35)))
 	_seed_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_seed_error.visible = false
 	column.add_child(_seed_error)
@@ -563,7 +610,7 @@ func _build_map_choice(column: VBoxContainer) -> void:
 		b.name = "Map_" + id
 		b.custom_minimum_size = Vector2(0, 40)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_font_size_override("font_size", 18)
 		UiTheme.compact_button(b)
 		b.toggle_mode = true
 		b.button_group = group
@@ -575,7 +622,7 @@ func _build_map_choice(column: VBoxContainer) -> void:
 	_map_vignette = MapVignette.new()
 	_map_vignette.name = "MapVignette"
 	column.add_child(_map_vignette)
-	_map_info = _left(_label("", 13, Color(0.82, 0.84, 0.9)))
+	_map_info = _left(_label("", 18, Color(0.82, 0.84, 0.9)))
 	_map_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_map_info.custom_minimum_size = Vector2(0, 18)
 	_map_info.visible = false
@@ -646,14 +693,14 @@ func _build_preview(parent: Control) -> void:
 	_stage_rim.omni_range = 4.0
 	_stage_rim.light_energy = 0.9
 	_preview_stage.add_child(_stage_rim)
-	var ring := MeshInstance3D.new()   # plateau : anneaux et graduations Céleste posés au sol, sans disque de pierre
+	var ring := MeshInstance3D.new()   # plateau : flaque de lumière au sol, sans aucun cercle (2026-12-10)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.7, 2.7)
 	quad.orientation = PlaneMesh.FACE_Y
 	ring.mesh = quad
 	ring.position.y = 0.01
 	_stage_ring = ShaderMaterial.new()
-	_stage_ring.shader = load("res://assets/shaders/fx_beacon_ring.gdshader")
+	_stage_ring.shader = load("res://assets/shaders/fx_light_pool.gdshader")
 	ring.material_override = _stage_ring
 	_preview_stage.add_child(ring)
 	var camera := Camera3D.new()
@@ -672,11 +719,11 @@ func _build_preview(parent: Control) -> void:
 	under.offset_top = 6
 	under.offset_bottom = 36
 	stage.add_child(under)
-	var hint := _label(tr("menu.rotate_hint"), 13, Color(0.75, 0.78, 0.86, 0.8))
+	var hint := _label(tr("menu.rotate_hint"), 18, Color(0.75, 0.78, 0.86, 0.8))
 	under.add_child(hint)
 	var concept_toggle := CheckButton.new()
 	concept_toggle.text = tr("menu.concept_art")
-	concept_toggle.add_theme_font_size_override("font_size", 14)
+	concept_toggle.add_theme_font_size_override("font_size", 18)
 	concept_toggle.toggled.connect(func(show_art: bool) -> void:
 		_preview_frame.visible = not show_art
 		_preview_art.visible = show_art
@@ -968,9 +1015,22 @@ func _start(mode: String, seed: int) -> void:
 	LoadingScreen.launch(get_tree(), MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map), LoadingScreen.solo_info())
 
 
+## Mode Entraînement : arène de la carte choisie, sans vagues ni mutateurs, panneau F1 (`practice_panel.gd`).
+func _start_practice() -> void:
+	NetSession.use_offline(get_tree())
+	MatchSettings.reset_players()
+	MatchSettings.mode = "complete"
+	MatchSettings.seed = 0
+	MatchSettings.mutators = "off"
+	MatchSettings.intro = false
+	MatchSettings.resume = {}
+	MatchSettings.practice = true
+	LoadingScreen.launch(get_tree(), MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map), LoadingScreen.solo_info())
+
+
 func _show_stats() -> void:
 	var st: Dictionary = (ProfileService.profile as Dictionary).get("stats", {})
-	if st.is_empty():
+	if st.is_empty() or int(st.get("played", 0)) <= 0:   # rien à montrer avant la première partie
 		return
 	var best := float(st.get("best_time", 0.0))
 	_stats.text = tr("menu.parties_victoires_eliminations_meilleur") % [
@@ -987,7 +1047,7 @@ func _show_data_notice() -> void:
 	if text.is_empty():
 		return
 	_data_notice_shown = true
-	var notice := _label(text, 13, Color(1.0, 0.72, 0.45, 0.9))
+	var notice := _label(text, 18, Color(1.0, 0.72, 0.45, 0.9))
 	notice.name = "DataDegradedLabel"
 	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -996,8 +1056,8 @@ func _show_data_notice() -> void:
 	notice.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	notice.offset_left = 16.0
 	notice.offset_right = 616.0
-	notice.offset_top = -64.0
-	notice.offset_bottom = -40.0
+	notice.offset_top = -90.0
+	notice.offset_bottom = -66.0
 	_main_box.visibility_changed.connect(func() -> void: notice.visible = _main_box.visible)
 
 
@@ -1033,20 +1093,237 @@ func _button(text: String, action: Callable) -> Button:
 	return b
 
 
-## Style d'interface nouveau : les entrées principales passent en texte seul (bandeau au survol), les lignes
-## secondaires (hub, coop) en petits liens, sans case autour de chaque bouton.
+## Style d'interface nouveau (refonte AAA du 2026-12-10, analyse critique extérieure) : entrées principales en texte
+## seul aligné à gauche (bandeau acier pâle au focus), liens secondaires en grille, sans case autour de chaque bouton.
 func _style_menu_column(box: VBoxContainer) -> void:
 	for child in box.get_children():
 		if child is Button:
-			(child as Button).theme_type_variation = &"MenuItem"
-			(child as Button).remove_theme_font_size_override("font_size")
-			(child as Button).custom_minimum_size = Vector2(440, 50)
-		elif child is HBoxContainer:
+			var b := child as Button
+			b.theme_type_variation = &"MenuItem"
+			b.remove_theme_font_size_override("font_size")
+			b.custom_minimum_size = Vector2(MENU_W, 56)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		elif child is HBoxContainer or child is GridContainer:
 			for b in child.get_children():
 				if b is Button:
 					(b as Button).theme_type_variation = &"MenuItemSmall"
 					(b as Button).remove_theme_font_size_override("font_size")
-					(b as Button).modulate = Color.WHITE
+					(b as Button).alignment = HORIZONTAL_ALIGNMENT_LEFT
+	# « Quitter » plus discret au repos, sans changer sa place
+	var quit := box.get_node_or_null("QuitButton") as Button
+	if quit != null:
+		quit.add_theme_color_override("font_color", Color(UiTheme.IVORY, 0.6))
+
+
+## Lien secondaire : largeur fixe d'une colonne de la grille (les deux rangées s'alignent), texte plus petit.
+func _secondary(b: Button) -> void:
+	b.custom_minimum_size = Vector2(SECONDARY_W, 40)
+	b.add_theme_font_size_override("font_size", 18)
+	b.clip_text = true
+
+
+## Logo : halo sombre derrière pour le détacher des arches, aligné sur la marge du menu.
+func _logo() -> Control:
+	var holder := Control.new()
+	holder.name = "LogoHolder"
+	holder.custom_minimum_size = LOGO_SIZE
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var halo := TextureRect.new()
+	var g := Gradient.new()
+	g.set_color(0, Color(0.02, 0.025, 0.035, 0.72))
+	g.set_color(1, Color(0.02, 0.025, 0.035, 0.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	halo.texture = tex
+	halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	halo.stretch_mode = TextureRect.STRETCH_SCALE
+	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(halo)
+	halo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	halo.offset_left = -80
+	halo.offset_right = 80
+	halo.offset_top = -50
+	halo.offset_bottom = 50
+	var title := TextureRect.new()
+	title.name = "Logo"
+	title.texture = UiTheme.texture("title")
+	title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(title)
+	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_logo_rect = holder
+	return holder
+
+
+## Filet entre entrées principales et liens secondaires : petit losange à gauche, trait ivoire qui s'estompe à droite.
+func _separator() -> Control:
+	var sep := Control.new()
+	sep.name = "MenuSeparator"
+	sep.custom_minimum_size = Vector2(MENU_W, 12)
+	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sep.draw.connect(func() -> void:
+		var y := sep.size.y * 0.5
+		var r := 3.5
+		var c := Color(UiTheme.IVORY, 0.45)
+		sep.draw_colored_polygon(PackedVector2Array([Vector2(18, y - r), Vector2(18 + r, y), Vector2(18, y + r),
+			Vector2(18 - r, y)]), c)
+		var steps := 10
+		for i in steps:
+			var x0 := 30.0 + (sep.size.x - 30.0) * float(i) / steps
+			var x1 := 30.0 + (sep.size.x - 30.0) * float(i + 1) / steps
+			sep.draw_line(Vector2(x0, y), Vector2(x1, y), Color(UiTheme.IVORY, 0.4 * (1.0 - float(i) / steps)), 1.5))
+	return sep
+
+
+## Cartouche discret à droite d'un lien (ex. « TEST » sur l'Entraînement) : petites capitales dans un filet fin.
+func _tag(text: String) -> Control:
+	var tag := PanelContainer.new()
+	tag.name = "Tag"
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0, 0, 0, 0.35)
+	box.border_color = Color(UiTheme.IVORY, 0.35)
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(3)
+	box.content_margin_left = 6
+	box.content_margin_right = 6
+	box.content_margin_top = 1
+	box.content_margin_bottom = 1
+	tag.add_theme_stylebox_override("panel", box)
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 18)
+	l.add_theme_color_override("font_color", Color(UiTheme.IVORY, 0.6))
+	tag.add_child(l)
+	# Placé une fois dans l'arbre, à sa taille minimale (thème connu), contre le bord droit du lien
+	tag.ready.connect(func() -> void:
+		tag.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 12))
+	return tag
+
+
+## Voile de lisibilité : dégradé horizontal sombre (82 % au bord gauche, nul à 46 % de la largeur) et dégradé bas.
+func _menu_veil() -> Control:
+	var veil := Control.new()
+	veil.name = "MenuVeil"
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for horizontal: bool in [true, false]:
+		var g := Gradient.new()
+		var ink := Color(0.027, 0.035, 0.047)
+		g.set_color(0, Color(ink, 0.82 if horizontal else 0.0))
+		g.set_color(1, Color(ink, 0.0 if horizontal else 0.6))
+		g.add_point(0.55 if horizontal else 0.45, Color(ink, 0.5 if horizontal else 0.12))
+		var tex := GradientTexture2D.new()
+		tex.gradient = g
+		tex.fill_from = Vector2.ZERO
+		tex.fill_to = Vector2(1, 0) if horizontal else Vector2(0, 1)
+		var r := TextureRect.new()
+		r.texture = tex
+		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		r.stretch_mode = TextureRect.STRETCH_SCALE
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		veil.add_child(r)
+		r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		if horizontal:
+			r.anchor_right = 0.46
+		else:
+			r.anchor_top = 0.8
+	return veil
+
+
+## Aide des touches (bas droite) : « Entrée  Valider » au clavier, « A  Valider » à la manette.
+func _key_hints() -> Control:
+	var row := HBoxContainer.new()
+	row.name = "KeyHints"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 8)
+	_hint_cap = Label.new()
+	_hint_cap.name = "HintKey"
+	var cap := StyleBoxFlat.new()
+	cap.bg_color = Color(0, 0, 0, 0.45)
+	cap.border_color = Color(UiTheme.IVORY, 0.6)
+	cap.set_border_width_all(1)
+	cap.set_corner_radius_all(5)
+	cap.content_margin_left = 8
+	cap.content_margin_right = 8
+	cap.content_margin_top = 1
+	cap.content_margin_bottom = 2
+	_hint_cap.add_theme_stylebox_override("normal", cap)
+	_hint_cap.add_theme_font_size_override("font_size", 18)
+	_hint_cap.add_theme_color_override("font_color", Color(UiTheme.IVORY, 0.9))
+	row.add_child(_hint_cap)
+	var what := _label(tr("menu.hint_confirm"), 18, Color(UiTheme.IVORY, 0.7))
+	row.add_child(what)
+	row.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	row.offset_left = -400.0
+	row.offset_top = -52.0
+	row.offset_right = -32.0
+	row.offset_bottom = -22.0
+	row.alignment = BoxContainer.ALIGNMENT_END
+	_set_hint_device(false)
+	return row
+
+
+func _set_hint_device(pad: bool) -> void:
+	if _hint_cap != null:
+		_hint_cap.text = tr("menu.hint_key_pad") if pad else tr("menu.hint_key_keyboard")
+
+
+## Un seul état actif : le survol de la souris déplace le focus (plus de double surbrillance survol + manette) ;
+## appuyé : léger écrasement du bouton (0,97) puis retour, ≤ 0,15 s.
+func _wire_menu_feedback(root: Node) -> void:
+	for n in root.find_children("*", "Button", true, false):
+		var b := n as Button
+		b.mouse_entered.connect(func() -> void:
+			if b.is_visible_in_tree() and not b.disabled:
+				b.grab_focus())
+		b.button_down.connect(func() -> void: _squash(b, 0.97))
+		b.button_up.connect(func() -> void: _squash(b, 1.0))
+
+
+func _squash(b: Button, to: float) -> void:
+	if not b.is_inside_tree():
+		return
+	b.pivot_offset = b.size * 0.5
+	var tw := b.create_tween()
+	tw.tween_property(b, "scale", Vector2.ONE * to, 0.06 if to < 1.0 else 0.09)
+
+
+## Apparition de l'accueil : logo en fondu puis entrées en cascade (≈ 0,7 s en tout) ; toute touche la termine.
+## Rien en mode photosensible ni quand le titre est instancié par un test.
+func _play_intro() -> void:
+	if get_tree().current_scene != self or bool(Settings.gameplay.get("photosensitive", false)):
+		return
+	_intro = create_tween().set_parallel(true)
+	var i := 0
+	for c in _main_box.get_children():
+		if not (c is CanvasItem):
+			continue
+		var item := c as CanvasItem
+		item.modulate.a = 0.0
+		var first := item == _logo_rect
+		_intro.tween_property(item, "modulate:a", 1.0, 0.35 if first else 0.2).set_delay(0.0 if first else 0.12 + 0.045 * i)
+		i += 1
+
+
+func _skip_intro() -> void:
+	if _intro != null and _intro.is_valid() and _intro.is_running():
+		_intro.custom_step(10.0)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.5):
+		_set_hint_device(true)
+	elif event is InputEventKey or event is InputEventMouseButton:
+		_set_hint_device(false)
+	if event.is_pressed() and not event.is_echo():
+		_skip_intro()
 
 
 func _spacer(h: int) -> Control:

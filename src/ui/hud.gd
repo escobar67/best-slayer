@@ -11,6 +11,8 @@ const GameData := preload("res://src/core/game_data.gd")
 const AbilityIcon := preload("res://src/ui/hud_ability_icon.gd")
 const Alerts := preload("res://src/ui/hud_alerts.gd")
 const EndScreen := preload("res://src/ui/hud_end_screen.gd")
+const VictoryStage := preload("res://src/gameplay/camera/victory_stage.gd")
+const EndScreenModel := preload("res://src/ui/end_screen_model.gd")
 const EndRecap := preload("res://src/ui/end_recap_model.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const HudScaler := preload("res://src/ui/hud_scaler.gd")
@@ -59,6 +61,8 @@ const HUB_SCENE := "res://src/levels/hub/hub.tscn"
 @onready var level_label: Label = $Level
 @onready var xp_bar: ProgressBar = $XpBar
 @onready var items_label: Label = $Items
+## Fil des objets ramassés, à gauche (hud_pickup_feed.gd, audit AAA constat 11).
+var pickup_feed: Control
 
 ## Racine plein écran de tous les éléments du HUD (échelle / opacité)
 var root: Control
@@ -80,6 +84,12 @@ var _ready_state := {}
 var alerts: Control
 ## Écran de fin affiché (story hud-006), null pendant la partie
 var end_screen: Control
+## Illustration de fin (fondu piloté par l'écran de fin).
+var _end_bg: CanvasItem
+## Mise en page de l'écran de fin : « hero » quand le moment héros de la victoire tourne, sinon « full ».
+var _end_layout := "full"
+## Moment héros de la victoire (`victory_stage.gd`), null sans victoire ou sans héros vivant.
+var victory_stage: Node
 ## Sortie de la partie depuis l'écran de fin (« Rejouer », « Hub ») : reçoit le chemin de la scène visée. Injecté par
 ## les tests pour suivre les vrais boutons sans quitter l'arène ; invalide = vrai changement de scène.
 var leave_match: Callable = Callable()
@@ -152,6 +162,8 @@ func _ready() -> void:
 	extra.hud = self
 	extra.wave_manager = wave_manager
 	root.add_child(extra)
+	pickup_feed = preload("res://src/ui/hud_pickup_feed.gd").new(cfg.get("pickup_feed", {}) as Dictionary)
+	root.add_child(pickup_feed)
 	var mutator_banner := preload("res://src/ui/hud_mutators.gd").new()
 	mutator_banner.wave_manager = wave_manager
 	root.add_child(mutator_banner)
@@ -760,18 +772,68 @@ func _on_victory(time: float, kills: int) -> void:
 	if end_screen != null:
 		return   # une seule fin par partie : la première affichée reste
 	_game_over = true
-	_end_backdrop("bg_victoire")
-	_show_end_screen(true, "", time, kills, int(wave_manager.get("current_wave")) if wave_manager else 0)
+	# Boss final qui tombe : l'écran de fin attend que la dépouille s'écrase (fracas, gerbe dorée), retour de Juan
+	# David du 2026-12-10 ; présentation seule, la partie est déjà gagnée
+	var wait := float(GameData.get_domain("feedback").get("boss_death", {}).get("offer_delay_s", 0.0))
+	if wait > 0.0 and get_tree().get_first_node_in_group("boss_corpse_falling") != null:
+		await get_tree().create_timer(wait, false).timeout
+		if end_screen != null or not is_inside_tree():
+			return
+	else:
+		wait = 0.0
+	# Temps fort de la victoire (écran de fin refait le 2026-12-10) : le son de victoire part, puis l'illustration et
+	# l'écran arrivent (`hud.json > victory_beat_s`, moins l'attente de la chute du boss déjà jouée)
+	var beat := maxf(float(cfg.get("victory_beat_s", 0.0)) - wait, 0.0)
+	Audio.play(str((cfg.get("end_screen_anim", {}) as Dictionary).get("sound", "victory")))
+	# Moment héros (2026-12-11, « pas digne d'un jeu AAA ») : la caméra vient cadrer le héros dans l'arène, les ennemis
+	# se dissolvent ; l'écran se range sur le côté (`layout = "hero"`). Sans héros vivant, l'illustration de victoire.
+	_end_layout = "full"
+	if _start_victory_stage():
+		_end_layout = "hero"
+		_end_bg = null
+		_hide_combat_hud(null)
+		beat = maxf(beat, float(cfg.get("victory_stage_beat_s", 0.0)) - wait)
+	else:
+		_end_backdrop("bg_victoire")
+	_show_end_screen(true, "", time, kills, int(wave_manager.get("current_wave")) if wave_manager else 0, beat)
+
+
+## Lance `VictoryStage` sur le héros local s'il est vivant (victoire), ou même mort (défaite, `key` = "defeat_stage").
+## Faux sinon (coop : héros à terre à la victoire, réglages absents).
+func _start_victory_stage(key := "victory_stage") -> bool:
+	if not is_instance_valid(_player) or not _player.is_inside_tree():
+		return false
+	if key == "victory_stage" and float(_player.get("health")) <= 0.0:
+		return false
+	var cam := _player.get("camera") as Camera3D
+	var stage := VictoryStage.new()
+	_player.get_parent().add_child(stage)
+	if not stage.start(_player, cam, [], "", key):
+		stage.queue_free()
+		return false
+	victory_stage = stage
+	return true
 
 
 func _on_defeat(wave: int, kills: int) -> void:
 	if end_screen != null:
 		return
 	_game_over = true
-	_end_backdrop("bg_defaite")
+	# Défaite mise en scène comme la victoire (2026-12-11, « trop brutal, je ne vois même pas mon personnage
+	# mourir ») : le héros finit son clip de mort, la caméra descend sur lui, puis l'écran se range sur le côté
+	# (`hud.json > defeat_stage_beat_s`). Sans héros local, l'illustration de défaite comme avant.
+	_end_layout = "full"
+	var beat := 0.0
+	if _start_victory_stage("defeat_stage"):
+		_end_layout = "hero"
+		_end_bg = null
+		_hide_combat_hud(null)
+		beat = float(cfg.get("defeat_stage_beat_s", 0.0))
+	else:
+		_end_backdrop("bg_defaite")
 	var reason := str(wave_manager.get("defeat_reason")) if wave_manager else ""
 	var time := float(wave_manager.get("elapsed")) if wave_manager else 0.0
-	_show_end_screen(false, reason, time, kills, wave)
+	_show_end_screen(false, reason, time, kills, wave, beat)
 
 
 ## Écran du Forgeron (Vulcain 2.0), branché sur le serveur de partie.
@@ -783,7 +845,7 @@ func _add_forge_shop() -> void:
 
 
 ## Écran de fin (story hud-006) : bilan du modèle pur, « Rejouer » / « Hub ».
-func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: int) -> void:
+func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: int, delay := 0.0) -> void:
 	var level := int(_player.get("level")) if _player else 0
 	var server: Node = wave_manager.get("server") if wave_manager else null
 	var damage := int(server.get("damage_dealt")) if server != null else -1
@@ -796,6 +858,11 @@ func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: 
 	screen.lock = float(cfg.get("end_screen_lock", 0.8))
 	screen.lock_quiet = float(cfg.get("end_screen_lock_quiet", 0.35))
 	screen.lock_max = float(cfg.get("end_screen_lock_max", 2.5))
+	screen.start_delay = delay
+	screen.backdrop = _end_bg
+	screen.anim = cfg.get("end_screen_anim", {})
+	screen.layout = _end_layout
+	screen.photosensitive = bool(Feedback.get("photosensitive"))
 	add_child(screen)
 	screen.replay_requested.connect(_replay)
 	screen.hub_requested.connect(_go_hub)
@@ -807,11 +874,45 @@ func _show_end_screen(won: bool, reason: String, time: float, kills: int, wave: 
 	var mine: Dictionary = {}
 	if server != null and not bool(server.call("is_solo")) and is_instance_valid(_player):
 		mine = server.call("player_stats", int(server.call("slot_of_hero", _player)))
-	screen.show_summary(Model.end_summary(won, reason, time, kills, level, wave, damage, mine))
+	var summary := Model.end_summary(won, reason, time, kills, level, wave, damage, mine)
+	summary.merge(_end_extras(won, server, time, kills, level, wave, damage, mine))
+	screen.show_summary(summary)
 	screen.show_meta(ProfileService.last_meta_report)   # PM, objectifs, rang, déblocages (Méta-progression)
 	_show_recap(screen, server)
 	end_screen = screen
 	apply_hud_settings()   # l'illustration de fin reste opaque quel que soit le réglage d'opacité
+
+
+## Données de l'écran de fin refait (2026-12-10) : accroche du boss final, ligne de contexte, tuiles du bilan.
+func _end_extras(won: bool, server: Node, time: float, kills: int, level: int, wave: int, damage: int,
+		mine: Dictionary) -> Dictionary:
+	var boss_name := ""
+	var b: Variant = wave_manager.get("boss") if wave_manager else null
+	if won and is_instance_valid(b) and (b as Object).get("boss") is Dictionary:
+		boss_name = str(((b as Object).get("boss") as Dictionary).get("name", ""))
+	var hero_name := ""
+	if is_instance_valid(_player):
+		hero_name = str(GameData.get_domain("hero_" + str(_player.get("hero_id"))).get("name", ""))
+	var total := int(wave_manager.call("total_waves")) if wave_manager and wave_manager.has_method("total_waves") else 0
+	var bosses := -1
+	if server != null and server.get("run_stats") != null:
+		bosses = int((server.get("run_stats") as Object).get("bosses_killed"))
+	return {
+		"won": won,
+		"kicker": EndScreenModel.kicker(won, boss_name),
+		"subtitle": EndScreenModel.subtitle(hero_name, _map_name(), wave, total, level),
+		"tiles": EndScreenModel.tiles(won, time, kills, damage, bosses, mine),
+		"me_line": EndScreenModel.me_line(mine),
+	}
+
+
+## Nom de la carte jouée (`arena_maps.json > label_key`), "" s'il est inconnu.
+func _map_name() -> String:
+	var maps: Dictionary = GameData.get_domain("arena_maps")
+	var entry: Variant = (maps.get("maps", maps) as Dictionary).get(str(MatchSettings.map), {})
+	if entry is Dictionary and str((entry as Dictionary).get("label_key", "")) != "":
+		return tr(str(entry["label_key"]))
+	return ""
 
 
 ## Récapitulatif du joueur local (dégâts par source, objets décisifs) : lecture seule du serveur de partie et du héros.
@@ -899,11 +1000,21 @@ func _end_backdrop(texture_name: String) -> void:
 	bg.name = "EndBackdrop"
 	root.add_child(bg)
 	bg.modulate = Color(0.8, 0.8, 0.85, 0.0)   # légèrement assombrie pour que la bannière reste lisible
-	create_tween().tween_property(bg, "modulate:a", 1.0, 0.8)
-	for c: CanvasItem in [health_bar, xp_bar, level_label, kills_label, wave_label, skill_label, get_node_or_null("Controls"),
-			get_node_or_null("KillsCaption"), root.get_node_or_null("ControlsPlate")]:
-		if c:
-			c.visible = false
+	# Fondu piloté par l'écran de fin sur son horloge réelle (`hud_end_screen.gd > backdrop`), après le temps fort de la
+	# victoire ; un Tween suivait le temps de jeu et restait à mi-chemin quand les images ralentissaient.
+	_end_bg = bg
+	_hide_combat_hud(bg)
+
+
+## Fin de partie : tout le HUD de combat s'efface (barres, minuteur, série, compétences, vies, curseur de visée, cadres
+## ornés) pour que seuls le monde, puis l'illustration et l'écran de fin restent. Le menu pause et les écrans fixes
+## (`hud_fixed`, dont l'écran de fin) gardent leur état.
+func _hide_combat_hud(keep: Node) -> void:
+	for parent: Node in [root, self]:
+		for c in parent.get_children():
+			if c == keep or c == root or c.name == &"PauseMenu" or not (c is CanvasItem) or c.has_meta("hud_fixed"):
+				continue
+			(c as CanvasItem).visible = false
 
 
 ## Annonce passagère (vague, K.O., événement…) ; `persistent` : reste jusqu'à l'écran de fin. Passe par la file.
@@ -1017,10 +1128,15 @@ func _on_item_added(item: Dictionary) -> void:
 		_item_order.append(item_name)
 	_item_counts[item_name] = int(_item_counts.get(item_name, 0)) + 1
 	_refresh_items_label()
-	# Ramassage dans le bandeau (point 41) : plus de texte flottant au milieu de l'action ; rien à la reprise d'une partie
+	# Ramassage dans le fil de gauche (audit AAA constat 11 ; avant : bandeau du haut, point 41) : rien au centre
+	# de l'action ; rien à la reprise d'une partie
 	if _player != null and not bool(_player.get("_replaying_items")):
 		var info: Dictionary = ItemDB.rarity_info(str(item.get("rarity", "commun")))
-		announce("pickup", item_name, ItemPickupFx.effect_line(item), Color(str(info.get("color", "#ffffff"))))
+		var color := Color(str(info.get("color", "#ffffff")))
+		if pickup_feed != null:
+			pickup_feed.call("push", item_name, ItemPickupFx.effect_line(item), color)
+		else:
+			announce("pickup", item_name, ItemPickupFx.effect_line(item), color)
 
 
 ## Transformation de build (GDD Objets & raretés R14, R15) : bannière à sa couleur et ligne en tête de la liste.

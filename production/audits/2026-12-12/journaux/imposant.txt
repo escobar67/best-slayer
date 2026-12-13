@@ -1,0 +1,8 @@
+SHOT fonderie-0-combat-audit1212.jpg 0 state=3 attack=ram
+SHOT fonderie-1-belier-prepa-audit1212.jpg 0 state=2 attack=ram
+SHOT fonderie-2-belier-charge-audit1212.jpg 0 state=3 attack=ram
+SHOT fonderie-3-belier-crash-audit1212.jpg 0 state=4 attack=ram
+SHOT fonderie-4-chute-prepa-audit1212.jpg 0 state=2 attack=leap
+SHOT fonderie-5-chute-en-l-air-audit1212.jpg 0 state=3 attack=leap
+SHOT fonderie-6-chute-impact-audit1212.jpg 0 state=4 attack=leap
+EXIT 0 DUREE 1208s

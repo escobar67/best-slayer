@@ -102,33 +102,33 @@ func _clear_station_labels() -> void:
 
 func _refresh() -> void:
 	var detail := "  ·  " + _last_move if not _last_move.is_empty() else ""
-	_label.text = "MANNEQUIN\nDernier coup : %d%s\nDPS (%d s) : %.0f" % [_last, detail, int(WINDOW), dps()]
+	_label.text = tr("MANNEQUIN\nDernier coup : %d%s\nDPS (%d s) : %.0f") % [_last, detail, int(WINDOW), dps()]
 
 
 func _move_name(packet: RefCounted) -> String:
 	if packet.recall_charged:
-		return "Percée de rappel" if packet.tag == "dash_attack" else "Tranche de rappel"
+		return tr("Percée de rappel") if packet.tag == "dash_attack" else tr("Tranche de rappel")
 	match packet.combo_link:
-		"dash": return "Reprise de percée"
-		"plunge": return "Finisher de plongée"
+		"dash": return tr("Reprise de percée")
+		"plunge": return tr("Finisher de plongée")
 		"charge": return tr("move.charge_finisher")
 	match packet.tag:
-		"finisher": return "Finisher"
-		"dash_attack": return "Percée"
-		"plunge": return "Plongée"
-		"blade": return "Lame boomerang"
-		"remparts": return "Remparts"
-		"remparts_charges": return "Remparts chargés"
-		"breche_belier": return "Bélier"
-		"citadelle": return "Séisme de Faille"
-		"braise": return "Sceau de braise"
-		"detonation_braise": return "Détonation"
+		"finisher": return tr("Finisher")
+		"dash_attack": return tr("Percée")
+		"plunge": return tr("Plongée")
+		"blade": return tr("Lame boomerang")
+		"remparts": return tr("Remparts")
+		"remparts_charges": return tr("Remparts chargés")
+		"breche_belier": return tr("Bélier")
+		"citadelle": return tr("Séisme de Faille")
+		"braise": return tr("Sceau de braise")
+		"detonation_braise": return tr("Détonation")
 		"flammeche": return tr("move.flammeche")
 		"tesson": return tr("move.tesson")
 		"couronne": return tr("move.couronne")
-		"retour_marque": return "Retour sur cible marquée"
-		"appui": return "Appui de l’ultime"
-		"echo": return "Écho retardé"
+		"retour_marque": return tr("Retour sur cible marquée")
+		"appui": return tr("Appui de l’ultime")
+		"echo": return tr("Écho retardé")
 		"lame_montante": return tr("move.lame_montante")
 		"estoc_charge": return tr("move.estoc_charge")
 		"moulinet": return tr("move.moulinet")

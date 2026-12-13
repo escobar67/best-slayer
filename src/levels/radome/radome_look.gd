@@ -12,6 +12,9 @@ const ArenaProbe := preload("res://src/levels/arena/arena_probe.gd")
 var _look: Dictionary = {}
 var _we: WorldEnvironment
 var _sun: DirectionalLight3D
+## Contre-jour froid du rendu « AAA » (audit AAA 2026-12-09, constat 6) : directionnelle sans ombre, opposée au soleil
+## (`look_aaa > rim_*`) ; absente sans `rim_energy`.
+var _rim: DirectionalLight3D
 ## Sonde de reflets posée (`arena_maps.json > radome > reflection_probe`, audit du 2026-12-04 point 45 ; null en
 ## qualité basse ou sans données)
 var probe: ReflectionProbe
@@ -49,17 +52,53 @@ func _ready() -> void:
 			sun.light_energy = float(look.get("sun_energy", 1.6))
 			var sc: Array = look.get("sun_color", [1.0, 0.92, 0.8])
 			sun.light_color = Color(float(sc[0]), float(sc[1]), float(sc[2]))
+			# Soleil bas et rasant (constat 6) : orientation du profil (tangage, lacet, roulis en degrés)
+			var sr: Array = look.get("sun_rotation_deg", [])
+			if sr.size() == 3:
+				sun.basis = Basis.from_euler(Vector3(deg_to_rad(float(sr[0])), deg_to_rad(float(sr[1])), deg_to_rad(float(sr[2]))))
+	if not look.is_empty() and float(look.get("rim_energy", 0.0)) > 0.0:
+		_rim = DirectionalLight3D.new()
+		_rim.name = "ContreJour"
+		_rim.shadow_enabled = false
+		_rim.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY   # le ciel garde la direction du soleil
+		_rim.light_color = Color(str(look.get("rim_color", "#9DB8E8")))
+		_rim.light_energy = float(look.get("rim_energy", 0.4))
+		_rim.light_specular = float(look.get("rim_specular", 0.2))
+		var rr: Array = look.get("rim_rotation_deg", [-25.0, 142.0, 0.0])
+		_rim.rotation_degrees = Vector3(float(rr[0]), float(rr[1]), float(rr[2]))
+		arena.add_child.call_deferred(_rim)
 	_look = look
 	_we = we
 	_sun = sun
 	apply_quality(video)
 	# Étalonnage commun des arènes (audit visuel du 2026-12-03, axe 1) : le jour garde la palette cyan / or du jeu
 	if we != null:
-		ArenaGrade.apply(we.environment, "day")
+		ArenaGrade.apply(we.environment, grade_id())
 	# Réglages vidéo changés en pleine partie (signalement du 2026-11-27) : appliqués tout de suite, plus seulement à la
 	# partie suivante
 	if settings != null and settings.has_signal("video_changed"):
 		settings.connect("video_changed", _on_video_changed)
+
+
+## Profil d'étalonnage du Radôme (`arena_radome.json > grade_profile`, « day » par défaut : jour céleste).
+func grade_id() -> String:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		return "day"
+	return str(GameData.get_domain("arena_radome").get("grade_profile", "day"))
+
+
+## Projecteurs du bord de piste (constat 6, `radome_decor.gd > _build_floodlights`) : couleur, portée et énergie de
+## `look_aaa > accent_*` ; qualité basse : `accent_energy_low`.
+func _set_accents(quality: int) -> void:
+	var arena := get_parent()
+	if arena == null or _look.is_empty():
+		return
+	var energy := float(_look.get("accent_energy", 2.0)) if quality >= 1 else float(_look.get("accent_energy_low", 1.0))
+	for n in arena.find_children("Projecteur*", "OmniLight3D", true, false):
+		var l := n as OmniLight3D
+		l.light_color = Color(str(_look.get("accent_color", "#FFE6C2")))
+		l.omni_range = float(_look.get("accent_range", 10.0))
+		l.light_energy = energy
 
 
 func _on_video_changed() -> void:
@@ -80,7 +119,10 @@ func apply_quality(video: Dictionary) -> void:
 		return
 	if _we != null and _we.environment != null:
 		apply_aaa(_we.environment, _look, quality, video)
-		ArenaGrade.apply(_we.environment, "day")
+		ArenaGrade.apply(_we.environment, grade_id())
+	if _rim != null:
+		_rim.visible = quality >= 1
+	_set_accents(quality)
 	if _sun != null:
 		# Pénombre douce : bruitée sans lissage temporel, donc coupée sans TAA (le grain du 2026-11-27)
 		_sun.light_angular_distance = float(_look.get("sun_soft_deg", 0.0)) if quality >= 2 and bool(video.get("taa", true)) else 0.0
@@ -118,6 +160,11 @@ static func apply_aaa(env: Environment, c: Dictionary, quality: int, video: Dict
 	env.adjustment_saturation = float(c.get("saturation", 0.98))
 	env.ambient_light_energy = float(c.get("ambient_energy", 0.32))
 	env.ambient_light_sky_contribution = float(c.get("ambient_sky", 0.85))
+	# Brouillard de hauteur toujours actif, toutes qualités (constat 6) : brume basse sur la toundra
+	if c.has("fog_height_density"):
+		env.fog_enabled = true
+		env.fog_height = float(c.get("fog_height", 0.0))
+		env.fog_height_density = float(c["fog_height_density"])
 
 
 ## Cases SSAO et lueur des options vidéo, communes aux deux habillages du Radôme (avec ou sans décor détaillé) ;

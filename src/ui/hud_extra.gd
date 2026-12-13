@@ -15,6 +15,10 @@ const HudAllies := preload("res://src/ui/hud_allies.gd")
 const HudBossBar := preload("res://src/ui/hud_boss_bar.gd")
 const HudBossShow := preload("res://src/ui/hud_boss_show.gd")
 const BossArrival := preload("res://src/vfx/boss_arrival.gd")
+const BossDoorArrival := preload("res://src/vfx/boss_door_arrival.gd")
+const BossLeapArrival := preload("res://src/vfx/boss_leap_arrival.gd")
+const BossRiftArrival := preload("res://src/vfx/boss_rift_arrival.gd")
+const BossAssembleArrival := preload("res://src/vfx/boss_assemble_arrival.gd")
 
 ## Couleurs de la jauge de déséquilibre : ivoire en charge, blanc pur quand le boss est Étourdi. Jamais l'or,
 ## réservé aux récompenses (audit point 40).
@@ -377,9 +381,22 @@ func _on_boss(boss: Node) -> void:
 	var intro := float(data.get("intro_time", 2.0))
 	var reveal := BossArrival.reveal_time(intro, arrival_cfg) if bool(arrival_cfg.get("enabled", true)) \
 			and int(boss.get("state")) == 0 else 0.0
+	# Entrée par la porte de forge (Contremaître) : la carte vient quand il est sorti, pas à mi-entrée
+	var door_reveal := BossDoorArrival.planned_reveal(boss) if reveal > 0.0 else -1.0
+	if door_reveal < 0.0 and reveal > 0.0:
+		door_reveal = BossLeapArrival.planned_reveal(boss)   # saut géant : la carte tombe après l'atterrissage
+	if door_reveal < 0.0 and reveal > 0.0:
+		door_reveal = BossRiftArrival.planned_reveal(boss)   # très grande Faille : la carte tombe au cri
+	if door_reveal < 0.0 and reveal > 0.0:
+		door_reveal = BossAssembleArrival.planned_reveal(boss)   # morceaux assemblés : la carte tombe au cri
+	if door_reveal >= 0.0:
+		reveal = minf(door_reveal, intro)
 	var thresholds: Array = boss.call("phase_thresholds") if boss.has_method("phase_thresholds") else []
 	_boss_bar.call("start", thresholds, (intro - reveal) * float(bar_cfg.get("fill_share", 0.9)),
 		HudBossShow.accent_of(data), reveal)
+	# Garde (Astrarique fermée, 2026-12-10) : la barre montre quand le boss est protégé
+	_boss_bar.call("set_guard_source", boss,
+		float((data.get("guard", {}) as Dictionary).get("closed_damage_mult", 1.0)))
 	boss.connect("boss_health_changed", func(c: float, m: float) -> void: _boss_bar.call("set_health", c, m))
 	boss.connect("stagger_changed", func(v: float, m: float) -> void:
 		_stagger_bar.max_value = m
@@ -395,7 +412,9 @@ func _on_boss(boss: Node) -> void:
 		_boss_show.call("show_phase", data, p, boss))
 	boss.connect("died", func(_b: Node) -> void:
 		_set_boss_mode(false)
-		_boss_died.call_deferred(data, boss))
+		# Référence faible : le boss peut être libéré avant l'appel différé (fin de partie, changement de scène) ;
+		# un Object libéré passé à call_deferred faisait échouer l'appel et la carte de mort n'était jamais traitée.
+		_boss_died.call_deferred(data, weakref(boss)))
 	_boss_bar.call("set_health", float(boss.get("health")), float(boss.get("max_health")))
 	var stagger_config: Dictionary = boss.get("stagger_cfg")
 	_stagger_bar.max_value = float(stagger_config.get("threshold", 100.0))
@@ -412,12 +431,13 @@ func _reserve_card(seconds: float) -> void:
 
 
 ## Mort du boss : gel d'image, flash et secousse, sauf si la partie vient de finir (l'écran de fin prend la place).
-func _boss_died(data: Dictionary, boss: Node) -> void:
+func _boss_died(data: Dictionary, boss_ref: WeakRef) -> void:
+	var boss := boss_ref.get_ref() as Node if boss_ref != null else null
 	var over := (wave_manager != null and bool(wave_manager.get("game_over"))) or (hud != null and bool(hud.get("_game_over")))
 	if over:
 		_boss_show.call("clear")
 	else:
-		_boss_show.call("show_death", data, boss if is_instance_valid(boss) else null)
+		_boss_show.call("show_death", data, boss)
 
 
 ## Marques de phase de la barre de PV du boss, aux seuils de phase (50 % ; 66 / 33 % pour le final).

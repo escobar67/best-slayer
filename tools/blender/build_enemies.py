@@ -304,9 +304,11 @@ def local_quat(rx, ry, rz):
     return Euler((math.radians(rx), math.radians(ry), math.radians(rz)), "XYZ").to_quaternion()
 
 
-def add_clips(rig, clips):
+def add_clips(rig, clips, interp=None):
     """clips : nom -> (durée s, [(t 0..1, pose)]) ; pose : os -> (rx, ry, rz) | os@loc -> (dx, avant, haut)
-    | os@scale -> s ou (sx, s_haut, s_avant)."""
+    | os@scale -> s ou (sx, s_haut, s_avant).
+    interp (facultatif, 2026-12-10, Tireur mécanique) : nom de clip -> {"*": mode, "<os>": mode} avec mode
+    "BEZIER" (défaut : mouvement souple), "LINEAR" (servo : vitesse constante, arrêts nets) ou "CONSTANT" (cliquet)."""
     rig.animation_data_create()
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="POSE")
@@ -343,12 +345,15 @@ def add_clips(rig, clips):
                     previous[bone] = q.copy()
                     pb.rotation_quaternion = q
                     pb.keyframe_insert("rotation_quaternion", frame=frame)
+        modes = (interp or {}).get(name, {})
         for layer in action.layers:
             for strip in layer.strips:
                 for bag in strip.channelbags:
                     for curve in bag.fcurves:
+                        bone = curve.data_path.split('"')[1] if '"' in curve.data_path else ""
+                        mode = modes.get(bone, modes.get("*", "BEZIER"))
                         for point in curve.keyframe_points:
-                            point.interpolation = "BEZIER"
+                            point.interpolation = mode
                             point.handle_left_type = point.handle_right_type = "AUTO_CLAMPED"
                         curve.update()
         track = rig.animation_data.nla_tracks.new()

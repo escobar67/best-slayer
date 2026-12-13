@@ -6,6 +6,7 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const BossRules := preload("res://src/gameplay/bosses/boss_rules.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const CombatMath := preload("res://src/gameplay/combat/combat_math.gd")
+const BossDoorArrival := preload("res://src/vfx/boss_door_arrival.gd")
 
 var arena: Node
 var wm: Node
@@ -48,7 +49,9 @@ func test_boss_keeps_its_silhouette_and_weapon() -> void:
 	# Son propre modèle (bosses.json > model), jamais le modèle générique d'un ennemi (enemy_shapes.gd)
 	var model := boss.get_node("Body/Model")
 	assert_str(str((model.get_script() as Script).resource_path)).is_equal("res://src/gameplay/bosses/boss_model.gd")
-	assert_str(str((model.get("cfg") as Dictionary)["scene"])).contains("bos_contremaitre_rig")
+	assert_str(str((model.get("cfg") as Dictionary)["scene"])).contains("bos_contremaitre_")
+	# Robot Tripo (2026-12-10) : sa chaîne est simulée (chaine_vivante.gd), pas figée
+	assert_object(boss.find_child("ChaineVivante", true, false)).is_not_null()
 	# Les nœuds lus par le code de jeu (corps, marteau) restent dans la scène
 	assert_bool(boss.has_node("Body/Mesh")).is_true()
 	assert_bool(boss.has_node("Body/Hammer")).is_true()
@@ -246,18 +249,28 @@ func test_epic_boss_bar_fills_during_intro_then_phase_card_and_death_effects_pla
 	var show := hud.get("_boss_show") as Control
 	var intro := float((boss.get("boss") as Dictionary)["intro_time"])
 	var reveal := intro * float((GameData.get_domain("feedback")["boss_arrival"] as Dictionary)["reveal_share"])
+	# Porte de forge (2026-12-11) : dans une arène qui a une porte, le Contremaître l'enfonce ; sa carte-titre
+	# tombe quand il a franchi la porte (planned_reveal), pas à la part commune de la sortie de terre.
+	var door_reveal := BossDoorArrival.planned_reveal(boss)
+	var by_door := door_reveal >= 0.0
+	if by_door:
+		reveal = minf(door_reveal, intro)
 	await _frames(2)
 	var model := boss.get_node("Body/Model") as Node3D
-	# Assert : arrivée — boss enfoui, pas encore de carte, barre vide
+	# Assert : arrivée — boss enfoui (ou derrière la porte), pas encore de carte, barre vide
 	assert_object(model.get("arrival")).is_not_null()
-	assert_float(model.position.y).is_less(-1.0)
+	if by_door:
+		assert_object((model.get("arrival") as Object).get_script()).is_equal(BossDoorArrival)
+	else:
+		assert_float(model.position.y).is_less(-1.0)
 	assert_str(str(show.get("last_card"))).is_equal("arrival")
 	assert_float(float(bar.get("shown"))).is_equal(0.0)
 	# Act : jusqu'à l'impact
 	await _frames(BossRules.to_ticks(reveal) + 4)
 	# Assert : carte-titre sans phrase dessous, boss sorti, barre qui se remplit
 	assert_str(str(show.get("last_card"))).is_equal("intro")
-	assert_float(model.position.y).is_greater(-0.5)
+	if not by_door:
+		assert_float(model.position.y).is_greater(-0.5)
 	assert_bool(bool(bar.call("is_filling"))).is_true()
 	await _frames(BossRules.to_ticks(intro - reveal) + 6)
 	assert_bool(bool(bar.call("is_filling"))).is_false()

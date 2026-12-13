@@ -26,7 +26,10 @@ const SparkModel := preload("res://src/core/feedback/spark_model.gd")
 const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 const HitImpact := preload("res://src/vfx/hit_impact.gd")
+const FxFlipbooks := preload("res://src/vfx/aaa/fx_flipbooks.gd")
+const FxFreeze := preload("res://src/vfx/aaa/fx_freeze.gd")
 const HitRecoilModel := preload("res://src/core/feedback/hit_recoil_model.gd")
+const HapticsModel := preload("res://src/core/feedback/haptics_model.gd")
 
 ## Contenu de assets/data/feedback.json (lecture seule).
 var cfg := {}
@@ -54,6 +57,13 @@ var photosensitive := false
 var number_size := 1.0
 ## Émetteur de Combat sur lequel Feedback est branché (voir `_bind_combat_events`).
 var _bound_events: RefCounted
+## Dernière mise à mort par un héros (fin de vague, `wave_finale`) : {t_ms, victim, pos, killer}.
+var _last_kill := {}
+## Vibrations de la manette (Options > Vibrations, 0..1 ; 0 = coupé) et manette qui joue : la dernière qui a servi,
+## -1 quand le joueur est revenu au clavier et à la souris (une manette branchée mais posée ne vibre pas).
+var vibration := 1.0
+var pad_device := -1
+var _haptics: RefCounted
 
 
 func _ready() -> void:
@@ -68,7 +78,33 @@ func _ready() -> void:
 	_readability = ReadabilityModel.new(cfg.get("readability", {}))
 	var f: Dictionary = cfg.get("flash", {})
 	_flash_gate = FlashGate.new(false, int(f.get("photosensitive_max_per_s", 3)), float(f.get("photosensitive_enemy_mix", 0.45)))
+	_haptics = HapticsModel.new(cfg.get("haptics", {}))
 	_connect_settings.call_deferred()
+
+
+## Retient la manette qui joue (`pad_device`) : un bouton ou un stick franchement poussé la choisit, une touche ou un
+## clic de souris la quitte (et coupe une vibration en cours).
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion \
+			and absf((event as InputEventJoypadMotion).axis_value) >= 0.5):
+		pad_device = event.device
+	elif pad_device >= 0 and (event is InputEventKey or event is InputEventMouseButton):
+		Input.stop_joy_vibration(pad_device)
+		_haptics.reset()
+		pad_device = -1
+
+
+## Fait vibrer la manette du joueur LOCAL pour un trauma `trauma` (0..1, celui de la secousse d'écran) : appelé par la
+## caméra du héros local à chaque secousse (`hero_camera.gd > add_shake`), donc coups portés, finishers, coups reçus,
+## explosions et ultimes vibrent avec la force de leur secousse. Sans effet au clavier, à 0 dans les options ou sous
+## `feedback.json > haptics > min_trauma`. Présentation locale seulement (ADR-0005).
+##   Feedback.rumble(Feedback.trauma("finisher"))
+func rumble(trauma: float) -> void:
+	if pad_device < 0 or _haptics == null:
+		return
+	var p: Dictionary = _haptics.request(Time.get_ticks_msec() / 1000.0, trauma, vibration)
+	if not p.is_empty():
+		Input.start_joy_vibration(pad_device, float(p["weak"]), float(p["strong"]), float(p["duration_s"]))
 
 
 ## Écouteur Feedback (GDD Combat R11) : chiffre de dégâts au-dessus de toute cible qui expose un ancrage.
@@ -189,6 +225,8 @@ func fx_quality() -> int:
 
 
 func _video_int(key: String, fallback: int) -> int:
+	if not is_inside_tree():
+		return fallback   # service créé hors de l'arbre (tests) : pas de chemin absolu possible
 	var settings := get_node_or_null("/root/Settings")
 	var v: Variant = settings.get("video") if settings != null else null
 	return int((v as Dictionary).get(key, fallback)) if v is Dictionary else fallback
@@ -215,6 +253,11 @@ func _impact(packet: RefCounted, target: Node3D) -> void:
 	# Mode photosensible lu sur la porte des flashs (FlashGate) : éclat réduit, pas de lumière (impact > photosensitive)
 	var photo := bool(_flash_gate.get("photosensitive")) if _flash_gate != null else photosensitive
 	HitImpact.spawn(target.get_parent(), at, dir, impact_color(packet), strength, c, fx_quality(), scale, tier, photo)
+	# Signature de l'élément (audit AAA 2026-12-09, constat 16) : éclair bleu de la foudre, flamme orange du feu,
+	# vortex violet de la Faille, par-dessus l'impact (`flipbooks > element_effects`) ; suit le gel du coup
+	var elem := FxFlipbooks.element_effect(str(packet.type))
+	if elem != "":
+		FxFlipbooks.play(target.get_parent(), elem, at, dir, impact_color(packet), scale, fx_quality(), photo)
 
 
 ## Couleur d'un impact : type de dégâts (feu orange, foudre bleue, Faille violette), ou énergie du héros qui frappe
@@ -262,6 +305,10 @@ func _slash(packet: RefCounted, target: Node3D) -> void:
 ## Mort d'un ennemi (visuels du combat 2026-11-15, P3) : gerbe d'étincelles vers le haut à la couleur du corps et
 ## impact au sol sans anneau (Fx.ground_hit). Avant, le corps se contentait de rétrécir. Réglages : feedback.json > death_burst.
 func _on_killed(victim: Object, _killer: Object) -> void:
+	if victim is Node3D and _killer is Node and is_instance_valid(_killer) and (_killer as Node).is_in_group("player") \
+			and not (victim as Node).is_in_group("player") and not (victim as Node).is_in_group("boss"):
+		_last_kill = {"t_ms": Time.get_ticks_msec(), "victim": victim, "pos": (victim as Node3D).global_position,
+			"killer": _killer}
 	var c: Dictionary = cfg.get("death_burst", {})
 	if c.is_empty() or not (victim is Node3D) or not (victim as Node3D).is_inside_tree():
 		return
@@ -289,8 +336,61 @@ func _on_killed(victim: Object, _killer: Object) -> void:
 	FxBursts.emit(parent, FxBursts.SPARKS, pos + Vector3(0.0, 0.9 * size, 0.0), Vector3.UP, tint,
 		roundi(float(c.get("sparks", 16)) * mult * scale), float(c.get("speed", 7.5)) / 9.0,
 		float(c.get("spark_size", 1.3)), life_mult)
+	# Planches animées (audit AAA 2026-12-09, constat 16) : éclatement du corps, fumée qui se déchire, poussière au sol
+	var photo := bool(_flash_gate.get("photosensitive")) if _flash_gate != null else photosensitive
+	FxFlipbooks.play(parent, "death", pos + Vector3(0.0, 0.9 * size, 0.0), Vector3.UP, tint, scale, fx_quality(), photo,
+		size * mult)
 	# Plus d'anneau blanc ni de fissures (2026-11-25, retour de Juan David) : onde d'air, poussière, lueur douce
 	Fx.ground_hit(parent, pos, float(c.get("ring", 1.6)) * size * mult, tint, float(c.get("ground_s", 0.35)))
+
+
+## Mise à mort qui vide la vague (audit AAA 2026-12-09, levier « impact », palier lourd) : appelée à la fin d'une
+## vague (`wave_manager.gd > _end_wave`, ou passage en pause chez l'invité). Si un héros vient de tuer le dernier
+## ennemi (moins de `feedback.json > last_kill > window_s`), le coup final se ponctue : arrêt sur image long du héros et
+## de la victime, forte secousse (donc vibration), coup de caméra, onde au sol et éclatement agrandis. Une vague finie au
+## chronomètre n'a pas de mise à mort récente : rien. Jamais `Engine.time_scale` (ADR-0005, coop). Renvoie vrai si la
+## ponctuation a été jouée.
+##   Feedback.wave_finale()
+func wave_finale() -> bool:
+	var c: Dictionary = cfg.get("last_kill", {})
+	if c.is_empty() or not bool(c.get("enabled", true)) or _last_kill.is_empty():
+		return false
+	var kill := _last_kill
+	_last_kill = {}
+	if not is_finale_recent(int(kill["t_ms"]), Time.get_ticks_msec(), float(c.get("window_s", 0.35))):
+		return false
+	var hero := local_hero()
+	var killer: Variant = kill.get("killer")
+	var mine: bool = hero != null and is_instance_valid(killer) and killer == hero
+	var pos: Vector3 = kill["pos"]
+	var nodes: Array = []
+	var victim: Variant = kill.get("victim")
+	if is_instance_valid(victim) and (victim as Node3D).get("body") is Node3D:
+		nodes.append((victim as Node3D).get("body"))
+	if mine and hero.get("body") is Node3D:
+		nodes.append(hero.get("body"))
+	hitstop(int(c.get("hitstop_ms", 150)), nodes)
+	# Un coéquipier a vidé la vague : l'écran local ne reçoit qu'une part de la secousse, sans coup de caméra
+	shake(float(c.get("trauma", 0.75)) * (1.0 if mine else float(c.get("ally_share", 0.4))))
+	if mine and hero.has_method("add_kick"):
+		hero.call("add_kick", "finisher", pos - hero.global_position)
+	var parent: Node = (victim as Node).get_parent() if is_instance_valid(victim) else (hero.get_parent() if hero else null)
+	if parent == null or not parent.is_inside_tree():
+		return true
+	var tint := Color(str(c.get("color", "#FFE9C4")))
+	var scale := register_effect(ReadabilityModel.P2, float(c.get("ground_s", 0.5)))
+	if scale > 0.0:
+		Fx.ground_hit(parent, pos, float(c.get("ring_m", 3.2)), tint, float(c.get("ground_s", 0.5)))
+		var photo := bool(_flash_gate.get("photosensitive")) if _flash_gate != null else photosensitive
+		FxFlipbooks.play(parent, "death", pos + Vector3(0.0, 0.9, 0.0), Vector3.UP, tint, scale, fx_quality(), photo,
+			float(c.get("burst_mult", 2.0)))
+	return true
+
+
+## Vrai si une mise à mort à `kill_ms` est assez récente à `now_ms` pour ponctuer la fin de vague. Pure.
+##   is_finale_recent(1000, 1200, 0.35)  # → true
+static func is_finale_recent(kill_ms: int, now_ms: int, window_s: float) -> bool:
+	return now_ms >= kill_ms and float(now_ms - kill_ms) <= window_s * 1000.0
 
 
 ## Étincelles d'impact (P4, coupées par le budget de lisibilité) : jaillissent du corps touché, dans le sens du coup.
@@ -338,6 +438,7 @@ func apply_settings() -> void:
 	set_accessibility(bool(g.get("photosensitive", false)), float(g.get("number_size", 1.0)))
 	if g.has("hitstop"):
 		enabled = bool(g["hitstop"])
+	vibration = clampf(float(g.get("vibration", 1.0)), 0.0, 1.0)
 
 
 ## Applique les options d'accessibilité : mode photosensibilité, taille des chiffres (0,5 – 2,0).
@@ -600,12 +701,16 @@ func number(target: Node3D, pos: Vector3, amount: float, type := "physique", cri
 	var label: Label3D = _labels.get(id) as Label3D if _labels.has(id) and is_instance_valid(_labels[id]) else null
 	if bool(r["merge"]) and label != null:
 		label.text = text
+		label.set_meta(&"amount", float(r["total"]))
 		label.modulate = color
 		label.font_size = _font_size(bool(r["crit"]))
 		label.outline_size = _outline_px(bool(r["crit"]))
 		var grow := minf(1.0 + float(n.get("merge_grow_per_hit", 0.08)) * (int(r["hits"]) - 1),
 				float(n.get("merge_grow_max", 1.6)))
 		_animate_number(label, grow, true, bool(r["crit"]))
+		return
+	if not _make_room_for_number(float(r["total"]), n):
+		_labels.erase(id)   # le coup suivant sur cette cible ne s'ajoute pas à un chiffre qui n'existe pas
 		return
 	if register_effect(3, _number_life(bool(r["crit"]))) <= 0.0:
 		return
@@ -626,6 +731,8 @@ func number(target: Node3D, pos: Vector3, amount: float, type := "physique", cri
 	label.global_position = _number_position(label, pos, id)
 	_cap_number_size(label, get_viewport().get_camera_3d() if get_viewport() != null else null)
 	_live_labels.append(label)
+	label.set_meta(&"amount", float(r["total"]))
+	label.set_meta(&"target_id", id)
 	label.set_meta("base_y", label.position.y)
 	_fade_numbers_over_hero(0.0)
 	_labels[id] = label
@@ -635,6 +742,42 @@ func number(target: Node3D, pos: Vector3, amount: float, type := "physique", cri
 		for k in _labels.keys():
 			if not is_instance_valid(_labels[k]):
 				_labels.erase(k)
+
+
+## Audit AAA 2026-12-09, constat 11 : au plus `numbers.max_on_screen` chiffres à la fois, les plus gros gardés.
+## Un nouveau chiffre plus gros que le plus petit affiché le remplace (fondu de `evict_fade_s`) ; sinon il n'apparaît
+## pas (false). Les chiffres qui s'effacent déjà (alpha < 0,15) ne comptent pas.
+func _make_room_for_number(amount: float, n: Dictionary) -> bool:
+	var live: Array[Label3D] = []
+	for v: Variant in _live_labels:
+		if is_instance_valid(v) and not (v as Node).is_queued_for_deletion() and not (v as Node).has_meta(&"evicted") \
+				and (v as Label3D).modulate.a >= 0.15:
+			live.append(v as Label3D)
+	var amounts: Array = live.map(func(l: Label3D) -> float: return float(l.get_meta(&"amount", 0.0)))
+	var slot := DamageNumberModel.cap_slot(amounts, amount, int(n.get("max_on_screen", 0)))
+	if slot == -2:
+		return false
+	if slot >= 0:
+		_evict_number(live[slot], float(n.get("evict_fade_s", 0.08)))
+	return true
+
+
+## Retire un chiffre qui cède sa place : il ne reçoit plus de coups (sa cible en fera naître un nouveau) et s'efface vite.
+func _evict_number(label: Label3D, fade_s: float) -> void:
+	label.set_meta(&"evicted", true)
+	_live_labels.erase(label)
+	var id := int(label.get_meta(&"target_id", 0))
+	if _labels.get(id) == label:
+		_labels.erase(id)
+	if label.has_meta("tween"):
+		var old: Tween = label.get_meta("tween")
+		if old != null and old.is_valid():
+			old.kill()
+	var tween := label.create_tween().set_parallel()
+	label.set_meta("tween", tween)
+	tween.tween_property(label, "modulate:a", 0.0, fade_s)
+	tween.tween_property(label, "outline_modulate:a", 0.0, fade_s)
+	tween.chain().tween_callback(label.queue_free)
 
 
 ## Position d'un nouveau chiffre né en `pos`. Aides de lisibilité actives (`hero_readability.numbers.layout`) : place
@@ -796,9 +939,9 @@ func is_frozen() -> bool:
 ## au lieu de rester muet (plus de chiffres, d'étincelles ni de recul).
 func _bind_combat_events() -> void:
 	var ev: RefCounted = Combat.events()
-	if ev == _bound_events:
+	if ev == _bound_events and ev.damage_taken.is_connected(_on_damage_taken) and ev.killed.is_connected(_on_killed):
 		return
-	if _bound_events != null:
+	if _bound_events != null and _bound_events != ev:
 		if _bound_events.damage_taken.is_connected(_on_damage_taken):
 			_bound_events.damage_taken.disconnect(_on_damage_taken)
 		if _bound_events.killed.is_connected(_on_killed):
@@ -810,11 +953,21 @@ func _bind_combat_events() -> void:
 		ev.killed.connect(_on_killed)
 
 
+## Rebranchement aussi au pas physique : plusieurs pas physiques peuvent passer sans image de rendu (chargement
+## d'une arène), et un coup porté entre-temps sur un émetteur recréé restait sans retour (recul absent sur la CI
+## après heroes_models_anim_test, 2026-12-02 puis 2026-12-10).
+func _physics_process(_delta: float) -> void:
+	_bind_combat_events()
+
+
 func _process(_delta: float) -> void:
 	_bind_combat_events()
 	_fade_numbers_over_hero(_delta)
 	_cap_number_sizes()
 	var now := Time.get_ticks_msec()
+	# Particules des effets figées pendant l'arrêt sur image (constat 16 ; rien à faire tant que l'état ne change pas)
+	FxFreeze.update(get_tree(), enabled and _hitstop.is_frozen(now), _freeze_cfg())
+	FxFlipbooks.set_hero(local_hero())   # effets du héros estompés devant lui (règle des 50 %, constat 16)
 	if not _frozen.is_empty() and not _hitstop.is_frozen(now):
 		release_all()
 	elif not _frozen.is_empty():

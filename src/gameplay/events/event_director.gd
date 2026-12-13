@@ -21,7 +21,7 @@ const EventRules := preload("res://src/gameplay/events/event_rules.gd")
 const EventPoi := preload("res://src/gameplay/events/event_poi.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const LootOffer := preload("res://src/gameplay/items/loot_offer.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 const RiftDirector := preload("res://src/gameplay/events/rift_director.gd")
 const BreachChest := preload("res://src/gameplay/events/breach_chest.gd")
 
@@ -112,7 +112,7 @@ func start_event(id: String) -> bool:
 	match active_kind:
 		"altar":
 			time_left = float(cfg.get("poi_seconds", 60.0))
-			_spawn_poi("EventAltar", "Autel du Pacte", "altar_prompt", "request_pact")
+			_spawn_poi("EventAltar", tr("Autel du Pacte"), "altar_prompt", "request_pact")
 		"merchant":
 			time_left = float(cfg.get("poi_seconds", 60.0))
 			_roll_stocks(e)
@@ -572,7 +572,7 @@ static func convoy_visual(model_path := "") -> Node3D:
 		if scene != null:
 			var wreck := scene.instantiate() as Node3D
 			wreck.name = "ConvoyWreck"
-			Toon.stylize(wreck)   # même éclairage enveloppé que les boss ; cartes rugosité/métal gardées (Toon.is_pbr)
+			PaintedLook.stylize(wreck)   # même éclairage enveloppé que les boss ; cartes rugosité/métal gardées (PaintedLook.is_pbr)
 			return wreck
 	var root := Node3D.new()
 	root.name = "ConvoyWreck"

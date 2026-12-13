@@ -15,10 +15,13 @@ const BLADE := {
 	"speed": 2.2, "density": 9.0, "flow": Vector3.UP, "mask": Vector2(0.14, 0.34), "swell": 0.2,
 	"glint": 1.6, "glint_range": Vector2(0.32, 1.17), "glint_speed": 0.55, "glint_width": 0.07,
 }
-## Remparts de Brèche : voile violet lent, discret au repos.
+## Remparts de Brèche : fin liseré violet lent, collé à la pierre au repos. Ancien réglage (largeur 0,03, intensité
+## 0,8, coque gonflée) : sur ces grandes pièces courbes vues de biais, la coque additive couvrait toute la surface et
+## rendait les remparts blanc-lavande, comme lumineux (retour de Juan David, 2026-12-10). Les coups font toujours
+## monter l'aura (`pulse_sword`).
 const RAMPART := {
-	"color": Color(0.58, 0.26, 1.0), "core": Color(0.93, 0.80, 1.0), "width": 0.03, "intensity": 0.8,
-	"speed": 0.7, "density": 4.5, "flow": Vector3.UP, "world": true,
+	"color": Color(0.58, 0.26, 1.0), "core": Color(0.93, 0.80, 1.0), "width": 0.012, "intensity": 0.3,
+	"speed": 0.7, "density": 4.5, "flow": Vector3.UP, "world": true, "swell": 0.3,
 }
 ## Éclats d'obsidienne de Sévère : lueur de braise collée à la pierre (pas de halo), reflet qui file vers la pointe.
 const OBSIDIAN := {

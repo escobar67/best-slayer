@@ -1,18 +1,18 @@
 {
 	"schema_version": 1,
-	"_doc": "Méta-progression (GDD design/gdd/meta-progression.md). AUCUNE PUISSANCE : rien ici ne modifie une valeur de jeu (CA-01, test de contrat tests/unit/meta/meta_contract_test.gd). F1 : PM d'une partie = min(pm_max, somme des objectifs ACTIFS atteints + victory_bonus si victoire) ; abandon = 0 PM. F2 : PM cumulés pour le rang r = rank.base × r^rank.exponent, rang maximal rank.max.",
+	"_doc": "Méta-progression (GDD meta-progression.md) : AUCUNE PUISSANCE (test meta_contract_test.gd). PM d'une partie = min(pm_max, objectifs actifs atteints + victory_bonus), abandon = 0 ; PM pour le rang r = rank.base × r^rank.exponent, rang max rank.max.",
 	"pm_max": 120,
 	"victory_bonus": 30,
-	"_doc_run_limits": "Audit point 71 : bornes des mesures d'une partie en réseau reçues de l'hôte (un hôte modifié peut envoyer n'importe quoi). Une mesure négative, non numérique ou non entière (sauf duration et best_boss_time) est écartée ; au-delà de la borne, ramenée à la borne. wave, level et bosses_killed sont bornés en plus par les règles (arena_waves.json > modes > final_wave et boss ; progression.json > max_level) ; les autres n'ont pas de règle de jeu et prennent ces plafonds généreux par partie (2400 s = hard_cap de la partie complète, 60 ennemis vivants au plus).",
+	"_doc_run_limits": "Bornes des mesures d'une partie en réseau reçues de l'hôte : mesure négative, non numérique ou non entière (sauf duration, best_boss_time) écartée, au-delà de la borne ramenée à la borne ; wave, level, bosses_killed aussi bornés par les règles.",
 	"run_limits": {"wave": 20, "level": 30, "bosses_killed": 3, "kills": 10000, "max_streak": 10000, "damage_dealt": 10000000, "respawns_used": 100, "duration": 3600, "best_boss_time": 3600},
 	"rank": {"base": 100, "exponent": 1.5, "max": 50},
-	"_doc_rotation": "active_objectives objectifs actifs. Un objectif accompli est remplacé dès la fin de la partie par le suivant de la liste (ordre du fichier, point de départ dérivé de l'identifiant de profil : aucun tirage au hasard). Toutes les rotation_every_matches parties terminées sans objectif accompli, les objectifs actifs sont remplacés. Quand tous sont accomplis, le cycle recommence.",
+	"_doc_rotation": "active_objectives objectifs actifs ; un objectif accompli est remplacé par le suivant de la liste (ordre du fichier, départ dérivé du profil) ; rotation_every_matches parties sans objectif accompli : tous remplacés.",
 	"active_objectives": 3,
 	"rotation_every_matches": 4,
 	"recent_unlocks_size": 5,
 	"_doc_unlock_all_heroes": "true = tous les héros sont jouables quel que soit le profil (réglage provisoire pour ne pas bloquer les tests de jeu). false = le Vestiaire verrouille les héros non débloqués et affiche leur défi. Un profil qui avait déjà joué avant la méta-progression garde ses 4 héros (migration v2 → v3).",
 	"unlock_all_heroes": true,
-	"_doc_objectives": "metric : completed (1 si la partie n'est pas abandonnée), won (1/0), wave, level, kills, max_streak, bosses_killed, best_boss_time (secondes, absent sans boss vaincu), respawns_used, duration, damage_dealt. op : >=, <=, ==. hero (facultatif) : héros exigé. result (facultatif) : résultat exigé (won). pm : points de maîtrise.",
+	"_doc_objectives": "metric (completed, won, wave, level, kills, max_streak, bosses_killed, best_boss_time, respawns_used, duration, damage_dealt), op (>=, <=, ==), hero et result facultatifs, pm : points de maîtrise.",
 	"objectives": [
 		{"id": "win_any", "label": "Remporter une partie", "metric": "won", "op": ">=", "value": 1, "pm": 30},
 		{"id": "wave_10", "label": "Atteindre la vague 10", "metric": "wave", "op": ">=", "value": 10, "pm": 20},
@@ -29,7 +29,7 @@
 		{"id": "win_demain_9", "label": "Gagner avec Demain-9", "metric": "won", "op": ">=", "value": 1, "hero": "demain_9", "pm": 40},
 		{"id": "level_15", "label": "Atteindre le niveau 15", "metric": "level", "op": ">=", "value": 15, "pm": 30}
 	],
-	"_doc_unlocks": "kind : hero (id = identifiant du héros) ou title. default : acquis d'office. challenges : défi unique, une seule des conditions suffit (même format qu'un objectif). rank : rang de maîtrise qui débloque aussi. Un déblocage ne s'efface jamais. Mutateurs et modes : à ajouter ici plus tard (kind supplémentaire).",
+	"_doc_unlocks": "kind : hero ou title ; default : acquis d'office ; challenges : une seule condition suffit ; rank : rang de maîtrise qui débloque aussi ; un déblocage ne s'efface jamais.",
 	"unlocks": [
 		{"id": "fantassin", "kind": "hero", "name": "Fantassin", "default": true},
 		{"id": "breche", "kind": "hero", "name": "Brèche", "label": "Terminer une partie (victoire ou défaite)",

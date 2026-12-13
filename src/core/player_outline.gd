@@ -3,7 +3,7 @@ extends RefCounted
 ## couleur de son emplacement (J1 blanc cassé, J2 vert menthe, J3 gris-bleu, J4 corail clair, hors couleurs réservées)
 ## pour qu'on le reconnaisse dans la mêlée depuis la caméra de jeu. Contour par tampon de stencil (Godot 4.5+ :
 ## `BaseMaterial3D.stencil_mode = STENCIL_MODE_OUTLINE`) : seule la silhouette est cernée, sans l'ancienne coque
-## inversée qui traversait les maillages (toon.gd). Posé sur les matériaux du MODÈLE du héros seulement (ni auras ni
+## inversée qui traversait les maillages (painted_look.gd). Posé sur les matériaux du MODÈLE du héros seulement (ni auras ni
 ## effets). Épaisseur : `arena_waves.json > player_outline.thickness` (m).
 ##
 ## Exemple : `PlayerOutline.apply(hero._model_mats, PlayerColors.of(2, waves), 0.025)` ; épaisseur 0 : contour retiré.
@@ -21,7 +21,7 @@ const XRAY_META := &"hero_xray_pass"
 
 
 ## Pose (ou retire, `thickness` ≤ 0) le contour de couleur `color` sur les matériaux `mats` (BaseMaterial3D propres au
-## héros : `Toon.stylize` les a dupliqués). Les autres matériaux sont ignorés. Renvoie le nombre de matériaux touchés.
+## héros : `PaintedLook.stylize` les a dupliqués). Les autres matériaux sont ignorés. Renvoie le nombre de matériaux touchés.
 ## `xray` (facultatif) : {"fill_alpha", "rim_alpha", "rim_power"} ajoute la silhouette vue à travers ce qui cache le
 ## héros ; vide = pas de silhouette.
 static func apply(mats: Array, color: Color, thickness: float, xray: Dictionary = {}) -> int:

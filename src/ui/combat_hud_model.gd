@@ -94,11 +94,14 @@ static func just_ready(was_ready: bool, is_ready: bool) -> bool:
 
 ## Libellé court d'une touche (sous les icônes). Les libellés viennent des liaisons (suivent le remappage).
 static func short_key(label: String) -> String:
-	match label:
-		"Clic gauche": return "Clic G"
-		"Clic droit": return "Clic D"
-		"Clic molette": return "Molette"
-		"", "—": return "—"
+	if label == _t("input.mouse.left"):
+		return _t("Clic G")
+	if label == _t("input.mouse.right"):
+		return _t("Clic D")
+	if label == _t("input.mouse.middle"):
+		return _t("Molette")
+	if label == "" or label == "—":
+		return "—"
 	return label
 
 

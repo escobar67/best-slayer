@@ -1,0 +1,20 @@
+  AVANT démarrage : Float à 0.00 s, vitesse 0.62
+  AVANT arrêt : banque/Spell_Simple_Idle_Loop à 0.00 s, vitesse 1.00
+  AVANT coup 1 : banque/Punch_Cross_Gauche à 0.00 s, vitesse 3.75
+  AVANT finisher : banque/Spell_Simple_Idle_Loop à 0.00 s, vitesse 1.00
+  AVANT compétence : banque/Interact à 0.71 s, vitesse 5.26
+  AVANT dash : Dash à 0.20 s, vitesse 1.63
+  AVANT saut : Rise à 0.17 s, vitesse 1.20
+  AVANT réception : banque/Spell_Simple_Idle_Loop à 0.00 s, vitesse 1.00
+  AVANT coup de côté : banque/Hit_Chest à 0.18 s, vitesse 1.28
+  AVANT gros coup : banque/Hit_Chest à 0.16 s, vitesse 1.28
+  APRÈS démarrage : kit/run_start à 0.00 s, vitesse 1.00
+  APRÈS arrêt : kit/run_stop à 0.00 s, vitesse 1.00
+  APRÈS coup 1 : kit/combo_1 à 0.02 s, vitesse 1.00
+  APRÈS finisher : kit/combo_3 à 0.59 s, vitesse 1.00
+  APRÈS compétence : kit/skill à 0.22 s, vitesse 1.00
+  APRÈS dash : kit/dash à 0.13 s, vitesse 1.00
+  APRÈS saut : kit/jump_start à 0.13 s, vitesse 1.00
+  APRÈS réception : kit/land à 0.13 s, vitesse 1.00
+  APRÈS coup de côté : kit/hit_front à 0.13 s, vitesse 1.00
+  APRÈS gros coup : kit/hit_heavy à 0.13 s, vitesse 1.00

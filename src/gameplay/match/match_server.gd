@@ -92,6 +92,8 @@ var phase := Phase.PREP
 var kills := 0
 var streak := 0
 var respawns_used := 0
+## Mode Entraînement (`practice_rules.gd`, éditeur seulement) : la fin de partie n'est pas inscrite au profil.
+var practice := false
 var outcome := MatchMath.Outcome.NONE
 var result := ""          # "won" | "lost" | "abandoned"
 var defeat_reason := ""
@@ -765,6 +767,7 @@ func end_match(new_outcome: int, new_result: String, reason := "") -> void:
 	result = new_result
 	defeat_reason = reason
 	set_phase(Phase.OVER)
+	_freeze_combat()
 	_clear_all_downs()   # plus de réapparition ni de stèle après la fin
 	offers.cancel_all()
 	var level := 0
@@ -774,10 +777,36 @@ func end_match(new_outcome: int, new_result: String, reason := "") -> void:
 		hero_id = str(_heroes[0].get("hero_id"))
 	var meta_extra := run_stats.to_dict()
 	meta_extra["respawns_used"] = respawns_used
-	ProfileService.record_match(result, clock(), kills, level, master_seed, hero_id, damage_dealt, meta_extra)
+	if not practice:   # Entraînement : ni statistiques, ni monnaies, ni records
+		ProfileService.record_match(result, clock(), kills, level, master_seed, hero_id, damage_dealt, meta_extra)
 	if multi_profile != null and is_instance_valid(multi_profile):
 		multi_profile.call("record_multi", result, meta_run(multi_slot))   # hôte en réseau (E27) ; jamais en solo
 	match_ended.emit(outcome, result, reason)
+
+
+## Groupes figés à la fin de la partie : ennemis vivants, projectiles et zones des ennemis, héros.
+const FROZEN_GROUPS := ["enemy", "enemy_projectile", "hazard", "player"]
+
+
+## Fin de partie : le combat s'arrête net derrière l'écran de fin (retour de Juan David du 2026-12-10 : à la victoire,
+## les ennemis restants frappaient encore le héros, on les entendait). Plus aucun coup ne s'applique (`Combat.halt_for`),
+## et l'IA, les projectiles, les zones et les héros de cette partie cessent d'être traités (image figée, sons de coup
+## coupés). Un boss déjà mort continue sa mort (il n'est plus dans le groupe « enemy »).
+func _freeze_combat() -> void:
+	Combat.halt_for(self)
+	if not is_inside_tree():
+		return
+	var scope := get_parent() if get_parent() != null else self
+	for group: String in FROZEN_GROUPS:
+		for n in get_tree().get_nodes_in_group(group):
+			if n is Node and scope.is_ancestor_of(n) and not _is_dead(n):
+				(n as Node).process_mode = Node.PROCESS_MODE_DISABLED
+
+
+static func _is_dead(n: Node) -> bool:
+	if n.has_method("combat_profile"):
+		return bool((n.call("combat_profile") as Dictionary).get("dead", false))
+	return false
 
 
 ## Victoire : le boss final est tombé (priorité sur une défaite du même tick).
@@ -1673,9 +1702,9 @@ static func drop_divisor(source: String, heroes: int, currencies: Dictionary, wa
 
 func _transaction_refusal() -> String:
 	if not Rng.is_authority():
-		return "Seul le serveur valide les transactions"
+		return tr("Seul le serveur valide les transactions")
 	if is_over():
-		return "La partie est terminée"
+		return tr("La partie est terminée")
 	return ""
 
 

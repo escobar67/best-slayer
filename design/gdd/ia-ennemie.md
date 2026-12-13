@@ -72,7 +72,7 @@ dos, envoie un Pétard exploser chez ses copains. Quand il encaisse, il sait ce 
 11. **Rythme de pensée.** La décision (choix de cible, changement d'état) tourne à 20 Hz (tous les 3 ticks, répartis
     entre les ennemis) ; le mouvement et les zones actives tournent à 60 Hz.
 
-### Les 4 types du MVP (biome 1)
+### Les types du biome 1 (4 du MVP + le Fissureur)
 
 | Type | Rôle | Comportement | Attaque (préparation → active → récupération) | Contre de maîtrise |
 |---|---|---|---|---|
@@ -80,6 +80,7 @@ dos, envoie un Pétard exploser chez ses copains. Quand il encaisse, il sait ce 
 | **Tireur** (existe) | Tireur | Reste entre 7 et 12 m, tourne autour du héros | S'illumine en vert 0,6 s → orbe lent (11 m/s, 4 s), 10 faille → 0,4 s ; tir toutes les 2,4 s (±20 %) | Se décaler ; traverser au dash ; **renvoyer** l'orbe d'un coup (×1,8 vitesse, ×2 dégâts sur les ennemis) |
 | **Tank** (nouveau) | Tank à bouclier | Avance lentement face au héros ; bouclier frontal (120°) qui réduit de 80 % les dégâts venant de face | Lève le bouclier 0,8 s → coup de bouclier en cône 90°, 2,2 m, 20 phys., gros recul → **1,0 s dos exposé** | Le contourner ; frapper pendant la récupération ; la **lame boomerang au retour** le touche dans le dos |
 | **Pétard** (nouveau) | Kamikaze | Fonce (6 m/s) ; à 2,5 m, s'arrête et allume sa mèche | Clignote de plus en plus vite 1,0 s → explosion 3 m, 30 feu, touche **héros et ennemis** → meurt | Le tuer avant la mèche (12 PV) ; s'éloigner au dash ; le **repousser** au finisher dans un groupe d'ennemis |
+| **Fissureur** (2026-12-11, rôle validé par Juan David) | Contrôleur de zone (feu), fouisseur | Bête de roche basse et large ; lent (2,4 m/s), reste entre 4,5 et 8 m, tourne autour du héros | S'enfonce dans le sol 0,8 s → sous terre, caché et intouchable, file vers le héros (5,5 m/s) ; toutes les 0,85 s, fissure annoncée 0,75 s (couloir orange 4 × 1,6 m) là où il va frapper, devant lui → la fissure s'ouvre (0,2 s), 16 feu une fois par zone, brûle 1,4 s (6 feu/s, doux) ; 3 zones (Élite : 4) → ressort et reste vulnérable 1,3 s | Sortir de la zone annoncée ou la traverser au dash ; le frapper à sa sortie (55 PV, 20 armure) |
 
 Précisions : un Pétard tué **pendant** sa mèche explose immédiatement à sa position ; tué avant, il n'explose pas. Le
 bouclier du Tank ne bloque pas le dos ni les dégâts de zone (explosions, sol en feu).
@@ -161,6 +162,7 @@ ou l'a repoussé dans les 2 dernières secondes (pour les effets d'objets et les
 | Tireur | 20 | 3,5 | 10 faille | 0 | foudre −25 % | 0 | 1 |
 | Tank | 70 | 2,8 | 20 phys. | 40 | physique +25 % | 0,5 | 3 |
 | Pétard | 12 | 6,0 | 30 feu | 0 | feu +50 % | 0 | 1 |
+| Fissureur | 55 | 2,4 | 16 feu par zone (+ 6/s brûlure) | 20 | feu +50 %, givre −25 % | 0,4 | 4 |
 
 ## Edge Cases
 
@@ -253,6 +255,20 @@ repoussé dans un groupe est un moment « troll » à rendre jouissif.
 
 **Classement** : 8 **Logique** et 6 **Intégration**, tous bloquants pour le MVP. Silhouettes, couleurs et sons des
 télégraphes : captures et test de jeu.
+
+## Historique des réglages de `assets/data/enemies.json` (2026-12-10, audit AAA constat 25)
+
+Les champs `_doc` / `_<clé>` de ce fichier ne gardent qu'une ligne par réglage (ce que c'est, l'unité, le sens). Le texte long d'avant, qui mêlait explication et historique des audits, est conservé ici tel quel, à raison d'une entrée par champ (chemin dans le JSON, puis l'ancien texte). Aucune valeur de réglage n'a changé.
+
+- **`enemies.json` `ai/_doc_skirt`** : Contournement des obstacles bas (chantier arène 2026-11-14) : après avoir buté contre un socle ou un fût, l'ennemi longe sa face pendant skirt_memory_ticks ticks (60 par seconde) avant de repartir droit sur sa cible. Seuls les obstacles plus bas que skirt_max_height (m) sont longés : face à un grand mur, chaque type garde son comportement.
+- **`enemies.json` `ai/_doc_wall_slam`** : Projection contre le décor (idée retenue du 2026-12-02, enemy_base.gd > _check_wall_slam, enemy_rules.gd > wall_slam_*) : un coup de héros dont le recul après résistance atteint min_knockback m/s arme l'ennemi ; s'il heurte un mur ou un obstacle du décor (StaticBody3D, |normale.y| ≤ max_normal_y) avec au moins min_impact_speed m/s de recul dans la face, il est étourdi stun_s s (Élite : elite_stun_s). Pas de dégât bonus (GDD Combat, cas limites). Ni les boss ni le Pétard mèche allumée. Le recul retombe de 30 m/s² : à 14 m/s (finisher du Fantassin sur un Faucheur), il porte jusqu'à 3,1 m d'un mur ; à 10 m/s, 1,5 m. enabled false = ancien comportement.
+- **`enemies.json` `ai/_doc_area_cover`** : Couvert contre les zones d'effet (GDD Combat & dégâts, cas limite « Zone d'effet à travers un mur », 2026-12-03 ; src/gameplay/combat/area_cover.gd, appelé par Combat.apply côté serveur) : un paquet de zone (area) ne touche pas une cible si un élément fixe du décor (StaticBody3D du calque 1 sans combat_profile : mur, colonne, fût, socle, estrade) coupe le segment allant du centre du coup relevé de origin_lift_m au buste de la cible (pieds + target_lift_m ; boss : boss_target_lift_m). Vaut dans les deux sens : explosion du Pétard, onde de choc des boss, et zones des héros. Pas de couvert sous min_distance_m à l'horizontale, ni pour les zones douces (sol qui brûle), ni pour exempt_tags : zones de boss dont le télégraphe montre la forme exacte, et pièges au sol. Socle (0,9 m) : couvre quand on s'accroupit derrière, à hauteur du centre du coup. enabled false = ancien comportement.
+- **`enemies.json` `ai/_doc_targeting`** : GDD IA ennemie F1 : score = distance − threat_bonus si le héros a frappé dans les threat_window s ; hystérésis switch_margin / switch_cooldown. Provocation de la garde de Brèche (GDD Multijoueur PVE S1, 2026-11-22) : pendant sa garde, à moins de guard_radius m, le bonus passe à guard_threat_bonus, même sans frapper.
+- **`enemies.json` `elite/_doc_targeting`** : Ciblage des Élites (2026-11-22, GDD IA ennemie F1) : par-dessus ai.targeting, menace par les dégâts récents comme les boss (le plus gros auteur de dégâts gagne damage_threat_bonus m, demi-vie damage_half_life s). Les ennemis normaux gardent la règle d'origine.
+- **`enemies.json` `elite/_doc_visual`** : Signalement d'un Élite (audit point 16, 2026-12-04, enemy_base.gd > _make_elite) : il garde la teinte de son type (bible artistique §4 : rouge = corps à corps, vert acide = tirs, orange = feu) ; il se reconnaît à sa taille (scale) et à un liseré neutre blanc-argent : rim = intensité du liseré (StandardMaterial3D.rim, 0 à 1), rim_tint = part de la couleur du corps dans le liseré (0 = blanc de la lumière, neutre). Pas d'or : réservé aux récompenses.
+- **`enemies.json` `modeles_tripo/_doc`** : Modèles Tripo riggés du Faucheur, du Tank et du Pétard (2026-12-09, tools/blender/rig_ennemis_tripo.py, src/gameplay/enemies/enemy_shapes.gd > TRIPO_MODELS). actif = false : retour aux modèles procéduraux de build_enemies.py, sans rien changer d'autre.
+- **`enemies.json` `materials/_doc`** : Matières des modèles 3D par type (audit 2026-12-04 point 44, src/core/toon.gd > material_settings) : metallic, roughness, specular remplacent le bridage par défaut du rendu peint (rugosité ≥ 0,75, métal ≤ 0,15) ; un type absent le garde. surfaces > <nom du matériau du GLB> : réglages propres à ce matériau. wear : usure procédurale sans image (bruit en rugosité × [roughness_min, 1] ; grime = assombrissement maximal en salissure, grime_scale = répétitions par mètre). warm_glow : les parties laiton / ambre de la texture (teinte hue_min à hue_max, 0-1) s'allument en color à energy — ambre discret, hors du rouge (corps à corps) et de l'orange vif (feu), bible artistique §4.
+- **`enemies.json` `types/tank/_doc_telegraph`** : Audit du 2026-12-04, point 25 (tank.gd) : le coup touche jusqu'à slam_range + slam_hit_margin (m, × échelle) dans un cône de 2 × slam_half_angle ; un cône rouge de cette taille exacte est posé au sol dès le début de la préparation. Le Tank suit le héros pendant les turn_lock_fraction premiers pourcents de la préparation, puis son orientation se fige : le contournement devient possible.
 
 ## Open Questions
 

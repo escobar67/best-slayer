@@ -130,7 +130,9 @@ func test_end_screen_shows_pm_rank_and_unlock_banner_only_at_match_end() -> void
 	var screen: Control = hud.get("end_screen")
 	var panel: Control = screen.get("meta_panel")
 	assert_bool(panel.visible).is_true()
-	assert_str((panel.get("headline_label") as Label).text).contains("Maîtrise : +")
+	# Écran refait le 2026-12-10 : le gain s'écrit en grand (« +30 »), le titre de section dit « Maîtrise »
+	assert_str((panel.get("headline_label") as Label).text).starts_with("+")
+	assert_str((panel.get("lines_label") as Label).text).contains("◆ ")
 	assert_str((panel.get("banner_label") as Label).text).contains("Débloqué : ")
 	assert_str((panel.get("banner_label") as Label).text).contains("Brèche")
 	assert_str((panel.get("rank_label") as Label).text).contains("Rang")

@@ -1,14 +1,13 @@
 {
-	"damage_dealt": 463,
-	"enemies_alive": 1,
-	"health_x100": 5300,
+	"damage_dealt": 498,
+	"enemies_alive": 0,
+	"health_x100": 8200,
 	"hero": "fantassin",
 	"inventory": [
 		"recall_rust_marks_rare",
-		"recharge_rare",
 		"sword_reach_mult_rare"
 	],
-	"kills": 11,
+	"kills": 12,
 	"level": 4,
 	"offers": [
 		{
@@ -20,7 +19,7 @@
 				"lame_aiguisee"
 			],
 			"picked": "recall_rust_marks_rare",
-			"tick": 1597
+			"tick": 1718
 		},
 		{
 			"boss": false,
@@ -31,25 +30,14 @@
 				"lame_affutee"
 			],
 			"picked": "sword_reach_mult_rare",
-			"tick": 2686
-		},
-		{
-			"boss": false,
-			"id": 3,
-			"items": [
-				"recharge_rare",
-				"canalisation_commun",
-				"tranchant_de_retour"
-			],
-			"picked": "recharge_rare",
-			"tick": 3537
+			"tick": 1718
 		}
 	],
-	"phase": 1,
+	"phase": 2,
 	"position_cm": [
-		-901,
+		-871,
 		0,
-		709
+		-516
 	],
 	"result": "",
 	"seed": 20261121,
@@ -58,7 +46,7 @@
 		"forge": {
 			"bones": 0,
 			"ferrite": 2,
-			"gold": 58,
+			"gold": 64,
 			"mutations": [],
 			"rank": 0,
 			"tracks": {},
@@ -67,17 +55,17 @@
 					"ash": 0,
 					"bones": 0,
 					"ferrite": 2,
-					"gold": 58,
+					"gold": 64,
 					"rift_dust": 0,
 					"sap": 0
 				},
 				"earned": {
 					"ferrite": 1,
-					"gold": 18
+					"gold": 24
 				}
 			}
 		},
-		"kills": 11,
+		"kills": 12,
 		"mutators": [],
 		"rerolls_used": 0,
 		"respawns_used": 1,
@@ -91,5 +79,5 @@
 		"tick": 3600
 	},
 	"wave": 1,
-	"xp": 0
+	"xp": 6
 }

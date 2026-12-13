@@ -56,8 +56,8 @@ func _build() -> void:
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 40)
 	page.add_child(cols)
-	_items_box = _column(cols, "OBJETS", 380)
-	_stats_box = _column(cols, "STATISTIQUES", 520)
+	_items_box = _column(cols, tr("OBJETS"), 380)
+	_stats_box = _column(cols, tr("STATISTIQUES"), 520)
 	# Graine de la partie : hors du défilement pour rester toujours visible (GDD HUD R4)
 	_seed_label = Label.new()
 	_seed_label.name = "SeedLabel"
@@ -121,7 +121,7 @@ func _refresh() -> void:
 	_clear(_stats_box)
 	var items := HudModel.group_items(_player.get("picked_items"))
 	if items.is_empty():
-		_line(_items_box, "Aucun objet pour l'instant.", 18, Color(0.7, 0.7, 0.75))
+		_line(_items_box, tr("Aucun objet pour l'instant."), 18, Color(0.7, 0.7, 0.75))
 	for section: Dictionary in HudModel.rarity_sections(items):
 		var rarity := str(section["rarity"])
 		var c: Color = _rarity_colors.get(rarity, Color.WHITE)
@@ -138,7 +138,7 @@ func _refresh() -> void:
 			_line(_items_box, str(res["usage"]), 14, Color(0.72, 0.72, 0.78))
 	var block: Object = _player.get("stat_block")
 	for row: Dictionary in HudModel.stat_rows(block, _item_names, HudModel.stat_context(_player)):
-		_line(_stats_box, "%s :  %s%s" % [row["label"], row["text"], "  (plafond)" if row["at_cap"] else ""], 20, Color.WHITE)
+		_line(_stats_box, "%s :  %s%s" % [row["label"], row["text"], tr("  (plafond)") if row["at_cap"] else ""], 20, Color.WHITE)
 		var shown := 0
 		for ln: Dictionary in row["lines"]:
 			if shown >= 4:

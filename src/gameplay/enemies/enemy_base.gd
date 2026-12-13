@@ -84,11 +84,11 @@ signal died(enemy: Node3D)
 
 ## Identifiant dans enemies.json
 @export var enemy_id := "faucheur"
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 ## Teintes de corps : la couleur rappelle la famille de danger, la forme dit le rôle
 const BODY_COLORS := {
 	"faucheur": Color(0.40, 0.13, 0.10), "tireur": Color(0.22, 0.38, 0.15),
-	"petard": Color(0.55, 0.28, 0.08), "tank": Color(0.20, 0.23, 0.29),
+	"petard": Color(0.55, 0.28, 0.08), "tank": Color(0.20, 0.23, 0.29), "fissureur": Color(0.20, 0.18, 0.17),
 }
 @export var turn_speed := 10.0
 
@@ -185,7 +185,7 @@ func _ready() -> void:
 	# Couleur de corps par type (bible artistique §3, §4) + rendu « peint » avec contour
 	if not is_in_group("boss"):
 		_mat.albedo_color = BODY_COLORS.get(enemy_id, _mat.albedo_color)
-	Toon.stylize_material(_mat, {"outline": 0.03, "rim": 0.3, "rim_tint": 0.2})
+	PaintedLook.stylize_material(_mat, {"outline": 0.03, "rim": 0.3, "rim_tint": 0.2})
 	_base_color = _mat.albedo_color
 	if not is_in_group("boss"):
 		_model_mats = preload("res://src/gameplay/enemies/enemy_shapes.gd").decorate(self, _mat)
@@ -511,8 +511,8 @@ func set_glow(amount: float) -> void:
 	var body_mix := float(rim.get("telegraph_body_mix", 0.35)) if _rim != null else 0.35
 	for m: BaseMaterial3D in _model_mats:
 		m.emission_enabled = true
-		# Détails lumineux au repos (détails chauds du Tank, Toon.GLOW_META) : ils se rallument à la fin de l'alerte
-		var rest := float(m.get_meta(Toon.GLOW_META, 0.0))
+		# Détails lumineux au repos (détails chauds du Tank, PaintedLook.GLOW_META) : ils se rallument à la fin de l'alerte
+		var rest := float(m.get_meta(PaintedLook.GLOW_META, 0.0))
 		m.emission = _mat.emission if amount > 0.0 or rest <= 0.0 else Color.BLACK
 		m.emission_energy_multiplier = amount * body_mix if amount > 0.0 else rest
 	if _rim != null:
@@ -660,6 +660,8 @@ func play_hit_squash(packet: RefCounted) -> void:
 	var c: Dictionary = (GameData.get_domain("feedback").get("hit_common", {}) as Dictionary).get("squash", {})
 	if c.is_empty() or is_dead or body == null or is_in_group("boss") or ai_phase == Phase.WINDUP:
 		return
+	if enemy_id in (c.get("rigid", []) as Array):
+		return   # métal rigide (Tireur, 2026-12-10) : pas d'écrasement, le recul et la bascule suffisent
 	if bool(packet.soft) or str(packet.team) != "hero" or int(packet.final_damage) <= 0:
 		return
 	var heavy := bool(packet.is_crit) or bool(packet.empowered) \

@@ -5,7 +5,8 @@ extends GdUnitTestSuite
 const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const BossModel := preload("res://src/gameplay/bosses/boss_model.gd")
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
+const BossDoorArrival := preload("res://src/vfx/boss_door_arrival.gd")
 
 const BOSSES := ["contremaitre", "mere_crachat", "astrarique", "grand_recycleur"]
 ## Clips que tout modèle de boss doit avoir, en plus de windup_<attaque> et attack_<attaque>.
@@ -55,7 +56,10 @@ func _spawn(boss_id: String) -> Node3D:
 func _clips(boss_id: String) -> Array:
 	var cfg: Dictionary = (GameData.get_domain("bosses")[boss_id] as Dictionary)["model"]
 	var model: Node = auto_free(BossModel.scene_for(cfg).instantiate())
-	return Array((model.find_child("AnimationPlayer", true, false) as AnimationPlayer).get_animation_list())
+	var anim := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	# Clips prêtés (model.clip_alias), ajoutés au lancement comme le fait boss_model.gd
+	BossModel.add_clip_aliases(anim, cfg.get("clip_alias", {}))
+	return Array(anim.get_animation_list())
 
 
 @warning_ignore("integer_division")
@@ -134,8 +138,13 @@ func test_spawned_boss_wears_its_model_and_hides_its_primitives() -> void:
 		assert_object(model).override_failure_message(boss_id).is_not_null()
 		assert_object(model.get("player")).is_not_null()
 		# Arrivée (2026-12-04) : le boss sort de terre au repos, le clip d'entrée part à l'impact
-		assert_object(model.get("arrival")).is_not_null()
-		assert_str(str(model.get("current"))).is_equal("idle")
+		var arrival := model.get("arrival") as Object
+		assert_object(arrival).is_not_null()
+		# Porte de forge (2026-12-11) : le Contremaître qui enfonce une porte joue le clip que la mise en scène demande
+		var expected := "idle"
+		if arrival.get_script() == BossDoorArrival:
+			expected = str((arrival.call("clip_request") as Array)[0])
+		assert_str(str(model.get("current"))).override_failure_message(boss_id).is_equal(expected)
 		assert_array(boss.get("_model_mats")).is_not_empty()
 		assert_object(boss.get("_rim")).is_not_null()
 		# Les primitives restent dans la scène (le code de jeu les lit) mais ne sont plus dessinées
@@ -162,7 +171,8 @@ func test_model_follows_the_boss_from_intro_to_its_first_telegraph() -> void:
 		var clip := str(model.get("current"))
 		if not seen.has(clip):
 			seen.append(clip)
-		if clip.begins_with("attack_"):
+		# Porte de forge : les coups dans la porte jouent aussi windup_/attack_ ; on attend la sortie de l'entrée
+		if clip.begins_with("attack_") and int(boss.get("state")) != 0:
 			break
 	# Assert
 	assert_array(seen).contains(["intro"])
@@ -266,7 +276,7 @@ func test_boss_painted_material_keeps_its_baked_pbr_maps() -> void:
 		arena.add_child(boss)
 		await get_tree().process_frame
 		# Assert
-		var pbr: Array = (boss.get("_model_mats") as Array).filter(func(m: BaseMaterial3D) -> bool: return Toon.is_pbr(m))
+		var pbr: Array = (boss.get("_model_mats") as Array).filter(func(m: BaseMaterial3D) -> bool: return PaintedLook.is_pbr(m))
 		assert_array(pbr).override_failure_message("%s : aucun matériau PBR" % boss_id).is_not_empty()
 		for m: BaseMaterial3D in pbr:
 			assert_object(m.normal_texture).override_failure_message(boss_id).is_not_null()

@@ -53,7 +53,11 @@ const E_MARKER := 14
 ## [E_DOWNS, [{slot, seconds_left, revive, pos}…]] : héros à terre de l'équipe (MatchServer.downed), HUD de l'invité.
 const E_DOWNS := 15
 ## [E_FX, genre ("ring"), pos, rayon, couleur, durée] : effet visuel d'un boss rejoué localement (ADR-0005).
+## [E_FX, genre (BossImpactFx.KINDS : "disc", "sector", "rect", "wall", "shock"), paramètres] : impact ou onde de choc d'un boss.
 const E_FX := 16
+## Genres d'impacts de boss rejoués par paramètres (= BossImpactFx.KINDS) et taille maximale de leurs paramètres.
+const FX_KINDS := ["disc", "sector", "rect", "wall", "shock"]
+const FX_ARGS_MAX := 12
 ## [E_EVT, genre, arguments] : événement aléatoire ou Faille annoncé par l'hôte (EventMirror.KINDS, EventMirror.valid).
 const E_EVT := 17
 ## [E_POI, id, pos, titre, genre ("altar" | "merchant" | "rift"), couleur, socle] : point d'intérêt d'un événement.
@@ -86,7 +90,8 @@ const HERO_SIGNALS := {HERO_ATTACK: "attacked", HERO_DASH: "dashed", HERO_JUMP: 
 const SCENES: Array[String] = ["", "res://src/gameplay/enemies/enemy.tscn", "res://src/gameplay/enemies/enemy_ranged.tscn",
 	"res://src/gameplay/enemies/tank.tscn", "res://src/gameplay/enemies/petard.tscn",
 	"res://src/gameplay/bosses/contremaitre.tscn", "res://src/gameplay/bosses/mere_crachat.tscn",
-	"res://src/gameplay/bosses/grand_recycleur.tscn", "res://src/gameplay/bosses/astrarique.tscn"]
+	"res://src/gameplay/bosses/grand_recycleur.tscn", "res://src/gameplay/bosses/astrarique.tscn",
+	"res://src/gameplay/enemies/fissureur.tscn"]   # ajouté en fin de liste : les indices existants ne bougent pas
 ## Types de dégâts (couleur des chiffres et des étincelles) ; inconnu = physique.
 const DAMAGE_TYPES: Array[String] = ["physique", "feu", "foudre", "faille", "acide", "givre", "poison", "saignement"]
 const HIT_BYTES := 12
@@ -169,6 +174,8 @@ static func valid(e: Variant) -> bool:
 			return a.size() == 7 and a[1] is int and a[2] is Vector3 and a[3] is String and (a[3] as String).length() <= 64 \
 				and a[4] is String and POI_KINDS.has(a[4]) and a[5] is Color and a[6] is bool
 		E_FX:
+			if a.size() == 3:
+				return a[1] is String and FX_KINDS.has(a[1]) and a[2] is Array and _fx_args(a[2])
 			return a.size() == 6 and a[1] is String and a[1] == "ring" and a[2] is Vector3 and _nums(a, [3, 5]) \
 				and a[4] is Color and float(a[3]) >= 0.0 and float(a[3]) <= WorldProps.MAX_SIZE and float(a[5]) >= 0.0 \
 				and float(a[5]) <= 5.0
@@ -216,6 +223,26 @@ static func valid(e: Variant) -> bool:
 					return false
 			return true
 	return false
+
+
+## Paramètres d'un impact de boss : au plus FX_ARGS_MAX valeurs simples (nombres finis bornés, vecteurs, textes courts,
+## booléens) ; jamais un objet ni un tableau imbriqué.
+static func _fx_args(args: Array) -> bool:
+	if args.size() > FX_ARGS_MAX:
+		return false
+	for v: Variant in args:
+		if v is float or v is int:
+			if not is_finite(float(v)) or absf(float(v)) > 1000.0:
+				return false
+		elif v is Vector3:
+			if not (v as Vector3).is_finite():
+				return false
+		elif v is String:
+			if (v as String).length() > 32:
+				return false
+		elif not (v is bool):
+			return false
+	return true
 
 
 static func _nums(a: Array, indices: Array) -> bool:

@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"version": 8,
+	"version": 9,
 	"rarities": {
 		"commun": {
 			"label": "Commun",
@@ -287,185 +287,209 @@
 		},
 		{
 			"id": "puissance_super_rare",
-			"name": "Puissance brute",
+			"name": "Élan du bourreau",
 			"rarity": "super_rare",
-			"description": "+30 % de dégâts.",
+			"description": "Après un dash, ta prochaine attaque qui touche frappe en zone. +20 % de dégâts.",
 			"stats": {
-				"damage_mult": 0.3
+				"damage_mult": 0.2
 			},
+			"special": "dash_strike",
 			"family": "puissance"
 		},
 		{
 			"id": "vitalite_super_rare",
-			"name": "Réserve vitale",
+			"name": "Sève de combat",
 			"rarity": "super_rare",
-			"description": "+60 PV max.",
+			"description": "Tous les 15 coups portés, tu récupères 3 % de tes PV. +30 PV max.",
 			"stats": {
-				"max_health_add": 60
+				"max_health_add": 30
 			},
+			"special": "hit_mend",
 			"family": "vitalite"
 		},
 		{
 			"id": "cadence_super_rare",
-			"name": "Cadence de combat",
+			"name": "Lames en éventail",
 			"rarity": "super_rare",
-			"description": "+40 % de vitesse d’attaque.",
+			"description": "Ta compétence lance aussi 3 lames en éventail devant toi. +22 % de vitesse d’attaque.",
 			"stats": {
-				"attack_speed_mult": 0.4
+				"attack_speed_mult": 0.22
 			},
+			"special": "skill_fan",
 			"family": "cadence"
 		},
 		{
 			"id": "canalisation_super_rare",
-			"name": "Canalisation",
+			"name": "Contre-courant",
 			"rarity": "super_rare",
-			"description": "+75 % de dégâts de compétence.",
+			"description": "Chaque coup reçu raccourcit d’1 s la recharge de ta compétence (une fois toutes les 3 s). +40 % de dégâts de compétence.",
 			"stats": {
-				"skill_damage_mult": 0.75
+				"skill_damage_mult": 0.4
 			},
+			"special": "hurt_recharge",
 			"family": "canalisation"
 		},
 		{
 			"id": "armure_super_rare",
-			"name": "Plaques de blindage",
+			"name": "Égide",
 			"rarity": "super_rare",
-			"description": "+40 d’armure.",
+			"description": "Ta compétence te donne un bouclier de 20 points pendant 4 s. +22 d’armure.",
 			"stats": {
-				"armor": 40
+				"armor": 22
 			},
+			"special": "skill_ward",
 			"family": "armure"
 		},
 		{
 			"id": "recharge_super_rare",
-			"name": "Recharge tactique",
+			"name": "Sursaut",
 			"rarity": "super_rare",
-			"description": "-32 % de temps de recharge de la compétence. −4 % de recharge du dash.",
+			"description": "Ta compétence recharge aussitôt ton dash. −18 % de recharge de la compétence, −2 % de recharge du dash.",
 			"stats": {
-				"skill_cooldown_mult": -0.32,
-				"dash_cooldown_mult": -0.04
+				"skill_cooldown_mult": -0.18,
+				"dash_cooldown_mult": -0.02
 			},
+			"special": "skill_dash_reset",
 			"family": "recharge"
 		},
 		{
 			"id": "puissance_epique",
-			"name": "Puissance brute",
+			"name": "Éclats du bourreau",
 			"rarity": "epique",
-			"description": "+40 % de dégâts.",
+			"description": "Chaque ennemi que tu élimines projette 2 éclats sur ses voisins les plus proches. +20 % de dégâts.",
 			"stats": {
-				"damage_mult": 0.4
+				"damage_mult": 0.2
 			},
+			"special": "kill_shards",
 			"family": "puissance"
 		},
 		{
 			"id": "vitalite_epique",
-			"name": "Réserve vitale",
+			"name": "Sang de la meute",
 			"rarity": "epique",
-			"description": "+100 PV max.",
+			"description": "Toutes les 5 éliminations, une onde te rend 6 % de tes PV et repousse les ennemis proches. +50 PV max.",
 			"stats": {
-				"max_health_add": 100
+				"max_health_add": 50
 			},
+			"special": "kill_pulse",
 			"family": "vitalite"
 		},
 		{
 			"id": "cadence_epique",
-			"name": "Cadence de combat",
+			"name": "Danse des lames",
 			"rarity": "epique",
-			"description": "+70 % de vitesse d’attaque.",
+			"description": "Tous les 10 coups portés, un tourbillon tranchant frappe tout autour de toi. +35 % de vitesse d’attaque.",
 			"stats": {
-				"attack_speed_mult": 0.7
+				"attack_speed_mult": 0.35
 			},
+			"special": "whirl_cleave",
 			"family": "cadence"
 		},
 		{
 			"id": "canalisation_epique",
-			"name": "Canalisation",
+			"name": "Résonance",
 			"rarity": "epique",
-			"description": "+140 % de dégâts de compétence.",
+			"description": "Ta compétence libère aussi une onde autour de toi. +70 % de dégâts de compétence.",
 			"stats": {
-				"skill_damage_mult": 1.4
+				"skill_damage_mult": 0.7
 			},
+			"special": "skill_nova",
 			"family": "canalisation"
 		},
 		{
 			"id": "armure_epique",
-			"name": "Plaques de blindage",
+			"name": "Plaques réactives",
 			"rarity": "epique",
-			"description": "+68 d’armure.",
+			"description": "Tous les 3 coups reçus, une onde repousse les ennemis proches. +34 d’armure.",
 			"stats": {
-				"armor": 68
+				"armor": 34
 			},
+			"special": "guard_shock",
 			"family": "armure"
 		},
 		{
 			"id": "recharge_epique",
-			"name": "Recharge tactique",
+			"name": "Arrivée fracassante",
 			"rarity": "epique",
-			"description": "-48 % de temps de recharge de la compétence. −9 % de recharge du dash.",
+			"description": "Ton dash finit par une onde qui étourdit un instant. −24 % de recharge de la compétence, −5 % de recharge du dash.",
 			"stats": {
-				"skill_cooldown_mult": -0.48,
-				"dash_cooldown_mult": -0.09
+				"skill_cooldown_mult": -0.24,
+				"dash_cooldown_mult": -0.05
 			},
+			"special": "dash_landing",
 			"family": "recharge"
 		},
 		{
 			"id": "puissance_legendaire",
-			"name": "Puissance brute",
+			"name": "Lame du Carnage",
 			"rarity": "legendaire",
-			"description": "+50 % de dégâts.",
+			"description": "Chaque ennemi que tu élimines explose et blesse ses voisins. +35 % de dégâts.",
 			"stats": {
-				"damage_mult": 0.5
+				"damage_mult": 0.35
 			},
+			"special": "kill_burst",
+			"max_stacks": 1,
 			"family": "puissance"
 		},
 		{
 			"id": "vitalite_legendaire",
-			"name": "Réserve vitale",
+			"name": "Cœur de titan",
 			"rarity": "legendaire",
-			"description": "+150 PV max.",
+			"description": "Sous 35 % de PV, une onde te rend 25 % de tes PV et repousse tout (toutes les 25 s). +80 PV max.",
 			"stats": {
-				"max_health_add": 150
+				"max_health_add": 80
 			},
+			"special": "blood_nova",
+			"max_stacks": 1,
 			"family": "vitalite"
 		},
 		{
 			"id": "cadence_legendaire",
-			"name": "Cadence de combat",
+			"name": "Lame-tempête",
 			"rarity": "legendaire",
-			"description": "+100 % de vitesse d’attaque.",
+			"description": "Tous les 6 coups portés, une onde tranchante file droit devant et traverse la meute. +60 % de vitesse d’attaque.",
 			"stats": {
-				"attack_speed_mult": 1.0
+				"attack_speed_mult": 0.6
 			},
+			"special": "blade_wave",
+			"max_stacks": 1,
 			"family": "cadence"
 		},
 		{
 			"id": "canalisation_legendaire",
-			"name": "Canalisation",
+			"name": "Catalyseur",
 			"rarity": "legendaire",
-			"description": "+220 % de dégâts de compétence.",
+			"description": "Après ta compétence, tes 3 attaques suivantes qui touchent explosent. +120 % de dégâts de compétence.",
 			"stats": {
-				"skill_damage_mult": 2.2
+				"skill_damage_mult": 1.2
 			},
+			"special": "skill_empower",
+			"max_stacks": 1,
 			"family": "canalisation"
 		},
 		{
 			"id": "armure_legendaire",
-			"name": "Plaques de blindage",
+			"name": "Carapace d’épines",
 			"rarity": "legendaire",
-			"description": "+110 d’armure.",
+			"description": "Un ennemi qui te frappe au contact se pique : il prend 60 % du coup et reste étourdi un instant. +60 d’armure.",
 			"stats": {
-				"armor": 110
+				"armor": 60
 			},
+			"special": "thorns",
+			"max_stacks": 1,
 			"family": "armure"
 		},
 		{
 			"id": "recharge_legendaire",
-			"name": "Recharge tactique",
+			"name": "Pas de foudre",
 			"rarity": "legendaire",
-			"description": "-62 % de temps de recharge de la compétence. −20 % de recharge du dash.",
+			"description": "Ton dash foudroie et étourdit les ennemis que tu traverses. −45 % de recharge de la compétence, −10 % de recharge du dash.",
 			"stats": {
-				"skill_cooldown_mult": -0.62,
-				"dash_cooldown_mult": -0.2
+				"skill_cooldown_mult": -0.45,
+				"dash_cooldown_mult": -0.1
 			},
+			"special": "dash_through",
+			"max_stacks": 1,
 			"family": "recharge"
 		},
 		{
@@ -1074,7 +1098,7 @@
 		"unique_guard_burst": {"damage": 24, "radius": 3.2},
 		"unique_anchor_burst": {"damage": 30, "radius": 2.8},
 		"storm_undertow": {
-			"_doc": "Refonte (audit des héros 2026-12-05) : pleine puissance (0,65 → 1,0) avec le bonus de la Tempête d'Emprise, arrachement autorisé, aspiration vers le héros (boss exclus).",
+			"_doc": "Tempête d'Emprise refondue (audit des héros 2026-12-05) : pleine puissance avec le bonus, arrachement autorisé, aspiration vers le héros (boss exclus).",
 			"blades": 4,
 			"radius": 6.0,
 			"damage_ratio": 1.0,
@@ -1146,6 +1170,143 @@
 			"damage_bonus": 1.0,
 			"mark_time": 6.0
 		},
+		"kill_burst": {
+			"_doc": "Lame du Carnage (audit AAA 2026-12-09, constat 8) : la victime explose ; un ennemi tué par l'explosion n'explose pas (profondeur 1). Dégâts × exemplaires.",
+			"damage": 20,
+			"radius": 3.0,
+			"knockback": 6,
+			"color": "#ff7a1f"
+		},
+		"blade_wave": {
+			"_doc": "Lame-tempête : tous les hits_needed ennemis touchés, onde tranchante en ligne droite (length × 2·half_width) dans la direction d'attaque.",
+			"hits_needed": 6,
+			"damage": 26,
+			"length": 9.0,
+			"half_width": 0.9,
+			"knockback": 4,
+			"color": "#ff3b30"
+		},
+		"blood_nova": {
+			"_doc": "Cœur de titan : quand un coup fait passer les PV sous threshold × PV max, soigne heal_ratio × PV max et repousse (rayon, dégâts) ; recharge cooldown secondes.",
+			"threshold": 0.35,
+			"heal_ratio": 0.25,
+			"radius": 4.5,
+			"damage": 20,
+			"knockback": 14,
+			"cooldown": 25.0,
+			"color": "#f2ead2"
+		},
+		"thorns": {
+			"_doc": "Carapace d'épines : l'attaquant au contact (≤ range m) prend ratio × coup reçu (avant armure) + flat, et est étourdi stun s. Tirs lointains exclus.",
+			"ratio": 0.6,
+			"flat": 6,
+			"range": 4.5,
+			"knockback": 5,
+			"stun": 0.4,
+			"color": "#d1dbe8"
+		},
+		"skill_empower": {
+			"_doc": "Catalyseur : après la compétence, les charges attaques suivantes qui touchent explosent au premier ennemi touché.",
+			"charges": 3,
+			"damage": 24,
+			"radius": 2.6,
+			"knockback": 3,
+			"color": "#4df2d9"
+		},
+		"dash_through": {
+			"_doc": "Pas de foudre : à la fin du dash, les ennemis sur la trajectoire (capsule de rayon radius) prennent damage (foudre) et sont étourdis stun s.",
+			"damage": 18,
+			"radius": 1.3,
+			"stun": 0.6,
+			"color": "#73bfff"
+		},
+		"kill_shards": {
+			"_doc": "Éclats du bourreau (constat 8, lot 2) : la victime projette count éclats vers les ennemis les plus proches à range m au plus (sans tirage) ; dégâts × exemplaires.",
+			"count": 2,
+			"range": 7.0,
+			"damage": 16,
+			"knockback": 2,
+			"color": "#ff4d3d"
+		},
+		"whirl_cleave": {
+			"_doc": "Danse des lames : tous les hits_needed ennemis touchés, tourbillon autour du héros (rayon m, dégâts, recul).",
+			"hits_needed": 10,
+			"radius": 3.0,
+			"damage": 14,
+			"knockback": 5,
+			"color": "#ff3b30"
+		},
+		"kill_pulse": {
+			"_doc": "Sang de la meute : toutes les kills_needed éliminations, soin heal_ratio × PV max et onde qui repousse (rayon, dégâts, recul).",
+			"kills_needed": 5,
+			"heal_ratio": 0.06,
+			"radius": 3.0,
+			"damage": 8,
+			"knockback": 10,
+			"color": "#f2ead2"
+		},
+		"guard_shock": {
+			"_doc": "Plaques réactives : tous les blows_needed coups reçus (pas les dégâts doux), onde qui repousse (rayon, dégâts, recul).",
+			"blows_needed": 3,
+			"radius": 3.5,
+			"damage": 12,
+			"knockback": 12,
+			"color": "#d1dbe8"
+		},
+		"skill_nova": {
+			"_doc": "Résonance : chaque compétence lancée libère une onde autour du héros (rayon, dégâts, recul).",
+			"radius": 3.2,
+			"damage": 20,
+			"knockback": 6,
+			"color": "#4de8d4"
+		},
+		"dash_landing": {
+			"_doc": "Arrivée fracassante : onde au point d'arrivée du dash (rayon, dégâts, recul), étourdit stun s.",
+			"radius": 2.4,
+			"damage": 12,
+			"knockback": 4,
+			"stun": 0.3,
+			"color": "#c4e2ff"
+		},
+		"dash_strike": {
+			"_doc": "Élan du bourreau (constat 8, lot 3) : après un dash, la prochaine attaque qui touche frappe en zone autour du premier touché (rayon m, dégâts × exemplaires, recul).",
+			"radius": 2.2,
+			"damage": 18,
+			"knockback": 6,
+			"color": "#ff4d3d"
+		},
+		"skill_fan": {
+			"_doc": "Lames en éventail : chaque compétence lance count lames droites (length m, demi-largeur half_width m) écartées de spread_deg degrés ; dégâts × exemplaires.",
+			"count": 3,
+			"spread_deg": 30,
+			"length": 6.0,
+			"half_width": 0.5,
+			"damage": 12,
+			"knockback": 3,
+			"color": "#ff3b30"
+		},
+		"hit_mend": {
+			"_doc": "Sève de combat : tous les hits_needed ennemis touchés, soin heal_ratio × PV max × exemplaires.",
+			"hits_needed": 15,
+			"heal_ratio": 0.03,
+			"color": "#f2ead2"
+		},
+		"skill_ward": {
+			"_doc": "Égide : chaque compétence donne un bouclier de shield points × exemplaires pendant duration s, absorbé avant les PV.",
+			"shield": 20,
+			"duration": 4.0,
+			"color": "#d1dbeb"
+		},
+		"hurt_recharge": {
+			"_doc": "Contre-courant : un coup reçu (pas doux) retire cut s × exemplaires à la recharge de la compétence, au plus une fois toutes les cooldown s.",
+			"cut": 1.0,
+			"cooldown": 3.0,
+			"color": "#40f2d9"
+		},
+		"skill_dash_reset": {
+			"_doc": "Sursaut : chaque compétence recharge aussitôt le dash.",
+			"color": "#9ed6ff"
+		},
 		"bulwark_pulse": {
 			"damage": 18,
 			"armor_ratio": 0.25,
@@ -1195,7 +1356,25 @@
 		"last_breath": "Un coup mortel te laisse debout ; tes coups te soignent un moment.",
 		"storm_rust": "La Tempête dévorante pose l'Emprise.",
 		"echo_marks": "Les échos de l'ultime marquent leurs cibles.",
-		"bulwark_pulse": "Un coup reçu libère une onde de choc."
+		"bulwark_pulse": "Un coup reçu libère une onde de choc.",
+		"kill_burst": "Tes victimes explosent.",
+		"blade_wave": "Tous les 6 coups, une onde tranchante file devant toi.",
+		"blood_nova": "Sous 35 % de PV, une onde te soigne et repousse.",
+		"thorns": "Qui te frappe au contact se pique et reste étourdi.",
+		"skill_empower": "Après ta compétence, tes 3 attaques suivantes explosent.",
+		"dash_through": "Ton dash foudroie et étourdit ce que tu traverses.",
+		"kill_shards": "Tes victimes projettent des éclats sur leurs voisines.",
+		"whirl_cleave": "Tous les 10 coups, un tourbillon tranchant.",
+		"kill_pulse": "Toutes les 5 éliminations, une onde te soigne et repousse.",
+		"guard_shock": "Tous les 3 coups reçus, une onde repousse.",
+		"skill_nova": "Ta compétence libère une onde autour de toi.",
+		"dash_landing": "Ton dash finit par une onde qui étourdit.",
+		"dash_strike": "Après un dash, ta prochaine attaque frappe en zone.",
+		"skill_fan": "Ta compétence lance 3 lames en éventail.",
+		"hit_mend": "Tous les 15 coups portés, un peu de soin.",
+		"skill_ward": "Ta compétence te donne un bouclier.",
+		"hurt_recharge": "Les coups reçus rechargent ta compétence.",
+		"skill_dash_reset": "Ta compétence recharge ton dash."
 	},
 	"unique_generator": {
 		"skill_effects": {"fantassin": "unique_recall_blades", "breche": "unique_guard_burst", "severe": "unique_seal_burst", "demain_9": "unique_anchor_burst"},
@@ -1297,12 +1476,21 @@
 			"max_health_add",
 			"pickup_radius_add"
 		],
-		"_doc": "GDD Objets & raretés F4 : budget int_range(budget), effet de ≤ effect_max_points, stat principale ceil(primary_share × (B − e)) points en couche mult (clés *_x de main_pool), le reste en add/flat (secondary_pool) ; primary_pool : lu seulement par tools/balance/multijoueur/pve/sim.py ; points comptés avec la table `budget` (seule table de budget, audit point 53). Nom tiré sans remise (préfixe × propriétaire). stat_pool et special_pool : ancien générateur, conservés pour référence. max_per_match : Uniques au plus par joueur et par partie (GDD Objets R9, GDD Multijoueur PVE CA-13 ; 0 = sans limite), lu par ItemDB.roll_choices.",
+		"_doc": "Générateur d'Uniques (GDD Objets F4) : budget int_range(budget), effet ≤ effect_max_points, stat principale en couche mult, reste en add ; nom sans remise ; max_per_match par joueur (0 = sans limite).",
 		"budget": [
 			6,
 			8
 		],
 		"effect_max_points": 3,
+		"excluded_effects": [
+			"dash_strike",
+			"skill_fan",
+			"hit_mend",
+			"skill_ward",
+			"hurt_recharge",
+			"skill_dash_reset"
+		],
+		"_excluded_effects": "Effets d'objets de famille (super rares, constat 8 lot 3) : sous effect_max_points mais jamais tirés pour un Unique.",
 		"primary_share": 0.6,
 		"primary_pool": [
 			"damage_factor",
@@ -1315,7 +1503,7 @@
 		]
 	},
 	"budget": {
-		"_comment": "GDD Objets & raretés F3 : budget de puissance par rareté (tolérance ±25 %), valeur d'un point par stat, coût des effets. Couche mult : points = 1,5 × |facteur − 1| / unité. Malus comptés à 50 %.",
+		"_comment": "Budget de puissance par rareté (GDD Objets F3, tolérance ±25 %) : valeur d'un point par stat, coût des effets ; mult = 1,5 × |facteur − 1| / unité ; malus à 50 %.",
 		"rarity_points": {
 			"commun": 1,
 			"rare": 2,
@@ -1396,7 +1584,25 @@
 			"storm_blades": 5,
 			"storm_rust": 8,
 			"echo_marks": 8,
-			"bulwark_pulse": 3
+			"bulwark_pulse": 3,
+			"kill_burst": 4,
+			"blade_wave": 4,
+			"blood_nova": 4,
+			"thorns": 4,
+			"skill_empower": 4,
+			"dash_through": 4,
+			"kill_shards": 3.5,
+			"whirl_cleave": 3.5,
+			"kill_pulse": 3.5,
+			"guard_shock": 3.5,
+			"skill_nova": 3.5,
+			"dash_landing": 3.5,
+			"dash_strike": 1.5,
+			"skill_fan": 1.5,
+			"hit_mend": 1.5,
+			"skill_ward": 1.5,
+			"hurt_recharge": 1.5,
+			"skill_dash_reset": 1.5
 		},
 		"exempt": [
 			"lame_aiguisee",
@@ -1406,7 +1612,7 @@
 			"puissance_legendaire",
 			"return_skill_refund_legendaire"
 		],
-		"_exempt_doc": "return_skill_refund_legendaire : audit des héros 2026-12-05, 0,7 → 0,5 pour casser Premier pas + Boucle temporelle ; sa valeur seule (5 points) reste sous la cible légendaire, sa force est dans la combinaison.",
+		"_exempt_doc": "return_skill_refund_legendaire exempté : 5 points seul, sous la cible légendaire ; sa force vient de la combinaison (audit des héros 2026-12-05).",
 		"fallback_item": "lame_aiguisee"
 	},
 	"special_heroes": {
@@ -1434,7 +1640,7 @@
 		"recharge": "Recharge"
 	},
 	"hero_affinity": {
-		"_doc": "GDD Objets & raretés R13, F6 : poids d'une famille dans le tirage d'un objet d'une rareté donnée, par héros (1 par défaut, borné à [0,25 ; 3]). Ne change pas la rareté de l'offre. Réglées le 2026-11-22 pour la parité des héros à 20 min (GDD Multijoueur PVE B10, CA-16 ; tests/balance/power_curve_test.gd) : plus d'offensif pour le Fantassin et Brèche, moins pour Demain-9 (ses critiques s'empilaient), sans toucher au niveau 1 (R7).",
+		"_doc": "Affinités (GDD Objets R13, F6) : poids d'une famille dans le tirage par héros (1 par défaut, borné à [0,25 ; 3]) ; ne change pas la rareté de l'offre.",
 		"fantassin": {
 			"puissance": 1.4,
 			"cadence": 1.4,
@@ -1469,7 +1675,7 @@
 		}
 	},
 	"transformations": {
-		"_doc": "GDD Objets & raretés R14, R15, F5 : `threshold` exemplaires d'une famille (ou `awakening_threshold` augments de kit du héros) transforment le héros une fois par partie. stats : même format qu'un objet (source transfo:<id>) ; special : +1 au compteur de l'effet. color : aura et bannière, hors des couleurs réservées (GDD Multijoueur PVE L1 : le Bourreau est argent acier depuis le 2026-11-22, il était rouge comme le corps à corps ennemi). Budget : entre un super rare et un épique (F5 : [3 × 0,75 ; 5 × 1,25] points). scale : taille du modèle (présentation).",
+		"_doc": "Transformations (GDD Objets R14, R15, F5) : threshold exemplaires d'une famille (ou awakening_threshold augments) -> une fois par partie ; stats, special, color (hors couleurs réservées), scale.",
 		"threshold": 3,
 		"awakening_threshold": 3,
 		"families": {
@@ -1582,7 +1788,7 @@
 		}
 	},
 	"pickup_fx": {
-		"_doc": "GDD Objets & raretés R12 : retour visuel et sonore à la prise d'un objet (présentation locale, aucune pause). ring : rayon de l'anneau au sol (m) ; pillar : hauteur de la colonne (m, 0 = aucune) ; seconds : durée ; sound : événement audio. Texte du nom et de l'effet (2026-12-02, audit du 30 : il couvrait le héros et les ennemis près de la caméra d'épaule) : text_seconds durée (s), text_rise montée (m), text_height hauteur de départ au-dessus des pieds (m), text_stack décalage entre deux textes (m), text_font_size taille de police, text_fixed_size taille constante à l'écran quelle que soit la distance, text_pixel_size taille d'un pixel de police (avec text_fixed_size, rapportée à l'écran). Audit visuel du 2026-12-03 (axe 3) : nom en Cinzel (text_font_size), ligne d'effet dessous en Inter plus petite (text_effect_font_size), texte décalé à droite du héros de text_offset_x pixels de police pour ne plus couvrir sa tête ni l'action devant lui.",
+		"_doc": "Retour à la prise d'un objet (GDD Objets R12) : ring m, pillar m, seconds, sound ; texte : text_* (durée s, montée m, hauteur m, polices Cinzel et Inter, décalage text_offset_x).",
 		"commun": {
 			"ring": 1.4,
 			"pillar": 0.0,

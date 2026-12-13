@@ -106,13 +106,13 @@ func _set_hit_t(t: float) -> void:
 	_set_pulse(_hit_strength * k)
 
 
-## Éclat du corps (matériaux du modèle) : une matière à détails lumineux revient à son éclat de repos (Toon.GLOW_META).
+## Éclat du corps (matériaux du modèle) : une matière à détails lumineux revient à son éclat de repos (PaintedLook.GLOW_META).
 func _set_body_emission(color: Color, energy: float) -> void:
 	for m: Variant in _mats:
 		if not (m is BaseMaterial3D):
 			continue
 		var mat := m as BaseMaterial3D
-		var rest := float(mat.get_meta(&"toon_glow", 0.0))
+		var rest := float(mat.get_meta(&"painted_glow", 0.0))
 		mat.emission_enabled = true
 		mat.emission = color if energy > rest or rest <= 0.0 else Color.BLACK
 		mat.emission_energy_multiplier = maxf(energy, rest)
@@ -132,6 +132,10 @@ func clear() -> void:
 	_pulse = 0.0
 	_hold = 0.0
 	_core = 0.0
+	# Le coup fatal allume le corps en blanc (éclat du pic) : sans ce retour au repos, le tween tué le laissait figé
+	# blanc sur la dépouille (retour de Juan David sur les boss, 2026-12-10)
+	if _hit_emission > 0.0:
+		_set_body_emission(Color.BLACK, 0.0)
 	_detach()
 
 

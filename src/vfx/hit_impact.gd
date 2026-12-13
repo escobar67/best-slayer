@@ -11,6 +11,7 @@ extends RefCounted
 
 const SHADER := preload("res://assets/shaders/fx_hit_impact.gdshader")
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
+const FxFlipbooks := preload("res://src/vfx/aaa/fx_flipbooks.gd")
 const GameData := preload("res://src/core/game_data.gd")
 
 ## Force du coup : coup de combo, coup lourd (finisher, critique, compétence), coup de zone (sans entaille).
@@ -71,8 +72,13 @@ static func spawn(parent: Node, pos: Vector3, dir: Vector3, color: Color, streng
 		tier_cut = float(a.get("cut", -1.0))
 		var flat := Vector3(dir.x, 0.0, dir.z)
 		flat = flat.normalized() if flat.length() > 0.01 else Vector3.UP
-		if FxBursts.emit(parent, FxBursts.FLARE, pos, Vector3.UP, flare_color(aaa, a, color),
-				1, 1.0, float(a.get("flare", 1.0)) * scale * flare_k):
+		# Planches animées (audit AAA 2026-12-09, constat 16) : éclat, gerbe et fumée animés, dissous par érosion ;
+		# l'éclat fixe (fx_flare) n'est plus lancé quand la planche l'a remplacé (flipbooks > replace_flare)
+		var fb := FxFlipbooks.play(parent, flipbook_effect(strength, tier), pos, flat, color, scale, quality, photo)
+		if fb > 0:
+			layers += 1
+		if not (fb > 0 and bool(FxFlipbooks.cfg().get("replace_flare", false))) and FxBursts.emit(parent, FxBursts.FLARE,
+				pos, Vector3.UP, flare_color(aaa, a, color), 1, 1.0, float(a.get("flare", 1.0)) * scale * flare_k):
 			layers += 1
 		var sparks := roundi(float(a.get("sparks", 10)) * scale)
 		# Gerbe nette et directionnelle (2026-12-03) : cône étroit (spread_deg) et vie courte (life_s), lus du JSON
@@ -113,6 +119,17 @@ static func spawn(parent: Node, pos: Vector3, dir: Vector3, color: Color, streng
 			float(cfg.get("light_s", 0.12)))
 		layers += 1
 	return layers
+
+
+## Effet de planches animées d'un coup (`feedback.json > flipbooks > effects`) : palier crit / finisher des coups
+## directs, sinon force du coup. Pure.
+##   HitImpact.flipbook_effect(HitImpact.HEAVY, "finisher") == "hit_finisher"
+static func flipbook_effect(strength: int, tier := "") -> String:
+	if strength == AREA:
+		return "hit_area"
+	if tier != "":
+		return "hit_" + tier
+	return "hit_heavy" if strength == HEAVY else "hit_light"
 
 
 ## Vrai si `spawn` a lancé une gerbe GPU d'étincelles au point `pos` (à 1 cm près) pendant l'image en cours.

@@ -253,6 +253,7 @@ func _snapshot_classic() -> void:
 		_classic["moon_color"] = _sun.light_color
 		_classic["moon_energy"] = _sun.light_energy
 		_classic["moon_soft"] = _sun.light_angular_distance
+		_classic["moon_blur"] = _sun.shadow_blur
 		_classic["moon_basis"] = _sun.basis
 		_classic["moon_fog_energy"] = _sun.light_volumetric_fog_energy
 	_classic["fog_density"] = _env.fog_density
@@ -363,6 +364,7 @@ func _apply_classic(video: Dictionary) -> void:
 		_sun.light_color = _classic["moon_color"]
 		_sun.light_energy = _classic["moon_energy"]
 		_sun.light_angular_distance = _classic["moon_soft"]
+		_sun.shadow_blur = _classic.get("moon_blur", 1.0)
 		_sun.basis = _classic["moon_basis"]
 		_sun.light_volumetric_fog_energy = _classic["moon_fog_energy"]
 	if _fill != null:
@@ -408,6 +410,8 @@ func _apply_painted(c: Dictionary, video: Dictionary) -> void:
 		_sun.light_color = Color(str(c.get("moon_color", "#C2D2FF")))
 		_sun.light_energy = float(c.get("moon_energy", 1.35))
 		_sun.light_angular_distance = float(c.get("moon_soft_deg", 0.9)) if high else 0.0
+		# Flou du bord des ombres hors qualité haute (sans PCSS, le bord serait net : trait dur au sol, 2026-12-10)
+		_sun.shadow_blur = float(c.get("moon_shadow_blur", _classic.get("moon_blur", 1.0)))
 		# Lumière principale basse (ombres longues, bible § 2 « Arène (début) ») : orientation du profil, sinon celle
 		# de la scène ; et part de lumière qu'elle donne au brouillard volumétrique (rayons dans la brume)
 		var r: Array = c.get("moon_rotation_deg", [])
@@ -418,6 +422,12 @@ func _apply_painted(c: Dictionary, video: Dictionary) -> void:
 		_env.fog_density = float(c["fog_density"])
 	elif _classic.has("fog_density"):
 		_env.fog_density = _classic["fog_density"]
+	# Brouillard de hauteur (audit AAA 2026-12-09, constat 6) : brume basse toujours active, toutes qualités (pas de
+	# volumétrique) ; `fog_height` (m, plafond de la brume), `fog_height_density` (densité sous ce plafond)
+	if c.has("fog_height_density"):
+		_env.fog_enabled = true
+		_env.fog_height = float(c.get("fog_height", 0.0))
+		_env.fog_height_density = float(c["fog_height_density"])
 	if _fill != null:
 		var fe := float(c.get("fill_energy", 0.0))
 		_fill.light_color = Color(str(c.get("fill_color", "#8FB0E0")))
@@ -452,6 +462,60 @@ func _apply_painted(c: Dictionary, video: Dictionary) -> void:
 		mat.set_shader_parameter("tint", Color(str(c.get("vignette_color", "#05070F"))))
 		ArenaGrade.apply_finish(mat, ArenaGrade.finish(), quality)
 		_vignette.visible = true
+	_apply_physics(c.get("physique", {}) as Dictionary)
+
+
+## Physique de la lumière (retour de Juan David, 2026-12-12 : personnages « en aplats », sans ombre sur eux, pas en
+## raccord avec l'ambiance ; « de la physique de lumière, pas une règle de code ») : bloc `lighting_peint* > physique`.
+## Les lumières locales du décor (feux, haut-fourneau, alcôves) projettent des ombres : elles ne traversent plus les
+## personnages. L'éclairage global SDFGI fait rebondir la lumière du décor et du ciel sur eux ; la lumière ambiante vient
+## du ciel (haut clair, bas sombre) au lieu d'une couleur uniforme. Qualité ≥ `min_quality` ; bloc absent = inchangé.
+func _apply_physics(p: Dictionary) -> void:
+	if p.is_empty() or _env == null:
+		return
+	var on := quality >= int(p.get("min_quality", 2))
+	_env.sdfgi_enabled = on and bool(p.get("sdfgi", true))
+	_env.sdfgi_energy = float(p.get("sdfgi_energy", 1.0))
+	_env.sdfgi_read_sky_light = true
+	_env.sdfgi_use_occlusion = true
+	if on and str(p.get("ambient_source", "")) == "sky":
+		_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		_env.ambient_light_sky_contribution = float(p.get("sky_contribution", 1.0))
+		_env.ambient_light_energy = float(p.get("sky_energy", _env.ambient_light_energy))
+	else:
+		_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	var shadows := on and bool(p.get("local_shadows", true))
+	for l in local_lights(get_parent(), float(p.get("min_energy", 1.5))):
+		l.shadow_enabled = shadows
+		l.shadow_blur = float(p.get("shadow_blur", 1.5))
+		l.shadow_bias = float(p.get("shadow_bias", 0.05))
+		l.shadow_normal_bias = float(p.get("shadow_normal_bias", 1.0))
+
+
+## Lumières locales du décor de `root` (omni et projecteurs d'au moins `min_energy`) : ni celles des personnages
+## (héros, ennemis, boss), ni les effets passagers. Pure (lecture de l'arbre).
+##   ArenaLook.local_lights(arena, 1.5) → [Brasero1, …, LueurFocale]
+static func local_lights(root: Node, min_energy: float) -> Array[Light3D]:
+	var out: Array[Light3D] = []
+	if root == null:
+		return out
+	for n in root.find_children("*", "Light3D", true, false):
+		if n is DirectionalLight3D:
+			continue
+		var l := n as Light3D
+		if l.light_energy < min_energy or _on_character(l):
+			continue
+		out.append(l)
+	return out
+
+
+static func _on_character(n: Node) -> bool:
+	var p := n.get_parent()
+	while p != null:
+		if p.is_in_group("player") or p.is_in_group("enemy") or p.is_in_group("boss") or p.is_in_group("vfx"):
+			return true
+		p = p.get_parent()
+	return false
 
 
 ## Le contre-jour vient de derrière les sujets, vers la caméra, un peu en plongée : il dessine un liseré sur les
@@ -527,7 +591,10 @@ func _set_braziers(c: Dictionary) -> void:
 		return
 	var energy := float(c.get("brazier_energy", 3.0)) if look == 1 and quality >= 1 \
 		else float(c.get("brazier_energy_low", c.get("brazier_energy", 3.0)))
+	# Point focal : la lueur de l'astrolabe (Cour) ou celle du haut-fourneau (Fonderie, « LueurFocale »)
 	var focal := arena.find_child("LueurAstrolabe", true, false) as OmniLight3D
+	if focal == null:
+		focal = arena.find_child("LueurFocale", true, false) as OmniLight3D
 	if focal != null:
 		focal.light_color = Color(str(c.get("focal_color", "#A8E6FF")))
 		focal.light_energy = float(c.get("focal_energy", 6.0)) if look == 1 else 0.0

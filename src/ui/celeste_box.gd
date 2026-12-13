@@ -36,6 +36,10 @@ enum Ornament { RIFT, STAR }
 @export var cracks := 3
 @export var crack_color := Color(0.37, 0.89, 0.95, 0.9)
 @export var seed := 1
+## Bandeau (STRIP) ancré à gauche : plein dès le bord gauche, fondu seulement vers la droite ; un seul losange à gauche
+## (entrées alignées à gauche de l'accueil, refonte AAA du 2026-12-10). `left_bar` > 0 : filet vertical à gauche (px).
+@export var strip_left := false
+@export var left_bar := 0.0
 
 const CORNER_STEPS := 10
 
@@ -175,6 +179,15 @@ static func strip_alpha(t: float) -> float:
 	return clampf(minf(t, 1.0 - t) / 0.22, 0.0, 1.0)
 
 
+## Profil d'un bandeau ancré à gauche : plein jusqu'à 45 % de la largeur, puis fondu jusqu'à 0 au bord droit.
+static func strip_alpha_left(t: float) -> float:
+	return clampf((1.0 - t) / 0.55, 0.0, 1.0)
+
+
+func _strip_a(t: float) -> float:
+	return strip_alpha_left(t) if strip_left else strip_alpha(t)
+
+
 func _draw_strip(item: RID, rect: Rect2) -> void:
 	if fill_top.a <= 0.0 and border.a <= 0.0:
 		return
@@ -187,19 +200,23 @@ func _draw_strip(item: RID, rect: Rect2) -> void:
 		var x := rect.position.x + rect.size.x * t
 		top.append(Vector2(x, rect.position.y))
 		bottom.append(Vector2(x, rect.end.y))
-		line_colors.append(Color(border, border.a * strip_alpha(t)))
+		line_colors.append(Color(border, border.a * _strip_a(t)))
 	for i in steps:
-		var a0 := strip_alpha(float(i) / steps)
-		var a1 := strip_alpha(float(i + 1) / steps)
+		var a0 := _strip_a(float(i) / steps)
+		var a1 := _strip_a(float(i + 1) / steps)
 		var quad := PackedVector2Array([top[i], top[i + 1], bottom[i + 1], bottom[i]])
 		var dark := Color(fill_top.r * 0.4, fill_top.g * 0.4, fill_top.b * 0.4, fill_top.a)
 		RenderingServer.canvas_item_add_polygon(item, quad, PackedColorArray([Color(fill_top, fill_top.a * a0),
 			Color(fill_top, fill_top.a * a1), Color(dark, dark.a * a1), Color(dark, dark.a * a0)]))
 	RenderingServer.canvas_item_add_polyline(item, top, line_colors, 1.0, true)
 	RenderingServer.canvas_item_add_polyline(item, bottom, line_colors, 1.0, true)
+	if left_bar > 0.0:
+		RenderingServer.canvas_item_add_rect(item, Rect2(rect.position, Vector2(left_bar, rect.size.y)), border)
 	if ornament:
 		var cy := rect.get_center().y
-		for x in [rect.position.x + rect.size.x * 0.16, rect.end.x - rect.size.x * 0.16]:
+		var xs: Array = [rect.position.x + 16.0] if strip_left else \
+			[rect.position.x + rect.size.x * 0.16, rect.end.x - rect.size.x * 0.16]
+		for x in xs:
 			var r := 4.5
 			RenderingServer.canvas_item_add_polygon(item, PackedVector2Array([Vector2(x, cy - r), Vector2(x + r, cy),
 				Vector2(x, cy + r), Vector2(x - r, cy)]), PackedColorArray([ornament_color]))

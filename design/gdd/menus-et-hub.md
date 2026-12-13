@@ -183,6 +183,12 @@ Ce document est l'exigence ; maquettes des stations, de la pause et des options 
 | CA-08 | R12 | **Étant donné** une manette seule, **quand** on navigue du titre au lancement, **alors** tout est atteignable sans souris ni clavier. | Intégration — `test_gamepad_nav.gd` |
 | CA-09 | R13 | **Étant donné** le lint des chaînes, **quand** il analyse `src/ui/`, **alors** aucune chaîne affichée n'est en dur. | Logique — lint |
 
+## Historique des réglages de `assets/data/alpha.json` (2026-12-10, audit AAA constat 25)
+
+Les champs `_doc` / `_<clé>` de ces fichiers ne gardent qu'une ligne par réglage (ce que c'est, l'unité, le sens). Le texte long d'avant, qui mêlait explication et historique des audits, est conservé ici tel quel, à raison d'une entrée par champ (fichier et chemin dans le JSON, puis l'ancien texte). Aucune valeur de réglage n'a changé.
+
+- **`alpha.json` `_doc`** : Build alpha testeurs. version + build s'affichent au menu titre avec data_version (data_manifest.json). bug_report_url vide = bouton « Signaler un bug » masqué. La version est ajoutée à l'URL sous le nom bug_report_version_param (pour un Google Form prérempli : entry.XXXXXXX). Historique : 0.1.0 b1-b3 = alpha solo (2026-11-16) ; 0.2.0 b1 = alpha coop en ligne (2026-11-22) ; 0.2.0 b2 = contours de couleur, retour après plantage, marques et mutateurs chez l'invité (2026-11-22, protocole 3, données v40 ; avec les effets de Sévère, Brèche et Demain-9 de la PR #69) ; 0.2.0 b3 = éliminations créditées au joueur qui tue (2026-11-22) ; 0.2.0 b4 = retours du premier test entre amis : pause entre les vagues plus longue en coop qui attend les joueurs à la forge ou devant une offre, « Rejouer ensemble » (retour au salon), musique de test à côté de l'exe (protocole 4, données v41). Procédure : design/multijoueur/deploiement.md.
+
 ## Open Questions
 
 1. Touche d'interaction du hub : E (comme l'ultime, mais sans conflit puisqu'il n'y a pas de combat au hub) ou F ?

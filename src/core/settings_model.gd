@@ -75,6 +75,8 @@ const VIDEO_DEFAULTS := {
 ## Volumes linéaires 0..1 (compatibles avec l'ancien user://settings.cfg)
 const AUDIO_DEFAULTS := {"master": 1.0, "music": 0.7, "sfx": 1.0, "ui": 0.8}
 const GAMEPLAY_DEFAULTS := {"mouse_sensitivity": 0.0025, "gamepad_sensitivity": 2.6, "invert_y": false, "screen_shake": 1.0,
+	# Vibrations de la manette 0..1 (audit AAA 2026-12-09, impacts ; feedback.json > haptics)
+	"vibration": 1.0,
 	"hitstop": true, "photosensitive": false, "number_size": 1.0,
 	# Plans de caméra des arrivées, morts et relèves (2026-11-25, porte G3) : "full", "reduced" ou "off"
 	"cinematic_camera": "full",
@@ -82,6 +84,10 @@ const GAMEPLAY_DEFAULTS := {"mouse_sensitivity": 0.0025, "gamepad_sensitivity": 
 	"aim_cursor": true,
 	# Aide à la visée à la manette (2026-12-03, viseur fixe morceau 2 ; hero_controller.json > aim > assist)
 	"aim_assist": true,
+	# Solo : les niveaux gagnés restent en réserve (touche « open_offer ») au lieu de couper la partie (2026-12-13)
+	"offer_reserve": true,
+	# Plafond de dégâts par seconde à la place de la longue invulnérabilité après coup (essai comparatif, 2026-12-13)
+	"damage_cap": false,
 	# HUD de combat (story hud-007) : bornes 0,75 – 1,25 et 0,5 – 1,0 dans assets/data/hud.json
 	"hud_scale": 1.0, "hud_opacity": 1.0,
 	# Échelle de toute l'interface (ADR-0014) sur la base 1920×1080 : bornes ui_scale_min / ui_scale_max de hud.json
@@ -90,7 +96,9 @@ const GAMEPLAY_DEFAULTS := {"mouse_sensitivity": 0.0025, "gamepad_sensitivity": 
 	"ui_style": "celeste",
 	# Mode daltonien des codes danger (audit point 37) : "none", "protanopia", "deuteranopia" ou "tritanopia"
 	# (palettes dans feedback.json > colorblind, src/core/danger_palette.gd)
-	"colorblind_mode": "none"}
+	"colorblind_mode": "none",
+	# Langue du jeu (constat 17, 2026-12-09) : "auto" (langue du système, français si fr sinon anglais), "fr" ou "en"
+	"language": "auto"}
 ## Version du fichier de réglages. 2 (2026-11-12) : le champ de vision par défaut passe de 75 à 80 ; un ancien
 ## fichier qui garde l'ancien défaut prend le nouveau (un choix différent du joueur est conservé).
 const SETTINGS_VERSION := 4

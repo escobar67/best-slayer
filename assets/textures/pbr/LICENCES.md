@@ -8,6 +8,8 @@ attribution obligatoire. On les cite quand même, par principe.
 | `sol_dalles_chateau/` | ambientCG (https://ambientcg.com/a/Tiles130) | Tiles130, 2K JPG |
 | `metal_plaques_rouille/` | ambientCG (https://ambientcg.com/a/MetalPlates013) | MetalPlates013, 2K JPG |
 | `metal_grille_passerelle/` | ambientCG (https://ambientcg.com/a/MetalWalkway013) | MetalWalkway013, 2K JPG (`mask` = Opacity) |
+| `porte_fer_rouille/` | Poly Haven (https://polyhaven.com/a/rusty_metal_02) | rusty_metal_02, 2K JPG (porte de forge, ferrures) |
+| `porte_fer_forge/` | ambientCG (https://ambientcg.com/a/Metal038) | Metal038, 2K JPG (porte de forge, cadre) |
 
 Cartes : `albedo` (couleur), `normal` (format OpenGL, Y+), `rough` (rugosité), `ao` (occlusion), `height` (hauteur),
 `metal` (métal), `mask` (1 = matière, 0 = trou). Licences : https://docs.ambientcg.com/license/ et https://polyhaven.com/license.

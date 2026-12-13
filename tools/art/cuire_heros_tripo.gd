@@ -47,6 +47,10 @@ const HEROES := {
 		# Course (2026-12-07, « Demain-9 ne touche pas le sol ») : l'ancien sprint flottait jusqu'à 16 cm (phase de vol
 		# exagérée, les deux pieds en l'air la plupart du temps) ; chaque image pose le pied le plus bas au sol.
 		"planted": ["Sprint_Loop"],
+		# Pieds à plat (2026-12-10, « toujours sur la pointe des pieds ») : le pied de l'ancien modèle est pointé de
+		# 31° de plus qu'au repos dans son Idle ; reporté tel quel, le pied Tripo restait sur la pointe dans TOUS les
+		# clips. Ce décalage, mesuré sur la première image de ce clip, est retiré de chaque image de chaque clip.
+		"flat_feet": "Idle_Loop",
 	},
 	"breche": {
 		"old": "res://assets/models/characters/chr_breche.tscn",
@@ -115,6 +119,9 @@ func _run() -> void:
 	var hip_ratio := new_hip_rest.y / maxf(old_hip_rest.y, 0.01)
 	print("hanche au repos : ancien %.3f m, Tripo %.3f m (rapport %.3f)" % [old_hip_rest.y, new_hip_rest.y, hip_ratio])
 	var skel_path := str(rig.get_path_to(new_sk))
+	var foot_fix := {}
+	if cfg.has("flat_feet"):
+		foot_fix = _flat_feet_fix(ap, retarget, new_sk, str(cfg.flat_feet))
 	var over: Dictionary = cfg.get("overrides", {})
 	var o_sk: Skeleton3D
 	var o_ap: AnimationPlayer
@@ -182,6 +189,7 @@ func _run() -> void:
 				ap.seek(time, true)
 				ap.pause()
 				retarget.apply()
+				_apply_foot_fix(new_sk, foot_fix)
 				var old_hip := (old_sk.global_transform * old_sk.get_bone_global_pose(old_hips)).origin
 				_set_hips_world(new_sk, new_hips, new_hip_rest + (old_hip - old_hip_rest) * hip_ratio)
 				for op: Array in cfg.get("pose", []):
@@ -226,6 +234,56 @@ func _turn(sk: Skeleton3D, hips: int, bone: String, axis: Vector3, deg: float) -
 	var parent_rot := sk.get_bone_global_pose(parent).basis.get_rotation_quaternion() if parent >= 0 else Quaternion.IDENTITY
 	var global := turn * sk.get_bone_global_pose(b).basis.get_rotation_quaternion()
 	sk.set_bone_pose_rotation(b, (parent_rot.inverse() * global).normalized())
+
+
+## Angle (degrés) de l'axe cheville → base des orteils sous l'horizontale (positif = pointe vers le bas), monde.
+func _foot_pitch(sk: Skeleton3D, side: String) -> float:
+	var foot := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(PREFIX + side + "Foot"))).origin
+	var toe := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(PREFIX + side + "ToeBase"))).origin
+	var d := toe - foot
+	return rad_to_deg(atan2(-d.y, Vector2(d.x, d.z).length()))
+
+
+## Correction des pieds (`flat_feet`) : pour chaque pied, axe de flexion (repère local de l'os, latéral du modèle au
+## repos) et angle qui ramène son inclinaison, sur la première image du clip `clip`, à celle du repos. Mesurée après
+## reciblage ; le signe est vérifié en appliquant la correction. {"LeftFoot": [axe, radians], …}
+func _flat_feet_fix(ap: AnimationPlayer, retarget: RefCounted, sk: Skeleton3D, clip: String) -> Dictionary:
+	var out := {}
+	var rest_pitch := {}
+	sk.reset_bone_poses()
+	for side in ["Left", "Right"]:
+		rest_pitch[side] = _foot_pitch(sk, side)
+	ap.play(clip)
+	ap.seek(0.0, true)
+	ap.pause()
+	retarget.apply()
+	var lateral := sk.global_basis.orthonormalized().inverse() * Vector3.RIGHT
+	for side in ["Left", "Right"]:
+		var b := sk.find_bone(PREFIX + side + "Foot")
+		var axis := (sk.get_bone_global_rest(b).basis.orthonormalized().inverse() * lateral).normalized()
+		var err := deg_to_rad(_foot_pitch(sk, side) - float(rest_pitch[side]))
+		var base := sk.get_bone_pose_rotation(b)
+		var best := 0.0
+		var best_gap := INF
+		for sign in [1.0, -1.0]:
+			sk.set_bone_pose_rotation(b, base * Quaternion(axis, sign * err))
+			var gap := absf(_foot_pitch(sk, side) - float(rest_pitch[side]))
+			if gap < best_gap:
+				best_gap = gap
+				best = sign * err
+		sk.set_bone_pose_rotation(b, base)
+		out[PREFIX + side + "Foot"] = [axis, best]
+		print("pieds à plat : %s %.1f° (repos %.1f°, reste %.1f°)" % [side, rad_to_deg(best), rest_pitch[side], best_gap])
+	ap.stop()
+	sk.reset_bone_poses()
+	return out
+
+
+## Applique la correction `_flat_feet_fix` à la pose courante (rotation propre à chaque pied, les orteils suivent).
+func _apply_foot_fix(sk: Skeleton3D, fix: Dictionary) -> void:
+	for bone: String in fix:
+		var b := sk.find_bone(bone)
+		sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b) * Quaternion(fix[bone][0], fix[bone][1]))
 
 
 ## Hauteur du pied le plus bas au-dessus de sa hauteur de repos (m, monde).

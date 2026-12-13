@@ -1,0 +1,21 @@
+  AVANT démarrage : run à 0.00 s, vitesse 0.60
+  AVANT arrêt : ual/Sword_Idle à 0.00 s, vitesse 1.00
+  AVANT coup 1 : attack_1 à 0.31 s, vitesse 2.58
+  AVANT finisher : attack_3 à 1.22 s, vitesse 2.76
+  AVANT lame boomerang : throw à 0.00 s, vitesse 6.20
+  AVANT dash : dash à 0.00 s, vitesse 3.22
+  AVANT saut : ual/Jump_Loop à 0.00 s, vitesse 1.20
+  AVANT réception : ual/Sword_Idle à 0.00 s, vitesse 1.00
+  AVANT coup de côté : ual/Hit_Chest à 0.00 s, vitesse 1.11
+  AVANT gros coup : ual/Hit_Chest à 0.00 s, vitesse 1.11
+  APRÈS démarrage : kit/run_start à 0.00 s, vitesse 1.00
+  APRÈS arrêt : kit/run_stop à 0.00 s, vitesse 1.00
+  APRÈS coup 1 : kit/combo_1 à 0.18 s, vitesse 1.00
+  APRÈS finisher : kit/combo_3 à 0.46 s, vitesse 1.00
+  APRÈS lame boomerang : kit/skill_throw à 0.13 s, vitesse 1.00
+  APRÈS dash : kit/dash à 0.13 s, vitesse 1.00
+  APRÈS saut : kit/jump_start à 0.13 s, vitesse 1.00
+  APRÈS réception : kit/land à 0.15 s, vitesse 1.00
+  APRÈS coup de côté : kit/hit_front à 0.13 s, vitesse 1.00
+  APRÈS gros coup : kit/hit_heavy à 0.12 s, vitesse 1.00
+SHOT /home/user/best-slayer/.claude/worktrees/agent-ae69acf8bdccbd132/production/qa/evidence/animations-heros-2026-12-09/jeu-avant-apres.jpg 0

@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 
 const AudioService := preload("res://src/core/audio_service.gd")
 const DamagePacket := preload("res://src/gameplay/combat/damage_packet.gd")
-const TYPES := ["faucheur", "tireur", "tank", "petard"]
+const TYPES := ["faucheur", "tireur", "tank", "petard", "fissureur"]
 
 
 func _cfg() -> Dictionary:

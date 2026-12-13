@@ -75,6 +75,12 @@ Liste dans l'écran de lancement du hub ; bandeau de début de partie ; fiche Ta
 | CA-04 | Cadence Folle respecte le plancher/plafond des recharges. | Logique |
 | CA-05 | La somme des menaces reste dans [−2, +2]. | Logique |
 
+## Historique des réglages de `assets/data/mutators.json` (2026-12-10, audit AAA constat 25)
+
+Les champs `_doc` / `_<clé>` de ces fichiers ne gardent qu'une ligne par réglage (ce que c'est, l'unité, le sens). Le texte long d'avant, qui mêlait explication et historique des audits, est conservé ici tel quel, à raison d'une entrée par champ (fichier et chemin dans le JSON, puis l'ancien texte). Aucune valeur de réglage n'a changé.
+
+- **`mutators.json` `_doc`** : Mutateurs de partie (GDD Mutateurs de partie, n° 14). count_by_mode : [min, max] de mutateurs tirés par mode ([0, 0] = aucun). threat : menace de -2 à +2 ; la somme d'une partie reste dans [threat_min, threat_max]. scope : players | enemies | both (un modificateur peut porter son propre scope). hooks : crochets nommés lus par MatchServer, le directeur de vagues et l'habillage d'arène.
+
 ## Open Questions
 1. Les mutateurs sont-ils choisis par le joueur (difficulté personnalisée) en plus du tirage ?
 2. Un mutateur peut-il être « maudit » (très fort mais très risqué) pour les parties à haut risque ?

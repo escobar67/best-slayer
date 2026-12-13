@@ -1,0 +1,3 @@
+SHOT res://production/qa/evidence/hub-jeu-audit1212.png err=0 appels=261 objets=621
+SHOT res://production/qa/evidence/hub-haut-audit1212.png err=0 appels=211 objets=571
+EXIT 0 DUREE 78s

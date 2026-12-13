@@ -274,11 +274,16 @@ Brèches (1) ; tests et captures (0,5 à 1,5).
    moins vite : mourir en invasion coûte cher, c'est voulu.
 8. **Progression.** XP des monstres comme en coop (proximité 15 m, gemmes ÷ `M(N)`), plus la gemme d'élimination de héros
    (XP F, ×0,35). Or et forge par joueur (GDD coop, règle commune 6), forge accessible dans sa moitié seulement.
-   **Pas de Faille, pas d'Autel, pas de boss** : ce sont les plus gros multiplicateurs de puissance (A2, K15) et ils
-   rallongent la partie. Les points d'intérêt de la Faille servent d'emplacement aux Brèches.
+   **Pas de Faille, pas d'Autel** : ce sont les plus gros multiplicateurs de puissance (A2, K15) et ils rallongent la
+   partie. Les points d'intérêt de la Faille servent d'emplacement aux Brèches.
+   **Boss commun (décision de Juan David, 2026-12-13, remplace « pas de boss »)** : un boss au centre, atteint par les
+   Brèches ouvertes (11:30 et 17:30, fenêtre de 45 s) ; les deux équipes se le disputent, l'équipe qui lui a infligé le
+   plus de dégâts gagne les récompenses. Détail et chiffres : `audits/pvp-equilibrage-objets-rancune-2026-12-13.md` §3.6,
+   réglages `assets/data/pvp.json > modes.debordement`. Choix 2026-12-13 : durée 20 min, 2v2 d'abord (3v3 au plus),
+   catalogue d'objets propre au PvP (19 objets), grand menu d'envois, rattrapage par la Rancune.
 9. **Héros.** Chaque héros une fois par équipe **(GDD)** ; le même héros peut être pris dans les deux équipes.
 10. **Mutateurs.** 0 ou 1 mutateur, **le même pour les deux équipes** (Mutateurs, question 4 : « oui ») ; *Double
-    Boss* est exclu (pas de boss).
+    Boss* reste exclu (le boss commun du centre suffit).
 
 ### D3. Règles de combat PVP (tous les modes)
 

@@ -7,8 +7,12 @@ extends Node3D
 
 const LoadPolicy := preload("res://src/core/load_policy.gd")
 const Rng := preload("res://src/core/rng.gd")
+const RecyclerScraps := preload("res://src/levels/recycler_scraps.gd")
+const GameRngScript := preload("res://src/core/game_rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const LIGHT_POOL_SHADER := preload("res://assets/shaders/fx_light_pool.gdshader")
 const BossPreload := preload("res://src/gameplay/waves/boss_preload.gd")
+const BossDoorArrival := preload("res://src/vfx/boss_door_arrival.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
@@ -31,6 +35,9 @@ const BossObserver := preload("res://src/gameplay/bosses/boss_observer.gd")
 const RiftRules := preload("res://src/gameplay/events/rift_rules.gd")
 const PLAYER_SCENE := preload("res://src/gameplay/player/player.tscn")
 const BotDriver := preload("res://src/gameplay/player/bot_driver.gd")
+const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
+const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
+const PracticeRules := preload("res://src/gameplay/match/practice_rules.gd")
 
 signal wave_started(wave: int, total: int)
 signal special_wave(label: String, sub: String)
@@ -58,6 +65,7 @@ const SCENES := {
 	"tireur": preload("res://src/gameplay/enemies/enemy_ranged.tscn"),
 	"tank": preload("res://src/gameplay/enemies/tank.tscn"),
 	"petard": preload("res://src/gameplay/enemies/petard.tscn"),
+	"fissureur": preload("res://src/gameplay/enemies/fissureur.tscn"),
 }
 ## Anciens identifiants (avant le 2026-11-11) encore présents dans les parties suspendues.
 const LEGACY_TYPES := {"rouillard": "faucheur", "cracheur": "tireur", "bastion": "tank"}
@@ -99,6 +107,9 @@ var current_wave := 0
 ## et `_physics_process` ne doit rien tirer : audit du 2026-12-04, point 75 (portes tirées sans graine ou avec celle
 ## de la partie précédente).
 var _match_started := false
+## Boss final de la partie, tiré dès le début (apparition R1, oui de Juan David du 2026-12-11) : les morceaux du Grand
+## Recycleur doivent être dans l'arène avant qu'il arrive.
+var final_boss_id := ""
 var current_special := ""
 var boss: Node3D
 ## Scènes et modèles de boss déjà obtenus (gardés pour les boss suivants de la partie : le cache de Godot ne garde
@@ -138,6 +149,8 @@ var _rift_wave := false
 var _planned_spawns := {}
 ## Emplacement du joueur de ce poste, retenu au démarrage (abandon en coop même si son héros a été libéré).
 var _local_slot := 0
+## Mode Entraînement (`practice_rules.gd`, éditeur seulement) : aucune vague, boss invoqués par le panneau F1.
+var practice := false
 ## Invité d'une coop en réseau : arène et héros en réplique, aucune simulation ici (voir `_start_replica`).
 var _replica := false
 ## Invité : pause en cours vue par l'hôte (état de la partie) : [secondes avant la vague suivante, emplacements attendus].
@@ -167,6 +180,8 @@ func _ready() -> void:
 	tree_exiting.connect(Audio.stop_ambience, CONNECT_ONE_SHOT)
 	enemy_cfg = GameData.get_domain("enemies")
 	_build_gate_portals()   # décor : avant les héros et le premier tirage de porte (collision des piliers)
+	practice = bool(MatchSettings.practice) and PracticeRules.available(OS.has_feature("editor"))
+	MatchSettings.practice = false   # une seule partie : la suivante, lancée du menu, est normale
 	mode = str(MatchSettings.mode) if MatchSettings.mode != "" else str(cfg.get("default_mode", "complete"))
 	mode_cfg = (cfg.get("modes", {}) as Dictionary).get(mode, {})
 	var chosen_seed := seed_override if seed_override != 0 else int(MatchSettings.seed)
@@ -204,8 +219,16 @@ func _ready() -> void:
 			return
 		_settle_party(party)
 		_focus_local_camera()
+		if team_mode == "pvp":
+			_assign_pvp_teams(party)
+	if practice:
+		cfg = cfg.duplicate(true)
+		cfg["solo_respawns"] = PracticeRules.RESPAWNS   # Entraînement : on peut mourir sans fin de partie
+		server.practice = true
 	server.start(mode, cfg, chosen_seed, team_mode)
 	_match_started = true
+	final_boss_id = final_boss_for(mode_cfg, GameData.get_domain("bosses"), Rng.master_seed())
+	_place_recycler_scraps()
 	server.kills_changed.connect(func(k: int) -> void: kills_changed.emit(k))
 	server.respawns_changed.connect(func(n: int) -> void: lives_changed.emit(n))
 	server.hero_respawning.connect(func(s: float, n: int) -> void: hero_respawning.emit(s, n))
@@ -217,6 +240,8 @@ func _ready() -> void:
 		call_deferred("_restore", MatchSettings.resume)
 		MatchSettings.resume = {}
 	_enter(Phase.PREP)
+	if practice:
+		_open_practice_panel()
 	# Hôte d'une coop en réseau (plan multijoueur E10a) : la session envoie « go » aux invités. Solo : aucune session.
 	var session := get_tree().get_first_node_in_group(&"net_session")
 	if session != null:
@@ -254,7 +279,13 @@ func _start_replica(players: Array, team_mode: String) -> void:
 	# HUD de l'invité : mêmes relais qu'en solo (éliminations, fin de partie) ; l'état vient de l'hôte (E16)
 	server.kills_changed.connect(func(k: int) -> void: kills_changed.emit(k))
 	server.match_ended.connect(_on_match_ended)
+	# Fin de vague vue chez l'invité : même ponctuation du coup final que chez l'hôte (présentation locale)
+	server.phase_changed.connect(func(p: int) -> void:
+		if p == Phase.BREAK:
+			Feedback.wave_finale())
 	_focus_local_camera()
+	final_boss_id = final_boss_for(mode_cfg, GameData.get_domain("bosses"), Rng.master_seed())
+	_place_recycler_scraps()   # même graine et même décor que l'hôte : mêmes places
 	_player = _local_hero()
 	_local_slot = server.slot_of_hero(_player) if is_instance_valid(_player) else 0
 	var session := get_tree().get_first_node_in_group(&"net_session")
@@ -353,6 +384,21 @@ func _spawn_party(players: Array) -> Array[Node3D]:
 		get_parent().add_child.call_deferred(hero)
 		made.append(hero)
 	return made
+
+
+## Débordement (prototype local) : chaque héros prend l'équipe de PvP de son emplacement (`PvpHeroCombat.team_for_slot`) et les
+## requêtes de coups voient les héros. Remis à faux à la sortie de l'arène (`_exit_tree`).
+func _assign_pvp_teams(party: Array[Node3D]) -> void:
+	for hero in party:
+		hero.set("pvp_team", PvpHeroCombat.team_for_slot(int(hero.get("slot"))))
+	var local := get_parent().get_node_or_null("Player")
+	if local != null:
+		local.set("pvp_team", PvpHeroCombat.team_for_slot(int(local.get("slot"))))
+	HitQuery.pvp_active = true
+
+
+func _exit_tree() -> void:
+	HitQuery.pvp_active = false
 
 
 ## Points d'apparition des `count` héros ajoutés : un anneau de rayon `radius` autour de `center`, un quart de tour entre
@@ -527,8 +573,8 @@ func _enter(p: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if server == null or not _match_started or game_over or _replica:
-		return
+	if server == null or not _match_started or game_over or _replica or practice:
+		return   # Entraînement : ni vagues, ni horloge de partie ; les boss viennent du panneau
 	_phase_time += delta
 	if _check_schedule():
 		return
@@ -601,6 +647,7 @@ func _end_wave() -> void:
 	_cancel_spawns()
 	server.reward_short_wave(current_wave)
 	wave_cleared.emit(current_wave)
+	Feedback.wave_finale()   # présentation : ponctue le coup qui a vidé la vague (rien si elle finit au chronomètre)
 	for gem in get_tree().get_nodes_in_group("xp_gem"):
 		gem.set("magnetized", true)  # fin de vague : toute l'XP vient à toi
 	_enter(Phase.BREAK)
@@ -748,31 +795,29 @@ func _process_spawning(delta: float) -> void:
 
 func _spawn_with_marker(entry: Dictionary, pos: Vector3, spawn_phase := Phase.WAVE) -> void:
 	var marker := MeshInstance3D.new()
-	# Anneau et non disque plein (code couleur, chantier 2 du 2026-11-23) : un disque rouge se lisait comme une flaque
-	# au sol, que l'art bible interdit ; l'anneau annonce l'arrivée sans tacher l'arène.
-	var disc := TorusMesh.new()
-	disc.inner_radius = 0.72
-	disc.outer_radius = 0.9
-	disc.rings = 48
-	disc.ring_segments = 6
-	marker.mesh = disc
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# 2026-12-10 (Juan David : plus aucun cercle au sol) : l'arrivée s'annonce par une lueur douce à la couleur du
+	# type, sans bord, qui se resserre sur le point d'arrivée (un télégraphe, lui, grandit ou se remplit)
+	var pool := QuadMesh.new()
+	pool.orientation = PlaneMesh.FACE_Y
+	pool.size = Vector2(2.4, 2.4)
+	marker.mesh = pool
+	var mat := ShaderMaterial.new()
+	mat.shader = LIGHT_POOL_SHADER
 	var ring_color := _marker_color(str(entry["type"]))
-	ring_color.a = 0.65   # moins opaque que les télégraphes d'attaque (0,9) : « arrivée », pas « attaque ici »
-	mat.albedo_color = ring_color
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_color.a = 0.65   # moins appuyée que les télégraphes d'attaque : « arrivée », pas « attaque ici »
+	mat.set_shader_parameter("color", ring_color)
+	mat.set_shader_parameter("energy", 1.6)
 	marker.material_override = mat
 	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(marker)
 	_spawn_markers.append(marker)
 	marker.position = pos + Vector3(0.0, 0.03, 0.0)
 	var size := 1.8 if bool(entry["elite"]) else 1.0
-	# Anneau aplati au ras du sol qui se resserre vers le point d'arrivée (un télégraphe, lui, grandit ou se remplit)
-	marker.scale = Vector3(size * 1.5, 0.25, size * 1.5)
+	# Lueur qui se resserre vers le point d'arrivée
+	marker.scale = Vector3(size * 1.5, 1.0, size * 1.5)
 	var marker_time := float(cfg.get("marker_time", 0.6))
 	var tween := marker.create_tween()
-	tween.tween_property(marker, "scale", Vector3(size, 0.25, size), marker_time)
+	tween.tween_property(marker, "scale", Vector3(size, 1.0, size), marker_time)
 	_announced.append({"marker": marker, "entry": entry.duplicate(), "pos": pos, "phase": spawn_phase,
 		"due_tick": int(server.tick) + roundi(marker_time * MatchServerScript.TICKS_PER_SECOND)})
 	spawn_announced.emit(entry.duplicate(), pos)
@@ -850,7 +895,7 @@ func _marker_color(type_id: String) -> Color:
 		return Color(c, 0.6)   # vague de Faille : repères violets
 	match type_id:
 		"tireur": return Color(0.4, 1.0, 0.3, 0.6)
-		"petard": return Color(1.0, 0.55, 0.1, 0.6)
+		"petard", "fissureur": return Color(1.0, 0.55, 0.1, 0.6)
 	return Color(1.0, 0.2, 0.1, 0.6)
 
 
@@ -1240,12 +1285,36 @@ func _start_mid_boss() -> void:
 func _start_final_boss() -> void:
 	_final_started = true
 	_boss_is_final = true
-	var boss_id := str(mode_cfg.get("final_boss", ""))
-	if boss_id == "random":
-		# Tranche verticale : un des boss du biome, tiré au hasard à graine
-		var pool: Array = GameData.get_domain("bosses").get("final_boss_pool", ["contremaitre"])
-		boss_id = str(Rng.stream("boss").pick(pool.duplicate()))
+	var boss_id := final_boss_id if final_boss_id != "" \
+			else final_boss_for(mode_cfg, GameData.get_domain("bosses"), Rng.master_seed())
 	_spawn_boss(boss_id, 1.0, 1.0)
+
+
+## Boss final d'un mode : son identifiant, ou pour "random" un boss de `final_boss_pool` tiré de la graine maître (flux
+## dérivé « final_boss », sans consommer les flux de jeu) ; même graine ⇒ même boss, connu dès le début de la partie.
+static func final_boss_for(mode_config: Dictionary, bosses: Dictionary, master: int) -> String:
+	var boss_id := str(mode_config.get("final_boss", ""))
+	if boss_id != "random":
+		return boss_id
+	var pool: Array = bosses.get("final_boss_pool", ["contremaitre"])
+	return str(GameRngScript.new(Rng.derive_stream_seed(master, "final_boss")).pick(pool.duplicate()))
+
+
+## Pose les morceaux du Grand Recycleur dans l'arène s'il est le boss final (ou en Entraînement), une fois le décor et
+## ses collisions en place (src/levels/recycler_scraps.gd).
+func _place_recycler_scraps() -> void:
+	var c: Variant = (GameData.get_domain("bosses").get("grand_recycleur", {}) as Dictionary).get("scraps", {})
+	if not (c is Dictionary) or (c as Dictionary).is_empty() or not bool((c as Dictionary).get("enabled", true)):
+		return
+	if not RecyclerScraps.wanted(final_boss_id, practice):
+		return
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_inside_tree() or get_parent().get_node_or_null(^"RecyclerScraps") != null:
+		return
+	var scraps := RecyclerScraps.new()
+	get_parent().add_child(scraps)
+	scraps.build(Rng.master_seed(), c, float(cfg.get("arena_half_size", 27.0)))
 
 
 ## Lance le chargement en tâche de fond des scènes des boss et de leurs modèles 3D (si ce poste le permet,
@@ -1283,7 +1352,8 @@ func _boss_model_ready(boss_id: String) -> void:
 
 
 func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1) -> void:
-	if not BOSSES.has(boss_id) or not ResourceLoader.exists(BOSSES[boss_id]):
+	var boss_path := str(BOSSES.get(boss_id, PracticeRules.boss_scene(boss_id) if practice else ""))
+	if boss_path == "" or not ResourceLoader.exists(boss_path):
 		push_error("Scène de boss introuvable : " + boss_id)
 		if _boss_is_final:
 			server.lose("boss_missing")
@@ -1295,7 +1365,7 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 	_rift_wave = false
 	_cancel_spawns()
 	_enter(Phase.BOSS)
-	var scene := _boss_scene(BOSSES[boss_id])
+	var scene := _boss_scene(boss_path)
 	_boss_model_ready(boss_id)
 	# Mutateur Double Boss : plusieurs boss, chacun à PV réduits (crochets boss_count, boss_health_mult)
 	var twins := maxi(int(server.mutator_hook("boss_count", 1.0)), 1) - 1
@@ -1306,7 +1376,11 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 	boss.set("health_multiplier", hp_mult)
 	boss.set("damage_scale", dmg_mult)
 	boss.set("arena_edge", boss_arena_edge())
-	var pos := _pick_spawn_position(_boss_is_final)
+	var pos := _pick_spawn_position(_boss_is_final)   # tiré même s'il ne sert pas : le flux de hasard reste le même
+	# Entrée par la porte de forge (Contremaître, C2) : le boss se tient devant la porte de l'arène
+	var at_door: Variant = BossDoorArrival.exit_position(GameData.get_domain("bosses").get(boss_id, {}), get_tree())
+	if at_door is Vector3:
+		pos = to_local(at_door)
 	boss.position = pos + Vector3(0.0, 0.3, 0.0)
 	add_child(boss)
 	boss.connect("died", _on_boss_died)
@@ -1319,6 +1393,9 @@ func _spawn_boss(boss_id: String, hp_mult: float, dmg_mult: float, xp_scale := 1
 
 
 func _on_boss_died(_b: Node3D) -> void:
+	if practice:
+		_enter(Phase.PREP)   # Entraînement : ni récompense ni victoire, on invoque le suivant
+		return
 	if _boss_fight_continues(_b):
 		return   # Double Boss : il reste un boss en vie
 	_cancel_spawns()
@@ -1340,8 +1417,45 @@ func _on_boss_died(_b: Node3D) -> void:
 	else:
 		var ui := get_parent().get_node_or_null("LevelUpUI")
 		if ui and ui.has_method("open_boss_offer"):
-			ui.call_deferred("open_boss_offer")
+			# Le temps de voir la dépouille s'écraser et la gerbe de victoire (retour de Juan David, 2026-12-10)
+			var wait := float(GameData.get_domain("feedback").get("boss_death", {}).get("offer_delay_s", 0.0))
+			if wait > 0.0:
+				get_tree().create_timer(wait, false).timeout.connect(func() -> void:
+					if is_instance_valid(ui):
+						ui.call("open_boss_offer"))
+			else:
+				ui.call_deferred("open_boss_offer")
 	_enter(Phase.BREAK)
+
+
+# --- Mode Entraînement (outil de test, éditeur seulement) -------------------------------
+
+## Invoque le boss `boss_id` (`PracticeRules.BOSSES`) à PV et dégâts normaux ; celui déjà là est retiré d'abord.
+## Sans effet hors du mode Entraînement. Exemple : `practice_spawn_boss("grand_recycleur")`.
+func practice_spawn_boss(boss_id: String) -> void:
+	if not practice or game_over:
+		return
+	practice_clear_boss()
+	_boss_is_final = false
+	get_tree().call_group(&"boss_door", "repair")   # chaque invocation rejoue l'entrée complète
+	_spawn_boss(boss_id, 1.0, 1.0)
+
+
+## Retire le boss présent (mort sans butin ni XP, `died_by_hero` faux). Sans effet hors du mode Entraînement.
+func practice_clear_boss() -> void:
+	if not practice:
+		return
+	for b in get_tree().get_nodes_in_group("boss"):
+		if is_instance_valid(b) and not bool(b.get("is_dead")) and b.has_method("_die"):
+			b.call("_die", false)
+	_enter(Phase.PREP)
+
+
+func _open_practice_panel() -> void:
+	var panel: CanvasLayer = load("res://src/ui/practice_panel.gd").new()
+	panel.name = "PracticePanel"
+	panel.set("wave_manager", self)
+	get_parent().add_child.call_deferred(panel)   # l'arène peut encore installer ses enfants
 
 
 # --- Morts, réapparitions, fin de partie ----------------------------------------------
@@ -1378,7 +1492,7 @@ func abandon() -> void:
 # --- Suspension (solo, entre deux vagues) — GDD Profil R10 – R12, F4 ----------------------------------
 
 func can_suspend() -> bool:
-	return server != null and not game_over and (phase == Phase.BREAK or phase == Phase.PREP) \
+	return not practice and server != null and not game_over and (phase == Phase.BREAK or phase == Phase.PREP) \
 		and not server.respawn_pending() and not server.offer_open and server.heroes().size() == 1 and server.is_solo()
 
 

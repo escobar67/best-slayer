@@ -1,13 +1,11 @@
 {
-  "res://src/levels/hub/hub_station.gd": 1,
-  "res://src/levels/hub/training_dummy.gd": 16,
-  "res://src/ui/combat_hud_model.gd": 8,
-  "res://src/ui/forge_shop.gd": 1,
-  "res://src/ui/hud.gd": 1,
-  "res://src/ui/hud_model.gd": 39,
-  "res://src/ui/hud_sheet.gd": 8,
-  "res://src/ui/levelup_card.gd": 4,
-  "res://src/ui/levelup_model.gd": 7,
-  "res://src/ui/levelup_ui.gd": 6,
-  "res://src/ui/ui_theme.gd": 2
+	"res://src/levels/hub/hub_station.gd": 1,
+	"res://src/ui/combat_hud_model.gd": 3,
+	"res://src/ui/hud.gd": 1,
+	"res://src/ui/hud_model.gd": 31,
+	"res://src/ui/hud_sheet.gd": 4,
+	"res://src/ui/levelup_card.gd": 2,
+	"res://src/ui/levelup_model.gd": 7,
+	"res://src/ui/levelup_ui.gd": 6,
+	"res://src/ui/ui_theme.gd": 2
 }

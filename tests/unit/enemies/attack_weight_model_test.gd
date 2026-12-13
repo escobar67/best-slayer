@@ -45,7 +45,7 @@ func test_type_overrides_defaults_and_disabled_block_is_empty() -> void:
 
 func test_shipped_data_gives_every_enemy_a_short_hit_hold_and_slower_recovery() -> void:
 	var w: Dictionary = GameData.get_domain("feedback").get("enemy_weight", {})
-	for id: String in ["faucheur", "tireur", "tank", "petard"]:
+	for id: String in ["faucheur", "tireur", "tank", "petard", "fissureur"]:
 		var c: Dictionary = M.config_for(w, id)
 		assert_float(float(c.get("hit_hold_s", 0.0))).is_between(0.03, 0.12)   # sous le plafond de 120 ms
 		assert_float(M.recover_rate(c)).is_less_equal(1.0)

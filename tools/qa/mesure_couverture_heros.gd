@@ -29,6 +29,8 @@ const ENEMY_SCENES := ["res://src/gameplay/enemies/enemy.tscn", "res://src/gamep
 	"res://src/gameplay/enemies/tank.tscn"]
 const ENEMIES := 30
 const LIMIT := 0.5
+## Couverture à partir de laquelle chaque groupe d'effets est aussi mesuré seul (nomme les coupables bien avant le seuil).
+const GROUP_FROM := 0.05
 const MAGENTA := Color(1.0, 0.0, 1.0)
 ## Écart entre deux rendus (somme des 3 canaux, 0..3) au-delà duquel un pixel a changé. Le grain de film de la passe
 ## de finition bouge un peu d'un rendu à l'autre (≈ 0,05) : le seuil reste bien au-dessus.
@@ -42,6 +44,8 @@ const HERO_BOX := Vector2(1.4, 2.6)
 
 var _hero := "fantassin"
 var _suffix := "mesure"
+## Si non vide, seule la capture de ce nom est mesurée (les actions du jeu sont rejouées quand même) : repasses rapides.
+var _only := ""
 var _player: Node3D
 var _baseline: Dictionary = {}
 var _rows: PackedStringArray = []
@@ -56,6 +60,8 @@ func _initialize() -> void:
 		_hero = args[0]
 	if args.size() > 1:
 		_suffix = args[1]
+	if args.size() > 2:
+		_only = args[2]
 	_run.call_deferred()
 
 
@@ -245,7 +251,13 @@ func _set_visible(list: Array[VisualInstance3D], on: bool, saved: Dictionary) ->
 
 
 func _measure(label: String) -> void:
+	if not _only.is_empty() and label != _only:
+		return
 	paused = true
+	# Temps du rendu figé : les shaders au TIME des ennemis, les particules et le fondu des ennemis translucides ne
+	# bougent plus d'un rendu à l'autre (la pause de l'arbre ne fige pas TIME ; audit AAA constat 16, 2026-12-10)
+	var time_scale_before := Engine.time_scale
+	Engine.time_scale = 0.0
 	_stable_view()
 	var fx := _effect_visuals()
 	var saved_fx := {}
@@ -262,6 +274,8 @@ func _measure(label: String) -> void:
 	var m1 := await _render()
 	_set_visible(fx, false, saved_fx)
 	var m0 := await _render()
+	# Même rendu une seconde fois : un pixel qui change sans rien avoir changé bouge tout seul, pas à cause des effets
+	var m0b := await _render()
 	# Héros retiré, mais son ombre gardée : sinon l'ombre au sol compterait dans la silhouette
 	var casts := {}
 	for v in _model_visuals():
@@ -280,13 +294,18 @@ func _measure(label: String) -> void:
 		if is_instance_valid(v):
 			v.cast_shadow = casts[v]
 	var mf := await _render()
+	# Sans ennemis, effets visibles : un effet n'est compté sur le héros que s'il y est peint aussi sans l'ennemi
+	# translucide qui passe devant (lumière, liseré ou fondu d'ennemi ne sont pas des effets sur le héros)
+	_set_visible(fx, true, saved_fx)
+	var mf1 := await _render()
+	_set_visible(fx, false, saved_fx)
 	for e: Node3D in hidden_enemies:
 		if is_instance_valid(e):
 			e.visible = hidden_enemies[e]
 	_screen_fx(true, env_saved)
 	# Au-dessus du seuil : part de chaque groupe d'effets, affiché seul (les suspects nommés par `_group_of`)
 	var by_group := {}
-	if _quick_ratio(h0, m0, m1) > LIMIT:
+	if _quick_ratio(h0, m0, m1, hf, mf, m0b, mf1) >= GROUP_FROM:
 		var groups := {}
 		for v in fx:
 			if is_instance_valid(v) and bool(saved_fx.get(v.get_instance_id(), false)):
@@ -301,16 +320,19 @@ func _measure(label: String) -> void:
 			var mg := await _render()
 			for v in list:
 				v.visible = false
-			by_group[g] = _quick_ratio(h0, m0, mg)
+			by_group[g] = _quick_ratio(h0, m0, mg, hf, mf, m0b, mf1)
 	_set_visible(fx, true, saved_fx)
 	for id in mats:
 		var pair: Array = mats[id]
 		if is_instance_valid(pair[0]):
 			(pair[0] as GeometryInstance3D).material_override = pair[1]
+	Engine.time_scale = time_scale_before
 	paused = false
-	var stats := _coverage(h0, m0, m1, b, hf, mf)
+	var stats := _coverage(h0, m0, m1, b, hf, mf, m0b, mf1)
 	stats["full"] = int(CoverageRules.coverage(hf, mf, mf, MASK_TOL, 2, null, _hero_rect())["silhouette"])
 	stats["visible"] = float(stats["silhouette"]) / float(stats["full"]) if int(stats["full"]) > 0 else 0.0
+	# Pour mémoire : la même image avec l'ancienne règle (sans écart des pixels instables ni contrôle sans ennemis)
+	stats["naive"] = float(CoverageRules.coverage(h0, m0, m1, MASK_TOL, 2, null, _hero_rect(), hf, mf)["ratio"])
 	stats["label"] = label
 	stats["effects"] = fx.size()
 	stats["near"] = _near_effects(fx)
@@ -329,9 +351,9 @@ func _measure(label: String) -> void:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 		bad.save_jpg(ProjectSettings.globalize_path(OUT + "couverture-%s-%s-invalide-%d.jpg" % [_hero, _suffix, _results.size()]), 0.8)
 		_errors.append("%s : silhouette de %d px seulement sans ennemis (héros hors champ ou masque raté)" % [label, int(stats["full"])])
-	print("COUVERTURE %-22s silhouette %6d px (sans ennemis %6d, visible %5.1f %%)  couverte %5.1f %%  effets %d  proches : %s"
-		% [label, stats["silhouette"], stats["full"], float(stats["visible"]) * 100.0, float(stats["ratio"]) * 100.0,
-		fx.size(), stats["near"]])
+	print("COUVERTURE %-22s silhouette %6d px (sans ennemis %6d, visible %5.1f %%, instables %d)  couverte %5.1f %% (ancienne règle %5.1f %%)  effets %d  proches : %s"
+		% [label, stats["silhouette"], stats["full"], float(stats["visible"]) * 100.0, int(stats["unstable"]),
+		float(stats["ratio"]) * 100.0, float(stats["naive"]) * 100.0, fx.size(), stats["near"]])
 	if not str(stats["groups"]).is_empty():
 		print("COUVERTURE   part de chaque groupe seul : ", stats["groups"])
 
@@ -346,8 +368,8 @@ func _group_of(v: Node) -> String:
 
 
 ## Part de la silhouette (m0 ≠ h0) qui a changé dans m1, sans image de contrôle.
-func _quick_ratio(h0: Image, m0: Image, m1: Image) -> float:
-	var r := CoverageRules.coverage(h0, m0, m1, MASK_TOL, 2, null, _hero_rect())
+func _quick_ratio(h0: Image, m0: Image, m1: Image, hf: Image, mf: Image, m0b: Image, mf1: Image) -> float:
+	var r := CoverageRules.coverage(h0, m0, m1, MASK_TOL, 2, null, _hero_rect(), hf, mf, m0b, mf1)
 	return float(r["ratio"])
 
 
@@ -382,9 +404,10 @@ func _mask_mat() -> StandardMaterial3D:
 
 
 ## Couverture d'une capture, et image de contrôle (silhouette cyan, couverture magenta) sur B.
-func _coverage(h0: Image, m0: Image, m1: Image, b: Image, hf: Image = null, mf: Image = null) -> Dictionary:
+func _coverage(h0: Image, m0: Image, m1: Image, b: Image, hf: Image = null, mf: Image = null, m0b: Image = null,
+		mf1: Image = null) -> Dictionary:
 	var view := b.duplicate() as Image
-	var r := CoverageRules.coverage(h0, m0, m1, MASK_TOL, 2, view, _hero_rect(), hf, mf)
+	var r := CoverageRules.coverage(h0, m0, m1, MASK_TOL, 2, view, _hero_rect(), hf, mf, m0b, mf1)
 	r["view"] = view
 	return r
 
@@ -397,17 +420,18 @@ func _write_report() -> void:
 	lines.append("- Date : %s ; %d ennemis ; rendu %s (%s)" % [Time.get_date_string_from_system(), ENEMIES,
 		RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()])
 	lines.append("- Seuil de la feuille de route (M1) : au plus %d %% de la silhouette couverte sur chaque capture" % int(LIMIT * 100))
-	lines.append("- Méthode : `tools/qa/mesure_couverture_heros.gd` (images avec, sans effets, sans héros)")
+	lines.append("- Méthode : `tools/qa/mesure_couverture_heros.gd` (images avec, sans effets, sans héros ; temps du rendu figé ;")
+	lines.append("  pixels qui bougent seuls écartés, effet compté seulement s'il est aussi peint sur le héros sans les ennemis)")
 	lines.append("")
 	lines.append("- Visible : part de la silhouette entière du héros (ennemis retirés) que la mêlée laisse voir (chantier 1 de")
 	lines.append("  l'audit extérieur du 2026-12-08, « héros repérable en mêlée » ; observation, sans seuil de la feuille de route)")
 	lines.append("")
-	lines.append("| Capture | Silhouette (px) | Visible | Couverte | Effets | Seuil | Part par effet (au-dessus du seuil), sinon effets à moins de 1,5 m |")
-	lines.append("|---|---|---|---|---|---|---|")
+	lines.append("| Capture | Silhouette (px) | Instables (px) | Visible | Couverte | Effets | Seuil | Part par effet (dès 5 %), sinon effets à moins de 1,5 m |")
+	lines.append("|---|---|---|---|---|---|---|---|")
 	var worst := 0.0
 	for r in _results:
 		worst = maxf(worst, float(r["ratio"]))
-		lines.append("| %s | %d | %.0f %% | %.0f %% | %d | %s | %s |" % [r["label"], r["silhouette"], float(r["visible"]) * 100.0,
+		lines.append("| %s | %d | %d | %.0f %% | %.0f %% | %d | %s | %s |" % [r["label"], r["silhouette"], int(r["unstable"]), float(r["visible"]) * 100.0,
 			float(r["ratio"]) * 100.0,
 			r["effects"], "dépassé" if float(r["ratio"]) > LIMIT else "tenu",
 			r["groups"] if not str(r["groups"]).is_empty() else r["near"]])

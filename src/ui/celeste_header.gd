@@ -26,7 +26,7 @@ func _ready() -> void:
 			label.offset_top = 14
 		else:
 			label.theme_type_variation = &"TechLabel"
-			label.add_theme_font_size_override("font_size", 16)
+			label.add_theme_font_size_override("font_size", 18)
 			label.add_theme_color_override("font_color", Orn.CYAN)
 			label.offset_top = 56
 		if text == subtitle_text:

@@ -38,7 +38,12 @@ static func model_path(id: String, bosses_data: Dictionary) -> String:
 	var model: Variant = (entry as Dictionary).get("model", {})
 	if not model is Dictionary:
 		return ""
-	return str((model as Dictionary).get("scene", ""))
+	# Repli (ancien GLB) seulement si le modèle déclaré n'existe pas ; sinon le chemin déclaré, tel quel
+	var path := str((model as Dictionary).get("scene", ""))
+	var fallback := str((model as Dictionary).get("scene_repli", ""))
+	if fallback != "" and (path == "" or not ResourceLoader.exists(path)):
+		return fallback
+	return path
 
 
 static func _add(out: Array[String], path: String) -> void:

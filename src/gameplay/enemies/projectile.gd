@@ -4,6 +4,7 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const ORB_SHADER := preload("res://assets/shaders/fx_enemy_orb.gdshader")
+const FxFlipbooks := preload("res://src/vfx/aaa/fx_flipbooks.gd")
 ## Audit 2026-11-13 : une lumière dynamique par orbe coûtait cher quand plusieurs Tireurs tirent ensemble ; seules
 ## les `projectile_lights_max` premières orbes en portent une (`feedback.json` > `readability`), et les sphères de
 ## même taille partagent leur maillage.
@@ -37,6 +38,7 @@ var _light: OmniLight3D
 var _reflect_meter: Node3D
 var _reflect_pips: Array[MeshInstance3D] = []
 var _pip_active: StandardMaterial3D
+var _flipbook: Node3D
 
 
 func _ready() -> void:
@@ -81,6 +83,8 @@ func _ready() -> void:
 		_light.tree_exited.connect(func() -> void: _lights_alive = maxi(_lights_alive - 1, 0), CONNECT_ONE_SHOT)
 	if hits_to_reflect > 1:
 		_make_reflect_meter()
+	# Cœur bouillonnant en boucle et traînée de volutes en planches animées (audit AAA 2026-12-09, constat 16)
+	_flipbook = FxFlipbooks.attach_orb(self, size, Color(str(oc.get("body_color", "#52FF2E"))))
 
 
 ## `feedback.json > enemy_orb` (couleurs et énergie de l'orbe, couleur une fois renvoyé, fondu près de la caméra).
@@ -180,6 +184,7 @@ func reflect(new_direction: Vector3, by: Node3D = null) -> void:
 	_mat.set_shader_parameter(&"body_color", reflected_color)
 	if _light != null:
 		_light.light_color = reflected_color
+	FxFlipbooks.tint_orb(_flipbook, reflected_color)
 
 
 func _make_reflect_meter() -> void:

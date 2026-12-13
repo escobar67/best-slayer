@@ -6,10 +6,15 @@ extends "res://src/gameplay/bosses/boss_base.gd"
 ##    lance une onde en anneau à SAUTER.
 ##  - Moulinet (`chain`) : la chaîne balaie une couronne à ras du sol ; se coller à lui, sortir, ou sauter.
 ##  - Coulée (`furnace`, phase 2) : couloirs de feu en étoile, puis il est essoufflé, fourneau ouvert (dégâts ×).
+##  - Bélier (`ram`, audit AAA point 14) : couloir rouge jusqu'au mur, il traverse l'arène ; au mur, onde à sauter puis
+##    il reste coincé (punition). Phase 2 : il repart une seconde fois vers le héros.
+##  - Chute de la presse (`leap`, phase 2) : il saute très haut et retombe sur la zone qui suivait le héros.
 ## Phase 2 à 50 % : il siffle des Faucheurs, le pilon frappe une fois de plus, un grappin raté peut finir en moulinet.
 ## Toutes les valeurs viennent de `bosses.json > contremaitre > attacks`.
 
 const BossZones := preload("res://src/gameplay/bosses/boss_zones.gd")
+const GrappinChaine := preload("res://src/gameplay/bosses/grappin_chaine.gd")
+const CouleeFx := preload("res://src/vfx/coulee_fx.gd")
 const RED := Color(1.0, 0.15, 0.1, 0.30)
 const ORANGE := Color(1.0, 0.54, 0.12, 0.30)
 
@@ -17,6 +22,8 @@ var _marks: Array = []
 # Grappin
 var _hook: Node3D
 var _link: MeshInstance3D
+## Chaîne du modèle qui porte le crochet (grappin_chaine.gd), null sur un modèle sans chaîne : crochet primitif.
+var _grappin: Node
 var _hook_dir := Vector3.FORWARD
 var _hook_from := Vector3.ZERO
 var _hook_dist := 0.0
@@ -38,6 +45,27 @@ var _lanes: Array[Vector3] = []
 var _burn_left := 0.0
 var _burn_tick := 0.0
 var _spent_left := 0.0
+var _coulee: Node3D
+var _coulee_t := 0.0
+# Bélier
+var _ram_dir := Vector3.FORWARD
+var _ram_from := Vector3.ZERO
+var _ram_len := 0.0
+var _ram_step := ""   # run, retarget
+var _ram_left := 0
+var _ram_hits := {}
+var _ram_stall := 0
+var _stuck_left := 0.0
+## Masque de collision d'avant la charge (-1 : pas de charge) : il fonce à travers ses propres sbires, pas à travers le décor.
+var _ram_mask := -1
+# Chute de la presse
+var _leap_from := Vector3.ZERO
+var _leap_to := Vector3.ZERO
+var _leap_t := -1.0
+## Clip imposé au modèle (boss_model.gd) : `spent` pendant l'essoufflement qui suit la Coulée, sinon "".
+var anim_clip := ""
+## Durée (s) sur laquelle le clip imposé est joué.
+var anim_clip_time := 1.6
 
 
 func _attack_data(id: String) -> Dictionary:
@@ -65,6 +93,13 @@ func _on_windup_start(attack_id: String) -> void:
 		"chain":
 			_marks.append(BossZones.mark_sector(get_parent(), here, 0.0, TAU, float(_attack_cfg.get("inner", 4.0)),
 					float(_attack_cfg.get("outer", 9.0)), RED))
+		"ram":
+			_ram_left = int(_attack_cfg.get("charges_phase2" if phase >= 2 else "charges", 1))
+			_aim_ram()
+		"leap":
+			_leap_to = _leap_target()
+			_marks.append(BossZones.mark_sector(get_parent(), _leap_to, 0.0, TAU, 0.0,
+					float(_attack_cfg.get("radius", 4.5)), RED))
 		"furnace":
 			_lanes = BossZones.star_dirs(Rng.stream("boss").range_f(0.0, TAU), int(_attack_cfg.get("lanes", 5)))
 			for dir: Vector3 in _lanes:
@@ -73,7 +108,20 @@ func _on_windup_start(attack_id: String) -> void:
 
 
 func _windup_visual(t: float, delta: float, to_player: Vector3) -> void:
-	face(_hook_dir if _attack == "hook" else to_player, delta)
+	match _attack:
+		"hook":
+			face(_hook_dir, delta)
+		"ram":
+			face(_ram_dir, delta)
+		"leap":
+			# La zone d'atterrissage suit le héros, puis se fige : le reste de la préparation sert à en sortir
+			if t <= float(_attack_cfg.get("follow_share", 0.6)) and has_target():
+				_leap_to = _leap_target()
+				if not _marks.is_empty() and is_instance_valid(_marks[0]):
+					(_marks[0] as Node3D).global_position = Vector3(_leap_to.x, BossZones.MARK_HEIGHT, _leap_to.z)
+			face(_leap_to - global_position, delta)
+		_:
+			face(to_player, delta)
 	for mark: MeshInstance3D in _marks:
 		BossZones.set_progress(mark, t)
 
@@ -94,14 +142,33 @@ func _on_release(attack_id: String) -> bool:
 			_chain_time = 0.0
 			_chain_angle = atan2(forward().z, forward().x)
 			_chain_hits.clear()
+			# La vraie chaîne du modèle balaie l'anneau (le coup se décide toujours sur l'angle, au sol)
+			_grappin = GrappinChaine.find(self)
+			_place_whirl()
+		"ram":
+			_start_ram_run()
+		"leap":
+			BossZones.free_marks(_marks)
+			_marks.append(BossZones.mark_sector(get_parent(), _leap_to, 0.0, TAU, 0.0,
+					float(_attack_cfg.get("radius", 4.5)), Color(RED, 0.6)))
+			BossZones.set_progress(_marks[0], 1.0)
+			_leap_from = global_position
+			_leap_t = 0.0
+			add_shake_to_heroes(0.3)
 		"furnace":
 			_burn_left = float(_attack_cfg.get("burn_time", 2.0))
 			_burn_tick = 0.0
-			for mark: MeshInstance3D in _marks:
-				BossZones.set_progress(mark, 1.0)
+			# Les couloirs du télégraphe cèdent la place à la fonte elle-même
+			BossZones.free_marks(_marks)
 			_burn(boss_damage(float(_attack_cfg.get("damage", 30.0))), float(_attack_cfg.get("knockback", 8.0)))
-			Audio.play("boss_slam", global_position)
-			add_shake_to_heroes(0.6)
+			# Double coup de poings au sol : la fonte jaillit en étoile depuis ses pieds
+			var molten := Color(str(_attack_cfg.get("molten_color", "#FF7A1A")))
+			_free_coulee()
+			_coulee = CouleeFx.make(get_parent(), global_position, _lanes, float(_attack_cfg.get("start", 1.7)),
+					float(_attack_cfg.get("length", 12.0)), float(_attack_cfg.get("width", 1.8)), molten)
+			_coulee_t = 0.0
+			CouleeFx.burst(get_parent(), global_position, _lanes, molten)
+			BossImpactFx.disc(get_parent(), global_position, float(_attack_cfg.get("start", 1.7)), boss_id, "furnace")
 	# Un pilon à un seul impact a déjà terminé l'attaque dans _pilon_strike
 	return attack_id != "pilon" or _pilon_wait >= 0.0
 
@@ -114,21 +181,35 @@ func _active_tick(delta: float) -> Vector3:
 			return _tick_pilon(delta)
 		"chain":
 			_tick_chain(delta)
+		"ram":
+			return _tick_ram(delta)
+		"leap":
+			_tick_leap(delta)
 		"furnace":
 			_burn_left -= delta
 			_burn_tick -= delta
+			_coulee_t += delta
+			CouleeFx.advance(_coulee, _coulee_t, _burn_left / maxf(float(_attack_cfg.get("burn_time", 2.0)), 0.01), delta,
+					float(_attack_cfg.get("flow_time", 0.18)))
 			if _burn_tick <= 0.0:
 				_burn_tick = float(_attack_cfg.get("tick", 0.5))
 				_burn(boss_damage(float(_attack_cfg.get("burn_dps", 16.0))) * _burn_tick, 0.0)
 			if _burn_left <= 0.0:
 				BossZones.free_marks(_marks)
 				_spent_left = float(_attack_cfg.get("exhausted", 1.5))
+				_free_coulee()
+				# Essoufflé : il s'affaisse, poings au sol, le temps de la fenêtre de punition
+				anim_clip = "spent"
+				anim_clip_time = _spent_left
 				finish_active(_spent_left)
 	return Vector3.ZERO
 
 
 func _boss_tick(delta: float) -> void:
 	_spent_left = maxf(_spent_left - delta, 0.0)
+	_stuck_left = maxf(_stuck_left - delta, 0.0)
+	if _spent_left <= 0.0 and _stuck_left <= 0.0 and anim_clip == "spent":
+		anim_clip = ""
 	_place_link()
 
 
@@ -152,9 +233,18 @@ func _on_phase_changed(new_phase: int) -> void:
 
 func _cleanup_effects() -> void:
 	BossZones.free_marks(_marks)
+	_free_coulee()
+	anim_clip = ""
 	_clear_hook()
 	_hook_step = ""
 	_burn_left = 0.0
+	_ram_step = ""
+	_stuck_left = 0.0
+	_restore_mask()
+	if _leap_t >= 0.0:
+		# Étourdi en plein saut : il retombe là où il est, au sol
+		global_position = Vector3(global_position.x, _leap_from.y, global_position.z)
+	_leap_t = -1.0
 
 
 # --- Grappin ------------------------------------------------------------------------------------------
@@ -176,7 +266,7 @@ func _tick_hook(delta: float) -> void:
 					_set_hook_step("pull")
 					return
 			if _hook_dist >= float(cfg.get("range", 14.0)):
-				Audio.play("boss_slam", after)
+				Audio.play("boss_grappin_plante", after)   # clang sec du crochet (audit des ondes 2026-12-13 P0-6)
 				_set_hook_step("anchored")
 		"pull":
 			if not is_instance_valid(_hooked) or not living_heroes().has(_hooked):
@@ -225,6 +315,11 @@ func _end_hook(chain_next: bool) -> void:
 
 func _spawn_hook() -> void:
 	_clear_hook()
+	# Le robot lance le crochet de son modèle : la chaîne part du poing gauche et s'allonge jusqu'au point du crochet
+	_grappin = GrappinChaine.find(self)
+	if _grappin != null:
+		_grappin.call("reach", _hook_from)
+		return
 	_hook = BossZones.prop(boss, "hook", func() -> Node3D:
 		var box := BoxMesh.new()
 		box.size = Vector3(0.5, 0.5, 1.2)
@@ -240,6 +335,9 @@ func _spawn_hook() -> void:
 
 
 func _place_hook(at: Vector3) -> void:
+	if is_instance_valid(_grappin):
+		_grappin.call("reach", at)
+		return
 	if not is_instance_valid(_hook):
 		return
 	_hook.global_position = at
@@ -267,6 +365,9 @@ func _clear_hook() -> void:
 			(node as Node).queue_free()
 	_hook = null
 	_link = null
+	if is_instance_valid(_grappin):
+		_grappin.call("retract")
+	_grappin = null
 
 
 # --- Marche du pilon ----------------------------------------------------------------------------------
@@ -279,9 +380,9 @@ func _pilon_target() -> Vector3:
 func _pilon_strike() -> void:
 	var cfg := _attack_data("pilon")
 	BossZones.free_marks(_marks)
-	_impact(_pilon_center, cfg)
-	_pilon_done += 1
 	var hits := int(cfg.get("hits_phase2" if phase >= 2 else "hits", 3))
+	_impact(_pilon_center, cfg, "pilon_final" if _pilon_done + 1 >= hits else "pilon")
+	_pilon_done += 1
 	if _pilon_done >= hits:
 		spawn_shockwave(float(cfg.get("ring_start", 2.0)), float(cfg.get("ring_end", 11.0)), float(cfg.get("ring_time", 0.9)),
 				float(cfg.get("ring_width", 1.0)), boss_damage(float(cfg.get("ring_damage", 24.0))),
@@ -316,14 +417,16 @@ func _tick_pilon(delta: float) -> Vector3:
 	return forward() * float(cfg.get("step_speed", 3.5)) if _pilon_wait > float(cfg.get("plant_time", 0.25)) else Vector3.ZERO
 
 
-func _impact(center: Vector3, cfg: Dictionary) -> void:
+## Coup au sol en disque (pilon, chute) ; `feel` = attaque dont l'impact, le son et la secousse sont joués
+## (`feedback.json > boss_impacts > attacks > contremaitre.<feel>`).
+func _impact(center: Vector3, cfg: Dictionary, feel := "pilon") -> void:
 	var radius := float(cfg.get("radius", 3.5))
 	for hero in HitQuery.disc(get_world_3d(), center, radius, HitQuery.LAYER_HERO, [self]):
 		Combat.hit(hero, boss_damage(float(cfg.get("damage", 26.0))), center, float(cfg.get("knockback", 10.0)),
 				enemy_opts({"area": true, "tag": "pilon"}))
-	Fx.ring(get_parent(), center, radius, Color(1.0, 0.3, 0.15, 0.9))
-	Audio.play("boss_slam", center)
-	add_shake_to_heroes(0.5)
+	# Impact à la taille EXACTE de la zone qui frappe (audit des ondes 2026-12-13 P0-1 : la flaque Fx.ring débordait
+	# de 2,5 fois le rayon)
+	BossImpactFx.disc(get_parent(), center, radius, boss_id, feel)
 	on_attack_performed(center)
 
 
@@ -345,9 +448,20 @@ func _tick_chain(delta: float) -> void:
 			_chain_hits[hero.get_instance_id()] = turn
 			Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 22.0))), global_position,
 					float(_attack_cfg.get("knockback", 12.0)), enemy_opts({"area": true, "tag": "chain"}))
+	_place_whirl()
 	if _chain_time >= turn_time * float(_attack_cfg.get("turns", 2)):
 		BossZones.free_marks(_marks)
+		_clear_hook()
 		finish_active()
+
+
+## Bout de la chaîne du modèle sur l'angle du moulinet, au bord extérieur de l'anneau et à ras du sol.
+func _place_whirl() -> void:
+	if not is_instance_valid(_grappin):
+		return
+	var dir := Vector3(cos(_chain_angle), 0.0, sin(_chain_angle))
+	var reach := float(_attack_cfg.get("outer", 9.0)) * float(_attack_cfg.get("chain_reach", 0.95))
+	_grappin.call("reach", global_position + dir * reach + Vector3(0.0, float(_attack_cfg.get("chain_height", 0.35)), 0.0))
 
 
 # --- Coulée -------------------------------------------------------------------------------------------
@@ -360,3 +474,171 @@ func _burn(amount: float, knockback: float) -> void:
 				Combat.hit(hero, amount, global_position, knockback,
 						enemy_opts({"type": "feu", "area": true, "soft": knockback <= 0.0, "tag": "furnace"}))
 				break
+
+
+func _free_coulee() -> void:
+	if is_instance_valid(_coulee):
+		_coulee.queue_free()
+	_coulee = null
+
+
+# --- Bélier -------------------------------------------------------------------------------------------
+
+## Vise le héros (ou devant lui) et pose le couloir jusqu'au mur : la charge suit exactement ce couloir.
+func _aim_ram() -> void:
+	BossZones.free_marks(_marks)
+	var to := player_offset() if has_target() else forward()
+	to.y = 0.0
+	_ram_dir = to.normalized() if to.length() > 0.01 else forward()
+	_ram_from = Vector3(global_position.x, 0.0, global_position.z)
+	_ram_len = ram_length(_ram_from, _ram_dir, _wall_distance(_ram_dir), arena_edge, _attack_cfg)
+	_marks.append(BossZones.mark_corridor(get_parent(), global_position, _ram_dir, _ram_len,
+			float(_attack_cfg.get("width", 4.0)), RED))
+
+
+## Longueur de la charge (m) depuis `from` dans `dir` : jusqu'au mur (`wall` m, -1 = aucun) ou au bord du carré de
+## demi-côté `edge`, moins `wall_margin`, bornée à [min_length, max_length]. Pure.
+## Exemple : depuis le centre vers +x, edge 30, sans mur, marge 2,5 → 27,5.
+static func ram_length(from: Vector3, dir: Vector3, wall: float, edge: float, cfg: Dictionary) -> float:
+	var reach := float(cfg.get("max_length", 40.0))
+	if wall >= 0.0:
+		reach = minf(reach, wall)
+	for axis: int in [0, 2]:
+		var d := dir[axis]
+		if absf(d) > 0.001:
+			reach = minf(reach, (edge * signf(d) - from[axis]) / d)
+	return clampf(reach - float(cfg.get("wall_margin", 2.5)), float(cfg.get("min_length", 10.0)),
+			float(cfg.get("max_length", 40.0)))
+
+
+## Distance jusqu'au premier décor (couche 1) dans `dir`, à `wall_ray_height` m du sol ; -1 si aucun.
+func _wall_distance(dir: Vector3) -> float:
+	if not is_inside_tree():
+		return -1.0
+	var from := Vector3(global_position.x, float(_attack_cfg.get("wall_ray_height", 1.0)), global_position.z)
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * float(_attack_cfg.get("max_length", 40.0)), 1, [get_rid()])
+	q.collide_with_areas = false
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return -1.0
+	var at: Vector3 = hit["position"]
+	return Vector2(from.x, from.z).distance_to(Vector2(at.x, at.z))
+
+
+func _start_ram_run() -> void:
+	_ram_step = "run"
+	_ram_hits.clear()
+	_ram_stall = 0
+	_ram_from = Vector3(global_position.x, 0.0, global_position.z)
+	if _ram_mask < 0:
+		_ram_mask = collision_mask
+	collision_mask = 1
+	for mark: MeshInstance3D in _marks:
+		BossZones.set_progress(mark, 1.0)
+	Audio.play("boss_charge_depart", global_position)   # jet de vapeur, plus l'impact générique (audit P0-6)
+
+
+func _tick_ram(delta: float) -> Vector3:
+	var cfg := _attack_data("ram")
+	if _ram_step == "retarget":
+		_step_time += delta
+		for mark: MeshInstance3D in _marks:
+			BossZones.set_progress(mark, _step_time / maxf(float(cfg.get("retarget_windup", 0.6)), 0.01))
+		face(_ram_dir, delta * 2.0)
+		if _step_time >= maxf(float(cfg.get("retarget_windup", 0.6)), float(GameData.get_domain("bosses").get("min_telegraph", 0.5))):
+			_start_ram_run()
+		return Vector3.ZERO
+	if _ram_step != "run":
+		return Vector3.ZERO
+	face(_ram_dir, delta * 4.0)
+	var here := Vector3(global_position.x, 0.0, global_position.z)
+	var along := (here - _ram_from).dot(_ram_dir)
+	# Son corps percute tout héros sur son passage, une fois par charge, et l'éjecte sur le côté
+	var half := float(cfg.get("width", 4.0)) * 0.5
+	for hero in HitQuery.disc(get_world_3d(), here, half, HitQuery.LAYER_HERO, [self]):
+		if _ram_hits.has(hero.get_instance_id()):
+			continue
+		var rel := hero.global_position - here
+		var side := rel - _ram_dir * rel.dot(_ram_dir)
+		side.y = 0.0
+		var push_from := hero.global_position - (side.normalized() if side.length() > 0.05 else _ram_dir.cross(Vector3.UP)) * 1.0
+		if Combat.hit(hero, boss_damage(float(cfg.get("damage", 34.0))), push_from, float(cfg.get("knockback", 14.0)),
+				enemy_opts({"tag": "ram"})) > 0:
+			_ram_hits[hero.get_instance_id()] = true
+			add_shake_to_heroes(0.35)
+	# Bloqué par un obstacle bas : il s'y écrase aussi (on peut l'arrêter avec le décor)
+	var moved := Vector2(velocity.x, velocity.z).length()
+	_ram_stall = _ram_stall + 1 if is_on_wall() and moved < float(cfg.get("speed", 19.0)) * 0.3 else 0
+	if along >= _ram_len - 0.2 or _ram_stall >= 3:
+		_ram_crash(cfg)
+		return Vector3.ZERO
+	return _ram_dir * float(cfg.get("speed", 19.0))
+
+
+func _ram_crash(cfg: Dictionary) -> void:
+	BossZones.free_marks(_marks)
+	_restore_mask()
+	# Le mur encaisse (audit P1-18) : éclats de pierre, poussière qui retombe, étincelles sur l'avant du robot
+	BossImpactFx.wall(get_parent(), global_position + _ram_dir * float(cfg.get("width", 4.0)) * 0.5, -_ram_dir, boss_id)
+	BossImpactFx.disc(get_parent(), global_position, 1.5, boss_id, "ram_crash")
+	spawn_shockwave(1.5, float(cfg.get("crash_ring_end", 8.0)), float(cfg.get("crash_ring_time", 0.6)),
+			float(cfg.get("crash_ring_width", 1.0)), boss_damage(float(cfg.get("crash_ring_damage", 18.0))),
+			float(cfg.get("jump_height", 0.6)))
+	on_attack_performed(global_position)
+	_ram_left -= 1
+	if _ram_left > 0 and has_target():
+		_aim_ram()
+		_ram_step = "retarget"
+		_step_time = 0.0
+		Audio.play_boss_telegraph(boss_id, global_position)
+		return
+	_ram_step = ""
+	# Coincé contre le mur, sonné : la fenêtre de punition
+	_stuck_left = float(cfg.get("stuck", 1.4))
+	anim_clip = "spent"
+	anim_clip_time = _stuck_left
+	finish_active(_stuck_left)
+
+
+# --- Chute de la presse -------------------------------------------------------------------------------
+
+## Point d'atterrissage : sous le héros visé, gardé dans l'arène (carré de demi-côté arena_edge, moins le rayon).
+func _leap_target() -> Vector3:
+	var at := _player.global_position if has_target() else global_position + forward() * 8.0
+	var limit := arena_edge - float(_attack_data("leap").get("radius", 4.5))
+	return Vector3(clampf(at.x, -limit, limit), 0.0, clampf(at.z, -limit, limit))
+
+
+## Hauteur (m) du saut à la part `k` (0..1) de son vol, pour un sommet `height`. Pure.
+static func leap_height(k: float, height: float) -> float:
+	return sin(clampf(k, 0.0, 1.0) * PI) * height
+
+
+func _tick_leap(delta: float) -> void:
+	if _leap_t < 0.0:
+		return
+	var cfg := _attack_data("leap")
+	var air := maxf(float(cfg.get("air_time", 1.0)), 0.1)
+	_leap_t += delta
+	var k := clampf(_leap_t / air, 0.0, 1.0)
+	var ground := Vector3(_leap_to.x, _leap_from.y, _leap_to.z)
+	global_position = _leap_from.lerp(ground, k) + Vector3.UP * leap_height(k, float(cfg.get("height", 7.0)))
+	velocity = Vector3.ZERO
+	for mark: MeshInstance3D in _marks:
+		BossZones.set_progress(mark, 1.0)
+	if k < 1.0:
+		return
+	_leap_t = -1.0
+	global_position = ground
+	BossZones.free_marks(_marks)
+	_impact(_leap_to, cfg, "leap")
+	spawn_shockwave(float(cfg.get("ring_start", 4.0)), float(cfg.get("ring_end", 14.0)), float(cfg.get("ring_time", 0.9)),
+			float(cfg.get("ring_width", 1.0)), boss_damage(float(cfg.get("ring_damage", 22.0))),
+			float(cfg.get("jump_height", 0.6)))
+	finish_active()
+
+
+func _restore_mask() -> void:
+	if _ram_mask >= 0:
+		collision_mask = _ram_mask
+	_ram_mask = -1

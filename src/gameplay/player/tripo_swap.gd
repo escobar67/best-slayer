@@ -1,14 +1,17 @@
 extends RefCounted
-## ESSAI (branche de test, 2026-12-06) : le Fantassin prend le nouveau modèle Tripo.
+## Modèle Tripo du Fantassin : **version retenue** (décision de Juan David ; PR 254, 256-258 et 261, 2026-12-06 au
+## 2026-12-09). Choix validé : les 4 héros du roster sont sur leur modèle Tripo (Brèche, Sévère et Demain-9 :
+## `hero_roster.gd > MODELS`) et la direction artistique les prend comme base (`design/art/art-bible.md` § 5).
 ##
 ## `replace_model` (méthode en service) : la scène `chr_fantassin_tripo.tscn` remplace l'ancien modèle ; elle porte
 ## ses propres clips, cuits sur le squelette Tripo par `tools/art/cuire_animations_tripo.gd` (HeroAnimator choisit les
-## bibliothèques Tripo d'après la méta `rig`). `install` (première méthode, gardée pour comparaison) : l'ancien
+## bibliothèques Tripo d'après la méta `rig`). `install` (ancienne méthode, gardée pour comparaison) : l'ancien
 ## modèle caché joue les clips et un `PoseMirror` recopie sa pose à chaque image.
 ##
-## Désactiver : `ENABLED := false`.
+## Repli sur l'ancien modèle (`chr_fantassin_anim.glb`, dépannage seulement) : `USE_TRIPO_MODEL := false`.
 
-const ENABLED := true
+## Vrai : le Fantassin joue sur son modèle Tripo (version retenue). Faux : repli sur l'ancien modèle.
+const USE_TRIPO_MODEL := true
 const MODEL_PATH := "res://assets/models/characters/chr_fantassin_tripo.glb"
 ## Pièces de l'ancien modèle gardées visibles (absentes du nouveau).
 const KEEP_VISIBLE := ["Epee", "Lames"]
@@ -17,18 +20,18 @@ const KEEP_VISIBLE := ["Epee", "Lames"]
 const SCENE_PATH := "res://assets/models/characters/chr_fantassin_tripo.tscn"
 
 
-## Scène du Fantassin pour les menus et le hub (2026-12-06) : la scène Tripo, ou `fallback` (ancien modèle) si
-## l'essai est coupé. Exemple : `TripoSwap.scene(preload("res://assets/models/characters/chr_fantassin_anim.glb"))`.
+## Scène du Fantassin pour les menus et le hub (2026-12-06) : la scène Tripo, ou `fallback` (ancien modèle) en
+## repli (`USE_TRIPO_MODEL` faux). Exemple : `TripoSwap.scene(preload("res://assets/models/characters/chr_fantassin_anim.glb"))`.
 static func scene(fallback: PackedScene) -> PackedScene:
-	if not ENABLED or not ResourceLoader.exists(SCENE_PATH):
+	if not USE_TRIPO_MODEL or not ResourceLoader.exists(SCENE_PATH):
 		return fallback
 	return load(SCENE_PATH) as PackedScene
 
 
 ## Remplace le modèle du Fantassin `old_model` par la scène Tripo (`chr_fantassin_tripo.tscn` : clips cuits sur son
-## propre squelette, plus d'ancien modèle caché). Renvoie le nouveau modèle, ou `old_model` si l'essai est coupé.
+## propre squelette, plus d'ancien modèle caché). Renvoie le nouveau modèle, ou `old_model` en repli.
 static func replace_model(old_model: Node3D) -> Node3D:
-	if not ENABLED or old_model == null or not ResourceLoader.exists(SCENE_PATH):
+	if not USE_TRIPO_MODEL or old_model == null or not ResourceLoader.exists(SCENE_PATH):
 		return old_model
 	var tripo := (load(SCENE_PATH) as PackedScene).instantiate() as Node3D
 	var parent := old_model.get_parent()
@@ -44,7 +47,7 @@ static func replace_model(old_model: Node3D) -> Node3D:
 
 ## Ancienne méthode (recopie de pose, gardée pour comparaison) : installe le nouveau corps à côté de `old_model`. Renvoie le modèle ajouté (null si désactivé ou introuvable).
 static func install(old_model: Node3D) -> Node3D:
-	if not ENABLED or old_model == null or not ResourceLoader.exists(MODEL_PATH):
+	if not USE_TRIPO_MODEL or old_model == null or not ResourceLoader.exists(MODEL_PATH):
 		return null
 	var old_sk := old_model.find_child("Skeleton3D", true, false) as Skeleton3D
 	if old_sk == null:

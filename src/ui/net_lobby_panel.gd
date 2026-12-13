@@ -62,7 +62,7 @@ func _ready() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.name = "Status"
 	add_child(_status)
-	_share = _label("", 17)
+	_share = _label("", 18)
 	_share.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_share.name = "Share"
 	_share.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
@@ -74,7 +74,7 @@ func _ready() -> void:
 	_rows.name = "PlayerRows"
 	_rows.add_theme_constant_override("separation", 2)
 	add_child(_rows)
-	_options = _label("", 17)
+	_options = _label("", 18)
 	_options.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # mode, difficulté et carte : la ligne peut être longue
 	_options.custom_minimum_size = Vector2(620, 0)
 	_options.name = "Options"
@@ -345,7 +345,7 @@ func _refresh() -> void:
 	var players: Array = session.call("lobby_players") if online else []
 	var waves: Dictionary = GameData.get_domain("arena_waves")
 	var opts: Dictionary = session.get("lobby_options") if online else {"mode": "tranche", "difficulty": "normal", "map": "cour"}
-	var mode_label: String = LaunchModel.MODES.get(str(opts["mode"]), str(opts["mode"]))
+	var mode_label: String = LaunchModel.mode_label(str(opts["mode"]))
 	var difficulty_label := str(DifficultyRules.level(waves, str(opts["difficulty"])).get("label", opts["difficulty"]))
 	var map_text := map_label(GameData.get_domain("arena_maps"), str(opts.get("map", "")), tr)
 	_title.text = tr("net.host_title") if view == "host" else (tr("net.join_title") if view == "join" else tr("net.notice_title"))

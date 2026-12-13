@@ -122,3 +122,54 @@ func test_boss_phase_is_read_from_health() -> void:
 	assert_object(M.boss_phase_of(1.0, [0.5])).is_equal(Vector2i(1, 2))
 	assert_object(M.boss_phase_of(0.5, [0.5])).is_equal(Vector2i(2, 2))
 	assert_object(M.boss_phase_of(0.4, [0.66, 0.33])).is_equal(Vector2i(2, 3))
+
+
+## Retour de Juan David (2026-12-10) : un boss sans thème à lui joue une vraie piste de boss, jamais une boucle générée.
+func test_boss_local_themes_try_final_then_own_then_fallback() -> void:
+	assert_array(M.boss_local_themes("mere_crachat", false)).is_equal(["combat_mere_crachat", "combat_contremaitre"])
+	assert_array(M.boss_local_themes("astrarique", true)) \
+		.is_equal(["combat_final", "combat_astrarique", "combat_contremaitre"])
+	assert_array(M.boss_local_themes("contremaitre", false)).is_equal(["combat_contremaitre"])
+	M.configure({"boss_local_fallback": ""})
+	assert_array(M.boss_local_themes("grand_recycleur", false)).is_equal(["combat_grand_recycleur"])
+
+
+## Plus jamais de musique synthétisée par un agent (2026-12-10) : chaque piste publiée est créditée dans
+## `assets/audio/CREDITS.md`, et le générateur de boucles provisoires n'existe plus.
+func test_every_published_music_track_is_credited_and_no_generator_remains() -> void:
+	var credits := FileAccess.get_file_as_string("res://assets/audio/CREDITS.md")
+	var dir := DirAccess.open(M.MUSIC_DIR)
+	assert_object(dir).is_not_null()
+	for f: String in dir.get_files():
+		if f.get_extension() in ["ogg", "wav", "mp3"]:
+			assert_bool(credits.contains("`%s`" % f)).override_failure_message("%s sans crédit" % f).is_true()
+	assert_bool(FileAccess.file_exists("res://tools/gen_music_placeholders.py")).is_false()
+
+
+func test_end_theme_follows_outcome_victory_defeat_or_nothing() -> void:
+	# Arrange : réglages par défaut (before_test)
+	# Act / Assert : 1 = victoire, 2 = défaite, 0 = partie en cours
+	assert_str(M.end_theme_for(1)).is_equal("victory")
+	assert_str(M.end_theme_for(2)).is_equal("defeat")
+	assert_str(M.end_theme_for(0)).is_equal("")
+
+
+func test_end_tracks_are_published_in_the_repo() -> void:
+	# Arrange
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/audio.json"))
+	M.configure(cfg.get("music", {}))
+	# Act / Assert : chaque piste de fin déclarée existe en piste unique publiée (jamais le dossier local)
+	for outcome in [1, 2]:
+		var res := M.resolve_files(M.end_theme_for(outcome), func(p: String) -> bool: return ResourceLoader.exists(p))
+		assert_str(str(res["mode"])).override_failure_message("piste de fin %d absente" % outcome).is_equal("single")
+
+
+func test_home_menu_is_quieter_and_combat_louder_from_data() -> void:
+	# Arrange : réglages du jeu (retour de Juan David 2026-12-12 : accueil trop fort, combat inaudible)
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/audio.json"))
+	M.configure(cfg.get("music", {}))
+	# Act / Assert
+	assert_float(M.theme_gain_db("local_home")).is_less(0.0)
+	assert_float(M.theme_gain_db("arena")).is_greater(0.0)
+	assert_float(M.theme_gain_db("hub")).is_equal(0.0)
+	assert_float(M.theme_gain_db("inconnu")).is_equal(0.0)

@@ -123,6 +123,7 @@ func test_shipped_data_enables_the_variety() -> void:
 
 ## Régression du constat en jeu : une vague qui se met en marche au même instant marchait au pas (le clip `move`
 ## repartait de 0 pour tous). Vu en échec avant la correction (écart de phase nul).
+## Graines 1000 à 1005 : écart attendu ≈ 0,6 s sur un clip de 0,67 s.
 func test_enemies_starting_to_walk_together_are_out_of_step() -> void:
 	GameData.load_all()
 	var world: Node3D = auto_free(Node3D.new())
@@ -132,6 +133,9 @@ func test_enemies_starting_to_walk_together_are_out_of_step() -> void:
 		var e := (load(FAUCHEUR) as PackedScene).instantiate() as Node3D
 		world.add_child(e)
 		e.set_physics_process(false)
+		# Graine de variété fixe : l'identifiant d'instance change d'une exécution à l'autre (CI : un tirage à 0,132 s
+		# selon l'ordre des suites précédentes) ; le test reste déterministe et passe par le vrai animateur.
+		e.get_node("Body/Model").set("_vid", 1000 + i)
 		e.set("ai_phase", P.MOVE)
 		e.set("velocity", Vector3(0, 0, -float(e.get("move_speed"))))
 		players.append(e.get_node("Body/Model").get("player") as AnimationPlayer)

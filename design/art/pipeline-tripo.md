@@ -80,6 +80,10 @@ garder les clips d'épée Mixamo pour la course et les coups, prendre la UAL pou
    (§ 8) et recaler.
 3. **Clips sans piste de hanche** (ultime Quaternius) : flottent déjà sur l'ancien modèle.
 4. **Pistes d'objets** (épée qui tourne, lancer) : à recalculer dans le repère de la nouvelle main.
+5. **Pieds sur la pointe** (Demain-9, 2026-12-10) : un ancien pied sans os d'orteil est reporté tel quel ; s'il est
+   pointé dans le repos de l'ancien clip, le pied Tripo reste sur la pointe dans tous les clips. Mesure :
+   `tools/qa/mesure_pieds_heros.gd -- <scène> [clips]` (angle cheville → orteils, repos puis clip). Correctif :
+   `flat_feet` dans `cuire_heros_tripo.gd` (décalage mesuré sur l'Idle, retiré de chaque image).
 
 ## 6. Scène Godot
 

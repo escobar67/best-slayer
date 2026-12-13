@@ -337,21 +337,7 @@ def mere_crachat():
         (0.05, thud(0.5, 120, 40, 8.0), 0.8),
         (0.3, bubbles(0.4, 14, 200, 700), 0.5),
     ), 0.35, 0.25))
-    d = 0.6
-    save(b, "windup_jet", mix(
-        d,
-        (0.0, ratchet(d, 10, 46, 2300, 300.0) * (0.4 + 0.6 * rise(d, 1.0)), 0.7),
-        (0.0, squeal(d, 700, 2400) * rise(d, 2.0), 0.16),
-        (0.0, sweep(d, 900, 5000, 0.4) * rise(d, 2.0), 0.4),
-    ), peak=0.72)
-    d = 1.6
-    volley = [(0.12 * i, spit(0.11, 1500 + 500 * np.sin(i * 0.8), 420 + 120 * np.sin(i * 0.8)), 0.8) for i in range(13)]
-    save(b, "attack_jet", mix(
-        d,
-        *volley,
-        (0.0, ratchet(d, 26, 26, 2100, 320.0) * env(d, 0.05, 0.3), 0.25),
-        (0.0, sweep(d, 2200, 2600, 0.3) * env(d, 0.1, 0.4), 0.2),
-    ), peak=0.8)
+    # windup_jet et attack_jet : montés depuis la banque de Juan David (build_laser_crapaud_sfx.py, 2026-12-10)
     save(b, "hit", mix(
         0.24,
         (0.0, clank(0.24, 176, 18.0, (1.0, 1.59, 2.14, 2.65, 3.16)), 1.0),

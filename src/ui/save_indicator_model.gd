@@ -29,11 +29,11 @@ func on_saved(_reason: String) -> void:
 
 
 func on_failed(reason: String) -> void:
-	_push(tr(FAILED_KEY) % reason.strip_edges().trim_suffix(".").to_lower())
+	_push(tr(FAILED_KEY) % tr(reason.strip_edges().trim_suffix(".")).to_lower())
 
 
 func on_notice(text: String) -> void:
-	_push(text)
+	_push(tr(text))
 
 
 func _push(text: String) -> void:

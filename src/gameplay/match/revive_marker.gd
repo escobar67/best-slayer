@@ -3,9 +3,9 @@ extends Node3D
 ## MatchServer à l'endroit où un héros est tombé en coop. Présentation seulement : la règle (rayon, durée, pause sous
 ## les coups) vit dans `revive_rules.gd` et l'état dans MatchServer, qui appelle `set_progress` à chaque tick.
 ##
-## Lecture depuis la caméra de jeu : une dalle verticale à la couleur du joueur (L5, hors couleurs réservées), un
-## anneau au sol qui montre le rayon où se tenir, un disque qui se remplit du centre vers l'anneau pendant la
-## réanimation, et un mince faisceau vertical pour la retrouver dans la mêlée. Le sauveteur n'a rien à presser :
+## Lecture depuis la caméra de jeu : une dalle verticale à la couleur du joueur (L5, hors couleurs réservées), une
+## lueur douce au sol qui montre la zone où se tenir, une lueur plus vive qui grandit du centre pendant la
+## réanimation (plus d'anneau ni de disque plat depuis le 2026-12-10), et un mince faisceau vertical pour la retrouver dans la mêlée. Le sauveteur n'a rien à presser :
 ## il reste dans le cercle (M3).
 ##
 ## Exemple (MatchServer._spawn_marker) :
@@ -13,14 +13,13 @@ extends Node3D
 
 ## Taille de la dalle (m) : largeur, hauteur, épaisseur. Présentation, pas d'équilibrage.
 const SLAB_SIZE := Vector3(0.55, 1.15, 0.18)
-## Épaisseur de l'anneau du rayon (m).
-const RING_WIDTH := 0.1
 ## Hauteur du faisceau de repérage (m) et son opacité.
 const BEAM_HEIGHT := 4.0
 const BEAM_ALPHA := 0.22
-## Opacité du disque de progression : sans sauveteur, puis avec un sauveteur dans le cercle.
-const FILL_ALPHA_IDLE := 0.18
-const FILL_ALPHA_ACTIVE := 0.42
+## Intensité de la lueur de progression : sans sauveteur, puis avec un sauveteur dans la zone.
+const FILL_ENERGY_IDLE := 1.0
+const FILL_ENERGY_ACTIVE := 2.2
+const LIGHT_POOL_SHADER := preload("res://assets/shaders/fx_light_pool.gdshader")
 
 var color := Color.WHITE
 var radius := 2.5
@@ -28,7 +27,7 @@ var radius := 2.5
 var progress := 0.0
 
 var _fill: MeshInstance3D
-var _fill_mat: StandardMaterial3D
+var _fill_mat: ShaderMaterial
 var _slab_mat: StandardMaterial3D
 var _time := 0.0
 
@@ -56,31 +55,11 @@ func _build() -> void:
 	slab.position = Vector3(0.0, SLAB_SIZE.y * 0.5, 0.0)
 	slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(slab)
-	# Anneau du rayon, posé au sol
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = radius - RING_WIDTH
-	torus.outer_radius = radius
-	torus.rings = 48
-	torus.ring_segments = 4
-	ring.mesh = torus
-	ring.material_override = _material(color, 0.75, true)
-	ring.scale = Vector3(1.0, 0.15, 1.0)
-	ring.position = Vector3(0.0, 0.04, 0.0)
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ring)
-	# Disque de progression : rayon = radius × progression
-	_fill = MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = radius - RING_WIDTH
-	disc.bottom_radius = radius - RING_WIDTH
-	disc.height = 0.02
-	disc.radial_segments = 48
-	_fill.mesh = disc
-	_fill_mat = _material(color, FILL_ALPHA_IDLE, true)
-	_fill.material_override = _fill_mat
-	_fill.position = Vector3(0.0, 0.03, 0.0)
-	_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Plus d'anneau ni de disque plat (2026-12-10, Juan David : aucun cercle au sol) : une lueur douce à la couleur du
+	# joueur couvre la zone où se tenir, et une lueur plus vive grandit du centre avec la réanimation
+	add_child(_pool(radius, 0.6, 0.55))
+	_fill = _pool(radius, FILL_ENERGY_IDLE, 1.0)
+	_fill_mat = _fill.material_override as ShaderMaterial
 	add_child(_fill)
 	# Faisceau de repérage
 	var beam := MeshInstance3D.new()
@@ -94,6 +73,23 @@ func _build() -> void:
 	beam.position = Vector3(0.0, BEAM_HEIGHT * 0.5, 0.0)
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(beam)
+
+
+## Flaque de lumière au sol (fx_light_pool) de rayon `r`, sans bord.
+func _pool(r: float, energy: float, alpha: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.orientation = PlaneMesh.FACE_Y
+	quad.size = Vector2.ONE * r * 2.2
+	mi.mesh = quad
+	var mat := ShaderMaterial.new()
+	mat.shader = LIGHT_POOL_SHADER
+	mat.set_shader_parameter("color", Color(color.r, color.g, color.b, alpha))
+	mat.set_shader_parameter("energy", energy)
+	mi.material_override = mat
+	mi.position = Vector3(0.0, 0.03, 0.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 
 static func _material(c: Color, alpha: float, transparent: bool) -> StandardMaterial3D:
@@ -113,7 +109,7 @@ func set_progress(ratio: float, active: bool) -> void:
 		return
 	var s := maxf(progress, 0.001)
 	_fill.scale = Vector3(s, 1.0, s)
-	_fill_mat.albedo_color.a = FILL_ALPHA_ACTIVE if active else FILL_ALPHA_IDLE
+	_fill_mat.set_shader_parameter("energy", FILL_ENERGY_ACTIVE if active else FILL_ENERGY_IDLE)
 
 
 func _process(delta: float) -> void:

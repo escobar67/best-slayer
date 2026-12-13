@@ -1,7 +1,9 @@
 extends "res://src/gameplay/bosses/boss_base.gd"
 ## L'Astrarique, rencontre de la Cour des Astres Morts (GDD Boss scriptés, refonte 2026-11-18) : « le ciel a ses
-## horaires ». Fermée, elle est intouchable ; elle s'ouvre pendant la récupération qui suit chaque attaque (longue
-## après l'Alignement et le Cadran) : c'est là qu'on la frappe.
+## horaires ». Fermée, elle n'encaisse qu'une petite part des dégâts (`guard > closed_damage_mult`, ×0,1 ; demande de
+## Juan David du 2026-12-10, elle était intouchable et rien ne le montrait) ; elle s'ouvre pendant la récupération qui
+## suit chaque attaque (longue après l'Alignement et le Cadran) et pendant l'Étourdi : c'est là qu'on la frappe.
+## L'état fermé se voit sur elle (coque violette, `boss_guard_shell.gd`) et sur la barre de vie du HUD.
 ##  - Orbites (`orbits`) : des anneaux d'orbes-lunes tournent autour d'elle, avec des trous où se glisser.
 ##  - Pendule (`pendulum`) : un poids d'astéroïde balaie des lignes successives passant par un héros.
 ##  - Alignement (`alignment`) : trois marques s'alignent, puis un rayon traverse toute la droite.
@@ -9,6 +11,8 @@ extends "res://src/gameplay/bosses/boss_base.gd"
 ## Toutes les valeurs viennent de `bosses.json > astrarique`.
 
 const BossZones := preload("res://src/gameplay/bosses/boss_zones.gd")
+const BossGuard := preload("res://src/gameplay/bosses/boss_guard.gd")
+const BossGuardShell := preload("res://src/gameplay/bosses/boss_guard_shell.gd")
 const VIOLET := Color(0.63, 0.23, 1.0, 0.28)
 
 var _marks: Array = []
@@ -30,8 +34,20 @@ var _dial_start := 0.0
 var _dial_stage := 0
 
 
-func is_invulnerable_now() -> bool:
-	return state != State.RECOVER and state != State.STUNNED
+## Vrai tant qu'elle est fermée (hors récupération et Étourdi) : coups réduits, coque et barre « PROTÉGÉE ».
+func is_guard_closed() -> bool:
+	return BossGuard.is_closed(state)
+
+
+## Fermée : dégâts ×`guard > closed_damage_mult` (après l'Étourdi ×1,25 de la base, qui l'ouvre de toute façon).
+func incoming_multiplier(packet: RefCounted) -> float:
+	return super.incoming_multiplier(packet) * BossGuard.damage_mult(is_guard_closed(), boss.get("guard", {}))
+
+
+func _boss_setup() -> void:
+	var shell := BossGuardShell.new()
+	add_child(shell)
+	shell.setup(self, boss.get("guard", {}))
 
 
 func _rings() -> Array:
@@ -119,8 +135,7 @@ func _on_release(attack_id: String) -> bool:
 			_marks.append(BossZones.mark_corridor(get_parent(), _axis_from, _axis_dir, float(_attack_cfg.get("length", 30.0)),
 					float(_attack_cfg.get("width", 2.2)), Color(0.82, 0.55, 1.0, 0.85)))
 			BossZones.set_progress(_marks[-1], 1.0)   # faisceau actif : zone pleine
-			Audio.play("boss_slam", global_position)
-			add_shake_to_heroes(0.5)
+			BossImpactFx.feel(get_parent(), global_position, boss_id, "alignment")
 		"dial":
 			_detonate(0)
 			_dial_stage = 1
@@ -280,7 +295,7 @@ func _swing(from: Vector3, dir: Vector3) -> void:
 	var tween := _weight.create_tween()
 	tween.tween_property(_weight, "global_position", from + dir * length + Vector3(0.0, 1.2, 0.0),
 			float(_attack_cfg.get("swing_time", 0.25)))
-	Audio.play("boss_slam", from + dir * length * 0.5)
+	BossImpactFx.feel(get_parent(), from + dir * length * 0.5, boss_id, "pendulum")
 
 
 # --- Cadran -------------------------------------------------------------------------------------------
@@ -314,6 +329,11 @@ func _detonate(stage: int) -> void:
 				Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 24.0))), _center,
 						float(_attack_cfg.get("knockback", 8.0)), enemy_opts({"type": "faille", "area": true, "tag": "dial"}))
 				break
-	Fx.ring(get_parent(), _center, float(_attack_cfg.get("radius", 14.0)), Color(0.73, 0.39, 1.0, 0.95))
-	Audio.play("boss_slam", _center)
-	add_shake_to_heroes(0.5)
+	# Seuls les secteurs qui frappent détonent (audit des ondes 2026-12-13 P0-2 : la flaque violette de 14 m couvrait
+	# tout l'écran, on ne voyait plus le couloir sûr) ; un seul son et une seule secousse par détonation
+	var first := true
+	for i in count:
+		if _in_stage(i, stage):
+			BossImpactFx.sector(get_parent(), _center, _dial_start + width * float(i), width,
+					float(_attack_cfg.get("radius", 14.0)), boss_id, "dial", first)
+			first = false

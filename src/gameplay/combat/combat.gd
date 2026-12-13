@@ -12,15 +12,47 @@ const DamagePacket := preload("res://src/gameplay/combat/damage_packet.gd")
 const Rng := preload("res://src/core/rng.gd")
 const CombatEvents := preload("res://src/gameplay/combat/combat_events.gd")
 const AreaCover := preload("res://src/gameplay/combat/area_cover.gd")
+const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 
 static var _events: RefCounted
+## Partie qui fige le combat une fois close (`MatchServer.end_match`) : plus aucun coup ne s'applique tant qu'elle est
+## dans l'arbre et finie. Référence faible : une partie libérée (scène changée, test terminé) ne fige plus rien.
+static var _halted_by: WeakRef
+
+
+## Fige le combat tant que la partie `server` est finie (`is_over()`) et dans l'arbre. Appelé par `MatchServer.end_match` :
+## après la victoire, les ennemis restants frappaient encore le héros derrière l'écran de fin (retour du 2026-12-10).
+static func halt_for(server: Node) -> void:
+	_halted_by = weakref(server) if server != null else null
+
+
+## Vrai si le combat est figé : une partie close est encore en cours d'affichage.
+static func halted() -> bool:
+	if _halted_by == null:
+		return false
+	var s: Object = _halted_by.get_ref()
+	if s == null or not (s is Node) or not (s as Node).is_inside_tree() or not s.has_method("is_over"):
+		return false
+	return bool(s.call("is_over"))
 
 
 ## Bus d'événements de combat (unique pour le processus).
 static func events() -> RefCounted:
 	if _events == null:
 		_events = CombatEvents.new()
+		_rebind_feedback()
 	return _events
+
+
+## Émetteur recréé (script de Combat rechargé) : Feedback s'y rebranche tout de suite, sans attendre sa prochaine
+## image. Un coup porté dans la même image restait sinon sans recul ni chiffre (CI, hit_common_recoil_test, 2026-12-10).
+static func _rebind_feedback() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return
+	var feedback := tree.root.get_node_or_null("Feedback")
+	if feedback != null and feedback.has_method("_bind_combat_events"):
+		feedback.call("_bind_combat_events")
 
 
 ## Résout et applique le paquet. Renvoie les dégâts infligés (0 = coup ignoré).
@@ -28,12 +60,16 @@ static func apply(packet: RefCounted, target: Object) -> int:
 	packet.final_damage = 0
 	if not Rng.is_authority():
 		return 0  # le serveur seul applique les dégâts (GDD Combat CA-11)
+	if halted():
+		return 0  # partie finie : plus aucun dégât, ni au héros ni aux ennemis
 	if packet.base <= 0.0:
 		return 0  # CA-01 : une base nulle n'émet aucun événement
 	if target == null or not is_instance_valid(target) or not target.has_method("combat_profile"):
 		return 0
 	var profile: Dictionary = target.call("combat_profile")
-	var ally: bool = packet.team != "" and packet.team == str(profile.get("team", "")) and not packet.friendly_fire
+	# Débordement : deux héros d'équipes de PvP différentes se touchent, même si leurs paquets portent la même équipe « hero »
+	var duel := PvpHeroCombat.is_duel(packet, target)
+	var ally: bool = packet.team != "" and packet.team == str(profile.get("team", "")) and not packet.friendly_fire and not duel
 	if not CombatMath.can_be_hit(bool(profile.get("invulnerable", false)), bool(profile.get("dead", false)), ally):
 		# Coup évité par invulnérabilité (dash) : la cible peut y réagir (esquive au dernier moment du héros)
 		if not ally and not bool(profile.get("dead", false)) and target.has_method("on_hit_evaded"):
@@ -48,6 +84,8 @@ static func apply(packet: RefCounted, target: Object) -> int:
 	var resist := float((profile.get("resist", {}) as Dictionary).get(packet.type, 0.0))
 	var final := CombatMath.resolve_damage(packet.base * mult, packet.damage_stat, packet.is_crit,
 			packet.crit_damage, resist, float(profile.get("armor", 0.0)), packet.type == "physique")
+	if duel and final > 0:
+		final = PvpHeroCombat.final_damage(packet, target, final, Engine.get_physics_frames())
 	if final <= 0:
 		return 0
 	packet.final_damage = final

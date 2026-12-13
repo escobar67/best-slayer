@@ -115,14 +115,14 @@ func _on_release(attack_id: String) -> bool:
 						float(_attack_cfg.get("width", 5.0)) * 0.5):
 					Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 45.0))), global_position,
 							float(_attack_cfg.get("knockback", 14.0)), enemy_opts({"area": true, "tag": "press"}))
-			Audio.play("boss_slam", from + fwd * 3.0)
-			add_shake_to_heroes(0.7)
+			# La plaque s'abat sur le rectangle EXACT qui frappe (audit des ondes 2026-12-13 P0-3 : aucun visuel)
+			BossImpactFx.rect(get_parent(), from, fwd, float(_attack_cfg.get("length", 9.0)),
+					float(_attack_cfg.get("width", 5.0)), boss_id, "press")
 			on_attack_performed(from + fwd * 3.0)
 		"cubes":
 			BossZones.free_marks(_marks)
 			for spot: Vector3 in _spots:
 				_drop_cube(spot)
-			Audio.play("boss_slam", global_position)
 		"saws":
 			BossZones.free_marks(_marks)
 			for dir: Variant in _spots:
@@ -136,12 +136,11 @@ func _on_release(attack_id: String) -> bool:
 			BossZones.free_marks(_marks)
 			_melt_time = 0.0
 			for delay: Variant in _attack_cfg.get("waves", [0.0, 0.6, 1.5]):
+				# Trois vraies ondes de fonte, chacune avec son souffle, son flash et sa secousse (audit P1-9, P1-19)
 				spawn_shockwave(float(_attack_cfg.get("ring_start", 3.0)), float(_attack_cfg.get("ring_end", 16.0)),
 						float(_attack_cfg.get("ring_time", 1.3)), float(_attack_cfg.get("ring_width", 1.2)),
 						boss_damage(float(_attack_cfg.get("damage", 30.0))), float(_attack_cfg.get("jump_height", 0.6)),
-						float(delay), Color(1.0, 0.54, 0.12))
-			Audio.play("boss_slam", global_position)
-			add_shake_to_heroes(0.8)
+						float(delay), Color(1.0, 0.54, 0.12), "fonte", "meltdown_wave")
 			return true
 	return false
 
@@ -243,9 +242,8 @@ func _claw_hit(center: Vector3, radius: float) -> void:
 	for hero in HitQuery.disc(get_world_3d(), center, radius, HitQuery.LAYER_HERO, [self]):
 		Combat.hit(hero, boss_damage(float(_attack_cfg.get("damage", 30.0))), center,
 				float(_attack_cfg.get("knockback", 10.0)), enemy_opts({"area": true, "tag": "claws"}))
-	Fx.ring(get_parent(), center, radius, Color(1.0, 0.3, 0.15, 0.9))
-	Audio.play("boss_slam", center)
-	add_shake_to_heroes(0.5)
+	# Impact à la taille EXACTE de la zone qui frappe (audit des ondes 2026-12-13 P0-1)
+	BossImpactFx.disc(get_parent(), center, radius, boss_id, "claws_final" if _claw_step >= 2 else "claws")
 	on_attack_performed(center)
 
 
@@ -278,8 +276,13 @@ func _drop_cube(at: Vector3) -> void:
 		return node))
 	get_parent().add_child(cube)
 	cube.global_position = Vector3(at.x, 0.0, at.z)
+	# Le boss traverse ses propres cubes (retour de Juan David du 2026-12-12 : « le boss flotte ») : un cube posé sur
+	# lui, ou rappelé contre lui par l'Aimant, le hissait dessus (Jolt le désincruste vers le haut) et il restait
+	# perché à 2 m jusqu'à sa mort. Les héros, les scies et les ennemis butent toujours dessus.
+	add_collision_exception_with(cube)
 	_cubes.append(cube)
-	Fx.ring(get_parent(), at, size, Color(1.0, 0.54, 0.12, 0.9))
+	# Le cube s'écrase sur sa zone exacte (rayon des dégâts : 0,75 × côté ; audit des ondes 2026-12-13 P0-1)
+	BossImpactFx.disc(get_parent(), at, size * 0.75, boss_id, "cubes")
 
 
 # --- Scies --------------------------------------------------------------------------------------------
@@ -355,7 +358,7 @@ func _tick_pulled(delta: float) -> void:
 		var to := global_position - cube.global_position
 		to.y = 0.0
 		if to.length() <= float(cfg.get("arrive", 3.5)):
-			Fx.ring(get_parent(), cube.global_position, 2.0, Color(1.0, 0.54, 0.12, 0.9))
+			BossImpactFx.disc(get_parent(), cube.global_position, float(cfg.get("arrive", 3.5)) * 0.4, boss_id, "magnet")
 			cube.queue_free()
 			_pulled.erase(item)
 			continue

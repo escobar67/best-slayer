@@ -81,6 +81,18 @@ class RarityFrame extends Control:
 
 
 ## « ◆◆◆◇◇◇ » : rang de rareté lisible en niveaux de gris.
+static func _t(msgid: String) -> String:
+	return TranslationServer.translate(msgid)
+
+
+## Ligne de rareté « [2]  ◆◆◆◇◇◇  SUPER RARE » : espaces insécables dans le nom de rareté et entre la touche et les
+## losanges, pour qu'une carte étroite coupe la ligne en deux blocs entiers (« [2] ◆◆◆◇◇◇ » puis « SUPER RARE ») et
+## jamais au milieu du nom (audit AAA 2026-12-09, lot 3 : « SUPER » / « RARE » sur deux lignes).
+static func rarity_text(index: int, rank: int, rarity_label: String) -> String:
+	const NBSP := "\u00a0"
+	return "[%d]%s%s  %s" % [index + 1, NBSP + NBSP, rank_pips(rank), rarity_label.to_upper().replace(" ", NBSP)]
+
+
 static func rank_pips(rank: int) -> String:
 	var out := ""
 	for i in LevelupModel.RARITY_ORDER.size():
@@ -98,7 +110,7 @@ static func preview_lines(player: Node, item: Dictionary) -> Array:
 		return out
 	for p: Dictionary in HudModel.item_preview(block, item, StatCatalog.apply_item, HudModel.stat_context(player)):
 		if p["unchanged"]:
-			out.append({"text": "%s : %s · inchangé" % [p["label"], p["after"]], "color": NEUTRAL})
+			out.append({"text": _t("%s : %s · inchangé") % [p["label"], p["after"]], "color": NEUTRAL})
 		else:
 			out.append({"text": "%s : %s → %s" % [p["label"], p["before"], p["after"]], "color": BETTER if p["better"] else WORSE})
 	return out
@@ -170,7 +182,7 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 		art_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(art_space)
 
-	var rarity_line := label("[%d]  %s  %s" % [index + 1, rank_pips(rank), str(info.get("label", rarity)).to_upper()], body, color, width)
+	var rarity_line := label(rarity_text(index, rank, str(info.get("label", rarity))), body, color, width)
 	rarity_line.name = "Rarity"
 	# Inter : la touche « [1] » doit se lire comme les touches 1 / 2 / 3 de l'aide (le 1 de Cinzel se lit I)
 	rarity_line.add_theme_font_override("font", UiTheme.number_font())
@@ -180,7 +192,7 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 	item_name.add_theme_font_override("font", UiTheme.title_font())
 	box.add_child(item_name)
 	if unique and not band:
-		box.add_child(label("Objet généré", body, UiTheme.GOLD, width))
+		box.add_child(label(_t("Objet généré"), body, UiTheme.GOLD, width))
 	var tags := LevelupModel.tags_for(item)
 	if not tags.is_empty():
 		var tag_label := label(" · ".join(tags), body, UiTheme.ACCENT, width)

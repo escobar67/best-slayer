@@ -13,6 +13,7 @@ const SMOKE_SHADER := preload("res://assets/shaders/fx_particle_smoke.gdshader")
 const TEX_SHARDS := preload("res://assets/vfx/textures/fx_shards.png")
 const TEX_FLARE := preload("res://assets/vfx/textures/fx_flare.png")
 const TEX_SMOKE := preload("res://assets/vfx/textures/fx_smoke.png")
+const FxFreeze := preload("res://src/vfx/aaa/fx_freeze.gd")
 
 enum { SPARKS, EMBERS, SMOKE, FLARE, DEBRIS, SCRAP }
 
@@ -69,6 +70,7 @@ static func emit(parent: Node, kind: int, pos: Vector3, dir: Vector3, color: Col
 	p.amount_ratio = emit_ratio(p.amount, count)
 	p.global_position = pos
 	p.restart()
+	FxFreeze.mark(p)   # suit l'arrêt sur image (constat 16)
 	return true
 
 

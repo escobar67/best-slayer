@@ -12,7 +12,7 @@ const ROOTS := ["res://src/ui/", "res://src/levels/hub/"]
 const BASELINE := "res://tests/unit/ui/string_lint_baseline.json"
 ## Fichiers déjà migrés : aucune chaîne affichée en dur tolérée.
 const MIGRATED := ["res://src/ui/pause_menu.gd", "res://src/ui/confirm_dialog.gd", "res://src/ui/save_indicator.gd",
-	"res://src/ui/save_indicator_model.gd"]
+	"res://src/ui/save_indicator_model.gd", "res://src/levels/hub/training_dummy.gd"]
 
 
 static func displayable_literals(source: String) -> Array[String]:

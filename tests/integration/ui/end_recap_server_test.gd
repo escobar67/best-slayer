@@ -128,8 +128,12 @@ func test_end_screen_shows_the_recap_next_to_the_summary() -> void:
 	assert_str(((rows[0] as Node).get_child(2) as Label).text).is_equal("50 %")
 	assert_str(((rows[2] as Node).get_child(0) as Label).text).is_equal("Gant de surcharge (objet)")
 	# Rareté écrite en toutes lettres à côté du nom (lecture sans la couleur)
-	var item_head := (panel.get("items_box") as Node).get_child(0).get_child(0)
-	assert_str((item_head.get_child(1) as Label).text).is_equal("RARE")
+	# Carte d'objet (écran refait le 2026-12-10) : [emblème, textes (rareté, nom, raison), part des dégâts]
+	var card_row := (panel.get("items_box") as Node).get_child(0).get_child(0)
+	var texts := card_row.get_child(1)
+	assert_str((texts.get_child(0) as Label).text).is_equal("RARE")
+	assert_str((texts.get_child(1) as Label).text).is_equal("Gant de surcharge")
+	assert_object((card_row.get_child(0).get_child(0) as TextureRect).texture).is_not_null()
 	assert_int((panel.get("items_box") as Node).get_child_count()).is_equal(1)
 
 

@@ -1,0 +1,6 @@
+SHOT accueil-repos-audit1212-1600x900.png 0
+SHOT accueil-focus-audit1212-1600x900.png 0
+SHOT accueil-survol-audit1212-1600x900.png 0
+SHOT accueil-appuye-audit1212-1600x900.png 0
+SHOT accueil-secondaire-audit1212-1600x900.png 0
+EXIT 0 DUREE 9s

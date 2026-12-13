@@ -6,8 +6,9 @@ extends RefCounted
 ##   Tireur (tir) : cuve ronde, bouche cerclée, petites pattes.
 ##   Tank (tank) : carré, épaulières, casque, bouclier riveté.
 ##   Pétard (kamikaze) : petit, rond, cerclé, pattes courtes.
+##   Fissureur (zone, feu) : bête de roche à quatre pattes, basse et large, veines de lave (modèle Tripo seulement).
 
-const Toon := preload("res://src/core/toon.gd")
+const PaintedLook := preload("res://src/core/painted_look.gd")
 const GameData := preload("res://src/core/game_data.gd")
 
 
@@ -19,6 +20,18 @@ const RIGGED_MODELS := {
 	"tank": "res://assets/models/enemies/enm_tank_rig.glb",
 	"petard": "res://assets/models/enemies/enm_petard_rig.glb",
 }
+## Modèles Tripo riggés (2026-12-09, tools/blender/rig_ennemis_tripo.py, option « mixte » choisie par Juan David) :
+## Pétard et Tank sur les os et clips de build_enemies.py, Faucheur sur l'humanoïde Tripo (clips reportés).
+## Tireur (2026-12-10, GLB envoyé par Juan David) : os et clips de build_enemies.py + 2 pattes du milieu.
+## Prioritaires sur RIGGED_MODELS quand enemies.json > modeles_tripo > actif est vrai (faux = retour aux anciens).
+const TRIPO_MODELS := {
+	"faucheur": "res://assets/models/enemies/enm_faucheur_tripo_rig.glb",
+	"tank": "res://assets/models/enemies/enm_tank_tripo_rig.glb",
+	"petard": "res://assets/models/enemies/enm_petard_tripo_rig.glb",
+	"tireur": "res://assets/models/enemies/enm_tireur_tripo_rig.glb",
+	# Fissureur (2026-12-11, « lava monster » envoyé par Juan David) : pas d'ancien modèle, celui-ci sert toujours
+	"fissureur": "res://assets/models/enemies/enm_fissureur_tripo_rig.glb",
+}
 ## Repli : modèles statiques d'après les concepts du moodboard (TRELLIS, allégés), bougés par enemy_motion.gd.
 const MODELS := {
 	"faucheur": "res://assets/models/enemies/enm_faucheur.glb",
@@ -28,6 +41,8 @@ const MODELS := {
 }
 const Motion := preload("res://src/gameplay/enemies/enemy_motion.gd")
 const Animator := preload("res://src/gameplay/enemies/enemy_animator.gd")
+const CrowdVariety := preload("res://src/vfx/crowd_variety.gd")
+const EnemyVariety := preload("res://src/vfx/enemy_variety.gd")
 ## Scènes des modèles gardées en mémoire (audit du 2026-11-13) : sans référence, Godot libère le GLB dès qu'il est
 ## instancié et le relit à chaque apparition (2 à 11 ms par ennemi, une vague en fait apparaître plusieurs à la fois).
 static var _scenes := {}
@@ -36,17 +51,32 @@ static var _scenes := {}
 ## Scène du modèle de `id` (chargée une fois) : le modèle riggé s'il existe, sinon le statique, sinon null.
 static func model_scene(id: String) -> PackedScene:
 	if not _scenes.has(id):
-		var scene: PackedScene = null
-		for table: Dictionary in [RIGGED_MODELS, MODELS]:
-			if scene == null and table.has(id) and ResourceLoader.exists(table[id]):
-				scene = load(table[id]) as PackedScene
-		_scenes[id] = scene
+		var path := model_path(id)
+		_scenes[id] = load(path) as PackedScene if path != "" else null
 	return _scenes[id]
 
 
-## Charge à l'avance les quatre modèles (début de partie), pour que la première vague ne saccade pas.
+## Chemin du modèle de `id` : Tripo (si activé dans les données), sinon riggé, sinon statique, sinon "".
+## Un type qui n'a QUE son modèle Tripo (Fissureur) le garde même quand l'interrupteur est coupé.
+static func model_path(id: String) -> String:
+	var tables: Array[Dictionary] = [RIGGED_MODELS, MODELS, TRIPO_MODELS]
+	if tripo_models_enabled():
+		tables.push_front(TRIPO_MODELS)
+	for table: Dictionary in tables:
+		if table.has(id) and ResourceLoader.exists(table[id]):
+			return table[id]
+	return ""
+
+
+## Interrupteur des modèles Tripo (enemies.json > modeles_tripo > actif).
+static func tripo_models_enabled() -> bool:
+	var block: Dictionary = GameData.get_domain("enemies").get("modeles_tripo", {})
+	return bool(block.get("actif", false))
+
+
+## Charge à l'avance les modèles de tous les types (début de partie), pour que la première vague ne saccade pas.
 static func preload_models() -> void:
-	for id: String in MODELS:
+	for id: String in MODELS.keys() + TRIPO_MODELS.keys():   # tous les types (le Fissureur n'a que son modèle Tripo)
 		model_scene(id)
 
 
@@ -62,11 +92,11 @@ static func decorate(enemy: Node3D, body_mat: BaseMaterial3D) -> Array:
 	accent.albedo_color = Color(0.13, 0.12, 0.14)
 	accent.metallic = 0.4
 	accent.roughness = 0.6
-	Toon.stylize_material(accent, {"outline": 0.02, "rim": 0.25})
+	PaintedLook.stylize_material(accent, {"outline": 0.02, "rim": 0.25})
 	# Les autres pièces existantes (yeux, bouclier, tube, mèche) passent aussi en rendu peint
 	for c in body.get_children():
 		if c is MeshInstance3D and c.name != "Mesh":
-			Toon.stylize(c, {"outline": 0.015 if not c.name.begins_with("Eye") else 0.0, "rim": 0.3})
+			PaintedLook.stylize(c, {"outline": 0.015 if not c.name.begins_with("Eye") else 0.0, "rim": 0.3})
 	match str(enemy.get("enemy_id")):
 		"faucheur":
 			_faucheur(body, body_mat, accent)
@@ -99,14 +129,35 @@ static func _use_model(enemy: Node3D, body: Node3D, id: String) -> Array:
 	# Pas de contour : sur un maillage généré et allégé, la coque inversée crée des points noirs
 	# Métal, rugosité, usure et détails chauds par type (enemies.json > materials, audit 2026-12-04 point 44)
 	var block: Dictionary = (GameData.get_domain("enemies").get("materials", {}) as Dictionary).get(id, {})
-	var mats: Array = Toon.stylize(model, {"outline": 0.0, "brightness": 1.0, "rim": 0.3, "rim_tint": 0.2,
+	var mats: Array = PaintedLook.stylize(model, {"outline": 0.0, "brightness": 1.0, "rim": 0.3, "rim_tint": 0.2,
 			"materials": block})
 	for m: BaseMaterial3D in mats:
-		if Toon.is_pbr(m) or m.has_meta(Toon.PBR_META):
+		if PaintedLook.is_pbr(m) or m.has_meta(PaintedLook.PBR_META):
 			continue                            # cartes cuites ou réglé par les données
 		m.metallic *= 0.5                       # moins de reflets parasites sur la texture générée
 		m.roughness = maxf(m.roughness, 0.7)
+	_apply_look(enemy, model, id, mats)
 	return mats
+
+
+## Variante d'aspect propre à cet ennemi (audit AAA constat 10, 2026-12-11 ; feedback.json > crowd_variety > looks) :
+## teinte désaturée multipliée aux matériaux du modèle (déjà propres à l'ennemi), rugosité, carrure et taille du
+## modèle seul (collisions inchangées). Les couleurs de rôle (télégraphes, tirs, feu) ne passent pas par ici.
+static func _apply_look(enemy: Node3D, model: Node3D, id: String, mats: Array) -> void:
+	if bool(enemy.get("is_elite")):
+		return   # l'Élite garde la matière de son type : il se signale par sa taille et son liseré (constat 16)
+	var cfg := CrowdVariety.config(GameData.get_domain("feedback"))
+	var v := EnemyVariety.look(cfg, enemy.get_instance_id(), id)
+	if str(v["name"]) == "" and (v["scale"] as Vector3) == Vector3.ONE:
+		return
+	var tint: Color = v["tint"]
+	var rough := float(v["roughness_add"])
+	for m: BaseMaterial3D in mats:
+		var c := m.albedo_color
+		m.albedo_color = Color(c.r * tint.r, c.g * tint.g, c.b * tint.b, c.a)
+		m.roughness = clampf(m.roughness + rough, 0.0, 1.0)
+	model.scale *= v["scale"] as Vector3
+	enemy.set_meta(&"look", str(v["name"]))
 
 
 static func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg := Vector3.ZERO, scale := Vector3.ONE) -> MeshInstance3D:

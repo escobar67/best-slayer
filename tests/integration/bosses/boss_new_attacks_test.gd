@@ -228,6 +228,106 @@ func test_furnace_burns_its_lanes_then_leaves_the_boss_exposed() -> void:
 	assert_int(int(boss.get("state"))).is_equal(RECOVER)
 
 
+# --- Contremaître : Bélier et Chute de la presse (audit AAA point 14, 2026-12-11) --------------------------
+
+const Contremaitre := preload("res://src/gameplay/bosses/contremaitre.gd")
+
+
+## Fait courir la charge : le boss figé avance comme le ferait sa physique (vitesse renvoyée, puis move_and_slide).
+func _run_moving(boss: Node3D, seconds: float) -> void:
+	var body := boss as CharacterBody3D
+	for i in int(ceil(seconds / TICK)):
+		if int(boss.get("state")) != ACTIVE:
+			return
+		boss.set("_state_ticks", int(boss.get("_state_ticks")) + 1)
+		var v: Vector3 = boss.call("_active_tick", TICK)
+		body.velocity = Vector3(v.x, 0.0, v.z)
+		body.move_and_slide()
+		boss.call("_boss_tick", TICK)
+		boss.call("_update_shockwaves", TICK)
+		await get_tree().physics_frame
+
+
+func test_ram_crosses_the_corridor_hits_the_hero_on_it_then_stays_stuck() -> void:
+	# Arrange : le héros à 12 m devant lui, sur l'axe
+	var boss := await _boss("contremaitre", Vector3(12.0, 0.0, 0.0))
+	var cfg := _cfg(boss, "ram")
+	var start := boss.global_position
+	_begin(boss, "ram")
+	assert_float(float(boss.get("_ram_len"))).is_greater_equal(12.0)
+	var hp := _hp()
+	# Act
+	_release(boss)
+	await _run_moving(boss, 4.0)
+	# Assert : touché, il est passé au-delà du héros, puis il reste coincé (fenêtre de punition)
+	assert_float(_hp()).is_less(hp)
+	var dir: Vector3 = boss.get("_ram_dir")
+	assert_float((boss.global_position - start).dot(dir)).is_greater(13.0)
+	assert_int(int(boss.get("state"))).is_equal(RECOVER)
+	assert_str(str(boss.get("anim_clip"))).is_equal("spent")
+	assert_float(float(boss.get("_stuck_left"))).is_greater(float(cfg["stuck"]) - 0.2)
+	assert_int(int((boss as CharacterBody3D).collision_mask)).is_equal(5)
+
+
+func test_ram_spares_a_hero_beside_its_corridor() -> void:
+	# Arrange
+	var boss := await _boss("contremaitre", Vector3(12.0, 0.0, 0.0))
+	var cfg := _cfg(boss, "ram")
+	_begin(boss, "ram")
+	var dir: Vector3 = boss.get("_ram_dir")
+	await _place_hero(boss.global_position + dir * 8.0 + dir.cross(Vector3.UP) * (float(cfg["width"]) * 0.5 + 3.0))
+	var hp := _hp()
+	# Act
+	_release(boss)
+	await _run_moving(boss, 4.0)
+	# Assert : la charge passe à côté ; l'onde du crash (au bout du couloir) ne l'atteint pas
+	assert_float(_hp()).is_equal(hp)
+
+
+func test_ram_length_stops_before_the_wall_and_the_arena_edge() -> void:
+	var cfg := {"max_length": 40.0, "min_length": 10.0, "wall_margin": 2.5}
+	# Sans mur : bord du carré (30 m) moins la marge
+	assert_float(Contremaitre.ram_length(Vector3.ZERO, Vector3.RIGHT, -1.0, 30.0, cfg)).is_equal_approx(27.5, 0.001)
+	# Mur à 20 m : avant le mur
+	assert_float(Contremaitre.ram_length(Vector3.ZERO, Vector3.RIGHT, 20.0, 30.0, cfg)).is_equal_approx(17.5, 0.001)
+	# Collé au mur : jamais moins que min_length (il s'y écrase aussitôt)
+	assert_float(Contremaitre.ram_length(Vector3(29.0, 0.0, 0.0), Vector3.RIGHT, 1.0, 30.0, cfg)).is_equal(10.0)
+
+
+func test_leap_lands_on_the_hero_spot_from_high_up_and_hurts_him() -> void:
+	# Arrange
+	var boss := await _boss("contremaitre", Vector3(10.0, 0.0, 0.0))
+	var cfg := _cfg(boss, "leap")
+	boss.call("_begin_attack", "leap")
+	var target := player.global_position
+	var hp := _hp()
+	# Act : mi-vol
+	_release(boss)
+	await _run(boss, float(cfg["air_time"]) * 0.5)
+	# Assert : il est en l'air, haut
+	assert_float(boss.global_position.y).is_greater(float(cfg["height"]) * 0.8)
+	# Act : atterrissage
+	await _run(boss, float(cfg["air_time"]) * 0.5 + 0.1)
+	# Assert : posé sur la zone du héros, qui est touché ; l'attaque est finie
+	assert_float(Vector2(boss.global_position.x - target.x, boss.global_position.z - target.z).length()).is_less(0.5)
+	assert_float(_hp()).is_less(hp)
+	assert_int(int(boss.get("state"))).is_equal(RECOVER)
+
+
+func test_leap_spares_a_hero_who_left_the_frozen_zone() -> void:
+	# Arrange : zone posée sous le héros, qui s'en va loin
+	var boss := await _boss("contremaitre", Vector3(10.0, 0.0, 0.0))
+	var cfg := _cfg(boss, "leap")
+	boss.call("_begin_attack", "leap")
+	await _place_hero(boss.global_position + FAR)
+	var hp := _hp()
+	# Act
+	_release(boss)
+	await _run(boss, float(cfg["air_time"]) + float(cfg["ring_time"]) + 0.2)
+	# Assert
+	assert_float(_hp()).is_equal(hp)
+
+
 # --- La Mère-Crachat ---------------------------------------------------------------------------------
 
 func test_mortar_puddles_never_exceed_the_cap() -> void:
@@ -350,24 +450,85 @@ func test_intact_eggs_hatch_after_their_delay() -> void:
 	assert_int((boss.get("_eggs") as Array).size()).is_equal(0)
 
 
-func test_jet_hits_a_hero_in_its_sweep_and_spares_one_behind_her() -> void:
+## Fait vivre la préparation (visée du laser) de `from_s` à `to_s` secondes, tick par tick, comme la machine à états.
+func _windup(boss: Node3D, from_s: float, to_s: float) -> void:
+	var total := float(boss.get("_windup"))
+	var tick := int(round(from_s / TICK))
+	while tick * TICK < to_s:
+		tick += 1
+		boss.set("_state_ticks", tick)
+		boss.call("_windup_visual", clampf(tick * TICK / total, 0.0, 1.0), TICK, Vector3.ZERO)
+		await get_tree().physics_frame
+
+
+## Laser verrouillé (Juan David, 2026-12-10) : la cible suit le héros, se fige, puis un laser traverse l'arène.
+func test_jet_locks_on_the_hero_and_hits_one_who_stays() -> void:
 	# Arrange
-	var boss := await _boss("mere_crachat", Vector3(8.0, 0.0, 0.0))
+	var boss := await _boss("mere_crachat", Vector3(12.0, 0.0, 0.0))
 	var cfg := _cfg(boss, "jet")
 	_begin(boss, "jet")
 	var hp := _hp()
-	# Act
+	# Act : préparation complète, héros immobile, puis tir
+	await _windup(boss, 0.0, float(boss.get("_windup")))
 	_release(boss)
-	await _run(boss, float(cfg["sweep_time"]) + 0.1)
-	# Assert : le balayage passe sur le héros resté sur place
-	assert_float(_hp()).is_less(hp)
-	# Act : le héros passe dans son dos pendant la préparation
-	_begin(boss, "jet")
-	await _place_hero(boss.global_position + Vector3(8.0, 0.0, 0.0))
-	hp = _hp()
-	_release(boss)
-	await _run(boss, float(cfg["sweep_time"]) + 0.1)
+	await _run(boss, float(cfg["beam_time"]) + 0.1)
 	# Assert
+	assert_bool(bool(boss.get("_locked"))).is_true()
+	assert_float(_hp()).is_less(hp)
+
+
+func test_jet_target_follows_the_hero_until_it_locks() -> void:
+	# Arrange
+	var boss := await _boss("mere_crachat", Vector3(12.0, 0.0, 0.0))
+	var cfg := _cfg(boss, "jet")
+	_begin(boss, "jet")
+	# Act : le héros se décale de 4 m pendant la visée
+	await _place_hero(player.global_position + Vector3(0.0, 0.0, 4.0))
+	await _windup(boss, 0.0, float(cfg["lock_time"]) + TICK)
+	# Assert : la cible l'a rejoint, puis s'est figée
+	var lock: Vector3 = boss.get("_lock_point")
+	assert_float(Vector2(lock.x, lock.z).distance_to(Vector2(player.global_position.x, player.global_position.z))).is_less(0.3)
+	assert_bool(bool(boss.get("_locked"))).is_true()
+	# La cible est verticale, au niveau du buste du héros, pas un cercle au sol (3e retour de Juan David)
+	await get_tree().process_frame
+	var reticle := boss.get("_reticle") as Node3D
+	assert_float(reticle.global_position.y).is_equal_approx(float((cfg["reticle"] as Dictionary)["height"]), 0.01)
+	assert_bool(reticle.get("mesh") is QuadMesh).is_true()
+
+
+func test_jet_beam_crosses_the_arena_past_the_target() -> void:
+	# Arrange
+	var boss := await _boss("mere_crachat", Vector3(12.0, 0.0, 0.0))
+	var cfg := _cfg(boss, "jet")
+	_begin(boss, "jet")
+	await _windup(boss, 0.0, float(cfg["lock_time"]) + TICK)
+	# Act : après le verrou, le héros recule de 8 m dans l'axe, bien au-delà de la cible
+	var dir: Vector3 = boss.get("_jet_dir")
+	await _place_hero(player.global_position + dir * 8.0)
+	var hp := _hp()
+	await _windup(boss, float(cfg["lock_time"]) + TICK, float(boss.get("_windup")))
+	_release(boss)
+	await _run(boss, float(cfg["beam_time"]) + 0.1)
+	# Assert : le faisceau l'atteint quand même (il ne s'arrête pas au point visé)
+	assert_float(float(boss.get("_jet_len"))).is_greater(20.0)
+	assert_float(_hp()).is_less(hp)
+
+
+func test_jet_misses_a_hero_who_steps_out_after_the_lock() -> void:
+	# Arrange
+	var boss := await _boss("mere_crachat", Vector3(12.0, 0.0, 0.0))
+	var cfg := _cfg(boss, "jet")
+	_begin(boss, "jet")
+	await _windup(boss, 0.0, float(cfg["lock_time"]) + TICK)
+	var locked_at: Vector3 = boss.get("_lock_point")
+	# Act : une fois la cible figée, il sort du faisceau sur le côté pendant le temps d'esquive
+	await _place_hero(player.global_position + Vector3(0.0, 0.0, float(cfg["width"]) * 0.5 + 1.5))
+	var hp := _hp()
+	await _windup(boss, float(cfg["lock_time"]) + TICK, float(boss.get("_windup")))
+	_release(boss)
+	await _run(boss, float(cfg["beam_time"]) + 0.1)
+	# Assert : la cible n'a plus bougé, le tir l'a manqué
+	assert_vector(boss.get("_lock_point")).is_equal_approx(locked_at, Vector3.ONE * 0.001)
 	assert_float(_hp()).is_equal(hp)
 
 
@@ -481,19 +642,40 @@ func test_meltdown_sends_three_waves_then_exposes_the_boss() -> void:
 
 # --- L'Astrarique ------------------------------------------------------------------------------------
 
-func test_astrarique_is_untouchable_closed_and_opens_after_an_attack() -> void:
+func test_astrarique_is_closed_until_an_attack_ends_then_opens() -> void:
 	# Arrange
 	var boss := await _boss("astrarique", Vector3(10.0, 0.0, 0.0))
-	assert_bool(bool(boss.call("is_invulnerable_now"))).is_true()
+	assert_bool(bool(boss.call("is_guard_closed"))).is_true()
 	await _place_hero(boss.global_position + FAR)
 	_begin(boss, "alignment")
-	assert_bool(bool(boss.call("is_invulnerable_now"))).is_true()
+	assert_bool(bool(boss.call("is_guard_closed"))).is_true()
 	# Act
 	_release(boss)
 	await _run(boss, float(_cfg(boss, "alignment")["beam_time"]) + 0.1)
 	# Assert : elle s'ouvre pendant la récupération
 	assert_int(int(boss.get("state"))).is_equal(RECOVER)
-	assert_bool(bool(boss.call("is_invulnerable_now"))).is_false()
+	assert_bool(bool(boss.call("is_guard_closed"))).is_false()
+
+
+## Régression (Juan David, 2026-12-10 : « je ne vois pas sa vie baisser lorsque je le tape ») : fermée, elle était
+## intouchable. Elle encaisse maintenant `guard > closed_damage_mult` des dégâts fermée, et tout ouverte.
+func test_astrarique_closed_takes_reduced_damage_and_open_takes_full() -> void:
+	# Arrange
+	Rng.authority_override = 1
+	var boss := await _boss("astrarique", Vector3(10.0, 0.0, 0.0))
+	var mult := float((boss.get("boss") as Dictionary)["guard"]["closed_damage_mult"])
+	var base := 100.0
+	var before := float(boss.get("health"))
+	# Act : un coup fermée, puis un coup ouverte (récupération)
+	var closed_dmg := Combat.hit(boss, base, player.global_position)
+	var after_closed := float(boss.get("health"))
+	boss.call("_enter", RECOVER)
+	var open_dmg := Combat.hit(boss, base, player.global_position)
+	# Assert
+	assert_int(closed_dmg).is_greater(0)
+	assert_float(before - after_closed).is_greater(0.0)
+	assert_int(open_dmg).is_greater(closed_dmg * 5)
+	assert_float(float(closed_dmg) / float(open_dmg)).is_equal_approx(mult, 0.05)
 
 
 func test_alignment_beam_hits_the_axis_and_spares_a_hero_off_it() -> void:

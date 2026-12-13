@@ -2,7 +2,8 @@
 	"schema_version": 1,
 	"_doc": "Écran de crédits (accueil > Crédits). Une section par famille ; « required » = mention exigée par la licence (CC BY, OFL…), « notice » = texte exact à afficher. Sources détaillées : assets/ui/fonts/CREDITS.md, assets/audio/CREDITS.md, assets/animations/CREDITS-fantassin-posture.md, tools/blender/fantassin_refonte/CREDITS-fantassin-v18.md. Toute nouvelle source sous licence CC BY ou OFL s'ajoute ici le jour où elle entre dans le jeu. Les licences du moteur Godot et de ses composants sont lues à l'exécution (Engine.get_license_text, get_copyright_info, get_license_info) ; « license_files » = textes de licence livrés avec le jeu (export_presets.cfg les inclut) et affichés en entier.",
 	"license_files": [
-		{"title": "Cinzel — SIL Open Font License 1.1", "path": "res://assets/ui/fonts/Cinzel-OFL.txt"},
+		{"title": "Marcellus SC — SIL Open Font License 1.1", "path": "res://assets/ui/fonts/MarcellusSC-OFL.txt"},
+		{"title": "Barlow Semi Condensed — SIL Open Font License 1.1", "path": "res://assets/ui/fonts/BarlowSemiCondensed-OFL.txt"},
 		{"title": "Inter — SIL Open Font License 1.1", "path": "res://assets/ui/fonts/Inter-OFL.txt"}
 	],
 	"sections": [
@@ -18,11 +19,19 @@
 			"title": "Polices",
 			"entries": [
 				{
-					"name": "Cinzel",
-					"author": "Natanael Gama (The Cinzel Project Authors)",
+					"name": "Marcellus SC",
+					"author": "Brian J. Bonislawsky DBA Astigmatic (AOETI)",
 					"license": "SIL Open Font License 1.1",
-					"notice": "Cinzel © 2020 The Cinzel Project Authors",
-					"url": "github.com/google/fonts (ofl/cinzel)",
+					"notice": "Marcellus SC © 2012 Brian J. Bonislawsky DBA Astigmatic (AOETI), nom réservé « Marcellus »",
+					"url": "github.com/google/fonts (ofl/marcellussc)",
+					"required": true
+				},
+				{
+					"name": "Barlow Semi Condensed",
+					"author": "Jeremy Tribby (The Barlow Project Authors)",
+					"license": "SIL Open Font License 1.1",
+					"notice": "Barlow Semi Condensed © 2017 The Barlow Project Authors",
+					"url": "github.com/google/fonts (ofl/barlowsemicondensed)",
 					"required": true
 				},
 				{

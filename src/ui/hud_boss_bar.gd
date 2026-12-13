@@ -11,6 +11,7 @@ extends Control
 ##   boss.boss_health_changed.connect(bar.set_health)
 
 const BossBarModel := preload("res://src/ui/boss_bar_model.gd")
+const BossGuard := preload("res://src/gameplay/bosses/boss_guard.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 
@@ -33,6 +34,12 @@ var _hit_flash := 0.0
 var _bursts := {}
 var _t := 0.0
 var _anchors: Array[float] = []
+## Garde (Astrarique fermée, 2026-12-10) : boss dont on lit l'état, part « fermée » affichée (0..1, fondu), éclat
+## d'ouverture restant (s) et part des dégâts encaissée fermée (texte « DÉGÂTS ×0,1 »).
+var _guard_boss: Node
+var _guard := 0.0
+var _open_flash := 0.0
+var _guard_mult := 1.0
 
 
 func _ready() -> void:
@@ -56,7 +63,18 @@ func start(phase_thresholds: Array, fill_seconds: float, accent_color: Color, de
 	_hold = 0.0
 	_hit_flash = 0.0
 	_bursts.clear()
+	_guard_boss = null
+	_guard = 0.0
+	_open_flash = 0.0
 	queue_redraw()
+
+
+## Suit la garde de `boss` (un boss qui a `is_guard_closed()`, l'Astrarique) : la barre prend l'aspect « fermée »
+## (vie voilée de violet, hachures, « PROTÉGÉE · DÉGÂTS ×0,1 ») tant qu'il est fermé, et éclate quand il s'ouvre.
+## `closed_mult` : part des dégâts encaissée fermée. Sans effet pour un boss sans garde.
+func set_guard_source(boss: Node, closed_mult: float) -> void:
+	_guard_boss = boss if boss != null and boss.has_method("is_guard_closed") else null
+	_guard_mult = closed_mult
 
 
 ## Nouvelle vie du boss (signal `boss_health_changed`).
@@ -96,7 +114,17 @@ func _process(delta: float) -> void:
 		_bursts[k] = float(_bursts[k]) - delta
 		if float(_bursts[k]) <= 0.0:
 			_bursts.erase(k)
+	_tick_guard(delta)
 	queue_redraw()
+
+
+func _tick_guard(delta: float) -> void:
+	var closed := is_instance_valid(_guard_boss) and not bool(_guard_boss.get("is_dead")) \
+			and bool(_guard_boss.call("is_guard_closed"))
+	if _guard > 0.5 and not closed and is_instance_valid(_guard_boss):
+		_open_flash = float(cfg.get("guard_open_flash_s", 0.9))   # elle s'ouvre : la barre éclate, « OUVERTE ! »
+	_guard = BossGuard.approach(_guard, 1.0 if closed else 0.0, delta, float(cfg.get("guard_fade_s", 0.2)))
+	_open_flash = maxf(_open_flash - delta, 0.0)
 
 
 func _w() -> float:
@@ -183,6 +211,10 @@ func _draw() -> void:
 		if health_ratio <= float(cfg.get("low_ratio", 0.25)) and not is_filling():
 			var p := 0.5 + 0.5 * sin(_t * TAU * float(cfg.get("low_pulse_hz", 2.2)))
 			fill = fill.lerp(top, 0.35 * p)
+		if _guard > 0.0:   # fermée : la vie est voilée de violet sombre (on voit qu'elle est protégée)
+			var veil := _col("color_guard_fill", "#4A2C72")
+			fill = fill.lerp(veil, 0.8 * _guard)
+			top = top.lerp(_guard_color(), 0.7 * _guard)
 		draw_colored_polygon(_fill_shape(x0, y0, w, h, inset, shown), fill)
 		# Reflet : moitié haute plus claire, liseré du haut, ombre du bas
 		var hi := _fill_shape(x0, y0, w, h * 0.55, inset, shown)
@@ -200,6 +232,11 @@ func _draw() -> void:
 		if _hit_flash > 0.0:
 			var k := _hit_flash / maxf(float(cfg.get("hit_flash_s", 0.12)), 0.001)
 			draw_colored_polygon(_fill_shape(x0, y0, w, h, inset, shown), Color(1, 1, 1, 0.35 * k))
+		if _guard > 0.0:
+			_draw_guard_hatch(x0, y0, h, inset, fx)
+		if _open_flash > 0.0:   # ouverture : la vie s'illumine un instant
+			var k := _open_flash / maxf(float(cfg.get("guard_open_flash_s", 0.9)), 0.001)
+			draw_colored_polygon(_fill_shape(x0, y0, w, h, inset, shown), Color(1, 0.92, 1, 0.45 * k * k))
 		# Bord d'attaque lumineux pendant le remplissage
 		if is_filling():
 			draw_line(Vector2(fx, y0 + 1.0), Vector2(fx, y0 + h - 1.0), Color(1, 0.95, 0.85, 0.95), 3.0)
@@ -211,7 +248,8 @@ func _draw() -> void:
 	# Cadre
 	var frame := _shape(x0, y0, w, h, 0.0)
 	frame.append(frame[0])
-	draw_polyline(frame, _col("color_frame", "#B9A88A"), 1.5, true)
+	var frame_col := _col("color_frame", "#B9A88A").lerp(_guard_color(), _guard)
+	draw_polyline(frame, frame_col, 1.5 + 1.0 * _guard, true)
 	# Marques de phase : trait + losange ; éteintes une fois franchies ; éclat au franchissement
 	for i in _anchors.size():
 		var a: float = _anchors[i]
@@ -236,3 +274,49 @@ func _draw() -> void:
 			var ring := PackedVector2Array([Vector2(mx, y0 + h * 0.5 - r), Vector2(mx + r, y0 + h * 0.5),
 				Vector2(mx, y0 + h * 0.5 + r), Vector2(mx - r, y0 + h * 0.5), Vector2(mx, y0 + h * 0.5 - r)])
 			draw_polyline(ring, c, 2.5, true)
+	_draw_guard_label(x0, y0, w, title)   # en dernier : par-dessus la marque de phase du milieu
+
+
+## Violet de la garde (`hud.json > boss_bar > color_guard`, violet de la Faille par défaut).
+func _guard_color() -> Color:
+	return Color(str(cfg["color_guard"])) if cfg.has("color_guard") else Color(0.64, 0.36, 1.0)
+
+
+## Hachures obliques sur la vie quand le boss est fermé (lisible même pour qui ne distingue pas les couleurs).
+func _draw_guard_hatch(x0: float, y0: float, h: float, inset: float, fx: float) -> void:
+	var gap := float(cfg.get("guard_hatch_px", 9.0))
+	var col := Color(_guard_color().lightened(0.35), 0.55 * _guard)
+	var left := x0 + inset + h * 0.5
+	var x := left
+	while x < fx - 1.0:
+		var a := Vector2(x, y0 + h - inset - 1.0)
+		var b := Vector2(minf(x + (h - inset * 2.0), fx - 1.0), y0 + inset + 1.0)
+		draw_line(a, b, col, 2.0)
+		x += gap
+
+
+## Texte centré dans la barre : « PROTÉGÉE · DÉGÂTS ×0,1 » fermée, « OUVERTE ! » pendant l'éclat d'ouverture.
+func _draw_guard_label(x0: float, y0: float, w: float, font: Font) -> void:
+	var text := ""
+	var col := Color.WHITE
+	if _open_flash > 0.0:
+		text = tr("boss.guard_open")
+		col = Color(1, 0.94, 1, minf(_open_flash * 3.0, 1.0))
+	elif _guard > 0.01:
+		text = tr("boss.guard_closed") % _mult_text()
+		col = Color(_guard_color().lightened(0.45), _guard)
+	if text == "":
+		return
+	var y := y0 + _h() * 0.5 + 5.5   # dans la barre : le haut est pris par le cadre du nom du boss
+	# Pastille sombre derrière le texte : lisible par-dessus les hachures et la marque de phase du milieu
+	var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 22.0
+	var cx := x0 + w * 0.5
+	draw_rect(Rect2(cx - tw * 0.5, y0 + 4.0, tw, _h() - 8.0), Color(0.04, 0.02, 0.07, 0.95 * col.a))
+	draw_rect(Rect2(cx - tw * 0.5, y0 + 4.0, tw, _h() - 8.0), Color(col, 0.6 * col.a), false, 1.0)
+	draw_string_outline(font, Vector2(x0, y), text, HORIZONTAL_ALIGNMENT_CENTER, w, 15, 5, Color(0, 0, 0, 0.9 * col.a))
+	draw_string(font, Vector2(x0, y), text, HORIZONTAL_ALIGNMENT_CENTER, w, 15, col)
+
+
+## Part des dégâts fermée, écrite à la française : 0,1 → « 0,1 ».
+func _mult_text() -> String:
+	return String.num(_guard_mult, 2).replace(".", ",")

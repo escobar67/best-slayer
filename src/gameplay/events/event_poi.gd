@@ -13,7 +13,7 @@ const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 ## Après les héros (priorité 0) : la trame lue est celle du tick en cours, quel que soit l'ordre des nœuds.
 const PHYSICS_PRIORITY := 10
 const BEACON_SHADER := preload("res://assets/shaders/fx_beacon.gdshader")
-const BEACON_RING_SHADER := preload("res://assets/shaders/fx_beacon_ring.gdshader")
+const LIGHT_POOL_SHADER := preload("res://assets/shaders/fx_light_pool.gdshader")
 
 ## Directeur qui a posé le point d'intérêt (seul à décider).
 var director: Node
@@ -79,7 +79,8 @@ func _ready() -> void:
 	refresh_prompt()
 
 
-## Faisceau de balise (refonte AAA) : cœur + halo en shader, anneau de sol, étincelles qui montent. Visuel seulement.
+## Faisceau de balise (refonte AAA) : cœur + halo en shader, flaque de lumière au pied (plus d'anneau de sol,
+## 2026-12-10), étincelles qui montent. Visuel seulement.
 func _build_beacon(tint: Color) -> void:
 	var beam := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
@@ -103,7 +104,7 @@ func _build_beacon(tint: Color) -> void:
 	ring.mesh = quad
 	ring.position.y = 0.04
 	var ring_mat := ShaderMaterial.new()
-	ring_mat.shader = BEACON_RING_SHADER
+	ring_mat.shader = LIGHT_POOL_SHADER
 	ring_mat.set_shader_parameter("color", tint)
 	ring.material_override = ring_mat
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -5,6 +5,7 @@ extends RefCounted
 
 const ItemBudget := preload("res://src/gameplay/items/item_budget.gd")
 const GameRngScript := preload("res://src/core/game_rng.gd")
+const Loc := preload("res://src/core/loc.gd")
 
 
 ## Génère un Unique. `used_names` (muté) : noms déjà tirés dans la partie ; `blocked_effects` : effets dont le
@@ -18,8 +19,11 @@ static func generate(rng: GameRngScript, gen: Dictionary, budget: Dictionary, st
 	var effect_points: Dictionary = budget.get("effect_points", {})
 	var effects: Array = []
 	var skill_effect := str((gen.get("skill_effects", {}) as Dictionary).get(hero_id, ""))
+	# `excluded_effects` : effets des objets de famille (super rares du constat 8, lot 3), jamais tirés pour un Unique
+	var excluded: Array = gen.get("excluded_effects", [])
 	for id: String in effect_points:
-		if float(effect_points[id]) <= float(gen.get("effect_max_points", 3)) and not blocked_effects.has(id) and (skill_effect == "" or id == skill_effect):
+		if float(effect_points[id]) <= float(gen.get("effect_max_points", 3)) and not blocked_effects.has(id) \
+				and not excluded.has(id) and (skill_effect == "" or id == skill_effect):
 			effects.append(id)
 	effects.sort()
 	var effect := ""
@@ -74,6 +78,8 @@ static func draw_name(rng: GameRngScript, prefixes: Array, owners: Array, used_n
 ## Compose « <préfixe> de <propriétaire> » avec l'élision française : « de » + voyelle ou h muet → « d' »,
 ## « de le » → « du », « de les » → « des ». Fonction pure (audit point 59).
 static func compose_name(prefix: String, owner: String) -> String:
+	if Loc.current() != "fr":
+		return "%s of %s" % [prefix, owner]   # anglais : « The Grudge of the Rift » (propriétaires traduits avec leur article)
 	var low := owner.to_lower()
 	if low.begins_with("le "):
 		return "%s du %s" % [prefix, owner.substr(3)]

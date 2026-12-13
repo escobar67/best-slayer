@@ -42,6 +42,7 @@ func setup(p_layout: Dictionary, p_cfg: Dictionary) -> void:
 		_build_rocks()
 	if not _build_mountain_module():
 		_build_mountains()
+	_build_floodlights()
 	_flush()
 	_build_ground()
 	_build_dome_light()
@@ -874,6 +875,41 @@ func _build_gate() -> void:
 		var p := d * (r + 2.5) + tangent * side * (width * 0.5 + 0.6)
 		_box(_st("concrete"), Vector3(p.x, height * 0.35, p.y), Vector3(0.6, height * 0.35, 0.6))
 		_box(_st("hazard"), Vector3(p.x, height * 0.7 + 0.4, p.y), Vector3(0.45, 0.4, 0.45))
+
+
+## Projecteurs du bord de piste (audit AAA 2026-12-09, constat 6) : mâts posés derrière le muret aux angles de
+## `floodlights.angles` (degrés, 0 = est, 90 = sud ; entre les portes), tête émissive tournée vers la piste et lumière
+## « Projecteur<n> » sans ombre au-dessus du bord. Énergie, couleur et portée : `arena_radome.json > look_aaa >
+## accent_*` (posées par radome_look.gd). Hors collision : mâts dans les SurfaceTool du décor (aucun appel de dessin en
+## plus), lumières seules ajoutées.
+func _build_floodlights() -> void:
+	var fl: Dictionary = cfg.get("floodlights", {})
+	if fl.is_empty():
+		return
+	var r := float(layout["play_radius"])
+	var h := float(fl.get("height", 4.2))
+	var out := float(fl.get("offset", 1.2))
+	var n := 0
+	for a: Variant in fl.get("angles", []):
+		var d := RadomeLayout.dir(float(a))
+		var foot := Vector3(d.x, 0.0, d.y) * (r + out)
+		_box(_st("steel"), foot + Vector3(0, h * 0.5, 0), Vector3(0.09, h * 0.5, 0.09))
+		_box(_st("concrete"), foot + Vector3(0, 0.2, 0), Vector3(0.35, 0.2, 0.35))
+		var head := foot + Vector3(0, h, 0) - Vector3(d.x, 0, d.y) * 0.35
+		var basis := Basis(Vector3.UP, atan2(d.x, d.y))
+		_box(_st("steel"), head + Vector3(0, 0.05, 0), Vector3(0.5, 0.18, 0.2), basis)
+		_box(_st("lamp"), head - Vector3(0, 0.15, 0) - Vector3(d.x, 0, d.y) * 0.05, Vector3(0.42, 0.04, 0.16), basis)
+		n += 1
+		var l := OmniLight3D.new()
+		l.name = "Projecteur%d" % n
+		l.light_color = Color(1.0, 0.9, 0.75)
+		l.light_energy = 2.0
+		l.omni_range = 10.0
+		l.omni_attenuation = float(fl.get("attenuation", 1.0))
+		l.light_specular = float(fl.get("specular", 0.2))
+		l.shadow_enabled = false
+		add_child(l)
+		l.position = foot + Vector3(0, h - float(fl.get("light_drop", 0.6)), 0) - Vector3(d.x, 0, d.y) * float(fl.get("light_inward", 1.6))
 
 
 ## Applique murale sans lumière dynamique (budget) : boîtier émissif seulement.

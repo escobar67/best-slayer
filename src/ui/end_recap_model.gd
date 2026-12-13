@@ -11,6 +11,7 @@ extends RefCounted
 ## Exemple : `Recap.build(server.damage_sources(1), hud_cfg["end_recap"], hero_data, player.picked_items, rarities)`
 
 const PIECES := ["attack", "combos", "skill", "ultimate", "passive", "reflect"]
+const EndScreenModel := preload("res://src/ui/end_screen_model.gd")
 const RARITY_ORDER := ["unique", "legendaire", "epique", "super_rare", "rare", "commun"]
 
 
@@ -143,16 +144,22 @@ static func decisive_items(by_tag: Dictionary, cfg: Dictionary, hero: Dictionary
 			continue
 		order.append(id)
 		var row := {"id": id, "name": str(d.get("name", id)), "rarity": str(d.get("rarity", "commun")), "count": 1,
-			"share": -1.0, "reason": str(d.get("description", "")), "pick": order.size() - 1}
+			"share": -1.0, "reason": str(d.get("description", "")), "pick": order.size() - 1,
+			# Écran de fin refait (2026-12-10) : raison courte sous le nom, et de quoi choisir l'emblème de l'objet
+			# (`levelup_card_art.gd > art_key`)
+			"short": str(d.get("description", "")), "hero": str(d.get("hero", "")), "kit": str(d.get("kit", "")),
+			"family": str(d.get("family", ""))}
 		var special := str(d.get("special", ""))
 		var kit := str(d.get("kit", ""))
 		if special != "" and grouped.has("item:" + special) and total > 0:
 			var dealt := int(grouped["item:" + special])
 			row["share"] = float(dealt) / float(total)
 			row["reason"] = _t("recap.item_effect") % [dealt, percent_text(row["share"])]
+			row["short"] = _t("recap.item_effect_short") % EndScreenModel.group_digits(dealt)
 		elif kit != "" and PIECES.has(kit) and grouped.has(kit) and total > 0:
 			row["share"] = float(grouped[kit]) / float(total)
 			row["reason"] = _t("recap.item_kit") % [piece_label(kit, hero), percent_text(row["share"])]
+			row["short"] = _t("recap.item_kit_short") % piece_label(kit, hero)
 		by_id[id] = row
 	var rows: Array = by_id.values()
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:

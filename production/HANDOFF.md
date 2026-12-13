@@ -11,6 +11,833 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-13 (Claude, fil « Revoir les ondes de choc des boss, niveau AAA », Juan David : agent extérieur expert en
+  boss AAA, « trouver les failles, les corriger ») : audit extérieur `production/audits/2026-12-13-ondes-boss.md`
+  (4/10, 28 constats). Corrigé : **impacts à la taille exacte de leur zone** (`src/vfx/boss_impact_fx.gd` : disque,
+  secteur, rectangle, mur ; plus de flaque `Fx.ring` 2,5 × trop large sur les attaques), **Cadran** par secteur actif
+  seulement, **Presse** avec un vrai impact, **onde à sauter** (`shockwave_fx.gd`) collée à la bande qui frappe,
+  pleine tant qu'elle frappe puis retombée (`retire`), ruban ≈ 3 k triangles, fissures cellulaires, émetteurs du front
+  par vague, **signature de matière par boss** (forge, ferraille, fonte, astral, bile ; `feedback.json >
+  boss_impacts`), **son d'impact propre à chaque boss** (3 couches, 3 variantes, `tools/audio/build_boss_impact_sfx.py`),
+  **secousse atténuée par la distance et sans cumul** (`HeroCamera.raise_shake`), **coop** : impacts et ondes rejoués
+  chez l'invité (`E_FX` à 3 éléments, méta `fx_event`), crash du Bélier contre le mur, vagues 2-3 de la Fonte,
+  atterrissage du Crapaud, vague de mort sans crête. Dégâts, zones et autorité inchangés. data_version 224.
+  Reste : chute du Contremaître (élan, sifflement), caméra dans le décor (Recycleur), Mortier, décalques de cratère.
+- 2026-12-12 (Claude, fil « Refaire la mort des boss avec une vraie physique », Juan David : « il touche pas le sol,
+  ses doigts sont buggés [...] une statue qui tombe ») : **mort physique des boss**. La fin du clip `death` est une
+  simulation Bullet cuite dans Blender (`tools/blender/mort_physique.py`, réglages `PHYSICS` de
+  `anime_boss_tripo.py`) : Crapaud, Grand Recycleur (le Contremaître a son pantin en jeu, `boss_ragdoll.gd`, PR 378). Cause des doigts et du ventre en l'air du Crapaud :
+  142 sommets de doigts/orteils pondérés sur le buste et le bassin (Tripo) ; ils passaient sous le sol dès que le corps
+  s'affaissait et `ground()` remontait toute la pose (`fix_leaked_weights`, `LEAK_FIX`). Crapaud : chute physique puis
+  fondu vers la pose « torchon » (`settle`). Chocs `death_impacts` recalés (`bosses.json`). Test
+  `tests/integration/bosses/boss_mort_physique_test.gd` (anciens GLB : 0,41/0,21 m, nouveaux 0,11/0,04 m).
+  Preuves : `production/qa/evidence/mort-physique-2026-12-12/` (avant/après, caméra de jeu). 2026-12-13 (« carrément
+  buggé ») : les morceaux arrachés de `boss_shatter.gd` (bras du Recycleur, Astrarique) sont de vrais RigidBody3D
+  (Jolt, calque `DEBRIS_LAYER` seul, sol invisible) au lieu d'une chute simulée à la main qui les figeait sur une pointe ;
+  test `boss_debris_rigides_test.gd`, mesure `tools/qa/mesure_debris_boss.gd -- <boss>`.
+- 2026-12-12 (Claude, fil « Intégrer le Contremaître au décor », 2e retour de Juan David : « encore cette teinte
+  blanchâtre », « il court comme un Golmon », « un vrai lancer », « il flotte, c'est une statue ») : **voile, course,
+  lancer, mort physique du Contremaître**. Voile : la couche de lueur additive des boss Tripo (`boss_model.gd >
+  _add_glow_overlay`) recevait le brouillard une 2e fois (lavande `#A3A3D6` dans la Cour) → `disable_fog` ; le
+  brouillard léger du décor reste (choix de Juan David). Clips refaits dans le GLB (`anime_boss_tripo.py > robot`,
+  `--recuire robot`) : `windup_ram`/`attack_ram` (course de sprinteur, plus de clip prêté), `windup_hook`/`attack_hook`
+  (armé derrière l'épaule, lancer par-dessus). Mort : pantin Jolt (`src/gameplay/bosses/boss_ragdoll.gd`, données
+  `bosses.json > contremaitre > model > ragdoll`) : bascule avant (`topple_mps`), affaissement s'il reste à genoux
+  (`slump_*`), endormi une fois posé (une main coincée tremblait). data_version 224. Tests
+  `tests/integration/bosses/contremaitre_physique_test.gd` (vus en échec sans le correctif). Captures
+  `tools/qa/capture_contremaitre_gestes.gd -- <suffixe>`, `capture_mort_boss_jeu.gd -- contremaitre <dossier> <suffixe>`
+  → `production/qa/evidence/contremaitre-2026-12-12/`. À juger sur PC : rythme de la course, lancer, chute (F1).
+- 2026-12-12 (Claude, fil « Refaire l'assemblage du Grand Recycleur », 2e retour de Juan David : « qu'il se
+  construise comme un Lego », scies en dernier, boss qui flotte) : **Recycleur construit pièce par pièce**. Nouveau
+  shader `assets/shaders/boss_lego_build.gdshader` : chaque sommet est rattaché au segment d'os le plus proche, donc
+  à une pièce (`bosses.json > grand_recycleur > arrival > lego > parts`, 16 pièces des pieds aux scies) ; une pièce
+  absente est invisible, posée elle tombe en place (`drop_m`) et rougeoie (`hot_color`). GLB intact. Les scies
+  (`RouagesVivants.power`) restent à l'arrêt jusqu'à la fin, puis gros plan caméra sur elles (`arrival > spin`),
+  montée en vitesse + son `rec_scies_loop`, retour à la caméra de combat, cri, combat (`intro_time` 10,8 s).
+  **Boss qui flotte** : les cubes de Compactage/aimant posés sur lui le soulevaient (Jolt) ; exception de collision
+  boss/cube dans `grand_recycleur.gd > _drop_cube`, test `test_recycler_never_climbs_its_own_cubes`. data_version 222.
+- 2026-12-12 (Claude, fil « Ajouter le son du laser de la Mère Crachat », v3, Juan David : « un truc ultra puissant,
+  ultra impactant, où on sente que c'est un laser ») : charge et tir du laser du Crapaud refaits avec de VRAIS sons de
+  laser, banques CC0 d'OpenGameArt (canon Doomsday, Laser Beam, électricité faxcorp, Kenney Sci-Fi Sounds, rubberduck
+  60 Sci-Fi SFX), posés sur le grave de la v1 : `tools/audio/build_laser_crapaud_v3.py`. Charge = bourdonnement qui
+  monte ×0,7 → ×2,2 + charge du canon calée sur le tir + aspiration inversée ; tir = double claquement Kenney + départ
+  du canon + rayon continu vibrant 2 s qui descend d'une octave en s'éteignant. Mêmes durées, aucun code modifié.
+  Banques complètes (31 Mo, licences) : /mnt/project-files/banques-sfx-cc0/opengameart/ (pistes pour d'autres boss).
+- 2026-12-12 (Claude, fil « Refaire l'assemblage du Grand Recycleur », Juan David : « seuls 3-4 morceaux se
+  rejoignent puis le boss apparaît d'un coup ») : **assemblage R1 refait**. Les morceaux partent un à un (tour de
+  l'arène, `snap_every_s`, resserré pour finir avant `build_end_t`), chaque pose = choc + gerbe + secousse d'écran et
+  vibration manette (`snap_shake`, `snap_shake_big`) ; le corps se forme des pieds à la tête (dissolution inversée
+  d'`enemy_dissolve.gd`, bloc `arrival > build`), complet au dernier morceau (`src/vfx/boss_assemble_arrival.gd`).
+  Morceaux partout (`recycler_scraps.gd`) : 3 épaves + débris au sol de l'aire (`scraps > floor`, visuels) + décor
+  10-12, un par secteur angulaire (20-23 au total). `intro_time` 5 → 9 s. data_version 221. Captures
+  `tools/qa/capture_assemblage.gd -- <carte> <suffixe>` → `production/qa/evidence/assemblage-recycleur-2026-12-12/`.
+- 2026-12-12 (Claude, fil « Brancher la musique de combat, victoire et défaite », Juan David : « aucune musique pendant
+  la game, ni victoire, ni défaite ») : **musique de fin de partie** + musique de combat plus audible. Sonde
+  `tools/qa/probe_musique.gd` (menu → écran de chargement → arène → victoire, avec ou sans dossier local) : `arena.ogg`
+  JOUE bien en partie (le `nordic_match.wav` du `match_theme` n'existe pas sur le PC, repli publié OK), mais trop bas :
+  réglage musique du PC 0,45 + correction fixe −6 dB du bus Musique, couverte par le combat → +3 dB sur les musiques de combat, et l'accueil local (`home.wav`, « explose les
+  oreilles » au lancement) −6 dB, par `audio.json > music > theme_gain_db` (le bus Musique garde −6 dB, le curseur
+  Musique des Options reste la référence). Fin de partie : avant, silence ; maintenant `victory.ogg` / `defeat.ogg`
+  (RandomMind, CC0, OpenGameArt), jouées une fois sans boucle (`audio.json > music > end_themes`,
+  `MusicModel.end_theme_for`, `music_service.gd > _end_theme`). Tests `tests/integration/audio/match_end_music_test.gd`
+  (vu échouer sans le correctif), `music_model_test.gd`. data_version 220. Reste : écoute par Juan David (volumes, choix
+  des pistes ; style médiéval-orchestral, à remplacer si ça ne colle pas à la DA).
+- 2026-12-12 (Claude, fil « Rouages du Grand Recycleur : vitesse et étincelles ») : **scies d'épaule** 720 tr/min
+  (`bosses.json > grand_recycleur > model > rouages_vivants`), disques de flou de vitesse (`scie_flou.gdshader`, contre
+  l'effet stroboscopique), jet d'étincelles permanent par scie + lumière qui vacille (`rouages_vivants.gd`).
+  **Sons des 4 boss** : boucles de présence suivant la vitesse (`boss_soundscape.gd`, `audio.json > boss_soundscape`),
+  pas lourds propres, préparation (`boss_telegraphs`, plus jamais le « telegraph » des monstres), voix, impacts reçus
+  (`boss_impacts`). Montage `tools/audio/build_boss_sounds_sfx.py`. data_version 218. Captures
+  `tools/qa/capture_rouages.gd`. Reste : écoute de Juan David ; l'Astrarique qui s'enfonce en chargeant (non traité).
+- 2026-12-12 (Claude, fil « Intégrer le Contremaître au décor », Juan David : « quand le contremaître frappe la porte,
+  ça passe à travers, on entend pas de bruits de coup de porte et il est un peu blanchâtre ») : **3 causes mesurées**
+  (`tools/qa/diag_porte_boss.gd -- <carte>`). 1) Depuis le ×1,5, ses mains passaient 2 m (Fonderie) à 3,5 m (Cour,
+  `inside_m` 1,5) devant la porte fermée : `arrival > inside_m` 6,5 m (override Cour retiré), sortie depuis
+  `walk_from_m` 3 m (le dernier coup l'emporte vers la brèche, `BossDoorArrival.lunge_ease`), voûtes `vault_m` 10.
+  2) Caméra à ~40 m de la porte : coups atténués à −18 dB (plancher P1) : `floor_db` −3 dans `audio.json` pour les
+  sons `porte_*` (`AudioService.distance_floor_db`). 3) Carte de rugosité Tripo très lisse (0,3) + liseré blanc :
+  `model > rim` 0,2, `rim_tint` 0,9, `specular` 0,3, `tint` #FFE9D4 (`BossModel.look_options`, `Toon` lit `specular`
+  pour les cartes cuites). data_version 217. Captures `production/qa/evidence/contremaitre-teinte-2026-12-12/`
+  (`tools/qa/capture_contremaitre_teinte.gd -- <carte> <suffixe>`, ≈ 5 min). Reste : bras plus larges que l'arche
+  pendant la sortie (Cour), son et teinte à juger au PC.
+- 2026-12-12 (Claude, fil « Éclairer héros, ennemis et boss comme l'arène ») : **physique de la lumière sur les
+  personnages** (retour de Juan David : héros, ennemis, boss en aplats, sans ombre sur eux, pas en raccord avec
+  l'ambiance ; « de la physique de lumière, pas une règle de code »). Mesuré : les matières n'émettent rien ; la cause
+  est l'éclairage : feux et haut-fourneau sans ombre (leur lumière traversait les corps), lumières qui suivent la caméra
+  ou le héros, ambiance d'une couleur uniforme, diffusion enveloppée. Fait : `arena_look.gd > _apply_physics`
+  (`arena_fonderie.json > lighting_peint > physique` : ombres des lumières locales, SDFGI, ambiance du ciel, qualité
+  haute), fill / rim / hero_light à 0, `hero_key_light` et `hero_accent` coupés, `Toon.diffuse_mode` Burley par défaut.
+  Test `tests/unit/levels/lumiere_physique_test.gd` (vu échouer sur les anciennes données). Outils :
+  `tools/qa/diag_eclat_ennemis.gd`, `tools/qa/diag_ambiance_persos.gd`. data_version 221. À juger au PC : coût de
+  SDFGI et des ombres (34 lumières), autres arènes pas encore passées en `physique`.
+- 2026-12-12 (Claude, fil « Corriger l'Astrarique qui s'enfonce au sol », Juan David : « quand il charge ses attaques,
+  l'Astrarix s'enfonce dans le sol », puis « le Crapaud aussi ») : **cause commune aux 4 boss Tripo** dans
+  `tools/blender/anime_boss_tripo.py` : pendant la cuisson d'un clip, les pistes NLA des clips déjà cuits restaient
+  actives, et la première clé héritait de la pose du clip précédent (corps jusqu'à 3,3 m sous le sol au début des
+  charges, qui remontait pendant la préparation). Corrigé : pistes coupées pendant la cuisson, et garde-fou qui relit
+  chaque image et remonte l'os racine si le maillage passe sous le sol (`SINK_TOLERANCE`, `unsink`). Clips recuits
+  depuis les GLB livrés (`--recuire`, maillage/os/lueur gardés, textures d'origine remises par
+  `tools/blender/garder_textures_glb.py`) : Astrarique, Mère-Crachat, Grand Recycleur, Contremaître robot. Test
+  `tests/integration/bosses/boss_clips_sol_test.gd` (rouge avant, vert après) ; mesure
+  `tools/qa/mesure_sol_boss.gd -- <boss>` ; captures `tools/qa/capture_boss_charges.gd -- <boss> <suffixe>` →
+  `production/qa/evidence/boss-sol-2026-12-12/`. Blender : `pip install bpy==5.3.1` (Python 3.13) suffit.
+- 2026-12-12 (Claude, fil « Ajouter le son du laser de la Mère Crachat », Juan David : « il n'y a du son ni sur le
+  chargement du laser ni sur le laser lui-même ») : le code lançait bien `bos_mere_crachat_windup_jet` (charge),
+  `_lock` et `_attack_jet` (tir) — vérifié en jeu, Godot 4.7.2. Cause : les deux fichiers mettaient 90 % et 98 % de
+  leur énergie sous 250 Hz (infra-grave inaudible sur PC portable ou casque, masqué par la musique). Remixés par
+  `tools/audio/build_laser_crapaud_presence.py` avec la même banque (`laser_src` s1..s10) : grave d'origine gardé
+  + saturation, riser, sifflement, claquement et grésillement du rayon. Charge −28 → −17 dB(A), tir −33 → −20 dB(A),
+  mêmes durées (3,0 s / 2,7 s), aucun code ni donnée modifiés. Preuve `production/qa/evidence/laser-crapaud-son/`.
+- 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v7, Juan David : « il y a pas de petites particules du
+  laser ? comme sur les vidéos ArtStation ») : **poussières d'énergie** (`Poussieres`, points lumineux) et **étincelles**
+  (`Etincelles`, traits alignés sur leur vitesse, qui retombent) émises sur toute la longueur du rayon, en coordonnées
+  monde, filant vers le mur (`laser_beam_fx.gd`, `bosses.json > jet > beam > dust_*, shed_*`). Aucun cercle au sol.
+  data_version 216. Captures `production/qa/evidence/laser-crapaud/v7/`.
+- 2026-12-11 (Claude, fil « Intégrer le Fissureur au jeu ») : **nouvel ennemi, le Fissureur** (contrôleur de zone,
+  feu ; GLB Tripo « lava monster » envoyé par Juan David). Modèle : `tools/blender/rig_ennemis_tripo.py fissureur
+  --src <brut>` (brut : /mnt/project-files/ennemis-squelettes/bruts/) → `assets/models/enemies/enm_fissureur_tripo_rig.glb`
+  (1,2 m de haut, 2 m de long, 6 000 triangles, 14 os, poids souples lissés, 6 clips idle/move/attack_windup/attack/
+  hit/death, textures 2K WEBP). Jeu : `src/gameplay/enemies/fissureur.gd/.tscn` (rôle validé par Juan David : garde 4,5-8 m,
+  S'ENFONCE dans le sol 0,8 s, file sous terre caché et intouchable vers le héros, ouvre 3 fissures 4 × 1,6 m annoncées
+  0,75 s là où il va frapper, éruption une fois par zone, brûlure douce 1,4 s, puis ressort vulnérable ; visuels `BossZones.mark_corridor` + `CouleeFx` + croûte en volume), `enemies.json > types/materials >
+  fissureur` (veines de lave lumineuses par `warm_glow`), vagues dès la 5 (poids 1, 20 % max), réseau (fin de
+  `EventBatch.SCENES`), `feedback.json` (télégraphe orange, poids, 3 matières basalte/cendre/obsidienne, secousse),
+  sons PROVISOIRES dérivés de la banque (`assets/audio/sfx/*fissureur*`). Tests `tests/unit/enemies/fissureur_test.gd`,
+  `tests/integration/enemies/fissureur_fissure_test.gd`. Capture `tools/qa/capture_fissureur.gd`. data_version 215.
+  Branche partie de la PR 362 (variété des ennemis). Reste : avis de Juan David sur animations, sons et lisibilité.
+- 2026-12-11 (Claude, fil « Rendre les boss plus imposants », audit AAA point 14) : **Contremaître ×1,5 + 2 attaques +
+  caméra de combat de boss**. `bosses.json > contremaitre > model.scale` 3,15 (capsule de `contremaitre.tscn` 2,55 ×
+  7,8 m), portées agrandies (pilon, moulinet, coulée, hauteur du grappin). Bélier (`ram`, phase 1+) : couloir jusqu'au
+  mur, charge à travers l'arène, onde à sauter et coincé 1,4 s ; 2 charges en phase 2. Chute de la presse (`leap`,
+  phase 2) : disque qui suit le héros puis se fige, saut de 7 m, impact + onde. Clips prêtés `model.clip_alias`
+  (`boss_model.add_clip_aliases`), sons prêtés dans `audio.json`. Caméra : `feedback.json > boss_fight_camera` (recul
+  2,6 m, +6° de champ, tous les boss, `HeroCamera.update_boss_fight`). Capture `tools/qa/capture_boss_imposant.gd --
+  <carte> <suffixe>`. data_version 213. Reste : clips dédiés (accord de Juan David pour toucher au GLB), changement de
+  décor par phase, mêmes ajouts pour les 3 autres boss.
+- 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v6, Juan David : « pas fan de l'effet du ressort », référence
+  ArtStation « Mining Laser VFX » de Conor McLean, méthode 1MAFX ; seul le texte de la page est lisible ici, la vidéo et
+  les images sont bloquées par le réseau) : couche « Helices » retirée, remplacée par **des volutes d'énergie érodées**
+  (`erosion`, `wisp_*` dans `laser_tube.gdshader`) qui naissent, s'étirent et se déchirent en filant. Quand la
+  caméra est dans le tube (héros pris dans le tir), les couches s'effacent (`inside_floor`) : plus d'aplat vert à bords
+  nets. data_version 212. Captures `production/qa/evidence/laser-crapaud/v6/`.
+- 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », v5, Juan David : « est-ce que tu trouves que le laser est
+  bien ? » puis « oui » à la liste) : hélices **irrégulières** (brins qui ondulent et s'allument par paquets, tube qui
+  respire), **brume de chaleur** autour du rayon (`assets/shaders/laser_heat.gdshader`, relit l'écran), **flux de
+  traits** qui filent de la gueule à l'impact (CPUParticles3D `Flux`, effacés près de la caméra), **sol éclairé**
+  sous tout le rayon (lueur `fx_light_pool` étirée + 5 lumières), impact au mur plus fourni. Réglages `heat_*`,
+  `ground_*`, `flux_*` de `jet > beam`. Test `test_laser_tir_anime_chaleur_flux_et_sol`. data_version 211.
+  Captures `production/qa/evidence/laser-crapaud/v5/`. Les lumières de sol ne se voient pas en Compatibilité
+  (capture Linux) : à confirmer en Forward+ sur le PC.
+- 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », 4e retour : « tellement lumineux qu'on ne voit plus la
+  tête », « un carré lumineux autour du rayon », « pas un laser travaillé ») : le faisceau n'est plus un ruban plat de
+  6 m mais des **tubes en volume** (`assets/shaders/laser_tube.gdshader`, bords effacés selon l'angle de vue, donc
+  aucun bord droit) : cœur fin, gaine verte striée avec anneaux de pression, **hélices** qui s'enroulent (fondues au
+  loin contre le moiré). Couches réglables dans `bosses.json > mere_crachat > attacks > jet > beam > layers`. Éclat de
+  bouche 5 → 1,3 m, lumières moins fortes : la tête reste visible. Test
+  `test_laser_en_volume_sans_ruban_plat_ni_eclat_qui_cache_la_tete`. data_version 210. Captures
+  `production/qa/evidence/laser-crapaud/v4/`.
+- 2026-12-11 (Claude, fil « Refaire le laser du Crapaud », 3e retour) : **son de charge audible** (il était en
+  priorité 2 à −8 dB, donc éteint par la distance : priorité 1, −1 dB, baisse la musique) ; **cible verticale** face
+  caméra au buste du héros (`laser_reticle.gdshader`, plus aucun cercle au sol : lueur d'impact et brûlure au sol
+  retirées) ; **rayon plus puissant** (plus épais, filaments électriques dans le shader, impact au mur continu avec
+  éclairs, éclats et fumée, gerbe sur chaque héros touché : `LaserBeamFx.hit_fx`). data_version 209. Captures
+  `production/qa/evidence/laser-crapaud/v3/`.
+- 2026-12-11 (Claude, fil « Rendre les ennemis moins monotones », audit AAA constat 10) : **chaque ennemi a son
+  aspect, sa réaction aux coups, sa manière de frapper et sa façon de mourir** (présentation seule, hachage de
+  l'instance, jamais `Rng`). `src/vfx/enemy_variety.gd` + `feedback.json > crowd_variety > looks / flinch / strike /
+  death_styles` : 3 matières par type (teinte désaturée, `bright` pour éclaircir une texture sombre, carrure, taille
+  ±5 %, appliquées dans `enemy_shapes.gd > _apply_look`) ; le corps part dans le sens du coup (ressort amorti, coup
+  lourd : chancelle et recule de 0,35 m, à 20 % pendant préparation et coup) ; droitier ou gaucher (buste enroulé à la
+  préparation, déroulé au coup, durées inchangées) ; morts « chute », « avant », « projete » (coups lourds), « agonie »
+  (`enemy_animator.gd > _stage_death`). Tests `tests/unit/vfx/enemy_variety_test.gd`. Capture :
+  `tools/qa/capture_ennemis_variete.gd` (OpenGL, ≈ 1 min) → `production/qa/evidence/ennemis-variete-2026-12-11/`.
+  Reste : vrai renversement au sol (demande un état « à terre » côté IA, donc gameplay), clips « touché » de côté
+  dans les GLB, avis de Juan David en jeu.
+- 2026-12-11 (Claude, fil « Revoir les animations et sons du Tireur », v3 du Tireur) : Juan David n'aimait toujours pas le tir ; il veut « qqch qui charge et qui libère la boule d'énergie ». 3 variantes montées depuis sa banque, il a choisi « B : bobine qui monte » : préparation = « Riser_Character_05 » relu en accélérant (-5 -> +7 demi-tons), tir = « HIT-SciFi 08 » + bulle de plasma (« Bubbling Filter Modulation 01 »). Seuls telegraph_tireur_1/2 et enemy_tireur_shot_1/3 changent (tools/audio/build_machines_sfx.py > tireur). Piège : relancer l'outil réécrit tous les .ogg avec d'autres octets (numéro de série Vorbis) ; ne garder que les fichiers voulus.
+- 2026-12-11 (Claude, fil « Revoir les animations et sons du Tireur », v2 des sons) : retour de Juan David, sons du
+  Tireur « clic stressant, insupportable en boucle », Pétard « trop autre chose ». `tools/audio/build_machines_sfx.py`
+  v2 : Tireur grave et filtré (tir < 2,6 kHz, plus de marteau ni de tic-tac ; préparation = moteur qui démarre,
+  « Downshifter - Slowdown » à l'envers), impacts en tôle sourde ; Pétard = mèche qui grésille + crépitements qui
+  accélèrent + « pof » rond et court (plus d'éclats de tôle ni de souffle SF). Volumes revus dans `audio.json`.
+- 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **défaite mise en scène comme la
+  victoire** (retour de Juan David : « trop brutal, je ne vois même pas mon personnage mourir »). `VictoryStage.start(...,
+  "defeat_stage")` : le clip de mort continue, plongée lente sur le corps, ennemis figés autour (pas de dissolution),
+  lumière froide, cendres, étalonnage désaturé (`feedback.json > defeat_stage`) ; écran « hero » après
+  `hud.json > defeat_stage_beat_s` (2,4 s). Le plan avance en temps réel (le ralenti de mort le figeait). Capture :
+  `tools/qa/capture_ecran_victoire.gd -- 1080 defaite`. data_version 209. Non vu en Vulkan ni manette en main.
+- 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **nouvelles polices du jeu entier +
+  caméra de victoire qui avance vers le héros**. Juan David trouvait Cinzel/Inter « trop casual » et a choisi
+  « Gravé + condensé » : Marcellus SC (titres, libellés courts) + Barlow Semi Condensed Medium/SemiBold/Bold (texte,
+  boutons, chiffres tabulaires), tout passe par `src/core/ui_fonts.gd` ; Inter reste seulement en secours des symboles
+  (→ ◆ ♥). Crédits et licences OFL : `assets/ui/credits.json`, `assets/ui/fonts/CREDITS.md`. Caméra :
+  `feedback.json > victory_stage > shot` (recule puis avance jusqu'à 3,5 m de face). Écran « héros » : Maîtrise
+  serrée (`MetaEndPanel.compact`) et colonne gauche bornée au-dessus des boutons (test
+  `test_hero_layout_left_column_stays_above_the_buttons`). data_version 208.
+- 2026-12-11 (Claude, fil « Éclairer et ombrer les héros », suite) : **les héros ne paraissent plus produire de la
+  lumière** (retour de Juan David sur les captures). Mesuré (`tools/qa/mesure_eclat_heros.gd`, luminance des pixels du
+  héros depuis la caméra de jeu) : la lumière principale propre au héros (3,5) et son liseré d'accent (5,0) le rendaient
+  12 à 23 % plus clair que l'arène seule. `feedback.json > hero_key_light > energy` 0,6 et `hero_accent > energy` 2,0
+  (garde-fou `heros_eclairage_test.gd > test_lumieres_propres_au_heros_restent_faibles`, vu échouer sur les anciennes
+  valeurs). data_version 209. Reste : l'ivoire de Brèche reste plus clair que le sol, même sans ces lumières.
+- 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **moment héros 3D à la victoire**
+  (retour de Juan David : « pas digne d'un jeu AAA »). `src/gameplay/camera/victory_stage.gd` (présentation seule) :
+  ennemis restants dissous en vague depuis le héros (`enemy_dissolve.gd`), caméra de cinéma qui tourne autour du
+  héros jusqu'à le cadrer de face (raccord en orbite, réglage « Plans cinématiques » respecté), contre-jour or,
+  braises, étalonnage chaud ; le héros reste animé (variante `poses > victory_variant`). Réglages
+  `feedback.json > victory_stage`, `hud.json > victory_stage_beat_s`. L'écran passe en mise en page `hero` (titre et
+  bilan à gauche, objets en bas à droite, dégâts par source derrière « Détails » Y / TAB). Sans héros vivant :
+  l'ancienne mise en page avec l'illustration. Test `end_screen_test.gd > test_victory_plays_the_hero_moment`.
+- 2026-12-11 (Claude, fil « Éclairer et ombrer les héros comme dans l'arène ») : **les héros ont du relief et des
+  ombres sur eux-mêmes ; la lame du Fantassin et les gemmes de Brèche éclairent un peu**. Mesuré avant (caméra de jeu,
+  `tools/qa/capture_eclairage_heros.gd`, diagnostic lumière par lumière `tools/qa/diag_lumieres_heros.gd`) : à La
+  Fonderie le soleil arrive de face, la caméra derrière le héros ne voit que son côté à l'ombre, éclairé par des
+  appoints sans ombre, en Lambert enveloppé (`toon.gd`) : héros plats. 1) `look > diffuse` « burley » (nouvelle
+  option `Toon.diffuse_mode`, défaut inchangé « wrap » pour les ennemis et le décor). 2) `hero_key_light.gd` : projecteur
+  à ombre fine, couleur du soleil de l'arène, venu du côté caméra en trois quarts (50°, plongée 40°), qui n'éclaire et
+  n'ombre QUE le héros (calque de `hero_accent`, `shadow_caster_mask`) : pas de double ombre au sol ; réglages
+  `feedback.json > hero_key_light` (énergie 3,5), Brèche `look > key_energy` 0,7 (ivoire). 3) `hero_glow_light.gd` :
+  petite OmniLight3D sans ombre, fixe, sur la lame (`Epee`, turquoise, 0,6, 2,2 m) et sur chaque rempart de Brèche
+  (gemme, violet, 0,45, 2 m), `look > glow_lights` ; la règle « l'arme ne s'allume pas aux coups » (`hero_light.gd`)
+  reste tenue. data_version 204. Tests `tests/unit/player/heros_eclairage_test.gd` (11). Planche
+  `production/qa/evidence/eclairage-heros-2026-12-10/planche-avant-apres.jpg`. Reste : jugement en jeu par Juan
+  (GPU) ; captures faites avant #346 (soleil de la Fonderie passé de 16° à 50°) ; gain faible sur le Fantassin (textures sombres et cape lumineuse) ; ivoire de Brèche plus clair ; Radôme et Cour
+  non capturés.
+- 2026-12-11 (Claude, fil « Animations de mort des 4 boss », PR 348) : retours de Juan David sur le Contremaître
+  (« bras tendus en T-pose », « la chaîne passe à travers le sol », « il reste là toute la game ») et « ils restent
+  tous là ». 1) Bras couchés le long du corps (`lie_arm()` dans `robot()` de `anime_boss_tripo.py`, GLB régénéré).
+  2) Chaîne : corde de Verlet `src/vfx/chaine_au_sol.gd` (sol + frottement) qui remplace les ressorts à la mort
+  (`bosses.json > contremaitre > model > shatter > chain_ground`) ; le plan de collision de SpringBoneSimulator3D ne
+  la tenait pas. Mesure : `capture_boss_mort.gd` écrit `CHAIN y` (hauteurs des maillons). 3) Les 4 boss s'évaporent
+  (`shatter.vanish`, 8 à 10 s après la mort, 5 s) : corps, débris, cicatrices, cratère et flaque. Tests
+  `tests/unit/vfx/chaine_au_sol_test.gd`. data_version 203 (cicatrices retirées par la PR 341).
+- 2026-12-10 (Claude, fil « Supprimer les cercles au sol des attaques ») : **plus aucun cercle plat ni éclair « en
+  racine » au sol** (règle de Juan David pour tout le jeu). Retirés : anneaux des stations du hub et du tutoriel
+  (`hub_station.gd` → lueur `fx_light_pool.gdshader` + OmniLight), anneau d'or de l'autel des cartes (→ lumière dorée),
+  cercle de bronze gravé et fêlures lumineuses du parvis (`hub_decor.gd`), anneau des balises (`event_poi.gd`) et des
+  plateaux de héros du menu (`main_menu.gd`, `hero_stage.gd`), anneau de runes et onde annulaire des portails, veines
+  du sol des portails (`fx_portal_ground.gdshader`), anneau de l'aura de transformation (`transfo_ring.gdshader` →
+  lueur diffuse), tore des apparitions (`wave_manager.gd`) et de la stèle de réanimation (`revive_marker.gd`), tore du
+  sceau de Sévère hors rendu Peint (`roster_kit.gd`). `Fx.ring` ne dessine plus de tore (flaque de lumière + vraie
+  lumière + onde d'air) ; `Fx.impact` ne dessine plus de fissures (braises) ; `Fx.nova` jaillit vers le haut au lieu
+  de ramper au sol ; fentes du Fantassin (`FantassinFx.ground_gash`) → poussière, braises, onde et lumière
+  (`fx_ground_gash.gdshader` supprimé). Télégraphes (`fx_telegraph_decal.gdshader`) : bord organique éteint par
+  plaques, plus de ligne fantôme ni d'ondes concentriques, motif « fissures » → plaques de braise, motif « cercles
+  gradués » → nappes d'énergie, rideau sans liseré au pied, jauge des disques et secteurs = montée par plaques (plus
+  de front annulaire ; seuls les couloirs gardent la vague) ; zone de foudre (`fx_zone_ground.gdshader`) sans fissures
+  en étoile ni anneau de runes. Réglages `feedback.json > telegraph > decal` (edge_wobble_m, edge_breakup,
+  ghost_alpha 0, edge_alpha 0,35) ; data_version 202. Cicatrices de Faille sous les débris de l'Astrarique (`boss_shatter.gd`,
+  `fx_rift_scar.gdshader` supprimé) → vraie lumière violette faible sous le corps (`residue_*` dans bosses.json).
+  Test garde-fou `tests/unit/vfx/no_ground_rings_test.gd` (vu
+  échouer sur main). Gardés : anneaux de pierre en volume du décor de la Cour, cerclages des cuves, grille du Radôme.
+- 2026-12-11 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **écran de victoire refait au niveau
+  AAA** (maquette `maquette-victoire-v1` validée telle quelle par Juan David). Temps fort de 0,9 s (`hud.json >
+  victory_beat_s`, sans ralenti : ADR-0005) avec le son `victory` (cor + révélation, `tools/audio/build_victory_sfx.py`),
+  HUD de combat effacé, puis entrée animée sur horloge réelle (`hud.json > end_screen_anim`, passable d'un appui, flash
+  coupé en mode photosensible) : titre or qui s'abat, bilan en tuiles qui comptent, Maîtrise +PM avec objectifs et
+  barre de rang, objets décisifs en cartes avec emblèmes, dégâts compacts, boutons A/Entrée et B/Échap. Modèle pur
+  `src/ui/end_screen_model.gd` (test `tests/unit/ui/end_screen_model_test.gd`), pièces `end_screen_parts.gd`.
+  Captures `production/qa/evidence/ecran-victoire-2026-12-10/` (`tools/qa/capture_ecran_victoire.gd`).
+- 2026-12-10 (Claude, fil « Refaire l'écran de victoire et couper le combat ») : **le combat s'arrête net à la fin de
+  la partie**. À la victoire, les ennemis restants frappaient encore le héros derrière l'écran de fin (on les
+  entendait). `MatchServer.end_match > _freeze_combat` : `Combat.halt_for(server)` fait refuser tout coup tant que la
+  partie finie est dans l'arbre (référence faible : une partie libérée ne fige plus rien), et les ennemis vivants,
+  projectiles, zones et héros de la partie passent en `PROCESS_MODE_DISABLED` (un boss déjà mort finit sa mort). Test
+  `tests/integration/match/victory_freeze_test.gd` (4 cas, dont un témoin sans fin de partie). Suite : refonte de
+  l'écran de victoire (maquette soumise à Juan David).
+- 2026-12-10 (Claude, animations du Contremaître + vraies morts des boss) : **Contremaître** : moulinet refait (bras
+  gauche levé, jambes ancrées, la chaîne du modèle balaie bas autour de lui ; l'ancien tournait les hanches en roue),
+  marche lourde, **Fonte** = bras levés au-dessus de la tête puis frappe au sol, et la lave jaillit en coulées orange
+  (`src/vfx/coulee_fx.gd`, `bosses.json > contremaitre > furnace > molten_color/flow_time`), clip `spent` d'essoufflement.
+  Chaîne qui restait tendue après un grappin : ressort réveillé 2 images plus tard (`grappin_chaine.gd`). **Morts des
+  boss** : le corps ne s'enfonce plus, il reste au sol ; chocs de chute aux instants de `model.death_impacts` (son lourd,
+  tremblement, poussière), au dernier choc vague de poussière, grondement puis son et éclat dorés de victoire
+  (`boss_model.gd`, bloc `feedback.json > boss_death`). Astrarique : l'éclatement de #335 est gardé, ses morceaux restent au sol (plus de `sink`), choc final en `at_s`. Offre de boss et écran de fin attendent `offer_delay_s` (3,6 s)
+  pour laisser voir la chute. Sons : fichiers existants retravaillés (pitch). Captures
+  `production/qa/evidence/contremaitre-attaques-2026-12-10/`, `morts-boss-2026-12-10/`. data_version 200.
+- 2026-12-10 (Claude, fil « Refaire le laser du Crapaud », 2e retour) : **le laser traverse toute l'arène** : charge
+  de 3 s (gueule qui chauffe et vacille, grains d'énergie aspirés, étincelles, lueur verte, sol qui tremble), verrou à
+  2,2 s avec couloir au sol sur toute la ligne, puis laser horizontal de 4,5 m jusqu'au premier mur (rayon couche 1 à
+  2,2 m, ≤ 70 m) pendant 2 s : tous les héros dedans, un coup toutes les 0,25 s, éjectés sur le côté
+  (`LaserLock.hits/can_hit/push_dir/beam_length`). Le faisceau s'efface près de la caméra (sinon écran blanc quand il
+  vise le héros). Sons refaits depuis la banque (braaam, Earth Core Ripper, Stellar Overdrive…,
+  `tools/audio/build_laser_crapaud_sfx.py`, extraits `laser_src2`). data_version 201. Captures
+  `production/qa/evidence/laser-crapaud/v2/`.
+- 2026-12-10 (Claude, fil « Revoir les animations et sons du Tireur ») : **le Tireur bouge et sonne comme une petite
+  machine de métal, le Pétard comme une bombe en fer-blanc**. Animations du Tireur Tripo refaites
+  (`tools/blender/rig_ennemis_tripo.py > tireur_clips_meca`, interpolation LINEAR, vanne en cliquet CONSTANT via le
+  nouveau paramètre `interp` de `build_enemies.add_clips`) : poses par paliers, marche en trépied sur 6 pattes, canon
+  (os `lip`) qui se rétracte à la préparation et claque au tir, recul de la cuve, coup reçu sec, mort par paires de
+  pattes qui lâchent ; plus aucun gonflement (`enemies.json > tireur > windup_swell` = 0, `feedback.json > hit_common
+  > squash > rigid`, réglages `enemy_weight > tireur` plus secs). Sons montés depuis la banque de Juan
+  (`tools/audio/build_machines_sfx.py --banque <tools/audio/SFX>`) : nouveau tir `enemy_tireur_shot`
+  (`audio.json > enemy_shots`, `Audio.play_enemy_shot` au départ de l'orbe), préparation cliquetis + verrou, servo,
+  coque de fer, panne ; Pétard : tic de minuterie `telegraph_petard`, mèche qui grésille UNE fois (avant : couinement
+  à chaque bip, `play_telegraph(..., with_vocal)`), explosion propre `petard_explosion` (l'« explosion » des objets et
+  boss ne change pas), fer-blanc, mort qui s'éteint. data_version 199. Test `tests/unit/enemies/tireur_machine_test.gd`
+  (4 tests d'animation vus échouer sur l'ancien GLB). Captures `production/qa/evidence/tireur-machine-2026-12-10/`
+  (`tools/qa/capture_tireur_machine.gd`). Reste : écoute et jugement en jeu par Juan ; à 3,5 m/s les petites pattes
+  glissent encore un peu (cycle 0,4 s).
+- 2026-12-10 (Claude, fil « Corriger la lumière de Sévère et de la Brèche ») : Sévère trop claire = liseré du matériau,
+  réglé par la PR 331. Brèche : remparts blanc-lavande à cause de l'aura additive `WeaponAura.RAMPART` (coque gonflée de
+  0,03 à intensité 0,8 qui couvrait toute la pierre vue de biais) ; passée en fin liseré (largeur 0,012, intensité 0,3,
+  `swell` 0,3), les coups la font toujours monter. Le contre-jour d'accent n'y était pour rien (testé à 0). Captures
+  Vulkan caméra de jeu : `production/qa/evidence/lumiere-severe-breche-2026-12-10/`. Reste : avis de Juan David au PC.
+- 2026-12-10 (Claude, fil « Caméra et apparition des boss ») : **la caméra se verrouille sur le boss pendant son
+  apparition**, puis rend la main dès qu'il est apparu. Une seule règle pour les 4 boss et tous les modes (partie,
+  Entraînement, Double Boss, réplique réseau ; le tutoriel n'a pas de boss aujourd'hui, il l'aura d'office) : elle lit le
+  groupe « boss » et l'état INTRO (`src/gameplay/camera/boss_focus.gd`), au plus `intro_time` + 0,5 s. Pendant le
+  verrou, `HeroCamera.turn` ignore souris et stick, la caméra tourne en douceur vers le boss (`HeroCamera.update_boss_focus`,
+  héros local seulement). Réglages `feedback.json > boss_focus`. Tests `tests/unit/camera/boss_focus_test.gd`,
+  `tests/integration/feedback/camera_boss_focus_test.gd`. Captures `production/qa/evidence/camera-boss-apparition-2026-12-10/`
+  (`tools/qa/capture_boss_focus.gd -- <boss_id>`). data_version 199. Suite : Juan David choisit les nouvelles apparitions
+  (`tools/qa/capture_boss_focus.gd -- <boss_id>`). data_version 201. Suite : Juan David choisit les nouvelles apparitions
+  (3 propositions par boss dans le fil).
+- 2026-12-10 (Claude, fil « Demain-9 blanc et sur la pointe des pieds ») : **Demain-9 n'est plus blanche** : le liseré
+  du matériau (`look > rim` 1,0, `rim_tint` 0) ajoute dans Godot 4.7 toute la lumière de chaque lampe en blanc, sans
+  tenir compte de son angle, sur tout un modèle rugueux (cheveux et combinaison noirs rendus blancs). Les 4 héros
+  passent à rim 0,3, rim_tint 1 (liseré teinté par la matière). **Pieds à plat** : le pied de l'ancien modèle était
+  pointé de 31° dans son Idle, reporté tel quel sur le Tripo ; `cuire_heros_tripo.gd > flat_feet` retire ce décalage
+  de chaque image (clips de Demain-9 recuits). Mesure `tools/qa/mesure_pieds_heros.gd`. Test
+  `tests/unit/player/heros_blanc_pointe_test.gd`. Captures `production/qa/evidence/demain-9-blanc-pieds-2026-12-10/`.
+  data_version 198.
+- 2026-12-10 (Claude, fil « Audit AAA : lot de constats 2 », effets de combat) : **la fumée des explosions et des morts
+  ne fait plus de nappes grises**. Vue depuis la caméra de jeu (`tools/qa/capture_combat.gd`), la fumée des Pétards
+  (planche `smoke_puff`, rendu sans éclairage) sortait gris moyen, plus claire que la Cour de nuit, sur 3 à 4,7 m et
+  1,3 s : deux murs de coton couvraient la mêlée et le dash. `feedback.json > flipbooks > effects` : fumée d'explosion
+  sombre (#2B2522, alpha 0,75, 1,9-2,5 m, 1,0 s) éclairée par le feu à sa naissance (nouvelles clés de couche
+  `underglow`, `underglow_energy`, `underglow_until` ; uniformes du même nom dans `fx_flipbook.gdshaderinc`, réduites en
+  mode photosensible), fumées de mort et de coups lourds assombries et plus transparentes, poussières d'explosion et de
+  mort assombries. data_version 197. Tests : `fx_flipbooks_test.gd` (+3, les deux règles de données vues échouer sur
+  l'ancien réglage). Planche `production/qa/evidence/fumee-combat-2026-12-10/planche-avant-apres.jpg`. Remesure de la
+  couverture du héros par ses effets (`couverture-fantassin-lot2-avant.md`) : « attaque après dash » 18 %, le
+  dépassement à 52 % noté le 2026-12-09 ne se reproduit plus. À juger en jeu (GPU) : fumée sur le Radôme de jour.
+- 2026-12-11 (Claude, fil « Caméra et apparition des boss ») : **le Grand Recycleur s'assemble à partir de ses
+  morceaux posés dans l'arène** (apparition R1 ; oui de Juan David pour tirer le boss final dès le début). Le boss
+  final est connu au début de la partie (`wave_manager.final_boss_for`, flux dérivé « final_boss » de la graine, plus
+  le flux « boss » au moment du boss). S'il s'agit du Recycleur (ou en Entraînement), `src/levels/recycler_scraps.gd`
+  pose 3 épaves solides (StaticBody3D ≤ 1 m, on monte dessus, les ennemis projetés s'y étourdissent) entre 8 et 18 m du
+  centre, à 3 m de passage du décor, et 6 à 8 petits morceaux sur les hauteurs hors de l'aire (rayon tombé du ciel) ;
+  places tirées de la graine (flux dérivé « recycleur ») et des collisions : mêmes chez l'hôte et l'invité. À
+  l'arrivée (`src/vfx/boss_assemble_arrival.gd`, style "assemble") : tremblement et grincement, envol aimanté en arcs,
+  chocs d'emboîtement, vapeur, cri, carte. À sa mort, les gros retombent entre 6 et 18 m, à plus de 3 m d'un héros, et
+  redeviennent solides ; les petits regagnent le décor. Modèles `tools/blender/boss_props.py scrap_four scrap_jaw
+  scrap_claw scrap_roller`. Sons `tools/audio/build_recycler_sfx.py`. Données `bosses.json > grand_recycleur >
+  arrival`, `scraps` (intro_time 5,0). **Scies d'épaule séparées** (retour de Juan David : « ça fait tourner toute
+  l'épaule ») : `tools/blender/rouages_separes.py` réécrit le GLB (disque 100 % sur `saw_L`/`saw_R`, le reste au
+  torse) ; `rouages_vivants.gd` tourne autour de l'axe vrai du disque (`axis_local`, `center_local`), le clip des Scies
+  compte `clip_gain` fois, et de petites étincelles jaillissent du bord, de plus en plus avec la vitesse. Tests
+  `tests/unit/vfx/boss_assemble_arrival_test.gd`, `tests/integration/bosses/recycleur_morceaux_test.gd`,
+  `tests/unit/bosses/rouages_vivants_test.gd`. Captures `production/qa/evidence/assemblage-recycleur-2026-12-11/`
+  (`tools/qa/capture_assemblage.gd -- fonderie|cour`). data_version 209.
+- 2026-12-11 (Claude, fil « Caméra et apparition des boss ») : **l'Astrarique sort d'une très grande Faille**
+  (apparition A2 choisie par Juan David : « une faille vraiment très grande »). La caméra se tourne vers un endroit
+  vide, l'air craque, une fissure violette court à la verticale, puis la Faille s'ouvre en grand (vortex environ trois
+  fois une Faille de vague) pendant que le sol tremble par à-coups ; l'Astrarique en sort en marchant, crie face au
+  héros (secousse et coup de caméra), la Faille se résorbe, puis la carte-titre. Code `src/vfx/boss_rift_arrival.gd`
+  (présentation seulement, ADR-0005 ; la Faille est posée face au héros local), branché dans `boss_model.gd` et
+  `hud_extra.gd`. Données `bosses.json > astrarique > arrival` (style "rift", intro_time 5,4 ; `portal` surcharge
+  `arena_waves.json > rift > look`). Sons `tools/audio/build_rift_sfx.py` (faille_fissure, faille_dechirure,
+  faille_sortie, faille_fermeture). Tests `tests/unit/vfx/boss_rift_arrival_test.gd`,
+  `tests/integration/bosses/faille_geante_test.gd`. Captures `production/qa/evidence/faille-geante-2026-12-11/`
+  (`tools/qa/capture_faille_geante.gd -- cour`). data_version 207.
+- 2026-12-11 (Claude, fil « Caméra et apparition des boss ») : **la Mère-Crachat arrive d'un saut géant** (apparition
+  M2 choisie par Juan David : « que la vibration de l'atterrissage secoue l'écran »). Elle jaillit de derrière les murs
+  côté opposé au héros, arc de 22 m, sifflement qui enfle, souffle qui chasse la poussière, contact avec secousse
+  maximale et coup de caméra, répliques, onde d'air, débris, bile, éclair, corps écrasé qui se redresse, puis cri et
+  carte-titre. Code `src/vfx/boss_leap_arrival.gd` (présentation seulement, ADR-0005 ; le côté du saut suit le héros
+  local), branché dans `boss_model.gd` et `hud_extra.gd`. Données `bosses.json > mere_crachat > arrival` (style "leap",
+  intro_time 4,6). Sons `tools/audio/build_leap_sfx.py` (crachat_saut, crachat_chute, crachat_atterrissage, à partir de
+  sons du projet). Tests `tests/unit/vfx/boss_leap_arrival_test.gd`, `tests/integration/bosses/saut_geant_test.gd`.
+  Captures `production/qa/evidence/saut-geant-2026-12-11/` (`tools/qa/capture_saut_geant.gd -- fonderie|cour`).
+  data_version 206.
+- 2026-12-11 (Claude, fil « Caméra et apparition des boss ») : **le Contremaître enfonce une porte de forge** (apparition
+  C2 choisie par Juan David, mécanisme B). Grande porte gothique de fer à deux battants, barrée côté arène, modélisée
+  dans Blender (`tools/blender/porte_forge.py` → `assets/models/environment/env_porte_forge.glb`, clés de forme
+  `bombe1`/`bombe2` : le fer bombe vraiment), matières CC0 (`assets/textures/pbr/porte_*`, LICENCES.md). Trois coups
+  de plus en plus forts (secousse et kick de caméra distincts, `HeroCamera.add_kick_m`), fente incandescente, la barre
+  casse, un battant tombe à plat, l'autre pend, la forge inonde la brèche ; le boss sort, crie, puis la carte-titre.
+  Caméra : gros plan sur la porte puis sur le boss qui sort (`feedback.json > boss_focus > frame_share`). Code :
+  `src/levels/forge_door.gd`, `src/vfx/boss_door_arrival.gd` (présentation seulement, ADR-0005 ; le corps du boss est
+  posé devant la porte dès l'apparition, `wave_manager._spawn_boss` tire quand même sa position de hasard). Données :
+  `bosses.json > contremaitre > arrival` (intro_time 7,2), ancres `arena_fonderie.json > boss_door` (côté 2, travée 2,
+  à côté du haut-fourneau) et `arena_layout.json > boss_door` (Cour, galerie est). Sons : `tools/audio/build_door_sfx.py`
+  (prises CC0 OpenGameArt). Radôme : pas de porte (sortie de terre). L'Entraînement répare la porte à chaque invocation.
+  Tests `tests/unit/vfx/boss_door_arrival_test.gd`, `tests/integration/bosses/porte_forge_test.gd`. Captures
+  `production/qa/evidence/porte-forge-2026-12-10/` (`tools/qa/capture_porte_forge.gd -- fonderie|cour`, planches `*-vf`).
+  Piège : un fond émissif texturé doit être en `EMISSION_OP_MULTIPLY` (en ajout, le blanc + le dégradé = brèche blanche) ;
+  la fusion du décor de la Fonderie perd les UV (méta `no_merge` pour l'exclure). data_version 205.
+- 2026-12-10 (Claude, fil « Audit AAA : lot de constats 1 », constat 21, suite) : **chaque objet à effet spécial a
+  son propre emblème** sur les cartes d'amélioration. Avant, les 6 légendaires de famille (#283) portaient l'icône de
+  l'objet de stats de leur famille (« Lame du Carnage » = épée de « Puissance brute ») et les objets d'une même pièce du
+  kit partageaient le médaillon. 25 emblèmes `assets/ui/cards/emblem_item_<id>.png` (`tools/art/gen_card_art.py
+  --items`, SDF numpy, code couleur de la bible : orange explosions, bleu foudre, rouge corps à corps) : 11 objets
+  génériques, 8 objets de héros (emblème du héros + médaillon propre à l'objet) et, d'avance, les 6 épiques à effet du
+  fil « lot de constats libres » (ids `*_epique`). `card_art.json > items`. Test `levelup_card_art_test.gd >
+  test_special_items_never_share_their_emblem` (vu échouer 19 fois avant). Captures avant / après
+  `production/qa/evidence/icones-objets-2026-12-10/` (`tools/qa/capture_icones_objets.gd`). Pas de data_version.
+  Constat 20 revérifié sans changement : verrou périmé abandonné après 180 s (`profile_service.gd`), message au coin
+  bas droit 5 s (`save_indicator.gd`).
+- 2026-12-10 (Claude, fil « Refaire le laser du Crapaud ») : **le laser de la Mère-Crachat vise un héros** : plus de
+  balayage ; une cible au sol suit un seul héros (tiré au hasard, `LaserLock.pick_index`) puis se fige après
+  `lock_time` (son `bos_mere_crachat_lock`), 0,45 s pour sortir, puis gros laser jusqu'au point figé (un coup par héros,
+  `src/gameplay/bosses/laser_lock.gd`). Rendu refait : ruban en coordonnées monde collé à la gueule à chaque image après
+  l'animation (`src/vfx/fx_follow.gd`, écart mesuré 0 m), shaders `laser_beam`, `laser_flare`, `laser_reticle`,
+  brûlure au sol. Sons montés depuis la banque de Juan (`tools/audio/build_laser_crapaud_sfx.py`). Données
+  `bosses.json > mere_crachat > attacks > jet`, data_version 197. Tests `laser_lock_test.gd`,
+  `boss_new_attacks_test.gd`, `boss_retours_jeu_test.gd`. Captures `production/qa/evidence/laser-crapaud/`
+  (`tools/qa/capture_laser_crapaud.gd -- apres`). Reste : rendu chez l'invité en coop non vérifié.
+- 2026-12-10 (Claude, fil « lot de constats libres », audit AAA constat 6, Cour de nuit) : **courbe en S de la Cour
+  de nuit** (`arena_grade.json > profiles.night.s_stops`), comme la Fonderie et le Radôme, mais centrée sur les tons
+  sombres de la scène : ombres plus noires à 0,08, pierre et personnages plus clairs à 0,3 ; noir, gris moyen et blanc
+  inchangés. Mesure sur la vue « vague » (`tools/qa/capture_eclairage.gd cour`) : luminance moyenne 0,125 → 0,124,
+  écart-type 0,073 → 0,085 (+16 %), 95e centile 0,26 → 0,31. Un premier essai à 0,22 / 0,75 assombrissait toute
+  l'image (moyenne 0,095) : la scène vit sous 0,4. Test `arena_grade_test.gd > test_night_has_an_s_curve...`.
+  Captures `production/qa/evidence/cour-courbe-s-2026-12-10/`. data_version 194.
+- 2026-12-10 (Claude, fil « Audit AAA : lot de constats 3 ») : **constat 23 étendu à tous les écrans** : 46 tailles
+  de texte sous 18 px relevées à 18 (accueil, lancement, chargement, salon coop, hub, marchand, méta, crédits,
+  entraînement, `levelup_ui` hors bande, `arena.tscn` Items) ; garde-fou `text_size_floor_test.gd` sur tout `src/ui`
+  et `hub.gd` (exempté : `net_debug_overlay.gd`). Cartes d'amélioration : la ligne de rareté ne se coupe plus au
+  milieu du nom (« SUPER » / « RARE »), `LevelupCard.rarity_text` (espaces insécables), test
+  `levelup_rarity_line_test.gd`. Revérifié sur main : 18 (hub, plus de chevauchement). Captures
+  `production/qa/evidence/textes-18px-2026-12-10/`. Aucune donnée JSON touchée (pas de data_version).
+- 2026-12-10 (Claude, retours en jeu sur les boss + Tireur) : **Mère-Crachat** : vrai laser depuis l'os `canon`
+  (`src/vfx/laser_beam_fx.gd`, bloc `jet > beam` de `bosses.json`, `MereCrachat.beam_reach`), canon rigide qui rentre
+  avant la fermeture de la bouche (`rig_boss_tripo.py`), pieds plantés par IK et clips de crapaud (saut « hop », écrasement
+  à la mort) dans `crapaud()`. **Grand Recycleur** : fer sombre, seul le four brille (carte `*_lueur.webp` peinte par
+  `emission_mask`, surcouche en `EMISSION_OP_MULTIPLY` dans `boss_model.gd` : l'ADD délavait les boss Tripo) ; onde de
+  choc = vague de pierre et braises (`src/vfx/shockwave_fx.gd`, `boss_base.spawn_shockwave`). **Mort des boss** : plus
+  de corps blanc (`rim_flash.gd clear()` remet l'émission à zéro). **Tireur Tripo** branché (`rig_tireur`, 10 os,
+  `enm_tireur_tripo_rig.glb`). Test `tests/unit/bosses/boss_retours_jeu_test.gd`. Captures
+  `production/qa/evidence/boss-retours-2026-12-10/`. **Grappin du Contremaître** : lancé avec la chaîne du modèle (os `chaine_1` → `crochet`
+  de la main gauche), qui se démultiplie avec des copies d'un maillon du modèle (`src/gameplay/bosses/grappin_chaine.gd`,
+  `bosses.json > contremaitre > grappin_chaine`, test `boss_grappin_chaine_test.gd`, captures
+  `production/qa/evidence/grappin-chaine-2026-12-10/`, `tools/qa/capture_grappin_chaine.gd`). data_version 193.
+  Reste : préparation de la Fonte encore en anneau plat.
+- 2026-12-10 (Claude, fil « Corriger la vie de l'Arcanique ») : **l'Astrarique fermée n'est plus intouchable** : elle
+  encaisse ×0,1 des dégâts hors récupération et Étourdi (`bosses.json > astrarique > guard`, `boss_guard.gd`). État
+  fermé lisible : coque violette autour d'elle qui s'illumine à chaque coup (`boss_guard_shell.gd` + shader), barre de
+  boss voilée de violet et hachurée, « PROTÉGÉE · DÉGÂTS ×0,1 » puis « OUVERTE ! FRAPPE » (`hud_boss_bar.gd`).
+  GDD Boss scriptés mis à jour. Captures `production/qa/evidence/astrarique-garde-2026-12-10/`
+  (`tools/qa/capture_astrarique_garde.gd`). data_version 191. Suite : Juan David juge en jeu (F1 > Astrarique).
+- 2026-12-10 (Claude, Contremaître robot branché) : le robot Tripo (PR 286) remplace l'ancien Contremaître. 15 clips
+  par images clés sur son squelette Mixamo (`tools/blender/anime_boss_tripo.py -- robot`, à relancer depuis le GLB
+  sans clips de /mnt/project-files/robot-steampunk/) ; `scene_repli` = ancien rig ; chaîne simulée branchée
+  (`boss_model.gd` installe `chaine_vivante.gd`) ; `glow_tint` sombre (#100402 : plus clair, le robot virait au rose).
+  Tireur : aucun GLB Tripo sur le PC ni dans le compte Tripo connecté, Juan David doit le télécharger depuis tripo3d.ai.
+  Captures `production/qa/evidence/boss-tripo-branches-2026-12-10/planche-contremaitre.jpg`. data_version 190.
+- 2026-12-10 (Claude, fil « Refaire l'accueil au niveau AAA ») : **écran d'accueil refait** après critique d'un agent
+  extérieur (`production/audits/2026-12-10-accueil-aaa.md`) : menu aligné à gauche, voile sombre, un seul état actif
+  (survol = focus), bandeau acier pâle désaturé, appuyé écrasé, liens secondaires en grille à deux colonnes, cartouche
+  « TEST » sur l'Entraînement, stats en pied de page, aide des touches clavier / manette, apparition en cascade
+  (`main_menu.gd`, `ui_theme.gd` MenuItem, `celeste_box.gd` bandeau ancré à gauche, `fr.po` / `en.po`). Captures
+  `production/qa/evidence/accueil-aaa/` (`tools/qa/capture_accueil_aaa.gd -- apres fr`). Reste : indicateur
+  « Sauvegarde » au lancement (autoload `SaveIndicator`).
+- 2026-12-10 (Claude, audit AAA constat 24, `net_session.gd`) : **`net_session.gd` passe de 2 712 à 1 505 lignes, sans
+  changement de comportement** : six modules sans nœud dans `src/net/` (`net_auth.gd` poignée de main et connexions,
+  `net_resume.gd` reconnexion, reprise et gains de méta, `net_lobby.gd` salon et démarrage, `net_tick.gd` tick fixe et
+  réception, `net_requests.gd` demandes des invités et signaux, `net_stats.gd` journal et F3). L'état reste sur la
+  session (lu et écrit par `_s`) ; les 24 `@rpc`, l'API publique et `_on_local_frame` restent sur le nœud et relaient.
+  Test `tests/unit/net/net_session_split_test.gd`. Aucune donnée touchée (pas de data_version). Constat 24 terminé.
+- 2026-12-10 (Claude, fil « lot de constats libres », audit AAA constat 8, lot 2) : **les 6 épiques de famille
+  changent le combat** (GDD Objets R16, lot 2) : Éclats du bourreau (`kill_shards`), Danse des lames (`whirl_cleave`),
+  Sang de la meute (`kill_pulse`), Plaques réactives (`guard_shock`), Résonance (`skill_nova`), Arrivée fracassante
+  (`dash_landing`) ; chacun garde ≈ la moitié de sa stat. Code `item_behaviors.gd` (même branchements que le lot 1 ;
+  `on_kill` protégé contre la récursion pour tous les effets d'élimination). `effect_points` 3,5 (hors pool des
+  Uniques). Équilibrage : `boss_ttk_test` voit le Fantassin sortir de l'écart « final court » (118 s). Traductions
+  fr/en. Captures `production/qa/evidence/objets-epiques-2026-12-10/` (`capture_objets_comportement.gd -- epiques`).
+  data_version 196. Reste lot 3 : super rares génériques, synergies nommées. Non joué manette en main.
+- 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, fin) : **`arena_grade.json` et blocs `lighting_*`**
+  (`arena_layout.json`, `arena_fonderie.json`) ramenés à des notes d'une ligne ; ancien texte dans
+  `design/gdd/arene-procedurale.md` (« Historique des réglages »). `doc_fields_test.gd` couvre `arena_grade` et ne saute
+  plus les blocs `lighting_*`. Aucune valeur ne change. Constat 25 terminé.
+- 2026-12-10 (Claude, nouveaux modèles 3D branchés) : **les 3 boss Tripo sont en jeu** (Mère-Crachat = Crapaud,
+  Grand Recycleur = Rouages, Astrarique = Arcanique). Clips posés par images clés sur les squelettes de la PR 289
+  (`tools/blender/anime_boss_tripo.py`, mêmes noms que les anciens clips, textures en WEBP : la couleur JPEG ne
+  s'ouvrait pas dans Godot 4.7.2) ; `bosses.json > model > scene` = `*_tripo.glb`, `scene_repli` = ancien `*_rig.glb`
+  (`BossModel.scene_path`) ; lueur de télégraphe par couche additive (`model.glow_tint`). Contremaître : robot sans
+  clips, ancien modèle gardé. Tireur : aucun modèle Tripo dans le dépôt ni les fichiers du projet. Captures
+  `production/qa/evidence/boss-tripo-branches-2026-12-10/`. data_version 188. Suite : Juan David juge les animations en jeu (premier jet).
+- 2026-12-10 (Claude, retour de Juan David) : **plus de musique de boss « 8 bits »**. Les 9 boucles synthétiques
+  `assets/audio/music/boss_<boss>_0..2.wav` et leur générateur `tools/gen_music_placeholders.py` sont supprimés (Juan
+  ne veut plus jamais de musique faite par un agent). Combat de boss : `combat_final` / `combat_<boss>` / repli
+  `combat_contremaitre.wav` du dossier local (`audio.json > music.boss_local_fallback`, `MusicModel.boss_local_themes`),
+  sinon `arena.ogg` (CC0). Test garde-fou : toute piste de `assets/audio/music` doit être créditée dans `CREDITS.md`.
+  Vérifié en jeu (Entraînement, Mère-Crachat et Grand Recycleur) ; capture `production/qa/evidence/musique-boss-sans-8bits-2026-12-10.jpg`.
+  Le clone `best-slayer-neuf` du PC n'avait pas le dossier local de musique : copié depuis l'ancien `best-slayer`.
+- 2026-12-10 (Claude, audit AAA levier 1 « impact », fil impacts et game feel) : **vibrations de la manette** (PR 312)
+  : chaque secousse du héros local fait vibrer la manette qui joue (moteur léger pour les coups, lourd au-delà de
+  `strong_from` : finisher, coup reçu, ultime), `src/core/feedback/haptics_model.gd`, `Feedback.rumble`, branché dans
+  `hero_camera.gd > add_shake` ; option Jeu > Vibrations de la manette (`gameplay.vibration`) ; `feedback.json > haptics`.
+  **Coup qui vide une vague ponctué** (PR 314) : `Feedback.wave_finale()` appelé par `wave_manager.gd > _end_wave` (et
+  au passage en pause chez l'invité) : gel 150 ms, secousse 0,75, coup de caméra, onde au sol, éclatement ×2 ; rien
+  au chronomètre ni pour un boss ; `feedback.json > last_kill`, data_version 186. Tests
+  `tests/unit/feedback/haptics_model_test.gd`, `feedback_wave_finale_test.gd` ; captures
+  `production/qa/evidence/vibrations-2026-12-10/`, `fin-de-vague-2026-12-10/`. Non testé manette en main.
+- 2026-12-10 (Claude, audit AAA constat 16, 2e passe après la planche de la PR 304) : **zones au sol, deuxième
+  passe**. Acide : liquide vivant (bord rongé `acid_bite`, bulles qui gonflent puis crèvent avec un éclair, veines et
+  scintillements, ménisque et écume, anneau de sol attaqué), couche `gerbes` (projections continues), vapeur verte plus
+  dense. Foudre après l'éclat : résidu sombre net, fissures fines en étoile (`crack_count`, `crack_width_m`) qui
+  crépitent, arcs rares. Foudre en charge : l'effet naissait dans `_ready` de `hazard.gd`, avant que l'appelant pose la
+  position, donc au centre de l'arène (l'« arc géant » vers la caméra) ; il naît maintenant à la première image
+  physique, et les arcs restent dans l'anneau (`ring` 0,15-0,6). Feu : deux couches de flammes (cœur haut `tall` 1,9,
+  langues du bord), hauteur tirée au hasard (`tall_jitter`) et balancement (`sway`) ; air qui tremble plus fort
+  (`distortion` 0,02, `ripple`, `fog_disabled`). `fx_telegraph_decal.gdshader` passe en `fog_disabled` (utilisé
+  seulement par `src/vfx/telegraph_decal.gd`, aucune scène). Pire cas 8 × 55 = 440 particules (budget 450).
+  Régression testée (`test_lightning_charge_is_born_where_the_caller_places_the_zone`, vue rouge sur l'ancien code).
+  Preuves : `production/qa/evidence/vfx-aaa-zones-v2-2026-12-10/`. data_version 182.
+- 2026-12-10 (Claude, audit AAA constat 11, fin) : **objets ramassés dans un fil discret à gauche**, au-dessus des
+  offres en réserve, au lieu des bandeaux du haut-centre (« PUISSANCE BRUTE », « ÉRUPTION ARDENTE » empilés en combat).
+  Une ligne par objet (nom à la couleur de rareté, effet dessous, plaque sombre), 3 au plus, 3 s chacune ; le fil
+  attend pendant une pause. Nouveau `src/ui/hud_pickup_feed.gd`, branché dans `hud.gd > _on_item_added` ; réglages
+  `hud.json > pickup_feed` ; `data_version` 185. Les vagues, événements, boss et transformations restent dans le
+  bandeau. Tests `tests/unit/ui/hud_pickup_feed_test.gd` (3 cas) et `hud_announce_test.gd` (ramassage hors bandeau, à
+  gauche). Captures (`tools/qa/capture_texte_objet.gd`, Radôme) : `production/qa/evidence/fil-objets-2026-12-10/`
+  (1600×900 avant/après, 1280×720). Constat 11 clos.
+- 2026-12-10 (Claude, audit AAA constat 26, stabilité) : suite complète relue pour ses erreurs moteur (3 254 cas verts,
+  19 min). Corrigé en partie : `hud_extra.gd` passe le boss à `_boss_died` par `weakref` (un boss libéré juste après sa
+  mort faisait échouer l'appel différé, carte de mort jamais traitée) ; `hud_gates.gd` n'appelle plus
+  `unproject_position` sur une porte derrière la caméra. Test : `tests/integration/ui/hud_stability_test.gd`. Restent,
+  sans effet en partie : « material is null » (rendu factice du mode sans écran), get_node hors arbre dans
+  `feedback_service.gd` (signalé au fil game feel) et `health_bar_3d.gd` hors arbre dans un test.
+- 2026-12-10 (Claude, audit AAA constat 11, suite de #274) : **6 chiffres de dégâts au plus à l'écran, les plus gros
+  gardés.** Un nouveau chiffre plus gros que le plus petit affiché le remplace (fondu 0,08 s), sinon il n'apparaît pas ;
+  la cible garde son regroupement, donc ses coups suivants s'additionnent et peuvent reprendre une place.
+  `DamageNumberModel.cap_slot`, `feedback_service.gd > _make_room_for_number`, réglages `feedback.json > numbers >
+  max_on_screen` (6) et `evict_fade_s` ; `data_version` 184. Test `tests/unit/feedback/damage_number_count_cap_test.gd`
+  (6 cas, vu échouer sans plafond). Capture du combo de l'audit (`tools/qa/capture_melee_heros.gd`) : 15 chiffres → 6,
+  `production/qa/evidence/chiffres-6-max-2026-12-10/`. Reste du constat 11 : objets ramassés hors du bandeau du haut.
+- 2026-12-10 (Claude, fil « Ajouter un accès test aux boss », demande de Juan David) : **mode Entraînement** façon
+  Practice Tool, pour voir les boss sans jouer 20 manches. **Éditeur Godot seulement** (`OS.has_feature("editor")`,
+  `src/gameplay/match/practice_rules.gd`) : jamais dans un export, debug ou release. Accueil → « Entraînement (test des
+  boss) » (ligne à part sous Hub / Cour / Crédits) → arène de la carte choisie, sans vagues ni mutateurs, 999 vies.
+  **F1** ouvre le panneau (`src/ui/practice_panel.gd`, le jeu continue derrière) : invoquer Contremaître, Mère-Crachat,
+  Grand Recycleur ou Astrarique (PV et dégâts normaux, `wave_manager.gd > practice_spawn_boss`), retirer le boss,
+  invincible (`hub_mode` : invulnérable + ultime rechargé), dégâts ×1/×3/×10 et recharges rapides (modificateurs du
+  bloc de stats, source `practice`), +1 niveau (offre de niveau normale). Fin de partie non inscrite au profil
+  (`MatchServer.practice`), pas de suspension. Aucune donnée ni règle de combat touchée. Tests
+  `tests/unit/match/practice_rules_test.gd`, `tests/integration/match/practice_mode_test.gd` ; captures
+  `tools/qa/capture_entrainement.gd` → `production/qa/evidence/entrainement-2026-12-10/`.
+- 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, suite) : **`loot_items.json`** : 7 champs de doc
+  ramenés à une ligne, ancien texte dans `design/gdd/objets-et-raretes.md` (« Historique des réglages ») ; aucune valeur
+  ne change ; `doc_fields_test.gd` couvre le fichier. Reste : blocs `lighting_*` et `arena_grade.json` (après la PR 309).
+- 2026-12-09 (Claude, audit AAA constat 8, lot 1) : **légendaires génériques qui changent le jeu** : les 6 légendaires
+  de famille deviennent Lame du Carnage (victimes qui explosent), Lame-tempête (onde tranchante tous les 6 coups),
+  Cœur de titan (onde qui soigne sous 35 % de PV), Carapace d'épines (renvoi + étourdissement au contact), Catalyseur
+  (3 attaques qui explosent après la compétence), Pas de foudre (dash qui foudroie et étourdit). Stats réduites de
+  moitié, effet de 4 points. Code `src/gameplay/items/item_behaviors.gd` (branché dans `player.gd`), valeurs
+  `loot_items.json > special_params`, GDD Objets & raretés R16, data_version 183. Tests
+  `tests/unit/items/item_behaviors_test.gd`, `tests/integration/items/item_behaviors_combat_test.gd`. Captures
+  `tools/qa/capture_objets_comportement.gd` → `production/qa/evidence/objets-comportement-2026-12-09/`. Suite : lot 2
+  (épiques génériques), lot 3 (super rares), synergies nommées. Non joué à la main.
+- 2026-12-10 (Claude, audit AAA constat 16, portails AAA ; retour de Juan David « même le portail d'apparition est
+  trop primaire ») : **déchirures de vague et portail de la Faille refaits en couches** (`src/vfx/aaa/fx_portal.gd`).
+  Couches : distorsion de l'espace (relit l'écran, réfraction colorée), fente (fissure incandescente qui court dans
+  l'air puis se déchire, bords irréguliers, filet blanc-chaud, langues de lumière, vide intérieur aspiré, éclairs
+  internes ; vortex tournant pour la Faille), grande lueur, sol brûlé fendu de veines qui pulsent (cercle de runes
+  tournant sous la Faille), traits aspirés, braises, lumière qui pulse et éclaire le sol. Chaque ennemi né à moins de
+  `spawn_radius` m d'une porte (groupe `enemy`, donc aussi chez l'invité) : flash, gerbe éjectée vers l'arène, onde au
+  sol, pic de lumière. Fermeture : la fente se résorbe puis implose ; le portail de la Faille se résorbe sur place
+  quand son point d'intérêt disparaît (`FxPortal.release`, hôte et invité). Mode photosensible : pas d'éclairs, éclats
+  réduits, un flash au plus toutes les 0,34 s. Shaders `fx_portal_{rift,distort,ground,sprite,mote}.gdshader`
+  (l'ancien `fx_wave_tear.gdshader` est supprimé ; l'arche reste pour `look.style` = "arch"). Textures : Kenney
+  Particle Pack (CC0, via OpenGameArt ; `assets/vfx/textures/kenney/LICENSE.txt`) et `fx_cracks.png`
+  (`tools/vfx/gen_portal_textures.py`). Réglages : `arena_waves.json > gates > look > fx` et `> rift > look`
+  (décisions gardées : 4 portes au plus, déchirures temporaires, Faille violette, un son par groupe).
+  `data_version` 178. Tests : `tests/unit/vfx/fx_portal_test.gd` (8 cas), `wave_gates_flow_test` attend l'implosion.
+  Preuves Vulkan (lavapipe) avant/après : `production/qa/evidence/vfx-aaa-portails-2026-12-10/` (`avant-*`, `apres-*`,
+  planche `planche-avant-apres.jpg`), tutoriel (`tuto-*`) et invité en coop (`invite-*`, OpenGL) ; capture
+  `tools/qa/capture_portails_aaa.gd` et `capture_portails_invite.gd`. Reste à juger en jeu : intensité de la
+  distorsion en mouvement, lisibilité de 4 portes + Faille dans une grosse vague, vortex `rift_swirl` (réduit à 0,55).
+- 2026-12-10 (Claude, audit AAA constat 16, retour de Juan David « la flaque feu n'est pas bien ») : **zones au sol
+  et coups d'élément refaits en couches**. Nouveau module `src/vfx/aaa/fx_ground_zone.gd`, posé par `hazard.gd` à
+  côté de la zone (nœud du groupe `fx`, marqué `fx_local`, jamais répliqué ; le genre vient de la couleur, donc
+  l'invité joue le même effet) : (1) sol peint `fx_zone_ground.gdshader` — feu : sol carbonisé, veines de lave qui
+  pulsent, bord qui brûle, brûlure étoilée qui déborde ; foudre : anneau de runes et arcs qui rampent pendant la
+  charge, éclat, brûlure bleu-noir qui crépite puis s'éteint ; acide : bain sombre, bulles qui gonflent et crèvent,
+  ménisque vert vif ; naissance (la zone s'étend, chauffée à blanc) et fin (refroidit, s'évapore, se dissout) ;
+  (2) particules continues `fx_zone_particle.gdshader` (flammes peintes tordues par un bruit, braises étirées,
+  arcs, bulles) et `fx_zone_smoke.gdshader` (fumée éclairée par dessous) ; (3) lumière qui vacille ; (4) air qui
+  tremble au-dessus du feu (`fx_zone_haze.gdshader`, qualité haute). Le disque de télégraphe reste pendant
+  l'avertissement et s'efface quand la flaque brûle (le bord qui brûle marque le danger). Flaques d'acide sombres de
+  la Mère-Crachat reconnues par `zones > alias_colors`. Coups de foudre / feu / Faille : recettes en 4-5 couches
+  (toile d'arcs, éclairs, étoile, anneau, étincelles ; éclat de feu, langues de flamme, braises, fumée ; vortex,
+  étoile, volutes, onde au sol). Textures : **Particle Pack de Kenney, CC0** (OpenGameArt ; sources sous
+  `assets/vfx/textures_cc0/kenney_particle_pack/`, ignorées par Godot, crédit `assets/vfx/CREDITS.md`) → atlas
+  `assets/vfx/zones/` et planches `arc_web`, `flame_tongue` par `python3 tools/vfx/build_zone_textures.py`.
+  `fx_flipbook_add.gdshader` passe en `fog_disabled` (le brouillard s'ajoutait aux mélanges additifs). Budget :
+  `zones > max_rich` 8 zones avec particules (au plus 54 chacune, test ≤ 450), `max_lights` 4, réservoir des
+  planches inchangé (682 ≤ 700) ; qualité basse : couches optionnelles et air qui tremble retirés ; mode
+  photosensible : arcs adoucis, éclats ×0,4. Réglages : `feedback.json > zones` (nouveau), `flipbooks > sheets /
+  effects` ; data_version 178. Test : `tests/unit/vfx/fx_ground_zone_test.gd` (11 cas) et `fx_flipbooks_elements_test`
+  mis à jour. Preuves (Vulkan logiciel, caméra de jeu, 5 ennemis) : `production/qa/evidence/vfx-aaa-zones-2026-12-10/`
+  (`tools/qa/capture_vfx_zones.gd`). **Attention captures** : le `settings.cfg` de la machine garde
+  `colorblind_mode = tritanopia` (feu rose, foudre blanche : les preuves de la PR 303 en souffrent) ; le script de
+  capture force « none » sans enregistrer. Reste à juger en jeu : densité des flammes avec 6-8 flaques, lumière des
+  zones sur l'éclairage des arènes, lisibilité du bord de la flaque sous la mêlée ; le télégraphe partagé
+  (`fx_telegraph_decal`) n'a pas été touché.
+- 2026-12-10 (Claude, fil « Continuer l'audit AAA restant », constat 25, suite) : **`bosses.json` et `enemies.json`**
+  ramenés à des notes d'une ligne (18,1 → 13,0 Ko et 8,6 → 5,7 Ko) ; ancien texte tel quel dans `design/gdd/boss-scriptes.md`
+  et `design/gdd/ia-ennemie.md` (« Historique des réglages »). Aucune valeur ne change. `doc_fields_test.gd` couvre ces
+  deux fichiers. Reste : `loot_items.json` (après la PR 283) et les blocs `lighting_*` (constat 6, en cours dans ce fil).
+- 2026-12-09 (Claude, fil « Vérifier le squelette du robot », demande de Juan David) : **modèle Tripo « robot
+  steampunk » corrigé pour le Contremaître** (le boss au grappin ; ses attaques seront revues ensuite).
+  `assets/models/bosses/bos_contremaitre_robot.glb` (script `tools/blender/fix_contremaitre_robot.py`, brut dans
+  /mnt/project-files/robot-steampunk/) : poids des doigts reportés sur les mains (le marteau et la chaîne ne se
+  tordent plus), 5 os de chaîne `chaine_1`..`crochet` sous `mixamorig_LeftHand`, pièces de métal rigides, hauteur
+  2,988 m = ancien GLB (×2,1 en jeu), textures 2K JPEG (31 → 4,7 Mo). Chaîne physique :
+  `src/gameplay/bosses/chaine_vivante.gd` (SpringBoneSimulator3D, repère du monde, capsules de jambe), réglages
+  `bosses.json > contremaitre > chaine_vivante`. **Pas encore branché** : `model.scene` reste
+  `bos_contremaitre_rig.glb`, le robot n'a aucun clip (à recibler : idle, move, windup/attack hook, pilon, chain,
+  furnace, death…). Test `tests/unit/bosses/chaine_vivante_test.gd` ; captures
+  `tools/qa/capture_chaine_robot.gd` → `production/qa/evidence/chaine-robot-2026-12-09/`.
+- 2026-12-10 (Claude, audit AAA constat 24, partie 2, partiel) : **`player.gd` encore allégé, sans changement de
+  comportement**, de 3 199 à 2 589 lignes (−610). Six modules sans nœud (RefCounted, créés avec le héros : les relais
+  marchent avant `_ready`, l'arbre du héros ne change pas ; l'état reste sur le héros, lu et écrit par `_h`) dans
+  `src/gameplay/player/` : `hero_ultimate.gd` (charge par les coups, refus, départ, Tempête, Ressac d'acier),
+  `hero_emprise.gd` (marques, arrachage, éclat, touches de lame), `hero_skill.gd` (lancer, rappel, Moulinet-Lame, Estoc
+  chargé armé, rattrapage, invite et recharge du HUD, garde d'entraînement de Brèche), `hero_hurt.gd` (profil de
+  Combat, multiplicateur, Mur d'acier, esquive lue, Second souffle, riposte, mort), `hero_items.gd` (prise d'objet,
+  transformations, copie sur réplique, Bastion), `hero_sheet.gd` (réglages du contrôleur, fiche du héros, touches de
+  secours). Code déplacé tel quel ; 31 relais d'une ligne gardés dans `player.gd` (mêmes noms, mêmes signatures, mêmes
+  connexions aux signaux de Combat). Laissés en place pour ne pas entrer en conflit avec la PR 283 (objets) :
+  attaque de base, ruées et dash, `on_damage`, `on_enemy_killed`, déclarations d'état (la PR 283 garde un seul conflit
+  avec main, déjà présent avant, sur les `const` du haut du fichier : vérifié par `git merge-tree`). Aucune donnée
+  touchée. Test `tests/unit/player/player_split_test.gd` (+6 cas) ; les tests qui lisent le source de `player.gd`
+  (`ground_hit_test`, `enemy_sound_identity_test`, `end_recap_model_test`, `input_frame_test`) lisent aussi les
+  nouveaux modules. Suite rapide : 2 103 cas verts ; intégration heroes, net, coop, combat, controller, roster_combat,
+  match_server, hub, forge_shop : 586 cas verts. Aucune capture (refactor pur, rien de
+  visible ne change). Reste pour une partie 3 (cible 1 500 lignes) : attaque de base et ruées (≈ 600 lignes, après la
+  PR 283), `on_damage` et réactions aux kills, arrivée et réapparition (≈ 80), répliques réseau (≈ 70), XP.
+- 2026-12-10 (Claude, audit AAA constat 16, suite de la PR 292) : **les 4 planches orphelines branchées** (`lightning_bolt`,
+  `lightning_ring`, `flame_lick`, `rift_swirl`). (1) Coups du héros typés : `Feedback._impact` ajoute par-dessus l'impact
+  l'effet de l'élément (`flipbooks > element_effects` : foudre → éclair + anneau bleus, feu → langues de flamme
+  orange, Faille → vortex violet ; effets du héros, estompés devant lui). (2) Zones au sol (`hazard.gd`) : explosion de
+  l'affixe Instable → anneau et arcs bleus ; flaque de l'Incendiaire → flammes relancées toutes les `zone_refresh_s` sur
+  un anneau au sol. Choix par la COULEUR de la zone (`DangerPalette.role_of`, `flipbooks > zone_effects`) : elle est
+  répliquée chez l'invité, le type de dégâts ne l'est pas ; flaques vertes de la Mère-Crachat : rien. (3) Portail de la
+  Faille (`RiftDirector.portal_visual`, aussi tutoriel et invité) : vortex en boucle (`FxFlipbooks.attach_loop`,
+  `flipbooks > loops > rift_portal`). Tout passe par `fx_flipbooks.gd` et `FxFreeze` (gel pendant l'arrêt sur image).
+  Nouvelle clé de couche `ring` (naissance sur un anneau au sol). `rift_swirl > amount` 1 → 2. `data_version` 176.
+  Test `tests/unit/vfx/fx_flipbooks_elements_test.gd` (8 cas, dont « aucune planche orpheline ») ; budget des
+  particules compte les boucles. Capture `tools/qa/capture_flipbooks_elements.gd`, preuves
+  `production/qa/evidence/flipbooks-elements-2026-12-10/` (OpenGL). Reste à juger en jeu : densité des flammes de
+  Sévère (une flamme par coup), lisibilité des arcs de l'Instable dans une grosse vague, vortex du portail sous Vulkan.
+  Non branché : la chaîne d'éclairs du héros passe déjà par l'impact de foudre (aucune retouche de `player.gd`).
+- 2026-12-10 (Claude, audit AAA constat 25, suite) : **champs de doc des JSON restants ramenés à une note d'une ligne**
+  (≤ 300 caractères), même méthode que les PR 297 et 300. Fichiers : `arena_maps`, `arena_layout`, `arena_radome`,
+  `alpha`, `currencies`, `events`, `forge`, `hero_controller`, `meta`, `mutators`, `stats`, `tutorial`, `heroes/roles`
+  (68,6 → 54,0 Ko). L'ancien texte est déplacé tel quel dans le GDD concerné, section « Historique des réglages de … »
+  (arène procédurale, menus et hub, monnaies, événements, artisanat, contrôleur du héros, méta-progression, mutateurs,
+  stats, tutoriel, héros et compétences). Aucune valeur de jeu ne change ; `data_version` +1. Test :
+  `tests/unit/data/doc_fields_test.gd` étendu à ces fichiers. Laissés : les blocs `lighting_*` d'`arena_layout.json` et
+  `arena_grade.json` (constat 6, autre fil), `bosses.json` et `enemies*.json` (en pause), `loot_items.json` (PR 283).
+- 2026-12-10 (Claude, audit AAA constat 25, suite) : **même méthode pour huit fichiers de plus**. Champs `_doc` / `_<clé>`
+  réduits à une ligne (ce que c'est, unité, sens) dans `assets/data/heroes/{fantassin,severe,breche,demain_9}.json`,
+  `arena_waves.json`, `net.json`, `hud.json`, `arena_fonderie.json` ; ancien texte repris tel quel dans
+  `design/gdd/heros-et-competences.md` (4 sections), `vagues-et-apparitions.md`, `multijoueur-pve.md`, `hud-de-combat.md`
+  et `arene-procedurale.md`, section « Historique des réglages de `<fichier>.json` ». Tailles (octets) : fantassin
+  29 254 -> 19 564, severe 29 239 -> 21 923, breche 25 467 -> 18 466, demain_9 19 101 -> 13 416, arena_waves 17 671 ->
+  10 369, net 11 516 -> 6 560, hud 11 994 -> 8 011, arena_fonderie 10 731 -> 5 077 (total 154 973 -> 103 386). Aucune valeur
+  de réglage changée (comparaison des clés sans `_` par script) ; aucun code ni test ne lit ces clés `_` (grep des 51 noms ;
+  les `_doc` des tests sont synthétiques). `doc_fields_test.gd` étendu à ces fichiers. data_version 175. Non touchés :
+  `arena_grade`, `loot_items`, `bosses`, `enemies`, et `arena_maps` / autres fichiers restants.
+- 2026-12-10 (Claude, audit AAA constat 24, partiel : 3 extraits sur la cible) : **`player.gd` découpé, sans changement
+  de comportement**, de 3 796 à 3 199 lignes (−597). Trois nœuds enfants créés avec le héros (les relais marchent avant
+  `_ready`, nettoyés s'il est libéré hors de l'arbre) : `src/gameplay/player/hero_camera.gd` (« HeroCamera » : bras,
+  épaule, champ de vision du dash et plan d'ultime, secousse et kick, aide de mêlée, visée au centre de l'écran),
+  `hero_hit_present.gd` (« HeroHitPresent » : épée et rallonge d'énergie, auras des armes, arcs et entailles du coup),
+  `hero_prediction.gd` (« HeroPrediction » : pas prédits, rejeu, accusés de l'hôte, correction douce, contact prédit).
+  Code déplacé tel quel, mêmes appels aux mêmes endroits du pas, tweens et effets toujours créés sur le héros. Relais
+  fins gardés dans `player.gd` pour les autres fichiers, tests, outils et PR ouvertes (`add_shake`, `add_kick`,
+  `set_camera_assist`, `_rotate_camera`, `_update_camera`, `_pulse_sword`, `_show_sword_arc`, `enable_prediction`,
+  `queue_net_ack`, `predicted_contact`, propriétés `_shake`, `_base_fov`, `camera_*`, `_sword_mesh`, `_tick_budget`…).
+  Aucune donnée touchée. Test `tests/unit/player/player_split_test.gd` (5 cas). Intégration controller, coop,
+  heroes, net, combat, match, aim_cursor, roster_combat : verte avant et après chaque extrait (le bruit « p.d == 0 » de `aim_cursor_test` existe aussi sans la découpe, 1 passage sur 3). Preuves
+  `production/qa/evidence/player-decoupe-2026-12-09/` (`planche-avant-apres.jpg` : combat de l'audit
+  rejoué par `tools/qa/capture_melee_heros.gd`, OpenGL ; même cadrage, mêmes dégâts et PV, mesures de visibilité
+  identiques dans `avant/` et `apres/` ; seules les particules en temps réel diffèrent). Suite rapide après fusion de
+  main : 2 094 cas verts ; intégration (+ arena_combat, fonderie_layout) 583 cas verts. Pour
+  atteindre 1 500 lignes, il resterait à sortir : ultime (≈ 190 lignes), passif Emprise (≈ 110), compétence et lames
+  (≈ 220), dégâts reçus et esquive lue (≈ 160), attaque et ruées (≈ 600, le cœur du combat, touché par la PR 283),
+  objets et transformations (≈ 120), fiche du héros et touches (≈ 90).
+- 2026-12-10 (Claude, audit AAA constat 25) : **données moins chargées de prose**. Les champs `_doc` / `_<clé>` de
+  `assets/data/feedback.json` (55,9 Ko -> 30,2 Ko, notes 32,5 Ko -> 6,8 Ko) et `audio.json` (38,1 Ko -> 34,9 Ko : seules
+  5 Ko de notes, le reste est de la donnée) tiennent en une ligne par réglage (ce que c'est, unité, sens). L'ancien texte
+  (dates, audits, PR, « avant : … ») est repris tel quel dans `design/gdd/feedback-et-juice.md` et
+  `design/gdd/sons-et-musique.md`, section « Historique des réglages » (une entrée par champ, chemin JSON puis texte).
+  Aucune valeur de réglage changée (clés sans `_` comparées avant/après par script). Aucun code ne lit ces clés sauf
+  `_doc_voix` (gardée, `audio_bus_mix_test`). Test `tests/unit/data/doc_fields_test.gd` : aucun champ `_…` > 300 caractères
+  ni multi-lignes, total borné. data_version 174. Reste : autres gros fichiers (`arena_waves` 10 Ko de notes, `bosses`,
+  `heroes/*`, `net`, `hud`) non traités ; `loot_items`, `arena_grade` et les héros sont aux mains d'autres fils.
+- 2026-12-10 (Claude, audit AAA constat 9 : animations du héros, Sévère, Demain-9, Brèche) : **un clip dédié par
+  pièce du kit, joué à vitesse 1**, pour les trois héros du roster (modèles Tripo, `roster_animator.gd`). Outil
+  généralisé : `tools/art/fabriquer_kit_heros.gd` (remplace `fabriquer_kit_fantassin.gd` ; le kit du Fantassin sort
+  identique octet pour octet) avec une table par héros (tranches, tenues, moment d'impact mesuré ou imposé, démarrage/
+  arrêt). `recibler_ual_fantassin.gd --cible=` recible la UAL directement sur le squelette Mixamo (corrigé : héros à
+  l'envers quand les axes avant étaient opposés). Kits : `assets/animations/{severe,demain_9,breche}_tripo_kit.res`.
+  Avant : clips accélérés ×2,9 à ×6,6 (Brèche compétence ×6,58, Demain coup 1 ×4,62, Sévère compétence ×5,26), après :
+  1,00 partout. Les coups de pied de Demain-9 (Mixamo étirés à 1 s) retrouvent leur vitesse d'origine. **Locomotion et
+  réactions** comme le Fantassin : démarrage/arrêt de course, impulsion et réception (`landed`), coup reçu par
+  direction (`hurt` + `hero_flinch.gd`), gros coup, mort à vitesse 1, fin de geste coupée au mouvement. Réglages :
+  `{severe,demain_9,breche}.json > poses > kit` (data_version 173). Identités gardées : robe de Sévère portée par le
+  tronc (aucun clip UAL pour elle), Demain-9 court au sol, Brèche bouclier (garde `Sword_Block`, marche bouclier
+  levé). Fenêtres de dégâts et timings inchangés. Test : `tests/unit/player/roster_kit_clips_test.gd` (chaque moment a
+  son clip, pas de doublon, vitesse 1, impact dans la fenêtre, coup reçu, pieds jamais sous le sol, héros debout à
+  l'image 0 — vu échouer avec l'ancien reciblage) ; `roster_combat_test.gd` mis à jour. Outils de preuve généralisés :
+  `tools/qa/capture_animations_heros.gd hero=<id>`, `tools/qa/capture_kit_heros_jeu.gd` (ex-`capture_kit_fantassin_jeu`).
+  Preuves : `production/qa/evidence/animations-heros-2026-12-10/`. **À juger en jeu** : ultime de Brèche (estoc qui
+  tord le buste), Poussée des remparts de Brèche (peu ample), coup 3 de Brèche faible, roulade de Demain-9 (coupée en
+  plein tour), coups reçus de Sévère peu amples, course de Brèche bouclier levé. **Reste** : pas latéraux (non décidé).
+- 2026-12-10 (Claude, audit AAA constats 3 et 16) : **outil de mesure de couverture fiabilisé**
+  (`tools/qa/mesure_couverture_heros.gd`, `tools/qa/coverage_rules.gd`). Cause des « 50 à 62 % » de « attaque après dash » :
+  le héros derrière un Tank translucide (PR 290) ; la différence avec/sans effets comptait la lumière/le liseré/le chiffre
+  vus sur le Tank et les pixels qui bougent seuls (92 à 176 px instables). Correctif : temps figé (`Engine.time_scale`),
+  second rendu `m0b` pour écarter les pixels instables, rendu `mf1` (sans ennemis, effets visibles) : un effet ne compte que
+  s'il est peint sur le héros. Groupes mesurés dès 5 %, argument 3 = repasse d'une seule capture. Test :
+  `tests/unit/qa/coverage_rules_test.gd` (+2, 7 verts). Mesure Fantassin (Vulkan logiciel, `main` sans la PR 292, non
+  fusionnée) : pire image 13 % (dash, traîne), « attaque après dash » 7,6 / 6,3 / 6,0 % sur 3 passages (ancienne règle
+  56 %) : **le héros n'est couvert à plus de 50 % sur aucune image**. Visible 53 % sur « attaque après dash ».
+  Rapport : `production/qa/lisibilite/couverture-fantassin-2026-12-10.md`. Rien ne change en jeu. Reste : refaire la mesure
+  après fusion de la PR 292 ; mesurer les 3 autres héros.
+- 2026-12-10 (Claude, audit AAA constat 16) : **bibliothèque de planches animées pour les effets**. 17 planches 8×8
+  (`assets/vfx/flipbooks/*.png` : fumées, feu, flamme en boucle, poussière, éclairs, étincelles, éclat, entaille,
+  onde de choc, orbe et vortex de Faille en boucle, volutes, éclatement de corps, braises), toutes calculées par
+  `python3 tools/vfx/gen_flipbooks.py` (aucune image tierce, donc pas de CREDITS ; graine fixe). Niveaux de gris
+  (R chaleur, G ordre d'érosion, A densité) teintés par un shader commun à érosion de l'alpha
+  (`assets/shaders/fx_flipbook.gdshaderinc`, variantes `_add` / `_mix`). Code `src/vfx/aaa/fx_flipbooks.gd` (réservoir
+  d'émetteurs par planche), branché sur les six effets : coup et finisher (`hit_impact.gd`, l'éclat de planche remplace
+  l'éclat fixe), mort d'ennemi (`feedback_service.gd > _on_killed`), dash de tous les héros (`dash_trail.gd`), orbe
+  ennemie (`projectile.gd`, cœur en boucle + traînée), explosion du Pétard (`Fx.explosion`, une ligne dans
+  `petard.gd`). Aucun modèle ni scène d'ennemi/boss touché. **Gel** : `src/vfx/aaa/fx_freeze.gd` met
+  `speed_scale = 0` sur les particules vivantes (planches, gerbes FxBursts, orbes) pendant l'arrêt sur image ; l'effet
+  du coup qui gèle joue quand même. Réglages `feedback.json > flipbooks` et `hitstop_freeze > particles`
+  (`flipbooks > enabled: false` = ancien rendu), data_version 172. Budget : 2 à 12 particules par effet, 624 au pire
+  (réservoirs pleins + 24 orbes), ≈ 8,7 Mio de mémoire vidéo (S3TC/BPTC avec mipmaps). Dash : couches sous 0,9 m
+  (≤ 50 % du héros). Tests `tests/unit/vfx/fx_flipbooks_test.gd` (12 cas ; le gel vu en échec sans le branchement),
+  `crit_flash_test.gd` adapté (plafonds du point 36 appliqués à l'éclat de planche). Preuves
+  `production/qa/evidence/vfx-planches-2026-12-09/` (`tools/qa/capture_flipbooks.gd`, Vulkan logiciel ;
+  `planche-avant-apres.jpg`, et `7-gel-a/b` : explosion figée pendant le gel). Couverture du Fantassin par ses propres
+  effets (`tools/qa/mesure_couverture_heros.gd`, Vulkan) : les effets du héros (`flipbooks > hero_effects`)
+  s'effacent entre la caméra et lui (`hero_cover > fade / radius_m`, `FxFlipbooks.set_hero`). Mesures après rebase
+  sur la PR 290 : toutes les images ≤ 12,5 % sauf « attaque après dash », déjà à **50,6 % sans les planches**
+  (`couverture-fantassin-sans-planches.md`) et 54 à 62 % avec (trois passages : le bruit d'un passage à l'autre est
+  de ±5 points ; avec le fondu, le groupe des planches seul tombe de 67 % à 33 %). Sur cette image, un seul
+  `Label3D` affiché seul donne déjà 71 à 78 % : la mesure n'y est pas fiable (héros dans un Tank estompé).
+  Avant la PR 290 : 17,5 %. Note : `amount_ratio` d'un GPUParticles3D tire les
+  particules au hasard (une gerbe de 3 sur 6 en donnait de 0 à 6) ; FxFlipbooks fixe donc `amount` par émetteur,
+  FxBursts garde l'ancien procédé (nombre d'étincelles variable). Reste à juger
+  en jeu : tailles et durées (fumées de mort, explosion), lisibilité dans une grosse mêlée ; planches prêtes mais pas
+  encore branchées : éclairs (`lightning_*`), flamme (`flame_lick`), vortex (`rift_swirl`) pour les kits.
+- 2026-12-10 (Claude, audit AAA constat 5, partie héros et planche ; ennemis, boss et arènes hors champ) :
+  **planche de direction artistique** en une page (`design/art/planche-direction.md`, image
+  `production/qa/evidence/direction-artistique-2026-12-09/planche-direction.jpg`, `tools/art/planche_direction.py`) :
+  palette (monde désaturé, lueurs en bordure, réservées), matières, réalisme / peinture 70 / 30, proportions, accent
+  par héros, silhouette sur fond sombre ; art bible § 0 et § 5 à jour. **Liseré d'accent** : contre-jour à la couleur
+  du héros qui n'éclaire que son modèle (calque de rendu 12, `light_cull_mask`, pas de brouillard), `src/vfx/hero_accent.gd`,
+  posé dans `player.gd > _ready` ; réglages `feedback.json > hero_accent` (énergie 5, recul 2,5 m, hauteur 1,8 m) et
+  `heroes/<id>.json > look > accent / accent_energy` : Fantassin turquoise `#40F2D9`, Brèche lilas pâle `#B9A0F0`,
+  Sévère cuivre rosé `#EDAA8A`, Demain-9 argent froid `#DCE6F5` (aucun n'a la teinte ET la saturation d'une couleur
+  réservée). **Matières des 4 héros Tripo harmonisées** (`toon.gd` : `tint`, `saturation` de l'albédo relue et
+  resaturée une fois par texture, `roughness_scale` / `metallic_scale` des cartes cuites ; `look` de chaque héros).
+  **Plus d'« ESSAI »** : `tripo_swap.gd` documente la version retenue, interrupteur `USE_TRIPO_MODEL` ; `hero_roster.gd`
+  idem. data_version 171. Test `tests/unit/vfx/hero_accent_test.gd` (15 cas), `toon_glow_test.gd` étendu ; suite rapide
+  2 034 cas verts. Preuves (Vulkan logiciel, la Cour) : `planche-heros-avant-apres.jpg`, mesure
+  `mesure-reperage.md` (`tools/qa/mesure_reperage_heros.py` : contraste du bord monte sur 7 captures sur 8, Fantassin
+  +0,3 à +0,5). À juger en jeu : force du liseré sur le PC (énergie, Fonderie et Radôme), Sévère moins rouge et
+  Demain-9 moins vert acide (saturation 0,75 / 0,6), les héros des menus (`hero_stage.gd`) ne passent pas par `Toon`.
+- 2026-12-10 (Claude, audit AAA constat 9 : animations du héros, Fantassin) : **un clip dédié par pièce du kit, joué à
+  vitesse 1**, sur le modèle Tripo (en jeu). Coup 1/2/finisher, Estoc chargé (tenue + fente), Lame montante, Moulinet,
+  attaque en dash, Lame boomerang, dash : tranches de la Universal Animation Library 1 et 2 de Quaternius (CC0,
+  téléchargées sur opengameart.org), reciblées (`tools/art/recibler_ual_fantassin.gd`, rendues sur place : la racine
+  qui avance est retirée), tranchées à la durée du coup en jeu et mesurées (moment d'impact = pointe d'épée la plus
+  rapide, méta `impact`) par `tools/art/fabriquer_kit_fantassin.gd`, cuites par `cuire_animations_tripo.gd -- kit`
+  (`assets/animations/fantassin{,_tripo}_kit.res`). Avant : clips Mixamo accélérés ×2,6 à ×6,2, estoc chargé = coup 1
+  figé, Lame montante = coup 2, dash-attaque = coup 1. **Locomotion** : démarrage et arrêt de course (composés : garde ↔
+  course, buste penché, genoux fléchis ; la course reprend au même instant du cycle), impulsion et réception de saut
+  (`landed`, seulement si la chute dépasse `land_min_fall_speed`, brève si le héros court). **Coup reçu** : nouveau
+  signal `player.hurt(origin, knockback)` ; coup de face (`Hit_Chest`) + `src/gameplay/player/hero_flinch.gd`
+  (SkeletonModifier3D, « additif » sans AnimationTree : buste, poitrine et cou penchent à l'opposé de l'attaquant, de
+  face, de dos ou de côté) ; gros recul (≥ `heavy_knockback`) → garde brisée. La fin d'un geste au-delà de la durée du
+  coup s'efface dès que le héros bouge (`tail_cancel`). Réglages : `fantassin.json > poses > kit` (data_version 170).
+  Gel sur coup : `Feedback.hitstop` fige déjà tous les `AnimationMixer` du corps ; la réaction au coup lit ce gel et
+  s'arrête aussi (testé). Fenêtres de dégâts et timings inchangés (présentation seulement ; l'impact du clip est calé
+  sur le premier tick actif comme avant). Plongée : poses fabriquées `proc/plunge_*` déjà dédiées (le ralenti
+  d'`attack_3` ne sert plus qu'à l'ancien modèle). Ultime : clip UAL déjà dédié, joué à 1 (au lieu de 0,89).
+  Test : `tests/unit/player/fantassin_kit_clips_test.gd` (13 cas : chaque pièce a son clip, pas deux pièces sur le même,
+  vitesse dans [0,9 ; 1,15], impact présent, réaction par direction, gel) ; vus échouer avec une vitesse 2 et avec
+  l'ancien axe vertical. Preuves : `production/qa/evidence/animations-heros-2026-12-09/` (planches avant/après image par
+  image, caméra de jeu avant/après). Outils : `tools/qa/capture_animations_heros.gd`, `capture_kit_heros_jeu.gd`,
+  `legender_planche.py`. Crédits : `assets/animations/CREDITS-fantassin-posture.md`. **À juger en jeu** : poids des
+  nouveaux coups (UAL plus « mannequin » que Mixamo), épée qui passe parfois derrière le corps (coups 1-2), réaction au
+  coup (16°, peut-être à monter), démarrage/arrêt (glissement léger des pieds au démarrage). **Reste** : pas latéraux
+  et virage (aucun clip CC0 de pas latéral avec épée ; le héros fait face à sa course, `hero_lean.gd` penche déjà dans
+  les virages), Sévère / Demain-9 / Brèche (`roster_animator.gd`) pas encore traités.
+- 2026-12-09 (Claude, squelettes des ennemis Tripo, option « mixte » choisie par Juan David) : **Faucheur, Tank au
+  bouclier et Pétard Tripo riggés et branchés**. Script unique `tools/blender/rig_ennemis_tripo.py <id> --src <brut>`
+  (bruts : `/mnt/project-files/ennemis-squelettes/bruts/`). Pétard (7 os) et Tank (13 os) : mêmes noms d'os que
+  `build_enemies.py`, leurs clips sont repris tels quels ; pièces dures (une île = un os) ; bras droit du Tank baissé
+  dans le repos. Faucheur : humanoïde Tripo gardé (65 os Mixamo + os `faux`), faux/épaulettes décollées du cou,
+  haillons reportés sur le buste (repérés à la couleur), pagne surtout au bassin ; ses 6 clips sont reportés depuis
+  `build_enemies.py` en rotations monde (bras en T abaissés de 72°). Tailles des anciens (2,0 / 2,13 / 1,09 m),
+  6 000 triangles chacun (budget du test), textures 2K WEBP (le JPEG sRGB de Blender, avec profil ICC, n'est pas lu
+  par Godot 4.7.2). Interrupteur `enemies.json > modeles_tripo > actif` (false = anciens modèles) ;
+  `enemy_shapes.gd > TRIPO_MODELS / model_path`. PV, types et IA inchangés. data_version non relevé (l’empreinte de contenu change ; évite un conflit à chaque fusion). Preuves :
+  `production/qa/evidence/ennemis-tripo-2026-12-09/` (`tools/qa/capture_ennemis_tripo.gd`). À valider au PC par
+  Juan David : déformations en mouvement, matière du Faucheur (rose pâle sous le rendu peint), bouclier du Tank tenu
+  sur le côté alors que le jeu le traite de face (`shield_half_angle`).
+- 2026-12-09 (Claude, audit AAA constat 17 « texte en français seulement ») : **jeu jouable en anglais**.
+  Nouveau `assets/i18n/en.po` (1356 entrées, mêmes clés que `fr.po` + textes de contenu), ajouté à
+  `locale/translations`, `fallback` = en. Convention : les textes de contenu (JSON, modèles) ont le français pour
+  msgid (fr.po msgstr identique). `src/core/loc.gd` : langue (auto = langue système, fr sinon en ; variable
+  `BEST_SLAYER_LANG` ; les tests restent en français), traduction des champs texte des JSON au chargement
+  (`GameData`, hors français = no-op ; `content_hash` inchangé), formats de nombres (virgule/point, « 12,0 % »/« 12.0% »).
+  Réglage « Langue » (Auto/Français/English) dans Options > Jeu, sauvé dans `user://settings.cfg` (pas le profil) ;
+  changer de langue recharge le menu/hub. Chaînes en dur routées par tr() : launch_model, hud_model, hud_sheet,
+  levelup_*, wallet, transformations, item_database, training_dummy, etc. Noms propres français gardés (héros, lieux).
+  Test : `tests/unit/i18n/i18n_catalog_test.gd` (parité des clés, aucune traduction vide, placeholders, JSON, littéraux
+  de src/ui). Baseline `string_lint_baseline.json` abaissée. Preuves : `production/qa/evidence/anglais-2026-12-09/`.
+  Reste à juger en jeu : qualité des traductions, textes d'arena.tscn/scènes de dev (Cour des Astres Morts) encore en
+  français, en réseau les textes construits par l'hôte sont dans sa langue.
 - 2026-12-09 (Claude, audit AAA constat 3, parties b, c, d ; la (a), distance de base et tangage, attend Juan David) :
   **le héros reste visible dans la mêlée**. (b) Recul en foule plus réactif : `feedback.json > hero_readability >
   camera_crowd` `start` 1.5 → 1.0, `rise_k` 2.5 → 6, `shoulder_center` 0.8 → 1.0, et `hold_s` 0.5 nouveau : la caméra
@@ -2851,8 +3678,77 @@
   `tests/unit/player/fantassin_bras_sous_cape_test.gd` (échoue sur le GLB de la PR 260 : 2 385 sommets). Captures
   `production/qa/evidence/fantassin-cape-bras-2026-12-07/`. Reste : le bras gauche balance moins en course et en coup,
   à juger en jeu.
+- 2026-12-09 (Claude, fil « Ajouter des squelettes aux 3 boss ») : **squelettes des 3 boss Tripo**, rig seul, non
+  branchés (pas de clips ; `bosses.json > model > scene` inchangé, PV et logique intouchés). Bruts « Boss Arcanique »,
+  « Boss Crapaud », « Boss Rouages » (fichiers du projet, `boss-tripo/`) → `assets/models/bosses/bos_astrarique_tripo.glb`
+  (30 os : pétales qui s'ouvrent, plaques du Cadran, pendule, anneau et lunes), `bos_mere_crachat_tripo.glb` (23 os :
+  mâchoire qui ferme, canon qui rentre, gorge, cheminées, carapace, 4 pattes), `bos_grand_recycleur_tripo.glb` (24 os :
+  pinces à 2 mâchoires, scies, presse, aimant, grue, jambes). Hauteurs = anciens GLB. Outil
+  `tools/blender/rig_boss_tripo.py` (poids par distance aux os + pièces rigides + 3 règles mesurées), poses de test
+  `tools/blender/pose_test_boss_tripo.py`, planches `production/qa/evidence/squelettes-boss-tripo-2026-12-09/`, test
+  `tests/integration/bosses/boss_tripo_rigs_test.gd`. Analyse des attaques, notes « trop de projectiles » de la
+  Mère-Crachat et écart GDD sur l'Astrarique en giga boss final : `design/art/squelettes-boss-tripo.md`. Reste : avis
+  de Juan David sur les déformations, clips, matériaux.
+- 2026-12-10 (Claude, audit AAA constat 6, Fonderie) : **éclairage en 3 couches et îlots de props** — 8 feux de forge en bord de piste derrière le muret et haut-fourneau focal au nord avec sa coulée (`fonderie_decor.gd > _forges / _furnace`), soleil bas, contre-jour froid, ambiante 0,32 → 0,2, brouillard de hauteur toutes qualités, courbe en S (`arena_grade.json > profiles > fonderie > s_stops`), 4 îlots bas (≤ 1 m, 5-15 m du centre, collision) avec débris et suie (`fonderie_islands.gd`), tout réglé dans `arena_fonderie.json` (`forges`, `islands`, `lighting_peint`) ; data_version 180 ; tests verts (`tests/integration/levels/fonderie_islands_test.gd`), planche `production/qa/evidence/eclairage-fonderie-2026-12-10/` ; branche `claude/project-thread-uqky62-eclairage-fonderie` poussée, PR à ouvrir ; suite : valider en jeu (lisibilité des télégraphes près des feux, ennemis qui longent les îlots), puis le Radôme.
+- 2026-12-10 (Claude, audit AAA constat 24, partie 3, partiel) : **attaque de base, attaque sautée, ruées et dash sortis de `player.gd`, sans changement de comportement** (2 605 → 1 950 lignes) dans trois modules sans nœud créés avec le héros comme en partie 2 (`src/gameplay/player/hero_attack.gd`, `hero_plunge.gd`, `hero_rush.gd`, état toujours sur le héros, branchements des légendaires `_item_fx` et autorité de `Combat.hit` inchangés, 15 relais gardés), tests `player_split_test.gd` (+3 cas) et suites rapide et complète vertes, branche `claude/project-thread-uqky62-player-attaque` poussée sans PR ; suite pour passer sous 1 500 lignes : `on_damage` et réactions aux kills, arrivée et réapparition, répliques réseau, XP, recharges du dash.
+- 2026-12-10 (Claude, audit AAA constat 24, partie 4) : **`player.gd` passe sous 1 500 lignes (1 950 → 1 477), sans changement de comportement** : quatre modules sans nœud de plus dans `src/gameplay/player/` (`hero_setup.gd` ancien `_ready`, `hero_progress.gd` kills et XP, `hero_life.gd` arrivée, réapparition et répliques réseau, `hero_tick.gd` pas de simulation), `on_damage` rejoint `hero_hurt.gd` et le plancher et les verrous du dash `hero_rush.gd`, branchements `_item_fx` (#283) et connexions de Combat aux méthodes du héros gardés, relais pour les appelants externes, tests `player_split_test.gd` (+4 cas) et suites rapide et complète vertes ; branche `claude/project-thread-uqky62-player-reste` poussée sans PR (part de la PR 316) ; suite : constat 24 fermé côté `player.gd`, `net_session.gd` (2 712 lignes) reste à découper.
+- 2026-12-10 (Claude, audit AAA constat 6, Radôme) : **éclairage en couches et îlots de props, jour céleste gardé** — soleil plus bas et plus chaud (`look_aaa > sun_*`), contre-jour froid sans ombre (`rim_*`), 8 projecteurs en bord de piste derrière le muret (`decor_detail > floodlights`, `accent_*`), ambiante 0,32 → 0,18, brouillard de hauteur toutes qualités, courbe en S dans un profil `radome` (= day + `s_stops`, télégraphes du jour via `telegraph_profile`), 4 îlots bas à 11-15 m (fûts, caisses, parabole, poutrelles ; `arena_radome.json > islands`, constructeur partagé `fonderie_islands.gd`) ; data_version 181 ; tests verts (`tests/integration/levels/radome_islands_test.gd`), planche `production/qa/evidence/eclairage-radome-2026-12-10/` ; branche `claude/project-thread-uqky62-eclairage-radome` poussée, PR à ouvrir (`fonderie_islands.gd` et `arena_grade.gd > curve` sont aussi dans la PR Fonderie : garder la version du Radôme, qui ajoute les fûts et la parabole) ; suite : valider en jeu, projecteurs peu visibles de jour.
+
+- 2026-12-10 (Claude, fil « Refaire le décor de La Fonderie ») : **trait de lumière corrigé et décor moins primitif** — cause du trait : soleil du rendu peint à 16°, l'ombre des murs crénelés (13,5 m) couvrait presque toute la cour avec un bord net en diagonale ; soleil remonté à 50°, pénombre `moon_soft_deg` 6 (qualité haute) et nouveau `moon_shadow_blur` 3 (autres qualités, `arena_look.gd`) dans `arena_fonderie.json > lighting_peint` ; test `tests/unit/levels/fonderie_sun_shadow_test.gd` (vu en échec sur les anciennes valeurs). Décor : braseros = vasque tournée + braises en éclats + flammes en volume (`fx_fire_volume`) + étincelles (fini les boules) ; îlots refaits dans `fonderie_islands.gd` (vrais lingots chanfreinés, creuset tourné renversé + coulée en scorie, poutrelles en I à raidisseurs, caisses à cornières et croix ; débris en éclats au lieu de plaques ; Radôme concerné aussi pour caisses et poutrelles), métal des îlots moins métallique (0,25) ; socles avec plaque d'acier et ceinture rivetée ; presses d'alcôve à colonnes tournées et vérin ; haut-fourneau octogonal cerclé avec cheminée ; data_version 200. Capture fixe `tools/qa/capture_fonderie_decor.gd`, planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-avant-apres.jpg`. Suite : vrais modèles (Blender ou Tripo HD) pour îlots et alcôves selon le choix de Juan David ; valider en jeu.
+
+- 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
+- 2026-12-13 (Claude, nuit PvP/questionnaire, branche `claude/project-thread-0857yq`) : **toutes les réponses du questionnaire du 13**, une PR par lot. Fusionné (PR 381) : super-armure du combo, dégâts ennemis +9 %/vague, aimantation de mêlée 10°, niveaux en réserve en solo, rendements décroissants des multiplicateurs de dégâts, notion toon retirée, shader baker à l'export, socle PvP (`pvp.json`, règles de combat, économie Rancune/envois, duel branché sur `Combat.apply`). En cours : option de plafond de dégâts, historique de positions (latence), puis Débordement jouable, contenu. Journal des choix à relire : `production/audits/2026-12-13-nuit.md`.
+- 2026-12-12 (Claude, tâche planifiée de nuit, branche `claude/nuit-1212-outils`) : **outils de preuve réparés**
+  (chantier 3 de l'audit du 12). `capture_boss_epique.gd` referme toutes les offres de récompense, y compris celle qui
+  s'ouvre après la séquence de mort, et ne dit « BOSS OK » que si aucun écran ne recouvre le boss (vérifié : image 6 =
+  Grand Recycleur, `production/qa/evidence/outils-preuve-2026-12-12/boss-epique/`). `capture_levelup.gd` date ses images
+  du jour et accepte `out=res://<dossier>` (n'écrase plus `levelup-offer-2026-12-03.png`). `recycler_scraps.gd`
+  `_make_visual` : repli en boîte si le .glb existe sans être importé (`load` nul). Non fait : `capture_combat.gd` pose
+  toujours ses ennemis pendant « Prépare-toi » (outil, pas un bug du jeu).
+- 2026-12-12 (Claude, tâche planifiée de nuit, branche `claude/nuit-1212`) : **regard extérieur du 12 décembre**
+  (`production/audits/2026-12-12.md`, 78 captures Forward+ sans mode daltonien). Notes : combat 2,5 ; lisibilité 2 ;
+  personnages 3 ; décor 3 ; ennemis et boss 3,5 ; interface 3,5 ; équilibrage 2 ; contenu 3,5 ; stabilité 3 ; audio 2.
+  Chantiers : 1 jetons d'attaque (déjà refusé par Juan David le 9, à revoir avec lui), 2 caméra et héros visible
+  (décision 3a), 3 outils de preuve (`capture_boss_epique`, `capture_levelup`, `capture_combat`, `recycler_scraps.gd:296`),
+  4 Fantassin, 5 télégraphes et zones au sol en volume.
+- 2026-12-11 (Claude, tâche planifiée de nuit, branche `claude/nuit-1211`) : **les 6 super rares de famille changent
+  le combat** (audit AAA constat 8, lot 3 ; GDD Objets R16 lot 3). Élan du bourreau (`dash_strike`, frappe en zone à
+  la première touche après un dash), Lames en éventail (`skill_fan`, 3 lames avec la compétence), Sève de combat
+  (`hit_mend`, soin tous les 15 coups), Égide (`skill_ward`, bouclier après la compétence, absorbé dans
+  `hero_hurt.on_damage`), Contre-courant (`hurt_recharge`, un coup reçu raccourcit la recharge de compétence), Sursaut
+  (`skill_dash_reset`, la compétence recharge le dash). Stat réduite de moitié, `effect_points` 1,5, effets exclus des
+  Uniques (`unique_generator.excluded_effects`). Emblèmes `emblem_item_<id>_super_rare` (`gen_card_art.py --items`),
+  traductions fr/en. Captures `production/qa/evidence/objets-super-rares-2026-12-11/` (`capture_objets_comportement.gd --
+  super_rares`). data_version 212. Reste : synergies nommées ; ressenti manette en main.
+- 2026-12-11 (Claude, fil « Animations de mort des 4 boss ») : **fins de mort des 3 autres boss** (choix de Juan David,
+  jamais d'enfoncement). Recycleur : rouages d'épaule qui tournent avec étincelles (`rouages_vivants.gd`), à la mort
+  rouages et bras arrachés (`boss_shatter.gd` mode `keep_body`), fumée bras et four, chute en arrière (clé `death`
+  refaite), cratère `fx_crater.gdshader` + onde de choc, puis évaporation (dissolution). Crapaud : croassement, à plat en
+  étoile, mâchoire sur le canon sorti, flaque visqueuse `fx_acid_puddle.gdshader`. Contremaître : s'éteint (lumières qui
+  clignotent), genoux puis à plat, fumée, chaîne couchée au sol (plan de collision). Poses couchées posées au sol par
+  `ground()` dans `anime_boss_tripo.py`. Réglages `bosses.json > <boss> > model > shatter`. Planches
+  `production/qa/evidence/boss-mort-2026-12-10/planche-*-fin.jpg`.
+- 2026-12-10 (Claude, fil « Animations de mort des 4 boss ») : **l'Astrarique éclate en morceaux** (demande de Juan David :
+  explosion type Faille, pas de feu). `src/vfx/boss_shatter.gd` découpe le maillage skinné en morceaux rigides par os
+  (bras, couronne, anneau, lunes, pétales), les projette, ils rebondissent et restent au sol ; éclats violets, souffle
+  `boss_shatter` (feedback.json), flash, son. Réglages `bosses.json > astrarique > model > shatter` (boss sans ce bloc :
+  mort inchangée). Tests `tests/unit/vfx/boss_shatter_test.gd`. Planche `production/qa/evidence/boss-mort-2026-12-10/
+  planche-astrarique-eclats.jpg`. À juger au PC par Juan David.
+  Suite (même jour, choix 2 de Juan David) : les débris ne s'enfoncent plus, ils restent posés jusqu'à la fin de
+  l'arène sur une cicatrice violette lumineuse (`fx_rift_scar.gdshader`, réglages `scar_*`). Capture longue :
+  `capture_boss_mort.gd -- astrarique long` → `planche-astrarique-debris.jpg`.
+- 2026-12-10 (Claude, fil « Animations de mort des 4 boss », branche `claude/project-thread-qvelb4`) : **vraies morts des
+  boss**, demandé par Juan David (plus de voile blanc, les couleurs restent). Le voile blanc (flash du coup fatal resté
+  allumé, `rim_flash.gd > clear()`) est corrigé par le fil « Brancher les nouveaux modèles 3D ». Ici : clés `death` de
+  `arcanique()` (3,4 s : sursaut, spasme lumineux, chute lourde, rebond, l'anneau bascule) et `rouages()` (3,6 s :
+  rejeté en arrière, titube, tombe à genoux, s'effondre en avant) dans `tools/blender/anime_boss_tripo.py`. GLB du
+  Recycleur à régénérer après la PR du fil modèles 3D (carte de lueur du four), robot du Contremaître après la PR 326,
+  Crapaud par le fil « Refaire les attaques du Crapaud ». Capture `tools/qa/capture_boss_mort.gd -- <boss>`.
+  Astrarique fusionnée (PR 327). Contremaître robot : clé `death` de `robot()` (3,6 s : rejeté en arrière, titube, à
+  genoux, face contre terre), GLB régénéré depuis `/mnt/project-files/robot-steampunk/bos_contremaitre_robot.glb`
+  (sans clips), planche `production/qa/evidence/boss-mort-2026-12-10/planche-contremaitre.jpg`.
 - 2026-11-25, repris le 2026-11-26 (Claude, tâche planifiée cloud, PR #108, branche `claude/2026-11-25-cameras-sequences`) :
   **caméras cinématiques des arrivées, morts, réapparitions et relèves** (voir la ligne du 2026-11-25 dans l'historique
   de la PR : caméra `src/gameplay/camera/`, plans `heroes/<id>.json > entrance > camera`, `feedback.json >

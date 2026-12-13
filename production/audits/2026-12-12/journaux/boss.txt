@@ -1,0 +1,8 @@
+SHOT 1-entree-carte-titre.jpg 0 (1600, 900)
+SHOT 2-entree-barre-pleine.jpg 0 (1600, 900)
+SHOT 3-combat-traine-de-degats.jpg 0 (1600, 900)
+SHOT 4-phase-2-carte.jpg 0 (1600, 900)
+SHOT 5-phase-2-barre.jpg 0 (1600, 900)
+BOSS OK boss final vivant=true à l'écran=true
+SHOT 6-final-3-phases.jpg 0 (1600, 900)
+EXIT 0 DUREE 556s

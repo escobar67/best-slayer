@@ -1,0 +1,93 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+AUDIT étape : écran titre
+AUDIT étape : hub
+AUDIT étape : tutoriel
+AUDIT suivi 0s : vague ?, ennemis 0, tués ?, pause false, héros (0.0, 0.0, 6.0), cible aucune
+AUDIT étape : cour des astres morts
+AUDIT suivi 0s : vague ?, ennemis 0, tués ?, pause false, héros (0.0, 0.0, 13.0), cible aucune
+AUDIT étape : partie fantassin
+AUDIT suivi 0s : vague 0, ennemis 0, tués 0, pause false, héros (0.0, 0.0, 0.0), cible aucune
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+AUDIT suivi 20s : vague 1, ennemis 1, tués 11, pause false, héros (-5.0, 0.0, -30.0), cible (-6.0, 0.0, -26.0)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+AUDIT suivi 40s : vague 2, ennemis 7, tués 13, pause false, héros (-18.0, 0.0, -24.0), cible (-19.0, 0.0, -18.0)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+AUDIT fantassin : vague 2 · ennemis 7
+AUDIT   reste : EnemyRanged (enemy_ranged.tscn) pv 31.6 / 31.6, mort false, position (-20.0, 0.0, -13.0), distance au héros 11.4 m
+AUDIT   reste : @CharacterBody3D@12073 (enemy.tscn) pv 15.4 / 47.4, mort false, position (-19.0, 0.0, -22.0), distance au héros 2.2 m
+AUDIT   reste : @CharacterBody3D@12098 (enemy.tscn) pv 14.4 / 47.4, mort false, position (-14.0, 0.0, -20.0), distance au héros 4.7 m
+AUDIT   reste : @CharacterBody3D@12294 (enemy_ranged.tscn) pv 31.6 / 31.6, mort false, position (-18.0, 0.0, -10.0), distance au héros 14.1 m
+AUDIT   reste : Enemy (enemy.tscn) pv 47.4 / 47.4, mort false, position (-20.0, 0.0, -10.0), distance au héros 14.6 m
+AUDIT   reste : @CharacterBody3D@12534 (enemy.tscn) pv 47.4 / 47.4, mort false, position (-21.0, 0.0, -7.0), distance au héros 17.5 m
+AUDIT   reste : @CharacterBody3D@12553 (enemy_ranged.tscn) pv 31.6 / 31.6, mort false, position (-22.0, 0.0, -4.0), distance au héros 20.2 m
+AUDIT étape : menu Échap fantassin
+AUDIT étape : suspension
+AUDIT étape : reprise
+AUDIT suivi 0s : vague 2, ennemis 0, tués 20, pause false, héros (0.0, 0.0, 0.0), cible aucune
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+AUDIT étape : partie breche
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+AUDIT suivi 0s : vague 0, ennemis 0, tués 0, pause false, héros (0.0, 0.0, 0.0), cible aucune
+AUDIT suivi 20s : vague 1, ennemis 0, tués 12, pause false, héros (-7.0, 0.0, -21.0), cible aucune
+AUDIT suivi 40s : vague 2, ennemis 1, tués 22, pause false, héros (5.0, 0.0, 15.0), cible (-3.0, 0.0, 21.0)
+AUDIT breche : vague 2 · ennemis 0
+AUDIT étape : menu Échap breche
+AUDIT étape : partie severe
+AUDIT suivi 0s : vague 0, ennemis 0, tués 0, pause false, héros (0.0, 0.0, 0.0), cible aucune
+AUDIT suivi 20s : vague 1, ennemis 0, tués 12, pause false, héros (-6.0, 0.0, -30.0), cible aucune
+AUDIT suivi 40s : vague 2, ennemis 3, tués 20, pause false, héros (-12.0, 0.0, 9.0), cible (-15.0, 0.0, 9.0)
+AUDIT severe : vague 2 · ennemis 2
+AUDIT   reste : @CharacterBody3D@26449 (enemy_ranged.tscn) pv 31.6 / 31.6, mort false, position (-6.0, 0.0, 8.0), distance au héros 9.0 m
+AUDIT   reste : @CharacterBody3D@26584 (enemy_ranged.tscn) pv 31.6 / 31.6, mort false, position (-9.0, 0.0, 16.0), distance au héros 4.0 m
+AUDIT étape : menu Échap severe
+AUDIT étape : partie demain_9
+AUDIT suivi 0s : vague 0, ennemis 0, tués 0, pause false, héros (0.0, 0.0, 0.0), cible aucune
+AUDIT suivi 20s : vague 1, ennemis 0, tués 12, pause false, héros (-10.0, 0.0, -30.0), cible aucune
+AUDIT suivi 40s : vague 2, ennemis 4, tués 19, pause false, héros (-22.0, 0.0, -8.0), cible (-22.0, 0.0, -7.0)
+AUDIT demain_9 : vague 2 · ennemis 1
+AUDIT   reste : @CharacterBody3D@33066 (enemy_ranged.tscn) pv 31.6 / 31.6, mort false, position (-18.0, 0.0, -3.0), distance au héros 8.6 m
+AUDIT étape : menu Échap demain_9
+AUDIT étape : défaite
+ERROR: Parameter "space" is null.
+   at: body_test_motion (modules/jolt_physics/jolt_physics_server_3d.cpp:963)
+   GDScript backtrace (most recent call first):
+       [0] _physics_process (res://src/gameplay/enemies/enemy_base.gd:341)
+ERROR: Parameter "space" is null.
+   at: body_test_motion (modules/jolt_physics/jolt_physics_server_3d.cpp:963)
+   GDScript backtrace (most recent call first):
+       [0] _physics_process (res://src/gameplay/enemies/enemy_base.gd:341)
+AUDIT étape : écran de fin
+AUDIT après la fin : res://src/levels/hub/hub.tscn
+AUDIT étape : fin
+AUDIT terminé
+EXIT 0 57s

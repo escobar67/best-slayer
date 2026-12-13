@@ -51,3 +51,23 @@ static func error_to(cam_pos: Vector3, cam_dir: Vector3, point: Vector3) -> Vect
 	var now := Vector2(atan2(-cam_dir.x, -cam_dir.z), atan2(cam_dir.y, Vector2(cam_dir.x, cam_dir.z).length()))
 	var want := Vector2(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
 	return Vector2(wrapf(want.x - now.x, -PI, PI), want.y - now.y)
+
+
+## Lacet d'attaque de mêlée aimanté (questionnaire 2026-12-13, « léger, 10° ») : lacet de la visée `aim_yaw` (radians), ramené
+## vers l'ennemi de `points` (positions à plat autour de `origin`) le plus proche de l'axe si son écart est sous `cone_deg`
+## et sa distance sous `max_m` ; sinon `aim_yaw` inchangé. Ne touche jamais la caméra.
+static func melee_snap_yaw(origin: Vector3, aim_yaw: float, points: Array, cone_deg: float, max_m: float) -> float:
+	var best := aim_yaw
+	var best_err := deg_to_rad(cone_deg)
+	for p in points:
+		var to: Vector3 = p - origin
+		to.y = 0.0
+		var dist := to.length()
+		if dist < 0.001 or dist > max_m:
+			continue
+		var yaw := atan2(-to.x, -to.z)
+		var err := absf(wrapf(yaw - aim_yaw, -PI, PI))
+		if err <= best_err:
+			best_err = err
+			best = aim_yaw + wrapf(yaw - aim_yaw, -PI, PI)
+	return best
