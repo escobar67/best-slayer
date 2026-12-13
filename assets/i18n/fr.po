@@ -4426,3 +4426,60 @@ msgstr "Les coups reçus rechargent ta compétence."
 
 msgid "Ta compétence recharge ton dash."
 msgstr "Ta compétence recharge ton dash."
+
+msgid "Bouclier de Rancune"
+msgstr "Bouclier de Rancune"
+
+msgid "Pas du fossoyeur"
+msgstr "Pas du fossoyeur"
+
+msgid "Armure en colère"
+msgstr "Armure en colère"
+
+msgid "Cape de fumée"
+msgstr "Cape de fumée"
+
+msgid "Relais de la foule"
+msgstr "Relais de la foule"
+
+msgid "Sabots de foudre"
+msgstr "Sabots de foudre"
+
+msgid "Dernier élan"
+msgstr "Dernier élan"
+
+msgid "Coup de grâce"
+msgstr "Coup de grâce"
+
+msgid "Compétence voisine"
+msgstr "Compétence voisine"
+
+msgid "Sceau d'ultime"
+msgstr "Sceau d'ultime"
+
+msgid "Garde brisée"
+msgstr "Garde brisée"
+
+msgid "Bouclier du dernier coup"
+msgstr "Bouclier du dernier coup"
+
+msgid "Écorce vive"
+msgstr "Écorce vive"
+
+msgid "Pacte de sang"
+msgstr "Pacte de sang"
+
+msgid "Chaîne de poids"
+msgstr "Chaîne de poids"
+
+msgid "Poche profonde"
+msgstr "Poche profonde"
+
+msgid "Marchand de la Brèche"
+msgstr "Marchand de la Brèche"
+
+msgid "Pari du combat"
+msgstr "Pari du combat"
+
+msgid "Sablier fêlé"
+msgstr "Sablier fêlé"

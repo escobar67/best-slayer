@@ -4397,3 +4397,60 @@ msgstr "Hits you take recharge your skill."
 
 msgid "Ta compétence recharge ton dash."
 msgstr "Your skill recharges your dash."
+
+msgid "Bouclier de Rancune"
+msgstr "Grudge Shield"
+
+msgid "Pas du fossoyeur"
+msgstr "Gravedigger's Step"
+
+msgid "Armure en colère"
+msgstr "Angry Armor"
+
+msgid "Cape de fumée"
+msgstr "Smoke Cloak"
+
+msgid "Relais de la foule"
+msgstr "Crowd Relay"
+
+msgid "Sabots de foudre"
+msgstr "Lightning Hooves"
+
+msgid "Dernier élan"
+msgstr "Last Surge"
+
+msgid "Coup de grâce"
+msgstr "Finishing Blow"
+
+msgid "Compétence voisine"
+msgstr "Neighbor Skill"
+
+msgid "Sceau d'ultime"
+msgstr "Ultimate Seal"
+
+msgid "Garde brisée"
+msgstr "Broken Guard"
+
+msgid "Bouclier du dernier coup"
+msgstr "Last Stand Shield"
+
+msgid "Écorce vive"
+msgstr "Living Bark"
+
+msgid "Pacte de sang"
+msgstr "Blood Pact"
+
+msgid "Chaîne de poids"
+msgstr "Chain of Weight"
+
+msgid "Poche profonde"
+msgstr "Deep Pocket"
+
+msgid "Marchand de la Brèche"
+msgstr "Breach Merchant"
+
+msgid "Pari du combat"
+msgstr "Combat Wager"
+
+msgid "Sablier fêlé"
+msgstr "Cracked Hourglass"
