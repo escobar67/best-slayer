@@ -16,10 +16,11 @@ const OUT := "res://production/qa/evidence/assemblage-recycleur-2026-12-12/"
 ## Chargé à l'exécution : le script d'arrivée nomme des autoloads absents au lancement de ce SceneTree.
 static func plan_for(n: int, c: Dictionary) -> Array:
 	var BAA: Script = load("res://src/vfx/boss_assemble_arrival.gd")
-	return [[0.4, "03-tremble"], [BAA.land_time(0, n, c) - 0.05, "04-premier"],
-		[BAA.land_time(n / 4, n, c) + 0.05, "05-quart"], [BAA.land_time(n / 2, n, c) + 0.05, "06-moitie"],
-		[BAA.land_time(3 * n / 4, n, c) + 0.05, "07-trois-quarts"], [BAA.land_time(n - 1, n, c) + 0.05, "08-dernier"],
-		[BAA.roar_time(n, c) + 0.05, "09-cri"], [BAA.reveal_time(n, c) + 0.3, "10-carte"]]
+	return [[0.4, "03-tremble"],
+		[BAA.land_time(n / 4, n, c) + 0.05, "04-quart"], [BAA.land_time(n / 2, n, c) + 0.05, "05-moitie"],
+		[BAA.land_time(3 * n / 4, n, c) + 0.05, "06-trois-quarts"], [BAA.land_time(n - 1, n, c) + 0.05, "07-dernier"],
+		[BAA.spin_start(n, c) + 0.3, "08-scies-lentes"], [BAA.spin_end(n, c) - 0.05, "09-scies-max"],
+		[BAA.roar_time(n, c) + 0.05, "10-cri"], [BAA.reveal_time(n, c) + 0.3, "11-carte"]]
 
 
 var _map := "fonderie"
@@ -93,18 +94,18 @@ func _run() -> void:
 		elapsed += dt
 		if elapsed >= float(plan[0][0]):
 			var step: String = plan.pop_front()[1]
-			print("ASSEMBLAGE ", step, " t=", snappedf(elapsed, 0.01), " state=", boss.get("state"))
+			print("ASSEMBLAGE ", step, " t=", snappedf(elapsed, 0.01), " state=", boss.get("state"), " y=", snappedf(boss.global_position.y, 0.01))
 			await _shot(step)
 	await _settle(60)
 	var at := boss.global_position
 	waves.call("practice_clear_boss")
 	pivot.rotation.y = BossFocus.look_angles(pivot.global_position, at).x
 	await _settle(int(0.9 * Engine.physics_ticks_per_second))
-	await _shot("11-retombee")
+	print("BOSS Y FIN INTRO ", snappedf(at.y, 0.01))
+	await _shot("12-retombee")
 	await _settle(int(1.6 * Engine.physics_ticks_per_second))
 	for b: Node3D in big:
 		print("APRES ", b.get_meta(&"recycler_scrap"), " ", b.global_position, " solide=", (b as StaticBody3D).collision_layer)
-	await _shot("12-apres")
 	_sheet()
 	quit()
 
