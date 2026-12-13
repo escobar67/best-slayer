@@ -3677,9 +3677,15 @@
 - 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
-- 2026-12-13 (Claude, tâche planifiée de nuit, branche `claude/nuit-1213-fissures`) : **fissures du Fissureur en
-  volume** (chantier 5 de l'audit du 12, partie ennemis ; les boss sont dans la PR 379). Remplacer le rectangle orange
-  plat et les cubes gris par une vraie crevasse : bords de roche soulevés, faille sombre, lave au fond, débris de roche.
+- 2026-12-13 (Claude, tâche planifiée de nuit, branche `claude/nuit-1213-fissures`, PR 380) : **fissures du
+  Fissureur en volume** (chantier 5 de l'audit du 12, partie ennemis ; les boss sont dans la PR 379). Fait :
+  `src/vfx/fissure_fx.gd` (cicatrice `fx_fissure_scar.gdshader` : bande annoncée qui s'assombrit et se fêle avec un bord
+  net, puis crevasse brisée, lave en dégradé avec croûte ; plaques du sol soulevées par leur bord intérieur, MultiMesh ;
+  lueurs ; éclats chauds), `src/vfx/rock_mesh.gd`, `FxBursts.ROCK`, et les débris `DEBRIS` de tout le jeu deviennent des
+  blocs de pierre texturés au lieu de cubes gris. Couloir de télégraphe du Fissureur à 0,08 d'opacité (`mark_alpha`).
+  Réglages `enemies.json > fissureur > fissure_look`, data_version 224. Relecture DA indépendante : 5/10 → 6,5/10 (OUI)
+  puis 3e passe. Reste : voir la fissure en vraie partie sur le PC (IA qui bouge) ; les autres débris (héros, boss)
+  sont à revoir à l'œil avec les nouveaux blocs.
 - 2026-12-12 (Claude, tâche planifiée de nuit, branche `claude/nuit-1212-outils`) : **outils de preuve réparés**
   (chantier 3 de l'audit du 12). `capture_boss_epique.gd` referme toutes les offres de récompense, y compris celle qui
   s'ouvre après la séquence de mort, et ne dit « BOSS OK » que si aucun écran ne recouvre le boss (vérifié : image 6 =

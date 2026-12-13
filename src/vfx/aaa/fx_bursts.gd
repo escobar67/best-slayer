@@ -14,8 +14,12 @@ const TEX_SHARDS := preload("res://assets/vfx/textures/fx_shards.png")
 const TEX_FLARE := preload("res://assets/vfx/textures/fx_flare.png")
 const TEX_SMOKE := preload("res://assets/vfx/textures/fx_smoke.png")
 const FxFreeze := preload("res://src/vfx/aaa/fx_freeze.gd")
+const RockMesh := preload("res://src/vfx/rock_mesh.gd")
+const ROCK_SHADER := preload("res://assets/shaders/fx_fissure_rock.gdshader")
+const STONE_TEX := preload("res://assets/textures/arena/pierre_albedo.png")
 
-enum { SPARKS, EMBERS, SMOKE, FLARE, DEBRIS, SCRAP }
+## ROCK (2026-12-13) : gros éclats de basalte chauds (fissures du Fissureur), qui rougeoient et refroidissent en vol.
+enum { SPARKS, EMBERS, SMOKE, FLARE, DEBRIS, SCRAP, ROCK }
 
 const POOL_MAX := 10
 const POOL_META := &"fx_bursts_pool"
@@ -32,11 +36,16 @@ const PRESETS := {
 		"damping": 0.0},
 	DEBRIS: {"amount": 14, "life": 0.75, "v": [4.0, 9.0], "gravity": -20.0, "spread": 55.0, "size": [0.06, 0.16],
 		"damping": 0.5},
+	ROCK: {"amount": 10, "life": 0.95, "v": [3.0, 7.0], "gravity": -18.0, "spread": 40.0, "size": [0.12, 0.26],
+		"damping": 0.3},
 	SCRAP: {"amount": 14, "life": 0.7, "v": [5.0, 11.0], "gravity": -20.0, "spread": 50.0, "size": [0.04, 0.1],
 		"damping": 0.5},
 }
 
 static var _box: BoxMesh
+static var _rock: ArrayMesh
+static var _stone_rock: ShaderMaterial
+static var _hot_rock: ShaderMaterial
 static var _quad: QuadMesh
 static var _stone: StandardMaterial3D
 static var _iron: StandardMaterial3D
@@ -210,12 +219,53 @@ static func _make(kind: int) -> GPUParticles3D:
 			fade.set_color(0, Color(1, 1, 1, 1))
 			fade.set_color(1, Color(1, 1, 1, 1))
 			pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(0.7, 1.0), Vector2(1, 0.0)])
-			p.draw_pass_1 = _box
-			p.material_override = _stone if kind == DEBRIS else _iron
+			# Débris de pierre : bloc cassé texturé (pierre de l'arène), plus de cube gris lisse (audit du 2026-12-12)
+			p.draw_pass_1 = _rock_mesh() if kind == DEBRIS else _box
+			p.material_override = _rock_mat(false) if kind == DEBRIS else _iron
+		ROCK:
+			pm.angular_velocity_min = -540.0
+			pm.angular_velocity_max = 540.0
+			pm.particle_flag_rotate_y = true
+			# L'alpha de la couleur porte la chaleur (lue par le shader) : la pierre refroidit en vol
+			fade.set_color(0, Color(1, 1, 1, 1))
+			fade.set_color(1, Color(1, 1, 1, 0.15))
+			pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(0.75, 1.0), Vector2(1, 0.0)])
+			p.draw_pass_1 = _rock_mesh()
+			p.material_override = _rock_mat(true)
 	var ramp := GradientTexture1D.new()
 	ramp.gradient = fade
 	pm.color_ramp = ramp
 	return p
+
+
+static func _rock_mesh() -> ArrayMesh:
+	if _rock == null:
+		_rock = RockMesh.box(0.2, 7.0, Vector3(1.0, 0.6, 0.85))
+	return _rock
+
+
+## Pierre des éclats : `hot` = basalte sombre qui rougeoit (ROCK), sinon pierre grise de l'arène (DEBRIS).
+static func _rock_mat(hot: bool) -> ShaderMaterial:
+	if hot and _hot_rock != null:
+		return _hot_rock
+	if not hot and _stone_rock != null:
+		return _stone_rock
+	var m := ShaderMaterial.new()
+	m.shader = ROCK_SHADER
+	m.set_shader_parameter("stone_tex", STONE_TEX)
+	m.set_shader_parameter("heat_from_custom", 0.0)
+	m.set_shader_parameter("tex_scale", 4.0)
+	if hot:
+		m.set_shader_parameter("tint", Color(0.36, 0.33, 0.31))
+		m.set_shader_parameter("heat", 1.0)
+		# Roche sombre dont seule la base rougeoit (relecture DA : « des carrés orange » à 3,0)
+		m.set_shader_parameter("glow_energy", 0.6)
+		_hot_rock = m
+	else:
+		m.set_shader_parameter("tint", Color(0.5, 0.5, 0.52))
+		m.set_shader_parameter("heat", 0.0)
+		_stone_rock = m
+	return m
 
 
 static func _particle_mat(shape: int, tex: Texture2D, energy: float) -> ShaderMaterial:
