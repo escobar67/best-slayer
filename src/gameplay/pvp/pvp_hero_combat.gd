@@ -10,6 +10,11 @@ const GameData := preload("res://src/core/game_data.gd")
 const Rules := preload("res://src/gameplay/pvp/pvp_combat_rules.gd")
 
 
+## Équipe de PvP d'un emplacement : les emplacements impairs sont « rouge », les pairs « bleu » (2v2 : 1 et 3 contre 2 et 4).
+static func team_for_slot(slot: int) -> String:
+	return "rouge" if slot % 2 == 1 else "bleu"
+
+
 ## Vrai si le paquet vient d'un héros et vise un héros d'une AUTRE équipe de PvP.
 static func is_duel(packet: RefCounted, target: Object) -> bool:
 	var src := packet.get("source") as Node

@@ -45,3 +45,10 @@ func test_duel_damage_is_scaled_down_and_capped() -> void:
 
 func test_hit_query_flag_is_off_by_default() -> void:
 	assert_bool(preload("res://src/gameplay/combat/hit_query.gd").pvp_active).is_false()
+
+
+func test_slots_split_into_two_teams() -> void:
+	assert_str(Hook.team_for_slot(1)).is_equal("rouge")
+	assert_str(Hook.team_for_slot(2)).is_equal("bleu")
+	assert_str(Hook.team_for_slot(3)).is_equal("rouge")
+	assert_str(Hook.team_for_slot(4)).is_equal("bleu")
