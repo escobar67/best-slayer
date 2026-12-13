@@ -45,3 +45,18 @@ func test_error_to_points_left_and_up_toward_a_target_above_on_the_left() -> voi
 	var err := Rules.error_to(Vector3.ZERO, Vector3.FORWARD, Vector3(-1.0, 1.0, -10.0))
 	assert_float(err.x).is_greater(0.0)   # à gauche = lacet positif (convention du jeu)
 	assert_float(err.y).is_greater(0.0)   # en haut = tangage positif
+
+
+func test_melee_snap_pulls_the_strike_to_a_close_enemy() -> void:
+	# Ennemi à 2 m devant, 6° à côté de la visée : la frappe se tourne vers lui
+	var yaw_off := deg_to_rad(6.0)
+	var enemy := Vector3(-sin(yaw_off), 0.0, -cos(yaw_off)) * 2.0
+	var out: float = preload("res://src/gameplay/player/aim_assist_rules.gd").melee_snap_yaw(Vector3.ZERO, 0.0, [enemy], 10.0, 4.5)
+	assert_float(out).is_equal_approx(yaw_off, 0.001)
+
+
+func test_melee_snap_ignores_far_or_wide_enemies() -> void:
+	var rules := preload("res://src/gameplay/player/aim_assist_rules.gd")
+	var wide := Vector3(-sin(deg_to_rad(25.0)), 0.0, -cos(deg_to_rad(25.0))) * 2.0
+	assert_float(rules.melee_snap_yaw(Vector3.ZERO, 0.0, [wide], 10.0, 4.5)).is_equal(0.0)
+	assert_float(rules.melee_snap_yaw(Vector3.ZERO, 0.0, [Vector3(0, 0, -9.0)], 10.0, 4.5)).is_equal(0.0)

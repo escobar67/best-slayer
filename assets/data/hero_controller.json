@@ -50,7 +50,9 @@
 			"max_range_m": 30.0,
 			"target_height": 1.0,
 			"slow_factor": 0.55,
-			"pull_deg_s": 14.0
+			"pull_deg_s": 14.0,
+			"melee_snap_deg": 10.0,
+			"melee_snap_range_m": 4.5
 		}
 	},
 	"read_dodge": {
