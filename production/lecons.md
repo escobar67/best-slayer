@@ -197,3 +197,13 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   (critère M1 aveugle depuis les modèles Tripo et la tonalité commune). Lire la colonne brute (px) avant le verdict.
 - Capture lancée depuis le menu : attendre la fin de `LoadingScreen` (30 images ne suffisent plus). `timeout` tue
   `xvfb-run` mais pas toujours Godot : le suivant affiche « profil en lecture seule » ; `pkill -f Godot` entre deux captures.
+
+## Fissures du Fissureur (nuit du 2026-12-13)
+- Mise en scène figée (`set_physics_process(false)`) : l'ennemi ne bouge plus, ses 3 zones s'empilent au même endroit
+  et l'image montre un défaut qui n'existe pas en partie (rectangle orange = couloir suivant par-dessus). Déplacer
+  l'acteur entre deux zones dans l'outil de capture avant de juger.
+- Une même mise en scène donne des images à des instants différents d'un passage à l'autre (Vulkan logiciel) : ajouter
+  une image en fin d'annonce (`4b-annonce-fin`) pour voir le pire cas du télégraphe, pas seulement un instant chanceux.
+- Relecture DA « NON » à la 1re passe : un fil lumineux seul dans l'axe se lit comme l'éclair en racines banni, et des
+  dalles noires « papier d'obsidienne ». Ce qui a marché : assombrir TOUTE la bande de danger avec un bord net cassé, et
+  faire des plaques avec la texture du sol lui-même, soulevées par le bord côté lave.

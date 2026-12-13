@@ -114,8 +114,14 @@ func _run() -> void:
 	f.call("set_phase", P.ACTIVE)
 	await create_timer(0.5).timeout
 	await _shot("3-zone-annoncee")
+	# IA figée : on le déplace sous terre (sinon ses trois zones s'empilent au même endroit, ce qui n'arrive pas en
+	# partie) ; la 2e zone s'annonce à côté de la 1re qui s'ouvre
+	f.global_position += side * 2.4
 	await create_timer(0.4).timeout
 	await _shot("4-eruption")
+	await create_timer(0.2).timeout
+	await _shot("4b-annonce-fin")
+	f.global_position -= side * 4.8
 	f.call("set_phase", P.RECOVER)
 	await create_timer(0.3).timeout
 	await _shot("5-sortie")
