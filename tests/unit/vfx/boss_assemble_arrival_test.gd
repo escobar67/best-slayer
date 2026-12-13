@@ -95,13 +95,43 @@ func test_arc_and_assembly_timing() -> void:
 	assert_float(BossAssembleArrival.snap_step(most, a)).is_greater_equal(0.2)
 
 
-## Chaque morceau posé forme une part égale du corps ; le boss n'est complet qu'au dernier.
-func test_body_is_built_piece_by_piece() -> void:
+## Le boss se construit pièce par pièce (2026-12-12, « comme un Lego ») : chaque pièce a ses morceaux, dans l'ordre ;
+## elle apparaît à la pose de son dernier morceau ; les scies sont les dernières.
+func test_body_is_built_part_by_part() -> void:
+	# Arrange
+	var parts: int = (_boss()["arrival"]["lego"]["parts"] as Array).size()
+	for n in [9, 16, 21, 23]:
+		# Act / Assert : pièces dans l'ordre, sans trou, la dernière avec le dernier morceau
+		var prev := 0
+		for i in n:
+			var p := BossAssembleArrival.part_of_piece(i, n, parts)
+			assert_int(p).is_between(prev, prev + (1 if n >= parts else parts))
+			prev = p
+		assert_int(BossAssembleArrival.last_piece_of_part(parts - 1, n, parts)).is_equal(n - 1)
+		for p in parts:
+			var last := BossAssembleArrival.last_piece_of_part(p, n, parts)
+			assert_int(last).is_between(0, n - 1)
+			if p > 0:
+				assert_int(last).is_greater_equal(BossAssembleArrival.last_piece_of_part(p - 1, n, parts))
+	assert_array((_boss()["arrival"]["lego"]["parts"] as Array).back()).contains(["saw_R"])
+
+
+## Les scies restent figées pendant la construction, puis montent en régime en accélérant jusqu'au plein régime ; le
+## cri vient après le retour de la caméra, et tout tient dans intro_time.
+func test_saws_spin_up_last_then_roar() -> void:
+	# Arrange
+	var a: Dictionary = _boss()["arrival"]
+	var n := 21
+	var s0 := BossAssembleArrival.spin_start(n, a)
+	var s1 := BossAssembleArrival.spin_end(n, a)
 	# Act / Assert
-	assert_float(BossAssembleArrival.built_share(0, 20)).is_equal(0.0)
-	assert_float(BossAssembleArrival.built_share(5, 20)).is_equal_approx(0.25, 0.0001)
-	assert_float(BossAssembleArrival.built_share(19, 20)).is_less(1.0)
-	assert_float(BossAssembleArrival.built_share(20, 20)).is_equal(1.0)
+	assert_float(s0).is_greater(BossAssembleArrival.join_time(n, a))
+	assert_float(BossAssembleArrival.spin_power(BossAssembleArrival.join_time(n, a), n, a)).is_equal(0.0)
+	assert_float(BossAssembleArrival.spin_power(lerpf(s0, s1, 0.5), n, a)).is_between(0.05, 0.5)
+	assert_float(BossAssembleArrival.spin_power(s1, n, a)).is_equal(1.0)
+	assert_float(BossAssembleArrival.roar_time(n, a)).is_greater(s1)
+	assert_float(BossAssembleArrival.drop_curve(0.0)).is_equal(1.0)
+	assert_float(BossAssembleArrival.drop_curve(2.0)).is_equal(0.0)
 
 
 ## Les morceaux arrivent en faisant le tour de l'arène (tri par angle autour du boss, à partir de l'angle donné).
