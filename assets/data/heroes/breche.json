@@ -200,7 +200,7 @@
     "skill_hits_per_cast": 1,
     "skill_bonus_per_cast": 0.0,
     "control_bonus": 0.0,
-    "measured": {"_doc": "Mesure en jeu au banc d'essai (banc_mannequins.gd, niveau 1, sans objet) : DPS sur un gabarit de boss (boss_dps_l1) et moyenne de 8 mannequins (wave_dps_l1) ; recale balance_model.gd et roles.json.", "boss_dps_l1": 68.4, "wave_dps_l1": 401.2, "boss_melee_dps_l1": 60.2, "boss_skill_dps_l1": 8.2}
+    "measured": {"_doc": "Mesure au banc d'essai (tools/balance/banc_mannequins.gd, 2026-12-08, niveau 1 sans objet, bot sans ultime) : boss_dps_l1 (gabarit Contremaître, melee/skill), wave_dps_l1, clear_s_l1 (vraie vague), expert_* (meilleure tactique). Recale balance_model.gd et roles.json.", "boss_dps_l1": 67.5, "wave_dps_l1": 302.6, "clear_s_l1": 4.8, "boss_melee_dps_l1": 58.7, "boss_skill_dps_l1": 8.8, "expert_boss_dps_l1": 74.5, "expert_wave_dps_l1": 303.3, "expert_clear_s_l1": 4.8}
   },
   "sfx": {
     "_doc": "Événements sonores d'attaque du héros (audio.json) : swing, finisher, impact, thrust, plunge, ult_windup, ult_release et clés propres ; une clé absente rend le son commun. Clés propres : parry, skill_throw, guard, quake.",

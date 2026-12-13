@@ -6,6 +6,8 @@ extends GdUnitTestSuite
 const BossShatter := preload("res://src/vfx/boss_shatter.gd")
 ## Écart toléré (m) entre le bas d'un morceau posé et le sol.
 const TOUCH_M := 0.15
+## Vitesse (m/s) sous laquelle un morceau est considéré au repos.
+const REST_SPEED := 0.05
 ## Durée simulée (s) avant la mesure.
 const SETTLE_S := 7.0
 
@@ -36,7 +38,10 @@ func _settle(boss: String) -> Array[String]:
 				for si in mi.mesh.get_surface_count():
 					for v: Vector3 in mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
 						low = minf(low, (mi.global_transform * v).y)
-		if absf(low) > TOUCH_M:
+		# Un morceau tombé sur un autre (0,3-0,4 m de haut, selon la chute) est posé lui aussi : il est libre et
+		# immobile, donc soutenu. Seuls comptent comme défauts un morceau enfoncé, figé ou encore en mouvement.
+		var resting_on_piece := low > 0.0 and not rb.freeze and rb.linear_velocity.length() < REST_SPEED
+		if (low < -TOUCH_M or low > TOUCH_M) and not resting_on_piece:
 			bad.append("%s %s : bas à %.2f m du sol" % [boss, rb.name, low])
 	return bad
 
