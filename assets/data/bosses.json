@@ -562,13 +562,13 @@
 			}
 		},
 		"phase_timer": {
-		"_doc": "Phase à durée fixe du boss final : après seconds de combat actif par phase, la phase suivante démarre sans attendre les PV.",
+		"_doc": "Boss final : phase suivante après seconds de combat actif.",
 		"enabled": true,
 		"final_only": true,
 		"seconds": 75.0
 	},
 	"armor": {
-		"_doc": "Armure du boss final : le cumul de dégâts sur window_ticks au-delà de threshold_share des PV max monte un palier (max_tier), chacun retire reduction_per_tier ; il retombe après calm_ticks sans dégât.",
+		"_doc": "Armure du boss final : un cumul de dégâts sur window_ticks au-delà de threshold_share des PV max monte un palier (max_tier, reduction_per_tier chacun) ; calm_ticks sans dégât en retire un.",
 		"enabled": true,
 		"final_only": true,
 		"window_ticks": 300,
