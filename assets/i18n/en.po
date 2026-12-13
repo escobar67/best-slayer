@@ -4454,3 +4454,114 @@ msgstr "Combat Wager"
 
 msgid "Sablier fêlé"
 msgstr "Cracked Hourglass"
+
+msgid "Débordement (PvP)"
+msgstr "Overflow (PvP)"
+
+msgid "map.debordement"
+msgstr "The Overflow"
+
+msgid "map.debordement.sub"
+msgstr "Two halves, a low wall, two Drills: outlast the enemy team and drown them in your sends."
+
+msgid "Envois de monstres (PvP)"
+msgstr "Monster sends (PvP)"
+
+msgid "MORT SUBITE — le débordement fait double dégâts"
+msgstr "SUDDEN DEATH — overflow deals double damage"
+
+msgid "MA FOREUSE"
+msgstr "MY DRILL"
+
+msgid "FOREUSE ADVERSE"
+msgstr "ENEMY DRILL"
+
+msgid "MA FOREUSE  %d %%"
+msgstr "MY DRILL  %d %%"
+
+msgid "%d %%  FOREUSE ADVERSE"
+msgstr "%d %%  ENEMY DRILL"
+
+msgid "DÉBORDE !"
+msgstr "OVERFLOWING!"
+
+msgid "%d / %d monstres"
+msgstr "%d / %d monsters"
+
+msgid "BRÈCHES OUVERTES  %d s"
+msgstr "BREACHES OPEN  %d s"
+
+msgid "Brèches dans %d:%02d"
+msgstr "Breaches in %d:%02d"
+
+msgid "RANCUNE  %d    [B] envois"
+msgstr "GRUDGE  %d    [B] sends"
+
+msgid "%d. %s ×%d — %d"
+msgstr "%d. %s ×%d — %d"
+
+msgid "  (dans %d:%02d)"
+msgstr "  (in %d:%02d)"
+
+msgid "LES BRÈCHES S'OUVRENT — envahissez, défendez !"
+msgstr "THE BREACHES OPEN — invade, defend!"
+
+msgid "Brèches dans 10 secondes"
+msgstr "Breaches in 10 seconds"
+
+msgid "Brèches fermées — retour dans votre moitié"
+msgstr "Breaches closed — back to your half"
+
+msgid "%s envoyé chez l'adversaire"
+msgstr "%s sent to the enemy"
+
+msgid "L'adversaire vous envoie : %s ×%d"
+msgstr "The enemy sends you: %s ×%d"
+
+msgid "ÉGALITÉ"
+msgstr "DRAW"
+
+msgid "DÉFAITE — votre Foreuse est tombée"
+msgstr "DEFEAT — your Drill has fallen"
+
+msgid "pvp.send.pack"
+msgstr "Pack"
+
+msgid "pvp.send.barrage"
+msgstr "Barrage"
+
+msgid "pvp.send.petards"
+msgstr "Firecracker Rain"
+
+msgid "pvp.send.wall"
+msgstr "Wall (Tank)"
+
+msgid "pvp.send.champion"
+msgstr "Champion"
+
+msgid "pvp.send.curse_fog"
+msgstr "Fog"
+
+msgid "pvp.send.curse_heavy"
+msgstr "Heavy Flesh"
+
+msgid "pvp.send.gift"
+msgstr "Poisoned Gift"
+
+msgid "pvp.send.miniboss"
+msgstr "Mini-boss"
+
+msgid "pvp.refuse.locked"
+msgstr "not unlocked yet"
+
+msgid "pvp.refuse.funds"
+msgstr "not enough Grudge"
+
+msgid "pvp.refuse.cap"
+msgstr "too many sends in play"
+
+msgid "pvp.refuse.cooldown"
+msgstr "team cooldown"
+
+msgid "pvp.refuse.unknown"
+msgstr "unavailable"

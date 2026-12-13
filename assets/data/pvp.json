@@ -148,7 +148,75 @@
 			"boss_repair": 0.06,
 			"gift_gold_per_level": 4,
 			"gift_gold_chance": 0.5,
-			"gift_refund": 3
+			"gift_refund": 3,
+			"_doc_foreuse": "Foreuse de chaque équipe (GDD D2 R3, F-P9, F-P10) : PV, débordement (seuil d'ennemis vivants dans la moitié, d PV/s par ennemi au-delà, plafond par minute hors mort subite, ×2 en mort subite), coups de héros (perte par coup, ×0,5 si un défenseur vivant est à moins de defended_radius m, au plus hits_per_s coups comptés par héros).",
+			"foreuse": {
+				"health": 1200.0,
+				"overflow_threshold": 18,
+				"overflow_per_enemy_s": 0.4,
+				"overflow_cap_per_min": 0.15,
+				"sudden_death_mult": 2.0,
+				"hero_hit_loss": 1.0,
+				"defended_mult": 0.5,
+				"defended_radius": 8.0,
+				"hits_per_s": 3
+			},
+			"_doc_breaches": "Brèches d'invasion (GDD D2 R5) : première ouverture first_s, puis toutes les every_s ; ouvertes duration_s, annoncées warn_s avant ; mort subite (sudden_death_s) : toutes les sudden_every_s. Un envahisseur a return_grace_s pour rentrer à la fermeture, puis il est renvoyé chez lui (pas de mort).",
+			"breaches": {
+				"first_s": 150.0,
+				"every_s": 180.0,
+				"duration_s": 45.0,
+				"warn_s": 10.0,
+				"sudden_every_s": 120.0,
+				"return_grace_s": 3.0
+			},
+			"_doc_end": "Fin (GDD D2 R6) : mort subite à sudden_death_s (débordement ×2, réapparitions ×sudden_respawn_mult) ; à timeout_s, l'équipe dont la Foreuse a le plus de PV (en %) gagne, égalité = nul.",
+			"end": {
+				"sudden_death_s": 1200.0,
+				"sudden_respawn_mult": 1.5,
+				"timeout_s": 1500.0
+			},
+			"_doc_sends": "Contenu des envois (D5) : type d'ennemi de chaque envoi ; champion = une Élite du type et de l'affixe donnés ; le nombre vient de send_units × √s(w). Les envois arrivent au bord de la moitié visée, à arrive_edge m du muret extérieur, après arrive_delay_s de portail.",
+			"sends": {
+				"pack": {
+					"type": "faucheur"
+				},
+				"barrage": {
+					"type": "tireur"
+				},
+				"petards": {
+					"type": "petard"
+				},
+				"wall": {
+					"type": "tank"
+				},
+				"champion": {
+					"type": "faucheur",
+					"elite": true,
+					"affixes": [
+						"rapide",
+						"blinde",
+						"incendiaire",
+						"instable"
+					]
+				},
+				"arrive_edge": 4.0,
+				"arrive_delay_s": 2.0,
+				"spread": 2.5
+			},
+			"_doc_colors": "Couleurs relatives (GDD D6, option A) : ally = mon équipe (contour clair), enemy = l'équipe adverse (rose) ; jamais rouge, vert, orange, bleu, violet ni or, réservés au combat et aux récompenses.",
+			"colors": {
+				"ally": "#e8f6ff",
+				"enemy": "#ff6fd8"
+			},
+			"_doc_menu": "Ordre des envois dans le menu (touches 1 à 9) ; les envois sans effet codé (malédictions, cadeau, mini-boss) restent masqués tant que leur id n'est pas dans cette liste.",
+			"menu": [
+				"pack",
+				"barrage",
+				"petards",
+				"wall",
+				"champion"
+			]
 		}
 	}
 }

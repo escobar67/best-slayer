@@ -1,0 +1,113 @@
+extends GdUnitTestSuite
+## Règles du Débordement (GDD multijoueur-pvp.md D2, F-P9, F-P10) : zones en miroir, pli des apparitions, calendrier
+## des Brèches, débordement, coups de héros sur la Foreuse, coque d'ouverture, vainqueur, contenu des envois.
+
+const GameData := preload("res://src/core/game_data.gd")
+const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
+
+var deb: Dictionary
+var layout: Dictionary
+
+
+func before_test() -> void:
+	deb = (GameData.get_domain("pvp").get("modes", {}) as Dictionary).get("debordement", {})
+	layout = GameData.get_domain("arena_debordement").get("layout", {})
+
+
+func test_zone_of_splits_halves_and_centre_pit() -> void:
+	assert_str(Rules.zone_of(Vector3(-5, 0, 12), layout)).is_equal("rouge")
+	assert_str(Rules.zone_of(Vector3(5, 0, -12), layout)).is_equal("bleu")
+	assert_str(Rules.zone_of(Vector3(1, 0, 1), layout)).is_equal("centre")
+
+
+func test_fold_keeps_point_in_team_half_away_from_wall_and_pit() -> void:
+	var p := Rules.fold(Vector3(0.5, 0, 2.0), "rouge", layout, 30.0)
+	assert_float(p.x).is_less_equal(-float(layout["spawn_wall_clear"]))
+	var keep := float(layout["pit_radius"]) + float(layout["spawn_pit_clear"])
+	assert_float(Vector2(p.x, p.z).length()).is_greater_equal(keep - 0.001)
+	var q := Rules.fold(Vector3(-40, 0, 40), "bleu", layout, 30.0)
+	assert_float(q.x).is_equal_approx(30.0 - float(layout["spawn_edge"]), 0.001)
+	assert_float(q.z).is_equal_approx(30.0 - float(layout["spawn_edge"]), 0.001)
+
+
+func test_fold_of_mirror_is_mirror_of_fold() -> void:
+	var p := Vector3(-12.0, 0.0, 7.0)
+	assert_vector(Rules.fold(Rules.mirror(p), "bleu", layout, 30.0)).is_equal(Rules.mirror(Rules.fold(p, "rouge", layout, 30.0)))
+
+
+func test_breach_schedule_opens_at_2_30_for_45_s_then_every_3_min() -> void:
+	assert_bool(Rules.breach_state(149.0, deb)["open"]).is_false()
+	assert_bool(Rules.breach_state(141.0, deb)["warn"]).is_true()
+	assert_bool(Rules.breach_state(150.0, deb)["open"]).is_true()
+	assert_bool(Rules.breach_state(194.9, deb)["open"]).is_true()
+	assert_bool(Rules.breach_state(195.0, deb)["open"]).is_false()
+	assert_float(Rules.breach_state(200.0, deb)["next_open"]).is_equal(330.0)
+	assert_bool(Rules.breach_state(690.0, deb)["open"]).is_true()   # 11:30, boss commun
+	assert_int(Rules.breach_state(690.0, deb)["index"]).is_equal(3)
+
+
+func test_breaches_every_2_min_after_sudden_death() -> void:
+	# 2:30 + 6 × 3 min = 20:30 ; puis toutes les 2 min
+	assert_bool(Rules.breach_state(1230.0, deb)["open"]).is_true()
+	assert_float(Rules.breach_state(1300.0, deb)["next_open"]).is_equal(1350.0)
+
+
+func test_overflow_matches_fp9_example() -> void:
+	assert_float(Rules.overflow_loss_per_s(18.0, false, deb)).is_equal(0.0)
+	assert_float(Rules.overflow_loss_per_s(24.0, false, deb)).is_equal_approx(2.4, 0.001)
+	# moitié pleine : 4,8 PV/s plafonné à 15 % de 1 200 PV par minute = 3 PV/s
+	assert_float(Rules.overflow_loss_per_s(30.0, false, deb)).is_equal_approx(3.0, 0.001)
+	assert_float(Rules.overflow_loss_per_s(30.0, true, deb)).is_equal_approx(9.6, 0.001)
+
+
+func test_overflow_weights_elites_and_minibosses() -> void:
+	assert_float(Rules.overflow_weight(false, false, deb)).is_equal(1.0)
+	assert_float(Rules.overflow_weight(true, false, deb)).is_equal(2.0)
+	assert_float(Rules.overflow_weight(true, true, deb)).is_equal(4.0)
+
+
+func test_hero_hit_loss_is_halved_when_defended() -> void:
+	assert_float(Rules.hero_hit_loss(false, deb)).is_equal(1.0)
+	assert_float(Rules.hero_hit_loss(true, deb)).is_equal(0.5)
+
+
+func test_hit_limiter_counts_three_hits_per_second_per_hero() -> void:
+	var lim := Rules.HitLimiter.new()
+	assert_bool(lim.admit(1, 0.0, 3)).is_true()
+	assert_bool(lim.admit(1, 0.1, 3)).is_true()
+	assert_bool(lim.admit(1, 0.2, 3)).is_true()
+	assert_bool(lim.admit(1, 0.3, 3)).is_false()
+	assert_bool(lim.admit(2, 0.3, 3)).is_true()
+	assert_bool(lim.admit(1, 1.05, 3)).is_true()
+
+
+func test_opening_shell_keeps_foreuse_above_half_before_6_min() -> void:
+	assert_float(Rules.apply_loss(700.0, 500.0, 1200.0, 300.0, deb)).is_equal(600.0)
+	assert_float(Rules.apply_loss(700.0, 500.0, 1200.0, 400.0, deb)).is_equal(200.0)
+	assert_float(Rules.apply_loss(500.0, 10.0, 1200.0, 100.0, deb)).is_equal(500.0)
+
+
+func test_timeout_winner_is_highest_ratio_or_draw() -> void:
+	assert_str(Rules.winner_on_timeout(0.6, 0.4)).is_equal("rouge")
+	assert_str(Rules.winner_on_timeout(0.2, 0.4)).is_equal("bleu")
+	assert_str(Rules.winner_on_timeout(0.5, 0.5)).is_equal("")
+
+
+func test_send_entries_build_packs_and_one_champion() -> void:
+	var pack := Rules.send_entries("pack", 4, deb)
+	assert_int(pack.size()).is_equal(4)
+	assert_str(str(pack[0]["type"])).is_equal("faucheur")
+	var champ := Rules.send_entries("champion", 5, deb, "blinde")
+	assert_int(champ.size()).is_equal(1)
+	assert_bool(bool(champ[0]["elite"])).is_true()
+	assert_str(str(champ[0]["affix"])).is_equal("blinde")
+	assert_str(str(Rules.send_entries("champion", 1, deb, "bidon")[0]["affix"])).is_equal("rapide")
+	assert_array(Rules.send_entries("inconnu", 3, deb)).is_empty()
+
+
+func test_spawn_points_stand_in_front_of_own_foreuse() -> void:
+	var pts := Rules.spawn_points("bleu", 2, layout)
+	assert_int(pts.size()).is_equal(2)
+	for p in pts:
+		assert_str(Rules.zone_of(p, layout)).is_equal("bleu")
+		assert_float(p.x).is_less(Rules.foreuse_pos("bleu", layout).x)

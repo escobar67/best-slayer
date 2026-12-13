@@ -36,6 +36,9 @@ const RiftRules := preload("res://src/gameplay/events/rift_rules.gd")
 const PLAYER_SCENE := preload("res://src/gameplay/player/player.tscn")
 const BotDriver := preload("res://src/gameplay/player/bot_driver.gd")
 const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
+const DebordementRules := preload("res://src/gameplay/pvp/debordement_rules.gd")
+const DEBORDEMENT_DIRECTOR := "res://src/gameplay/pvp/debordement_director.gd"
+const DEBORDEMENT_HUD := "res://src/ui/debordement_hud.gd"
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const PracticeRules := preload("res://src/gameplay/match/practice_rules.gd")
 
@@ -155,6 +158,10 @@ var practice := false
 var _replica := false
 ## Invité : pause en cours vue par l'hôte (état de la partie) : [secondes avant la vague suivante, emplacements attendus].
 var mirror_break := [-1, 0]
+## Débordement (PvP, GDD multijoueur-pvp.md D2) : directeur du mode (`debordement_director.gd`) quand la scène porte un
+## nœud « DebordementLayout » et que le mode d'équipe est « pvp ». Chaque vague est alors posée en miroir dans les deux
+## moitiés (`_spawn_with_marker`), suit l'horloge, et ni Faille ni Autel ne s'ouvrent.
+var versus: Node
 
 
 func _ready() -> void:
@@ -221,6 +228,7 @@ func _ready() -> void:
 		_focus_local_camera()
 		if team_mode == "pvp":
 			_assign_pvp_teams(party)
+			_setup_versus(party)
 	if practice:
 		cfg = cfg.duplicate(true)
 		cfg["solo_respawns"] = PracticeRules.RESPAWNS   # Entraînement : on peut mourir sans fin de partie
@@ -397,6 +405,92 @@ func _assign_pvp_teams(party: Array[Node3D]) -> void:
 	HitQuery.pvp_active = true
 
 
+## Débordement : crée le directeur du mode si la scène porte la géométrie (« DebordementLayout »), place les équipes
+## devant leurs Foreuses, branche la réapparition dans sa moitié et l'interface du mode. Les équipes sans joueur humain
+## (bots seuls) envoient des monstres d'elles-mêmes (scène d'essai).
+func _setup_versus(party: Array[Node3D]) -> void:
+	var layout_node := get_parent().get_node_or_null("DebordementLayout")
+	if layout_node == null or not Rng.is_authority():
+		return
+	versus = (load(DEBORDEMENT_DIRECTOR) as GDScript).new()
+	get_parent().add_child(versus)
+	versus.call("setup", self, server, layout_node, float(layout_node.get_meta("half", 30.0)))
+	var offset: Variant = get_parent().get("pvp_clock_offset_s")
+	if offset != null:
+		versus.set("clock_offset_s", float(offset))   # scène d'essai : commencer plus loin dans la partie
+	var heroes: Array = party.duplicate()
+	var local := get_parent().get_node_or_null("Player") as Node3D
+	if local != null:
+		heroes.append(local)
+		versus.set("local_team", str(local.get("pvp_team")))
+	versus.call("place_heroes", heroes)
+	var humans := {}
+	for e: Dictionary in MatchSettings.players:
+		if not bool(e.get("bot", false)):
+			humans[PvpHeroCombat.team_for_slot(int(e.get("slot", 1)))] = true
+	var auto: Array[String] = []
+	for team: String in DebordementRules.TEAMS:
+		if not humans.has(team):
+			auto.append(team)
+	versus.set("auto_send_teams", auto)
+	server.set("respawn_point_provider", Callable(versus, "respawn_point"))
+	var hud := CanvasLayer.new()
+	hud.set_script(load(DEBORDEMENT_HUD))
+	hud.set("director", versus)
+	get_parent().add_child(hud)
+
+
+## Taille de la plus grande équipe de PvP (échelle des vagues de chaque moitié : M(N), N = taille d'équipe).
+func _team_size() -> int:
+	var counts := {}
+	for h: Node in (server.heroes() if server != null else []):
+		var team := str(h.get("pvp_team")) if h.get("pvp_team") != null else ""
+		counts[team] = int(counts.get(team, 0)) + 1
+	var best := 1
+	for k: Variant in counts:
+		best = maxi(best, int(counts[k]))
+	return best
+
+
+## Point d'une apparition miroir, côté rouge : ramené dans la moitié rouge et écarté des héros présents dans la moitié
+## rouge ET du reflet des héros de la moitié bleue (le jumeau bleu sort aussi loin des siens).
+func _versus_spot(pos: Vector3) -> Vector3:
+	var lay: Dictionary = versus.get("layout")
+	var h := float(versus.get("half"))
+	var p := DebordementRules.fold(pos, "rouge", lay, h)
+	var near: Array = []
+	for hero: Node3D in _living_heroes():
+		var z := DebordementRules.zone_of(hero.global_position, lay)
+		if z == "rouge":
+			near.append(hero.global_position)
+		elif z == "bleu":
+			near.append(DebordementRules.mirror(hero.global_position))
+	p = SpawnPlacer.keep_away(p, near, float(cfg.get("spawn_min_distance", 8.0)), cfg)
+	return DebordementRules.fold(p, "rouge", lay, h)
+
+
+## Monstre du Débordement : sa moitié (il ne vise que les héros qui s'y trouvent), le calque des Brèches ouvertes (il ne
+## passe pas), et pour un envoi : l'envoyeur, la part du prix (prime), le palier et le renfort de rattrapage.
+func _tag_versus_enemy(enemy: Node3D, entry: Dictionary) -> void:
+	enemy.set_meta("pvp_zone", str(entry["_zone"]))
+	if enemy is CollisionObject3D:
+		(enemy as CollisionObject3D).collision_mask |= DebordementRules.ENEMY_ONLY_LAYER
+	if not entry.has("_sent_by"):
+		return
+	enemy.set_meta("pvp_sent_by", str(entry["_sent_by"]))
+	enemy.set_meta("pvp_price_share", float(entry.get("_price_share", 0.0)))
+	enemy.set_meta("pvp_tier", int(entry.get("_tier", 0)))
+	enemy.set_meta("spawn_wave", -2)   # jamais compté dans une vague
+	enemy.set("health_multiplier", float(enemy.get("health_multiplier")) * float(entry.get("_hp_mult", 1.0)))
+	enemy.set("wave_damage_scale", float(enemy.get("wave_damage_scale")) * float(entry.get("_dmg_mult", 1.0)))
+
+
+## Envoi du Débordement (`debordement_director.gd > request_send`) : l'entrée porte déjà sa moitié et son envoyeur ;
+## annoncé par la lueur d'arrivée habituelle, quelle que soit la phase.
+func spawn_pvp(entry: Dictionary, pos: Vector3) -> void:
+	_spawn_with_marker(entry, pos, AMBUSH_ANY_PHASE)
+
+
 func _exit_tree() -> void:
 	HitQuery.pvp_active = false
 
@@ -483,6 +577,9 @@ func _focus_local_camera() -> void:
 ## Directeur d'événements : nœud frère du serveur de partie. Le pacte d'un joueur ouvre son offre épique
 ## (même chemin que la récompense d'un boss de mi-parcours).
 func _setup_events() -> void:
+	if versus != null:
+		_setup_boss_observer()   # Débordement : ni Faille, ni Autel, ni événement (GDD D2 R8)
+		return
 	events = EventDirector.new()
 	events.name = "EventDirector"
 	events.call("setup", server, mode, _spawn_floor_free)
@@ -495,6 +592,10 @@ func _setup_events() -> void:
 	rift.call("setup", server, mode, _spawn_floor_free)
 	get_parent().add_child.call_deferred(rift)
 	rift.connect("rift_rewarded", _on_rift_rewarded)
+	_setup_boss_observer()
+
+
+func _setup_boss_observer() -> void:
 	boss_observer = BossObserver.new()
 	boss_observer.name = "BossObserver"
 	boss_observer.call("setup", server)
@@ -578,8 +679,8 @@ func _physics_process(delta: float) -> void:
 	_phase_time += delta
 	if _check_schedule():
 		return
-	if phase == Phase.BOSS or phase == Phase.BREAK:
-		_advance_markers()   # pause : seules les embuscades du Convoi Écrasé y sont annoncées
+	if phase == Phase.BOSS or phase == Phase.BREAK or (phase == Phase.PREP and versus != null):
+		_advance_markers()   # Débordement : un envoi peut arriver avant la première vague   # pause : seules les embuscades du Convoi Écrasé y sont annoncées
 	_recover_escaped(delta)
 	match phase:
 		Phase.PREP:
@@ -591,7 +692,8 @@ func _physics_process(delta: float) -> void:
 				_end_wave()
 				return
 			_advance_markers()
-			var cleared := _queue.is_empty() and _announced.is_empty() and _wave_alive_count() == 0
+			var cleared := _queue.is_empty() and _announced.is_empty() and _wave_alive_count() == 0 \
+				and not bool(mode_cfg.get("clock_waves", false))   # Débordement : la vague suit l'horloge
 			if cleared or (current_wave < total_waves() and _phase_time >= float(cfg.get("wave_duration", 65.0))):
 				_end_wave()
 			else:
@@ -626,7 +728,7 @@ func _start_next_wave() -> void:
 	_rift_wave = rift != null and bool(rift.call("on_wave_starting"))
 	if _rift_wave:
 		current_special = ""   # une vague de Faille n'est pas aussi une vague spéciale (une seule annonce)
-	_wave_heroes = _hero_count()
+	_wave_heroes = _team_size() if versus != null else _hero_count()
 	_queue = compose_wave(current_wave, current_special, _wave_heroes)
 	_group_timer = 0.0
 	_open_gates()
@@ -760,6 +862,10 @@ func compose_wave(w: int, special: String, heroes: int) -> Array:
 ## F5 — plafond d'ennemis vivants selon le temps de partie.
 func max_alive() -> int:
 	var special: Dictionary = (cfg.get("specials", {}) as Dictionary).get(current_special, {})
+	if versus != null:
+		# Débordement : le plafond d'une équipe, pour chacune des deux moitiés (30 au plus par moitié, ADR-0012)
+		var per_half := WaveSchedule.max_alive(elapsed / 60.0, _team_size(), float(special.get("alive_mult", 1.0)), cfg)
+		return 2 * mini(per_half, int(mode_cfg.get("max_alive_per_half", 30)))
 	return WaveSchedule.max_alive(elapsed / 60.0, _hero_count(), float(special.get("alive_mult", 1.0)), cfg)
 
 
@@ -794,6 +900,14 @@ func _process_spawning(delta: float) -> void:
 
 
 func _spawn_with_marker(entry: Dictionary, pos: Vector3, spawn_phase := Phase.WAVE) -> void:
+	if versus != null and not entry.has("_zone"):
+		# Débordement : la même apparition dans les deux moitiés, en miroir (mêmes vagues pour les deux équipes)
+		var spot := _versus_spot(pos)
+		for team: String in DebordementRules.TEAMS:
+			var twin := entry.duplicate()
+			twin["_zone"] = team
+			_spawn_with_marker(twin, spot if team == "rouge" else DebordementRules.mirror(spot), spawn_phase)
+		return
 	var marker := MeshInstance3D.new()
 	# 2026-12-10 (Juan David : plus aucun cercle au sol) : l'arrivée s'annonce par une lueur douce à la couleur du
 	# type, sans bord, qui se resserre sur le point d'arrivée (un télégraphe, lui, grandit ou se remplit)
@@ -804,6 +918,8 @@ func _spawn_with_marker(entry: Dictionary, pos: Vector3, spawn_phase := Phase.WA
 	var mat := ShaderMaterial.new()
 	mat.shader = LIGHT_POOL_SHADER
 	var ring_color := _marker_color(str(entry["type"]))
+	if entry.has("_sent_by") and versus != null:
+		ring_color = Color(str(versus.call("send_color", str(entry["_sent_by"]))))   # envoi : couleur de l'envoyeur
 	ring_color.a = 0.65   # moins appuyée que les télégraphes d'attaque : « arrivée », pas « attaque ici »
 	mat.set_shader_parameter("color", ring_color)
 	mat.set_shader_parameter("energy", 1.6)
@@ -915,7 +1031,11 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 	enemy.position = pos + Vector3(0.0, 0.3, 0.0)
 	enemy.set_meta("spawn_wave", current_wave)
 	enemy.set_meta("spawn_pos", pos)   # trace du filet de sécurité (`_recover_escaped`)
+	if entry.has("_zone"):
+		_tag_versus_enemy(enemy, entry)
 	add_child(enemy)
+	if entry.has("_zone") and versus != null and not entry.has("_sent_by"):
+		versus.call("note_native_spawn", enemy, str(entry["_zone"]))
 	enemy_spawned.emit(enemy)
 	enemy.connect("died", _on_enemy_died)
 
@@ -1202,6 +1322,8 @@ func _recover_escaped(delta: float) -> void:
 		var from := enemy.global_position
 		var pos := SpawnPlacer.pick(_clamp_to_arena(from), _hero_positions(), _hazard_positions(), cfg, Rng.stream("spawns"),
 			_spawn_floor_free)
+		if versus != null and enemy.has_meta("pvp_zone"):
+			pos = DebordementRules.fold(pos, str(enemy.get_meta("pvp_zone")), versus.get("layout"), float(versus.get("half")))
 		enemy.global_position = pos + Vector3(0.0, 0.3, 0.0)
 		if enemy is CharacterBody3D:
 			(enemy as CharacterBody3D).velocity = Vector3.ZERO

@@ -14,6 +14,7 @@ const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 
 const EnemyPhases := preload("res://src/gameplay/enemies/enemy_phases.gd")
 const Telegraph := preload("res://src/gameplay/enemies/telegraph.gd")
+const DebordementRules := preload("res://src/gameplay/pvp/debordement_rules.gd")
 const RimFlash := preload("res://src/vfx/rim_flash.gd")
 const HitFlashCurve := preload("res://src/vfx/hit_flash_curve.gd")
 const HitSquash := preload("res://src/vfx/hit_squash.gd")
@@ -429,10 +430,21 @@ func _find_target() -> Node3D:
 		var key := hero.get_instance_id()
 		by_key[key] = hero
 		candidates.append({"key": key, "slot": _slots_cache[i], "distance": to.length(),
-				"targetable": not bool(hero.get("_dead")),
+				"targetable": not bool(hero.get("_dead")) and _in_my_zone(hero),
 				"guarding": hero.has_method("is_guarding") and bool(hero.call("is_guarding"))})
 	var picked := _selector.pick(candidates, ai_clock())
 	return by_key.get(picked) as Node3D if picked != -1 else null
+
+
+## Débordement (PvP, GDD multijoueur-pvp.md D2 R3) : un monstre qui porte la méta `pvp_zone` ne vise que les héros présents
+## dans sa moitié (défenseurs et envahisseurs). Toujours vrai hors Débordement.
+func _in_my_zone(hero: Node3D) -> bool:
+	if not has_meta("pvp_zone"):
+		return true
+	var director := get_tree().get_first_node_in_group(&"pvp_director")
+	if director == null:
+		return true
+	return DebordementRules.zone_of(hero.global_position, director.get("layout")) == str(get_meta("pvp_zone"))
 
 
 func player_offset() -> Vector3:

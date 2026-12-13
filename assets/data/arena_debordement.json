@@ -1,0 +1,45 @@
+{
+	"schema_version": 1,
+	"_doc": "Arène PvP « Débordement » (GDD multijoueur-pvp.md D2 R1, 2026-12-13) : cour de La Fonderie agrandie (half m), en miroir sur l'axe x = 0. Moitié rouge à x < 0, moitié bleue à x > 0, fosse du boss commun au centre. Les clés half, wall, plinths et islands remplacent celles de arena_fonderie.json pour le terrain ; layout décrit le mur, les Brèches, les Foreuses et les points de départ (src/gameplay/pvp/debordement_rules.gd, src/levels/pvp/debordement_layout.gd).",
+	"half": 30.0,
+	"wall": {"height": 6.0, "thickness": 4.0},
+	"_plinths": "Socles sautables en miroir (x, z, rayon, hauteur en m).",
+	"plinths": [
+		{"pos": [-13.0, 11.0], "radius": 2.2, "height": 0.6},
+		{"pos": [13.0, 11.0], "radius": 2.2, "height": 0.6},
+		{"pos": [-13.0, -13.0], "radius": 2.2, "height": 0.6},
+		{"pos": [13.0, -13.0], "radius": 2.2, "height": 0.6}
+	],
+	"islands": {
+		"items": [
+			{"kind": "lingots", "pos": [-9.0, 21.0], "rot_deg": 25.0, "size": [3.0, 0.8, 2.0]},
+			{"kind": "lingots", "pos": [9.0, 21.0], "rot_deg": -25.0, "size": [3.0, 0.8, 2.0]},
+			{"kind": "creuset", "pos": [-19.0, -21.0], "rot_deg": -15.0, "size": [2.6, 0.9, 2.2]},
+			{"kind": "creuset", "pos": [19.0, -21.0], "rot_deg": 15.0, "size": [2.6, 0.9, 2.2]},
+			{"kind": "caisses", "pos": [-7.0, -3.0], "rot_deg": 10.0, "size": [2.4, 1.0, 2.4]},
+			{"kind": "caisses", "pos": [7.0, -3.0], "rot_deg": -10.0, "size": [2.4, 1.0, 2.4]},
+			{"kind": "poutrelles", "pos": [-20.0, 13.0], "rot_deg": 35.0, "size": [4.0, 0.5, 1.6]},
+			{"kind": "poutrelles", "pos": [20.0, 13.0], "rot_deg": -35.0, "size": [4.0, 0.5, 1.6]}
+		]
+	},
+	"_layout": "Mur central bas (grille de la Fonderie : visible jusqu'à visible_height m, collision jusqu'à collision_height m pour qu'on ne le saute pas), fosse du boss (pit_radius m, ring_segments pans), Brèches (gaps : centres z sur le mur droit, plus l'entrée de la fosse de chaque côté ; largeur width m), Foreuses (foreuse_x m du centre, rayon de collision foreuse_radius m), départs et réapparitions (spawn_x m, spawn_spread m entre héros), marge de pli des apparitions (spawn_wall_clear m du mur, spawn_edge m du muret extérieur, spawn_pit_clear m de la fosse), couleur des Brèches (breach_color : acier pâle, ni violet de Faille ni bleu de foudre).",
+	"layout": {
+		"wall_thickness": 0.5,
+		"visible_height": 1.4,
+		"collision_height": 6.0,
+		"pit_radius": 8.0,
+		"ring_segments": 28,
+		"gaps_z": [19.0, -19.0],
+		"gap_width": 4.0,
+		"pit_gap_width": 4.0,
+		"foreuse_x": 24.0,
+		"foreuse_radius": 2.0,
+		"foreuse_height": 5.5,
+		"spawn_x": 19.0,
+		"spawn_spread": 2.5,
+		"spawn_wall_clear": 3.0,
+		"spawn_edge": 1.5,
+		"spawn_pit_clear": 3.0,
+		"breach_color": "#e8f6ff"
+	}
+}

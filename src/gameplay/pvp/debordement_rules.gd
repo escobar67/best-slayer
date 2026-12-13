@@ -1,0 +1,185 @@
+extends RefCounted
+## Règles du mode Débordement (GDD multijoueur-pvp.md D2, formules F-P9 et F-P10) en fonctions pures : zones de l'arène en
+## miroir, pli des apparitions dans une moitié, calendrier des Brèches, perte de la Foreuse par débordement et par coups de
+## héros, coque d'ouverture, vainqueur. Données : `layout` = `arena_debordement.json > layout`, `deb` =
+## `pvp.json > modes.debordement`.
+##
+## Repère : moitié « rouge » à x < 0, moitié « bleu » à x > 0, fosse du boss commun (« centre ») dans le cercle de rayon
+## `pit_radius` autour de l'origine. Le mur central suit l'axe x = 0.
+##
+## Exemple :
+##   DebordementRules.zone_of(Vector3(-5, 0, 12), layout)        # "rouge"
+##   DebordementRules.breach_state(155.0, deb)["open"]             # true (première Brèche, de 2:30 à 3:15)
+##   DebordementRules.overflow_loss_per_s(24.0, false, deb)       # 2.4 PV/s (F-P9 : 6 ennemis de trop × 0,4)
+
+const TEAMS: Array[String] = ["rouge", "bleu"]
+## Calque des Brèches ouvertes : seuls les monstres du Débordement le voient (bit 6), les héros passent.
+const ENEMY_ONLY_LAYER := 32
+
+
+## Équipe adverse.
+static func other(team: String) -> String:
+	return "bleu" if team == "rouge" else "rouge"
+
+
+## Signe de la moitié d'une équipe sur l'axe x : −1 pour « rouge », +1 pour « bleu ».
+static func side(team: String) -> float:
+	return -1.0 if team == "rouge" else 1.0
+
+
+## Zone d'un point : « centre » (fosse du boss), sinon « rouge » ou « bleu » selon le côté du mur.
+static func zone_of(pos: Vector3, layout: Dictionary) -> String:
+	if Vector2(pos.x, pos.z).length() < float(layout.get("pit_radius", 8.0)):
+		return "centre"
+	return "rouge" if pos.x < 0.0 else "bleu"
+
+
+## Symétrique d'un point par rapport au mur (x → −x).
+static func mirror(pos: Vector3) -> Vector3:
+	return Vector3(-pos.x, pos.y, pos.z)
+
+
+## Ramène un point quelconque de l'arène dans la moitié de `team` : |x| borné entre le mur (+ `spawn_wall_clear`) et le
+## muret extérieur (− `spawn_edge`), z borné de même, et poussé hors de la fosse (+ `spawn_pit_clear`) le long de z.
+## `half` = demi-côté jouable de la cour. Sans hasard : même point d'entrée, même point de sortie.
+static func fold(pos: Vector3, team: String, layout: Dictionary, half: float) -> Vector3:
+	var inner := float(layout.get("spawn_wall_clear", 3.0))
+	var outer := half - float(layout.get("spawn_edge", 1.5))
+	var x := clampf(absf(pos.x), inner, outer) * side(team)
+	var z := clampf(pos.z, -outer, outer)
+	var keep := float(layout.get("pit_radius", 8.0)) + float(layout.get("spawn_pit_clear", 3.0))
+	if Vector2(x, z).length() < keep:
+		var dz := sqrt(maxf(keep * keep - x * x, 0.0))
+		z = dz if z >= 0.0 else -dz
+	return Vector3(x, pos.y, z)
+
+
+## Position de la Foreuse de `team` (au fond de sa moitié, sur l'axe z = 0).
+static func foreuse_pos(team: String, layout: Dictionary) -> Vector3:
+	return Vector3(float(layout.get("foreuse_x", 24.0)) * side(team), 0.0, 0.0)
+
+
+## Points de départ (et de réapparition) de l'équipe `team` pour `count` héros : devant sa Foreuse, en ligne sur z.
+static func spawn_points(team: String, count: int, layout: Dictionary) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var spread := float(layout.get("spawn_spread", 2.5))
+	var x := float(layout.get("spawn_x", 19.0)) * side(team)
+	for i in count:
+		out.append(Vector3(x, 0.1, (float(i) - float(count - 1) * 0.5) * spread))
+	return out
+
+
+## Calendrier des Brèches à l'horloge `t` (s) : première ouverture `first_s`, puis tous les `every_s`, ouvertes
+## `duration_s` ; à partir de la mort subite (`end.sudden_death_s`), tous les `sudden_every_s`.
+## Renvoie {open, index (n° de la Brèche, 0 = première ; −1 avant la première), opens_at, closes_at, next_open (s),
+## warn (vrai dans les `warn_s` qui précèdent la prochaine ouverture)}.
+static func breach_state(t: float, deb: Dictionary) -> Dictionary:
+	var b: Dictionary = deb.get("breaches", {})
+	var first := float(b.get("first_s", 150.0))
+	var every := float(b.get("every_s", 180.0))
+	var dur := float(b.get("duration_s", 45.0))
+	var sudden_at := float((deb.get("end", {}) as Dictionary).get("sudden_death_s", 1200.0))
+	var sudden_every := float(b.get("sudden_every_s", 120.0))
+	var opens: Array[float] = []
+	var s := first
+	while s <= t + every + sudden_every:
+		opens.append(s)
+		s += sudden_every if s >= sudden_at else every
+	var index := -1
+	for i in opens.size():
+		if opens[i] <= t:
+			index = i
+	var open := index >= 0 and t < opens[index] + dur
+	var next_open := opens[index + 1] if index + 1 < opens.size() else INF
+	return {"open": open, "index": index,
+		"opens_at": opens[index] if index >= 0 else first, "closes_at": opens[index] + dur if index >= 0 else first + dur,
+		"next_open": next_open if index >= 0 else first,
+		"warn": not open and (next_open if index >= 0 else first) - t <= float(b.get("warn_s", 10.0))}
+
+
+## F-P9 — perte de PV par seconde d'une Foreuse dont la moitié compte `weighted_alive` ennemis vivants (Élites et
+## mini-boss envoyés pesés par `overflow_weight`) : d × max(0 ; n − seuil), ×2 en mort subite ; plafond hors mort subite :
+## `overflow_cap_per_min` × PV max par minute.
+static func overflow_loss_per_s(weighted_alive: float, sudden: bool, deb: Dictionary) -> float:
+	var f: Dictionary = deb.get("foreuse", {})
+	var excess := maxf(0.0, weighted_alive - float(f.get("overflow_threshold", 18)))
+	var loss := float(f.get("overflow_per_enemy_s", 0.4)) * excess
+	if sudden:
+		return loss * float(f.get("sudden_death_mult", 2.0))
+	var cap := float(f.get("overflow_cap_per_min", 0.15)) * float(f.get("health", 1200.0)) / 60.0
+	return minf(loss, cap)
+
+
+## Poids d'un ennemi dans le débordement : 1, `overflow_weight.elite` pour une Élite, `.miniboss` pour un mini-boss.
+static func overflow_weight(elite: bool, miniboss: bool, deb: Dictionary) -> float:
+	var w: Dictionary = deb.get("overflow_weight", {})
+	if miniboss:
+		return float(w.get("miniboss", 4))
+	return float(w.get("elite", 2)) if elite else 1.0
+
+
+## F-P10 — PV retirés à une Foreuse par un coup de héros adverse : `hero_hit_loss` (1 PV), ×`defended_mult` si un
+## défenseur vivant est à moins de `defended_radius` m. Le plafond de coups par seconde est tenu par `HitLimiter`.
+static func hero_hit_loss(defended: bool, deb: Dictionary) -> float:
+	var f: Dictionary = deb.get("foreuse", {})
+	return float(f.get("hero_hit_loss", 1.0)) * (float(f.get("defended_mult", 0.5)) if defended else 1.0)
+
+
+## Coque d'ouverture (audit d'équilibrage §0.7) : avant `opening_drill_until_s`, la Foreuse ne descend pas sous
+## `opening_drill_floor` × PV max. Renvoie les PV après une perte de `loss`.
+static func apply_loss(hp: float, loss: float, max_hp: float, t: float, deb: Dictionary) -> float:
+	var after := maxf(0.0, hp - loss)
+	if t < float(deb.get("opening_drill_until_s", 360)):
+		after = maxf(after, minf(hp, float(deb.get("opening_drill_floor", 0.5)) * max_hp))
+	return after
+
+
+## Vainqueur au chronomètre final (D2 R6) : l'équipe dont la Foreuse a le plus de PV en part du maximum ; « » = nul.
+static func winner_on_timeout(ratio_rouge: float, ratio_bleu: float) -> String:
+	if is_equal_approx(ratio_rouge, ratio_bleu):
+		return ""
+	return "rouge" if ratio_rouge > ratio_bleu else "bleu"
+
+
+## Entrées d'ennemis d'un envoi `kind` de `units` unités (`deb.sends`) : [{type, elite, affix}] dans l'ordre d'apparition.
+## Champion : une Élite dont l'affixe est `affix` (ou le premier de la liste s'il n'est pas permis).
+static func send_entries(kind: String, units: int, deb: Dictionary, affix := "") -> Array:
+	var sends: Dictionary = deb.get("sends", {})
+	var spec: Dictionary = sends.get(kind, {})
+	if spec.is_empty():
+		return []
+	var out: Array = []
+	if bool(spec.get("elite", false)):
+		var allowed: Array = spec.get("affixes", [])
+		var chosen := affix if allowed.has(affix) else (str(allowed[0]) if not allowed.is_empty() else "")
+		out.append({"type": str(spec.get("type", "faucheur")), "elite": true, "affix": chosen})
+		return out
+	for i in maxi(units, 1):
+		out.append({"type": str(spec.get("type", "faucheur")), "elite": false, "affix": ""})
+	return out
+
+
+## Point d'arrivée d'un envoi chez `target` : bord extérieur de sa moitié (à `arrive_edge` m du muret), décalé sur z selon
+## l'index de l'envoi pour ne pas toujours sortir au même endroit (−, 0, +, …).
+static func send_arrival(target: String, send_index: int, layout: Dictionary, half: float, deb: Dictionary) -> Vector3:
+	var edge := float((deb.get("sends", {}) as Dictionary).get("arrive_edge", 4.0))
+	var lanes := [0.0, 0.5, -0.5, 0.25, -0.25]
+	var z := float(lanes[posmod(send_index, lanes.size())]) * (half - edge) * 1.6
+	return fold(Vector3((half - edge) * side(target), 0.0, clampf(z, -(half - edge), half - edge)), target, layout, half)
+
+
+## Plafond de coups de héros comptés sur une Foreuse : au plus `hits_per_s` coups par héros et par seconde (F-P10).
+class HitLimiter:
+	extends RefCounted
+	var _times := {}
+
+	## Vrai si le coup de l'attaquant `key` au temps `t` (s) compte.
+	func admit(key: int, t: float, per_s: int) -> bool:
+		var list: Array = _times.get(key, [])
+		list = list.filter(func(x: float) -> bool: return t - x < 1.0)
+		if list.size() >= per_s:
+			_times[key] = list
+			return false
+		list.append(t)
+		_times[key] = list
+		return true

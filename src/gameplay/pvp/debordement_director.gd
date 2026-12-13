@@ -1,0 +1,458 @@
+extends Node
+## Directeur du mode Débordement (GDD multijoueur-pvp.md D2, D5 ; audit `pvp-equilibrage-objets-rancune-2026-12-13.md`) :
+## tient la partie PvP par-dessus le directeur de vagues. Serveur seul (`Rng.is_authority()`).
+##
+## - Moitiés : chaque monstre porte la méta `pvp_zone` (« rouge » / « bleu ») et ne vise que les héros présents dans sa
+##   zone (`enemy_base.gd > _find_target`). Les vagues sont tirées une fois et posées en miroir (`wave_manager.gd`).
+## - Foreuses : débordement (F-P9) chaque tick, coups des héros adverses (F-P10, `foreuse.gd`), coque d'ouverture.
+## - Brèches : calendrier de `pvp.json > modes.debordement > breaches` ; hors Brèche, les héros ne se touchent pas
+##   (`PvpHeroCombat.duels_open`) ; à la fermeture, un envahisseur a `return_grace_s` s pour rentrer, puis il est renvoyé
+##   devant sa Foreuse (pas de mort).
+## - Rancune et envois : `PvpMatchState` (gains par kill avec fraîcheur, vague propre, prix × s(w), plafonds, rattrapage
+##   et prime). Un envoi fait apparaître ses monstres au bord de la moitié adverse, renforcés selon le palier de
+##   l'envoyeur ; un monstre envoyé ne rapporte pas de Rancune, seulement la prime à l'équipe visée.
+## - Fin : Foreuse à 0 = défaite de son équipe ; mort subite à `end.sudden_death_s` (débordement ×2, réapparitions
+##   ×1,5) ; à `end.timeout_s`, la Foreuse la plus haute en % gagne.
+##
+## Exemple : var d := DebordementDirector.new(); arena.add_child(d); d.setup(wave_manager, server, layout_node, 30.0)
+
+const GameData := preload("res://src/core/game_data.gd")
+const Rng := preload("res://src/core/rng.gd")
+const Combat := preload("res://src/gameplay/combat/combat.gd")
+const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
+const MatchState := preload("res://src/gameplay/pvp/pvp_match_state.gd")
+const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
+const PvpEconomy := preload("res://src/gameplay/pvp/pvp_economy.gd")
+
+## Brèches ouvertes, fermées ou annoncées : `warn` vrai pendant l'annonce.
+signal breaches_changed(open: bool, warn: bool)
+## Résultat d'une demande d'envoi (`reason` : locked, cap, funds, unknown).
+signal send_resolved(team: String, kind: String, ok: bool, reason: String)
+## Envoi parti de `team` vers l'autre moitié.
+signal send_launched(team: String, kind: String, units: int)
+## Mort subite commencée.
+signal sudden_death_started
+## Partie jouée jusqu'au bout : `winner` = « rouge », « bleu » ou « » (nul).
+signal decided(winner: String, reason: String)
+
+var wave_manager: Node
+var server: Node
+## Nœud de géométrie (`debordement_layout.gd`) : Foreuses et Brèches.
+var layout_node: Node
+## Réglages : `pvp.json > modes.debordement` et `arena_debordement.json > layout`.
+var deb: Dictionary = {}
+var layout: Dictionary = {}
+var waves_cfg: Dictionary = {}
+## Demi-côté jouable de la cour (m).
+var half := 30.0
+## Compteurs économiques de la partie.
+var state: RefCounted
+## Décalage d'horloge (s) pour les essais : la partie commence comme si `clock_offset_s` secondes étaient passées
+## (Brèches, ouvertures d'envois, mort subite). Jamais lu en partie normale (0).
+var clock_offset_s := 0.0
+## Équipes pilotées par l'IA d'envoi (bots seuls dans leur équipe : scène d'essai).
+var auto_send_teams: Array[String] = []
+## Équipe du joueur de ce poste (couleurs relatives de l'interface).
+var local_team := "rouge"
+var sudden := false
+var winner := ""
+var finished := false
+
+var _breach := {"open": false, "warn": false, "index": -1}
+var _return_at := -1.0
+var _send_index := {"rouge": 0, "bleu": 0}
+var _auto_cursor := {"rouge": 0, "bleu": 0}
+var _auto_next := {"rouge": 0.0, "bleu": 0.0}
+## Dernier envoi de chaque équipe (s) : recharge d'équipe `troll_cooldown_s` entre deux envois (D5).
+var _last_send := {"rouge": -INF, "bleu": -INF}
+var _wave_track := {}
+var _tier_timer := 0.0
+
+
+## Branche le directeur sur la partie. Les Foreuses viennent de `p_layout_node.foreuses`.
+func setup(p_wave_manager: Node, p_server: Node, p_layout_node: Node, p_half: float) -> void:
+	wave_manager = p_wave_manager
+	server = p_server
+	layout_node = p_layout_node
+	half = p_half
+	name = "DebordementDirector"
+	add_to_group("pvp_director")
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	deb = (GameData.get_domain("pvp").get("modes", {}) as Dictionary).get("debordement", {})
+	layout = GameData.get_domain("arena_debordement").get("layout", {})
+	waves_cfg = GameData.get_domain("arena_waves")
+	state = MatchState.new(deb, waves_cfg)
+	for team: String in Rules.TEAMS:
+		var f: Node = foreuse(team)
+		if f != null:
+			f.set("clock", clock)
+			f.set("defended", _is_defended.bind(team))
+			f.connect("destroyed", _on_foreuse_destroyed)
+	PvpHeroCombat.duels_open = false
+	Combat.events().killed.connect(_on_killed)
+
+
+func _exit_tree() -> void:
+	PvpHeroCombat.duels_open = true
+	if Combat.events().killed.is_connected(_on_killed):
+		Combat.events().killed.disconnect(_on_killed)
+
+
+## Horloge du mode (s) : celle de la partie, plus le décalage d'essai.
+func clock() -> float:
+	var t: float = float(server.call("pace_clock")) if is_instance_valid(server) else 0.0
+	return t + clock_offset_s
+
+
+func foreuse(team: String) -> Node:
+	if layout_node == null:
+		return null
+	return (layout_node.get("foreuses") as Dictionary).get(team) as Node
+
+
+func breach_open() -> bool:
+	return bool(_breach.get("open", false))
+
+
+## Secondes avant le prochain changement des Brèches (ouverture si fermées, fermeture si ouvertes).
+func breach_seconds_left() -> float:
+	var t := clock()
+	return maxf(0.0, (float(_breach.get("closes_at", 0.0)) if breach_open() else float(_breach.get("next_open", 0.0))) - t)
+
+
+func rancune(team: String) -> float:
+	return float((state.get("rancune") as Dictionary).get(team, 0.0))
+
+
+## Couleur relative d'une équipe pour le joueur de ce poste (GDD D6 option A) : clair = la mienne, rose = l'adverse.
+func team_color(team: String) -> String:
+	var colors: Dictionary = deb.get("colors", {})
+	return str(colors.get("ally", "#e8f6ff")) if team == local_team else str(colors.get("enemy", "#ff6fd8"))
+
+
+## Lueur d'arrivée d'un envoi : couleur relative de l'équipe qui l'envoie.
+func send_color(sender: String) -> String:
+	return team_color(sender)
+
+
+## Équipe d'un héros (« » si ce n'est pas un héros de PvP).
+static func team_of(node: Object) -> String:
+	if node == null or not is_instance_valid(node) or node.get("pvp_team") == null:
+		return ""
+	return str(node.get("pvp_team"))
+
+
+# --- Héros -------------------------------------------------------------------------------------
+
+## Place chaque héros devant la Foreuse de son équipe (départ de partie).
+func place_heroes(heroes: Array) -> void:
+	var by_team := {"rouge": [], "bleu": []}
+	for h: Variant in heroes:
+		if is_instance_valid(h) and by_team.has(team_of(h)):
+			(by_team[team_of(h)] as Array).append(h)
+	for team: String in by_team:
+		var list: Array = by_team[team]
+		list.sort_custom(func(a: Node, b: Node) -> bool: return int(a.get("slot")) < int(b.get("slot")))
+		var pts := Rules.spawn_points(team, list.size(), layout)
+		for i in list.size():
+			var hero := list[i] as Node3D
+			hero.global_position = pts[i]
+			var pivot := hero.get_node_or_null("CameraPivot") as Node3D
+			if pivot != null:
+				# caméra tournée vers le mur central (l'autre moitié en fond)
+				pivot.global_rotation.y = PI * 0.5 if team == "rouge" else -PI * 0.5
+
+
+## Point de réapparition d'un héros : devant sa Foreuse, à la place de son rang dans l'équipe.
+func respawn_point(hero: Node) -> Vector3:
+	var team := team_of(hero)
+	if team == "":
+		return Vector3(0.0, 0.1, 0.0)
+	var mates: Array = _team_heroes(team, false)
+	mates.sort_custom(func(a: Node, b: Node) -> bool: return int(a.get("slot")) < int(b.get("slot")))
+	var pts := Rules.spawn_points(team, maxi(mates.size(), 1), layout)
+	return pts[clampi(mates.find(hero), 0, pts.size() - 1)]
+
+
+func _team_heroes(team: String, living_only: bool) -> Array:
+	if not is_instance_valid(server):
+		return []
+	var list: Array = server.call("living_heroes") if living_only else server.call("heroes")
+	return list.filter(func(h: Node) -> bool: return is_instance_valid(h) and team_of(h) == team)
+
+
+## Défenseur vivant de `team` à moins de `defended_radius` m de sa Foreuse (F-P10).
+func _is_defended(team: String) -> bool:
+	var f := foreuse(team) as Node3D
+	if f == null:
+		return false
+	var r := float((deb.get("foreuse", {}) as Dictionary).get("defended_radius", 8.0))
+	for h: Node3D in _team_heroes(team, true):
+		var d := h.global_position - f.global_position
+		d.y = 0.0
+		if d.length() < r:
+			return true
+	return false
+
+
+# --- Boucle --------------------------------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	if finished or not Rng.is_authority() or not is_instance_valid(server) or bool(server.call("is_over")):
+		return
+	if not bool(wave_manager.get("_match_started")):
+		return
+	var t := clock()
+	state.call("advance_clock", t)
+	_update_breaches(t)
+	_update_overflow(t, delta)
+	_tier_timer -= delta
+	if _tier_timer <= 0.0:
+		_tier_timer = 1.0
+		_update_tiers()
+		_auto_send(t)
+	_check_end(t)
+
+
+func _update_breaches(t: float) -> void:
+	var b := Rules.breach_state(t, deb)
+	var was_open := breach_open()
+	var was_warn := bool(_breach.get("warn", false))
+	_breach = b
+	if bool(b["open"]) != was_open or bool(b["warn"]) != was_warn:
+		if layout_node != null:
+			layout_node.call("set_breaches", bool(b["open"]), bool(b["warn"]))
+		PvpHeroCombat.duels_open = bool(b["open"])
+		if was_open and not bool(b["open"]):
+			_return_at = t + float((deb.get("breaches", {}) as Dictionary).get("return_grace_s", 3.0))
+		breaches_changed.emit(bool(b["open"]), bool(b["warn"]))
+		if bool(b["open"]):
+			Audio.play("gate_open")
+		elif bool(b["warn"]):
+			Audio.play("gate_announce")
+	if _return_at >= 0.0 and t >= _return_at and not breach_open():
+		_return_at = -1.0
+		_send_invaders_home()
+
+
+## Fin de Brèche : tout héros hors de sa moitié est renvoyé devant sa Foreuse (pas de mort).
+func _send_invaders_home() -> void:
+	if not is_instance_valid(server):
+		return
+	for h: Node3D in server.call("living_heroes"):
+		var team := team_of(h)
+		if team != "" and Rules.zone_of(h.global_position, layout) != team:
+			h.global_position = respawn_point(h)
+			if h is CharacterBody3D:
+				(h as CharacterBody3D).velocity = Vector3.ZERO
+
+
+## Monstres vivants de la moitié `team`, pondérés (Élites, mini-boss : `overflow_weight`).
+func weighted_alive(team: String) -> float:
+	var total := 0.0
+	for e: Node in get_tree().get_nodes_in_group("enemy"):
+		if str(e.get_meta("pvp_zone", "")) != team or e.is_in_group("boss"):
+			continue
+		total += Rules.overflow_weight(bool(e.get("is_elite")), bool(e.get_meta("pvp_miniboss", false)), deb)
+	return total
+
+
+func _update_overflow(t: float, delta: float) -> void:
+	for team: String in Rules.TEAMS:
+		var f := foreuse(team)
+		if f == null:
+			continue
+		var n := weighted_alive(team)
+		var loss := Rules.overflow_loss_per_s(n, sudden, deb)
+		f.set("spin", 0.25 + minf(1.25, loss * 0.4))
+		if loss > 0.0:
+			f.call("lose", loss * delta, t)
+
+
+func _update_tiers() -> void:
+	var fr := foreuse("rouge")
+	var fb := foreuse("bleu")
+	if fr == null or fb == null:
+		return
+	state.call("update_tiers", float(fr.call("ratio")) * 100.0, float(fb.call("ratio")) * 100.0,
+		_avg_level("rouge"), _avg_level("bleu"))
+
+
+func _avg_level(team: String) -> float:
+	var list := _team_heroes(team, false)
+	if list.is_empty():
+		return 1.0
+	var total := 0.0
+	for h: Node in list:
+		total += float(h.get("level")) if h.get("level") != null else 1.0
+	return total / float(list.size())
+
+
+func _check_end(t: float) -> void:
+	var end: Dictionary = deb.get("end", {})
+	if not sudden and t >= float(end.get("sudden_death_s", 1200.0)):
+		sudden = true
+		server.set("pvp_respawn_mult", float(end.get("sudden_respawn_mult", 1.5)))
+		sudden_death_started.emit()
+	if t >= float(end.get("timeout_s", 1500.0)):
+		var fr := foreuse("rouge")
+		var fb := foreuse("bleu")
+		_finish(Rules.winner_on_timeout(float(fr.call("ratio")), float(fb.call("ratio"))), "timeout")
+
+
+func _on_foreuse_destroyed(team: String) -> void:
+	_finish(Rules.other(team), "foreuse")
+
+
+## Fin de partie : le résultat du serveur est celui du joueur de ce poste (gagné, perdu ; nul = perdu « draw »).
+func _finish(p_winner: String, reason: String) -> void:
+	if finished:
+		return
+	finished = true
+	winner = p_winner
+	decided.emit(winner, reason)
+	if not is_instance_valid(server):
+		return
+	if winner == local_team:
+		server.call("win")
+	else:
+		server.call("lose", "draw" if winner == "" else reason)
+
+
+# --- Rancune -------------------------------------------------------------------------------------
+
+func _on_killed(victim: Object, killer: Object) -> void:
+	if finished or not (victim is Node) or not (victim as Node).has_meta("pvp_zone"):
+		return
+	var v := victim as Node
+	var zone := str(v.get_meta("pvp_zone"))
+	if zone != "rouge" and zone != "bleu":
+		return
+	if v.has_meta("pvp_sent_by"):
+		state.call("on_sent_killed", str(v.get_meta("pvp_sent_by")), float(v.get_meta("pvp_price_share", 0.0)),
+			int(v.get_meta("pvp_tier", 0)))
+		return
+	var team := team_of(killer)
+	if team == "":
+		team = zone
+	var t := clock()
+	var xp := _base_xp(str(v.get("enemy_id")) if v.get("enemy_id") != null else "")
+	var elite := bool(v.get("is_elite"))
+	var age := t - float(v.get_meta("pvp_spawn_t", t))
+	state.call("add_kill", team, xp, elite, age)
+	_track_wave_kill(zone, int(v.get_meta("spawn_wave", -1)), xp * (float(deb.get("rancune_elite_mult", 8.0)) if elite else 1.0), v)
+
+
+func _base_xp(enemy_id: String) -> float:
+	var types: Dictionary = GameData.get_domain("enemies").get("types", {})
+	return float((types.get(enemy_id, {}) as Dictionary).get("xp", 1))
+
+
+## Monstre natif posé par le directeur de vagues dans la moitié `zone` : suivi de la vague propre.
+func note_native_spawn(enemy: Node, zone: String) -> void:
+	enemy.set_meta("pvp_spawn_t", clock())
+	var w := int(enemy.get_meta("spawn_wave", -1))
+	var key := "%s:%d" % [zone, w]
+	var tr: Dictionary = _wave_track.get_or_add(key, {"alive": 0, "sum": 0.0, "start": clock(), "done": false})
+	tr["alive"] = int(tr["alive"]) + 1
+
+
+func _track_wave_kill(zone: String, w: int, value: float, _victim: Node) -> void:
+	var key := "%s:%d" % [zone, w]
+	if not _wave_track.has(key):
+		return
+	var tr: Dictionary = _wave_track[key]
+	tr["alive"] = maxi(int(tr["alive"]) - 1, 0)
+	tr["sum"] = float(tr["sum"]) + value
+	var queue_empty: bool = (wave_manager.get("_queue") as Array).is_empty() and (wave_manager.get("_announced") as Array).is_empty()
+	if int(tr["alive"]) == 0 and queue_empty and not bool(tr["done"]) and int(wave_manager.get("current_wave")) == w:
+		tr["done"] = true
+		state.call("add_clean_wave", zone, float(tr["sum"]), clock() - float(tr["start"]))
+
+
+# --- Envois --------------------------------------------------------------------------------------
+
+## Envois proposés au menu, dans l'ordre (`deb.menu`) : [{kind, price, units, ok, reason}] pour l'équipe `team`.
+func menu_entries(team: String) -> Array:
+	var out: Array = []
+	var t := clock()
+	var w := maxi(int(wave_manager.get("current_wave")), 1)
+	for kind: Variant in deb.get("menu", []):
+		var k := str(kind)
+		var price := PvpEconomy.send_price(k, w, deb, waves_cfg)
+		var units := PvpEconomy.send_units(k, w, deb, waves_cfg) if (deb.get("send_units", {}) as Dictionary).has(k) else 1
+		var reason := ""
+		if not PvpEconomy.send_unlocked(k, t, deb):
+			reason = "locked"
+		elif t - float(_last_send[team]) < float(deb.get("troll_cooldown_s", 10.0)):
+			reason = "cooldown"
+		elif rancune(team) < float(price):
+			reason = "funds"
+		out.append({"kind": k, "price": price, "units": units, "ok": reason == "", "reason": reason,
+			"unlock_s": _unlock_s(k)})
+	return out
+
+
+func _unlock_s(kind: String) -> float:
+	var unlock: Dictionary = deb.get("send_unlock_s", {})
+	var key := "miniboss" if kind == "miniboss" else ("champion" if kind == "champion" else "small")
+	return float(unlock.get(key, 0.0))
+
+
+## Demande d'envoi de `team` (joueur ou bot) : refus ou départ des monstres chez l'adversaire. Serveur seul.
+func request_send(team: String, kind: String, affix := "") -> Dictionary:
+	if finished or not (deb.get("sends", {}) as Dictionary).has(kind) or not (deb.get("menu", []) as Array).has(kind):
+		send_resolved.emit(team, kind, false, "unknown")
+		return {"ok": false, "reason": "unknown"}
+	var t := clock()
+	if t - float(_last_send.get(team, -INF)) < float(deb.get("troll_cooldown_s", 10.0)):
+		send_resolved.emit(team, kind, false, "cooldown")
+		return {"ok": false, "reason": "cooldown"}
+	var w := maxi(int(wave_manager.get("current_wave")), 1)
+	var r: Dictionary = state.call("try_send", team, kind, t, w)
+	send_resolved.emit(team, kind, bool(r["ok"]), str(r.get("reason", "")))
+	if not bool(r["ok"]):
+		return r
+	_last_send[team] = t
+	var target := Rules.other(team)
+	var tier := int(r.get("tier", 0))
+	var hp_mult := float((deb.get("catchup_hp_mult", [1.0, 1.25, 1.5]) as Array)[clampi(tier, 0, 2)])
+	var dmg_mult := float((deb.get("catchup_dmg_mult", [1.0, 1.1, 1.2]) as Array)[clampi(tier, 0, 2)])
+	var entries := Rules.send_entries(kind, int(r["units"]), deb, affix)
+	var center := Rules.send_arrival(target, int(_send_index[team]), layout, half, deb)
+	_send_index[team] = int(_send_index[team]) + 1
+	var spread := float((deb.get("sends", {}) as Dictionary).get("spread", 2.5))
+	var share := float(r["price"]) / float(maxi(entries.size(), 1))
+	for i in entries.size():
+		var a := TAU * float(i) / float(maxi(entries.size(), 1))
+		var pos := center + (Vector3(cos(a), 0.0, sin(a)) * spread if entries.size() > 1 else Vector3.ZERO)
+		pos = Rules.fold(pos, target, layout, half)
+		var entry: Dictionary = entries[i]
+		entry["_zone"] = target
+		entry["_sent_by"] = team
+		entry["_price_share"] = share
+		entry["_tier"] = tier
+		entry["_hp_mult"] = hp_mult
+		entry["_dmg_mult"] = dmg_mult
+		wave_manager.call("spawn_pvp", entry, pos)
+	send_launched.emit(team, kind, entries.size())
+	return r
+
+
+## IA d'envoi des équipes de bots : une fois par seconde, envoie le premier envoi abordable du menu (à tour de rôle) ;
+## la recharge d'équipe vaut aussi pour eux.
+func _auto_send(t: float) -> void:
+	for team: String in auto_send_teams:
+		if t < float(_auto_next[team]):
+			continue
+		var menu := menu_entries(team)
+		if menu.is_empty():
+			continue
+		for k in menu.size():
+			var e: Dictionary = menu[(int(_auto_cursor[team]) + k) % menu.size()]
+			if bool(e["ok"]):
+				var r := request_send(team, str(e["kind"]))
+				if bool(r.get("ok", false)):
+					_auto_cursor[team] = int(_auto_cursor[team]) + k + 1
+				break

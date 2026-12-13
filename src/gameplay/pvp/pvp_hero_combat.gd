@@ -10,6 +10,11 @@ const GameData := preload("res://src/core/game_data.gd")
 const Rules := preload("res://src/gameplay/pvp/pvp_combat_rules.gd")
 
 
+## Débordement : faux hors des Brèches (GDD D2 R5, seule fenêtre de combat entre héros) ; posé par le directeur du mode,
+## vrai partout ailleurs (scène d'essai sans arène coupée).
+static var duels_open := true
+
+
 ## Équipe de PvP d'un emplacement : les emplacements impairs sont « rouge », les pairs « bleu » (2v2 : 1 et 3 contre 2 et 4).
 static func team_for_slot(slot: int) -> String:
 	return "rouge" if slot % 2 == 1 else "bleu"
@@ -18,7 +23,7 @@ static func team_for_slot(slot: int) -> String:
 ## Vrai si le paquet vient d'un héros et vise un héros d'une AUTRE équipe de PvP.
 static func is_duel(packet: RefCounted, target: Object) -> bool:
 	var src := packet.get("source") as Node
-	if src == null or not is_instance_valid(src) or target == null:
+	if src == null or not is_instance_valid(src) or target == null or not duels_open:
 		return false
 	var a := str(src.get("pvp_team")) if src.get("pvp_team") != null else ""
 	var b := str(target.get("pvp_team")) if target.get("pvp_team") != null else ""

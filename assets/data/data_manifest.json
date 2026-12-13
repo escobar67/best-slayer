@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"data_version": 233,
+	"data_version": 234,
 	"files": {
 		"arena_waves": "arena_waves.json",
 		"loot_items": "loot_items.json",
@@ -30,6 +30,7 @@
 		"arena_maps": "arena_maps.json",
 		"arena_radome": "arena_radome.json",
 		"arena_fonderie": "arena_fonderie.json",
+		"arena_debordement": "arena_debordement.json",
 		"tutorial": "tutorial.json",
 		"alpha": "alpha.json",
 		"net": "net.json"

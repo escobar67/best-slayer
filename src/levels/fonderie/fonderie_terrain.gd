@@ -24,12 +24,16 @@ var plinths: Array[Dictionary] = []
 var decor: Node3D
 ## Îlots de props à mi-distance (audit AAA 2026-12-09, constat 6), avec collision : `arena_fonderie.json > islands`.
 var islands: Array[StaticBody3D] = []
+## Domaine de données qui remplace la forme de la cour (`half`, `wall`, `plinths`, `islands.items`) ; le rendu (sol,
+## relief, alcôves) reste celui de La Fonderie. Ex. « arena_debordement » : la cour agrandie du PvP. Vide = La Fonderie.
+@export var overlay_domain := ""
 
 
 func _ready() -> void:
 	if GameData.get_state() == GameData.State.NOT_LOADED:
 		GameData.load_all()
-	var data: Dictionary = GameData.get_domain("arena_fonderie")
+	var data: Dictionary = overlaid(GameData.get_domain("arena_fonderie"),
+		GameData.get_domain(overlay_domain) if overlay_domain != "" else {})
 	half = float(data.get("half", 24.0))
 	plinths = plinths_from(data)
 	_hide_inherited_bounds()
@@ -63,6 +67,22 @@ func _ready() -> void:
 	for body in islands:
 		merge_by_material(body.get_node("Props") as Node3D)
 		merge_by_material(body, false)
+
+
+## Données de La Fonderie avec la forme d'une autre cour par-dessus (logique pure, copie) : `half`, `wall`, `plinths` et
+## la liste `islands.items` de `overlay` remplacent celles de `base` ; le reste (matières, réglages des îlots) est gardé.
+static func overlaid(base: Dictionary, overlay: Dictionary) -> Dictionary:
+	if overlay.is_empty():
+		return base
+	var out := base.duplicate(true)
+	for k: String in ["half", "wall", "plinths"]:
+		if overlay.has(k):
+			out[k] = overlay[k]
+	if (overlay.get("islands", {}) as Dictionary).has("items"):
+		var isl: Dictionary = (out.get("islands", {}) as Dictionary).duplicate(true)
+		isl["items"] = (overlay["islands"] as Dictionary)["items"]
+		out["islands"] = isl
+	return out
 
 
 ## Socles lus dans les données (logique pure). Une entrée sans `pos` est ignorée.

@@ -47,6 +47,9 @@ const ACTIONS: Array[Dictionary] = [
 	{"id": "team_signal", "label": "input.team_signal", "group": "Interface",
 		"kb": {"t": "mouse", "c": MOUSE_BUTTON_MIDDLE}, "pad": {"t": "pad", "c": JOY_BUTTON_DPAD_DOWN},
 		"extra": [{"t": "key", "c": KEY_G}]},
+	# Débordement (PvP, 2026-12-13) : ouvrir le menu des envois de monstres chez l'adversaire (`debordement_hud.gd`)
+	{"id": "pvp_sends", "label": "Envois de monstres (PvP)", "group": "Interface",
+		"kb": {"t": "key", "c": KEY_B}, "pad": {"t": "pad", "c": JOY_BUTTON_RIGHT_STICK}},
 ]
 
 ## Actions suspendues tant qu'une offre est affichée en coop (le stick droit choisit la carte au lieu de tourner la
