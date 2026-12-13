@@ -157,7 +157,7 @@ func _process(delta: float) -> void:
 	for i in _leds.size():
 		_leds[i].material_override = _led_on if i < lit else _led_off
 	if _dust != null:
-		_dust.amount_ratio = clampf((spin - 0.2) / 1.3, 0.15, 1.0)
+		_dust.speed_scale = clampf(0.4 + spin, 0.5, 1.9)   # la poussière monte plus vite quand la mèche s'emballe
 	if _pistons.size() > 0:
 		var k := 0.5 + 0.5 * sin(_time * TAU * maxf(spin, 0.2) * 1.5)
 		for i in _pistons.size():
