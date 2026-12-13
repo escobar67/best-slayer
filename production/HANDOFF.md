@@ -16,7 +16,7 @@
   notées dans `production/audits/2026-12-13-ondes-boss.md`. Fait aussi : fin des zones d'alerte en grain fin (plus de
   « taches de léopard »), chute du Contremaître (sommet tenu, chute qui accélère, sifflement ; même instant d'impact),
   boss translucide quand la caméra entre dans son volume (`hero_occlusion.gd`), Mortier (éclaboussure au rayon exact,
-  sons égrenés, bulles en relief sans contour), cratères sombres 8 s après les gros impacts. data_version 229.
+  sons égrenés, bulles en relief sans contour), cratères sombres 8 s après les gros impacts. data_version 230.
 - 2026-12-13 (Claude, fil « Revoir les ondes de choc des boss, niveau AAA », Juan David : agent extérieur expert en
   boss AAA, « trouver les failles, les corriger ») : audit extérieur `production/audits/2026-12-13-ondes-boss.md`
   (4/10, 28 constats). Corrigé : **impacts à la taille exacte de leur zone** (`src/vfx/boss_impact_fx.gd` : disque,
@@ -3695,7 +3695,7 @@
 - 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
-- 2026-12-13 (Claude, nuit PvP/questionnaire, branche `claude/project-thread-0857yq`) : **lot A, corrections rapides** : dégâts ennemis +9 %/vague, super-armure du combo (Tank, Pétard et boss coupent seuls). Journal des choix : `production/audits/2026-12-13-nuit.md`.
+- 2026-12-13 (Claude, nuit PvP/questionnaire, branche `claude/project-thread-0857yq`) : **toutes les réponses du questionnaire du 13**, une PR par lot. Fusionné (PR 381) : super-armure du combo, dégâts ennemis +9 %/vague, aimantation de mêlée 10°, niveaux en réserve en solo, rendements décroissants des multiplicateurs de dégâts, notion toon retirée, shader baker à l'export, socle PvP (`pvp.json`, règles de combat, économie Rancune/envois, duel branché sur `Combat.apply`). En cours : option de plafond de dégâts, historique de positions (latence), puis Débordement jouable, contenu. Journal des choix à relire : `production/audits/2026-12-13-nuit.md`.
 - 2026-12-12 (Claude, tâche planifiée de nuit, branche `claude/nuit-1212-outils`) : **outils de preuve réparés**
   (chantier 3 de l'audit du 12). `capture_boss_epique.gd` referme toutes les offres de récompense, y compris celle qui
   s'ouvre après la séquence de mort, et ne dit « BOSS OK » que si aucun écran ne recouvre le boss (vérifié : image 6 =

@@ -21,9 +21,12 @@ const ShockwaveFx := preload("res://src/vfx/shockwave_fx.gd")
 const BossImpactFx := preload("res://src/vfx/boss_impact_fx.gd")
 const BossModel := preload("res://src/gameplay/bosses/boss_model.gd")
 const BossAdaptive := preload("res://src/gameplay/bosses/boss_adaptive.gd")
+const BossArmor := preload("res://src/gameplay/bosses/boss_armor.gd")
 
 var phases: RefCounted
 var stagger_gauge: RefCounted
+## Armure adaptative à palier (boss final seulement, `bosses.json > armor`).
+var boss_armor: RefCounted = BossArmor.new()
 var selector: RefCounted
 var phase_change_cfg := {}
 var coop_cfg := {}
@@ -67,6 +70,7 @@ func _setup() -> void:
 	selection_cfg = all.get("selection", {})
 	selector = BossAttackSelector.new(boss.get("attacks", {}), selection_cfg)
 	phase_change_cfg = all.get("phase_change", {})
+	boss_armor = BossArmor.new(all.get("armor", {}))
 	coop_cfg = all.get("coop", {})
 	phases = BossPhases.new(phase_thresholds())
 	stagger_gauge = BossStagger.new(stagger_cfg, hero_count(), float(coop_cfg.get("stagger_per_extra_hero", 0.5)))
@@ -267,7 +271,23 @@ func is_invulnerable_now() -> bool:
 
 ## Étourdi : dégâts subis ×1,25 (appliqué avant l'armure par Combat.apply).
 func incoming_multiplier(_packet: RefCounted) -> float:
-	return float(stagger_gauge.call("taken_mult"))
+	return float(stagger_gauge.call("taken_mult")) * _armor_mult()
+
+
+## Armure adaptative : active seulement pour le boss final quand `armor.final_only` (données).
+func _armor_mult() -> float:
+	if not _armor_applies():
+		return 1.0
+	return float(boss_armor.call("damage_mult"))
+
+
+func _armor_applies() -> bool:
+	if not bool(boss_armor.get("enabled")):
+		return false
+	if not bool((GameData.get_domain("bosses").get("armor", {}) as Dictionary).get("final_only", true)):
+		return true
+	var wm := get_parent()
+	return wm != null and "_boss_is_final" in wm and bool(wm.get("_boss_is_final"))
 
 
 func _take_damage(dmg: float, packet: RefCounted) -> void:
@@ -288,6 +308,8 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 	# (retour du test coop du 2026-12-03 : « 50 000 affichés, la barre bouge à peine »)
 	packet.final_damage = mini(int(packet.final_damage), roundi(dmg))
 	if dmg > 0.0:
+		if _armor_applies():
+			boss_armor.call("record", dmg, max_health)
 		super._take_damage(dmg, packet)
 		health_bar.visible = false  # la vie du boss est affichée en haut de l'écran (HUD), pas au-dessus de lui
 	# Pendant l'Étourdi, un changement déjà en attente reste unique : le seuil suivant ne fait qu'arrêter les PV
@@ -451,6 +473,7 @@ func _tick_boss(delta: float) -> Vector3:
 		return Vector3.ZERO
 	_state_ticks += 1
 	selector.tick()
+	boss_armor.call("tick")
 	var stun_over := bool(stagger_gauge.call("tick", state not in [State.WINDUP, State.ACTIVE]))
 	_emit_stagger()
 	_boss_tick(delta)

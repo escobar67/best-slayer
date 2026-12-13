@@ -26,6 +26,8 @@ versionnées : le dépôt doit rester **privé** tant qu'il contient ces sons mo
 
 `defeat.ogg` (fin de partie perdue) est [Medieval: Defeat Theme](https://opengameart.org/content/medieval-defeat-theme) de RandomMind, publiée sous [CC0](https://creativecommons.org/publicdomain/zero/1.0/). 45 s, jouée une fois sans boucle (`audio.json > music > end_themes > defeat`). Même conversion (`defeat.wav`, sha256 832a9062…bb122fc8). Ajoutée le 2026-12-12.
 
+`boss_contremaitre.ogg` est [Boss Battle #9 [Metal]](https://opengameart.org/content/boss-battle-9-metal) de nene (boucle `boss_battle_9_metal_loop.wav`), `boss_grand_recycleur.ogg` est [Boss Battle Theme](https://opengameart.org/content/boss-battle-theme) de CleytonRX (version `Var_0.ogg`) et `boss_mere_crachat.ogg` est [Boss Battle Music](https://opengameart.org/content/boss-battle-music) (« Epic Boss Battle [Seamlessly Looping] ») de Juhani Junkala (page SubspaceAudio). Les trois pages sont publiées sous [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (relevé le 2026-12-13). Converties en OGG Vorbis q5, volume ramené à −14 LUFS, crête −1,5 dBTP ; boucles utilisées telles quelles (`music_model.gd > BOSS_THEMES`), sans calage sur la mesure (bpm 0). Les autres boss gardent `arena.ogg`. Ajoutées le 2026-12-13, retour du questionnaire (« un thème de boss »).
+
 Boss : aucune piste générée (les boucles synthétiques « 8 bits » ont été retirées le 2026-12-10 à la demande de Juan David, ne jamais en remettre). Sans thème de boss publié, le combat de boss joue `arena.ogg` ; dans l'éditeur, les pistes locales `combat_<boss>.wav`, `combat_final.wav` ou `combat_contremaitre.wav` (`audio.json > music.boss_local_fallback`).
 
 ## Fichiers attendus (à produire) — epic Sons & musique, 2026-11-12
