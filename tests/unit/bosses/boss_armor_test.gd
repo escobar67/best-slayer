@@ -46,3 +46,17 @@ func test_tier_falls_after_calm_period() -> void:
 	for t in 100:
 		a.tick()
 	assert_int(a.tier).is_equal(0)
+
+
+func test_phase_timer_is_due_after_interval_per_phase() -> void:
+	var P := preload("res://src/gameplay/bosses/boss_phases.gd")
+	assert_bool(P.time_due(4499, 1, 4500, 3)).is_false()
+	assert_bool(P.time_due(4500, 1, 4500, 3)).is_true()
+	assert_bool(P.time_due(4500, 2, 4500, 3)).is_false()
+	assert_bool(P.time_due(9000, 2, 4500, 3)).is_true()
+
+
+func test_phase_timer_never_passes_the_last_phase_or_when_disabled() -> void:
+	var P := preload("res://src/gameplay/bosses/boss_phases.gd")
+	assert_bool(P.time_due(99999, 3, 4500, 3)).is_false()
+	assert_bool(P.time_due(99999, 1, 0, 3)).is_false()
