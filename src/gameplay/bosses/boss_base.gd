@@ -22,6 +22,7 @@ const BossImpactFx := preload("res://src/vfx/boss_impact_fx.gd")
 const BossModel := preload("res://src/gameplay/bosses/boss_model.gd")
 const BossAdaptive := preload("res://src/gameplay/bosses/boss_adaptive.gd")
 const BossArmor := preload("res://src/gameplay/bosses/boss_armor.gd")
+const BossPhasesScript := preload("res://src/gameplay/bosses/boss_phases.gd")
 
 var phases: RefCounted
 var stagger_gauge: RefCounted
@@ -36,6 +37,8 @@ var _state_ticks := 0
 var _windup_ticks := 30
 var _recover_override_ticks := -1
 var _push_ticks_left := 0
+## Ticks de combat actif (hors entrée, transition et étourdissement) : sert au changement de phase à durée fixe.
+var _fight_ticks := 0
 
 ## Clé dans assets/data/bosses.json
 @export var boss_id := "contremaitre"
@@ -430,6 +433,28 @@ func hero_count() -> int:
 	return maxi(living_heroes().size(), 1) if is_inside_tree() else 1
 
 
+## Phase à durée fixe du boss final (`bosses.json > phase_timer`) : après `seconds` de combat actif par phase, la
+## phase suivante démarre même si les PV n'ont pas atteint le seuil. Le changement attend un état sûr (choix, repos).
+func _tick_phase_timer() -> void:
+	var cfg: Dictionary = GameData.get_domain("bosses").get("phase_timer", {})
+	if not bool(cfg.get("enabled", false)) or is_dead:
+		return
+	if state in [State.INTRO, State.TRANSITION, State.STUNNED]:
+		return
+	_fight_ticks += 1
+	if bool(cfg.get("final_only", true)) and not _is_final_boss():
+		return
+	if state not in [State.CHOOSE, State.REPOSITION, State.RECOVER]:
+		return
+	if BossPhasesScript.time_due(_fight_ticks, phase, BossRules.to_ticks(float(cfg.get("seconds", 75.0))), int(phases.call("phase_count"))):
+		_start_phase_change()
+
+
+func _is_final_boss() -> bool:
+	var wm := get_parent()
+	return wm != null and "_boss_is_final" in wm and bool(wm.get("_boss_is_final"))
+
+
 func _start_phase_change() -> void:
 	phases.call("advance")
 	_cleanup_effects()
@@ -474,6 +499,7 @@ func _tick_boss(delta: float) -> Vector3:
 	_state_ticks += 1
 	selector.tick()
 	boss_armor.call("tick")
+	_tick_phase_timer()
 	var stun_over := bool(stagger_gauge.call("tick", state not in [State.WINDUP, State.ACTIVE]))
 	_emit_stagger()
 	_boss_tick(delta)
