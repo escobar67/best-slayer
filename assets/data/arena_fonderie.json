@@ -36,12 +36,12 @@
 		"wet_amount": 1.0, "wet_center": 0.0, "wet_inner": 12.0, "wet_outer": 18.0, "wet_square": true,
 		"damp_dark": 0.78, "damp_rough": 0.4, "puddle_level": 0.78, "puddle_spread": 0.8, "puddle_dark": 0.5, "puddle_rough": 0.04
 	},
-	"_forges": "Feux de forge en bord de piste, derrière le muret (fonderie_decor.gd > _forges) : x (m le long du mur), z (m derrière la face), braises, flammes en volume (flame_*), sparks, lumière (hauteur, avancée m) ; lumière : lighting_peint > brazier_*. furnace : haut-fourneau focal (side 2 = nord), focal_*.",
+	"_forges": "Feux de forge en bord de piste, derrière le muret (fonderie_decor.gd > _forges) : x (m le long du mur), z (m derrière la face), braises, flammes en volume (flame_*), sparks, lumière (hauteur, avancée m) ; lumière : lighting_peint > brazier_*. furnace : haut-fourneau focal (side 2 = nord), focal_* ; gueule et coulée en métal en fusion (fonderie_molten.gdshader) : molten_deep / mouth_color / molten_core (braise → feu → cœur, jamais rouge), molten_scroll, breathe (battement du four et de sa lueur), crust (part de croûte sur la coulée).",
 	"forges": {
 		"x": [-12.0, 12.0], "z": 1.4, "base_height": 0.9,
 		"ember_color": "#FF6A1F", "ember_energy": 3.0, "flame_colors": ["#FF9A3C", "#FFD08A"], "flame_deep": "#7A1E06", "flame_energy": 4.0, "flame_height": 2.0, "flame_tongues": 3, "flame_scroll": 1.1, "sparks": 14,
 		"light_height": 2.2, "light_forward": 0.6, "light_attenuation": 0.9, "light_specular": 0.2,
-		"furnace": {"side": 2, "bay": 3, "width": 4.6, "height": 5.4, "mouth_color": "#FF7A2A", "mouth_energy": 5.0, "mouth_height": 1.8, "run_width": 0.45, "run_energy": 3.0, "run_to": 0.9, "light_height": 2.4, "light_z": 1.6, "light_attenuation": 0.8}
+		"furnace": {"side": 2, "bay": 3, "width": 4.6, "height": 5.4, "mouth_color": "#FF7A2A", "mouth_energy": 5.0, "mouth_height": 1.8, "run_width": 0.45, "run_energy": 3.0, "run_to": 0.9, "light_height": 2.4, "light_z": 1.6, "light_attenuation": 0.8, "molten_deep": "#3A1405", "molten_core": "#FFE39E", "molten_scroll": 0.35, "breathe": 0.18, "crust": 0.55}
 	},
 	"_islands": "Îlots de props bas à mi-distance (constat 6, fonderie_islands.gd) : kind, pos (x, z m), rot_deg, size (m, collision). Règles testées : min/max_center_dist, max_height, spawn_clear (portes, héros), min_passage. metal_* : texture CC0 teintée gris ; debris plats ; suie soot_*.",
 	"islands": {

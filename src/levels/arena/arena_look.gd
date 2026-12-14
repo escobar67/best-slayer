@@ -598,6 +598,7 @@ func _set_braziers(c: Dictionary) -> void:
 	if focal != null:
 		focal.light_color = Color(str(c.get("focal_color", "#A8E6FF")))
 		focal.light_energy = float(c.get("focal_energy", 6.0)) if look == 1 else 0.0
+		focal.set_meta(&"base_energy", focal.light_energy)   # le haut-fourneau de la Fonderie la fait respirer
 		focal.omni_range = float(c.get("focal_range", 34.0))
 	for n in arena.find_children("Brasero*", "OmniLight3D", true, false):
 		var l := n as OmniLight3D

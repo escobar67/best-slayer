@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-14 (Claude, fil « Améliorer les graphismes de tout le jeu », Juan David : « améliorer les graphismes du jeu
+  dans son entièreté ») : lot 1, **haut-fourneau de La Fonderie en métal en fusion** (audit du 2026-12-12 : « la forge
+  est un rectangle émissif plat »). Gueule et coulée habillées par `assets/shaders/fonderie_molten.gdshader` (bain
+  blanc-jaune au fond, langues de chaleur qui montent, fissures ; coulée à croûte sombre qui se fend), lueur
+  « LueurFocale » qui respire avec le four. Hors de « Generated » (la fusion par matériau cassait les coordonnées
+  locales). Réglages : `arena_fonderie.json > forges > furnace > molten_*, breathe, crust`. Test
+  `tests/unit/levels/fonderie_molten_test.gd`. Preuve `production/qa/evidence/graphismes-2026-12-14/fourneau/`
+  (`capture_fonderie_decor.gd -- <suffixe> vues=8`).
 - 2026-12-13 soir (Claude, fil « Finir le mode PvP à fond », Juan David : « on focalise le PvP ») : **Débordement
   jouable en 2v2 contre des robots** (étape 1 : arène, Foreuses, Brèches, envois). Scène
   `src/levels/pvp/debordement_arena.tscn` (F6 ; hérite de La Fonderie, `arena_debordement.json` : moitiés de 30 m,
