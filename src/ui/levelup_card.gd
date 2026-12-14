@@ -42,7 +42,7 @@ const NEUTRAL := Color(0.76, 0.76, 0.80)
 
 
 ## Cadre dessiné au-dessus de la carte. Motif par rang : 0 rien, 1 coins, 2 coins doubles, 3 coins + barres latérales,
-## 4 bordure pleine épaisse, 5 (Unique) bordure arc-en-ciel animée. Ne capte jamais la souris.
+## 4 bordure pleine épaisse, 5 (Unique) lumière multicolore qui fait le tour du cadre. Ne capte jamais la souris.
 class RarityFrame extends Control:
 	var rank := 0
 	var color := Color.WHITE
@@ -55,19 +55,14 @@ class RarityFrame extends Control:
 		set_process(rank >= 5)
 
 	func _process(delta: float) -> void:
-		_hue = fposmod(_hue + delta * 0.35, 1.0)
+		_hue = fposmod(_hue + delta * 0.22, 1.0)
 		queue_redraw()
 
 	func _draw() -> void:
 		var r := Rect2(Vector2(10, 10), size - Vector2(20, 20))
 		var c := color
 		if rank >= 5:
-			# Liseré arc-en-ciel : 4 côtés, teintes décalées qui tournent
-			var pts := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
-			for i in 4:
-				var col := Color.from_hsv(fposmod(_hue + float(i) * 0.25, 1.0), 0.75, 1.0)
-				draw_line(pts[i], pts[(i + 1) % 4], col, 4.0, true)
-			_corners(r, Color.WHITE, 26.0, 3.0)
+			_draw_orbit(r)
 			return
 		if rank >= 4:
 			draw_rect(r, c, false, 4.0, true)
@@ -81,6 +76,52 @@ class RarityFrame extends Control:
 			var mid := r.size.y * 0.5
 			draw_line(Vector2(r.position.x, r.position.y + mid - 50), Vector2(r.position.x, r.position.y + mid + 50), c, 3.0)
 			draw_line(Vector2(r.end.x, r.position.y + mid - 50), Vector2(r.end.x, r.position.y + mid + 50), c, 3.0)
+
+	## Unique (retour de Juan David du 2026-12-14) : une lumière multicolore fait le tour du cadre. Liseré irisé
+	## discret sur tout le tour, halo large, et deux traînées lumineuses opposées qui tournent (tête presque blanche).
+	func _draw_orbit(r: Rect2) -> void:
+		var n := 180
+		var pts := PackedVector2Array()
+		for i in n + 1:
+			pts.append(_perimeter(r, float(i) / float(n)))
+		var base := PackedColorArray()
+		var halo := PackedColorArray()
+		for i in n + 1:
+			var hue := fposmod(float(i) / float(n) + _hue, 1.0)
+			base.append(Color.from_hsv(hue, 0.55, 1.0, 0.55))
+			halo.append(Color.from_hsv(hue, 0.7, 1.0, 0.12))
+		draw_polyline_colors(pts, halo, 10.0, true)
+		draw_polyline_colors(pts, base, 2.0, true)
+		for head_offset in [0.0, 0.5]:
+			var head := fposmod(_hue * 1.6 + head_offset, 1.0)
+			var trail := PackedVector2Array()
+			var cols := PackedColorArray()
+			var steps := 40
+			for k in steps + 1:
+				var u := float(k) / float(steps)   # 0 = queue, 1 = tête
+				var at := fposmod(head - 0.22 * (1.0 - u), 1.0)
+				trail.append(_perimeter(r, at))
+				var col := Color.from_hsv(fposmod(at + _hue, 1.0), lerpf(0.8, 0.15, u * u), 1.0, u * u)
+				cols.append(col)
+			draw_polyline_colors(trail, cols, 4.0, true)
+			var tip := _perimeter(r, head)
+			draw_circle(tip, 7.0, Color(1, 1, 1, 0.18))
+			draw_circle(tip, 3.0, Color(1, 1, 1, 0.9))
+
+	## Point du contour de `r` à la fraction `t` (0..1) de son périmètre, sens horaire depuis le coin haut gauche.
+	func _perimeter(r: Rect2, t: float) -> Vector2:
+		var w := r.size.x
+		var h := r.size.y
+		var d := fposmod(t, 1.0) * 2.0 * (w + h)
+		if d < w:
+			return r.position + Vector2(d, 0)
+		d -= w
+		if d < h:
+			return Vector2(r.end.x, r.position.y + d)
+		d -= h
+		if d < w:
+			return Vector2(r.end.x - d, r.end.y)
+		return Vector2(r.position.x, r.end.y - (d - w))
 
 	func _corners(r: Rect2, c: Color, length: float, width: float) -> void:
 		for corner in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:

@@ -99,11 +99,3 @@ func test_sheet_pick_keeps_choice_else_first_open_track() -> void:
 	assert_int(Model.sheet_pick(rows, "track:a")).is_equal(0)
 	assert_int(Model.sheet_pick(rows, "")).is_equal(1)
 	assert_int(Model.sheet_pick([], "")).is_equal(-1)
-
-
-func test_first_number_reads_comma_decimals_and_reach_flag() -> void:
-	assert_float(Model.first_number("3,08 m")).is_equal_approx(3.08, 0.0001)
-	assert_float(Model.first_number("×1,23")).is_equal_approx(1.23, 0.0001)
-	assert_float(Model.first_number("—")).is_equal(0.0)
-	assert_bool(Model.is_reach({"sword_reach_mult": 0.1})).is_true()
-	assert_bool(Model.is_reach({"skill_damage_mult": 0.25})).is_false()

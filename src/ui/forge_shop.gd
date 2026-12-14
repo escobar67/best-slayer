@@ -213,6 +213,7 @@ func open() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_status.text = ""
 	_panel.show()
+	_fade_hud(true)
 	_refresh()
 	_focus_available()
 
@@ -221,6 +222,7 @@ func _close() -> void:
 	if not _panel.visible:
 		return
 	_panel.hide()
+	_fade_hud(false)
 	if _paused_by_me:
 		server.set_paused(false)
 	_paused_by_me = false
@@ -242,10 +244,14 @@ func _build() -> void:
 	_panel.color = Color(0.04, 0.03, 0.05, 0.92)
 	add_child(_panel)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_panel.add_child(UiTheme.backdrop("bg_forge", 0.95))
+	var forged := HudForgeSkin.enabled(GameData.get_domain("hud"))
+	if forged:
+		_panel.color = Color(0, 0, 0, 0)   # v3 : pas d'image de fond, le jeu reste visible sous le voile
+	else:
+		_panel.add_child(UiTheme.backdrop("bg_forge", 0.95))
 	# Voile sombre : le fond reste une ambiance, la plaque porte la lecture
 	var veil := ColorRect.new()
-	veil.color = Color(0.0, 0.0, 0.0, 0.35)
+	veil.color = Color(0.0, 0.0, 0.0, 0.0 if forged else 0.35)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(veil)
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -273,6 +279,15 @@ func _build() -> void:
 	if HudForgeSkin.enabled(GameData.get_domain("hud")):
 		_build_sheet()
 	_panel.hide()
+
+
+## v3 : le jeu reste visible derrière la forge, mais le HUD de combat s'efface (il chevauchait la fiche).
+func _fade_hud(hidden: bool) -> void:
+	if sheet == null or get_parent() == null:
+		return
+	for n in get_parent().get_children():
+		if n is CanvasItem:
+			(n as CanvasItem).modulate.a = 0.0 if hidden else 1.0
 
 
 ## Onglet Arme v3 : la fiche couvre l'écran ; l'ancienne plaque ne sert plus qu'à l'onglet Enchanter.

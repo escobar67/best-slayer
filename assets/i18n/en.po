@@ -4656,9 +4656,6 @@ msgstr "Forge"
 msgid "forge.sheet.mutate"
 msgstr "Mutate"
 
-msgid "forge.sheet.now_hit"
-msgstr "now in reach"
-
 msgid "forge.sheet.resume"
 msgstr "Resume"
 

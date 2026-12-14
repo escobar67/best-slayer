@@ -134,6 +134,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Ouvre ou ferme le panneau (souris libre et commandes du héros retenues tant qu'il est ouvert).
 func toggle() -> void:
 	_panel.visible = not _panel.visible
+	_hint.visible = not _panel.visible   # le titre du panneau dit déjà « F1 · Fermer »
 	if _panel.visible:
 		_held = LocalInput.hold(_hero())
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

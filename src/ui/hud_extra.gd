@@ -27,6 +27,7 @@ const STAGGER_COLOR := UiTheme.IVORY
 const STUNNED_COLOR := Color(1.0, 1.0, 1.0)
 
 var hud: Node
+var _cinematic_tween: Tween
 var wave_manager: Node
 var _player: Node
 
@@ -180,6 +181,29 @@ func _build() -> void:
 	_boss_show = HudBossShow.new()
 	add_child(_boss_show)
 	move_child(_boss_show, 0)   # sous le reste du HUD : la barre reste visible par-dessus les bandes cinéma
+	_boss_show.cinematic_changed.connect(_on_cinematic)
+
+
+## Entrée de boss : tout le HUD de combat s'efface sous les bandes cinéma, sauf la barre du boss et sa carte-titre,
+## puis revient quand les bandes se retirent.
+func _on_cinematic(on: bool) -> void:
+	if hud == null:
+		return
+	var targets: Array[CanvasItem] = []
+	for n in hud.get_children():
+		if n is CanvasItem and n != hud.get("root"):
+			targets.append(n)
+	for n in (hud.get("root") as Node).get_children():
+		if n is CanvasItem and n != self:
+			targets.append(n)
+	for n in get_children():
+		if n is CanvasItem and n != _boss_box and n != _boss_show:
+			targets.append(n)
+	if _cinematic_tween != null and _cinematic_tween.is_valid():
+		_cinematic_tween.kill()
+	_cinematic_tween = create_tween().set_parallel(true)
+	for c in targets:
+		_cinematic_tween.tween_property(c, "modulate:a", 0.0 if on else 1.0, 0.25 if on else 0.4)
 
 
 static func _place(c: Control, preset: Control.LayoutPreset, l: float, t: float, r: float, b: float) -> void:

@@ -161,19 +161,3 @@ static func sheet_pick(rows: Array, action: String) -> int:
 		if row["kind"] != "locked" and not bool(row["done"]):
 			return i
 	return 0 if not rows.is_empty() else -1
-
-
-## Premier nombre d'une valeur affichée (« 3,08 m » → 3.08, « ×1,23 » → 1.23) ; 0 si aucun.
-static func first_number(text: String) -> float:
-	var m := RegEx.create_from_string("(\\d+)(?:[,.](\\d+))?").search(text)
-	if m == null:
-		return 0.0
-	return float(m.get_string(1) + ("." + m.get_string(2) if m.get_string(2) != "" else ""))
-
-
-## Vrai si la voie allonge une portée (schéma « avant / après » de la fiche) : une clé de stat contenant `reach`.
-static func is_reach(stats: Dictionary) -> bool:
-	for key: Variant in stats:
-		if str(key).contains("reach"):
-			return true
-	return false

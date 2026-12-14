@@ -1,7 +1,7 @@
 extends Control
 ## Onglet « Arme » du Forgeron, version v3 « fer forgé » (maquette forge v5 validée par Juan David le 2026-12-14) :
 ## à gauche la liste des voies de l'arme et des mutations (icône, nom, effet « avant → après », rang en losanges),
-## à droite la fiche de la ligne choisie (grande valeur « avant → après », description, schéma de portée, coût avec
+## à droite la fiche de la ligne choisie (grande valeur « avant → après », description, coût avec
 ## « Tu as N », bouton FORGER en laiton). L'onglet « Enchanter » garde l'ancienne plaque (refonte à part).
 ## Lecture seule : `refresh(server, slot)` relit l'état ; les achats passent par le signal `buy_requested`
 ## (forge_shop.gd → MatchServer.buy_at_forge, seul juge). Scène de 1920 × 1080 mise à l'échelle de la fenêtre.
@@ -57,7 +57,6 @@ var _d_after: Label
 var _d_values: HBoxContainer
 var _d_stat: Label
 var _d_desc: Label
-var _diagram: ReachDiagram
 var _cost_box: HBoxContainer
 var _forge: Button
 var _forge_key: Label
@@ -70,10 +69,10 @@ var _hint_box: HBoxContainer
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Fond plus sombre que l'ancienne plaque : la fiche se lit sans cadre (maquette forge v5)
+	# Voile seul, sans image de fond : le combat reste visible derrière (demande de Juan David, 2026-12-14)
 	var shade := ColorRect.new()
 	shade.name = "Shade"
-	shade.color = Color(0.02, 0.025, 0.035, 0.55)
+	shade.color = Color(0.02, 0.025, 0.035, 0.62)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -184,27 +183,22 @@ func _build_detail() -> void:
 	_d_desc.position = Vector2(DETAIL_X, 510)
 	_d_desc.size = Vector2(560, 60)
 	_d_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_diagram = ReachDiagram.new()
-	_diagram.name = "ReachDiagram"
-	_diagram.position = Vector2(DETAIL_X + 30, 588)
-	_diagram.size = Vector2(500, 160)
-	_stage.add_child(_diagram)
 	var rule := ColorRect.new()
 	rule.color = Color(INK, 0.16)
-	rule.position = Vector2(DETAIL_X, 770)
+	rule.position = Vector2(DETAIL_X, 640)
 	rule.size = Vector2(DETAIL_W, 1)
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage.add_child(rule)
 	_cost_box = HBoxContainer.new()
 	_cost_box.name = "Cost"
-	_cost_box.position = Vector2(DETAIL_X, 790)
+	_cost_box.position = Vector2(DETAIL_X, 660)
 	_cost_box.size = Vector2(DETAIL_W, 40)
 	_cost_box.add_theme_constant_override("separation", 10)
 	_cost_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage.add_child(_cost_box)
 	_forge = Button.new()
 	_forge.name = "ForgeButton"
-	_forge.position = Vector2(DETAIL_X, 850)
+	_forge.position = Vector2(DETAIL_X, 720)
 	_forge.custom_minimum_size = Vector2(360, 66)
 	_forge.size = Vector2(360, 66)
 	var brass := StyleBoxTexture.new()
@@ -227,15 +221,15 @@ func _build_detail() -> void:
 	_forge.pressed.connect(_buy_selected)
 	_stage.add_child(_forge)
 	_forge_key = _keycap(tr("Entrée"), _stage)
-	_forge_key.position = Vector2(DETAIL_X + 380, 870)
+	_forge_key.position = Vector2(DETAIL_X + 380, 740)
 	_reason = _label("", UiFonts.body(), 20, WARN)
 	_reason.name = "Reason"
-	_reason.position = Vector2(DETAIL_X, 928)
+	_reason.position = Vector2(DETAIL_X, 798)
 	_reason.size = Vector2(DETAIL_W, 30)
 	_reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_badge = _label("", UiFonts.celeste_tech(), 20, GOLD_LIGHT)
 	_badge.name = "Badge"
-	_badge.position = Vector2(DETAIL_X, 870)
+	_badge.position = Vector2(DETAIL_X, 740)
 
 
 func _build_footer() -> void:
@@ -455,14 +449,6 @@ func _show_detail() -> void:
 		_d_arrow.visible = not done
 		_d_before.text = str(p["before"])
 		_d_after.text = str(p["before"]) if done else str(p["after"])
-	_diagram.visible = not done and not p.is_empty() and Model.is_reach(row.get("stats", {}))
-	if _diagram.visible:
-		_diagram.before_text = str(p["before"])
-		_diagram.after_text = str(p["after"])
-		_diagram.ratio = clampf(Model.first_number(str(p["before"])) / maxf(Model.first_number(str(p["after"])), 0.01),
-			0.3, 1.0)
-		_diagram.caption = tr("forge.sheet.now_hit")
-		_diagram.queue_redraw()
 	_d_desc.position.y = 470.0 + (40.0 if not p.is_empty() else -110.0)
 	_fill_cost(row)
 	var action := str(row["action"])
@@ -625,43 +611,3 @@ class Glyph extends Control:
 				var dim := Color8(140, 134, 124)
 				draw_rect(Rect2(c + Vector2(-11, -2), Vector2(22, 17)), dim)
 				draw_arc(c + Vector2(0, -3), 7.5, PI, TAU, 16, dim, 3.0, true)
-
-
-## Schéma de portée (voies d'allonge) : cône de l'ancien rayon, arc de la nouvelle portée et ennemi « désormais
-## touché » posé dessus.
-class ReachDiagram extends Control:
-	var ratio := 0.9
-	var before_text := ""
-	var after_text := ""
-	var caption := ""
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		var o := Vector2(10, size.y * 0.5)
-		var r_new := 160.0
-		var r_old := r_new * ratio
-		var half := deg_to_rad(30.0)
-		var cone := PackedVector2Array([o])
-		for k in 17:
-			cone.append(o + Vector2.from_angle(-half + 2.0 * half * k / 16.0) * r_old)
-		draw_colored_polygon(cone, Color(0.16, 0.14, 0.12, 0.95))
-		cone.append(o)
-		draw_polyline(cone, Color8(150, 140, 120), 1.5, true)
-		draw_arc(o, r_new, -half - 0.04, half + 0.04, 24, Color8(92, 196, 190), 5.0, true)
-		draw_arc(o, r_new + 4.0, -half - 0.04, half + 0.04, 24, Color(0.36, 0.77, 0.75, 0.3), 3.0, true)
-		draw_circle(o, 9.0, Color8(237, 230, 214), false, 2.0, true)
-		draw_line(o + Vector2(9, 0), o + Vector2(28, 0), Color8(237, 230, 214), 2.0, true)
-		var inside := o + Vector2.from_angle(-0.32) * r_old * 0.72
-		draw_circle(inside, 5.0, Color8(200, 50, 46))
-		var edge := o + Vector2(r_new - 2.0, 0)
-		draw_circle(edge, 7.0, Color8(200, 50, 46))
-		draw_circle(edge, 7.0, Color8(237, 230, 214), false, 1.5, true)
-		var font := UiFonts.body()
-		draw_string(font, o + Vector2(r_new + 22, -48), after_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20,
-			Color8(237, 230, 214))
-		draw_string(font, o + Vector2(r_new + 22, -28), before_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17,
-			Color8(181, 173, 158))
-		draw_string(font, o + Vector2(r_new + 22, 6), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 18,
-			Color8(92, 196, 190))

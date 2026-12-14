@@ -4685,9 +4685,6 @@ msgstr "Forger"
 msgid "forge.sheet.mutate"
 msgstr "Muter"
 
-msgid "forge.sheet.now_hit"
-msgstr "désormais touché"
-
 msgid "forge.sheet.resume"
 msgstr "Reprendre"
 
