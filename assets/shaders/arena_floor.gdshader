@@ -2,6 +2,9 @@
 // et légèrement humides (référence design/art/PNG/Image ChatGPT 11 nov. 2026, 17_21_47.png).
 // Textures procédurales (tools/textures/gen_arena_textures.py) projetées en coordonnées monde (une dalle de 8 m),
 // répétition cassée par trois bruits à grande échelle (teinte, salissure, humidité).
+// Vrai matériau (DA 2026-12-14, « un vrai matériel ») : pierre scannée CC0 (assets/textures/pbr/sol_dalles_cour/,
+// arena_layout.json > floor_stone) avec occlusion et hauteur : joints en creux plus sombres, plus rugueux et salis,
+// arêtes des dalles usées et un peu plus lisses. Sans `height_tex`, rendu procédural d'origine.
 // Bible artistique §6 : sol mat, sombre et peu contrasté au centre pour que télégraphes et cercles ressortent ;
 // aucune couleur de danger.
 shader_type spatial;
@@ -11,7 +14,19 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D macro_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform sampler2D ao_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D height_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float tile_m = 14.0;
+// Valeur de la pierre (multiplie l'albédo scanné, plus clair que la cour de nuit) et force de l'occlusion
+uniform float stone_value = 1.0;
+uniform float ao_strength = 0.0;
+// Joints en creux (hauteur sous joint_level) : assombris de joint_dark, rugosité joint_rough ;
+// arêtes polies par les pas (hauteur au-dessus de wear_level) : rugosité réduite de wear_polish
+uniform float joint_level = 0.0;
+uniform float joint_dark = 0.0;
+uniform float joint_rough = 1.0;
+uniform float wear_level = 1.0;
+uniform float wear_polish = 0.0;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float normal_strength = 1.0;
 // Humidité : part du sol mouillée (flaques diffuses) et rugosité des zones mouillées
@@ -39,8 +54,15 @@ void vertex() {
 
 void fragment() {
 	vec2 uv = wpos.xz / tile_m;
-	vec3 col = texture(albedo_tex, uv).rgb * tint;
+	vec3 col = texture(albedo_tex, uv).rgb * tint * stone_value;
 	float rough = texture(rough_tex, uv).r;
+	float h = texture(height_tex, uv).r;
+	float ao = mix(1.0, texture(ao_tex, uv).r, ao_strength);
+	// joints en creux : sombres (salissure tassée), mats ; faces hautes usées : un peu plus lisses
+	float joint = (1.0 - smoothstep(joint_level * 0.5, max(joint_level, 0.001), h)) * step(0.001, joint_level);
+	col *= ao * mix(1.0, 1.0 - joint_dark, joint);
+	rough = mix(rough, joint_rough, joint);
+	rough -= wear_polish * smoothstep(wear_level, 1.0, h);
 	vec2 tn = texture(normal_tex, uv).xy * 2.0 - 1.0;
 	// bruits à grande échelle (61 m, 23 m, 9 m) : aucune période commune avec la dalle de 8 m
 	float m_big = texture(macro_tex, wpos.xz / 61.0).r;
@@ -57,11 +79,13 @@ void fragment() {
 	wet = max(wet, smoothstep(-0.05, -0.25, wpos.y) * 0.9);
 	col *= mix(1.0, 0.62, wet);
 	rough = mix(rough, wet_roughness, wet);
-	tn *= mix(1.0, 0.45, wet);   // l'eau lisse le relief
+	tn *= mix(1.0, 0.3, wet);   // l'eau lisse le relief (film d'eau : reflets lisibles sur la pierre scannée)
 	col *= mix(center_dark, 1.0, smoothstep(center_radius * 0.5, center_radius, r));
 	vec3 n = normalize(wnorm + vec3(tn.x, 0.0, -tn.y) * normal_strength);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = decor_desaturate(col);   // désaturation progressive du décor (audit du 2026-12-04, point 14)
-	ROUGHNESS = rough;
+	// DA § 4 : jamais sous 0,4 au sec (le mouillé descend à wet_roughness)
+	ROUGHNESS = max(rough, min(0.4, wet_roughness + (1.0 - wet) * 0.4));
+	AO = ao;
 	SPECULAR = 0.45;
 }
