@@ -49,35 +49,17 @@ class RarityFrame extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		var r := Rect2(Vector2(10, 10), size - Vector2(20, 20))
-		var c := color
+		# Refonte du 2026-12-14 (« plus de kitsch ») : plus de motifs de coins ni de double cadre doré. La rareté se lit
+		# par la barre de couleur en haut de la carte (`UiTheme.card_style`) et son libellé ; seul l'Unique garde un
+		# filet fin dont la teinte tourne lentement, et le légendaire un filet fin à sa couleur.
+		var r := Rect2(Vector2(0.5, 0.5), size - Vector2(1, 1))
 		if rank >= 5:
-			# Liseré arc-en-ciel : 4 côtés, teintes décalées qui tournent
 			var pts := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
 			for i in 4:
-				var col := Color.from_hsv(fposmod(_hue + float(i) * 0.25, 1.0), 0.75, 1.0)
-				draw_line(pts[i], pts[(i + 1) % 4], col, 4.0, true)
-			_corners(r, Color.WHITE, 26.0, 3.0)
-			return
-		if rank >= 4:
-			draw_rect(r, c, false, 4.0, true)
-			_corners(r, c.lightened(0.4), 30.0, 3.0)
-			return
-		if rank >= 1:
-			_corners(r, c, 22.0, 3.0)
-		if rank >= 2:
-			_corners(r.grow(-8.0), c, 14.0, 2.0)
-		if rank >= 3:
-			var mid := r.size.y * 0.5
-			draw_line(Vector2(r.position.x, r.position.y + mid - 50), Vector2(r.position.x, r.position.y + mid + 50), c, 3.0)
-			draw_line(Vector2(r.end.x, r.position.y + mid - 50), Vector2(r.end.x, r.position.y + mid + 50), c, 3.0)
-
-	func _corners(r: Rect2, c: Color, length: float, width: float) -> void:
-		for corner in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
-			var sx := 1.0 if corner.x <= r.position.x + 0.1 else -1.0
-			var sy := 1.0 if corner.y <= r.position.y + 0.1 else -1.0
-			draw_line(corner, corner + Vector2(length * sx, 0), c, width, true)
-			draw_line(corner, corner + Vector2(0, length * sy), c, width, true)
+				var col := Color.from_hsv(fposmod(_hue + float(i) * 0.25, 1.0), 0.45, 1.0, 0.8)
+				draw_line(pts[i], pts[(i + 1) % 4], col, 1.5, true)
+		elif rank >= 4:
+			draw_rect(r, Color(color, 0.7), false, 1.5, true)
 
 
 ## « ◆◆◆◇◇◇ » : rang de rareté lisible en niveaux de gris.
@@ -90,7 +72,7 @@ static func _t(msgid: String) -> String:
 ## jamais au milieu du nom (audit AAA 2026-12-09, lot 3 : « SUPER » / « RARE » sur deux lignes).
 static func rarity_text(index: int, rank: int, rarity_label: String) -> String:
 	const NBSP := "\u00a0"
-	return "[%d]%s%s  %s" % [index + 1, NBSP + NBSP, rank_pips(rank), rarity_label.to_upper().replace(" ", NBSP)]
+	return "[%d]%s%s" % [index + 1, NBSP + NBSP, rarity_label.to_upper().replace(" ", NBSP)]
 
 
 static func rank_pips(rank: int) -> String:

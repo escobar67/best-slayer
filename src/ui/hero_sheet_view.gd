@@ -58,7 +58,7 @@ class Medallion extends Control:
 			draw_arc(c, r + 2.0, 0.0, TAU, 56, Color(accent, 0.25), 5.0, true)
 		Orn.ring(self, c, r, line, 1.8 if active else 1.3, Color(0.03, 0.045, 0.06, 0.9))
 		if has_focus():
-			draw_arc(c, r + 5.0, 0.0, TAU, 56, Color(Orn.CYAN, 0.9), 1.6, true)
+			draw_arc(c, r + 5.0, 0.0, TAU, 56, Color(Orn.IVORY, 0.9), 1.6, true)
 		var col := Color(0.96, 0.97, 1.0) if active else Color(Orn.IVORY, 0.8)
 		var s := r * 0.5
 		match piece:

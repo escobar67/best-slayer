@@ -1,7 +1,6 @@
 extends StyleBox
-## Plaques ornées du HUD de combat, style Céleste v2 (planches `ui_hud_celeste_v2.png`, `ui_composants_celeste_v1.png`) :
-## arche de la vague, compteur d'éliminations, ressources, bloc vie/XP, vies. Dessinées au trait avec `CelesteOrnament`,
-## les ornements (queues, constellations) dépassent volontairement du rectangle de contenu. Purement visuel : rien ici
+## Plaques du HUD de combat : vague, compteur d'éliminations, ressources, bloc vie/XP, vies. Sobres depuis le
+## 2026-12-14 (verre sombre mat, filet fin, un trait d'accent) ; dessinées avec les aides de `CelesteOrnament`. Purement visuel : rien ici
 ## ne lit l'état de la partie ; `phase` est un temps décoratif poussé par l'appelant (scintillement des étoiles).
 ##
 ## Exemple : panel.add_theme_stylebox_override("panel", CelestePlate.make(CelestePlate.Variant.ARCH))
@@ -49,70 +48,69 @@ func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 
 
 # --- Variantes --------------------------------------------------------------------------------
+# Refonte du 2026-12-14 (« le HUD est ultra kitsch ») : plus d'arche en lentille, de constellations, d'étoiles ni de
+# queues qui dépassent. Plaques droites en verre sombre mat, filet fin ; les plaques de coin s'estompent vers le
+# centre de l'écran ; un seul trait de la couleur `accent` (froid de l'arène) marque chaque plaque.
 
+## Vague (haut, centre) : bande sombre qui s'estompe aux deux bouts, filet fin dessous, court trait d'accent centré.
 func _arch(ci, rect: Rect2) -> void:
-	Orn.arch(ci, rect, Color(ink, 0.9), accent, twinkle_time)
+	var solid := Color(0.03, 0.035, 0.045, fill_alpha)
+	var clear := Color(solid, 0.0)
+	var x0 := rect.position.x
+	var x1 := rect.end.x
+	var xa := lerpf(x0, x1, 0.22)
+	var xb := lerpf(x0, x1, 0.78)
+	for seg: Array in [[x0, xa, clear, solid], [xa, xb, solid, solid], [xb, x1, solid, clear]]:
+		var c0: Color = seg[2]
+		var c1: Color = seg[3]
+		ci.draw_polygon(PackedVector2Array([Vector2(seg[0], rect.position.y), Vector2(seg[1], rect.position.y),
+			Vector2(seg[1], rect.end.y), Vector2(seg[0], rect.end.y)]), PackedColorArray([c0, c1, c1, c0]))
+	ci.draw_polyline_colors(PackedVector2Array([Vector2(x0, rect.end.y), Vector2(rect.get_center().x, rect.end.y),
+		Vector2(x1, rect.end.y)]), PackedColorArray([Color(ink, 0.0), Color(ink, 0.35), Color(ink, 0.0)]), 1.0, true)
+	var cx := rect.get_center().x
+	ci.draw_polygon(PackedVector2Array([Vector2(cx - 28.0, rect.end.y - 1.0), Vector2(cx + 28.0, rect.end.y - 1.0),
+		Vector2(cx + 28.0, rect.end.y + 1.0), Vector2(cx - 28.0, rect.end.y + 1.0)]), PackedColorArray([Color(accent, 0.9)]))
 
 
-## Compteur ou ressources dans un coin : fond sombre qui s'estompe vers l'intérieur de l'écran, filet qui s'éteint
-## dessous, étoile en bout, courte constellation du côté du bord d'écran.
+## Compteur ou ressources dans un coin : fond sombre qui s'estompe vers l'intérieur de l'écran, filet fin dessous qui
+## s'éteint, trait d'accent court du côté du bord.
 func _side(ci, rect: Rect2, mirrored: bool) -> void:
 	var edge := rect.end.x if mirrored else rect.position.x
 	var far := rect.position.x if mirrored else rect.end.x
-	var solid := Color(0.035, 0.045, 0.07, fill_alpha)
-	var clear := Color(solid, solid.a * 0.12)
-	var c_edge := solid
-	var c_far := clear
+	var solid := Color(0.03, 0.035, 0.045, fill_alpha)
+	var clear := Color(solid, 0.0)
 	ci.draw_polygon(PackedVector2Array([Vector2(edge, rect.position.y), Vector2(far, rect.position.y), Vector2(far, rect.end.y), Vector2(edge, rect.end.y)]),
-		PackedColorArray([c_edge, c_far, c_far, c_edge]))
-	var inward := 1.0 if not mirrored else -1.0
+		PackedColorArray([solid, clear, clear, solid]))
 	var base_y := rect.end.y
-	Orn.fading_line(ci, PackedVector2Array([Vector2(edge, base_y), Vector2(far, base_y)]), Color(ink, 0.85), 1.2, 0.95, 0.1)
-	Orn.fading_line(ci, PackedVector2Array([Vector2(edge, base_y + 5.0), Vector2(edge + inward * rect.size.x * 0.5, base_y + 5.0)]),
-		Color(accent, 0.6), 1.0, 0.85, 0.0)
-	Orn.star(ci, Vector2(edge + inward * 8.0, base_y), 7.0, ink, 0.9 + 0.1 * sin(twinkle_time * 2.0))
-	var o := Vector2(edge + inward * 10.0, rect.position.y)
-	Orn.constellation(ci, PackedVector2Array([o + Vector2(0.0, 26.0), o + Vector2(inward * 16.0, 10.0), o + Vector2(inward * 40.0, 18.0)]),
-		Color(accent, 0.8), 1.0, 1.7)
+	Orn.fading_line(ci, PackedVector2Array([Vector2(edge, base_y), Vector2(far, base_y)]), Color(ink, 0.3), 1.0, 1.0, 0.0)
+	var inward := 1.0 if not mirrored else -1.0
+	var a := Vector2(edge, base_y - 1.0)
+	var b := Vector2(edge + inward * 36.0, base_y + 1.0)
+	ci.draw_polygon(PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]), PackedColorArray([Color(accent, 0.9)]))
 
 
-## Bloc vie / XP du bas : plaque en capsule, filet d'ivoire dessous, deux filets qui partent de chaque bout et
-## remontent en s'éteignant, avec leurs constellations.
+## Bloc vie / XP du bas : plaque droite, filet fin, reflet du bord haut.
 func _vitals(ci, rect: Rect2) -> void:
-	var cap := Orn.capsule(rect)
-	ci.draw_polygon(cap.slice(0, cap.size() - 1), PackedColorArray([Color(0.035, 0.045, 0.07, fill_alpha)]))
-	ci.draw_polyline(cap, Color(ink, 0.6), 1.3, true)
-	ci.draw_polyline(Orn.capsule(rect.grow(-4.0)), Color(ink, 0.13), 1.0, true)
-	var cx := rect.get_center().x
-	var mid_y := rect.get_center().y
-	for side in [-1.0, 1.0]:
-		var base := Vector2(cx + side * rect.size.x * 0.5, mid_y)
-		var sweep := Orn.cubic(base + Vector2(side * 2.0, 0.0), base + Vector2(side * 70.0, 10.0),
-			base + Vector2(side * 140.0, -6.0), base + Vector2(side * 230.0, -34.0))
-		Orn.fading_line(ci, sweep, Color(ink, 0.8), 1.3, 0.9, 0.0)
-		var sub := Orn.cubic(base + Vector2(side * 14.0, 9.0), base + Vector2(side * 70.0, 20.0),
-			base + Vector2(side * 120.0, 8.0), base + Vector2(side * 170.0, -4.0))
-		Orn.fading_line(ci, sub, Color(accent, 0.6), 1.0, 0.8, 0.0)
-		var p0 := base + Vector2(side * 46.0, -14.0)
-		Orn.constellation(ci, PackedVector2Array([p0, p0 + Vector2(side * 22.0, -26.0), p0 + Vector2(side * 56.0, -34.0),
-			p0 + Vector2(side * 92.0, -20.0)]), Color(accent, 0.8), 1.0, 1.7)
-		Orn.star(ci, p0 + Vector2(side * 56.0, -34.0), 6.0, ink, 0.9 + 0.1 * sin(twinkle_time * 1.7 + side))
+	_flat(ci, rect, 0.3)
 
 
-## Vies : petit cadre à coins arrondis et arc en bout, au bas à droite.
+## Vies : petite plaque droite.
 func _lives(ci, rect: Rect2) -> void:
-	var cap := Orn.capsule(rect)
-	ci.draw_polygon(cap.slice(0, cap.size() - 1), PackedColorArray([Color(0.035, 0.045, 0.065, fill_alpha)]))
-	ci.draw_polyline(cap, Color(ink, 0.55), 1.2, true)
-	Orn.corner(ci, rect.position + Vector2(rect.size.x * 0.5, -3.0), 16.0, Color(ink, 0.8), false, false, accent)
+	_flat(ci, rect, 0.25)
 
 
 func _card(ci, rect: Rect2) -> void:
-	var cap := PackedVector2Array([rect.position + Vector2(8, 0), Vector2(rect.end.x - 8.0, rect.position.y), Vector2(rect.end.x, rect.position.y + 8.0),
-		Vector2(rect.end.x, rect.end.y - 8.0), Vector2(rect.end.x - 8.0, rect.end.y), Vector2(rect.position.x + 8.0, rect.end.y),
-		Vector2(rect.position.x, rect.end.y - 8.0), Vector2(rect.position.x, rect.position.y + 8.0)])
-	ci.draw_polygon(cap, PackedColorArray([Color(0.035, 0.045, 0.065, fill_alpha)]))
-	var closed := cap.duplicate()
-	closed.append(cap[0])
-	ci.draw_polyline(closed, Color(ink, 0.5), 1.2, true)
-	Orn.corner(ci, rect.position + Vector2(1.0, 1.0), 14.0, Color(ink, 0.8), false, false, accent)
+	_flat(ci, rect, 0.22)
+	ci.draw_polygon(PackedVector2Array([rect.position, Vector2(rect.position.x + 2.0, rect.position.y),
+		Vector2(rect.position.x + 2.0, rect.end.y), Vector2(rect.position.x, rect.end.y)]), PackedColorArray([Color(accent, 0.85)]))
+
+
+func _flat(ci, rect: Rect2, line_alpha: float) -> void:
+	var poly := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)])
+	ci.draw_polygon(poly, PackedColorArray([Color(0.04, 0.045, 0.055, fill_alpha), Color(0.04, 0.045, 0.055, fill_alpha),
+		Color(0.02, 0.024, 0.03, fill_alpha), Color(0.02, 0.024, 0.03, fill_alpha)]))
+	var closed := poly.duplicate()
+	closed.append(poly[0])
+	ci.draw_polyline(closed, Color(ink, line_alpha), 1.0, false)
+	ci.draw_polyline(PackedVector2Array([rect.position + Vector2(1.0, 1.5), Vector2(rect.end.x - 1.0, rect.position.y + 1.5)]),
+		Color(1, 1, 1, 0.05), 1.0, false)

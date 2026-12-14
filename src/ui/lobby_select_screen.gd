@@ -193,7 +193,7 @@ func _slot_row(r: Dictionary) -> Control:
 	state.name = "State"
 	state.theme_type_variation = &"TechLabel"
 	state.add_theme_font_size_override("font_size", 18)
-	state.text = ("◆  " if str(r["state"]) in [Model.STATE_LOCKED, Model.STATE_HOST] else "") + tr(Model.state_key(str(r["state"])))
+	state.text = ("·  " if str(r["state"]) in [Model.STATE_LOCKED, Model.STATE_HOST] else "") + tr(Model.state_key(str(r["state"])))
 	state.add_theme_color_override("font_color", UiTheme.GOLD if str(r["state"]) == Model.STATE_LOCKED else UiTheme.TEXT_DIM)
 	box.add_child(state)
 	return panel

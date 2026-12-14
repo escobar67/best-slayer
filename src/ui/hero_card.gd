@@ -2,7 +2,7 @@ extends Button
 ## Carte de héros Céleste (liste de gauche de la sélection, solo et coop). Dessinée à la main : fond de verre sombre,
 ## nom en capitales espacées, rôle en petit, buste qui se fond dans la carte.
 ## Un seul état « choisi » à l'écran (audit visuel du 2026-12-03, axe 8 : deux cartes avaient l'air sélectionnées, la
-## carte choisie et la carte survolée). Choisie : liseré cyan, halo, barre d'accent à gauche, losange devant le nom,
+## carte choisie et la carte survolée). Choisie (refonte du 2026-12-14) : liseré ivoire net, fond plus clair, barre à la couleur du héros à gauche,
 ## buste en pleine lumière. Survol ou focus clavier : la carte s'éclaire un peu et avance de quelques pixels, liseré
 ## ivoire, ni cyan ni halo ; le focus clavier ajoute deux équerres fines aux coins. Les autres cartes sont en retrait
 ## (buste assombri). Détail des valeurs : `visual()`. Les sons de survol (`hero_hover`) sont joués ici pour que le
@@ -66,16 +66,17 @@ func setup(id: String, title: String, role: String, bust: Texture2D, hero_color:
 ## sélection donne du cyan, un halo et la barre : une carte survolée ne ressemble jamais à la carte choisie.
 static func visual(hover: float, sel: float, disabled := false) -> Dictionary:
 	var h := hover * (1.0 - sel)   # le survol d'une carte déjà choisie n'ajoute rien
-	var border := Color(Orn.IVORY, 0.16 + 0.3 * h).lerp(Color(Orn.CYAN, 0.98), sel)
+	# Refonte du 2026-12-14 : plus de cyan ni de halo ; choisie = filet ivoire net, fond plus clair, barre à gauche
+	var border := Color(Orn.IVORY, 0.16 + 0.3 * h).lerp(Color(Orn.IVORY, 0.75), sel)
 	return {
 		"lift": 3.0 * h + 6.0 * sel,
 		"border": border,
 		"border_width": 2 if sel >= 0.5 else 1,
-		"glow": 0.38 * sel,
-		"shadow": 16.0 * sel,
+		"glow": 0.0,
+		"shadow": 0.0,
 		"dim": (0.45 if disabled and sel < 0.5 else 0.58) + 0.17 * h + 0.42 * sel,
 		"bar": sel,
-		"bg": Color(0.03, 0.038, 0.055, 0.86).lerp(Color(0.045, 0.06, 0.08, 0.9), h).lerp(Color(0.035, 0.12, 0.15, 0.95), sel),
+		"bg": Color(0.03, 0.038, 0.055, 0.86).lerp(Color(0.045, 0.06, 0.08, 0.9), h).lerp(Color(0.1, 0.105, 0.115, 0.94), sel),
 	}
 
 
@@ -141,7 +142,7 @@ func _process(delta: float) -> void:
 	var v := visual(_ease(_hover), _ease(_sel), disabled)
 	_material.set_shader_parameter("dim", float(v["dim"]))
 	_material.set_shader_parameter("glow", _ease(_sel))
-	_material.set_shader_parameter("tint", Color(accent.lerp(Orn.CYAN, 0.5)))
+	_material.set_shader_parameter("tint", Color(accent.lerp(Orn.IVORY, 0.5)))
 	_sync_portrait()
 
 
@@ -152,7 +153,7 @@ func _draw() -> void:
 	var v := visual(_ease(_hover), sel, disabled)
 	# fond de verre sombre ; seule la sélection y fait monter une lueur cyan
 	var box := StyleBoxFlat.new()
-	box.set_corner_radius_all(16)
+	box.set_corner_radius_all(3)
 	box.bg_color = v["bg"]
 	box.border_color = v["border"]
 	box.set_border_width_all(int(v["border_width"]))
@@ -196,13 +197,8 @@ func _draw_front() -> void:
 	var name_color := Color(Orn.IVORY, 0.72 + 0.14 * hov).lerp(Color(1.0, 1.0, 1.0), sel)
 	# barre d'accent du héros choisi, le long du bord gauche, et losange devant le nom
 	if sel > 0.01:
-		var bar := Rect2(rect.position + Vector2(7.0, 16.0), Vector2(3.0, rect.size.y - 32.0))
-		ci.draw_rect(bar, Color(accent.lerp(Orn.CYAN, 0.35), 0.95 * sel))
-		ci.draw_rect(bar.grow(2.0), Color(Orn.CYAN, 0.18 * sel))
-		var d := Vector2(text_x - 12.0, name_y - fs * 0.36)
-		var k := 4.0 * sel
-		ci.draw_colored_polygon(PackedVector2Array([d + Vector2(0, -k), d + Vector2(k, 0), d + Vector2(0, k), d + Vector2(-k, 0)]),
-				Color(Orn.CYAN, sel))
+		var bar := Rect2(rect.position, Vector2(3.0, rect.size.y))
+		ci.draw_rect(bar, Color(accent, 0.95 * sel))
 	# focus clavier ou manette sur une carte non choisie : deux équerres fines, pas de cyan
 	if has_focus() and sel < 0.5:
 		var c := Color(Orn.IVORY, 0.7)

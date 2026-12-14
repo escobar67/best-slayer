@@ -498,12 +498,7 @@ class Pips extends Control:
 
 	func _draw() -> void:
 		var y := size.y * 0.5
+		# Segments droits (refonte de l'interface du 2026-12-14 : plus de losanges)
 		for i in total:
-			var c := Vector2(STEP * (i + 0.5), y)
-			var pts := PackedVector2Array([c + Vector2(0, -HALF), c + Vector2(HALF, 0), c + Vector2(0, HALF),
-					c + Vector2(-HALF, 0)])
-			if i < done:
-				draw_colored_polygon(pts, UiTheme.GOLD)
-			else:
-				pts.append(pts[0])
-				draw_polyline(pts, Color(UiTheme.TEXT_DIM, 0.9), 1.2, true)
+			var r := Rect2(STEP * i + 1.5, y - 1.5, STEP - 3.0, 3.0)
+			draw_rect(r, UiTheme.GOLD if i < done else Color(UiTheme.LINE, 0.25))

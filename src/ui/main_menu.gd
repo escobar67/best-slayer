@@ -926,13 +926,14 @@ func _refresh_launch() -> void:
 			str(DifficultyRules.level(waves, str(MatchSettings.difficulty)).get("label", ""))]
 
 
-## Sélection lisible sans la couleur seule : losange devant le choix retenu, texte doré.
+## Sélection lisible sans la couleur seule : barre à gauche du bouton enfoncé (cadre du thème) et texte doré ; plus de
+## losange devant le texte depuis la refonte du 2026-12-14.
 func _mark(buttons: Dictionary, selected: String) -> void:
 	for id: String in buttons:
 		var b: Button = buttons[id]
 		var base := str(b.get_meta("label", b.text))
 		b.set_meta("label", base)
-		b.text = ("◆  " + base) if id == selected else base
+		b.text = base
 		for key in ["font_pressed_color", "font_hover_pressed_color"]:
 			b.add_theme_color_override(key, Color(1.0, 0.86, 0.5))
 

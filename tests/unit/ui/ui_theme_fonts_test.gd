@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## Couvre : typographie unique Marcellus SC + Barlow Semi Condensed (décision de Juan David du 2026-12-11, avant Cinzel + Inter du 2026-12-02, mission « Passer l'interface en
+## Couvre : typographie unique Cormorant + Source Sans 3 (2026-12-14, agent DA extérieur ; avant Marcellus SC + Barlow du 2026-12-11, Cinzel + Inter du 2026-12-02) —
 ## Cinzel et Inter ») — mêmes familles dans les deux styles d'interface, Pirata One et Oxanium plus jamais affichées,
-## accents et signes présents, chiffres de même largeur, boutons en Barlow (les capitales gravées débordent des boutons longs).
+## accents et signes présents, chiffres de même largeur, boutons en Source Sans 3.
 ## Réf. : design/ux/style-interface.md § 3, design/art/art-bible.md, assets/ui/fonts/CREDITS.md
 
 const UiTheme := preload("res://src/ui/ui_theme.gd")
@@ -9,7 +9,8 @@ const UiFonts := preload("res://src/core/ui_fonts.gd")
 const FRENCH := "éèêëàâäîïôöùûüçœÉÈÊËÀÂÎÏÔÙÛÇŒ«»’"
 const SIGNS := "+−-%×/:·!?0123456789→…"
 const STYLES := ["celeste", "classique"]
-const RETIRED := ["PirataOne-Regular.ttf", "Oxanium-Variable.ttf", "Cinzel-Variable.ttf"]
+const RETIRED := ["PirataOne-Regular.ttf", "Oxanium-Variable.ttf", "Cinzel-Variable.ttf", "MarcellusSC-Regular.ttf",
+	"BarlowSemiCondensed-Medium.ttf", "BarlowSemiCondensed-SemiBold.ttf", "BarlowSemiCondensed-Bold.ttf"]
 ## Marques des polices retirées dans le code et les scènes : nom de fichier ou uid de leur import.
 const RETIRED_MARKS := ["PirataOne", "Oxanium", "Cinzel-Variable", "uid://b2e6pv8csic3e", "uid://25movxrl6rlp"]
 ## Lignes de code (hors commentaires) autorisées à nommer une police retirée : aucune.
@@ -42,28 +43,28 @@ func _shown_fonts() -> Array[Font]:
 	return fonts
 
 
-func test_titles_and_short_labels_are_marcellus_in_both_styles() -> void:
+func test_titles_are_cormorant_and_short_labels_source_sans_in_both_styles() -> void:
 	for s: String in STYLES:
 		UiTheme.set_style(s)
-		assert_str(_base_path(UiTheme.title_font())).override_failure_message(s).ends_with("MarcellusSC-Regular.ttf")
-		assert_str(_base_path(UiTheme.tech_font())).override_failure_message(s).ends_with("MarcellusSC-Regular.ttf")
+		assert_str(_base_path(UiTheme.title_font())).override_failure_message(s).ends_with("Cormorant-Variable.ttf")
+		assert_str(_base_path(UiTheme.tech_font())).override_failure_message(s).ends_with("SourceSans3-Variable.ttf")
 
 
-func test_numbers_and_body_are_barlow_with_tabular_figures_in_both_styles() -> void:
+func test_numbers_and_body_are_source_sans_with_tabular_figures_in_both_styles() -> void:
 	var tnum := TextServerManager.get_primary_interface().name_to_tag("tnum")
 	for s: String in STYLES:
 		UiTheme.set_style(s)
 		for f: Font in [UiTheme.number_font(), UiTheme.body_font()]:
-			assert_str(_base_path(f)).override_failure_message(s).contains("BarlowSemiCondensed-")
+			assert_str(_base_path(f)).override_failure_message(s).contains("SourceSans3-")
 			assert_int(int((f as FontVariation).opentype_features.get(tnum, 0))).override_failure_message(s).is_equal(1)
 
 
-func test_damage_numbers_use_bold_barlow_with_tabular_figures() -> void:
+func test_damage_numbers_use_bold_source_sans_with_tabular_figures() -> void:
 	var ts := TextServerManager.get_primary_interface()
 	var f := UiFonts.number() as FontVariation
-	assert_str(_base_path(f)).contains("BarlowSemiCondensed-")
+	assert_str(_base_path(f)).contains("SourceSans3-")
 	assert_int(int(f.opentype_features.get(ts.name_to_tag("tnum"), 0))).is_equal(1)
-	assert_str(_base_path(f)).ends_with("BarlowSemiCondensed-Bold.ttf")
+	assert_str(_base_path(f)).ends_with("SourceSans3-Variable.ttf")
 
 
 func test_no_retired_font_is_shown_in_either_style() -> void:
@@ -75,12 +76,12 @@ func test_no_retired_font_is_shown_in_either_style() -> void:
 					"style %s : %s encore affichée" % [s, retired]).is_false()
 
 
-func test_buttons_are_barlow_in_both_styles() -> void:
+func test_buttons_are_source_sans_in_both_styles() -> void:
 	for s: String in STYLES:
 		UiTheme.set_style(s)
 		var t := UiTheme.build()
 		assert_object(t.get_font("font", "Button")).override_failure_message(s).is_same(UiFonts.celeste_button())
-		assert_str(_base_path(t.get_font("font", "Button"))).contains("BarlowSemiCondensed-")
+		assert_str(_base_path(t.get_font("font", "Button"))).contains("SourceSans3-")
 
 
 func test_classic_theme_places_each_family_on_its_controls() -> void:
@@ -143,7 +144,7 @@ func test_end_screen_title_keeps_a_thin_outline() -> void:
 	add_child(screen)
 	await await_idle_frame()
 	var title: Label = screen.get("title_label")
-	assert_str(_base_path(title.get_theme_font("font"))).ends_with("MarcellusSC-Regular.ttf")
+	assert_str(_base_path(title.get_theme_font("font"))).ends_with("Cormorant-Variable.ttf")
 	assert_int(title.get_theme_constant("outline_size")).is_less_equal(4)
 
 
@@ -202,9 +203,9 @@ func test_card_key_and_hud_numbers_are_not_titling_capitals() -> void:
 	for s: String in STYLES:
 		UiTheme.set_style(s)
 		var t := UiTheme.build()
-		assert_str(_base_path(t.get_font("font", "NumberLabel"))).override_failure_message(s).contains("BarlowSemiCondensed-")
+		assert_str(_base_path(t.get_font("font", "NumberLabel"))).override_failure_message(s).contains("SourceSans3-")
 		var icon: Control = auto_free(load("res://src/ui/hud_ability_icon.gd").new())
 		add_child(icon)
 		await await_idle_frame()
 		var key := icon.get("_key_label") as Label
-		assert_str(_base_path(key.get_theme_font("font"))).override_failure_message(s).contains("BarlowSemiCondensed-")
+		assert_str(_base_path(key.get_theme_font("font"))).override_failure_message(s).contains("SourceSans3-")

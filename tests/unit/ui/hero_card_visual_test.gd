@@ -22,7 +22,7 @@ func test_selected_card_stands_out_from_a_hovered_one() -> void:
 	var hovered := HeroCard.visual(1.0, 0.0)
 	var selected := HeroCard.visual(0.0, 1.0)
 	# Assert
-	assert_float(float(selected["glow"])).is_greater(0.3)
+	assert_float(float(selected["glow"])).is_equal(0.0)   # plus de halo depuis la refonte du 2026-12-14
 	assert_float(float(selected["bar"])).is_equal(1.0)
 	assert_float(float(selected["dim"]) - float(hovered["dim"])).is_greater(0.2)
 	assert_float(float(selected["lift"])).is_greater(float(hovered["lift"]))

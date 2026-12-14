@@ -209,8 +209,7 @@ func _build() -> void:
 	_main.add_child(_coop_note)
 	_button(_main, tr("pause.resume"), close)
 	_suspend_button = Button.new()
-	_suspend_button.custom_minimum_size = Vector2(420, 52)
-	_suspend_button.add_theme_font_size_override("font_size", 28)
+	_style_entry(_suspend_button)
 	_suspend_button.pressed.connect(_suspend)
 	_main.add_child(_suspend_button)
 	_match_buttons.append(_suspend_button)
@@ -308,26 +307,48 @@ func _open_combos() -> void:
 
 func _panel(parent: Control, title: String) -> VBoxContainer:
 	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(420, 0)
-	box.add_theme_constant_override("separation", 12)
+	box.custom_minimum_size = Vector2(460, 0)
+	box.add_theme_constant_override("separation", 2)
 	parent.add_child(box)
+	# Titre aligné à gauche sur la marge des entrées, trait fin dessous (refonte du 2026-12-14 : plus de titre centré
+	# géant dans un cadre orné ; même langage que l'accueil).
 	var t := Label.new()
-	t.text = title
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.text = title.to_upper()
 	t.theme_type_variation = &"HeaderLabel"
-	t.add_theme_font_size_override("font_size", 60)
+	t.add_theme_font_size_override("font_size", 44)
+	t.add_theme_constant_override("outline_size", 0)
 	box.add_child(t)
+	var rule := ColorRect.new()
+	rule.color = Color(UiTheme.LINE, 0.22)
+	rule.custom_minimum_size.y = 1
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(rule)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 4
+	box.add_child(gap)
 	return box
 
 
 func _button(parent: Control, text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(420, 52)
-	b.add_theme_font_size_override("font_size", 28)
+	_style_entry(b)
 	b.pressed.connect(action)
 	parent.add_child(b)
 	return b
+
+
+## Entrée du menu pause : texte seul aligné à gauche, bandeau acier pâle au focus (variation `MenuItem` de l'accueil,
+## en plus petit : la liste compte jusqu'à neuf entrées).
+func _style_entry(b: Button) -> void:
+	b.theme_type_variation = &"MenuItem"
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(460, 46)
+	b.add_theme_font_size_override("font_size", 24)
+	# Un seul état actif : le survol de la souris déplace le focus (comme à l'accueil)
+	b.mouse_entered.connect(func() -> void:
+		if not b.disabled and b.is_visible_in_tree():
+			b.grab_focus())
 
 
 func _abandon() -> void:

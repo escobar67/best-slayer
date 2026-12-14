@@ -104,12 +104,11 @@ func _draw_front(ci: Control) -> void:
 	# cadre fin, plus lumineux en haut
 	var box := StyleBoxFlat.new()
 	box.draw_center = false
-	box.set_corner_radius_all(14)
+	box.set_corner_radius_all(3)
 	box.set_border_width_all(1)
 	box.border_color = Color(Orn.IVORY, 0.42)
 	box.anti_aliasing = true
 	ci.draw_style_box(box, r)
-	Orn.star(ci, Vector2(r.position.x + 20.0, r.position.y + 1.0), 7.0, Orn.CYAN)
 	# textes en bas à gauche, sur le fondu sombre de l'image
 	var pad := 18.0
 	var title_font: Font = UiFonts.celeste_title()
