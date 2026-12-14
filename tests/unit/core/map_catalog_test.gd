@@ -20,7 +20,7 @@ func test_four_maps_in_display_order() -> void:
 func test_each_map_has_a_time_of_day_matching_its_label() -> void:
 	assert_str(MapCatalog.time_of_day(maps, "cour")).is_equal("night")
 	assert_str(MapCatalog.time_of_day(maps, "cour_jour")).is_equal("day")
-	assert_str(MapCatalog.time_of_day(maps, "radome")).is_equal("day")
+	assert_str(MapCatalog.time_of_day(maps, "radome")).is_equal("dusk")  # crépuscule doré, 2026-12-14
 	for id: String in MapCatalog.ids(maps):
 		var m := MapCatalog.entry(maps, id)
 		assert_str(str(m["time_key"])).is_equal("map.time." + MapCatalog.time_of_day(maps, id))

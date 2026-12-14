@@ -3,6 +3,7 @@ extends GdUnitTestSuite
 ## mi-distance, projecteurs du bord de piste, contre-jour froid, brouillard de hauteur et courbe en S, tout lu dans
 ## `arena_radome.json` et `arena_grade.json` ; le jour céleste reste (télégraphes du profil « day »).
 
+const RadomeLook := preload("res://src/levels/radome/radome_look.gd")
 const SCENE := "res://src/levels/radome/radome_arena.tscn"
 const ArenaIslands := preload("res://src/levels/fonderie/fonderie_islands.gd")
 const RadomeLayout := preload("res://src/levels/radome/radome_layout.gd")
@@ -98,7 +99,11 @@ func test_island_bodies_are_built_from_data_and_block_spawns() -> void:
 
 func test_floodlights_rim_and_fog_take_their_values_from_data() -> void:
 	await get_tree().process_frame
+	# profil effectif : celui du jour, recouvert par look_<heure> hors du jour (crépuscule doré, 2026-12-14)
 	var c: Dictionary = _data()["look_aaa"]
+	var tod := RadomeLook.time_of_day(_data())
+	if tod != "day":
+		c = RadomeLook.merged_look(c, _data().get("look_" + tod, {}))
 	var lights := arena.find_children("Projecteur*", "OmniLight3D", true, false)
 	assert_int(lights.size()).is_between(4, 8)
 	var r := float(_data()["play_radius"])
@@ -119,6 +124,16 @@ func test_floodlights_rim_and_fog_take_their_values_from_data() -> void:
 
 
 func test_s_curve_keeps_the_celestial_day_and_its_telegraphs() -> void:
+	var tod := RadomeLook.time_of_day(_data())
+	if tod != "day":
+		# Radôme au crépuscule (2026-12-14) : son profil d'étalonnage existe, a sa courbe en S et garde les
+		# télégraphes du jour (scène encore claire)
+		var hour_id := str(_data()["grade_profile_" + tod])
+		var hp := ArenaGrade.profile(hour_id)
+		assert_bool((hp.get("s_stops", []) as Array).size() >= 3).is_true()
+		assert_str(str(hp.get("telegraph_profile", hour_id))).is_equal("day")
+		assert_str(TelegraphDecal.light_profile).is_equal("day")
+		return
 	var id := str(_data()["grade_profile"])
 	var p := ArenaGrade.profile(id)
 	var day := ArenaGrade.profile("day")

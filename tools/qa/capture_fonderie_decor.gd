@@ -4,7 +4,7 @@ extends SceneTree
 ## Les mêmes vues d'un passage à l'autre : la planche avant / après compare des images identiques hormis le décor.
 ##   export VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json
 ##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan --resolution 1600x900 \
-##     --audio-driver Dummy -s res://tools/qa/capture_fonderie_decor.gd -- <suffixe> [out=res://…/]
+##     --audio-driver Dummy -s res://tools/qa/capture_fonderie_decor.gd -- <suffixe> [out=res://…/] [vues=1,8]
 
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const GameData := preload("res://src/core/game_data.gd")
@@ -20,7 +20,10 @@ const VIEWS := [
 	["5-large", Vector3(0, 0, 0), Vector3(-18, 16, 24), Vector3(6, 3, -16)],
 	["6-ilots-proches", Vector3(-5, 0, -5), Vector3(-3.0, 4.2, -1.5), Vector3(-9.5, 0.3, -10.5)],
 	["7-lingots-proches", Vector3(8, 0, 6), Vector3(6.5, 3.6, 8.0), Vector3(12.0, 0.3, 3.0)],
+	["8-haut-fourneau", Vector3(2, 0, -12), Vector3(2.0, 5.2, -4.0), Vector3(3.0, 1.8, -28.0)],
 ]
+## `vues=1,8` : ne prendre que ces vues (numéros), pour un avant / après rapide (2026-12-14)
+var _only: PackedStringArray = []
 
 
 func _initialize() -> void:
@@ -30,6 +33,8 @@ func _initialize() -> void:
 	for a: String in args.slice(1):
 		if a.begins_with("out="):
 			_out = a.substr(4)
+		elif a.begins_with("vues="):
+			_only = a.substr(5).split(",")
 	_run.call_deferred()
 
 
@@ -57,6 +62,8 @@ func _run() -> void:
 	cam.current = true
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
 	for v: Array in VIEWS:
+		if not _only.is_empty() and not _only.has(str(v[0]).get_slice("-", 0)):
+			continue
 		player.global_position = v[1]
 		cam.global_position = v[2]
 		cam.look_at(v[3])

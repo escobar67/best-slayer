@@ -1477,6 +1477,9 @@ msgstr "night"
 msgid "map.time.day"
 msgstr "day"
 
+msgid "map.time.dusk"
+msgstr "dusk"
+
 msgid "map.button"
 msgstr "%s · %s"
 

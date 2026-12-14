@@ -55,6 +55,14 @@ func _painted_cfg() -> Dictionary:
 	return GameData.get_domain("arena_fonderie").get("lighting_peint", {})
 
 
+## Couverture nuageuse de la Fonderie (`arena_fonderie.json > sky > cover`) : règle l'ombre de la lune (ciel couvert,
+## pénombre plus large et ombre un peu plus claire, `ArenaLook.moon_shadow_for_cover`).
+func _sky_cover() -> float:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		return -1.0
+	return float((GameData.get_domain("arena_fonderie").get("sky", {}) as Dictionary).get("cover", -1.0))
+
+
 ## Carte de repli de la sonde de reflets (point 45) quand l'arène ne porte pas `map_id`.
 func _probe_map_id() -> String:
 	return "fonderie"

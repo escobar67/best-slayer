@@ -219,6 +219,28 @@ def gen_dalles(n: int = 2048, size_m: float = 8.0, seed: int = 11) -> None:
     wet = smoothstep(0.35, 0.8, fbm(n, rng, 5.0, 1.0) * 0.5 + 0.5)
     rough = 0.82 + 0.08 * grain - 0.25 * wet * edge + 0.1 * (1.0 - edge)
     rough = np.clip(rough, 0.35, 1.0)
+    # Matière des dalles (fil « graphismes de tout le jeu », 2026-12-14 ; audit du 2026-12-12 : « le sol reste un
+    # grand damier vide ») : chaque dalle a son propre grain (deux bruits mêlés selon la pierre), des piqûres, une
+    # crasse qui s'accumule le long des joints et un écart de ton plus franc d'une pierre à l'autre. Tirages ajoutés
+    # APRÈS les précédents : la disposition des dalles ne bouge pas. Luminance moyenne ramenée à l'ancienne
+    # (centre sombre et lisible pour les télégraphes, bible § 6).
+    mean_before = float((col * edge[..., None]).mean())
+    grain_a = fbm(n, rng, 70.0, 0.7)
+    grain_b = fbm(n, rng, 45.0, 0.9)
+    w = per[sid, 2]
+    stone_grain = grain_a * w + grain_b * (1.0 - w)                     # grain propre à chaque pierre
+    pits = smoothstep(0.5, 0.8, fbm(n, rng, 260.0, 0.25)) * edge          # piqûres de la pierre
+    grime = (1.0 - smoothstep(joint_w, joint_w + 0.14, dist)) * edge      # crasse au bord des joints
+    stain = smoothstep(0.2, 0.7, fbm(n, rng, 8.0, 1.0) * 0.5 + 0.5)        # grandes traînées sombres
+    tone_k = 0.78 + 0.5 * per[sid, 2] * per[sid, 3]                       # pierres claires et sombres
+    col = col * np.where(edge[..., None] > 0.0, tone_k[..., None], 1.0)
+    col *= (1.0 + 0.22 * stone_grain * edge)[..., None]
+    col *= (1.0 - 0.45 * pits)[..., None]
+    col *= (1.0 - 0.38 * grime)[..., None]
+    col *= (1.0 - 0.22 * stain * edge)[..., None]
+    col *= mean_before / max(float((col * edge[..., None]).mean()), 1e-6)
+    height = height + edge * (0.012 * stone_grain - 0.02 * pits) - grime * 0.01
+    rough = np.clip(rough + 0.06 * pits - 0.04 * stone_grain * edge, 0.35, 1.0)
     nrm = normal_from_height(height, strength=0.35 / px * 0.02)
     save_rgb(os.path.join(OUT, "dalles_albedo.png"), linear_to_srgb(col))
     save_normal(os.path.join(OUT, "dalles_normal.png"), nrm)
