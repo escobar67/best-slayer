@@ -39,6 +39,12 @@
   locales). Réglages : `arena_fonderie.json > forges > furnace > molten_*, breathe, crust`. Test
   `tests/unit/levels/fonderie_molten_test.gd`. Preuve `production/qa/evidence/graphismes-2026-12-14/fourneau/`
   (`capture_fonderie_decor.gd -- <suffixe> vues=8`).
+- 2026-12-14 (Claude, fil « Améliorer la direction artistique du jeu ») : **DA globale VALIDÉE** par Juan David (4
+  recommandations A-D) ; art bible réécrite (§ 0, 1, 2, 6, 9). Ombres au sol : une tache de contact (Decal) a été
+  essayée puis REFUSÉE par Juan David (« pas digne d'un jeu AAA ») ; les vraies ombres portées passent par la lumière
+  principale des arènes (fil « graphismes »). Variantes d'aspect des ennemis moins dorées (`crowd_variety > looks`, l'or est réservé aux récompenses). data_version 237. 
+  Lot lumière (paire chaude/froide, barres
+  blanches) : fil « graphismes ». Reste : boss (matière commune), interface (filets à la couleur de l'arène).
 - 2026-12-14 (Claude, fil « Améliorer la direction artistique du jeu », Juan David : « améliorer la DA globale ») :
   **proposition de DA globale** `design/art/direction-artistique.md` (3 couches monde / lueurs / jeu, paire de lumière
   chaude-froide par arène, matières, formes, ennemis « machines de la Fonderie », règles de lisibilité chiffrées,
