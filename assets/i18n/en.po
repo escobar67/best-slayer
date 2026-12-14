@@ -3001,29 +3001,13 @@ msgstr "The ultimate’s echoes mark their targets."
 msgid "Un coup reçu libère une onde de choc."
 msgstr "A hit taken releases a shockwave."
 
-msgid "La Rancune"
-msgstr "Grudge"
 
-msgid "Le Pardon Tardif"
-msgstr "Late Pardon"
 
-msgid "L'Écho"
-msgstr "Echo"
 
-msgid "La Dernière Blague"
-msgstr "Last Joke"
 
-msgid "Le Serment Rouillé"
-msgstr "Rusty Oath"
 
-msgid "La Colère Polie"
-msgstr "Polite Wrath"
 
-msgid "Le Regret Brillant"
-msgstr "Shining Regret"
 
-msgid "La Promesse Fêlée"
-msgstr "Cracked Promise"
 
 msgid "Vulcain"
 msgstr "Vulcain"
@@ -3034,20 +3018,10 @@ msgstr "the Rift"
 msgid "l'Étoile Morte"
 msgstr "the Dead Star"
 
-msgid "Madame Rancune"
-msgstr "Madame Rancune"
 
-msgid "Coach Bot-7"
-msgstr "Coach Bot-7"
 
-msgid "personne"
-msgstr "nobody"
 
-msgid "ton pire ennemi"
-msgstr "your worst enemy"
 
-msgid "un dieu fatigué"
-msgstr "a tired god"
 
 msgid "Puissance"
 msgstr "Power"
@@ -4747,3 +4721,36 @@ msgstr "Stronger skill"
 
 msgid "Ta compétence frappe plus fort."
 msgstr "Your skill hits harder."
+
+msgid "Sceau"
+msgstr "Seal"
+
+msgid "Marque"
+msgstr "Mark"
+
+msgid "Relique"
+msgstr "Relic"
+
+msgid "Garde"
+msgstr "Guard"
+
+msgid "Cœur"
+msgstr "Heart"
+
+msgid "Éclat"
+msgstr "Shard"
+
+msgid "Serment"
+msgstr "Oath"
+
+msgid "l'Aube"
+msgstr "Dawn"
+
+msgid "la Fonderie"
+msgstr "the Foundry"
+
+msgid "fer noir"
+msgstr "Black Iron"
+
+msgid "braise"
+msgstr "Embers"

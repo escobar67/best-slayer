@@ -250,17 +250,25 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 	if forged:
 		rarity_line.add_theme_font_override("font", UiFonts.celeste_tech())
 		rarity_line.add_theme_color_override("font_color", color.lerp(Color8(226, 204, 151), 0.35))
-		item_name.add_theme_font_size_override("font_size", 30)
 		item_name.add_theme_color_override("font_color", Color8(237, 230, 214))
-	if unique and not band:
+		# Le nom tient sur une ligne : la police descend de 30 à 22 px plutôt que d'allonger la carte.
+		fit_one_line(item_name, 30, 22, width)
+	if unique and not band and not forged:
 		box.add_child(label(_t("Objet généré"), body, UiTheme.GOLD, width))
 	var tags := LevelupModel.tags_for(item)
+	if forged and tags.size() > 2:
+		tags = tags.slice(0, 2)
 	if not tags.is_empty():
 		var tag_label := label(" · ".join(tags), body, UiTheme.ACCENT, width)
 		tag_label.name = "Tags"
 		box.add_child(tag_label)
 	if not band:
-		if unique:
+		if unique and forged:
+			# v3 : les statistiques s'affichent en « avant → après » plus bas ; seul l'effet spécial reste en texte.
+			var effect_text := LevelupModel.effect_lines(item)
+			if str(item.get("special", "")) != "" and not effect_text.is_empty():
+				box.add_child(label(effect_text[effect_text.size() - 1].trim_prefix("• "), BODY, Color8(222, 214, 198)))
+		elif unique:
 			for line in LevelupModel.effect_lines(item):
 				box.add_child(label("• " + line, BODY, Color(0.92, 0.92, 0.96)))
 		else:
@@ -373,3 +381,15 @@ static func label(text: String, size: int, color: Color, width: float = TEXT_WID
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
+
+
+## Garde `l` sur une seule ligne dans `width` : taille de police de `max_size` à `min_size`, puis points de suspension.
+static func fit_one_line(l: Label, max_size: int, min_size: int, width: float) -> void:
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.clip_text = true
+	var font := l.get_theme_font("font")
+	var size := max_size
+	while size > min_size and font != null and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+		size -= 1
+	l.add_theme_font_size_override("font_size", size)

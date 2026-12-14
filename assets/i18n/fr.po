@@ -3030,29 +3030,13 @@ msgstr "Les échos de l'ultime marquent leurs cibles."
 msgid "Un coup reçu libère une onde de choc."
 msgstr "Un coup reçu libère une onde de choc."
 
-msgid "La Rancune"
-msgstr "La Rancune"
 
-msgid "Le Pardon Tardif"
-msgstr "Le Pardon Tardif"
 
-msgid "L'Écho"
-msgstr "L'Écho"
 
-msgid "La Dernière Blague"
-msgstr "La Dernière Blague"
 
-msgid "Le Serment Rouillé"
-msgstr "Le Serment Rouillé"
 
-msgid "La Colère Polie"
-msgstr "La Colère Polie"
 
-msgid "Le Regret Brillant"
-msgstr "Le Regret Brillant"
 
-msgid "La Promesse Fêlée"
-msgstr "La Promesse Fêlée"
 
 msgid "Vulcain"
 msgstr "Vulcain"
@@ -3063,20 +3047,10 @@ msgstr "la Faille"
 msgid "l'Étoile Morte"
 msgstr "l'Étoile Morte"
 
-msgid "Madame Rancune"
-msgstr "Madame Rancune"
 
-msgid "Coach Bot-7"
-msgstr "Coach Bot-7"
 
-msgid "personne"
-msgstr "personne"
 
-msgid "ton pire ennemi"
-msgstr "ton pire ennemi"
 
-msgid "un dieu fatigué"
-msgstr "un dieu fatigué"
 
 msgid "Puissance"
 msgstr "Puissance"
@@ -4776,3 +4750,36 @@ msgstr "Compétence plus forte"
 
 msgid "Ta compétence frappe plus fort."
 msgstr "Ta compétence frappe plus fort."
+
+msgid "Sceau"
+msgstr "Sceau"
+
+msgid "Marque"
+msgstr "Marque"
+
+msgid "Relique"
+msgstr "Relique"
+
+msgid "Garde"
+msgstr "Garde"
+
+msgid "Cœur"
+msgstr "Cœur"
+
+msgid "Éclat"
+msgstr "Éclat"
+
+msgid "Serment"
+msgstr "Serment"
+
+msgid "l'Aube"
+msgstr "l'Aube"
+
+msgid "la Fonderie"
+msgstr "la Fonderie"
+
+msgid "fer noir"
+msgstr "fer noir"
+
+msgid "braise"
+msgstr "braise"
