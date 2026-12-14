@@ -194,19 +194,18 @@ func test_slash_grows_with_reach_but_only_partly_and_never_past_the_cap() -> voi
 
 # --- Lame boomerang et dash du Fantassin (2026-11-24) ---
 
-func test_boomerang_spin_adds_volume_crescents_that_turn_with_the_blade() -> void:
+func test_boomerang_flies_without_crescents_or_ghost_copies() -> void:
+	# Juan David, 2026-12-14 : croissants et copies plates de la lame = « kitsch ». La lame vole seule (braises, lumière)
 	var FantassinFx: GDScript = load("res://src/vfx/fantassin_fx.gd")
 	var spinner := Node3D.new()
 	add_child(spinner)
 	auto_free(spinner)
-	var arcs := int((FantassinFx.call("cfg") as Dictionary)["boomerang"]["arcs"])
+	# Act
 	var holder := FantassinFx.call("boomerang_spin", spinner) as Node3D
+	# Assert : le support existe (pas de repli sur l'ancien disque plat) mais ne porte aucun croissant
 	assert_object(holder).is_not_null()
-	assert_object(holder.get_parent()).is_same(spinner)
-	assert_int(holder.get_child_count()).is_equal(arcs)
-	# En volume : chaque croissant garde une épaisseur
-	var mesh := (holder.get_child(0) as MeshInstance3D).mesh
-	assert_float(mesh.get_aabb().size.y).is_greater(0.1)
+	assert_int(holder.get_child_count()).is_equal(0)
+	assert_bool(bool(FantassinFx.call("boomerang_ghost_trail"))).is_false()
 
 
 func test_boomerang_flies_banked_so_it_reads_from_the_game_camera() -> void:
@@ -223,18 +222,21 @@ func test_boomerang_flies_banked_so_it_reads_from_the_game_camera() -> void:
 	assert_float(absf(spinner.global_basis.y.normalized().dot(Vector3.FORWARD))).is_less(0.01)
 
 
-func test_dash_burst_draws_its_lance_in_aaa_style() -> void:
+func test_dash_burst_plays_without_the_flat_energy_lance() -> void:
+	# Juan David, 2026-12-14 : la lance d'énergie du dash faisait une grande plaque pâle (« kitsch ») ; le dash garde
+	# étincelles, fumée et braises (particules), sans maillage posé dans la scène
 	var FantassinFx: GDScript = load("res://src/vfx/fantassin_fx.gd")
 	var host := Node3D.new()
 	add_child(host)
 	auto_free(host)
+	# Act
 	var drawn: bool = FantassinFx.call("dash_burst", host, Vector3.ZERO, Vector3.FORWARD, 3.6)
+	# Assert
 	assert_bool(drawn).is_true()
-	assert_int(host.find_children("*", "MeshInstance3D", true, false).size()).is_greater_equal(1)
+	assert_int(host.find_children("*", "MeshInstance3D", true, false).size()).is_equal(0)
 	var pool := get_tree().current_scene.get_meta(FxBursts.POOL_META) as Node if get_tree().current_scene != null else null
 	if pool != null:
 		pool.queue_free()
-
 
 
 func test_rock_shard_is_a_faceted_solid_seen_from_every_side() -> void:

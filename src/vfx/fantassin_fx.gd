@@ -783,6 +783,12 @@ static func boomerang_spin(spinner: Node3D, from_ult := false) -> Node3D:
 	return holder
 
 
+## Traînée de copies fantômes de la lame boomerang (`vfx > boomerang > ghost_trail`, vrai par défaut). Coupée le
+## 2026-12-14 : vues de la caméra de jeu, ces copies plates faisaient des plaques et des rubans pâles au ras du sol.
+static func boomerang_ghost_trail() -> bool:
+	return bool((cfg().get("boomerang", {}) as Dictionary).get("ghost_trail", true))
+
+
 ## Inclinaison de la lame boomerang en vol (radians, autour de son axe de course) ; 0 hors style AAA.
 static func boomerang_bank() -> float:
 	return deg_to_rad(float((cfg().get("boomerang", {}) as Dictionary).get("bank_deg", 0.0))) if _aaa() else 0.0
@@ -834,8 +840,10 @@ static func dash_burst(parent: Node, feet: Vector3, dir: Vector3, distance: floa
 	var d: Dictionary = cfg().get("dash_aaa", {})
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
-	_spear(parent, feet + Vector3.UP * float(d.get("height", 0.95)) - flat * 0.3, flat, distance + float(d.get("overshoot", 0.8)),
-		0.0, false, "dash_aaa")
+	# Lance d'énergie dans l'axe : une grande plaque pâle vue de la caméra de jeu, « kitsch » (Juan David, 2026-12-14)
+	if bool(d.get("spear", true)):
+		_spear(parent, feet + Vector3.UP * float(d.get("height", 0.95)) - flat * 0.3, flat,
+			distance + float(d.get("overshoot", 0.8)), 0.0, false, "dash_aaa")
 	FxBursts.emit(parent, FxBursts.SPARKS, feet + Vector3.UP * 0.25, (-flat + Vector3.UP * 0.5).normalized(), ENERGY.lerp(STEEL, 0.4),
 		int(d.get("sparks", 10)), 0.8)
 	if _quality(parent) >= 1:
