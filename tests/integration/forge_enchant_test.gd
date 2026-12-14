@@ -75,7 +75,7 @@ func test_enchanting_an_owned_item_in_the_shop_pays_sap_and_raises_the_stat() ->
 	var gold: int = server.wallet(1).amount("gold")
 	button.pressed.emit()
 	assert_int(server.wallet(1).amount("sap")).is_equal(0)
-	assert_int(server.wallet(1).amount("gold")).is_equal(gold - int(Enchantments.cost()["gold"]))
+	assert_int(server.wallet(1).amount("gold")).is_equal(gold)   # 1 sève seulement : l'or reste pour l'arme
 	assert_bool(absf(hero.stat_block.get_stat(stat) - before) > 0.00001).is_true()
 	assert_dict(server.forge_state()["enchants"]).is_equal({"bottes_legeres": {"id": enchant_id, "rarity": "commun"}})
 	# l'objet montre son enchantement (une carte sans bouton), plus de propositions
@@ -119,13 +119,19 @@ func test_enchant_is_refused_during_a_wave_and_for_an_item_not_owned() -> void:
 	assert_int(server.wallet(1).amount("sap")).is_equal(2)
 
 
-func test_choices_scale_with_the_item_rarity() -> void:
-	hero.call("add_item", _item("bottes_legeres"))   # commun
-	var choices: Array = server.enchant_choices(1, "bottes_legeres")
-	var c: Dictionary = choices[0]
-	var raw: Dictionary = Enchantments.catalog()[c["id"]]["stats"]
-	var key: String = raw.keys()[0]
-	assert_float(float(c["stats"][key])).is_equal_approx(float(raw[key]) * Enchantments.power("commun"), 0.0001)
+func test_choices_follow_the_power_family_with_the_same_strength_at_any_rarity() -> void:
+	hero.call("add_item", _item("lame_aiguisee"))          # famille puissance, commun
+	hero.call("add_item", _item("puissance_legendaire"))   # famille puissance, légendaire
+	var family: Array = (Enchantments.config()["families"] as Dictionary)["puissance"]
+	var low: Array = server.enchant_choices(1, "lame_aiguisee")
+	var high: Array = server.enchant_choices(1, "puissance_legendaire")
+	assert_array(low.map(func(c: Dictionary) -> String: return c["id"])).is_equal(family)
+	assert_array(high.map(func(c: Dictionary) -> String: return c["id"])).is_equal(family)
+	for i in low.size():
+		var raw: Dictionary = Enchantments.catalog()[low[i]["id"]]["stats"]
+		var key: String = raw.keys()[0]
+		assert_float(float(low[i]["stats"][key])).is_equal_approx(float(raw[key]), 0.0001)
+		assert_float(float(high[i]["stats"][key])).is_equal_approx(float(raw[key]), 0.0001)
 
 
 func test_suspended_match_keeps_the_enchant_and_its_stat() -> void:
