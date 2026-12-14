@@ -163,6 +163,7 @@ func _update_overlay() -> void:
 		_overlay.set_shader_parameter("vein_width", float(e.get("overlay_vein_width", 0.12)))
 		_overlay.set_shader_parameter("vein_energy", float(e.get("overlay_vein_energy", 2.0)))
 		_overlay.set_shader_parameter("mist_strength", float(e.get("overlay_mist", 1.4)))
+		_overlay.set_shader_parameter("halo_strength", float(e.get("overlay_halo", 0.3)))
 		# Chaque ennemi a son propre dessin de fissures
 		_overlay.set_shader_parameter("seed", fposmod(float(enemy.get_instance_id() % 1000) * 0.137, 10.0))
 		_overlay_amount = 0.0

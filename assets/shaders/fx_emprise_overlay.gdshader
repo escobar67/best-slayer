@@ -24,6 +24,8 @@ uniform float crack_scale = 0.45;
 uniform float vein_width = 0.12;
 uniform float vein_energy = 2.0;
 uniform float mist_strength = 0.9;
+// Halo d'énergie autour des veines (0 = fissure nette seule ; DA 2026-12-14 : un halo large vitrifiait l'ennemi)
+uniform float halo_strength = 0.3;
 uniform float seed = 0.0;
 
 varying vec3 v_pos;
@@ -49,7 +51,7 @@ void fragment() {
 	vec2 k = tri(p, n);
 	// Fissure nette (cœur de la veine) et halo d'énergie autour
 	float vein = smoothstep(1.0 - vein_width, 1.0 - vein_width * 0.35, k.g);
-	float halo = smoothstep(1.0 - vein_width * 3.5, 1.0 - vein_width * 0.35, k.g) * 0.3;
+	float halo = smoothstep(1.0 - vein_width * 3.5, 1.0 - vein_width * 0.35, k.g) * halo_strength;
 	// Étendue : les fissures gagnent du terrain avec les marques (nuages à grande échelle comme masque)
 	float reveal = smoothstep(1.0 - amount * 0.95, 1.1 - amount * 0.95, k.r + 0.2);
 	// Pouls : l'énergie bat dans les veines, plus vite quand l'Emprise est prête à éclater
