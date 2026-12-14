@@ -27,6 +27,7 @@ const STAGGER_COLOR := UiTheme.IVORY
 const STUNNED_COLOR := Color(1.0, 1.0, 1.0)
 
 var hud: Node
+var _cinematic_alpha: Dictionary = {}
 var _cinematic_tween: Tween
 var wave_manager: Node
 var _player: Node
@@ -201,9 +202,35 @@ func _on_cinematic(on: bool) -> void:
 			targets.append(n)
 	if _cinematic_tween != null and _cinematic_tween.is_valid():
 		_cinematic_tween.kill()
-	_cinematic_tween = create_tween().set_parallel(true)
-	for c in targets:
-		_cinematic_tween.tween_property(c, "modulate:a", 0.0 if on else 1.0, 0.25 if on else 0.4)
+		_cinematic_tween = null
+	if on:
+		# Fondu court puis masquage : l'opacité de chaque élément est rendue telle quelle, pour ne pas contrarier
+		# ses propres fondus (annonces, barre de compétences, écran de fin).
+		var faded: Array[CanvasItem] = []
+		for c in targets:
+			if c.visible and not _cinematic_alpha.has(c):
+				_cinematic_alpha[c] = c.modulate.a
+				faded.append(c)
+		if faded.is_empty():
+			return
+		_cinematic_tween = create_tween().set_parallel(true)
+		for c in faded:
+			_cinematic_tween.tween_property(c, "modulate:a", 0.0, 0.25)
+		_cinematic_tween.chain().tween_callback(_hide_cinematic_targets)
+		return
+	_hide_cinematic_targets()
+	for c in _cinematic_alpha:
+		if is_instance_valid(c):
+			(c as CanvasItem).visible = true
+	_cinematic_alpha.clear()
+
+
+## Masque les éléments effacés par l'entrée de boss et leur rend leur opacité d'avant.
+func _hide_cinematic_targets() -> void:
+	for c in _cinematic_alpha:
+		if is_instance_valid(c):
+			(c as CanvasItem).visible = false
+			(c as CanvasItem).modulate.a = float(_cinematic_alpha[c])
 
 
 static func _place(c: Control, preset: Control.LayoutPreset, l: float, t: float, r: float, b: float) -> void:
