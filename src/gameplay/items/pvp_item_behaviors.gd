@@ -21,6 +21,8 @@ extends RefCounted
 ## | `competence_voisine`| coup de compétence porté    | rebond doux vers l'ennemi le plus proche, 4 par lancer           |
 ## | `sabots_foudre`     | tick, début de dash         | après 3 s de course, dash ×2 de distance                         |
 ## | `bouclier_dernier_coup` | mort d'un allié proche  | bouclier (P-Bouclier)                                            |
+## | `marchand_breche`   | ouverture de Brèche         | +1 relance gratuite (offres de niveau), 2 en réserve au plus     |
+## | `sablier_fele`      | début de vague (tick)       | +15 % de vitesse au porteur et à son allié, 10 s, sans cumul     |
 ##
 ## Non proposé (`enabled` faux dans les données) : `cape_fumee` (P-Furtif demande une invisibilité répliquée).
 ##
@@ -94,6 +96,8 @@ var hooves_charged := false
 var last_stand_ready_tick := 0
 ## Baisses de stats posées sur des monstres, restaurées à l'échéance : [[WeakRef, propriété]]
 var _debuffs: Array = []
+## Sablier fêlé : dernière vague vue (−1 = aucune encore)
+var hourglass_wave := -1
 
 
 func _init(owner: Node3D) -> void:
@@ -306,6 +310,8 @@ func on_item_added(item: Dictionary) -> void:
 		Combat.events().hit_landed.connect(_on_hit_landed)
 		Combat.events().killed.connect(_on_any_killed)
 	_apply_static_mods()
+	if hourglass_wave < 0 and count("sablier_fele") > 0:
+		hourglass_wave = _wave()   # pris en pleine vague : l'effet part à la vague suivante
 
 
 ## Stats fixes des objets (Armure en colère : armure par exemplaire).
@@ -575,6 +581,8 @@ func tick(_delta: float) -> void:
 		_tick_trails(tick_now)
 	if count("sabots_foudre") > 0:
 		_tick_hooves(tick_now)
+	if count("sablier_fele") > 0:
+		_tick_hourglass()
 	if bet_stacks > 0 and tick_now - bet_last_tick > secs(param("pari_combat", "reset_idle_s", 3.0)):
 		bet_stacks = 0
 	if count("dernier_elan") > 0:
@@ -909,3 +917,46 @@ func _on_any_killed(victim: Object, _killer: Object) -> void:
 		return
 	last_stand_ready_tick = tick + secs(float(p.get("cooldown_s", 20.0)))
 	give_shield(float(p.get("shield_share", 0.25)) * float(player.get("max_health")), float(p.get("duration_s", 5.0)))
+
+
+# --- Lot 3 : économie et équipe -------------------------------------------------------------------------------
+
+## Sablier fêlé : vrai si une nouvelle vague commence (numéro différent du dernier vu, vague ≥ 1).
+static func wave_started(last_wave: int, wave: int) -> bool:
+	return wave >= 1 and wave != last_wave
+
+
+## Ouverture d'une Brèche (relais de `DebordementDirector`) : Marchand de la Brèche, +`rerolls_per_breach` relance(s)
+## gratuite(s) par exemplaire, `max_stored` en réserve au plus. Les relances restent par joueur.
+func on_breach_opened(server: Node) -> void:
+	var merchants := count("marchand_breche")
+	if merchants <= 0 or server == null or not _authority() or server.get("rerolls") == null:
+		return
+	var p := _params("marchand_breche")
+	var slot := int(server.call("slot_of_hero", player))
+	server.get("rerolls").call("grant_bonus", slot, int(p.get("rerolls_per_breach", 1)) * merchants, int(p.get("max_stored", 2)))
+	if player.is_inside_tree():
+		Fx.flame(player.get_parent(), (player as Node3D).global_position + Vector3.UP * 1.6, GOLD_COLOR, 0.35, 0.4)
+
+
+## Sablier fêlé : au début de chaque vague, le porteur et ses coéquipiers de PvP gagnent +`speed_bonus` de vitesse de
+## déplacement pendant `first_seconds`. Même source de modificateur pour tous : deux Sabliers ne se cumulent pas.
+func _tick_hourglass() -> void:
+	var wave := _wave()
+	if not wave_started(hourglass_wave, wave):
+		return
+	hourglass_wave = wave
+	var p := _params("sablier_fele")
+	var ticks := secs(float(p.get("first_seconds", 10.0)))
+	var mult := 1.0 + float(p.get("speed_bonus", 0.15))
+	var team := [player]
+	if player.is_inside_tree():
+		for h: Node in player.get_tree().get_nodes_in_group("player"):
+			if h != player and _same_team(h):
+				team.append(h)
+	for h: Node in team:
+		var block: Variant = h.get("stat_block")
+		if block == null:
+			continue
+		block.call("remove_source", "pvp_sablier_fele")
+		block.call("add_modifier", &"move_speed_mult", "mult", mult, "pvp_sablier_fele", ticks)

@@ -253,11 +253,22 @@ func _update_breaches(t: float) -> void:
 			centre_boss.call("on_breach", bool(b["open"]), float(b.get("opens_at", t)))
 		if bool(b["open"]):
 			Audio.play("gate_open")
+			_breach_opened_items()
 		elif bool(b["warn"]):
 			Audio.play("gate_announce")
 	if _return_at >= 0.0 and t >= _return_at and not breach_open():
 		_return_at = -1.0
 		_send_invaders_home()
+
+
+## Ouverture d'une Brèche : objets PvP qui y réagissent (Marchand de la Brèche, `pvp_item_behaviors.gd`).
+func _breach_opened_items() -> void:
+	if server == null or not server.has_method("heroes"):
+		return
+	for h: Node3D in server.call("heroes"):
+		var fx: Variant = h.get("_pvp_fx")
+		if fx != null:
+			fx.call("on_breach_opened", server)
 
 
 ## Fin de Brèche : tout héros hors de sa moitié est renvoyé devant sa Foreuse (pas de mort).

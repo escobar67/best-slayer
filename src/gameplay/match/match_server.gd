@@ -116,7 +116,7 @@ var rerolls := RerollState.new(int(GameData.get_domain("progression").get("rerol
 ## Relances consommées par le joueur 1 (compatibilité : suspension, vagues)
 var rerolls_used: int:
 	get:
-		return rerolls.per_game - rerolls.remaining(1)
+		return rerolls.per_game - rerolls.remaining(1, false)
 	set(value):
 		rerolls.set_remaining(1, rerolls.per_game - value)
 ## Offres d'objets tirées par le serveur (GDD Écran d'amélioration R10) : id, objets, résolue ou non
@@ -1362,11 +1362,12 @@ func request_reroll(slot: int, offer_id: int) -> Dictionary:
 			refusal = "sent"
 		return {"ok": false, "reason": refusal, "items": []}
 	var reason := _offer_refusal(slot, offer_id)
-	if reason == "" and not rerolls.can_reroll(slot):
+	var level_offer := reason != "" or not offers.is_boss(offer_id)   # relances gratuites (objet PvP) : offres de niveau
+	if reason == "" and not rerolls.can_reroll(slot, level_offer):
 		reason = "no_rerolls"
 	var items: Array = []
 	if reason == "":
-		rerolls.consume(slot)
+		rerolls.consume(slot, level_offer)
 		items = _roll_offer(slot, offers.is_boss(offer_id), RerollState.stream_key(slot))
 		offers.replace(slot, offer_id, items)
 	offer_request_resolved.emit(slot, offer_id, "reroll", reason == "", reason)

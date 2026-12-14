@@ -258,3 +258,51 @@ func test_unfinished_items_are_not_offered() -> void:
 	var items: Dictionary = B.catalog()["items"]
 	assert_bool(bool(items["cape_fumee"].get("enabled", true))).is_false()
 	assert_int(int(items["bouclier_dernier_coup"].get("requires_team", 1))).is_equal(2)
+
+
+# --- Lot 3 ---
+
+const RerollState := preload("res://src/gameplay/items/reroll_state.gd")
+
+
+func test_breach_merchant_rerolls_are_stored_up_to_two() -> void:
+	var r := RerollState.new(3)
+	assert_int(r.grant_bonus(1, 1, 2)).is_equal(1)
+	assert_int(r.grant_bonus(1, 1, 2)).is_equal(2)
+	assert_int(r.grant_bonus(1, 1, 2)).is_equal(2)
+	assert_int(r.remaining(1)).is_equal(5)
+	assert_int(r.remaining(2)).is_equal(3)   # par joueur
+
+
+func test_free_rerolls_are_spent_first_and_only_on_level_offers() -> void:
+	var r := RerollState.new(1)
+	r.grant_bonus(1, 1, 2)
+	assert_bool(r.consume(1)).is_true()
+	assert_int(r.bonus(1)).is_equal(0)
+	assert_int(r.remaining(1, false)).is_equal(1)
+	r.grant_bonus(1, 1, 2)
+	assert_bool(r.consume(1, false)).is_true()     # récompense de boss : relance de la partie
+	assert_int(r.bonus(1)).is_equal(1)
+	assert_bool(r.can_reroll(1, false)).is_false()
+	assert_bool(r.can_reroll(1, true)).is_true()
+
+
+func test_reroll_reset_clears_free_rerolls() -> void:
+	var r := RerollState.new(3)
+	r.grant_bonus(1, 2, 2)
+	r.reset(3)
+	assert_int(r.remaining(1)).is_equal(3)
+
+
+func test_hourglass_fires_once_per_new_wave() -> void:
+	assert_bool(B.wave_started(-1, 1)).is_true()
+	assert_bool(B.wave_started(1, 1)).is_false()
+	assert_bool(B.wave_started(1, 2)).is_true()
+	assert_bool(B.wave_started(2, 0)).is_false()
+
+
+func test_merchant_and_hourglass_data_match_audit() -> void:
+	assert_int(int(_p("marchand_breche")["rerolls_per_breach"])).is_equal(1)
+	assert_int(int(_p("marchand_breche")["max_stored"])).is_equal(2)
+	assert_float(float(_p("sablier_fele")["first_seconds"])).is_equal_approx(10.0, 0.001)
+	assert_float(float(_p("sablier_fele")["speed_bonus"])).is_equal_approx(0.15, 0.001)
