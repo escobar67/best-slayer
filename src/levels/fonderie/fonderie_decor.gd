@@ -123,7 +123,9 @@ func _make_materials() -> void:
 	neon.roughness = 1.0
 	neon.disable_receive_shadows = true
 	neon.emission_enabled = true
-	neon.emission = Color(0.9, 0.96, 1.0)
+	# Couleur des lampes (DA globale du 2026-12-14, § 6 : plus de barres blanches pures « façon bureau ») : cuivre
+	# ambré de la paire chaude de la Fonderie (`alcoves > neon_color`).
+	neon.emission = Color(str(alc.get("neon_color", "#E6F5FF")))
 	neon.emission_energy_multiplier = float(alc.get("neon_emission", 3.5))
 	grate = ShaderMaterial.new()
 	grate.shader = GRATE_SHADER
@@ -255,7 +257,7 @@ func _bay(h: Node3D, x: float, bay: float, kind: int, i: int) -> void:
 	arch.material_override = stone
 	h.add_child(arch)
 	arch.position = Vector3(x, SPRING, PIER_Z - PIER_DEPTH * 0.5)
-	# néon blanc suspendu sous l'arc + lumière froide (sans ombre)
+	# lampe suspendue sous l'arc + sa lumière (sans ombre), couleurs : `alcoves > neon_color, light_color`
 	var ny := SPRING + 0.4
 	_neon_tube(h, Vector3(x - 0.9, ny, PIER_Z + 0.6), Vector3(x + 0.9, ny, PIER_Z + 0.6), true)
 	for s: float in [-1.0, 1.0]:
