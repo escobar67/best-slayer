@@ -10,6 +10,7 @@ attribution obligatoire. On les cite quand même, par principe.
 | `metal_grille_passerelle/` | ambientCG (https://ambientcg.com/a/MetalWalkway013) | MetalWalkway013, 2K JPG (`mask` = Opacity) |
 | `porte_fer_rouille/` | Poly Haven (https://polyhaven.com/a/rusty_metal_02) | rusty_metal_02, 2K JPG (porte de forge, ferrures) |
 | `porte_fer_forge/` | ambientCG (https://ambientcg.com/a/Metal038) | Metal038, 2K JPG (porte de forge, cadre) |
+| `sol_dalles_cour/` | Poly Haven (https://polyhaven.com/a/stone_tiles_02) | stone_tiles_02, 2K JPG (sol de la Cour et du hub) |
 
 Cartes : `albedo` (couleur), `normal` (format OpenGL, Y+), `rough` (rugosité), `ao` (occlusion), `height` (hauteur),
 `metal` (métal), `mask` (1 = matière, 0 = trou). Licences : https://docs.ambientcg.com/license/ et https://polyhaven.com/license.
