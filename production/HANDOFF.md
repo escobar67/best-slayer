@@ -15,7 +15,7 @@
   **proposition de DA globale** `design/art/direction-artistique.md` (3 couches monde / lueurs / jeu, paire de lumière
   chaude-froide par arène, matières, formes, ennemis « machines de la Fonderie », règles de lisibilité chiffrées,
   choix A-D à trancher). Essai sur les ennemis : `enemies.json > look` (saturation, teinte fer froid, liseré neutre ;
-  `enemy_shapes.gd > look_options`, test `tests/unit/enemies/enemy_look_test.gd`), data_version 235. Planche
+  `enemy_shapes.gd > look_options`, test `tests/unit/enemies/enemy_look_test.gd`), data_version 236. Planche
   `production/qa/evidence/da-globale-2026-12-14/planche-da-globale.jpg` (`tools/qa/capture_da_horde.gd`,
   `tools/art/planche_da_globale.py`). PR brouillon : en attente de validation de Juan David, ne pas fusionner avant.
   Partage avec le fil « graphismes » : lui tient éclairage, post-traitement, shaders ; ce fil tient design/art/ et la
