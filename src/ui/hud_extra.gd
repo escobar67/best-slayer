@@ -14,6 +14,7 @@ const OfferIndicator := preload("res://src/ui/offer_indicator.gd")
 const HudAllies := preload("res://src/ui/hud_allies.gd")
 const HudBossBar := preload("res://src/ui/hud_boss_bar.gd")
 const HudBossShow := preload("res://src/ui/hud_boss_show.gd")
+const HudForgeSkin := preload("res://src/ui/hud_forge_skin.gd")
 const BossArrival := preload("res://src/vfx/boss_arrival.gd")
 const BossDoorArrival := preload("res://src/vfx/boss_door_arrival.gd")
 const BossLeapArrival := preload("res://src/vfx/boss_leap_arrival.gd")
@@ -51,6 +52,8 @@ var _seed_label: Label
 var _respawn_left := -1.0
 var _clock: Label
 var _streak_label: Label
+## Série du HUD v3 (hud_streak.gd) ; null avec le HUD Céleste.
+var _streak: Control
 ## Offres en réserve (« ◆ OFFRE ×N [C] », plan multijoueur E05b).
 var _offers: Control
 var _rerolls_label: Label
@@ -123,6 +126,8 @@ func _build() -> void:
 	_rerolls_label = _label("", UiTheme.TEXT_SECONDARY_MIN, Color(UiTheme.IVORY, 0.9))
 	_place(_rerolls_label, Control.PRESET_BOTTOM_LEFT, 26.0, -38.0, 360.0, -14.0)
 	add_child(_rerolls_label)
+	if hud != null and HudForgeSkin.enabled(hud.get("cfg")):
+		_apply_forged()
 	# Graine : déplacée dans le tableau de bord (Tab) ; conservée ici masquée pour les outils
 	_seed_label = _label("", UiTheme.TEXT_SECONDARY_MIN, Color(0.8, 0.8, 0.85, 0.7))
 	_seed_label.visible = false
@@ -286,7 +291,41 @@ func _refresh_coop_downs() -> void:
 
 func _on_streak(streak: int, bonus: float) -> void:
 	_streak_label.text = HudModel.streak_text(streak, bonus)
-	_streak_label.visible = streak > 0
+	_streak_label.visible = streak > 0 and _streak == null
+	if _streak != null:
+		_streak.call("show_streak", streak, bonus)
+
+
+## HUD v3 « fer forgé » (hud_forge_skin.gd) : série en grand en haut à gauche, chrono sous le filet de la vague,
+## vies à côté de la vie, relances sous l'XP. Les plaques de coin disparaissent.
+func _apply_forged() -> void:
+	var v: Array = (HudForgeSkin.settings(hud.get("cfg")).get("vitals", [58.0, -120.0, 576.0])) as Array
+	var left := float(v[0])
+	var top := float(v[1])
+	_streak = preload("res://src/ui/hud_streak.gd").new()
+	_streak.name = "Streak"
+	add_child(_streak)
+	_place(_streak, Control.PRESET_TOP_LEFT, left, 30.0, left + 360.0, 150.0)
+	_place(_clock, Control.PRESET_CENTER_TOP, -200.0, 86.0, 200.0, 110.0)
+	_clock.add_theme_color_override("font_color", HudForgeSkin.INK)
+	_clock.add_theme_constant_override("outline_size", 0)
+	_clock.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_clock.add_theme_constant_override("shadow_offset_y", 2)
+	_lives_plate.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_rerolls_plate.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_place(_lives_label, Control.PRESET_BOTTOM_LEFT, left + 150.0, top - 34.0, left + 300.0, top - 2.0)
+	_lives_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_lives_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_lives_label.add_theme_font_size_override("font_size", 20)
+	_lives_label.add_theme_constant_override("outline_size", 0)
+	_lives_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_lives_label.add_theme_constant_override("shadow_offset_y", 2)
+	_place(_rerolls_label, Control.PRESET_BOTTOM_LEFT, left, top + 50.0, left + 300.0, top + 74.0)
+	_rerolls_label.add_theme_color_override("font_color", Color(HudForgeSkin.INK, 0.7))
+	_rerolls_label.add_theme_constant_override("outline_size", 0)
+	_rerolls_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_rerolls_label.add_theme_constant_override("shadow_offset_y", 1)
+	_place(_offers, Control.PRESET_BOTTOM_LEFT, left, top - 48.0, left, top - 48.0)
 
 
 func _on_lives(lives: int) -> void:

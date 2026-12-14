@@ -4586,3 +4586,9 @@ msgstr "BOSS WON  +%d Grudge · boss offer · Drill +%d %%"
 
 msgid "L'adversaire remporte le boss"
 msgstr "The enemy wins the boss"
+
+msgid "Série"
+msgstr "Streak"
+
+msgid "+%d %% dégâts"
+msgstr "+%d%% damage"

@@ -4615,3 +4615,9 @@ msgstr "BOSS REMPORTÉ  +%d Rancune · offre de boss · Foreuse +%d %%"
 
 msgid "L'adversaire remporte le boss"
 msgstr "L'adversaire remporte le boss"
+
+msgid "Série"
+msgstr "Série"
+
+msgid "+%d %% dégâts"
+msgstr "+%d %% dégâts"

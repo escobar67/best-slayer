@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-14 (Claude, fil « Refaire le HUD et les menus ») : **HUD de combat v3 « fer forgé »** d'après la maquette
+  validée par Juan David (`hud_forge_skin.gd`, réglages `hud.json > forged_hud`, `enabled: false` = ancien HUD) : vie
+  et XP en bas à gauche dans un cadre de fer, série « ×N · +N % dégâts » avec jauge en haut à gauche
+  (`hud_streak.gd`, remplace le compteur d'éliminations à l'écran), vague sans plaque, capacités en biseaux de fer
+  (`hud_ability_icon.gd`, mode `forged`, glyphes provisoires `assets/ui/v3/`, à remplacer par des icônes peintes).
+  Polices Cormorant + Source Sans 3 reprises de la PR 403 (non fusionnée). Captures `aaa-hud-*-v3.png`. Reste :
+  pause, level-up, forge (onglet Arme), F1 ; onglet Enchanter attend la refonte de l'enchantement.
 - 2026-12-14 (Claude, fil DA) : **lot boss** de la DA globale — matière commune des machines sur les 4 boss
   (`bosses.json > <boss> > model` : saturation 0,45 à 0,65, teinte quasi neutre ; doré et orange vif des corps retirés,
   lueurs gardées). Test `tests/unit/bosses/boss_look_test.gd` ; capture `tools/qa/capture_da_boss.gd`, planche

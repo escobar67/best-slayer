@@ -64,8 +64,23 @@ func _scenario_layout() -> void:
 	player.call("add_ult_charge", float(player.call("ult_max")) * 0.6)
 	player.set("_dash_cooldown_left", float(player.call("_dash_cooldown_total")) * 0.4)
 	player.call("_use_skill")
+	var srv: Node = wm.get("server")
+	if srv != null and srv.has_signal("streak_changed"):
+		srv.emit_signal("streak_changed", 14, 0.01)
 	await _wait(2)
 	await _shot("aaa-hud-layout-%s.png" % DATE)
+
+
+## HUD v3 : ultime chargé (braise) et série visible.
+func _scenario_ultready() -> void:
+	_set_health(0.54)
+	player.call("add_ult_charge", float(player.call("ult_max")))
+	player.set("_dash_cooldown_left", float(player.call("_dash_cooldown_total")) * 0.4)
+	var srv: Node = wm.get("server")
+	if srv != null and srv.has_signal("streak_changed"):
+		srv.emit_signal("streak_changed", 14, 0.01)
+	await _wait(2)
+	await _shot("aaa-hud-ultready-%s.png" % DATE)
 
 
 func _scenario_corners() -> void:
