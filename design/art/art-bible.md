@@ -32,6 +32,11 @@ proportions, **accent de couleur par héros** et règles de **silhouette sur fon
 n'éclaire que le héros). Elle prime sur les sections 1, 3, 5 et 6 quand elles divergent. Les 4 héros sur modèles
 Tripo sont la version retenue (PR 254, 256-258, 261).
 
+**Direction artistique globale (PROPOSITION du 2026-12-14, à valider par Juan David)** : `design/art/direction-artistique.md`
+(les 3 couches de l'image, une paire de lumière chaude / froide par arène, matières, ennemis « machines de la
+Fonderie », règles chiffrées) et sa planche `production/qa/evidence/da-globale-2026-12-14/planche-da-globale.jpg`.
+Une fois validée, elle remplacera les sections 1, 2, 6, 7 et 9 ci-dessous.
+
 **Ce qui ne change pas** : la lisibilité en combat passe avant tout. Le centre de l'arène reste lisible pour les
 télégraphes (pas de reflets ni de couleurs de danger au sol à cet endroit) et les couleurs de danger (section 4) restent
 réservées aux dangers.

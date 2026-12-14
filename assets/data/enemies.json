@@ -48,6 +48,15 @@
 		"_doc": "Modèles Tripo riggés du Faucheur, du Tank, du Pétard et du Tireur (enemy_shapes.gd > TRIPO_MODELS) ; actif false = modèles procéduraux. Le Fissureur n'a que son modèle Tripo (RIGGED_MODELS).",
 		"actif": true
 	},
+	"look": {
+		"_doc": "Matière commune des ennemis (direction artistique globale 2026-12-14, design/art/direction-artistique.md § 7 ; enemy_shapes.gd > look_options) : saturation de la texture, teinte commune (fer froid), liseré neutre. default puis types > <id> clé par clé. enabled false = textures Tripo telles quelles.",
+		"enabled": true,
+		"default": { "saturation": 0.5, "tint": "#D2D8E0", "rim": 0.4, "rim_tint": 0.0 },
+		"types": {
+			"faucheur": { "saturation": 0.38 },
+			"fissureur": { "saturation": 0.7, "tint": "#E6E2DE" }
+		}
+	},
 	"materials": {
 		"_doc": "Matières par type (painted_look.gd > material_settings) : metallic, roughness, specular ; surfaces par matériau du GLB ; wear (usure) ; warm_glow (laiton ambre, hors rouge et orange).",
 		"tank": {
