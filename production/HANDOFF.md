@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-14 (Claude, fil « Revoir le système d'enchantement des objets ») : **enchantement → « Renforcer un pouvoir »**
+  (option A choisie par Juan David). Chaque pouvoir propose les 3 bonus de sa famille (`forge.json > enchant >
+  families` ; kit et sans famille : tirage dans `fallback`), même force à toute rareté (`rarity_power` retiré), 1 Sève
+  sans or, libellés = effet en clair (traduits en/fr). `enchantments.gd > draw(rng, cfg, family)`,
+  `run_forge.enchant_choices(..., family)`. GDD `artisanat-d-objets.md` § Révision du 2026-12-14. Tests
+  `enchantments_test.gd`, `forge_enchant_test.gd`. Reste : écran (fil HUD et menus, maquette
+  `/mnt/project-files/enchantement/maquette-renforcer-pouvoir-v2.png`), relance non branchée, équilibrage en jeu.
 - 2026-12-14 (Claude, fil DA) : **lot boss** de la DA globale — matière commune des machines sur les 4 boss
   (`bosses.json > <boss> > model` : saturation 0,45 à 0,65, teinte quasi neutre ; doré et orange vif des corps retirés,
   lueurs gardées). Test `tests/unit/bosses/boss_look_test.gd` ; capture `tools/qa/capture_da_boss.gd`, planche

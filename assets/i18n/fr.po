@@ -4615,3 +4615,63 @@ msgstr "BOSS REMPORTÉ  +%d Rancune · offre de boss · Foreuse +%d %%"
 
 msgid "L'adversaire remporte le boss"
 msgstr "L'adversaire remporte le boss"
+
+msgid "Plus de dégâts"
+msgstr "Plus de dégâts"
+
+msgid "Tes coups font plus de dégâts."
+msgstr "Tes coups font plus de dégâts."
+
+msgid "Attaques plus rapides"
+msgstr "Attaques plus rapides"
+
+msgid "Tu frappes plus vite."
+msgstr "Tu frappes plus vite."
+
+msgid "Déplacement plus rapide"
+msgstr "Déplacement plus rapide"
+
+msgid "Tu te déplaces plus vite."
+msgstr "Tu te déplaces plus vite."
+
+msgid "Coups critiques plus fréquents"
+msgstr "Coups critiques plus fréquents"
+
+msgid "Plus de chance de coup critique."
+msgstr "Plus de chance de coup critique."
+
+msgid "Coups critiques plus forts"
+msgstr "Coups critiques plus forts"
+
+msgid "Tes coups critiques font plus mal."
+msgstr "Tes coups critiques font plus mal."
+
+msgid "Plus d'armure"
+msgstr "Plus d'armure"
+
+msgid "Tu encaisses mieux les coups."
+msgstr "Tu encaisses mieux les coups."
+
+msgid "Plus de PV"
+msgstr "Plus de PV"
+
+msgid "Tes PV max augmentent."
+msgstr "Tes PV max augmentent."
+
+msgid "Compétence plus fréquente"
+msgstr "Compétence plus fréquente"
+
+msgid "Ta compétence revient plus vite."
+msgstr "Ta compétence revient plus vite."
+
+msgid "Dash plus fréquent"
+msgstr "Dash plus fréquent"
+
+msgid "Ton dash revient plus vite."
+msgstr "Ton dash revient plus vite."
+
+msgid "Compétence plus forte"
+msgstr "Compétence plus forte"
+
+msgid "Ta compétence frappe plus fort."
+msgstr "Ta compétence frappe plus fort."
