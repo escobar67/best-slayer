@@ -532,6 +532,13 @@ func test_dash_trail_shares_meshes_and_freezes_only_the_skeleton() -> void:
 	var hero = scene[0]
 	await get_tree().process_frame
 	var trail: Node = hero.get_node("DashTrail")
+	# DA 2026-12-14 (« éléments kitsch ») : silhouettes fantômes coupées par défaut, aucune copie créée
+	assert_bool(bool(trail.afterimages)).is_false()
+	trail._spawn_ghost()
+	assert_int(trail._ghosts.size()).is_equal(0)
+	# Le mécanisme reste sain si on les rallume (maillages partagés, squelette figé)
+	trail.afterimages = true
+	trail._prepare_ghosts()
 	trail._spawn_ghost()
 	var ghost: Dictionary = trail._ghosts[0]
 	assert_int(trail._ghosts.size()).is_equal(8)

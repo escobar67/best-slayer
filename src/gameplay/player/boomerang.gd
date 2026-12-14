@@ -114,6 +114,10 @@ func _process(delta: float) -> void:
 	_ember_step += 1
 	if not from_ult and _ember_step % EMBER_EVERY == 0 and FantassinFx.enabled(self):
 		FantassinFx.blade_embers(get_parent(), global_position)
+	# Copies fantômes de la lame (plaques plates pâles, « kitsch » pour Juan David le 2026-12-14) : coupées par
+	# `fantassin.json > vfx > boomerang > ghost_trail` ; la lame vole avec ses braises et sa lumière
+	if not FantassinFx.boomerang_ghost_trail():
+		return
 	# Lames de l'ultime : traînée plus discrète (8 lames à la fois saturaient l'image en blanc, 2026-11-22)
 	var alpha := 0.55 if not from_ult else 0.22
 	var ghost: MeshInstance3D
