@@ -36,7 +36,7 @@
 		"wet_amount": 1.0, "wet_center": 0.0, "wet_inner": 12.0, "wet_outer": 18.0, "wet_square": true,
 		"damp_dark": 0.78, "damp_rough": 0.4, "puddle_level": 0.78, "puddle_spread": 0.8, "puddle_dark": 0.5, "puddle_rough": 0.04
 	},
-	"_forges": "Feux de forge en bord de piste, derrière le muret (fonderie_decor.gd > _forges) : x (m le long du mur), z (m derrière la face), braises, flammes en volume (flame_*), sparks, lumière (hauteur, avancée m) ; lumière : lighting_peint > brazier_*. furnace : haut-fourneau focal (side 2 = nord), focal_* ; gueule et coulée en métal en fusion (fonderie_molten.gdshader) : molten_deep / mouth_color / molten_core (braise → feu → cœur, jamais rouge), molten_scroll, breathe (battement du four et de sa lueur), crust (part de croûte sur la coulée).",
+	"_forges": "Feux de forge du bord de piste (fonderie_decor.gd > _forges) : x, z (m), braises, flammes flame_*, sparks, lumière ; énergie : lighting_peint > brazier_*. furnace : haut-fourneau focal (side 2 = nord), focal_* ; molten_*, breathe, crust : métal en fusion (fonderie_molten.gdshader).",
 	"forges": {
 		"x": [-12.0, 12.0], "z": 1.4, "base_height": 0.9,
 		"ember_color": "#FF6A1F", "ember_energy": 3.0, "flame_colors": ["#FF9A3C", "#FFD08A"], "flame_deep": "#7A1E06", "flame_energy": 4.0, "flame_height": 2.0, "flame_tongues": 3, "flame_scroll": 1.1, "sparks": 14,
