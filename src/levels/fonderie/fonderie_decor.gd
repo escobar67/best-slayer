@@ -243,7 +243,8 @@ func _pier(h: Node3D, x: float, i: int, side: int) -> void:
 		_pipe(h, Vector3(px, SPRING + 1.5, 0.95), Vector3(px, SPRING + 1.5, ALCOVE - 0.7), 0.26, rust)
 	# néon vertical sur un pilier sur quatre (cf. moodboard, travée de gauche)
 	if (i + side) % 4 == 2:
-		_box(h, Vector3(0.07, 1.4, 0.07), Vector3(x - 0.95, SPRING - 1.6, PIER_Z - 1.0), neon)
+		var nc := Vector3(x - 0.95, SPRING - 1.6, PIER_Z - 1.0)
+		_neon_tube(h, nc - Vector3(0, 0.7, 0), nc + Vector3(0, 0.7, 0), false)
 
 
 ## Travée : ogive + tympan + contenu de l'alcôve + néon suspendu.
@@ -256,7 +257,7 @@ func _bay(h: Node3D, x: float, bay: float, kind: int, i: int) -> void:
 	arch.position = Vector3(x, SPRING, PIER_Z - PIER_DEPTH * 0.5)
 	# néon blanc suspendu sous l'arc + lumière froide (sans ombre)
 	var ny := SPRING + 0.4
-	_box(h, Vector3(1.8, 0.09, 0.09), Vector3(x, ny, PIER_Z + 0.6), neon)
+	_neon_tube(h, Vector3(x - 0.9, ny, PIER_Z + 0.6), Vector3(x + 0.9, ny, PIER_Z + 0.6), true)
 	for s: float in [-1.0, 1.0]:
 		_box(h, Vector3(0.02, SPRING + span * 0.45 - ny, 0.02), Vector3(x + s * 0.8, (ny + SPRING + span * 0.45) * 0.5, PIER_Z + 0.6), steel)
 	var alc := _alcoves()
@@ -390,7 +391,7 @@ func _corner(c: Vector3) -> void:
 	var base := p + inward * 2.9
 	_pipe(_root, base, base + Vector3(0, 9.5, 0), 0.45, rust)
 	_pipe(_root, base + Vector3(0, 9.5, 0), base + Vector3(0, 9.5, 0) - inward * 2.2, 0.45, rust)
-	_box(_root, Vector3(0.08, 1.6, 0.08), p + inward * 2.25 + Vector3(0, 4.5, 0), neon)
+	_neon_tube(_root, p + inward * 2.25 + Vector3(0, 3.7, 0), p + inward * 2.25 + Vector3(0, 5.3, 0), false)
 
 
 ## Silhouettes de château dans la brume, au-delà des murs.
@@ -857,6 +858,43 @@ func _floor_grate(parent: Node3D, pos: Vector3, size: Vector2) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	mi.position = pos + Vector3(0, 0.004, 0)   # 4 mm : affleurant, sans scintillement
+
+
+## Néon en vrai luminaire (fil « graphismes », 2026-12-14 ; avant : barre carrée émissive, « primitive ») : tube de
+## verre rond, culots d'acier aux deux bouts, et pour un néon horizontal un réflecteur d'acier au-dessus. Rayon du tube
+## et des culots : `arena_fonderie.json > alcoves > neon_radius`.
+## Exemple : `_neon_tube(h, Vector3(-0.9, 4.4, 2.0), Vector3(0.9, 4.4, 2.0), true)`.
+func _neon_tube(parent: Node3D, a: Vector3, b: Vector3, reflector: bool) -> void:
+	var r := float(_alcoves().get("neon_radius", 0.035))
+	var d := (b - a).normalized()
+	var basis := Basis(Quaternion(Vector3.UP, d)) if absf(d.dot(Vector3.UP)) < 0.999 else Basis.IDENTITY
+	var tube := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r
+	cm.bottom_radius = r
+	cm.height = a.distance_to(b)
+	cm.radial_segments = 10
+	cm.rings = 1
+	tube.mesh = cm
+	tube.material_override = neon
+	tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(tube)
+	tube.position = (a + b) * 0.5
+	tube.basis = basis
+	for e: Vector3 in [a, b]:
+		var cap := MeshInstance3D.new()
+		var cc := CylinderMesh.new()
+		cc.top_radius = r * 1.7
+		cc.bottom_radius = r * 1.7
+		cc.height = 0.12
+		cc.radial_segments = 10
+		cap.mesh = cc
+		cap.material_override = steel
+		parent.add_child(cap)
+		cap.position = e
+		cap.basis = basis
+	if reflector:
+		_box(parent, Vector3(a.distance_to(b) + 0.16, 0.03, r * 6.0), (a + b) * 0.5 + Vector3(0, r * 2.2, 0), steel)
 
 
 func _pipe(parent: Node3D, a: Vector3, b: Vector3, r: float, mat: Material) -> void:

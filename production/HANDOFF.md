@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-14 (Claude, même fil « graphismes ») : lot 2, **dalles du sol plus variées** (Cour et hub ; audit du
+  2026-12-12 : « grand damier vide ») : `tools/textures/gen_arena_textures.py > gen_dalles` ajoute un grain propre à
+  chaque pierre, des piqûres, une crasse le long des joints et des tons plus francs d'une pierre à l'autre (tirages
+  après les anciens : disposition inchangée ; luminance moyenne gardée, centre toujours sombre). Néons de La Fonderie
+  en vrais luminaires (`fonderie_decor.gd > _neon_tube` : tube rond, culots, réflecteur ; `alcoves > neon_radius`).
+  Essai écarté : plaques de mousse hors du centre dans `arena_floor.gdshader` (invisibles sous la lune). Preuves
+  `production/qa/evidence/graphismes-2026-12-14/{cour,hub,neons}/`.
 - 2026-12-14 (Claude, fil « Améliorer les graphismes de tout le jeu », Juan David : « améliorer les graphismes du jeu
   dans son entièreté ») : lot 1, **haut-fourneau de La Fonderie en métal en fusion** (audit du 2026-12-12 : « la forge
   est un rectangle émissif plat »). Gueule et coulée habillées par `assets/shaders/fonderie_molten.gdshader` (bain

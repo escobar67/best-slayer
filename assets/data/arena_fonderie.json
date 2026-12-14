@@ -14,7 +14,7 @@
 	"_grade_profile": "Profil d'étalonnage de la carte (arena_grade.json > profiles > fonderie) : courbe du jour avec une brume grise de ciel couvert.",
 	"grade_profile": "fonderie",
 	"_alcoves": "Éclairage des alcôves derrière les arcades (présentation seule) : back_color / back_roughness ; light_* = une OmniLight3D sans ombre par travée (énergie, portée en m, atténuation) ; light_z, light_drop (m) ; neon_emission.",
-	"alcoves": {"back_color": "#22272E", "back_roughness": 0.95, "light_color": "#DBEDFF", "light_energy": 2.8, "light_range": 9.5, "light_attenuation": 1.7, "light_specular": 0.4, "light_fog_energy": 1.5, "light_z": 2.6, "light_drop": 0.6, "neon_emission": 6.0},
+	"alcoves": {"back_color": "#22272E", "back_roughness": 0.95, "light_color": "#DBEDFF", "light_energy": 2.8, "light_range": 9.5, "light_attenuation": 1.7, "light_specular": 0.4, "light_fog_energy": 1.5, "light_z": 2.6, "light_drop": 0.6, "neon_emission": 6.0, "neon_radius": 0.035},
 	"_sky": "Ciel couvert (fonderie_ciel.gdshader) : couleurs zenith, horizon, cloud_lit, cloud_dark, ground, sun_glow ; cover (0 à 1), cover_softness, cloud_scale, cloud_offset, sun_strength ; clé absente = ancien dégradé.",
 	"sky": {"zenith": "#2C323C", "horizon": "#6E7581", "cloud_lit": "#8C929B", "cloud_dark": "#383E48", "ground": "#1C1F24", "sun_glow": "#B4AC9E", "cover": 0.8, "cover_softness": 0.24, "cloud_scale": 1.1, "cloud_offset": 3.0, "sun_strength": 0.35},
 	"_relief": "Relief de la pierre (stone_relief.gd) : floor (sol) et stone (arcades, socles) ; bevel_m / bevel_strength, warp, grain_m / grain_strength, stain_m / stain_dark, edge_wear ; présentation seule.",
