@@ -8,7 +8,7 @@ const GameData := preload("res://src/core/game_data.gd")
 
 func test_system_takes_amount_size_and_box_from_data() -> void:
 	# Arrange
-	var s := {"name": "Cendres", "amount": 120, "lifetime": 9.0, "center": [1.0, 5.0, 2.0], "extents": [10.0, 2.0, 8.0],
+	var s := {"node": "Cendres", "amount": 120, "lifetime": 9.0, "center": [1.0, 5.0, 2.0], "extents": [10.0, 2.0, 8.0],
 		"size": 0.07, "color": "#9C9894", "alpha": 0.5, "energy": 0.8, "drift": [0.0, -0.4, 0.0]}
 	# Act
 	var ps: CPUParticles3D = auto_free(ArenaAtmosphere.make_system(null, s))
@@ -25,10 +25,10 @@ func test_system_takes_amount_size_and_box_from_data() -> void:
 func test_disabled_build_removes_previous_particles() -> void:
 	# Arrange
 	var arena: Node3D = auto_free(Node3D.new())
-	ArenaAtmosphere.build(arena, [{"name": "Poussiere"}], true)
+	ArenaAtmosphere.build(arena, [{"node": "Poussiere"}], true)
 	assert_object(arena.get_node_or_null(ArenaAtmosphere.ROOT_NAME)).is_not_null()
 	# Act
-	ArenaAtmosphere.build(arena, [{"name": "Poussiere"}], false)
+	ArenaAtmosphere.build(arena, [{"node": "Poussiere"}], false)
 	# Assert
 	assert_object(arena.get_node_or_null(ArenaAtmosphere.ROOT_NAME)).is_null()
 

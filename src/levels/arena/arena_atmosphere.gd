@@ -1,7 +1,7 @@
 extends RefCounted
 ## Particules d'ambiance d'une arène (fil « graphismes AAA », 2026-12-14) : cendres qui tombent, escarbilles qui montent
 ## des feux, poussière dans la lumière. Décrites dans les données (`lighting_peint* > atmosphere`, `look_* >
-## atmosphere`) : liste de systèmes { name, amount, lifetime, center [x,y,z], extents [x,y,z], size m, color "#RRGGBB",
+## atmosphere`) : liste de systèmes { node (nom du nœud), amount, lifetime, center [x,y,z], extents [x,y,z], size m, color "#RRGGBB",
 ## alpha, energy (≥ 1,5 = lueur), drift [x,y,z] m/s, turbulence (tourbillon, m/s²), from_lights "Brasero" (option : naissent aux
 ## lumières de ce nom) }. Cosmétique seulement : pas de collision, hasard visuel hors simulation.
 
@@ -29,7 +29,7 @@ static func build(arena: Node3D, systems: Array, enabled: bool) -> Node3D:
 ## Un système de particules d'après sa description (voir l'en-tête). Logique pure hors `from_lights`.
 static func make_system(arena: Node3D, s: Dictionary) -> CPUParticles3D:
 	var ps := CPUParticles3D.new()
-	ps.name = str(s.get("name", "Particules"))
+	ps.name = str(s.get("node", "Particules"))   # nom de nœud, pas un texte affiché (pas de traduction)
 	ps.amount = int(s.get("amount", 60))
 	ps.lifetime = float(s.get("lifetime", 8.0))
 	ps.preprocess = ps.lifetime
