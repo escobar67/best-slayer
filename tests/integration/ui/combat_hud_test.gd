@@ -45,7 +45,9 @@ func test_ability_icons_show_bound_keys() -> void:
 	assert_int(icons.size()).is_equal(3)
 	var settings := get_node_or_null("/root/Settings")
 	var expected := str(settings.call("binding_label", "ultimate", "kb"))
-	assert_str(str((icons["ult"] as Control).call("key_text"))).is_equal("[%s]" % expected)
+	# HUD v3 « fer forgé » : la touche est dans un cabochon, sans crochets
+	var forged := bool((icons["ult"] as Control).get("forged"))
+	assert_str(str((icons["ult"] as Control).call("key_text"))).is_equal(expected if forged else "[%s]" % expected)
 	assert_bool((icons["ult"] as Control).visible).is_true()
 
 
@@ -61,7 +63,8 @@ func test_ult_icon_follows_remapping() -> void:
 	await get_tree().process_frame
 	# Assert
 	var icons: Dictionary = hud.get("icons")
-	assert_str(str((icons["ult"] as Control).call("key_text"))).is_equal("[F]")
+	var forged := bool((icons["ult"] as Control).get("forged"))
+	assert_str(str((icons["ult"] as Control).call("key_text"))).is_equal("F" if forged else "[F]")
 	settings.call("rebind", "ultimate", before)
 	settings.set("save_path", saved_path)
 

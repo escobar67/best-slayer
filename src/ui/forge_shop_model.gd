@@ -83,6 +83,22 @@ static func split_detail(before: String, after: String) -> Dictionary:
 
 ## Retire les décimales inutiles des nombres d'un texte affiché (virgule décimale) :
 ## « 32,00 pts » → « 32 pts », « 7,80 PV » → « 7,8 PV », « ×1,25 » inchangé.
+## Écart « +0,28 m » entre deux valeurs affichées de même unité (« 3,08 m » → « 3,36 m ») ; "" si elles ne se
+## comparent pas (préfixe « × », unités différentes, texte).
+static func delta_text(before: String, after: String) -> String:
+	var re := RegEx.create_from_string("^(\\d+(?:,\\d+)?)\\s*(.*)$")
+	var mb := re.search(before.strip_edges())
+	var ma := re.search(after.strip_edges())
+	if mb == null or ma == null or mb.get_string(2) != ma.get_string(2):
+		return ""
+	var d := ma.get_string(1).replace(",", ".").to_float() - mb.get_string(1).replace(",", ".").to_float()
+	if is_zero_approx(d):
+		return ""
+	var digits := tidy_number(("%.2f" % absf(d)).replace(".", ","))
+	var unit := ma.get_string(2)
+	return ("+" if d > 0.0 else "−") + digits + (" " + unit if unit != "" else "")
+
+
 static func tidy_number(text: String) -> String:
 	var re := RegEx.create_from_string("(\\d+),(\\d+)")
 	var out := ""
@@ -119,3 +135,45 @@ static func enchant_cursor(items: Array, index: int) -> int:
 			return i
 	return 0
 
+
+
+# --- Fiche v3 de l'onglet Arme (maquette forge v5, 2026-12-14) -----------------------------------------------------
+
+## Lignes de la liste de gauche, dans l'ordre : une par voie, puis les mutations (une ligne verrouillée tant que
+## `mutation_gate` les résume à une phrase). Chaque ligne : `action` (requête au serveur, "" si verrouillée),
+## `kind` ("track", "mutation" ou "locked"), `id`, `label`, `desc`, `stats`, `rank`, `max`, `done` (voie maîtrisée
+## ou mutation active).
+static func sheet_rows(offer: Dictionary, state: Dictionary, mutation_cfg: Dictionary, track_prefix: String) -> Array:
+	var out: Array = []
+	for track: Dictionary in offer.get("tracks", []):
+		var rank := int(track.get("rank", 0))
+		var top := int(track.get("max", 3))
+		out.append({"action": track_prefix + str(track["id"]), "kind": "track", "id": str(track["id"]),
+			"label": str(track.get("label", track["id"])), "desc": str(track.get("desc", "")),
+			"stats": track.get("stats", {}), "rank": rank, "max": top, "done": rank >= top})
+	var gate := mutation_gate(state, mutation_cfg)
+	if bool(gate["collapsed"]):
+		out.append({"action": "", "kind": "locked", "id": "mutations", "label": "", "desc": "", "stats": {},
+			"rank": 0, "max": 0, "done": false, "required": int(gate["required"])})
+		return out
+	var active: Array = state.get("mutations", [])
+	var listed: Dictionary = mutation_cfg.get("list", {})
+	for branch: String in listed:
+		var entry: Dictionary = listed[branch]
+		out.append({"action": branch, "kind": "mutation", "id": branch, "label": str(entry.get("label", branch)),
+			"desc": str(entry.get("desc", "")), "stats": entry.get("stats", {}), "rank": 0, "max": 0,
+			"done": active.has(branch)})
+	return out
+
+
+## Index de la ligne à montrer : celle de `action` si elle existe encore, sinon la première voie encore ouverte,
+## sinon la première ligne ; −1 si la liste est vide.
+static func sheet_pick(rows: Array, action: String) -> int:
+	for i in rows.size():
+		if action != "" and str((rows[i] as Dictionary)["action"]) == action:
+			return i
+	for i in rows.size():
+		var row: Dictionary = rows[i]
+		if row["kind"] != "locked" and not bool(row["done"]):
+			return i
+	return 0 if not rows.is_empty() else -1

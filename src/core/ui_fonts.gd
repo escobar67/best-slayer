@@ -1,63 +1,66 @@
 extends RefCounted
-## Polices de l'interface (Marcellus SC + Barlow Semi Condensed depuis le 2026-12-11 ; Cinzel + Inter avant), sans dépendance : utilisable depuis
+## Polices de l'interface (Cormorant + Source Sans 3 depuis le 2026-12-14 ; Marcellus SC + Barlow avant, Cinzel + Inter encore avant), sans dépendance : utilisable depuis
 ## `src/core` (chiffres de dégâts) comme depuis `src/ui/ui_theme.gd`, qui les répartit dans le thème.
 ## Fichiers, licences et crédits : `assets/ui/fonts/CREDITS.md`. Exemple :
 ##   const UiFonts := preload("res://src/core/ui_fonts.gd")
 ##   label3d.font = UiFonts.number()
 
 const DIR := "res://assets/ui/fonts/"
+## Typographie du 2026-12-14 (choix d'un agent DA extérieur demandé par Juan David : « digne d'un jeu AAA ») : un serif
+## noble réservé aux titres (Cormorant), une sans-serif humaniste neutre pour tout le reste (Source Sans 3), chiffres
+## alignés (`lnum`) et de même largeur (`tnum`) au HUD. Schéma de LoL (Beaufort + Spiegel), Elden Ring, Diablo IV.
+## Cormorant ne descend pas sous ~24 px (ses déliés disparaissent) : en dessous, police de lecture.
+const SERIF := "Cormorant-Variable.ttf"
+const SANS := "SourceSans3-Variable.ttf"
 
 static var _cache := {}
 
 
-## Typographie unique du jeu depuis le 2026-12-11 (décision de Juan David : Cinzel + Inter « trop casual, pas dignes
-## d'un jeu AAA » ; choix « Gravé + condensé », dans l'esprit de God of War) : Marcellus SC, capitales gravées, pour
-## les titres et libellés courts ; Barlow Semi Condensed pour les boutons, la lecture et les chiffres (tabulaires),
-## dans les deux styles d'interface. Inter reste en secours pour les signes absents (→, ◆, ♥). Cinzel, Pirata One et
-## Oxanium ne sont plus affichées ; leurs fichiers restent dans `assets/ui/fonts/`.
+## Typographie unique du jeu depuis le 2026-12-14 (dans les deux styles d'interface) : Cormorant pour les titres,
+## Source Sans 3 pour tout le reste. Inter reste en secours pour les signes absents (→, ◆, ♥). Historique : Cinzel +
+## Inter (2026-12-02), Marcellus SC + Barlow Semi Condensed (2026-12-11, petites capitales partout jugées kitsch le
+## 2026-12-14) ; les anciens fichiers restent dans `assets/ui/fonts/`.
 
-## Titres, grands titres, noms de boss, annonces : Marcellus SC (même police que `celeste_title`).
+## Titres, grands titres, noms de boss, annonces : Cormorant (même police que `celeste_title`).
 static func title() -> Font:
 	return celeste_title()
 
 
-## Libellés courts (onglets, touches, intitulés) : Marcellus SC (même police que `celeste_tech`). Pas pour un
-## bouton de plus de trois mots : `celeste_button` (Barlow Semi Condensed).
+## Libellés courts (onglets, touches, intitulés) : Source Sans 3 (même police que `celeste_tech`). Pas pour un
+## bouton de plus de trois mots : `celeste_button` (Source Sans 3).
 static func tech() -> Font:
 	return celeste_tech()
 
 
-## Barlow Semi Condensed gras, chiffres tabulaires : chiffres qui bougent hors des plaques du HUD (dégâts au-dessus des ennemis,
+## Source Sans 3 gras, chiffres tabulaires : chiffres qui bougent hors des plaques du HUD (dégâts au-dessus des ennemis,
 ## objets ramassés, compteurs du style classique) ; un total qui change ne « danse » pas.
 static func number() -> Font:
-	return _font("number", "BarlowSemiCondensed-Bold.ttf", 0, 0, {"tnum": 1})
+	return _font("number", SANS, 700, 0, {"tnum": 1, "lnum": 1})
 
 
-## Marcellus SC : titres et libellés courts en capitales gravées espacées (chiffres à lire : police des chiffres). Ses
-## minuscules sont des petites capitales : « Lancer une partie » s'affiche en capitales sans changer le texte traduit.
+## Cormorant demi-gras, chiffres alignés : grands titres, noms de héros et de boss, entrées du menu principal.
 static func celeste_title() -> Font:
-	return _font("celeste_title", "MarcellusSC-Regular.ttf", 0, 2)
+	return _font("celeste_title", SERIF, 600, 1, {"lnum": 1})
 
 
-## Marcellus SC plus serré : libellés courts (onglets, intitulés) ; les boutons sont en Barlow (`celeste_button`).
+## Source Sans 3 demi-gras légèrement espacé : libellés courts (onglets, intitulés).
 static func celeste_tech() -> Font:
-	return _font("celeste_tech", "MarcellusSC-Regular.ttf", 0, 1)
+	return _font("celeste_tech", SANS, 600, 1, {"lnum": 1})
 
 
-## Barlow Semi Condensed demi-gras légèrement espacé : texte des boutons. Les capitales gravées, plus larges,
-## débordent des boutons longs (« Héberger une coop (en ligne) », noms de héros) ; elles restent aux titres.
+## Source Sans 3 demi-gras : texte des boutons.
 static func celeste_button() -> Font:
-	return _font("celeste_button", "BarlowSemiCondensed-SemiBold.ttf", 0, 1)
+	return _font("celeste_button", SANS, 600, 0, {"lnum": 1})
 
 
-## Barlow Semi Condensed demi-gras, chiffres tabulaires, légèrement espacé : chiffres du HUD Céleste (vague, chrono, compteurs).
+## Source Sans 3 demi-gras, chiffres tabulaires : chiffres du HUD (vague, chrono, compteurs).
 static func celeste_number() -> Font:
-	return _font("celeste_number", "BarlowSemiCondensed-SemiBold.ttf", 0, 1, {"tnum": 1})
+	return _font("celeste_number", SANS, 600, 0, {"tnum": 1, "lnum": 1})
 
 
-## Barlow Semi Condensed, chiffres tabulaires : descriptions, aides, statistiques détaillées. Police par défaut du thème.
+## Source Sans 3, chiffres tabulaires : descriptions, aides, statistiques détaillées. Police par défaut du thème.
 static func body() -> Font:
-	return _font("body", "BarlowSemiCondensed-Medium.ttf", 0, 0, {"tnum": 1})
+	return _font("body", SANS, 450, 0, {"tnum": 1, "lnum": 1})
 
 
 ## Secours pour les signes absents des polices du jeu (→, ◆, ♥) : Inter.

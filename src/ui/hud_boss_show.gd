@@ -15,6 +15,10 @@ const GameData := preload("res://src/core/game_data.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
 const BossBarModel := preload("res://src/ui/boss_bar_model.gd")
 
+## Vrai pendant les bandes cinéma, faux à leur retrait : le HUD de combat s'efface le temps de l'entrée du boss
+## (convention des jeux AAA ; retour de Juan David du 2026-12-14, les bandes masquaient les touches).
+signal cinematic_changed(on: bool)
+
 var cfg := {}
 var _top: ColorRect
 var _bottom: ColorRect
@@ -148,6 +152,7 @@ func clear() -> void:
 	_flash.color.a = 0.0
 	_top.offset_bottom = 0.0
 	_bottom.offset_top = 0.0
+	cinematic_changed.emit(false)
 
 
 func _effects(e: Dictionary, accent: Color, boss: Node) -> void:
@@ -183,8 +188,10 @@ func _letterbox(hold: float) -> void:
 	_bars_tween.tween_property(_top, "offset_bottom", px, t_in).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_bars_tween.tween_property(_bottom, "offset_top", -px, t_in).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_bars_tween.chain().tween_interval(maxf(hold - t_in * 2.0, 0.1))
-	_bars_tween.chain().tween_property(_top, "offset_bottom", 0.0, t_in)
+	_bars_tween.chain().tween_callback(cinematic_changed.emit.bind(false))
+	_bars_tween.parallel().tween_property(_top, "offset_bottom", 0.0, t_in)
 	_bars_tween.parallel().tween_property(_bottom, "offset_top", 0.0, t_in)
+	cinematic_changed.emit(true)
 
 
 func _show_card(kind: String, small: String, big: String, accent: Color, seconds: float) -> void:

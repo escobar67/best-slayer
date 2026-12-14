@@ -11,6 +11,16 @@ const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const LevelupModel := preload("res://src/ui/levelup_model.gd")
 const Transformations := preload("res://src/gameplay/items/transformations.gd")
 const CardArt := preload("res://src/ui/levelup_card_art.gd")
+const HudForgeSkin := preload("res://src/ui/hud_forge_skin.gd")
+const GameData := preload("res://src/core/game_data.gd")
+const UiFonts := preload("res://src/core/ui_fonts.gd")
+## Cadres v3 par famille de rareté (maquette du 2026-12-14) : fer (commun, rare), argent violet (super rare, épique),
+## or (légendaire, unique). La rareté se lit aussi au libellé et à la couleur.
+const FORGED_FRAMES := {
+	"commun": "res://assets/ui/v3/card_common_1x.png", "rare": "res://assets/ui/v3/card_common_1x.png",
+	"super_rare": "res://assets/ui/v3/card_epic_1x.png", "epique": "res://assets/ui/v3/card_epic_1x.png",
+	"legendaire": "res://assets/ui/v3/card_legendary_1x.png", "unique": "res://assets/ui/v3/card_legendary_1x.png",
+}
 
 ## Hauteur minimale avec l'illustration (audit visuel 2026-12-03, axe 8 : 380 → 450)
 const CARD_SIZE := Vector2(330, 450)
@@ -32,7 +42,7 @@ const NEUTRAL := Color(0.76, 0.76, 0.80)
 
 
 ## Cadre dessiné au-dessus de la carte. Motif par rang : 0 rien, 1 coins, 2 coins doubles, 3 coins + barres latérales,
-## 4 bordure pleine épaisse, 5 (Unique) bordure arc-en-ciel animée. Ne capte jamais la souris.
+## 4 bordure pleine épaisse, 5 (Unique) lumière multicolore qui fait le tour du cadre. Ne capte jamais la souris.
 class RarityFrame extends Control:
 	var rank := 0
 	var color := Color.WHITE
@@ -45,19 +55,14 @@ class RarityFrame extends Control:
 		set_process(rank >= 5)
 
 	func _process(delta: float) -> void:
-		_hue = fposmod(_hue + delta * 0.35, 1.0)
+		_hue = fposmod(_hue + delta * 0.22, 1.0)
 		queue_redraw()
 
 	func _draw() -> void:
 		var r := Rect2(Vector2(10, 10), size - Vector2(20, 20))
 		var c := color
 		if rank >= 5:
-			# Liseré arc-en-ciel : 4 côtés, teintes décalées qui tournent
-			var pts := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
-			for i in 4:
-				var col := Color.from_hsv(fposmod(_hue + float(i) * 0.25, 1.0), 0.75, 1.0)
-				draw_line(pts[i], pts[(i + 1) % 4], col, 4.0, true)
-			_corners(r, Color.WHITE, 26.0, 3.0)
+			_draw_orbit(r)
 			return
 		if rank >= 4:
 			draw_rect(r, c, false, 4.0, true)
@@ -71,6 +76,52 @@ class RarityFrame extends Control:
 			var mid := r.size.y * 0.5
 			draw_line(Vector2(r.position.x, r.position.y + mid - 50), Vector2(r.position.x, r.position.y + mid + 50), c, 3.0)
 			draw_line(Vector2(r.end.x, r.position.y + mid - 50), Vector2(r.end.x, r.position.y + mid + 50), c, 3.0)
+
+	## Unique (retour de Juan David du 2026-12-14) : une lumière multicolore fait le tour du cadre. Liseré irisé
+	## discret sur tout le tour, halo large, et deux traînées lumineuses opposées qui tournent (tête presque blanche).
+	func _draw_orbit(r: Rect2) -> void:
+		var n := 180
+		var pts := PackedVector2Array()
+		for i in n + 1:
+			pts.append(_perimeter(r, float(i) / float(n)))
+		var base := PackedColorArray()
+		var halo := PackedColorArray()
+		for i in n + 1:
+			var hue := fposmod(float(i) / float(n) + _hue, 1.0)
+			base.append(Color.from_hsv(hue, 0.55, 1.0, 0.55))
+			halo.append(Color.from_hsv(hue, 0.7, 1.0, 0.12))
+		draw_polyline_colors(pts, halo, 10.0, true)
+		draw_polyline_colors(pts, base, 2.0, true)
+		for head_offset in [0.0, 0.5]:
+			var head := fposmod(_hue * 1.6 + head_offset, 1.0)
+			var trail := PackedVector2Array()
+			var cols := PackedColorArray()
+			var steps := 40
+			for k in steps + 1:
+				var u := float(k) / float(steps)   # 0 = queue, 1 = tête
+				var at := fposmod(head - 0.22 * (1.0 - u), 1.0)
+				trail.append(_perimeter(r, at))
+				var col := Color.from_hsv(fposmod(at + _hue, 1.0), lerpf(0.8, 0.15, u * u), 1.0, u * u)
+				cols.append(col)
+			draw_polyline_colors(trail, cols, 4.0, true)
+			var tip := _perimeter(r, head)
+			draw_circle(tip, 7.0, Color(1, 1, 1, 0.18))
+			draw_circle(tip, 3.0, Color(1, 1, 1, 0.9))
+
+	## Point du contour de `r` à la fraction `t` (0..1) de son périmètre, sens horaire depuis le coin haut gauche.
+	func _perimeter(r: Rect2, t: float) -> Vector2:
+		var w := r.size.x
+		var h := r.size.y
+		var d := fposmod(t, 1.0) * 2.0 * (w + h)
+		if d < w:
+			return r.position + Vector2(d, 0)
+		d -= w
+		if d < h:
+			return Vector2(r.end.x, r.position.y + d)
+		d -= h
+		if d < w:
+			return Vector2(r.end.x - d, r.end.y)
+		return Vector2(r.position.x, r.end.y - (d - w))
 
 	func _corners(r: Rect2, c: Color, length: float, width: float) -> void:
 		for corner in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
@@ -131,6 +182,10 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 	button.custom_minimum_size = Vector2(BAND_WIDTH, 0.0) if band else CARD_SIZE
 	var style := UiTheme.card_style(color)
 	var hover := UiTheme.card_style(color, true)
+	var forged := not band and HudForgeSkin.enabled(GameData.get_domain("hud"))
+	if forged:
+		style = forged_frame(rarity, false)
+		hover = forged_frame(rarity, true)
 	var body := BAND_BODY if band else BODY
 	var width := BAND_TEXT_WIDTH if band else TEXT_WIDTH
 	if band:
@@ -168,6 +223,7 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 	frame.name = "Frame"
 	frame.rank = rank
 	frame.color = color
+	frame.visible = not forged or rank >= 5   # v3 : le cadre de fer / argent / or porte la rareté
 	button.add_child(frame)
 
 	var box := VBoxContainer.new()
@@ -191,15 +247,28 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 	item_name.name = "Name"
 	item_name.add_theme_font_override("font", UiTheme.title_font())
 	box.add_child(item_name)
-	if unique and not band:
+	if forged:
+		rarity_line.add_theme_font_override("font", UiFonts.celeste_tech())
+		rarity_line.add_theme_color_override("font_color", color.lerp(Color8(226, 204, 151), 0.35))
+		item_name.add_theme_color_override("font_color", Color8(237, 230, 214))
+		# Le nom tient sur une ligne : la police descend de 30 à 22 px plutôt que d'allonger la carte.
+		fit_one_line(item_name, 30, 22, width)
+	if unique and not band and not forged:
 		box.add_child(label(_t("Objet généré"), body, UiTheme.GOLD, width))
 	var tags := LevelupModel.tags_for(item)
+	if forged and tags.size() > 2:
+		tags = tags.slice(0, 2)
 	if not tags.is_empty():
 		var tag_label := label(" · ".join(tags), body, UiTheme.ACCENT, width)
 		tag_label.name = "Tags"
 		box.add_child(tag_label)
 	if not band:
-		if unique:
+		if unique and forged:
+			# v3 : les statistiques s'affichent en « avant → après » plus bas ; seul l'effet spécial reste en texte.
+			var effect_text := LevelupModel.effect_lines(item)
+			if str(item.get("special", "")) != "" and not effect_text.is_empty():
+				box.add_child(label(effect_text[effect_text.size() - 1].trim_prefix("• "), BODY, Color8(222, 214, 198)))
+		elif unique:
 			for line in LevelupModel.effect_lines(item):
 				box.add_child(label("• " + line, BODY, Color(0.92, 0.92, 0.96)))
 		else:
@@ -225,6 +294,8 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 			if bool(progress["completes"]):
 				transfo.add_theme_font_override("font", UiTheme.tech_font())
 			box.add_child(transfo)
+	if forged:
+		_center_forged(box)
 	var min_height := 0.0 if band else CARD_SIZE.y
 	var padding := 34.0 if band else 68.0
 	var fit_content := func() -> void:
@@ -235,6 +306,37 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 	if band:
 		set_band_selected(button, false)
 	return button
+
+
+## Carte v3 (maquette level-up v5) : texte centré, étiquettes en petites capitales sobres, description en encre.
+static func _center_forged(box: VBoxContainer) -> void:
+	for child in box.get_children():
+		var l := child as Label
+		if l == null:
+			continue
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if l.name == &"Tags":
+			l.uppercase = true
+			l.add_theme_font_override("font", UiFonts.celeste_tech())
+			l.add_theme_color_override("font_color", Color8(181, 173, 158))
+		elif l.name == &"Name" or l.name == &"Rarity":
+			continue
+		elif l.get_theme_color("font_color").is_equal_approx(Color(0.85, 0.85, 0.9)):
+			l.add_theme_color_override("font_color", Color8(222, 214, 198))
+
+
+## Cadre v3 de la rareté `rarity` (9 tranches) ; `lit` : survol / sélection, un peu plus clair.
+static func forged_frame(rarity: String, lit: bool) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = load(str(FORGED_FRAMES.get(rarity, FORGED_FRAMES["commun"])))
+	sb.texture_margin_left = 26
+	sb.texture_margin_right = 26
+	sb.texture_margin_top = 26
+	sb.texture_margin_bottom = 26
+	sb.set_content_margin_all(0)
+	if lit:
+		sb.modulate_color = Color(1.25, 1.2, 1.15)
+	return sb
 
 
 ## Bande de cartes : la carte sélectionnée est mise en avant (cadre éclairé) ; toutes restent compactes (rareté, nom,
@@ -279,3 +381,15 @@ static func label(text: String, size: int, color: Color, width: float = TEXT_WID
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
+
+
+## Garde `l` sur une seule ligne dans `width` : taille de police de `max_size` à `min_size`, puis points de suspension.
+static func fit_one_line(l: Label, max_size: int, min_size: int, width: float) -> void:
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.clip_text = true
+	var font := l.get_theme_font("font")
+	var size := max_size
+	while size > min_size and font != null and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+		size -= 1
+	l.add_theme_font_size_override("font_size", size)

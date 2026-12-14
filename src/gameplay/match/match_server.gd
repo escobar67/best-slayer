@@ -157,6 +157,8 @@ var _left := {}
 ## que dans le total d'équipe. Mesure seulement : sans effet sur le jeu.
 var _kills_by_slot := {}
 var _damage_by_slot := {}
+## Dégâts finaux reçus par chaque héros inscrit (slot → int), pour l'écran de pause (« Dégâts subis »). Mesure seulement.
+var _taken_by_slot := {}
 ## Dégâts finaux par emplacement ET par étiquette de coup (`DamagePacket.tag`) : slot → {tag: int}. Lu par le
 ## récapitulatif de l'écran de fin (`damage_sources`, `src/ui/end_recap_model.gd`). Mesure seulement : sans effet sur le jeu.
 var _sources_by_slot := {}
@@ -213,6 +215,7 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int, p_team_mod
 	damage_dealt = 0
 	_kills_by_slot.clear()
 	_damage_by_slot.clear()
+	_taken_by_slot.clear()
 	_sources_by_slot.clear()
 	_left.clear()
 	if not Combat.events().hit_landed.is_connected(_on_hit_landed):
@@ -295,9 +298,10 @@ func _credited_slot(source: Variant) -> int:
 	return slot_of_hero(source as Node)
 
 
-## Bilan du joueur `slot` pour l'écran de fin (plan multijoueur E07) : {"kills": int, "damage": int}.
+## Bilan du joueur `slot` pour l'écran de fin (plan multijoueur E07) et la pause : {"kills", "damage", "taken"}.
 func player_stats(slot: int) -> Dictionary:
-	return {"kills": int(_kills_by_slot.get(slot, 0)), "damage": int(_damage_by_slot.get(slot, 0))}
+	return {"kills": int(_kills_by_slot.get(slot, 0)), "damage": int(_damage_by_slot.get(slot, 0)),
+		"taken": int(_taken_by_slot.get(slot, 0))}
 
 
 ## Dégâts du joueur `slot` par étiquette de coup ({tag: int}, copie) pour le récapitulatif de fin. Vide chez l'invité
@@ -655,6 +659,10 @@ func _step_revive(slot: int, entry: Dictionary) -> bool:
 ## Coup reçu par un héros (Combat.events().damage_taken) : compté pour la pause de réanimation de son emplacement.
 ## Les dégâts sur la durée (`soft`) ne sont pas des coups (GDD Combat) et ne mettent pas le compteur en pause.
 func _on_damage_taken(packet: RefCounted, target: Object) -> void:
+	if not suspended and not is_over() and target is Node3D and _heroes.has(target as Node3D):
+		var hurt := slot_of_hero(target as Node)
+		if hurt > 0:
+			_taken_by_slot[hurt] = int(_taken_by_slot.get(hurt, 0)) + maxi(int(packet.get("final_damage")), 0)
 	if team_mode != "coop" or is_over() or _downs.is_empty() or bool(packet.get("soft")):
 		return
 	if not (target is Node3D) or not _heroes.has(target as Node3D):
