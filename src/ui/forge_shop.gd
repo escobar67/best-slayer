@@ -126,7 +126,12 @@ func _ready() -> void:
 	_purse.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_purse.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 6)
 	if UiTheme.is_celeste():
-		_purse.add_theme_stylebox_override("panel", CelestePlate.make(CelestePlate.Variant.RIGHT, 26, 8))
+		var purse_sb := CelestePlate.make(CelestePlate.Variant.RIGHT, 26, 8)
+		_purse.add_theme_stylebox_override("panel", purse_sb)
+		# Filets au froid de l'arène (DA 2026-12-14, choix D) : lu après l'ouverture du HUD de la même image
+		(func() -> void:
+			purse_sb.set("accent", UiTheme.hud_line)
+			_purse.queue_redraw()).call_deferred()
 	# Une icône et un nombre par ressource détenue (GDD Monnaies & matériaux) : voir wallet_bar.gd
 	_bar = WalletBar.new()
 	_bar.name = "WalletBar"
