@@ -15,7 +15,7 @@
   v3**. Pause : fiche du héros (`pause_sheet.gd`, logique `pause_sheet_model.gd` ; portrait `hud.json > pause_sheet`),
   le menu de pause est déplacé dans sa colonne de gauche ; `MatchServer.player_stats` compte aussi les dégâts subis
   (`taken`). Level-up : cadres fer / argent / or (`assets/ui/v3/card_*_1x.png`) et texte centré. Forge : onglet Arme
-  refait (`forge_sheet.gd`, liste des voies + fiche, schéma de portée, coût « Tu as N », bouton FORGER), l'onglet
+  refait (`forge_sheet.gd`, liste des voies + fiche, sans schéma ni image de fond, coût « Tu as N », bouton FORGER), l'onglet
   Enchanter garde l'ancienne plaque. F1 : panneau sombre à droite, compteur DPS sur 5 s, Ctrl+1 à 4 invoquent les
   boss. Tout suit `hud.json > forged_hud > enabled`. Captures `pause-v3-*`, `levelup-rarities-2026-12-14`,
   `forge-ecran-hud3-v3-*`, `practice-v3-v3`.
@@ -26,6 +26,13 @@
   (`hud_ability_icon.gd`, mode `forged`, glyphes provisoires `assets/ui/v3/`, à remplacer par des icônes peintes).
   Polices Cormorant + Source Sans 3 reprises de la PR 403 (non fusionnée). Captures `aaa-hud-*-v3.png`. Reste :
   pause, level-up, forge (onglet Arme), F1 ; onglet Enchanter attend la refonte de l'enchantement.
+- 2026-12-14 (Claude, fil « Revoir le système d'enchantement des objets ») : **enchantement → « Renforcer un pouvoir »**
+  (option A choisie par Juan David). Chaque pouvoir propose les 3 bonus de sa famille (`forge.json > enchant >
+  families` ; kit et sans famille : tirage dans `fallback`), même force à toute rareté (`rarity_power` retiré), 1 Sève
+  sans or, libellés = effet en clair (traduits en/fr). `enchantments.gd > draw(rng, cfg, family)`,
+  `run_forge.enchant_choices(..., family)`. GDD `artisanat-d-objets.md` § Révision du 2026-12-14. Tests
+  `enchantments_test.gd`, `forge_enchant_test.gd`. Reste : écran (fil HUD et menus, maquette
+  `/mnt/project-files/enchantement/maquette-renforcer-pouvoir-v2.png`), relance non branchée, équilibrage en jeu.
 - 2026-12-14 (Claude, fil DA) : **lot boss** de la DA globale — matière commune des machines sur les 4 boss
   (`bosses.json > <boss> > model` : saturation 0,45 à 0,65, teinte quasi neutre ; doré et orange vif des corps retirés,
   lueurs gardées). Test `tests/unit/bosses/boss_look_test.gd` ; capture `tools/qa/capture_da_boss.gd`, planche

@@ -1559,7 +1559,7 @@ func enchant_items(slot: int = 1) -> Array:
 
 
 ## Propositions d'enchantement pour l'objet `item_id` du joueur `slot` (tirées au premier appel dans `craft:<slot>`,
-## puis gardées) : [{"id", "label", "desc", "stats"}] avec les stats déjà multipliées par la rareté de l'objet (F3).
+## puis gardées) : [{"id", "label", "desc", "stats"}]. Les bonus suivent la famille du pouvoir, même force à toute rareté.
 func enchant_choices(slot: int, item_id: String) -> Array:
 	var forge := _forge_for(slot) if remote == null else null
 	var item := _owned_item(slot, item_id)
@@ -1567,14 +1567,14 @@ func enchant_choices(slot: int, item_id: String) -> Array:
 		return []
 	var listed := Enchantments.catalog()
 	var out: Array = []
-	for id: String in forge.enchant_choices(item_id, Rng.stream("craft:%d" % slot)):
+	for id: String in forge.enchant_choices(item_id, Rng.stream("craft:%d" % slot), str(item.get("family", ""))):
 		var entry: Dictionary = listed.get(id, {})
 		out.append({"id": id, "label": str(entry.get("label", id)), "desc": str(entry.get("desc", "")),
 			"stats": Enchantments.scaled_stats(id, str(item.get("rarity", "commun")))})
 	return out
 
 
-## Prix d'un enchantement ({"sap", "gold"}).
+## Prix d'un enchantement ({"sap": n} avec les données livrées).
 func enchant_cost() -> Dictionary:
 	return Enchantments.cost()
 

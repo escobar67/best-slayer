@@ -4688,3 +4688,62 @@ msgstr "DPS · 5 s"
 
 msgid "practice.sheet.summoned"
 msgstr "Boss summoned: %s"
+msgid "Plus de dégâts"
+msgstr "More damage"
+
+msgid "Tes coups font plus de dégâts."
+msgstr "Your hits deal more damage."
+
+msgid "Attaques plus rapides"
+msgstr "Faster attacks"
+
+msgid "Tu frappes plus vite."
+msgstr "You strike faster."
+
+msgid "Déplacement plus rapide"
+msgstr "Faster movement"
+
+msgid "Tu te déplaces plus vite."
+msgstr "You move faster."
+
+msgid "Coups critiques plus fréquents"
+msgstr "More frequent critical hits"
+
+msgid "Plus de chance de coup critique."
+msgstr "Higher critical hit chance."
+
+msgid "Coups critiques plus forts"
+msgstr "Stronger critical hits"
+
+msgid "Tes coups critiques font plus mal."
+msgstr "Your critical hits hurt more."
+
+msgid "Plus d'armure"
+msgstr "More armor"
+
+msgid "Tu encaisses mieux les coups."
+msgstr "You take hits better."
+
+msgid "Plus de PV"
+msgstr "More HP"
+
+msgid "Tes PV max augmentent."
+msgstr "Your max HP goes up."
+
+msgid "Compétence plus fréquente"
+msgstr "More frequent skill"
+
+msgid "Ta compétence revient plus vite."
+msgstr "Your skill comes back faster."
+
+msgid "Dash plus fréquent"
+msgstr "More frequent dash"
+
+msgid "Ton dash revient plus vite."
+msgstr "Your dash comes back faster."
+
+msgid "Compétence plus forte"
+msgstr "Stronger skill"
+
+msgid "Ta compétence frappe plus fort."
+msgstr "Your skill hits harder."
