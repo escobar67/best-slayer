@@ -6,6 +6,7 @@ extends CharacterBody3D
 const Rng := preload("res://src/core/rng.gd")
 const Fx := preload("res://src/core/fx.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const GroundShadow := preload("res://src/vfx/ground_shadow.gd")
 const XpGemScript := preload("res://src/gameplay/progression/xp_gem.gd")
 const HazardScript := preload("res://src/gameplay/enemies/hazard.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
@@ -201,6 +202,9 @@ func _ready() -> void:
 	health = max_health
 	_player = _find_target()
 	_setup()
+	# Ombre de contact au sol (DA globale 2026-12-14, ground_shadow.gd ; feedback.json > ground_shadow)
+	GroundShadow.attach(self, GameData.get_domain("feedback").get("ground_shadow", {}) as Dictionary,
+			"boss" if is_in_group("boss") else "enemy")
 	# Mutateurs de partie (GDD Mutateurs R4) : modificateurs posés à l'apparition par le serveur
 	if match_context != null and match_context.has_method("apply_mutators_to_enemy"):
 		match_context.call("apply_mutators_to_enemy", self)
@@ -745,6 +749,7 @@ func _die(killed_by_hero := true) -> void:
 	collision_mask = 0
 	health_bar.visible = false
 	_on_death(killed_by_hero)
+	GroundShadow.fade_out(self)
 	died.emit(self)
 	# Butin d'XP, son de mort, réactions des objets : écouteurs de Combat.events().killed (GDD Combat R11)
 	# Réseau (plan multijoueur E13c) : l'explosion est une zone de l'hôte, répliquée chez l'invité comme toute zone

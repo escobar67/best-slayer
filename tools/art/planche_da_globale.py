@@ -17,13 +17,13 @@ SUB = (150, 156, 166)
 
 LAYERS = [
     ("1. Monde  ~70 %  sombre, mat, désaturé", ["#1E2633", "#3A3F4A", "#8B848A", "#2E2B2A", "#6E4A2E", "#9AA4AE"]),
-    ("2. Lueurs  ~20 %  petites touches fortes, au bord", ["#E8A25A", "#D8E4F0", "#FFB366", "#7FE3DA", "#F2D29A", "#9CC4F2"]),
+    ("2. Lueurs  ~20 %  petites touches fortes, au bord", ["#E8A25A", "#D8E4F0", "#FFB366", "#7FE3DA", "#F2D29A", "#7C8CC4"]),
     ("3. Jeu  ~10 %  réservé (dangers, récompenses)", ["#E0331F", "#6CFF4F", "#FF8A1F", "#3FA8FF", "#9B4DFF", "#FFC93C"]),
 ]
 PAIRS = [
     ("La Fonderie", "#E8A25A", "cuivre ambré", "#D8E4F0", "blanc lunaire"),
     ("Cour des Astres Morts", "#FFB366", "brasero", "#7FE3DA", "cyan pâle"),
-    ("Radôme", "#F2D29A", "or pâle", "#9CC4F2", "bleu céleste"),
+    ("Radôme", "#F2D29A", "soleil doré", "#7C8CC4", "contre-jour froid"),
 ]
 
 

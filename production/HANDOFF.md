@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-14 (Claude, fil « Améliorer la direction artistique du jeu ») : **DA globale VALIDÉE** par Juan David (4
+  recommandations A-D) ; art bible réécrite (§ 0, 1, 2, 6, 9). **Ombres de contact au sol** sous héros, ennemis et boss
+  (demande de Juan David) : `src/vfx/ground_shadow.gd` (Decal diffus, rayon = collision × facteur, décalé à l'opposé de
+  la lune, pâlit au saut, fondu à la mort), branché dans `enemy_base.gd` et `hero_setup.gd`, réglages
+  `feedback.json > ground_shadow` ; test `tests/unit/vfx/ground_shadow_test.gd`. Variantes d'aspect des ennemis moins
+  dorées (`crowd_variety > looks`, l'or est réservé aux récompenses). data_version 237. Preuve
+  `production/qa/evidence/da-globale-2026-12-14/planche-ombres-sol.jpg`. Lot lumière (paire chaude/froide, barres
+  blanches) : fil « graphismes ». Reste : boss (matière commune), interface (filets à la couleur de l'arène).
 - 2026-12-14 (Claude, fil « Améliorer la direction artistique du jeu », Juan David : « améliorer la DA globale ») :
   **proposition de DA globale** `design/art/direction-artistique.md` (3 couches monde / lueurs / jeu, paire de lumière
   chaude-froide par arène, matières, formes, ennemis « machines de la Fonderie », règles de lisibilité chiffrées,
