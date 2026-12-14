@@ -4630,6 +4630,12 @@ msgstr "Forge"
 msgid "forge.sheet.mutate"
 msgstr "Mutate"
 
+msgid "forge.sheet.weapon_rank"
+msgstr "Weapon rank %d"
+
+msgid "forge.sheet.needs_rank"
+msgstr "Requires weapon rank %d"
+
 msgid "forge.sheet.resume"
 msgstr "Resume"
 

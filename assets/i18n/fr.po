@@ -4659,6 +4659,12 @@ msgstr "Forger"
 msgid "forge.sheet.mutate"
 msgstr "Muter"
 
+msgid "forge.sheet.weapon_rank"
+msgstr "Rang d'arme %d"
+
+msgid "forge.sheet.needs_rank"
+msgstr "Rang %d de l'arme requis"
+
 msgid "forge.sheet.resume"
 msgstr "Reprendre"
 

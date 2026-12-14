@@ -99,3 +99,10 @@ func test_sheet_pick_keeps_choice_else_first_open_track() -> void:
 	assert_int(Model.sheet_pick(rows, "track:a")).is_equal(0)
 	assert_int(Model.sheet_pick(rows, "")).is_equal(1)
 	assert_int(Model.sheet_pick([], "")).is_equal(-1)
+
+
+func test_delta_text_gives_the_gain_in_the_same_unit() -> void:
+	assert_str(Model.delta_text("3,08 m", "3,36 m")).is_equal("+0,28 m")
+	assert_str(Model.delta_text("6 PV", "7,8 PV")).is_equal("+1,8 PV")
+	assert_str(Model.delta_text("×1", "×1,23")).is_empty()
+	assert_str(Model.delta_text("2 s", "3 m")).is_empty()

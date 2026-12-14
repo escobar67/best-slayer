@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-14 (Claude, fil « Refaire le HUD et les menus », 3e lot) : **forge refaite d'après une critique extérieure**
+  (4/10 → visée 7,5) : jeu flouté et désaturé derrière (`assets/shaders/canvas_ui_menu_backdrop.gdshader`), viseur
+  masqué sous tout menu `ui_modal`, fiche sur plaque de fer à équerres, lignes en plaques avec encoches de rang,
+  arme du héros en 3D qui tourne au centre (`forge_sheet.gd > WeaponShowcase` ; Demain-9 sans pièce reconnue),
+  écart « +0,28 m » (`forge_shop_model.delta_text`), coût « 56 / 400 ». Level-up : nom sur une ligne, carte Unique
+  sans doublon ; noms d'Uniques sobres (`loot_items.json > unique_generator`). Captures `forge-ecran-v3-*`.
 - 2026-12-14 (Claude, fil « Refaire le HUD et les menus », 2e lot) : **pause, level-up, forge (onglet Arme) et F1 en
   v3**. Pause : fiche du héros (`pause_sheet.gd`, logique `pause_sheet_model.gd` ; portrait `hud.json > pause_sheet`),
   le menu de pause est déplacé dans sa colonne de gauche ; `MatchServer.player_stats` compte aussi les dégâts subis

@@ -83,6 +83,22 @@ static func split_detail(before: String, after: String) -> Dictionary:
 
 ## Retire les décimales inutiles des nombres d'un texte affiché (virgule décimale) :
 ## « 32,00 pts » → « 32 pts », « 7,80 PV » → « 7,8 PV », « ×1,25 » inchangé.
+## Écart « +0,28 m » entre deux valeurs affichées de même unité (« 3,08 m » → « 3,36 m ») ; "" si elles ne se
+## comparent pas (préfixe « × », unités différentes, texte).
+static func delta_text(before: String, after: String) -> String:
+	var re := RegEx.create_from_string("^(\\d+(?:,\\d+)?)\\s*(.*)$")
+	var mb := re.search(before.strip_edges())
+	var ma := re.search(after.strip_edges())
+	if mb == null or ma == null or mb.get_string(2) != ma.get_string(2):
+		return ""
+	var d := ma.get_string(1).replace(",", ".").to_float() - mb.get_string(1).replace(",", ".").to_float()
+	if is_zero_approx(d):
+		return ""
+	var digits := tidy_number(("%.2f" % absf(d)).replace(".", ","))
+	var unit := ma.get_string(2)
+	return ("+" if d > 0.0 else "−") + digits + (" " + unit if unit != "" else "")
+
+
 static func tidy_number(text: String) -> String:
 	var re := RegEx.create_from_string("(\\d+),(\\d+)")
 	var out := ""
