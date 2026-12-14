@@ -3734,6 +3734,10 @@
 - 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
+- 2026-12-14 (Claude, tâche planifiée de nuit, branche `claude/nuit-1214-objets-pvp`) : **[En cours] objets PvP du
+  Débordement** : en partie PvP, la 3e carte de chaque offre de niveau devient un des 19 objets spéciaux
+  (`pvp_items.json`, poids 50/35/15, exemplaires max), et leurs effets sont codés par lots. Cartes de base `_pvp`,
+  plafonds et protection contre la malchance : étape suivante.
 - 2026-12-13 (Claude, nuit PvP/questionnaire, branche `claude/project-thread-0857yq`) : **toutes les réponses du questionnaire du 13**, une PR par lot. Fusionné (PR 381) : super-armure du combo, dégâts ennemis +9 %/vague, aimantation de mêlée 10°, niveaux en réserve en solo, rendements décroissants des multiplicateurs de dégâts, notion toon retirée, shader baker à l'export, socle PvP (`pvp.json`, règles de combat, économie Rancune/envois, duel branché sur `Combat.apply`). En cours : option de plafond de dégâts, historique de positions (latence), puis Débordement jouable, contenu. Journal des choix à relire : `production/audits/2026-12-13-nuit.md`.
 - 2026-12-13 (Claude, tâche planifiée de nuit, branche `claude/nuit-1213-fissures`, PR 380) : **fissures du
   Fissureur en volume** (chantier 5 de l'audit du 12, partie ennemis ; les boss sont dans la PR 379). Fait :
