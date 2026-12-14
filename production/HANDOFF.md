@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-14 (Claude, fil « graphismes », Juan David : « pousse vraiment à fond comme un vrai jeu AAA ») : lots 5-6,
+  **atmosphère**. Fumée éclairée autour des feux (`arena_look.gd > _set_haze`, FogVolume par brasero, qualité haute,
+  `lighting_peint > haze`), particules d'ambiance (`src/levels/arena/arena_atmosphere.gd`, `fx_mote.gdshader` :
+  cendres, escarbilles des braseros, poussière dorée au Radôme ; `lighting_peint > atmosphere`, `look_dusk >
+  atmosphere`). Fonderie : fentes de ciel aux bouts des alcôves bouchées, néons verticaux retirés, fer noirci sans
+  liseré (rugosité 0,74). Test `arena_atmosphere_test.gd`. Preuve `production/qa/evidence/graphismes-aaa-2026-12-14/`.
 - 2026-12-14 (Claude, fil DA) : **lot boss** de la DA globale — matière commune des machines sur les 4 boss
   (`bosses.json > <boss> > model` : saturation 0,45 à 0,65, teinte quasi neutre ; doré et orange vif des corps retirés,
   lueurs gardées). Test `tests/unit/bosses/boss_look_test.gd` ; capture `tools/qa/capture_da_boss.gd`, planche
