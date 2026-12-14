@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-14 (Claude, fil DA) : **lot boss** de la DA globale — matière commune des machines sur les 4 boss
+  (`bosses.json > <boss> > model` : saturation 0,45 à 0,65, teinte quasi neutre ; doré et orange vif des corps retirés,
+  lueurs gardées). Test `tests/unit/bosses/boss_look_test.gd` ; capture `tools/qa/capture_da_boss.gd`, planche
+  `production/qa/evidence/da-globale-2026-12-14/planche-boss-matiere.jpg`. Reste : lot interface (filets).
 - 2026-12-14 (Claude, fil « Améliorer la direction artistique du jeu ») : **DA globale VALIDÉE** par Juan David (4
   recommandations A-D) ; art bible réécrite (§ 0, 1, 2, 6, 9). Ombres au sol : une tache de contact (Decal) a été
   essayée puis REFUSÉE par Juan David (« pas digne d'un jeu AAA ») ; les vraies ombres portées passent par la lumière
