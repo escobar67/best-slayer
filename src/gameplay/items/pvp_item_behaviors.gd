@@ -15,6 +15,14 @@ extends RefCounted
 ## | `sceau_ultime`      | coup d'ultime porté         | soin selon les cibles touchées (P-Soins-objets)                  |
 ## | `relais_foule`      | élimination                 | soin au contact, moitié à l'allié proche                         |
 ## | `poche_profonde`    | élimination                 | bourse d'or (accumulateur déterministe, pas de tirage)           |
+## | `garde_brisee`      | coups reçus en rafale       | onde sans dégâts : recul, garde brisée, armure −30 %             |
+## | `chaine_poids`      | coups portés (3 cibles)     | ralentit les trois (P-Ralenti sur un héros)                      |
+## | `pas_fossoyeur`     | fin de dash, tick           | traînée qui ralentit (P-Ralenti sur un héros)                    |
+## | `competence_voisine`| coup de compétence porté    | rebond doux vers l'ennemi le plus proche, 4 par lancer           |
+## | `sabots_foudre`     | tick, début de dash         | après 3 s de course, dash ×2 de distance                         |
+## | `bouclier_dernier_coup` | mort d'un allié proche  | bouclier (P-Bouclier)                                            |
+##
+## Non proposé (`enabled` faux dans les données) : `cape_fumee` (P-Furtif demande une invisibilité répliquée).
 ##
 ## Valeurs : `pvp_items.json > items.<id>.params` et `rules` ; combat entre héros : `pvp.json > combat`. Les dégâts
 ## d'effet passent par `Combat.hit` (rien sans l'autorité) avec une étiquette `pvp_*` : un dégât d'effet ne relance
@@ -28,6 +36,7 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const ItemBehaviors := preload("res://src/gameplay/items/item_behaviors.gd")
 const PvpRules := preload("res://src/gameplay/pvp/pvp_combat_rules.gd")
 const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
+const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 
 ## Préfixe des étiquettes de dégâts des effets PvP : un coup qui le porte ne nourrit aucun effet.
 const TAG_PREFIX := "pvp_"
@@ -35,6 +44,9 @@ const TAG_PREFIX := "pvp_"
 const HEAL_COLOR := Color(0.95, 0.92, 0.82)
 const SHIELD_COLOR := Color(0.82, 0.86, 0.92)
 const MELEE_COLOR := Color(1.0, 0.25, 0.2)
+## Foudre (bleu électrique) ; acier pour l'onde de Garde brisée ; terre sombre pour les ralentissements
+const LIGHTNING_COLOR := Color(0.45, 0.75, 1.0)
+const SLOW_COLOR := Color(0.5, 0.42, 0.32)
 const GOLD_COLOR := Color(1.0, 0.82, 0.3)
 
 var player: Node3D
@@ -65,6 +77,23 @@ var purse_acc := 0.0
 var _heal_window: RefCounted = PvpRules.BurstWindow.new()
 ## Valeurs des modificateurs de stats posés par source (évite de les retirer et reposer à chaque tick)
 var _mods := {}
+## Garde brisée : ticks des coups reçus récents, tick où l'onde redevient prête
+var guard_blows: Array[int] = []
+var guard_ready_tick := 0
+## Chaîne de poids : cibles touchées récemment {id d'instance: [tick, WeakRef]}, tick où elle redevient prête
+var chain_hits := {}
+var chain_ready_tick := 0
+## Pas du fossoyeur : traînées actives [[départ, arrivée, tick de fin]]
+var trails: Array = []
+## Compétence voisine : rebonds restants du lancer en cours
+var bounces_left := 0
+## Sabots de foudre : ticks de course sans coup reçu, charge prête
+var run_ticks := 0
+var hooves_charged := false
+## Bouclier du dernier coup : tick où il redevient prêt
+var last_stand_ready_tick := 0
+## Baisses de stats posées sur des monstres, restaurées à l'échéance : [[WeakRef, propriété]]
+var _debuffs: Array = []
 
 
 func _init(owner: Node3D) -> void:
@@ -275,6 +304,7 @@ func on_item_added(item: Dictionary) -> void:
 	if not _connected:
 		_connected = true
 		Combat.events().hit_landed.connect(_on_hit_landed)
+		Combat.events().killed.connect(_on_any_killed)
 	_apply_static_mods()
 
 
@@ -353,6 +383,10 @@ func _on_hit_landed(packet: RefCounted, target: Object) -> void:
 		bet_last_tick = tick
 	if count("sceau_ultime") > 0 and _is_ultimate_tag(str(packet.tag)):
 		_seal(target, tick)
+	if count("chaine_poids") > 0:
+		_chain(target, tick)
+	if count("competence_voisine") > 0 and bounces_left > 0 and _is_skill_tag(str(packet.tag)) and dealt > 0.0:
+		_bounce(target, dealt)
 
 
 func _is_ultimate_tag(tag: String) -> bool:
@@ -423,6 +457,10 @@ func on_damage_taken(received: float, packet: RefCounted, _health_before: float)
 		hero_hit_tick = tick
 	if not bool(packet.soft):
 		bet_stacks = 0
+		run_ticks = 0
+		hooves_charged = false
+		if count("garde_brisee") > 0 and float(player.get("health")) > 0.0:
+			_guard_blow(tick)
 	var max_hp := float(player.get("max_health"))
 	if count("bouclier_rancune") > 0 and float(player.get("health")) > 0.0 and grudge_triggers(received, max_hp,
 			bool(packet.soft), tick, grudge_ready_tick, param("bouclier_rancune", "trigger_min_hit_share", 0.03)):
@@ -518,12 +556,25 @@ func _give_gold(gold: int, at: Vector3) -> void:
 	Fx.flame(player.get_parent(), at + Vector3.UP * 0.8, GOLD_COLOR, 0.35, 0.3)
 
 
-## Un tick de simulation du héros vivant (relais de `HeroTick.step`) : Pari du combat (oubli), Dernier élan, Écorce vive.
+## Héros à terre (relais de `HeroTick.step`) : les baisses posées sur les monstres expirent quand même.
+func tick_dead() -> void:
+	if active and not _debuffs.is_empty():
+		_restore_debuffs(_tick())
+
+
+## Un tick de simulation du héros vivant (relais de `HeroTick.step`) : Pari du combat (oubli), Dernier élan, Écorce
+## vive, traînées du Pas du fossoyeur, course des Sabots de foudre, fin des baisses posées sur les monstres.
 func tick(_delta: float) -> void:
 	if not active or not _authority():
 		return
 	var tick_now := _tick()
 	var tps := Engine.physics_ticks_per_second
+	if not _debuffs.is_empty():
+		_restore_debuffs(tick_now)
+	if not trails.is_empty():
+		_tick_trails(tick_now)
+	if count("sabots_foudre") > 0:
+		_tick_hooves(tick_now)
 	if bet_stacks > 0 and tick_now - bet_last_tick > secs(param("pari_combat", "reset_idle_s", 3.0)):
 		bet_stacks = 0
 	if count("dernier_elan") > 0:
@@ -540,6 +591,321 @@ func tick(_delta: float) -> void:
 		bark_still = int(bark[0])
 		bark_moving = int(bark[1])
 		if bool(bark[2]) != bark_on and bool(bark[2]) and player.is_inside_tree():
-			Fx.ring(player.get_parent(), (player as Node3D).global_position, 0.9, SHIELD_COLOR, 0.3)
+			Fx.pillar(player.get_parent(), (player as Node3D).global_position, SHIELD_COLOR, 0.7, 1.6, 0.3)
 		bark_on = bool(bark[2])
 		_set_mod("pvp_ecorce_vive", &"armor", "flat", param("ecorce_vive", "armor", 25.0) * count("ecorce_vive") if bark_on else 0.0, 0.0)
+
+
+# --- Lot 2 : règles pures -------------------------------------------------------------------------------------
+
+## Garde brisée : ticks des coups reçus encore dans la fenêtre, coup du tick `tick` compris (ordre conservé).
+## Exemple : [10, 100, 150], tick 200, fenêtre 180 → [100, 150, 200].
+static func blows_in_window(blows: Array, tick: int, window_ticks: int) -> Array[int]:
+	var out: Array[int] = []
+	for t: Variant in blows:
+		if tick - int(t) < window_ticks:
+			out.append(int(t))
+	out.append(tick)
+	return out
+
+
+## Chaîne de poids : ids des `needed` cibles distinctes touchées dans la fenêtre (les plus récentes d'abord), ou [] s'il
+## en manque. `hits` : {id: tick}. À égalité de tick, l'id le plus petit d'abord (aucun tirage).
+static func chain_pick(hits: Dictionary, tick: int, window_ticks: int, needed: int) -> Array:
+	var recent: Array = []
+	for id: Variant in hits:
+		if tick - int(hits[id]) < window_ticks:
+			recent.append([int(hits[id]), int(id)])
+	if recent.size() < needed or needed <= 0:
+		return []
+	recent.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var out: Array = []
+	for e: Array in recent.slice(0, needed):
+		out.append(e[1])
+	return out
+
+
+## P-Ralenti sur un héros : nouvel état {value, start, end, immune} après une application de `slow` pendant
+## `dur_ticks`. Le plus fort s'applique (pas de cumul), plafond `cap` ; un épisode dure au plus `exit_s` depuis sa
+## première application ; puis `immune_s` d'immunité. `state` vide = aucun ralentissement passé.
+## Exemple (cap 0,25, sortie 1,2 s, immunité 2 s) : 0,3 pendant 2 s au tick 0 → value 0,25, fin 72, immunisé jusqu'à 192.
+static func ralenti_apply(state: Dictionary, slow: float, dur_ticks: int, tick: int, rules: Dictionary, tps: int) -> Dictionary:
+	var cap := float(rules.get("cap", 0.25))
+	var exit := roundi(float(rules.get("exit_s", 1.2)) * tps)
+	var immune := roundi(float(rules.get("immune_s", 2.0)) * tps)
+	var end := int(state.get("end", -1))
+	if tick >= end and tick < int(state.get("immune", -1)):
+		return state   # immunisé
+	var value := minf(maxf(slow, 0.0), cap)
+	var out := {}
+	if tick < end:
+		out["start"] = int(state["start"])
+		out["value"] = maxf(float(state.get("value", 0.0)), value)
+		out["end"] = mini(maxi(end, tick + dur_ticks), int(state["start"]) + exit)
+	else:
+		out["start"] = tick
+		out["value"] = value
+		out["end"] = tick + mini(dur_ticks, exit)
+	out["immune"] = int(out["end"]) + immune
+	return out
+
+
+## Sabots de foudre : [ticks de course, charge] après un tick à `speed` m/s (base `base_speed`), hors dash.
+static func hooves_step(run: int, charged: bool, speed: float, base_speed: float, dashing: bool, p: Dictionary, tps: int) -> Array:
+	if charged or dashing:
+		return [run, charged]
+	if speed >= float(p.get("min_speed_share", 0.5)) * base_speed and base_speed > 0.0:
+		run += 1
+	else:
+		run = 0
+	return [run, run >= roundi(float(p.get("charge_after_s", 3.0)) * tps)]
+
+
+## Recul P-Recul d'un héros : min(`knockback_mult` × K ; `knockback_max`). Exemple : 14 → 8,4 ; 40 → 17.
+static func hero_knockback(k: float, combat: Dictionary) -> float:
+	return minf(k * float(combat.get("knockback_mult", 0.6)), float(combat.get("knockback_max", 17.0)))
+
+
+# --- Lot 2 : branchements -------------------------------------------------------------------------------------
+
+func _params(id: String) -> Dictionary:
+	return ((catalog().get("items", {}) as Dictionary).get(id, {}) as Dictionary).get("params", {})
+
+
+func _same_team(node: Object) -> bool:
+	var team := str(player.get("pvp_team")) if player.get("pvp_team") != null else ""
+	return node == player or (team != "" and node is Node and (node as Node).is_in_group("player") and str(node.get("pvp_team")) == team)
+
+
+## Baisse temporaire `prop` × `factor` sur un monstre (le plus fort s'applique), restaurée au tick `end_tick` au plus tôt.
+func _debuff_monster(node: Node3D, prop: String, factor: float, end_tick: int) -> void:
+	if node == null or not is_instance_valid(node) or node.get(prop) == null:
+		return
+	var base_key := "pvp_base_" + prop
+	var end_key := "pvp_end_" + prop
+	var f_key := "pvp_factor_" + prop
+	if not node.has_meta(base_key):
+		node.set_meta(base_key, float(node.get(prop)))
+		node.set_meta(f_key, 1.0)
+		node.set_meta(end_key, 0)
+		_debuffs.append([weakref(node), prop])
+	var f := minf(float(node.get_meta(f_key)), factor)
+	node.set_meta(f_key, f)
+	node.set_meta(end_key, maxi(int(node.get_meta(end_key)), end_tick))
+	node.set(prop, float(node.get_meta(base_key)) * f)
+
+
+func _restore_debuffs(tick: int) -> void:
+	var keep: Array = []
+	for d: Array in _debuffs:
+		var node: Object = (d[0] as WeakRef).get_ref()
+		if node == null or not is_instance_valid(node):
+			continue
+		var prop := str(d[1])
+		if not node.has_meta("pvp_base_" + prop):
+			continue   # déjà restauré par un autre héros
+		if tick < int(node.get_meta("pvp_end_" + prop)):
+			keep.append(d)
+			continue
+		node.set(prop, float(node.get_meta("pvp_base_" + prop)))
+		for k in ["pvp_base_", "pvp_end_", "pvp_factor_"]:
+			node.remove_meta(k + prop)
+	_debuffs = keep
+
+
+## Ralentit `node` : monstre (hors boss) −`monster_slow` ; héros adverse −`hero_slow` (P-Ralenti). Alliés : jamais.
+func _slow(node: Object, monster_slow: float, monster_ticks: int, hero_slow: float, hero_ticks: int) -> void:
+	if node == null or not is_instance_valid(node) or _same_team(node):
+		return
+	var tick := _tick()
+	var kind := kind_of(node)
+	if kind == "hero":
+		if hero_slow <= 0.0 or not PvpHeroCombat.duels_open:
+			return
+		var rules: Dictionary = (catalog().get("rules", {}) as Dictionary).get("p_ralenti", {})
+		var state: Dictionary = node.get_meta("pvp_ralenti", {})
+		var next := ralenti_apply(state, hero_slow, hero_ticks, tick, rules, Engine.physics_ticks_per_second)
+		if next == state:
+			return
+		node.set_meta("pvp_ralenti", next)
+		var block: Variant = node.get("stat_block")
+		if block != null:
+			block.call("remove_source", "pvp_ralenti")
+			block.call("add_modifier", &"move_speed_mult", "mult", 1.0 - float(next["value"]), "pvp_ralenti", int(next["end"]) - tick)
+	elif kind != "boss" and monster_slow > 0.0:
+		_debuff_monster(node as Node3D, "move_speed", 1.0 - monster_slow, tick + monster_ticks)
+
+
+## Garde brisée : un coup reçu de plus ; au `hits`-ième en `window_s`, onde sans dégâts (recharge `cooldown_s`).
+func _guard_blow(tick: int) -> void:
+	var p := _params("garde_brisee")
+	guard_blows = blows_in_window(guard_blows, tick, secs(float(p.get("window_s", 3.0))))
+	if guard_blows.size() < int(p.get("hits", 3)) or tick < guard_ready_tick or not player.is_inside_tree():
+		return
+	guard_blows.clear()
+	guard_ready_tick = tick + secs(float(p.get("cooldown_s", 6.0)))
+	var at := (player as Node3D).global_position
+	var radius := float(p.get("radius_m", 3.5))
+	var k := float(p.get("knockback", 14.0))
+	var reduction := float(p.get("armor_reduction", 0.3))
+	var dur := secs(float(p.get("armor_reduction_s", 3.0)))
+	var combat: Dictionary = GameData.get_domain("pvp").get("combat", {})
+	for node in HitQuery.disc(player.get_world_3d(), at, radius, HitQuery.LAYER_ENEMY, [player]):
+		if _same_team(node):
+			continue
+		var dir := node.global_position - at
+		dir.y = 0.0
+		if kind_of(node) == "hero":
+			if not PvpHeroCombat.duels_open or bool(node.get("_dead")):
+				continue
+			node.call("apply_knockback", dir, hero_knockback(k, combat))
+			var kit: Variant = node.get("_roster_kit")
+			if kit != null and float(kit.get("guard_left")) > 0.0:
+				kit.set("guard_left", 0.0)   # garde de Brèche brisée, sans recharge de plus
+			var block: Variant = node.get("stat_block")
+			if block != null:
+				block.call("remove_source", "pvp_garde_brisee")
+				block.call("add_modifier", &"armor", "mult", 1.0 - reduction, "pvp_garde_brisee", dur)
+		else:
+			if node.has_method("pull_toward"):
+				node.call("pull_toward", at, -k)   # repousse (sans effet sur un boss)
+			_debuff_monster(node, "armor", 1.0 - reduction, _tick() + dur)
+	Fx.impact(player.get_parent(), at + Vector3.UP * 0.9, radius * 0.6, SHIELD_COLOR, 0.3)
+	Fx.nova(player.get_parent(), at, radius, SHIELD_COLOR, 8, 0.3)
+	Audio.play("bulwark_pulse", at)
+
+
+## Chaîne de poids : retient la cible ; 3 cibles distinctes en 2 s → les trois ralenties (recharge 4 s).
+func _chain(target: Object, tick: int) -> void:
+	if target == null or not is_instance_valid(target) or _same_team(target):
+		return
+	var p := _params("chaine_poids")
+	var window := secs(float(p.get("window_s", 2.0)))
+	var ticks := {}
+	for id: int in chain_hits.keys():
+		if tick - int(chain_hits[id][0]) >= window:
+			chain_hits.erase(id)
+	chain_hits[target.get_instance_id()] = [tick, weakref(target)]
+	if tick < chain_ready_tick:
+		return
+	for id: int in chain_hits:
+		ticks[id] = int(chain_hits[id][0])
+	var picked := chain_pick(ticks, tick, window, int(p.get("targets", 3)))
+	if picked.is_empty():
+		return
+	chain_ready_tick = tick + secs(float(p.get("cooldown_s", 4.0)))
+	for id: int in picked:
+		var node: Object = (chain_hits[id][1] as WeakRef).get_ref()
+		_slow(node, float(p.get("slow", 0.3)), secs(float(p.get("slow_s", 2.0))), float(p.get("slow_hero", 0.2)),
+			secs(float(p.get("slow_hero_s", 1.2))))
+		if node is Node3D and is_instance_valid(node) and player.is_inside_tree():
+			Fx.beam(player.get_parent(), (player as Node3D).global_position + Vector3.UP * 1.0,
+				(node as Node3D).global_position + Vector3.UP * 0.9, SLOW_COLOR, 0.25, 0.2)
+	chain_hits.clear()
+
+
+## Début d'un dash (relais de `HeroRush.start_dash`) : Sabots de foudre (distance ×2 pour ce dash).
+func on_dash_start() -> void:
+	if not active or not hooves_charged or not _authority():
+		return
+	hooves_charged = false
+	run_ticks = 0
+	var p := _params("sabots_foudre")
+	var block: Variant = player.get("stat_block")
+	if block != null:
+		block.call("remove_source", "pvp_sabots_foudre")
+		block.call("add_modifier", &"dash_speed_mult", "mult", float(p.get("dash_distance_mult", 2.0)), "pvp_sabots_foudre",
+			int(player.get("dash_ticks")) + 1)
+	if player.is_inside_tree():
+		Fx.nova(player.get_parent(), (player as Node3D).global_position, 1.2, LIGHTNING_COLOR, 6, 0.3)
+
+
+func _tick_hooves(tick: int) -> void:
+	var p := _params("sabots_foudre")
+	var v: Vector3 = player.get("velocity")
+	var base := float(player.get("move_speed"))
+	var step := hooves_step(run_ticks, hooves_charged, Vector2(v.x, v.z).length(), base, bool(player.get("is_dashing")), p,
+		Engine.physics_ticks_per_second)
+	run_ticks = int(step[0])
+	hooves_charged = bool(step[1])
+	if hooves_charged and player.is_inside_tree() and tick % maxi(secs(float(p.get("spark_every_s", 0.5))), 1) == 0:
+		Fx.nova(player.get_parent(), (player as Node3D).global_position + Vector3.UP * 0.15, 0.6, LIGHTNING_COLOR, 4, 0.2)
+
+
+## Fin du dash (relais de `HeroRush.end_dash`) : Pas du fossoyeur pose une traînée (au plus `max_trails`).
+func on_dash_end(from: Vector3, to: Vector3) -> void:
+	if not active or count("pas_fossoyeur") <= 0 or not _authority() or from.distance_to(to) < 0.1:
+		return
+	var p := _params("pas_fossoyeur")
+	var dur := float(p.get("trail_s", 2.0))
+	trails.append([from, to, _tick() + secs(dur)])
+	while trails.size() > int(p.get("max_trails", 2)):
+		trails.pop_front()
+	if player.is_inside_tree():
+		Fx.streak(player.get_parent(), from + Vector3.UP * 0.08, to + Vector3.UP * 0.08, SLOW_COLOR, float(p.get("trail_width_m", 1.2)) * 0.25, dur)
+
+
+func _tick_trails(tick: int) -> void:
+	var p := _params("pas_fossoyeur")
+	trails = trails.filter(func(t: Array) -> bool: return tick < int(t[2]))
+	if trails.is_empty() or tick % maxi(int(p.get("check_every_ticks", 6)), 1) != 0 or not player.is_inside_tree():
+		return
+	var refresh := secs(float(p.get("refresh_s", 0.3)))
+	for t: Array in trails:
+		var from: Vector3 = t[0]
+		var to: Vector3 = t[1]
+		var dir := to - from
+		dir.y = 0.0
+		if dir.length() < 0.1:
+			continue
+		for node in HitQuery.box(player.get_world_3d(), from, dir.normalized(), dir.length(), float(p.get("trail_width_m", 1.2)) * 0.5,
+				HitQuery.LAYER_ENEMY, [player]):
+			_slow(node, float(p.get("slow_monster", 0.35)), refresh, float(p.get("slow_hero", 0.2)), refresh)
+
+
+## Compétence lancée (`skill_used`) : Compétence voisine recharge ses rebonds pour ce lancer.
+func on_skill_used() -> void:
+	if active and count("competence_voisine") > 0:
+		bounces_left = int(param("competence_voisine", "max_bounces", 4.0))
+
+
+func _is_skill_tag(tag: String) -> bool:
+	return (_params("competence_voisine").get("skill_tags", []) as Array).has(tag)
+
+
+## Compétence voisine : rebond doux (sans recul ni invulnérabilité) vers l'ennemi le plus proche de la cible.
+func _bounce(target: Object, dealt: float) -> void:
+	if not (target is Node3D) or not is_instance_valid(target) or not player.is_inside_tree():
+		return
+	var at := (target as Node3D).global_position
+	var reach := param("competence_voisine", "range_m", 4.0)
+	var foes: Array = []
+	var spots: Array = []
+	for node in HitQuery.disc(player.get_world_3d(), at, reach, HitQuery.LAYER_ENEMY, [player, target]):
+		if node != target and not _same_team(node):
+			foes.append(node)
+			spots.append(node.global_position)
+	var near := ItemBehaviors.nearest(at, spots, 1, reach)
+	if near.is_empty():
+		return
+	bounces_left -= 1
+	var foe := foes[near[0]] as Node3D
+	var damage := dealt * param("competence_voisine", "share", 0.2) * count("competence_voisine")
+	Combat.hit(foe, damage, at, 0.0, player.call("_hero_opts", {"tag": "pvp_voisine", "soft": true, "damage_stat": 1.0,
+		"crit_damage": 1.0}))
+	Fx.beam(player.get_parent(), at + Vector3.UP * 0.9, foe.global_position + Vector3.UP * 0.9, MELEE_COLOR, 0.16, 0.6)
+
+
+## Mort d'un héros (`Combat.events().killed`) : Bouclier du dernier coup si c'est un allié à portée.
+func _on_any_killed(victim: Object, _killer: Object) -> void:
+	if not active or count("bouclier_dernier_coup") <= 0 or victim == player or not is_instance_valid(victim):
+		return
+	if not (victim is Node3D) or not (victim as Node).is_in_group("player") or not _same_team(victim) or bool(player.get("_dead")):
+		return
+	var p := _params("bouclier_dernier_coup")
+	var tick := _tick()
+	if tick < last_stand_ready_tick or (victim as Node3D).global_position.distance_to((player as Node3D).global_position) \
+			> float(p.get("ally_radius_m", 12.0)):
+		return
+	last_stand_ready_tick = tick + secs(float(p.get("cooldown_s", 20.0)))
+	give_shield(float(p.get("shield_share", 0.25)) * float(player.get("max_health")), float(p.get("duration_s", 5.0)))

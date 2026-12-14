@@ -45,7 +45,9 @@
 				"trail_s": 2.0,
 				"slow_monster": 0.35,
 				"slow_hero": 0.2,
-				"max_trails": 2
+				"max_trails": 2,
+				"refresh_s": 0.3,
+				"check_every_ticks": 6
 			},
 			"enabled": true
 		},
@@ -76,7 +78,8 @@
 				"stealth_visible_alpha": 0.15,
 				"reveal_radius_m": 4.0
 			},
-			"enabled": true
+			"enabled": false,
+			"_doc_enabled": "Non proposé : P-Furtif demande un état d'invisibilité répliqué (losange, barre de vie, silhouette) et une perte de cible des monstres, pas encore en place."
 		},
 		"relais_foule": {
 			"name": "Relais de la foule",
@@ -105,7 +108,8 @@
 			"params": {
 				"charge_after_s": 3.0,
 				"min_speed_share": 0.5,
-				"dash_distance_mult": 2.0
+				"dash_distance_mult": 2.0,
+				"spark_every_s": 0.5
 			},
 			"enabled": true
 		},
@@ -151,7 +155,18 @@
 			"params": {
 				"range_m": 4.0,
 				"share": 0.2,
-				"max_bounces": 4
+				"max_bounces": 4,
+				"skill_tags": [
+					"blade",
+					"remparts",
+					"remparts_charges",
+					"braise",
+					"detonation_braise",
+					"braise_royale",
+					"aller",
+					"retour",
+					"retour_marque"
+				]
 			},
 			"enabled": true
 		},
@@ -203,7 +218,8 @@
 				"cooldown_s": 20.0,
 				"fallback_max_hp": 20.0
 			},
-			"enabled": true
+			"enabled": true,
+			"requires_team": 2
 		},
 		"ecorce_vive": {
 			"name": "Écorce vive",
@@ -278,7 +294,7 @@
 				"rerolls_per_breach": 1,
 				"max_stored": 2
 			},
-			"enabled": true
+			"enabled": false
 		},
 		"pari_combat": {
 			"name": "Pari du combat",
@@ -308,7 +324,7 @@
 				"monster_speed_bonus": 0.15,
 				"per_team": 1
 			},
-			"enabled": true
+			"enabled": false
 		}
 	},
 	"offer": {

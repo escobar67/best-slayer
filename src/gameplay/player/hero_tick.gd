@@ -62,6 +62,7 @@ func step(delta: float) -> void:
 		frame.tick = _h._sim_tick
 		_h.replica_frame.emit(frame)   # la trame simulée ici est celle qui part vers l'hôte
 	if _h._dead:
+		_h._pvp_fx.tick_dead()   # objets PvP : les ralentissements posés sur les monstres expirent quand même
 		_h.velocity.x = move_toward(_h.velocity.x, 0.0, 20.0 * delta)
 		_h.velocity.z = move_toward(_h.velocity.z, 0.0, 20.0 * delta)
 		_h.velocity.y -= _h.gravity * _h.gravity_multiplier * _h.stat("gravity_mult") * delta

@@ -176,3 +176,85 @@ func test_effect_tags_never_feed_effects() -> void:
 	assert_bool(B.is_effect_tag("pvp_voisine")).is_true()
 	assert_bool(B.is_effect_tag("kill_burst")).is_true()
 	assert_bool(B.is_effect_tag("finisher")).is_false()
+
+
+# --- Garde brisée ---
+
+func test_guard_break_counts_blows_inside_the_window() -> void:
+	assert_array(B.blows_in_window([10, 100, 150], 200, 180)).is_equal([100, 150, 200])
+	assert_int(B.blows_in_window([], 5, 180).size()).is_equal(1)
+	assert_int(B.blows_in_window([0, 1], 300, 180).size()).is_equal(1)
+
+
+func test_hero_knockback_goes_through_p_recul() -> void:
+	var combat := {"knockback_mult": 0.6, "knockback_max": 17.0}
+	assert_float(B.hero_knockback(14.0, combat)).is_equal_approx(8.4, 0.001)
+	assert_float(B.hero_knockback(40.0, combat)).is_equal_approx(17.0, 0.001)
+
+
+# --- Chaîne de poids ---
+
+func test_chain_needs_three_distinct_targets_in_window() -> void:
+	assert_array(B.chain_pick({1: 10, 2: 20}, 30, 120, 3)).is_empty()
+	assert_array(B.chain_pick({1: 10, 2: 20, 3: 30}, 40, 120, 3)).is_equal([3, 2, 1])
+	assert_array(B.chain_pick({1: 0, 2: 100, 3: 110}, 125, 120, 3)).is_empty()   # la 1re est sortie de la fenêtre
+	assert_array(B.chain_pick({4: 50, 1: 50, 2: 60, 3: 10}, 70, 120, 3)).is_equal([2, 1, 4])
+
+
+# --- P-Ralenti ---
+
+func _rules() -> Dictionary:
+	return (B.catalog()["rules"] as Dictionary)["p_ralenti"]
+
+
+func test_ralenti_caps_and_exits_then_grants_immunity() -> void:
+	var s := B.ralenti_apply({}, 0.3, 120, 0, _rules(), TPS)
+	assert_float(float(s["value"])).is_equal_approx(0.25, 0.0001)
+	assert_int(int(s["end"])).is_equal(72)          # sortie au plus 1,2 s
+	assert_int(int(s["immune"])).is_equal(192)      # puis 2 s d'immunité
+	# Pendant l'immunité : aucune nouvelle application
+	assert_dict(B.ralenti_apply(s, 0.2, 60, 100, _rules(), TPS)).is_equal(s)
+	# Après l'immunité : nouvel épisode
+	assert_int(int(B.ralenti_apply(s, 0.2, 60, 200, _rules(), TPS)["start"])).is_equal(200)
+
+
+func test_ralenti_does_not_stack_strongest_wins_and_episode_is_bounded() -> void:
+	var s := B.ralenti_apply({}, 0.1, 30, 0, _rules(), TPS)
+	s = B.ralenti_apply(s, 0.2, 30, 20, _rules(), TPS)
+	assert_float(float(s["value"])).is_equal_approx(0.2, 0.0001)
+	assert_int(int(s["end"])).is_equal(50)
+	# Réappliqué sans cesse (traînée) : l'épisode ne dépasse jamais 1,2 s depuis son début
+	s = B.ralenti_apply(s, 0.2, 30, 49, _rules(), TPS)
+	s = B.ralenti_apply(s, 0.2, 30, 70, _rules(), TPS)
+	assert_int(int(s["end"])).is_equal(72)
+
+
+func test_pvp_slows_on_heroes_stay_under_monster_slows() -> void:
+	assert_float(float(_p("chaine_poids")["slow_hero"])).is_less_equal(float(_rules()["cap"]))
+	assert_float(float(_p("pas_fossoyeur")["slow_hero"])).is_less_equal(float(_rules()["cap"]))
+
+
+# --- Sabots de foudre ---
+
+func test_hooves_charge_after_three_running_seconds() -> void:
+	var p := _p("sabots_foudre")
+	var s := [0, false]
+	for i in 179:
+		s = B.hooves_step(int(s[0]), bool(s[1]), 6.0, 7.0, false, p, TPS)
+	assert_bool(bool(s[1])).is_false()
+	s = B.hooves_step(int(s[0]), bool(s[1]), 6.0, 7.0, false, p, TPS)
+	assert_bool(bool(s[1])).is_true()
+
+
+func test_hooves_reset_when_too_slow() -> void:
+	var p := _p("sabots_foudre")
+	assert_array(B.hooves_step(100, false, 2.0, 7.0, false, p, TPS)).is_equal([0, false])   # 2 < 3,5 m/s
+	assert_array(B.hooves_step(100, false, 6.0, 7.0, true, p, TPS)).is_equal([100, false])  # dash : compteur gelé
+
+
+# --- Données ---
+
+func test_unfinished_items_are_not_offered() -> void:
+	var items: Dictionary = B.catalog()["items"]
+	assert_bool(bool(items["cape_fumee"].get("enabled", true))).is_false()
+	assert_int(int(items["bouclier_dernier_coup"].get("requires_team", 1))).is_equal(2)
