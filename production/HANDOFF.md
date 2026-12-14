@@ -3738,6 +3738,15 @@
   Débordement** : en partie PvP, la 3e carte de chaque offre de niveau devient un des 19 objets spéciaux
   (`pvp_items.json`, poids 50/35/15, exemplaires max), et leurs effets sont codés par lots. Cartes de base `_pvp`,
   plafonds et protection contre la malchance : étape suivante.
+  Fait (commits poussés, PR 394 brouillon) : carte spéciale (`src/gameplay/items/pvp_items.gd`, `MatchServer._roll_offer`,
+  relances comprises ; PvE et boss inchangés) ; effets `src/gameplay/items/pvp_item_behaviors.gd` branchés sur
+  `Combat.apply` (`outgoing_multiplier`), `hero_hurt`, `hero_progress`, `hero_tick`, `hero_rush`, `hero_setup`,
+  `debordement_director` (Brèche) et `reroll_state` (relances gratuites) ; 18 objets proposés, Cape de fumée
+  `enabled: false` (P-Furtif à répliquer) ; textes fr/en des cartes ; data_version 238 ; tests
+  `tests/unit/items/pvp_items_offer_test.gd`, `pvp_item_behaviors_test.gd`, `tests/integration/pvp/pvp_items_scene_test.gd`
+  verts (dossiers items, pvp, data, i18n, heroes, player, match, integration/pvp). Reste : suite complète, essai en jeu
+  (ralentissements et dash ×2 non prédits chez l'invité, effets visuels vus seulement chez l'hôte), Cape de fumée,
+  écarts listés dans `design/gdd/multijoueur-pvp.md` D4, offre structurée et protection contre la malchance.
 - 2026-12-13 (Claude, nuit PvP/questionnaire, branche `claude/project-thread-0857yq`) : **toutes les réponses du questionnaire du 13**, une PR par lot. Fusionné (PR 381) : super-armure du combo, dégâts ennemis +9 %/vague, aimantation de mêlée 10°, niveaux en réserve en solo, rendements décroissants des multiplicateurs de dégâts, notion toon retirée, shader baker à l'export, socle PvP (`pvp.json`, règles de combat, économie Rancune/envois, duel branché sur `Combat.apply`). En cours : option de plafond de dégâts, historique de positions (latence), puis Débordement jouable, contenu. Journal des choix à relire : `production/audits/2026-12-13-nuit.md`.
 - 2026-12-13 (Claude, tâche planifiée de nuit, branche `claude/nuit-1213-fissures`, PR 380) : **fissures du
   Fissureur en volume** (chantier 5 de l'audit du 12, partie ennemis ; les boss sont dans la PR 379). Fait :

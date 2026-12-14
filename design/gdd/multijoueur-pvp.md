@@ -360,6 +360,17 @@ Les modificateurs de stats PVP passent par `StatBlock.add_modifier` avec la sour
 offres tirées côté serveur, XP par proximité, forge et butin par joueur, réapparition par héros, couleur de joueur (L5
 du GDD coop), effets alliés en anneaux, absence de tir ami, micro-pause locale (Combat F9).
 
+**Objets spéciaux PvP : ce qui est codé (2026-12-14)**. En partie PvP (`team_mode == "pvp"`), la 3e carte de chaque
+offre de niveau (et de ses relances) devient un objet spécial de `pvp_items.json`, tiré par rareté 50/35/15 parmi les
+raretés qui ont un objet disponible, dans le flux de l'offre, en respectant `copies` (`src/gameplay/items/pvp_items.gd`,
+branché dans `MatchServer._roll_offer`) ; PvE et récompenses de boss inchangés. Effets dans
+`src/gameplay/items/pvp_item_behaviors.gd` (règles pures testées, P-Ralenti, P-Bouclier, P-Soins-objets) : 18 objets
+proposés. **Cape de fumée** reste `enabled: false` (P-Furtif demande une invisibilité répliquée). Écarts assumés :
+Sablier fêlé n'accélère que le déplacement de l'équipe (pas la cadence ni les monstres de la moitié) ; Bouclier du
+dernier coup n'a ni l'immunité d'étourdissement ni le repli « +20 PV max » ; Garde brisée ne compte pas pour
+P-Ténacité (pas encore codée) ; Poche profonde remplace la chance de 12 % par un accumulateur sans tirage ; la
+structure attaque / défense / spéciale et la protection contre la malchance (§2.3 de l'audit) restent à faire.
+
 ### D5. Trolling dirigé contre l'équipe adverse
 
 **Règle d'or (GDD Game Concept et Combat R9)** : aucune action de troll ne peut toucher, gêner ou voler un allié. Tout
