@@ -31,8 +31,13 @@ func _ready() -> void:
 	if settings != null and settings.get("video") is Dictionary:
 		video = settings.get("video")
 	var look: Dictionary = data.get("look_aaa", {}) if detailed else {}
+	if detailed and time_of_day(data) != "day":
+		look = merged_look(look, data.get("look_" + time_of_day(data), {}) as Dictionary)
 	if we != null:
 		we.environment = day_environment(detailed)
+		_apply_sky(we.environment, look.get("sky", {}) as Dictionary)
+		if look.has("fog_light_color"):
+			we.environment.fog_light_color = Color(str(look["fog_light_color"]))
 	var sun := arena.get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null:
 		# Décor détaillé : soleil plus bas venant de l'ouest (planche : dôme éclairé à gauche, ombres longues)
@@ -80,11 +85,46 @@ func _ready() -> void:
 		settings.connect("video_changed", _on_video_changed)
 
 
-## Profil d'étalonnage du Radôme (`arena_radome.json > grade_profile`, « day » par défaut : jour céleste).
+## Profil d'étalonnage du Radôme (`arena_radome.json > grade_profile`, « day » par défaut : jour céleste ; à une
+## autre heure, `grade_profile_<heure>`, par exemple `grade_profile_dusk`).
 func grade_id() -> String:
 	if GameData.get_state() == GameData.State.NOT_LOADED:
 		return "day"
-	return str(GameData.get_domain("arena_radome").get("grade_profile", "day"))
+	var data := GameData.get_domain("arena_radome")
+	var tod := time_of_day(data)
+	if tod != "day":
+		return str(data.get("grade_profile_" + tod, data.get("grade_profile", "day")))
+	return str(data.get("grade_profile", "day"))
+
+
+## Heure du Radôme (`arena_radome.json > time_of_day` : « day », « dusk » ou « night » ; « day » s'il manque). Fil
+## « graphismes » du 2026-12-14 : Juan David a choisi le crépuscule doré. Exemple : `time_of_day({"time_of_day": "dusk"})` → "dusk".
+static func time_of_day(data: Dictionary) -> String:
+	var t := str(data.get("time_of_day", "day"))
+	return t if t in ["day", "dusk", "night"] else "day"
+
+
+## Profil « AAA » d'une autre heure : `look_aaa` recouvert clé par clé par `look_<heure>` (logique pure, copie).
+## Exemple : `merged_look({"sun_energy": 1.85, "contrast": 1.1}, {"sun_energy": 0.5})` → {"sun_energy": 0.5, "contrast": 1.1}.
+static func merged_look(base: Dictionary, over: Dictionary) -> Dictionary:
+	var out := base.duplicate(true)
+	for k: String in over:
+		if not k.begins_with("_"):
+			out[k] = over[k]
+	return out
+
+
+## Couleurs et astre du ciel peint (`look_* > sky` : zenith, horizon, ground, cloud_lit, cloud_shade, light_tint en
+## « #RRGGBB » ; cloud_gain, coverage, sharpness, cirrus, rays, halo, disc_power, disc_gain, stars en nombres).
+static func _apply_sky(env: Environment, sky: Dictionary) -> void:
+	if env == null or env.sky == null or not (env.sky.sky_material is ShaderMaterial) or sky.is_empty():
+		return
+	var m := env.sky.sky_material as ShaderMaterial
+	for k: String in sky:
+		if k.begins_with("_"):
+			continue
+		var v: Variant = sky[k]
+		m.set_shader_parameter(k, Color(str(v)) if v is String else float(v))
 
 
 ## Projecteurs du bord de piste (constat 6, `radome_decor.gd > _build_floodlights`) : couleur, portée et énergie de

@@ -81,6 +81,21 @@
 			"fog_aerial_perspective": 0.35,
 			"vol_fog_albedo": "#A7BFDC"
 		},
+		"radome_crepuscule": {
+			"_doc": "Radôme au crépuscule doré (arena_radome.json > time_of_day = dusk, choix de Juan David le 2026-12-14) : ombres violet sombre, blanc doré, brume ambrée, télégraphes du jour (scène encore claire).",
+			"telegraph_profile": "day",
+			"shadow": "#100F16",
+			"mid": "#7A756F",
+			"mid_at": 0.5,
+			"highlight": "#FFE2B4",
+			"s_stops": [[0.0, "#100F16"], [0.22, "#302C32"], [0.5, "#7A756F"], [0.75, "#C9B496"], [1.0, "#FFE2B4"]],
+			"saturation_cap": 0.93,
+			"fog_color": "#7A6E62",
+			"fog_density_min": 0.0012,
+			"fog_sky_affect": 0.45,
+			"fog_aerial_perspective": 0.4,
+			"vol_fog_albedo": "#DCC8AE"
+		},
 		"fonderie": {
 			"_doc": "Profil de la Fonderie (choisi par arena_fonderie.json > grade_profile) : noirs francs, gris moyen neutre (mid_at 0,42), blanc chaud, brume gris neutre, saturation plus basse que le jour.",
 			"shadow": "#05070A",

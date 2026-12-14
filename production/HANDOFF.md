@@ -15,6 +15,34 @@
   (`bosses.json > <boss> > model` : saturation 0,45 à 0,65, teinte quasi neutre ; doré et orange vif des corps retirés,
   lueurs gardées). Test `tests/unit/bosses/boss_look_test.gd` ; capture `tools/qa/capture_da_boss.gd`, planche
   `production/qa/evidence/da-globale-2026-12-14/planche-boss-matiere.jpg`. Reste : lot interface (filets).
+- 2026-12-14 (Claude, fil « graphismes ») : lot 4, **lumière de La Fonderie selon la DA validée** (§ 3 et § 6) et
+  **ombres réalistes**. Barres blanches retirées : lampes et lumières des alcôves cuivre ambré (`alcoves > neon_color,
+  light_color` #E8A25A), lune blanc lunaire #D8E4F0 (clé froide). Ombre de la lune (Juan David : « comme dans la vraie
+  vie », « par ciel nuageux légèrement diffuse ») : `arena_look.gd > moon_shadow_for_cover` règle pénombre PCSS, flou
+  et opacité selon la couverture du ciel (Fonderie `sky.cover`, Cour de jour `sky.coverage`), portée des cascades
+  `moon_shadow_distance`. Tests `arena_shadow_cover_test.gd`, `fonderie_sun_shadow_test.gd`, `fonderie_look_test.gd`.
+  Preuve `production/qa/evidence/graphismes-2026-12-14/lumiere/`.
+- 2026-12-14 (Claude, fil « graphismes ») : lot 3, **Radôme au crépuscule doré** (choix de Juan David sur carte :
+  ni nuit, ni plein jour). `arena_radome.json > time_of_day` (day, dusk, night) : hors jour, `look_<heure>` recouvre
+  `look_aaa` et l'étalonnage vient de `grade_profile_<heure>` (`radome_crepuscule`) ; ciel peint réglable
+  (`radome_sky.gdshader` : light_tint, halo, disque, étoiles). Étiquette « crépuscule » (`map.time.dusk`,
+  `MapCatalog.time_of_day` accepte « dusk »). Tests `radome_dusk_test.gd`, `radome_islands_test.gd`,
+  `map_catalog_test.gd`. Preuve `production/qa/evidence/graphismes-2026-12-14/radome/`.
+- 2026-12-14 (Claude, même fil « graphismes ») : lot 2, **dalles du sol plus variées** (Cour et hub ; audit du
+  2026-12-12 : « grand damier vide ») : `tools/textures/gen_arena_textures.py > gen_dalles` ajoute un grain propre à
+  chaque pierre, des piqûres, une crasse le long des joints et des tons plus francs d'une pierre à l'autre (tirages
+  après les anciens : disposition inchangée ; luminance moyenne gardée, centre toujours sombre). Néons de La Fonderie
+  en vrais luminaires (`fonderie_decor.gd > _neon_tube` : tube rond, culots, réflecteur ; `alcoves > neon_radius`).
+  Essai écarté : plaques de mousse hors du centre dans `arena_floor.gdshader` (invisibles sous la lune). Preuves
+  `production/qa/evidence/graphismes-2026-12-14/{cour,hub,neons}/`.
+- 2026-12-14 (Claude, fil « Améliorer les graphismes de tout le jeu », Juan David : « améliorer les graphismes du jeu
+  dans son entièreté ») : lot 1, **haut-fourneau de La Fonderie en métal en fusion** (audit du 2026-12-12 : « la forge
+  est un rectangle émissif plat »). Gueule et coulée habillées par `assets/shaders/fonderie_molten.gdshader` (bain
+  blanc-jaune au fond, langues de chaleur qui montent, fissures ; coulée à croûte sombre qui se fend), lueur
+  « LueurFocale » qui respire avec le four. Hors de « Generated » (la fusion par matériau cassait les coordonnées
+  locales). Réglages : `arena_fonderie.json > forges > furnace > molten_*, breathe, crust`. Test
+  `tests/unit/levels/fonderie_molten_test.gd`. Preuve `production/qa/evidence/graphismes-2026-12-14/fourneau/`
+  (`capture_fonderie_decor.gd -- <suffixe> vues=8`).
 - 2026-12-14 (Claude, fil « Améliorer la direction artistique du jeu ») : **DA globale VALIDÉE** par Juan David (4
   recommandations A-D) ; art bible réécrite (§ 0, 1, 2, 6, 9). Ombres au sol : une tache de contact (Decal) a été
   essayée puis REFUSÉE par Juan David (« pas digne d'un jeu AAA ») ; les vraies ombres portées passent par la lumière

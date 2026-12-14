@@ -99,15 +99,17 @@ func test_fonderie_keeps_its_overcast_sky_and_no_court() -> void:
 	assert_object(arena.get_node_or_null("Cour")).is_null()
 
 
-## Lumière principale chaude ; depuis le 2026-12-12 (physique de la lumière, retour de Juan David) plus d'appoint froid
-## qui suit la caméra : le froid vient du ciel (ambiance) et le chaud des feux, qui projettent des ombres.
-func test_painted_look_has_a_warm_key_and_no_camera_fill() -> void:
+## Depuis le 2026-12-12 (physique de la lumière, retour de Juan David) plus d'appoint qui suit la caméra. Depuis la DA
+## globale validée le 2026-12-14 (§ 6) : la clé est la lune blanc lunaire (froid de la paire), le chaud vient des feux
+## et des lampes cuivre ambré.
+func test_painted_look_has_a_cold_moon_key_and_no_camera_fill() -> void:
 	_apply(1, 2)
 	var c: Dictionary = GameData.get_domain("arena_fonderie")["lighting_peint"]
 	var sun := arena.get_node("Sun") as DirectionalLight3D
 	var fill := arena.get_node("Appoint") as DirectionalLight3D
 	assert_bool(fill.visible and fill.light_energy > 0.0).is_false()
-	assert_float(sun.light_color.r - sun.light_color.b).is_greater(0.1)
+	assert_float(sun.light_color.b - sun.light_color.r).is_greater(0.05)
+	assert_bool(sun.light_color.is_equal_approx(Color(str(c["moon_color"])))).is_true()
 	assert_float(_env().fog_density).is_equal_approx(float(c["fog_density"]), 0.0001)
 
 

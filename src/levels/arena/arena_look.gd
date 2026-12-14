@@ -181,6 +181,25 @@ func _painted_cfg() -> Dictionary:
 	return GameData.get_domain("arena_layout").get("lighting_peint_jour" if day else "lighting_peint", {})
 
 
+## Couverture nuageuse du ciel (0 ciel clair, 1 couvert) qui règle l'ombre de la lune ou du soleil ; -1 : pas de
+## règle, l'ombre suit `moon_soft_deg`, `moon_shadow_blur`, `moon_shadow_opacity` du profil. Cour de jour :
+## `lighting_peint_jour > sky > coverage`.
+func _sky_cover() -> float:
+	var sky: Variant = _painted_cfg().get("sky", {})
+	if sky is Dictionary and (sky as Dictionary).has("coverage"):
+		return float((sky as Dictionary)["coverage"])
+	return -1.0
+
+
+## Ombre portée selon la couverture nuageuse (2026-12-14) : ciel clair (≤ 0,3) = astre de 0,5° (pénombre fine, ombre
+## dense) ; couvert (≥ 0,9) = 2° de pénombre, bord un peu flou, ombre plus claire. Logique pure.
+## Exemple : `moon_shadow_for_cover(0.8)` → {"moon_soft_deg": 1.75, "moon_shadow_blur": 1.22, "moon_shadow_opacity": 0.75}.
+static func moon_shadow_for_cover(cover: float) -> Dictionary:
+	var t := clampf((cover - 0.3) / 0.6, 0.0, 1.0)
+	return {"moon_soft_deg": lerpf(0.5, 2.0, t), "moon_shadow_blur": lerpf(0.8, 1.3, t),
+		"moon_shadow_opacity": lerpf(0.92, 0.72, t)}
+
+
 ## Plein jour, par-dessus l'habillage de nuit : ciel de cumulus, lumière ambiante lavande, brouillard clair, soleil
 ## chaud. Base des deux rendus (le rendu « Classique » s'arrête là, le « peint » ajoute `lighting_peint_jour`).
 func _dress_day(arena: Node, c: Dictionary) -> void:
@@ -254,6 +273,8 @@ func _snapshot_classic() -> void:
 		_classic["moon_energy"] = _sun.light_energy
 		_classic["moon_soft"] = _sun.light_angular_distance
 		_classic["moon_blur"] = _sun.shadow_blur
+		_classic["moon_shadow_opacity"] = _sun.shadow_opacity
+		_classic["moon_shadow_distance"] = _sun.directional_shadow_max_distance
 		_classic["moon_basis"] = _sun.basis
 		_classic["moon_fog_energy"] = _sun.light_volumetric_fog_energy
 	_classic["fog_density"] = _env.fog_density
@@ -365,6 +386,8 @@ func _apply_classic(video: Dictionary) -> void:
 		_sun.light_energy = _classic["moon_energy"]
 		_sun.light_angular_distance = _classic["moon_soft"]
 		_sun.shadow_blur = _classic.get("moon_blur", 1.0)
+		_sun.shadow_opacity = _classic.get("moon_shadow_opacity", _sun.shadow_opacity)
+		_sun.directional_shadow_max_distance = _classic.get("moon_shadow_distance", _sun.directional_shadow_max_distance)
 		_sun.basis = _classic["moon_basis"]
 		_sun.light_volumetric_fog_energy = _classic["moon_fog_energy"]
 	if _fill != null:
@@ -409,9 +432,20 @@ func _apply_painted(c: Dictionary, video: Dictionary) -> void:
 	if _sun != null:
 		_sun.light_color = Color(str(c.get("moon_color", "#C2D2FF")))
 		_sun.light_energy = float(c.get("moon_energy", 1.35))
-		_sun.light_angular_distance = float(c.get("moon_soft_deg", 0.9)) if high else 0.0
+		# Ombre réaliste (Juan David, 2026-12-14 : « comme dans la vraie vie », « par ciel nuageux légèrement diffuse ») :
+		# la pénombre (PCSS, qualité haute) est nette au contact et s'élargit avec la distance ; sa largeur, le flou et
+		# l'opacité suivent la couverture nuageuse du ciel quand l'arène la donne (`moon_shadow_for_cover`).
+		var sh := c.duplicate()
+		var cover := _sky_cover()
+		if cover >= 0.0:
+			sh.merge(moon_shadow_for_cover(cover), true)
+		_sun.light_angular_distance = float(sh.get("moon_soft_deg", 0.9)) if high else 0.0
 		# Flou du bord des ombres hors qualité haute (sans PCSS, le bord serait net : trait dur au sol, 2026-12-10)
-		_sun.shadow_blur = float(c.get("moon_shadow_blur", _classic.get("moon_blur", 1.0)))
+		_sun.shadow_blur = float(sh.get("moon_shadow_blur", _classic.get("moon_blur", 1.0)))
+		# Portée des cascades : plus courte = ombre plus fine près de la caméra
+		_sun.shadow_opacity = float(sh.get("moon_shadow_opacity", _classic.get("moon_shadow_opacity", _sun.shadow_opacity)))
+		_sun.directional_shadow_max_distance = float(c.get("moon_shadow_distance",
+			_classic.get("moon_shadow_distance", _sun.directional_shadow_max_distance)))
 		# Lumière principale basse (ombres longues, bible § 2 « Arène (début) ») : orientation du profil, sinon celle
 		# de la scène ; et part de lumière qu'elle donne au brouillard volumétrique (rayons dans la brume)
 		var r: Array = c.get("moon_rotation_deg", [])
@@ -598,6 +632,7 @@ func _set_braziers(c: Dictionary) -> void:
 	if focal != null:
 		focal.light_color = Color(str(c.get("focal_color", "#A8E6FF")))
 		focal.light_energy = float(c.get("focal_energy", 6.0)) if look == 1 else 0.0
+		focal.set_meta(&"base_energy", focal.light_energy)   # le haut-fourneau de la Fonderie la fait respirer
 		focal.omni_range = float(c.get("focal_range", 34.0))
 	for n in arena.find_children("Brasero*", "OmniLight3D", true, false):
 		var l := n as OmniLight3D

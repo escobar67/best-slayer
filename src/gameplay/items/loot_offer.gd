@@ -139,3 +139,40 @@ static func _kit_candidates(items: Array, owned: Dictionary, offer: Array[String
 ## Vrai pour un augment de kit : un objet réservé à un héros qui déclare la pièce du kit qu'il modifie.
 static func is_kit_item(item: Dictionary) -> bool:
 	return item.has("hero") and str(item.get("kit", "")) != ""
+
+
+## Protection contre la malchance (questionnaire du 2026-12-13, « refonte du tirage » ; rapport d'équilibrage PvP § 2.3).
+## Rareté « bonne » = rare ou mieux. Vrai si au moins une carte de l'offre l'est.
+## Exemple : has_good_card(["a", "b"], {"a": {"rarity": "commun"}, "b": {"rarity": "rare"}}) → vrai.
+static func has_good_card(offer: Array, by_id: Dictionary) -> bool:
+	for id in offer:
+		var rarity := str((by_id.get(id, {}) as Dictionary).get("rarity", ""))
+		if RARITIES.find(rarity) >= 1:
+			return true
+	return false
+
+
+## Après `threshold` offres de suite sans carte rare ou mieux (`misses`), remplace une carte (place tirée au sort dans le
+## flux de l'offre) par un objet disponible rare ou mieux. Sans déclenchement, aucun hasard n'est consommé : les
+## offres ordinaires restent identiques. `threshold` ≤ 0 : protection désactivée.
+## Exemple : misses = 3, threshold = 3, offre [commun, commun, commun] → une carte devient rare ou mieux.
+static func apply_pity(rng: GameRngScript, offer: Array[String], items: Array, owned: Dictionary, misses: int,
+		threshold: int) -> Array[String]:
+	if threshold <= 0 or misses < threshold or offer.is_empty():
+		return offer
+	var by_id := {}
+	for item: Dictionary in items:
+		by_id[str(item.get("id", ""))] = item
+	if has_good_card(offer, by_id):
+		return offer
+	var slot := rng.int_range(0, offer.size() - 1)
+	var others: Array[String] = offer.duplicate()
+	others.remove_at(slot)
+	var candidates: Array = available_items(items, owned, others).filter(func(it: Dictionary) -> bool:
+		return RARITIES.find(str(it.get("rarity", ""))) >= 1 and not is_kit_item(it))
+	if candidates.is_empty():
+		return offer
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a["id"]) < str(b["id"]))
+	var out: Array[String] = offer.duplicate()
+	out[slot] = str((rng.pick(candidates) as Dictionary)["id"])
+	return out

@@ -1066,10 +1066,27 @@ func _roll_offer(slot: int, boss: bool, stream: String, count: int = 0) -> Array
 	var hero_id := str(hero.get("hero_id"))
 	# Un augment de kit dont la stat est déjà à sa borne ne ferait plus rien : il n'est pas proposé
 	var excluded: Array = ItemDB.capped_kit_stats(ItemDB.data(), hero_id, hero.get("stat_block"))
-	if count <= 0:
+	var full_offer := count <= 0
+	if full_offer:
 		count = int(GameData.get_domain("progression").get("choices_per_level", 3))
-	return ItemDB.roll_choices(count, hero.get("inventory"), stream, "epique" if boss else "",
-		float(hero.call("stat", "luck")), hero_id, excluded)
+	var drawn := ItemDB.roll_choices(count, hero.get("inventory"), stream, "epique" if boss else "",
+		float(hero.call("stat", "luck")), hero_id, excluded, int(_pity_misses.get(slot, 0)))
+	if full_offer and not boss:
+		_note_offer_for_pity(slot, drawn)
+	return drawn
+
+
+## Série d'offres complètes sans carte rare ou mieux, par joueur (protection contre la malchance, progression.json >
+## pity_after_offers). Remise à zéro dès qu'une offre en contient une.
+var _pity_misses := {}
+
+
+func _note_offer_for_pity(slot: int, offer: Array) -> void:
+	var by_id := {}
+	for item: Dictionary in offer:
+		by_id[str(item.get("id", ""))] = item
+	var ids: Array = by_id.keys()
+	_pity_misses[slot] = 0 if LootOffer.has_good_card(ids, by_id) else int(_pity_misses.get(slot, 0)) + 1
 
 
 ## Ouvre une offre : le serveur tire les objets et les enregistre. Renvoie {"id": int, "items": Array} (id −1 si refus).
