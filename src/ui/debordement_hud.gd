@@ -26,6 +26,8 @@ var _cursor := 0
 var _font_size := 18
 ## Part des dégâts au boss commun (moi / eux), visible pendant le combat du centre.
 var _boss_share: Label
+## Bandeau du haut (Foreuses, horloge) : descendu sous la barre du boss pendant le combat du centre.
+var _top: Control
 
 
 func _ready() -> void:
@@ -86,6 +88,7 @@ func _bar(color: Color) -> ProgressBar:
 
 func _build_top() -> void:
 	var top := HBoxContainer.new()
+	_top = top
 	top.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	top.position = Vector2(-460, 14)
 	top.size = Vector2(920, 70)
@@ -290,6 +293,8 @@ func _update_boss_share(mine: String, theirs: String) -> void:
 	var cb: Node = director.get("centre_boss")
 	var on := cb != null and bool(cb.call("alive"))
 	_boss_share.visible = on
+	if _top != null:
+		_top.position.y = move_toward(_top.position.y, 104.0 if on else 14.0, 12.0)
 	if not on:
 		return
 	var dmg: Dictionary = cb.get("damage")

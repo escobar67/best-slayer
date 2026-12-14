@@ -33,7 +33,7 @@ var _open_k := 0.0
 var _bar_mat: Material
 var _tip_mat: StandardMaterial3D
 var _curtain_mat: StandardMaterial3D
-var _frame_mat: StandardMaterial3D
+var _frame_mat: Material
 var _layout: Dictionary = {}
 var _warn := false
 var _pulse := 0.0
@@ -60,14 +60,9 @@ func build(layout: Dictionary, deb: Dictionary, half: float, mats: Dictionary = 
 	_tip_mat.albedo_color = color
 	_tip_mat.emission_enabled = true
 	_tip_mat.emission = color
-	_tip_mat.emission_energy_multiplier = 1.5
-	_frame_mat = StandardMaterial3D.new()
-	_frame_mat.emission_enabled = true
-	_frame_mat.albedo_color = Color("#3a3f46")
-	_frame_mat.emission = color
-	_frame_mat.emission_energy_multiplier = 0.4
-	_frame_mat.metallic = 0.6
-	_frame_mat.roughness = 0.4
+	_tip_mat.emission_energy_multiplier = 0.7
+	# Socles et chapiteaux : l'acier peint du décor (la lumière des Brèches ne passe que par les filets, _tip_mat)
+	_frame_mat = steel if steel != null else StandardMaterial3D.new()
 	var pit := float(layout.get("pit_radius", 8.0))
 	var gap := float(layout.get("gap_width", 4.0))
 	# Mur droit sur x = 0, de la fosse au muret, coupé aux Brèches
@@ -146,7 +141,7 @@ func set_breaches(open: bool, warn := false) -> void:
 		b.collision_layer = ENEMY_ONLY_LAYER if open else 1
 	for c in _curtains:
 		c.visible = not open
-	_frame_mat.emission_energy_multiplier = 3.0 if open else 0.4
+	_tip_mat.emission_energy_multiplier = 1.6 if open else 0.7
 	_apply_grates(0.0)
 
 
@@ -158,11 +153,9 @@ func _process(delta: float) -> void:
 		_pulse += delta * 6.0
 		var k := 0.5 + 0.5 * sin(_pulse)
 		_curtain_mat.albedo_color.a = 0.22 + 0.25 * k
-		_frame_mat.emission_energy_multiplier = 0.4 + 2.0 * k
-		_tip_mat.emission_energy_multiplier = 1.5 + 4.0 * k
+		_tip_mat.emission_energy_multiplier = 0.7 + 3.0 * k
 	elif not is_open:
 		_curtain_mat.albedo_color.a = 0.22
-		_tip_mat.emission_energy_multiplier = 1.5
 
 
 func _apply_grates(_delta: float) -> void:
@@ -283,10 +276,21 @@ func _barrier(center: Vector3, width: float, yaw: float) -> void:
 	var bars := maxi(3, int(width / 0.34))
 	for i in bars + 1:
 		var x := -width * 0.5 + 0.12 + (width - 0.24) * float(i) / float(bars)
-		_part(grate, Vector3(0.08, gate_h, 0.08), Vector3(x, gate_h * 0.5, 0.0), _bar_mat)
-		_part(grate, Vector3(0.1, 0.16, 0.1), Vector3(x, gate_h + 0.08, 0.0), _tip_mat)
+		_part(grate, Vector3(0.12, gate_h, 0.12), Vector3(x, gate_h * 0.5, 0.0), _bar_mat)
+		var spike := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.0
+		cm.bottom_radius = 0.1
+		cm.height = 0.3
+		cm.radial_segments = 4
+		spike.mesh = cm
+		spike.position = Vector3(x, gate_h + 0.15, 0.0)
+		spike.material_override = _bar_mat
+		grate.add_child(spike)
 	for y: float in [gate_h * 0.3, gate_h * 0.78]:
-		_part(grate, Vector3(width - 0.1, 0.12, 0.14), Vector3(0.0, y, 0.0), _bar_mat)
+		_part(grate, Vector3(width - 0.1, 0.16, 0.18), Vector3(0.0, y, 0.0), _bar_mat)
+	# Filet lumineux au pied de la herse : la seule touche claire, qui pulse à l'annonce
+	_part(grate, Vector3(width - 0.2, 0.05, 0.2), Vector3(0.0, 0.06, 0.0), _tip_mat)
 	_grates.append(grate)
 	# Montants : socle, fût et chapiteau d'acier, filet lumineux de chaque côté ; linteau qui encadre le passage
 	var post_h := vis_h + 1.6
@@ -296,7 +300,7 @@ func _barrier(center: Vector3, width: float, yaw: float) -> void:
 		_part(body, Vector3(0.48, post_h, 0.7), Vector3(px, post_h * 0.5, 0.0), _bar_mat)
 		_part(body, Vector3(0.66, 0.26, 0.86), Vector3(px, post_h + 0.13, 0.0), _frame_mat)
 		for face: float in [-1.0, 1.0]:
-			_part(body, Vector3(0.1, post_h - 0.7, 0.03), Vector3(px, 0.35 + (post_h - 0.7) * 0.5 + 0.2, face * 0.36), _tip_mat)
+			_part(body, Vector3(0.05, post_h - 1.2, 0.02), Vector3(px - side_s * 0.12, 0.45 + (post_h - 1.2) * 0.5, face * 0.36), _tip_mat)
 	_part(body, Vector3(width + 1.1, 0.3, 0.55), Vector3(0.0, post_h + 0.1, 0.0), _bar_mat)
 	var light := OmniLight3D.new()
 	light.light_color = Color(str(_layout.get("breach_color", "#e8f6ff")))
