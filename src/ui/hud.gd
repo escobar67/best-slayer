@@ -22,6 +22,7 @@ const TutorialModel := preload("res://src/levels/tutorial/tutorial_model.gd")
 const AnnounceQueue := preload("res://src/ui/hud_announce_queue.gd")
 const ItemPickupFx := preload("res://src/vfx/item_pickup_fx.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
+const MapCatalog := preload("res://src/core/map_catalog.gd")
 
 ## Barre de compétences (icônes dash, compétence, ultime) : coin bas-droit, au-dessus des vies (audit AAA 2026-12-09,
 ## constat 3d). Posée au centre bas, juste au-dessus de la barre de vie, elle tombait sur les pieds du héros (y ≈ 720
@@ -122,6 +123,8 @@ var _skill_bar_hidden := false
 
 func _ready() -> void:
 	cfg = GameData.get_domain("hud")
+	# Filets du HUD à la couleur froide de l'arène (DA globale 2026-12-14, choix D), avant toute plaque
+	UiTheme.hud_line = MapCatalog.ui_line(GameData.get_domain("arena_maps"), str(MatchSettings.map), UiTheme.ACCENT)
 	_build_root()
 	_build_alerts()
 	_layout_scene_nodes()
@@ -382,6 +385,7 @@ func _layout_celeste() -> void:
 		if plate != null:
 			var sb := CelestePlate.make(variants[plate_name], 18, 8)
 			sb.set("fill_alpha", UiTheme.HUD_PLATE_ALPHA)
+			sb.set("accent", UiTheme.hud_line)
 			plate.add_theme_stylebox_override("panel", sb)
 	(root.get_node("KillsPlate") as PanelContainer).add_theme_stylebox_override("panel", UiTheme.hud_plate(-1))
 	place(root.get_node("KillsPlate") as Control, Control.PRESET_TOP_LEFT, 10.0, 8.0, 196.0, 78.0)
@@ -1160,3 +1164,8 @@ func _refresh_items_label() -> void:
 		var count := int(_item_counts[n])
 		lines.append(n + (" x%d" % count if count > 1 else ""))
 	items_label.text = "\n".join(lines)
+
+
+## Les menus hors partie gardent le cyan du style Céleste : le froid de l'arène ne vaut que pendant la partie.
+func _exit_tree() -> void:
+	UiTheme.hud_line = UiTheme.ACCENT

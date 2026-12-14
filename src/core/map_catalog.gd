@@ -74,3 +74,11 @@ static func reverb(maps: Dictionary, id: String) -> Dictionary:
 ## Exemple : `MapCatalog.ambience(maps, "fonderie")` → "amb_fonderie".
 static func ambience(maps: Dictionary, id: String) -> String:
 	return str(entry(maps, id).get("ambience", ""))
+
+
+## Couleur des filets du HUD de la carte (`maps.<id>.ui_line`, DA globale du 2026-12-14, choix D) : le froid de la
+## paire de lumière de l'arène, pour que l'interface parle la langue du lieu. `fallback` si la carte n'en déclare pas
+## ou si la couleur est illisible. Pure. Exemple : `MapCatalog.ui_line(maps, "fonderie", Color.CYAN)` → #D8E4F0.
+static func ui_line(maps: Dictionary, id: String, fallback: Color) -> Color:
+	var hex := str(entry(maps, id).get("ui_line", ""))
+	return Color.html(hex) if hex != "" and Color.html_is_valid(hex) else fallback
