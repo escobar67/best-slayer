@@ -98,9 +98,9 @@ Une scène = **une clé, un contre-jour, des lueurs locales** (comme un splash a
 - **Lueurs locales** : forges, braseros, néons, en petites sources fortes, au bord.
 - **Ombres jamais noires** : bleu nuit dans la Cour et au Radôme ; à la Fonderie, noirs francs mais pas bouchés
   (profil validé le 2026-12-07).
-- **Ombres de contact** (demande de Juan David, 2026-12-14) : héros, ennemis et boss ont, en plus de l'ombre portée,
-  une ombre de contact diffuse sous les pieds, qui pâlit quand ils sautent ; jamais d'anneau ni de bord net
-  (`src/vfx/ground_shadow.gd`, `feedback.json > ground_shadow`).
+- **Ombres au sol** (demande de Juan David, 2026-12-14) : héros, ennemis et boss projettent une **vraie ombre portée**
+  de la lumière principale, assez nette pour lire la silhouette depuis la caméra de jeu. Une tache ronde sous les pieds
+  (Decal) a été essayée puis refusée par Juan David : « pas digne d'un jeu AAA ». Jamais de faux substitut.
 - **À bannir** : les barres de lumière blanche pure façon tube d'atelier (elles « font bureau » et sont la chose la
   plus blanche de l'écran) ; l'éclairage plat sans direction.
 - Fin de partie : le monde se désature encore, les effets restent vifs (bible § 2, inchangé).

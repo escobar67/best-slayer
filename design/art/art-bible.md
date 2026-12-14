@@ -35,7 +35,7 @@ Tripo sont la version retenue (PR 254, 256-258, 261).
 **Direction artistique globale (VALIDÉE par Juan David le 2026-12-14, avec les 4 recommandations A-D)** :
 `design/art/direction-artistique.md` fait foi pour tout ce qui n'est pas un héros (monde, ennemis, boss, lumière,
 interface) : les 3 couches de l'image, une paire de lumière chaude / froide par arène, matières, ennemis « machines de
-la Fonderie », ombres de contact au sol, règles chiffrées. Planche :
+la Fonderie », vraies ombres portées au sol, règles chiffrées. Planche :
 `production/qa/evidence/da-globale-2026-12-14/planche-da-globale.jpg`. Les sections 1, 2, 6 et 9 ci-dessous sont
 réécrites dans cette direction (l'ancienne « ferraille peinte » est retirée).
 
@@ -141,8 +141,9 @@ Règles : les couleurs de danger ne dépassent jamais 5 % de la surface du déco
   rondes et cylindriques, tech en lignes fines (direction-artistique.md § 5).
 - **Lumière** : une paire chaude (vieux monde : feu, forge) / froide (étrange, tech : lune, énergie) par arène ; ombres
   jamais noires ; pas de barres de lumière blanche pure ; néons saturés au loin seulement (§ 3 et § 6 du même document).
-- **Ombres de contact** : héros, ennemis et boss ont une ombre de contact sous les pieds en plus de l'ombre portée,
-  pour qu'ils ne semblent jamais flotter (`feedback.json > ground_shadow`, 2026-12-14).
+- **Ombres au sol** : héros, ennemis et boss projettent une vraie ombre portée, nette et lisible depuis la caméra de
+  jeu, avec la forme du personnage (lumière principale de l'arène). Pas de tache ronde sous les pieds : Juan David
+  l'a refusée le 2026-12-14 (« pas digne d'un jeu AAA »).
 - **Arène du biome 1 — « La Fonderie »** : cour d'une forteresse transformée en usine ; sol de dalles et de grilles,
   bord de l'arène en remparts et carcasses de machines, quelques obstacles bas au milieu (couvert pour casser les tirs).
 - **Lisibilité au sol** : centre **mat, sombre et peu texturé** pour que les cercles et télégraphes ressortent ; pas de flaques

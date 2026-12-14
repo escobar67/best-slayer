@@ -468,12 +468,6 @@
 		"reward_delay_s": 0.45,
 		"offer_delay_s": 3.6
 	},
-	"ground_shadow": {
-		"enabled": true, "opacity": 0.95, "opacity_hero": 1.0, "opacity_enemy": 1.0, "opacity_boss": 1.0,
-		"radius_factor": 2.6, "min_radius": 0.6, "stretch": 1.0, "softness": 0.45, "depth": 2.5, "lip": 0.08,
-		"light_offset": 0.35,
-		"upper_fade": 0.05, "lower_fade": 0.6, "color": "#0B0D12"
-	},
 	"crowd_variety": {
 		"_doc": "Variété des corps, présentation seule (crowd_variety.gd, enemy_variety.gd : looks, flinch, strike, death_styles) ; enabled false = ancien.",
 		"enabled": true,
