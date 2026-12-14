@@ -36,8 +36,8 @@
 		"radome": {
 			"label_key": "map.radome",
 			"sub_key": "map.radome.sub",
-			"time_key": "map.time.day",
-			"time": "day",
+			"time_key": "map.time.dusk",
+			"time": "dusk",
 			"scene": "res://src/levels/radome/radome_arena.tscn",
 			"reflection_probe": { "enabled": true, "min_quality": 1, "size": [66.0, 20.0, 66.0], "center": [0.0, 8.0, 0.0], "origin_offset": [0.0, -6.0, 0.0], "intensity": 1.0, "blend_distance": 2.0, "box_projection": false, "interior": false, "shadows": true, "ambient_mode": "environment", "ambient_color": "#000000", "ambient_energy": 1.0 },
 			"online": true,

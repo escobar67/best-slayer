@@ -1500,6 +1500,9 @@ msgstr "nuit"
 msgid "map.time.day"
 msgstr "jour"
 
+msgid "map.time.dusk"
+msgstr "crépuscule"
+
 msgid "map.button"
 msgstr "%s · %s"
 
