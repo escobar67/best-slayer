@@ -119,3 +119,61 @@ static func enchant_cursor(items: Array, index: int) -> int:
 			return i
 	return 0
 
+
+
+# --- Fiche v3 de l'onglet Arme (maquette forge v5, 2026-12-14) -----------------------------------------------------
+
+## Lignes de la liste de gauche, dans l'ordre : une par voie, puis les mutations (une ligne verrouillée tant que
+## `mutation_gate` les résume à une phrase). Chaque ligne : `action` (requête au serveur, "" si verrouillée),
+## `kind` ("track", "mutation" ou "locked"), `id`, `label`, `desc`, `stats`, `rank`, `max`, `done` (voie maîtrisée
+## ou mutation active).
+static func sheet_rows(offer: Dictionary, state: Dictionary, mutation_cfg: Dictionary, track_prefix: String) -> Array:
+	var out: Array = []
+	for track: Dictionary in offer.get("tracks", []):
+		var rank := int(track.get("rank", 0))
+		var top := int(track.get("max", 3))
+		out.append({"action": track_prefix + str(track["id"]), "kind": "track", "id": str(track["id"]),
+			"label": str(track.get("label", track["id"])), "desc": str(track.get("desc", "")),
+			"stats": track.get("stats", {}), "rank": rank, "max": top, "done": rank >= top})
+	var gate := mutation_gate(state, mutation_cfg)
+	if bool(gate["collapsed"]):
+		out.append({"action": "", "kind": "locked", "id": "mutations", "label": "", "desc": "", "stats": {},
+			"rank": 0, "max": 0, "done": false, "required": int(gate["required"])})
+		return out
+	var active: Array = state.get("mutations", [])
+	var listed: Dictionary = mutation_cfg.get("list", {})
+	for branch: String in listed:
+		var entry: Dictionary = listed[branch]
+		out.append({"action": branch, "kind": "mutation", "id": branch, "label": str(entry.get("label", branch)),
+			"desc": str(entry.get("desc", "")), "stats": entry.get("stats", {}), "rank": 0, "max": 0,
+			"done": active.has(branch)})
+	return out
+
+
+## Index de la ligne à montrer : celle de `action` si elle existe encore, sinon la première voie encore ouverte,
+## sinon la première ligne ; −1 si la liste est vide.
+static func sheet_pick(rows: Array, action: String) -> int:
+	for i in rows.size():
+		if action != "" and str((rows[i] as Dictionary)["action"]) == action:
+			return i
+	for i in rows.size():
+		var row: Dictionary = rows[i]
+		if row["kind"] != "locked" and not bool(row["done"]):
+			return i
+	return 0 if not rows.is_empty() else -1
+
+
+## Premier nombre d'une valeur affichée (« 3,08 m » → 3.08, « ×1,23 » → 1.23) ; 0 si aucun.
+static func first_number(text: String) -> float:
+	var m := RegEx.create_from_string("(\\d+)(?:[,.](\\d+))?").search(text)
+	if m == null:
+		return 0.0
+	return float(m.get_string(1) + ("." + m.get_string(2) if m.get_string(2) != "" else ""))
+
+
+## Vrai si la voie allonge une portée (schéma « avant / après » de la fiche) : une clé de stat contenant `reach`.
+static func is_reach(stats: Dictionary) -> bool:
+	for key: Variant in stats:
+		if str(key).contains("reach"):
+			return true
+	return false

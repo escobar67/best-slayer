@@ -69,3 +69,41 @@ func test_tidy_number_drops_useless_decimals_only() -> void:
 	assert_str(Model.tidy_number("×1,25")).is_equal("×1,25")
 	assert_str(Model.tidy_number("+10,2 % et 6,00 PV")).is_equal("+10,2 % et 6 PV")
 	assert_str(Model.tidy_number("52")).is_equal("52")
+
+
+# --- Fiche v3 de l'onglet Arme (2026-12-14) ---
+
+const OFFER := {"tracks": [{"id": "a", "label": "A", "rank": 3, "max": 3, "stats": {"x": 1}},
+	{"id": "b", "label": "B", "rank": 1, "max": 3, "stats": {"sword_reach_mult": 0.1}}]}
+
+
+func test_sheet_rows_lists_tracks_then_one_locked_line_below_rank_two() -> void:
+	var rows := Model.sheet_rows(OFFER, {"rank": 1, "mutations": []}, MUTATIONS, "track:")
+	assert_int(rows.size()).is_equal(3)
+	assert_str(str(rows[0]["action"])).is_equal("track:a")
+	assert_bool(bool(rows[0]["done"])).is_true()
+	assert_str(str(rows[2]["kind"])).is_equal("locked")
+	assert_int(int(rows[2]["required"])).is_equal(2)
+
+
+func test_sheet_rows_lists_each_mutation_once_unlocked() -> void:
+	var rows := Model.sheet_rows(OFFER, {"rank": 2, "mutations": ["tranchant"]}, MUTATIONS, "track:")
+	assert_int(rows.size()).is_equal(4)
+	assert_str(str(rows[2]["action"])).is_equal("tranchant")
+	assert_bool(bool(rows[2]["done"])).is_true()
+	assert_bool(bool(rows[3]["done"])).is_false()
+
+
+func test_sheet_pick_keeps_choice_else_first_open_track() -> void:
+	var rows := Model.sheet_rows(OFFER, {"rank": 1, "mutations": []}, MUTATIONS, "track:")
+	assert_int(Model.sheet_pick(rows, "track:a")).is_equal(0)
+	assert_int(Model.sheet_pick(rows, "")).is_equal(1)
+	assert_int(Model.sheet_pick([], "")).is_equal(-1)
+
+
+func test_first_number_reads_comma_decimals_and_reach_flag() -> void:
+	assert_float(Model.first_number("3,08 m")).is_equal_approx(3.08, 0.0001)
+	assert_float(Model.first_number("×1,23")).is_equal_approx(1.23, 0.0001)
+	assert_float(Model.first_number("—")).is_equal(0.0)
+	assert_bool(Model.is_reach({"sword_reach_mult": 0.1})).is_true()
+	assert_bool(Model.is_reach({"skill_damage_mult": 0.25})).is_false()

@@ -4621,3 +4621,102 @@ msgstr "Série"
 
 msgid "+%d %% dégâts"
 msgstr "+%d %% dégâts"
+
+msgid "pause.sheet.health"
+msgstr "Vie"
+
+msgid "pause.sheet.damage"
+msgstr "Dégâts"
+
+msgid "pause.sheet.speed"
+msgstr "Vitesse"
+
+msgid "pause.sheet.cooldown"
+msgstr "Recharge compétences"
+
+msgid "pause.sheet.items"
+msgstr "Objets"
+
+msgid "pause.sheet.augments"
+msgstr "Augments · %d"
+
+msgid "pause.sheet.run"
+msgstr "Cette partie"
+
+msgid "pause.sheet.kills"
+msgstr "Éliminations"
+
+msgid "pause.sheet.gold"
+msgstr "Or gagné"
+
+msgid "pause.sheet.taken"
+msgstr "Dégâts subis"
+
+msgid "pause.sheet.dealt"
+msgstr "Dégâts infligés"
+
+msgid "pause.sheet.level_role"
+msgstr "Niveau %d · %s"
+
+msgid "pause.sheet.no_items"
+msgstr "Aucun objet pour l'instant."
+
+msgid "pause.sheet.no_augments"
+msgstr "Aucun augment pour l'instant."
+
+msgid "pause.sheet.validate"
+msgstr "Valider"
+
+msgid "pause.sheet.back"
+msgstr "Reprendre"
+
+msgid "forge.sheet.rank_step"
+msgstr "Rang %d → %d"
+
+msgid "forge.sheet.cost"
+msgstr "Coût"
+
+msgid "forge.sheet.have"
+msgstr "Tu as %d"
+
+msgid "forge.sheet.forge"
+msgstr "Forger"
+
+msgid "forge.sheet.mutate"
+msgstr "Muter"
+
+msgid "forge.sheet.now_hit"
+msgstr "désormais touché"
+
+msgid "forge.sheet.resume"
+msgstr "Reprendre"
+
+msgid "practice.sheet.bosses"
+msgstr "Boss"
+
+msgid "practice.sheet.hero"
+msgstr "Héros"
+
+msgid "practice.sheet.progress"
+msgstr "Progression"
+
+msgid "practice.sheet.invincible"
+msgstr "Invincible"
+
+msgid "practice.sheet.cooldowns"
+msgstr "Recharges rapides"
+
+msgid "practice.sheet.damage"
+msgstr "Dégâts"
+
+msgid "practice.sheet.level_up"
+msgstr "Gagner un niveau"
+
+msgid "practice.sheet.close"
+msgstr "F1 · Fermer"
+
+msgid "practice.sheet.dps"
+msgstr "DPS · 5 s"
+
+msgid "practice.sheet.summoned"
+msgstr "Boss invoqué : %s"

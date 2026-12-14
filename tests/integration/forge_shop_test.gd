@@ -66,7 +66,10 @@ func test_shop_can_be_used_in_prep_and_buys_a_rank_in_a_hero_track() -> void:
 	assert_array(buttons.keys()).contains_exactly(["rallonge", "lame", "rappel"])
 	var rallonge: Button = buttons["rallonge"]
 	assert_bool(rallonge.disabled).is_false()
-	assert_object(get_viewport().gui_get_focus_owner()).is_same(rallonge)
+	# Onglet Arme v3 (`hud.json > forged_hud`) : le focus va à la ligne de la voie dans la fiche ; sinon au bouton
+	var sheet: Control = shop.get("sheet")
+	var focus_target: Control = rallonge if sheet == null else sheet.find_child("Row_rallonge", true, false)
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(focus_target)
 	# chaque voie dit ce qu'elle change, en unités du jeu
 	assert_str(_effect_text(shop, "rallonge")).contains("Portée du combo d’épée : 2,8 m → 3,08 m")
 	rallonge.pressed.emit()
@@ -378,8 +381,15 @@ func test_unaffordable_track_is_disabled_with_a_short_reason() -> void:
 	assert_bool(button.disabled).is_true()
 	assert_bool(reason.visible).is_true()
 	assert_str(reason.text).is_equal("Il manque 20 or et 1 ferrite")
-	# Rien d'achetable : le focus va au bouton « Reprendre la partie »
-	assert_object(get_viewport().gui_get_focus_owner()).is_same(shop.get("_close_button"))
+	var sheet: Control = shop.get("sheet")
+	if sheet == null:
+		# Rien d'achetable : le focus va au bouton « Reprendre la partie »
+		assert_object(get_viewport().gui_get_focus_owner()).is_same(shop.get("_close_button"))
+	else:
+		# Fiche v3 : la liste reste lisible au clavier ; le bouton FORGER est grisé et le motif écrit dessous
+		assert_object(get_viewport().gui_get_focus_owner()).is_same(sheet.find_child("Row_rallonge", true, false))
+		assert_bool((sheet.find_child("ForgeButton", true, false) as Button).disabled).is_true()
+		assert_str((sheet.find_child("Reason", true, false) as Label).text).is_equal("Il manque 20 or et 1 ferrite")
 
 
 func test_mastered_track_shows_mastered_instead_of_a_button() -> void:
@@ -392,7 +402,10 @@ func test_mastered_track_shows_mastered_instead_of_a_button() -> void:
 	assert_bool((shop.get("_track_buttons")["rallonge"] as Button).visible).is_false()
 	assert_bool((shop.get("_track_mastered")["rallonge"] as Control).visible).is_true()
 	assert_int((shop.get("_track_previews")["rallonge"] as Node).get_child_count()).is_equal(0)
-	assert_object(get_viewport().gui_get_focus_owner()).is_same(shop.get("_track_buttons")["lame"])
+	var sheet: Control = shop.get("sheet")
+	var focus_target: Control = shop.get("_track_buttons")["lame"] if sheet == null \
+		else sheet.find_child("Row_lame", true, false)
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(focus_target)
 
 
 func test_no_visible_text_of_the_screen_is_below_20_px() -> void:

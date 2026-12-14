@@ -162,8 +162,8 @@ func test_player_stats_credit_the_hero_who_hits_and_kills() -> void:
 	Combat.events().hit_landed.emit(packet, enemy)
 	server.call("_on_kill_credit", enemy, heroes[1])
 	# Assert
-	assert_dict(server.call("player_stats", 2) as Dictionary).is_equal({"kills": 1, "damage": 40})
-	assert_dict(server.call("player_stats", 1) as Dictionary).is_equal({"kills": 0, "damage": 0})
+	assert_dict(server.call("player_stats", 2) as Dictionary).is_equal({"kills": 1, "damage": 40, "taken": 0})
+	assert_dict(server.call("player_stats", 1) as Dictionary).is_equal({"kills": 0, "damage": 0, "taken": 0})
 	assert_int(int(server.get("damage_dealt"))).is_equal(40)
 
 

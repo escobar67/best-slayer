@@ -18,6 +18,9 @@ const Model := preload("res://src/ui/forge_shop_model.gd")
 const LocalInput := preload("res://src/gameplay/player/local_input.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const Enchantments := preload("res://src/gameplay/items/enchantments.gd")
+const HudForgeSkin := preload("res://src/ui/hud_forge_skin.gd")
+const ForgeSheet := preload("res://src/ui/forge_sheet.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 ## Valeur « après » d'une amélioration (même vert que les aperçus des cartes d'objet).
 const BETTER := Color(0.55, 0.95, 0.6)
@@ -113,6 +116,9 @@ var _tracks_for := ""
 var _paused_by_me := false
 ## Lecteur d'entrées du héros local retenu pendant que l'écran est ouvert (coop : aucune commande ne passe derrière).
 var _held_input: Node
+## Onglet Arme v3 (maquette forge v5) quand `hud.json > forged_hud` est actif ; null sinon (ancienne plaque).
+var sheet: Control
+var _plate_center: Control
 
 
 func _ready() -> void:
@@ -246,6 +252,7 @@ func _build() -> void:
 	var center := CenterContainer.new()
 	_panel.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_plate_center = center
 	var plate := PanelContainer.new()
 	plate.name = "Plate"
 	plate.custom_minimum_size.x = PLATE_WIDTH
@@ -263,7 +270,21 @@ func _build() -> void:
 	_build_mutations(box)
 	_build_enchants(box)
 	_build_footer(box)
+	if HudForgeSkin.enabled(GameData.get_domain("hud")):
+		_build_sheet()
 	_panel.hide()
+
+
+## Onglet Arme v3 : la fiche couvre l'écran ; l'ancienne plaque ne sert plus qu'à l'onglet Enchanter.
+func _build_sheet() -> void:
+	sheet = ForgeSheet.new()
+	sheet.name = "ForgeSheet"
+	_panel.add_child(sheet)
+	sheet.buy_requested.connect(_buy)
+	sheet.tab_requested.connect(func(tab: String) -> void:
+		_tab = tab
+		_refresh()
+		_focus_available())
 
 
 ## En-tête : titre et présentation de Vulcain 2.0 à gauche, arme à droite (la bourse est sur la ligne des onglets).
@@ -797,6 +818,11 @@ func _refresh_tabs() -> void:
 	_tracks_row.visible = weapon
 	_mutations.visible = weapon
 	_enchant_section.visible = not weapon and host
+	if sheet != null:
+		_plate_center.visible = not weapon
+		sheet.visible = weapon
+		if weapon:
+			sheet.call("refresh", server, _slot())
 
 
 func _refresh_enchants() -> void:
@@ -1022,6 +1048,11 @@ func _buy(action: String) -> void:
 	_status.add_theme_color_override("font_color", BETTER if reason == "" else WARN)
 	if reason != "":
 		_status.text = server.forge_text(reason, action, _slot())
+	if sheet != null:
+		sheet.call("set_status", _status.text, BETTER if reason == "" else WARN)
+		if _tab == "weapon":
+			sheet.call("focus_first")
+			return
 	var focused := get_viewport().gui_get_focus_owner() as Button
 	if focused == null or focused.disabled or not focused.is_visible_in_tree():
 		_focus_available()
@@ -1032,6 +1063,9 @@ func _focus_available() -> void:
 	if _tab == "items":
 		order.append_array(_enchant_buttons)
 		order.append_array([_enchant_next, _tab_weapon])
+	elif sheet != null:
+		sheet.call("focus_first")
+		return
 	else:
 		order.append_array(_track_buttons.values())
 		order.append_array([_edge, _echo])

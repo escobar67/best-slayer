@@ -47,6 +47,9 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		scenario = args[0]
+	if scenario == "practice":
+		TranslationServer.set_locale("fr")
+		root.get_node("MatchSettings").set("practice", true)
 	change_scene_to_file("res://src/levels/arena/arena.tscn")
 	await _wait(2)
 	arena = current_scene
@@ -157,6 +160,41 @@ func _scenario_end() -> void:
 
 
 ## Pause en pleine vague (story menus-et-hub-004, CA-06) : « Suspendre » grisé.
+## Pause v3 : héros avec des objets et des augments de kit, partie entamée.
+## Panneau F1 du mode Entraînement (v3, 2026-12-14) : ouvert, boss invoqué, invincible actif.
+func _scenario_practice() -> void:
+	await _wait(10)
+	var panel := arena.get_node_or_null("PracticePanel")
+	if panel == null:
+		print("NO PANEL")
+		return
+	panel.call("toggle")
+	panel.call("_toggle_invincible")
+	panel.call("_summon", "contremaitre")
+	await _wait(30)
+	await _shot("practice-v3-%s.png" % DATE)
+
+
+func _scenario_pausefull() -> void:
+	var loot: Dictionary = load("res://src/core/game_data.gd").get_domain("loot_items")
+	var by_id := {}
+	for it: Dictionary in loot["items"]:
+		by_id[str(it["id"])] = it
+	var hero_id := str(player.get("hero_id"))
+	var kit := (loot["items"] as Array).filter(func(it: Dictionary) -> bool: return str(it.get("hero", "")) == hero_id and str(it.get("kit", "")) != "")
+	for id: String in ["lame_aiguisee", "lame_aiguisee", "bottes_legeres", "dague_phase", "gant_surcharge", "puissance_epique"]:
+		if by_id.has(id):
+			player.call("add_item", by_id[id])
+	for i in mini(kit.size(), 3):
+		player.call("add_item", kit[i])
+	wm.call("_start_next_wave")
+	await _wait(30)
+	_keep_alive()
+	_set_health(0.54)
+	_pause_menu().call("open")
+	await _shot("pause-v3-%s.png" % DATE)
+
+
 func _scenario_pause() -> void:
 	wm.call("_start_next_wave")
 	await _wait(30)

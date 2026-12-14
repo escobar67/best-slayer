@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-14 (Claude, fil « Refaire le HUD et les menus », 2e lot) : **pause, level-up, forge (onglet Arme) et F1 en
+  v3**. Pause : fiche du héros (`pause_sheet.gd`, logique `pause_sheet_model.gd` ; portrait `hud.json > pause_sheet`),
+  le menu de pause est déplacé dans sa colonne de gauche ; `MatchServer.player_stats` compte aussi les dégâts subis
+  (`taken`). Level-up : cadres fer / argent / or (`assets/ui/v3/card_*_1x.png`) et texte centré. Forge : onglet Arme
+  refait (`forge_sheet.gd`, liste des voies + fiche, schéma de portée, coût « Tu as N », bouton FORGER), l'onglet
+  Enchanter garde l'ancienne plaque. F1 : panneau sombre à droite, compteur DPS sur 5 s, Ctrl+1 à 4 invoquent les
+  boss. Tout suit `hud.json > forged_hud > enabled`. Captures `pause-v3-*`, `levelup-rarities-2026-12-14`,
+  `forge-ecran-hud3-v3-*`, `practice-v3-v3`.
 - 2026-12-14 (Claude, fil « Refaire le HUD et les menus ») : **HUD de combat v3 « fer forgé »** d'après la maquette
   validée par Juan David (`hud_forge_skin.gd`, réglages `hud.json > forged_hud`, `enabled: false` = ancien HUD) : vie
   et XP en bas à gauche dans un cadre de fer, série « ×N · +N % dégâts » avec jauge en haut à gauche

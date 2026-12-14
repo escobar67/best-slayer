@@ -11,6 +11,16 @@ const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const LevelupModel := preload("res://src/ui/levelup_model.gd")
 const Transformations := preload("res://src/gameplay/items/transformations.gd")
 const CardArt := preload("res://src/ui/levelup_card_art.gd")
+const HudForgeSkin := preload("res://src/ui/hud_forge_skin.gd")
+const GameData := preload("res://src/core/game_data.gd")
+const UiFonts := preload("res://src/core/ui_fonts.gd")
+## Cadres v3 par famille de rareté (maquette du 2026-12-14) : fer (commun, rare), argent violet (super rare, épique),
+## or (légendaire, unique). La rareté se lit aussi au libellé et à la couleur.
+const FORGED_FRAMES := {
+	"commun": "res://assets/ui/v3/card_common_1x.png", "rare": "res://assets/ui/v3/card_common_1x.png",
+	"super_rare": "res://assets/ui/v3/card_epic_1x.png", "epique": "res://assets/ui/v3/card_epic_1x.png",
+	"legendaire": "res://assets/ui/v3/card_legendary_1x.png", "unique": "res://assets/ui/v3/card_legendary_1x.png",
+}
 
 ## Hauteur minimale avec l'illustration (audit visuel 2026-12-03, axe 8 : 380 → 450)
 const CARD_SIZE := Vector2(330, 450)
@@ -131,6 +141,10 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 	button.custom_minimum_size = Vector2(BAND_WIDTH, 0.0) if band else CARD_SIZE
 	var style := UiTheme.card_style(color)
 	var hover := UiTheme.card_style(color, true)
+	var forged := not band and HudForgeSkin.enabled(GameData.get_domain("hud"))
+	if forged:
+		style = forged_frame(rarity, false)
+		hover = forged_frame(rarity, true)
 	var body := BAND_BODY if band else BODY
 	var width := BAND_TEXT_WIDTH if band else TEXT_WIDTH
 	if band:
@@ -168,6 +182,7 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 	frame.name = "Frame"
 	frame.rank = rank
 	frame.color = color
+	frame.visible = not forged or rank >= 5   # v3 : le cadre de fer / argent / or porte la rareté
 	button.add_child(frame)
 
 	var box := VBoxContainer.new()
@@ -191,6 +206,11 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 	item_name.name = "Name"
 	item_name.add_theme_font_override("font", UiTheme.title_font())
 	box.add_child(item_name)
+	if forged:
+		rarity_line.add_theme_font_override("font", UiFonts.celeste_tech())
+		rarity_line.add_theme_color_override("font_color", color.lerp(Color8(226, 204, 151), 0.35))
+		item_name.add_theme_font_size_override("font_size", 30)
+		item_name.add_theme_color_override("font_color", Color8(237, 230, 214))
 	if unique and not band:
 		box.add_child(label(_t("Objet généré"), body, UiTheme.GOLD, width))
 	var tags := LevelupModel.tags_for(item)
@@ -225,6 +245,8 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 			if bool(progress["completes"]):
 				transfo.add_theme_font_override("font", UiTheme.tech_font())
 			box.add_child(transfo)
+	if forged:
+		_center_forged(box)
 	var min_height := 0.0 if band else CARD_SIZE.y
 	var padding := 34.0 if band else 68.0
 	var fit_content := func() -> void:
@@ -235,6 +257,37 @@ static func build(item: Dictionary, index: int, player: Node, on_pick: Callable,
 	if band:
 		set_band_selected(button, false)
 	return button
+
+
+## Carte v3 (maquette level-up v5) : texte centré, étiquettes en petites capitales sobres, description en encre.
+static func _center_forged(box: VBoxContainer) -> void:
+	for child in box.get_children():
+		var l := child as Label
+		if l == null:
+			continue
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if l.name == &"Tags":
+			l.uppercase = true
+			l.add_theme_font_override("font", UiFonts.celeste_tech())
+			l.add_theme_color_override("font_color", Color8(181, 173, 158))
+		elif l.name == &"Name" or l.name == &"Rarity":
+			continue
+		elif l.get_theme_color("font_color").is_equal_approx(Color(0.85, 0.85, 0.9)):
+			l.add_theme_color_override("font_color", Color8(222, 214, 198))
+
+
+## Cadre v3 de la rareté `rarity` (9 tranches) ; `lit` : survol / sélection, un peu plus clair.
+static func forged_frame(rarity: String, lit: bool) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = load(str(FORGED_FRAMES.get(rarity, FORGED_FRAMES["commun"])))
+	sb.texture_margin_left = 26
+	sb.texture_margin_right = 26
+	sb.texture_margin_top = 26
+	sb.texture_margin_bottom = 26
+	sb.set_content_margin_all(0)
+	if lit:
+		sb.modulate_color = Color(1.25, 1.2, 1.15)
+	return sb
 
 
 ## Bande de cartes : la carte sélectionnée est mise en avant (cadre éclairé) ; toutes restent compactes (rareté, nom,

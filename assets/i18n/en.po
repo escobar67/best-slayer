@@ -4592,3 +4592,102 @@ msgstr "Streak"
 
 msgid "+%d %% dégâts"
 msgstr "+%d%% damage"
+
+msgid "pause.sheet.health"
+msgstr "Health"
+
+msgid "pause.sheet.damage"
+msgstr "Damage"
+
+msgid "pause.sheet.speed"
+msgstr "Speed"
+
+msgid "pause.sheet.cooldown"
+msgstr "Skill cooldown"
+
+msgid "pause.sheet.items"
+msgstr "Items"
+
+msgid "pause.sheet.augments"
+msgstr "Augments · %d"
+
+msgid "pause.sheet.run"
+msgstr "This run"
+
+msgid "pause.sheet.kills"
+msgstr "Kills"
+
+msgid "pause.sheet.gold"
+msgstr "Gold earned"
+
+msgid "pause.sheet.taken"
+msgstr "Damage taken"
+
+msgid "pause.sheet.dealt"
+msgstr "Damage dealt"
+
+msgid "pause.sheet.level_role"
+msgstr "Level %d · %s"
+
+msgid "pause.sheet.no_items"
+msgstr "No items yet."
+
+msgid "pause.sheet.no_augments"
+msgstr "No augments yet."
+
+msgid "pause.sheet.validate"
+msgstr "Confirm"
+
+msgid "pause.sheet.back"
+msgstr "Resume"
+
+msgid "forge.sheet.rank_step"
+msgstr "Rank %d → %d"
+
+msgid "forge.sheet.cost"
+msgstr "Cost"
+
+msgid "forge.sheet.have"
+msgstr "You have %d"
+
+msgid "forge.sheet.forge"
+msgstr "Forge"
+
+msgid "forge.sheet.mutate"
+msgstr "Mutate"
+
+msgid "forge.sheet.now_hit"
+msgstr "now in reach"
+
+msgid "forge.sheet.resume"
+msgstr "Resume"
+
+msgid "practice.sheet.bosses"
+msgstr "Bosses"
+
+msgid "practice.sheet.hero"
+msgstr "Hero"
+
+msgid "practice.sheet.progress"
+msgstr "Progression"
+
+msgid "practice.sheet.invincible"
+msgstr "Invincible"
+
+msgid "practice.sheet.cooldowns"
+msgstr "Fast cooldowns"
+
+msgid "practice.sheet.damage"
+msgstr "Damage"
+
+msgid "practice.sheet.level_up"
+msgstr "Gain a level"
+
+msgid "practice.sheet.close"
+msgstr "F1 · Close"
+
+msgid "practice.sheet.dps"
+msgstr "DPS · 5 s"
+
+msgid "practice.sheet.summoned"
+msgstr "Boss summoned: %s"
