@@ -373,7 +373,7 @@
 					{"bone": "RightLeg", "tip": "RightFoot", "radius": 0.18, "mass": 10, "joint": "hinge"}
 				]
 			},
-			"_look_doc": "Fondu dans le décor (2026-12-12) : carte de rugosité Tripo très lisse, donc reflet (specular, 0,5 = PBR) et liseré (rim, rim_tint 1 = couleur de la lumière) baissés ; DA 2026-12-14 : matière commune des machines (saturation, tint quasi neutre).",
+			"_look_doc": "Fondu dans le décor (2026-12-12) : carte de rugosité Tripo très lisse, donc reflet (specular, 0,5 = PBR) et liseré (rim, rim_tint 1 = couleur de la lumière) baissés ; DA 2026-12-14 : matière commune.",
 			"scale": 3.15,
 			"_scale_doc": "×1,5 (audit AAA point 14) ; la capsule de contremaitre.tscn suit.",
 			"clip_alias": {
