@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-14 (Claude, fil DA) : **lot boss** de la DA globale — matière commune des machines sur les 4 boss
+  (`bosses.json > <boss> > model` : saturation 0,45 à 0,65, teinte quasi neutre ; doré et orange vif des corps retirés,
+  lueurs gardées). Test `tests/unit/bosses/boss_look_test.gd` ; capture `tools/qa/capture_da_boss.gd`, planche
+  `production/qa/evidence/da-globale-2026-12-14/planche-boss-matiere.jpg`. Reste : lot interface (filets).
 - 2026-12-14 (Claude, fil « graphismes ») : lot 4, **lumière de La Fonderie selon la DA validée** (§ 3 et § 6) et
   **ombres réalistes**. Barres blanches retirées : lampes et lumières des alcôves cuivre ambré (`alcoves > neon_color,
   light_color` #E8A25A), lune blanc lunaire #D8E4F0 (clé froide). Ombre de la lune (Juan David : « comme dans la vraie

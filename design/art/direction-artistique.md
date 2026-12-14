@@ -152,7 +152,9 @@ Réglages essayés : `enemies.json > look` (saturation, teinte, liseré communs 
 ## 12. Déploiement proposé (après validation, un lot = une PR)
 
 1. Ennemis (matière commune, couleur de rôle localisée) — prêt, c'est la planche.
-2. Boss : même matière commune, point lumineux de faiblesse.
+2. Boss : même matière commune, point lumineux de faiblesse. **Fait le 2026-12-14** : `bosses.json > <boss> > model`
+   (saturation 0,45 à 0,65, teinte quasi neutre) ; le doré et l'orange vif des corps disparaissent, les lueurs
+   (gueule, cœur, fourneau) restent saturées. Captures `boss-<boss>-avant/apres.jpg`.
 3. Lumière des arènes : paire chaude/froide de chaque arène, retrait des barres blanches (avec le fil « graphismes »,
    qui tient l'éclairage).
 4. Interface : couleur froide de l'arène sur les filets.
