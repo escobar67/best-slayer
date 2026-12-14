@@ -111,3 +111,34 @@ func test_spawn_points_stand_in_front_of_own_foreuse() -> void:
 	for p in pts:
 		assert_str(Rules.zone_of(p, layout)).is_equal("bleu")
 		assert_float(p.x).is_less(Rules.foreuse_pos("bleu", layout).x)
+
+
+# --- Boss commun du centre (audit pvp-equilibrage §3.6) ---
+
+func test_centre_boss_appears_only_at_the_11_30_and_17_30_breaches() -> void:
+	assert_int(Rules.centre_boss_slot(690.0, deb)).is_equal(0)
+	assert_int(Rules.centre_boss_slot(1050.0, deb)).is_equal(1)
+	assert_int(Rules.centre_boss_slot(510.0, deb)).is_equal(-1)
+	assert_int(Rules.centre_boss_slot(150.0, deb)).is_equal(-1)
+
+
+func test_centre_boss_hp_is_1750_times_wave_health_multiplier() -> void:
+	assert_float(Rules.centre_boss_hp(6.5, deb)).is_equal_approx(11375.0, 0.01)
+	assert_float(Rules.centre_boss_hp(0.2, deb)).is_equal_approx(1750.0, 0.01)   # jamais sous la base
+
+
+func test_centre_boss_goes_to_most_damage_last_hit_breaks_near_ties() -> void:
+	assert_str(Rules.centre_boss_winner({"rouge": 7000.0, "bleu": 4000.0}, "bleu", deb)).is_equal("rouge")
+	assert_str(Rules.centre_boss_winner({"rouge": 6000.0, "bleu": 5800.0}, "bleu", deb)).is_equal("bleu")
+	assert_str(Rules.centre_boss_winner({"rouge": 0.0, "bleu": 0.0}, "", deb)).is_equal("")
+
+
+func test_centre_boss_reward_catch_up() -> void:
+	var even := Rules.centre_boss_reward(2.0, 0, 0.0, deb)
+	assert_float(float(even["rancune"])).is_equal_approx(70.0, 0.01)
+	assert_float(float(even["repair"])).is_equal_approx(0.06, 0.0001)
+	var leader := Rules.centre_boss_reward(2.0, 2, 30.0, deb)
+	assert_float(float(leader["rancune"])).is_equal_approx(52.5, 0.01)
+	assert_float(float(leader["repair"])).is_equal(0.0)
+	var behind := Rules.centre_boss_reward(2.0, 0, -12.0, deb)
+	assert_float(float(behind["rancune"])).is_equal_approx(87.5, 0.01)

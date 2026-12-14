@@ -20,6 +20,16 @@
   `tools/art/planche_da_globale.py`). PR brouillon : en attente de validation de Juan David, ne pas fusionner avant.
   Partage avec le fil « graphismes » : lui tient éclairage, post-traitement, shaders ; ce fil tient design/art/ et la
   matière des ennemis.
+- 2026-12-13 nuit (Claude, fil « Finir le mode PvP à fond », Juan David : « continue et améliore », « j'attends un rendu
+  de jeu AAA ») : **boss commun du centre** (`src/gameplay/pvp/centre_boss.gd`, audit pvp-equilibrage §3.6) : le
+  Contremaître sort dans la fosse aux Brèches de 11:30 et 17:30 (PV = 1 750 × H(w)), ne vise que les héros dans la
+  fosse et n'en sort pas (couche 32, y compris pendant sa charge) ; l'équipe qui lui fait le plus de dégâts gagne
+  35 × s(w) Rancune (rattrapage), une offre de boss par héros et +6 % de Foreuse ; il se retire à la fermeture.
+  HUD : part des dégâts « nous / eux », annonces, « Brèches + BOSS dans … ». **Rendu** : Foreuse refaite (vis sans fin
+  qui fore, cœur et voyants de PV à la couleur relative de l'équipe, pistons, poussière, lumière), herses de fer des
+  Brèches qui s'enfoncent dans le sol à l'ouverture (montants, linteau, lumière), parapet de la fosse, 4 braseros,
+  douche de lumière sur le boss. Fosse r 11 m. Réglages `pvp.json > modes.debordement > centre_boss`. data_version 235.
+  Tests : `debordement_rules_test.gd` (+4), `debordement_arena_test.gd` (+2 : boss battu et récompensé, boss retiré).
 - 2026-12-13 soir (Claude, fil « Finir le mode PvP à fond », Juan David : « on focalise le PvP ») : **Débordement
   jouable en 2v2 contre des robots** (étape 1 : arène, Foreuses, Brèches, envois). Scène
   `src/levels/pvp/debordement_arena.tscn` (F6 ; hérite de La Fonderie, `arena_debordement.json` : moitiés de 30 m,
