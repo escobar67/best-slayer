@@ -415,6 +415,9 @@ func _on_boss(boss: Node) -> void:
 		# Référence faible : le boss peut être libéré avant l'appel différé (fin de partie, changement de scène) ;
 		# un Object libéré passé à call_deferred faisait échouer l'appel et la carte de mort n'était jamais traitée.
 		_boss_died.call_deferred(data, weakref(boss)))
+	if boss.has_meta("pvp_centre"):
+		# Boss commun du Débordement : il peut se retirer sans mourir (fermeture des Brèches) ; la barre part avec lui
+		boss.tree_exiting.connect(func() -> void: _set_boss_mode(false))
 	_boss_bar.call("set_health", float(boss.get("health")), float(boss.get("max_health")))
 	var stagger_config: Dictionary = boss.get("stagger_cfg")
 	_stagger_bar.max_value = float(stagger_config.get("threshold", 100.0))

@@ -4594,3 +4594,21 @@ msgstr "recharge d'équipe"
 
 msgid "pvp.refuse.unknown"
 msgstr "indisponible"
+
+msgid "Le boss se retire sous terre — personne ne l'emporte"
+msgstr "Le boss se retire sous terre — personne ne l'emporte"
+
+msgid "Brèches + BOSS dans %d:%02d"
+msgstr "Brèches + BOSS dans %d:%02d"
+
+msgid "BOSS  nous %d %%  ·  eux %d %%"
+msgstr "BOSS  nous %d %%  ·  eux %d %%"
+
+msgid "%s surgit dans la fosse — le plus de dégâts l'emporte"
+msgstr "%s surgit dans la fosse — le plus de dégâts l'emporte"
+
+msgid "BOSS REMPORTÉ  +%d Rancune · offre de boss · Foreuse +%d %%"
+msgstr "BOSS REMPORTÉ  +%d Rancune · offre de boss · Foreuse +%d %%"
+
+msgid "L'adversaire remporte le boss"
+msgstr "L'adversaire remporte le boss"

@@ -4565,3 +4565,21 @@ msgstr "team cooldown"
 
 msgid "pvp.refuse.unknown"
 msgstr "unavailable"
+
+msgid "Le boss se retire sous terre — personne ne l'emporte"
+msgstr "The boss sinks back underground — nobody wins it"
+
+msgid "Brèches + BOSS dans %d:%02d"
+msgstr "Breaches + BOSS in %d:%02d"
+
+msgid "BOSS  nous %d %%  ·  eux %d %%"
+msgstr "BOSS  us %d %%  ·  them %d %%"
+
+msgid "%s surgit dans la fosse — le plus de dégâts l'emporte"
+msgstr "%s rises in the pit — most damage wins it"
+
+msgid "BOSS REMPORTÉ  +%d Rancune · offre de boss · Foreuse +%d %%"
+msgstr "BOSS WON  +%d Grudge · boss offer · Drill +%d %%"
+
+msgid "L'adversaire remporte le boss"
+msgstr "The enemy wins the boss"

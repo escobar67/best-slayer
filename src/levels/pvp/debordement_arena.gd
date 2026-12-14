@@ -42,7 +42,7 @@ func _ready() -> void:
 	var decor: Node = terrain.get("decor") if terrain != null else null
 	var mats := {}
 	if decor != null:
-		mats = {"steel": decor.get("steel"), "rust": decor.get("rust")}
+		mats = {"steel": decor.get("steel"), "rust": decor.get("rust"), "decor": decor}
 	var layout := DebordementLayout.new()
 	add_child(layout)
 	layout.build(data.get("layout", {}), (GameData.get_domain("pvp").get("modes", {}) as Dictionary).get("debordement", {}),

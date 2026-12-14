@@ -537,7 +537,8 @@ func _start_ram_run() -> void:
 	_ram_from = Vector3(global_position.x, 0.0, global_position.z)
 	if _ram_mask < 0:
 		_ram_mask = collision_mask
-	collision_mask = 1
+	# Charge : seulement le décor (et, en Débordement, les barrières de la fosse, couche 32 : il ne sort pas par les Brèches)
+	collision_mask = 1 | (_ram_mask & 32)
 	for mark: MeshInstance3D in _marks:
 		BossZones.set_progress(mark, 1.0)
 	Audio.play("boss_charge_depart", global_position)   # jet de vapeur, plus l'impact générique (audit P0-6)
