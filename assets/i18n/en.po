@@ -4583,3 +4583,61 @@ msgstr "BOSS WON  +%d Grudge · boss offer · Drill +%d %%"
 
 msgid "L'adversaire remporte le boss"
 msgstr "The enemy wins the boss"
+
+# Objets spéciaux PvP (pvp_items.json > items > description)
+msgid "Après un coup reçu d'au moins 3 % de tes PV max : bouclier de 10 % de tes PV max pendant 4 s (recharge 10 s)."
+msgstr "After taking a hit of at least 3% of your max HP: shield worth 10% of your max HP for 4 s (10 s cooldown)."
+
+msgid "Ton dash laisse une traînée de 2 s qui ralentit les monstres de 35 % (héros adverses : 20 %)."
+msgstr "Your dash leaves a 2 s trail that slows monsters by 35% (enemy heroes: 20%)."
+
+msgid "+8 d'armure. Plus tu es blessé, plus tes coups repoussent (jusqu'à ×2 ; ×1,5 contre un héros)."
+msgstr "+8 armor. The more hurt you are, the harder your hits knock back (up to ×2; ×1.5 against a hero)."
+
+msgid "Après une esquive réussie pendant ton dash : furtif 1 s, les monstres te perdent (recharge 8 s)."
+msgstr "After a successful dodge during your dash: stealth for 1 s, monsters lose you (8 s cooldown)."
+
+msgid "Chaque ennemi tué à moins de 3 m te rend 1 % de tes PV max (Élite 4 %, héros 6 %) ; ton allié proche en reçoit la moitié."
+msgstr "Each enemy killed within 3 m restores 1% of your max HP (Elite 4%, hero 6%); your nearby ally gets half."
+
+msgid "Après 3 s de course sans être touché, ton prochain dash va deux fois plus loin."
+msgstr "After 3 s of running without being hit, your next dash goes twice as far."
+
+msgid "Sous 25 % de PV : +25 % de vitesse de déplacement (+15 % si un héros t'a touché depuis moins de 4 s)."
+msgstr "Below 25% HP: +25% movement speed (+15% if a hero hit you less than 4 s ago)."
+
+msgid "Un monstre sous 10 % de PV (Élite 5 %, héros 8 %) tombe au premier coup. Boss : +20 % de dégâts sous 10 %."
+msgstr "A monster below 10% HP (Elite 5%, hero 8%) falls to the first hit. Bosses: +20% damage below 10%."
+
+msgid "Chaque coup de compétence rebondit sur l'ennemi le plus proche à 4 m pour 20 % des dégâts (4 rebonds par lancer)."
+msgstr "Each skill hit bounces to the nearest enemy within 4 m for 20% of the damage (4 bounces per cast)."
+
+msgid "Un ultime qui touche te rend 10 % de tes PV max, +2 % par ennemi en plus (+5 % par héros), 20 % au plus."
+msgstr "An ultimate that hits restores 10% of your max HP, +2% per extra enemy (+5% per hero), 20% at most."
+
+msgid "3 coups reçus en 3 s : onde qui repousse, brise la garde et retire 30 % d'armure pendant 3 s (recharge 6 s)."
+msgstr "3 hits taken within 3 s: a wave that pushes back, breaks guards and removes 30% armor for 3 s (6 s cooldown)."
+
+msgid "Quand un allié à 12 m ou moins tombe : bouclier de 25 % de tes PV max pendant 5 s (recharge 20 s)."
+msgstr "When an ally within 12 m falls: shield worth 25% of your max HP for 5 s (20 s cooldown)."
+
+msgid "Après 2 s immobile : +25 d'armure, perdue 0,5 s après avoir bougé."
+msgstr "After standing still for 2 s: +25 armor, lost 0.5 s after moving."
+
+msgid "Tes coups te soignent de 4 % des dégâts infligés. Tu subis 10 % de dégâts en plus."
+msgstr "Your hits heal you for 4% of the damage dealt. You take 10% more damage."
+
+msgid "Toucher 3 ennemis différents en 2 s les ralentit de 30 % pendant 2 s (héros : 20 %, 1,2 s ; recharge 4 s)."
+msgstr "Hitting 3 different enemies within 2 s slows them by 30% for 2 s (heroes: 20%, 1.2 s; 4 s cooldown)."
+
+msgid "Les monstres tués lâchent parfois une bourse d'or (environ une sur 8 ; Élite : toujours, ×6)."
+msgstr "Slain monsters sometimes drop a gold purse (about one in 8; Elites: always, ×6)."
+
+msgid "Chaque ouverture de Brèche te donne une relance gratuite (2 en réserve au plus)."
+msgstr "Each Breach opening gives you a free reroll (2 stored at most)."
+
+msgid "Chaque coup qui touche sans que tu sois touché : +2 % de dégâts, jusqu'à +20 % (+10 % contre un héros). Remis à zéro au premier coup reçu ou après 3 s sans toucher."
+msgstr "Each hit that lands while you are not hit: +2% damage, up to +20% (+10% against a hero). Reset by the first hit taken or after 3 s without hitting."
+
+msgid "10 premières secondes de chaque vague : +15 % de vitesse de déplacement pour toi et ton allié."
+msgstr "First 10 seconds of each wave: +15% movement speed for you and your ally."

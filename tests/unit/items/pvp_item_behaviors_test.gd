@@ -1,0 +1,178 @@
+extends GdUnitTestSuite
+## Règles pures des objets spéciaux PvP (audit objets PvP du 2026-12-13 §1.1 et §1.3 ; `pvp_item_behaviors.gd`).
+
+const B := preload("res://src/gameplay/items/pvp_item_behaviors.gd")
+const TPS := 60
+
+
+func _p(id: String) -> Dictionary:
+	return ((B.catalog()["items"] as Dictionary)[id] as Dictionary)["params"]
+
+
+# --- P-Soins-objets ---
+
+func test_wound_reduces_item_heal() -> void:
+	assert_float(B.wounded_heal(10.0, true, 0.6)).is_equal_approx(6.0, 0.001)
+	assert_float(B.wounded_heal(10.0, false, 0.6)).is_equal_approx(10.0, 0.001)
+	assert_float(B.wounded_heal(-3.0, false, 0.6)).is_equal(0.0)
+
+
+# --- Pacte de sang ---
+
+func test_blood_pact_heals_a_share_of_dealt_damage() -> void:
+	assert_float(B.lifesteal(50.0, 0.04, 1)).is_equal_approx(2.0, 0.001)
+	assert_float(B.lifesteal(0.0, 0.04, 1)).is_equal(0.0)
+
+
+func test_blood_pact_data_matches_audit() -> void:
+	assert_float(float(_p("pacte_sang")["lifesteal"])).is_equal_approx(0.04, 0.0001)
+	assert_float(float(_p("pacte_sang")["damage_taken_mult_add"])).is_equal_approx(0.1, 0.0001)
+
+
+# --- Pari du combat ---
+
+func test_bet_gains_one_stack_per_tick_and_caps() -> void:
+	assert_int(B.bet_step(3, 10, 12, 10)).is_equal(4)
+	assert_int(B.bet_step(3, 12, 12, 10)).is_equal(3)   # même tick : une attaque qui touche 5 monstres compte une fois
+	assert_int(B.bet_step(10, 1, 50, 10)).is_equal(10)
+
+
+func test_bet_bonus_is_capped_lower_against_heroes() -> void:
+	assert_float(B.bet_bonus(4, 0.02, 0.2, 0.1, false)).is_equal_approx(0.08, 0.0001)
+	assert_float(B.bet_bonus(10, 0.02, 0.2, 0.1, false)).is_equal_approx(0.2, 0.0001)
+	assert_float(B.bet_bonus(10, 0.02, 0.2, 0.1, true)).is_equal_approx(0.1, 0.0001)
+
+
+# --- Coup de grâce ---
+
+func test_execute_monster_below_threshold_only() -> void:
+	var p := _p("coup_de_grace")
+	assert_float(B.execute_mult("monster", 5.0, 100.0, 10.0, p)).is_greater(1.0)   # 5 % < 10 %
+	assert_float(B.execute_mult("monster", 5.0, 100.0, 10.0, p) * 10.0).is_greater_equal(5.0 * 3.0 - 0.001)
+	assert_float(B.execute_mult("monster", 12.0, 100.0, 10.0, p)).is_equal(1.0)
+
+
+func test_execute_elite_and_hero_thresholds() -> void:
+	var p := _p("coup_de_grace")
+	assert_float(B.execute_mult("elite", 6.0, 100.0, 10.0, p)).is_equal(1.0)        # 6 % ≥ 5 %
+	assert_float(B.execute_mult("elite", 4.0, 100.0, 10.0, p)).is_greater(1.0)
+	assert_float(B.execute_mult("hero", 9.0, 100.0, 10.0, p)).is_equal(1.0)         # 9 % ≥ 8 %
+	assert_float(B.execute_mult("hero", 7.0, 100.0, 1.0, p)).is_greater(1.0)
+
+
+func test_boss_is_never_executed_but_takes_bonus_below_10() -> void:
+	var p := _p("coup_de_grace")
+	assert_float(B.execute_mult("boss", 5.0, 100.0, 1.0, p)).is_equal_approx(1.2, 0.0001)
+	assert_float(B.execute_mult("boss", 50.0, 100.0, 1.0, p)).is_equal(1.0)
+
+
+# --- Dernier élan ---
+
+func test_last_push_full_bonus_below_threshold_reduced_after_hero_hit() -> void:
+	var p := _p("dernier_elan")
+	var step := B.elan_step(0.2, 0, false, p, TPS)
+	assert_float(float(step[0])).is_equal_approx(0.25, 0.0001)
+	assert_int(int(step[1])).is_equal(120)
+	assert_float(float(B.elan_step(0.2, 0, true, p, TPS)[0])).is_equal_approx(0.15, 0.0001)
+
+
+func test_last_push_lingers_two_seconds_above_threshold() -> void:
+	var p := _p("dernier_elan")
+	var s := B.elan_step(0.5, 120, false, p, TPS)
+	assert_float(float(s[0])).is_equal_approx(0.25, 0.0001)
+	assert_int(int(s[1])).is_equal(119)
+	assert_float(float(B.elan_step(0.5, 1, false, p, TPS)[0])).is_equal(0.0)
+	assert_float(float(B.elan_step(0.9, 0, false, p, TPS)[0])).is_equal(0.0)
+
+
+# --- Écorce vive ---
+
+func test_bark_turns_on_after_two_still_seconds_and_off_after_half_second_moving() -> void:
+	var p := _p("ecorce_vive")
+	var s := [0, 0, false]
+	for i in 119:
+		s = B.bark_step(int(s[0]), int(s[1]), bool(s[2]), 0.1, p, TPS)
+	assert_bool(bool(s[2])).is_false()
+	s = B.bark_step(int(s[0]), int(s[1]), bool(s[2]), 0.1, p, TPS)
+	assert_bool(bool(s[2])).is_true()
+	for i in 29:
+		s = B.bark_step(int(s[0]), int(s[1]), bool(s[2]), 3.0, p, TPS)
+	assert_bool(bool(s[2])).is_true()
+	s = B.bark_step(int(s[0]), int(s[1]), bool(s[2]), 3.0, p, TPS)
+	assert_bool(bool(s[2])).is_false()
+
+
+# --- Armure en colère ---
+
+func test_anger_knockback_grows_with_missing_health_and_caps_on_heroes() -> void:
+	assert_float(B.anger_knockback(1.0, 1.0, false, 1.5)).is_equal_approx(1.0, 0.0001)
+	assert_float(B.anger_knockback(0.1, 1.0, false, 1.5)).is_equal_approx(1.9, 0.0001)
+	assert_float(B.anger_knockback(0.1, 1.0, true, 1.5)).is_equal_approx(1.5, 0.0001)
+
+
+# --- Bouclier de Rancune et P-Bouclier ---
+
+func test_grudge_shield_needs_a_big_enough_hard_hit_and_ready_cooldown() -> void:
+	assert_bool(B.grudge_triggers(3.0, 100.0, false, 10, 0, 0.03)).is_true()
+	assert_bool(B.grudge_triggers(2.9, 100.0, false, 10, 0, 0.03)).is_false()
+	assert_bool(B.grudge_triggers(30.0, 100.0, true, 10, 0, 0.03)).is_false()    # coup doux
+	assert_bool(B.grudge_triggers(30.0, 100.0, false, 10, 11, 0.03)).is_false()  # recharge
+
+
+func test_item_shields_do_not_stack_biggest_wins_and_refreshes() -> void:
+	assert_array(B.shield_merge(10.0, 100, 25.0, 300, 50)).is_equal([25.0, 300])
+	assert_array(B.shield_merge(25.0, 100, 10.0, 300, 50)).is_equal([25.0, 300])
+	assert_array(B.shield_merge(25.0, 100, 10.0, 300, 150)).is_equal([10.0, 300])   # l'ancien a expiré
+
+
+# --- Sceau d'ultime ---
+
+func test_seal_heal_grows_with_targets_and_caps() -> void:
+	var p := _p("sceau_ultime")
+	assert_float(B.seal_share(0, 0, p)).is_equal(0.0)
+	assert_float(B.seal_share(1, 0, p)).is_equal_approx(0.1, 0.0001)
+	assert_float(B.seal_share(3, 0, p)).is_equal_approx(0.14, 0.0001)
+	assert_float(B.seal_share(1, 2, p)).is_equal_approx(0.2, 0.0001)
+	assert_float(B.seal_share(0, 1, p)).is_equal_approx(0.1, 0.0001)
+	assert_float(B.seal_share(20, 0, p)).is_equal_approx(0.2, 0.0001)
+
+
+# --- Relais de la foule ---
+
+func test_relay_share_by_victim_kind_and_copies() -> void:
+	var p := _p("relais_foule")
+	assert_float(B.relay_share("monster", p, 1)).is_equal_approx(0.01, 0.0001)
+	assert_float(B.relay_share("elite", p, 1)).is_equal_approx(0.04, 0.0001)
+	assert_float(B.relay_share("hero", p, 1)).is_equal_approx(0.06, 0.0001)
+	assert_float(B.relay_share("monster", p, 2)).is_equal_approx(0.02, 0.0001)
+
+
+# --- Poche profonde ---
+
+func test_purse_drops_without_random_every_ninth_kill() -> void:
+	var p := _p("poche_profonde")
+	var acc := 0.0
+	var purses := 0
+	var first := -1
+	for i in 25:
+		var s := B.purse_step(acc, "monster", p, 1)
+		acc = float(s[0])
+		purses += int(s[1])
+		if first < 0 and int(s[1]) > 0:
+			first = i + 1
+	assert_int(first).is_equal(9)          # 9 × 0,12 = 1,08
+	assert_int(purses).is_equal(3)         # 25 × 0,12 = 3
+	assert_array(B.purse_step(0.5, "elite", p, 1)).is_equal([0.5, 1])
+	assert_array(B.purse_step(0.5, "hero", p, 1)).is_equal([0.5, 0])
+
+
+func test_purse_gold_scales_with_wave_and_elite() -> void:
+	var p := _p("poche_profonde")
+	assert_int(B.purse_gold(10, false, p)).is_equal(3)
+	assert_int(B.purse_gold(10, true, p)).is_equal(17)
+
+
+func test_effect_tags_never_feed_effects() -> void:
+	assert_bool(B.is_effect_tag("pvp_voisine")).is_true()
+	assert_bool(B.is_effect_tag("kill_burst")).is_true()
+	assert_bool(B.is_effect_tag("finisher")).is_false()

@@ -81,6 +81,10 @@ static func apply(packet: RefCounted, target: Object) -> int:
 	var mult := 1.0
 	if target.has_method("incoming_multiplier"):
 		mult = float(target.call("incoming_multiplier", packet))
+	# Attaquant qui module ses propres coups selon la cible (objets PvP du héros : `outgoing_multiplier`)
+	var src: Variant = packet.source
+	if is_instance_valid(src) and (src as Object).has_method("outgoing_multiplier"):
+		mult *= float((src as Object).call("outgoing_multiplier", packet, target))
 	var resist := float((profile.get("resist", {}) as Dictionary).get(packet.type, 0.0))
 	var final := CombatMath.resolve_damage(packet.base * mult, packet.damage_stat, packet.is_crit,
 			packet.crit_damage, resist, float(profile.get("armor", 0.0)), packet.type == "physique")

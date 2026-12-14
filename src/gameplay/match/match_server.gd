@@ -33,6 +33,7 @@ const MutatorSet := preload("res://src/gameplay/mutators/mutator_set.gd")
 const ReviveRules := preload("res://src/gameplay/match/revive_rules.gd")
 const ReviveMarker := preload("res://src/gameplay/match/revive_marker.gd")
 const LootOffer := preload("res://src/gameplay/items/loot_offer.gd")
+const PvpItems := preload("res://src/gameplay/items/pvp_items.gd")
 const Enchantments := preload("res://src/gameplay/items/enchantments.gd")
 
 signal phase_changed(phase: int)
@@ -1068,8 +1069,27 @@ func _roll_offer(slot: int, boss: bool, stream: String, count: int = 0) -> Array
 	var excluded: Array = ItemDB.capped_kit_stats(ItemDB.data(), hero_id, hero.get("stat_block"))
 	if count <= 0:
 		count = int(GameData.get_domain("progression").get("choices_per_level", 3))
-	return ItemDB.roll_choices(count, hero.get("inventory"), stream, "epique" if boss else "",
+	var items := ItemDB.roll_choices(count, hero.get("inventory"), stream, "epique" if boss else "",
 		float(hero.call("stat", "luck")), hero_id, excluded)
+	# PvP (Débordement, GDD multijoueur-pvp D4) : la 3e carte d'une offre de niveau devient un objet spécial PvP, tiré
+	# dans le même flux (PvE et récompenses de boss : inchangés, aucun tirage de plus)
+	if team_mode == "pvp" and not boss:
+		items = PvpItems.adjust_offer(team_mode, boss, Rng.stream(stream), items, hero.get("inventory"),
+			{"team_size": _pvp_team_size(hero)})
+	return items
+
+
+## Héros inscrits de la même équipe de PvP que `hero` (lui compris) ; 1 hors PvP.
+func _pvp_team_size(hero: Node) -> int:
+	var team := str(hero.get("pvp_team")) if hero.get("pvp_team") != null else ""
+	if team == "":
+		return 1
+	var n := 0
+	for slot: int in range(1, MAX_SLOTS + 1):
+		var h := hero_in_slot(slot)
+		if h != null and str(h.get("pvp_team")) == team:
+			n += 1
+	return maxi(n, 1)
 
 
 ## Ouvre une offre : le serveur tire les objets et les enregistre. Renvoie {"id": int, "items": Array} (id −1 si refus).

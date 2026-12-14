@@ -71,6 +71,7 @@ func step(delta: float) -> void:
 		return
 
 	_h.stat_block.tick()
+	_h._pvp_fx.tick(delta)   # objets PvP (Dernier élan, Écorce vive…)
 	if _h._roster_kit:
 		_h._roster_kit.tick(delta)
 	_h._life_part.tick_entrance_lock(frame)

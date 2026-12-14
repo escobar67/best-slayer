@@ -43,6 +43,7 @@ func on_enemy_killed(_enemy: Node3D) -> void:
 		return
 	_h._ult.gain("kill")
 	_h._item_fx.on_kill(_enemy)   # Lame du Carnage (kill_burst)
+	_h._pvp_fx.on_kill(_enemy)   # objets PvP (Relais de la foule, Poche profonde)
 	var vampire: int = _h.special_count("vampire_kill")
 	if vampire > 0:
 		_h.health = minf(_h.health + ItemDB.special_param("vampire_kill", "heal", 2.0) * vampire, _h.max_health)
