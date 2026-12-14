@@ -1,7 +1,7 @@
 extends Node3D
 ## Traînée du dash du Fantassin (bible §5 : énergie turquoise qui le consume).
 ## - Images rémanentes : squelette figé, maillage partagé et déformation sur le GPU.
-## - Sillon au sol turquoise qui s'éteint.
+## (Le sillon plat posé au sol a été retiré le 2026-12-14 : « kitsch » pour Juan David.)
 ## - Quelques étincelles d'énergie et d'acier arrachées au départ.
 ## Présentation seulement, aucun effet sur la simulation. Enfant du joueur ; travaille en coordonnées monde.
 
@@ -15,11 +15,14 @@ const PALE := Color(0.8, 1.0, 1.0)
 
 @export var ghost_every_ticks := 3
 @export var ghost_life := 0.4
-@export var streak_life := 0.45
 ## Lisibilité (feuille de route M1, mesure du 2026-12-02 : le dash couvrait 77 % du Fantassin) : une image rémanente
 ## et le sillon au sol s'effacent à moins de `near_fade_to` m du héros (invisibles sous `near_fade_from` m).
 @export var near_fade_from := 0.9
 @export var near_fade_to := 2.0
+## Images rémanentes du héros (copies translucides de tout le corps). Coupées le 2026-12-14 : de la caméra de jeu,
+## elles faisaient de grands blocs de cristal pâle devant l'action (« kitsch » pour Juan David). Le dash garde poussière,
+## fumée, étincelles et braises.
+@export var afterimages := false
 ## Faux : aucune image rémanente ni sillon (héros qui a son propre dash, ex. Sévère en rendu AAA, 2026-11-24).
 var active := true
 
@@ -76,7 +79,6 @@ func _physics_process(_delta: float) -> void:
 		_tick += 1
 		if _tick % ghost_every_ticks == 0:
 			_spawn_ghost()
-		_spawn_streak_segment()
 
 
 func _process(delta: float) -> void:
@@ -95,10 +97,6 @@ func _process(delta: float) -> void:
 		var t: float = clampf(e[1] / e[2], 0.0, 1.0)
 		var n: Node3D = e[0]
 		match e[3]:
-			"streak":
-				var m := (n as MeshInstance3D).material_override as StandardMaterial3D
-				m.albedo_color.a = (1.0 - t) * 0.55 * _near_fade(n)
-				n.scale.x = 1.0 - t * 0.7
 			"spark":
 				n.position += (n.get_meta("v") as Vector3) * delta
 				n.set_meta("v", (n.get_meta("v") as Vector3) + Vector3.DOWN * 18.0 * delta)
@@ -109,6 +107,8 @@ func _process(delta: float) -> void:
 
 
 func _prepare_ghosts() -> void:
+	if not afterimages:
+		return
 	if not is_instance_valid(_model) or _prepared_model == _model:
 		return
 	for ghost in _ghosts:
@@ -164,6 +164,8 @@ func _prepare_ghosts() -> void:
 
 
 func _spawn_ghost() -> void:
+	if not afterimages:
+		return
 	if not is_instance_valid(_model) or _prepared_model != _model or _ghosts.is_empty():
 		return
 	var ghost := _ghosts[_next_ghost]
@@ -187,29 +189,6 @@ func _spawn_ghost() -> void:
 			frozen.set_bone_pose_position(bone, source.get_bone_pose_position(bone))
 			frozen.set_bone_pose_rotation(bone, source.get_bone_pose_rotation(bone))
 			frozen.set_bone_pose_scale(bone, source.get_bone_pose_scale(bone))
-
-
-func _spawn_streak_segment() -> void:
-	var seg := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(0.22, 1.1)
-	q.orientation = PlaneMesh.FACE_Y
-	seg.mesh = q
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.albedo_color = Color(_energy, 0.8)
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	seg.material_override = m
-	seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(seg)
-	var p := _player.global_position
-	seg.global_position = Vector3(p.x, p.y + 0.06, p.z)
-	var dir: Vector3 = _player.get("_dash_direction") if _player.get("_dash_direction") != null else Vector3.FORWARD
-	seg.global_rotation.y = atan2(dir.x, dir.z)
-	m.albedo_color.a = 0.8 * _near_fade(seg)
-	_fx.append([seg, 0.0, streak_life, "streak"])
 
 
 func _spawn_sparks(direction: Vector3) -> void:

@@ -1,90 +1,118 @@
 extends Node3D
 ## Aura permanente des transformations (GDD Objets & raretés R14, R15) — présentation seulement.
-## Enfant du héros, posée au sol : un anneau de runes par transformation (empilés du centre vers l'extérieur, sens
-## de rotation alterné) et quelques étincelles qui montent à sa couleur. Naît avec un éclat (`burst` 1 → 0).
+## Enfant du héros, posée à ses pieds. Refaite le 2026-12-14 (Juan David : « les pixels des persos améliorés, il faut
+## des vrais effets ») : plus de quad au sol ni de carrés blancs. Chaque transformation ajoute :
+## - des braises d'énergie rondes et douces (shader des effets AAA, `fx_particle.gdshader` forme 1) qui montent autour
+##   du corps en tourbillonnant, à sa couleur ;
+## - une vraie lueur (OmniLight3D, sans ombre) qui éclaire le héros et le sol autour de lui, à peine pulsée.
+## Naît avec un éclat (gerbe de braises + éclat en étoile).
 ##
 ##   aura.add_transformation(color)   # appelé par le héros quand une transformation est gagnée
-##   aura.count()                     # nombre d'anneaux
+##   aura.count()                     # nombre de transformations portées
 
-const RING_SHADER := preload("res://assets/shaders/transfo_ring.gdshader")
-## Rayon du quad au sol (m) et place des anneaux (fraction du quad) : premier, pas entre deux, plus grand.
-const QUAD_RADIUS := 1.6
-const FIRST_BAND := 0.5
-const BAND_STEP := 0.1
-const MAX_BAND := 0.92
-## Étincelles par anneau et durée de l'éclat d'apparition (s).
-const SPARKS_PER_RING := 10
-const BURST_SECONDS := 0.9
+const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
+## Braises par transformation, rayon d'émission autour du corps (m), hauteur de la colonne (m).
+const EMBERS_PER_AURA := 18
+const BODY_RADIUS := 0.55
+const BODY_HEIGHT := 1.5
+## Lueur : énergie de la première, des suivantes, portée (m), hauteur (m), amplitude et vitesse du souffle.
+const LIGHT_ENERGY := 0.9
+const LIGHT_ENERGY_NEXT := 0.2
+const LIGHT_RANGE := 3.2
+const LIGHT_HEIGHT := 1.0
+const BREATH := 0.15
+const BREATH_SPEED := 1.6
 
-var _rings: Array[MeshInstance3D] = []
+var _colors: Array[Color] = []
+var _light: OmniLight3D
+var _time := 0.0
 
 
 func count() -> int:
-	return _rings.size()
+	return _colors.size()
 
 
 func add_transformation(color: Color) -> void:
-	var index := _rings.size()
-	var ring := MeshInstance3D.new()
-	ring.name = "AnneauTransfo%d" % index
-	var quad := PlaneMesh.new()
-	quad.size = Vector2.ONE * QUAD_RADIUS * 2.0
-	ring.mesh = quad
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ring.position.y = 0.04 + 0.006 * index   # pas de scintillement entre anneaux superposés
-	var mat := ShaderMaterial.new()
-	mat.shader = RING_SHADER
-	mat.set_shader_parameter("color", Vector3(color.r, color.g, color.b))
-	mat.set_shader_parameter("band", minf(FIRST_BAND + BAND_STEP * index, MAX_BAND))
-	mat.set_shader_parameter("speed", 0.08 * (1.0 if index % 2 == 0 else -1.0))
-	mat.set_shader_parameter("burst", 1.0)
-	ring.material_override = mat
-	add_child(ring)
-	_rings.append(ring)
-	var tween := ring.create_tween()
-	tween.tween_method(func(v: float) -> void: mat.set_shader_parameter("burst", v), 1.0, 0.0, BURST_SECONDS) \
-		.set_ease(Tween.EASE_OUT)
-	add_child(_sparks(color, index))
+	_colors.append(color)
+	add_child(_embers(color, _colors.size() - 1))
+	_update_light()
+	if is_inside_tree() and get_parent() != null:
+		var at := global_position + Vector3.UP * LIGHT_HEIGHT
+		FxBursts.emit(get_parent(), FxBursts.FLARE, at, Vector3.UP, color, 1, 1.0, 1.6)
+		FxBursts.emit(get_parent(), FxBursts.EMBERS, at, Vector3.UP, color, 16, 1.4)
 
 
-## Étincelles qui montent doucement autour du héros (GPUParticles3D, coût fixe).
-func _sparks(color: Color, index: int) -> GPUParticles3D:
+func _process(delta: float) -> void:
+	if _light == null:
+		return
+	_time += delta
+	_light.light_energy = _base_energy() * (1.0 + BREATH * sin(_time * BREATH_SPEED))
+
+
+func _base_energy() -> float:
+	return LIGHT_ENERGY + LIGHT_ENERGY_NEXT * float(maxi(_colors.size() - 1, 0))
+
+
+## Une seule lumière pour toutes les transformations : couleur moyenne, énergie qui monte avec leur nombre.
+func _update_light() -> void:
+	if _light == null:
+		_light = OmniLight3D.new()
+		_light.name = "LueurTransfo"
+		_light.shadow_enabled = false
+		_light.omni_range = LIGHT_RANGE
+		_light.position.y = LIGHT_HEIGHT
+		add_child(_light)
+	var mix := Color(0, 0, 0)
+	for c in _colors:
+		mix += c
+	_light.light_color = (mix / float(_colors.size())).clamp()
+	_light.light_energy = _base_energy()
+
+
+## Braises qui montent autour du héros (GPUParticles3D, coût fixe) : rondes, douces, additives, qui naissent et
+## s'éteignent en fondu et dérivent dans la turbulence.
+func _embers(color: Color, index: int) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
-	p.name = "EtincellesTransfo%d" % index
-	p.amount = SPARKS_PER_RING
-	p.lifetime = 1.6
-	p.preprocess = 1.6
+	p.name = "BraisesTransfo%d" % index
+	p.amount = EMBERS_PER_AURA
+	p.lifetime = 1.8
+	p.preprocess = 1.8
 	p.local_coords = false
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_aabb = AABB(Vector3(-2, -0.5, -2), Vector3(4, 4, 4))
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
 	pm.emission_ring_axis = Vector3.UP
-	pm.emission_ring_radius = QUAD_RADIUS * minf(FIRST_BAND + BAND_STEP * index, MAX_BAND)
-	pm.emission_ring_inner_radius = pm.emission_ring_radius * 0.85
-	pm.emission_ring_height = 0.05
+	pm.emission_ring_radius = BODY_RADIUS + 0.1 * index
+	pm.emission_ring_inner_radius = BODY_RADIUS * 0.4
+	pm.emission_ring_height = BODY_HEIGHT * 0.5
+	pm.emission_shape_offset = Vector3(0.0, BODY_HEIGHT * 0.4, 0.0)
 	pm.direction = Vector3.UP
-	pm.spread = 12.0
-	pm.initial_velocity_min = 0.6
-	pm.initial_velocity_max = 1.3
-	pm.gravity = Vector3.ZERO
-	pm.scale_min = 0.6
-	pm.scale_max = 1.0
+	pm.spread = 25.0
+	pm.initial_velocity_min = 0.25
+	pm.initial_velocity_max = 0.7
+	pm.gravity = Vector3(0.0, 0.35, 0.0)
+	pm.damping_min = 0.4
+	pm.damping_max = 0.8
+	pm.tangential_accel_min = 0.6
+	pm.tangential_accel_max = 1.2
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.5
+	pm.turbulence_noise_scale = 2.2
+	pm.scale_min = 0.05
+	pm.scale_max = 0.11
+	pm.scale_curve = FxBursts._curve([Vector2(0, 0.3), Vector2(0.2, 1.0), Vector2(1, 0.2)])
+	pm.color = color
 	var fade := Gradient.new()
-	fade.set_color(0, Color(color, 1.0))
-	fade.set_color(1, Color(color, 0.0))
+	fade.set_color(0, Color(1, 1, 1, 0))
+	fade.add_point(0.2, Color(1, 1, 1, 1))
+	fade.set_color(fade.get_point_count() - 1, Color(1, 1, 1, 0))
 	var ramp := GradientTexture1D.new()
 	ramp.gradient = fade
 	pm.color_ramp = ramp
 	p.process_material = pm
-	var mesh := QuadMesh.new()
-	mesh.size = Vector2(0.07, 0.07)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.vertex_color_use_as_albedo = true
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.albedo_color = Color(1, 1, 1, 1)
-	mesh.material = m
-	p.draw_pass_1 = mesh
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	p.draw_pass_1 = quad
+	p.material_override = FxBursts._particle_mat(1, null, 2.6)
 	return p
