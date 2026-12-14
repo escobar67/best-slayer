@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-14 (Claude, fil « Améliorer la direction artistique du jeu », Juan David : « améliorer la DA globale ») :
+  **proposition de DA globale** `design/art/direction-artistique.md` (3 couches monde / lueurs / jeu, paire de lumière
+  chaude-froide par arène, matières, formes, ennemis « machines de la Fonderie », règles de lisibilité chiffrées,
+  choix A-D à trancher). Essai sur les ennemis : `enemies.json > look` (saturation, teinte fer froid, liseré neutre ;
+  `enemy_shapes.gd > look_options`, test `tests/unit/enemies/enemy_look_test.gd`), data_version 235. Planche
+  `production/qa/evidence/da-globale-2026-12-14/planche-da-globale.jpg` (`tools/qa/capture_da_horde.gd`,
+  `tools/art/planche_da_globale.py`). PR brouillon : en attente de validation de Juan David, ne pas fusionner avant.
+  Partage avec le fil « graphismes » : lui tient éclairage, post-traitement, shaders ; ce fil tient design/art/ et la
+  matière des ennemis.
 - 2026-12-13 soir (Claude, fil « Finir le mode PvP à fond », Juan David : « on focalise le PvP ») : **Débordement
   jouable en 2v2 contre des robots** (étape 1 : arène, Foreuses, Brèches, envois). Scène
   `src/levels/pvp/debordement_arena.tscn` (F6 ; hérite de La Fonderie, `arena_debordement.json` : moitiés de 30 m,

@@ -129,8 +129,9 @@ static func _use_model(enemy: Node3D, body: Node3D, id: String) -> Array:
 	# Pas de contour : sur un maillage généré et allégé, la coque inversée crée des points noirs
 	# Métal, rugosité, usure et détails chauds par type (enemies.json > materials, audit 2026-12-04 point 44)
 	var block: Dictionary = (GameData.get_domain("enemies").get("materials", {}) as Dictionary).get(id, {})
-	var mats: Array = PaintedLook.stylize(model, {"outline": 0.0, "brightness": 1.0, "rim": 0.3, "rim_tint": 0.2,
-			"materials": block})
+	var opts := {"outline": 0.0, "brightness": 1.0, "rim": 0.3, "rim_tint": 0.2, "materials": block}
+	opts.merge(look_options(GameData.get_domain("enemies").get("look", {}) as Dictionary, id), true)
+	var mats: Array = PaintedLook.stylize(model, opts)
 	for m: BaseMaterial3D in mats:
 		if PaintedLook.is_pbr(m) or m.has_meta(PaintedLook.PBR_META):
 			continue                            # cartes cuites ou réglé par les données
@@ -138,6 +139,23 @@ static func _use_model(enemy: Node3D, body: Node3D, id: String) -> Array:
 		m.roughness = maxf(m.roughness, 0.7)
 	_apply_look(enemy, model, id, mats)
 	return mats
+
+
+## Matière commune des ennemis (direction artistique globale, 2026-12-14, design/art/direction-artistique.md § 7) :
+## options de rendu `saturation`, `tint`, `brightness`, `rim`, `rim_tint` lues dans `enemies.json > look` — bloc
+## `default`, remplacé clé par clé par `types > <id>`. `enabled` false (ou bloc absent) = aucune option (ancien rendu).
+## Les détails chauds (`materials > warm_glow`) sont calculés sur la texture d'origine : ils gardent leur couleur. Pure.
+##   look_options({"enabled": true, "default": {"saturation": 0.5}, "types": {"tank": {"saturation": 0.7}}}, "tank")
+##     == {"saturation": 0.7}
+static func look_options(look: Dictionary, id: String) -> Dictionary:
+	if not bool(look.get("enabled", false)):
+		return {}
+	var out: Dictionary = {}
+	for src: Dictionary in [look.get("default", {}), (look.get("types", {}) as Dictionary).get(id, {})]:
+		for k: String in src:
+			if not k.begins_with("_"):
+				out[k] = src[k]
+	return out
 
 
 ## Variante d'aspect propre à cet ennemi (audit AAA constat 10, 2026-12-11 ; feedback.json > crowd_variety > looks) :
