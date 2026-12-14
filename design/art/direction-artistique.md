@@ -1,7 +1,7 @@
 # Direction artistique globale — Best Slayer
 
-> **Statut : PROPOSITION (2026-12-14), à valider par Juan David avant tout déploiement.** Rien de ce document n'est
-> appliqué au jeu tant qu'il n'est pas validé, sauf la planche d'essai sur les ennemis (§ 9).
+> **Statut : VALIDÉE par Juan David le 2026-12-14** (« je valide la DA avec tes recommandations ») : choix A, B, C et D
+> du § 11 tranchés comme recommandé. Il a ajouté : **ombres au sol des personnages, boss et ennemis** (§ 6).
 > Prolonge, sans les remplacer : `art-bible.md` § 0 (ambiance) et § 4 (couleurs réservées), `planche-direction.md`
 > (héros, 2026-12-09). En cas d'écart, ce document tranche pour **tout ce qui n'est pas un héros** (monde, ennemis,
 > boss, lumière, interface) ; la planche du 2026-12-09 reste la règle des héros.
@@ -56,7 +56,7 @@ technologie (lune, énergie, néon).
 |---|---|---|---|
 | La Fonderie | cuivre ambré `#E8A25A` | blanc lunaire `#D8E4F0` | nuit nuageuse, lune |
 | Cour des Astres Morts | flamme de brasero `#FFB366` | cyan pâle `#7FE3DA` (fissures) | orage nocturne |
-| Radôme | or pâle `#F2D29A` | bleu céleste `#9CC4F2` | jour céleste (validé 2026-12-04) |
+| Radôme | soleil rasant doré `#F2D29A` | contre-jour froid `#7C8CC4` | crépuscule doré (choix de Juan David du 2026-12-14, profil `radome_crepuscule`) |
 | Arène PvP / futures | à choisir dans la même logique | | |
 
 Les néons saturés du moodboard (magenta `#E05AA8`, cyan `#2FE0D0`) : **au loin seulement** (enseignes, silhouettes de
@@ -98,6 +98,9 @@ Une scène = **une clé, un contre-jour, des lueurs locales** (comme un splash a
 - **Lueurs locales** : forges, braseros, néons, en petites sources fortes, au bord.
 - **Ombres jamais noires** : bleu nuit dans la Cour et au Radôme ; à la Fonderie, noirs francs mais pas bouchés
   (profil validé le 2026-12-07).
+- **Ombres au sol** (demande de Juan David, 2026-12-14) : héros, ennemis et boss projettent une **vraie ombre portée**
+  de la lumière principale, assez nette pour lire la silhouette depuis la caméra de jeu. Une tache ronde sous les pieds
+  (Decal) a été essayée puis refusée par Juan David : « pas digne d'un jeu AAA ». Jamais de faux substitut.
 - **À bannir** : les barres de lumière blanche pure façon tube d'atelier (elles « font bureau » et sont la chose la
   plus blanche de l'écran) ; l'éclairage plat sans direction.
 - Fin de partie : le monde se désature encore, les effets restent vifs (bible § 2, inchangé).
@@ -138,7 +141,7 @@ Réglages essayés : `enemies.json > look` (saturation, teinte, liseré communs 
    `tools/qa/mesure_reperage_heros.py`).
 5. Toute couleur de danger a un doublon de forme (daltonisme).
 
-## 11. Choix à trancher par Juan David
+## 11. Choix tranchés par Juan David (2026-12-14 : les 4 recommandations)
 
 - **A. Paire de lumière** : une paire chaude/froide **par arène** (recommandé : chaque lieu a sa signature) ou une seule
   paire pour tout le jeu.
