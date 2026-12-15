@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-15 (Claude, fil « Refaire le HUD et les menus ») : **icônes peintes des mutations** (Tranchant, Résonance :
+  `assets/ui/v3/forge_mut_*.png`, branchées dans `_apply_row_art`) et **des monnaies** (cendre, sève, poussière :
+  `assets/ui/astral/res_*.png`, `currencies.json`), data_version 250.
 - 2026-12-15 (Claude, fil « Refaire le HUD et les menus ») : **onglet Objets de la forge refait dans le style de la fiche v3**
   (`forge_sheet.gd` : emblème de la famille, flèches ◀ ▶ entre les objets, lignes d'enchantement, détail + coût en sève ;
   l'ancienne plaque n'est plus jamais affichée quand la fiche existe) et **« vieux rond » du menu pause supprimé** (la
