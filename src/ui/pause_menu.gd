@@ -292,6 +292,12 @@ func _build_sheet() -> void:
 	sheet.name = "PauseSheet"
 	_root.add_child(sheet)
 	_root.move_child(sheet, 1)
+	# Le CenterContainer plein écran (sous-écrans au centre) et sa plaque sont dessinés au-dessus de la fiche : en
+	# MOUSE_FILTER_PASS (défaut des Container), ils gardaient tous les clics et le menu de gauche ne répondait plus
+	# (bug du 2026-12-15). Ils laissent passer la souris ; les boutons des sous-écrans la reçoivent toujours.
+	var plate := _main.get_parent().get_parent() as Control
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(plate.get_parent() as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_main.get_parent().remove_child(_main)
 	sheet.get("menu_host").add_child(_main)
 	(_main.get_child(0) as CanvasItem).visible = false   # titre : porté par la fiche

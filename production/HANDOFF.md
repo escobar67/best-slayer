@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-15 (Claude, fil « Corriger les boutons du menu pause ») : **les entrées du menu pause v3 ne répondaient plus
+  au clic**. Cause : le CenterContainer plein écran des sous-écrans (options, combos, confirmation) est dessiné
+  au-dessus de la fiche (`pause_sheet.gd`) et, en MOUSE_FILTER_PASS (défaut des Container), gardait la souris. Il passe
+  en IGNORE avec sa plaque (`pause_menu.gd > _build_sheet`). Test `pause_sheet_click_test.gd` (recherche du contrôle
+  sous la souris comme Godot ; la souris simulée ne bouge pas en --headless). Vérif en jeu sous xvfb :
+  `tools/qa/verif_clics_pause.gd` (9 / 9 clics reçus, 0 / 9 sans le correctif). Captures `pause-clics-*`.
 - 2026-12-15 (Claude, fil « HUD et menus », Juan David : icônes peintes via Gemini) : icônes de compétence/ultime des 4 héros (`hud.json > forged_hud > icons`), icônes des voies de forge (`assets/ui/v3/forge_<héros>_<voie>.png`, chargées par `ForgeSheet._apply_row_art`), 6 emblèmes de familles d'augments (`assets/ui/cards/emblem_*.png`), image d'arme Demain-9 (`weapon_demain_9.png`). Reste : mutations et monnaies. data_version 249.
 - 2026-12-15 (Claude, fil « Refaire le HUD et les menus ») : la vitrine de la forge lit `assets/ui/v3/weapon_<héros>.png`
   quand le héros n'a pas de pièce d'arme 3D (Demain-9 : talons). Prompts Gemini des 84 icônes à peindre (HUD, forge,
