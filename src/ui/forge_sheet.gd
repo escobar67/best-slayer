@@ -8,6 +8,9 @@ extends Control
 
 signal buy_requested(action: String)
 signal tab_requested(tab: String)
+## Onglet Objets : passer à l'objet précédent (−1) ou suivant (+1) ; payer l'enchantement `enchant_id` de l'objet `item_id`.
+signal item_step(step: int)
+signal enchant_requested(item_id: String, enchant_id: String)
 signal close_requested
 
 const UiFonts := preload("res://src/core/ui_fonts.gd")
@@ -19,6 +22,8 @@ const HudModel := preload("res://src/ui/hud_model.gd")
 const StatCatalog := preload("res://src/gameplay/stats/stat_catalog.gd")
 const RunForge := preload("res://src/gameplay/match/run_forge.gd")
 const Model := preload("res://src/ui/forge_shop_model.gd")
+const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
+const Enchantments := preload("res://src/gameplay/items/enchantments.gd")
 
 const BASE := Vector2(1920, 1080)
 const INK := Color8(237, 230, 214)
@@ -47,6 +52,9 @@ const PAD := 40.0
 
 var server: Node
 var slot := 1
+## Onglet montré (« weapon » ou « items ») et objet montré de l'onglet Objets (−1 : le premier pas encore enchanté) ; posés par forge_shop.gd.
+var tab := "weapon"
+var enchant_index := -1
 
 var _stage: Control
 var _wallet_row: HBoxContainer
@@ -81,6 +89,11 @@ var _weapon_name: Label
 var _weapon_rank: Label
 var _weapon_notches: Notches
 var _last_ranks := -1
+var _item_id := ""
+var _item_art: TextureRect
+var _item_prev: Button
+var _item_next: Button
+var _empty: Label
 
 
 func _ready() -> void:
@@ -217,6 +230,45 @@ func _build_showcase() -> void:
 	_weapon_notches.notch = Vector2(26, 8)
 	_weapon_notches.centered = true
 	_stage.add_child(_weapon_notches)
+	_build_item_panel()
+
+
+## Onglet Objets, colonne centrale : l'emblème de la famille du pouvoir à la place de l'arme, avec ◀ ▶ pour changer d'objet.
+func _build_item_panel() -> void:
+	_item_art = TextureRect.new()
+	_item_art.name = "ItemArt"
+	_item_art.position = Vector2(SHOW_X + 20, 330)
+	_item_art.size = Vector2(SHOW_W - 40, SHOW_W - 40)
+	_item_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_item_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_item_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage.add_child(_item_art)
+	_item_prev = _picker("\u25C0", Vector2(SHOW_X, 812), -1)
+	_item_next = _picker("\u25B6", Vector2(SHOW_X + SHOW_W - 50, 812), 1)
+	_empty = _label("", UiFonts.body(), 24, INK_DIM)
+	_empty.name = "EmptyHint"
+	_empty.position = Vector2(LIST_X, ROW_Y + 20)
+	_empty.size = Vector2(DETAIL_X - LIST_X - 60, 120)
+	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_empty.visible = false
+
+
+func _picker(glyph: String, pos: Vector2, step: int) -> Button:
+	var b := Button.new()
+	b.name = "ItemStep" + ("Next" if step > 0 else "Prev")
+	b.text = glyph
+	b.position = pos
+	b.size = Vector2(50, 50)
+	b.add_theme_font_override("font", UiFonts.symbols())
+	b.add_theme_font_size_override("font_size", 30)
+	b.add_theme_color_override("font_color", GOLD_LIGHT)
+	b.add_theme_color_override("font_disabled_color", Color(INK, 0.2))
+	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, _plate_style(Color(IRON_DARK, 0.7), Color(GOLD, 0.4 if st != "hover" else 0.9)))
+	b.pressed.connect(func() -> void: item_step.emit(step))
+	_stage.add_child(b)
+	b.visible = false
+	return b
 
 
 func _build_detail() -> void:
@@ -342,16 +394,21 @@ func refresh(server_node: Node, slot_id: int) -> void:
 		return
 	_wallet.server = server
 	_wallet.refresh()
+	_tab_weapon.text = tr("forge.tab_weapon")
+	var host := server.get("remote") == null
+	_tab_items.text = tr("forge.tab_items") % server.wallet(slot).amount("sap")
+	_tab_items.visible = host
+	_set_active_tab(_tab_items if tab == "items" else _tab_weapon)
+	_clear_tab(_tab_weapon if tab == "items" else _tab_items)
+	if tab == "items":
+		_refresh_items()
+		return
+	_set_items_mode(false)
 	var state: Dictionary = server.forge_state(slot)
 	var offer: Dictionary = server.forge_offer(slot)
 	var mutation_cfg: Dictionary = RunForge.config().get("mutations", {})
 	_rows = Model.sheet_rows(offer, state, mutation_cfg, RunForge.TRACK_PREFIX)
 	_selected = Model.sheet_pick(_rows, _selected_action)
-	_tab_weapon.text = tr("forge.tab_weapon")
-	var host := server.get("remote") == null
-	_tab_items.text = tr("forge.tab_items") % server.wallet(slot).amount("sap")
-	_tab_items.visible = host
-	_set_active_tab(_tab_weapon)
 	var rank := int(state.get("rank", 0))
 	_weapon_name.text = str(offer.get("weapon", ""))
 	_weapon_rank.text = (tr("forge.sheet.weapon_rank") % rank).to_upper()
@@ -366,6 +423,86 @@ func refresh(server_node: Node, slot_id: int) -> void:
 	_build_rows(state)
 	_show_detail()
 	_fill_hints()
+
+
+## Onglet inactif : texte atténué, sans soulignement.
+func _clear_tab(b: Button) -> void:
+	var empty := StyleBoxEmpty.new()
+	empty.content_margin_bottom = 8
+	for state in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		b.add_theme_stylebox_override(state, empty)
+	b.add_theme_color_override("font_color", Color(INK, 0.5))
+
+
+## Bascule entre la vitrine de l'arme (onglet Arme) et la colonne de l'objet (onglet Objets).
+func _set_items_mode(on: bool) -> void:
+	_showcase.visible = not on
+	_weapon_notches.visible = not on
+	_item_art.visible = on
+	_item_prev.visible = on
+	_item_next.visible = on
+	# Le nom de l'objet tient entre les deux flèches ; celui de l'arme garde toute la largeur
+	_weapon_name.position.x = SHOW_X + (56.0 if on else -40.0)
+	_weapon_name.size.x = SHOW_W - (112.0 if on else -80.0)
+	_weapon_name.clip_text = on
+	_empty.visible = false
+	_plate.visible = true
+	_weapon_name.add_theme_color_override("font_color", INK)
+
+
+## Onglet Objets : l'objet montré (◀ ▶), ses trois bonus en liste, le détail du bonus choisi et son prix en sève.
+func _refresh_items() -> void:
+	_set_items_mode(true)
+	var hero: Node = server.forge_hero(slot)
+	var items: Array = server.enchant_items(slot)
+	var cursor := Model.enchant_cursor(items, enchant_index)
+	var item: Dictionary = items[cursor] if cursor >= 0 else {}
+	_item_id = str(item.get("id", ""))
+	_rows = []
+	_item_art.texture = null
+	_weapon_name.text = ""
+	_weapon_rank.text = ""
+	if not item.is_empty():
+		var info := ItemDB.rarity_info(str(item["rarity"]))
+		_weapon_name.text = str(item["name"])
+		_weapon_name.add_theme_color_override("font_color", Color(str(info.get("color", "#ffffff"))))
+		_weapon_rank.text = (str(info.get("label", "")) + "  " + String.chr(0xB7) + "  " + str(cursor + 1) + " / " + str(items.size())).to_upper()
+		_item_art.texture = _family_art(hero, _item_id)
+		var choices: Array = []
+		var enchanted := str(item.get("enchant", "")) != ""
+		if enchanted:
+			var e := str(item["enchant"])
+			var entry: Dictionary = Enchantments.catalog().get(e, {})
+			choices = [{"id": e, "label": str(entry.get("label", e)), "desc": str(entry.get("desc", "")),
+				"stats": Enchantments.scaled_stats(e, str(item["rarity"]))}]
+		else:
+			choices = server.enchant_choices(slot, _item_id)
+		for c: Dictionary in choices:
+			_rows.append({"kind": "enchant", "id": str(c["id"]), "label": str(c["label"]), "desc": str(c.get("desc", "")),
+				"stats": c.get("stats", {}), "action": str(c["id"]), "done": enchanted, "rank": 0, "max": 0, "required": 0})
+	_weapon_rank.add_theme_color_override("font_color", GOLD)
+	_item_prev.disabled = items.size() < 2
+	_item_next.disabled = items.size() < 2
+	_selected = Model.sheet_pick(_rows, _selected_action)
+	_build_rows({})
+	_empty.visible = _rows.is_empty()
+	_empty.text = tr(Model.enchant_hint(items))
+	_plate.visible = not _rows.is_empty()
+	_show_detail()
+	_fill_hints()
+
+
+## Emblème de la famille du pouvoir `item_id` détenu par le héros (`assets/ui/cards/emblem_<famille>.png`), null s'il manque.
+func _family_art(hero: Node, item_id: String) -> Texture2D:
+	if hero == null:
+		return null
+	var picked: Array = hero.get("picked_items")
+	for i in range(picked.size() - 1, -1, -1):
+		var it: Dictionary = picked[i]
+		if str(it.get("id", "")) == item_id:
+			var path := "res://assets/ui/cards/emblem_" + str(it.get("family", "")) + ".png"
+			return load(path) if ResourceLoader.exists(path) else null
+	return null
 
 
 func _rank_total(state: Dictionary) -> int:
@@ -472,8 +609,8 @@ func _build_rows(state: Dictionary) -> void:
 			rank.position = Vector2(LIST_W - 150, 54)
 			rank.size = Vector2(124, 26)
 			rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		elif row["kind"] == "mutation" and bool(row["done"]):
-			var on := _label(tr("forge.mutation_on").to_upper(), UiFonts.celeste_tech(), 20, GOLD_LIGHT, b)
+		elif (row["kind"] == "mutation" or row["kind"] == "enchant") and bool(row["done"]):
+			var on := _label((tr("forge.mutation_on") if row["kind"] == "mutation" else tr("forge.sheet.enchanted")).to_upper(), UiFonts.celeste_tech(), 20, GOLD_LIGHT, b)
 			on.position = Vector2(LIST_W - 190, 40)
 			on.size = Vector2(164, 26)
 			on.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -551,6 +688,9 @@ func _show_detail() -> void:
 				else (tr("forge.sheet.rank_step") % [r, r + 1])
 			_d_sub.text = (step + "  " + String.chr(0xB7) + "  " + weapon).to_upper()
 			_d_desc.text = str(row["desc"])
+		"enchant":
+			_d_sub.text = (tr("forge.enchants_header") + "  " + String.chr(0xB7) + "  " + _weapon_name.text).to_upper()
+			_d_desc.text = str(row["desc"])
 		"mutation":
 			_d_sub.text = (tr("forge.mutations_header") + "  " + String.chr(0xB7) + "  " + weapon).to_upper()
 			_d_desc.text = tr("forge.mutations_open")
@@ -573,14 +713,16 @@ func _show_detail() -> void:
 	var can_buy := not locked and not done
 	_forge.visible = can_buy
 	_badge.visible = done
-	_badge.text = (tr("forge.mastered") if row["kind"] == "track" else tr("forge.mutation_on")).to_upper()
+	var enchant := str(row["kind"]) == "enchant"
+	_badge.text = (tr("forge.mastered") if row["kind"] == "track" else (tr("forge.sheet.enchanted") if enchant else tr("forge.mutation_on"))).to_upper()
 	_reason.text = ""
 	if can_buy:
-		_forge.text = (tr("forge.sheet.forge") if row["kind"] == "track" else tr("forge.sheet.mutate")).to_upper()
-		var reason: String = server.forge_refusal(action, slot)
+		_forge.text = (tr("forge.sheet.forge") if row["kind"] == "track" else (tr("forge.sheet.enchant") if enchant else tr("forge.sheet.mutate"))).to_upper()
+		var reason: String = server.enchant_refusal(slot, _item_id, action) if enchant else server.forge_refusal(action, slot)
 		_forge.disabled = reason != ""
 		_forge_key.visible = reason == ""
-		_reason.text = server.forge_text(reason, action, slot) if reason != "" else ""
+		var why: String = server.enchant_text(reason, slot) if enchant else server.forge_text(reason, action, slot)
+		_reason.text = why if reason != "" else ""
 
 
 func _fill_cost(row: Dictionary) -> void:
@@ -591,7 +733,7 @@ func _fill_cost(row: Dictionary) -> void:
 	_cost_box.visible = show
 	if not show:
 		return
-	var cost: Dictionary = server.forge_cost(slot)
+	var cost: Dictionary = server.enchant_cost() if row["kind"] == "enchant" else server.forge_cost(slot)
 	if row["kind"] == "mutation":
 		var cfg: Dictionary = RunForge.config().get("mutations", {})
 		cost = {"gold": int(cfg.get("gold", 75)), "bones": int(cfg.get("bones", 1))}
@@ -601,8 +743,10 @@ func _fill_cost(row: Dictionary) -> void:
 	var config := GameData.get_domain("currencies")
 	var amounts: Dictionary = server.wallet(slot).call("amounts")
 	var icons := {}
+	var tints := {}
 	for r: Dictionary in WalletModel.rows(config, amounts):
 		icons[r["id"]] = r["icon"]
+		tints[r["id"]] = r["color"]
 	for part: Array in Model.cost_parts(cost):
 		var id := str(part[1])
 		var need := int(part[0])
@@ -620,13 +764,18 @@ func _fill_cost(row: Dictionary) -> void:
 		inner.add_theme_constant_override("separation", 8)
 		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pill.add_child(inner)
-		var icon := TextureRect.new()
-		icon.texture = UiTheme.texture(str(icons.get(id, ""))) if str(icons.get(id, "")) != "" else null
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.custom_minimum_size = Vector2(30, 34)
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(icon)
+		if str(icons.get(id, "")) != "":
+			var icon := TextureRect.new()
+			icon.texture = UiTheme.texture(str(icons[id]))
+			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon.custom_minimum_size = Vector2(30, 34)
+			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			inner.add_child(icon)
+		else:
+			# Monnaie sans icône peinte (sève, cendre, poussière) : losange de sa couleur, comme dans la bourse
+			var gem := _label(String.chr(0x25C6), UiFonts.symbols(), 24, tints.get(id, INK), inner)
+			gem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var n := _label(str(need), UiFonts.celeste_number(), 28, INK if held >= need else RUST, inner)
 		n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var have := _label("/ " + str(held), UiFonts.body(), 20, INK_DIM, inner)
@@ -638,10 +787,23 @@ func _fill_hints() -> void:
 		_hint_box.remove_child(child)
 		child.queue_free()
 	var interact := Settings.binding_label("interact", "kb")
-	for pair: Array in [[tr("Entrée"), tr("forge.sheet.forge")], [interact, tr("forge.sheet.resume")]]:
+	var verb := tr("forge.sheet.enchant") if tab == "items" else tr("forge.sheet.forge")
+	for pair: Array in [[tr("Entrée"), verb], [interact, tr("forge.sheet.resume")]]:
 		_keycap(str(pair[0]), _hint_box)
 		var what := _label(str(pair[1]), UiFonts.body(), 22, INK, _hint_box)
 		what.custom_minimum_size.x = 100
+
+
+## Onglet Objets : flèches gauche et droite changent d'objet (clavier, manette).
+func _input(event: InputEvent) -> void:
+	if tab != "items" or not is_visible_in_tree() or _item_prev == null or _item_prev.disabled:
+		return
+	if event.is_action_pressed("ui_left"):
+		get_viewport().set_input_as_handled()
+		item_step.emit(-1)
+	elif event.is_action_pressed("ui_right"):
+		get_viewport().set_input_as_handled()
+		item_step.emit(1)
 
 
 func _buy_selected() -> void:
@@ -651,6 +813,9 @@ func _buy_selected() -> void:
 	if row["kind"] == "locked" or bool(row["done"]):
 		return
 	_selected_action = str(row["action"])
+	if row["kind"] == "enchant":
+		enchant_requested.emit(_item_id, str(row["id"]))
+		return
 	buy_requested.emit(_selected_action)
 
 
