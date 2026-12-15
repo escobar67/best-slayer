@@ -159,82 +159,131 @@
 		}
 	},
 	"enchant": {
-		"_doc": "Enchantement d'objets (GDD Artisanat d'objets n° 19) : UN effet secondaire parmi `choices` propositions tirées (flux craft:<slot>, poids entier, conservées) ; puissance = stats × rarity_power[rareté] ; coût `cost` ; source enchant:<objet>.",
+		"_doc": "Renfort des pouvoirs (GDD Artisanat d'objets n° 19, R3 révisée 2026-12-14) : UN bonus par pouvoir, ceux de sa famille (`families`), sinon `choices` tirés dans `fallback` (flux craft:<slot>, gardés). Même force à toute rareté. Coût `cost` ; source enchant:<objet>.",
 		"cost": {
-			"sap": 1,
-			"gold": 30
+			"sap": 1
 		},
 		"choices": 3,
-		"rarity_power": {
-			"commun": 1.0,
-			"rare": 2.0,
-			"super_rare": 3.0,
-			"epique": 4.0,
-			"legendaire": 5.0,
-			"unique": 4.0
+		"families": {
+			"puissance": [
+				"fil_astre",
+				"oeil_faille",
+				"braise"
+			],
+			"cadence": [
+				"foudre",
+				"vif_argent",
+				"dash_vif"
+			],
+			"vitalite": [
+				"seve_vive",
+				"acier_rouille",
+				"vif_argent"
+			],
+			"armure": [
+				"acier_rouille",
+				"seve_vive",
+				"dash_vif"
+			],
+			"canalisation": [
+				"competence_forte",
+				"echo",
+				"oeil_faille"
+			],
+			"recharge": [
+				"echo",
+				"dash_vif",
+				"foudre"
+			]
 		},
+		"fallback": [
+			"fil_astre",
+			"foudre",
+			"vif_argent",
+			"oeil_faille",
+			"braise",
+			"acier_rouille",
+			"seve_vive",
+			"echo"
+		],
 		"list": {
 			"fil_astre": {
-				"label": "Fil d'astre",
-				"desc": "L'objet aiguise tous tes coups.",
+				"label": "Plus de dégâts",
+				"desc": "Tes coups font plus de dégâts.",
 				"stats": {
-					"damage_mult": 0.05
+					"damage_mult": 0.12
 				},
 				"weight": 5
 			},
 			"foudre": {
-				"label": "Foudre",
-				"desc": "L'objet accélère tes attaques.",
+				"label": "Attaques plus rapides",
+				"desc": "Tu frappes plus vite.",
 				"stats": {
-					"attack_speed_mult": 0.07
+					"attack_speed_mult": 0.17
 				},
 				"weight": 5
 			},
 			"vif_argent": {
-				"label": "Vif-argent",
-				"desc": "L'objet allège tes pas.",
+				"label": "Déplacement plus rapide",
+				"desc": "Tu te déplaces plus vite.",
 				"stats": {
-					"move_speed_mult": 0.05
+					"move_speed_mult": 0.12
 				},
 				"weight": 5
 			},
 			"oeil_faille": {
-				"label": "Œil de Faille",
-				"desc": "L'objet trouve les points faibles.",
+				"label": "Coups critiques plus fréquents",
+				"desc": "Plus de chance de coup critique.",
 				"stats": {
-					"crit_chance": 0.04
+					"crit_chance": 0.1
 				},
 				"weight": 5
 			},
 			"braise": {
-				"label": "Braise",
-				"desc": "Tes coups critiques brûlent plus fort.",
+				"label": "Coups critiques plus forts",
+				"desc": "Tes coups critiques font plus mal.",
 				"stats": {
-					"crit_damage": 0.1
+					"crit_damage": 0.25
 				},
 				"weight": 4
 			},
 			"acier_rouille": {
-				"label": "Acier rouillé",
-				"desc": "L'objet se couvre d'une croûte protectrice.",
+				"label": "Plus d'armure",
+				"desc": "Tu encaisses mieux les coups.",
 				"stats": {
-					"armor": 7
+					"armor": 18
 				},
 				"weight": 5
 			},
 			"seve_vive": {
-				"label": "Sève vive",
-				"desc": "L'objet nourrit ta vitalité.",
+				"label": "Plus de PV",
+				"desc": "Tes PV max augmentent.",
 				"stats": {
-					"max_health_add": 10
+					"max_health_add": 25
 				},
 				"weight": 5
 			},
 			"echo": {
-				"label": "Écho",
-				"desc": "Tes compétences reviennent plus vite.",
+				"label": "Compétence plus fréquente",
+				"desc": "Ta compétence revient plus vite.",
 				"stats": {
-					"skill_cooldown_mult": -0.07
+					"skill_cooldown_mult": -0.15
+				},
+				"weight": 4
+			},
+			"dash_vif": {
+				"label": "Dash plus fréquent",
+				"desc": "Ton dash revient plus vite.",
+				"stats": {
+					"dash_cooldown_mult": -0.15
+				},
+				"weight": 4
+			},
+			"competence_forte": {
+				"label": "Compétence plus forte",
+				"desc": "Ta compétence frappe plus fort.",
+				"stats": {
+					"skill_damage_mult": 0.2
 				},
 				"weight": 4
 			}

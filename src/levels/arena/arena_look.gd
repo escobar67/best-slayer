@@ -11,6 +11,7 @@ const SKY_SHADER := preload("res://assets/shaders/arena_ciel.gdshader")
 ## Ciel de jour : les cumulus du Radôme, recolorés par `lighting_jour > sky`
 const DAY_SKY_SHADER := preload("res://assets/shaders/radome/radome_sky.gdshader")
 const MapCatalog := preload("res://src/core/map_catalog.gd")
+const ArenaAtmosphere := preload("res://src/levels/arena/arena_atmosphere.gd")
 const ArenaCour := preload("res://src/levels/arena/arena_cour.gd")
 const ArenaMaterials := preload("res://src/levels/arena/arena_materials.gd")
 const GameData := preload("res://src/core/game_data.gd")
@@ -181,6 +182,25 @@ func _painted_cfg() -> Dictionary:
 	return GameData.get_domain("arena_layout").get("lighting_peint_jour" if day else "lighting_peint", {})
 
 
+## Couverture nuageuse du ciel (0 ciel clair, 1 couvert) qui règle l'ombre de la lune ou du soleil ; -1 : pas de
+## règle, l'ombre suit `moon_soft_deg`, `moon_shadow_blur`, `moon_shadow_opacity` du profil. Cour de jour :
+## `lighting_peint_jour > sky > coverage`.
+func _sky_cover() -> float:
+	var sky: Variant = _painted_cfg().get("sky", {})
+	if sky is Dictionary and (sky as Dictionary).has("coverage"):
+		return float((sky as Dictionary)["coverage"])
+	return -1.0
+
+
+## Ombre portée selon la couverture nuageuse (2026-12-14) : ciel clair (≤ 0,3) = astre de 0,5° (pénombre fine, ombre
+## dense) ; couvert (≥ 0,9) = 2° de pénombre, bord un peu flou, ombre plus claire. Logique pure.
+## Exemple : `moon_shadow_for_cover(0.8)` → {"moon_soft_deg": 1.75, "moon_shadow_blur": 1.22, "moon_shadow_opacity": 0.75}.
+static func moon_shadow_for_cover(cover: float) -> Dictionary:
+	var t := clampf((cover - 0.3) / 0.6, 0.0, 1.0)
+	return {"moon_soft_deg": lerpf(0.5, 2.0, t), "moon_shadow_blur": lerpf(0.8, 1.3, t),
+		"moon_shadow_opacity": lerpf(0.92, 0.72, t)}
+
+
 ## Plein jour, par-dessus l'habillage de nuit : ciel de cumulus, lumière ambiante lavande, brouillard clair, soleil
 ## chaud. Base des deux rendus (le rendu « Classique » s'arrête là, le « peint » ajoute `lighting_peint_jour`).
 func _dress_day(arena: Node, c: Dictionary) -> void:
@@ -254,6 +274,8 @@ func _snapshot_classic() -> void:
 		_classic["moon_energy"] = _sun.light_energy
 		_classic["moon_soft"] = _sun.light_angular_distance
 		_classic["moon_blur"] = _sun.shadow_blur
+		_classic["moon_shadow_opacity"] = _sun.shadow_opacity
+		_classic["moon_shadow_distance"] = _sun.directional_shadow_max_distance
 		_classic["moon_basis"] = _sun.basis
 		_classic["moon_fog_energy"] = _sun.light_volumetric_fog_energy
 	_classic["fog_density"] = _env.fog_density
@@ -365,6 +387,8 @@ func _apply_classic(video: Dictionary) -> void:
 		_sun.light_energy = _classic["moon_energy"]
 		_sun.light_angular_distance = _classic["moon_soft"]
 		_sun.shadow_blur = _classic.get("moon_blur", 1.0)
+		_sun.shadow_opacity = _classic.get("moon_shadow_opacity", _sun.shadow_opacity)
+		_sun.directional_shadow_max_distance = _classic.get("moon_shadow_distance", _sun.directional_shadow_max_distance)
 		_sun.basis = _classic["moon_basis"]
 		_sun.light_volumetric_fog_energy = _classic["moon_fog_energy"]
 	if _fill != null:
@@ -409,9 +433,20 @@ func _apply_painted(c: Dictionary, video: Dictionary) -> void:
 	if _sun != null:
 		_sun.light_color = Color(str(c.get("moon_color", "#C2D2FF")))
 		_sun.light_energy = float(c.get("moon_energy", 1.35))
-		_sun.light_angular_distance = float(c.get("moon_soft_deg", 0.9)) if high else 0.0
+		# Ombre réaliste (Juan David, 2026-12-14 : « comme dans la vraie vie », « par ciel nuageux légèrement diffuse ») :
+		# la pénombre (PCSS, qualité haute) est nette au contact et s'élargit avec la distance ; sa largeur, le flou et
+		# l'opacité suivent la couverture nuageuse du ciel quand l'arène la donne (`moon_shadow_for_cover`).
+		var sh := c.duplicate()
+		var cover := _sky_cover()
+		if cover >= 0.0:
+			sh.merge(moon_shadow_for_cover(cover), true)
+		_sun.light_angular_distance = float(sh.get("moon_soft_deg", 0.9)) if high else 0.0
 		# Flou du bord des ombres hors qualité haute (sans PCSS, le bord serait net : trait dur au sol, 2026-12-10)
-		_sun.shadow_blur = float(c.get("moon_shadow_blur", _classic.get("moon_blur", 1.0)))
+		_sun.shadow_blur = float(sh.get("moon_shadow_blur", _classic.get("moon_blur", 1.0)))
+		# Portée des cascades : plus courte = ombre plus fine près de la caméra
+		_sun.shadow_opacity = float(sh.get("moon_shadow_opacity", _classic.get("moon_shadow_opacity", _sun.shadow_opacity)))
+		_sun.directional_shadow_max_distance = float(c.get("moon_shadow_distance",
+			_classic.get("moon_shadow_distance", _sun.directional_shadow_max_distance)))
 		# Lumière principale basse (ombres longues, bible § 2 « Arène (début) ») : orientation du profil, sinon celle
 		# de la scène ; et part de lumière qu'elle donne au brouillard volumétrique (rayons dans la brume)
 		var r: Array = c.get("moon_rotation_deg", [])
@@ -589,6 +624,7 @@ func _set_braziers(c: Dictionary) -> void:
 	var arena := get_parent()
 	if arena == null:
 		return
+	_set_haze.call_deferred(c)   # l'arène peut encore monter ses enfants (premier réglage pendant _ready)
 	var energy := float(c.get("brazier_energy", 3.0)) if look == 1 and quality >= 1 \
 		else float(c.get("brazier_energy_low", c.get("brazier_energy", 3.0)))
 	# Point focal : la lueur de l'astrolabe (Cour) ou celle du haut-fourneau (Fonderie, « LueurFocale »)
@@ -598,6 +634,7 @@ func _set_braziers(c: Dictionary) -> void:
 	if focal != null:
 		focal.light_color = Color(str(c.get("focal_color", "#A8E6FF")))
 		focal.light_energy = float(c.get("focal_energy", 6.0)) if look == 1 else 0.0
+		focal.set_meta(&"base_energy", focal.light_energy)   # le haut-fourneau de la Fonderie la fait respirer
 		focal.omni_range = float(c.get("focal_range", 34.0))
 	for n in arena.find_children("Brasero*", "OmniLight3D", true, false):
 		var l := n as OmniLight3D
@@ -605,3 +642,57 @@ func _set_braziers(c: Dictionary) -> void:
 		l.omni_range = float(c.get("brazier_range", 11.0))
 		l.set_meta(&"base_energy", energy)
 		l.light_energy = energy
+
+
+## Halo de fumée autour des feux (passe « AAA », 2026-12-14) : un volume de brouillard (FogVolume ellipsoïde) autour de
+## chaque brasero et du point focal, que leur lumière éclaire (`light_volumetric_fog_energy`) : cônes de lumière dans la
+## fumée au bord de la piste, centre dégagé. Réglages `lighting_peint* > haze` ; qualité haute et rendu peint seulement
+## (le brouillard volumétrique n'existe qu'en qualité haute).
+func _set_haze(c: Dictionary) -> void:
+	var arena := get_parent()
+	if arena == null or not is_inside_tree():
+		return
+	# Particules d'ambiance (cendres, escarbilles, poussière) : rendu peint, qualité moyenne ou plus
+	if arena is Node3D:
+		ArenaAtmosphere.build(arena as Node3D, c.get("atmosphere", []) as Array, look == 1 and quality >= 1)
+	var old := arena.get_node_or_null("HaloFumee")
+	if old != null:
+		old.free()
+	var h: Dictionary = c.get("haze", {})
+	if h.is_empty() or look != 1 or quality < int(h.get("min_quality", 2)):
+		return
+	var root := Node3D.new()
+	root.name = "HaloFumee"
+	arena.add_child(root)
+	var lights: Array[OmniLight3D] = []
+	for n in arena.find_children("Brasero*", "OmniLight3D", true, false):
+		lights.append(n as OmniLight3D)
+	for n in lights:
+		n.light_volumetric_fog_energy = float(h.get("light_fog_energy", 2.0))
+		_haze_volume(root, n.global_position, h, "brazier")
+	var focal := arena.find_child("LueurFocale", true, false) as OmniLight3D
+	if focal == null:
+		focal = arena.find_child("LueurAstrolabe", true, false) as OmniLight3D
+	if focal != null and float(h.get("focal_radius", 0.0)) > 0.0:
+		focal.light_volumetric_fog_energy = float(h.get("light_fog_energy", 2.0))
+		_haze_volume(root, focal.global_position, h, "focal")
+
+
+## Un volume de fumée ellipsoïde centré sur `at` (rayon `<kind>_radius` m, hauteur ×`height_scale`, densité
+## `<kind>_density`, albédo `albedo`, fondu `edge_fade`, densité qui baisse en montant `height_falloff`).
+static func _haze_volume(parent: Node3D, at: Vector3, h: Dictionary, kind: String) -> FogVolume:
+	var r := float(h.get(kind + "_radius", 3.0))
+	var v := FogVolume.new()
+	v.name = "Fumee"
+	v.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+	v.size = Vector3(r * 2.0, r * 2.0 * float(h.get("height_scale", 1.2)), r * 2.0)
+	var m := FogMaterial.new()
+	m.density = float(h.get(kind + "_density", 0.05))
+	m.albedo = Color(str(h.get("albedo", "#9A9590")))
+	m.edge_fade = float(h.get("edge_fade", 0.6))
+	m.height_falloff = float(h.get("height_falloff", 0.2))
+	v.material = m
+	parent.add_child(v)
+	v.global_position = at + Vector3(0.0, float(h.get("lift", 0.5)), 0.0)
+	return v
+

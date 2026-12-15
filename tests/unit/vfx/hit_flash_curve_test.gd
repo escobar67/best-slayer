@@ -50,8 +50,10 @@ func test_data_matches_the_aaa_curve() -> void:
 	assert_float(float(s["hold_s"])).is_equal_approx(0.033, 0.0001)
 	assert_float(float(s["decay_s"])).is_equal_approx(0.11, 0.0001)
 	assert_str(str(s["curve"])).is_equal("expo_out")
-	assert_float(float(s["core"])).is_greater(0.0)   # tout le corps s'allume au pic
-	assert_float(float(s["emission"])).is_equal_approx(0.5, 0.0001)
+	# DA 2026-12-14 (« éléments kitsch ») : le corps ne se remplit plus de blanc au pic (statue blanche sur les
+	# modèles sombres) ; le liseré seul porte le coup, avec un léger éclat du corps
+	assert_float(float(s["core"])).is_equal(0.0)
+	assert_float(float(s["emission"])).is_less_equal(0.15)
 
 
 func test_crit_is_stronger_and_longer() -> void:

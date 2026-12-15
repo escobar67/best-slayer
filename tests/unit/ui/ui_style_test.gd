@@ -92,15 +92,15 @@ func _base_path(font: Font) -> String:
 	return ((font as FontVariation).base_font as FontFile).resource_path
 
 
-## Typographie du style nouveau (2026-12-11, choix « Gravé + condensé ») : Marcellus SC pour les titres et libellés
-## courts, Barlow Semi Condensed pour les boutons, la lecture et les chiffres (de même largeur) ; deux familles seulement.
-func test_new_style_typography_uses_marcellus_and_barlow() -> void:
+## Typographie du style nouveau (2026-12-14, choix d'un agent DA extérieur) : Cormorant pour les titres, Source Sans 3
+## pour les libellés, boutons, la lecture et les chiffres (de même largeur) ; deux familles seulement.
+func test_new_style_typography_uses_cormorant_and_source_sans() -> void:
 	UiTheme.set_style("celeste")
 	var t := UiTheme.build()
-	assert_str(_base_path(UiTheme.title_font())).ends_with("MarcellusSC-Regular.ttf")
-	assert_str(_base_path(UiTheme.tech_font())).ends_with("MarcellusSC-Regular.ttf")
-	assert_str(_base_path(t.get_font("font", "Button")).get_file()).starts_with("BarlowSemiCondensed-")
-	assert_str(_base_path(t.get_font("font", "MenuItem"))).ends_with("MarcellusSC-Regular.ttf")
+	assert_str(_base_path(UiTheme.title_font())).ends_with("Cormorant-Variable.ttf")
+	assert_str(_base_path(UiTheme.tech_font())).ends_with("SourceSans3-Variable.ttf")
+	assert_str(_base_path(t.get_font("font", "Button")).get_file()).starts_with("SourceSans3-")
+	assert_str(_base_path(t.get_font("font", "MenuItem"))).ends_with("Cormorant-Variable.ttf")
 	var tnum := TextServerManager.get_primary_interface().name_to_tag("tnum")
 	assert_int(int((UiTheme.number_font() as FontVariation).opentype_features.get(tnum, 0))).is_equal(1)
 	var files := {}

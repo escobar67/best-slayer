@@ -32,13 +32,21 @@ proportions, **accent de couleur par héros** et règles de **silhouette sur fon
 n'éclaire que le héros). Elle prime sur les sections 1, 3, 5 et 6 quand elles divergent. Les 4 héros sur modèles
 Tripo sont la version retenue (PR 254, 256-258, 261).
 
+**Direction artistique globale (VALIDÉE par Juan David le 2026-12-14, avec les 4 recommandations A-D)** :
+`design/art/direction-artistique.md` fait foi pour tout ce qui n'est pas un héros (monde, ennemis, boss, lumière,
+interface) : les 3 couches de l'image, une paire de lumière chaude / froide par arène, matières, ennemis « machines de
+la Fonderie », vraies ombres portées au sol, règles chiffrées. Planche :
+`production/qa/evidence/da-globale-2026-12-14/planche-da-globale.jpg`. Les sections 1, 2, 6 et 9 ci-dessous sont
+réécrites dans cette direction (l'ancienne « ferraille peinte » est retirée).
+
 **Ce qui ne change pas** : la lisibilité en combat passe avant tout. Le centre de l'arène reste lisible pour les
 télégraphes (pas de reflets ni de couleurs de danger au sol à cet endroit) et les couleurs de danger (section 4) restent
 réservées aux dangers.
 
 ## 1. Visual Identity Statement
 
-**« La ferraille peinte à la main : chaque silhouette se lit en un coup d'œil, chaque danger a sa couleur. »**
+**« Un vieux monde gothique éteint, que la magie et les machines rallument par endroits : chaque silhouette se lit en
+un coup d'œil, chaque lumière veut dire quelque chose, chaque danger a sa couleur. »** (2026-12-14)
 Quand un choix visuel hésite, on tranche pour la **lisibilité en combat** d'abord, le **caractère** ensuite, le détail en
 dernier.
 
@@ -46,7 +54,10 @@ Principes qui en découlent :
 - **Lisibilité > réalisme** : formes simples et contrastées, détail concentré sur les visages, les armes et les points faibles.
 - **Le danger est codé** : rouge corps à corps, vert tir, orange feu/explosion, bleu foudre, violet faille, or récompense.
   Ces couleurs sont **réservées** et n'apparaissent pas en grand dans les décors.
-- **Sérieux en surface, sarcastique dans les détails** : un monde dur et rouillé, mais des panneaux absurdes, des affiches
+- **Trois couches** (direction-artistique.md § 2) : le monde (≈ 70 %, sombre, mat, désaturé), les lueurs d'ambiance
+  (≈ 20 %, petites touches fortes au bord), le jeu (≈ 10 %, seul vraiment saturé). Le plus vif de l'écran est toujours
+  du gameplay.
+- **Sérieux en surface, sarcastique dans les détails** : un monde dur et ancien, mais des panneaux absurdes, des affiches
   ironiques et des héros qui ont l'air de s'en moquer.
 
 ## 2. Mood & Atmosphere
@@ -54,7 +65,7 @@ Principes qui en découlent :
 | État | Ambiance | Lumière | Palette dominante | Énergie |
 |---|---|---|---|---|
 | **Hub** | Atelier chaleureux, refuge entre deux carnages | Chaude, lampes orangées, néons sci-fi cassés | Bruns, cuivre, cyan doux | Calme, détendu |
-| **Arène (début)** | Ruine dark fantasy envahie de machines | Soleil bas, ombres longues, contraste moyen | Gris-bleu, rouille, vert mousse | Tension montante |
+| **Arène (début)** | Ruine gothique où la magie et les machines brûlent encore | Une clé froide (lune, ciel), un contre-jour chaud, des lueurs locales au bord ; paire chaude / froide propre à l'arène | Pierre et fer sombres, lueurs de la paire de l'arène | Tension montante |
 | **Arène (fin de partie)** | Chaos, fumée, étincelles | Ciel qui s'assombrit, éclairages d'effets dominants | Désaturé, effets saturés au premier plan | Frénétique |
 | **Boss** | Duel épique | Contre-jour, halo derrière le boss | Couleur propre à chaque boss | Héroïque |
 | **Victoire** | Triomphe ironique | Lumière dorée | Or, blanc chaud | Euphorie |
@@ -125,8 +136,14 @@ Règles : les couleurs de danger ne dépassent jamais 5 % de la surface du déco
 
 ## 6. Environment Design Language
 
-- **Monde** : un ancien royaume dark fantasy effondré, recouvert par les restes d'une civilisation sci-fi et pillé par des
-  survivants post-apo ; tout est **recyclé** (cathédrales étayées de poutrelles, néons sur des gargouilles).
+- **Monde** : un ancien royaume gothique éteint ; une technologie étrange y est greffée (machines rondes, tubes, câbles,
+  lignes de lumière fines) et la magie y brûle encore. Trois familles de formes : gothique vertical et pointu, machines
+  rondes et cylindriques, tech en lignes fines (direction-artistique.md § 5).
+- **Lumière** : une paire chaude (vieux monde : feu, forge) / froide (étrange, tech : lune, énergie) par arène ; ombres
+  jamais noires ; pas de barres de lumière blanche pure ; néons saturés au loin seulement (§ 3 et § 6 du même document).
+- **Ombres au sol** : héros, ennemis et boss projettent une vraie ombre portée, nette et lisible depuis la caméra de
+  jeu, avec la forme du personnage (lumière principale de l'arène). Pas de tache ronde sous les pieds : Juan David
+  l'a refusée le 2026-12-14 (« pas digne d'un jeu AAA »).
 - **Arène du biome 1 — « La Fonderie »** : cour d'une forteresse transformée en usine ; sol de dalles et de grilles,
   bord de l'arène en remparts et carcasses de machines, quelques obstacles bas au milieu (couvert pour casser les tirs).
 - **Lisibilité au sol** : centre **mat, sombre et peu texturé** pour que les cercles et télégraphes ressortent ; pas de flaques
@@ -171,6 +188,10 @@ Règles : les couleurs de danger ne dépassent jamais 5 % de la surface du déco
 | Performance | 60 i/s sur RTX 4060 en 1080p avec 60 ennemis + effets ; ombres dynamiques limitées à la lumière principale |
 
 ## 9. Reference Direction
+
+Sources d'ambiance du jeu (2026-12-07, direction validée le 2026-12-14) : `moodboard/` (dont `arene-industrielle.png`),
+`design/art/da-jeu/` (cité gothique lumineuse, rue néon sous la pluie, splash arts LoL), concept v2 de la Fonderie
+futuriste (cuivre ambré). On en prend la façon d'utiliser la lumière, pas des objets à copier.
 
 | Référence | Ce qu'on prend | Ce qu'on ne prend pas |
 |---|---|---|

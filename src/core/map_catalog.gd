@@ -36,10 +36,12 @@ static func scene(maps: Dictionary, id: String) -> String:
 	return str(entry(maps, id).get("scene", "res://src/levels/arena/arena.tscn"))
 
 
-## Moment de la journée de la carte : « day » ou « night » (champ `time`, « night » s'il manque). Il choisit
-## l'éclairage de la Cour (`arena_look.gd`). Exemple : `MapCatalog.time_of_day(maps, "cour_jour")` → "day".
+## Moment de la journée de la carte : « day », « dusk » (crépuscule, Radôme depuis le 2026-12-14) ou « night »
+## (champ `time`, « night » s'il manque ou s'il est inconnu). Il choisit l'éclairage de la Cour (`arena_look.gd`) et
+## l'étiquette `map.time.<moment>`. Exemple : `MapCatalog.time_of_day(maps, "cour_jour")` → "day".
 static func time_of_day(maps: Dictionary, id: String) -> String:
-	return "day" if str(entry(maps, id).get("time", "night")) == "day" else "night"
+	var t := str(entry(maps, id).get("time", "night"))
+	return t if t in ["day", "dusk"] else "night"
 
 
 ## Carte jouée en coop en ligne : la carte demandée si elle y est proposée, sinon la carte par défaut.
@@ -72,3 +74,11 @@ static func reverb(maps: Dictionary, id: String) -> Dictionary:
 ## Exemple : `MapCatalog.ambience(maps, "fonderie")` → "amb_fonderie".
 static func ambience(maps: Dictionary, id: String) -> String:
 	return str(entry(maps, id).get("ambience", ""))
+
+
+## Couleur des filets du HUD de la carte (`maps.<id>.ui_line`, DA globale du 2026-12-14, choix D) : le froid de la
+## paire de lumière de l'arène, pour que l'interface parle la langue du lieu. `fallback` si la carte n'en déclare pas
+## ou si la couleur est illisible. Pure. Exemple : `MapCatalog.ui_line(maps, "fonderie", Color.CYAN)` → #D8E4F0.
+static func ui_line(maps: Dictionary, id: String, fallback: Color) -> Color:
+	var hex := str(entry(maps, id).get("ui_line", ""))
+	return Color.html(hex) if hex != "" and Color.html_is_valid(hex) else fallback

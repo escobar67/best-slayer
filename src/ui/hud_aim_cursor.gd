@@ -8,8 +8,8 @@ extends Control
 ##   petits coins apparaissent autour (`target_*`). Hors portée, le viseur reste neutre (retour de Juan David du 2026-12-02 :
 ##   « il devrait faire cet effet de visé uniquement si un ennemi est à portée »).
 ## Trait fin, petit et peu contrasté (même retour : « beaucoup trop épais et pas assez discret ») : `outline_px`.
-## Affichage seulement. Masqué pendant un plan cinématique (caméra du héros inactive), la pause, le K.O., l'écran de fin
-## ou si l'option « Viseur » est coupée. Réglages : `assets/data/hud.json > aim_cursor > crosshair`.
+## Affichage seulement. Masqué pendant un plan cinématique (caméra du héros inactive), la pause, le K.O., l'écran de fin,
+## un menu (groupe « ui_modal ») ou si l'option « Viseur » est coupée. Réglages : `assets/data/hud.json > aim_cursor > crosshair`.
 
 const GameData := preload("res://src/core/game_data.gd")
 const HudScaler := preload("res://src/ui/hud_scaler.gd")
@@ -63,6 +63,9 @@ func wanted() -> bool:
 		return false
 	if get_tree().paused or (hud != null and hud.get("end_screen") != null):
 		return false
+	for modal in get_tree().get_nodes_in_group(&"ui_modal"):   # forge, étal, options : pas de viseur sur un menu
+		if modal is CanvasItem and (modal as CanvasItem).is_visible_in_tree():
+			return false
 	var cam := get_viewport().get_camera_3d()
 	return cam != null and cam == _player.get("camera")
 

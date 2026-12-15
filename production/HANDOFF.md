@@ -11,6 +11,87 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-14 (Claude, fil « graphismes », Juan David : « pousse vraiment à fond comme un vrai jeu AAA ») : lots 5-6,
+  **atmosphère**. Fumée éclairée autour des feux (`arena_look.gd > _set_haze`, FogVolume par brasero, qualité haute,
+  `lighting_peint > haze`), particules d'ambiance (`src/levels/arena/arena_atmosphere.gd`, `fx_mote.gdshader` :
+  cendres, escarbilles des braseros, poussière dorée au Radôme ; `lighting_peint > atmosphere`, `look_dusk >
+  atmosphere`). Fonderie : fentes de ciel aux bouts des alcôves bouchées, néons verticaux retirés, fer noirci sans
+  liseré (rugosité 0,74). Test `arena_atmosphere_test.gd`. Preuve `production/qa/evidence/graphismes-aaa-2026-12-14/`.
+- 2026-12-14 (Claude, fil « Refaire le HUD et les menus », 3e lot) : **forge refaite d'après une critique extérieure**
+  (4/10 → visée 7,5) : jeu flouté et désaturé derrière (`assets/shaders/canvas_ui_menu_backdrop.gdshader`), viseur
+  masqué sous tout menu `ui_modal`, fiche sur plaque de fer à équerres, lignes en plaques avec encoches de rang,
+  arme du héros en 3D qui tourne au centre (`forge_sheet.gd > WeaponShowcase` ; Demain-9 sans pièce reconnue),
+  écart « +0,28 m » (`forge_shop_model.delta_text`), coût « 56 / 400 ». Level-up : nom sur une ligne, carte Unique
+  sans doublon ; noms d'Uniques sobres (`loot_items.json > unique_generator`). Captures `forge-ecran-v3-*`.
+- 2026-12-14 (Claude, fil « Refaire le HUD et les menus », 2e lot) : **pause, level-up, forge (onglet Arme) et F1 en
+  v3**. Pause : fiche du héros (`pause_sheet.gd`, logique `pause_sheet_model.gd` ; portrait `hud.json > pause_sheet`),
+  le menu de pause est déplacé dans sa colonne de gauche ; `MatchServer.player_stats` compte aussi les dégâts subis
+  (`taken`). Level-up : cadres fer / argent / or (`assets/ui/v3/card_*_1x.png`) et texte centré. Forge : onglet Arme
+  refait (`forge_sheet.gd`, liste des voies + fiche, sans schéma ni image de fond, coût « Tu as N », bouton FORGER), l'onglet
+  Enchanter garde l'ancienne plaque. F1 : panneau sombre à droite, compteur DPS sur 5 s, Ctrl+1 à 4 invoquent les
+  boss. Tout suit `hud.json > forged_hud > enabled`. Captures `pause-v3-*`, `levelup-rarities-2026-12-14`,
+  `forge-ecran-hud3-v3-*`, `practice-v3-v3`.
+- 2026-12-14 (Claude, fil « Refaire le HUD et les menus ») : **HUD de combat v3 « fer forgé »** d'après la maquette
+  validée par Juan David (`hud_forge_skin.gd`, réglages `hud.json > forged_hud`, `enabled: false` = ancien HUD) : vie
+  et XP en bas à gauche dans un cadre de fer, série « ×N · +N % dégâts » avec jauge en haut à gauche
+  (`hud_streak.gd`, remplace le compteur d'éliminations à l'écran), vague sans plaque, capacités en biseaux de fer
+  (`hud_ability_icon.gd`, mode `forged`, glyphes provisoires `assets/ui/v3/`, à remplacer par des icônes peintes).
+  Polices Cormorant + Source Sans 3 reprises de la PR 403 (non fusionnée). Captures `aaa-hud-*-v3.png`. Reste :
+  pause, level-up, forge (onglet Arme), F1 ; onglet Enchanter attend la refonte de l'enchantement.
+- 2026-12-14 (Claude, fil « Revoir le système d'enchantement des objets ») : **enchantement → « Renforcer un pouvoir »**
+  (option A choisie par Juan David). Chaque pouvoir propose les 3 bonus de sa famille (`forge.json > enchant >
+  families` ; kit et sans famille : tirage dans `fallback`), même force à toute rareté (`rarity_power` retiré), 1 Sève
+  sans or, libellés = effet en clair (traduits en/fr). `enchantments.gd > draw(rng, cfg, family)`,
+  `run_forge.enchant_choices(..., family)`. GDD `artisanat-d-objets.md` § Révision du 2026-12-14. Tests
+  `enchantments_test.gd`, `forge_enchant_test.gd`. Reste : écran (fil HUD et menus, maquette
+  `/mnt/project-files/enchantement/maquette-renforcer-pouvoir-v2.png`), relance non branchée, équilibrage en jeu.
+- 2026-12-14 (Claude, fil DA) : **lot boss** de la DA globale — matière commune des machines sur les 4 boss
+  (`bosses.json > <boss> > model` : saturation 0,45 à 0,65, teinte quasi neutre ; doré et orange vif des corps retirés,
+  lueurs gardées). Test `tests/unit/bosses/boss_look_test.gd` ; capture `tools/qa/capture_da_boss.gd`, planche
+  `production/qa/evidence/da-globale-2026-12-14/planche-boss-matiere.jpg`. Reste : lot interface (filets).
+- 2026-12-14 (Claude, fil « graphismes ») : lot 4, **lumière de La Fonderie selon la DA validée** (§ 3 et § 6) et
+  **ombres réalistes**. Barres blanches retirées : lampes et lumières des alcôves cuivre ambré (`alcoves > neon_color,
+  light_color` #E8A25A), lune blanc lunaire #D8E4F0 (clé froide). Ombre de la lune (Juan David : « comme dans la vraie
+  vie », « par ciel nuageux légèrement diffuse ») : `arena_look.gd > moon_shadow_for_cover` règle pénombre PCSS, flou
+  et opacité selon la couverture du ciel (Fonderie `sky.cover`, Cour de jour `sky.coverage`), portée des cascades
+  `moon_shadow_distance`. Tests `arena_shadow_cover_test.gd`, `fonderie_sun_shadow_test.gd`, `fonderie_look_test.gd`.
+  Preuve `production/qa/evidence/graphismes-2026-12-14/lumiere/`.
+- 2026-12-14 (Claude, fil « graphismes ») : lot 3, **Radôme au crépuscule doré** (choix de Juan David sur carte :
+  ni nuit, ni plein jour). `arena_radome.json > time_of_day` (day, dusk, night) : hors jour, `look_<heure>` recouvre
+  `look_aaa` et l'étalonnage vient de `grade_profile_<heure>` (`radome_crepuscule`) ; ciel peint réglable
+  (`radome_sky.gdshader` : light_tint, halo, disque, étoiles). Étiquette « crépuscule » (`map.time.dusk`,
+  `MapCatalog.time_of_day` accepte « dusk »). Tests `radome_dusk_test.gd`, `radome_islands_test.gd`,
+  `map_catalog_test.gd`. Preuve `production/qa/evidence/graphismes-2026-12-14/radome/`.
+- 2026-12-14 (Claude, même fil « graphismes ») : lot 2, **dalles du sol plus variées** (Cour et hub ; audit du
+  2026-12-12 : « grand damier vide ») : `tools/textures/gen_arena_textures.py > gen_dalles` ajoute un grain propre à
+  chaque pierre, des piqûres, une crasse le long des joints et des tons plus francs d'une pierre à l'autre (tirages
+  après les anciens : disposition inchangée ; luminance moyenne gardée, centre toujours sombre). Néons de La Fonderie
+  en vrais luminaires (`fonderie_decor.gd > _neon_tube` : tube rond, culots, réflecteur ; `alcoves > neon_radius`).
+  Essai écarté : plaques de mousse hors du centre dans `arena_floor.gdshader` (invisibles sous la lune). Preuves
+  `production/qa/evidence/graphismes-2026-12-14/{cour,hub,neons}/`.
+- 2026-12-14 (Claude, fil « Améliorer les graphismes de tout le jeu », Juan David : « améliorer les graphismes du jeu
+  dans son entièreté ») : lot 1, **haut-fourneau de La Fonderie en métal en fusion** (audit du 2026-12-12 : « la forge
+  est un rectangle émissif plat »). Gueule et coulée habillées par `assets/shaders/fonderie_molten.gdshader` (bain
+  blanc-jaune au fond, langues de chaleur qui montent, fissures ; coulée à croûte sombre qui se fend), lueur
+  « LueurFocale » qui respire avec le four. Hors de « Generated » (la fusion par matériau cassait les coordonnées
+  locales). Réglages : `arena_fonderie.json > forges > furnace > molten_*, breathe, crust`. Test
+  `tests/unit/levels/fonderie_molten_test.gd`. Preuve `production/qa/evidence/graphismes-2026-12-14/fourneau/`
+  (`capture_fonderie_decor.gd -- <suffixe> vues=8`).
+- 2026-12-14 (Claude, fil « Améliorer la direction artistique du jeu ») : **DA globale VALIDÉE** par Juan David (4
+  recommandations A-D) ; art bible réécrite (§ 0, 1, 2, 6, 9). Ombres au sol : une tache de contact (Decal) a été
+  essayée puis REFUSÉE par Juan David (« pas digne d'un jeu AAA ») ; les vraies ombres portées passent par la lumière
+  principale des arènes (fil « graphismes »). Variantes d'aspect des ennemis moins dorées (`crowd_variety > looks`, l'or est réservé aux récompenses). data_version 237. 
+  Lot lumière (paire chaude/froide, barres
+  blanches) : fil « graphismes ». Reste : boss (matière commune), interface (filets à la couleur de l'arène).
+- 2026-12-14 (Claude, fil « Améliorer la direction artistique du jeu », Juan David : « améliorer la DA globale ») :
+  **proposition de DA globale** `design/art/direction-artistique.md` (3 couches monde / lueurs / jeu, paire de lumière
+  chaude-froide par arène, matières, formes, ennemis « machines de la Fonderie », règles de lisibilité chiffrées,
+  choix A-D à trancher). Essai sur les ennemis : `enemies.json > look` (saturation, teinte fer froid, liseré neutre ;
+  `enemy_shapes.gd > look_options`, test `tests/unit/enemies/enemy_look_test.gd`), data_version 236. Planche
+  `production/qa/evidence/da-globale-2026-12-14/planche-da-globale.jpg` (`tools/qa/capture_da_horde.gd`,
+  `tools/art/planche_da_globale.py`). PR brouillon : en attente de validation de Juan David, ne pas fusionner avant.
+  Partage avec le fil « graphismes » : lui tient éclairage, post-traitement, shaders ; ce fil tient design/art/ et la
+  matière des ennemis.
 - 2026-12-13 nuit (Claude, fil « Finir le mode PvP à fond », Juan David : « continue et améliore », « j'attends un rendu
   de jeu AAA ») : **boss commun du centre** (`src/gameplay/pvp/centre_boss.gd`, audit pvp-equilibrage §3.6) : le
   Contremaître sort dans la fosse aux Brèches de 11:30 et 17:30 (PV = 1 750 × H(w)), ne vise que les héros dans la

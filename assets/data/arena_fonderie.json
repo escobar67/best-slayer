@@ -13,8 +13,8 @@
 	"steam": true,
 	"_grade_profile": "Profil d'étalonnage de la carte (arena_grade.json > profiles > fonderie) : courbe du jour avec une brume grise de ciel couvert.",
 	"grade_profile": "fonderie",
-	"_alcoves": "Éclairage des alcôves derrière les arcades (présentation seule) : back_color / back_roughness ; light_* = une OmniLight3D sans ombre par travée (énergie, portée en m, atténuation) ; light_z, light_drop (m) ; neon_emission.",
-	"alcoves": {"back_color": "#22272E", "back_roughness": 0.95, "light_color": "#DBEDFF", "light_energy": 2.8, "light_range": 9.5, "light_attenuation": 1.7, "light_specular": 0.4, "light_fog_energy": 1.5, "light_z": 2.6, "light_drop": 0.6, "neon_emission": 6.0},
+	"_alcoves": "Éclairage des alcôves derrière les arcades (présentation seule) : back_color / back_roughness ; light_* = une OmniLight3D sans ombre par travée (énergie, portée en m, atténuation) ; light_z, light_drop (m) ; neon_color, neon_emission. Paire DA (2026-12-14) : lampes cuivre ambré, lune blanc lunaire.",
+	"alcoves": {"back_color": "#22272E", "back_roughness": 0.95, "light_color": "#E8A25A", "light_energy": 2.8, "light_range": 9.5, "light_attenuation": 1.7, "light_specular": 0.4, "light_fog_energy": 1.5, "light_z": 2.6, "light_drop": 0.6, "neon_color": "#E8A25A", "neon_emission": 3.2, "neon_radius": 0.035},
 	"_sky": "Ciel couvert (fonderie_ciel.gdshader) : couleurs zenith, horizon, cloud_lit, cloud_dark, ground, sun_glow ; cover (0 à 1), cover_softness, cloud_scale, cloud_offset, sun_strength ; clé absente = ancien dégradé.",
 	"sky": {"zenith": "#2C323C", "horizon": "#6E7581", "cloud_lit": "#8C929B", "cloud_dark": "#383E48", "ground": "#1C1F24", "sun_glow": "#B4AC9E", "cover": 0.8, "cover_softness": 0.24, "cloud_scale": 1.1, "cloud_offset": 3.0, "sun_strength": 0.35},
 	"_relief": "Relief de la pierre (stone_relief.gd) : floor (sol) et stone (arcades, socles) ; bevel_m / bevel_strength, warp, grain_m / grain_strength, stain_m / stain_dark, edge_wear ; présentation seule.",
@@ -36,12 +36,12 @@
 		"wet_amount": 1.0, "wet_center": 0.0, "wet_inner": 12.0, "wet_outer": 18.0, "wet_square": true,
 		"damp_dark": 0.78, "damp_rough": 0.4, "puddle_level": 0.78, "puddle_spread": 0.8, "puddle_dark": 0.5, "puddle_rough": 0.04
 	},
-	"_forges": "Feux de forge en bord de piste, derrière le muret (fonderie_decor.gd > _forges) : x (m le long du mur), z (m derrière la face), braises, flammes en volume (flame_*), sparks, lumière (hauteur, avancée m) ; lumière : lighting_peint > brazier_*. furnace : haut-fourneau focal (side 2 = nord), focal_*.",
+	"_forges": "Feux de forge du bord de piste (fonderie_decor.gd > _forges) : x, z (m), braises, flammes flame_*, sparks, lumière ; énergie : lighting_peint > brazier_*. furnace : haut-fourneau focal (side 2 = nord), focal_* ; molten_*, breathe, crust : métal en fusion (fonderie_molten.gdshader).",
 	"forges": {
 		"x": [-12.0, 12.0], "z": 1.4, "base_height": 0.9,
 		"ember_color": "#FF6A1F", "ember_energy": 3.0, "flame_colors": ["#FF9A3C", "#FFD08A"], "flame_deep": "#7A1E06", "flame_energy": 4.0, "flame_height": 2.0, "flame_tongues": 3, "flame_scroll": 1.1, "sparks": 14,
 		"light_height": 2.2, "light_forward": 0.6, "light_attenuation": 0.9, "light_specular": 0.2,
-		"furnace": {"side": 2, "bay": 3, "width": 4.6, "height": 5.4, "mouth_color": "#FF7A2A", "mouth_energy": 5.0, "mouth_height": 1.8, "run_width": 0.45, "run_energy": 3.0, "run_to": 0.9, "light_height": 2.4, "light_z": 1.6, "light_attenuation": 0.8}
+		"furnace": {"side": 2, "bay": 3, "width": 4.6, "height": 5.4, "mouth_color": "#FF7A2A", "mouth_energy": 5.0, "mouth_height": 1.8, "run_width": 0.45, "run_energy": 3.0, "run_to": 0.9, "light_height": 2.4, "light_z": 1.6, "light_attenuation": 0.8, "molten_deep": "#3A1405", "molten_core": "#FFE39E", "molten_scroll": 0.35, "breathe": 0.18, "crust": 0.55}
 	},
 	"_islands": "Îlots de props bas à mi-distance (constat 6, fonderie_islands.gd) : kind, pos (x, z m), rot_deg, size (m, collision). Règles testées : min/max_center_dist, max_height, spawn_clear (portes, héros), min_passage. metal_* : texture CC0 teintée gris ; debris plats ; suie soot_*.",
 	"islands": {
@@ -57,13 +57,20 @@
 	},
 	"_lighting_peint": "Rendu « peint » de la Fonderie (arena_look.gd via fonderie_look.gd) : mêmes clés que arena_layout.json > lighting_peint (moon_* = soleil couvert, fill_*, fog_*, ambiance, vignette) ; étalonnage dans arena_grade.json > profiles > fonderie.",
 	"lighting_peint": {
-		"_doc_constat6": "Plan en 3 couches (constat 6) : soleil à 50° (moon_* ; à 16° l'ombre des murs barrait la cour), pénombre moon_soft_deg / moon_shadow_blur, 8 feux de forge brazier_* (energy_low en Classique ou qualité basse), contre-jour rim_* et fill_*, haut-fourneau focal_*, brouillard de hauteur fog_height m.",
+		"_doc_constat6": "3 couches (constat 6) : lune à 50° (moon_* ; à 16° les murs ombraient la cour), ombre selon sky.cover (moon_shadow_for_cover), portée moon_shadow_distance m, 8 feux de forge brazier_* (energy_low en Classique ou qualité basse), contre-jour rim_*, fill_*, four focal_*, brume basse fog_height m.",
 		"ambient_color": "#82848A", "ambient_energy": 0.2,
 		"_physique": "Physique de la lumière (2026-12-12) : plus de lumière qui suit la caméra ou le héros (fill, rim, hero_light à 0) ; ombres des feux et du haut-fourneau (lumières locales d'énergie ≥ min_energy), rebond SDFGI, ambiance venue du ciel (sky_energy). Qualité ≥ min_quality (2 = haute).",
 		"physique": {"min_quality": 2, "local_shadows": true, "min_energy": 1.5, "shadow_blur": 1.5, "shadow_bias": 0.05, "shadow_normal_bias": 1.0, "sdfgi": true, "sdfgi_energy": 1.0, "ambient_source": "sky", "sky_contribution": 1.0, "sky_energy": 0.35},
-		"moon_color": "#FFE2C8", "moon_energy": 1.3, "moon_soft_deg": 6.0, "moon_shadow_blur": 3.0,
+		"moon_color": "#D8E4F0", "moon_energy": 1.3, "moon_shadow_distance": 55.0,
 		"moon_rotation_deg": [-50.0, 35.0, 0.0], "moon_fog_energy": 1.6,
 		"brazier_color": "#FF8A3A", "brazier_range": 11.0, "brazier_energy": 9.0, "brazier_energy_low": 6.0,
+		"_haze": "Fumée éclairée autour des feux (arena_look.gd > _set_haze, qualité haute) : rayons m, densités, albédo, edge_fade, height_falloff, lift m, light_fog_energy = part des feux dans le brouillard.",
+		"haze": { "min_quality": 2, "brazier_radius": 3.2, "brazier_density": 0.06, "focal_radius": 5.0, "focal_density": 0.05, "height_scale": 1.3, "albedo": "#A09A94", "edge_fade": 0.7, "height_falloff": 0.15, "lift": 1.2, "light_fog_energy": 3.0 },
+		"_atmosphere": "Particules d'ambiance (arena_atmosphere.gd) : cendres qui tombent sur la cour, escarbilles qui montent des feux (from_lights), size m, drift m/s, energy ≥ 1,5 = lueur.",
+		"atmosphere": [
+			{ "node": "Cendres", "amount": 320, "lifetime": 12.0, "center": [0.0, 6.0, 0.0], "extents": [26.0, 6.0, 26.0], "size": 0.055, "color": "#9C9894", "alpha": 0.45, "energy": 0.8, "drift": [0.15, -0.35, 0.05], "spread": 30.0, "turbulence": 0.4 },
+			{ "node": "Escarbilles", "amount": 160, "lifetime": 3.5, "from_lights": "Brasero", "size": 0.07, "color": "#FFA24A", "alpha": 1.0, "energy": 9.0, "drift": [0.0, 1.4, 0.0], "spread": 35.0, "turbulence": 0.9 }
+		],
 		"focal_color": "#FF7A2A", "focal_energy": 10.0, "focal_range": 18.0,
 		"fog_height": 0.8, "fog_height_density": 0.22,
 		"fill_color": "#98A6C0", "fill_energy": 0.0, "fill_rotation_deg": [-35.0, 215.0, 0.0],

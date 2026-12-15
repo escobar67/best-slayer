@@ -20,6 +20,7 @@ const PIERRE_ALBEDO := preload("res://assets/textures/arena/pierre_albedo.png")
 const PIERRE_NORMAL := preload("res://assets/textures/arena/pierre_normal.png")
 const PIERRE_ROUGH := preload("res://assets/textures/arena/pierre_rough.png")
 const MACRO := preload("res://assets/textures/arena/macro.png")
+const PbrFloor := preload("res://src/levels/arena/pbr_floor.gd")
 
 ## Sol de dalles sombres (centre assombri)
 var floor_mat: ShaderMaterial
@@ -47,6 +48,7 @@ func _init() -> void:
 	floor_mat.set_shader_parameter("normal_tex", DALLES_NORMAL)
 	floor_mat.set_shader_parameter("rough_tex", DALLES_ROUGH)
 	floor_mat.set_shader_parameter("macro_tex", MACRO)
+	apply_floor_stone(floor_mat, GameData.get_domain("arena_layout").get("floor_stone", {}))
 	stone_pale = stone(Color(0.86, 0.84, 0.82), 0.0)
 	stone_mid = stone(Color(0.8, 0.79, 0.8), 0.0)
 	stone_far = StandardMaterial3D.new()
@@ -71,6 +73,26 @@ func _init() -> void:
 	flame.emission_energy_multiplier = 4.0
 	flame.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 	flame.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+
+## Vrai matériau du sol (DA 2026-12-14) : remplace les dalles procédurales par une pierre scannée CC0
+## (`arena_layout.json > floor_stone` : dossier `dir` de `assets/textures/pbr/`, `tile_m`, réglages du shader).
+## Bloc absent, désactivé ou sans albédo : les dalles procédurales restent. Exemple :
+##   apply_floor_stone(floor_mat, {"dir": "res://assets/textures/pbr/sol_dalles_cour/", "tile_m": 4.5})
+static func apply_floor_stone(mat: ShaderMaterial, cfg: Dictionary) -> bool:
+	if cfg.is_empty() or not bool(cfg.get("enabled", true)):
+		return false
+	var maps := PbrFloor.maps_in(str(cfg.get("dir", "")))
+	if not maps.has("albedo"):
+		return false
+	for k: String in ["albedo", "normal", "rough", "ao", "height"]:
+		if maps.has(k):
+			mat.set_shader_parameter(k + "_tex", load(str(maps[k])))
+	for k: String in ["tile_m", "stone_value", "ao_strength", "joint_level", "joint_dark", "joint_rough", "wear_level",
+			"wear_polish", "normal_strength"]:
+		if cfg.has(k):
+			mat.set_shader_parameter(k, float(cfg[k]))
+	return true
 
 
 ## Matériau uni du décor (`arena_decor_flat.gdshaderinc`) : couleur, métal, rugosité ; suit `decor_saturation`.

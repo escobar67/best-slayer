@@ -50,6 +50,10 @@ const MENU_ITEM_SIZE := 27
 const MENU_SMALL_SIZE := 18
 const IVORY := Color8(236, 230, 218)   # #ECE6DA (écrit en composantes : la vérification des textes en dur lit les hexas en capitales comme du texte)
 const STYLES := ["celeste", "classique"]
+## Filets des plaques du HUD de partie (DA globale du 2026-12-14, choix D) : le froid de l'arène en cours
+## (`arena_maps.json > ui_line`), posé par le HUD à son ouverture et rendu au cyan à sa fermeture. `hud_plate` le
+## prend à la place du cyan par défaut ; l'or (récompense), la couleur d'un héros ou d'un allié restent tels quels.
+static var hud_line := ACCENT
 
 ## Style en cours ("celeste" ou "classique"), lu dans les réglages au démarrage
 static var style := "celeste"
@@ -566,7 +570,7 @@ static func hud_plate(side := 0, accent := ACCENT, pad_x := 18, pad_y := 8) -> S
 	elif side > 0:
 		variant = CelestePlate.Variant.RIGHT
 	var p := CelestePlate.make(variant, pad_x, pad_y)
-	p.set("accent", accent)
+	p.set("accent", hud_line if accent == ACCENT else accent)
 	p.set("fill_alpha", HUD_PLATE_ALPHA)
 	return p
 

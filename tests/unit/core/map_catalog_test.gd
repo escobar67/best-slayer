@@ -20,7 +20,7 @@ func test_four_maps_in_display_order() -> void:
 func test_each_map_has_a_time_of_day_matching_its_label() -> void:
 	assert_str(MapCatalog.time_of_day(maps, "cour")).is_equal("night")
 	assert_str(MapCatalog.time_of_day(maps, "cour_jour")).is_equal("day")
-	assert_str(MapCatalog.time_of_day(maps, "radome")).is_equal("day")
+	assert_str(MapCatalog.time_of_day(maps, "radome")).is_equal("dusk")  # crépuscule doré, 2026-12-14
 	for id: String in MapCatalog.ids(maps):
 		var m := MapCatalog.entry(maps, id)
 		assert_str(str(m["time_key"])).is_equal("map.time." + MapCatalog.time_of_day(maps, id))
@@ -73,3 +73,16 @@ func test_radome_boss_square_fits_inside_the_wall() -> void:
 	var radome := MapCatalog.arena_cfg(GameData.get_domain("arena_waves"), maps, "radome")
 	var cfg_r := JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/arena_radome.json")) as Dictionary
 	assert_float(float(radome["boss_arena_edge"]) * sqrt(2.0)).is_less(float(cfg_r["play_radius"]))
+
+
+## Filets du HUD (DA globale 2026-12-14, choix D) : chaque carte proposée a le froid de sa paire de lumière ; une carte
+## sans couleur ou à couleur illisible garde la couleur de repli.
+func test_ui_line_reads_the_arena_cold_and_falls_back() -> void:
+	# Arrange
+	var fake := {"maps": {"a": {"ui_line": "#D8E4F0"}, "b": {}, "c": {"ui_line": "pas une couleur"}}, "order": ["a", "b", "c"]}
+	# Act / Assert
+	assert_str(MapCatalog.ui_line(fake, "a", Color.CYAN).to_html(false)).is_equal("d8e4f0")
+	assert_object(MapCatalog.ui_line(fake, "b", Color.CYAN)).is_equal(Color.CYAN)
+	assert_object(MapCatalog.ui_line(fake, "c", Color.CYAN)).is_equal(Color.CYAN)
+	for id in MapCatalog.ids(maps):
+		assert_bool(str(MapCatalog.entry(maps, id).get("ui_line", "")) != "").override_failure_message(id).is_true()

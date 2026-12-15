@@ -22,6 +22,8 @@ const HudModel := preload("res://src/ui/hud_model.gd")
 const LevelupModel := preload("res://src/ui/levelup_model.gd")
 const LevelupCard := preload("res://src/ui/levelup_card.gd")
 const SettingsModel := preload("res://src/core/settings_model.gd")
+const HudForgeSkin := preload("res://src/ui/hud_forge_skin.gd")
+const UiFonts := preload("res://src/core/ui_fonts.gd")
 
 ## Emplacement du joueur en solo (compatibilité) ; l'écran sert l'emplacement du héros local, voir `_slot()`.
 const SLOT := 1
@@ -259,6 +261,15 @@ func _build_ui() -> void:
 	_title.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_title.add_theme_color_override("font_outline_color", Color.BLACK)
 	column.add_child(_title)
+	if HudForgeSkin.enabled(GameData.get_domain("hud")):
+		# v3 (maquette du 2026-12-14) : grand titre Cormorant encre, voile plus dense
+		_title.add_theme_font_override("font", UiFonts.celeste_title())
+		_title.add_theme_font_size_override("font_size", 56)
+		_title.add_theme_color_override("font_color", Color8(237, 230, 214))
+		_title.add_theme_constant_override("outline_size", 0)
+		_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+		_title.add_theme_constant_override("shadow_offset_y", 3)
+		dim.color = Color(0.01, 0.012, 0.02, 0.84)
 	# File (R7) : compteur des offres qui suivent celle-ci
 	_queue_label = Label.new()
 	_queue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

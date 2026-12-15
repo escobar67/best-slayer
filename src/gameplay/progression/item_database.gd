@@ -37,7 +37,7 @@ static func special_param(special: String, key: String, default_value: float) ->
 ## atteinte : la rareté « unique » n'a plus d'objet (poids nul, mêmes flux), et une offre incomplète est complétée par
 ## `fallback_item`.
 static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot:1", min_rarity := "", luck := 0.0,
-		hero_id := "fantassin", excluded_stats: Array = []) -> Array:
+		hero_id := "fantassin", excluded_stats: Array = [], pity_misses := 0) -> Array:
 	var rng = Rng.stream(stream_name)
 	var all: Dictionary = data()
 	var rarities: Dictionary = (all.get("rarities", {}) as Dictionary).duplicate(true)
@@ -57,6 +57,9 @@ static func roll_choices(count: int, inventory: Dictionary, stream_name := "loot
 	var ids := LootOffer.generate(rng, rarities, items, inventory, luck, "", count, affinity)
 	ids = LootOffer.ensure_kit_card(rng, ids, items, inventory,
 		float(GameData.get_domain("progression").get("kit_offer_chance", 0.0)))
+	# Protection contre la malchance : après N offres sans rare ou mieux, une carte devient rare ou mieux
+	ids = LootOffer.apply_pity(rng, ids, items, inventory, pity_misses,
+		int(GameData.get_domain("progression").get("pity_after_offers", 0)))
 	var result: Array = []
 	var by_id := {}
 	for item: Dictionary in all.get("items", []):

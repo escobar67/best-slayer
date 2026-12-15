@@ -20,6 +20,8 @@ const FxMeshes := preload("res://src/vfx/aaa/fx_meshes.gd")
 const FonderieIslands := preload("res://src/levels/fonderie/fonderie_islands.gd")
 const FIRE_SHADER := preload("res://assets/shaders/fx_fire_volume.gdshader")
 const FIRE_NOISE := preload("res://assets/vfx/textures/fx_noise.png")
+## Métal en fusion du haut-fourneau (gueule et coulée, 2026-12-14)
+const MOLTEN_SHADER := preload("res://assets/shaders/fonderie_molten.gdshader")
 const FLARE_TEX := preload("res://assets/vfx/textures/fx_flare.png")
 
 ## Demi-côté de la cour jouable (face intérieure du muret) — doit suivre FonderieTest.HALF.
@@ -60,6 +62,11 @@ var _ready_done := false
 var _forges_root: Node3D
 var _forge_lights: Array[OmniLight3D] = []
 var _forge_flames: Array[Node3D] = []
+## Lueur du haut-fourneau (respire avec le four) et amplitude du battement
+var _focal_light: OmniLight3D
+var _focal_breathe := 0.0
+## Gueule et coulée du haut-fourneau (hors de « Generated », non fusionnées)
+var _molten_root: Node3D
 var _time := 0.0
 ## Côté en cours de construction (le haut-fourneau remplace le contenu d'une alcôve d'un seul côté)
 var _cur_side := 0
@@ -78,6 +85,8 @@ func _rebuild() -> void:
 		_root.queue_free()
 	if is_instance_valid(_forges_root):
 		_forges_root.queue_free()
+	if is_instance_valid(_molten_root):
+		_molten_root.queue_free()
 	_forge_lights.clear()
 	_forge_flames.clear()
 	_root = Node3D.new()
@@ -105,7 +114,9 @@ func _make_materials() -> void:
 	# Rouille brune patinée, pas rouge (rendu AAA du 2026-12-06, écart 4 : le rouge est réservé au corps à corps, bible § 4 ;
 	# avec les noirs francs de l’étalonnage, l’ancien brun-rouge virait au rouge danger sur les treillis et les socles).
 	rust = _painted(Color(0.145, 0.118, 0.098), 0.45, 0.78, 0.06)
-	steel = _painted(Color(0.17, 0.18, 0.195), 0.4, 0.5, 0.15)
+	# fer noirci (DA § 4 : rugosité 0,7-0,85, sans liseré : à 0,5 et avec rim, les longues poutres fines faisaient des
+	# barres pâles en bord d'écran)
+	steel = _painted(Color(0.17, 0.18, 0.195), 0.4, 0.74, 0.0)
 	far = _painted(Color(0.13, 0.15, 0.19), 0.0, 1.0, 0.0)
 	# Néon (rendu AAA du 2026-12-07) : un matériau « sans ombrage » ignore l'émission (le tube restait un trait blanc à
 	# 0,93, sous le seuil de lueur) ; ombré, albédo noir et émission seule, il dépasse le seuil et rayonne.
@@ -114,7 +125,9 @@ func _make_materials() -> void:
 	neon.roughness = 1.0
 	neon.disable_receive_shadows = true
 	neon.emission_enabled = true
-	neon.emission = Color(0.9, 0.96, 1.0)
+	# Couleur des lampes (DA globale du 2026-12-14, § 6 : plus de barres blanches pures « façon bureau ») : cuivre
+	# ambré de la paire chaude de la Fonderie (`alcoves > neon_color`).
+	neon.emission = Color(str(alc.get("neon_color", "#E6F5FF")))
 	neon.emission_energy_multiplier = float(alc.get("neon_emission", 3.5))
 	grate = ShaderMaterial.new()
 	grate.shader = GRATE_SHADER
@@ -196,6 +209,10 @@ func _side(side: int) -> void:
 	# voûte des alcôves : intérieur à l'ombre, comme sur le moodboard
 	var roof_d := ALCOVE - (PIER_Z + PIER_DEPTH * 0.5)
 	_box(h, Vector3(length + 4.0, 0.6, roof_d), Vector3(0, WALL_TOP - 0.3, ALCOVE - roof_d * 0.5), stone_dark)
+	# joues aux deux bouts des alcôves : sans elles, le ciel passait par la fente d'angle (barre claire verticale au fond
+	# des travées d'angle, vue de la caméra de jeu, 2026-12-14)
+	for sx: float in [-1.0, 1.0]:
+		_box(h, Vector3(0.6, WALL_TOP, roof_d + 0.6), Vector3(sx * (half + 2.0), WALL_TOP * 0.5, ALCOVE - roof_d * 0.5), stone_dark)
 	# collecteur de vapeur : gros tuyau à colliers le long du fond des alcôves
 	_pipe(h, Vector3(-half - 1.5, 2.8, ALCOVE - 0.7), Vector3(half + 1.5, 2.8, ALCOVE - 0.7), 0.34, rust)
 	_pipe(h, Vector3(-half - 1.5, 4.1, ALCOVE - 0.6), Vector3(half + 1.5, 4.1, ALCOVE - 0.6), 0.18, steel)
@@ -232,9 +249,8 @@ func _pier(h: Node3D, x: float, i: int, side: int) -> void:
 		var px := x + 0.95
 		_pipe(h, Vector3(px, 0.0, 0.95), Vector3(px, SPRING + 1.5, 0.95), 0.26, rust)
 		_pipe(h, Vector3(px, SPRING + 1.5, 0.95), Vector3(px, SPRING + 1.5, ALCOVE - 0.7), 0.26, rust)
-	# néon vertical sur un pilier sur quatre (cf. moodboard, travée de gauche)
-	if (i + side) % 4 == 2:
-		_box(h, Vector3(0.07, 1.4, 0.07), Vector3(x - 0.95, SPRING - 1.6, PIER_Z - 1.0), neon)
+	# (néons verticaux des piliers retirés le 2026-12-14 : vus de la caméra de jeu, ils faisaient des barres pâles en
+	# bord d'écran ; DA § 6, plus de tubes « façon atelier » ; seules les lampes sous les arcs restent)
 
 
 ## Travée : ogive + tympan + contenu de l'alcôve + néon suspendu.
@@ -245,9 +261,9 @@ func _bay(h: Node3D, x: float, bay: float, kind: int, i: int) -> void:
 	arch.material_override = stone
 	h.add_child(arch)
 	arch.position = Vector3(x, SPRING, PIER_Z - PIER_DEPTH * 0.5)
-	# néon blanc suspendu sous l'arc + lumière froide (sans ombre)
+	# lampe suspendue sous l'arc + sa lumière (sans ombre), couleurs : `alcoves > neon_color, light_color`
 	var ny := SPRING + 0.4
-	_box(h, Vector3(1.8, 0.09, 0.09), Vector3(x, ny, PIER_Z + 0.6), neon)
+	_neon_tube(h, Vector3(x - 0.9, ny, PIER_Z + 0.6), Vector3(x + 0.9, ny, PIER_Z + 0.6), true)
 	for s: float in [-1.0, 1.0]:
 		_box(h, Vector3(0.02, SPRING + span * 0.45 - ny, 0.02), Vector3(x + s * 0.8, (ny + SPRING + span * 0.45) * 0.5, PIER_Z + 0.6), steel)
 	var alc := _alcoves()
@@ -381,7 +397,6 @@ func _corner(c: Vector3) -> void:
 	var base := p + inward * 2.9
 	_pipe(_root, base, base + Vector3(0, 9.5, 0), 0.45, rust)
 	_pipe(_root, base + Vector3(0, 9.5, 0), base + Vector3(0, 9.5, 0) - inward * 2.2, 0.45, rust)
-	_box(_root, Vector3(0.08, 1.6, 0.08), p + inward * 2.25 + Vector3(0, 4.5, 0), neon)
 
 
 ## Silhouettes de château dans la brume, au-delà des murs.
@@ -677,14 +692,24 @@ func _furnace(h: Node3D, x: float, f: Dictionary) -> void:
 		for k in 3:
 			_box(h, Vector3(0.08, 0.08, 0.06), Vector3(x + sgn * w * 0.28, 0.7 + k * mh * 0.35, front - 0.22), rust)
 	var mouth_col := Color(str(f.get("mouth_color", "#FF7A2A")))
-	var mouth := _box(h, Vector3(w * 0.5, float(f.get("mouth_height", 1.8)), 0.1),
-		Vector3(x, 0.4 + float(f.get("mouth_height", 1.8)) * 0.5, front - 0.02), _fire_mat(mouth_col, float(f.get("mouth_energy", 5.0))))
+	# gueule en métal en fusion animé (fonderie_molten.gdshader, 2026-12-14) : plus un aplat émissif
+	# hors de « Generated » : la fusion par matériau ramènerait les sommets dans le repère du lot et le shader, qui
+	# lit les coordonnées locales de la boîte, perdrait la gueule (même repère que le côté `h`)
+	var molten := Node3D.new()
+	molten.name = "MetalEnFusion"
+	add_child(molten)
+	molten.transform = h.transform
+	_molten_root = molten
+	var mouth_size := Vector3(w * 0.5, mh, 0.1)
+	var mouth := _box(molten, mouth_size, Vector3(x, 0.4 + mh * 0.5, front - 0.02),
+		_molten_mat(f, 0, mouth_size, float(f.get("mouth_energy", 5.0))))
 	mouth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# coulée de métal en fusion : rigole émissive de la gueule jusqu'au pied du muret (derrière lui : hors du jeu)
 	var run_from := front - 0.07
 	var run_to := float(f.get("run_to", 0.9))
-	var run := _box(h, Vector3(float(f.get("run_width", 0.45)), 0.03, run_from - run_to),
-		Vector3(x, 0.02, (run_from + run_to) * 0.5), _fire_mat(mouth_col, float(f.get("run_energy", 3.0))))
+	var run_size := Vector3(float(f.get("run_width", 0.45)), 0.03, run_from - run_to)
+	var run := _box(molten, run_size, Vector3(x, 0.02, (run_from + run_to) * 0.5),
+		_molten_mat(f, 1, run_size, float(f.get("run_energy", 3.0))))
 	run.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_box(h, Vector3(float(f.get("run_width", 0.45)) + 0.3, 0.06, run_from - run_to), Vector3(x, 0.0, (run_from + run_to) * 0.5), steel)
 	var l := OmniLight3D.new()
@@ -697,6 +722,29 @@ func _furnace(h: Node3D, x: float, f: Dictionary) -> void:
 	l.light_specular = 0.2
 	h.add_child(l)
 	l.position = Vector3(x, float(f.get("light_height", 2.4)), float(f.get("light_z", 1.6)))
+	# la lueur respire avec le four (même battement lent que le shader, `furnace.breathe`)
+	_focal_light = l
+	_focal_breathe = float(f.get("breathe", 0.18))
+	set_process(true)
+
+
+## Matériau de métal en fusion (`fonderie_molten.gdshader`) : `kind` 0 = gueule, 1 = coulée ; couleurs et animation :
+## `forges.furnace > molten_*`, `breathe`, `crust`.
+## Exemple : `_molten_mat(furnace, 0, Vector3(2.3, 1.8, 0.1), 5.0)` pour la gueule.
+func _molten_mat(f: Dictionary, kind: int, box_size: Vector3, energy: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = MOLTEN_SHADER
+	m.set_shader_parameter("noise_tex", FIRE_NOISE)
+	m.set_shader_parameter("mode", kind)
+	m.set_shader_parameter("size", box_size)
+	m.set_shader_parameter("energy", energy)
+	m.set_shader_parameter("deep_color", Color(str(f.get("molten_deep", "#3A1405"))))
+	m.set_shader_parameter("body_color", Color(str(f.get("mouth_color", "#FF7A2A"))))
+	m.set_shader_parameter("core_color", Color(str(f.get("molten_core", "#FFE39E"))))
+	m.set_shader_parameter("scroll", float(f.get("molten_scroll", 0.35)) * (1.0 if kind == 0 else 0.6))
+	m.set_shader_parameter("breathe", float(f.get("breathe", 0.18)))
+	m.set_shader_parameter("crust", float(f.get("crust", 0.55)))
+	return m
 
 
 func _fire_mat(color: Color, energy: float) -> StandardMaterial3D:
@@ -787,6 +835,10 @@ func _process(delta: float) -> void:
 		_forge_flames[i].scale = Vector3(1.0 + (k - 1.0) * 0.5, k, 1.0 + (k - 1.0) * 0.5)
 		var l := _forge_lights[i]
 		l.light_energy = float(l.get_meta(&"base_energy", 3.0)) * (1.0 + (k - 1.0) * 0.6)
+	# énergie de base posée par arena_look.gd > _set_braziers (méta base_energy) ; sans elle, on ne touche à rien
+	if is_instance_valid(_focal_light) and _focal_light.has_meta(&"base_energy"):
+		var b := 1.0 + _focal_breathe * (sin(_time * 1.3) * 0.6 + sin(_time * 3.1) * 0.4)
+		_focal_light.light_energy = float(_focal_light.get_meta(&"base_energy")) * b
 
 
 # --- primitives ---------------------------------------------------------------
@@ -811,6 +863,43 @@ func _floor_grate(parent: Node3D, pos: Vector3, size: Vector2) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	mi.position = pos + Vector3(0, 0.004, 0)   # 4 mm : affleurant, sans scintillement
+
+
+## Néon en vrai luminaire (fil « graphismes », 2026-12-14 ; avant : barre carrée émissive, « primitive ») : tube de
+## verre rond, culots d'acier aux deux bouts, et pour un néon horizontal un réflecteur d'acier au-dessus. Rayon du tube
+## et des culots : `arena_fonderie.json > alcoves > neon_radius`.
+## Exemple : `_neon_tube(h, Vector3(-0.9, 4.4, 2.0), Vector3(0.9, 4.4, 2.0), true)`.
+func _neon_tube(parent: Node3D, a: Vector3, b: Vector3, reflector: bool) -> void:
+	var r := float(_alcoves().get("neon_radius", 0.035))
+	var d := (b - a).normalized()
+	var basis := Basis(Quaternion(Vector3.UP, d)) if absf(d.dot(Vector3.UP)) < 0.999 else Basis.IDENTITY
+	var tube := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r
+	cm.bottom_radius = r
+	cm.height = a.distance_to(b)
+	cm.radial_segments = 10
+	cm.rings = 1
+	tube.mesh = cm
+	tube.material_override = neon
+	tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(tube)
+	tube.position = (a + b) * 0.5
+	tube.basis = basis
+	for e: Vector3 in [a, b]:
+		var cap := MeshInstance3D.new()
+		var cc := CylinderMesh.new()
+		cc.top_radius = r * 1.7
+		cc.bottom_radius = r * 1.7
+		cc.height = 0.12
+		cc.radial_segments = 10
+		cap.mesh = cc
+		cap.material_override = steel
+		parent.add_child(cap)
+		cap.position = e
+		cap.basis = basis
+	if reflector:
+		_box(parent, Vector3(a.distance_to(b) + 0.16, 0.03, r * 6.0), (a + b) * 0.5 + Vector3(0, r * 2.2, 0), steel)
 
 
 func _pipe(parent: Node3D, a: Vector3, b: Vector3, r: float, mat: Material) -> void:

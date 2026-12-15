@@ -26,7 +26,7 @@ Un **atelier** (station dans l'arène entre deux vagues, ou panneau du Tab en pa
 ### Core Rules
 1. **Forge** : +1 « cran » (jusqu'à +5) sur un objet : ses valeurs de stats montent de `+20 % × cran` ; coûte Or + Ferrite d'Écho croissants.
 2. **Fusion** : 2 objets de **même rareté** (consommés) → 1 objet de rareté supérieure ; l'objet résultat est tiré (flux `craft`) parmi les objets de cette rareté en gardant **une** ligne de stat de chaque ancêtre ; coûte Cendre d'Étoile Morte. Les **Uniques** ne se fusionnent pas.
-3. **Enchantement** : ajoute **un** effet secondaire choisi parmi 3 propositions tirées (feu, foudre, vol de vie…), un seul enchantement par objet ; coûte Sève de Néon.
+3. **Enchantement (« Renforcer un pouvoir »)** : ajoute **un** bonus à un pouvoir détenu (carte du level-up), choisi parmi les 3 bonus de **sa famille** ; même force quelle que soit la rareté ; un seul par pouvoir ; coûte 1 Sève de Néon (révisé le 2026-12-14, voir plus bas).
 4. **Mutation** (Alpha) : à un palier, l'objet choisit entre 2 évolutions qui changent son gameplay ; coûte Os de Rouille.
 5. **Aucune perte** : l'artisanat ne détruit jamais un objet sans demander confirmation ; la fusion affiche l'objet résultat probable *avant* validation (fourchette de stats, pas le tirage final).
 6. **Relances** : chaque aperçu de fusion/enchantement peut être relancé (partagé avec les 3 relances de la partie, `rerolls_per_game`).
@@ -44,6 +44,22 @@ Un **atelier** (station dans l'arène entre deux vagues, ou panneau du Tab en pa
   demandent des effets de combat qui n'existent pas encore : reportés.
 - **Coût** : 1 Sève de Néon + 30 or (`forge.json > enchant > cost`). Stats posées sous `enchant:<objet>` (ADR-0008).
 - **Pas encore** : invité réseau (section cachée, refus `forge.refusal.enchant_host_only`), garde-fou F4, son et flash.
+
+### Révision du 2026-12-14 — « Renforcer un pouvoir » (option A validée par Juan David)
+- **Pourquoi** : l'onglet était jugé incompréhensible. La forge disait « objets », le level-up « pouvoirs » ; le bonus
+  n'avait aucun lien avec l'objet, qui ne servait que de multiplicateur (×1 à ×5) ; donc on enchantait toujours le plus
+  rare ; noms jargon (« Fil d'astre ») sans chiffre ; deux monnaies.
+- **Règle** : chaque famille de pouvoir (`loot_items.json > family`) a 3 bonus fixes (`forge.json > enchant > families`) :
+  puissance = dégâts, chance de critique, dégâts critiques ; cadence = vitesse d'attaque, déplacement, recharge du dash ;
+  vitalité = PV, armure, déplacement ; armure = armure, PV, recharge du dash ; canalisation = dégâts de compétence,
+  recharge de la compétence, chance de critique ; recharge = recharge de la compétence, recharge du dash, vitesse
+  d'attaque. Pouvoirs de kit ou sans famille : 3 bonus tirés dans `fallback` (flux `craft:<slot>`, gardés).
+- **Force** : identique à toute rareté (`rarity_power` retiré ; F3 caduque). Valeurs de départ ≈ 2,5 × l'ancienne base :
+  +12 % dégâts, +17 % vitesse d'attaque, +12 % déplacement, +10 % chance de critique, +25 % dégâts critiques, +18 armure,
+  +25 PV, −15 % recharges, +20 % dégâts de compétence. À équilibrer en jeu.
+- **Coût** : 1 Sève de Néon, sans or. **Noms** : l'effet en clair (« Plus de dégâts »).
+- **Reste** : l'écran (onglet « Renforcer un pouvoir », maquette `/mnt/project-files/enchantement/maquette-renforcer-pouvoir-v2.png`)
+  est confié au fil HUD et menus ; la relance (R6) n'est toujours pas branchée.
 
 ### States and Transitions
 `Fermé` → `Sélection` (objets/matériaux) → `Aperçu` → `Confirmé` (résultat appliqué) / `Annulé`. L'atelier est indisponible pendant un boss et pendant une vague, sauf le panneau Tab en lecture seule.

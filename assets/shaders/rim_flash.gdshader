@@ -26,7 +26,9 @@ void vertex() {
 }
 
 void fragment() {
-	float facing = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	// abs : sur un modèle généré dont des faces ont la normale retournée, dot < 0 donnait un liseré plein sur toute la
+	// face, et l'ennemi touché devenait une statue blanche (DA 2026-12-14, « éléments kitsch »)
+	float facing = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
 	float rim = pow(1.0 - facing, sharpness);
 	float glow = (rim + core) * strength;
 	ALBEDO = color * glow;

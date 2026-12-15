@@ -19,8 +19,14 @@ const LocalInput := preload("res://src/gameplay/player/local_input.gd")
 const NetSession := preload("res://src/net/net_session.gd")
 const HUB_SCENE := "res://src/levels/hub/hub.tscn"
 const HOME_SCENE := "res://src/ui/main_menu.tscn"
+const HudForgeSkin := preload("res://src/ui/hud_forge_skin.gd")
+const PauseSheet := preload("res://src/ui/pause_sheet.gd")
+const UiFonts := preload("res://src/core/ui_fonts.gd")
 
 var wave_manager: Node
+## Écran de pause v3 (pause_sheet.gd, `hud.json > forged_hud.enabled`) : fiche du héros et bilan ; null sinon.
+var sheet: Control
+var _shade: ColorRect
 var _root: Control
 var _main: VBoxContainer
 var _options: VBoxContainer  # OptionsMenu
@@ -94,6 +100,10 @@ func open() -> void:
 	for b in _match_buttons:
 		b.visible = not tutorial_mode
 	_coop_note.visible = not _is_solo()
+	if sheet != null:
+		var hud := get_parent()
+		sheet.call("refresh", Feedback.local_hero_near(self), _server(), wave_manager,
+			str(hud.call("_map_name")) if hud != null and hud.has_method("_map_name") else "")
 	_abandon_warning.text = tr(abandon_warning_key(_is_solo(), _is_online_host()))
 	# Mémorise qui a mis le jeu en pause : ouvert par-dessus l'écran d'amélioration (déjà en pause), fermer le menu
 	# ne doit pas relancer le jeu tant que l'écran reste ouvert (audit point 29)
@@ -181,6 +191,8 @@ func _set_paused(on: bool) -> void:
 func _show(panel: Control) -> void:
 	for p in [_main, _options, _confirm, _combos]:
 		p.visible = p == panel
+	if sheet != null:
+		sheet.visible = panel == _main
 
 
 func _build() -> void:
@@ -192,6 +204,7 @@ func _build() -> void:
 	shade.color = Color(0.03, 0.02, 0.05, 0.7)
 	_root.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_shade = shade
 	var center := CenterContainer.new()
 	_root.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -267,6 +280,47 @@ func _build() -> void:
 	_abandon_warning = warn
 	_button(_confirm, tr("pause.abandon_yes"), _abandon_and_leave)
 	_button(_confirm, tr("pause.abandon_no"), func() -> void: _show(_main))
+	if HudForgeSkin.enabled(GameData.get_domain("hud")):
+		_build_sheet()
+
+
+## Pause v3 (maquette validée le 2026-12-14) : le menu passe dans la colonne de gauche de la fiche, en entrées de texte
+## sans cadre (Cormorant) ; les sous-écrans (options, combos, confirmation) restent au centre.
+func _build_sheet() -> void:
+	_shade.color = Color(0.015, 0.015, 0.025, 0.93)
+	sheet = PauseSheet.new()
+	sheet.name = "PauseSheet"
+	_root.add_child(sheet)
+	_root.move_child(sheet, 1)
+	_main.get_parent().remove_child(_main)
+	sheet.get("menu_host").add_child(_main)
+	(_main.get_child(0) as CanvasItem).visible = false   # titre : porté par la fiche
+	_main.add_theme_constant_override("separation", 2)
+	var gold := Color8(184, 151, 90)
+	var normal := StyleBoxEmpty.new()
+	normal.content_margin_left = 40
+	var lit := StyleBoxFlat.new()
+	lit.bg_color = Color(gold, 0.12)
+	lit.border_color = gold
+	lit.border_width_left = 2
+	lit.content_margin_left = 40
+	for c in _main.get_children():
+		var b := c as Button
+		if b == null:
+			continue
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(540, 50)
+		b.add_theme_font_override("font", UiFonts.celeste_title())
+		b.add_theme_font_size_override("font_size", 32)
+		b.add_theme_color_override("font_color", Color8(237, 230, 214))
+		b.add_theme_color_override("font_hover_color", Color8(255, 248, 232))
+		b.add_theme_color_override("font_focus_color", Color8(255, 248, 232))
+		b.add_theme_color_override("font_disabled_color", Color(Color8(237, 230, 214), 0.4))
+		b.add_theme_stylebox_override("normal", normal)
+		b.add_theme_stylebox_override("disabled", normal)
+		b.add_theme_stylebox_override("pressed", lit)
+		b.add_theme_stylebox_override("hover", lit)
+		b.add_theme_stylebox_override("focus", lit)
 
 
 ## Lignes de la liste des combos d'une fiche héros (`combo_help` : name, input, effect) ; vide si la fiche n'en a pas.

@@ -158,6 +158,8 @@ var _left := {}
 ## que dans le total d'équipe. Mesure seulement : sans effet sur le jeu.
 var _kills_by_slot := {}
 var _damage_by_slot := {}
+## Dégâts finaux reçus par chaque héros inscrit (slot → int), pour l'écran de pause (« Dégâts subis »). Mesure seulement.
+var _taken_by_slot := {}
 ## Dégâts finaux par emplacement ET par étiquette de coup (`DamagePacket.tag`) : slot → {tag: int}. Lu par le
 ## récapitulatif de l'écran de fin (`damage_sources`, `src/ui/end_recap_model.gd`). Mesure seulement : sans effet sur le jeu.
 var _sources_by_slot := {}
@@ -214,6 +216,7 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int, p_team_mod
 	damage_dealt = 0
 	_kills_by_slot.clear()
 	_damage_by_slot.clear()
+	_taken_by_slot.clear()
 	_sources_by_slot.clear()
 	_left.clear()
 	if not Combat.events().hit_landed.is_connected(_on_hit_landed):
@@ -296,9 +299,10 @@ func _credited_slot(source: Variant) -> int:
 	return slot_of_hero(source as Node)
 
 
-## Bilan du joueur `slot` pour l'écran de fin (plan multijoueur E07) : {"kills": int, "damage": int}.
+## Bilan du joueur `slot` pour l'écran de fin (plan multijoueur E07) et la pause : {"kills", "damage", "taken"}.
 func player_stats(slot: int) -> Dictionary:
-	return {"kills": int(_kills_by_slot.get(slot, 0)), "damage": int(_damage_by_slot.get(slot, 0))}
+	return {"kills": int(_kills_by_slot.get(slot, 0)), "damage": int(_damage_by_slot.get(slot, 0)),
+		"taken": int(_taken_by_slot.get(slot, 0))}
 
 
 ## Dégâts du joueur `slot` par étiquette de coup ({tag: int}, copie) pour le récapitulatif de fin. Vide chez l'invité
@@ -656,6 +660,10 @@ func _step_revive(slot: int, entry: Dictionary) -> bool:
 ## Coup reçu par un héros (Combat.events().damage_taken) : compté pour la pause de réanimation de son emplacement.
 ## Les dégâts sur la durée (`soft`) ne sont pas des coups (GDD Combat) et ne mettent pas le compteur en pause.
 func _on_damage_taken(packet: RefCounted, target: Object) -> void:
+	if not suspended and not is_over() and target is Node3D and _heroes.has(target as Node3D):
+		var hurt := slot_of_hero(target as Node)
+		if hurt > 0:
+			_taken_by_slot[hurt] = int(_taken_by_slot.get(hurt, 0)) + maxi(int(packet.get("final_damage")), 0)
 	if team_mode != "coop" or is_over() or _downs.is_empty() or bool(packet.get("soft")):
 		return
 	if not (target is Node3D) or not _heroes.has(target as Node3D):
@@ -1067,16 +1075,32 @@ func _roll_offer(slot: int, boss: bool, stream: String, count: int = 0) -> Array
 	var hero_id := str(hero.get("hero_id"))
 	# Un augment de kit dont la stat est déjà à sa borne ne ferait plus rien : il n'est pas proposé
 	var excluded: Array = ItemDB.capped_kit_stats(ItemDB.data(), hero_id, hero.get("stat_block"))
-	if count <= 0:
+	var full_offer := count <= 0
+	if full_offer:
 		count = int(GameData.get_domain("progression").get("choices_per_level", 3))
 	var items := ItemDB.roll_choices(count, hero.get("inventory"), stream, "epique" if boss else "",
-		float(hero.call("stat", "luck")), hero_id, excluded)
+		float(hero.call("stat", "luck")), hero_id, excluded, int(_pity_misses.get(slot, 0)))
+	if full_offer and not boss:
+		_note_offer_for_pity(slot, items)
 	# PvP (Débordement, GDD multijoueur-pvp D4) : la 3e carte d'une offre de niveau devient un objet spécial PvP, tiré
 	# dans le même flux (PvE et récompenses de boss : inchangés, aucun tirage de plus)
 	if team_mode == "pvp" and not boss:
 		items = PvpItems.adjust_offer(team_mode, boss, Rng.stream(stream), items, hero.get("inventory"),
 			{"team_size": _pvp_team_size(hero)})
 	return items
+
+
+## Série d'offres complètes sans carte rare ou mieux, par joueur (protection contre la malchance, progression.json >
+## pity_after_offers). Remise à zéro dès qu'une offre en contient une.
+var _pity_misses := {}
+
+
+func _note_offer_for_pity(slot: int, offer: Array) -> void:
+	var by_id := {}
+	for item: Dictionary in offer:
+		by_id[str(item.get("id", ""))] = item
+	var ids: Array = by_id.keys()
+	_pity_misses[slot] = 0 if LootOffer.has_good_card(ids, by_id) else int(_pity_misses.get(slot, 0)) + 1
 
 
 ## Héros inscrits de la même équipe de PvP que `hero` (lui compris) ; 1 hors PvP.
@@ -1555,7 +1579,7 @@ func enchant_items(slot: int = 1) -> Array:
 
 
 ## Propositions d'enchantement pour l'objet `item_id` du joueur `slot` (tirées au premier appel dans `craft:<slot>`,
-## puis gardées) : [{"id", "label", "desc", "stats"}] avec les stats déjà multipliées par la rareté de l'objet (F3).
+## puis gardées) : [{"id", "label", "desc", "stats"}]. Les bonus suivent la famille du pouvoir, même force à toute rareté.
 func enchant_choices(slot: int, item_id: String) -> Array:
 	var forge := _forge_for(slot) if remote == null else null
 	var item := _owned_item(slot, item_id)
@@ -1563,14 +1587,14 @@ func enchant_choices(slot: int, item_id: String) -> Array:
 		return []
 	var listed := Enchantments.catalog()
 	var out: Array = []
-	for id: String in forge.enchant_choices(item_id, Rng.stream("craft:%d" % slot)):
+	for id: String in forge.enchant_choices(item_id, Rng.stream("craft:%d" % slot), str(item.get("family", ""))):
 		var entry: Dictionary = listed.get(id, {})
 		out.append({"id": id, "label": str(entry.get("label", id)), "desc": str(entry.get("desc", "")),
 			"stats": Enchantments.scaled_stats(id, str(item.get("rarity", "commun")))})
 	return out
 
 
-## Prix d'un enchantement ({"sap", "gold"}).
+## Prix d'un enchantement ({"sap": n} avec les données livrées).
 func enchant_cost() -> Dictionary:
 	return Enchantments.cost()
 

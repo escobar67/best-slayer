@@ -1,6 +1,6 @@
 {
 	"schema_version": 1,
-	"_doc": "Cartes proposées au lancement d'une partie : scène, textes (clés de traduction), moment de la journée (time), réglages d'arène qui remplacent arena_waves.json (arena_overrides), online. Logique : src/core/map_catalog.gd.",
+	"_doc": "Cartes proposées au lancement d'une partie : scène, textes (clés de traduction), moment de la journée (time), réglages d'arène qui remplacent arena_waves.json (arena_overrides), online, ui_line (filets du HUD = froid de l'arène, DA 2026-12-14 choix D). Logique : src/core/map_catalog.gd.",
 	"default": "cour",
 	"_doc_debordement": "Débordement (PvP) : carte cachée du menu des cartes (absente de order, pvp_only), lancée par le mode PvP ; mur, Brèches et Foreuses dans arena_debordement.json.",
 	"_doc_fonderie": "Fonderie : cour carrée de 48 m (muret à 24 m, arena_fonderie.json) ; arena_half_size, escape_margin, boss_arena_edge, respawn_probe et portes calés sur le muret et les socles (détail dans le GDD Arène procédurale).",
@@ -11,6 +11,7 @@
 	"maps": {
 		"cour": {
 			"label_key": "map.cour",
+			"ui_line": "#7FE3DA",
 			"sub_key": "map.cour.sub",
 			"time_key": "map.time.night",
 			"time": "night",
@@ -23,6 +24,7 @@
 		},
 		"cour_jour": {
 			"label_key": "map.cour",
+			"ui_line": "#7FE3DA",
 			"sub_key": "map.cour_jour.sub",
 			"time_key": "map.time.day",
 			"time": "day",
@@ -35,9 +37,10 @@
 		},
 		"radome": {
 			"label_key": "map.radome",
+			"ui_line": "#7C8CC4",
 			"sub_key": "map.radome.sub",
-			"time_key": "map.time.day",
-			"time": "day",
+			"time_key": "map.time.dusk",
+			"time": "dusk",
 			"scene": "res://src/levels/radome/radome_arena.tscn",
 			"reflection_probe": { "enabled": true, "min_quality": 1, "size": [66.0, 20.0, 66.0], "center": [0.0, 8.0, 0.0], "origin_offset": [0.0, -6.0, 0.0], "intensity": 1.0, "blend_distance": 2.0, "box_projection": false, "interior": false, "shadows": true, "ambient_mode": "environment", "ambient_color": "#000000", "ambient_energy": 1.0 },
 			"online": true,
@@ -63,6 +66,7 @@
 		},
 		"fonderie": {
 			"label_key": "map.fonderie",
+			"ui_line": "#D8E4F0",
 			"sub_key": "map.fonderie.sub",
 			"time_key": "map.time.day",
 			"time": "day",

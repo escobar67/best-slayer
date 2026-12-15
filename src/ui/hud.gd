@@ -22,6 +22,8 @@ const TutorialModel := preload("res://src/levels/tutorial/tutorial_model.gd")
 const AnnounceQueue := preload("res://src/ui/hud_announce_queue.gd")
 const ItemPickupFx := preload("res://src/vfx/item_pickup_fx.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
+const MapCatalog := preload("res://src/core/map_catalog.gd")
+const HudForgeSkin := preload("res://src/ui/hud_forge_skin.gd")
 
 ## Barre de compétences (icônes dash, compétence, ultime) : coin bas-droit, au-dessus des vies (audit AAA 2026-12-09,
 ## constat 3d). Posée au centre bas, juste au-dessus de la barre de vie, elle tombait sur les pieds du héros (y ≈ 720
@@ -122,6 +124,8 @@ var _skill_bar_hidden := false
 
 func _ready() -> void:
 	cfg = GameData.get_domain("hud")
+	# Filets du HUD à la couleur froide de l'arène (DA globale 2026-12-14, choix D), avant toute plaque
+	UiTheme.hud_line = MapCatalog.ui_line(GameData.get_domain("arena_maps"), str(MatchSettings.map), UiTheme.ACCENT)
 	_build_root()
 	_build_alerts()
 	_layout_scene_nodes()
@@ -367,6 +371,9 @@ func _layout_scene_nodes() -> void:
 	skill_label.add_theme_constant_override("outline_size", 5)
 	if UiTheme.is_celeste():
 		_layout_celeste()
+	# HUD v3 « fer forgé » (maquette validée le 2026-12-14) : `hud.json > forged_hud.enabled`
+	if HudForgeSkin.enabled(cfg):
+		HudForgeSkin.apply(self)
 
 
 ## Style d'interface nouveau (design/ux/style-interface.md, brouillon du 2026-11-23) : chaque plaque a sa propre
@@ -382,6 +389,7 @@ func _layout_celeste() -> void:
 		if plate != null:
 			var sb := CelestePlate.make(variants[plate_name], 18, 8)
 			sb.set("fill_alpha", UiTheme.HUD_PLATE_ALPHA)
+			sb.set("accent", UiTheme.hud_line)
 			plate.add_theme_stylebox_override("panel", sb)
 	(root.get_node("KillsPlate") as PanelContainer).add_theme_stylebox_override("panel", UiTheme.hud_plate(-1))
 	place(root.get_node("KillsPlate") as Control, Control.PRESET_TOP_LEFT, 10.0, 8.0, 196.0, 78.0)
@@ -585,9 +593,22 @@ func _build_icons() -> void:
 	root.add_child(row)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	place(row, Control.PRESET_BOTTOM_RIGHT, ABILITY_BAR_LEFT, ABILITY_BAR_TOP, ABILITY_BAR_RIGHT, ABILITY_BAR_BOTTOM)
+	var forged := HudForgeSkin.enabled(cfg)
+	var fs := HudForgeSkin.settings(cfg)
+	if forged:
+		# Biseaux de fer (v3) : plus grands, touche en cabochon dessous ; `hud.json > forged_hud`
+		var px := float(fs.get("ability_px", 82.0))
+		row.add_theme_constant_override("separation", int(fs.get("ability_gap_px", 18)))
+		place(row, Control.PRESET_BOTTOM_RIGHT, -640.0, -float(fs.get("ability_bottom_px", 24.0)) - px - 34.0,
+			-float(fs.get("ability_right_px", 70.0)), -float(fs.get("ability_bottom_px", 24.0)))
+		place(skill_label, Control.PRESET_BOTTOM_RIGHT, -640.0, -float(fs.get("ability_bottom_px", 24.0)) - px - 70.0,
+			-float(fs.get("ability_right_px", 70.0)), -float(fs.get("ability_bottom_px", 24.0)) - px - 42.0)
 	for slot: Dictionary in ABILITY_SLOTS:
 		var icon: Control = AbilityIcon.new()
 		icon.name = "Icon_%s" % slot["id"]
+		if forged:
+			icon.set("forged", true)
+			icon.set("size_px", float(fs.get("ability_px", 82.0)))
 		icon.set("glyph", slot["glyph"])
 		icon.set("accent", slot.get("color", UiTheme.IVORY))   # accent du héros posé par _apply_hero_accent
 		row.add_child(icon)
@@ -600,6 +621,10 @@ func _build_icons() -> void:
 func _apply_hero_accent(hero_id: String) -> void:
 	var accent := Model.hero_ability_accent(Roster.COLORS.get(hero_id, UiTheme.IVORY),
 		GameData.get_domain("feedback"), cfg)
+	if HudForgeSkin.enabled(cfg):
+		for slot: Dictionary in ABILITY_SLOTS:
+			if icons.has(slot["id"]):
+				icons[slot["id"]].set("glyph_texture", HudForgeSkin.ability_texture(cfg, hero_id, str(slot["id"])))
 	for slot: Dictionary in ABILITY_SLOTS:
 		if not slot.has("color") and icons.has(slot["id"]):
 			var icon: Control = icons[slot["id"]]
@@ -1160,3 +1185,8 @@ func _refresh_items_label() -> void:
 		var count := int(_item_counts[n])
 		lines.append(n + (" x%d" % count if count > 1 else ""))
 	items_label.text = "\n".join(lines)
+
+
+## Les menus hors partie gardent le cyan du style Céleste : le froid de l'arène ne vaut que pendant la partie.
+func _exit_tree() -> void:
+	UiTheme.hud_line = UiTheme.ACCENT
