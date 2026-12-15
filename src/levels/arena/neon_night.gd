@@ -11,6 +11,8 @@ const LIGHT_NAME := "NeonNightGlow"
 const HERO_LIGHT_NAME := "NeonNightHalo"
 
 var active := false
+## Forcé par le mode Débordement (malédiction « Brouillard » sur l'équipe du joueur de ce poste), en plus du mutateur.
+var forced := false
 
 var _cfg := {}
 var _env: Environment
@@ -26,6 +28,7 @@ func _ready() -> void:
 	var arena := get_parent().get_parent() if get_parent() != null else null
 	if arena == null:
 		return
+	add_to_group("neon_night")
 	_cfg = GameData.get_domain("mutators").get("neon_night", {})
 	var we := arena.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	_env = we.environment if we != null else null
@@ -40,6 +43,47 @@ func _ready() -> void:
 	refresh.call_deferred()
 
 
+## Malédiction « Brouillard » (Débordement) : la nuit tombe ou se lève en fondu de `curse_fade_s` secondes.
+func set_forced(on: bool) -> void:
+	if on == forced:
+		return
+	forced = on
+	var before := _snapshot()
+	refresh()
+	var after := _snapshot()
+	var fade := float(_cfg.get("curse_fade_s", 1.2))
+	if before.is_empty() or fade <= 0.0 or not is_inside_tree():
+		return
+	_put(before)
+	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
+	for key: String in after:
+		var obj: Object = _sun if key == "sun" else _env
+		var prop: String = {"ambient": "ambient_light_energy", "exposure": "tonemap_exposure", "fog": "fog_density",
+			"fog_color": "fog_light_color", "sky": "background_energy_multiplier", "sun": "light_energy"}[key]
+		tw.tween_property(obj, prop, after[key], fade)
+
+
+func _snapshot() -> Dictionary:
+	var out := {}
+	if _env != null:
+		out = {"ambient": _env.ambient_light_energy, "exposure": _env.tonemap_exposure, "fog": _env.fog_density,
+			"fog_color": _env.fog_light_color, "sky": _env.background_energy_multiplier}
+	if _sun != null:
+		out["sun"] = _sun.light_energy
+	return out
+
+
+func _put(v: Dictionary) -> void:
+	if _env != null and v.has("ambient"):
+		_env.ambient_light_energy = float(v["ambient"])
+		_env.tonemap_exposure = float(v["exposure"])
+		_env.fog_density = float(v["fog"])
+		_env.fog_light_color = v["fog_color"]
+		_env.background_energy_multiplier = float(v["sky"])
+	if _sun != null and v.has("sun"):
+		_sun.light_energy = float(v["sun"])
+
+
 ## F : énergie assombrie, jamais sous le plancher de visibilité (ni au-dessus de la valeur de départ).
 static func darkened(base: float, mult: float, floor_value: float) -> float:
 	return minf(base, maxf(base * mult, floor_value))
@@ -47,8 +91,8 @@ static func darkened(base: float, mult: float, floor_value: float) -> float:
 
 ## Relit les mutateurs du serveur et applique ou retire l'ambiance de nuit.
 func refresh() -> void:
-	var wanted: bool = _server != null and is_instance_valid(_server) and _server.has_method("mutator_hook") \
-			and float(_server.call("mutator_hook", HOOK, 0.0)) > 0.0
+	var wanted: bool = forced or (_server != null and is_instance_valid(_server) and _server.has_method("mutator_hook") \
+			and float(_server.call("mutator_hook", HOOK, 0.0)) > 0.0)
 	if wanted == active:
 		return
 	active = wanted
@@ -61,11 +105,16 @@ func refresh() -> void:
 func _darken() -> void:
 	var floor_value := float(_cfg.get("visibility_floor", 0.3))
 	if _env != null:
-		_base = {"ambient": _env.ambient_light_energy, "exposure": _env.tonemap_exposure,
+		_base = {"fog_on": _env.fog_enabled, "ambient": _env.ambient_light_energy, "exposure": _env.tonemap_exposure,
 			"fog": _env.fog_density, "fog_color": _env.fog_light_color, "sky": _env.background_energy_multiplier}
 		_env.ambient_light_energy = darkened(float(_base["ambient"]), float(_cfg.get("ambient_mult", 0.45)), floor_value)
 		_env.tonemap_exposure = float(_base["exposure"]) * float(_cfg.get("exposure_mult", 0.85))
 		_env.fog_density = float(_base["fog"]) * float(_cfg.get("fog_density_mult", 2.0))
+		if forced:
+			# malédiction « Brouillard » : un vrai voile de brume en plus de la nuit (plancher pour une arène sans brume)
+			_env.fog_enabled = true
+			_env.fog_density = maxf(_env.fog_density * float(_cfg.get("curse_fog_mult", 3.0)),
+				float(_cfg.get("curse_fog_min", 0.02)))
 		_env.fog_light_color = (_base["fog_color"] as Color).darkened(float(_cfg.get("fog_darken", 0.45)))
 		_env.background_energy_multiplier = float(_cfg.get("sky_mult", 0.15))
 	if _sun != null:
@@ -92,6 +141,7 @@ func _restore() -> void:
 		_env.ambient_light_energy = float(_base["ambient"])
 		_env.tonemap_exposure = float(_base["exposure"])
 		_env.fog_density = float(_base["fog"])
+		_env.fog_enabled = bool(_base.get("fog_on", _env.fog_enabled))
 		_env.fog_light_color = _base["fog_color"]
 		_env.background_energy_multiplier = float(_base["sky"])
 	if _sun != null and _base.has("sun"):

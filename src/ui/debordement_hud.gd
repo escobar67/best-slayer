@@ -7,6 +7,8 @@ extends CanvasLayer
 
 const ACTION := &"pvp_sends"
 
+## Ligne d'état des malédictions qui pèsent sur mon équipe (« MAUDITS — Brouillard 12 s »), au-dessus de la Rancune.
+var _curse: Label
 ## Directeur du mode (posé par le directeur de vagues avant l'entrée dans l'arbre).
 var director: Node
 
@@ -41,7 +43,7 @@ func _ready() -> void:
 	_build_sends()
 	_banner = _label(34, HORIZONTAL_ALIGNMENT_CENTER)
 	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_banner.position = Vector2(-500, 120)
+	_banner.position = Vector2(-500, 196)   # sous le titre de vague et le chronomètre
 	_banner.size = Vector2(1000, 50)
 	_banner.visible = false
 	_root.add_child(_banner)
@@ -51,6 +53,8 @@ func _ready() -> void:
 		director.connect("send_launched", _on_send_launched)
 		director.connect("send_resolved", _on_send_resolved)
 		director.connect("decided", _on_decided)
+		director.connect("curse_changed", _on_curse_changed)
+		director.connect("gift_resolved", _on_gift_resolved)
 		var cb: Node = director.get("centre_boss")
 		if cb != null:
 			cb.connect("appeared", _on_boss_appeared)
@@ -127,7 +131,7 @@ func _build_top() -> void:
 func _build_sends() -> void:
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	box.position = Vector2(-330, -330)
+	box.position = Vector2(-330, -500)   # au-dessus de la barre de compétences (bas droite)
 	box.size = Vector2(310, 300)
 	box.alignment = BoxContainer.ALIGNMENT_END
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -136,6 +140,9 @@ func _build_sends() -> void:
 	_menu.visible = false
 	_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_menu)
+	_curse = _label(_font_size + 2, HORIZONTAL_ALIGNMENT_RIGHT)
+	_curse.visible = false
+	box.add_child(_curse)
 	_rancune = _label(_font_size + 2, HORIZONTAL_ALIGNMENT_RIGHT)
 	box.add_child(_rancune)
 
@@ -145,7 +152,7 @@ const NAMES := {"pack": "pvp.send.pack", "barrage": "pvp.send.barrage", "petards
 	"wall": "pvp.send.wall", "champion": "pvp.send.champion", "curse_fog": "pvp.send.curse_fog",
 	"curse_heavy": "pvp.send.curse_heavy", "gift": "pvp.send.gift", "miniboss": "pvp.send.miniboss"}
 const REASONS := {"locked": "pvp.refuse.locked", "funds": "pvp.refuse.funds", "cap": "pvp.refuse.cap",
-	"cooldown": "pvp.refuse.cooldown", "unknown": "pvp.refuse.unknown"}
+	"cooldown": "pvp.refuse.cooldown", "unknown": "pvp.refuse.unknown", "active": "pvp.refuse.active"}
 
 
 func _team() -> String:
@@ -184,6 +191,7 @@ func _process(delta: float) -> void:
 		_breach.add_theme_color_override("font_color", Color(0.75, 0.78, 0.82))
 	_update_boss_share(mine, theirs)
 	_rancune.text = tr("RANCUNE  %d    [B] envois") % int(float(director.call("rancune", mine)))
+	_refresh_curse(mine)
 	if _menu_open:
 		_refresh_menu()
 	if _banner_t > 0.0:
@@ -207,7 +215,11 @@ func _refresh_menu() -> void:
 		if not row.visible:
 			continue
 		var e: Dictionary = entries[i]
-		var label := tr("%d. %s ×%d — %d") % [i + 1, tr(str(NAMES.get(str(e["kind"]), str(e["kind"])))), int(e["units"]), int(e["price"])]
+		var name_k := tr(str(NAMES.get(str(e["kind"]), str(e["kind"]))))
+		var label := tr("%d. %s ×%d — %d") % [i + 1, name_k, int(e["units"]), int(e["price"])] if int(e["units"]) > 0 \
+			else tr("%d. %s — %d") % [i + 1, name_k, int(e["price"])]
+		if str(e["reason"]) == "active":
+			label += "  " + tr(str(REASONS["active"]))
 		if str(e["reason"]) == "locked":
 			var wait := maxf(0.0, float(e["unlock_s"]) - t)
 			label += tr("  (dans %d:%02d)") % [int(wait) / 60, int(wait) % 60]
@@ -279,6 +291,10 @@ func _on_send_launched(team: String, kind: String, units: int) -> void:
 	var name_k := tr(str(NAMES.get(kind, kind)))
 	if team == _team():
 		_show_banner(tr("%s envoyé chez l'adversaire") % name_k, 2.0)
+	elif kind == "gift":
+		_show_banner(tr("Un cadeau de l'adversaire est arrivé chez vous…"), 3.0)
+	elif units <= 0:
+		pass   # malédiction : bandeau de `_on_curse_changed`
 	else:
 		_show_banner(tr("L'adversaire vous envoie : %s ×%d") % [name_k, units], 2.5)
 
@@ -324,3 +340,34 @@ func _on_decided(winner: String, _reason: String) -> void:
 		_show_banner(tr("ÉGALITÉ"), 6.0)
 	else:
 		_show_banner(tr("VICTOIRE") if winner == _team() else tr("DÉFAITE — votre Foreuse est tombée"), 6.0)
+
+
+## Malédiction posée ou levée : bandeau « Maudits par l'adversaire » chez l'équipe visée.
+func _on_curse_changed(team: String, kind: String, active: bool, _sender: String) -> void:
+	if team != _team():
+		return
+	if active:
+		_show_banner(tr("Maudits par l'adversaire : %s") % tr(str(NAMES.get(kind, kind))), 3.0)
+
+
+func _refresh_curse(mine: String) -> void:
+	var parts: Array[String] = []
+	for kind: String in ["curse_fog", "curse_heavy"]:
+		if bool(director.call("curse_active", mine, kind)):
+			parts.append("%s %d s" % [tr(str(NAMES.get(kind, kind))), ceili(float(director.call("curse_seconds_left", mine, kind)))])
+	_curse.visible = not parts.is_empty()
+	if _curse.visible:
+		_curse.text = tr("MAUDITS — %s") % "  ·  ".join(parts)
+		_curse.add_theme_color_override("font_color", Color(str(director.call("team_color", "bleu" if mine == "rouge" else "rouge"))))
+
+
+## Cadeau ouvert ou explosé chez mon équipe.
+func _on_gift_resolved(team: String, outcome: Dictionary, exploded: bool) -> void:
+	if team != _team():
+		return
+	if exploded:
+		_show_banner(tr("Le cadeau ignoré a explosé !"), 2.5)
+	elif outcome.has("gold"):
+		_show_banner(tr("Cadeau : +%d or") % int(outcome["gold"]), 2.5)
+	else:
+		_show_banner(tr("Cadeau piégé : %d Pétards !") % int(outcome.get("petards", 0)), 2.5)

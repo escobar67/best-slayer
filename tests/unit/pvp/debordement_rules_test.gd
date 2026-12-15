@@ -142,3 +142,42 @@ func test_centre_boss_reward_catch_up() -> void:
 	assert_float(float(leader["repair"])).is_equal(0.0)
 	var behind := Rules.centre_boss_reward(2.0, 0, -12.0, deb)
 	assert_float(float(behind["rancune"])).is_equal_approx(87.5, 0.01)
+
+
+func test_send_nature_sorts_monsters_curses_and_gift() -> void:
+	assert_str(Rules.send_nature("pack", deb)).is_equal("monsters")
+	assert_str(Rules.send_nature("champion", deb)).is_equal("monsters")
+	assert_str(Rules.send_nature("curse_fog", deb)).is_equal("curse")
+	assert_str(Rules.send_nature("curse_heavy", deb)).is_equal("curse")
+	assert_str(Rules.send_nature("gift", deb)).is_equal("gift")
+	assert_str(Rules.send_nature("spread", deb)).is_equal("")
+	assert_str(Rules.send_nature("miniboss", deb)).is_equal("")
+
+
+func test_curse_durations_follow_the_gdd() -> void:
+	assert_float(Rules.curse_duration("curse_fog", deb)).is_equal(15.0)
+	assert_float(Rules.curse_duration("curse_heavy", deb)).is_equal(12.0)
+	assert_float(Rules.curse_duration("pack", deb)).is_equal(0.0)
+
+
+func test_gift_gives_gold_under_the_chance_else_petards() -> void:
+	# 60 % d'or : 10 × niveau moyen ; sinon 3 Pétards
+	assert_dict(Rules.gift_outcome(0.0, 4.5, deb)).is_equal({"gold": 45})
+	assert_dict(Rules.gift_outcome(0.59, 1.0, deb)).is_equal({"gold": 10})
+	assert_dict(Rules.gift_outcome(0.6, 9.0, deb)).is_equal({"petards": 3})
+	assert_dict(Rules.gift_outcome(0.2, 0.0, deb)).is_equal({"gold": 10})
+
+
+func test_gift_drops_in_front_of_the_defenders_clear_of_the_foreuse() -> void:
+	for i in 3:
+		var p := Rules.gift_drop("rouge", i, deb, layout, 30.0)
+		assert_str(Rules.zone_of(p, layout)).is_equal("rouge")
+		assert_float(p.distance_to(Rules.foreuse_pos("rouge", layout))).is_greater(6.0)
+		assert_vector(Rules.gift_drop("bleu", i, deb, layout, 30.0)).is_equal(Rules.mirror(p))
+
+
+func test_start_camera_faces_the_central_wall_not_the_own_foreuse() -> void:
+	for team: String in ["rouge", "bleu"]:
+		var forward := Basis(Vector3.UP, Rules.facing_wall_yaw(team)) * Vector3.FORWARD
+		var to_wall := -Rules.foreuse_pos(team, layout).normalized()
+		assert_float(forward.dot(to_wall)).is_greater(0.99)
