@@ -4819,3 +4819,6 @@ msgstr "Cadeau : +%d or"
 
 msgid "Cadeau piégé : %d Pétards !"
 msgstr "Cadeau piégé : %d Pétards !"
+
+msgid "%s %d s"
+msgstr "%s %d s"

@@ -235,6 +235,7 @@
 				"fuse_s": 20.0,
 				"radius": 3.0,
 				"open_radius": 1.2,
+				"petard_spread": 1.8,
 				"drop_x": 14.0,
 				"drop_lanes_z": [
 					0.0,

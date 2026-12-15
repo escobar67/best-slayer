@@ -150,3 +150,22 @@ func test_ignored_gift_explodes_and_hurts_only_the_target_team() -> void:
 	assert_float(float(red.get("health"))).is_less(hp_red)
 	assert_float(float(blue.get("health"))).is_equal(hp_blue)
 	assert_array(catcher.errors).is_empty()
+
+
+func test_match_end_lifts_curses_and_removes_gifts() -> void:
+	var director: Node = await _start()
+	var state: RefCounted = director.get("state")
+	(state.get("rancune") as Dictionary)["bleu"] = 500.0
+	director.call("request_send", "bleu", "curse_heavy")
+	director.set("_last_send", {"rouge": -INF, "bleu": -INF})
+	director.call("request_send", "bleu", "curse_fog")
+	director.set("_last_send", {"rouge": -INF, "bleu": -INF})
+	director.call("request_send", "bleu", "gift")
+	var nights := get_tree().get_nodes_in_group("neon_night")
+	assert_bool(bool(nights[0].get("active"))).is_true()
+	director.call("_finish", "bleu", "test")
+	await _ticks(2)
+	assert_int((director.call("gifts") as Array).size()).is_equal(0)
+	assert_bool(bool(nights[0].get("active"))).is_false()
+	for h: Node in _team(director, "rouge"):
+		assert_float(float(h.call("stat", "dash_speed_mult"))).is_equal_approx(1.0, 0.001)

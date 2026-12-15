@@ -353,6 +353,7 @@ func _finish(p_winner: String, reason: String) -> void:
 		return
 	finished = true
 	winner = p_winner
+	_clear_curses_and_gifts()
 	decided.emit(winner, reason)
 	if not is_instance_valid(server):
 		return
@@ -631,14 +632,17 @@ func open_gift(node: Node, hero: Node) -> Dictionary:
 	if team_of(hero) != str(e["target"]):
 		return {}
 	var stream: RefCounted = Rng.stream("events") if Rng.get_state() == Rng.State.SEEDED else null
-	var roll := float(stream.call("float01")) if stream != null else 0.0
+	# hors partie à graine (scène lancée seule sans serveur de partie) : tirage cosmétique plutôt qu'un or garanti
+	var roll := float(stream.call("float01")) if stream != null else Rng.cosmetic().randf()
 	var outcome := Rules.gift_outcome(roll, _avg_level(str(e["target"])), deb)
 	var at := (node as Node3D).global_position
 	if outcome.has("gold"):
 		var slot := int(server.call("slot_of_hero", hero)) if is_instance_valid(server) else 0
 		if slot > 0:
 			server.call("grant", slot, {"gold": int(outcome["gold"])})
-		Audio.play("gold_pickup", at)
+		var gold_sound := str((GameData.get_domain("currencies").get("feedback", {}) as Dictionary).get("sound_gold", ""))
+		if gold_sound != "":
+			Audio.play(gold_sound, at)
 	else:
 		_gift_petards(e, at, int(outcome["petards"]))
 	_close_gift(e)
@@ -649,9 +653,15 @@ func open_gift(node: Node, hero: Node) -> Dictionary:
 func _gift_petards(e: Dictionary, at: Vector3, count: int) -> void:
 	var tier := int(e["tier"])
 	var share := 0.0
+	# les Pétards du cadeau comptent dans le plafond d'envoyés vivants (`max_sent_alive`)
+	var alive: Dictionary = state.get("sent_alive")
+	var target := str(e["target"])
+	count = mini(count, maxi(int(deb.get("max_sent_alive", 12)) - int(alive.get(target, 0)), 0))
+	alive[target] = int(alive.get(target, 0)) + count
+	var spread := float((deb.get("gift", {}) as Dictionary).get("petard_spread", 1.8))
 	for i in count:
 		var a := TAU * float(i) / float(maxi(count, 1))
-		var pos := Rules.fold(at + Vector3(cos(a), 0.0, sin(a)) * 1.8, str(e["target"]), layout, half)
+		var pos := Rules.fold(at + Vector3(cos(a), 0.0, sin(a)) * spread, target, layout, half)
 		wave_manager.call("spawn_pvp", {"type": "petard", "elite": false, "affix": "", "_zone": str(e["target"]),
 			"_sent_by": str(e["sender"]), "_price_share": share, "_tier": tier,
 			"_hp_mult": float((deb.get("catchup_hp_mult", [1.0]) as Array)[clampi(tier, 0, 2)]),
@@ -701,3 +711,18 @@ func _explode_gift(e: Dictionary) -> void:
 	Feedback.shake_near("petard_explosion", at)
 	_close_gift(e)
 	gift_resolved.emit(str(e["target"]), {}, true)
+
+
+## Fin de partie : malédictions levées (stats, nuit) et cadeaux retirés sans explosion.
+func _clear_curses_and_gifts() -> void:
+	for team: String in Rules.TEAMS:
+		var list: Dictionary = curses[team]
+		for kind: String in list.keys():
+			var sender := str((list[kind] as Dictionary)["sender"])
+			list.erase(kind)
+			curse_changed.emit(team, kind, false, sender)
+		for h: Node in _team_heroes(team, false):
+			_set_heavy(h, false)
+	_apply_curse_view()
+	for e: Dictionary in _gifts.duplicate():
+		_close_gift(e)

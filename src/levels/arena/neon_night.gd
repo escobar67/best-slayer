@@ -13,6 +13,8 @@ const HERO_LIGHT_NAME := "NeonNightHalo"
 var active := false
 ## Forcé par le mode Débordement (malédiction « Brouillard » sur l'équipe du joueur de ce poste), en plus du mutateur.
 var forced := false
+var _fade: Tween
+var _fade_to := {}
 
 var _cfg := {}
 var _env: Environment
@@ -43,30 +45,53 @@ func _ready() -> void:
 	refresh.call_deferred()
 
 
-## Malédiction « Brouillard » (Débordement) : la nuit tombe ou se lève en fondu de `curse_fade_s` secondes.
+## Malédiction « Brouillard » (Débordement) : la nuit tombe ou se lève en fondu de `curse_fade_s` secondes. Un fondu
+## en cours est d'abord mené à son terme (sinon `_base` serait pris sur des valeurs à moitié sombres) ; la nuit est
+## retirée puis reposée pour que la brume de la malédiction s'ajoute ou s'en aille aussi quand le mutateur Nuit néon est
+## déjà actif.
 func set_forced(on: bool) -> void:
 	if on == forced:
 		return
-	forced = on
+	_finish_fade()
 	var before := _snapshot()
+	forced = on
+	if active:
+		active = false
+		_restore()
 	refresh()
 	var after := _snapshot()
 	var fade := float(_cfg.get("curse_fade_s", 1.2))
 	if before.is_empty() or fade <= 0.0 or not is_inside_tree():
 		return
+	_fade_to = after
 	_put(before)
-	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
+	if _env != null:
+		_env.fog_enabled = bool(before.get("fog_on", false)) or bool(after.get("fog_on", false))
+	_fade = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
 	for key: String in after:
+		if key == "fog_on":
+			continue
 		var obj: Object = _sun if key == "sun" else _env
 		var prop: String = {"ambient": "ambient_light_energy", "exposure": "tonemap_exposure", "fog": "fog_density",
 			"fog_color": "fog_light_color", "sky": "background_energy_multiplier", "sun": "light_energy"}[key]
-		tw.tween_property(obj, prop, after[key], fade)
+		_fade.tween_property(obj, prop, after[key], fade)
+	_fade.chain().tween_callback(_finish_fade)
+
+
+## Termine net un fondu en cours (valeurs d'arrivée posées).
+func _finish_fade() -> void:
+	if _fade != null and _fade.is_valid():
+		_fade.kill()
+	_fade = null
+	if not _fade_to.is_empty():
+		_put(_fade_to)
+		_fade_to = {}
 
 
 func _snapshot() -> Dictionary:
 	var out := {}
 	if _env != null:
-		out = {"ambient": _env.ambient_light_energy, "exposure": _env.tonemap_exposure, "fog": _env.fog_density,
+		out = {"fog_on": _env.fog_enabled, "ambient": _env.ambient_light_energy, "exposure": _env.tonemap_exposure, "fog": _env.fog_density,
 			"fog_color": _env.fog_light_color, "sky": _env.background_energy_multiplier}
 	if _sun != null:
 		out["sun"] = _sun.light_energy
@@ -75,6 +100,7 @@ func _snapshot() -> Dictionary:
 
 func _put(v: Dictionary) -> void:
 	if _env != null and v.has("ambient"):
+		_env.fog_enabled = bool(v.get("fog_on", _env.fog_enabled))
 		_env.ambient_light_energy = float(v["ambient"])
 		_env.tonemap_exposure = float(v["exposure"])
 		_env.fog_density = float(v["fog"])

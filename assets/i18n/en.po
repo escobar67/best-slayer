@@ -4790,3 +4790,6 @@ msgstr "Gift: +%d gold"
 
 msgid "Cadeau piégé : %d Pétards !"
 msgstr "Trapped gift: %d Firecrackers!"
+
+msgid "%s %d s"
+msgstr "%s %d s"

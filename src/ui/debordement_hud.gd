@@ -354,7 +354,7 @@ func _refresh_curse(mine: String) -> void:
 	var parts: Array[String] = []
 	for kind: String in ["curse_fog", "curse_heavy"]:
 		if bool(director.call("curse_active", mine, kind)):
-			parts.append("%s %d s" % [tr(str(NAMES.get(kind, kind))), ceili(float(director.call("curse_seconds_left", mine, kind)))])
+			parts.append(tr("%s %d s") % [tr(str(NAMES.get(kind, kind))), ceili(float(director.call("curse_seconds_left", mine, kind)))])
 	_curse.visible = not parts.is_empty()
 	if _curse.visible:
 		_curse.text = tr("MAUDITS — %s") % "  ·  ".join(parts)
