@@ -114,7 +114,9 @@ func _make_materials() -> void:
 	# Rouille brune patinée, pas rouge (rendu AAA du 2026-12-06, écart 4 : le rouge est réservé au corps à corps, bible § 4 ;
 	# avec les noirs francs de l’étalonnage, l’ancien brun-rouge virait au rouge danger sur les treillis et les socles).
 	rust = _painted(Color(0.145, 0.118, 0.098), 0.45, 0.78, 0.06)
-	steel = _painted(Color(0.17, 0.18, 0.195), 0.4, 0.5, 0.15)
+	# fer noirci (DA § 4 : rugosité 0,7-0,85, sans liseré : à 0,5 et avec rim, les longues poutres fines faisaient des
+	# barres pâles en bord d'écran)
+	steel = _painted(Color(0.17, 0.18, 0.195), 0.4, 0.74, 0.0)
 	far = _painted(Color(0.13, 0.15, 0.19), 0.0, 1.0, 0.0)
 	# Néon (rendu AAA du 2026-12-07) : un matériau « sans ombrage » ignore l'émission (le tube restait un trait blanc à
 	# 0,93, sous le seuil de lueur) ; ombré, albédo noir et émission seule, il dépasse le seuil et rayonne.
@@ -207,6 +209,10 @@ func _side(side: int) -> void:
 	# voûte des alcôves : intérieur à l'ombre, comme sur le moodboard
 	var roof_d := ALCOVE - (PIER_Z + PIER_DEPTH * 0.5)
 	_box(h, Vector3(length + 4.0, 0.6, roof_d), Vector3(0, WALL_TOP - 0.3, ALCOVE - roof_d * 0.5), stone_dark)
+	# joues aux deux bouts des alcôves : sans elles, le ciel passait par la fente d'angle (barre claire verticale au fond
+	# des travées d'angle, vue de la caméra de jeu, 2026-12-14)
+	for sx: float in [-1.0, 1.0]:
+		_box(h, Vector3(0.6, WALL_TOP, roof_d + 0.6), Vector3(sx * (half + 2.0), WALL_TOP * 0.5, ALCOVE - roof_d * 0.5), stone_dark)
 	# collecteur de vapeur : gros tuyau à colliers le long du fond des alcôves
 	_pipe(h, Vector3(-half - 1.5, 2.8, ALCOVE - 0.7), Vector3(half + 1.5, 2.8, ALCOVE - 0.7), 0.34, rust)
 	_pipe(h, Vector3(-half - 1.5, 4.1, ALCOVE - 0.6), Vector3(half + 1.5, 4.1, ALCOVE - 0.6), 0.18, steel)
@@ -243,10 +249,8 @@ func _pier(h: Node3D, x: float, i: int, side: int) -> void:
 		var px := x + 0.95
 		_pipe(h, Vector3(px, 0.0, 0.95), Vector3(px, SPRING + 1.5, 0.95), 0.26, rust)
 		_pipe(h, Vector3(px, SPRING + 1.5, 0.95), Vector3(px, SPRING + 1.5, ALCOVE - 0.7), 0.26, rust)
-	# néon vertical sur un pilier sur quatre (cf. moodboard, travée de gauche)
-	if (i + side) % 4 == 2:
-		var nc := Vector3(x - 0.95, SPRING - 1.6, PIER_Z - 1.0)
-		_neon_tube(h, nc - Vector3(0, 0.7, 0), nc + Vector3(0, 0.7, 0), false)
+	# (néons verticaux des piliers retirés le 2026-12-14 : vus de la caméra de jeu, ils faisaient des barres pâles en
+	# bord d'écran ; DA § 6, plus de tubes « façon atelier » ; seules les lampes sous les arcs restent)
 
 
 ## Travée : ogive + tympan + contenu de l'alcôve + néon suspendu.
@@ -393,7 +397,6 @@ func _corner(c: Vector3) -> void:
 	var base := p + inward * 2.9
 	_pipe(_root, base, base + Vector3(0, 9.5, 0), 0.45, rust)
 	_pipe(_root, base + Vector3(0, 9.5, 0), base + Vector3(0, 9.5, 0) - inward * 2.2, 0.45, rust)
-	_neon_tube(_root, p + inward * 2.25 + Vector3(0, 3.7, 0), p + inward * 2.25 + Vector3(0, 5.3, 0), false)
 
 
 ## Silhouettes de château dans la brume, au-delà des murs.

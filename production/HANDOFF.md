@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-14 (Claude, fil « graphismes », Juan David : « pousse vraiment à fond comme un vrai jeu AAA ») : lots 5-6,
+  **atmosphère**. Fumée éclairée autour des feux (`arena_look.gd > _set_haze`, FogVolume par brasero, qualité haute,
+  `lighting_peint > haze`), particules d'ambiance (`src/levels/arena/arena_atmosphere.gd`, `fx_mote.gdshader` :
+  cendres, escarbilles des braseros, poussière dorée au Radôme ; `lighting_peint > atmosphere`, `look_dusk >
+  atmosphere`). Fonderie : fentes de ciel aux bouts des alcôves bouchées, néons verticaux retirés, fer noirci sans
+  liseré (rugosité 0,74). Test `arena_atmosphere_test.gd`. Preuve `production/qa/evidence/graphismes-aaa-2026-12-14/`.
 - 2026-12-14 (Claude, fil « Refaire le HUD et les menus », 3e lot) : **forge refaite d'après une critique extérieure**
   (4/10 → visée 7,5) : jeu flouté et désaturé derrière (`assets/shaders/canvas_ui_menu_backdrop.gdshader`), viseur
   masqué sous tout menu `ui_modal`, fiche sur plaque de fer à équerres, lignes en plaques avec encoches de rang,

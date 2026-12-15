@@ -11,6 +11,7 @@ const SKY_SHADER := preload("res://assets/shaders/arena_ciel.gdshader")
 ## Ciel de jour : les cumulus du Radôme, recolorés par `lighting_jour > sky`
 const DAY_SKY_SHADER := preload("res://assets/shaders/radome/radome_sky.gdshader")
 const MapCatalog := preload("res://src/core/map_catalog.gd")
+const ArenaAtmosphere := preload("res://src/levels/arena/arena_atmosphere.gd")
 const ArenaCour := preload("res://src/levels/arena/arena_cour.gd")
 const ArenaMaterials := preload("res://src/levels/arena/arena_materials.gd")
 const GameData := preload("res://src/core/game_data.gd")
@@ -623,6 +624,7 @@ func _set_braziers(c: Dictionary) -> void:
 	var arena := get_parent()
 	if arena == null:
 		return
+	_set_haze.call_deferred(c)   # l'arène peut encore monter ses enfants (premier réglage pendant _ready)
 	var energy := float(c.get("brazier_energy", 3.0)) if look == 1 and quality >= 1 \
 		else float(c.get("brazier_energy_low", c.get("brazier_energy", 3.0)))
 	# Point focal : la lueur de l'astrolabe (Cour) ou celle du haut-fourneau (Fonderie, « LueurFocale »)
@@ -640,3 +642,57 @@ func _set_braziers(c: Dictionary) -> void:
 		l.omni_range = float(c.get("brazier_range", 11.0))
 		l.set_meta(&"base_energy", energy)
 		l.light_energy = energy
+
+
+## Halo de fumée autour des feux (passe « AAA », 2026-12-14) : un volume de brouillard (FogVolume ellipsoïde) autour de
+## chaque brasero et du point focal, que leur lumière éclaire (`light_volumetric_fog_energy`) : cônes de lumière dans la
+## fumée au bord de la piste, centre dégagé. Réglages `lighting_peint* > haze` ; qualité haute et rendu peint seulement
+## (le brouillard volumétrique n'existe qu'en qualité haute).
+func _set_haze(c: Dictionary) -> void:
+	var arena := get_parent()
+	if arena == null or not is_inside_tree():
+		return
+	# Particules d'ambiance (cendres, escarbilles, poussière) : rendu peint, qualité moyenne ou plus
+	if arena is Node3D:
+		ArenaAtmosphere.build(arena as Node3D, c.get("atmosphere", []) as Array, look == 1 and quality >= 1)
+	var old := arena.get_node_or_null("HaloFumee")
+	if old != null:
+		old.free()
+	var h: Dictionary = c.get("haze", {})
+	if h.is_empty() or look != 1 or quality < int(h.get("min_quality", 2)):
+		return
+	var root := Node3D.new()
+	root.name = "HaloFumee"
+	arena.add_child(root)
+	var lights: Array[OmniLight3D] = []
+	for n in arena.find_children("Brasero*", "OmniLight3D", true, false):
+		lights.append(n as OmniLight3D)
+	for n in lights:
+		n.light_volumetric_fog_energy = float(h.get("light_fog_energy", 2.0))
+		_haze_volume(root, n.global_position, h, "brazier")
+	var focal := arena.find_child("LueurFocale", true, false) as OmniLight3D
+	if focal == null:
+		focal = arena.find_child("LueurAstrolabe", true, false) as OmniLight3D
+	if focal != null and float(h.get("focal_radius", 0.0)) > 0.0:
+		focal.light_volumetric_fog_energy = float(h.get("light_fog_energy", 2.0))
+		_haze_volume(root, focal.global_position, h, "focal")
+
+
+## Un volume de fumée ellipsoïde centré sur `at` (rayon `<kind>_radius` m, hauteur ×`height_scale`, densité
+## `<kind>_density`, albédo `albedo`, fondu `edge_fade`, densité qui baisse en montant `height_falloff`).
+static func _haze_volume(parent: Node3D, at: Vector3, h: Dictionary, kind: String) -> FogVolume:
+	var r := float(h.get(kind + "_radius", 3.0))
+	var v := FogVolume.new()
+	v.name = "Fumee"
+	v.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+	v.size = Vector3(r * 2.0, r * 2.0 * float(h.get("height_scale", 1.2)), r * 2.0)
+	var m := FogMaterial.new()
+	m.density = float(h.get(kind + "_density", 0.05))
+	m.albedo = Color(str(h.get("albedo", "#9A9590")))
+	m.edge_fade = float(h.get("edge_fade", 0.6))
+	m.height_falloff = float(h.get("height_falloff", 0.2))
+	v.material = m
+	parent.add_child(v)
+	v.global_position = at + Vector3(0.0, float(h.get("lift", 0.5)), 0.0)
+	return v
+
