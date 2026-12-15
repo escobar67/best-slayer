@@ -3815,6 +3815,10 @@
 - 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
+- 2026-12-15 (Claude, tâche planifiée de nuit, branche `claude/nuit-1215-offre-pvp`, au-dessus de la PR 394) :
+  **[En cours] offre PvP structurée** : en partie PvP, chaque offre de niveau = 1 carte d'attaque, 1 de défense, 1
+  spéciale ; cartes de base `_pvp` à faible variance (commun/rare/super rare 50/35/15) et plafonds cumulés par stat
+  (rapport PvP §2.3–2.4).
 - 2026-12-14 (Claude, tâche planifiée de nuit, branche `claude/nuit-1214-objets-pvp`) : **[En cours] objets PvP du
   Débordement** : en partie PvP, la 3e carte de chaque offre de niveau devient un des 19 objets spéciaux
   (`pvp_items.json`, poids 50/35/15, exemplaires max), et leurs effets sont codés par lots. Cartes de base `_pvp`,
