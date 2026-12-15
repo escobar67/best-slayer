@@ -387,6 +387,24 @@ func focus_first() -> void:
 		(_row_nodes[_selected] as Button).grab_focus()
 
 
+## Icône peinte d'une voie de forge (`assets/ui/v3/forge_<héros>_<voie>.png`) : remplace le pictogramme provisoire si le fichier existe.
+func _apply_row_art(row_node: Control, glyph: Control, hero: Node, row: Dictionary) -> void:
+	if hero == null or str(row["kind"]) != "track":
+		return
+	var path := "res://assets/ui/v3/forge_" + str(hero.get("hero_id")) + "_" + str(row["id"]) + ".png"
+	if not ResourceLoader.exists(path):
+		return
+	var art := TextureRect.new()
+	art.texture = load(path)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.position = glyph.position - Vector2(4, 4)
+	art.size = glyph.size + Vector2(8, 8)
+	row_node.add_child(art)
+	glyph.visible = false
+
+
 func _build_rows(state: Dictionary) -> void:
 	for child in _list.get_children():
 		_list.remove_child(child)
@@ -423,6 +441,7 @@ func _build_rows(state: Dictionary) -> void:
 		glyph.position = Vector2(22, 17)
 		glyph.size = Vector2(72, 72)
 		b.add_child(glyph)
+		_apply_row_art(b, glyph, hero, row)
 		var name_text := tr("forge.mutations_header") if locked else str(row["label"])
 		var title := _label(name_text, UiFonts.celeste_title(), 32, INK, b)
 		title.name = "Name"
