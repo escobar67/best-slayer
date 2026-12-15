@@ -3001,29 +3001,13 @@ msgstr "The ultimate’s echoes mark their targets."
 msgid "Un coup reçu libère une onde de choc."
 msgstr "A hit taken releases a shockwave."
 
-msgid "La Rancune"
-msgstr "Grudge"
 
-msgid "Le Pardon Tardif"
-msgstr "Late Pardon"
 
-msgid "L'Écho"
-msgstr "Echo"
 
-msgid "La Dernière Blague"
-msgstr "Last Joke"
 
-msgid "Le Serment Rouillé"
-msgstr "Rusty Oath"
 
-msgid "La Colère Polie"
-msgstr "Polite Wrath"
 
-msgid "Le Regret Brillant"
-msgstr "Shining Regret"
 
-msgid "La Promesse Fêlée"
-msgstr "Cracked Promise"
 
 msgid "Vulcain"
 msgstr "Vulcain"
@@ -3034,20 +3018,10 @@ msgstr "the Rift"
 msgid "l'Étoile Morte"
 msgstr "the Dead Star"
 
-msgid "Madame Rancune"
-msgstr "Madame Rancune"
 
-msgid "Coach Bot-7"
-msgstr "Coach Bot-7"
 
-msgid "personne"
-msgstr "nobody"
 
-msgid "ton pire ennemi"
-msgstr "your worst enemy"
 
-msgid "un dieu fatigué"
-msgstr "a tired god"
 
 msgid "Puissance"
 msgstr "Power"
@@ -4587,6 +4561,113 @@ msgstr "BOSS WON  +%d Grudge · boss offer · Drill +%d %%"
 msgid "L'adversaire remporte le boss"
 msgstr "The enemy wins the boss"
 
+msgid "Série"
+msgstr "Streak"
+
+msgid "+%d %% dégâts"
+msgstr "+%d%% damage"
+
+msgid "pause.sheet.health"
+msgstr "Health"
+
+msgid "pause.sheet.damage"
+msgstr "Damage"
+
+msgid "pause.sheet.speed"
+msgstr "Speed"
+
+msgid "pause.sheet.cooldown"
+msgstr "Skill cooldown"
+
+msgid "pause.sheet.items"
+msgstr "Items"
+
+msgid "pause.sheet.augments"
+msgstr "Augments · %d"
+
+msgid "pause.sheet.run"
+msgstr "This run"
+
+msgid "pause.sheet.kills"
+msgstr "Kills"
+
+msgid "pause.sheet.gold"
+msgstr "Gold earned"
+
+msgid "pause.sheet.taken"
+msgstr "Damage taken"
+
+msgid "pause.sheet.dealt"
+msgstr "Damage dealt"
+
+msgid "pause.sheet.level_role"
+msgstr "Level %d · %s"
+
+msgid "pause.sheet.no_items"
+msgstr "No items yet."
+
+msgid "pause.sheet.no_augments"
+msgstr "No augments yet."
+
+msgid "pause.sheet.validate"
+msgstr "Confirm"
+
+msgid "pause.sheet.back"
+msgstr "Resume"
+
+msgid "forge.sheet.rank_step"
+msgstr "Rank %d → %d"
+
+msgid "forge.sheet.cost"
+msgstr "Cost"
+
+msgid "forge.sheet.have"
+msgstr "You have %d"
+
+msgid "forge.sheet.forge"
+msgstr "Forge"
+
+msgid "forge.sheet.mutate"
+msgstr "Mutate"
+
+msgid "forge.sheet.weapon_rank"
+msgstr "Weapon rank %d"
+
+msgid "forge.sheet.needs_rank"
+msgstr "Requires weapon rank %d"
+
+msgid "forge.sheet.resume"
+msgstr "Resume"
+
+msgid "practice.sheet.bosses"
+msgstr "Bosses"
+
+msgid "practice.sheet.hero"
+msgstr "Hero"
+
+msgid "practice.sheet.progress"
+msgstr "Progression"
+
+msgid "practice.sheet.invincible"
+msgstr "Invincible"
+
+msgid "practice.sheet.cooldowns"
+msgstr "Fast cooldowns"
+
+msgid "practice.sheet.damage"
+msgstr "Damage"
+
+msgid "practice.sheet.level_up"
+msgstr "Gain a level"
+
+msgid "practice.sheet.close"
+msgstr "F1 · Close"
+
+msgid "practice.sheet.dps"
+msgstr "DPS · 5 s"
+
+msgid "practice.sheet.summoned"
+msgstr "Boss summoned: %s"
 msgid "Plus de dégâts"
 msgstr "More damage"
 
@@ -4646,3 +4727,36 @@ msgstr "Stronger skill"
 
 msgid "Ta compétence frappe plus fort."
 msgstr "Your skill hits harder."
+
+msgid "Sceau"
+msgstr "Seal"
+
+msgid "Marque"
+msgstr "Mark"
+
+msgid "Relique"
+msgstr "Relic"
+
+msgid "Garde"
+msgstr "Guard"
+
+msgid "Cœur"
+msgstr "Heart"
+
+msgid "Éclat"
+msgstr "Shard"
+
+msgid "Serment"
+msgstr "Oath"
+
+msgid "l'Aube"
+msgstr "Dawn"
+
+msgid "la Fonderie"
+msgstr "the Foundry"
+
+msgid "fer noir"
+msgstr "Black Iron"
+
+msgid "braise"
+msgstr "Embers"

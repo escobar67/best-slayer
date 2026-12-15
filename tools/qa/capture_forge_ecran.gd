@@ -5,7 +5,8 @@ extends SceneTree
 ##   mutations   Fantassin et Brèche, arme au rang 2 : mutations débloquées (Brèche : une déjà active) ;
 ##   pauvre      Fantassin, 20 or et 0 ferrite : achats impossibles, motif affiché ;
 ##   maitrise    Sévère, une voie au maximum et deux mutations actives (cartes « Maîtrisée » / « Active ») ;
-##   tout        toutes les variantes ci-dessus.
+##   tout        toutes les variantes ci-dessus ;
+##   v3          fiche v3 de l'onglet Arme (2026-12-14), en français : Fantassin au rang 1, puis rang 2 (mutations).
 ## La résolution vient de --resolution.
 ## Linux :
 ##   xvfb-run -a -s "-screen 0 1920x1080x24" <godot> --path . --rendering-driver opengl3 --resolution 1920x1080 \
@@ -44,6 +45,14 @@ func _shot(name: String) -> void:
 
 
 func _run() -> void:
+	if _variant == "v3":
+		TranslationServer.set_locale("fr")
+		await _forge("fantassin", "v3-fantassin", func(first: String) -> Dictionary:
+			return {"gold": 400, "ferrite": 12, "bones": 1, "tracks": {first: 1}})
+		await _forge("fantassin", "v3-mutations", func(first: String) -> Dictionary:
+			return {"gold": 400, "ferrite": 12, "bones": 1, "tracks": {first: 2}, "mutations": ["tranchant"]})
+		quit()
+		return
 	if _variant == "" or _variant == "tout":
 		for hero in HEROES:
 			await _forge(hero, hero, func(first: String) -> Dictionary:

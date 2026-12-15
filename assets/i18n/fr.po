@@ -3030,29 +3030,13 @@ msgstr "Les échos de l'ultime marquent leurs cibles."
 msgid "Un coup reçu libère une onde de choc."
 msgstr "Un coup reçu libère une onde de choc."
 
-msgid "La Rancune"
-msgstr "La Rancune"
 
-msgid "Le Pardon Tardif"
-msgstr "Le Pardon Tardif"
 
-msgid "L'Écho"
-msgstr "L'Écho"
 
-msgid "La Dernière Blague"
-msgstr "La Dernière Blague"
 
-msgid "Le Serment Rouillé"
-msgstr "Le Serment Rouillé"
 
-msgid "La Colère Polie"
-msgstr "La Colère Polie"
 
-msgid "Le Regret Brillant"
-msgstr "Le Regret Brillant"
 
-msgid "La Promesse Fêlée"
-msgstr "La Promesse Fêlée"
 
 msgid "Vulcain"
 msgstr "Vulcain"
@@ -3063,20 +3047,10 @@ msgstr "la Faille"
 msgid "l'Étoile Morte"
 msgstr "l'Étoile Morte"
 
-msgid "Madame Rancune"
-msgstr "Madame Rancune"
 
-msgid "Coach Bot-7"
-msgstr "Coach Bot-7"
 
-msgid "personne"
-msgstr "personne"
 
-msgid "ton pire ennemi"
-msgstr "ton pire ennemi"
 
-msgid "un dieu fatigué"
-msgstr "un dieu fatigué"
 
 msgid "Puissance"
 msgstr "Puissance"
@@ -4616,6 +4590,113 @@ msgstr "BOSS REMPORTÉ  +%d Rancune · offre de boss · Foreuse +%d %%"
 msgid "L'adversaire remporte le boss"
 msgstr "L'adversaire remporte le boss"
 
+msgid "Série"
+msgstr "Série"
+
+msgid "+%d %% dégâts"
+msgstr "+%d %% dégâts"
+
+msgid "pause.sheet.health"
+msgstr "Vie"
+
+msgid "pause.sheet.damage"
+msgstr "Dégâts"
+
+msgid "pause.sheet.speed"
+msgstr "Vitesse"
+
+msgid "pause.sheet.cooldown"
+msgstr "Recharge compétences"
+
+msgid "pause.sheet.items"
+msgstr "Objets"
+
+msgid "pause.sheet.augments"
+msgstr "Augments · %d"
+
+msgid "pause.sheet.run"
+msgstr "Cette partie"
+
+msgid "pause.sheet.kills"
+msgstr "Éliminations"
+
+msgid "pause.sheet.gold"
+msgstr "Or gagné"
+
+msgid "pause.sheet.taken"
+msgstr "Dégâts subis"
+
+msgid "pause.sheet.dealt"
+msgstr "Dégâts infligés"
+
+msgid "pause.sheet.level_role"
+msgstr "Niveau %d · %s"
+
+msgid "pause.sheet.no_items"
+msgstr "Aucun objet pour l'instant."
+
+msgid "pause.sheet.no_augments"
+msgstr "Aucun augment pour l'instant."
+
+msgid "pause.sheet.validate"
+msgstr "Valider"
+
+msgid "pause.sheet.back"
+msgstr "Reprendre"
+
+msgid "forge.sheet.rank_step"
+msgstr "Rang %d → %d"
+
+msgid "forge.sheet.cost"
+msgstr "Coût"
+
+msgid "forge.sheet.have"
+msgstr "Tu as %d"
+
+msgid "forge.sheet.forge"
+msgstr "Forger"
+
+msgid "forge.sheet.mutate"
+msgstr "Muter"
+
+msgid "forge.sheet.weapon_rank"
+msgstr "Rang d'arme %d"
+
+msgid "forge.sheet.needs_rank"
+msgstr "Rang %d de l'arme requis"
+
+msgid "forge.sheet.resume"
+msgstr "Reprendre"
+
+msgid "practice.sheet.bosses"
+msgstr "Boss"
+
+msgid "practice.sheet.hero"
+msgstr "Héros"
+
+msgid "practice.sheet.progress"
+msgstr "Progression"
+
+msgid "practice.sheet.invincible"
+msgstr "Invincible"
+
+msgid "practice.sheet.cooldowns"
+msgstr "Recharges rapides"
+
+msgid "practice.sheet.damage"
+msgstr "Dégâts"
+
+msgid "practice.sheet.level_up"
+msgstr "Gagner un niveau"
+
+msgid "practice.sheet.close"
+msgstr "F1 · Fermer"
+
+msgid "practice.sheet.dps"
+msgstr "DPS · 5 s"
+
+msgid "practice.sheet.summoned"
+msgstr "Boss invoqué : %s"
 msgid "Plus de dégâts"
 msgstr "Plus de dégâts"
 
@@ -4675,3 +4756,36 @@ msgstr "Compétence plus forte"
 
 msgid "Ta compétence frappe plus fort."
 msgstr "Ta compétence frappe plus fort."
+
+msgid "Sceau"
+msgstr "Sceau"
+
+msgid "Marque"
+msgstr "Marque"
+
+msgid "Relique"
+msgstr "Relique"
+
+msgid "Garde"
+msgstr "Garde"
+
+msgid "Cœur"
+msgstr "Cœur"
+
+msgid "Éclat"
+msgstr "Éclat"
+
+msgid "Serment"
+msgstr "Serment"
+
+msgid "l'Aube"
+msgstr "l'Aube"
+
+msgid "la Fonderie"
+msgstr "la Fonderie"
+
+msgid "fer noir"
+msgstr "fer noir"
+
+msgid "braise"
+msgstr "braise"
