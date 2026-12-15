@@ -8,6 +8,8 @@ extends SceneTree
 ## Sortie : lignes « CLIC » et captures pause-clics-*-2026-12-15.png dans production/qa/evidence/.
 
 const DATE := "2026-12-15"
+## Chargé au lancement (load) : ses dépendances lisent les autoloads, absents à la compilation de ce script.
+var _pause_script: Script
 var _pause: CanvasLayer
 
 
@@ -70,12 +72,13 @@ func _escape() -> void:
 func _run() -> void:
 	root.get_node("MatchSettings").set("mutators", "off")
 	root.get_node("MatchSettings").set("hero", "fantassin")
+	_pause_script = load("res://src/ui/pause_menu.gd")
 	change_scene_to_file("res://src/levels/arena/arena.tscn")
 	await _wait(30)
 	for n in current_scene.find_children("*", "CanvasLayer", true, false):
-		if n.has_method("open") and n.get("sheet") != null:
+		if n.get_script() == _pause_script:
 			_pause = n
-	if _pause == null:
+	if _pause == null or _pause.get("sheet") == null:
 		print("CLIC ERREUR : menu pause introuvable")
 		quit(1)
 		return
