@@ -813,6 +813,7 @@ class WeaponShowcase extends Control:
 	var _ember: TextureRect
 	var _flash := 0.0
 	var _hero_id := ""
+	var _art: TextureRect
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -876,6 +877,15 @@ class WeaponShowcase extends Control:
 		_viewport.add_child(under)
 		_pivot = Node3D.new()
 		_viewport.add_child(_pivot)
+		# Arme sans pièce 3D reconnue (Demain-9 : des talons) : image peinte `assets/ui/v3/weapon_<héros>.png` si elle existe.
+		_art = TextureRect.new()
+		_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_art.position = Vector2(0, 20)
+		_art.size = Vector2(size.x, size.y - 150)
+		_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_art.visible = false
+		add_child(_art)
 		var tw := create_tween().set_loops()
 		tw.tween_property(_ember, "modulate:a", 0.7, 1.0).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(_ember, "modulate:a", 1.0, 1.0).set_trans(Tween.TRANS_SINE)
@@ -900,7 +910,9 @@ class WeaponShowcase extends Control:
 			if not parts.is_empty():
 				break
 		if parts.is_empty():
+			_show_art(str(hero.get("hero_id")))
 			return
+		_art.visible = false
 		# Une seule pièce si l'arme est faite de morceaux éloignés (éclats en orbite) : ceux collés à la première restent.
 		var anchor := parts[0].global_transform * parts[0].mesh.get_aabb().get_center()
 		var near: Array[MeshInstance3D] = []
@@ -935,6 +947,12 @@ class WeaponShowcase extends Control:
 		_holder.transform = Transform3D(basis.scaled(Vector3(k, k, k)), Vector3.ZERO)
 		_holder.position = -(_holder.transform.basis * box.get_center())
 		_pivot.rotation_degrees = Vector3(0, 0, -12)
+
+	func _show_art(hero_id: String) -> void:
+		var path := "res://assets/ui/v3/weapon_%s.png" % hero_id
+		_art.visible = ResourceLoader.exists(path)
+		if _art.visible:
+			_art.texture = load(path)
 
 	## Éclat après un achat réussi : la lueur monte puis retombe.
 	func flash() -> void:
