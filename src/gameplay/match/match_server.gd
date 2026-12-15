@@ -1078,15 +1078,40 @@ func _roll_offer(slot: int, boss: bool, stream: String, count: int = 0) -> Array
 	var full_offer := count <= 0
 	if full_offer:
 		count = int(GameData.get_domain("progression").get("choices_per_level", 3))
+	if team_mode == "pvp" and not boss:
+		return _roll_pvp_offer(slot, hero, stream, count, full_offer, excluded)
 	var items := ItemDB.roll_choices(count, hero.get("inventory"), stream, "epique" if boss else "",
 		float(hero.call("stat", "luck")), hero_id, excluded, int(_pity_misses.get(slot, 0)))
 	if full_offer and not boss:
 		_note_offer_for_pity(slot, items)
-	# PvP (Débordement, GDD multijoueur-pvp D4) : la 3e carte d'une offre de niveau devient un objet spécial PvP, tiré
-	# dans le même flux (PvE et récompenses de boss : inchangés, aucun tirage de plus)
-	if team_mode == "pvp" and not boss:
-		items = PvpItems.adjust_offer(team_mode, boss, Rng.stream(stream), items, hero.get("inventory"),
-			{"team_size": _pvp_team_size(hero)})
+	return items
+
+
+## Offres de suite sans carte spéciale disponible, par joueur (PvP, `pvp_items.json > offer.special_fallback_after`).
+var _pvp_special_misses := {}
+
+
+## PvP (Débordement, GDD multijoueur-pvp D4 ; audit objets PvP 2026-12-13 §2.3) : offre de niveau structurée, attaque +
+## défense (cartes de base `_pvp`) + spéciale, tirée dans le flux `stream`, sans Chance. Récompenses de boss : chemin
+## PvE (inchangé). `count` < offre complète (carte de remplacement) : les dernières cartes d'une offre tirée, sans
+## toucher aux compteurs de protection.
+func _roll_pvp_offer(slot: int, hero: Node, stream: String, count: int, full_offer: bool, excluded: Array) -> Array:
+	var owned: Dictionary = hero.get("inventory")
+	var progression := GameData.get_domain("progression")
+	var kit: Array = ItemDB.items_for_hero(ItemDB.data(), str(hero.get("hero_id"))).filter(func(it: Dictionary) -> bool:
+		return LootOffer.is_kit_item(it) and not LootOffer.is_maxed(it, owned) \
+			and not excluded.any(func(key): return (it.get("stats", {}) as Dictionary).has(key)))
+	var picked: Variant = hero.get("picked_items")
+	var drawn := PvpItems.roll_level_offer(Rng.stream(stream), owned, picked if picked is Array else [], {
+		"team_size": _pvp_team_size(hero), "pity_misses": int(_pity_misses.get(slot, 0)),
+		"pity_after": int(progression.get("pity_after_offers", 0)),
+		"special_misses": int(_pvp_special_misses.get(slot, 0)), "kit_items": kit,
+		"kit_chance": float(progression.get("kit_offer_chance", 0.0))})
+	var items: Array = drawn["items"]
+	if not full_offer:
+		return items.slice(maxi(items.size() - count, 0))
+	_note_offer_for_pity(slot, items)
+	_pvp_special_misses[slot] = 0 if bool(drawn["special"]) else int(_pvp_special_misses.get(slot, 0)) + 1
 	return items
 
 
@@ -1237,9 +1262,15 @@ func request_offer_choice(slot: int, offer_id: int, index: int) -> Dictionary:
 	if reason == "":
 		answer = offers.choose(slot, offer_id, index)
 	if answer["ok"]:
-		hero.call("add_item", answer["item"])
+		hero.call("add_item", _capped_item(hero, answer["item"]))
 	offer_request_resolved.emit(slot, offer_id, "choice", bool(answer["ok"]), str(answer["reason"]))
 	return answer
+
+
+## Carte de base PvP rognée au plafond cumulé de sa stat (`pvp_items.json > base_caps`) ; tout autre objet : inchangé.
+func _capped_item(hero: Node, item: Dictionary) -> Dictionary:
+	var picked: Variant = hero.get("picked_items")
+	return PvpItems.clamp_to_caps(item, picked if picked is Array else [])
 
 
 ## Invité réseau : le choix est vérifié sur le miroir local (offre de ce joueur, encore ouverte, carte existante, objet
@@ -1291,7 +1322,7 @@ func apply_remote_answer(slot: int, offer_id: int, kind: String, ok: bool, reaso
 		var answer := offers.choose(slot, offer_id, index)
 		var hero := hero_in_slot(slot)
 		if bool(answer["ok"]) and hero != null and hero.has_method("add_item"):
-			hero.call("add_item", answer["item"])
+			hero.call("add_item", _capped_item(hero, answer["item"]))
 	offer_request_resolved.emit(slot, offer_id, kind, ok, reason)
 
 

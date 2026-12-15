@@ -47,6 +47,14 @@ static func final_damage(packet: RefCounted, target: Object, pve_final: int, tic
 	return maxi(1, int(round(kept))) if kept > 0.0 else 0
 
 
+## Multiplicateur de critique d'un coup héros → héros adverse (audit combat PvP 2026-12-13, F-E2 ; audit objets §2.4) :
+## C = 1 + κ × (crit_damage − 1), κ = `pvp.json > combat.crit_damage_ratio` (1 = comme en PvE). Exemple : ×2, κ 0,5 → ×1,5.
+static func duel_crit_damage(crit_damage: float, cfg: Dictionary = {}) -> float:
+	if cfg.is_empty():
+		cfg = GameData.get_domain("pvp").get("combat", {})
+	return 1.0 + float(cfg.get("crit_damage_ratio", 1.0)) * (crit_damage - 1.0)
+
+
 static func _is_ultimate(src: Node, tag: String) -> bool:
 	var gauge: Variant = src.get("_ult")
 	return gauge != null and tag != "" and (gauge.get("ultimate_tags") as Array).has(tag)

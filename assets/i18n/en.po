@@ -4817,3 +4817,49 @@ msgstr "Black Iron"
 
 msgid "braise"
 msgstr "Embers"
+
+# Cartes de base PvP (pvp_items.json > base_cards)
+msgid "+12 % de vitesse d’attaque."
+msgstr "+12% attack speed."
+
+msgid "+25 % de vitesse d’attaque."
+msgstr "+25% attack speed."
+
+msgid "+35 % de vitesse d’attaque."
+msgstr "+35% attack speed."
+
+msgid "+25 % de dégâts de compétence."
+msgstr "+25% skill damage."
+
+msgid "+45 % de dégâts de compétence."
+msgstr "+45% skill damage."
+
+msgid "+65 % de dégâts de compétence."
+msgstr "+65% skill damage."
+
+msgid "-10 % de temps de recharge de la compétence."
+msgstr "-10% skill cooldown."
+
+msgid "-20 % de temps de recharge de la compétence."
+msgstr "-20% skill cooldown."
+
+msgid "-28 % de temps de recharge de la compétence."
+msgstr "-28% skill cooldown."
+
+msgid "Précision"
+msgstr "Precision"
+
+msgid "+8 % de chance de critique."
+msgstr "+8% crit chance."
+
+msgid "+15 % de chance de critique."
+msgstr "+15% crit chance."
+
+msgid "+6 % de vitesse de déplacement."
+msgstr "+6% movement speed."
+
+msgid "+12 % de vitesse de déplacement."
+msgstr "+12% movement speed."
+
+msgid "-15 % de recharge du dash."
+msgstr "-15% dash cooldown."

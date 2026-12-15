@@ -4846,3 +4846,49 @@ msgstr "fer noir"
 
 msgid "braise"
 msgstr "braise"
+
+# Cartes de base PvP (pvp_items.json > base_cards)
+msgid "+12 % de vitesse d’attaque."
+msgstr "+12 % de vitesse d’attaque."
+
+msgid "+25 % de vitesse d’attaque."
+msgstr "+25 % de vitesse d’attaque."
+
+msgid "+35 % de vitesse d’attaque."
+msgstr "+35 % de vitesse d’attaque."
+
+msgid "+25 % de dégâts de compétence."
+msgstr "+25 % de dégâts de compétence."
+
+msgid "+45 % de dégâts de compétence."
+msgstr "+45 % de dégâts de compétence."
+
+msgid "+65 % de dégâts de compétence."
+msgstr "+65 % de dégâts de compétence."
+
+msgid "-10 % de temps de recharge de la compétence."
+msgstr "-10 % de temps de recharge de la compétence."
+
+msgid "-20 % de temps de recharge de la compétence."
+msgstr "-20 % de temps de recharge de la compétence."
+
+msgid "-28 % de temps de recharge de la compétence."
+msgstr "-28 % de temps de recharge de la compétence."
+
+msgid "Précision"
+msgstr "Précision"
+
+msgid "+8 % de chance de critique."
+msgstr "+8 % de chance de critique."
+
+msgid "+15 % de chance de critique."
+msgstr "+15 % de chance de critique."
+
+msgid "+6 % de vitesse de déplacement."
+msgstr "+6 % de vitesse de déplacement."
+
+msgid "+12 % de vitesse de déplacement."
+msgstr "+12 % de vitesse de déplacement."
+
+msgid "-15 % de recharge du dash."
+msgstr "-15 % de recharge du dash."

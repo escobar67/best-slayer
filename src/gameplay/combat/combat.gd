@@ -86,8 +86,10 @@ static func apply(packet: RefCounted, target: Object) -> int:
 	if is_instance_valid(src) and (src as Object).has_method("outgoing_multiplier"):
 		mult *= float((src as Object).call("outgoing_multiplier", packet, target))
 	var resist := float((profile.get("resist", {}) as Dictionary).get(packet.type, 0.0))
+	# Débordement : critique contre un héros adverse amorti (×1,5 au lieu de ×2 ; `pvp.json > combat.crit_damage_ratio`)
+	var crit_damage: float = PvpHeroCombat.duel_crit_damage(packet.crit_damage) if duel else packet.crit_damage
 	var final := CombatMath.resolve_damage(packet.base * mult, packet.damage_stat, packet.is_crit,
-			packet.crit_damage, resist, float(profile.get("armor", 0.0)), packet.type == "physique")
+			crit_damage, resist, float(profile.get("armor", 0.0)), packet.type == "physique")
 	if duel and final > 0:
 		final = PvpHeroCombat.final_damage(packet, target, final, Engine.get_physics_frames())
 	if final <= 0:

@@ -68,3 +68,21 @@ func test_blood_pact_heals_on_hit_against_enemy_hero() -> void:
 	var expected := minf(dealt * 0.04, max_hp * 0.05)
 	assert_float(float(a.get("health"))).is_equal_approx(max_hp * 0.5 + expected, 0.01)
 	assert_int(int(a.call("special_count", "pacte_sang"))).is_equal(1)
+
+
+func test_level_offer_is_attack_defense_special() -> void:
+	# Arrange (audit objets PvP 2026-12-13 §2.3, 2.4)
+	var heroes: Array = await _start()
+	var a: Node3D = heroes[0]
+	var slot := int(server.call("slot_of_hero", a))
+	# Act
+	var id := int(server.call("reserve_offer", slot, false, 2))
+	var items: Array = (server.call("offer_info", id) as Dictionary)["items"]
+	# Assert : attaque ou augment de kit, défense ou augment de kit, spéciale ; jamais au-dessus de super rare
+	assert_int(items.size()).is_equal(3)
+	assert_bool(bool((items[2] as Dictionary).get("pvp", false))).is_true()
+	for it: Dictionary in items:
+		assert_array(["commun", "rare", "super_rare"]).contains([str(it["rarity"])])
+	for i in 2:
+		var it: Dictionary = items[i]
+		assert_bool(bool(it.get("pvp_base", false)) or it.has("kit")).is_true()
