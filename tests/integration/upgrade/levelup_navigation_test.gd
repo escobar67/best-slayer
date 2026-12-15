@@ -1,6 +1,9 @@
 # Intégration : cartes et navigation de l'écran d'amélioration (GDD CA-05, CA-07, CA-08 ; story ecran-d-amelioration-003).
 extends GdUnitTestSuite
 
+const HudForgeSkin := preload("res://src/ui/hud_forge_skin.gd")
+const GameData := preload("res://src/core/game_data.gd")
+
 const Arena := preload("res://src/levels/arena/arena.tscn")
 const LevelupCard := preload("res://src/ui/levelup_card.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
@@ -74,12 +77,25 @@ func test_unique_card_has_its_own_frame_and_lists_every_effect() -> void:
 	var card: Button = auto_free(LevelupCard.build(unique, 0, player, func(_i: int) -> void: pass))
 	var frame: Control = card.find_child("Frame", false, false)
 	assert_int(int(frame.get("rank"))).is_equal(5)
-	assert_object(_find_label(card, "Objet généré")).is_not_null()
-	var bullets := 0
+	var lines := str(unique["description"]).split("\n", false)
+	if not HudForgeSkin.enabled(GameData.get_domain("hud")):
+		assert_object(_find_label(card, "Objet généré")).is_not_null()
+		var bullets := 0
+		for l: Label in card.find_children("*", "Label", true, false):
+			if l.text.begins_with("• "):
+				bullets += 1
+		assert_int(bullets).is_equal(lines.size())
+		return
+	# v3 : nom sur une seule ligne, chaque statistique en « avant → après », l'effet spécial en clair.
+	var name_label := card.find_child("Name", true, false) as Label
+	assert_int(name_label.autowrap_mode).is_equal(TextServer.AUTOWRAP_OFF)
+	var arrows := 0
 	for l: Label in card.find_children("*", "Label", true, false):
-		if l.text.begins_with("• "):
-			bullets += 1
-	assert_int(bullets).is_equal(str(unique["description"]).split("\n", false).size())
+		if l.text.contains("→") and l.name != &"Owned":
+			arrows += 1
+	assert_int(arrows).is_greater_equal((unique["stats"] as Dictionary).size())
+	if str(unique.get("special", "")) != "":
+		assert_object(_find_label(card, lines[lines.size() - 1].strip_edges().trim_prefix("• "))).is_not_null()
 
 
 func test_each_rarity_is_readable_without_color() -> void:

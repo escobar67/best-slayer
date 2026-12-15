@@ -16,8 +16,17 @@ func _cfg() -> Dictionary:
 			"b": {"label": "B", "stats": {"armor": 7}, "weight": 5}}}
 
 
-func test_power_multiplies_the_enchant_by_the_item_rarity() -> void:
-	# F3 : Fil d'astre +5 % sur un objet rare (×2) donne +10 %, légendaire (×5) +25 %
+func test_shipped_bonus_has_the_same_strength_at_every_rarity() -> void:
+	# R3 révisée : plus de multiplicateur par rareté dans les données livrées
+	var cfg := Enchantments.config()
+	assert_bool(cfg.has("rarity_power")).is_false()
+	for rarity: String in ["commun", "rare", "super_rare", "epique", "legendaire", "unique"]:
+		assert_float(float(Enchantments.scaled_stats("fil_astre", rarity, cfg)["damage_mult"])).is_equal_approx(
+			float(cfg["list"]["fil_astre"]["stats"]["damage_mult"]), 0.0001)
+
+
+func test_a_rarity_power_in_the_data_still_multiplies_the_bonus() -> void:
+	# Réglage gardé possible : des données qui redéfinissent rarity_power le multiplient
 	assert_float(float(Enchantments.scaled_stats("a", "commun", _cfg())["damage_mult"])).is_equal_approx(0.05, 0.0001)
 	assert_float(float(Enchantments.scaled_stats("a", "rare", _cfg())["damage_mult"])).is_equal_approx(0.10, 0.0001)
 	assert_float(float(Enchantments.scaled_stats("b", "legendaire", _cfg())["armor"])).is_equal_approx(35.0, 0.0001)
@@ -38,6 +47,28 @@ func test_draw_gives_distinct_choices_and_the_same_seed_gives_the_same_choices()
 	assert_array(Enchantments.draw(GameRng.new(1234), cfg)).is_equal(first)   # CA-04
 	# catalogue plus petit que le nombre de propositions : tout le catalogue, sans doublon
 	assert_int(Enchantments.draw(GameRng.new(7), _cfg()).size()).is_equal(2)
+
+
+func test_a_power_with_a_family_gets_its_family_bonuses_in_data_order() -> void:
+	var cfg := _cfg()
+	cfg["families"] = {"puissance": ["b", "a", "inconnu"]}
+	assert_array(Enchantments.draw(GameRng.new(1), cfg, "puissance")).is_equal(["b", "a"])
+	assert_array(Enchantments.draw(GameRng.new(2), cfg, "puissance")).is_equal(["b", "a"])   # pas de hasard
+	# famille sans liste (carte de kit) : tirage dans fallback
+	cfg["fallback"] = ["a"]
+	assert_array(Enchantments.draw(GameRng.new(1), cfg, "ram_wave_mult")).is_equal(["a"])
+
+
+func test_shipped_families_offer_three_distinct_known_bonuses() -> void:
+	var cfg := Enchantments.config()
+	var families: Dictionary = cfg["families"]
+	for family: String in ["puissance", "cadence", "vitalite", "armure", "canalisation", "recharge"]:
+		var ids := Enchantments.family_choices(family, cfg)
+		assert_int(ids.size()).is_equal(3)
+		assert_int(ids.size()).is_equal((families[family] as Array).size())   # aucun id inconnu ni doublon
+	for id: Variant in cfg["fallback"]:
+		assert_bool((cfg["list"] as Dictionary).has(str(id))).is_true()
+	assert_dict(Enchantments.cost(cfg)).is_equal({"sap": 1})
 
 
 func test_refusal_order_owned_then_already_enchanted_then_offered() -> void:
@@ -71,7 +102,7 @@ func test_forge_keeps_the_offer_pays_and_applies_the_enchant_under_its_own_sourc
 	var id := str(choices[0])
 	assert_str(forge.enchant("lame_aiguisee", id, "rare", owned)).is_empty()
 	assert_int(forge.wallet.amount("sap")).is_equal(0)
-	assert_int(forge.wallet.amount("gold")).is_equal(0)
+	assert_int(forge.wallet.amount("gold")).is_equal(30)   # 1 sève seulement : l'or n'est pas pris
 	assert_array(forge.enchant_choices("lame_aiguisee", GameRng.new(99))).is_empty()
 	assert_str(forge.enchant_refusal("lame_aiguisee", id, owned)).is_equal(Enchantments.REFUSAL_ENCHANTED)
 	var block := StatCatalog.create_block()

@@ -1,8 +1,9 @@
 extends RefCounted
-## Enchantement d'objets — règles pures (GDD Artisanat d'objets n° 19, règle 3 et formule F3).
-## Un objet détenu reçoit UN effet secondaire, choisi parmi `choices` propositions tirées dans le flux `craft:<slot>`
-## (pondérées, sans doublon). Puissance : stats de l'enchantement × `rarity_power[rareté de l'objet]`. Coût : `cost`
-## (Sève de Néon + or). Données : `assets/data/forge.json > enchant`. L'état (enchantements posés, propositions
+## Renfort des pouvoirs (enchantement) — règles pures (GDD Artisanat d'objets n° 19, règle 3 révisée le 2026-12-14).
+## Un pouvoir détenu (carte du level-up) reçoit UN bonus, choisi parmi les propositions de SA famille
+## (`families[famille]`, dans l'ordre des données) ; sans famille connue (cartes de kit), `choices` propositions tirées
+## dans `fallback` (flux `craft:<slot>`, pondérées, sans doublon). Même force pour toutes les raretés (plus de
+## multiplicateur par rareté : le choix suit le build, pas la couleur). Coût : `cost` (Sève de Néon). Données : `assets/data/forge.json > enchant`. L'état (enchantements posés, propositions
 ## gardées par objet) vit dans `RunForge` ; ce fichier ne garde que les calculs, sans effet de bord.
 
 const GameData := preload("res://src/core/game_data.gd")
@@ -38,14 +39,15 @@ static func cost(cfg: Dictionary = {}) -> Dictionary:
 	return out
 
 
-## Facteur de puissance d'une rareté (F3). Rareté inconnue : 1.
+## Facteur de puissance d'une rareté. `rarity_power` n'est plus livré (même force pour toutes les raretés) : 1,
+## sauf si des données le redéfinissent.
 static func power(rarity: String, cfg: Dictionary = {}) -> float:
 	var table: Dictionary = (cfg if not cfg.is_empty() else config()).get("rarity_power", {})
 	return float(table.get(rarity, 1.0))
 
 
-## Stats d'un enchantement pour un objet de rareté `rarity`, en clés d'objet : valeur × puissance (F3).
-## Exemple avec les valeurs livrées : Fil d'astre (+5 % de dégâts) sur un objet rare (×2) → damage_mult 0,10.
+## Stats d'un enchantement en clés d'objet (valeur × `power`, soit la valeur telle quelle avec les données livrées).
+## Exemple : « Plus de dégâts » (+12 %) donne damage_mult 0,12 sur un pouvoir commun comme sur un légendaire.
 static func scaled_stats(enchant_id: String, rarity: String, cfg: Dictionary = {}) -> Dictionary:
 	var entry: Dictionary = catalog(cfg).get(enchant_id, {})
 	var k := power(rarity, cfg)
@@ -56,14 +58,32 @@ static func scaled_stats(enchant_id: String, rarity: String, cfg: Dictionary = {
 	return out
 
 
-## Tire `choices` enchantements distincts (pondérés par `weight`) dans `rng`. Moins si le catalogue est plus petit.
-## Ordre stable : `GameRng.pick_weighted` trie par id, donc même graine ⇒ mêmes propositions (CA-04).
-static func draw(rng: GameRng, cfg: Dictionary = {}) -> Array[String]:
+## Propositions fixes de la famille `family` (ids connus du catalogue, dans l'ordre des données) ; [] si la famille
+## n'a pas de liste (le tirage passe alors par `fallback`).
+static func family_choices(family: String, cfg: Dictionary = {}) -> Array[String]:
 	var c := cfg if not cfg.is_empty() else config()
+	var listed: Dictionary = catalog(c)
+	var out: Array[String] = []
+	for id: Variant in (c.get("families", {}) as Dictionary).get(family, []):
+		if listed.has(str(id)) and not out.has(str(id)):
+			out.append(str(id))
+	return out
+
+
+## Propositions pour un pouvoir de famille `family` : celles de sa famille si elle en a, sinon `choices` bonus
+## distincts tirés (pondérés par `weight`) dans `fallback` (tout le catalogue s'il est absent). Moins si la réserve
+## est plus petite. Ordre stable : `GameRng.pick_weighted` trie par id, donc même graine ⇒ mêmes propositions (CA-04).
+static func draw(rng: GameRng, cfg: Dictionary = {}, family := "") -> Array[String]:
+	var c := cfg if not cfg.is_empty() else config()
+	var fixed := family_choices(family, c)
+	if not fixed.is_empty():
+		return fixed
 	var pool: Array = []
 	var listed: Dictionary = catalog(c)
-	for id: String in listed:
-		pool.append({"id": id, "weight": int((listed[id] as Dictionary).get("weight", 1))})
+	var ids: Array = c.get("fallback", listed.keys())
+	for id: Variant in ids:
+		if listed.has(str(id)):
+			pool.append({"id": str(id), "weight": int((listed[str(id)] as Dictionary).get("weight", 1))})
 	var out: Array[String] = []
 	var wanted := int(c.get("choices", 3))
 	while out.size() < wanted and not pool.is_empty() and rng != null:

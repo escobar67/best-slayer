@@ -56,6 +56,8 @@
 	},
 	"_floor_wet_mask": "Masque radial de l'humidité du sol (floor_wet_mask.gd) : au plus center au milieu, floor_wet de l'éclairage au-delà de outer, lissé entre inner et outer (m depuis le centre) ; tous les rendus.",
 	"floor_wet_mask": { "center": 0.1, "inner": 9.0, "outer": 20.0 },
+	"_floor_stone": "Vrai matériau du sol de la Cour et du hub (DA 2026-12-14) : pierre scannée CC0 (dir), dalle tile_m (m), valeur, occlusion, joints en creux (sombres, rugueux), arêtes usées ; enabled false = dalles procédurales.",
+	"floor_stone": { "enabled": true, "dir": "res://assets/textures/pbr/sol_dalles_cour/", "tile_m": 5.5, "stone_value": 0.45, "ao_strength": 0.7, "joint_level": 0.38, "joint_dark": 0.35, "joint_rough": 0.95, "wear_level": 0.58, "wear_polish": 0.12, "normal_strength": 0.8 },
 	"lighting_peint": {
 		"_doc": "Rendu « peint » de la Cour de nuit (arena_look.gd) : lune, ambiante, contre-jour, lumière du héros (hero_light_offset m), floor_wet, candle_energy, vignette ; effets coûteux en qualité haute.",
 		"_doc_braseros": "Plan en 3 couches (constat 6) : 8 braseros brazier_color / range m / energy (energy_low en Classique ou qualité basse), lueur focal_* de l'astrolabe (0 = éteinte), moon_rotation_deg en degrés.",
@@ -63,6 +65,13 @@
 		"brazier_range": 18.0,
 		"brazier_energy": 12.0,
 		"brazier_energy_low": 8.0,
+		"_haze": "Fumée éclairée autour des braseros et de l'astrolabe (arena_look.gd > _set_haze, qualité haute) : mêmes clés que arena_fonderie.json > lighting_peint > haze.",
+		"haze": { "min_quality": 2, "brazier_radius": 2.6, "brazier_density": 0.05, "focal_radius": 0.0, "focal_density": 0.0, "height_scale": 1.4, "albedo": "#8E96A8", "edge_fade": 0.7, "height_falloff": 0.2, "lift": 1.0, "light_fog_energy": 2.5 },
+		"_atmosphere": "Particules d'ambiance (arena_atmosphere.gd) : cendres froides sur la cour, escarbilles des braseros ; mêmes clés que arena_fonderie.json > lighting_peint > atmosphere.",
+		"atmosphere": [
+			{ "node": "Cendres", "amount": 260, "lifetime": 12.0, "center": [0.0, 6.0, 0.0], "extents": [28.0, 6.0, 28.0], "size": 0.05, "color": "#8F9AB0", "alpha": 0.45, "energy": 0.8, "drift": [0.2, -0.3, -0.05], "spread": 30.0, "turbulence": 0.4 },
+			{ "node": "Escarbilles", "amount": 120, "lifetime": 3.5, "from_lights": "Brasero", "size": 0.07, "color": "#FFA24A", "alpha": 1.0, "energy": 9.0, "drift": [0.0, 1.4, 0.0], "spread": 35.0, "turbulence": 0.9 }
+		],
 		"focal_color": "#A8E6FF",
 		"focal_energy": 8.0,
 		"focal_range": 36.0,
@@ -70,7 +79,7 @@
 		"ambient_color": "#5E6B85",
 		"ambient_energy": 0.18,
 		"moon_color": "#C2D2FF",
-		"moon_energy": 0.85,
+		"moon_energy": 1.15,
 		"moon_soft_deg": 0.9,
 		"rim_color": "#FFDDB8",
 		"rim_energy": 0.9,

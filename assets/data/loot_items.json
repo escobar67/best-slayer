@@ -1379,24 +1379,24 @@
 	"unique_generator": {
 		"skill_effects": {"fantassin": "unique_recall_blades", "breche": "unique_guard_burst", "severe": "unique_seal_burst", "demain_9": "unique_anchor_burst"},
 		"prefixes": [
-			"La Rancune",
-			"Le Pardon Tardif",
-			"L'Écho",
-			"La Dernière Blague",
-			"Le Serment Rouillé",
-			"La Colère Polie",
-			"Le Regret Brillant",
-			"La Promesse Fêlée"
+			"Lame",
+			"Sceau",
+			"Marque",
+			"Relique",
+			"Garde",
+			"Cœur",
+			"Éclat",
+			"Serment"
 		],
 		"owners": [
 			"Vulcain",
 			"la Faille",
 			"l'Étoile Morte",
-			"Madame Rancune",
-			"Coach Bot-7",
-			"personne",
-			"ton pire ennemi",
-			"un dieu fatigué"
+			"l'Aube",
+			"la Fonderie",
+			"cendre",
+			"fer noir",
+			"braise"
 		],
 		"stat_pool": {
 			"damage_mult": [
