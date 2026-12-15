@@ -4085,4 +4085,4 @@
 - `assets/models/`, `assets/animations/`, `design/art/animation-workshop/` (travail visuel et d'animation de Codex).
   Levée ponctuellement par Juan David pour la tâche de nuit du 2026-11-14 (modèles des héros et des ennemis).
 
-- 2026-12-15 (fil HUD et menus) : icône du dash remplacée par l'image Gemini (silhouette encapuchonnée + 3 copies fantômes bleu acier), 128 px, noir détouré en alpha. data_version 248.
+- 2026-12-15 (fil HUD et menus) : icône du dash remplacée par l'image Gemini (silhouette claire plate + 3 traînées dorées), 128 px, noir détouré en alpha. data_version 248.
