@@ -26,6 +26,8 @@ const UiFonts := preload("res://src/core/ui_fonts.gd")
 var wave_manager: Node
 ## Écran de pause v3 (pause_sheet.gd, `hud.json > forged_hud.enabled`) : fiche du héros et bilan ; null sinon.
 var sheet: Control
+## Plaque du centre (sous-écrans : options, combos, confirmation) ; cachée sur l'écran principal de la fiche v3.
+var _centre_plate: Control
 var _shade: ColorRect
 var _root: Control
 var _main: VBoxContainer
@@ -193,6 +195,9 @@ func _show(panel: Control) -> void:
 		p.visible = p == panel
 	if sheet != null:
 		sheet.visible = panel == _main
+		# Fiche v3 : la plaque du centre n'a plus de contenu sur l'écran principal (le menu est dans la fiche) ; visible,
+		# elle dessinait un vieux rond au milieu de l'écran (retour de Juan David du 2026-12-15)
+		_centre_plate.visible = panel != _main
 
 
 func _build() -> void:
@@ -296,6 +301,7 @@ func _build_sheet() -> void:
 	# MOUSE_FILTER_PASS (défaut des Container), ils gardaient tous les clics et le menu de gauche ne répondait plus
 	# (bug du 2026-12-15). Ils laissent passer la souris ; les boutons des sous-écrans la reçoivent toujours.
 	var plate := _main.get_parent().get_parent() as Control
+	_centre_plate = plate
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	(plate.get_parent() as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_main.get_parent().remove_child(_main)

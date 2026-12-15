@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-15 (Claude, fil « Refaire le HUD et les menus ») : **onglet Objets de la forge refait dans le style de la fiche v3**
+  (`forge_sheet.gd` : emblème de la famille, flèches ◀ ▶ entre les objets, lignes d'enchantement, détail + coût en sève ;
+  l'ancienne plaque n'est plus jamais affichée quand la fiche existe) et **« vieux rond » du menu pause supprimé** (la
+  plaque du centre, vide depuis que le menu vit dans la fiche, restait visible : `_centre_plate` cachée sur l'écran
+  principal). Tests : `forge_enchant_test` réécrit sur la fiche, `pause_sheet_click_test` (vu échouer sans le correctif).
+  Captures : `production/qa/evidence/forge-ecran-v3-objets-*.png`, `pause-v3-1600x900-2026-12-15.png`.
 - 2026-12-15 (Claude, fil « Corriger les boutons du menu pause ») : **les entrées du menu pause v3 ne répondaient plus
   au clic**. Cause : le CenterContainer plein écran des sous-écrans (options, combos, confirmation) est dessiné
   au-dessus de la fiche (`pause_sheet.gd`) et, en MOUSE_FILTER_PASS (défaut des Container), gardait la souris. Il passe

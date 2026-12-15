@@ -296,10 +296,32 @@ func _build_sheet() -> void:
 	sheet.name = "ForgeSheet"
 	_panel.add_child(sheet)
 	sheet.buy_requested.connect(_buy)
+	sheet.item_step.connect(_step_item)
+	sheet.enchant_requested.connect(_enchant_from_sheet)
 	sheet.tab_requested.connect(func(tab: String) -> void:
 		_tab = tab
 		_refresh()
 		_focus_available())
+
+
+## Onglet Objets v3 : objet précédent (−1) ou suivant (+1).
+func _step_item(step: int) -> void:
+	var items: Array = server.enchant_items(_slot())
+	if items.is_empty():
+		return
+	_enchant_index = posmod(Model.enchant_cursor(items, _enchant_index) + step, items.size())
+	_refresh()
+
+
+## Onglet Objets v3 : paie l'enchantement choisi ; l'écran reste sur l'objet enchanté.
+func _enchant_from_sheet(item_id: String, enchant_id: String) -> void:
+	_enchant_index = Model.enchant_cursor(server.enchant_items(_slot()), _enchant_index)
+	var reason: String = server.buy_enchant(_slot(), item_id, enchant_id)
+	var text: String = tr("forge.enchanted") if reason == "" else server.enchant_text(reason, _slot())
+	_status.text = text
+	sheet.call("set_status", text, BETTER if reason == "" else WARN)
+	_refresh()
+	sheet.call("focus_first")
 
 
 ## En-tête : titre et présentation de Vulcain 2.0 à gauche, arme à droite (la bourse est sur la ligne des onglets).
@@ -834,10 +856,11 @@ func _refresh_tabs() -> void:
 	_mutations.visible = weapon
 	_enchant_section.visible = not weapon and host
 	if sheet != null:
-		_plate_center.visible = not weapon
-		sheet.visible = weapon
-		if weapon:
-			sheet.call("refresh", server, _slot())
+		_plate_center.visible = false
+		sheet.visible = true
+		sheet.set("tab", _tab)
+		sheet.set("enchant_index", _enchant_index)
+		sheet.call("refresh", server, _slot())
 
 
 func _refresh_enchants() -> void:
@@ -1075,6 +1098,9 @@ func _buy(action: String) -> void:
 
 func _focus_available() -> void:
 	var order: Array = []
+	if sheet != null:
+		sheet.call("focus_first")
+		return
 	if _tab == "items":
 		order.append_array(_enchant_buttons)
 		order.append_array([_enchant_next, _tab_weapon])

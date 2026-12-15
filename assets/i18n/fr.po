@@ -4659,6 +4659,12 @@ msgstr "Forger"
 msgid "forge.sheet.mutate"
 msgstr "Muter"
 
+msgid "forge.sheet.enchant"
+msgstr "Enchanter"
+
+msgid "forge.sheet.enchanted"
+msgstr "Enchanté"
+
 msgid "forge.sheet.weapon_rank"
 msgstr "Rang d'arme %d"
 
