@@ -526,9 +526,10 @@ func focus_first() -> void:
 
 ## Icône peinte d'une voie de forge (`assets/ui/v3/forge_<héros>_<voie>.png`) : remplace le pictogramme provisoire si le fichier existe.
 func _apply_row_art(row_node: Control, glyph: Control, hero: Node, row: Dictionary) -> void:
-	if hero == null or str(row["kind"]) != "track":
+	if hero == null or not (str(row["kind"]) in ["track", "mutation"]):
 		return
-	var path := "res://assets/ui/v3/forge_" + str(hero.get("hero_id")) + "_" + str(row["id"]) + ".png"
+	# Voies : une image par héros ; mutations (tranchant, résonance) : commune à tous les héros.
+	var path := "res://assets/ui/v3/forge_" + (str(hero.get("hero_id")) + "_" if row["kind"] == "track" else "mut_") + str(row["id"]) + ".png"
 	if not ResourceLoader.exists(path):
 		return
 	var art := TextureRect.new()
