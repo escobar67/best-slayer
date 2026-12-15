@@ -3816,9 +3816,18 @@
 
 ## En cours
 - 2026-12-15 (Claude, tâche planifiée de nuit, branche `claude/nuit-1215-offre-pvp`, au-dessus de la PR 394) :
-  **[En cours] offre PvP structurée** : en partie PvP, chaque offre de niveau = 1 carte d'attaque, 1 de défense, 1
+  **offre PvP structurée** : en partie PvP, chaque offre de niveau = 1 carte d'attaque, 1 de défense, 1
   spéciale ; cartes de base `_pvp` à faible variance (commun/rare/super rare 50/35/15) et plafonds cumulés par stat
   (rapport PvP §2.3–2.4).
+  Fait (commits poussés, PR 407 brouillon) : `pvp_items.json > base_cards` (23 cartes), `base_caps`, `offer`
+  (`special_fallback_after`, `kit_max_rarity`) ; `PvpItems.roll_level_offer` / `clamp_to_caps` ;
+  `MatchServer._roll_pvp_offer` (protection rare sur l'attaque, compteur sans spéciale) et `_capped_item` à la prise ;
+  critique héros contre héros ×1,5 (`PvpHeroCombat.duel_crit_damage`, branché dans `Combat.apply`) ; traductions fr/en ;
+  data_version 249. Tests `tests/unit/items/pvp_offer_structure_test.gd` (13) + 1 test d'intégration
+  `pvp_items_scene_test.gd` ; items, pvp, integration/pvp, match, i18n, data, progression, combat verts.
+  Reste : vérifier en jeu (écran d'offre PvP, icônes des familles Précision / Vitesse / Réflexes sans art dédié),
+  décider si les cartes de base doivent compter pour les transformations de famille, `crit_chance_max` de
+  `pvp.json` toujours non branché, Aimant `_pvp` non proposé, suite complète avant fusion.
 - 2026-12-14 (Claude, tâche planifiée de nuit, branche `claude/nuit-1214-objets-pvp`) : **[En cours] objets PvP du
   Débordement** : en partie PvP, la 3e carte de chaque offre de niveau devient un des 19 objets spéciaux
   (`pvp_items.json`, poids 50/35/15, exemplaires max), et leurs effets sont codés par lots. Cartes de base `_pvp`,
