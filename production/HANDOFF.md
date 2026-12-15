@@ -12,6 +12,10 @@
 
 ## Fait
 - 2026-12-15 (Claude, fil « HUD et menus », Juan David : icônes peintes via Gemini) : icônes de compétence/ultime des 4 héros (`hud.json > forged_hud > icons`), icônes des voies de forge (`assets/ui/v3/forge_<héros>_<voie>.png`, chargées par `ForgeSheet._apply_row_art`), 6 emblèmes de familles d'augments (`assets/ui/cards/emblem_*.png`), image d'arme Demain-9 (`weapon_demain_9.png`). Reste : mutations et monnaies. data_version 249.
+- 2026-12-15 (Claude, fil « Refaire le HUD et les menus ») : la vitrine de la forge lit `assets/ui/v3/weapon_<héros>.png`
+  quand le héros n'a pas de pièce d'arme 3D (Demain-9 : talons). Prompts Gemini des 84 icônes à peindre (HUD, forge,
+  monnaies, cartes) : page `/mnt/project-files/gemini/prompts-icones.html` (générée depuis un script de scratchpad, non gardé).
+  Juan David les génère dans le chat Gemini et renvoie les images avec leur nom de fichier ; à intégrer ensuite.
 - 2026-12-14 (Claude, fil « graphismes », Juan David : « pousse vraiment à fond comme un vrai jeu AAA ») : lots 5-6,
   **atmosphère**. Fumée éclairée autour des feux (`arena_look.gd > _set_haze`, FogVolume par brasero, qualité haute,
   `lighting_peint > haze`), particules d'ambiance (`src/levels/arena/arena_atmosphere.gd`, `fx_mote.gdshader` :
