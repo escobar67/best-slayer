@@ -82,6 +82,7 @@ var centre_boss: Node
 var curses := {"rouge": {}, "bleu": {}}
 ## Cadeaux posés : [{node, target, sender, until, tier}].
 var _gifts: Array = []
+var _gifts_opened := 0
 
 const HEAVY_SOURCE := "pvp_curse_heavy"
 
@@ -632,8 +633,10 @@ func open_gift(node: Node, hero: Node) -> Dictionary:
 	if team_of(hero) != str(e["target"]):
 		return {}
 	var stream: RefCounted = Rng.stream("events") if Rng.get_state() == Rng.State.SEEDED else null
-	# hors partie à graine (scène lancée seule sans serveur de partie) : tirage cosmétique plutôt qu'un or garanti
-	var roll := float(stream.call("float01")) if stream != null else Rng.cosmetic().randf()
+	# hors partie à graine (scène lancée seule) : suite déterministe à pas d'or (0,618…) plutôt qu'un or garanti ;
+	# jamais de hasard global (rng_lint_test)
+	_gifts_opened += 1
+	var roll := float(stream.call("float01")) if stream != null else fposmod(float(_gifts_opened) * 0.618034, 1.0)
 	var outcome := Rules.gift_outcome(roll, _avg_level(str(e["target"])), deb)
 	var at := (node as Node3D).global_position
 	if outcome.has("gold"):
