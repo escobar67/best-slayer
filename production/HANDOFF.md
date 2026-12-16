@@ -3851,7 +3851,9 @@
   interruptible ; fuite sous 5,5 m (×1,15), retrait 3 m derrière ses alliés, seul à 10 m, laisse de 16 m autour du
   centre ; couleur nacre `#E8FFF6` (le turquoise est pris par l'énergie du Fantassin) ; colonne + filaments, aucun
   cercle au sol. Tests : `tests/unit/enemies/soigneur_test.gd`, `tests/integration/enemies/soigneur_heal_test.gd`.
-  Capture : `tools/qa/capture_soigneur.gd` → `production/qa/evidence/soigneur-2026-12-16/`.
+  Capture : `tools/qa/capture_soigneur.gd` → `production/qa/evidence/soigneur-2026-12-16/` (v3 = état final :
+  filaments et colonne nets depuis la caméra de jeu ; le corps reste pâle, bleuté, malgré l'albédo de fer sombre :
+  à reprendre si Juan David préfère une silhouette sombre, la lanterne seule portant la lumière).
   Reste : vrais sons (banque de Juan David), chiffres verts « +PV » au-dessus des soignés (à décider), modèle Tripo
   éventuel, le « volant » du questionnaire (autre ennemi), suite complète puis fusion.
 - 2026-12-15 (Claude, `/bs-avance`, branche `claude/project-thread-oeabup`, PR 414) : **malédictions et cadeau
