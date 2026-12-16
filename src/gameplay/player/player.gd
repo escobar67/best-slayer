@@ -35,6 +35,7 @@ const ItemPickupFx := preload("res://src/vfx/item_pickup_fx.gd")
 const TransformationAura := preload("res://src/vfx/transformation_aura.gd")
 const HeroLight := preload("res://src/vfx/hero_light.gd")
 const ItemBehaviors := preload("res://src/gameplay/items/item_behaviors.gd")
+const PvpItemBehaviors := preload("res://src/gameplay/items/pvp_item_behaviors.gd")
 const HeroAccent := preload("res://src/vfx/hero_accent.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
@@ -358,6 +359,8 @@ var _replaying_items := false
 var _bulwark_ready_tick := 0
 ## Effets de comportement des légendaires génériques (audit AAA 2026-12-09, constat 8 ; `item_behaviors.gd`)
 var _item_fx: RefCounted = ItemBehaviors.new(self)
+## Effets des objets spéciaux PvP du Débordement (`pvp_item_behaviors.gd`) ; inactif sans objet PvP
+var _pvp_fx: RefCounted = PvpItemBehaviors.new(self)
 var _dash_from := Vector3.ZERO
 ## Instants (ms) des textes de prise d'objet encore visibles : présentation seulement, pour les empiler.
 var _pickup_text_ms: Array[int] = []
@@ -519,6 +522,12 @@ func _on_stat_changed(stat_name: StringName, old_value: float, new_value: float)
 
 func special_count(special: String) -> int:
 	return int(specials.get(special, 0))
+
+
+## Multiplicateur des dégâts d'un coup de ce héros sur `target`, lu par `Combat.apply` (objets PvP : Pari du combat,
+## Coup de grâce, recul d'Armure en colère ; relais de `PvpItemBehaviors.outgoing_multiplier`). 1 sans objet PvP.
+func outgoing_multiplier(packet: RefCounted, target: Object) -> float:
+	return _pvp_fx.outgoing_multiplier(packet, target)
 
 
 ## Recul et tangage ajoutés à la caméra par les aides de lisibilité (mêlée, `hero_readability.gd`), présentation

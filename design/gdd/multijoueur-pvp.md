@@ -360,6 +360,29 @@ Les modificateurs de stats PVP passent par `StatBlock.add_modifier` avec la sour
 offres tirées côté serveur, XP par proximité, forge et butin par joueur, réapparition par héros, couleur de joueur (L5
 du GDD coop), effets alliés en anneaux, absence de tir ami, micro-pause locale (Combat F9).
 
+**Objets spéciaux PvP : ce qui est codé (2026-12-14)**. En partie PvP (`team_mode == "pvp"`), la 3e carte de chaque
+offre de niveau (et de ses relances) devient un objet spécial de `pvp_items.json`, tiré par rareté 50/35/15 parmi les
+raretés qui ont un objet disponible, dans le flux de l'offre, en respectant `copies` (`src/gameplay/items/pvp_items.gd`,
+branché dans `MatchServer._roll_offer`) ; PvE et récompenses de boss inchangés. Effets dans
+`src/gameplay/items/pvp_item_behaviors.gd` (règles pures testées, P-Ralenti, P-Bouclier, P-Soins-objets) : 18 objets
+proposés. **Cape de fumée** reste `enabled: false` (P-Furtif demande une invisibilité répliquée). Écarts assumés :
+Sablier fêlé n'accélère que le déplacement de l'équipe (pas la cadence ni les monstres de la moitié) ; Bouclier du
+dernier coup n'a ni l'immunité d'étourdissement ni le repli « +20 PV max » ; Garde brisée ne compte pas pour
+P-Ténacité (pas encore codée) ; Poche profonde remplace la chance de 12 % par un accumulateur sans tirage.
+
+**Offre PvP structurée : ce qui est codé (2026-12-15)**. En partie PvP, une offre de niveau complète = 1 carte
+d'attaque (Puissance, Cadence, Canalisation, Recharge, Précision) + 1 carte de défense (Vitalité, Armure, Vitesse,
+Réflexes) + 1 carte spéciale (`PvpItems.roll_level_offer`, appelée par `MatchServer._roll_pvp_offer`). Cartes de base
+`pvp_items.json > base_cards` (ids `_pvp`, valeurs de l'audit §2.4, sans effet), rareté tirée par carte (50/35/15),
+jamais épique ni au-dessus, sans Chance. Plafonds cumulés `base_caps` : carte au plafond non proposée, prise rognée au
+reste. Augment de kit (`kit_offer_chance`) : remplace l'attaque ou la défense de même rareté (≤ `kit_max_rarity`),
+jamais la spéciale. Protection : après `pity_after_offers` offres sans rare, la carte d'attaque est au moins rare ;
+sans spéciale disponible, place spéciale = carte de base, de rareté +1 dès la 2e offre de suite
+(`special_fallback_after`). Récompenses de boss : chemin PvE. Critique héros contre héros : ×(1 + 0,5 × (crit_damage −
+1)), soit ×1,5 (`pvp.json > combat.crit_damage_ratio`). Écarts : Aimant (`pickup_radius_add`) non proposé (ni attaque
+ni défense) ; les cartes de base gardent leur `family` (icône), donc comptent pour les transformations de famille comme
+les cartes PvE qu'elles remplacent ; relance d'une seule carte (carte au maximum) : dernière carte d'une offre tirée.
+
 ### D5. Trolling dirigé contre l'équipe adverse
 
 **Règle d'or (GDD Game Concept et Combat R9)** : aucune action de troll ne peut toucher, gêner ou voler un allié. Tout

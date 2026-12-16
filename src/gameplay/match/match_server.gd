@@ -33,6 +33,7 @@ const MutatorSet := preload("res://src/gameplay/mutators/mutator_set.gd")
 const ReviveRules := preload("res://src/gameplay/match/revive_rules.gd")
 const ReviveMarker := preload("res://src/gameplay/match/revive_marker.gd")
 const LootOffer := preload("res://src/gameplay/items/loot_offer.gd")
+const PvpItems := preload("res://src/gameplay/items/pvp_items.gd")
 const Enchantments := preload("res://src/gameplay/items/enchantments.gd")
 
 signal phase_changed(phase: int)
@@ -119,7 +120,7 @@ var rerolls := RerollState.new(int(GameData.get_domain("progression").get("rerol
 ## Relances consommées par le joueur 1 (compatibilité : suspension, vagues)
 var rerolls_used: int:
 	get:
-		return rerolls.per_game - rerolls.remaining(1)
+		return rerolls.per_game - rerolls.remaining(1, false)
 	set(value):
 		rerolls.set_remaining(1, rerolls.per_game - value)
 ## Offres d'objets tirées par le serveur (GDD Écran d'amélioration R10) : id, objets, résolue ou non
@@ -1097,11 +1098,41 @@ func _roll_offer(slot: int, boss: bool, stream: String, count: int = 0) -> Array
 	var full_offer := count <= 0
 	if full_offer:
 		count = int(GameData.get_domain("progression").get("choices_per_level", 3))
-	var drawn := ItemDB.roll_choices(count, hero.get("inventory"), stream, "epique" if boss else "",
+	if team_mode == "pvp" and not boss:
+		return _roll_pvp_offer(slot, hero, stream, count, full_offer, excluded)
+	var items := ItemDB.roll_choices(count, hero.get("inventory"), stream, "epique" if boss else "",
 		float(hero.call("stat", "luck")), hero_id, excluded, int(_pity_misses.get(slot, 0)))
 	if full_offer and not boss:
-		_note_offer_for_pity(slot, drawn)
-	return drawn
+		_note_offer_for_pity(slot, items)
+	return items
+
+
+## Offres de suite sans carte spéciale disponible, par joueur (PvP, `pvp_items.json > offer.special_fallback_after`).
+var _pvp_special_misses := {}
+
+
+## PvP (Débordement, GDD multijoueur-pvp D4 ; audit objets PvP 2026-12-13 §2.3) : offre de niveau structurée, attaque +
+## défense (cartes de base `_pvp`) + spéciale, tirée dans le flux `stream`, sans Chance. Récompenses de boss : chemin
+## PvE (inchangé). `count` < offre complète (carte de remplacement) : les dernières cartes d'une offre tirée, sans
+## toucher aux compteurs de protection.
+func _roll_pvp_offer(slot: int, hero: Node, stream: String, count: int, full_offer: bool, excluded: Array) -> Array:
+	var owned: Dictionary = hero.get("inventory")
+	var progression := GameData.get_domain("progression")
+	var kit: Array = ItemDB.items_for_hero(ItemDB.data(), str(hero.get("hero_id"))).filter(func(it: Dictionary) -> bool:
+		return LootOffer.is_kit_item(it) and not LootOffer.is_maxed(it, owned) \
+			and not excluded.any(func(key): return (it.get("stats", {}) as Dictionary).has(key)))
+	var picked: Variant = hero.get("picked_items")
+	var drawn := PvpItems.roll_level_offer(Rng.stream(stream), owned, picked if picked is Array else [], {
+		"team_size": _pvp_team_size(hero), "pity_misses": int(_pity_misses.get(slot, 0)),
+		"pity_after": int(progression.get("pity_after_offers", 0)),
+		"special_misses": int(_pvp_special_misses.get(slot, 0)), "kit_items": kit,
+		"kit_chance": float(progression.get("kit_offer_chance", 0.0))})
+	var items: Array = drawn["items"]
+	if not full_offer:
+		return items.slice(maxi(items.size() - count, 0))
+	_note_offer_for_pity(slot, items)
+	_pvp_special_misses[slot] = 0 if bool(drawn["special"]) else int(_pvp_special_misses.get(slot, 0)) + 1
+	return items
 
 
 ## Série d'offres complètes sans carte rare ou mieux, par joueur (protection contre la malchance, progression.json >
@@ -1115,6 +1146,19 @@ func _note_offer_for_pity(slot: int, offer: Array) -> void:
 		by_id[str(item.get("id", ""))] = item
 	var ids: Array = by_id.keys()
 	_pity_misses[slot] = 0 if LootOffer.has_good_card(ids, by_id) else int(_pity_misses.get(slot, 0)) + 1
+
+
+## Héros inscrits de la même équipe de PvP que `hero` (lui compris) ; 1 hors PvP.
+func _pvp_team_size(hero: Node) -> int:
+	var team := str(hero.get("pvp_team")) if hero.get("pvp_team") != null else ""
+	if team == "":
+		return 1
+	var n := 0
+	for slot: int in range(1, MAX_SLOTS + 1):
+		var h := hero_in_slot(slot)
+		if h != null and str(h.get("pvp_team")) == team:
+			n += 1
+	return maxi(n, 1)
 
 
 ## Ouvre une offre : le serveur tire les objets et les enregistre. Renvoie {"id": int, "items": Array} (id −1 si refus).
@@ -1238,9 +1282,15 @@ func request_offer_choice(slot: int, offer_id: int, index: int) -> Dictionary:
 	if reason == "":
 		answer = offers.choose(slot, offer_id, index)
 	if answer["ok"]:
-		hero.call("add_item", answer["item"])
+		hero.call("add_item", _capped_item(hero, answer["item"]))
 	offer_request_resolved.emit(slot, offer_id, "choice", bool(answer["ok"]), str(answer["reason"]))
 	return answer
+
+
+## Carte de base PvP rognée au plafond cumulé de sa stat (`pvp_items.json > base_caps`) ; tout autre objet : inchangé.
+func _capped_item(hero: Node, item: Dictionary) -> Dictionary:
+	var picked: Variant = hero.get("picked_items")
+	return PvpItems.clamp_to_caps(item, picked if picked is Array else [])
 
 
 ## Invité réseau : le choix est vérifié sur le miroir local (offre de ce joueur, encore ouverte, carte existante, objet
@@ -1292,7 +1342,7 @@ func apply_remote_answer(slot: int, offer_id: int, kind: String, ok: bool, reaso
 		var answer := offers.choose(slot, offer_id, index)
 		var hero := hero_in_slot(slot)
 		if bool(answer["ok"]) and hero != null and hero.has_method("add_item"):
-			hero.call("add_item", answer["item"])
+			hero.call("add_item", _capped_item(hero, answer["item"]))
 	offer_request_resolved.emit(slot, offer_id, kind, ok, reason)
 
 
@@ -1387,11 +1437,12 @@ func request_reroll(slot: int, offer_id: int) -> Dictionary:
 			refusal = "sent"
 		return {"ok": false, "reason": refusal, "items": []}
 	var reason := _offer_refusal(slot, offer_id)
-	if reason == "" and not rerolls.can_reroll(slot):
+	var level_offer := reason != "" or not offers.is_boss(offer_id)   # relances gratuites (objet PvP) : offres de niveau
+	if reason == "" and not rerolls.can_reroll(slot, level_offer):
 		reason = "no_rerolls"
 	var items: Array = []
 	if reason == "":
-		rerolls.consume(slot)
+		rerolls.consume(slot, level_offer)
 		items = _roll_offer(slot, offers.is_boss(offer_id), RerollState.stream_key(slot))
 		offers.replace(slot, offer_id, items)
 	offer_request_resolved.emit(slot, offer_id, "reroll", reason == "", reason)

@@ -3886,6 +3886,32 @@
 - 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
+- 2026-12-15 (Claude, tâche planifiée de nuit, branche `claude/nuit-1215-offre-pvp`, au-dessus de la PR 394) :
+  **offre PvP structurée** : en partie PvP, chaque offre de niveau = 1 carte d'attaque, 1 de défense, 1
+  spéciale ; cartes de base `_pvp` à faible variance (commun/rare/super rare 50/35/15) et plafonds cumulés par stat
+  (rapport PvP §2.3–2.4).
+  Fait (commits poussés, PR 407 brouillon) : `pvp_items.json > base_cards` (23 cartes), `base_caps`, `offer`
+  (`special_fallback_after`, `kit_max_rarity`) ; `PvpItems.roll_level_offer` / `clamp_to_caps` ;
+  `MatchServer._roll_pvp_offer` (protection rare sur l'attaque, compteur sans spéciale) et `_capped_item` à la prise ;
+  critique héros contre héros ×1,5 (`PvpHeroCombat.duel_crit_damage`, branché dans `Combat.apply`) ; traductions fr/en ;
+  data_version 249. Tests `tests/unit/items/pvp_offer_structure_test.gd` (13) + 1 test d'intégration
+  `pvp_items_scene_test.gd` ; items, pvp, integration/pvp, match, i18n, data, progression, combat verts.
+  Reste : vérifier en jeu (écran d'offre PvP, icônes des familles Précision / Vitesse / Réflexes sans art dédié),
+  décider si les cartes de base doivent compter pour les transformations de famille, `crit_chance_max` de
+  `pvp.json` toujours non branché, Aimant `_pvp` non proposé, suite complète avant fusion.
+- 2026-12-14 (Claude, tâche planifiée de nuit, branche `claude/nuit-1214-objets-pvp`) : **[En cours] objets PvP du
+  Débordement** : en partie PvP, la 3e carte de chaque offre de niveau devient un des 19 objets spéciaux
+  (`pvp_items.json`, poids 50/35/15, exemplaires max), et leurs effets sont codés par lots. Cartes de base `_pvp`,
+  plafonds et protection contre la malchance : étape suivante.
+  Fait (commits poussés, PR 394 brouillon) : carte spéciale (`src/gameplay/items/pvp_items.gd`, `MatchServer._roll_offer`,
+  relances comprises ; PvE et boss inchangés) ; effets `src/gameplay/items/pvp_item_behaviors.gd` branchés sur
+  `Combat.apply` (`outgoing_multiplier`), `hero_hurt`, `hero_progress`, `hero_tick`, `hero_rush`, `hero_setup`,
+  `debordement_director` (Brèche) et `reroll_state` (relances gratuites) ; 18 objets proposés, Cape de fumée
+  `enabled: false` (P-Furtif à répliquer) ; textes fr/en des cartes ; data_version 238 ; tests
+  `tests/unit/items/pvp_items_offer_test.gd`, `pvp_item_behaviors_test.gd`, `tests/integration/pvp/pvp_items_scene_test.gd`
+  verts (dossiers items, pvp, data, i18n, heroes, player, match, integration/pvp). Reste : suite complète, essai en jeu
+  (ralentissements et dash ×2 non prédits chez l'invité, effets visuels vus seulement chez l'hôte), Cape de fumée,
+  écarts listés dans `design/gdd/multijoueur-pvp.md` D4, offre structurée et protection contre la malchance.
 - 2026-12-15 (Claude, `/bs-avance`, branche `claude/project-thread-oeabup`, PR 414) : **malédictions et cadeau
   empoisonné du Débordement** (envois du menu, touches 6 à 8 : Cadeau, Brouillard, Chair lourde). Brouillard = Nuit
   néon en fondu sur l'écran de l'équipe maudite 15 s (`neon_night.gd > set_forced`) ; Chair lourde = saut et dash ×0,8
