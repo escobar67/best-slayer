@@ -344,10 +344,16 @@
 					"duel_kinds": ["curse_heavy"]
 				}
 			},
-			"_doc_colors": "Couleurs relatives (GDD D6, option A) : ally = mon équipe (clair), enemy = l'équipe adverse (rose) ; HUD seulement, la Foreuse ne les porte plus ; jamais rouge, vert, orange, bleu, violet ni or, réservés au combat et aux récompenses.",
+			"_doc_colors": "Couleurs relatives (GDD D6 ; DA § 3, paire de La Fonderie) : ally = froid, blanc lunaire refroidi (loin de l'encre du HUD) ; enemy = chaud, cuivre ambré. La FORME porte l'équipe (écusson = allié, losange = adversaire), la couleur la renforce. Jamais rose ni couleur réservée.",
 			"colors": {
-				"ally": "#e8f6ff",
-				"enemy": "#ff6fd8"
+				"ally": "#BCD0E6",
+				"enemy": "#E8A25A"
+			},
+			"_doc_confirm": "D5 anti-sabotage, CA-P17 : un envoi de plus de above_rancune Rancune, en équipe de 2 ou plus, attend la confirmation d'un allié pendant window_s s ; un allié bot confirme après bot_delay_s. Équipe de 1 : jamais.",
+			"confirm": {
+				"above_rancune": 30.0,
+				"window_s": 8.0,
+				"bot_delay_s": 1.0
 			},
 			"_doc_menu": "Ordre des envois dans le menu (touches 1 à 9) ; les envois sans effet codé (mini-boss) restent masqués tant que leur id n'est pas dans cette liste.",
 			"menu": [

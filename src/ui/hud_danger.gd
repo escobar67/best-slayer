@@ -56,10 +56,17 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+## PvP (Débordement) : couleur des flèches de monstres hors champ, posée par `debordement_hud.gd` (encre : l'orange se
+## lirait comme la couleur de l'équipe adverse). Alpha 0 = couleurs habituelles.
+var pvp_arrow_color := Color(0, 0, 0, 0)
+
+
 func _draw() -> void:
 	for a in _arrows:
 		var col := Color(1.0, 0.2, 0.15, a["alpha"]) if a["boss"] else Color(1.0, 0.6, 0.15, a["alpha"])
 		col = preload("res://src/core/danger_palette.gd").adapt(col)   # mode daltonien (audit point 37)
+		if not a["boss"] and pvp_arrow_color.a > 0.0:
+			col = Color(pvp_arrow_color, pvp_arrow_color.a * float(a["alpha"]))
 		var p: Vector2 = a["pos"]
 		var ang: float = a["angle"]
 		var tip := p + Vector2.from_angle(ang) * 18.0

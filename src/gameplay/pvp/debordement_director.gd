@@ -40,6 +40,13 @@ signal send_launched(team: String, kind: String, units: int)
 signal curse_changed(team: String, kind: String, active: bool, sender: String)
 ## Cadeau empoisonné ouvert par `hero` : `outcome` = {"gold": n} ou {"petards": n} ; ou explosé (`outcome` = {}).
 signal gift_resolved(team: String, outcome: Dictionary, exploded: bool)
+## Envoi cher en attente de la confirmation d'un allié (D5 anti-sabotage, CA-P17) : `pending` = {kind, affix, by,
+## price, asked_at, until} ou {} quand l'attente est levée (confirmée, expirée, refusée).
+signal send_pending_changed(team: String, pending: Dictionary)
+## Champion parti de `team` : son affixe est annoncé aux deux équipes (D5).
+signal send_affix_announced(team: String, kind: String, affix: String)
+## Rancune gagnée par `team` (kills, vague propre, prime, boss) : retour visuel du HUD.
+signal rancune_gained(team: String, amount: float)
 ## Mort subite commencée.
 signal sudden_death_started
 ## Partie jouée jusqu'au bout : `winner` = « rouge », « bleu » ou « » (nul).
@@ -90,6 +97,10 @@ var curses := {"rouge": {}, "bleu": {}}
 ## Cadeaux posés : [{node, target, sender, until, tier}].
 var _gifts: Array = []
 var _gifts_opened := 0
+## Envois en attente de confirmation : équipe → {kind, affix, by, price, asked_at, until, bot_at}.
+var _pending := {}
+## Dernière Rancune lue par équipe : `rancune_gained` part quand elle monte.
+var _rancune_seen := {"rouge": 0.0, "bleu": 0.0}
 
 const HEAVY_SOURCE := "pvp_curse_heavy"
 ## Méta d'un monstre envoyé déjà retiré du compteur d'envoyés vivants.
@@ -180,10 +191,10 @@ func local_team_now() -> String:
 	return local_team
 
 
-## Couleur relative d'une équipe pour le joueur de ce poste (GDD D6 option A) : clair = la mienne, rose = l'adverse.
+## Couleur relative d'une équipe pour le joueur de ce poste (GDD D6 ; paire de La Fonderie) : froid = la mienne, cuivre = l'adverse.
 func team_color(team: String) -> String:
 	var colors: Dictionary = deb.get("colors", {})
-	return str(colors.get("ally", "#e8f6ff")) if team == local_team_now() else str(colors.get("enemy", "#ff6fd8"))
+	return str(colors.get("ally", "#BCD0E6")) if team == local_team_now() else str(colors.get("enemy", "#E8A25A"))
 
 
 ## Couleurs relatives des Foreuses (et de tout ce qui porte la couleur d'une équipe) pour le joueur de ce poste.
@@ -276,6 +287,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_curses(t)
 	_update_gifts(t)
+	_update_pending(t)
+	_watch_rancune()
 	_tier_timer -= delta
 	if _tier_timer <= 0.0:
 		_tier_timer = 1.0
@@ -451,6 +464,8 @@ func _finish(p_winner: String, reason: String) -> void:
 	finished = true
 	winner = p_winner
 	_clear_curses_and_gifts()
+	for team: String in _pending.keys():
+		cancel_pending(team)
 	decided.emit(winner, reason)
 	if not is_instance_valid(server):
 		return
@@ -563,10 +578,14 @@ func menu_entries(team: String) -> Array:
 			reason = "active"
 		elif t - float(_last_send[team]) < float(deb.get("troll_cooldown_s", 10.0)):
 			reason = "cooldown"
+		elif _pending.has(team):
+			reason = "pending"
 		else:
 			reason = str(state.call("send_refusal", team, k, t, w, room))   # cap, full, funds : comme à l'achat
 		out.append({"kind": k, "price": price, "units": units, "ok": reason == "", "reason": reason,
-			"unlock_s": _unlock_s(k)})
+			"unlock_s": _unlock_s(k), "nature": nature, "affixes": Rules.send_affixes(k, deb),
+			"cooldown_left": maxf(0.0, float(deb.get("troll_cooldown_s", 10.0)) - (t - float(_last_send[team]))),
+			"confirm": Rules.send_needs_confirm(float(price), _team_heroes(team, false).size(), deb)})
 	return out
 
 
@@ -584,7 +603,71 @@ func _room(zone: String) -> int:
 
 
 ## Demande d'envoi de `team` (joueur ou bot) : refus ou départ des monstres chez l'adversaire. Serveur seul.
-func request_send(team: String, kind: String, affix := "") -> Dictionary:
+## `affix` : affixe choisi pour le Champion (`Rules.send_affix`). `by_slot` : emplacement du joueur qui demande (0 =
+## inconnu). Un envoi de plus de `confirm.above_rancune` Rancune demandé dans une équipe de 2 ne part pas tout de suite :
+## il attend `confirm_send` d'un allié pendant `confirm.window_s` s (retour {"ok": false, "reason": "confirm",
+## "pending": true}) ; l'allié bot confirme seul après `confirm.bot_delay_s`. Une équipe de bots seuls ne s'attend pas.
+func request_send(team: String, kind: String, affix := "", by_slot := 0) -> Dictionary:
+	return _request(team, kind, affix, by_slot, false)
+
+
+## Un allié (`by_slot`, autre que le demandeur) confirme l'envoi en attente de `team` : il part s'il est encore permis.
+## Refus : "none" (rien en attente ou délai passé), "self" (le demandeur ne se confirme pas lui-même).
+func confirm_send(team: String, by_slot := 0) -> Dictionary:
+	var p: Dictionary = _pending.get(team, {})
+	if p.is_empty() or not Rules.confirm_open(float(p["asked_at"]), clock(), deb):
+		return {"ok": false, "reason": "none"}
+	if by_slot != 0 and by_slot == int(p["by"]):
+		return {"ok": false, "reason": "self"}
+	_pending.erase(team)
+	send_pending_changed.emit(team, {})
+	return _request(team, str(p["kind"]), str(p["affix"]), int(p["by"]), true)
+
+
+## Le demandeur (ou son allié) retire l'envoi en attente de `team` : rien n'est débité.
+func cancel_pending(team: String) -> void:
+	if _pending.erase(team):
+		send_pending_changed.emit(team, {})
+
+
+## Envoi en attente de confirmation pour `team` ({} si aucun) : copie pour l'interface et les tests.
+func pending_send(team: String) -> Dictionary:
+	return (_pending.get(team, {}) as Dictionary).duplicate()
+
+
+## Emplacement d'un bot allié du demandeur `by_slot` dans `team` (0 si aucun) : il confirme à la place d'un humain.
+func _bot_ally(team: String, by_slot: int) -> int:
+	var bots := {}
+	for e: Dictionary in MatchSettings.players:
+		if bool(e.get("bot", false)):
+			bots[int(e.get("slot", 0))] = true
+	for h: Node in _team_heroes(team, false):
+		var slot := int(h.get("slot")) if h.get("slot") != null else 0
+		if slot != by_slot and bots.has(slot):
+			return slot
+	return 0
+
+
+func _update_pending(t: float) -> void:
+	for team: String in _pending.keys():
+		var p: Dictionary = _pending[team]
+		if not Rules.confirm_open(float(p["asked_at"]), t, deb):
+			_pending.erase(team)
+			send_pending_changed.emit(team, {})
+			send_resolved.emit(team, str(p["kind"]), false, "unconfirmed")
+		elif int(p["bot"]) != 0 and t >= float(p["bot_at"]):
+			confirm_send(team, int(p["bot"]))
+
+
+func _watch_rancune() -> void:
+	for team: String in Rules.TEAMS:
+		var now := rancune(team)
+		if now > float(_rancune_seen[team]) + 0.001:
+			rancune_gained.emit(team, now - float(_rancune_seen[team]))
+		_rancune_seen[team] = now
+
+
+func _request(team: String, kind: String, affix: String, by_slot: int, confirmed: bool) -> Dictionary:
 	var nature := Rules.send_nature(kind, deb)
 	if finished or nature == "" or not (deb.get("menu", []) as Array).has(kind):
 		send_resolved.emit(team, kind, false, "unknown")
@@ -597,6 +680,22 @@ func request_send(team: String, kind: String, affix := "") -> Dictionary:
 		send_resolved.emit(team, kind, false, "active")
 		return {"ok": false, "reason": "active"}
 	var w := maxi(int(wave_manager.get("current_wave")), 1)
+	if not confirmed:
+		if _pending.has(team):
+			send_resolved.emit(team, kind, false, "pending")
+			return {"ok": false, "reason": "pending"}
+		# CA-P17 (D5 anti-sabotage) : un envoi cher qui partirait attend d'abord la confirmation d'un allié
+		var price := float(PvpEconomy.send_price(kind, w, deb, waves_cfg))
+		var mates := _team_heroes(team, false).size()
+		if not auto_send_teams.has(team) and Rules.send_needs_confirm(price, mates, deb) \
+				and str(state.call("send_refusal", team, kind, t, w, _room(Rules.other(team)))) == "":
+			var c: Dictionary = deb.get("confirm", {})
+			var p := {"kind": kind, "affix": Rules.send_affix(kind, affix, deb), "by": by_slot, "price": price,
+				"asked_at": t, "until": t + float(c.get("window_s", 5.0)), "bot": _bot_ally(team, by_slot),
+				"bot_at": t + float(c.get("bot_delay_s", 1.0))}
+			_pending[team] = p
+			send_pending_changed.emit(team, p.duplicate())
+			return {"ok": false, "reason": "confirm", "pending": true}
 	# CA-P17 : le plafond de vivants de la moitié visée vaut aussi pour les envois (refus, Rancune gardée)
 	var r: Dictionary = state.call("try_send", team, kind, t, w, _room(Rules.other(team)))
 	send_resolved.emit(team, kind, bool(r["ok"]), str(r.get("reason", "")))
@@ -636,6 +735,9 @@ func request_send(team: String, kind: String, affix := "") -> Dictionary:
 		entry["_dmg_mult"] = dmg_mult
 		wave_manager.call("spawn_pvp", entry, pos)
 	send_launched.emit(team, kind, entries.size())
+	if not Rules.send_affixes(kind, deb).is_empty():
+		r["affix"] = Rules.send_affix(kind, affix, deb)
+		send_affix_announced.emit(team, kind, str(r["affix"]))
 	return r
 
 

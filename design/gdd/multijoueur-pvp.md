@@ -433,7 +433,16 @@ signe = chaînes lestées aux chevilles et écailles de rouille, couleur de l'é
 noirci (ni bois ni or), ruban de l'envoyeur, crâne, mèche qui raccourcit, posé à 14 m du centre devant les défenseurs
 (couloirs z 0 / +8 / −8), ouvert au contact par l'équipe visée seulement ; l'explosion d'un cadeau ignoré ne blesse que
 l'équipe visée (dégâts du Pétard × vague × rattrapage). Prix : `troll_costs` du 2026-12-13 (15 / 15 / 5 × s(w)), pas
-ceux du tableau ci-dessus. Pas encore fait : confirmation par un 2e allié au-delà de 30 Rancune, mini-boss envoyable.
+ceux du tableau ci-dessus. Pas encore fait : mini-boss envoyable.
+
+**Confirmation d'un allié : faite le 2026-12-16 (lot 5, CA-P17).** Un envoi dont le prix dépasse
+`pvp.json > modes.debordement > confirm.above_rancune` (30), demandé dans une équipe de 2 ou plus, attend l'accord d'un
+allié pendant `confirm.window_s` (8 s, relevé de 5 s après relecture : lire, puis appuyer) ; rien n'est débité avant.
+Un allié bot confirme seul après `confirm.bot_delay_s` (1 s) ; une équipe de bots seuls ne s'attend pas ; le demandeur
+ne se confirme pas lui-même ; sans accord, l'envoi est annulé (« aucun allié n'a confirmé à temps »). Code :
+`DebordementRules.send_needs_confirm / confirm_open`, `debordement_director.gd > request_send / confirm_send /
+cancel_pending`. Côté HUD : demande au centre bas avec barre de temps, Entrée / A confirme menu fermé. L'affixe du
+Champion se choisit dans le menu (↑ ↓) et est annoncé aux deux équipes.
 
 **Rapport avec le système 30 (Emotes & trolling)** : ce document définit le trolling **qui change la partie**
 (Rancune, envois, Pétard, cadeau), qui appartient aux règles du mode (système 23). Le système 30 garde la partie

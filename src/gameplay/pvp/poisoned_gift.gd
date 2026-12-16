@@ -6,7 +6,7 @@ extends Area3D
 ## bois ni d'or), cerclée d'un ruban à la couleur de l'équipe qui l'envoie, crâne d'os sur le couvercle, mèche qui
 ## brûle et raccourcit (orange = feu et explosions), lueur de braise qui bat de plus en plus vite.
 ##
-##   var g := PoisonedGift.new(); g.director = d; g.target_team = "bleu"; g.ribbon = Color("#ff6fd8"); arena.add_child(g)
+##   var g := PoisonedGift.new(); g.director = d; g.target_team = "bleu"; g.ribbon = Color("#E8A25A"); arena.add_child(g)
 
 ## Directeur du mode (seul à décider de l'ouverture et de l'explosion).
 var director: Node
@@ -14,7 +14,7 @@ var director: Node
 var target_team := ""
 var sender_team := ""
 ## Couleur du ruban : couleur relative de l'équipe qui envoie, vue du joueur de ce poste.
-var ribbon := Color("#ff6fd8")
+var ribbon := Color("#E8A25A")
 ## Part de la mèche restante (1 → 0), posée par le directeur chaque image.
 var fuse_ratio := 1.0
 var opened := false

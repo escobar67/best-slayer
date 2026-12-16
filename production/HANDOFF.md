@@ -11,6 +11,22 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 5, branche locale `lot5-work`, commits NON
+  poussés) : **HUD PvP du Débordement au style v3 fer forgé** (Story PVP-LOT5), deux passes (la 2e après un juge
+  extérieur : `/mnt/project-files/audits/pvp-final-2026-12-16/juge-lot5-hud.md`). `src/ui/debordement_hud.gd` assemble
+  trois vues dessinées en vecteurs (`src/ui/pvp/pvp_top_bar.gd`, `pvp_overlay.gd`, `pvp_sends_menu.gd`, trousse
+  `pvp_forge_draw.gd`, modèles purs `pvp_hud_model.gd` et `pvp_message_feed.gd`). Horloge petite, temps des Brèches
+  grand quand elles sont ouvertes ; Foreuses en deux lectures (PV + crémaillère de pression, rouge dès 75 % du seuil
+  en vigueur) ; bandeau compact pendant le boss commun (≤ 200 px) ; files de messages par zone ; Rancune sur plaque ;
+  équipes par la forme (écusson froid `#BCD0E6` / losange cuivre `#E8A25A`, plus de rose) ; menu d'envois en arcade
+  d'ogives avec affixe du Champion. **Règle codée : confirmation d'un allié au-delà de 30 Rancune** (CA-P17, 8 s,
+  `pvp.json > confirm`, GDD D5 à jour). Réglages `hud.json > pvp_hud`, data_version 257. Tests
+  `tests/unit/pvp/debordement_lot5_rules_test.gd`, `tests/unit/ui/pvp_hud_model_test.gd`,
+  `tests/integration/pvp/debordement_lot5_test.gd`. Captures `tools/qa/capture_pvp_hud.gd` →
+  `production/qa/evidence/pvp-hud/`. En PvP, le HUD de combat masque vague, chrono de vague, panneau des touches et
+  fiches coop ; `hud_danger.gd` gagne `pvp_arrow_color`. Prochaine étape : icônes peintes des envois, sons
+  d'interface, essai manette à deux humains (la confirmation n'a été jouée qu'avec un bot), teinte du cuivre adverse à
+  trancher côté art (proche de l'or des récompenses).
 - 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 9, branche locale `lot9-work`, commits NON poussés) :
   **règles de combat entre héros manquantes** (Story PVP-LOT9 ; GDD `multijoueur-pvp.md` D3, F-P4 à F-P8 ; audit
   d'équilibrage du 2026-12-13 §5 ; juge : « règles D3 codées à ~20 % »). Héros contre héros adverse seulement, PvE inchangé.
