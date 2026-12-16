@@ -134,6 +134,15 @@ static func sudden_drain_per_s(sudden: bool, deb: Dictionary) -> float:
 	return float(f.get("sudden_drain_per_min", 0.0)) * float(f.get("health", 1200.0)) / 60.0
 
 
+## Pression d'une moitié : monstres vivants pondérés / seuil de débordement en vigueur (≥ 1 = elle déborde). Seuil à 0
+## (fin de mort subite) : 1 dès qu'un monstre vit. Sert à la présentation (carotte de la Foreuse), pas aux PV.
+## Exemple (seuil 22) : 11 monstres → 0,5 ; 22 → 1,0 ; 33 → 1,5.
+static func pressure(weighted_alive: float, threshold: float) -> float:
+	if threshold <= 0.0:
+		return 1.0 if weighted_alive > 0.0 else 0.0
+	return maxf(weighted_alive, 0.0) / threshold
+
+
 ## F-P9 — perte de PV par seconde d'une Foreuse dont la moitié compte `weighted_alive` ennemis vivants (Élites et
 ## mini-boss envoyés pesés par `overflow_weight`) : d × max(0 ; n − seuil), ×`sudden_death_mult` en mort subite (seuil
 ## abaissé selon `sudden_elapsed_s`, voir `overflow_threshold`), plus l'usure de mort subite (`sudden_drain_per_s`) ;
