@@ -26,7 +26,7 @@ const CROWN_IRON := "fonte_couronne"
 const DEFAULT_MODEL := "res://assets/models/pvp/prp_foreuse_carottier.glb"
 const PBR := "res://assets/textures/pbr/"
 ## Textures CC0 de chaque matière du modèle (dossier de `assets/textures/pbr/`).
-const MATERIAL_TEXTURES := {"fonte": "porte_fer_forge", "cuivre": "porte_fer_rouille", "acier": "metal_plaques_rouille",
+const MATERIAL_TEXTURES := {"fonte": "porte_fer_forge", "cuivre": "porte_fer_rouille", "jauge": "porte_fer_rouille", "acier": "metal_plaques_rouille",
 	"pierre": "sol_dalles_chateau", "deblais": "sol_dalles_cour", "roche": "sol_dalles_cour"}
 
 ## Réglages (`foreuse_look`).
@@ -59,6 +59,18 @@ var _flash := 0.0
 var _time := 0.0
 var _collapse_t := 0.0
 var _faille_light: OmniLight3D
+var _pit_light: OmniLight3D
+## Pylônes (étriers), leurs flèches et leurs cerclages-jauge (par niveau : 25, 50, 75, 100 %).
+var _stirrups: Array[Node3D] = []
+var _spires: Array[Node3D] = []
+var _stirrup_rest: Array[Transform3D] = []
+var _spire_rest: Array[Transform3D] = []
+var _spire_t: Array[float] = []
+var _lean_t := 0.0
+var _gauge_glow: Array[float] = []
+var _column: CPUParticles3D
+var _plume: CPUParticles3D
+var _chips: CPUParticles3D
 var _heat_light: OmniLight3D
 var _steam: CPUParticles3D
 var _jets: Array[CPUParticles3D] = []
@@ -120,6 +132,33 @@ static func smoke_level(p_health_ratio: float, c: Dictionary) -> int:
 	return n
 
 
+## Nombre de cerclages-jauge allumés sur les pylônes pour une carotte à `core_m` m : un par fraction `gauge_at` de la
+## course franchie. Exemple (1 → 6 m ; 25, 50, 75, 100 %) : 3,5 m → 2 ; 6 m → 4.
+static func gauge_lit(core_m: float, c: Dictionary) -> int:
+	var lo := float(c.get("core_min_m", 1.0))
+	var hi := float(c.get("core_max_m", 6.0))
+	var n := 0
+	for f: Variant in c.get("gauge_at", [0.25, 0.5, 0.75, 1.0]):
+		if core_m >= lerpf(lo, hi, float(f)) - 0.01:
+			n += 1
+	return n
+
+
+## Vrai quand la moitié déborde (pression ≥ 1) : état distinct du simple « 100 % » (pulsation, panache, éclats).
+static func is_overflowing(p_pressure: float) -> bool:
+	return p_pressure >= 1.0
+
+
+## Palier de silhouette pour ce niveau de PV (seuils `silhouette_at`) : 0 intacte, 1 une flèche brisée, 2 deux flèches,
+## 3 un pylône tordu en plus. Exemple ([0,75 ; 0,5 ; 0,25]) : 60 % → 1 ; 20 % → 3.
+static func silhouette_stage(p_health_ratio: float, c: Dictionary) -> int:
+	var n := 0
+	for at: Variant in c.get("silhouette_at", [0.75, 0.5, 0.25]):
+		if p_health_ratio <= float(at):
+			n += 1
+	return n
+
+
 ## Énergie de la lumière de la Faille dans les joints : de `faille_energy[0]` (pression 0) à `[1]` (débordement).
 static func faille_energy(p_pressure: float, c: Dictionary) -> float:
 	var e: Array = c.get("faille_energy", [0.35, 3.0])
@@ -176,6 +215,27 @@ func build(p_cfg: Dictionary) -> bool:
 		else:
 			_static.add_child(mi)
 	scene.free()
+	# Pylônes : la flèche et les cerclages-jauge suivent leur étrier (flèche brisée, pylône tordu)
+	for i in 8:
+		var st := _static.get_node_or_null("etrier_%d" % i) as Node3D
+		if st == null:
+			break
+		_stirrups.append(st)
+		_stirrup_rest.append(st.transform)
+		var sp := _static.get_node_or_null("fleche_%d" % i) as Node3D
+		if sp != null:
+			_reparent(sp, st)
+			_spires.append(sp)
+			_spire_rest.append(sp.transform)
+			_spire_t.append(0.0)
+		for level in 4:
+			var g := _static.get_node_or_null("jauge_%d_%d" % [i, level]) as Node3D
+			if g != null:
+				_reparent(g, st)
+				if level == 3 and sp != null:
+					_reparent(g, sp)
+	_gauge_glow.resize(4)
+	_gauge_glow.fill(0.0)
 	var names := plate_nodes.keys()
 	names.sort()
 	# Ordre d'arrachement : fixe (même machine pour les deux équipes), bien réparti autour de la couronne
@@ -199,6 +259,13 @@ func build(p_cfg: Dictionary) -> bool:
 	return true
 
 
+static func _reparent(node: Node3D, to: Node3D) -> void:
+	var world := node.transform
+	node.get_parent().remove_child(node)
+	to.add_child(node)
+	node.transform = to.transform.affine_inverse() * world
+
+
 ## Pression de la moitié (monstres vivants / seuil) : la carotte suit par crans.
 func set_pressure(p_ratio: float) -> void:
 	pressure = maxf(p_ratio, 0.0)
@@ -212,6 +279,20 @@ func set_health_ratio(p_ratio: float, snap := false) -> void:
 	if snap:
 		for i in plates.size():
 			_plate_t[i] = 1.0 if i < torn else 0.0
+		var stage := silhouette_stage(health_ratio, cfg)
+		for i in _spire_t.size():
+			_spire_t[i] = 1.0 if _spire_broken(i, stage) else 0.0
+		_lean_t = 1.0 if stage >= 3 else 0.0
+
+
+## Vrai si la flèche du pylône `index` est brisée au palier `stage` : la première tombe au palier 1, la deuxième au 2
+## (ordre `silhouette_spires`, indices de pylône).
+func _spire_broken(index: int, stage: int) -> bool:
+	var order: Array = cfg.get("silhouette_spires", [1, 2])
+	for k in mini(stage, order.size()):
+		if int(order[k]) == index:
+			return true
+	return false
 
 
 ## Coup d'un héros adverse : gerbe d'étincelles et bouffée de chaleur (jamais un éclat blanc).
@@ -265,6 +346,14 @@ func tick(delta: float) -> void:
 	for i in plates.size():
 		var goal := 1.0 if i < torn else 0.0
 		_plate_t[i] = move_toward(_plate_t[i], goal, delta / maxf(float(cfg.get("plate_tear_s", 0.7)), 0.01))
+	var stage := silhouette_stage(health_ratio, cfg)
+	var break_s := maxf(float(cfg.get("silhouette_break_s", 0.8)), 0.01)
+	for i in _spire_t.size():
+		_spire_t[i] = move_toward(_spire_t[i], 1.0 if _spire_broken(i, stage) else 0.0, delta / break_s)
+	_lean_t = move_toward(_lean_t, 1.0 if stage >= 3 else 0.0, delta / break_s)
+	var lit := gauge_lit(_core_h, cfg)
+	for level in _gauge_glow.size():
+		_gauge_glow[level] = move_toward(_gauge_glow[level], 1.0 if (level < lit and not collapsed) else 0.0, delta * 4.0)
 	_apply(delta)
 
 
@@ -290,7 +379,7 @@ func _apply(_delta: float) -> void:
 	# Couronne : vibration au-delà du seuil, à-coup de cran, inclinaison à l'effondrement
 	var vib_from := float(cfg.get("vibration_from", 0.8))
 	var vib := clampf((k - vib_from) / maxf(1.0 - vib_from, 0.001), 0.0, 1.0) * float(cfg.get("vibration_m", 0.018)) * (1.0 - dead)
-	_crown.position = Vector3(sin(_time * 47.0) * vib, -0.05 * _jolt * sin(_jolt * PI) - 0.35 * dead, cos(_time * 53.0) * vib)
+	_crown.position = Vector3(sin(_time * 47.0) * vib, -0.05 * _jolt * sin(_jolt * PI) - float(cfg.get("collapse_sink_m", 0.55)) * dead, cos(_time * 53.0) * vib)
 	var tilt := deg_to_rad(float(cfg.get("collapse_tilt_deg", 14.0))) * dead
 	var yaw := _crown.rotation.y
 	_crown.basis = Basis(Vector3(0, 0, 1), tilt) * Basis(Vector3.UP, yaw)
@@ -313,21 +402,50 @@ func _apply(_delta: float) -> void:
 			xf.origin += Vector3(0.0, -2.2 * fall * fall, 0.0) + _plate_rest[i].basis.x * 0.5 * fall
 		p.transform = xf
 		p.visible = hangs or t < 1.0
+	# Silhouette : flèches brisées (elles basculent et pendent au bord du chapeau), pylône tordu vers l'extérieur
+	for i in _spires.size():
+		var t := _ease(_spire_t[i])
+		# la flèche bascule vers l'extérieur, tombe et reste couchée au pied du pylône : le chapeau nu se lit de loin
+		var hang := deg_to_rad(float(cfg.get("silhouette_spire_deg", 97.0))) * _ease(minf(_spire_t[i] * 2.0, 1.0))
+		var fall := float(cfg.get("silhouette_spire_drop_m", 4.95)) * t * t
+		_spires[i].transform = _spire_rest[i] * Transform3D(Basis(Vector3(0, 0, 1), -hang) * Basis(Vector3(1, 0, 0), 0.5 * t),
+			Vector3(1.0 * t, -fall, 0.25 * t))
+	var lean_i := int(cfg.get("silhouette_lean_stirrup", 1))
+	for i in _stirrups.size():
+		var lean := deg_to_rad(float(cfg.get("silhouette_lean_deg", 9.0))) * _ease(_lean_t) if i == lean_i else 0.0
+		_stirrups[i].transform = _stirrup_rest[i] * Transform3D(Basis(Vector3(0, 0, 1), -lean) * Basis(Vector3(0, 1, 0), lean * 0.6), Vector3.ZERO)
+	# Débordement : la lumière pulse, un panache violet sort du sommet, des éclats tombent
+	var over := is_overflowing(pressure) and not collapsed
+	var pulse := 1.0 + (float(cfg.get("overflow_pulse", 0.4)) * sin(_time * TAU * float(cfg.get("overflow_pulse_hz", 1.6))) if over else 0.0)
+	for level in _gauge_glow.size():
+		var gm := _mats.get("jauge%d" % level) as ShaderMaterial
+		if gm != null:
+			gm.set_shader_parameter("glow", _gauge_glow[level] * float(cfg.get("gauge_glow", 2.2)) * (pulse if over else 1.0))
+	if _plume != null:
+		_plume.emitting = over
+		_plume.position.y = _core_h + 0.2
+	if _chips != null:
+		_chips.emitting = over
+		_chips.position.y = _core_h - 0.3
 	# Matières : chaleur des fissures de la fonte, lumière de la Faille
 	var heat_from := float(cfg.get("heat_from", 0.25))
 	var heat := clampf((w - heat_from) / maxf(1.0 - heat_from, 0.001), 0.0, 1.0)
 	var flicker := 0.85 + 0.15 * sin(_time * 9.0) * sin(_time * 3.7)
 	if _mats.has(CROWN_IRON):
 		(_mats[CROWN_IRON] as ShaderMaterial).set_shader_parameter("heat", clampf(heat * float(cfg.get("heat_max", 0.8)) * (1.0 - 0.5 * dead) + 0.2 * _flash, 0.0, 1.0))
-	var fe := faille_energy(pressure, cfg) * (1.0 - dead) * (1.0 + 0.35 * _jolt)
+	var fe := faille_energy(pressure, cfg) * (1.0 - dead) * (1.0 + 0.35 * _jolt) * pulse
 	for key: String in ["roche", "faille"]:
 		if _mats.has(key):
 			(_mats[key] as ShaderMaterial).set_shader_parameter("faille_energy", fe)
 	if _faille_light != null:
-		var le: Array = cfg.get("light_energy", [0.25, 2.4])
-		_faille_light.light_energy = lerpf(float(le[0]), float(le[1]), k * k) * (1.0 - dead) * (1.0 + 0.3 * _jolt)
-		_faille_light.position = Vector3(0.0, maxf(_core_h - 0.4, 1.8), 2.6)
+		# la lumière MONTE avec la carotte : elle éclaire le sol à vide, puis les pylônes à mesure que la colonne sort
+		var le: Array = cfg.get("light_energy", [0.5, 3.2])
+		_faille_light.light_energy = lerpf(float(le[0]), float(le[1]), k) * (1.0 - dead) * (1.0 + 0.3 * _jolt) * pulse
+		_faille_light.position = Vector3(0.0, maxf(_core_h - 0.6, 1.4), 0.0)
 		_faille_light.visible = _faille_light.light_energy > 0.01
+	if _pit_light != null:
+		_pit_light.light_energy = float(cfg.get("pit_light_energy", 0.9)) * (1.0 - dead)
+		_pit_light.visible = _pit_light.light_energy > 0.01
 	if _heat_light != null:
 		_heat_light.light_energy = (float(cfg.get("heat_light_energy", 1.6)) * heat * flicker + 1.2 * _flash)
 		_heat_light.visible = _heat_light.light_energy > 0.01
@@ -341,6 +459,8 @@ func _apply(_delta: float) -> void:
 	var lvl := maxi(smoke_level(health_ratio, cfg), _smokes.size() if collapsed else 0)
 	for i in _smokes.size():
 		_smokes[i].emitting = i < lvl
+	if _column != null:
+		_column.emitting = lvl > 0
 	if _embers != null:
 		_embers.emitting = health_ratio <= float(cfg.get("embers_at", 0.5))
 
@@ -356,6 +476,8 @@ func _dress(mi: MeshInstance3D) -> void:
 		var key := str(src.resource_name) if src != null else "fonte"
 		if key == "fonte" and str(mi.name) == "couronne":
 			key = CROWN_IRON   # seule la coque de la couronne rougeoie avec l'usure
+		if key == "jauge":
+			key = "jauge%s" % str(mi.name).get_slice("_", 2)   # un matériau par niveau de jauge
 		mi.set_surface_override_material(s, _material(key))
 
 
@@ -363,7 +485,7 @@ func _material(key: String) -> Material:
 	if _mats.has(key):
 		return _mats[key]
 	var m := ShaderMaterial.new()
-	var base := "fonte" if key == CROWN_IRON else key
+	var base := "fonte" if key == CROWN_IRON else ("jauge" if key.begins_with("jauge") else key)
 	var p: Dictionary = (cfg.get("materials", {}) as Dictionary).get(base, {})
 	var faille_col := DangerPalette.role_color("rift")
 	if key == "faille":
@@ -385,6 +507,7 @@ func _material(key: String) -> Material:
 		elif cfg.has("rim_color"):
 			m.set_shader_parameter("rim_color", Color(str(cfg["rim_color"])))
 			m.set_shader_parameter("rim_amount", float(cfg.get("rim_amount", 0.0)))
+			m.set_shader_parameter("edge_glow", float(cfg.get("edge_glow", 0.0)))
 		for param: String in p:
 			if param.begins_with("_"):
 				continue
@@ -401,12 +524,22 @@ func _build_lights() -> void:
 	_faille_light.omni_range = float(cfg.get("light_range_m", 9.0))
 	_faille_light.omni_attenuation = 1.4
 	_faille_light.shadow_enabled = false
+	_faille_light.light_specular = 0.0   # pas de reflet isolé sur le sol mouillé
 	add_child(_faille_light)
+	_pit_light = OmniLight3D.new()
+	_pit_light.name = "LueurPuits"
+	_pit_light.light_color = DangerPalette.role_color("rift")
+	_pit_light.omni_range = 4.5
+	_pit_light.shadow_enabled = false
+	_pit_light.light_specular = 0.0
+	_pit_light.position = Vector3(0.0, 0.9, 0.0)
+	add_child(_pit_light)
 	_heat_light = OmniLight3D.new()
 	_heat_light.name = "LueurBraise"
 	_heat_light.light_color = Color(str(cfg.get("heat_light_color", "#FF8A3A")))
 	_heat_light.omni_range = 6.5
 	_heat_light.shadow_enabled = false
+	_heat_light.light_specular = 0.0
 	_heat_light.position = Vector3(0.0, 1.9, 2.9)
 	add_child(_heat_light)
 
@@ -436,14 +569,15 @@ static func _ember_material() -> StandardMaterial3D:
 	if _spark_mat == null:
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # sans elle, l'alpha de la texture est ignoré : braises carrées
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		m.vertex_color_use_as_albedo = true
 		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
-		for y in 16:
-			for x in 16:
-				var d := Vector2(x - 7.5, y - 7.5).length() / 7.5
-				img.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - d, 0.0, 1.0) ** 2))
+		var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+		for y in 32:
+			for x in 32:
+				var d := Vector2(x - 15.5, y - 15.5).length() / 15.5
+				img.set_pixel(x, y, Color(1, 1, 1, exp(-d * d * 5.0) * clampf(1.0 - d, 0.0, 1.0)))   # disque doux
 		m.albedo_texture = ImageTexture.create_from_image(img)
 		_spark_mat = m
 	return _spark_mat
@@ -505,11 +639,11 @@ func _sparks(amount: int, life: float, speed: Vector2, spread: float, one_shot: 
 	ps.scale_amount_min = 0.5
 	ps.scale_amount_max = 1.0
 	var grad := Gradient.new()
-	grad.set_color(0, Color(1.6, 1.0, 0.45, 1.0))
-	grad.set_color(1, Color(1.2, 0.3, 0.05, 0.0))
+	grad.set_color(0, Color(1.5, 1.0, 0.5, 0.9))
+	grad.set_color(1, Color(1.1, 0.55, 0.15, 0.0))
 	ps.color_ramp = grad
 	var q := QuadMesh.new()
-	q.size = Vector2(0.07, 0.07)
+	q.size = Vector2(0.16, 0.16)
 	q.material = _ember_material()
 	ps.mesh = q
 	ps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -530,7 +664,7 @@ func _build_particles(jets: Array[Vector3]) -> void:
 	_steam.position.y = 0.3
 	# Jets des étriers (au-delà de `jets_from`)
 	for p in jets:
-		var j := _wisps(int(cfg.get("jet_amount", 22)), 1.0, 0.9, Color(steam_tint, steam_tint.a * 1.5), Vector2(3.0, 4.2), 6.0)
+		var j := _wisps(int(cfg.get("jet_amount", 60)), 1.1, 1.1, Color(steam_tint, steam_tint.a * 0.8), Vector2(3.0, 3.8), 5.0)
 		j.name = "JetVapeur"
 		j.position = p
 		j.direction = Vector3(p.x, 0.0, p.z).normalized() * 0.8 + Vector3.UP * 0.6
@@ -545,6 +679,43 @@ func _build_particles(jets: Array[Vector3]) -> void:
 		s.position = Vector3(cos(a) * 2.1, 2.5 - 0.9 * float(i % 2), sin(a) * 2.1)
 		s.emitting = false
 		_smokes.append(s)
+	# Colonne de fumée noire, haute (visible de partout dès le premier seuil de PV)
+	_column = _wisps(int(cfg.get("column_amount", 34)), float(cfg.get("column_life_s", 5.5)), 3.4, Color(smoke_tint, smoke_tint.a * 1.2),
+		Vector2(1.3, 1.7), 5.0)
+	_column.name = "ColonneFumee"
+	_column.position = Vector3(0.9, 2.6, -0.6)
+	_column.emitting = false
+	# Débordement : panache violet au sommet de la carotte, éclats de roche qui tombent
+	var rift := DangerPalette.role_color("rift")
+	_plume = _wisps(int(cfg.get("plume_amount", 30)), 1.6, 1.1, Color(rift.r, rift.g, rift.b, 0.2), Vector2(1.8, 3.2), 22.0)
+	_plume.name = "PanacheFaille"
+	_plume.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_plume.emission_sphere_radius = 1.0
+	_plume.emitting = false
+	_chips = CPUParticles3D.new()
+	_chips.name = "Eclats"
+	_chips.amount = int(cfg.get("chips_amount", 12))
+	_chips.lifetime = 1.3
+	_chips.direction = Vector3.UP
+	_chips.spread = 80.0
+	_chips.initial_velocity_min = 1.0
+	_chips.initial_velocity_max = 2.6
+	_chips.gravity = Vector3(0, -9.0, 0)
+	_chips.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_chips.emission_sphere_radius = 1.5
+	_chips.angle_max = 360.0
+	_chips.angular_velocity_max = 400.0
+	_chips.scale_amount_min = 0.5
+	_chips.scale_amount_max = 1.5
+	var chip := BoxMesh.new()
+	chip.size = Vector3(0.14, 0.09, 0.11)
+	var chip_mat := StandardMaterial3D.new()
+	chip_mat.albedo_color = Color(str(cfg.get("chips_color", "#2A2826")))
+	chip_mat.roughness = 1.0
+	chip.material = chip_mat
+	_chips.mesh = chip
+	_chips.emitting = false
+	add_child(_chips)
 	_embers = _sparks(int(cfg.get("embers_amount", 22)), 2.4, Vector2(0.8, 2.0), 30.0, false)
 	_embers.name = "Braises"
 	_embers.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING

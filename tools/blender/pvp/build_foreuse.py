@@ -8,7 +8,9 @@ de roche en strates dont les joints laissent voir la Faille.
 Pièces SÉPARÉES (nœuds du GLB, lus par `src/gameplay/pvp/foreuse_look.gd`) :
   couronne            tourne (fonte, cuivre, acier)
   plaque_00 … 23      plaques de coque en cuivre, origine à leur charnière haute (arrachées avec les PV)
-  etriers             fixes (fonte, cuivre, acier)
+  etrier_0 … 2        contreforts, origine au pied (le pylône se tord quand la coque lâche)
+  fleche_0 … 2        pinacles, origine à leur base (flèche brisée)
+  jauge_<e>_<n>       cerclages de cuivre des pylônes : n = 0…3 pour 25, 50, 75, 100 % de la course de la carotte
   dalles              fixes : dalles soulevées, blocs, déblais, tuyaux arrachés (pierre, deblais, cuivre)
   carotte_0 … 7       strates de roche, du sommet (0) vers le bas ; posées sommet à z = CORE_TOP (pression 1)
   faille              colonne de lumière à l'intérieur de la carotte
@@ -33,7 +35,7 @@ from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 OUT = os.path.join(ROOT, "assets", "models", "pvp", "prp_foreuse_carottier.glb")
-MATS = ["fonte", "cuivre", "acier", "pierre", "deblais", "roche", "faille"]
+MATS = ["fonte", "cuivre", "acier", "pierre", "deblais", "roche", "faille", "jauge"]
 MAX_TRIS = 60000
 
 # --- Cotes (m) ---------------------------------------------------------------------------------------------------------
@@ -46,12 +48,14 @@ LOW = (0.55, 1.20)    # bague de coupe
 HIGH = (1.95, 2.40)   # bague haute (basse exprès : la carotte dépasse dès 0,4 de pression)
 PLATE_T = 0.045
 STIRRUPS = (90.0, 210.0, 330.0)   # degrés ; l'avant (270°) reste ouvert entre deux étriers
-CORE_R = 1.58
+CORE_R = 1.50
 CORE_TOP = 6.0
 CORE_SEGMENTS = (0.45, 1.10, 0.60, 0.95, 0.50, 1.20, 0.70, 0.90)   # du sommet vers le bas
 CORE_GAP = 0.07
 
 PARTS = {}
+ORIGINS = {}   # pièce → matrice de son origine (pivot d'animation)
+GAUGE_Z = (2.25, 3.50, 4.75, 6.00)   # cerclages-jauge : 25, 50, 75, 100 % de la course de la carotte (1 → 6 m)
 rnd = random.Random(1612)
 
 
@@ -289,7 +293,7 @@ def bolts(part, mat, mats, r=0.07, h=0.07):
         layer = col(bm)
         for v in bm.verts:
             if v.co.z > 0:
-                v[layer] = (0.8, 1.0, 0.0, 1.0)
+                v[layer] = (0.3, 1.0, 0.0, 1.0)
         box_uv(bm, 3.0)
         emit(part, bm, mat, m @ Matrix.Translation((0, 0, h / 2)))
 
@@ -429,14 +433,19 @@ def plates():
 # --- Étriers -----------------------------------------------------------------------------------------------------------
 
 def stirrup(a):
-    """Un étrier en contrefort : semelle boulonnée, pile à ressauts, pinacle, arc-boutant et deux mâchoires à galets."""
-    part = "etriers"
+    """Un étrier en contrefort : semelle boulonnée, pile à ressauts et lancettes aveugles, pinacle (pièce à part),
+    arc-boutant, deux mâchoires à galets, et quatre cerclages-jauge de cuivre (pièces à part)."""
+    idx = STIRRUPS.index(a)
+    part = "etrier_%d" % idx
+    spire = "fleche_%d" % idx
     m = radial(a)
+    ORIGINS[part] = radial(a, 3.62, 0.0)
+    ORIGINS[spire] = radial(a, 3.44, 5.12)
 
-    def put(bm, mat, local=None, w=0.03, uvs=1.0):
+    def put(bm, mat, local=None, w=0.03, uvs=1.0, to=None):
         bevel(bm, w)
         box_uv(bm, uvs, (a * 0.01, 0.0))
-        emit(part, bm, mat, m @ local if local is not None else m)
+        emit(to or part, bm, mat, m @ local if local is not None else m)
 
     # Semelle et boulons d'ancrage
     put(bm_box((1.10, 1.00, 0.26)), "fonte", Matrix.Translation((3.62, 0, 0.13)), 0.04)
@@ -449,32 +458,49 @@ def stirrup(a):
     # Contre-pile : nervure en ogive sur la face extérieure, du pied au premier ressaut
     prof = [(3.98, 0.24), (4.16, 0.24), (4.16, 0.95), (3.98, 1.75)]
     put(bm_extrude([Vector((r, -0.14, z)) for r, z in prof], (0, 0.28, 0)), "fonte", None, 0.03)
-    # Colliers de cuivre aux ressauts
-    for z, r0, r1 in ((1.62, 3.20, 3.98), (3.42, 3.20, 3.82)):
-        put(bm_box((r1 - r0 + 0.07, wd + 0.07, 0.13)), "cuivre", Matrix.Translation(((r0 + r1) / 2, 0, z)), 0.018)
-        domes(part, "acier", [m @ Matrix.Translation(((r0 + r1) / 2 + sx * 0.22, sy * (wd / 2 + 0.035), z))
-                              @ Matrix.Rotation(-sy * math.pi / 2, 4, "X") for sx in (-1, 0, 1) for sy in (-1, 1)],
-              r=0.035, h=0.025)
-    # Chapeau, pinacle, fleuron et quatre pinacles d'angle
+    # Lancettes aveugles sur les deux flancs (cadres en ogive) et larmiers aux ressauts : des arêtes à lire
+    for sy in (-1, 1):
+        y = sy * (wd / 2 + 0.012)
+        for pts in ([(3.34, 0.50), (3.34, 1.38), (3.59, 1.70), (3.84, 1.38), (3.84, 0.50)],
+                    [(3.31, 2.50), (3.31, 3.02), (3.51, 3.30), (3.71, 3.02), (3.71, 2.50)],
+                    [(3.31, 4.10), (3.31, 4.52), (3.44, 4.72), (3.57, 4.52), (3.57, 4.10)]):
+            put(bm_sweep([Vector((r, y, z)) for r, z in pts], rect(0.05, 0.07), (0, 1, 0)), "fonte", None, 0.012)
+    for z, r0, r1 in ((1.92, 3.20, 3.98), (3.72, 3.20, 3.82)):
+        put(bm_box((r1 - r0 + 0.08, wd + 0.08, 0.07)), "fonte", Matrix.Translation(((r0 + r1) / 2, 0, z)), 0.02)
+    # Cerclages-jauge de cuivre : ils s'allument quand la carotte les dépasse
+    for n, z in enumerate(GAUGE_Z):
+        if n < 3:
+            r0, r1 = 3.20, (3.82 if z < 3.8 else 3.68)
+            bm = bm_box((r1 - r0 + 0.10, wd + 0.10, 0.17))
+            loc = Matrix.Translation(((r0 + r1) / 2, 0, z))
+        else:
+            bm = bm_box((0.30, 0.30, 0.15))
+            loc = Matrix.Translation((3.44, 0, z))
+        bevel(bm, 0.022)
+        box_uv(bm, 1.0, (n * 0.37, a * 0.01))
+        name = "jauge_%d_%d" % (idx, n)
+        emit(name, bm, "jauge", m @ loc)
+        ORIGINS[name] = ORIGINS[spire] if n == 3 else ORIGINS[part]
+    # Chapeau ; pinacle, fleuron et quatre pinacles d'angle (pièce « fleche »)
     put(bm_box((0.66, 0.72, 0.14)), "fonte", Matrix.Translation((3.44, 0, 5.05)), 0.03)
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, segments=4, radius1=0.30, radius2=0.025, depth=1.40)
-    put(bm, "fonte", Matrix.Translation((3.44, 0, 5.82)) @ Matrix.Rotation(math.pi / 4, 4, "Z"), 0.02)
+    put(bm, "fonte", Matrix.Translation((3.44, 0, 5.82)) @ Matrix.Rotation(math.pi / 4, 4, "Z"), 0.02, to=spire)
     bm = bmesh.new()
     bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.085)
     box_uv(bm, 3.0)
-    emit(part, bm, "cuivre", m @ Matrix.Translation((3.44, 0, 6.52)))
+    emit(spire, bm, "fonte", m @ Matrix.Translation((3.44, 0, 6.52)))
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, segments=4, radius1=0.05, radius2=0.004, depth=0.30)
     box_uv(bm, 3.0)
-    emit(part, bm, "fonte", m @ Matrix.Translation((3.44, 0, 6.72)))
+    emit(spire, bm, "fonte", m @ Matrix.Translation((3.44, 0, 6.72)))
     for sx in (-1, 1):
         for sy in (-1, 1):
             bm = bmesh.new()
             bmesh.ops.create_cone(bm, cap_ends=True, segments=4, radius1=0.085, radius2=0.01, depth=0.42)
             put(bm, "fonte", Matrix.Translation((3.44 + sx * 0.25, sy * 0.28, 5.33)) @ Matrix.Rotation(math.pi / 4, 4, "Z"),
-                0.0)
-    # Arc-boutant : de la pile à la mâchoire haute, avec trois crochets sur l'extrados
+                0.0, to=spire)
+    # Arc-boutant : de la pile à la mâchoire haute, avec quatre crochets sur l'extrados
     p0, p1, p2 = Vector((3.24, 0, 4.72)), Vector((2.50, 0, 4.55)), Vector((2.52, 0, 2.50))
     path = [(1 - t) ** 2 * p0 + 2 * t * (1 - t) * p1 + t * t * p2 for t in [i / 9 for i in range(10)]]
     put(bm_sweep(path, rect(0.24, 0.30), (0, 1, 0)), "fonte", None, 0.03)
@@ -487,25 +513,23 @@ def stirrup(a):
         base = p + nrm * 0.13
         pts = [base - d * 0.10, base + d * 0.10, base + nrm * 0.26 - d * 0.06]
         put(bm_extrude([Vector((q.x, -0.06, q.z)) for q in pts], (0, 0.12, 0)), "fonte", None, 0.012)
-    # Tirant bas de l'arc (corde) : donne le triangle du contrefort
     put(bm_sweep([Vector((3.22, 0, 3.05)), Vector((2.64, 0, 2.62))], rect(0.14, 0.16), (0, 1, 0)), "fonte", None, 0.02)
     # Mâchoires haute et basse : chape, galet d'acier contre la bride, tirant vers la pile
     for zc, zl in ((2.175, 0.36), (0.875, 0.50)):
         put(bm_box((0.40, 0.62, zl + 0.30)), "fonte", Matrix.Translation((2.70, 0, zc)), 0.035)
-        for s in (-1, 1):
-            put(bm_box((0.36, 0.10, 0.16)), "fonte", Matrix.Translation((2.50, 0, zc + s * (zl / 2 + 0.02))), 0.02)
+        for sgn in (-1, 1):
+            put(bm_box((0.36, 0.10, 0.16)), "fonte", Matrix.Translation((2.50, 0, zc + sgn * (zl / 2 + 0.02))), 0.02)
         bm = bmesh.new()
         bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=0.15, radius2=0.15, depth=zl - 0.1)
-        bevel(bm, 0.02, edge=1.0)
+        bevel(bm, 0.02, edge=0.6)
         box_uv(bm, 2.0)
         emit(part, bm, "acier", m @ Matrix.Translation((R_OUT + 0.155, 0, zc)))
         put(bm_box((0.42, 0.26, 0.24)), "fonte", Matrix.Translation((3.02, 0, zc)), 0.025)
         bolts(part, "acier", [m @ Matrix.Translation((2.70, sy * 0.31, zc + sz * 0.17)) @ Matrix.Rotation(-sy * math.pi / 2, 4, "X")
                               for sy in (-1, 1) for sz in (-1, 1)], r=0.05, h=0.05)
-    # Jambe de force : de la pile à la mâchoire basse
     put(bm_sweep([Vector((3.24, 0, 1.95)), Vector((2.82, 0, 1.30))], rect(0.16, 0.20), (0, 1, 0)), "fonte", None, 0.025)
     # Conduite de vapeur en cuivre le long de la pile, colliers et buse tournée vers l'extérieur
-    y = wd / 2 + 0.09
+    y = wd / 2 + 0.13
     path = [Vector((3.50, y, 0.26)), Vector((3.50, y, 1.3)), Vector((3.46, y, 2.6)), Vector((3.44, y, 3.9)),
             Vector((3.44, y, 4.30)), Vector((3.50, y + 0.10, 4.50)), Vector((3.62, y + 0.22, 4.62))]
     bm = bm_sweep(path, circle(0.065, 8), (1, 0, 0))
@@ -514,10 +538,9 @@ def stirrup(a):
     for z in (0.7, 1.95, 3.1, 4.15):
         bm = bmesh.new()
         bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=0.10, radius2=0.10, depth=0.09)
-        bevel(bm, 0.012)
         box_uv(bm, 2.0)
-        emit(part, bm, "acier", m @ Matrix.Translation((3.50 if z < 2 else 3.45, y, z)))
-    jet = bpy.data.objects.new("jet_%d" % STIRRUPS.index(a), None)
+        emit(part, bm, "fonte", m @ Matrix.Translation((3.50 if z < 2 else 3.45, y, z)))
+    jet = bpy.data.objects.new("jet_%d" % idx, None)
     bpy.context.collection.objects.link(jet)
     jet.matrix_world = m @ Matrix.Translation((3.66, y + 0.26, 4.66))
 
@@ -538,7 +561,7 @@ def pit():
     for k in range(na):
         a = 2 * math.pi * k / na
         d = Vector((math.cos(a), math.sin(a), 0))
-        reach = 1.05 + 0.55 * noise.noise(d * 1.7 + Vector((3.1, 0, 0))) + 0.25 * noise.noise(d * 5.0)
+        reach = max(0.2, 0.75 + 1.0 * noise.noise(d * 1.4 + Vector((3.1, 0, 0))) + 0.3 * noise.noise(d * 5.0))
         row = []
         for i in range(nr + 1):
             t = i / nr
@@ -579,35 +602,29 @@ def pit():
             @ Matrix.Rotation(math.radians(roll), 4, "X") @ Matrix.Translation((0, 0, thick * 0.55))
         emit(part, bm, "pierre", mtx)
 
-    # Dalles soulevées contre la couronne (bord intérieur levé), puis couronne extérieure de dalles déchaussées
-    n = 13
-    for k in range(n):
-        a = 360.0 * k / n + rnd.uniform(-6, 6)
-        if near_stirrup(a, 11.0):
-            a += 16.0
-        slab(a, rnd.uniform(3.6, 3.85), rnd.uniform(0.95, 1.2), rnd.uniform(0.9, 1.35), rnd.uniform(0.24, 0.34),
-             rnd.uniform(16, 40), rnd.uniform(-9, 9), rnd.uniform(-18, 18))
-    for k in range(10):
-        a = 360.0 * (k + 0.5) / 10 + rnd.uniform(-8, 8)
-        if near_stirrup(a, 16.0):
-            continue
-        slab(a, rnd.uniform(4.3, 4.6), rnd.uniform(0.8, 1.0), rnd.uniform(0.9, 1.4), rnd.uniform(0.16, 0.22),
-             rnd.uniform(3, 9), rnd.uniform(-5, 5), rnd.uniform(-25, 25))
-    # Blocs cassés
-    for k in range(34):
-        a = rnd.uniform(0, 360)
-        r = rnd.uniform(2.55, 3.9)
+    # Dalles soulevées : trois amas inégaux (jamais une couronne régulière), quelques dalles déchaussées plus loin
+    for a, r_out, tilt in ((238, 3.7, 34), (257, 3.95, 19), (279, 3.6, 27), (322, 3.75, 38), (24, 3.6, 22), (131, 3.9, 30),
+                           (158, 3.65, 16)):
+        slab(a + rnd.uniform(-4, 4), r_out, rnd.uniform(0.95, 1.3), rnd.uniform(0.8, 1.4), rnd.uniform(0.24, 0.34), tilt,
+             rnd.uniform(-10, 10), rnd.uniform(-22, 22))
+    for a, r_out in ((262, 4.9), (300, 4.5), (146, 4.7)):
+        slab(a, r_out, rnd.uniform(0.8, 1.0), rnd.uniform(0.9, 1.3), rnd.uniform(0.16, 0.22), rnd.uniform(3, 8),
+             rnd.uniform(-5, 5), rnd.uniform(-25, 25))
+    # Blocs cassés, groupés près des amas
+    for k in range(14):
+        a = rnd.choice((250.0, 250.0, 318.0, 140.0, 25.0)) + rnd.gauss(0, 13)
+        r = rnd.uniform(2.6, 4.1)
         if near_stirrup(a, 9.0) and r > 3.0:
             continue
-        s = rnd.uniform(0.16, 0.42)
-        bm = bm_box((s * rnd.uniform(0.8, 1.5), s * rnd.uniform(0.7, 1.2), s * rnd.uniform(0.5, 1.0)), jitter=s * 0.12)
+        sz = rnd.uniform(0.16, 0.46)
+        bm = bm_box((sz * rnd.uniform(0.8, 1.6), sz * rnd.uniform(0.6, 1.2), sz * rnd.uniform(0.4, 1.0)), jitter=sz * 0.16)
         bevel(bm, 0.02)
         box_uv(bm, 1.0, (k * 0.31, k * 0.17))
-        z = 0.06 + 0.26 * max(0.0, 1.0 - abs(r - 3.0) / 0.9) + s * 0.25
+        z = 0.06 + 0.26 * max(0.0, 1.0 - abs(r - 3.0) / 0.9) + sz * 0.25
         emit(part, bm, "pierre", radial(a, r, z) @ Matrix.Rotation(rnd.uniform(0, 3), 4, "Z")
              @ Matrix.Rotation(rnd.uniform(-0.6, 0.6), 4, "X") @ Matrix.Rotation(rnd.uniform(-0.6, 0.6), 4, "Y"))
     # Tuyaux de cuivre arrachés : ils sortent du sol, se tordent, finissent ouverts ; un tronçon gît à côté
-    for a, bend, lift in ((248.0, 0.9, 1.05), (292.0, -0.7, 0.8), (38.0, 0.5, 1.25), (150.0, -0.9, 0.9)):
+    for a, bend, lift in ((246.0, 0.9, 1.05), (38.0, 0.5, 1.25), (150.0, -0.9, 0.9)):
         path = [Vector((2.70, 0, -0.1)), Vector((2.80, 0.02, 0.3)), Vector((2.95, bend * 0.12, lift * 0.62)),
                 Vector((3.25, bend * 0.34, lift * 0.9)), Vector((3.55, bend * 0.62, lift))]
         fine = []
@@ -655,7 +672,7 @@ def core():
     def gap(a, zj):
         """Ouverture (m) du joint à la hauteur `zj` vers l'angle `a` : 0 sur un bon tiers du tour (roche jointive)."""
         n = noise.noise(Vector((math.cos(a) * 1.5, math.sin(a) * 1.5, zj * 3.1)))
-        return max(0.0, 0.03 + 0.14 * n)
+        return max(0.0, -0.005 + 0.13 * n)
 
     layers = []
     z = z_bottom
@@ -671,8 +688,9 @@ def core():
         t_top, t_bot = joints[s], joints[s + 1]
         seed = Vector((s * 7.3, s * 1.9, 0.0))
         # Éclats : plans de cassure qui entament le fût sur une partie de la hauteur
-        spalls = [(rnd.uniform(0, two_pi), rnd.uniform(0.07, 0.24), rnd.uniform(0.0, 0.6), rnd.uniform(0.25, 0.7))
-                  for _ in range(rnd.randint(4, 6))]
+        spalls = [(rnd.uniform(0, two_pi), rnd.uniform(0.10, 0.36), rnd.uniform(-0.1, 0.7), rnd.uniform(0.2, 0.8))
+                  for _ in range(rnd.randint(7, 10))]
+        shift = Vector((rnd.uniform(-0.09, 0.09), rnd.uniform(-0.09, 0.09), 0.0))   # tronçon désaxé
         # Fissures : chemins sinueux d'un joint à l'autre (la lumière y passe quand la pression monte)
         walks = []
         for _ in range(rnd.randint(2, 3)):
@@ -702,12 +720,14 @@ def core():
                 tz = ((t_bot[0] * (1 - f) + t_top[0] * f) * d.x + (t_bot[1] * (1 - f) + t_top[1] * f) * d.y) * CORE_R
                 g_b, g_t = gap(a, z_lo), (0.0 if top else gap(a, z_hi))
                 p = d * CORE_R + Vector((0, 0, zz))
-                r = CORE_R + off + 0.09 * noise.noise(p * 0.9 + seed) + 0.04 * noise.noise(p * Vector((3.0, 3.0, 7.0)) + seed)
+                lobe = 0.16 * noise.noise(d * 1.3 + seed) + 0.08 * noise.noise(d * 3.1 + seed * 0.7)   # contour non circulaire
+                base_r = CORE_R * (1.0 + lobe) + 0.05 * noise.noise(p * Vector((3.0, 3.0, 7.0)) + seed)
+                r = base_r + off
                 seam = 0.0
                 ao = 1.0
                 if kind == "rim_b":
                     zz += g_b / 2
-                    r = CORE_R - 0.05 - 1.3 * g_b + 0.04 * noise.noise(p * 2.0)
+                    r = base_r - 0.04 - 0.6 * g_b + 0.03 * noise.noise(p * 2.0)
                     seam, ao = min(1.0, g_b / 0.07), 0.35
                 elif kind == "lip_b":
                     zz += g_b / 2
@@ -715,7 +735,7 @@ def core():
                     seam, ao = 0.45 * min(1.0, g_b / 0.07), 0.7
                 elif kind == "rim_t" and not top:
                     zz -= g_t / 2
-                    r = CORE_R - 0.05 - 1.3 * g_t + 0.04 * noise.noise(p * 2.0)
+                    r = base_r - 0.04 - 0.6 * g_t + 0.03 * noise.noise(p * 2.0)
                     seam, ao = min(1.0, g_t / 0.07), 0.35
                 elif kind == "lip_t" and not top:
                     zz -= g_t / 2
@@ -731,9 +751,11 @@ def core():
                     dk = abs((k - w[0] + na / 2) % na - na / 2)
                     if dk < 1.0:
                         seam = max(seam, 0.9 * (1.0 - dk))
+                        r -= 0.08 * (1.0 - dk)   # la fissure est en creux
                 if top and kind in ("rim_t", "lip_t"):   # sommet cassé : un côté plus haut, bord déchiqueté
                     zz += 0.42 * max(0.0, math.cos(a - break_a)) ** 1.5 + 0.12 * noise.noise(p * 2.3)
-                v = bm.verts.new((d.x * r, d.y * r, zz + tz - z_lo))
+                r = min(max(r, CORE_R - 0.42), R_IN - 0.20)   # reste dans l'alésage, couvre la colonne de lumière
+                v = bm.verts.new((d.x * r + shift.x, d.y * r + shift.y, zz + tz - z_lo))
                 v[layer] = (tone, ao * (0.8 + 0.2 * (off + 0.12) / 0.17), seam, 1.0)
                 ring_v.append(v)
             grid.append(ring_v)
@@ -761,7 +783,7 @@ def core():
                         zt = src.z - (1 - fr) * 0.25 + 0.62 * max(0.0, 1.0 - (p - peak).length / (CORE_R * 0.75)) ** 1.3
                         zt += 0.11 * noise.noise(p * 3.1 + Vector((0, 0, 9.0))) + (0.09 if (k // 3 + int(fr * 10)) % 2 else -0.04)
                     v = bm.verts.new((p.x, p.y, zt))
-                    v[layer] = (0.35 + 0.4 * rnd.random(), 0.85 if broken else 0.3, 0.0, 1.0)
+                    v[layer] = (0.1 + 0.25 * rnd.random(), 0.6 if broken else 0.3, 0.0, 1.0)
                     cur.append(v)
                 for k in range(na):
                     k1 = (k + 1) % na
@@ -770,7 +792,7 @@ def core():
                 prev = cur
             zc = sum(v.co.z for v in prev) / na + (0.12 if broken else 0.0)
             c = bm.verts.new((peak.x * 0.5 if broken else 0.0, peak.y * 0.5 if broken else 0.0, zc))
-            c[layer] = (0.5, 0.85 if broken else 0.3, 0.0, 1.0)
+            c[layer] = (0.2, 0.6 if broken else 0.3, 0.0, 1.0)
             for k in range(na):
                 k1 = (k + 1) % na
                 tri = [prev[k], prev[k1], c]
@@ -782,11 +804,11 @@ def core():
         cap(grid[-1], True)
         cap(grid[0], False)
         ob = emit("carotte_%d" % s, bm, "roche")
-        ob.data.set_sharp_from_angle(angle=math.radians(40.0))
+        ob.data.set_sharp_from_angle(angle=math.radians(26.0))
         ob.matrix_world = Matrix.Translation((0, 0, z_lo))
         z_hi = z_lo
     # Colonne de lumière intérieure (vue par les joints ouverts)
-    prof = [(CORE_R - 0.30, z_bottom, 0.0), (CORE_R - 0.30, CORE_TOP - 0.25, 0.0)]
+    prof = [(CORE_R - 0.52, z_bottom, 0.0), (CORE_R - 0.52, CORE_TOP - 0.25, 0.0)]
     bm = bm_lathe(prof, segs=24, closed_prof=False)
     cyl_uv(bm, CORE_R)
     emit("faille", bm, "faille")
@@ -859,6 +881,9 @@ def join_parts():
             mod.keep_sharp = False
             mod.weight = 60
             bpy.ops.object.modifier_apply(modifier=mod.name)
+        if part in ORIGINS:   # pivot d'animation : l'origine de l'objet passe au pied de la pièce
+            ob.data.transform(ORIGINS[part].inverted())
+            ob.matrix_world = ORIGINS[part]
         out[part] = ob
     return out
 
@@ -880,8 +905,9 @@ def build():
     bpy.context.view_layer.update()
     plaques = [o for p, o in obs.items() if p.startswith("plaque")]
     bake_ao([obs["couronne"]], [obs["couronne"]])   # les plaques gardent leur cuivre clair (pas d'occlusion cuite)
-    bake_ao([obs["etriers"]], [obs["etriers"], obs["couronne"], obs["dalles"]])
-    bake_ao([obs["dalles"]], [obs["dalles"], obs["couronne"], obs["etriers"]], dist=1.0)
+    piles = [o for p, o in obs.items() if p.startswith(("etrier", "fleche"))]
+    bake_ao(piles, piles + [obs["couronne"], obs["dalles"]])
+    bake_ao([obs["dalles"]], [obs["dalles"], obs["couronne"]] + piles, dist=1.0)
     tris = {p: sum(len(pl.vertices) - 2 for pl in o.data.polygons) for p, o in obs.items()}
     total = sum(tris.values())
     groups = {}

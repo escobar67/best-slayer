@@ -60,7 +60,7 @@ void fragment() {
 	float tone = clamp(COLOR.r * 0.6 + (lum - 0.45) * 2.2, 0.0, 1.0);
 	float ao = COLOR.g;
 	ALBEDO = mix(rock_dark, rock_light, tone) * (0.4 + 0.6 * ao);
-	ROUGHNESS = 0.88 - 0.12 * tone;
+	ROUGHNESS = 0.97 - 0.07 * tone;
 	METALLIC = 0.0;
 	NORMAL_MAP = texture(normal_tex, uv * vec2(1.0, 2.2)).rgb;
 	NORMAL_MAP_DEPTH = normal_depth;
@@ -80,5 +80,6 @@ void fragment() {
 	float breath = 0.8 + 0.2 * sin(TIME * 1.7 + UV.x * 2.1 + UV.y * 3.0);
 	EMISSION = faille_color * faille_energy * breath * (core * 0.2 + veins * 0.7);
 	// liseré froid : la silhouette de la colonne se détache du fond sombre (la hauteur doit se lire de loin)
-	EMISSION += rim_color * rim_amount * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	float up = clamp((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.0, 1.0);   // pas de liseré sur la calotte (elle blanchissait)
+	EMISSION += rim_color * rim_amount * (1.0 - up) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 }
