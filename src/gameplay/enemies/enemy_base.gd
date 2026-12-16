@@ -90,7 +90,7 @@ const PaintedLook := preload("res://src/core/painted_look.gd")
 const BODY_COLORS := {
 	"faucheur": Color(0.40, 0.13, 0.10), "tireur": Color(0.22, 0.38, 0.15),
 	"petard": Color(0.55, 0.28, 0.08), "tank": Color(0.20, 0.23, 0.29), "fissureur": Color(0.20, 0.18, 0.17),
-	"soigneur": Color(0.62, 0.64, 0.66),
+	"soigneur": Color(0.21, 0.23, 0.27),
 }
 @export var turn_speed := 10.0
 

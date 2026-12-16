@@ -48,6 +48,7 @@ var _fade := 0.0
 var _lantern: MeshInstance3D
 var _lantern_mat: StandardMaterial3D
 var _lantern_y0 := 0.0
+var _light: OmniLight3D
 
 
 func _setup() -> void:
@@ -84,6 +85,13 @@ func _setup() -> void:
 		_lantern_mat.emission = heal_color
 		_lantern_mat.emission_energy_multiplier = 1.2
 		_lantern.material_override = _lantern_mat
+		# Vraie lumière nacrée (présentation) : le point lumineux qui le signale au-dessus de la mêlée
+		_light = OmniLight3D.new()
+		_light.light_color = heal_color
+		_light.omni_range = 4.0
+		_light.light_energy = 0.5
+		_light.shadow_enabled = false
+		_lantern.add_child(_light)
 	if not Rng.is_authority():
 		return   # invité réseau : aucune décision, aucun tirage
 	var first: Array = data.get("first_heal_delay", [1.5, 2.5])
@@ -343,8 +351,8 @@ func _open_fx() -> void:
 	if get_parent() == null:
 		return
 	var col := CylinderMesh.new()
-	col.top_radius = 0.04
-	col.bottom_radius = 0.14
+	col.top_radius = 0.05
+	col.bottom_radius = 0.2
 	col.height = 2.6
 	col.radial_segments = 10
 	col.cap_top = false
@@ -358,8 +366,8 @@ func _open_fx() -> void:
 	for n: Variant in _fx_targets:
 		var f := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.035
-		cyl.bottom_radius = 0.035
+		cyl.top_radius = 0.06
+		cyl.bottom_radius = 0.06
 		cyl.height = 1.0
 		cyl.radial_segments = 6
 		cyl.cap_top = false
@@ -379,11 +387,13 @@ func _pulse_fx() -> void:
 	if get_parent() == null:
 		return
 	FxBursts.emit(get_parent(), FxBursts.EMBERS, _lantern_pos(), Vector3.UP, heal_color, 10, 1.0, 1.0, 1.0)
+	FxBursts.emit(get_parent(), FxBursts.FLARE, _lantern_pos(), Vector3.UP, heal_color, 1, 1.0, 1.4, 2.0)
 	for f: Dictionary in _filaments:
 		var t: Variant = f["target"]
 		if is_instance_valid(t):
 			var at := (t as Node3D).global_position + Vector3(0.0, 0.9, 0.0)
-			FxBursts.emit(get_parent(), FxBursts.EMBERS, at, Vector3.UP, heal_color, 12, 1.2, 1.0, 1.1, 30.0)
+			FxBursts.emit(get_parent(), FxBursts.EMBERS, at, Vector3.UP, heal_color, 16, 1.2, 1.3, 1.2, 30.0)
+			FxBursts.emit(get_parent(), FxBursts.FLARE, at, Vector3.UP, heal_color, 1, 1.0, 1.2, 2.0)
 	Audio.play("soigneur_soin", global_position)
 
 
@@ -414,9 +424,9 @@ func _update_fx(k: float) -> void:
 			x = Vector3.RIGHT
 		x = x.normalized()
 		var z := x.cross(y).normalized()
-		var w := 0.6 + 0.8 * k
+		var w := 0.6 + 0.6 * k
 		m.global_transform = Transform3D(Basis(x * w, y * length, z * w), top + seg * 0.5)
-		(m.material_override as StandardMaterial3D).albedo_color.a = 0.15 + 0.7 * k
+		(m.material_override as StandardMaterial3D).albedo_color.a = 0.3 + 0.7 * k
 
 
 func _process(delta: float) -> void:
@@ -438,6 +448,8 @@ func _process(delta: float) -> void:
 			_clear_fx()
 	if _lantern_mat != null:
 		_lantern_mat.emission_energy_multiplier = glow
+	if _light != null:
+		_light.light_energy = 0.25 + 0.4 * (glow - 1.2)
 
 
 func _clear_fx() -> void:

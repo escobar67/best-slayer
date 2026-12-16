@@ -95,12 +95,13 @@ func _run() -> void:
 	await _shot("1-silhouettes")
 	# Préparation du premier : il vise les trois alliés les plus proches de lui
 	var s := healers[0]
+	s.call("set_phase", P.MOVE)   # avant de poser les cibles : l'entrée en déplacement les efface
 	s.set("heal_targets", [crowd[4], crowd[1], crowd[0]])
 	s.set("windup_time", 1.2)
-	s.call("set_phase", P.MOVE)
 	s.call("set_phase", P.WINDUP)
 	s.call("set_glow", 1.6)
 	await create_timer(0.8).timeout
+	print("FILAMENTS ", (s.get("_filaments") as Array).size())
 	await _shot("2-preparation")
 	s.call("set_phase", P.ACTIVE)
 	await create_timer(0.12).timeout
