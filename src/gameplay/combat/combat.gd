@@ -70,7 +70,10 @@ static func apply(packet: RefCounted, target: Object) -> int:
 	# Débordement : deux héros d'équipes de PvP différentes se touchent, même si leurs paquets portent la même équipe « hero »
 	var duel := PvpHeroCombat.is_duel(packet, target)
 	var ally: bool = packet.team != "" and packet.team == str(profile.get("team", "")) and not packet.friendly_fire and not duel
-	if not CombatMath.can_be_hit(bool(profile.get("invulnerable", false)), bool(profile.get("dead", false)), ally):
+	# Débordement (lot 9) : face à un héros adverse, la cible donne son invulnérabilité propre au duel (dash borné,
+	# réapparition rompue par une attaque… `HeroHurt.invulnerable_to_heroes`) ; absente hors PvP
+	var invulnerable := bool(profile.get("invulnerable_duel", profile.get("invulnerable", false))) if duel else bool(profile.get("invulnerable", false))
+	if not CombatMath.can_be_hit(invulnerable, bool(profile.get("dead", false)), ally):
 		# Coup évité par invulnérabilité (dash) : la cible peut y réagir (esquive au dernier moment du héros)
 		if not ally and not bool(profile.get("dead", false)) and target.has_method("on_hit_evaded"):
 			target.call("on_hit_evaded", packet)
@@ -88,10 +91,23 @@ static func apply(packet: RefCounted, target: Object) -> int:
 	var resist := float((profile.get("resist", {}) as Dictionary).get(packet.type, 0.0))
 	# Débordement : critique contre un héros adverse amorti (×1,5 au lieu de ×2 ; `pvp.json > combat.crit_damage_ratio`)
 	var crit_damage: float = PvpHeroCombat.duel_crit_damage(packet.crit_damage) if duel else packet.crit_damage
-	var final := CombatMath.resolve_damage(packet.base * mult, packet.damage_stat, packet.is_crit,
+	var damage_stat: float = packet.damage_stat
+	if duel:
+		# Puissance PvP (F-E1) à la place de la stat de dégâts du PvE ; chance de critique bornée (F-E2) : un critique
+		# tiré au-dessus de `crit_chance_max` est retiré au prorata, dans le flux `combat` du serveur
+		damage_stat = PvpHeroCombat.duel_damage_stat(packet)
+		var keep := PvpHeroCombat.crit_keep_chance(packet)
+		if packet.is_crit and keep < 1.0 and not roll_crit(keep):
+			packet.is_crit = false
+	var final := CombatMath.resolve_damage(packet.base * mult, damage_stat, packet.is_crit,
 			crit_damage, resist, float(profile.get("armor", 0.0)), packet.type == "physique")
 	if duel and final > 0:
-		final = PvpHeroCombat.final_damage(packet, target, final, Engine.get_physics_frames())
+		# la couche PvP part du dégât flottant (pas de l'entier arrondi, qui gonflerait les petits paquets)
+		var exact := CombatMath.resolve_damage_exact(packet.base * mult, damage_stat, packet.is_crit, crit_damage, resist,
+				float(profile.get("armor", 0.0)), packet.type == "physique")
+		final = PvpHeroCombat.final_damage(packet, target, exact, PvpHeroCombat.match_tick(target))
+		if final <= 0:
+			PvpHeroCombat.show_capped(packet, target)   # coup avalé par le plafond : l'attaquant le voit
 	if final <= 0:
 		return 0
 	packet.final_damage = final

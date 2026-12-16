@@ -32,6 +32,7 @@ func use() -> void:
 	if HeroKit.skill_refusal(_h._kit_state({"cooldown_left": _h._skill_cooldown_left, "recast": recast,
 			"locked": _h._breche_locked() or _h._severe_casting() or _h._demain_casting() or (_h.hero_id == "breche" and _h.is_dashing)})) != HeroKit.OK:
 		return
+	_h.break_spawn_guard()   # une compétence qui part est une attaque (P-Réapparition, PvP) ; un appui refusé ne rompt rien
 	# La compétence part : charge et piqué s'arrêtent. Le rappel de la lame du Fantassin garde la charge (Estoc chargé armé)
 	if _h._roster_kit or not recast:
 		_h._moves.cancel()

@@ -11,6 +11,38 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 9, branche locale `lot9-work`, commits NON poussés) :
+  **règles de combat entre héros manquantes** (Story PVP-LOT9 ; GDD `multijoueur-pvp.md` D3, F-P4 à F-P8 ; audit
+  d'équilibrage du 2026-12-13 §5 ; juge : « règles D3 codées à ~20 % »). Héros contre héros adverse seulement, PvE inchangé.
+  Règles pures dans `pvp_combat_rules.gd` (`tenacity_*`, `interrupts`, `knockback`, `dash_invulnerable`,
+  `ult_invuln_ticks`), état par victime dans `pvp_hero_combat.gd` (`hit_control`, `take_control`, méta `pvp_controls`).
+  Ténacité : étourdissement 15, 8 puis 0 tick dans 3 s, coup < 4 % des PV max sans annulation d'attaque ; un nouvel
+  épisode de ralentissement d'objet et la poussée de Garde brisée comptent (`pvp_item_behaviors.gd`). Recul des coups
+  ×0,6 plafonné à 17. Invulnérabilité face aux héros séparée de celle des monstres (`player.gd` :
+  `_duel_invuln_ticks`, `is_invulnerable_to_heroes`, lue par `Combat.apply` via `invulnerable_duel`) : dash 6 ticks,
+  attaque en dash vulnérable, ultime 0,3 s de préparation et 0,4 s au total, Second souffle 0,75 s, réapparition 2 s
+  rompue dès que le héros attaque (`break_spawn_guard` ; le clignotement existant s'arrête, aucun effet ajouté). Plus
+  d'invulnérabilité de coup entre héros (`i_frames_global` 0) ; celle d'un monstre ne protège plus d'un héros.
+  Tests : `tests/unit/pvp/pvp_control_rules_test.gd` (12), `tests/integration/pvp/pvp_hero_control_test.gd` (10).
+  **Passe v2 (juge du lot 9, 6/10 → points P1 à P10, commits NON poussés)** : un coup sous 4 % des PV max (cumul de
+  l'action, flottant) ne fait que des dégâts, sans cran de Ténacité ; « étourdi » = « interrompu » (l'invité suit) ; recul
+  plafonné toujours appliqué ; un contrôle par salve ; ralentissements d'objets jamais refusés (durée ×0,5 au pire) ;
+  réapparition rompue seulement par combo, compétence qui part, départ d'ultime, attaque en dash ; ultime d'un seul
+  tenant ; clignotement et drapeaux réseau lus sur `is_invulnerable_to_heroes` en PvP ; étincelles grises quand le
+  plafond avale un coup (`combat.capped_feedback`, hôte seulement) ; horloge = `MatchServer.tick`
+  (`PvpHeroCombat.match_tick`) ; `is_duel` seulement entre héros (la Foreuse reçoit les coups sans échelle ×0,17).
+  Clés branchées : Puissance PvP (`duel_damage_stat`, `DamagePacket.cadenced`), `crit_chance_max`, jauge d'ultime par
+  part de PV et `ult_monster_gain_mult`, `ult_keep_on_death`, `heal_wound_*` (`player.pvp_heal_mult`, 7 soins),
+  Second souffle par vie (`last_breath_per_life` / `_recharge_s`), `fractional_health`
+  (`CombatMath.resolve_damage_exact`), `guard_damage_mult` PvP, `guard_stock_uses_unscaled`, `dash_cooldown_floor_mult`.
+  Clés retirées : `i_frames_per_attacker`, `dash_cooldown_floor_after_dash_s`, `dash_cooldown_floor_min_s`,
+  `read_dodge_refill_respects_floor`. data_version 260. Tests : `tests/unit/pvp/pvp_control_rules_test.gd`,
+  `pvp_power_rules_test.gd`, `pvp_hero_combat_test.gd` (Foreuse), `tests/integration/pvp/pvp_hero_control_test.gd`,
+  `pvp_rules_stay_out_of_coop_test.gd` (vraie partie coop). Aucune capture.
+  **Reste** : clés prévues non lues (`ult_telegraph_min_s`, `armor_nonphysical_ratio`, `item_health_soft_cap_k`,
+  `rust_mark_duration_on_hero_s` ; armure PvP `armor_k` / `armor_cap` appelée avec 0) ; Puissance PvP sans
+  `skill_damage_mult` ni hâte des compétences ; retour de plafond non répliqué chez les invités ; GDD
+  `multijoueur-pvp.md` (Tuning Knobs) à aligner sur les clés retirées ; essai en jeu du rythme des duels par Juan David.
 - 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 7, branche locale `lot7-work`, commits NON poussés) :
   **vrais bots du Débordement** (Story PVP-LOT7 ; juge : « tournent en rond ; ne visent, n'envahissent, ne défendent
   pas »). Cerveau pur `src/gameplay/pvp/pvp_bot_brain.gd` (utilités défendre / envahir / boss / repli, cible de monstre,

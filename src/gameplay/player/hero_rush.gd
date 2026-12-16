@@ -152,6 +152,7 @@ func end_dash() -> void:
 func start_dash_attack() -> void:
 	var dir: Vector3 = _h._dash_direction if (_h.is_dashing or _h._ticks_since_dash < 999) and _h._dash_direction.length() > 0.1 \
 			else _h.aim_forward()
+	_h.break_spawn_guard()   # l'attaque en dash est une attaque (P-Réapparition, PvP)
 	_h.is_dashing = false
 	_h._ticks_since_dash = 999   # une seule attaque en dash par dash
 	_h._attack_part.consume_return_cut()
