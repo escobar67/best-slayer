@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 2 version 2 après relecture extérieure, branche
+  locale `lot2b-work`, commits NON poussés) : **fin de partie du Débordement refaite**. Mort subite : seuil 22 qui
+  baisse de 3 par minute jusqu'à un plancher de 12, ×2, perte plafonnée à 35 % par minute, et **usure commune de 25 %
+  par minute (règle nouvelle `foreuse.sudden_drain_per_min`, à valider par le créateur)**. Nul seulement dans la
+  fenêtre `end.draw_window_s` (1 s). `hero_hit_loss` revient à 1, `boss_hp_per_h` à 1750. File retenue bornée à une
+  vague de retard (PV de la vague d'origine), cadeau ouvert dans une moitié pleine qui explose, menu d'envois qui
+  affiche le refus « cap ». Simulateur aligné sur les pauses de vague du jeu, stratégies « ignorer le boss ».
+  data_version 253. Essais du simulateur déplacés dans `tests/balance/pvp_debordement_sim_test.gd`. CI : erreur
+  « Lambda capture was freed » corrigée dans `src/gameplay/camera/victory_stage.gd` (minuterie de la variante de
+  victoire, présente depuis avant le lot 1). Réserves dans `tools/balance/pvp/RESULTATS.md` (fin en horloge vers
+  18:30, peu de retournement en mort subite, équipes faibles hors cible).
 - 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 2, branche locale `lot2-work`, commits NON poussés) :
   **équilibrage du Débordement par simulation**. Simulateur de règles `tools/balance/pvp/debordement_sim.gd` +
   `lancer_sim.gd` + `modele_equipes.json`, rapport `tools/balance/pvp/RESULTATS.md` (modèle, pas mesure en jeu).
