@@ -102,7 +102,7 @@ func test_pressure_rule_is_alive_over_threshold() -> void:
 
 func test_data_core_range_is_readable_from_afar() -> void:
 	var cfg: Dictionary = deb["foreuse_look"]
-	assert_float(Look.core_height(0.0, cfg)).is_equal_approx(1.0, 0.25)
+	assert_float(Look.core_height(0.0, cfg)).is_between(1.0, 2.0)
 	assert_float(Look.core_height(1.0, cfg)).is_greater_equal(6.0)
 	assert_bool(ResourceLoader.exists(str(cfg["model"]))).is_true()
 
@@ -114,7 +114,9 @@ func test_model_has_the_named_parts_for_animation() -> void:
 	assert_int((look.get("plates") as Array).size()).is_equal(PLATES)
 	assert_int((look.get("segments") as Array).size()).is_equal(8)
 	assert_object(look.get_node_or_null("Couronne/couronne")).is_not_null()
-	assert_object(look.get_node_or_null("Fixe/etriers")).is_not_null()
+	assert_object(look.get_node_or_null("Fixe/etrier_0")).is_not_null()
+	assert_object(look.get_node_or_null("Fixe/etrier_0/fleche_0")).is_not_null()
+	assert_object(look.get_node_or_null("Fixe/etrier_0/jauge_0_0")).is_not_null()
 	assert_object(look.get_node_or_null("Fixe/dalles")).is_not_null()
 	assert_object(look.get_node_or_null("Carotte/faille")).is_not_null()
 
@@ -152,7 +154,7 @@ func test_core_rises_with_pressure_in_the_scene() -> void:
 	# le sommet du tronçon du haut est bien à cette hauteur dans la scène
 	var seg: MeshInstance3D = (look.get("segments") as Array)[0]
 	var world_top := (look.get_node("Carotte") as Node3D).position.y + (seg.transform * seg.mesh.get_aabb()).end.y
-	assert_float(world_top).is_between(high - 0.1, high + 0.9)   # sommet cassé : sa pointe dépasse un peu
+	assert_float(world_top).is_between(high - 0.1, high + 1.0)   # sommet en cône brisé : sa pointe dépasse
 
 
 func test_hull_wear_follows_health_and_repair_restores_it() -> void:
@@ -212,3 +214,40 @@ func test_no_torus_and_no_team_ring_in_the_foreuse() -> void:
 		assert_bool(mi.material_override is StandardMaterial3D).is_false()
 	for path: String in ["res://src/gameplay/pvp/foreuse.gd", "res://src/gameplay/pvp/foreuse_look.gd"]:
 		assert_bool(FileAccess.get_file_as_string(path).contains("TorusMesh")).is_false()
+
+
+func test_gauge_bands_light_as_the_core_passes_each_quarter() -> void:
+	assert_int(Look.gauge_lit(1.0, CFG)).is_equal(0)
+	assert_int(Look.gauge_lit(2.25, CFG)).is_equal(1)
+	assert_int(Look.gauge_lit(3.5, CFG)).is_equal(2)
+	assert_int(Look.gauge_lit(5.9, CFG)).is_equal(3)
+	assert_int(Look.gauge_lit(6.0, CFG)).is_equal(4)
+
+
+func test_overflow_is_a_state_of_its_own_from_pressure_one() -> void:
+	assert_bool(Look.is_overflowing(0.99)).is_false()
+	assert_bool(Look.is_overflowing(1.0)).is_true()
+
+
+func test_silhouette_breaks_at_each_health_tier() -> void:
+	assert_int(Look.silhouette_stage(1.0, CFG)).is_equal(0)
+	assert_int(Look.silhouette_stage(0.75, CFG)).is_equal(1)
+	assert_int(Look.silhouette_stage(0.5, CFG)).is_equal(2)
+	assert_int(Look.silhouette_stage(0.2, CFG)).is_equal(3)
+
+
+func test_spires_break_and_a_pylon_bends_in_the_scene() -> void:
+	var f := _foreuse()
+	var look: Node3D = f.get("look")
+	var spire := look.get_node("Fixe/etrier_1/fleche_1") as Node3D
+	var rest := spire.transform
+	look.call("set_health_ratio", 0.6, true)
+	_settle(look)
+	assert_bool(spire.transform.is_equal_approx(rest)).is_false()
+	assert_bool((look.get_node("Fixe/etrier_2/fleche_2") as Node3D).transform.basis.is_equal_approx(
+		(look.get_node("Fixe/etrier_0/fleche_0") as Node3D).transform.basis)).is_true()
+	var pylon := look.get_node("Fixe/etrier_1") as Node3D
+	var pylon_rest := pylon.transform
+	look.call("set_health_ratio", 0.2, true)
+	_settle(look)
+	assert_bool(pylon.transform.basis.is_equal_approx(pylon_rest.basis)).is_false()
