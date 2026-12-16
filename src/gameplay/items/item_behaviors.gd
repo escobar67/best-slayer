@@ -349,7 +349,7 @@ func _blood_nova(health_before: float) -> void:
 	if not nova_triggers(health_before, player.health, max_hp, param("blood_nova", "threshold", 0.35), tick, nova_ready_tick):
 		return
 	nova_ready_tick = tick + roundi(param("blood_nova", "cooldown", 25.0) * Engine.physics_ticks_per_second)
-	player.health = minf(player.health + max_hp * param("blood_nova", "heal_ratio", 0.25) * stacks, max_hp)
+	player.health = minf(player.health + max_hp * param("blood_nova", "heal_ratio", 0.25) * stacks * float(player.pvp_heal_mult()), max_hp)
 	player.health_changed.emit(player.health, max_hp)
 	var radius := param("blood_nova", "radius", 4.5)
 	_area(player.global_position, radius, param("blood_nova", "damage", 20.0) * stacks, param("blood_nova", "knockback", 14.0), "blood_nova")
@@ -395,7 +395,7 @@ func _kill_pulse() -> void:
 	if int(step[1]) <= 0:
 		return
 	var max_hp: float = player.max_health
-	player.health = minf(player.health + max_hp * param("kill_pulse", "heal_ratio", 0.06) * stacks, max_hp)
+	player.health = minf(player.health + max_hp * param("kill_pulse", "heal_ratio", 0.06) * stacks * float(player.pvp_heal_mult()), max_hp)
 	player.health_changed.emit(player.health, max_hp)
 	var radius := param("kill_pulse", "radius", 3.0)
 	_area(player.global_position, radius, param("kill_pulse", "damage", 8.0) * stacks, param("kill_pulse", "knockback", 10.0), "kill_pulse")
@@ -492,7 +492,7 @@ func _hit_mend(stacks: int) -> void:
 	if not player.is_inside_tree() or player.health <= 0.0:
 		return
 	var max_hp: float = player.max_health
-	player.health = minf(player.health + max_hp * param("hit_mend", "heal_ratio", 0.03) * stacks, max_hp)
+	player.health = minf(player.health + max_hp * param("hit_mend", "heal_ratio", 0.03) * stacks * float(player.pvp_heal_mult()), max_hp)
 	player.health_changed.emit(player.health, max_hp)
 	var tint := color("hit_mend", Color(0.95, 0.92, 0.82))
 	Fx.pillar(player.get_parent(), player.global_position, tint, 0.6, 2.6, 0.4)

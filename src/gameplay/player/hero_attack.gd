@@ -330,7 +330,7 @@ func deal_hits(k: int, n: int) -> void:
 		any_crit = any_crit or crit
 		var cur := current_hit()
 		var landed := Combat.hit(node, cur[0], _h.global_position, cur[1], _h._hero_opts({
-			"is_crit": crit, "tag": cur[2], "combo_link": _h._combo_link, "recall_charged": _h._return_cut,
+			"is_crit": crit, "tag": cur[2], "combo_link": _h._combo_link, "recall_charged": _h._return_cut, "cadenced": true,
 			"type": "feu" if _h.hero_id == "severe" else "physique",
 		}))
 		if landed <= 0:

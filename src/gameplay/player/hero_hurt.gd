@@ -21,6 +21,8 @@ const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const HeroKit := preload("res://src/gameplay/player/hero_kit.gd")
 const HeroMoves := preload("res://src/gameplay/player/hero_moves.gd")
 const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
+const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
+const PvpRules := preload("res://src/gameplay/pvp/pvp_combat_rules.gd")
 
 ## Le héros (`player.gd`) : son état est lu et écrit ici.
 var _h: CharacterBody3D
@@ -85,14 +87,44 @@ func spend_read_dodge(target: Object) -> void:
 
 ## Profil lu par Combat.apply (armure en points, résistances par type, invulnérabilités).
 func combat_profile() -> Dictionary:
-	return {"armor": _h.stat("armor"), "resist": StatCatalog.resistances(_h.stat_block),
+	var profile := {"armor": _h.stat("armor"), "resist": StatCatalog.resistances(_h.stat_block),
 			"invulnerable": _h.is_invulnerable(), "dead": _h._dead, "team": "hero"}
+	if _h.pvp_team != "":
+		profile["invulnerable_duel"] = invulnerable_to_heroes()   # lu par Combat.apply pour un coup de héros adverse
+	return profile
+
+
+## Débordement (lot 9, GDD D3 ; `pvp.json > combat`) : vrai si un héros adverse ne peut pas toucher ce héros. Les
+## invulnérabilités face aux monstres (`is_invulnerable`) ne changent pas ; face aux héros : dash limité à
+## `dash_invuln_ticks`, attaque en dash selon `dash_strike_invulnerable`, préparation d'ultime limitée à
+## `ult_invuln_windup_max_s`, et le compteur `_duel_invuln_ticks` (réapparition, Second souffle, fin d'ultime).
+func invulnerable_to_heroes() -> bool:
+	if _h.hub_mode or _h.net_absent or _h._dead or (_h.replica and _h._net_invulnerable) or _h._duel_invuln_ticks > 0:
+		return true
+	var cfg: Dictionary = GameData.get_domain("pvp").get("combat", {})
+	if _h._strike_ticks_left > 0 and _h._special_kind == "dash":
+		return bool(cfg.get("dash_strike_invulnerable", false))
+	if _h.is_dashing and PvpRules.dash_invulnerable(_h._dash_age_ticks, cfg):
+		return true
+	# Estoc chargé : ses premiers ticks invulnérables restent ceux du PvE (aucune clé PvP ne les borne)
+	if _h._strike_ticks_left > 0 and _h._strike_ticks_left > _h._lunge_invuln_above and _h._lunge_invuln_above >= 0:
+		return true
+	if _h._ult_windup_ticks >= 0:
+		var u: Dictionary = _h.hero.get("ultimate", {})
+		var windup := float(u.get("windup", 0.3))
+		var elapsed: int = _h._sec_to_ticks(windup) - _h._ult_windup_ticks
+		return elapsed < int(PvpRules.ult_invuln_ticks(windup, float(u.get("invulnerability", 0.5)), cfg, int(_h.TICKS_PER_SECOND))[0])
+	return false
 
 
 ## Multiplicateur des dégâts reçus : garde, `damage_taken_mult`, Mur d'acier.
 func incoming_multiplier(packet: RefCounted) -> float:
 	# « damage_taken_mult » : dégâts subis (mutateur Sang Chaud, GDD Mutateurs F3)
-	return (_h._roster_kit.guard_multiplier() if _h._roster_kit else 1.0) * _h.stat("damage_taken_mult") * front_block(packet) \
+	var guard: float = _h._roster_kit.guard_multiplier() if _h._roster_kit else 1.0
+	if guard < 1.0 and PvpHeroCombat.is_duel(packet, _h):
+		# Débordement : la garde de Brèche réduit moins face à un héros (`guard_damage_mult` de `pvp.json`)
+		guard = float(GameData.get_domain("pvp").get("combat", {}).get("guard_damage_mult", guard))
+	return guard * _h.stat("damage_taken_mult") * front_block(packet) \
 		* _h._pvp_fx.incoming_multiplier(packet)   # Pacte de sang (objet PvP)
 
 
@@ -134,6 +166,9 @@ func die() -> void:
 	if _h._roster_kit:
 		_h._roster_kit.reset()
 	_h._ult_windup_left = -1.0
+	if _h.pvp_team != "":
+		# Débordement : la mort ne garde qu'une part de la jauge d'ultime (`ult_keep_on_death`)
+		_h._ult.set_charge(float(_h._ult.charge) * float(GameData.get_domain("pvp").get("combat", {}).get("ult_keep_on_death", 1.0)))
 	for b in _h._boomerangs:
 		if is_instance_valid(b):
 			b.queue_free()
@@ -152,9 +187,17 @@ func second_wind() -> void:
 	_h.health = 1.0
 	_h.health_changed.emit(_h.health, _h.max_health)
 	_h._hurt_ticks = _h._sec_to_ticks(ItemDB.special_param("last_breath", "invuln", 1.5))
+	if _h.pvp_team != "":
+		# Débordement (F-P8, lot 9) : face aux héros, le Second souffle protège `last_breath_invuln_s` seulement
+		_h._duel_invuln_ticks = _h._sec_to_ticks(float(GameData.get_domain("pvp").get("combat", {}).get("last_breath_invuln_s", 0.75)))
 	_h._riposte_left = ItemDB.special_param("last_breath", "riposte_time", 4.0)
 	_h._riposte_healed = 0.0
 	_h._breath_kills_left = int(ItemDB.special_param("last_breath", "recharge_kills", 30.0))
+	if _h.pvp_team != "":
+		# Débordement (F-P8) : rechargé par une élimination de héros ou après `last_breath_recharge_s`, pas par les monstres
+		_h._breath_kills_left = 1
+		_h._breath_pvp_ready_tick = PvpHeroCombat.match_tick(_h) + _h._sec_to_ticks(
+			float(GameData.get_domain("pvp").get("combat", {}).get("last_breath_recharge_s", 120.0)))
 	var radius := ItemDB.special_param("last_breath", "burst_radius", 4.0)
 	for enemy in HitQuery.disc(_h.get_world_3d(), _h.global_position, radius, HitQuery.LAYER_ENEMY, [_h]):
 		Combat.hit(enemy, ItemDB.special_param("last_breath", "burst_damage", 15.0), _h.global_position,
@@ -166,11 +209,34 @@ func second_wind() -> void:
 	_h.combo_cue.emit("second_wind")
 
 
+## Débordement : le Second souffle utilisé redevient prêt (élimination d'un héros ou délai écoulé). Éclair doré bref.
+func rearm_second_wind() -> void:
+	_h._breath_pvp_ready_tick = -1
+	if _h._breath_kills_left <= 0:
+		return
+	_h._breath_kills_left = 0
+	_h._flash(Color(1.0, 0.85, 0.3))
+	_h.combo_cue.emit("second_wind_ready")
+
+
+## Débordement : recharge du Second souffle par le temps (tick de partie).
+func tick_second_wind() -> void:
+	if PvpHeroCombat.match_tick(_h) >= _h._breath_pvp_ready_tick:
+		rearm_second_wind()
+
+
+## Vrai si le Second souffle peut encore sauver ce héros : en PvP, `last_breath_per_life` à 0 le désactive.
+func second_wind_ready() -> bool:
+	if _h.special_count("last_breath") <= 0 or _h._breath_kills_left > 0:
+		return false
+	return _h.pvp_team == "" or int(GameData.get_domain("pvp").get("combat", {}).get("last_breath_per_life", 1)) >= 1
+
+
 ## Soin de riposte : une part des dégâts infligés, plafonnée par riposte à `riposte_heal_cap` × PV max.
 func riposte_heal(dealt: float) -> void:
 	var cap: float = ItemDB.special_param("last_breath", "riposte_heal_cap", 0.5) * _h.max_health
-	var amount := HeroKit.riposte_heal(dealt, ItemDB.special_param("last_breath", "riposte_heal", 0.6),
-		cap - _h._riposte_healed, _h.max_health - _h.health)
+	var amount: float = HeroKit.riposte_heal(dealt, ItemDB.special_param("last_breath", "riposte_heal", 0.6),
+		cap - _h._riposte_healed, _h.max_health - _h.health) * _h.pvp_heal_mult()
 	if amount <= 0.0:
 		return
 	_h._riposte_healed += amount
@@ -221,15 +287,28 @@ static func keeps_attack(attacking: bool, source: Node, cfg: Dictionary) -> bool
 ## Appelé par Combat.apply avec les dégâts finaux (entiers) : PV, recul, réactions.
 func on_damage(final: int, packet: RefCounted) -> void:
 	# Égide (super rare d'armure, `item_behaviors.gd`) : le bouclier absorbe d'abord ce qu'il peut
-	var dmg: float = _h._item_fx.absorb(float(final))
+	# Débordement : entre héros, les PV vraiment retirés sont flottants (`fractional_health`), pas l'entier affiché
+	var duel_hit := PvpHeroCombat.is_duel(packet, _h)
+	var dmg: float = _h._item_fx.absorb(PvpHeroCombat.exact_damage(packet) if duel_hit else float(final))
 	dmg = _h._pvp_fx.absorb(dmg)   # boucliers d'objets PvP (P-Bouclier)
 	dmg = capped_damage(dmg, bool(packet.soft))
 	var from: Vector3 = packet.origin
 	var knockback: float = packet.knockback
 	var soft: bool = packet.soft
-	_h._ult.take_damage(dmg)
+	if _h.pvp_team == "":
+		_h._ult.take_damage(dmg)
+	else:
+		# Débordement (audit du 2026-12-13 §4.4) : jauge par part de PV perdue face à un héros, gain PvE réduit sinon ;
+		# P-Soins : un coup de héros réduit les soins pendant `heal_wound_time_s`
+		var pvp_cfg: Dictionary = GameData.get_domain("pvp").get("combat", {})
+		if duel_hit:
+			_h._ult.add(PvpRules.ult_points(dmg, _h.max_health, float(pvp_cfg.get("ult_gain_per_hp_share_taken", 0.04))))
+			if not soft:
+				_h._pvp_wound_ticks = _h._sec_to_ticks(float(pvp_cfg.get("heal_wound_time_s", 4.0)))
+		else:
+			_h._ult.take_damage(dmg * float(pvp_cfg.get("ult_monster_gain_mult", 1.0)))
 	# Légendaire « Cape du Dernier Souffle » (Second souffle) : le coup mortel laisse à 1 PV et ouvre une riposte
-	if _h.health - dmg <= 0.0 and _h.special_count("last_breath") > 0 and _h._breath_kills_left <= 0:
+	if _h.health - dmg <= 0.0 and second_wind_ready():
 		_h._second_wind()
 		return
 	var health_before: float = _h.health
@@ -242,7 +321,9 @@ func on_damage(final: int, packet: RefCounted) -> void:
 	if _h._roster_kit and _h._roster_kit.guard_left > 0.0:
 		# Audit des héros 2026-12-05 : le stock part du coup reçu avant la garde et l'armure (`packet.base`),
 		# sinon plus Brèche avait d'armure, moins elle stockait
-		_h._roster_kit.store_impact(maxf(float(packet.base), dmg), soft, packet.source)
+		# `guard_stock_uses_unscaled` : entre héros, le stock part du dégât avant l'échelle PvP (sinon il s'effondre)
+		var unscaled: bool = not duel_hit or bool(GameData.get_domain("pvp").get("combat", {}).get("guard_stock_uses_unscaled", true))
+		_h._roster_kit.store_impact(maxf(float(packet.base), dmg) if unscaled else dmg, soft, packet.source)
 		Audio.play(_h._attack_sfx("parry", "shield_block"), _h.global_position)
 		if _h.health <= 0.0:
 			_h._die()
@@ -271,12 +352,37 @@ func on_damage(final: int, packet: RefCounted) -> void:
 		return
 	var dir := _h.global_position - from
 	dir.y = 0.0
-	_h.apply_knockback(dir, knockback)
-	_h.velocity.y = 3.0
-	_h._hurt_ticks = iframes_ticks()
-	_h.apply_stagger(_h.hurt_stagger_ticks)
-	_h._cancel_attack()
-	_h._moves.cancel()
+	var stagger: int = _h.hurt_stagger_ticks
+	var interrupt := true
+	var duel := duel_hit
+	if duel:
+		# Débordement (lot 9, GDD D3) : Ténacité (F-P4), recul ×`knockback_mult` plafonné (F-P5), pas d'invulnérabilité
+		# de coup entre héros (`i_frames_global`) ; le compteur des monstres (`_hurt_ticks`) n'est pas touché
+		var combat: Dictionary = GameData.get_domain("pvp").get("combat", {})
+		var salvo: Object = packet.get_meta("pvp_salvo", null)
+		var control := PvpHeroCombat.hit_control(_h, stagger, knockback, dmg, PvpHeroCombat.match_tick(_h), salvo)
+		_h._duel_invuln_ticks = maxi(_h._duel_invuln_ticks, int(combat.get("i_frames_global", 0)))
+		if bool(control["light"]):
+			# Coup léger : dégâts seuls, éclair et son ; ni recul, ni étourdissement, ni attaque coupée
+			_h._flash(Color(1.0, 0.15, 0.1))
+			Audio.play("hurt", _h.global_position)
+			if _h.health <= 0.0:
+				_h._die()
+			return
+		stagger = int(control["stagger"])
+		knockback = float(control["knockback"])
+		interrupt = bool(control["interrupt"])
+	else:
+		_h._hurt_ticks = iframes_ticks()
+		if _h.pvp_team != "" and not bool(GameData.get_domain("pvp").get("combat", {}).get("monster_iframes_separate", true)):
+			_h._duel_invuln_ticks = maxi(_h._duel_invuln_ticks, _h._hurt_ticks)
+	_h.apply_knockback(dir, knockback)   # entre héros : recul plafonné, même sur une victime immunisée (F-P5)
+	if not duel or stagger > 0:
+		_h.velocity.y = 3.0
+		_h.apply_stagger(stagger)
+	if interrupt:
+		_h._cancel_attack()
+		_h._moves.cancel()
 	_h._flash(Color(1.0, 0.15, 0.1))
 	Audio.play("hurt", _h.global_position)
 	_h.add_shake(Feedback.trauma("hurt"))

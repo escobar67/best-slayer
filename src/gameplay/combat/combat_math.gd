@@ -16,13 +16,22 @@ static func resolve_damage(base: float, damage_stat: float, is_crit: bool, crit_
 		resistance: float, armor: float, physical: bool) -> int:
 	if base <= 0.0:
 		return 0
+	return maxi(1, roundi(resolve_damage_exact(base, damage_stat, is_crit, crit_damage, resistance, armor, physical)))
+
+
+## F1 sans l'arrondi ni le minimum de 1 : le même calcul en flottant (Débordement : la couche PvP met à l'échelle
+## puis amortit des PV flottants, `pvp.json > combat.fractional_health`).
+static func resolve_damage_exact(base: float, damage_stat: float, is_crit: bool, crit_damage: float,
+		resistance: float, armor: float, physical: bool) -> float:
+	if base <= 0.0:
+		return 0.0
 	var d := base * damage_stat
 	if is_crit:
 		d *= crit_damage
 	d *= (1.0 - resistance)
 	if physical:
 		d *= (1.0 - minf(armor / (armor + ARMOR_K), ARMOR_MAX))
-	return maxi(1, roundi(d))
+	return d
 
 
 ## F1 étape 0 : une cible invulnérable, morte ou alliée ignore le coup.

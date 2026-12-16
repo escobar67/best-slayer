@@ -418,9 +418,11 @@ static func hero_state(h: Node) -> Dictionary:
 		var v: Variant = h.get(pair[0])
 		if v != null and bool(v):
 			flags |= int(pair[1])
-	if h.has_method("is_invulnerable") and bool(h.call("is_invulnerable")):
+	# Débordement : les adversaires doivent voir ce qui vaut face aux héros, pas face aux monstres (lot 9, P6)
+	var pvp: bool = h.get("pvp_team") != null and str(h.get("pvp_team")) != "" and h.has_method("is_invulnerable_to_heroes")
+	if h.has_method("is_invulnerable") and bool(h.call("is_invulnerable_to_heroes" if pvp else "is_invulnerable")):
 		flags |= SnapshotCodec.HERO_INVULN
-	var hurt: Variant = h.get("_hurt_ticks")
+	var hurt: Variant = h.call("blink_ticks") if h.has_method("blink_ticks") else h.get("_hurt_ticks")
 	if hurt != null and int(hurt) > 0:
 		flags |= SnapshotCodec.HERO_BLINK
 	var ult := float(h.get("ult_charge")) / maxf(float(h.call("ult_max")), 0.001) if h.has_method("ult_max") else 0.0

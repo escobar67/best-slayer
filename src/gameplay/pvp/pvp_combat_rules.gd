@@ -47,6 +47,10 @@ static func soften(raw: float, max_health: float, ultimate: bool, cfg: Dictionar
 class SalvoTracker extends RefCounted:
 	var _raw := 0.0
 	var _kept := 0.0
+	## PV réellement retirés par cette salve après le plafond par seconde (flottant, sert au seuil d'interruption).
+	var admitted := 0.0
+	## Vrai dès que cette salve a contrôlé la victime : une action = un seul contrôle (Ténacité, lot 9 v2).
+	var controlled := false
 
 	## Retourne la part retenue du paquet `packet`.
 	func add(packet: float, max_health: float, ultimate: bool, cfg: Dictionary) -> float:
@@ -78,3 +82,87 @@ class BurstWindow extends RefCounted:
 		if kept > 0.0:
 			_entries.append([tick, kept])
 		return kept
+
+
+# --- Contrôles et invulnérabilités entre héros (lot 9, GDD D3 : F-P4 à F-P7 ; audit du 2026-12-13 §5) -------------
+
+## Ticks des contrôles encore dans la fenêtre de Ténacité (`tenacity_window_s`) au tick `tick`.
+## Exemple (3 s, 60 ticks/s) : [0, 100, 170] au tick 200 → [100, 170].
+static func controls_in_window(ticks: Array, tick: int, cfg: Dictionary, tps: int) -> Array:
+	var window := roundi(float(cfg.get("tenacity_window_s", 3.0)) * tps)
+	return ticks.filter(func(t: int) -> bool: return tick - t < window and t <= tick)
+
+
+## Ténacité : facteur de durée du prochain contrôle quand la victime en a déjà subi `k` dans la fenêtre.
+## `tenacity_factor`^k, puis 0 (immunité) à partir de `tenacity_immune_from`. Exemple (0,5 ; 2) : 1 ; 0,5 ; 0.
+static func tenacity_factor(k: int, cfg: Dictionary) -> float:
+	if k >= int(cfg.get("tenacity_immune_from", 2)):
+		return 0.0
+	return pow(float(cfg.get("tenacity_factor", 0.5)), float(maxi(k, 0)))
+
+
+## Durée (ticks) d'un contrôle de `base` ticks après `k` contrôles récents. Exemple : 15 → 15, 8, 0 (F-P4).
+static func tenacity_ticks(base: int, k: int, cfg: Dictionary) -> int:
+	return roundi(float(base) * tenacity_factor(k, cfg))
+
+
+## Vrai si une action qui a retiré `damage` PV (flottant, cumul de la salve) est un coup « lourd » : au moins
+## `interrupt_min_share` × PV max. Un coup léger ne fait que des dégâts : ni étourdissement, ni recul, ni contrôle
+## compté. Exemple (4 %) : 8 sur 200 PV → vrai ; 7,9 → faux.
+static func is_heavy(damage: float, max_health: float, cfg: Dictionary) -> bool:
+	return damage >= float(cfg.get("interrupt_min_share", 0.04)) * max_health
+
+
+## Recul P-Recul d'un héros par un héros : min(`knockback_mult` × K ; `knockback_max`). Exemple : 14 → 8,4 ; 40 → 17.
+static func knockback(k: float, cfg: Dictionary) -> float:
+	return minf(maxf(k, 0.0) * float(cfg.get("knockback_mult", 0.6)), float(cfg.get("knockback_max", 17.0)))
+
+
+## Vrai si un dash commencé depuis `age_ticks` ticks protège encore des héros (`dash_invuln_ticks`, F-P6).
+static func dash_invulnerable(age_ticks: int, cfg: Dictionary) -> bool:
+	return age_ticks < int(cfg.get("dash_invuln_ticks", 6))
+
+
+## Invulnérabilité d'un ultime face aux héros : [ticks pendant la préparation, ticks après le départ du coup].
+## Préparation : min(windup ; `ult_invuln_windup_max_s`) ; total borné par `ult_invuln_total_max_s`. Fenêtre d'un seul
+## tenant : si la préparation dépasse son maximum, le héros est déjà redevenu vulnérable et ne l'est plus après.
+## Exemple (0,3 ; 0,4) : Fantassin (windup 0,3, invulnérabilité 0,5) → [18, 6] ; Demain-9 (0,6 ; 1,4) → [18, 0].
+static func ult_invuln_ticks(windup_s: float, invuln_s: float, cfg: Dictionary, tps: int) -> Array:
+	var windup_max := float(cfg.get("ult_invuln_windup_max_s", 0.3))
+	var before := minf(maxf(windup_s, 0.0), windup_max)
+	var after := clampf(invuln_s - windup_s, 0.0, maxf(float(cfg.get("ult_invuln_total_max_s", 0.4)) - before, 0.0))
+	if windup_s > windup_max:
+		after = 0.0
+	return [roundi(before * tps), roundi(after * tps)]
+
+
+# --- Puissance, critique, jauge d'ultime (lot 9 v2 ; audit du 2026-12-13, F-E1 à F-E3 et §4.4) -------------------
+
+## F-E1 : multiplicateur d'un coup pour un bonus offensif brut `b` (hors cadence) et un gain de cadence `b_cad` de
+## l'action. La cadence entre dans le budget (`power_includes_cadence`) : le DPS suit `power(b + b_cad)`, chaque coup
+## vaut donc ce total divisé par (1 + b_cad). Exemple (K = 3) : b = 1, b_cad = 1 → 2,2 / 2 = 1,1 ; b = 2, b_cad = 0 → 2,2.
+static func power_factor(b: float, b_cad: float, cfg: Dictionary) -> float:
+	var cad := maxf(b_cad, 0.0) if bool(cfg.get("power_includes_cadence", true)) else 0.0
+	return power(b + cad, cfg) / (1.0 + cad)
+
+
+## F-E3 : facteur d'exécution et d'ultime d'un coup. Esquive lue : +`read_dodge_damage_bonus`, borné par
+## `execution_bonus_max` ; ultime : ×`ult_damage_mult`. Exemple : esquive lue sur un ultime → 1,25 × 1,25.
+static func execution_factor(empowered: bool, ultimate: bool, cfg: Dictionary) -> float:
+	var x := minf(1.0 + (float(cfg.get("read_dodge_damage_bonus", 0.25)) if empowered else 0.0), float(cfg.get("execution_bonus_max", 1.25)))
+	return x * (float(cfg.get("ult_damage_mult", 1.25)) if ultimate else 1.0)
+
+
+## F-E2 : chance qu'un critique déjà tiré avec la stat `crit_chance` reste critique face à un héros, pour que la
+## chance effective ne dépasse pas `crit_chance_max`. Exemple (0,5) : chance 0,75 → 2/3 ; chance 0,3 → 1.
+static func crit_keep_chance(crit_chance: float, cfg: Dictionary) -> float:
+	var cap := float(cfg.get("crit_chance_max", 0.5))
+	return 1.0 if crit_chance <= cap or crit_chance <= 0.0 else cap / crit_chance
+
+
+## Jauge d'ultime entre héros (§4.4) : 1 point par tranche de `per_share` × PV max retirée (`ult_gain_per_hp_share_*`).
+## Exemple (0,04) : 40 % des PV max → 10 points ; une vie entière → 25.
+static func ult_points(damage: float, max_health: float, per_share: float) -> float:
+	if damage <= 0.0 or max_health <= 0.0 or per_share <= 0.0:
+		return 0.0
+	return damage / max_health / per_share
