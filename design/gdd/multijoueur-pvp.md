@@ -402,6 +402,16 @@ la précédente.
 - **Emotes** : sans effet de jeu, sans son plein écran, jamais au-dessus de la tête d'un allié ; un joueur peut couper
   les emotes de l'adversaire.
 
+**Implémenté le 2026-12-15 (Claude, `/bs-avance`)** — malédictions et cadeau dans `debordement_director.gd`, réglages
+`pvp.json > modes.debordement > curses / gift`. Choix faits seuls, à valider : Brouillard = la Nuit néon tombe en fondu
+(1,2 s) sur l'écran des joueurs de l'équipe maudite (leur moitié : hors Brèche ils y sont tous) ; Chair lourde = saut
+et dash ×0,8 par les stats `jump_velocity_mult` et `dash_speed_mult` (durée en l'air et distance de dash −20 %),
+signe = chaînes lestées aux chevilles et écailles de rouille, couleur de l'équipe qui maudit ; cadeau = caisse de fer
+noirci (ni bois ni or), ruban de l'envoyeur, crâne, mèche qui raccourcit, posé à 14 m du centre devant les défenseurs
+(couloirs z 0 / +8 / −8), ouvert au contact par l'équipe visée seulement ; l'explosion d'un cadeau ignoré ne blesse que
+l'équipe visée (dégâts du Pétard × vague × rattrapage). Prix : `troll_costs` du 2026-12-13 (15 / 15 / 5 × s(w)), pas
+ceux du tableau ci-dessus. Pas encore fait : confirmation par un 2e allié au-delà de 30 Rancune, mini-boss envoyable.
+
 **Rapport avec le système 30 (Emotes & trolling)** : ce document définit le trolling **qui change la partie**
 (Rancune, envois, Pétard, cadeau), qui appartient aux règles du mode (système 23). Le système 30 garde la partie
 **cosmétique** : catalogue d'emotes, tags, danses, roue de communication, sons de raillerie et réglages pour les

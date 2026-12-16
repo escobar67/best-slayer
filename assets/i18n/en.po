@@ -4766,3 +4766,30 @@ msgstr "Black Iron"
 
 msgid "braise"
 msgstr "Embers"
+
+msgid "pvp.refuse.active"
+msgstr "already cursed"
+
+msgid "%d. %s — %d"
+msgstr "%d. %s — %d"
+
+msgid "Un cadeau de l'adversaire est arrivé chez vous…"
+msgstr "A gift from the enemy has arrived on your side…"
+
+msgid "Maudits par l'adversaire : %s"
+msgstr "Cursed by the enemy: %s"
+
+msgid "MAUDITS — %s"
+msgstr "CURSED — %s"
+
+msgid "Le cadeau ignoré a explosé !"
+msgstr "The ignored gift exploded!"
+
+msgid "Cadeau : +%d or"
+msgstr "Gift: +%d gold"
+
+msgid "Cadeau piégé : %d Pétards !"
+msgstr "Trapped gift: %d Firecrackers!"
+
+msgid "%s %d s"
+msgstr "%s %d s"

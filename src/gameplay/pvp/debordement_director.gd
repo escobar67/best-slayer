@@ -24,6 +24,10 @@ const MatchState := preload("res://src/gameplay/pvp/pvp_match_state.gd")
 const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 const PvpEconomy := preload("res://src/gameplay/pvp/pvp_economy.gd")
 const CentreBoss := preload("res://src/gameplay/pvp/centre_boss.gd")
+const Fx := preload("res://src/core/fx.gd")
+const PoisonedGift := preload("res://src/gameplay/pvp/poisoned_gift.gd")
+const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
+const HeavyCurseFx := preload("res://src/vfx/heavy_curse_fx.gd")
 
 ## Brèches ouvertes, fermées ou annoncées : `warn` vrai pendant l'annonce.
 signal breaches_changed(open: bool, warn: bool)
@@ -31,6 +35,10 @@ signal breaches_changed(open: bool, warn: bool)
 signal send_resolved(team: String, kind: String, ok: bool, reason: String)
 ## Envoi parti de `team` vers l'autre moitié.
 signal send_launched(team: String, kind: String, units: int)
+## Malédiction `kind` posée (`active` vrai) ou levée sur l'équipe `team`, envoyée par `sender`.
+signal curse_changed(team: String, kind: String, active: bool, sender: String)
+## Cadeau empoisonné ouvert par `hero` : `outcome` = {"gold": n} ou {"petards": n} ; ou explosé (`outcome` = {}).
+signal gift_resolved(team: String, outcome: Dictionary, exploded: bool)
 ## Mort subite commencée.
 signal sudden_death_started
 ## Partie jouée jusqu'au bout : `winner` = « rouge », « bleu » ou « » (nul).
@@ -70,6 +78,13 @@ var _wave_track := {}
 var _tier_timer := 0.0
 ## Boss commun du centre (`centre_boss.gd`).
 var centre_boss: Node
+## Malédictions en cours : équipe → {kind: {"until": s, "sender": équipe}} (GDD D5).
+var curses := {"rouge": {}, "bleu": {}}
+## Cadeaux posés : [{node, target, sender, until, tier}].
+var _gifts: Array = []
+var _gifts_opened := 0
+
+const HEAVY_SOURCE := "pvp_curse_heavy"
 
 
 ## Branche le directeur sur la partie. Les Foreuses viennent de `p_layout_node.foreuses`.
@@ -182,8 +197,10 @@ func place_heroes(heroes: Array) -> void:
 			hero.global_position = pts[i]
 			var pivot := hero.get_node_or_null("CameraPivot") as Node3D
 			if pivot != null:
-				# caméra tournée vers le mur central (l'autre moitié en fond)
-				pivot.global_rotation.y = PI * 0.5 if team == "rouge" else -PI * 0.5
+				# caméra tournée vers le mur central (l'autre moitié en fond) : l'avant du pivot (−Z) tourné de θ regarde
+				# (−sin θ, 0, −cos θ) ; −π/2 regarde +x (rouge, à x < 0), +π/2 regarde −x (bleu). Avant le 2026-12-15 les
+				# signes étaient inversés : chaque joueur démarrait face à sa propre Foreuse.
+				pivot.global_rotation.y = Rules.facing_wall_yaw(team)
 
 
 ## Point de réapparition d'un héros : devant sa Foreuse, à la place de son rang dans l'équipe.
@@ -229,6 +246,8 @@ func _physics_process(delta: float) -> void:
 	state.call("advance_clock", t)
 	_update_breaches(t)
 	_update_overflow(t, delta)
+	_update_curses(t)
+	_update_gifts(t)
 	_tier_timer -= delta
 	if _tier_timer <= 0.0:
 		_tier_timer = 1.0
@@ -335,6 +354,7 @@ func _finish(p_winner: String, reason: String) -> void:
 		return
 	finished = true
 	winner = p_winner
+	_clear_curses_and_gifts()
 	decided.emit(winner, reason)
 	if not is_instance_valid(server):
 		return
@@ -405,10 +425,16 @@ func menu_entries(team: String) -> Array:
 	for kind: Variant in deb.get("menu", []):
 		var k := str(kind)
 		var price := PvpEconomy.send_price(k, w, deb, waves_cfg)
-		var units := PvpEconomy.send_units(k, w, deb, waves_cfg) if (deb.get("send_units", {}) as Dictionary).has(k) else 1
+		var nature := Rules.send_nature(k, deb)
+		if nature == "":
+			continue
+		var units := PvpEconomy.send_units(k, w, deb, waves_cfg) if (deb.get("send_units", {}) as Dictionary).has(k) \
+			else (1 if nature == "monsters" else 0)
 		var reason := ""
 		if not PvpEconomy.send_unlocked(k, t, deb):
 			reason = "locked"
+		elif nature == "curse" and curse_active(Rules.other(team), k):
+			reason = "active"
 		elif t - float(_last_send[team]) < float(deb.get("troll_cooldown_s", 10.0)):
 			reason = "cooldown"
 		elif rancune(team) < float(price):
@@ -426,13 +452,17 @@ func _unlock_s(kind: String) -> float:
 
 ## Demande d'envoi de `team` (joueur ou bot) : refus ou départ des monstres chez l'adversaire. Serveur seul.
 func request_send(team: String, kind: String, affix := "") -> Dictionary:
-	if finished or not (deb.get("sends", {}) as Dictionary).has(kind) or not (deb.get("menu", []) as Array).has(kind):
+	var nature := Rules.send_nature(kind, deb)
+	if finished or nature == "" or not (deb.get("menu", []) as Array).has(kind):
 		send_resolved.emit(team, kind, false, "unknown")
 		return {"ok": false, "reason": "unknown"}
 	var t := clock()
 	if t - float(_last_send.get(team, -INF)) < float(deb.get("troll_cooldown_s", 10.0)):
 		send_resolved.emit(team, kind, false, "cooldown")
 		return {"ok": false, "reason": "cooldown"}
+	if nature == "curse" and curse_active(Rules.other(team), kind):
+		send_resolved.emit(team, kind, false, "active")
+		return {"ok": false, "reason": "active"}
 	var w := maxi(int(wave_manager.get("current_wave")), 1)
 	var r: Dictionary = state.call("try_send", team, kind, t, w)
 	send_resolved.emit(team, kind, bool(r["ok"]), str(r.get("reason", "")))
@@ -443,6 +473,15 @@ func request_send(team: String, kind: String, affix := "") -> Dictionary:
 	var tier := int(r.get("tier", 0))
 	var hp_mult := float((deb.get("catchup_hp_mult", [1.0, 1.25, 1.5]) as Array)[clampi(tier, 0, 2)])
 	var dmg_mult := float((deb.get("catchup_dmg_mult", [1.0, 1.1, 1.2]) as Array)[clampi(tier, 0, 2)])
+	if nature == "curse":
+		_apply_curse(target, kind, team, t)
+		send_launched.emit(team, kind, 0)
+		return r
+	if nature == "gift":
+		_drop_gift(target, team, int(_send_index[team]), tier, t)
+		_send_index[team] = int(_send_index[team]) + 1
+		send_launched.emit(team, kind, 1)
+		return r
 	var entries := Rules.send_entries(kind, int(r["units"]), deb, affix)
 	var center := Rules.send_arrival(target, int(_send_index[team]), layout, half, deb)
 	_send_index[team] = int(_send_index[team]) + 1
@@ -480,3 +519,213 @@ func _auto_send(t: float) -> void:
 				if bool(r.get("ok", false)):
 					_auto_cursor[team] = int(_auto_cursor[team]) + k + 1
 				break
+
+
+# --- Malédictions (GDD D5) -----------------------------------------------------------------------
+
+## Vrai si l'équipe `team` subit la malédiction `kind`.
+func curse_active(team: String, kind: String) -> bool:
+	return (curses.get(team, {}) as Dictionary).has(kind)
+
+
+## Secondes restantes de la malédiction `kind` sur `team` (0 si aucune).
+func curse_seconds_left(team: String, kind: String) -> float:
+	var c: Dictionary = (curses.get(team, {}) as Dictionary).get(kind, {})
+	return maxf(0.0, float(c.get("until", 0.0)) - clock()) if not c.is_empty() else 0.0
+
+
+func _apply_curse(target: String, kind: String, sender: String, t: float) -> void:
+	(curses[target] as Dictionary)[kind] = {"until": t + Rules.curse_duration(kind, deb), "sender": sender}
+	if kind == "curse_heavy":
+		for h: Node in _team_heroes(target, false):
+			_set_heavy(h, true)
+	curse_changed.emit(target, kind, true, sender)
+	_apply_curse_view()
+
+
+func _update_curses(t: float) -> void:
+	for team: String in Rules.TEAMS:
+		var list: Dictionary = curses[team]
+		for kind: String in list.keys():
+			if t >= float((list[kind] as Dictionary)["until"]):
+				var sender := str((list[kind] as Dictionary)["sender"])
+				list.erase(kind)
+				if kind == "curse_heavy":
+					for h: Node in _team_heroes(team, false):
+						_set_heavy(h, false)
+				curse_changed.emit(team, kind, false, sender)
+				_apply_curse_view()
+		# un héros qui réapparaît pendant la Chair lourde la garde
+		if list.has("curse_heavy"):
+			for h: Node in _team_heroes(team, false):
+				_set_heavy(h, true)
+
+
+## Chair lourde : saut et dash ×`move_mult` (la distance baisse d'autant ; la recharge ne change pas).
+func _set_heavy(hero: Node, on: bool) -> void:
+	var block: Variant = hero.get("stat_block")
+	if block == null:
+		return
+	var has := bool(hero.get_meta(HEAVY_SOURCE, false))
+	if on == has:
+		return
+	hero.set_meta(HEAVY_SOURCE, on)
+	if on:
+		var mult := float(((deb.get("curses", {}) as Dictionary).get("curse_heavy", {}) as Dictionary).get("move_mult", 0.8))
+		block.call("add_modifier", &"jump_velocity_mult", "mult", mult, HEAVY_SOURCE)
+		block.call("add_modifier", &"dash_speed_mult", "mult", mult, HEAVY_SOURCE)
+	else:
+		block.call("remove_source", HEAVY_SOURCE)
+	# sur le corps (qui tourne avec le héros) : les chaînes traînent derrière lui
+	var holder: Node = hero.get_node_or_null("Body") if hero.has_node("Body") else hero
+	var fx: Node = holder.get_node_or_null("HeavyCurseFx")
+	if on and fx == null and holder is Node3D:
+		fx = HeavyCurseFx.new()
+		fx.name = "HeavyCurseFx"
+		fx.set("tint", Color(send_color(Rules.other(team_of(hero)))))
+		holder.add_child(fx)
+	elif not on and fx != null:
+		fx.queue_free()
+
+
+## Brouillard : la Nuit néon s'abat sur l'écran du joueur de ce poste quand son équipe est maudite (sa moitié).
+func _apply_curse_view() -> void:
+	var on := curse_active(local_team, "curse_fog")
+	for n: Node in get_tree().get_nodes_in_group("neon_night"):
+		n.call("set_forced", on)
+
+
+# --- Cadeau empoisonné (GDD D5) ------------------------------------------------------------------
+
+func _drop_gift(target: String, sender: String, send_index: int, tier: int, t: float) -> void:
+	var gift_cfg: Dictionary = deb.get("gift", {})
+	var pos := Rules.gift_drop(target, send_index, deb, layout, half)
+	var g := PoisonedGift.new()
+	g.director = self
+	g.target_team = target
+	g.sender_team = sender
+	g.ribbon = Color(send_color(sender))
+	var parent := get_parent() if get_parent() != null else self
+	parent.add_child(g)
+	g.global_position = Vector3(pos.x, 0.05, pos.z)
+	g.call("set_open_radius", float(gift_cfg.get("open_radius", 1.2)))
+	_gifts.append({"node": g, "target": target, "sender": sender, "born": t,
+		"until": t + float(gift_cfg.get("fuse_s", 20.0)), "tier": tier})
+
+
+## Cadeaux posés encore fermés (pour les tests et l'interface).
+func gifts() -> Array:
+	return _gifts.map(func(e: Dictionary) -> Node: return e["node"])
+
+
+func _gift_entry(node: Node) -> Dictionary:
+	for e: Dictionary in _gifts:
+		if e["node"] == node:
+			return e
+	return {}
+
+
+## Un héros touche un cadeau : seul un héros de l'équipe visée l'ouvre. Serveur seul. Retourne l'issue ({} = refus).
+func open_gift(node: Node, hero: Node) -> Dictionary:
+	var e := _gift_entry(node)
+	if e.is_empty() or finished or not Rng.is_authority() or not is_instance_valid(hero) or bool(hero.get("_dead")):
+		return {}
+	if team_of(hero) != str(e["target"]):
+		return {}
+	var stream: RefCounted = Rng.stream("events") if Rng.get_state() == Rng.State.SEEDED else null
+	# hors partie à graine (scène lancée seule) : suite déterministe à pas d'or (0,618…) plutôt qu'un or garanti ;
+	# jamais de hasard global (rng_lint_test)
+	_gifts_opened += 1
+	var roll := float(stream.call("float01")) if stream != null else fposmod(float(_gifts_opened) * 0.618034, 1.0)
+	var outcome := Rules.gift_outcome(roll, _avg_level(str(e["target"])), deb)
+	var at := (node as Node3D).global_position
+	if outcome.has("gold"):
+		var slot := int(server.call("slot_of_hero", hero)) if is_instance_valid(server) else 0
+		if slot > 0:
+			server.call("grant", slot, {"gold": int(outcome["gold"])})
+		var gold_sound := str((GameData.get_domain("currencies").get("feedback", {}) as Dictionary).get("sound_gold", ""))
+		if gold_sound != "":
+			Audio.play(gold_sound, at)
+	else:
+		_gift_petards(e, at, int(outcome["petards"]))
+	_close_gift(e)
+	gift_resolved.emit(str(e["target"]), outcome, false)
+	return outcome
+
+
+func _gift_petards(e: Dictionary, at: Vector3, count: int) -> void:
+	var tier := int(e["tier"])
+	var share := 0.0
+	# les Pétards du cadeau comptent dans le plafond d'envoyés vivants (`max_sent_alive`)
+	var alive: Dictionary = state.get("sent_alive")
+	var target := str(e["target"])
+	count = mini(count, maxi(int(deb.get("max_sent_alive", 12)) - int(alive.get(target, 0)), 0))
+	alive[target] = int(alive.get(target, 0)) + count
+	var spread := float((deb.get("gift", {}) as Dictionary).get("petard_spread", 1.8))
+	for i in count:
+		var a := TAU * float(i) / float(maxi(count, 1))
+		var pos := Rules.fold(at + Vector3(cos(a), 0.0, sin(a)) * spread, target, layout, half)
+		wave_manager.call("spawn_pvp", {"type": "petard", "elite": false, "affix": "", "_zone": str(e["target"]),
+			"_sent_by": str(e["sender"]), "_price_share": share, "_tier": tier,
+			"_hp_mult": float((deb.get("catchup_hp_mult", [1.0]) as Array)[clampi(tier, 0, 2)]),
+			"_dmg_mult": float((deb.get("catchup_dmg_mult", [1.0]) as Array)[clampi(tier, 0, 2)])}, pos)
+
+
+func _close_gift(e: Dictionary) -> void:
+	_gifts.erase(e)
+	var node: Node = e["node"]
+	if is_instance_valid(node):
+		node.set("opened", true)
+		node.queue_free()
+
+
+func _update_gifts(t: float) -> void:
+	for e: Dictionary in _gifts.duplicate():
+		var node: Node = e["node"]
+		if not is_instance_valid(node):
+			_gifts.erase(e)
+			continue
+		var span := maxf(float(e["until"]) - float(e["born"]), 0.01)
+		node.set("fuse_ratio", clampf((float(e["until"]) - t) / span, 0.0, 1.0))
+		if t >= float(e["until"]):
+			_explode_gift(e)
+
+
+## Cadeau ignoré : il explose comme un Pétard envoyé (dégâts et rayon du Pétard, renforcés comme l'envoi) et ne blesse
+## que l'équipe visée.
+func _explode_gift(e: Dictionary) -> void:
+	var node := e["node"] as Node3D
+	var at := node.global_position + Vector3(0.0, 0.4, 0.0)
+	var petard: Dictionary = (GameData.get_domain("enemies").get("types", {}) as Dictionary).get("petard", {})
+	var tier := int(e["tier"])
+	var w := maxi(int(wave_manager.get("current_wave")), 1)
+	var dmg := float(petard.get("damage", 30)) * WaveComposer.damage_multiplier(w, waves_cfg) \
+		* float((deb.get("catchup_dmg_mult", [1.0]) as Array)[clampi(tier, 0, 2)])
+	var radius := float((deb.get("gift", {}) as Dictionary).get("radius", petard.get("radius", 3.0)))
+	var kb := float(petard.get("knockback", 9.0))
+	for h: Node3D in _team_heroes(str(e["target"]), true):
+		var d := h.global_position - at
+		d.y = 0.0
+		if d.length() <= radius:
+			Combat.hit(h, dmg, at, kb, {"team": "enemy", "type": str(petard.get("damage_type", "feu")), "area": true})
+	Audio.play("petard_explosion", at)
+	var parent := node.get_parent()
+	Fx.explosion(parent, at, radius)
+	Feedback.shake_near("petard_explosion", at)
+	_close_gift(e)
+	gift_resolved.emit(str(e["target"]), {}, true)
+
+
+## Fin de partie : malédictions levées (stats, nuit) et cadeaux retirés sans explosion.
+func _clear_curses_and_gifts() -> void:
+	for team: String in Rules.TEAMS:
+		var list: Dictionary = curses[team]
+		for kind: String in list.keys():
+			var sender := str((list[kind] as Dictionary)["sender"])
+			list.erase(kind)
+			curse_changed.emit(team, kind, false, sender)
+		for h: Node in _team_heroes(team, false):
+			_set_heavy(h, false)
+	_apply_curse_view()
+	for e: Dictionary in _gifts.duplicate():
+		_close_gift(e)

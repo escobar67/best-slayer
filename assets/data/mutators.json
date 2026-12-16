@@ -12,6 +12,10 @@
 	"banner_delay": 0.6,
 	"banner_seconds": 6.0,
 	"neon_night": {
+		"_doc_curse": "Malédiction Brouillard du Débordement : même nuit, fondu de curse_fade_s s, brume ×curse_fog_mult (au moins curse_fog_min).",
+		"curse_fade_s": 1.2,
+		"curse_fog_mult": 3.0,
+		"curse_fog_min": 0.02,
 		"ambient_mult": 0.75,
 		"sun_mult": 0.4,
 		"sky_mult": 0.25,
