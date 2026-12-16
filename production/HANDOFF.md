@@ -11,6 +11,48 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 6, branche locale `lot6-work`, commits NON poussés) :
+  **entrée dans le jeu, salon 2v2 et écran de fin du Débordement** (Story PVP-LOT6 ; juge : « aucune entrée dans le
+  jeu : F6 éditeur seulement », « résultat par équipe », « écran de fin PvP »). Accueil : entrée « Débordement (2v2) »
+  après « Lancer une partie » (`main_menu.gd`, clavier et manette). Salon `src/ui/pvp_lobby_screen.gd` (règles pures
+  `pvp_lobby_model.gd`) : deux équipes de deux emplacements, joueur en 1 (héros débloqués), trois bots au héros choisi
+  ou « aléatoire » tiré d'après la graine ; « valider » sur une carte = héros suivant, chevrons à la souris, Lancer,
+  Retour (Échap / B). Les choix passent par `MatchSettings.pvp_roster` : `debordement_arena.gd` les recopie dans
+  `players` à son entrée et les rend à sa sortie ; lancée seule (F6, tests), elle garde ses valeurs d'essai. Écran de
+  fin `src/ui/pvp_end_screen.gd` (modèle `pvp_end_model.gd`), monté par `hud.gd > _show_pvp_end` à la place du bilan
+  solo : résultat du poste, raison (Foreuse détruite, temps écoulé, égalité, mort subite), par équipe Foreuse restante,
+  Rancune dépensée et envois, par joueur dégâts aux héros et monstres tués ; Rejouer / Salon / Menu derrière le verrou
+  de fin. Bilan tenu par le directeur (`src/gameplay/pvp/pvp_match_stats.gd`, `end_reason`). Style v3 « fer forgé »
+  (`pvp_menu_parts.gd`, couleurs de `forge_sheet.gd`), voile sombre, aucune illustration. Réglages
+  `hud.json > pvp_menus`, data_version 258. Tests : `tests/unit/ui/pvp_lobby_model_test.gd`, `pvp_end_model_test.gd`,
+  `tests/integration/pvp/pvp_menus_flow_test.gd` ; `tutorial_test.gd` attend la nouvelle entrée de l'accueil.
+  Non fait : aucune capture ni essai à l'œil (VM chargée) : lancer `tools/qa/capture_pvp_menus.gd` (accueil, salon,
+  trois fins, 1600×900) puis valider le rendu ; Rancune et envois sont par équipe (un envoi n'a pas d'auteur dans
+  `request_send`) ; pas de moment 3D ni de son propre à la fin PvP ; la carte de héros du salon reste la carte Céleste
+  (arrondie, focus ivoire) ; héros verrouillés interdits au joueur seulement ; `design/ux/style-interface.md` et le GDD
+  ne décrivent pas encore ces écrans ; pas de graine saisissable au salon.
+  **Passe 2 (même jour, juge extérieur 5,5/10 : `/mnt/project-files/audits/pvp-final-2026-12-16/juge-lot6-menus.md`)**,
+  `main` (lot 9) fusionné dans la branche, data_version 262. P0 : `MatchSettings.pvp_choices` garde les choix bruts du
+  salon (« Changer d'équipes » le rouvre tel quel, bots « aléatoires » et héros du joueur compris) ; graine de partie
+  à 0 (celle du salon ne tire que les héros) ; « Rejouer » passe par `hud.gd > _replay_pvp` et l'écran de chargement
+  du mode avec ses quatre joueurs (`PvpLobbyModel.loading_info`). P1 : bilan par joueur étendu
+  (`pvp_match_stats.gd` : héros mis à terre, K.O. subis, dégâts à la Foreuse, dégâts aux héros bornés à la vie
+  retirée ; boss communs par équipe), meilleure valeur de chaque colonne en or clair, Foreuse en libellé 22 px et
+  jauge de 8 px, son de victoire, titre qui monte, panneaux décalés, `delay_s` 2,0, pastilles de touches, voile 0,9,
+  noms et barres de vie 3D masqués ; salon : carte de héros « fer forgé » (`hero_card.gd > forged`), carte
+  « Aléatoire » en vignettes, gauche / droite = héros précédent / suivant, focus d'ouverture sur « Lancer », Start
+  lance, un seul lancement, voile 0,86 et plus d'illustration derrière ; Foreuses : une décimale si les entiers sont
+  égaux, jamais « 0 % » tant qu'il reste des PV ; difficulté « normal » forcée dans l'arène puis rendue ; abandon du
+  menu pause → `debordement_director.gd > abandon_local` → écran de fin « Partie abandonnée » sans « Rejouer »,
+  `pvp_roster` vidé. P2 : vocabulaire (« Vous / Allié (bot) / Adversaire (bot) », « Changer d'équipes », « Retour à
+  l'accueil », « Victorieuse »), règle du mode en sous-titre du salon et sous l'entrée de l'accueil, règle d'équipe
+  unique (`PvpHeroCombat.team_for_slot`), liste oubliée à la fermeture du salon. Tests : « Rejouer » charge vraiment
+  une deuxième arène (scène courante, sans remplaçant), vrais coups par `Combat.hit`, vrai envoi, abandon.
+  Captures `production/qa/evidence/pvp-menus/` (accueil, salon, victoire, défaite, égalité, abandon), une vue par
+  processus : sous rendu logiciel une arène prend environ 3 min 30, la suite de trois arènes du premier script
+  dépassait le temps imparti ; sans écran, trois arènes de suite se chargent sans erreur. Non fait : caméra tenue sur
+  la Foreuse qui tombe, son de défaite et d'égalité (aucun son dédié dans `audio.json`), GDD et
+  `design/ux/style-interface.md`, essai manette en main.
 - 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 5, branche locale `lot5-work`, commits NON
   poussés) : **HUD PvP du Débordement au style v3 fer forgé** (Story PVP-LOT5), deux passes (la 2e après un juge
   extérieur : `/mnt/project-files/audits/pvp-final-2026-12-16/juge-lot5-hud.md`). `src/ui/debordement_hud.gd` assemble

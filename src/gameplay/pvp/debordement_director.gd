@@ -21,6 +21,7 @@ const Rng := preload("res://src/core/rng.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
 const MatchState := preload("res://src/gameplay/pvp/pvp_match_state.gd")
+const MatchStats := preload("res://src/gameplay/pvp/pvp_match_stats.gd")
 const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 const PvpEconomy := preload("res://src/gameplay/pvp/pvp_economy.gd")
 const CentreBoss := preload("res://src/gameplay/pvp/centre_boss.gd")
@@ -74,6 +75,11 @@ var local_team := "rouge"
 var sudden := false
 var winner := ""
 var finished := false
+## Raison de la fin de partie (« foreuse », « timeout » ; « » tant qu'elle n'est pas décidée) : lue par l'écran de fin.
+var end_reason := ""
+## Bilan pour l'écran de fin PvP (`pvp_match_stats.gd`) : dégâts aux héros par emplacement, Rancune et envois par équipe.
+var stats: RefCounted = MatchStats.new()
+var _hp_seen := {}
 
 var _breach := {"open": false, "warn": false, "index": -1}
 var _return_at := -1.0
@@ -136,15 +142,52 @@ func setup(p_wave_manager: Node, p_server: Node, p_layout_node: Node, p_half: fl
 			f.connect("destroyed", _on_foreuse_destroyed)
 	PvpHeroCombat.duels_open = false
 	Combat.events().killed.connect(_on_killed)
+	Combat.events().hit_landed.connect(_on_hit_landed)
 	centre_boss = CentreBoss.new()
 	add_child(centre_boss)
 	centre_boss.call("setup", self)
+	centre_boss.connect("defeated", func(boss_winner: String, _damage: Dictionary, _reward: Dictionary) -> void:
+		stats.call("add_boss", boss_winner))
 
 
 func _exit_tree() -> void:
 	PvpHeroCombat.reset_match_state()
 	if Combat.events().killed.is_connected(_on_killed):
 		Combat.events().killed.disconnect(_on_killed)
+	if Combat.events().hit_landed.is_connected(_on_hit_landed):
+		Combat.events().hit_landed.disconnect(_on_hit_landed)
+
+
+## Bilan de l'écran de fin : coup d'un héros sur un héros adverse (dégâts bornés à la vie qu'il lui restait : le coup
+## fatal ne gonfle pas le total) ou sur la Foreuse adverse (PV retirés, F-P10).
+func _on_hit_landed(packet: RefCounted, target: Object) -> void:
+	if finished or not is_instance_valid(server) or not (target is Node):
+		return
+	var src := packet.get("source") as Node
+	if src == null or not is_instance_valid(src) or team_of(src) == "":
+		return
+	var slot := int(server.call("slot_of_hero", src))
+	var dealt := int(packet.get("final_damage"))
+	if PvpHeroCombat.is_duel(packet, target):
+		var id := (target as Node).get_instance_id()
+		var before := float(_hp_seen.get(id, float(dealt)))
+		stats.call("add_hero_damage", slot, mini(dealt, ceili(before)))
+		_hp_seen[id] = maxf(before - float(dealt), 0.0)
+	elif dealt > 0 and target == foreuse(Rules.other(team_of(src))):
+		stats.call("add_foreuse_damage", slot, Rules.hero_hit_loss(_is_defended(Rules.other(team_of(src))), deb))
+
+
+## Vie de chaque héros au début du tick (pour borner les dégâts comptés au bilan).
+func _note_hero_health() -> void:
+	for h: Variant in server.call("heroes"):
+		if is_instance_valid(h) and (h as Node).get("health") != null:
+			_hp_seen[(h as Node).get_instance_id()] = float((h as Node).get("health"))
+
+
+## Abandon du joueur local en partie locale (menu pause) : la partie se termine, l'équipe adverse l'emporte et
+## l'écran de fin dit « Partie abandonnée ».
+func abandon_local() -> void:
+	_finish(Rules.other(local_team_now()), "abandoned")
 
 
 ## Horloge du mode (s) : celle de la partie, plus le décalage d'essai.
@@ -280,6 +323,7 @@ func _physics_process(delta: float) -> void:
 	if not bool(wave_manager.get("_match_started")):
 		return
 	var t := clock()
+	_note_hero_health()
 	state.call("advance_clock", t)
 	_update_breaches(t)
 	_update_overflow(t, delta)
@@ -463,6 +507,7 @@ func _finish(p_winner: String, reason: String) -> void:
 		return
 	finished = true
 	winner = p_winner
+	end_reason = reason
 	_clear_curses_and_gifts()
 	for team: String in _pending.keys():
 		cancel_pending(team)
@@ -475,7 +520,16 @@ func _finish(p_winner: String, reason: String) -> void:
 # --- Rancune -------------------------------------------------------------------------------------
 
 func _on_killed(victim: Object, killer: Object) -> void:
-	if finished or not (victim is Node) or not (victim as Node).has_meta("pvp_zone"):
+	if finished or not (victim is Node):
+		return
+	if team_of(victim) != "" and victim.get("hero_id") != null and is_instance_valid(server):
+		# Héros mis à terre : K.O. subi, et crédit au héros adverse qui a porté le coup (bilan de l'écran de fin)
+		var by := 0
+		if killer is Node and is_instance_valid(killer) and team_of(killer) != "" and team_of(killer) != team_of(victim):
+			by = int(server.call("slot_of_hero", killer as Node))
+		stats.call("add_ko", by, int(server.call("slot_of_hero", victim as Node)))
+		return
+	if not (victim as Node).has_meta("pvp_zone"):
 		return
 	var v := victim as Node
 	var zone := str(v.get_meta("pvp_zone"))
@@ -701,6 +755,7 @@ func _request(team: String, kind: String, affix: String, by_slot: int, confirmed
 	send_resolved.emit(team, kind, bool(r["ok"]), str(r.get("reason", "")))
 	if not bool(r["ok"]):
 		return r
+	stats.call("add_send", team, int(r.get("price", 0)))
 	_last_send[team] = t
 	var target := Rules.other(team)
 	var tier := int(r.get("tier", 0))

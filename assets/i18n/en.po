@@ -4899,6 +4899,130 @@ msgstr "Trapped gift: %d Firecrackers!"
 msgid "%s %d s"
 msgstr "%s %d s"
 
+# Salon 2v2 et écran de fin du Débordement (pvp_lobby_screen.gd, pvp_end_screen.gd), plan PvP lot 6
+msgid "menu.debordement"
+msgstr "Overflow (2v2)"
+
+msgid "pvp.lobby.title"
+msgstr "The Overflow"
+
+msgid "pvp.lobby.subtitle"
+msgstr "Defend your Drill. Destroy theirs."
+
+msgid "pvp.team.mine"
+msgstr "Your team"
+
+msgid "pvp.team.theirs"
+msgstr "Enemy team"
+
+msgid "pvp.lobby.you"
+msgstr "You"
+
+msgid "pvp.lobby.bot"
+msgstr "Bot"
+
+msgid "pvp.lobby.random"
+msgstr "Random"
+
+msgid "pvp.lobby.random_role"
+msgstr "Hero drawn at launch"
+
+msgid "pvp.lobby.launch"
+msgstr "Start"
+
+msgid "pvp.end.lobby"
+msgstr "Change teams"
+
+msgid "pvp.end.menu"
+msgstr "Back to title"
+
+msgid "pvp.end.sudden"
+msgstr "Sudden death."
+
+msgid "pvp.end.reason.foreuse_won"
+msgstr "The enemy Drill is destroyed."
+
+msgid "pvp.end.reason.foreuse_lost"
+msgstr "Your Drill is destroyed."
+
+msgid "pvp.end.reason.foreuse_draw"
+msgstr "Both Drills fell at the same time."
+
+msgid "pvp.end.reason.timeout_won"
+msgstr "Time is up. Your Drill took less damage."
+
+msgid "pvp.end.reason.timeout_lost"
+msgstr "Time is up. Your Drill took more damage."
+
+msgid "pvp.end.reason.timeout_draw"
+msgstr "Time is up. The Drills are tied."
+
+msgid "pvp.end.reason.other"
+msgstr "Match over."
+
+msgid "pvp.end.time"
+msgstr "Duration: %s"
+
+msgid "pvp.end.team_line"
+msgstr "Grudge spent %d  ·  Sends %d  ·  Shared bosses %d"
+
+msgid "pvp.end.winner_tag"
+msgstr "Victorious"
+
+msgid "pvp.end.col_player"
+msgstr "Player"
+
+msgid "pvp.end.col_hero_damage"
+msgstr "Hero\ndamage"
+
+msgid "pvp.end.col_kills"
+msgstr "Monsters\nkilled"
+
+msgid "pvp.end.title.won"
+msgstr "VICTORY"
+
+msgid "pvp.end.title.lost"
+msgstr "DEFEAT"
+
+msgid "pvp.end.title.draw"
+msgstr "DRAW"
+
+msgid "pvp.end.reason.abandoned"
+msgstr "Match abandoned."
+
+msgid "menu.debordement_hint"
+msgstr "2 versus 2. Defend your Drill, destroy theirs."
+
+msgid "pvp.lobby.ally_bot"
+msgstr "Ally (bot)"
+
+msgid "pvp.lobby.enemy_bot"
+msgstr "Opponent (bot)"
+
+msgid "pvp.lobby.hint_hero"
+msgstr "Change hero"
+
+msgid "pvp.hint.pad_sides"
+msgstr "‹ ›"
+
+msgid "pvp.hint.key_sides"
+msgstr "← →"
+
+msgid "pvp.hint.pad_start"
+msgstr "START"
+
+msgid "pvp.end.foreuse"
+msgstr "Drill %s %%"
+
+msgid "pvp.end.col_kos"
+msgstr "Heroes\ndowned"
+
+msgid "pvp.end.col_deaths"
+msgstr "Times\ndowned"
+
+msgid "pvp.end.col_foreuse_damage"
+msgstr "Drill\ndamage"
+
 # HUD PvP du Débordement, style v3 (lot 5)
 msgid "pvp.hud.my_drill"
 msgstr "OUR DRILL"

@@ -30,6 +30,16 @@ var intro := false
 var players: Array = []
 ## Mode d'équipe transmis à `MatchServer.start` : "solo" (défaut), "coop" ou "pvp" (plan multijoueur E02b, E03a).
 var team_mode := "solo"
+## Équipes du Débordement choisies au salon 2v2 (`pvp_lobby_screen.gd`, plan PvP lot 6) : même format que `players`
+## (quatre entrées, emplacements 1 et 3 contre 2 et 4, héros déjà tirés pour les bots « aléatoires »). L'arène du mode
+## (`debordement_arena.gd`) la recopie dans `players` à son entrée et la rend à sa sortie ; « Rejouer » la relit.
+## Vide : l'arène lancée seule (F6, tests) garde ses valeurs d'essai.
+var pvp_roster: Array = []
+## Choix bruts du salon 2v2 : {emplacement: id de héros ou « random »}. Relus quand le salon se rouvre (« Changer
+## d'équipes » de l'écran de fin), bots « aléatoires » compris ; `pvp_roster` ne garde que les héros déjà tirés.
+var pvp_choices: Dictionary = {}
+## Sous-écran que l'accueil ouvre à son arrivée, puis oublie : « pvp_lobby » (bouton « Salon » de l'écran de fin PvP).
+var menu_screen := ""
 ## Mode Entraînement (outil de test, `practice_rules.gd`) : arène sans vagues, panneau F1 pour invoquer les boss et
 ## renforcer le héros. Pris en compte seulement depuis l'éditeur ; le directeur de vagues le remet à faux en le lisant.
 var practice := false
