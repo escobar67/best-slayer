@@ -146,6 +146,29 @@ static func winner_on_timeout(ratio_rouge: float, ratio_bleu: float) -> String:
 	return "rouge" if ratio_rouge > ratio_bleu else "bleu"
 
 
+## Vainqueur quand des Foreuses tombent (D2 R6) : `fallen` = équipes dont la Foreuse est à 0 au même tick. Une seule →
+## l'autre gagne ; les deux → nul (« ») ; aucune → « » aussi (l'appelant ne décide que si `fallen` n'est pas vide).
+## Exemple : winner_on_fall(["rouge"]) → "bleu" ; winner_on_fall(["rouge", "bleu"]) → "".
+static func winner_on_fall(fallen: Array) -> String:
+	var red := fallen.has("rouge")
+	var blue := fallen.has("bleu")
+	if red == blue:
+		return ""
+	return "bleu" if red else "rouge"
+
+
+## Multiplicateur du délai de réapparition PvP (F-P13) : ×`end.sudden_respawn_mult` en mort subite, ×
+## `breaches.respawn_mult` tant qu'une Brèche est ouverte (on revient jouer la fenêtre de PvP), les deux se cumulent.
+## Exemple (1,5 et 0,5) : hors Brèche 1 ; Brèche ouverte 0,5 ; mort subite + Brèche 0,75.
+static func respawn_mult(sudden: bool, breach_open: bool, deb: Dictionary) -> float:
+	var m := 1.0
+	if sudden:
+		m *= float((deb.get("end", {}) as Dictionary).get("sudden_respawn_mult", 1.5))
+	if breach_open:
+		m *= float((deb.get("breaches", {}) as Dictionary).get("respawn_mult", 1.0))
+	return m
+
+
 ## Résultat de la partie pour l'équipe `team`, connaissant l'équipe gagnante `winner` (« » = nul) : « won », « lost » ou
 ## « draw ». Chaque poste l'appelle avec l'équipe de SON joueur (jamais celle de l'hôte).
 static func result_for(winner: String, team: String) -> String:
@@ -260,6 +283,20 @@ static func centre_boss_reward(s_of_w: float, winner_tier: int, lead_index: floa
 	elif lead_index <= float(c.get("behind_index", -10.0)):
 		rancune *= float(c.get("behind_rancune_mult", 1.25))
 	return {"rancune": rancune, "repair": repair}
+
+
+## Boss commun retiré à la fermeture des Brèches sans avoir été tué : récompense partielle de CHAQUE équipe, au prorata
+## de ses dégâts sur les PV max du boss : Rancune = `boss_rancune` × s(w) × `centre_boss.partial_rancune_mult` × part.
+## Ni réparation ni offre (réservées à qui le tue). Part bornée à 1 ; 0 si `partial_rancune_mult` est absent ou nul.
+## Exemple (35, s = 2, ×0,6, boss 10 000 PV) : {rouge: 5000, bleu: 2000} → {rouge: 21, bleu: 8,4}.
+static func centre_boss_partial(damage: Dictionary, boss_max_hp: float, s_of_w: float, deb: Dictionary) -> Dictionary:
+	var mult := float((deb.get("centre_boss", {}) as Dictionary).get("partial_rancune_mult", 0.0))
+	var full := float(deb.get("boss_rancune", 35.0)) * s_of_w * mult
+	var out := {}
+	for team: String in TEAMS:
+		var share := clampf(float(damage.get(team, 0.0)) / boss_max_hp, 0.0, 1.0) if boss_max_hp > 0.0 else 0.0
+		out[team] = full * share
+	return out
 
 
 ## Plafond de coups de héros comptés sur une Foreuse : au plus `hits_per_s` coups par héros et par seconde (F-P10).

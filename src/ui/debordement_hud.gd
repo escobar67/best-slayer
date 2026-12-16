@@ -151,7 +151,7 @@ func _build_sends() -> void:
 const NAMES := {"pack": "pvp.send.pack", "barrage": "pvp.send.barrage", "petards": "pvp.send.petards",
 	"wall": "pvp.send.wall", "champion": "pvp.send.champion", "curse_fog": "pvp.send.curse_fog",
 	"curse_heavy": "pvp.send.curse_heavy", "gift": "pvp.send.gift", "miniboss": "pvp.send.miniboss"}
-const REASONS := {"locked": "pvp.refuse.locked", "funds": "pvp.refuse.funds", "cap": "pvp.refuse.cap",
+const REASONS := {"locked": "pvp.refuse.locked", "funds": "pvp.refuse.funds", "cap": "pvp.refuse.cap", "full": "pvp.refuse.full",
 	"cooldown": "pvp.refuse.cooldown", "unknown": "pvp.refuse.unknown", "active": "pvp.refuse.active"}
 
 

@@ -149,6 +149,7 @@
 			"centre_boss": {
 				"boss_id": "contremaitre",
 				"tie_ratio": 0.05,
+				"partial_rancune_mult": 0.6,
 				"lead_rancune_mult": 0.75,
 				"behind_index": -10.0,
 				"behind_rancune_mult": 1.25,
@@ -177,7 +178,8 @@
 				"duration_s": 45.0,
 				"warn_s": 10.0,
 				"sudden_every_s": 120.0,
-				"return_grace_s": 3.0
+				"return_grace_s": 3.0,
+				"respawn_mult": 0.5
 			},
 			"_doc_end": "Fin (GDD D2 R6) : mort subite à sudden_death_s (débordement ×2, réapparitions ×sudden_respawn_mult) ; à timeout_s, l'équipe dont la Foreuse a le plus de PV (en %) gagne, égalité = nul.",
 			"end": {

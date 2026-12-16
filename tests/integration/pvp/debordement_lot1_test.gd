@@ -180,6 +180,41 @@ func test_alive_cap_is_per_half_and_a_full_half_does_not_block_the_other() -> vo
 	centre.queue_free()
 
 
+# Point 3, par la vraie boucle d'apparition (`_process_spawning`, places calculées par moitié) : la moitié pleine
+# retient son jumeau, l'autre reçoit le sien ; dès qu'une place se libère, le monstre retenu est annoncé chez elle.
+func test_spawning_loop_holds_the_full_half_then_announces_the_held_monster() -> void:
+	var director: Node = await _start()
+	var wm: Node = director.get("wave_manager")
+	wm.set_physics_process(false)   # la boucle n'avance que par les appels de l'essai
+	((director.get("state") as RefCounted).get("rancune") as Dictionary)["bleu"] = 500.0
+	var r: Dictionary = director.call("request_send", "bleu", "pack")   # arrivées annoncées chez rouge
+	var units := int(r["units"])
+	var mode_cfg: Dictionary = (wm.get("mode_cfg") as Dictionary).duplicate(true)
+	mode_cfg["max_alive_per_half"] = units
+	wm.set("mode_cfg", mode_cfg)
+	var queue: Array = wm.get("_queue")
+	queue.clear()
+	queue.append(FAUCHEUR.duplicate())
+	wm.set("_group_timer", 0.0)
+	var zone_count := func(zone: String) -> int:
+		return (wm.get("_announced") as Array).filter(func(a: Dictionary) -> bool:
+			var e: Dictionary = a["entry"]
+			return str(e.get("_zone", "")) == zone and not e.has("_sent_by")).size()
+	wm.call("_process_spawning", 0.1)
+	assert_int(queue.size()).is_equal(0)                                   # la file commune a avancé
+	assert_int(int(zone_count.call("bleu"))).is_equal(1)                   # le jumeau bleu est annoncé
+	assert_int(int(zone_count.call("rouge"))).is_equal(0)                  # le rouge attend : sa moitié est pleine
+	assert_int(int(wm.call("versus_backlog_size", "rouge"))).is_equal(1)
+	wm.call("_process_spawning", 0.1)                                      # toujours pleine : il attend toujours
+	assert_int(int(wm.call("versus_backlog_size", "rouge"))).is_equal(1)
+	mode_cfg["max_alive_per_half"] = units + 1                             # une place se libère chez rouge
+	wm.call("_process_spawning", 0.1)
+	assert_int(int(wm.call("versus_backlog_size", "rouge"))).is_equal(0)
+	assert_int(int(zone_count.call("rouge"))).is_equal(1)                  # le monstre retenu est annoncé chez rouge
+	assert_int(int(zone_count.call("bleu"))).is_equal(1)                   # sans doublon chez bleu
+	assert_int(int(wm.call("versus_room", "rouge"))).is_equal(0)
+
+
 # Point 4 : gemmes ÷ M(N) avec N = taille de l'équipe (2), pas le nombre total de héros (4).
 func test_monster_xp_is_scaled_by_team_size() -> void:
 	var director: Node = await _start()
@@ -258,6 +293,25 @@ func test_foreuse_ignores_enemy_hero_hits_outside_a_breach() -> void:
 	assert_bool(bool(director.call("breach_open"))).is_false()
 	var hp := float(f.get("health"))
 	Combat.hit(f, 500.0, red.global_position, 0.0, {"source": red, "team": "hero"})
+	assert_float(float(f.get("health"))).is_equal(hp)
+
+
+# Point 9, cas positif : Brèches ouvertes, le coup d'un héros adverse compte sur la Foreuse (F-P10 : `hero_hit_loss`
+# sans défenseur près d'elle) ; un coup de son propre camp ne compte jamais.
+func test_foreuse_takes_enemy_hero_hits_while_a_breach_is_open() -> void:
+	var director: Node = await _start(CLOCK_BREACH)
+	var f: Node3D = director.call("foreuse", "bleu")
+	var red: Node3D = _team(director, "rouge")[0]
+	for h: Node3D in _team(director, "bleu"):
+		h.global_position = Vector3(20.0, 0.1, 20.0)   # aucun défenseur près de la Foreuse
+	await _ticks(3)
+	assert_bool(bool(director.call("breach_open"))).is_true()
+	var hp := float(f.get("health"))
+	Combat.hit(f, 500.0, red.global_position, 0.0, {"source": red, "team": "hero"})
+	assert_float(float(f.get("health"))).is_equal_approx(hp - Rules.hero_hit_loss(false, director.get("deb")), 0.0001)
+	var blue: Node3D = _team(director, "bleu")[0]
+	hp = float(f.get("health"))
+	Combat.hit(f, 500.0, blue.global_position, 0.0, {"source": blue, "team": "hero"})
 	assert_float(float(f.get("health"))).is_equal(hp)
 
 

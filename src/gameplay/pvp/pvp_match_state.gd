@@ -58,8 +58,10 @@ func add_clean_wave(team: String, kill_sum: float, cleared_after_s: float) -> vo
 
 
 ## Tentative d'envoi de `kind` par `team` à la vague `wave` (le temps est celui de `advance_clock`).
-## Refus : "locked" (pas ouvert), "cap" (5 par minute ou 12 vivants), "funds" (Rancune insuffisante).
-func try_send(team: String, kind: String, now_s: float, wave: int) -> Dictionary:
+## Refus : "locked" (pas ouvert), "cap" (envois par minute ou envoyés vivants), "full" (CA-P17 : la moitié adverse n'a
+## plus `units` places sous son plafond de vivants ; `room` = places libres, −1 = non vérifié), "funds" (Rancune
+## insuffisante). Un refus ne débite jamais la Rancune.
+func try_send(team: String, kind: String, now_s: float, wave: int, room := -1) -> Dictionary:
 	_clock = now_s
 	if not Eco.send_unlocked(kind, now_s, cfg):
 		return {"ok": false, "reason": "locked"}
@@ -71,6 +73,8 @@ func try_send(team: String, kind: String, now_s: float, wave: int) -> Dictionary
 	var other := "bleu" if team == "rouge" else "rouge"
 	if not Eco.send_allowed(_sends[team], now_s, int(sent_alive[other]) + units, cfg):
 		return {"ok": false, "reason": "cap"}
+	if not Eco.send_fits(units, room):
+		return {"ok": false, "reason": "full"}
 	if float(rancune[team]) < float(price):
 		return {"ok": false, "reason": "funds"}
 	rancune[team] = float(rancune[team]) - float(price)

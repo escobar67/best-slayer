@@ -898,7 +898,21 @@ func _drain_versus_backlog() -> void:
 		var list: Array = _versus_backlog[zone]
 		while not list.is_empty() and versus_room(zone) > 0:
 			var held: Dictionary = list.pop_front()
-			_spawn_with_marker(held["entry"], held["pos"])
+			(held["entry"] as Dictionary)["_held"] = true   # annonce gardée par `_cancel_spawns` (fin de vague)
+			_spawn_with_marker(held["entry"], _versus_release_spot(zone, held["pos"]), AMBUSH_ANY_PHASE)
+
+
+## Débordement : point de sortie d'un monstre retenu. Les héros ont bougé depuis sa mise en attente : il est de nouveau
+## écarté d'au moins `spawn_min_distance` m des héros présents dans SA moitié, puis replié dans celle-ci.
+func _versus_release_spot(zone: String, pos: Vector3) -> Vector3:
+	var lay: Dictionary = versus.get("layout")
+	var h := float(versus.get("half"))
+	var near: Array = []
+	for hero: Node3D in _living_heroes():
+		if DebordementRules.zone_of(hero.global_position, lay) == zone:
+			near.append(hero.global_position)
+	var p := SpawnPlacer.keep_away(DebordementRules.fold(pos, zone, lay, h), near, float(cfg.get("spawn_min_distance", 8.0)), cfg)
+	return DebordementRules.fold(p, zone, lay, h)
 
 
 ## Débordement : une entrée de vague posée en miroir, chaque moitié sous SON plafond ; la moitié pleine garde son
@@ -1052,12 +1066,16 @@ func _announce_group_sound(pos: Vector3) -> void:
 
 func _cancel_spawns() -> void:
 	_queue.clear()
-	_versus_backlog = {"rouge": [], "bleu": []}
-	# Débordement : un envoi déjà annoncé (payé, compté dans les envoyés vivants) arrive quand même après une fin de
-	# vague ; seule la fin de partie l'annule
+	# Débordement : les monstres retenus par le plafond d'une moitié restent dus d'une vague à l'autre (les deux équipes
+	# reçoivent les mêmes vagues, GDD D2 R2) ; seule la fin de partie les annule
+	if versus == null or server == null or server.is_over():
+		_versus_backlog = {"rouge": [], "bleu": []}
+	# Débordement : un envoi déjà annoncé (payé, compté dans les envoyés vivants) ou un monstre retenu qui sort arrive
+	# quand même après une fin de vague ; seule la fin de partie l'annule
 	var kept: Array = []
 	if versus != null and server != null and not server.is_over():
-		kept = _announced.filter(func(a: Dictionary) -> bool: return (a["entry"] as Dictionary).has("_sent_by"))
+		kept = _announced.filter(func(a: Dictionary) -> bool:
+			return (a["entry"] as Dictionary).has("_sent_by") or (a["entry"] as Dictionary).has("_held"))
 	var kept_markers := kept.map(func(a: Dictionary) -> Node: return a["marker"])
 	_announced.assign(kept)
 	for marker in _spawn_markers:

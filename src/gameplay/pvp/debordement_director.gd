@@ -31,7 +31,7 @@ const HeavyCurseFx := preload("res://src/vfx/heavy_curse_fx.gd")
 
 ## Brèches ouvertes, fermées ou annoncées : `warn` vrai pendant l'annonce.
 signal breaches_changed(open: bool, warn: bool)
-## Résultat d'une demande d'envoi (`reason` : locked, cap, funds, unknown).
+## Résultat d'une demande d'envoi (`reason` : locked, cap, full, funds, cooldown, active, unknown).
 signal send_resolved(team: String, kind: String, ok: bool, reason: String)
 ## Envoi parti de `team` vers l'autre moitié.
 signal send_launched(team: String, kind: String, units: int)
@@ -76,6 +76,8 @@ var _auto_next := {"rouge": 0.0, "bleu": 0.0}
 var _last_send := {"rouge": -INF, "bleu": -INF}
 var _wave_track := {}
 var _tier_timer := 0.0
+## Foreuses tombées pendant le tick en cours : le vainqueur se décide une fois les deux équipes traitées (deux à 0 = nul).
+var _fallen: Array[String] = []
 ## Boss commun du centre (`centre_boss.gd`).
 var centre_boss: Node
 ## Malédictions en cours : équipe → {kind: {"until": s, "sender": équipe}} (GDD D5).
@@ -87,6 +89,8 @@ var _gifts_opened := 0
 const HEAVY_SOURCE := "pvp_curse_heavy"
 ## Méta d'un monstre envoyé déjà retiré du compteur d'envoyés vivants.
 const SENT_RELEASED := "pvp_sent_released"
+## Méta d'un monstre de vague déjà retiré du suivi de sa vague (vague propre).
+const WAVE_RELEASED := "pvp_wave_released"
 
 
 ## Branche le directeur sur la partie. Les Foreuses viennent de `p_layout_node.foreuses`.
@@ -259,6 +263,8 @@ func _physics_process(delta: float) -> void:
 	state.call("advance_clock", t)
 	_update_breaches(t)
 	_update_overflow(t, delta)
+	if _resolve_fallen():
+		return
 	_update_curses(t)
 	_update_gifts(t)
 	_tier_timer -= delta
@@ -274,6 +280,8 @@ func _update_breaches(t: float) -> void:
 	var was_open := breach_open()
 	var was_warn := bool(_breach.get("warn", false))
 	_breach = b
+	if bool(b["open"]) != was_open:
+		_apply_respawn_mult()
 	if bool(b["open"]) != was_open or bool(b["warn"]) != was_warn:
 		if layout_node != null:
 			layout_node.call("set_breaches", bool(b["open"]), bool(b["warn"]))
@@ -349,7 +357,7 @@ func _check_end(t: float) -> void:
 	var end: Dictionary = deb.get("end", {})
 	if not sudden and t >= float(end.get("sudden_death_s", 1200.0)):
 		sudden = true
-		server.set("pvp_respawn_mult", float(end.get("sudden_respawn_mult", 1.5)))
+		_apply_respawn_mult()
 		sudden_death_started.emit()
 	if t >= float(end.get("timeout_s", 1500.0)):
 		var fr := foreuse("rouge")
@@ -359,8 +367,26 @@ func _check_end(t: float) -> void:
 			float(fb.call("ratio")) if is_instance_valid(fb) else 0.0), "timeout")
 
 
+## Délai de réapparition PvP (F-P13) : ×1,5 en mort subite, raccourci tant qu'une Brèche est ouverte
+## (`Rules.respawn_mult`) ; lu par `MatchServer.respawn_seconds` au moment de la mort.
+func _apply_respawn_mult() -> void:
+	if is_instance_valid(server):
+		server.set("pvp_respawn_mult", Rules.respawn_mult(sudden, breach_open(), deb))
+
+
+## Une Foreuse tombe : notée, décidée par `_resolve_fallen` une fois les deux équipes du tick traitées (avant, rouge
+## passait en premier dans `_update_overflow` : deux Foreuses à 0 au même tick donnaient toujours la victoire à bleu).
 func _on_foreuse_destroyed(team: String) -> void:
-	_finish(Rules.other(team), "foreuse")
+	if not _fallen.has(team):
+		_fallen.append(team)
+
+
+## Décide la partie si une Foreuse est tombée : une seule → l'autre équipe gagne ; les deux au même tick → nul.
+func _resolve_fallen() -> bool:
+	if _fallen.is_empty() or finished:
+		return finished
+	_finish(Rules.winner_on_fall(_fallen), "foreuse")
+	return true
 
 
 ## Fin de partie : le serveur reçoit l'équipe GAGNANTE (`MatchServer.end_pvp`, « » = nul) ; gagné ou perdu se décide
@@ -430,12 +456,26 @@ func note_native_spawn(enemy: Node, zone: String) -> void:
 	var key := "%s:%d" % [zone, w]
 	var tr: Dictionary = _wave_track.get_or_add(key, {"alive": 0, "sum": 0.0, "start": clock(), "done": false})
 	tr["alive"] = int(tr["alive"]) + 1
+	# toute sortie (Pétard de vague qui explose seul, retrait) libère sa place dans le suivi, comme pour les envoyés
+	enemy.tree_exiting.connect(_release_native.bind(enemy, zone, w), CONNECT_ONE_SHOT)
+
+
+## Monstre de vague sorti sans être tué (aucun `Combat.killed`) : il ne bloque plus le bonus de vague propre, et ne
+## rapporte rien.
+func _release_native(enemy: Node, zone: String, w: int) -> void:
+	if not is_instance_valid(enemy) or bool(enemy.get_meta(WAVE_RELEASED, false)):
+		return
+	_track_wave_kill(zone, w, 0.0, enemy)
 
 
 func _track_wave_kill(zone: String, w: int, value: float, _victim: Node) -> void:
 	var key := "%s:%d" % [zone, w]
 	if not _wave_track.has(key):
 		return
+	if is_instance_valid(_victim):
+		if bool(_victim.get_meta(WAVE_RELEASED, false)):
+			return
+		_victim.set_meta(WAVE_RELEASED, true)   # compté une fois : sa sortie d'arbre ne décompte plus
 	var tr: Dictionary = _wave_track[key]
 	tr["alive"] = maxi(int(tr["alive"]) - 1, 0)
 	tr["sum"] = float(tr["sum"]) + value
@@ -453,6 +493,7 @@ func menu_entries(team: String) -> Array:
 	var out: Array = []
 	var t := clock()
 	var w := maxi(int(wave_manager.get("current_wave")), 1)
+	var room := _room(Rules.other(team))
 	for kind: Variant in deb.get("menu", []):
 		var k := str(kind)
 		var price := PvpEconomy.send_price(k, w, deb, waves_cfg)
@@ -468,6 +509,8 @@ func menu_entries(team: String) -> Array:
 			reason = "active"
 		elif t - float(_last_send[team]) < float(deb.get("troll_cooldown_s", 10.0)):
 			reason = "cooldown"
+		elif not PvpEconomy.send_fits(units if nature == "monsters" else 0, room):
+			reason = "full"
 		elif rancune(team) < float(price):
 			reason = "funds"
 		out.append({"kind": k, "price": price, "units": units, "ok": reason == "", "reason": reason,
@@ -479,6 +522,13 @@ func _unlock_s(kind: String) -> float:
 	var unlock: Dictionary = deb.get("send_unlock_s", {})
 	var key := "miniboss" if kind == "miniboss" else ("champion" if kind == "champion" else "small")
 	return float(unlock.get(key, 0.0))
+
+
+## Places libres sous le plafond de vivants de la moitié `zone` (`wave_manager.gd > versus_room`) ; −1 si inconnu.
+func _room(zone: String) -> int:
+	if not is_instance_valid(wave_manager) or not wave_manager.has_method("versus_room"):
+		return -1
+	return int(wave_manager.call("versus_room", zone))
 
 
 ## Demande d'envoi de `team` (joueur ou bot) : refus ou départ des monstres chez l'adversaire. Serveur seul.
@@ -495,7 +545,8 @@ func request_send(team: String, kind: String, affix := "") -> Dictionary:
 		send_resolved.emit(team, kind, false, "active")
 		return {"ok": false, "reason": "active"}
 	var w := maxi(int(wave_manager.get("current_wave")), 1)
-	var r: Dictionary = state.call("try_send", team, kind, t, w)
+	# CA-P17 : le plafond de vivants de la moitié visée vaut aussi pour les envois (refus, Rancune gardée)
+	var r: Dictionary = state.call("try_send", team, kind, t, w, _room(Rules.other(team)))
 	send_resolved.emit(team, kind, bool(r["ok"]), str(r.get("reason", "")))
 	if not bool(r["ok"]):
 		return r
@@ -693,6 +744,9 @@ func _gift_petards(e: Dictionary, at: Vector3, count: int) -> void:
 	var alive: Dictionary = state.get("sent_alive")
 	var target := str(e["target"])
 	count = mini(count, maxi(int(deb.get("max_sent_alive", 12)) - int(alive.get(target, 0)), 0))
+	var room := _room(target)
+	if room >= 0:
+		count = mini(count, room)   # et dans le plafond de vivants de la moitié (CA-P17)
 	alive[target] = int(alive.get(target, 0)) + count
 	var spread := float((deb.get("gift", {}) as Dictionary).get("petard_spread", 1.8))
 	for i in count:
