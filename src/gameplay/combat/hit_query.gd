@@ -11,6 +11,11 @@ const MAX_RESULTS := 64
 ## Débordement (PvP) : vrai pendant une partie de PvP. Une requête qui vise les ennemis voit aussi les héros ; `Combat.apply`
 ## laisse passer le coup seulement vers une AUTRE équipe de PvP (`pvp_hero_combat.gd`), jamais vers un coéquipier.
 static var pvp_active := false
+## Débordement en ligne, hôte (lot 10) : rembobinage des coups héros → héros (`src/net/pvp_rewind.gd`) ; null partout
+## ailleurs (solo, coop, invité, PvP local). Les héros adverses d'un COUP DIRECT (`direct`) d'un héros piloté par un
+## invité sont alors jugés à leur position passée ; monstres, projectiles et effets différés ne changent jamais.
+static var rewind: RefCounted
+static var _direct: Node
 
 static var _wedge_cache := {}
 static var _sphere := SphereShape3D.new()
@@ -19,12 +24,31 @@ static var _cylinder := CylinderShape3D.new()
 static var _box := BoxShape3D.new()
 
 
+## Annonce que la PROCHAINE requête est un coup direct de `attacker`, né de son entrée de ce tick (mêlée, plongeon,
+## ruée). À appeler sur la ligne qui précède la requête : elle seule est rembobinée en Débordement en ligne ; l'annonce
+## est consommée par cette requête, quelle qu'elle soit. Sans annonce (projectile, traînée, écho, objet, Second
+## souffle) : requête jugée au présent. Sans effet hors PvP en ligne.
+static func direct(attacker: Node) -> void:
+	_direct = attacker if rewind != null else null
+
+
 static func _run(world: World3D, shape: Shape3D, xform: Transform3D, mask: int, exclude: Array) -> Array[Node3D]:
-	var out: Array[Node3D] = []
+	var attacker := _direct
+	_direct = null
 	if world == null:
-		return out
-	if pvp_active and (mask & LAYER_ENEMY) != 0:
+		return []
+	var versus := pvp_active and (mask & LAYER_ENEMY) != 0
+	if versus:
 		mask |= LAYER_HERO
+	var out := _query(world, shape, xform, mask, exclude)
+	if versus and rewind != null and attacker != null:
+		return rewind.call("resolve", world, shape, xform, exclude, out, _query, attacker)
+	return out
+
+
+## Requête physique brute : corps (ou zones d'orbes) qui recoupent `shape` placée en `xform`, sans doublon.
+static func _query(world: World3D, shape: Shape3D, xform: Transform3D, mask: int, exclude: Array) -> Array[Node3D]:
+	var out: Array[Node3D] = []
 	var params := PhysicsShapeQueryParameters3D.new()
 	params.shape = shape
 	params.transform = xform

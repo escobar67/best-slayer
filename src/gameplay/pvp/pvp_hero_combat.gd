@@ -13,13 +13,34 @@ const Rules := preload("res://src/gameplay/pvp/pvp_combat_rules.gd")
 ## Débordement : faux hors des Brèches (GDD D2 R5, seule fenêtre de combat entre héros) ; posé par le directeur du mode,
 ## vrai partout ailleurs (scène d'essai sans arène coupée).
 static var duels_open := true
+## Débordement en ligne, hôte (lot 10) : fenêtre de duel jugée au tick que voyait un invité pour SON coup direct de ce
+## tick (`judge_at`, posé par `pvp_rewind.gd`) : [identifiant du héros, tick de la partie, fenêtre ouverte].
+static var _judged: Array = []
 
 
 ## Remet les états statiques du PvP à leur valeur hors partie (duels ouverts, requêtes de coups sans les héros) :
 ## appelé à l'entrée ET à la sortie de toute partie, pour qu'aucune partie (ni test) n'hérite de la précédente.
 static func reset_match_state() -> void:
 	duels_open = true
+	_judged = []
 	(load("res://src/gameplay/combat/hit_query.gd") as GDScript).set("pvp_active", false)
+
+
+## Hôte en ligne : les coups de `attacker` au tick `tick` de la partie sont jugés avec la fenêtre de duel `open` (celle
+## du tick rembobiné) au lieu de `duels_open`. Un invité dont le coup part, sur son écran, avant la fermeture d'une
+## Brèche touche encore ; un coup parti avant l'ouverture ne touche pas : même fenêtre que l'hôte.
+static func judge_at(attacker: Object, tick: int, open: bool) -> void:
+	_judged = [attacker.get_instance_id(), tick, open]
+
+
+## Fenêtre de duel valable pour un coup de `src` : celle de `judge_at` pour son coup rembobiné de ce tick, sinon
+## `duels_open`.
+static func duel_window(src: Object) -> bool:
+	if _judged.size() == 3 and int(_judged[0]) == src.get_instance_id():
+		if int(_judged[1]) == match_tick(src):
+			return bool(_judged[2])
+		_judged = []
+	return duels_open
 
 
 ## Équipe de PvP d'un emplacement : les emplacements impairs sont « rouge », les pairs « bleu » (2v2 : 1 et 3 contre 2 et 4).
@@ -32,7 +53,9 @@ static func team_for_slot(slot: int) -> String:
 ## ni plafond de duel.
 static func is_duel(packet: RefCounted, target: Object) -> bool:
 	var src := packet.get("source") as Node
-	if src == null or not is_instance_valid(src) or target == null or not duels_open:
+	if src == null or not is_instance_valid(src) or target == null or not duel_window(src):
+		return false
+	if src.get("hero_id") == null or target.get("hero_id") == null:
 		return false
 	if src.get("hero_id") == null or target.get("hero_id") == null:
 		return false

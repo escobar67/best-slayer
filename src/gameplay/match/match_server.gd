@@ -85,6 +85,8 @@ var respawn_point_provider: Callable
 var pvp_respawn_mult := 1.0
 ## Équipe gagnante de la partie de PvP finie (« » : nul, ou partie non décidée / hors PvP).
 var pvp_winner := ""
+## Débordement : motif de la fin (« foreuse », « timeout »), envoyé aux invités avec l'équipe gagnante (lot 10).
+var pvp_reason := ""
 ## Nombre maximal d'emplacements de joueurs (GDD Multijoueur PVE : coop de 2 à 4).
 const MAX_SLOTS := 4
 var mode_cfg := {}
@@ -345,6 +347,11 @@ func wave_run(slot: int) -> Dictionary:
 
 
 func _exit_tree() -> void:
+	# Rembobinage PvP de CETTE partie (état statique de HitQuery) : jamais hérité par la suivante
+	var hq := load("res://src/gameplay/combat/hit_query.gd") as GDScript
+	var rw: Variant = hq.get("rewind")
+	if rw is RefCounted and (rw as RefCounted).get("server") == self:
+		hq.set("rewind", null)
 	_clear_all_downs()
 	if Combat.events().hit_landed.is_connected(_on_hit_landed):
 		Combat.events().hit_landed.disconnect(_on_hit_landed)
@@ -845,6 +852,7 @@ func end_pvp(winner: String, reason: String, local_team: String) -> void:
 	if is_over() or not Rng.is_authority():
 		return
 	pvp_winner = winner
+	pvp_reason = reason
 	pvp_decided.emit(winner, reason)
 	var mine: String = (load("res://src/gameplay/pvp/debordement_rules.gd") as GDScript).call("result_for", winner, local_team)
 	if mine == "won":

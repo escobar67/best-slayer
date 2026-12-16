@@ -60,6 +60,7 @@ func stab(radius: float) -> Array:
 	var damage_mult: float = _h.stat("plunge_damage_mult")
 	var touched: Array = []
 	var devour: Dictionary = _h.hero.get("combos", {}).get("plunge_devour", {})
+	HitQuery.direct(_h)   # coup direct : rembobiné en Débordement en ligne (lot 10)
 	for node: Node3D in HitQuery.disc(_h.get_world_3d(), tip, float(_h._plunge_cfg["stab_radius"]), HitQuery.LAYER_ENEMY, [_h]):
 		# Estoc dévorant (audit des héros 2026-12-05, §3.2 n° 2) : la pointe arrache l'Emprise d'une cible pleine comme
 		# la lame (dégâts par marque et éclat), sans réduire la recharge de la lame
@@ -72,6 +73,7 @@ func stab(radius: float) -> Array:
 				_h._hero_opts({"tag": "estoc_devorant" if rip > 0.0 else "plunge"})) > 0:
 			_h._add_rust(node, int(_h._plunge_cfg.get("stab_rust_marks", 1)))
 			touched.append(node)
+	HitQuery.direct(_h)   # coup direct : rembobiné en Débordement en ligne (lot 10)
 	for node: Node3D in HitQuery.disc(_h.get_world_3d(), _h.global_position, radius, HitQuery.LAYER_ENEMY, [_h]):
 		if node in touched:
 			continue

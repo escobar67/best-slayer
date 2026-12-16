@@ -35,6 +35,11 @@ func record(tick: int, positions: Dictionary) -> void:
 		_frames.pop_front()
 
 
+## Nombre de ticks gardés.
+func kept() -> int:
+	return _ticks_kept
+
+
 ## Plus ancien tick relisible depuis le tick courant `now` (plafond de rembobinage).
 func oldest_allowed(now: int) -> int:
 	return now - (_ticks_kept - 1)

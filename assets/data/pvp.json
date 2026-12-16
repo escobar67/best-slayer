@@ -65,7 +65,8 @@
 		"guard_stock_uses_unscaled": true,
 		"rust_mark_duration_on_hero_s": 3.0,
 		"fractional_health": true,
-		"capped_feedback": { "_doc": "Étincelles grises sur la victime quand un coup de héros est ramené à 0 par l'amorti ou le plafond par seconde ; au plus une gerbe toutes les every_ticks.", "color": "#9aa0a8", "count": 6, "speed": 4.0, "life_s": 0.25, "size": 0.8, "height_m": 1.1, "every_ticks": 12 }
+		"capped_feedback": { "_doc": "Étincelles grises sur la victime quand un coup de héros est ramené à 0 par l'amorti ou le plafond par seconde ; au plus une gerbe toutes les every_ticks.", "color": "#9aa0a8", "count": 6, "speed": 4.0, "life_s": 0.25, "size": 0.8, "height_m": 1.1, "every_ticks": 12 },
+		"predicted_hit": {"_doc": "Invité en Débordement en ligne : retour local immédiat du coup porté par son héros sur un héros adverse, avant la confirmation de l'hôte (éclat, son, arrêt sur image du héros local, ms) ; un seul par every_ticks ticks et par cible ; rien n'est appliqué.", "enabled": true, "every_ticks": 12, "height_m": 1.1, "color": "#FFF4DE", "count": 6, "speed": 6.0, "life_s": 0.18, "size": 0.8, "sound": "hit", "hitstop_ms": 30}
 	},
 	"modes": {
 		"debordement": {

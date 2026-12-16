@@ -1,0 +1,188 @@
+{
+	"aim_error_cm": {
+		"jitter": 12.5,
+		"median": 0.1,
+		"n": 90,
+		"p95": 69.2,
+		"p99": 76.2
+	},
+	"aim_error_present_cm": {
+		"jitter": 21.0,
+		"median": 0.1,
+		"n": 90,
+		"p95": 146.3,
+		"p99": 154.9
+	},
+	"clients": {
+		"2": {
+			"aim_error_cm": {
+				"jitter": 12.5,
+				"median": 0.1,
+				"n": 90,
+				"p95": 69.2,
+				"p99": 76.2
+			},
+			"aim_error_present_cm": {
+				"jitter": 21.0,
+				"median": 0.1,
+				"n": 90,
+				"p95": 146.3,
+				"p99": 154.9
+			},
+			"guest": {
+				"down_kBps": 12.53,
+				"enet_loss": 0.0193,
+				"enet_loss_max": 0.0313,
+				"enet_rtt_ms": 40.2,
+				"fallback_seconds": 0,
+				"ghost_hits": 41,
+				"hash_diff": 0,
+				"interp_delay_ms": 100.0,
+				"interp_stall_ms": 150.0,
+				"interp_stalls": 6,
+				"packet_in_bytes": 172.2,
+				"packet_out_bytes": 77.4,
+				"packets_in_per_s": 72.8,
+				"packets_out_per_s": 91.8,
+				"pred": {
+					"acks": 1770,
+					"aligned": 4,
+					"dilation": 0.96,
+					"err_max_cm": 70.19,
+					"err_mean_cm": 1.17,
+					"knockbacks": 18,
+					"pending": 12,
+					"replays": 397,
+					"smooth": 141,
+					"snaps": 1,
+					"starved": 30,
+					"unmatched": 8
+				},
+				"predicted_hits": 134,
+				"rtt_ms": {
+					"jitter": 0.9,
+					"median": 115.0,
+					"n": 860,
+					"p95": 119.0,
+					"p99": 124.0
+				},
+				"seconds": 89,
+				"sim_lost": 38,
+				"slot": 2,
+				"snapshot_bytes": 162.5,
+				"snapshots_per_s": 19.9,
+				"up_kBps": 7.1
+			},
+			"hit_delays_negative": 0,
+			"hit_to_victim_ms": {
+				"jitter": 15.0,
+				"median": 98.5,
+				"n": 90,
+				"p95": 119.5,
+				"p99": 144.5
+			},
+			"hits_not_predicted": 2,
+			"hits_predicted": 134,
+			"hits_refused_by_host": 44,
+			"host_hit_delays_negative": 0,
+			"host_hit_to_guest_ms": {
+				"jitter": 16.9,
+				"median": 94.6,
+				"n": 77,
+				"p95": 115.0,
+				"p99": 135.3
+			},
+			"rewind_cap_from_rtt_ms": 16.7,
+			"rewind_ms": 150.0,
+			"round_trip_ms": {
+				"jitter": 26.9,
+				"median": 185.0,
+				"n": 90,
+				"p95": 223.2,
+				"p99": 245.2
+			},
+			"round_trips_rejected": 0,
+			"rtt_ms": {
+				"jitter": 5.4,
+				"median": 115.0,
+				"n": 862,
+				"p95": 123.0,
+				"p99": 134.8
+			},
+			"victim_moved_cm": {
+				"jitter": 9.6,
+				"median": 0.0,
+				"n": 90,
+				"p95": 78.7,
+				"p99": 78.7
+			}
+		}
+	},
+	"date": "2026-12-16T20:10:45",
+	"ended_early": "",
+	"hero_hits_applied": 193,
+	"hit_to_victim_ms": {
+		"jitter": 15.0,
+		"median": 98.5,
+		"n": 90,
+		"p95": 119.5,
+		"p99": 144.5
+	},
+	"host": {
+		"down_kBps": 6.94,
+		"enet_loss": 0.0465,
+		"enet_loss_max": 0.0772,
+		"enet_rtt_ms": 10.3,
+		"fallback_seconds": 0,
+		"packet_in_bytes": 77.4,
+		"packet_out_bytes": 173.0,
+		"packets_in_per_s": 89.6,
+		"packets_out_per_s": 71.0,
+		"snapshot_bytes": 167.0,
+		"snapshots_per_s": 20.1,
+		"up_kBps": 12.29
+	},
+	"host_hit_to_guest_ms": {
+		"jitter": 16.9,
+		"median": 94.6,
+		"n": 77,
+		"p95": 115.0,
+		"p99": 135.3
+	},
+	"lag_ms": 100,
+	"loss": 0.01,
+	"no_fallback": true,
+	"pvp_interp_delay_ms": 66,
+	"pvp_rewind_max_ms": 150,
+	"rewind": {
+		"added": 15,
+		"removed": 3,
+		"rewound": 460
+	},
+	"rewind_ticks": {
+		"2": 9
+	},
+	"role": "host",
+	"round_trip_ms": {
+		"jitter": 26.9,
+		"median": 185.0,
+		"n": 90,
+		"p95": 223.2,
+		"p99": 245.2
+	},
+	"rtt_ms": {
+		"jitter": 5.4,
+		"median": 115.0,
+		"n": 862,
+		"p95": 123.0,
+		"p99": 134.8
+	},
+	"seconds": 93,
+	"victim_moved_cm": {
+		"jitter": 9.6,
+		"median": 0.0,
+		"n": 90,
+		"p95": 78.7,
+		"p99": 78.7
+	}
+}
