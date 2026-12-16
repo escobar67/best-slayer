@@ -4687,6 +4687,12 @@ msgstr "Forge"
 msgid "forge.sheet.mutate"
 msgstr "Mutate"
 
+msgid "forge.sheet.enchant"
+msgstr "Enchant"
+
+msgid "forge.sheet.enchanted"
+msgstr "Enchanted"
+
 msgid "forge.sheet.weapon_rank"
 msgstr "Weapon rank %d"
 
@@ -4863,3 +4869,29 @@ msgstr "+12% movement speed."
 
 msgid "-15 % de recharge du dash."
 msgstr "-15% dash cooldown."
+msgid "pvp.refuse.active"
+msgstr "already cursed"
+
+msgid "%d. %s — %d"
+msgstr "%d. %s — %d"
+
+msgid "Un cadeau de l'adversaire est arrivé chez vous…"
+msgstr "A gift from the enemy has arrived on your side…"
+
+msgid "Maudits par l'adversaire : %s"
+msgstr "Cursed by the enemy: %s"
+
+msgid "MAUDITS — %s"
+msgstr "CURSED — %s"
+
+msgid "Le cadeau ignoré a explosé !"
+msgstr "The ignored gift exploded!"
+
+msgid "Cadeau : +%d or"
+msgstr "Gift: +%d gold"
+
+msgid "Cadeau piégé : %d Pétards !"
+msgstr "Trapped gift: %d Firecrackers!"
+
+msgid "%s %d s"
+msgstr "%s %d s"

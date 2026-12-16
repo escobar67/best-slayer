@@ -51,3 +51,14 @@ func test_bounty_goes_to_the_targeted_team_and_is_capped() -> void:
 	var paid: float = m.on_sent_killed("rouge", 1000.0, 2)
 	assert_float(paid).is_equal_approx(30.0, 0.001)
 	assert_float(m.rancune["bleu"]).is_equal_approx(130.0, 0.001)
+
+
+func test_curses_and_gift_debit_rancune_without_counting_monsters() -> void:
+	m.rancune["rouge"] = 500.0
+	for kind: String in ["curse_fog", "curse_heavy", "gift"]:
+		var r: Dictionary = m.try_send("rouge", kind, 400.0 + 20.0 * ["curse_fog", "curse_heavy", "gift"].find(kind), 1)
+		assert_bool(bool(r["ok"])).is_true()
+		assert_int(int(r["units"])).is_equal(0)
+	assert_int(int(m.sent_alive["bleu"])).is_equal(0)
+	# 15 + 15 + 5 à la vague 1
+	assert_float(m.rancune["rouge"]).is_equal_approx(465.0, 0.001)

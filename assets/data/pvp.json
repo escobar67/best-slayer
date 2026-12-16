@@ -217,18 +217,47 @@
 				"arrive_delay_s": 2.0,
 				"spread": 2.5
 			},
+			"_doc_curses": "Malédictions (GDD D5) : Brouillard = Nuit néon chez l'équipe visée ; Chair lourde = saut et dash ×move_mult (distance −20 %, recharge inchangée). Une malédiction ne se relance pas sur une équipe déjà maudite du même sort.",
+			"curses": {
+				"curse_fog": {
+					"duration_s": 15.0
+				},
+				"curse_heavy": {
+					"duration_s": 12.0,
+					"move_mult": 0.8
+				}
+			},
+			"_doc_gift": "Cadeau empoisonné (GDD D5) : coffre posé chez l'adversaire (drop_x m du centre, couloirs drop_lanes_z), ouvert au contact d'un héros visé : gold_chance d'or (gold_per_level × niveau moyen), sinon petards Pétards envoyés. Ignoré fuse_s s, il explose (Pétard, rayon radius m).",
+			"gift": {
+				"gold_chance": 0.6,
+				"gold_per_level": 10,
+				"petards": 3,
+				"fuse_s": 20.0,
+				"radius": 3.0,
+				"open_radius": 1.2,
+				"petard_spread": 1.8,
+				"drop_x": 14.0,
+				"drop_lanes_z": [
+					0.0,
+					8.0,
+					-8.0
+				]
+			},
 			"_doc_colors": "Couleurs relatives (GDD D6, option A) : ally = mon équipe (contour clair), enemy = l'équipe adverse (rose) ; jamais rouge, vert, orange, bleu, violet ni or, réservés au combat et aux récompenses.",
 			"colors": {
 				"ally": "#e8f6ff",
 				"enemy": "#ff6fd8"
 			},
-			"_doc_menu": "Ordre des envois dans le menu (touches 1 à 9) ; les envois sans effet codé (malédictions, cadeau, mini-boss) restent masqués tant que leur id n'est pas dans cette liste.",
+			"_doc_menu": "Ordre des envois dans le menu (touches 1 à 9) ; les envois sans effet codé (mini-boss) restent masqués tant que leur id n'est pas dans cette liste.",
 			"menu": [
 				"pack",
 				"barrage",
 				"petards",
 				"wall",
-				"champion"
+				"champion",
+				"gift",
+				"curse_fog",
+				"curse_heavy"
 			]
 		}
 	}

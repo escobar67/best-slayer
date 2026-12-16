@@ -59,6 +59,11 @@ static func foreuse_pos(team: String, layout: Dictionary) -> Vector3:
 	return Vector3(float(layout.get("foreuse_x", 24.0)) * side(team), 0.0, 0.0)
 
 
+## Lacet (rad) du pivot de caméra d'un héros de `team` au départ : face au mur central, l'autre moitié en fond.
+static func facing_wall_yaw(team: String) -> float:
+	return PI * 0.5 * side(team)
+
+
 ## Points de départ (et de réapparition) de l'équipe `team` pour `count` héros : devant sa Foreuse, en ligne sur z.
 static func spawn_points(team: String, count: int, layout: Dictionary) -> Array[Vector3]:
 	var out: Array[Vector3] = []
@@ -157,6 +162,42 @@ static func send_entries(kind: String, units: int, deb: Dictionary, affix := "")
 	for i in maxi(units, 1):
 		out.append({"type": str(spec.get("type", "faucheur")), "elite": false, "affix": ""})
 	return out
+
+
+## Nature d'un envoi : « monsters » (meute, barrage, pétards, mur, champion), « curse » (`deb.curses`), « gift »
+## (cadeau empoisonné, `deb.gift`) ou « » s'il est inconnu.
+static func send_nature(kind: String, deb: Dictionary) -> String:
+	if (deb.get("curses", {}) as Dictionary).has(kind):
+		return "curse"
+	if kind == "gift" and deb.has("gift"):
+		return "gift"
+	if (deb.get("sends", {}) as Dictionary).get(kind) is Dictionary:
+		return "monsters"
+	return ""
+
+
+## Durée (s) de la malédiction `kind`, 0 si ce n'en est pas une.
+static func curse_duration(kind: String, deb: Dictionary) -> float:
+	return float(((deb.get("curses", {}) as Dictionary).get(kind, {}) as Dictionary).get("duration_s", 0.0))
+
+
+## Ouverture du cadeau empoisonné : `roll` dans [0, 1[ tiré par le serveur ; sous `gold_chance` → {"gold": n} avec
+## n = gold_per_level × niveau moyen de l'équipe qui ouvre (arrondi, au moins 1) ; sinon {"petards": n}.
+static func gift_outcome(roll: float, avg_level: float, deb: Dictionary) -> Dictionary:
+	var gift: Dictionary = deb.get("gift", {})
+	if roll < float(gift.get("gold_chance", 0.6)):
+		return {"gold": maxi(1, roundi(float(gift.get("gold_per_level", 10)) * maxf(avg_level, 1.0)))}
+	return {"petards": maxi(1, int(gift.get("petards", 3)))}
+
+
+## Point de chute du cadeau empoisonné chez `target` : devant les défenseurs, entre leur ligne de départ et le mur
+## (`gift.drop_x` m du centre), sur un couloir z qui change à chaque envoi (`gift.drop_lanes_z`) ; replié hors du mur,
+## de la fosse et du muret.
+static func gift_drop(target: String, send_index: int, deb: Dictionary, layout: Dictionary, half: float) -> Vector3:
+	var gift: Dictionary = deb.get("gift", {})
+	var lanes: Array = gift.get("drop_lanes_z", [0.0])
+	var z := float(lanes[posmod(send_index, maxi(lanes.size(), 1))]) if not lanes.is_empty() else 0.0
+	return fold(Vector3(float(gift.get("drop_x", 14.0)) * side(target), 0.0, z), target, layout, half)
 
 
 ## Point d'arrivée d'un envoi chez `target` : bord extérieur de sa moitié (à `arrive_edge` m du muret), décalé sur z selon

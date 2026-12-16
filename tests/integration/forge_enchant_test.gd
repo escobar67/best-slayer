@@ -57,19 +57,16 @@ func test_enchanting_an_owned_item_in_the_shop_pays_sap_and_raises_the_stat() ->
 	server.grant(1, {"sap": 1})
 	var shop := arena.get_node("HUD/ForgeShop")
 	shop.call("open")
-	var section: Control = shop.get("_enchant_section")
-	assert_bool(section.is_visible_in_tree()).is_false()   # onglet « Arme » d'abord
-	(shop.get("_tab_items") as Button).pressed.emit()
-	assert_bool(section.is_visible_in_tree()).is_true()
-	assert_bool((shop.get("_tracks_row") as Control).is_visible_in_tree()).is_false()
-	assert_object(get_viewport().gui_get_focus_owner()).is_same((shop.get("_enchant_buttons") as Array)[0])
-	var ids: Array = shop.get("_enchant_ids")
-	assert_int(ids.size()).is_equal(3)
-	assert_str(shop.get("_enchant_item_id")).is_equal("bottes_legeres")
-	var button: Button = (shop.get("_enchant_buttons") as Array)[0]
+	var sheet: Control = shop.get("sheet")
+	(shop.get("_tab_items") as Button).pressed.emit()   # onglet « Objets » v3 : même fiche que l'onglet Arme
+	assert_bool(sheet.is_visible_in_tree()).is_true()
+	assert_bool((shop.get("_plate_center") as Control).is_visible_in_tree()).is_false()   # plus d'ancienne plaque
+	var rows: Array = sheet.get("_rows")
+	assert_int(rows.size()).is_equal(3)
+	assert_str(sheet.get("_item_id")).is_equal("bottes_legeres")
+	var button: Button = sheet.get("_forge")
 	assert_bool(button.disabled).is_false()
-	assert_str(button.text).contains("1 sève")
-	var enchant_id := str(ids[0])
+	var enchant_id := str((rows[0] as Dictionary)["id"])
 	var stat := _stat_of(enchant_id)
 	var before: float = hero.stat_block.get_stat(stat)
 	var gold: int = server.wallet(1).amount("gold")
@@ -78,11 +75,11 @@ func test_enchanting_an_owned_item_in_the_shop_pays_sap_and_raises_the_stat() ->
 	assert_int(server.wallet(1).amount("gold")).is_equal(gold)   # 1 sève seulement : l'or reste pour l'arme
 	assert_bool(absf(hero.stat_block.get_stat(stat) - before) > 0.00001).is_true()
 	assert_dict(server.forge_state()["enchants"]).is_equal({"bottes_legeres": {"id": enchant_id, "rarity": "commun"}})
-	# l'objet montre son enchantement (une carte sans bouton), plus de propositions
-	assert_bool((shop.get("_enchant_done") as Control).visible).is_true()
-	assert_bool((shop.get("_enchant_cards") as Array)[1].visible).is_false()
+	# l'objet montre son enchantement (une seule ligne, sans bouton), plus de propositions
+	var after: Array = sheet.get("_rows")
+	assert_int(after.size()).is_equal(1)
+	assert_bool(bool((after[0] as Dictionary)["done"])).is_true()
 	assert_bool(button.visible).is_false()
-	assert_array(shop.get("_enchant_ids")).is_empty()
 	shop.call("_close")
 
 
@@ -91,20 +88,22 @@ func test_without_sap_the_choice_is_greyed_with_the_exact_shortfall() -> void:
 	var shop := arena.get_node("HUD/ForgeShop")
 	shop.call("open")
 	(shop.get("_tab_items") as Button).pressed.emit()
-	var button: Button = (shop.get("_enchant_buttons") as Array)[0]
+	var sheet: Control = shop.get("sheet")
+	var button: Button = sheet.get("_forge")
 	assert_bool(button.disabled).is_true()
-	var note: Label = (shop.get("_reasons") as Dictionary)[button]
+	var note: Label = sheet.get("_reason")
 	assert_str(note.text).contains("Il manque")
 	assert_str(note.text).contains("sève")
 	shop.call("_close")
 
 
-func test_no_item_means_a_sentence_and_no_cards() -> void:
+func test_no_item_means_a_sentence_and_no_rows() -> void:
 	var shop := arena.get_node("HUD/ForgeShop")
 	shop.call("open")
 	(shop.get("_tab_items") as Button).pressed.emit()
-	assert_str((shop.get("_enchant_hint") as Label).text).is_equal(tr("forge.enchant_none"))
-	assert_bool((shop.get("_enchant_row") as Control).visible).is_false()
+	var sheet: Control = shop.get("sheet")
+	assert_str((sheet.get("_empty") as Label).text).is_equal(tr("forge.enchant_none"))
+	assert_array(sheet.get("_rows")).is_empty()
 	shop.call("_close")
 
 

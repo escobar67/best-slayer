@@ -65,6 +65,9 @@ func try_send(team: String, kind: String, now_s: float, wave: int) -> Dictionary
 		return {"ok": false, "reason": "locked"}
 	var price := Eco.send_price(kind, wave, cfg, waves)
 	var units := Eco.send_units(kind, wave, cfg, waves) if (cfg.get("send_units", {}) as Dictionary).has(kind) else 1
+	# Malédictions et cadeau : aucun monstre envoyé (ne comptent pas dans le plafond de vivants)
+	if (cfg.get("curses", {}) as Dictionary).has(kind) or kind == "gift":
+		units = 0
 	var other := "bleu" if team == "rouge" else "rouge"
 	if not Eco.send_allowed(_sends[team], now_s, int(sent_alive[other]) + units, cfg):
 		return {"ok": false, "reason": "cap"}
