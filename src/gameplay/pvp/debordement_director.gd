@@ -93,6 +93,10 @@ const SENT_RELEASED := "pvp_sent_released"
 const WAVE_RELEASED := "pvp_wave_released"
 
 
+## Cadence (Hz) à laquelle la pression des moitiés est poussée aux Foreuses (présentation seulement).
+const PRESSURE_HZ := 5.0
+var _pressure_timer := 0.0
+
 ## Branche le directeur sur la partie. Les Foreuses viennent de `p_layout_node.foreuses`.
 func setup(p_wave_manager: Node, p_server: Node, p_layout_node: Node, p_half: float) -> void:
 	wave_manager = p_wave_manager
@@ -334,6 +338,24 @@ func weighted_alive(team: String) -> float:
 	return total
 
 
+## Pression de la moitié `team` (`Rules.pressure`) : monstres vivants pondérés / seuil en vigueur.
+func pressure(team: String) -> float:
+	return Rules.pressure(weighted_alive(team), overflow_threshold_now())
+
+
+## Présentation, sur tous les postes (hôte et clients) : chaque Foreuse reçoit la pression de sa moitié, `PRESSURE_HZ`
+## fois par seconde (la carotte monte avec elle).
+func _process(delta: float) -> void:
+	_pressure_timer -= delta
+	if _pressure_timer > 0.0 or not is_inside_tree():
+		return
+	_pressure_timer = 1.0 / PRESSURE_HZ
+	for team: String in Rules.TEAMS:
+		var f := foreuse(team)
+		if is_instance_valid(f) and f.has_method("set_pressure"):
+			f.call("set_pressure", pressure(team))
+
+
 func _update_overflow(t: float, delta: float) -> void:
 	for team: String in Rules.TEAMS:
 		var f := foreuse(team)
@@ -341,7 +363,6 @@ func _update_overflow(t: float, delta: float) -> void:
 			continue
 		var n := weighted_alive(team)
 		var loss := Rules.overflow_loss_per_s(n, sudden, deb, sudden_elapsed())
-		f.set("spin", 0.25 + minf(1.25, loss * 0.4))
 		if loss > 0.0:
 			f.call("lose", loss * delta, t)
 

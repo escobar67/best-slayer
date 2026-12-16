@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 3, branche `claude/project-thread-8rvoyg`) :
+  **Foreuse refaite en carottier gothique « La Remontée »** (Story PVP-LOT3). Modèle Blender procédural
+  `tools/blender/pvp/build_foreuse.py` → `assets/models/pvp/prp_foreuse_carottier.glb` (≈ 52 600 triangles, pièces
+  séparées : couronne, 24 plaques de cuivre, étriers, dalles, 8 tronçons de carotte, faille). Présentation
+  `src/gameplay/pvp/foreuse_look.gd` (shaders `assets/shaders/foreuse_*.gdshader`) : la carotte monte par crans de 1 m
+  (pression 0) à 6 m (débordement), la coque s'abîme avec les PV (plaques arrachées, fissures chaudes, fumée, braises),
+  effondrement à 0. `foreuse.gd` : règles et signaux inchangés, `set_pressure` poussé par le directeur
+  (`Rules.pressure`, 5 Hz, tous postes), plus d'anneau de couleur d'équipe ; collision = cylindre + 3 boîtes d'étrier
+  (`arena_debordement.json > layout`). Réglages `pvp.json > modes.debordement.foreuse_look`, data_version 254.
+  Tests `tests/unit/pvp/foreuse_look_test.gd`, `tests/integration/pvp/debordement_foreuse_pressure_test.gd` ; le test de
+  Brèche de `debordement_arena_test.gd` attend la fin d'une esquive de bot. Captures `tools/qa/capture_foreuse.gd` →
+  `production/qa/evidence/pvp-foreuse/`. Prochaine étape : distinction d'équipe (HUD), sons de la Foreuse, essai manette
+  en main ; les dalles du puits et les étriers gagneraient à être sculptés plus finement.
 - 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 2 version 2 après relecture extérieure, branche
   locale `lot2b-work`, commits NON poussés) : **fin de partie du Débordement refaite**. Mort subite : seuil 22 qui
   baisse de 3 par minute jusqu'à un plancher de 12, ×2, perte plafonnée à 35 % par minute, et **usure commune de 25 %

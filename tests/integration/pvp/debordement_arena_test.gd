@@ -10,6 +10,9 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
 const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 
+## Images de physique laissées à un bot pour finir une esquive avant un coup d'essai.
+const INVULNERABLE_WAIT_FRAMES := 120
+
 var arena: Node
 var fixture: RefCounted
 var catcher: Fixture.ErrorCatcher
@@ -80,6 +83,12 @@ func test_breach_opens_on_schedule_and_gates_hero_duels() -> void:
 	await _run_ticks(server, 12 * 60)
 	assert_bool(bool(director.call("breach_open"))).is_true()
 	assert_bool(PvpHeroCombat.duels_open).is_true()
+	# Le bot bleu peut être en pleine esquive (invulnérable) à cet instant précis : on attend la fin de l'esquive
+	# (PVP-LOT3 : la nouvelle collision de la Foreuse a décalé les trajets des bots, le coup tombait sur une esquive)
+	for i in INVULNERABLE_WAIT_FRAMES:
+		if not bool((blue.call("combat_profile") as Dictionary).get("invulnerable", false)):
+			break
+		await get_tree().physics_frame
 	var hp := int(blue.get("health"))
 	Combat.hit(blue, 40.0, red.global_position, 0.0, {"source": red, "team": "hero"})
 	assert_int(int(blue.get("health"))).is_less(hp)
