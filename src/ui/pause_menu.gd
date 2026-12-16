@@ -405,6 +405,15 @@ func _abandon() -> void:
 ## « Abandonner » confirmé. Solo : défaite (l'écran de fin s'affiche). Coop : le joueur local a quitté la partie, qui
 ## continue sans lui ; il retourne au hub (sauf s'il était le dernier : défaite et écran de fin, comme en solo).
 func _abandon_and_leave() -> void:
+	# Débordement en local (plan PvP lot 6) : l'abandon termine la partie, l'écran de fin PvP dit « Partie abandonnée »
+	# et ramène à l'accueil ou au salon (les bots ne continuent pas sans joueur, pas de détour par le hub)
+	var versus: Variant = wave_manager.get("versus") if wave_manager != null else null
+	var server: Variant = wave_manager.get("server") if wave_manager != null else null
+	if versus is Node and is_instance_valid(versus) and (versus as Node).has_method("abandon_local") \
+			and not (server is Node and (server as Node).has_meta(&"online_match")):
+		close()
+		(versus as Node).call("abandon_local")
+		return
 	var solo := _is_solo()
 	_abandon()
 	if solo or (wave_manager != null and bool(wave_manager.get("game_over"))):
