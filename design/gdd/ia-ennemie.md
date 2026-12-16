@@ -72,7 +72,7 @@ dos, envoie un Pétard exploser chez ses copains. Quand il encaisse, il sait ce 
 11. **Rythme de pensée.** La décision (choix de cible, changement d'état) tourne à 20 Hz (tous les 3 ticks, répartis
     entre les ennemis) ; le mouvement et les zones actives tournent à 60 Hz.
 
-### Les types du biome 1 (4 du MVP + le Fissureur)
+### Les types du biome 1 (4 du MVP + le Fissureur + le Soigneur)
 
 | Type | Rôle | Comportement | Attaque (préparation → active → récupération) | Contre de maîtrise |
 |---|---|---|---|---|
@@ -81,6 +81,7 @@ dos, envoie un Pétard exploser chez ses copains. Quand il encaisse, il sait ce 
 | **Tank** (nouveau) | Tank à bouclier | Avance lentement face au héros ; bouclier frontal (120°) qui réduit de 80 % les dégâts venant de face | Lève le bouclier 0,8 s → coup de bouclier en cône 90°, 2,2 m, 20 phys., gros recul → **1,0 s dos exposé** | Le contourner ; frapper pendant la récupération ; la **lame boomerang au retour** le touche dans le dos |
 | **Pétard** (nouveau) | Kamikaze | Fonce (6 m/s) ; à 2,5 m, s'arrête et allume sa mèche | Clignote de plus en plus vite 1,0 s → explosion 3 m, 30 feu, touche **héros et ennemis** → meurt | Le tuer avant la mèche (12 PV) ; s'éloigner au dash ; le **repousser** au finisher dans un groupe d'ennemis |
 | **Fissureur** (2026-12-11, rôle validé par Juan David) | Contrôleur de zone (feu), fouisseur | Bête de roche basse et large ; lent (2,4 m/s), reste entre 4,5 et 8 m, tourne autour du héros | S'enfonce dans le sol 0,8 s → sous terre, caché et intouchable, file vers le héros (5,5 m/s) ; toutes les 0,85 s, fissure annoncée 0,75 s (couloir orange 4 × 1,6 m) là où il va frapper, devant lui → la fissure s'ouvre (0,2 s), 16 feu une fois par zone, brûle 1,4 s (6 feu/s, doux) ; 3 zones (Élite : 4) → ressort et reste vulnérable 1,3 s | Sortir de la zone annoncée ou la traverser au dash ; le frapper à sa sortie (55 PV, 20 armure) |
+| **Soigneur** (2026-12-16, demandé au questionnaire du 13) | Soutien, cible prioritaire | Grand et fin (bâton à lanterne) ; se tient 3 m derrière le centre de ses alliés proches, côté opposé au héros ; seul, à 10 m ; fuit sous 5,5 m (×1,15) | Toutes les 4 s (±10 %), s'il voit un allié blessé à 7 m : immobile 0,9 s, lanterne, colonne de lumière et filaments vers ses cibles → impulsion : jusqu'à 3 alliés regagnent 15 % de leurs PV max → 0,7 s. **Aucune attaque** | Plonger sur lui (16 PV, 0 armure) ; un coup puissant pendant sa préparation l'interrompt : aucun soin |
 
 **Lecture des fissures du Fissureur (2026-12-13, chantier 5 de l'audit du 12)** : pendant l'annonce, toute la bande
 de 4 × 1,6 m s'assombrit et se fêle depuis le bout arrière, avec un bord net cassé (couloir de télégraphe à 0,08
@@ -89,6 +90,26 @@ rouge sombre contre les parois, croûte sombre qui gagne en refroidissant), plaq
 intérieur des deux côtés, éclats de roche chauds, lueurs. Tout retombe et s'efface sur le dernier cinquième de la
 brûlure. Visuel seulement (`src/vfx/fissure_fx.gd`, `enemies.json > fissureur > fissure_look`) : zones, timings et
 dégâts inchangés.
+
+**Soigneur — règles du soin (2026-12-16, décisions de la tâche de nuit, à valider par Juan David)** :
+- **Cibles** : ennemis vivants à `heal_radius` (7 m, Élite Soigneur ×1,3) blessés d'au moins 5 % de leurs PV max ;
+  jamais lui-même, jamais un boss, jamais un ennemi caché ou intouchable (Fissureur sous terre). Les plus blessés
+  d'abord (part de PV manquante), puis le plus proche, puis la position : choix sans hasard. Au plus 3 (Élite : 4).
+  Les cibles sont retenues au début de la préparation et revérifiées à l'impulsion (morte, partie : ignorée).
+- **Montant** (F6) : `soin = min(f × PVmax, PVmax − PV, c × PVmax − reçu)` avec f = 0,15 (×0,5 sur une cible
+  Élite : ses PV sont ×5), c = 0,6 (plafond cumulé par cible, tous Soigneurs confondus), `reçu` = PV déjà rendus à
+  cette cible. Exemple : Faucheur de vague 10 (≈ 195 PV) à 40 % → +29 PV ; il ne regagnera jamais plus de 117 PV.
+  Un Soigneur peut soigner un autre Soigneur (même plafond) : deux Soigneurs ne se rendent pas immortels.
+- **Lecture** : couleur du soin **nacre** `#E8FFF6` (blanc à peine teinté de menthe, saturation 9 %). Toutes les
+  couleurs de danger et de récompense sont saturées (rouge, vert acide, orange, bleu, violet, or) et le turquoise de
+  l'énergie du Fantassin `#40F2D9` est à 74 % de saturation : la nacre se lit comme « lumière », pas comme une menace.
+  Doublon de forme (daltonisme) : la colonne verticale au-dessus de la lanterne et les filaments tendus vers les
+  corps. Aucun cercle ni disque au sol ; à l'impulsion, des lueurs montent sur chaque corps soigné.
+- **Autorité** : le soin est décidé et appliqué par l'hôte (`enemy_base.gd > receive_heal`), la vie arrive chez
+  l'invité par l'instantané ; les filaments de l'invité visent les alliés que la même règle désigne chez lui (ADR-0005).
+- **Vagues** : débloqué à la vague 7, poids 1, part max 0,12 du budget (coût 2) : 1 Soigneur par vague normale en
+  solo jusqu'à la vague ~17, 2 au-delà ; plus en coop (le budget grandit avec les héros). Il peut être Élite (affixes
+  comme les autres ; Incendiaire : sol en feu à chaque impulsion).
 
 Précisions : un Pétard tué **pendant** sa mèche explose immédiatement à sa position ; tué avant, il n'explose pas. Le
 bouclier du Tank ne bloque pas le dos ni les dégâts de zone (explosions, sol en feu).
@@ -162,6 +183,10 @@ est ≤ 60°. Dégât de face, non-zone : `D × 0,2` ; sinon `D` (puis résistan
 les ennemis (dégâts ×1). Les dégâts aux ennemis comptent comme infligés par le héros qui a tué le Pétard pendant sa mèche
 ou l'a repoussé dans les 2 dernières secondes (pour les effets d'objets et les stats).
 
+**F6 — Soin du Soigneur** : `soin = max(0, min(f × M × e, M − H, c × M − R))`, M = PV max de la cible, H = ses PV,
+R = PV déjà reçus des Soigneurs, f = `heal_fraction` (0,15 ; plage sûre 0,08 – 0,25), e = `elite_target_mult` (0,5)
+si la cible est Élite sinon 1, c = `heal_cap_fraction` (0,6 ; 0,3 – 1,0). Exemple : M = 100, H = 10, R = 50 → 10.
+
 ### Valeurs de base (`assets/data/enemies.json`, avant multiplicateur de vague)
 
 | Type | PV | Vitesse (m/s) | Dégâts | Armure | Résistances notables | `kr` | XP |
@@ -171,6 +196,7 @@ ou l'a repoussé dans les 2 dernières secondes (pour les effets d'objets et les
 | Tank | 70 | 2,8 | 20 phys. | 40 | physique +25 % | 0,5 | 3 |
 | Pétard | 12 | 6,0 | 30 feu | 0 | feu +50 % | 0 | 1 |
 | Fissureur | 55 | 2,4 | 16 feu par zone (+ 6/s brûlure) | 20 | feu +50 %, givre −25 % | 0,4 | 4 |
+| Soigneur | 16 | 3,6 | aucun (soigne 15 % des PV max, 3 alliés, toutes les 4 s) | 0 | faille −20 % | 0 | 3 |
 
 ## Edge Cases
 
@@ -182,6 +208,9 @@ ou l'a repoussé dans les 2 dernières secondes (pour les effets d'objets et les
 - **Pétard qui explose sur un Pétard** : réaction en chaîne autorisée, chaque explosion au tick suivant (pas de boucle dans un tick).
 - **Interruption d'un Élite** : jamais (règle 8), même avec un recul énorme.
 - **Orbe renvoyé sur le Tireur qui l'a tiré** : autorisé, ×2 dégâts.
+- **Soigneur sans allié blessé** : il ne prépare rien et attend en retrait (la recharge reste prête) ; sans héros, il
+  revient au centre comme les autres. Fuite contre le bord : au-delà de 16 m du centre il longe le bord au lieu de
+  sortir. Allié mort ou sorti du rayon pendant la préparation : ignoré à l'impulsion (les autres sont soignés).
 - **Trop d'ennemis** : au-delà de 60 ennemis vivants, Vagues retarde les apparitions (budget de performance).
 - **Écarts avec le code actuel** : un seul joueur (`get_first_node_in_group("player")`) ; le bond touche par distance,
   pas par zone balayée ; dégâts infligés par `take_hit` sans le pipeline de Combat (types, armure) ; `randf()` global dans
@@ -214,6 +243,8 @@ récupération, zone, dégâts, type) ; signaux `died(enemy, killer)`, `phase_ch
 | Mèche du Pétard | 1,0 s | 0,7 – 1,4 | Temps pour réagir |
 | Multiplicateurs d'Élite | ×5 / ×1,5 / ×8 | — | Menace et récompense |
 | Plafond d'ennemis vivants | 60 | 40 – 100 | Performance |
+| Soin du Soigneur (part, plafond, rayon, cadence) | 15 % / 60 % / 7 m / 4 s | 8 – 25 % / 30 – 100 % / 5 – 10 m / 3 – 6 s | Usure des combats sans plonger sur lui |
+| Fuite du Soigneur (distance, vitesse) | 5,5 m / ×1,15 | 4 – 8 m / ×1 – 1,4 | Coût de la plongée sur lui |
 
 ## Visual/Audio Requirements
 
@@ -259,6 +290,7 @@ repoussé dans un groupe est un moment « troll » à rendre jouissif.
 | CA-11 | Affixes | **Étant donné** un Élite Incendiaire puis Instable, **quand** il attaque puis meurt, **alors** un sol en feu de 3 s apparaît (marqué 0,3 s avant) ; l'explosion de foudre arrive 0,8 s après le cercle bleu. | Intégration — `test_affixes.gd` |
 | CA-12 | R9 | **Étant donné** la même graine, **quand** on rejoue 3 vagues avec les mêmes entrées, **alors** les décisions de l'IA (cibles, délais, sens de contournement, affixes) sont identiques ; le lint ne trouve aucun `randf()` dans `src/gameplay/enemies/`. | Intégration — `test_ai_determinism.gd` |
 | CA-13 | R6 | **Étant donné** 20 Faucheurs autour d'un héros, **quand** ils poursuivent, **alors** aucune paire de centres n'est à moins de 1,2 m (tolérance 0,1 m) après 1 s. | Intégration — `test_separation.gd` |
+| CA-15 | Soigneur, F6 | **Étant donné** un Soigneur et un allié à 50 % de PV à 3 m, **quand** l'impulsion part, **alors** l'allié gagne 15 % de ses PV max, jamais au-delà du max ni du plafond 60 % ; jamais lui-même ni un boss ; une préparation interrompue ne soigne pas ; la cadence suit `heal_interval` ; il fuit un héros à 3 m. | Logique + intégration — `tests/unit/enemies/soigneur_test.gd`, `tests/integration/enemies/soigneur_heal_test.gd` |
 | CA-14 | R11, perf | **Étant donné** 60 ennemis vivants, **quand** on mesure 600 ticks, **alors** l'IA coûte en moyenne < 2 ms par tick sur la machine cible. | Intégration — mesure de performance |
 
 **Classement** : 8 **Logique** et 6 **Intégration**, tous bloquants pour le MVP. Silhouettes, couleurs et sons des

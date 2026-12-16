@@ -1514,7 +1514,7 @@ msgid "loading.tip.2"
 msgstr "Red: melee. Acid green: ranged shots. Orange: fire and explosions. Blue: lightning. Violet: the Rift. Gold: rewards."
 
 msgid "loading.tip.3"
-msgstr "The Reaper is pointy, the Shooter is round with a hole, the Tank is wide and square, the Firecracker is small with a fuse, the Fissurer is low and wide, veined with lava."
+msgstr "The Reaper is pointy, the Shooter is round with a hole, the Tank is wide and square, the Firecracker is small with a fuse, the Fissurer is low and wide, veined with lava, the Healer is tall and thin, a lantern atop his staff: take him down first."
 
 msgid "loading.tip.4"
 msgstr "Attack warnings from enemies and bosses always draw above other effects: read the ground."

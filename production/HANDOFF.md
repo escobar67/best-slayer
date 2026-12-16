@@ -3835,9 +3835,25 @@
 - 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
-- 2026-12-16 (Claude, tâche planifiée de nuit, branche `claude/nuit-1216-soigneur`) : **[En cours] nouvel ennemi
-  Soigneur** (réponse de Juan David au questionnaire du 13 : « soigneur, volant ») : ennemi de règle qui soigne ses
-  alliés en retrait, cible prioritaire ; silhouette propre, IA, effets, données, tests (bs-team-ennemi).
+- 2026-12-16 (Claude, tâche planifiée de nuit, branche `claude/nuit-1216-soigneur`, PR 416, commits poussés) :
+  **[En cours] nouvel ennemi Soigneur** (réponse de Juan David au questionnaire du 13 : « soigneur, volant »).
+  Fait : `src/gameplay/enemies/soigneur.gd` + `soigneur.tscn` (silhouette procédurale `enemy_shapes.gd > _soigneur` :
+  grand et fin, capuche pointue, bâton à lanterne nacrée en cage), `enemy_base.gd > receive_heal` (+ `healed_total`),
+  données `enemies.json > types > soigneur`, vagues (`arena_waves.json` : dès la vague 7, poids 1, part 0,12, coût 2),
+  `wave_manager.gd` (scène, repère nacré), `event_batch.gd` (scène répliquée ajoutée en fin de liste), couleur de
+  télégraphe `feedback.json`, sons PROVISOIRES par réutilisation transposée (`audio.json > telegraph_soigneur` =
+  level_up ×0,78, `soigneur_soin` = gem ×0,72 ; aucun fichier nouveau), astuce de chargement fr/en, registre
+  `design/registry/entities.yaml`, GDD `ia-ennemie.md` (types, règles du soin, F6, cas limites, réglages, CA-15).
+  data_version 251.
+  Décisions (à valider par Juan David) : 16 PV, 0 armure, aucune attaque ; soin 15 % des PV max de la cible par
+  impulsion (Élite ciblée ×0,5), plafond cumulé 60 % par cible, jamais lui-même ni un boss ni un Fissureur sous
+  terre ; 3 cibles max (Élite Soigneur 4, rayon ×1,3) à 7 m ; toutes les 4 s ±10 %, préparation 0,9 s
+  interruptible ; fuite sous 5,5 m (×1,15), retrait 3 m derrière ses alliés, seul à 10 m, laisse de 16 m autour du
+  centre ; couleur nacre `#E8FFF6` (le turquoise est pris par l'énergie du Fantassin) ; colonne + filaments, aucun
+  cercle au sol. Tests : `tests/unit/enemies/soigneur_test.gd`, `tests/integration/enemies/soigneur_heal_test.gd`.
+  Capture : `tools/qa/capture_soigneur.gd` → `production/qa/evidence/soigneur-2026-12-16/`.
+  Reste : vrais sons (banque de Juan David), chiffres verts « +PV » au-dessus des soignés (à décider), modèle Tripo
+  éventuel, le « volant » du questionnaire (autre ennemi), suite complète puis fusion.
 - 2026-12-15 (Claude, `/bs-avance`, branche `claude/project-thread-oeabup`, PR 414) : **malédictions et cadeau
   empoisonné du Débordement** (envois du menu, touches 6 à 8 : Cadeau, Brouillard, Chair lourde). Brouillard = Nuit
   néon en fondu sur l'écran de l'équipe maudite 15 s (`neon_night.gd > set_forced`) ; Chair lourde = saut et dash ×0,8
