@@ -90,6 +90,7 @@ const PaintedLook := preload("res://src/core/painted_look.gd")
 const BODY_COLORS := {
 	"faucheur": Color(0.40, 0.13, 0.10), "tireur": Color(0.22, 0.38, 0.15),
 	"petard": Color(0.55, 0.28, 0.08), "tank": Color(0.20, 0.23, 0.29), "fissureur": Color(0.20, 0.18, 0.17),
+	"soigneur": Color(0.62, 0.64, 0.66),
 }
 @export var turn_speed := 10.0
 
@@ -121,6 +122,8 @@ var xp_value := 1
 ## Palier de valeur des gemmes (1/2/3 selon le temps de partie), posé par le directeur de vagues avant l'entrée dans l'arbre
 var xp_scale := 1.0
 var health := 0.0
+## PV rendus à cet ennemi par les Soigneurs depuis son apparition (plafond par cible, soigneur.gd). Hôte seulement.
+var healed_total := 0.0
 var is_dead := false
 ## Audit 2026-12-04 point 57 : faux si l'ennemi est mort sans héros (chute hors de l'arène) ; lu par WaveManager.
 var died_by_hero := true
@@ -605,6 +608,20 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 		interrupted.emit(self)
 		Combat.events().interrupted.emit(self, packet.source)
 	_on_hit(effective)
+
+
+## Soin reçu d'un allié (Soigneur, GDD IA ennemie) : décidé par l'hôte seul, borné aux PV max ; la barre suit, l'invité
+## reçoit la vie par l'instantané. Renvoie les PV réellement rendus (0 si mort ou déjà plein).
+func receive_heal(amount: float) -> float:
+	if is_dead or amount <= 0.0:
+		return 0.0
+	var applied := minf(amount, maxf(max_health - health, 0.0))
+	if applied <= 0.0:
+		return 0.0
+	health += applied
+	healed_total += applied
+	health_bar.call("set_ratio", health / max_health)
+	return applied
 
 
 ## Vrai pendant la préparation d'une attaque (télégraphe visible).

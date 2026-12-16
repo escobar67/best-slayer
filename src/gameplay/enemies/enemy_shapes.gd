@@ -7,6 +7,8 @@ extends RefCounted
 ##   Tank (tank) : carré, épaulières, casque, bouclier riveté.
 ##   Pétard (kamikaze) : petit, rond, cerclé, pattes courtes.
 ##   Fissureur (zone, feu) : bête de roche à quatre pattes, basse et large, veines de lave (modèle Tripo seulement).
+##   Soigneur (soutien, 2026-12-16) : grand et fin, robe longue et capuche pointue, bâton plus haut que lui surmonté
+##   d'une lanterne nacrée en cage (« Lantern », allumée par soigneur.gd). Procédural seulement (pas de GLB).
 
 const PaintedLook := preload("res://src/core/painted_look.gd")
 const GameData := preload("res://src/core/game_data.gd")
@@ -106,6 +108,8 @@ static func decorate(enemy: Node3D, body_mat: BaseMaterial3D) -> Array:
 			_tank(body, body_mat, accent)
 		"petard":
 			_petard(body, body_mat, accent)
+		"soigneur":
+			_soigneur(body, body_mat, accent)
 	return []
 
 
@@ -254,3 +258,33 @@ static func _petard(body: Node3D, mat: Material, accent: Material) -> void:
 	_part(body, band, accent, Vector3(0, 0.45, 0))
 	for side in [-1.0, 1.0]:
 		_part(body, _box(Vector3(0.12, 0.22, 0.16)), accent, Vector3(0.2 * side, 0.08, 0.0))
+
+
+## Soigneur : la silhouette la plus haute et la plus fine (≈ 2,7 m avec le bâton), lisible de loin par la verticale
+## du bâton et le point lumineux de la lanterne, au-dessus de la mêlée.
+static func _soigneur(body: Node3D, mat: Material, accent: Material) -> void:
+	var head := SphereMesh.new()
+	head.radius = 0.17
+	head.height = 0.34
+	_part(body, head, mat, Vector3(0, 1.66, 0))
+	_part(body, _cone(0.23, 0.42), accent, Vector3(0, 1.86, 0.03), Vector3(-8, 0, 0))   # capuche pointue
+	_part(body, _box(Vector3(0.62, 0.08, 0.26)), accent, Vector3(0, 1.43, 0))           # mantelet
+	for side in [-1.0, 1.0]:
+		_part(body, _box(Vector3(0.09, 0.62, 0.09)), mat, Vector3(0.27 * side, 1.12, -0.04), Vector3(-10, 0, 6 * side))
+	var staff := CylinderMesh.new()
+	staff.top_radius = 0.03
+	staff.bottom_radius = 0.04
+	staff.height = 2.4
+	staff.radial_segments = 6
+	_part(body, staff, accent, Vector3(0.46, 1.2, -0.18))
+	_part(body, _box(Vector3(0.26, 0.05, 0.05)), accent, Vector3(0.46, 2.38, -0.18))     # traverse du porte-lanterne
+	var lamp := SphereMesh.new()
+	lamp.radius = 0.13
+	lamp.height = 0.26
+	var lantern := _part(body, lamp, mat, Vector3(0.46, 2.58, -0.18))
+	lantern.name = "Lantern"
+	lantern.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in 4:
+		var a := TAU * i / 4.0 + PI / 4.0
+		_part(body, _box(Vector3(0.025, 0.34, 0.025)), accent, Vector3(0.46 + cos(a) * 0.15, 2.58, -0.18 + sin(a) * 0.15))
+	_part(body, _cone(0.1, 0.12), accent, Vector3(0.46, 2.8, -0.18))                   # chapeau de la cage
