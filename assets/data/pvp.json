@@ -138,7 +138,7 @@
 			"catchup_bounty_cap": 0.3,
 			"opening_drill_floor": 0.5,
 			"opening_drill_until_s": 360,
-			"boss_hp_per_h": 2500.0,
+			"boss_hp_per_h": 1750.0,
 			"boss_breaches_s": [
 				690,
 				1050
@@ -159,15 +159,18 @@
 				"spot_angle_deg": 32.0,
 				"spot_energy": 6.0
 			},
-			"_doc_foreuse": "Foreuse (GDD D2 R3, F-P9, F-P10) : PV ; débordement = overflow_per_enemy_s PV/s par ennemi au-delà du seuil, plafond par minute hors mort subite ; mort subite : ×sudden_death_mult, seuil −sudden_threshold_drop_per_min par minute ; coups de héros : hero_hit_loss, ×defended_mult si défendue.",
+			"_doc_foreuse": "Foreuse (GDD F-P9, F-P10) : débordement = overflow_per_enemy_s PV/s par ennemi au-delà du seuil, plafond overflow_cap_per_min. Mort subite : ×sudden_death_mult, seuil −drop par minute jusqu'à sudden_threshold_floor, usure sudden_drain_per_min, plafond sudden_cap_per_min. Coups : hero_hit_loss.",
 			"foreuse": {
 				"health": 1200.0,
 				"overflow_threshold": 22,
-				"sudden_threshold_drop_per_min": 15.0,
+				"sudden_threshold_drop_per_min": 3.0,
+				"sudden_threshold_floor": 12,
+				"sudden_drain_per_min": 0.25,
+				"sudden_cap_per_min": 0.35,
 				"overflow_per_enemy_s": 0.6,
 				"overflow_cap_per_min": 0.2,
-				"sudden_death_mult": 4.0,
-				"hero_hit_loss": 2.0,
+				"sudden_death_mult": 2.0,
+				"hero_hit_loss": 1.0,
 				"defended_mult": 0.5,
 				"defended_radius": 8.0,
 				"hits_per_s": 3
@@ -182,11 +185,12 @@
 				"return_grace_s": 3.0,
 				"respawn_mult": 0.5
 			},
-			"_doc_end": "Fin (GDD D2 R6) : mort subite à sudden_death_s (débordement renforcé, réapparitions ×sudden_respawn_mult) ; à timeout_s, la Foreuse la plus haute en % gagne, égalité = nul. Valeurs du lot 2 réglées par simulation : tools/balance/pvp/RESULTATS.md.",
+			"_doc_end": "Fin (GDD D2 R6) : mort subite à sudden_death_s (usure des deux Foreuses, réapparitions ×sudden_respawn_mult) ; à timeout_s, la Foreuse la plus haute en % gagne. Deux Foreuses à 0 à moins de draw_window_s d'écart = nul. Réglé par simulation : tools/balance/pvp/RESULTATS.md.",
 			"end": {
 				"sudden_death_s": 900.0,
 				"sudden_respawn_mult": 1.5,
-				"timeout_s": 1200.0
+				"timeout_s": 1200.0,
+				"draw_window_s": 1.0
 			},
 			"_doc_sends": "Contenu des envois (D5) : type d'ennemi de chaque envoi ; champion = une Élite du type et de l'affixe donnés ; le nombre vient de send_units × √s(w). Les envois arrivent au bord de la moitié visée, à arrive_edge m du muret extérieur. arrive_delay_s (portail de 2 s du GDD) : prévu, pas encore lu.",
 			"sends": {

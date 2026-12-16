@@ -76,8 +76,8 @@ var _auto_next := {"rouge": 0.0, "bleu": 0.0}
 var _last_send := {"rouge": -INF, "bleu": -INF}
 var _wave_track := {}
 var _tier_timer := 0.0
-## Foreuses tombées pendant le tick en cours : le vainqueur se décide une fois les deux équipes traitées (deux à 0 = nul).
-var _fallen: Array[String] = []
+## Foreuses tombées : équipe → horloge de la chute. Décidé par `Rules.fall_verdict` (fenêtre de nul `end.draw_window_s`).
+var _fallen := {}
 ## Boss commun du centre (`centre_boss.gd`).
 var centre_boss: Node
 ## Malédictions en cours : équipe → {kind: {"until": s, "sender": équipe}} (GDD D5).
@@ -386,18 +386,23 @@ func _apply_respawn_mult() -> void:
 		server.set("pvp_respawn_mult", Rules.respawn_mult(sudden, breach_open(), deb))
 
 
-## Une Foreuse tombe : notée, décidée par `_resolve_fallen` une fois les deux équipes du tick traitées (avant, rouge
-## passait en premier dans `_update_overflow` : deux Foreuses à 0 au même tick donnaient toujours la victoire à bleu).
+## Une Foreuse tombe : l'heure de sa chute est notée ; `_resolve_fallen` décide (avant le lot 2, rouge passait en premier
+## dans `_update_overflow` : deux Foreuses à 0 au même tick donnaient toujours la victoire à bleu).
 func _on_foreuse_destroyed(team: String) -> void:
 	if not _fallen.has(team):
-		_fallen.append(team)
+		_fallen[team] = clock()
 
 
-## Décide la partie si une Foreuse est tombée : une seule → l'autre équipe gagne ; les deux au même tick → nul.
+## Décide la partie quand une Foreuse est tombée (`Rules.fall_verdict`) : `end.draw_window_s` après la première chute,
+## l'équipe restée debout gagne ; si l'autre Foreuse est tombée dans cette fenêtre, match nul. Un coup de héros qui fait
+## tomber rouge un tick avant le débordement de bleu n'est donc un nul que dans la fenêtre, jamais par l'ordre des ticks.
 func _resolve_fallen() -> bool:
 	if _fallen.is_empty() or finished:
 		return finished
-	_finish(Rules.winner_on_fall(_fallen), "foreuse")
+	var verdict := Rules.fall_verdict(_fallen, clock(), deb)
+	if not bool(verdict["decided"]):
+		return false
+	_finish(str(verdict["winner"]), "foreuse")
 	return true
 
 
@@ -521,10 +526,8 @@ func menu_entries(team: String) -> Array:
 			reason = "active"
 		elif t - float(_last_send[team]) < float(deb.get("troll_cooldown_s", 10.0)):
 			reason = "cooldown"
-		elif not PvpEconomy.send_fits(units if nature == "monsters" else 0, room):
-			reason = "full"
-		elif rancune(team) < float(price):
-			reason = "funds"
+		else:
+			reason = str(state.call("send_refusal", team, k, t, w, room))   # cap, full, funds : comme à l'achat
 		out.append({"kind": k, "price": price, "units": units, "ok": reason == "", "reason": reason,
 			"unlock_s": _unlock_s(k)})
 	return out
@@ -742,11 +745,25 @@ func open_gift(node: Node, hero: Node) -> Dictionary:
 		var gold_sound := str((GameData.get_domain("currencies").get("feedback", {}) as Dictionary).get("sound_gold", ""))
 		if gold_sound != "":
 			Audio.play(gold_sound, at)
+	elif _gift_fit(str(e["target"]), int(outcome["petards"])) < int(outcome["petards"]):
+		# moitié pleine (ou plafond d'envoyés atteint) : les Pétards ne tiendraient pas tous ; le cadeau saute au
+		# visage de qui l'ouvre plutôt que de ne rien faire (l'envoyeur n'a pas payé pour rien)
+		_explode_gift(e)
+		return {"petards": 0, "exploded": true}
 	else:
 		_gift_petards(e, at, int(outcome["petards"]))
 	_close_gift(e)
 	gift_resolved.emit(str(e["target"]), outcome, false)
 	return outcome
+
+
+## Pétards du cadeau qui tiennent chez `target` : sous le plafond d'envoyés vivants (`max_sent_alive`) ET sous le
+## plafond de vivants de sa moitié (CA-P17).
+func _gift_fit(target: String, count: int) -> int:
+	var alive: Dictionary = state.get("sent_alive")
+	var fit := mini(count, maxi(int(deb.get("max_sent_alive", 12)) - int(alive.get(target, 0)), 0))
+	var room := _room(target)
+	return mini(fit, room) if room >= 0 else fit
 
 
 func _gift_petards(e: Dictionary, at: Vector3, count: int) -> void:
@@ -755,10 +772,7 @@ func _gift_petards(e: Dictionary, at: Vector3, count: int) -> void:
 	# les Pétards du cadeau comptent dans le plafond d'envoyés vivants (`max_sent_alive`)
 	var alive: Dictionary = state.get("sent_alive")
 	var target := str(e["target"])
-	count = mini(count, maxi(int(deb.get("max_sent_alive", 12)) - int(alive.get(target, 0)), 0))
-	var room := _room(target)
-	if room >= 0:
-		count = mini(count, room)   # et dans le plafond de vivants de la moitié (CA-P17)
+	count = _gift_fit(target, count)
 	alive[target] = int(alive.get(target, 0)) + count
 	var spread := float((deb.get("gift", {}) as Dictionary).get("petard_spread", 1.8))
 	for i in count:

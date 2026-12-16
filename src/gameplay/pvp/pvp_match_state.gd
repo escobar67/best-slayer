@@ -57,26 +57,41 @@ func add_clean_wave(team: String, kill_sum: float, cleared_after_s: float) -> vo
 		(_income[team] as Array).append([_clock, gain])
 
 
+## Monstres que pose l'envoi `kind` à la vague `wave` : 0 pour une malédiction ou le cadeau (hors plafonds de vivants).
+func send_monsters(kind: String, wave: int) -> int:
+	if (cfg.get("curses", {}) as Dictionary).has(kind) or kind == "gift":
+		return 0
+	return Eco.send_units(kind, wave, cfg, waves) if (cfg.get("send_units", {}) as Dictionary).has(kind) else 1
+
+
+## Motif de refus de l'envoi `kind` de `team` s'il était demandé maintenant, « » s'il partirait : "locked", "cap",
+## "full", "funds" (mêmes contrôles et même ordre que `try_send` ; le menu d'envois s'en sert pour griser une ligne).
+func send_refusal(team: String, kind: String, now_s: float, wave: int, room := -1) -> String:
+	if not Eco.send_unlocked(kind, now_s, cfg):
+		return "locked"
+	var units := send_monsters(kind, wave)
+	var other := "bleu" if team == "rouge" else "rouge"
+	if not Eco.send_allowed(_sends[team], now_s, int(sent_alive[other]) + units, cfg):
+		return "cap"
+	if not Eco.send_fits(units, room):
+		return "full"
+	if float(rancune[team]) < float(Eco.send_price(kind, wave, cfg, waves)):
+		return "funds"
+	return ""
+
+
 ## Tentative d'envoi de `kind` par `team` à la vague `wave` (le temps est celui de `advance_clock`).
 ## Refus : "locked" (pas ouvert), "cap" (envois par minute ou envoyés vivants), "full" (CA-P17 : la moitié adverse n'a
 ## plus `units` places sous son plafond de vivants ; `room` = places libres, −1 = non vérifié), "funds" (Rancune
 ## insuffisante). Un refus ne débite jamais la Rancune.
 func try_send(team: String, kind: String, now_s: float, wave: int, room := -1) -> Dictionary:
 	_clock = now_s
-	if not Eco.send_unlocked(kind, now_s, cfg):
-		return {"ok": false, "reason": "locked"}
+	var refusal := send_refusal(team, kind, now_s, wave, room)
+	if refusal != "":
+		return {"ok": false, "reason": refusal}
 	var price := Eco.send_price(kind, wave, cfg, waves)
-	var units := Eco.send_units(kind, wave, cfg, waves) if (cfg.get("send_units", {}) as Dictionary).has(kind) else 1
-	# Malédictions et cadeau : aucun monstre envoyé (ne comptent pas dans le plafond de vivants)
-	if (cfg.get("curses", {}) as Dictionary).has(kind) or kind == "gift":
-		units = 0
+	var units := send_monsters(kind, wave)
 	var other := "bleu" if team == "rouge" else "rouge"
-	if not Eco.send_allowed(_sends[team], now_s, int(sent_alive[other]) + units, cfg):
-		return {"ok": false, "reason": "cap"}
-	if not Eco.send_fits(units, room):
-		return {"ok": false, "reason": "full"}
-	if float(rancune[team]) < float(price):
-		return {"ok": false, "reason": "funds"}
 	rancune[team] = float(rancune[team]) - float(price)
 	(_sends[team] as Array).append(now_s)
 	sent_alive[other] = int(sent_alive[other]) + units

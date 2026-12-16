@@ -27,12 +27,16 @@ const TEAM_SIZE := 2
 ## Les 4 profils de l'étude : [nom, profil rouge, profil bleu].
 const MATCHUPS := [["egales_fortes", "fort", "fort"], ["egales_moyennes", "moyen", "moyen"],
 	["forte_contre_faible", "fort", "faible"], ["faible_contre_faible", "faible", "faible"]]
-const STRATEGIES: Array[String] = ["deux", "un", "aucun"]
+## Stratégies d'invasion : combien de héros passent à chaque Brèche ; le suffixe « _foreuse » = aux Brèches du boss
+## commun, ils ignorent le boss et vont frapper la Foreuse adverse (sinon ils vont au boss).
+const STRATEGIES: Array[String] = ["deux", "un", "aucun", "deux_foreuse", "un_foreuse"]
 ## Décalages de graine des flux d'une partie (vagues, apparitions, hasard du modèle).
 const SEED_WAVES := 1
 const SEED_SPAWNS := 2
 const SEED_MODEL := 3
 const SEED_STRIDE := 7919
+## La fosse du boss commun est à mi-chemin de la Foreuse adverse.
+const CENTRE_TRAVEL_SHARE := 0.5
 
 
 ## Charge les données du jeu et le modèle des équipes : {deb, waves, enemies, model, rules}. `rules` : variantes de code
@@ -85,29 +89,31 @@ static func half_cap(t: float, waves: Dictionary) -> int:
 
 
 ## Secondes que mettent `heroes` héros du profil `profile` à tuer le boss commun de la Brèche n° `slot`
-## (`boss_breaches_s`), sans compter le trajet ; INF si le boss n'existe pas.
-static func boss_kill_seconds(ctx: Dictionary, profile: String, slot: int, heroes: int) -> float:
+## (`boss_breaches_s`) ; `with_travel` ajoute le trajet jusqu'à la fosse (la moitié de `travel_s`) : c'est alors le temps
+## écoulé depuis l'ouverture de la Brèche. INF si le boss n'existe pas.
+static func boss_kill_seconds(ctx: Dictionary, profile: String, slot: int, heroes: int, with_travel := false) -> float:
 	var deb: Dictionary = ctx["deb"]
 	var times: Array = deb.get("boss_breaches_s", [])
 	if slot < 0 or slot >= times.size():
 		return INF
 	var t := float(times[slot])
 	var hp := Rules.centre_boss_hp(WaveComposer.health_multiplier(maxi(wave_at(t, ctx["waves"]), 1), ctx["waves"], 1), deb)
-	var dps := 0.0
 	var left := hp
-	var s := 0.0
+	var s := float((ctx["model"] as Dictionary).get("travel_s", 7.0)) * CENTRE_TRAVEL_SHARE if with_travel else 0.0
 	var step := float((ctx["model"] as Dictionary).get("step_s", 1.0))
 	while left > 0.0 and s < 600.0:
-		dps = hero_dps(ctx, profile, t + s) * float(heroes)
-		left -= dps * step
+		left -= hero_dps(ctx, profile, t + s) * float(heroes) * step
 		s += step
 	return s
 
 
 ## Joue une partie. `setup` = {seed, rouge: {profile, invade}, bleu: {profile, invade}} ; `invade` ∈ STRATEGIES.
+## Option `lead` = {at_s, team, hp} : à l'horloge `at_s`, les deux Foreuses sont ramenées à leur moyenne puis `team`
+## reçoit `hp` PV d'avance (essai « l'avance acquise compte »).
 ## Renvoie {winner (« » = nul), reason ("foreuse" avant la mort subite, "sudden" pendant, "timeout" aux %),
-## t_end (s), ratio {rouge, bleu} (PV de Foreuse en part), spent {rouge, bleu} (Rancune dépensée),
-## sends {rouge, bleu}, refused_full {rouge, bleu}, deaths {rouge, bleu}, clean {rouge, bleu} (vagues propres),
+## t_end (s), ratio {rouge, bleu} (PV de Foreuse en part), ratio_at_sudden {rouge, bleu}, spent {rouge, bleu} (Rancune
+## dépensée), sends {rouge, bleu}, refused_full / refused_cap {rouge, bleu} (envois refusés : moitié pleine, plafonds),
+## deaths {rouge, bleu}, clean {rouge, bleu} (vagues propres), dropped {rouge, bleu} (monstres retenus abandonnés),
 ## bosses [{slot, killed, winner, seconds, partial {rouge, bleu}}], overflow_loss / hit_loss {rouge, bleu} (PV perdus)}.
 static func play(ctx: Dictionary, setup: Dictionary) -> Dictionary:
 	var g := _Game.new()
@@ -120,7 +126,7 @@ static func play(ctx: Dictionary, setup: Dictionary) -> Dictionary:
 ## Joue `count` parties de `rouge_profile` contre `bleu_profile` (graines `first_seed`…). Stratégies : celles données, ou
 ## pour « mixte » un tirage par équipe et par partie dans `mixed_strategies`. Renvoie `summarize` de ces parties.
 static func batch(ctx: Dictionary, rouge_profile: String, bleu_profile: String, count: int, first_seed := 1,
-		rouge_invade := "mixte", bleu_invade := "mixte") -> Dictionary:
+		rouge_invade := "mixte", bleu_invade := "mixte", lead := {}) -> Dictionary:
 	var results: Array = []
 	var mixed: Array = (ctx["model"] as Dictionary).get("mixed_strategies", STRATEGIES)
 	for i in count:
@@ -128,22 +134,29 @@ static func batch(ctx: Dictionary, rouge_profile: String, bleu_profile: String, 
 		var pick := GameRng.new(game_seed * SEED_STRIDE)
 		var ri := str(mixed[pick.int_range(0, mixed.size() - 1)]) if rouge_invade == "mixte" else rouge_invade
 		var bi := str(mixed[pick.int_range(0, mixed.size() - 1)]) if bleu_invade == "mixte" else bleu_invade
-		results.append(play(ctx, {"seed": game_seed, "rouge": {"profile": rouge_profile, "invade": ri},
-			"bleu": {"profile": bleu_profile, "invade": bi}}))
+		var setup := {"seed": game_seed, "rouge": {"profile": rouge_profile, "invade": ri},
+			"bleu": {"profile": bleu_profile, "invade": bi}}
+		if not lead.is_empty():
+			setup["lead"] = lead
+		results.append(play(ctx, setup))
 	return summarize(results)
 
 
 ## Statistiques d'un lot de parties : {games, median_s, p10_s, p90_s, foreuse (part des fins par Foreuse avant la mort
 ## subite), sudden, timeout, draws, rouge_wins, in_15_20 (part des parties où une Foreuse tombe entre 15 et 20 min),
 ## in_9_15, boss_killed (part des boss sortis qui sont tués), boss_seen, spent (Rancune dépensée moyenne par équipe),
-## refused_full (moyenne par partie)}.
+## refused_full / refused_cap (secondes par équipe et par partie où un envoi voulu est refusé : moitié adverse pleine,
+## plafonds d'envois), sends (envois partis, idem), ratio_at_sudden (PV moyens des Foreuses à la mort subite),
+## boss2_reached (part des parties encore en cours à l'heure du 2e boss commun), mean_s}.
 static func summarize(results: Array) -> Dictionary:
 	var times: Array[float] = []
 	var out := {"games": results.size(), "foreuse": 0.0, "sudden": 0.0, "timeout": 0.0, "draws": 0.0, "rouge_wins": 0.0,
-		"in_15_20": 0.0, "in_9_15": 0.0, "boss_killed": 0.0, "boss_seen": 0, "spent": 0.0, "refused_full": 0.0}
+		"in_15_20": 0.0, "in_9_15": 0.0, "boss_killed": 0.0, "boss_seen": 0, "spent": 0.0, "refused_full": 0.0,
+		"refused_cap": 0.0, "sends": 0.0, "boss2_reached": 0.0, "mean_s": 0.0, "ratio_at_sudden": 0.0}
 	var n := maxf(float(results.size()), 1.0)
 	var bosses := 0
 	var killed := 0
+	var reached := 0
 	for r: Dictionary in results:
 		var t := float(r["t_end"])
 		times.append(t)
@@ -161,11 +174,20 @@ static func summarize(results: Array) -> Dictionary:
 			bosses += 1
 			killed += 1 if bool(b["killed"]) else 0
 		out["spent"] = float(out["spent"]) + (float(r["spent"]["rouge"]) + float(r["spent"]["bleu"])) * 0.5 / n
-		out["refused_full"] = float(out["refused_full"]) + float(int(r["refused_full"]["rouge"]) + int(r["refused_full"]["bleu"])) / n
+		for key: String in ["refused_full", "refused_cap", "sends"]:
+			out[key] = float(out[key]) + (float(r[key]["rouge"]) + float(r[key]["bleu"])) * 0.5 / n
+		if not (r["ratio_at_sudden"] as Dictionary).is_empty():
+			reached += 1
+			out["ratio_at_sudden"] = float(out["ratio_at_sudden"]) + (float(r["ratio_at_sudden"]["rouge"])
+				+ float(r["ratio_at_sudden"]["bleu"])) * 0.5
+		out["mean_s"] = float(out["mean_s"]) + t / n
+		if bool(r["boss2_reached"]):
+			out["boss2_reached"] = float(out["boss2_reached"]) + 1.0 / n
 	times.sort()
 	out["median_s"] = quantile(times, 0.5)
 	out["p10_s"] = quantile(times, 0.1)
 	out["p90_s"] = quantile(times, 0.9)
+	out["ratio_at_sudden"] = float(out["ratio_at_sudden"]) / float(reached) if reached > 0 else 0.0
 	out["boss_seen"] = bosses
 	out["boss_killed"] = float(killed) / float(bosses) if bosses > 0 else 0.0
 	return out
@@ -211,6 +233,11 @@ class _Game:
 	var boss := {}
 	var bosses: Array = []
 	var spawned_slots: Array[int] = []
+	## Horloge de chute de chaque Foreuse tombée (fenêtre de nul : `Rules.fall_verdict`).
+	var fell_at := {}
+	var lead := {}
+	var ratio_at_sudden := {}
+	var wave_closed := false
 
 	func start(p_ctx: Dictionary, setup: Dictionary) -> void:
 		ctx = p_ctx
@@ -226,28 +253,40 @@ class _Game:
 		rng = GameRng.new(game_seed * SEED_STRIDE + SEED_MODEL)
 		state = MatchState.new(deb, waves)
 		max_hp = float((deb.get("foreuse", {}) as Dictionary).get("health", 1200.0))
+		lead = (setup.get("lead", {}) as Dictionary).duplicate()
 		for name: String in TEAMS:
 			var s: Dictionary = setup[name]
 			var heroes: Array = []
 			for i in TEAM_SIZE:
 				heroes.append({"alive": true, "respawn_at": 0.0, "loc": "home", "arrive_at": 0.0})
-			team[name] = {"profile": str(s["profile"]), "invade": str(s.get("invade", "un")), "hp": max_hp,
+			var plan := str(s.get("invade", "un"))
+			team[name] = {"profile": str(s["profile"]), "invade": plan.trim_suffix("_foreuse"),
+				"skip_boss": plan.ends_with("_foreuse"), "hp": max_hp, "refused_cap": 0, "dropped": 0,
 				"heroes": heroes, "enemies": [], "backlog": [], "kill_credit": 0.0, "last_send": -INF, "cursor": 0,
 				"spent": 0.0, "sends": 0, "refused_full": 0, "deaths": 0, "clean": 0, "track": {},
-				"overflow_loss": 0.0, "hit_loss": 0.0, "fallen": false}
+				"overflow_loss": 0.0, "hit_loss": 0.0}
 
 	func result() -> Dictionary:
 		var out := {"winner": winner, "reason": reason, "t_end": t, "bosses": bosses}
-		for key: String in ["spent", "sends", "refused_full", "deaths", "clean", "overflow_loss", "hit_loss"]:
+		for key: String in ["spent", "sends", "refused_full", "refused_cap", "deaths", "clean", "dropped",
+				"overflow_loss", "hit_loss"]:
 			out[key] = {"rouge": team["rouge"][key], "bleu": team["bleu"][key]}
 		out["ratio"] = {"rouge": float(team["rouge"]["hp"]) / max_hp, "bleu": float(team["bleu"]["hp"]) / max_hp}
+		out["ratio_at_sudden"] = ratio_at_sudden
+		var boss_times: Array = deb.get("boss_breaches_s", [])
+		out["boss2_reached"] = boss_times.size() > 1 and t >= float(boss_times[1])
 		return out
 
 	func step() -> void:
 		t += dt
 		state.advance_clock(t)
 		var end: Dictionary = deb.get("end", {})
+		var was_sudden := sudden
 		sudden = t >= float(end.get("sudden_death_s", 1200.0))
+		if sudden and not was_sudden:
+			ratio_at_sudden = {"rouge": _ratio("rouge"), "bleu": _ratio("bleu")}
+		if not lead.is_empty() and t >= float(lead["at_s"]):
+			_apply_lead()
 		_respawns()
 		_breaches()
 		_waves()
@@ -263,6 +302,15 @@ class _Game:
 			_foreuse_hits(name)
 		state.update_tiers(_ratio("rouge") * 100.0, _ratio("bleu") * 100.0, float(_level("rouge")), float(_level("bleu")))
 		_check_end(float(end.get("timeout_s", 1500.0)))
+
+	## Essai « l'avance compte » : les deux Foreuses à leur moyenne, puis `hp` PV d'écart en faveur de `team`.
+	func _apply_lead() -> void:
+		var gap := float(lead["hp"])
+		var mean := clampf((float(team["rouge"]["hp"]) + float(team["bleu"]["hp"])) * 0.5, gap * 0.5 + 1.0, max_hp - gap * 0.5)
+		var ahead := str(lead["team"])
+		team[ahead]["hp"] = mean + gap * 0.5
+		team[Rules.other(ahead)]["hp"] = mean - gap * 0.5
+		lead = {}
 
 	func _ratio(name: String) -> float:
 		return float(team[name]["hp"]) / max_hp
@@ -323,10 +371,11 @@ class _Game:
 				boss = {"slot": slot, "hp": hp, "max": hp, "damage": {"rouge": 0.0, "bleu": 0.0}, "last": "", "born": t}
 			for name: String in TEAMS:
 				var going := {"deux": 2, "un": 1}.get(str(team[name]["invade"]), 0) as int
+				var to_boss := not boss.is_empty() and not bool(team[name]["skip_boss"])
 				for h: Dictionary in team[name]["heroes"]:
 					if going > 0 and bool(h["alive"]):
-						h["loc"] = "centre" if not boss.is_empty() else "away"
-						h["arrive_at"] = t + float(model.get("travel_s", 7.0)) * (0.5 if not boss.is_empty() else 1.0)
+						h["loc"] = "centre" if to_boss else "away"
+						h["arrive_at"] = t + float(model.get("travel_s", 7.0)) * (CENTRE_TRAVEL_SHARE if to_boss else 1.0)
 						going -= 1
 		elif was_open and not bool(b["open"]):
 			if not boss.is_empty():
@@ -338,23 +387,38 @@ class _Game:
 						h["arrive_at"] = t
 
 	# --- Vagues et apparitions (mêmes compositions pour les deux moitiés) ---------------------------
+	## Comme `wave_manager.gd` : une vague dure `wave_duration` (apparitions), puis `break_time` de pause où rien ne sort,
+	## ni la file commune (vidée à la fin de la vague) ni les monstres retenus ; la suivante part à l'horloge.
 	func _waves() -> void:
 		var w := _wave_now()
-		if w == wave:
-			return
-		wave = w
-		queue = WaveComposer.compose(w, "", TEAM_SIZE, waves, ctx["enemies"], rng_waves, rng_spawns)
-		spawn_timer = 0.0
-		for name: String in TEAMS:
-			if not bool((ctx["rules"] as Dictionary).get("keep_backlog", true)):
-				(team[name]["backlog"] as Array).clear()
-			(team[name]["track"] as Dictionary)[w] = {"alive": 0, "sum": 0.0, "start": t, "done": false}
+		if w != wave:
+			wave = w
+			wave_closed = false
+			queue = WaveComposer.compose(w, "", TEAM_SIZE, waves, ctx["enemies"], rng_waves, rng_spawns)
+			spawn_timer = 0.0
+			for name: String in TEAMS:
+				(team[name]["track"] as Dictionary)[w] = {"alive": 0, "sum": 0.0, "start": t, "done": false}
+		if wave >= 1 and not wave_closed and _in_break():
+			wave_closed = true   # `_end_wave` > `_cancel_spawns`
+			queue.clear()
+			for name: String in TEAMS:
+				var held: Array = team[name]["backlog"]
+				var kept: Array = []
+				if bool((ctx["rules"] as Dictionary).get("keep_backlog", true)):
+					# borne : une vague de retard au plus (`_trim_versus_backlog`)
+					kept = held.filter(func(h: Dictionary) -> bool: return int(h["wave"]) >= wave)
+				team[name]["dropped"] = int(team[name]["dropped"]) + held.size() - kept.size()
+				team[name]["backlog"] = kept
 
 	func _wave_now() -> int:
 		var prep := float(waves.get("prep_time", 5.0))
 		if t < prep:
 			return 0
 		return 1 + int(floor((t - prep) / (float(waves.get("wave_duration", 65.0)) + float(waves.get("break_time", 6.0)))))
+
+	func _in_break() -> bool:
+		var period := float(waves.get("wave_duration", 65.0)) + float(waves.get("break_time", 6.0))
+		return fposmod(t - float(waves.get("prep_time", 5.0)), period) >= float(waves.get("wave_duration", 65.0))
 
 	func _cap() -> int:
 		var mode: Dictionary = (waves.get("modes", {}) as Dictionary).get("debordement", {})
@@ -363,30 +427,36 @@ class _Game:
 	func _room(name: String) -> int:
 		return maxi(_cap() - (team[name]["enemies"] as Array).size(), 0)
 
-	func _make_enemy(entry: Dictionary, sent_by := "", share := 0.0, tier := 0) -> Dictionary:
+	## `born_wave` : vague d'origine d'un monstre retenu (il sort avec SES PV) ; 0 = la vague en cours.
+	func _make_enemy(entry: Dictionary, sent_by := "", share := 0.0, tier := 0, born_wave := 0) -> Dictionary:
 		var type := str(entry["type"])
 		var def: Dictionary = types.get(type, types.get("faucheur", {}))
 		var elite := bool(entry.get("elite", false))
-		var hp := float(def.get("health", 30.0)) * WaveComposer.health_multiplier(maxi(wave, 1), waves, TEAM_SIZE)
+		var from_wave := born_wave if born_wave > 0 else maxi(wave, 1)
+		var hp := float(def.get("health", 30.0)) * WaveComposer.health_multiplier(from_wave, waves, TEAM_SIZE)
 		if elite:
 			hp *= float(elite_cfg.get("health_mult", 5.0))
 		if sent_by != "":
 			hp *= float((deb.get("catchup_hp_mult", [1.0, 1.25, 1.5]) as Array)[clampi(tier, 0, 2)])
-		return {"hp": hp, "xp": float(def.get("xp", 1)), "elite": elite, "born": t, "wave": wave, "sent_by": sent_by,
+		return {"hp": hp, "xp": float(def.get("xp", 1)), "elite": elite, "born": t, "wave": from_wave, "sent_by": sent_by,
 			"share": share, "tier": tier, "petard": type == "petard",
 			"weight": Rules.overflow_weight(elite, false, deb)}
 
-	func _spawn_native(name: String, entry: Dictionary) -> void:
-		(team[name]["enemies"] as Array).append(_make_enemy(entry))
-		var tr: Dictionary = (team[name]["track"] as Dictionary).get(wave, {})
+	func _spawn_native(name: String, entry: Dictionary, born_wave := 0) -> void:
+		var e := _make_enemy(entry, "", 0.0, 0, born_wave)
+		(team[name]["enemies"] as Array).append(e)
+		var tr: Dictionary = (team[name]["track"] as Dictionary).get(int(e["wave"]), {})
 		if not tr.is_empty():
 			tr["alive"] = int(tr["alive"]) + 1
 
 	func _spawning() -> void:
+		if wave < 1 or _in_break():
+			return
 		for name: String in TEAMS:
 			var held: Array = team[name]["backlog"]
 			while not held.is_empty() and _room(name) > 0:
-				_spawn_native(name, held.pop_front())
+				var h: Dictionary = held.pop_front()
+				_spawn_native(name, h["entry"], int(h["wave"]))
 		if queue.is_empty():
 			return
 		spawn_timer += dt
@@ -410,7 +480,7 @@ class _Game:
 					if _room(name) > 0 and (team[name]["backlog"] as Array).is_empty():
 						_spawn_native(name, entry)
 					else:
-						(team[name]["backlog"] as Array).append(entry)
+						(team[name]["backlog"] as Array).append({"entry": entry, "wave": wave})
 				placed += 1
 
 	# --- Envois (vraies règles : `PvpMatchState.try_send`) -------------------------------------------
@@ -424,12 +494,17 @@ class _Game:
 				continue
 			var target := Rules.other(name)
 			var room := _room(target) if bool((ctx["rules"] as Dictionary).get("send_room", true)) else -1
+			var why := {}
 			for k in cycle.size():
 				var kind := str(cycle[(int(tm["cursor"]) + k) % cycle.size()])
 				var r: Dictionary = state.try_send(name, kind, t, wave, room)
 				if not bool(r["ok"]):
-					if str(r.get("reason", "")) == "full":
-						tm["refused_full"] = int(tm["refused_full"]) + 1
+					why[str(r.get("reason", ""))] = true
+					if k == cycle.size() - 1:
+						# secondes où l'équipe voulait envoyer et n'a rien pu envoyer, par motif (hors manque de Rancune)
+						for key: String in ["full", "cap"]:
+							if why.has(key):
+								tm["refused_" + key] = float(tm["refused_" + key]) + dt
 					continue
 				tm["cursor"] = int(tm["cursor"]) + k + 1
 				tm["last_send"] = t
@@ -582,8 +657,8 @@ class _Game:
 		var after := Rules.apply_loss(float(tm["hp"]), loss, max_hp, t, deb)
 		tm[key] = float(tm[key]) + float(tm["hp"]) - after
 		tm["hp"] = after
-		if after <= 0.0:
-			tm["fallen"] = true
+		if after <= 0.0 and not fell_at.has(name):
+			fell_at[name] = t
 
 	func _overflow(name: String) -> void:
 		var weighted := 0.0
@@ -607,10 +682,10 @@ class _Game:
 		_lose(name, hits * Rules.hero_hit_loss(defended, deb), "hit_loss")
 
 	func _check_end(timeout_s: float) -> void:
-		var fallen: Array = TEAMS.filter(func(n: String) -> bool: return bool(team[n]["fallen"]))
-		if not fallen.is_empty():
+		var verdict := Rules.fall_verdict(fell_at, t, deb)
+		if bool(verdict["decided"]):
 			over = true
-			winner = Rules.winner_on_fall(fallen)
+			winner = str(verdict["winner"])
 			reason = "sudden" if sudden else "foreuse"
 		elif t >= timeout_s:
 			over = true

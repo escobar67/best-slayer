@@ -11,11 +11,16 @@ const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
 const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 const MatchMath := preload("res://src/gameplay/match/match_math.gd")
 const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
+const PvpEconomy := preload("res://src/gameplay/pvp/pvp_economy.gd")
+const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
 
 ## Envois ouverts (1:30), hors Brèche ; entre deux Brèches, coque passée ; en pleine 3e Brèche (8:30 à 9:15).
 const CLOCK_SENDS := 100.0
 const CLOCK_CLOSED := 400.0
 const CLOCK_BREACH := 520.0
+## Fin de la 3e Brèche (fermeture à 9:15) ; juste avant la Brèche du boss commun (11:30).
+const CLOCK_BREACH_END := 553.0
+const CLOCK_BOSS := 688.0
 const FAUCHEUR := {"type": "faucheur", "elite": false, "affix": ""}
 const PETARD := {"type": "petard", "elite": false, "affix": ""}
 const RICH := 500.0
@@ -153,7 +158,12 @@ func test_gift_petards_respect_the_half_cap() -> void:
 	assert_int((wm.get("_announced") as Array).size()).is_equal(1)
 
 
-# Deux Foreuses à 0 au même tick : nul (avant, rouge était traitée en premier et bleu gagnait toujours).
+func _window_ticks(director: Node) -> int:
+	return ceili(float((director.get("deb") as Dictionary)["end"]["draw_window_s"]) * 60.0)
+
+
+# Deux Foreuses à 0 au même tick : nul (avant le lot 2, rouge était traitée en premier et bleu gagnait toujours). Le
+# verdict attend la fenêtre de nul `end.draw_window_s`.
 func test_both_drills_falling_in_the_same_tick_is_a_draw() -> void:
 	var director: Node = await _start(CLOCK_CLOSED)
 	var t := float(director.call("clock"))
@@ -166,12 +176,34 @@ func test_both_drills_falling_in_the_same_tick_is_a_draw() -> void:
 	assert_str(str(director.get("server").get("defeat_reason"))).is_equal("draw")
 
 
-func test_a_single_fallen_drill_still_loses() -> void:
+# Rouge tombe (coup de héros, donc hors du tick du débordement), bleu tombe quelques ticks plus tard : nul seulement
+# parce que c'est dans la fenêtre, pas à cause de l'ordre de traitement.
+func test_second_drill_falling_inside_the_draw_window_is_a_draw() -> void:
+	var director: Node = await _start(CLOCK_CLOSED)
+	var red: Node = director.call("foreuse", "rouge")
+	var blue: Node = director.call("foreuse", "bleu")
+	red.call("lose", float(red.get("max_health")) * 2.0, float(director.call("clock")))
+	await _ticks(_window_ticks(director) / 3)
+	assert_bool(bool(director.get("finished"))).is_false()   # le verdict attend la fenêtre
+	blue.call("lose", float(blue.get("max_health")) * 2.0, float(director.call("clock")))
+	await _ticks(2)
+	assert_bool(bool(director.get("finished"))).is_true()
+	assert_str(str(director.get("winner"))).is_equal("")
+
+
+# Fenêtre passée : la partie est décidée pour l'équipe restée debout, et une chute plus tardive n'y change rien.
+func test_a_single_fallen_drill_loses_once_the_draw_window_has_passed() -> void:
 	var director: Node = await _start(CLOCK_CLOSED)
 	var f: Node = director.call("foreuse", "bleu")
 	f.call("lose", float(f.get("max_health")) * 2.0, float(director.call("clock")))
 	await _ticks(2)
+	assert_bool(bool(director.get("finished"))).is_false()
+	await _ticks(_window_ticks(director) + 4)
 	assert_bool(bool(director.get("finished"))).is_true()
+	assert_str(str(director.get("winner"))).is_equal("rouge")
+	var red: Node = director.call("foreuse", "rouge")
+	red.call("lose", float(red.get("max_health")) * 2.0, float(director.call("clock")))
+	await _ticks(4)
 	assert_str(str(director.get("winner"))).is_equal("rouge")
 
 
@@ -199,25 +231,143 @@ func test_respawn_is_normal_outside_a_breach() -> void:
 	assert_float(float(director.get("server").get("pvp_respawn_mult"))).is_equal(1.0)
 
 
-# Boss commun retiré sans être tué : chaque équipe touche sa part de Rancune au prorata de ses dégâts.
+# F-P13 : à la fermeture de la Brèche, le délai de réapparition revient à la normale.
+func test_respawn_goes_back_to_normal_when_the_breach_closes() -> void:
+	var director: Node = await _start(CLOCK_BREACH_END)
+	await _ticks(3)
+	var server: Node = director.get("server")
+	assert_bool(bool(director.call("breach_open"))).is_true()
+	assert_float(float(server.get("pvp_respawn_mult"))).is_less(1.0)
+	for i in 6 * 60:
+		if not bool(director.call("breach_open")):
+			break
+		await get_tree().physics_frame
+	assert_bool(bool(director.call("breach_open"))).is_false()
+	assert_float(float(server.get("pvp_respawn_mult"))).is_equal(1.0)
+
+
+# Boss commun retiré à la fermeture des Brèches sans être tué (`_withdraw`, par le vrai chemin `on_breach`) : chaque
+# équipe touche sa part de Rancune au prorata de ses dégâts ; ni réparation ni offre.
 func test_centre_boss_withdrawal_pays_each_team_its_damage_share() -> void:
-	var director: Node = await _start(CLOCK_CLOSED)
+	var director: Node = await _start(CLOCK_BOSS)
 	var cb: Node = director.get("centre_boss")
-	var boss_hp := 10000.0
-	cb.set("damage", {"rouge": 6000.0, "bleu": 1000.0})
+	for i in 6 * 60:
+		if bool(cb.call("alive")):
+			break
+		await get_tree().physics_frame
+	assert_bool(bool(cb.call("alive"))).is_true()
+	var boss: Node = cb.get("boss")
+	var boss_hp := float(boss.get("max_health"))
+	cb.set("damage", {"rouge": boss_hp * 0.6, "bleu": boss_hp * 0.1})
 	var heard: Array = []
+	var withdrew: Array = []
 	cb.connect("partial_rewarded", func(paid: Dictionary) -> void: heard.append(paid))
+	cb.connect("withdrew", func() -> void: withdrew.append(true))
 	var before: Dictionary = _bank(director).duplicate()
-	cb.call("_pay_partial", boss_hp)
+	var f: Node = director.call("foreuse", "rouge")
+	f.call("lose", 100.0, float(director.call("clock")))
+	var hp_before := float(f.get("health"))
+	cb.call("on_breach", false, 0.0)   # ce que fait le directeur à la fermeture
+	assert_int(withdrew.size()).is_equal(1)
+	assert_bool(bool(cb.call("alive"))).is_false()
 	var gain_r := float(_bank(director)["rouge"]) - float(before["rouge"])
 	var gain_b := float(_bank(director)["bleu"]) - float(before["bleu"])
+	var expected := Rules.centre_boss_partial({"rouge": boss_hp * 0.6, "bleu": boss_hp * 0.1}, boss_hp,
+		PvpEconomy.scale(maxi(int(director.get("wave_manager").get("current_wave")), 1), director.get("waves_cfg")), director.get("deb"))
 	assert_float(gain_r).is_greater(0.0)
+	assert_float(gain_r).is_equal_approx(float(expected["rouge"]), 0.001)
+	assert_float(gain_b).is_equal_approx(float(expected["bleu"]), 0.001)
 	assert_float(gain_r).is_equal_approx(gain_b * 6.0, 0.001)
 	assert_int(heard.size()).is_equal(1)
-	# personne n'a touché le boss : rien
-	cb.set("damage", {"rouge": 0.0, "bleu": 0.0})
-	cb.call("_pay_partial", boss_hp)
+	assert_float(float(f.get("health"))).is_equal(hp_before)   # pas de réparation sans le tuer
+	cb.call("on_breach", false, 0.0)   # déjà retiré : rien de plus
 	assert_int(heard.size()).is_equal(1)
+	assert_float(float(_bank(director)["rouge"]) - float(before["rouge"])).is_equal_approx(gain_r, 0.001)
+
+
+# Cadeau empoisonné ouvert alors que la moitié visée est pleine : ses Pétards ne tiendraient pas, il explose sur celui
+# qui l'ouvre (l'envoyeur n'a pas payé pour rien) et ne compte aucun envoyé.
+func test_a_gift_opened_in_a_full_half_blows_up_instead_of_doing_nothing() -> void:
+	var director: Node = await _start()
+	var wm: Node = director.get("wave_manager")
+	wm.set_physics_process(false)
+	var deb: Dictionary = (director.get("deb") as Dictionary).duplicate(true)
+	(deb["gift"] as Dictionary)["gold_chance"] = 0.0   # toujours des Pétards
+	director.set("deb", deb)
+	_bank(director)["bleu"] = RICH
+	assert_bool(bool(director.call("request_send", "bleu", "gift")["ok"])).is_true()
+	var gift: Node3D = (director.call("gifts") as Array)[0]
+	var red: Node3D = _team(director, "rouge")[0]
+	_set_cap(wm, 0)   # avant d'approcher le héros : le cadeau s'ouvre aussi tout seul au contact
+	red.set_physics_process(false)
+	red.global_position = gift.global_position + Vector3(0.6, 0.0, 0.0)
+	var resolved: Array = []
+	director.connect("gift_resolved", func(team: String, outcome: Dictionary, exploded: bool) -> void:
+		resolved.append([team, outcome, exploded]))
+	var hp := float(red.get("health"))
+	var outcome: Dictionary = director.call("open_gift", gift, red)
+	assert_bool(bool(outcome.get("exploded", false))).is_true()
+	assert_array(resolved).is_equal([["rouge", {}, true]])
+	assert_float(float(red.get("health"))).is_less(hp)
+	assert_int(int(((director.get("state") as RefCounted).get("sent_alive") as Dictionary)["rouge"])).is_equal(0)
+	assert_int((director.call("gifts") as Array).size()).is_equal(0)
+
+
+# Le menu d'envois grise aussi une ligne pour le plafond d'envoyés vivants (« cap »), comme l'achat la refuse.
+func test_menu_shows_the_cap_refusal_like_the_purchase() -> void:
+	var director: Node = await _start()
+	var wm: Node = director.get("wave_manager")
+	wm.set_physics_process(false)
+	_bank(director)["bleu"] = RICH
+	var alive: Dictionary = (director.get("state") as RefCounted).get("sent_alive")
+	alive["rouge"] = int((director.get("deb") as Dictionary)["max_sent_alive"])
+	var by_kind := {}
+	for e: Dictionary in director.call("menu_entries", "bleu"):
+		by_kind[str(e["kind"])] = e
+	assert_str(str(by_kind["pack"]["reason"])).is_equal("cap")
+	assert_bool(bool(by_kind["curse_fog"]["ok"])).is_true()
+	assert_str(str(director.call("request_send", "bleu", "pack")["reason"])).is_equal("cap")
+	assert_float(float(_bank(director)["bleu"])).is_equal(RICH)
+
+
+# File retenue bornée à une vague de retard ; un monstre retenu sort avec les PV et les dégâts de SA vague.
+func test_held_monsters_are_bounded_to_one_wave_and_keep_their_wave_stats() -> void:
+	var director: Node = await _start()
+	var wm: Node = director.get("wave_manager")
+	wm.set_physics_process(false)
+	var born := 3
+	wm.set("current_wave", born)
+	_set_cap(wm, 0)
+	wm.call("_spawn_mirrored_capped", FAUCHEUR.duplicate(), Vector3(-12.0, 0.0, 6.0))
+	wm.call("_cancel_spawns")   # fin de la vague 3 : son monstre retenu reste dû
+	assert_int(int(wm.call("versus_backlog_size", "rouge"))).is_equal(1)
+	wm.set("current_wave", born + 1)
+	wm.call("_spawn_mirrored_capped", FAUCHEUR.duplicate(), Vector3(-12.0, 0.0, -6.0))
+	assert_int(int(wm.call("versus_backlog_size", "rouge"))).is_equal(2)
+	# il sort pendant la vague 4 avec les PV de la vague 3
+	_set_cap(wm, 1)
+	wm.call("_drain_versus_backlog")
+	var out: Array = (wm.get("_announced") as Array).filter(func(a: Dictionary) -> bool:
+		return str((a["entry"] as Dictionary).get("_zone", "")) == "rouge")
+	assert_int(out.size()).is_equal(1)
+	var seen: Array = []
+	wm.connect("enemy_spawned", func(e: Node) -> void: seen.append(e))
+	wm.call("_spawn_enemy", out[0]["entry"], out[0]["pos"])
+	var cfg: Dictionary = wm.get("cfg")
+	assert_float(float((seen[0] as Node).get("health_multiplier"))).is_equal_approx(
+		WaveComposer.health_multiplier(born, cfg, int(wm.get("_wave_heroes"))), 0.0001)
+	assert_float(float((seen[0] as Node).get("wave_damage_scale"))).is_equal_approx(WaveComposer.damage_multiplier(born, cfg), 0.0001)
+	assert_int(int((seen[0] as Node).get_meta("spawn_wave"))).is_equal(born)
+	assert_float(WaveComposer.health_multiplier(born, cfg, 2)).is_less(WaveComposer.health_multiplier(born + 1, cfg, 2))
+	# fin de la vague 4 puis de la vague 5 : le retenu de la vague 4 reste dû une vague, puis il est abandonné
+	_set_cap(wm, 0)
+	wm.call("_cancel_spawns")
+	assert_int(int(wm.call("versus_backlog_size", "rouge"))).is_equal(1)
+	assert_int(int(wm.call("versus_backlog_size", "bleu"))).is_equal(1)   # bleu : seul celui de la vague 4 reste
+	wm.set("current_wave", born + 2)
+	wm.call("_cancel_spawns")
+	assert_int(int(wm.call("versus_backlog_size", "rouge"))).is_equal(0)
+	assert_int(int(wm.call("versus_backlog_size", "bleu"))).is_equal(0)
 
 
 # File retenue d'une moitié pleine : gardée à la fin de la vague (les deux équipes reçoivent les mêmes vagues), sortie

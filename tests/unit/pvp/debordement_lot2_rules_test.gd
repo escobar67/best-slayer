@@ -91,3 +91,94 @@ func test_send_to_a_full_half_is_refused_and_keeps_the_rancune() -> void:
 	assert_bool(bool(m.try_send("rouge", "curse_fog", 100.0, 1, 0)["ok"])).is_true()
 	# de la place pour toute la meute : l'envoi part
 	assert_bool(bool(m.try_send("rouge", "pack", 100.0, 1, int(r.get("units", 4)) + 4)["ok"])).is_true()
+
+
+## Réglages d'essai de la mort subite (règles seules) : seuil 22 → plancher 12 à −3 par minute, ×2, usure 0,25 par
+## minute (5 PV/s), plafond 0,35 par minute (7 PV/s), Foreuse 1 200 PV ; fenêtre de nul 1 s.
+const SUDDEN := {"foreuse": {"health": 1200.0, "overflow_threshold": 22, "overflow_per_enemy_s": 0.6,
+	"overflow_cap_per_min": 0.2, "sudden_death_mult": 2.0, "sudden_threshold_drop_per_min": 3.0,
+	"sudden_threshold_floor": 12, "sudden_drain_per_min": 0.25, "sudden_cap_per_min": 0.35},
+	"end": {"draw_window_s": 1.0}}
+
+
+func test_sudden_death_threshold_drops_slowly_and_stops_at_its_floor() -> void:
+	assert_float(Rules.overflow_threshold(0.0, SUDDEN)).is_equal(22.0)
+	assert_float(Rules.overflow_threshold(120.0, SUDDEN)).is_equal(16.0)
+	assert_float(Rules.overflow_threshold(200.0, SUDDEN)).is_equal(12.0)
+	assert_float(Rules.overflow_threshold(3600.0, SUDDEN)).is_equal(12.0)   # jamais sous le plancher
+	# une moitié tenue au plancher ne perd que l'usure commune, même au bout de la mort subite
+	assert_float(Rules.overflow_loss_per_s(12.0, true, SUDDEN, 3600.0)).is_equal_approx(5.0, 0.0001)
+
+
+func test_a_floor_above_the_threshold_never_raises_it() -> void:
+	var odd := {"foreuse": {"overflow_threshold": 10, "sudden_threshold_floor": 14, "sudden_threshold_drop_per_min": 3.0}}
+	assert_float(Rules.overflow_threshold(600.0, odd)).is_equal(10.0)
+
+
+func test_sudden_death_wears_both_drills_and_is_capped_per_second() -> void:
+	assert_float(Rules.sudden_drain_per_s(false, SUDDEN)).is_equal(0.0)
+	assert_float(Rules.sudden_drain_per_s(true, SUDDEN)).is_equal_approx(5.0, 0.0001)
+	# moitié vide : usure seule ; 1 monstre de trop : +0,6 × 2 ; moitié pleine : plafonnée à 7 PV/s
+	assert_float(Rules.overflow_loss_per_s(0.0, true, SUDDEN, 0.0)).is_equal_approx(5.0, 0.0001)
+	assert_float(Rules.overflow_loss_per_s(23.0, true, SUDDEN, 0.0)).is_equal_approx(6.2, 0.0001)
+	assert_float(Rules.overflow_loss_per_s(30.0, true, SUDDEN, 600.0)).is_equal_approx(7.0, 0.0001)
+	assert_float(Rules.overflow_cap_per_s(true, SUDDEN)).is_equal_approx(7.0, 0.0001)
+	assert_float(Rules.overflow_cap_per_s(false, SUDDEN)).is_equal_approx(4.0, 0.0001)
+	# hors mort subite : pas d'usure
+	assert_float(Rules.overflow_loss_per_s(0.0, false, SUDDEN)).is_equal(0.0)
+
+
+# Avec les réglages livrés : une mort seule (réapparition la plus longue, en mort subite) ne coûte qu'une petite part de
+# la Foreuse de plus qu'à l'adversaire, et 300 PV d'avance survivent à deux morts de suite.
+func test_shipped_sudden_death_does_not_let_one_death_decide_the_match() -> void:
+	var f: Dictionary = deb["foreuse"]
+	var worst_gap_per_s := Rules.overflow_cap_per_s(true, deb) - Rules.sudden_drain_per_s(true, deb)
+	var longest_death := float((waves["pvp_respawn"] as Dictionary)["max"]) * Rules.respawn_mult(true, false, deb)
+	assert_float(worst_gap_per_s).is_greater(0.0)
+	assert_float(worst_gap_per_s * longest_death).is_less_equal(0.1 * float(f["health"]))
+	assert_float(300.0 / worst_gap_per_s).is_greater_equal(2.0 * longest_death)
+	# une Foreuse pleine tient au moins 2 min au pire rythme : pas de chute en quelques secondes
+	assert_float(float(f["health"]) / Rules.overflow_cap_per_s(true, deb)).is_greater_equal(120.0)
+	assert_float(float(f["sudden_threshold_floor"])).is_greater_equal(10.0)
+	# et l'usure finit la partie avant le chronomètre final
+	var sudden_span := float(deb["end"]["timeout_s"]) - float(deb["end"]["sudden_death_s"])
+	assert_float(Rules.sudden_drain_per_s(true, deb) * sudden_span).is_greater_equal(float(f["health"]))
+
+
+func test_fall_verdict_waits_for_the_draw_window() -> void:
+	assert_bool(bool(Rules.fall_verdict({}, 900.0, SUDDEN)["decided"])).is_false()
+	assert_bool(bool(Rules.fall_verdict({"rouge": 900.0}, 900.5, SUDDEN)["decided"])).is_false()
+	var late := Rules.fall_verdict({"rouge": 900.0}, 901.0, SUDDEN)
+	assert_bool(bool(late["decided"])).is_true()
+	assert_str(str(late["winner"])).is_equal("bleu")
+
+
+func test_fall_verdict_is_a_draw_only_inside_the_window() -> void:
+	var inside := Rules.fall_verdict({"rouge": 900.0, "bleu": 900.6}, 900.6, SUDDEN)
+	assert_bool(bool(inside["decided"])).is_true()
+	assert_str(str(inside["winner"])).is_equal("")
+	assert_str(str(Rules.fall_verdict({"bleu": 900.0, "rouge": 901.0}, 901.0, SUDDEN)["winner"])).is_equal("")
+	# hors fenêtre : la première tombée perd, quel que soit l'ordre de traitement
+	assert_str(str(Rules.fall_verdict({"rouge": 900.0, "bleu": 901.5}, 901.5, SUDDEN)["winner"])).is_equal("bleu")
+	assert_str(str(Rules.fall_verdict({"bleu": 900.0, "rouge": 901.5}, 901.5, SUDDEN)["winner"])).is_equal("rouge")
+	# sans fenêtre (donnée absente) : seul le même instant est un nul
+	assert_str(str(Rules.fall_verdict({"rouge": 900.0, "bleu": 900.0}, 900.0, {})["winner"])).is_equal("")
+	assert_str(str(Rules.fall_verdict({"rouge": 900.0, "bleu": 900.1}, 900.1, {})["winner"])).is_equal("bleu")
+
+
+# Le menu d'envois donne le même motif de refus que l'achat (plafonds compris).
+func test_send_refusal_names_the_same_reason_as_the_purchase() -> void:
+	var m := State.new(deb, waves)
+	m.rancune["rouge"] = 100.0
+	assert_str(m.send_refusal("rouge", "pack", 60.0, 1)).is_equal("locked")
+	assert_str(m.send_refusal("rouge", "pack", 100.0, 1)).is_equal("")
+	m.sent_alive["bleu"] = int(deb["max_sent_alive"])
+	assert_str(m.send_refusal("rouge", "pack", 100.0, 1)).is_equal("cap")
+	assert_str(str(m.try_send("rouge", "pack", 100.0, 1)["reason"])).is_equal("cap")
+	assert_str(m.send_refusal("rouge", "curse_fog", 100.0, 1)).is_equal("")   # aucun monstre : pas de plafond de vivants
+	m.sent_alive["bleu"] = 0
+	assert_str(m.send_refusal("rouge", "pack", 100.0, 1, 0)).is_equal("full")
+	m.rancune["rouge"] = 0.0
+	assert_str(m.send_refusal("rouge", "pack", 100.0, 1)).is_equal("funds")
+	assert_float(m.rancune["rouge"]).is_equal(0.0)
+
