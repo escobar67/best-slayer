@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 2, branche locale `lot2-work`, commits NON poussés) :
+  **équilibrage du Débordement par simulation**. Simulateur de règles `tools/balance/pvp/debordement_sim.gd` +
+  `lancer_sim.gd` + `modele_equipes.json`, rapport `tools/balance/pvp/RESULTATS.md` (modèle, pas mesure en jeu).
+  `pvp.json` : mort subite 15:00, fin 20:00, seuil 22 qui baisse en mort subite (règle nouvelle
+  `sudden_threshold_drop_per_min`), coup de héros 2 PV, boss commun 2500 × H, envois 8 par minute / 20 vivants ;
+  règles nouvelles : réapparition ×0,5 en Brèche, Rancune partielle du boss retiré, deux Foreuses à 0 = nul, envoi
+  refusé si la moitié adverse est pleine (CA-P17, motif « full »), file retenue gardée d'une vague à l'autre, vague
+  propre malgré un Pétard qui explose seul. data_version 252. Tests `tests/unit/pvp/debordement_sim_test.gd`,
+  `debordement_lot2_rules_test.gd`, `tests/integration/pvp/debordement_lot2_test.gd`. Prochaine étape : mesurer en jeu
+  le nettoyage d'une vague à 2 (CA-P19) pour recaler `clear_eff`, puis relancer le simulateur.
 - 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 1, branche `claude/project-thread-8rvoyg`) : **règles
   fiables du Débordement** d'après un audit extérieur (`/mnt/project-files/audits/pvp-final-2026-12-16/`). Envoyés vivants
   rendus à toute sortie d'arbre (fuite après ~12 Pétards auto-explosés) ; Pétards envoyés/du cadeau qui épargnent

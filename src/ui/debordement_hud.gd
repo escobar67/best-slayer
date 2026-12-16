@@ -164,8 +164,8 @@ func _process(delta: float) -> void:
 		return
 	var mine := _team()
 	var theirs := "bleu" if mine == "rouge" else "rouge"
-	var deb: Dictionary = director.get("deb")
-	var threshold := int((deb.get("foreuse", {}) as Dictionary).get("overflow_threshold", 18))
+	# seuil en vigueur : il baisse pendant la mort subite (`DebordementRules.overflow_threshold`)
+	var threshold := ceili(float(director.call("overflow_threshold_now")))
 	for side: String in ["mine", "theirs"]:
 		var team := mine if side == "mine" else theirs
 		var f: Node = director.call("foreuse", team)

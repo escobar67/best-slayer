@@ -47,17 +47,51 @@ func test_breach_schedule_opens_at_2_30_for_45_s_then_every_3_min() -> void:
 
 
 func test_breaches_every_2_min_after_sudden_death() -> void:
-	# 2:30 + 6 × 3 min = 20:30 ; puis toutes les 2 min
-	assert_bool(Rules.breach_state(1230.0, deb)["open"]).is_true()
-	assert_float(Rules.breach_state(1300.0, deb)["next_open"]).is_equal(1350.0)
+	# réglages d'essai (règle seule) : mort subite à 20:00 ; 2:30 + 6 × 3 min = 20:30, puis toutes les 2 min
+	var late := {"breaches": deb["breaches"], "end": {"sudden_death_s": 1200.0}}
+	assert_bool(Rules.breach_state(1230.0, late)["open"]).is_true()
+	assert_float(Rules.breach_state(1300.0, late)["next_open"]).is_equal(1350.0)
+
+
+func test_shipped_sudden_death_keeps_a_breach_calendar() -> void:
+	var sudden_at := float(deb["end"]["sudden_death_s"])
+	var after := Rules.breach_state(sudden_at + 1.0, deb)
+	assert_float(float(after["next_open"]) - sudden_at).is_less_equal(float(deb["breaches"]["every_s"]))
+	assert_float(float(deb["end"]["timeout_s"])).is_greater(sudden_at)
+
+
+## Réglages de l'exemple F-P9 du GDD (règle seule, indépendante de l'équilibrage livré).
+const FP9 := {"foreuse": {"health": 1200.0, "overflow_threshold": 18, "overflow_per_enemy_s": 0.4,
+	"overflow_cap_per_min": 0.15, "sudden_death_mult": 2.0, "sudden_threshold_drop_per_min": 4.0}}
 
 
 func test_overflow_matches_fp9_example() -> void:
-	assert_float(Rules.overflow_loss_per_s(18.0, false, deb)).is_equal(0.0)
-	assert_float(Rules.overflow_loss_per_s(24.0, false, deb)).is_equal_approx(2.4, 0.001)
+	assert_float(Rules.overflow_loss_per_s(18.0, false, FP9)).is_equal(0.0)
+	assert_float(Rules.overflow_loss_per_s(24.0, false, FP9)).is_equal_approx(2.4, 0.001)
 	# moitié pleine : 4,8 PV/s plafonné à 15 % de 1 200 PV par minute = 3 PV/s
-	assert_float(Rules.overflow_loss_per_s(30.0, false, deb)).is_equal_approx(3.0, 0.001)
-	assert_float(Rules.overflow_loss_per_s(30.0, true, deb)).is_equal_approx(9.6, 0.001)
+	assert_float(Rules.overflow_loss_per_s(30.0, false, FP9)).is_equal_approx(3.0, 0.001)
+	assert_float(Rules.overflow_loss_per_s(30.0, true, FP9)).is_equal_approx(9.6, 0.001)
+
+
+# Mort subite : le seuil baisse avec le temps (jusqu'à 0), la partie finit forcément.
+func test_overflow_threshold_drops_during_sudden_death() -> void:
+	assert_float(Rules.overflow_threshold(0.0, FP9)).is_equal(18.0)
+	assert_float(Rules.overflow_threshold(120.0, FP9)).is_equal(10.0)
+	assert_float(Rules.overflow_threshold(600.0, FP9)).is_equal(0.0)
+	# 12 monstres : sous le seuil au début de la mort subite, 2 de trop après 2 min → 0,4 × 2 × 2
+	assert_float(Rules.overflow_loss_per_s(12.0, true, FP9, 0.0)).is_equal(0.0)
+	assert_float(Rules.overflow_loss_per_s(12.0, true, FP9, 120.0)).is_equal_approx(1.6, 0.001)
+	# hors mort subite, le temps passé ne change rien ; sans la donnée, seuil fixe
+	assert_float(Rules.overflow_loss_per_s(12.0, false, FP9, 120.0)).is_equal(0.0)
+	assert_float(Rules.overflow_threshold(120.0, {"foreuse": {"overflow_threshold": 18}})).is_equal(18.0)
+
+
+func test_shipped_overflow_is_capped_before_sudden_death_and_empties_a_full_half_after() -> void:
+	var f: Dictionary = deb["foreuse"]
+	var cap := float(f["overflow_cap_per_min"]) * float(f["health"]) / 60.0
+	assert_float(Rules.overflow_loss_per_s(30.0, false, deb)).is_less_equal(cap + 0.0001)
+	assert_float(Rules.overflow_loss_per_s(30.0, true, deb)).is_greater(cap)
+	assert_float(Rules.overflow_loss_per_s(float(f["overflow_threshold"]), false, deb)).is_equal(0.0)
 
 
 func test_overflow_weights_elites_and_minibosses() -> void:
@@ -67,8 +101,10 @@ func test_overflow_weights_elites_and_minibosses() -> void:
 
 
 func test_hero_hit_loss_is_halved_when_defended() -> void:
-	assert_float(Rules.hero_hit_loss(false, deb)).is_equal(1.0)
-	assert_float(Rules.hero_hit_loss(true, deb)).is_equal(0.5)
+	var f: Dictionary = deb["foreuse"]
+	assert_float(Rules.hero_hit_loss(false, deb)).is_equal(float(f["hero_hit_loss"]))
+	assert_float(Rules.hero_hit_loss(true, deb)).is_equal(float(f["hero_hit_loss"]) * float(f["defended_mult"]))
+	assert_float(Rules.hero_hit_loss(true, {"foreuse": {"hero_hit_loss": 1.0, "defended_mult": 0.5}})).is_equal(0.5)
 
 
 func test_hit_limiter_counts_three_hits_per_second_per_hero() -> void:
@@ -122,9 +158,11 @@ func test_centre_boss_appears_only_at_the_11_30_and_17_30_breaches() -> void:
 	assert_int(Rules.centre_boss_slot(150.0, deb)).is_equal(-1)
 
 
-func test_centre_boss_hp_is_1750_times_wave_health_multiplier() -> void:
-	assert_float(Rules.centre_boss_hp(6.5, deb)).is_equal_approx(11375.0, 0.01)
-	assert_float(Rules.centre_boss_hp(0.2, deb)).is_equal_approx(1750.0, 0.01)   # jamais sous la base
+func test_centre_boss_hp_is_base_times_wave_health_multiplier() -> void:
+	var base := float(deb["boss_hp_per_h"])
+	assert_float(Rules.centre_boss_hp(6.5, deb)).is_equal_approx(base * 6.5, 0.01)
+	assert_float(Rules.centre_boss_hp(0.2, deb)).is_equal_approx(base, 0.01)   # jamais sous la base
+	assert_float(Rules.centre_boss_hp(6.5, {"boss_hp_per_h": 1750.0})).is_equal_approx(11375.0, 0.01)
 
 
 func test_centre_boss_goes_to_most_damage_last_hit_breaks_near_ties() -> void:

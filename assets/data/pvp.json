@@ -102,9 +102,9 @@
 				"champion": 180,
 				"miniboss": 360
 			},
-			"troll_max_per_60s": 5,
-			"max_sent_alive": 12,
-			"troll_cooldown_s": 10.0,
+			"troll_max_per_60s": 8,
+			"max_sent_alive": 20,
+			"troll_cooldown_s": 7.0,
 			"_doc_miniboss": "miniboss_cooldown_s, troll_costs.miniboss, send_unlock_s.miniboss, overflow_weight.miniboss : mini-boss envoyable, prévu, pas encore codé (hors du menu).",
 			"miniboss_cooldown_s": 120.0,
 			"overflow_weight": {
@@ -138,14 +138,14 @@
 			"catchup_bounty_cap": 0.3,
 			"opening_drill_floor": 0.5,
 			"opening_drill_until_s": 360,
-			"boss_hp_per_h": 1750.0,
+			"boss_hp_per_h": 2500.0,
 			"boss_breaches_s": [
 				690,
 				1050
 			],
 			"boss_rancune": 35.0,
 			"boss_repair": 0.06,
-			"_doc_centre_boss": "Boss commun (audit pvp-equilibrage §3.6) : boss_id dans la fosse aux Brèches boss_breaches_s, PV = boss_hp_per_h × H(w), retiré à la fermeture. Gagnant = le plus de dégâts (dernier coup si écart ≤ tie_ratio). Rancune : palier 2 ×lead_rancune_mult, retard ≤ behind_index ×behind_rancune_mult.",
+			"_doc_centre_boss": "Boss commun : boss_id dans la fosse aux Brèches boss_breaches_s, PV = boss_hp_per_h × H(w). Tué : le plus de dégâts gagne (dernier coup si écart ≤ tie_ratio) ; rattrapage lead_/behind_. Non tué à la fermeture : Rancune × partial_rancune_mult × part des PV retirés, par équipe.",
 			"centre_boss": {
 				"boss_id": "contremaitre",
 				"tie_ratio": 0.05,
@@ -159,19 +159,20 @@
 				"spot_angle_deg": 32.0,
 				"spot_energy": 6.0
 			},
-			"_doc_foreuse": "Foreuse de chaque équipe (GDD D2 R3, F-P9, F-P10) : PV, débordement (seuil d'ennemis vivants dans la moitié, d PV/s par ennemi au-delà, plafond par minute hors mort subite, ×2 en mort subite), coups de héros (perte par coup, ×0,5 si un défenseur vivant est à moins de defended_radius m, au plus hits_per_s coups comptés par héros).",
+			"_doc_foreuse": "Foreuse (GDD D2 R3, F-P9, F-P10) : PV ; débordement = overflow_per_enemy_s PV/s par ennemi au-delà du seuil, plafond par minute hors mort subite ; mort subite : ×sudden_death_mult, seuil −sudden_threshold_drop_per_min par minute ; coups de héros : hero_hit_loss, ×defended_mult si défendue.",
 			"foreuse": {
 				"health": 1200.0,
-				"overflow_threshold": 18,
-				"overflow_per_enemy_s": 0.4,
-				"overflow_cap_per_min": 0.15,
-				"sudden_death_mult": 2.0,
-				"hero_hit_loss": 1.0,
+				"overflow_threshold": 22,
+				"sudden_threshold_drop_per_min": 15.0,
+				"overflow_per_enemy_s": 0.6,
+				"overflow_cap_per_min": 0.2,
+				"sudden_death_mult": 4.0,
+				"hero_hit_loss": 2.0,
 				"defended_mult": 0.5,
 				"defended_radius": 8.0,
 				"hits_per_s": 3
 			},
-			"_doc_breaches": "Brèches d'invasion (GDD D2 R5) : première ouverture first_s, puis toutes les every_s ; ouvertes duration_s, annoncées warn_s avant ; mort subite (sudden_death_s) : toutes les sudden_every_s. Un envahisseur a return_grace_s pour rentrer à la fermeture, puis il est renvoyé chez lui (pas de mort).",
+			"_doc_breaches": "Brèches (GDD D2 R5) : first_s, puis toutes les every_s ; ouvertes duration_s, annoncées warn_s avant ; en mort subite toutes les sudden_every_s. return_grace_s pour rentrer à la fermeture (pas de mort). respawn_mult : délai de réapparition tant qu'une Brèche est ouverte.",
 			"breaches": {
 				"first_s": 150.0,
 				"every_s": 180.0,
@@ -181,11 +182,11 @@
 				"return_grace_s": 3.0,
 				"respawn_mult": 0.5
 			},
-			"_doc_end": "Fin (GDD D2 R6) : mort subite à sudden_death_s (débordement ×2, réapparitions ×sudden_respawn_mult) ; à timeout_s, l'équipe dont la Foreuse a le plus de PV (en %) gagne, égalité = nul.",
+			"_doc_end": "Fin (GDD D2 R6) : mort subite à sudden_death_s (débordement renforcé, réapparitions ×sudden_respawn_mult) ; à timeout_s, la Foreuse la plus haute en % gagne, égalité = nul. Valeurs du lot 2 réglées par simulation : tools/balance/pvp/RESULTATS.md.",
 			"end": {
-				"sudden_death_s": 1200.0,
+				"sudden_death_s": 900.0,
 				"sudden_respawn_mult": 1.5,
-				"timeout_s": 1500.0
+				"timeout_s": 1200.0
 			},
 			"_doc_sends": "Contenu des envois (D5) : type d'ennemi de chaque envoi ; champion = une Élite du type et de l'affixe donnés ; le nombre vient de send_units × √s(w). Les envois arrivent au bord de la moitié visée, à arrive_edge m du muret extérieur. arrive_delay_s (portail de 2 s du GDD) : prévu, pas encore lu.",
 			"sends": {

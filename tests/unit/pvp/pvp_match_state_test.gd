@@ -31,13 +31,14 @@ func test_send_needs_funds_then_debits_and_counts_units() -> void:
 	assert_int(m.sent_alive["bleu"]).is_equal(4)
 
 
-func test_sixth_send_in_a_minute_is_refused() -> void:
+func test_one_send_too_many_in_a_minute_is_refused() -> void:
 	m.rancune["rouge"] = 1000.0
-	for i in 5:
+	var per_minute := int(m.cfg["troll_max_per_60s"])
+	for i in per_minute:
 		m.sent_alive["bleu"] = 0
 		assert_bool(m.try_send("rouge", "pack", 100.0 + float(i), 1)["ok"]).is_true()
 	m.sent_alive["bleu"] = 0
-	assert_str(m.try_send("rouge", "pack", 106.0, 1)["reason"]).is_equal("cap")
+	assert_str(m.try_send("rouge", "pack", 100.0 + float(per_minute) + 1.0, 1)["reason"]).is_equal("cap")
 
 
 func test_tiers_follow_the_lead_for_one_team_only() -> void:

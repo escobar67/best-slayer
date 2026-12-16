@@ -729,6 +729,32 @@ Toutes dans `assets/data/pvp.json` (nouveau fichier, proposition). Aucune valeur
 | `modes.debordement.comeback_rancune_bonus` / `_below` | 0,2 / 0,4 | 0 – 0,4 / 0,3 – 0,5 | Retour en jeu |
 | `emotes.min_interval_s` / `max_per_30s` | 3 / 5 | 2 – 5 / 3 – 8 | Spam d'emotes |
 
+### Réglages du lot 2 (2026-12-16, par simulation)
+
+Valeurs en vigueur dans `assets/data/pvp.json > modes.debordement` ; elles remplacent celles du tableau ci-dessus et des
+exemples de D2, F-P9, F-P10 et F-P13. Étude, tableau avant / après et limites du modèle :
+`tools/balance/pvp/RESULTATS.md`. ⚠ Modèle, pas mesure en jeu : à valider au premier essai.
+
+| Réglage (`pvp.json`) | Avant | Après | Plage sûre | Raison |
+|---|---|---|---|---|
+| `end.sudden_death_s` | 1200 (20:00) | 900 (15:00) | 840 – 1200 | Équipes égales : aucune Foreuse ne tombait avant 20 min ; la mort subite ouvre la fenêtre visée de 15 à 20 min |
+| `end.timeout_s` | 1500 (25:00) | 1200 (20:00) | 1200 – 1500 | Partie finie à 20 min au plus |
+| `foreuse.sudden_threshold_drop_per_min` | absent | 15 | 8 – 22 | **Règle nouvelle (F-P9)** : en mort subite le seuil baisse de cette valeur par minute, jusqu'à 0 ; sans elle deux équipes fortes qui restent chez elles ne débordent jamais |
+| `foreuse.sudden_death_mult` | 2 | 4 | 3 – 5 | Équipes fortes égales : 16 % de parties aux % à ×3, 5 % à ×4 |
+| `foreuse.overflow_threshold` | 18 | 22 | 18 – 24 | Moins de chutes avant 15 min entre équipes faibles égales : à 22 elles tiennent jusqu'à la mort subite dans 65 % des parties |
+| `foreuse.overflow_per_enemy_s` | 0,4 | 0,6 | 0,4 – 0,6 | Vitesse de la chute en mort subite (avant, le plafond par minute la borne) |
+| `foreuse.overflow_cap_per_min` | 0,15 | 0,20 | 0,12 – 0,20 | Forte contre faible : fin vers 13:00 au lieu de 15:49 |
+| `foreuse.hero_hit_loss` | 1 | 2 | 1 – 2 | Une Brèche retirait au plus 11 % d'une Foreuse ; envahir redevient un choix sans devenir dominant (matrice des stratégies) |
+| `max_sent_alive` | 12 | 20 | 12 – 24 | 12 était sous le seuil de débordement : les envois seuls ne faisaient jamais déborder |
+| `troll_max_per_60s` / `troll_cooldown_s` | 5 / 10 s | 8 / 7 s | 5 – 8 / 7 – 10 | Les équipes rapides étaient limitées par le nombre d'envois, pas par leur Rancune |
+| `boss_hp_per_h` | 1750 | 2500 | 2200 – 2800 | Boss commun tué en 33 à 36 s par deux héros moyens (25 s avant) |
+| `centre_boss.partial_rancune_mult` | absent | 0,6 | 0,3 – 0,8 | **Règle nouvelle (D2 R8)** : boss retiré sans être tué → chaque équipe touche Rancune du boss × 0,6 × part des PV qu'elle a retirés ; ni réparation ni offre |
+| `breaches.respawn_mult` | absent | 0,5 | 0,3 – 0,8 | **Règle nouvelle (F-P13)** : délai de réapparition ×0,5 tant qu'une Brèche est ouverte (16 à 24 s mangeaient la moitié d'une Brèche de 45 s) |
+
+Autres règles du lot 2 (sans réglage) : deux Foreuses à 0 au même tick = match nul (D2 R6) ; un envoi est refusé, Rancune
+gardée, si la moitié adverse n'a plus assez de places sous son plafond de vivants (CA-P17, motif « leur moitié est
+pleine ») ; les monstres retenus par ce plafond restent dus d'une vague à l'autre (D2 R2).
+
 ## Acceptance Criteria
 
 Tests dans `tests/unit/pvp/` (Logique) et `tests/integration/pvp/` (Intégration). Les valeurs viennent de `pvp.json`.

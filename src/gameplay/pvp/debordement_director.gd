@@ -312,6 +312,18 @@ func _send_invaders_home() -> void:
 				(h as CharacterBody3D).velocity = Vector3.ZERO
 
 
+## Secondes écoulées depuis le début de la mort subite (0 avant) : le seuil de débordement baisse avec elles.
+func sudden_elapsed() -> float:
+	if not sudden:
+		return 0.0
+	return maxf(0.0, clock() - float((deb.get("end", {}) as Dictionary).get("sudden_death_s", 1200.0)))
+
+
+## Seuil de débordement en vigueur (`Rules.overflow_threshold`) : pour la jauge du HUD.
+func overflow_threshold_now() -> float:
+	return Rules.overflow_threshold(sudden_elapsed(), deb)
+
+
 ## Monstres vivants de la moitié `team`, pondérés (Élites, mini-boss : `overflow_weight`).
 func weighted_alive(team: String) -> float:
 	var total := 0.0
@@ -328,7 +340,7 @@ func _update_overflow(t: float, delta: float) -> void:
 		if f == null:
 			continue
 		var n := weighted_alive(team)
-		var loss := Rules.overflow_loss_per_s(n, sudden, deb)
+		var loss := Rules.overflow_loss_per_s(n, sudden, deb, sudden_elapsed())
 		f.set("spin", 0.25 + minf(1.25, loss * 0.4))
 		if loss > 0.0:
 			f.call("lose", loss * delta, t)

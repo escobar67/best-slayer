@@ -102,12 +102,23 @@ static func breach_state(t: float, deb: Dictionary) -> Dictionary:
 		"warn": not open and (next_open if index >= 0 else first) - t <= float(b.get("warn_s", 10.0))}
 
 
-## F-P9 — perte de PV par seconde d'une Foreuse dont la moitié compte `weighted_alive` ennemis vivants (Élites et
-## mini-boss envoyés pesés par `overflow_weight`) : d × max(0 ; n − seuil), ×2 en mort subite ; plafond hors mort subite :
-## `overflow_cap_per_min` × PV max par minute.
-static func overflow_loss_per_s(weighted_alive: float, sudden: bool, deb: Dictionary) -> float:
+## F-P9 — seuil de débordement : `overflow_threshold` ; en mort subite il baisse de `sudden_threshold_drop_per_min` par
+## minute écoulée depuis son début (`sudden_elapsed_s`), jusqu'à 0 : la partie finit forcément, la meilleure équipe
+## tient plus longtemps. Sans la donnée (ou hors mort subite) : seuil fixe.
+## Exemple (18, −4 par minute) : 18 hors mort subite ; 10 après 2 min de mort subite ; 0 après 4 min 30.
+static func overflow_threshold(sudden_elapsed_s: float, deb: Dictionary) -> float:
 	var f: Dictionary = deb.get("foreuse", {})
-	var excess := maxf(0.0, weighted_alive - float(f.get("overflow_threshold", 18)))
+	var drop := float(f.get("sudden_threshold_drop_per_min", 0.0)) * maxf(sudden_elapsed_s, 0.0) / 60.0
+	return maxf(0.0, float(f.get("overflow_threshold", 18)) - drop)
+
+
+## F-P9 — perte de PV par seconde d'une Foreuse dont la moitié compte `weighted_alive` ennemis vivants (Élites et
+## mini-boss envoyés pesés par `overflow_weight`) : d × max(0 ; n − seuil), ×`sudden_death_mult` en mort subite (seuil
+## abaissé selon `sudden_elapsed_s`, voir `overflow_threshold`) ; plafond hors mort subite : `overflow_cap_per_min` × PV
+## max par minute.
+static func overflow_loss_per_s(weighted_alive: float, sudden: bool, deb: Dictionary, sudden_elapsed_s := 0.0) -> float:
+	var f: Dictionary = deb.get("foreuse", {})
+	var excess := maxf(0.0, weighted_alive - overflow_threshold(sudden_elapsed_s if sudden else 0.0, deb))
 	var loss := float(f.get("overflow_per_enemy_s", 0.4)) * excess
 	if sudden:
 		return loss * float(f.get("sudden_death_mult", 2.0))
