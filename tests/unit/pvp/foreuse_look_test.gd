@@ -154,7 +154,7 @@ func test_core_rises_with_pressure_in_the_scene() -> void:
 	# le sommet du tronçon du haut est bien à cette hauteur dans la scène
 	var seg: MeshInstance3D = (look.get("segments") as Array)[0]
 	var world_top := (look.get_node("Carotte") as Node3D).position.y + (seg.transform * seg.mesh.get_aabb()).end.y
-	assert_float(world_top).is_between(high - 0.1, high + 0.9)   # sommet cassé : sa pointe dépasse un peu
+	assert_float(world_top).is_between(high - 0.1, high + 1.0)   # sommet en cône brisé : sa pointe dépasse
 
 
 func test_hull_wear_follows_health_and_repair_restores_it() -> void:

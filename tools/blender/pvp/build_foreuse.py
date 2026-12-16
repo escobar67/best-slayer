@@ -539,7 +539,7 @@ def stirrup(a):
         bm = bmesh.new()
         bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=0.10, radius2=0.10, depth=0.09)
         box_uv(bm, 2.0)
-        emit(part, bm, "fonte", m @ Matrix.Translation((3.50 if z < 2 else 3.45, y, z)))
+        emit(part, bm, "cuivre", m @ Matrix.Translation((3.50 if z < 2 else 3.45, y, z)))
     jet = bpy.data.objects.new("jet_%d" % idx, None)
     bpy.context.collection.objects.link(jet)
     jet.matrix_world = m @ Matrix.Translation((3.66, y + 0.26, 4.66))

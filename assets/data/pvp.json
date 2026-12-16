@@ -268,7 +268,7 @@
 				"light_range_m": 11.0,
 				"_gauge": "Cerclages-jauge des pylônes : un par fraction gauge_at de la course de la carotte, allumé en ambre (gauge_glow) quand elle le dépasse. Débordement (pression ≥ 1) : pulsation overflow_pulse à overflow_pulse_hz, panache violet, éclats.",
 				"gauge_at": [0.25, 0.5, 0.75, 1.0],
-				"gauge_glow": 1.1,
+				"gauge_glow": 1.5,
 				"overflow_pulse": 0.4,
 				"overflow_pulse_hz": 1.6,
 				"plume_amount": 30,
@@ -318,7 +318,7 @@
 					"fonte": { "tint": "#2E2B2A", "edge_color": "#8C9096", "edge_amount": 0.9, "edge_roughness": 0.42, "roughness_lo": 0.7, "roughness_hi": 0.85, "metallic": 0.45, "uv_scale": 0.6, "normal_depth": 1.2, "heat_color": "#FFB347" },
 					"cuivre": { "tint": "#9A6238", "edge_color": "#E8A25A", "edge_amount": 1.0, "edge_roughness": 0.4, "roughness_lo": 0.55, "roughness_hi": 0.7, "metallic": 0.3, "uv_scale": 0.7, "normal_depth": 0.8, "patina_color": "#4F7466", "patina_amount": 0.4 },
 					"acier": { "tint": "#34373C", "edge_color": "#7E848C", "edge_amount": 0.7, "edge_roughness": 0.5, "roughness_lo": 0.6, "roughness_hi": 0.8, "metallic": 0.6, "uv_scale": 0.8, "normal_depth": 0.8 },
-					"pierre": { "tint": "#24272D", "edge_color": "#5E5C60", "edge_amount": 0.6, "edge_roughness": 0.85, "roughness_lo": 0.8, "roughness_hi": 1.0, "metallic": 0.0, "uv_scale": 0.5, "normal_depth": 1.4 },
+					"pierre": { "tint": "#24272D", "edge_color": "#5E5C60", "edge_amount": 0.6, "edge_roughness": 0.9, "roughness_lo": 0.93, "roughness_hi": 1.0, "metallic": 0.0, "uv_scale": 0.5, "normal_depth": 1.4 },
 					"deblais": { "tint": "#24262B", "edge_amount": 0.0, "roughness_lo": 0.9, "roughness_hi": 1.0, "metallic": 0.0, "uv_scale": 0.9, "normal_depth": 2.0 },
 					"roche": { "rock_dark": "#191716", "rock_light": "#6B655F", "uv_scale": 0.6, "normal_depth": 3.0 },
 					"jauge": { "tint": "#8A5630", "edge_color": "#E8A25A", "edge_amount": 1.0, "edge_roughness": 0.4, "roughness_lo": 0.55, "roughness_hi": 0.7, "metallic": 0.3, "uv_scale": 0.7, "normal_depth": 0.8, "patina_color": "#4F7466", "patina_amount": 0.3, "glow_color": "#E8A25A" }
