@@ -258,6 +258,48 @@ static func send_entries(kind: String, units: int, deb: Dictionary, affix := "")
 	return out
 
 
+## Affixes permis pour l'envoi `kind` (`deb.sends.<kind>.affixes`) : vide s'il ne se choisit pas (tout sauf le Champion).
+static func send_affixes(kind: String, deb: Dictionary) -> Array:
+	var spec: Variant = (deb.get("sends", {}) as Dictionary).get(kind)
+	if not (spec is Dictionary) or not bool((spec as Dictionary).get("elite", false)):
+		return []
+	return ((spec as Dictionary).get("affixes", []) as Array).duplicate()
+
+
+## Affixe qui partira pour l'envoi `kind` si le joueur demande `affix` : lui s'il est permis, sinon le premier de la
+## liste, « » si l'envoi n'a pas d'affixe. Même règle que `send_entries`.
+static func send_affix(kind: String, affix: String, deb: Dictionary) -> String:
+	var allowed := send_affixes(kind, deb)
+	if allowed.is_empty():
+		return ""
+	return affix if allowed.has(affix) else str(allowed[0])
+
+
+## D5 anti-sabotage, CA-P17 — un envoi dont le prix dépasse `confirm.above_rancune` (30) ne part qu'après la
+## confirmation d'un 2e membre de l'équipe ; en équipe de 1, jamais de confirmation.
+## Exemple (seuil 30) : (30, 2) → false ; (31, 2) → true ; (80, 1) → false.
+static func send_needs_confirm(price: float, team_size: int, deb: Dictionary) -> bool:
+	var c: Dictionary = deb.get("confirm", {})
+	return team_size >= 2 and price > float(c.get("above_rancune", 30.0))
+
+
+## D5 — une demande d'envoi en attente posée à `asked_at` est-elle encore confirmable à `now` (`confirm.window_s`, 5 s) ?
+static func confirm_open(asked_at: float, now: float, deb: Dictionary) -> bool:
+	return now - asked_at < float((deb.get("confirm", {}) as Dictionary).get("window_s", 5.0))
+
+
+## Crans de pression d'une moitié pour l'interface : `total` = seuil de débordement de base (crans dessinés), `limit` =
+## seuil en vigueur (il baisse en mort subite : les crans au-delà sont condamnés), `filled` = monstres pondérés sous le
+## seuil en vigueur, `over` = monstres au-delà (chacun retire des PV à la Foreuse, F-P9), `overflowing` = over > 0.
+## Exemple (base 22) : (15, 22) → filled 15, over 0 ; (25, 22) → filled 22, over 3 ; mort subite (14, 12) → limit 12, over 2.
+static func pressure_notches(weighted_alive: float, threshold_now: float, deb: Dictionary) -> Dictionary:
+	var total := maxi(int(float((deb.get("foreuse", {}) as Dictionary).get("overflow_threshold", 22))), 1)
+	var limit := clampi(ceili(threshold_now), 0, total)
+	var n := maxi(roundi(weighted_alive), 0)
+	return {"total": total, "limit": limit, "filled": mini(n, limit), "over": maxi(n - limit, 0),
+		"overflowing": float(n) > threshold_now, "count": n}
+
+
 ## Nature d'un envoi : « monsters » (meute, barrage, pétards, mur, champion), « curse » (`deb.curses`), « gift »
 ## (cadeau empoisonné, `deb.gift`) ou « » s'il est inconnu.
 static func send_nature(kind: String, deb: Dictionary) -> String:
