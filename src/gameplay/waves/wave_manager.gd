@@ -165,6 +165,7 @@ var versus: Node
 
 
 func _ready() -> void:
+	PvpHeroCombat.reset_match_state()   # entrée de partie : aucun état statique de PvP hérité de la précédente
 	Combat.events().killed.connect(_on_combat_killed)
 	# Audit 2026-11-13 : modèles des ennemis chargés une fois au début, scènes des boss chargées en tâche de fond
 	# (le chargement d'un boss au moment où il apparaît figeait le jeu une fraction de seconde)
@@ -493,7 +494,7 @@ func spawn_pvp(entry: Dictionary, pos: Vector3) -> void:
 
 
 func _exit_tree() -> void:
-	HitQuery.pvp_active = false
+	PvpHeroCombat.reset_match_state()
 
 
 ## Points d'apparition des `count` héros ajoutés : un anneau de rayon `radius` autour de `center`, un quart de tour entre
@@ -864,19 +865,68 @@ func compose_wave(w: int, special: String, heroes: int) -> Array:
 func max_alive() -> int:
 	var special: Dictionary = (cfg.get("specials", {}) as Dictionary).get(current_special, {})
 	if versus != null:
-		# Débordement : le plafond d'une équipe, pour chacune des deux moitiés (30 au plus par moitié, ADR-0012)
-		var per_half := WaveSchedule.max_alive(elapsed / 60.0, _team_size(), float(special.get("alive_mult", 1.0)), cfg)
-		return 2 * mini(per_half, int(mode_cfg.get("max_alive_per_half", 30)))
+		return 2 * max_alive_per_half()   # total des deux moitiés ; les apparitions, elles, sont plafonnées PAR moitié
 	return WaveSchedule.max_alive(elapsed / 60.0, _hero_count(), float(special.get("alive_mult", 1.0)), cfg)
 
 
+## Débordement : plafond d'ennemis vivants d'UNE moitié (celui d'une équipe, `max_alive_per_half` au plus ; GDD D2 R2,
+## ADR-0012).
+func max_alive_per_half() -> int:
+	var special: Dictionary = (cfg.get("specials", {}) as Dictionary).get(current_special, {})
+	var per_half := WaveSchedule.max_alive(elapsed / 60.0, _team_size(), float(special.get("alive_mult", 1.0)), cfg)
+	return mini(per_half, int(mode_cfg.get("max_alive_per_half", 30)))
+
+
+## Débordement : places libres dans la moitié `zone` = plafond de la moitié − ses monstres vivants (envois compris, boss
+## commun du centre exclu : sa zone est « centre ») − ses arrivées déjà annoncées.
+func versus_room(zone: String) -> int:
+	var alive := get_tree().get_nodes_in_group("enemy").filter(func(e: Node) -> bool:
+		return get_parent().is_ancestor_of(e) and str(e.get_meta("pvp_zone", "")) == zone and not e.is_in_group("boss")).size()
+	var announced := _announced.filter(func(a: Dictionary) -> bool:
+		return str((a["entry"] as Dictionary).get("_zone", "")) == zone).size()
+	return WaveSchedule.spawn_room(max_alive_per_half(), alive, announced)
+
+
+## Débordement : monstres de vague de la moitié `zone` retenus par son plafond (ils sortent dès qu'une place se libère).
+func versus_backlog_size(zone: String) -> int:
+	return (_versus_backlog.get(zone, []) as Array).size()
+
+
+## Débordement : sort les monstres retenus de chaque moitié tant qu'elle a de la place.
+func _drain_versus_backlog() -> void:
+	for zone: String in DebordementRules.TEAMS:
+		var list: Array = _versus_backlog[zone]
+		while not list.is_empty() and versus_room(zone) > 0:
+			var held: Dictionary = list.pop_front()
+			_spawn_with_marker(held["entry"], held["pos"])
+
+
+## Débordement : une entrée de vague posée en miroir, chaque moitié sous SON plafond ; la moitié pleine garde son
+## jumeau en attente sans retenir celui de l'autre (une équipe lente ne bloque plus les apparitions de l'autre).
+func _spawn_mirrored_capped(entry: Dictionary, pos: Vector3) -> void:
+	var spot := _versus_spot(pos)
+	for zone: String in DebordementRules.TEAMS:
+		var twin := entry.duplicate()
+		twin["_zone"] = zone
+		var at := spot if zone == "rouge" else DebordementRules.mirror(spot)
+		if versus_room(zone) > 0 and versus_backlog_size(zone) == 0:
+			_spawn_with_marker(twin, at)
+		else:
+			(_versus_backlog[zone] as Array).append({"entry": twin, "pos": at})
+
+
 func _process_spawning(delta: float) -> void:
+	if versus != null and _any_hero_alive():
+		_drain_versus_backlog()
 	if _queue.is_empty() or not _any_hero_alive():
 		return
 	_group_timer -= delta
 	if _group_timer > 0.0:
 		return
 	var room := WaveSchedule.spawn_room(max_alive(), _alive_count(), _announced.size())
+	if versus != null:
+		# Débordement : plafond PAR moitié ; la file commune avance tant qu'une des deux moitiés a de la place
+		room = maxi(versus_room("rouge") - versus_backlog_size("rouge"), versus_room("bleu") - versus_backlog_size("bleu"))
 	if room <= 0:
 		return
 	_group_timer = float(cfg.get("group_interval", 0.7))
@@ -894,7 +944,10 @@ func _process_spawning(delta: float) -> void:
 		var offset := Vector3.ZERO
 		if placed > 0:
 			offset = SpawnPlacer.group_member(center, _hero_positions(), _hazard_positions(), cfg, spawns, _spawn_floor_free) - center
-		_spawn_with_marker(entry, _clamp_to_arena(center + offset))
+		if versus != null:
+			_spawn_mirrored_capped(entry, _clamp_to_arena(center + offset))
+		else:
+			_spawn_with_marker(entry, _clamp_to_arena(center + offset))
 		placed += 1
 	if placed > 0:
 		_announce_group_sound(_clamp_to_arena(center))
@@ -963,6 +1016,9 @@ func spawn_boss_add(type: String, pos: Vector3) -> void:
 	_announce_group_sound(at)
 
 
+## Débordement : monstres de vague retenus par le plafond de leur moitié, [{entry, pos}] par zone.
+var _versus_backlog := {"rouge": [], "bleu": []}
+
 ## Sons d'apparition de groupe joués (identifiants d'événement), pour les tests : présentation seulement.
 var group_sounds_played: Array[String] = []
 var _group_sound_at := Vector3.INF
@@ -996,11 +1052,20 @@ func _announce_group_sound(pos: Vector3) -> void:
 
 func _cancel_spawns() -> void:
 	_queue.clear()
-	_announced.clear()
+	_versus_backlog = {"rouge": [], "bleu": []}
+	# Débordement : un envoi déjà annoncé (payé, compté dans les envoyés vivants) arrive quand même après une fin de
+	# vague ; seule la fin de partie l'annule
+	var kept: Array = []
+	if versus != null and server != null and not server.is_over():
+		kept = _announced.filter(func(a: Dictionary) -> bool: return (a["entry"] as Dictionary).has("_sent_by"))
+	var kept_markers := kept.map(func(a: Dictionary) -> Node: return a["marker"])
+	_announced.assign(kept)
 	for marker in _spawn_markers:
+		if kept_markers.has(marker):
+			continue
 		marker.hide()
 		marker.queue_free()
-	_spawn_markers.clear()
+	_spawn_markers.assign(kept_markers)
 	_close_gates()
 	_gate_ids.clear()
 	_next_gate_ids.clear()
@@ -1025,7 +1090,9 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 	var rift_mult: Dictionary = rift.call("spawn_mults") if rift and _rift_wave else {"health": 1.0, "damage": 1.0}
 	enemy.set("health_multiplier", WaveComposer.health_multiplier(current_wave, cfg, _wave_heroes) * float(rift_mult["health"]))
 	enemy.set("wave_damage_scale", WaveComposer.damage_multiplier(current_wave, cfg) * float(rift_mult["damage"]))
-	enemy.set("xp_scale", WaveSchedule.xp_scale(XpMath.value_tier(elapsed / 60.0, GameData.get_domain("progression")), _hero_count(), cfg))
+	# Débordement : gemmes ÷ M(N), N = taille de l'ÉQUIPE (comme les PV), pas le nombre total de héros (GDD D2 R8)
+	enemy.set("xp_scale", WaveSchedule.xp_scale(XpMath.value_tier(elapsed / 60.0, GameData.get_domain("progression")),
+		_team_size() if versus != null else _hero_count(), cfg))
 	enemy.set("is_elite", bool(entry["elite"]))
 	enemy.set("affix", str(entry.get("affix", "")))
 	enemy.set("affix2", str(entry.get("affix2", "")))
@@ -1035,8 +1102,8 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 	if entry.has("_zone"):
 		_tag_versus_enemy(enemy, entry)
 	add_child(enemy)
-	if entry.has("_zone") and versus != null and not entry.has("_sent_by"):
-		versus.call("note_native_spawn", enemy, str(entry["_zone"]))
+	if entry.has("_zone") and versus != null:
+		versus.call("note_sent_spawn" if entry.has("_sent_by") else "note_native_spawn", enemy, str(entry["_zone"]))
 	enemy_spawned.emit(enemy)
 	enemy.connect("died", _on_enemy_died)
 

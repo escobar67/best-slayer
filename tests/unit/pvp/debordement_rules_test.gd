@@ -181,3 +181,18 @@ func test_start_camera_faces_the_central_wall_not_the_own_foreuse() -> void:
 		var forward := Basis(Vector3.UP, Rules.facing_wall_yaw(team)) * Vector3.FORWARD
 		var to_wall := -Rules.foreuse_pos(team, layout).normalized()
 		assert_float(forward.dot(to_wall)).is_greater(0.99)
+
+
+# Lot 1 (PVP-LOT1) : le résultat se lit pour l'équipe du joueur de chaque poste.
+func test_result_is_read_for_each_team() -> void:
+	assert_str(Rules.result_for("bleu", "bleu")).is_equal("won")
+	assert_str(Rules.result_for("bleu", "rouge")).is_equal("lost")
+	assert_str(Rules.result_for("", "rouge")).is_equal("draw")
+
+
+# Lot 1 : clés jamais lues qui contredisaient une clé lue (bloc `gift`, `catchup_bounty_cap`, `breaches.duration_s`).
+func test_dead_contradicting_keys_are_gone() -> void:
+	for key: String in ["gift_gold_per_level", "gift_gold_chance", "gift_refund", "catchup_total_cap", "boss_window_s"]:
+		assert_bool(deb.has(key)).override_failure_message("clé morte encore présente : " + key).is_false()
+	assert_bool((deb["gift"] as Dictionary).has("gold_chance")).is_true()
+	assert_bool(deb.has("miniboss_cooldown_s")).is_true()   # prévue (mini-boss envoyable) : gardée

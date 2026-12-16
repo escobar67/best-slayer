@@ -62,3 +62,16 @@ func test_curses_and_gift_debit_rancune_without_counting_monsters() -> void:
 	assert_int(int(m.sent_alive["bleu"])).is_equal(0)
 	# 15 + 15 + 5 à la vague 1
 	assert_float(m.rancune["rouge"]).is_equal_approx(465.0, 0.001)
+
+
+# Lot 1 (PVP-LOT1) : un envoyé sorti sans tueur libère sa place, sans prime, jamais sous zéro.
+func test_release_sent_frees_one_place_without_bounty() -> void:
+	m.rancune["rouge"] = 20.0
+	m.try_send("rouge", "pack", 100.0, 1)
+	var pool := float(m.rancune["bleu"])
+	m.release_sent("rouge")
+	assert_int(m.sent_alive["bleu"]).is_equal(3)
+	assert_float(m.rancune["bleu"]).is_equal(pool)
+	for i in 6:
+		m.release_sent("rouge")
+	assert_int(m.sent_alive["bleu"]).is_equal(0)
