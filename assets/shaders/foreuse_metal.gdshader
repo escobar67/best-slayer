@@ -27,6 +27,9 @@ uniform float heat_scale = 2.6;
 uniform float heat_energy = 2.2;
 uniform vec3 rim_color : source_color = vec3(0.85, 0.89, 0.94);
 uniform float rim_amount = 0.0;
+uniform float edge_glow = 0.0;
+uniform vec3 glow_color : source_color = vec3(0.91, 0.64, 0.35);
+uniform float glow = 0.0;
 
 vec2 hash2(vec2 p) {
 	return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
@@ -100,5 +103,9 @@ void fragment() {
 		float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 		em += rim_color * rim_amount * fr;
 	}
+	// Arêtes : liseré lunaire froid posé sur le fil des biseaux (DA § 4), pour détacher le fer noir du fond
+	em += rim_color * edge_glow * COLOR.r * (0.4 + 0.6 * rt);
+	// Cerclage-jauge allumé : cuivre chauffé à l'ambre, modulé par le grain (jamais un aplat)
+	em += glow_color * glow * clamp(0.15 + 1.6 * (lum - 0.35), 0.1, 1.2) * (0.55 + 0.45 * rt) * (0.7 + 0.3 * sin(TIME * 3.1 + UV.x * 9.0));
 	EMISSION = em;
 }

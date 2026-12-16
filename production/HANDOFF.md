@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 3 v2, branche locale `lot3b-work`, commits NON poussés) :
+  **Foreuse v2 après revue de direction artistique** (Story PVP-LOT3). Carotte en roche cassée (contour irrégulier,
+  tronçons désaxés, fissures en creux), lumière de Faille qui monte avec elle ; pylônes en jauge (cerclages de cuivre à
+  25/50/75/100 % allumés en ambre, `gauge_at`) ; débordement distinct (pulsation, panache violet, éclats) ; PV sur la
+  silhouette (`silhouette_at` : deux flèches brisées puis un pylône tordu, colonne de fumée noire) ; fissures ambre,
+  braises rondes, gravats en amas sombres. GLB : `etrier_N`, `fleche_N`, `jauge_N_M` séparés. data_version 255.
+  Captures refaites dans `production/qa/evidence/pvp-foreuse/`. Reste : essai en mouvement, sons, vraie texture de cuivre.
 - 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 3, branche `claude/project-thread-8rvoyg`) :
   **Foreuse refaite en carottier gothique « La Remontée »** (Story PVP-LOT3). Modèle Blender procédural
   `tools/blender/pvp/build_foreuse.py` → `assets/models/pvp/prp_foreuse_carottier.glb` (≈ 52 600 triangles, pièces
