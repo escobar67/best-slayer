@@ -61,7 +61,7 @@ var state: RefCounted
 var clock_offset_s := 0.0
 ## Équipes pilotées par l'IA d'envoi (bots seuls dans leur équipe : scène d'essai).
 var auto_send_teams: Array[String] = []
-## Équipe du joueur de ce poste (couleurs relatives de l'interface).
+## Équipe du joueur de ce poste à défaut de héros local connu (scène sans joueur) ; lire `local_team_now()`.
 var local_team := "rouge"
 var sudden := false
 var winner := ""
@@ -85,6 +85,8 @@ var _gifts: Array = []
 var _gifts_opened := 0
 
 const HEAVY_SOURCE := "pvp_curse_heavy"
+## Méta d'un monstre envoyé déjà retiré du compteur d'envoyés vivants.
+const SENT_RELEASED := "pvp_sent_released"
 
 
 ## Branche le directeur sur la partie. Les Foreuses viennent de `p_layout_node.foreuses`.
@@ -106,6 +108,7 @@ func setup(p_wave_manager: Node, p_server: Node, p_layout_node: Node, p_half: fl
 		if f != null:
 			f.set("clock", clock)
 			f.set("defended", _is_defended.bind(team))
+			f.set("breach_open", breach_open)
 			f.connect("destroyed", _on_foreuse_destroyed)
 	PvpHeroCombat.duels_open = false
 	Combat.events().killed.connect(_on_killed)
@@ -115,7 +118,7 @@ func setup(p_wave_manager: Node, p_server: Node, p_layout_node: Node, p_half: fl
 
 
 func _exit_tree() -> void:
-	PvpHeroCombat.duels_open = true
+	PvpHeroCombat.reset_match_state()
 	if Combat.events().killed.is_connected(_on_killed):
 		Combat.events().killed.disconnect(_on_killed)
 
@@ -154,10 +157,20 @@ func rancune(team: String) -> float:
 	return float((state.get("rancune") as Dictionary).get(team, 0.0))
 
 
+## Équipe du joueur de CE poste, lue sur son héros local (`is_local`) à chaque appel : jamais celle de l'hôte par
+## défaut. Sans héros local d'équipe connue : `local_team`.
+func local_team_now() -> String:
+	if is_instance_valid(server):
+		for h: Variant in server.call("heroes"):
+			if is_instance_valid(h) and bool((h as Node).get("is_local")) and team_of(h) != "":
+				return team_of(h)
+	return local_team
+
+
 ## Couleur relative d'une équipe pour le joueur de ce poste (GDD D6 option A) : clair = la mienne, rose = l'adverse.
 func team_color(team: String) -> String:
 	var colors: Dictionary = deb.get("colors", {})
-	return str(colors.get("ally", "#e8f6ff")) if team == local_team else str(colors.get("enemy", "#ff6fd8"))
+	return str(colors.get("ally", "#e8f6ff")) if team == local_team_now() else str(colors.get("enemy", "#ff6fd8"))
 
 
 ## Couleurs relatives des Foreuses (et de tout ce qui porte la couleur d'une équipe) pour le joueur de ce poste.
@@ -341,14 +354,17 @@ func _check_end(t: float) -> void:
 	if t >= float(end.get("timeout_s", 1500.0)):
 		var fr := foreuse("rouge")
 		var fb := foreuse("bleu")
-		_finish(Rules.winner_on_timeout(float(fr.call("ratio")), float(fb.call("ratio"))), "timeout")
+		# Foreuse absente (scène incomplète, nœud libéré) : comptée à 0 PV, jamais déréférencée
+		_finish(Rules.winner_on_timeout(float(fr.call("ratio")) if is_instance_valid(fr) else 0.0,
+			float(fb.call("ratio")) if is_instance_valid(fb) else 0.0), "timeout")
 
 
 func _on_foreuse_destroyed(team: String) -> void:
 	_finish(Rules.other(team), "foreuse")
 
 
-## Fin de partie : le résultat du serveur est celui du joueur de ce poste (gagné, perdu ; nul = perdu « draw »).
+## Fin de partie : le serveur reçoit l'équipe GAGNANTE (`MatchServer.end_pvp`, « » = nul) ; gagné ou perdu se décide
+## ensuite pour l'équipe du joueur de ce poste (`Rules.result_for`), pas pour celle de l'hôte.
 func _finish(p_winner: String, reason: String) -> void:
 	if finished:
 		return
@@ -358,10 +374,7 @@ func _finish(p_winner: String, reason: String) -> void:
 	decided.emit(winner, reason)
 	if not is_instance_valid(server):
 		return
-	if winner == local_team:
-		server.call("win")
-	else:
-		server.call("lose", "draw" if winner == "" else reason)
+	server.call("end_pvp", winner, reason, local_team_now())
 
 
 # --- Rancune -------------------------------------------------------------------------------------
@@ -374,6 +387,9 @@ func _on_killed(victim: Object, killer: Object) -> void:
 	if zone != "rouge" and zone != "bleu":
 		return
 	if v.has_meta("pvp_sent_by"):
+		if bool(v.get_meta(SENT_RELEASED, false)):
+			return
+		v.set_meta(SENT_RELEASED, true)   # compté ici (avec la prime) : sa sortie d'arbre ne décompte plus
 		state.call("on_sent_killed", str(v.get_meta("pvp_sent_by")), float(v.get_meta("pvp_price_share", 0.0)),
 			int(v.get_meta("pvp_tier", 0)))
 		return
@@ -386,6 +402,20 @@ func _on_killed(victim: Object, killer: Object) -> void:
 	var age := t - float(v.get_meta("pvp_spawn_t", t))
 	state.call("add_kill", team, xp, elite, age)
 	_track_wave_kill(zone, int(v.get_meta("spawn_wave", -1)), xp * (float(deb.get("rancune_elite_mult", 8.0)) if elite else 1.0), v)
+
+
+## Monstre envoyé (envoi ou Pétard du cadeau) posé dans l'arène : sa sortie, quelle qu'en soit la cause (mort sans
+## tueur, Pétard qui explose seul, retrait, sortie d'arbre), libère sa place d'envoyé vivant une fois et une seule.
+func note_sent_spawn(enemy: Node, _zone := "") -> void:
+	# pas sur `died` : il part avant `Combat.killed`, qui verse la prime de rattrapage (`_on_killed`)
+	enemy.tree_exiting.connect(_release_sent.bind(enemy), CONNECT_ONE_SHOT)
+
+
+func _release_sent(enemy: Node) -> void:
+	if not is_instance_valid(enemy) or bool(enemy.get_meta(SENT_RELEASED, false)) or not enemy.has_meta("pvp_sent_by"):
+		return
+	enemy.set_meta(SENT_RELEASED, true)
+	state.call("release_sent", str(enemy.get_meta("pvp_sent_by")))
 
 
 func _base_xp(enemy_id: String) -> float:
@@ -409,7 +439,8 @@ func _track_wave_kill(zone: String, w: int, value: float, _victim: Node) -> void
 	var tr: Dictionary = _wave_track[key]
 	tr["alive"] = maxi(int(tr["alive"]) - 1, 0)
 	tr["sum"] = float(tr["sum"]) + value
-	var queue_empty: bool = (wave_manager.get("_queue") as Array).is_empty() and (wave_manager.get("_announced") as Array).is_empty()
+	var queue_empty: bool = (wave_manager.get("_queue") as Array).is_empty() and (wave_manager.get("_announced") as Array).is_empty() \
+		and int(wave_manager.call("versus_backlog_size", zone)) == 0
 	if int(tr["alive"]) == 0 and queue_empty and not bool(tr["done"]) and int(wave_manager.get("current_wave")) == w:
 		tr["done"] = true
 		state.call("add_clean_wave", zone, float(tr["sum"]), clock() - float(tr["start"]))
@@ -487,6 +518,8 @@ func request_send(team: String, kind: String, affix := "") -> Dictionary:
 	_send_index[team] = int(_send_index[team]) + 1
 	var spread := float((deb.get("sends", {}) as Dictionary).get("spread", 2.5))
 	var share := float(r["price"]) / float(maxi(entries.size(), 1))
+	for i in maxi(int(r["units"]) - entries.size(), 0):
+		state.call("release_sent", team)   # unités comptées mais sans monstre à poser : place rendue
 	for i in entries.size():
 		var a := TAU * float(i) / float(maxi(entries.size(), 1))
 		var pos := center + (Vector3(cos(a), 0.0, sin(a)) * spread if entries.size() > 1 else Vector3.ZERO)
@@ -588,9 +621,9 @@ func _set_heavy(hero: Node, on: bool) -> void:
 		fx.queue_free()
 
 
-## Brouillard : la Nuit néon s'abat sur l'écran du joueur de ce poste quand son équipe est maudite (sa moitié).
+## Brouillard : la Nuit néon s'abat sur l'écran du joueur de ce poste quand SON équipe est maudite (sa moitié).
 func _apply_curse_view() -> void:
-	var on := curse_active(local_team, "curse_fog")
+	var on := curse_active(local_team_now(), "curse_fog")
 	for n: Node in get_tree().get_nodes_in_group("neon_night"):
 		n.call("set_forced", on)
 

@@ -105,6 +105,7 @@
 			"troll_max_per_60s": 5,
 			"max_sent_alive": 12,
 			"troll_cooldown_s": 10.0,
+			"_doc_miniboss": "miniboss_cooldown_s, troll_costs.miniboss, send_unlock_s.miniboss, overflow_weight.miniboss : mini-boss envoyable, prévu, pas encore codé (hors du menu).",
 			"miniboss_cooldown_s": 120.0,
 			"overflow_weight": {
 				"elite": 2,
@@ -135,7 +136,6 @@
 				0.9
 			],
 			"catchup_bounty_cap": 0.3,
-			"catchup_total_cap": 0.4,
 			"opening_drill_floor": 0.5,
 			"opening_drill_until_s": 360,
 			"boss_hp_per_h": 1750.0,
@@ -143,7 +143,6 @@
 				690,
 				1050
 			],
-			"boss_window_s": 45.0,
 			"boss_rancune": 35.0,
 			"boss_repair": 0.06,
 			"_doc_centre_boss": "Boss commun (audit pvp-equilibrage §3.6) : boss_id dans la fosse aux Brèches boss_breaches_s, PV = boss_hp_per_h × H(w), retiré à la fermeture. Gagnant = le plus de dégâts (dernier coup si écart ≤ tie_ratio). Rancune : palier 2 ×lead_rancune_mult, retard ≤ behind_index ×behind_rancune_mult.",
@@ -159,9 +158,6 @@
 				"spot_angle_deg": 32.0,
 				"spot_energy": 6.0
 			},
-			"gift_gold_per_level": 4,
-			"gift_gold_chance": 0.5,
-			"gift_refund": 3,
 			"_doc_foreuse": "Foreuse de chaque équipe (GDD D2 R3, F-P9, F-P10) : PV, débordement (seuil d'ennemis vivants dans la moitié, d PV/s par ennemi au-delà, plafond par minute hors mort subite, ×2 en mort subite), coups de héros (perte par coup, ×0,5 si un défenseur vivant est à moins de defended_radius m, au plus hits_per_s coups comptés par héros).",
 			"foreuse": {
 				"health": 1200.0,
@@ -189,7 +185,7 @@
 				"sudden_respawn_mult": 1.5,
 				"timeout_s": 1500.0
 			},
-			"_doc_sends": "Contenu des envois (D5) : type d'ennemi de chaque envoi ; champion = une Élite du type et de l'affixe donnés ; le nombre vient de send_units × √s(w). Les envois arrivent au bord de la moitié visée, à arrive_edge m du muret extérieur, après arrive_delay_s de portail.",
+			"_doc_sends": "Contenu des envois (D5) : type d'ennemi de chaque envoi ; champion = une Élite du type et de l'affixe donnés ; le nombre vient de send_units × √s(w). Les envois arrivent au bord de la moitié visée, à arrive_edge m du muret extérieur. arrive_delay_s (portail de 2 s du GDD) : prévu, pas encore lu.",
 			"sends": {
 				"pack": {
 					"type": "faucheur"

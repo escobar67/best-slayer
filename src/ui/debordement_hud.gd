@@ -156,7 +156,7 @@ const REASONS := {"locked": "pvp.refuse.locked", "funds": "pvp.refuse.funds", "c
 
 
 func _team() -> String:
-	return str(director.get("local_team")) if director != null else "rouge"
+	return str(director.call("local_team_now")) if director != null else "rouge"
 
 
 func _process(delta: float) -> void:

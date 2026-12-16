@@ -27,6 +27,9 @@ var deb: Dictionary = {}
 var clock: Callable = func() -> float: return 0.0
 ## Vrai si un défenseur vivant de l'équipe est à moins de `defended_radius` m (fourni par le directeur).
 var defended: Callable = func() -> bool: return false
+## Vrai si les Brèches sont ouvertes (fourni par le directeur) : seule fenêtre où un héros adverse peut la frapper
+## (GDD D2 R5). Sans directeur (essai de la Foreuse seule) : toujours vrai.
+var breach_open: Callable = func() -> bool: return true
 ## Couleur de l'anneau (relative au joueur de ce poste).
 var ring_color := Color("#e8f6ff")
 ## Vitesse de la mèche (tours par seconde) : 0,25 au repos, jusqu'à 1,5 quand la moitié déborde.
@@ -89,9 +92,12 @@ func combat_profile() -> Dictionary:
 	return {"armor": 0.0, "resist": {}, "invulnerable": false, "dead": is_dead, "team": "structure"}
 
 
-## Seuls les coups d'un héros d'une AUTRE équipe de PvP comptent (les monstres et les alliés ne la blessent pas).
+## Seuls les coups d'un héros d'une AUTRE équipe de PvP comptent (les monstres et les alliés ne la blessent pas), et
+## seulement Brèches ouvertes (GDD D2 R5 : hors Brèche, un coup à distance par-dessus le mur ne compte pas).
 func incoming_multiplier(packet: RefCounted) -> float:
 	var src := packet.get("source") as Node
+	if not bool(breach_open.call()):
+		return 0.0
 	if src == null or not is_instance_valid(src) or src.get("pvp_team") == null:
 		return 0.0
 	var team := str(src.get("pvp_team"))

@@ -87,8 +87,9 @@ func test_breach_opens_on_schedule_and_gates_hero_duels() -> void:
 
 
 func test_foreuse_takes_one_hp_per_enemy_hero_hit_never_from_allies() -> void:
-	var server: Node = await _start(400.0)   # après la coque d'ouverture
+	var server: Node = await _start(520.0)   # après la coque d'ouverture, en pleine Brèche (8:30 à 9:15)
 	var director: Node = arena.get_node("DebordementDirector")
+	await _run_ticks(server, 2)   # le directeur ouvre les Brèches : seule fenêtre où la Foreuse se frappe
 	var f: Node3D = director.call("foreuse", "bleu")
 	var heroes: Array = server.call("heroes")
 	var red: Node3D = heroes.filter(func(h: Node) -> bool: return str(h.get("pvp_team")) == "rouge")[0]

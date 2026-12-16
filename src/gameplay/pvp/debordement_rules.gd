@@ -146,6 +146,14 @@ static func winner_on_timeout(ratio_rouge: float, ratio_bleu: float) -> String:
 	return "rouge" if ratio_rouge > ratio_bleu else "bleu"
 
 
+## Résultat de la partie pour l'équipe `team`, connaissant l'équipe gagnante `winner` (« » = nul) : « won », « lost » ou
+## « draw ». Chaque poste l'appelle avec l'équipe de SON joueur (jamais celle de l'hôte).
+static func result_for(winner: String, team: String) -> String:
+	if winner == "":
+		return "draw"
+	return "won" if winner == team else "lost"
+
+
 ## Entrées d'ennemis d'un envoi `kind` de `units` unités (`deb.sends`) : [{type, elite, affix}] dans l'ordre d'apparition.
 ## Champion : une Élite dont l'affixe est `affix` (ou le premier de la liste s'il n'est pas permis).
 static func send_entries(kind: String, units: int, deb: Dictionary, affix := "") -> Array:

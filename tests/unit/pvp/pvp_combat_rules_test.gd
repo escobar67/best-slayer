@@ -55,3 +55,15 @@ func test_two_unlimited_attackers_cannot_kill_before_two_seconds() -> void:
 		health -= win.admit(9999.0, tick, 200.0, cfg)
 		tick += 1
 	assert_int(tick).is_greater_equal(120)
+
+
+# Lot 1 (PVP-LOT1) : les entrées sorties de la fenêtre glissante sont purgées (la liste ne grossit pas toute la partie).
+func test_burst_window_drops_expired_entries() -> void:
+	var win := Rules.BurstWindow.new()
+	var c := {"hero_burst_cap_per_s": 0.4, "hero_burst_window_ticks": 60}
+	for i in 50:
+		win.admit(1.0, i * 100, 300.0, c)
+	assert_int((win.get("_entries") as Array).size()).is_less_equal(1)
+	# le plafond glissant reste exact après la purge
+	assert_float(win.admit(500.0, 5000, 300.0, c)).is_equal_approx(120.0, 0.001)
+	assert_float(win.admit(500.0, 5030, 300.0, c)).is_equal(0.0)

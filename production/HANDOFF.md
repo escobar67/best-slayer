@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 1, branche `claude/project-thread-8rvoyg`) : **règles
+  fiables du Débordement** d'après un audit extérieur (`/mnt/project-files/audits/pvp-final-2026-12-16/`). Envoyés vivants
+  rendus à toute sortie d'arbre (fuite après ~12 Pétards auto-explosés) ; Pétards envoyés/du cadeau qui épargnent
+  l'équipe qui envoie (`enemy_base.gd > blast`) ; plafond de 30 vivants PAR MOITIÉ (`wave_manager.gd > versus_room`,
+  boss du centre exclu) ; XP ÷ M(taille d'équipe) ; fin par `MatchServer.end_pvp(gagnant)` + `pvp_decided`, résultat et
+  Brouillard lus pour le joueur local du poste (plus de `win()`) ; Foreuse intouchable hors Brèche ; statiques PvP remis
+  à zéro ; clés mortes de `pvp.json` retirées, data_version 251. Tests `tests/integration/pvp/debordement_lot1_test.gd`
+  + unitaires pvp. Reste : bonus de vague propre (même fuite pour les Pétards de vague), refus d'envoi si moitié à 30
+  (CA-P17), réplication du résultat et des malédictions chez l'invité. Plan des 10 lots :
+  https://claude.ai/artifact/E8WxZ7qt9p3Mfz5UuseAQg
 - 2026-12-15 (Claude, fil « Refaire le HUD et les menus ») : **icônes peintes des mutations** (Tranchant, Résonance :
   `assets/ui/v3/forge_mut_*.png`, branchées dans `_apply_row_art`) et **des monnaies** (cendre, sève, poussière :
   `assets/ui/astral/res_*.png`, `currencies.json`), data_version 250.
