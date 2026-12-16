@@ -4566,6 +4566,9 @@ msgstr "Rancune insuffisante"
 msgid "pvp.refuse.cap"
 msgstr "trop d'envois en jeu"
 
+msgid "pvp.refuse.full"
+msgstr "leur moitié est pleine"
+
 msgid "pvp.refuse.cooldown"
 msgstr "recharge d'équipe"
 

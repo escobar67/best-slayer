@@ -50,6 +50,8 @@ signal slot_down(slot: int, seconds: float)
 ## Coop : `hero` a été relevé par l'allié de l'emplacement `rescuer_slot` (GDD Multijoueur PVE M3). Suivi de hero_respawned.
 signal hero_revived(hero: Node3D, rescuer_slot: int)
 signal match_ended(outcome: int, result: String, reason: String)
+## Partie de PvP décidée : équipe gagnante (« » = nul), avant `match_ended` (dont le résultat est celui de ce poste).
+signal pvp_decided(winner: String, reason: String)
 signal forge_changed
 ## Monnaies & matériaux : le portefeuille du joueur `slot` a changé (gain, dépense, restauration, fin de partie).
 signal wallet_changed(slot: int)
@@ -81,6 +83,8 @@ const TEAM_MODES: Array[String] = ["solo", "coop", "pvp"]
 var respawn_point_provider: Callable
 ## Débordement : multiplicateur des délais de réapparition PvP (×1,5 en mort subite, GDD D2 R6).
 var pvp_respawn_mult := 1.0
+## Équipe gagnante de la partie de PvP finie (« » : nul, ou partie non décidée / hors PvP).
+var pvp_winner := ""
 ## Nombre maximal d'emplacements de joueurs (GDD Multijoueur PVE : coop de 2 à 4).
 const MAX_SLOTS := 4
 var mode_cfg := {}
@@ -233,6 +237,7 @@ func start(game_mode: String, arena_cfg: Dictionary, seed_value: int, p_team_mod
 	defeat_reason = ""
 	_reset_downs()
 	_final_boss_dead = false
+	pvp_winner = ""
 	suspended = false
 	set_phase(Phase.PREP)
 	_heroes.clear()
@@ -831,6 +836,21 @@ func win() -> void:
 
 func lose(reason := "") -> void:
 	end_match(MatchMath.resolve_tick(false, true, clock()), "lost", reason)
+
+
+## Fin d'une partie de PvP (Débordement, GDD multijoueur-pvp.md D2 R6) : `winner` = équipe gagnante (« » = nul), gardée
+## dans `pvp_winner` et annoncée par `pvp_decided`. Le résultat de CE poste (gagné, perdu ; nul = perdu « draw ») se
+## déduit de `local_team`, l'équipe de son joueur. Ne passe pas par `win()` : aucun boss final n'est tombé.
+func end_pvp(winner: String, reason: String, local_team: String) -> void:
+	if is_over() or not Rng.is_authority():
+		return
+	pvp_winner = winner
+	pvp_decided.emit(winner, reason)
+	var mine: String = (load("res://src/gameplay/pvp/debordement_rules.gd") as GDScript).call("result_for", winner, local_team)
+	if mine == "won":
+		end_match(MatchMath.Outcome.VICTORY, "won")
+	else:
+		end_match(MatchMath.Outcome.DEFEAT, "lost", "draw" if mine == "draw" else reason)
 
 
 func freeze_for_suspend() -> void:

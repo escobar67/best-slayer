@@ -34,6 +34,8 @@ var cam: Camera3D
 
 var _cfg: Dictionary = {}
 var _hero: Node3D
+## Animateur du héros qui jouera la variante de victoire après `variant_delay_s` (voir `_wake_animation`).
+var _variant_animator: Node
 var _game_cam: Camera3D
 var _shot: Dictionary = {}
 var _t := 0.0
@@ -129,10 +131,17 @@ func _wake_animation() -> void:
 		if data is Dictionary else ""
 	var animator := _hero.get_node_or_null("HeroAnimator")
 	if clip != "" and animator != null and animator.has_method("play_rest_variant"):
+		# Méthode liée et non lambda : un lambda qui capture l'animateur survit à l'arène (minuterie de l'arbre) et le
+		# moteur signale « Lambda capture was freed » quand la partie suivante démarre avant l'échéance
+		_variant_animator = animator
 		get_tree().create_timer(float(_cfg.get("variant_delay_s", 0.6)), true, false, true).timeout.connect(
-			func() -> void:
-				if is_instance_valid(animator):
-					animator.call("play_rest_variant", clip))
+			_play_variant.bind(clip))
+
+
+## Joue la variante de victoire si l'animateur du héros existe encore (la mise en scène libérée, rien n'est appelé).
+func _play_variant(clip: String) -> void:
+	if is_instance_valid(_variant_animator):
+		_variant_animator.call("play_rest_variant", clip)
 
 
 ## Ennemis restants : dissolution en vague depuis le héros (`dissolve > speed_mps`), puis cachés.

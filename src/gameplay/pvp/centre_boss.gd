@@ -21,6 +21,8 @@ signal appeared(boss: Node, slot: int)
 signal defeated(winner: String, damage: Dictionary, reward: Dictionary)
 ## Le boss se retire à la fermeture des Brèches, sans vainqueur.
 signal withdrew
+## Récompense partielle versée au retrait : Rancune par équipe, au prorata de ses dégâts (`Rules.centre_boss_partial`).
+signal partial_rewarded(rancune: Dictionary)
 
 const BOSS_SCENES := {
 	"contremaitre": "res://src/gameplay/bosses/contremaitre.tscn",
@@ -141,6 +143,20 @@ func _on_died(_b: Node) -> void:
 	defeated.emit(winner, damage.duplicate(), reward)
 
 
+func _pay_partial(boss_max_hp: float) -> void:
+	var deb: Dictionary = director.get("deb")
+	var w := maxi(int((director.get("wave_manager") as Node).get("current_wave")), 1)
+	var paid := Rules.centre_boss_partial(damage, boss_max_hp, Eco.scale(w, director.get("waves_cfg")), deb)
+	var bank: Dictionary = (director.get("state") as RefCounted).get("rancune")
+	var any := false
+	for team: String in paid:
+		if float(paid[team]) > 0.0:
+			bank[team] = float(bank[team]) + float(paid[team])
+			any = true
+	if any:
+		partial_rewarded.emit(paid)
+
+
 ## Verse la récompense à `winner` : Rancune (rattrapage), offre de boss pour chacun de ses héros, réparation de sa Foreuse.
 func _reward(winner: String, deb: Dictionary) -> Dictionary:
 	var state: RefCounted = director.get("state")
@@ -168,10 +184,12 @@ func _reward(winner: String, deb: Dictionary) -> Dictionary:
 	return reward
 
 
-## Fermeture des Brèches : le boss encore en vie se retire (il rentre sous terre), sans vainqueur ni butin.
+## Fermeture des Brèches : le boss encore en vie se retire (il rentre sous terre), sans vainqueur. Chaque équipe touche
+## une part de la Rancune du boss au prorata de ses dégâts (`centre_boss.partial_rancune_mult`) ; ni réparation ni offre.
 func _withdraw() -> void:
 	var b := boss
 	boss = null
+	_pay_partial(float(b.get("max_health")) if b.get("max_health") != null else 0.0)
 	if b.is_connected("died", _on_died):
 		b.disconnect("died", _on_died)
 	b.set_physics_process(false)

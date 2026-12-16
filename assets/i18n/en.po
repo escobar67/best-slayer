@@ -4537,6 +4537,9 @@ msgstr "not enough Grudge"
 msgid "pvp.refuse.cap"
 msgstr "too many sends in play"
 
+msgid "pvp.refuse.full"
+msgstr "their half is full"
+
 msgid "pvp.refuse.cooldown"
 msgstr "team cooldown"
 

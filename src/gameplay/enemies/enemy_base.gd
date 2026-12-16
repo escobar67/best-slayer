@@ -504,11 +504,18 @@ func blast(center: Vector3, radius: float, amount: float, hurt_enemies: bool, kn
 		credit: Node3D = null, type := "") -> void:
 	var t := type if type != "" else damage_type
 	var world := get_world_3d()
+	# Débordement (GDD multijoueur-pvp.md D5, CA-P13) : l'explosion d'un monstre ENVOYÉ épargne l'équipe qui l'a envoyé
+	var sender := str(get_meta("pvp_sent_by", ""))
 	for hero in HitQuery.disc(world, center, radius, HitQuery.LAYER_HERO, [self]):
+		if sender != "" and str(hero.get("pvp_team")) == sender:
+			continue
 		Combat.hit(hero, amount, center, knockback, enemy_opts({"area": true, "type": t}))
 	if hurt_enemies:
 		var src: Node = credit if is_instance_valid(credit) else self
 		for enemy in HitQuery.disc(world, center, radius, HitQuery.LAYER_ENEMY, [self]):
+			# En PvP la requête « ennemis » voit aussi les héros (`HitQuery.pvp_active`) : ceux de l'envoyeur restent épargnés
+			if sender != "" and str(enemy.get("pvp_team")) == sender:
+				continue
 			Combat.hit(enemy, amount, center, knockback,
 					enemy_opts({"area": true, "friendly_fire": true, "type": t, "source": src, "tag": "blast",
 					"damage_stat": 1.0}))  # la montée des dégâts ne vise que les héros

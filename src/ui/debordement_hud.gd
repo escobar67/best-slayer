@@ -151,12 +151,12 @@ func _build_sends() -> void:
 const NAMES := {"pack": "pvp.send.pack", "barrage": "pvp.send.barrage", "petards": "pvp.send.petards",
 	"wall": "pvp.send.wall", "champion": "pvp.send.champion", "curse_fog": "pvp.send.curse_fog",
 	"curse_heavy": "pvp.send.curse_heavy", "gift": "pvp.send.gift", "miniboss": "pvp.send.miniboss"}
-const REASONS := {"locked": "pvp.refuse.locked", "funds": "pvp.refuse.funds", "cap": "pvp.refuse.cap",
+const REASONS := {"locked": "pvp.refuse.locked", "funds": "pvp.refuse.funds", "cap": "pvp.refuse.cap", "full": "pvp.refuse.full",
 	"cooldown": "pvp.refuse.cooldown", "unknown": "pvp.refuse.unknown", "active": "pvp.refuse.active"}
 
 
 func _team() -> String:
-	return str(director.get("local_team")) if director != null else "rouge"
+	return str(director.call("local_team_now")) if director != null else "rouge"
 
 
 func _process(delta: float) -> void:
@@ -164,8 +164,8 @@ func _process(delta: float) -> void:
 		return
 	var mine := _team()
 	var theirs := "bleu" if mine == "rouge" else "rouge"
-	var deb: Dictionary = director.get("deb")
-	var threshold := int((deb.get("foreuse", {}) as Dictionary).get("overflow_threshold", 18))
+	# seuil en vigueur : il baisse pendant la mort subite (`DebordementRules.overflow_threshold`)
+	var threshold := ceili(float(director.call("overflow_threshold_now")))
 	for side: String in ["mine", "theirs"]:
 		var team := mine if side == "mine" else theirs
 		var f: Node = director.call("foreuse", team)

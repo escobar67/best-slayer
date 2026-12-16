@@ -15,6 +15,13 @@ const Rules := preload("res://src/gameplay/pvp/pvp_combat_rules.gd")
 static var duels_open := true
 
 
+## Remet les états statiques du PvP à leur valeur hors partie (duels ouverts, requêtes de coups sans les héros) :
+## appelé à l'entrée ET à la sortie de toute partie, pour qu'aucune partie (ni test) n'hérite de la précédente.
+static func reset_match_state() -> void:
+	duels_open = true
+	(load("res://src/gameplay/combat/hit_query.gd") as GDScript).set("pvp_active", false)
+
+
 ## Équipe de PvP d'un emplacement : les emplacements impairs sont « rouge », les pairs « bleu » (2v2 : 1 et 3 contre 2 et 4).
 static func team_for_slot(slot: int) -> String:
 	return "rouge" if slot % 2 == 1 else "bleu"
@@ -73,6 +80,11 @@ static func _salvo(target: Object, src: Node, tag: String, tick: int, ultimate: 
 	var window := int(float(cfg.get("salvo_window_ult_s" if ultimate else "salvo_window_s", 1.0)) * float(Engine.physics_ticks_per_second))
 	var entry: Variant = salvos.get(key)
 	if entry == null or tick - int((entry as Array)[0]) >= window:
+		# nouvelle salve : les salves closes (toutes fenêtres passées) sont purgées, la table ne grossit pas
+		var longest := int(maxf(float(cfg.get("salvo_window_s", 1.0)), float(cfg.get("salvo_window_ult_s", 1.0))) * float(Engine.physics_ticks_per_second))
+		for k: Variant in salvos.keys():
+			if tick - int((salvos[k] as Array)[0]) >= longest:
+				salvos.erase(k)
 		entry = [tick, Rules.SalvoTracker.new()]
 		salvos[key] = entry
 		target.set_meta("pvp_salvos", salvos)
