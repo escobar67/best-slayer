@@ -92,7 +92,8 @@ func combat_profile() -> Dictionary:
 ## Multiplicateur des dégâts reçus : garde, `damage_taken_mult`, Mur d'acier.
 func incoming_multiplier(packet: RefCounted) -> float:
 	# « damage_taken_mult » : dégâts subis (mutateur Sang Chaud, GDD Mutateurs F3)
-	return (_h._roster_kit.guard_multiplier() if _h._roster_kit else 1.0) * _h.stat("damage_taken_mult") * front_block(packet)
+	return (_h._roster_kit.guard_multiplier() if _h._roster_kit else 1.0) * _h.stat("damage_taken_mult") * front_block(packet) \
+		* _h._pvp_fx.incoming_multiplier(packet)   # Pacte de sang (objet PvP)
 
 
 ## Mur d'acier (Brèche, clic maintenu) : multiplicateur des dégâts d'un coup venu de face pendant la charge.
@@ -221,6 +222,7 @@ static func keeps_attack(attacking: bool, source: Node, cfg: Dictionary) -> bool
 func on_damage(final: int, packet: RefCounted) -> void:
 	# Égide (super rare d'armure, `item_behaviors.gd`) : le bouclier absorbe d'abord ce qu'il peut
 	var dmg: float = _h._item_fx.absorb(float(final))
+	dmg = _h._pvp_fx.absorb(dmg)   # boucliers d'objets PvP (P-Bouclier)
 	dmg = capped_damage(dmg, bool(packet.soft))
 	var from: Vector3 = packet.origin
 	var knockback: float = packet.knockback
@@ -236,6 +238,7 @@ func on_damage(final: int, packet: RefCounted) -> void:
 	if not soft and _h.health > 0.0:
 		_h._try_bulwark_pulse()
 	_h._item_fx.on_damage_taken(dmg, packet, health_before)   # Carapace d'épines, Cœur de titan
+	_h._pvp_fx.on_damage_taken(float(final), packet, health_before)   # objets PvP (Bouclier de Rancune, Pari…)
 	if _h._roster_kit and _h._roster_kit.guard_left > 0.0:
 		# Audit des héros 2026-12-05 : le stock part du coup reçu avant la garde et l'armure (`packet.base`),
 		# sinon plus Brèche avait d'armure, moins elle stockait

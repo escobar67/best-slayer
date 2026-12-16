@@ -4566,6 +4566,9 @@ msgstr "Rancune insuffisante"
 msgid "pvp.refuse.cap"
 msgstr "trop d'envois en jeu"
 
+msgid "pvp.refuse.full"
+msgstr "leur moitié est pleine"
+
 msgid "pvp.refuse.cooldown"
 msgstr "recharge d'équipe"
 
@@ -4590,6 +4593,63 @@ msgstr "BOSS REMPORTÉ  +%d Rancune · offre de boss · Foreuse +%d %%"
 msgid "L'adversaire remporte le boss"
 msgstr "L'adversaire remporte le boss"
 
+# Objets spéciaux PvP (pvp_items.json > items > description)
+msgid "Après un coup reçu d'au moins 3 % de tes PV max : bouclier de 10 % de tes PV max pendant 4 s (recharge 10 s)."
+msgstr "Après un coup reçu d'au moins 3 % de tes PV max : bouclier de 10 % de tes PV max pendant 4 s (recharge 10 s)."
+
+msgid "Ton dash laisse une traînée de 2 s qui ralentit les monstres de 35 % (héros adverses : 20 %)."
+msgstr "Ton dash laisse une traînée de 2 s qui ralentit les monstres de 35 % (héros adverses : 20 %)."
+
+msgid "+8 d'armure. Plus tu es blessé, plus tes coups repoussent (jusqu'à ×2 ; ×1,5 contre un héros)."
+msgstr "+8 d'armure. Plus tu es blessé, plus tes coups repoussent (jusqu'à ×2 ; ×1,5 contre un héros)."
+
+msgid "Après une esquive réussie pendant ton dash : furtif 1 s, les monstres te perdent (recharge 8 s)."
+msgstr "Après une esquive réussie pendant ton dash : furtif 1 s, les monstres te perdent (recharge 8 s)."
+
+msgid "Chaque ennemi tué à moins de 3 m te rend 1 % de tes PV max (Élite 4 %, héros 6 %) ; ton allié proche en reçoit la moitié."
+msgstr "Chaque ennemi tué à moins de 3 m te rend 1 % de tes PV max (Élite 4 %, héros 6 %) ; ton allié proche en reçoit la moitié."
+
+msgid "Après 3 s de course sans être touché, ton prochain dash va deux fois plus loin."
+msgstr "Après 3 s de course sans être touché, ton prochain dash va deux fois plus loin."
+
+msgid "Sous 25 % de PV : +25 % de vitesse de déplacement (+15 % si un héros t'a touché depuis moins de 4 s)."
+msgstr "Sous 25 % de PV : +25 % de vitesse de déplacement (+15 % si un héros t'a touché depuis moins de 4 s)."
+
+msgid "Un monstre sous 10 % de PV (Élite 5 %, héros 8 %) tombe au premier coup. Boss : +20 % de dégâts sous 10 %."
+msgstr "Un monstre sous 10 % de PV (Élite 5 %, héros 8 %) tombe au premier coup. Boss : +20 % de dégâts sous 10 %."
+
+msgid "Chaque coup de compétence rebondit sur l'ennemi le plus proche à 4 m pour 20 % des dégâts (4 rebonds par lancer)."
+msgstr "Chaque coup de compétence rebondit sur l'ennemi le plus proche à 4 m pour 20 % des dégâts (4 rebonds par lancer)."
+
+msgid "Un ultime qui touche te rend 10 % de tes PV max, +2 % par ennemi en plus (+5 % par héros), 20 % au plus."
+msgstr "Un ultime qui touche te rend 10 % de tes PV max, +2 % par ennemi en plus (+5 % par héros), 20 % au plus."
+
+msgid "3 coups reçus en 3 s : onde qui repousse, brise la garde et retire 30 % d'armure pendant 3 s (recharge 6 s)."
+msgstr "3 coups reçus en 3 s : onde qui repousse, brise la garde et retire 30 % d'armure pendant 3 s (recharge 6 s)."
+
+msgid "Quand un allié à 12 m ou moins tombe : bouclier de 25 % de tes PV max pendant 5 s (recharge 20 s)."
+msgstr "Quand un allié à 12 m ou moins tombe : bouclier de 25 % de tes PV max pendant 5 s (recharge 20 s)."
+
+msgid "Après 2 s immobile : +25 d'armure, perdue 0,5 s après avoir bougé."
+msgstr "Après 2 s immobile : +25 d'armure, perdue 0,5 s après avoir bougé."
+
+msgid "Tes coups te soignent de 4 % des dégâts infligés. Tu subis 10 % de dégâts en plus."
+msgstr "Tes coups te soignent de 4 % des dégâts infligés. Tu subis 10 % de dégâts en plus."
+
+msgid "Toucher 3 ennemis différents en 2 s les ralentit de 30 % pendant 2 s (héros : 20 %, 1,2 s ; recharge 4 s)."
+msgstr "Toucher 3 ennemis différents en 2 s les ralentit de 30 % pendant 2 s (héros : 20 %, 1,2 s ; recharge 4 s)."
+
+msgid "Les monstres tués lâchent parfois une bourse d'or (environ une sur 8 ; Élite : toujours, ×6)."
+msgstr "Les monstres tués lâchent parfois une bourse d'or (environ une sur 8 ; Élite : toujours, ×6)."
+
+msgid "Chaque ouverture de Brèche te donne une relance gratuite (2 en réserve au plus)."
+msgstr "Chaque ouverture de Brèche te donne une relance gratuite (2 en réserve au plus)."
+
+msgid "Chaque coup qui touche sans que tu sois touché : +2 % de dégâts, jusqu'à +20 % (+10 % contre un héros). Remis à zéro au premier coup reçu ou après 3 s sans toucher."
+msgstr "Chaque coup qui touche sans que tu sois touché : +2 % de dégâts, jusqu'à +20 % (+10 % contre un héros). Remis à zéro au premier coup reçu ou après 3 s sans toucher."
+
+msgid "10 premières secondes de chaque vague : +15 % de vitesse de déplacement pour toi et ton allié."
+msgstr "10 premières secondes de chaque vague : +15 % de vitesse de déplacement pour toi et ton allié."
 msgid "Série"
 msgstr "Série"
 
@@ -4796,6 +4856,51 @@ msgstr "fer noir"
 msgid "braise"
 msgstr "braise"
 
+# Cartes de base PvP (pvp_items.json > base_cards)
+msgid "+12 % de vitesse d’attaque."
+msgstr "+12 % de vitesse d’attaque."
+
+msgid "+25 % de vitesse d’attaque."
+msgstr "+25 % de vitesse d’attaque."
+
+msgid "+35 % de vitesse d’attaque."
+msgstr "+35 % de vitesse d’attaque."
+
+msgid "+25 % de dégâts de compétence."
+msgstr "+25 % de dégâts de compétence."
+
+msgid "+45 % de dégâts de compétence."
+msgstr "+45 % de dégâts de compétence."
+
+msgid "+65 % de dégâts de compétence."
+msgstr "+65 % de dégâts de compétence."
+
+msgid "-10 % de temps de recharge de la compétence."
+msgstr "-10 % de temps de recharge de la compétence."
+
+msgid "-20 % de temps de recharge de la compétence."
+msgstr "-20 % de temps de recharge de la compétence."
+
+msgid "-28 % de temps de recharge de la compétence."
+msgstr "-28 % de temps de recharge de la compétence."
+
+msgid "Précision"
+msgstr "Précision"
+
+msgid "+8 % de chance de critique."
+msgstr "+8 % de chance de critique."
+
+msgid "+15 % de chance de critique."
+msgstr "+15 % de chance de critique."
+
+msgid "+6 % de vitesse de déplacement."
+msgstr "+6 % de vitesse de déplacement."
+
+msgid "+12 % de vitesse de déplacement."
+msgstr "+12 % de vitesse de déplacement."
+
+msgid "-15 % de recharge du dash."
+msgstr "-15 % de recharge du dash."
 msgid "pvp.refuse.active"
 msgstr "déjà maudits"
 

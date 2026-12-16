@@ -31,13 +31,14 @@ func test_send_needs_funds_then_debits_and_counts_units() -> void:
 	assert_int(m.sent_alive["bleu"]).is_equal(4)
 
 
-func test_sixth_send_in_a_minute_is_refused() -> void:
+func test_one_send_too_many_in_a_minute_is_refused() -> void:
 	m.rancune["rouge"] = 1000.0
-	for i in 5:
+	var per_minute := int(m.cfg["troll_max_per_60s"])
+	for i in per_minute:
 		m.sent_alive["bleu"] = 0
 		assert_bool(m.try_send("rouge", "pack", 100.0 + float(i), 1)["ok"]).is_true()
 	m.sent_alive["bleu"] = 0
-	assert_str(m.try_send("rouge", "pack", 106.0, 1)["reason"]).is_equal("cap")
+	assert_str(m.try_send("rouge", "pack", 100.0 + float(per_minute) + 1.0, 1)["reason"]).is_equal("cap")
 
 
 func test_tiers_follow_the_lead_for_one_team_only() -> void:
@@ -62,3 +63,16 @@ func test_curses_and_gift_debit_rancune_without_counting_monsters() -> void:
 	assert_int(int(m.sent_alive["bleu"])).is_equal(0)
 	# 15 + 15 + 5 à la vague 1
 	assert_float(m.rancune["rouge"]).is_equal_approx(465.0, 0.001)
+
+
+# Lot 1 (PVP-LOT1) : un envoyé sorti sans tueur libère sa place, sans prime, jamais sous zéro.
+func test_release_sent_frees_one_place_without_bounty() -> void:
+	m.rancune["rouge"] = 20.0
+	m.try_send("rouge", "pack", 100.0, 1)
+	var pool := float(m.rancune["bleu"])
+	m.release_sent("rouge")
+	assert_int(m.sent_alive["bleu"]).is_equal(3)
+	assert_float(m.rancune["bleu"]).is_equal(pool)
+	for i in 6:
+		m.release_sent("rouge")
+	assert_int(m.sent_alive["bleu"]).is_equal(0)

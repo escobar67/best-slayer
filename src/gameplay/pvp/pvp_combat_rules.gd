@@ -71,6 +71,8 @@ class BurstWindow extends RefCounted:
 	## Retourne la part du paquet `packet` qui passe au tick `tick` ; le reste est « Plafond » (gris à l'écran).
 	func admit(packet: float, tick: int, max_health: float, cfg: Dictionary) -> float:
 		var window := int(cfg.get("hero_burst_window_ticks", 60))
+		# entrées sorties de la fenêtre glissante : purgées (sinon la liste grossit toute la partie)
+		_entries = _entries.filter(func(e: Array) -> bool: return tick - int(e[0]) < window)
 		var room := maxf(float(cfg.get("hero_burst_cap_per_s", 0.4)) * max_health - _lost(tick, window), 0.0)
 		var kept := minf(packet, room)
 		if kept > 0.0:

@@ -94,3 +94,10 @@ tactique « charge » ne joue que des charges pleines ; d'une passe à l'autre, 
 ## Calculs multijoueur (2026-11-21)
 
 Voir `multijoueur/README.md`.
+
+## Simulateur du Débordement (PvP 2v2, 2026-12-16)
+
+`pvp/debordement_sim.gd` joue des parties de Débordement au niveau des règles (fonctions pures du jeu + modèle
+d'équipes `pvp/modele_equipes.json`), sans scène : environ 0,2 s par partie. `pvp/lancer_sim.gd` affiche le tableau par
+profil, la matrice des stratégies d'invasion et le temps pour tuer le boss commun. Commandes, résultats et limites :
+`pvp/RESULTATS.md`. Les scripts Python de `multijoueur/pvp/` sont plus anciens et ne suivent plus les règles du jeu.

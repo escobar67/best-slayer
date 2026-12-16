@@ -49,6 +49,9 @@ func ready() -> void:
 	_h._moves = HeroMoves.new(_h, _h.hero_id, _h.hero.get("combos", {}), Roster.COLORS.get(_h.hero_id, Color.WHITE))
 	_h._ult.changed.connect(func(value: float, maximum: float) -> void: _h.ultimate_changed.emit(value, maximum))
 	_h.skill_used.connect(_h._item_fx.on_skill_used)   # Catalyseur (skill_empower)
+	_h.item_added.connect(_h._pvp_fx.on_item_added)   # objets PvP : crochets activés à la première prise
+	_h.ultimate_used.connect(_h._pvp_fx.on_ultimate_used)   # Sceau d'ultime
+	_h.skill_used.connect(_h._pvp_fx.on_skill_used)   # Compétence voisine
 	_h._ult.filled.connect(func() -> void: _h._flash(Color(1.0, 0.6, 0.15)))
 	# Dash propre au héros (fiche JSON > dash) ; l'attaque en dash vient de la fiche (> dash_attack, fusionnée au chargement)
 	var hero_dash: Dictionary = _h.hero.get("dash", {})

@@ -1,5 +1,5 @@
 {
-	"_doc": "Catalogue spécial PvP (Débordement), 19 objets chiffrés par l'audit du 2026-12-13 (liste exclusive au PvP). Données seules : les effets ne sont pas encore codés. points = coût d'effet ; copies = exemplaires max par partie.",
+	"_doc": "Catalogue spécial PvP (Débordement), 19 objets de l'audit du 2026-12-13. Effets : src/gameplay/items/pvp_item_behaviors.gd ; offre : pvp_items.gd (3e carte). enabled false = pas encore proposé. points = coût ; copies = exemplaires max.",
 	"schema_version": 1,
 	"rules": {
 		"p_ralenti": {
@@ -8,7 +8,10 @@
 			"immune_s": 2.0
 		},
 		"p_soins_objets": {
-			"cap_share_per_s": 0.05
+			"cap_share_per_s": 0.05,
+			"wound_mult": 0.6,
+			"wound_s": 4.0,
+			"window_ticks": 60
 		},
 		"p_bouclier": {
 			"counts_in_cap": true
@@ -17,6 +20,7 @@
 	"items": {
 		"bouclier_rancune": {
 			"name": "Bouclier de Rancune",
+			"description": "Après un coup reçu d'au moins 3 % de tes PV max : bouclier de 10 % de tes PV max pendant 4 s (recharge 10 s).",
 			"rarity": "rare",
 			"points": 2.0,
 			"copies": 1,
@@ -26,10 +30,12 @@
 				"shield_share": 0.1,
 				"duration_s": 4.0,
 				"cooldown_s": 10.0
-			}
+			},
+			"enabled": true
 		},
 		"pas_fossoyeur": {
 			"name": "Pas du fossoyeur",
+			"description": "Ton dash laisse une traînée de 2 s qui ralentit les monstres de 35 % (héros adverses : 20 %).",
 			"rarity": "rare",
 			"points": 2.0,
 			"copies": 1,
@@ -39,11 +45,15 @@
 				"trail_s": 2.0,
 				"slow_monster": 0.35,
 				"slow_hero": 0.2,
-				"max_trails": 2
-			}
+				"max_trails": 2,
+				"refresh_s": 0.3,
+				"check_every_ticks": 6
+			},
+			"enabled": true
 		},
 		"armure_colere": {
 			"name": "Armure en colère",
+			"description": "+8 d'armure. Plus tu es blessé, plus tes coups repoussent (jusqu'à ×2 ; ×1,5 contre un héros).",
 			"rarity": "rare",
 			"points": 2.03,
 			"copies": 1,
@@ -52,10 +62,12 @@
 				"armor": 8.0,
 				"knockback_scale_max": 1.0,
 				"hero_knockback_cap_mult": 1.5
-			}
+			},
+			"enabled": true
 		},
 		"cape_fumee": {
 			"name": "Cape de fumée",
+			"description": "Après une esquive réussie pendant ton dash : furtif 1 s, les monstres te perdent (recharge 8 s).",
 			"rarity": "rare",
 			"points": 2.0,
 			"copies": 1,
@@ -65,10 +77,13 @@
 				"cooldown_s": 8.0,
 				"stealth_visible_alpha": 0.15,
 				"reveal_radius_m": 4.0
-			}
+			},
+			"enabled": false,
+			"_doc_enabled": "Non proposé : P-Furtif demande un état d'invisibilité répliqué (losange, barre de vie, silhouette) et une perte de cible des monstres, pas encore en place."
 		},
 		"relais_foule": {
 			"name": "Relais de la foule",
+			"description": "Chaque ennemi tué à moins de 3 m te rend 1 % de tes PV max (Élite 4 %, héros 6 %) ; ton allié proche en reçoit la moitié.",
 			"rarity": "rare",
 			"points": 2.0,
 			"copies": 2,
@@ -80,10 +95,12 @@
 				"ally_share": 0.5,
 				"ally_radius_m": 8.0,
 				"hero_kill_share": 0.06
-			}
+			},
+			"enabled": true
 		},
 		"sabots_foudre": {
 			"name": "Sabots de foudre",
+			"description": "Après 3 s de course sans être touché, ton prochain dash va deux fois plus loin.",
 			"rarity": "rare",
 			"points": 2.0,
 			"copies": 1,
@@ -91,11 +108,14 @@
 			"params": {
 				"charge_after_s": 3.0,
 				"min_speed_share": 0.5,
-				"dash_distance_mult": 2.0
-			}
+				"dash_distance_mult": 2.0,
+				"spark_every_s": 0.5
+			},
+			"enabled": true
 		},
 		"dernier_elan": {
 			"name": "Dernier élan",
+			"description": "Sous 25 % de PV : +25 % de vitesse de déplacement (+15 % si un héros t'a touché depuis moins de 4 s).",
 			"rarity": "commun",
 			"points": 1.0,
 			"copies": 1,
@@ -106,10 +126,12 @@
 				"speed_bonus_after_hero_hit": 0.15,
 				"hero_hit_window_s": 4.0,
 				"linger_s": 2.0
-			}
+			},
+			"enabled": true
 		},
 		"coup_de_grace": {
 			"name": "Coup de grâce",
+			"description": "Un monstre sous 10 % de PV (Élite 5 %, héros 8 %) tombe au premier coup. Boss : +20 % de dégâts sous 10 %.",
 			"rarity": "commun",
 			"points": 1.0,
 			"copies": 1,
@@ -118,11 +140,14 @@
 				"execute_below": 0.1,
 				"elite_below": 0.05,
 				"hero_below": 0.08,
-				"boss_damage_bonus_below_10": 0.2
-			}
+				"boss_damage_bonus_below_10": 0.2,
+				"execute_overkill": 3.0
+			},
+			"enabled": true
 		},
 		"competence_voisine": {
 			"name": "Compétence voisine",
+			"description": "Chaque coup de compétence rebondit sur l'ennemi le plus proche à 4 m pour 20 % des dégâts (4 rebonds par lancer).",
 			"rarity": "commun",
 			"points": 1.0,
 			"copies": 2,
@@ -130,11 +155,24 @@
 			"params": {
 				"range_m": 4.0,
 				"share": 0.2,
-				"max_bounces": 4
-			}
+				"max_bounces": 4,
+				"skill_tags": [
+					"blade",
+					"remparts",
+					"remparts_charges",
+					"braise",
+					"detonation_braise",
+					"braise_royale",
+					"aller",
+					"retour",
+					"retour_marque"
+				]
+			},
+			"enabled": true
 		},
 		"sceau_ultime": {
 			"name": "Sceau d'ultime",
+			"description": "Un ultime qui touche te rend 10 % de tes PV max, +2 % par ennemi en plus (+5 % par héros), 20 % au plus.",
 			"rarity": "commun",
 			"points": 1.0,
 			"copies": 1,
@@ -143,11 +181,14 @@
 				"heal_share": 0.1,
 				"per_extra_target": 0.02,
 				"cap": 0.2,
-				"hero_target_share": 0.05
-			}
+				"hero_target_share": 0.05,
+				"window_s": 2.5
+			},
+			"enabled": true
 		},
 		"garde_brisee": {
 			"name": "Garde brisée",
+			"description": "3 coups reçus en 3 s : onde qui repousse, brise la garde et retire 30 % d'armure pendant 3 s (recharge 6 s).",
 			"rarity": "super_rare",
 			"points": 3.0,
 			"copies": 1,
@@ -160,10 +201,12 @@
 				"armor_reduction": 0.3,
 				"armor_reduction_s": 3.0,
 				"cooldown_s": 6.0
-			}
+			},
+			"enabled": true
 		},
 		"bouclier_dernier_coup": {
 			"name": "Bouclier du dernier coup",
+			"description": "Quand un allié à 12 m ou moins tombe : bouclier de 25 % de tes PV max pendant 5 s (recharge 20 s).",
 			"rarity": "rare",
 			"points": 2.0,
 			"copies": 1,
@@ -174,10 +217,13 @@
 				"duration_s": 5.0,
 				"cooldown_s": 20.0,
 				"fallback_max_hp": 20.0
-			}
+			},
+			"enabled": true,
+			"requires_team": 2
 		},
 		"ecorce_vive": {
 			"name": "Écorce vive",
+			"description": "Après 2 s immobile : +25 d'armure, perdue 0,5 s après avoir bougé.",
 			"rarity": "commun",
 			"points": 1.0,
 			"copies": 2,
@@ -187,10 +233,12 @@
 				"speed_below": 0.5,
 				"armor": 25.0,
 				"lose_after_move_s": 0.5
-			}
+			},
+			"enabled": true
 		},
 		"pacte_sang": {
 			"name": "Pacte de sang",
+			"description": "Tes coups te soignent de 4 % des dégâts infligés. Tu subis 10 % de dégâts en plus.",
 			"rarity": "rare",
 			"points": 2.5,
 			"copies": 1,
@@ -198,10 +246,12 @@
 			"params": {
 				"lifesteal": 0.04,
 				"damage_taken_mult_add": 0.1
-			}
+			},
+			"enabled": true
 		},
 		"chaine_poids": {
 			"name": "Chaîne de poids",
+			"description": "Toucher 3 ennemis différents en 2 s les ralentit de 30 % pendant 2 s (héros : 20 %, 1,2 s ; recharge 4 s).",
 			"rarity": "rare",
 			"points": 2.0,
 			"copies": 1,
@@ -214,10 +264,12 @@
 				"slow_hero": 0.2,
 				"slow_hero_s": 1.2,
 				"cooldown_s": 4.0
-			}
+			},
+			"enabled": true
 		},
 		"poche_profonde": {
 			"name": "Poche profonde",
+			"description": "Les monstres tués lâchent parfois une bourse d'or (environ une sur 8 ; Élite : toujours, ×6).",
 			"rarity": "commun",
 			"points": 1.0,
 			"copies": 2,
@@ -228,10 +280,12 @@
 				"gold_per_wave": 0.04,
 				"elite_chance": 1.0,
 				"elite_mult": 6.0
-			}
+			},
+			"enabled": true
 		},
 		"marchand_breche": {
 			"name": "Marchand de la Brèche",
+			"description": "Chaque ouverture de Brèche te donne une relance gratuite (2 en réserve au plus).",
 			"rarity": "rare",
 			"points": 2.0,
 			"copies": 1,
@@ -239,10 +293,12 @@
 			"params": {
 				"rerolls_per_breach": 1,
 				"max_stored": 2
-			}
+			},
+			"enabled": true
 		},
 		"pari_combat": {
 			"name": "Pari du combat",
+			"description": "Chaque coup qui touche sans que tu sois touché : +2 % de dégâts, jusqu'à +20 % (+10 % contre un héros). Remis à zéro au premier coup reçu ou après 3 s sans toucher.",
 			"rarity": "commun",
 			"points": 1.0,
 			"copies": 1,
@@ -252,10 +308,12 @@
 				"cap": 0.2,
 				"hero_cap": 0.1,
 				"reset_idle_s": 3.0
-			}
+			},
+			"enabled": true
 		},
 		"sablier_fele": {
 			"name": "Sablier fêlé",
+			"description": "10 premières secondes de chaque vague : +15 % de vitesse de déplacement pour toi et ton allié.",
 			"rarity": "commun",
 			"points": 1.0,
 			"copies": 1,
@@ -265,7 +323,310 @@
 				"speed_bonus": 0.15,
 				"monster_speed_bonus": 0.15,
 				"per_team": 1
-			}
+			},
+			"enabled": true,
+			"_doc_effect": "Codé : vitesse de déplacement du porteur et de ses coéquipiers seulement ; cadence et vitesse des monstres de la moitié pas appliquées (choix prudent, à valider en jeu)."
 		}
+	},
+	"offer": {
+		"_doc": "Offre de niveau PvP (audit 2026-12-13 §2.3) : 1 carte d'attaque + 1 de défense (base_cards) + 1 spéciale (slot_index), rareté tirée par carte avec rarity_weights. Augment de kit : remplace attaque ou défense de même rareté.",
+		"slot_index": 2,
+		"rarity_weights": {
+			"commun": 50,
+			"rare": 35,
+			"super_rare": 15
+		},
+		"special_fallback_after": 2,
+		"kit_max_rarity": "super_rare"
+	},
+	"base_cards": [
+		{
+			"id": "puissance_commun_pvp",
+			"name": "Puissance brute",
+			"rarity": "commun",
+			"description": "+10 % de dégâts.",
+			"stats": {
+				"damage_mult": 0.1
+			},
+			"family": "puissance",
+			"pvp_slot": "attaque",
+			"pvp_base": true
+		},
+		{
+			"id": "puissance_rare_pvp",
+			"name": "Puissance brute",
+			"rarity": "rare",
+			"description": "+20 % de dégâts.",
+			"stats": {
+				"damage_mult": 0.2
+			},
+			"family": "puissance",
+			"pvp_slot": "attaque",
+			"pvp_base": true
+		},
+		{
+			"id": "puissance_super_rare_pvp",
+			"name": "Puissance brute",
+			"rarity": "super_rare",
+			"description": "+30 % de dégâts.",
+			"stats": {
+				"damage_mult": 0.3
+			},
+			"family": "puissance",
+			"pvp_slot": "attaque",
+			"pvp_base": true
+		},
+		{
+			"id": "cadence_commun_pvp",
+			"name": "Cadence de combat",
+			"rarity": "commun",
+			"description": "+12 % de vitesse d’attaque.",
+			"stats": {
+				"attack_speed_mult": 0.12
+			},
+			"family": "cadence",
+			"pvp_slot": "attaque",
+			"pvp_base": true
+		},
+		{
+			"id": "cadence_rare_pvp",
+			"name": "Cadence de combat",
+			"rarity": "rare",
+			"description": "+25 % de vitesse d’attaque.",
+			"stats": {
+				"attack_speed_mult": 0.25
+			},
+			"family": "cadence",
+			"pvp_slot": "attaque",
+			"pvp_base": true
+		},
+		{
+			"id": "cadence_super_rare_pvp",
+			"name": "Cadence de combat",
+			"rarity": "super_rare",
+			"description": "+35 % de vitesse d’attaque.",
+			"stats": {
+				"attack_speed_mult": 0.35
+			},
+			"family": "cadence",
+			"pvp_slot": "attaque",
+			"pvp_base": true
+		},
+		{
+			"id": "canalisation_commun_pvp",
+			"name": "Canalisation",
+			"rarity": "commun",
+			"description": "+25 % de dégâts de compétence.",
+			"stats": {
+				"skill_damage_mult": 0.25
+			},
+			"family": "canalisation",
+			"pvp_slot": "attaque",
+			"pvp_base": true
+		},
+		{
+			"id": "canalisation_rare_pvp",
+			"name": "Canalisation",
+			"rarity": "rare",
+			"description": "+45 % de dégâts de compétence.",
+			"stats": {
+				"skill_damage_mult": 0.45
+			},
+			"family": "canalisation",
+			"pvp_slot": "attaque",
+			"pvp_base": true
+		},
+		{
+			"id": "canalisation_super_rare_pvp",
+			"name": "Canalisation",
+			"rarity": "super_rare",
+			"description": "+65 % de dégâts de compétence.",
+			"stats": {
+				"skill_damage_mult": 0.65
+			},
+			"family": "canalisation",
+			"pvp_slot": "attaque",
+			"pvp_base": true
+		},
+		{
+			"id": "recharge_commun_pvp",
+			"name": "Recharge tactique",
+			"rarity": "commun",
+			"description": "-10 % de temps de recharge de la compétence.",
+			"stats": {
+				"skill_cooldown_mult": -0.1
+			},
+			"family": "recharge",
+			"pvp_slot": "attaque",
+			"pvp_base": true
+		},
+		{
+			"id": "recharge_rare_pvp",
+			"name": "Recharge tactique",
+			"rarity": "rare",
+			"description": "-20 % de temps de recharge de la compétence.",
+			"stats": {
+				"skill_cooldown_mult": -0.2
+			},
+			"family": "recharge",
+			"pvp_slot": "attaque",
+			"pvp_base": true
+		},
+		{
+			"id": "recharge_super_rare_pvp",
+			"name": "Recharge tactique",
+			"rarity": "super_rare",
+			"description": "-28 % de temps de recharge de la compétence.",
+			"stats": {
+				"skill_cooldown_mult": -0.28
+			},
+			"family": "recharge",
+			"pvp_slot": "attaque",
+			"pvp_base": true
+		},
+		{
+			"id": "precision_commun_pvp",
+			"name": "Précision",
+			"rarity": "commun",
+			"description": "+8 % de chance de critique.",
+			"stats": {
+				"crit_chance": 0.08
+			},
+			"family": "precision",
+			"pvp_slot": "attaque",
+			"pvp_base": true
+		},
+		{
+			"id": "precision_rare_pvp",
+			"name": "Précision",
+			"rarity": "rare",
+			"description": "+15 % de chance de critique.",
+			"stats": {
+				"crit_chance": 0.15
+			},
+			"family": "precision",
+			"pvp_slot": "attaque",
+			"pvp_base": true
+		},
+		{
+			"id": "vitalite_commun_pvp",
+			"name": "Réserve vitale",
+			"rarity": "commun",
+			"description": "+20 PV max.",
+			"stats": {
+				"max_health_add": 20
+			},
+			"family": "vitalite",
+			"pvp_slot": "defense",
+			"pvp_base": true
+		},
+		{
+			"id": "vitalite_rare_pvp",
+			"name": "Réserve vitale",
+			"rarity": "rare",
+			"description": "+40 PV max.",
+			"stats": {
+				"max_health_add": 40
+			},
+			"family": "vitalite",
+			"pvp_slot": "defense",
+			"pvp_base": true
+		},
+		{
+			"id": "vitalite_super_rare_pvp",
+			"name": "Réserve vitale",
+			"rarity": "super_rare",
+			"description": "+60 PV max.",
+			"stats": {
+				"max_health_add": 60
+			},
+			"family": "vitalite",
+			"pvp_slot": "defense",
+			"pvp_base": true
+		},
+		{
+			"id": "armure_commun_pvp",
+			"name": "Plaques de blindage",
+			"rarity": "commun",
+			"description": "+15 d’armure.",
+			"stats": {
+				"armor": 15
+			},
+			"family": "armure",
+			"pvp_slot": "defense",
+			"pvp_base": true
+		},
+		{
+			"id": "armure_rare_pvp",
+			"name": "Plaques de blindage",
+			"rarity": "rare",
+			"description": "+27 d’armure.",
+			"stats": {
+				"armor": 27
+			},
+			"family": "armure",
+			"pvp_slot": "defense",
+			"pvp_base": true
+		},
+		{
+			"id": "armure_super_rare_pvp",
+			"name": "Plaques de blindage",
+			"rarity": "super_rare",
+			"description": "+40 d’armure.",
+			"stats": {
+				"armor": 40
+			},
+			"family": "armure",
+			"pvp_slot": "defense",
+			"pvp_base": true
+		},
+		{
+			"id": "vitesse_commun_pvp",
+			"name": "Bottes Légères",
+			"rarity": "commun",
+			"description": "+6 % de vitesse de déplacement.",
+			"stats": {
+				"move_speed_mult": 0.06
+			},
+			"family": "vitesse",
+			"pvp_slot": "defense",
+			"pvp_base": true
+		},
+		{
+			"id": "vitesse_rare_pvp",
+			"name": "Bottes Légères",
+			"rarity": "rare",
+			"description": "+12 % de vitesse de déplacement.",
+			"stats": {
+				"move_speed_mult": 0.12
+			},
+			"family": "vitesse",
+			"pvp_slot": "defense",
+			"pvp_base": true
+		},
+		{
+			"id": "reflexes_rare_pvp",
+			"name": "Réflexes Vifs",
+			"rarity": "rare",
+			"description": "-15 % de recharge du dash.",
+			"stats": {
+				"dash_cooldown_mult": -0.15
+			},
+			"family": "reflexes",
+			"pvp_slot": "defense",
+			"pvp_base": true
+		}
+	],
+	"base_caps": {
+		"_doc": "Plafond cumulé par stat des cartes de base PvP (audit objets PvP 2026-12-13 §2.4) : une carte dont la stat est au plafond n'est plus proposée, et la prise est rognée au reste.",
+		"damage_mult": 0.9,
+		"attack_speed_mult": 0.75,
+		"skill_damage_mult": 1.5,
+		"skill_cooldown_mult": -0.45,
+		"crit_chance": 0.3,
+		"max_health_add": 160,
+		"armor": 80,
+		"move_speed_mult": 0.24,
+		"dash_cooldown_mult": -0.3
 	}
 }

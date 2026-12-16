@@ -11,6 +11,57 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 3 v2, branche locale `lot3b-work`, commits NON poussés) :
+  **Foreuse v2 après revue de direction artistique** (Story PVP-LOT3). Carotte en roche cassée (contour irrégulier,
+  tronçons désaxés, fissures en creux), lumière de Faille qui monte avec elle ; pylônes en jauge (cerclages de cuivre à
+  25/50/75/100 % allumés en ambre, `gauge_at`) ; débordement distinct (pulsation, panache violet, éclats) ; PV sur la
+  silhouette (`silhouette_at` : deux flèches brisées puis un pylône tordu, colonne de fumée noire) ; fissures ambre,
+  braises rondes, gravats en amas sombres. GLB : `etrier_N`, `fleche_N`, `jauge_N_M` séparés. data_version 255.
+  Captures refaites dans `production/qa/evidence/pvp-foreuse/`. Reste : essai en mouvement, sons, vraie texture de cuivre.
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 3, branche `claude/project-thread-8rvoyg`) :
+  **Foreuse refaite en carottier gothique « La Remontée »** (Story PVP-LOT3). Modèle Blender procédural
+  `tools/blender/pvp/build_foreuse.py` → `assets/models/pvp/prp_foreuse_carottier.glb` (≈ 52 600 triangles, pièces
+  séparées : couronne, 24 plaques de cuivre, étriers, dalles, 8 tronçons de carotte, faille). Présentation
+  `src/gameplay/pvp/foreuse_look.gd` (shaders `assets/shaders/foreuse_*.gdshader`) : la carotte monte par crans de 1 m
+  (pression 0) à 6 m (débordement), la coque s'abîme avec les PV (plaques arrachées, fissures chaudes, fumée, braises),
+  effondrement à 0. `foreuse.gd` : règles et signaux inchangés, `set_pressure` poussé par le directeur
+  (`Rules.pressure`, 5 Hz, tous postes), plus d'anneau de couleur d'équipe ; collision = cylindre + 3 boîtes d'étrier
+  (`arena_debordement.json > layout`). Réglages `pvp.json > modes.debordement.foreuse_look`, data_version 254.
+  Tests `tests/unit/pvp/foreuse_look_test.gd`, `tests/integration/pvp/debordement_foreuse_pressure_test.gd` ; le test de
+  Brèche de `debordement_arena_test.gd` attend la fin d'une esquive de bot. Captures `tools/qa/capture_foreuse.gd` →
+  `production/qa/evidence/pvp-foreuse/`. Prochaine étape : distinction d'équipe (HUD), sons de la Foreuse, essai manette
+  en main ; les dalles du puits et les étriers gagneraient à être sculptés plus finement.
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 2 version 2 après relecture extérieure, branche
+  locale `lot2b-work`, commits NON poussés) : **fin de partie du Débordement refaite**. Mort subite : seuil 22 qui
+  baisse de 3 par minute jusqu'à un plancher de 12, ×2, perte plafonnée à 35 % par minute, et **usure commune de 25 %
+  par minute (règle nouvelle `foreuse.sudden_drain_per_min`, à valider par le créateur)**. Nul seulement dans la
+  fenêtre `end.draw_window_s` (1 s). `hero_hit_loss` revient à 1, `boss_hp_per_h` à 1750. File retenue bornée à une
+  vague de retard (PV de la vague d'origine), cadeau ouvert dans une moitié pleine qui explose, menu d'envois qui
+  affiche le refus « cap ». Simulateur aligné sur les pauses de vague du jeu, stratégies « ignorer le boss ».
+  data_version 253. Essais du simulateur déplacés dans `tests/balance/pvp_debordement_sim_test.gd`. CI : erreur
+  « Lambda capture was freed » corrigée dans `src/gameplay/camera/victory_stage.gd` (minuterie de la variante de
+  victoire, présente depuis avant le lot 1). Réserves dans `tools/balance/pvp/RESULTATS.md` (fin en horloge vers
+  18:30, peu de retournement en mort subite, équipes faibles hors cible).
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 2, branche locale `lot2-work`, commits NON poussés) :
+  **équilibrage du Débordement par simulation**. Simulateur de règles `tools/balance/pvp/debordement_sim.gd` +
+  `lancer_sim.gd` + `modele_equipes.json`, rapport `tools/balance/pvp/RESULTATS.md` (modèle, pas mesure en jeu).
+  `pvp.json` : mort subite 15:00, fin 20:00, seuil 22 qui baisse en mort subite (règle nouvelle
+  `sudden_threshold_drop_per_min`), coup de héros 2 PV, boss commun 2500 × H, envois 8 par minute / 20 vivants ;
+  règles nouvelles : réapparition ×0,5 en Brèche, Rancune partielle du boss retiré, deux Foreuses à 0 = nul, envoi
+  refusé si la moitié adverse est pleine (CA-P17, motif « full »), file retenue gardée d'une vague à l'autre, vague
+  propre malgré un Pétard qui explose seul. data_version 252. Tests `tests/unit/pvp/debordement_sim_test.gd`,
+  `debordement_lot2_rules_test.gd`, `tests/integration/pvp/debordement_lot2_test.gd`. Prochaine étape : mesurer en jeu
+  le nettoyage d'une vague à 2 (CA-P19) pour recaler `clear_eff`, puis relancer le simulateur.
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 1, branche `claude/project-thread-8rvoyg`) : **règles
+  fiables du Débordement** d'après un audit extérieur (`/mnt/project-files/audits/pvp-final-2026-12-16/`). Envoyés vivants
+  rendus à toute sortie d'arbre (fuite après ~12 Pétards auto-explosés) ; Pétards envoyés/du cadeau qui épargnent
+  l'équipe qui envoie (`enemy_base.gd > blast`) ; plafond de 30 vivants PAR MOITIÉ (`wave_manager.gd > versus_room`,
+  boss du centre exclu) ; XP ÷ M(taille d'équipe) ; fin par `MatchServer.end_pvp(gagnant)` + `pvp_decided`, résultat et
+  Brouillard lus pour le joueur local du poste (plus de `win()`) ; Foreuse intouchable hors Brèche ; statiques PvP remis
+  à zéro ; clés mortes de `pvp.json` retirées, data_version 251. Tests `tests/integration/pvp/debordement_lot1_test.gd`
+  + unitaires pvp. Reste : bonus de vague propre (même fuite pour les Pétards de vague), refus d'envoi si moitié à 30
+  (CA-P17), réplication du résultat et des malédictions chez l'invité. Plan des 10 lots :
+  https://claude.ai/artifact/E8WxZ7qt9p3Mfz5UuseAQg
 - 2026-12-15 (Claude, fil « Refaire le HUD et les menus ») : **icônes peintes des mutations** (Tranchant, Résonance :
   `assets/ui/v3/forge_mut_*.png`, branchées dans `_apply_row_art`) et **des monnaies** (cendre, sève, poussière :
   `assets/ui/astral/res_*.png`, `currencies.json`), data_version 250.
@@ -3856,6 +3907,32 @@
   à reprendre si Juan David préfère une silhouette sombre, la lanterne seule portant la lumière).
   Reste : vrais sons (banque de Juan David), chiffres verts « +PV » au-dessus des soignés (à décider), modèle Tripo
   éventuel, le « volant » du questionnaire (autre ennemi), suite complète puis fusion.
+- 2026-12-15 (Claude, tâche planifiée de nuit, branche `claude/nuit-1215-offre-pvp`, au-dessus de la PR 394) :
+  **offre PvP structurée** : en partie PvP, chaque offre de niveau = 1 carte d'attaque, 1 de défense, 1
+  spéciale ; cartes de base `_pvp` à faible variance (commun/rare/super rare 50/35/15) et plafonds cumulés par stat
+  (rapport PvP §2.3–2.4).
+  Fait (commits poussés, PR 407 brouillon) : `pvp_items.json > base_cards` (23 cartes), `base_caps`, `offer`
+  (`special_fallback_after`, `kit_max_rarity`) ; `PvpItems.roll_level_offer` / `clamp_to_caps` ;
+  `MatchServer._roll_pvp_offer` (protection rare sur l'attaque, compteur sans spéciale) et `_capped_item` à la prise ;
+  critique héros contre héros ×1,5 (`PvpHeroCombat.duel_crit_damage`, branché dans `Combat.apply`) ; traductions fr/en ;
+  data_version 249. Tests `tests/unit/items/pvp_offer_structure_test.gd` (13) + 1 test d'intégration
+  `pvp_items_scene_test.gd` ; items, pvp, integration/pvp, match, i18n, data, progression, combat verts.
+  Reste : vérifier en jeu (écran d'offre PvP, icônes des familles Précision / Vitesse / Réflexes sans art dédié),
+  décider si les cartes de base doivent compter pour les transformations de famille, `crit_chance_max` de
+  `pvp.json` toujours non branché, Aimant `_pvp` non proposé, suite complète avant fusion.
+- 2026-12-14 (Claude, tâche planifiée de nuit, branche `claude/nuit-1214-objets-pvp`) : **[En cours] objets PvP du
+  Débordement** : en partie PvP, la 3e carte de chaque offre de niveau devient un des 19 objets spéciaux
+  (`pvp_items.json`, poids 50/35/15, exemplaires max), et leurs effets sont codés par lots. Cartes de base `_pvp`,
+  plafonds et protection contre la malchance : étape suivante.
+  Fait (commits poussés, PR 394 brouillon) : carte spéciale (`src/gameplay/items/pvp_items.gd`, `MatchServer._roll_offer`,
+  relances comprises ; PvE et boss inchangés) ; effets `src/gameplay/items/pvp_item_behaviors.gd` branchés sur
+  `Combat.apply` (`outgoing_multiplier`), `hero_hurt`, `hero_progress`, `hero_tick`, `hero_rush`, `hero_setup`,
+  `debordement_director` (Brèche) et `reroll_state` (relances gratuites) ; 18 objets proposés, Cape de fumée
+  `enabled: false` (P-Furtif à répliquer) ; textes fr/en des cartes ; data_version 238 ; tests
+  `tests/unit/items/pvp_items_offer_test.gd`, `pvp_item_behaviors_test.gd`, `tests/integration/pvp/pvp_items_scene_test.gd`
+  verts (dossiers items, pvp, data, i18n, heroes, player, match, integration/pvp). Reste : suite complète, essai en jeu
+  (ralentissements et dash ×2 non prédits chez l'invité, effets visuels vus seulement chez l'hôte), Cape de fumée,
+  écarts listés dans `design/gdd/multijoueur-pvp.md` D4, offre structurée et protection contre la malchance.
 - 2026-12-15 (Claude, `/bs-avance`, branche `claude/project-thread-oeabup`, PR 414) : **malédictions et cadeau
   empoisonné du Débordement** (envois du menu, touches 6 à 8 : Cadeau, Brouillard, Chair lourde). Brouillard = Nuit
   néon en fondu sur l'écran de l'équipe maudite 15 s (`neon_night.gd > set_forced`) ; Chair lourde = saut et dash ×0,8

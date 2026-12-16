@@ -42,6 +42,7 @@ func start_dash(input_dir: Vector3) -> void:
 	_h._dash_direction = _h._dash_direction.normalized()
 	_h.is_dashing = true
 	_h._read_this_dash = false
+	_h._pvp_fx.on_dash_start()   # Sabots de foudre (objet PvP) : distance ×2 si chargé
 	Audio.play("severe_glisse" if _h.levitates() else _h._attack_sfx("dash", "dash"), _h.global_position)
 	if _h.hero_id == "severe" and SevereFx.enabled(_h):
 		SevereFx.dash(_h.get_parent(), _h.global_position, _h._dash_direction, _h)
@@ -140,6 +141,7 @@ func finish_ram_tick(start: Vector3) -> void:
 func end_dash() -> void:
 	_h.is_dashing = false
 	_h._item_fx.on_dash_end(_h._dash_from, _h.global_position)   # Pas de foudre (dash_through)
+	_h._pvp_fx.on_dash_end(_h._dash_from, _h.global_position)   # Pas du fossoyeur (objet PvP)
 	_h._ticks_since_dash = 0
 	_h.velocity.x = _h._dash_direction.x * _h.move_speed * _h.stat("move_speed_mult")
 	_h.velocity.z = _h._dash_direction.z * _h.move_speed * _h.stat("move_speed_mult")
