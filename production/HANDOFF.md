@@ -11,6 +11,26 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-15 (Claude, fil « Refaire le HUD et les menus ») : **icônes peintes des mutations** (Tranchant, Résonance :
+  `assets/ui/v3/forge_mut_*.png`, branchées dans `_apply_row_art`) et **des monnaies** (cendre, sève, poussière :
+  `assets/ui/astral/res_*.png`, `currencies.json`), data_version 250.
+- 2026-12-15 (Claude, fil « Refaire le HUD et les menus ») : **onglet Objets de la forge refait dans le style de la fiche v3**
+  (`forge_sheet.gd` : emblème de la famille, flèches ◀ ▶ entre les objets, lignes d'enchantement, détail + coût en sève ;
+  l'ancienne plaque n'est plus jamais affichée quand la fiche existe) et **« vieux rond » du menu pause supprimé** (la
+  plaque du centre, vide depuis que le menu vit dans la fiche, restait visible : `_centre_plate` cachée sur l'écran
+  principal). Tests : `forge_enchant_test` réécrit sur la fiche, `pause_sheet_click_test` (vu échouer sans le correctif).
+  Captures : `production/qa/evidence/forge-ecran-v3-objets-*.png`, `pause-v3-1600x900-2026-12-15.png`.
+- 2026-12-15 (Claude, fil « Corriger les boutons du menu pause ») : **les entrées du menu pause v3 ne répondaient plus
+  au clic**. Cause : le CenterContainer plein écran des sous-écrans (options, combos, confirmation) est dessiné
+  au-dessus de la fiche (`pause_sheet.gd`) et, en MOUSE_FILTER_PASS (défaut des Container), gardait la souris. Il passe
+  en IGNORE avec sa plaque (`pause_menu.gd > _build_sheet`). Test `pause_sheet_click_test.gd` (recherche du contrôle
+  sous la souris comme Godot ; la souris simulée ne bouge pas en --headless). Vérif en jeu sous xvfb :
+  `tools/qa/verif_clics_pause.gd` (9 / 9 clics reçus, 0 / 9 sans le correctif). Captures `pause-clics-*`.
+- 2026-12-15 (Claude, fil « HUD et menus », Juan David : icônes peintes via Gemini) : icônes de compétence/ultime des 4 héros (`hud.json > forged_hud > icons`), icônes des voies de forge (`assets/ui/v3/forge_<héros>_<voie>.png`, chargées par `ForgeSheet._apply_row_art`), 6 emblèmes de familles d'augments (`assets/ui/cards/emblem_*.png`), image d'arme Demain-9 (`weapon_demain_9.png`). Reste : mutations et monnaies. data_version 249.
+- 2026-12-15 (Claude, fil « Refaire le HUD et les menus ») : la vitrine de la forge lit `assets/ui/v3/weapon_<héros>.png`
+  quand le héros n'a pas de pièce d'arme 3D (Demain-9 : talons). Prompts Gemini des 84 icônes à peindre (HUD, forge,
+  monnaies, cartes) : page `/mnt/project-files/gemini/prompts-icones.html` (générée depuis un script de scratchpad, non gardé).
+  Juan David les génère dans le chat Gemini et renvoie les images avec leur nom de fichier ; à intégrer ensuite.
 - 2026-12-14 (Claude, fil « graphismes », Juan David : « pousse vraiment à fond comme un vrai jeu AAA ») : lots 5-6,
   **atmosphère**. Fumée éclairée autour des feux (`arena_look.gd > _set_haze`, FogVolume par brasero, qualité haute,
   `lighting_peint > haze`), particules d'ambiance (`src/levels/arena/arena_atmosphere.gd`, `fx_mote.gdshader` :
@@ -3828,6 +3848,14 @@
   verts (dossiers items, pvp, data, i18n, heroes, player, match, integration/pvp). Reste : suite complète, essai en jeu
   (ralentissements et dash ×2 non prédits chez l'invité, effets visuels vus seulement chez l'hôte), Cape de fumée,
   écarts listés dans `design/gdd/multijoueur-pvp.md` D4, offre structurée et protection contre la malchance.
+- 2026-12-15 (Claude, `/bs-avance`, branche `claude/project-thread-oeabup`, PR 414) : **malédictions et cadeau
+  empoisonné du Débordement** (envois du menu, touches 6 à 8 : Cadeau, Brouillard, Chair lourde). Brouillard = Nuit
+  néon en fondu sur l'écran de l'équipe maudite 15 s (`neon_night.gd > set_forced`) ; Chair lourde = saut et dash ×0,8
+  12 s + chaînes lestées (`src/vfx/heavy_curse_fx.gd`) ; Cadeau = coffre `src/gameplay/pvp/poisoned_gift.gd` (or 60 %
+  ou 3 Pétards ; explose s'il est ignoré 20 s). Refus « déjà maudits ». Réglages `pvp.json > debordement > curses / gift`,
+  data_version 250. Tests `tests/integration/pvp/debordement_curses_test.gd` + unitaires pvp. Captures
+  `production/qa/evidence/pvp-maledictions/` (`tools/qa/capture_debordement_maledictions.gd`). Reste : confirmation par
+  un 2e allié (GDD D5), mini-boss envoyable, réplication réseau (l'invité ne voit pas encore la nuit ni les chaînes).
 - 2026-12-13 (Claude, nuit PvP/questionnaire, branche `claude/project-thread-0857yq`) : **toutes les réponses du questionnaire du 13**, une PR par lot. Fusionné (PR 381) : super-armure du combo, dégâts ennemis +9 %/vague, aimantation de mêlée 10°, niveaux en réserve en solo, rendements décroissants des multiplicateurs de dégâts, notion toon retirée, shader baker à l'export, socle PvP (`pvp.json`, règles de combat, économie Rancune/envois, duel branché sur `Combat.apply`). En cours : option de plafond de dégâts, historique de positions (latence), puis Débordement jouable, contenu. Journal des choix à relire : `production/audits/2026-12-13-nuit.md`.
 - 2026-12-13 (Claude, tâche planifiée de nuit, branche `claude/nuit-1213-fissures`, PR 380) : **fissures du
   Fissureur en volume** (chantier 5 de l'audit du 12, partie ennemis ; les boss sont dans la PR 379). Fait :
@@ -4097,3 +4125,5 @@
 ## Ne pas toucher sans en parler
 - `assets/models/`, `assets/animations/`, `design/art/animation-workshop/` (travail visuel et d'animation de Codex).
   Levée ponctuellement par Juan David pour la tâche de nuit du 2026-11-14 (modèles des héros et des ennemis).
+
+- 2026-12-15 (fil HUD et menus) : icône du dash remplacée par l'image Gemini (version peinte sombre d origine (éclaircie), jugée meilleure par Juan David), 128 px, noir détouré en alpha. data_version 248.

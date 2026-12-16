@@ -4716,6 +4716,12 @@ msgstr "Forger"
 msgid "forge.sheet.mutate"
 msgstr "Muter"
 
+msgid "forge.sheet.enchant"
+msgstr "Enchanter"
+
+msgid "forge.sheet.enchanted"
+msgstr "Enchanté"
+
 msgid "forge.sheet.weapon_rank"
 msgstr "Rang d'arme %d"
 
@@ -4846,3 +4852,30 @@ msgstr "fer noir"
 
 msgid "braise"
 msgstr "braise"
+
+msgid "pvp.refuse.active"
+msgstr "déjà maudits"
+
+msgid "%d. %s — %d"
+msgstr "%d. %s — %d"
+
+msgid "Un cadeau de l'adversaire est arrivé chez vous…"
+msgstr "Un cadeau de l'adversaire est arrivé chez vous…"
+
+msgid "Maudits par l'adversaire : %s"
+msgstr "Maudits par l'adversaire : %s"
+
+msgid "MAUDITS — %s"
+msgstr "MAUDITS — %s"
+
+msgid "Le cadeau ignoré a explosé !"
+msgstr "Le cadeau ignoré a explosé !"
+
+msgid "Cadeau : +%d or"
+msgstr "Cadeau : +%d or"
+
+msgid "Cadeau piégé : %d Pétards !"
+msgstr "Cadeau piégé : %d Pétards !"
+
+msgid "%s %d s"
+msgstr "%s %d s"
