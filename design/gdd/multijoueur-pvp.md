@@ -565,12 +565,17 @@ Second souffle : 1 fois par vie ; rechargé par 1 élimination de héros ou apr�
 
 ```
 P = max(0 ; n_vivants − seuil)
-perte_Foreuse (PV/s) = d × P × (2 en mort subite, sinon 1)
-plafond hors mort subite : 15 % des PV de la Foreuse par minute
+hors mort subite : perte_Foreuse (PV/s) = min(d × P ; 20 % des PV de la Foreuse par minute)
+en mort subite   : seuil = max(plancher ; seuil − baisse × minutes de mort subite)
+                   perte_Foreuse (PV/s) = min(d × P × 2 + usure ; 35 % des PV de la Foreuse par minute)
+                   usure = 25 % des PV de la Foreuse par minute, pour les deux équipes
 ```
-`seuil` = 18 (12 – 24), `d` = 0,4 PV/s par ennemi (0,2 – 0,6), Foreuse 1 200 PV, plafond de 30 ennemis par moitié.
-*Exemple* : 24 ennemis vivants → P = 6 → 2,4 PV/s = 144 PV par minute (12 %). Moitié pleine (30) → 4,8 PV/s, plafonné à
-3 PV/s (15 % par minute). Une moitié laissée vide pendant une Brèche (45 s) perd au plus 135 PV.
+`seuil` = 22 (18 – 24), `d` = 0,6 PV/s par ennemi (0,4 – 0,6), `plancher` = 12, `baisse` = 3 par minute, Foreuse
+1 200 PV, plafond de 30 ennemis par moitié (valeurs du lot 2, 2026-12-16).
+*Exemple* : 24 ennemis vivants → P = 2 → 1,2 PV/s = 72 PV par minute (6 %). Moitié pleine (30) → 4,8 PV/s, plafonné à
+4 PV/s (20 % par minute). Une moitié laissée vide pendant une Brèche (45 s) perd au plus 180 PV.
+*Mort subite* : à 17:00 le seuil vaut 16 ; 20 ennemis → 0,6 × 4 × 2 + 5 = 9,8 PV/s, plafonné à 7 PV/s. Une moitié
+propre ne perd que l'usure (5 PV/s) : la marge entre deux équipes est de 2 PV/s au plus.
 
 **F-P10 — Dégâts d'un héros sur une Foreuse**
 
@@ -581,7 +586,8 @@ au plus 3 coups comptés par seconde et par héros
 Un héros seul retire 3 PV/s au plus (1,5 s'il est défendu) ; deux envahisseurs sans opposition pendant toute une Brèche
 (45 s) : 270 PV (22 %) ; défendus : 135 PV. Indépendant du build, pour que la Foreuse ne fonde pas en 2 s face à 3 000
 DPS. Six Brèches sans aucune défense : 1 620 PV > 1 200, donc ne jamais défendre perd la partie, mais défendre à un suffit
-à rendre l'invasion à deux neutre (135 PV infligés contre 135 PV de débordement subis chez soi).
+à rendre l'invasion à deux à peu près neutre (135 PV infligés contre 180 PV de débordement au plus subis chez soi,
+valeurs du lot 2).
 
 **F-P11 — Rancune**
 
@@ -729,6 +735,37 @@ Toutes dans `assets/data/pvp.json` (nouveau fichier, proposition). Aucune valeur
 | `modes.debordement.comeback_rancune_bonus` / `_below` | 0,2 / 0,4 | 0 – 0,4 / 0,3 – 0,5 | Retour en jeu |
 | `emotes.min_interval_s` / `max_per_30s` | 3 / 5 | 2 – 5 / 3 – 8 | Spam d'emotes |
 
+### Réglages du lot 2 (2026-12-16, par simulation)
+
+Valeurs en vigueur dans `assets/data/pvp.json > modes.debordement` ; elles remplacent celles du tableau ci-dessus et des
+exemples de D2, F-P9, F-P10 et F-P13. Étude, tableau avant / après et limites du modèle :
+`tools/balance/pvp/RESULTATS.md`. ⚠ Modèle, pas mesure en jeu : à valider au premier essai.
+
+| Réglage (`pvp.json`) | Avant | Après | Plage sûre | Raison |
+|---|---|---|---|---|
+| `end.sudden_death_s` | 1200 (20:00) | 900 (15:00) | 840 – 1200 | Équipes égales : aucune Foreuse ne tombait avant 20 min ; la mort subite ouvre la fenêtre visée de 15 à 20 min |
+| `end.timeout_s` | 1500 (25:00) | 1200 (20:00) | 1200 – 1500 | Partie finie à 20 min au plus |
+| `foreuse.sudden_threshold_drop_per_min` | absent | 3 | 2 – 6 | **Règle nouvelle (F-P9)** : en mort subite le seuil baisse de cette valeur par minute, jusqu'au plancher |
+| `foreuse.sudden_threshold_floor` | absent | 12 | 10 – 14 | **Plancher du seuil** : une moitié tenue sous 12 monstres ne déborde jamais, l'avance acquise compte |
+| `foreuse.sudden_cap_per_min` | absent | 0,35 | 0,30 – 0,45 | **Plafond de perte en mort subite** (7 PV/s) : une mort seule coûte au plus 14 % d'une Foreuse |
+| `foreuse.sudden_drain_per_min` | absent | 0,25 | 0,10 – 0,30 | **Règle nouvelle, à valider (F-P9)** : usure commune des deux Foreuses en mort subite ; sans elle 80 à 97 % des parties égales finissent au chronomètre |
+| `end.draw_window_s` | absent | 1,0 | 0,5 – 2 | **Règle nouvelle (D2 R6)** : match nul seulement si les deux Foreuses tombent à moins de cette durée d'écart |
+| `foreuse.sudden_death_mult` | 2 | 2 | 2 – 3 | Inchangé : à ×4 sans plafond (premier essai du lot 2) une moitié pleine perdait la Foreuse en 17 s |
+| `foreuse.overflow_threshold` | 18 | 22 | 18 – 24 | Moins de chutes avant 15 min entre équipes faibles égales : à 22 elles tiennent jusqu'à la mort subite dans 65 % des parties |
+| `foreuse.overflow_per_enemy_s` | 0,4 | 0,6 | 0,4 – 0,6 | Vitesse de la chute en mort subite (avant, le plafond par minute la borne) |
+| `foreuse.overflow_cap_per_min` | 0,15 | 0,20 | 0,12 – 0,20 | Forte contre faible : fin vers 13:00 au lieu de 15:49 |
+| `foreuse.hero_hit_loss` | 1 | 1 | 1 – 1,5 | Inchangé : à 2, « ignorer le boss et frapper la Foreuse à deux » gagnait 67 à 87 % contre toute autre stratégie |
+| `max_sent_alive` | 12 | 20 | 12 – 24 | 12 était sous le seuil de débordement : les envois seuls ne faisaient jamais déborder |
+| `troll_max_per_60s` / `troll_cooldown_s` | 5 / 10 s | 8 / 7 s | 5 – 8 / 7 – 10 | Les équipes rapides étaient limitées par le nombre d'envois, pas par leur Rancune |
+| `boss_hp_per_h` | 1750 | 1750 | 1600 – 2000 | Inchangé : boss commun tué en 26 à 29 s par deux héros moyens, trajet compris (cible 25 à 30 s) |
+| `centre_boss.partial_rancune_mult` | absent | 0,6 | 0,3 – 0,8 | **Règle nouvelle (D2 R8)** : boss retiré sans être tué → chaque équipe touche Rancune du boss × 0,6 × part des PV qu'elle a retirés ; ni réparation ni offre |
+| `breaches.respawn_mult` | absent | 0,5 | 0,3 – 0,8 | **Règle nouvelle (F-P13)** : délai de réapparition ×0,5 tant qu'une Brèche est ouverte (16 à 24 s mangeaient la moitié d'une Brèche de 45 s) |
+
+Autres règles du lot 2 (sans réglage) : un envoi est refusé, Rancune gardée, si la moitié adverse n'a plus assez de
+places sous son plafond de vivants (CA-P17, motif « leur moitié est pleine ») ; un cadeau empoisonné ouvert alors que
+ses Pétards ne tiendraient pas explose sur qui l'ouvre (l'envoyeur n'a pas payé pour rien) ; les monstres retenus par le
+plafond restent dus **une vague au plus** et sortent avec les PV de leur vague d'origine (D2 R2).
+
 ## Acceptance Criteria
 
 Tests dans `tests/unit/pvp/` (Logique) et `tests/integration/pvp/` (Intégration). Les valeurs viennent de `pvp.json`.
@@ -748,7 +785,7 @@ Tests dans `tests/unit/pvp/` (Logique) et `tests/integration/pvp/` (Intégration
 | CA-P11 | F-P8 | **Étant donné** une Cape du Dernier Souffle, **quand** un 2e coup mortel arrive dans la même vie en PVP, **alors** le héros meurt ; le Second souffle revient après une élimination de héros ou 120 s. | Logique |
 | CA-P12 | K13 | **Étant donné** un Pétard **de vague** repoussé par A au milieu des alliés de A et de deux adversaires, **quand** il explose, **alors** seuls les adversaires (et les monstres) prennent des dégâts. | Intégration |
 | CA-P13 | K13, D5 | **Étant donné** une Pluie de Pétards envoyée par l'équipe 1, **quand** un héros de l'équipe 2 tue un Pétard pendant sa mèche, **alors** l'explosion blesse l'équipe 2 et pas l'équipe 1 ; tué avant la mèche, il disparaît sans exploser. | Intégration |
-| CA-P14 | F-P9 | **Étant donné** 24 ennemis vivants dans une moitié, **quand** 60 s passent hors mort subite, **alors** la Foreuse perd 144 PV ; avec 30 ennemis, 180 PV (plafond de 15 %). | Logique |
+| CA-P14 | F-P9 | **Étant donné** 24 ennemis vivants dans une moitié, **quand** 60 s passent hors mort subite, **alors** la Foreuse perd 72 PV ; avec 30 ennemis, 240 PV (plafond de 20 %). | Logique |
 | CA-P15 | F-P10 | **Étant donné** deux envahisseurs qui frappent la Foreuse pendant 45 s, **quand** aucun défenseur n'est à moins de 8 m, **alors** elle perd 270 PV ; avec un défenseur, 135 PV. | Logique |
 | CA-P16 | F-P11 | **Étant donné** la vague 15, **quand** une équipe envoie une Meute, **alors** elle paie 57 Rancune, 4 Faucheurs apparaissent chez l'adversaire après 2 s de portail, et leur mort ne rapporte pas de Rancune ; une vague vidée avant la suivante rapporte +50 %. | Intégration |
 | CA-P17 | D5 | **Étant donné** une moitié adverse à 30 ennemis, **quand** on tente un envoi, **alors** il est refusé et la Rancune reste ; **étant donné** une équipe de 2, **quand** un joueur choisit un envoi de plus de 30, **alors** il ne part qu'après la confirmation de son allié. | Logique |

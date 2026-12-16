@@ -102,8 +102,10 @@ func test_foreuse_takes_one_hp_per_enemy_hero_hit_never_from_allies() -> void:
 	await get_tree().physics_frame
 	for i in 5:
 		Combat.hit(f, 500.0, red.global_position, 0.0, {"source": red, "team": "hero"})
-	# 3 coups comptés au plus par seconde et par héros, 1 PV chacun
-	assert_float(float(f.get("health"))).is_equal_approx(hp - 3.0, 0.01)
+	# `hits_per_s` coups comptés au plus par seconde et par héros, `hero_hit_loss` PV chacun (F-P10)
+	var fcfg: Dictionary = (director.get("deb") as Dictionary)["foreuse"]
+	assert_int(int(fcfg["hits_per_s"])).is_less(5)
+	assert_float(float(f.get("health"))).is_equal_approx(hp - float(fcfg["hits_per_s"]) * float(fcfg["hero_hit_loss"]), 0.01)
 	assert_array(catcher.errors).is_empty()
 
 

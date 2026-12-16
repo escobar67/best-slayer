@@ -898,7 +898,31 @@ func _drain_versus_backlog() -> void:
 		var list: Array = _versus_backlog[zone]
 		while not list.is_empty() and versus_room(zone) > 0:
 			var held: Dictionary = list.pop_front()
-			_spawn_with_marker(held["entry"], held["pos"])
+			(held["entry"] as Dictionary)["_held"] = true   # annonce gardée par `_cancel_spawns` (fin de vague)
+			_spawn_with_marker(held["entry"], _versus_release_spot(zone, held["pos"]), AMBUSH_ANY_PHASE)
+
+
+## Débordement : point de sortie d'un monstre retenu. Les héros ont bougé depuis sa mise en attente : il est de nouveau
+## écarté d'au moins `spawn_min_distance` m des héros présents dans SA moitié, puis replié dans celle-ci.
+func _versus_release_spot(zone: String, pos: Vector3) -> Vector3:
+	var lay: Dictionary = versus.get("layout")
+	var h := float(versus.get("half"))
+	var near: Array = []
+	for hero: Node3D in _living_heroes():
+		if DebordementRules.zone_of(hero.global_position, lay) == zone:
+			near.append(hero.global_position)
+	var p := SpawnPlacer.keep_away(DebordementRules.fold(pos, zone, lay, h), near, float(cfg.get("spawn_min_distance", 8.0)), cfg)
+	return DebordementRules.fold(p, zone, lay, h)
+
+
+## Débordement : la file retenue est bornée à UNE vague de retard. À la fin d'une vague, seuls ses propres monstres
+## retenus restent dus ; ceux de la vague d'avant, toujours pas sortis, sont abandonnés. Une moitié pleine dont la file
+## n'est pas vide est déjà au débordement maximal : les garder ne changerait pas sa pression, seulement la durée de la
+## punition une fois la moitié reprise en main (et la file grossirait sans fin).
+func _trim_versus_backlog() -> void:
+	for zone: String in DebordementRules.TEAMS:
+		_versus_backlog[zone] = (_versus_backlog[zone] as Array).filter(func(h: Dictionary) -> bool:
+			return int((h["entry"] as Dictionary).get("_wave", current_wave)) >= current_wave)
 
 
 ## Débordement : une entrée de vague posée en miroir, chaque moitié sous SON plafond ; la moitié pleine garde son
@@ -912,6 +936,7 @@ func _spawn_mirrored_capped(entry: Dictionary, pos: Vector3) -> void:
 		if versus_room(zone) > 0 and versus_backlog_size(zone) == 0:
 			_spawn_with_marker(twin, at)
 		else:
+			twin["_wave"] = current_wave   # il sortira avec les PV et les dégâts de SA vague
 			(_versus_backlog[zone] as Array).append({"entry": twin, "pos": at})
 
 
@@ -1052,12 +1077,18 @@ func _announce_group_sound(pos: Vector3) -> void:
 
 func _cancel_spawns() -> void:
 	_queue.clear()
-	_versus_backlog = {"rouge": [], "bleu": []}
-	# Débordement : un envoi déjà annoncé (payé, compté dans les envoyés vivants) arrive quand même après une fin de
-	# vague ; seule la fin de partie l'annule
+	# Débordement : les monstres retenus par le plafond d'une moitié restent dus d'une vague à l'autre (les deux équipes
+	# reçoivent les mêmes vagues, GDD D2 R2) ; seule la fin de partie les annule
+	if versus == null or server == null or server.is_over():
+		_versus_backlog = {"rouge": [], "bleu": []}
+	else:
+		_trim_versus_backlog()
+	# Débordement : un envoi déjà annoncé (payé, compté dans les envoyés vivants) ou un monstre retenu qui sort arrive
+	# quand même après une fin de vague ; seule la fin de partie l'annule
 	var kept: Array = []
 	if versus != null and server != null and not server.is_over():
-		kept = _announced.filter(func(a: Dictionary) -> bool: return (a["entry"] as Dictionary).has("_sent_by"))
+		kept = _announced.filter(func(a: Dictionary) -> bool:
+			return (a["entry"] as Dictionary).has("_sent_by") or (a["entry"] as Dictionary).has("_held"))
 	var kept_markers := kept.map(func(a: Dictionary) -> Node: return a["marker"])
 	_announced.assign(kept)
 	for marker in _spawn_markers:
@@ -1088,8 +1119,10 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 	var scene: PackedScene = SCENES.get(LEGACY_TYPES.get(type, type), SCENES["faucheur"])
 	var enemy := scene.instantiate() as Node3D
 	var rift_mult: Dictionary = rift.call("spawn_mults") if rift and _rift_wave else {"health": 1.0, "damage": 1.0}
-	enemy.set("health_multiplier", WaveComposer.health_multiplier(current_wave, cfg, _wave_heroes) * float(rift_mult["health"]))
-	enemy.set("wave_damage_scale", WaveComposer.damage_multiplier(current_wave, cfg) * float(rift_mult["damage"]))
+	# Débordement : un monstre retenu par le plafond de sa moitié sort avec les PV et les dégâts de sa vague d'origine
+	var born_wave := int(entry.get("_wave", current_wave))
+	enemy.set("health_multiplier", WaveComposer.health_multiplier(born_wave, cfg, _wave_heroes) * float(rift_mult["health"]))
+	enemy.set("wave_damage_scale", WaveComposer.damage_multiplier(born_wave, cfg) * float(rift_mult["damage"]))
 	# Débordement : gemmes ÷ M(N), N = taille de l'ÉQUIPE (comme les PV), pas le nombre total de héros (GDD D2 R8)
 	enemy.set("xp_scale", WaveSchedule.xp_scale(XpMath.value_tier(elapsed / 60.0, GameData.get_domain("progression")),
 		_team_size() if versus != null else _hero_count(), cfg))
@@ -1097,7 +1130,7 @@ func _spawn_enemy(entry: Dictionary, pos: Vector3) -> void:
 	enemy.set("affix", str(entry.get("affix", "")))
 	enemy.set("affix2", str(entry.get("affix2", "")))
 	enemy.position = pos + Vector3(0.0, 0.3, 0.0)
-	enemy.set_meta("spawn_wave", current_wave)
+	enemy.set_meta("spawn_wave", born_wave)
 	enemy.set_meta("spawn_pos", pos)   # trace du filet de sécurité (`_recover_escaped`)
 	if entry.has("_zone"):
 		_tag_versus_enemy(enemy, entry)

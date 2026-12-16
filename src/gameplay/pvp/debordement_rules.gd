@@ -102,17 +102,49 @@ static func breach_state(t: float, deb: Dictionary) -> Dictionary:
 		"warn": not open and (next_open if index >= 0 else first) - t <= float(b.get("warn_s", 10.0))}
 
 
-## F-P9 — perte de PV par seconde d'une Foreuse dont la moitié compte `weighted_alive` ennemis vivants (Élites et
-## mini-boss envoyés pesés par `overflow_weight`) : d × max(0 ; n − seuil), ×2 en mort subite ; plafond hors mort subite :
-## `overflow_cap_per_min` × PV max par minute.
-static func overflow_loss_per_s(weighted_alive: float, sudden: bool, deb: Dictionary) -> float:
+## F-P9 — seuil de débordement : `overflow_threshold` ; en mort subite il baisse de `sudden_threshold_drop_per_min` par
+## minute écoulée depuis son début (`sudden_elapsed_s`), sans jamais passer sous `sudden_threshold_floor` : la pression
+## monte, mais une moitié tenue propre ne saigne pas. Sans ces données (ou hors mort subite) : seuil fixe.
+## Exemple (22, −3 par minute, plancher 12) : 22 hors mort subite ; 16 après 2 min ; 12 à partir de 3 min 20.
+static func overflow_threshold(sudden_elapsed_s: float, deb: Dictionary) -> float:
 	var f: Dictionary = deb.get("foreuse", {})
-	var excess := maxf(0.0, weighted_alive - float(f.get("overflow_threshold", 18)))
+	var base := float(f.get("overflow_threshold", 18))
+	var drop := float(f.get("sudden_threshold_drop_per_min", 0.0)) * maxf(sudden_elapsed_s, 0.0) / 60.0
+	return maxf(minf(base, float(f.get("sudden_threshold_floor", 0.0))), base - drop)
+
+
+## F-P9 — plafond de perte par seconde d'une Foreuse par débordement : `overflow_cap_per_min` × PV max par minute, ou
+## `sudden_cap_per_min` en mort subite (plus haut, mais borné : une mort seule ne fait pas tomber une Foreuse).
+## INF si la donnée du cas est absente.
+static func overflow_cap_per_s(sudden: bool, deb: Dictionary) -> float:
+	var f: Dictionary = deb.get("foreuse", {})
+	var key := "sudden_cap_per_min" if sudden else "overflow_cap_per_min"
+	if not f.has(key):
+		return INF
+	return float(f[key]) * float(f.get("health", 1200.0)) / 60.0
+
+
+## F-P9 — usure de mort subite : en mort subite, CHAQUE Foreuse perd `sudden_drain_per_min` × PV max par minute, quel que
+## soit l'état de sa moitié. La partie finit donc forcément, et l'avance de PV acquise avant vaut du temps (à 4 PV/s,
+## 300 PV d'avance = 75 s de marge). 0 hors mort subite ou sans la donnée.
+static func sudden_drain_per_s(sudden: bool, deb: Dictionary) -> float:
+	if not sudden:
+		return 0.0
+	var f: Dictionary = deb.get("foreuse", {})
+	return float(f.get("sudden_drain_per_min", 0.0)) * float(f.get("health", 1200.0)) / 60.0
+
+
+## F-P9 — perte de PV par seconde d'une Foreuse dont la moitié compte `weighted_alive` ennemis vivants (Élites et
+## mini-boss envoyés pesés par `overflow_weight`) : d × max(0 ; n − seuil), ×`sudden_death_mult` en mort subite (seuil
+## abaissé selon `sudden_elapsed_s`, voir `overflow_threshold`), plus l'usure de mort subite (`sudden_drain_per_s`) ;
+## le tout borné par `overflow_cap_per_s`.
+static func overflow_loss_per_s(weighted_alive: float, sudden: bool, deb: Dictionary, sudden_elapsed_s := 0.0) -> float:
+	var f: Dictionary = deb.get("foreuse", {})
+	var excess := maxf(0.0, weighted_alive - overflow_threshold(sudden_elapsed_s if sudden else 0.0, deb))
 	var loss := float(f.get("overflow_per_enemy_s", 0.4)) * excess
 	if sudden:
-		return loss * float(f.get("sudden_death_mult", 2.0))
-	var cap := float(f.get("overflow_cap_per_min", 0.15)) * float(f.get("health", 1200.0)) / 60.0
-	return minf(loss, cap)
+		loss = loss * float(f.get("sudden_death_mult", 2.0)) + sudden_drain_per_s(true, deb)
+	return minf(loss, overflow_cap_per_s(sudden, deb))
 
 
 ## Poids d'un ennemi dans le débordement : 1, `overflow_weight.elite` pour une Élite, `.miniboss` pour un mini-boss.
@@ -144,6 +176,51 @@ static func winner_on_timeout(ratio_rouge: float, ratio_bleu: float) -> String:
 	if is_equal_approx(ratio_rouge, ratio_bleu):
 		return ""
 	return "rouge" if ratio_rouge > ratio_bleu else "bleu"
+
+
+## Vainqueur quand des Foreuses tombent (D2 R6) : `fallen` = équipes dont la Foreuse est à 0 au même tick. Une seule →
+## l'autre gagne ; les deux → nul (« ») ; aucune → « » aussi (l'appelant ne décide que si `fallen` n'est pas vide).
+## Exemple : winner_on_fall(["rouge"]) → "bleu" ; winner_on_fall(["rouge", "bleu"]) → "".
+static func winner_on_fall(fallen: Array) -> String:
+	var red := fallen.has("rouge")
+	var blue := fallen.has("bleu")
+	if red == blue:
+		return ""
+	return "bleu" if red else "rouge"
+
+
+## Verdict quand des Foreuses tombent (D2 R6). `fell_at` = {équipe: horloge de sa chute}. Fenêtre de nul
+## `end.draw_window_s` : la partie se décide `draw_window_s` après la première chute ; si l'autre Foreuse est tombée
+## entre-temps (écart ≤ fenêtre), match nul ; sinon l'équipe restée debout gagne. Renvoie {decided, winner}.
+## Exemple (fenêtre 1 s) : {rouge: 900,0} à 900,5 → pas décidé ; à 901,0 → bleu gagne ;
+## {rouge: 900,0 ; bleu: 900,6} → nul ; {rouge: 900,0 ; bleu: 901,5} → bleu gagne.
+static func fall_verdict(fell_at: Dictionary, now: float, deb: Dictionary) -> Dictionary:
+	var window := float((deb.get("end", {}) as Dictionary).get("draw_window_s", 0.0))
+	var red := fell_at.has("rouge")
+	var blue := fell_at.has("bleu")
+	if not red and not blue:
+		return {"decided": false, "winner": ""}
+	if red and blue:
+		var gap := float(fell_at["bleu"]) - float(fell_at["rouge"])
+		if absf(gap) <= window:
+			return {"decided": true, "winner": ""}
+		return {"decided": true, "winner": "bleu" if gap > 0.0 else "rouge"}
+	var first := "rouge" if red else "bleu"
+	if now - float(fell_at[first]) < window:
+		return {"decided": false, "winner": ""}
+	return {"decided": true, "winner": other(first)}
+
+
+## Multiplicateur du délai de réapparition PvP (F-P13) : ×`end.sudden_respawn_mult` en mort subite, ×
+## `breaches.respawn_mult` tant qu'une Brèche est ouverte (on revient jouer la fenêtre de PvP), les deux se cumulent.
+## Exemple (1,5 et 0,5) : hors Brèche 1 ; Brèche ouverte 0,5 ; mort subite + Brèche 0,75.
+static func respawn_mult(sudden: bool, breach_open: bool, deb: Dictionary) -> float:
+	var m := 1.0
+	if sudden:
+		m *= float((deb.get("end", {}) as Dictionary).get("sudden_respawn_mult", 1.5))
+	if breach_open:
+		m *= float((deb.get("breaches", {}) as Dictionary).get("respawn_mult", 1.0))
+	return m
 
 
 ## Résultat de la partie pour l'équipe `team`, connaissant l'équipe gagnante `winner` (« » = nul) : « won », « lost » ou
@@ -260,6 +337,20 @@ static func centre_boss_reward(s_of_w: float, winner_tier: int, lead_index: floa
 	elif lead_index <= float(c.get("behind_index", -10.0)):
 		rancune *= float(c.get("behind_rancune_mult", 1.25))
 	return {"rancune": rancune, "repair": repair}
+
+
+## Boss commun retiré à la fermeture des Brèches sans avoir été tué : récompense partielle de CHAQUE équipe, au prorata
+## de ses dégâts sur les PV max du boss : Rancune = `boss_rancune` × s(w) × `centre_boss.partial_rancune_mult` × part.
+## Ni réparation ni offre (réservées à qui le tue). Part bornée à 1 ; 0 si `partial_rancune_mult` est absent ou nul.
+## Exemple (35, s = 2, ×0,6, boss 10 000 PV) : {rouge: 5000, bleu: 2000} → {rouge: 21, bleu: 8,4}.
+static func centre_boss_partial(damage: Dictionary, boss_max_hp: float, s_of_w: float, deb: Dictionary) -> Dictionary:
+	var mult := float((deb.get("centre_boss", {}) as Dictionary).get("partial_rancune_mult", 0.0))
+	var full := float(deb.get("boss_rancune", 35.0)) * s_of_w * mult
+	var out := {}
+	for team: String in TEAMS:
+		var share := clampf(float(damage.get(team, 0.0)) / boss_max_hp, 0.0, 1.0) if boss_max_hp > 0.0 else 0.0
+		out[team] = full * share
+	return out
 
 
 ## Plafond de coups de héros comptés sur une Foreuse : au plus `hits_per_s` coups par héros et par seconde (F-P10).
