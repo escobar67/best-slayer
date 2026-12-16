@@ -11,6 +11,35 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 7, branche locale `lot7-work`, commits NON poussés) :
+  **vrais bots du Débordement** (Story PVP-LOT7 ; juge : « tournent en rond ; ne visent, n'envahissent, ne défendent
+  pas »). Cerveau pur `src/gameplay/pvp/pvp_bot_brain.gd` (utilités défendre / envahir / boss / repli, cible de monstre,
+  envois raisonnés, points de passage par les Brèches et la fosse, contournement d'obstacles ronds) ; pilote
+  `src/gameplay/pvp/pvp_bot_pilot.gd` (relève la partie, fabrique les trames : orientation, marche, attaque,
+  compétence, ultime, dash ; aucun dégât direct). `bot_driver.gd` l'utilise dès qu'il y a un directeur de Débordement
+  (coop et harnais réseau : motif scripté inchangé). `debordement_director.gd > _auto_send` passe par
+  `PvpBotBrain.plan_send` (pression adverse haute → monstres, duel en Brèche → Chair lourde, réserve, cadence) ;
+  nouveau `heroes_dueling()`. Sentinelle = bot du plus petit emplacement d'une équipe de deux bots ; un bot allié d'un
+  humain ne sort que si l'humain tient la maison. Aucun hasard (décisions = fonctions de l'état). Réglages
+  `pvp.json > modes.debordement > bots`, data_version 256. Tests `tests/unit/pvp/pvp_bot_brain_test.gd`,
+  `tests/integration/pvp/debordement_bots_test.gd`. Non fait : essai en jeu à l'œil (aucune capture, VM chargée),
+  paragraphe « Bots » du GDD, esquive des Pétards et des télégraphes du boss, bot allié d'un humain qui dépense la
+  Rancune commune (volontairement non : anti-sabotage), choix des cartes d'offre (toujours la première).
+  Attention : le `.godot` d'un worktree copié de `main` n'a pas l'import de la Foreuse → `BS_FORCE_IMPORT=1` une fois.
+  **Passe 2 (même jour, juge extérieur 6/10 : `/mnt/project-files/audits/pvp-final-2026-12-16/juge-lot7-bots.md`)** :
+  portée comptée jusqu'au bord de la cible (`PvpBotPilot.body_radius`, Contremaître 2,55 m) et bot au contact jamais
+  « bloqué » ; mort → but remis à « défendre » ; repli plus tôt quand on est loin (`retreat.hp_per_m`, `hp_max`),
+  invasion abandonnée si le rapport de PV s'inverse (`invade.abort_hp_ratio`), `min_time_left_s` 20 ; envois en suite
+  tournante pondérée (`send.rotation`, `Brain.rotation_sequence`), dépense régulière au-dessus de la réserve, une Chair
+  lourde par Brèche ; cible la plus proche du bot, prime au poids de débordement, partage avec l'allié ; le bot allié
+  d'un humain le suit au boss si la moitié est presque vide (`boss.escort_*`), `ally_home` temporisé 1,5 s ; ultime
+  réservé (boss, héros, ≥ 3 monstres), riposte de 4 s puis 8 s de repos au héros qui le frappe au boss ; réflexion à
+  sa cadence sans cible, `steer` corrigé, arrêt en fin de partie, `boss.leave_pressure` 0,85. data_version 257.
+  Tests : `pvp_bot_brain_test.gd` 44 cas (marches simulées dans l'arène), `debordement_bots_test.gd` 9 cas (traversée
+  de Brèche + dégât + retour, repli, mort → réapparition, boss en mêlée, fin de partie, cadence). Constaté en essai :
+  un héros traverse le Contremaître (aucune collision héros ↔ boss), le bot frappait donc depuis l'intérieur du modèle,
+  pas « jamais » comme le disait le juge. Non fait : l'envahisseur ignore toujours les monstres adverses, pas d'esquive
+  ni de ligne de vue, pas d'envois groupés avant une Brèche, mini-boss hors menu, essai en jeu à l'œil.
 - 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 3 v2, branche locale `lot3b-work`, commits NON poussés) :
   **Foreuse v2 après revue de direction artistique** (Story PVP-LOT3). Carotte en roche cassée (contour irrégulier,
   tronçons désaxés, fissures en creux), lumière de Faille qui monte avec elle ; pylônes en jauge (cerclages de cuivre à

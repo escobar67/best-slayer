@@ -28,6 +28,7 @@ const Fx := preload("res://src/core/fx.gd")
 const PoisonedGift := preload("res://src/gameplay/pvp/poisoned_gift.gd")
 const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
 const HeavyCurseFx := preload("res://src/vfx/heavy_curse_fx.gd")
+const BotBrain := preload("res://src/gameplay/pvp/pvp_bot_brain.gd")
 
 ## Brèches ouvertes, fermées ou annoncées : `warn` vrai pendant l'annonce.
 signal breaches_changed(open: bool, warn: bool)
@@ -70,8 +71,12 @@ var finished := false
 var _breach := {"open": false, "warn": false, "index": -1}
 var _return_at := -1.0
 var _send_index := {"rouge": 0, "bleu": 0}
-var _auto_cursor := {"rouge": 0, "bleu": 0}
-var _auto_next := {"rouge": 0.0, "bleu": 0.0}
+## Heure du dernier envoi décidé par l'IA d'envoi de chaque équipe de bots (cadence `bots.send.min_interval_s`).
+var _auto_last := {"rouge": -INF, "bleu": -INF}
+## Envois déjà faits par l'IA d'envoi de chaque équipe (position dans la suite tournante `bots.send.rotation`).
+var _auto_count := {"rouge": 0, "bleu": 0}
+## Numéro de la Brèche pendant laquelle l'IA d'envoi a lancé sa Chair lourde (une seule par Brèche) ; −1 : aucune.
+var _auto_heavy_breach := {"rouge": -1, "bleu": -1}
 ## Dernier envoi de chaque équipe (s) : recharge d'équipe `troll_cooldown_s` entre deux envois (D5).
 var _last_send := {"rouge": -INF, "bleu": -INF}
 var _wave_track := {}
@@ -634,22 +639,34 @@ func request_send(team: String, kind: String, affix := "") -> Dictionary:
 	return r
 
 
-## IA d'envoi des équipes de bots : une fois par seconde, envoie le premier envoi abordable du menu (à tour de rôle) ;
-## la recharge d'équipe vaut aussi pour eux.
+## IA d'envoi des équipes de bots (plan PvP lot 7) : une fois par seconde, `PvpBotBrain.plan_send` choisit un envoi
+## (suite tournante pondérée, dépense régulière au-dessus de la réserve, duel en Brèche → une Chair lourde par Brèche,
+## cadence plafonnée : `bots.send`) ; il part par `request_send`, avec les mêmes prix, recharges et plafonds qu'un joueur.
 func _auto_send(t: float) -> void:
+	var cfg: Dictionary = deb.get("bots", {})
+	var breach_index := int(_breach.get("index", -1))
 	for team: String in auto_send_teams:
-		if t < float(_auto_next[team]):
-			continue
-		var menu := menu_entries(team)
-		if menu.is_empty():
-			continue
-		for k in menu.size():
-			var e: Dictionary = menu[(int(_auto_cursor[team]) + k) % menu.size()]
-			if bool(e["ok"]):
-				var r := request_send(team, str(e["kind"]))
-				if bool(r.get("ok", false)):
-					_auto_cursor[team] = int(_auto_cursor[team]) + k + 1
-				break
+		var kind := BotBrain.plan_send({"rancune": rancune(team), "menu": menu_entries(team),
+			"enemy_pressure": pressure(Rules.other(team)), "duel": heroes_dueling(),
+			"heavy_used": int(_auto_heavy_breach[team]) == breach_index, "send_index": int(_auto_count[team]),
+			"now": t, "last_send": float(_auto_last[team])}, cfg)
+		if kind != "" and bool(request_send(team, kind).get("ok", false)):
+			_auto_last[team] = t
+			if ((cfg.get("send", {}) as Dictionary).get("duel_kinds", []) as Array).has(kind):
+				_auto_heavy_breach[team] = breach_index
+			else:
+				_auto_count[team] = int(_auto_count[team]) + 1   # la Chair lourde ne décale pas la suite tournante
+
+
+## Vrai si une Brèche est ouverte et qu'un héros vivant se bat hors de sa moitié (envahisseur ou héros dans la fosse).
+func heroes_dueling() -> bool:
+	if not breach_open() or not is_instance_valid(server):
+		return false
+	for h: Node3D in server.call("living_heroes"):
+		var team := team_of(h)
+		if team != "" and Rules.zone_of(h.global_position, layout) != team:
+			return true
+	return false
 
 
 # --- Malédictions (GDD D5) -----------------------------------------------------------------------
