@@ -490,6 +490,39 @@ constants:
     added: 2026-12-16
     revised: ""
 
+  - name: volant_fly_height
+    status: active
+    source: design/gdd/ia-ennemie.md
+    referenced_by:
+      - design/gdd/ia-ennemie.md
+      - assets/data/enemies.json
+    value: 1.4
+    unit: m above ground (root; body hittable from 1.4 to 2.3 m)
+    added: 2026-12-17
+    revised: ""
+
+  - name: volant_dive_damage
+    status: active
+    source: design/gdd/ia-ennemie.md
+    referenced_by:
+      - design/gdd/ia-ennemie.md
+      - assets/data/enemies.json
+    value: 14
+    unit: physical damage per dive, once per hero
+    added: 2026-12-17
+    revised: ""
+
+  - name: volant_ground_time
+    status: active
+    source: design/gdd/ia-ennemie.md
+    referenced_by:
+      - design/gdd/ia-ennemie.md
+      - assets/data/enemies.json
+    value: 1.3
+    unit: s grounded after a dive (damage taken x1.25)
+    added: 2026-12-17
+    revised: ""
+
   - name: health_growth_per_wave
     status: active
     source: design/gdd/vagues-et-apparitions.md
