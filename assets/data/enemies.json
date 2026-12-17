@@ -143,7 +143,7 @@
 			"fly_height": 1.4, "windup_rise": 0.5, "climb_gain": 4.0, "max_climb_speed": 5.0, "max_fall_speed": 9.0, "center_offset": 0.45,
 			"_doc_orbit": "Orbite : point du cercle de orbit_radius m autour du héros, orbit_lead_deg ° plus loin dans son sens ; arrêt à orbit_arrive m ; reste à leash_radius m du centre ; séparation entre volants à separation_distance m.",
 			"orbit_radius": 6.5, "orbit_lead_deg": 25.0, "orbit_arrive": 0.3, "leash_radius": 21.0, "separation_distance": 2.2,
-			"look": { "wing_beat_hz": 2.2, "wing_amp_deg": 34.0, "line_radius": 0.11, "line_tip_radius": 0.03, "line_target_height": 1.0, "streak_radius": 0.28, "streak_fade": 0.35 },
+			"look": { "visual_scale": 1.2, "windup_glow": 1.2, "wing_beat_hz": 2.2, "wing_amp_deg": 34.0, "line_radius": 0.11, "line_tip_radius": 0.03, "line_target_height": 1.0, "streak_radius": 0.28, "streak_fade": 0.35 },
 			"damage_type": "physique", "resist": { "foudre": -0.25 },
 			"elite_mods": { "windup_mult": 1.15, "hit_radius_mult": 1.3, "ground_time_mult": 0.75 }
 		}

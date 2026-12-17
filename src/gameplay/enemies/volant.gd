@@ -280,7 +280,7 @@ func _think(delta: float) -> Vector3:
 				set_phase(Phase.WINDUP)
 				return Vector3.ZERO
 			var v := orbit_velocity(global_position, _player.global_position, _orbit_sign, move_speed, orbit_cfg)
-			face(v if v.length() > 0.1 else to_player, delta)
+			face(to_player, delta)   # il tourne en fixant sa proie : ailes et yeux face au héros
 			return v
 		Phase.WINDUP:
 			# La visée suit le héros, puis se fige `aim_lock` s avant le piqué
@@ -289,7 +289,7 @@ func _think(delta: float) -> Vector3:
 			var to_aim := aim_point - global_position
 			to_aim.y = 0.0
 			face(to_aim, delta)
-			set_glow(clampf(phase_time / maxf(windup_time, 0.01), 0.0, 1.0) * 3.0)
+			set_glow(clampf(phase_time / maxf(windup_time, 0.01), 0.0, 1.0) * float(look_cfg.get("windup_glow", 1.2)))
 			if phase_time >= windup_time:
 				set_phase(Phase.ACTIVE)
 		Phase.ACTIVE:
@@ -585,7 +585,8 @@ func _animate(stage: int, delta: float, k_prep: float) -> void:
 		if is_instance_valid(n):
 			n.rotation = Vector3(0.0, -s * sweep, s * flap)
 	var bob := -sin(_flap_phase) * 0.05 if stage == Stage.ORBIT or stage == Stage.CLIMB else 0.0
-	var pose := Transform3D(Basis(Vector3.RIGHT, _pitch), Vector3(0.0, bob, 0.0))
+	var size := float(look_cfg.get("visual_scale", 1.0))
+	var pose := Transform3D(Basis(Vector3.RIGHT, _pitch).scaled(Vector3.ONE * size), Vector3(0.0, bob, 0.0))
 	if _frame != null and is_instance_valid(_frame):
 		var pivot := Vector3(0.0, center_offset / maxf(_visual_scale, 0.01), 0.0)
 		_frame.transform = Transform3D(pose.basis, pivot + pose.origin - pose.basis * pivot)

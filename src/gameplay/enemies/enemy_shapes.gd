@@ -309,8 +309,9 @@ static func _volant(body: Node3D, mat: Material, accent: Material) -> void:
 	copper.roughness = 0.42
 	PaintedLook.stylize_material(copper, {"outline": 0.012, "rim": 0.3})
 	var bone := StandardMaterial3D.new()
-	bone.albedo_color = Color(0.42, 0.37, 0.31)
-	bone.roughness = 0.6
+	bone.albedo_color = Color(0.2, 0.16, 0.13)   # corne sombre : aucune pièce pâle (Soigneur jugé « figurine grise »)
+	bone.metallic = 0.2
+	bone.roughness = 0.45
 	PaintedLook.stylize_material(bone, {"outline": 0.01, "rim": 0.25})
 	var eye_mat := StandardMaterial3D.new()
 	eye_mat.albedo_color = Color(0.9, 0.25, 0.12)
@@ -378,6 +379,7 @@ static func _volant(body: Node3D, mat: Material, accent: Material) -> void:
 	membrane.emission = Color("#E0331F")
 	membrane.emission_energy_multiplier = 0.0
 	membrane.emission_texture = _vein_texture()
+	membrane.albedo_texture = _vein_texture(true)   # veines plus sombres dans le cuir : une matière, pas un aplat
 	PaintedLook.stylize_material(membrane, {"outline": 0.0, "rim": 0.35, "rim_tint": 0.3})
 	membrane.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for side in [-1.0, 1.0]:
@@ -385,11 +387,14 @@ static func _volant(body: Node3D, mat: Material, accent: Material) -> void:
 		pivot.name = "WingL" if side < 0.0 else "WingR"
 		pivot.position = Vector3(0.2 * side, c + 0.12, -0.12)
 		frame.add_child(pivot)
-		var elbow := Vector3(0.6 * side, 0.1, -0.16)
-		var wrist := Vector3(1.12 * side, 0.06, -0.06)
-		var tips: Array[Vector3] = [Vector3(1.68 * side, 0.0, 0.2), Vector3(1.42 * side, -0.04, 0.62),
-				Vector3(0.92 * side, -0.05, 0.82)]
-		var root_back := Vector3(0.1 * side, -0.06, 0.5)
+		# Aile de gargouille : bras levé vers l'extérieur, doigts en éventail vers le bas, membrane presque verticale
+		# (légèrement rejetée en arrière) : de face comme de trois quarts, la caméra de jeu la voit à plat, jamais par
+		# la tranche (v1 : membranes horizontales invisibles depuis la caméra)
+		var elbow := Vector3(0.5 * side, 0.36, 0.04)
+		var wrist := Vector3(1.0 * side, 0.58, 0.1)
+		var tips: Array[Vector3] = [Vector3(1.78 * side, 0.22, 0.16), Vector3(1.56 * side, -0.38, 0.22),
+				Vector3(1.06 * side, -0.72, 0.26)]
+		var root_back := Vector3(0.12 * side, -0.34, 0.16)
 		_strut(pivot, Vector3.ZERO, elbow, 0.05, copper)
 		_strut(pivot, elbow, wrist, 0.04, copper)
 		for t: Vector3 in tips:
@@ -430,27 +435,28 @@ static func _membrane_mesh(side: float, pts: Array) -> ArrayMesh:
 			var b: Vector3 = pts[i + 1]
 			var mid := (a + b) * 0.5
 			ring.append(mid.lerp(pts[2], 0.28))
-	var center := Vector3(0.72 * side, -0.02, 0.28)
+	var center := Vector3(0.86 * side, 0.02, 0.16)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var dark := Color(0.075, 0.05, 0.055)
-	var edge := Color(0.2, 0.1, 0.08)
+	var edge := Color(0.16, 0.085, 0.07)
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
 		for p: Vector3 in [center, a, b]:
 			st.set_color(dark if p == center else edge)
 			st.set_normal(Vector3.UP)
-			st.set_uv(Vector2(0.5 + p.x * 0.3 * side, p.z))
+			st.set_uv(Vector2(0.5 + p.x * 0.3 * side, 0.5 - p.y * 0.6))
 			st.add_vertex(p)
 	return st.commit()
 
 
-## Veines des ailes : bandes claires sur fond noir, servies d'émission (la membrane ne rougeoie que par elles).
-static var _veins: Texture2D
-static func _vein_texture() -> Texture2D:
-	if _veins != null:
-		return _veins
+## Veines des ailes : bandes claires sur fond noir, servies d'émission (la membrane ne rougeoie que par elles) ;
+## `as_albedo` : la même figure en creux (cuir clair, veines sombres) multipliée à la couleur de la membrane.
+static var _veins := {}
+static func _vein_texture(as_albedo := false) -> Texture2D:
+	if _veins.has(as_albedo):
+		return _veins[as_albedo]
 	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
 	for y in 64:
 		for x in 64:
@@ -458,6 +464,8 @@ static func _vein_texture() -> Texture2D:
 			for k in 4:
 				var cx := 8.0 + k * 15.0 + sin(float(y) * 0.21 + k) * 3.0
 				v = maxf(v, clampf(1.0 - absf(float(x) - cx) / 1.6, 0.0, 1.0))
-			img.set_pixel(x, y, Color(v, v, v))
-	_veins = ImageTexture.create_from_image(img)
-	return _veins
+			var grain := 0.06 * sin(float(x) * 1.7 + float(y) * 0.9) * sin(float(y) * 2.3)
+			var c := 1.0 - 0.45 * v + grain if as_albedo else v
+			img.set_pixel(x, y, Color(c, c, c))
+	_veins[as_albedo] = ImageTexture.create_from_image(img)
+	return _veins[as_albedo]

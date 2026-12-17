@@ -97,19 +97,20 @@ func _run() -> void:
 	var v := flyers[0]
 	var start := v.global_position + Vector3(0.0, 0.5, 0.0)
 	v.global_position = start
+	v.call("set_phase", P.MOVE)   # depuis l'apparition, la préparation n'est pas permise (table des phases)
 	v.set("aim_point", h)
 	v.set("windup_time", 1.0)
-	v.call("set_phase", P.WINDUP)
-	v.call("set_glow", 2.4)
+	print("WINDUP ", v.call("set_phase", P.WINDUP))
+	v.call("set_glow", 1.0)
 	await create_timer(0.75).timeout
 	await _shot("2-preparation")
-	v.call("set_phase", P.ACTIVE)
+	print("ACTIVE ", v.call("set_phase", P.ACTIVE))
 	await _wait(2)
 	v.global_position = start.lerp(h, 0.55)
 	await create_timer(0.05).timeout
 	await _shot("3-pique")
 	v.global_position = h + fwd * 1.4
-	v.call("set_phase", P.RECOVER)
+	print("RECOVER ", v.call("set_phase", P.RECOVER))
 	await create_timer(0.3).timeout
 	await _shot("4-au-sol")
 	quit()

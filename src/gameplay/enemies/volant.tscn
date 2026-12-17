@@ -39,4 +39,4 @@ mesh = SubResource("body_mesh")
 surface_material_override/0 = SubResource("body_mat")
 
 [node name="HealthBar3D" parent="." instance=ExtResource("2_bar")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
