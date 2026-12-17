@@ -1,7 +1,8 @@
 extends RefCounted
-## Trousse de dessin « fer forgé » du HUD PvP (Débordement, lot 5) : plaques à pans coupés (même coupe que les cadres
-## `assets/ui/v3/`), ogive de fer (les arches gothiques de la cour de La Fonderie), formes d'équipe (écusson = allié,
-## losange = adversaire, GDD D6) et glyphes des envois, tous dessinés en vecteurs : nets à toute taille de HUD.
+## Trousse de dessin du HUD PvP (Débordement, HUD PvP v2 du 2026-12-17) : le style du HUD de combat v3 affiché sur le
+## même écran, sans ornement propre au PvP (ni laiton, ni ogive, ni rivet). Plaques sobres à pans coupés (même coupe que
+## les cadres `assets/ui/v3/`), biseau et cabochons des capacités, formes d'équipe (écusson = allié, losange =
+## adversaire, GDD D6) et glyphes des envois, dessinés en vecteurs : nets à toute taille de HUD.
 ## Fonctions statiques qui dessinent dans le `_draw()` d'un `CanvasItem`. Aucune valeur de jeu.
 ##
 ##   func _draw() -> void:
@@ -10,16 +11,22 @@ extends RefCounted
 
 const UiFonts := preload("res://src/core/ui_fonts.gd")
 const SHADOW := Color(0, 0, 0, 0.85)
+## Biseau des capacités du HUD de combat v3 : les cases du HUD PvP prennent le même.
+const BEZEL := "res://assets/ui/v3/bezel.png"
+
+## Filet des cabochons du HUD de combat v3.
+const CAP_LINE := Color8(120, 98, 60)
+
+static var _bezel_tex: Texture2D
 
 
-## Palette lue dans `hud.json > pvp_hud` : {ink, iron, iron_light, iron_dark, brass} en `Color`.
+## Palette lue dans `hud.json > pvp_hud` : {ink, iron, iron_light, iron_dark} en `Color`.
 static func palette(cfg: Dictionary) -> Dictionary:
 	return {
 		"ink": Color(str(cfg.get("ink", "#ede6d6"))),
 		"iron": Color(str(cfg.get("iron", "#2B2723"))),
 		"iron_light": Color(str(cfg.get("iron_light", "#7A7064"))),
 		"iron_dark": Color(str(cfg.get("iron_dark", "#0B0A09"))),
-		"brass": Color(str(cfg.get("brass", "#B8975A"))),
 	}
 
 
@@ -49,40 +56,50 @@ static func _closed(points: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
-## Plaque de fer à pans coupés : fond sombre, bord de fer, filet intérieur (`line`, laiton par défaut).
+## Plaque sobre à pans coupés (même coupe que les cadres v3 du HUD de combat) : fond sombre dégradé (plus clair en
+## haut, jamais un aplat), filet fin. `line` : couleur du filet (froid de l'arène pour ce qui est choisi ou possible),
+## sinon un filet d'encre très discret. Ni laiton, ni rivet.
 static func plate(ci: CanvasItem, r: Rect2, c: float, pal: Dictionary, alpha := 1.0, line: Variant = null) -> void:
-	var fill: Color = pal["iron_dark"]
-	ci.draw_colored_polygon(chamfer(r, c), Color(fill, 0.9 * alpha))
-	ci.draw_polyline(_closed(chamfer(r, c)), Color(pal["iron"] as Color, alpha), 4.0, true)
-	ci.draw_polyline(_closed(chamfer(r.grow(-1.0), c)), Color(pal["iron_light"] as Color, 0.55 * alpha), 1.0, true)
-	var inner: Color = line if line is Color else pal["brass"]
-	ci.draw_polyline(_closed(chamfer(r.grow(-5.0), maxf(c - 2.0, 1.0))), Color(inner, 0.7 * alpha), 1.0, true)
+	var dark: Color = pal["iron_dark"]
+	var pts := chamfer(r, c)
+	var cols := PackedColorArray()
+	for p: Vector2 in pts:
+		var k := clampf((p.y - r.position.y) / maxf(r.size.y, 1.0), 0.0, 1.0)
+		cols.append(Color((pal["iron"] as Color).lerp(dark, k), (0.78 + 0.12 * k) * alpha))
+	ci.draw_polygon(pts, cols)
+	if line is Color:
+		ci.draw_polyline(_closed(pts), Color(line as Color, (line as Color).a * alpha), 2.0, true)
+	else:
+		ci.draw_polyline(_closed(pts), Color(pal["ink"] as Color, 0.16 * alpha), 1.0, true)
 
 
-## Points d'une ogive (arc brisé équilatéral) inscrite dans `r` : pieds droits puis deux arcs de rayon = largeur.
-static func lancet(r: Rect2, steps := 10) -> PackedVector2Array:
-	var w := r.size.x
-	var spring := r.position.y + w * 0.8660254
-	var pts := PackedVector2Array([Vector2(r.position.x, r.end.y), Vector2(r.position.x, spring)])
-	var c_left := Vector2(r.end.x, spring)
-	for i in range(1, steps + 1):
-		var a := PI - (PI / 3.0) * float(i) / float(steps)
-		pts.append(c_left + Vector2(cos(a), -sin(a)) * w)
-	var c_right := Vector2(r.position.x, spring)
-	for i in range(1, steps + 1):
-		var a := PI / 3.0 - (PI / 3.0) * float(i) / float(steps)
-		pts.append(c_right + Vector2(cos(a), -sin(a)) * w)
-	pts.append(Vector2(r.end.x, r.end.y))
-	return pts
+## Biseau de fer des capacités du HUD de combat (`assets/ui/v3/bezel.png`, même dessin que `hud_ability_icon.gd`) :
+## fond sombre au milieu, biseau par-dessus. Renvoie le carré intérieur, où poser un glyphe.
+static func bezel(ci: CanvasItem, r: Rect2, alpha := 1.0) -> Rect2:
+	var inner := Rect2(r.position + r.size * 0.15, r.size * 0.7)
+	ci.draw_rect(inner, Color(0.03, 0.035, 0.045, 0.92 * alpha))
+	if _bezel_tex == null:
+		_bezel_tex = load(BEZEL) as Texture2D
+	if _bezel_tex != null:
+		ci.draw_texture_rect(_bezel_tex, r, false, Color(1, 1, 1, alpha))
+	return inner
 
 
-## Niche en ogive : fond, montants de fer, filet intérieur `line`.
-static func arch(ci: CanvasItem, r: Rect2, pal: Dictionary, line: Color, alpha := 1.0, lit := false) -> void:
-	var fill: Color = (pal["iron_dark"] as Color).lerp(pal["iron"] as Color, 0.35 if lit else 0.0)
-	ci.draw_colored_polygon(lancet(r), Color(fill, 0.93 * alpha))
-	ci.draw_polyline(_closed(lancet(r)), Color(pal["iron"] as Color, alpha), 6.0, true)
-	ci.draw_polyline(_closed(lancet(r.grow(-1.5))), Color(pal["iron_light"] as Color, 0.6 * alpha), 1.0, true)
-	ci.draw_polyline(_closed(lancet(r.grow(-7.0))), Color(line, (0.95 if lit else 0.55) * alpha), 2.0 if lit else 1.0, true)
+## Secteur d'attente sur un carré (comme une recharge) : la part `ratio` (1 = tout le tour) reste voilée, depuis midi
+## dans le sens des aiguilles ; le voile se vide quand l'attente finit.
+static func sector(ci: CanvasItem, r: Rect2, ratio: float, color: Color) -> void:
+	var k := clampf(ratio, 0.0, 1.0)
+	if k <= 0.0:
+		return
+	var c := r.get_center()
+	var radius := r.size.length() * 0.5
+	var steps := maxi(int(48.0 * k), 2)
+	var pts := PackedVector2Array([c])
+	for i in steps + 1:
+		var a := -PI * 0.5 + TAU * (1.0 - k) + TAU * k * float(i) / float(steps)
+		var p := c + Vector2(cos(a), sin(a)) * radius
+		pts.append(Vector2(clampf(p.x, r.position.x, r.end.x), clampf(p.y, r.position.y, r.end.y)))
+	ci.draw_colored_polygon(pts, color)
 
 
 ## Écusson (allié) inscrit dans `r`.
@@ -101,9 +118,13 @@ static func lozenge_points(r: Rect2) -> PackedVector2Array:
 
 
 ## Forme d'équipe pleine, cernée de noir : `ally` vrai = écusson, faux = losange. La forme porte l'équipe, la couleur
-## la renforce (lisible en daltonisme).
-static func team_shape(ci: CanvasItem, ally: bool, r: Rect2, color: Color) -> void:
+## la renforce (lisible en daltonisme). `hollow` : forme évidée (contour seul), pour un héros à terre.
+static func team_shape(ci: CanvasItem, ally: bool, r: Rect2, color: Color, hollow := false) -> void:
 	var pts := shield_points(r) if ally else lozenge_points(r)
+	if hollow:
+		ci.draw_polyline(_closed(pts), Color(0, 0, 0, 0.9 * color.a), 4.0, true)
+		ci.draw_polyline(_closed(pts), color, 2.0, true)
+		return
 	ci.draw_colored_polygon(pts, color)
 	ci.draw_polyline(_closed(pts), Color(0, 0, 0, 0.9 * color.a), 2.0, true)
 	if ally:
@@ -246,27 +267,30 @@ static func glyph(ci: CanvasItem, id: String, r: Rect2, color: Color) -> void:
 			ci.draw_colored_polygon(lozenge_points(r.grow(-r.size.x * 0.2)), color)
 
 
-## Rivet rond : ornement du HUD PvP (le losange est réservé à l'adversaire).
-static func rivet(ci: CanvasItem, at: Vector2, radius: float, color: Color) -> void:
-	ci.draw_circle(at, radius, Color(0, 0, 0, 0.8 * color.a))
-	ci.draw_circle(at, radius - 1.5, color)
-	ci.draw_circle(at - Vector2(radius, radius) * 0.25, radius * 0.3, Color(1, 1, 1, 0.5 * color.a))
-
-
-## Filet horizontal coupé d'un rivet au milieu.
+## Filet horizontal fondu aux deux bouts (comme le filet sous la vague du HUD de combat), sans ornement.
 static func rule(ci: CanvasItem, center: Vector2, half: float, color: Color, width := 1.0) -> void:
-	ci.draw_line(Vector2(center.x - half, center.y), Vector2(center.x - 9.0, center.y), Color(color, 0.8 * color.a), width)
-	ci.draw_line(Vector2(center.x + 9.0, center.y), Vector2(center.x + half, center.y), Color(color, 0.8 * color.a), width)
-	rivet(ci, center, 4.5, color)
+	var steps := 8
+	for i in steps:
+		var t0 := float(i) / float(steps)
+		var t1 := float(i + 1) / float(steps)
+		var a := color.a * (1.0 - absf((t0 + t1) - 1.0))
+		ci.draw_line(Vector2(center.x - half + 2.0 * half * t0, center.y), Vector2(center.x - half + 2.0 * half * t1, center.y),
+			Color(color, a), width)
 
 
-## Cabochon de touche (même idée que les touches du HUD de combat) : plaque à pans coupés et libellé. `pos` = coin haut
-## gauche ; renvoie la largeur dessinée. `line` : filet (froid de l'arène quand l'action est possible).
+## Cabochon de touche, le même que sous les capacités du HUD de combat v3 (`hud_ability_icon.gd > _ready_forged`) :
+## fond sombre, filet bronze fin, coins arrondis, police technique. `pos` = coin haut gauche ; renvoie la largeur.
+## `line` : filet plus épais à cette couleur (froid de l'arène quand l'action est possible : la forme change aussi).
 static func keycap(ci: CanvasItem, pos: Vector2, label: String, px: int, pal: Dictionary, alpha := 1.0, line: Variant = null) -> float:
-	var font := UiFonts.celeste_number()
-	var w := maxf(text_width(font, label, px) + 20.0, float(px) * 1.5)
-	var h := float(px) * 1.5
-	plate(ci, Rect2(pos, Vector2(w, h)), 6.0, pal, alpha, line)
+	var font := UiFonts.celeste_tech()
+	var w := keycap_width(label, px)
+	var h := keycap_height(px)
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.05, 0.045, 0.04, 0.92 * alpha)
+	box.border_color = Color(line as Color, alpha) if line is Color else Color(CAP_LINE, alpha)
+	box.set_border_width_all(2 if line is Color else 1)
+	box.set_corner_radius_all(3)
+	ci.draw_style_box(box, Rect2(pos, Vector2(w, h)))
 	text(ci, font, pos + Vector2(0.0, (h - float(px) * 1.26) * 0.5), label, px, Color(pal["ink"] as Color, alpha),
 		HORIZONTAL_ALIGNMENT_CENTER, w)
 	return w
@@ -274,7 +298,12 @@ static func keycap(ci: CanvasItem, pos: Vector2, label: String, px: int, pal: Di
 
 ## Largeur d'un cabochon pour `label` à `px`.
 static func keycap_width(label: String, px: int) -> float:
-	return maxf(text_width(UiFonts.celeste_number(), label, px) + 20.0, float(px) * 1.5)
+	return maxf(text_width(UiFonts.celeste_tech(), label, px) + 16.0, float(px) * 1.6)
+
+
+## Hauteur d'un cabochon à `px` (26 px pour 18 px : celle du HUD de combat).
+static func keycap_height(px: int) -> float:
+	return float(px) * 1.45
 
 
 ## Texte réparti AU MOT sur plusieurs lignes d'au plus `width` px (un mot plus long que la ligne reste entier).

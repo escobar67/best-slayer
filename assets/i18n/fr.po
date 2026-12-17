@@ -5299,7 +5299,7 @@ msgid "pvp.guide.pressure"
 msgstr "Trop de monstres : au-delà du seuil, votre Foreuse perd des PV."
 
 msgid "pvp.guide.rancune"
-msgstr "Vous avez de la Rancune : {key} pour envoyer des monstres chez l'adversaire."
+msgstr "La chausse-trape près de vos capacités, c'est la Rancune : {key} pour envoyer des monstres chez eux."
 
 msgid "pvp.guide.breach"
 msgstr "La Brèche est ouverte : allez affronter l'équipe adverse."
@@ -5312,3 +5312,15 @@ msgstr "Boss commun dans la fosse : l'équipe qui le blesse le plus gagne la ré
 
 msgid "pvp.guide.sudden"
 msgstr "Mort subite : les deux Foreuses s'usent. Tenez plus longtemps que l'adversaire."
+
+msgid "pvp.hud.boss_sign"
+msgstr "BOSS"
+
+msgid "pvp.hud.over"
+msgstr "+{n}"
+
+msgid "pvp.hud.curse_chip"
+msgstr "{curse}  {s} s"
+
+msgid "pvp.msg.overflow_line"
+msgstr "Notre moitié déborde : notre Foreuse perd des PV"
