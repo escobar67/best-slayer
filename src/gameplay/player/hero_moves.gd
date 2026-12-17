@@ -321,6 +321,7 @@ func _release_push(forward: Vector3, ratio: float) -> void:
 	var half := float(c.get("half_angle_deg", 55.0))
 	var origin: Vector3 = player.global_position
 	var hits := 0
+	HitQuery.direct(player)   # coup direct : rembobiné en Débordement en ligne (lot 10)
 	for node: Node3D in HitQuery.wedge(player.get_world_3d(), origin, forward, reach, half, HitQuery.LAYER_ENEMY, [player]):
 		if Combat.hit(node, scaled(c.get("damage", 20.0), ratio), origin, scaled(c.get("knockback", 20.0), ratio),
 				player.call("_hero_opts", {"tag": "poussee"})) > 0:
@@ -428,6 +429,7 @@ func _rising_slash(forward: Vector3, c: Dictionary, damage_mult := 1.0) -> void:
 	player.velocity.y *= float(c.get("jump_mult", 1.15))
 	var origin: Vector3 = player.global_position
 	var hits := 0
+	HitQuery.direct(player)   # coup direct : rembobiné en Débordement en ligne (lot 10)
 	for node: Node3D in HitQuery.wedge(player.get_world_3d(), origin, forward, float(player.call("melee_reach")),
 			float(c.get("half_angle_deg", 60.0)), HitQuery.LAYER_ENEMY, [player]):
 		if Combat.hit(node, float(c.get("damage", 14.0)) * damage_mult, origin, float(c.get("knockback", 6.0)),
@@ -449,6 +451,7 @@ func _ember_rise(c: Dictionary) -> void:
 	var kit: RefCounted = player.get("_roster_kit")
 	var center: Vector3 = kit.call("_floor_point", player.global_position) if kit else player.global_position
 	var radius := float(c.get("radius", 2.6))
+	HitQuery.direct(player)   # coup direct : rembobiné en Débordement en ligne (lot 10)
 	for node: Node3D in HitQuery.disc(player.get_world_3d(), center, radius, HitQuery.LAYER_ENEMY, [player]):
 		Combat.hit(node, float(c.get("damage", 10.0)), center, float(c.get("knockback", 10.0)),
 			player.call("_hero_opts", {"tag": "envol_braise", "type": "feu", "area": true}))
@@ -606,6 +609,7 @@ func plunge_line(center: Vector3, dir: Vector3, start_dist: float, already_hit: 
 	var flat := Vector3(dir.x, 0.0, dir.z).normalized()
 	var length := float(c.get("length", 4.5))
 	var hits := 0
+	HitQuery.direct(player)   # coup direct : rembobiné en Débordement en ligne (lot 10)
 	for node: Node3D in HitQuery.box(player.get_world_3d(), center, flat, start_dist + length, float(c.get("half_width", 1.2)),
 			HitQuery.LAYER_ENEMY, [player]):
 		var offset := node.global_position - center
@@ -675,6 +679,7 @@ func tick_dive() -> void:
 	var damage := dive_damage(float(c.get("damage", 18.0)), float(c.get("damage_per_bounce", 4.0)), dive_bounces)
 	damage *= float(player.call("stat", "pique_damage_mult"))
 	var hits := 0
+	HitQuery.direct(player)   # coup direct : rembobiné en Débordement en ligne (lot 10)
 	for node: Node3D in HitQuery.sweep(player.get_world_3d(), from, to, float(c.get("hit_radius", 0.9)),
 			HitQuery.LAYER_ENEMY, [player]):
 		var key := node.get_instance_id()

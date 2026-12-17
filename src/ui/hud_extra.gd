@@ -14,6 +14,7 @@ const OfferIndicator := preload("res://src/ui/offer_indicator.gd")
 const HudAllies := preload("res://src/ui/hud_allies.gd")
 const HudBossBar := preload("res://src/ui/hud_boss_bar.gd")
 const HudBossShow := preload("res://src/ui/hud_boss_show.gd")
+const HudForgeSkin := preload("res://src/ui/hud_forge_skin.gd")
 const BossArrival := preload("res://src/vfx/boss_arrival.gd")
 const BossDoorArrival := preload("res://src/vfx/boss_door_arrival.gd")
 const BossLeapArrival := preload("res://src/vfx/boss_leap_arrival.gd")
@@ -26,6 +27,8 @@ const STAGGER_COLOR := UiTheme.IVORY
 const STUNNED_COLOR := Color(1.0, 1.0, 1.0)
 
 var hud: Node
+var _cinematic_alpha: Dictionary = {}
+var _cinematic_tween: Tween
 var wave_manager: Node
 var _player: Node
 
@@ -51,6 +54,8 @@ var _seed_label: Label
 var _respawn_left := -1.0
 var _clock: Label
 var _streak_label: Label
+## Série du HUD v3 (hud_streak.gd) ; null avec le HUD Céleste.
+var _streak: Control
 ## Offres en réserve (« ◆ OFFRE ×N [C] », plan multijoueur E05b).
 var _offers: Control
 var _rerolls_label: Label
@@ -123,6 +128,8 @@ func _build() -> void:
 	_rerolls_label = _label("", UiTheme.TEXT_SECONDARY_MIN, Color(UiTheme.IVORY, 0.9))
 	_place(_rerolls_label, Control.PRESET_BOTTOM_LEFT, 26.0, -38.0, 360.0, -14.0)
 	add_child(_rerolls_label)
+	if hud != null and HudForgeSkin.enabled(hud.get("cfg")):
+		_apply_forged()
 	# Graine : déplacée dans le tableau de bord (Tab) ; conservée ici masquée pour les outils
 	_seed_label = _label("", UiTheme.TEXT_SECONDARY_MIN, Color(0.8, 0.8, 0.85, 0.7))
 	_seed_label.visible = false
@@ -175,6 +182,55 @@ func _build() -> void:
 	_boss_show = HudBossShow.new()
 	add_child(_boss_show)
 	move_child(_boss_show, 0)   # sous le reste du HUD : la barre reste visible par-dessus les bandes cinéma
+	_boss_show.cinematic_changed.connect(_on_cinematic)
+
+
+## Entrée de boss : tout le HUD de combat s'efface sous les bandes cinéma, sauf la barre du boss et sa carte-titre,
+## puis revient quand les bandes se retirent.
+func _on_cinematic(on: bool) -> void:
+	if hud == null:
+		return
+	var targets: Array[CanvasItem] = []
+	for n in hud.get_children():
+		if n is CanvasItem and n != hud.get("root"):
+			targets.append(n)
+	for n in (hud.get("root") as Node).get_children():
+		if n is CanvasItem and n != self:
+			targets.append(n)
+	for n in get_children():
+		if n is CanvasItem and n != _boss_box and n != _boss_show:
+			targets.append(n)
+	if _cinematic_tween != null and _cinematic_tween.is_valid():
+		_cinematic_tween.kill()
+		_cinematic_tween = null
+	if on:
+		# Fondu court puis masquage : l'opacité de chaque élément est rendue telle quelle, pour ne pas contrarier
+		# ses propres fondus (annonces, barre de compétences, écran de fin).
+		var faded: Array[CanvasItem] = []
+		for c in targets:
+			if c.visible and not _cinematic_alpha.has(c):
+				_cinematic_alpha[c] = c.modulate.a
+				faded.append(c)
+		if faded.is_empty():
+			return
+		_cinematic_tween = create_tween().set_parallel(true)
+		for c in faded:
+			_cinematic_tween.tween_property(c, "modulate:a", 0.0, 0.25)
+		_cinematic_tween.chain().tween_callback(_hide_cinematic_targets)
+		return
+	_hide_cinematic_targets()
+	for c in _cinematic_alpha:
+		if is_instance_valid(c):
+			(c as CanvasItem).visible = true
+	_cinematic_alpha.clear()
+
+
+## Masque les éléments effacés par l'entrée de boss et leur rend leur opacité d'avant.
+func _hide_cinematic_targets() -> void:
+	for c in _cinematic_alpha:
+		if is_instance_valid(c):
+			(c as CanvasItem).visible = false
+			(c as CanvasItem).modulate.a = float(_cinematic_alpha[c])
 
 
 static func _place(c: Control, preset: Control.LayoutPreset, l: float, t: float, r: float, b: float) -> void:
@@ -286,7 +342,41 @@ func _refresh_coop_downs() -> void:
 
 func _on_streak(streak: int, bonus: float) -> void:
 	_streak_label.text = HudModel.streak_text(streak, bonus)
-	_streak_label.visible = streak > 0
+	_streak_label.visible = streak > 0 and _streak == null
+	if _streak != null:
+		_streak.call("show_streak", streak, bonus)
+
+
+## HUD v3 « fer forgé » (hud_forge_skin.gd) : série en grand en haut à gauche, chrono sous le filet de la vague,
+## vies à côté de la vie, relances sous l'XP. Les plaques de coin disparaissent.
+func _apply_forged() -> void:
+	var v: Array = (HudForgeSkin.settings(hud.get("cfg")).get("vitals", [58.0, -120.0, 576.0])) as Array
+	var left := float(v[0])
+	var top := float(v[1])
+	_streak = preload("res://src/ui/hud_streak.gd").new()
+	_streak.name = "Streak"
+	add_child(_streak)
+	_place(_streak, Control.PRESET_TOP_LEFT, left, 30.0, left + 360.0, 150.0)
+	_place(_clock, Control.PRESET_CENTER_TOP, -200.0, 86.0, 200.0, 110.0)
+	_clock.add_theme_color_override("font_color", HudForgeSkin.INK)
+	_clock.add_theme_constant_override("outline_size", 0)
+	_clock.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_clock.add_theme_constant_override("shadow_offset_y", 2)
+	_lives_plate.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_rerolls_plate.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_place(_lives_label, Control.PRESET_BOTTOM_LEFT, left + 150.0, top - 34.0, left + 300.0, top - 2.0)
+	_lives_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_lives_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_lives_label.add_theme_font_size_override("font_size", 20)
+	_lives_label.add_theme_constant_override("outline_size", 0)
+	_lives_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_lives_label.add_theme_constant_override("shadow_offset_y", 2)
+	_place(_rerolls_label, Control.PRESET_BOTTOM_LEFT, left, top + 50.0, left + 300.0, top + 74.0)
+	_rerolls_label.add_theme_color_override("font_color", Color(HudForgeSkin.INK, 0.7))
+	_rerolls_label.add_theme_constant_override("outline_size", 0)
+	_rerolls_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_rerolls_label.add_theme_constant_override("shadow_offset_y", 1)
+	_place(_offers, Control.PRESET_BOTTOM_LEFT, left, top - 48.0, left, top - 48.0)
 
 
 func _on_lives(lives: int) -> void:

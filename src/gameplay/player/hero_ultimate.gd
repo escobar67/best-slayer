@@ -22,6 +22,9 @@ const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const SevereFx := preload("res://src/vfx/severe_fx.gd")
 const BrecheFx := preload("res://src/vfx/breche_fx.gd")
 const DemainFx := preload("res://src/vfx/demain_fx.gd")
+const GameData := preload("res://src/core/game_data.gd")
+const PvpRules := preload("res://src/gameplay/pvp/pvp_combat_rules.gd")
+const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 
 ## Le héros (`player.gd`) : son état est lu et écrit ici.
 var _h: CharacterBody3D
@@ -35,7 +38,17 @@ func _init(host: CharacterBody3D = null) -> void:
 ## Combat n'émet `hit_landed` que sur le serveur : la jauge est tenue par l'autorité (TR-heros-002).
 func on_hit_landed(packet: RefCounted, target: Object) -> void:
 	if packet.source == _h and not _h._dead and target != _h:
-		_h._ult.gain_hit(packet.tag)
+		if _h.pvp_team == "":
+			_h._ult.gain_hit(packet.tag)
+		elif not (packet.tag in _h._ult.ultimate_tags):
+			# Débordement (audit du 2026-12-13 §4.4) : face à un héros, 1 point par tranche de PV max retirée ; sur les
+			# monstres, le gain du PvE × `ult_monster_gain_mult`
+			var combat: Dictionary = GameData.get_domain("pvp").get("combat", {})
+			if PvpHeroCombat.is_duel(packet, target):
+				_h._ult.add(PvpRules.ult_points(PvpHeroCombat.exact_damage(packet), float(target.get("max_health")),
+					float(combat.get("ult_gain_per_hp_share_dealt", 0.04))))
+			else:
+				_h._ult.gain_scaled("hit", float(combat.get("ult_monster_gain_mult", 1.0)))
 		# Seul un coup qui a vraiment reçu le bonus dépense l'esquive lue (audit 2026-12-04 point 24)
 		if _h._read_ticks > 0 and packet.empowered:
 			_h._spend_read_dodge(target)
@@ -59,6 +72,7 @@ func begin(windup_ticks: int, hop: bool) -> void:
 	_h._moves.cancel()   # l'ultime part : charge et piqué s'arrêtent
 	_h._ult.consume()
 	_h._ult_local_at = _h._sim_tick
+	_h.break_spawn_guard()   # lancer l'ultime est une attaque (P-Réapparition, PvP)
 	_h._ult_windup_left = float(u.get("windup", 0.3))
 	if windup_ticks >= 0:
 		_h._ult_windup_ticks = windup_ticks
@@ -111,6 +125,11 @@ func release() -> void:
 	var u: Dictionary = _h.hero.get("ultimate", {})
 	_h._cam_rig.release_cast()
 	_h._hurt_ticks = maxi(_h._hurt_ticks, _h._sec_to_ticks(float(u.get("invulnerability", 0.5)) - float(u.get("windup", 0.3))))
+	if _h.pvp_team != "":
+		# Débordement (P-Ult, lot 9) : face aux héros, invulnérabilité totale bornée (`ult_invuln_total_max_s`)
+		var after: int = PvpRules.ult_invuln_ticks(float(u.get("windup", 0.3)), float(u.get("invulnerability", 0.5)),
+			GameData.get_domain("pvp").get("combat", {}), int(_h.TICKS_PER_SECOND))[1]
+		_h._duel_invuln_ticks = maxi(_h._duel_invuln_ticks, after)
 	if _h._roster_kit:
 		_h._roster_kit.ultimate(_h.aim_forward())
 		if _h.hero_id == "severe" and SevereFx.enabled(_h):

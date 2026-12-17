@@ -46,6 +46,11 @@ func gain(event: String, count := 1) -> float:
 	return add(float(gains.get(event, 0.0)) * maxi(count, 0))
 
 
+## Gain d'un événement multiplié par `mult` (Débordement : gains sur les monstres ×`ult_monster_gain_mult`).
+func gain_scaled(event: String, mult: float) -> float:
+	return add(float(gains.get(event, 0.0)) * maxf(mult, 0.0))
+
+
 ## Gain d'un coup porté : ignoré si son étiquette est celle de l'ultime.
 func gain_hit(tag: String) -> float:
 	if tag in ultimate_tags:

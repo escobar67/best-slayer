@@ -5,7 +5,9 @@ extends SceneTree
 ##   mutations   Fantassin et Brèche, arme au rang 2 : mutations débloquées (Brèche : une déjà active) ;
 ##   pauvre      Fantassin, 20 or et 0 ferrite : achats impossibles, motif affiché ;
 ##   maitrise    Sévère, une voie au maximum et deux mutations actives (cartes « Maîtrisée » / « Active ») ;
-##   tout        toutes les variantes ci-dessus.
+##   tout        toutes les variantes ci-dessus ;
+##   objets      onglet Objets v3 (2026-12-15), en français : trois objets et 3 sèves, puis un objet enchanté, puis sans objet ;
+##   v3          fiche v3 de l'onglet Arme (2026-12-14), en français : Fantassin au rang 1, puis rang 2 (mutations).
 ## La résolution vient de --resolution.
 ## Linux :
 ##   xvfb-run -a -s "-screen 0 1920x1080x24" <godot> --path . --rendering-driver opengl3 --resolution 1920x1080 \
@@ -44,6 +46,20 @@ func _shot(name: String) -> void:
 
 
 func _run() -> void:
+	if _variant == "objets":
+		TranslationServer.set_locale("fr")
+		await _objets(true)
+		await _objets(false)
+		quit()
+		return
+	if _variant == "v3":
+		TranslationServer.set_locale("fr")
+		await _forge("fantassin", "v3-fantassin", func(first: String) -> Dictionary:
+			return {"gold": 400, "ferrite": 12, "bones": 1, "tracks": {first: 1}})
+		await _forge("fantassin", "v3-mutations", func(first: String) -> Dictionary:
+			return {"gold": 400, "ferrite": 12, "bones": 1, "tracks": {first: 2}, "mutations": ["tranchant"]})
+		quit()
+		return
 	if _variant == "" or _variant == "tout":
 		for hero in HEROES:
 			await _forge(hero, hero, func(first: String) -> Dictionary:
@@ -79,5 +95,36 @@ func _forge(hero: String, shot: String, forge_for: Callable) -> void:
 	shop.call("open")
 	await _wait(20)
 	await _shot(shot)
+	shop.call("_close")
+	await _wait(5)
+
+
+## Onglet Objets v3 : `with_items` pose trois objets et 3 sèves (captures « objets » puis « objets-enchante »), sinon aucun (« objets-vide »).
+func _objets(with_items: bool) -> void:
+	root.get_node("MatchSettings").set("hero", "fantassin")
+	change_scene_to_file(ARENA)
+	await _wait(45)
+	var player := get_first_node_in_group("player") as CharacterBody3D
+	player.set("_hurt_left", 9999.0)
+	var director: Node = current_scene.get_node("WaveManager")
+	director.call("_enter", director.Phase.BREAK)
+	var server: Node = current_scene.get_node("MatchServer")
+	if with_items:
+		var ItemDB := load("res://src/gameplay/progression/item_database.gd")
+		for id: String in ["lame_aiguisee", "bottes_legeres", "coeur_robuste"]:
+			for item: Dictionary in ItemDB.data()["items"]:
+				if str(item["id"]) == id:
+					player.call("add_item", item.duplicate(true))
+		server.call("grant", 1, {"sap": 3})
+	var shop: Node = current_scene.get_node("HUD/ForgeShop")
+	shop.call("open")
+	await _wait(10)
+	(shop.get("_tab_items") as Button).pressed.emit()
+	await _wait(20)
+	await _shot("objets" if with_items else "objets-vide")
+	if with_items:
+		(shop.get("sheet").get("_forge") as Button).pressed.emit()
+		await _wait(20)
+		await _shot("objets-enchante")
 	shop.call("_close")
 	await _wait(5)

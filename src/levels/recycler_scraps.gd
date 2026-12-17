@@ -157,6 +157,27 @@ static func plan_floor(seed_value: int, c: Dictionary, is_free: Callable, avoid:
 			if ok and is_free.call(pos, Vector3(foot, 0.5, foot), yaw):
 				out.append({"model": model, "pos": pos, "yaw": yaw, "scale": sc})
 				break
+	# Un secteur sans place libre (décor, épaves) ne doit pas faire tomber le compte sous `count`. Rattrapage
+	# n'importe où dans l'anneau, avec le même espacement, borné en essais.
+	var spare := tries * count
+	while out.size() < count and spare > 0:
+		spare -= 1
+		var a2 := rng.range_f(0.0, TAU)
+		var pos2 := Vector2(cos(a2), sin(a2)) * rng.range_f(maxf(float(band[0]), clear_m + foot), float(band[1]))
+		var yaw2 := rng.range_f(0.0, TAU)
+		var sc_band2: Array = f.get("scale", [0.4, 0.55])
+		var sc2 := rng.range_f(float(sc_band2[0]), float(sc_band2[1]))
+		var model2 := str(models[rng.int_range(0, models.size() - 1)])
+		var ok2 := true
+		for o: Dictionary in out:
+			if pos2.distance_to(o["pos"]) < spacing:
+				ok2 = false
+				break
+		for p: Vector2 in avoid:
+			if ok2 and pos2.distance_to(p) < spacing:
+				ok2 = false
+		if ok2 and is_free.call(pos2, Vector3(foot, 0.5, foot), yaw2):
+			out.append({"model": model2, "pos": pos2, "yaw": yaw2, "scale": sc2})
 	return out
 
 

@@ -1,0 +1,12 @@
+MESUREPVP profil : +100 ms injectes par poste, perte 1.0 %, rembobinage max 150 ms, interpolation PvP 66 ms, 93 s
+MESUREPVP RTT (application) : mediane 115.0 ms, p95 122.0, p99 125.7, gigue 4.8, n=865
+MESUREPVP coup porte (invite) -> applique chez la victime (hote) : mediane 97.8 ms, p95 129.9, p99 181.8, n=68
+MESUREPVP coup applique (hote) -> vu par l'invite touche : mediane 93.9 ms, p95 127.5, p99 188.9, n=82
+MESUREPVP coup porte -> confirmation revenue chez l'attaquant : mediane 200.0 ms, p95 230.9, p99 315.6, n=68
+MESUREPVP justesse du rembobinage (cm, vu par l'invite / juge par l'hote) : mediane 0.3, p95 33.1 ; sans rembobinage : mediane 0.7, p95 76.2 ; victime deja partie de : mediane 0.0, p95 44.2 (n=68)
+MESUREPVP hote : montant 11.10 ko/s, descendant 6.90 ko/s, paquet envoye 175 o, recu 79 o, instantane 163 o, 17.6 instantanes/s, 46 s au debit de repli, perte ENet moyenne 4.7 % (max 7.8 %)
+MESUREPVP rembobinage : {"added":2,"removed":2,"rewound":363}, coups heros -> heros appliques 168
+MESUREPVP invite 2 : RTT mediane 115.0 / p95 122.0 / p99 125.7, rembobinage 150 ms (plafond atteint des 17 ms d'aller-retour), montant 7.05 ko/s, descendant 11.31 ko/s
+MESUREPVP invite 2 : coups predits 109, refuses par l'hote 41, appliques sans prediction 3, delais negatifs 1 + 0, allers-retours ecartes 0, pertes simulees 37
+MESUREPVP invite 2 : interpolation 100 ms, arrets d'interpolation 6 (800 ms en tout)
+MESUREPVP invite 2 : prediction rejouee 397 fois, lissee 169, recalee 9, ecart moyen 4.75 cm, max 2849.57 cm

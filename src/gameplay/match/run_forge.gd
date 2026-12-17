@@ -210,11 +210,12 @@ static func _has_source(block: RefCounted, item_stats: Dictionary, source: Strin
 
 ## Propositions pour l'objet `item_id` : tirées dans `rng` (flux `craft:<slot>`) au premier appel, puis gardées.
 ## Objet déjà enchanté : aucune proposition. Sans flux (client) : les propositions déjà gardées seulement.
-func enchant_choices(item_id: String, rng: GameRng = null) -> Array:
+## `family` : famille du pouvoir (loot_items.json) ; ses bonus fixes, sinon un tirage dans `fallback`.
+func enchant_choices(item_id: String, rng: GameRng = null, family := "") -> Array:
 	if enchants.has(item_id):
 		return []
 	if not enchant_offers.has(item_id) and rng != null:
-		enchant_offers[item_id] = Enchantments.draw(rng)
+		enchant_offers[item_id] = Enchantments.draw(rng, {}, family)
 	return (enchant_offers.get(item_id, []) as Array).duplicate()
 
 

@@ -18,6 +18,9 @@ const Model := preload("res://src/ui/forge_shop_model.gd")
 const LocalInput := preload("res://src/gameplay/player/local_input.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const Enchantments := preload("res://src/gameplay/items/enchantments.gd")
+const HudForgeSkin := preload("res://src/ui/hud_forge_skin.gd")
+const ForgeSheet := preload("res://src/ui/forge_sheet.gd")
+const GameData := preload("res://src/core/game_data.gd")
 
 ## Valeur « après » d'une amélioration (même vert que les aperçus des cartes d'objet).
 const BETTER := Color(0.55, 0.95, 0.6)
@@ -113,6 +116,9 @@ var _tracks_for := ""
 var _paused_by_me := false
 ## Lecteur d'entrées du héros local retenu pendant que l'écran est ouvert (coop : aucune commande ne passe derrière).
 var _held_input: Node
+## Onglet Arme v3 (maquette forge v5) quand `hud.json > forged_hud` est actif ; null sinon (ancienne plaque).
+var sheet: Control
+var _plate_center: Control
 
 
 func _ready() -> void:
@@ -207,6 +213,7 @@ func open() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_status.text = ""
 	_panel.show()
+	_fade_hud(true)
 	_refresh()
 	_focus_available()
 
@@ -215,6 +222,7 @@ func _close() -> void:
 	if not _panel.visible:
 		return
 	_panel.hide()
+	_fade_hud(false)
 	if _paused_by_me:
 		server.set_paused(false)
 	_paused_by_me = false
@@ -236,16 +244,21 @@ func _build() -> void:
 	_panel.color = Color(0.04, 0.03, 0.05, 0.92)
 	add_child(_panel)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_panel.add_child(UiTheme.backdrop("bg_forge", 0.95))
+	var forged := HudForgeSkin.enabled(GameData.get_domain("hud"))
+	if forged:
+		_panel.color = Color(0, 0, 0, 0)   # v3 : pas d'image de fond, le jeu reste visible sous le voile
+	else:
+		_panel.add_child(UiTheme.backdrop("bg_forge", 0.95))
 	# Voile sombre : le fond reste une ambiance, la plaque porte la lecture
 	var veil := ColorRect.new()
-	veil.color = Color(0.0, 0.0, 0.0, 0.35)
+	veil.color = Color(0.0, 0.0, 0.0, 0.0 if forged else 0.35)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(veil)
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
 	_panel.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_plate_center = center
 	var plate := PanelContainer.new()
 	plate.name = "Plate"
 	plate.custom_minimum_size.x = PLATE_WIDTH
@@ -263,7 +276,52 @@ func _build() -> void:
 	_build_mutations(box)
 	_build_enchants(box)
 	_build_footer(box)
+	if HudForgeSkin.enabled(GameData.get_domain("hud")):
+		_build_sheet()
 	_panel.hide()
+
+
+## v3 : le jeu reste visible derrière la forge, mais le HUD de combat s'efface (il chevauchait la fiche).
+func _fade_hud(hidden: bool) -> void:
+	if sheet == null or get_parent() == null:
+		return
+	for n in get_parent().get_children():
+		if n is CanvasItem:
+			(n as CanvasItem).modulate.a = 0.0 if hidden else 1.0
+
+
+## Onglet Arme v3 : la fiche couvre l'écran ; l'ancienne plaque ne sert plus qu'à l'onglet Enchanter.
+func _build_sheet() -> void:
+	sheet = ForgeSheet.new()
+	sheet.name = "ForgeSheet"
+	_panel.add_child(sheet)
+	sheet.buy_requested.connect(_buy)
+	sheet.item_step.connect(_step_item)
+	sheet.enchant_requested.connect(_enchant_from_sheet)
+	sheet.tab_requested.connect(func(tab: String) -> void:
+		_tab = tab
+		_refresh()
+		_focus_available())
+
+
+## Onglet Objets v3 : objet précédent (−1) ou suivant (+1).
+func _step_item(step: int) -> void:
+	var items: Array = server.enchant_items(_slot())
+	if items.is_empty():
+		return
+	_enchant_index = posmod(Model.enchant_cursor(items, _enchant_index) + step, items.size())
+	_refresh()
+
+
+## Onglet Objets v3 : paie l'enchantement choisi ; l'écran reste sur l'objet enchanté.
+func _enchant_from_sheet(item_id: String, enchant_id: String) -> void:
+	_enchant_index = Model.enchant_cursor(server.enchant_items(_slot()), _enchant_index)
+	var reason: String = server.buy_enchant(_slot(), item_id, enchant_id)
+	var text: String = tr("forge.enchanted") if reason == "" else server.enchant_text(reason, _slot())
+	_status.text = text
+	sheet.call("set_status", text, BETTER if reason == "" else WARN)
+	_refresh()
+	sheet.call("focus_first")
 
 
 ## En-tête : titre et présentation de Vulcain 2.0 à gauche, arme à droite (la bourse est sur la ligne des onglets).
@@ -807,6 +865,12 @@ func _refresh_tabs() -> void:
 	_tracks_row.visible = weapon
 	_mutations.visible = weapon
 	_enchant_section.visible = not weapon and host
+	if sheet != null:
+		_plate_center.visible = false
+		sheet.visible = true
+		sheet.set("tab", _tab)
+		sheet.set("enchant_index", _enchant_index)
+		sheet.call("refresh", server, _slot())
 
 
 func _refresh_enchants() -> void:
@@ -1029,6 +1093,11 @@ func _buy(action: String) -> void:
 	_status.add_theme_color_override("font_color", BETTER if reason == "" else WARN)
 	if reason != "":
 		_status.text = server.forge_text(reason, action, _slot())
+	if sheet != null:
+		sheet.call("set_status", _status.text, BETTER if reason == "" else WARN)
+		if _tab == "weapon":
+			sheet.call("focus_first")
+			return
 	var focused := get_viewport().gui_get_focus_owner() as Button
 	if focused == null or focused.disabled or not focused.is_visible_in_tree():
 		_focus_available()
@@ -1036,9 +1105,15 @@ func _buy(action: String) -> void:
 
 func _focus_available() -> void:
 	var order: Array = []
+	if sheet != null:
+		sheet.call("focus_first")
+		return
 	if _tab == "items":
 		order.append_array(_enchant_buttons)
 		order.append_array([_enchant_next, _tab_weapon])
+	elif sheet != null:
+		sheet.call("focus_first")
+		return
 	else:
 		order.append_array(_track_buttons.values())
 		order.append_array([_edge, _echo])

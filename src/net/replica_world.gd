@@ -10,6 +10,8 @@ extends RefCounted
 
 const SnapshotCodec := preload("res://src/net/snapshot_codec.gd")
 const EventBatch := preload("res://src/net/event_batch.gd")
+const PvpStateCodec := preload("res://src/net/pvp_state_codec.gd")
+const PvpRewind := preload("res://src/net/pvp_rewind.gd")
 const InterpolationBuffer := preload("res://src/net/interpolation_buffer.gd")
 const NetClock := preload("res://src/net/net_clock.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
@@ -42,6 +44,10 @@ var server: Node
 var clock := NetClock.new()
 var bounds := {}
 var delay_ticks := 6.0
+## Débordement : délai d'interpolation demandé (ms, 0 hors PvP) et derniers écarts entre instantanés (ticks).
+var _pvp_delay_ms := 0.0
+var _gaps: Array[int] = []
+const PERIOD_WINDOW := 8
 ## Au-delà de ce saut d'un tick à l'autre (m), une réplique est posée sans vitesse (net.json > replica_snap_m).
 var snap_m := 3.0
 ## Audit point 51 : empreintes différentes de suite avant de demander une image complète (net.json >
@@ -96,6 +102,11 @@ func attach(arena_root: Node, wm: Node, match_server: Node, heroes: Array, cfg: 
 	server = match_server
 	bounds = SnapshotCodec.bounds_from(cfg)
 	delay_ticks = float(cfg.get("interp_delay_ms", 100.0)) / TICK_MS
+	if is_instance_valid(match_server) and str(match_server.get("team_mode")) == "pvp":
+		# Débordement (lot 10) : `pvp_interp_delay_ms`, jamais sous 2 périodes d'instantané (règle du projet) ; la
+		# période est ensuite MESURÉE (`_note_period`) : au repli à 15 /s le délai remonte tout seul à 133 ms
+		_pvp_delay_ms = float(cfg.get("pvp_interp_delay_ms", cfg.get("interp_delay_ms", 100.0)))
+		delay_ticks = PvpRewind.interp_ms(cfg) / TICK_MS
 	snap_m = float(cfg.get("replica_snap_m", snap_m))
 	resync_after = maxi(int(cfg.get("hash_resync_after", 0)), 0)
 	for h: Variant in heroes:
@@ -231,6 +242,8 @@ func on_snapshot(bytes: PackedByteArray, now_ms: int) -> bool:
 	if not SnapshotCodec.is_newer(tick, last_tick):
 		counters["old"] = int(counters["old"]) + 1
 		return false
+	if _pvp_delay_ms > 0.0 and last_tick >= 0:
+		_note_period(tick - last_tick)
 	last_tick = tick
 	last_snapshot = snap
 	counters["snapshots"] = int(counters["snapshots"]) + 1
@@ -308,6 +321,30 @@ func _compare_hash() -> void:
 		resync_needed.emit()
 
 
+## Débordement : période d'instantané mesurée = plus petit écart (ticks) des PERIOD_WINDOW derniers instantanés (une
+## perte allonge un écart, jamais le plus petit) ; le délai d'interpolation vaut au moins 2 périodes.
+func _note_period(gap: int) -> void:
+	if gap <= 0 or gap > 60:
+		return
+	_gaps.append(gap)
+	if _gaps.size() > PERIOD_WINDOW:
+		_gaps.pop_front()
+	delay_ticks = maxf(_pvp_delay_ms / TICK_MS, 2.0 * float(_gaps.min()))
+
+
+## Arrêt d'interpolation d'une réplique de héros : le tick d'affichage `t` a dépassé son dernier état reçu, elle est
+## tenue sur place jusqu'au prochain instantané (pas d'extrapolation). Compte les arrêts (`interp_stalls`) et leurs
+## ticks (`interp_stall_ticks`) ; mesure seulement.
+func _note_stall(e: Dictionary, t: float) -> void:
+	var buf := e["buf"] as InterpolationBuffer
+	var starved := not buf.is_empty() and t > float(buf.latest_tick())
+	if starved:
+		counters["interp_stall_ticks"] = int(counters.get("interp_stall_ticks", 0)) + 1
+		if not bool(e.get("starved", false)):
+			counters["interp_stalls"] = int(counters.get("interp_stalls", 0)) + 1
+	e["starved"] = starved
+
+
 ## Place les répliques au tick d'affichage (`interp_delay_ms` en arrière de l'hôte). À appeler à chaque tick.
 func process(delta: float, now_ms: int) -> void:
 	if not clock.is_synced():
@@ -317,6 +354,7 @@ func process(delta: float, now_ms: int) -> void:
 		if slot == predicted_slot:
 			continue   # héros prédit : il se déplace lui-même (E19)
 		var e: Dictionary = _heroes[slot]
+		_note_stall(e, t)
 		_place(e["node"], e["buf"], t, delta)
 		_release_frames(slot, e["node"], t)
 	for id: int in _entities:
@@ -528,6 +566,13 @@ func _apply_event(a: Array, live := true) -> void:
 		EventBatch.E_DOWNS:
 			if is_instance_valid(server) and server.has_method("apply_remote_downs"):
 				server.call("apply_remote_downs", a[1])
+		EventBatch.E_PVP, EventBatch.E_PVP_EVT:
+			# Débordement (lot 10) : état et événements du mode, rangés dans le miroir du directeur de l'invité
+			var pvp: Variant = wave_manager.get("versus_mirror") if is_instance_valid(wave_manager) else null
+			if pvp is Node and int(a[0]) == EventBatch.E_PVP:
+				(pvp as Node).call("apply_state", PvpStateCodec.decode(a[1]))
+			elif pvp is Node:
+				(pvp as Node).call("apply_event", str(a[1]), a[2])
 		EventBatch.E_TEAM:
 			if is_instance_valid(server) and server.has_method("apply_remote_team"):
 				server.call("apply_remote_team", a[1])

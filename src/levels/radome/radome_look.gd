@@ -7,6 +7,7 @@ const SKY_SHADER := preload("res://assets/shaders/radome/radome_sky.gdshader")
 const GameData := preload("res://src/core/game_data.gd")
 const ArenaGrade := preload("res://src/levels/arena/arena_grade.gd")
 const ArenaProbe := preload("res://src/levels/arena/arena_probe.gd")
+const ArenaAtmosphere := preload("res://src/levels/arena/arena_atmosphere.gd")
 
 ## Profil « AAA » lu au démarrage (vide sans le décor détaillé), environnement et soleil qu'il règle.
 var _look: Dictionary = {}
@@ -163,6 +164,10 @@ func apply_quality(video: Dictionary) -> void:
 	if _rim != null:
 		_rim.visible = quality >= 1
 	_set_accents(quality)
+	# Poussière dorée dans la lumière rasante (passe « AAA » du 2026-12-14, `look_* > atmosphere`)
+	var arena := get_parent() as Node3D
+	if arena != null and arena.is_inside_tree():
+		ArenaAtmosphere.build.call_deferred(arena, _look.get("atmosphere", []) as Array, quality >= 1)
 	if _sun != null:
 		# Pénombre douce : bruitée sans lissage temporel, donc coupée sans TAA (le grain du 2026-11-27)
 		_sun.light_angular_distance = float(_look.get("sun_soft_deg", 0.0)) if quality >= 2 and bool(video.get("taa", true)) else 0.0

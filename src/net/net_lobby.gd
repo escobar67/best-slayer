@@ -20,8 +20,34 @@ const Rng := preload("res://src/core/rng.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 const SlotRegistry := preload("res://src/net/slot_registry.gd")
 
+## Mode PvP proposé en ligne (lot 10 du plan PvP) et sa carte : imposée par le mode, absente des cartes de la coop.
+const PVP_MODE := "debordement"
+const PVP_MAP := "debordement"
+
 ## La session (`net_session.gd`, nœud `/root/NetSession`) : son état est lu et écrit ici.
 var _s: Node
+
+
+## Vrai si `mode` se joue en ligne : un mode de la coop (`LaunchModel.MODES`) ou le PvP Débordement. Pure.
+static func online_mode(mode: String) -> bool:
+	return LaunchModel.MODES.has(mode) or mode == PVP_MODE
+
+
+## Joueurs d'une partie de Débordement : ceux du salon, puis un bot de l'hôte par emplacement libre jusqu'à
+## `max_players` (héros pris à tour de rôle dans `bot_heroes`). Pure.
+## Exemple : `with_bots([{slot 1}, {slot 2}], 4, ["breche"])` ajoute les emplacements 3 et 4 marqués `bot`.
+static func with_bots(players: Array, max_players: int, bot_heroes: Array) -> Array:
+	var out: Array = players.duplicate(true)
+	var taken := {}
+	for p: Dictionary in out:
+		taken[int(p["slot"])] = true
+	var n := 0
+	for slot in range(1, max_players + 1):
+		if not taken.has(slot) and not bot_heroes.is_empty():
+			out.append({"slot": slot, "hero_id": str(bot_heroes[n % bot_heroes.size()]), "bot": true})
+			n += 1
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["slot"]) < int(b["slot"]))
+	return out
 
 
 func _init(session: Node = null) -> void:
@@ -98,9 +124,13 @@ func all_guests_ready() -> bool:
 ## Exemple : `session.set_lobby_options("complete", "difficile", "radome")`.
 func set_lobby_options(mode: String, difficulty: String, map := "") -> bool:
 	var next_map := map if map != "" else str(_s.lobby_options.get("map", "cour"))
-	if _s.role != "host" or _s.state != _s.State.HOSTING or not LaunchModel.MODES.has(mode) \
+	if mode == PVP_MODE:
+		next_map = PVP_MAP   # Débordement : la carte est celle du mode
+	elif next_map == PVP_MAP:
+		next_map = str(GameData.get_domain("arena_maps").get("default", "cour"))
+	if _s.role != "host" or _s.state != _s.State.HOSTING or not online_mode(mode) \
 			or not DifficultyRules.ids(GameData.get_domain("arena_waves")).has(difficulty) \
-			or not _s.online_maps(GameData.get_domain("arena_maps")).has(next_map):
+			or not (mode == PVP_MODE or _s.online_maps(GameData.get_domain("arena_maps")).has(next_map)):
 		return false
 	_s.lobby_options = {"mode": mode, "difficulty": difficulty, "map": next_map}
 	_broadcast_lobby()
@@ -124,10 +154,13 @@ func start_match(mode: String, difficulty: String, seed_value := 0) -> Error:
 	for slot: int in _s.registry.call("guest_slots"):
 		if not _s.lobby.has(slot):
 			_kick(slot, Handshake.CODE_IN_PROGRESS)
+	var players: Array = _s.lobby_players()
+	if mode == PVP_MODE:   # Débordement : 2v2, les emplacements libres sont tenus par des bots de l'hôte (lot 10)
+		players = with_bots(players, int(_s.config.get("max_players", 4)), _s.config.get("pvp_bot_heroes", []))
 	_s.setup = {"seed": seed_value if seed_value != 0 else Rng.random_master_seed(), "mode": mode,
-		"difficulty": difficulty, "players": _s.lobby_players(),
+		"difficulty": difficulty, "players": players,
 		# carte normalisée : celle que l'hôte chargera (`arena_path`) est exactement celle annoncée aux invités
-		"map": MapCatalog.online_id(GameData.get_domain("arena_maps"), str(_s.lobby_options.get("map", "")))}
+		"map": PVP_MAP if mode == PVP_MODE else MapCatalog.online_id(GameData.get_domain("arena_maps"), str(_s.lobby_options.get("map", "")))}
 	_s._ready_slots = {}
 	_s._set_state(_s.State.LOADING)
 	for slot: int in _s.registry.call("guest_slots"):
@@ -156,8 +189,9 @@ func _apply_settings(players: Array, local_slot: int, mutators: String) -> void:
 	for p: Dictionary in players:
 		if int(p["slot"]) == local_slot:
 			settings.set("hero", str(p["hero_id"]))
-	settings.set("players", _s.match_players(players, local_slot))
-	settings.set("team_mode", "coop")
+	# Les bots du Débordement ne sont pilotés que chez l'hôte ; chez l'invité, ce sont des répliques comme les autres
+	settings.set("players", _s.match_players(players, local_slot, local_slot == SlotRegistry.HOST_SLOT))
+	settings.set("team_mode", "pvp" if str(_s.setup["mode"]) == PVP_MODE else "coop")
 
 
 func _check_all_ready() -> void:
@@ -173,7 +207,7 @@ func _launch_host_arena() -> void:
 	_s._host_launched = true
 	var players: Array = []
 	for p: Dictionary in _s.setup["players"]:
-		if int(p["slot"]) == SlotRegistry.HOST_SLOT or _s._ready_slots.has(int(p["slot"])):
+		if int(p["slot"]) == SlotRegistry.HOST_SLOT or _s._ready_slots.has(int(p["slot"])) or bool(p.get("bot", false)):
 			players.append(p)
 	_s.setup["players"] = players
 	_apply_settings(players, SlotRegistry.HOST_SLOT, "auto")
@@ -227,7 +261,11 @@ func _on_match_ended(outcome: int, result: String, reason: String) -> void:
 		if _s.multiplayer.get_peers().has(pid):
 			var run: Dictionary = _s.match_server.call("meta_run", slot) if is_instance_valid(_s.match_server) \
 				and _s.match_server.has_method("meta_run") else {}
-			_s._rpc_ended.rpc_id(pid, {"outcome": outcome, "result": result, "reason": reason, "run": run})
+			var info := {"outcome": outcome, "result": result, "reason": reason, "run": run}
+			if is_instance_valid(_s.match_server) and str(_s.match_server.get("team_mode")) == "pvp" and result != "abandoned":
+				# Débordement : l'équipe gagnante part telle quelle ; chaque invité en tire SON résultat (lot 10)
+				info["pvp"] = {"winner": str(_s.match_server.get("pvp_winner")), "reason": str(_s.match_server.get("pvp_reason"))}
+			_s._rpc_ended.rpc_id(pid, info)
 	if _s.LOBBY_RESULTS.has(result):
 		_s._back_to_lobby()   # « Rejouer ensemble » : même salon, mêmes joueurs (retour du test du 2026-11-22)
 	else:
@@ -255,9 +293,10 @@ func _rpc_lobby(info: Dictionary) -> void:
 	var mode: Variant = info.get("mode")
 	var difficulty: Variant = info.get("difficulty")
 	var map: Variant = info.get("map")
-	if mode is String and LaunchModel.MODES.has(mode) and difficulty is String \
+	if mode is String and online_mode(mode) and difficulty is String \
 			and DifficultyRules.ids(GameData.get_domain("arena_waves")).has(difficulty) \
-			and map is String and _s.online_maps(GameData.get_domain("arena_maps")).has(map):
+			and map is String and ((mode == PVP_MODE and map == PVP_MAP)
+				or (mode != PVP_MODE and _s.online_maps(GameData.get_domain("arena_maps")).has(map))):
 		_s.lobby_options = {"mode": mode, "difficulty": difficulty, "map": map}
 	_s.lobby_changed.emit()
 

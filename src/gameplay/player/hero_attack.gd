@@ -305,6 +305,7 @@ func deal_hits(k: int, n: int) -> void:
 		if k == 1:
 			# Le tour complet porte plus loin que la lame (`radius_mult`) : c'est le coup qui dégage autour de lui
 			var spin_range: float = hero_range * float(_h._moves.pause_cfg().get("radius_mult", 1.0))
+			HitQuery.direct(_h)   # coup direct : rembobiné en Débordement en ligne (lot 10)
 			targets = HitQuery.disc(world, _h.global_position, spin_range, HitQuery.LAYER_ENEMY, [_h])
 			if FantassinFx.enabled(_h):
 				FantassinFx.moulinet(_h.get_parent(), _h.global_position, _h._attack_dir, spin_range, _h.stat("sword_reach_mult"))
@@ -315,9 +316,11 @@ func deal_hits(k: int, n: int) -> void:
 		var sec_dir: Vector3 = _h._attack_dir.rotated(Vector3.UP, -deg_to_rad((sec.x + sec.y) * 0.5))
 		var sec_half := absf(sec.y - sec.x) * 0.5 + 2.0
 		# Secteur incliné vers le viseur autour de la poitrine : viser le ciel ne touche plus les ennemis au sol éloignés
+		HitQuery.direct(_h)   # coup direct : rembobiné en Débordement en ligne (lot 10)
 		targets = HitQuery.wedge(world, _h.global_position, sec_dir, hero_range, sec_half, HitQuery.LAYER_ENEMY, [_h],
 			2.6, -0.4, _h.aim_pitch, float(_h._aim_cfg().get("origin_height", 1.2)))
 		if k == 1:
+			HitQuery.direct(_h)   # coup direct : rembobiné en Débordement en ligne (lot 10)
 			targets.append_array(HitQuery.disc(world, _h.global_position, 0.4, HitQuery.LAYER_ENEMY, [_h]))
 	if _h._variant == "pause" and _h.hero_id == "demain_9" and k == 1:
 		# Talon à retardement : l'écho du talon refrappe la même zone un peu plus tard
@@ -330,7 +333,7 @@ func deal_hits(k: int, n: int) -> void:
 		any_crit = any_crit or crit
 		var cur := current_hit()
 		var landed := Combat.hit(node, cur[0], _h.global_position, cur[1], _h._hero_opts({
-			"is_crit": crit, "tag": cur[2], "combo_link": _h._combo_link, "recall_charged": _h._return_cut,
+			"is_crit": crit, "tag": cur[2], "combo_link": _h._combo_link, "recall_charged": _h._return_cut, "cadenced": true,
 			"type": "feu" if _h.hero_id == "severe" else "physique",
 		}))
 		if landed <= 0:

@@ -10,6 +10,8 @@ const SCENES := {
 	"tank": "res://src/gameplay/enemies/tank.tscn",
 	"petard": "res://src/gameplay/enemies/petard.tscn",
 	"fissureur": "res://src/gameplay/enemies/fissureur.tscn",
+	"soigneur": "res://src/gameplay/enemies/soigneur.tscn",
+	"volant": "res://src/gameplay/enemies/volant.tscn",
 }
 
 var hero: StaticBody3D

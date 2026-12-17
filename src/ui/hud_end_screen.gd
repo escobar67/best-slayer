@@ -113,13 +113,14 @@ func _ready() -> void:
 	_left = _column(Vector2(84, 330))
 	Parts.section(_left, tr("end.section_summary"))
 	_tiles_box = VBoxContainer.new()
-	_tiles_box.add_theme_constant_override("separation", 12)
+	# Écarts serrés (2026-12-14) : Source Sans 3 a des lignes plus hautes que Barlow ; la colonne ne monte plus sur le titre
+	_tiles_box.add_theme_constant_override("separation", 6)
 	_tiles_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_left.add_child(_tiles_box)
 	_me_label = Parts.label(_left, 19, UiThemeScript.TEXT_DIM)
 	_me_label.visible = false
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 18)
+	gap.custom_minimum_size = Vector2(0, 6)
 	_left.add_child(gap)
 	meta_panel = MetaEndPanel.new()
 	_left.add_child(meta_panel)
@@ -221,7 +222,7 @@ func _apply_hero_layout() -> void:
 	meta_panel.set("compact", true)
 	recap_panel.set("reason_width", 330)
 	_buttons.alignment = BoxContainer.ALIGNMENT_BEGIN
-	_buttons.position = Vector2(_left_x, BASE.y - 40 - 62)
+	_buttons.position = Vector2(_left_x, BASE.y - 28 - 62)
 	_buttons.size = Vector2(BASE.x - 2.0 * _left_x, 62)
 	_details_button = _button(tr("end.details"), tr("end.pad_details"), tr("end.key_details"), false)
 	_details_button.custom_minimum_size = Vector2(330, 62)
@@ -302,7 +303,7 @@ func _build_buttons() -> void:
 	_buttons = HBoxContainer.new()
 	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	_buttons.add_theme_constant_override("separation", 28)
-	_buttons.position = Vector2(0, BASE.y - 40 - 62)
+	_buttons.position = Vector2(0, BASE.y - 28 - 62)
 	_buttons.size = Vector2(BASE.x, 62)
 	_stage.add_child(_buttons)
 	replay_button = _button(tr("end.replay"), tr("end.pad_replay"), tr("end.key_replay"), true)

@@ -50,6 +50,17 @@ var _portrait: TextureRect
 var _overlay: Control   # texte et emblème, dessinés au-dessus du buste
 var _material: ShaderMaterial
 var _picks: Array = []   # [{ "text": "J1", "color": Color }]
+## Variante « fer forgé » (salon 2v2 du Débordement, plan PvP lot 6) : cadre droit (rayon 2), fond de fer, filet or
+## désaturé, filet ivoire de 2 px au focus, rôle en encre atténuée ; ni équerres, ni cyan, ni halo. À poser avant
+## l'ajout à l'arbre. Couleurs : celles de `forge_sheet.gd`.
+var forged := false
+var _forged_focus := false
+## Bustes en miniature dessinés à droite, assombris, quand la carte n'a pas de buste (carte « Aléatoire »).
+var minis: Array = []
+const FORGED_IRON := Color8(30, 28, 26)
+const FORGED_GOLD := Color8(184, 151, 90)
+const FORGED_INK := Color8(237, 230, 214)
+const FORGED_INK_DIM := Color8(181, 173, 158)
 
 
 func setup(id: String, title: String, role: String, bust: Texture2D, hero_color: Color) -> void:
@@ -143,12 +154,22 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter("dim", float(v["dim"]))
 	_material.set_shader_parameter("glow", _ease(_sel))
 	_material.set_shader_parameter("tint", Color(accent.lerp(Orn.IVORY, 0.5)))
+	if forged:
+		# buste en pleine lumière au focus, un peu en retrait sinon ; aucune teinte cyan
+		_material.set_shader_parameter("dim", 1.0 if want_hover > 0.0 else 0.82)
+		_material.set_shader_parameter("glow", 0.0)
+		if changed or has_focus() != _forged_focus:
+			_forged_focus = has_focus()
+			queue_redraw()
 	_sync_portrait()
 
 
 func _draw() -> void:
 	var rect := _card_rect()
 	_portrait.offset_left = rect.position.x + size.x * 0.0
+	if forged:
+		_draw_forged()
+		return
 	var sel := _ease(_sel)
 	var v := visual(_ease(_hover), sel, disabled)
 	# fond de verre sombre ; seule la sélection y fait monter une lueur cyan
@@ -167,12 +188,58 @@ func _draw() -> void:
 	_overlay.queue_redraw()
 
 
+## Variante « fer forgé » : cadre droit, aucun décalage au survol.
+func _draw_forged() -> void:
+	var rect := Rect2(Vector2.ZERO, size).grow(-2.0)
+	var lit := (has_focus() or is_hovered()) and not disabled
+	var box := StyleBoxFlat.new()
+	box.set_corner_radius_all(2)
+	box.bg_color = Color(FORGED_IRON.lightened(0.05 if lit else 0.0), 0.96)
+	box.border_color = FORGED_INK if has_focus() else Color(FORGED_GOLD, 0.8 if lit else 0.4)
+	box.set_border_width_all(2 if has_focus() else 1)
+	draw_style_box(box, rect)
+	_material.set_shader_parameter("radius", 2.0)
+	_overlay.queue_redraw()
+
+
+## Texte et miniatures de la variante « fer forgé ».
+func _draw_front_forged() -> void:
+	var ci: Control = _overlay
+	var rect := Rect2(Vector2.ZERO, size).grow(-2.0)
+	var text_x := rect.position.x + 22.0
+	var max_w := rect.size.x * 0.56 - 22.0
+	var title_font: Font = UiFonts.celeste_title()
+	var fs := 20
+	while fs > 15 and title_font.get_string_size(title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > max_w:
+		fs -= 1
+	var mid := rect.position.y + rect.size.y * 0.5
+	ci.draw_string(title_font, Vector2(text_x, mid - 4.0), title_text, HORIZONTAL_ALIGNMENT_LEFT, max_w, fs, FORGED_INK)
+	ci.draw_string(UiFonts.celeste_tech(), Vector2(text_x, mid + 20.0), role_text, HORIZONTAL_ALIGNMENT_LEFT, max_w, 15,
+			FORGED_INK_DIM)
+	if minis.is_empty() or _portrait.texture != null:
+		return
+	# Carte sans buste (« Aléatoire ») : les héros possibles en vignettes assombries, séparées par un filet or
+	var side := minf(rect.size.y - 24.0, 44.0)
+	var x := rect.end.x - 14.0 - (side + 6.0) * float(minis.size()) + 6.0
+	for tex: Texture2D in minis:
+		var cell := Rect2(x, mid - side * 0.5, side, side)
+		if tex != null:
+			var sz := tex.get_size()
+			var crop := minf(sz.x, sz.y)
+			ci.draw_texture_rect_region(tex, cell, Rect2((sz.x - crop) * 0.5, 0.0, crop, crop), Color(0.42, 0.42, 0.42, 0.9))
+		ci.draw_rect(cell, Color(FORGED_GOLD, 0.35), false, 1.0)
+		x += side + 6.0
+
+
 func _card_rect() -> Rect2:
 	var lift := float(visual(_ease(_hover), _ease(_sel))["lift"])
 	return Rect2(Vector2(lift, 0.0), size - Vector2(lift, 0.0)).grow(-2.0)
 
 
 func _draw_front() -> void:
+	if forged:
+		_draw_front_forged()
+		return
 	var rect := _card_rect()
 	var sel := _ease(_sel)
 	var hov := _ease(_hover)

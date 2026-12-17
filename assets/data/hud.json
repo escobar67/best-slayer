@@ -26,11 +26,14 @@
 	"controls_hint": { "_doc": "Aide des touches en haut à gauche : affichée si le profil a joué moins de max_matches parties, s'efface après show_s s (fade_s) ; top_px à 1080p.", "max_matches": 3, "show_s": 25.0, "fade_s": 0.6, "top_px": 96 },
 	"hub_station_label": { "_doc": "Noms des stations du hub (audit point 61) : le libellé 3D reste entièrement à l'écran, à margin_px pixels du bord (à 1080p, mis à l'échelle de la hauteur de la fenêtre) quand la station est près du bord.", "margin_px": 24 },
 	"ability_icon": { "_doc": "Icônes de capacités : secondes restantes si plus de seconds_min_s s, pourcentage de l'ultime pendant la charge, halo plein ; seconds_px / percent_px à 1080p.", "seconds_min_s": 1.0, "seconds_px": 20, "percent_px": 16 },
+	"forged_hud": { "_doc": "HUD v3 « fer forgé » (maquette validée par Juan David le 2026-12-14) : enabled false = ancien HUD. vitals [gauche, haut, largeur] en px 1080p ; capacités : taille, écart, marges ; icons : glyphes par héros. Détails : production/HANDOFF.md.", "enabled": true, "vitals": [58.0, -120.0, 576.0], "ability_px": 82.0, "ability_gap_px": 18, "ability_right_px": 70.0, "ability_bottom_px": 24.0, "icons": { "dash": "res://assets/ui/v3/icon_dash.png", "fantassin": { "skill": "res://assets/ui/v3/icon_boomerang.png", "ult": "res://assets/ui/v3/icon_tempest.png" }, "severe": { "skill": "res://assets/ui/v3/icon_severe_skill.png", "ult": "res://assets/ui/v3/icon_severe_ult.png" }, "breche": { "skill": "res://assets/ui/v3/icon_breche_skill.png", "ult": "res://assets/ui/v3/icon_breche_ult.png" }, "demain_9": { "skill": "res://assets/ui/v3/icon_demain_9_skill.png", "ult": "res://assets/ui/v3/icon_demain_9_ult.png" } } },
+	"pause_sheet": { "_doc": "Écran de pause v3 (pause_sheet.gd) : portrait du héros par id, texture et région [x, y, largeur, hauteur] en px de la texture (cadrée sur le visage, demande de Juan David du 2026-12-14) ; sans entrée : emblème du héros.", "portraits": { "fantassin": { "texture": "res://assets/ui/roster/fantassin_splash.png", "region": [415, 5, 250, 250] } } },
 	"save_icon_seconds": 1.0,
 	"save_notice_seconds": 5.0,
 	"save_fade_seconds": 0.25,
 	"ko_skill_bar": { "_doc": "K.O. du héros local (demande de Juan David, 2026-11-26) : les icônes de compétences, le nom de la compétence et le compteur de croissants s'effacent en fondu pour ne pas masquer le corps filmé par la caméra de mort ; ils reviennent à la réapparition ou à la relève. Durées en s.", "fade_out_s": 0.25, "fade_in_s": 0.35 },
 	"offer_screen": { "_doc": "Écran d'amélioration ouvert (audit point 42, 2026-12-04) : le texte et les icônes du HUD de combat s'effacent en fade_out_s pour ne pas transparaître sous les cartes, et reviennent en fade_in_s à la fermeture (solo et bande coop). Durées en s (0 = immédiat).", "fade_out_s": 0.15, "fade_in_s": 0.25 },
+	"pvp_menus": { "_doc": "Salon 2v2 et écran de fin du Débordement (pvp_lobby_screen.gd, pvp_end_screen.gd), px à 1080p. end : delay_s avant l'écran, fade_s, title_rise_px, panels_delay_s (panneaux après le titre), col_w par chiffre, sounds par résultat (clé d'audio.json, vide = aucun).", "lobby": { "title_px": 52, "rule_px": 22, "team_px": 26, "label_px": 18, "card_w": 440, "card_h": 100, "chevron_w": 40, "gap_px": 22, "team_gap_px": 40, "hint_gap_px": 36, "button_w": 300, "button_h": 58, "veil_alpha": 0.86 }, "end": { "delay_s": 2.0, "fade_s": 0.4, "title_rise_px": 12, "panels_delay_s": 0.25, "veil_alpha": 0.9, "title_px": 96, "reason_px": 26, "team_px": 26, "foreuse_px": 22, "gauge_h": 8, "row_px": 20, "label_px": 18, "panel_w": 720, "col_w": 84, "col_gap_px": 10, "team_gap_px": 32, "gap_px": 18, "hint_gap_px": 36, "button_w": 300, "button_h": 58, "sounds": { "won": "victory", "lost": "pvp_defeat", "draw": "pvp_draw" } } },
 	"end_screen_lock": 0.8,
 	"end_screen_lock_quiet": 0.35,
 	"end_screen_lock_max": 2.5,
@@ -163,5 +166,267 @@
 		"guard_hatch_px": 9.0,
 		"guard_fade_s": 0.2,
 		"guard_open_flash_s": 0.9
+	},
+	"pvp_hud": {
+		"_doc": "HUD PvP du Débordement au style v3 fer forgé (lot 5). Pixels à l'échelle du HUD de combat (ref_height_px 0 ; > 0 = mise à l'échelle de la fenêtre sur cette hauteur). Couleurs d'équipe : pvp.json > colors. Rouge d'alerte = vie basse du HUD de combat.",
+		"ink": "#EDE6D6",
+		"iron": "#2B2723",
+		"iron_light": "#7A7064",
+		"iron_dark": "#0B0A09",
+		"brass": "#B8975A",
+		"ref_height_px": 0.0,
+		"top_px": 16.0,
+		"_gauge": "Jauge d'une Foreuse : largeur, écart au centre, barre de PV, crans. warn_ratio : crans rouges dès cette part du seuil ; beat_ratio : battement (beat_hz) ; over_pulse_hz quand elle déborde ; hit_flash_s = éclair de perte de PV.",
+		"gauge": {
+			"width_px": 360.0,
+			"gap_px": 175.0,
+			"bar_h_px": 28.0,
+			"notch_h_px": 18.0,
+			"title_px": 22,
+			"value_px": 34,
+			"label_px": 22,
+			"hit_flash_s": 0.3,
+			"over_pulse_hz": 2.0,
+			"over_px": 26,
+			"warn_ratio": 0.75,
+			"beat_ratio": 0.9,
+			"beat_hz": 1.0
+		},
+		"clock": {
+			"size_px": 44,
+			"breach_px": 30,
+			"breach_open_px": 56,
+			"clock_small_px": 24,
+			"label_px": 22,
+			"icon_px": 30.0,
+			"sudden_px": 28,
+			"warn_pulse_hz": 2.0
+		},
+		"_boss_share": "Part des dégâts au boss commun (moi à gauche, eux à droite) : visible seulement pendant ce combat.",
+		"boss_share": {
+			"width_px": 560.0,
+			"height_px": 14.0,
+			"text_px": 20
+		},
+		"_rancune": "Bloc Rancune (bas droite, au-dessus des capacités) sur plaque sombre (plate_alpha). gain_s = durée du « +n » qui monte de gain_rise_px ; pulse_s = battement de l'icône ; key_px = cabochon de la touche du menu.",
+		"rancune": {
+			"right_px": 70.0,
+			"bottom_px": 318.0,
+			"icon_px": 66.0,
+			"amount_px": 54,
+			"label_px": 22,
+			"gain_px": 30,
+			"gain_s": 1.2,
+			"gain_rise_px": 46.0,
+			"pulse_s": 0.35,
+			"width_px": 230.0,
+			"plate_alpha": 0.55,
+			"key_px": 24
+		},
+		"_menu": "Menu d'envois : arcade basse d'ogives de fer (sous le réticule). lift_px = l'ogive choisie monte ; idle_alpha = fond des autres ; dim = opacité d'un envoi refusé.",
+		"menu": {
+			"arch_w_px": 120.0,
+			"arch_h_px": 228.0,
+			"gap_px": 6.0,
+			"bottom_px": 232.0,
+			"lift_px": 12.0,
+			"icon_px": 56.0,
+			"footer_h_px": 62.0,
+			"name_px": 20,
+			"price_px": 28,
+			"tag_px": 20,
+			"effect_px": 22,
+			"dim": 0.5,
+			"open_s": 0.18,
+			"idle_alpha": 0.75,
+			"right_reserve_px": 340.0
+		},
+		"_markers": "Repères au-dessus des héros (écusson = allié, losange = adversaire) dessinés à l'écran : height_m au-dessus des pieds ; un adversaire caché par le décor n'est pas montré (pas de vue à travers les murs).",
+		"markers": {
+			"height_m": 2.55,
+			"icon_px": 22.0,
+			"text_px": 20,
+			"margin_px": 48.0,
+			"refresh_s": 0.1,
+			"occlusion_mask": 1
+		},
+		"roster": {
+			"top_px": 168.0,
+			"right_px": 20.0,
+			"width_px": 290.0,
+			"row_h_px": 46.0,
+			"text_px": 22,
+			"bar_h_px": 8.0,
+			"group_gap_px": 12.0
+		},
+		"_messages": "Files de messages : zones (max_visible lignes, max_pending en attente, haut top_px, tailles) et genres (zone, priorité, durée en s ; −1 = tant que l'état dure). Une zone par type : rien ne se chevauche.",
+		"messages": {
+			"fade_s": 0.35,
+			"zones": {
+				"alert": {
+					"max_visible": 1,
+					"max_pending": 2,
+					"top_px": 236.0,
+					"title_px": 60,
+					"sub_px": 26,
+					"line_px": 120.0,
+					"width_px": 860.0
+				},
+				"breach": {
+					"max_visible": 1,
+					"max_pending": 2,
+					"top_px": 168.0,
+					"title_px": 32,
+					"sub_px": 20,
+					"line_px": 44.0,
+					"width_px": 900.0
+				},
+				"feed": {
+					"max_visible": 3,
+					"max_pending": 4,
+					"top_px": 366.0,
+					"title_px": 24,
+					"sub_px": 18,
+					"line_px": 34.0,
+					"width_px": 560.0
+				},
+				"refusal": {
+					"max_visible": 1,
+					"max_pending": 0,
+					"bottom_px": 152.0,
+					"title_px": 24,
+					"sub_px": 18,
+					"line_px": 34.0,
+					"width_px": 900.0
+				},
+				"guide": {
+					"max_visible": 1,
+					"max_pending": 1,
+					"left_px": 58.0,
+					"top_px": 372.0,
+					"title_px": 26,
+					"sub_px": 18,
+					"line_px": 34.0,
+					"width_px": 470.0
+				}
+			},
+			"kinds": {
+				"guide": {
+					"zone": "guide",
+					"priority": 1,
+					"seconds": 7.0
+				},
+				"miniboss_in": {
+					"zone": "breach",
+					"priority": 7,
+					"seconds": 4.0
+				},
+				"decided": {
+					"zone": "alert",
+					"priority": 10,
+					"seconds": 6.0
+				},
+				"sudden": {
+					"zone": "alert",
+					"priority": 9,
+					"seconds": 4.0
+				},
+				"overflow": {
+					"zone": "alert",
+					"priority": 8,
+					"seconds": 2.5
+				},
+				"boss": {
+					"zone": "breach",
+					"priority": 6,
+					"seconds": 4.0
+				},
+				"breach_open": {
+					"zone": "breach",
+					"priority": 5,
+					"seconds": 3.5
+				},
+				"breach_warn": {
+					"zone": "breach",
+					"priority": 4,
+					"seconds": 3.0
+				},
+				"breach_closed": {
+					"zone": "breach",
+					"priority": 3,
+					"seconds": 3.0
+				},
+				"curse": {
+					"zone": "feed",
+					"priority": 5,
+					"seconds": 3.5
+				},
+				"send_in": {
+					"zone": "feed",
+					"priority": 4,
+					"seconds": 3.5
+				},
+				"gift": {
+					"zone": "feed",
+					"priority": 3,
+					"seconds": 3.0
+				},
+				"enemy_overflow": {
+					"zone": "feed",
+					"priority": 2,
+					"seconds": 3.0
+				},
+				"send_out": {
+					"zone": "feed",
+					"priority": 2,
+					"seconds": 2.5
+				},
+				"refusal": {
+					"zone": "refusal",
+					"priority": 1,
+					"seconds": 1.8
+				}
+			}
+		},
+		"_guide": "Première partie guidée (pvp_guide_model.gd) : une fois par profil (guides_seen), une à la fois, min_gap_s s entre deux. when : start (after_s), pressure (≥ at), rancune (envoi abordable), breach_open, miniboss_in (annoncé depuis < miniboss_window_s s), boss, sudden. seconds : durée affichée.",
+		"guide": {
+			"enabled": true,
+			"min_gap_s": 10.0,
+			"miniboss_window_s": 6.0,
+			"sound": "pvp_guide",
+			"hints": [
+				{"id": "defend", "when": "start", "after_s": 3.0, "text": "pvp.guide.defend", "seconds": 7.0},
+				{"id": "pressure", "when": "pressure", "at": 0.6, "text": "pvp.guide.pressure", "seconds": 7.0},
+				{"id": "rancune", "when": "rancune", "text": "pvp.guide.rancune", "seconds": 8.0},
+				{"id": "breach", "when": "breach_open", "text": "pvp.guide.breach", "seconds": 7.0},
+				{"id": "miniboss", "when": "miniboss_in", "text": "pvp.guide.miniboss", "seconds": 7.0},
+				{"id": "boss", "when": "boss", "text": "pvp.guide.boss", "seconds": 7.0},
+				{"id": "sudden", "when": "sudden", "text": "pvp.guide.sudden", "seconds": 7.0}
+			]
+		},
+		"_sounds": "Sons du mode joués par le HUD (clés d'audio.json, vide = aucun) : send_in = envoi reçu ; danger = notre Foreuse déborde (répété toutes les danger_repeat_s s) ou passe sous danger_hp_ratio de ses PV.",
+		"sounds": {"send_in": "pvp_send_in", "danger": "pvp_foreuse_danger", "danger_repeat_s": 6.0, "danger_hp_ratio": 0.25},
+		"veil_alpha": 0.35,
+		"edge_px": 26.0,
+		"arrow_alpha": 0.8,
+		"_clock": "Centre : horloge du match (size_px) et temps des Brèches (breach_px). Brèche ouverte : son compte à rebours devient le grand chiffre (breach_open_px), l'horloge passe dessous (clock_small_px). Seule la herse bat (warn_pulse_hz).",
+		"_compact": "Boss commun : bandeau compact (pile ≤ max_bottom_px). Foreuses de part et d'autre de la barre du boss (boss_half_px = demi-largeur réservée, side_px = place de la série et des fiches), part des dégâts à share_top_px, ligne Brèche + horloge à line_top_px.",
+		"compact": {
+			"boss_half_px": 380.0,
+			"side_px": 270.0,
+			"gauge_min_px": 140.0,
+			"gauge_max_px": 300.0,
+			"gauge_top_px": 34.0,
+			"share_top_px": 136.0,
+			"line_top_px": 158.0,
+			"line_px": 30,
+			"max_bottom_px": 200.0
+		},
+		"_confirm": "Demande de confirmation d'un allié (CA-P17) : plaque au centre bas, texte text_px, barre de temps.",
+		"confirm": {
+			"width_px": 760.0,
+			"height_px": 64.0,
+			"text_px": 30
+		}
 	}
 }

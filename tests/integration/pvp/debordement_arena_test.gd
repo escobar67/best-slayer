@@ -10,6 +10,9 @@ const Combat := preload("res://src/gameplay/combat/combat.gd")
 const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
 const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 
+## Images de physique laissées à un bot pour finir une esquive avant un coup d'essai.
+const INVULNERABLE_WAIT_FRAMES := 120
+
 var arena: Node
 var fixture: RefCounted
 var catcher: Fixture.ErrorCatcher
@@ -80,6 +83,12 @@ func test_breach_opens_on_schedule_and_gates_hero_duels() -> void:
 	await _run_ticks(server, 12 * 60)
 	assert_bool(bool(director.call("breach_open"))).is_true()
 	assert_bool(PvpHeroCombat.duels_open).is_true()
+	# Le bot bleu peut être en pleine esquive (invulnérable) à cet instant précis : on attend la fin de l'esquive
+	# (PVP-LOT3 : la nouvelle collision de la Foreuse a décalé les trajets des bots, le coup tombait sur une esquive)
+	for i in INVULNERABLE_WAIT_FRAMES:
+		if not bool((blue.call("combat_profile") as Dictionary).get("invulnerable", false)):
+			break
+		await get_tree().physics_frame
 	var hp := int(blue.get("health"))
 	Combat.hit(blue, 40.0, red.global_position, 0.0, {"source": red, "team": "hero"})
 	assert_int(int(blue.get("health"))).is_less(hp)
@@ -87,8 +96,9 @@ func test_breach_opens_on_schedule_and_gates_hero_duels() -> void:
 
 
 func test_foreuse_takes_one_hp_per_enemy_hero_hit_never_from_allies() -> void:
-	var server: Node = await _start(400.0)   # après la coque d'ouverture
+	var server: Node = await _start(520.0)   # après la coque d'ouverture, en pleine Brèche (8:30 à 9:15)
 	var director: Node = arena.get_node("DebordementDirector")
+	await _run_ticks(server, 2)   # le directeur ouvre les Brèches : seule fenêtre où la Foreuse se frappe
 	var f: Node3D = director.call("foreuse", "bleu")
 	var heroes: Array = server.call("heroes")
 	var red: Node3D = heroes.filter(func(h: Node) -> bool: return str(h.get("pvp_team")) == "rouge")[0]
@@ -101,8 +111,10 @@ func test_foreuse_takes_one_hp_per_enemy_hero_hit_never_from_allies() -> void:
 	await get_tree().physics_frame
 	for i in 5:
 		Combat.hit(f, 500.0, red.global_position, 0.0, {"source": red, "team": "hero"})
-	# 3 coups comptés au plus par seconde et par héros, 1 PV chacun
-	assert_float(float(f.get("health"))).is_equal_approx(hp - 3.0, 0.01)
+	# `hits_per_s` coups comptés au plus par seconde et par héros, `hero_hit_loss` PV chacun (F-P10)
+	var fcfg: Dictionary = (director.get("deb") as Dictionary)["foreuse"]
+	assert_int(int(fcfg["hits_per_s"])).is_less(5)
+	assert_float(float(f.get("health"))).is_equal_approx(hp - float(fcfg["hits_per_s"]) * float(fcfg["hero_hit_loss"]), 0.01)
 	assert_array(catcher.errors).is_empty()
 
 

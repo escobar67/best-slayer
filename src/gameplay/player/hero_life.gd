@@ -76,6 +76,19 @@ func respawn(at: Vector3, invulnerability: float, health_ratio := 1.0) -> void:
 	_h._stagger_ticks = 0
 	_h._entrance_lock_ticks = 0
 	_h._hurt_ticks = _h._sec_to_ticks(invulnerability)
+	# Débordement (P-Réapparition, lot 9) : face aux héros, `spawn_invuln_s`, rompue dès que le héros attaque
+	_h._duel_invuln_ticks = 0
+	_h._spawn_guard_ticks = 0
+	_h._pvp_wound_ticks = 0
+	if _h.pvp_team != "":
+		_h._breath_kills_left = 0        # Second souffle : de nouveau prêt à chaque vie (`last_breath_per_life`)
+		_h._breath_pvp_ready_tick = -1
+	_h.remove_meta("pvp_controls")   # Ténacité : une nouvelle vie repart sans contrôle récent
+	if _h.pvp_team != "":
+		var combat: Dictionary = GameData.get_domain("pvp").get("combat", {})
+		_h._duel_invuln_ticks = _h._sec_to_ticks(float(combat.get("spawn_invuln_s", invulnerability)))
+		if bool(combat.get("spawn_invuln_breaks_on_attack", true)):
+			_h._spawn_guard_ticks = maxi(_h._duel_invuln_ticks, _h._hurt_ticks)
 	_h.body.visible = true
 	_h.health_changed.emit(_h.health, _h.max_health)
 	_h.respawned.emit()

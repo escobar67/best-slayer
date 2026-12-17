@@ -40,6 +40,9 @@ const DEFAULTS := {
 	"tempo": {},                     # thème -> {"bpm", "beats_per_bar"} ; bpm 0 = pas de calage
 	"end_themes": {"victory": "victory", "defeat": "defeat"},  # piste jouée une fois en fin de partie
 	"theme_gain_db": {},             # thème (local : "local_<nom>") -> correction en dB ; absent = 0
+	# Débordement (PvP, lot 8) : poids de l'intensité, volume de base au calme, couches pendant le boss commun
+	"pvp": {"pressure": 0.6, "enemy_share": 0.6, "breach": 0.25, "hurt": 0.15, "sudden": 0.75, "calm_volume": 0.55,
+		"boss_layers": [1.0, 1.0, 1.0]},
 }
 
 static var _cfg := DEFAULTS.duplicate(true)
@@ -242,9 +245,14 @@ static func layers_equal(a: Array, b: Array) -> bool:
 
 
 ## Thème de fin de partie selon le résultat (`MatchMath.Outcome` : 1 victoire, 2 défaite ; 0 = rien). Pure.
-## Exemple : end_theme_for(1) → "victory" ; end_theme_for(2) → "defeat" ; end_theme_for(0) → "".
-static func end_theme_for(outcome: int) -> String:
+## `reason` = motif de fin du serveur : « draw » (égalité du Débordement, rangée dans les défaites) joue
+## `end_themes.draw` (vide = silence : le son d'égalité de l'écran de fin suffit), jamais la musique de défaite.
+## Exemple : end_theme_for(1) → "victory" ; end_theme_for(2) → "defeat" ; end_theme_for(2, "draw") → "" ;
+## end_theme_for(0) → "".
+static func end_theme_for(outcome: int, reason := "") -> String:
 	var themes: Dictionary = setting("end_themes")
+	if outcome == 2 and reason == "draw":
+		return str(themes.get("draw", ""))
 	match outcome:
 		1:
 			return str(themes.get("victory", ""))
@@ -257,3 +265,45 @@ static func end_theme_for(outcome: int) -> String:
 ## Exemple : avec {"local_home": -6.0}, theme_gain_db("local_home") → -6.0 ; theme_gain_db("arena") → 0.0.
 static func theme_gain_db(theme: String) -> float:
 	return float((setting("theme_gain_db") as Dictionary).get(theme, 0.0))
+
+
+# --- Débordement (PvP, lot 8) --------------------------------------------------------------------
+
+static func _pvp(key: String) -> float:
+	var c: Dictionary = setting("pvp")
+	return float(c.get(key, (DEFAULTS["pvp"] as Dictionary).get(key, 0.0)))
+
+
+## Intensité de la musique du Débordement (0..1) : elle monte avec la PRESSION, pas avec la vague.
+## I = `pressure` × max(pression de ma moitié, `enemy_share` × pression adverse) + `breach` si une Brèche est ouverte
+## + `hurt` × part de PV perdus ; en mort subite, jamais sous `sudden`. Pressions en part du seuil de débordement
+## (1 = la moitié déborde), bornées à 1.
+## Exemple (0,6 ; 0,6 ; 0,25 ; 0,15 ; 0,75) : moitié à demi pleine, calme → 0,3 ; qui déborde en Brèche → 0,85.
+static func pvp_intensity(pressure_mine: float, pressure_theirs: float, breach_open: bool, hp_ratio: float,
+		sudden: bool) -> float:
+	var p := maxf(clampf(pressure_mine, 0.0, 1.0), _pvp("enemy_share") * clampf(pressure_theirs, 0.0, 1.0))
+	var i := _pvp("pressure") * p + (_pvp("breach") if breach_open else 0.0) \
+		+ _pvp("hurt") * (1.0 - clampf(hp_ratio, 0.0, 1.0))
+	if sudden:
+		i = maxf(i, _pvp("sudden"))
+	return clampf(i, 0.0, 1.0)
+
+
+## Couches de la musique du Débordement à l'intensité `i` : le volume de base monte de `calm_volume` (I = 0) à 1
+## (I = 1), les percussions et les cuivres entrent aux seuils `thresholds`, au même volume. Une piste unique (thème
+## sans ses trois couches) suit donc le volume de base : elle monte elle aussi avec la pression.
+## Boss commun en vie (`boss_on`) : `pvp.boss_layers`, tout de suite. Héros local à terre : mêmes réductions que `targets`.
+## Exemple (0,55) : pvp_layers(0.0) → [0.55, 0, 0] ; pvp_layers(1.0) → [1, 1, 1] ; pvp_layers(0.2, true) → [1, 1, 1].
+static func pvp_layers(i: float, boss_on := false, hero_dead := false) -> Array:
+	var l: Array
+	if boss_on:
+		var c: Dictionary = setting("pvp")
+		l = (c.get("boss_layers", (DEFAULTS["pvp"] as Dictionary)["boss_layers"]) as Array).duplicate()
+	else:
+		var base := lerpf(_pvp("calm_volume"), 1.0, clampf(i, 0.0, 1.0))
+		var on := layers_for(i)
+		l = [base, base * float(on[1]), base * float(on[2])]
+	if hero_dead:
+		l[2] = 0.0
+		l[1] = minf(float(l[1]), 0.4)
+	return l

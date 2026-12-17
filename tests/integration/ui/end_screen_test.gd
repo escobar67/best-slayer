@@ -285,7 +285,7 @@ func test_hero_layout_left_column_stays_above_the_buttons() -> void:
 		"bas de la colonne %.0f, haut des boutons %.0f" % [left.position.y + left.size.y, buttons.position.y]
 	).is_less_equal(buttons.position.y - 8.0)
 	var head: Control = screen.get("_head")
-	assert_float(left.position.y).override_failure_message("la colonne remonte sur le titre").is_greater_equal(
+	assert_float(left.position.y).override_failure_message("la colonne remonte sur le titre (haut %.0f, hauteur %.0f, titre %.0f)" % [left.position.y, left.size.y, head.position.y]).is_greater_equal(
 		head.position.y + 250.0)
 
 ## Après la fin, une montée de niveau n'ouvre plus d'offre (elle mettait le jeu en pause par-dessus le bilan).
@@ -308,7 +308,7 @@ func test_level_up_after_the_end_opens_no_offer() -> void:
 func test_end_screen_hides_kills_caption() -> void:
 	# Arrange
 	var caption := hud.get_node_or_null("KillsCaption") as CanvasItem
-	if caption == null:   # style classique : pas de légende séparée
+	if caption == null or not caption.visible:   # style classique, ou HUD v3 (série à la place des éliminations)
 		return
 	assert_bool(caption.visible).is_true()
 	# Act

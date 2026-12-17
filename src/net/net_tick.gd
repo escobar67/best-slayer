@@ -18,6 +18,15 @@ const SlotRegistry := preload("res://src/net/slot_registry.gd")
 
 ## La session (`net_session.gd`, nœud `/root/NetSession`) : son état est lu et écrit ici.
 var _s: Node
+## Hôte : pings en attente d'écho, par emplacement : {numéro: heure d'envoi (ms)} ; oubliés après PING_KEEP_MS.
+var _pings := {}
+var _ping_seq := 0
+const PING_KEEP_MS := 5000
+const LEAD_STEP := 2
+const PvpBotPilot := preload("res://src/gameplay/pvp/pvp_bot_pilot.gd")
+## Hôte, Débordement : pilote de bot qui tient le héros de chaque invité coupé (par emplacement), jusqu'à son retour.
+var _relief := {}
+const TICK_MS := 1000.0 / 60.0
 
 
 func _init(session: Node = null) -> void:
@@ -30,7 +39,8 @@ func _host_tick() -> void:
 	var tick := int(_s.match_server.get("tick"))
 	for slot: int in _s._receivers:
 		if bool(_s.registry.call("is_absent", slot)) or _s._cold_slots.has(slot):
-			_s.match_server.call("submit_input", slot, InputFrame.make(0, Vector2.ZERO, 0.0, 0))   # coupé : immobile
+			var idle: RefCounted = _relief_frame(slot) if _s.pvp_rewind != null else null
+			_s.match_server.call("submit_input", slot, idle if idle != null else InputFrame.make(0, Vector2.ZERO, 0.0, 0))   # coupé : immobile
 			continue
 		var rx: RefCounted = _s._receivers[slot]
 		var hero: Node = _s.match_server.call("hero_in_slot", slot)
@@ -78,6 +88,13 @@ func _send_slot_states() -> void:
 			st["pacts"] = int(director.call("pacts_of", hero))   # coût du prochain pacte (invite de l'autel)
 		if hero != null and hero.has_method("motion_stats"):
 			st["motion"] = hero.call("motion_stats")   # vitesses de l'hôte pour le héros prédit de l'invité (E19)
+		if _s.pvp_rewind != null and hero != null and hero.get("net_input_tick") is int and int(hero.get("net_input_tick")) >= 0:
+			# Débordement : avance du compte de ticks de l'invité sur l'hôte (sa trame G est jouée au tick H de l'hôte :
+			# G − H ; lue ici avant le pas du tick, d'où le − 1). L'invité date avec elle les Brèches annoncées
+			# (`_predicted_host_tick`). Renvoyée seulement si elle bouge d'au moins LEAD_STEP ticks.
+			var lead := int(hero.get("net_input_tick")) - (int(_s.match_server.get("tick")) - 1)
+			var known: Variant = (_s._slot_states.get(slot, {}) as Dictionary).get("lead")
+			st["lead"] = int(known) if known is int and absi(lead - int(known)) < LEAD_STEP else lead
 		var delta := SlotDelta.diff(_s._slot_states.get(slot, {}), st)   # seules les clés changées (mesure 2026-12-06)
 		if not delta.is_empty():
 			_s._slot_states[slot] = st
@@ -286,3 +303,100 @@ func _rpc_ack_now(packet: PackedByteArray) -> void:
 		return
 	if is_instance_valid(_s._local_hero) and bool(_s._local_hero.get("predicted")):
 		_s._local_hero.call("queue_net_ack", ack)
+
+
+# --- Aller-retour mesuré par l'application (lot 10 : rembobinage PvP, outil de mesure) ------------------------------
+
+## Hôte, en partie de Débordement ou sous l'outil de mesure : un `_rpc_ping` numéroté par invité toutes les
+## `pvp_ping_ms`. L'heure d'envoi reste chez l'hôte (`_pings`) : l'invité ne renvoie que le numéro.
+func _send_pings(now: int) -> void:
+	if _s.role != "host" or _s.state != _s.State.RUNNING or (_s.pvp_rewind == null and _s.pvp_probe == null) \
+			or now < _s._ping_next_ms:
+		return
+	_s._ping_next_ms = now + maxi(int(_s.config.get("pvp_ping_ms", 250)), 16)
+	_ping_seq = (_ping_seq + 1) & 0xFFFF
+	for slot: int in _s.registry.call("guest_slots"):
+		var pid := int(_s.registry.call("peer_of", slot))
+		if pid > 0 and _s.multiplayer.get_peers().has(pid):
+			var sent: Dictionary = _pings.get(slot, {})
+			sent[_ping_seq] = now
+			for old: int in sent.keys():
+				if now - int(sent[old]) > PING_KEEP_MS:
+					sent.erase(old)
+			_pings[slot] = sent
+			_s._rpc_ping.rpc_id(pid, _ping_seq, int(roundf(float(_s.app_rtt_ms.get(slot, 0.0)))))
+
+
+## Invité : le numéro `seq` est renvoyé tel quel ; `rtt_ms` = dernier aller-retour que l'hôte a mesuré pour cet invité
+## (gardé dans `my_rtt_ms`).
+func _rpc_ping(seq: int, rtt_ms: int) -> void:
+	if _s.role != "guest" or _s.state != _s.State.RUNNING:
+		return
+	if _lagged(_ping_now.bind(seq, rtt_ms), true):
+		return
+	_ping_now(seq, rtt_ms)
+
+
+func _ping_now(seq: int, rtt_ms: int) -> void:
+	if _s.role != "guest" or _s.state != _s.State.RUNNING or _s._reconnecting:
+		return
+	_s.my_rtt_ms = float(clampi(rtt_ms, 0, 5000))
+	_s.rtt_measured.emit(0, _s.my_rtt_ms)
+	_s._rpc_pong.rpc_id(1, seq)
+
+
+## Hôte : écho d'un invité (limite de débit à part des entrées : une rafale de rattrapage ne jette pas les échos).
+## L'hôte en tire l'aller-retour de CET invité (borné, lissé) et son rembobinage PvP.
+func _rpc_pong(seq: int) -> void:
+	var slot: int = _s._verified_slot("pong")
+	if slot < 1 or _s.state != _s.State.RUNNING:
+		return
+	if _lagged(_pong_now.bind(slot, seq), true):
+		return
+	_pong_now(slot, seq)
+
+
+## Un écho ne compte que pour un ping que l'hôte a VRAIMENT envoyé à cet invité et pas encore vu revenir : un numéro
+## inconnu, rejoué ou trop vieux est ignoré (compteur `bad_pong`). Un invité ne peut donc pas inventer un aller-retour ;
+## il peut seulement retarder ses échos, ce qui ne lui donne rien au-delà de `pvp_rewind_max_ms`.
+func _pong_now(slot: int, seq: int) -> void:
+	if _s.role != "host" or _s.state != _s.State.RUNNING:
+		return
+	var sent: Dictionary = _pings.get(slot, {})
+	if not sent.has(seq):
+		_s.counters["bad_pong"] = int(_s.counters.get("bad_pong", 0)) + 1
+		return
+	var rtt := float(Time.get_ticks_msec() - int(sent[seq]))
+	sent.erase(seq)
+	if rtt < 0.0 or rtt > float(PING_KEEP_MS):
+		return
+	_s.app_rtt_ms[slot] = lerpf(float(_s.app_rtt_ms[slot]), rtt, 0.2) if _s.app_rtt_ms.has(slot) else rtt
+	if _s.pvp_rewind != null:
+		_s.pvp_rewind.call("set_rtt", slot, float(_s.app_rtt_ms[slot]), int(_s.snapshot_hz))
+	_s.rtt_measured.emit(slot, rtt)
+
+
+## Invité : tick de l'hôte auquel sera joué le PROCHAIN pas de son héros local. Héros prédit dont l'hôte a donné
+## l'avance (`pvp_tick_lead`) : compte exact, son tick suivant − avance. Sinon estimation : tick des instantanés (en
+## retard du trajet descendant) + aller-retour mesuré. Sert à dater les Brèches annoncées (juge P0-2).
+func _predicted_host_tick() -> float:
+	var hero: Variant = _s._local_hero
+	if is_instance_valid(hero) and bool(hero.get("predicted")) and _s.pvp_tick_lead != _s.NO_LEAD:
+		return float(int(hero.get("_sim_tick")) + 1 - _s.pvp_tick_lead)
+	if _s._world == null:
+		return 0.0
+	return float((_s._world.get("clock") as RefCounted).call("server_tick", Time.get_ticks_msec())) + _s.my_rtt_ms / TICK_MS
+
+
+## Hôte, Débordement : trame du bot qui remplace l'invité coupé de `slot` (`pvp_bot_pilot.gd`, le même que les bots des
+## places libres) ; null sans directeur du mode ou sans héros (le héros reste alors immobile).
+func _relief_frame(slot: int) -> RefCounted:
+	var hero: Node = _s.match_server.call("hero_in_slot", slot)
+	var director: Node = _s.get_tree().get_first_node_in_group(&"pvp_director") if _s.is_inside_tree() else null
+	if not (hero is Node3D) or director == null or not director.has_method("breach_open"):
+		return null
+	hero.set("net_hold", false)
+	hero.set("net_extra_step", false)
+	if not _relief.has(slot):
+		_relief[slot] = PvpBotPilot.new()
+	return (_relief[slot] as RefCounted).call("next_frame", hero, _s.match_server, director)

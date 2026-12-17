@@ -1514,7 +1514,7 @@ msgid "loading.tip.2"
 msgstr "Red: melee. Acid green: ranged shots. Orange: fire and explosions. Blue: lightning. Violet: the Rift. Gold: rewards."
 
 msgid "loading.tip.3"
-msgstr "The Reaper is pointy, the Shooter is round with a hole, the Tank is wide and square, the Firecracker is small with a fuse, the Fissurer is low and wide, veined with lava."
+msgstr "The Reaper is pointy, the Shooter is round with a hole, the Tank is wide and square, the Firecracker is small with a fuse, the Fissurer is low and wide, veined with lava, the Healer is tall and thin, a lantern atop his staff: take him down first; the Flyer circles above you, wings spread: dodge its dive, then strike it on the ground."
 
 msgid "loading.tip.4"
 msgstr "Attack warnings from enemies and bosses always draw above other effects: read the ground."
@@ -3001,29 +3001,13 @@ msgstr "The ultimate’s echoes mark their targets."
 msgid "Un coup reçu libère une onde de choc."
 msgstr "A hit taken releases a shockwave."
 
-msgid "La Rancune"
-msgstr "Grudge"
 
-msgid "Le Pardon Tardif"
-msgstr "Late Pardon"
 
-msgid "L'Écho"
-msgstr "Echo"
 
-msgid "La Dernière Blague"
-msgstr "Last Joke"
 
-msgid "Le Serment Rouillé"
-msgstr "Rusty Oath"
 
-msgid "La Colère Polie"
-msgstr "Polite Wrath"
 
-msgid "Le Regret Brillant"
-msgstr "Shining Regret"
 
-msgid "La Promesse Fêlée"
-msgstr "Cracked Promise"
 
 msgid "Vulcain"
 msgstr "Vulcain"
@@ -3034,20 +3018,10 @@ msgstr "the Rift"
 msgid "l'Étoile Morte"
 msgstr "the Dead Star"
 
-msgid "Madame Rancune"
-msgstr "Madame Rancune"
 
-msgid "Coach Bot-7"
-msgstr "Coach Bot-7"
 
-msgid "personne"
-msgstr "nobody"
 
-msgid "ton pire ennemi"
-msgstr "your worst enemy"
 
-msgid "un dieu fatigué"
-msgstr "a tired god"
 
 msgid "Puissance"
 msgstr "Power"
@@ -4537,7 +4511,7 @@ msgid "pvp.send.petards"
 msgstr "Firecracker Rain"
 
 msgid "pvp.send.wall"
-msgstr "Wall (Tank)"
+msgstr "Wall of Tanks"
 
 msgid "pvp.send.champion"
 msgstr "Champion"
@@ -4555,19 +4529,22 @@ msgid "pvp.send.miniboss"
 msgstr "Mini-boss"
 
 msgid "pvp.refuse.locked"
-msgstr "not unlocked yet"
+msgstr "Not open yet"
 
 msgid "pvp.refuse.funds"
-msgstr "not enough Grudge"
+msgstr "Not enough Grudge"
 
 msgid "pvp.refuse.cap"
-msgstr "too many sends in play"
+msgstr "Too many sends in play"
+
+msgid "pvp.refuse.full"
+msgstr "Their half is full of monsters"
 
 msgid "pvp.refuse.cooldown"
-msgstr "team cooldown"
+msgstr "Team cooldown"
 
 msgid "pvp.refuse.unknown"
-msgstr "unavailable"
+msgstr "Unavailable"
 
 msgid "Le boss se retire sous terre — personne ne l'emporte"
 msgstr "The boss sinks back underground — nobody wins it"
@@ -4586,3 +4563,723 @@ msgstr "BOSS WON  +%d Grudge · boss offer · Drill +%d %%"
 
 msgid "L'adversaire remporte le boss"
 msgstr "The enemy wins the boss"
+
+# Objets spéciaux PvP (pvp_items.json > items > description)
+msgid "Après un coup reçu d'au moins 3 % de tes PV max : bouclier de 10 % de tes PV max pendant 4 s (recharge 10 s)."
+msgstr "After taking a hit of at least 3% of your max HP: shield worth 10% of your max HP for 4 s (10 s cooldown)."
+
+msgid "Ton dash laisse une traînée de 2 s qui ralentit les monstres de 35 % (héros adverses : 20 %)."
+msgstr "Your dash leaves a 2 s trail that slows monsters by 35% (enemy heroes: 20%)."
+
+msgid "+8 d'armure. Plus tu es blessé, plus tes coups repoussent (jusqu'à ×2 ; ×1,5 contre un héros)."
+msgstr "+8 armor. The more hurt you are, the harder your hits knock back (up to ×2; ×1.5 against a hero)."
+
+msgid "Après une esquive réussie pendant ton dash : furtif 1 s, les monstres te perdent (recharge 8 s)."
+msgstr "After a successful dodge during your dash: stealth for 1 s, monsters lose you (8 s cooldown)."
+
+msgid "Chaque ennemi tué à moins de 3 m te rend 1 % de tes PV max (Élite 4 %, héros 6 %) ; ton allié proche en reçoit la moitié."
+msgstr "Each enemy killed within 3 m restores 1% of your max HP (Elite 4%, hero 6%); your nearby ally gets half."
+
+msgid "Après 3 s de course sans être touché, ton prochain dash va deux fois plus loin."
+msgstr "After 3 s of running without being hit, your next dash goes twice as far."
+
+msgid "Sous 25 % de PV : +25 % de vitesse de déplacement (+15 % si un héros t'a touché depuis moins de 4 s)."
+msgstr "Below 25% HP: +25% movement speed (+15% if a hero hit you less than 4 s ago)."
+
+msgid "Un monstre sous 10 % de PV (Élite 5 %, héros 8 %) tombe au premier coup. Boss : +20 % de dégâts sous 10 %."
+msgstr "A monster below 10% HP (Elite 5%, hero 8%) falls to the first hit. Bosses: +20% damage below 10%."
+
+msgid "Chaque coup de compétence rebondit sur l'ennemi le plus proche à 4 m pour 20 % des dégâts (4 rebonds par lancer)."
+msgstr "Each skill hit bounces to the nearest enemy within 4 m for 20% of the damage (4 bounces per cast)."
+
+msgid "Un ultime qui touche te rend 10 % de tes PV max, +2 % par ennemi en plus (+5 % par héros), 20 % au plus."
+msgstr "An ultimate that hits restores 10% of your max HP, +2% per extra enemy (+5% per hero), 20% at most."
+
+msgid "3 coups reçus en 3 s : onde qui repousse, brise la garde et retire 30 % d'armure pendant 3 s (recharge 6 s)."
+msgstr "3 hits taken within 3 s: a wave that pushes back, breaks guards and removes 30% armor for 3 s (6 s cooldown)."
+
+msgid "Quand un allié à 12 m ou moins tombe : bouclier de 25 % de tes PV max pendant 5 s (recharge 20 s)."
+msgstr "When an ally within 12 m falls: shield worth 25% of your max HP for 5 s (20 s cooldown)."
+
+msgid "Après 2 s immobile : +25 d'armure, perdue 0,5 s après avoir bougé."
+msgstr "After standing still for 2 s: +25 armor, lost 0.5 s after moving."
+
+msgid "Tes coups te soignent de 4 % des dégâts infligés. Tu subis 10 % de dégâts en plus."
+msgstr "Your hits heal you for 4% of the damage dealt. You take 10% more damage."
+
+msgid "Toucher 3 ennemis différents en 2 s les ralentit de 30 % pendant 2 s (héros : 20 %, 1,2 s ; recharge 4 s)."
+msgstr "Hitting 3 different enemies within 2 s slows them by 30% for 2 s (heroes: 20%, 1.2 s; 4 s cooldown)."
+
+msgid "Les monstres tués lâchent parfois une bourse d'or (environ une sur 8 ; Élite : toujours, ×6)."
+msgstr "Slain monsters sometimes drop a gold purse (about one in 8; Elites: always, ×6)."
+
+msgid "Chaque ouverture de Brèche te donne une relance gratuite (2 en réserve au plus)."
+msgstr "Each Breach opening gives you a free reroll (2 stored at most)."
+
+msgid "Chaque coup qui touche sans que tu sois touché : +2 % de dégâts, jusqu'à +20 % (+10 % contre un héros). Remis à zéro au premier coup reçu ou après 3 s sans toucher."
+msgstr "Each hit that lands while you are not hit: +2% damage, up to +20% (+10% against a hero). Reset by the first hit taken or after 3 s without hitting."
+
+msgid "10 premières secondes de chaque vague : +15 % de vitesse de déplacement pour toi et ton allié."
+msgstr "First 10 seconds of each wave: +15% movement speed for you and your ally."
+msgid "Série"
+msgstr "Streak"
+
+msgid "+%d %% dégâts"
+msgstr "+%d%% damage"
+
+msgid "pause.sheet.health"
+msgstr "Health"
+
+msgid "pause.sheet.damage"
+msgstr "Damage"
+
+msgid "pause.sheet.speed"
+msgstr "Speed"
+
+msgid "pause.sheet.cooldown"
+msgstr "Skill cooldown"
+
+msgid "pause.sheet.items"
+msgstr "Items"
+
+msgid "pause.sheet.augments"
+msgstr "Augments · %d"
+
+msgid "pause.sheet.run"
+msgstr "This run"
+
+msgid "pause.sheet.kills"
+msgstr "Kills"
+
+msgid "pause.sheet.gold"
+msgstr "Gold earned"
+
+msgid "pause.sheet.taken"
+msgstr "Damage taken"
+
+msgid "pause.sheet.dealt"
+msgstr "Damage dealt"
+
+msgid "pause.sheet.level_role"
+msgstr "Level %d · %s"
+
+msgid "pause.sheet.no_items"
+msgstr "No items yet."
+
+msgid "pause.sheet.no_augments"
+msgstr "No augments yet."
+
+msgid "pause.sheet.validate"
+msgstr "Confirm"
+
+msgid "pause.sheet.back"
+msgstr "Resume"
+
+msgid "forge.sheet.rank_step"
+msgstr "Rank %d → %d"
+
+msgid "forge.sheet.cost"
+msgstr "Cost"
+
+msgid "forge.sheet.have"
+msgstr "You have %d"
+
+msgid "forge.sheet.forge"
+msgstr "Forge"
+
+msgid "forge.sheet.mutate"
+msgstr "Mutate"
+
+msgid "forge.sheet.enchant"
+msgstr "Enchant"
+
+msgid "forge.sheet.enchanted"
+msgstr "Enchanted"
+
+msgid "forge.sheet.weapon_rank"
+msgstr "Weapon rank %d"
+
+msgid "forge.sheet.needs_rank"
+msgstr "Requires weapon rank %d"
+
+msgid "forge.sheet.resume"
+msgstr "Resume"
+
+msgid "practice.sheet.bosses"
+msgstr "Bosses"
+
+msgid "practice.sheet.hero"
+msgstr "Hero"
+
+msgid "practice.sheet.progress"
+msgstr "Progression"
+
+msgid "practice.sheet.invincible"
+msgstr "Invincible"
+
+msgid "practice.sheet.cooldowns"
+msgstr "Fast cooldowns"
+
+msgid "practice.sheet.damage"
+msgstr "Damage"
+
+msgid "practice.sheet.level_up"
+msgstr "Gain a level"
+
+msgid "practice.sheet.close"
+msgstr "F1 · Close"
+
+msgid "practice.sheet.dps"
+msgstr "DPS · 5 s"
+
+msgid "practice.sheet.summoned"
+msgstr "Boss summoned: %s"
+msgid "Plus de dégâts"
+msgstr "More damage"
+
+msgid "Tes coups font plus de dégâts."
+msgstr "Your hits deal more damage."
+
+msgid "Attaques plus rapides"
+msgstr "Faster attacks"
+
+msgid "Tu frappes plus vite."
+msgstr "You strike faster."
+
+msgid "Déplacement plus rapide"
+msgstr "Faster movement"
+
+msgid "Tu te déplaces plus vite."
+msgstr "You move faster."
+
+msgid "Coups critiques plus fréquents"
+msgstr "More frequent critical hits"
+
+msgid "Plus de chance de coup critique."
+msgstr "Higher critical hit chance."
+
+msgid "Coups critiques plus forts"
+msgstr "Stronger critical hits"
+
+msgid "Tes coups critiques font plus mal."
+msgstr "Your critical hits hurt more."
+
+msgid "Plus d'armure"
+msgstr "More armor"
+
+msgid "Tu encaisses mieux les coups."
+msgstr "You take hits better."
+
+msgid "Plus de PV"
+msgstr "More HP"
+
+msgid "Tes PV max augmentent."
+msgstr "Your max HP goes up."
+
+msgid "Compétence plus fréquente"
+msgstr "More frequent skill"
+
+msgid "Ta compétence revient plus vite."
+msgstr "Your skill comes back faster."
+
+msgid "Dash plus fréquent"
+msgstr "More frequent dash"
+
+msgid "Ton dash revient plus vite."
+msgstr "Your dash comes back faster."
+
+msgid "Compétence plus forte"
+msgstr "Stronger skill"
+
+msgid "Ta compétence frappe plus fort."
+msgstr "Your skill hits harder."
+
+msgid "Sceau"
+msgstr "Seal"
+
+msgid "Marque"
+msgstr "Mark"
+
+msgid "Relique"
+msgstr "Relic"
+
+msgid "Garde"
+msgstr "Guard"
+
+msgid "Cœur"
+msgstr "Heart"
+
+msgid "Éclat"
+msgstr "Shard"
+
+msgid "Serment"
+msgstr "Oath"
+
+msgid "l'Aube"
+msgstr "Dawn"
+
+msgid "la Fonderie"
+msgstr "the Foundry"
+
+msgid "fer noir"
+msgstr "Black Iron"
+
+msgid "braise"
+msgstr "Embers"
+
+# Cartes de base PvP (pvp_items.json > base_cards)
+msgid "+12 % de vitesse d’attaque."
+msgstr "+12% attack speed."
+
+msgid "+25 % de vitesse d’attaque."
+msgstr "+25% attack speed."
+
+msgid "+35 % de vitesse d’attaque."
+msgstr "+35% attack speed."
+
+msgid "+25 % de dégâts de compétence."
+msgstr "+25% skill damage."
+
+msgid "+45 % de dégâts de compétence."
+msgstr "+45% skill damage."
+
+msgid "+65 % de dégâts de compétence."
+msgstr "+65% skill damage."
+
+msgid "-10 % de temps de recharge de la compétence."
+msgstr "-10% skill cooldown."
+
+msgid "-20 % de temps de recharge de la compétence."
+msgstr "-20% skill cooldown."
+
+msgid "-28 % de temps de recharge de la compétence."
+msgstr "-28% skill cooldown."
+
+msgid "Précision"
+msgstr "Precision"
+
+msgid "+8 % de chance de critique."
+msgstr "+8% crit chance."
+
+msgid "+15 % de chance de critique."
+msgstr "+15% crit chance."
+
+msgid "+6 % de vitesse de déplacement."
+msgstr "+6% movement speed."
+
+msgid "+12 % de vitesse de déplacement."
+msgstr "+12% movement speed."
+
+msgid "-15 % de recharge du dash."
+msgstr "-15% dash cooldown."
+msgid "pvp.refuse.active"
+msgstr "They are already cursed"
+
+msgid "%d. %s — %d"
+msgstr "%d. %s — %d"
+
+msgid "Un cadeau de l'adversaire est arrivé chez vous…"
+msgstr "A gift from the enemy has arrived on your side…"
+
+msgid "Maudits par l'adversaire : %s"
+msgstr "Cursed by the enemy: %s"
+
+msgid "MAUDITS — %s"
+msgstr "CURSED — %s"
+
+msgid "Le cadeau ignoré a explosé !"
+msgstr "The ignored gift exploded!"
+
+msgid "Cadeau : +%d or"
+msgstr "Gift: +%d gold"
+
+msgid "Cadeau piégé : %d Pétards !"
+msgstr "Trapped gift: %d Firecrackers!"
+
+msgid "%s %d s"
+msgstr "%s %d s"
+
+# Salon 2v2 et écran de fin du Débordement (pvp_lobby_screen.gd, pvp_end_screen.gd), plan PvP lot 6
+msgid "menu.debordement"
+msgstr "Overflow (2v2)"
+
+msgid "pvp.lobby.title"
+msgstr "The Overflow"
+
+msgid "pvp.lobby.subtitle"
+msgstr "Defend your Drill. Destroy theirs."
+
+msgid "pvp.team.mine"
+msgstr "Your team"
+
+msgid "pvp.team.theirs"
+msgstr "Enemy team"
+
+msgid "pvp.lobby.you"
+msgstr "You"
+
+msgid "pvp.lobby.bot"
+msgstr "Bot"
+
+msgid "pvp.lobby.random"
+msgstr "Random"
+
+msgid "pvp.lobby.random_role"
+msgstr "Hero drawn at launch"
+
+msgid "pvp.lobby.launch"
+msgstr "Start"
+
+msgid "pvp.end.lobby"
+msgstr "Change teams"
+
+msgid "pvp.end.menu"
+msgstr "Back to title"
+
+msgid "pvp.end.sudden"
+msgstr "Sudden death."
+
+msgid "pvp.end.reason.foreuse_won"
+msgstr "The enemy Drill is destroyed."
+
+msgid "pvp.end.reason.foreuse_lost"
+msgstr "Your Drill is destroyed."
+
+msgid "pvp.end.reason.foreuse_draw"
+msgstr "Both Drills fell at the same time."
+
+msgid "pvp.end.reason.timeout_won"
+msgstr "Time is up. Your Drill took less damage."
+
+msgid "pvp.end.reason.timeout_lost"
+msgstr "Time is up. Your Drill took more damage."
+
+msgid "pvp.end.reason.timeout_draw"
+msgstr "Time is up. The Drills are tied."
+
+msgid "pvp.end.reason.other"
+msgstr "Match over."
+
+msgid "pvp.end.time"
+msgstr "Duration: %s"
+
+msgid "pvp.end.team_line"
+msgstr "Grudge spent %d  ·  Sends %d  ·  Shared bosses %d"
+
+msgid "pvp.end.winner_tag"
+msgstr "Victorious"
+
+msgid "pvp.end.col_player"
+msgstr "Player"
+
+msgid "pvp.end.col_hero_damage"
+msgstr "Hero\ndamage"
+
+msgid "pvp.end.col_kills"
+msgstr "Monsters\nkilled"
+
+msgid "pvp.end.title.won"
+msgstr "VICTORY"
+
+msgid "pvp.end.title.lost"
+msgstr "DEFEAT"
+
+msgid "pvp.end.title.draw"
+msgstr "DRAW"
+
+msgid "pvp.end.reason.abandoned"
+msgstr "Match abandoned."
+
+msgid "menu.debordement_hint"
+msgstr "2 versus 2. Defend your Drill, destroy theirs."
+
+msgid "pvp.lobby.ally_bot"
+msgstr "Ally (bot)"
+
+msgid "pvp.lobby.enemy_bot"
+msgstr "Opponent (bot)"
+
+msgid "pvp.lobby.hint_hero"
+msgstr "Change hero"
+
+msgid "pvp.hint.pad_sides"
+msgstr "‹ ›"
+
+msgid "pvp.hint.key_sides"
+msgstr "← →"
+
+msgid "pvp.hint.pad_start"
+msgstr "START"
+
+msgid "pvp.end.foreuse"
+msgstr "Drill %s %%"
+
+msgid "pvp.end.col_kos"
+msgstr "Heroes\ndowned"
+
+msgid "pvp.end.col_deaths"
+msgstr "Times\ndowned"
+
+msgid "pvp.end.col_foreuse_damage"
+msgstr "Drill\ndamage"
+
+# HUD PvP du Débordement, style v3 (lot 5)
+msgid "pvp.hud.my_drill"
+msgstr "OUR DRILL"
+
+msgid "pvp.hud.their_drill"
+msgstr "THEIR DRILL"
+
+msgid "pvp.hud.percent"
+msgstr "{n}%"
+
+msgid "pvp.hud.pressure"
+msgstr "PRESSURE  {n} / LIMIT {max}"
+
+msgid "pvp.hud.pressure_short"
+msgstr "{n} / {max}"
+
+msgid "pvp.hud.overflowing"
+msgstr "OVERFLOWING  +{n}"
+
+msgid "pvp.hud.sudden_tag"
+msgstr "SUDDEN DEATH"
+
+msgid "pvp.hud.boss_share"
+msgstr "BOSS DAMAGE"
+
+msgid "pvp.hud.rancune"
+msgstr "GRUDGE"
+
+msgid "pvp.hud.next_cost"
+msgstr "Next send:"
+
+msgid "pvp.hud.next_locked"
+msgstr "Sends in {time}"
+
+msgid "pvp.hud.open_menu"
+msgstr "Sends"
+
+msgid "pvp.hud.gain"
+msgstr "+{n}"
+
+msgid "pvp.hud.cursed"
+msgstr "CURSED: {curse}  {s} s"
+
+msgid "pvp.menu.units"
+msgstr "×{n}"
+
+msgid "pvp.menu.hint_send"
+msgstr "send"
+
+msgid "pvp.menu.needs_ally"
+msgstr "ally must agree"
+
+msgid "pvp.key.affix"
+msgstr "↑ ↓"
+
+msgid "pvp.tag.locked"
+msgstr "OPENS IN"
+
+msgid "pvp.tag.funds"
+msgstr "NEED {n}"
+
+msgid "pvp.tag.cap"
+msgstr "TOO MANY SENDS"
+
+msgid "pvp.tag.full"
+msgstr "NO ROOM"
+
+msgid "pvp.tag.cooldown"
+msgstr "COOLDOWN"
+
+msgid "pvp.tag.active"
+msgstr "ALREADY CURSED"
+
+msgid "pvp.tag.pending"
+msgstr "PENDING"
+
+msgid "pvp.tag.unconfirmed"
+msgstr "UNCONFIRMED"
+
+msgid "pvp.tag.unknown"
+msgstr "UNAVAILABLE"
+
+msgid "pvp.refuse.pending"
+msgstr "A send is already waiting for an ally"
+
+msgid "pvp.refuse.unconfirmed"
+msgstr "No ally confirmed in time"
+
+msgid "pvp.effect.pack"
+msgstr "{n} Reapers appear at the edge of their half"
+
+msgid "pvp.effect.barrage"
+msgstr "{n} Shooters take position in their half"
+
+msgid "pvp.effect.petards"
+msgstr "{n} fused Firecrackers run at their heroes"
+
+msgid "pvp.effect.wall"
+msgstr "{n} Tanks block their half"
+
+msgid "pvp.effect.champion"
+msgstr "One Elite that counts as 2 in their pressure"
+
+msgid "pvp.effect.gift"
+msgstr "Trapped chest in their half: gold or {petards} Firecrackers; ignored for {s} s, it explodes"
+
+msgid "pvp.effect.curse_fog"
+msgstr "Their half plunged into darkness for {s} s"
+
+msgid "pvp.effect.curse_heavy"
+msgstr "Their jump and dash lose {pct}% for {s} s"
+
+msgid "pvp.effect.miniboss"
+msgstr "A giant Fissurer bursts from the ground on their side: it counts as 4 in their pressure"
+
+msgid "pvp.msg.sudden"
+msgstr "SUDDEN DEATH"
+
+msgid "pvp.msg.sudden_sub"
+msgstr "The pressure limit drops, both Drills wear down"
+
+msgid "pvp.msg.overflow"
+msgstr "OUR HALF IS OVERFLOWING"
+
+msgid "pvp.msg.overflow_sub"
+msgstr "{n} monsters too many: our Drill is losing health"
+
+msgid "pvp.msg.enemy_overflow"
+msgstr "Their half is overflowing"
+
+msgid "pvp.msg.breach_open"
+msgstr "The Breaches open: invade or defend"
+
+msgid "pvp.msg.breach_warn"
+msgstr "Breaches in {s} seconds"
+
+msgid "pvp.msg.breach_closed"
+msgstr "Breaches closed: back to our half"
+
+msgid "pvp.msg.boss_appeared"
+msgstr "{boss} rises in the pit: the team dealing the most damage wins"
+
+msgid "pvp.msg.boss_withdrew"
+msgstr "The boss sinks back underground: nobody wins"
+
+msgid "pvp.msg.boss_won"
+msgstr "Boss won: +{rancune} Grudge, Drill +{repair}%"
+
+msgid "pvp.msg.boss_lost"
+msgstr "They win the boss"
+
+msgid "pvp.msg.send_out"
+msgstr "{send} sent into their half"
+
+msgid "pvp.msg.send_in"
+msgstr "They send us: {send} ×{n}"
+
+msgid "pvp.msg.champion_in"
+msgstr "They send us: {send} ({affix})"
+
+msgid "pvp.msg.champion_out"
+msgstr "{send} ({affix}) sent into their half"
+
+msgid "pvp.msg.gift_in"
+msgstr "A gift from them has arrived in our half"
+
+msgid "pvp.msg.gift_exploded"
+msgstr "The ignored gift exploded"
+
+msgid "pvp.msg.gift_gold"
+msgstr "Gift: +{n} gold"
+
+msgid "pvp.msg.gift_petards"
+msgstr "Trapped gift: {n} Firecrackers"
+
+msgid "pvp.msg.cursed"
+msgstr "They curse us: {curse}"
+
+msgid "pvp.msg.refused"
+msgstr "{send}: {reason}"
+
+msgid "pvp.msg.confirm_wait"
+msgstr "{send}: waiting for an ally to agree"
+
+msgid "pvp.msg.confirm_ask"
+msgstr "An ally asks for: {send}"
+
+msgid "pvp.msg.victory"
+msgstr "VICTORY"
+
+msgid "pvp.msg.victory_sub"
+msgstr "Their Drill has fallen"
+
+msgid "pvp.msg.defeat"
+msgstr "DEFEAT"
+
+msgid "pvp.msg.defeat_sub"
+msgstr "Our Drill has fallen"
+
+msgid "pvp.msg.draw"
+msgstr "DRAW"
+
+msgid "pvp.hud.breach_open_label"
+msgstr "BREACHES OPEN"
+
+msgid "pvp.hud.breach_in_label"
+msgstr "Breaches in"
+
+msgid "pvp.hud.breach_boss_label"
+msgstr "Breaches and boss in"
+
+msgid "pvp.hud.seconds"
+msgstr "{s} s"
+
+msgid "pvp.hud.close_menu"
+msgstr "Close"
+
+msgid "pvp.hud.down"
+msgstr "DOWN"
+
+msgid "pvp.menu.waiting_ally"
+msgstr "WAITING FOR ALLY  ·  {s} s"
+
+msgid "pvp.key.kb_send"
+msgstr "Enter"
+
+msgid "pvp.key.pad_send"
+msgstr "A"
+
+msgid "pvp.msg.overflow_sub_one"
+msgstr "1 monster too many: our Drill is losing health"
+
+
+# Débordement, lot 8 : mini-boss envoyable et première partie guidée (consignes montrées une seule fois).
+msgid "pvp.msg.miniboss_in"
+msgstr "Mini-boss incoming in your half: {s} s"
+
+msgid "pvp.guide.title"
+msgstr "Tip"
+
+msgid "pvp.guide.defend"
+msgstr "Defend your Drill: kill the monsters in your half."
+
+msgid "pvp.guide.pressure"
+msgstr "Too many monsters: past the threshold, your Drill loses HP."
+
+msgid "pvp.guide.rancune"
+msgstr "You have Grudge: press {key} to send monsters to the enemy."
+
+msgid "pvp.guide.breach"
+msgstr "The Breach is open: go and fight the enemy team."
+
+msgid "pvp.guide.miniboss"
+msgstr "A mini-boss is coming to your half: take it down fast, it counts as 4 monsters."
+
+msgid "pvp.guide.boss"
+msgstr "Shared boss in the pit: the team that hurts it most wins the reward."
+
+msgid "pvp.guide.sudden"
+msgstr "Sudden death: both Drills wear down. Outlast the enemy."

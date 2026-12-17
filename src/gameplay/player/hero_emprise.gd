@@ -79,7 +79,7 @@ func rip(enemy: Node3D, reduce_cooldown: bool) -> float:
 		return 0.0
 	var p: Dictionary = _h.hero.get("passive", {})
 	# Consumé (audit des héros 2026-12-05) : il dévore l'énergie arrachée, `passive.heal_per_mark` PV par marque
-	var heal := float(p.get("heal_per_mark", 0.0)) * marks
+	var heal: float = float(p.get("heal_per_mark", 0.0)) * marks * _h.pvp_heal_mult()
 	if heal > 0.0 and not _h._dead and _h.health < _h.max_health:
 		_h.health = minf(_h.health + heal, _h.max_health)
 		_h.health_changed.emit(_h.health, _h.max_health)

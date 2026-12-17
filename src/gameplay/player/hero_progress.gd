@@ -11,6 +11,7 @@ extends RefCounted
 ##   progress.add_xp(5)   # niveaux gagnés, bonus, son et éclat
 
 const Fx := preload("res://src/core/fx.gd")
+const GameData := preload("res://src/core/game_data.gd")
 const HeroKit := preload("res://src/gameplay/player/hero_kit.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
@@ -41,11 +42,17 @@ func on_combat_killed(victim: Object, killer: Object) -> void:
 func on_enemy_killed(_enemy: Node3D) -> void:
 	if _h._dead:
 		return
-	_h._ult.gain("kill")
+	if _h.pvp_team == "":
+		_h._ult.gain("kill")
+	elif _enemy.get("hero_id") != null:
+		_h._hurt_part.rearm_second_wind()   # Débordement (F-P8) : une élimination de héros recharge le Second souffle
+	else:
+		_h._ult.gain_scaled("kill", float(GameData.get_domain("pvp").get("combat", {}).get("ult_monster_gain_mult", 1.0)))
 	_h._item_fx.on_kill(_enemy)   # Lame du Carnage (kill_burst)
+	_h._pvp_fx.on_kill(_enemy)   # objets PvP (Relais de la foule, Poche profonde)
 	var vampire: int = _h.special_count("vampire_kill")
 	if vampire > 0:
-		_h.health = minf(_h.health + ItemDB.special_param("vampire_kill", "heal", 2.0) * vampire, _h.max_health)
+		_h.health = minf(_h.health + ItemDB.special_param("vampire_kill", "heal", 2.0) * vampire * _h.pvp_heal_mult(), _h.max_health)
 		_h.health_changed.emit(_h.health, _h.max_health)
 	var hourglass: int = _h.special_count("hourglass")
 	if hourglass > 0:
@@ -55,7 +62,7 @@ func on_enemy_killed(_enemy: Node3D) -> void:
 		# Le plancher de recharge du héros (Demain-9 : 1 s) vaut aussi pour le Sablier
 		_h._skill_cooldown_left = HeroKit.cooldown_after_cut(_h._skill_cooldown_left, cut,
 			float(_h.hero.get("skill", {}).get("cooldown_cut_floor", 0.0)))
-	if _h._breath_kills_left > 0:
+	if _h._breath_kills_left > 0 and _h.pvp_team == "":   # en PvP : élimination de héros ou délai, pas les monstres
 		_h._breath_kills_left = HeroKit.breath_kills_after(_h._breath_kills_left, 1)
 		if _h._breath_kills_left == 0:
 			# La cape se réarme : éclair doré bref, le joueur sait qu'il a de nouveau un filet
