@@ -20,6 +20,7 @@ const WaveSchedule := preload("res://src/gameplay/waves/wave_schedule.gd")
 const DifficultyRules := preload("res://src/gameplay/waves/difficulty_rules.gd")
 const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
 const WaveGates := preload("res://src/gameplay/waves/wave_gates.gd")
+const RotatingGates := preload("res://src/gameplay/waves/rotating_gates.gd")
 const WaveGateMarker := preload("res://src/vfx/wave_gate_marker.gd")
 const WaveGatePortal := preload("res://src/levels/wave_gate_portal.gd")
 const WaveGateSlab := preload("res://src/levels/wave_gate_slab.gd")
@@ -137,6 +138,10 @@ var _gate_ids: Array[int] = []
 var _prev_gate_ids: Array[int] = []
 var _gate_cursor := 0
 var _gate_markers: Array[Node3D] = []
+## Portails tournants (PROTOTYPE 2026-12-17, `rotating_gates.gd`) : seulement si la carte les active (carte cachée
+## `proto_portails`). Logique pure + un marqueur de porte par point affiché (indice → nœud).
+var _rot: RefCounted = null
+var _rot_markers := {}
 ## Ennemis sortis de l'arène (id d'instance → secondes passées dehors), voir `_recover_escaped`.
 var _escaped_time := {}
 var _normal_streak := 0
@@ -734,7 +739,10 @@ func _physics_process(delta: float) -> void:
 			if cleared or (current_wave < total_waves() and _phase_time >= float(cfg.get("wave_duration", 65.0))):
 				_end_wave()
 			else:
+				_rot_tick(delta)
 				_process_spawning(delta)
+				if _queue.is_empty() and _rot != null and bool(_rot.get("running")):
+					_rot_stop()   # tout est sorti : les portails tournants se referment
 				if _queue.is_empty() and not _gate_markers.is_empty():
 					_close_gates()   # tout est sorti : les portes se referment
 		Phase.BREAK:
@@ -990,11 +998,27 @@ func _process_spawning(delta: float) -> void:
 	if room <= 0:
 		return
 	_group_timer = float(cfg.get("group_interval", 0.7))
+	var rot_gate := -1
+	if _rot != null:
+		# porte qui attend : aucun portail ouvert loin des héros → le groupe patiente (nouvel essai au prochain pas)
+		rot_gate = _rot.call("ready_gate", _hero_positions())
+		if rot_gate < 0:
+			_group_timer = 0.0
+			return
 	var spawns := Rng.stream("spawns")
 	var first: Dictionary = _queue[0]
 	var size := 1 if bool(first["elite"]) else spawns.int_range(1, int(cfg.get("group_size_max", 4)))
 	size = mini(size, room)
-	var center := _pick_gate_position() if not _gate_ids.is_empty() else _pick_spawn_position()
+	var center := Vector3.INF
+	if rot_gate >= 0:
+		center = WaveGates.spawn_at(WaveGates.points(cfg)[rot_gate], _hero_positions(), _hazard_positions(), cfg, spawns,
+			_spawn_floor_free)
+		if bool(_rot.call("note_group", rot_gate)):
+			_rot_close_marker(rot_gate)
+		if center == Vector3.INF:
+			center = _pick_spawn_position()
+	else:
+		center = _pick_gate_position() if not _gate_ids.is_empty() else _pick_spawn_position()
 	var placed := 0
 	while placed < size and not _queue.is_empty():
 		var entry: Dictionary = _queue[0]
@@ -1223,7 +1247,7 @@ func _pick_spawn_position(prefer_front := false) -> Vector3:
 ## Sans porte pour cette carte (`gates.enabled` faux ou `gate_points` vide), rien : l'anneau F6 reste la règle.
 ## `with_sound` faux : appelé par `_open_gates` quand la pause a été sautée, la porte s'ouvre aussitôt (un seul son).
 func _prepare_gates(with_sound := true) -> void:
-	if not WaveGates.enabled(cfg):
+	if not WaveGates.enabled(cfg) or RotatingGates.enabled(cfg):
 		return
 	var pts := WaveGates.points(cfg)
 	if _next_gate_ids.is_empty():
@@ -1245,6 +1269,9 @@ func _prepare_gates(with_sound := true) -> void:
 ## Début de la vague : les portes annoncées deviennent celles de la vague (tirées maintenant si la pause a été sautée,
 ## ex. reprise d'une partie suspendue) et restent ouvertes tant que la file n'est pas vide.
 func _open_gates() -> void:
+	if RotatingGates.enabled(cfg):
+		_rot_begin_wave()
+		return
 	if _next_gate_ids.is_empty():
 		_prepare_gates(false)
 	_gate_ids = _next_gate_ids.duplicate()
@@ -1284,6 +1311,7 @@ func _add_rift_gates() -> void:
 
 ## Ferme les portes affichées (fondu) ; les portes de la vague restent la règle d'apparition jusqu'à sa fin.
 func _close_gates() -> void:
+	_rot_stop()
 	for marker in _gate_markers:
 		if is_instance_valid(marker):
 			marker.call("close")
@@ -1391,6 +1419,53 @@ func _gate_color() -> Color:
 	if _rift_wave and rift:
 		return rift.call("color")
 	return Color(str(WaveGates.settings(cfg).get("color", "#e0331f")))
+
+
+## Portails tournants : début de vague (premiers portails en lueur, `warn_time` s avant la première sortie).
+func _rot_begin_wave() -> void:
+	if _rot == null:
+		_rot = RotatingGates.new(cfg)
+	var ids: Array[int] = _rot.call("begin_wave", _hero_positions(), Rng.stream("spawns"), _spawn_floor_free)
+	_rot_show(ids)
+
+
+func _rot_tick(delta: float) -> void:
+	if _rot == null:
+		return
+	var ev: Dictionary = _rot.call("tick", delta, _hero_positions(), Rng.stream("spawns"), _spawn_floor_free)
+	for i: int in ev["close"]:
+		_rot_close_marker(i)
+	for i: int in ev["open"]:
+		var m: Node = _rot_markers.get(i)
+		if is_instance_valid(m):
+			m.call("open")
+	_rot_show(ev["warn"])
+
+
+func _rot_stop() -> void:
+	if _rot == null:
+		return
+	for i: int in _rot.call("stop"):
+		_rot_close_marker(i)
+
+
+## Allume un marqueur de porte (déchirure de `gates.look`) par nouveau portail : lueur pulsée et son d'annonce.
+func _rot_show(ids: Array) -> void:
+	var pts := WaveGates.points(cfg)
+	for i: int in ids:
+		_rot_close_marker(i)
+		var marker := WaveGateMarker.new()
+		add_child(marker)
+		marker.setup(pts[i], Vector3.ZERO, _gate_color(), _gate_look())
+		marker.announce(true)
+		_rot_markers[i] = marker
+
+
+func _rot_close_marker(i: int) -> void:
+	var m: Node = _rot_markers.get(i)
+	if is_instance_valid(m):
+		m.call("close")
+	_rot_markers.erase(i)
 
 
 ## F6b — centre d'un groupe : à la porte suivante (à tour de rôle), sinon à l'autre porte si un héros campe sur la
