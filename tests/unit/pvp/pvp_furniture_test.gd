@@ -31,7 +31,7 @@ func _built() -> Node3D:
 
 func _meshes(n: Node, out: Array[MeshInstance3D]) -> void:
 	if n.is_in_group("pvp_foreuse"):
-		return   # la Foreuse a ses propres matières (foreuse_look_test.gd)
+		return   # le Fanal a ses propres matières (fanal_look_test.gd)
 	if n is MeshInstance3D:
 		out.append(n)
 	for c in n.get_children():
@@ -66,8 +66,8 @@ func test_furniture_surfaces_are_desaturated_and_no_setting_is_pure_white() -> v
 		colours.append(Color(str((mats[key] as Dictionary).get("tint", "#ffffff"))))
 	var deb: Dictionary = (GameData.get_domain("pvp").get("modes", {}) as Dictionary).get("debordement", {})
 	colours.append(Color(str(((deb.get("curses", {}) as Dictionary).get("curse_fog", {}) as Dictionary).get("look", {}).get("color", "#ffffff"))))
-	colours.append(Color(str((deb.get("foreuse_look", {}) as Dictionary).get("rim_color", "#ffffff"))))
-	colours.append(Color(str((deb.get("foreuse_look", {}) as Dictionary).get("steam_color", "#ffffff"))))
+	colours.append(Color(str((deb.get("fanal_look", {}) as Dictionary).get("rim_color", "#ffffff"))))
+	colours.append(Color(str((deb.get("fanal_look", {}) as Dictionary).get("flame_light_color", "#ffffff"))))
 	for c in colours:
 		assert_bool(c.v >= WHITE_VALUE and c.s <= WHITE_SATURATION) \
 			.override_failure_message("blanc pur dans les réglages : #%s" % c.to_html(false)).is_false()

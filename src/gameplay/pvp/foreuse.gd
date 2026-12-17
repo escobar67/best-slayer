@@ -6,12 +6,12 @@ extends StaticBody3D
 ##
 ## Collision : calque 1 (décor : on ne la traverse pas) et 4 (cible des requêtes de coups des héros). Elle n'est pas dans
 ## le groupe « enemy » : ni l'aide à la visée, ni l'XP, ni le compteur de vague ne la voient.
-## Présentation : « La Remontée », un carottier gothique (`foreuse_look.gd`, modèle Blender) : la carotte monte avec la
-## PRESSION de la moitié (`set_pressure`, poussée par le directeur), la coque s'abîme avec les PV. Machine identique pour
-## les deux équipes (plus d'anneau de couleur d'équipe : la distinction passe par le HUD).
+## Présentation : « Le Fanal », une tour-lanterne gothique (`fanal_look.gd`, modèle Blender) : la flamme DESCEND dans
+## la tour quand les PV baissent, la Faille MONTE sur la pierre avec la PRESSION de la moitié (`set_pressure`, poussée
+## par le directeur). Tour identique pour les deux équipes (la distinction passe par le HUD).
 
 const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
-const ForeuseLook := preload("res://src/gameplay/pvp/foreuse_look.gd")
+const FanalLook := preload("res://src/gameplay/pvp/fanal_look.gd")
 
 signal health_changed(team: String, hp: float, max_hp: float)
 signal hit_by_hero(team: String, attacker: Node)
@@ -79,10 +79,10 @@ func setup(team: String, layout: Dictionary, p_deb: Dictionary, _steel: Material
 		cs.position = Vector3(cos(ang), 0.0, -sin(ang)) * float(st.get("radius", 3.6)) + Vector3(0, float(size[1]) * 0.5, 0)
 		cs.rotation.y = ang
 		add_child(cs)
-	look = ForeuseLook.new()
+	look = FanalLook.new()
 	add_child(look)
 	look.rotation.y = yaw
-	if not look.build(deb.get("foreuse_look", {})):
+	if not look.build(deb.get("fanal_look", {})):
 		look.queue_free()
 		look = null
 

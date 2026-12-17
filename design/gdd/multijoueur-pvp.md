@@ -19,7 +19,7 @@ verified-by: —
 
 **En bref (pour débutant)** :
 1. Mode conseillé pour jouer à 2 contre 2 entre amis : **Débordement**. Chaque équipe affronte les monstres dans sa moitié d'arène et envoie des « cadeaux » (monstres, malédictions) à l'autre équipe.
-2. Si trop de monstres restent en vie dans ta moitié, ta **Foreuse** (ton objectif) s'abîme. Toutes les 3 minutes, des **Brèches** s'ouvrent pour aller frapper l'autre équipe.
+2. Si trop de monstres restent en vie dans ta moitié, ton **Fanal** (ton objectif) faiblit. Toutes les 3 minutes, des **Brèches** s'ouvrent pour aller frapper l'autre équipe.
 3. Les héros ont été faits contre des monstres : entre héros, on meurt trop vite en fin de partie, on peut rester presque toujours invulnérable en dashant, et certaines projections envoient à 15 m.
 4. Le document propose des règles PVP rangées dans un fichier de données à part (`pvp.json`) : un duel dure alors 1,5 à 4 s, et au moins 1,2 s à deux contre un.
 5. Six questions attendent Juan David à la fin (mode, rythme du combat, objets, trolling, couleurs, dash).
@@ -35,7 +35,7 @@ et l'écart change le résultat.
 - **Ténacité** (proposition) : réduction des contrôles quand on en subit plusieurs de suite.
 - **Moitié** : chaque équipe joue dans sa moitié d'arène (mode Débordement).
 - **Rancune** (proposition) : ressource d'équipe gagnée en tuant des monstres, dépensée pour « troller » l'équipe adverse.
-- **Foreuse** : objectif à protéger de chaque équipe (nom repris de la « foreuse de Vulcain » du GDD coop, modes possibles).
+- **Fanal** : objectif à protéger de chaque équipe, une tour-lanterne gothique dont la flamme descend avec ses PV (nom et look choisis par Juan David le 2026-12-17 ; il s'appelait la « Foreuse », d'après la « foreuse de Vulcain » du GDD coop). Les clés de données gardent `foreuse` jusqu'au renommage du code.
 - **Build PVP-niveaux / moyen réel / optimisé** : trois façons de construire son héros, reprises du modèle de
   `multijoueur-pve.md` (A1). *PVP-niveaux* = seulement les offres de niveau (le cas le plus proche d'une partie PVP sans
   Failles ni Autels).
@@ -45,9 +45,9 @@ et l'écart change le résultat.
 Le PVP de Best Slayer oppose deux équipes de héros (2v2 d'abord, 3v3 et 5v5 ensuite) dans une arène en miroir. Ce
 document compare quatre modes et recommande, pour commencer entre amis, le mode **Débordement** : chaque équipe se bat
 contre les vagues PVE dans sa moitié d'arène, gagne de la **Rancune** en tuant vite, et la dépense pour envoyer des
-ennemis et des malédictions chez l'adversaire. Quand une moitié déborde (trop d'ennemis vivants), la Foreuse de cette
+ennemis et des malédictions chez l'adversaire. Quand une moitié déborde (trop d'ennemis vivants), le Fanal de cette
 équipe perd des PV. Des **Brèches** s'ouvrent à heures fixes et permettent d'envahir l'autre moitié pour frapper ses
-héros ou sa Foreuse. Le document chiffre ensuite ce qui casse quand des héros conçus contre des monstres se battent
+héros ou son Fanal. Le document chiffre ensuite ce qui casse quand des héros conçus contre des monstres se battent
 entre eux (temps pour tuer, invulnérabilités, projections, soins, Uniques) et propose une **couche de règles PVP**
 dans les données (`assets/data/pvp.json`, nouveau fichier), sans dupliquer l'équilibrage PVE.
 
@@ -202,7 +202,7 @@ et n'est compté qu'une fois, dans la colonne « socle ».
 
 | Mode | Boucle (30 s) | Durée | Ce qui le rend propre à Best Slayer | Coût (socle + mode) | Risques |
 |---|---|---|---|---|---|
-| **1. Débordement** (course PVE en parallèle + trolling) | Nettoyer sa moitié → gagner de la Rancune (plus si on nettoie vite) → l'envoyer chez l'adversaire (ennemis, malédictions) → l'adversaire déborde et sa Foreuse saigne ; Brèches d'invasion toutes les 3 min dès 2:30 | 15 – 20 min (mort subite à 20 min) | Réutilise **tout** le PVE (vagues, Élites, Pétard, objets, augments, forge). Le trolling dirigé est la mécanique centrale (Game Concept). Les duels de héros sont courts et choisis (invasions). | 5 + **8 à 9** | Contact direct limité aux Brèches (6 × 45 s = 22 % des 20 min) ; une équipe chanceuse au tirage fait « boule de neige » ; deux moitiés à 30 ennemis chacune = le budget de 60 (ADR-0012) ; jouable à 2v2 et même 1v1, salon court entre amis. |
+| **1. Débordement** (course PVE en parallèle + trolling) | Nettoyer sa moitié → gagner de la Rancune (plus si on nettoie vite) → l'envoyer chez l'adversaire (ennemis, malédictions) → l'adversaire déborde et son Fanal saigne ; Brèches d'invasion toutes les 3 min dès 2:30 | 15 – 20 min (mort subite à 20 min) | Réutilise **tout** le PVE (vagues, Élites, Pétard, objets, augments, forge). Le trolling dirigé est la mécanique centrale (Game Concept). Les duels de héros sont courts et choisis (invasions). | 5 + **8 à 9** | Contact direct limité aux Brèches (6 × 45 s = 22 % des 20 min) ; une équipe chanceuse au tirage fait « boule de neige » ; deux moitiés à 30 ennemis chacune = le budget de 60 (ADR-0012) ; jouable à 2v2 et même 1v1, salon court entre amis. |
 | **2. Siège** (objectifs ennemis à détruire, vagues de sbires) | Les vagues PVE deviennent des sbires de chaque camp qui marchent vers les objectifs adverses ; on escorte, on défend, on se bat | 20 – 30 min | Une lecture possible de Gestion R2 (« objectifs ennemis à détruire »), façon MOBA ; la « foreuse de Vulcain » existe comme idée (GDD coop). | 5 + **14 à 20** | Le plus cher : l'IA doit viser une équipe et des structures, se repérer sur des voies, des sbires de deux camps ; un MOBA en petit à 2v2 est creux (peu d'interactions, longues marches) ; trouve son sens à 5v5, donc avec un public large (matchmaking). |
 | **3. Manches courtes** (élimination) | Manche de 60 – 90 s, équipe éliminée = manche perdue ; entre deux manches, une offre par joueur (et une relance) ; premier à 4 manches | 8 – 12 min | Le build se construit d'une manche à l'autre (rogue-like en accéléré) ; idéal pour les Killers et pour régler le combat héros contre héros. | 5 + **3 à 4** | Le moins cher, mais expose tous les problèmes de A2 dès la 1re manche ; aucun PVE, donc moins « Best Slayer » ; la latence de l'hôte pèse sur chaque échange ; à 2v2 un joueur mort tôt attend la fin de manche. |
 | **4. Roi de la colline** | Une zone se déplace toutes les 60 s ; des ennemis PVE y apparaissent aussi ; points par seconde de présence seule | 10 – 15 min | Mélange PVE et PVP dans un espace réduit ; les Pétards et les zones ont du sens. | 5 + **5 à 6** | Les zones de Sévère et la garde de Brèche dominent une petite zone (tortue) ; la lisibilité s'effondre (monstres + 4 héros + zones dans 10 m). |
@@ -218,11 +218,11 @@ et n'est compté qu'une fois, dans la colonne « socle ».
 mode « duel » pour les Killers. **Siège** reste la cible à 5v5, quand un public large et un serveur dédié existeront.
 
 **Accord avec Gestion de partie R2** (« 2v2 à 5v5, objectifs ennemis à détruire ») : Débordement a bien un objectif
-ennemi à détruire, la Foreuse, par deux moyens à poids voisins : les invasions (coups directs) et la pression des envois
+ennemi à détruire, le Fanal, par deux moyens à poids voisins : les invasions (coups directs) et la pression des envois
 (débordement). R2 ne parle pas de sbires. Reste à confirmer que ce sens convient à Juan David (Q1).
 
 **Détail des 8 à 9 nuits du mode** (en plus du socle) : arène coupée, Brèches et renvoi des envahisseurs (1,5) ; deux
-déroulés de vagues sur la même graine dans le même hôte, 30 ennemis par moitié (1,5) ; Foreuse, débordement, fin et
+déroulés de vagues sur la même graine dans le même hôte, 30 ennemis par moitié (1,5) ; Fanal, débordement, fin et
 mort subite (1) ; Rancune, bonus de vitesse, trois premiers envois et Pétards envoyés (1,5) ; menu d'envois au clavier
 et à la manette, avec confirmation (1) ; HUD des deux équipes : jauges de débordement, Rancune, compte à rebours des
 Brèches (1) ; tests et captures (0,5 à 1,5).
@@ -231,8 +231,12 @@ Brèches (1) ; tests et captures (0,5 à 1,5).
 
 1. **Équipes et arène.** Deux équipes de 1 à 4 héros (2 par défaut). L'arène est générée en **miroir** (Arène R5) et
    coupée en deux **moitiés** par un mur central bas et infranchissable (grille de la Fonderie, ≤ 1,6 m : on voit
-   l'autre moitié). Chaque moitié a sa **Foreuse** (structure à PV, au fond de la moitié), son anneau d'apparition et
+   l'autre moitié). Chaque moitié a son **Fanal** (structure à PV, au fond de la moitié), son anneau d'apparition et
    ses coffres. Deux **Brèches** (portails) traversent le mur, fermées hors des fenêtres d'invasion.
+   *Lecture du Fanal, sans texte (2026-12-17)* : sa **flamme descend** dans la tour quand ses PV baissent (dans la
+   lanterne à 100 %, au pied de la cage aux derniers PV, éteinte à 0) ; la **Faille monte** sur sa pierre avec la
+   pression de la moitié (veines violettes par crans, tablettes de runes à 25, 50, 75 et 100 %). Réglages :
+   `pvp.json > modes > debordement > fanal_look`.
 2. **Vagues.** Chaque moitié a son propre déroulé de vagues, **tiré du même flux de graine** pour les deux équipes
    (mêmes compositions, mêmes Élites, mêmes affixes, aux mêmes moments). Échelle d'équipe : `M(N)` du GDD Vagues (F7)
    avec N = taille de l'équipe ; plafond d'ennemis vivants **30 par moitié** (60 au total, ADR-0012). Le rythme suit
@@ -244,8 +248,8 @@ Brèches (1) ; tests et captures (0,5 à 1,5).
    Ordre de grandeur (GDD coop A3, build sans Failles à 2 joueurs) : une vague se vide en 7 à 13 % de 65 s, soit 5 à
    9 s ; la pression vient donc surtout des envois et des héros absents (morts, en invasion). À vérifier par
    simulation (CA-P18).
-3. **Débordement.** Quand une moitié compte plus de `seuil` ennemis vivants (18 par défaut), sa Foreuse perd des PV
-   chaque seconde selon F-P9. Les ennemis ne visent pas la Foreuse (pas de nouvelle IA) : c'est la **pression** qui
+3. **Débordement.** Quand une moitié compte plus de `seuil` ennemis vivants (18 par défaut), son Fanal perd des PV
+   chaque seconde selon F-P9. Les ennemis ne visent pas le Fanal (pas de nouvelle IA) : c'est la **pression** qui
    blesse. Ils visent, selon la menace de l'IA (IA ennemie R4), **tout héros présent dans leur moitié**, défenseurs et
    envahisseurs compris : les monstres de chez soi gênent aussi l'envahisseur. Le HUD montre la jauge de débordement des
    deux équipes en haut de l'écran.
@@ -257,20 +261,20 @@ Brèches (1) ; tests et captures (0,5 à 1,5).
    donc deux fois : moins de pression chez elle, plus de Rancune.
 5. **Brèches d'invasion.** À 2:30, puis toutes les 3 min (5:30, 8:30, 11:30, 14:30, 17:30), puis toutes les 2 min en
    mort subite, les deux Brèches s'ouvrent **45 s**, annoncées 10 s avant (son et bandeau) : 270 s de PVP direct sur
-   20 min (22 %). Pendant ce temps, les héros peuvent passer dans l'autre moitié, frapper ses héros et sa Foreuse
+   20 min (22 %). Pendant ce temps, les héros peuvent passer dans l'autre moitié, frapper ses héros et son Fanal
    (F-P10 : dégâts fixes, **moitié moins si un défenseur vivant est à moins de 8 m**). À la fermeture, un envahisseur a
    3 s pour revenir, puis il est renvoyé chez lui (pas de mort).
    *Équilibre attaque / défense* : deux envahisseurs sans opposition retirent 270 PV (22 %) en 45 s ; avec un défenseur
-   près de la Foreuse, 135 PV. Pendant ce temps, leur propre moitié vide déborde : jusqu'à 135 PV perdus (plafond de
+   près du Fanal, 135 PV. Pendant ce temps, leur propre moitié vide déborde : jusqu'à 135 PV perdus (plafond de
    F-P9). Envahir à deux ne rapporte donc que si l'adversaire ne défend pas ; défendre à un et envahir à un est le choix
    normal. ⚠ Avec les premières valeurs de ce document (2 PV par coup, débordement plafonné à 10 % par minute), envahir
    à deux à chaque Brèche était la stratégie dominante (3 × 540 PV > 1 200).
-6. **Fin.** Une équipe perd quand sa Foreuse tombe à 0. À 20 min : **mort subite**, le débordement fait double
-   dégâts et les réapparitions s'allongent de 50 %. À 25 min, l'équipe dont la Foreuse a le plus de PV (en %) gagne ;
+6. **Fin.** Une équipe perd quand son Fanal tombe à 0. À 20 min : **mort subite**, le débordement fait double
+   dégâts et les réapparitions s'allongent de 50 %. À 25 min, l'équipe dont le Fanal a le plus de PV (en %) gagne ;
    égalité exacte = match nul. *(proposition ; Gestion F4 prévoit une mort subite à 40 min pour un PVP plus long : ce
    mode a ses propres valeurs, données du mode.)*
-7. **Mort.** Réapparition sans vies (Gestion R7) après `T_pvp` (F4, code existant), dans sa propre moitié, près de la
-   Foreuse. Les offres en réserve s'ouvrent pendant la mort (GDD coop). Tant qu'un héros est mort, sa moitié se vide
+7. **Mort.** Réapparition sans vies (Gestion R7) après `T_pvp` (F4, code existant), dans sa propre moitié, près du
+   Fanal. Les offres en réserve s'ouvrent pendant la mort (GDD coop). Tant qu'un héros est mort, sa moitié se vide
    moins vite : mourir en invasion coûte cher, c'est voulu.
 8. **Progression.** XP des monstres comme en coop (proximité 15 m, gemmes ÷ `M(N)`), plus la gemme d'élimination de héros
    (XP F, ×0,35). Or et forge par joueur (GDD coop, règle commune 6), forge accessible dans sa moitié seulement.
@@ -319,7 +323,7 @@ Le nouveau fichier `assets/data/pvp.json` (proposition) contient seulement ce qu
 | `items` | par id : `banned: true`, `max_stacks`, ou `stats` de remplacement | `ItemDB.roll_choices` / `LootOffer` (filtre), `apply` (remplacement) |
 | `uniques` | règles du générateur en PVP | générateur d'Uniques |
 | `offers` | sources d'offres autorisées (`level`, `rift`, `altar`, `boss`) | `MatchServer` |
-| `modes` | règles propres à chaque mode (Débordement : seuil, Rancune, Brèches, Foreuse) | règles du mode |
+| `modes` | règles propres à chaque mode (Débordement : seuil, Rancune, Brèches, Fanal) | règles du mode |
 
 Les modificateurs de stats PVP passent par `StatBlock.add_modifier` avec la source `mode:pvp`, comme les mutateurs
 (interface `add_modifier` du GDD Stats, Mutateurs R5) : affichés dans la fiche Tab, jamais écrits en dur dans un système.
@@ -396,13 +400,13 @@ créditée **épargne l'équipe du héros crédité**.
 | **Meute** | 20 | 4 Faucheurs de la vague en cours, au bord de leur anneau | portail en **losange**, dans la couleur adverse (rose vu de l'équipe visée), 2 s avant l'arrivée, bannière de l'équipe qui envoie. Pas de violet : il est réservé à la Faille |
 | **Tir de barrage** | 25 | 3 Tireurs | idem |
 | **Mur** | 30 | 1 Tank | idem |
-| **Pluie de Pétards** | 30 | 5 Pétards près du héros adverse le plus proche de sa Foreuse. Ils portent `owner_team` = équipe qui envoie : les tuer pendant la mèche ou les repousser ne les retourne pas, ils ne blessent que l'équipe visée (et les monstres) | portail + sifflement ; mèches visibles ; seule façon de s'en protéger : s'éloigner ou les tuer **avant** que la mèche s'allume |
+| **Pluie de Pétards** | 30 | 5 Pétards près du héros adverse le plus proche de son Fanal. Ils portent `owner_team` = équipe qui envoie : les tuer pendant la mèche ou les repousser ne les retourne pas, ils ne blessent que l'équipe visée (et les monstres) | portail + sifflement ; mèches visibles ; seule façon de s'en protéger : s'éloigner ou les tuer **avant** que la mèche s'allume |
 | **Champion** | 80 | 1 Élite avec un affixe **choisi** (Rapide, Blindé, Incendiaire, Instable) | icône d'affixe annoncée aux deux équipes |
 | **Malédiction : Brouillard** | 40 | 15 s de *Nuit Néon* dans leur moitié (mutateur existant) | voile, bandeau « Maudits par … » |
 | **Malédiction : Chair lourde** | 40 | 12 s : saut et dash −20 % de distance (pas de recharge plus longue : on ne retire pas le dash) | icône sur les héros visés |
 | **Cadeau empoisonné** | 15 | un coffre marqué de la couleur de l'équipe qui l'envoie, avec un ruban et un crâne, apparaît chez l'adversaire. L'ouvrir : 60 % de chances d'or (10 × niveau moyen), 40 % de 3 Pétards envoyés (`owner_team` de l'envoyeur, comme la Pluie). L'ignorer 20 s : il explose comme 1 Pétard envoyé. | toujours reconnaissable, jamais déguisé en vrai coffre ni en gemme |
 | **Pétard renvoyé** | gratuit | pendant une Brèche, un **Pétard de vague** repoussé dans l'autre moitié explose sur l'équipe adverse ; crédit au héros qui l'a repoussé (code `blast_credit`, 2 s). Un Pétard envoyé ne se renvoie pas | trajectoire visible, crédit affiché (« Pétard de … ») |
-| **Emotes** | gratuit | roue de 4 emotes, danse sur la stèle d'un adversaire tué, tag (graffiti) sur la Foreuse adverse | visibles des deux équipes ; une emote toutes les 3 s et 5 par 30 s au plus ; option « masquer les emotes adverses », qui masque aussi les danses sur les stèles et les tags |
+| **Emotes** | gratuit | roue de 4 emotes, danse sur la stèle d'un adversaire tué, tag (graffiti) sur le Fanal adverse | visibles des deux équipes ; une emote toutes les 3 s et 5 par 30 s au plus ; option « masquer les emotes adverses », qui masque aussi les danses sur les stèles et les tags |
 
 **Limites** : au plus 8 ennemis envoyés vivants en même temps dans une moitié ; les ennemis envoyés **comptent** dans le
 débordement (c'est le but) mais **ne rapportent pas** de Rancune à celui qui les tue (sinon on se renvoie la balle à
@@ -485,8 +489,8 @@ plupart des coups touchent des monstres. Le classé (système 32) exigera un ser
 **Mort, réapparition, retour en jeu** :
 - Caméra sur le tueur 2 s, puis vue de sa moitié ; le délai `T_pvp` est affiché ; les offres en réserve s'ouvrent.
 - **Comeback** (système 17, non commencé ; propositions minimales) : prime de +25 % sur un adversaire de 3 niveaux de
-  plus **(GDD)** ; l'équipe dont la Foreuse est sous 40 % gagne +20 % de Rancune ; le débordement ne retire jamais plus
-  de 15 % des PV de la Foreuse par minute avant la mort subite (plafond de F-P9). Aucune aide qui récompense le fait de
+  plus **(GDD)** ; l'équipe dont le Fanal est sous 40 % gagne +20 % de Rancune ; le débordement ne retire jamais plus
+  de 15 % des PV du Fanal par minute avant la mort subite (plafond de F-P9). Aucune aide qui récompense le fait de
   perdre exprès.
 
 ## Formulas
@@ -597,26 +601,26 @@ Second souffle : 1 fois par vie ; rechargé par 1 élimination de héros ou apr�
 
 ```
 P = max(0 ; n_vivants − seuil)
-hors mort subite : perte_Foreuse (PV/s) = min(d × P ; 20 % des PV de la Foreuse par minute)
+hors mort subite : perte_Fanal (PV/s) = min(d × P ; 20 % des PV du Fanal par minute)
 en mort subite   : seuil = max(plancher ; seuil − baisse × minutes de mort subite)
-                   perte_Foreuse (PV/s) = min(d × P × 2 + usure ; 35 % des PV de la Foreuse par minute)
-                   usure = 25 % des PV de la Foreuse par minute, pour les deux équipes
+                   perte_Fanal (PV/s) = min(d × P × 2 + usure ; 35 % des PV du Fanal par minute)
+                   usure = 25 % des PV du Fanal par minute, pour les deux équipes
 ```
-`seuil` = 22 (18 – 24), `d` = 0,6 PV/s par ennemi (0,4 – 0,6), `plancher` = 12, `baisse` = 3 par minute, Foreuse
+`seuil` = 22 (18 – 24), `d` = 0,6 PV/s par ennemi (0,4 – 0,6), `plancher` = 12, `baisse` = 3 par minute, Fanal
 1 200 PV, plafond de 30 ennemis par moitié (valeurs du lot 2, 2026-12-16).
 *Exemple* : 24 ennemis vivants → P = 2 → 1,2 PV/s = 72 PV par minute (6 %). Moitié pleine (30) → 4,8 PV/s, plafonné à
 4 PV/s (20 % par minute). Une moitié laissée vide pendant une Brèche (45 s) perd au plus 180 PV.
 *Mort subite* : à 17:00 le seuil vaut 16 ; 20 ennemis → 0,6 × 4 × 2 + 5 = 9,8 PV/s, plafonné à 7 PV/s. Une moitié
 propre ne perd que l'usure (5 PV/s) : la marge entre deux équipes est de 2 PV/s au plus.
 
-**F-P10 — Dégâts d'un héros sur une Foreuse**
+**F-P10 — Dégâts d'un héros sur un Fanal**
 
 ```
-perte = min(dégâts après armure ; 1 PV) par coup × (0,5 si un défenseur vivant est à moins de 8 m de sa Foreuse)
+perte = min(dégâts après armure ; 1 PV) par coup × (0,5 si un défenseur vivant est à moins de 8 m de son Fanal)
 au plus 3 coups comptés par seconde et par héros
 ```
 Un héros seul retire 3 PV/s au plus (1,5 s'il est défendu) ; deux envahisseurs sans opposition pendant toute une Brèche
-(45 s) : 270 PV (22 %) ; défendus : 135 PV. Indépendant du build, pour que la Foreuse ne fonde pas en 2 s face à 3 000
+(45 s) : 270 PV (22 %) ; défendus : 135 PV. Indépendant du build, pour que le Fanal ne fonde pas en 2 s face à 3 000
 DPS. Six Brèches sans aucune défense : 1 620 PV > 1 200, donc ne jamais défendre perd la partie, mais défendre à un suffit
 à rendre l'invasion à deux à peu près neutre (135 PV infligés contre 180 PV de débordement au plus subis chez soi,
 valeurs du lot 2).
@@ -654,7 +658,7 @@ T_pvp = min(6 + 0,6 L + 0,3 t ; 30) s       × 1,5 en mort subite (Débordement,
 
 | Situation | Ce qui se passe |
 |---|---|
-| Les deux Foreuses tombent au même tick | Match nul. Écran de fin « Égalité », statistiques enregistrées comme un nul. |
+| Les deux Fanaux tombent au même tick | Match nul. Écran de fin « Égalité », statistiques enregistrées comme un nul. |
 | Un Pétard de vague repoussé par A explose au milieu des alliés de A | Les alliés de A ne prennent rien (explosion créditée à A) ; les adversaires et les monstres prennent les dégâts. |
 | Un héros de l'équipe visée tue un Pétard envoyé pendant sa mèche | Il explose quand même sur l'équipe visée (`owner_team` de l'envoyeur) : le crédit au tueur ne vaut que pour les Pétards de vague. Le tuer **avant** que la mèche s'allume l'éteint sans explosion (règle PVE). |
 | Un héros visé repousse un Pétard envoyé vers l'autre moitié pendant une Brèche | Il garde `owner_team` : il ne blesse toujours que l'équipe visée ; on ne renvoie pas un Pétard envoyé. |
@@ -665,7 +669,7 @@ T_pvp = min(6 + 0,6 L + 0,3 t ; 30) s       × 1,5 en mort subite (Débordement,
 | Coup doux (zone au sol) sur un héros dans ses i-frames | Ignoré, comme en PVE (étape 0 de Combat F1) ; il passe par F-P2 sinon. |
 | Un coup tue malgré le plafond (victime sous 35 % de PV) | Normal : le plafond limite un coup, pas la mort. |
 | Second souffle déclenché par un coup de monstre en PVP | Il compte comme son usage de la vie ; il ne se recharge que par une élimination de héros ou 120 s. |
-| Un envahisseur est encore dans la moitié adverse 3 s après la fermeture de la Brèche | Il est renvoyé à sa Foreuse, sans dégâts ni mort ; ses offres et ses recharges sont conservées. |
+| Un envahisseur est encore dans la moitié adverse 3 s après la fermeture de la Brèche | Il est renvoyé à son Fanal, sans dégâts ni mort ; ses offres et ses recharges sont conservées. |
 | Un héros meurt en invasion | Il réapparaît chez lui ; sa gemme d'élimination tombe dans la moitié adverse (ramassable par l'adversaire seulement). |
 | Envoi de troll alors que la moitié adverse est au plafond de 30 | L'envoi est refusé avant paiement, avec le message « Leur fonderie est pleine » : la Rancune n'est pas perdue. |
 | Plus de 8 ennemis envoyés vivants | Le 9e envoi attend, refusé comme ci-dessus. |
@@ -680,7 +684,7 @@ T_pvp = min(6 + 0,6 L + 0,3 t ; 30) s       × 1,5 en mort subite (Débordement,
 | Mutateur *Sang Chaud* (soin à chaque kill) | Soins soumis à P-Soins. |
 | Mutateur *Double Boss* | Exclu du tirage en PVP. |
 | Héros en garde (Brèche) frappé par deux adversaires | La garde réduit chaque coup ; P-Ténacité compte quand même les contrôles. |
-| Égalité des PV de Foreuse à 25 min, au point près | Match nul. |
+| Égalité des PV de Fanal à 25 min, au point près | Match nul. |
 | Le tireur d'un projectile meurt avant l'impact | Le projectile garde son équipe et son crédit (comme en PVE). |
 
 ## Dependencies
@@ -702,7 +706,7 @@ T_pvp = min(6 + 0,6 L + 0,3 t ; 30) s       × 1,5 en mort subite (Débordement,
 | Multijoueur PVE (GDD coop) | réserve d'offres, forge par joueur, couleur de joueur, réapparition par héros | Coop → PVP (socle commun) |
 
 **En aval** : Emotes & trolling (30) lit `troll_sent` ; Sessions & classement (32) lit le résultat par équipe ; Comeback
-(17) lit l'état des Foreuses ; HUD (25) affiche Rancune, débordement et Brèches ; Feedback (24) et Sons (28) jouent
+(17) lit l'état des Fanaux ; HUD (25) affiche Rancune, débordement et Brèches ; Feedback (24) et Sons (28) jouent
 les envois et les éliminations.
 
 **Réciprocité à ajouter** lors de la relecture (ce document ne modifie aucun autre fichier) : Combat (étape PVP dans F1,
@@ -775,18 +779,18 @@ exemples de D2, F-P9, F-P10 et F-P13. Étude, tableau avant / après et limites 
 
 | Réglage (`pvp.json`) | Avant | Après | Plage sûre | Raison |
 |---|---|---|---|---|
-| `end.sudden_death_s` | 1200 (20:00) | 900 (15:00) | 840 – 1200 | Équipes égales : aucune Foreuse ne tombait avant 20 min ; la mort subite ouvre la fenêtre visée de 15 à 20 min |
+| `end.sudden_death_s` | 1200 (20:00) | 900 (15:00) | 840 – 1200 | Équipes égales : aucun Fanal ne tombait avant 20 min ; la mort subite ouvre la fenêtre visée de 15 à 20 min |
 | `end.timeout_s` | 1500 (25:00) | 1200 (20:00) | 1200 – 1500 | Partie finie à 20 min au plus |
 | `foreuse.sudden_threshold_drop_per_min` | absent | 3 | 2 – 6 | **Règle nouvelle (F-P9)** : en mort subite le seuil baisse de cette valeur par minute, jusqu'au plancher |
 | `foreuse.sudden_threshold_floor` | absent | 12 | 10 – 14 | **Plancher du seuil** : une moitié tenue sous 12 monstres ne déborde jamais, l'avance acquise compte |
-| `foreuse.sudden_cap_per_min` | absent | 0,35 | 0,30 – 0,45 | **Plafond de perte en mort subite** (7 PV/s) : une mort seule coûte au plus 14 % d'une Foreuse |
-| `foreuse.sudden_drain_per_min` | absent | 0,25 | 0,10 – 0,30 | **Règle nouvelle, à valider (F-P9)** : usure commune des deux Foreuses en mort subite ; sans elle 80 à 97 % des parties égales finissent au chronomètre |
-| `end.draw_window_s` | absent | 1,0 | 0,5 – 2 | **Règle nouvelle (D2 R6)** : match nul seulement si les deux Foreuses tombent à moins de cette durée d'écart |
-| `foreuse.sudden_death_mult` | 2 | 2 | 2 – 3 | Inchangé : à ×4 sans plafond (premier essai du lot 2) une moitié pleine perdait la Foreuse en 17 s |
+| `foreuse.sudden_cap_per_min` | absent | 0,35 | 0,30 – 0,45 | **Plafond de perte en mort subite** (7 PV/s) : une mort seule coûte au plus 14 % d'un Fanal |
+| `foreuse.sudden_drain_per_min` | absent | 0,25 | 0,10 – 0,30 | **Règle nouvelle, à valider (F-P9)** : usure commune des deux Fanaux en mort subite ; sans elle 80 à 97 % des parties égales finissent au chronomètre |
+| `end.draw_window_s` | absent | 1,0 | 0,5 – 2 | **Règle nouvelle (D2 R6)** : match nul seulement si les deux Fanaux tombent à moins de cette durée d'écart |
+| `foreuse.sudden_death_mult` | 2 | 2 | 2 – 3 | Inchangé : à ×4 sans plafond (premier essai du lot 2) une moitié pleine perdait le Fanal en 17 s |
 | `foreuse.overflow_threshold` | 18 | 22 | 18 – 24 | Moins de chutes avant 15 min entre équipes faibles égales : à 22 elles tiennent jusqu'à la mort subite dans 65 % des parties |
 | `foreuse.overflow_per_enemy_s` | 0,4 | 0,6 | 0,4 – 0,6 | Vitesse de la chute en mort subite (avant, le plafond par minute la borne) |
 | `foreuse.overflow_cap_per_min` | 0,15 | 0,20 | 0,12 – 0,20 | Forte contre faible : fin vers 13:00 au lieu de 15:49 |
-| `foreuse.hero_hit_loss` | 1 | 1 | 1 – 1,5 | Inchangé : à 2, « ignorer le boss et frapper la Foreuse à deux » gagnait 67 à 87 % contre toute autre stratégie |
+| `foreuse.hero_hit_loss` | 1 | 1 | 1 – 1,5 | Inchangé : à 2, « ignorer le boss et frapper le Fanal à deux » gagnait 67 à 87 % contre toute autre stratégie |
 | `max_sent_alive` | 12 | 20 | 12 – 24 | 12 était sous le seuil de débordement : les envois seuls ne faisaient jamais déborder |
 | `troll_max_per_60s` / `troll_cooldown_s` | 5 / 10 s | 8 / 7 s | 5 – 8 / 7 – 10 | Les équipes rapides étaient limitées par le nombre d'envois, pas par leur Rancune |
 | `boss_hp_per_h` | 1750 | 1750 | 1600 – 2000 | Inchangé : boss commun tué en 26 à 29 s par deux héros moyens, trajet compris (cible 25 à 30 s) |
@@ -817,8 +821,8 @@ Tests dans `tests/unit/pvp/` (Logique) et `tests/integration/pvp/` (Intégration
 | CA-P11 | F-P8 | **Étant donné** une Cape du Dernier Souffle, **quand** un 2e coup mortel arrive dans la même vie en PVP, **alors** le héros meurt ; le Second souffle revient après une élimination de héros ou 120 s. | Logique |
 | CA-P12 | K13 | **Étant donné** un Pétard **de vague** repoussé par A au milieu des alliés de A et de deux adversaires, **quand** il explose, **alors** seuls les adversaires (et les monstres) prennent des dégâts. | Intégration |
 | CA-P13 | K13, D5 | **Étant donné** une Pluie de Pétards envoyée par l'équipe 1, **quand** un héros de l'équipe 2 tue un Pétard pendant sa mèche, **alors** l'explosion blesse l'équipe 2 et pas l'équipe 1 ; tué avant la mèche, il disparaît sans exploser. | Intégration |
-| CA-P14 | F-P9 | **Étant donné** 24 ennemis vivants dans une moitié, **quand** 60 s passent hors mort subite, **alors** la Foreuse perd 72 PV ; avec 30 ennemis, 240 PV (plafond de 20 %). | Logique |
-| CA-P15 | F-P10 | **Étant donné** deux envahisseurs qui frappent la Foreuse pendant 45 s, **quand** aucun défenseur n'est à moins de 8 m, **alors** elle perd 270 PV ; avec un défenseur, 135 PV. | Logique |
+| CA-P14 | F-P9 | **Étant donné** 24 ennemis vivants dans une moitié, **quand** 60 s passent hors mort subite, **alors** le Fanal perd 72 PV ; avec 30 ennemis, 240 PV (plafond de 20 %). | Logique |
+| CA-P15 | F-P10 | **Étant donné** deux envahisseurs qui frappent le Fanal pendant 45 s, **quand** aucun défenseur n'est à moins de 8 m, **alors** il perd 270 PV ; avec un défenseur, 135 PV. | Logique |
 | CA-P16 | F-P11 | **Étant donné** la vague 15, **quand** une équipe envoie une Meute, **alors** elle paie 57 Rancune, 4 Faucheurs apparaissent chez l'adversaire après 2 s de portail, et leur mort ne rapporte pas de Rancune ; une vague vidée avant la suivante rapporte +50 %. | Intégration |
 | CA-P17 | D5 | **Étant donné** une moitié adverse à 30 ennemis, **quand** on tente un envoi, **alors** il est refusé et la Rancune reste ; **étant donné** une équipe de 2, **quand** un joueur choisit un envoi de plus de 30, **alors** il ne part qu'après la confirmation de son allié. | Logique |
 | CA-P18 | D2 R2 | **Étant donné** une même graine, **quand** les deux moitiés jouent les vagues 1 à 10, **alors** elles reçoivent les mêmes compositions, Élites et affixes, aux mêmes ticks, hors envois. | Logique |
@@ -839,7 +843,7 @@ Tests dans `tests/unit/pvp/` (Logique) et `tests/integration/pvp/` (Intégration
    sans réseau, sur deux héros en local.
 4. **Banc d'essai « Manches courtes » en 1v1 local** pour régler D3 au ressenti avant le mode final. *3 à 4 nuits.*
    Mesurer le temps pour tuer réel et le comparer à A1.
-5. **Mode Débordement en 2v2 entre amis** (D2, D5). *8 à 9 nuits* (détail en D1). Commencer par la Brèche, la Foreuse,
+5. **Mode Débordement en 2v2 entre amis** (D2, D5). *8 à 9 nuits* (détail en D1). Commencer par la Brèche, le Fanal,
    trois envois (Meute, Pétards envoyés, Malédiction) et le bonus de vitesse, puis le reste. Simuler d'abord le
    débordement (CA-P19) avec les scripts de `tools/balance/multijoueur/`.
 6. **Uniques en PVP** : 1 par partie, budget 6, couche additive (option A). Le « 1 par partie » sert aussi le PVE
@@ -854,7 +858,7 @@ Tests dans `tests/unit/pvp/` (Logique) et `tests/integration/pvp/` (Intégration
 
 **Q1. Quel mode pour commencer le 2v2 entre amis ?** — **Tranché par Juan David le 2026-11-21 : A, Débordement.**
 - **A. Débordement** (recommandé) : PVE en parallèle, Rancune (plus pour l'équipe rapide), envois, Brèches toutes les
-  3 min dès 2:30. La Foreuse adverse se détruit par les invasions et par le débordement, ce qui répond à Gestion R2
+  3 min dès 2:30. Le Fanal adverse se détruit par les invasions et par le débordement, ce qui répond à Gestion R2
   (« objectifs ennemis à détruire »). Pour le joueur : le build PVE reste le cœur, le trolling est la boucle, les duels
   sont courts et choisis. *5 + 8 à 9 nuits.*
 - B. Manches courtes : duels purs, build entre deux manches. Pour le joueur : nerveux, mais tout le jeu repose sur un
@@ -905,6 +909,6 @@ Tests dans `tests/unit/pvp/` (Logique) et `tests/integration/pvp/` (Intégration
 - C. Seulement en PVP (P-Dash) : le PVE garde l'abus. *Compris dans le socle.*
 
 **Questions plus petites, à trancher plus tard** : symétrie miroir ou rotation à 180° (Arène, question 4) ; durée de la
-mort subite et dépassement du plafond de 30 s de réapparition (F-P13) ; nom de la Foreuse et de la Rancune (équipe
+mort subite et dépassement du plafond de 30 s de réapparition (F-P13) ; nom du Fanal et de la Rancune (équipe
 Narratif) ; incohérence de numérotation dans `systems-index.md` (le tableau d'ordre de conception numérote « 30 Objectifs
 PVP, 31 Emotes », la liste des systèmes « 23 Objectifs PVP, 30 Emotes » : ce document suit la liste des systèmes).

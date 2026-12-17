@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bypjdoahxad1o"
-path="res://.godot/imported/prp_foreuse_carottier.glb-9869eee0a6bd17478d862b1b37a870b5.scn"
+uid="uid://dfctj5kp8newb"
+path="res://.godot/imported/prp_fanal.glb-09d4873cbc5052c6fc19b61dc4e33d34.scn"
 
 [deps]
 
-source_file="res://assets/models/pvp/prp_foreuse_carottier.glb"
-dest_files=["res://.godot/imported/prp_foreuse_carottier.glb-9869eee0a6bd17478d862b1b37a870b5.scn"]
+source_file="res://assets/models/pvp/prp_fanal.glb"
+dest_files=["res://.godot/imported/prp_fanal.glb-09d4873cbc5052c6fc19b61dc4e33d34.scn"]
 
 [params]
 
