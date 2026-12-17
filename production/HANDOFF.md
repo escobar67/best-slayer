@@ -4081,7 +4081,7 @@
   `enemy_base.gd` (couleur de corps ; exceptions de collision des ennemis au sol avec le groupe `flying` ; grille de
   séparation sans les volants), données `enemies.json > types > volant`, vagues (`arena_waves.json` : dès la vague 8,
   poids 1, part 0,12, coût 2), `wave_manager.gd`, `event_batch.gd` (scène en fin de liste), télégraphe rouge
-  `feedback.json`, sons PROVISOIRES transposés (`audio.json > telegraph_volant` = telegraph_faucheur ×1,35,
+  `feedback.json`, sons PROVISOIRES transposés (`audio.json > telegraph_volant` = cri de la Mère-Crachat ×1,45 (un fichier de préparation ne se partage pas entre ennemis),
   `volant_pique` = dash ×0,72, `volant_impact` = breche_plunge ×1,15 ; sans note : budget des notes d'audio.json à
   9000), astuce de chargement fr/en, registre, GDD `ia-ennemie.md` (type, règles, F7, cas limites, réglages, CA-16).
   data_version 267.
