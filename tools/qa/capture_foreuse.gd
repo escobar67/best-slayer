@@ -140,6 +140,14 @@ func _process(_d: float) -> bool:
 	# Aucun monstre : la capture juge la machine, et un héros tué désaturerait l'image (fin de partie)
 	for e: Node in root.get_tree().get_nodes_in_group("enemy"):
 		e.queue_free()
+	# Héros (bots) rangés près de leur départ, loin du cadre : ils se postaient devant la machine (2026-12-17)
+	if _studio_f == null:
+		var k := 0
+		for h: Node in root.get_tree().get_nodes_in_group("player"):
+			if h is CharacterBody3D:
+				(h as CharacterBody3D).global_position = Vector3(-20.0, 0.1, -6.0 + 4.0 * float(k))
+				(h as CharacterBody3D).velocity = Vector3.ZERO
+				k += 1
 	if _wait > 0:
 		_wait -= 1
 		if _wait == 0:

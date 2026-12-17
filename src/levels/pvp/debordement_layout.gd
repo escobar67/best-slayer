@@ -12,6 +12,7 @@ extends Node3D
 
 const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
 const ForeuseScript := preload("res://src/gameplay/pvp/foreuse.gd")
+const PvpFurniture := preload("res://src/levels/pvp/pvp_furniture.gd")
 
 ## Calque des Brèches ouvertes : bloque seulement les monstres (bit 6).
 const ENEMY_ONLY_LAYER := Rules.ENEMY_ONLY_LAYER
@@ -34,6 +35,13 @@ var _bar_mat: Material
 var _tip_mat: StandardMaterial3D
 var _curtain_mat: StandardMaterial3D
 var _frame_mat: Material
+var _stone_mat: Material
+var _glow := {}
+var _curtain_alpha := 0.12
+## Plaques d'équipe posées : {"node", "team" (équipe montrée), "size"}. Refaites par `set_team_view`.
+var _emblem_slots: Array[Dictionary] = []
+## Équipe du joueur de ce poste telle que les plaques la montrent (« » : pas encore posée).
+var view_team := ""
 var _layout: Dictionary = {}
 var _warn := false
 var _pulse := 0.0
@@ -44,25 +52,32 @@ var _pulse := 0.0
 func build(layout: Dictionary, deb: Dictionary, half: float, mats: Dictionary = {}) -> void:
 	_layout = layout
 	name = "DebordementLayout"
-	var steel: Material = mats.get("steel")
-	var rust: Material = mats.get("rust")
-	var color := Color(str(layout.get("breach_color", "#e8f6ff")))
+	# Matières du mobilier (lot 4) : textures CC0 désaturées, plus d'aplats (`layout.materials`)
+	var mcfg: Dictionary = layout.get("materials", {})
+	var steel: Material = PvpFurniture.material("plaque", mcfg)
+	var rust: Material = PvpFurniture.material("fer", mcfg)
+	_stone_mat = PvpFurniture.material("pierre", mcfg)
+	var color := Color(str(layout.get("breach_color", "#9DB2C6")))
+	_glow = layout.get("breach_glow", {})
+	_curtain_alpha = float(layout.get("curtain_alpha", 0.12))
 	_curtain_mat = StandardMaterial3D.new()
 	_curtain_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_curtain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_curtain_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_curtain_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_curtain_mat.albedo_texture = _haze_texture()
-	_curtain_mat.albedo_color = Color(color, 0.22)
-	_bar_mat = rust if rust != null else StandardMaterial3D.new()
+	_curtain_mat.albedo_color = Color(color, _curtain_alpha)
+	_bar_mat = rust
+	# Filets des Brèches : acier sombre qui luit (ombré, jamais un trait blanc pur ; énergie `breach_glow`)
 	_tip_mat = StandardMaterial3D.new()
-	_tip_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_tip_mat.albedo_color = color
+	_tip_mat.albedo_color = color.darkened(0.7)
+	_tip_mat.roughness = 0.6
+	_tip_mat.metallic = 0.4
 	_tip_mat.emission_enabled = true
 	_tip_mat.emission = color
-	_tip_mat.emission_energy_multiplier = 0.7
+	_tip_mat.emission_energy_multiplier = float(_glow.get("closed", 0.45))
 	# Socles et chapiteaux : l'acier peint du décor (la lumière des Brèches ne passe que par les filets, _tip_mat)
-	_frame_mat = steel if steel != null else StandardMaterial3D.new()
+	_frame_mat = steel
 	var pit := float(layout.get("pit_radius", 8.0))
 	var gap := float(layout.get("gap_width", 4.0))
 	# Mur droit sur x = 0, de la fosse au muret, coupé aux Brèches
@@ -95,12 +110,17 @@ func build(layout: Dictionary, deb: Dictionary, half: float, mats: Dictionary = 
 			span = maxf(span, minf(absf(wrapf(mid, -PI, PI)), absf(wrapf(mid - PI, -PI, PI))) + PI / float(n))
 			continue
 		_wall(Vector2(cos(a0), sin(a0)) * pit, Vector2(cos(a1), sin(a1)) * pit, steel, rust, true)
+		# Pile de pierre coiffée de fer à un joint sur `pit_pier_every` : le parapet se lit en volume, plus en anneau plat
+		if i % maxi(1, int(layout.get("pit_pier_every", 3))) == 0:
+			_pier(Vector2(cos(a0), sin(a0)) * pit, a0, steel)
 	for team: String in Rules.TEAMS:
 		_barrier(Vector3(pit * cos(span) * Rules.side(team), 0.0, 0.0), 2.0 * pit * sin(span) + 0.3, 0.0)
 	# Braseros de la fosse (feux de forge de la Fonderie) aux quatre diagonales, hors des passages
 	var decor: Node = mats.get("decor")
 	if decor != null and decor.has_method("_forge"):
-		var fcfg: Dictionary = decor.call("_forge_cfg")
+		var fcfg: Dictionary = (decor.call("_forge_cfg") as Dictionary).duplicate(true)
+		# Flammes de la fosse moins poussées que celles du bord : vues de près, leur cœur brûlait au blanc (`pit_fire`)
+		fcfg.merge(layout.get("pit_fire", {}) as Dictionary, true)
 		if not fcfg.is_empty():
 			var fires := Node3D.new()
 			fires.name = "BraserosFosse"
@@ -130,6 +150,8 @@ func build(layout: Dictionary, deb: Dictionary, half: float, mats: Dictionary = 
 		f.call("setup", team, layout, deb, steel, rust)
 		f.position = Rules.foreuse_pos(team, layout)
 		foreuses[team] = f
+		_standards(team, f.position)
+	set_team_view(Rules.TEAMS[0], Color("#BCD0E6"), Color("#E8A25A"))
 	set_breaches(false)
 
 
@@ -141,7 +163,7 @@ func set_breaches(open: bool, warn := false) -> void:
 		b.collision_layer = ENEMY_ONLY_LAYER if open else 1
 	for c in _curtains:
 		c.visible = not open
-	_tip_mat.emission_energy_multiplier = 1.6 if open else 0.7
+	_tip_mat.emission_energy_multiplier = float(_glow.get("open", 1.1)) if open else float(_glow.get("closed", 0.45))
 	_apply_grates(0.0)
 
 
@@ -152,10 +174,10 @@ func _process(delta: float) -> void:
 	if _warn:
 		_pulse += delta * 6.0
 		var k := 0.5 + 0.5 * sin(_pulse)
-		_curtain_mat.albedo_color.a = 0.22 + 0.25 * k
-		_tip_mat.emission_energy_multiplier = 0.7 + 3.0 * k
+		_curtain_mat.albedo_color.a = _curtain_alpha * (1.0 + k)
+		_tip_mat.emission_energy_multiplier = lerpf(float(_glow.get("closed", 0.45)), float(_glow.get("warn", 1.6)), k)
 	elif not is_open:
-		_curtain_mat.albedo_color.a = 0.22
+		_curtain_mat.albedo_color.a = _curtain_alpha
 
 
 func _apply_grates(_delta: float) -> void:
@@ -164,7 +186,7 @@ func _apply_grates(_delta: float) -> void:
 	for g in _grates:
 		g.position.y = -_grate_drop * e + shake
 	for l in _lights:
-		l.light_energy = (0.5 + 1.5 * _open_k) * (1.6 if _warn else 1.0)
+		l.light_energy = lerpf(float(_glow.get("light_closed", 0.4)), float(_glow.get("light_open", 1.4)), _open_k) * (1.5 if _warn else 1.0)
 
 
 ## Brume de la Brèche : bandes verticales douces qui s'effacent vers le haut (texture générée une fois).
@@ -218,10 +240,11 @@ func _wall(a: Vector2, b: Vector2, steel: Material, rust: Material, heavy := fal
 	pm.size = Vector3(length + (0.12 if heavy else 0.0), base_h, thick * (1.6 if heavy else 1.0))
 	plinth.mesh = pm
 	plinth.position.y = base_h * 0.5
-	plinth.material_override = steel
+	plinth.material_override = _stone_mat if heavy else steel
 	body.add_child(plinth)
 	if heavy:
-		_part(body, Vector3(length + 0.2, 0.12, thick * 1.9), Vector3(0.0, base_h + 0.06, 0.0), rust)
+		_part(body, Vector3(length + 0.2, 0.14, thick * 1.9), Vector3(0.0, base_h + 0.07, 0.0), steel)
+		_part(body, Vector3(length + 0.14, 0.2, thick * 2.0), Vector3(0.0, 0.1, 0.0), _stone_mat)   # talon
 		return
 	for y: float in [vis_h * 0.62, vis_h]:
 		var rail := MeshInstance3D.new()
@@ -302,8 +325,20 @@ func _barrier(center: Vector3, width: float, yaw: float) -> void:
 		for face: float in [-1.0, 1.0]:
 			_part(body, Vector3(0.05, post_h - 1.2, 0.02), Vector3(px - side_s * 0.12, 0.45 + (post_h - 1.2) * 0.5, face * 0.36), _tip_mat)
 	_part(body, Vector3(width + 1.1, 0.3, 0.55), Vector3(0.0, post_h + 0.1, 0.0), _bar_mat)
+	# Plaque d'équipe sur le linteau des Brèches du mur droit : chaque face annonce la moitié d'en face
+	if absf(center.x) < 0.01:
+		var esize := float((_layout.get("emblem", {}) as Dictionary).get("gate_size", 0.9))
+		# panneau de fer entre les deux plaques : de chaque moitié, on ne voit que la sienne
+		_part(body, Vector3(esize * 1.2, esize * 1.2, 0.14), Vector3(0.0, post_h + 0.25 + esize * 0.5, 0.0), _bar_mat)
+		for team: String in Rules.TEAMS:
+			# vue de la moitié de `team`, la plaque montre l'autre équipe
+			var slot := Node3D.new()
+			slot.position = Vector3(0.0, post_h + 0.25 + esize * 0.5, 0.2 * Rules.side(team))
+			slot.rotation.y = PI if Rules.side(team) > 0.0 else 0.0
+			body.add_child(slot)
+			_emblem_slots.append({"node": slot, "team": Rules.other(team), "size": esize})
 	var light := OmniLight3D.new()
-	light.light_color = Color(str(_layout.get("breach_color", "#e8f6ff")))
+	light.light_color = Color(str(_layout.get("breach_color", "#9DB2C6")))
 	light.omni_range = 5.5
 	light.light_energy = 0.5
 	light.shadow_enabled = false
@@ -323,3 +358,90 @@ func _part(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshIn
 	mi.material_override = mat
 	parent.add_child(mi)
 	return mi
+
+
+## Pile du parapet de la fosse, au joint d'angle `ang` : fût de pierre, chapeau de fer.
+func _pier(at: Vector2, ang: float, cap: Material) -> void:
+	var size: Array = _layout.get("pit_pier", [0.7, 1.3, 0.95])
+	var holder := Node3D.new()
+	holder.position = Vector3(at.x, 0.0, at.y)
+	holder.rotation.y = -ang
+	add_child(holder)
+	var h := float(size[1])
+	_part(holder, Vector3(float(size[2]), h, float(size[0])), Vector3(0.0, h * 0.5, 0.0), _stone_mat)
+	_part(holder, Vector3(float(size[2]) + 0.14, 0.12, float(size[0]) + 0.14), Vector3(0.0, h + 0.06, 0.0), cap)
+	var top := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.0
+	cm.bottom_radius = float(size[0]) * 0.62
+	cm.height = 0.3
+	cm.radial_segments = 4
+	top.mesh = cm
+	top.rotation.y = PI * 0.25
+	top.position.y = h + 0.27
+	top.material_override = cap
+	holder.add_child(top)
+
+
+## Étendards de fer de part et d'autre de la Foreuse de `team` (`layout.emblem`) : mât, potence, plaque d'équipe face au
+## centre de l'arène. Collision fine sur le calque 1 (on ne traverse pas le mât).
+func _standards(team: String, at: Vector3) -> void:
+	var cfg: Dictionary = _layout.get("emblem", {})
+	var side := Rules.side(team)
+	var size := float(cfg.get("size", 1.5))
+	var mast_h := float(cfg.get("mast_height", 5.4))
+	for zs: float in [-1.0, 1.0]:
+		var body := StaticBody3D.new()
+		body.name = "Etendard_%s_%s" % [team, "n" if zs < 0.0 else "s"]
+		body.collision_layer = 1
+		body.collision_mask = 0
+		body.add_to_group("pvp_standard")
+		add_child(body)
+		body.position = Vector3(at.x + side * float(cfg.get("behind_m", 2.4)), 0.0, zs * float(cfg.get("aside_m", 5.6)))
+		var cs := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 0.22
+		cyl.height = mast_h
+		cs.shape = cyl
+		cs.position.y = mast_h * 0.5
+		body.add_child(cs)
+		_part(body, Vector3(0.7, 0.3, 0.7), Vector3(0.0, 0.15, 0.0), _stone_mat)
+		_part(body, Vector3(0.16, mast_h, 0.16), Vector3(0.0, mast_h * 0.5, 0.0), _bar_mat)
+		_part(body, Vector3(0.1, 0.1, size * 0.9), Vector3(0.0, mast_h - 0.1, 0.0), _bar_mat)   # potence
+		var tip := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.0
+		cm.bottom_radius = 0.14
+		cm.height = 0.5
+		cm.radial_segments = 4
+		tip.mesh = cm
+		tip.position.y = mast_h + 0.25
+		tip.material_override = _bar_mat
+		body.add_child(tip)
+		var slot := Node3D.new()
+		slot.position = Vector3(-side * 0.14, mast_h - 0.2 - size * 0.55, 0.0)
+		slot.rotation.y = -PI * 0.5 * side   # face (+Z de la plaque) vers le centre
+		body.add_child(slot)
+		_emblem_slots.append({"node": slot, "team": team, "size": size})
+
+
+## Pose les plaques d'équipe pour le joueur de ce poste : l'équipe `local_team` porte l'écusson à la couleur `ally`,
+## l'autre le losange à la couleur `enemy` (couleurs relatives, GDD D6). Appelé par le directeur (`apply_team_colors`).
+func set_team_view(local_team: String, ally: Color, enemy: Color) -> void:
+	view_team = local_team
+	for slot: Dictionary in _emblem_slots:
+		var holder: Node3D = slot["node"]
+		for c in holder.get_children():
+			holder.remove_child(c)
+			c.queue_free()
+		var mine := str(slot["team"]) == local_team
+		holder.add_child(PvpFurniture.emblem(mine, ally if mine else enemy, float(slot["size"]), _layout))
+
+
+## Plaques d'équipe posées qui montrent `team` (pour les tests) : nœuds « Embleme », méta « ally ».
+func emblems_of(team: String) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for slot: Dictionary in _emblem_slots:
+		if str(slot["team"]) == team and (slot["node"] as Node3D).get_child_count() > 0:
+			out.append((slot["node"] as Node3D).get_child(0) as Node3D)
+	return out

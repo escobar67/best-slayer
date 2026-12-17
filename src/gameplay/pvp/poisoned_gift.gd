@@ -19,8 +19,10 @@ var ribbon := Color("#E8A25A")
 var fuse_ratio := 1.0
 var opened := false
 
-const IRON := Color(0.11, 0.105, 0.1)
-const BONE := Color(0.78, 0.74, 0.66)
+const PvpFurniture := preload("res://src/levels/pvp/pvp_furniture.gd")
+const GameData := preload("res://src/core/game_data.gd")
+## Os patiné (multiplié par le grain `_bone_texture`) : jamais un blanc pur.
+const BONE := Color(0.62, 0.57, 0.48)
 const EMBER := Color(1.0, 0.5, 0.12)
 
 var _body: Node3D
@@ -114,42 +116,31 @@ func _sphere(r: float, pos: Vector3, mat: Material, squash := Vector3.ONE) -> Me
 	return mi
 
 
-## Fer noirci piqué de rouille (bruit de cellules sur une rampe fer → rouille), lu en triplanaire sur la caisse.
-func _rust_texture() -> NoiseTexture2D:
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = 0.04
-	noise.fractal_octaves = 4
-	var ramp := Gradient.new()
-	ramp.set_color(0, IRON)
-	ramp.set_color(1, Color(0.36, 0.17, 0.08))
-	ramp.add_point(0.55, Color(0.17, 0.15, 0.14))
-	var tex := NoiseTexture2D.new()
-	tex.width = 128
-	tex.height = 128
-	tex.seamless = true
-	tex.noise = noise
-	tex.color_ramp = ramp
-	return tex
-
-
 func _build() -> void:
 	_body = Node3D.new()
+	_body.name = "Coffre"
 	add_child(_body)
-	var iron := _mat(Color.WHITE, 0.75, 0.5)
-	iron.albedo_texture = _rust_texture()
-	iron.uv1_triplanar = true
-	iron.uv1_scale = Vector3(1.6, 1.6, 1.6)
+	# Fer du mobilier de l'arène (textures CC0 désaturées, `arena_debordement.json > layout > materials`) : la caisse
+	# est de la même fonte que les herses, jamais un cube noir sans matière (juge visuel 2026-12-16)
+	var mats: Dictionary = {}
+	var look: Dictionary = {}
+	if GameData.get_state() != GameData.State.NOT_LOADED:
+		mats = (GameData.get_domain("arena_debordement").get("layout", {}) as Dictionary).get("materials", {})
+		look = ((GameData.get_domain("pvp").get("modes", {}) as Dictionary).get("debordement", {}).get("gift", {}) as Dictionary).get("look", {})
+	_body.scale = Vector3.ONE * float(look.get("scale", 1.3))
+	var iron := PvpFurniture.material("fer", mats)
+	iron.set_shader_parameter("uv_scale", 2.4)
+	var cap := PvpFurniture.material("plaque", mats)
+	cap.set_shader_parameter("uv_scale", 2.0)
 	# ruban : tissu teint, la couleur se lit par l'albédo ; une lueur douce seulement (à la 1re capture il saturait en
 	# aplat rose)
 	var band := _mat(ribbon.darkened(0.25), 0.0, 0.75, 0.12)
-	var bone := _mat(BONE, 0.0, 0.75)
-	var hole := _mat(Color(0.02, 0.015, 0.015), 0.0, 1.0)
-	# Caisse de fer noirci, rivets aux angles
+	# Caisse de fer noirci, couvercle de tôle, cornières et rivets aux angles
 	_box(Vector3(0.9, 0.5, 0.65), Vector3(0.0, 0.25, 0.0), iron)
-	_box(Vector3(0.96, 0.12, 0.71), Vector3(0.0, 0.56, 0.0), iron)   # couvercle
+	_box(Vector3(0.96, 0.12, 0.71), Vector3(0.0, 0.56, 0.0), cap)   # couvercle
 	for x: float in [-0.44, 0.44]:
 		for z: float in [-0.31, 0.31]:
+			_box(Vector3(0.07, 0.52, 0.07), Vector3(x, 0.26, z), cap)   # cornière
 			_sphere(0.035, Vector3(x, 0.5, z), _mat(Color(0.3, 0.28, 0.26), 0.9, 0.35))
 	# Ruban en croix à la couleur de l'envoyeur, avec un nœud sur le côté
 	_box(Vector3(0.14, 0.64, 0.67), Vector3(0.0, 0.31, 0.0), band)
@@ -157,11 +148,7 @@ func _build() -> void:
 	for side: float in [-1.0, 1.0]:
 		var loop := _box(Vector3(0.22, 0.05, 0.12), Vector3(0.12 * side, 0.64, 0.24), band)
 		loop.rotation_degrees = Vector3(0.0, 25.0 * side, 30.0 * side)
-	# Crâne d'os sur le couvercle (lu de la caméra de jeu, en plongée)
-	_sphere(0.15, Vector3(0.0, 0.7, -0.08), bone, Vector3(1.0, 0.85, 1.05))
-	_box(Vector3(0.16, 0.07, 0.1), Vector3(0.0, 0.64, 0.05), bone)   # mâchoire
-	for x: float in [-0.055, 0.055]:
-		_sphere(0.04, Vector3(x, 0.74, 0.04), hole)
+	_skull(Vector3(0.0, 0.62, -0.06))
 	# Mèche et braise
 	_fuse = _box(Vector3(0.03, 0.35, 0.03), Vector3(0.28, 0.8, -0.18), _mat(Color(0.2, 0.17, 0.13), 0.0, 0.9))
 	_fuse.position.x = 0.28
@@ -180,3 +167,62 @@ func _build() -> void:
 	tag.light_energy = 0.8
 	tag.position = Vector3(0.0, 1.4, 0.0)
 	_body.add_child(tag)
+
+
+## Crâne d'os posé sur le couvercle, face vers +Z, la base en `at` : boîte crânienne, arcades, pommettes, orbites
+## creuses, cavité nasale, maxillaire, dents et mandibule (plus une sphère lisse : juge visuel 2026-12-16). Os patiné,
+## jamais blanc (`BONE`, grain de bruit).
+func _skull(at: Vector3) -> Node3D:
+	var skull := Node3D.new()
+	skull.name = "Crane"
+	skull.position = at
+	skull.rotation_degrees = Vector3(-12.0, 0.0, 0.0)   # relevé vers la caméra de jeu, en plongée
+	_body.add_child(skull)
+	var bone := _mat(BONE, 0.0, 0.82)
+	bone.albedo_texture = _bone_texture()
+	bone.uv1_triplanar = true
+	bone.uv1_scale = Vector3(4.0, 4.0, 4.0)
+	var dark := _mat(Color(0.03, 0.025, 0.02), 0.0, 1.0)
+	var parts: Array[MeshInstance3D] = []
+	parts.append(_sphere(0.15, Vector3(0.0, 0.2, -0.03), bone, Vector3(0.92, 0.88, 1.08)))   # boîte crânienne
+	parts.append(_box(Vector3(0.24, 0.045, 0.06), Vector3(0.0, 0.17, 0.1), bone))   # arcades
+	for x: float in [-0.085, 0.085]:
+		parts.append(_sphere(0.045, Vector3(x, 0.1, 0.085), bone, Vector3(1.0, 0.8, 0.9)))   # pommette
+		parts.append(_sphere(0.042, Vector3(x * 0.62, 0.125, 0.122), dark, Vector3(1.0, 1.15, 0.6)))   # orbite
+	var nose := MeshInstance3D.new()
+	var nm := CylinderMesh.new()
+	nm.top_radius = 0.022
+	nm.bottom_radius = 0.0
+	nm.height = 0.05
+	nm.radial_segments = 3
+	nose.mesh = nm
+	nose.material_override = dark
+	nose.position = Vector3(0.0, 0.075, 0.135)
+	parts.append(nose)
+	parts.append(_box(Vector3(0.13, 0.05, 0.07), Vector3(0.0, 0.035, 0.1), bone))   # maxillaire
+	for i in 5:
+		parts.append(_box(Vector3(0.018, 0.026, 0.012), Vector3(-0.044 + 0.022 * float(i), 0.006, 0.135), bone))   # dents
+	parts.append(_box(Vector3(0.12, 0.03, 0.08), Vector3(0.0, -0.03, 0.085), bone))   # mandibule
+	for p in parts:
+		if p.get_parent() != null:
+			p.get_parent().remove_child(p)
+		skull.add_child(p)
+	return skull
+
+
+## Os patiné : bruit doux de l'os au brun de la crasse (jamais blanc).
+func _bone_texture() -> NoiseTexture2D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.08
+	noise.fractal_octaves = 3
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.42, 0.37, 0.3))
+	ramp.set_color(1, Color(1.0, 1.0, 1.0))
+	var tex := NoiseTexture2D.new()
+	tex.width = 64
+	tex.height = 64
+	tex.seamless = true
+	tex.noise = noise
+	tex.color_ramp = ramp
+	return tex

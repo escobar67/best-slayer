@@ -17,6 +17,11 @@ uniform float rim_amount = 0.0;
 uniform float vein_scale = 1.3;
 uniform float vein_reach = 0.8;
 uniform float faille_full = 2.4;
+uniform float seam_glow = 0.2;
+// gris moyen (linéaire) de l'albédo, mesuré par foreuse_look.gd : les strates s'écartent de part et d'autre de ce
+// gris (centrée sur 0,45, la dalle de cour à ≈ 0,2 laissait le ton à 0 : carotte noire, illisible à mi-hauteur)
+uniform float tex_mid = 0.45;
+uniform float tone_base = 0.0;
 
 vec2 hash2(vec2 p) {
 	return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
@@ -57,7 +62,7 @@ void fragment() {
 	vec2 uv = UV * uv_scale;
 	vec3 t = texture(albedo_tex, uv * vec2(1.0, 2.2)).rgb;
 	float lum = dot(t, vec3(0.299, 0.587, 0.114));
-	float tone = clamp(COLOR.r * 0.6 + (lum - 0.45) * 2.2, 0.0, 1.0);
+	float tone = clamp(tone_base + COLOR.r * 0.6 + (lum - tex_mid) * 2.2, 0.0, 1.0);
 	float ao = COLOR.g;
 	ALBEDO = mix(rock_dark, rock_light, tone) * (0.4 + 0.6 * ao);
 	ROUGHNESS = 0.97 - 0.07 * tone;
@@ -78,7 +83,7 @@ void fragment() {
 	float veins = (1.0 - smoothstep(0.0, 0.03 + 0.012 * k, c)) * reach + (1.0 - smoothstep(0.0, 0.03, fine)) * reach * reach * 0.5;
 	float core = pow(seam, 4.0) * (0.3 + 0.7 * lum);
 	float breath = 0.8 + 0.2 * sin(TIME * 1.7 + UV.x * 2.1 + UV.y * 3.0);
-	EMISSION = faille_color * faille_energy * breath * (core * 0.2 + veins * 0.7);
+	EMISSION = faille_color * faille_energy * breath * (core * seam_glow + veins * 0.7);
 	// liseré froid : la silhouette de la colonne se détache du fond sombre (la hauteur doit se lire de loin)
 	float up = clamp((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.0, 1.0);   // pas de liseré sur la calotte (elle blanchissait)
 	EMISSION += rim_color * rim_amount * (1.0 - up) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);

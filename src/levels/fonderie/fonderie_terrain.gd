@@ -28,6 +28,8 @@ var islands: Array[StaticBody3D] = []
 ## relief, alcôves) reste celui de La Fonderie. Ex. « arena_debordement » : la cour agrandie du PvP. Vide = La Fonderie.
 @export var overlay_domain := ""
 
+var _floor_cfg: Dictionary = {}
+
 
 func _ready() -> void:
 	if GameData.get_state() == GameData.State.NOT_LOADED:
@@ -35,6 +37,7 @@ func _ready() -> void:
 	var data: Dictionary = overlaid(GameData.get_domain("arena_fonderie"),
 		GameData.get_domain(overlay_domain) if overlay_domain != "" else {})
 	half = float(data.get("half", 24.0))
+	_floor_cfg = data.get("floor", {})
 	plinths = plinths_from(data)
 	_hide_inherited_bounds()
 	var geo := Node3D.new()
@@ -82,6 +85,11 @@ static func overlaid(base: Dictionary, overlay: Dictionary) -> Dictionary:
 		var isl: Dictionary = (out.get("islands", {}) as Dictionary).duplicate(true)
 		isl["items"] = (overlay["islands"] as Dictionary)["items"]
 		out["islands"] = isl
+	# Sol : les clés données remplacent celles de La Fonderie (cour plus grande : centre mat plus large, eau repoussée)
+	if overlay.get("floor") is Dictionary:
+		var fl: Dictionary = (out.get("floor", {}) as Dictionary).duplicate(true)
+		fl.merge(overlay["floor"] as Dictionary, true)
+		out["floor"] = fl
 	return out
 
 
@@ -142,7 +150,7 @@ func _build_floor(geo: Node3D) -> void:
 	var relief: Dictionary = GameData.get_domain("arena_fonderie").get("relief", {})
 	StoneRelief.apply(mat, relief.get("floor", {}))
 	# Sol PBR (rendu AAA, 2026-12-07) : vraies textures CC0 à la place des aplats ci-dessus (`arena_fonderie.json > floor`)
-	var pbr := PbrFloor.make(GameData.get_domain("arena_fonderie").get("floor", {}), half)
+	var pbr := PbrFloor.make(_floor_cfg, half)
 	mi.material_override = pbr if pbr != null else mat
 	body.add_child(mi)
 
