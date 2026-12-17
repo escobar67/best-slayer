@@ -4094,7 +4094,7 @@
   ombre portée + serres (la tache d'ombre a été refusée le 14). Aucun cercle au sol.
   Tests : `tests/unit/enemies/volant_test.gd` (14), `tests/integration/enemies/volant_dive_test.gd` (10).
   Capture : `tools/qa/capture_volant.gd` → `production/qa/evidence/volant-2026-12-17/` (v2 = ailes refaites, plans
-  2-4 vides car la capture partait de SPAWN ; v3 = phases justes mais préparation saturée ; v4 = état final).
+  2-4 vides car la capture partait de SPAWN ; v3 = préparation saturée en saumon ; v4 = aile entière rouge-orangé ; v5 = état final : ailes sombres à veines rouges, ligne rouge vers le héros ; la traînée du piqué ne se voit pas sur l'image figée).
   Reste : vrais sons, essai manette/souris en jeu (le piqué est-il trop punitif ? la ligne assez lisible de loin ?),
   bots qui visent en hauteur, Débordement (laisse de 21 m autour du centre non vérifiée sur ce plan), modèle Tripo
   éventuel, suite complète puis fusion.
