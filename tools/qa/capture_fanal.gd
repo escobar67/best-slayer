@@ -3,13 +3,13 @@ extends SceneTree
 ## vue de jeu (hauteur d'œil de la caméra à l'épaule, à 12 m), de biais (16 m), de près, d'ensemble (en hauteur), pour plusieurs
 ## états posés d'un coup : pression 0 / 0,5 / 1 et PV 100 % / 40 % / 0. Mode daltonien forcé à « none », non enregistré.
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1600x900x24" <godot> --path . \
-##     --rendering-driver vulkan --audio-driver Dummy --resolution 1600x900 -s res://tools/qa/capture_foreuse.gd \
+##     --rendering-driver vulkan --audio-driver Dummy --resolution 1600x900 -s res://tools/qa/capture_fanal.gd \
 ##     -- [dossier] [états, ex. « p0-hp100,p100-hp0 »] [vues, ex. « jeu,pres »] [studio]
 ## « studio » : le Fanal seul sur un sol nu, lune froide et lueur chaude (réglage rapide du modèle, sans l'arène).
 ## Fichiers : <dossier>/fanal-<vue>-p<pression %>-hp<PV %>.png (défaut : production/qa/evidence/pvp-fanal/)
 
 const STATES := [[0.0, 1.0], [0.5, 1.0], [1.0, 1.0], [0.5, 0.4], [1.0, 0.4], [1.0, 0.0]]
-## Vue → [recul depuis la Foreuse (m, vers le centre), décalage latéral (m), hauteur de l'œil (m), hauteur visée (m), champ]
+## Vue → [recul depuis le Fanal (m, vers le centre), décalage latéral (m), hauteur de l'œil (m), hauteur visée (m), champ]
 const VIEWS := {"jeu": [15.0, 8.0, 2.5, 4.5, 75.0], "loin": [30.0, -4.0, 2.5, 4.5, 75.0], "ensemble": [17.0, 7.0, 8.5, 5.0, 60.0], "pres": [10.0, -4.0, 3.4, 5.0, 65.0],
 	"haut": [9.0, 5.0, 9.0, 1.5, 60.0]}
 
@@ -83,7 +83,7 @@ func _studio() -> void:
 	floor_mi.material_override = fm
 	_arena.add_child(floor_mi)
 	var f := StaticBody3D.new()
-	f.set_script(load("res://src/gameplay/pvp/foreuse.gd"))
+	f.set_script(load("res://src/gameplay/pvp/fanal.gd"))
 	_arena.add_child(f)
 	f.call("setup", "bleu", gd.call("get_domain", "arena_debordement").get("layout", {}),
 		(gd.call("get_domain", "pvp").get("modes", {}) as Dictionary).get("debordement", {}))
@@ -91,14 +91,14 @@ func _studio() -> void:
 	_studio_f = f
 
 
-func _foreuse() -> Node3D:
+func _fanal() -> Node3D:
 	if _studio_f != null:
 		return _studio_f
 	var director := _arena.get_node_or_null("DebordementDirector")
 	if director == null:
 		return null
 	director.set_process(false)   # la capture pose la pression elle-même
-	return director.call("foreuse", "bleu") as Node3D
+	return director.call("fanal", "bleu") as Node3D
 
 
 func _pose(f: Node3D, pressure: float, hp: float) -> void:
@@ -134,7 +134,7 @@ func _process(_d: float) -> bool:
 	for n in _arena.get_children() + root.find_children("*", "CanvasLayer", true, false):
 		if n is CanvasLayer:
 			(n as CanvasLayer).visible = false
-	var f := _foreuse()
+	var f := _fanal()
 	if f == null or _frames < (20 if _studio_f != null else 90):
 		return _frames > 3000
 	# Aucun monstre : la capture juge la machine, et un héros tué désaturerait l'image (fin de partie)

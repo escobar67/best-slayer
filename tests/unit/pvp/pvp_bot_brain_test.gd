@@ -214,7 +214,7 @@ func _monster(id: int, x: float, z: float, type := "faucheur", weight := 1.0) ->
 
 func test_picks_the_monster_closest_to_the_bot() -> void:
 	var drill := Vector3(24.0, 0.0, 0.0)
-	# le plus proche du bot gagne, même si un autre est collé à la Foreuse (c'est le nombre de vivants qui fait déborder)
+	# le plus proche du bot gagne, même si un autre est collé au Fanal (c'est le nombre de vivants qui fait déborder)
 	var list := [_monster(1, 22.0, 0.0), _monster(2, 11.0, 1.0), _monster(3, 16.0, -8.0)]
 	assert_int(Brain.pick_monster(list, drill, Vector3(10.0, 0.0, 0.0), -1, cfg)).is_equal(1)
 	assert_int(Brain.pick_monster([], drill, Vector3.ZERO, -1, cfg)).is_equal(-1)
@@ -472,16 +472,16 @@ func _walk(from: Vector3, to: Vector3, stop_at: float) -> Dictionary:
 
 
 func test_simulated_walks_reach_the_enemy_drill_the_pit_and_home() -> void:
-	var drill_reach := float(layout["foreuse_radius"]) + 2.0
+	var drill_reach := float(layout["fanal_radius"]) + 2.0
 	var walks := [
-		[Vector3(17.0, 0.0, 3.0), Vector3(-24.0, 0.0, 0.0), drill_reach],    # poste bleu → Foreuse rouge (Brèche z > 0)
+		[Vector3(17.0, 0.0, 3.0), Vector3(-24.0, 0.0, 0.0), drill_reach],    # poste bleu → Fanal rouge (Brèche z > 0)
 		[Vector3(17.0, 0.0, -3.0), Vector3(-24.0, 0.0, 0.0), drill_reach],   # … par la Brèche z < 0
-		[Vector3(-17.0, 0.0, -3.0), Vector3(24.0, 0.0, 0.0), drill_reach],   # poste rouge → Foreuse bleue
+		[Vector3(-17.0, 0.0, -3.0), Vector3(24.0, 0.0, 0.0), drill_reach],   # poste rouge → Fanal bleu
 		[Vector3(17.0, 0.0, -3.0), Vector3(0.0, 0.0, 0.0), WALK_ARRIVE],     # poste bleu → boss au centre de la fosse
 		[Vector3(-20.0, 0.0, 14.0), Vector3(0.0, 0.0, 2.0), WALK_ARRIVE],    # coin rouge → fosse
 		[Vector3(1.0, 0.0, -6.0), Vector3(17.0, 0.0, 3.0), WALK_ARRIVE],     # fond de la fosse → poste bleu
 		[Vector3(-22.0, 0.0, 4.0), Vector3(17.0, 0.0, -3.0), WALK_ARRIVE],   # retour d'invasion
-		[Vector3(29.0, 0.0, -1.0), Vector3(12.0, 0.0, -8.0), WALK_ARRIVE],   # derrière sa Foreuse → devant : Foreuse à contourner
+		[Vector3(29.0, 0.0, -1.0), Vector3(12.0, 0.0, -8.0), WALK_ARRIVE],   # derrière son Fanal → devant : Fanal à contourner
 	]
 	for w: Array in walks:
 		var r := _walk(w[0], w[1], float(w[2]))

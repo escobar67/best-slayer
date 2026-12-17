@@ -1,13 +1,13 @@
 extends RefCounted
 ## Bilan d'une partie de Débordement pour l'écran de fin PvP (plan PvP lot 6). Par emplacement : dégâts infligés aux
-## héros adverses (bornés à la vie retirée), héros adverses mis à terre, K.O. subis, PV retirés à la Foreuse adverse.
+## héros adverses (bornés à la vie retirée), héros adverses mis à terre, K.O. subis, PV retirés au Fanal adverse.
 ## Par équipe : Rancune dépensée et envois (un envoi se décide pour l'équipe : `request_send`), boss communs remportés.
 ## Compteurs purs, tenus par le directeur du mode ; les monstres tués restent ceux du serveur
 ## (`MatchServer.player_stats`).
 ## Exemple : `var s := PvpMatchStats.new(); s.add_hero_damage(1, 42); s.add_ko(1, 2); s.player(1)["kos"]`
 
 var _hero_damage := {}
-var _foreuse_damage := {}
+var _fanal_damage := {}
 var _kos := {}
 var _deaths := {}
 var _spent := {"rouge": 0, "bleu": 0}
@@ -22,11 +22,11 @@ func add_hero_damage(slot: int, amount: int) -> void:
 	_hero_damage[slot] = int(_hero_damage.get(slot, 0)) + amount
 
 
-## PV retirés à la Foreuse adverse par le héros de l'emplacement `slot`.
-func add_foreuse_damage(slot: int, amount: float) -> void:
+## PV retirés au Fanal adverse par le héros de l'emplacement `slot`.
+func add_fanal_damage(slot: int, amount: float) -> void:
 	if slot <= 0 or amount <= 0.0:
 		return
-	_foreuse_damage[slot] = float(_foreuse_damage.get(slot, 0.0)) + amount
+	_fanal_damage[slot] = float(_fanal_damage.get(slot, 0.0)) + amount
 
 
 ## Le héros de `victim_slot` est mis à terre ; `killer_slot` > 0 : par ce héros adverse (0 : monstre, boss, piège).
@@ -56,10 +56,10 @@ func hero_damage(slot: int) -> int:
 	return int(_hero_damage.get(slot, 0))
 
 
-## Bilan du joueur `slot` : {"hero_damage", "kos" (héros mis à terre), "deaths" (K.O. subis), "foreuse_damage"}.
+## Bilan du joueur `slot` : {"hero_damage", "kos" (héros mis à terre), "deaths" (K.O. subis), "fanal_damage"}.
 func player(slot: int) -> Dictionary:
 	return {"hero_damage": hero_damage(slot), "kos": int(_kos.get(slot, 0)), "deaths": int(_deaths.get(slot, 0)),
-		"foreuse_damage": roundi(float(_foreuse_damage.get(slot, 0.0)))}
+		"fanal_damage": roundi(float(_fanal_damage.get(slot, 0.0)))}
 
 
 ## Bilan de l'équipe `team` : {"spent": Rancune dépensée, "sends": envois partis, "bosses": boss communs remportés}.
@@ -70,5 +70,5 @@ func team(team_id: String) -> Dictionary:
 
 ## Vrai tant que rien n'a été compté (partie neuve).
 func is_blank() -> bool:
-	return _hero_damage.is_empty() and _foreuse_damage.is_empty() and _kos.is_empty() and _deaths.is_empty() \
+	return _hero_damage.is_empty() and _fanal_damage.is_empty() and _kos.is_empty() and _deaths.is_empty() \
 		and int(_sends["rouge"]) + int(_sends["bleu"]) + int(_bosses["rouge"]) + int(_bosses["bleu"]) == 0

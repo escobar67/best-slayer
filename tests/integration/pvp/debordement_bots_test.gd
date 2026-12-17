@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## Bots du Débordement en arène (plan PvP lot 7 ; rapport du juge du 2026-12-16 : « Bots : tournent en rond ; ne visent,
-## n'envahissent, ne défendent pas ») : un bot tue un monstre posé près de sa Foreuse par ses propres attaques, les bots
+## n'envahissent, ne défendent pas ») : un bot tue un monstre posé près de son Fanal par ses propres attaques, les bots
 ## restent dans leur moitié hors Brèche, une seule sentinelle par équipe de bots, l'IA d'envoi garde sa réserve.
 ## Passe 2 (juge du lot 7) : l'envahisseur change vraiment de moitié et inflige un dégât, puis rentre à la fermeture ;
 ## repli sous le seuil de PV ; mort en invasion → but remis à « défendre » ; un bot de mêlée blesse le boss commun ;
@@ -31,7 +31,7 @@ const BOSS_TICKS := 2600
 const LOW_HP := 0.2
 ## Le repli est tenu pour réel si le bot s'est rapproché de chez lui d'au moins cette distance (m).
 const RETREAT_PROGRESS := 5.0
-## Monstre posé à cette distance (m) de la Foreuse bleue, vers le mur.
+## Monstre posé à cette distance (m) du Fanal bleu, vers le mur.
 const MONSTER_FROM_DRILL := 7.0
 ## Temps laissé à un bot pour rejoindre et tuer un Faucheur (ticks : 20 s).
 const KILL_TICKS := 1200
@@ -139,11 +139,11 @@ func _pilot(hero: Node) -> RefCounted:
 
 
 func test_bot_kills_a_monster_near_its_drill_with_its_own_attacks() -> void:
-	# Arrange : partie calme, pas d'envois ; un Faucheur posé devant la Foreuse bleue (équipe de deux bots)
+	# Arrange : partie calme, pas d'envois ; un Faucheur posé devant le Fanal bleu (équipe de deux bots)
 	var director: Node = await _start(CLOCK_CALM)
 	director.set("auto_send_teams", [] as Array[String])
 	var layout: Dictionary = director.get("layout")
-	var drill := Rules.foreuse_pos("bleu", layout)
+	var drill := Rules.fanal_pos("bleu", layout)
 	var entry := FAUCHEUR.duplicate()
 	entry["_zone"] = "bleu"
 	var before := get_tree().get_nodes_in_group("enemy")
@@ -159,7 +159,7 @@ func test_bot_kills_a_monster_near_its_drill_with_its_own_attacks() -> void:
 		# Act : les bots jouent seuls ; on s'arrête dès que le Faucheur posé est mort
 		if monster != null and _kills.any(func(k: Array) -> bool: return k[0] == monster):
 			break
-	# Assert : le Faucheur posé devant la Foreuse bleue est mort de la main d'un bot bleu
+	# Assert : le Faucheur posé devant le Fanal bleu est mort de la main d'un bot bleu
 	assert_object(monster).is_not_null()
 	var blue_kills := _kills.filter(func(k: Array) -> bool:
 		return k[0] == monster and is_instance_valid(k[1]) and str((k[1] as Object).get("pvp_team")) == "bleu" \
@@ -203,7 +203,7 @@ func test_rover_crosses_a_breach_hits_the_enemy_and_is_home_after_it_closes() ->
 		return
 	assert_str(str(_pilot(rover).get("goal"))).is_equal(Brain.INVADE)
 	var drill_hits: Array = []
-	(director.call("foreuse", "rouge") as Node).connect("hit_by_hero", func(_team: String, src: Node) -> void:
+	(director.call("fanal", "rouge") as Node).connect("hit_by_hero", func(_team: String, src: Node) -> void:
 		drill_hits.append(src))
 	# Act : jusqu'à la fermeture des Brèches + le délai de retour
 	var grace := float((director.get("deb") as Dictionary)["breaches"]["return_grace_s"])
@@ -215,7 +215,7 @@ func test_rover_crosses_a_breach_hits_the_enemy_and_is_home_after_it_closes() ->
 		if not bool(sentinel.get("_dead")):
 			assert_str(Rules.zone_of(sentinel.global_position, layout)).is_equal("bleu")
 			assert_str(str(_pilot(sentinel).get("goal"))).is_equal(Brain.DEFEND)
-	# Assert : il a infligé un dégât chez l'adversaire (Foreuse rouge ou héros rouge)…
+	# Assert : il a infligé un dégât chez l'adversaire (Fanal rouge ou héros rouge)…
 	var hero_hits := _hits.filter(func(h: Array) -> bool:
 		return h[1] == rover and is_instance_valid(h[0]) and str((h[0] as Object).get("pvp_team")) == "rouge" and float(h[2]) > 0.0)
 	assert_int(drill_hits.count(rover) + hero_hits.size()).is_greater(0)
@@ -237,7 +237,7 @@ func test_invading_bot_retreats_home_under_the_hp_threshold() -> void:
 	assert_object(rover).is_not_null()
 	if rover == null:
 		return
-	var home := Rules.foreuse_pos("bleu", layout)
+	var home := Rules.fanal_pos("bleu", layout)
 	var from := Brain.flat_distance(rover.global_position, home)
 	var seen_retreat := false
 	var closest := from

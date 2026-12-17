@@ -1,7 +1,7 @@
 extends Node3D
 ## Arène du mode Débordement (PvP, GDD multijoueur-pvp.md D2 ; 2026-12-13) : la cour de La Fonderie agrandie à 60 × 60 m
 ## (`arena_debordement.json`), coupée par un mur bas, avec la fosse du boss commun au centre, les Brèches et deux
-## Foreuses (`debordement_layout.gd`). Le directeur de vagues crée le directeur du mode et l'interface (`_setup_versus`).
+## Fanaux (`debordement_layout.gd`). Le directeur de vagues crée le directeur du mode et l'interface (`_setup_versus`).
 ##
 ## Scène d'essai : lancée seule depuis l'éditeur (F6), sans liste de joueurs, elle pose une partie 2v2 locale : toi
 ## (emplacement 1, équipe rouge) + un allié bot contre deux bots (équipe bleue, qui envoient aussi des monstres).

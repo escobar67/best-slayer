@@ -3,13 +3,13 @@ extends SceneTree
 ## lancement : sous rendu logiciel, une deuxième arène dans le même processus n'aboutissait pas dans le temps imparti,
 ## alors que la même suite passe sans écran ; `tests/integration/pvp/pvp_menus_flow_test.gd` prouve « Rejouer »).
 ## Vues (argument après `--`) : `menus` (accueil avec l'entrée « Débordement (2v2) », puis salon), `fin-victoire`
-## (Foreuse adverse détruite), `fin-defaite` (temps écoulé), `fin-egalite` (mort subite, deux Foreuses tombées),
+## (Fanal adverse détruit), `fin-defaite` (temps écoulé), `fin-egalite` (mort subite, deux Fanaux tombés),
 ## `fin-abandon`.
 ## Linux : VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json BEST_SLAYER_LANG=fr xvfb-run -a -s "-screen 0 1600x900x24" <godot> --path . \
 ##   --rendering-driver vulkan --resolution 1600x900 --audio-driver Dummy -s res://tools/qa/capture_pvp_menus.gd -- fin-defaite
-## Un `.godot` copié de `main` sans l'import de la Foreuse : ajouter `BS_FORCE_IMPORT=1` une fois.
+## Un `.godot` copié de `main` sans l'import du Fanal : ajouter `BS_FORCE_IMPORT=1` une fois.
 ## Fichiers : production/qa/evidence/pvp-menus/pvp-{accueil,salon,fin-victoire,fin-defaite,fin-egalite,fin-abandon}-1600x900.png
-## Les chiffres du bilan sont des exemples posés par ce script (aucun combat joué) ; les PV des Foreuses sont posés
+## Les chiffres du bilan sont des exemples posés par ce script (aucun combat joué) ; les PV des Fanaux sont posés
 ## pour correspondre à la fin montrée.
 
 const OUT := "res://production/qa/evidence/pvp-menus/pvp-%s-1600x900.png"
@@ -20,14 +20,14 @@ const LobbyModel := preload("res://src/ui/pvp_lobby_model.gd")
 const SEED := 20261216
 ## Choix du salon capturé : le joueur en Fantassin, un adversaire choisi, deux bots « aléatoires ».
 const CHOICES := {1: "fantassin", 2: "breche", 3: "random", 4: "random"}
-## Fins : équipe gagnante, raison, mort subite, PV restants des Foreuses rouge et bleue (0 à 1).
+## Fins : équipe gagnante, raison, mort subite, PV restants des Fanaux rouge et bleu (0 à 1).
 const ENDS := {
-	"fin-victoire": {"winner": "rouge", "reason": "foreuse", "sudden": false, "rouge": 0.62, "bleu": 0.0},
+	"fin-victoire": {"winner": "rouge", "reason": "fanal", "sudden": false, "rouge": 0.62, "bleu": 0.0},
 	"fin-defaite": {"winner": "bleu", "reason": "timeout", "sudden": false, "rouge": 0.41, "bleu": 0.58},
-	"fin-egalite": {"winner": "", "reason": "foreuse", "sudden": true, "rouge": 0.0, "bleu": 0.0},
+	"fin-egalite": {"winner": "", "reason": "fanal", "sudden": true, "rouge": 0.0, "bleu": 0.0},
 	"fin-abandon": {"winner": "bleu", "reason": "abandoned", "sudden": false, "rouge": 0.83, "bleu": 0.77},
 }
-## Bilan d'exemple par emplacement : dégâts aux héros, héros mis à terre, K.O. subis, dégâts à la Foreuse.
+## Bilan d'exemple par emplacement : dégâts aux héros, héros mis à terre, K.O. subis, dégâts au Fanal.
 const SAMPLE := {1: [412, 3, 1, 9], 2: [365, 2, 2, 4], 3: [228, 1, 2, 6], 4: [190, 1, 3, 0]}
 const ROSTER_IDS := ["fantassin", "breche", "severe", "demain_9"]
 
@@ -83,14 +83,14 @@ func _end(view: String, end: Dictionary, settings: Node) -> void:
 			stats.call("add_ko", slot, 0)
 		for i in int(SAMPLE[slot][2]):
 			stats.call("add_ko", 0, slot)
-		stats.call("add_foreuse_damage", slot, float(SAMPLE[slot][3]))
+		stats.call("add_fanal_damage", slot, float(SAMPLE[slot][3]))
 	for i in 5:
 		stats.call("add_send", "rouge", 14)
 	for i in 7:
 		stats.call("add_send", "bleu", 11)
 	stats.call("add_boss", "rouge")
 	for team: String in ["rouge", "bleu"]:
-		var f: Node = director.call("foreuse", team)
+		var f: Node = director.call("fanal", team)
 		f.set("health", float(f.get("max_health")) * float(end[team]))
 	director.set("sudden", bool(end["sudden"]))
 	director.call("_finish", str(end["winner"]), str(end["reason"]))

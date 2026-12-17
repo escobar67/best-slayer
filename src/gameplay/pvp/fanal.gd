@@ -1,5 +1,5 @@
 extends StaticBody3D
-## Foreuse d'une équipe du Débordement (GDD multijoueur-pvp.md D2 R1, R3, R5 ; F-P9, F-P10) : la structure à défendre au
+## Fanal d'une équipe du Débordement (GDD multijoueur-pvp.md D2 R1, R3, R5 ; F-P9, F-P10) : la structure à défendre au
 ## fond de chaque moitié. Elle perd des PV quand sa moitié déborde (le directeur appelle `lose`) et sous les coups des
 ## héros adverses pendant une Brèche (`on_damage`, via `Combat.apply`) : 1 PV par coup (0,5 si un défenseur est proche),
 ## au plus 3 coups comptés par seconde et par héros. Ni ses alliés, ni les monstres ne la blessent. À 0 PV : `destroyed`.
@@ -21,7 +21,7 @@ signal destroyed(team: String)
 var pvp_team := ""
 var max_health := 1200.0
 var health := 1200.0
-## Vrai quand la Foreuse est à 0.
+## Vrai quand le Fanal est à 0.
 var is_dead := false
 ## Réglages du mode (`pvp.json > modes.debordement`).
 var deb: Dictionary = {}
@@ -30,7 +30,7 @@ var clock: Callable = func() -> float: return 0.0
 ## Vrai si un défenseur vivant de l'équipe est à moins de `defended_radius` m (fourni par le directeur).
 var defended: Callable = func() -> bool: return false
 ## Vrai si les Brèches sont ouvertes (fourni par le directeur) : seule fenêtre où un héros adverse peut la frapper
-## (GDD D2 R5). Sans directeur (essai de la Foreuse seule) : toujours vrai.
+## (GDD D2 R5). Sans directeur (essai du Fanal seul) : toujours vrai.
 var breach_open: Callable = func() -> bool: return true
 ## Couleur relative de l'équipe pour le joueur de ce poste (HUD, lots ultérieurs) : plus aucun effet sur la machine.
 var ring_color := Color("#e8f6ff")
@@ -42,18 +42,18 @@ var look: Node3D
 var _limiter := Rules.HitLimiter.new()
 
 
-## Prépare la Foreuse de `team` : rayon et hauteur de `layout`, PV de `deb.foreuse.health`.
+## Prépare le Fanal de `team` : rayon et hauteur de `layout`, PV de `deb.fanal.health`.
 func setup(team: String, layout: Dictionary, p_deb: Dictionary, _steel: Material = null, _rust: Material = null) -> void:
 	pvp_team = team
 	deb = p_deb
-	max_health = float((deb.get("foreuse", {}) as Dictionary).get("health", 1200.0))
+	max_health = float((deb.get("fanal", {}) as Dictionary).get("health", 1200.0))
 	health = max_health
-	name = "Foreuse_" + team
+	name = "Fanal_" + team
 	collision_layer = 1 | 4
 	collision_mask = 0
-	add_to_group("pvp_foreuse")
-	var radius := float(layout.get("foreuse_radius", 3.0))
-	var height := float(layout.get("foreuse_height", 4.0))
+	add_to_group("pvp_fanal")
+	var radius := float(layout.get("fanal_radius", 3.0))
+	var height := float(layout.get("fanal_height", 4.0))
 	# L'avant du modèle (+Z, ouvert entre deux étriers) regarde le centre de l'arène
 	var yaw := -PI * 0.5 * Rules.side(team)
 	var shape := CollisionShape3D.new()
@@ -64,8 +64,8 @@ func setup(team: String, layout: Dictionary, p_deb: Dictionary, _steel: Material
 	shape.shape = cyl
 	shape.position.y = height * 0.5
 	add_child(shape)
-	# Étriers : une boîte par contrefort (`layout.foreuse_stirrups`), dans le repère du modèle
-	var st: Dictionary = layout.get("foreuse_stirrups", {})
+	# Étriers : une boîte par contrefort (`layout.fanal_stirrups`), dans le repère du modèle
+	var st: Dictionary = layout.get("fanal_stirrups", {})
 	var size: Array = st.get("size", [1.2, 5.0, 0.7])
 	var angles: Array = st.get("angles_deg", [])
 	for i in angles.size():
@@ -122,7 +122,7 @@ func incoming_multiplier(packet: RefCounted) -> float:
 func on_damage(_amount: int, packet: RefCounted) -> void:
 	var src := packet.get("source") as Node
 	var t := float(clock.call())
-	var per_s := int((deb.get("foreuse", {}) as Dictionary).get("hits_per_s", 3))
+	var per_s := int((deb.get("fanal", {}) as Dictionary).get("hits_per_s", 3))
 	if is_dead or src == null or not _limiter.admit(src.get_instance_id(), t, per_s):
 		packet.set("final_damage", 0)
 		return

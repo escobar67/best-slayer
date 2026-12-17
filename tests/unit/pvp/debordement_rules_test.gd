@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## Règles du Débordement (GDD multijoueur-pvp.md D2, F-P9, F-P10) : zones en miroir, pli des apparitions, calendrier
-## des Brèches, débordement, coups de héros sur la Foreuse, coque d'ouverture, vainqueur, contenu des envois.
+## des Brèches, débordement, coups de héros sur le Fanal, coque d'ouverture, vainqueur, contenu des envois.
 
 const GameData := preload("res://src/core/game_data.gd")
 const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
@@ -61,7 +61,7 @@ func test_shipped_sudden_death_keeps_a_breach_calendar() -> void:
 
 
 ## Réglages de l'exemple F-P9 du GDD (règle seule, indépendante de l'équilibrage livré).
-const FP9 := {"foreuse": {"health": 1200.0, "overflow_threshold": 18, "overflow_per_enemy_s": 0.4,
+const FP9 := {"fanal": {"health": 1200.0, "overflow_threshold": 18, "overflow_per_enemy_s": 0.4,
 	"overflow_cap_per_min": 0.15, "sudden_death_mult": 2.0, "sudden_threshold_drop_per_min": 4.0}}
 
 
@@ -83,11 +83,11 @@ func test_overflow_threshold_drops_during_sudden_death() -> void:
 	assert_float(Rules.overflow_loss_per_s(12.0, true, FP9, 120.0)).is_equal_approx(1.6, 0.001)
 	# hors mort subite, le temps passé ne change rien ; sans la donnée, seuil fixe
 	assert_float(Rules.overflow_loss_per_s(12.0, false, FP9, 120.0)).is_equal(0.0)
-	assert_float(Rules.overflow_threshold(120.0, {"foreuse": {"overflow_threshold": 18}})).is_equal(18.0)
+	assert_float(Rules.overflow_threshold(120.0, {"fanal": {"overflow_threshold": 18}})).is_equal(18.0)
 
 
 func test_shipped_overflow_is_capped_before_sudden_death_and_empties_a_full_half_after() -> void:
-	var f: Dictionary = deb["foreuse"]
+	var f: Dictionary = deb["fanal"]
 	var cap := float(f["overflow_cap_per_min"]) * float(f["health"]) / 60.0
 	assert_float(Rules.overflow_loss_per_s(30.0, false, deb)).is_less_equal(cap + 0.0001)
 	assert_float(Rules.overflow_loss_per_s(30.0, true, deb)).is_greater(cap)
@@ -101,10 +101,10 @@ func test_overflow_weights_elites_and_minibosses() -> void:
 
 
 func test_hero_hit_loss_is_halved_when_defended() -> void:
-	var f: Dictionary = deb["foreuse"]
+	var f: Dictionary = deb["fanal"]
 	assert_float(Rules.hero_hit_loss(false, deb)).is_equal(float(f["hero_hit_loss"]))
 	assert_float(Rules.hero_hit_loss(true, deb)).is_equal(float(f["hero_hit_loss"]) * float(f["defended_mult"]))
-	assert_float(Rules.hero_hit_loss(true, {"foreuse": {"hero_hit_loss": 1.0, "defended_mult": 0.5}})).is_equal(0.5)
+	assert_float(Rules.hero_hit_loss(true, {"fanal": {"hero_hit_loss": 1.0, "defended_mult": 0.5}})).is_equal(0.5)
 
 
 func test_hit_limiter_counts_three_hits_per_second_per_hero() -> void:
@@ -117,7 +117,7 @@ func test_hit_limiter_counts_three_hits_per_second_per_hero() -> void:
 	assert_bool(lim.admit(1, 1.05, 3)).is_true()
 
 
-func test_opening_shell_keeps_foreuse_above_half_before_6_min() -> void:
+func test_opening_shell_keeps_fanal_above_half_before_6_min() -> void:
 	assert_float(Rules.apply_loss(700.0, 500.0, 1200.0, 300.0, deb)).is_equal(600.0)
 	assert_float(Rules.apply_loss(700.0, 500.0, 1200.0, 400.0, deb)).is_equal(200.0)
 	assert_float(Rules.apply_loss(500.0, 10.0, 1200.0, 100.0, deb)).is_equal(500.0)
@@ -141,12 +141,12 @@ func test_send_entries_build_packs_and_one_champion() -> void:
 	assert_array(Rules.send_entries("inconnu", 3, deb)).is_empty()
 
 
-func test_spawn_points_stand_in_front_of_own_foreuse() -> void:
+func test_spawn_points_stand_in_front_of_own_fanal() -> void:
 	var pts := Rules.spawn_points("bleu", 2, layout)
 	assert_int(pts.size()).is_equal(2)
 	for p in pts:
 		assert_str(Rules.zone_of(p, layout)).is_equal("bleu")
-		assert_float(p.x).is_less(Rules.foreuse_pos("bleu", layout).x)
+		assert_float(p.x).is_less(Rules.fanal_pos("bleu", layout).x)
 
 
 # --- Boss commun du centre (audit pvp-equilibrage §3.6) ---
@@ -206,18 +206,18 @@ func test_gift_gives_gold_under_the_chance_else_petards() -> void:
 	assert_dict(Rules.gift_outcome(0.2, 0.0, deb)).is_equal({"gold": 10})
 
 
-func test_gift_drops_in_front_of_the_defenders_clear_of_the_foreuse() -> void:
+func test_gift_drops_in_front_of_the_defenders_clear_of_the_fanal() -> void:
 	for i in 3:
 		var p := Rules.gift_drop("rouge", i, deb, layout, 30.0)
 		assert_str(Rules.zone_of(p, layout)).is_equal("rouge")
-		assert_float(p.distance_to(Rules.foreuse_pos("rouge", layout))).is_greater(6.0)
+		assert_float(p.distance_to(Rules.fanal_pos("rouge", layout))).is_greater(6.0)
 		assert_vector(Rules.gift_drop("bleu", i, deb, layout, 30.0)).is_equal(Rules.mirror(p))
 
 
-func test_start_camera_faces_the_central_wall_not_the_own_foreuse() -> void:
+func test_start_camera_faces_the_central_wall_not_the_own_fanal() -> void:
 	for team: String in ["rouge", "bleu"]:
 		var forward := Basis(Vector3.UP, Rules.facing_wall_yaw(team)) * Vector3.FORWARD
-		var to_wall := -Rules.foreuse_pos(team, layout).normalized()
+		var to_wall := -Rules.fanal_pos(team, layout).normalized()
 		assert_float(forward.dot(to_wall)).is_greater(0.99)
 
 

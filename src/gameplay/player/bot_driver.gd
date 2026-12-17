@@ -11,7 +11,7 @@ extends Node
 ## demande que l'écran d'un joueur (`MatchServer.request_offer_choice`) ; sa réserve ne s'accumule donc jamais.
 ##
 ## Débordement (plan PvP lot 7) : en partie PvP avec un directeur de Débordement, les trames viennent du pilote
-## `pvp_bot_pilot.gd` (défense de la Foreuse, invasion en Brèche, boss commun) et non plus du motif en cercle.
+## `pvp_bot_pilot.gd` (défense du Fanal, invasion en Brèche, boss commun) et non plus du motif en cercle.
 ##
 ## Exemple : `BotDriver.attach(hero, server, 2)`
 

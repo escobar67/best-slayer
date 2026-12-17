@@ -1,6 +1,6 @@
 extends SceneTree
 ## Captures de l'arène du Débordement (lot 4), depuis la CAMÉRA DE JEU du joueur (moitié rouge), sans HUD ni monstres :
-## départ, sa Foreuse et ses étendards, herse fermée puis ouverte, fosse, dos au mur et dans un angle (la caméra ne
+## départ, son Fanal et ses étendards, herse fermée puis ouverte, fosse, dos au mur et dans un angle (la caméra ne
 ## doit jamais entrer dans un mur), Chair lourde, Brouillard ; plus une vue d'ensemble en hauteur (caméra libre).
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1600x900x24" <godot> --path . \
 ##     --rendering-driver vulkan --audio-driver Dummy --resolution 1600x900 -s res://tools/qa/capture_pvp_arene.gd \
@@ -11,7 +11,7 @@ extends SceneTree
 ## Vue → [position du héros (x, z), point regardé (x, y, z), tangage (°), action avant la vue]
 const VIEWS := [
 	["depart", Vector2(-19.0, 0.0), Vector3(0.0, 1.0, 0.0), -10.0, ""],
-	["foreuse", Vector2(-14.5, 5.0), Vector3(-24.0, 2.5, 0.0), -4.0, ""],
+	["fanal", Vector2(-14.5, 5.0), Vector3(-24.0, 2.5, 0.0), -4.0, ""],
 	["fosse", Vector2(-15.5, -6.0), Vector3(0.0, 0.5, 0.0), -12.0, ""],
 	["breche", Vector2(-6.5, 14.0), Vector3(0.0, 1.2, 19.0), -8.0, ""],
 	["breche-ouverte", Vector2(-6.5, 14.0), Vector3(0.0, 1.2, 19.0), -8.0, "open"],

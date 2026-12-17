@@ -78,14 +78,14 @@ var mode := "complete"
 ## héros inscrits (un joueur de coop seul dans sa partie n'a pas la pause du solo).
 var team_mode := "solo"
 const TEAM_MODES: Array[String] = ["solo", "coop", "pvp"]
-## Débordement (PvP) : point de réapparition d'un héros (`func(hero) -> Vector3`, devant la Foreuse de son équipe),
+## Débordement (PvP) : point de réapparition d'un héros (`func(hero) -> Vector3`, devant le Fanal de son équipe),
 ## posé par le directeur du mode ; invalide ailleurs (point sûr F6 habituel).
 var respawn_point_provider: Callable
 ## Débordement : multiplicateur des délais de réapparition PvP (×1,5 en mort subite, GDD D2 R6).
 var pvp_respawn_mult := 1.0
 ## Équipe gagnante de la partie de PvP finie (« » : nul, ou partie non décidée / hors PvP).
 var pvp_winner := ""
-## Débordement : motif de la fin (« foreuse », « timeout »), envoyé aux invités avec l'équipe gagnante (lot 10).
+## Débordement : motif de la fin (« fanal », « timeout »), envoyé aux invités avec l'équipe gagnante (lot 10).
 var pvp_reason := ""
 ## Nombre maximal d'emplacements de joueurs (GDD Multijoueur PVE : coop de 2 à 4).
 const MAX_SLOTS := 4

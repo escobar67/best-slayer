@@ -1,13 +1,13 @@
 extends Node3D
 ## Présentation du Fanal du Débordement : une tour-lanterne gothique (choix de Juan David du 2026-12-17, à la place du
-## carottier de la Foreuse). Modèle Blender `prp_fanal.glb` (tools/blender/pvp/build_fanal.py). Deux lumières vont
+## carottier du Fanal). Modèle Blender `prp_fanal.glb` (tools/blender/pvp/build_fanal.py). Deux lumières vont
 ## l'une vers l'autre, la partie se lit de loin et sans texte :
 ## - la FLAMME (PV) : sa nacelle glisse dans la tour. À 100 % elle brûle dans la lanterne au sommet, puis elle DESCEND
 ##   dans la cage de piliers à mesure que les PV baissent, plus petite et plus pâle ; aux derniers PV elle vacille ;
 ##   à 0 elle s'éteint au pied. Les vitraux se fendent puis tombent, les pinacles cassent, la flèche penche ;
 ## - la FAILLE (pression de la moitié) : des veines violettes montent dans la pierre, du socle vers la lanterne, par
 ##   crans ; les tablettes de runes des contreforts s'allument à 25, 50, 75 et 100 % ; au débordement tout pulse.
-## Aucune règle ici : la structure (`foreuse.gd`) pousse `set_pressure` et `set_health_ratio`, c'est tout.
+## Aucune règle ici : la structure (`fanal.gd`) pousse `set_pressure` et `set_health_ratio`, c'est tout.
 ## Réglages : `pvp.json > modes > debordement > fanal_look`. Matières : textures CC0 de `assets/textures/pbr/`.
 ##
 ## Exemple :

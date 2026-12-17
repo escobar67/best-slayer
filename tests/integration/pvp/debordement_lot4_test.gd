@@ -9,7 +9,7 @@ const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 
 ## Positions du héros (x, z) contre le décor : muret extérieur, deux angles (l'épaule n'est pas symétrique : l'angle
-## sud-ouest laissait passer l'objectif derrière le muret, 2026-12-17), mur central, parapet de la fosse, Foreuse.
+## sud-ouest laissait passer l'objectif derrière le muret, 2026-12-17), mur central, parapet de la fosse, Fanal.
 const CAMERA_SPOTS := [Vector2(-10.0, 29.4), Vector2(-29.4, -5.0), Vector2(-29.3, 29.3), Vector2(-29.3, -29.3), Vector2(-0.9, 24.0),
 	Vector2(-12.0, 3.5), Vector2(-19.6, 0.0), Vector2(-26.5, 4.6)]
 const CAMERA_YAWS := 8

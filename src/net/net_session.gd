@@ -1551,7 +1551,7 @@ func predicted_host_tick() -> float:
 
 
 ## Résultat d'une partie de Débordement pour l'équipe `team`, l'équipe `winner` ayant gagné (« » : nul) : mêmes valeurs
-## que `MatchServer.end_pvp` chez l'hôte. Pure. Exemple : `pvp_result("bleu", "bleu", "foreuse")["result"]` → "won".
+## que `MatchServer.end_pvp` chez l'hôte. Pure. Exemple : `pvp_result("bleu", "bleu", "fanal")["result"]` → "won".
 static func pvp_result(winner: String, team: String, reason: String) -> Dictionary:
 	if winner != "" and winner == team:
 		return {"outcome": MatchMath.Outcome.VICTORY, "result": "won", "reason": ""}

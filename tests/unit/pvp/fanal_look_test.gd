@@ -6,7 +6,7 @@ extends GdUnitTestSuite
 
 const GameData := preload("res://src/core/game_data.gd")
 const Look := preload("res://src/gameplay/pvp/fanal_look.gd")
-const Structure := preload("res://src/gameplay/pvp/foreuse.gd")
+const Structure := preload("res://src/gameplay/pvp/fanal.gd")
 const DangerPalette := preload("res://src/core/danger_palette.gd")
 
 ## Réglages d'essai indépendants des données : seules les règles d'aspect sont vérifiées.
@@ -236,7 +236,7 @@ func test_no_torus_and_no_plain_material_in_the_fanal() -> void:
 	for mi: MeshInstance3D in f.find_children("*", "MeshInstance3D", true, false):
 		assert_bool(mi.mesh is TorusMesh).is_false()
 		assert_bool(mi.material_override is StandardMaterial3D).is_false()
-	for path: String in ["res://src/gameplay/pvp/foreuse.gd", "res://src/gameplay/pvp/fanal_look.gd"]:
+	for path: String in ["res://src/gameplay/pvp/fanal.gd", "res://src/gameplay/pvp/fanal_look.gd"]:
 		assert_bool(FileAccess.get_file_as_string(path).contains("TorusMesh")).is_false()
 
 
@@ -256,7 +256,7 @@ func test_smoke_is_dark_and_untouched_by_the_fog() -> void:
 func test_collision_is_unchanged_by_the_new_look() -> void:
 	var f := _fanal()
 	var base := f.get_node("Couronne") as CollisionShape3D
-	assert_float((base.shape as CylinderShape3D).radius).is_equal_approx(float(layout["foreuse_radius"]), 0.001)
+	assert_float((base.shape as CylinderShape3D).radius).is_equal_approx(float(layout["fanal_radius"]), 0.001)
 	assert_int(f.find_children("Etrier*", "CollisionShape3D", true, false).size()).is_equal(
-		(layout["foreuse_stirrups"]["angles_deg"] as Array).size())
+		(layout["fanal_stirrups"]["angles_deg"] as Array).size())
 	assert_int(f.collision_layer).is_equal(1 | 4)

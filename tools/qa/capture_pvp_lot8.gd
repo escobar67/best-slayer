@@ -5,7 +5,7 @@ extends SceneTree
 ##     --path . --rendering-driver vulkan --resolution 1600x900 --audio-driver Dummy -s res://tools/qa/capture_pvp_lot8.gd \
 ##     -- [scènes séparées par des virgules] [dossier]
 ## Scènes :
-##   guide_debut       la première consigne de la première partie (« Défendez votre Foreuse… »), profil neuf en mémoire ;
+##   guide_debut       la première consigne de la première partie (« Défendez votre Fanal… »), profil neuf en mémoire ;
 ##   miniboss_annonce  l'équipe adverse (bots bleus) envoie le mini-boss chez nous : faisceau, gerbes, bandeau, consigne ;
 ##   miniboss_arrive   le Fissureur géant sorti de terre dans notre moitié.
 ## Fichiers : <dossier>/pvp-lot8-<scène>.png (défaut : production/qa/evidence/pvp-lot8/).
@@ -14,7 +14,7 @@ const Guide := preload("res://src/ui/pvp/pvp_guide_model.gd")
 
 ## Horloge du mode de chaque scène : début de partie ; 6:40, mini-boss ouvert (6:00) et Brèches fermées.
 const OFFSETS := {"guide_debut": 0.0, "miniboss_annonce": 400.0, "miniboss_arrive": 400.0}
-## Recul du héros depuis le point de sortie, vers sa Foreuse (m) : le mini-boss et le héros dans le même cadre.
+## Recul du héros depuis le point de sortie, vers son Fanal (m) : le mini-boss et le héros dans le même cadre.
 const STEP_BACK_M := 9.0
 ## Cadrage de l'arrivée : tangage de la caméra (°) et décalage de lacet (rad) pour dégager le point de sortie du héros.
 const PITCH_DEG := -14.0
@@ -147,10 +147,10 @@ func _bleu_slot(director: Node) -> int:
 	return 0
 
 
-## Place du héros : en retrait du point de sortie, en biais du côté de la Foreuse.
+## Place du héros : en retrait du point de sortie, en biais du côté du Fanal.
 func _stand_point(_director: Node) -> Vector3:
 	var pos: Vector3 = _incoming["pos"]
-	# en biais, du côté de la Foreuse : le mini-boss devant elle, le mur central derrière lui (signe de x = moitié visée)
+	# en biais, du côté du Fanal : le mini-boss devant elle, le mur central derrière lui (signe de x = moitié visée)
 	var dir := Vector3(signf(pos.x) * 0.55, 0.0, 0.84).normalized()
 	return Vector3(pos.x, 0.1, pos.z) + dir * STEP_BACK_M
 

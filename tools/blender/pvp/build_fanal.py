@@ -1,5 +1,5 @@
 """Le Fanal du mode Débordement : une TOUR-LANTERNE gothique par équipe (choix de Juan David du 2026-12-17, à la place
-de la Foreuse « La Remontée »). Mêmes règles, autre lecture :
+du Fanal « La Remontée »). Mêmes règles, autre lecture :
   - la FLAMME est posée sur une nacelle qui glisse dans la tour : à 100 % de PV elle brûle dans la lanterne au sommet,
     puis elle DESCEND dans la cage de piliers à mesure que les PV baissent ; à 0 elle s'éteint au pied ;
   - la FAILLE (violet) monte le long de la pierre avec la pression de la moitié : des veines qui grimpent depuis le socle.

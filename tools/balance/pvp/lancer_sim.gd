@@ -6,7 +6,7 @@ extends SceneTree
 ##         [pvp=<chemin d'un autre pvp.json>] [regles=lot1] [json=<fichier de sortie>] [essai=cle.sous=valeur;…]
 ##   n       parties par profil (4 profils : 4 × n parties) et par case de la matrice
 ##   pvp     rejoue avec un autre fichier de réglages (ex. celui d'avant : git show 990a7c8:assets/data/pvp.json > f)
-##   essai   remplace des réglages de modes.debordement le temps du lancement (ex. essai=foreuse.health=900;end.timeout_s=1200)
+##   essai   remplace des réglages de modes.debordement le temps du lancement (ex. essai=fanal.health=900;end.timeout_s=1200)
 ##   court   court=1 : seulement le tableau des profils et l'essai d'avance ; seul=matrice : seulement les stratégies
 ##   regles  « lot1 » = code d'avant le lot 2 (file retenue jetée à chaque vague, envois hors plafond de moitié)
 
@@ -42,20 +42,20 @@ func _initialize() -> void:
 	var n := int(opt["n"])
 	var first := int(opt["graine"])
 	var report := {"profiles": {}, "matrix": {}, "boss": {}, "lead": {}}
-	print("| Profil | Parties | Médiane | p10 | p90 | Foreuse | Mort subite | Au chrono | Nuls | Chute 15-20 | Chute 9-15 | 2e boss atteint | Rouge gagne | Boss tué | Rancune dépensée | Envois | Bloqué « plein » (s) | Bloqué « plafond » (s) | PV à la mort subite |")
+	print("| Profil | Parties | Médiane | p10 | p90 | Fanal | Mort subite | Au chrono | Nuls | Chute 15-20 | Chute 9-15 | 2e boss atteint | Rouge gagne | Boss tué | Rancune dépensée | Envois | Bloqué « plein » (s) | Bloqué « plafond » (s) | PV à la mort subite |")
 	print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 	var only_matrix := str(opt["seul"]) == "matrice"
 	for m: Array in ([] if only_matrix else Sim.MATCHUPS):
 		var s := Sim.batch(ctx, str(m[1]), str(m[2]), n, first)
 		report["profiles"][str(m[0])] = s
 		print("| %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %.0f | %.0f | %.0f | %.0f | %s |" % [m[0],
-			int(s["games"]), _mmss(s["median_s"]), _mmss(s["p10_s"]), _mmss(s["p90_s"]), _pct(s["foreuse"]),
+			int(s["games"]), _mmss(s["median_s"]), _mmss(s["p10_s"]), _mmss(s["p90_s"]), _pct(s["fanal"]),
 			_pct(s["sudden"]), _pct(s["timeout"]), _pct(s["draws"]), _pct(s["in_15_20"]), _pct(s["in_9_15"]),
 			_pct(s["boss2_reached"]), _pct(s["rouge_wins"]), _pct(s["boss_killed"]), float(s["spent"]),
 			float(s["sends"]), float(s["refused_full"]), float(s["refused_cap"]), _pct(s["ratio_at_sudden"])])
 	print("")
 	var sudden_at := float(((ctx["deb"] as Dictionary).get("end", {}) as Dictionary).get("sudden_death_s", 1200.0))
-	print("Avance acquise : rouge a `hp` PV de Foreuse de plus que bleu à l'entrée en mort subite (équipes égales) :")
+	print("Avance acquise : rouge a `hp` PV de Fanal de plus que bleu à l'entrée en mort subite (équipes égales) :")
 	for hp: float in ([] if only_matrix else [150.0, 300.0]):
 		for p: String in ["moyen", "fort"]:
 			var s := Sim.batch(ctx, p, p, n, first, "mixte", "mixte", {"at_s": sudden_at, "team": "rouge", "hp": hp})

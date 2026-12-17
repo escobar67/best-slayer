@@ -235,7 +235,7 @@
 		},
 		"debordement": {
 			"label": "Débordement (PvP)",
-			"_doc": "Mode PvP (GDD multijoueur-pvp.md D2 R2) : vagues à l'horloge, sans Faille, Autel ni boss de vague ; fin par les Foreuses (debordement_director.gd). Chaque vague est tirée une fois et posée en miroir dans les deux moitiés, au plus max_alive_per_half ennemis vivants par moitié.",
+			"_doc": "Mode PvP (GDD multijoueur-pvp.md D2 R2) : vagues à l'horloge, sans Faille, Autel ni boss de vague ; fin par les Fanaux (debordement_director.gd). Chaque vague est tirée une fois et posée en miroir dans les deux moitiés, au plus max_alive_per_half ennemis vivants par moitié.",
 			"final_wave": 999,
 			"final_boss": "",
 			"mid_boss_times": [],

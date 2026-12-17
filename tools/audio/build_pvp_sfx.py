@@ -9,8 +9,8 @@ banque de Juan David.
   pvp_breach_open_1     la herse se lève : herse de la porte de vague (`gate_open`) plus grave + chaîne du treuil
   pvp_breach_close_1    la herse retombe : chaîne qui file (aiguë), porte de fer qui tombe, coup sourd dans le sol
   pvp_send_in_1         envoi reçu : un coup de tambour de guerre (`gate_announce`) et un gong bref (`stage_start`) aigu
-  pvp_foreuse_danger_1  Foreuse en danger : trois coups d'avertisseur (bip de mèche grave) sur moteur forcé et vapeur
-  pvp_foreuse_destroyed_1  Foreuse détruite : machine qui meurt (Recycleur), porte de fer qui s'effondre, grondement
+  pvp_fanal_danger_1  Fanal en danger : trois coups d'avertisseur (bip de mèche grave) sur moteur forcé et vapeur
+  pvp_fanal_destroyed_1  Fanal détruit : machine qui meurt (Recycleur), porte de fer qui s'effondre, grondement
   pvp_defeat_1          défaite : le cor de la victoire une quinte plus bas, étouffé, sur un gong grave
   pvp_draw_1            égalité : deux coups de cloche égaux (`wave_start`), le second sans résolution
   pvp_miniboss_warn_1   mini-boss en approche : grondement du sol qui enfle, grognement du Fissureur très grave
@@ -148,15 +148,15 @@ def main():
         (trim(pitch(gate_announce, 1.18), 0.0, 0.55, 0.3), 0.0, 1.0),
         (trim(highpass(pitch(gong, 1.5), 300.0), 0.0, 0.9, 0.7), 0.04, 0.5),
     ], 1.0))
-    # Foreuse en danger : avertisseur à trois coups, moteur qui force, soupape
+    # Fanal en danger : avertisseur à trois coups, moteur qui force, soupape
     horn_beep = trim(lowpass(np.tile(pitch(beep, 0.42), 2), 1800.0), 0.0, 0.2, 0.05)
-    save("pvp_foreuse_danger_1.wav", mix([
+    save("pvp_fanal_danger_1.wav", mix([
         (horn_beep, 0.0, 0.9), (horn_beep, 0.3, 0.9), (horn_beep, 0.6, 1.0),
         (trim(pitch(motor, 1.35), 0.5, 1.2, 0.5, 0.1), 0.0, 0.45),
         (trim(highpass(steam, 500.0), 0.1, 0.9, 0.6, 0.05), 0.75, 0.4),
     ], 1.6))
-    # Foreuse détruite : la machine meurt, la charpente tombe, le sol gronde
-    save("pvp_foreuse_destroyed_1.wav", mix([
+    # Fanal détruit : la machine meurt, la charpente tombe, le sol gronde
+    save("pvp_fanal_destroyed_1.wav", mix([
         (pitch(machine_death, 0.8), 0.0, 1.0),
         (trim(pitch(door_fall, 0.8), 0.0, 3.0, 1.4), 0.35, 0.8),
         (trim(lowpass(pitch(slam, 0.55), 140.0), 0.0, 1.6, 0.9), 0.4, 1.0),

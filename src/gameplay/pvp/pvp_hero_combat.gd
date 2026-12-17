@@ -48,8 +48,8 @@ static func team_for_slot(slot: int) -> String:
 	return "rouge" if slot % 2 == 1 else "bleu"
 
 
-## Vrai si le paquet vient d'un héros et vise un HÉROS d'une AUTRE équipe de PvP. La Foreuse porte aussi `pvp_team`
-## mais n'est pas un héros (pas de `hero_id`) : elle garde ses propres règles (`foreuse.gd`, F-P10), sans échelle
+## Vrai si le paquet vient d'un héros et vise un HÉROS d'une AUTRE équipe de PvP. Le Fanal porte aussi `pvp_team`
+## mais n'est pas un héros (pas de `hero_id`) : elle garde ses propres règles (`fanal.gd`, F-P10), sans échelle
 ## ni plafond de duel.
 static func is_duel(packet: RefCounted, target: Object) -> bool:
 	var src := packet.get("source") as Node

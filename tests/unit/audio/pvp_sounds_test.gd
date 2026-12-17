@@ -5,10 +5,10 @@ extends GdUnitTestSuite
 const GameData := preload("res://src/core/game_data.gd")
 
 const SFX := "res://assets/audio/sfx/"
-## Moments demandés par le lot : Brèche (ouverture, fermeture), envoi reçu, Foreuse (danger, détruite), fin (défaite,
+## Moments demandés par le lot : Brèche (ouverture, fermeture), envoi reçu, Fanal (danger, détruite), fin (défaite,
 ## égalité), mini-boss (annonce, sortie).
-const EVENTS: Array[String] = ["pvp_breach_open", "pvp_breach_close", "pvp_send_in", "pvp_foreuse_danger",
-	"pvp_foreuse_destroyed", "pvp_defeat", "pvp_draw", "pvp_miniboss_warn", "pvp_miniboss_emerge", "pvp_guide"]
+const EVENTS: Array[String] = ["pvp_breach_open", "pvp_breach_close", "pvp_send_in", "pvp_fanal_danger",
+	"pvp_fanal_destroyed", "pvp_defeat", "pvp_draw", "pvp_miniboss_warn", "pvp_miniboss_emerge", "pvp_guide"]
 
 
 func _events() -> Dictionary:
@@ -33,9 +33,9 @@ func test_pvp_sounds_are_flagged_provisional() -> void:
 			.contains("PROVISOIRE")
 
 
-func test_breach_and_foreuse_sounds_are_played_by_the_director() -> void:
+func test_breach_and_fanal_sounds_are_played_by_the_director() -> void:
 	var code := FileAccess.get_file_as_string("res://src/gameplay/pvp/debordement_director.gd")
-	for id: String in ["pvp_breach_open", "pvp_breach_close", "pvp_foreuse_destroyed"]:
+	for id: String in ["pvp_breach_open", "pvp_breach_close", "pvp_fanal_destroyed"]:
 		assert_str(code).override_failure_message(id + " jamais joué").contains("Audio.play(\"%s\")" % id)
 
 

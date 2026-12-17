@@ -8,10 +8,10 @@ extends RefCounted
 ## (1 = la moitié déborde), PV en part du maximum, distances en m, durées en s.
 ##
 ## Buts (table des transitions : chaque réflexion recalcule les utilités, le but le plus haut gagne) :
-## - `defend`  : tuer les monstres de sa moitié, les plus proches de sa Foreuse et les plus dangereux d'abord.
-## - `invade`  : passer une Brèche ouverte pour frapper un héros adverse ou sa Foreuse (pression basse, PV favorables,
+## - `defend`  : tuer les monstres de sa moitié, les plus proches de son Fanal et les plus dangereux d'abord.
+## - `invade`  : passer une Brèche ouverte pour frapper un héros adverse ou son Fanal (pression basse, PV favorables,
 ##               un allié reste à la maison).
-## - `boss`    : aller frapper le boss commun dans la fosse (moitié calme) ; abandonné si la Foreuse déborde. Le bot
+## - `boss`    : aller frapper le boss commun dans la fosse (moitié calme) ; abandonné si le Fanal déborde. Le bot
 ##               allié d'un humain l'y accompagne (escorte) si la moitié est presque vide.
 ## - `retreat` : rentrer dans sa moitié quand les PV passent sous le seuil de repli (`retreat_hp`, relevé avec la
 ##               distance du retour) loin de chez soi.
@@ -88,7 +88,7 @@ static func utilities(ctx: Dictionary, cfg: Dictionary) -> Dictionary:
 				and favorable and float(ctx.get("breach_left_s", 0.0)) >= float(inv.get("min_time_left_s", 20.0))
 		if ok:
 			out[INVADE] = float(u.get("invade", 1.5)) + (keep if staying else 0.0)
-	# Boss commun : moitié calme pour y aller, on le quitte quand la Foreuse déborde. Escorte : le bot allié d'un humain
+	# Boss commun : moitié calme pour y aller, on le quitte quand le Fanal déborde. Escorte : le bot allié d'un humain
 	# le suit dans la fosse si la moitié est presque vide (personne ne garde : seuils plus bas, `boss.escort_*`)
 	var escort := bool(ctx.get("escort_boss", false)) and not bool(ctx.get("anchor", false)) and not free
 	if bool(ctx.get("boss_active", false)) and (free or escort):
@@ -132,8 +132,8 @@ static func decide(ctx: Dictionary, cfg: Dictionary) -> String:
 ## Note = danger du type (`target.danger`, ex. Pétard, héros envahisseur) + `weight_bonus` × (poids de débordement − 1)
 ## (Élite 2, mini-boss 4 : c'est le nombre pondéré de vivants qui fait déborder) + `keep_bonus` pour la cible déjà
 ## engagée (`prev_id`) − `ally_malus` si l'allié la vise déjà (`ally_id` : on se partage les cibles)
-## − distance au bot × `self_weight` − distance à la Foreuse × `foreuse_weight`.
-static func pick_monster(monsters: Array, foreuse: Vector3, me: Vector3, prev_id: int, cfg: Dictionary, ally_id := -1) -> int:
+## − distance au bot × `self_weight` − distance au Fanal × `fanal_weight`.
+static func pick_monster(monsters: Array, fanal: Vector3, me: Vector3, prev_id: int, cfg: Dictionary, ally_id := -1) -> int:
 	var t: Dictionary = _sub(cfg, "target")
 	var danger: Dictionary = t.get("danger", {})
 	var best := -1
@@ -149,7 +149,7 @@ static func pick_monster(monsters: Array, foreuse: Vector3, me: Vector3, prev_id
 		if id == ally_id and ally_id != -1:
 			score -= float(t.get("ally_malus", 0.0))
 		score -= float(t.get("self_weight", 1.0)) * flat_distance(pos, me)
-		score -= float(t.get("foreuse_weight", 0.3)) * flat_distance(pos, foreuse)
+		score -= float(t.get("fanal_weight", 0.3)) * flat_distance(pos, fanal)
 		if score > best_score:
 			best_score = score
 			best = i
@@ -266,7 +266,7 @@ static func move_for(world_dir: Vector2, yaw: float) -> Vector2:
 
 
 ## Obstacles ronds de l'arène pour le contournement : [{c: Vector2 (x, z), r}] tirés de `arena_debordement.json`
-## (`arena` = le domaine entier) : socles, îlots (rayon = demi-grand côté), les deux Foreuses (étriers compris) et la
+## (`arena` = le domaine entier) : socles, îlots (rayon = demi-grand côté), les deux Fanaux (étriers compris) et la
 ## fosse. Ordre fixe (celui des données).
 static func obstacles(arena: Dictionary) -> Array:
 	var out: Array = []
@@ -278,9 +278,9 @@ static func obstacles(arena: Dictionary) -> Array:
 		var at: Array = it.get("pos", [0.0, 0.0])
 		var size: Array = it.get("size", [1.0, 1.0, 1.0])
 		out.append({"c": Vector2(float(at[0]), float(at[1])), "r": maxf(float(size[0]), float(size[2])) * 0.5})
-	var fx := float(layout.get("foreuse_x", 24.0))
-	var st: Dictionary = layout.get("foreuse_stirrups", {})
-	var fr := maxf(float(layout.get("foreuse_radius", 3.4)),
+	var fx := float(layout.get("fanal_x", 24.0))
+	var st: Dictionary = layout.get("fanal_stirrups", {})
+	var fr := maxf(float(layout.get("fanal_radius", 3.4)),
 		float(st.get("radius", 0.0)) + float((st.get("size", [0.0]) as Array)[0]) * 0.5)
 	out.append({"c": Vector2(-fx, 0.0), "r": fr})
 	out.append({"c": Vector2(fx, 0.0), "r": fr})
@@ -331,7 +331,7 @@ static func next_waypoint(pos: Vector3, target: Vector3, layout: Dictionary, cfg
 
 ## Direction de marche (x, z du monde, normée ; nulle si on y est) de `pos` vers `waypoint` en contournant les
 ## obstacles ronds `obstacles` gonflés de `margin` m : si le segment en coupe un, on vise sa tangente du côté le plus
-## court (le côté gauche à égalité). Un obstacle qui contient le point visé est ignoré (on y va exprès : fosse, Foreuse).
+## court (le côté gauche à égalité). Un obstacle qui contient le point visé est ignoré (on y va exprès : fosse, Fanal).
 static func steer(pos: Vector3, waypoint: Vector3, p_obstacles: Array, margin: float) -> Vector2:
 	var from := Vector2(pos.x, pos.z)
 	var to := Vector2(waypoint.x, waypoint.z)

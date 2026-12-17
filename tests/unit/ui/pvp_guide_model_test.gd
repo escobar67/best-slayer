@@ -166,7 +166,7 @@ func test_shipped_hints_are_translated_short_and_have_a_message_zone() -> void:
 
 func test_wrap_words_cuts_between_words() -> void:
 	var font := UiFonts.celeste_tech()
-	var text := "Défendez votre Foreuse : tuez les monstres de votre moitié."
+	var text := "Défendez votre Fanal : tuez les monstres de votre moitié."
 	var rows := Kit.wrap_words(font, text, 26, 300.0)
 	assert_int(rows.size()).is_greater(1)
 	assert_str(" ".join(rows)).is_equal(text)

@@ -134,8 +134,8 @@
 				0.9
 			],
 			"catchup_bounty_cap": 0.3,
-			"opening_drill_floor": 0.5,
-			"opening_drill_until_s": 360,
+			"opening_fanal_floor": 0.5,
+			"opening_fanal_until_s": 360,
 			"boss_hp_per_h": 1750.0,
 			"boss_breaches_s": [
 				690,
@@ -157,8 +157,8 @@
 				"spot_angle_deg": 32.0,
 				"spot_energy": 6.0
 			},
-			"_doc_foreuse": "Foreuse (GDD F-P9, F-P10) : débordement = overflow_per_enemy_s PV/s par ennemi au-delà du seuil, plafond overflow_cap_per_min. Mort subite : ×sudden_death_mult, seuil −drop par minute jusqu'à sudden_threshold_floor, usure sudden_drain_per_min, plafond sudden_cap_per_min. Coups : hero_hit_loss.",
-			"foreuse": {
+			"_doc_fanal": "Fanal (GDD F-P9, F-P10) : débordement = overflow_per_enemy_s PV/s par ennemi au-delà du seuil, plafond overflow_cap_per_min. Mort subite : ×sudden_death_mult, seuil −drop par minute jusqu'à sudden_threshold_floor, usure sudden_drain_per_min, plafond sudden_cap_per_min. Coups : hero_hit_loss.",
+			"fanal": {
 				"health": 1200.0,
 				"overflow_threshold": 22,
 				"sudden_threshold_drop_per_min": 3.0,
@@ -183,7 +183,7 @@
 				"return_grace_s": 3.0,
 				"respawn_mult": 0.5
 			},
-			"_doc_end": "Fin (GDD D2 R6) : mort subite à sudden_death_s (usure des deux Foreuses, réapparitions ×sudden_respawn_mult) ; à timeout_s, la Foreuse la plus haute en % gagne. Deux Foreuses à 0 à moins de draw_window_s d'écart = nul. Réglé par simulation : tools/balance/pvp/RESULTATS.md.",
+			"_doc_end": "Fin (GDD D2 R6) : mort subite à sudden_death_s (usure des deux Fanaux, réapparitions ×sudden_respawn_mult) ; à timeout_s, le Fanal le plus haut en % gagne. Deux Fanaux à 0 à moins de draw_window_s d'écart = nul. Réglé par simulation : tools/balance/pvp/RESULTATS.md.",
 			"end": {
 				"sudden_death_s": 900.0,
 				"sudden_respawn_mult": 1.5,
@@ -214,7 +214,7 @@
 						"instable"
 					]
 				},
-				"_doc_miniboss": "Mini-boss : Fissureur Élite aux affixes fixes, PV ×hp_mult en plus de l'Élite (55 × 5 × 2 = 550 à la vague 1), taille ×scale_mult. Il sort de terre arrive_delay_s s après l'annonce (miniboss_arrival), arrive_inset_m m plus près du mur central que les autres envois : devant la Foreuse, pas derrière.",
+				"_doc_miniboss": "Mini-boss : Fissureur Élite aux affixes fixes, PV ×hp_mult en plus de l'Élite (55 × 5 × 2 = 550 à la vague 1), taille ×scale_mult. Il sort de terre arrive_delay_s s après l'annonce (miniboss_arrival), arrive_inset_m m plus près du mur central que les autres envois : devant le Fanal, pas derrière.",
 				"miniboss": {
 					"type": "fissureur",
 					"elite": true,
@@ -359,14 +359,14 @@
 			"_doc_bots": "Bots (lot 7, pvp_bot_brain.gd) : utilités des buts (defend = base + pressure × pression ; keep_bonus = prime au but en cours), seuils d'invasion, de boss (escort_* : bot qui suit son allié humain, riposte_* : héros qui le frappe) et de repli (hp + hp_per_m × distance, plafond hp_max).",
 			"_doc_bots_send": "bots.send : envoi au plus toutes les min_interval_s, pris dans la suite tournante rotation (poids = fréquence) s'il laisse reserve en banque ; pression adverse ≥ monsters_pressure → pressure_kinds seuls ; ≥ finish_pressure → réserve dépensée ; duel en Brèche → duel_kinds, une fois par Brèche.",
 			"_doc_bots_save": "bots.send (lot 8) : pression adverse ≥ finish_pressure → finish_kinds d'abord (le mini-boss achève une moitié qui déborde). save : quand vient le tour d'un envoi de save.kinds refusé faute de Rancune seulement, le bot n'envoie rien et épargne, au plus max_wait_s s depuis son dernier envoi.",
-			"_doc_bots_target": "bots.target : note = danger du type (hero = envahisseur) + weight_bonus × (poids de débordement − 1) + keep_bonus (cible engagée) − ally_malus (visée par l'allié) − self_weight × distance au bot − foreuse_weight × distance à la Foreuse. Pressions en part du seuil, PV en part du max, m, s.",
+			"_doc_bots_target": "bots.target : note = danger du type (hero = envahisseur) + weight_bonus × (poids de débordement − 1) + keep_bonus (cible engagée) − ally_malus (visée par l'allié) − self_weight × distance au bot − fanal_weight × distance au Fanal. Pressions en part du seuil, PV en part du max, m, s.",
 			"bots": {
 				"think_every_s": 0.25,
 				"utility": { "defend_base": 0.5, "defend_pressure": 2.0, "invade": 1.5, "boss": 1.7, "retreat": 10.0, "keep_bonus": 0.6 },
 				"invade": { "max_pressure": 0.45, "abort_pressure": 0.8, "min_hp": 0.6, "hp_advantage": 1.0, "abort_hp_ratio": 0.7, "min_time_left_s": 20.0, "chase_radius": 12.0 },
 				"boss": { "max_pressure": 0.5, "leave_pressure": 0.85, "min_hp": 0.5, "escort_max_pressure": 0.2, "escort_leave_pressure": 0.5, "riposte_s": 4.0, "riposte_cooldown_s": 8.0, "riposte_radius": 8.0 },
 				"retreat": { "hp": 0.35, "hp_per_m": 0.005, "hp_max": 0.55, "recover_hp": 0.6 },
-				"target": { "foreuse_weight": 0.3, "self_weight": 1.0, "weight_bonus": 3.0, "keep_bonus": 2.0, "ally_malus": 4.0, "danger": { "petard": 8.0, "hero": 6.0 } },
+				"target": { "fanal_weight": 0.3, "self_weight": 1.0, "weight_bonus": 3.0, "keep_bonus": 2.0, "ally_malus": 4.0, "danger": { "petard": 8.0, "hero": 6.0 } },
 				"combat": { "range_share": 0.8, "face_range_mult": 2.0, "default_range": 2.4, "attack_every_s": 0.3, "skill_every_s": 4.0, "ultimate_every_s": 6.0, "ultimate_min_monsters": 3, "ultimate_radius": 5.0, "dash_gap": 9.0, "dash_every_s": 3.0 },
 				"move": { "avoid_margin": 1.0, "waypoint_reach": 1.5, "gap_clear": 2.5, "guard_dist": 7.0, "guard_spread": 3.0, "stuck_s": 0.8, "stuck_dist": 0.4, "unstick_s": 0.5, "ally_home_hold_s": 1.5 },
 				"send": {

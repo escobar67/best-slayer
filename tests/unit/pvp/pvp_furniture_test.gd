@@ -30,7 +30,7 @@ func _built() -> Node3D:
 
 
 func _meshes(n: Node, out: Array[MeshInstance3D]) -> void:
-	if n.is_in_group("pvp_foreuse"):
+	if n.is_in_group("pvp_fanal"):
 		return   # le Fanal a ses propres matières (fanal_look_test.gd)
 	if n is MeshInstance3D:
 		out.append(n)
@@ -99,7 +99,7 @@ func test_each_half_shows_its_team_shape_and_swaps_with_the_local_team() -> void
 	l.call("set_team_view", "rouge", Color("#BCD0E6"), Color("#E8A25A"))
 	var red: Array = l.call("emblems_of", "rouge")
 	var blue: Array = l.call("emblems_of", "bleu")
-	# deux étendards par Foreuse et une plaque par face de Brèche du mur droit
+	# deux étendards par Fanal et une plaque par face de Brèche du mur droit
 	assert_int(red.size()).is_greater_equal(3)
 	assert_int(blue.size()).is_greater_equal(3)
 	for e: Node3D in red:
@@ -130,10 +130,10 @@ func test_floor_overlay_keeps_the_centre_of_each_half_dry_and_calm() -> void:
 	var Terrain: GDScript = load("res://src/levels/fonderie/fonderie_terrain.gd")
 	var data: Dictionary = Terrain.call("overlaid", GameData.get_domain("arena_fonderie"), GameData.get_domain("arena_debordement"))
 	var fl: Dictionary = data.get("floor", {})
-	var foreuse_x := float(_layout_cfg().get("foreuse_x", 24.0))
-	# l'eau ne commence qu'au-delà des Foreuses : tout l'espace de combat reste mat (DA § 6)
-	assert_float(float(fl.get("wet_inner", 0.0))).is_greater_equal(foreuse_x)
-	assert_float(float(fl.get("contrast_inner", 0.0))).is_greater_equal(foreuse_x - 5.0)
+	var fanal_x := float(_layout_cfg().get("fanal_x", 24.0))
+	# l'eau ne commence qu'au-delà des Fanaux : tout l'espace de combat reste mat (DA § 6)
+	assert_float(float(fl.get("wet_inner", 0.0))).is_greater_equal(fanal_x)
+	assert_float(float(fl.get("contrast_inner", 0.0))).is_greater_equal(fanal_x - 5.0)
 	assert_str(str(fl.get("stone", ""))).is_not_empty()   # les clés de La Fonderie restent
 
 

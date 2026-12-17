@@ -23,7 +23,7 @@ const LOBBY_SEED := 20261216
 const ROSTER := {1: "severe", 2: "demain_9", 3: "breche", 4: "fantassin"}
 ## Choix du juge (P0-1) : le joueur hors de son héros de profil, deux bots « aléatoires ».
 const MIXED := {1: "severe", 2: "random", 3: "breche", 4: "random"}
-## Horloge d'essai en pleine Brèche (8:30 à 9:15), après la coque d'ouverture : héros et Foreuses se frappent.
+## Horloge d'essai en pleine Brèche (8:30 à 9:15), après la coque d'ouverture : héros et Fanaux se frappent.
 const BREACH_CLOCK_S := 520.0
 ## Dégâts d'essai d'un coup de héros.
 const HIT := 30.0
@@ -154,7 +154,7 @@ func test_menu_entry_opens_the_lobby_ready_to_launch() -> void:
 		assert_str(str(choices[slot])).is_equal(LobbyModel.RANDOM)
 	# Vocabulaire du joueur, pas des numéros d'emplacement ; la règle du mode en sous-titre
 	var texts := _texts(lobby)
-	for wanted: String in ["Vous", "Allié (bot)", "Adversaire (bot)", "Défendez votre Foreuse. Détruisez celle d'en face."]:
+	for wanted: String in ["Vous", "Allié (bot)", "Adversaire (bot)", "Défendez votre Fanal. Détruisez celui d'en face."]:
 		assert_bool(texts.has(wanted)).is_true()
 
 
@@ -280,7 +280,7 @@ func test_change_teams_reopens_the_lobby_with_exactly_the_same_choices() -> void
 	var hud: Node = arena.get_node("HUD")
 	var left: Array = []
 	hud.set("leave_match", func(path: String) -> void: left.append(path))
-	var screen := await _finish("rouge", "foreuse")
+	var screen := await _finish("rouge", "fanal")
 	_unlock(screen)
 	(screen.get("lobby_button") as Button).pressed.emit()
 	assert_array(left).is_equal([MENU])
@@ -338,7 +338,7 @@ func test_replay_really_loads_a_second_arena_with_a_fresh_match() -> void:
 	var first_seed := int(first_server.get("master_seed"))
 	first.get_node("DebordementDirector").get("stats").call("add_hero_damage", 1, int(HIT))
 	assert_int(_hit_subscriptions()).is_equal(1)
-	var screen := await _finish("rouge", "foreuse", first)
+	var screen := await _finish("rouge", "fanal", first)
 	_unlock(screen)
 	(screen.get("replay_button") as Button).pressed.emit()
 	var second := await _current_arena(first)
@@ -379,7 +379,7 @@ func test_replay_shows_the_mode_loading_info_not_the_solo_one() -> void:
 	# Le HUD passe bien par son chemin PvP (et non par `_replay`, qui lit la carte du solo)
 	MatchSettings.pvp_roster = _players(ROSTER)
 	await _start_arena()
-	var screen := await _finish("rouge", "foreuse")
+	var screen := await _finish("rouge", "fanal")
 	var targets: Array = (screen.get_signal_connection_list("replay_requested") as Array).map(
 		func(c: Dictionary) -> String: return str((c["callable"] as Callable).get_method()))
 	assert_array(targets).is_equal(["_replay_pvp"])
@@ -404,16 +404,16 @@ func test_real_hits_sends_and_kills_feed_the_end_screen() -> void:
 	assert_float(removed).is_greater(0.0)
 	assert_int(int(stats.call("hero_damage", 1))).is_equal(roundi(removed))
 	assert_int(int(stats.call("hero_damage", 2))).is_equal(0)
-	# Foreuse adverse sans défenseur : PV retirés crédités au joueur
+	# Fanal adverse sans défenseur : PV retirés crédités au joueur
 	for h: Node3D in [foe, server.call("hero_in_slot", 4)]:
 		h.global_position = Vector3(-20.0, 0.1, 20.0)
 	await get_tree().physics_frame
-	var f: Node = director.call("foreuse", "bleu")
+	var f: Node = director.call("fanal", "bleu")
 	var f_before := float(f.get("health"))
 	Combat.hit(f, HIT, me.global_position, 0.0, {"source": me, "team": "hero"})
 	var f_removed := f_before - float(f.get("health"))
 	assert_float(f_removed).is_greater(0.0)
-	assert_int(int((stats.call("player", 1) as Dictionary)["foreuse_damage"])).is_equal(roundi(f_removed))
+	assert_int(int((stats.call("player", 1) as Dictionary)["fanal_damage"])).is_equal(roundi(f_removed))
 	# Envoi accepté : compté pour l'équipe, au prix payé
 	(director.get("state") as RefCounted).get("rancune")["rouge"] = 500.0
 	var bank := float(director.call("rancune", "rouge"))
@@ -426,10 +426,10 @@ func test_real_hits_sends_and_kills_feed_the_end_screen() -> void:
 	var team: Dictionary = stats.call("team", "rouge")
 	assert_int(int(team["sends"])).is_equal(1)
 	assert_int(int(team["spent"])).is_equal(roundi(bank - float(director.call("rancune", "rouge"))))
-	var screen := await _finish("rouge", "foreuse")
+	var screen := await _finish("rouge", "fanal")
 	var mine: Control = (screen.get("team_panels") as Array)[0]
 	assert_str((mine.find_child("hero_damage_1", true, false) as Label).text).is_equal(str(roundi(removed)))
-	assert_str((mine.find_child("foreuse_damage_1", true, false) as Label).text).is_equal(str(roundi(f_removed)))
+	assert_str((mine.find_child("fanal_damage_1", true, false) as Label).text).is_equal(str(roundi(f_removed)))
 	# Meilleure valeur de la colonne : marquée (or clair), le chiffre reste le même texte
 	assert_bool(bool((mine.find_child("hero_damage_1", true, false) as Label).get_meta("best"))).is_true()
 	assert_bool(bool((mine.find_child("hero_damage_3", true, false) as Label).get_meta("best"))).is_false()
@@ -467,11 +467,11 @@ func test_lost_match_shows_the_team_end_screen_with_its_reason() -> void:
 	MatchSettings.pvp_roster = _players(ROSTER)
 	await _start_arena()
 	var director: Node = arena.get_node("DebordementDirector")
-	var screen := await _finish("bleu", "foreuse")
+	var screen := await _finish("bleu", "fanal")
 	assert_object(screen).is_not_null()
 	assert_bool(screen.get_script() == PvpEndScreen).is_true()
 	assert_str((screen.get("title_label") as Label).text).is_equal("DÉFAITE")
-	assert_str((screen.get("reason_label") as Label).text).is_equal("Votre Foreuse est détruite.")
+	assert_str((screen.get("reason_label") as Label).text).is_equal("Votre Fanal est détruit.")
 	var panels: Array = screen.get("team_panels")
 	assert_int(panels.size()).is_equal(2)
 	# Ma colonne d'abord, l'équipe adverse ensuite, marquée victorieuse
@@ -482,10 +482,10 @@ func test_lost_match_shows_the_team_end_screen_with_its_reason() -> void:
 	assert_bool(theirs.has("ÉQUIPE ADVERSE")).is_true()
 	assert_bool(theirs.has("Victorieuse")).is_true()
 	assert_bool(mine.has("Vous")).is_true()
-	# La Foreuse de chaque équipe : libellé et jauge
+	# Le Fanal de chaque équipe : libellé et jauge
 	for panel: Control in panels:
-		assert_object(panel.find_child("ForeuseLabel", true, false)).is_not_null()
-		assert_object(panel.find_child("ForeuseGauge", true, false)).is_not_null()
+		assert_object(panel.find_child("FanalLabel", true, false)).is_not_null()
+		assert_object(panel.find_child("FanalGauge", true, false)).is_not_null()
 	# L'interface du mode, les noms 3D et les barres de vie s'effacent derrière l'écran
 	for n: Node in arena.get_children():
 		if n is CanvasLayer and n.get("director") == director:
@@ -506,7 +506,7 @@ func test_won_match_by_timeout_reads_from_the_local_team() -> void:
 
 func test_draw_names_no_winner() -> void:
 	await _start_arena()
-	var screen := await _finish("", "foreuse")
+	var screen := await _finish("", "fanal")
 	assert_str((screen.get("title_label") as Label).text).is_equal("ÉGALITÉ")
 	for panel: Control in screen.get("team_panels"):
 		assert_bool(_texts(panel).has("Victorieuse")).is_false()
@@ -515,8 +515,8 @@ func test_draw_names_no_winner() -> void:
 func test_sudden_death_is_named_in_the_reason() -> void:
 	await _start_arena()
 	arena.get_node("DebordementDirector").set("sudden", true)
-	var screen := await _finish("rouge", "foreuse")
-	assert_str((screen.get("reason_label") as Label).text).is_equal("Mort subite. La Foreuse adverse est détruite.")
+	var screen := await _finish("rouge", "fanal")
+	assert_str((screen.get("reason_label") as Label).text).is_equal("Mort subite. Le Fanal adverse est détruit.")
 
 
 func test_buttons_are_locked_then_answer_only_once() -> void:
@@ -525,7 +525,7 @@ func test_buttons_are_locked_then_answer_only_once() -> void:
 	var hud: Node = arena.get_node("HUD")
 	var left: Array = []
 	hud.set("leave_match", func(path: String) -> void: left.append(path))
-	var screen := await _finish("rouge", "foreuse")
+	var screen := await _finish("rouge", "fanal")
 	var replay := screen.get("replay_button") as Button
 	assert_bool(replay.disabled).is_true()
 	(screen.get("menu_button") as Button).pressed.emit()
