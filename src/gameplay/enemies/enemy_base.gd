@@ -90,7 +90,7 @@ const PaintedLook := preload("res://src/core/painted_look.gd")
 const BODY_COLORS := {
 	"faucheur": Color(0.40, 0.13, 0.10), "tireur": Color(0.22, 0.38, 0.15),
 	"petard": Color(0.55, 0.28, 0.08), "tank": Color(0.20, 0.23, 0.29), "fissureur": Color(0.20, 0.18, 0.17),
-	"soigneur": Color(0.21, 0.23, 0.27),
+	"soigneur": Color(0.21, 0.23, 0.27), "volant": Color(0.13, 0.11, 0.12),
 }
 @export var turn_speed := 10.0
 
@@ -157,6 +157,10 @@ var gravity_multiplier := 2.0
 
 func _ready() -> void:
 	add_to_group("enemy")
+	# Volants (volant.gd, 2026-12-17) : un ennemi au sol ne bute pas contre eux, ils le survolent
+	for f: Node in get_tree().get_nodes_in_group(&"flying"):
+		if f != self and f is PhysicsBody3D:
+			add_collision_exception_with(f)
 	_all_data = GameData.get_domain("enemies")
 	data = (_all_data.get("types", {}) as Dictionary).get(enemy_id, {})
 	ai_cfg = _all_data.get("ai", {})
@@ -884,8 +888,8 @@ func _neighbor_positions() -> PackedVector3Array:
 		_grid.clear()
 		for n in get_tree().get_nodes_in_group("enemy"):
 			var e := n as Node3D
-			if e == null:
-				continue
+			if e == null or e.is_in_group(&"flying"):
+				continue   # les volants passent au-dessus : séparation entre eux seulement (volant.gd)
 			var p := e.global_position
 			var k := Separation.cell_of(p, _sep_cell)
 			# Tableaux non typés (passés par référence) : un PackedArray rangé dans un Array serait copié à la lecture

@@ -71,6 +71,7 @@ const SCENES := {
 	"petard": preload("res://src/gameplay/enemies/petard.tscn"),
 	"fissureur": preload("res://src/gameplay/enemies/fissureur.tscn"),
 	"soigneur": preload("res://src/gameplay/enemies/soigneur.tscn"),
+	"volant": preload("res://src/gameplay/enemies/volant.tscn"),
 }
 ## Anciens identifiants (avant le 2026-11-11) encore présents dans les parties suspendues.
 const LEGACY_TYPES := {"rouillard": "faucheur", "cracheur": "tireur", "bastion": "tank"}

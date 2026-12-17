@@ -50,7 +50,8 @@
 		"petard": 2,
 		"tank": 1,
 		"fissureur": 1,
-		"soigneur": 1
+		"soigneur": 1,
+		"volant": 1
 	},
 	"type_unlock_wave": {
 		"faucheur": 1,
@@ -58,14 +59,16 @@
 		"petard": 4,
 		"tank": 6,
 		"fissureur": 5,
-		"soigneur": 7
+		"soigneur": 7,
+		"volant": 8
 	},
 	"type_max_share": {
 		"tireur": 0.35,
 		"tank": 0.25,
 		"petard": 0.25,
 		"fissureur": 0.2,
-		"soigneur": 0.12
+		"soigneur": 0.12,
+		"volant": 0.12
 	},
 	"elite_from_wave": 3,
 	"elite_base": 0.45,
