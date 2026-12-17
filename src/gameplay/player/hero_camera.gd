@@ -49,6 +49,8 @@ var distance := -1.0
 var shoulder_scale := 1.0
 var shoulder_offset := 0.0
 var shoulder_margin := 0.3
+## Rayon (m) de la sonde du bras de caméra et garde de la secousse devant le décor (`camera.probe_radius`).
+var probe_radius := 0.25
 var shoulder_k := 6.0
 ## Verrou de la caméra sur un boss pendant son apparition (`boss_focus.gd`, `feedback.json > boss_focus`), créé au
 ## premier pas du héros local.
@@ -95,6 +97,14 @@ func apply_settings() -> void:
 	shoulder_offset = float(cam_cfg.get("shoulder_offset", 0.0))
 	shoulder_margin = float(cam_cfg.get("shoulder_wall_margin", 0.3))
 	shoulder_k = float(cam_cfg.get("shoulder_k", 6.0))
+	# Sonde du bras : une sphère, pas un rayon (lot 4) ; l'objectif garde `probe_radius` m devant murs et parapets
+	probe_radius = float(cam_cfg.get("probe_radius", 0.25))
+	if probe_radius > 0.0:
+		var probe := SphereShape3D.new()
+		probe.radius = probe_radius
+		spring_arm.shape = probe
+	else:
+		spring_arm.shape = null
 	var settings := _h.get_node_or_null("/root/Settings")
 	base_fov = float(settings.video.get("fov", camera.fov)) if settings != null else camera.fov
 	camera.fov = base_fov
@@ -239,8 +249,67 @@ func update(delta: float) -> void:
 	var now_s := Time.get_ticks_msec() / 1000.0
 	var o: Vector3 = shake_model.offset(now_s, float(_h.shake_strength) / maxf(float(shake_model.max_offset), 0.001))
 	var k: Vector2 = kick.offset(now_s, motion_scale())
-	camera.h_offset = o.x + k.x
-	camera.v_offset = o.y + k.y
+	# Après le bras à ressort : il replace la caméra à chaque pas physique APRÈS ce pas du héros (enfant traité ensuite) ;
+	# appelé tout de suite, le garde-fou était effacé avant l'image (objectif derrière le muret, 2026-12-17)
+	_settle_lens.call_deferred(Vector2(o.x + k.x, o.y + k.y))
+
+
+## Garde-fou du mur puis décalage d'écran borné, une fois le bras à ressort posé (appel différé de `update`).
+func _settle_lens(raw: Vector2) -> void:
+	var camera: Camera3D = _h.camera
+	if not is_instance_valid(camera):
+		return
+	guard_walls()
+	var off := clear_offset(raw)
+	camera.h_offset = off.x
+	camera.v_offset = off.y
+
+
+## Décalage d'écran (secousse + kick) raccourci pour garder `clearance` m devant un obstacle à `free` m dans sa
+## direction (INF = rien) : la secousse ne pousse jamais l'objectif dans un mur. Pure.
+## Exemple : `limit_offset(Vector2(0.35, 0.0), 0.3, 0.25)` → (0,05 ; 0).
+static func limit_offset(off: Vector2, free: float, clearance: float) -> Vector2:
+	var length := off.length()
+	if length <= 0.0001 or free >= length + clearance:
+		return off
+	return off * (maxf(free - clearance, 0.0) / length)
+
+
+## Décalage d'écran permis autour de la caméra : une petite sphère poussée dans le décor (masque du bras à ressort)
+## le raccourcit devant un mur, un parapet, un mât ou le sol.
+func clear_offset(off: Vector2) -> Vector2:
+	var camera: Camera3D = _h.camera
+	if off.length() <= 0.0001 or probe_radius <= 0.0 or not camera.is_inside_tree() or not _h.is_inside_tree():
+		return off
+	var lens := SphereShape3D.new()
+	lens.radius = probe_radius * 0.6
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = lens
+	q.transform = Transform3D(Basis.IDENTITY, camera.global_position)
+	q.motion = camera.global_basis.x * off.x + camera.global_basis.y * off.y
+	q.collision_mask = (_h.spring_arm as SpringArm3D).collision_mask
+	q.exclude = [_h.get_rid()]
+	var safe: PackedFloat32Array = _h.get_world_3d().direct_space_state.cast_motion(q)
+	return off * (safe[0] if safe.size() > 0 else 1.0)
+
+
+## Dernier garde-fou : si un obstacle sépare le pivot (dans le héros, toujours en zone libre) de l'objectif (angle de
+## deux murs, sonde partie d'un mur), l'objectif est ramené devant l'obstacle. Sans effet le reste du temps.
+func guard_walls() -> void:
+	var camera: Camera3D = _h.camera
+	if probe_radius <= 0.0 or not camera.is_inside_tree() or not _h.is_inside_tree():
+		return
+	var from: Vector3 = (_h.pivot as Node3D).global_position
+	var to := camera.global_position
+	var span := from.distance_to(to)
+	if span <= 0.01:
+		return
+	var dir := (to - from) / span
+	var q := PhysicsRayQueryParameters3D.create(from, to + dir * probe_radius,
+		(_h.spring_arm as SpringArm3D).collision_mask, [_h.get_rid()])
+	var hit := _h.get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		camera.global_position = from + dir * maxf(from.distance_to(hit["position"]) - probe_radius, 0.0)
 
 
 ## Décalage d'épaule voulu (m) : `offset × part` (part bornée à [0, 1]), réduit pour garder `margin` m devant un
@@ -262,11 +331,27 @@ func update_shoulder(delta: float) -> void:
 	if want > 0.0 and _h.is_inside_tree():
 		var pivot: Node3D = _h.pivot
 		var from := pivot.global_position
-		var q := PhysicsRayQueryParameters3D.create(from, from + pivot.global_basis.x * (want + shoulder_margin),
-			spring_arm.collision_mask, [_h.get_rid()])
-		var hit := _h.get_world_3d().direct_space_state.intersect_ray(q)
-		if not hit.is_empty():
-			free = from.distance_to(hit["position"])
+		var reach := want + shoulder_margin
+		if probe_radius > 0.0:
+			# sphère de la sonde, pas un rayon : en biais contre un mur, un rayon laissait l'origine du bras à moins de
+			# `probe_radius` du mur ; la sonde du bras, partie dans le mur, l'ignorait et l'objectif passait derrière
+			var ball := SphereShape3D.new()
+			ball.radius = probe_radius
+			var sq := PhysicsShapeQueryParameters3D.new()
+			sq.shape = ball
+			sq.transform = Transform3D(Basis.IDENTITY, from)
+			sq.motion = pivot.global_basis.x * reach
+			sq.collision_mask = spring_arm.collision_mask
+			sq.exclude = [_h.get_rid()]
+			var safe: PackedFloat32Array = _h.get_world_3d().direct_space_state.cast_motion(sq)
+			if safe.size() > 0 and safe[0] < 1.0:
+				free = reach * safe[0]
+		else:
+			var q := PhysicsRayQueryParameters3D.create(from, from + pivot.global_basis.x * reach,
+				spring_arm.collision_mask, [_h.get_rid()])
+			var hit := _h.get_world_3d().direct_space_state.intersect_ray(q)
+			if not hit.is_empty():
+				free = from.distance_to(hit["position"])
 	var target := shoulder_target(shoulder_offset, shoulder_scale, free, shoulder_margin)
 	# Devant un mur on rentre tout de suite ; sinon glissement doux
 	var x := target if target < spring_arm.position.x else \

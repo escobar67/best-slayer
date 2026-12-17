@@ -29,6 +29,7 @@ const Fx := preload("res://src/core/fx.gd")
 const PoisonedGift := preload("res://src/gameplay/pvp/poisoned_gift.gd")
 const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
 const HeavyCurseFx := preload("res://src/vfx/heavy_curse_fx.gd")
+const FogCurseFx := preload("res://src/vfx/fog_curse_fx.gd")
 const BotBrain := preload("res://src/gameplay/pvp/pvp_bot_brain.gd")
 const MinibossArrival := preload("res://src/vfx/pvp_miniboss_arrival.gd")
 
@@ -262,6 +263,9 @@ func apply_team_colors() -> void:
 		var f := foreuse(team)
 		if f != null:
 			f.call("set_ring_color", Color(team_color(team)))
+	if layout_node != null and layout_node.has_method("set_team_view"):
+		var mine := local_team_now()
+		layout_node.call("set_team_view", mine, Color(team_color(mine)), Color(team_color(Rules.other(mine))))
 
 
 ## Lueur d'arrivée d'un envoi : couleur relative de l'équipe qui l'envoie.
@@ -956,6 +960,7 @@ func _set_heavy(hero: Node, on: bool) -> void:
 		fx = HeavyCurseFx.new()
 		fx.name = "HeavyCurseFx"
 		fx.set("tint", Color(send_color(Rules.other(team_of(hero)))))
+		fx.set("cfg", ((deb.get("curses", {}) as Dictionary).get("curse_heavy", {}) as Dictionary).get("look", {}))
 		holder.add_child(fx)
 	elif not on and fx != null:
 		fx.queue_free()
@@ -966,6 +971,27 @@ func _apply_curse_view() -> void:
 	var on := curse_active(local_team_now(), "curse_fog")
 	for n: Node in get_tree().get_nodes_in_group("neon_night"):
 		n.call("set_forced", on)
+	# Bancs de brume autour du joueur maudit (`fog_curse_fx.gd`) : la malédiction se VOIT, elle n'assombrit pas seulement
+	var fogs := get_tree().get_nodes_in_group("pvp_fog_fx")
+	if on and fogs.is_empty():
+		var hero := _local_hero()
+		if hero != null:
+			var fog := FogCurseFx.new()
+			fog.set("cfg", ((deb.get("curses", {}) as Dictionary).get("curse_fog", {}) as Dictionary).get("look", {}))
+			fog.set("target", hero)
+			(get_parent() if get_parent() != null else self).add_child(fog)
+	elif not on:
+		for f: Node in fogs:
+			f.call("dissipate")
+
+
+## Héros du joueur de ce poste (null s'il n'y en a pas).
+func _local_hero() -> Node3D:
+	if is_instance_valid(server):
+		for h: Variant in server.call("heroes"):
+			if is_instance_valid(h) and bool((h as Node).get("is_local")):
+				return h as Node3D
+	return null
 
 
 # --- Cadeau empoisonné (GDD D5) ------------------------------------------------------------------
@@ -981,6 +1007,7 @@ func _drop_gift(target: String, sender: String, send_index: int, tier: int, t: f
 	var parent := get_parent() if get_parent() != null else self
 	parent.add_child(g)
 	g.global_position = Vector3(pos.x, 0.05, pos.z)
+	g.rotation.y = atan2(Rules.side(target), 0.0)   # crâne tourné vers le départ de l'équipe visée (d'où elle arrive)
 	g.call("set_open_radius", float(gift_cfg.get("open_radius", 1.2)))
 	_gifts.append({"node": g, "target": target, "sender": sender, "born": t,
 		"until": t + float(gift_cfg.get("fuse_s", 20.0)), "tier": tier})

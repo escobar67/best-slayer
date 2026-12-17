@@ -2,13 +2,14 @@
 	"schema_version": 1,
 	"_doc": "Réglages communs du contrôleur du héros (GDD Contrôleur du héros, Tuning Knobs, F1 à F7). Durées de gameplay en ticks à 60 Hz. La vitesse de base et la recharge du dash propres à chaque héros restent dans heroes/<id>.json.",
 	"camera": {
-		"_doc": "Caméra à l'épaule : distance du bras (m), hauteur du pivot (m), tangage de départ (degrés, négatif = plongée) ; shoulder_offset (m à droite), shoulder_wall_margin, shoulder_k (1/s) ; champ de vision = réglage joueur (Options > Vidéo).",
+		"_doc": "Caméra à l'épaule : distance du bras (m), hauteur du pivot (m), tangage de départ (degrés, négatif = plongée) ; shoulder_offset (m à droite), shoulder_wall_margin, shoulder_k (1/s) ; probe_radius : sphère du bras et garde de la secousse (m) ; champ de vision = Options > Vidéo.",
 		"distance": 3.9,
 		"pivot_height": 1.6,
 		"pitch_deg": -10.0,
 		"shoulder_offset": 1.1,
 		"shoulder_wall_margin": 0.3,
-		"shoulder_k": 6.0
+		"shoulder_k": 6.0,
+		"probe_radius": 0.25
 	},
 	"movement": {
 		"acceleration": 60.0,
