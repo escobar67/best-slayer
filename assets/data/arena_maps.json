@@ -35,7 +35,7 @@
 			"arena_overrides": {
 				"_doc": "PROTOTYPE 2026-12-17 : 10 points sur un anneau de 23 m ; rotating_gates = portails tournants (durées en s, distances en m), règles détaillées dans src/gameplay/waves/rotating_gates.gd.",
 				"gate_points": [[7.11, -21.87], [18.61, -13.52], [23.0, 0.0], [18.61, 13.52], [7.11, 21.87], [-7.11, 21.87], [-18.61, 13.52], [-23.0, 0.0], [-18.61, -13.52], [-7.11, -21.87]],
-				"rotating_gates": { "enabled": true, "active_min": 2, "active_max": 3, "max_visible": 3, "warn_time": 1.0, "groups_per_gate": 3, "max_life": 14.0, "max_life_jitter": 0.4, "close_time": 0.5, "hero_min_distance": 10.0, "hero_wait_distance": 10.0, "blocked_close_time": 4.0, "min_separation": 12.0 }
+				"rotating_gates": { "enabled": true, "active_min": 2, "active_max": 3, "max_visible": 3, "warn_time": 1.0, "groups_per_gate": 3, "max_life": 14.0, "max_life_jitter": 0.4, "close_time": 0.5, "hero_min_distance": 7.0, "hero_wait_distance": 7.0, "blocked_close_time": 4.0, "min_separation": 12.0 }
 			},
 			"reverb": { "room_size": 0.45, "damping": 0.6, "spread": 0.8, "hipass": 0.1, "dry": 1.0, "wet": 0.08, "predelay_msec": 30.0, "predelay_feedback": 0.2 },
 			"ambience": "amb_cour"

@@ -1013,10 +1013,10 @@ func _process_spawning(delta: float) -> void:
 	if rot_gate >= 0:
 		center = WaveGates.spawn_at(WaveGates.points(cfg)[rot_gate], _hero_positions(), _hazard_positions(), cfg, spawns,
 			_spawn_floor_free)
+		if center == Vector3.INF:
+			return   # aucun point du portail à `spawn_min_distance` m des héros : le groupe attend (pas d'anneau)
 		if bool(_rot.call("note_group", rot_gate)):
 			_rot_close_marker(rot_gate)
-		if center == Vector3.INF:
-			center = _pick_spawn_position()
 	else:
 		center = _pick_gate_position() if not _gate_ids.is_empty() else _pick_spawn_position()
 	var placed := 0

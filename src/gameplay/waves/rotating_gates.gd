@@ -8,11 +8,11 @@ extends RefCounted
 ## - Une dizaine de points sur l'anneau de l'arène (`gate_points`). À chaque vague, `active_min` à `active_max` (2 à 3)
 ##   portails ouverts en même temps, tirés dans le flux de hasard partagé (graine de la partie, jamais de hasard local).
 ## - Jamais plus de `max_visible` (3) portails à l'écran, ceux qui se referment compris ; plafond `gates.max_count` (4).
-## - Un portail s'ouvre à au moins `hero_min_distance` m (10) de tout héros et à `min_separation` m des autres.
+## - Un portail s'ouvre à au moins `hero_min_distance` m (7) de tout héros et à `min_separation` m des autres.
 ## - Lueur visible `warn_time` s (1) avant la première sortie.
 ## - Un portail se referme après `groups_per_gate` groupes ou `max_life` s (raccourci au hasard jusqu'à
 ##   `max_life_jitter`, pour que les portails ne changent pas tous en même temps) ; un autre s'ouvre ailleurs.
-## - Porte qui attend : si un héros est à moins de `hero_wait_distance` m (10) d'un portail ouvert, aucun groupe n'en
+## - Porte qui attend : si un héros est à moins de `hero_wait_distance` m (7) d'un portail ouvert, aucun groupe n'en
 ##   sort ; s'il y reste `blocked_close_time` s, le portail se referme et s'ouvre ailleurs.
 ## - Un point ne revient pas dans la même vague et pas à la vague suivante. Si plus aucun point ne respecte ces deux
 ##   règles, on lève d'abord « pas deux vagues de suite », puis « pas deux fois dans la vague » (moins récent d'abord).
@@ -125,7 +125,7 @@ func tick(delta: float, heroes: Array, rng: GameRng, usable: Callable = Callable
 					(ev["open"] as Array).append(int(p["id"]))
 			State.OPEN:
 				p["life"] = float(p["life"]) + delta
-				if _hero_near(_points[int(p["id"])], heroes, float(_s("hero_wait_distance", 10.0))):
+				if _hero_near(_points[int(p["id"])], heroes, float(_s("hero_wait_distance", 7.0))):
 					p["blocked"] = float(p["blocked"]) + delta
 				else:
 					p["blocked"] = 0.0
@@ -149,7 +149,7 @@ func ready_gate(heroes: Array) -> int:
 			open.append(p)
 	if open.is_empty():
 		return -1
-	var wait := float(_s("hero_wait_distance", 10.0))
+	var wait := float(_s("hero_wait_distance", 7.0))
 	for k in open.size():
 		var p: Dictionary = open[(_cursor + k) % open.size()]
 		if not _hero_near(_points[int(p["id"])], heroes, wait):
@@ -221,7 +221,7 @@ func _alive() -> int:
 func _choose(heroes: Array, rng: GameRng, usable: Callable) -> int:
 	var on_screen := active_ids()
 	var base: Array[int] = []
-	var min_d := float(_s("hero_min_distance", 10.0))
+	var min_d := float(_s("hero_min_distance", 7.0))
 	for i in _points.size():
 		if on_screen.has(i) or _hero_near(_points[i], heroes, min_d):
 			continue
