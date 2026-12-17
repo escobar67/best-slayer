@@ -4107,6 +4107,32 @@
 - 2026-12-11 (Claude, fil « Refaire le décor de La Fonderie », étape 2) : **5 modèles Blender détaillés pour les îlots et les presses d'alcôve** — lingots sur palette sanglée, creuset renversé cerclé avec tourillons et scorie, poutrelles en I rivetées, caisses à cornières, presse à colonnes et vérin ; script reproductible `tools/blender/fonderie/build_props.py` (bpy 5.3) → `assets/models/environment/fonderie/env_fonderie_<type>.glb`, un maillage par matière (`<type>_<matière>`), matières posées par le jeu. `FonderieIslands.place_module` charge le GLB et l'étire à la taille de l'îlot ; repli procédural si le fichier manque (Radôme inclus). Test `tests/unit/levels/fonderie_props_modules_test.gd` (noms, au sol, tailles). Planche `production/qa/evidence/fonderie-decor-2026-12-10/planche-blender.jpg`. Suite : valider en jeu.
 
 ## En cours
+- 2026-12-17 (Claude, tâche planifiée de nuit, branche `claude/nuit-1217-volant` partie de `claude/nuit-1216-soigneur`) :
+  **[En cours] nouvel ennemi Volant** (réponse de Juan David au questionnaire du 13 : « soigneur, volant »), PR 427,
+  commits poussés. À fusionner après la PR 416 (Soigneur).
+  Fait : `src/gameplay/enemies/volant.gd` + `volant.tscn` (silhouette procédurale `enemy_shapes.gd > _volant` : corps
+  compact couché, bec et cornes de corne sombre, yeux braise, queue à dard, serres pendantes, grandes ailes de
+  gargouille en éventail — membrane de cuir veiné sur baleines de cuivre noirci, battues procéduralement),
+  `enemy_base.gd` (couleur de corps ; exceptions de collision des ennemis au sol avec le groupe `flying` ; grille de
+  séparation sans les volants), données `enemies.json > types > volant`, vagues (`arena_waves.json` : dès la vague 8,
+  poids 1, part 0,12, coût 2), `wave_manager.gd`, `event_batch.gd` (scène en fin de liste), télégraphe rouge
+  `feedback.json`, sons PROVISOIRES transposés (`audio.json > telegraph_volant` = cri de la Mère-Crachat ×1,45 (un fichier de préparation ne se partage pas entre ennemis),
+  `volant_pique` = dash ×0,72, `volant_impact` = breche_plunge ×1,15 ; sans note : budget des notes d'audio.json à
+  9000), astuce de chargement fr/en, registre, GDD `ia-ennemie.md` (type, règles, F7, cas limites, réglages, CA-16).
+  data_version 267.
+  Décisions (à valider par Juan David) : 22 PV, vol à 1,4 m (corps de 1,4 à 2,3 m), 5 m/s, orbite à 6,5 m en fixant
+  le héros (laisse 21 m du centre) ; toutes les 3,6 s si le héros est à 3 – 10 m : cabrage 0,85 s (visée figée 0,25 s
+  avant), piqué 17 m/s (≤ 10 m), 14 phys., recul 7, un coup par héros ; 1,3 s au sol (dégâts reçus ×1,25) puis 0,6 s
+  de remontée ; un cabrage interrompu ou un étourdissement le fait tomber. **Touchable partout** (pas de règle « vol
+  = projectiles seulement » : injuste pour Brèche et le Fantassin) ; ce qui le protège est la distance. Lecture :
+  rouge `#E0331F`, ligne de piqué en l'air vers le buste du héros, traînée, poses d'ailes ; emplacement au sol = vraie
+  ombre portée + serres (la tache d'ombre a été refusée le 14). Aucun cercle au sol.
+  Tests : `tests/unit/enemies/volant_test.gd` (14), `tests/integration/enemies/volant_dive_test.gd` (10).
+  Capture : `tools/qa/capture_volant.gd` → `production/qa/evidence/volant-2026-12-17/` (v2 = ailes refaites, plans
+  2-4 vides car la capture partait de SPAWN ; v3 = préparation saturée en saumon ; v4 = aile entière rouge-orangé ; v5 = état final : ailes sombres à veines rouges, ligne rouge vers le héros ; la traînée du piqué ne se voit pas sur l'image figée).
+  Reste : vrais sons, essai manette/souris en jeu (le piqué est-il trop punitif ? la ligne assez lisible de loin ?),
+  bots qui visent en hauteur, Débordement (laisse de 21 m autour du centre non vérifiée sur ce plan), modèle Tripo
+  éventuel, suite complète puis fusion.
 - 2026-12-16 (Claude, tâche planifiée de nuit, branche `claude/nuit-1216-soigneur`, PR 416, commits poussés) :
   **[En cours] nouvel ennemi Soigneur** (réponse de Juan David au questionnaire du 13 : « soigneur, volant »).
   Fait : `src/gameplay/enemies/soigneur.gd` + `soigneur.tscn` (silhouette procédurale `enemy_shapes.gd > _soigneur` :

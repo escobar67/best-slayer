@@ -130,6 +130,22 @@
 			"heal_color": "#E8FFF6",
 			"damage_type": "physique", "resist": { "faille": -0.2 },
 			"elite_mods": { "radius_mult": 1.3, "targets_bonus": 1 }
+		},
+		"volant": {
+			"_doc": "Volant (GDD IA ennemie § Volant) : vole à fly_height m, tourne à orbit_radius m du héros, prépare (windup s, visée figée aim_lock s avant), pique en ligne droite (seule phase qui blesse), reste ground_time s au sol puis remonte.",
+			"health": 22, "speed": 5.0, "damage": 14, "armor": 0, "knockback_resist": 0.0, "xp": 3, "cost": 2.0,
+			"windup": 0.85, "aim_lock": 0.25, "attack_cooldown": 3.6, "first_attack_delay": [2.0, 3.0], "dive_min_distance": 3.0, "dive_trigger_range": 10.0,
+			"_doc_dive": "Piqué : vers les pieds du héros visé, au plus dive_max_distance m à l'horizontale, à dive_speed m/s (durée ≥ dive_min_time s) ; capsule de hit_radius m au centre du corps, un coup par héros.",
+			"dive_speed": 17.0, "dive_max_distance": 10.0, "dive_min_time": 0.2, "hit_radius": 0.75, "knockback": 7.0,
+			"_doc_ground": "Après le piqué (ou une préparation interrompue) : ground_time s posé, dégâts reçus × grounded_damage_mult, puis climb_time s de remontée.",
+			"ground_time": 1.3, "climb_time": 0.6, "grounded_damage_mult": 1.25,
+			"_doc_fly": "Vol : racine à fly_height m au-dessus du sol (corps de 1,4 à 2,3 m, à hauteur de lame) ; +windup_rise m en préparation ; vitesse verticale = écart × climb_gain, bornée ; centre du corps à center_offset m.",
+			"fly_height": 1.4, "windup_rise": 0.5, "climb_gain": 4.0, "max_climb_speed": 5.0, "max_fall_speed": 9.0, "center_offset": 0.45,
+			"_doc_orbit": "Orbite : point du cercle de orbit_radius m autour du héros, orbit_lead_deg ° plus loin dans son sens ; arrêt à orbit_arrive m ; reste à leash_radius m du centre ; séparation entre volants à separation_distance m.",
+			"orbit_radius": 6.5, "orbit_lead_deg": 25.0, "orbit_arrive": 0.3, "leash_radius": 21.0, "separation_distance": 2.2,
+			"look": { "visual_scale": 1.2, "windup_glow": 0.5, "vein_glow": 2.5, "line_alpha": 0.6, "wing_beat_hz": 2.2, "wing_amp_deg": 34.0, "line_radius": 0.11, "line_tip_radius": 0.03, "line_target_height": 1.0, "streak_radius": 0.28, "streak_fade": 0.35 },
+			"damage_type": "physique", "resist": { "foudre": -0.25 },
+			"elite_mods": { "windup_mult": 1.15, "hit_radius_mult": 1.3, "ground_time_mult": 0.75 }
 		}
 	}
 }

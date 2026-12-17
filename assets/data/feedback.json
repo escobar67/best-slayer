@@ -142,6 +142,7 @@
 			"petard": "#FF8A1F",
 			"fissureur": "#FF8A1F",
 			"soigneur": "#E8FFF6",
+			"volant": "#E0331F",
 			"boss": "#E0331F"
 		},
 		"offscreen_arrow_px": 34,
