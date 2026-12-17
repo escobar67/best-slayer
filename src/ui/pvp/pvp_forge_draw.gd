@@ -166,7 +166,18 @@ static func glyph(ci: CanvasItem, id: String, r: Rect2, color: Color) -> void:
 			_line(ci, r, Vector2(0.5, 0.56), Vector2(0.5, 0.74), dark, 0.035)
 			_line(ci, r, Vector2(0.3, 0.74), Vector2(0.3, 0.92), dark, 0.035)
 			_line(ci, r, Vector2(0.7, 0.74), Vector2(0.7, 0.92), dark, 0.035)
-		"champion", "miniboss":   # Champion : couronne de fer
+		"miniboss":   # Mini-boss (lot 8) : crâne cornu fendu, jamais la couronne du Champion (deux envois, deux formes)
+			_poly(ci, r, [Vector2(0.22, 0.36), Vector2(0.02, 0.06), Vector2(0.3, 0.2)], color)
+			_poly(ci, r, [Vector2(0.78, 0.36), Vector2(0.98, 0.06), Vector2(0.7, 0.2)], color)
+			_disc(ci, r, Vector2(0.5, 0.44), 0.32, color)
+			_poly(ci, r, [Vector2(0.28, 0.6), Vector2(0.72, 0.6), Vector2(0.66, 0.94), Vector2(0.34, 0.94)], color)
+			_poly(ci, r, [Vector2(0.26, 0.42), Vector2(0.46, 0.46), Vector2(0.42, 0.6), Vector2(0.3, 0.56)], dark)
+			_poly(ci, r, [Vector2(0.74, 0.42), Vector2(0.54, 0.46), Vector2(0.58, 0.6), Vector2(0.7, 0.56)], dark)
+			_line(ci, r, Vector2(0.42, 0.8), Vector2(0.42, 0.94), dark, 0.04)
+			_line(ci, r, Vector2(0.58, 0.8), Vector2(0.58, 0.94), dark, 0.04)
+			_line(ci, r, Vector2(0.5, 0.12), Vector2(0.56, 0.24), dark, 0.035)   # la fissure du Fissureur
+			_line(ci, r, Vector2(0.56, 0.24), Vector2(0.48, 0.34), dark, 0.035)
+		"champion":   # Champion : couronne de fer
 			_poly(ci, r, [Vector2(0.1, 0.78), Vector2(0.06, 0.28), Vector2(0.3, 0.52), Vector2(0.5, 0.14), Vector2(0.7, 0.52),
 				Vector2(0.94, 0.28), Vector2(0.9, 0.78)], color)
 			_poly(ci, r, [Vector2(0.1, 0.84), Vector2(0.9, 0.84), Vector2(0.9, 0.94), Vector2(0.1, 0.94)], color)
@@ -264,6 +275,23 @@ static func keycap(ci: CanvasItem, pos: Vector2, label: String, px: int, pal: Di
 ## Largeur d'un cabochon pour `label` à `px`.
 static func keycap_width(label: String, px: int) -> float:
 	return maxf(text_width(UiFonts.celeste_number(), label, px) + 20.0, float(px) * 1.5)
+
+
+## Texte réparti AU MOT sur plusieurs lignes d'au plus `width` px (un mot plus long que la ligne reste entier).
+## Exemple : wrap_words(font, "Défendez votre Foreuse", 26, 200.0) → ["Défendez votre", "Foreuse"].
+static func wrap_words(font: Font, s: String, px: int, width: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	var line := ""
+	for w: String in s.split(" ", false):
+		var next := w if line == "" else line + " " + w
+		if line != "" and text_width(font, next, px) > width:
+			out.append(line)
+			line = w
+		else:
+			line = next
+	if line != "":
+		out.append(line)
+	return out
 
 
 ## Texte coupé AU MOT pour tenir dans `width` px, suivi de « … » s'il a été coupé.

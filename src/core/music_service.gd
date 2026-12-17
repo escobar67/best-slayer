@@ -246,9 +246,14 @@ func _follow_match(delta: float) -> void:
 		# Fin de partie (2026-12-12, retour de Juan David « ni musique de victoire, ni de défaite ») : la piste de
 		# victoire ou de défaite (`audio.json > music > end_themes`) joue une fois, sans boucle ; sinon le silence.
 		_update_low_health(delta, false)
-		var end_theme := _end_theme(Model.end_theme_for(int(server.get("outcome"))))
+		var end_reason := str(server.get("defeat_reason")) if server.get("defeat_reason") != null else ""
+		var end_theme := _end_theme(Model.end_theme_for(int(server.get("outcome")), end_reason))
 		_current_theme = end_theme
 		_target_layers = [1.0, 0.0, 0.0] if end_theme != "" else [0.0, 0.0, 0.0]
+		return
+	var pvp := get_tree().get_first_node_in_group("pvp_director")
+	if pvp != null and pvp.has_method("pressure"):
+		_follow_pvp(delta, pvp, match_theme)
 		return
 	if not match_theme.is_empty():
 		if _select_local_theme(match_theme):
@@ -292,6 +297,41 @@ func _follow_match(delta: float) -> void:
 				return
 	_current_theme = _playable_theme(t["theme"])
 	_target_layers = t["layers"]
+
+
+## Débordement (PvP, lot 8) : la musique suit la PRESSION des moitiés (`MusicModel.pvp_intensity`), les Brèches et la
+## mort subite, pas le numéro de vague ; pendant le boss commun, le thème du boss, toutes couches. Le thème de partie
+## local (piste unique) est gardé s'il existe : son volume suit alors la pression (`MusicModel.pvp_layers`).
+## Présentation seule : lit le directeur du mode, n'écrit rien dans la partie.
+func _follow_pvp(delta: float, pvp: Node, match_theme: String) -> void:
+	var hero := Feedback.local_hero()
+	var dead: bool = hero != null and bool(hero.get("_dead"))
+	var hp_ratio := 1.0
+	if hero != null and float(hero.get("max_health")) > 0.0:
+		hp_ratio = float(hero.get("health")) / float(hero.get("max_health"))
+	var mine := str(pvp.call("local_team_now"))
+	var theirs := "bleu" if mine == "rouge" else "rouge"
+	raw_intensity = Model.pvp_intensity(float(pvp.call("pressure", mine)), float(pvp.call("pressure", theirs)),
+		bool(pvp.call("breach_open")), hp_ratio, bool(pvp.get("sudden")))
+	intensity = Model.smooth(intensity, raw_intensity, delta)
+	_update_low_health(delta, not dead and hp_ratio <= float(Model.setting("low_health_ratio")))
+	var cb: Node = pvp.get("centre_boss")
+	var boss: Node = cb.get("boss") if cb != null and bool(cb.call("alive")) else null
+	var layers := Model.pvp_layers(intensity, boss != null, dead)
+	if boss != null:
+		var boss_id := str(boss.get("boss_id"))
+		for local_theme: String in Model.boss_local_themes(boss_id, false):
+			if _select_local_theme(local_theme):
+				_target_layers = [Model.single_volume(layers), 0.0, 0.0]
+				return
+		_current_theme = _playable_theme(Model.theme_for("BOSS", boss_id))
+		_target_layers = layers
+		return
+	if not match_theme.is_empty() and _select_local_theme(match_theme):
+		_target_layers = [Model.single_volume(layers), 0.0, 0.0]
+		return
+	_current_theme = _playable_theme(Model.theme_for("WAVE", ""))
+	_target_layers = layers
 
 
 func _select_local_theme(theme: String) -> bool:

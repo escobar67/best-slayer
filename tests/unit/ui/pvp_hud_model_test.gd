@@ -183,7 +183,7 @@ func _views(view: Vector2, cfg: Dictionary) -> Dictionary:
 	var menu: Control = auto_free(SendsMenu.new())
 	menu.set("cfg", cfg)
 	menu.size = view
-	menu.set("entries", [{}, {}, {}, {}, {}, {}, {}, {}])
+	menu.set("entries", [{}, {}, {}, {}, {}, {}, {}, {}, {}])   # 9 envois depuis le mini-boss (lot 8)
 	return {"overlay": overlay, "top": top, "menu": menu}
 
 

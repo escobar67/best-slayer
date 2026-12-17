@@ -5136,7 +5136,7 @@ msgid "pvp.effect.curse_heavy"
 msgstr "Their jump and dash lose {pct}% for {s} s"
 
 msgid "pvp.effect.miniboss"
-msgstr "A mini-boss that counts as 4 in their pressure"
+msgstr "A giant Fissurer bursts from the ground on their side: it counts as 4 in their pressure"
 
 msgid "pvp.msg.sudden"
 msgstr "SUDDEN DEATH"
@@ -5255,3 +5255,31 @@ msgstr "A"
 msgid "pvp.msg.overflow_sub_one"
 msgstr "1 monster too many: our Drill is losing health"
 
+
+# Débordement, lot 8 : mini-boss envoyable et première partie guidée (consignes montrées une seule fois).
+msgid "pvp.msg.miniboss_in"
+msgstr "Mini-boss incoming in your half: {s} s"
+
+msgid "pvp.guide.title"
+msgstr "Tip"
+
+msgid "pvp.guide.defend"
+msgstr "Defend your Drill: kill the monsters in your half."
+
+msgid "pvp.guide.pressure"
+msgstr "Too many monsters: past the threshold, your Drill loses HP."
+
+msgid "pvp.guide.rancune"
+msgstr "You have Grudge: press {key} to send monsters to the enemy."
+
+msgid "pvp.guide.breach"
+msgstr "The Breach is open: go and fight the enemy team."
+
+msgid "pvp.guide.miniboss"
+msgstr "A mini-boss is coming to your half: take it down fast, it counts as 4 monsters."
+
+msgid "pvp.guide.boss"
+msgstr "Shared boss in the pit: the team that hurts it most wins the reward."
+
+msgid "pvp.guide.sudden"
+msgstr "Sudden death: both Drills wear down. Outlast the enemy."

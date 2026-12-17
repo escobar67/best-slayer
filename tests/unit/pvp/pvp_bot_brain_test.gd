@@ -266,7 +266,7 @@ const PRICE := 8.0
 
 func _menu() -> Array:
 	var out: Array = []
-	for kind: String in ["pack", "barrage", "petards", "wall", "champion", "gift", "curse_fog", "curse_heavy"]:
+	for kind: String in ["pack", "barrage", "petards", "wall", "champion", "gift", "curse_fog", "curse_heavy", "miniboss"]:
 		out.append({"kind": kind, "price": PRICE, "ok": true})
 	return out
 
