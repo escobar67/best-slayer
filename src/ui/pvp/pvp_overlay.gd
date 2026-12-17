@@ -85,11 +85,25 @@ func zone_rect(zone: String, row: int) -> Rect2:
 			return Rect2(right - w, float(z.get("top_px", 366.0)) + line * float(row), w, line)
 		"refusal":
 			return Rect2(size.x * 0.5 - w * 0.5, size.y - float(z.get("bottom_px", 152.0)) - line, w, line)
+		"guide":
+			# colonne de gauche, sous la zone d'alerte : loin de l'horloge, des fiches (droite) et de la vie (bas gauche)
+			return Rect2(float(z.get("left_px", 58.0)), float(z.get("top_px", 372.0)), w, guide_height(row))
 	var top := float(z.get("top_px", 200.0))
 	# pendant le boss commun, le bandeau compact descend : les zones du haut passent dessous
 	var push := maxf(float(state.get("stack_bottom", 0.0)) + 14.0 - float(((cfg.get("messages", {}) as Dictionary).get("zones", {}) as Dictionary)
 		.get("breach", {}).get("top_px", 168.0)), 0.0)
 	return Rect2(size.x * 0.5 - w * 0.5, top + push + line * float(row), w, line)
+
+
+## Hauteur (px) de la plaque de la consigne affichée en ligne `row` : titre + ses lignes de texte coupées au mot.
+func guide_height(row: int) -> float:
+	var z: Dictionary = ((cfg.get("messages", {}) as Dictionary).get("zones", {}) as Dictionary).get("guide", {})
+	var lines: Array[Dictionary] = feed.call("lines", "guide") if feed != null else ([] as Array[Dictionary])
+	var count := 1
+	if row < lines.size():
+		count = Kit.wrap_words(UiFonts.celeste_tech(), str(lines[row].get("title", "")), int(z.get("title_px", 26)),
+			float(z.get("width_px", 470.0)) - 38.0).size()
+	return 24.0 + float(z.get("sub_px", 18)) * 1.3 + float(z.get("line_px", 34.0)) * float(maxi(count, 1))
 
 
 func _draw() -> void:
@@ -101,7 +115,7 @@ func _draw() -> void:
 	_draw_roster()
 	_draw_rancune()
 	if feed != null:
-		for zone: String in ["breach", "feed", "refusal", "alert"]:
+		for zone: String in ["breach", "feed", "refusal", "guide", "alert"]:
 			var lines: Array[Dictionary] = feed.call("lines", zone)
 			for i in lines.size():
 				_draw_message(zone, i, lines[i])
@@ -168,6 +182,20 @@ func _draw_message(zone: String, row: int, e: Dictionary) -> void:
 			if sub != "":
 				Kit.text(self, UiFonts.celeste_tech(), Vector2(r.position.x, r.position.y + float(title_px) * 1.22), sub, sub_px,
 					Color(ink, 0.9 * a), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		"guide":
+			# consigne de première partie : plaque sombre, filet de laiton à gauche, « CONSIGNE » en petit, texte en
+			# encre sur une à trois lignes coupées au mot (jamais de couleur réservée : c'est une aide, pas une alerte)
+			var font := UiFonts.celeste_tech()
+			var brass: Color = _pal.get("brass", ink)
+			var pad := 16.0
+			var rows := Kit.wrap_words(font, title, title_px, r.size.x - pad * 2.0 - 6.0)
+			draw_colored_polygon(Kit.chamfer(r, 8.0), Color(0, 0, 0, 0.66 * a))
+			draw_rect(Rect2(r.position.x, r.position.y + 8.0, 4.0, r.size.y - 16.0), Color(brass, a))
+			Kit.rivet(self, r.position + Vector2(r.size.x - 12.0, 12.0), 3.0, Color(brass, 0.8 * a))
+			Kit.text(self, font, r.position + Vector2(pad + 4.0, 8.0), sub.to_upper(), sub_px, Color(brass, a))
+			for i in rows.size():
+				Kit.text(self, font, r.position + Vector2(pad + 4.0, 12.0 + float(sub_px) * 1.3 + float(z.get("line_px", 34.0)) * float(i)),
+					rows[i], title_px, Color(ink, a))
 		"feed":
 			var font := UiFonts.celeste_tech()
 			var tw := Kit.text_width(font, title, title_px)

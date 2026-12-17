@@ -30,6 +30,7 @@ const PoisonedGift := preload("res://src/gameplay/pvp/poisoned_gift.gd")
 const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
 const HeavyCurseFx := preload("res://src/vfx/heavy_curse_fx.gd")
 const BotBrain := preload("res://src/gameplay/pvp/pvp_bot_brain.gd")
+const MinibossArrival := preload("res://src/vfx/pvp_miniboss_arrival.gd")
 
 ## Brèches ouvertes, fermées ou annoncées : `warn` vrai pendant l'annonce.
 signal breaches_changed(open: bool, warn: bool)
@@ -48,6 +49,8 @@ signal send_pending_changed(team: String, pending: Dictionary)
 signal send_affix_announced(team: String, kind: String, affix: String)
 ## Rancune gagnée par `team` (kills, vague propre, prime, boss) : retour visuel du HUD.
 signal rancune_gained(team: String, amount: float)
+## Un mini-boss envoyé par `sender` sortira de terre chez `target` au point `pos`, dans `delay_s` secondes (lot 8).
+signal miniboss_incoming(sender: String, target: String, pos: Vector3, delay_s: float)
 ## Mort subite commencée.
 signal sudden_death_started
 ## Partie jouée jusqu'au bout : `winner` = « rouge », « bleu » ou « » (nul).
@@ -92,6 +95,8 @@ var _auto_count := {"rouge": 0, "bleu": 0}
 var _auto_heavy_breach := {"rouge": -1, "bleu": -1}
 ## Dernier envoi de chaque équipe (s) : recharge d'équipe `troll_cooldown_s` entre deux envois (D5).
 var _last_send := {"rouge": -INF, "bleu": -INF}
+## Dernier départ de chaque envoi par équipe ({équipe: {kind: horloge}}) : recharge propre (mini-boss, lot 8).
+var _last_kind := {"rouge": {}, "bleu": {}}
 var _wave_track := {}
 var _tier_timer := 0.0
 ## Foreuses tombées : équipe → horloge de la chute. Décidé par `Rules.fall_verdict` (fenêtre de nul `end.draw_window_s`).
@@ -396,8 +401,10 @@ func _update_breaches(t: float) -> void:
 		if centre_boss != null and bool(b["open"]) != was_open:
 			centre_boss.call("on_breach", bool(b["open"]), float(b.get("opens_at", t)))
 		if bool(b["open"]):
-			Audio.play("gate_open")
+			Audio.play("pvp_breach_open")
 			_breach_opened_items()
+		elif was_open:
+			Audio.play("pvp_breach_close")   # la herse retombe (lot 8)
 		elif bool(b["warn"]):
 			Audio.play("gate_announce")
 	if _return_at >= 0.0 and t >= _return_at and not breach_open():
@@ -523,6 +530,7 @@ func _apply_respawn_mult() -> void:
 func _on_foreuse_destroyed(team: String) -> void:
 	if not _fallen.has(team):
 		_fallen[team] = clock()
+		Audio.play("pvp_foreuse_destroyed")   # entendu des deux moitiés : la partie se décide
 
 
 ## Décide la partie quand une Foreuse est tombée (`Rules.fall_verdict`) : `end.draw_window_s` après la première chute,
@@ -668,7 +676,7 @@ func menu_entries(team: String) -> Array:
 			reason = "locked"
 		elif nature == "curse" and curse_active(Rules.other(team), k):
 			reason = "active"
-		elif t - float(_last_send[team]) < float(deb.get("troll_cooldown_s", 10.0)):
+		elif send_ready_in(team, k, t) > 0.0:
 			reason = "cooldown"
 		elif _pending.has(team):
 			reason = "pending"
@@ -676,9 +684,15 @@ func menu_entries(team: String) -> Array:
 			reason = str(state.call("send_refusal", team, k, t, w, room))   # cap, full, funds : comme à l'achat
 		out.append({"kind": k, "price": price, "units": units, "ok": reason == "", "reason": reason,
 			"unlock_s": _unlock_s(k), "nature": nature, "affixes": Rules.send_affixes(k, deb),
-			"cooldown_left": maxf(0.0, float(deb.get("troll_cooldown_s", 10.0)) - (t - float(_last_send[team]))),
+			"cooldown_left": send_ready_in(team, k, t),
 			"confirm": Rules.send_needs_confirm(float(price), _team_heroes(team, false).size(), deb)})
 	return out
+
+
+## Secondes avant que `team` puisse relancer `kind` : recharge commune et recharge propre (`Rules.send_ready_in`).
+func send_ready_in(team: String, kind: String, t: float) -> float:
+	return Rules.send_ready_in(kind, t, float(_last_send.get(team, -INF)),
+		float((_last_kind.get(team, {}) as Dictionary).get(kind, -INF)), deb)
 
 
 func _unlock_s(kind: String) -> float:
@@ -765,7 +779,7 @@ func _request(team: String, kind: String, affix: String, by_slot: int, confirmed
 		send_resolved.emit(team, kind, false, "unknown")
 		return {"ok": false, "reason": "unknown"}
 	var t := clock()
-	if t - float(_last_send.get(team, -INF)) < float(deb.get("troll_cooldown_s", 10.0)):
+	if send_ready_in(team, kind, t) > 0.0:
 		send_resolved.emit(team, kind, false, "cooldown")
 		return {"ok": false, "reason": "cooldown"}
 	if nature == "curse" and curse_active(Rules.other(team), kind):
@@ -795,6 +809,7 @@ func _request(team: String, kind: String, affix: String, by_slot: int, confirmed
 		return r
 	stats.call("add_send", team, int(r.get("price", 0)))
 	_last_send[team] = t
+	(_last_kind[team] as Dictionary)[kind] = t
 	var target := Rules.other(team)
 	var tier := int(r.get("tier", 0))
 	var hp_mult := float((deb.get("catchup_hp_mult", [1.0, 1.25, 1.5]) as Array)[clampi(tier, 0, 2)])
@@ -809,7 +824,7 @@ func _request(team: String, kind: String, affix: String, by_slot: int, confirmed
 		send_launched.emit(team, kind, 1)
 		return r
 	var entries := Rules.send_entries(kind, int(r["units"]), deb, affix)
-	var center := Rules.send_arrival(target, int(_send_index[team]), layout, half, deb)
+	var center := Rules.send_arrival_for(kind, target, int(_send_index[team]), layout, half, deb)
 	_send_index[team] = int(_send_index[team]) + 1
 	var spread := float((deb.get("sends", {}) as Dictionary).get("spread", 2.5))
 	var share := float(r["price"]) / float(maxi(entries.size(), 1))
@@ -827,11 +842,26 @@ func _request(team: String, kind: String, affix: String, by_slot: int, confirmed
 		entry["_hp_mult"] = hp_mult
 		entry["_dmg_mult"] = dmg_mult
 		wave_manager.call("spawn_pvp", entry, pos)
+		if bool(entry.get("_miniboss", false)):
+			_announce_miniboss(team, target, pos, float(entry.get("_marker_time", 0.0)))
 	send_launched.emit(team, kind, entries.size())
 	if not Rules.send_affixes(kind, deb).is_empty():
 		r["affix"] = Rules.send_affix(kind, affix, deb)
 		send_affix_announced.emit(team, kind, str(r["affix"]))
 	return r
+
+
+## Annonce d'un mini-boss (lot 8) : colonne de poussière et faisceau à la couleur de l'envoyeur au point de sortie,
+## pendant tout le délai d'arrivée (`pvp_miniboss_arrival.gd`, présentation seule) ; les interfaces suivent le signal.
+func _announce_miniboss(sender: String, target: String, pos: Vector3, delay_s: float) -> void:
+	miniboss_incoming.emit(sender, target, pos, delay_s)
+	var parent := get_parent() if get_parent() != null else self
+	if not parent.is_inside_tree():
+		return
+	var fx := MinibossArrival.new()
+	fx.call("configure", deb.get("miniboss_arrival", {}), Color(send_color(sender)), maxf(delay_s, 0.1))
+	parent.add_child(fx)
+	fx.global_position = Vector3(pos.x, 0.0, pos.z)
 
 
 ## IA d'envoi des équipes de bots (plan PvP lot 7) : une fois par seconde, `PvpBotBrain.plan_send` choisit un envoi

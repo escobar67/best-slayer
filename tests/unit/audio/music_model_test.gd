@@ -173,3 +173,58 @@ func test_home_menu_is_quieter_and_combat_louder_from_data() -> void:
 	assert_float(M.theme_gain_db("arena")).is_greater(0.0)
 	assert_float(M.theme_gain_db("hub")).is_equal(0.0)
 	assert_float(M.theme_gain_db("inconnu")).is_equal(0.0)
+
+
+# --- Débordement (PvP, lot 8) : la musique monte avec la pression et pendant le boss commun ---------
+
+const PVP_CALM := 0.55
+const HALF := 0.5
+
+
+func test_pvp_intensity_rises_with_the_pressure_of_my_half() -> void:
+	var calm := M.pvp_intensity(0.0, 0.0, false, 1.0, false)
+	var half := M.pvp_intensity(HALF, 0.0, false, 1.0, false)
+	var full := M.pvp_intensity(1.0, 0.0, false, 1.0, false)
+	assert_float(calm).is_equal(0.0)
+	assert_float(half).is_equal_approx(0.3, 0.001)
+	assert_float(full).is_equal_approx(0.6, 0.001)
+	assert_float(M.pvp_intensity(3.0, 0.0, false, 1.0, false)).is_equal(full)   # pression bornée à 1
+
+
+func test_pvp_intensity_counts_the_enemy_half_less_than_mine() -> void:
+	var mine := M.pvp_intensity(1.0, 0.0, false, 1.0, false)
+	var theirs := M.pvp_intensity(0.0, 1.0, false, 1.0, false)
+	assert_float(theirs).is_greater(0.0)
+	assert_float(theirs).is_less(mine)
+
+
+func test_pvp_intensity_rises_in_a_breach_and_never_drops_in_sudden_death() -> void:
+	var quiet := M.pvp_intensity(HALF, 0.0, false, 1.0, false)
+	assert_float(M.pvp_intensity(HALF, 0.0, true, 1.0, false)).is_equal_approx(quiet + 0.25, 0.001)
+	assert_float(M.pvp_intensity(1.0, 0.0, true, 1.0, false)).is_equal_approx(0.85, 0.001)
+	assert_float(M.pvp_intensity(0.0, 0.0, false, 1.0, true)).is_equal_approx(0.75, 0.001)
+	assert_float(M.pvp_intensity(1.0, 1.0, true, 0.0, true)).is_equal(1.0)
+
+
+func test_pvp_layers_base_volume_follows_the_intensity() -> void:
+	assert_array(M.pvp_layers(0.0)).is_equal([PVP_CALM, 0.0, 0.0])
+	assert_array(M.pvp_layers(1.0)).is_equal([1.0, 1.0, 1.0])
+	var mid := M.pvp_layers(0.5)
+	assert_float(float(mid[0])).is_equal_approx(lerpf(PVP_CALM, 1.0, 0.5), 0.001)
+	assert_float(float(mid[1])).is_equal(float(mid[0]))   # percussions entrées (seuil 0,35), cuivres pas encore
+	assert_float(float(mid[2])).is_equal(0.0)
+	# une piste unique suit le volume de base : elle monte aussi avec la pression
+	assert_float(M.single_volume(M.pvp_layers(0.0))).is_less(M.single_volume(M.pvp_layers(0.5)))
+	assert_float(M.single_volume(M.pvp_layers(0.5))).is_less(M.single_volume(M.pvp_layers(1.0)))
+
+
+func test_pvp_boss_plays_every_layer_whatever_the_pressure() -> void:
+	assert_array(M.pvp_layers(0.0, true)).is_equal([1.0, 1.0, 1.0])
+	assert_array(M.pvp_layers(0.0, true, true)).is_equal([1.0, 0.4, 0.0])   # héros à terre : musique en retrait
+
+
+func test_draw_does_not_play_the_defeat_theme() -> void:
+	assert_str(M.end_theme_for(2)).is_equal("defeat")
+	assert_str(M.end_theme_for(2, "foreuse")).is_equal("defeat")
+	assert_str(M.end_theme_for(2, "draw")).is_equal("")
+	assert_str(M.end_theme_for(1, "draw")).is_equal("victory")

@@ -248,6 +248,13 @@ static func send_entries(kind: String, units: int, deb: Dictionary, affix := "")
 	if spec.is_empty():
 		return []
 	var out: Array = []
+	if bool(spec.get("miniboss", false)):
+		# Mini-boss (lot 8) : une Élite aux affixes fixes, marquée pour le poids de débordement, les PV et la taille
+		out.append({"type": str(spec.get("type", "fissureur")), "elite": true, "affix": str(spec.get("affix", "")),
+			"affix2": str(spec.get("affix2", "")), "_miniboss": true, "_miniboss_hp": float(spec.get("hp_mult", 1.0)),
+			"_miniboss_scale": float(spec.get("scale_mult", 1.0)), "_marker_time": send_arrive_delay(kind, deb),
+			"_no_pool": true})
+		return out
 	if bool(spec.get("elite", false)):
 		var allowed: Array = spec.get("affixes", [])
 		var chosen := affix if allowed.has(affix) else (str(allowed[0]) if not allowed.is_empty() else "")
@@ -256,6 +263,56 @@ static func send_entries(kind: String, units: int, deb: Dictionary, affix := "")
 	for i in maxi(units, 1):
 		out.append({"type": str(spec.get("type", "faucheur")), "elite": false, "affix": ""})
 	return out
+
+
+## Vrai si l'envoi `kind` est un mini-boss (`deb.sends.<kind>.miniboss`).
+static func send_is_miniboss(kind: String, deb: Dictionary) -> bool:
+	var spec: Variant = (deb.get("sends", {}) as Dictionary).get(kind)
+	return spec is Dictionary and bool((spec as Dictionary).get("miniboss", false))
+
+
+## Délai (s) entre l'annonce d'un envoi et l'arrivée de ses monstres : `sends.<kind>.arrive_delay_s` s'il est donné
+## (mini-boss : 2,5 s), sinon −1 = le délai habituel des apparitions (`arena_waves.json > marker_time`).
+static func send_arrive_delay(kind: String, deb: Dictionary) -> float:
+	var spec: Variant = (deb.get("sends", {}) as Dictionary).get(kind)
+	if not (spec is Dictionary):
+		return -1.0
+	return float((spec as Dictionary).get("arrive_delay_s", -1.0))
+
+
+## Point d'arrivée de l'envoi `kind` chez `target` : celui de `send_arrival` (bord extérieur de la moitié), rapproché
+## du mur central de `sends.<kind>.arrive_inset_m` m s'il est donné. Le mini-boss sort ainsi DEVANT la Foreuse (qui
+## se tient à `foreuse_x`, près du bord) : il n'est jamais caché derrière elle, ni pris dans sa collision.
+## Exemple (demi-largeur 30, bord 4, retrait 10) : chez « bleu », envoi 0 → x = 26 ; mini-boss → x = 16.
+static func send_arrival_for(kind: String, target: String, send_index: int, layout: Dictionary, half: float,
+		deb: Dictionary) -> Vector3:
+	var pos := send_arrival(target, send_index, layout, half, deb)
+	var spec: Variant = (deb.get("sends", {}) as Dictionary).get(kind)
+	var inset := float((spec as Dictionary).get("arrive_inset_m", 0.0)) if spec is Dictionary else 0.0
+	if inset <= 0.0:
+		return pos
+	pos.x -= side(target) * inset
+	return fold(pos, target, layout, half)
+
+
+## Recharge (s) de l'envoi `kind` pour l'équipe qui l'a lancé : la recharge commune `troll_cooldown_s` entre deux envois
+## quels qu'ils soient ; le mini-boss a en plus la sienne, `miniboss_cooldown_s`, comptée depuis SON dernier départ.
+## Exemple (7 s et 120 s) : send_cooldown_s("pack") → 7 ; send_cooldown_s("miniboss") → 120.
+static func send_cooldown_s(kind: String, deb: Dictionary) -> float:
+	var common := float(deb.get("troll_cooldown_s", 10.0))
+	if send_is_miniboss(kind, deb):
+		return maxf(common, float(deb.get("miniboss_cooldown_s", common)))
+	return common
+
+
+## Secondes avant que `kind` puisse repartir : le plus long de la recharge commune (depuis `last_any`, dernier envoi
+## de l'équipe) et de la recharge propre à `kind` (depuis `last_kind`, son dernier départ ; −INF = jamais parti).
+## Exemple (7 s, mini-boss 120 s) : mini-boss parti à 400, Meute partie à 500 → à 503 : Meute 4 s, mini-boss 17 s.
+static func send_ready_in(kind: String, now: float, last_any: float, last_kind: float, deb: Dictionary) -> float:
+	var common := float(deb.get("troll_cooldown_s", 10.0)) - (now - last_any)
+	# seul le mini-boss a une recharge propre : pour les autres, la commune suffit (et se remet seule à zéro)
+	var own := send_cooldown_s(kind, deb) - (now - last_kind) if send_is_miniboss(kind, deb) else 0.0
+	return maxf(maxf(common, own), 0.0)
 
 
 ## Affixes permis pour l'envoi `kind` (`deb.sends.<kind>.affixes`) : vide s'il ne se choisit pas (tout sauf le Champion).

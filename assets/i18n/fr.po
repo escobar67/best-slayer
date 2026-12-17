@@ -5165,7 +5165,7 @@ msgid "pvp.effect.curse_heavy"
 msgstr "Leur saut et leur dash perdent {pct} % pendant {s} s"
 
 msgid "pvp.effect.miniboss"
-msgstr "Un mini-boss qui compte pour 4 dans leur pression"
+msgstr "Un Fissureur géant sort de terre chez eux : il compte pour 4 dans leur pression"
 
 msgid "pvp.msg.sudden"
 msgstr "MORT SUBITE"
@@ -5284,3 +5284,31 @@ msgstr "A"
 msgid "pvp.msg.overflow_sub_one"
 msgstr "1 monstre de trop : notre Foreuse perd des PV"
 
+
+# Débordement, lot 8 : mini-boss envoyable et première partie guidée (consignes montrées une seule fois).
+msgid "pvp.msg.miniboss_in"
+msgstr "Mini-boss en approche dans votre moitié : {s} s"
+
+msgid "pvp.guide.title"
+msgstr "Consigne"
+
+msgid "pvp.guide.defend"
+msgstr "Défendez votre Foreuse : tuez les monstres de votre moitié."
+
+msgid "pvp.guide.pressure"
+msgstr "Trop de monstres : au-delà du seuil, votre Foreuse perd des PV."
+
+msgid "pvp.guide.rancune"
+msgstr "Vous avez de la Rancune : {key} pour envoyer des monstres chez l'adversaire."
+
+msgid "pvp.guide.breach"
+msgstr "La Brèche est ouverte : allez affronter l'équipe adverse."
+
+msgid "pvp.guide.miniboss"
+msgstr "Un mini-boss arrive chez vous : abattez-le vite, il compte pour 4 monstres."
+
+msgid "pvp.guide.boss"
+msgstr "Boss commun dans la fosse : l'équipe qui le blesse le plus gagne la récompense."
+
+msgid "pvp.guide.sudden"
+msgstr "Mort subite : les deux Foreuses s'usent. Tenez plus longtemps que l'adversaire."

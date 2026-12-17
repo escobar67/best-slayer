@@ -103,7 +103,7 @@
 			"troll_max_per_60s": 8,
 			"max_sent_alive": 20,
 			"troll_cooldown_s": 7.0,
-			"_doc_miniboss": "miniboss_cooldown_s, troll_costs.miniboss, send_unlock_s.miniboss, overflow_weight.miniboss : mini-boss envoyable, prévu, pas encore codé (hors du menu).",
+			"_doc_miniboss": "Mini-boss envoyable (lot 8, sends.miniboss) : 40 = 2 Champions ; 550 PV + Blindé, soit ≈14 PV par Rancune (Meute 17, Champion 7,5), mais 4 crans de pression pour un seul corps. miniboss_cooldown_s : recharge propre, 2 au plus par cycle de Brèche (180 s). Ouvert à 6:00 (fin de la coque). À essayer.",
 			"miniboss_cooldown_s": 120.0,
 			"overflow_weight": {
 				"elite": 2,
@@ -214,9 +214,39 @@
 						"instable"
 					]
 				},
+				"_doc_miniboss": "Mini-boss : Fissureur Élite aux affixes fixes, PV ×hp_mult en plus de l'Élite (55 × 5 × 2 = 550 à la vague 1), taille ×scale_mult. Il sort de terre arrive_delay_s s après l'annonce (miniboss_arrival), arrive_inset_m m plus près du mur central que les autres envois : devant la Foreuse, pas derrière.",
+				"miniboss": {
+					"type": "fissureur",
+					"elite": true,
+					"miniboss": true,
+					"affix": "blinde",
+					"affix2": "instable",
+					"hp_mult": 2.0,
+					"scale_mult": 1.3,
+					"arrive_delay_s": 2.5,
+					"arrive_inset_m": 10.0
+				},
 				"arrive_edge": 4.0,
 				"arrive_delay_s": 2.0,
 				"spread": 2.5
+			},
+			"_doc_miniboss_arrival": "Annonce du mini-boss (pvp_miniboss_arrival.gd), sans marque au sol : faisceau vertical à la couleur de l'envoyeur (shaft_*), lumière qui enfle, gerbes de roche et de poussière toutes les burst_every_s (de plus en plus serrées), secousses shake_near ; à la sortie : gerbe finale × emerge_mult.",
+			"miniboss_arrival": {
+				"shaft_height_m": 14.0,
+				"shaft_radius_m": [0.35, 1.5],
+				"shaft_alpha": 0.55,
+				"light_energy": [0.6, 5.0],
+				"light_range_m": 9.0,
+				"burst_every_s": [0.5, 0.16],
+				"rock_count": [3, 10],
+				"dust_count": [2, 6],
+				"rock_color": "#D8400A",
+				"dust_color": "#6E6258",
+				"emerge_mult": 2.0,
+				"shake": "pvp_miniboss_rumble",
+				"shake_emerge": "pvp_miniboss_emerge",
+				"sound_warn": "pvp_miniboss_warn",
+				"sound_emerge": "pvp_miniboss_emerge"
 			},
 			"_doc_curses": "Malédictions (GDD D5) : Brouillard = Nuit néon chez l'équipe visée ; Chair lourde = saut et dash ×move_mult (distance −20 %, recharge inchangée). Une malédiction ne se relance pas sur une équipe déjà maudite du même sort.",
 			"curses": {
@@ -324,6 +354,7 @@
 			},
 			"_doc_bots": "Bots (lot 7, pvp_bot_brain.gd) : utilités des buts (defend = base + pressure × pression ; keep_bonus = prime au but en cours), seuils d'invasion, de boss (escort_* : bot qui suit son allié humain, riposte_* : héros qui le frappe) et de repli (hp + hp_per_m × distance, plafond hp_max).",
 			"_doc_bots_send": "bots.send : envoi au plus toutes les min_interval_s, pris dans la suite tournante rotation (poids = fréquence) s'il laisse reserve en banque ; pression adverse ≥ monsters_pressure → pressure_kinds seuls ; ≥ finish_pressure → réserve dépensée ; duel en Brèche → duel_kinds, une fois par Brèche.",
+			"_doc_bots_save": "bots.send (lot 8) : pression adverse ≥ finish_pressure → finish_kinds d'abord (le mini-boss achève une moitié qui déborde). save : quand vient le tour d'un envoi de save.kinds refusé faute de Rancune seulement, le bot n'envoie rien et épargne, au plus max_wait_s s depuis son dernier envoi.",
 			"_doc_bots_target": "bots.target : note = danger du type (hero = envahisseur) + weight_bonus × (poids de débordement − 1) + keep_bonus (cible engagée) − ally_malus (visée par l'allié) − self_weight × distance au bot − foreuse_weight × distance à la Foreuse. Pressions en part du seuil, PV en part du max, m, s.",
 			"bots": {
 				"think_every_s": 0.25,
@@ -339,10 +370,12 @@
 					"rotation": [
 						{ "kind": "pack", "weight": 3 }, { "kind": "barrage", "weight": 2 }, { "kind": "petards", "weight": 2 },
 						{ "kind": "wall", "weight": 2 }, { "kind": "champion", "weight": 2 }, { "kind": "curse_fog", "weight": 1 },
-						{ "kind": "gift", "weight": 1 }
+						{ "kind": "gift", "weight": 1 }, { "kind": "miniboss", "weight": 1 }
 					],
-					"pressure_kinds": ["pack", "barrage", "petards", "wall", "champion", "curse_fog"],
-					"duel_kinds": ["curse_heavy"]
+					"pressure_kinds": ["pack", "barrage", "petards", "wall", "champion", "curse_fog", "miniboss"],
+					"duel_kinds": ["curse_heavy"],
+					"finish_kinds": ["miniboss"],
+					"save": { "kinds": ["miniboss"], "max_wait_s": 45.0 }
 				}
 			},
 			"_doc_colors": "Couleurs relatives (GDD D6 ; DA § 3, paire de La Fonderie) : ally = froid, blanc lunaire refroidi (loin de l'encre du HUD) ; enemy = chaud, cuivre ambré. La FORME porte l'équipe (écusson = allié, losange = adversaire), la couleur la renforce. Jamais rose ni couleur réservée.",
@@ -356,7 +389,7 @@
 				"window_s": 8.0,
 				"bot_delay_s": 1.0
 			},
-			"_doc_menu": "Ordre des envois dans le menu (touches 1 à 9) ; les envois sans effet codé (mini-boss) restent masqués tant que leur id n'est pas dans cette liste.",
+			"_doc_menu": "Ordre des envois dans le menu (touches 1 à 9) ; un envoi absent de cette liste est refusé (« unknown ») et reste hors du menu.",
 			"menu": [
 				"pack",
 				"barrage",
@@ -365,7 +398,8 @@
 				"champion",
 				"gift",
 				"curse_fog",
-				"curse_heavy"
+				"curse_heavy",
+				"miniboss"
 			]
 		}
 	}

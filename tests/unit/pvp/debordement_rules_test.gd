@@ -189,7 +189,7 @@ func test_send_nature_sorts_monsters_curses_and_gift() -> void:
 	assert_str(Rules.send_nature("curse_heavy", deb)).is_equal("curse")
 	assert_str(Rules.send_nature("gift", deb)).is_equal("gift")
 	assert_str(Rules.send_nature("spread", deb)).is_equal("")
-	assert_str(Rules.send_nature("miniboss", deb)).is_equal("")
+	assert_str(Rules.send_nature("miniboss", deb)).is_equal("monsters")   # lot 8 : le mini-boss est codé
 
 
 func test_curse_durations_follow_the_gdd() -> void:
@@ -233,4 +233,4 @@ func test_dead_contradicting_keys_are_gone() -> void:
 	for key: String in ["gift_gold_per_level", "gift_gold_chance", "gift_refund", "catchup_total_cap", "boss_window_s"]:
 		assert_bool(deb.has(key)).override_failure_message("clé morte encore présente : " + key).is_false()
 	assert_bool((deb["gift"] as Dictionary).has("gold_chance")).is_true()
-	assert_bool(deb.has("miniboss_cooldown_s")).is_true()   # prévue (mini-boss envoyable) : gardée
+	assert_bool(deb.has("miniboss_cooldown_s")).is_true()   # lue depuis le lot 8 (`Rules.send_cooldown_s`)

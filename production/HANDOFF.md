@@ -11,6 +11,32 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-17 (Claude, fil « Finir le mode PvP en qualité AAA », lot 8, branche locale `lot8-work`, commits NON poussés) :
+  **mini-boss envoyable, sons et musique du Débordement, première partie guidée** (Story PVP-LOT8 ; juge
+  gameplay-réseau, chantiers 13 « Tutoriel » et 14 « Son, musique »). Repris d'un WIP (02c7301) puis fini et relu.
+  Mini-boss : envoi `miniboss` du menu (9e touche), Fissureur Élite déjà existant, affixes fixes Blindé + Instable,
+  PV ×2 et taille ×1,3 (`pvp.json > modes.debordement > sends.miniboss`), prix 40 (2 Champions, suit s(w)), ouvert à
+  6:00, recharge propre 120 s (`Rules.send_ready_in`), pèse 4 crans ; au-delà de 30 Rancune il attend l'accord d'un
+  allié (`request_send` / `confirm_send`). Il sort de terre 10 m devant la Foreuse visée, jamais derrière
+  (`arrive_inset_m`, `Rules.send_arrival_for`). Glyphe propre (crâne cornu fendu, `pvp_forge_draw.gd`). Annonce sans marque
+  au sol : faisceau vertical à la couleur de l'envoyeur, lumière, gerbes de roche et poussière qui se resserrent,
+  secousses, 2,5 s (`src/vfx/pvp_miniboss_arrival.gd`, `fx_pvp_arrival_shaft.gdshader`), bandeau à compte à rebours
+  vivant qui tombe à la sortie. Bots : `bots.send` le met dans la rotation, l'utilisent pour achever une moitié qui
+  déborde (`finish_kinds`) et épargnent pour lui (`save`, 45 s au plus). Sons : Brèche qui s'ouvre et se ferme, envoi
+  reçu, Foreuse en danger (débordement, PV sous 25 %) et détruite, défaite, égalité, annonce et sortie du mini-boss
+  (`audio.json`, `hud.json > pvp_hud > sounds`, `pvp_menus.end.sounds`) ; victoire = `victory` existant. **Les neuf
+  `pvp_*.wav` sont PROVISOIRES** (montés par `tools/audio/build_pvp_sfx.py` à partir de sons du jeu dont certains de
+  synthèse ; crédités dans `assets/audio/CREDITS.md`). Musique : `MusicModel.pvp_intensity` / `pvp_layers` (pression
+  des moitiés, Brèche, PV perdus, mort subite ≥ 0,75), thème du boss à pleines couches pendant le boss commun ;
+  l'égalité ne joue plus la musique de défaite (`audio.json > music > pvp`). Guide : 7 consignes courtes
+  (`hud.json > pvp_hud > guide`, `src/ui/pvp/pvp_guide_model.gd`), une à la fois, une seule fois par profil
+  (`ProfileService.guides_seen` / `mark_guide_seen`, drapeaux `pvp.debordement.<id>`), toutes via tr() (fr.po, en.po).
+  data_version 265. Tests : `tests/unit/pvp/debordement_lot8_rules_test.gd`, `tests/unit/ui/pvp_guide_model_test.gd`,
+  `tests/unit/audio/pvp_sounds_test.gd`, `music_model_test.gd`, `tests/integration/pvp/debordement_lot8_test.gd`.
+  Captures : `production/qa/evidence/pvp-lot8/` (`tools/qa/capture_pvp_lot8.gd`). Reste : écouter et remplacer les sons
+  provisoires ; réplication réseau du faisceau, du bandeau et des sons chez l'invité (lot 10) ; prix, PV et recharge
+  du mini-boss à valider en essai ; les autres envois du couloir 0 sortent encore 2 m derrière la Foreuse
+  (`send_arrival` : x = demi-largeur − arrive_edge = 26, Foreuse à 24), à corriger de la même façon.
 - 2026-12-16 (Claude, lot 10 v2, branche locale `lot10-work`, commits NON poussés, data_version 263) :
   **Corrections après l'avis du juge réseau (5/10)**, Story PVP-LOT10. Rembobinage : seuls les coups directs d'un
   héros invité (`HitQuery.direct(hero)` dans `hero_attack`, `hero_moves`, `hero_plunge`, `hero_rush`), jamais les

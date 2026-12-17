@@ -513,6 +513,11 @@ func _tag_versus_enemy(enemy: Node3D, entry: Dictionary) -> void:
 	enemy.set_meta("spawn_wave", -2)   # jamais compté dans une vague
 	enemy.set("health_multiplier", float(enemy.get("health_multiplier")) * float(entry.get("_hp_mult", 1.0)))
 	enemy.set("wave_damage_scale", float(enemy.get("wave_damage_scale")) * float(entry.get("_dmg_mult", 1.0)))
+	if bool(entry.get("_miniboss", false)):
+		# Mini-boss envoyé (lot 8) : pèse `overflow_weight.miniboss` crans, PV et taille au-delà de l'Élite
+		enemy.set_meta("pvp_miniboss", true)
+		enemy.set_meta("visual_scale_mult", float(entry.get("_miniboss_scale", 1.0)))
+		enemy.set("health_multiplier", float(enemy.get("health_multiplier")) * float(entry.get("_miniboss_hp", 1.0)))
 
 
 ## Envoi du Débordement (`debordement_director.gd > request_send`) : l'entrée porte déjà sa moitié et son envoyeur ;
@@ -1039,6 +1044,10 @@ func _spawn_with_marker(entry: Dictionary, pos: Vector3, spawn_phase := Phase.WA
 	# Lueur qui se resserre vers le point d'arrivée
 	marker.scale = Vector3(size * 1.5, 1.0, size * 1.5)
 	var marker_time := float(cfg.get("marker_time", 0.6))
+	if float(entry.get("_marker_time", -1.0)) > 0.0:
+		marker_time = float(entry["_marker_time"])   # envoi au délai propre (mini-boss du Débordement)
+	# Annonce portée par un effet en volume (mini-boss : `pvp_miniboss_arrival.gd`) : aucune lueur au sol
+	marker.visible = not bool(entry.get("_no_pool", false))
 	var tween := marker.create_tween()
 	tween.tween_property(marker, "scale", Vector3(size, 1.0, size), marker_time)
 	_announced.append({"marker": marker, "entry": entry.duplicate(), "pos": pos, "phase": spawn_phase,

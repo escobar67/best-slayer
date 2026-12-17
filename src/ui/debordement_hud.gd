@@ -20,6 +20,7 @@ const Feed := preload("res://src/ui/pvp/pvp_message_feed.gd")
 const TopBar := preload("res://src/ui/pvp/pvp_top_bar.gd")
 const Overlay := preload("res://src/ui/pvp/pvp_overlay.gd")
 const SendsMenu := preload("res://src/ui/pvp/pvp_sends_menu.gd")
+const Guide := preload("res://src/ui/pvp/pvp_guide_model.gd")
 
 const ACTION := &"pvp_sends"
 ## Clés de traduction (assets/i18n/*.po) des envois et des refus.
@@ -50,6 +51,15 @@ var _pad := false
 var _marker_t := 0.0
 var _markers: Array = []
 var _quiet_t := 0.0
+## Première partie guidée (lot 8) : consignes montrées une seule fois par profil (`pvp_guide_model.gd`).
+var guide: RefCounted
+## Horloge du mode à la dernière annonce d'un mini-boss dans MA moitié (−INF = jamais) : déclenche sa consigne.
+var _miniboss_in_t := -INF
+## Horloge du mode à laquelle ce mini-boss sort de terre (−INF = aucun en route) : compte à rebours du bandeau.
+var _miniboss_due := -INF
+## Sons du mode (lot 8) : secondes avant le prochain avertisseur de Foreuse, et seuil de PV déjà signalé.
+var _danger_t := 0.0
+var _low_hp_warned := false
 
 
 func _ready() -> void:
@@ -86,6 +96,10 @@ func _ready() -> void:
 	director.connect("gift_resolved", _on_gift_resolved)
 	director.connect("send_pending_changed", _on_pending_changed)
 	director.connect("send_affix_announced", _on_affix_announced)
+	if director.has_signal("miniboss_incoming"):
+		director.connect("miniboss_incoming", _on_miniboss_incoming)
+	var profile := get_node_or_null("/root/ProfileService")
+	guide = Guide.new(cfg.get("guide", {}), profile.call("guides_seen") if profile != null else [])
 	director.connect("rancune_gained", func(team: String, amount: float) -> void:
 		if team == _team():
 			overlay.call("show_gain", amount))
@@ -151,9 +165,16 @@ func _process(delta: float) -> void:
 		"mine": sides["mine"], "theirs": sides["theirs"], "ally": colors["ally"], "enemy": colors["enemy"],
 		"compact": 1.0 if boss_on else 0.0})
 	_update_overflow(sides)
+	_update_danger(delta, float((sides["mine"] as Dictionary)["ratio"]))
+	_update_miniboss_banner(t)
 	var pending: Dictionary = director.call("pending_send", mine)
 	var entries := _entries(mine, deb)
 	var bank := float(director.call("rancune", mine))
+	_update_guide(delta, {"clock": t, "pressure": float(director.call("pressure", mine)),
+		"affordable": entries.any(func(e: Dictionary) -> bool: return bool(e.get("ok", false))),
+		"breach_open": bool(director.call("breach_open")), "boss_on": boss_on, "sudden": bool(director.get("sudden")),
+		"miniboss_in": t - _miniboss_in_t < float((cfg.get("guide", {}) as Dictionary).get("miniboss_window_s", 6.0)),
+		"busy": bool(director.get("finished"))})
 	_marker_t -= delta
 	if _marker_t <= 0.0:
 		_marker_t = float((cfg.get("markers", {}) as Dictionary).get("refresh_s", 0.1))
@@ -242,6 +263,59 @@ func _curse_lines(mine: String) -> Array:
 			out.append(tr("pvp.hud.cursed").format({"curse": _send_name(kind),
 				"s": ceili(float(director.call("curse_seconds_left", mine, kind)))}))
 	return out
+
+
+## Première partie guidée : la consigne que le modèle rend s'affiche dans la zone « guide » (colonne de gauche), un
+## son discret l'accompagne, et son drapeau part au profil tout de suite (elle ne reviendra plus, même si la partie
+## est quittée avant la fin).
+func _update_guide(delta: float, ctx: Dictionary) -> void:
+	if guide == null or bool(guide.call("done")):
+		return
+	var hint: Dictionary = guide.call("tick", delta, ctx)
+	if hint.is_empty():
+		return
+	var e: Dictionary = feed.call("push", "guide", guide_text(hint), tr("pvp.guide.title"), {"id": str(hint.get("id", ""))})
+	if not e.is_empty() and float(hint.get("seconds", 0.0)) > 0.0:
+		e["seconds"] = float(hint["seconds"])   # durée propre à la consigne
+		e["left"] = float(hint["seconds"])
+	_play(str((cfg.get("guide", {}) as Dictionary).get("sound", "")))
+	var profile := get_node_or_null("/root/ProfileService")
+	if profile != null:
+		profile.call("mark_guide_seen", Guide.flag_of(str(hint.get("id", ""))))
+
+
+## Texte d'une consigne : sa clé de traduction, avec {key} = la touche du menu des envois (clavier ou manette).
+func guide_text(hint: Dictionary) -> String:
+	return tr(str(hint.get("text", ""))).format({"key": _menu_key()})
+
+
+## Touche du menu des envois selon la dernière entrée vue (clavier ou manette).
+func _menu_key() -> String:
+	var settings := get_node_or_null("/root/Settings")
+	if settings != null and settings.has_method("binding_label"):
+		var label := str(settings.call("binding_label", String(ACTION), "pad" if _pad else "kb"))
+		if label != "":
+			return label
+	return _key_label()
+
+
+func _play(sound: String) -> void:
+	if sound != "":
+		Audio.play(sound)
+
+
+## Foreuse en danger (lot 8) : avertisseur quand notre moitié se met à déborder, répété toutes les `danger_repeat_s`
+## tant qu'elle déborde, et une fois quand la Foreuse passe sous `danger_hp_ratio` de ses PV.
+func _update_danger(delta: float, hp_ratio: float) -> void:
+	var c: Dictionary = cfg.get("sounds", {})
+	_danger_t -= delta
+	var low := hp_ratio > 0.0 and hp_ratio <= float(c.get("danger_hp_ratio", 0.25))
+	if (_mine_over and _danger_t <= 0.0) or (low and not _low_hp_warned):
+		_danger_t = maxf(float(c.get("danger_repeat_s", 6.0)), 1.0)
+		_play(str(c.get("danger", "")))
+	_low_hp_warned = low
+	if not _mine_over:
+		_danger_t = minf(_danger_t, 0.0)   # prête pour le prochain débordement
 
 
 func _update_overflow(sides: Dictionary) -> void:
@@ -529,8 +603,31 @@ func _on_send_launched(team: String, kind: String, units: int) -> void:
 		feed.call("push", "send_out", tr("pvp.msg.send_out").format({"send": name_k}), "", {"tone": "ally"})
 	elif kind == "gift":
 		feed.call("push", "gift", tr("pvp.msg.gift_in"), "", {"tone": "enemy"})
-	elif units > 0 and kind != "champion":
+	elif units > 0 and kind != "champion" and not Rules.send_is_miniboss(kind, director.get("deb")):
 		feed.call("push", "send_in", tr("pvp.msg.send_in").format({"send": name_k, "n": units}), "", {"tone": "enemy"})
+	if team != _team():
+		_play(str((cfg.get("sounds", {}) as Dictionary).get("send_in", "")))   # envoi reçu, quel qu'il soit
+
+
+## Mini-boss annoncé (lot 8) : bandeau sous l'horloge pour l'équipe visée (l'effet 3D montre où), et sa consigne.
+func _on_miniboss_incoming(_sender: String, target: String, _pos: Vector3, delay_s: float) -> void:
+	if target != _team():
+		return
+	_miniboss_in_t = float(director.call("clock"))
+	_miniboss_due = _miniboss_in_t + delay_s
+	_update_miniboss_banner(_miniboss_in_t)
+
+
+## Bandeau du mini-boss : le compte à rebours suit l'horloge, et le bandeau tombe quand le monstre sort de terre.
+func _update_miniboss_banner(t: float) -> void:
+	if _miniboss_due == -INF:
+		return
+	if t >= _miniboss_due:
+		_miniboss_due = -INF
+		feed.call("remove_kind", "miniboss_in")
+		return
+	feed.call("hold", "miniboss_in", tr("pvp.msg.miniboss_in").format({"s": maxi(ceili(_miniboss_due - t), 1)}), "",
+		{"tone": "enemy"})
 
 
 ## Champion : l'affixe est annoncé aux deux équipes (D5).

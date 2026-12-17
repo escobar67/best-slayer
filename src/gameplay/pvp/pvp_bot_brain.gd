@@ -184,7 +184,10 @@ static func rotation_sequence(rotation: Array) -> Array[String]:
 ## Règles (`bots.send`) : cadence plafonnée (`min_interval_s`) ; duel en Brèche → `duel_kinds` (Chair lourde), une
 ## seule fois par Brèche ; sinon dépense régulière : la suite tournante `rotation` (pondérée, sans hasard), reprise à
 ## `send_index`, donne le premier envoi permis qui laisse `reserve` en banque. Pression adverse ≥ `monsters_pressure` :
-## seuls les envois de `pressure_kinds` (monstres, Brouillard) ; ≥ `finish_pressure` : la réserve y passe aussi.
+## seuls les envois de `pressure_kinds` (monstres, Brouillard) ; ≥ `finish_pressure` : la réserve y passe aussi, et
+## les `finish_kinds` (mini-boss, lot 8) passent devant : 4 crans de plus sur une moitié qui déborde déjà.
+## Épargne (`save`) : quand vient le tour d'un envoi de `save.kinds` refusé faute de Rancune SEULEMENT (ouvert, hors
+## recharge), le bot n'envoie rien et garde sa Rancune pour lui, au plus `save.max_wait_s` s après son dernier envoi.
 static func plan_send(s: Dictionary, cfg: Dictionary) -> String:
 	var c: Dictionary = _sub(cfg, "send")
 	var now := float(s.get("now", 0.0))
@@ -196,6 +199,10 @@ static func plan_send(s: Dictionary, cfg: Dictionary) -> String:
 	var wanted: Array = []
 	if bool(s.get("duel", false)) and not bool(s.get("heavy_used", false)):
 		wanted.append_array(c.get("duel_kinds", []))
+	if pressure >= float(c.get("finish_pressure", 0.9)):
+		for kind: Variant in c.get("finish_kinds", []):
+			if not wanted.has(kind):
+				wanted.append(kind)
 	var sequence := rotation_sequence(c.get("rotation", []))
 	var only: Array = c.get("pressure_kinds", []) if pressure >= float(c.get("monsters_pressure", 0.5)) else []
 	for k in sequence.size():
@@ -203,12 +210,36 @@ static func plan_send(s: Dictionary, cfg: Dictionary) -> String:
 		if (only.is_empty() or only.has(kind)) and not wanted.has(kind):
 			wanted.append(kind)
 	var menu: Array = s.get("menu", [])
+	if saves_for(s, c, sequence, reserve):
+		return ""
 	for kind: Variant in wanted:
 		for e: Dictionary in menu:
 			if str(e.get("kind", "")) == str(kind) and bool(e.get("ok", false)) \
 					and rancune - float(e.get("price", 0.0)) >= reserve:
 				return str(kind)
 	return ""
+
+
+## Vrai si le bot épargne au lieu d'envoyer (`send.save`) : l'envoi dont c'est le tour dans la suite tournante est un
+## envoi d'épargne (`save.kinds`), le menu ne le refuse que faute de Rancune (« funds », ou permis mais sans laisser
+## `reserve`), et le bot n'attend pas depuis plus de `save.max_wait_s` s. `c` = `bots.send`.
+## Exemple : tour du mini-boss à 76 de Rancune, 50 en banque, dernier envoi il y a 20 s (attente 45 s au plus) → vrai.
+static func saves_for(s: Dictionary, c: Dictionary, sequence: Array[String], reserve: float) -> bool:
+	var save: Dictionary = c.get("save", {})
+	var kinds: Array = save.get("kinds", [])
+	if sequence.is_empty() or kinds.is_empty():
+		return false
+	var turn := sequence[int(s.get("send_index", 0)) % sequence.size()]
+	if not kinds.has(turn):
+		return false
+	if float(s.get("now", 0.0)) - float(s.get("last_send", -INF)) >= float(save.get("max_wait_s", 45.0)):
+		return false
+	for e: Dictionary in s.get("menu", []):
+		if str(e.get("kind", "")) != turn:
+			continue
+		var short := float(s.get("rancune", 0.0)) - float(e.get("price", 0.0)) < reserve
+		return str(e.get("reason", "")) == "funds" or (bool(e.get("ok", false)) and short)
+	return false
 
 
 # --- Déplacement ---------------------------------------------------------------------------------
