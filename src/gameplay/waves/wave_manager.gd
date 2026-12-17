@@ -1016,7 +1016,8 @@ func _process_spawning(delta: float) -> void:
 	size = mini(size, room)
 	var center := Vector3.INF
 	if rot_gate >= 0:
-		center = WaveGates.spawn_at(WaveGates.points(cfg)[rot_gate], _hero_positions(), _hazard_positions(), cfg, spawns,
+		var rot_pts: Array[Vector3] = _rot.call("points")
+		center = WaveGates.spawn_at(rot_pts[rot_gate], _hero_positions(), _hazard_positions(), cfg, spawns,
 			_spawn_floor_free)
 		if center == Vector3.INF:
 			# aucun point du portail à `spawn_min_distance` m des héros : le groupe attend (anneau après le filet)
@@ -1437,8 +1438,9 @@ func _gate_color() -> Color:
 ## Portails tournants : début de vague (premiers portails en lueur, `warn_time` s avant la première sortie).
 func _rot_begin_wave() -> void:
 	if _rot == null:
-		_rot = RotatingGates.new(cfg)
-	var ids: Array[int] = _rot.call("begin_wave", _hero_positions(), Rng.stream("spawns"), _spawn_floor_free)
+		_rot = RotatingGates.new(cfg, bool(mode_cfg.get("endless", false)))   # aucun mode infini pour l'instant
+	var ids: Array[int] = _rot.call("begin_wave", _hero_positions(), Rng.stream("spawns"), _spawn_floor_free,
+		current_wave)
 	_rot_show(ids)
 
 
@@ -1468,7 +1470,7 @@ func _rot_stop() -> void:
 
 ## Allume un marqueur de porte (déchirure de `gates.look`) par nouveau portail : lueur pulsée et son d'annonce.
 func _rot_show(ids: Array) -> void:
-	var pts := WaveGates.points(cfg)
+	var pts: Array[Vector3] = _rot.call("points")
 	for i: int in ids:
 		_rot_close_marker(i)
 		var marker := WaveGateMarker.new()

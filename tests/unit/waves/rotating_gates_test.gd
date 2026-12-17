@@ -49,7 +49,7 @@ func test_proto_map_enables_rotating_gates_and_real_maps_do_not() -> void:
 	var waves: Dictionary = GameData.get_domain("arena_waves")
 	# Act / Assert
 	assert_bool(RotatingGates.enabled(cfg)).is_true()
-	assert_int((cfg["gate_points"] as Array).size()).is_equal(10)
+	assert_int((cfg["gate_points"] as Array).size()).is_equal(14)
 	for id: String in MapCatalog.ids(maps):
 		assert_bool(RotatingGates.enabled(MapCatalog.arena_cfg(waves, maps, id))).is_false()
 	assert_bool(MapCatalog.ids(maps).has("proto_portails")).is_false()
@@ -77,7 +77,7 @@ func test_two_to_three_alive_and_never_more_than_three_visible() -> void:
 		var rot := RotatingGates.new(cfg)
 		var rng := GameRng.new(seed)
 		# Act
-		rot.begin_wave([CENTER], rng)
+		rot.begin_wave([CENTER], rng, Callable(), 5)
 		# Assert
 		assert_int(rot.target).is_between(2, 3)
 		var t := 0.0
@@ -148,7 +148,7 @@ func test_door_waits_when_a_hero_stands_near_it_then_relocates() -> void:
 
 
 func test_point_not_reused_in_wave_nor_next_wave_while_points_remain() -> void:
-	# Arrange : vague courte (≤ 5 ouvertures sur 10 points)
+	# Arrange : vague courte (≤ 5 ouvertures sur 14 points)
 	var rot := RotatingGates.new(cfg)
 	var rng := GameRng.new(3)
 	rot.begin_wave([CENTER], rng)
@@ -178,7 +178,7 @@ func test_long_wave_keeps_spawning_when_points_run_out() -> void:
 	# Act
 	var exits := _play(rot, rng, [CENTER], 60.0)
 	# Assert : les sorties continuent ; jamais deux portails au même point en même temps
-	assert_int(rot.used_wave.size()).is_greater(10)
+	assert_int(rot.used_wave.size()).is_greater(14)
 	assert_int(exits.size()).is_greater(60)
 	var ids := rot.active_ids()
 	var uniq := {}
@@ -204,7 +204,7 @@ func test_four_coop_heroes_spread_on_the_ring_still_leave_a_free_portal() -> voi
 	# Arrange : 4 héros (coop au plus) chacun à mi-chemin de deux points, le pire placement sur l'anneau
 	var pts := RotatingGates.new(cfg).points()
 	var heroes: Array = []
-	for k: int in [0, 3, 5, 8]:
+	for k: int in [0, 4, 7, 11]:
 		heroes.append((pts[k] + pts[(k + 1) % pts.size()]) * 0.5)
 	for seed in 20:
 		var rot := RotatingGates.new(cfg)
@@ -214,3 +214,70 @@ func test_four_coop_heroes_spread_on_the_ring_still_leave_a_free_portal() -> voi
 		rot.tick(_s("warn_time") + STEP, heroes, rng)
 		# Assert : au moins un portail ouvert et prêt, loin de tous les héros
 		assert_int(rot.ready_gate(heroes)).is_greater_equal(0)
+
+
+func test_more_portals_as_waves_go_up_to_seven() -> void:
+	# Arrange
+	var targets := {}
+	for w: int in [1, 4, 8, 12, 16, 20, 60]:
+		var top := 0
+		var visible_top := 0
+		for seed in 20:
+			var rot := RotatingGates.new(cfg)
+			var rng := GameRng.new(seed)
+			# Act
+			rot.begin_wave([CENTER], rng, Callable(), w)
+			top = maxi(top, rot.target)
+			visible_top = maxi(visible_top, rot.max_visible())
+			# Assert : plafond (7) demandé par Juan David le 2026-12-17
+			assert_int(rot.visible_count()).is_less_equal(7)
+		targets[w] = top
+		assert_int(visible_top).is_less_equal(7)
+	# Assert : le nombre de portails ne baisse jamais au fil de la partie
+	assert_int(targets[1]).is_equal(2)
+	assert_int(targets[4]).is_greater_equal(targets[1])
+	for pair: Array in [[4, 8], [8, 12], [12, 16], [16, 20]]:
+		assert_int(targets[pair[1]]).is_greater_equal(targets[pair[0]])
+	assert_int(targets[20]).is_equal(7)
+	assert_int(targets[60]).is_equal(7)
+
+
+func test_late_wave_with_seven_portals_keeps_rotating_away_from_hero() -> void:
+	# Arrange : vague 25, héros au bord de l'anneau
+	var hero := Vector3(0.0, 0.0, 20.0)
+	var pts := RotatingGates.new(cfg).points()
+	var rot := RotatingGates.new(cfg)
+	var rng := GameRng.new(42)
+	rot.begin_wave([hero], rng, Callable(), 25)
+	# Act
+	var exits := _play(rot, rng, [hero], 30.0)
+	# Assert : 7 au plus, jamais ouvert à moins de hero_min_distance, ça tourne
+	assert_int(rot.visible_count()).is_less_equal(7)
+	assert_int(exits.size()).is_greater(20)
+	for id in rot.used_wave:
+		assert_float(SpawnPlacer.flat_distance(pts[id], hero)).is_greater_equal(_s("hero_min_distance"))
+
+
+func test_endless_mode_climbs_to_fifteen_portals_on_its_own_ring() -> void:
+	# Arrange : mode infini, vague 60 et au-delà
+	for w: int in [60, 200]:
+		var rot := RotatingGates.new(cfg, true)
+		var rng := GameRng.new(w)
+		# Act
+		rot.begin_wave([CENTER], rng, Callable(), w)
+		var exits := _play(rot, rng, [CENTER], 20.0)
+		# Assert : 20 points, 14 à 15 portails visés, jamais plus de 15 à l'écran
+		assert_int(rot.points().size()).is_equal(20)
+		assert_int(rot.target).is_between(14, 15)
+		assert_int(rot.visible_count()).is_less_equal(15)
+		assert_int(exits.size()).is_greater(10)
+
+
+func test_classic_mode_stays_at_seven_even_on_wave_sixty() -> void:
+	# Arrange
+	var rot := RotatingGates.new(cfg)
+	# Act
+	rot.begin_wave([CENTER], GameRng.new(1), Callable(), 60)
+	# Assert
+	assert_int(rot.target).is_less_equal(7)
+	assert_int(rot.points().size()).is_equal(14)

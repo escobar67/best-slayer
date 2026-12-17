@@ -5,9 +5,11 @@ extends RefCounted
 ## portes par vague de `wave_gates.gd`.
 ##
 ## Règles (réglages `rotating_gates` de la carte) :
-## - Une dizaine de points sur l'anneau de l'arène (`gate_points`). À chaque vague, `active_min` à `active_max` (2 à 3)
+## - 14 points sur l'anneau de l'arène (`gate_points`). À chaque vague, `active_min` à `active_max` (2 à 3)
 ##   portails ouverts en même temps, tirés dans le flux de hasard partagé (graine de la partie, jamais de hasard local).
-## - Jamais plus de `max_visible` (3) portails à l'écran, ceux qui se referment compris ; plafond `gates.max_count` (4).
+## - Jamais plus de `max_visible` (3) portails à l'écran, ceux qui se referment compris ; plafond `rotating_gates.max_count` (7, demande de Juan David du 2026-12-17),
+##   sinon `gates.max_count` (4).
+## - Plus de portails au fil de la partie : paliers `by_wave` (nombre visé et plafond visible par vague, `step_for`).
 ## - Un portail s'ouvre à au moins `hero_min_distance` m (7) de tout héros et à `min_separation` m des autres.
 ## - Lueur visible `warn_time` s (1) avant la première sortie.
 ## - Un portail se referme après `groups_per_gate` groupes ou `max_life` s (raccourci au hasard jusqu'à
@@ -49,11 +51,20 @@ var _cursor := 0
 ## Dernière vague où chaque point a été utilisé (rang d'ouverture global), pour lever les règles du moins récent.
 var _last_used := {}
 var _opened_count := 0
+## Palier de la vague en cours (`step_for`).
+var _step := {}
+var _endless := false
 
 
-func _init(cfg: Dictionary = {}) -> void:
+## `endless` vrai : mode infini (Juan David, 2026-12-17 : « jusqu'à 15 dans les vagues à très grand nombre, pour que
+## le joueur puisse perdre ») : points `endless_gate_points`, paliers `endless_by_wave`, plafond `endless_max_count`.
+func _init(cfg: Dictionary = {}, endless := false) -> void:
 	_cfg = cfg
-	for p: Variant in cfg.get("gate_points", []):
+	_endless = endless
+	var key := "gate_points"
+	if endless and settings(cfg).get("endless_gate_points") is Array:
+		key = ""
+	for p: Variant in (cfg.get(key, []) if key != "" else settings(cfg)["endless_gate_points"]):
 		if p is Array and (p as Array).size() >= 2:
 			_points.append(Vector3(float(p[0]), 0.0, float(p[1])))
 
@@ -82,17 +93,35 @@ func points() -> Array[Vector3]:
 func max_visible() -> int:
 	var gates: Variant = _cfg.get("gates", {})
 	var cap := int((gates as Dictionary).get("max_count", 4)) if gates is Dictionary else 4
-	return clampi(int(_s("max_visible", 3)), 1, maxi(cap, 1))
+	cap = int(_s("max_count", cap))   # Juan David, 2026-12-17 : jusqu'à 7 portails sur les dernières vagues
+	if _endless:
+		cap = int(_s("endless_max_count", cap))   # … et jusqu'à 15 en mode infini
+	return clampi(int(_step.get("max_visible", _s("max_visible", 3))), 1, maxi(cap, 1))
+
+
+## Palier de difficulté de la vague `w` (demande de Juan David du 2026-12-17 : plus de portails au fil de la partie) :
+## le dernier élément de `by_wave` dont `from_wave` ≤ w ({"from_wave", "active_min", "active_max", "max_visible"}) ;
+## {} sans palier (réglages de base). Exemple (1 → 2/2/3, 4 → 2/3/3, 12 → 3/4/4) : step_for(5)["active_max"] → 3.
+func step_for(w: int) -> Dictionary:
+	var best := {}
+	var best_from := -1
+	for st: Variant in _s("endless_by_wave" if _endless and settings(_cfg).has("endless_by_wave") else "by_wave", []):
+		if st is Dictionary and int((st as Dictionary).get("from_wave", 1)) <= w \
+				and int((st as Dictionary).get("from_wave", 1)) > best_from:
+			best = st
+			best_from = int((st as Dictionary).get("from_wave", 1))
+	return best
 
 
 ## Début de vague : la vague précédente devient `prev_wave`, on tire le nombre de portails visés et on ouvre les premiers
 ## (en lueur, `warn_time` s avant la première sortie).
-func begin_wave(heroes: Array, rng: GameRng, usable: Callable = Callable()) -> Array[int]:
+func begin_wave(heroes: Array, rng: GameRng, usable: Callable = Callable(), wave := 1) -> Array[int]:
 	prev_wave = used_wave.duplicate()
 	used_wave.clear()
 	running = true
-	var lo := int(_s("active_min", 2))
-	var hi := maxi(int(_s("active_max", 3)), lo)
+	_step = step_for(wave)
+	var lo := int(_step.get("active_min", _s("active_min", 2)))
+	var hi := maxi(int(_step.get("active_max", _s("active_max", 3))), lo)
 	target = clampi(rng.int_range(lo, hi), 1, max_visible())
 	return _fill(heroes, rng, usable)
 
