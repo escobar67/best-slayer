@@ -527,7 +527,7 @@ func _process(delta: float) -> void:
 		var from := center + (tip - center).normalized() * 0.5
 		_place_beam(_line, from, tip, 0.6 + 0.8 * k_prep)
 		var pulse := 0.85 + 0.15 * sin(_fx_t * 22.0)
-		(_line.material_override as StandardMaterial3D).albedo_color.a = (0.15 + 0.75 * k_prep) * pulse
+		(_line.material_override as StandardMaterial3D).albedo_color.a = (0.12 + float(look_cfg.get("line_alpha", 0.6)) * k_prep) * pulse
 	if _streak != null and is_instance_valid(_streak):
 		var a := 0.9
 		if _streak_fade > 0.0:
@@ -561,13 +561,13 @@ func _animate(stage: int, delta: float, k_prep: float) -> void:
 			sweep = deg_to_rad(-12.0)
 			pitch = 0.4 * k_prep
 			eye = 1.0 + 5.0 * k_prep
-			vein = 2.2 * k_prep
+			vein = float(look_cfg.get("vein_glow", 2.5)) * k_prep
 		Stage.DIVE:
 			flap = deg_to_rad(8.0)
 			sweep = deg_to_rad(42.0)
 			pitch = -0.75
 			eye = 6.0
-			vein = 1.5
+			vein = float(look_cfg.get("vein_glow", 2.5))
 		Stage.GROUND:
 			_flap_phase += delta * hz * 0.35 * TAU
 			flap = deg_to_rad(-22.0) + sin(_flap_phase) * deg_to_rad(3.0)

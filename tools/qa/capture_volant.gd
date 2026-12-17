@@ -101,7 +101,7 @@ func _run() -> void:
 	v.set("aim_point", h)
 	v.set("windup_time", 1.0)
 	print("WINDUP ", v.call("set_phase", P.WINDUP))
-	v.call("set_glow", 1.0)
+	v.call("set_glow", 0.5)
 	await create_timer(0.75).timeout
 	await _shot("2-preparation")
 	print("ACTIVE ", v.call("set_phase", P.ACTIVE))

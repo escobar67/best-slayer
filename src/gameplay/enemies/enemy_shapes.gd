@@ -379,6 +379,7 @@ static func _volant(body: Node3D, mat: Material, accent: Material) -> void:
 	membrane.emission = Color("#E0331F")
 	membrane.emission_energy_multiplier = 0.0
 	membrane.emission_texture = _vein_texture()
+	membrane.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY   # seules les veines rougeoient (ADD remplit l'aile)
 	membrane.albedo_texture = _vein_texture(true)   # veines plus sombres dans le cuir : une matière, pas un aplat
 	PaintedLook.stylize_material(membrane, {"outline": 0.0, "rim": 0.35, "rim_tint": 0.3})
 	membrane.cull_mode = BaseMaterial3D.CULL_DISABLED
