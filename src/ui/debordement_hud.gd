@@ -1,11 +1,15 @@
 extends CanvasLayer
-## Interface du Débordement (GDD multijoueur-pvp.md D2, D5, D6), au style v3 « fer forgé » du HUD de combat (lot 5,
-## Story PVP-LOT5) : un seul langage visuel. Elle assemble trois vues dessinées (`src/ui/pvp/`) :
-## - `pvp_top_bar.gd` : horloge seule au centre, Brèches (herse + compte à rebours), les deux Foreuses (PV et PRESSION
-##   séparés), part des dégâts pendant le boss commun ;
-## - `pvp_overlay.gd` : Rancune (montant, prochain coût, gain), fiches d'équipe, repères au-dessus des héros, messages ;
-## - `pvp_sends_menu.gd` : arcade d'ogives des envois (touche « Envois de monstres », B / R3).
-## Messages : `pvp_message_feed.gd`, une file par zone d'écran (rien ne se chevauche).
+## Interface du Débordement (GDD multijoueur-pvp.md D2, D5, D6), allégée le 2026-12-17 (HUD PvP v2, liste finale du
+## juge extérieur, `/mnt/project-files/hud-pvp-v2/critique.md`) au style du HUD de combat v3 du même écran. Elle
+## assemble trois vues dessinées (`src/ui/pvp/`) :
+## - `pvp_top_bar.gd` : un seul chrono au centre (horloge, ou grand « 45 s » de Brèche), Foreuses sans titre resserrées
+##   vers l'horloge (PV + crémaillère de pression, « +n » quand la moitié déborde), une pastille par joueur dessous,
+##   part des dégâts pendant le boss commun ;
+## - `pvp_overlay.gd` : Rancune contre les capacités, malédictions près de la barre de vie, repères au-dessus des
+##   héros, messages, plaque d'accord d'un allié ;
+## - `pvp_sends_menu.gd` : rangée basse des envois sous le réticule (touche « Envois de monstres », B / R3).
+## Messages : `pvp_message_feed.gd`, une file par zone d'écran (rien ne se chevauche). Débordement : une ligne courte en
+## haut, une fois (anti-rebond `messages.overflow_rearm_s`), puis la crémaillère rouge, le « +n » et le son.
 ## Équipes : écusson + froid de l'arène = allié, losange + chaud de l'arène = adversaire (`pvp.json > colors`).
 ## Menu : ← → (ou croix) choisit l'envoi, ↑ ↓ l'affixe du Champion, Entrée / A envoie, 1 à 9 envoie directement.
 ## Lit le directeur du mode (`debordement_director.gd`) ; n'écrit dans la partie que par `request_send`,
@@ -60,6 +64,11 @@ var _miniboss_due := -INF
 ## Sons du mode (lot 8) : secondes avant le prochain avertisseur de Foreuse, et seuil de PV déjà signalé.
 var _danger_t := 0.0
 var _low_hp_warned := false
+## Horloge du HUD (s) et dernières annonces du débordement (la nôtre, la leur) : anti-rebond de la ligne.
+var _hud_t := 0.0
+var _announce_bottom := 0.0   # bas des annonces du HUD de combat (« VAGUE 1 »…), lissé : les lignes du centre passent dessous
+var _overflow_shown := -INF
+var _enemy_overflow_shown := -INF
 
 
 func _ready() -> void:
@@ -157,13 +166,15 @@ func _process(delta: float) -> void:
 	var boss_on := cb != null and bool(cb.call("alive"))
 	var dmg: Dictionary = cb.get("damage") if boss_on else {}
 	var t := float(director.call("clock"))
+	_hud_t += delta
+	var roster := _roster(mine)
 	top.set("state", {"clock": t, "sudden": bool(director.get("sudden")), "breach_open": bool(director.call("breach_open")),
 		"breach_warn": bool((director.get("_breach") as Dictionary).get("warn", false)),
 		"breach_left": float(director.call("breach_seconds_left")), "boss_next": int(director.call("next_breach_has_boss")),
 		"boss_on": boss_on, "boss_share": Model.boss_share(float(dmg.get(mine, 0.0)), float(dmg.get(theirs, 0.0))),
 		"boss_touched": float(dmg.get(mine, 0.0)) + float(dmg.get(theirs, 0.0)) > 0.0,
 		"mine": sides["mine"], "theirs": sides["theirs"], "ally": colors["ally"], "enemy": colors["enemy"],
-		"compact": 1.0 if boss_on else 0.0})
+		"compact": 1.0 if boss_on else 0.0, "roster": roster})
 	_update_overflow(sides)
 	_update_danger(delta, float((sides["mine"] as Dictionary)["ratio"]))
 	_update_miniboss_banner(t)
@@ -179,11 +190,16 @@ func _process(delta: float) -> void:
 	if _marker_t <= 0.0:
 		_marker_t = float((cfg.get("markers", {}) as Dictionary).get("refresh_s", 0.1))
 		_refresh_visibility()
-	overlay.set("state", {"rancune": bank, "next": Model.next_cost(entries, t), "key": _key_label(), "curses": _curse_lines(mine),
-		"menu_open": _menu_open, "ally": colors["ally"], "enemy": colors["enemy"], "roster": _roster(mine),
-		"markers": _marker_points(mine), "stack_bottom": float(top.call("stack_bottom")) if boss_on else 0.0,
-		"overflowing": _mine_over, "confirm": _confirm_state(pending, t),
-		"menu_top": (menu.call("bounds") as Rect2).position.y if _menu_open else 0.0})
+	var combat := _combat_rects()
+	var slide := float((cfg.get("messages", {}) as Dictionary).get("announce_slide_px_s", 400.0))
+	_announce_bottom = move_toward(_announce_bottom, float(combat["announce_bottom"]), slide * delta)
+	overlay.set("state", {"rancune": bank, "next": Model.next_cost(entries, t), "key": _key_label(), "curses": _curse_chips(mine),
+		"affordable": entries.any(func(e: Dictionary) -> bool: return bool(e.get("ok", false))),
+		"menu_open": _menu_open, "ally": colors["ally"], "enemy": colors["enemy"],
+		"markers": _marker_points(mine), "breach_open": bool(director.call("breach_open")),
+		"stack_bottom": float(top.call("stack_bottom")), "compact": 1.0 if boss_on else 0.0,
+		"confirm": _confirm_state(pending, t), "skills_rect": combat["skills"], "vitals_rect": combat["vitals"],
+		"menu_top": (menu.call("bounds") as Rect2).position.y if _menu_open else 0.0, "announce_bottom": _announce_bottom})
 	_cursor = clampi(_cursor, 0, maxi(entries.size() - 1, 0))
 	menu.set("entries", entries)
 	menu.set("cursor", _cursor)
@@ -256,12 +272,44 @@ func _key_label() -> String:
 	return "B"
 
 
-func _curse_lines(mine: String) -> Array:
+## Malédictions qui pèsent sur mon équipe : [{kind, text}] (« Brouillard  12 s »), posées près de la barre de vie.
+func _curse_chips(mine: String) -> Array:
 	var out: Array = []
 	for kind: String in ["curse_fog", "curse_heavy"]:
 		if bool(director.call("curse_active", mine, kind)):
-			out.append(tr("pvp.hud.cursed").format({"curse": _send_name(kind),
-				"s": ceili(float(director.call("curse_seconds_left", mine, kind)))}))
+			out.append({"kind": kind, "text": tr("pvp.hud.curse_chip").format({"curse": _send_name(kind),
+				"s": ceili(float(director.call("curse_seconds_left", mine, kind)))})})
+	return out
+
+
+## Places du HUD de combat (dans le repère de la racine du HUD PvP) : biseau de la capacité la plus à gauche et barre
+## de vie. Rect2() quand le HUD de combat n'est pas là (les vues prennent alors leur place par défaut).
+func _combat_rects() -> Dictionary:
+	var out := {"skills": Rect2(), "vitals": Rect2(), "announce_bottom": 0.0}
+	var hud := get_parent().get_node_or_null(^"HUD") if get_parent() != null else null
+	if hud == null:
+		return out
+	var k := maxf(_root.scale.x, 0.01)
+	var icons: Variant = hud.get("icons")
+	if icons is Dictionary:
+		var best := Rect2()
+		for ic: Variant in (icons as Dictionary).values():
+			if ic is Control and (ic as Control).is_visible_in_tree():
+				var gr := (ic as Control).get_global_rect()
+				if gr.size.x > 1.0 and (best.size.x <= 0.0 or gr.position.x < best.position.x):
+					best = Rect2(gr.position / k, Vector2(gr.size.x, gr.size.x) / k)   # le biseau est carré, la touche dessous
+		out["skills"] = best
+	var bar := hud.get("health_bar") as Control
+	if bar != null and bar.is_visible_in_tree():
+		var gr := bar.get_global_rect()
+		out["vitals"] = Rect2(gr.position / k, gr.size / k)
+	# annonces affichées par le HUD de combat (vague, boss…) : lues, jamais déplacées (le HUD solo ne change pas)
+	if hud.has_method("announce_rows"):
+		for row: Dictionary in hud.call("announce_rows"):
+			for key: String in ["plate", "sub"]:
+				var c := row.get(key) as Control
+				if c != null and c.is_visible_in_tree() and c.modulate.a > 0.05 and (key == "plate" or (c as Label).text != ""):
+					out["announce_bottom"] = maxf(float(out["announce_bottom"]), c.get_global_rect().end.y / k)
 	return out
 
 
@@ -318,20 +366,20 @@ func _update_danger(delta: float, hp_ratio: float) -> void:
 		_danger_t = minf(_danger_t, 0.0)   # prête pour le prochain débordement
 
 
+## Débordement : une ligne courte en haut (`messages.kinds.overflow`, 2 s), une seule fois tant que la pression oscille
+## autour du seuil (`messages.overflow_rearm_s`) ; ensuite la crémaillère rouge, le « +n » et le son de danger restent.
+## Pas de bandeau au centre ni de liseré rouge : celui-ci se confondait avec l'alerte de vie basse du HUD de combat.
 func _update_overflow(sides: Dictionary) -> void:
 	var n: Dictionary = (sides["mine"] as Dictionary)["notches"]
 	var over := bool(n["overflowing"])
-	if over and not _mine_over:
-		# bandeau complet quelques secondes (durée dans `messages.kinds.overflow`), puis repli : « DÉBORDE +n » près
-		# de la jauge, crémaillère qui bat, liseré rouge en bord d'écran
-		var count := maxi(int(n["over"]), 1)
-		var sub := tr("pvp.msg.overflow_sub_one") if count == 1 else tr("pvp.msg.overflow_sub").format({"n": count})
-		feed.call("push", "overflow", tr("pvp.msg.overflow"), sub, {"tone": "alert", "shield": true})
-	elif not over and _mine_over:
-		feed.call("remove_kind", "overflow")
+	var rearm := float((cfg.get("messages", {}) as Dictionary).get("overflow_rearm_s", 12.0))
+	if Model.overflow_line_due(over, _mine_over, _hud_t, _overflow_shown, rearm):
+		_overflow_shown = _hud_t
+		feed.call("push", "overflow", tr("pvp.msg.overflow_line"), "", {"tone": "alert"})
 	_mine_over = over
 	var their_over := bool(((sides["theirs"] as Dictionary)["notches"] as Dictionary)["overflowing"])
-	if their_over and not _enemy_over:
+	if Model.overflow_line_due(their_over, _enemy_over, _hud_t, _enemy_overflow_shown, rearm):
+		_enemy_overflow_shown = _hud_t
 		feed.call("push", "enemy_overflow", tr("pvp.msg.enemy_overflow"), "", {"tone": "enemy"})
 	_enemy_over = their_over
 
@@ -370,9 +418,14 @@ func _roster(mine: String) -> Array:
 			var team := str((h as Node).get("pvp_team"))
 			if team == "" or (team == mine) != ally:
 				continue
-			rows.append({"name": _hero_tag(h as Node), "ally": ally, "down": bool((h as Node).get("_dead")),
+			rows.append({"name": _hero_name(h as Node), "ally": ally, "down": bool((h as Node).get("_dead")),
 				"ratio": float((h as Node).get("health")) / maxf(float((h as Node).get("max_health")), 1.0)})
 	return rows
+
+
+## Nom court d'une pastille : le héros seul (le côté et la forme disent déjà l'équipe).
+func _hero_name(h: Node) -> String:
+	return str(Roster.data(str(h.get("hero_id"))).get("name", h.get("hero_id")))
 
 
 func _hero_tag(h: Node) -> String:
@@ -431,7 +484,8 @@ func _marker_points(_mine: String) -> Array:
 		if p.x < -margin or p.x > view.x + margin or p.y < -margin or p.y > view.y + margin:
 			continue
 		out.append({"pos": Vector2(clampf(p.x, margin, view.x - margin), clampf(p.y, margin, view.y - margin)),
-			"ally": e["ally"], "name": e["name"]})
+			"ally": e["ally"], "name": e["name"],
+			"ratio": float((h as Node).get("health")) / maxf(float((h as Node).get("max_health")), 1.0)})
 	return out
 
 

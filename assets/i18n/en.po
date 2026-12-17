@@ -5270,7 +5270,7 @@ msgid "pvp.guide.pressure"
 msgstr "Too many monsters: past the threshold, your Drill loses HP."
 
 msgid "pvp.guide.rancune"
-msgstr "You have Grudge: press {key} to send monsters to the enemy."
+msgstr "The caltrop by your abilities is your Grudge: press {key} to send monsters to the enemy."
 
 msgid "pvp.guide.breach"
 msgstr "The Breach is open: go and fight the enemy team."
@@ -5283,3 +5283,15 @@ msgstr "Shared boss in the pit: the team that hurts it most wins the reward."
 
 msgid "pvp.guide.sudden"
 msgstr "Sudden death: both Drills wear down. Outlast the enemy."
+
+msgid "pvp.hud.boss_sign"
+msgstr "BOSS"
+
+msgid "pvp.hud.over"
+msgstr "+{n}"
+
+msgid "pvp.hud.curse_chip"
+msgstr "{curse}  {s} s"
+
+msgid "pvp.msg.overflow_line"
+msgstr "Our half is overflowing: our Drill is losing health"

@@ -11,6 +11,24 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-17 (Claude, fil « HUD PvP v2 », branche locale `hudpvp-work`, commits NON poussés) : **HUD du Débordement
+  allégé** d'après la critique de l'agent extérieur (`/mnt/project-files/hud-pvp-v2/critique.md`, GDD
+  `multijoueur-pvp.md` D2, D5, D6). Foreuses sans titres ni « PRESSION x / SEUIL y », serrées contre l'horloge (la
+  « SÉRIE » n'est plus touchée, boss compris) ; centre = horloge + herse sans mots (« 45 s » en Brèche, « BOSS » quand
+  la prochaine Brèche le fait sortir) ; débordement = ligne courte 2 s, non répétée quand la pression oscille
+  (`overflow_rearm_s`), crémaillère rouge + « +n » ; plus de bandeau central ni de bord rouge. Colonne des joueurs
+  remplacée par une pastille par joueur sous la jauge de son équipe (vie de l'allié, « À TERRE ») ; vie de l'adversaire
+  sur son repère pendant la Brèche ; repères jamais coupés au bord ni sous les pastilles. Rancune collée à gauche des
+  capacités (icône au biseau v3, montant, « +n », touche B allumée quand un envoi est payable, secteur d'attente) ;
+  malédictions subies en pastille à droite de la vie. Menu des envois en rangée basse (numéro, icône, prix, ×n,
+  étiquette du refus sur chaque case, une ligne de détail). Accord d'un allié : une seule plaque avec barre de temps.
+  Fil d'événements petit en haut à droite (2 lignes, 4 s). Style du HUD de combat v3 (plus de laiton ni d'ogives).
+  Les lignes du centre passent sous une annonce du HUD de combat (« VAGUE 1 »). Fichiers : `src/ui/pvp/*.gd`,
+  `src/ui/debordement_hud.gd`, `assets/data/hud.json > pvp_hud`, `.po`, `tools/qa/capture_pvp_hud.gd`, tests
+  `tests/unit/ui/pvp_hud_model_test.gd`. Captures : `production/qa/evidence/pvp-hud-v2/` (avant :
+  `production/qa/evidence/pvp-hud/`). Outil de capture : la scène boss part de 11:20 (à 11:29, le boss sorti avant la
+  remise de l'horloge se retirait aussitôt). Régression du débordement vue rouge sur l'ancien code (10 lignes au lieu
+  d'une). Reste : essai à quatre humains ; « VAGUE n » du HUD de combat s'affiche toujours sous l'horloge en PvP.
 - 2026-12-17 (Claude, fil « Finir le mode PvP en qualité AAA », lots 4 et 3c, suite, branche locale `lot4-work`,
   commits `6f33083` et `1907ee5` NON poussés) : **reprise et fin des lots 4 et 3c** (Story PVP-LOT4, PVP-LOT3C).
   Cause du « fer noir sans matière » : `pvp_mobilier.gdshader` centrait la texture sur un gris fixe de 0,4 (fer forgé

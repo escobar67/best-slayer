@@ -2,8 +2,9 @@ extends RefCounted
 ## File des messages du HUD PvP (Débordement, lot 5) : une zone d'écran par type de message, chacune avec sa propre file
 ## (`hud_announce_queue.gd` : priorités, durée, attente bornée). Deux messages ne se recouvrent donc jamais : dans une
 ## zone, au plus `max_visible` lignes empilées ; d'une zone à l'autre, des emplacements distincts.
-## Zones : `alert` (centre, grand : débordement, mort subite, fin), `breach` (sous l'horloge : Brèches, boss commun),
-## `feed` (au-dessus de la Rancune : envois, malédictions, cadeaux), `refusal` (refus d'un envoi).
+## Zones : `alert` (centre, grand, événements rares : mort subite, fin), `breach` (ligne courte sous le bandeau du
+## haut : Brèches, boss commun, débordement), `feed` (fil haut droit, petit : envois, malédictions, cadeaux), `refusal`
+## (refus d'un envoi), `guide` (consignes de la première partie).
 ## Réglages : `hud.json > pvp_hud > messages` ({fade_s, zones: {zone: {max_visible, max_pending}}, kinds: {kind:
 ## {zone, priority, seconds}}}). Modèle pur, sans nœud.
 ##

@@ -1,21 +1,25 @@
 extends Control
-## Calque du HUD PvP (Débordement, lot 5), style v3 fer forgé : bloc Rancune sur plaque (chausse-trape, montant, coût
-## du prochain envoi, touche du menu en cabochon quand un envoi est payable, « +n » qui monte quand on en gagne),
-## fiches d'équipe (écusson = allié, losange = adversaire ; un héros à terre est écrit « À TERRE », barre rouge),
-## repères au-dessus des héros dessinés à l'écran (nets, jamais dédoublés ; un adversaire caché par le décor n'est pas
-## montré), messages des zones de `pvp_message_feed.gd`, demande de confirmation d'un allié (centre bas, barre de
-## temps) et liseré rouge en bord d'écran tant que notre moitié déborde. Affichage seul : lit `state` et `feed`.
-## Réglages : `hud.json > pvp_hud`.
+## Calque du HUD PvP (Débordement ; HUD PvP v2 du 2026-12-17, liste finale du juge extérieur), au style du HUD de
+## combat v3 du même écran (biseau et cabochons des capacités), sans ornement propre au PvP :
+## - Rancune collée à gauche des capacités (bas droite) : montant, icône de chausse-trape dans le biseau des capacités,
+##   « +n » qui monte, touche du menu dessous (allumée — filet froid, pleine opacité — quand un envoi est payable) ;
+##   l'attente avant les premiers envois est un secteur qui se vide sur l'icône, avec le temps restant ;
+## - malédictions subies, à droite de sa barre de vie : glyphe à la couleur de l'adversaire, nom et temps restant ;
+## - repères au-dessus des héros (nom gardé dans l'écran ; pendant une Brèche, barre de vie sous un adversaire) ;
+## - messages des zones de `pvp_message_feed.gd` (fil des événements en haut à droite, 2 lignes au plus) ;
+## - demande d'accord d'un allié : une seule plaque en bas au centre, au-dessus du menu, barre de temps ; la touche
+##   n'apparaît que pour celui qui doit répondre.
+## Plus de liseré rouge au bord de l'écran pendant un débordement : il se confondait avec l'alerte de vie basse.
+## Affichage seul : lit `state` et `feed`. Réglages : `hud.json > pvp_hud`.
 ##
-## `state` = {rancune, next: {price, wait_s}, key, curses: [String], menu_open, ally: Color, enemy: Color,
-##   roster: [{name, ally, ratio, down}], markers: [{pos: Vector2, name, ally}], stack_bottom, overflowing,
-##   confirm: {text, key, ratio} ou {}, menu_top (px, 0 = menu fermé)}
+## `state` = {rancune, next: {price, wait_s, unlock_s}, affordable, key, curses: [{kind, text}], menu_open, ally: Color,
+##   enemy: Color, markers: [{pos: Vector2, name, ally, ratio}], breach_open, stack_bottom, compact,
+##   confirm: {text, key, ratio} ou {}, menu_top (px, 0 = menu fermé), skills_rect: Rect2, vitals_rect: Rect2}
 
 const Kit := preload("res://src/ui/pvp/pvp_forge_draw.gd")
 const Model := preload("res://src/ui/pvp/pvp_hud_model.gd")
 const HudModel := preload("res://src/ui/combat_hud_model.gd")
 const UiFonts := preload("res://src/core/ui_fonts.gd")
-const BEZEL := "res://assets/ui/v3/bezel.png"
 const ALERT := HudModel.HP_LOW_COLOR
 
 var cfg: Dictionary = {}
@@ -23,7 +27,6 @@ var state: Dictionary = {}
 ## File des messages (`pvp_message_feed.gd`).
 var feed: RefCounted
 var _pal: Dictionary
-var _bezel: Texture2D
 var _time := 0.0
 ## Gains de Rancune en cours d'affichage : [{amount, age}].
 var _gains: Array = []
@@ -35,7 +38,6 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_pal = Kit.palette(cfg)
-	_bezel = load(BEZEL) as Texture2D
 
 
 ## Retour visuel d'un gain de Rancune : « +n » qui monte et battement de l'icône.
@@ -58,40 +60,71 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## Rectangle du bloc Rancune (px) : icône et montant.
-func rancune_rect() -> Rect2:
+## Biseau de la capacité la plus à gauche du HUD de combat (posé par `debordement_hud.gd`) ; à défaut, sa place lue
+## dans `rancune.skills_right_px / skills_bottom_px / skill_px` (HUD v3 à l'échelle 1).
+func skills_rect() -> Rect2:
+	var s: Variant = state.get("skills_rect")
+	if s is Rect2 and (s as Rect2).size.x > 1.0:
+		return s
 	var c: Dictionary = cfg.get("rancune", {})
-	var icon := float(c.get("icon_px", 66.0))
-	var w := float(c.get("width_px", 260.0))
-	return Rect2(size.x - float(c.get("right_px", 70.0)) - w, size.y - float(c.get("bottom_px", 300.0)) - icon, w, icon)
+	var px := float(c.get("skill_px", 82.0))
+	return Rect2(size.x - float(c.get("skills_right_px", 352.0)), size.y - float(c.get("skills_bottom_px", 58.0)) - px, px, px)
 
 
-## Plaque du bloc Rancune : icône, montant, prochain coût et touche.
+## Barre de vie du héros local (HUD de combat), ou sa place par défaut (`curses.vitals`).
+func vitals_rect() -> Rect2:
+	var s: Variant = state.get("vitals_rect")
+	if s is Rect2 and (s as Rect2).size.x > 1.0:
+		return s
+	var v: Array = (cfg.get("curses", {}) as Dictionary).get("vitals", [65.0, -113.0, 562.0, 17.0])
+	return Rect2(float(v[0]), size.y + float(v[1]), float(v[2]), float(v[3]))
+
+
+## Icône de la Rancune : même biseau et même taille que les capacités, à leur gauche, même hauteur.
+func rancune_rect() -> Rect2:
+	var s := skills_rect()
+	var gap := float((cfg.get("rancune", {}) as Dictionary).get("gap_px", 18.0))
+	return Rect2(s.position.x - gap - s.size.x, s.position.y, s.size.x, s.size.y)
+
+
+## Tout le bloc Rancune : montant à gauche de l'icône, touche du menu dessous (pour les contrôles de chevauchement).
 func rancune_plate() -> Rect2:
 	var r := rancune_rect()
-	var label_px := float((cfg.get("rancune", {}) as Dictionary).get("label_px", 22))
-	return Rect2(r.position.x - 14.0, r.position.y - 12.0, r.size.x + 28.0, r.size.y + 24.0 + label_px * 3.3)
+	var c: Dictionary = cfg.get("rancune", {})
+	var aw := float(c.get("amount_w_px", 96.0))
+	return Rect2(r.position.x - aw - 8.0, r.position.y, aw + 8.0 + r.size.x, r.size.y + 8.0 + Kit.keycap_height(int(c.get("key_px", 18))))
 
 
 ## Rectangle d'une zone de messages, ligne `row` (0 = la plus prioritaire).
 func zone_rect(zone: String, row: int) -> Rect2:
-	var z: Dictionary = ((cfg.get("messages", {}) as Dictionary).get("zones", {}) as Dictionary).get(zone, {})
+	var zones: Dictionary = (cfg.get("messages", {}) as Dictionary).get("zones", {})
+	var z: Dictionary = zones.get(zone, {})
 	var w := float(z.get("width_px", 900.0))
 	var line := float(z.get("line_px", 40.0))
+	var stack := float(state.get("stack_bottom", 0.0))
 	match zone:
 		"feed":
-			# colonne de droite, sous les fiches d'équipe et sous la zone d'alerte : les lignes descendent
-			var right := size.x - float((cfg.get("roster", {}) as Dictionary).get("right_px", 20.0))
-			return Rect2(right - w, float(z.get("top_px", 366.0)) + line * float(row), w, line)
+			# haut droit, petit : sous le bandeau compact pendant le boss commun (la jauge adverse y est plus à droite)
+			var top := float(z.get("top_px", 16.0))
+			if float(state.get("compact", 0.0)) > 0.5:
+				top = maxf(top, stack + 10.0)
+			return Rect2(size.x - float(z.get("right_px", 20.0)) - w, top + line * float(row), w, line)
 		"refusal":
+			var menu_top := float(state.get("menu_top", 0.0))
+			if menu_top > 0.0:
+				return Rect2(size.x * 0.5 - w * 0.5, menu_top - line - 6.0, w, line)   # menu ouvert : juste au-dessus
 			return Rect2(size.x * 0.5 - w * 0.5, size.y - float(z.get("bottom_px", 152.0)) - line, w, line)
 		"guide":
-			# colonne de gauche, sous la zone d'alerte : loin de l'horloge, des fiches (droite) et de la vie (bas gauche)
+			# colonne de gauche, sous la série : loin de l'horloge, du fil (droite) et de la vie (bas gauche)
 			return Rect2(float(z.get("left_px", 58.0)), float(z.get("top_px", 372.0)), w, guide_height(row))
 	var top := float(z.get("top_px", 200.0))
-	# pendant le boss commun, le bandeau compact descend : les zones du haut passent dessous
-	var push := maxf(float(state.get("stack_bottom", 0.0)) + 14.0 - float(((cfg.get("messages", {}) as Dictionary).get("zones", {}) as Dictionary)
-		.get("breach", {}).get("top_px", 168.0)), 0.0)
+	# le bandeau du haut (compact pendant le boss commun) pousse les zones centrales dessous
+	# … de même qu'une annonce du HUD de combat (« VAGUE 1 ») affichée au même endroit
+	var base := float((zones.get("breach", {}) as Dictionary).get("top_px", 160.0))
+	var push := maxf(stack + 14.0 - base, 0.0)
+	var banner := float(state.get("announce_bottom", 0.0))
+	if banner > 0.0:
+		push = maxf(push, banner + 8.0 - base)
 	return Rect2(size.x * 0.5 - w * 0.5, top + push + line * float(row), w, line)
 
 
@@ -109,32 +142,15 @@ func guide_height(row: int) -> float:
 func _draw() -> void:
 	if state.is_empty():
 		return
-	if bool(state.get("overflowing", false)):
-		_draw_edge()
 	_draw_markers()
-	_draw_roster()
 	_draw_rancune()
+	_draw_curses()
 	if feed != null:
 		for zone: String in ["breach", "feed", "refusal", "guide", "alert"]:
 			var lines: Array[Dictionary] = feed.call("lines", zone)
 			for i in lines.size():
 				_draw_message(zone, i, lines[i])
 	_draw_confirm()
-
-
-## Liseré rouge en bord d'écran : notre moitié déborde (reste après le repli du bandeau d'alerte).
-func _draw_edge() -> void:
-	var w := float(cfg.get("edge_px", 26.0))
-	var beat := 0.55 + 0.45 * sin(_time * TAU)
-	var steps := 8
-	for i in steps:
-		var t := float(i) / float(steps)
-		var a := 0.42 * beat * (1.0 - t) * (1.0 - t)
-		var d := w * t
-		var th := w / float(steps) + 1.0
-		draw_rect(Rect2(d, 0.0, th, size.y), Color(ALERT, a))
-		draw_rect(Rect2(size.x - d - th, 0.0, th, size.y), Color(ALERT, a))
-		draw_rect(Rect2(0.0, size.y - d - th, size.x, th), Color(ALERT, a))
 
 
 func _tone(e: Dictionary) -> Color:
@@ -161,8 +177,8 @@ func _draw_message(zone: String, row: int, e: Dictionary) -> void:
 	var tone := str(e.get("tone", ""))
 	match zone:
 		"alert":
-			# grand, central : voile sombre, deux filets à rivet, titre en Cormorant TOUJOURS en encre ; la teinte
-			# (rouge d'alerte, froid, cuivre) ne porte que les filets
+			# grand, central, réservé aux événements rares (mort subite, fin) : voile sombre, deux filets fondus, titre
+			# TOUJOURS en encre ; la teinte ne porte que les filets
 			var veil := Rect2(r.position.x, r.position.y - 10.0, r.size.x, r.size.y + 20.0)
 			var steps := 24
 			for i in steps:
@@ -174,203 +190,188 @@ func _draw_message(zone: String, row: int, e: Dictionary) -> void:
 			for y: float in [veil.position.y, veil.end.y]:
 				Kit.rule(self, Vector2(cx, y), 380.0, Color(col, a), 2.0)
 			var font := UiFonts.celeste_title()
-			var tw := Kit.text_width(font, title, title_px)
-			if bool(e.get("shield", false)):
-				Kit.team_shape(self, true, Rect2(cx - tw * 0.5 - 56.0, r.position.y + float(title_px) * 0.28, 36.0, 40.0),
-					Color(state.get("ally", ink) as Color, a))
 			Kit.text(self, font, Vector2(r.position.x, r.position.y + 2.0), title, title_px, Color(ink, a), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 			if sub != "":
 				Kit.text(self, UiFonts.celeste_tech(), Vector2(r.position.x, r.position.y + float(title_px) * 1.22), sub, sub_px,
 					Color(ink, 0.9 * a), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		"guide":
-			# consigne de première partie : plaque sombre, filet de laiton à gauche, « CONSIGNE » en petit, texte en
-			# encre sur une à trois lignes coupées au mot (jamais de couleur réservée : c'est une aide, pas une alerte)
+			# consigne de première partie : plaque sombre, filet d'encre à gauche, « CONSIGNE » en petit, texte en encre
+			# sur une à trois lignes coupées au mot (jamais de couleur réservée : c'est une aide, pas une alerte)
 			var font := UiFonts.celeste_tech()
-			var brass: Color = _pal.get("brass", ink)
 			var pad := 16.0
 			var rows := Kit.wrap_words(font, title, title_px, r.size.x - pad * 2.0 - 6.0)
-			draw_colored_polygon(Kit.chamfer(r, 8.0), Color(0, 0, 0, 0.66 * a))
-			draw_rect(Rect2(r.position.x, r.position.y + 8.0, 4.0, r.size.y - 16.0), Color(brass, a))
-			Kit.rivet(self, r.position + Vector2(r.size.x - 12.0, 12.0), 3.0, Color(brass, 0.8 * a))
-			Kit.text(self, font, r.position + Vector2(pad + 4.0, 8.0), sub.to_upper(), sub_px, Color(brass, a))
+			Kit.plate(self, r, 8.0, _pal, a)
+			draw_rect(Rect2(r.position.x, r.position.y + 8.0, 3.0, r.size.y - 16.0), Color(ink, 0.6 * a))
+			Kit.text(self, font, r.position + Vector2(pad + 4.0, 8.0), sub.to_upper(), sub_px, Color(ink, 0.7 * a))
 			for i in rows.size():
 				Kit.text(self, font, r.position + Vector2(pad + 4.0, 12.0 + float(sub_px) * 1.3 + float(z.get("line_px", 34.0)) * float(i)),
 					rows[i], title_px, Color(ink, a))
 		"feed":
+			# fil des événements, haut droit : petit, aligné à droite, filet de la couleur de l'équipe qui en est la source
 			var font := UiFonts.celeste_tech()
-			var tw := Kit.text_width(font, title, title_px)
-			var x := r.end.x - tw
-			var plate := Rect2(x - 46.0, r.position.y + 1.0, tw + 58.0, r.size.y - 4.0)
-			draw_rect(plate, Color(0, 0, 0, 0.55 * a))
-			draw_rect(Rect2(plate.end.x - 3.0, plate.position.y, 3.0, plate.size.y), Color(col, a))
-			if tone == "ally" or tone == "enemy":
-				Kit.team_shape(self, tone == "ally", Rect2(x - 36.0, r.position.y + (r.size.y - 22.0) * 0.5, 20.0, 22.0), Color(col, a))
-			Kit.text(self, font, Vector2(x - 6.0, r.position.y + (r.size.y - float(title_px) * 1.26) * 0.5), title, title_px, Color(ink, a))
+			var shape := 16.0 if (tone == "ally" or tone == "enemy") else 0.0
+			var tw := minf(Kit.text_width(font, title, title_px), r.size.x - 30.0 - shape)
+			var x := r.end.x - 10.0 - tw
+			var plate := Rect2(x - 12.0 - (shape + 8.0 if shape > 0.0 else 0.0), r.position.y + 1.0, r.end.x - x + 12.0 + (shape + 8.0 if shape > 0.0 else 0.0), r.size.y - 4.0)
+			Kit.plate(self, plate, 5.0, _pal, 0.85 * a)
+			draw_rect(Rect2(plate.end.x - 3.0, plate.position.y + 4.0, 3.0, plate.size.y - 8.0), Color(col, a))
+			if shape > 0.0:
+				Kit.team_shape(self, tone == "ally", Rect2(plate.position.x + 8.0, r.position.y + (r.size.y - shape - 4.0) * 0.5, shape, shape + 2.0), Color(col, a))
+			Kit.text(self, font, Vector2(x - 2.0, r.position.y + (r.size.y - float(title_px) * 1.26) * 0.5 - 1.0),
+				Kit.fit_words(font, title, title_px, tw + 2.0), title_px, Color(ink, a))
 		_:
+			# ligne courte centrée (Brèches, boss commun, débordement, refus) ; le débordement porte un filet rouge
 			var font := UiFonts.celeste_title() if zone == "breach" else UiFonts.celeste_tech()
 			var tw := Kit.text_width(font, title, title_px)
-			var plate := Rect2(r.get_center().x - tw * 0.5 - 26.0, r.position.y, tw + 52.0, r.size.y)
-			draw_colored_polygon(Kit.chamfer(plate, 8.0), Color(0, 0, 0, 0.6 * a))
+			var lead := 30.0 if tone == "alert" else 0.0   # place de l'écusson, à gauche du texte
+			var plate := Rect2(r.get_center().x - tw * 0.5 - 26.0 - lead, r.position.y, tw + 52.0 + lead, r.size.y)
+			Kit.plate(self, plate, 8.0, _pal, 0.9 * a)
+			if tone == "alert":
+				draw_rect(Rect2(plate.position.x + 10.0, plate.end.y - 5.0, plate.size.x - 20.0, 2.0), Color(ALERT, a))
+				Kit.team_shape(self, true, Rect2(plate.position.x + 18.0, r.position.y + (r.size.y - 20.0) * 0.5, 16.0, 19.0),
+					Color(state.get("ally", ink) as Color, a))
 			Kit.text(self, font, Vector2(r.position.x, r.position.y + (r.size.y - float(title_px) * 1.26) * 0.5), title, title_px,
-				Color(ink if tone == "" else col, a), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+				Color(ink if (tone == "" or tone == "alert") else col, a), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 
-## Rectangle de la demande de confirmation (centre bas, zone des refus).
+## Rectangle de la demande d'accord d'un allié : en bas au centre, au-dessus du menu ouvert (et de sa ligne de refus),
+## sinon au-dessus de la zone des refus.
 func confirm_rect() -> Rect2:
 	var c: Dictionary = cfg.get("confirm", {})
-	var w := float(c.get("width_px", 760.0))
-	var h := float(c.get("height_px", 64.0))
-	var z: Dictionary = ((cfg.get("messages", {}) as Dictionary).get("zones", {}) as Dictionary).get("refusal", {})
-	var menu_top := float(state.get("menu_top", 0.0))
-	if menu_top > 0.0:
-		return Rect2(size.x * 0.5 - w * 0.5, menu_top - h - 10.0, w, h)   # menu ouvert : au-dessus de l'arcade, jamais dessous
-	return Rect2(size.x * 0.5 - w * 0.5, size.y - float(z.get("bottom_px", 152.0)) - float(z.get("line_px", 34.0)) - h - 10.0, w, h)
+	var w := float(c.get("width_px", 560.0))
+	var h := float(c.get("height_px", 46.0))
+	var refusal := zone_rect("refusal", 0)
+	return Rect2(size.x * 0.5 - w * 0.5, refusal.position.y - h - 6.0, w, h)
 
 
-## Envoi en attente de l'accord d'un allié : plaque centrale basse, touche en cabochon, barre de temps qui se vide.
+## Envoi en attente de l'accord d'un allié : UNE plaque (texte, touche seulement pour celui qui doit répondre, barre de
+## temps qui se vide, GDD D5).
 func _draw_confirm() -> void:
 	var c: Dictionary = state.get("confirm", {})
 	if c.is_empty():
 		return
 	var cc: Dictionary = cfg.get("confirm", {})
-	var px := int(cc.get("text_px", 30))
+	var px := int(cc.get("text_px", 22))
 	var r := confirm_rect()
 	var ink: Color = _pal["ink"]
 	var cold: Color = state.get("ally", ink)
-	Kit.plate(self, r, 12.0, _pal, 1.0, cold)
+	Kit.plate(self, r, 8.0, _pal, 1.0, cold)
 	var font := UiFonts.celeste_tech()
 	var key := str(c.get("key", ""))
 	var txt := str(c.get("text", ""))
-	var kw := Kit.keycap_width(key, px - 4) + 14.0 if key != "" else 0.0
+	var kpx := int(cc.get("key_px", 18))
+	var kw := Kit.keycap_width(key, kpx) + 12.0 if key != "" else 0.0
 	var tw := Kit.text_width(font, txt, px)
-	var x := r.get_center().x - (36.0 + tw + kw) * 0.5
-	var ty := r.position.y + (r.size.y - 8.0 - float(px) * 1.26) * 0.5
-	Kit.team_shape(self, true, Rect2(x, ty + 5.0, 26.0, 30.0), cold)
-	Kit.text(self, font, Vector2(x + 36.0, ty), txt, px, ink)
+	var x := r.get_center().x - (28.0 + tw + kw) * 0.5
+	var ty := r.position.y + (r.size.y - 6.0 - float(px) * 1.26) * 0.5
+	Kit.team_shape(self, true, Rect2(x, ty + 3.0, 18.0, 21.0), cold)
+	Kit.text(self, font, Vector2(x + 28.0, ty), txt, px, ink)
 	if key != "":
-		Kit.keycap(self, Vector2(x + 36.0 + tw + 14.0, ty - 2.0), key, px - 4, _pal, 1.0, cold)
-	var bar := Rect2(r.position.x + 14.0, r.end.y - 11.0, r.size.x - 28.0, 5.0)
+		Kit.keycap(self, Vector2(x + 28.0 + tw + 12.0, ty + (float(px) * 1.26 - Kit.keycap_height(kpx)) * 0.5), key, kpx, _pal, 1.0, cold)
+	var bar := Rect2(r.position.x + 12.0, r.end.y - 8.0, r.size.x - 24.0, 3.0)
 	draw_rect(bar, Color(0, 0, 0, 0.7))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(c.get("ratio", 0.0)), 0.0, 1.0), bar.size.y)), cold)
 
 
+## Rancune, collée à gauche des capacités : montant, icône (biseau des capacités), « +n », touche du menu dessous.
 func _draw_rancune() -> void:
 	var c: Dictionary = cfg.get("rancune", {})
 	var r := rancune_rect()
 	var ink: Color = _pal["ink"]
 	var cold: Color = state.get("ally", ink)
-	var icon := float(c.get("icon_px", 66.0))
-	var label_px := int(c.get("label_px", 22))
+	var can := bool(state.get("affordable", false))
 	var next: Dictionary = state.get("next", {})
-	var can := not next.is_empty() and float(next.get("wait_s", 0.0)) <= 0.0 and float(state.get("rancune", 0.0)) >= float(next.get("price", 0))
-	# plaque sombre : le bloc se lit devant un monstre ou un brasero
-	draw_colored_polygon(Kit.chamfer(rancune_plate(), 12.0), Color(0, 0, 0, float(c.get("plate_alpha", 0.55))))
 	var pulse := _pulse / maxf(float(c.get("pulse_s", 0.35)), 0.01)
-	var ir := Rect2(r.end.x - icon, r.position.y, icon, icon).grow(4.0 * pulse)
-	if _bezel != null:
-		draw_rect(ir.grow(-8.0), Color(0.03, 0.03, 0.03, 0.9))
-		draw_texture_rect(_bezel, ir, false)
+	var inner := Kit.bezel(self, r.grow(3.0 * pulse))
+	# attente avant les premiers envois : secteur qui se vide, temps restant au milieu (comme une recharge) ; l'icône
+	# s'efface alors pour que le temps se lise net
+	var wait := Model.wait_ratio(next)
+	var glyph_col := ink.lerp(Color(1, 1, 1), 0.4 * pulse)
+	Kit.glyph(self, "caltrop", inner.grow(-inner.size.x * 0.12), Color(glyph_col, 0.3) if wait > 0.0 else glyph_col)
+	if wait > 0.0:
+		Kit.sector(self, inner, wait, Color(0, 0, 0, 0.62))
+		var num := UiFonts.celeste_number()
+		var wpx := int(c.get("wait_px", 20))
+		Kit.text(self, num, Vector2(inner.position.x, inner.get_center().y - float(wpx) * 0.66), Model.clock_text(ceilf(float(next.get("wait_s", 0.0)))),
+			wpx, ink, HORIZONTAL_ALIGNMENT_CENTER, inner.size.x)
 	if can:
-		draw_polyline(Kit._closed(Kit.chamfer(ir.grow(2.0), 14.0)), cold, 2.0, true)   # liseré froid : un envoi est payable
-	Kit.glyph(self, "caltrop", ir.grow(-icon * 0.24), ink.lerp(Color.WHITE, pulse))
-	var amount_px := int(c.get("amount_px", 54))
-	var amount := str(int(float(state.get("rancune", 0.0))))
-	var tx := r.position.x
-	var tw := r.size.x - icon - 16.0
-	Kit.text(self, UiFonts.celeste_title(), Vector2(tx, r.position.y - 16.0), amount, amount_px, ink.lerp(Color.WHITE, pulse),
-		HORIZONTAL_ALIGNMENT_RIGHT, tw)
-	Kit.text(self, UiFonts.celeste_tech(), Vector2(tx, r.position.y + float(amount_px) * 0.82), tr("pvp.hud.rancune"), label_px,
-		Color(ink, 0.85), HORIZONTAL_ALIGNMENT_RIGHT, tw)
-	# sous le bloc : coût du prochain envoi (avec la chausse-trape : c'est de la Rancune), puis la touche du menu
-	var num := UiFonts.celeste_number()
-	var y := r.end.y + 18.0
-	if not next.is_empty():
-		if float(next.get("wait_s", 0.0)) > 0.0:
-			Kit.text(self, num, Vector2(r.position.x, y), tr("pvp.hud.next_locked").format({"time": Model.clock_text(float(next["wait_s"]))}),
-				label_px, Color(ink, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
-		else:
-			var price := str(int(next["price"]))
-			var pw := Kit.text_width(num, price, label_px)
-			var col := Color(ink, 1.0 if can else 0.7)
-			Kit.text(self, num, Vector2(r.end.x - pw, y), price, label_px, col)
-			Kit.glyph(self, "caltrop", Rect2(r.end.x - pw - float(label_px) - 6.0, y + 3.0, float(label_px), float(label_px)), col)
-			Kit.text(self, num, Vector2(r.position.x, y), tr("pvp.hud.next_cost"), label_px, col, HORIZONTAL_ALIGNMENT_RIGHT,
-				r.size.x - pw - float(label_px) - 14.0)
-	y += float(label_px) * 1.5
-	var open_txt := tr("pvp.hud.close_menu") if bool(state.get("menu_open", false)) else tr("pvp.hud.open_menu")
-	var key_px := int(c.get("key_px", 24))
-	var ow := Kit.text_width(UiFonts.celeste_tech(), open_txt, label_px)
-	Kit.text(self, UiFonts.celeste_tech(), Vector2(r.end.x - ow, y + 4.0), open_txt, label_px, Color(ink, 1.0 if can else 0.7))
+		draw_rect(r.grow(-r.size.x * 0.1), Color(cold, 0.9), false, 2.0)   # liseré froid : un envoi est payable
+	# montant à gauche de l'icône
+	var amount_px := int(c.get("amount_px", 40))
+	var aw := float(c.get("amount_w_px", 96.0))
+	var title := UiFonts.celeste_title()
+	var ay := r.get_center().y - float(amount_px) * 0.66
+	Kit.text(self, title, Vector2(r.position.x - aw - 8.0, ay), str(int(float(state.get("rancune", 0.0)))), amount_px,
+		ink.lerp(Color(1, 1, 1), 0.4 * pulse), HORIZONTAL_ALIGNMENT_RIGHT, aw)
+	# touche du menu sous l'icône, sur la ligne des touches des capacités : allumée quand un envoi est payable
+	var kpx := int(c.get("key_px", 18))
 	var key := str(state.get("key", ""))
-	Kit.keycap(self, Vector2(r.end.x - ow - 12.0 - Kit.keycap_width(key, key_px), y), key, key_px, _pal, 1.0 if can else 0.7,
-		cold if can else null)
-	# malédictions qui pèsent sur notre équipe : au-dessus du bloc, à la couleur de l'adversaire (elles viennent d'eux)
-	var curses: Array = state.get("curses", [])
-	for i in curses.size():
-		var cy := rancune_plate().position.y - 34.0 - 30.0 * float(i)
-		Kit.text(self, UiFonts.celeste_tech(), Vector2(r.position.x - 200.0, cy), str(curses[i]), label_px,
-			state.get("enemy", ink) as Color, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x + 200.0)
+	var kw := Kit.keycap_width(key, kpx)
+	Kit.keycap(self, Vector2(r.get_center().x - kw * 0.5, r.end.y + 6.0), key, kpx, _pal, 1.0 if can else 0.55, cold if can else null)
 	# « +n » : part du montant et monte
 	var life := float(c.get("gain_s", 1.2))
 	var rise := float(c.get("gain_rise_px", 46.0))
+	var num := UiFonts.celeste_number()
 	for g: Dictionary in _gains:
 		var t := clampf(float(g["age"]) / life, 0.0, 1.0)
 		var txt := tr("pvp.hud.gain").format({"n": roundi(float(g["amount"]))})
-		Kit.text(self, num, Vector2(r.position.x, r.position.y - 44.0 - rise * t), txt, int(c.get("gain_px", 30)),
-			Color(ink, 1.0 - t * t), HORIZONTAL_ALIGNMENT_RIGHT, tw)
+		Kit.text(self, num, Vector2(r.position.x - aw - 8.0, ay - float(c.get("gain_px", 26)) - 4.0 - rise * t), txt, int(c.get("gain_px", 26)),
+			Color(ink, 1.0 - t * t), HORIZONTAL_ALIGNMENT_RIGHT, aw)
 
 
-func _draw_roster() -> void:
-	var c: Dictionary = cfg.get("roster", {})
-	var rows: Array = state.get("roster", [])
-	if rows.is_empty():
+## Rectangle de la pastille de malédiction `i` (à droite de la barre de vie, même hauteur).
+func curse_rect(i: int, width: float) -> Rect2:
+	var c: Dictionary = cfg.get("curses", {})
+	var v := vitals_rect()
+	var h := float(c.get("height_px", 30.0))
+	var x := v.end.x + float(c.get("gap_px", 22.0)) + (width + float(c.get("spacing_px", 8.0))) * float(i)
+	return Rect2(x, v.get_center().y - h * 0.5, width, h)
+
+
+## Malédictions qui pèsent sur notre équipe : près de sa barre de vie (GDD D6), glyphe à la couleur de l'adversaire
+## (elles viennent d'eux), nom et temps restant.
+func _draw_curses() -> void:
+	var curses: Array = state.get("curses", [])
+	if curses.is_empty():
 		return
-	var w := float(c.get("width_px", 290.0))
-	var h := float(c.get("row_h_px", 46.0))
-	var px := int(c.get("text_px", 22))
-	var x := size.x - float(c.get("right_px", 20.0)) - w
-	var y := float(c.get("top_px", 168.0))
-	var last_ally := true
-	var ink: Color = _pal["ink"]
-	for row: Dictionary in rows:
-		var ally := bool(row["ally"])
-		if ally != last_ally:
-			y += float(c.get("group_gap_px", 12.0))
-		last_ally = ally
-		var col: Color = state.get("ally" if ally else "enemy", Color.WHITE)
-		var down := bool(row.get("down", false))
-		var r := Rect2(x, y, w, h - 4.0)
-		draw_colored_polygon(Kit.chamfer(r, 7.0), Color(0.03, 0.03, 0.03, 0.66))
-		draw_rect(Rect2(r.position.x, r.position.y + 6.0, 3.0, r.size.y - 12.0), ALERT if down else col)
-		Kit.team_shape(self, ally, Rect2(r.position.x + 12.0, r.position.y + 6.0, 22.0, 24.0), col)
-		# à terre : la fiche reste opaque, l'état est ÉCRIT et la barre passe au rouge d'alerte
-		var name_s := str(row["name"])
-		Kit.text(self, UiFonts.celeste_tech(), Vector2(r.position.x + 44.0, r.position.y + 1.0), name_s, px, ink)
-		if down:
-			Kit.text(self, UiFonts.celeste_tech(), Vector2(r.position.x, r.position.y + 1.0), tr("pvp.hud.down"), px, ALERT.lerp(ink, 0.3),
-				HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
-		var bh := float(c.get("bar_h_px", 8.0))
-		var bar := Rect2(r.position.x + 44.0, r.end.y - bh - 4.0, r.size.x - 56.0, bh)
-		draw_rect(bar, Color(0, 0, 0, 0.75))
-		if down:
-			draw_rect(bar, Color(ALERT, 0.85))
-		else:
-			draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(row["ratio"]), 0.0, 1.0), bh)), col)
-		y += h
+	var c: Dictionary = cfg.get("curses", {})
+	var px := int(c.get("text_px", 18))
+	var font := UiFonts.celeste_tech()
+	var enemy: Color = state.get("enemy", _pal["ink"])
+	var width := 0.0
+	for e: Dictionary in curses:
+		width = maxf(width, Kit.text_width(font, str(e.get("text", "")), px) + 46.0)
+	for i in curses.size():
+		var e: Dictionary = curses[i]
+		var r := curse_rect(i, width)
+		Kit.plate(self, r, 5.0, _pal, 0.9, enemy)
+		Kit.glyph(self, str(e.get("kind", "")), Rect2(r.position.x + 7.0, r.position.y + (r.size.y - 22.0) * 0.5, 22.0, 22.0), enemy)
+		Kit.text(self, font, Vector2(r.position.x + 36.0, r.position.y + (r.size.y - float(px) * 1.26) * 0.5), str(e.get("text", "")), px,
+			_pal["ink"])
 
 
 func _draw_markers() -> void:
 	var c: Dictionary = cfg.get("markers", {})
 	var icon := float(c.get("icon_px", 22.0))
 	var px := int(c.get("text_px", 20))
+	var pad := float(c.get("edge_pad_px", 12.0))
 	var font := UiFonts.celeste_tech()
+	var breach := bool(state.get("breach_open", false))
 	for m: Dictionary in state.get("markers", []):
 		var ally := bool(m["ally"])
 		var col: Color = state.get("ally" if ally else "enemy", Color.WHITE)
 		var p: Vector2 = m["pos"]
+		p.y = Model.marker_y(p.y, icon * 0.5 + 1.0, float(state.get("stack_bottom", 0.0)), size.y, pad)
 		var name_s := str(m["name"])
 		var tw := Kit.text_width(font, name_s, px)
 		var total := icon + 8.0 + tw
-		var x := p.x - total * 0.5
+		var x := Model.marker_left(p.x, total, size.x, pad)
 		Kit.team_shape(self, ally, Rect2(x, p.y - icon * 0.5 - 1.0, icon, icon + 2.0), col)
 		Kit.text(self, font, Vector2(x + icon + 8.0, p.y - float(px) * 0.66), name_s, px, col)
+		if breach and not ally:
+			# Brèche ouverte : la vie de l'adversaire se lit sur lui, pas en haut de l'écran
+			var bw := float(c.get("bar_w_px", 72.0))
+			var bar := Rect2(clampf(x + total * 0.5 - bw * 0.5, pad, size.x - pad - bw), p.y + float(px) * 0.62, bw,
+				float(c.get("bar_h_px", 5.0)))
+			draw_rect(bar.grow(1.0), Color(0, 0, 0, 0.8))
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(m.get("ratio", 1.0)), 0.0, 1.0), bar.size.y)), col)
