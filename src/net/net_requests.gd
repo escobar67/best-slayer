@@ -48,6 +48,8 @@ func _rpc_slot(info: Dictionary) -> void:
 			_s._resume._note_progress(info["run"])   # gains de méta de ce joueur, notés à chaque fin de vague (E27)
 		if info.get("motion") is Dictionary and is_instance_valid(_s._local_hero) and bool(_s._local_hero.get("predicted")):
 			_s._local_hero.set("net_motion_stats", _s._motion_from(info["motion"]))
+		if info.get("lead") is int:
+			_s.pvp_tick_lead = int(info["lead"])   # Débordement : avance de ses ticks sur ceux de l'hôte
 		var mirror: Variant = _s._world.get("events_mirror")
 		if info.get("pacts") is int and mirror is Node:
 			((mirror as Node).get("pacts") as Dictionary)[_s.my_slot] = int(info["pacts"])   # coût du prochain pacte
@@ -101,6 +103,17 @@ func _rpc_request(kind: String, args: Dictionary) -> void:
 		_answer(slot, id, "reroll", bool(rolled.get("ok", false)), str(rolled.get("reason", "")), -1)
 	elif kind == "signal":
 		_guest_signal(slot, args)
+	elif kind == "pvp_send" and args.get("kind") is String and (args["kind"] as String).length() <= 32:
+		# Débordement (lot 10) : envoi demandé par un invité, pour l'équipe de SON héros (jamais une équipe écrite par lui)
+		var arena: Node = _s.match_server.get_parent()
+		var director := arena.get_node_or_null("DebordementDirector") if arena != null else null
+		var hero: Node = _s.match_server.call("hero_in_slot", slot)
+		var team := str(hero.get("pvp_team")) if hero != null and hero.get("pvp_team") != null else ""
+		if director != null and director.has_method("request_send") and team != "":
+			var affix: Variant = args.get("affix", "")
+			director.call("request_send", team, str(args["kind"]), str(affix) if affix is String and (affix as String).length() <= 32 else "")
+	elif kind == "pvp_probe" and is_instance_valid(_s.pvp_probe) and args.get("hits") is Array and (args["hits"] as Array).size() <= 64:
+		_s.pvp_probe.call("on_guest_report", slot, args)   # outil de mesure seulement (tools/net/mesure_pvp.gd)
 	elif kind == "merchant_buy" and args.get("index") is int and args.get("item") is String:
 		_guest_buy(slot, int(args["index"]), str(args["item"]))
 	elif (kind == "offer_shown" or kind == "forge_shown") and args.get("on") is bool:

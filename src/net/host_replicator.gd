@@ -8,6 +8,7 @@ extends RefCounted
 
 const SnapshotCodec := preload("res://src/net/snapshot_codec.gd")
 const EventBatch := preload("res://src/net/event_batch.gd")
+const PvpStateCodec := preload("res://src/net/pvp_state_codec.gd")
 const InputChannel := preload("res://src/net/input_channel.gd")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const NetIds := preload("res://src/net/net_ids.gd")
@@ -82,6 +83,24 @@ var _frames := {}
 ## Dernière trame lue sur chaque héros (identifiant d'instance → trame) : un héros qui attend (pas de pas ce tick) garde
 ## la même, qui n'est pas renvoyée.
 var _last_frames := {}
+## Débordement (lot 10) : directeur du mode suivi, ticks entre deux états (net.json > pvp_state_hz), dernier état envoyé
+## et sa clé de changement, tick du dernier examen.
+var _pvp_director: Node
+var _pvp_period := 12
+## Brèches datées : avance de l'annonce (ticks), dernière paire [ouverte, annonce] envoyée et son tick d'effet.
+var _breach_notice := 60
+var _breach_sent: Array = []
+var _breach_due := 0
+## Un changement arrivé plus de BREACH_EARLY_TICKS avant son tick annoncé est renvoyé avec le tick courant.
+const BREACH_EARLY_TICKS := 2
+## Ticks relus au plus par passage (un passage par instantané : 3 ticks à 20 /s, 4 au repli) ; dernier tick relu.
+const BREACH_SCAN_TICKS := 6
+var _breach_seen := -1
+var _pvp_bytes := PackedByteArray()
+var _pvp_key := PackedByteArray()
+var _pvp_tick := -1000
+## États du Débordement envoyés (mesure).
+var pvp_states_sent := 0
 
 
 ## Commence à suivre l'arène `arena_root` de la partie `match_server` (appelé au départ de la partie de l'hôte).
@@ -90,6 +109,8 @@ func attach(tree: SceneTree, match_server: Node, arena_root: Node, cfg: Dictiona
 	root = arena_root
 	bounds = SnapshotCodec.bounds_from(cfg)
 	max_hits = maxi(int(cfg.get("hits_per_batch_max", MAX_HITS)), 1)
+	_pvp_period = maxi(60 / maxi(int(cfg.get("pvp_state_hz", 5)), 1), 1)
+	_breach_notice = clampi(int(cfg.get("pvp_breach_notice_ticks", 60)), BREACH_SCAN_TICKS, 600)
 	for pair: Array in [[BOSS_PRIORITY - 1, true], [BOSS_PRIORITY + 1, false]]:
 		var gate := Gate.new()
 		gate.name = "NetBossGate%d" % int(pair[0])
@@ -110,6 +131,7 @@ func attach(tree: SceneTree, match_server: Node, arena_root: Node, cfg: Dictiona
 		_link_hero(h)
 		_hero_slots[int(h.get("slot"))] = true   # héros du départ : un départ avant le premier envoi se voit aussi
 	_link_events()
+	_find_pvp()   # Débordement : signaux du mode branchés dès le départ (aucun envoi manqué avant le premier état)
 
 
 func detach(tree: SceneTree) -> void:
@@ -123,6 +145,7 @@ func detach(tree: SceneTree) -> void:
 		if is_instance_valid(link[0]) and (link[0] as Object).is_connected(link[1], link[2]):
 			(link[0] as Object).disconnect(link[1], link[2])
 	_hero_links.clear()
+	_pvp_director = null
 	for g in _gates:
 		if is_instance_valid(g):
 			g.queue_free()
@@ -540,6 +563,8 @@ func full_image(tick: int) -> Array:
 		out.append([EventBatch.E_DOWNS, server.call("downed")])
 	if not _team_key.is_empty():
 		out.append([EventBatch.E_TEAM, _team_key])
+	if not _pvp_bytes.is_empty():
+		out.append([EventBatch.E_PVP, _pvp_bytes])
 	return out
 
 
@@ -598,6 +623,7 @@ func _watch_changes(tick: int) -> void:
 		if list != _team_key:
 			_team_key = list
 			_events.append([EventBatch.E_TEAM, list])
+	_watch_pvp(tick)
 	var wm := root.get_node_or_null("WaveManager") if is_instance_valid(root) else null
 	var streak: Variant = server.get("streak")
 	var pause: Array = wm.call("break_status") if wm != null and wm.has_method("break_status") else [-1, 0]
@@ -614,6 +640,105 @@ func _watch_changes(tick: int) -> void:
 		_last_status_tick = tick
 		_events.append([EventBatch.E_STATUS, tick, status[0], status[1], status[2], status[3], status[4], status[5],
 			status[6], status[7]])
+
+
+## Débordement (lot 10) : état du mode `pvp_state_hz` fois par seconde, envoyé seulement s'il a changé
+## (`PvpStateCodec.change_key`) ; envois, malédictions, cadeaux et boss commun partent en événements ponctuels dès
+## qu'ils arrivent (signaux du directeur, branchés une fois).
+func _watch_pvp(tick: int) -> void:
+	if not _find_pvp():
+		return
+	_watch_breach(tick)
+	if tick - _pvp_tick < _pvp_period and not bool(_pvp_director.get("finished")):
+		return
+	_pvp_tick = tick
+	var bytes := PvpStateCodec.encode(_pvp_director.call("net_state"))
+	var key := PvpStateCodec.change_key(bytes)
+	if key == _pvp_key:
+		return
+	_pvp_key = key
+	_pvp_bytes = bytes
+	pvp_states_sent += 1
+	_events.append([EventBatch.E_PVP, bytes])
+
+
+## Brèches datées (lot 10, juge P0-2) : la collision des portails doit basculer chez l'invité au MÊME tick de simulation
+## que chez l'hôte, or son héros prédit est en avance sur l'hôte. L'horaire étant connu, chaque changement (ouverte,
+## annonce) est donc envoyé `pvp_breach_notice_ticks` ticks AVANT son effet, avec son tick d'effet ; l'invité le
+## garde et bascule quand sa prédiction atteint ce tick (`debordement_mirror.gd > tick_breaches`). Tick d'effet = premier
+## tick dont le pas des héros voit la nouvelle collision : le directeur passe APRÈS les héros, donc son tick + 1.
+## `_on_breach_now` couvre un changement non annoncé (horloge décalée par un essai) : envoyé avec le tick courant.
+func _watch_breach(tick: int) -> void:
+	if not _pvp_director.has_method("breach_ahead"):
+		return
+	# `build` ne passe qu'aux ticks d'instantané : chaque tick écoulé depuis le dernier passage est relu, pour que le
+	# tick d'effet annoncé soit exact (et non en retard d'un ou deux ticks)
+	if _breach_seen < 0:
+		# premier passage : l'état présent d'abord, daté de maintenant (invité aligné dès le départ)
+		var now: Dictionary = _pvp_director.call("breach_ahead", 0)
+		_breach_sent = [bool(now.get("open", false)), bool(now.get("warn", false))]
+		_breach_due = tick
+		_events.append([EventBatch.E_PVP_EVT, "breach", [_breach_sent[0], _breach_sent[1], tick]])
+	for j in range(maxi(_breach_seen + 1, tick - BREACH_SCAN_TICKS), tick + 1):
+		var ahead: Dictionary = _pvp_director.call("breach_ahead", _breach_notice - (tick - j))
+		var pair := [bool(ahead.get("open", false)), bool(ahead.get("warn", false))]
+		if pair != _breach_sent:
+			_breach_sent = pair
+			_breach_due = j + _breach_notice + 1
+			_events.append([EventBatch.E_PVP_EVT, "breach", [pair[0], pair[1], _breach_due]])
+	_breach_seen = tick
+
+
+func _on_breach_now(open: bool, warn: bool) -> void:
+	var tick := int(server.get("tick")) if is_instance_valid(server) else 0
+	if [open, warn] == _breach_sent and tick >= _breach_due - BREACH_EARLY_TICKS:
+		return   # annoncé, et arrivé à son tick
+	_breach_sent = [open, warn]
+	_breach_due = tick + 1
+	_events.append([EventBatch.E_PVP_EVT, "breach", [open, warn, _breach_due]])
+
+
+## Vrai si la partie a un directeur de Débordement ; ses signaux sont branchés à la première rencontre.
+func _find_pvp() -> bool:
+	if is_instance_valid(_pvp_director):
+		return true
+	_pvp_director = root.get_node_or_null("DebordementDirector") if is_instance_valid(root) else null
+	if _pvp_director == null or not _pvp_director.has_method("net_state"):
+		_pvp_director = null
+		return false
+	_link_pvp(_pvp_director)
+	return true
+
+
+func _link_pvp(d: Node) -> void:
+	var push := func(kind: String, args: Array) -> void:
+		_events.append([EventBatch.E_PVP_EVT, kind, args])
+	_hook(d, "send_launched", func(team: String, kind: String, units: int) -> void:
+		push.call("send_launched", [team, kind, units]))
+	_hook(d, "send_resolved", func(team: String, kind: String, ok: bool, reason: String) -> void:
+		if not ok:   # un envoi accepté s'annonce par `send_launched` ; seul le refus doit revenir au demandeur
+			push.call("send_resolved", [team, kind, ok, reason]))
+	_hook(d, "curse_changed", func(team: String, kind: String, active: bool, sender: String) -> void:
+		push.call("curse_changed", [team, kind, active, sender]))
+	_hook(d, "gift_resolved", func(team: String, outcome: Dictionary, exploded: bool) -> void:
+		var key := "gold" if outcome.has("gold") else ("petards" if outcome.has("petards") else "")
+		push.call("gift_resolved", [team, key, int(outcome.get(key, 0)), exploded]))
+	if d.has_signal("breaches_changed"):
+		_hook(d, "breaches_changed", _on_breach_now)
+	var cb: Variant = d.get("centre_boss")
+	if cb is Node:
+		_hook(cb as Node, "appeared", func(boss: Node, slot: int) -> void:
+			var data: Variant = boss.get("boss") if is_instance_valid(boss) else null
+			push.call("boss_appeared", [str((data as Dictionary).get("name", "hud.boss")) if data is Dictionary else "hud.boss", slot]))
+		_hook(cb as Node, "defeated", func(winner: String, _damage: Dictionary, reward: Dictionary) -> void:
+			push.call("boss_defeated", [winner, float(reward.get("rancune", 0.0)), float(reward.get("repair", 0.0))]))
+		_hook(cb as Node, "withdrew", func() -> void: push.call("boss_withdrew", []))
+
+
+## Branche `cb` sur le signal `sig` de `source` et le note pour le débrancher à la fin (`detach`).
+func _hook(source: Node, sig: String, cb: Callable) -> void:
+	source.connect(sig, cb)
+	_hero_links.append([source, sig, cb])
 
 
 ## Progression d'une stèle (pas de 1/50) et présence d'un sauveteur (lueur de progression au-dessus du repos).

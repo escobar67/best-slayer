@@ -196,6 +196,17 @@ func clock() -> float:
 	return t + clock_offset_s
 
 
+## État des Brèches dans `ticks` ticks d'après l'horaire (forme de `Rules.breach_state`), calculé comme `clock()` le
+## sera à ce tick-là (même division, pas d'addition de secondes : aucun tick d'écart à la frontière). L'hôte en ligne
+## annonce ainsi chaque changement en avance, avec son tick d'effet (`host_replicator.gd > _watch_breach`).
+func breach_ahead(ticks: int) -> Dictionary:
+	if not is_instance_valid(server) or not ("tick" in server):
+		return Rules.breach_state(clock(), deb)
+	var bonus := int(server.get("break_bonus_ticks")) if "break_bonus_ticks" in server else 0
+	var future := maxi(int(server.get("tick")) - bonus + maxi(ticks, 0), 0)
+	return Rules.breach_state(float(future) / float(Engine.physics_ticks_per_second) + clock_offset_s, deb)
+
+
 func foreuse(team: String) -> Node:
 	if layout_node == null:
 		return null
@@ -313,6 +324,33 @@ func _is_defended(team: String) -> bool:
 		if d.length() < r:
 			return true
 	return false
+
+
+## État du mode pour les invités d'une partie en ligne (lot 10 ; forme de `PvpStateCodec.blank`) : lu par
+## `host_replicator.gd`, 5 fois par seconde, encodé par `pvp_state_codec.gd`. Lecture seule : ne change rien à la partie.
+func net_state() -> Dictionary:
+	var teams := {}
+	for team: String in Rules.TEAMS:
+		var f := foreuse(team)
+		var active := {}
+		for kind: String in (curses.get(team, {}) as Dictionary):
+			active[kind] = curse_seconds_left(team, kind)
+		var menu: Array = []
+		for e: Dictionary in menu_entries(team):
+			menu.append(str(e["reason"]))
+		teams[team] = {"hp": float(f.get("health")) if is_instance_valid(f) else 0.0,
+			"hp_max": float(f.get("max_health")) if is_instance_valid(f) else 0.0, "alive": weighted_alive(team),
+			"rancune": rancune(team), "curses": active, "menu": menu}
+	var boss_on: bool = centre_boss != null and bool(centre_boss.call("alive"))
+	var boss_node: Node = centre_boss.get("boss") if boss_on else null
+	return {"clock": clock(), "wave": int(wave_manager.get("current_wave")) if is_instance_valid(wave_manager) else 0,
+		"threshold": overflow_threshold_now(), "sudden": sudden, "finished": finished, "breach_open": breach_open(),
+		"breach_warn": bool(_breach.get("warn", false)), "breach_index": int(_breach.get("index", -1)),
+		"breach_left": breach_seconds_left(), "next_boss": next_breach_has_boss(), "teams": teams,
+		"boss": {"alive": boss_on, "hp": float(boss_node.get("health")) if boss_node != null else 0.0,
+			"hp_max": float(boss_node.get("max_health")) if boss_node != null else 0.0,
+			"damage": (centre_boss.get("damage") as Dictionary).duplicate() if centre_boss != null else {}},
+		"winner": winner, "reason": end_reason}
 
 
 # --- Boucle --------------------------------------------------------------------------------------

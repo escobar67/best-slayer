@@ -59,6 +59,8 @@ static func _rebind_feedback() -> void:
 static func apply(packet: RefCounted, target: Object) -> int:
 	packet.final_damage = 0
 	if not Rng.is_authority():
+		if packet.base > 0.0 and target != null and is_instance_valid(target):
+			events().hit_predicted.emit(packet, target)   # mesure seulement : rien n'est appliqué chez l'invité
 		return 0  # le serveur seul applique les dégâts (GDD Combat CA-11)
 	if halted():
 		return 0  # partie finie : plus aucun dégât, ni au héros ni aux ennemis

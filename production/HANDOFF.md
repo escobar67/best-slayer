@@ -11,6 +11,47 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-16 (Claude, lot 10 v2, branche locale `lot10-work`, commits NON poussés, data_version 263) :
+  **Corrections après l'avis du juge réseau (5/10)**, Story PVP-LOT10. Rembobinage : seuls les coups directs d'un
+  héros invité (`HitQuery.direct(hero)` dans `hero_attack`, `hero_moves`, `hero_plunge`, `hero_rush`), jamais les
+  projectiles ni les effets différés ; recul = RTT + interpolation + tampon, plafond 150 ms inchangé (atteint dès
+  17 ms de RTT) ; positions de fin de tick (150 ms exacts) ; fermeture de Brèche jugée au tick rembobiné
+  (`PvpHeroCombat.judge_at`). Brèches datées par tick (`E_PVP_EVT "breach"`, `net.json > pvp_breach_notice_ticks`),
+  appliquées au tick prédit chez l'invité (`debordement_mirror.gd`). Interpolation d'au moins 2 périodes
+  d'instantané (100 ms à 20 Hz). Retour local de touche chez l'invité (`pvp.json > combat > predicted_hit`).
+  Invité coupé en PvP : un bot tient son héros (`net_tick.gd > _relief_frame`). Pings numérotés, motif de menu
+  inconnu = refus, formes des événements PvP vérifiées. Outil : appariement par identifiant, justesse de visée,
+  `--no-fallback`. ADR-0015 corrigé (section « Précisions du 2026-12-16 »). Chiffres :
+  `production/qa/net/mesure-pvp-2026-12-16.md`. **Reste** : 17 à 38 % des coups prédits sont refusés par l'hôte
+  (causes non séparées) ; ENet voit 3 à 8 % de fausse perte en local et déclenche le repli à 15 Hz (réglage coop,
+  ADR-0016, non touché) ; tirs de Brèche et Sévère non rembobinés ; pas d'horodatage `render_tick` côté client ;
+  gigue, 3 invités et Windows non mesurés ; fichiers `.gd.uid` des nouveaux scripts à générer par l'éditeur.
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 10, branche locale `lot10-work`, commits NON poussés) :
+  **Débordement en ligne : profil réseau, compensation de latence, mesure chiffrée** (Story PVP-LOT10 ; juge :
+  « branché au PvP : rien »). Prototype 2v2 en ligne, pas une livraison réseau complète.
+  Profil : mode `debordement` accepté par le salon (`net_lobby.gd` : `PVP_MODE`, `with_bots`) et par `--mode`
+  (`net_launch.gd`) ; carte du mode, `team_mode` pvp, places libres tenues par des bots de l'hôte
+  (`net.json > pvp_bot_heroes`). État du mode encodé par `src/net/pvp_state_codec.gd` (pur), envoyé 5 fois par seconde
+  s'il change (`EventBatch.E_PVP`, `host_replicator.gd > _watch_pvp`) ; envois, malédictions, cadeaux, boss commun en
+  événements ponctuels (`E_PVP_EVT`). Chez l'invité : `src/gameplay/pvp/debordement_mirror.gd`, même API de lecture
+  que le directeur, le HUD s'y branche tel quel (`wave_manager.gd > _setup_versus_mirror`). Envoi d'un invité :
+  demande `pvp_send`, décidée par l'hôte pour l'équipe de SON héros. Fin : l'hôte envoie l'équipe gagnante, chaque
+  invité en tire son résultat (`NetSession.pvp_result`). Protocole 6.
+  Compensation : `src/net/pvp_rewind.gd` + `HitQuery.rewind` ; l'hôte note les héros à chaque tick ; un coup d'un héros
+  piloté par un invité juge les héros adverses à leur position passée (RTT/2 + `pvp_interp_delay_ms` 66 + tampon,
+  plafond `pvp_rewind_max_ms` 150 : deux valeurs PROVISOIRES, question posée à Juan David), forme du coup décalée,
+  aucun corps déplacé ; hôte, bots, monstres, projectiles : inchangés. RTT mesuré par l'application
+  (`_rpc_ping` / `_rpc_pong`, `net_tick.gd`). data_version 261.
+  Mesure : `tools/net/mesure_pvp.gd` (+ `mesure_pvp_probe.gd`, `mesure_pvp.sh`, `mesure_pvp.bat`) ; chiffres et
+  commande Windows dans `production/qa/net/mesure-pvp-2026-12-16.md`.
+  Tests : `tests/unit/net/pvp_state_codec_test.gd`, `pvp_rewind_test.gd`, `mesure_pvp_test.gd`,
+  `tests/integration/net/pvp_replication_test.gd` ; unit/net + unit/pvp + unit/data 407 verts, integration/net +
+  integration/pvp 225 verts. Aucune capture.
+  **Reste** : entrée du mode dans le menu (salon : choix « Débordement ») ; Chair lourde non prédite chez l'invité
+  (saut et dash ralentis par l'hôte seul → corrections) ; reconnexion en PvP non essayée ; rembobinage par décalage de
+  la requête (pas un test géométrique pur) ; coups fantômes mesurés mais leurs causes non séparées (réseau, garde,
+  invulnérabilité, Brèche qui ferme) ; mesure à refaire sur Windows à 4 postes (`--clients=3`) ; fichiers `.uid` des
+  nouveaux scripts à créer par l'éditeur ; GDD `multijoueur-pvp.md` et ADR-0015 à aligner après la décision 66 / 150.
 - 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 6, branche locale `lot6-work`, commits NON poussés) :
   **entrée dans le jeu, salon 2v2 et écran de fin du Débordement** (Story PVP-LOT6 ; juge : « aucune entrée dans le
   jeu : F6 éditeur seulement », « résultat par équipe », « écran de fin PvP »). Accueil : entrée « Débordement (2v2) »

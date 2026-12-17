@@ -178,6 +178,12 @@ rembobinage = `RTT/2 + interp_delay_ms + jitter_buffer_ticks × 16,7 ms`, plafon
 **250 ms en coop PVE** (= l'historique). **Écart signalé** : le GDD `combat-et-degats.md` F10 fixe 150 ms au plus pour le
 PVP au corps à corps, valeur de design maintenue jusqu'à décision de Juan David (décision 6 de `technique.md`).
 
+> **Corrigé le 2026-12-16** (juge extérieur du lot 10, P1-1) : la formule ci-dessus est trop courte de RTT/2. L'invité
+> voit le monde avec le retard du trajet descendant (RTT/2) plus l'interpolation, et son entrée met encore RTT/2 à
+> monter, plus le tampon d'entrées de l'hôte. Le bon recul est `RTT + délai d'interpolation + tampon d'entrées`
+> (`prediction_buffer_target` ticks pour un héros prédit, et non `jitter_buffer_ticks`). Voir « Précisions du
+> 2026-12-16 » plus bas. Le rembobinage de la coop PVE n'est toujours pas branché : rien à corriger dans le code coop.
+
 ## Précisions du 2026-11-22 (Réplication E12-E17) — constatées à l'implémentation
 
 - **Horloge d'affichage (E14a, essai du 2026-11-22)** : aucune accélération ni ralenti pour l'interpolation. La moyenne
@@ -368,6 +374,42 @@ PVP au corps à corps, valeur de design maintenue jusqu'à décision de Juan Dav
   processus, test `test_players_start_a_second_match_from_the_same_lobby`). Le premier changement de scène décide :
   l'accueil garde la session (le salon s'y rouvre), toute autre scène la ferme. Un abandon de l'hôte ferme la session
   comme avant. Harnais : `tools/net/run_two.sh replay 15`.
+
+## Précisions du 2026-12-16 (PvP Débordement en ligne, lot 10) — décidées à l'implémentation et après le juge extérieur
+
+- **Recul des coups héros → héros** (`src/net/pvp_rewind.gd`) : `recul = RTT + interpolation PvP + tampon d'entrées`,
+  plafonné par `net.json > pvp_rewind_max_ms` = **150 ms** (choix de Juan David, GDD Combat F10). RTT mesuré par
+  l'application (ping numéroté, l'heure d'envoi reste chez l'hôte). Aucun horodatage du client n'est cru. À 20
+  instantanés par seconde : 100 ms d'interpolation + 33 ms de tampon, le plafond est donc atteint dès **17 ms**
+  d'aller-retour ; au-delà, l'invité vise un adversaire plus ancien que ce que l'hôte accepte de rembobiner, de
+  `RTT − 17 ms`.
+- **Seuls les coups directs sont rembobinés** : mêlée, plongeon, ruée, piqué, annoncés par `HitQuery.direct(héros)`
+  juste avant leur requête. L'attaquant n'est jamais deviné. Projectiles (tête chercheuse comprise), remparts de
+  Brèche, croissants de Sévère, traînées, échos, objets et Second souffle sont jugés au présent, quel que soit leur
+  lanceur. Conséquence connue : Brèche et Sévère, qui frappent à distance, n'ont pas de compensation sur leur attaque
+  de base. Rembobiner un projectile demanderait de figer le recul au tick du tir et de viser la cible rembobinée :
+  non fait, à décider.
+- **Favor-the-shooter borné** : la victime peut être touchée jusqu'à 150 ms après être partie (plus sa propre latence
+  d'affichage). Son esquive et sa garde restent jugées au présent (`Combat.apply`) : une esquive vue chez elle la
+  protège.
+- **Fenêtre de duel** : l'état « Brèche ouverte » est noté à chaque tick avec les positions et jugé au tick
+  rembobiné. Un invité a la même fenêtre que l'hôte, décalée de son recul.
+- **Interpolation en PvP** : `pvp_interp_delay_ms` (66) n'est jamais appliqué sous 2 périodes d'instantané, mesurées
+  chez l'invité : 100 ms à 20 /s, 133 ms au repli à 15 /s. 66 ms ne deviendraient effectifs qu'à 30 instantanés par
+  seconde (≈ +50 % de débit descendant) : proposé, non fait.
+- **Brèches datées** : chaque changement de collision des portails part `pvp_breach_notice_ticks` (60) ticks avant son
+  effet, avec son tick d'effet chez l'hôte. L'invité le garde et bascule quand la prédiction de son héros atteint ce
+  tick (l'hôte lui donne l'avance de ses ticks dans l'état du joueur, clé `lead`).
+- **Point 7, effet local immédiat** : chez l'invité, le coup prédit de son héros sur un héros adverse reçoit tout de
+  suite un éclat, un son et un court arrêt sur image du héros local (`pvp.json > combat > predicted_hit`). PV,
+  chiffres et recul restent ceux de l'hôte ; un coup refusé n'est pas annulé à l'écran.
+- **Invité coupé en PvP** (corrige le §10 pour ce mode) : pas de corps immobile et invulnérable. Un bot de l'hôte
+  (`pvp_bot_pilot.gd`) tient le héros jusqu'au retour du joueur ou la fin du délai de grâce.
+- **Constat à traiter hors de ce lot** : la « perte » lue sur ENet (`packet_loss`) vaut 3 à 8 % en boucle locale sans
+  aucune perte (mesure du 2026-12-16, latence et perte simulées à 0). Elle compte les renvois de paquets fiables dont
+  l'accusé arrive après `RTT + 4 × variance` ; le jeu ne sert ENet qu'une fois par image (16,7 ms), l'accusé tarde donc
+  d'une image de temps en temps. Le repli à 15 instantanés par seconde (ADR-0016 point 11, seuil 5 %) se déclenche
+  sur cette fausse perte.
 
 ## Related
 - design/gdd/gestion-de-partie.md

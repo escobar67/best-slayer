@@ -33,7 +33,9 @@ const ArenaLayout := preload("res://src/levels/arena/arena_layout.gd")
 ## (« Rejouer ensemble » : la session reste ouverte).
 ## 5 (2026-12-03, retours du test coop à 3) : trames des héros envoyées aux invités (E_FRAMES) pour qu'ils voient les
 ## attaques des autres joueurs.
-const PROTOCOL_VERSION := 5
+## 6 (2026-12-16, lot 10 du plan PvP) : mode Débordement en ligne (réglages avec bots, E_PVP, E_PVP_EVT, demande
+## « pvp_send », mesure d'aller-retour `_rpc_ping` / `_rpc_pong`, vainqueur par équipe dans la fin de partie).
+const PROTOCOL_VERSION := 6
 ## Taille au plus d'un bonjour ou d'une réponse (octets) : au-delà, message illisible (protection de l'hôte).
 const MAX_BYTES := 1024
 ## Taille d'un secret de reconnexion (octets).

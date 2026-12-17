@@ -39,6 +39,7 @@ const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 const DebordementRules := preload("res://src/gameplay/pvp/debordement_rules.gd")
 const DEBORDEMENT_DIRECTOR := "res://src/gameplay/pvp/debordement_director.gd"
 const DEBORDEMENT_HUD := "res://src/ui/debordement_hud.gd"
+const DEBORDEMENT_MIRROR := "res://src/gameplay/pvp/debordement_mirror.gd"
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const PracticeRules := preload("res://src/gameplay/match/practice_rules.gd")
 
@@ -162,6 +163,8 @@ var mirror_break := [-1, 0]
 ## nœud « DebordementLayout » et que le mode d'équipe est « pvp ». Chaque vague est alors posée en miroir dans les deux
 ## moitiés (`_spawn_with_marker`), suit l'horloge, et ni Faille ni Autel ne s'ouvrent.
 var versus: Node
+## Invité d'un Débordement en ligne (lot 10) : miroir du directeur (`debordement_mirror.gd`), rempli par l'hôte.
+var versus_mirror: Node
 
 
 func _ready() -> void:
@@ -293,6 +296,8 @@ func _start_replica(players: Array, team_mode: String) -> void:
 		if p == Phase.BREAK:
 			Feedback.wave_finale())
 	_focus_local_camera()
+	if team_mode == "pvp":
+		_setup_versus_mirror(heroes)
 	final_boss_id = final_boss_for(mode_cfg, GameData.get_domain("bosses"), Rng.master_seed())
 	_place_recycler_scraps()   # même graine et même décor que l'hôte : mêmes places
 	_player = _local_hero()
@@ -439,6 +444,29 @@ func _setup_versus(party: Array[Node3D]) -> void:
 	var hud := CanvasLayer.new()
 	hud.set_script(load(DEBORDEMENT_HUD))
 	hud.set("director", versus)
+	get_parent().add_child(hud)
+
+
+## Invité d'un Débordement en ligne (lot 10) : mêmes équipes que chez l'hôte (par emplacement), un miroir à la place du
+## directeur et la même interface, branchée sur lui. Rien n'est décidé ici : l'hôte envoie l'état du mode.
+func _setup_versus_mirror(heroes: Array[Node3D]) -> void:
+	var layout_node := get_parent().get_node_or_null("DebordementLayout")
+	if layout_node == null:
+		return
+	for hero in heroes:
+		hero.set("pvp_team", PvpHeroCombat.team_for_slot(int(hero.get("slot"))))
+	HitQuery.pvp_active = true
+	versus_mirror = (load(DEBORDEMENT_MIRROR) as GDScript).new()
+	get_parent().add_child(versus_mirror)
+	versus_mirror.call("setup", self, server, layout_node, float(layout_node.get_meta("half", 30.0)))
+	versus_mirror.set("remote", get_tree().get_first_node_in_group(&"net_session"))
+	var local := _local_hero()
+	if local != null:
+		versus_mirror.set("local_team", str(local.get("pvp_team")))
+	versus_mirror.call("apply_team_colors")
+	var hud := CanvasLayer.new()
+	hud.set_script(load(DEBORDEMENT_HUD))
+	hud.set("director", versus_mirror)
 	get_parent().add_child(hud)
 
 
