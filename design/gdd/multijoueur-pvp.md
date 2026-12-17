@@ -35,7 +35,7 @@ et l'écart change le résultat.
 - **Ténacité** (proposition) : réduction des contrôles quand on en subit plusieurs de suite.
 - **Moitié** : chaque équipe joue dans sa moitié d'arène (mode Débordement).
 - **Rancune** (proposition) : ressource d'équipe gagnée en tuant des monstres, dépensée pour « troller » l'équipe adverse.
-- **Fanal** : objectif à protéger de chaque équipe, une tour-lanterne gothique dont la flamme descend avec ses PV (nom et look choisis par Juan David le 2026-12-17 ; il s'appelait la « Foreuse », d'après la « foreuse de Vulcain » du GDD coop). Les clés de données gardent `foreuse` jusqu'au renommage du code.
+- **Fanal** : objectif à protéger de chaque équipe, une tour-lanterne gothique dont la flamme descend avec ses PV (nom et look choisis par Juan David le 2026-12-17 ; il s'appelait la « Foreuse », d'après la « foreuse de Vulcain » du GDD coop). Clés de données `fanal*` depuis le 2026-12-17 (data_version 270).
 - **Build PVP-niveaux / moyen réel / optimisé** : trois façons de construire son héros, reprises du modèle de
   `multijoueur-pve.md` (A1). *PVP-niveaux* = seulement les offres de niveau (le cas le plus proche d'une partie PVP sans
   Failles ni Autels).
@@ -781,16 +781,16 @@ exemples de D2, F-P9, F-P10 et F-P13. Étude, tableau avant / après et limites 
 |---|---|---|---|---|
 | `end.sudden_death_s` | 1200 (20:00) | 900 (15:00) | 840 – 1200 | Équipes égales : aucun Fanal ne tombait avant 20 min ; la mort subite ouvre la fenêtre visée de 15 à 20 min |
 | `end.timeout_s` | 1500 (25:00) | 1200 (20:00) | 1200 – 1500 | Partie finie à 20 min au plus |
-| `foreuse.sudden_threshold_drop_per_min` | absent | 3 | 2 – 6 | **Règle nouvelle (F-P9)** : en mort subite le seuil baisse de cette valeur par minute, jusqu'au plancher |
-| `foreuse.sudden_threshold_floor` | absent | 12 | 10 – 14 | **Plancher du seuil** : une moitié tenue sous 12 monstres ne déborde jamais, l'avance acquise compte |
-| `foreuse.sudden_cap_per_min` | absent | 0,35 | 0,30 – 0,45 | **Plafond de perte en mort subite** (7 PV/s) : une mort seule coûte au plus 14 % d'un Fanal |
-| `foreuse.sudden_drain_per_min` | absent | 0,25 | 0,10 – 0,30 | **Règle nouvelle, à valider (F-P9)** : usure commune des deux Fanaux en mort subite ; sans elle 80 à 97 % des parties égales finissent au chronomètre |
+| `fanal.sudden_threshold_drop_per_min` | absent | 3 | 2 – 6 | **Règle nouvelle (F-P9)** : en mort subite le seuil baisse de cette valeur par minute, jusqu'au plancher |
+| `fanal.sudden_threshold_floor` | absent | 12 | 10 – 14 | **Plancher du seuil** : une moitié tenue sous 12 monstres ne déborde jamais, l'avance acquise compte |
+| `fanal.sudden_cap_per_min` | absent | 0,35 | 0,30 – 0,45 | **Plafond de perte en mort subite** (7 PV/s) : une mort seule coûte au plus 14 % d'un Fanal |
+| `fanal.sudden_drain_per_min` | absent | 0,25 | 0,10 – 0,30 | **Règle nouvelle, à valider (F-P9)** : usure commune des deux Fanaux en mort subite ; sans elle 80 à 97 % des parties égales finissent au chronomètre |
 | `end.draw_window_s` | absent | 1,0 | 0,5 – 2 | **Règle nouvelle (D2 R6)** : match nul seulement si les deux Fanaux tombent à moins de cette durée d'écart |
-| `foreuse.sudden_death_mult` | 2 | 2 | 2 – 3 | Inchangé : à ×4 sans plafond (premier essai du lot 2) une moitié pleine perdait le Fanal en 17 s |
-| `foreuse.overflow_threshold` | 18 | 22 | 18 – 24 | Moins de chutes avant 15 min entre équipes faibles égales : à 22 elles tiennent jusqu'à la mort subite dans 65 % des parties |
-| `foreuse.overflow_per_enemy_s` | 0,4 | 0,6 | 0,4 – 0,6 | Vitesse de la chute en mort subite (avant, le plafond par minute la borne) |
-| `foreuse.overflow_cap_per_min` | 0,15 | 0,20 | 0,12 – 0,20 | Forte contre faible : fin vers 13:00 au lieu de 15:49 |
-| `foreuse.hero_hit_loss` | 1 | 1 | 1 – 1,5 | Inchangé : à 2, « ignorer le boss et frapper le Fanal à deux » gagnait 67 à 87 % contre toute autre stratégie |
+| `fanal.sudden_death_mult` | 2 | 2 | 2 – 3 | Inchangé : à ×4 sans plafond (premier essai du lot 2) une moitié pleine perdait le Fanal en 17 s |
+| `fanal.overflow_threshold` | 18 | 22 | 18 – 24 | Moins de chutes avant 15 min entre équipes faibles égales : à 22 elles tiennent jusqu'à la mort subite dans 65 % des parties |
+| `fanal.overflow_per_enemy_s` | 0,4 | 0,6 | 0,4 – 0,6 | Vitesse de la chute en mort subite (avant, le plafond par minute la borne) |
+| `fanal.overflow_cap_per_min` | 0,15 | 0,20 | 0,12 – 0,20 | Forte contre faible : fin vers 13:00 au lieu de 15:49 |
+| `fanal.hero_hit_loss` | 1 | 1 | 1 – 1,5 | Inchangé : à 2, « ignorer le boss et frapper le Fanal à deux » gagnait 67 à 87 % contre toute autre stratégie |
 | `max_sent_alive` | 12 | 20 | 12 – 24 | 12 était sous le seuil de débordement : les envois seuls ne faisaient jamais déborder |
 | `troll_max_per_60s` / `troll_cooldown_s` | 5 / 10 s | 8 / 7 s | 5 – 8 / 7 – 10 | Les équipes rapides étaient limitées par le nombre d'envois, pas par leur Rancune |
 | `boss_hp_per_h` | 1750 | 1750 | 1600 – 2000 | Inchangé : boss commun tué en 26 à 29 s par deux héros moyens, trajet compris (cible 25 à 30 s) |

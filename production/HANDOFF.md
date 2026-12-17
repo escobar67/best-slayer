@@ -4133,8 +4133,10 @@
   (47 k tris), `src/gameplay/pvp/fanal_look.gd` (flamme qui DESCEND avec les PV, Faille qui MONTE avec la pression,
   vitraux, pinacles, flèche), shaders `fanal_matiere|verre|flamme.gdshader`, réglages `pvp.json > fanal_look`, tests
   `tests/unit/pvp/fanal_look_test.gd`, captures `tools/qa/capture_fanal.gd`, GDD multijoueur-pvp.md renommé. Carottier
-  retiré (foreuse_look.gd, shaders foreuse_*, GLB, build_foreuse.py). Étape 2, APRÈS la fusion du fil « Simplifier le
-  HUD du PvP » : renommer code (`foreuse.gd`, groupe `pvp_foreuse`, clés `foreuse*` des données), HUD et .po fr/en.
+  retiré (foreuse_look.gd, shaders foreuse_*, GLB, build_foreuse.py). Étape 2 (même PR 430, après la fusion du HUD
+  allégé PR 431) : code renommé (`fanal.gd`, groupe `pvp_fanal`, clés `fanal*` de pvp.json / arena_debordement.json /
+  hud.json, `opening_fanal_*`, sons `pvp_fanal_*`), textes fr « le Fanal / les Fanaux », en « Beacon » ; data_version 270.
+  `tools/balance/pvp/RESULTATS.md` garde « Foreuse » (rapport daté).
 - 2026-12-17 (Claude, tâche planifiée de nuit, branche `claude/nuit-1217-volant` partie de `claude/nuit-1216-soigneur`) :
   **[En cours] nouvel ennemi Volant** (réponse de Juan David au questionnaire du 13 : « soigneur, volant »), PR 427,
   commits poussés. À fusionner après la PR 416 (Soigneur).
