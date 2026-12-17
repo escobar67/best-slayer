@@ -12,6 +12,7 @@ const TopBar := preload("res://src/ui/pvp/pvp_top_bar.gd")
 const SendsMenu := preload("res://src/ui/pvp/pvp_sends_menu.gd")
 const Kit := preload("res://src/ui/pvp/pvp_forge_draw.gd")
 const UiFonts := preload("res://src/core/ui_fonts.gd")
+const Hud := preload("res://src/ui/debordement_hud.gd")
 
 const CFG := {
 	"fade_s": 0.5,
@@ -187,7 +188,8 @@ func _views(view: Vector2, cfg: Dictionary) -> Dictionary:
 	return {"overlay": overlay, "top": top, "menu": menu}
 
 
-## Zones de messages, demande de confirmation, Rancune et bandeau haut : aucune ne recouvre l'autre, à 1080p comme à 900p.
+## Zones de messages, demande de confirmation, Rancune, pastilles des joueurs et bandeau haut : aucune ne recouvre
+## l'autre, à 1080p comme à 900p (HUD PvP v2 : fil en haut à droite, Rancune contre les capacités).
 func test_message_zones_never_overlap_on_screen() -> void:
 	if GameData.get_state() == GameData.State.NOT_LOADED:
 		GameData.load_all()
@@ -197,15 +199,19 @@ func test_message_zones_never_overlap_on_screen() -> void:
 		var overlay: Control = v["overlay"]
 		var top: Control = v["top"]
 		top.set("state", {"compact": 0.0})
+		overlay.set("state", {"stack_bottom": float(top.call("stack_bottom"))})
 		var zones: Dictionary = (cfg["messages"] as Dictionary)["zones"]
 		var rects: Array = []
 		for zone: String in zones:
 			for row in int((zones[zone] as Dictionary)["max_visible"]):
 				rects.append([zone, overlay.call("zone_rect", zone, row)])
 		rects.append(["rancune", overlay.call("rancune_plate")])
+		rects.append(["capacités", overlay.call("skills_rect")])
 		rects.append(["confirmation", overlay.call("confirm_rect")])
 		rects.append(["foreuse", top.call("gauge_rect", "mine")])
 		rects.append(["foreuse adverse", top.call("gauge_rect", "theirs")])
+		rects.append(["joueurs", top.call("players_rect", "mine")])
+		rects.append(["joueurs adverses", top.call("players_rect", "theirs")])
 		rects.append(["horloge", top.call("clock_rect")])
 		for i in rects.size():
 			for j in range(i + 1, rects.size()):
@@ -215,21 +221,51 @@ func test_message_zones_never_overlap_on_screen() -> void:
 
 
 ## Juge du lot 5, P0-4 : pendant le boss commun, tout le bandeau tient en `compact.max_bottom_px` (200 px) et les
-## Foreuses ne passent pas sous la barre du boss.
+## Foreuses ne passent pas sous la barre du boss. HUD PvP v2 : ni la jauge ni ses pastilles n'entrent dans la place de
+## la série du HUD de combat (haut gauche, `compact.left_reserve_px`), et le fil des événements passe dessous.
 func test_compact_stack_during_common_boss_stays_under_200_px() -> void:
 	if GameData.get_state() == GameData.State.NOT_LOADED:
 		GameData.load_all()
 	var cfg: Dictionary = GameData.get_domain("hud").get("pvp_hud", {})
 	var limit := float((cfg["compact"] as Dictionary)["max_bottom_px"])
+	var reserve := float((cfg["compact"] as Dictionary)["left_reserve_px"])
 	var boss_half := float(GameData.get_domain("hud")["boss_bar"]["width_px"]) * 0.5
 	for view: Vector2 in [Vector2(1920, 1080), Vector2(1600, 900)]:
-		var top: Control = _views(view, cfg)["top"]
+		var v := _views(view, cfg)
+		var top: Control = v["top"]
 		top.set("state", {"compact": 1.0})
 		assert_float(float(top.call("stack_bottom"))).is_less_equal(limit)
 		var mine: Rect2 = top.call("gauge_rect", "mine")
 		var theirs: Rect2 = top.call("gauge_rect", "theirs")
 		assert_float(mine.end.x).is_less_equal(view.x * 0.5 - boss_half)
 		assert_float(theirs.position.x).is_greater_equal(view.x * 0.5 + boss_half)
+		assert_float(mine.position.x).is_greater_equal(reserve)
+		assert_float((top.call("players_rect", "mine") as Rect2).position.x).is_greater_equal(reserve)
+		var overlay: Control = v["overlay"]
+		overlay.set("state", {"stack_bottom": float(top.call("stack_bottom")), "compact": 1.0})
+		for row in 2:
+			var feed_r: Rect2 = overlay.call("zone_rect", "feed", row)
+			assert_bool(feed_r.intersects(theirs)).is_false()
+			assert_bool(feed_r.intersects(top.call("players_rect", "theirs") as Rect2)).is_false()
+
+
+## HUD PvP v2, point 1 : les jauges sont resserrées vers l'horloge ; hors boss, la série du HUD de combat (haut gauche,
+## jusqu'à `compact.left_reserve_px`) ne touche plus notre jauge.
+func test_gauges_hug_the_clock_and_leave_the_streak_free() -> void:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	var cfg: Dictionary = GameData.get_domain("hud").get("pvp_hud", {})
+	var reserve := float((cfg["compact"] as Dictionary)["left_reserve_px"])
+	for view: Vector2 in [Vector2(1920, 1080), Vector2(1600, 900)]:
+		var top: Control = _views(view, cfg)["top"]
+		top.set("state", {"compact": 0.0})
+		var mine: Rect2 = top.call("gauge_rect", "mine")
+		var theirs: Rect2 = top.call("gauge_rect", "theirs")
+		var clock: Rect2 = top.call("clock_rect")
+		assert_float(mine.position.x).is_greater_equal(reserve)
+		assert_float(clock.position.x - mine.end.x).is_less_equal(20.0)   # collée à l'horloge
+		assert_float(theirs.position.x - clock.end.x).is_less_equal(20.0)
+		assert_float(mine.size.x).is_less_equal(300.0)
 
 
 ## Juge du lot 5, P0-3 : à 1080p le menu d'envois reste sous le réticule (milieu de l'écran).
@@ -265,3 +301,197 @@ func test_long_text_is_cut_at_a_word() -> void:
 	assert_bool(text.begins_with(kept)).is_true()
 	assert_bool(text.substr(kept.length(), 1) == " ").is_true()
 	assert_float(Kit.text_width(font, cut, 22)).is_less_equal(240.0)
+
+
+## HUD PvP v2, point 3 : la ligne du débordement ne revient pas quand la pression oscille autour du seuil
+## (22 → 23 → 22 → 23) ; elle revient après `overflow_rearm_s`.
+func test_overflow_line_is_not_repeated_while_pressure_oscillates() -> void:
+	var rearm := 12.0
+	assert_bool(Model.overflow_line_due(true, false, 10.0, -INF, rearm)).is_true()     # premier débordement
+	assert_bool(Model.overflow_line_due(true, true, 10.5, 10.0, rearm)).is_false()     # il dure : rien de neuf
+	assert_bool(Model.overflow_line_due(false, true, 11.0, 10.0, rearm)).is_false()    # 23 → 22
+	assert_bool(Model.overflow_line_due(true, false, 12.0, 10.0, rearm)).is_false()    # 22 → 23 : anti-rebond
+	assert_bool(Model.overflow_line_due(true, false, 22.0, 10.0, rearm)).is_true()     # 12 s plus tard : de nouveau
+
+
+## HUD PvP v2, point 3, dans la vue : une pression qui oscille 22 → 23 → 22 → 23 pendant 10 s ne pose qu'UNE ligne
+## courte en haut (zone « breach », 2 s) ; aucun bandeau dans la zone centrale « alert ».
+func test_overflow_oscillation_shows_one_short_line_and_no_banner() -> void:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	var cfg: Dictionary = GameData.get_domain("hud").get("pvp_hud", {})
+	var hud: CanvasLayer = auto_free(Hud.new())
+	hud.set("cfg", cfg)
+	var feed: RefCounted = Feed.new(cfg["messages"])
+	hud.set("feed", feed)
+	var pushes := 0
+	for step in 20:   # une demi-seconde par pas, la moitié du temps au-dessus du seuil
+		var over := step % 2 == 0
+		var sides := {"mine": {"notches": {"overflowing": over, "over": 1 if over else 0}},
+			"theirs": {"notches": {"overflowing": false, "over": 0}}}
+		var before := (feed.call("lines", "breach") as Array).size() + (feed.call("waiting", "breach") as Array).size()
+		hud.call("_update_overflow", sides)
+		var after := (feed.call("lines", "breach") as Array).size() + (feed.call("waiting", "breach") as Array).size()
+		pushes += maxi(after - before, 0)
+		assert_array(feed.call("lines", "alert")).is_empty()
+		hud.set("_hud_t", 0.5 * float(step + 1))   # horloge du HUD (une demi-seconde par pas)
+		feed.call("tick", 0.5)
+	assert_int(pushes).is_equal(1)
+	assert_float(float(((cfg["messages"] as Dictionary)["kinds"] as Dictionary)["overflow"]["seconds"])).is_equal(2.0)
+
+
+## HUD PvP v2, point 5 : une pastille par joueur, sous la jauge de SON équipe, rangée depuis le bord extérieur, sans
+## chevauchement, même avec trois adversaires ; « À TERRE » s'écrit dans les deux camps.
+func test_player_pills_sit_under_their_team_gauge() -> void:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	var cfg: Dictionary = GameData.get_domain("hud").get("pvp_hud", {})
+	var roster := [{"name": "Sévère", "ally": true, "ratio": 0.6, "down": false},
+		{"name": "Brèche", "ally": false, "ratio": 1.0, "down": true},
+		{"name": "Demain-9", "ally": false, "ratio": 1.0, "down": false},
+		{"name": "Fantassin", "ally": false, "ratio": 1.0, "down": false}]
+	for view: Vector2 in [Vector2(1920, 1080), Vector2(1600, 900)]:
+		for compact: float in [0.0, 1.0]:
+			var top: Control = _views(view, cfg)["top"]
+			top.set("state", {"compact": compact, "roster": roster})
+			for side: String in ["mine", "theirs"]:
+				var gauge: Rect2 = top.call("gauge_rect", side)
+				var row: Rect2 = top.call("players_rect", side)
+				var pills: Array = top.call("player_rects", side)
+				assert_int(pills.size()).is_equal(1 if side == "mine" else 3)
+				assert_float(row.position.y).is_greater_equal(gauge.end.y)
+				for i in pills.size():
+					var p: Rect2 = pills[i]
+					assert_bool(row.encloses(p)).override_failure_message("pastille %d hors de sa rangée (%s)" % [i, side]).is_true()
+					for j in range(i + 1, pills.size()):
+						assert_bool(p.intersects(pills[j] as Rect2)).is_false()
+				# rangée depuis le bord extérieur : la nôtre part de la gauche, l'adverse de la droite
+				if side == "mine":
+					assert_float((pills[0] as Rect2).position.x).is_equal(row.position.x)
+				else:
+					assert_float((pills[0] as Rect2).end.x).is_equal_approx(row.end.x, 0.01)
+	var top: Control = _views(Vector2(1920, 1080), cfg)["top"]
+	top.set("state", {"compact": 0.0, "roster": roster})
+	assert_str(str(top.call("player_label", roster[1], 400.0))).contains(tr("pvp.hud.down"))
+	assert_str(str(top.call("player_label", roster[1], 400.0))).contains("Brèche")
+	assert_str(str(top.call("player_label", roster[1], 30.0))).is_equal(tr("pvp.hud.down"))   # étroite : l'état prime
+	var ally_down := {"name": "Sévère", "ally": true, "down": true}
+	assert_str(str(top.call("player_label", ally_down, 400.0))).contains(tr("pvp.hud.down"))
+
+
+func test_players_layout_shrinks_inside_its_row() -> void:
+	var row := Rect2(100, 50, 200, 28)
+	var rects := Model.players_layout([120.0, 120.0], row, false, 8.0)
+	assert_float((rects[0] as Rect2).position.x).is_equal(100.0)
+	assert_float((rects[1] as Rect2).end.x).is_less_equal(300.0)
+	assert_bool((rects[0] as Rect2).intersects(rects[1] as Rect2)).is_false()
+	var right := Model.players_layout([60.0], row, true, 8.0)
+	assert_float((right[0] as Rect2).end.x).is_equal(300.0)
+	assert_array(Model.players_layout([], row, true, 8.0)).is_empty()
+
+
+## HUD PvP v2, point 7 : rangée basse d'envois ; chaque refus a son étiquette visible (une ou deux lignes qui tiennent
+## dans la case), un envoi permis n'en a pas, l'attente de l'accord d'un allié ne répète rien sur les cases.
+func test_sends_row_shows_every_refusal_on_its_cell() -> void:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	var cfg: Dictionary = GameData.get_domain("hud").get("pvp_hud", {})
+	var cell_w := float((cfg["menu"] as Dictionary)["cell_w_px"])
+	var tag_px := int((cfg["menu"] as Dictionary)["tag_px"])
+	var entries := [{"kind": "pack", "price": 7, "units": 4, "ok": true, "reason": ""},
+		{"kind": "barrage", "price": 8, "units": 3, "ok": false, "reason": "funds"},
+		{"kind": "petards", "price": 8, "units": 4, "ok": false, "reason": "full"},
+		{"kind": "wall", "price": 9, "units": 2, "ok": false, "reason": "cap"},
+		{"kind": "champion", "price": 20, "units": 1, "ok": false, "reason": "locked", "unlock_s": 180.0, "affixes": ["rapide"]},
+		{"kind": "gift", "price": 5, "units": 0, "ok": false, "reason": "cooldown", "cooldown_left": 6.0},
+		{"kind": "curse_fog", "price": 15, "units": 0, "ok": false, "reason": "active"},
+		{"kind": "curse_heavy", "price": 15, "units": 0, "ok": false, "reason": "unconfirmed"},
+		{"kind": "miniboss", "price": 40, "units": 1, "ok": false, "reason": "bizarre", "confirm": true}]
+	for view: Vector2 in [Vector2(1920, 1080), Vector2(1600, 900)]:
+		var menu: Control = _views(view, cfg)["menu"]
+		menu.set("entries", entries)
+		menu.set("rancune", 5.0)
+		menu.set("now", 100.0)
+		var font := UiFonts.celeste_tech()
+		for i in entries.size():
+			var lines: PackedStringArray = menu.call("tag_lines", i)
+			if bool((entries[i] as Dictionary)["ok"]):
+				assert_int(lines.size()).is_equal(0)
+				continue
+			assert_int(lines.size()).override_failure_message("envoi %d sans étiquette" % i).is_between(1, 2)
+			for l: String in lines:
+				assert_float(Kit.text_width(font, l, tag_px)).override_failure_message("« %s » sort de la case" % l).is_less_equal(cell_w - 6.0)
+			var cell: Rect2 = menu.call("cell_rect", i)
+			assert_bool(Rect2(Vector2.ZERO, view).encloses(cell)).is_true()
+			if i > 0:
+				assert_bool(cell.intersects(menu.call("cell_rect", i - 1) as Rect2)).is_false()
+		assert_str(str(menu.call("tag_text", entries[1]))).is_equal(tr("pvp.tag.funds").format({"n": 3}))
+		assert_str(str(menu.call("tag_text", entries[4]))).contains("1:20")   # ouvre dans 1:20
+		assert_str(str(menu.call("tag_text", entries[5]))).contains("0:06")   # recharge chiffrée
+		menu.set("pending_left", 5.0)
+		for i in entries.size():
+			assert_int((menu.call("tag_lines", i) as PackedStringArray).size()).is_equal(0)
+		# la ligne de la case choisie est au-dessus de la rangée, sous le réticule
+		var d: Rect2 = menu.call("detail_rect")
+		assert_float(d.end.y).is_less_equal((menu.call("cell_rect", 1) as Rect2).position.y)
+		assert_float(d.position.y).is_greater(view.y * 0.5)
+
+
+## HUD PvP v2, point 11 : le nom d'un repère n'est jamais coupé au bord de l'écran.
+func test_marker_name_stays_inside_the_screen() -> void:
+	assert_float(Model.marker_left(30.0, 140.0, 1600.0, 12.0)).is_equal(12.0)
+	assert_float(Model.marker_left(1590.0, 140.0, 1600.0, 12.0)).is_equal(1600.0 - 12.0 - 140.0)
+	assert_float(Model.marker_left(800.0, 140.0, 1600.0, 12.0)).is_equal(730.0)
+
+
+## Un allié loin devant (repère projeté en haut de l'écran) : son nom reste sous les pastilles des joueurs au lieu de
+## passer dessous (capture de la mort subite du 2026-12-17).
+func test_marker_stays_under_the_player_pills() -> void:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	var cfg: Dictionary = GameData.get_domain("hud").get("pvp_hud", {})
+	var top: Control = _views(Vector2(1600, 900), cfg)["top"]
+	var stack := float(top.call("stack_bottom"))
+	var pills: Rect2 = top.call("players_rect", "theirs")
+	var y := Model.marker_y(150.0, 12.0, stack, 900.0, 12.0)
+	assert_float(y - 12.0).is_greater_equal(stack)
+	assert_float(y - 12.0).is_greater_equal(pills.end.y)
+	assert_float(Model.marker_y(500.0, 12.0, stack, 900.0, 12.0)).is_equal(500.0)
+
+
+## HUD PvP v2, point 6 : la Rancune est collée à gauche des capacités, à la même hauteur, sans les toucher ; le secteur
+## d'attente se vide jusqu'à l'ouverture des premiers envois.
+func test_rancune_sits_left_of_the_abilities_with_a_wait_sector() -> void:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	var cfg: Dictionary = GameData.get_domain("hud").get("pvp_hud", {})
+	var overlay: Control = _views(Vector2(1920, 1080), cfg)["overlay"]
+	var skills := Rect2(1500, 950, 82, 82)
+	overlay.set("state", {"skills_rect": skills})
+	var icon: Rect2 = overlay.call("rancune_rect")
+	var block: Rect2 = overlay.call("rancune_plate")
+	assert_float(icon.end.x).is_less(skills.position.x)
+	assert_float(skills.position.x - icon.end.x).is_less_equal(24.0)
+	assert_float(icon.position.y).is_equal(skills.position.y)
+	assert_float(icon.size.x).is_equal(skills.size.x)
+	assert_bool(block.intersects(skills)).is_false()
+	assert_float(Model.wait_ratio({"wait_s": 30.0, "unlock_s": 90.0})).is_equal_approx(1.0 / 3.0, 0.001)
+	assert_float(Model.wait_ratio({"wait_s": 0.0, "unlock_s": 90.0})).is_equal(0.0)
+	var soon := Model.next_cost([{"kind": "pack", "price": 7, "reason": "locked", "unlock_s": 90.0}], 30.0)
+	assert_float(Model.wait_ratio(soon)).is_equal_approx(60.0 / 90.0, 0.001)
+
+
+## Une annonce du HUD de combat (« VAGUE 1 ») au centre du haut : la ligne du débordement passe dessous au lieu de
+## la chevaucher (capture du 2026-12-17).
+func test_center_line_slides_under_a_combat_announce() -> void:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	var cfg: Dictionary = GameData.get_domain("hud").get("pvp_hud", {})
+	var overlay: Control = _views(Vector2(1600, 900), cfg)["overlay"]
+	overlay.set("state", {"stack_bottom": 150.0})
+	var free_line: Rect2 = overlay.call("zone_rect", "breach", 0)
+	var banner := Rect2(600, 110, 400, free_line.position.y + 20.0 - 110.0)
+	overlay.set("state", {"stack_bottom": 150.0, "announce_bottom": banner.end.y})
+	var pushed: Rect2 = overlay.call("zone_rect", "breach", 0)
+	assert_bool(pushed.intersects(banner)).is_false()
+	assert_float(pushed.position.y).is_greater(free_line.position.y)

@@ -1,15 +1,21 @@
 extends Control
-## Bandeau haut du HUD PvP (Débordement, lot 5), style v3 fer forgé. Au centre : l'horloge du match (petite) et le
-## temps des Brèches (grand quand elles sont ouvertes : c'est lui qui compte). De chaque côté une Foreuse en DEUX
-## lectures séparées : ses PV (barre dans le cadre de fer `assets/ui/v3/hp_frame_1x.png`) et la PRESSION de sa moitié
-## (crémaillère : un cran par monstre, butée au seuil de débordement en vigueur ; en mort subite la butée recule et
-## les crans condamnés sont barrés). La crémaillère prévient : rouge d'alerte dès `warn_ratio` du seuil, battement à
-## `beat_ratio`. Pendant le boss commun : mode compact (Foreuses de part et d'autre de la barre du boss, part des
-## dégâts collée dessous, une seule ligne Brèche + horloge). Affichage seul : lit `state`, posé par
-## `debordement_hud.gd` à chaque image. Réglages : `hud.json > pvp_hud`.
+## Bandeau haut du HUD PvP (Débordement ; HUD PvP v2 du 2026-12-17, liste finale du juge extérieur), au style du HUD de
+## combat v3 du même écran (cadre de vie `assets/ui/v3/hp_frame_1x.png`), sans ornement propre au PvP.
+## - Centre : UN seul chrono. Hors Brèche, l'horloge du match et dessous la herse + le temps avant les Brèches (sans les
+##   mots ; « BOSS » à côté quand la prochaine Brèche ouvre sur le boss commun). Brèche ouverte : son grand « 45 s »
+##   (herse levée), l'horloge passe en petit dessous. Mort subite : horloge rouge et « MORT SUBITE ».
+## - De chaque côté, resserrée vers l'horloge : une Foreuse sans titre (forme d'équipe à l'extérieur, PV en % côté
+##   horloge, « +n » rouge quand sa moitié déborde), sa barre de PV et sa crémaillère de PRESSION (un cran par monstre,
+##   butée au seuil en vigueur ; mort subite : crans condamnés barrés ; rouge dès `warn_ratio`, battement à `beat_ratio`).
+## - Sous chaque jauge, une pastille par joueur de cette équipe (hors soi) : nom du héros, petite barre de vie pour un
+##   allié, « À TERRE » et forme évidée pour un héros à terre, dans les deux camps.
+## - Boss commun : mode compact (jauges de part et d'autre de la barre du boss, jamais sous la série du HUD de combat,
+##   part des dégâts dessous, une ligne herse + horloge).
+## Affichage seul : lit `state`, posé par `debordement_hud.gd` à chaque image. Réglages : `hud.json > pvp_hud`.
 ##
 ## `state` = {clock, sudden, breach_open, breach_warn, breach_left, boss_next, boss_on, boss_share, boss_touched,
-##   mine: {ratio, notches}, theirs: {ratio, notches}, ally: Color, enemy: Color, compact (0 à 1)}
+##   mine: {ratio, notches}, theirs: {ratio, notches}, ally: Color, enemy: Color, compact (0 à 1),
+##   roster: [{name, ally, ratio, down}]}
 
 const Kit := preload("res://src/ui/pvp/pvp_forge_draw.gd")
 const Model := preload("res://src/ui/pvp/pvp_hud_model.gd")
@@ -53,34 +59,58 @@ func _compact() -> bool:
 	return float(state.get("compact", 0.0)) > 0.5
 
 
-## Rectangle (px) de la jauge d'un côté. En mode compact (boss commun) : à côté de la barre du boss.
+## Mesures de la jauge selon le mode : {bar_top, bar_h, notch_h, value_px, shape}.
+func _dims() -> Dictionary:
+	var g: Dictionary = cfg.get("compact", {}) if _compact() else cfg.get("gauge", {})
+	return {"bar_top": float(g.get("bar_top_px", 38.0)), "bar_h": float(g.get("bar_h_px", 26.0)),
+		"notch_h": float(g.get("notch_h_px", 16.0)), "value_px": int(g.get("value_px", 30)), "shape": float(g.get("shape_px", 26.0))}
+
+
+## Rectangle (px) de la jauge d'un côté (forme, %, barre de PV, crémaillère). En mode compact (boss commun) : contre la
+## barre du boss, sans entrer dans la place réservée à la série du HUD de combat (`compact.left_reserve_px`).
 func gauge_rect(side: String) -> Rect2:
-	var g: Dictionary = cfg.get("gauge", {})
 	var cx := size.x * 0.5
-	var top := float(cfg.get("top_px", 16.0))
+	var d := _dims()
+	var h := float(d["bar_top"]) + float(d["bar_h"]) + 8.0 + float(d["notch_h"]) + 2.0
 	if _compact():
 		var c: Dictionary = cfg.get("compact", {})
 		var half := float(c.get("boss_half_px", 380.0))
-		var w := clampf(cx - half - float(c.get("side_px", 270.0)), float(c.get("gauge_min_px", 140.0)), float(c.get("gauge_max_px", 300.0)))
-		var x := cx - half - w if side == "mine" else cx + half
-		return Rect2(x, float(c.get("gauge_top_px", 34.0)), w, 84.0)
-	var w := float(g.get("width_px", 360.0))
-	var gap := float(g.get("gap_px", 170.0))
-	return Rect2(cx - gap - w if side == "mine" else cx + gap, top, w, 130.0)
+		var gap := float(c.get("gauge_gap_px", 8.0))
+		var w := clampf(cx - half - gap - float(c.get("left_reserve_px", 300.0)), float(c.get("gauge_min_px", 110.0)),
+			float(c.get("gauge_max_px", 300.0)))
+		var x := cx - half - gap - w if side == "mine" else cx + half + gap
+		return Rect2(x, float(c.get("gauge_top_px", 30.0)), w, h)
+	var g: Dictionary = cfg.get("gauge", {})
+	var w := float(g.get("width_px", 280.0))
+	var gap := float(g.get("gap_px", 150.0))
+	return Rect2(cx - gap - w if side == "mine" else cx + gap, float(cfg.get("top_px", 16.0)), w, h)
+
+
+## Rangée des pastilles des joueurs sous la jauge `side`. En mode compact, celle de l'adversaire peut s'étendre vers
+## l'extérieur (droite, place libre) jusqu'à `players.compact_min_px` ; la nôtre reste sous sa jauge (la série est à
+## gauche).
+func players_rect(side: String) -> Rect2:
+	var p: Dictionary = cfg.get("players", {})
+	var g := gauge_rect(side)
+	var w := g.size.x
+	if _compact() and side == "theirs":
+		w = maxf(w, float(p.get("compact_min_px", 260.0)))
+	return Rect2(g.position.x, g.end.y + float(p.get("gap_y_px", 8.0)), w, float(p.get("height_px", 28.0)))
 
 
 ## Rectangle de l'horloge et de la ligne des Brèches.
 func clock_rect() -> Rect2:
-	var gap := float((cfg.get("gauge", {}) as Dictionary).get("gap_px", 170.0))
+	var gap := float((cfg.get("gauge", {}) as Dictionary).get("gap_px", 150.0))
 	if _compact():
 		var c: Dictionary = cfg.get("compact", {})
-		return Rect2(size.x * 0.5 - gap, float(c.get("line_top_px", 158.0)), gap * 2.0, 40.0)
-	return Rect2(size.x * 0.5 - gap + 8.0, float(cfg.get("top_px", 16.0)) - 8.0, gap * 2.0 - 16.0, 130.0)
+		return Rect2(size.x * 0.5 - gap, float(c.get("line_top_px", 158.0)), gap * 2.0, 34.0)
+	return Rect2(size.x * 0.5 - gap + 8.0, float(cfg.get("top_px", 16.0)) - 8.0, gap * 2.0 - 16.0,
+		float((cfg.get("clock", {}) as Dictionary).get("height_px", 136.0)))
 
 
 ## Bas de tout le bandeau (px) : ≤ `compact.max_bottom_px` pendant le boss commun.
 func stack_bottom() -> float:
-	return maxf(clock_rect().end.y, gauge_rect("mine").end.y)
+	return maxf(clock_rect().end.y, maxf(players_rect("mine").end.y, players_rect("theirs").end.y))
 
 
 func _draw() -> void:
@@ -92,8 +122,9 @@ func _draw() -> void:
 		_draw_compact_line()
 	else:
 		_draw_clock()
-	_draw_gauge("mine")
-	_draw_gauge("theirs")
+	for side: String in ["mine", "theirs"]:
+		_draw_gauge(side)
+		_draw_players(side)
 
 
 ## Voile sombre derrière le bandeau : le texte reste lisible sur un ciel clair.
@@ -106,20 +137,16 @@ func _draw_veil() -> void:
 		draw_rect(Rect2(0.0, h * t, size.x, h / float(steps) + 1.0), Color(0, 0, 0, a * (1.0 - t)))
 
 
-func _breach_text() -> Array:
-	var left := float(state.get("breach_left", 0.0))
-	if bool(state.get("breach_open", false)):
-		return [tr("pvp.hud.breach_open_label"), tr("pvp.hud.seconds").format({"s": ceili(left)})]
-	if int(state.get("boss_next", -1)) >= 0:
-		return [tr("pvp.hud.breach_boss_label"), Model.clock_text(left)]
-	return [tr("pvp.hud.breach_in_label"), Model.clock_text(left)]
-
-
 func _herse_alpha() -> float:
 	if not (bool(state.get("breach_open", false)) or bool(state.get("breach_warn", false))):
 		return 1.0
 	# seule l'icône bat (0,8 à 1) : le compte à rebours reste à pleine opacité
 	return 0.9 + 0.1 * sin(_time * TAU * float((cfg.get("clock", {}) as Dictionary).get("warn_pulse_hz", 2.0)))
+
+
+## Vrai quand la prochaine Brèche ouvre sur le boss commun (11:30, 17:30) et qu'elle n'est pas encore ouverte.
+func boss_next() -> bool:
+	return int(state.get("boss_next", -1)) >= 0 and not bool(state.get("breach_open", false))
 
 
 func _draw_clock() -> void:
@@ -133,41 +160,46 @@ func _draw_clock() -> void:
 	var cx := r.get_center().x
 	var clock_txt := Model.clock_text(float(state.get("clock", 0.0)))
 	var clock_col := ALERT.lerp(ink, 0.25) if sudden else ink
-	var parts := _breach_text()
+	var left := float(state.get("breach_left", 0.0))
 	var icon := float(c.get("icon_px", 30.0))
-	var label_px := int(c.get("label_px", 22))
 	var y := r.position.y
+	var rule_col := Color(ALERT, 0.8) if sudden else Color(ink, 0.45)
 	if open:
-		# Brèche ouverte : son compte à rebours est le grand chiffre, l'horloge passe dessous
+		# Brèche ouverte : son compte à rebours est le seul grand chiffre ; l'horloge passe en petit dessous
 		var big := int(c.get("breach_open_px", 56))
-		var tw := Kit.text_width(title, str(parts[1]), big)
+		var txt := tr("pvp.hud.seconds").format({"s": ceili(left)})
+		var tw := Kit.text_width(title, txt, big)
 		var x := cx - (icon + 12.0 + tw) * 0.5
 		Kit.glyph(self, "herse_open", Rect2(x, y + float(big) * 0.34, icon, icon), Color(ink, _herse_alpha()))
-		Kit.text(self, title, Vector2(x + icon + 12.0, y), str(parts[1]), big, ink)
+		Kit.text(self, title, Vector2(x + icon + 12.0, y), txt, big, ink)
 		y += float(big) * 1.2
-		Kit.rule(self, Vector2(cx, y), 96.0, ALERT if sudden else (_pal["brass"] as Color))
+		Kit.rule(self, Vector2(cx, y), 96.0, rule_col)
 		y += 8.0
 		var small := int(c.get("clock_small_px", 24))
-		var line := str(parts[0]) + "   " + clock_txt
-		Kit.text(self, tech, Vector2(r.position.x, y), line, small, Color(clock_col, 0.95), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		Kit.text(self, title, Vector2(r.position.x, y), clock_txt, small, Color(clock_col, 0.9), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		y += float(small) * 1.3
 	else:
 		var px := int(c.get("size_px", 44))
 		Kit.text(self, title, Vector2(r.position.x, y), clock_txt, px, clock_col, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		y += float(px) * 1.3
-		Kit.rule(self, Vector2(cx, y), 96.0, ALERT if sudden else (_pal["brass"] as Color))
+		Kit.rule(self, Vector2(cx, y), 96.0, rule_col)
 		y += 8.0
+		# herse + temps avant les Brèches, sans les mots ; « BOSS » quand elles ouvrent sur le boss commun
 		var bpx := int(c.get("breach_px", 30))
-		var lw := Kit.text_width(tech, str(parts[0]), label_px)
-		var nw := Kit.text_width(title, str(parts[1]), bpx)
-		var x := cx - (icon + 10.0 + lw + 10.0 + nw) * 0.5
+		var num := Model.clock_text(left)
+		var nw := Kit.text_width(title, num, bpx)
+		var boss := tr("pvp.hud.boss_sign") if boss_next() else ""
+		var label_px := int(c.get("label_px", 20))
+		var bw := Kit.text_width(tech, boss, label_px) + 12.0 if boss != "" else 0.0
+		var x := cx - (icon + 10.0 + nw + bw) * 0.5
 		Kit.glyph(self, "herse", Rect2(x, y + 3.0, icon, icon), Color(ink, _herse_alpha()))
-		Kit.text(self, tech, Vector2(x + icon + 10.0, y + (float(bpx) - float(label_px)) * 0.9), str(parts[0]), label_px, ink)
-		Kit.text(self, title, Vector2(x + icon + 20.0 + lw, y - 2.0), str(parts[1]), bpx, ink)
+		Kit.text(self, title, Vector2(x + icon + 10.0, y - 2.0), num, bpx, ink)
+		if boss != "":
+			Kit.text(self, tech, Vector2(x + icon + 22.0 + nw, y + (float(bpx) - float(label_px)) * 0.7), boss, label_px, ink)
 		y += float(bpx) * 1.25
 	if sudden:
-		Kit.text(self, tech, Vector2(r.position.x - 60.0, y + 2.0), tr("pvp.hud.sudden_tag"), int(c.get("sudden_px", 28)), ALERT.lerp(ink, 0.25),
-			HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 120.0)
+		Kit.text(self, tech, Vector2(r.position.x - 60.0, y + 2.0), tr("pvp.hud.sudden_tag"), int(c.get("sudden_px", 28)),
+			ALERT.lerp(ink, 0.25), HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 120.0)
 
 
 ## Mode compact : une seule ligne sous la part des dégâts — herse, temps des Brèches, horloge.
@@ -177,17 +209,18 @@ func _draw_compact_line() -> void:
 	var ink: Color = _pal["ink"]
 	var title := UiFonts.celeste_title()
 	var px := int((cfg.get("compact", {}) as Dictionary).get("line_px", 30))
-	var parts := _breach_text()
+	var open := bool(state.get("breach_open", false))
+	var left := float(state.get("breach_left", 0.0))
+	var breach_txt := tr("pvp.hud.seconds").format({"s": ceili(left)}) if open else Model.clock_text(left)
 	var clock_txt := Model.clock_text(float(state.get("clock", 0.0)))
 	var icon := float(c.get("icon_px", 30.0)) - 4.0
-	var bw := Kit.text_width(title, str(parts[1]), px)
+	var bw := Kit.text_width(title, breach_txt, px)
 	var cw := Kit.text_width(title, clock_txt, px)
-	var x := r.get_center().x - (icon + 10.0 + bw + 44.0 + cw) * 0.5
-	Kit.glyph(self, "herse_open" if bool(state.get("breach_open", false)) else "herse", Rect2(x, r.position.y + 5.0, icon, icon),
-		Color(ink, _herse_alpha()))
-	Kit.text(self, title, Vector2(x + icon + 10.0, r.position.y), str(parts[1]), px, ink)
-	Kit.rivet(self, Vector2(x + icon + 10.0 + bw + 22.0, r.position.y + float(px) * 0.66), 4.0, _pal["brass"])
-	Kit.text(self, title, Vector2(x + icon + 10.0 + bw + 44.0, r.position.y), clock_txt, px,
+	var x := r.get_center().x - (icon + 10.0 + bw + 36.0 + cw) * 0.5
+	Kit.glyph(self, "herse_open" if open else "herse", Rect2(x, r.position.y + 5.0, icon, icon), Color(ink, _herse_alpha()))
+	Kit.text(self, title, Vector2(x + icon + 10.0, r.position.y), breach_txt, px, ink)
+	draw_circle(Vector2(x + icon + 10.0 + bw + 18.0, r.position.y + float(px) * 0.66), 2.5, Color(ink, 0.6))
+	Kit.text(self, title, Vector2(x + icon + 10.0 + bw + 36.0, r.position.y), clock_txt, px,
 		ALERT.lerp(ink, 0.25) if bool(state.get("sudden", false)) else Color(ink, 0.85))
 
 
@@ -195,30 +228,29 @@ func _draw_gauge(side: String) -> void:
 	var g: Dictionary = cfg.get("gauge", {})
 	var st: Dictionary = state.get(side, {})
 	var mine := side == "mine"
-	var compact := _compact()
+	var d := _dims()
 	var team: Color = state.get("ally" if mine else "enemy", Color.WHITE)
 	var ink: Color = _pal["ink"]
 	var r := gauge_rect(side)
-	var title_px := int(g.get("title_px", 22))
-	var value_px := int(g.get("value_px", 34)) - (6 if compact else 0)
 	var ratio := clampf(float(st.get("ratio", 1.0)), 0.0, 1.0)
-	# ligne de titre : forme d'équipe + nom (masqué en mode compact), PV en % à l'autre bout (côté horloge)
-	var shape := Rect2(r.position.x if mine else r.end.x - 26.0, r.position.y + 4.0, 26.0, 28.0)
+	# ligne du haut : forme d'équipe à l'extérieur, « +n » rouge à côté quand la moitié déborde, PV en % côté horloge
+	var sp := float(d["shape"])
+	var shape := Rect2(r.position.x if mine else r.end.x - sp, r.position.y + 2.0, sp, sp + 2.0)
 	Kit.team_shape(self, mine, shape, team)
-	if not compact:
-		var name_txt := tr("pvp.hud.my_drill") if mine else tr("pvp.hud.their_drill")
-		var tech := UiFonts.celeste_tech()
-		if mine:
-			Kit.text(self, tech, Vector2(r.position.x + 36.0, r.position.y + 5.0), name_txt, title_px, team)
-		else:
-			Kit.text(self, tech, Vector2(r.position.x, r.position.y + 5.0), name_txt, title_px, team,
-				HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 36.0)
+	var value_px := int(d["value_px"])
+	var title := UiFonts.celeste_title()
+	var over := int(((st.get("notches", {}) as Dictionary)).get("over", 0))
+	if over > 0:
+		var pulse := 0.5 + 0.5 * sin(_time * TAU * float(g.get("over_pulse_hz", 2.0)))
+		var txt := tr("pvp.hud.over").format({"n": over})
+		var ow := Kit.text_width(title, txt, value_px)
+		var ox := shape.end.x + 10.0 if mine else shape.position.x - 10.0 - ow
+		Kit.text(self, title, Vector2(ox, r.position.y - 4.0), txt, value_px, ALERT.lerp(ink, 0.25 * pulse))
 	var pct := tr("pvp.hud.percent").format({"n": ceili(ratio * 100.0)})
-	Kit.text(self, UiFonts.celeste_title(), Vector2(r.position.x, r.position.y - (6.0 if not compact else 2.0)), pct, value_px, ink,
+	Kit.text(self, title, Vector2(r.position.x, r.position.y - 4.0), pct, value_px, ink,
 		HORIZONTAL_ALIGNMENT_RIGHT if mine else HORIZONTAL_ALIGNMENT_LEFT, r.size.x)
-	# barre de PV dans le cadre de fer v3
-	var bar_h := float(g.get("bar_h_px", 28.0)) - (6.0 if compact else 0.0)
-	var bar := Rect2(r.position.x, r.position.y + (36.0 if compact else 42.0), r.size.x, bar_h)
+	# barre de PV dans le cadre de fer v3 (celui de la vie du HUD de combat)
+	var bar := Rect2(r.position.x, r.position.y + float(d["bar_top"]), r.size.x, float(d["bar_h"]))
 	var inner := bar.grow_individual(-7.0, -6.0, -7.0, -6.0)
 	draw_rect(inner, Color(0.03, 0.025, 0.02, 0.92))
 	var fill := inner
@@ -226,12 +258,12 @@ func _draw_gauge(side: String) -> void:
 	if not mine:
 		fill.position.x = inner.end.x - fill.size.x   # la barre adverse se vide vers l'extérieur, en miroir
 	var flash := float(_flash[side]) / maxf(float(g.get("hit_flash_s", 0.3)), 0.01)
-	draw_rect(fill, team.lerp(Color.WHITE, 0.6 * flash))
+	draw_rect(fill, team.lerp(ink, 0.6 * flash))
 	draw_rect(Rect2(fill.position, Vector2(fill.size.x, fill.size.y * 0.42)), Color(1, 1, 1, 0.2))
 	draw_rect(Rect2(fill.position + Vector2(0.0, fill.size.y * 0.6), Vector2(fill.size.x, fill.size.y * 0.4)), Color(0, 0, 0, 0.3))
 	if _frame != null:
 		draw_style_box(_frame_box(), bar)
-	_draw_rack(side, Rect2(r.position.x, bar.end.y + 9.0, r.size.x, float(g.get("notch_h_px", 18.0)) - (4.0 if compact else 0.0)), team)
+	_draw_rack(side, Rect2(r.position.x, bar.end.y + 8.0, r.size.x, float(d["notch_h"])), team)
 
 
 func _frame_box() -> StyleBoxTexture:
@@ -259,17 +291,16 @@ static func pressure_level(notches: Dictionary, gauge_cfg: Dictionary) -> int:
 	return 0
 
 
-## Crémaillère de pression : `total` dents ; pleines = monstres vivants, butée après la dent `limit`.
+## Crémaillère de pression : `total` dents ; pleines = monstres vivants, butée après la dent `limit`. Elle dit tout :
+## pas de texte « PRESSION / SEUIL » à côté.
 func _draw_rack(side: String, r: Rect2, team: Color) -> void:
 	var g: Dictionary = cfg.get("gauge", {})
 	var n: Dictionary = (state.get(side, {}) as Dictionary).get("notches", {})
 	var total := maxi(int(n.get("total", 22)), 1)
 	var limit := int(n.get("limit", total))
 	var filled := int(n.get("filled", 0))
-	var over := int(n.get("over", 0))
 	var mine := side == "mine"
 	var ink: Color = _pal["ink"]
-	var label_px := int(g.get("label_px", 22))
 	var pitch := r.size.x / float(total)
 	var tooth_w := maxf(pitch - (4.0 if pitch > 10.0 else 2.0), 2.0)
 	var slant := 5.0 if pitch > 10.0 else 2.0
@@ -296,35 +327,85 @@ func _draw_rack(side: String, r: Rect2, team: Color) -> void:
 			draw_colored_polygon(pts, Color(_pal["iron_dark"] as Color, 0.55))
 			draw_line(pts[0], pts[2], Color(_pal["iron_light"] as Color, 0.8), 1.5, true)
 		elif i < filled:
-			draw_colored_polygon(pts, full_col.lerp(Color.WHITE, 0.5 * pulse))
+			draw_colored_polygon(pts, full_col.lerp(ink, 0.5 * pulse))
 			draw_line(pts[0], pts[1], Color(1, 1, 1, 0.35), 1.0)
 		else:
 			draw_colored_polygon(pts, Color(_pal["iron_dark"] as Color, 0.85))
 			if pitch > 10.0:
 				draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color(_pal["iron_light"] as Color, 0.75), 1.0, true)
-	# butée du seuil en vigueur : un fer après la dernière dent permise, coiffé d'un rivet
+	# butée du seuil en vigueur : un trait d'encre après la dernière dent permise
 	var stop_x := r.position.x + pitch * float(limit) if mine else r.end.x - pitch * float(limit)
 	stop_x = clampf(stop_x, r.position.x + 2.0, r.end.x - 2.0)
+	draw_line(Vector2(stop_x, r.position.y - 6.0), Vector2(stop_x, r.end.y + 6.0), Color(0, 0, 0, 0.8), 5.0)
 	draw_line(Vector2(stop_x, r.position.y - 6.0), Vector2(stop_x, r.end.y + 6.0), ink, 3.0)
-	Kit.rivet(self, Vector2(stop_x, r.position.y - 8.0), 4.5, ink)
-	if _compact():
+
+
+## Libellé d'une pastille : nom du héros, suivi de « À TERRE » s'il est à terre ; « À TERRE » seul si la pastille est
+## trop étroite pour les deux (l'état prime sur le nom).
+func player_label(row: Dictionary, room: float) -> String:
+	var name_s := str(row.get("name", ""))
+	if not bool(row.get("down", false)):
+		return Kit.fit_words(UiFonts.celeste_tech(), name_s, int((cfg.get("players", {}) as Dictionary).get("text_px", 18)), room)
+	var both := name_s + "  " + tr("pvp.hud.down")
+	var px := int((cfg.get("players", {}) as Dictionary).get("text_px", 18))
+	return both if Kit.text_width(UiFonts.celeste_tech(), both, px) <= room else tr("pvp.hud.down")
+
+
+## Largeur voulue d'une pastille (avant rétrécissement par `Model.players_layout`).
+func player_width(row: Dictionary) -> float:
+	var p: Dictionary = cfg.get("players", {})
+	var px := int(p.get("text_px", 18))
+	var label := str(row.get("name", "")) + ("  " + tr("pvp.hud.down") if bool(row.get("down", false)) else "")
+	return float(p.get("shape_px", 16.0)) + 22.0 + Kit.text_width(UiFonts.celeste_tech(), label, px)
+
+
+## Rectangles des pastilles de l'équipe `side` (dans l'ordre de `state.roster`).
+func player_rects(side: String) -> Array[Rect2]:
+	var rows := _rows(side)
+	var widths: Array = rows.map(func(r: Dictionary) -> float: return player_width(r))
+	return Model.players_layout(widths, players_rect(side), side == "theirs",
+		float((cfg.get("players", {}) as Dictionary).get("gap_px", 8.0)))
+
+
+func _rows(side: String) -> Array:
+	return (state.get("roster", []) as Array).filter(func(r: Dictionary) -> bool: return bool(r.get("ally", false)) == (side == "mine"))
+
+
+func _draw_players(side: String) -> void:
+	var rows := _rows(side)
+	if rows.is_empty():
 		return
-	# légende : « PRESSION 15 / SEUIL 22 », et « DÉBORDE +3 » quand la moitié déborde
-	# quand la moitié déborde, la légende se réduit aux chiffres : « DÉBORDE +n » prend la place
-	var label := tr("pvp.hud.pressure_short" if over > 0 else "pvp.hud.pressure").format({"n": int(n.get("count", filled + over)), "max": limit})
-	var font := UiFonts.celeste_number()
-	var y := r.end.y + 8.0
-	var align := HORIZONTAL_ALIGNMENT_LEFT if mine else HORIZONTAL_ALIGNMENT_RIGHT
-	var label_col := Color(ink, 0.9) if level == 0 else ALERT.lerp(ink, 0.35)
-	Kit.text(self, font, Vector2(r.position.x, y), label, label_px, label_col, align, r.size.x)
-	if over > 0:
-		var txt := tr("pvp.hud.overflowing").format({"n": over})
-		Kit.text(self, UiFonts.celeste_tech(), Vector2(r.position.x, y - 2.0), txt, int(g.get("over_px", 26)), ALERT.lerp(Color.WHITE, 0.6 * pulse),
-			HORIZONTAL_ALIGNMENT_RIGHT if mine else HORIZONTAL_ALIGNMENT_LEFT, r.size.x)
+	var p: Dictionary = cfg.get("players", {})
+	var px := int(p.get("text_px", 18))
+	var sp := float(p.get("shape_px", 16.0))
+	var mine := side == "mine"
+	var ink: Color = _pal["ink"]
+	var col: Color = state.get("ally" if mine else "enemy", Color.WHITE)
+	var rects := player_rects(side)
+	var font := UiFonts.celeste_tech()
+	for i in rows.size():
+		var row: Dictionary = rows[i]
+		var r: Rect2 = rects[i]
+		var down := bool(row.get("down", false))
+		Kit.plate(self, r, 5.0, _pal, 0.9)
+		Kit.team_shape(self, mine, Rect2(r.position.x + 6.0, r.position.y + (r.size.y - sp - 2.0) * 0.5 - (2.0 if mine else 0.0), sp,
+			sp + 2.0), ALERT.lerp(ink, 0.3) if down else col, down)
+		var tx := r.position.x + sp + 12.0
+		var label := player_label(row, r.end.x - 6.0 - tx)
+		var ty := r.position.y + (r.size.y - float(px) * 1.26) * 0.5 - (2.0 if mine else 0.0)
+		Kit.text(self, font, Vector2(tx, ty), label, px, ALERT.lerp(ink, 0.3) if down else ink)
+		if mine:
+			# allié : petite barre de vie (rouge pleine quand il est à terre)
+			var bar := Rect2(tx, r.end.y - 6.0, r.end.x - 6.0 - tx, 3.0)
+			draw_rect(bar, Color(0, 0, 0, 0.75))
+			if down:
+				draw_rect(bar, Color(ALERT, 0.85))
+			else:
+				draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(row.get("ratio", 1.0)), 0.0, 1.0), bar.size.y)), col)
 
 
 ## Part des dégâts au boss commun : une seule barre collée sous la barre du boss, nous à gauche (froid, écusson), eux
-## à droite (cuivre, losange) ; le trait du milieu dit qui l'emporte.
+## à droite (losange) ; le trait du milieu dit qui l'emporte.
 func _draw_boss_share() -> void:
 	var b: Dictionary = cfg.get("boss_share", {})
 	var c: Dictionary = cfg.get("compact", {})
@@ -337,7 +418,7 @@ func _draw_boss_share() -> void:
 	var ink: Color = _pal["ink"]
 	var y := float(c.get("share_top_px", 136.0))
 	var r := Rect2(size.x * 0.5 - w * 0.5, y, w, h)
-	draw_rect(r.grow(3.0), Color(_pal["iron"] as Color, 1.0))
+	draw_rect(r.grow(2.0), Color(0, 0, 0, 0.8))
 	draw_rect(r, Color(_pal["iron_dark"] as Color, 0.95))
 	var a := 1.0 if bool(state.get("boss_touched", false)) else 0.35
 	draw_rect(Rect2(r.position, Vector2(w * share - 1.5, h)), Color(ally, a))

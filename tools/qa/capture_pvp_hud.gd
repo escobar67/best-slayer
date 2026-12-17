@@ -1,15 +1,17 @@
 extends SceneTree
-## Captures du HUD PvP du Débordement au style v3 fer forgé (lot 5, Story PVP-LOT5), depuis la caméra de jeu, en
+## Captures du HUD PvP du Débordement (lot 5, Story PVP-LOT5 ; HUD PvP v2 allégé du 2026-12-17), depuis la caméra de jeu, en
 ## français, sans mode daltonien (réglages forcés en mémoire, rien n'est enregistré). Une scène par lancement :
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1600x900x24" <godot> --path . \
 ##     --rendering-driver vulkan --audio-driver Dummy --resolution 1600x900 -s res://tools/qa/capture_pvp_hud.gd \
 ##     -- <scènes séparées par des virgules, dans l'ordre du temps> [dossier]
-## Scènes : debut, breche, menu, confirmation, debordement (bandeau d'alerte), debordement_repli (2,5 s après, à lancer
-## juste après debordement), boss, mort_subite (toutes par défaut, un seul lancement).
+## Scènes : debut, breche, menu, confirmation, debordement (ligne courte du débordement), debordement_repli (après la
+## ligne, à lancer juste après debordement), boss, mort_subite (malédiction Chair lourde subie : pastille près de la vie)
+## (toutes par défaut, un seul lancement).
 ## Fichiers : <dossier>/pvp-hud-<scène>.png (défaut : production/qa/evidence/pvp-hud/)
 
-## Horloge de départ (s) de chaque scène : Brèche de 2:30, boss commun de 11:30, mort subite à 15:00.
-const OFFSETS := {"debut": 20.0, "menu": 200.0, "breche": 148.0, "boss": 689.0, "debordement": 400.0,
+## Horloge de départ (s) de chaque scène : Brèche de 2:30, boss commun de 11:30 (départ à 11:20 : l'horloge est remise
+## en place après 40 images ; un boss sorti avant serait retiré), mort subite à 15:00.
+const OFFSETS := {"debut": 20.0, "menu": 200.0, "breche": 148.0, "boss": 680.0, "debordement": 400.0,
 	"mort_subite": 1010.0, "confirmation": 200.0}
 const FAUCHEUR := {"type": "faucheur", "elite": false, "affix": ""}
 
@@ -89,10 +91,12 @@ func _process(_d: float) -> bool:
 				e.set_physics_process(false)
 			elif str(e.get_meta("pvp_zone", "")) == "rouge" and not e.is_in_group("boss"):
 				e.queue_free()   # les monstres de vague, eux, viendraient se coller à la caméra
-	var alert_up := not (((hud.get("feed") as RefCounted).call("lines", "alert")) as Array).is_empty()
+	# ligne courte du débordement (HUD PvP v2 : zone « breach », sous le bandeau du haut)
+	var alert_up := (((hud.get("feed") as RefCounted).call("lines", "breach")) as Array).any(func(e: Dictionary) -> bool:
+		return str(e.get("kind", "")) == "overflow")
 	match _scene:
 		"debordement":
-			# le bandeau « NOTRE MOITIÉ DÉBORDE » ne reste que 2,5 s : on le saisit dès qu'il est fondu
+			# la ligne « notre moitié déborde » ne reste que 2 s : on la saisit dès qu'elle est fondue
 			if alert_up and _alert_at < 0:
 				_alert_at = _frames
 			ready = _alert_at >= 0 and _frames - _alert_at >= 4
@@ -185,6 +189,9 @@ func _setup(director: Node, hud: Node) -> void:
 				wm.call("spawn_pvp", e, _horde_spot(i, 27))
 		"mort_subite":
 			bank["rouge"] = 41.0
+			# l'adversaire nous maudit (Chair lourde) : la pastille de malédiction s'affiche près de la barre de vie
+			bank["bleu"] = 400.0
+			director.call("request_send", "bleu", "curse_heavy", "", 0)
 			var f: Node = director.call("foreuse", "rouge")
 			var g: Node = director.call("foreuse", "bleu")
 			f.set("health", float(f.get("max_health")) * 0.46)
@@ -199,7 +206,8 @@ func _setup(director: Node, hud: Node) -> void:
 			bank["rouge"] = 6.0
 		"boss":
 			for e: Node in get_nodes_in_group("enemy"):
-				e.queue_free()   # la horde de la scène précédente ne couvre pas le boss
+				if not e.has_meta("pvp_centre"):   # le boss commun peut déjà être sorti (Brèche ouverte à l'horloge de départ)
+					e.queue_free()   # la horde de la scène précédente ne couvre pas le boss
 
 
 ## Place du monstre `i` de la horde de capture : trois rangs en éventail, 7 à 13 m devant le héros (vers le mur).
