@@ -1,80 +1,66 @@
-# Guide de style de l'interface — style « nouveau » (Céleste v2)
+# Guide de style de l'interface — style « sobre » (refonte du 2026-12-14)
 
-> **Statut : validé par Juan David le 2026-11-25** (refonte AAA : « Passer au style des planches » + HUD « Céleste v2 »).
-> Remplace la ligne « sobre, sans étoiles » du brouillon du 2026-11-23. Le style classique reste disponible :
+> **Statut : demandé par Juan David le 2026-12-14** (« le HUD est ultra kitsch, tous les menus aussi »). Remplace le
+> style Céleste v2 du 2026-11-25 (étoiles d'angle, pilules, constellations, ellipses, losanges, halos cyan). Le nom
+> technique du style reste `celeste` dans le code et les réglages ; le style classique reste disponible :
 > Options > Jeu > Style d'interface > Classique.
 
-Direction : les planches `design/art/concepts/ui_*_celeste_v1.png` et `ui_hud_celeste_v2.png`,
-`ui_hud_faille_{proposition,cyber,organique}_v1.png` servent désormais de **modèle de style** (constellations,
-étoiles à quatre branches, filets ivoire fins, accents cyan), pas seulement d'inspiration.
+Références : Diablo IV, Elden Ring, Path of Exile 2, League of Legends. DA globale `design/art/direction-artistique.md`
+§ 8 (filets du HUD à la couleur froide de l'arène, cuivre pâle des titres et boutons principaux).
 
 ## 1. Principe
 
-Un cadre = un filet ivoire fin, un liseré dégradé, une étoile d'angle et, selon la place, une petite constellation.
-Les surfaces restent sombres et mates (fond ≥ 0,85 d'opacité sous le texte). Le cyan marque l'actif (survol, focus,
-recharge prête) ; l'or les récompenses ; la rareté se lit par la couleur ET le libellé ET la forme du cadre.
-Les ornements ne passent jamais sous un texte à lire et ne portent aucune information seule.
+Un cadre = un rectangle droit (coins de 3 px au plus) en verre sombre mat, un filet fin, un reflet discret sous le bord
+haut. **Aucun ornement** : ni étoile, ni arc, ni constellation, ni losange, ni halo. L'état actif se lit par une barre
+pleine sur un bord (ivoire à gauche pour un bouton, couleur de rareté en haut d'une carte, trait sous un onglet) et un
+fond un peu plus clair. Les surfaces restent sombres (fond ≥ 0,85 sous le texte). Le seul saturé de l'écran est du
+gameplay (DA § 2).
 
-Briques (code) : `CelesteBox` (pilule, panneau, éclat, barre, bandeau ; ornements RIFT/STAR), `CelestePlate` (plaques du
-HUD : arche de vague, plaques latérales, bloc de vie à courbes, cartes), `CelesteOrnament` (étoile, constellation,
-filet lumineux, anneau, capsule), `HudAbilityIcon` (anneau de compétence avec recharge en secteur), `UiTheme`
-(`celeste_button`, `celeste_panel`, `card_style`). Les faisceaux 3D des balises (Autel, Marchand, Faille) :
-`fx_beacon.gdshader` + `fx_light_pool.gdshader` (flaque de lumière ; plus aucun anneau au sol depuis le 2026-12-10), montés par `event_poi.gd`.
+Briques (code) : `UiTheme` (`celeste_button`, `celeste_primary`, `celeste_panel`, `hero_card`, `card_style`,
+`tab_style`, `menu_strip`, `hud_plate`), `CelesteBox` (dessin des cadres, `bar_side` / `inner_light`), `CelestePlate`
+(plaques du HUD), `CelesteHeader` (en-tête d'écran : titre, sous-titre cuivre, filet fin).
 
 ## 2. Couleurs
 
 | Rôle | Couleur | Où |
 |---|---|---|
 | Texte principal | ivoire `#ECE6DA` | titres, boutons, chiffres du HUD |
-| Texte secondaire | ivoire à 66-72 % | légendes (« Éliminations »), liens secondaires |
-| Actif | cyan `#5FE3F2` | survol, focus, reflet de cadre, losanges du menu |
-| Liseré au repos | ivoire chaud `#E0D6C2` à 72 % | contour des boutons et panneaux |
-| Fond de cadre | noir bleuté, 80-90 % d'opacité | boutons, panneaux, plaques du HUD |
-| Récompense | or `#FFC93C` | forge disponible, série d'éliminations, objets |
+| Texte secondaire | ivoire à 55-72 % | légendes, onglets inactifs |
+| Accent froid | acier bleuté pâle (`UiTheme.ACCENT`, 158/198/206) ; au HUD : froid de l'arène (`hud_line`) | filets du HUD, étiquettes |
+| Actif | ivoire plein (barre de 2-3 px) | focus, survol, choix retenu |
+| Bouton principal | cuivre pâle (`UiTheme.COPPER`, 200/145/90) | « Choisir », « Lancer » |
+| Récompense | or `#FFC93C` | forge disponible, objets, progression du tutoriel |
 
-Le code couleur du combat (rouge corps à corps, vert acide tirs, orange feu, bleu foudre, violet Faille, or
-récompenses) ne change pas. Couleurs des héros : celles des concepts.
+## 3. Typographie (choix d'un agent DA extérieur, 2026-12-14)
 
-## 3. Typographie
-
-| Usage | Police | Taille indicative (1080p) |
+| Usage | Police | Casse |
 |---|---|---|
-| Titres d'écran, nom du héros | Cinzel 500, petites capitales | 75 % de la taille du style classique (`UiTheme.heading_size`) |
-| Entrées du menu principal | Cinzel 500 | 23 px |
-| Libellés courts (vague, « Attaque », « Mode ») | Cinzel 600 | 13-22 px |
-| Boutons | Inter 600 | 19 px |
-| Lecture (descriptions, aides) | Inter 500 | 15-18 px |
-| Chiffres du HUD | Inter 600, chiffres de même largeur | 16-32 px |
+| Grands titres, noms de héros et de boss, entrées des menus | Cormorant 600 | capitales pour les titres d'écran |
+| Libellés courts, onglets | Source Sans 3 600, légèrement espacée | phrase |
+| Boutons | Source Sans 3 600 | phrase |
+| Lecture (descriptions, aides) | Source Sans 3 450 | phrase |
+| Chiffres du HUD et des dégâts | Source Sans 3 600-700, chiffres alignés et de même largeur | — |
 
-Cinzel est réservée aux textes courts : elle est trop large pour un bouton de plus de trois mots.
-
-**Décision du 2026-12-02 (Juan David)** : Cinzel + Inter est la typographie de tout le jeu. Le style classique les
-utilise aussi (titres ramenés à 75 % comme ici, boutons en Inter) et les chiffres de dégâts au-dessus des ennemis
-passent en Inter gras à chiffres de même largeur. Pirata One et Oxanium ne sont plus affichées.
+Cormorant ne descend pas sous ~24 px. Plus de petites capitales pour les libellés (Marcellus SC, retirée).
 
 ## 4. Composants
 
-- **Bouton** : pilule à liseré ivoire fin, étoile d'angle ; survol et focus : liseré et halo cyan. Appuyé : fond cyan sombre.
-- **Entrée de menu principal** (refonte AAA du 2026-12-10, `production/audits/2026-12-10-accueil-aaa.md`) : Cinzel 27 px,
-  texte seul au repos, aligné à gauche sur une marge commune ; un seul état actif (le survol de la souris déplace le
-  focus) : bandeau acier pâle désaturé (< 25 % de saturation, rien de cyan vif) ancré à gauche qui s'estompe vers la
-  droite, filets haut et bas, losange ivoire à gauche ; appuyé : bandeau plus plein et bouton écrasé à 0,97. Liens
-  secondaires en grille à deux colonnes (Inter 18 px, filet vertical à gauche au focus), sous un filet de séparation.
-  Voile sombre derrière la colonne, aide des touches (clavier ou manette) en bas à droite.
-- **Panneau** : double arc, rayon ≥ 22, étoile d'angle, liseré à 40 % d'opacité.
-- **Plaques du HUD** (`CelestePlate`) : arche en lentille pour la vague, plaques latérales à dégradé fondu
-  (éliminations, bourse), bloc de vie en capsule avec arcs montants et constellations.
-- **Capacités** : anneaux ronds (54 px), recharge en secteur sombre, arc cyan, étoile quand prête, croix si barrée.
-- **Cartes d'offre** : panneau teinté de la rareté, liseré à sa couleur, halo au survol ; le libellé et les losanges
-  de rareté restent affichés.
-- **Balises 3D** : faisceau à cœur incandescent, anneau de sol gradué, étincelles ; couleur sémantique (or marchand,
-  violet Faille).
+- **Bouton** : rectangle sombre, filet ivoire à 22 % ; survol/focus : filet plus net, fond plus clair, barre ivoire à
+  gauche ; enfoncé (choix retenu) : barre de 3 px et texte doré.
+- **Entrées de menu** (accueil, pause) : texte seul aligné à gauche ; au focus, bandeau acier pâle qui s'estompe vers la
+  droite et barre à gauche. Le survol de la souris déplace le focus.
+- **Onglets** : texte seul, trait ivoire sous l'onglet choisi.
+- **Cartes d'offre** : carte droite, barre de la couleur de rareté en haut, libellé de rareté ; légendaire : filet fin à
+  sa couleur ; Unique : filet fin dont la teinte tourne lentement.
+- **Plaques du HUD** : bandes sombres qui s'estompent vers le centre de l'écran, filet fin, un court trait d'accent.
+- **Capacités** : anneaux sombres, recharge en secteur, liseré à la couleur de la capacité quand elle est prête.
+- **Progression** (rangs de la forge, étapes du tutoriel) : segments droits, plus de losanges.
 
 ## 5. Règles de lisibilité
 
 1. Tout texte du HUD reste lisible sur le décor le plus clair de l'arène : fond de plaque à 88 % minimum et ombre
    portée sous le texte.
-2. Un seul élément cyan vif par cadre au repos.
+2. Aucun élément saturé dans un cadre au repos ; aucun halo.
 3. Pas de couleur seule pour porter une information : forme ou libellé en plus (rareté, état prêt, danger).
 4. Tout écran se vérifie en 1920×1080 et à une autre taille d'interface, au clavier et à la manette.
 
@@ -83,9 +69,10 @@ passent en Inter gras à chiffres de même largeur. Pirata One et Oxanium ne son
 Options > Jeu > Style d'interface. Sur l'accueil, l'écran se recharge aussitôt dans le style choisi ; en partie, au
 hub ou au tutoriel, le style s'applique à l'écran suivant (jamais deux styles mélangés sur un même écran).
 
-## 7. État de l'implémentation (2026-11-25)
+## 7. État de l'implémentation (2026-12-14)
 
-Restylés : thème global (boutons, panneaux, cartes), HUD de combat (arche, vie, capacités, plaques), écran titre,
-sélection du héros, bourse du Forgeron, faisceaux des balises. À faire ensuite : plaque de cœurs (vies), détail des
-boutiques et écran du hub. À valider par Juan David : ensemble du style, couleur de la vie à mi-niveau (ivoire ici ;
-vert sur la planche), densité des ornements.
+- Style sobre appliqué : `celeste_box.gd` (barre d'accent, lumière intérieure), `ui_theme.gd` (`_sober_box`, `tab_style`, `card_style`, bouton cuivre), `celeste_plate.gd`, `celeste_header.gd`.
+- Écrans repris : HUD, pause, level-up, forge (Arme et Objets), sélection, accueil, réglages, panneaux 3D du hub et des événements, pastilles du tutoriel.
+- Polices : Cormorant (titres) et Source Sans 3 (reste). Marcellus SC et Barlow retirés.
+- Reste : pastilles de difficulté ◆ de la fiche héros et indicateur « ◆ OFFRE » (gardés, convention lisible).
+- Preuves : `production/qa/evidence/aaa-*-apres3.png`, `aaa-hud-layout-apres2.png`, `pause-mid-wave-apres2.png`.

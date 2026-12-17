@@ -1,6 +1,7 @@
 extends Area3D
 ## Station du hub : zone d'interaction avec invite « [F] … ». Émet `used` quand le héros interagit à portée.
 
+const UI_FONTS := preload("res://src/core/ui_fonts.gd")
 signal used(station_id: String)
 
 const GameData := preload("res://src/core/game_data.gd")
@@ -42,7 +43,10 @@ func _ready() -> void:
 	_label.text = title
 	_label.position.y = LABEL_HEIGHT
 	_label.font_size = 56
-	_label.outline_size = 14
+	# Libellé sobre (refonte de l'interface du 2026-12-14) : Source Sans demi-gras espacé, contour fin et sombre
+	_label.font = UI_FONTS.tech()
+	_label.outline_size = 8
+	_label.outline_modulate = Color(0.0, 0.0, 0.0, 0.7)
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true
 	add_child(_label)

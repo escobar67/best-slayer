@@ -9,6 +9,7 @@ extends Area3D
 ## par trame, par emplacement croissant : deux appuis au même tick sur la Faille → le plus petit emplacement l'ouvre
 ## (déterministe, quel que soit l'ordre d'arrivée dans la zone). L'invite affichée est celle du héros local.
 
+const UI_FONTS := preload("res://src/core/ui_fonts.gd")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 ## Après les héros (priorité 0) : la trame lue est celle du tick en cours, quel que soit l'ordre des nœuds.
 const PHYSICS_PRIORITY := 10
@@ -67,7 +68,10 @@ func _ready() -> void:
 	_label = Label3D.new()
 	_label.position.y = 3.5 if prompt_method == "rift_prompt" else 2.4
 	_label.font_size = 52
-	_label.outline_size = 14
+	# Libellé sobre (refonte de l'interface du 2026-12-14) : Source Sans demi-gras espacé, contour fin et sombre
+	_label.font = UI_FONTS.tech()
+	_label.outline_size = 8
+	_label.outline_modulate = Color(0.0, 0.0, 0.0, 0.7)
 	_label.modulate = gold
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true

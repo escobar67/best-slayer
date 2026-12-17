@@ -12,8 +12,9 @@ func test_rarity_name_has_no_breakable_space() -> void:
 	assert_str(text).starts_with("[2]" + NBSP + NBSP)
 
 
-func test_only_break_point_is_between_pips_and_name() -> void:
+## Refonte du 2026-12-14 : plus de losanges dans la ligne ; la touche et le nom restent insécables, aucune coupure.
+func test_rarity_line_has_no_pips_and_no_break_point() -> void:
 	var text := LevelupCard.rarity_text(0, 1, "Légendaire mythique")
-	# Une seule coupure possible : les deux espaces ordinaires entre les losanges et le nom.
-	assert_int(text.count(" ")).is_equal(2)
-	assert_str(text).contains(LevelupCard.rank_pips(1) + "  LÉGENDAIRE" + NBSP + "MYTHIQUE")
+	assert_int(text.count(" ")).is_equal(0)
+	assert_str(text).is_equal("[1]" + NBSP + NBSP + "LÉGENDAIRE" + NBSP + "MYTHIQUE")
+	assert_bool(text.contains("◆") or text.contains("◇")).is_false()

@@ -27,7 +27,10 @@ const UiFonts := preload("res://src/core/ui_fonts.gd")
 const CARD_TEXTURE := preload("res://assets/ui/astral/card.png")
 const TEXT := Color("#DCE4EA")
 const TEXT_DIM := Color("#8D99A6")
-const ACCENT := Color("#5FE3F2")
+## Accent froid de l'interface : acier bleuté pâle, désaturé (refonte du 2026-12-14 ; le cyan vif #5FE3F2 d'avant
+## concurrençait la Faille, l'énergie du Fantassin et les télégraphes : DA globale § 2, le plus saturé de l'écran est
+## toujours du gameplay).
+const ACCENT := Color8(158, 198, 206)
 const GOLD := Color("#FFC93C")
 const INK := Color(0.03, 0.05, 0.07)
 const CelesteBox := preload("res://src/ui/celeste_box.gd")
@@ -49,6 +52,8 @@ const MENU_LINE := Color8(207, 227, 230)
 const MENU_ITEM_SIZE := 27
 const MENU_SMALL_SIZE := 18
 const IVORY := Color8(236, 230, 218)   # #ECE6DA (écrit en composantes : la vérification des textes en dur lit les hexas en capitales comme du texte)
+## Cuivre pâle des boutons principaux et des titres (DA globale du 2026-12-14, § 8 : le chaud du vieux monde).
+const COPPER := Color8(200, 145, 90)
 const STYLES := ["celeste", "classique"]
 ## Filets des plaques du HUD de partie (DA globale du 2026-12-14, choix D) : le froid de l'arène en cours
 ## (`arena_maps.json > ui_line`), posé par le HUD à son ouverture et rendu au cyan à sa fermeture. `hud_plate` le
@@ -346,6 +351,7 @@ static func _build_celeste() -> Theme:
 			t.set_color(c, v, Color.WHITE)
 		# Survol sans focus (la manette a bougé depuis) : couleur du repos, jamais deux entrées en surbrillance
 		t.set_color("font_hover_color", v, Color(IVORY, 0.74 if small else 0.82))
+		t.set_color("font_disabled_color", v, Color(IVORY, 0.3))
 		t.set_color("font_shadow_color", v, Color(0, 0, 0, 0.75))
 		t.set_constant("shadow_offset_x", v, 0)
 		t.set_constant("shadow_offset_y", v, 2)
@@ -373,11 +379,11 @@ static func _build_celeste() -> Theme:
 	hover_row.set_corner_radius_all(4)
 	t.set_stylebox("hover", "PopupMenu", hover_row)
 
-	# Onglets : pilules fines
-	t.set_stylebox("panel", "TabContainer", celeste_panel(false, 12.0, 16))
-	t.set_stylebox("tab_selected", "TabContainer", celeste_button("hover", 22, false))
-	t.set_stylebox("tab_unselected", "TabContainer", celeste_button("quiet", 22, false))
-	t.set_stylebox("tab_hovered", "TabContainer", celeste_button("normal", 22, false))
+	# Onglets : texte seul, trait ivoire sous l'onglet choisi (refonte du 2026-12-14)
+	t.set_stylebox("panel", "TabContainer", celeste_panel(false, 4.0, 16))
+	t.set_stylebox("tab_selected", "TabContainer", tab_style(true))
+	t.set_stylebox("tab_unselected", "TabContainer", tab_style(false))
+	t.set_stylebox("tab_hovered", "TabContainer", tab_style(false, true))
 	t.set_stylebox("tab_focus", "TabContainer", StyleBoxEmpty.new())
 	t.set_font("font", "TabContainer", tech)
 	t.set_font_size("font_size", "TabContainer", 17)
@@ -424,134 +430,150 @@ static func _build_celeste() -> Theme:
 	return t
 
 
-## Bouton principal Céleste (« Choisir ») : pilule à liseré cyan en permanence, halo doux, étoile au bout gauche.
-## `state` : "normal", "hover", "pressed", "disabled", "focus".
+## Bouton principal (« Choisir », « Lancer ») : rectangle sobre à fond cuivre sombre, filet cuivre pâle, barre
+## cuivre au bas (refonte du 2026-12-14 : plus d'étoile, de pilule ni de halo). `state` : "normal", "hover", "pressed",
+## "disabled", "focus".
 static func celeste_primary(state: String) -> StyleBox:
-	var b := celeste_button(state, 44, true) as CelesteBox
-	b.content_margin_top = 12
-	b.content_margin_bottom = 12
-	if state in ["normal", "focus"]:
-		b.fill_top = Color(0.04, 0.1, 0.13, 0.82)
-		b.fill_bottom = Color(0.02, 0.05, 0.07, 0.86)
-		b.border = Color(ACCENT, 0.8)
-		b.border_width = 1.5
-		b.glow = Color(ACCENT, 0.32)
-		b.glow_size = 7.0
-		b.ornament = state == "normal"
-	elif state == "hover":
-		b.glow_size = 10.0
-		b.fill_top = Color(0.07, 0.2, 0.24, 0.92)
+	var b := _sober_box(44, 12)
+	b.fill_top = Color(0.20, 0.13, 0.08, 0.92)
+	b.fill_bottom = Color(0.11, 0.07, 0.045, 0.94)
+	b.border = Color(COPPER, 0.55)
+	b.bar_side = 3
+	b.bar_color = Color(COPPER, 0.9)
+	match state:
+		"hover", "focus":
+			b.fill_top = Color(0.28, 0.18, 0.10, 0.95)
+			b.border = Color(COPPER.lightened(0.3), 0.95)
+			b.bar_color = COPPER.lightened(0.3)
+		"pressed":
+			b.fill_top = Color(0.34, 0.22, 0.12, 0.97)
+			b.fill_bottom = Color(0.2, 0.13, 0.07, 0.97)
+			b.border = COPPER.lightened(0.3)
+		"disabled":
+			b.fill_top = Color(0.08, 0.07, 0.065, 0.6)
+			b.fill_bottom = Color(0.05, 0.045, 0.04, 0.6)
+			b.border = Color(LINE, 0.1)
+			b.bar_side = 0
 	return b
 
 
-## Pilule Céleste par état : "normal", "hover", "pressed", "disabled", "focus" (liseré seul, posé par-dessus),
-## "quiet" (onglet inactif). `pad_x` : marge du texte ; `ornament` : arc et étoile du coin haut gauche.
-## Ex. `button.add_theme_stylebox_override("normal", UiTheme.celeste_button("normal", 16, false))`.
-static func celeste_button(state: String, pad_x := 30, ornament := true) -> StyleBox:
-	var b := CelesteBox.new()
-	b.kind = CelesteBox.Kind.PILL
-	# Céleste v2 (2026-11-25) : pilule à liseré fin ; arc et étoile de constellation au bout gauche (planche composants).
-	b.chamfer = 0.0
-	b.radius = -1.0
-	b.ornament = ornament and state != "disabled"
-	b.ornament_style = CelesteBox.Ornament.STAR
-	b.ornament_color = Color(IVORY, 0.95 if state in ["hover", "pressed", "focus"] else 0.7)
-	b.content_margin_left = pad_x
-	b.content_margin_right = pad_x
-	b.content_margin_top = 9
-	b.content_margin_bottom = 9
+## Bouton par état : "normal", "hover", "pressed", "disabled", "focus" (cadre seul, posé par-dessus), "quiet"
+## (onglet inactif). Rectangle aux coins à peine adoucis, verre sombre mat, filet fin ; actif = filet plus clair et
+## barre ivoire à gauche, jamais de halo (refonte du 2026-12-14, « plus de kitsch »). `ornament` est ignoré (gardé pour
+## les appels existants). Ex. `button.add_theme_stylebox_override("normal", UiTheme.celeste_button("normal", 16))`.
+static func celeste_button(state: String, pad_x := 30, _ornament := true) -> StyleBox:
+	var b := _sober_box(pad_x, 9)
 	match state:
 		"hover":
-			b.fill_top = Color(0.06, 0.13, 0.15, 0.86)
-			b.fill_bottom = Color(0.03, 0.07, 0.09, 0.86)
-			b.border = Color(ACCENT, 0.95)
-			b.border_width = 1.6
-			b.glow = Color(ACCENT, 0.7)
-			b.glow_size = 5.0
+			b.fill_top = Color(0.11, 0.115, 0.13, 0.9)
+			b.fill_bottom = Color(0.065, 0.07, 0.08, 0.9)
+			b.border = Color(LINE, 0.5)
+			b.bar_side = 1
 		"pressed":
-			b.fill_top = Color(0.10, 0.32, 0.35, 0.94)
-			b.fill_bottom = Color(0.04, 0.16, 0.19, 0.94)
-			b.border = Color(ACCENT, 0.95)
-			b.border_width = 1.6
-			b.glow = Color(ACCENT, 0.55)
-			b.glow_size = 4.0
+			b.fill_top = Color(0.16, 0.165, 0.18, 0.95)
+			b.fill_bottom = Color(0.1, 0.105, 0.115, 0.95)
+			b.border = Color(LINE, 0.7)
+			b.bar_side = 1
+			b.bar_width = 3.0
 		"disabled":
-			b.fill_top = Color(0.05, 0.055, 0.07, 0.5)
-			b.fill_bottom = Color(0.03, 0.035, 0.05, 0.5)
-			b.border = Color(LINE, 0.25)
-			b.ornament_color = Color(1, 1, 1, 0.35)
-			b.ornament = false
+			b.fill_top = Color(0.04, 0.045, 0.055, 0.45)
+			b.fill_bottom = Color(0.03, 0.033, 0.04, 0.45)
+			b.border = Color(LINE, 0.08)
+			b.inner_light = 0.0
 		"focus":
 			b.fill_top = Color(0, 0, 0, 0)
 			b.fill_bottom = Color(0, 0, 0, 0)
-			b.border = Color(ACCENT, 0.9)
-			b.border_width = 1.6
-			b.glow = Color(ACCENT, 0.6)
-			b.glow_size = 5.0
-			b.ornament = false
+			b.border = Color(LINE, 0.75)
+			b.inner_light = 0.0
+			b.bar_side = 1
 		"quiet":
-			b.fill_top = Color(0, 0, 0, 0.25)
-			b.fill_bottom = Color(0, 0, 0, 0.25)
-			b.border = Color(LINE, 0.22)
-		_:
-			b.fill_top = Color(0.06, 0.065, 0.085, 0.8)
-			b.fill_bottom = Color(0.03, 0.035, 0.05, 0.8)
-			b.border = Color(LINE, 0.72)
-			b.border_width = 1.4
+			b.fill_top = Color(0, 0, 0, 0.2)
+			b.fill_bottom = Color(0, 0, 0, 0.2)
+			b.border = Color(LINE, 0.1)
+			b.inner_light = 0.0
 	return b
 
 
-## Carte de héros (liste de sélection, planche ui_selection_celeste_v1) : panneau arrondi ; actif : liseré cyan et halo.
+## Carte de héros (liste de sélection) : même cadre sobre que les boutons ; choisi = barre ivoire à gauche, fond plus
+## clair, filet plus net.
 static func hero_card(state: String) -> StyleBox:
+	var b := _sober_box(20, 8)
+	b.content_margin_right = 12
+	match state:
+		"hover":
+			b.border = Color(LINE, 0.45)
+			b.fill_top = Color(0.09, 0.095, 0.11, 0.9)
+		"pressed":
+			b.border = Color(LINE, 0.7)
+			b.fill_top = Color(0.13, 0.135, 0.15, 0.94)
+			b.fill_bottom = Color(0.07, 0.075, 0.085, 0.94)
+			b.bar_side = 1
+			b.bar_width = 3.0
+		"focus":
+			b.fill_top = Color(0, 0, 0, 0)
+			b.fill_bottom = Color(0, 0, 0, 0)
+			b.border = Color(LINE, 0.8)
+			b.inner_light = 0.0
+			b.bar_side = 1
+	return b
+
+
+## Panneau : verre sombre mat, filet fin, reflet discret sous le bord haut (refonte du 2026-12-14 : plus d'arc ni
+## d'étoile ; `ornament` est ignoré). `corner` est plafonné à 4 px : cadres droits.
+static func celeste_panel(_ornament := true, corner := 14.0, pad := 24) -> StyleBox:
 	var b := CelesteBox.new()
 	b.kind = CelesteBox.Kind.PANEL
-	b.radius = 18.0
+	b.radius = minf(corner, 4.0)
 	b.chamfer = 0.0
 	b.ornament = false
-	b.content_margin_left = 20
-	b.content_margin_right = 12
-	b.content_margin_top = 8
-	b.content_margin_bottom = 8
-	b.fill_top = Color(0.05, 0.06, 0.08, 0.85)
-	b.fill_bottom = Color(0.025, 0.03, 0.045, 0.9)
-	b.border = Color(LINE, 0.45)
-	b.border_width = 1.2
-	match state:
-		"hover":
-			b.border = Color(ACCENT, 0.7)
-			b.fill_top = Color(0.06, 0.1, 0.12, 0.9)
-		"pressed":
-			b.border = Color(ACCENT, 1.0)
-			b.border_width = 1.8
-			b.fill_top = Color(0.07, 0.17, 0.2, 0.92)
-			b.fill_bottom = Color(0.03, 0.08, 0.1, 0.94)
-			b.glow = Color(ACCENT, 0.6)
-			b.glow_size = 5.0
-		"focus":
-			b.fill_top = Color(0, 0, 0, 0)
-			b.fill_bottom = Color(0, 0, 0, 0)
-			b.border = Color(ACCENT, 0.95)
-			b.border_width = 1.8
-			b.glow = Color(ACCENT, 0.6)
-			b.glow_size = 5.0
+	b.fill_top = Color(0.045, 0.05, 0.06, 0.92)
+	b.fill_bottom = Color(0.022, 0.025, 0.032, 0.94)
+	b.border = Color(LINE, 0.16)
+	b.border_width = 1.0
+	b.inner_light = 0.05
+	b.set_content_margin_all(pad)
 	return b
 
 
-## Panneau Céleste : fond sombre translucide, liseré ivoire fin, ornement de constellation au coin haut gauche.
-static func celeste_panel(ornament := true, corner := 14.0, pad := 24) -> StyleBox:
+## Onglet : pas de cadre ; choisi = trait ivoire de 2 px dessous, survolé = trait discret.
+## Ex. `tab.add_theme_stylebox_override("normal", UiTheme.tab_style(false))`.
+static func tab_style(selected: bool, hovered := false, pad_x := 22) -> StyleBox:
 	var b := CelesteBox.new()
 	b.kind = CelesteBox.Kind.PANEL
-	b.radius = maxf(corner, 22.0)
+	b.radius = 0.0
+	b.fill_top = Color(0, 0, 0, 0)
+	b.fill_bottom = Color(0, 0, 0, 0)
+	b.border = Color(0, 0, 0, 0)
+	b.bar_side = 3
+	b.bar_width = 2.0
+	b.bar_color = Color(IVORY, 0.95) if selected else Color(LINE, 0.3 if hovered else 0.0)
+	b.content_margin_left = pad_x
+	b.content_margin_right = pad_x
+	b.content_margin_top = 8
+	b.content_margin_bottom = 10
+	return b
+
+
+## Cadre commun des boutons et cartes sobres : rectangle à coins de 3 px, verre sombre, filet ivoire à 22 %, reflet
+## du bord haut ; la barre d'accent (gauche, ivoire) n'est posée que par les états actifs.
+static func _sober_box(pad_x: int, pad_y: int) -> CelesteBox:
+	var b := CelesteBox.new()
+	b.kind = CelesteBox.Kind.PANEL
+	b.radius = 3.0
 	b.chamfer = 0.0
-	b.ornament = ornament
-	b.ornament_style = CelesteBox.Ornament.STAR
-	b.fill_top = Color(0.045, 0.05, 0.065, 0.86)
-	b.fill_bottom = Color(0.025, 0.03, 0.04, 0.9)
-	b.border = Color(LINE, 0.4)
-	b.border_width = 1.3
-	b.set_content_margin_all(pad)
-	if ornament:
-		b.ornament_color = Color(IVORY, 0.9)
+	b.ornament = false
+	b.fill_top = Color(0.065, 0.07, 0.08, 0.82)
+	b.fill_bottom = Color(0.035, 0.038, 0.045, 0.84)
+	b.border = Color(LINE, 0.22)
+	b.border_width = 1.0
+	b.inner_light = 0.05
+	b.bar_side = 0
+	b.bar_width = 2.0
+	b.bar_color = Color(IVORY, 0.92)
+	b.content_margin_left = pad_x
+	b.content_margin_right = pad_x
+	b.content_margin_top = pad_y
+	b.content_margin_bottom = pad_y
 	return b
 
 
@@ -594,13 +616,12 @@ static func menu_strip(state: String, pad_y := 16, small := false) -> StyleBox:
 		"focus":
 			b.fill_top = Color(MENU_ACTIVE, 0.1 if small else 0.16)
 			b.border = Color(MENU_LINE, 0.7)
-			b.ornament = not small
-			b.left_bar = 2.0 if small else 0.0
+			b.left_bar = 2.0
 		"pressed", "hover_pressed":
 			b.fill_top = Color(MENU_ACTIVE, 0.2 if small else 0.3)
 			b.border = Color(MENU_LINE, 1.0)
-			b.ornament = not small
-			b.left_bar = 2.0 if small else 0.0
+			b.left_bar = 3.0
+	b.ornament = false
 	b.ornament_color = Color(IVORY, 0.95)
 	return b
 
@@ -612,17 +633,11 @@ static func heading_size(px: int) -> int:
 	return int(round(px * 0.75))
 
 
-static func faille_plate(seed := 1, pad_x := 18, pad_y := 8) -> StyleBox:
-	var b := CelesteBox.new()
-	b.kind = CelesteBox.Kind.SHARD
-	b.seed = seed
-	b.fill_top = Color(0.075, 0.085, 0.105, 0.88)
-	b.fill_bottom = Color(0.025, 0.03, 0.04, 0.9)
-	b.border = Color(0.86, 0.9, 0.95, 0.22)
-	b.border_width = 1.2
-	b.jag = 3.0
-	b.cracks = 0   # pas de fêlure qui traverse : seulement le filet cyan du bas (retour « pas trop céleste »)
-	b.crack_color = Color(ACCENT, 0.85)
+static func faille_plate(_seed := 1, pad_x := 18, pad_y := 8) -> StyleBox:
+	# Refonte du 2026-12-14 : plus d'éclat ébréché ni de filet cyan ; petite plaque droite en verre sombre.
+	var b := celeste_panel(false, 3.0, 0) as CelesteBox
+	b.fill_top = Color(0.04, 0.045, 0.055, HUD_PLATE_ALPHA)
+	b.fill_bottom = Color(0.022, 0.025, 0.032, HUD_PLATE_ALPHA)
 	b.content_margin_left = pad_x
 	b.content_margin_right = pad_x
 	b.content_margin_top = pad_y
@@ -691,21 +706,23 @@ static func bar_background() -> StyleBoxFlat:
 ## Style d'une carte d'objet : éclat de verre entier (non découpé) teinté par la couleur de rareté ; `hover` = plus vif.
 static func card_style(rarity := Color.WHITE, hover := false) -> StyleBox:
 	if is_celeste():
-		# Céleste v2 : carte sombre à double arc et étoile, liseré à la couleur de rareté (planche composants),
-		# halo au survol. La rareté se lit aussi par le libellé, les losanges et le motif des coins (levelup_card.gd).
+		# Refonte du 2026-12-14 : carte droite en verre sombre, barre de la couleur de rareté en haut, filet à sa
+		# couleur ; survol = filet plus net et fond un peu plus clair, sans halo. La rareté se lit aussi par le
+		# libellé (levelup_card.gd).
 		var b := CelesteBox.new()
 		b.kind = CelesteBox.Kind.PANEL
-		b.radius = 22.0
-		b.ornament = true
-		b.ornament_style = CelesteBox.Ornament.STAR
-		b.ornament_color = Color(IVORY, 0.95)
-		b.fill_top = Color(0.06, 0.07, 0.095, 0.93).lerp(Color(rarity, 0.93), 0.08)
-		b.fill_bottom = Color(0.025, 0.03, 0.045, 0.95).lerp(Color(rarity, 0.95), 0.05)
-		b.border = Color(Color.WHITE.lerp(rarity, 0.85), 0.95 if hover else 0.7)
-		b.border_width = 2.2 if hover else 1.5
+		b.radius = 3.0
+		b.ornament = false
+		b.fill_top = Color(0.055, 0.06, 0.07, 0.94).lerp(Color(rarity, 0.94), 0.05)
+		b.fill_bottom = Color(0.025, 0.028, 0.035, 0.96)
 		if hover:
-			b.glow = Color(rarity, 0.75)
-			b.glow_size = 9.0
+			b.fill_top = b.fill_top.lightened(0.06)
+		b.border = Color(Color.WHITE.lerp(rarity, 0.7), 0.8 if hover else 0.3)
+		b.border_width = 1.5 if hover else 1.0
+		b.inner_light = 0.05
+		b.bar_side = 2
+		b.bar_width = 3.0
+		b.bar_color = Color(rarity, 0.95)
 		b.set_content_margin_all(18)
 		return b
 	var sb := StyleBoxTexture.new()
