@@ -14,6 +14,7 @@ extends RefCounted
 ##   `max_life_jitter`, pour que les portails ne changent pas tous en même temps) ; un autre s'ouvre ailleurs.
 ## - Porte qui attend : si un héros est à moins de `hero_wait_distance` m (7) d'un portail ouvert, aucun groupe n'en
 ##   sort ; s'il y reste `blocked_close_time` s, le portail se referme et s'ouvre ailleurs.
+##   Filet de sécurité (WaveManager) : après `stall_fallback_time` s sans portail libre, le groupe sort sur l'anneau F6.
 ## - Un point ne revient pas dans la même vague et pas à la vague suivante. Si plus aucun point ne respecte ces deux
 ##   règles, on lève d'abord « pas deux vagues de suite », puis « pas deux fois dans la vague » (moins récent d'abord).
 ##

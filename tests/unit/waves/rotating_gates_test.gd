@@ -198,3 +198,19 @@ func test_stop_closes_everything_and_nothing_reopens() -> void:
 	# Assert
 	assert_int(rot.visible_count()).is_equal(0)
 	assert_int(rot.ready_gate([CENTER])).is_equal(-1)
+
+
+func test_four_coop_heroes_spread_on_the_ring_still_leave_a_free_portal() -> void:
+	# Arrange : 4 héros (coop au plus) chacun à mi-chemin de deux points, le pire placement sur l'anneau
+	var pts := RotatingGates.new(cfg).points()
+	var heroes: Array = []
+	for k: int in [0, 3, 5, 8]:
+		heroes.append((pts[k] + pts[(k + 1) % pts.size()]) * 0.5)
+	for seed in 20:
+		var rot := RotatingGates.new(cfg)
+		var rng := GameRng.new(seed)
+		# Act
+		rot.begin_wave(heroes, rng)
+		rot.tick(_s("warn_time") + STEP, heroes, rng)
+		# Assert : au moins un portail ouvert et prêt, loin de tous les héros
+		assert_int(rot.ready_gate(heroes)).is_greater_equal(0)

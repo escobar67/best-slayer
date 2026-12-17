@@ -142,6 +142,8 @@ var _gate_markers: Array[Node3D] = []
 ## `proto_portails`). Logique pure + un marqueur de porte par point affiché (indice → nœud).
 var _rot: RefCounted = null
 var _rot_markers := {}
+## Secondes passées à attendre un portail libre (filet de sécurité `rotating_gates.stall_fallback_time`).
+var _rot_wait := 0.0
 ## Ennemis sortis de l'arène (id d'instance → secondes passées dehors), voir `_recover_escaped`.
 var _escaped_time := {}
 var _normal_streak := 0
@@ -1003,8 +1005,11 @@ func _process_spawning(delta: float) -> void:
 		# porte qui attend : aucun portail ouvert loin des héros → le groupe patiente (nouvel essai au prochain pas)
 		rot_gate = _rot.call("ready_gate", _hero_positions())
 		if rot_gate < 0:
-			_group_timer = 0.0
-			return
+			# filet de sécurité (coop, héros répartis sur l'anneau) : après `stall_fallback_time` s, anneau habituel F6
+			_rot_wait += delta
+			if _rot_wait < _rot_stall_time():
+				_group_timer = 0.0
+				return
 	var spawns := Rng.stream("spawns")
 	var first: Dictionary = _queue[0]
 	var size := 1 if bool(first["elite"]) else spawns.int_range(1, int(cfg.get("group_size_max", 4)))
@@ -1014,9 +1019,17 @@ func _process_spawning(delta: float) -> void:
 		center = WaveGates.spawn_at(WaveGates.points(cfg)[rot_gate], _hero_positions(), _hazard_positions(), cfg, spawns,
 			_spawn_floor_free)
 		if center == Vector3.INF:
-			return   # aucun point du portail à `spawn_min_distance` m des héros : le groupe attend (pas d'anneau)
-		if bool(_rot.call("note_group", rot_gate)):
+			# aucun point du portail à `spawn_min_distance` m des héros : le groupe attend (anneau après le filet)
+			_rot_wait += _group_timer
+			if _rot_wait < _rot_stall_time():
+				return
+			center = _pick_spawn_position()
+		elif bool(_rot.call("note_group", rot_gate)):
 			_rot_close_marker(rot_gate)
+		_rot_wait = 0.0
+	elif _rot != null:
+		_rot_wait = 0.0
+		center = _pick_spawn_position()
 	else:
 		center = _pick_gate_position() if not _gate_ids.is_empty() else _pick_spawn_position()
 	var placed := 0
@@ -1427,6 +1440,10 @@ func _rot_begin_wave() -> void:
 		_rot = RotatingGates.new(cfg)
 	var ids: Array[int] = _rot.call("begin_wave", _hero_positions(), Rng.stream("spawns"), _spawn_floor_free)
 	_rot_show(ids)
+
+
+func _rot_stall_time() -> float:
+	return float(RotatingGates.settings(cfg).get("stall_fallback_time", 6.0))
 
 
 func _rot_tick(delta: float) -> void:
