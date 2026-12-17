@@ -4540,7 +4540,7 @@ msgid "pvp.send.petards"
 msgstr "Pluie de Pétards"
 
 msgid "pvp.send.wall"
-msgstr "Mur (Tank)"
+msgstr "Mur de Tanks"
 
 msgid "pvp.send.champion"
 msgstr "Champion"
@@ -4558,22 +4558,22 @@ msgid "pvp.send.miniboss"
 msgstr "Mini-boss"
 
 msgid "pvp.refuse.locked"
-msgstr "pas encore ouvert"
+msgstr "Pas encore ouvert"
 
 msgid "pvp.refuse.funds"
 msgstr "Rancune insuffisante"
 
 msgid "pvp.refuse.cap"
-msgstr "trop d'envois en jeu"
+msgstr "Trop d'envois en jeu"
 
 msgid "pvp.refuse.full"
-msgstr "leur moitié est pleine"
+msgstr "Leur moitié est pleine de monstres"
 
 msgid "pvp.refuse.cooldown"
-msgstr "recharge d'équipe"
+msgstr "Recharge d'équipe"
 
 msgid "pvp.refuse.unknown"
-msgstr "indisponible"
+msgstr "Indisponible"
 
 msgid "Le boss se retire sous terre — personne ne l'emporte"
 msgstr "Le boss se retire sous terre — personne ne l'emporte"
@@ -4902,7 +4902,7 @@ msgstr "+12 % de vitesse de déplacement."
 msgid "-15 % de recharge du dash."
 msgstr "-15 % de recharge du dash."
 msgid "pvp.refuse.active"
-msgstr "déjà maudits"
+msgstr "Ils sont déjà maudits"
 
 msgid "%d. %s — %d"
 msgstr "%d. %s — %d"
@@ -4927,3 +4927,388 @@ msgstr "Cadeau piégé : %d Pétards !"
 
 msgid "%s %d s"
 msgstr "%s %d s"
+
+# Salon 2v2 et écran de fin du Débordement (pvp_lobby_screen.gd, pvp_end_screen.gd), plan PvP lot 6
+msgid "menu.debordement"
+msgstr "Débordement (2v2)"
+
+msgid "pvp.lobby.title"
+msgstr "Débordement"
+
+msgid "pvp.lobby.subtitle"
+msgstr "Défendez votre Foreuse. Détruisez celle d'en face."
+
+msgid "pvp.team.mine"
+msgstr "Votre équipe"
+
+msgid "pvp.team.theirs"
+msgstr "Équipe adverse"
+
+msgid "pvp.lobby.you"
+msgstr "Vous"
+
+msgid "pvp.lobby.bot"
+msgstr "Bot"
+
+msgid "pvp.lobby.random"
+msgstr "Aléatoire"
+
+msgid "pvp.lobby.random_role"
+msgstr "Héros tiré au lancement"
+
+msgid "pvp.lobby.launch"
+msgstr "Lancer"
+
+msgid "pvp.end.lobby"
+msgstr "Changer d'équipes"
+
+msgid "pvp.end.menu"
+msgstr "Retour à l'accueil"
+
+msgid "pvp.end.sudden"
+msgstr "Mort subite."
+
+msgid "pvp.end.reason.foreuse_won"
+msgstr "La Foreuse adverse est détruite."
+
+msgid "pvp.end.reason.foreuse_lost"
+msgstr "Votre Foreuse est détruite."
+
+msgid "pvp.end.reason.foreuse_draw"
+msgstr "Les deux Foreuses sont tombées en même temps."
+
+msgid "pvp.end.reason.timeout_won"
+msgstr "Temps écoulé. Votre Foreuse est la moins abîmée."
+
+msgid "pvp.end.reason.timeout_lost"
+msgstr "Temps écoulé. Votre Foreuse est la plus abîmée."
+
+msgid "pvp.end.reason.timeout_draw"
+msgstr "Temps écoulé. Les Foreuses sont à égalité."
+
+msgid "pvp.end.reason.other"
+msgstr "Partie terminée."
+
+msgid "pvp.end.time"
+msgstr "Durée : %s"
+
+msgid "pvp.end.team_line"
+msgstr "Rancune dépensée %d  ·  Envois %d  ·  Boss communs %d"
+
+msgid "pvp.end.winner_tag"
+msgstr "Victorieuse"
+
+msgid "pvp.end.col_player"
+msgstr "Joueur"
+
+msgid "pvp.end.col_hero_damage"
+msgstr "Dégâts\naux héros"
+
+msgid "pvp.end.col_kills"
+msgstr "Monstres\ntués"
+
+msgid "pvp.end.title.won"
+msgstr "VICTOIRE"
+
+msgid "pvp.end.title.lost"
+msgstr "DÉFAITE"
+
+msgid "pvp.end.title.draw"
+msgstr "ÉGALITÉ"
+
+msgid "pvp.end.reason.abandoned"
+msgstr "Partie abandonnée."
+
+msgid "menu.debordement_hint"
+msgstr "2 contre 2. Défendez votre Foreuse, détruisez celle d'en face."
+
+msgid "pvp.lobby.ally_bot"
+msgstr "Allié (bot)"
+
+msgid "pvp.lobby.enemy_bot"
+msgstr "Adversaire (bot)"
+
+msgid "pvp.lobby.hint_hero"
+msgstr "Changer de héros"
+
+msgid "pvp.hint.pad_sides"
+msgstr "‹ ›"
+
+msgid "pvp.hint.key_sides"
+msgstr "← →"
+
+msgid "pvp.hint.pad_start"
+msgstr "START"
+
+msgid "pvp.end.foreuse"
+msgstr "Foreuse %s %%"
+
+msgid "pvp.end.col_kos"
+msgstr "Héros mis\nà terre"
+
+msgid "pvp.end.col_deaths"
+msgstr "K.O.\nsubis"
+
+msgid "pvp.end.col_foreuse_damage"
+msgstr "Dégâts à\nla Foreuse"
+
+# HUD PvP du Débordement, style v3 (lot 5)
+msgid "pvp.hud.my_drill"
+msgstr "NOTRE FOREUSE"
+
+msgid "pvp.hud.their_drill"
+msgstr "LEUR FOREUSE"
+
+msgid "pvp.hud.percent"
+msgstr "{n} %"
+
+msgid "pvp.hud.pressure"
+msgstr "PRESSION  {n} / SEUIL {max}"
+
+msgid "pvp.hud.pressure_short"
+msgstr "{n} / {max}"
+
+msgid "pvp.hud.overflowing"
+msgstr "DÉBORDE  +{n}"
+
+msgid "pvp.hud.sudden_tag"
+msgstr "MORT SUBITE"
+
+msgid "pvp.hud.boss_share"
+msgstr "DÉGÂTS AU BOSS"
+
+msgid "pvp.hud.rancune"
+msgstr "RANCUNE"
+
+msgid "pvp.hud.next_cost"
+msgstr "Prochain envoi :"
+
+msgid "pvp.hud.next_locked"
+msgstr "Envois dans {time}"
+
+msgid "pvp.hud.open_menu"
+msgstr "Envois"
+
+msgid "pvp.hud.gain"
+msgstr "+{n}"
+
+msgid "pvp.hud.cursed"
+msgstr "MAUDITS : {curse}  {s} s"
+
+msgid "pvp.menu.units"
+msgstr "×{n}"
+
+msgid "pvp.menu.hint_send"
+msgstr "envoyer"
+
+msgid "pvp.menu.needs_ally"
+msgstr "accord d'un allié"
+
+msgid "pvp.key.affix"
+msgstr "↑ ↓"
+
+msgid "pvp.tag.locked"
+msgstr "OUVRE DANS"
+
+msgid "pvp.tag.funds"
+msgstr "MANQUE {n}"
+
+msgid "pvp.tag.cap"
+msgstr "TROP D'ENVOIS"
+
+msgid "pvp.tag.full"
+msgstr "PLUS DE PLACE"
+
+msgid "pvp.tag.cooldown"
+msgstr "RECHARGE"
+
+msgid "pvp.tag.active"
+msgstr "DÉJÀ MAUDITS"
+
+msgid "pvp.tag.pending"
+msgstr "EN ATTENTE"
+
+msgid "pvp.tag.unconfirmed"
+msgstr "NON CONFIRMÉ"
+
+msgid "pvp.tag.unknown"
+msgstr "INDISPONIBLE"
+
+msgid "pvp.refuse.pending"
+msgstr "Un envoi attend déjà l'accord d'un allié"
+
+msgid "pvp.refuse.unconfirmed"
+msgstr "Aucun allié n'a confirmé à temps"
+
+msgid "pvp.effect.pack"
+msgstr "{n} Faucheurs surgissent au bord de leur moitié"
+
+msgid "pvp.effect.barrage"
+msgstr "{n} Tireurs prennent position dans leur moitié"
+
+msgid "pvp.effect.petards"
+msgstr "{n} Pétards à mèche courent vers leurs héros"
+
+msgid "pvp.effect.wall"
+msgstr "{n} Tanks bloquent leur moitié"
+
+msgid "pvp.effect.champion"
+msgstr "Une Élite qui compte pour 2 dans leur pression"
+
+msgid "pvp.effect.gift"
+msgstr "Coffre piégé dans leur moitié : de l'or ou {petards} Pétards ; ignoré {s} s, il explose"
+
+msgid "pvp.effect.curse_fog"
+msgstr "Leur moitié plongée dans le noir pendant {s} s"
+
+msgid "pvp.effect.curse_heavy"
+msgstr "Leur saut et leur dash perdent {pct} % pendant {s} s"
+
+msgid "pvp.effect.miniboss"
+msgstr "Un Fissureur géant sort de terre chez eux : il compte pour 4 dans leur pression"
+
+msgid "pvp.msg.sudden"
+msgstr "MORT SUBITE"
+
+msgid "pvp.msg.sudden_sub"
+msgstr "Le seuil de pression baisse, les deux Foreuses s'usent"
+
+msgid "pvp.msg.overflow"
+msgstr "NOTRE MOITIÉ DÉBORDE"
+
+msgid "pvp.msg.overflow_sub"
+msgstr "{n} monstres de trop : notre Foreuse perd des PV"
+
+msgid "pvp.msg.enemy_overflow"
+msgstr "Leur moitié déborde"
+
+msgid "pvp.msg.breach_open"
+msgstr "Les Brèches s'ouvrent : envahissez ou défendez"
+
+msgid "pvp.msg.breach_warn"
+msgstr "Brèches dans {s} secondes"
+
+msgid "pvp.msg.breach_closed"
+msgstr "Brèches fermées : retour dans notre moitié"
+
+msgid "pvp.msg.boss_appeared"
+msgstr "{boss} surgit dans la fosse : l'équipe qui inflige le plus de dégâts l'emporte"
+
+msgid "pvp.msg.boss_withdrew"
+msgstr "Le boss se retire sous terre : personne ne l'emporte"
+
+msgid "pvp.msg.boss_won"
+msgstr "Boss remporté : +{rancune} Rancune, Foreuse +{repair} %"
+
+msgid "pvp.msg.boss_lost"
+msgstr "Ils remportent le boss"
+
+msgid "pvp.msg.send_out"
+msgstr "{send} envoyé dans leur moitié"
+
+msgid "pvp.msg.send_in"
+msgstr "Ils nous envoient : {send} ×{n}"
+
+msgid "pvp.msg.champion_in"
+msgstr "Ils nous envoient : {send} ({affix})"
+
+msgid "pvp.msg.champion_out"
+msgstr "{send} ({affix}) envoyé dans leur moitié"
+
+msgid "pvp.msg.gift_in"
+msgstr "Un cadeau de leur part est arrivé dans notre moitié"
+
+msgid "pvp.msg.gift_exploded"
+msgstr "Le cadeau ignoré a explosé"
+
+msgid "pvp.msg.gift_gold"
+msgstr "Cadeau : +{n} or"
+
+msgid "pvp.msg.gift_petards"
+msgstr "Cadeau piégé : {n} Pétards"
+
+msgid "pvp.msg.cursed"
+msgstr "Ils nous maudissent : {curse}"
+
+msgid "pvp.msg.refused"
+msgstr "{send} : {reason}"
+
+msgid "pvp.msg.confirm_wait"
+msgstr "{send} : en attente de l'accord d'un allié"
+
+msgid "pvp.msg.confirm_ask"
+msgstr "Un allié demande : {send}"
+
+msgid "pvp.msg.victory"
+msgstr "VICTOIRE"
+
+msgid "pvp.msg.victory_sub"
+msgstr "Leur Foreuse est tombée"
+
+msgid "pvp.msg.defeat"
+msgstr "DÉFAITE"
+
+msgid "pvp.msg.defeat_sub"
+msgstr "Notre Foreuse est tombée"
+
+msgid "pvp.msg.draw"
+msgstr "ÉGALITÉ"
+
+msgid "pvp.hud.breach_open_label"
+msgstr "BRÈCHES OUVERTES"
+
+msgid "pvp.hud.breach_in_label"
+msgstr "Brèches dans"
+
+msgid "pvp.hud.breach_boss_label"
+msgstr "Brèches et boss dans"
+
+msgid "pvp.hud.seconds"
+msgstr "{s} s"
+
+msgid "pvp.hud.close_menu"
+msgstr "Fermer"
+
+msgid "pvp.hud.down"
+msgstr "À TERRE"
+
+msgid "pvp.menu.waiting_ally"
+msgstr "EN ATTENTE DE L'ALLIÉ  ·  {s} s"
+
+msgid "pvp.key.kb_send"
+msgstr "Entrée"
+
+msgid "pvp.key.pad_send"
+msgstr "A"
+
+msgid "pvp.msg.overflow_sub_one"
+msgstr "1 monstre de trop : notre Foreuse perd des PV"
+
+
+# Débordement, lot 8 : mini-boss envoyable et première partie guidée (consignes montrées une seule fois).
+msgid "pvp.msg.miniboss_in"
+msgstr "Mini-boss en approche dans votre moitié : {s} s"
+
+msgid "pvp.guide.title"
+msgstr "Consigne"
+
+msgid "pvp.guide.defend"
+msgstr "Défendez votre Foreuse : tuez les monstres de votre moitié."
+
+msgid "pvp.guide.pressure"
+msgstr "Trop de monstres : au-delà du seuil, votre Foreuse perd des PV."
+
+msgid "pvp.guide.rancune"
+msgstr "Vous avez de la Rancune : {key} pour envoyer des monstres chez l'adversaire."
+
+msgid "pvp.guide.breach"
+msgstr "La Brèche est ouverte : allez affronter l'équipe adverse."
+
+msgid "pvp.guide.miniboss"
+msgstr "Un mini-boss arrive chez vous : abattez-le vite, il compte pour 4 monstres."
+
+msgid "pvp.guide.boss"
+msgstr "Boss commun dans la fosse : l'équipe qui le blesse le plus gagne la récompense."
+
+msgid "pvp.guide.sudden"
+msgstr "Mort subite : les deux Foreuses s'usent. Tenez plus longtemps que l'adversaire."

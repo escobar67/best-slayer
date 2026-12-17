@@ -1,0 +1,1 @@
+MESUREPVP invite emplacement 2 : RTT mediane 10.0 ms, coups predits 59, sans confirmation 9, arrets d'interpolation 24

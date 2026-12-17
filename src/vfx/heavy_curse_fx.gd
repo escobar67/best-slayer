@@ -5,7 +5,7 @@ extends Node3D
 ## Présentation seulement : la règle (saut et dash ×0,8) est posée par `DebordementDirector._set_heavy`.
 
 ## Couleur relative de l'équipe qui maudit (posée avant l'ajout à l'arbre).
-var tint := Color("#ff6fd8")
+var tint := Color("#E8A25A")
 
 var _links: Array[MeshInstance3D] = []
 var _t := 0.0

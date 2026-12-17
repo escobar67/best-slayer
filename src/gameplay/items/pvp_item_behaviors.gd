@@ -671,7 +671,7 @@ static func hooves_step(run: int, charged: bool, speed: float, base_speed: float
 
 ## Recul P-Recul d'un héros : min(`knockback_mult` × K ; `knockback_max`). Exemple : 14 → 8,4 ; 40 → 17.
 static func hero_knockback(k: float, combat: Dictionary) -> float:
-	return minf(k * float(combat.get("knockback_mult", 0.6)), float(combat.get("knockback_max", 17.0)))
+	return PvpRules.knockback(k, combat)   # une seule formule, partagée avec les coups (lot 9)
 
 
 # --- Lot 2 : branchements -------------------------------------------------------------------------------------
@@ -735,6 +735,12 @@ func _slow(node: Object, monster_slow: float, monster_ticks: int, hero_slow: flo
 		var next := ralenti_apply(state, hero_slow, hero_ticks, tick, rules, Engine.physics_ticks_per_second)
 		if next == state:
 			return
+		if int(next["start"]) == tick:
+			# Ténacité (F-P4, lot 9) : un NOUVEL épisode sur un héros contrôlé il y a peu dure moins longtemps
+			# (×`tenacity_factor`). Jamais refusé, aucun cran consommé ; un rafraîchissement ne change rien.
+			var tenacity := PvpHeroCombat.slow_scale(node, PvpHeroCombat.match_tick(node))
+			next["end"] = tick + maxi(roundi(float(int(next["end"]) - tick) * tenacity), 1)
+			next["immune"] = int(next["end"]) + roundi(float(rules.get("immune_s", 2.0)) * Engine.physics_ticks_per_second)
 		node.set_meta("pvp_ralenti", next)
 		var block: Variant = node.get("stat_block")
 		if block != null:
@@ -766,7 +772,7 @@ func _guard_blow(tick: int) -> void:
 		if kind_of(node) == "hero":
 			if not PvpHeroCombat.duels_open or bool(node.get("_dead")):
 				continue
-			node.call("apply_knockback", dir, hero_knockback(k, combat))
+			node.call("apply_knockback", dir, hero_knockback(k, combat))   # recul plafonné, hors Ténacité (F-P5)
 			var kit: Variant = node.get("_roster_kit")
 			if kit != null and float(kit.get("guard_left")) > 0.0:
 				kit.set("guard_left", 0.0)   # garde de Brèche brisée, sans recharge de plus

@@ -10,10 +10,15 @@ extends Node
 ## Offres (plan multijoueur E05a) : le bot prend la première carte de chaque offre mise dans sa réserve, par la même
 ## demande que l'écran d'un joueur (`MatchServer.request_offer_choice`) ; sa réserve ne s'accumule donc jamais.
 ##
+## Débordement (plan PvP lot 7) : en partie PvP avec un directeur de Débordement, les trames viennent du pilote
+## `pvp_bot_pilot.gd` (défense de la Foreuse, invasion en Brèche, boss commun) et non plus du motif en cercle.
+##
 ## Exemple : `BotDriver.attach(hero, server, 2)`
 
 const ScriptedInput := preload("res://src/gameplay/player/scripted_input.gd")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
+const Combat := preload("res://src/gameplay/combat/combat.gd")
+const PvpBotPilot := preload("res://src/gameplay/pvp/pvp_bot_pilot.gd")
 const SCRIPT_PATH := "res://src/gameplay/player/bot_driver.gd"
 
 ## Après MatchServer (-100), avant les héros (0).
@@ -37,6 +42,9 @@ var slot := 0
 var bot: RefCounted = ScriptedInput.new()
 ## Héros piloté (le parent).
 var hero: Node
+## Pilote du Débordement (créé à la première trame d'une partie PvP dotée d'un directeur) ; null ailleurs.
+var pvp_pilot: RefCounted
+var _pvp_director: Node
 
 
 ## Crée le pilote du héros `target` (emplacement `p_slot`) et l'ajoute comme enfant. Renvoie le pilote.
@@ -71,6 +79,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if Combat.events().damage_taken.is_connected(_on_damage_taken):
+		Combat.events().damage_taken.disconnect(_on_damage_taken)
 	if is_instance_valid(server) and server.is_connected("offer_reserved", _on_offer_reserved):
 		server.disconnect("offer_reserved", _on_offer_reserved)
 
@@ -103,7 +113,29 @@ func _physics_process(_delta: float) -> void:
 	if str(server.get("team_mode")) == "coop" and server.has_method("has_downed") and bool(server.call("has_downed")) \
 			and not bool(hero.get("_dead")):
 		revive = revive_frame((hero as Node3D).global_position, server.call("downed"), slot)
-	server.call("submit_input", slot, revive if revive != null else bot.call("next_frame"))
+	var frame: RefCounted = revive if revive != null else _pvp_frame()
+	server.call("submit_input", slot, frame if frame != null else bot.call("next_frame"))
+
+
+## Débordement (plan PvP lot 7) : trame du pilote PvP (`pvp_bot_pilot.gd` : défendre, envahir, boss commun) dès que la
+## partie a un directeur de Débordement ; null sinon (le motif scripté reprend : coop, harnais réseau).
+func _pvp_frame() -> RefCounted:
+	if str(server.get("team_mode")) != "pvp" or not (hero is Node3D) or not hero.is_inside_tree():
+		return null
+	if not is_instance_valid(_pvp_director):
+		_pvp_director = get_tree().get_first_node_in_group(&"pvp_director")
+		if _pvp_director == null or not _pvp_director.has_method("breach_open"):
+			return null
+	if pvp_pilot == null:
+		pvp_pilot = PvpBotPilot.new()
+		Combat.events().damage_taken.connect(_on_damage_taken)
+	return pvp_pilot.call("next_frame", hero, server, _pvp_director)
+
+
+## Coup reçu par le héros piloté : son auteur est donné au pilote PvP (riposte au héros adverse qui le frappe au boss).
+func _on_damage_taken(packet: RefCounted, target: Object) -> void:
+	if target == hero and pvp_pilot != null:
+		pvp_pilot.call("note_hit", packet.get("source"))
 
 
 ## Trame qui mène le bot de l'emplacement `own_slot` (en `pos`) vers la stèle d'allié la plus proche à moins de

@@ -30,6 +30,7 @@ const FxFlipbooks := preload("res://src/vfx/aaa/fx_flipbooks.gd")
 const FxFreeze := preload("res://src/vfx/aaa/fx_freeze.gd")
 const HitRecoilModel := preload("res://src/core/feedback/hit_recoil_model.gd")
 const HapticsModel := preload("res://src/core/feedback/haptics_model.gd")
+const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 
 ## Contenu de assets/data/feedback.json (lecture seule).
 var cfg := {}
@@ -125,6 +126,43 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 		_impact(packet, target as Node3D)
 	else:
 		_slash(packet, target as Node3D)
+
+
+## Invité d'une partie de Débordement en ligne (ADR-0015 point 7 ; lot 10, juge P1-3) : le coup que SON héros vient de
+## porter sur un héros adverse reçoit un retour local immédiat, sans attendre la confirmation de l'hôte (un aller-retour
+## plus tard) : éclat court, son, micro arrêt sur image du héros local seulement. Rien n'est appliqué : PV, chiffres de
+## dégâts, recul et réaction de la cible restent ceux de l'hôte. Coup refusé par l'hôte : rien n'est annulé à l'écran
+## (l'effet est court). Réglages : `pvp.json > combat > predicted_hit` ; clé absente ou `enabled` faux : aucun retour.
+func _on_hit_predicted(packet: RefCounted, target: Object) -> void:
+	var c: Dictionary = (GameData.get_domain("pvp").get("combat", {}) as Dictionary).get("predicted_hit", {})
+	if not enabled or not bool(c.get("enabled", false)) or not predicted_hit_shown(packet, target, local_hero()):
+		return
+	var node := target as Node3D
+	var tick := Engine.get_physics_frames()
+	if tick - int(node.get_meta(&"predicted_hit_tick", -1000000)) < int(c.get("every_ticks", 12)):
+		return   # un coup, plusieurs ticks actifs : un seul retour
+	node.set_meta(&"predicted_hit_tick", tick)
+	var at: Vector3 = node.global_position + Vector3(0.0, float(c.get("height_m", 1.1)), 0.0)
+	var dir: Vector3 = SparkModel.direction(packet.origin, node.global_position)
+	ImpactSparks.spawn(node.get_parent(), at, dir, Color(str(c.get("color", "#FFF4DE"))), int(c.get("count", 6)),
+		float(c.get("speed", 6.0)), float(c.get("life_s", 0.18)), float(c.get("size", 0.8)))
+	if str(c.get("sound", "")) != "":
+		Audio.play(str(c["sound"]), at)
+	var hero := packet.get("source") as Node
+	if hero != null and hero.get("body") is Node3D:
+		hitstop(int(c.get("hitstop_ms", 0)), [hero.get("body")])
+
+
+## Vrai si le coup prédit `packet` sur `target` mérite le retour local de `_on_hit_predicted` : porté par le héros local
+## `local`, sur un héros vivant d'une autre équipe de PvP, fenêtre de duel ouverte, cible ni invulnérable ni coupée
+## d'après ce que l'invité en sait. Pure (testée seule).
+static func predicted_hit_shown(packet: RefCounted, target: Object, local: Object) -> bool:
+	if local == null or target == null or not is_instance_valid(target) or packet.get("source") != local \
+			or not (target is Node3D) or not (target as Node3D).is_inside_tree():
+		return false
+	if not PvpHeroCombat.is_duel(packet, target):
+		return false
+	return target.get("_dead") != true and target.get("_net_invulnerable") != true and target.get("net_absent") != true
 
 
 ## Emplacement du héros qui a porté le coup `packet` : celui de `source` si c'est un héros, sinon `attacker_slot`
@@ -951,6 +989,8 @@ func _bind_combat_events() -> void:
 		ev.damage_taken.connect(_on_damage_taken)
 	if not ev.killed.is_connected(_on_killed):
 		ev.killed.connect(_on_killed)
+	if not ev.hit_predicted.is_connected(_on_hit_predicted):
+		ev.hit_predicted.connect(_on_hit_predicted)
 
 
 ## Rebranchement aussi au pas physique : plusieurs pas physiques peuvent passer sans image de rendu (chargement

@@ -21,6 +21,7 @@ const Rng := preload("res://src/core/rng.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
 const MatchState := preload("res://src/gameplay/pvp/pvp_match_state.gd")
+const MatchStats := preload("res://src/gameplay/pvp/pvp_match_stats.gd")
 const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 const PvpEconomy := preload("res://src/gameplay/pvp/pvp_economy.gd")
 const CentreBoss := preload("res://src/gameplay/pvp/centre_boss.gd")
@@ -28,6 +29,8 @@ const Fx := preload("res://src/core/fx.gd")
 const PoisonedGift := preload("res://src/gameplay/pvp/poisoned_gift.gd")
 const WaveComposer := preload("res://src/gameplay/waves/wave_composer.gd")
 const HeavyCurseFx := preload("res://src/vfx/heavy_curse_fx.gd")
+const BotBrain := preload("res://src/gameplay/pvp/pvp_bot_brain.gd")
+const MinibossArrival := preload("res://src/vfx/pvp_miniboss_arrival.gd")
 
 ## Brèches ouvertes, fermées ou annoncées : `warn` vrai pendant l'annonce.
 signal breaches_changed(open: bool, warn: bool)
@@ -39,6 +42,15 @@ signal send_launched(team: String, kind: String, units: int)
 signal curse_changed(team: String, kind: String, active: bool, sender: String)
 ## Cadeau empoisonné ouvert par `hero` : `outcome` = {"gold": n} ou {"petards": n} ; ou explosé (`outcome` = {}).
 signal gift_resolved(team: String, outcome: Dictionary, exploded: bool)
+## Envoi cher en attente de la confirmation d'un allié (D5 anti-sabotage, CA-P17) : `pending` = {kind, affix, by,
+## price, asked_at, until} ou {} quand l'attente est levée (confirmée, expirée, refusée).
+signal send_pending_changed(team: String, pending: Dictionary)
+## Champion parti de `team` : son affixe est annoncé aux deux équipes (D5).
+signal send_affix_announced(team: String, kind: String, affix: String)
+## Rancune gagnée par `team` (kills, vague propre, prime, boss) : retour visuel du HUD.
+signal rancune_gained(team: String, amount: float)
+## Un mini-boss envoyé par `sender` sortira de terre chez `target` au point `pos`, dans `delay_s` secondes (lot 8).
+signal miniboss_incoming(sender: String, target: String, pos: Vector3, delay_s: float)
 ## Mort subite commencée.
 signal sudden_death_started
 ## Partie jouée jusqu'au bout : `winner` = « rouge », « bleu » ou « » (nul).
@@ -66,14 +78,25 @@ var local_team := "rouge"
 var sudden := false
 var winner := ""
 var finished := false
+## Raison de la fin de partie (« foreuse », « timeout » ; « » tant qu'elle n'est pas décidée) : lue par l'écran de fin.
+var end_reason := ""
+## Bilan pour l'écran de fin PvP (`pvp_match_stats.gd`) : dégâts aux héros par emplacement, Rancune et envois par équipe.
+var stats: RefCounted = MatchStats.new()
+var _hp_seen := {}
 
 var _breach := {"open": false, "warn": false, "index": -1}
 var _return_at := -1.0
 var _send_index := {"rouge": 0, "bleu": 0}
-var _auto_cursor := {"rouge": 0, "bleu": 0}
-var _auto_next := {"rouge": 0.0, "bleu": 0.0}
+## Heure du dernier envoi décidé par l'IA d'envoi de chaque équipe de bots (cadence `bots.send.min_interval_s`).
+var _auto_last := {"rouge": -INF, "bleu": -INF}
+## Envois déjà faits par l'IA d'envoi de chaque équipe (position dans la suite tournante `bots.send.rotation`).
+var _auto_count := {"rouge": 0, "bleu": 0}
+## Numéro de la Brèche pendant laquelle l'IA d'envoi a lancé sa Chair lourde (une seule par Brèche) ; −1 : aucune.
+var _auto_heavy_breach := {"rouge": -1, "bleu": -1}
 ## Dernier envoi de chaque équipe (s) : recharge d'équipe `troll_cooldown_s` entre deux envois (D5).
 var _last_send := {"rouge": -INF, "bleu": -INF}
+## Dernier départ de chaque envoi par équipe ({équipe: {kind: horloge}}) : recharge propre (mini-boss, lot 8).
+var _last_kind := {"rouge": {}, "bleu": {}}
 var _wave_track := {}
 var _tier_timer := 0.0
 ## Foreuses tombées : équipe → horloge de la chute. Décidé par `Rules.fall_verdict` (fenêtre de nul `end.draw_window_s`).
@@ -85,6 +108,10 @@ var curses := {"rouge": {}, "bleu": {}}
 ## Cadeaux posés : [{node, target, sender, until, tier}].
 var _gifts: Array = []
 var _gifts_opened := 0
+## Envois en attente de confirmation : équipe → {kind, affix, by, price, asked_at, until, bot_at}.
+var _pending := {}
+## Dernière Rancune lue par équipe : `rancune_gained` part quand elle monte.
+var _rancune_seen := {"rouge": 0.0, "bleu": 0.0}
 
 const HEAVY_SOURCE := "pvp_curse_heavy"
 ## Méta d'un monstre envoyé déjà retiré du compteur d'envoyés vivants.
@@ -120,21 +147,69 @@ func setup(p_wave_manager: Node, p_server: Node, p_layout_node: Node, p_half: fl
 			f.connect("destroyed", _on_foreuse_destroyed)
 	PvpHeroCombat.duels_open = false
 	Combat.events().killed.connect(_on_killed)
+	Combat.events().hit_landed.connect(_on_hit_landed)
 	centre_boss = CentreBoss.new()
 	add_child(centre_boss)
 	centre_boss.call("setup", self)
+	centre_boss.connect("defeated", func(boss_winner: String, _damage: Dictionary, _reward: Dictionary) -> void:
+		stats.call("add_boss", boss_winner))
 
 
 func _exit_tree() -> void:
 	PvpHeroCombat.reset_match_state()
 	if Combat.events().killed.is_connected(_on_killed):
 		Combat.events().killed.disconnect(_on_killed)
+	if Combat.events().hit_landed.is_connected(_on_hit_landed):
+		Combat.events().hit_landed.disconnect(_on_hit_landed)
+
+
+## Bilan de l'écran de fin : coup d'un héros sur un héros adverse (dégâts bornés à la vie qu'il lui restait : le coup
+## fatal ne gonfle pas le total) ou sur la Foreuse adverse (PV retirés, F-P10).
+func _on_hit_landed(packet: RefCounted, target: Object) -> void:
+	if finished or not is_instance_valid(server) or not (target is Node):
+		return
+	var src := packet.get("source") as Node
+	if src == null or not is_instance_valid(src) or team_of(src) == "":
+		return
+	var slot := int(server.call("slot_of_hero", src))
+	var dealt := int(packet.get("final_damage"))
+	if PvpHeroCombat.is_duel(packet, target):
+		var id := (target as Node).get_instance_id()
+		var before := float(_hp_seen.get(id, float(dealt)))
+		stats.call("add_hero_damage", slot, mini(dealt, ceili(before)))
+		_hp_seen[id] = maxf(before - float(dealt), 0.0)
+	elif dealt > 0 and target == foreuse(Rules.other(team_of(src))):
+		stats.call("add_foreuse_damage", slot, Rules.hero_hit_loss(_is_defended(Rules.other(team_of(src))), deb))
+
+
+## Vie de chaque héros au début du tick (pour borner les dégâts comptés au bilan).
+func _note_hero_health() -> void:
+	for h: Variant in server.call("heroes"):
+		if is_instance_valid(h) and (h as Node).get("health") != null:
+			_hp_seen[(h as Node).get_instance_id()] = float((h as Node).get("health"))
+
+
+## Abandon du joueur local en partie locale (menu pause) : la partie se termine, l'équipe adverse l'emporte et
+## l'écran de fin dit « Partie abandonnée ».
+func abandon_local() -> void:
+	_finish(Rules.other(local_team_now()), "abandoned")
 
 
 ## Horloge du mode (s) : celle de la partie, plus le décalage d'essai.
 func clock() -> float:
 	var t: float = float(server.call("pace_clock")) if is_instance_valid(server) else 0.0
 	return t + clock_offset_s
+
+
+## État des Brèches dans `ticks` ticks d'après l'horaire (forme de `Rules.breach_state`), calculé comme `clock()` le
+## sera à ce tick-là (même division, pas d'addition de secondes : aucun tick d'écart à la frontière). L'hôte en ligne
+## annonce ainsi chaque changement en avance, avec son tick d'effet (`host_replicator.gd > _watch_breach`).
+func breach_ahead(ticks: int) -> Dictionary:
+	if not is_instance_valid(server) or not ("tick" in server):
+		return Rules.breach_state(clock(), deb)
+	var bonus := int(server.get("break_bonus_ticks")) if "break_bonus_ticks" in server else 0
+	var future := maxi(int(server.get("tick")) - bonus + maxi(ticks, 0), 0)
+	return Rules.breach_state(float(future) / float(Engine.physics_ticks_per_second) + clock_offset_s, deb)
 
 
 func foreuse(team: String) -> Node:
@@ -175,10 +250,10 @@ func local_team_now() -> String:
 	return local_team
 
 
-## Couleur relative d'une équipe pour le joueur de ce poste (GDD D6 option A) : clair = la mienne, rose = l'adverse.
+## Couleur relative d'une équipe pour le joueur de ce poste (GDD D6 ; paire de La Fonderie) : froid = la mienne, cuivre = l'adverse.
 func team_color(team: String) -> String:
 	var colors: Dictionary = deb.get("colors", {})
-	return str(colors.get("ally", "#e8f6ff")) if team == local_team_now() else str(colors.get("enemy", "#ff6fd8"))
+	return str(colors.get("ally", "#BCD0E6")) if team == local_team_now() else str(colors.get("enemy", "#E8A25A"))
 
 
 ## Couleurs relatives des Foreuses (et de tout ce qui porte la couleur d'une équipe) pour le joueur de ce poste.
@@ -256,6 +331,33 @@ func _is_defended(team: String) -> bool:
 	return false
 
 
+## État du mode pour les invités d'une partie en ligne (lot 10 ; forme de `PvpStateCodec.blank`) : lu par
+## `host_replicator.gd`, 5 fois par seconde, encodé par `pvp_state_codec.gd`. Lecture seule : ne change rien à la partie.
+func net_state() -> Dictionary:
+	var teams := {}
+	for team: String in Rules.TEAMS:
+		var f := foreuse(team)
+		var active := {}
+		for kind: String in (curses.get(team, {}) as Dictionary):
+			active[kind] = curse_seconds_left(team, kind)
+		var menu: Array = []
+		for e: Dictionary in menu_entries(team):
+			menu.append(str(e["reason"]))
+		teams[team] = {"hp": float(f.get("health")) if is_instance_valid(f) else 0.0,
+			"hp_max": float(f.get("max_health")) if is_instance_valid(f) else 0.0, "alive": weighted_alive(team),
+			"rancune": rancune(team), "curses": active, "menu": menu}
+	var boss_on: bool = centre_boss != null and bool(centre_boss.call("alive"))
+	var boss_node: Node = centre_boss.get("boss") if boss_on else null
+	return {"clock": clock(), "wave": int(wave_manager.get("current_wave")) if is_instance_valid(wave_manager) else 0,
+		"threshold": overflow_threshold_now(), "sudden": sudden, "finished": finished, "breach_open": breach_open(),
+		"breach_warn": bool(_breach.get("warn", false)), "breach_index": int(_breach.get("index", -1)),
+		"breach_left": breach_seconds_left(), "next_boss": next_breach_has_boss(), "teams": teams,
+		"boss": {"alive": boss_on, "hp": float(boss_node.get("health")) if boss_node != null else 0.0,
+			"hp_max": float(boss_node.get("max_health")) if boss_node != null else 0.0,
+			"damage": (centre_boss.get("damage") as Dictionary).duplicate() if centre_boss != null else {}},
+		"winner": winner, "reason": end_reason}
+
+
 # --- Boucle --------------------------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
@@ -264,6 +366,7 @@ func _physics_process(delta: float) -> void:
 	if not bool(wave_manager.get("_match_started")):
 		return
 	var t := clock()
+	_note_hero_health()
 	state.call("advance_clock", t)
 	_update_breaches(t)
 	_update_overflow(t, delta)
@@ -271,6 +374,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_curses(t)
 	_update_gifts(t)
+	_update_pending(t)
+	_watch_rancune()
 	_tier_timer -= delta
 	if _tier_timer <= 0.0:
 		_tier_timer = 1.0
@@ -296,8 +401,10 @@ func _update_breaches(t: float) -> void:
 		if centre_boss != null and bool(b["open"]) != was_open:
 			centre_boss.call("on_breach", bool(b["open"]), float(b.get("opens_at", t)))
 		if bool(b["open"]):
-			Audio.play("gate_open")
+			Audio.play("pvp_breach_open")
 			_breach_opened_items()
+		elif was_open:
+			Audio.play("pvp_breach_close")   # la herse retombe (lot 8)
 		elif bool(b["warn"]):
 			Audio.play("gate_announce")
 	if _return_at >= 0.0 and t >= _return_at and not breach_open():
@@ -423,6 +530,7 @@ func _apply_respawn_mult() -> void:
 func _on_foreuse_destroyed(team: String) -> void:
 	if not _fallen.has(team):
 		_fallen[team] = clock()
+		Audio.play("pvp_foreuse_destroyed")   # entendu des deux moitiés : la partie se décide
 
 
 ## Décide la partie quand une Foreuse est tombée (`Rules.fall_verdict`) : `end.draw_window_s` après la première chute,
@@ -445,7 +553,10 @@ func _finish(p_winner: String, reason: String) -> void:
 		return
 	finished = true
 	winner = p_winner
+	end_reason = reason
 	_clear_curses_and_gifts()
+	for team: String in _pending.keys():
+		cancel_pending(team)
 	decided.emit(winner, reason)
 	if not is_instance_valid(server):
 		return
@@ -455,7 +566,16 @@ func _finish(p_winner: String, reason: String) -> void:
 # --- Rancune -------------------------------------------------------------------------------------
 
 func _on_killed(victim: Object, killer: Object) -> void:
-	if finished or not (victim is Node) or not (victim as Node).has_meta("pvp_zone"):
+	if finished or not (victim is Node):
+		return
+	if team_of(victim) != "" and victim.get("hero_id") != null and is_instance_valid(server):
+		# Héros mis à terre : K.O. subi, et crédit au héros adverse qui a porté le coup (bilan de l'écran de fin)
+		var by := 0
+		if killer is Node and is_instance_valid(killer) and team_of(killer) != "" and team_of(killer) != team_of(victim):
+			by = int(server.call("slot_of_hero", killer as Node))
+		stats.call("add_ko", by, int(server.call("slot_of_hero", victim as Node)))
+		return
+	if not (victim as Node).has_meta("pvp_zone"):
 		return
 	var v := victim as Node
 	var zone := str(v.get_meta("pvp_zone"))
@@ -556,13 +676,23 @@ func menu_entries(team: String) -> Array:
 			reason = "locked"
 		elif nature == "curse" and curse_active(Rules.other(team), k):
 			reason = "active"
-		elif t - float(_last_send[team]) < float(deb.get("troll_cooldown_s", 10.0)):
+		elif send_ready_in(team, k, t) > 0.0:
 			reason = "cooldown"
+		elif _pending.has(team):
+			reason = "pending"
 		else:
 			reason = str(state.call("send_refusal", team, k, t, w, room))   # cap, full, funds : comme à l'achat
 		out.append({"kind": k, "price": price, "units": units, "ok": reason == "", "reason": reason,
-			"unlock_s": _unlock_s(k)})
+			"unlock_s": _unlock_s(k), "nature": nature, "affixes": Rules.send_affixes(k, deb),
+			"cooldown_left": send_ready_in(team, k, t),
+			"confirm": Rules.send_needs_confirm(float(price), _team_heroes(team, false).size(), deb)})
 	return out
+
+
+## Secondes avant que `team` puisse relancer `kind` : recharge commune et recharge propre (`Rules.send_ready_in`).
+func send_ready_in(team: String, kind: String, t: float) -> float:
+	return Rules.send_ready_in(kind, t, float(_last_send.get(team, -INF)),
+		float((_last_kind.get(team, {}) as Dictionary).get(kind, -INF)), deb)
 
 
 func _unlock_s(kind: String) -> float:
@@ -579,25 +709,107 @@ func _room(zone: String) -> int:
 
 
 ## Demande d'envoi de `team` (joueur ou bot) : refus ou départ des monstres chez l'adversaire. Serveur seul.
-func request_send(team: String, kind: String, affix := "") -> Dictionary:
+## `affix` : affixe choisi pour le Champion (`Rules.send_affix`). `by_slot` : emplacement du joueur qui demande (0 =
+## inconnu). Un envoi de plus de `confirm.above_rancune` Rancune demandé dans une équipe de 2 ne part pas tout de suite :
+## il attend `confirm_send` d'un allié pendant `confirm.window_s` s (retour {"ok": false, "reason": "confirm",
+## "pending": true}) ; l'allié bot confirme seul après `confirm.bot_delay_s`. Une équipe de bots seuls ne s'attend pas.
+func request_send(team: String, kind: String, affix := "", by_slot := 0) -> Dictionary:
+	return _request(team, kind, affix, by_slot, false)
+
+
+## Un allié (`by_slot`, autre que le demandeur) confirme l'envoi en attente de `team` : il part s'il est encore permis.
+## Refus : "none" (rien en attente ou délai passé), "self" (le demandeur ne se confirme pas lui-même).
+func confirm_send(team: String, by_slot := 0) -> Dictionary:
+	var p: Dictionary = _pending.get(team, {})
+	if p.is_empty() or not Rules.confirm_open(float(p["asked_at"]), clock(), deb):
+		return {"ok": false, "reason": "none"}
+	if by_slot != 0 and by_slot == int(p["by"]):
+		return {"ok": false, "reason": "self"}
+	_pending.erase(team)
+	send_pending_changed.emit(team, {})
+	return _request(team, str(p["kind"]), str(p["affix"]), int(p["by"]), true)
+
+
+## Le demandeur (ou son allié) retire l'envoi en attente de `team` : rien n'est débité.
+func cancel_pending(team: String) -> void:
+	if _pending.erase(team):
+		send_pending_changed.emit(team, {})
+
+
+## Envoi en attente de confirmation pour `team` ({} si aucun) : copie pour l'interface et les tests.
+func pending_send(team: String) -> Dictionary:
+	return (_pending.get(team, {}) as Dictionary).duplicate()
+
+
+## Emplacement d'un bot allié du demandeur `by_slot` dans `team` (0 si aucun) : il confirme à la place d'un humain.
+func _bot_ally(team: String, by_slot: int) -> int:
+	var bots := {}
+	for e: Dictionary in MatchSettings.players:
+		if bool(e.get("bot", false)):
+			bots[int(e.get("slot", 0))] = true
+	for h: Node in _team_heroes(team, false):
+		var slot := int(h.get("slot")) if h.get("slot") != null else 0
+		if slot != by_slot and bots.has(slot):
+			return slot
+	return 0
+
+
+func _update_pending(t: float) -> void:
+	for team: String in _pending.keys():
+		var p: Dictionary = _pending[team]
+		if not Rules.confirm_open(float(p["asked_at"]), t, deb):
+			_pending.erase(team)
+			send_pending_changed.emit(team, {})
+			send_resolved.emit(team, str(p["kind"]), false, "unconfirmed")
+		elif int(p["bot"]) != 0 and t >= float(p["bot_at"]):
+			confirm_send(team, int(p["bot"]))
+
+
+func _watch_rancune() -> void:
+	for team: String in Rules.TEAMS:
+		var now := rancune(team)
+		if now > float(_rancune_seen[team]) + 0.001:
+			rancune_gained.emit(team, now - float(_rancune_seen[team]))
+		_rancune_seen[team] = now
+
+
+func _request(team: String, kind: String, affix: String, by_slot: int, confirmed: bool) -> Dictionary:
 	var nature := Rules.send_nature(kind, deb)
 	if finished or nature == "" or not (deb.get("menu", []) as Array).has(kind):
 		send_resolved.emit(team, kind, false, "unknown")
 		return {"ok": false, "reason": "unknown"}
 	var t := clock()
-	if t - float(_last_send.get(team, -INF)) < float(deb.get("troll_cooldown_s", 10.0)):
+	if send_ready_in(team, kind, t) > 0.0:
 		send_resolved.emit(team, kind, false, "cooldown")
 		return {"ok": false, "reason": "cooldown"}
 	if nature == "curse" and curse_active(Rules.other(team), kind):
 		send_resolved.emit(team, kind, false, "active")
 		return {"ok": false, "reason": "active"}
 	var w := maxi(int(wave_manager.get("current_wave")), 1)
+	if not confirmed:
+		if _pending.has(team):
+			send_resolved.emit(team, kind, false, "pending")
+			return {"ok": false, "reason": "pending"}
+		# CA-P17 (D5 anti-sabotage) : un envoi cher qui partirait attend d'abord la confirmation d'un allié
+		var price := float(PvpEconomy.send_price(kind, w, deb, waves_cfg))
+		var mates := _team_heroes(team, false).size()
+		if not auto_send_teams.has(team) and Rules.send_needs_confirm(price, mates, deb) \
+				and str(state.call("send_refusal", team, kind, t, w, _room(Rules.other(team)))) == "":
+			var c: Dictionary = deb.get("confirm", {})
+			var p := {"kind": kind, "affix": Rules.send_affix(kind, affix, deb), "by": by_slot, "price": price,
+				"asked_at": t, "until": t + float(c.get("window_s", 5.0)), "bot": _bot_ally(team, by_slot),
+				"bot_at": t + float(c.get("bot_delay_s", 1.0))}
+			_pending[team] = p
+			send_pending_changed.emit(team, p.duplicate())
+			return {"ok": false, "reason": "confirm", "pending": true}
 	# CA-P17 : le plafond de vivants de la moitié visée vaut aussi pour les envois (refus, Rancune gardée)
 	var r: Dictionary = state.call("try_send", team, kind, t, w, _room(Rules.other(team)))
 	send_resolved.emit(team, kind, bool(r["ok"]), str(r.get("reason", "")))
 	if not bool(r["ok"]):
 		return r
+	stats.call("add_send", team, int(r.get("price", 0)))
 	_last_send[team] = t
+	(_last_kind[team] as Dictionary)[kind] = t
 	var target := Rules.other(team)
 	var tier := int(r.get("tier", 0))
 	var hp_mult := float((deb.get("catchup_hp_mult", [1.0, 1.25, 1.5]) as Array)[clampi(tier, 0, 2)])
@@ -612,7 +824,7 @@ func request_send(team: String, kind: String, affix := "") -> Dictionary:
 		send_launched.emit(team, kind, 1)
 		return r
 	var entries := Rules.send_entries(kind, int(r["units"]), deb, affix)
-	var center := Rules.send_arrival(target, int(_send_index[team]), layout, half, deb)
+	var center := Rules.send_arrival_for(kind, target, int(_send_index[team]), layout, half, deb)
 	_send_index[team] = int(_send_index[team]) + 1
 	var spread := float((deb.get("sends", {}) as Dictionary).get("spread", 2.5))
 	var share := float(r["price"]) / float(maxi(entries.size(), 1))
@@ -630,26 +842,56 @@ func request_send(team: String, kind: String, affix := "") -> Dictionary:
 		entry["_hp_mult"] = hp_mult
 		entry["_dmg_mult"] = dmg_mult
 		wave_manager.call("spawn_pvp", entry, pos)
+		if bool(entry.get("_miniboss", false)):
+			_announce_miniboss(team, target, pos, float(entry.get("_marker_time", 0.0)))
 	send_launched.emit(team, kind, entries.size())
+	if not Rules.send_affixes(kind, deb).is_empty():
+		r["affix"] = Rules.send_affix(kind, affix, deb)
+		send_affix_announced.emit(team, kind, str(r["affix"]))
 	return r
 
 
-## IA d'envoi des équipes de bots : une fois par seconde, envoie le premier envoi abordable du menu (à tour de rôle) ;
-## la recharge d'équipe vaut aussi pour eux.
+## Annonce d'un mini-boss (lot 8) : colonne de poussière et faisceau à la couleur de l'envoyeur au point de sortie,
+## pendant tout le délai d'arrivée (`pvp_miniboss_arrival.gd`, présentation seule) ; les interfaces suivent le signal.
+func _announce_miniboss(sender: String, target: String, pos: Vector3, delay_s: float) -> void:
+	miniboss_incoming.emit(sender, target, pos, delay_s)
+	var parent := get_parent() if get_parent() != null else self
+	if not parent.is_inside_tree():
+		return
+	var fx := MinibossArrival.new()
+	fx.call("configure", deb.get("miniboss_arrival", {}), Color(send_color(sender)), maxf(delay_s, 0.1))
+	parent.add_child(fx)
+	fx.global_position = Vector3(pos.x, 0.0, pos.z)
+
+
+## IA d'envoi des équipes de bots (plan PvP lot 7) : une fois par seconde, `PvpBotBrain.plan_send` choisit un envoi
+## (suite tournante pondérée, dépense régulière au-dessus de la réserve, duel en Brèche → une Chair lourde par Brèche,
+## cadence plafonnée : `bots.send`) ; il part par `request_send`, avec les mêmes prix, recharges et plafonds qu'un joueur.
 func _auto_send(t: float) -> void:
+	var cfg: Dictionary = deb.get("bots", {})
+	var breach_index := int(_breach.get("index", -1))
 	for team: String in auto_send_teams:
-		if t < float(_auto_next[team]):
-			continue
-		var menu := menu_entries(team)
-		if menu.is_empty():
-			continue
-		for k in menu.size():
-			var e: Dictionary = menu[(int(_auto_cursor[team]) + k) % menu.size()]
-			if bool(e["ok"]):
-				var r := request_send(team, str(e["kind"]))
-				if bool(r.get("ok", false)):
-					_auto_cursor[team] = int(_auto_cursor[team]) + k + 1
-				break
+		var kind := BotBrain.plan_send({"rancune": rancune(team), "menu": menu_entries(team),
+			"enemy_pressure": pressure(Rules.other(team)), "duel": heroes_dueling(),
+			"heavy_used": int(_auto_heavy_breach[team]) == breach_index, "send_index": int(_auto_count[team]),
+			"now": t, "last_send": float(_auto_last[team])}, cfg)
+		if kind != "" and bool(request_send(team, kind).get("ok", false)):
+			_auto_last[team] = t
+			if ((cfg.get("send", {}) as Dictionary).get("duel_kinds", []) as Array).has(kind):
+				_auto_heavy_breach[team] = breach_index
+			else:
+				_auto_count[team] = int(_auto_count[team]) + 1   # la Chair lourde ne décale pas la suite tournante
+
+
+## Vrai si une Brèche est ouverte et qu'un héros vivant se bat hors de sa moitié (envahisseur ou héros dans la fosse).
+func heroes_dueling() -> bool:
+	if not breach_open() or not is_instance_valid(server):
+		return false
+	for h: Node3D in server.call("living_heroes"):
+		var team := team_of(h)
+		if team != "" and Rules.zone_of(h.global_position, layout) != team:
+			return true
+	return false
 
 
 # --- Malédictions (GDD D5) -----------------------------------------------------------------------

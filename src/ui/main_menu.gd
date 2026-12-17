@@ -34,6 +34,10 @@ const NetSession := preload("res://src/net/net_session.gd")
 const NetLaunch := preload("res://src/net/net_launch.gd")
 const NetLobbyPanel := preload("res://src/ui/net_lobby_panel.gd")
 const MapVignette := preload("res://src/ui/map_vignette.gd")
+const PvpLobbyScreen := preload("res://src/ui/pvp_lobby_screen.gd")
+const PvpLobbyModel := preload("res://src/ui/pvp_lobby_model.gd")
+## Arène du mode Débordement (PvP 2v2), lancée depuis le salon.
+const PVP_ARENA := "res://src/levels/pvp/debordement_arena.tscn"
 const SWORD_MODEL := preload("res://assets/models/weapons/wpn_epee_fantassin.glb")
 
 var _resume_button: Button
@@ -115,6 +119,9 @@ static var _data_notice_shown := false
 var _preview_art: TextureRect
 ## Salon réseau provisoire (plan multijoueur E10a) : « Héberger une coop » / « Rejoindre… ».
 var _net_panel: VBoxContainer
+## Entrée « Débordement (2v2) » et son salon local (plan PvP lot 6).
+var _pvp_button: Button
+var _pvp_lobby: Control
 
 
 func _ready() -> void:
@@ -185,6 +192,10 @@ func _ready() -> void:
 	# « Lancer une partie » : le héros, le mode et la difficulté se choisissent ensuite, sur un seul écran
 	_hero_button = _button(tr("menu.new_game"), _open_launch)
 	box.add_child(_hero_button)
+	# Débordement (PvP 2v2, plan PvP lot 6) : salon local, le joueur et un bot contre deux bots
+	_pvp_button = _button(tr("menu.debordement"), _open_pvp_lobby)
+	_pvp_button.name = "PvpButton"
+	box.add_child(_pvp_button)
 	box.add_child(_button(tr("pause.options"), func() -> void:
 			_main_box.visible = false
 			_options.visible = true
@@ -282,6 +293,32 @@ func _ready() -> void:
 		_veil.visible = _main_box.visible
 	_main_box.visibility_changed.connect(relayout)
 	_roster_panel.visibility_changed.connect(relayout)
+	_pvp_lobby = PvpLobbyScreen.new()
+	add_child(_pvp_lobby)
+	_pvp_lobby.connect("closed", func() -> void:
+		MatchSettings.pvp_roster = []   # plus de partie en vue : l'arène lancée seule reprend ses valeurs d'essai
+		_main_box.visible = true
+		_pvp_button.grab_focus())
+	# Salon ouvert : plus d'illustration plein écran derrière (ni le héros peint), seulement le fond uni et son voile
+	_pvp_lobby.visibility_changed.connect(func() -> void: _backdrop.visible = not _pvp_lobby.visible)
+	# Règle du mode en une ligne, en bas à droite, quand l'entrée « Débordement (2v2) » a le focus
+	var pvp_hint := _label(tr("menu.debordement_hint"), 18, Color(UiTheme.IVORY, 0.8))
+	pvp_hint.name = "PvpHint"
+	pvp_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	add_child(pvp_hint)
+	pvp_hint.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	pvp_hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	pvp_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	pvp_hint.offset_left = -900.0
+	pvp_hint.offset_right = -32.0
+	pvp_hint.offset_top = -92.0
+	pvp_hint.offset_bottom = -62.0
+	pvp_hint.visible = false
+	_pvp_button.focus_entered.connect(func() -> void: pvp_hint.visible = _main_box.visible)
+	_pvp_button.focus_exited.connect(func() -> void: pvp_hint.visible = false)
+	_main_box.visibility_changed.connect(func() -> void:
+		pvp_hint.visible = _main_box.visible and _pvp_button.has_focus())
+	_pvp_lobby.connect("launch_requested", _start_pvp)
 	# CA-02 : « Reprendre la partie » (s'il existe) a le focus à l'ouverture (navigation manette)
 	(_resume_button if _resume_button != null else _tutorial_button).grab_focus.call_deferred()
 	_play_intro()
@@ -295,6 +332,11 @@ func _ready() -> void:
 		# « Rejouer ensemble » après une partie en ligne : la session est restée ouverte, son salon s'ouvre ici
 		_main_box.visible = false
 		_net_panel.call("open_lobby", session)
+	# Retour de l'écran de fin PvP par « Salon » : le salon 2v2 se rouvre avec les mêmes choix
+	if str(MatchSettings.menu_screen) == "pvp_lobby":
+		MatchSettings.menu_screen = ""
+		if _main_box.visible:
+			_open_pvp_lobby(false)
 	# Lancement par la ligne de commande (`-- --net=host`, `-- --net=join:IP`, `--bot`) : seulement dans le jeu, et pas au
 	# retour d'une partie en ligne (session restée ouverte : son salon vient d'être rouvert)
 	if get_tree().current_scene == self and (session == null or not bool(session.call("is_online"))):
@@ -1013,6 +1055,44 @@ func _start(mode: String, seed: int) -> void:
 	MatchSettings.mutators = "auto"   # mutateurs tirés à la graine (GDD Mutateurs de partie)
 	MatchSettings.intro = true   # arrivée des héros sur l'arène
 	LoadingScreen.launch(get_tree(), MapCatalog.scene(GameData.get_domain("arena_maps"), MatchSettings.map), LoadingScreen.solo_info())
+
+
+## Ouvre le salon 2v2 du Débordement : le héros du joueur en emplacement 1 (parmi ses héros débloqués), trois bots.
+func _open_pvp_lobby(with_sound := true) -> void:
+	if with_sound:
+		Audio.play("menu_mode_pick")
+	_skip_intro()
+	_main_box.visible = false
+	var playable: Array = []
+	for id: String in Roster.IDS:
+		if not _hero_locked(id):
+			playable.append(id)
+	# Choix du dernier lancement repris tels quels (bots « aléatoires » compris, héros du joueur compris)
+	if (_pvp_lobby.get("choices") as Dictionary).is_empty() and not (MatchSettings.pvp_choices as Dictionary).is_empty():
+		_pvp_lobby.set("choices", (MatchSettings.pvp_choices as Dictionary).duplicate())
+	_pvp_lobby.call("open", str(MatchSettings.hero), playable)
+
+
+## Lance le Débordement avec les équipes du salon (`players` au format de `MatchSettings.players`) : l'arène les lit
+## dans `MatchSettings.pvp_roster`. Partie locale : pair hors ligne, ni reprise ni entraînement.
+func _start_pvp(players: Array, choices: Dictionary) -> void:
+	NetSession.use_offline(get_tree())
+	_apply_pvp_settings(players, choices)
+	LoadingScreen.launch(get_tree(), PVP_ARENA, PvpLobbyModel.loading_info(players))
+
+
+## Réglages d'une partie de Débordement lancée du salon (sans changer de scène). `choices` : choix bruts du salon,
+## gardés pour le rouvrir tel quel. Graine de partie à 0 (tirée à chaque lancement) : la graine du salon ne sert qu'au
+## tirage des héros, « Rejouer » ne rejoue donc pas la même partie.
+func _apply_pvp_settings(players: Array, choices: Dictionary) -> void:
+	MatchSettings.reset_players()
+	MatchSettings.pvp_roster = players
+	MatchSettings.pvp_choices = choices.duplicate()
+	MatchSettings.seed = 0
+	MatchSettings.mutators = "off"
+	MatchSettings.intro = false
+	MatchSettings.resume = {}
+	MatchSettings.practice = false
 
 
 ## Mode Entraînement : arène de la carte choisie, sans vagues ni mutateurs, panneau F1 (`practice_panel.gd`).

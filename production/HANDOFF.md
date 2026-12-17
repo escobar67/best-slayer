@@ -11,6 +11,192 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-17 (Claude, fil « Finir le mode PvP en qualité AAA », lot 8, branche locale `lot8-work`, commits NON poussés) :
+  **mini-boss envoyable, sons et musique du Débordement, première partie guidée** (Story PVP-LOT8 ; juge
+  gameplay-réseau, chantiers 13 « Tutoriel » et 14 « Son, musique »). Repris d'un WIP (02c7301) puis fini et relu.
+  Mini-boss : envoi `miniboss` du menu (9e touche), Fissureur Élite déjà existant, affixes fixes Blindé + Instable,
+  PV ×2 et taille ×1,3 (`pvp.json > modes.debordement > sends.miniboss`), prix 40 (2 Champions, suit s(w)), ouvert à
+  6:00, recharge propre 120 s (`Rules.send_ready_in`), pèse 4 crans ; au-delà de 30 Rancune il attend l'accord d'un
+  allié (`request_send` / `confirm_send`). Il sort de terre 10 m devant la Foreuse visée, jamais derrière
+  (`arrive_inset_m`, `Rules.send_arrival_for`). Glyphe propre (crâne cornu fendu, `pvp_forge_draw.gd`). Annonce sans marque
+  au sol : faisceau vertical à la couleur de l'envoyeur, lumière, gerbes de roche et poussière qui se resserrent,
+  secousses, 2,5 s (`src/vfx/pvp_miniboss_arrival.gd`, `fx_pvp_arrival_shaft.gdshader`), bandeau à compte à rebours
+  vivant qui tombe à la sortie. Bots : `bots.send` le met dans la rotation, l'utilisent pour achever une moitié qui
+  déborde (`finish_kinds`) et épargnent pour lui (`save`, 45 s au plus). Sons : Brèche qui s'ouvre et se ferme, envoi
+  reçu, Foreuse en danger (débordement, PV sous 25 %) et détruite, défaite, égalité, annonce et sortie du mini-boss
+  (`audio.json`, `hud.json > pvp_hud > sounds`, `pvp_menus.end.sounds`) ; victoire = `victory` existant. **Les neuf
+  `pvp_*.wav` sont PROVISOIRES** (montés par `tools/audio/build_pvp_sfx.py` à partir de sons du jeu dont certains de
+  synthèse ; crédités dans `assets/audio/CREDITS.md`). Musique : `MusicModel.pvp_intensity` / `pvp_layers` (pression
+  des moitiés, Brèche, PV perdus, mort subite ≥ 0,75), thème du boss à pleines couches pendant le boss commun ;
+  l'égalité ne joue plus la musique de défaite (`audio.json > music > pvp`). Guide : 7 consignes courtes
+  (`hud.json > pvp_hud > guide`, `src/ui/pvp/pvp_guide_model.gd`), une à la fois, une seule fois par profil
+  (`ProfileService.guides_seen` / `mark_guide_seen`, drapeaux `pvp.debordement.<id>`), toutes via tr() (fr.po, en.po).
+  data_version 265. Tests : `tests/unit/pvp/debordement_lot8_rules_test.gd`, `tests/unit/ui/pvp_guide_model_test.gd`,
+  `tests/unit/audio/pvp_sounds_test.gd`, `music_model_test.gd`, `tests/integration/pvp/debordement_lot8_test.gd`.
+  Captures : `production/qa/evidence/pvp-lot8/` (`tools/qa/capture_pvp_lot8.gd`). Reste : écouter et remplacer les sons
+  provisoires ; réplication réseau du faisceau, du bandeau et des sons chez l'invité (lot 10) ; prix, PV et recharge
+  du mini-boss à valider en essai ; les autres envois du couloir 0 sortent encore 2 m derrière la Foreuse
+  (`send_arrival` : x = demi-largeur − arrive_edge = 26, Foreuse à 24), à corriger de la même façon.
+- 2026-12-16 (Claude, lot 10 v2, branche locale `lot10-work`, commits NON poussés, data_version 263) :
+  **Corrections après l'avis du juge réseau (5/10)**, Story PVP-LOT10. Rembobinage : seuls les coups directs d'un
+  héros invité (`HitQuery.direct(hero)` dans `hero_attack`, `hero_moves`, `hero_plunge`, `hero_rush`), jamais les
+  projectiles ni les effets différés ; recul = RTT + interpolation + tampon, plafond 150 ms inchangé (atteint dès
+  17 ms de RTT) ; positions de fin de tick (150 ms exacts) ; fermeture de Brèche jugée au tick rembobiné
+  (`PvpHeroCombat.judge_at`). Brèches datées par tick (`E_PVP_EVT "breach"`, `net.json > pvp_breach_notice_ticks`),
+  appliquées au tick prédit chez l'invité (`debordement_mirror.gd`). Interpolation d'au moins 2 périodes
+  d'instantané (100 ms à 20 Hz). Retour local de touche chez l'invité (`pvp.json > combat > predicted_hit`).
+  Invité coupé en PvP : un bot tient son héros (`net_tick.gd > _relief_frame`). Pings numérotés, motif de menu
+  inconnu = refus, formes des événements PvP vérifiées. Outil : appariement par identifiant, justesse de visée,
+  `--no-fallback`. ADR-0015 corrigé (section « Précisions du 2026-12-16 »). Chiffres :
+  `production/qa/net/mesure-pvp-2026-12-16.md`. **Reste** : 17 à 38 % des coups prédits sont refusés par l'hôte
+  (causes non séparées) ; ENet voit 3 à 8 % de fausse perte en local et déclenche le repli à 15 Hz (réglage coop,
+  ADR-0016, non touché) ; tirs de Brèche et Sévère non rembobinés ; pas d'horodatage `render_tick` côté client ;
+  gigue, 3 invités et Windows non mesurés ; fichiers `.gd.uid` des nouveaux scripts à générer par l'éditeur.
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 10, branche locale `lot10-work`, commits NON poussés) :
+  **Débordement en ligne : profil réseau, compensation de latence, mesure chiffrée** (Story PVP-LOT10 ; juge :
+  « branché au PvP : rien »). Prototype 2v2 en ligne, pas une livraison réseau complète.
+  Profil : mode `debordement` accepté par le salon (`net_lobby.gd` : `PVP_MODE`, `with_bots`) et par `--mode`
+  (`net_launch.gd`) ; carte du mode, `team_mode` pvp, places libres tenues par des bots de l'hôte
+  (`net.json > pvp_bot_heroes`). État du mode encodé par `src/net/pvp_state_codec.gd` (pur), envoyé 5 fois par seconde
+  s'il change (`EventBatch.E_PVP`, `host_replicator.gd > _watch_pvp`) ; envois, malédictions, cadeaux, boss commun en
+  événements ponctuels (`E_PVP_EVT`). Chez l'invité : `src/gameplay/pvp/debordement_mirror.gd`, même API de lecture
+  que le directeur, le HUD s'y branche tel quel (`wave_manager.gd > _setup_versus_mirror`). Envoi d'un invité :
+  demande `pvp_send`, décidée par l'hôte pour l'équipe de SON héros. Fin : l'hôte envoie l'équipe gagnante, chaque
+  invité en tire son résultat (`NetSession.pvp_result`). Protocole 6.
+  Compensation : `src/net/pvp_rewind.gd` + `HitQuery.rewind` ; l'hôte note les héros à chaque tick ; un coup d'un héros
+  piloté par un invité juge les héros adverses à leur position passée (RTT/2 + `pvp_interp_delay_ms` 66 + tampon,
+  plafond `pvp_rewind_max_ms` 150 : deux valeurs PROVISOIRES, question posée à Juan David), forme du coup décalée,
+  aucun corps déplacé ; hôte, bots, monstres, projectiles : inchangés. RTT mesuré par l'application
+  (`_rpc_ping` / `_rpc_pong`, `net_tick.gd`). data_version 261.
+  Mesure : `tools/net/mesure_pvp.gd` (+ `mesure_pvp_probe.gd`, `mesure_pvp.sh`, `mesure_pvp.bat`) ; chiffres et
+  commande Windows dans `production/qa/net/mesure-pvp-2026-12-16.md`.
+  Tests : `tests/unit/net/pvp_state_codec_test.gd`, `pvp_rewind_test.gd`, `mesure_pvp_test.gd`,
+  `tests/integration/net/pvp_replication_test.gd` ; unit/net + unit/pvp + unit/data 407 verts, integration/net +
+  integration/pvp 225 verts. Aucune capture.
+  **Reste** : entrée du mode dans le menu (salon : choix « Débordement ») ; Chair lourde non prédite chez l'invité
+  (saut et dash ralentis par l'hôte seul → corrections) ; reconnexion en PvP non essayée ; rembobinage par décalage de
+  la requête (pas un test géométrique pur) ; coups fantômes mesurés mais leurs causes non séparées (réseau, garde,
+  invulnérabilité, Brèche qui ferme) ; mesure à refaire sur Windows à 4 postes (`--clients=3`) ; fichiers `.uid` des
+  nouveaux scripts à créer par l'éditeur ; GDD `multijoueur-pvp.md` et ADR-0015 à aligner après la décision 66 / 150.
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 6, branche locale `lot6-work`, commits NON poussés) :
+  **entrée dans le jeu, salon 2v2 et écran de fin du Débordement** (Story PVP-LOT6 ; juge : « aucune entrée dans le
+  jeu : F6 éditeur seulement », « résultat par équipe », « écran de fin PvP »). Accueil : entrée « Débordement (2v2) »
+  après « Lancer une partie » (`main_menu.gd`, clavier et manette). Salon `src/ui/pvp_lobby_screen.gd` (règles pures
+  `pvp_lobby_model.gd`) : deux équipes de deux emplacements, joueur en 1 (héros débloqués), trois bots au héros choisi
+  ou « aléatoire » tiré d'après la graine ; « valider » sur une carte = héros suivant, chevrons à la souris, Lancer,
+  Retour (Échap / B). Les choix passent par `MatchSettings.pvp_roster` : `debordement_arena.gd` les recopie dans
+  `players` à son entrée et les rend à sa sortie ; lancée seule (F6, tests), elle garde ses valeurs d'essai. Écran de
+  fin `src/ui/pvp_end_screen.gd` (modèle `pvp_end_model.gd`), monté par `hud.gd > _show_pvp_end` à la place du bilan
+  solo : résultat du poste, raison (Foreuse détruite, temps écoulé, égalité, mort subite), par équipe Foreuse restante,
+  Rancune dépensée et envois, par joueur dégâts aux héros et monstres tués ; Rejouer / Salon / Menu derrière le verrou
+  de fin. Bilan tenu par le directeur (`src/gameplay/pvp/pvp_match_stats.gd`, `end_reason`). Style v3 « fer forgé »
+  (`pvp_menu_parts.gd`, couleurs de `forge_sheet.gd`), voile sombre, aucune illustration. Réglages
+  `hud.json > pvp_menus`, data_version 258. Tests : `tests/unit/ui/pvp_lobby_model_test.gd`, `pvp_end_model_test.gd`,
+  `tests/integration/pvp/pvp_menus_flow_test.gd` ; `tutorial_test.gd` attend la nouvelle entrée de l'accueil.
+  Non fait : aucune capture ni essai à l'œil (VM chargée) : lancer `tools/qa/capture_pvp_menus.gd` (accueil, salon,
+  trois fins, 1600×900) puis valider le rendu ; Rancune et envois sont par équipe (un envoi n'a pas d'auteur dans
+  `request_send`) ; pas de moment 3D ni de son propre à la fin PvP ; la carte de héros du salon reste la carte Céleste
+  (arrondie, focus ivoire) ; héros verrouillés interdits au joueur seulement ; `design/ux/style-interface.md` et le GDD
+  ne décrivent pas encore ces écrans ; pas de graine saisissable au salon.
+  **Passe 2 (même jour, juge extérieur 5,5/10 : `/mnt/project-files/audits/pvp-final-2026-12-16/juge-lot6-menus.md`)**,
+  `main` (lot 9) fusionné dans la branche, data_version 262. P0 : `MatchSettings.pvp_choices` garde les choix bruts du
+  salon (« Changer d'équipes » le rouvre tel quel, bots « aléatoires » et héros du joueur compris) ; graine de partie
+  à 0 (celle du salon ne tire que les héros) ; « Rejouer » passe par `hud.gd > _replay_pvp` et l'écran de chargement
+  du mode avec ses quatre joueurs (`PvpLobbyModel.loading_info`). P1 : bilan par joueur étendu
+  (`pvp_match_stats.gd` : héros mis à terre, K.O. subis, dégâts à la Foreuse, dégâts aux héros bornés à la vie
+  retirée ; boss communs par équipe), meilleure valeur de chaque colonne en or clair, Foreuse en libellé 22 px et
+  jauge de 8 px, son de victoire, titre qui monte, panneaux décalés, `delay_s` 2,0, pastilles de touches, voile 0,9,
+  noms et barres de vie 3D masqués ; salon : carte de héros « fer forgé » (`hero_card.gd > forged`), carte
+  « Aléatoire » en vignettes, gauche / droite = héros précédent / suivant, focus d'ouverture sur « Lancer », Start
+  lance, un seul lancement, voile 0,86 et plus d'illustration derrière ; Foreuses : une décimale si les entiers sont
+  égaux, jamais « 0 % » tant qu'il reste des PV ; difficulté « normal » forcée dans l'arène puis rendue ; abandon du
+  menu pause → `debordement_director.gd > abandon_local` → écran de fin « Partie abandonnée » sans « Rejouer »,
+  `pvp_roster` vidé. P2 : vocabulaire (« Vous / Allié (bot) / Adversaire (bot) », « Changer d'équipes », « Retour à
+  l'accueil », « Victorieuse »), règle du mode en sous-titre du salon et sous l'entrée de l'accueil, règle d'équipe
+  unique (`PvpHeroCombat.team_for_slot`), liste oubliée à la fermeture du salon. Tests : « Rejouer » charge vraiment
+  une deuxième arène (scène courante, sans remplaçant), vrais coups par `Combat.hit`, vrai envoi, abandon.
+  Captures `production/qa/evidence/pvp-menus/` (accueil, salon, victoire, défaite, égalité, abandon), une vue par
+  processus : sous rendu logiciel une arène prend environ 3 min 30, la suite de trois arènes du premier script
+  dépassait le temps imparti ; sans écran, trois arènes de suite se chargent sans erreur. Non fait : caméra tenue sur
+  la Foreuse qui tombe, son de défaite et d'égalité (aucun son dédié dans `audio.json`), GDD et
+  `design/ux/style-interface.md`, essai manette en main.
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 5, branche locale `lot5-work`, commits NON
+  poussés) : **HUD PvP du Débordement au style v3 fer forgé** (Story PVP-LOT5), deux passes (la 2e après un juge
+  extérieur : `/mnt/project-files/audits/pvp-final-2026-12-16/juge-lot5-hud.md`). `src/ui/debordement_hud.gd` assemble
+  trois vues dessinées en vecteurs (`src/ui/pvp/pvp_top_bar.gd`, `pvp_overlay.gd`, `pvp_sends_menu.gd`, trousse
+  `pvp_forge_draw.gd`, modèles purs `pvp_hud_model.gd` et `pvp_message_feed.gd`). Horloge petite, temps des Brèches
+  grand quand elles sont ouvertes ; Foreuses en deux lectures (PV + crémaillère de pression, rouge dès 75 % du seuil
+  en vigueur) ; bandeau compact pendant le boss commun (≤ 200 px) ; files de messages par zone ; Rancune sur plaque ;
+  équipes par la forme (écusson froid `#BCD0E6` / losange cuivre `#E8A25A`, plus de rose) ; menu d'envois en arcade
+  d'ogives avec affixe du Champion. **Règle codée : confirmation d'un allié au-delà de 30 Rancune** (CA-P17, 8 s,
+  `pvp.json > confirm`, GDD D5 à jour). Réglages `hud.json > pvp_hud`, data_version 257. Tests
+  `tests/unit/pvp/debordement_lot5_rules_test.gd`, `tests/unit/ui/pvp_hud_model_test.gd`,
+  `tests/integration/pvp/debordement_lot5_test.gd`. Captures `tools/qa/capture_pvp_hud.gd` →
+  `production/qa/evidence/pvp-hud/`. En PvP, le HUD de combat masque vague, chrono de vague, panneau des touches et
+  fiches coop ; `hud_danger.gd` gagne `pvp_arrow_color`. Prochaine étape : icônes peintes des envois, sons
+  d'interface, essai manette à deux humains (la confirmation n'a été jouée qu'avec un bot), teinte du cuivre adverse à
+  trancher côté art (proche de l'or des récompenses).
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 9, branche locale `lot9-work`, commits NON poussés) :
+  **règles de combat entre héros manquantes** (Story PVP-LOT9 ; GDD `multijoueur-pvp.md` D3, F-P4 à F-P8 ; audit
+  d'équilibrage du 2026-12-13 §5 ; juge : « règles D3 codées à ~20 % »). Héros contre héros adverse seulement, PvE inchangé.
+  Règles pures dans `pvp_combat_rules.gd` (`tenacity_*`, `interrupts`, `knockback`, `dash_invulnerable`,
+  `ult_invuln_ticks`), état par victime dans `pvp_hero_combat.gd` (`hit_control`, `take_control`, méta `pvp_controls`).
+  Ténacité : étourdissement 15, 8 puis 0 tick dans 3 s, coup < 4 % des PV max sans annulation d'attaque ; un nouvel
+  épisode de ralentissement d'objet et la poussée de Garde brisée comptent (`pvp_item_behaviors.gd`). Recul des coups
+  ×0,6 plafonné à 17. Invulnérabilité face aux héros séparée de celle des monstres (`player.gd` :
+  `_duel_invuln_ticks`, `is_invulnerable_to_heroes`, lue par `Combat.apply` via `invulnerable_duel`) : dash 6 ticks,
+  attaque en dash vulnérable, ultime 0,3 s de préparation et 0,4 s au total, Second souffle 0,75 s, réapparition 2 s
+  rompue dès que le héros attaque (`break_spawn_guard` ; le clignotement existant s'arrête, aucun effet ajouté). Plus
+  d'invulnérabilité de coup entre héros (`i_frames_global` 0) ; celle d'un monstre ne protège plus d'un héros.
+  Tests : `tests/unit/pvp/pvp_control_rules_test.gd` (12), `tests/integration/pvp/pvp_hero_control_test.gd` (10).
+  **Passe v2 (juge du lot 9, 6/10 → points P1 à P10, commits NON poussés)** : un coup sous 4 % des PV max (cumul de
+  l'action, flottant) ne fait que des dégâts, sans cran de Ténacité ; « étourdi » = « interrompu » (l'invité suit) ; recul
+  plafonné toujours appliqué ; un contrôle par salve ; ralentissements d'objets jamais refusés (durée ×0,5 au pire) ;
+  réapparition rompue seulement par combo, compétence qui part, départ d'ultime, attaque en dash ; ultime d'un seul
+  tenant ; clignotement et drapeaux réseau lus sur `is_invulnerable_to_heroes` en PvP ; étincelles grises quand le
+  plafond avale un coup (`combat.capped_feedback`, hôte seulement) ; horloge = `MatchServer.tick`
+  (`PvpHeroCombat.match_tick`) ; `is_duel` seulement entre héros (la Foreuse reçoit les coups sans échelle ×0,17).
+  Clés branchées : Puissance PvP (`duel_damage_stat`, `DamagePacket.cadenced`), `crit_chance_max`, jauge d'ultime par
+  part de PV et `ult_monster_gain_mult`, `ult_keep_on_death`, `heal_wound_*` (`player.pvp_heal_mult`, 7 soins),
+  Second souffle par vie (`last_breath_per_life` / `_recharge_s`), `fractional_health`
+  (`CombatMath.resolve_damage_exact`), `guard_damage_mult` PvP, `guard_stock_uses_unscaled`, `dash_cooldown_floor_mult`.
+  Clés retirées : `i_frames_per_attacker`, `dash_cooldown_floor_after_dash_s`, `dash_cooldown_floor_min_s`,
+  `read_dodge_refill_respects_floor`. data_version 260. Tests : `tests/unit/pvp/pvp_control_rules_test.gd`,
+  `pvp_power_rules_test.gd`, `pvp_hero_combat_test.gd` (Foreuse), `tests/integration/pvp/pvp_hero_control_test.gd`,
+  `pvp_rules_stay_out_of_coop_test.gd` (vraie partie coop). Aucune capture.
+  **Reste** : clés prévues non lues (`ult_telegraph_min_s`, `armor_nonphysical_ratio`, `item_health_soft_cap_k`,
+  `rust_mark_duration_on_hero_s` ; armure PvP `armor_k` / `armor_cap` appelée avec 0) ; Puissance PvP sans
+  `skill_damage_mult` ni hâte des compétences ; retour de plafond non répliqué chez les invités ; GDD
+  `multijoueur-pvp.md` (Tuning Knobs) à aligner sur les clés retirées ; essai en jeu du rythme des duels par Juan David.
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 7, branche locale `lot7-work`, commits NON poussés) :
+  **vrais bots du Débordement** (Story PVP-LOT7 ; juge : « tournent en rond ; ne visent, n'envahissent, ne défendent
+  pas »). Cerveau pur `src/gameplay/pvp/pvp_bot_brain.gd` (utilités défendre / envahir / boss / repli, cible de monstre,
+  envois raisonnés, points de passage par les Brèches et la fosse, contournement d'obstacles ronds) ; pilote
+  `src/gameplay/pvp/pvp_bot_pilot.gd` (relève la partie, fabrique les trames : orientation, marche, attaque,
+  compétence, ultime, dash ; aucun dégât direct). `bot_driver.gd` l'utilise dès qu'il y a un directeur de Débordement
+  (coop et harnais réseau : motif scripté inchangé). `debordement_director.gd > _auto_send` passe par
+  `PvpBotBrain.plan_send` (pression adverse haute → monstres, duel en Brèche → Chair lourde, réserve, cadence) ;
+  nouveau `heroes_dueling()`. Sentinelle = bot du plus petit emplacement d'une équipe de deux bots ; un bot allié d'un
+  humain ne sort que si l'humain tient la maison. Aucun hasard (décisions = fonctions de l'état). Réglages
+  `pvp.json > modes.debordement > bots`, data_version 256. Tests `tests/unit/pvp/pvp_bot_brain_test.gd`,
+  `tests/integration/pvp/debordement_bots_test.gd`. Non fait : essai en jeu à l'œil (aucune capture, VM chargée),
+  paragraphe « Bots » du GDD, esquive des Pétards et des télégraphes du boss, bot allié d'un humain qui dépense la
+  Rancune commune (volontairement non : anti-sabotage), choix des cartes d'offre (toujours la première).
+  Attention : le `.godot` d'un worktree copié de `main` n'a pas l'import de la Foreuse → `BS_FORCE_IMPORT=1` une fois.
+  **Passe 2 (même jour, juge extérieur 6/10 : `/mnt/project-files/audits/pvp-final-2026-12-16/juge-lot7-bots.md`)** :
+  portée comptée jusqu'au bord de la cible (`PvpBotPilot.body_radius`, Contremaître 2,55 m) et bot au contact jamais
+  « bloqué » ; mort → but remis à « défendre » ; repli plus tôt quand on est loin (`retreat.hp_per_m`, `hp_max`),
+  invasion abandonnée si le rapport de PV s'inverse (`invade.abort_hp_ratio`), `min_time_left_s` 20 ; envois en suite
+  tournante pondérée (`send.rotation`, `Brain.rotation_sequence`), dépense régulière au-dessus de la réserve, une Chair
+  lourde par Brèche ; cible la plus proche du bot, prime au poids de débordement, partage avec l'allié ; le bot allié
+  d'un humain le suit au boss si la moitié est presque vide (`boss.escort_*`), `ally_home` temporisé 1,5 s ; ultime
+  réservé (boss, héros, ≥ 3 monstres), riposte de 4 s puis 8 s de repos au héros qui le frappe au boss ; réflexion à
+  sa cadence sans cible, `steer` corrigé, arrêt en fin de partie, `boss.leave_pressure` 0,85. data_version 257.
+  Tests : `pvp_bot_brain_test.gd` 44 cas (marches simulées dans l'arène), `debordement_bots_test.gd` 9 cas (traversée
+  de Brèche + dégât + retour, repli, mort → réapparition, boss en mêlée, fin de partie, cadence). Constaté en essai :
+  un héros traverse le Contremaître (aucune collision héros ↔ boss), le bot frappait donc depuis l'intérieur du modèle,
+  pas « jamais » comme le disait le juge. Non fait : l'envahisseur ignore toujours les monstres adverses, pas d'esquive
+  ni de ligne de vue, pas d'envois groupés avant une Brèche, mini-boss hors menu, essai en jeu à l'œil.
 - 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lot 3 v2, branche locale `lot3b-work`, commits NON poussés) :
   **Foreuse v2 après revue de direction artistique** (Story PVP-LOT3). Carotte en roche cassée (contour irrégulier,
   tronçons désaxés, fissures en creux), lumière de Faille qui monte avec elle ; pylônes en jauge (cerclages de cuivre à

@@ -79,6 +79,11 @@ func step(delta: float) -> void:
 	_h._dash_cd_ticks = maxi(_h._dash_cd_ticks - 1, 0)
 	_h._dash_age_ticks = mini(_h._dash_age_ticks + 1, 999)
 	_h._hurt_ticks = maxi(_h._hurt_ticks - 1, 0)
+	_h._duel_invuln_ticks = maxi(_h._duel_invuln_ticks - 1, 0)
+	_h._spawn_guard_ticks = maxi(_h._spawn_guard_ticks - 1, 0)
+	_h._pvp_wound_ticks = maxi(_h._pvp_wound_ticks - 1, 0)
+	if _h._breath_pvp_ready_tick >= 0:
+		_h._hurt_part.tick_second_wind()
 	_h._stagger_ticks = maxi(_h._stagger_ticks - 1, 0)
 	_h._plunge_recover = maxi(_h._plunge_recover - 1, 0)
 	_h._return_cut_ticks = maxi(_h._return_cut_ticks - 1, 0)
@@ -186,7 +191,8 @@ func step(delta: float) -> void:
 
 	# Clignotement pendant l'invulnérabilité après un coup reçu ; pas pendant une relève ou une réapparition jouée par le
 	# squelette (HeroEntrance, 2026-11-25) : le clignotement cachait la moitié des images du relevé
-	_h.body.visible = _h._hurt_ticks <= 0 or (_h._hurt_ticks / 3) % 2 == 0 or _h._sequence_playing()
+	var blink: int = _h.blink_ticks()   # en PvP : invulnérabilité face aux héros (juge du lot 9, P6)
+	_h.body.visible = blink <= 0 or (blink / 3) % 2 == 0 or _h._sequence_playing()
 	if (_h.predicted or _h.puppet) and _h._net_blink and not _h._dead and not _h._sequence_playing():
 		_h.body.visible = (_h._sim_tick / 3) % 2 == 0   # invulnérabilité décidée chez l'hôte (coup reçu, réapparition)
 

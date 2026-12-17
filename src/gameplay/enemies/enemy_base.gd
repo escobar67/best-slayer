@@ -221,7 +221,8 @@ func _make_elite() -> void:
 	# F3 : valeurs calculées par la règle pure (PV via le modificateur de vague ci-dessous)
 	var elite: Dictionary = _all_data.get("elite", {})
 	var stats := EliteRules.elite_stats(data, elite, 1.0)
-	_visual_scale = float(stats["scale"])
+	# Mini-boss envoyé du Débordement (`wave_manager.gd > _tag_versus_enemy`) : plus grand qu'une Élite
+	_visual_scale = float(stats["scale"]) * float(get_meta("visual_scale_mult", 1.0))
 	health_multiplier *= float(elite.get("health_mult", 5.0))
 	damage = float(stats["damage"])
 	xp_value *= int(elite.get("xp_mult", 8))
@@ -277,6 +278,8 @@ func _apply_affix() -> void:
 			"blinde":
 				stat_block.add_modifier(&"armor", "flat", float(a.get("armor", 50)), "affix:blinde")
 		labels.append(str(a.get("label", id)).to_upper())
+	if bool(get_meta("pvp_miniboss", false)):
+		labels.push_front(tr("pvp.send.miniboss").to_upper())
 	var label := Label3D.new()
 	label.text = " · ".join(labels)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED

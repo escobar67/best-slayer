@@ -4511,7 +4511,7 @@ msgid "pvp.send.petards"
 msgstr "Firecracker Rain"
 
 msgid "pvp.send.wall"
-msgstr "Wall (Tank)"
+msgstr "Wall of Tanks"
 
 msgid "pvp.send.champion"
 msgstr "Champion"
@@ -4529,22 +4529,22 @@ msgid "pvp.send.miniboss"
 msgstr "Mini-boss"
 
 msgid "pvp.refuse.locked"
-msgstr "not unlocked yet"
+msgstr "Not open yet"
 
 msgid "pvp.refuse.funds"
-msgstr "not enough Grudge"
+msgstr "Not enough Grudge"
 
 msgid "pvp.refuse.cap"
-msgstr "too many sends in play"
+msgstr "Too many sends in play"
 
 msgid "pvp.refuse.full"
-msgstr "their half is full"
+msgstr "Their half is full of monsters"
 
 msgid "pvp.refuse.cooldown"
-msgstr "team cooldown"
+msgstr "Team cooldown"
 
 msgid "pvp.refuse.unknown"
-msgstr "unavailable"
+msgstr "Unavailable"
 
 msgid "Le boss se retire sous terre — personne ne l'emporte"
 msgstr "The boss sinks back underground — nobody wins it"
@@ -4873,7 +4873,7 @@ msgstr "+12% movement speed."
 msgid "-15 % de recharge du dash."
 msgstr "-15% dash cooldown."
 msgid "pvp.refuse.active"
-msgstr "already cursed"
+msgstr "They are already cursed"
 
 msgid "%d. %s — %d"
 msgstr "%d. %s — %d"
@@ -4898,3 +4898,388 @@ msgstr "Trapped gift: %d Firecrackers!"
 
 msgid "%s %d s"
 msgstr "%s %d s"
+
+# Salon 2v2 et écran de fin du Débordement (pvp_lobby_screen.gd, pvp_end_screen.gd), plan PvP lot 6
+msgid "menu.debordement"
+msgstr "Overflow (2v2)"
+
+msgid "pvp.lobby.title"
+msgstr "The Overflow"
+
+msgid "pvp.lobby.subtitle"
+msgstr "Defend your Drill. Destroy theirs."
+
+msgid "pvp.team.mine"
+msgstr "Your team"
+
+msgid "pvp.team.theirs"
+msgstr "Enemy team"
+
+msgid "pvp.lobby.you"
+msgstr "You"
+
+msgid "pvp.lobby.bot"
+msgstr "Bot"
+
+msgid "pvp.lobby.random"
+msgstr "Random"
+
+msgid "pvp.lobby.random_role"
+msgstr "Hero drawn at launch"
+
+msgid "pvp.lobby.launch"
+msgstr "Start"
+
+msgid "pvp.end.lobby"
+msgstr "Change teams"
+
+msgid "pvp.end.menu"
+msgstr "Back to title"
+
+msgid "pvp.end.sudden"
+msgstr "Sudden death."
+
+msgid "pvp.end.reason.foreuse_won"
+msgstr "The enemy Drill is destroyed."
+
+msgid "pvp.end.reason.foreuse_lost"
+msgstr "Your Drill is destroyed."
+
+msgid "pvp.end.reason.foreuse_draw"
+msgstr "Both Drills fell at the same time."
+
+msgid "pvp.end.reason.timeout_won"
+msgstr "Time is up. Your Drill took less damage."
+
+msgid "pvp.end.reason.timeout_lost"
+msgstr "Time is up. Your Drill took more damage."
+
+msgid "pvp.end.reason.timeout_draw"
+msgstr "Time is up. The Drills are tied."
+
+msgid "pvp.end.reason.other"
+msgstr "Match over."
+
+msgid "pvp.end.time"
+msgstr "Duration: %s"
+
+msgid "pvp.end.team_line"
+msgstr "Grudge spent %d  ·  Sends %d  ·  Shared bosses %d"
+
+msgid "pvp.end.winner_tag"
+msgstr "Victorious"
+
+msgid "pvp.end.col_player"
+msgstr "Player"
+
+msgid "pvp.end.col_hero_damage"
+msgstr "Hero\ndamage"
+
+msgid "pvp.end.col_kills"
+msgstr "Monsters\nkilled"
+
+msgid "pvp.end.title.won"
+msgstr "VICTORY"
+
+msgid "pvp.end.title.lost"
+msgstr "DEFEAT"
+
+msgid "pvp.end.title.draw"
+msgstr "DRAW"
+
+msgid "pvp.end.reason.abandoned"
+msgstr "Match abandoned."
+
+msgid "menu.debordement_hint"
+msgstr "2 versus 2. Defend your Drill, destroy theirs."
+
+msgid "pvp.lobby.ally_bot"
+msgstr "Ally (bot)"
+
+msgid "pvp.lobby.enemy_bot"
+msgstr "Opponent (bot)"
+
+msgid "pvp.lobby.hint_hero"
+msgstr "Change hero"
+
+msgid "pvp.hint.pad_sides"
+msgstr "‹ ›"
+
+msgid "pvp.hint.key_sides"
+msgstr "← →"
+
+msgid "pvp.hint.pad_start"
+msgstr "START"
+
+msgid "pvp.end.foreuse"
+msgstr "Drill %s %%"
+
+msgid "pvp.end.col_kos"
+msgstr "Heroes\ndowned"
+
+msgid "pvp.end.col_deaths"
+msgstr "Times\ndowned"
+
+msgid "pvp.end.col_foreuse_damage"
+msgstr "Drill\ndamage"
+
+# HUD PvP du Débordement, style v3 (lot 5)
+msgid "pvp.hud.my_drill"
+msgstr "OUR DRILL"
+
+msgid "pvp.hud.their_drill"
+msgstr "THEIR DRILL"
+
+msgid "pvp.hud.percent"
+msgstr "{n}%"
+
+msgid "pvp.hud.pressure"
+msgstr "PRESSURE  {n} / LIMIT {max}"
+
+msgid "pvp.hud.pressure_short"
+msgstr "{n} / {max}"
+
+msgid "pvp.hud.overflowing"
+msgstr "OVERFLOWING  +{n}"
+
+msgid "pvp.hud.sudden_tag"
+msgstr "SUDDEN DEATH"
+
+msgid "pvp.hud.boss_share"
+msgstr "BOSS DAMAGE"
+
+msgid "pvp.hud.rancune"
+msgstr "GRUDGE"
+
+msgid "pvp.hud.next_cost"
+msgstr "Next send:"
+
+msgid "pvp.hud.next_locked"
+msgstr "Sends in {time}"
+
+msgid "pvp.hud.open_menu"
+msgstr "Sends"
+
+msgid "pvp.hud.gain"
+msgstr "+{n}"
+
+msgid "pvp.hud.cursed"
+msgstr "CURSED: {curse}  {s} s"
+
+msgid "pvp.menu.units"
+msgstr "×{n}"
+
+msgid "pvp.menu.hint_send"
+msgstr "send"
+
+msgid "pvp.menu.needs_ally"
+msgstr "ally must agree"
+
+msgid "pvp.key.affix"
+msgstr "↑ ↓"
+
+msgid "pvp.tag.locked"
+msgstr "OPENS IN"
+
+msgid "pvp.tag.funds"
+msgstr "NEED {n}"
+
+msgid "pvp.tag.cap"
+msgstr "TOO MANY SENDS"
+
+msgid "pvp.tag.full"
+msgstr "NO ROOM"
+
+msgid "pvp.tag.cooldown"
+msgstr "COOLDOWN"
+
+msgid "pvp.tag.active"
+msgstr "ALREADY CURSED"
+
+msgid "pvp.tag.pending"
+msgstr "PENDING"
+
+msgid "pvp.tag.unconfirmed"
+msgstr "UNCONFIRMED"
+
+msgid "pvp.tag.unknown"
+msgstr "UNAVAILABLE"
+
+msgid "pvp.refuse.pending"
+msgstr "A send is already waiting for an ally"
+
+msgid "pvp.refuse.unconfirmed"
+msgstr "No ally confirmed in time"
+
+msgid "pvp.effect.pack"
+msgstr "{n} Reapers appear at the edge of their half"
+
+msgid "pvp.effect.barrage"
+msgstr "{n} Shooters take position in their half"
+
+msgid "pvp.effect.petards"
+msgstr "{n} fused Firecrackers run at their heroes"
+
+msgid "pvp.effect.wall"
+msgstr "{n} Tanks block their half"
+
+msgid "pvp.effect.champion"
+msgstr "One Elite that counts as 2 in their pressure"
+
+msgid "pvp.effect.gift"
+msgstr "Trapped chest in their half: gold or {petards} Firecrackers; ignored for {s} s, it explodes"
+
+msgid "pvp.effect.curse_fog"
+msgstr "Their half plunged into darkness for {s} s"
+
+msgid "pvp.effect.curse_heavy"
+msgstr "Their jump and dash lose {pct}% for {s} s"
+
+msgid "pvp.effect.miniboss"
+msgstr "A giant Fissurer bursts from the ground on their side: it counts as 4 in their pressure"
+
+msgid "pvp.msg.sudden"
+msgstr "SUDDEN DEATH"
+
+msgid "pvp.msg.sudden_sub"
+msgstr "The pressure limit drops, both Drills wear down"
+
+msgid "pvp.msg.overflow"
+msgstr "OUR HALF IS OVERFLOWING"
+
+msgid "pvp.msg.overflow_sub"
+msgstr "{n} monsters too many: our Drill is losing health"
+
+msgid "pvp.msg.enemy_overflow"
+msgstr "Their half is overflowing"
+
+msgid "pvp.msg.breach_open"
+msgstr "The Breaches open: invade or defend"
+
+msgid "pvp.msg.breach_warn"
+msgstr "Breaches in {s} seconds"
+
+msgid "pvp.msg.breach_closed"
+msgstr "Breaches closed: back to our half"
+
+msgid "pvp.msg.boss_appeared"
+msgstr "{boss} rises in the pit: the team dealing the most damage wins"
+
+msgid "pvp.msg.boss_withdrew"
+msgstr "The boss sinks back underground: nobody wins"
+
+msgid "pvp.msg.boss_won"
+msgstr "Boss won: +{rancune} Grudge, Drill +{repair}%"
+
+msgid "pvp.msg.boss_lost"
+msgstr "They win the boss"
+
+msgid "pvp.msg.send_out"
+msgstr "{send} sent into their half"
+
+msgid "pvp.msg.send_in"
+msgstr "They send us: {send} ×{n}"
+
+msgid "pvp.msg.champion_in"
+msgstr "They send us: {send} ({affix})"
+
+msgid "pvp.msg.champion_out"
+msgstr "{send} ({affix}) sent into their half"
+
+msgid "pvp.msg.gift_in"
+msgstr "A gift from them has arrived in our half"
+
+msgid "pvp.msg.gift_exploded"
+msgstr "The ignored gift exploded"
+
+msgid "pvp.msg.gift_gold"
+msgstr "Gift: +{n} gold"
+
+msgid "pvp.msg.gift_petards"
+msgstr "Trapped gift: {n} Firecrackers"
+
+msgid "pvp.msg.cursed"
+msgstr "They curse us: {curse}"
+
+msgid "pvp.msg.refused"
+msgstr "{send}: {reason}"
+
+msgid "pvp.msg.confirm_wait"
+msgstr "{send}: waiting for an ally to agree"
+
+msgid "pvp.msg.confirm_ask"
+msgstr "An ally asks for: {send}"
+
+msgid "pvp.msg.victory"
+msgstr "VICTORY"
+
+msgid "pvp.msg.victory_sub"
+msgstr "Their Drill has fallen"
+
+msgid "pvp.msg.defeat"
+msgstr "DEFEAT"
+
+msgid "pvp.msg.defeat_sub"
+msgstr "Our Drill has fallen"
+
+msgid "pvp.msg.draw"
+msgstr "DRAW"
+
+msgid "pvp.hud.breach_open_label"
+msgstr "BREACHES OPEN"
+
+msgid "pvp.hud.breach_in_label"
+msgstr "Breaches in"
+
+msgid "pvp.hud.breach_boss_label"
+msgstr "Breaches and boss in"
+
+msgid "pvp.hud.seconds"
+msgstr "{s} s"
+
+msgid "pvp.hud.close_menu"
+msgstr "Close"
+
+msgid "pvp.hud.down"
+msgstr "DOWN"
+
+msgid "pvp.menu.waiting_ally"
+msgstr "WAITING FOR ALLY  ·  {s} s"
+
+msgid "pvp.key.kb_send"
+msgstr "Enter"
+
+msgid "pvp.key.pad_send"
+msgstr "A"
+
+msgid "pvp.msg.overflow_sub_one"
+msgstr "1 monster too many: our Drill is losing health"
+
+
+# Débordement, lot 8 : mini-boss envoyable et première partie guidée (consignes montrées une seule fois).
+msgid "pvp.msg.miniboss_in"
+msgstr "Mini-boss incoming in your half: {s} s"
+
+msgid "pvp.guide.title"
+msgstr "Tip"
+
+msgid "pvp.guide.defend"
+msgstr "Defend your Drill: kill the monsters in your half."
+
+msgid "pvp.guide.pressure"
+msgstr "Too many monsters: past the threshold, your Drill loses HP."
+
+msgid "pvp.guide.rancune"
+msgstr "You have Grudge: press {key} to send monsters to the enemy."
+
+msgid "pvp.guide.breach"
+msgstr "The Breach is open: go and fight the enemy team."
+
+msgid "pvp.guide.miniboss"
+msgstr "A mini-boss is coming to your half: take it down fast, it counts as 4 monsters."
+
+msgid "pvp.guide.boss"
+msgstr "Shared boss in the pit: the team that hurts it most wins the reward."
+
+msgid "pvp.guide.sudden"
+msgstr "Sudden death: both Drills wear down. Outlast the enemy."

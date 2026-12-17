@@ -208,6 +208,26 @@ func equip_title(id: String) -> void:
 	save("title")
 
 
+## Consignes de première fois déjà montrées (drapeaux « une seule fois », ex. « pvp.debordement.defend ») : liste
+## `guides_seen` du profil, absente d'un ancien profil (= aucune). Copie : la modifier ne change pas le profil.
+func guides_seen() -> Array:
+	return (profile.get("guides_seen", []) as Array).duplicate()
+
+
+func guide_seen(flag: String) -> bool:
+	return (profile.get("guides_seen", []) as Array).has(flag)
+
+
+## Note la consigne `flag` comme montrée et sauvegarde ; sans effet si elle l'était déjà (aucune écriture).
+func mark_guide_seen(flag: String) -> void:
+	var list: Array = profile.get("guides_seen", [])
+	if flag == "" or list.has(flag):
+		return
+	list.append(flag)
+	profile["guides_seen"] = list
+	save("guide")
+
+
 func is_unlocked(id: String) -> bool:
 	return (profile.get("unlocks", []) as Array).has(id)
 

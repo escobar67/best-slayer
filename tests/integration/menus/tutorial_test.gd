@@ -42,7 +42,8 @@ func test_home_lists_tutorial_launch_options_quit_in_order() -> void:
 	var menu: Control = auto_free((load("res://src/ui/main_menu.tscn") as PackedScene).instantiate())
 	add_child(menu)
 	await await_idle_frame()
-	var expected: Array[String] = [tr("menu.tutorial"), tr("menu.new_game"), tr("pause.options")]
+	# « Débordement (2v2) » : entrée du mode PvP ajoutée après « Lancer une partie » (plan PvP lot 6)
+	var expected: Array[String] = [tr("menu.tutorial"), tr("menu.new_game"), tr("menu.debordement"), tr("pause.options")]
 	if _bug_button_expected():
 		expected.append(tr("menu.report_bug"))   # build alpha : « Signaler un bug » quand alpha.json a une URL
 	expected.append(tr("pause.quit"))
@@ -56,7 +57,7 @@ func test_home_puts_resume_first_when_a_run_is_suspended() -> void:
 	add_child(menu)
 	await await_idle_frame()
 	var names := _main_buttons(menu)
-	assert_int(names.size()).is_equal(6 if _bug_button_expected() else 5)
+	assert_int(names.size()).is_equal(7 if _bug_button_expected() else 6)
 	assert_str(names[0]).contains("vague 3")
 	assert_str(names[1]).is_equal(tr("menu.tutorial"))
 

@@ -39,6 +39,7 @@ const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 const DebordementRules := preload("res://src/gameplay/pvp/debordement_rules.gd")
 const DEBORDEMENT_DIRECTOR := "res://src/gameplay/pvp/debordement_director.gd"
 const DEBORDEMENT_HUD := "res://src/ui/debordement_hud.gd"
+const DEBORDEMENT_MIRROR := "res://src/gameplay/pvp/debordement_mirror.gd"
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const PracticeRules := preload("res://src/gameplay/match/practice_rules.gd")
 
@@ -163,6 +164,8 @@ var mirror_break := [-1, 0]
 ## nœud « DebordementLayout » et que le mode d'équipe est « pvp ». Chaque vague est alors posée en miroir dans les deux
 ## moitiés (`_spawn_with_marker`), suit l'horloge, et ni Faille ni Autel ne s'ouvrent.
 var versus: Node
+## Invité d'un Débordement en ligne (lot 10) : miroir du directeur (`debordement_mirror.gd`), rempli par l'hôte.
+var versus_mirror: Node
 
 
 func _ready() -> void:
@@ -294,6 +297,8 @@ func _start_replica(players: Array, team_mode: String) -> void:
 		if p == Phase.BREAK:
 			Feedback.wave_finale())
 	_focus_local_camera()
+	if team_mode == "pvp":
+		_setup_versus_mirror(heroes)
 	final_boss_id = final_boss_for(mode_cfg, GameData.get_domain("bosses"), Rng.master_seed())
 	_place_recycler_scraps()   # même graine et même décor que l'hôte : mêmes places
 	_player = _local_hero()
@@ -443,6 +448,29 @@ func _setup_versus(party: Array[Node3D]) -> void:
 	get_parent().add_child(hud)
 
 
+## Invité d'un Débordement en ligne (lot 10) : mêmes équipes que chez l'hôte (par emplacement), un miroir à la place du
+## directeur et la même interface, branchée sur lui. Rien n'est décidé ici : l'hôte envoie l'état du mode.
+func _setup_versus_mirror(heroes: Array[Node3D]) -> void:
+	var layout_node := get_parent().get_node_or_null("DebordementLayout")
+	if layout_node == null:
+		return
+	for hero in heroes:
+		hero.set("pvp_team", PvpHeroCombat.team_for_slot(int(hero.get("slot"))))
+	HitQuery.pvp_active = true
+	versus_mirror = (load(DEBORDEMENT_MIRROR) as GDScript).new()
+	get_parent().add_child(versus_mirror)
+	versus_mirror.call("setup", self, server, layout_node, float(layout_node.get_meta("half", 30.0)))
+	versus_mirror.set("remote", get_tree().get_first_node_in_group(&"net_session"))
+	var local := _local_hero()
+	if local != null:
+		versus_mirror.set("local_team", str(local.get("pvp_team")))
+	versus_mirror.call("apply_team_colors")
+	var hud := CanvasLayer.new()
+	hud.set_script(load(DEBORDEMENT_HUD))
+	hud.set("director", versus_mirror)
+	get_parent().add_child(hud)
+
+
 ## Taille de la plus grande équipe de PvP (échelle des vagues de chaque moitié : M(N), N = taille d'équipe).
 func _team_size() -> int:
 	var counts := {}
@@ -486,6 +514,11 @@ func _tag_versus_enemy(enemy: Node3D, entry: Dictionary) -> void:
 	enemy.set_meta("spawn_wave", -2)   # jamais compté dans une vague
 	enemy.set("health_multiplier", float(enemy.get("health_multiplier")) * float(entry.get("_hp_mult", 1.0)))
 	enemy.set("wave_damage_scale", float(enemy.get("wave_damage_scale")) * float(entry.get("_dmg_mult", 1.0)))
+	if bool(entry.get("_miniboss", false)):
+		# Mini-boss envoyé (lot 8) : pèse `overflow_weight.miniboss` crans, PV et taille au-delà de l'Élite
+		enemy.set_meta("pvp_miniboss", true)
+		enemy.set_meta("visual_scale_mult", float(entry.get("_miniboss_scale", 1.0)))
+		enemy.set("health_multiplier", float(enemy.get("health_multiplier")) * float(entry.get("_miniboss_hp", 1.0)))
 
 
 ## Envoi du Débordement (`debordement_director.gd > request_send`) : l'entrée porte déjà sa moitié et son envoyeur ;
@@ -1012,6 +1045,10 @@ func _spawn_with_marker(entry: Dictionary, pos: Vector3, spawn_phase := Phase.WA
 	# Lueur qui se resserre vers le point d'arrivée
 	marker.scale = Vector3(size * 1.5, 1.0, size * 1.5)
 	var marker_time := float(cfg.get("marker_time", 0.6))
+	if float(entry.get("_marker_time", -1.0)) > 0.0:
+		marker_time = float(entry["_marker_time"])   # envoi au délai propre (mini-boss du Débordement)
+	# Annonce portée par un effet en volume (mini-boss : `pvp_miniboss_arrival.gd`) : aucune lueur au sol
+	marker.visible = not bool(entry.get("_no_pool", false))
 	var tween := marker.create_tween()
 	tween.tween_property(marker, "scale", Vector3(size, 1.0, size), marker_time)
 	_announced.append({"marker": marker, "entry": entry.duplicate(), "pos": pos, "phase": spawn_phase,

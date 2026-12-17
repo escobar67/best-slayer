@@ -24,6 +24,9 @@ var area := false
 var soft := false
 ## Coup renforcé par une esquive lue (`hero_controller.json > read_dodge`) : rendu comme un coup lourd (Feedback)
 var empowered := false
+## Coup du combo de base, dont le rythme suit la vitesse d'attaque : en PvP, cette cadence entre dans la Puissance
+## (`PvpCombatRules.power_factor`). Faux pour les compétences, ultimes et effets.
+var cadenced := false
 ## Étiquette libre pour les réactions (« finisher », « reflect », « blade », « chain »…)
 var tag := ""
 ## Provenance du coup, utilisée par les exercices du hub.
