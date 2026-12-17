@@ -251,3 +251,139 @@ func test_spires_break_and_a_pylon_bends_in_the_scene() -> void:
 	look.call("set_health_ratio", 0.2, true)
 	_settle(look)
 	assert_bool(pylon.transform.basis.is_equal_approx(pylon_rest.basis)).is_false()
+
+
+# --- Lot 3c (2026-12-16) : six défauts relevés sur les captures ------------------------------------
+
+## Luminance relative d'une couleur (0 noir, 1 blanc).
+func _luma(c: Color) -> float:
+	return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
+
+
+func test_pit_glows_with_the_rift_even_at_zero_pressure() -> void:
+	var look: Node3D = _foreuse().get("look")
+	look.call("set_pressure", 0.0)
+	_settle(look)
+	var glow := look.get_node_or_null("LueurPuitsBrume") as CPUParticles3D
+	assert_object(glow).is_not_null()
+	assert_bool(glow.emitting).is_true()
+	var light := look.get_node("LueurPuits") as OmniLight3D
+	assert_bool(light.visible).is_true()
+	# assez forte et assez large pour teinter les dalles soulevées autour du puits (à 0,9 sur 4,5 m elle ne se voyait pas)
+	assert_float(light.light_energy).is_greater_equal(2.0)
+	assert_float(light.omni_range).is_greater_equal(6.0)
+
+
+func test_black_smoke_is_dark_dense_and_untouched_by_the_fog() -> void:
+	var look: Node3D = _foreuse().get("look")
+	look.call("set_health_ratio", 0.4, true)
+	_settle(look)
+	var column := look.get_node("ColonneFumee") as CPUParticles3D
+	assert_bool(column.emitting).is_true()
+	var mat := (column.mesh as QuadMesh).material as StandardMaterial3D
+	# le brouillard de l'arène éclaircissait la fumée en beige : elle l'ignore désormais
+	assert_bool(mat.disable_fog).is_true()
+	var mid := column.color_ramp.sample(0.5)
+	assert_float(_luma(mid)).is_less(0.06)
+	assert_float(mid.a).is_greater_equal(0.5)
+	# pied de la colonne chauffé par les braises (brun sombre), jamais gris clair
+	var foot := column.color_ramp.sample(0.15)
+	assert_float(foot.r).is_greater(foot.b)
+
+
+func test_core_reads_at_half_pressure() -> void:
+	var cfg: Dictionary = deb["foreuse_look"]
+	# joints de Faille déjà nets à mi-pression, roche plus claire que la fonte de la couronne, joints qui éclairent
+	assert_float(Look.faille_energy(0.5, cfg)).is_greater_equal(1.4)
+	var rock: Dictionary = (cfg["materials"] as Dictionary)["roche"]
+	var iron: Dictionary = (cfg["materials"] as Dictionary)["fonte"]
+	assert_float(_luma(Color(str(rock["rock_light"])))).is_greater(_luma(Color(str(iron["tint"]))) * 2.5)
+	assert_float(float(rock.get("seam_glow", 0.0))).is_greater_equal(0.5)
+	var look: Node3D = _foreuse().get("look")
+	look.call("set_pressure", 0.5)
+	_settle(look)
+	# la carotte dépasse nettement la couronne (2,7 m) : au moins un mètre de colonne visible
+	assert_float(float(look.call("core_top_m"))).is_greater_equal(3.7)
+
+
+func test_rim_is_a_cold_steel_edge_not_a_white_outline() -> void:
+	var cfg: Dictionary = deb["foreuse_look"]
+	var rim := Color(str(cfg["rim_color"]))
+	assert_float(rim.v).is_less(0.8)
+	assert_float(float(cfg["rim_amount"])).is_less_equal(0.16)
+	assert_float(float(cfg["edge_glow"])).is_less_equal(0.04)
+	for key: String in ["fonte", "acier"]:
+		var m: Dictionary = (cfg["materials"] as Dictionary)[key]
+		assert_float(Color(str(m["edge_color"])).v).is_less(0.52)
+
+
+func test_steam_jets_are_puffs_not_straight_lines() -> void:
+	var look: Node3D = _foreuse().get("look")
+	look.call("set_pressure", 1.0)
+	_settle(look)
+	var jets := look.find_children("JetVapeur*", "CPUParticles3D", true, false)
+	assert_int(jets.size()).is_greater_equal(3)
+	for j: CPUParticles3D in jets:
+		assert_bool(j.emitting).is_true()
+		# un trait = jet serré, rapide, sans frein ; une bouffée s'ouvre, ralentit et sort par à-coups
+		assert_float(j.spread).is_greater_equal(14.0)
+		assert_float(j.damping_min).is_greater_equal(1.0)
+		assert_float(j.initial_velocity_max).is_less_equal(3.0)
+		assert_float(j.explosiveness).is_greater_equal(0.3)
+
+
+func test_collapse_pose_drops_the_core_and_splays_the_machine() -> void:
+	var f := _foreuse()
+	var look: Node3D = f.get("look")
+	var cfg: Dictionary = deb["foreuse_look"]
+	look.call("set_pressure", 1.0)
+	_settle(look)
+	look.call("set_health_ratio", 0.0, true)
+	look.call("collapse", true)
+	look.call("tick", TICK)
+	# la carotte retombe dans son puits : son tronçon cassé ne flotte plus à 6 m au travers d'un pylône
+	assert_float(float(look.call("core_top_m"))).is_less_equal(float(cfg["collapse_core_m"]) + 0.01)
+	assert_float(float(cfg["collapse_core_m"])).is_less_equal(2.6)
+	# couronne franchement couchée, toutes les flèches à terre, tous les pylônes ouverts vers l'extérieur
+	var crown := look.get_node("Couronne") as Node3D
+	assert_float(rad_to_deg(crown.basis.y.angle_to(Vector3.UP))).is_greater_equal(12.0)
+	for t: float in look.get("_spire_t"):
+		assert_float(t).is_equal(1.0)
+	var rest: Array = look.get("_stirrup_rest")
+	var stirrups: Array = look.get("_stirrups")
+	for i in stirrups.size():
+		var lean := (stirrups[i] as Node3D).basis.y.angle_to((rest[i] as Transform3D).basis.y)
+		assert_float(rad_to_deg(lean)).is_greater_equal(3.0)
+	assert_bool((look.get_node("LueurPuits") as OmniLight3D).visible).is_false()
+
+
+func test_particle_colours_are_read_as_srgb_so_soot_stays_black() -> void:
+	var look: Node3D = _foreuse().get("look")
+	var column := look.get_node("ColonneFumee") as CPUParticles3D
+	# lue en linéaire, la suie #0B0A09 s'affichait beige (capture du lot 3b)
+	assert_bool(((column.mesh as QuadMesh).material as StandardMaterial3D).vertex_color_is_srgb).is_true()
+
+
+## Régression 2026-12-17 (lot 3c, lecture de la carotte à 50 %) : le shader de la carotte centrait la texture sur un
+## gris fixe de 0,45 alors que la dalle de cour vaut ≈ 0,2 : le ton restait à 0, la carotte sortait noire, illisible.
+## Le gris moyen de l'albédo est passé au shader (`tex_mid`).
+func test_core_rock_tone_is_centred_on_its_texture_mean() -> void:
+	var f := _foreuse()
+	var look: Node3D = f.get("look")
+	var m := look.call("_material", "roche") as ShaderMaterial
+	var tex := m.get_shader_parameter("albedo_tex") as Texture2D
+	assert_object(tex).is_not_null()
+	var mid: Variant = m.get_shader_parameter("tex_mid")
+	assert_bool(mid is float).override_failure_message("carotte : pas de gris moyen passé au shader").is_true()
+	if mid is float and tex != null:
+		var img := tex.get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_RGB8)
+		img.resize(8, 8, Image.INTERPOLATE_BILINEAR)
+		var mean := 0.0
+		for y in 8:
+			for x in 8:
+				var c := img.get_pixel(x, y).srgb_to_linear()
+				mean += (c.r * 0.299 + c.g * 0.587 + c.b * 0.114) / 64.0
+		assert_float(float(mid)).is_between(mean * 0.75, mean * 1.33)

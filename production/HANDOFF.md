@@ -11,6 +11,41 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-17 (Claude, fil « Finir le mode PvP en qualité AAA », lots 4 et 3c, suite, branche locale `lot4-work`,
+  commits `6f33083` et `1907ee5` NON poussés) : **reprise et fin des lots 4 et 3c** (Story PVP-LOT4, PVP-LOT3C).
+  Cause du « fer noir sans matière » : `pvp_mobilier.gdshader` centrait la texture sur un gris fixe de 0,4 (fer forgé
+  ≈ 0,12 → 30 % de sa teinte). Gris moyen mesuré sur l'albédo (`PvpFurniture.mean_luminance`, uniforme `lum_mid`),
+  faces du haut éclaircies (`top_wear`), fer #5F646C métal 0,15. Même défaut sur la carotte de la Foreuse
+  (`foreuse_carotte.gdshader > tex_mid`, `pvp.json > foreuse_look > materials > roche > tone_base`) : elle se lit
+  enfin en strates à 50 %. Caméra : la sonde de l'épaule est une sphère (l'origine du bras tombait à moins de
+  `probe_radius` du muret et le bras passait derrière) et le garde-fou s'applique après le bras à ressort (appel
+  différé, `hero_camera.gd > _settle_lens`). Cadeau : fer du mobilier, crâne modelé tourné vers l'équipe visée,
+  `pvp.json > gift > look > scale`. Sol : flaques du bord moins miroirs. Chair lourde : rainure sourde. Tests de
+  régression vus rouges puis verts : `pvp_furniture_test` (gris moyen), `foreuse_look_test` (carotte),
+  `poisoned_gift_look_test`, `debordement_lot4_test` (angle sud-ouest, épaule posée). Captures :
+  `production/qa/evidence/pvp-arene/apres/`, `production/qa/evidence/pvp-foreuse/apres/` (avant : dossiers parents).
+  Reste : explosion du Pétard (arcs plats de `Fx.explosion`, commun au jeu), ennemis rouges sur tout le corps, héros
+  invisible quand la caméra se colle à sa tête dos au mur, voile blanchâtre sur le héros dans la capture Chair lourde
+  (cause non trouvée), GLB de la Foreuse non retouché, essai à deux humains.
+- 2026-12-16 (Claude, fil « Finir le mode PvP en qualité AAA », lots 4 et 3c, branche locale `lot4-work`, commits NON
+  poussés) : **arène du Débordement et Foreuse portées au rendu AAA** (Story PVP-LOT4, PVP-LOT3C ; juge :
+  `/mnt/project-files/audits/pvp-final-2026-12-16/juge-visuel.md`). Arène : mobilier en textures CC0 désaturées
+  (`assets/shaders/pvp_mobilier.gdshader`, `src/levels/pvp/pvp_furniture.gd`, réglages
+  `arena_debordement.json > layout > materials`), parapet de la fosse en pierre à piles coiffées de fer, filets des
+  Brèches en acier pâle `#9DB2C6` (plus de blanc pur), flammes de la fosse moins poussées (`pit_fire`), sol mat au
+  centre de chaque moitié (`floor`, lu par `fonderie_terrain.gd > overlaid`). Équipes doublées d'une forme : étendards
+  près des Foreuses et plaques sur les Brèches, écusson = la mienne, losange = l'adverse
+  (`debordement_layout.gd > set_team_view`, appelé par `apply_team_colors`). Malédictions : Brouillard = bancs de brume
+  autour du joueur (`src/vfx/fog_curse_fx.gd`), Chair lourde = joug, vraies chaînes et lingots traînés
+  (`src/vfx/heavy_curse_fx.gd`). Caméra : sonde sphérique du bras et secousse bornée devant un mur
+  (`hero_camera.gd > clear_offset`, `hero_controller.json > camera > probe_radius`, tous modes). Foreuse
+  (`foreuse_look.gd`, `pvp.json > foreuse_look`) : lueur du puits dès la pression 0, suie noire (couleurs de particules
+  lues en sRGB, hors brouillard), carotte plus claire, liseré `#8094A8`, jets en bouffées, pose d'effondrement (carotte
+  retombée, flèches à terre, pylônes ouverts). data_version 264. Tests `tests/unit/pvp/pvp_furniture_test.gd`,
+  `tests/unit/vfx/pvp_curse_fx_test.gd`, `tests/integration/pvp/debordement_lot4_test.gd`, `foreuse_look_test.gd`.
+  Captures `tools/qa/capture_pvp_arene.gd` → `production/qa/evidence/pvp-arene/avant/` et `apres/`. Prochaine étape :
+  explosion du cadeau (arcs plats du Pétard), crâne du cadeau, ennemis désaturés, GLB de la Foreuse non retouché
+  (`build_foreuse.py`), essai à deux humains.
 - 2026-12-17 (Claude, fil « Finir le mode PvP en qualité AAA », lot 8, branche locale `lot8-work`, commits NON poussés) :
   **mini-boss envoyable, sons et musique du Débordement, première partie guidée** (Story PVP-LOT8 ; juge
   gameplay-réseau, chantiers 13 « Tutoriel » et 14 « Son, musique »). Repris d'un WIP (02c7301) puis fini et relu.
