@@ -468,6 +468,28 @@ constants:
     added: 2026-11-08
     revised: ""
 
+  - name: soigneur_heal_fraction
+    status: active
+    source: design/gdd/ia-ennemie.md
+    referenced_by:
+      - design/gdd/ia-ennemie.md
+      - assets/data/enemies.json
+    value: 0.15
+    unit: fraction of target max health per pulse
+    added: 2026-12-16
+    revised: ""
+
+  - name: soigneur_heal_cap_fraction
+    status: active
+    source: design/gdd/ia-ennemie.md
+    referenced_by:
+      - design/gdd/ia-ennemie.md
+      - assets/data/enemies.json
+    value: 0.6
+    unit: fraction of target max health, cumulative per target
+    added: 2026-12-16
+    revised: ""
+
   - name: health_growth_per_wave
     status: active
     source: design/gdd/vagues-et-apparitions.md
