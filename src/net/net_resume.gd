@@ -261,11 +261,18 @@ func _host_left() -> void:
 	_s._drop_to_menu("host_left", [int(run.get("wave", 0)), int(run.get("kills", 0)), int(report.get("pm_gained", 0))])
 
 
-## Héros de l'emplacement `slot` (chez l'hôte) marqué coupé ou non : invulnérable pendant le délai de grâce.
+## Héros de l'emplacement `slot` (chez l'hôte) marqué coupé ou non : invulnérable pendant le délai de grâce (coop).
 func _set_absent(slot: int, absent: bool) -> void:
 	if not is_instance_valid(_s.match_server):
 		return
 	var hero: Node = _s.match_server.call("hero_in_slot", slot)
+	if _s.pvp_rewind != null:
+		# Débordement (lot 10, juge P1-5) : pas de corps immobile et invulnérable pendant 60 s, qui laisserait l'équipe
+		# à 1 contre 2 et ferait un mur dans une Brèche. Un bot de l'hôte reprend le héros (`NetTick._relief_frame`)
+		# jusqu'au retour du joueur ; ses coups sont jugés au présent (plus d'aller-retour).
+		(_s.pvp_rewind.get("rewind_ticks") as Dictionary).erase(slot)
+		_s._ticking._relief.erase(slot)
+		absent = false
 	if hero != null and "net_absent" in hero:
 		hero.set("net_absent", absent)
 

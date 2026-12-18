@@ -811,7 +811,7 @@ func runner_heal(packet: RefCounted, target: Node3D) -> void:
 		return
 	var rate: float = float(_runner_passive["area_omnivamp" if packet.area else "omnivamp"]) * player.stat("runner_heal_mult")
 	var missing: float = player.max_health - player.health
-	var amount := minf(minf(float(packet.final_damage) * rate, _heal_reserve), missing)
+	var amount := minf(minf(float(packet.final_damage) * rate * float(player.pvp_heal_mult()), _heal_reserve), missing)
 	if amount <= 0.0:
 		return
 	_heal_reserve -= amount

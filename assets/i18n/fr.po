@@ -1537,7 +1537,7 @@ msgid "loading.tip.2"
 msgstr "Rouge : corps à corps. Vert acide : tir. Orange : feu et explosion. Bleu : foudre. Violet : la Faille. Or : récompense."
 
 msgid "loading.tip.3"
-msgstr "Le Faucheur est pointu, le Tireur est rond avec un orifice, le Tank est large et carré, le Pétard est petit avec une mèche, le Fissureur est bas et large, veiné de lave."
+msgstr "Le Faucheur est pointu, le Tireur est rond avec un orifice, le Tank est large et carré, le Pétard est petit avec une mèche, le Fissureur est bas et large, veiné de lave, le Soigneur est grand et fin, une lanterne au bout de son bâton : abats-le en premier ; le Volant tourne au-dessus de toi, ailes déployées : esquive son piqué, puis frappe-le au sol."
 
 msgid "loading.tip.4"
 msgstr "Les annonces d'attaque des ennemis et des boss passent toujours au-dessus des autres effets : lis le sol."
@@ -4468,7 +4468,7 @@ msgid "map.debordement"
 msgstr "Le Débordement"
 
 msgid "map.debordement.sub"
-msgstr "Deux moitiés, un mur bas, deux Foreuses : survivez mieux que l'adversaire et noyez-le sous vos envois."
+msgstr "Deux moitiés, un mur bas, deux Fanaux : survivez mieux que l'adversaire et noyez-le sous vos envois."
 
 msgid "Envois de monstres (PvP)"
 msgstr "Envois de monstres (PvP)"
@@ -4476,17 +4476,17 @@ msgstr "Envois de monstres (PvP)"
 msgid "MORT SUBITE — le débordement fait double dégâts"
 msgstr "MORT SUBITE — le débordement fait double dégâts"
 
-msgid "MA FOREUSE"
-msgstr "MA FOREUSE"
+msgid "MON FANAL"
+msgstr "MON FANAL"
 
-msgid "FOREUSE ADVERSE"
-msgstr "FOREUSE ADVERSE"
+msgid "FANAL ADVERSE"
+msgstr "FANAL ADVERSE"
 
-msgid "MA FOREUSE  %d %%"
-msgstr "MA FOREUSE  %d %%"
+msgid "MON FANAL  %d %%"
+msgstr "MON FANAL  %d %%"
 
-msgid "%d %%  FOREUSE ADVERSE"
-msgstr "%d %%  FOREUSE ADVERSE"
+msgid "%d %%  FANAL ADVERSE"
+msgstr "%d %%  FANAL ADVERSE"
 
 msgid "DÉBORDE !"
 msgstr "DÉBORDE !"
@@ -4527,8 +4527,8 @@ msgstr "L'adversaire vous envoie : %s ×%d"
 msgid "ÉGALITÉ"
 msgstr "ÉGALITÉ"
 
-msgid "DÉFAITE — votre Foreuse est tombée"
-msgstr "DÉFAITE — votre Foreuse est tombée"
+msgid "DÉFAITE — votre Fanal est tombé"
+msgstr "DÉFAITE — votre Fanal est tombé"
 
 msgid "pvp.send.pack"
 msgstr "Meute"
@@ -4540,7 +4540,7 @@ msgid "pvp.send.petards"
 msgstr "Pluie de Pétards"
 
 msgid "pvp.send.wall"
-msgstr "Mur (Tank)"
+msgstr "Mur de Tanks"
 
 msgid "pvp.send.champion"
 msgstr "Champion"
@@ -4558,19 +4558,22 @@ msgid "pvp.send.miniboss"
 msgstr "Mini-boss"
 
 msgid "pvp.refuse.locked"
-msgstr "pas encore ouvert"
+msgstr "Pas encore ouvert"
 
 msgid "pvp.refuse.funds"
 msgstr "Rancune insuffisante"
 
 msgid "pvp.refuse.cap"
-msgstr "trop d'envois en jeu"
+msgstr "Trop d'envois en jeu"
+
+msgid "pvp.refuse.full"
+msgstr "Leur moitié est pleine de monstres"
 
 msgid "pvp.refuse.cooldown"
-msgstr "recharge d'équipe"
+msgstr "Recharge d'équipe"
 
 msgid "pvp.refuse.unknown"
-msgstr "indisponible"
+msgstr "Indisponible"
 
 msgid "Le boss se retire sous terre — personne ne l'emporte"
 msgstr "Le boss se retire sous terre — personne ne l'emporte"
@@ -4584,12 +4587,69 @@ msgstr "BOSS  nous %d %%  ·  eux %d %%"
 msgid "%s surgit dans la fosse — le plus de dégâts l'emporte"
 msgstr "%s surgit dans la fosse — le plus de dégâts l'emporte"
 
-msgid "BOSS REMPORTÉ  +%d Rancune · offre de boss · Foreuse +%d %%"
-msgstr "BOSS REMPORTÉ  +%d Rancune · offre de boss · Foreuse +%d %%"
+msgid "BOSS REMPORTÉ  +%d Rancune · offre de boss · Fanal +%d %%"
+msgstr "BOSS REMPORTÉ  +%d Rancune · offre de boss · Fanal +%d %%"
 
 msgid "L'adversaire remporte le boss"
 msgstr "L'adversaire remporte le boss"
 
+# Objets spéciaux PvP (pvp_items.json > items > description)
+msgid "Après un coup reçu d'au moins 3 % de tes PV max : bouclier de 10 % de tes PV max pendant 4 s (recharge 10 s)."
+msgstr "Après un coup reçu d'au moins 3 % de tes PV max : bouclier de 10 % de tes PV max pendant 4 s (recharge 10 s)."
+
+msgid "Ton dash laisse une traînée de 2 s qui ralentit les monstres de 35 % (héros adverses : 20 %)."
+msgstr "Ton dash laisse une traînée de 2 s qui ralentit les monstres de 35 % (héros adverses : 20 %)."
+
+msgid "+8 d'armure. Plus tu es blessé, plus tes coups repoussent (jusqu'à ×2 ; ×1,5 contre un héros)."
+msgstr "+8 d'armure. Plus tu es blessé, plus tes coups repoussent (jusqu'à ×2 ; ×1,5 contre un héros)."
+
+msgid "Après une esquive réussie pendant ton dash : furtif 1 s, les monstres te perdent (recharge 8 s)."
+msgstr "Après une esquive réussie pendant ton dash : furtif 1 s, les monstres te perdent (recharge 8 s)."
+
+msgid "Chaque ennemi tué à moins de 3 m te rend 1 % de tes PV max (Élite 4 %, héros 6 %) ; ton allié proche en reçoit la moitié."
+msgstr "Chaque ennemi tué à moins de 3 m te rend 1 % de tes PV max (Élite 4 %, héros 6 %) ; ton allié proche en reçoit la moitié."
+
+msgid "Après 3 s de course sans être touché, ton prochain dash va deux fois plus loin."
+msgstr "Après 3 s de course sans être touché, ton prochain dash va deux fois plus loin."
+
+msgid "Sous 25 % de PV : +25 % de vitesse de déplacement (+15 % si un héros t'a touché depuis moins de 4 s)."
+msgstr "Sous 25 % de PV : +25 % de vitesse de déplacement (+15 % si un héros t'a touché depuis moins de 4 s)."
+
+msgid "Un monstre sous 10 % de PV (Élite 5 %, héros 8 %) tombe au premier coup. Boss : +20 % de dégâts sous 10 %."
+msgstr "Un monstre sous 10 % de PV (Élite 5 %, héros 8 %) tombe au premier coup. Boss : +20 % de dégâts sous 10 %."
+
+msgid "Chaque coup de compétence rebondit sur l'ennemi le plus proche à 4 m pour 20 % des dégâts (4 rebonds par lancer)."
+msgstr "Chaque coup de compétence rebondit sur l'ennemi le plus proche à 4 m pour 20 % des dégâts (4 rebonds par lancer)."
+
+msgid "Un ultime qui touche te rend 10 % de tes PV max, +2 % par ennemi en plus (+5 % par héros), 20 % au plus."
+msgstr "Un ultime qui touche te rend 10 % de tes PV max, +2 % par ennemi en plus (+5 % par héros), 20 % au plus."
+
+msgid "3 coups reçus en 3 s : onde qui repousse, brise la garde et retire 30 % d'armure pendant 3 s (recharge 6 s)."
+msgstr "3 coups reçus en 3 s : onde qui repousse, brise la garde et retire 30 % d'armure pendant 3 s (recharge 6 s)."
+
+msgid "Quand un allié à 12 m ou moins tombe : bouclier de 25 % de tes PV max pendant 5 s (recharge 20 s)."
+msgstr "Quand un allié à 12 m ou moins tombe : bouclier de 25 % de tes PV max pendant 5 s (recharge 20 s)."
+
+msgid "Après 2 s immobile : +25 d'armure, perdue 0,5 s après avoir bougé."
+msgstr "Après 2 s immobile : +25 d'armure, perdue 0,5 s après avoir bougé."
+
+msgid "Tes coups te soignent de 4 % des dégâts infligés. Tu subis 10 % de dégâts en plus."
+msgstr "Tes coups te soignent de 4 % des dégâts infligés. Tu subis 10 % de dégâts en plus."
+
+msgid "Toucher 3 ennemis différents en 2 s les ralentit de 30 % pendant 2 s (héros : 20 %, 1,2 s ; recharge 4 s)."
+msgstr "Toucher 3 ennemis différents en 2 s les ralentit de 30 % pendant 2 s (héros : 20 %, 1,2 s ; recharge 4 s)."
+
+msgid "Les monstres tués lâchent parfois une bourse d'or (environ une sur 8 ; Élite : toujours, ×6)."
+msgstr "Les monstres tués lâchent parfois une bourse d'or (environ une sur 8 ; Élite : toujours, ×6)."
+
+msgid "Chaque ouverture de Brèche te donne une relance gratuite (2 en réserve au plus)."
+msgstr "Chaque ouverture de Brèche te donne une relance gratuite (2 en réserve au plus)."
+
+msgid "Chaque coup qui touche sans que tu sois touché : +2 % de dégâts, jusqu'à +20 % (+10 % contre un héros). Remis à zéro au premier coup reçu ou après 3 s sans toucher."
+msgstr "Chaque coup qui touche sans que tu sois touché : +2 % de dégâts, jusqu'à +20 % (+10 % contre un héros). Remis à zéro au premier coup reçu ou après 3 s sans toucher."
+
+msgid "10 premières secondes de chaque vague : +15 % de vitesse de déplacement pour toi et ton allié."
+msgstr "10 premières secondes de chaque vague : +15 % de vitesse de déplacement pour toi et ton allié."
 msgid "Série"
 msgstr "Série"
 
@@ -4658,6 +4718,12 @@ msgstr "Forger"
 
 msgid "forge.sheet.mutate"
 msgstr "Muter"
+
+msgid "forge.sheet.enchant"
+msgstr "Enchanter"
+
+msgid "forge.sheet.enchanted"
+msgstr "Enchanté"
 
 msgid "forge.sheet.weapon_rank"
 msgstr "Rang d'arme %d"
@@ -4789,3 +4855,472 @@ msgstr "fer noir"
 
 msgid "braise"
 msgstr "braise"
+
+# Cartes de base PvP (pvp_items.json > base_cards)
+msgid "+12 % de vitesse d’attaque."
+msgstr "+12 % de vitesse d’attaque."
+
+msgid "+25 % de vitesse d’attaque."
+msgstr "+25 % de vitesse d’attaque."
+
+msgid "+35 % de vitesse d’attaque."
+msgstr "+35 % de vitesse d’attaque."
+
+msgid "+25 % de dégâts de compétence."
+msgstr "+25 % de dégâts de compétence."
+
+msgid "+45 % de dégâts de compétence."
+msgstr "+45 % de dégâts de compétence."
+
+msgid "+65 % de dégâts de compétence."
+msgstr "+65 % de dégâts de compétence."
+
+msgid "-10 % de temps de recharge de la compétence."
+msgstr "-10 % de temps de recharge de la compétence."
+
+msgid "-20 % de temps de recharge de la compétence."
+msgstr "-20 % de temps de recharge de la compétence."
+
+msgid "-28 % de temps de recharge de la compétence."
+msgstr "-28 % de temps de recharge de la compétence."
+
+msgid "Précision"
+msgstr "Précision"
+
+msgid "+8 % de chance de critique."
+msgstr "+8 % de chance de critique."
+
+msgid "+15 % de chance de critique."
+msgstr "+15 % de chance de critique."
+
+msgid "+6 % de vitesse de déplacement."
+msgstr "+6 % de vitesse de déplacement."
+
+msgid "+12 % de vitesse de déplacement."
+msgstr "+12 % de vitesse de déplacement."
+
+msgid "-15 % de recharge du dash."
+msgstr "-15 % de recharge du dash."
+msgid "pvp.refuse.active"
+msgstr "Ils sont déjà maudits"
+
+msgid "%d. %s — %d"
+msgstr "%d. %s — %d"
+
+msgid "Un cadeau de l'adversaire est arrivé chez vous…"
+msgstr "Un cadeau de l'adversaire est arrivé chez vous…"
+
+msgid "Maudits par l'adversaire : %s"
+msgstr "Maudits par l'adversaire : %s"
+
+msgid "MAUDITS — %s"
+msgstr "MAUDITS — %s"
+
+msgid "Le cadeau ignoré a explosé !"
+msgstr "Le cadeau ignoré a explosé !"
+
+msgid "Cadeau : +%d or"
+msgstr "Cadeau : +%d or"
+
+msgid "Cadeau piégé : %d Pétards !"
+msgstr "Cadeau piégé : %d Pétards !"
+
+msgid "%s %d s"
+msgstr "%s %d s"
+
+# Salon 2v2 et écran de fin du Débordement (pvp_lobby_screen.gd, pvp_end_screen.gd), plan PvP lot 6
+msgid "menu.debordement"
+msgstr "Débordement (2v2)"
+
+msgid "pvp.lobby.title"
+msgstr "Débordement"
+
+msgid "pvp.lobby.subtitle"
+msgstr "Défendez votre Fanal. Détruisez celui d'en face."
+
+msgid "pvp.team.mine"
+msgstr "Votre équipe"
+
+msgid "pvp.team.theirs"
+msgstr "Équipe adverse"
+
+msgid "pvp.lobby.you"
+msgstr "Vous"
+
+msgid "pvp.lobby.bot"
+msgstr "Bot"
+
+msgid "pvp.lobby.random"
+msgstr "Aléatoire"
+
+msgid "pvp.lobby.random_role"
+msgstr "Héros tiré au lancement"
+
+msgid "pvp.lobby.launch"
+msgstr "Lancer"
+
+msgid "pvp.end.lobby"
+msgstr "Changer d'équipes"
+
+msgid "pvp.end.menu"
+msgstr "Retour à l'accueil"
+
+msgid "pvp.end.sudden"
+msgstr "Mort subite."
+
+msgid "pvp.end.reason.fanal_won"
+msgstr "Le Fanal adverse est détruit."
+
+msgid "pvp.end.reason.fanal_lost"
+msgstr "Votre Fanal est détruit."
+
+msgid "pvp.end.reason.fanal_draw"
+msgstr "Les deux Fanaux sont tombés en même temps."
+
+msgid "pvp.end.reason.timeout_won"
+msgstr "Temps écoulé. Votre Fanal est le moins abîmé."
+
+msgid "pvp.end.reason.timeout_lost"
+msgstr "Temps écoulé. Votre Fanal est le plus abîmé."
+
+msgid "pvp.end.reason.timeout_draw"
+msgstr "Temps écoulé. Les Fanaux sont à égalité."
+
+msgid "pvp.end.reason.other"
+msgstr "Partie terminée."
+
+msgid "pvp.end.time"
+msgstr "Durée : %s"
+
+msgid "pvp.end.team_line"
+msgstr "Rancune dépensée %d  ·  Envois %d  ·  Boss communs %d"
+
+msgid "pvp.end.winner_tag"
+msgstr "Victorieuse"
+
+msgid "pvp.end.col_player"
+msgstr "Joueur"
+
+msgid "pvp.end.col_hero_damage"
+msgstr "Dégâts\naux héros"
+
+msgid "pvp.end.col_kills"
+msgstr "Monstres\ntués"
+
+msgid "pvp.end.title.won"
+msgstr "VICTOIRE"
+
+msgid "pvp.end.title.lost"
+msgstr "DÉFAITE"
+
+msgid "pvp.end.title.draw"
+msgstr "ÉGALITÉ"
+
+msgid "pvp.end.reason.abandoned"
+msgstr "Partie abandonnée."
+
+msgid "menu.debordement_hint"
+msgstr "2 contre 2. Défendez votre Fanal, détruisez celui d'en face."
+
+msgid "pvp.lobby.ally_bot"
+msgstr "Allié (bot)"
+
+msgid "pvp.lobby.enemy_bot"
+msgstr "Adversaire (bot)"
+
+msgid "pvp.lobby.hint_hero"
+msgstr "Changer de héros"
+
+msgid "pvp.hint.pad_sides"
+msgstr "‹ ›"
+
+msgid "pvp.hint.key_sides"
+msgstr "← →"
+
+msgid "pvp.hint.pad_start"
+msgstr "START"
+
+msgid "pvp.end.fanal"
+msgstr "Fanal %s %%"
+
+msgid "pvp.end.col_kos"
+msgstr "Héros mis\nà terre"
+
+msgid "pvp.end.col_deaths"
+msgstr "K.O.\nsubis"
+
+msgid "pvp.end.col_fanal_damage"
+msgstr "Dégâts au\nFanal"
+
+# HUD PvP du Débordement, style v3 (lot 5)
+msgid "pvp.hud.my_fanal"
+msgstr "NOTRE FANAL"
+
+msgid "pvp.hud.their_fanal"
+msgstr "LEUR FANAL"
+
+msgid "pvp.hud.percent"
+msgstr "{n} %"
+
+msgid "pvp.hud.pressure"
+msgstr "PRESSION  {n} / SEUIL {max}"
+
+msgid "pvp.hud.pressure_short"
+msgstr "{n} / {max}"
+
+msgid "pvp.hud.overflowing"
+msgstr "DÉBORDE  +{n}"
+
+msgid "pvp.hud.sudden_tag"
+msgstr "MORT SUBITE"
+
+msgid "pvp.hud.boss_share"
+msgstr "DÉGÂTS AU BOSS"
+
+msgid "pvp.hud.rancune"
+msgstr "RANCUNE"
+
+msgid "pvp.hud.next_cost"
+msgstr "Prochain envoi :"
+
+msgid "pvp.hud.next_locked"
+msgstr "Envois dans {time}"
+
+msgid "pvp.hud.open_menu"
+msgstr "Envois"
+
+msgid "pvp.hud.gain"
+msgstr "+{n}"
+
+msgid "pvp.hud.cursed"
+msgstr "MAUDITS : {curse}  {s} s"
+
+msgid "pvp.menu.units"
+msgstr "×{n}"
+
+msgid "pvp.menu.hint_send"
+msgstr "envoyer"
+
+msgid "pvp.menu.needs_ally"
+msgstr "accord d'un allié"
+
+msgid "pvp.key.affix"
+msgstr "↑ ↓"
+
+msgid "pvp.tag.locked"
+msgstr "OUVRE DANS"
+
+msgid "pvp.tag.funds"
+msgstr "MANQUE {n}"
+
+msgid "pvp.tag.cap"
+msgstr "TROP D'ENVOIS"
+
+msgid "pvp.tag.full"
+msgstr "PLUS DE PLACE"
+
+msgid "pvp.tag.cooldown"
+msgstr "RECHARGE"
+
+msgid "pvp.tag.active"
+msgstr "DÉJÀ MAUDITS"
+
+msgid "pvp.tag.pending"
+msgstr "EN ATTENTE"
+
+msgid "pvp.tag.unconfirmed"
+msgstr "NON CONFIRMÉ"
+
+msgid "pvp.tag.unknown"
+msgstr "INDISPONIBLE"
+
+msgid "pvp.refuse.pending"
+msgstr "Un envoi attend déjà l'accord d'un allié"
+
+msgid "pvp.refuse.unconfirmed"
+msgstr "Aucun allié n'a confirmé à temps"
+
+msgid "pvp.effect.pack"
+msgstr "{n} Faucheurs surgissent au bord de leur moitié"
+
+msgid "pvp.effect.barrage"
+msgstr "{n} Tireurs prennent position dans leur moitié"
+
+msgid "pvp.effect.petards"
+msgstr "{n} Pétards à mèche courent vers leurs héros"
+
+msgid "pvp.effect.wall"
+msgstr "{n} Tanks bloquent leur moitié"
+
+msgid "pvp.effect.champion"
+msgstr "Une Élite qui compte pour 2 dans leur pression"
+
+msgid "pvp.effect.gift"
+msgstr "Coffre piégé dans leur moitié : de l'or ou {petards} Pétards ; ignoré {s} s, il explose"
+
+msgid "pvp.effect.curse_fog"
+msgstr "Leur moitié plongée dans le noir pendant {s} s"
+
+msgid "pvp.effect.curse_heavy"
+msgstr "Leur saut et leur dash perdent {pct} % pendant {s} s"
+
+msgid "pvp.effect.miniboss"
+msgstr "Un Fissureur géant sort de terre chez eux : il compte pour 4 dans leur pression"
+
+msgid "pvp.msg.sudden"
+msgstr "MORT SUBITE"
+
+msgid "pvp.msg.sudden_sub"
+msgstr "Le seuil de pression baisse, les deux Fanaux s'usent"
+
+msgid "pvp.msg.overflow"
+msgstr "NOTRE MOITIÉ DÉBORDE"
+
+msgid "pvp.msg.overflow_sub"
+msgstr "{n} monstres de trop : notre Fanal perd des PV"
+
+msgid "pvp.msg.enemy_overflow"
+msgstr "Leur moitié déborde"
+
+msgid "pvp.msg.breach_open"
+msgstr "Les Brèches s'ouvrent : envahissez ou défendez"
+
+msgid "pvp.msg.breach_warn"
+msgstr "Brèches dans {s} secondes"
+
+msgid "pvp.msg.breach_closed"
+msgstr "Brèches fermées : retour dans notre moitié"
+
+msgid "pvp.msg.boss_appeared"
+msgstr "{boss} surgit dans la fosse : l'équipe qui inflige le plus de dégâts l'emporte"
+
+msgid "pvp.msg.boss_withdrew"
+msgstr "Le boss se retire sous terre : personne ne l'emporte"
+
+msgid "pvp.msg.boss_won"
+msgstr "Boss remporté : +{rancune} Rancune, Fanal +{repair} %"
+
+msgid "pvp.msg.boss_lost"
+msgstr "Ils remportent le boss"
+
+msgid "pvp.msg.send_out"
+msgstr "{send} envoyé dans leur moitié"
+
+msgid "pvp.msg.send_in"
+msgstr "Ils nous envoient : {send} ×{n}"
+
+msgid "pvp.msg.champion_in"
+msgstr "Ils nous envoient : {send} ({affix})"
+
+msgid "pvp.msg.champion_out"
+msgstr "{send} ({affix}) envoyé dans leur moitié"
+
+msgid "pvp.msg.gift_in"
+msgstr "Un cadeau de leur part est arrivé dans notre moitié"
+
+msgid "pvp.msg.gift_exploded"
+msgstr "Le cadeau ignoré a explosé"
+
+msgid "pvp.msg.gift_gold"
+msgstr "Cadeau : +{n} or"
+
+msgid "pvp.msg.gift_petards"
+msgstr "Cadeau piégé : {n} Pétards"
+
+msgid "pvp.msg.cursed"
+msgstr "Ils nous maudissent : {curse}"
+
+msgid "pvp.msg.refused"
+msgstr "{send} : {reason}"
+
+msgid "pvp.msg.confirm_wait"
+msgstr "{send} : en attente de l'accord d'un allié"
+
+msgid "pvp.msg.confirm_ask"
+msgstr "Un allié demande : {send}"
+
+msgid "pvp.msg.victory"
+msgstr "VICTOIRE"
+
+msgid "pvp.msg.victory_sub"
+msgstr "Leur Fanal est tombé"
+
+msgid "pvp.msg.defeat"
+msgstr "DÉFAITE"
+
+msgid "pvp.msg.defeat_sub"
+msgstr "Notre Fanal est tombé"
+
+msgid "pvp.msg.draw"
+msgstr "ÉGALITÉ"
+
+msgid "pvp.hud.breach_open_label"
+msgstr "BRÈCHES OUVERTES"
+
+msgid "pvp.hud.breach_in_label"
+msgstr "Brèches dans"
+
+msgid "pvp.hud.breach_boss_label"
+msgstr "Brèches et boss dans"
+
+msgid "pvp.hud.seconds"
+msgstr "{s} s"
+
+msgid "pvp.hud.close_menu"
+msgstr "Fermer"
+
+msgid "pvp.hud.down"
+msgstr "À TERRE"
+
+msgid "pvp.menu.waiting_ally"
+msgstr "EN ATTENTE DE L'ALLIÉ  ·  {s} s"
+
+msgid "pvp.key.kb_send"
+msgstr "Entrée"
+
+msgid "pvp.key.pad_send"
+msgstr "A"
+
+msgid "pvp.msg.overflow_sub_one"
+msgstr "1 monstre de trop : notre Fanal perd des PV"
+
+
+# Débordement, lot 8 : mini-boss envoyable et première partie guidée (consignes montrées une seule fois).
+msgid "pvp.msg.miniboss_in"
+msgstr "Mini-boss en approche dans votre moitié : {s} s"
+
+msgid "pvp.guide.title"
+msgstr "Consigne"
+
+msgid "pvp.guide.defend"
+msgstr "Défendez votre Fanal : tuez les monstres de votre moitié."
+
+msgid "pvp.guide.pressure"
+msgstr "Trop de monstres : au-delà du seuil, votre Fanal perd des PV."
+
+msgid "pvp.guide.rancune"
+msgstr "La chausse-trape près de vos capacités, c'est la Rancune : {key} pour envoyer des monstres chez eux."
+
+msgid "pvp.guide.breach"
+msgstr "La Brèche est ouverte : allez affronter l'équipe adverse."
+
+msgid "pvp.guide.miniboss"
+msgstr "Un mini-boss arrive chez vous : abattez-le vite, il compte pour 4 monstres."
+
+msgid "pvp.guide.boss"
+msgstr "Boss commun dans la fosse : l'équipe qui le blesse le plus gagne la récompense."
+
+msgid "pvp.guide.sudden"
+msgstr "Mort subite : les deux Fanaux s'usent. Tenez plus longtemps que l'adversaire."
+
+msgid "pvp.hud.boss_sign"
+msgstr "BOSS"
+
+msgid "pvp.hud.over"
+msgstr "+{n}"
+
+msgid "pvp.hud.curse_chip"
+msgstr "{curse}  {s} s"
+
+msgid "pvp.msg.overflow_line"
+msgstr "Notre moitié déborde : notre Fanal perd des PV"

@@ -57,7 +57,14 @@ static func send_allowed(recent_times: Array, now_s: float, alive_after: int, cf
 	return recent < int(cfg.get("troll_max_per_60s", 5)) and alive_after <= int(cfg.get("max_sent_alive", 12))
 
 
-## Indice d'écart de l'équipe A : (PV Foreuse A % − B %) + poids × (niveau moyen A − B).
+## CA-P17 : un envoi de `units` monstres ne part que si la moitié visée a encore `room` places sous son plafond de
+## vivants (`wave_manager.gd > versus_room`). `room` < 0 = non vérifié ; un envoi sans monstre (malédiction, cadeau)
+## passe toujours.
+static func send_fits(units: int, room: int) -> bool:
+	return units <= 0 or room < 0 or units <= room
+
+
+## Indice d'écart de l'équipe A : (PV Fanal A % − B %) + poids × (niveau moyen A − B).
 static func lead_index(core_a: float, core_b: float, level_a: float, level_b: float, cfg: Dictionary) -> float:
 	return (core_a - core_b) + float(cfg.get("lead_level_weight", 4.0)) * (level_a - level_b)
 

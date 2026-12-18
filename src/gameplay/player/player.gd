@@ -35,6 +35,7 @@ const ItemPickupFx := preload("res://src/vfx/item_pickup_fx.gd")
 const TransformationAura := preload("res://src/vfx/transformation_aura.gd")
 const HeroLight := preload("res://src/vfx/hero_light.gd")
 const ItemBehaviors := preload("res://src/gameplay/items/item_behaviors.gd")
+const PvpItemBehaviors := preload("res://src/gameplay/items/pvp_item_behaviors.gd")
 const HeroAccent := preload("res://src/vfx/hero_accent.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
@@ -154,6 +155,15 @@ var _seq_cam: Node
 ## derrière l'écran de chargement ; la caméra de séquence rend l'image PILE quand il tombe à 0.
 var _entrance_lock_ticks := 0
 var _hurt_ticks := 0
+## Débordement (lot 9, `pvp.json > combat`) : ticks d'invulnérabilité face aux héros adverses seulement (réapparition,
+## Second souffle, fin d'ultime) ; `_hurt_ticks` reste le compteur face aux monstres. Voir `HeroHurt.invulnerable_to_heroes`.
+var _duel_invuln_ticks := 0
+## Débordement (P-Soins) : ticks pendant lesquels les soins sont réduits après un coup d'un héros (`heal_wound_*`).
+var _pvp_wound_ticks := 0
+## Débordement (F-P8) : tick de partie auquel le Second souffle utilisé se recharge seul (−1 : pas en recharge).
+var _breath_pvp_ready_tick := -1
+## Ticks restants de l'invulnérabilité de réapparition en PvP : rompue par `break_spawn_guard` dès que le héros attaque.
+var _spawn_guard_ticks := 0
 var _stagger_ticks := 0
 var _dash_ticks_left := 0
 var _ram_armed := false
@@ -358,6 +368,8 @@ var _replaying_items := false
 var _bulwark_ready_tick := 0
 ## Effets de comportement des légendaires génériques (audit AAA 2026-12-09, constat 8 ; `item_behaviors.gd`)
 var _item_fx: RefCounted = ItemBehaviors.new(self)
+## Effets des objets spéciaux PvP du Débordement (`pvp_item_behaviors.gd`) ; inactif sans objet PvP
+var _pvp_fx: RefCounted = PvpItemBehaviors.new(self)
 var _dash_from := Vector3.ZERO
 ## Instants (ms) des textes de prise d'objet encore visibles : présentation seulement, pour les empiler.
 var _pickup_text_ms: Array[int] = []
@@ -489,6 +501,36 @@ func is_invulnerable() -> bool:
 		or _ult_windup_left >= 0.0 or (replica and _net_invulnerable)
 
 
+## Débordement : vrai si un héros adverse ne peut pas toucher ce héros (relais de `HeroHurt.invulnerable_to_heroes`).
+func is_invulnerable_to_heroes() -> bool:
+	return _hurt_part.invulnerable_to_heroes()
+
+
+## Débordement (P-Soins) : multiplicateur des soins reçus, `heal_wound_mult` pendant `heal_wound_time_s` après un coup
+## d'un héros adverse, sinon 1 (toujours 1 hors PvP). Exemple : soin de 10 PV 2 s après un coup → 5 PV.
+func pvp_heal_mult() -> float:
+	if _pvp_wound_ticks <= 0:
+		return 1.0
+	return float(GameData.get_domain("pvp").get("combat", {}).get("heal_wound_mult", 1.0))
+
+
+## Ticks de clignotement du corps (« on ne peut pas me toucher ») : en partie PvP, l'invulnérabilité face aux HÉROS
+## (réapparition, Second souffle, fin d'ultime), pour ne pas mentir à l'adversaire ; sinon celle face aux monstres.
+func blink_ticks() -> int:
+	return _duel_invuln_ticks if pvp_team != "" else _hurt_ticks
+
+
+## Débordement (P-Réapparition) : le héros attaque, son invulnérabilité de réapparition s'arrête (sans effet sinon).
+## Appelé par les seules attaques voulues par le joueur : coup du combo, compétence, départ d'ultime, attaque en dash.
+## Un effet passif d'objet (écho de dash, onde du Second souffle…) ne la rompt pas.
+func break_spawn_guard() -> void:
+	if _spawn_guard_ticks <= 0:
+		return
+	_spawn_guard_ticks = 0
+	_duel_invuln_ticks = 0
+	_hurt_ticks = 0
+
+
 func stat(key: String) -> float:
 	if predicted and net_motion_stats.has(key):
 		return float(net_motion_stats[key])
@@ -519,6 +561,12 @@ func _on_stat_changed(stat_name: StringName, old_value: float, new_value: float)
 
 func special_count(special: String) -> int:
 	return int(specials.get(special, 0))
+
+
+## Multiplicateur des dégâts d'un coup de ce héros sur `target`, lu par `Combat.apply` (objets PvP : Pari du combat,
+## Coup de grâce, recul d'Armure en colère ; relais de `PvpItemBehaviors.outgoing_multiplier`). 1 sans objet PvP.
+func outgoing_multiplier(packet: RefCounted, target: Object) -> float:
+	return _pvp_fx.outgoing_multiplier(packet, target)
 
 
 ## Recul et tangage ajoutés à la caméra par les aides de lisibilité (mêlée, `hero_readability.gd`), présentation
@@ -658,7 +706,12 @@ func _physics_process(delta: float) -> void:
 		global_position = placed
 		return
 	if not predicted:
-		if not net_hold:
+		if net_hold:
+			# Héros d'invité gelé faute de trame : ses protections face aux héros décomptent quand même, comme
+			# l'horloge de la partie (sinon un gel réseau prolonge une invulnérabilité de réapparition)
+			_duel_invuln_ticks = maxi(_duel_invuln_ticks - 1, 0)
+			_spawn_guard_ticks = maxi(_spawn_guard_ticks - 1, 0)
+		else:
 			_step(delta)
 			if net_extra_step:
 				_step(delta)   # chez l'hôte, rattrapage d'un invité prédit après une rafale perdue (E19)
@@ -749,7 +802,11 @@ func dash_cooldown_min() -> float:
 
 ## Recharge totale du dash (GDD Contrôleur F4) : `dash_cooldown × mult`, jamais sous `dash_cooldown_min()`.
 func _dash_cooldown_total() -> float:
-	return maxf(dash_cooldown * stat("dash_cooldown_mult"), dash_cooldown_min())
+	var total := maxf(dash_cooldown * stat("dash_cooldown_mult"), dash_cooldown_min())
+	if pvp_team != "":
+		# Débordement (F-P6) : la recharge ne descend pas sous `dash_cooldown_floor_mult` × sa base
+		total = maxf(total, dash_cooldown * float(GameData.get_domain("pvp").get("combat", {}).get("dash_cooldown_floor_mult", 0.0)))
+	return total
 
 
 func refund_dash_cooldown(fraction: float) -> void:
@@ -820,6 +877,7 @@ func _request_attack() -> void:
 
 ## Lance le coup suivant du combo (relais de `HeroAttack.start`).
 func _start_attack() -> void:
+	break_spawn_guard()
 	_attack_part.start()
 
 

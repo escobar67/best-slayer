@@ -46,3 +46,19 @@ func test_every_pause_entry_is_the_control_under_the_mouse() -> void:
 		# Assert
 		assert_object(hit).override_failure_message("« %s » : le clic va à %s" % [b.text,
 				hit.get_path() if hit != null else "rien"]).is_same(b)
+
+
+## Le « vieux rond » au centre de l'écran de pause (retour de Juan David du 2026-12-15) : la plaque du centre, vidée
+## depuis que le menu vit dans la fiche, restait visible et dessinait son cadre au milieu de l'écran.
+func test_main_pause_screen_hides_the_empty_centre_plate() -> void:
+	# Arrange
+	var pause: CanvasLayer = auto_free(PauseMenu.new())
+	add_child(pause)
+	await get_tree().process_frame
+	(pause.get("_root") as Control).visible = true
+	var plate := pause.get("_centre_plate") as Control
+	# Act + Assert : écran principal -> plaque cachée ; sous-écran (options) -> plaque visible
+	pause.call("_show", pause.get("_main"))
+	assert_bool(plate.visible).override_failure_message("plaque vide visible sur l'écran principal").is_false()
+	pause.call("_show", pause.get("_options"))
+	assert_bool(plate.visible).is_true()

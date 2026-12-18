@@ -107,6 +107,16 @@ func _make_materials() -> void:
 	stone.shader = STONE_SHADER
 	# Relief des blocs (rendu AAA du 2026-12-06) : biseaux, grain, taches (arena_fonderie.json > relief > stone)
 	StoneRelief.apply(stone, _relief("stone"))
+	# Pierre scannée sur les blocs (CC0, 2026-12-18 : « matériaux téléchargés pour une meilleure qualité »)
+	var scan: Dictionary = _relief("stone").get("scan", {})
+	if not scan.is_empty():
+		var sdir := str(scan.get("dir", ""))
+		for pair: Array in [["scan_albedo", "albedo"], ["scan_normal", "normal"], ["scan_rough", "rough"]]:
+			if ResourceLoader.exists(sdir + str(pair[1]) + ".jpg"):
+				stone.set_shader_parameter(pair[0], load(sdir + str(pair[1]) + ".jpg"))
+		for k: String in ["scan_amount", "scan_tile_m", "scan_mean", "scan_normal_strength"]:
+			if scan.has(k):
+				stone.set_shader_parameter(k, float(scan[k]))
 	# Fond et voûte des alcôves (rendu AAA du 2026-12-07) : pierre gris-bleu sombre, plus un aplat presque noir, pour que
 	# la lumière des néons y dessine les presses et les citernes comme sur le moodboard (arena_fonderie.json > alcoves)
 	var alc := _alcoves()
@@ -114,10 +124,13 @@ func _make_materials() -> void:
 	# Rouille brune patinée, pas rouge (rendu AAA du 2026-12-06, écart 4 : le rouge est réservé au corps à corps, bible § 4 ;
 	# avec les noirs francs de l’étalonnage, l’ancien brun-rouge virait au rouge danger sur les treillis et les socles).
 	rust = _painted(Color(0.145, 0.118, 0.098), 0.45, 0.78, 0.06)
+	_scanned(rust, "rust")
 	# fer noirci (DA § 4 : rugosité 0,7-0,85, sans liseré : à 0,5 et avec rim, les longues poutres fines faisaient des
 	# barres pâles en bord d'écran)
 	steel = _painted(Color(0.17, 0.18, 0.195), 0.4, 0.74, 0.0)
+	_scanned(steel, "steel")
 	far = _painted(Color(0.13, 0.15, 0.19), 0.0, 1.0, 0.0)
+	_scanned(far, "far")
 	# Néon (rendu AAA du 2026-12-07) : un matériau « sans ombrage » ignore l'émission (le tube restait un trait blanc à
 	# 0,93, sous le seuil de lueur) ; ombré, albédo noir et émission seule, il dépasse le seuil et rayonne.
 	neon = StandardMaterial3D.new()
@@ -145,6 +158,37 @@ func _relief(part: String) -> Dictionary:
 	if GameData.get_state() == GameData.State.NOT_LOADED:
 		GameData.load_all()
 	return (GameData.get_domain("arena_fonderie").get("relief", {}) as Dictionary).get(part, {})
+
+
+## Matière scannée CC0 posée en triplanaire monde sur un matériau peint (`arena_fonderie.json > relief > scans > <part>` :
+## `dir`, `tile_m`, `mean` = luminance moyenne de la texture, pour garder la teinte d'origine en moyenne ; `neutral` :
+## la teinte vient de la texture seule). Sans réglage : rien.
+## Exemple : `_scanned(far, "far")` habille le château lointain de vraie pierre.
+func _scanned(m: StandardMaterial3D, part: String) -> void:
+	var sc: Dictionary = (_relief("scans") as Dictionary).get(part, {})
+	var dir := str(sc.get("dir", ""))
+	if dir.is_empty() or not ResourceLoader.exists(dir + "albedo.jpg"):
+		return
+	var mean := maxf(float(sc.get("mean", 0.4)), 0.05)
+	m.albedo_texture = load(dir + "albedo.jpg")
+	if bool(sc.get("neutral", false)):
+		# la texture porte seule sa teinte (rouille brune) : multiplicateur gris de même luminance
+		var v := minf(m.albedo_color.get_luminance() / mean, 1.0)
+		m.albedo_color = Color(v, v, v)
+	else:
+		m.albedo_color = Color(minf(m.albedo_color.r / mean, 1.0), minf(m.albedo_color.g / mean, 1.0),
+			minf(m.albedo_color.b / mean, 1.0))
+	if ResourceLoader.exists(dir + "normal.jpg"):
+		m.normal_enabled = true
+		m.normal_texture = load(dir + "normal.jpg")
+		m.normal_scale = float(sc.get("normal", 1.0))
+	if ResourceLoader.exists(dir + "rough.jpg"):
+		m.roughness_texture = load(dir + "rough.jpg")
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	var k := 1.0 / maxf(float(sc.get("tile_m", 2.0)), 0.1)
+	m.uv1_scale = Vector3(k, k, k)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 
 ## Rendu « peint » (bible artistique §1) sans dépendre d'un script non-@tool.

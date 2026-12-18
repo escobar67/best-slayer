@@ -24,6 +24,10 @@ const ItemPickupFx := preload("res://src/vfx/item_pickup_fx.gd")
 const ItemDB := preload("res://src/gameplay/progression/item_database.gd")
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const HudForgeSkin := preload("res://src/ui/hud_forge_skin.gd")
+const PvpEndScreen := preload("res://src/ui/pvp_end_screen.gd")
+const PvpLobbyModel := preload("res://src/ui/pvp_lobby_model.gd")
+const HealthBar3D := preload("res://src/ui/health_bar_3d.gd")
+const MAIN_MENU_SCENE := "res://src/ui/main_menu.tscn"
 
 ## Barre de compétences (icônes dash, compétence, ultime) : coin bas-droit, au-dessus des vies (audit AAA 2026-12-09,
 ## constat 3d). Posée au centre bas, juste au-dessus de la barre de vie, elle tombait sur les pieds du héros (y ≈ 720
@@ -797,6 +801,8 @@ func _on_victory(time: float, kills: int) -> void:
 	if end_screen != null:
 		return   # une seule fin par partie : la première affichée reste
 	_game_over = true
+	if _show_pvp_end("won", ""):
+		return
 	# Boss final qui tombe : l'écran de fin attend que la dépouille s'écrase (fracas, gerbe dorée), retour de Juan
 	# David du 2026-12-10 ; présentation seule, la partie est déjà gagnée
 	var wait := float(GameData.get_domain("feedback").get("boss_death", {}).get("offer_delay_s", 0.0))
@@ -844,6 +850,8 @@ func _on_defeat(wave: int, kills: int) -> void:
 	if end_screen != null:
 		return
 	_game_over = true
+	if _show_pvp_end("lost", str(wave_manager.get("defeat_reason")) if wave_manager else ""):
+		return
 	# Défaite mise en scène comme la victoire (2026-12-11, « trop brutal, je ne vois même pas mon personnage
 	# mourir ») : le héros finit son clip de mort, la caméra descend sur lui, puis l'écran se range sur le côté
 	# (`hud.json > defeat_stage_beat_s`). Sans héros local, l'illustration de défaite comme avant.
@@ -859,6 +867,86 @@ func _on_defeat(wave: int, kills: int) -> void:
 	var reason := str(wave_manager.get("defeat_reason")) if wave_manager else ""
 	var time := float(wave_manager.get("elapsed")) if wave_manager else 0.0
 	_show_end_screen(false, reason, time, kills, wave, beat)
+
+
+## Fin d'une partie de Débordement (plan PvP lot 6) : écran de fin par équipe (`pvp_end_screen.gd`) à la place du bilan
+## solo. Faux hors Débordement (aucun directeur du mode). `result` / `reason` : ceux du serveur pour ce poste, lus
+## seulement si le mode n'a rien décidé lui-même. « Rejouer » relance l'arène avec les mêmes équipes, « Changer
+## d'équipes » rouvre le salon 2v2 de l'accueil, « Retour à l'accueil » y revient.
+func _show_pvp_end(result: String, reason: String) -> bool:
+	var director: Node = wave_manager.get("versus") if wave_manager else null
+	if not is_instance_valid(director):
+		return false
+	var server: Node = wave_manager.get("server")
+	if announce_queue != null:
+		announce_queue.clear()
+		_refresh_rows()
+	_hide_combat_hud(null)
+	_hide_world_labels(director.get_parent(), server)
+	# L'interface du mode (jauges des Fanaux, menu d'envois) s'efface aussi
+	for n: Node in director.get_parent().get_children():
+		if n is CanvasLayer and n != self and n.get("director") == director:
+			(n as CanvasLayer).visible = false
+	var end_cfg: Dictionary = (cfg.get("pvp_menus", {}) as Dictionary).get("end", {})
+	var screen := PvpEndScreen.new()
+	screen.set_meta("hud_fixed", true)
+	screen.lock = float(cfg.get("end_screen_lock", 0.8))
+	screen.lock_quiet = float(cfg.get("end_screen_lock_quiet", 0.35))
+	screen.lock_max = float(cfg.get("end_screen_lock_max", 2.5))
+	var data := PvpEndScreen.gather(director, server, MatchSettings.players, result, reason)
+	var abandoned := str(data.get("reason_id", "")) in ["abandon", "abandoned"]
+	# La chute du Fanal se regarde d'abord ; un abandon s'affiche tout de suite
+	screen.start_delay = 0.0 if abandoned else float(end_cfg.get("delay_s", 0.0))
+	add_child(screen)
+	screen.replay_requested.connect(_replay_pvp)
+	screen.lobby_requested.connect(_leave_pvp.bind(true))
+	screen.menu_requested.connect(_leave_pvp.bind(false))
+	screen.show_result(data)
+	if abandoned:
+		MatchSettings.pvp_roster = []   # partie abandonnée : plus rien à rejouer (le salon garde `pvp_choices`)
+	end_screen = screen
+	apply_hud_settings()
+	return true
+
+
+## Étiquettes de nom des alliés et barres de vie 3D : masquées sous l'écran de fin PvP (elles traversaient le voile).
+func _hide_world_labels(arena: Node, server: Node) -> void:
+	for n: Node in find_children("*", "VBoxContainer", true, false):
+		if n.has_method("refresh") and n.get("local_slot") != null:
+			n.process_mode = Node.PROCESS_MODE_DISABLED   # portraits des alliés : ne reposent plus les étiquettes
+	if is_instance_valid(server):
+		for h: Variant in server.call("heroes"):
+			if is_instance_valid(h):
+				for tag: Node in (h as Node).find_children("*", "Label3D", true, false):
+					(tag as Label3D).layers = 0   # plus rendue, même si son propriétaire la remontre
+	if is_instance_valid(arena):
+		for bar: Node in arena.find_children("*", "MeshInstance3D", true, false):
+			if bar.get_script() == HealthBar3D:
+				(bar as MeshInstance3D).layers = 0
+
+
+## « Rejouer » du Débordement : la même arène, les mêmes équipes (`MatchSettings.pvp_roster`), une nouvelle graine,
+## derrière l'écran de chargement du mode (sa carte et ses quatre joueurs, pas ceux du solo).
+func _replay_pvp() -> void:
+	Engine.time_scale = 1.0
+	_unpause()
+	var path := match_scene_path()
+	if leave_match.is_valid():
+		leave_match.call(path)
+	elif path.is_empty():
+		get_tree().reload_current_scene()
+	else:
+		LoadingScreen.launch(get_tree(), path, PvpLobbyModel.loading_info(MatchSettings.pvp_roster))
+
+
+## Quitte le Débordement vers l'accueil : `to_lobby` rouvre le salon 2v2 avec les mêmes choix
+## (`MatchSettings.pvp_choices`) ; la liste de la partie finie est oubliée dans les deux cas.
+func _leave_pvp(to_lobby: bool) -> void:
+	Engine.time_scale = 1.0
+	_unpause()
+	MatchSettings.menu_screen = "pvp_lobby" if to_lobby else ""
+	MatchSettings.pvp_roster = []
+	_leave(MAIN_MENU_SCENE, false)
 
 
 ## Écran du Forgeron (Vulcain 2.0), branché sur le serveur de partie.

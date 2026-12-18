@@ -14,6 +14,7 @@ const BOSS_THEMES := {
 	"contremaitre": "boss_contremaitre",
 	"grand_recycleur": "boss_grand_recycleur",
 	"mere_crachat": "boss_mere_crachat",
+	"astrarique": "boss_astrarique",
 }
 const LAYER_COUNT := 3
 const MUSIC_DIR := "res://assets/audio/music/"
@@ -40,6 +41,11 @@ const DEFAULTS := {
 	"tempo": {},                     # thème -> {"bpm", "beats_per_bar"} ; bpm 0 = pas de calage
 	"end_themes": {"victory": "victory", "defeat": "defeat"},  # piste jouée une fois en fin de partie
 	"theme_gain_db": {},             # thème (local : "local_<nom>") -> correction en dB ; absent = 0
+	"arena_themes": {},              # carte (map_id) -> thèmes de combat joués à tour de rôle ; absente = `arena`
+	"arena_rotate_waves": 2,         # vagues par thème avant de passer au suivant de la liste de la carte
+	# Débordement (PvP, lot 8) : poids de l'intensité, volume de base au calme, couches pendant le boss commun
+	"pvp": {"pressure": 0.6, "enemy_share": 0.6, "breach": 0.25, "hurt": 0.15, "sudden": 0.75, "calm_volume": 0.55,
+		"boss_layers": [1.0, 1.0, 1.0]},
 }
 
 static var _cfg := DEFAULTS.duplicate(true)
@@ -77,15 +83,41 @@ static func layers_for(i: float) -> Array:
 	return [1.0, 1.0 if i >= float(t[0]) else 0.0, 1.0 if i >= float(t[1]) else 0.0]
 
 
-static func theme_for(phase: String, boss_id: String) -> String:
+## Thème du moment : celui du boss pendant son combat s'il en a un, sinon le thème de combat de la carte
+## (`arena_theme`). Sans carte (Débordement, tests), `arena`.
+static func theme_for(phase: String, boss_id: String, map_id := "", wave := 0) -> String:
 	if phase == "BOSS" and BOSS_THEMES.has(boss_id):
 		return BOSS_THEMES[boss_id]
-	return ARENA_THEME
+	return arena_theme(map_id, wave, phase)
 
 
+## Thème de combat d'une carte (2026-12-18, « une partie ne joue qu'un thème ») : liste `arena_themes.<map_id>`,
+## parcourue à tour de rôle toutes les `arena_rotate_waves` vagues ; carte absente ou liste vide : `arena`.
+## Déterministe (aucun hasard) : le même numéro de vague donne le même thème chez l'hôte et l'invité.
+## Hors vague (préparation, pause, boss), on compte la vague QUI VIENT : le changement tombe au début de la pause,
+## au calme, jamais en plein combat, et un boss sans thème garde la piste de la pause qui le précède.
+## Exemple (fonderie : [a, b], 2 vagues) : vagues 1-2 → a, 3-4 → b, 5-6 → a ; pause après la vague 2 → b.
+static func arena_theme(map_id: String, wave: int, phase := "WAVE") -> String:
+	var table: Dictionary = setting("arena_themes") if setting("arena_themes") is Dictionary else {}
+	var list: Array = table.get(map_id, []) if table.get(map_id, []) is Array else []
+	if list.is_empty():
+		return ARENA_THEME
+	var n := wave if phase == "WAVE" else wave + 1
+	var every := maxi(int(setting("arena_rotate_waves")), 1)
+	var idx := ((maxi(n, 1) - 1) / every) % list.size()
+	var theme := str(list[idx]).strip_edges()
+	return theme if theme != "" else ARENA_THEME
+
+
+## Tous les thèmes publiés connus : arène, boss et thèmes de combat des cartes (sans doublon).
 static func all_themes() -> Array:
 	var out: Array = [ARENA_THEME]
 	out.append_array(BOSS_THEMES.values())
+	var table: Dictionary = setting("arena_themes") if setting("arena_themes") is Dictionary else {}
+	for map_id: String in table:
+		for t: Variant in (table[map_id] if table[map_id] is Array else []):
+			if not out.has(str(t)):
+				out.append(str(t))
 	return out
 
 
@@ -139,8 +171,10 @@ static func single_volume(layers: Array) -> float:
 
 
 ## phase : "PREP"|"WAVE"|"BREAK"|"BOSS"|"OVER"|"MENU". `i` : intensité lissée (F1).
+## `map_id` / `wave` : carte et vague en cours, pour le thème de combat de la carte (`arena_theme`).
 ## Renvoie {"theme": String, "layers": Array[float]}.
-static func targets(phase: String, i: float, boss_id: String = "", hero_dead: bool = false) -> Dictionary:
+static func targets(phase: String, i: float, boss_id: String = "", hero_dead: bool = false, map_id := "",
+		wave := 0) -> Dictionary:
 	var l := layers_for(i)
 	match phase:
 		"MENU":
@@ -156,7 +190,7 @@ static func targets(phase: String, i: float, boss_id: String = "", hero_dead: bo
 	if hero_dead:
 		l[2] = 0.0
 		l[1] = minf(float(l[1]), 0.4)
-	return {"theme": theme_for(phase, boss_id), "layers": l}
+	return {"theme": theme_for(phase, boss_id, map_id, wave), "layers": l}
 
 
 ## Rapproche `current` de `target` à vitesse constante : un fondu complet (0 → 1) dure `fade_s`.
@@ -242,9 +276,14 @@ static func layers_equal(a: Array, b: Array) -> bool:
 
 
 ## Thème de fin de partie selon le résultat (`MatchMath.Outcome` : 1 victoire, 2 défaite ; 0 = rien). Pure.
-## Exemple : end_theme_for(1) → "victory" ; end_theme_for(2) → "defeat" ; end_theme_for(0) → "".
-static func end_theme_for(outcome: int) -> String:
+## `reason` = motif de fin du serveur : « draw » (égalité du Débordement, rangée dans les défaites) joue
+## `end_themes.draw` (vide = silence : le son d'égalité de l'écran de fin suffit), jamais la musique de défaite.
+## Exemple : end_theme_for(1) → "victory" ; end_theme_for(2) → "defeat" ; end_theme_for(2, "draw") → "" ;
+## end_theme_for(0) → "".
+static func end_theme_for(outcome: int, reason := "") -> String:
 	var themes: Dictionary = setting("end_themes")
+	if outcome == 2 and reason == "draw":
+		return str(themes.get("draw", ""))
 	match outcome:
 		1:
 			return str(themes.get("victory", ""))
@@ -257,3 +296,45 @@ static func end_theme_for(outcome: int) -> String:
 ## Exemple : avec {"local_home": -6.0}, theme_gain_db("local_home") → -6.0 ; theme_gain_db("arena") → 0.0.
 static func theme_gain_db(theme: String) -> float:
 	return float((setting("theme_gain_db") as Dictionary).get(theme, 0.0))
+
+
+# --- Débordement (PvP, lot 8) --------------------------------------------------------------------
+
+static func _pvp(key: String) -> float:
+	var c: Dictionary = setting("pvp")
+	return float(c.get(key, (DEFAULTS["pvp"] as Dictionary).get(key, 0.0)))
+
+
+## Intensité de la musique du Débordement (0..1) : elle monte avec la PRESSION, pas avec la vague.
+## I = `pressure` × max(pression de ma moitié, `enemy_share` × pression adverse) + `breach` si une Brèche est ouverte
+## + `hurt` × part de PV perdus ; en mort subite, jamais sous `sudden`. Pressions en part du seuil de débordement
+## (1 = la moitié déborde), bornées à 1.
+## Exemple (0,6 ; 0,6 ; 0,25 ; 0,15 ; 0,75) : moitié à demi pleine, calme → 0,3 ; qui déborde en Brèche → 0,85.
+static func pvp_intensity(pressure_mine: float, pressure_theirs: float, breach_open: bool, hp_ratio: float,
+		sudden: bool) -> float:
+	var p := maxf(clampf(pressure_mine, 0.0, 1.0), _pvp("enemy_share") * clampf(pressure_theirs, 0.0, 1.0))
+	var i := _pvp("pressure") * p + (_pvp("breach") if breach_open else 0.0) \
+		+ _pvp("hurt") * (1.0 - clampf(hp_ratio, 0.0, 1.0))
+	if sudden:
+		i = maxf(i, _pvp("sudden"))
+	return clampf(i, 0.0, 1.0)
+
+
+## Couches de la musique du Débordement à l'intensité `i` : le volume de base monte de `calm_volume` (I = 0) à 1
+## (I = 1), les percussions et les cuivres entrent aux seuils `thresholds`, au même volume. Une piste unique (thème
+## sans ses trois couches) suit donc le volume de base : elle monte elle aussi avec la pression.
+## Boss commun en vie (`boss_on`) : `pvp.boss_layers`, tout de suite. Héros local à terre : mêmes réductions que `targets`.
+## Exemple (0,55) : pvp_layers(0.0) → [0.55, 0, 0] ; pvp_layers(1.0) → [1, 1, 1] ; pvp_layers(0.2, true) → [1, 1, 1].
+static func pvp_layers(i: float, boss_on := false, hero_dead := false) -> Array:
+	var l: Array
+	if boss_on:
+		var c: Dictionary = setting("pvp")
+		l = (c.get("boss_layers", (DEFAULTS["pvp"] as Dictionary)["boss_layers"]) as Array).duplicate()
+	else:
+		var base := lerpf(_pvp("calm_volume"), 1.0, clampf(i, 0.0, 1.0))
+		var on := layers_for(i)
+		l = [base, base * float(on[1]), base * float(on[2])]
+	if hero_dead:
+		l[2] = 0.0
+		l[1] = minf(float(l[1]), 0.4)
+	return l

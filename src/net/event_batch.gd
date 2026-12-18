@@ -70,6 +70,24 @@ const E_TEAM := 19
 ## autres). L'invité les rejoue sur la réplique de ce héros au tick d'affichage, en présentation seulement
 ## (`player.gd > puppet` : slashs, croissants de Sévère, coups de pied) ; position, PV et dégâts restent ceux de l'hôte.
 const E_FRAMES := 20
+## [E_PVP, octets] : état du mode Débordement (`PvpStateCodec`), 5 fois par seconde au plus et seulement s'il change
+## (protocole 6, lot 10 du plan PvP). L'invité le range dans `debordement_mirror.gd`.
+const E_PVP := 21
+## [E_PVP_EVT, genre, arguments] : événement ponctuel du Débordement (envoi parti ou refusé, malédiction posée ou levée,
+## cadeau ouvert, boss commun apparu, vaincu ou retiré, Brèche datée) ; genres et formes : `PVP_EVENTS`.
+const E_PVP_EVT := 22
+## Genres d'événements ponctuels du Débordement et forme de leurs arguments, une lettre par argument : s = texte court
+## (≤ PVP_TEXT_MAX), i = entier (|i| ≤ PVP_INT_MAX), f = nombre fini (|f| ≤ PVP_NUM_MAX), b = booléen. Mêmes genres et
+## mêmes tailles que `DebordementMirror.EVENTS`. Bornes propres au mode : une Rancune ou un or de fin de partie
+## dépassent les 1 000 des impacts de boss (`_fx_args`) et ne doivent pas être jetés.
+## « breach » : [ouverte, annonce, tick de l'hôte où le changement prend effet] (collision des Brèches, lot 10).
+const PVP_EVENTS := {"send_launched": "ssi", "send_resolved": "ssbs", "curse_changed": "ssbs", "gift_resolved": "ssib",
+	"boss_appeared": "si", "boss_defeated": "sff", "boss_withdrew": "", "breach": "bbi"}
+const PVP_TEXT_MAX := 48
+const PVP_INT_MAX := 2147483647
+const PVP_NUM_MAX := 1.0e9
+## Taille au plus d'un état du Débordement (octets).
+const PVP_STATE_MAX := 128
 const POI_KINDS: Array[String] = ["altar", "merchant", "rift"]
 
 ## Actions de héros rejouées par l'invité (signaux de player.gd, présentation seulement).
@@ -91,7 +109,9 @@ const SCENES: Array[String] = ["", "res://src/gameplay/enemies/enemy.tscn", "res
 	"res://src/gameplay/enemies/tank.tscn", "res://src/gameplay/enemies/petard.tscn",
 	"res://src/gameplay/bosses/contremaitre.tscn", "res://src/gameplay/bosses/mere_crachat.tscn",
 	"res://src/gameplay/bosses/grand_recycleur.tscn", "res://src/gameplay/bosses/astrarique.tscn",
-	"res://src/gameplay/enemies/fissureur.tscn"]   # ajouté en fin de liste : les indices existants ne bougent pas
+	"res://src/gameplay/enemies/fissureur.tscn",
+	"res://src/gameplay/enemies/soigneur.tscn",
+	"res://src/gameplay/enemies/volant.tscn"]   # ajoutés en fin de liste : les indices existants ne bougent pas
 ## Types de dégâts (couleur des chiffres et des étincelles) ; inconnu = physique.
 const DAMAGE_TYPES: Array[String] = ["physique", "feu", "foudre", "faille", "acide", "givre", "poison", "saignement"]
 const HIT_BYTES := 12
@@ -213,6 +233,11 @@ static func valid(e: Variant) -> bool:
 			return true
 		E_MARKER:
 			return a.size() == 7 and a[1] is int and a[2] is Vector3 and a[3] is Color and _nums(a, [4, 5]) and a[6] is bool
+		E_PVP:
+			return a.size() == 2 and a[1] is PackedByteArray and (a[1] as PackedByteArray).size() <= PVP_STATE_MAX
+		E_PVP_EVT:
+			return a.size() == 3 and a[1] is String and PVP_EVENTS.has(a[1]) and a[2] is Array \
+				and pvp_args(str(PVP_EVENTS[a[1]]), a[2])
 		E_TEAM:
 			if a.size() != 2 or not (a[1] is Array) or (a[1] as Array).size() > 8:
 				return false
@@ -242,6 +267,30 @@ static func _fx_args(args: Array) -> bool:
 				return false
 		elif not (v is bool):
 			return false
+	return true
+
+
+## Vrai si `args` a la forme `shape` (une lettre par argument, voir `PVP_EVENTS`). Pure.
+static func pvp_args(shape: String, args: Array) -> bool:
+	if args.size() != shape.length():
+		return false
+	for i in args.size():
+		var v: Variant = args[i]
+		match shape[i]:
+			"s":
+				if not (v is String) or (v as String).length() > PVP_TEXT_MAX:
+					return false
+			"i":
+				if not (v is int) or absi(int(v)) > PVP_INT_MAX:
+					return false
+			"f":
+				if not (v is float or v is int) or not is_finite(float(v)) or absf(float(v)) > PVP_NUM_MAX:
+					return false
+			"b":
+				if not (v is bool):
+					return false
+			_:
+				return false
 	return true
 
 

@@ -3,7 +3,7 @@ extends Node
 ## §3.6). Serveur seul. À l'ouverture des Brèches de `boss_breaches_s` (11:30, 17:30), le boss `centre_boss.boss_id` sort
 ## dans la fosse ; il ne vise que les héros présents dans la fosse (méta `pvp_zone` = « centre ») et n'en sort pas (les
 ## barrières ouvertes ne laissent passer que les héros). Les dégâts de chaque équipe sont comptés ; à sa mort, l'équipe qui
-## en a fait le plus gagne la Rancune (35 × s(w), rattrapage), une offre de boss par héros et +6 % de Foreuse. À la
+## en a fait le plus gagne la Rancune (35 × s(w), rattrapage), une offre de boss par héros et +6 % de Fanal. À la
 ## fermeture des Brèches, un boss encore en vie se retire (on le bat dans la fenêtre de 45 s ou pas du tout).
 ##
 ## Exemple : var cb := CentreBoss.new(); director.add_child(cb); cb.setup(director)
@@ -21,6 +21,8 @@ signal appeared(boss: Node, slot: int)
 signal defeated(winner: String, damage: Dictionary, reward: Dictionary)
 ## Le boss se retire à la fermeture des Brèches, sans vainqueur.
 signal withdrew
+## Récompense partielle versée au retrait : Rancune par équipe, au prorata de ses dégâts (`Rules.centre_boss_partial`).
+signal partial_rewarded(rancune: Dictionary)
 
 const BOSS_SCENES := {
 	"contremaitre": "res://src/gameplay/bosses/contremaitre.tscn",
@@ -141,13 +143,27 @@ func _on_died(_b: Node) -> void:
 	defeated.emit(winner, damage.duplicate(), reward)
 
 
-## Verse la récompense à `winner` : Rancune (rattrapage), offre de boss pour chacun de ses héros, réparation de sa Foreuse.
+func _pay_partial(boss_max_hp: float) -> void:
+	var deb: Dictionary = director.get("deb")
+	var w := maxi(int((director.get("wave_manager") as Node).get("current_wave")), 1)
+	var paid := Rules.centre_boss_partial(damage, boss_max_hp, Eco.scale(w, director.get("waves_cfg")), deb)
+	var bank: Dictionary = (director.get("state") as RefCounted).get("rancune")
+	var any := false
+	for team: String in paid:
+		if float(paid[team]) > 0.0:
+			bank[team] = float(bank[team]) + float(paid[team])
+			any = true
+	if any:
+		partial_rewarded.emit(paid)
+
+
+## Verse la récompense à `winner` : Rancune (rattrapage), offre de boss pour chacun de ses héros, réparation de son Fanal.
 func _reward(winner: String, deb: Dictionary) -> Dictionary:
 	var state: RefCounted = director.get("state")
 	var wm: Node = director.get("wave_manager")
 	var w := maxi(int(wm.get("current_wave")), 1)
-	var fr: Node = director.call("foreuse", "rouge")
-	var fb: Node = director.call("foreuse", "bleu")
+	var fr: Node = director.call("fanal", "rouge")
+	var fb: Node = director.call("fanal", "bleu")
 	var lead := 0.0
 	if fr != null and fb != null:
 		lead = Eco.lead_index(float(fr.call("ratio")) * 100.0, float(fb.call("ratio")) * 100.0,
@@ -158,7 +174,7 @@ func _reward(winner: String, deb: Dictionary) -> Dictionary:
 	var reward := Rules.centre_boss_reward(Eco.scale(w, director.get("waves_cfg")), tier, lead, deb)
 	var bank: Dictionary = state.get("rancune")
 	bank[winner] = float(bank[winner]) + float(reward["rancune"])
-	var f: Node = director.call("foreuse", winner)
+	var f: Node = director.call("fanal", winner)
 	if f != null and float(reward["repair"]) > 0.0:
 		f.call("repair", float(reward["repair"]))
 	var server: Node = director.get("server")
@@ -168,10 +184,12 @@ func _reward(winner: String, deb: Dictionary) -> Dictionary:
 	return reward
 
 
-## Fermeture des Brèches : le boss encore en vie se retire (il rentre sous terre), sans vainqueur ni butin.
+## Fermeture des Brèches : le boss encore en vie se retire (il rentre sous terre), sans vainqueur. Chaque équipe touche
+## une part de la Rancune du boss au prorata de ses dégâts (`centre_boss.partial_rancune_mult`) ; ni réparation ni offre.
 func _withdraw() -> void:
 	var b := boss
 	boss = null
+	_pay_partial(float(b.get("max_health")) if b.get("max_health") != null else 0.0)
 	if b.is_connected("died", _on_died):
 		b.disconnect("died", _on_died)
 	b.set_physics_process(false)

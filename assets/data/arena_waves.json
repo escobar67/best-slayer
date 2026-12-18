@@ -49,20 +49,26 @@
 		"tireur": 2,
 		"petard": 2,
 		"tank": 1,
-		"fissureur": 1
+		"fissureur": 1,
+		"soigneur": 1,
+		"volant": 1
 	},
 	"type_unlock_wave": {
 		"faucheur": 1,
 		"tireur": 2,
 		"petard": 4,
 		"tank": 6,
-		"fissureur": 5
+		"fissureur": 5,
+		"soigneur": 7,
+		"volant": 8
 	},
 	"type_max_share": {
 		"tireur": 0.35,
 		"tank": 0.25,
 		"petard": 0.25,
-		"fissureur": 0.2
+		"fissureur": 0.2,
+		"soigneur": 0.12,
+		"volant": 0.12
 	},
 	"elite_from_wave": 3,
 	"elite_base": 0.45,
@@ -229,7 +235,7 @@
 		},
 		"debordement": {
 			"label": "Débordement (PvP)",
-			"_doc": "Mode PvP (GDD multijoueur-pvp.md D2 R2) : vagues à l'horloge, sans Faille, Autel ni boss de vague ; fin par les Foreuses (debordement_director.gd). Chaque vague est tirée une fois et posée en miroir dans les deux moitiés, au plus max_alive_per_half ennemis vivants par moitié.",
+			"_doc": "Mode PvP (GDD multijoueur-pvp.md D2 R2) : vagues à l'horloge, sans Faille, Autel ni boss de vague ; fin par les Fanaux (debordement_director.gd). Chaque vague est tirée une fois et posée en miroir dans les deux moitiés, au plus max_alive_per_half ennemis vivants par moitié.",
 			"final_wave": 999,
 			"final_boss": "",
 			"mid_boss_times": [],

@@ -2,7 +2,7 @@ extends Button
 ## Carte de héros Céleste (liste de gauche de la sélection, solo et coop). Dessinée à la main : fond de verre sombre,
 ## nom en capitales espacées, rôle en petit, buste qui se fond dans la carte.
 ## Un seul état « choisi » à l'écran (audit visuel du 2026-12-03, axe 8 : deux cartes avaient l'air sélectionnées, la
-## carte choisie et la carte survolée). Choisie : liseré cyan, halo, barre d'accent à gauche, losange devant le nom,
+## carte choisie et la carte survolée). Choisie (refonte du 2026-12-14) : liseré ivoire net, fond plus clair, barre à la couleur du héros à gauche,
 ## buste en pleine lumière. Survol ou focus clavier : la carte s'éclaire un peu et avance de quelques pixels, liseré
 ## ivoire, ni cyan ni halo ; le focus clavier ajoute deux équerres fines aux coins. Les autres cartes sont en retrait
 ## (buste assombri). Détail des valeurs : `visual()`. Les sons de survol (`hero_hover`) sont joués ici pour que le
@@ -50,6 +50,17 @@ var _portrait: TextureRect
 var _overlay: Control   # texte et emblème, dessinés au-dessus du buste
 var _material: ShaderMaterial
 var _picks: Array = []   # [{ "text": "J1", "color": Color }]
+## Variante « fer forgé » (salon 2v2 du Débordement, plan PvP lot 6) : cadre droit (rayon 2), fond de fer, filet or
+## désaturé, filet ivoire de 2 px au focus, rôle en encre atténuée ; ni équerres, ni cyan, ni halo. À poser avant
+## l'ajout à l'arbre. Couleurs : celles de `forge_sheet.gd`.
+var forged := false
+var _forged_focus := false
+## Bustes en miniature dessinés à droite, assombris, quand la carte n'a pas de buste (carte « Aléatoire »).
+var minis: Array = []
+const FORGED_IRON := Color8(30, 28, 26)
+const FORGED_GOLD := Color8(184, 151, 90)
+const FORGED_INK := Color8(237, 230, 214)
+const FORGED_INK_DIM := Color8(181, 173, 158)
 
 
 func setup(id: String, title: String, role: String, bust: Texture2D, hero_color: Color) -> void:
@@ -66,16 +77,17 @@ func setup(id: String, title: String, role: String, bust: Texture2D, hero_color:
 ## sélection donne du cyan, un halo et la barre : une carte survolée ne ressemble jamais à la carte choisie.
 static func visual(hover: float, sel: float, disabled := false) -> Dictionary:
 	var h := hover * (1.0 - sel)   # le survol d'une carte déjà choisie n'ajoute rien
-	var border := Color(Orn.IVORY, 0.16 + 0.3 * h).lerp(Color(Orn.CYAN, 0.98), sel)
+	# Refonte du 2026-12-14 : plus de cyan ni de halo ; choisie = filet ivoire net, fond plus clair, barre à gauche
+	var border := Color(Orn.IVORY, 0.16 + 0.3 * h).lerp(Color(Orn.IVORY, 0.75), sel)
 	return {
 		"lift": 3.0 * h + 6.0 * sel,
 		"border": border,
 		"border_width": 2 if sel >= 0.5 else 1,
-		"glow": 0.38 * sel,
-		"shadow": 16.0 * sel,
+		"glow": 0.0,
+		"shadow": 0.0,
 		"dim": (0.45 if disabled and sel < 0.5 else 0.58) + 0.17 * h + 0.42 * sel,
 		"bar": sel,
-		"bg": Color(0.03, 0.038, 0.055, 0.86).lerp(Color(0.045, 0.06, 0.08, 0.9), h).lerp(Color(0.035, 0.12, 0.15, 0.95), sel),
+		"bg": Color(0.03, 0.038, 0.055, 0.86).lerp(Color(0.045, 0.06, 0.08, 0.9), h).lerp(Color(0.1, 0.105, 0.115, 0.94), sel),
 	}
 
 
@@ -141,18 +153,28 @@ func _process(delta: float) -> void:
 	var v := visual(_ease(_hover), _ease(_sel), disabled)
 	_material.set_shader_parameter("dim", float(v["dim"]))
 	_material.set_shader_parameter("glow", _ease(_sel))
-	_material.set_shader_parameter("tint", Color(accent.lerp(Orn.CYAN, 0.5)))
+	_material.set_shader_parameter("tint", Color(accent.lerp(Orn.IVORY, 0.5)))
+	if forged:
+		# buste en pleine lumière au focus, un peu en retrait sinon ; aucune teinte cyan
+		_material.set_shader_parameter("dim", 1.0 if want_hover > 0.0 else 0.82)
+		_material.set_shader_parameter("glow", 0.0)
+		if changed or has_focus() != _forged_focus:
+			_forged_focus = has_focus()
+			queue_redraw()
 	_sync_portrait()
 
 
 func _draw() -> void:
 	var rect := _card_rect()
 	_portrait.offset_left = rect.position.x + size.x * 0.0
+	if forged:
+		_draw_forged()
+		return
 	var sel := _ease(_sel)
 	var v := visual(_ease(_hover), sel, disabled)
 	# fond de verre sombre ; seule la sélection y fait monter une lueur cyan
 	var box := StyleBoxFlat.new()
-	box.set_corner_radius_all(16)
+	box.set_corner_radius_all(3)
 	box.bg_color = v["bg"]
 	box.border_color = v["border"]
 	box.set_border_width_all(int(v["border_width"]))
@@ -166,12 +188,58 @@ func _draw() -> void:
 	_overlay.queue_redraw()
 
 
+## Variante « fer forgé » : cadre droit, aucun décalage au survol.
+func _draw_forged() -> void:
+	var rect := Rect2(Vector2.ZERO, size).grow(-2.0)
+	var lit := (has_focus() or is_hovered()) and not disabled
+	var box := StyleBoxFlat.new()
+	box.set_corner_radius_all(2)
+	box.bg_color = Color(FORGED_IRON.lightened(0.05 if lit else 0.0), 0.96)
+	box.border_color = FORGED_INK if has_focus() else Color(FORGED_GOLD, 0.8 if lit else 0.4)
+	box.set_border_width_all(2 if has_focus() else 1)
+	draw_style_box(box, rect)
+	_material.set_shader_parameter("radius", 2.0)
+	_overlay.queue_redraw()
+
+
+## Texte et miniatures de la variante « fer forgé ».
+func _draw_front_forged() -> void:
+	var ci: Control = _overlay
+	var rect := Rect2(Vector2.ZERO, size).grow(-2.0)
+	var text_x := rect.position.x + 22.0
+	var max_w := rect.size.x * 0.56 - 22.0
+	var title_font: Font = UiFonts.celeste_title()
+	var fs := 20
+	while fs > 15 and title_font.get_string_size(title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > max_w:
+		fs -= 1
+	var mid := rect.position.y + rect.size.y * 0.5
+	ci.draw_string(title_font, Vector2(text_x, mid - 4.0), title_text, HORIZONTAL_ALIGNMENT_LEFT, max_w, fs, FORGED_INK)
+	ci.draw_string(UiFonts.celeste_tech(), Vector2(text_x, mid + 20.0), role_text, HORIZONTAL_ALIGNMENT_LEFT, max_w, 15,
+			FORGED_INK_DIM)
+	if minis.is_empty() or _portrait.texture != null:
+		return
+	# Carte sans buste (« Aléatoire ») : les héros possibles en vignettes assombries, séparées par un filet or
+	var side := minf(rect.size.y - 24.0, 44.0)
+	var x := rect.end.x - 14.0 - (side + 6.0) * float(minis.size()) + 6.0
+	for tex: Texture2D in minis:
+		var cell := Rect2(x, mid - side * 0.5, side, side)
+		if tex != null:
+			var sz := tex.get_size()
+			var crop := minf(sz.x, sz.y)
+			ci.draw_texture_rect_region(tex, cell, Rect2((sz.x - crop) * 0.5, 0.0, crop, crop), Color(0.42, 0.42, 0.42, 0.9))
+		ci.draw_rect(cell, Color(FORGED_GOLD, 0.35), false, 1.0)
+		x += side + 6.0
+
+
 func _card_rect() -> Rect2:
 	var lift := float(visual(_ease(_hover), _ease(_sel))["lift"])
 	return Rect2(Vector2(lift, 0.0), size - Vector2(lift, 0.0)).grow(-2.0)
 
 
 func _draw_front() -> void:
+	if forged:
+		_draw_front_forged()
+		return
 	var rect := _card_rect()
 	var sel := _ease(_sel)
 	var hov := _ease(_hover)
@@ -196,13 +264,8 @@ func _draw_front() -> void:
 	var name_color := Color(Orn.IVORY, 0.72 + 0.14 * hov).lerp(Color(1.0, 1.0, 1.0), sel)
 	# barre d'accent du héros choisi, le long du bord gauche, et losange devant le nom
 	if sel > 0.01:
-		var bar := Rect2(rect.position + Vector2(7.0, 16.0), Vector2(3.0, rect.size.y - 32.0))
-		ci.draw_rect(bar, Color(accent.lerp(Orn.CYAN, 0.35), 0.95 * sel))
-		ci.draw_rect(bar.grow(2.0), Color(Orn.CYAN, 0.18 * sel))
-		var d := Vector2(text_x - 12.0, name_y - fs * 0.36)
-		var k := 4.0 * sel
-		ci.draw_colored_polygon(PackedVector2Array([d + Vector2(0, -k), d + Vector2(k, 0), d + Vector2(0, k), d + Vector2(-k, 0)]),
-				Color(Orn.CYAN, sel))
+		var bar := Rect2(rect.position, Vector2(3.0, rect.size.y))
+		ci.draw_rect(bar, Color(accent, 0.95 * sel))
 	# focus clavier ou manette sur une carte non choisie : deux équerres fines, pas de cyan
 	if has_focus() and sel < 0.5:
 		var c := Color(Orn.IVORY, 0.7)

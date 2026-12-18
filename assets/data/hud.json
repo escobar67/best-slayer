@@ -33,6 +33,7 @@
 	"save_fade_seconds": 0.25,
 	"ko_skill_bar": { "_doc": "K.O. du héros local (demande de Juan David, 2026-11-26) : les icônes de compétences, le nom de la compétence et le compteur de croissants s'effacent en fondu pour ne pas masquer le corps filmé par la caméra de mort ; ils reviennent à la réapparition ou à la relève. Durées en s.", "fade_out_s": 0.25, "fade_in_s": 0.35 },
 	"offer_screen": { "_doc": "Écran d'amélioration ouvert (audit point 42, 2026-12-04) : le texte et les icônes du HUD de combat s'effacent en fade_out_s pour ne pas transparaître sous les cartes, et reviennent en fade_in_s à la fermeture (solo et bande coop). Durées en s (0 = immédiat).", "fade_out_s": 0.15, "fade_in_s": 0.25 },
+	"pvp_menus": { "_doc": "Salon 2v2 et écran de fin du Débordement (pvp_lobby_screen.gd, pvp_end_screen.gd), px à 1080p. end : delay_s avant l'écran, fade_s, title_rise_px, panels_delay_s (panneaux après le titre), col_w par chiffre, sounds par résultat (clé d'audio.json, vide = aucun).", "lobby": { "title_px": 52, "rule_px": 22, "team_px": 26, "label_px": 18, "card_w": 440, "card_h": 100, "chevron_w": 40, "gap_px": 22, "team_gap_px": 40, "hint_gap_px": 36, "button_w": 300, "button_h": 58, "veil_alpha": 0.86 }, "end": { "delay_s": 2.0, "fade_s": 0.4, "title_rise_px": 12, "panels_delay_s": 0.25, "veil_alpha": 0.9, "title_px": 96, "reason_px": 26, "team_px": 26, "fanal_px": 22, "gauge_h": 8, "row_px": 20, "label_px": 18, "panel_w": 720, "col_w": 84, "col_gap_px": 10, "team_gap_px": 32, "gap_px": 18, "hint_gap_px": 36, "button_w": 300, "button_h": 58, "sounds": { "won": "victory", "lost": "pvp_defeat", "draw": "pvp_draw" } } },
 	"end_screen_lock": 0.8,
 	"end_screen_lock_quiet": 0.35,
 	"end_screen_lock_max": 2.5,
@@ -165,5 +166,334 @@
 		"guard_hatch_px": 9.0,
 		"guard_fade_s": 0.2,
 		"guard_open_flash_s": 0.9
+	},
+	"pvp_hud": {
+		"_doc": "HUD PvP du Débordement v2 (2026-12-17, liste du juge extérieur) : style du HUD de combat v3 du même écran, sans ornement propre au PvP. Pixels à l'échelle du HUD de combat (ref_height_px 0). Couleurs d'équipe : pvp.json > colors. Rouge d'alerte = vie basse.",
+		"ink": "#EDE6D6",
+		"iron": "#2B2723",
+		"iron_light": "#7A7064",
+		"iron_dark": "#0B0A09",
+		"ref_height_px": 0.0,
+		"top_px": 16.0,
+		"_gauge": "Fanal sans titre, resserré vers l'horloge (width_px, gap_px au centre) : forme, %, barre de PV, crémaillère. Crans rouges dès warn_ratio du seuil, battement à beat_ratio (beat_hz), over_pulse_hz quand elle déborde ; hit_flash_s = éclair de perte de PV.",
+		"gauge": {
+			"width_px": 280.0,
+			"gap_px": 150.0,
+			"shape_px": 26.0,
+			"value_px": 30,
+			"bar_top_px": 38.0,
+			"bar_h_px": 26.0,
+			"notch_h_px": 16.0,
+			"hit_flash_s": 0.3,
+			"over_pulse_hz": 2.0,
+			"warn_ratio": 0.75,
+			"beat_ratio": 0.9,
+			"beat_hz": 1.0
+		},
+		"_players": "Pastilles des joueurs sous la jauge de leur équipe (hors soi) : nom du héros, petite barre de vie pour un allié, « À TERRE ». compact_min_px : largeur de la rangée adverse pendant le boss commun.",
+		"players": {
+			"height_px": 28.0,
+			"gap_y_px": 8.0,
+			"gap_px": 8.0,
+			"text_px": 18,
+			"shape_px": 16.0,
+			"compact_min_px": 260.0
+		},
+		"clock": {
+			"size_px": 44,
+			"breach_px": 30,
+			"breach_open_px": 56,
+			"clock_small_px": 24,
+			"label_px": 20,
+			"icon_px": 30.0,
+			"sudden_px": 28,
+			"warn_pulse_hz": 2.0,
+			"height_px": 136.0
+		},
+		"_boss_share": "Part des dégâts au boss commun (moi à gauche, eux à droite) : visible seulement pendant ce combat.",
+		"boss_share": {
+			"width_px": 560.0,
+			"height_px": 14.0,
+			"text_px": 20
+		},
+		"_rancune": "Rancune collée à gauche des capacités (même biseau, même hauteur ; place par défaut skills_right_px / skills_bottom_px / skill_px). amount_px : montant ; gain_s / gain_rise_px : « +n » qui monte ; pulse_s : battement ; wait_px : temps dans le secteur d'attente.",
+		"rancune": {
+			"gap_px": 18.0,
+			"skill_px": 82.0,
+			"skills_right_px": 352.0,
+			"skills_bottom_px": 58.0,
+			"amount_px": 40,
+			"amount_w_px": 96.0,
+			"gain_px": 26,
+			"gain_s": 1.2,
+			"gain_rise_px": 46.0,
+			"pulse_s": 0.35,
+			"key_px": 18,
+			"wait_px": 20
+		},
+		"_curses": "Malédictions subies, à droite de la barre de vie (vitals = place par défaut de la barre [gauche, haut depuis le bas, largeur, hauteur]) : glyphe à la couleur de l'adversaire, nom et temps restant.",
+		"curses": {
+			"vitals": [
+				65.0,
+				-113.0,
+				562.0,
+				17.0
+			],
+			"gap_px": 22.0,
+			"spacing_px": 8.0,
+			"height_px": 30.0,
+			"text_px": 18
+		},
+		"_menu": "Menu d'envois : rangée basse sous le réticule (cases cell_w_px × cell_h_px, biseau icon_px), ligne de la case choisie au-dessus (detail_h_px). lift_px : la case choisie monte ; idle_alpha : fond des autres ; waiting_alpha : cases pendant l'accord d'un allié.",
+		"menu": {
+			"cell_w_px": 134.0,
+			"cell_h_px": 144.0,
+			"gap_px": 6.0,
+			"bottom_px": 182.0,
+			"lift_px": 6.0,
+			"icon_px": 54.0,
+			"detail_h_px": 34.0,
+			"detail_gap_px": 6.0,
+			"number_px": 18,
+			"price_px": 22,
+			"units_px": 18,
+			"tag_px": 18,
+			"effect_px": 20,
+			"open_s": 0.18,
+			"idle_alpha": 0.8,
+			"waiting_alpha": 0.65
+		},
+		"_markers": "Repères au-dessus des héros (écusson = allié, losange = adversaire) à height_m ; adversaire caché par le décor non montré. Nom gardé dans l'écran (edge_pad_px) ; Brèche ouverte : barre de vie sous un adversaire (bar_w_px, bar_h_px).",
+		"markers": {
+			"height_m": 2.55,
+			"icon_px": 22.0,
+			"text_px": 20,
+			"margin_px": 48.0,
+			"refresh_s": 0.1,
+			"occlusion_mask": 1,
+			"edge_pad_px": 12.0,
+			"bar_w_px": 72.0,
+			"bar_h_px": 5.0
+		},
+		"_messages": "Files de messages : zones (lignes max, place, tailles) et genres (zone, priorité, durée s ; −1 = tant que l'état dure). feed = haut droit, 2 lignes, 4 s. overflow_rearm_s : délai avant de reposer la ligne du débordement ; announce_slide_px_s : glissement sous une annonce du HUD de combat.",
+		"messages": {
+			"fade_s": 0.35,
+			"zones": {
+				"alert": {
+					"max_visible": 1,
+					"max_pending": 2,
+					"top_px": 236.0,
+					"title_px": 60,
+					"sub_px": 26,
+					"line_px": 120.0,
+					"width_px": 860.0
+				},
+				"breach": {
+					"max_visible": 1,
+					"max_pending": 2,
+					"top_px": 160.0,
+					"title_px": 30,
+					"sub_px": 20,
+					"line_px": 42.0,
+					"width_px": 900.0
+				},
+				"feed": {
+					"max_visible": 2,
+					"max_pending": 3,
+					"top_px": 16.0,
+					"right_px": 20.0,
+					"title_px": 20,
+					"sub_px": 18,
+					"line_px": 32.0,
+					"width_px": 330.0
+				},
+				"refusal": {
+					"max_visible": 1,
+					"max_pending": 0,
+					"bottom_px": 152.0,
+					"title_px": 22,
+					"sub_px": 18,
+					"line_px": 32.0,
+					"width_px": 540.0
+				},
+				"guide": {
+					"max_visible": 1,
+					"max_pending": 1,
+					"left_px": 58.0,
+					"top_px": 372.0,
+					"title_px": 26,
+					"sub_px": 18,
+					"line_px": 34.0,
+					"width_px": 470.0
+				}
+			},
+			"kinds": {
+				"guide": {
+					"zone": "guide",
+					"priority": 1,
+					"seconds": 7.0
+				},
+				"miniboss_in": {
+					"zone": "breach",
+					"priority": 7,
+					"seconds": 4.0
+				},
+				"decided": {
+					"zone": "alert",
+					"priority": 10,
+					"seconds": 6.0
+				},
+				"sudden": {
+					"zone": "alert",
+					"priority": 9,
+					"seconds": 4.0
+				},
+				"overflow": {
+					"zone": "breach",
+					"priority": 8,
+					"seconds": 2.0
+				},
+				"boss": {
+					"zone": "breach",
+					"priority": 6,
+					"seconds": 4.0
+				},
+				"breach_open": {
+					"zone": "breach",
+					"priority": 5,
+					"seconds": 3.5
+				},
+				"breach_warn": {
+					"zone": "breach",
+					"priority": 4,
+					"seconds": 3.0
+				},
+				"breach_closed": {
+					"zone": "breach",
+					"priority": 3,
+					"seconds": 3.0
+				},
+				"curse": {
+					"zone": "feed",
+					"priority": 5,
+					"seconds": 4.0
+				},
+				"send_in": {
+					"zone": "feed",
+					"priority": 4,
+					"seconds": 4.0
+				},
+				"gift": {
+					"zone": "feed",
+					"priority": 3,
+					"seconds": 4.0
+				},
+				"enemy_overflow": {
+					"zone": "feed",
+					"priority": 2,
+					"seconds": 4.0
+				},
+				"send_out": {
+					"zone": "feed",
+					"priority": 2,
+					"seconds": 4.0
+				},
+				"refusal": {
+					"zone": "refusal",
+					"priority": 1,
+					"seconds": 1.8
+				}
+			},
+			"overflow_rearm_s": 12.0,
+			"announce_slide_px_s": 400.0
+		},
+		"_guide": "Première partie guidée (pvp_guide_model.gd) : une fois par profil (guides_seen), une à la fois, min_gap_s s entre deux. when : start (after_s), pressure (≥ at), rancune (envoi abordable), breach_open, miniboss_in (annoncé depuis < miniboss_window_s s), boss, sudden. seconds : durée affichée.",
+		"guide": {
+			"enabled": true,
+			"min_gap_s": 10.0,
+			"miniboss_window_s": 6.0,
+			"sound": "pvp_guide",
+			"hints": [
+				{
+					"id": "defend",
+					"when": "start",
+					"after_s": 3.0,
+					"text": "pvp.guide.defend",
+					"seconds": 7.0
+				},
+				{
+					"id": "pressure",
+					"when": "pressure",
+					"at": 0.6,
+					"text": "pvp.guide.pressure",
+					"seconds": 7.0
+				},
+				{
+					"id": "rancune",
+					"when": "rancune",
+					"text": "pvp.guide.rancune",
+					"seconds": 8.0
+				},
+				{
+					"id": "breach",
+					"when": "breach_open",
+					"text": "pvp.guide.breach",
+					"seconds": 7.0
+				},
+				{
+					"id": "miniboss",
+					"when": "miniboss_in",
+					"text": "pvp.guide.miniboss",
+					"seconds": 7.0
+				},
+				{
+					"id": "boss",
+					"when": "boss",
+					"text": "pvp.guide.boss",
+					"seconds": 7.0
+				},
+				{
+					"id": "sudden",
+					"when": "sudden",
+					"text": "pvp.guide.sudden",
+					"seconds": 7.0
+				}
+			]
+		},
+		"_sounds": "Sons du mode joués par le HUD (clés d'audio.json, vide = aucun) : send_in = envoi reçu ; danger = notre Fanal déborde (répété toutes les danger_repeat_s s) ou passe sous danger_hp_ratio de ses PV.",
+		"sounds": {
+			"send_in": "pvp_send_in",
+			"danger": "pvp_fanal_danger",
+			"danger_repeat_s": 6.0,
+			"danger_hp_ratio": 0.25
+		},
+		"veil_alpha": 0.35,
+		"arrow_alpha": 0.8,
+		"_clock": "Centre : UN seul chrono. Horloge (size_px), dessous herse + temps des Brèches (breach_px) et « BOSS » (label_px) avant une Brèche sur le boss commun. Brèche ouverte : son grand compte (breach_open_px), l'horloge en petit (clock_small_px). Seule la herse bat.",
+		"_compact": "Boss commun : bandeau compact (pile ≤ max_bottom_px). Jauges contre la barre du boss (boss_half_px + gauge_gap_px), jamais dans la place de la série du HUD de combat (left_reserve_px) ; part des dégâts à share_top_px, ligne herse + horloge à line_top_px.",
+		"compact": {
+			"boss_half_px": 380.0,
+			"gauge_gap_px": 8.0,
+			"left_reserve_px": 300.0,
+			"gauge_min_px": 110.0,
+			"gauge_max_px": 300.0,
+			"gauge_top_px": 30.0,
+			"shape_px": 22.0,
+			"value_px": 24,
+			"bar_top_px": 30.0,
+			"bar_h_px": 20.0,
+			"notch_h_px": 12.0,
+			"share_top_px": 136.0,
+			"line_top_px": 158.0,
+			"line_px": 30,
+			"max_bottom_px": 200.0
+		},
+		"_confirm": "Accord d'un allié (CA-P17, GDD D5) : une seule plaque en bas au centre, au-dessus du menu ou des refus, barre de temps ; touche seulement pour celui qui doit répondre.",
+		"confirm": {
+			"width_px": 540.0,
+			"height_px": 46.0,
+			"text_px": 22,
+			"key_px": 18
+		}
 	}
 }

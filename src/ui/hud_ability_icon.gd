@@ -154,7 +154,7 @@ func _draw_full_halo(c: Vector2, r: float) -> void:
 
 
 ## Céleste v2 (2026-11-25, planche ui_hud_celeste_v2) : anneau fin à fond sombre, glyphe ivoire, arc de recharge dans
-## la couleur de la capacité, étoile au sommet quand elle est prête. Remplace le losange du brouillon du 23 novembre.
+## la couleur de la capacité, liseré à sa couleur quand elle est prête. Remplace le losange du brouillon du 23 novembre.
 func _draw_ring_icon() -> void:
 	var c := Vector2(SIZE, SIZE) * 0.5
 	var r := SIZE * 0.5 - 2.0
@@ -178,9 +178,7 @@ func _draw_ring_icon() -> void:
 	if fill > 0.0 and fill < 1.0:
 		draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * fill, 56, Color(accent, 0.22), 6.0, true)
 		draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * fill, 56, accent, 2.6, true)
-	elif is_ready:
-		draw_arc(c, r, 0.0, TAU, 56, Color(accent, 0.18), 5.0, true)
-		Orn.star(self, c + Vector2(0.0, -r), 5.5, Color(0.925, 0.9, 0.855))
+	# Prête : le liseré passe à la couleur de la capacité (plus d'étoile ni de halo, refonte du 2026-12-14)
 	if barred:
 		draw_line(c + Vector2(-r, r) * 0.5, c + Vector2(r, -r) * 0.5, Color(0.05, 0.05, 0.05, 0.9), 6.0, true)
 		draw_line(c + Vector2(-r, r) * 0.5, c + Vector2(r, -r) * 0.5, Color(1.0, 0.95, 0.9), 3.0, true)

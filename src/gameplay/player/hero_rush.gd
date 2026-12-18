@@ -42,6 +42,7 @@ func start_dash(input_dir: Vector3) -> void:
 	_h._dash_direction = _h._dash_direction.normalized()
 	_h.is_dashing = true
 	_h._read_this_dash = false
+	_h._pvp_fx.on_dash_start()   # Sabots de foudre (objet PvP) : distance ×2 si chargé
 	Audio.play("severe_glisse" if _h.levitates() else _h._attack_sfx("dash", "dash"), _h.global_position)
 	if _h.hero_id == "severe" and SevereFx.enabled(_h):
 		SevereFx.dash(_h.get_parent(), _h.global_position, _h._dash_direction, _h)
@@ -140,6 +141,7 @@ func finish_ram_tick(start: Vector3) -> void:
 func end_dash() -> void:
 	_h.is_dashing = false
 	_h._item_fx.on_dash_end(_h._dash_from, _h.global_position)   # Pas de foudre (dash_through)
+	_h._pvp_fx.on_dash_end(_h._dash_from, _h.global_position)   # Pas du fossoyeur (objet PvP)
 	_h._ticks_since_dash = 0
 	_h.velocity.x = _h._dash_direction.x * _h.move_speed * _h.stat("move_speed_mult")
 	_h.velocity.z = _h._dash_direction.z * _h.move_speed * _h.stat("move_speed_mult")
@@ -150,6 +152,7 @@ func end_dash() -> void:
 func start_dash_attack() -> void:
 	var dir: Vector3 = _h._dash_direction if (_h.is_dashing or _h._ticks_since_dash < 999) and _h._dash_direction.length() > 0.1 \
 			else _h.aim_forward()
+	_h.break_spawn_guard()   # l'attaque en dash est une attaque (P-Réapparition, PvP)
 	_h.is_dashing = false
 	_h._ticks_since_dash = 999   # une seule attaque en dash par dash
 	_h._attack_part.consume_return_cut()
@@ -206,6 +209,7 @@ func process_strike() -> void:
 	# Sceau porté (Sévère, audit des héros 2026-12-05, §3.2 n° 1) : la Comète entraîne le Sceau qu'elle traverse
 	if _h.hero_id == "severe" and _h._special_kind == "dash" and not _h._seal_carried and _h._roster_kit:
 		_h._seal_carried = _h._roster_kit.carry_seal(from, to, _h._attack_dir)
+	HitQuery.direct(_h)   # coup direct : rembobiné en Débordement en ligne (lot 10)
 	for node in HitQuery.sweep(_h.get_world_3d(), from, to, float(_h._strike_cfg.get("hit_radius", 1.3)), HitQuery.LAYER_ENEMY, [_h]):
 		if not _h._swing_hits.try_register(node):
 			continue

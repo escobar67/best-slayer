@@ -7,6 +7,11 @@ extends RefCounted
 ##   Tank (tank) : carré, épaulières, casque, bouclier riveté.
 ##   Pétard (kamikaze) : petit, rond, cerclé, pattes courtes.
 ##   Fissureur (zone, feu) : bête de roche à quatre pattes, basse et large, veines de lave (modèle Tripo seulement).
+##   Soigneur (soutien, 2026-12-16) : grand et fin, robe longue et capuche pointue, bâton plus haut que lui surmonté
+##   d'une lanterne nacrée en cage (« Lantern », allumée par soigneur.gd). Procédural seulement (pas de GLB).
+##   Volant (piqueur ailé, 2026-12-17) : corps compact couché, bec et cornes en arrière, très grandes ailes de cuir
+##   sombre tendues sur des baleines de cuivre noirci (« WingL » / « WingR », battues par volant.gd), queue à
+##   dard, serres pendantes. Procédural seulement (pas de GLB).
 
 const PaintedLook := preload("res://src/core/painted_look.gd")
 const GameData := preload("res://src/core/game_data.gd")
@@ -106,6 +111,10 @@ static func decorate(enemy: Node3D, body_mat: BaseMaterial3D) -> Array:
 			_tank(body, body_mat, accent)
 		"petard":
 			_petard(body, body_mat, accent)
+		"soigneur":
+			_soigneur(body, body_mat, accent)
+		"volant":
+			_volant(body, body_mat, accent)
 	return []
 
 
@@ -254,3 +263,210 @@ static func _petard(body: Node3D, mat: Material, accent: Material) -> void:
 	_part(body, band, accent, Vector3(0, 0.45, 0))
 	for side in [-1.0, 1.0]:
 		_part(body, _box(Vector3(0.12, 0.22, 0.16)), accent, Vector3(0.2 * side, 0.08, 0.0))
+
+
+## Soigneur : la silhouette la plus haute et la plus fine (≈ 2,7 m avec le bâton), lisible de loin par la verticale
+## du bâton et le point lumineux de la lanterne, au-dessus de la mêlée.
+static func _soigneur(body: Node3D, mat: Material, accent: Material) -> void:
+	var head := SphereMesh.new()
+	head.radius = 0.17
+	head.height = 0.34
+	_part(body, head, mat, Vector3(0, 1.66, 0))
+	_part(body, _cone(0.23, 0.42), accent, Vector3(0, 1.86, 0.03), Vector3(-8, 0, 0))   # capuche pointue
+	_part(body, _box(Vector3(0.62, 0.08, 0.26)), accent, Vector3(0, 1.43, 0))           # mantelet
+	for side in [-1.0, 1.0]:
+		_part(body, _box(Vector3(0.09, 0.62, 0.09)), mat, Vector3(0.27 * side, 1.12, -0.04), Vector3(-10, 0, 6 * side))
+	var staff := CylinderMesh.new()
+	staff.top_radius = 0.03
+	staff.bottom_radius = 0.04
+	staff.height = 2.4
+	staff.radial_segments = 6
+	_part(body, staff, accent, Vector3(0.46, 1.2, -0.18))
+	_part(body, _box(Vector3(0.26, 0.05, 0.05)), accent, Vector3(0.46, 2.38, -0.18))     # traverse du porte-lanterne
+	var lamp := SphereMesh.new()
+	lamp.radius = 0.13
+	lamp.height = 0.26
+	var lantern := _part(body, lamp, mat, Vector3(0.46, 2.58, -0.18))
+	lantern.name = "Lantern"
+	lantern.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in 4:
+		var a := TAU * i / 4.0 + PI / 4.0
+		_part(body, _box(Vector3(0.025, 0.34, 0.025)), accent, Vector3(0.46 + cos(a) * 0.15, 2.58, -0.18 + sin(a) * 0.15))
+	_part(body, _cone(0.1, 0.12), accent, Vector3(0.46, 2.8, -0.18))                   # chapeau de la cage
+
+
+## Volant : la seule silhouette horizontale et large (≈ 3,3 m d'envergure pour un corps de 0,8 m), lisible de loin par
+## ses ailes en éventail ; matières sombres (fer, cuir, cuivre noirci), seuls les yeux et les veines des ailes
+## rougeoient (rouge = corps à corps : il attaque en piqué). Les pièces vivent sous « Frame » (cabrage et piqué).
+static func _volant(body: Node3D, mat: Material, accent: Material) -> void:
+	var frame := Node3D.new()
+	frame.name = "Frame"
+	body.add_child(frame)
+	var c := 0.45   # hauteur du centre du corps (même valeur que enemies.json > volant > center_offset)
+	var copper := StandardMaterial3D.new()
+	copper.albedo_color = Color(0.34, 0.2, 0.12)
+	copper.metallic = 0.75
+	copper.roughness = 0.42
+	PaintedLook.stylize_material(copper, {"outline": 0.012, "rim": 0.3})
+	var bone := StandardMaterial3D.new()
+	bone.albedo_color = Color(0.2, 0.16, 0.13)   # corne sombre : aucune pièce pâle (Soigneur jugé « figurine grise »)
+	bone.metallic = 0.2
+	bone.roughness = 0.45
+	PaintedLook.stylize_material(bone, {"outline": 0.01, "rim": 0.25})
+	var eye_mat := StandardMaterial3D.new()
+	eye_mat.albedo_color = Color(0.9, 0.25, 0.12)
+	eye_mat.emission_enabled = true
+	eye_mat.emission = Color("#E0331F")
+	eye_mat.emission_energy_multiplier = 1.0
+	# Carapace : plaques de fer sur le dos, quille ventrale, col
+	_part(frame, _box(Vector3(0.42, 0.1, 0.62)), accent, Vector3(0, c + 0.2, 0.02), Vector3(-6, 0, 0))
+	_part(frame, _box(Vector3(0.3, 0.08, 0.36)), accent, Vector3(0, c + 0.17, 0.38), Vector3(10, 0, 0))
+	_part(frame, _box(Vector3(0.16, 0.14, 0.6)), copper, Vector3(0, c - 0.2, -0.02), Vector3(6, 0, 0))
+	var neck := SphereMesh.new()
+	neck.radius = 0.16
+	neck.height = 0.3
+	_part(frame, neck, mat, Vector3(0, c + 0.06, -0.42), Vector3(0, 0, 0), Vector3(1.0, 0.9, 1.3))
+	# Tête : crâne, bec long et crochu, mâchoire, cornes rejetées en arrière, yeux braise
+	var skull := SphereMesh.new()
+	skull.radius = 0.15
+	skull.height = 0.28
+	_part(frame, skull, mat, Vector3(0, c + 0.14, -0.62), Vector3(0, 0, 0), Vector3(0.95, 0.85, 1.15))
+	_part(frame, _box(Vector3(0.2, 0.05, 0.26)), accent, Vector3(0, c + 0.24, -0.62), Vector3(-8, 0, 0))
+	_part(frame, _cone(0.075, 0.46), bone, Vector3(0, c + 0.1, -0.92), Vector3(-96, 0, 0))
+	_part(frame, _cone(0.05, 0.26), bone, Vector3(0, c + 0.02, -0.8), Vector3(-80, 0, 0))
+	for side in [-1.0, 1.0]:
+		_part(frame, _cone(0.045, 0.42), bone, Vector3(0.08 * side, c + 0.3, -0.52), Vector3(62, 0, -14 * side))
+		_part(frame, _cone(0.03, 0.24), bone, Vector3(0.13 * side, c + 0.22, -0.5), Vector3(70, 0, -40 * side))
+		var e := SphereMesh.new()
+		e.radius = 0.035
+		e.height = 0.07
+		var eye := _part(frame, e, eye_mat, Vector3(0.085 * side, c + 0.17, -0.74))
+		eye.name = "EyeL" if side < 0.0 else "EyeR"
+		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Crête dorsale
+	for i in 4:
+		_part(frame, _cone(0.045, 0.2 - i * 0.025), bone, Vector3(0, c + 0.26, -0.2 + i * 0.16), Vector3(48, 0, 0))
+	# Queue articulée à dard
+	var tail := Node3D.new()
+	tail.name = "Tail"
+	tail.position = Vector3(0, c - 0.02, 0.42)
+	frame.add_child(tail)
+	for i in 3:
+		var w := 0.16 - i * 0.04
+		_part(tail, _box(Vector3(w, w * 0.8, 0.3)), accent if i % 2 == 0 else mat, Vector3(0, -0.05 - i * 0.07, 0.12 + i * 0.27),
+				Vector3(14 + i * 6, 0, 0))
+	var barb := PrismMesh.new()
+	barb.size = Vector3(0.26, 0.3, 0.05)
+	_part(tail, barb, copper, Vector3(0, -0.28, 0.98), Vector3(-80, 0, 0))
+	# Serres pendantes : elles disent où il est au-dessus du sol
+	for side in [-1.0, 1.0]:
+		var thigh := CylinderMesh.new()
+		thigh.top_radius = 0.05
+		thigh.bottom_radius = 0.03
+		thigh.height = 0.36
+		thigh.radial_segments = 6
+		_part(frame, thigh, mat, Vector3(0.13 * side, c - 0.3, 0.12), Vector3(18, 0, 6 * side))
+		for k in 3:
+			_part(frame, _cone(0.024, 0.16), bone, Vector3(0.13 * side + (k - 1) * 0.035, c - 0.5, 0.06 - (k % 2) * 0.03),
+					Vector3(-130, (k - 1) * 20.0, 0))
+	# Ailes : baleines de cuivre et membrane de cuir en éventail (veines rouges allumées pendant la préparation)
+	var membrane := StandardMaterial3D.new()
+	membrane.vertex_color_use_as_albedo = true
+	membrane.albedo_color = Color(1, 1, 1)
+	membrane.cull_mode = BaseMaterial3D.CULL_DISABLED
+	membrane.roughness = 0.85
+	membrane.emission_enabled = true
+	membrane.emission = Color("#E0331F")
+	membrane.emission_energy_multiplier = 0.0
+	membrane.emission_texture = _vein_texture()
+	membrane.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY   # seules les veines rougeoient (ADD remplit l'aile)
+	membrane.albedo_texture = _vein_texture(true)   # veines plus sombres dans le cuir : une matière, pas un aplat
+	PaintedLook.stylize_material(membrane, {"outline": 0.0, "rim": 0.35, "rim_tint": 0.3})
+	membrane.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for side in [-1.0, 1.0]:
+		var pivot := Node3D.new()
+		pivot.name = "WingL" if side < 0.0 else "WingR"
+		pivot.position = Vector3(0.2 * side, c + 0.12, -0.12)
+		frame.add_child(pivot)
+		# Aile de gargouille : bras levé vers l'extérieur, doigts en éventail vers le bas, membrane presque verticale
+		# (légèrement rejetée en arrière) : de face comme de trois quarts, la caméra de jeu la voit à plat, jamais par
+		# la tranche (v1 : membranes horizontales invisibles depuis la caméra)
+		var elbow := Vector3(0.5 * side, 0.36, 0.04)
+		var wrist := Vector3(1.0 * side, 0.58, 0.1)
+		var tips: Array[Vector3] = [Vector3(1.78 * side, 0.22, 0.16), Vector3(1.56 * side, -0.38, 0.22),
+				Vector3(1.06 * side, -0.72, 0.26)]
+		var root_back := Vector3(0.12 * side, -0.34, 0.16)
+		_strut(pivot, Vector3.ZERO, elbow, 0.05, copper)
+		_strut(pivot, elbow, wrist, 0.04, copper)
+		for t: Vector3 in tips:
+			_strut(pivot, wrist, t, 0.022, copper)
+		_part(pivot, _cone(0.04, 0.22), bone, wrist + Vector3(0.05 * side, 0.08, -0.06), Vector3(-30, 0, -50 * side))
+		var mi := MeshInstance3D.new()
+		mi.name = "Membrane"
+		mi.mesh = _membrane_mesh(side, [Vector3.ZERO, elbow, wrist] + tips + [root_back])
+		mi.material_override = membrane
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+		pivot.add_child(mi)
+
+
+## Baleine d'aile : cylindre fin de `a` à `b` (repère du parent).
+static func _strut(parent: Node3D, a: Vector3, b: Vector3, r: float, mat: Material) -> MeshInstance3D:
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = r * 0.7
+	cyl.bottom_radius = r
+	cyl.height = maxf(a.distance_to(b), 0.01)
+	cyl.radial_segments = 6
+	var mi := _part(parent, cyl, mat, (a + b) * 0.5)
+	var y := (b - a).normalized()
+	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.UP).normalized()
+	var z := x.cross(y).normalized()
+	mi.basis = Basis(x, y, z)
+	return mi
+
+
+## Membrane d'aile : éventail autour d'un point intérieur, bord de fuite festonné (creux entre les baleines),
+## plus sombre au centre qu'aux bords. `pts` = épaule, coude, poignet, 3 bouts de doigts, attache arrière.
+static func _membrane_mesh(side: float, pts: Array) -> ArrayMesh:
+	var ring: Array[Vector3] = []
+	for i in pts.size():
+		ring.append(pts[i])
+		# Festons entre deux bouts de doigts et entre le dernier et l'attache : creusés vers l'intérieur
+		if i >= 3 and i < pts.size() - 1:
+			var a: Vector3 = pts[i]
+			var b: Vector3 = pts[i + 1]
+			var mid := (a + b) * 0.5
+			ring.append(mid.lerp(pts[2], 0.28))
+	var center := Vector3(0.86 * side, 0.02, 0.16)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dark := Color(0.075, 0.05, 0.055)
+	var edge := Color(0.16, 0.085, 0.07)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		for p: Vector3 in [center, a, b]:
+			st.set_color(dark if p == center else edge)
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(0.5 + p.x * 0.3 * side, 0.5 - p.y * 0.6))
+			st.add_vertex(p)
+	return st.commit()
+
+
+## Veines des ailes : bandes claires sur fond noir, servies d'émission (la membrane ne rougeoie que par elles) ;
+## `as_albedo` : la même figure en creux (cuir clair, veines sombres) multipliée à la couleur de la membrane.
+static var _veins := {}
+static func _vein_texture(as_albedo := false) -> Texture2D:
+	if _veins.has(as_albedo):
+		return _veins[as_albedo]
+	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			var v := 0.0
+			for k in 4:
+				var cx := 8.0 + k * 15.0 + sin(float(y) * 0.21 + k) * 3.0
+				v = maxf(v, clampf(1.0 - absf(float(x) - cx) / 1.6, 0.0, 1.0))
+			var grain := 0.06 * sin(float(x) * 1.7 + float(y) * 0.9) * sin(float(y) * 2.3)
+			var c := 1.0 - 0.45 * v + grain if as_albedo else v
+			img.set_pixel(x, y, Color(c, c, c))
+	_veins[as_albedo] = ImageTexture.create_from_image(img)
+	return _veins[as_albedo]

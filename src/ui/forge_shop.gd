@@ -296,10 +296,32 @@ func _build_sheet() -> void:
 	sheet.name = "ForgeSheet"
 	_panel.add_child(sheet)
 	sheet.buy_requested.connect(_buy)
+	sheet.item_step.connect(_step_item)
+	sheet.enchant_requested.connect(_enchant_from_sheet)
 	sheet.tab_requested.connect(func(tab: String) -> void:
 		_tab = tab
 		_refresh()
 		_focus_available())
+
+
+## Onglet Objets v3 : objet précédent (−1) ou suivant (+1).
+func _step_item(step: int) -> void:
+	var items: Array = server.enchant_items(_slot())
+	if items.is_empty():
+		return
+	_enchant_index = posmod(Model.enchant_cursor(items, _enchant_index) + step, items.size())
+	_refresh()
+
+
+## Onglet Objets v3 : paie l'enchantement choisi ; l'écran reste sur l'objet enchanté.
+func _enchant_from_sheet(item_id: String, enchant_id: String) -> void:
+	_enchant_index = Model.enchant_cursor(server.enchant_items(_slot()), _enchant_index)
+	var reason: String = server.buy_enchant(_slot(), item_id, enchant_id)
+	var text: String = tr("forge.enchanted") if reason == "" else server.enchant_text(reason, _slot())
+	_status.text = text
+	sheet.call("set_status", text, BETTER if reason == "" else WARN)
+	_refresh()
+	sheet.call("focus_first")
 
 
 ## En-tête : titre et présentation de Vulcain 2.0 à gauche, arme à droite (la bourse est sur la ligne des onglets).
@@ -323,7 +345,7 @@ func _build_header(box: VBoxContainer) -> void:
 	right.add_theme_constant_override("separation", 6)
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	header.add_child(right)
-	_weapon = _label("", SIZE_WEAPON, UiTheme.ACCENT)
+	_weapon = _label("", SIZE_WEAPON, UiTheme.COPPER.lightened(0.25))
 	_weapon.name = "Weapon"
 	_weapon.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	right.add_child(_weapon)
@@ -361,9 +383,19 @@ func _tab_button(parent: HBoxContainer, group: ButtonGroup, tab: String) -> Butt
 	button.name = "Tab_" + tab
 	button.toggle_mode = true
 	button.button_group = group
-	button.custom_minimum_size = Vector2(300, 46)
+	button.custom_minimum_size = Vector2(0, 46)
 	button.add_theme_font_size_override("font_size", SIZE_BUTTON)
 	button.add_theme_font_override("font", UiTheme.tech_font())
+	# Onglet sans cadre, trait ivoire sous l'onglet choisi (refonte du 2026-12-14 : plus de pilules)
+	if UiTheme.is_celeste():
+		button.add_theme_stylebox_override("normal", UiTheme.tab_style(false))
+		button.add_theme_stylebox_override("hover", UiTheme.tab_style(false, true))
+		button.add_theme_stylebox_override("pressed", UiTheme.tab_style(true))
+		button.add_theme_stylebox_override("hover_pressed", UiTheme.tab_style(true))
+		button.add_theme_stylebox_override("focus", UiTheme.celeste_button("focus", 22))
+		button.add_theme_color_override("font_color", Color(UiTheme.IVORY, 0.55))
+		button.add_theme_color_override("font_pressed_color", UiTheme.IVORY)
+		button.add_theme_color_override("font_hover_pressed_color", UiTheme.IVORY)
 	button.pressed.connect(func() -> void:
 		_tab = tab
 		_refresh()
@@ -387,7 +419,7 @@ func _build_steps(box: VBoxContainer) -> void:
 		var step := HBoxContainer.new()
 		step.add_theme_constant_override("separation", 10)
 		steps.add_child(step)
-		var number := _label(str(i + 1), SIZE_STEP + 4, UiTheme.ACCENT)
+		var number := _label(str(i + 1), SIZE_STEP + 4, UiTheme.COPPER.lightened(0.25))
 		number.add_theme_font_override("font", UiTheme.number_font())
 		step.add_child(number)
 		step.add_child(_label(tr(keys[i]), SIZE_STEP, UiTheme.TEXT))
@@ -834,10 +866,11 @@ func _refresh_tabs() -> void:
 	_mutations.visible = weapon
 	_enchant_section.visible = not weapon and host
 	if sheet != null:
-		_plate_center.visible = not weapon
-		sheet.visible = weapon
-		if weapon:
-			sheet.call("refresh", server, _slot())
+		_plate_center.visible = false
+		sheet.visible = true
+		sheet.set("tab", _tab)
+		sheet.set("enchant_index", _enchant_index)
+		sheet.call("refresh", server, _slot())
 
 
 func _refresh_enchants() -> void:
@@ -922,22 +955,19 @@ func _fill_pips(box: HBoxContainer, filled: Array[bool]) -> void:
 			child.queue_free()
 		for i in filled.size():
 			var holder := Control.new()
+			# Rang en segments droits (refonte du 2026-12-14 : plus de losanges)
 			holder.custom_minimum_size = Vector2(22, 26)
 			holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var gem := Panel.new()
-			gem.size = Vector2(12, 12)
-			gem.pivot_offset = Vector2(6, 6)
-			gem.position = Vector2(5, 7)
-			gem.rotation = PI / 4.0
+			gem.size = Vector2(18, 4)
+			gem.position = Vector2(2, 11)
 			gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			holder.add_child(gem)
 			box.add_child(holder)
 	for i in filled.size():
 		var gem := box.get_child(i).get_child(0) as Panel
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = UiTheme.ACCENT if filled[i] else Color(UiTheme.INK, 0.9)
-		sb.border_color = UiTheme.ACCENT if filled[i] else Color(UiTheme.TEXT_DIM, 0.8)
-		sb.set_border_width_all(2)
+		sb.bg_color = UiTheme.IVORY if filled[i] else Color(UiTheme.LINE, 0.16)
 		gem.add_theme_stylebox_override("panel", sb)
 
 
@@ -1075,6 +1105,9 @@ func _buy(action: String) -> void:
 
 func _focus_available() -> void:
 	var order: Array = []
+	if sheet != null:
+		sheet.call("focus_first")
+		return
 	if _tab == "items":
 		order.append_array(_enchant_buttons)
 		order.append_array([_enchant_next, _tab_weapon])
@@ -1104,7 +1137,7 @@ func _card(parent: Control, card_name: String, pad_y := 14) -> PanelContainer:
 	inner.name = "Inner"
 	var ink := StyleBoxFlat.new()
 	ink.bg_color = CARD_INK
-	ink.set_corner_radius_all(6)
+	ink.set_corner_radius_all(2)
 	ink.content_margin_left = CARD_PAD
 	ink.content_margin_right = CARD_PAD
 	ink.content_margin_top = pad_y
@@ -1129,13 +1162,13 @@ func _action_button(parent: VBoxContainer, action: Callable) -> Button:
 
 ## La carte s'éclaire quand son bouton a le focus clavier / manette.
 func _highlight_on_focus(button: Button, card: Control) -> void:
-	button.focus_entered.connect(func() -> void: card.self_modulate = Color(1.12, 1.2, 1.25))
+	button.focus_entered.connect(func() -> void: card.self_modulate = Color(1.25, 1.25, 1.25))
 	button.focus_exited.connect(func() -> void: card.self_modulate = Color.WHITE)
 
 
 func _rule() -> ColorRect:
 	var line := ColorRect.new()
-	line.color = Color(UiTheme.ACCENT, 0.25)
+	line.color = Color(UiTheme.LINE, 0.16)
 	line.custom_minimum_size.y = 1
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return line

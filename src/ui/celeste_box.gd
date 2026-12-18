@@ -40,6 +40,13 @@ enum Ornament { RIFT, STAR }
 ## (entrées alignées à gauche de l'accueil, refonte AAA du 2026-12-10). `left_bar` > 0 : filet vertical à gauche (px).
 @export var strip_left := false
 @export var left_bar := 0.0
+## Cadre sobre (refonte du 2026-12-14, « plus de kitsch ») : barre d'accent pleine posée sur un bord du cadre
+## (0 aucun, 1 gauche, 2 haut, 3 bas), épaisseur `bar_width`, couleur `bar_color` ; reflet fin à l'intérieur du bord
+## haut (`inner_light`, alpha du blanc) qui donne l'épaisseur du verre sans halo.
+@export var bar_side := 0
+@export var bar_width := 2.0
+@export var bar_color := Color(0.92, 0.9, 0.85, 0.9)
+@export var inner_light := 0.0
 
 const CORNER_STEPS := 10
 
@@ -68,8 +75,14 @@ func _draw_rounded(item: RID, rect: Rect2) -> void:
 	if fill_top.a > 0.0 or fill_bottom.a > 0.0:
 		RenderingServer.canvas_item_add_polygon(item, outline.slice(0, outline.size() - 1),
 			_gradient(outline.slice(0, outline.size() - 1), rect))
+	if inner_light > 0.0 and rect.size.x > 2.0 * r + 4.0:
+		var y := rect.position.y + maxf(border_width, 1.0) + 0.5
+		RenderingServer.canvas_item_add_line(item, Vector2(rect.position.x + r + 1.0, y), Vector2(rect.end.x - r - 1.0, y),
+			Color(1, 1, 1, inner_light), 1.0)
 	if border.a > 0.0 and border_width > 0.0:
 		RenderingServer.canvas_item_add_polyline(item, outline, [border], border_width, true)
+	if bar_side > 0 and bar_color.a > 0.0:
+		RenderingServer.canvas_item_add_rect(item, accent_bar_rect(rect, bar_side, bar_width), bar_color)
 	if ornament:
 		if ornament_style == Ornament.RIFT:
 			_rift_ornament(item, rect)
@@ -77,6 +90,18 @@ func _draw_rounded(item: RID, rect: Rect2) -> void:
 			_panel_ornament(item, rect, r)
 		else:
 			_pill_ornament(item, rect, r)
+
+
+## Rectangle de la barre d'accent sur le bord `side` (1 gauche, 2 haut, 3 bas) : collée au bord, sur toute sa longueur.
+static func accent_bar_rect(rect: Rect2, side: int, width: float) -> Rect2:
+	match side:
+		1:
+			return Rect2(rect.position, Vector2(width, rect.size.y))
+		2:
+			return Rect2(rect.position, Vector2(rect.size.x, width))
+		3:
+			return Rect2(Vector2(rect.position.x, rect.end.y - width), Vector2(rect.size.x, width))
+	return Rect2()
 
 
 ## Contour fermé d'un rectangle aux coins arrondis (dernier point = premier). Statique pour les tests.

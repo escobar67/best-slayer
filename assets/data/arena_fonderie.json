@@ -17,10 +17,10 @@
 	"alcoves": {"back_color": "#22272E", "back_roughness": 0.95, "light_color": "#E8A25A", "light_energy": 2.8, "light_range": 9.5, "light_attenuation": 1.7, "light_specular": 0.4, "light_fog_energy": 1.5, "light_z": 2.6, "light_drop": 0.6, "neon_color": "#E8A25A", "neon_emission": 3.2, "neon_radius": 0.035},
 	"_sky": "Ciel couvert (fonderie_ciel.gdshader) : couleurs zenith, horizon, cloud_lit, cloud_dark, ground, sun_glow ; cover (0 à 1), cover_softness, cloud_scale, cloud_offset, sun_strength ; clé absente = ancien dégradé.",
 	"sky": {"zenith": "#2C323C", "horizon": "#6E7581", "cloud_lit": "#8C929B", "cloud_dark": "#383E48", "ground": "#1C1F24", "sun_glow": "#B4AC9E", "cover": 0.8, "cover_softness": 0.24, "cloud_scale": 1.1, "cloud_offset": 3.0, "sun_strength": 0.35},
-	"_relief": "Relief de la pierre (stone_relief.gd) : floor (sol) et stone (arcades, socles) ; bevel_m / bevel_strength, warp, grain_m / grain_strength, stain_m / stain_dark, edge_wear ; présentation seule.",
+	"_relief": "Relief de la pierre (stone_relief.gd) : floor (sol) et stone (arcades, socles) ; bevel_m / bevel_strength, warp, grain_m / grain_strength, stain_m / stain_dark, edge_wear ; stone.scan, scans (far, rust, steel) : matières scannées CC0 ; présentation seule.",
 	"relief": {
 		"floor": {"bevel_m": 0.07, "bevel_strength": 0.9, "warp": 0.04, "grain_m": 0.8, "grain_strength": 0.45, "stain_m": 6.0, "stain_dark": 0.3, "edge_wear": 0.22},
-		"stone": {"bevel_m": 0.045, "bevel_strength": 0.8, "warp": 0.05, "grain_m": 0.6, "grain_strength": 0.4, "stain_m": 4.0, "stain_dark": 0.25, "edge_wear": 0.18}
+		"stone": {"bevel_m": 0.045, "bevel_strength": 0.8, "warp": 0.05, "grain_m": 0.6, "grain_strength": 0.4, "stain_m": 4.0, "stain_dark": 0.25, "edge_wear": 0.18, "scan": {"dir": "res://assets/textures/pbr/pierre_grain/", "scan_amount": 0.85, "scan_tile_m": 2.2, "scan_mean": 0.38, "scan_normal_strength": 0.7}}, "scans": {"far": {"dir": "res://assets/textures/pbr/mur_chateau/", "tile_m": 3.0, "mean": 0.48, "normal": 1.0}, "rust": {"dir": "res://assets/textures/pbr/metal_plaques_rouille/", "tile_m": 1.5, "mean": 0.33, "neutral": true}, "steel": {"dir": "res://assets/textures/pbr/porte_fer_forge/", "tile_m": 1.2, "mean": 0.12, "normal": 0.8}}
 	},
 	"_floor": "Sol PBR (pbr_floor.gd) : dossiers de textures stone / metal, stone_m (m), contrastes centre / bord, rugosité, tint, saturation ; suie de bordure (edge_*), plaques de métal (inlay_*, grate_*), eau en bordure seulement (wet_*, damp_*, puddle_*) ; enabled false = ancien sol.",
 	"floor": {

@@ -7,7 +7,7 @@ extends RefCounted
 ## Exemple, dans un `_draw()` : CelesteOrnament.arch(self, Rect2(0, 0, 420, 70), CelesteOrnament.IVORY, CelesteOrnament.CYAN)
 
 const IVORY := Color(0.925, 0.902, 0.855)
-const CYAN := Color(0.373, 0.89, 0.949)
+const CYAN := Color(0.62, 0.776, 0.808)   # acier bleuté pâle depuis le 2026-12-14 (même teinte que UiTheme.ACCENT)
 const GOLD := Color(1.0, 0.788, 0.235)
 const INK := Color(0.035, 0.045, 0.065)
 

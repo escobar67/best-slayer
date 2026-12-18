@@ -4,7 +4,8 @@ extends RefCounted
 ##   --net=host[:port]          héberger (port de net.json sinon) ;   --expect=N   lancer seul dès N invités acceptés
 ##   --net=join:IP[:port]       rejoindre l'hôte à cette adresse
 ##   --bot                      le héros de ce poste est joué par le bot scripté (`scripted_input.gd`)
-##   --mode=tranche|complete    mode de la partie (hôte ; tranche par défaut)
+##   --mode=tranche|complete|debordement   mode de la partie (hôte ; tranche par défaut). « debordement » : PvP 2v2 sur
+##                              l'arène Débordement, emplacements libres tenus par des bots de l'hôte (lot 10)
 ##   --hero=<id>                héros de ce poste (fantassin, breche, severe, demain_9)
 ##   --map=<id>                 carte de la partie (hôte ; `arena_maps.json`, jouable en ligne ; Cour par défaut)
 ## Harnais seulement (builds de debug, `tools/net/run_two.sh`) :
@@ -22,6 +23,7 @@ extends RefCounted
 ## Exemple : `godot --path . -- --net=host --expect=1 --bot`, puis `godot --path . -- --net=join:127.0.0.1 --bot`
 
 const NetSession := preload("res://src/net/net_session.gd")
+const NetLobby := preload("res://src/net/net_lobby.gd")
 const NetProbe := preload("res://src/net/net_probe.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 
@@ -71,7 +73,7 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 			out["replay_after"] = clampf(float(a.substr(len("--net-replay="))), 0.0, 3600.0)
 		elif a.begins_with("--mode="):
 			var m := a.substr(len("--mode="))
-			out["mode"] = m if m in ["tranche", "complete"] else "tranche"
+			out["mode"] = m if m in ["tranche", "complete", NetLobby.PVP_MODE] else "tranche"
 		elif a.begins_with("--map="):
 			var id := a.substr(len("--map="))
 			out["map"] = id if id.is_valid_identifier() else ""

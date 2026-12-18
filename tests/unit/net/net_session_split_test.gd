@@ -43,7 +43,7 @@ func test_rpc_functions_stay_on_the_session_node() -> void:
 	for line in FileAccess.get_file_as_string(NetSession.SCRIPT_PATH).split("\n"):
 		if line.begins_with("@rpc"):
 			rpcs += 1
-	assert_int(rpcs).is_equal(24)   # les 24 RPC d'avant la découpe
+	assert_int(rpcs).is_equal(26)   # les 24 RPC d'avant la découpe + ping et pong du protocole 6 (lot 10)
 
 
 func test_lobby_relays_answer_offline_without_touching_the_network() -> void:

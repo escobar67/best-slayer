@@ -90,6 +90,7 @@ const PaintedLook := preload("res://src/core/painted_look.gd")
 const BODY_COLORS := {
 	"faucheur": Color(0.40, 0.13, 0.10), "tireur": Color(0.22, 0.38, 0.15),
 	"petard": Color(0.55, 0.28, 0.08), "tank": Color(0.20, 0.23, 0.29), "fissureur": Color(0.20, 0.18, 0.17),
+	"soigneur": Color(0.21, 0.23, 0.27), "volant": Color(0.17, 0.14, 0.15),
 }
 @export var turn_speed := 10.0
 
@@ -121,6 +122,8 @@ var xp_value := 1
 ## Palier de valeur des gemmes (1/2/3 selon le temps de partie), posé par le directeur de vagues avant l'entrée dans l'arbre
 var xp_scale := 1.0
 var health := 0.0
+## PV rendus à cet ennemi par les Soigneurs depuis son apparition (plafond par cible, soigneur.gd). Hôte seulement.
+var healed_total := 0.0
 var is_dead := false
 ## Audit 2026-12-04 point 57 : faux si l'ennemi est mort sans héros (chute hors de l'arène) ; lu par WaveManager.
 var died_by_hero := true
@@ -154,6 +157,10 @@ var gravity_multiplier := 2.0
 
 func _ready() -> void:
 	add_to_group("enemy")
+	# Volants (volant.gd, 2026-12-17) : un ennemi au sol ne bute pas contre eux, ils le survolent
+	for f: Node in get_tree().get_nodes_in_group(&"flying"):
+		if f != self and f is PhysicsBody3D:
+			add_collision_exception_with(f)
 	_all_data = GameData.get_domain("enemies")
 	data = (_all_data.get("types", {}) as Dictionary).get(enemy_id, {})
 	ai_cfg = _all_data.get("ai", {})
@@ -218,7 +225,8 @@ func _make_elite() -> void:
 	# F3 : valeurs calculées par la règle pure (PV via le modificateur de vague ci-dessous)
 	var elite: Dictionary = _all_data.get("elite", {})
 	var stats := EliteRules.elite_stats(data, elite, 1.0)
-	_visual_scale = float(stats["scale"])
+	# Mini-boss envoyé du Débordement (`wave_manager.gd > _tag_versus_enemy`) : plus grand qu'une Élite
+	_visual_scale = float(stats["scale"]) * float(get_meta("visual_scale_mult", 1.0))
 	health_multiplier *= float(elite.get("health_mult", 5.0))
 	damage = float(stats["damage"])
 	xp_value *= int(elite.get("xp_mult", 8))
@@ -274,6 +282,8 @@ func _apply_affix() -> void:
 			"blinde":
 				stat_block.add_modifier(&"armor", "flat", float(a.get("armor", 50)), "affix:blinde")
 		labels.append(str(a.get("label", id)).to_upper())
+	if bool(get_meta("pvp_miniboss", false)):
+		labels.push_front(tr("pvp.send.miniboss").to_upper())
 	var label := Label3D.new()
 	label.text = " · ".join(labels)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -504,11 +514,18 @@ func blast(center: Vector3, radius: float, amount: float, hurt_enemies: bool, kn
 		credit: Node3D = null, type := "") -> void:
 	var t := type if type != "" else damage_type
 	var world := get_world_3d()
+	# Débordement (GDD multijoueur-pvp.md D5, CA-P13) : l'explosion d'un monstre ENVOYÉ épargne l'équipe qui l'a envoyé
+	var sender := str(get_meta("pvp_sent_by", ""))
 	for hero in HitQuery.disc(world, center, radius, HitQuery.LAYER_HERO, [self]):
+		if sender != "" and str(hero.get("pvp_team")) == sender:
+			continue
 		Combat.hit(hero, amount, center, knockback, enemy_opts({"area": true, "type": t}))
 	if hurt_enemies:
 		var src: Node = credit if is_instance_valid(credit) else self
 		for enemy in HitQuery.disc(world, center, radius, HitQuery.LAYER_ENEMY, [self]):
+			# En PvP la requête « ennemis » voit aussi les héros (`HitQuery.pvp_active`) : ceux de l'envoyeur restent épargnés
+			if sender != "" and str(enemy.get("pvp_team")) == sender:
+				continue
 			Combat.hit(enemy, amount, center, knockback,
 					enemy_opts({"area": true, "friendly_fire": true, "type": t, "source": src, "tag": "blast",
 					"damage_stat": 1.0}))  # la montée des dégâts ne vise que les héros
@@ -605,6 +622,20 @@ func _take_damage(dmg: float, packet: RefCounted) -> void:
 		interrupted.emit(self)
 		Combat.events().interrupted.emit(self, packet.source)
 	_on_hit(effective)
+
+
+## Soin reçu d'un allié (Soigneur, GDD IA ennemie) : décidé par l'hôte seul, borné aux PV max ; la barre suit, l'invité
+## reçoit la vie par l'instantané. Renvoie les PV réellement rendus (0 si mort ou déjà plein).
+func receive_heal(amount: float) -> float:
+	if is_dead or amount <= 0.0:
+		return 0.0
+	var applied := minf(amount, maxf(max_health - health, 0.0))
+	if applied <= 0.0:
+		return 0.0
+	health += applied
+	healed_total += applied
+	health_bar.call("set_ratio", health / max_health)
+	return applied
 
 
 ## Vrai pendant la préparation d'une attaque (télégraphe visible).
@@ -857,8 +888,8 @@ func _neighbor_positions() -> PackedVector3Array:
 		_grid.clear()
 		for n in get_tree().get_nodes_in_group("enemy"):
 			var e := n as Node3D
-			if e == null:
-				continue
+			if e == null or e.is_in_group(&"flying"):
+				continue   # les volants passent au-dessus : séparation entre eux seulement (volant.gd)
 			var p := e.global_position
 			var k := Separation.cell_of(p, _sep_cell)
 			# Tableaux non typés (passés par référence) : un PackedArray rangé dans un Array serait copié à la lecture

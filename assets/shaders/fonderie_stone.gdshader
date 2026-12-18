@@ -15,6 +15,14 @@ uniform vec3 moss : source_color = vec3(0.16, 0.19, 0.12);
 uniform float block_w = 1.1;
 uniform float block_h = 0.55;
 uniform float moss_amount = 0.35;
+// Pierre scannée (CC0, 2026-12-18) posée sur chaque bloc : grain, éclats et creux réels. 0 = ancien rendu.
+uniform sampler2D scan_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D scan_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D scan_rough : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float scan_amount = 0.0;
+uniform float scan_tile_m = 2.5;
+uniform float scan_mean = 0.4;
+uniform float scan_normal_strength = 0.6;
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -72,9 +80,20 @@ void fragment() {
 	vec2 tilt = relief_bevel(f, block_m) + relief_warp(cell) + relief_grain(face_m);
 	float worn = relief_edge(f, block_m) * (1.0 - line);
 	col *= relief_stain(face_m) * (1.0 + worn * relief_edge_wear);
+	float scan_r = 0.95;
+	if (scan_amount > 0.001) {
+		// UV en mètres de la face, décalés par bloc : deux blocs voisins ne montrent pas le même morceau de pierre
+		vec2 suv = face_m / scan_tile_m + hash(cell) * vec2(3.7, 5.3);
+		vec3 sa = texture(scan_albedo, suv).rgb;
+		float sl = dot(sa, vec3(0.299, 0.587, 0.114));
+		col *= mix(1.0, clamp(sl / max(scan_mean, 0.05), 0.3, 1.9), scan_amount * (1.0 - line));
+		vec2 sn = texture(scan_normal, suv).rg * 2.0 - 1.0;
+		tilt += vec2(sn.x, -sn.y) * scan_normal_strength * scan_amount;
+		scan_r = mix(0.95, mix(0.8, 1.0, texture(scan_rough, suv).r), scan_amount);
+	}
 	vec3 n = relief_normal(axis_u, axis_v, wnorm, tilt);
 	n = FRONT_FACING ? n : -n;   // double face : la face arrière prend la normale opposée
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = col;
-	ROUGHNESS = 0.95 - worn * 0.1;
+	ROUGHNESS = scan_r - worn * 0.1;
 }

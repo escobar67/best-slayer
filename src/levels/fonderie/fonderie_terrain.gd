@@ -5,7 +5,8 @@ extends Node3D
 ## collision). Données : `assets/data/arena_fonderie.json`.
 ##
 ## Dans la scène de partie (`fonderie_arena.tscn`, héritée de `arena.tscn`), ce nœud remplace le relief de la Cour : il
-## masque le sol et les murs hérités (leurs collisions restent derrière le muret de la Fonderie, à 30 m).
+## masque le sol et les murs hérités (leurs collisions restent derrière le muret de la Fonderie, à 30 m ; une cour plus
+## grande, comme celle du Débordement, les désactive).
 ##
 ## Exemple : `FonderieTerrain.plinths_from(GameData.get_domain("arena_fonderie"))[0]["pos"]` → Vector2(-9, 2).
 
@@ -15,6 +16,9 @@ const FLOOR_SHADER := preload("res://assets/shaders/fonderie_floor.gdshader")
 const StoneRelief := preload("res://src/levels/arena/stone_relief.gd")
 const PbrFloor := preload("res://src/levels/arena/pbr_floor.gd")
 const FonderieIslands := preload("res://src/levels/fonderie/fonderie_islands.gd")
+
+## Face intérieure des murs de collision de l'arène héritée (`arena.tscn` : WallN/S/E/W à 30,5 m, 1 m d'épaisseur).
+const INHERITED_WALL_FACE := 30.0
 
 ## Demi-côté de la cour jouable (face intérieure du muret), en m.
 var half := 24.0
@@ -28,6 +32,8 @@ var islands: Array[StaticBody3D] = []
 ## relief, alcôves) reste celui de La Fonderie. Ex. « arena_debordement » : la cour agrandie du PvP. Vide = La Fonderie.
 @export var overlay_domain := ""
 
+var _floor_cfg: Dictionary = {}
+
 
 func _ready() -> void:
 	if GameData.get_state() == GameData.State.NOT_LOADED:
@@ -35,6 +41,7 @@ func _ready() -> void:
 	var data: Dictionary = overlaid(GameData.get_domain("arena_fonderie"),
 		GameData.get_domain(overlay_domain) if overlay_domain != "" else {})
 	half = float(data.get("half", 24.0))
+	_floor_cfg = data.get("floor", {})
 	plinths = plinths_from(data)
 	_hide_inherited_bounds()
 	var geo := Node3D.new()
@@ -82,6 +89,11 @@ static func overlaid(base: Dictionary, overlay: Dictionary) -> Dictionary:
 		var isl: Dictionary = (out.get("islands", {}) as Dictionary).duplicate(true)
 		isl["items"] = (overlay["islands"] as Dictionary)["items"]
 		out["islands"] = isl
+	# Sol : les clés données remplacent celles de La Fonderie (cour plus grande : centre mat plus large, eau repoussée)
+	if overlay.get("floor") is Dictionary:
+		var fl: Dictionary = (out.get("floor", {}) as Dictionary).duplicate(true)
+		fl.merge(overlay["floor"] as Dictionary, true)
+		out["floor"] = fl
 	return out
 
 
@@ -106,6 +118,13 @@ func _hide_inherited_bounds() -> void:
 		var mesh := root.get_node_or_null(n) as Node3D
 		if mesh != null:
 			mesh.visible = false
+	# Cour plus grande que l'arène héritée (Débordement : 80 m) : ses murs de collision couperaient la cour en deux
+	# lignes invisibles ; le muret construit ici (`_build_walls`) les remplace.
+	if half >= INHERITED_WALL_FACE - 1.0:
+		for n: String in ["WallN/Shape", "WallS/Shape", "WallE/Shape", "WallW/Shape"]:
+			var shape := root.get_node_or_null(n) as CollisionShape3D
+			if shape != null:
+				shape.disabled = true
 
 
 ## Dalle visible de la cour et des alcôves (la collision du sol est celle de l'arène héritée, 60 × 60 m ; la dalle de
@@ -142,7 +161,7 @@ func _build_floor(geo: Node3D) -> void:
 	var relief: Dictionary = GameData.get_domain("arena_fonderie").get("relief", {})
 	StoneRelief.apply(mat, relief.get("floor", {}))
 	# Sol PBR (rendu AAA, 2026-12-07) : vraies textures CC0 à la place des aplats ci-dessus (`arena_fonderie.json > floor`)
-	var pbr := PbrFloor.make(GameData.get_domain("arena_fonderie").get("floor", {}), half)
+	var pbr := PbrFloor.make(_floor_cfg, half)
 	mi.material_override = pbr if pbr != null else mat
 	body.add_child(mi)
 

@@ -26,6 +26,8 @@ const UiFonts := preload("res://src/core/ui_fonts.gd")
 var wave_manager: Node
 ## Écran de pause v3 (pause_sheet.gd, `hud.json > forged_hud.enabled`) : fiche du héros et bilan ; null sinon.
 var sheet: Control
+## Plaque du centre (sous-écrans : options, combos, confirmation) ; cachée sur l'écran principal de la fiche v3.
+var _centre_plate: Control
 var _shade: ColorRect
 var _root: Control
 var _main: VBoxContainer
@@ -193,6 +195,9 @@ func _show(panel: Control) -> void:
 		p.visible = p == panel
 	if sheet != null:
 		sheet.visible = panel == _main
+		# Fiche v3 : la plaque du centre n'a plus de contenu sur l'écran principal (le menu est dans la fiche) ; visible,
+		# elle dessinait un vieux rond au milieu de l'écran (retour de Juan David du 2026-12-15)
+		_centre_plate.visible = panel != _main
 
 
 func _build() -> void:
@@ -222,8 +227,7 @@ func _build() -> void:
 	_main.add_child(_coop_note)
 	_button(_main, tr("pause.resume"), close)
 	_suspend_button = Button.new()
-	_suspend_button.custom_minimum_size = Vector2(420, 52)
-	_suspend_button.add_theme_font_size_override("font_size", 28)
+	_style_entry(_suspend_button)
 	_suspend_button.pressed.connect(_suspend)
 	_main.add_child(_suspend_button)
 	_match_buttons.append(_suspend_button)
@@ -296,6 +300,7 @@ func _build_sheet() -> void:
 	# MOUSE_FILTER_PASS (défaut des Container), ils gardaient tous les clics et le menu de gauche ne répondait plus
 	# (bug du 2026-12-15). Ils laissent passer la souris ; les boutons des sous-écrans la reçoivent toujours.
 	var plate := _main.get_parent().get_parent() as Control
+	_centre_plate = plate
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	(plate.get_parent() as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_main.get_parent().remove_child(_main)
@@ -368,26 +373,48 @@ func _open_combos() -> void:
 
 func _panel(parent: Control, title: String) -> VBoxContainer:
 	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(420, 0)
-	box.add_theme_constant_override("separation", 12)
+	box.custom_minimum_size = Vector2(460, 0)
+	box.add_theme_constant_override("separation", 2)
 	parent.add_child(box)
+	# Titre aligné à gauche sur la marge des entrées, trait fin dessous (refonte du 2026-12-14 : plus de titre centré
+	# géant dans un cadre orné ; même langage que l'accueil).
 	var t := Label.new()
-	t.text = title
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.text = title.to_upper()
 	t.theme_type_variation = &"HeaderLabel"
-	t.add_theme_font_size_override("font_size", 60)
+	t.add_theme_font_size_override("font_size", 44)
+	t.add_theme_constant_override("outline_size", 0)
 	box.add_child(t)
+	var rule := ColorRect.new()
+	rule.color = Color(UiTheme.LINE, 0.22)
+	rule.custom_minimum_size.y = 1
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(rule)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 4
+	box.add_child(gap)
 	return box
 
 
 func _button(parent: Control, text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(420, 52)
-	b.add_theme_font_size_override("font_size", 28)
+	_style_entry(b)
 	b.pressed.connect(action)
 	parent.add_child(b)
 	return b
+
+
+## Entrée du menu pause : texte seul aligné à gauche, bandeau acier pâle au focus (variation `MenuItem` de l'accueil,
+## en plus petit : la liste compte jusqu'à neuf entrées).
+func _style_entry(b: Button) -> void:
+	b.theme_type_variation = &"MenuItem"
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(460, 46)
+	b.add_theme_font_size_override("font_size", 24)
+	# Un seul état actif : le survol de la souris déplace le focus (comme à l'accueil)
+	b.mouse_entered.connect(func() -> void:
+		if not b.disabled and b.is_visible_in_tree():
+			b.grab_focus())
 
 
 func _abandon() -> void:
@@ -399,6 +426,15 @@ func _abandon() -> void:
 ## « Abandonner » confirmé. Solo : défaite (l'écran de fin s'affiche). Coop : le joueur local a quitté la partie, qui
 ## continue sans lui ; il retourne au hub (sauf s'il était le dernier : défaite et écran de fin, comme en solo).
 func _abandon_and_leave() -> void:
+	# Débordement en local (plan PvP lot 6) : l'abandon termine la partie, l'écran de fin PvP dit « Partie abandonnée »
+	# et ramène à l'accueil ou au salon (les bots ne continuent pas sans joueur, pas de détour par le hub)
+	var versus: Variant = wave_manager.get("versus") if wave_manager != null else null
+	var server: Variant = wave_manager.get("server") if wave_manager != null else null
+	if versus is Node and is_instance_valid(versus) and (versus as Node).has_method("abandon_local") \
+			and not (server is Node and (server as Node).has_meta(&"online_match")):
+		close()
+		(versus as Node).call("abandon_local")
+		return
 	var solo := _is_solo()
 	_abandon()
 	if solo or (wave_manager != null and bool(wave_manager.get("game_over"))):

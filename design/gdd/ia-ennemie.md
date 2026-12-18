@@ -72,7 +72,7 @@ dos, envoie un Pétard exploser chez ses copains. Quand il encaisse, il sait ce 
 11. **Rythme de pensée.** La décision (choix de cible, changement d'état) tourne à 20 Hz (tous les 3 ticks, répartis
     entre les ennemis) ; le mouvement et les zones actives tournent à 60 Hz.
 
-### Les types du biome 1 (4 du MVP + le Fissureur)
+### Les types du biome 1 (4 du MVP + le Fissureur + le Soigneur + le Volant)
 
 | Type | Rôle | Comportement | Attaque (préparation → active → récupération) | Contre de maîtrise |
 |---|---|---|---|---|
@@ -81,6 +81,8 @@ dos, envoie un Pétard exploser chez ses copains. Quand il encaisse, il sait ce 
 | **Tank** (nouveau) | Tank à bouclier | Avance lentement face au héros ; bouclier frontal (120°) qui réduit de 80 % les dégâts venant de face | Lève le bouclier 0,8 s → coup de bouclier en cône 90°, 2,2 m, 20 phys., gros recul → **1,0 s dos exposé** | Le contourner ; frapper pendant la récupération ; la **lame boomerang au retour** le touche dans le dos |
 | **Pétard** (nouveau) | Kamikaze | Fonce (6 m/s) ; à 2,5 m, s'arrête et allume sa mèche | Clignote de plus en plus vite 1,0 s → explosion 3 m, 30 feu, touche **héros et ennemis** → meurt | Le tuer avant la mèche (12 PV) ; s'éloigner au dash ; le **repousser** au finisher dans un groupe d'ennemis |
 | **Fissureur** (2026-12-11, rôle validé par Juan David) | Contrôleur de zone (feu), fouisseur | Bête de roche basse et large ; lent (2,4 m/s), reste entre 4,5 et 8 m, tourne autour du héros | S'enfonce dans le sol 0,8 s → sous terre, caché et intouchable, file vers le héros (5,5 m/s) ; toutes les 0,85 s, fissure annoncée 0,75 s (couloir orange 4 × 1,6 m) là où il va frapper, devant lui → la fissure s'ouvre (0,2 s), 16 feu une fois par zone, brûle 1,4 s (6 feu/s, doux) ; 3 zones (Élite : 4) → ressort et reste vulnérable 1,3 s | Sortir de la zone annoncée ou la traverser au dash ; le frapper à sa sortie (55 PV, 20 armure) |
+| **Soigneur** (2026-12-16, demandé au questionnaire du 13) | Soutien, cible prioritaire | Grand et fin (bâton à lanterne) ; se tient 3 m derrière le centre de ses alliés proches, côté opposé au héros ; seul, à 10 m ; fuit sous 5,5 m (×1,15) | Toutes les 4 s (±10 %), s'il voit un allié blessé à 7 m : immobile 0,9 s, lanterne, colonne de lumière et filaments vers ses cibles → impulsion : jusqu'à 3 alliés regagnent 15 % de leurs PV max → 0,7 s. **Aucune attaque** | Plonger sur lui (16 PV, 0 armure) ; un coup puissant pendant sa préparation l'interrompt : aucun soin |
+| **Volant** (2026-12-17, demandé au questionnaire du 13) | Piqueur aérien (corps à corps) | Créature ailée compacte, très grande envergure ; vole à 1,4 m au-dessus du sol (5 m/s), survole la horde et les obstacles bas, tourne autour du héros à 6,5 m | Toutes les 3,6 s (±15 %), si le héros est entre 3 et 10 m : se cabre 0,85 s (monte de 0,5 m, ailes dressées, yeux et veines rouges, ligne rouge en l'air vers le buste du héros ; visée figée 0,25 s avant) → piqué en ligne droite à 17 m/s vers le point visé (au plus 10 m), 14 phys., recul 7, un coup par héros → **1,3 s posé au sol** (dégâts reçus ×1,25) puis 0,6 s de remontée | Esquiver de côté ou au dash pendant les 0,25 s de visée figée ; le punir au sol ; un coup puissant pendant le cabrage l'abat au sol sans piqué |
 
 **Lecture des fissures du Fissureur (2026-12-13, chantier 5 de l'audit du 12)** : pendant l'annonce, toute la bande
 de 4 × 1,6 m s'assombrit et se fêle depuis le bout arrière, avec un bord net cassé (couloir de télégraphe à 0,08
@@ -89,6 +91,52 @@ rouge sombre contre les parois, croûte sombre qui gagne en refroidissant), plaq
 intérieur des deux côtés, éclats de roche chauds, lueurs. Tout retombe et s'efface sur le dernier cinquième de la
 brûlure. Visuel seulement (`src/vfx/fissure_fx.gd`, `enemies.json > fissureur > fissure_look`) : zones, timings et
 dégâts inchangés.
+
+**Soigneur — règles du soin (2026-12-16, décisions de la tâche de nuit, à valider par Juan David)** :
+- **Cibles** : ennemis vivants à `heal_radius` (7 m, Élite Soigneur ×1,3) blessés d'au moins 5 % de leurs PV max ;
+  jamais lui-même, jamais un boss, jamais un ennemi caché ou intouchable (Fissureur sous terre). Les plus blessés
+  d'abord (part de PV manquante), puis le plus proche, puis la position : choix sans hasard. Au plus 3 (Élite : 4).
+  Les cibles sont retenues au début de la préparation et revérifiées à l'impulsion (morte, partie : ignorée).
+- **Montant** (F6) : `soin = min(f × PVmax, PVmax − PV, c × PVmax − reçu)` avec f = 0,15 (×0,5 sur une cible
+  Élite : ses PV sont ×5), c = 0,6 (plafond cumulé par cible, tous Soigneurs confondus), `reçu` = PV déjà rendus à
+  cette cible. Exemple : Faucheur de vague 10 (≈ 195 PV) à 40 % → +29 PV ; il ne regagnera jamais plus de 117 PV.
+  Un Soigneur peut soigner un autre Soigneur (même plafond) : deux Soigneurs ne se rendent pas immortels.
+- **Lecture** : couleur du soin **nacre** `#E8FFF6` (blanc à peine teinté de menthe, saturation 9 %). Toutes les
+  couleurs de danger et de récompense sont saturées (rouge, vert acide, orange, bleu, violet, or) et le turquoise de
+  l'énergie du Fantassin `#40F2D9` est à 74 % de saturation : la nacre se lit comme « lumière », pas comme une menace.
+  Doublon de forme (daltonisme) : la colonne verticale au-dessus de la lanterne et les filaments tendus vers les
+  corps. Aucun cercle ni disque au sol ; à l'impulsion, des lueurs montent sur chaque corps soigné.
+- **Autorité** : le soin est décidé et appliqué par l'hôte (`enemy_base.gd > receive_heal`), la vie arrive chez
+  l'invité par l'instantané ; les filaments de l'invité visent les alliés que la même règle désigne chez lui (ADR-0005).
+- **Vagues** : débloqué à la vague 7, poids 1, part max 0,12 du budget (coût 2) : 1 Soigneur par vague normale en
+  solo jusqu'à la vague ~17, 2 au-delà ; plus en coop (le budget grandit avec les héros). Il peut être Élite (affixes
+  comme les autres ; Incendiaire : sol en feu à chaque impulsion).
+
+**Volant — règles (2026-12-17, décisions de la tâche de nuit, à valider par Juan David)** :
+- **Touchable partout, à hauteur de lame.** En vol, sa racine est à `fly_height` (1,4 m) au-dessus du sol et sa forme
+  de collision (capsule couchée dans l'axe des ailes, 0,45 m de rayon, qui suit son cap) couvre 1,4 à 2,3 m. Les
+  requêtes des 4 kits l'atteignent sans changer la caméra : secteur de mêlée (jusqu'à 2,2 m), zones (2,4 m), capsules
+  de ruée et projectiles à hauteur de buste (0,9 m + rayon ≥ 0,72 m ; les tirs à tête chercheuse visent la racine
+  + 0,65 m). Ce qui le protège est la distance de l'orbite (hors de portée de mêlée sans dash), pas l'altitude.
+  Option écartée : « touchable seulement par les projectiles en vol » — injuste pour Brèche et le Fantassin, qui
+  n'auraient qu'une fenêtre de 1,3 s par cycle.
+- **Vol** : vitesse verticale = (altitude voulue − altitude) × `climb_gain` (4/s), bornée à 5 m/s en montée et 9 m/s
+  en descente ; altitude mesurée par un rayon vers le sol (au-dessus d'une caisse de 1 m, il vole à 2,4 m ; au-dessus
+  du vide, il garde la dernière hauteur). Les murs de l'arène (collision haute) l'arrêtent ; son orbite reste à 21 m
+  du centre au plus (`leash_radius`). Son masque de collision ne voit que le décor ; les ennemis au sol posent une
+  exception de collision avec lui (ils passent dessous) ; séparation entre volants seulement (2,2 m).
+- **Étapes** (déduites de la phase commune, aucune phase nouvelle) : MOVE = orbite, WINDUP = cabrage, ACTIVE = piqué,
+  RECOVER = au sol pendant `ground_time` puis remontée pendant `climb_time`, ÉTOURDI = il tombe au sol. Seul le piqué
+  blesse (capsule balayée au centre du corps, rayon 0,75 m).
+- **Lisibilité** : rouge du corps à corps `#E0331F` (le piqué est un coup de mêlée). Doublon de forme : la ligne de
+  piqué est un fuseau EN L'AIR du corps au buste du héros (jamais au sol), le cabrage et les ailes dressées, puis une
+  traînée et les ailes repliées pendant le piqué. Emplacement au sol : la vraie ombre portée de ses ailes (la tache
+  d'ombre dessinée a été refusée le 2026-12-14) et ses serres pendantes. Aucun cercle ni éclair au sol ; à l'impact,
+  poussière et éclats qui jaillissent.
+- **Autorité** : position (Y comprise : l'instantané quantifie y sur 16 bits) et dégâts décidés par l'hôte ; l'invité
+  reçoit la phase et rejoue les poses, la ligne (vers le héros le plus proche chez lui) et la traînée (ADR-0005).
+- **Vagues** : débloqué à la vague 8, poids 1, part max 0,12 du budget (coût 2) : 1 à 2 Volants par vague en solo.
+  Élite : préparation ×1,15, rayon du piqué ×1,3, temps au sol ×0,75 (jamais interrompu, règle 8).
 
 Précisions : un Pétard tué **pendant** sa mèche explose immédiatement à sa position ; tué avant, il n'explose pas. Le
 bouclier du Tank ne bloque pas le dos ni les dégâts de zone (explosions, sol en feu).
@@ -162,6 +210,17 @@ est ≤ 60°. Dégât de face, non-zone : `D × 0,2` ; sinon `D` (puis résistan
 les ennemis (dégâts ×1). Les dégâts aux ennemis comptent comme infligés par le héros qui a tué le Pétard pendant sa mèche
 ou l'a repoussé dans les 2 dernières secondes (pour les effets d'objets et les stats).
 
+**F6 — Soin du Soigneur** : `soin = max(0, min(f × M × e, M − H, c × M − R))`, M = PV max de la cible, H = ses PV,
+R = PV déjà reçus des Soigneurs, f = `heal_fraction` (0,15 ; plage sûre 0,08 – 0,25), e = `elite_target_mult` (0,5)
+si la cible est Élite sinon 1, c = `heal_cap_fraction` (0,6 ; 0,3 – 1,0). Exemple : M = 100, H = 10, R = 50 → 10.
+
+**F7 — Piqué du Volant** : fin `E = A` si `|A − S|xz ≤ Dmax`, sinon `E = S + (A − S)xz × Dmax / |A − S|xz` (hauteur
+de A gardée) ; durée `T = max(|E − S| / v, Tmin)`, vitesse constante `(E − S) / T`. S = position au départ du piqué,
+A = pieds du héros figés `aim_lock` s avant, Dmax = `dive_max_distance` (10 m ; 8 – 12), v = `dive_speed` (17 m/s ;
+12 – 22), Tmin = `dive_min_time` (0,2 s). Exemple : S à 6,5 m et 1,9 m de haut → |E − S| ≈ 6,8 m → T ≈ 0,4 s.
+Vitesse verticale hors piqué : `vy = clamp((sol + h − y) × g, −9, 5)`, h = 1,4 (orbite, remontée), 1,9 (cabrage), 0
+(au sol, étourdi), g = `climb_gain` (4/s ; 2 – 8). Dégâts reçus au sol : × `grounded_damage_mult` (1,25 ; 1 – 1,5).
+
 ### Valeurs de base (`assets/data/enemies.json`, avant multiplicateur de vague)
 
 | Type | PV | Vitesse (m/s) | Dégâts | Armure | Résistances notables | `kr` | XP |
@@ -171,6 +230,8 @@ ou l'a repoussé dans les 2 dernières secondes (pour les effets d'objets et les
 | Tank | 70 | 2,8 | 20 phys. | 40 | physique +25 % | 0,5 | 3 |
 | Pétard | 12 | 6,0 | 30 feu | 0 | feu +50 % | 0 | 1 |
 | Fissureur | 55 | 2,4 | 16 feu par zone (+ 6/s brûlure) | 20 | feu +50 %, givre −25 % | 0,4 | 4 |
+| Soigneur | 16 | 3,6 | aucun (soigne 15 % des PV max, 3 alliés, toutes les 4 s) | 0 | faille −20 % | 0 | 3 |
+| Volant | 22 | 5,0 (vol) | 14 phys. (piqué) | 0 | foudre −25 % | 0 | 3 |
 
 ## Edge Cases
 
@@ -182,6 +243,15 @@ ou l'a repoussé dans les 2 dernières secondes (pour les effets d'objets et les
 - **Pétard qui explose sur un Pétard** : réaction en chaîne autorisée, chaque explosion au tick suivant (pas de boucle dans un tick).
 - **Interruption d'un Élite** : jamais (règle 8), même avec un recul énorme.
 - **Orbe renvoyé sur le Tireur qui l'a tiré** : autorisé, ×2 dégâts.
+- **Soigneur sans allié blessé** : il ne prépare rien et attend en retrait (la recharge reste prête) ; sans héros, il
+  revient au centre comme les autres. Fuite contre le bord : au-delà de 16 m du centre il longe le bord au lieu de
+  sortir. Allié mort ou sorti du rayon pendant la préparation : ignoré à l'impulsion (les autres sont soignés).
+- **Volant** : héros sorti de 3 – 10 m → pas de piqué, il continue d'orbiter ; héros qui dashe pendant les 0,25 s de
+  visée figée → le piqué finit au point visé, sans dégât, et il reste au sol (punissable) ; héros mort ou sans cible
+  pendant le cabrage → il tombe au sol comme interrompu ; piqué contre un mur → il s'arrête au mur et se pose ;
+  projeté contre un mur et étourdi en vol → il tombe (au-dessus du vide de la Fonderie : chute hors de l'arène, mort
+  sans gemme) ; cabrage d'un Élite : jamais interrompu ; un Soigneur peut le soigner ; plusieurs volants s'écartent
+  entre eux (2,2 m) mais jamais des ennemis au sol qu'ils survolent.
 - **Trop d'ennemis** : au-delà de 60 ennemis vivants, Vagues retarde les apparitions (budget de performance).
 - **Écarts avec le code actuel** : un seul joueur (`get_first_node_in_group("player")`) ; le bond touche par distance,
   pas par zone balayée ; dégâts infligés par `take_hit` sans le pipeline de Combat (types, armure) ; `randf()` global dans
@@ -214,6 +284,12 @@ récupération, zone, dégâts, type) ; signaux `died(enemy, killer)`, `phase_ch
 | Mèche du Pétard | 1,0 s | 0,7 – 1,4 | Temps pour réagir |
 | Multiplicateurs d'Élite | ×5 / ×1,5 / ×8 | — | Menace et récompense |
 | Plafond d'ennemis vivants | 60 | 40 – 100 | Performance |
+| Soin du Soigneur (part, plafond, rayon, cadence) | 15 % / 60 % / 7 m / 4 s | 8 – 25 % / 30 – 100 % / 5 – 10 m / 3 – 6 s | Usure des combats sans plonger sur lui |
+| Fuite du Soigneur (distance, vitesse) | 5,5 m / ×1,15 | 4 – 8 m / ×1 – 1,4 | Coût de la plongée sur lui |
+| Volant : altitude, rayon d'orbite | 1,4 m / 6,5 m | 1,0 – 1,8 m / 5 – 9 m | Au-delà de 1,8 m, les ruées (0,9 m + 0,72) ne l'atteignent plus |
+| Volant : cabrage, visée figée, recharge | 0,85 s / 0,25 s / 3,6 s | 0,6 – 1,2 / 0,15 – 0,4 / 2,5 – 5 s | Lisibilité et fréquence des piqués |
+| Volant : piqué (vitesse, portée, dégâts) | 17 m/s / 10 m / 14 | 12 – 22 / 8 – 12 / 10 – 20 | Danger d'un piqué raté par le joueur |
+| Volant : fenêtre au sol, bonus de dégâts | 1,3 s / ×1,25 | 0,8 – 2 s / ×1 – 1,5 | Récompense de l'esquive |
 
 ## Visual/Audio Requirements
 
@@ -259,6 +335,8 @@ repoussé dans un groupe est un moment « troll » à rendre jouissif.
 | CA-11 | Affixes | **Étant donné** un Élite Incendiaire puis Instable, **quand** il attaque puis meurt, **alors** un sol en feu de 3 s apparaît (marqué 0,3 s avant) ; l'explosion de foudre arrive 0,8 s après le cercle bleu. | Intégration — `test_affixes.gd` |
 | CA-12 | R9 | **Étant donné** la même graine, **quand** on rejoue 3 vagues avec les mêmes entrées, **alors** les décisions de l'IA (cibles, délais, sens de contournement, affixes) sont identiques ; le lint ne trouve aucun `randf()` dans `src/gameplay/enemies/`. | Intégration — `test_ai_determinism.gd` |
 | CA-13 | R6 | **Étant donné** 20 Faucheurs autour d'un héros, **quand** ils poursuivent, **alors** aucune paire de centres n'est à moins de 1,2 m (tolérance 0,1 m) après 1 s. | Intégration — `test_separation.gd` |
+| CA-15 | Soigneur, F6 | **Étant donné** un Soigneur et un allié à 50 % de PV à 3 m, **quand** l'impulsion part, **alors** l'allié gagne 15 % de ses PV max, jamais au-delà du max ni du plafond 60 % ; jamais lui-même ni un boss ; une préparation interrompue ne soigne pas ; la cadence suit `heal_interval` ; il fuit un héros à 3 m. | Logique + intégration — `tests/unit/enemies/soigneur_test.gd`, `tests/integration/enemies/soigneur_heal_test.gd` |
+| CA-16 | Volant, F7 | **Étant donné** un Volant en vol, **quand** 1,5 s passent, **alors** sa racine est à 1,4 m (±0,15) du sol (2,4 m au-dessus d'une caisse de 1 m) ; **quand** sa recharge finit, **alors** il passe par cabrage → piqué → au sol (altitude < 0,25 m) → remontée → orbite ; le héros reçoit exactement 1 coup, seulement pendant le piqué ; en vol il est trouvé par un secteur de mêlée, un disque de zone et une capsule à 0,9 m de rayon 0,72 ; au sol il subit ×1,25 ; un cabrage interrompu le pose sans dégât ; les ennemis au sol ont une exception de collision avec lui ; à graine égale, même vol ; aucun anneau ni disque, la ligne reste au-dessus de 0,4 m. | Logique + intégration — `tests/unit/enemies/volant_test.gd`, `tests/integration/enemies/volant_dive_test.gd` |
 | CA-14 | R11, perf | **Étant donné** 60 ennemis vivants, **quand** on mesure 600 ticks, **alors** l'IA coûte en moyenne < 2 ms par tick sur la machine cible. | Intégration — mesure de performance |
 
 **Classement** : 8 **Logique** et 6 **Intégration**, tous bloquants pour le MVP. Silhouettes, couleurs et sons des

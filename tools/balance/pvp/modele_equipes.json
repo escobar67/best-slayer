@@ -1,0 +1,30 @@
+{
+	"_doc": "Modèle des équipes du simulateur de Débordement (tools/balance/pvp/debordement_sim.gd). Hypothèses, pas des mesures : voir RESULTATS.md > Limites. Outil d'observation : le jeu ne lit jamais ce fichier.",
+	"step_s": 1.0,
+	"_doc_hero": "Héros moyen (GDD multijoueur-pvp.md A1, build PVP-niveaux, moyenne des 4 héros × 60 % du temps à frapper) : dps_by_minute = [minute, DPS utile sur cible unique] ; level_by_minute = [minute, niveau].",
+	"dps_by_minute": [[0.0, 36.0], [5.0, 94.0], [15.0, 293.0], [25.0, 706.0]],
+	"level_by_minute": [[0.0, 1.0], [5.0, 7.0], [15.0, 14.0], [25.0, 21.0]],
+	"_doc_profiles": "Profil d'équipe : dps_mult × DPS moyen ; clear_eff = part de ce DPS convertie en PV de vague retirés (zone et trajets compris ; calé sur production/audits/2026-11-30-equilibrage.md) ; kills_per_s = plafond de kills par héros ; death_per_min, duel, level_mult : voir RESULTATS.md.",
+	"profiles": {
+		"fort": {"dps_mult": 1.3, "clear_eff": 1.0, "kills_per_s": 1.6, "death_per_min": 0.05, "duel": 1.3, "level_mult": 1.1},
+		"moyen": {"dps_mult": 1.0, "clear_eff": 0.75, "kills_per_s": 1.2, "death_per_min": 0.1, "duel": 1.0, "level_mult": 1.0},
+		"faible": {"dps_mult": 0.7, "clear_eff": 0.55, "kills_per_s": 0.85, "death_per_min": 0.2, "duel": 0.75, "level_mult": 0.9}
+	},
+	"_doc_pressure": "Morts chez soi : death_per_min × (monstres vivants / ref_alive). Pétard (de vague ou envoyé) : explose seul après petard_life_s s, sans kill.",
+	"ref_alive": 12.0,
+	"petard_life_s": 6.0,
+	"_doc_invasion": "Invasion : travel_s pour atteindre le Fanal adverse (ou la fosse) ; duel entre héros présents : un héros en tue un autre en duel_ttk_s s en moyenne (÷ rapport de force, × nombre) ; chaque monstre de la moitié envahie ajoute monster_harass_per_s de risque de mort par seconde à l'envahisseur.",
+	"travel_s": 7.0,
+	"duel_ttk_s": 9.0,
+	"monster_harass_per_s": 0.0006,
+	"_doc_uptime": "Part du temps passée à frapper : envahisseur sur le Fanal seul (fanal_uptime_free) ou gêné par un défenseur (fanal_uptime_fought) ; défenseur sur ses vagues pendant qu'un envahisseur est chez lui (defender_clear_share).",
+	"fanal_uptime_free": 0.8,
+	"fanal_uptime_fought": 0.4,
+	"defender_clear_share": 0.4,
+	"_doc_boss": "Boss commun : boss_death_per_s = risque de mort par seconde d'un héros dans la fosse ; boss_min_minute_share = part des PV du boss qu'une équipe estime pouvoir retirer pour y aller (sinon elle joue la Brèche normalement).",
+	"boss_death_per_s": 0.004,
+	"_doc_sends": "Envois : l'équipe achète dès que possible le premier envoi abordable de send_cycle, à tour de rôle (comme les bots du jeu, debordement_director.gd > _auto_send) ; malédictions et cadeau hors modèle.",
+	"send_cycle": ["pack", "barrage", "petards", "wall", "champion"],
+	"_doc_strategies": "Stratégie d'invasion à chaque Brèche : deux = les deux héros envahissent ; un = un envahit, un défend ; aucun = personne n'envahit. Aux Brèches du boss commun, les envahisseurs vont au boss. mixed_strategies = tirage par partie pour les profils.",
+	"mixed_strategies": ["deux", "un", "aucun"]
+}

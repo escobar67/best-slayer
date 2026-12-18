@@ -70,6 +70,9 @@ const NetLobby := preload("res://src/net/net_lobby.gd")
 const NetTick := preload("res://src/net/net_tick.gd")
 const NetRequests := preload("res://src/net/net_requests.gd")
 const NetStats := preload("res://src/net/net_stats.gd")
+const MatchMath := preload("res://src/gameplay/match/match_math.gd")
+const PvpRewind := preload("res://src/net/pvp_rewind.gd")
+const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 
 const NODE_NAME := "NetSession"
 const GROUP := &"net_session"
@@ -283,6 +286,20 @@ var _lag_queue: Array = []
 var _loss: RefCounted
 ## Fermeture du jeu demandée (audit point 10) : l'adieu est parti, le jeu se ferme au bout de `quit_delay_s`.
 var _quitting := false
+## Outil de mesure PvP (tools/net/mesure_pvp.gd) : reçoit les relevés des invités (`on_guest_report`) ; null en jeu.
+var pvp_probe: Object
+## Débordement, hôte (lot 10) : rembobinage des coups héros → héros (`pvp_rewind.gd`) ; null hors PvP en ligne.
+var pvp_rewind: RefCounted
+## Aller-retour mesuré par l'application (ms), latence simulée comprise : par emplacement chez l'hôte (`_rpc_pong`),
+## le sien chez l'invité (recopié de l'hôte dans `_rpc_ping`). Sert au rembobinage PvP et à l'outil de mesure.
+var app_rtt_ms := {}
+var my_rtt_ms := 0.0
+## Émis à chaque aller-retour mesuré (hôte : emplacement de l'invité ; invité : 0).
+signal rtt_measured(slot: int, rtt_ms: float)
+var _ping_next_ms := 0
+## Invité, Débordement : avance de son compte de ticks sur celui de l'hôte (NO_LEAD : pas encore reçue).
+const NO_LEAD := -2147483648
+var pvp_tick_lead := NO_LEAD
 
 # Modules de la session (audit AAA 2026-12-09, constat 24) : poignée de main et connexions (`net_auth.gd`),
 # reconnexion, reprise et gains de méta (`net_resume.gd`), salon et démarrage (`net_lobby.gd`), boucle à tick fixe et
@@ -673,6 +690,12 @@ func _reset() -> void:
 ## Oublie tout ce qui tient à la partie (démarrage, réplication, reconnexion, prédiction, journal) ; la session, ses
 ## joueurs et le salon restent (`_back_to_lobby`, et `_reset` qui ferme le reste).
 func _clear_match() -> void:
+	if pvp_rewind != null and HitQuery.rewind == pvp_rewind:
+		HitQuery.rewind = null
+	pvp_rewind = null
+	app_rtt_ms = {}
+	my_rtt_ms = 0.0
+	pvp_tick_lead = NO_LEAD
 	_my_choice = {}
 	_lobby_after_cut = false
 	_noted_run = {}
@@ -954,7 +977,10 @@ func start_match(mode: String, difficulty: String, seed_value := 0) -> Error:
 static func setup_for(base: Dictionary, slot: int) -> Dictionary:
 	var players: Array = []
 	for p: Dictionary in base.get("players", []):
-		players.append({"slot": int(p["slot"]), "hero_id": str(p["hero_id"]), "me": int(p["slot"]) == slot})
+		var entry := {"slot": int(p["slot"]), "hero_id": str(p["hero_id"]), "me": int(p["slot"]) == slot}
+		if bool(p.get("bot", false)):
+			entry["bot"] = true   # Débordement : emplacement tenu par un bot de l'hôte (lot 10)
+		players.append(entry)
 	return {"seed": int(base.get("seed", 0)), "mode": str(base.get("mode", "")),
 		"difficulty": str(base.get("difficulty", "")), "map": str(base.get("map", "")), "players": players}
 
@@ -966,7 +992,10 @@ static func parse_setup(data: Dictionary, my_slot_value: int, max_players := 4, 
 	if not (data.get("seed") is int and data.get("mode") is String and data.get("difficulty") is String
 			and data.get("players") is Array and data.get("map") is String):
 		return {}
-	if not online_maps(maps if not maps.is_empty() else GameData.get_domain("arena_maps")).has(str(data["map"])):
+	var pvp := str(data["mode"]) == NetLobby.PVP_MODE
+	if pvp != (str(data["map"]) == NetLobby.PVP_MAP):
+		return {}   # la carte du Débordement ne se joue que dans son mode, et ce mode que sur elle
+	if not pvp and not online_maps(maps if not maps.is_empty() else GameData.get_domain("arena_maps")).has(str(data["map"])):
 		return {}
 	var players: Array = []
 	var seen: Array[int] = []
@@ -980,11 +1009,15 @@ static func parse_setup(data: Dictionary, my_slot_value: int, max_players := 4, 
 			return {}
 		seen.append(slot)
 		var me := bool((p as Dictionary).get("me", false))
+		var is_bot: bool = pvp and (p as Dictionary).get("bot") is bool and bool(p["bot"])
 		if me:
 			mine += 1
-			if slot != my_slot_value:
+			if slot != my_slot_value or is_bot:
 				return {}
-		players.append({"slot": slot, "hero_id": hero, "me": me})
+		var entry := {"slot": slot, "hero_id": hero, "me": me}
+		if is_bot:
+			entry["bot"] = true
+		players.append(entry)
 	if mine != 1 or players.size() > max_players or str(data["mode"]).is_empty():
 		return {}
 	return {"seed": int(data["seed"]), "mode": str(data["mode"]), "difficulty": str(data["difficulty"]),
@@ -1005,6 +1038,8 @@ static func online_maps(maps: Dictionary) -> Array[String]:
 ## Exemple : `arena_path("radome")` → "res://src/levels/radome/radome_arena.tscn".
 static func arena_path(map: String) -> String:
 	var maps := GameData.get_domain("arena_maps")
+	if map == NetLobby.PVP_MAP:
+		return MapCatalog.scene(maps, map)   # Débordement : carte du mode PvP, hors de la liste des cartes de coop
 	return MapCatalog.scene(maps, MapCatalog.online_id(maps, map))
 
 
@@ -1013,6 +1048,8 @@ static func is_arena_path(path: String) -> bool:
 	if path == ARENA:
 		return true
 	var maps := GameData.get_domain("arena_maps")
+	if path == MapCatalog.scene(maps, NetLobby.PVP_MAP):
+		return true
 	for id: String in MapCatalog.ids(maps):
 		if MapCatalog.scene(maps, id) == path:
 			return true
@@ -1021,11 +1058,12 @@ static func is_arena_path(path: String) -> bool:
 
 ## Joueurs de MatchSettings pour une partie réseau vue de l'emplacement `local_slot` : héros local = `local_slot`, les
 ## autres sont pilotés par le réseau (jamais des bots locaux). Pure.
-static func match_players(players: Array, local_slot: int) -> Array:
+## `keep_bots` (hôte d'un Débordement) : les emplacements marqués `bot` gardent leur pilote local.
+static func match_players(players: Array, local_slot: int, keep_bots := false) -> Array:
 	var out: Array = []
 	for p: Dictionary in players:
 		out.append({"slot": int(p["slot"]), "hero_id": str(p["hero_id"]), "is_local": int(p["slot"]) == local_slot,
-			"bot": false})
+			"bot": keep_bots and bool(p.get("bot", false))})
 	return out
 
 
@@ -1038,6 +1076,8 @@ func _process(_delta: float) -> void:
 		if p.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
 			p.poll()
 	var now := Time.get_ticks_msec()
+	if not _lag_queue.is_empty():
+		_ticking._flush_lag(now)   # retard simulé livré aussi entre deux ticks (sinon +1 tick d'attente par trajet)
 	_poll_loading(now)
 	_resume._poll_reconnect(now)
 	if _upnp != null and bool(_upnp.call("poll")):
@@ -1045,6 +1085,7 @@ func _process(_delta: float) -> void:
 		public_address = str(_upnp.get("public_address"))
 		lobby_changed.emit()
 	_stats._tick_stats(now)
+	_ticking._send_pings(now)
 	if role == "host" and state == State.LOADING and not _host_launched:
 		var kicked := false
 		for slot: int in registry.call("guest_slots"):
@@ -1082,7 +1123,7 @@ func attach_match(server: Node) -> void:
 	var kept: Array = []
 	for p: Dictionary in setup["players"]:
 		var s := int(p["slot"])
-		if s == SlotRegistry.HOST_SLOT or present.has(s):
+		if s == SlotRegistry.HOST_SLOT or present.has(s) or bool(p.get("bot", false)):
 			slots.append(s)
 			kept.append(p)
 		else:
@@ -1090,7 +1131,7 @@ func attach_match(server: Node) -> void:
 	setup["players"] = kept
 	var settings := get_tree().root.get_node_or_null("MatchSettings")
 	if settings != null:
-		settings.set("players", match_players(kept, SlotRegistry.HOST_SLOT))
+		settings.set("players", match_players(kept, SlotRegistry.HOST_SLOT, true))
 	server.set_meta(&"online_match", true)   # écran de fin : « Rejouer » ramène à l'accueil (hud.gd > replay_target)
 	_resume._begin_multi()
 	server.set("multi_profile", _resume._profile())   # gains de méta de l'hôte appliqués à la fin, avant l'écran de fin (E27)
@@ -1118,6 +1159,10 @@ func attach_match(server: Node) -> void:
 			for s: int in registry.call("guest_slots"):
 				if not (director.call("stock_of", s) as Array).is_empty():
 					_requests._send_shop(s, false))
+	if str(server.get("team_mode")) == "pvp":   # Débordement (lot 10) : coups héros → héros des invités rembobinés
+		pvp_rewind = PvpRewind.new(config, TICKS_PER_SECOND)
+		pvp_rewind.set("server", server)
+		HitQuery.rewind = pvp_rewind
 	_stats._start_running_tools()
 	match_running.emit()
 
@@ -1164,6 +1209,9 @@ func _physics_process(delta: float) -> void:
 	if state != State.RUNNING:
 		return
 	if role == "host":
+		if pvp_rewind != null and is_instance_valid(match_server):
+			# avant la simulation du tick T : positions et fenêtre de duel de la FIN du tick T − 1
+			pvp_rewind.call("record", int(match_server.get("tick")) - 1, match_server.call("heroes"), PvpRewind.PvpHeroCombat.duels_open)
 		_ticking._host_tick()
 	elif role == "guest" and _world != null:
 		_world.call("process", delta, Time.get_ticks_msec())
@@ -1464,14 +1512,50 @@ func _rpc_ended(info: Dictionary) -> void:
 	# Gains de méta de ce joueur AVANT l'écran de fin (il les affiche). L'hôte qui abandonne n'est pas un abandon de
 	# l'invité : ses gains sont gardés (défaite), plan multijoueur E27, Q7 A.
 	var result := str(info["result"])
+	var outcome := int(info["outcome"])
+	var reason := str(info.get("reason", ""))
+	var pvp: Variant = info.get("pvp")
+	if pvp is Dictionary and (pvp as Dictionary).get("winner") is String and (pvp as Dictionary).get("reason") is String \
+			and is_instance_valid(_local_hero) and str(_local_hero.get("pvp_team")) != "":
+		# Débordement (lot 10) : l'hôte donne l'équipe gagnante, ce poste en tire SON résultat (celui de l'hôte est le sien)
+		var mine := pvp_result(str(pvp["winner"]), str(_local_hero.get("pvp_team")), str(pvp["reason"]))
+		outcome = int(mine["outcome"])
+		result = str(mine["result"])
+		reason = str(mine["reason"])
 	_resume._record_guest("lost" if result == "abandoned" else result, info.get("run") if info.get("run") is Dictionary else {})
-	_world.call("end", int(info["outcome"]), result, str(info.get("reason", "")))
+	_world.call("end", outcome, result, reason)
 	notice = {}
 	_expect_arena = false   # l'écran de fin reste, sans changer de scène
 	if LOBBY_RESULTS.has(result) and state == State.RUNNING and not cold:
 		_back_to_lobby()
 	else:
 		leave()   # abandon de l'hôte, ou fin pendant le rechargement après un redémarrage : la session se ferme
+
+
+## Hôte → invité (lot 10) : mesure d'aller-retour par l'application, latence simulée comprise (celle d'ENet l'ignore).
+## Corps dans `net_tick.gd`.
+@rpc("authority", "call_remote", "unreliable_ordered", 1)
+func _rpc_ping(seq: int, rtt_ms: int) -> void:
+	_ticking._rpc_ping(seq, rtt_ms)
+
+
+## Invité → hôte : écho d'un `_rpc_ping`. Corps dans `net_tick.gd`.
+@rpc("any_peer", "call_remote", "unreliable_ordered", 2)
+func _rpc_pong(seq: int) -> void:
+	_ticking._rpc_pong(seq)
+
+
+## Invité : tick de l'hôte du prochain pas de son héros local (Brèches datées). Corps dans `net_tick.gd`.
+func predicted_host_tick() -> float:
+	return _ticking._predicted_host_tick()
+
+
+## Résultat d'une partie de Débordement pour l'équipe `team`, l'équipe `winner` ayant gagné (« » : nul) : mêmes valeurs
+## que `MatchServer.end_pvp` chez l'hôte. Pure. Exemple : `pvp_result("bleu", "bleu", "fanal")["result"]` → "won".
+static func pvp_result(winner: String, team: String, reason: String) -> Dictionary:
+	if winner != "" and winner == team:
+		return {"outcome": MatchMath.Outcome.VICTORY, "result": "won", "reason": ""}
+	return {"outcome": MatchMath.Outcome.DEFEAT, "result": "lost", "reason": "draw" if winner == "" else reason}
 
 
 ## Invité : demande d'un joueur de ce poste à l'hôte (MatchServer.remote > send_request).

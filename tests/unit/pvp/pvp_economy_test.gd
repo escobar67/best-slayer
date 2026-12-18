@@ -50,9 +50,16 @@ func test_sends_unlock_over_time() -> void:
 
 
 func test_send_caps() -> void:
-	assert_bool(Eco.send_allowed([1.0, 10.0, 20.0, 30.0, 40.0], 50.0, 4, cfg)).is_false()
-	assert_bool(Eco.send_allowed([1.0, 10.0, 20.0, 30.0, 40.0], 62.0, 4, cfg)).is_true()
-	assert_bool(Eco.send_allowed([], 100.0, 13, cfg)).is_false()
+	# règle, sur des réglages d'essai : 5 envois par minute glissante, 12 envoyés vivants
+	var caps := {"troll_max_per_60s": 5, "max_sent_alive": 12}
+	assert_bool(Eco.send_allowed([1.0, 10.0, 20.0, 30.0, 40.0], 50.0, 4, caps)).is_false()
+	assert_bool(Eco.send_allowed([1.0, 10.0, 20.0, 30.0, 40.0], 62.0, 4, caps)).is_true()
+	assert_bool(Eco.send_allowed([], 100.0, 13, caps)).is_false()
+	assert_bool(Eco.send_allowed([], 100.0, 12, caps)).is_true()
+	# réglages livrés : le plafond d'envoyés vivants reste sous le plafond de vivants d'une moitié (30)
+	assert_bool(Eco.send_allowed([], 100.0, int(cfg["max_sent_alive"]), cfg)).is_true()
+	assert_bool(Eco.send_allowed([], 100.0, int(cfg["max_sent_alive"]) + 1, cfg)).is_false()
+	assert_int(int(cfg["max_sent_alive"])).is_less(30)
 
 
 func test_lead_tier_has_hysteresis() -> void:
