@@ -68,8 +68,14 @@ void fragment() {
 	vec2 f = fract(uv);
 	float h = hash(cell);
 	vec3 col = mix(block_a, block_b, h);
-	col *= 0.93 + 0.07 * hash(floor(uv * 6.0) + cell);  // grain de la pierre
-	float line = 1.0 - step(0.035, f.x) * step(0.07, f.y);
+	// Anticrénelage (juge extérieur du 2026-12-18 : haut des remparts « pixelisé » de loin) : le grain s'efface quand
+	// une cellule de grain tient sous le pixel, et les joints s'adoucissent sur la largeur d'un pixel
+	vec2 px = fwidth(uv);
+	float grain_fade = 1.0 - clamp(max(px.x, px.y) * 6.0 - 0.5, 0.0, 1.0);
+	col *= 1.0 - 0.07 * grain_fade + 0.07 * grain_fade * hash(floor(uv * 6.0) + cell);  // grain de la pierre
+	float jx = smoothstep(0.035 - px.x, 0.035 + px.x, f.x);
+	float jy = smoothstep(0.07 - px.y, 0.07 + px.y, f.y);
+	float line = 1.0 - jx * jy;
 	col = mix(col, joint, line);
 	// coulures de mousse : bandes verticales sous les joints horizontaux, rares
 	float streak = step(0.82, hash(vec2(cell.x, 7.0))) * (1.0 - f.y) * step(0.5, hash(cell + 3.1));
@@ -84,12 +90,15 @@ void fragment() {
 	if (scan_amount > 0.001) {
 		// UV en mètres de la face, décalés par bloc : deux blocs voisins ne montrent pas le même morceau de pierre
 		vec2 suv = face_m / scan_tile_m + hash(cell) * vec2(3.7, 5.3);
-		vec3 sa = texture(scan_albedo, suv).rgb;
+		// dérivées prises sur les UV continues : le décalage par bloc ne crée plus de points de mip à chaque joint
+		vec2 dx = dFdx(face_m / scan_tile_m);
+		vec2 dy = dFdy(face_m / scan_tile_m);
+		vec3 sa = textureGrad(scan_albedo, suv, dx, dy).rgb;
 		float sl = dot(sa, vec3(0.299, 0.587, 0.114));
 		col *= mix(1.0, clamp(sl / max(scan_mean, 0.05), 0.3, 1.9), scan_amount * (1.0 - line));
-		vec2 sn = texture(scan_normal, suv).rg * 2.0 - 1.0;
+		vec2 sn = textureGrad(scan_normal, suv, dx, dy).rg * 2.0 - 1.0;
 		tilt += vec2(sn.x, -sn.y) * scan_normal_strength * scan_amount;
-		scan_r = mix(0.95, mix(0.8, 1.0, texture(scan_rough, suv).r), scan_amount);
+		scan_r = mix(0.95, mix(0.8, 1.0, textureGrad(scan_rough, suv, dx, dy).r), scan_amount);
 	}
 	vec3 n = relief_normal(axis_u, axis_v, wnorm, tilt);
 	n = FRONT_FACING ? n : -n;   // double face : la face arrière prend la normale opposée
