@@ -4170,7 +4170,7 @@
   `arena_debordement.json > decor_tame`), fût des Brèches en pierre, bannières de laine scannée CC0
   (`pvp_banniere.gdshader`, `tissu_laine_caban/`, `PvpFurniture.emblem`) au lieu des plaques, sur les étendards, les
   Brèches, les étriers de la tour et les contreforts des remparts (`debordement_ramparts.gd`, `layout > ramparts`),
-  ligne médiane (`layout > centre_line`), couverts mi-hauteur (`islands`). data_version 275.
+  ligne médiane (`layout > centre_line`), couverts mi-hauteur (`islands`). data_version 276.
 - 2026-12-18 (Claude, fil « Remplacer la Foreuse par Le Fanal ») :
   **Fumée du Fanal et matières scannées** (demande de Juan David : fumée « trop noire, pas assez réaliste », matériaux
   téléchargés sur l'arène, le décor et la tour). Fumée éclairée grise en volutes (`fanal_look.gd > billow_image`,
