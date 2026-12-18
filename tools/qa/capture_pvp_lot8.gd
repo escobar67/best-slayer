@@ -17,7 +17,11 @@ const Guide := preload("res://src/ui/pvp/pvp_guide_model.gd")
 ## Horloge du mode de chaque scène : début de partie ; 6:40, mini-boss ouvert (6:00) et Brèches fermées.
 const OFFSETS := {"guide_debut": 0.0, "miniboss_annonce": 400.0, "miniboss_arrive": 400.0, "meute_couloir0": 400.0}
 ## Place du héros rouge pour « meute_couloir0 » : de 3/4 avant, entre le mur central et son Fanal.
-const PACK_STAND := Vector3(-7.0, 0.1, 9.0)
+const PACK_STAND := Vector3(-20.0, 0.1, 13.0)
+## Point visé : entre le Fanal (x = −24) et la Meute, pour lire de profil devant / derrière.
+const PACK_LOOK := Vector3(-20.0, 0.0, 0.0)
+## Tangage de la caméra pour « meute_couloir0 » (°) : assez plongeant pour lire où la Meute naît par rapport au Fanal.
+const PACK_PITCH_DEG := -20.0
 ## Recul du héros depuis le point de sortie, vers son Fanal (m) : le mini-boss et le héros dans le même cadre.
 const STEP_BACK_M := 9.0
 ## Cadrage de l'arrivée : tangage de la caméra (°) et décalage de lacet (rad) pour dégager le point de sortie du héros.
@@ -118,10 +122,10 @@ func _process(_d: float) -> bool:
 		if me != null:
 			me.global_position = PACK_STAND
 			me.set("velocity", Vector3.ZERO)
-			var to := Vector3(-24.0, 0.0, 0.0) - PACK_STAND
+			var to := PACK_LOOK - PACK_STAND
 			var arm := me.get("spring_arm") as Node3D
 			if arm != null:
-				arm.rotation.x = deg_to_rad(PITCH_DEG)
+				arm.rotation.x = deg_to_rad(PACK_PITCH_DEG)
 			var pivot := me.get("pivot") as Node3D
 			if pivot != null:
 				var r := pivot.global_rotation
@@ -131,7 +135,7 @@ func _process(_d: float) -> bool:
 			_arrived_at = float(director.call("clock"))
 			for e: Node3D in pack:
 				print("monstre envoyé à ", e.global_position)
-		ready = _arrived_at >= 0.0 and float(director.call("clock")) - _arrived_at >= 1.0
+		ready = _arrived_at >= 0.0 and float(director.call("clock")) - _arrived_at >= 0.4
 	if ready or f > 900:
 		_shot()
 		_index += 1

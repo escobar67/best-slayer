@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-18 (Claude, `/bs-avance`, branche `claude/project-thread-g25eos`, PR 435) : **les envois du Débordement ne
+  naissent plus derrière le Fanal** (reste noté au lot 8). Cause : le couloir 0 (z = 0) de `send_arrival` posait le
+  centre à x = ±26, derrière le Fanal (x = ±24, étriers jusqu'à 4,3 m) : la Meute naissait à 0,5 m de son axe, dans
+  sa collision, côté muret. Correction commune à tous les envois de monstres : `DebordementRules.clear_of_fanal`
+  (appelée par `send_arrival_for`) repousse vers le mur central, z gardé, tout centre dont l'anneau (`sends.spread`)
+  passerait à moins de `sends.fanal_clear_m` (1,5 m, `pvp.json`) de la collision (`fanal_reach` : cylindre ou
+  étriers). Couloir 0 : x = ±26 → ±15,7 ; autres couloirs et mini-boss inchangés. data_version 271. Test de régression
+  `debordement_lot8_rules_test.gd > test_no_sent_monster_spawns_behind_or_inside_the_fanal` (tous envois × 5 couloirs ×
+  8 places de l'anneau), vu rouge sur l'ancien code (90 échecs, 0,5 m) puis vert ; `tests/unit/pvp`,
+  `tests/integration/pvp`, `tests/unit/data` : 363 verts. Capture : scène `meute_couloir0` de
+  `tools/qa/capture_pvp_lot8.gd` → `production/qa/evidence/pvp-envois-fanal/avant|apres/`. Skill `bs-avance` : audit
+  extérieur seulement sur demande (questionnaire du 13).
 - 2026-12-18 (Claude, fil « Refaire le HUD et les menus ») : **image des Talons temporels (Demain-9) enfin visible dans la forge** :
   `forge_sheet.gd > show_weapon` montre `assets/ui/v3/weapon_<héros>.png` quand elle existe, au lieu d'un modèle 3D illisible.
 - 2026-12-17 (Claude, fil « HUD PvP v2 », branche locale `hudpvp-work`, commits NON poussés) : **HUD du Débordement
@@ -4129,10 +4141,6 @@
 - 2026-12-17 (Claude, fil « Prototyper les portails d'apparition tournants ») : **PROTOTYPE portails tournants, carte cachée `proto_portails` seulement** — `src/gameplay/waves/rotating_gates.gd` (logique pure, flux `spawns` de la graine partagée) : 14 points sur l'anneau (20 en mode infini), 2 portails au début puis jusqu'à 7 en vague 20 (paliers `by_wave`) et jusqu'à 15 en mode infini (`endless_*`, aucun mode infini encore), filet de sécurité 6 s, lueur 1 s avant la sortie, ouverture à ≥ 7 m des héros, porte qui attend (héros à < 7 m → pas de sortie, relogée après 4 s), fermeture après 3 groupes ou 8,4-14 s, pas de point répété dans la vague ni à la suivante (règles levées seulement quand tout a servi). Branché par 5 petits crochets dans `wave_manager.gd`, actifs seulement si la carte déclare `rotating_gates.enabled` (`arena_maps.json > proto_portails`). Scène `src/levels/proto_portails/proto_portails_arena.tscn` (héritée de la Cour). Tests `tests/unit/waves/rotating_gates_test.gd`, captures `production/qa/evidence/portails-tournants-*-2026-12-17.png` (`tools/qa/capture_portails_tournants.gd`). Reste : coop en réseau (l'invité ne voit pas les portails : `gate_status` limité à 8 points), sauvegarde de partie suspendue, essai en jeu par Juan David, puis décision de l'étendre aux vraies arènes.
 
 ## En cours
-- 2026-12-18 (Claude, `/bs-avance`, branche `claude/project-thread-g25eos`) : **[En cours] envois du Débordement qui
-  sortent derrière le Fanal** (couloir 0 : `send_arrival` pose le centre à x = 26, le Fanal se tient à 24 avec 4,3 m
-  d'étriers : la meute naît dans sa collision, côté muret). Correction : tout point d'arrivée trop près du Fanal visé
-  est repoussé devant lui, vers le mur central.
 - 2026-12-17 (Claude, fil « Remplacer la Foreuse par Le Fanal », branche `claude/project-thread-j1wacp`) :
   **[En cours] la Foreuse devient Le Fanal** (choix de Juan David : même règles, nom et look neufs, « pas d'aspect forge »).
   Étape 1 (cette PR) : tour-lanterne gothique `tools/blender/pvp/build_fanal.py` → `assets/models/pvp/prp_fanal.glb`
