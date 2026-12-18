@@ -293,3 +293,13 @@ func test_underglow_layer_drives_the_shader_and_photosensitive_mode_halves_it() 
 	energies.sort()
 	assert_array(energies).is_equal([0.0, 1.0, 2.0])
 	_free_pool(host)
+
+
+# Juge visuel PvP du 2026-12-16 : « arc orange plat au sol, croissants plats » (Pétard, cadeau empoisonné). L'explosion
+# ne pose plus aucune planche à plat sur le sol (billboard 2) : souffle en volume (flammes, poussière face caméra).
+func test_explosion_has_no_flat_layer_on_the_ground() -> void:
+	var sheets: Dictionary = _cfg()["sheets"]
+	for l: Dictionary in _cfg()["effects"]["explosion"]:
+		var s: Dictionary = sheets[str(l["sheet"])]
+		assert_int(int(s.get("billboard", 0))).override_failure_message(
+			"couche « %s » posée à plat au sol" % l["sheet"]).is_not_equal(2)
