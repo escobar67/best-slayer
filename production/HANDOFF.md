@@ -20,7 +20,7 @@
   qui fonce. Musique CC0 `music/pvp_lobby.ogg` (thème `pvp_lobby`) et sons `pvp_lobby_swap/fuse/horn` (CC0, crédits).
   `HeroStage.make_model` extrait (salon et écran de héros). API et tests du salon inchangés. Réglages
   `hud.json > pvp_menus > lobby` (`plates`, `stage`). Captures `tools/qa/capture_salon_pvp.gd` (≈ 15 min) →
-  `production/qa/evidence/salon-pvp/`. Reste : écoute de la musique par Juan David ; plan de lancement non capturé.
+  `production/qa/evidence/salon-pvp/`. data_version 277. Reste : écoute de la musique par Juan David ; plan de lancement non capturé.
 - 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **vagues du PvP au rythme de chaque équipe** (retour de partie
   de Juan David : « le temps d'attente est monstrueusement long » ; il a choisi « vague suivante dès le ménage » sur
   carte). `src/gameplay/pvp/pvp_wave_pacer.gd` : moitié vidée → vague suivante 6 s plus tard
