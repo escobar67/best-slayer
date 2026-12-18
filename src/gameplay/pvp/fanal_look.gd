@@ -22,6 +22,7 @@ const FonderieDecor := preload("res://src/levels/fonderie/fonderie_decor.gd")
 const MATTER_SHADER := preload("res://assets/shaders/fanal_matiere.gdshader")
 const GLASS_SHADER := preload("res://assets/shaders/fanal_verre.gdshader")
 const FLAME_SHADER := preload("res://assets/shaders/fanal_flamme.gdshader")
+const LIGHT_POOL_SHADER := preload("res://assets/shaders/fx_light_pool.gdshader")
 const DEFAULT_MODEL := "res://assets/models/pvp/prp_fanal.glb"
 const PBR := "res://assets/textures/pbr/"
 ## Textures CC0 de chaque matière du modèle (dossier de `assets/textures/pbr/`).
@@ -47,12 +48,17 @@ var panes: Array[Node3D] = []
 var _static: Node3D
 var _cradle: Node3D
 var _spire: Node3D
+## Tête de la tour (lanterne, vitraux, flèche) : pivot au plancher de la lanterne, elle penche quand le Fanal tombe.
+var _head: Node3D
 var _flame_root: Node3D
 var _flame_core: MeshInstance3D
 var _flame_halo: MeshInstance3D
 var _flame_glow: MeshInstance3D
 var _flame_light: OmniLight3D
 var _rift_light: OmniLight3D
+## Flaque de lumière violette au pied de la tour (fx_light_pool : jamais un anneau) et sa lumière rasante.
+var _rift_pool: MeshInstance3D
+var _rift_ground: OmniLight3D
 var _mats := {}
 var _pane_rest: Array[Transform3D] = []
 var _pane_t: Array[float] = []
@@ -181,6 +187,9 @@ static func faille_energy(p_pressure: float, c: Dictionary) -> float:
 func build(p_cfg: Dictionary) -> bool:
 	cfg = p_cfg
 	name = "Fanal"
+	# Tour plus haute que les remparts (juge extérieur du 2026-12-18) : échelle du modèle, la collision suit `layout`
+	var ls: Array = cfg.get("look_scale", [1.0, 1.0, 1.0])
+	scale = Vector3(float(ls[0]), float(ls[1]), float(ls[2]))
 	var path := str(cfg.get("model", DEFAULT_MODEL))
 	if not ResourceLoader.exists(path):
 		push_warning("Fanal : modèle absent (%s)" % path)
@@ -204,7 +213,16 @@ func build(p_cfg: Dictionary) -> bool:
 		_static.add_child(mi)
 	scene.free()
 	_cradle = _static.get_node_or_null("nacelle") as Node3D
-	_spire = _static.get_node_or_null("fleche") as Node3D
+	# Tête : lanterne, vitraux et flèche sous un pivot posé au plancher de la lanterne
+	_head = Node3D.new()
+	_head.name = "Tete"
+	_head.position = Vector3(0.0, float(cfg.get("lantern_floor_m", 7.0)), 0.0)
+	_static.add_child(_head)
+	for hn: Node in _static.get_children():
+		var hs := str(hn.name)
+		if hs == "lanterne" or hs == "fleche" or hs.begins_with("vitre_"):
+			_reparent(hn as Node3D, _head)
+	_spire = _head.get_node_or_null("fleche") as Node3D
 	if _spire != null:
 		_spire_rest = _spire.transform
 	for i in 8:
@@ -415,9 +433,18 @@ func _apply() -> void:
 		var lean := deg_to_rad(float(cfg.get("silhouette_spire_lean_deg", 9.0))) * _ease(_lean_t)
 		lean = maxf(lean, deg_to_rad(float(cfg.get("collapse_spire_tilt_deg", 38.0))) * dead)
 		var sink := float(cfg.get("collapse_spire_drop_m", 1.2)) * dead
+		# Toit arraché à la chute : la flèche glisse hors de la lanterne et finit à terre, couchée
+		var throw: Array = cfg.get("collapse_spire_throw_m", [0.0, 0.0])
+		var off := Vector3(float(throw[0]), 0.0, float(throw[1])) * dead
 		_spire.transform = _spire_rest * Transform3D(Basis(Vector3(1, 0, 0.35).normalized(), lean), Vector3(0.0, -sink, 0.0))
+		_spire.position += off
+	if _head != null:
+		# Lanterne qui penche sur sa cage quand le Fanal tombe (silhouette cassée, lisible de loin)
+		var tilt := deg_to_rad(float(cfg.get("collapse_head_tilt_deg", 0.0))) * dead
+		_head.basis = Basis(Vector3(0.35, 0, 1).normalized(), tilt)
 	# Faille : hauteur atteinte, énergie, pulsation au débordement ; tablettes de runes
-	var fe := faille_energy(pressure, cfg) * (1.0 - dead) * (1.0 + 0.35 * _jolt) * pulse
+	# Les veines restent sur le Fanal tombé (atténuées par `collapse_rift_keep`) : la pression ne s'efface pas à la mort
+	var fe := faille_energy(pressure, cfg) * (1.0 - dead * (1.0 - float(cfg.get("collapse_rift_keep", 0.6)))) * (1.0 + 0.35 * _jolt) * pulse
 	var ground := global_position.y if is_inside_tree() else 0.0
 	for key: String in _mats:
 		var m := _mats[key] as ShaderMaterial
@@ -435,6 +462,16 @@ func _apply() -> void:
 		_rift_light.light_energy = lerpf(float(re[0]), float(re[1]), k) * (1.0 - dead) * pulse
 		_rift_light.position = Vector3(0.0, maxf(_rift_h - 0.8, 0.6), 0.0)
 		_rift_light.visible = _rift_light.light_energy > 0.01
+	var keep := 1.0 - dead * (1.0 - float(cfg.get("collapse_rift_keep", 0.6)))
+	if _rift_pool != null:
+		var pe: Array = cfg.get("rift_pool_energy", [0.0, 1.2])
+		var pool_e := lerpf(float(pe[0]), float(pe[1]), k) * keep * pulse
+		(_rift_pool.material_override as ShaderMaterial).set_shader_parameter("energy", pool_e)
+		_rift_pool.visible = pool_e > 0.01
+	if _rift_ground != null:
+		var ge: Array = cfg.get("rift_ground_light", [0.0, 3.0])
+		_rift_ground.light_energy = lerpf(float(ge[0]), float(ge[1]), k) * keep * pulse
+		_rift_ground.visible = _rift_ground.light_energy > 0.01
 	if _plume != null:
 		_plume.emitting = over
 		_plume.position.y = _rift_h
@@ -568,6 +605,47 @@ func _build_lights() -> void:
 	_rift_light.shadow_enabled = false
 	_rift_light.light_specular = 0.0
 	add_child(_rift_light)
+	# Pied de la tour : la pression se lit aussi au sol, en flaque de lumière diffuse (jamais un cercle)
+	var rift := DangerPalette.role_color("rift")
+	_rift_pool = MeshInstance3D.new()
+	_rift_pool.name = "FlaqueFaille"
+	var pq := QuadMesh.new()
+	var pr := float(cfg.get("rift_pool_radius_m", 4.0))
+	pq.size = Vector2(pr * 2.0, pr * 2.0)
+	pq.orientation = PlaneMesh.FACE_Y
+	_rift_pool.mesh = pq
+	var pm := ShaderMaterial.new()
+	pm.shader = LIGHT_POOL_SHADER
+	pm.set_shader_parameter("color", rift)
+	pm.set_shader_parameter("falloff", 2.4)
+	_rift_pool.material_override = pm
+	_rift_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rift_pool.position = Vector3(0.0, 0.06, 0.0)
+	add_child(_rift_pool)
+	_rift_ground = OmniLight3D.new()
+	_rift_ground.name = "LueurFailleSol"
+	_rift_ground.light_color = rift
+	_rift_ground.omni_range = pr + 1.0
+	_rift_ground.omni_attenuation = 1.6
+	_rift_ground.shadow_enabled = false
+	_rift_ground.light_specular = 0.0
+	_rift_ground.position = Vector3(0.0, 0.7, 0.0)
+	add_child(_rift_ground)
+	# Contre-jour lunaire (juge extérieur du 2026-12-18 : la tour doit se détacher des remparts) : lumière froide,
+	# sans ombre, haute et derrière la tour (côté opposé au centre), qui dessine son liseré vu de la cour.
+	var moon: Dictionary = cfg.get("moon_rim", {})
+	if not moon.is_empty():
+		var ml := OmniLight3D.new()
+		ml.name = "ContreJour"
+		ml.light_color = Color(str(moon.get("color", "#9FB4D8")))
+		ml.light_energy = float(moon.get("energy", 2.0))
+		ml.omni_range = float(moon.get("range_m", 14.0))
+		ml.omni_attenuation = 0.8
+		ml.shadow_enabled = false
+		ml.light_specular = float(moon.get("specular", 0.6))
+		var at: Array = moon.get("at", [0.0, 12.0, -5.0])
+		ml.position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+		add_child(ml)
 
 
 static var _smoke_mat: StandardMaterial3D

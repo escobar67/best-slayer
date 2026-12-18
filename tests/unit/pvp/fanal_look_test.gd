@@ -125,7 +125,7 @@ func test_model_has_the_named_parts_for_animation() -> void:
 	var look: Node3D = _fanal().get("look")
 	assert_object(look).is_not_null()
 	assert_int((look.get("panes") as Array).size()).is_equal(PANES)
-	for path: String in ["Fixe/tour", "Fixe/lanterne", "Fixe/fleche", "Fixe/nacelle", "Fixe/contrefort_0",
+	for path: String in ["Fixe/tour", "Fixe/Tete/lanterne", "Fixe/Tete/fleche", "Fixe/nacelle", "Fixe/contrefort_0",
 			"Fixe/pinacle_0", "Fixe/contrefort_0/jauge_0_0", "Fixe/gravats", "Flamme", "LueurFlamme", "LueurFaille"]:
 		assert_object(look.get_node_or_null(path)).override_failure_message("pièce absente : " + path).is_not_null()
 
@@ -137,8 +137,10 @@ func test_tower_is_tall_under_the_triangle_budget() -> void:
 	for mi: MeshInstance3D in (look.get_node("Fixe") as Node3D).find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
 			tris += (mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
-		top = maxf(top, (mi.transform * mi.mesh.get_aabb()).end.y)
-	assert_float(top).is_greater_equal(11.0)
+		# hauteur réelle au-dessus du pied (tête et échelle du look comprises)
+		var rel := look.get_parent_node_3d().global_transform.affine_inverse() * mi.global_transform
+		top = maxf(top, (rel * mi.mesh.get_aabb()).end.y)
+	assert_float(top).is_greater_equal(13.0)
 	assert_int(tris).is_less(60000)
 
 
@@ -197,7 +199,7 @@ func test_pinnacles_break_and_the_spire_leans_at_low_health() -> void:
 	var look: Node3D = _fanal().get("look")
 	var pin := look.get_node("Fixe/pinacle_1") as Node3D
 	var pin_rest := pin.transform
-	var spire := look.get_node("Fixe/fleche") as Node3D
+	var spire := look.get_node("Fixe/Tete/fleche") as Node3D
 	var spire_rest := spire.transform
 	look.call("set_health_ratio", 0.6, true)
 	_settle(look)
@@ -218,7 +220,7 @@ func test_dead_fanal_puts_its_flame_out_and_drops_its_spire() -> void:
 	assert_bool(bool(look.get("collapsed"))).is_true()
 	assert_bool(bool(look.call("is_lit"))).is_false()
 	assert_bool((look.get_node("LueurFlamme") as OmniLight3D).visible).is_false()
-	var spire := look.get_node("Fixe/fleche") as Node3D
+	var spire := look.get_node("Fixe/Tete/fleche") as Node3D
 	assert_float(rad_to_deg(spire.basis.y.angle_to(Vector3.UP))).is_greater_equal(20.0)
 	assert_bool((look.get_node("ColonneFumee") as CPUParticles3D).emitting).is_true()
 
@@ -226,8 +228,10 @@ func test_dead_fanal_puts_its_flame_out_and_drops_its_spire() -> void:
 func test_both_teams_get_the_same_tower_facing_the_centre() -> void:
 	var lr: Node3D = _fanal("rouge").get("look")
 	var lb: Node3D = _fanal("bleu").get("look")
-	assert_float((lr.basis * Vector3.BACK).x).is_equal_approx(1.0, 0.001)
-	assert_float((lb.basis * Vector3.BACK).x).is_equal_approx(-1.0, 0.001)
+	assert_float((lr.basis * Vector3.BACK).normalized().x).is_equal_approx(1.0, 0.001)
+	assert_float((lb.basis * Vector3.BACK).normalized().x).is_equal_approx(-1.0, 0.001)
+	# même échelle des deux côtés (tour agrandie par look_scale)
+	assert_bool(lr.basis.get_scale().is_equal_approx(lb.basis.get_scale())).is_true()
 	assert_int((lr.get("panes") as Array).size()).is_equal((lb.get("panes") as Array).size())
 
 

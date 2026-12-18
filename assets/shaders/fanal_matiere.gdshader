@@ -45,6 +45,8 @@ uniform float rift_mask = 0.0;
 uniform float rift_energy = 1.0;
 uniform float rift_front = 0.45;
 uniform float rift_scale = 2.6;
+// Demi-largeur des veines, en part de cellule (0,028 ≈ 1 cm ; 0,05 ≈ 10 cm de large à rift_scale 0,95)
+uniform float rift_width = 0.028;
 
 varying float world_y;
 
@@ -142,11 +144,12 @@ void fragment() {
 		float c = crack(cuv);
 		// une arête sur deux environ : des veines qui courent, pas un pavage
 		float keep = step(0.45, hash2(floor(cuv * 1.7) + 23.0).x);
-		float vein = (1.0 - smoothstep(0.0, 0.028, c)) * keep;
+		float vein = (1.0 - smoothstep(rift_width * 0.45, rift_width, c)) * keep;
+		float halo = (1.0 - smoothstep(rift_width, rift_width * 2.0, c)) * keep * 0.25;
 		float fine = (1.0 - smoothstep(0.0, 0.012, crack(UV * rift_scale * 2.7 + 5.0))) * step(0.6, hash2(floor(UV * rift_scale * 2.0)).y);
 		float front = smoothstep(0.0, 0.18, under) * (1.0 - smoothstep(0.18, 0.75, under));
 		float breath = 0.8 + 0.2 * sin(TIME * 1.9 + y * 2.0);
-		em += rift_color * rift_energy * rift_mask * zone * (vein * (0.45 + 1.6 * front) + fine * 0.3 * front) * breath;
+		em += rift_color * rift_energy * rift_mask * zone * ((vein + halo) * (0.6 + 1.6 * front) + fine * 0.3 * front) * breath;
 		ALBEDO = mix(ALBEDO, ALBEDO * vec3(0.85, 0.8, 0.92), zone * 0.35 * rift_mask);
 	}
 	EMISSION = em;

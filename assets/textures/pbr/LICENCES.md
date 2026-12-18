@@ -16,6 +16,7 @@ attribution obligatoire. On les cite quand même, par principe.
 | `debris_briques/` | Poly Haven (https://polyhaven.com/a/castle_brick_broken_06) | castle_brick_broken_06, 2K JPG (déblais du Fanal) |
 | `pierre_grain/` | Poly Haven (https://polyhaven.com/a/rock_surface) | rock_surface, 2K JPG (grain des blocs de la Fonderie) |
 | `cuivre_patine/` | ambientCG (https://ambientcg.com/a/Metal047B) | Metal047B, 2K JPG (cuivre du Fanal) |
+| `tissu_laine_caban/` | Poly Haven (https://polyhaven.com/a/caban) | caban, 2K JPG (drap de laine des bannières d'équipe du Débordement) |
 
 Cartes : `albedo` (couleur), `normal` (format OpenGL, Y+), `rough` (rugosité), `ao` (occlusion), `height` (hauteur),
 `metal` (métal), `mask` (1 = matière, 0 = trou). Licences : https://docs.ambientcg.com/license/ et https://polyhaven.com/license.

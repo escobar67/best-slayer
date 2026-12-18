@@ -63,6 +63,45 @@ func _ready() -> void:
 	layout.build(data.get("layout", {}), (GameData.get_domain("pvp").get("modes", {}) as Dictionary).get("debordement", {}),
 		float(data.get("half", 30.0)), mats)
 	layout.set_meta("half", float(data.get("half", 30.0)))
+	if decor != null:
+		tame_decor(decor, data.get("decor_tame", {}), float((data.get("layout", {}) as Dictionary).get("fanal_x", 24.0)))
+
+
+## Décor de La Fonderie remis à sa place autour des Fanaux (juge extérieur du 2026-12-18 : il volait leurs signaux) :
+## plus de vapeur à moins de `steam_clear_m` d'un Fanal (elle ressemblait à la fumée d'une tour blessée), feux de forge
+## ramenés à `forge_mult` (lumière et flamme). Renvoie le nombre de jets de vapeur coupés.
+## Exemple : `tame_decor(decor, {"steam_clear_m": 12.0, "forge_mult": 0.5}, 24.0)`.
+static func tame_decor(decor: Node, cfg: Dictionary, fanal_x: float) -> int:
+	if cfg.is_empty():
+		return 0
+	var clear := float(cfg.get("steam_clear_m", 0.0))
+	var cut := 0
+	var steam_mat: Material = decor.call("_steam_material") if decor.has_method("_steam_material") else null
+	for ps: CPUParticles3D in decor.find_children("*", "CPUParticles3D", true, false):
+		var q := ps.mesh as QuadMesh
+		if q == null or steam_mat == null or q.material != steam_mat or not ps.is_inside_tree():
+			continue
+		var p := ps.global_position
+		for fx: float in [-fanal_x, fanal_x]:
+			if Vector2(p.x - fx, p.z).length() < clear:
+				ps.emitting = false
+				ps.visible = false
+				cut += 1
+				break
+	var mult := float(cfg.get("forge_mult", 1.0))
+	var forges := decor.get_node_or_null("Forges")
+	if forges != null and not is_equal_approx(mult, 1.0):
+		for l: OmniLight3D in forges.find_children("*", "OmniLight3D", true, false):
+			if l.has_meta(&"base_energy"):
+				l.set_meta(&"base_energy", float(l.get_meta(&"base_energy")) * mult)
+			l.light_energy *= mult
+		for mi: MeshInstance3D in forges.find_children("*", "MeshInstance3D", true, false):
+			var sm := mi.material_override as ShaderMaterial
+			if sm != null and sm.get_shader_parameter("energy") != null:
+				sm = sm.duplicate() as ShaderMaterial
+				sm.set_shader_parameter("energy", float(sm.get_shader_parameter("energy")) * mult)
+				mi.material_override = sm
+	return cut
 
 
 func _exit_tree() -> void:
