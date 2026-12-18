@@ -291,7 +291,11 @@ func _spire_shell() -> void:
 	mi.name = "Pans"
 	mi.mesh = shell_mesh(float(sh.get("base_r_m", 1.75)), float(sh.get("top_r_m", 0.05)),
 		float(sh.get("height_m", 2.67)), int(sh.get("sides", 8)), deg_to_rad(float(sh.get("turn_deg", 22.5))))
-	mi.material_override = _material("pierre")
+	# pierre de la tour, veines rares (`rift_mask`) : tombée, la flèche ne fait pas une seconde tache violette
+	var m := (_material("pierre") as ShaderMaterial).duplicate() as ShaderMaterial
+	m.set_shader_parameter("rift_mask", float(sh.get("rift_mask", 0.2)))
+	_mats["pierre_fleche"] = m
+	mi.material_override = m
 	_spire.add_child(mi)
 
 
