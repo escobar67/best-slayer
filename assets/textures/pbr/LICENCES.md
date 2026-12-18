@@ -15,6 +15,7 @@ attribution obligatoire. On les cite quand même, par principe.
 | `mur_chateau/` | Poly Haven (https://polyhaven.com/a/castle_wall_varriation) | castle_wall_varriation, 2K JPG (château lointain) |
 | `debris_briques/` | Poly Haven (https://polyhaven.com/a/castle_brick_broken_06) | castle_brick_broken_06, 2K JPG (déblais du Fanal) |
 | `pierre_grain/` | Poly Haven (https://polyhaven.com/a/rock_surface) | rock_surface, 2K JPG (grain des blocs de la Fonderie) |
+| `mur_grand_appareil/` | Poly Haven (https://polyhaven.com/a/large_sandstone_blocks) | large_sandstone_blocks, 2K JPG (murs et arcades de la Fonderie) |
 | `cuivre_patine/` | ambientCG (https://ambientcg.com/a/Metal047B) | Metal047B, 2K JPG (cuivre du Fanal) |
 
 Cartes : `albedo` (couleur), `normal` (format OpenGL, Y+), `rough` (rugosité), `ao` (occlusion), `height` (hauteur),

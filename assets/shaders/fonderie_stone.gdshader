@@ -23,6 +23,14 @@ uniform float scan_amount = 0.0;
 uniform float scan_tile_m = 2.5;
 uniform float scan_mean = 0.4;
 uniform float scan_normal_strength = 0.6;
+// Maçonnerie scannée ENTIÈRE (2026-12-18, « rendu le plus réaliste possible ») : la texture porte elle-même ses blocs,
+// joints, coulures et relief ; les blocs procéduraux s'effacent. 0 = blocs procéduraux (+ grain scanné ci-dessus).
+uniform float scan_full = 0.0;
+uniform sampler2D scan_ao : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 scan_tint : source_color = vec3(0.19, 0.2, 0.225);
+uniform float scan_saturation = 0.15;
+uniform float scan_contrast = 1.0;
+uniform float scan_ao_strength = 1.0;
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -90,6 +98,22 @@ void fragment() {
 		vec2 sn = texture(scan_normal, suv).rg * 2.0 - 1.0;
 		tilt += vec2(sn.x, -sn.y) * scan_normal_strength * scan_amount;
 		scan_r = mix(0.95, mix(0.8, 1.0, texture(scan_rough, suv).r), scan_amount);
+	}
+	if (scan_full > 0.5) {
+		// UV continus en mètres de la face : l'appareil de la texture se lit d'un bloc à l'autre, sans raccord
+		vec2 fuv = face_m / scan_tile_m;
+		vec3 fa = texture(scan_albedo, fuv).rgb;
+		float fl = dot(fa, vec3(0.299, 0.587, 0.114));
+		vec3 fc = mix(vec3(fl), fa, scan_saturation) / max(fl, 0.002);
+		float rel = pow(max(fl / max(scan_mean, 0.002), 0.0), scan_contrast);
+		col = scan_tint * clamp(rel, 0.15, 2.6) * fc;
+		col *= mix(1.0, texture(scan_ao, fuv).r, scan_ao_strength);
+		col *= mix(0.6, 1.0, smoothstep(0.0, 1.8, wpos.y));   // suie au pied
+		col *= relief_stain(face_m);
+		vec2 fn = texture(scan_normal, fuv).rg * 2.0 - 1.0;
+		tilt = vec2(fn.x, -fn.y) * scan_normal_strength;
+		scan_r = mix(0.75, 1.0, texture(scan_rough, fuv).r);
+		worn = 0.0;
 	}
 	vec3 n = relief_normal(axis_u, axis_v, wnorm, tilt);
 	n = FRONT_FACING ? n : -n;   // double face : la face arrière prend la normale opposée

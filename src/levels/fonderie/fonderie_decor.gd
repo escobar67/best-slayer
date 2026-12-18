@@ -111,16 +111,22 @@ func _make_materials() -> void:
 	var scan: Dictionary = _relief("stone").get("scan", {})
 	if not scan.is_empty():
 		var sdir := str(scan.get("dir", ""))
-		for pair: Array in [["scan_albedo", "albedo"], ["scan_normal", "normal"], ["scan_rough", "rough"]]:
+		for pair: Array in [["scan_albedo", "albedo"], ["scan_normal", "normal"], ["scan_rough", "rough"], ["scan_ao", "ao"]]:
 			if ResourceLoader.exists(sdir + str(pair[1]) + ".jpg"):
 				stone.set_shader_parameter(pair[0], load(sdir + str(pair[1]) + ".jpg"))
-		for k: String in ["scan_amount", "scan_tile_m", "scan_mean", "scan_normal_strength"]:
+		# scan_full = 1 : la maçonnerie scannée remplace les blocs procéduraux (teinte scan_tint, rendu réaliste)
+		for k: String in ["scan_amount", "scan_tile_m", "scan_mean", "scan_normal_strength", "scan_full",
+				"scan_saturation", "scan_contrast", "scan_ao_strength"]:
 			if scan.has(k):
 				stone.set_shader_parameter(k, float(scan[k]))
+		if scan.has("scan_tint"):
+			stone.set_shader_parameter("scan_tint", Color(str(scan["scan_tint"])))
 	# Fond et voûte des alcôves (rendu AAA du 2026-12-07) : pierre gris-bleu sombre, plus un aplat presque noir, pour que
 	# la lumière des néons y dessine les presses et les citernes comme sur le moodboard (arena_fonderie.json > alcoves)
 	var alc := _alcoves()
 	stone_dark = _painted(Color(str(alc.get("back_color", "#0A0B0E"))), 0.0, float(alc.get("back_roughness", 1.0)), 0.0)
+	# vraie maçonnerie scannée au fond et sous la voûte (2026-12-18 : plus d'aplat sombre derrière les machines)
+	_scanned(stone_dark, "dark")
 	# Rouille brune patinée, pas rouge (rendu AAA du 2026-12-06, écart 4 : le rouge est réservé au corps à corps, bible § 4 ;
 	# avec les noirs francs de l’étalonnage, l’ancien brun-rouge virait au rouge danger sur les treillis et les socles).
 	rust = _painted(Color(0.145, 0.118, 0.098), 0.45, 0.78, 0.06)
