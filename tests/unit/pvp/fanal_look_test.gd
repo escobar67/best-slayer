@@ -240,17 +240,28 @@ func test_no_torus_and_no_plain_material_in_the_fanal() -> void:
 		assert_bool(FileAccess.get_file_as_string(path).contains("TorusMesh")).is_false()
 
 
-func test_smoke_is_dark_and_untouched_by_the_fog() -> void:
+func test_smoke_is_lit_grey_never_black() -> void:
 	var look: Node3D = _fanal().get("look")
 	look.call("set_health_ratio", 0.4, true)
 	_settle(look)
 	var column := look.get_node("ColonneFumee") as CPUParticles3D
 	assert_bool(column.emitting).is_true()
 	var mat := (column.mesh as QuadMesh).material as StandardMaterial3D
-	assert_bool(mat.disable_fog).is_true()
+	assert_int(mat.shading_mode).is_equal(BaseMaterial3D.SHADING_MODE_PER_PIXEL)
+	assert_bool(mat.normal_enabled).is_true()
 	assert_bool(mat.vertex_color_is_srgb).is_true()
-	var mid := column.color_ramp.sample(0.5)
-	assert_float(0.299 * mid.r + 0.587 * mid.g + 0.114 * mid.b).is_less(0.06)
+	var lum := func(c: Color) -> float: return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
+	var young: float = lum.call(column.color_ramp.sample(0.15))
+	var old: float = lum.call(column.color_ramp.sample(0.9))
+	assert_float(young).is_greater(0.12)
+	assert_float(old).is_greater(young)
+	assert_float(old).is_less(0.6)
+
+
+func test_billow_image_is_soft_and_empty_at_the_border() -> void:
+	var img: Image = Look.billow_image(64)
+	assert_float(img.get_pixel(0, 0).a).is_equal(0.0)
+	assert_float(img.get_pixel(32, 32).a).is_greater(0.3)
 
 
 func test_collision_is_unchanged_by_the_new_look() -> void:

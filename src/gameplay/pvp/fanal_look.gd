@@ -25,8 +25,9 @@ const FLAME_SHADER := preload("res://assets/shaders/fanal_flamme.gdshader")
 const DEFAULT_MODEL := "res://assets/models/pvp/prp_fanal.glb"
 const PBR := "res://assets/textures/pbr/"
 ## Textures CC0 de chaque matière du modèle (dossier de `assets/textures/pbr/`).
-const MATERIAL_TEXTURES := {"pierre": "sol_dalles_chateau", "fonte": "porte_fer_forge", "cuivre": "porte_fer_rouille",
-	"acier": "metal_plaques_rouille", "deblais": "sol_dalles_cour", "jauge": "sol_dalles_chateau"}
+## Par défaut ; `fanal_look > materials > <matière> > tex` l'emporte (matières scannées du 2026-12-18).
+const MATERIAL_TEXTURES := {"pierre": "pierre_blocs_medievaux", "fonte": "porte_fer_forge", "cuivre": "cuivre_patine",
+	"acier": "metal_plaques_rouille", "deblais": "debris_briques", "jauge": "pierre_blocs_medievaux"}
 
 ## Réglages (`fanal_look`).
 var cfg: Dictionary = {}
@@ -474,8 +475,8 @@ func _material(key: String) -> Material:
 		m.set_shader_parameter("glow_color", Color(str(cfg.get("flame_core", "#FFF2DC"))))
 	else:
 		m.shader = MATTER_SHADER
-		var dir := PBR + str(MATERIAL_TEXTURES.get(base, "sol_dalles_chateau")) + "/"
-		for tex: String in ["albedo", "normal", "rough"]:
+		var dir := PBR + str(p.get("tex", MATERIAL_TEXTURES.get(base, "pierre_blocs_medievaux"))) + "/"
+		for tex: String in ["albedo", "normal", "rough", "ao"]:
 			if ResourceLoader.exists(dir + tex + ".jpg"):
 				m.set_shader_parameter(tex + "_tex", load(dir + tex + ".jpg"))
 		m.set_shader_parameter("rift_color", DangerPalette.role_color("rift"))
@@ -486,7 +487,7 @@ func _material(key: String) -> Material:
 		if base == "jauge":
 			m.set_shader_parameter("glow_color", DangerPalette.role_color("rift"))
 	for param: String in p:
-		if param.begins_with("_"):
+		if param.begins_with("_") or param == "tex":
 			continue
 		var v: Variant = p[param]
 		m.set_shader_parameter(param, Color(str(v)) if v is String else v)
@@ -573,11 +574,13 @@ static var _smoke_mat: StandardMaterial3D
 static var _spark_mat: StandardMaterial3D
 
 
-## Volute douce (texture de vapeur du décor), panneau de particules, sourde au brouillard (il éclaircissait la suie).
+## Fumée réaliste : panneaux ÉCLAIRÉS (la flamme et la lune la modèlent), relief de volutes en chou-fleur (carte de
+## normales tirée de la même hauteur), lumière qui la traverse (backlight), fondu doux contre la pierre et le sol.
+## Le brouillard de l'arène s'y applique comme au décor (perspective aérienne) : elle reste grise, jamais noire.
 static func _wisp_material() -> StandardMaterial3D:
 	if _smoke_mat == null:
 		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.vertex_color_use_as_albedo = true
 		m.vertex_color_is_srgb = true
@@ -585,11 +588,66 @@ static func _wisp_material() -> StandardMaterial3D:
 		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.proximity_fade_enabled = true
-		m.proximity_fade_distance = 0.6
-		m.disable_fog = true
-		m.albedo_texture = ImageTexture.create_from_image(FonderieDecor.steam_wisp_image(96))
+		m.proximity_fade_distance = 1.2
+		m.roughness = 1.0
+		m.metallic_specular = 0.0
+		m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		var height := billow_image(128)
+		m.albedo_texture = ImageTexture.create_from_image(height)
+		m.normal_enabled = true
+		m.normal_scale = 0.9
+		m.normal_texture = ImageTexture.create_from_image(_normal_from_alpha(height, 3.0))
+		m.backlight_enabled = true
+		m.backlight = Color(0.6, 0.58, 0.55)
 		_smoke_mat = m
 	return _smoke_mat
+
+
+## Volute de fumée en chou-fleur (128 px conseillé) : grosses boules douces qui se chevauchent, creusées par un bruit
+## fractal fin ; alpha = densité, blanc (la teinte vient des particules). Pure et déterministe (graines fixes).
+static func billow_image(res: int) -> Image:
+	var noise := FastNoiseLite.new()
+	noise.seed = 23
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.fractal_octaves = 5
+	noise.frequency = 3.2 / float(res)
+	# Boules réparties par un hachage fixe (pas de hasard global : rng_lint)
+	var blobs: Array[Vector3] = []
+	for i in 9:
+		var h1 := fposmod(sin(float(i) * 12.9898 + 4.1) * 43758.5453, 1.0)
+		var h2 := fposmod(sin(float(i) * 78.233 + 1.7) * 43758.5453, 1.0)
+		var h3 := fposmod(sin(float(i) * 39.425 + 9.3) * 43758.5453, 1.0)
+		var ang := h1 * TAU
+		var dist := h2 * 0.42
+		blobs.append(Vector3(0.5 + cos(ang) * dist, 0.5 + sin(ang) * dist, lerpf(0.16, 0.3, h3)))
+	var img := Image.create(res, res, false, Image.FORMAT_RGBA8)
+	for y in res:
+		for x in res:
+			var u := Vector2((x + 0.5) / res, (y + 0.5) / res)
+			var dens := 0.0
+			for b: Vector3 in blobs:
+				var d := u.distance_to(Vector2(b.x, b.y)) / b.z
+				dens = maxf(dens, sqrt(maxf(1.0 - d * d, 0.0)))
+			var n := noise.get_noise_2d(x, y) * 0.5 + 0.5
+			var edge := 1.0 - smoothstep(0.32, 0.5, u.distance_to(Vector2(0.5, 0.5)))
+			var a := clampf(dens * (0.45 + 0.75 * n) * edge, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, smoothstep(0.08, 0.85, a)))
+	return img
+
+
+## Carte de normales (format OpenGL) tirée de l'alpha de `src`, vu comme une hauteur.
+static func _normal_from_alpha(src: Image, strength: float) -> Image:
+	var w := src.get_width()
+	var h := src.get_height()
+	var out := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var dx := src.get_pixel(mini(x + 1, w - 1), y).a - src.get_pixel(maxi(x - 1, 0), y).a
+			var dy := src.get_pixel(x, mini(y + 1, h - 1)).a - src.get_pixel(x, maxi(y - 1, 0)).a
+			var n := Vector3(-dx * strength, dy * strength, 1.0).normalized()
+			out.set_pixel(x, y, Color(n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, n.z * 0.5 + 0.5, 1.0))
+	return out
 
 
 static func _spark_material() -> StandardMaterial3D:
@@ -610,7 +668,7 @@ static func _spark_material() -> StandardMaterial3D:
 	return _spark_mat
 
 
-func _wisps(amount: int, life: float, size: float, tint: Color, speed: Vector2, spread: float) -> CPUParticles3D:
+func _wisps(amount: int, life: float, size: float, tint: Color, speed: Vector2, spread: float, tint_end := Color(0, 0, 0, -1.0)) -> CPUParticles3D:
 	var ps := CPUParticles3D.new()
 	ps.amount = amount
 	ps.lifetime = life
@@ -632,12 +690,22 @@ func _wisps(amount: int, life: float, size: float, tint: Color, speed: Vector2, 
 	curve.add_point(Vector2(0.5, 1.0))
 	curve.add_point(Vector2(1, 1.7))
 	ps.scale_amount_curve = curve
+	# Couleur selon l'âge : `tint` dense près du foyer, qui s'éclaircit vers `tint_end` en se diluant
+	var end := tint if tint_end.a < 0.0 else tint_end
 	var grad := Gradient.new()
 	grad.set_color(0, Color(tint, 0.0))
-	grad.add_point(0.2, tint)
-	grad.add_point(0.6, Color(tint, tint.a * 0.5))
-	grad.set_color(grad.get_point_count() - 1, Color(tint, 0.0))
+	grad.add_point(0.12, tint)
+	grad.add_point(0.55, Color(tint.lerp(end, 0.6), lerpf(tint.a, end.a, 0.5)))
+	grad.set_color(grad.get_point_count() - 1, Color(end, 0.0))
 	ps.color_ramp = grad
+	if tint_end.a >= 0.0:
+		# Chaque volute un peu plus claire ou plus sombre : la fumée n'est pas un aplat
+		var vary := Gradient.new()
+		vary.set_color(0, Color(0.8, 0.8, 0.8))
+		vary.set_color(1, Color(1.15, 1.13, 1.1))
+		ps.color_initial_ramp = vary
+		var wind: Array = cfg.get("smoke_wind", [0.35, 0.0, 0.12])
+		ps.gravity = Vector3(float(wind[0]), 0.18, float(wind[2]))
 	var q := QuadMesh.new()
 	q.size = Vector2(size, size)
 	q.material = _wisp_material()
@@ -685,17 +753,18 @@ func _build_particles() -> void:
 	_burst = _spark_cloud(16, 0.8, Vector2(1.8, 3.6), 70.0, true)
 	_burst.name = "GerbeCoup"
 	# Fumée de la tour blessée : foyers sur la lanterne et la cage, colonne haute au-dessus de la flèche
-	var smoke := Color(str(cfg.get("smoke_color", "#0E0D0F")), float(cfg.get("smoke_alpha", 0.7)))
+	var smoke := Color(str(cfg.get("smoke_color", "#2E2B28")), float(cfg.get("smoke_alpha", 0.7)))
+	var smoke_end := Color(str(cfg.get("smoke_color_end", "#77736D")), float(cfg.get("smoke_alpha_end", 0.3)))
 	var spots: Array = cfg.get("smoke_spots", [[1.2, 8.6, 0.4], [-0.9, 6.2, -0.9], [0.4, 3.6, 1.3]])
 	for i in (cfg.get("smoke_at", [0.75, 0.5, 0.25]) as Array).size():
-		var s := _wisps(int(cfg.get("smoke_amount", 12)), 3.6, 2.4, smoke, Vector2(0.9, 1.6), 12.0)
+		var s := _wisps(int(cfg.get("smoke_amount", 12)), 3.6, 2.4, smoke, Vector2(0.9, 1.6), 12.0, smoke_end)
 		s.name = "Fumee%d" % i
 		var sp: Array = spots[i % spots.size()]
 		s.position = Vector3(float(sp[0]), float(sp[1]), float(sp[2]))
 		s.emitting = false
 		_smokes.append(s)
 	_column = _wisps(int(cfg.get("column_amount", 30)), float(cfg.get("column_life_s", 5.5)), 3.2,
-		Color(smoke, smoke.a * 1.1), Vector2(1.3, 1.7), 5.0)
+		Color(smoke, smoke.a * 1.1), Vector2(1.3, 1.7), 5.0, smoke_end)
 	_column.name = "ColonneFumee"
 	_column.position = Vector3(0.4, 10.0, -0.3)
 	_column.emitting = false
