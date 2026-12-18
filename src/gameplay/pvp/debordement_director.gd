@@ -268,6 +268,17 @@ func apply_team_colors() -> void:
 		layout_node.call("set_team_view", mine, Color(team_color(mine)), Color(team_color(Rules.other(mine))))
 
 
+## Couleurs de la barre de vie d'un monstre (`pvp.json > enemy_bar`) : jamais le rouge du corps à corps. Monstre des
+## vagues (`sender` vide) : remplissage neutre ; envoi : couleur relative de l'équipe qui l'envoie (cuivre = l'adversaire).
+## Exemple : `enemy_bar_colors("")` → {fill: #A89F92, trail: #EDE4D3, empty: #15131A}.
+func enemy_bar_colors(sender: String) -> Dictionary:
+	var c: Dictionary = deb.get("enemy_bar", {})
+	var fill := Color(str(c.get("fill", "#A89F92")))
+	if sender != "" and bool(c.get("sent_team_color", true)):
+		fill = Color(team_color(sender))
+	return {"fill": fill, "trail": Color(str(c.get("trail", "#EDE4D3"))), "empty": Color(str(c.get("empty", "#15131A")))}
+
+
 ## Lueur d'arrivée d'un envoi : couleur relative de l'équipe qui l'envoie.
 func send_color(sender: String) -> String:
 	return team_color(sender)

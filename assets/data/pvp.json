@@ -397,6 +397,8 @@
 					"save": { "kinds": ["miniboss"], "max_wait_s": 45.0 }
 				}
 			},
+			"_doc_enemy_bar": "Barres de vie des monstres (DA : rouge réservé au corps à corps). fill = monstre des vagues, ivoire éteint ; sent_team_color : un envoi prend la couleur relative de l'équipe qui l'envoie (colors) ; trail = dégâts récents ; empty = fond.",
+			"enemy_bar": {"fill": "#A89F92", "sent_team_color": true, "trail": "#EDE4D3", "empty": "#15131A"},
 			"_doc_colors": "Couleurs relatives (GDD D6 ; DA § 3, paire de La Fonderie) : ally = froid, blanc lunaire refroidi (loin de l'encre du HUD) ; enemy = chaud, cuivre ambré. La FORME porte l'équipe (écusson = allié, losange = adversaire), la couleur la renforce. Jamais rose ni couleur réservée.",
 			"colors": {
 				"ally": "#BCD0E6",

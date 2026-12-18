@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **barres de vie des monstres sans rouge dans le Débordement**
+  (DA : rouge réservé au corps à corps ; juge visuel PvP du 2026-12-16). `pvp.json > modes > debordement > enemy_bar` :
+  monstre des vagues = ivoire éteint `#A89F92`, envoi = couleur relative de l'équipe qui l'envoie (cuivre = l'adversaire),
+  traînée `#EDE4D3`, fond `#15131A`. `HealthBar3D.set_colors`, `DebordementDirector.enemy_bar_colors`, posé par
+  `WaveManager._tag_versus_enemy`. Solo inchangé (barres rouges). Corps des ennemis : déjà en fer froid désaturé depuis
+  `enemies.json > look` (captures du HUD PvP du 2026-12-17). data_version 275. Test
+  `tests/integration/pvp/debordement_enemy_bar_test.gd` (vu rouge sans le branchement, puis vert). Reste : invité réseau
+  (barres répliquées sans ces couleurs), capture en jeu ; décider si le solo garde le rouge.
 - 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **explosion du Pétard sans arc orange plat au sol** (juge visuel
   PvP du 2026-12-16 : « arc orange plat au sol, croissants plats »). `feedback.json > flipbooks > effects > explosion` :
   la couche `shockwave` posée à plat (billboard 2, 6 m) est remplacée par des langues de flammes projetées
@@ -4166,7 +4174,7 @@
   que l'agent dit »). Tour : flamme plus grosse, tête (`Fixe/Tete` : lanterne + flèche) qui penche à 0 PV, veines plus
   larges (`fanal_matiere.gdshader > rift_width`), flaque de lumière violette au sol (`FlaqueFaille`, jamais d'anneau),
   `look_scale` [1,08, 1,2, 1,08] (collision des étriers suivie), contre-jour lunaire (`fanal_look > moon_rim`), pierre
-  plus claire. Arène : vapeur coupée à 12 m des Fanaux et forges ÷2 (`debordement_arena.gd > tame_decor`,
+  plus claire. Arène : vapeur coupée à 16 m des Fanaux et forges ÷2 (`debordement_arena.gd > tame_decor`,
   `arena_debordement.json > decor_tame`), fût des Brèches en pierre, bannières de laine scannée CC0
   (`pvp_banniere.gdshader`, `tissu_laine_caban/`, `PvpFurniture.emblem`) au lieu des plaques, sur les étendards, les
   Brèches, les étriers de la tour et les contreforts des remparts (`debordement_ramparts.gd`, `layout > ramparts`),
@@ -4177,7 +4185,7 @@
   `fanal_look > smoke_*`). Matières CC0 ajoutées (pierre_blocs_medievaux, mur_chateau, debris_briques, pierre_grain,
   cuivre_patine) : Fanal en vraies couleurs (`fanal_matiere.gdshader > color_mix`), grain réel sur la pierre de la
   Fonderie (`fonderie_stone.gdshader > scan_*`, `arena_fonderie.json > relief > stone > scan`), château lointain, fer et
-  rouille en triplanaire (`relief > scans`, `fonderie_decor.gd > _scanned`). Touche aussi La Fonderie du solo. data_version 271.
+  rouille en triplanaire (`relief > scans`, `fonderie_decor.gd > _scanned`). Touche aussi La Fonderie du solo. data_version 275.
 - 2026-12-18 (Claude, tâche planifiée de nuit, branche `claude/nuit-1218-musiques`, PR brouillon 432) : **[En cours,
   commits poussés] musiques de combat variées** (journal de la nuit du 13 : « le code ne joue qu'un thème arena »).
   Fait : 6 vraies pistes OpenGameArt **CC0** (licence relevée sur chaque page), OGG Vorbis q5, silences rognés, −13 LUFS
