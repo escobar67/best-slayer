@@ -56,11 +56,20 @@ uniform float rift_keep_hi = 0.55;
 // Gradient le long de la montée : au pied, veines larges et vives ; vers le front, fines et sourdes (part 0 à 1)
 uniform float rift_top_width = 0.25;
 uniform float rift_top_gain = 0.35;
+// Ruine (Fanal tombé, juge v7) : au-dessus de `ruin_cut` (m au-dessus de `ground_y`), la pierre est arrachée selon une
+// cassure dentelée (`ruin_jag` m d'amplitude) ; juste sous la cassure, pierre fraîche plus claire (`ruin_fresh`)
+uniform float ruin_cut = 1000.0;
+uniform float ruin_jag = 1.1;
+uniform float ruin_jag_scale = 1.6;
+uniform vec3 ruin_fresh : source_color = vec3(0.62, 0.6, 0.56);
 
 varying float world_y;
+varying vec2 world_xz;
 
 void vertex() {
-	world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_y = wp.y;
+	world_xz = wp.xz;
 }
 
 vec2 hash2(vec2 p) {
@@ -108,6 +117,12 @@ float crack(vec2 p) {
 }
 
 void fragment() {
+	// Cassure : bruit lent (grands crocs) + bruit par cellule (éclats), jamais une coupe droite
+	float jag = (vnoise(world_xz * ruin_jag_scale) - 0.5) * ruin_jag + (hash2(floor(world_xz * 3.0) + 5.0).x - 0.5) * 0.3;
+	float above = world_y - ground_y - (ruin_cut + jag);
+	if (above > 0.0) {
+		discard;
+	}
 	vec2 uv = UV * uv_scale;
 	vec3 t = texture(albedo_tex, uv).rgb;
 	float lum = dot(t, vec3(0.299, 0.587, 0.114));
@@ -178,5 +193,9 @@ void fragment() {
 		// la pierre reste visible : seul le lit de la veine s'assombrit (fissure ouverte), jamais toute la zone
 		ALBEDO = mix(ALBEDO, ALBEDO * 0.35, clamp(vein + halo * 0.5, 0.0, 1.0) * zone * rift_mask);
 	}
+	// arête de cassure : pierre fraîche, mate, sur les 25 derniers centimètres
+	float fresh = smoothstep(-0.25, 0.0, above) * step(ruin_cut, 500.0);
+	ALBEDO = mix(ALBEDO, ruin_fresh, fresh * 0.6);
+	ROUGHNESS = mix(ROUGHNESS, 0.95, fresh);
 	EMISSION = em;
 }

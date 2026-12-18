@@ -14,6 +14,8 @@ uniform float cracks = 0.0;
 uniform float cell = 0.24;
 uniform float lead_width = 0.018;
 uniform float glass_alpha = 0.55;
+// Verre éteint (flamme sortie de la lanterne, juge v7) : 0 = verre poli, 1 = verre terni de suie, sans reflets vifs
+uniform float dull = 0.0;
 // position de la flamme (repère du monde) et rayon de sa tache : le verre s'allume autour d'elle, jamais en aplat
 uniform vec3 flame_pos = vec3(0.0, -100.0, 0.0);
 uniform float flame_radius = 1.1;
@@ -61,9 +63,9 @@ void fragment() {
 	float broken = crack_line * crack_zone;
 	vec3 col = mix(glass_color, lead_color, lead);
 	ALBEDO = mix(col, lead_color, broken * 0.7);
-	ROUGHNESS = mix(0.25, 0.8, lead);
+	ROUGHNESS = mix(mix(0.25, 0.8, lead), 0.8, dull);
 	METALLIC = 0.0;
-	SPECULAR = 0.6;
+	SPECULAR = mix(0.6, 0.15, dull);
 	vec3 d = world_pos - flame_pos;
 	d.y *= 0.7;
 	float spot = exp(-dot(d, d) / (flame_radius * flame_radius));

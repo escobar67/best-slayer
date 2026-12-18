@@ -74,6 +74,7 @@ var _jolt := 0.0
 var _flash := 0.0
 var _time := 0.0
 var _collapse_t := 0.0
+var _ruin_mats: Array[ShaderMaterial] = []
 var _sparks: CPUParticles3D
 var _plume: CPUParticles3D
 var _smokes: Array[CPUParticles3D] = []
@@ -234,6 +235,7 @@ func build(p_cfg: Dictionary) -> bool:
 		_static.add_child(mi)
 	scene.free()
 	_cradle = _static.get_node_or_null("nacelle") as Node3D
+	_tower_ruin()
 	# Tête : lanterne, vitraux et flèche sous un pivot posé au plancher de la lanterne
 	_head = Node3D.new()
 	_head.name = "Tete"
@@ -297,6 +299,32 @@ func _spire_shell() -> void:
 	_mats["pierre_fleche"] = m
 	mi.material_override = m
 	_spire.add_child(mi)
+	# toute la pierre de la flèche prend ces veines rares (juge v7 : tombée, elle faisait une 2e tache violette)
+	var sm := _spire as MeshInstance3D
+	if sm != null:
+		for i in sm.mesh.get_surface_count():
+			if sm.get_surface_override_material(i) == _mats.get("pierre"):
+				sm.set_surface_override_material(i, m)
+
+
+## Matières propres au fût (`tour` du modèle) : seules elles portent la cassure de la ruine (`ruin_cut`), la lanterne
+## et la flèche gardent les matières communes.
+func _tower_ruin() -> void:
+	var tower := _static.get_node_or_null("tour") as MeshInstance3D
+	if tower == null or not cfg.has("collapse_ruin_m"):
+		return
+	for i in tower.mesh.get_surface_count():
+		var src := tower.get_surface_override_material(i) as ShaderMaterial
+		if src == null or src.shader != MATTER_SHADER:
+			continue
+		var key := ""
+		for k: String in _mats:
+			if _mats[k] == src:
+				key = k
+		var m := src.duplicate() as ShaderMaterial
+		_mats["%s_fut" % key] = m
+		_ruin_mats.append(m)
+		tower.set_surface_override_material(i, m)
 
 
 ## Cône à facettes (pans plats, base fermée) dont les UV sont en mètres le long de chaque pan, comme la pierre du
@@ -511,6 +539,8 @@ func _apply() -> void:
 		var vm := _mats["verre"] as ShaderMaterial
 		vm.set_shader_parameter("glow", in_lantern * flick * 0.9 + 0.1 * (1.0 - dead) * (1.0 - in_lantern))
 		vm.set_shader_parameter("cracks", clampf(w * 1.3, 0.0, 1.0))
+		# flamme sortie de la lanterne : verre terni, plus de reflets en X qui la font croire allumée (juge v7)
+		vm.set_shader_parameter("dull", maxf(1.0 - in_lantern / 0.6, dead))
 		vm.set_shader_parameter("flame_pos", to_global(Vector3(0.0, fy + 0.5, 0.0)) if is_inside_tree() else Vector3(0.0, fy + 0.5, 0.0))
 	var hang_every := maxi(2, int(cfg.get("pane_hang_every", 3)))
 	for i in panes.size():
@@ -537,6 +567,17 @@ func _apply() -> void:
 			if cfg.has("silhouette_pinnacle_rest_m") else float(cfg.get("silhouette_pinnacle_drop_m", 4.6)) * t * t
 		_pinnacles[i].transform = _pin_rest[i] * Transform3D(Basis(Vector3(0, 0, 1), -tip) * Basis(Vector3(1, 0, 0), 0.4 * t),
 			Vector3(0.9 * t, -drop, 0.2 * t))
+	if _head != null:
+		# Lanterne qui penche et s'affaisse sur la cage rompue quand le Fanal tombe (`collapse_head_drop_m`)
+		var tilt := deg_to_rad(float(cfg.get("collapse_head_tilt_deg", 0.0))) * dead
+		_head.basis = Basis(Vector3(0.35, 0, 1).normalized(), tilt)
+		_head.position.y = float(cfg.get("lantern_floor_m", 7.0)) - float(cfg.get("collapse_head_drop_m", 0.0)) * dead
+	# Ruine : la cassure du fût descend pendant la chute (`collapse_ruin_m` : de, à, en m au-dessus du sol)
+	if not _ruin_mats.is_empty():
+		var rr: Array = cfg.get("collapse_ruin_m", [12.0, 5.5])
+		var cut := lerpf(float(rr[0]), float(rr[1]), dead) if dead > 0.001 else 1000.0
+		for m: ShaderMaterial in _ruin_mats:
+			m.set_shader_parameter("ruin_cut", cut)
 	if _spire != null:
 		var lean := deg_to_rad(float(cfg.get("silhouette_spire_lean_deg", 9.0))) * _ease(_lean_t)
 		lean = maxf(lean, deg_to_rad(float(cfg.get("collapse_spire_tilt_deg", 38.0))) * dead)
@@ -550,17 +591,12 @@ func _apply() -> void:
 		# plantée à moitié dans les dalles (ses arêtiers en éventail)
 		if dead > 0.0 and _head != null and cfg.has("collapse_spire_rest"):
 			var land := fallen_spire_xf(cfg)
-			var head_xf := Transform3D(Basis(Vector3(0.35, 0, 1).normalized(),
-				deg_to_rad(float(cfg.get("collapse_head_tilt_deg", 0.0))) * dead), _head.position)
-			var to := head_xf.affine_inverse() * land
+			# repère réel de la tête (penchée et affaissée juste au-dessus) : la flèche finit au sol quoi qu'il arrive
+			var to := _head.transform.affine_inverse() * land
 			_spire.transform = _spire.transform.interpolate_with(to, _ease(clampf(dead * 1.4 - 0.4, 0.0, 1.0)))
 	for i in _rubble.size():
 		_rubble[i].visible = dead > 0.05
 		_rubble[i].scale = _rubble_size[i] * _ease(clampf(dead * 1.6 - 0.6, 0.0, 1.0))
-	if _head != null:
-		# Lanterne qui penche sur sa cage quand le Fanal tombe (silhouette cassée, lisible de loin)
-		var tilt := deg_to_rad(float(cfg.get("collapse_head_tilt_deg", 0.0))) * dead
-		_head.basis = Basis(Vector3(0.35, 0, 1).normalized(), tilt)
 	# Faille : hauteur atteinte, énergie, pulsation au débordement ; tablettes de runes
 	# Les veines restent sur le Fanal tombé (atténuées par `collapse_rift_keep`) : la pression ne s'efface pas à la mort
 	var fe := faille_energy(pressure, cfg) * (1.0 - dead * (1.0 - float(cfg.get("collapse_rift_keep", 0.6)))) * (1.0 + 0.35 * _jolt) * pulse

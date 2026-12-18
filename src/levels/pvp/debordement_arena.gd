@@ -65,6 +65,14 @@ func _ready() -> void:
 	layout.set_meta("half", float(data.get("half", 30.0)))
 	if decor != null:
 		tame_decor(decor, data.get("decor_tame", {}), float((data.get("layout", {}) as Dictionary).get("fanal_x", 24.0)))
+	# Ombre de la lune sur les remparts lointains (juge v7 : bande haute « pixelisée », marches de texels d'ombre en
+	# contre-ciel) : biais de normale plus fort et cascades fondues (`sun_shadow`)
+	var sh: Dictionary = data.get("sun_shadow", {})
+	var sun := get_node_or_null("Sun") as DirectionalLight3D
+	if sun != null and not sh.is_empty():
+		sun.shadow_normal_bias = float(sh.get("normal_bias", sun.shadow_normal_bias))
+		sun.shadow_bias = float(sh.get("bias", sun.shadow_bias))
+		sun.directional_shadow_blend_splits = bool(sh.get("blend_splits", true))
 
 
 ## Décor de La Fonderie remis à sa place autour des Fanaux (juge extérieur du 2026-12-18 : il volait leurs signaux) :
@@ -130,6 +138,32 @@ static func tame_decor(decor: Node, cfg: Dictionary, fanal_x: float) -> int:
 				continue
 			l.light_color = Color(str(cfg["alcove_color"]))
 			l.light_energy *= float(cfg.get("alcove_mult", 1.0))
+	# Fond des alcôves plus clair et lampe basse une travée sur deux (juge v7 : les arcades restaient des trous noirs,
+	# 30 % de l'écran sans information) ; `arch_fill` = couleur, énergie, portée (m), hauteur (m), recul depuis le fond
+	if cfg.has("alcove_back_color") and "stone_dark" in decor and decor.get("stone_dark") is StandardMaterial3D:
+		(decor.get("stone_dark") as StandardMaterial3D).albedo_color = Color(str(cfg["alcove_back_color"]))
+	var fill: Dictionary = cfg.get("arch_fill", {})
+	if not fill.is_empty() and cfg.has("alcove_color"):
+		var back := float(decor.get_script().get_script_constant_map().get("ALCOVE", 6.5))
+		var cool := Color(str(cfg["alcove_color"]))
+		var lamps: Array[OmniLight3D] = []
+		for l: OmniLight3D in decor.find_children("*", "OmniLight3D", true, false):
+			if l.light_color.is_equal_approx(cool) and l.name != &"PorteAlcove" and l.get_parent() is Node3D:
+				lamps.append(l)
+		var every := maxi(int(fill.get("every", 2)), 1)
+		for i in lamps.size():
+			if i % every != 0:
+				continue
+			var src := lamps[i]
+			var f := OmniLight3D.new()
+			f.name = "LampeBasse"
+			f.light_color = Color(str(fill.get("color", cfg["alcove_color"])))
+			f.light_energy = float(fill.get("energy", 1.5))
+			f.omni_range = float(fill.get("range_m", 6.0))
+			f.light_specular = 0.1
+			f.shadow_enabled = false
+			src.get_parent().add_child(f)
+			f.position = Vector3(src.position.x, float(fill.get("y_m", 3.0)), back - float(fill.get("back_m", 1.2)))
 	# Néons sous les arcs : plus sourds et d'un gris chaud (juge v2 : l'ambre des tubes concurrençait le Fanal)
 	var nm := decor.get("neon") as StandardMaterial3D if "neon" in decor else null
 	if nm != null:
