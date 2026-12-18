@@ -316,7 +316,8 @@ func gifts() -> Array:
 ## Envois du menu pour `team` : prix et unités calculés ici (mêmes données, vague de l'hôte), refus donnés par l'hôte.
 func menu_entries(team: String) -> Array:
 	var out: Array = []
-	var w := maxi(int(state["wave"]), 1)
+	# au rythme des équipes : prix à la vague de la moitié visée, comme chez l'hôte
+	var w := maxi(int((state.get("zone_waves", {}) as Dictionary).get(Rules.other(team), state["wave"])), 1)
 	var reasons: Array = _team(team).get("menu", [])
 	var i := 0
 	for kind: Variant in deb.get("menu", []):

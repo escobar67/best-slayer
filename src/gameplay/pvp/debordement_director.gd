@@ -364,6 +364,8 @@ func net_state() -> Dictionary:
 	var boss_on: bool = centre_boss != null and bool(centre_boss.call("alive"))
 	var boss_node: Node = centre_boss.get("boss") if boss_on else null
 	return {"clock": clock(), "wave": int(wave_manager.get("current_wave")) if is_instance_valid(wave_manager) else 0,
+		"zone_waves": {"rouge": int(wave_manager.call("zone_wave", "rouge")), "bleu": int(wave_manager.call("zone_wave", "bleu"))} \
+			if is_instance_valid(wave_manager) else {},
 		"threshold": overflow_threshold_now(), "sudden": sudden, "finished": finished, "breach_open": breach_open(),
 		"breach_warn": bool(_breach.get("warn", false)), "breach_index": int(_breach.get("index", -1)),
 		"breach_left": breach_seconds_left(), "next_boss": next_breach_has_boss(), "teams": teams,
@@ -663,9 +665,8 @@ func _track_wave_kill(zone: String, w: int, value: float, _victim: Node) -> void
 	var tr: Dictionary = _wave_track[key]
 	tr["alive"] = maxi(int(tr["alive"]) - 1, 0)
 	tr["sum"] = float(tr["sum"]) + value
-	var queue_empty: bool = (wave_manager.get("_queue") as Array).is_empty() and (wave_manager.get("_announced") as Array).is_empty() \
-		and int(wave_manager.call("versus_backlog_size", zone)) == 0
-	if int(tr["alive"]) == 0 and queue_empty and not bool(tr["done"]) and int(wave_manager.get("current_wave")) == w:
+	var queue_empty := bool(wave_manager.call("zone_done_spawning", zone))
+	if int(tr["alive"]) == 0 and queue_empty and not bool(tr["done"]) and int(wave_manager.call("zone_wave", zone)) == w:
 		tr["done"] = true
 		state.call("add_clean_wave", zone, float(tr["sum"]), clock() - float(tr["start"]))
 
@@ -676,7 +677,7 @@ func _track_wave_kill(zone: String, w: int, value: float, _victim: Node) -> void
 func menu_entries(team: String) -> Array:
 	var out: Array = []
 	var t := clock()
-	var w := maxi(int(wave_manager.get("current_wave")), 1)
+	var w := maxi(int(wave_manager.call("zone_wave", Rules.other(team))), 1)
 	var room := _room(Rules.other(team))
 	for kind: Variant in deb.get("menu", []):
 		var k := str(kind)
@@ -800,7 +801,7 @@ func _request(team: String, kind: String, affix: String, by_slot: int, confirmed
 	if nature == "curse" and curse_active(Rules.other(team), kind):
 		send_resolved.emit(team, kind, false, "active")
 		return {"ok": false, "reason": "active"}
-	var w := maxi(int(wave_manager.get("current_wave")), 1)
+	var w := maxi(int(wave_manager.call("zone_wave", Rules.other(team))), 1)
 	if not confirmed:
 		if _pending.has(team):
 			send_resolved.emit(team, kind, false, "pending")
@@ -1123,7 +1124,7 @@ func _explode_gift(e: Dictionary) -> void:
 	var at := node.global_position + Vector3(0.0, 0.4, 0.0)
 	var petard: Dictionary = (GameData.get_domain("enemies").get("types", {}) as Dictionary).get("petard", {})
 	var tier := int(e["tier"])
-	var w := maxi(int(wave_manager.get("current_wave")), 1)
+	var w := maxi(int(wave_manager.call("zone_wave", str(e["target"]))), 1)
 	var dmg := float(petard.get("damage", 30)) * WaveComposer.damage_multiplier(w, waves_cfg) \
 		* float((deb.get("catchup_dmg_mult", [1.0]) as Array)[clampi(tier, 0, 2)])
 	var radius := float((deb.get("gift", {}) as Dictionary).get("radius", petard.get("radius", 3.0)))

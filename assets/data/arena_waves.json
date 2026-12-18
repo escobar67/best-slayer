@@ -243,6 +243,9 @@
 			"enrage_start": 0,
 			"hard_cap": 0,
 			"clock_waves": true,
+			"_doc_team_paced": "Choix de Juan David (2026-12-18) : chaque équipe a son rythme. Moitié vidée → sa vague suivante early_break_s s plus tard ; sinon au bout de wave_duration + break_time. Mêmes vagues pour les deux (pvp_wave_pacer.gd).",
+			"team_paced": true,
+			"early_break_s": 6.0,
 			"max_alive_per_half": 30
 		},
 		"complete": {
