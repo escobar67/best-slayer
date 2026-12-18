@@ -20,7 +20,7 @@
   ligne invisible → `fonderie_terrain.gd > _hide_inherited_bounds` les désactive quand la cour les dépasse (test
   `debordement_lot4_test > test_court_has_no_invisible_wall…` vu rouge sur WallW puis vert). Tests
   `tests/unit/pvp/debordement_size_test.gd` ; points de caméra du test lot 4 et vues de `capture_pvp_arene.gd` recalés.
-  930 tests (pvp, data, levels, vfx, integration pvp/levels/net, fonderie_layout) verts. data_version 272. Captures :
+  930 tests (pvp, data, levels, vfx, integration pvp/levels/net, fonderie_layout) verts. data_version 273. Captures :
   `production/qa/evidence/pvp-arene-80m/`. À juger en jeu : temps de marche jusqu'au Fanal, plafond de 30 monstres
   par moitié (plus clairsemés), images/s sur PC (décor plus long), fosse peut-être à grossir (r 13).
 - 2026-12-18 (Claude, `/bs-avance`, branche `claude/project-thread-g25eos`, PR 435) : **les envois du Débordement ne
