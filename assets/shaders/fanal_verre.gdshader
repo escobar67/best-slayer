@@ -16,6 +16,7 @@ uniform float lead_width = 0.018;
 uniform float glass_alpha = 0.55;
 // Verre éteint (flamme sortie de la lanterne, juge v7) : 0 = verre poli, 1 = verre terni de suie, sans reflets vifs
 uniform float dull = 0.0;
+uniform vec3 soot_color : source_color = vec3(0.118, 0.125, 0.149);
 // position de la flamme (repère du monde) et rayon de sa tache : le verre s'allume autour d'elle, jamais en aplat
 uniform vec3 flame_pos = vec3(0.0, -100.0, 0.0);
 uniform float flame_radius = 1.1;
@@ -74,4 +75,7 @@ void fragment() {
 	EMISSION = glow_color * glow_energy * lit;
 	// verre fumé : on devine la flamme derrière, le plomb et les fêlures restent opaques
 	ALPHA = mix(glass_alpha, 1.0, max(lead, broken * 0.8));
+	// verre éteint : suie opaque et mate (juge v8 : la lanterne morte brillait du ciel et de la fumée derrière elle)
+	ALBEDO = mix(ALBEDO, soot_color, dull * 0.85);
+	ALPHA = mix(ALPHA, 0.95, dull * 0.8);
 }

@@ -73,6 +73,8 @@ func _ready() -> void:
 		sun.shadow_normal_bias = float(sh.get("normal_bias", sun.shadow_normal_bias))
 		sun.shadow_bias = float(sh.get("bias", sun.shadow_bias))
 		sun.directional_shadow_blend_splits = bool(sh.get("blend_splits", true))
+		if sh.has("max_distance_m"):
+			sun.directional_shadow_max_distance = float(sh["max_distance_m"])
 
 
 ## Décor de La Fonderie remis à sa place autour des Fanaux (juge extérieur du 2026-12-18 : il volait leurs signaux) :
@@ -164,6 +166,11 @@ static func tame_decor(decor: Node, cfg: Dictionary, fanal_x: float) -> int:
 			f.shadow_enabled = false
 			src.get_parent().add_child(f)
 			f.position = Vector3(src.position.x, float(fill.get("y_m", 3.0)), back - float(fill.get("back_m", 1.2)))
+	# Lueur de la porte de forge (braise orange qui restait seule à l'écran, juge v8) : `door_color` × `door_mult`
+	if cfg.has("door_color"):
+		for l: OmniLight3D in decor.find_children("PorteAlcove", "OmniLight3D", true, false):
+			l.light_color = Color(str(cfg["door_color"]))
+			l.light_energy *= float(cfg.get("door_mult", 1.0))
 	# Néons sous les arcs : plus sourds et d'un gris chaud (juge v2 : l'ambre des tubes concurrençait le Fanal)
 	var nm := decor.get("neon") as StandardMaterial3D if "neon" in decor else null
 	if nm != null:

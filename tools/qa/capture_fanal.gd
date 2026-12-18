@@ -137,6 +137,13 @@ func _process(_d: float) -> bool:
 	var f := _fanal()
 	if f == null or _frames < (20 if _studio_f != null else 90):
 		return _frames > 3000
+	# Pas de trou d'occlusion du héros (trame de Bayer) : le héros rangé hors du cadre le projetait sur le haut des
+	# remparts, que les juges voyaient « pixelisé » (2026-12-18)
+	for occ: Node in root.find_children("*", "Node", true, false):
+		var occ_s := occ.get_script() as Script
+		if occ_s != null and occ_s.resource_path == "res://src/vfx/hero_occlusion.gd":
+			occ.set_process(false)
+			occ.call("release")
 	# Aucun monstre : la capture juge la machine, et un héros tué désaturerait l'image (fin de partie)
 	for e: Node in root.get_tree().get_nodes_in_group("enemy"):
 		e.queue_free()
