@@ -122,9 +122,10 @@ Proposition :
 
 ## 8. Interface
 
-L'interface « astrale » (verre sombre, filets bleu céleste, Cinzel + Inter) reste la base. Proposition : ses filets
-prennent le **froid de l'arène en cours** et les titres un liseré cuivre pâle, pour qu'interface et monde parlent la
-même langue. À trancher (§ 11, choix D).
+**Validé le 2026-12-14 (choix D) et appliqué** : l'interface « sobre » (verre sombre mat, filet fin, Cormorant + Source
+Sans 3) prend le **froid de l'arène en cours** pour ses filets de HUD, et un liseré cuivre pâle pour les titres et le
+bouton principal. Guide complet : `design/ux/style-interface.md`. L'ancienne interface « astrale » (Cinzel + Inter)
+n'est plus la base.
 
 ## 9. Planche d'essai (preuve de la direction)
 
