@@ -389,6 +389,9 @@
 		"pvp_miniboss_warn": {"_doc": "Débordement, PROVISOIRE : mini-boss en approche, 2,5 s (boss_arrival_rumble qui enfle, enemy_fissureur_voc grave).", "files": ["pvp_miniboss_warn_1.wav"], "bus": "Effets", "volume_db": -3.0, "priority": 1},
 		"pvp_miniboss_emerge": {"_doc": "Débordement, PROVISOIRE : le mini-boss sort de terre (fissureur_eruption grave, boss_slam).", "files": ["pvp_miniboss_emerge_1.wav"], "bus": "Effets", "volume_db": -2.0, "priority": 1},
 		"pvp_guide": {"_doc": "Consigne de première partie du Débordement, PROVISOIRE : card_pick transposé.", "files": ["card_pick_1.wav"], "bus": "Interface", "volume_db": -10.0, "priority": 3, "ui": true, "pitch": 1.2},
+		"pvp_lobby_swap": {"files": ["pvp_lobby_swap_1.ogg"], "bus": "Interface", "volume_db": -12.0, "priority": 3, "ui": true},
+		"pvp_lobby_fuse": {"files": ["pvp_lobby_fuse_1.ogg"], "bus": "Interface", "volume_db": -10.0, "priority": 3, "ui": true, "pitch_var": 0.08},
+		"pvp_lobby_horn": {"files": ["pvp_lobby_horn_1.ogg"], "bus": "Interface", "volume_db": -4.0, "priority": 1, "ui": true},
 		"level_up": {
 			"volume_db": -0.2,
 			"bus": "Interface",
@@ -2062,7 +2065,7 @@
 		"_doc_pvp": "Débordement : I = pressure × max(pression, enemy_share × pression adverse) + breach (Brèche ouverte) + hurt × PV perdus, au moins sudden en mort subite. Volume de base de calm_volume (I = 0) à 1 ; couches aux seuils thresholds. Boss commun : thème du boss, boss_layers.",
 		"pvp": {"pressure": 0.6, "enemy_share": 0.6, "breach": 0.25, "hurt": 0.15, "sudden": 0.75, "calm_volume": 0.55, "boss_layers": [1.0, 1.0, 1.0]},
 		"_doc_theme_gain_db": "Correction de volume par thème (dB), sous le réglage Musique des Options ; historique dans le GDD Sons & musique.",
-		"theme_gain_db": {"local_home": -6.0, "arena": 3.0, "victory": 3.0, "defeat": 3.0, "local_combat_contremaitre": 3.0, "local_combat_final": 3.0, "boss_contremaitre": 0.0, "boss_grand_recycleur": 0.0, "boss_mere_crachat": 0.0, "boss_astrarique": 0.0, "arena_cour_b": 3.0, "arena_radome_a": 3.0, "arena_radome_b": 3.0, "arena_fonderie_a": 3.0, "arena_fonderie_b": 3.0},
+		"theme_gain_db": {"local_home": -6.0, "pvp_lobby": 0.0, "arena": 3.0, "victory": 3.0, "defeat": 3.0, "local_combat_contremaitre": 3.0, "local_combat_final": 3.0, "boss_contremaitre": 0.0, "boss_grand_recycleur": 0.0, "boss_mere_crachat": 0.0, "boss_astrarique": 0.0, "arena_cour_b": 3.0, "arena_radome_a": 3.0, "arena_radome_b": 3.0, "arena_fonderie_a": 3.0, "arena_fonderie_b": 3.0},
 		"_doc_arena_themes": "Thèmes de combat par carte (map_id), à tour de rôle toutes les arena_rotate_waves vagues, changés à la pause ; sinon arena.",
 		"arena_themes": {"cour": ["arena", "arena_cour_b"], "cour_jour": ["arena", "arena_cour_b"], "proto_portails": ["arena", "arena_cour_b"], "radome": ["arena_radome_a", "arena_radome_b"], "fonderie": ["arena_fonderie_a", "arena_fonderie_b"]},
 		"arena_rotate_waves": 2,

@@ -4903,6 +4903,15 @@ msgstr "%s %d s"
 msgid "menu.debordement"
 msgstr "Overflow (2v2)"
 
+msgid "pvp.lobby.kicker"
+msgstr "2 versus 2"
+
+msgid "pvp.lobby.hold"
+msgstr "Hold"
+
+msgid "pvp.lobby.light_fuse"
+msgstr "to light the fuse"
+
 msgid "pvp.lobby.title"
 msgstr "The Overflow"
 

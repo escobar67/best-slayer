@@ -86,23 +86,32 @@ func show_hero(id: String) -> void:
 	hero_id = wanted
 	if is_instance_valid(_model):
 		_model.free()
-	var scene: PackedScene = Roster.MODELS.get(hero_id, TripoSwap.scene(DEFAULT_MODEL))
-	_model = scene.instantiate() as Node3D
+	_model = make_model(hero_id)
 	_stage.add_child(_model)
-	if hero_id == "severe":   # mêmes éclats d'obsidienne qu'en jeu, à la place des cornes du modèle
-		var pieces := _model.find_children("Fragment*", "MeshInstance3D", true, false)
-		for i in pieces.size():
-			(pieces[i] as MeshInstance3D).mesh = ObsidianShard.build(i, Roster.data("severe").get("crescent_shape", {}))
-	if hero_id == "fantassin":
-		_fit_sword(_model)
 	_yaw = PI if hero_id == "fantassin" else 0.0
 	_angle = 0.0
 	_drag_yaw = 0.0
 	_model.rotation.y = _yaw
-	_play_rest_pose(_model, hero_id)
 	var color: Color = Roster.COLORS.get(hero_id, Color.WHITE)
 	_rim.light_color = color.lerp(Color.WHITE, 0.5)
 	_ring.set_shader_parameter("color", Color(0.93, 0.9, 0.85).lerp(color, 0.25))
+
+
+## Modèle du héros `id` tel que les écrans de sélection le montrent : éclats d'obsidienne de Sévère, épée du Fantassin,
+## pose de repos (lancée à l'entrée dans l'arbre). Hors de tout arbre ; à l'appelant de l'ajouter. Face au −Z local, sauf
+## le Fantassin (+Z). Exemple : `var m := HeroStage.make_model("severe"); world.add_child(m)`
+static func make_model(id: String) -> Node3D:
+	var hero := Roster.valid_id(id)
+	var scene: PackedScene = Roster.MODELS.get(hero, TripoSwap.scene(DEFAULT_MODEL))
+	var model := scene.instantiate() as Node3D
+	if hero == "severe":   # mêmes éclats d'obsidienne qu'en jeu, à la place des cornes du modèle
+		var pieces := model.find_children("Fragment*", "MeshInstance3D", true, false)
+		for i in pieces.size():
+			(pieces[i] as MeshInstance3D).mesh = ObsidianShard.build(i, Roster.data("severe").get("crescent_shape", {}))
+	if hero == "fantassin":
+		_fit_sword(model)
+	model.ready.connect(func() -> void: _play_rest_pose(model, hero), CONNECT_ONE_SHOT)
+	return model
 
 
 ## Impulsion du plateau (choix validé) : l'anneau s'illumine puis revient.
@@ -119,7 +128,7 @@ func _process(delta: float) -> void:
 
 
 ## Pose de repos du jeu (`roster_animator.gd` > PROFILES > idle) ; sinon le premier clip « idle » du modèle.
-func _play_rest_pose(model: Node3D, id: String) -> void:
+static func _play_rest_pose(model: Node3D, id: String) -> void:
 	var profile: Dictionary = RosterAnimator.PROFILES.get(id, {})
 	var playback := model.get_node_or_null("Rig/RosterMotion") as AnimationPlayer
 	if playback == null and model.has_node("Rig"):
@@ -144,7 +153,7 @@ func _play_rest_pose(model: Node3D, id: String) -> void:
 
 
 ## Épée du Fantassin comme en jeu : lame d'énergie fine à l'échelle de `fantassin.json` > `weapon.scale`.
-func _fit_sword(model: Node) -> void:
+static func _fit_sword(model: Node) -> void:
 	if bool(Roster.data("fantassin").get("weapon", {}).get("model_blade", false)):
 		return   # épée du modèle v22 gardée, comme en jeu (`player.gd > _fit_sword`)
 	var size: Array = Roster.data("fantassin").get("weapon", {}).get("scale", [1.0, 1.0, 1.0])

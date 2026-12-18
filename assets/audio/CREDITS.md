@@ -176,3 +176,10 @@ Sounds » (OGA-BY), « Fire Loop » de qubodup (CC-BY 3.0), « 12/13 Ambient Mac
 Voix (bus Voix) : aucune réplique publiée. Le branchement est prêt (`audio.json > voice_events`, vide) : voir
 `production/HANDOFF.md`, entrée du constat 15.
 | `sfx/bos_mere_crachat_lock_1.wav`, `bos_mere_crachat_windup_jet_1.wav`, `bos_mere_crachat_attack_jet_1.wav` (laser du Crapaud : verrou, charge, tir) | Montés par `tools/audio/build_laser_crapaud_sfx.py` (2026-12-10) à partir de la banque de Juan David (`tools/audio/SFX`, packs et extraits nommés dans l'en-tête du script) ; charge et tir rendus audibles le 2026-12-12 par `tools/audio/build_laser_crapaud_presence.py`, puis refaits le même jour par `tools/audio/build_laser_crapaud_v3.py` : vrais sons de laser CC0 d'OpenGameArt (canon Doomsday de tad, « Laser Beam » de frosty-ham, électricité de faxcorp, « Sci-Fi Sounds » de Kenney, « 60 CC0 Sci-Fi SFX » de rubberduck) sur le grave de la v1 | Licences des packs d'origine de la banque ; CC0 pour les sons OpenGameArt |
+
+Salon PvP « Veillée d'armes » (2026-12-18, `design/ux/salon-pvp.md`), tout en CC0 (licence vérifiée sur chaque page) :
+`music/` `pvp_lobby.ogg` (thème `pvp_lobby`, normalisé à −14 LUFS) : cynicmusic,
+[Epic Endgame Cinematic](https://opengameart.org/content/epic-endgame-cinematic) (ChoirChordsBassMaster) ;
+`sfx/pvp_lobby_horn_1.ogg` : StumpyStrust, [Their Coming](https://opengameart.org/content/their-coming-generic-horn-sound) (fondu de fin) ;
+`sfx/pvp_lobby_fuse_1.ogg` : themightyglider, [Simple Fuse Sound](https://opengameart.org/content/simple-fuse-sound) ;
+`sfx/pvp_lobby_swap_1.ogg` : pyranostudios, [Air whoosh](https://opengameart.org/content/air-whoosh) (0,7 s coupées).
