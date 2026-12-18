@@ -3,7 +3,7 @@ extends Node
 ## §3.6). Serveur seul. À l'ouverture des Brèches de `boss_breaches_s` (11:30, 17:30), le boss `centre_boss.boss_id` sort
 ## dans la fosse ; il ne vise que les héros présents dans la fosse (méta `pvp_zone` = « centre ») et n'en sort pas (les
 ## barrières ouvertes ne laissent passer que les héros). Les dégâts de chaque équipe sont comptés ; à sa mort, l'équipe qui
-## en a fait le plus gagne la Rancune (35 × s(w), rattrapage), une offre de boss par héros et +6 % de Foreuse. À la
+## en a fait le plus gagne la Rancune (35 × s(w), rattrapage), une offre de boss par héros et +6 % de Fanal. À la
 ## fermeture des Brèches, un boss encore en vie se retire (on le bat dans la fenêtre de 45 s ou pas du tout).
 ##
 ## Exemple : var cb := CentreBoss.new(); director.add_child(cb); cb.setup(director)
@@ -157,13 +157,13 @@ func _pay_partial(boss_max_hp: float) -> void:
 		partial_rewarded.emit(paid)
 
 
-## Verse la récompense à `winner` : Rancune (rattrapage), offre de boss pour chacun de ses héros, réparation de sa Foreuse.
+## Verse la récompense à `winner` : Rancune (rattrapage), offre de boss pour chacun de ses héros, réparation de son Fanal.
 func _reward(winner: String, deb: Dictionary) -> Dictionary:
 	var state: RefCounted = director.get("state")
 	var wm: Node = director.get("wave_manager")
 	var w := maxi(int(wm.get("current_wave")), 1)
-	var fr: Node = director.call("foreuse", "rouge")
-	var fb: Node = director.call("foreuse", "bleu")
+	var fr: Node = director.call("fanal", "rouge")
+	var fb: Node = director.call("fanal", "bleu")
 	var lead := 0.0
 	if fr != null and fb != null:
 		lead = Eco.lead_index(float(fr.call("ratio")) * 100.0, float(fb.call("ratio")) * 100.0,
@@ -174,7 +174,7 @@ func _reward(winner: String, deb: Dictionary) -> Dictionary:
 	var reward := Rules.centre_boss_reward(Eco.scale(w, director.get("waves_cfg")), tier, lead, deb)
 	var bank: Dictionary = state.get("rancune")
 	bank[winner] = float(bank[winner]) + float(reward["rancune"])
-	var f: Node = director.call("foreuse", winner)
+	var f: Node = director.call("fanal", winner)
 	if f != null and float(reward["repair"]) > 0.0:
 		f.call("repair", float(reward["repair"]))
 	var server: Node = director.get("server")

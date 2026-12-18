@@ -4,15 +4,15 @@ extends Node
 ##
 ## - Moitiés : chaque monstre porte la méta `pvp_zone` (« rouge » / « bleu ») et ne vise que les héros présents dans sa
 ##   zone (`enemy_base.gd > _find_target`). Les vagues sont tirées une fois et posées en miroir (`wave_manager.gd`).
-## - Foreuses : débordement (F-P9) chaque tick, coups des héros adverses (F-P10, `foreuse.gd`), coque d'ouverture.
+## - Fanaux : débordement (F-P9) chaque tick, coups des héros adverses (F-P10, `fanal.gd`), coque d'ouverture.
 ## - Brèches : calendrier de `pvp.json > modes.debordement > breaches` ; hors Brèche, les héros ne se touchent pas
 ##   (`PvpHeroCombat.duels_open`) ; à la fermeture, un envahisseur a `return_grace_s` s pour rentrer, puis il est renvoyé
-##   devant sa Foreuse (pas de mort).
+##   devant son Fanal (pas de mort).
 ## - Rancune et envois : `PvpMatchState` (gains par kill avec fraîcheur, vague propre, prix × s(w), plafonds, rattrapage
 ##   et prime). Un envoi fait apparaître ses monstres au bord de la moitié adverse, renforcés selon le palier de
 ##   l'envoyeur ; un monstre envoyé ne rapporte pas de Rancune, seulement la prime à l'équipe visée.
-## - Fin : Foreuse à 0 = défaite de son équipe ; mort subite à `end.sudden_death_s` (débordement ×2, réapparitions
-##   ×1,5) ; à `end.timeout_s`, la Foreuse la plus haute en % gagne.
+## - Fin : Fanal à 0 = défaite de son équipe ; mort subite à `end.sudden_death_s` (débordement ×2, réapparitions
+##   ×1,5) ; à `end.timeout_s`, le Fanal le plus haut en % gagne.
 ##
 ## Exemple : var d := DebordementDirector.new(); arena.add_child(d); d.setup(wave_manager, server, layout_node, 30.0)
 
@@ -59,7 +59,7 @@ signal decided(winner: String, reason: String)
 
 var wave_manager: Node
 var server: Node
-## Nœud de géométrie (`debordement_layout.gd`) : Foreuses et Brèches.
+## Nœud de géométrie (`debordement_layout.gd`) : Fanaux et Brèches.
 var layout_node: Node
 ## Réglages : `pvp.json > modes.debordement` et `arena_debordement.json > layout`.
 var deb: Dictionary = {}
@@ -79,7 +79,7 @@ var local_team := "rouge"
 var sudden := false
 var winner := ""
 var finished := false
-## Raison de la fin de partie (« foreuse », « timeout » ; « » tant qu'elle n'est pas décidée) : lue par l'écran de fin.
+## Raison de la fin de partie (« fanal », « timeout » ; « » tant qu'elle n'est pas décidée) : lue par l'écran de fin.
 var end_reason := ""
 ## Bilan pour l'écran de fin PvP (`pvp_match_stats.gd`) : dégâts aux héros par emplacement, Rancune et envois par équipe.
 var stats: RefCounted = MatchStats.new()
@@ -100,7 +100,7 @@ var _last_send := {"rouge": -INF, "bleu": -INF}
 var _last_kind := {"rouge": {}, "bleu": {}}
 var _wave_track := {}
 var _tier_timer := 0.0
-## Foreuses tombées : équipe → horloge de la chute. Décidé par `Rules.fall_verdict` (fenêtre de nul `end.draw_window_s`).
+## Fanaux tombés : équipe → horloge de la chute. Décidé par `Rules.fall_verdict` (fenêtre de nul `end.draw_window_s`).
 var _fallen := {}
 ## Boss commun du centre (`centre_boss.gd`).
 var centre_boss: Node
@@ -121,11 +121,11 @@ const SENT_RELEASED := "pvp_sent_released"
 const WAVE_RELEASED := "pvp_wave_released"
 
 
-## Cadence (Hz) à laquelle la pression des moitiés est poussée aux Foreuses (présentation seulement).
+## Cadence (Hz) à laquelle la pression des moitiés est poussée aux Fanaux (présentation seulement).
 const PRESSURE_HZ := 5.0
 var _pressure_timer := 0.0
 
-## Branche le directeur sur la partie. Les Foreuses viennent de `p_layout_node.foreuses`.
+## Branche le directeur sur la partie. Les Fanaux viennent de `p_layout_node.fanaux`.
 func setup(p_wave_manager: Node, p_server: Node, p_layout_node: Node, p_half: float) -> void:
 	wave_manager = p_wave_manager
 	server = p_server
@@ -140,12 +140,12 @@ func setup(p_wave_manager: Node, p_server: Node, p_layout_node: Node, p_half: fl
 	waves_cfg = GameData.get_domain("arena_waves")
 	state = MatchState.new(deb, waves_cfg)
 	for team: String in Rules.TEAMS:
-		var f: Node = foreuse(team)
+		var f: Node = fanal(team)
 		if f != null:
 			f.set("clock", clock)
 			f.set("defended", _is_defended.bind(team))
 			f.set("breach_open", breach_open)
-			f.connect("destroyed", _on_foreuse_destroyed)
+			f.connect("destroyed", _on_fanal_destroyed)
 	PvpHeroCombat.duels_open = false
 	Combat.events().killed.connect(_on_killed)
 	Combat.events().hit_landed.connect(_on_hit_landed)
@@ -165,7 +165,7 @@ func _exit_tree() -> void:
 
 
 ## Bilan de l'écran de fin : coup d'un héros sur un héros adverse (dégâts bornés à la vie qu'il lui restait : le coup
-## fatal ne gonfle pas le total) ou sur la Foreuse adverse (PV retirés, F-P10).
+## fatal ne gonfle pas le total) ou sur le Fanal adverse (PV retirés, F-P10).
 func _on_hit_landed(packet: RefCounted, target: Object) -> void:
 	if finished or not is_instance_valid(server) or not (target is Node):
 		return
@@ -179,8 +179,8 @@ func _on_hit_landed(packet: RefCounted, target: Object) -> void:
 		var before := float(_hp_seen.get(id, float(dealt)))
 		stats.call("add_hero_damage", slot, mini(dealt, ceili(before)))
 		_hp_seen[id] = maxf(before - float(dealt), 0.0)
-	elif dealt > 0 and target == foreuse(Rules.other(team_of(src))):
-		stats.call("add_foreuse_damage", slot, Rules.hero_hit_loss(_is_defended(Rules.other(team_of(src))), deb))
+	elif dealt > 0 and target == fanal(Rules.other(team_of(src))):
+		stats.call("add_fanal_damage", slot, Rules.hero_hit_loss(_is_defended(Rules.other(team_of(src))), deb))
 
 
 ## Vie de chaque héros au début du tick (pour borner les dégâts comptés au bilan).
@@ -213,10 +213,10 @@ func breach_ahead(ticks: int) -> Dictionary:
 	return Rules.breach_state(float(future) / float(Engine.physics_ticks_per_second) + clock_offset_s, deb)
 
 
-func foreuse(team: String) -> Node:
+func fanal(team: String) -> Node:
 	if layout_node == null:
 		return null
-	return (layout_node.get("foreuses") as Dictionary).get(team) as Node
+	return (layout_node.get("fanaux") as Dictionary).get(team) as Node
 
 
 func breach_open() -> bool:
@@ -257,10 +257,10 @@ func team_color(team: String) -> String:
 	return str(colors.get("ally", "#BCD0E6")) if team == local_team_now() else str(colors.get("enemy", "#E8A25A"))
 
 
-## Couleurs relatives des Foreuses (et de tout ce qui porte la couleur d'une équipe) pour le joueur de ce poste.
+## Couleurs relatives des Fanaux (et de tout ce qui porte la couleur d'une équipe) pour le joueur de ce poste.
 func apply_team_colors() -> void:
 	for team: String in Rules.TEAMS:
-		var f := foreuse(team)
+		var f := fanal(team)
 		if f != null:
 			f.call("set_ring_color", Color(team_color(team)))
 	if layout_node != null and layout_node.has_method("set_team_view"):
@@ -282,7 +282,7 @@ static func team_of(node: Object) -> String:
 
 # --- Héros -------------------------------------------------------------------------------------
 
-## Place chaque héros devant la Foreuse de son équipe (départ de partie).
+## Place chaque héros devant le Fanal de son équipe (départ de partie).
 func place_heroes(heroes: Array) -> void:
 	var by_team := {"rouge": [], "bleu": []}
 	for h: Variant in heroes:
@@ -299,11 +299,11 @@ func place_heroes(heroes: Array) -> void:
 			if pivot != null:
 				# caméra tournée vers le mur central (l'autre moitié en fond) : l'avant du pivot (−Z) tourné de θ regarde
 				# (−sin θ, 0, −cos θ) ; −π/2 regarde +x (rouge, à x < 0), +π/2 regarde −x (bleu). Avant le 2026-12-15 les
-				# signes étaient inversés : chaque joueur démarrait face à sa propre Foreuse.
+				# signes étaient inversés : chaque joueur démarrait face à son propre Fanal.
 				pivot.global_rotation.y = Rules.facing_wall_yaw(team)
 
 
-## Point de réapparition d'un héros : devant sa Foreuse, à la place de son rang dans l'équipe.
+## Point de réapparition d'un héros : devant son Fanal, à la place de son rang dans l'équipe.
 func respawn_point(hero: Node) -> Vector3:
 	var team := team_of(hero)
 	if team == "":
@@ -321,12 +321,12 @@ func _team_heroes(team: String, living_only: bool) -> Array:
 	return list.filter(func(h: Node) -> bool: return is_instance_valid(h) and team_of(h) == team)
 
 
-## Défenseur vivant de `team` à moins de `defended_radius` m de sa Foreuse (F-P10).
+## Défenseur vivant de `team` à moins de `defended_radius` m de son Fanal (F-P10).
 func _is_defended(team: String) -> bool:
-	var f := foreuse(team) as Node3D
+	var f := fanal(team) as Node3D
 	if f == null:
 		return false
-	var r := float((deb.get("foreuse", {}) as Dictionary).get("defended_radius", 8.0))
+	var r := float((deb.get("fanal", {}) as Dictionary).get("defended_radius", 8.0))
 	for h: Node3D in _team_heroes(team, true):
 		var d := h.global_position - f.global_position
 		d.y = 0.0
@@ -340,7 +340,7 @@ func _is_defended(team: String) -> bool:
 func net_state() -> Dictionary:
 	var teams := {}
 	for team: String in Rules.TEAMS:
-		var f := foreuse(team)
+		var f := fanal(team)
 		var active := {}
 		for kind: String in (curses.get(team, {}) as Dictionary):
 			active[kind] = curse_seconds_left(team, kind)
@@ -426,7 +426,7 @@ func _breach_opened_items() -> void:
 			fx.call("on_breach_opened", server)
 
 
-## Fin de Brèche : tout héros hors de sa moitié est renvoyé devant sa Foreuse (pas de mort).
+## Fin de Brèche : tout héros hors de sa moitié est renvoyé devant son Fanal (pas de mort).
 func _send_invaders_home() -> void:
 	if not is_instance_valid(server):
 		return
@@ -465,7 +465,7 @@ func pressure(team: String) -> float:
 	return Rules.pressure(weighted_alive(team), overflow_threshold_now())
 
 
-## Présentation, sur tous les postes (hôte et clients) : chaque Foreuse reçoit la pression de sa moitié, `PRESSURE_HZ`
+## Présentation, sur tous les postes (hôte et clients) : chaque Fanal reçoit la pression de sa moitié, `PRESSURE_HZ`
 ## fois par seconde (la carotte monte avec elle).
 func _process(delta: float) -> void:
 	_pressure_timer -= delta
@@ -473,14 +473,14 @@ func _process(delta: float) -> void:
 		return
 	_pressure_timer = 1.0 / PRESSURE_HZ
 	for team: String in Rules.TEAMS:
-		var f := foreuse(team)
+		var f := fanal(team)
 		if is_instance_valid(f) and f.has_method("set_pressure"):
 			f.call("set_pressure", pressure(team))
 
 
 func _update_overflow(t: float, delta: float) -> void:
 	for team: String in Rules.TEAMS:
-		var f := foreuse(team)
+		var f := fanal(team)
 		if f == null:
 			continue
 		var n := weighted_alive(team)
@@ -490,8 +490,8 @@ func _update_overflow(t: float, delta: float) -> void:
 
 
 func _update_tiers() -> void:
-	var fr := foreuse("rouge")
-	var fb := foreuse("bleu")
+	var fr := fanal("rouge")
+	var fb := fanal("bleu")
 	if fr == null or fb == null:
 		return
 	state.call("update_tiers", float(fr.call("ratio")) * 100.0, float(fb.call("ratio")) * 100.0,
@@ -515,9 +515,9 @@ func _check_end(t: float) -> void:
 		_apply_respawn_mult()
 		sudden_death_started.emit()
 	if t >= float(end.get("timeout_s", 1500.0)):
-		var fr := foreuse("rouge")
-		var fb := foreuse("bleu")
-		# Foreuse absente (scène incomplète, nœud libéré) : comptée à 0 PV, jamais déréférencée
+		var fr := fanal("rouge")
+		var fb := fanal("bleu")
+		# Fanal absent (scène incomplète, nœud libéré) : comptée à 0 PV, jamais déréférencée
 		_finish(Rules.winner_on_timeout(float(fr.call("ratio")) if is_instance_valid(fr) else 0.0,
 			float(fb.call("ratio")) if is_instance_valid(fb) else 0.0), "timeout")
 
@@ -529,16 +529,16 @@ func _apply_respawn_mult() -> void:
 		server.set("pvp_respawn_mult", Rules.respawn_mult(sudden, breach_open(), deb))
 
 
-## Une Foreuse tombe : l'heure de sa chute est notée ; `_resolve_fallen` décide (avant le lot 2, rouge passait en premier
-## dans `_update_overflow` : deux Foreuses à 0 au même tick donnaient toujours la victoire à bleu).
-func _on_foreuse_destroyed(team: String) -> void:
+## Un Fanal tombe : l'heure de sa chute est notée ; `_resolve_fallen` décide (avant le lot 2, rouge passait en premier
+## dans `_update_overflow` : deux Fanaux à 0 au même tick donnaient toujours la victoire à bleu).
+func _on_fanal_destroyed(team: String) -> void:
 	if not _fallen.has(team):
 		_fallen[team] = clock()
-		Audio.play("pvp_foreuse_destroyed")   # entendu des deux moitiés : la partie se décide
+		Audio.play("pvp_fanal_destroyed")   # entendu des deux moitiés : la partie se décide
 
 
-## Décide la partie quand une Foreuse est tombée (`Rules.fall_verdict`) : `end.draw_window_s` après la première chute,
-## l'équipe restée debout gagne ; si l'autre Foreuse est tombée dans cette fenêtre, match nul. Un coup de héros qui fait
+## Décide la partie quand un Fanal est tombé (`Rules.fall_verdict`) : `end.draw_window_s` après la première chute,
+## l'équipe restée debout gagne ; si l'autre Fanal est tombé dans cette fenêtre, match nul. Un coup de héros qui fait
 ## tomber rouge un tick avant le débordement de bleu n'est donc un nul que dans la fenêtre, jamais par l'ordre des ticks.
 func _resolve_fallen() -> bool:
 	if _fallen.is_empty() or finished:
@@ -546,7 +546,7 @@ func _resolve_fallen() -> bool:
 	var verdict := Rules.fall_verdict(_fallen, clock(), deb)
 	if not bool(verdict["decided"]):
 		return false
-	_finish(str(verdict["winner"]), "foreuse")
+	_finish(str(verdict["winner"]), "fanal")
 	return true
 
 

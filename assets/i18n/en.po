@@ -4439,7 +4439,7 @@ msgid "map.debordement"
 msgstr "The Overflow"
 
 msgid "map.debordement.sub"
-msgstr "Two halves, a low wall, two Drills: outlast the enemy team and drown them in your sends."
+msgstr "Two halves, a low wall, two Beacons: outlast the enemy team and drown them in your sends."
 
 msgid "Envois de monstres (PvP)"
 msgstr "Monster sends (PvP)"
@@ -4447,17 +4447,17 @@ msgstr "Monster sends (PvP)"
 msgid "MORT SUBITE — le débordement fait double dégâts"
 msgstr "SUDDEN DEATH — overflow deals double damage"
 
-msgid "MA FOREUSE"
-msgstr "MY DRILL"
+msgid "MON FANAL"
+msgstr "MY BEACON"
 
-msgid "FOREUSE ADVERSE"
-msgstr "ENEMY DRILL"
+msgid "FANAL ADVERSE"
+msgstr "ENEMY BEACON"
 
-msgid "MA FOREUSE  %d %%"
-msgstr "MY DRILL  %d %%"
+msgid "MON FANAL  %d %%"
+msgstr "MY BEACON  %d %%"
 
-msgid "%d %%  FOREUSE ADVERSE"
-msgstr "%d %%  ENEMY DRILL"
+msgid "%d %%  FANAL ADVERSE"
+msgstr "%d %%  ENEMY BEACON"
 
 msgid "DÉBORDE !"
 msgstr "OVERFLOWING!"
@@ -4498,8 +4498,8 @@ msgstr "The enemy sends you: %s ×%d"
 msgid "ÉGALITÉ"
 msgstr "DRAW"
 
-msgid "DÉFAITE — votre Foreuse est tombée"
-msgstr "DEFEAT — your Drill has fallen"
+msgid "DÉFAITE — votre Fanal est tombé"
+msgstr "DEFEAT — your Beacon has fallen"
 
 msgid "pvp.send.pack"
 msgstr "Pack"
@@ -4558,8 +4558,8 @@ msgstr "BOSS  us %d %%  ·  them %d %%"
 msgid "%s surgit dans la fosse — le plus de dégâts l'emporte"
 msgstr "%s rises in the pit — most damage wins it"
 
-msgid "BOSS REMPORTÉ  +%d Rancune · offre de boss · Foreuse +%d %%"
-msgstr "BOSS WON  +%d Grudge · boss offer · Drill +%d %%"
+msgid "BOSS REMPORTÉ  +%d Rancune · offre de boss · Fanal +%d %%"
+msgstr "BOSS WON  +%d Grudge · boss offer · Beacon +%d %%"
 
 msgid "L'adversaire remporte le boss"
 msgstr "The enemy wins the boss"
@@ -4907,7 +4907,7 @@ msgid "pvp.lobby.title"
 msgstr "The Overflow"
 
 msgid "pvp.lobby.subtitle"
-msgstr "Defend your Drill. Destroy theirs."
+msgstr "Defend your Beacon. Destroy theirs."
 
 msgid "pvp.team.mine"
 msgstr "Your team"
@@ -4939,23 +4939,23 @@ msgstr "Back to title"
 msgid "pvp.end.sudden"
 msgstr "Sudden death."
 
-msgid "pvp.end.reason.foreuse_won"
-msgstr "The enemy Drill is destroyed."
+msgid "pvp.end.reason.fanal_won"
+msgstr "The enemy Beacon is destroyed."
 
-msgid "pvp.end.reason.foreuse_lost"
-msgstr "Your Drill is destroyed."
+msgid "pvp.end.reason.fanal_lost"
+msgstr "Your Beacon is destroyed."
 
-msgid "pvp.end.reason.foreuse_draw"
-msgstr "Both Drills fell at the same time."
+msgid "pvp.end.reason.fanal_draw"
+msgstr "Both Beacons fell at the same time."
 
 msgid "pvp.end.reason.timeout_won"
-msgstr "Time is up. Your Drill took less damage."
+msgstr "Time is up. Your Beacon took less damage."
 
 msgid "pvp.end.reason.timeout_lost"
-msgstr "Time is up. Your Drill took more damage."
+msgstr "Time is up. Your Beacon took more damage."
 
 msgid "pvp.end.reason.timeout_draw"
-msgstr "Time is up. The Drills are tied."
+msgstr "Time is up. The Beacons are tied."
 
 msgid "pvp.end.reason.other"
 msgstr "Match over."
@@ -4991,7 +4991,7 @@ msgid "pvp.end.reason.abandoned"
 msgstr "Match abandoned."
 
 msgid "menu.debordement_hint"
-msgstr "2 versus 2. Defend your Drill, destroy theirs."
+msgstr "2 versus 2. Defend your Beacon, destroy theirs."
 
 msgid "pvp.lobby.ally_bot"
 msgstr "Ally (bot)"
@@ -5011,8 +5011,8 @@ msgstr "← →"
 msgid "pvp.hint.pad_start"
 msgstr "START"
 
-msgid "pvp.end.foreuse"
-msgstr "Drill %s %%"
+msgid "pvp.end.fanal"
+msgstr "Beacon %s %%"
 
 msgid "pvp.end.col_kos"
 msgstr "Heroes\ndowned"
@@ -5020,15 +5020,15 @@ msgstr "Heroes\ndowned"
 msgid "pvp.end.col_deaths"
 msgstr "Times\ndowned"
 
-msgid "pvp.end.col_foreuse_damage"
-msgstr "Drill\ndamage"
+msgid "pvp.end.col_fanal_damage"
+msgstr "Beacon\ndamage"
 
 # HUD PvP du Débordement, style v3 (lot 5)
-msgid "pvp.hud.my_drill"
-msgstr "OUR DRILL"
+msgid "pvp.hud.my_fanal"
+msgstr "OUR BEACON"
 
-msgid "pvp.hud.their_drill"
-msgstr "THEIR DRILL"
+msgid "pvp.hud.their_fanal"
+msgstr "THEIR BEACON"
 
 msgid "pvp.hud.percent"
 msgstr "{n}%"
@@ -5142,13 +5142,13 @@ msgid "pvp.msg.sudden"
 msgstr "SUDDEN DEATH"
 
 msgid "pvp.msg.sudden_sub"
-msgstr "The pressure limit drops, both Drills wear down"
+msgstr "The pressure limit drops, both Beacons wear down"
 
 msgid "pvp.msg.overflow"
 msgstr "OUR HALF IS OVERFLOWING"
 
 msgid "pvp.msg.overflow_sub"
-msgstr "{n} monsters too many: our Drill is losing health"
+msgstr "{n} monsters too many: our Beacon is losing health"
 
 msgid "pvp.msg.enemy_overflow"
 msgstr "Their half is overflowing"
@@ -5169,7 +5169,7 @@ msgid "pvp.msg.boss_withdrew"
 msgstr "The boss sinks back underground: nobody wins"
 
 msgid "pvp.msg.boss_won"
-msgstr "Boss won: +{rancune} Grudge, Drill +{repair}%"
+msgstr "Boss won: +{rancune} Grudge, Beacon +{repair}%"
 
 msgid "pvp.msg.boss_lost"
 msgstr "They win the boss"
@@ -5214,13 +5214,13 @@ msgid "pvp.msg.victory"
 msgstr "VICTORY"
 
 msgid "pvp.msg.victory_sub"
-msgstr "Their Drill has fallen"
+msgstr "Their Beacon has fallen"
 
 msgid "pvp.msg.defeat"
 msgstr "DEFEAT"
 
 msgid "pvp.msg.defeat_sub"
-msgstr "Our Drill has fallen"
+msgstr "Our Beacon has fallen"
 
 msgid "pvp.msg.draw"
 msgstr "DRAW"
@@ -5253,7 +5253,7 @@ msgid "pvp.key.pad_send"
 msgstr "A"
 
 msgid "pvp.msg.overflow_sub_one"
-msgstr "1 monster too many: our Drill is losing health"
+msgstr "1 monster too many: our Beacon is losing health"
 
 
 # Débordement, lot 8 : mini-boss envoyable et première partie guidée (consignes montrées une seule fois).
@@ -5264,10 +5264,10 @@ msgid "pvp.guide.title"
 msgstr "Tip"
 
 msgid "pvp.guide.defend"
-msgstr "Defend your Drill: kill the monsters in your half."
+msgstr "Defend your Beacon: kill the monsters in your half."
 
 msgid "pvp.guide.pressure"
-msgstr "Too many monsters: past the threshold, your Drill loses HP."
+msgstr "Too many monsters: past the threshold, your Beacon loses HP."
 
 msgid "pvp.guide.rancune"
 msgstr "The caltrop by your abilities is your Grudge: press {key} to send monsters to the enemy."
@@ -5282,7 +5282,7 @@ msgid "pvp.guide.boss"
 msgstr "Shared boss in the pit: the team that hurts it most wins the reward."
 
 msgid "pvp.guide.sudden"
-msgstr "Sudden death: both Drills wear down. Outlast the enemy."
+msgstr "Sudden death: both Beacons wear down. Outlast the enemy."
 
 msgid "pvp.hud.boss_sign"
 msgstr "BOSS"
@@ -5294,4 +5294,4 @@ msgid "pvp.hud.curse_chip"
 msgstr "{curse}  {s} s"
 
 msgid "pvp.msg.overflow_line"
-msgstr "Our half is overflowing: our Drill is losing health"
+msgstr "Our half is overflowing: our Beacon is losing health"

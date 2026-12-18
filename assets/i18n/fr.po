@@ -4468,7 +4468,7 @@ msgid "map.debordement"
 msgstr "Le Débordement"
 
 msgid "map.debordement.sub"
-msgstr "Deux moitiés, un mur bas, deux Foreuses : survivez mieux que l'adversaire et noyez-le sous vos envois."
+msgstr "Deux moitiés, un mur bas, deux Fanaux : survivez mieux que l'adversaire et noyez-le sous vos envois."
 
 msgid "Envois de monstres (PvP)"
 msgstr "Envois de monstres (PvP)"
@@ -4476,17 +4476,17 @@ msgstr "Envois de monstres (PvP)"
 msgid "MORT SUBITE — le débordement fait double dégâts"
 msgstr "MORT SUBITE — le débordement fait double dégâts"
 
-msgid "MA FOREUSE"
-msgstr "MA FOREUSE"
+msgid "MON FANAL"
+msgstr "MON FANAL"
 
-msgid "FOREUSE ADVERSE"
-msgstr "FOREUSE ADVERSE"
+msgid "FANAL ADVERSE"
+msgstr "FANAL ADVERSE"
 
-msgid "MA FOREUSE  %d %%"
-msgstr "MA FOREUSE  %d %%"
+msgid "MON FANAL  %d %%"
+msgstr "MON FANAL  %d %%"
 
-msgid "%d %%  FOREUSE ADVERSE"
-msgstr "%d %%  FOREUSE ADVERSE"
+msgid "%d %%  FANAL ADVERSE"
+msgstr "%d %%  FANAL ADVERSE"
 
 msgid "DÉBORDE !"
 msgstr "DÉBORDE !"
@@ -4527,8 +4527,8 @@ msgstr "L'adversaire vous envoie : %s ×%d"
 msgid "ÉGALITÉ"
 msgstr "ÉGALITÉ"
 
-msgid "DÉFAITE — votre Foreuse est tombée"
-msgstr "DÉFAITE — votre Foreuse est tombée"
+msgid "DÉFAITE — votre Fanal est tombé"
+msgstr "DÉFAITE — votre Fanal est tombé"
 
 msgid "pvp.send.pack"
 msgstr "Meute"
@@ -4587,8 +4587,8 @@ msgstr "BOSS  nous %d %%  ·  eux %d %%"
 msgid "%s surgit dans la fosse — le plus de dégâts l'emporte"
 msgstr "%s surgit dans la fosse — le plus de dégâts l'emporte"
 
-msgid "BOSS REMPORTÉ  +%d Rancune · offre de boss · Foreuse +%d %%"
-msgstr "BOSS REMPORTÉ  +%d Rancune · offre de boss · Foreuse +%d %%"
+msgid "BOSS REMPORTÉ  +%d Rancune · offre de boss · Fanal +%d %%"
+msgstr "BOSS REMPORTÉ  +%d Rancune · offre de boss · Fanal +%d %%"
 
 msgid "L'adversaire remporte le boss"
 msgstr "L'adversaire remporte le boss"
@@ -4936,7 +4936,7 @@ msgid "pvp.lobby.title"
 msgstr "Débordement"
 
 msgid "pvp.lobby.subtitle"
-msgstr "Défendez votre Foreuse. Détruisez celle d'en face."
+msgstr "Défendez votre Fanal. Détruisez celui d'en face."
 
 msgid "pvp.team.mine"
 msgstr "Votre équipe"
@@ -4968,23 +4968,23 @@ msgstr "Retour à l'accueil"
 msgid "pvp.end.sudden"
 msgstr "Mort subite."
 
-msgid "pvp.end.reason.foreuse_won"
-msgstr "La Foreuse adverse est détruite."
+msgid "pvp.end.reason.fanal_won"
+msgstr "Le Fanal adverse est détruit."
 
-msgid "pvp.end.reason.foreuse_lost"
-msgstr "Votre Foreuse est détruite."
+msgid "pvp.end.reason.fanal_lost"
+msgstr "Votre Fanal est détruit."
 
-msgid "pvp.end.reason.foreuse_draw"
-msgstr "Les deux Foreuses sont tombées en même temps."
+msgid "pvp.end.reason.fanal_draw"
+msgstr "Les deux Fanaux sont tombés en même temps."
 
 msgid "pvp.end.reason.timeout_won"
-msgstr "Temps écoulé. Votre Foreuse est la moins abîmée."
+msgstr "Temps écoulé. Votre Fanal est le moins abîmé."
 
 msgid "pvp.end.reason.timeout_lost"
-msgstr "Temps écoulé. Votre Foreuse est la plus abîmée."
+msgstr "Temps écoulé. Votre Fanal est le plus abîmé."
 
 msgid "pvp.end.reason.timeout_draw"
-msgstr "Temps écoulé. Les Foreuses sont à égalité."
+msgstr "Temps écoulé. Les Fanaux sont à égalité."
 
 msgid "pvp.end.reason.other"
 msgstr "Partie terminée."
@@ -5020,7 +5020,7 @@ msgid "pvp.end.reason.abandoned"
 msgstr "Partie abandonnée."
 
 msgid "menu.debordement_hint"
-msgstr "2 contre 2. Défendez votre Foreuse, détruisez celle d'en face."
+msgstr "2 contre 2. Défendez votre Fanal, détruisez celui d'en face."
 
 msgid "pvp.lobby.ally_bot"
 msgstr "Allié (bot)"
@@ -5040,8 +5040,8 @@ msgstr "← →"
 msgid "pvp.hint.pad_start"
 msgstr "START"
 
-msgid "pvp.end.foreuse"
-msgstr "Foreuse %s %%"
+msgid "pvp.end.fanal"
+msgstr "Fanal %s %%"
 
 msgid "pvp.end.col_kos"
 msgstr "Héros mis\nà terre"
@@ -5049,15 +5049,15 @@ msgstr "Héros mis\nà terre"
 msgid "pvp.end.col_deaths"
 msgstr "K.O.\nsubis"
 
-msgid "pvp.end.col_foreuse_damage"
-msgstr "Dégâts à\nla Foreuse"
+msgid "pvp.end.col_fanal_damage"
+msgstr "Dégâts au\nFanal"
 
 # HUD PvP du Débordement, style v3 (lot 5)
-msgid "pvp.hud.my_drill"
-msgstr "NOTRE FOREUSE"
+msgid "pvp.hud.my_fanal"
+msgstr "NOTRE FANAL"
 
-msgid "pvp.hud.their_drill"
-msgstr "LEUR FOREUSE"
+msgid "pvp.hud.their_fanal"
+msgstr "LEUR FANAL"
 
 msgid "pvp.hud.percent"
 msgstr "{n} %"
@@ -5171,13 +5171,13 @@ msgid "pvp.msg.sudden"
 msgstr "MORT SUBITE"
 
 msgid "pvp.msg.sudden_sub"
-msgstr "Le seuil de pression baisse, les deux Foreuses s'usent"
+msgstr "Le seuil de pression baisse, les deux Fanaux s'usent"
 
 msgid "pvp.msg.overflow"
 msgstr "NOTRE MOITIÉ DÉBORDE"
 
 msgid "pvp.msg.overflow_sub"
-msgstr "{n} monstres de trop : notre Foreuse perd des PV"
+msgstr "{n} monstres de trop : notre Fanal perd des PV"
 
 msgid "pvp.msg.enemy_overflow"
 msgstr "Leur moitié déborde"
@@ -5198,7 +5198,7 @@ msgid "pvp.msg.boss_withdrew"
 msgstr "Le boss se retire sous terre : personne ne l'emporte"
 
 msgid "pvp.msg.boss_won"
-msgstr "Boss remporté : +{rancune} Rancune, Foreuse +{repair} %"
+msgstr "Boss remporté : +{rancune} Rancune, Fanal +{repair} %"
 
 msgid "pvp.msg.boss_lost"
 msgstr "Ils remportent le boss"
@@ -5243,13 +5243,13 @@ msgid "pvp.msg.victory"
 msgstr "VICTOIRE"
 
 msgid "pvp.msg.victory_sub"
-msgstr "Leur Foreuse est tombée"
+msgstr "Leur Fanal est tombé"
 
 msgid "pvp.msg.defeat"
 msgstr "DÉFAITE"
 
 msgid "pvp.msg.defeat_sub"
-msgstr "Notre Foreuse est tombée"
+msgstr "Notre Fanal est tombé"
 
 msgid "pvp.msg.draw"
 msgstr "ÉGALITÉ"
@@ -5282,7 +5282,7 @@ msgid "pvp.key.pad_send"
 msgstr "A"
 
 msgid "pvp.msg.overflow_sub_one"
-msgstr "1 monstre de trop : notre Foreuse perd des PV"
+msgstr "1 monstre de trop : notre Fanal perd des PV"
 
 
 # Débordement, lot 8 : mini-boss envoyable et première partie guidée (consignes montrées une seule fois).
@@ -5293,10 +5293,10 @@ msgid "pvp.guide.title"
 msgstr "Consigne"
 
 msgid "pvp.guide.defend"
-msgstr "Défendez votre Foreuse : tuez les monstres de votre moitié."
+msgstr "Défendez votre Fanal : tuez les monstres de votre moitié."
 
 msgid "pvp.guide.pressure"
-msgstr "Trop de monstres : au-delà du seuil, votre Foreuse perd des PV."
+msgstr "Trop de monstres : au-delà du seuil, votre Fanal perd des PV."
 
 msgid "pvp.guide.rancune"
 msgstr "La chausse-trape près de vos capacités, c'est la Rancune : {key} pour envoyer des monstres chez eux."
@@ -5311,7 +5311,7 @@ msgid "pvp.guide.boss"
 msgstr "Boss commun dans la fosse : l'équipe qui le blesse le plus gagne la récompense."
 
 msgid "pvp.guide.sudden"
-msgstr "Mort subite : les deux Foreuses s'usent. Tenez plus longtemps que l'adversaire."
+msgstr "Mort subite : les deux Fanaux s'usent. Tenez plus longtemps que l'adversaire."
 
 msgid "pvp.hud.boss_sign"
 msgstr "BOSS"
@@ -5323,4 +5323,4 @@ msgid "pvp.hud.curse_chip"
 msgstr "{curse}  {s} s"
 
 msgid "pvp.msg.overflow_line"
-msgstr "Notre moitié déborde : notre Foreuse perd des PV"
+msgstr "Notre moitié déborde : notre Fanal perd des PV"

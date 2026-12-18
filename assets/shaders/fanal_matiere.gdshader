@@ -1,8 +1,9 @@
-// Métaux et pierre de la Foreuse du Débordement (carottier, `foreuse_look.gd`) : fonte noircie, cuivre patiné, acier,
-// dalles. DA § 4 : le métal se lit par ses ARÊTES — la couleur de sommet R (fil des biseaux, cuit par
-// tools/blender/pvp/build_foreuse.py) éclaircit et polit l'arête ; V = occlusion cuite (creux sombres) ; la patine
-// (vert-de-gris désaturé) se loge dans les creux et les taches de la texture ; `heat` fait rougeoyer des fissures
-// (usure de la coque). Textures CC0 de assets/textures/pbr, UV en mètres. Cible : Forward+, Mobile, Compatibilité.
+// Matières du Fanal du Débordement (tour-lanterne, `fanal_look.gd`) : pierre gothique, fer noirci, cuivre patiné, acier,
+// tablettes de runes. DA § 4 : la pierre et le métal se lisent par leurs ARÊTES — la couleur de sommet R (fil des biseaux,
+// cuit par tools/blender/pvp/build_fanal.py) éclaircit l'arête ; V = occlusion cuite. La FAILLE monte sur la tour avec
+// la pression de la moitié : sous `rift_height` (m, repère du monde, au-dessus de `ground_y`), des veines violettes
+// s'ouvrent dans la pierre, avec un front irrégulier plus vif (`rift_front`). Textures CC0, UV en mètres.
+// Cible : Forward+, Mobile, Compatibilité.
 shader_type spatial;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -30,6 +31,19 @@ uniform float rim_amount = 0.0;
 uniform float edge_glow = 0.0;
 uniform vec3 glow_color : source_color = vec3(0.91, 0.64, 0.35);
 uniform float glow = 0.0;
+uniform vec3 rift_color : source_color = vec3(0.62, 0.3, 0.95);
+uniform float rift_height = -10.0;
+uniform float ground_y = 0.0;
+uniform float rift_mask = 0.0;
+uniform float rift_energy = 1.0;
+uniform float rift_front = 0.45;
+uniform float rift_scale = 2.6;
+
+varying float world_y;
+
+void vertex() {
+	world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+}
 
 vec2 hash2(vec2 p) {
 	return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
@@ -107,5 +121,22 @@ void fragment() {
 	em += rim_color * edge_glow * COLOR.r * (0.4 + 0.6 * rt);
 	// Cerclage-jauge allumé : cuivre chauffé à l'ambre, modulé par le grain (jamais un aplat)
 	em += glow_color * glow * clamp(0.15 + 1.6 * (lum - 0.35), 0.1, 1.2) * (0.55 + 0.45 * rt) * (0.7 + 0.3 * sin(TIME * 3.1 + UV.x * 9.0));
+	// Faille : veines dans la pierre sous la hauteur atteinte, front irrégulier plus vif, jamais un aplat
+	if (rift_mask > 0.001 && rift_energy > 0.001) {
+		float y = world_y - ground_y;
+		float wob = (hash2(floor(UV * 1.3) + 11.0).x - 0.5) * rift_front;
+		float under = rift_height + wob - y;
+		float zone = smoothstep(-0.05, 0.25, under);
+		vec2 cuv = UV * rift_scale + vec2(0.0, 0.37);
+		float c = crack(cuv);
+		// une arête sur deux environ : des veines qui courent, pas un pavage
+		float keep = step(0.45, hash2(floor(cuv * 1.7) + 23.0).x);
+		float vein = (1.0 - smoothstep(0.0, 0.028, c)) * keep;
+		float fine = (1.0 - smoothstep(0.0, 0.012, crack(UV * rift_scale * 2.7 + 5.0))) * step(0.6, hash2(floor(UV * rift_scale * 2.0)).y);
+		float front = smoothstep(0.0, 0.18, under) * (1.0 - smoothstep(0.18, 0.75, under));
+		float breath = 0.8 + 0.2 * sin(TIME * 1.9 + y * 2.0);
+		em += rift_color * rift_energy * rift_mask * zone * (vein * (0.45 + 1.6 * front) + fine * 0.3 * front) * breath;
+		ALBEDO = mix(ALBEDO, ALBEDO * vec3(0.85, 0.8, 0.92), zone * 0.35 * rift_mask);
+	}
 	EMISSION = em;
 }

@@ -33,7 +33,7 @@
 	"save_fade_seconds": 0.25,
 	"ko_skill_bar": { "_doc": "K.O. du héros local (demande de Juan David, 2026-11-26) : les icônes de compétences, le nom de la compétence et le compteur de croissants s'effacent en fondu pour ne pas masquer le corps filmé par la caméra de mort ; ils reviennent à la réapparition ou à la relève. Durées en s.", "fade_out_s": 0.25, "fade_in_s": 0.35 },
 	"offer_screen": { "_doc": "Écran d'amélioration ouvert (audit point 42, 2026-12-04) : le texte et les icônes du HUD de combat s'effacent en fade_out_s pour ne pas transparaître sous les cartes, et reviennent en fade_in_s à la fermeture (solo et bande coop). Durées en s (0 = immédiat).", "fade_out_s": 0.15, "fade_in_s": 0.25 },
-	"pvp_menus": { "_doc": "Salon 2v2 et écran de fin du Débordement (pvp_lobby_screen.gd, pvp_end_screen.gd), px à 1080p. end : delay_s avant l'écran, fade_s, title_rise_px, panels_delay_s (panneaux après le titre), col_w par chiffre, sounds par résultat (clé d'audio.json, vide = aucun).", "lobby": { "title_px": 52, "rule_px": 22, "team_px": 26, "label_px": 18, "card_w": 440, "card_h": 100, "chevron_w": 40, "gap_px": 22, "team_gap_px": 40, "hint_gap_px": 36, "button_w": 300, "button_h": 58, "veil_alpha": 0.86 }, "end": { "delay_s": 2.0, "fade_s": 0.4, "title_rise_px": 12, "panels_delay_s": 0.25, "veil_alpha": 0.9, "title_px": 96, "reason_px": 26, "team_px": 26, "foreuse_px": 22, "gauge_h": 8, "row_px": 20, "label_px": 18, "panel_w": 720, "col_w": 84, "col_gap_px": 10, "team_gap_px": 32, "gap_px": 18, "hint_gap_px": 36, "button_w": 300, "button_h": 58, "sounds": { "won": "victory", "lost": "pvp_defeat", "draw": "pvp_draw" } } },
+	"pvp_menus": { "_doc": "Salon 2v2 et écran de fin du Débordement (pvp_lobby_screen.gd, pvp_end_screen.gd), px à 1080p. end : delay_s avant l'écran, fade_s, title_rise_px, panels_delay_s (panneaux après le titre), col_w par chiffre, sounds par résultat (clé d'audio.json, vide = aucun).", "lobby": { "title_px": 52, "rule_px": 22, "team_px": 26, "label_px": 18, "card_w": 440, "card_h": 100, "chevron_w": 40, "gap_px": 22, "team_gap_px": 40, "hint_gap_px": 36, "button_w": 300, "button_h": 58, "veil_alpha": 0.86 }, "end": { "delay_s": 2.0, "fade_s": 0.4, "title_rise_px": 12, "panels_delay_s": 0.25, "veil_alpha": 0.9, "title_px": 96, "reason_px": 26, "team_px": 26, "fanal_px": 22, "gauge_h": 8, "row_px": 20, "label_px": 18, "panel_w": 720, "col_w": 84, "col_gap_px": 10, "team_gap_px": 32, "gap_px": 18, "hint_gap_px": 36, "button_w": 300, "button_h": 58, "sounds": { "won": "victory", "lost": "pvp_defeat", "draw": "pvp_draw" } } },
 	"end_screen_lock": 0.8,
 	"end_screen_lock_quiet": 0.35,
 	"end_screen_lock_max": 2.5,
@@ -175,7 +175,7 @@
 		"iron_dark": "#0B0A09",
 		"ref_height_px": 0.0,
 		"top_px": 16.0,
-		"_gauge": "Foreuse sans titre, resserrée vers l'horloge (width_px, gap_px au centre) : forme, %, barre de PV, crémaillère. Crans rouges dès warn_ratio du seuil, battement à beat_ratio (beat_hz), over_pulse_hz quand elle déborde ; hit_flash_s = éclair de perte de PV.",
+		"_gauge": "Fanal sans titre, resserré vers l'horloge (width_px, gap_px au centre) : forme, %, barre de PV, crémaillère. Crans rouges dès warn_ratio du seuil, battement à beat_ratio (beat_hz), over_pulse_hz quand elle déborde ; hit_flash_s = éclair de perte de PV.",
 		"gauge": {
 			"width_px": 280.0,
 			"gap_px": 150.0,
@@ -460,10 +460,10 @@
 				}
 			]
 		},
-		"_sounds": "Sons du mode joués par le HUD (clés d'audio.json, vide = aucun) : send_in = envoi reçu ; danger = notre Foreuse déborde (répété toutes les danger_repeat_s s) ou passe sous danger_hp_ratio de ses PV.",
+		"_sounds": "Sons du mode joués par le HUD (clés d'audio.json, vide = aucun) : send_in = envoi reçu ; danger = notre Fanal déborde (répété toutes les danger_repeat_s s) ou passe sous danger_hp_ratio de ses PV.",
 		"sounds": {
 			"send_in": "pvp_send_in",
-			"danger": "pvp_foreuse_danger",
+			"danger": "pvp_fanal_danger",
 			"danger_repeat_s": 6.0,
 			"danger_hp_ratio": 0.25
 		},

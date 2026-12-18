@@ -23,7 +23,7 @@ var _t0 := -1
 var _boss_up := false
 ## Image où le bandeau d'alerte du débordement est apparu (-1 = pas encore).
 var _alert_at := -1
-## Place de départ du héros (devant sa Foreuse, face au mur central).
+## Place de départ du héros (devant son Fanal, face au mur central).
 var _home := Vector3.INF
 ## Scènes à capturer dans ce lancement, dans l'ordre du temps de partie.
 var _list: PackedStringArray = []
@@ -192,8 +192,8 @@ func _setup(director: Node, hud: Node) -> void:
 			# l'adversaire nous maudit (Chair lourde) : la pastille de malédiction s'affiche près de la barre de vie
 			bank["bleu"] = 400.0
 			director.call("request_send", "bleu", "curse_heavy", "", 0)
-			var f: Node = director.call("foreuse", "rouge")
-			var g: Node = director.call("foreuse", "bleu")
+			var f: Node = director.call("fanal", "rouge")
+			var g: Node = director.call("fanal", "bleu")
 			f.set("health", float(f.get("max_health")) * 0.46)
 			g.set("health", float(g.get("max_health")) * 0.31)
 			var wm := _arena.get_node("WaveManager")

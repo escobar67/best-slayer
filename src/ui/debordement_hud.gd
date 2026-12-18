@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Interface du Débordement (GDD multijoueur-pvp.md D2, D5, D6), allégée le 2026-12-17 (HUD PvP v2, liste finale du
 ## juge extérieur, `/mnt/project-files/hud-pvp-v2/critique.md`) au style du HUD de combat v3 du même écran. Elle
 ## assemble trois vues dessinées (`src/ui/pvp/`) :
-## - `pvp_top_bar.gd` : un seul chrono au centre (horloge, ou grand « 45 s » de Brèche), Foreuses sans titre resserrées
+## - `pvp_top_bar.gd` : un seul chrono au centre (horloge, ou grand « 45 s » de Brèche), Fanaux sans titre resserrés
 ##   vers l'horloge (PV + crémaillère de pression, « +n » quand la moitié déborde), une pastille par joueur dessous,
 ##   part des dégâts pendant le boss commun ;
 ## - `pvp_overlay.gd` : Rancune contre les capacités, malédictions près de la barre de vie, repères au-dessus des
@@ -61,7 +61,7 @@ var guide: RefCounted
 var _miniboss_in_t := -INF
 ## Horloge du mode à laquelle ce mini-boss sort de terre (−INF = aucun en route) : compte à rebours du bandeau.
 var _miniboss_due := -INF
-## Sons du mode (lot 8) : secondes avant le prochain avertisseur de Foreuse, et seuil de PV déjà signalé.
+## Sons du mode (lot 8) : secondes avant le prochain avertisseur de Fanal, et seuil de PV déjà signalé.
 var _danger_t := 0.0
 var _low_hp_warned := false
 ## Horloge du HUD (s) et dernières annonces du débordement (la nôtre, la leur) : anti-rebond de la ligne.
@@ -159,7 +159,7 @@ func _process(delta: float) -> void:
 	var sides := {}
 	for side: String in ["mine", "theirs"]:
 		var team := mine if side == "mine" else theirs
-		var f: Node = director.call("foreuse", team)
+		var f: Node = director.call("fanal", team)
 		sides[side] = {"ratio": float(f.call("ratio")) if is_instance_valid(f) else 0.0,
 			"notches": Rules.pressure_notches(float(director.call("weighted_alive", team)), threshold, deb)}
 	var cb: Node = director.get("centre_boss")
@@ -352,8 +352,8 @@ func _play(sound: String) -> void:
 		Audio.play(sound)
 
 
-## Foreuse en danger (lot 8) : avertisseur quand notre moitié se met à déborder, répété toutes les `danger_repeat_s`
-## tant qu'elle déborde, et une fois quand la Foreuse passe sous `danger_hp_ratio` de ses PV.
+## Fanal en danger (lot 8) : avertisseur quand notre moitié se met à déborder, répété toutes les `danger_repeat_s`
+## tant qu'elle déborde, et une fois quand le Fanal passe sous `danger_hp_ratio` de ses PV.
 func _update_danger(delta: float, hp_ratio: float) -> void:
 	var c: Dictionary = cfg.get("sounds", {})
 	_danger_t -= delta

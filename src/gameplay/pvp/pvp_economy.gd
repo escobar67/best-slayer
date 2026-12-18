@@ -64,7 +64,7 @@ static func send_fits(units: int, room: int) -> bool:
 	return units <= 0 or room < 0 or units <= room
 
 
-## Indice d'écart de l'équipe A : (PV Foreuse A % − B %) + poids × (niveau moyen A − B).
+## Indice d'écart de l'équipe A : (PV Fanal A % − B %) + poids × (niveau moyen A − B).
 static func lead_index(core_a: float, core_b: float, level_a: float, level_b: float, cfg: Dictionary) -> float:
 	return (core_a - core_b) + float(cfg.get("lead_level_weight", 4.0)) * (level_a - level_b)
 

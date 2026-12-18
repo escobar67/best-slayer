@@ -52,7 +52,7 @@ func test_miniboss_always_needs_an_ally_in_a_team_of_two() -> void:
 
 func test_miniboss_opens_at_the_end_of_the_opening_hull() -> void:
 	var unlock := float((deb["send_unlock_s"] as Dictionary)[KIND])
-	assert_float(unlock).is_equal(float(deb["opening_drill_until_s"]))
+	assert_float(unlock).is_equal(float(deb["opening_fanal_until_s"]))
 	assert_bool(Eco.send_unlocked(KIND, unlock - 1.0, deb)).is_false()
 	assert_bool(Eco.send_unlocked(KIND, unlock, deb)).is_true()
 	var m := MatchState.new(deb, waves)
@@ -116,20 +116,20 @@ func test_miniboss_arrives_later_than_other_sends_so_it_can_be_read() -> void:
 	assert_float(Rules.send_arrive_delay("pack", deb)).is_equal(-1.0)   # délai habituel des apparitions
 
 
-func test_miniboss_comes_out_in_front_of_the_foreuse_never_behind_it() -> void:
+func test_miniboss_comes_out_in_front_of_the_fanal_never_behind_it() -> void:
 	var arena: Dictionary = GameData.get_domain("arena_debordement")
 	var layout: Dictionary = arena["layout"]
 	var half := float(arena.get("half", 30.0))
-	var radius := float(layout.get("foreuse_radius", 2.0))
+	var radius := float(layout.get("fanal_radius", 2.0))
 	var scale := float(((deb["sends"] as Dictionary)[KIND] as Dictionary)["scale_mult"])
 	for team: String in Rules.TEAMS:
-		var foreuse := Rules.foreuse_pos(team, layout)
+		var fanal := Rules.fanal_pos(team, layout)
 		for i in 5:   # les cinq couloirs d'arrivée
 			var p := Rules.send_arrival_for(KIND, team, i, layout, half, deb)
 			assert_str(Rules.zone_of(p, layout)).is_equal(team)
-			# plus près du mur central que la Foreuse, et hors de sa collision (corps d'Élite agrandi compris)
-			assert_float(absf(p.x)).is_less(absf(foreuse.x))
-			assert_float(Vector2(p.x - foreuse.x, p.z - foreuse.z).length()).is_greater(radius + 2.0 * scale)
+			# plus près du mur central que le Fanal, et hors de sa collision (corps d'Élite agrandi compris)
+			assert_float(absf(p.x)).is_less(absf(fanal.x))
+			assert_float(Vector2(p.x - fanal.x, p.z - fanal.z).length()).is_greater(radius + 2.0 * scale)
 	# les autres envois gardent leur point d'arrivée
 	assert_vector(Rules.send_arrival_for("pack", "bleu", 0, layout, half, deb)) \
 		.is_equal(Rules.send_arrival("bleu", 0, layout, half, deb))

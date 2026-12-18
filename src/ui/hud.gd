@@ -883,7 +883,7 @@ func _show_pvp_end(result: String, reason: String) -> bool:
 		_refresh_rows()
 	_hide_combat_hud(null)
 	_hide_world_labels(director.get_parent(), server)
-	# L'interface du mode (jauges des Foreuses, menu d'envois) s'efface aussi
+	# L'interface du mode (jauges des Fanaux, menu d'envois) s'efface aussi
 	for n: Node in director.get_parent().get_children():
 		if n is CanvasLayer and n != self and n.get("director") == director:
 			(n as CanvasLayer).visible = false
@@ -895,7 +895,7 @@ func _show_pvp_end(result: String, reason: String) -> bool:
 	screen.lock_max = float(cfg.get("end_screen_lock_max", 2.5))
 	var data := PvpEndScreen.gather(director, server, MatchSettings.players, result, reason)
 	var abandoned := str(data.get("reason_id", "")) in ["abandon", "abandoned"]
-	# La chute de la Foreuse se regarde d'abord ; un abandon s'affiche tout de suite
+	# La chute du Fanal se regarde d'abord ; un abandon s'affiche tout de suite
 	screen.start_delay = 0.0 if abandoned else float(end_cfg.get("delay_s", 0.0))
 	add_child(screen)
 	screen.replay_requested.connect(_replay_pvp)

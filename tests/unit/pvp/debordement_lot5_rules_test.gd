@@ -1,13 +1,13 @@
 extends GdUnitTestSuite
 ## Lot 5 du Débordement (Story PVP-LOT5 ; GDD multijoueur-pvp.md D5 anti-sabotage, CA-P17, F-P9) : confirmation d'un
-## allié au-delà de 30 Rancune, affixe choisi du Champion, crans de pression de la Foreuse (seuil en vigueur).
+## allié au-delà de 30 Rancune, affixe choisi du Champion, crans de pression du Fanal (seuil en vigueur).
 
 const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
 const GameData := preload("res://src/core/game_data.gd")
 
 const DEB := {
 	"confirm": {"above_rancune": 30.0, "window_s": 5.0, "bot_delay_s": 1.0},
-	"foreuse": {"overflow_threshold": 22, "sudden_threshold_drop_per_min": 3.0, "sudden_threshold_floor": 12},
+	"fanal": {"overflow_threshold": 22, "sudden_threshold_drop_per_min": 3.0, "sudden_threshold_floor": 12},
 	"sends": {"pack": {"type": "faucheur"},
 		"champion": {"type": "faucheur", "elite": true, "affixes": ["rapide", "blinde", "incendiaire", "instable"]}},
 }

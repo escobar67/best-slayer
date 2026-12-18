@@ -11,6 +11,8 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-18 (Claude, fil « Refaire le HUD et les menus ») : **image des Talons temporels (Demain-9) enfin visible dans la forge** :
+  `forge_sheet.gd > show_weapon` montre `assets/ui/v3/weapon_<héros>.png` quand elle existe, au lieu d'un modèle 3D illisible.
 - 2026-12-17 (Claude, fil « HUD PvP v2 », branche locale `hudpvp-work`, commits NON poussés) : **HUD du Débordement
   allégé** d'après la critique de l'agent extérieur (`/mnt/project-files/hud-pvp-v2/critique.md`, GDD
   `multijoueur-pvp.md` D2, D5, D6). Foreuses sans titres ni « PRESSION x / SEUIL y », serrées contre l'horloge (la
@@ -4149,6 +4151,16 @@
   À faire : **écoute par Juan David** (pistes choisies sans écoute ; un `_local/nordic_match.wav` ou
   `audio-prive/music/nordic_match.wav` présent masque toutes ces musiques, c'est `match_theme`) ; tempo inconnu
   (bpm 0, fondu immédiat) sauf `arena_fonderie_a` ; capture/essai en jeu ; suite complète avant fusion.
+- 2026-12-17 (Claude, fil « Remplacer la Foreuse par Le Fanal », branche `claude/project-thread-j1wacp`) :
+  **[En cours] la Foreuse devient Le Fanal** (choix de Juan David : même règles, nom et look neufs, « pas d'aspect forge »).
+  Étape 1 (cette PR) : tour-lanterne gothique `tools/blender/pvp/build_fanal.py` → `assets/models/pvp/prp_fanal.glb`
+  (47 k tris), `src/gameplay/pvp/fanal_look.gd` (flamme qui DESCEND avec les PV, Faille qui MONTE avec la pression,
+  vitraux, pinacles, flèche), shaders `fanal_matiere|verre|flamme.gdshader`, réglages `pvp.json > fanal_look`, tests
+  `tests/unit/pvp/fanal_look_test.gd`, captures `tools/qa/capture_fanal.gd`, GDD multijoueur-pvp.md renommé. Carottier
+  retiré (foreuse_look.gd, shaders foreuse_*, GLB, build_foreuse.py). Étape 2 (même PR 430, après la fusion du HUD
+  allégé PR 431) : code renommé (`fanal.gd`, groupe `pvp_fanal`, clés `fanal*` de pvp.json / arena_debordement.json /
+  hud.json, `opening_fanal_*`, sons `pvp_fanal_*`), textes fr « le Fanal / les Fanaux », en « Beacon » ; data_version 270.
+  `tools/balance/pvp/RESULTATS.md` garde « Foreuse » (rapport daté).
 - 2026-12-17 (Claude, tâche planifiée de nuit, branche `claude/nuit-1217-volant` partie de `claude/nuit-1216-soigneur`) :
   **[Fait, PR 427 fusionnée le 2026-12-17] nouvel ennemi Volant** (réponse de Juan David au questionnaire du 13 : « soigneur, volant »), PR 427,
   commits poussés. À fusionner après la PR 416 (Soigneur).

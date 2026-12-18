@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Débordement en ligne (lot 10 du plan PvP) entre deux « machines » de ce processus (transport en mémoire) : le mode
 ## « debordement » part sur sa carte avec les places libres tenues par des bots de l'hôte ; l'état du mode arrive dans le
-## miroir de l'invité (Foreuses, Rancune, Brèches, boss), envoyé seulement quand il change ; envois et malédictions
+## miroir de l'invité (Fanaux, Rancune, Brèches, boss), envoyé seulement quand il change ; envois et malédictions
 ## arrivent en événements ponctuels ; un envoi demandé par l'invité est décidé par l'hôte pour l'équipe de SON héros ; la
 ## fin de partie donne à chacun le résultat de SON équipe.
 ## Un seul processus : `Rng.authority_override = 0` ; le directeur de l'hôte est factice (il ne tire aucun hasard).
@@ -210,7 +210,7 @@ func test_mode_state_reaches_the_guest_mirror() -> void:
 	await fx.call("wait_until", func() -> bool: return int(mirror.get("states_applied")) >= 1)
 	var seen: Array = []
 	mirror.connect("breaches_changed", func(open: bool, warn: bool) -> void: seen.append([open, warn]))
-	# Act : la Foreuse rouge perd des PV, les bleus gagnent de la Rancune, les Brèches s'ouvrent, le boss commun est là
+	# Act : le Fanal rouge perd des PV, les bleus gagnent de la Rancune, les Brèches s'ouvrent, le boss commun est là
 	var s := _state()
 	s["clock"] = 151.0
 	s["teams"]["rouge"]["hp"] = HP_HURT
@@ -292,8 +292,8 @@ func test_match_end_gives_each_side_the_result_of_its_own_team() -> void:
 	guest_server.connect("match_ended", func(o: int, r: String, why: String) -> void: ended.append([o, r, why]))
 	# Act : les bleus gagnent ; l'hôte (rouge) perd
 	server.set("pvp_winner", "bleu")
-	server.set("pvp_reason", "foreuse")
-	server.emit_signal("match_ended", MatchMath.Outcome.DEFEAT, "lost", "foreuse")
+	server.set("pvp_reason", "fanal")
+	server.emit_signal("match_ended", MatchMath.Outcome.DEFEAT, "lost", "fanal")
 	await fx.call("wait_until", func() -> bool: return not ended.is_empty())
 	await fx.call("frames", 6)
 	# Assert : l'invité (bleu) gagne, sans changer de scène, et les deux reviennent au salon
@@ -317,9 +317,9 @@ func test_draw_is_a_draw_for_the_guest_too() -> void:
 
 
 func test_pvp_result_is_read_from_the_winning_team() -> void:
-	assert_str(str(NetSession.pvp_result("bleu", "bleu", "foreuse")["result"])).is_equal("won")
-	assert_dict(NetSession.pvp_result("rouge", "bleu", "foreuse")).is_equal(
-		{"outcome": MatchMath.Outcome.DEFEAT, "result": "lost", "reason": "foreuse"})
+	assert_str(str(NetSession.pvp_result("bleu", "bleu", "fanal")["result"])).is_equal("won")
+	assert_dict(NetSession.pvp_result("rouge", "bleu", "fanal")).is_equal(
+		{"outcome": MatchMath.Outcome.DEFEAT, "result": "lost", "reason": "fanal"})
 	assert_str(str(NetSession.pvp_result("", "bleu", "timeout")["reason"])).is_equal("draw")
 
 

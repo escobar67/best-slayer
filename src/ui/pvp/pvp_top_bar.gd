@@ -4,7 +4,7 @@ extends Control
 ## - Centre : UN seul chrono. Hors Brèche, l'horloge du match et dessous la herse + le temps avant les Brèches (sans les
 ##   mots ; « BOSS » à côté quand la prochaine Brèche ouvre sur le boss commun). Brèche ouverte : son grand « 45 s »
 ##   (herse levée), l'horloge passe en petit dessous. Mort subite : horloge rouge et « MORT SUBITE ».
-## - De chaque côté, resserrée vers l'horloge : une Foreuse sans titre (forme d'équipe à l'extérieur, PV en % côté
+## - De chaque côté, resserrée vers l'horloge : un Fanal sans titre (forme d'équipe à l'extérieur, PV en % côté
 ##   horloge, « +n » rouge quand sa moitié déborde), sa barre de PV et sa crémaillère de PRESSION (un cran par monstre,
 ##   butée au seuil en vigueur ; mort subite : crans condamnés barrés ; rouge dès `warn_ratio`, battement à `beat_ratio`).
 ## - Sous chaque jauge, une pastille par joueur de cette équipe (hors soi) : nom du héros, petite barre de vie pour un

@@ -1,6 +1,6 @@
 extends RefCounted
 ## État du mode Débordement envoyé par l'hôte aux invités (lot 10 du plan PvP ; GDD `multijoueur-pvp.md` D2, D5 ;
-## ADR-0015 point 5) : chrono, PV et pression des deux Foreuses, Rancune par équipe, Brèches (ouvertes, annoncées,
+## ADR-0015 point 5) : chrono, PV et pression des deux Fanaux, Rancune par équipe, Brèches (ouvertes, annoncées,
 ## indice, temps restant), boss commun, malédictions, menu des envois, mort subite, vainqueur et motif.
 ## Fonctions PURES : rien ne touche la scène. L'hôte l'encode 5 fois par seconde et ne l'envoie que s'il a changé
 ## (`change_key`) ; l'invité le décode et le range dans `debordement_mirror.gd`. Tout nombre est borné à l'écriture ;
@@ -18,7 +18,7 @@ const CURSES: Array[String] = ["curse_fog", "curse_heavy"]
 ## Motifs de refus d'un envoi (octet par entrée du menu) ; 0 = envoi possible.
 const REASONS: Array[String] = ["", "locked", "active", "cooldown", "cap", "full", "funds", "unknown"]
 ## Motifs de fin de partie.
-const END_REASONS: Array[String] = ["", "foreuse", "timeout", "abandoned"]
+const END_REASONS: Array[String] = ["", "fanal", "timeout", "abandoned"]
 ## Entrées de menu au plus par équipe.
 const MENU_MAX := 16
 
