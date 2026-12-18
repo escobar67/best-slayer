@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **explosion du Pétard sans arc orange plat au sol** (juge visuel
+  PvP du 2026-12-16 : « arc orange plat au sol, croissants plats »). `feedback.json > flipbooks > effects > explosion` :
+  la couche `shockwave` posée à plat (billboard 2, 6 m) est remplacée par des langues de flammes projetées
+  (`flame_tongue`) et une gerbe de poussière face caméra (`dust_burst`). Commun au jeu (Pétard, cadeau empoisonné,
+  tirs explosifs). data_version 274. Test `fx_flipbooks_test.gd > test_explosion_has_no_flat_layer_on_the_ground` ;
+  `tests/unit/vfx` vert. Captures `tools/qa/capture_petard_explosion.gd` → `production/qa/evidence/petard-explosion/`
+  (`planche-avant-haut-apres-bas.jpg`). Reste : boule de feu encore lisse (planche `fire_burst`).
 - 2026-12-18 (Claude, `/bs-avance`, branche `claude/debordement-80m-*`, au-dessus de la PR 435) : **cour du Débordement
   agrandie de 60 à 80 m** (choix de Juan David sur carte : « Agrandir de 33 % » ; avant, chaque moitié, 2 héros et
   jusqu'à 30 monstres, était plus petite que La Fonderie solo). `arena_debordement.json` : half 40, Fanal à 32 m,
