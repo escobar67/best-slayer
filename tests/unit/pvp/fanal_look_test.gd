@@ -257,6 +257,29 @@ func test_dead_fanal_leaves_rubble_and_grounded_pinnacles() -> void:
 		assert_float(pin.position.y).override_failure_message("pinacle %d en l'air" % i).is_less(0.6)
 
 
+func test_dead_fanal_breaks_its_shaft_and_the_lantern_sinks_onto_it() -> void:
+	# Arrange (juge v7 : à 0 PV la tour restait debout à 90 %)
+	var f := _fanal()
+	var look: Node3D = f.get("look")
+	var c: Dictionary = deb["fanal_look"]
+	var tower := look.get_node("Fixe/tour") as MeshInstance3D
+	var mat := tower.get_surface_override_material(0) as ShaderMaterial
+	_settle(look)
+	var alive_cut := float(mat.get_shader_parameter("ruin_cut"))
+	var head := look.get_node("Fixe/Tete") as Node3D
+	var head_y := head.position.y
+	# Act
+	look.call("collapse", true)
+	_settle(look)
+	# Assert : le fût seul est rompu à collapse_ruin_m[1] ; la lanterne garde sa matière entière et s'affaisse
+	assert_float(alive_cut).is_greater(100.0)
+	assert_float(float(mat.get_shader_parameter("ruin_cut"))).is_equal_approx(float(c["collapse_ruin_m"][1]), 0.01)
+	var shared := (look.get("_mats") as Dictionary)["pierre"] as ShaderMaterial
+	var shared_cut: Variant = shared.get_shader_parameter("ruin_cut")
+	assert_bool(shared_cut == null or float(shared_cut) > 100.0).is_true()
+	assert_float(head_y - head.position.y).is_equal_approx(float(c["collapse_head_drop_m"]), 0.01)
+
+
 func test_both_teams_get_the_same_tower_facing_the_centre() -> void:
 	var lr: Node3D = _fanal("rouge").get("look")
 	var lb: Node3D = _fanal("bleu").get("look")
