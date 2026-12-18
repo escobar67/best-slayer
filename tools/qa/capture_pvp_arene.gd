@@ -19,6 +19,8 @@ const VIEWS := [
 	["mur", Vector2(-39.4, 9.0), Vector3(0.0, 1.0, 9.0), -10.0, "close"],
 	["angle", Vector2(-39.3, -39.3), Vector3(0.0, 1.0, 0.0), -25.0, ""],
 	["mur-central", Vector2(-0.9, 33.0), Vector3(-27.0, 1.0, 33.0), -10.0, ""],
+	["fond-haut", Vector2(-25.0, 0.0), Vector3(40.0, 9.0, 0.0), 0.0, "zoom"],
+	["fond-tele", Vector2(-25.0, 0.0), Vector3(40.0, 9.0, 0.0), 0.0, "tele"],
 	["ensemble", Vector2(-25.0, 0.0), Vector3(4.0, 0.0, 0.0), 0.0, "free"],
 	["chair-lourde", Vector2(-19.5, 2.0), Vector3(0.0, 1.0, 2.0), -14.0, "curse_heavy"],
 	["chair-lourde-profil", Vector2(-19.5, 2.0), Vector3(0.0, 1.0, 2.0), -14.0, "profile"],
@@ -88,6 +90,22 @@ func _act(action: String, p: Node3D, director: Node) -> void:
 			_cam.look_at(Vector3(4.0, 0.0, 0.0))
 			_cam.fov = 70.0
 			_cam.make_current()
+		"zoom":   # haut du mur du fond, de près (modénature, créneaux)
+			if _cam == null:
+				_cam = Camera3D.new()
+				_arena.add_child(_cam)
+			_cam.global_position = Vector3(18.0, 3.0, 4.0)
+			_cam.look_at(Vector3(40.0, 10.0, 0.0))
+			_cam.fov = 50.0
+			_cam.make_current()
+		"tele":   # même point de vue que « depart », au téléobjectif
+			if _cam == null:
+				_cam = Camera3D.new()
+				_arena.add_child(_cam)
+			_cam.global_position = Vector3(-28.5, 2.6, 0.0)
+			_cam.look_at(Vector3(40.0, 10.5, 0.0))
+			_cam.fov = 14.0
+			_cam.make_current()
 		"profile":
 			if _cam == null:
 				_cam = Camera3D.new()
@@ -122,7 +140,7 @@ func _process(_d: float) -> bool:
 			var held: Dictionary = ((director.get("curses") as Dictionary).get("rouge", {}) as Dictionary).get(_curse, {})
 			if not held.is_empty():
 				held["until"] = float(director.call("clock")) + 30.0
-		if str(v[4]) != "free" and str(v[4]) != "profile":
+		if not str(v[4]) in ["free", "profile", "zoom", "tele"]:
 			_pose(p, v)   # tenu en place : un bot ou une poussée ne le déplace pas pendant la mise au point
 			var c := _game_cam(p)
 			if _wait == 0 and c != null:

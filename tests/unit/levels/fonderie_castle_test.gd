@@ -5,9 +5,10 @@ extends GdUnitTestSuite
 const FonderieDecor := preload("res://src/levels/fonderie/fonderie_decor.gd")
 
 
-func _castle_meshes() -> Array:
+func _castle_meshes(half := 24.0) -> Array:
 	var d := FonderieDecor.new() as Node3D
 	d.set("steam", false)
+	d.set("half", half)
 	add_child(d)
 	auto_free(d)
 	return d.get_node("Generated").get_children().filter(func(n: Node) -> bool:
@@ -39,3 +40,17 @@ func test_castle_silhouette_is_detailed() -> void:
 	# Assert : créneaux, tourelles et flèches (8 donjons) : bien plus que les 4 blocs par donjon d'avant
 	assert_int(body.surface_get_array_len(0)).is_greater(8 * 4 * 24 * 5)
 	assert_float(body.get_aabb().size.y).is_greater(30.0)
+
+
+func test_castle_stays_clear_of_a_wide_courtyard() -> void:
+	# Arrange : cour du Débordement (80 m) ; le château doit rester derrière les alcôves, jamais sur la ligne de ciel
+	# du mur (2026-12-18 : la courtine à 64 m cachait les créneaux du mur du fond)
+	var half := 40.0
+	var body := (_castle_meshes(half)[0] as MeshInstance3D).mesh as ArrayMesh
+	var verts: PackedVector3Array = body.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	# Act
+	var nearest := INF
+	for v in verts:
+		nearest = minf(nearest, maxf(absf(v.x), absf(v.z)))
+	# Assert : au-delà du fond des alcôves (6,5 m) plus une bonne marge
+	assert_float(nearest).is_greater(half + FonderieDecor.ALCOVE + 15.0)

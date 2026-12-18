@@ -220,7 +220,8 @@ func _side(side: int) -> void:
 	h.rotation.y = side * PI * 0.5
 	h.position = Vector3(0, 0, half).rotated(Vector3.UP, side * PI * 0.5)
 	var length := half * 2.0
-	var bay := length / bays
+	var nb := bay_count(half, bays)
+	var bay := length / nb
 	# muret et garde-corps (la collision est le mur invisible Geometry/Bounds, sur la même ligne) ; coupés devant la
 	# porte de forge (le Contremaître en sort, `boss_door`)
 	var door_x := NAN
@@ -244,9 +245,9 @@ func _side(side: int) -> void:
 		_box(h, Vector3(0.08, 0.7, 0.08), Vector3(px, 0.9, 0.2), rust)
 	# piliers, travées
 	_cur_side = side
-	for i in bays + 1:
+	for i in nb + 1:
 		_pier(h, -half + i * bay, i, side)
-	for i in bays:
+	for i in nb:
 		_bay(h, -half + bay * (i + 0.5), bay, (i + side * 2) % 3, i)
 	# bandeau haut, créneaux, fond des alcôves, sol des alcôves
 	var band_y0 := SPRING + _arch_height(bay - PIER)
@@ -272,7 +273,7 @@ func _side(side: int) -> void:
 	_pipe(h, Vector3(-half - 1.5, 2.8, ALCOVE - 0.7), Vector3(half + 1.5, 2.8, ALCOVE - 0.7), 0.34, rust)
 	_pipe(h, Vector3(-half - 1.5, 4.1, ALCOVE - 0.6), Vector3(half + 1.5, 4.1, ALCOVE - 0.6), 0.18, steel)
 	# grilles affleurantes devant le muret (une travée sur deux), vapeur qui en sort
-	for i in bays:
+	for i in nb:
 		if (i + side) % 2 == 0:
 			var x := -half + bay * (i + 0.5)
 			_floor_grate(h, Vector3(x, 0, -1.4), Vector2(3.2, 1.1))
@@ -304,18 +305,29 @@ func _wall_details(h: Node3D, length: float, band_y0: float) -> void:
 ## Nombre de tas par côté : `arena_fonderie.json > wall_details > rubble_piles` (0 = aucun).
 func _wall_rubble(h: Node3D, length: float, side: int) -> void:
 	var piles := int(_decor_cfg("wall_details").get("rubble_piles", 0))
+	if piles <= 0:
+		return
+	# tous les éclats d'un côté dans UN maillage (un seul appel de dessin ; les éclats ne sont pas des primitives,
+	# la fusion par matériau de fonderie_terrain.gd ne les regrouperait pas)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 0
 	for p in piles:
 		var x := -half + length * (float(p) + lerpf(0.2, 0.8, _h01(side, p, 0))) / float(maxi(piles, 1))
 		for k in 3 + int(_h01(side, p, 1) * 4.0):
 			n += 1
-			var r := MeshInstance3D.new()
 			var sz := lerpf(0.14, 0.42, _h01(side, n, 2))
-			r.mesh = FxMeshes.rock_shard(sz * lerpf(0.45, 0.8, _h01(side, n, 3)), sz, 5 + int(_h01(side, n, 4) * 3.0), p * 7 + k)
-			r.material_override = stone
-			h.add_child(r)
-			r.position = Vector3(x + lerpf(-0.9, 0.9, _h01(side, n, 5)), 0.0, -lerpf(0.12, 0.55, _h01(side, n, 6)))
-			r.rotation = Vector3(lerpf(-0.3, 0.3, _h01(side, n, 7)), _h01(side, n, 8) * TAU, lerpf(-0.3, 0.3, _h01(side, n, 9)))
+			var shard := FxMeshes.rock_shard(sz * lerpf(0.45, 0.8, _h01(side, n, 3)), sz, 5 + int(_h01(side, n, 4) * 3.0), p * 7 + k)
+			var rot := Basis.from_euler(Vector3(lerpf(-0.3, 0.3, _h01(side, n, 7)), _h01(side, n, 8) * TAU, lerpf(-0.3, 0.3, _h01(side, n, 9))))
+			var pos := Vector3(x + lerpf(-0.9, 0.9, _h01(side, n, 5)), 0.0, -lerpf(0.12, 0.55, _h01(side, n, 6)))
+			st.append_from(shard, 0, Transform3D(rot, pos))
+	var r := MeshInstance3D.new()
+	r.name = "Eboulis"
+	r.mesh = st.commit()
+	r.material_override = stone
+	h.add_child(r)
+	for p in piles:
+		var x := -half + length * (float(p) + lerpf(0.2, 0.8, _h01(side, p, 0))) / float(maxi(piles, 1))
 		if p % 3 == 1:   # un bloc d'appareil tombé, couché de travers
 			var b := _box(h, Vector3(0.75, 0.32, 0.4), Vector3(x + lerpf(-0.6, 0.6, _h01(side, p, 10)), 0.16, -0.32), stone)
 			b.rotation.y = lerpf(-0.5, 0.5, _h01(side, p, 11))
@@ -515,6 +527,11 @@ func _castle() -> void:
 	# (pierre lointaine, ouvertures sombres) : deux appels de dessin pour tout le château, ombres coupées (trop loin).
 	var spots := [Vector3(-24, 0, -64), Vector3(-6, 0, -72), Vector3(16, 0, -66), Vector3(38, 0, -60),
 		Vector3(-62, 0, -26), Vector3(64, 0, 12), Vector3(-62, 0, 32), Vector3(12, 0, 68)]
+	# places pensées pour la cour de 48 m : écartées avec la cour (Débordement à 80 m, 2026-12-18 : à l'échelle d'origine
+	# la courtine montait juste derrière le mur du fond, cachait les créneaux et brouillait la ligne de ciel)
+	var spread := maxf(half / 24.0, 1.0)
+	for k in spots.size():
+		spots[k] = (spots[k] as Vector3) * spread
 	var body := SurfaceTool.new()
 	body.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var holes := SurfaceTool.new()
@@ -1123,7 +1140,12 @@ static func _steam_material() -> StandardMaterial3D:
 	if _steam_mat != null:
 		return _steam_mat
 	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# éclairée (2026-12-18) : sans éclairage, la vapeur restait gris clair dans le noir (« coton » vu de la caméra) ;
+	# éclairée, elle prend l'ambre des braseros et s'éteint dans l'ombre, comme une vraie vapeur
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	m.roughness = 1.0
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	m.disable_receive_shadows = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.vertex_color_use_as_albedo = true
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
@@ -1155,6 +1177,14 @@ static func steam_wisp_image(res: int) -> Image:
 			var a := clampf(pow(disc, 1.5) * (0.35 + 0.65 * smoothstep(0.2, 0.8, n)), 0.0, 1.0)
 			img.set_pixel(x, y, Color(1, 1, 1, a))
 	return img
+
+
+## Travées par côté pour une cour de demi-côté `half` : au moins `wanted`, et assez pour que la clé des ogives reste
+## sous le bandeau (≥ 1 m sous le haut du mur). Cour de 80 m (2026-12-18) : à 6 travées de 13 m, les ogives montaient
+## à 15 m, au-dessus du mur de 12,5 m (triangles et bandeau retourné sur la ligne de ciel). Pure, testable.
+static func bay_count(half_m: float, wanted: int) -> int:
+	var max_span := (WALL_TOP - 1.0 - SPRING) / sqrt(0.85 * 0.85 - 0.35 * 0.35)
+	return maxi(wanted, ceili(half_m * 2.0 / (max_span + PIER)))
 
 
 ## Hauteur sous clé d'une ogive de portée `span` (arcs de rayon 0,85 × portée).
