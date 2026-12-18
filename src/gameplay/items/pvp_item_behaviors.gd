@@ -34,6 +34,7 @@ extends RefCounted
 const GameData := preload("res://src/core/game_data.gd")
 const Rng := preload("res://src/core/rng.gd")
 const Fx := preload("res://src/core/fx.gd")
+const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const ItemBehaviors := preload("res://src/gameplay/items/item_behaviors.gd")
 const PvpRules := preload("res://src/gameplay/pvp/pvp_combat_rules.gd")
@@ -831,7 +832,7 @@ func on_dash_start() -> void:
 		block.call("add_modifier", &"dash_speed_mult", "mult", float(p.get("dash_distance_mult", 2.0)), "pvp_sabots_foudre",
 			int(player.get("dash_ticks")) + 1)
 	if player.is_inside_tree():
-		Fx.nova(player.get_parent(), (player as Node3D).global_position, 1.2, LIGHTNING_COLOR, 6, 0.3)
+		hooves_dash_fx(player.get_parent(), (player as Node3D).global_position, player.get("_dash_direction"))
 
 
 func _tick_hooves(tick: int) -> void:
@@ -843,7 +844,35 @@ func _tick_hooves(tick: int) -> void:
 	run_ticks = int(step[0])
 	hooves_charged = bool(step[1])
 	if hooves_charged and player.is_inside_tree() and tick % maxi(secs(float(p.get("spark_every_s", 0.5))), 1) == 0:
-		Fx.nova(player.get_parent(), (player as Node3D).global_position + Vector3.UP * 0.15, 0.6, LIGHTNING_COLOR, 4, 0.2)
+		hooves_charged_fx(player.get_parent(), (player as Node3D).global_position)
+
+
+## Sabots chargés (présentation seulement) : quelques étincelles électriques crépitent aux pieds. Plus d'éclairs droits
+## (`Fx.nova`) : vus de la caméra de jeu, leurs rubans pâles faisaient deux plaques blanches dressées derrière le héros
+## (Juan David, 2026-12-18 ; règle « pas d'aplat ni de remplissage blanc, de vrais effets »).
+##   PvpItemBehaviors.hooves_charged_fx(get_parent(), global_position)
+static func hooves_charged_fx(parent: Node, feet: Vector3) -> void:
+	var fx := _hooves_fx()
+	FxBursts.emit(parent, FxBursts.SPARKS, feet + Vector3.UP * 0.12, Vector3.UP, LIGHTNING_COLOR,
+		int(fx.get("charged_sparks", 4)), float(fx.get("charged_speed", 0.35)), float(fx.get("charged_size", 0.7)), 0.8, 70.0)
+
+
+static func _hooves_fx() -> Dictionary:
+	var item: Dictionary = (catalog().get("items", {}) as Dictionary).get("sabots_foudre", {})
+	return (item.get("params", {}) as Dictionary).get("fx", {})
+
+
+## Départ du dash chargé : gerbe d'étincelles bleues arrachée en arrière, crépitement de foudre en planche animée
+## (`flipbooks > effects > elem_foudre`, à l'échelle `fx.dash_crackle_size`) et braises électriques le long de l'élan.
+static func hooves_dash_fx(parent: Node, feet: Vector3, dir: Variant) -> void:
+	var fx := _hooves_fx()
+	var flat := Vector3.FORWARD
+	if dir is Vector3 and Vector2((dir as Vector3).x, (dir as Vector3).z).length() > 0.01:
+		flat = Vector3((dir as Vector3).x, 0.0, (dir as Vector3).z).normalized()
+	FxBursts.emit(parent, FxBursts.SPARKS, feet + Vector3.UP * 0.25, (-flat + Vector3.UP * 0.6).normalized(), LIGHTNING_COLOR,
+		int(fx.get("dash_sparks", 14)), 0.8)
+	FxBursts.emit(parent, FxBursts.EMBERS, feet + Vector3.UP * 0.5, Vector3.UP, LIGHTNING_COLOR, int(fx.get("dash_embers", 6)), 1.0)
+	Fx.flipbook(parent, "elem_foudre", feet + Vector3.UP * 0.4, flat, LIGHTNING_COLOR, float(fx.get("dash_crackle_size", 0.6)))
 
 
 ## Fin du dash (relais de `HeroRush.end_dash`) : Pas du fossoyeur pose une traînée (au plus `max_trails`).
