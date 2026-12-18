@@ -4200,6 +4200,9 @@
   `scan_ao`), blocs procéduraux effacés ; château lointain et parapet PvP sur la même pierre (le parapet virait au rouge).
   Herses et cadres en fer forgé rouillé (`materials > fer`). Lumière de la Fonderie : lune 0,95, feux 13 / 14 m,
   haut-fourneau 13, SDFGI 1,5, SSIL 1,3 (plus de contraste lune / feu). data_version 276.
+  Forme des décors (PR suivante) : chaperons des créneaux, corbeaux de mâchicoulis, cordons (`fonderie_decor.gd >
+  _wall_details`), château avec talus, contreforts et fenêtres éclairées (`castle > lit_every`), éboulis au pied du
+  muret sans collision (`wall_details > rubble_piles`, hachage fixe `_h01`, pas de tirage global). data_version 277.
 - 2026-12-18 (Claude, fil « Remplacer la Foreuse par Le Fanal ») :
   **Fumée du Fanal et matières scannées** (demande de Juan David : fumée « trop noire, pas assez réaliste », matériaux
   téléchargés sur l'arène, le décor et la tour). Fumée éclairée grise en volutes (`fanal_look.gd > billow_image`,

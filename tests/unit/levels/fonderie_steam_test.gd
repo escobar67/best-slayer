@@ -28,3 +28,11 @@ func test_wisp_is_the_same_every_match() -> void:
 	var a := FonderieDecor.steam_wisp_image(32)
 	var b := FonderieDecor.steam_wisp_image(32)
 	assert_bool(a.get_data() == b.get_data()).is_true()   # graine fixe : rendu déterministe
+
+
+func test_steam_is_lit_by_the_scene() -> void:
+	# Arrange / Act : vapeur non éclairée = volutes gris clair dans le noir (« coton », 2026-12-18)
+	var m := FonderieDecor._steam_material()
+	# Assert
+	assert_int(m.shading_mode).is_not_equal(BaseMaterial3D.SHADING_MODE_UNSHADED)
+	assert_int(m.transparency).is_equal(BaseMaterial3D.TRANSPARENCY_ALPHA)
