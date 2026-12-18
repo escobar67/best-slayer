@@ -32,3 +32,4 @@ copier la matière ici sous un nom de surface (`<surface>_<matière>/`) et ajout
 - Poly Haven (`ph_<id>/`, 2K) : stone_tiles_02, concrete_floor_worn_001, granite_tile, castle_brick_07,
   medieval_blocks_03, rustic_stone_wall_02, cracked_concrete_wall, rock_face_03, rusty_metal_02, metal_plate,
   corrugated_iron, velour_velvet, rough_linen, brown_leather.
+| `ardoise_toit/` | Poly Haven (https://polyhaven.com/a/roof_slates_02) | roof_slates_02, 2K JPG (pans de la flèche du Fanal) |

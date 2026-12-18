@@ -361,8 +361,8 @@
 				"collapse_rift_keep": 0.6,
 				"_collapse_rest": "Fin de chute : flèche couchée d'un bloc (collapse_spire_rest : direction °, distance m, demi-angle rise_deg, rayon de base, enfoncement, roulis) ; éboulis [x, z, taille m] ; pinacles posés à silhouette_pinnacle_rest_m du sol.",
 				"_spire_shell": "Pans pleins de la flèche (cône à sides côtés, base_r_m / top_r_m, height_m, tourné de turn_deg) posés sous les arêtiers du modèle ; rift_mask = part des veines.",
-				"spire_shell": {"base_r_m": 1.5, "top_r_m": 0.05, "height_m": 2.67, "sides": 8, "turn_deg": 22.5, "rift_mask": 0.06},
-				"collapse_spire_rest": {"dir_deg": 12.0, "dist_m": 5.4, "rise_deg": 14.0, "base_r_m": 1.8, "sink_m": 0.5, "roll_deg": 42.0},
+				"spire_shell": {"material": "ardoise", "base_r_m": 1.5, "top_r_m": 0.05, "height_m": 2.67, "sides": 8, "turn_deg": 22.5, "rift_mask": 0.06},
+				"collapse_spire_rest": {"dir_deg": 12.0, "dist_m": 5.0, "rise_deg": 8.0, "base_r_m": 1.8, "sink_m": 0.75, "roll_deg": 22.5},
 				"collapse_rubble": [[3.14, -1.59, 0.8], [4.4, 0.5, 0.5], [6.63, 0.43, 0.4], [7.18, -2.75, 0.3], [3.98, 1.4, 0.45], [4.69, -2.94, 0.35], [8.34, -1.16, 0.3], [-2.9, 2.6, 0.55], [-3.4, -1.5, 0.5], [2.4, 3.3, 0.4], [2.9, 0.9, 0.6], [-2.7, -0.4, 0.6], [0.7, 2.9, 0.55], [1.2, -2.8, 0.5], [-1.0, -3.0, 0.45], [-1.6, 2.6, 0.4]],
 				"silhouette_pinnacle_rest_m": 0.3,
 				"_rim": "Liseré fin d'acier froid (jamais blanc) ; rim_amount 0 = aucun.",
@@ -372,6 +372,7 @@
 				"_materials": "Paramètres du shader fanal_matiere par matériau du modèle (DA § 3-4 : pierre d'ombre, fer noirci, cuivre patiné ; arêtes claires) ; rift_mask = part des veines de Faille ; verre = vitraux (fanal_verre).",
 				"materials": {
 					"pierre": {"tex": "pierre_blocs_medievaux", "color_mix": 1.0, "saturation": 0.22, "tex_mean": 0.55, "tex_contrast": 0.25, "ao_tex_amount": 0.5, "tint": "#8E8A83", "edge_color": "#7E7A74", "edge_amount": 0.1, "edge_roughness": 0.85, "roughness_lo": 0.85, "roughness_hi": 1.0, "metallic": 0.0, "uv_scale": 0.22, "normal_depth": 0.4, "rift_mask": 1.0, "rift_width": 0.05, "rift_scale": 0.95, "rift_color": "#9B4DFF", "rift_edge": "#3A1466", "rift_keep": 0.25, "rift_keep_hi": 0.45},
+					"ardoise": {"tex": "ardoise_toit", "color_mix": 1.0, "saturation": 0.18, "tex_mean": 0.35, "tex_contrast": 0.8, "ao_tex_amount": 0.8, "tint": "#4E535C", "edge_color": "#6A6E76", "edge_amount": 0.15, "edge_roughness": 0.7, "roughness_lo": 0.55, "roughness_hi": 0.8, "metallic": 0.0, "uv_scale": 0.55, "normal_depth": 1.2, "rift_mask": 0.06, "rift_width": 0.04, "rift_scale": 1.1, "rift_color": "#9B4DFF", "rift_edge": "#3A1466", "rift_keep": 0.25, "rift_keep_hi": 0.45},
 					"fonte": {"tex": "porte_fer_forge", "color_mix": 1.0, "saturation": 0.35, "tex_mean": 0.12, "tint": "#6A655F", "edge_color": "#9CA1A8", "edge_amount": 0.7, "edge_roughness": 0.42, "roughness_lo": 0.7, "roughness_hi": 0.85, "metallic": 0.2, "uv_scale": 0.6, "normal_depth": 1.2, "rift_mask": 0.25, "rift_width": 0.04, "rift_scale": 1.1, "rift_color": "#9B4DFF", "rift_edge": "#3A1466", "rift_keep": 0.25, "rift_keep_hi": 0.45},
 					"cuivre": {"tex": "cuivre_patine", "color_mix": 1.0, "saturation": 0.55, "tex_mean": 0.33, "tint": "#6E4A2E", "edge_color": "#E8A25A", "edge_amount": 1.0, "edge_roughness": 0.4, "roughness_lo": 0.55, "roughness_hi": 0.7, "metallic": 0.3, "uv_scale": 0.7, "normal_depth": 0.8, "patina_color": "#4F7466", "patina_amount": 0.45},
 					"acier": {"tint": "#34373C", "edge_color": "#646A72", "edge_amount": 0.55, "edge_roughness": 0.5, "roughness_lo": 0.6, "roughness_hi": 0.8, "metallic": 0.6, "uv_scale": 0.8, "normal_depth": 0.8},

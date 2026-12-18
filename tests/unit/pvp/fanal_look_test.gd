@@ -301,6 +301,20 @@ func test_dead_fanal_soots_only_its_lantern_head() -> void:
 	assert_bool(base_soot == null or float(base_soot) < 0.01).is_true()
 
 
+func test_spire_panels_are_slate_while_its_rafters_stay_stone() -> void:
+	# Arrange (juge v11 : tombée, la flèche se lisait en dalle de pierre)
+	var look: Node3D = _fanal().get("look")
+	var c: Dictionary = deb["fanal_look"]
+	# Act
+	var pans := look.get_node("Fixe/Tete/fleche/Pans") as MeshInstance3D
+	var m := pans.material_override as ShaderMaterial
+	# Assert
+	var key := str(c["spire_shell"]["material"])
+	var tex := str(c["materials"][key]["tex"])
+	assert_str((m.get_shader_parameter("albedo_tex") as Texture2D).resource_path).contains(tex)
+	assert_bool(m != (look.get("_mats") as Dictionary)["pierre_fleche"]).is_true()
+
+
 func test_both_teams_get_the_same_tower_facing_the_centre() -> void:
 	var lr: Node3D = _fanal("rouge").get("look")
 	var lb: Node3D = _fanal("bleu").get("look")

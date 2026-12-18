@@ -302,7 +302,14 @@ func _spire_shell() -> void:
 	var m := (_material("pierre") as ShaderMaterial).duplicate() as ShaderMaterial
 	m.set_shader_parameter("rift_mask", float(sh.get("rift_mask", 0.2)))
 	_mats["pierre_fleche"] = m
-	mi.material_override = m
+	# pans en ardoise (`spire_shell.material`, juge v11 : tombée, la flèche se lisait en dalle de pierre) ; les
+	# arêtiers du modèle gardent la pierre
+	var pm := m
+	if sh.has("material"):
+		pm = (_material(str(sh["material"])) as ShaderMaterial).duplicate() as ShaderMaterial
+		pm.set_shader_parameter("rift_mask", float(sh.get("rift_mask", 0.2)))
+		_mats["%s_fleche" % str(sh["material"])] = pm
+	mi.material_override = pm
 	_spire.add_child(mi)
 	# toute la pierre de la flèche prend ces veines rares (juge v7 : tombée, elle faisait une 2e tache violette)
 	var sm := _spire as MeshInstance3D
