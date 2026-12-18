@@ -59,6 +59,17 @@ static func fanal_pos(team: String, layout: Dictionary) -> Vector3:
 	return Vector3(float(layout.get("fanal_x", 24.0)) * side(team), 0.0, 0.0)
 
 
+## Portée au sol (m) de la collision du Fanal autour de son axe : le plus grand du cylindre (`fanal_radius`) et des
+## étriers (`fanal_stirrups` : centre à `radius` m, épaisseur radiale `size[0]`). Exemple (3,4 ; 3,75 + 1,1 / 2) → 4,3.
+static func fanal_reach(layout: Dictionary) -> float:
+	var reach := float(layout.get("fanal_radius", 3.4))
+	var st: Variant = layout.get("fanal_stirrups")
+	if st is Dictionary:
+		var size: Array = (st as Dictionary).get("size", [0.0])
+		reach = maxf(reach, float((st as Dictionary).get("radius", 0.0)) + float(size[0] if size.size() > 0 else 0.0) * 0.5)
+	return reach
+
+
 ## Lacet (rad) du pivot de caméra d'un héros de `team` au départ : face au mur central, l'autre moitié en fond.
 static func facing_wall_yaw(team: String) -> float:
 	return PI * 0.5 * side(team)
@@ -289,9 +300,24 @@ static func send_arrival_for(kind: String, target: String, send_index: int, layo
 	var pos := send_arrival(target, send_index, layout, half, deb)
 	var spec: Variant = (deb.get("sends", {}) as Dictionary).get(kind)
 	var inset := float((spec as Dictionary).get("arrive_inset_m", 0.0)) if spec is Dictionary else 0.0
-	if inset <= 0.0:
+	if inset > 0.0:
+		pos.x -= side(target) * inset
+		pos = fold(pos, target, layout, half)
+	return clear_of_fanal(pos, target, layout, half, deb)
+
+
+## Repousse devant le Fanal de `target` (vers le mur central, z gardé) un centre d'envoi trop proche de lui : l'anneau
+## de l'envoi (`sends.spread`) doit rester à `sends.fanal_clear_m` m au-delà de sa collision (`fanal_reach`). Sans cela
+## le couloir 0 (z = 0, x = 26) faisait naître la meute derrière le Fanal (x = 24), dans ses étriers.
+## Exemple (portée 4,3, anneau 2,5, marge 1,5 → 8,3 m) : chez « bleu », (26, 0) → (15,7, 0) ; (26, 10,4) inchangé.
+static func clear_of_fanal(pos: Vector3, target: String, layout: Dictionary, half: float, deb: Dictionary) -> Vector3:
+	var sends: Dictionary = deb.get("sends", {})
+	var need := fanal_reach(layout) + float(sends.get("spread", 2.5)) + float(sends.get("fanal_clear_m", 1.5))
+	var fanal := fanal_pos(target, layout)
+	var dz := absf(pos.z - fanal.z)
+	if Vector2(pos.x - fanal.x, dz).length() >= need:
 		return pos
-	pos.x -= side(target) * inset
+	pos.x = fanal.x - side(target) * sqrt(maxf(need * need - dz * dz, 0.0))
 	return fold(pos, target, layout, half)
 
 

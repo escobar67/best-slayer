@@ -190,7 +190,7 @@
 				"timeout_s": 1200.0,
 				"draw_window_s": 1.0
 			},
-			"_doc_sends": "Contenu des envois (D5) : type d'ennemi de chaque envoi ; champion = une Élite du type et de l'affixe donnés ; le nombre vient de send_units × √s(w). Les envois arrivent au bord de la moitié visée, à arrive_edge m du muret extérieur. arrive_delay_s (portail de 2 s du GDD) : prévu, pas encore lu.",
+			"_doc_sends": "Contenu des envois (D5) : type d'ennemi de chaque envoi ; champion = une Élite du type et de l'affixe donnés ; le nombre vient de send_units × √s(w). Arrivée à arrive_edge m du muret extérieur, repoussée devant le Fanal à moins de fanal_clear_m m de lui. arrive_delay_s : prévu, pas lu.",
 			"sends": {
 				"pack": {
 					"type": "faucheur"
@@ -227,6 +227,7 @@
 					"arrive_inset_m": 10.0
 				},
 				"arrive_edge": 4.0,
+				"fanal_clear_m": 1.5,
 				"arrive_delay_s": 2.0,
 				"spread": 2.5
 			},
