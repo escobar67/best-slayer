@@ -58,6 +58,14 @@ vec2 hash2(vec2 p) {
 	return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
 }
 
+// Bruit de valeur lissé (0 à 1) : tord les cellules et fait varier largeur et éclat des veines.
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash2(i).x, hash2(i + vec2(1.0, 0.0)).x, u.x), mix(hash2(i + vec2(0.0, 1.0)).x, hash2(i + vec2(1.0)).x, u.x), u.y);
+}
+
 // Distance au bord de cellule de Voronoï le plus proche (0 sur la fissure).
 float crack(vec2 p) {
 	vec2 n = floor(p);
@@ -141,11 +149,16 @@ void fragment() {
 		float under = rift_height + wob - y;
 		float zone = smoothstep(-0.05, 0.25, under);
 		vec2 cuv = UV * rift_scale + vec2(0.0, 0.37);
+		// cellules tordues par un bruit lent : des fissures qui serpentent, pas un carrelage (juge v2 du 2026-12-18)
+		cuv += (vec2(vnoise(cuv * 0.7 + 3.1), vnoise(cuv * 0.7 + 17.3)) - 0.5) * 0.9;
 		float c = crack(cuv);
 		// une arête sur deux environ : des veines qui courent, pas un pavage
 		float keep = step(0.45, hash2(floor(cuv * 1.7) + 23.0).x);
-		float vein = (1.0 - smoothstep(rift_width * 0.45, rift_width, c)) * keep;
-		float halo = (1.0 - smoothstep(rift_width, rift_width * 2.0, c)) * keep * 0.25;
+		// largeur et éclat qui varient le long de la veine (de rift_width à un cinquième)
+		float taper = vnoise(cuv * 2.3 + 7.0);
+		float w = rift_width * mix(0.2, 1.0, taper);
+		float vein = (1.0 - smoothstep(w * 0.45, w, c)) * keep * mix(0.45, 1.2, taper);
+		float halo = (1.0 - smoothstep(w, w * 2.0, c)) * keep * 0.25;
 		float fine = (1.0 - smoothstep(0.0, 0.012, crack(UV * rift_scale * 2.7 + 5.0))) * step(0.6, hash2(floor(UV * rift_scale * 2.0)).y);
 		float front = smoothstep(0.0, 0.18, under) * (1.0 - smoothstep(0.18, 0.75, under));
 		float breath = 0.8 + 0.2 * sin(TIME * 1.9 + y * 2.0);

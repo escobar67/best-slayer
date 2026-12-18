@@ -242,6 +242,11 @@ func test_tame_decor_cuts_steam_near_the_fanaux_and_halves_the_forges() -> void:
 				near += 1
 			else:
 				far += 1
+	var lights := decor.get_node("Forges").find_children("Brasero*", "OmniLight3D", true, false)
+	assert_int(lights.size()).is_greater(0)
+	var before_e := float((lights[0] as OmniLight3D).get_meta(&"base_energy"))
 	var cut := DebordementArena.tame_decor(decor, {"steam_clear_m": 12.0, "forge_mult": 0.5}, 24.0)
+	assert_int(near).is_greater(0)
 	assert_int(cut).is_equal(near)
 	assert_int(far).is_greater(0)
+	assert_float(float((lights[0] as OmniLight3D).get_meta(&"base_energy"))).is_equal_approx(before_e * 0.5, 0.001)
