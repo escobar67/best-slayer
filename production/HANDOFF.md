@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-18 (Claude, fil « Refaire le salon PvP ») : **salon du Débordement refait, « Veillée d'armes »** (option A
+  choisie par Juan David sur carte, `design/ux/salon-pvp.md`). La vraie cour de nuit en 3D derrière l'interface
+  (`src/ui/pvp/pvp_lobby_stage.gd`, SubViewport, ni règle ni monstre) : caméra basse au pied de mon Fanal, Fanal adverse
+  au loin derrière la herse de la fosse (halo cuivre), mes héros en grand au premier plan, bots « aléatoires » en ombre
+  au bord coloré. Plaques sans cadre, touches dessinées clavier/manette (`pvp_keycap.gd`), lancement en maintenant
+  Entrée/Start/clic : une mèche court entre les deux Fanaux (`pvp_fuse.gd`), puis cor, herses qui s'enfoncent, caméra
+  qui fonce. Musique CC0 `music/pvp_lobby.ogg` (thème `pvp_lobby`) et sons `pvp_lobby_swap/fuse/horn` (CC0, crédits).
+  `HeroStage.make_model` extrait (salon et écran de héros). API et tests du salon inchangés. Réglages
+  `hud.json > pvp_menus > lobby` (`plates`, `stage`). Captures `tools/qa/capture_salon_pvp.gd` (≈ 15 min) →
+  `production/qa/evidence/salon-pvp/`. Reste : écoute de la musique par Juan David ; plan de lancement non capturé.
 - 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **barres de vie des monstres sans rouge dans le Débordement**
   (DA : rouge réservé au corps à corps ; juge visuel PvP du 2026-12-16). `pvp.json > modes > debordement > enemy_bar` :
   monstre des vagues = ivoire éteint `#A89F92`, envoi = couleur relative de l'équipe qui l'envoie (cuivre = l'adversaire),

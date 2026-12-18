@@ -883,6 +883,8 @@ func audio_menu_theme() -> String:
 		return "coop"
 	if is_instance_valid(_roster_panel) and _roster_panel.visible:
 		return "hero_select"
+	if is_instance_valid(_pvp_lobby) and _pvp_lobby.visible:
+		return "pvp_lobby"
 	return "home"
 
 
