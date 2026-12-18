@@ -60,7 +60,7 @@
 		"pit_pier_every": 3,
 		"pit_pier": [0.7, 1.3, 0.95],
 		"_emblem": "Bannières (forme = équipe : écusson la mienne, losange l'adverse). cloth / charge = drap et broderie (ally, enemy), glow = lueur. Étendards : mât mast_height m, drap size m (× banner_aspect), à behind_m / aside_m du Fanal ; gate_size aux Brèches ; tower : sur la tour",
-		"emblem": {"size": 1.15, "banner_aspect": 2.3, "mast_height": 5.4, "behind_m": 2.4, "aside_m": 6.6, "gate_size": 0.7, "glow": 0.0, "cloth_darken": 0.45, "cloth": {"ally": "#3A5068", "enemy": "#5A3624"}, "charge": {"ally": "#D6DEE6", "enemy": "#8C6A3E"}, "charge_size": 0.78, "pleat": 0.05, "sway": 0.08,
+		"emblem": {"size": 1.15, "banner_aspect": 2.3, "mast_height": 5.4, "behind_m": 2.4, "aside_m": 6.6, "gate_size": 0.7, "glow": 0.0, "cloth_darken": 0.45, "cloth": {"ally": "#3A5068", "enemy": "#4A3A30"}, "charge": {"ally": "#D6DEE6", "enemy": "#8C6A3E"}, "charge_size": 0.78, "pleat": 0.05, "sway": 0.08,
 			"tower": {"angles_deg": [210.0, 330.0], "radius": 3.75, "out_m": 0.75, "top_m": 6.6, "size": 1.35}},
 		"_ramparts": "Remparts : contrefort devant chaque pilier (tier_low / tier_high = largeur, haut, avancée m ; larmier weathering_m), corbeaux sous la corniche (taille, tous les corbel_every_m), bannière de la moitié sur chaque contrefort (banner_size m).",
 		"ramparts": {"tier_low": [2.0, 4.2, 0.02], "tier_high": [1.7, 8.6, 0.32], "weathering_m": 0.7, "corbel": [0.34, 0.5, 0.4], "corbel_every_m": 1.1, "banner_size": 1.3, "banner_gap_m": 0.05, "banner_drop_m": 0.25},

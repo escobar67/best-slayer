@@ -4179,6 +4179,14 @@
   (`pvp_banniere.gdshader`, `tissu_laine_caban/`, `PvpFurniture.emblem`) au lieu des plaques, sur les étendards, les
   Brèches, les étriers de la tour et les contreforts des remparts (`debordement_ramparts.gd`, `layout > ramparts`),
   ligne médiane (`layout > centre_line`), couverts mi-hauteur (`islands`). data_version 276.
+  **Tours suivants (juges v3 à v7, même PR ; Juan David : « minimum 8/10 »)** : veines croissantes avec la pression
+  (`rift_pressure`, `rift_keep_hi`, `rift_edge`), flèche tombée à pans de pierre couchée de profil
+  (`fanal_look > spire_shell`, `collapse_spire_rest`, `collapse_rubble`, `FanalLook.fallen_spire_xf`), pinacles posés
+  au sol, vitraux intacts au-dessus de 30 % de PV, appoint froid (`fill_light`), bannières bouclier / losange en
+  paires fixes (`layout > emblem > cloth, charge`), 4 couverts près des tours, alcôves froides, néons sourds,
+  braseros éteints à moins de 16 m d'un Fanal (`decor_tame`), créneaux du château sur parapet, pierre de la Fonderie
+  anticrénelée (`fonderie_stone.gdshader`). Capture : vues `_moi` (`tools/qa/capture_fanal.gd`). Notes du juge v6 :
+  tour 7, intégration 7, arène 5,5.
 - 2026-12-18 (Claude, fil « Remplacer la Foreuse par Le Fanal ») :
   **Fumée du Fanal et matières scannées** (demande de Juan David : fumée « trop noire, pas assez réaliste », matériaux
   téléchargés sur l'arène, le décor et la tour). Fumée éclairée grise en volutes (`fanal_look.gd > billow_image`,
