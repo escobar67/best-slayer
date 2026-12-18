@@ -85,3 +85,14 @@ func test_door_bay_light_glows_like_the_forge() -> void:
 	assert_object(l).is_not_null()
 	assert_bool(l.light_color.is_equal_approx(Color(str(door["light_color"])))).is_true()
 	assert_float(l.light_energy).is_equal_approx(float(door["light_energy"]), 0.001)
+
+
+func test_walls_and_arches_wear_full_scanned_masonry() -> void:
+	# Arrange
+	var d := _decor()
+	# Act
+	var stone := d.get("stone") as ShaderMaterial
+	# Assert : murs, piliers et arcades en maçonnerie scannée entière (2026-12-18, rendu réaliste), plus en blocs dessinés
+	assert_float(float(stone.get_shader_parameter("scan_full"))).is_equal(1.0)
+	assert_object(stone.get_shader_parameter("scan_albedo")).is_not_null()
+	assert_object(stone.get_shader_parameter("scan_ao")).is_not_null()

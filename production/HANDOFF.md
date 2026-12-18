@@ -4136,6 +4136,9 @@
   lointain en briques lisibles de loin (`scans > far` : 5 m, relief 1,6), tôles du mobilier PvP moins rosées
   (`arena_debordement.json > layout > materials > plaque` : saturation 0,12). Touche aussi La Fonderie du solo.
   data_version 272. Captures : `production/qa/evidence/textures-pbr-decor/`. Test : `fonderie_alcoves_test.gd`.
+  Passe 2 (Juan David : « pas beaucoup de différence », vise 8/10) : murs, piliers et arcades en maçonnerie scannée
+  ENTIÈRE (`mur_grand_appareil` = large_sandstone_blocks ; `fonderie_stone.gdshader > scan_full`, `scan_tint`,
+  `scan_ao`), blocs procéduraux effacés ; château lointain et parapet PvP sur la même pierre (le parapet virait au rouge).
 - 2026-12-18 (Claude, fil « Remplacer la Foreuse par Le Fanal ») :
   **Fumée du Fanal et matières scannées** (demande de Juan David : fumée « trop noire, pas assez réaliste », matériaux
   téléchargés sur l'arène, le décor et la tour). Fumée éclairée grise en volutes (`fanal_look.gd > billow_image`,
