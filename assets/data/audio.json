@@ -2061,8 +2061,11 @@
 		"end_themes": {"victory": "victory", "defeat": "defeat", "draw": ""},
 		"_doc_pvp": "Débordement : I = pressure × max(pression, enemy_share × pression adverse) + breach (Brèche ouverte) + hurt × PV perdus, au moins sudden en mort subite. Volume de base de calm_volume (I = 0) à 1 ; couches aux seuils thresholds. Boss commun : thème du boss, boss_layers.",
 		"pvp": {"pressure": 0.6, "enemy_share": 0.6, "breach": 0.25, "hurt": 0.15, "sudden": 0.75, "calm_volume": 0.55, "boss_layers": [1.0, 1.0, 1.0]},
-		"_doc_theme_gain_db": "Correction de volume par thème (dB), sous le réglage Musique des Options. 2026-12-12 : accueil local (home) trop fort au lancement, -6 ; musiques de combat couvertes par les coups, +3.",
-		"theme_gain_db": {"local_home": -6.0, "arena": 3.0, "victory": 3.0, "defeat": 3.0, "local_combat_contremaitre": 3.0, "local_combat_final": 3.0, "boss_contremaitre": 0.0, "boss_grand_recycleur": 0.0, "boss_mere_crachat": 0.0},
+		"_doc_theme_gain_db": "Correction de volume par thème (dB), sous le réglage Musique des Options ; historique dans le GDD Sons & musique.",
+		"theme_gain_db": {"local_home": -6.0, "arena": 3.0, "victory": 3.0, "defeat": 3.0, "local_combat_contremaitre": 3.0, "local_combat_final": 3.0, "boss_contremaitre": 0.0, "boss_grand_recycleur": 0.0, "boss_mere_crachat": 0.0, "boss_astrarique": 0.0, "arena_cour_b": 3.0, "arena_radome_a": 3.0, "arena_radome_b": 3.0, "arena_fonderie_a": 3.0, "arena_fonderie_b": 3.0},
+		"_doc_arena_themes": "Thèmes de combat par carte (map_id), à tour de rôle toutes les arena_rotate_waves vagues, changés à la pause ; sinon arena.",
+		"arena_themes": {"cour": ["arena", "arena_cour_b"], "cour_jour": ["arena", "arena_cour_b"], "proto_portails": ["arena", "arena_cour_b"], "radome": ["arena_radome_a", "arena_radome_b"], "fonderie": ["arena_fonderie_a", "arena_fonderie_b"]},
+		"arena_rotate_waves": 2,
 		"bar_sync": true,
 		"bpm": 120.0,
 		"beats_per_bar": 4,
@@ -2071,7 +2074,13 @@
 			"hub": {"bpm": 0.0, "beats_per_bar": 4},
 			"boss_contremaitre": {"bpm": 0.0, "beats_per_bar": 4},
 			"boss_grand_recycleur": {"bpm": 0.0, "beats_per_bar": 4},
-			"boss_mere_crachat": {"bpm": 0.0, "beats_per_bar": 4}
+			"boss_mere_crachat": {"bpm": 0.0, "beats_per_bar": 4},
+			"boss_astrarique": {"bpm": 0.0, "beats_per_bar": 4},
+			"arena_cour_b": {"bpm": 0.0, "beats_per_bar": 4},
+			"arena_radome_a": {"bpm": 0.0, "beats_per_bar": 4},
+			"arena_radome_b": {"bpm": 0.0, "beats_per_bar": 4},
+			"arena_fonderie_a": {"bpm": 190.0, "beats_per_bar": 4},
+			"arena_fonderie_b": {"bpm": 0.0, "beats_per_bar": 4}
 		}
 	},
 	"duck_db": -4.0,
