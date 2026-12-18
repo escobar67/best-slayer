@@ -19,6 +19,7 @@ const VIEWS := [
 	["mur", Vector2(-39.4, 9.0), Vector3(0.0, 1.0, 9.0), -10.0, "close"],
 	["angle", Vector2(-39.3, -39.3), Vector3(0.0, 1.0, 0.0), -25.0, ""],
 	["mur-central", Vector2(-0.9, 33.0), Vector3(-27.0, 1.0, 33.0), -10.0, ""],
+	["voies", Vector2(-21.0, 24.0), Vector3(-16.0, 0.0, 36.0), -16.0, ""],
 	["fond-haut", Vector2(-25.0, 0.0), Vector3(40.0, 9.0, 0.0), 0.0, "zoom"],
 	["fond-tele", Vector2(-25.0, 0.0), Vector3(40.0, 9.0, 0.0), 0.0, "tele"],
 	["ensemble", Vector2(-25.0, 0.0), Vector3(4.0, 0.0, 0.0), 0.0, "free"],
