@@ -21,6 +21,7 @@ const DangerPalette := preload("res://src/core/danger_palette.gd")
 const FonderieDecor := preload("res://src/levels/fonderie/fonderie_decor.gd")
 const MATTER_SHADER := preload("res://assets/shaders/fanal_matiere.gdshader")
 const GLASS_SHADER := preload("res://assets/shaders/fanal_verre.gdshader")
+const PAINTED_FLAME_SHADER := preload("res://assets/shaders/fanal_flamme_peinte.gdshader")
 const FLAME_SHADER := preload("res://assets/shaders/fanal_flamme.gdshader")
 const LIGHT_POOL_SHADER := preload("res://assets/shaders/fx_light_pool.gdshader")
 const DEFAULT_MODEL := "res://assets/models/pvp/prp_fanal.glb"
@@ -75,6 +76,8 @@ var _flash := 0.0
 var _time := 0.0
 var _collapse_t := 0.0
 var _ruin_mats: Array[ShaderMaterial] = []
+var _extras: Array[OmniLight3D] = []
+var _flame_tongues: MeshInstance3D
 var _sparks: CPUParticles3D
 var _plume: CPUParticles3D
 var _smokes: Array[CPUParticles3D] = []
@@ -520,7 +523,7 @@ func _apply() -> void:
 		_flame_root.position = Vector3(0.0, fy + 0.05, 0.0)
 		_flame_root.scale = Vector3.ONE * maxf(size * (1.0 - 0.25 * _flash), 0.001)
 		_flame_root.visible = size > 0.02
-		for mi: MeshInstance3D in [_flame_core, _flame_halo]:
+		for mi: MeshInstance3D in ([_flame_core, _flame_halo, _flame_tongues] if _flame_tongues != null else [_flame_core, _flame_halo]):
 			var fm := mi.material_override as ShaderMaterial
 			fm.set_shader_parameter("strength", clampf(flick, 0.0, 1.0))
 			fm.set_shader_parameter("gutter", maxf(g, 0.6 * _flash))
@@ -572,6 +575,8 @@ func _apply() -> void:
 		var tilt := deg_to_rad(float(cfg.get("collapse_head_tilt_deg", 0.0))) * dead
 		_head.basis = Basis(Vector3(0.35, 0, 1).normalized(), tilt)
 		_head.position.y = float(cfg.get("lantern_floor_m", 7.0)) - float(cfg.get("collapse_head_drop_m", 0.0)) * dead
+	for ml: OmniLight3D in _extras:
+		ml.light_energy = float(ml.get_meta(&"base_energy")) * lerpf(1.0, float(ml.get_meta(&"dead_keep")), dead)
 	# Ruine : la cassure du fût descend pendant la chute (`collapse_ruin_m` : de, à, en m au-dessus du sol)
 	if not _ruin_mats.is_empty():
 		var rr: Array = cfg.get("collapse_ruin_m", [12.0, 5.5])
@@ -748,6 +753,27 @@ func _build_flame() -> void:
 	_flame_glow.position.y = float(f.get("core_height_m", 0.85)) * 0.45
 	_flame_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flame_root.add_child(_flame_glow)
+	# Langues peintes (juge v9 : la flamme se lisait en tube de néon) : panneau face caméra, `flame.painted`
+	var pt: Dictionary = f.get("painted", {})
+	if not pt.is_empty():
+		_flame_tongues = MeshInstance3D.new()
+		_flame_tongues.name = "Langues"
+		var pq := QuadMesh.new()
+		pq.size = Vector2.ONE
+		_flame_tongues.mesh = pq
+		var pw := float(pt.get("width_m", 0.9))
+		var ph := float(pt.get("height_m", 1.7))
+		_flame_tongues.scale = Vector3(pw, ph, pw)
+		_flame_tongues.position.y = ph * 0.5 - float(pt.get("sink_m", 0.1))
+		var pm := ShaderMaterial.new()
+		pm.shader = PAINTED_FLAME_SHADER
+		pm.set_shader_parameter("core_color", Color(str(cfg.get("flame_core", "#FFF2DC"))))
+		pm.set_shader_parameter("edge_color", Color(str(cfg.get("flame_edge", "#BFD6EE"))))
+		pm.set_shader_parameter("tip_color", Color(str(pt.get("tip_color", "#737A8C"))))
+		pm.set_shader_parameter("energy", float(pt.get("energy", 1.6)))
+		_flame_tongues.material_override = pm
+		_flame_tongues.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_flame_root.add_child(_flame_tongues)
 
 
 func _build_lights() -> void:
@@ -812,6 +838,12 @@ func _extra_light(moon: Dictionary, label: String) -> void:
 		ml.light_specular = float(moon.get("specular", 0.6))
 		var at: Array = moon.get("at", [0.0, 12.0, -5.0])
 		ml.position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+		# pas de halo dans le brouillard (juge v9 : un pan de brume bleu glacé derrière la lanterne éteinte)
+		ml.light_volumetric_fog_energy = float(moon.get("fog_energy", 0.0))
+		# part gardée sur la tour tombée (`dead_keep`) : la lune ne rallume plus le verre et la fumée d'une ruine
+		ml.set_meta(&"base_energy", ml.light_energy)
+		ml.set_meta(&"dead_keep", float(moon.get("dead_keep", 1.0)))
+		_extras.append(ml)
 		add_child(ml)
 
 
