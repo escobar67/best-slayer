@@ -4130,7 +4130,7 @@
 
 ## En cours
 - 2026-12-18 (Claude, fil « Remplacer la Foreuse par Le Fanal », branche `claude/fanal-juge-1797600000`) :
-  **[En cours] corrections du juge extérieur** (/mnt/project-files/audits/fanal-2026-12-18/, Juan David : « fais tout ce
+  **[Fait, PR à fusionner] corrections du juge extérieur** (captures `production/qa/evidence/pvp-fanal-juge/`, suite complète 4 244 cas verte) (/mnt/project-files/audits/fanal-2026-12-18/, Juan David : « fais tout ce
   que l'agent dit »). Tour : flamme plus grosse, tête (`Fixe/Tete` : lanterne + flèche) qui penche à 0 PV, veines plus
   larges (`fanal_matiere.gdshader > rift_width`), flaque de lumière violette au sol (`FlaqueFaille`, jamais d'anneau),
   `look_scale` [1,08, 1,2, 1,08] (collision des étriers suivie), contre-jour lunaire (`fanal_look > moon_rim`), pierre
