@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **plus aucun envoi ne sort derrière le Fanal.** Le couloir 0
+  (z = 0) sortait à x = 26, 2 m derrière la tour (x = 24), hors de vue. `DebordementRules.send_arrival` le fait sortir
+  devant, à fanal_radius + spread + `pvp.json > sends > fanal_clear_m` (1 m) de l'axe (x ≈ 17,1) ; les autres couloirs
+  et le mini-boss ne bougent pas. data_version 271. Test `debordement_lot8_rules_test.gd > test_no_send_comes_out_behind_the_fanal` ;
+  324 cas `tests/unit/pvp` + `tests/integration/pvp` verts. Non vérifié en capture.
 - 2026-12-18 (Claude, fil « Refaire le HUD et les menus ») : **image des Talons temporels (Demain-9) enfin visible dans la forge** :
   `forge_sheet.gd > show_weapon` montre `assets/ui/v3/weapon_<héros>.png` quand elle existe, au lieu d'un modèle 3D illisible.
 - 2026-12-17 (Claude, fil « HUD PvP v2 », branche locale `hudpvp-work`, commits NON poussés) : **HUD du Débordement

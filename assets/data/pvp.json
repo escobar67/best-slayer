@@ -227,6 +227,8 @@
 					"arrive_inset_m": 10.0
 				},
 				"arrive_edge": 4.0,
+				"_doc_fanal_clear": "Un envoi dont le couloir passe par le Fanal sort devant lui (côté mur central), à fanal_radius + spread + fanal_clear_m m de son axe : jamais caché derrière la tour.",
+				"fanal_clear_m": 1.0,
 				"arrive_delay_s": 2.0,
 				"spread": 2.5
 			},

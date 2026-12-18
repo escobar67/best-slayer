@@ -283,14 +283,14 @@ static func send_arrive_delay(kind: String, deb: Dictionary) -> float:
 ## Point d'arrivée de l'envoi `kind` chez `target` : celui de `send_arrival` (bord extérieur de la moitié), rapproché
 ## du mur central de `sends.<kind>.arrive_inset_m` m s'il est donné. Le mini-boss sort ainsi DEVANT le Fanal (qui
 ## se tient à `fanal_x`, près du bord) : il n'est jamais caché derrière elle, ni pris dans sa collision.
-## Exemple (demi-largeur 30, bord 4, retrait 10) : chez « bleu », envoi 0 → x = 26 ; mini-boss → x = 16.
+## Exemple (demi-largeur 30, bord 4, retrait 10) : chez « bleu », mini-boss → x = 16 (devant le Fanal, à 24).
 static func send_arrival_for(kind: String, target: String, send_index: int, layout: Dictionary, half: float,
 		deb: Dictionary) -> Vector3:
-	var pos := send_arrival(target, send_index, layout, half, deb)
 	var spec: Variant = (deb.get("sends", {}) as Dictionary).get(kind)
 	var inset := float((spec as Dictionary).get("arrive_inset_m", 0.0)) if spec is Dictionary else 0.0
 	if inset <= 0.0:
-		return pos
+		return send_arrival(target, send_index, layout, half, deb)
+	var pos := _edge_arrival(target, send_index, layout, half, deb)
 	pos.x -= side(target) * inset
 	return fold(pos, target, layout, half)
 
@@ -394,8 +394,24 @@ static func gift_drop(target: String, send_index: int, deb: Dictionary, layout: 
 
 
 ## Point d'arrivée d'un envoi chez `target` : bord extérieur de sa moitié (à `arrive_edge` m du muret), décalé sur z selon
-## l'index de l'envoi pour ne pas toujours sortir au même endroit (−, 0, +, …).
+## l'index de l'envoi pour ne pas toujours sortir au même endroit (−, 0, +, …). Un couloir qui passe par le Fanal
+## (|z| < fanal_radius + spread + `fanal_clear_m`) sort DEVANT lui, à cette même distance côté mur central : jamais
+## derrière la tour, hors de la vue de la caméra. Exemple (demi-largeur 30, bord 4, Fanal à 24, rayon 3,4, écart 2,5,
+## marge 1) : envoi 0 → x = 24 − 6,9 = 17,1 au lieu de 26 ; envoi 1 → x = 26, z = 20,8 (à côté du Fanal, inchangé).
 static func send_arrival(target: String, send_index: int, layout: Dictionary, half: float, deb: Dictionary) -> Vector3:
+	var pos := _edge_arrival(target, send_index, layout, half, deb)
+	var sends: Dictionary = deb.get("sends", {})
+	var clear := float(layout.get("fanal_radius", 3.0)) + float(sends.get("spread", 2.5)) \
+		+ float(sends.get("fanal_clear_m", 1.0))
+	var fanal := fanal_pos(target, layout)
+	if absf(pos.z - fanal.z) < clear and absf(pos.x) > absf(fanal.x) - clear:
+		pos.x = (absf(fanal.x) - clear) * side(target)
+		return fold(pos, target, layout, half)
+	return pos
+
+
+## Point du bord extérieur de la moitié, avant tout écart du Fanal (voir `send_arrival`).
+static func _edge_arrival(target: String, send_index: int, layout: Dictionary, half: float, deb: Dictionary) -> Vector3:
 	var edge := float((deb.get("sends", {}) as Dictionary).get("arrive_edge", 4.0))
 	var lanes := [0.0, 0.5, -0.5, 0.25, -0.25]
 	var z := float(lanes[posmod(send_index, lanes.size())]) * (half - edge) * 1.6

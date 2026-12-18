@@ -135,6 +135,29 @@ func test_miniboss_comes_out_in_front_of_the_fanal_never_behind_it() -> void:
 		.is_equal(Rules.send_arrival("bleu", 0, layout, half, deb))
 
 
+func test_no_send_comes_out_behind_the_fanal() -> void:
+	var arena: Dictionary = GameData.get_domain("arena_debordement")
+	var layout: Dictionary = arena["layout"]
+	var half := float(arena.get("half", 30.0))
+	var sends: Dictionary = deb["sends"]
+	# toute la troupe (écart `spread` autour du point) reste hors de la tour
+	var keep := float(layout.get("fanal_radius", 3.0)) + float(sends.get("spread", 2.5))
+	for team: String in Rules.TEAMS:
+		var fanal := Rules.fanal_pos(team, layout)
+		for kind: String in ["pack", "barrage", "petards", "wall", "champion"]:
+			for i in 5:   # les cinq couloirs d'arrivée
+				var p := Rules.send_arrival_for(kind, team, i, layout, half, deb)
+				assert_str(Rules.zone_of(p, layout)).is_equal(team)
+				var on_fanal_lane := absf(p.z - fanal.z) < keep
+				if on_fanal_lane:   # couloir du Fanal : devant lui, côté mur central
+					assert_float(absf(p.x)).is_less(absf(fanal.x) - keep)
+				assert_float(Vector2(p.x - fanal.x, p.z - fanal.z).length()).is_greater(keep)
+	# couloir 0 (z = 0) : chez « bleu », sort à x > 0 mais devant le Fanal
+	var p0 := Rules.send_arrival("bleu", 0, layout, half, deb)
+	assert_float(p0.x).is_greater(0.0)
+	assert_float(p0.x).is_less(float(layout["fanal_x"]))
+
+
 func test_miniboss_counts_one_sent_alive_and_weighs_four_notches() -> void:
 	var m := MatchState.new(deb, waves)
 	assert_int(m.send_monsters(KIND, 9)).is_equal(1)
