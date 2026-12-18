@@ -40,7 +40,7 @@
 		"gaps_z": [25.0, -25.0],
 		"gap_width": 4.0,
 		"pit_gap_width": 4.0,
-		"fanal_x": 32.0,
+		"fanal_x": 31.8,
 		"fanal_radius": 3.4,
 		"fanal_height": 4.1,
 		"_fanal_stirrups": "Collision du Fanal : cylindre fanal_radius × fanal_height m (couronne et puits), plus une boîte par étrier (angles du modèle en degrés, centre à radius m, size = radial × haut × large en m).",
