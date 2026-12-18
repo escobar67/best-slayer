@@ -12,6 +12,7 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   en le comparant vraiment à sa référence, depuis la caméra de jeu.
 - Juan David ne gère pas les fusions : tout doit être sur `main` quand il teste. Aucun doublon avec les autres sessions.
 - Pas de ralenti propre à un seul joueur (multijoueur).
+- Audit extérieur : seulement sur demande de Juan David (questionnaire du 2026-12-13), pas à date fixe.
 - Visée (Juan David, 2026-12-02, sur le curseur flottant de la PR #162) : « Pas un grand fan du tout du viseur, j'imaginais
   vraiment plus un viseur comme dans les jeux AAA. Le viseur doit être fixe […] il faut bien viser avec le viseur. Même si
   on vise vers le haut, le projectile part vers le haut » (ennemis volants à venir). Décidé : un viseur unique, tout suit
@@ -215,3 +216,11 @@ Garder ce fichier sous 150 lignes : fusionner les leçons proches plutôt qu'emp
   bloquée par le couvert) : poser un objet de jeu devant les défenseurs, et vérifier sa distance aux colliders en test.
 - Regarder la 1re capture depuis la caméra de jeu a révélé deux défauts anciens que personne n'avait vus (caméra de départ
   face à sa propre Foreuse, Rancune sous la barre de compétences) : toujours lire tout l'écran, pas seulement l'effet.
+
+## Envois du Débordement derrière le Fanal (2026-12-18, `/bs-avance`)
+- Réussite : un défaut noté « reste » dans le HANDOFF avec sa cause chiffrée (x = 26, Fanal à 24) se corrige en une
+  heure ; le test qui parcourt TOUS les envois × couloirs × places de l'anneau a vu rouge à 0,5 m de l'axe du Fanal.
+- Leçon : un correctif « pour le mini-boss seulement » (retrait de 10 m) laissait le même défaut aux autres envois :
+  corriger la règle commune (`clear_of_fanal`), pas le cas qui a été vu.
+- Le skill `bs-avance` demandait un audit tous les 2-3 jours alors que Juan David a dit « sur demande » : relire les
+  décisions de la mémoire du projet avant d'appliquer la cadence d'un skill.

@@ -190,7 +190,7 @@
 				"timeout_s": 1200.0,
 				"draw_window_s": 1.0
 			},
-			"_doc_sends": "Contenu des envois (D5) : type d'ennemi de chaque envoi ; champion = une Élite du type et de l'affixe donnés ; le nombre vient de send_units × √s(w). Les envois arrivent au bord de la moitié visée, à arrive_edge m du muret extérieur. arrive_delay_s (portail de 2 s du GDD) : prévu, pas encore lu.",
+			"_doc_sends": "Contenu des envois (D5) : type d'ennemi de chaque envoi ; champion = une Élite du type et de l'affixe donnés ; le nombre vient de send_units × √s(w). Arrivée à arrive_edge m du muret extérieur, repoussée devant le Fanal à moins de fanal_clear_m m de lui. arrive_delay_s : prévu, pas lu.",
 			"sends": {
 				"pack": {
 					"type": "faucheur"
@@ -224,9 +224,10 @@
 					"hp_mult": 2.0,
 					"scale_mult": 1.3,
 					"arrive_delay_s": 2.5,
-					"arrive_inset_m": 10.0
+					"arrive_inset_m": 13.0
 				},
 				"arrive_edge": 4.0,
+				"fanal_clear_m": 1.5,
 				"arrive_delay_s": 2.0,
 				"spread": 2.5
 			},
@@ -275,11 +276,11 @@
 				"radius": 3.0,
 				"open_radius": 1.2,
 				"petard_spread": 1.8,
-				"drop_x": 14.0,
+				"drop_x": 19.0,
 				"drop_lanes_z": [
 					0.0,
-					8.0,
-					-8.0
+					11.0,
+					-11.0
 				],
 				"_look": "Rendu du coffre (poisoned_gift.gd) : échelle du modèle (scale), sans effet sur le rayon de contact open_radius.",
 				"look": {"scale": 1.3}
@@ -386,6 +387,8 @@
 					"save": { "kinds": ["miniboss"], "max_wait_s": 45.0 }
 				}
 			},
+			"_doc_enemy_bar": "Barres de vie des monstres (DA : rouge réservé au corps à corps). fill = monstre des vagues, ivoire éteint ; sent_team_color : un envoi prend la couleur relative de l'équipe qui l'envoie (colors) ; trail = dégâts récents ; empty = fond.",
+			"enemy_bar": {"fill": "#A89F92", "sent_team_color": true, "trail": "#EDE4D3", "empty": "#15131A"},
 			"_doc_colors": "Couleurs relatives (GDD D6 ; DA § 3, paire de La Fonderie) : ally = froid, blanc lunaire refroidi (loin de l'encre du HUD) ; enemy = chaud, cuivre ambré. La FORME porte l'équipe (écusson = allié, losange = adversaire), la couleur la renforce. Jamais rose ni couleur réservée.",
 			"colors": {
 				"ally": "#BCD0E6",

@@ -130,9 +130,41 @@ func test_miniboss_comes_out_in_front_of_the_fanal_never_behind_it() -> void:
 			# plus près du mur central que le Fanal, et hors de sa collision (corps d'Élite agrandi compris)
 			assert_float(absf(p.x)).is_less(absf(fanal.x))
 			assert_float(Vector2(p.x - fanal.x, p.z - fanal.z).length()).is_greater(radius + 2.0 * scale)
-	# les autres envois gardent leur point d'arrivée
-	assert_vector(Rules.send_arrival_for("pack", "bleu", 0, layout, half, deb)) \
-		.is_equal(Rules.send_arrival("bleu", 0, layout, half, deb))
+	# les autres envois gardent leur point d'arrivée quand il est loin du Fanal (couloir 1 : z ≈ 21 m)
+	assert_vector(Rules.send_arrival_for("pack", "bleu", 1, layout, half, deb)) \
+		.is_equal(Rules.send_arrival("bleu", 1, layout, half, deb))
+
+
+## Régression (2026-12-18) : le couloir 0 (z = 0) posait le centre de chaque envoi à x = 26, derrière le Fanal (x = 24,
+## étriers jusqu'à 4,3 m) : la meute naissait dans sa collision, côté muret. Aucun monstre d'aucun envoi, sur aucun
+## couloir, ne doit plus naître derrière le Fanal ni à portée de sa collision.
+func test_no_sent_monster_spawns_behind_or_inside_the_fanal() -> void:
+	# Arrange
+	var arena: Dictionary = GameData.get_domain("arena_debordement")
+	var layout: Dictionary = arena["layout"]
+	var half := float(arena.get("half", 30.0))
+	var spread := float((deb["sends"] as Dictionary).get("spread", 2.5))
+	var reach := Rules.fanal_reach(layout)
+	for team: String in Rules.TEAMS:
+		var fanal := Rules.fanal_pos(team, layout)
+		for kind: String in deb["menu"]:
+			if Rules.send_nature(kind, deb) != "monsters":
+				continue
+			for lane in 5:
+				# Act : centre de l'envoi puis les huit places de l'anneau, pliées comme dans le directeur
+				var center := Rules.send_arrival_for(kind, team, lane, layout, half, deb)
+				for k in 8:
+					var a := TAU * float(k) / 8.0
+					var p := Rules.fold(center + Vector3(cos(a), 0.0, sin(a)) * spread, team, layout, half)
+					# Assert
+					var gap := Vector2(p.x - fanal.x, p.z - fanal.z).length()
+					assert_float(gap).override_failure_message("%s couloir %d (%s) : à %.2f m du Fanal" % [kind, lane,
+						team, gap]).is_greater_equal(reach + 1.0)
+					assert_str(Rules.zone_of(p, layout)).is_equal(team)
+				# derrière = entre le Fanal et le muret extérieur, dans la bande de sa largeur
+				var behind := absf(center.x) > absf(fanal.x) and absf(center.z) < reach + spread
+				assert_bool(behind).override_failure_message("%s couloir %d (%s) derrière le Fanal : %s" % [kind,
+					lane, team, center]).is_false()
 
 
 func test_miniboss_counts_one_sent_alive_and_weighs_four_notches() -> void:

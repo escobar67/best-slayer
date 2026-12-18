@@ -11,6 +11,46 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **barres de vie des monstres sans rouge dans le Débordement**
+  (DA : rouge réservé au corps à corps ; juge visuel PvP du 2026-12-16). `pvp.json > modes > debordement > enemy_bar` :
+  monstre des vagues = ivoire éteint `#A89F92`, envoi = couleur relative de l'équipe qui l'envoie (cuivre = l'adversaire),
+  traînée `#EDE4D3`, fond `#15131A`. `HealthBar3D.set_colors`, `DebordementDirector.enemy_bar_colors`, posé par
+  `WaveManager._tag_versus_enemy`. Solo inchangé (barres rouges). Corps des ennemis : déjà en fer froid désaturé depuis
+  `enemies.json > look` (captures du HUD PvP du 2026-12-17). data_version 275. Test
+  `tests/integration/pvp/debordement_enemy_bar_test.gd` (vu rouge sans le branchement, puis vert). Reste : invité réseau
+  (barres répliquées sans ces couleurs), capture en jeu ; décider si le solo garde le rouge.
+- 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **explosion du Pétard sans arc orange plat au sol** (juge visuel
+  PvP du 2026-12-16 : « arc orange plat au sol, croissants plats »). `feedback.json > flipbooks > effects > explosion` :
+  la couche `shockwave` posée à plat (billboard 2, 6 m) est remplacée par des langues de flammes projetées
+  (`flame_tongue`) et une gerbe de poussière face caméra (`dust_burst`). Commun au jeu (Pétard, cadeau empoisonné,
+  tirs explosifs). data_version 274. Test `fx_flipbooks_test.gd > test_explosion_has_no_flat_layer_on_the_ground` ;
+  `tests/unit/vfx` vert. Captures `tools/qa/capture_petard_explosion.gd` → `production/qa/evidence/petard-explosion/`
+  (`planche-avant-haut-apres-bas.jpg`). Reste : boule de feu encore lisse (planche `fire_burst`).
+- 2026-12-18 (Claude, `/bs-avance`, branche `claude/debordement-80m-*`, au-dessus de la PR 435) : **cour du Débordement
+  agrandie de 60 à 80 m** (choix de Juan David sur carte : « Agrandir de 33 % » ; avant, chaque moitié, 2 héros et
+  jusqu'à 30 monstres, était plus petite que La Fonderie solo). `arena_debordement.json` : half 40, Fanal à 32 m,
+  départs à 25, Brèches à ±25, socles, îlots et sol mouillé à l'échelle ; fosse du boss inchangée (r 11).
+  `pvp.json` : cadeau `drop_x` 19 et couloirs ±11, retrait du mini-boss 13 m. Le décor suit `half`. Piège trouvé :
+  les murs de collision de l'arène héritée (`arena.tscn`, 30,5 m) restaient actifs et coupaient chaque moitié d'une
+  ligne invisible → `fonderie_terrain.gd > _hide_inherited_bounds` les désactive quand la cour les dépasse (test
+  `debordement_lot4_test > test_court_has_no_invisible_wall…` vu rouge sur WallW puis vert). Tests
+  `tests/unit/pvp/debordement_size_test.gd` ; points de caméra du test lot 4 et vues de `capture_pvp_arene.gd` recalés.
+  930 tests (pvp, data, levels, vfx, integration pvp/levels/net, fonderie_layout) verts. data_version 273. Captures :
+  `production/qa/evidence/pvp-arene-80m/`. À juger en jeu : temps de marche jusqu'au Fanal, plafond de 30 monstres
+  par moitié (plus clairsemés), images/s sur PC (décor plus long), fosse peut-être à grossir (r 13).
+- 2026-12-18 (Claude, `/bs-avance`, branche `claude/project-thread-g25eos`, PR 435) : **les envois du Débordement ne
+  naissent plus derrière le Fanal** (reste noté au lot 8). Cause : le couloir 0 (z = 0) de `send_arrival` posait le
+  centre à x = ±26, derrière le Fanal (x = ±24, étriers jusqu'à 4,3 m) : la Meute naissait à 0,5 m de son axe, dans
+  sa collision, côté muret. Correction commune à tous les envois de monstres : `DebordementRules.clear_of_fanal`
+  (appelée par `send_arrival_for`) repousse vers le mur central, z gardé, tout centre dont l'anneau (`sends.spread`)
+  passerait à moins de `sends.fanal_clear_m` (1,5 m, `pvp.json`) de la collision (`fanal_reach` : cylindre ou
+  étriers). Couloir 0 : x = ±26 → ±15,7 ; autres couloirs et mini-boss inchangés. data_version 272. Test de régression
+  `debordement_lot8_rules_test.gd > test_no_sent_monster_spawns_behind_or_inside_the_fanal` (tous envois × 5 couloirs ×
+  8 places de l'anneau), vu rouge sur l'ancien code (90 échecs, 0,5 m) puis vert ; `tests/unit/pvp`,
+  `tests/integration/pvp`, `tests/unit/data` : 363 verts. Capture : scène `meute_couloir0` de
+  `tools/qa/capture_pvp_lot8.gd` → `production/qa/evidence/pvp-envois-fanal/avant|apres/`. Skill `bs-avance` : audit
+  extérieur seulement sur demande (questionnaire du 13).
+- 2026-12-18 (Claude, fil « Refaire le HUD et les menus ») : docs mises à jour : `art-bible.md` § 7 réécrite (style sobre, polices, fiche v3, icônes peintes) et `direction-artistique.md` § 8 (choix D validé et appliqué).
 - 2026-12-18 (Claude, fil « Refaire le HUD et les menus ») : **image des Talons temporels (Demain-9) enfin visible dans la forge** :
   `forge_sheet.gd > show_weapon` montre `assets/ui/v3/weapon_<héros>.png` quand elle existe, au lieu d'un modèle 3D illisible.
 - 2026-12-17 (Claude, fil « HUD PvP v2 », branche locale `hudpvp-work`, commits NON poussés) : **HUD du Débordement
@@ -4129,7 +4169,7 @@
 - 2026-12-17 (Claude, fil « Prototyper les portails d'apparition tournants ») : **PROTOTYPE portails tournants, carte cachée `proto_portails` seulement** — `src/gameplay/waves/rotating_gates.gd` (logique pure, flux `spawns` de la graine partagée) : 14 points sur l'anneau (20 en mode infini), 2 portails au début puis jusqu'à 7 en vague 20 (paliers `by_wave`) et jusqu'à 15 en mode infini (`endless_*`, aucun mode infini encore), filet de sécurité 6 s, lueur 1 s avant la sortie, ouverture à ≥ 7 m des héros, porte qui attend (héros à < 7 m → pas de sortie, relogée après 4 s), fermeture après 3 groupes ou 8,4-14 s, pas de point répété dans la vague ni à la suivante (règles levées seulement quand tout a servi). Branché par 5 petits crochets dans `wave_manager.gd`, actifs seulement si la carte déclare `rotating_gates.enabled` (`arena_maps.json > proto_portails`). Scène `src/levels/proto_portails/proto_portails_arena.tscn` (héritée de la Cour). Tests `tests/unit/waves/rotating_gates_test.gd`, captures `production/qa/evidence/portails-tournants-*-2026-12-17.png` (`tools/qa/capture_portails_tournants.gd`). Reste : coop en réseau (l'invité ne voit pas les portails : `gate_status` limité à 8 points), sauvegarde de partie suspendue, essai en jeu par Juan David, puis décision de l'étendre aux vraies arènes.
 
 ## En cours
-- 2026-12-18 (Claude, fil « Appliquer les textures PBR au décor », sur la branche de la PR 434) : **matières CC0 sur les
+- 2026-12-18 (Claude, fil « Appliquer les textures PBR au décor », PR 438, suite de la 434) : **matières CC0 sur les
   surfaces encore lisses** (demande de Juan David : textures téléchargées sur l'arène, le décor et la tour ; Fanal et
   fumée laissés à la PR 434). Fond, voûte et joues des alcôves en maçonnerie scannée (`fonderie_decor.gd >
   _scanned(stone_dark, "dark")`, `arena_fonderie.json > relief > scans > dark`, valeur perçue inchangée), château
@@ -4139,13 +4179,37 @@
   Passe 2 (Juan David : « pas beaucoup de différence », vise 8/10) : murs, piliers et arcades en maçonnerie scannée
   ENTIÈRE (`mur_grand_appareil` = large_sandstone_blocks ; `fonderie_stone.gdshader > scan_full`, `scan_tint`,
   `scan_ao`), blocs procéduraux effacés ; château lointain et parapet PvP sur la même pierre (le parapet virait au rouge).
+  Herses et cadres en fer forgé rouillé (`materials > fer`). Lumière de la Fonderie : lune 0,95, feux 13 / 14 m,
+  haut-fourneau 13, SDFGI 1,5, SSIL 1,3 (plus de contraste lune / feu). data_version 276.
 - 2026-12-18 (Claude, fil « Remplacer la Foreuse par Le Fanal ») :
   **Fumée du Fanal et matières scannées** (demande de Juan David : fumée « trop noire, pas assez réaliste », matériaux
   téléchargés sur l'arène, le décor et la tour). Fumée éclairée grise en volutes (`fanal_look.gd > billow_image`,
   `fanal_look > smoke_*`). Matières CC0 ajoutées (pierre_blocs_medievaux, mur_chateau, debris_briques, pierre_grain,
   cuivre_patine) : Fanal en vraies couleurs (`fanal_matiere.gdshader > color_mix`), grain réel sur la pierre de la
   Fonderie (`fonderie_stone.gdshader > scan_*`, `arena_fonderie.json > relief > stone > scan`), château lointain, fer et
-  rouille en triplanaire (`relief > scans`, `fonderie_decor.gd > _scanned`). Touche aussi La Fonderie du solo. data_version 271.
+  rouille en triplanaire (`relief > scans`, `fonderie_decor.gd > _scanned`). Touche aussi La Fonderie du solo. data_version 275.
+- 2026-12-18 (Claude, tâche planifiée de nuit, branche `claude/nuit-1218-musiques`, PR brouillon 432) : **[En cours,
+  commits poussés] musiques de combat variées** (journal de la nuit du 13 : « le code ne joue qu'un thème arena »).
+  Fait : 6 vraies pistes OpenGameArt **CC0** (licence relevée sur chaque page), OGG Vorbis q5, silences rognés, −13 LUFS
+  pour les arènes (comme `arena.ogg`, +3 dB de `theme_gain_db` comme lui), −14 LUFS pour le boss, crête ≤ −1,5 dBTP :
+  Cour = `arena.ogg` + `arena_cour_b.ogg` (« Call to Battle », Eldritch Grim, cuivres de marche sombre) ; Radôme =
+  `arena_radome_a.ogg` (« QaziJamJam », Emma_MA, l'autrice d'`arena.ogg`, orchestre et tambours épiques, 4 min) +
+  `arena_radome_b.ogg` (« The Final Battle », skrjablin, orchestral dramatique) ; Fonderie = `arena_fonderie_a.ogg`
+  (« Heavy Battle 1 », MintoDog, guitares lourdes 190 BPM, boucle d'origine) + `arena_fonderie_b.ogg` (« Kohle und
+  Stahl… », Spring Spring, martial industriel façon Red Alert) ; Astrarique = `boss_astrarique.ogg` (« Fall of
+  Nightmares [Epic, Orchestral] », nene, auteur du thème du Contremaître, orchestre et voix). Liens, empreintes sha256,
+  durées dans `assets/audio/CREDITS.md`. Choix faits sans écoute (la VM n'a pas de sortie son) : description, tags,
+  licence, tempo et raccord de boucle mesurés ; chiptune et « 8 bits » écartés.
+  Code : `music_model.gd > arena_theme` (liste `audio.json > music > arena_themes` par carte, rotation toutes les
+  `arena_rotate_waves` = 2 vagues, déterministe ; hors vague on compte la vague qui vient, donc le changement tombe à la
+  pause, jamais en vague ni en boss), `theme_for` / `targets` prennent la carte et la vague, `music_service.gd` lit
+  `WaveManager.map_id()`. Débordement, hub, victoire/défaite, piste de test et pistes locales inchangés. `data_version`
+  270 ; note de `theme_gain_db` raccourcie (historique dans le GDD), budget des notes d'`audio.json` 8987/9000.
+  Tests `tests/unit/audio/music_arena_themes_test.gd` ; `tests/unit/audio` + `tests/unit/data` 150 cas verts,
+  `tests/unit/feedback` + `credits_model_test` 295 cas verts (suite complète non lancée). GDD Sons & musique R9.
+  À faire : **écoute par Juan David** (pistes choisies sans écoute ; un `_local/nordic_match.wav` ou
+  `audio-prive/music/nordic_match.wav` présent masque toutes ces musiques, c'est `match_theme`) ; tempo inconnu
+  (bpm 0, fondu immédiat) sauf `arena_fonderie_a` ; capture/essai en jeu ; suite complète avant fusion.
 - 2026-12-17 (Claude, fil « Remplacer la Foreuse par Le Fanal », branche `claude/project-thread-j1wacp`) :
   **[Fait, PR 430 fusionnée le 2026-12-18] la Foreuse devient Le Fanal** (choix de Juan David : même règles, nom et look neufs, « pas d'aspect forge »).
   Étape 1 (cette PR) : tour-lanterne gothique `tools/blender/pvp/build_fanal.py` → `assets/models/pvp/prp_fanal.glb`
@@ -4157,7 +4221,7 @@
   hud.json, `opening_fanal_*`, sons `pvp_fanal_*`), textes fr « le Fanal / les Fanaux », en « Beacon » ; data_version 270.
   `tools/balance/pvp/RESULTATS.md` garde « Foreuse » (rapport daté).
 - 2026-12-17 (Claude, tâche planifiée de nuit, branche `claude/nuit-1217-volant` partie de `claude/nuit-1216-soigneur`) :
-  **[En cours] nouvel ennemi Volant** (réponse de Juan David au questionnaire du 13 : « soigneur, volant »), PR 427,
+  **[Fait, PR 427 fusionnée le 2026-12-17] nouvel ennemi Volant** (réponse de Juan David au questionnaire du 13 : « soigneur, volant »), PR 427,
   commits poussés. À fusionner après la PR 416 (Soigneur).
   Fait : `src/gameplay/enemies/volant.gd` + `volant.tscn` (silhouette procédurale `enemy_shapes.gd > _volant` : corps
   compact couché, bec et cornes de corne sombre, yeux braise, queue à dard, serres pendantes, grandes ailes de
@@ -4183,7 +4247,7 @@
   bots qui visent en hauteur, Débordement (laisse de 21 m autour du centre non vérifiée sur ce plan), modèle Tripo
   éventuel, suite complète puis fusion.
 - 2026-12-16 (Claude, tâche planifiée de nuit, branche `claude/nuit-1216-soigneur`, PR 416, commits poussés) :
-  **[En cours] nouvel ennemi Soigneur** (réponse de Juan David au questionnaire du 13 : « soigneur, volant »).
+  **[Fait, PR 416 fusionnée le 2026-12-17] nouvel ennemi Soigneur** (réponse de Juan David au questionnaire du 13 : « soigneur, volant »).
   Fait : `src/gameplay/enemies/soigneur.gd` + `soigneur.tscn` (silhouette procédurale `enemy_shapes.gd > _soigneur` :
   grand et fin, capuche pointue, bâton à lanterne nacrée en cage), `enemy_base.gd > receive_heal` (+ `healed_total`),
   données `enemies.json > types > soigneur`, vagues (`arena_waves.json` : dès la vague 7, poids 1, part 0,12, coût 2),

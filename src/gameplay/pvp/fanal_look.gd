@@ -612,13 +612,15 @@ static func billow_image(res: int) -> Image:
 	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
 	noise.fractal_octaves = 5
 	noise.frequency = 3.2 / float(res)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 41
+	# Boules réparties par un hachage fixe (pas de hasard global : rng_lint)
 	var blobs: Array[Vector3] = []
 	for i in 9:
-		var ang := rng.randf() * TAU
-		var dist := rng.randf_range(0.0, 0.42)
-		blobs.append(Vector3(0.5 + cos(ang) * dist, 0.5 + sin(ang) * dist, rng.randf_range(0.16, 0.3)))
+		var h1 := fposmod(sin(float(i) * 12.9898 + 4.1) * 43758.5453, 1.0)
+		var h2 := fposmod(sin(float(i) * 78.233 + 1.7) * 43758.5453, 1.0)
+		var h3 := fposmod(sin(float(i) * 39.425 + 9.3) * 43758.5453, 1.0)
+		var ang := h1 * TAU
+		var dist := h2 * 0.42
+		blobs.append(Vector3(0.5 + cos(ang) * dist, 0.5 + sin(ang) * dist, lerpf(0.16, 0.3, h3)))
 	var img := Image.create(res, res, false, Image.FORMAT_RGBA8)
 	for y in res:
 		for x in res:

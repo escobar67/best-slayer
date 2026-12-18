@@ -5,7 +5,8 @@ extends Node3D
 ## collision). Données : `assets/data/arena_fonderie.json`.
 ##
 ## Dans la scène de partie (`fonderie_arena.tscn`, héritée de `arena.tscn`), ce nœud remplace le relief de la Cour : il
-## masque le sol et les murs hérités (leurs collisions restent derrière le muret de la Fonderie, à 30 m).
+## masque le sol et les murs hérités (leurs collisions restent derrière le muret de la Fonderie, à 30 m ; une cour plus
+## grande, comme celle du Débordement, les désactive).
 ##
 ## Exemple : `FonderieTerrain.plinths_from(GameData.get_domain("arena_fonderie"))[0]["pos"]` → Vector2(-9, 2).
 
@@ -15,6 +16,9 @@ const FLOOR_SHADER := preload("res://assets/shaders/fonderie_floor.gdshader")
 const StoneRelief := preload("res://src/levels/arena/stone_relief.gd")
 const PbrFloor := preload("res://src/levels/arena/pbr_floor.gd")
 const FonderieIslands := preload("res://src/levels/fonderie/fonderie_islands.gd")
+
+## Face intérieure des murs de collision de l'arène héritée (`arena.tscn` : WallN/S/E/W à 30,5 m, 1 m d'épaisseur).
+const INHERITED_WALL_FACE := 30.0
 
 ## Demi-côté de la cour jouable (face intérieure du muret), en m.
 var half := 24.0
@@ -114,6 +118,13 @@ func _hide_inherited_bounds() -> void:
 		var mesh := root.get_node_or_null(n) as Node3D
 		if mesh != null:
 			mesh.visible = false
+	# Cour plus grande que l'arène héritée (Débordement : 80 m) : ses murs de collision couperaient la cour en deux
+	# lignes invisibles ; le muret construit ici (`_build_walls`) les remplace.
+	if half >= INHERITED_WALL_FACE - 1.0:
+		for n: String in ["WallN/Shape", "WallS/Shape", "WallE/Shape", "WallW/Shape"]:
+			var shape := root.get_node_or_null(n) as CollisionShape3D
+			if shape != null:
+				shape.disabled = true
 
 
 ## Dalle visible de la cour et des alcôves (la collision du sol est celle de l'arène héritée, 60 × 60 m ; la dalle de
