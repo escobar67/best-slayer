@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **vagues du PvP au rythme de chaque équipe** (retour de partie
+  de Juan David : « le temps d'attente est monstrueusement long » ; il a choisi « vague suivante dès le ménage » sur
+  carte). `src/gameplay/pvp/pvp_wave_pacer.gd` : moitié vidée → vague suivante 6 s plus tard
+  (`arena_waves.json > modes > debordement > team_paced`, `early_break_s`), sinon à 71 s ; vague tirée une fois et
+  rejouée pour l'autre équipe ; envois et Cadeau à la vague de la moitié visée (`wave_manager.zone_wave`), bonus de
+  vague propre par moitié (`zone_done_spawning`). GDD multijoueur-pvp.md D2 R2b. data_version 276. Tests :
+  `tests/unit/pvp/pvp_wave_pacer_test.gd`, `tests/integration/pvp/debordement_team_pace_test.gd`. Reste : l'invité
+  réseau voit la bannière de la vague la plus avancée (pas celle de son équipe) ; reprise de partie sans l'état du
+  rythme ; portes des vagues non utilisées dans ce mode (anneau F6 replié dans la moitié).
 - 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **barres de vie des monstres sans rouge dans le Débordement**
   (DA : rouge réservé au corps à corps ; juge visuel PvP du 2026-12-16). `pvp.json > modes > debordement > enemy_bar` :
   monstre des vagues = ivoire éteint `#A89F92`, envoi = couleur relative de l'équipe qui l'envoie (cuivre = l'adversaire),
