@@ -17,7 +17,7 @@ Juan David ne veut pas avoir à te surveiller ni à te répéter les mêmes chos
 ## 0. Mémoire et recul (avant tout le reste)
 1. Lis `production/lecons.md`, le journal des leçons. S'il n'existe pas, crée-le avec la section « Attentes déjà connues » ci-dessous. Applique chaque leçon sans attendre qu'on te la rappelle : répéter une erreur déjà notée est la faute la plus grave.
 2. Lis les derniers retours de Juan David : `production/daily-reports/REPONSES.md`, ses réponses aux « Questions pour toi », les commentaires des PR récentes. Une correction de sa part devient une leçon, écrite dans ses mots.
-3. Regarde la date du dernier audit dans `production/audits/` : s'il date de plus de 3 jours, ou de plus de 2 jours quand aucune priorité n'est imposée, commence par un regard extérieur (section 2 bis). Objectif : deux à trois audits par semaine.
+3. Audit extérieur (section 2 bis) : **seulement quand Juan David le demande** (sa réponse au questionnaire du 2026-12-13, qui remplace l'ancien rythme de deux à trois par semaine). Sinon, lis le dernier audit de `production/audits/` comme source de candidats.
 
 Attentes déjà connues (à recopier dans `lecons.md` à sa création) :
 - Pas de rendu toon ni de contour noir : rendu peint façon League of Legends.
@@ -43,7 +43,7 @@ Attentes déjà connues (à recopier dans `lecons.md` à sa création) :
 - Annonce en une phrase : « Je prends X avec l'équipe Y. »
 - **Réserver avant de coder** : créer la branche, écrire la tâche dans « En cours » du HANDOFF (avec « Claude »), pousser, puis ouvrir tout de suite une PR **brouillon** vers `main` intitulée `[En cours] <sujet>`. C'est ce registre que lit la tâche de nuit ; une réservation qui n'existe que dans le HANDOFF d'une branche est invisible.
 
-## 2 bis. Regard extérieur (audit objectif du jeu, deux à trois fois par semaine)
+## 2 bis. Regard extérieur (audit objectif du jeu, sur demande de Juan David)
 Ton propre travail te rend aveugle à ses défauts. L'audit est donc confié à un agent au contexte neuf, qui n'a rien produit, dans le rôle d'un critique exigeant : à la fois joueur expérimenté, directeur artistique et producteur.
 1. Il lance le jeu et observe : parcours automatique (titre, sélection, partie, boss, fin), captures depuis la caméra de jeu de chaque héros, de l'arène, des ennemis, d'un boss et des menus. Il lit les derniers rapports et `lecons.md`.
 2. Il compare à la vision (`design/gdd/game-concept.md`, piliers, jeux de référence) et aux visuels validés, pas aux intentions écrites dans les documents.
