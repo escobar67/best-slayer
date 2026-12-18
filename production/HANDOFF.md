@@ -14,8 +14,9 @@
 - 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **plus aucun envoi ne sort derrière le Fanal.** Le couloir 0
   (z = 0) sortait à x = 26, 2 m derrière la tour (x = 24), hors de vue. `DebordementRules.send_arrival` le fait sortir
   devant, à fanal_radius + spread + `pvp.json > sends > fanal_clear_m` (1 m) de l'axe (x ≈ 17,1) ; les autres couloirs
-  et le mini-boss ne bougent pas. data_version 271. Test `debordement_lot8_rules_test.gd > test_no_send_comes_out_behind_the_fanal` ;
+  et le mini-boss ne bougent pas. data_version 272. Test `debordement_lot8_rules_test.gd > test_no_send_comes_out_behind_the_fanal` ;
   324 cas `tests/unit/pvp` + `tests/integration/pvp` verts. Non vérifié en capture.
+- 2026-12-18 (Claude, fil « Refaire le HUD et les menus ») : docs mises à jour : `art-bible.md` § 7 réécrite (style sobre, polices, fiche v3, icônes peintes) et `direction-artistique.md` § 8 (choix D validé et appliqué).
 - 2026-12-18 (Claude, fil « Refaire le HUD et les menus ») : **image des Talons temporels (Demain-9) enfin visible dans la forge** :
   `forge_sheet.gd > show_weapon` montre `assets/ui/v3/weapon_<héros>.png` quand elle existe, au lieu d'un modèle 3D illisible.
 - 2026-12-17 (Claude, fil « HUD PvP v2 », branche locale `hudpvp-work`, commits NON poussés) : **HUD du Débordement
@@ -4134,6 +4135,28 @@
 - 2026-12-17 (Claude, fil « Prototyper les portails d'apparition tournants ») : **PROTOTYPE portails tournants, carte cachée `proto_portails` seulement** — `src/gameplay/waves/rotating_gates.gd` (logique pure, flux `spawns` de la graine partagée) : 14 points sur l'anneau (20 en mode infini), 2 portails au début puis jusqu'à 7 en vague 20 (paliers `by_wave`) et jusqu'à 15 en mode infini (`endless_*`, aucun mode infini encore), filet de sécurité 6 s, lueur 1 s avant la sortie, ouverture à ≥ 7 m des héros, porte qui attend (héros à < 7 m → pas de sortie, relogée après 4 s), fermeture après 3 groupes ou 8,4-14 s, pas de point répété dans la vague ni à la suivante (règles levées seulement quand tout a servi). Branché par 5 petits crochets dans `wave_manager.gd`, actifs seulement si la carte déclare `rotating_gates.enabled` (`arena_maps.json > proto_portails`). Scène `src/levels/proto_portails/proto_portails_arena.tscn` (héritée de la Cour). Tests `tests/unit/waves/rotating_gates_test.gd`, captures `production/qa/evidence/portails-tournants-*-2026-12-17.png` (`tools/qa/capture_portails_tournants.gd`). Reste : coop en réseau (l'invité ne voit pas les portails : `gate_status` limité à 8 points), sauvegarde de partie suspendue, essai en jeu par Juan David, puis décision de l'étendre aux vraies arènes.
 
 ## En cours
+- 2026-12-18 (Claude, tâche planifiée de nuit, branche `claude/nuit-1218-musiques`, PR brouillon 432) : **[En cours,
+  commits poussés] musiques de combat variées** (journal de la nuit du 13 : « le code ne joue qu'un thème arena »).
+  Fait : 6 vraies pistes OpenGameArt **CC0** (licence relevée sur chaque page), OGG Vorbis q5, silences rognés, −13 LUFS
+  pour les arènes (comme `arena.ogg`, +3 dB de `theme_gain_db` comme lui), −14 LUFS pour le boss, crête ≤ −1,5 dBTP :
+  Cour = `arena.ogg` + `arena_cour_b.ogg` (« Call to Battle », Eldritch Grim, cuivres de marche sombre) ; Radôme =
+  `arena_radome_a.ogg` (« QaziJamJam », Emma_MA, l'autrice d'`arena.ogg`, orchestre et tambours épiques, 4 min) +
+  `arena_radome_b.ogg` (« The Final Battle », skrjablin, orchestral dramatique) ; Fonderie = `arena_fonderie_a.ogg`
+  (« Heavy Battle 1 », MintoDog, guitares lourdes 190 BPM, boucle d'origine) + `arena_fonderie_b.ogg` (« Kohle und
+  Stahl… », Spring Spring, martial industriel façon Red Alert) ; Astrarique = `boss_astrarique.ogg` (« Fall of
+  Nightmares [Epic, Orchestral] », nene, auteur du thème du Contremaître, orchestre et voix). Liens, empreintes sha256,
+  durées dans `assets/audio/CREDITS.md`. Choix faits sans écoute (la VM n'a pas de sortie son) : description, tags,
+  licence, tempo et raccord de boucle mesurés ; chiptune et « 8 bits » écartés.
+  Code : `music_model.gd > arena_theme` (liste `audio.json > music > arena_themes` par carte, rotation toutes les
+  `arena_rotate_waves` = 2 vagues, déterministe ; hors vague on compte la vague qui vient, donc le changement tombe à la
+  pause, jamais en vague ni en boss), `theme_for` / `targets` prennent la carte et la vague, `music_service.gd` lit
+  `WaveManager.map_id()`. Débordement, hub, victoire/défaite, piste de test et pistes locales inchangés. `data_version`
+  270 ; note de `theme_gain_db` raccourcie (historique dans le GDD), budget des notes d'`audio.json` 8987/9000.
+  Tests `tests/unit/audio/music_arena_themes_test.gd` ; `tests/unit/audio` + `tests/unit/data` 150 cas verts,
+  `tests/unit/feedback` + `credits_model_test` 295 cas verts (suite complète non lancée). GDD Sons & musique R9.
+  À faire : **écoute par Juan David** (pistes choisies sans écoute ; un `_local/nordic_match.wav` ou
+  `audio-prive/music/nordic_match.wav` présent masque toutes ces musiques, c'est `match_theme`) ; tempo inconnu
+  (bpm 0, fondu immédiat) sauf `arena_fonderie_a` ; capture/essai en jeu ; suite complète avant fusion.
 - 2026-12-17 (Claude, fil « Remplacer la Foreuse par Le Fanal », branche `claude/project-thread-j1wacp`) :
   **[En cours] la Foreuse devient Le Fanal** (choix de Juan David : même règles, nom et look neufs, « pas d'aspect forge »).
   Étape 1 (cette PR) : tour-lanterne gothique `tools/blender/pvp/build_fanal.py` → `assets/models/pvp/prp_fanal.glb`
@@ -4145,7 +4168,7 @@
   hud.json, `opening_fanal_*`, sons `pvp_fanal_*`), textes fr « le Fanal / les Fanaux », en « Beacon » ; data_version 270.
   `tools/balance/pvp/RESULTATS.md` garde « Foreuse » (rapport daté).
 - 2026-12-17 (Claude, tâche planifiée de nuit, branche `claude/nuit-1217-volant` partie de `claude/nuit-1216-soigneur`) :
-  **[En cours] nouvel ennemi Volant** (réponse de Juan David au questionnaire du 13 : « soigneur, volant »), PR 427,
+  **[Fait, PR 427 fusionnée le 2026-12-17] nouvel ennemi Volant** (réponse de Juan David au questionnaire du 13 : « soigneur, volant »), PR 427,
   commits poussés. À fusionner après la PR 416 (Soigneur).
   Fait : `src/gameplay/enemies/volant.gd` + `volant.tscn` (silhouette procédurale `enemy_shapes.gd > _volant` : corps
   compact couché, bec et cornes de corne sombre, yeux braise, queue à dard, serres pendantes, grandes ailes de
@@ -4171,7 +4194,7 @@
   bots qui visent en hauteur, Débordement (laisse de 21 m autour du centre non vérifiée sur ce plan), modèle Tripo
   éventuel, suite complète puis fusion.
 - 2026-12-16 (Claude, tâche planifiée de nuit, branche `claude/nuit-1216-soigneur`, PR 416, commits poussés) :
-  **[En cours] nouvel ennemi Soigneur** (réponse de Juan David au questionnaire du 13 : « soigneur, volant »).
+  **[Fait, PR 416 fusionnée le 2026-12-17] nouvel ennemi Soigneur** (réponse de Juan David au questionnaire du 13 : « soigneur, volant »).
   Fait : `src/gameplay/enemies/soigneur.gd` + `soigneur.tscn` (silhouette procédurale `enemy_shapes.gd > _soigneur` :
   grand et fin, capuche pointue, bâton à lanterne nacrée en cage), `enemy_base.gd > receive_heal` (+ `healed_total`),
   données `enemies.json > types > soigneur`, vagues (`arena_waves.json` : dès la vague 7, poids 1, part 0,12, coût 2),
