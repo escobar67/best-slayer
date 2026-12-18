@@ -57,6 +57,12 @@ remplit.
    niveau, recharge prête (discret), ultime prêt (marqué), bannières de vague.
 9. **Musique adaptative** (F1) : 3 couches par thème d'arène (base, percussions, cuivres/chœurs) dont le mélange suit
    l'intensité ; un thème par boss avec une montée à chaque phase ; thème du hub calme ; jingles de victoire et de défaite.
+   **Thème de combat par arène** (2026-12-18, « une partie ne joue qu'un thème ») : chaque carte a sa liste de pistes
+   (`audio.json > music > arena_themes`) : Cour `arena` + `arena_cour_b`, Radôme `arena_radome_a/b`, Fonderie
+   `arena_fonderie_a/b` (plus métallique, industrielle). Elles alternent toutes les `arena_rotate_waves` vagues, sans
+   hasard (même piste chez l'hôte et l'invité) ; le changement tombe au début de la pause qui précède la vague, en
+   fondu de thème calé sur la mesure, jamais pendant une vague ni un boss. Carte absente : `arena`. Le Débordement garde
+   `arena`. Tous les boss ont leur thème (l'Astrarique depuis le 2026-12-18).
 10. **Voix** (VS) : répliques sarcastiques courtes du héros et des boss, jamais pendant un télégraphe ; au plus une toutes
     les 8 s.
     Branchement prêt depuis le 2026-12-09 (constat 15) : `audio.json > voice_events` (hero_ult, hero_death,
@@ -91,6 +97,10 @@ lissée sur 2 s. Couche base toujours ; percussions à `I ≥ 0,35` ; cuivres/ch
 - **Pause solo** : effets en pause, musique filtrée (passe-bas) plutôt que coupée.
 - **Joueur sourd ou son coupé** : toute information sonore a un équivalent visuel (Feedback).
 - **Boss pendant une vague spéciale** : le thème du boss remplace la musique d'arène (fondu de 2 s).
+- **Boss sans thème** : il garde la piste de l'arène jouée pendant la pause qui le précède (la rotation compte la vague
+  qui vient hors vague, donc pas de changement en entrant dans le combat).
+- **Thème d'arène sans fichier** : repli sur `arena`, puis sur le hub (`music_service.gd > _playable_theme`).
+- **Thème de partie local** (`match_theme`, dossier privé) : s'il existe, il passe avant les thèmes d'arène.
 - **Écarts avec le code actuel** : aucun son ni bus ; tout est à créer.
 
 ## Dependencies
@@ -111,6 +121,7 @@ lissée sur 2 s. Couche base toujours ; percussions à `I ≥ 0,35` ; cuivres/ch
 | Seuils de couches musicales | 0,35 / 0,7 | — |
 | Distance d'atténuation | 5 → 40 m | — |
 | Intervalle mini entre répliques | 8 s | 5 – 15 |
+| Thèmes de combat par carte / vagues par piste | `audio.json > music > arena_themes` / `arena_rotate_waves` = 2 | ≥ 1 |
 | Tempo des thèmes (calage des fondus sur la prochaine mesure, audit 66) | `audio.json > music > tempo`, défaut 120 BPM 4/4 ; 0 = sans calage | — |
 | Réverbération par arène (bus Effets, audit 65) | `arena_maps.json > maps.<id>.reverb`, wet 0,08 – 0,16 | wet ≤ 0,2 |
 | Compresseur de Général (avant le limiteur, audit 65) | seuil −12 dB, ratio 3:1 (`default_bus_layout.tres`) | — |
@@ -173,3 +184,4 @@ Les champs `_doc` / `_<clé>` de `assets/data/audio.json` ne gardent qu'une lign
 - **`music/_doc_test_track`** : Nom facultatif d’une piste de test externe pour une build privée. Laisser vide pour utiliser les musiques du jeu.
 - **`music/_doc_tempo`** : Calage des fondus sur la mesure (audit point 66, 2026-12-04 ; music_service.gd > _update_bar_sync) : un changement de couche ou de thème attend la prochaine barre de mesure du thème entendu, puis ses fondus (layer_fade_s, theme_fade_s) commencent. bar_sync : interrupteur. bpm / beats_per_bar : tempo par défaut d'un thème absent de tempo. tempo : par thème (nom sans « local_ ») ; bpm 0 = pas de calage (nappe sans pulsation, fondu immédiat). Les boucles provisoires générées des boss ont été retirées le 2026-12-10 (voir assets/audio/CREDITS.md).
 - **`_doc_voix`** : Bus Voix (audit point 65, 2026-12-04) : réservé aux répliques parlées du héros et des boss (GDD Sons & musique R10, VS). Aucun son de voix n'existe encore : les murmures de l'Emprise sont mêlés aux sons d'attaque (bus Effets), et gate_announce est un tambour, pas une voix (P1 sur Effets). Une réplique se déclare comme tout événement avec "bus": "Voix" ; AudioService.resolve_bus la joue alors sur ce bus (repli Master s'il manque).
+- **`music/_doc_theme_gain_db`** (texte d'avant le 2026-12-18) : Correction de volume par thème (dB), sous le réglage Musique des Options. 2026-12-12 : accueil local (home) trop fort au lancement, -6 ; musiques de combat couvertes par les coups, +3. Depuis le 2026-12-18, les thèmes d'arène (`arena_*`, normalisés à −13 LUFS comme `arena.ogg`) prennent aussi +3 ; les thèmes de boss (−14 LUFS) 0.
