@@ -9,6 +9,13 @@ shader_type spatial;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D ao_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+// Couleur réelle de la matière scannée (2026-12-18) : 0 = ancien rendu (luminance × teinte), 1 = couleur de la texture,
+// désaturée par `saturation` et ramenée à la teinte moyenne `tint` (`tex_mean` = luminance moyenne de la texture).
+uniform float color_mix = 0.0;
+uniform float saturation = 0.3;
+uniform float tex_mean = 0.42;
+uniform float ao_tex_amount = 0.0;
 uniform vec3 tint : source_color = vec3(0.18, 0.17, 0.165);
 uniform float tex_contrast = 1.0;
 uniform float uv_scale = 0.5;
@@ -88,6 +95,10 @@ void fragment() {
 	float rt = texture(rough_tex, uv).r;
 	float ao = mix(1.0, COLOR.g, ao_amount);
 	vec3 col = tint * clamp(1.0 + (lum - 0.42) * 2.2 * tex_contrast, 0.35, 1.9);
+	vec3 scan = mix(vec3(lum), t, saturation) / max(tex_mean, 0.05);
+	scan = mix(vec3(1.0), scan, tex_contrast);
+	col = mix(col, tint * clamp(scan, vec3(0.2), vec3(2.2)), color_mix);
+	ao *= mix(1.0, texture(ao_tex, uv).r, ao_tex_amount);
 	// Patine : taches de la texture (zones chaudes) et creux
 	float spots = smoothstep(0.04, 0.28, t.r - t.b);
 	float pat = clamp((spots * 0.75 + (1.0 - ao) * 0.5) * patina_amount, 0.0, 1.0);

@@ -11,6 +11,11 @@ attribution obligatoire. On les cite quand même, par principe.
 | `porte_fer_rouille/` | Poly Haven (https://polyhaven.com/a/rusty_metal_02) | rusty_metal_02, 2K JPG (porte de forge, ferrures) |
 | `porte_fer_forge/` | ambientCG (https://ambientcg.com/a/Metal038) | Metal038, 2K JPG (porte de forge, cadre) |
 | `sol_dalles_cour/` | Poly Haven (https://polyhaven.com/a/stone_tiles_02) | stone_tiles_02, 2K JPG (sol de la Cour et du hub) |
+| `pierre_blocs_medievaux/` | Poly Haven (https://polyhaven.com/a/medieval_blocks_02) | medieval_blocks_02, 2K JPG (pierre du Fanal, mobilier PvP) |
+| `mur_chateau/` | Poly Haven (https://polyhaven.com/a/castle_wall_varriation) | castle_wall_varriation, 2K JPG (château lointain) |
+| `debris_briques/` | Poly Haven (https://polyhaven.com/a/castle_brick_broken_06) | castle_brick_broken_06, 2K JPG (déblais du Fanal) |
+| `pierre_grain/` | Poly Haven (https://polyhaven.com/a/rock_surface) | rock_surface, 2K JPG (grain des blocs de la Fonderie) |
+| `cuivre_patine/` | ambientCG (https://ambientcg.com/a/Metal047B) | Metal047B, 2K JPG (cuivre du Fanal) |
 
 Cartes : `albedo` (couleur), `normal` (format OpenGL, Y+), `rough` (rugosité), `ao` (occlusion), `height` (hauteur),
 `metal` (métal), `mask` (1 = matière, 0 = trou). Licences : https://docs.ambientcg.com/license/ et https://polyhaven.com/license.

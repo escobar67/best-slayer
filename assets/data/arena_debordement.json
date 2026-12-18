@@ -59,7 +59,7 @@
 		"materials": {
 			"fer": {"tex": "porte_fer_forge", "tint": "#5F646C", "saturation": 0.25, "contrast": 1.2, "uv_scale": 0.7, "metallic": 0.15, "roughness_lo": 0.45, "roughness_hi": 0.85, "normal_depth": 1.0},
 			"plaque": {"tex": "metal_plaques_rouille", "tint": "#5A5754", "saturation": 0.3, "contrast": 0.9, "uv_scale": 0.5, "metallic": 0.25, "roughness_lo": 0.5, "roughness_hi": 0.9, "normal_depth": 1.0},
-			"pierre": {"tex": "sol_dalles_chateau", "tint": "#565C66", "saturation": 0.15, "contrast": 0.9, "uv_scale": 0.3, "metallic": 0.0, "roughness_lo": 0.8, "roughness_hi": 1.0, "normal_depth": 1.3}
+			"pierre": {"tex": "pierre_blocs_medievaux", "tint": "#56595E", "saturation": 0.04, "contrast": 0.9, "uv_scale": 0.3, "metallic": 0.0, "roughness_lo": 0.8, "roughness_hi": 1.0, "normal_depth": 1.3}
 		}
 	}
 }

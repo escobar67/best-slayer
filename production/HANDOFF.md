@@ -4129,8 +4129,15 @@
 - 2026-12-17 (Claude, fil « Prototyper les portails d'apparition tournants ») : **PROTOTYPE portails tournants, carte cachée `proto_portails` seulement** — `src/gameplay/waves/rotating_gates.gd` (logique pure, flux `spawns` de la graine partagée) : 14 points sur l'anneau (20 en mode infini), 2 portails au début puis jusqu'à 7 en vague 20 (paliers `by_wave`) et jusqu'à 15 en mode infini (`endless_*`, aucun mode infini encore), filet de sécurité 6 s, lueur 1 s avant la sortie, ouverture à ≥ 7 m des héros, porte qui attend (héros à < 7 m → pas de sortie, relogée après 4 s), fermeture après 3 groupes ou 8,4-14 s, pas de point répété dans la vague ni à la suivante (règles levées seulement quand tout a servi). Branché par 5 petits crochets dans `wave_manager.gd`, actifs seulement si la carte déclare `rotating_gates.enabled` (`arena_maps.json > proto_portails`). Scène `src/levels/proto_portails/proto_portails_arena.tscn` (héritée de la Cour). Tests `tests/unit/waves/rotating_gates_test.gd`, captures `production/qa/evidence/portails-tournants-*-2026-12-17.png` (`tools/qa/capture_portails_tournants.gd`). Reste : coop en réseau (l'invité ne voit pas les portails : `gate_status` limité à 8 points), sauvegarde de partie suspendue, essai en jeu par Juan David, puis décision de l'étendre aux vraies arènes.
 
 ## En cours
+- 2026-12-18 (Claude, fil « Remplacer la Foreuse par Le Fanal ») :
+  **Fumée du Fanal et matières scannées** (demande de Juan David : fumée « trop noire, pas assez réaliste », matériaux
+  téléchargés sur l'arène, le décor et la tour). Fumée éclairée grise en volutes (`fanal_look.gd > billow_image`,
+  `fanal_look > smoke_*`). Matières CC0 ajoutées (pierre_blocs_medievaux, mur_chateau, debris_briques, pierre_grain,
+  cuivre_patine) : Fanal en vraies couleurs (`fanal_matiere.gdshader > color_mix`), grain réel sur la pierre de la
+  Fonderie (`fonderie_stone.gdshader > scan_*`, `arena_fonderie.json > relief > stone > scan`), château lointain, fer et
+  rouille en triplanaire (`relief > scans`, `fonderie_decor.gd > _scanned`). Touche aussi La Fonderie du solo. data_version 271.
 - 2026-12-17 (Claude, fil « Remplacer la Foreuse par Le Fanal », branche `claude/project-thread-j1wacp`) :
-  **[En cours] la Foreuse devient Le Fanal** (choix de Juan David : même règles, nom et look neufs, « pas d'aspect forge »).
+  **[Fait, PR 430 fusionnée le 2026-12-18] la Foreuse devient Le Fanal** (choix de Juan David : même règles, nom et look neufs, « pas d'aspect forge »).
   Étape 1 (cette PR) : tour-lanterne gothique `tools/blender/pvp/build_fanal.py` → `assets/models/pvp/prp_fanal.glb`
   (47 k tris), `src/gameplay/pvp/fanal_look.gd` (flamme qui DESCEND avec les PV, Faille qui MONTE avec la pression,
   vitraux, pinacles, flèche), shaders `fanal_matiere|verre|flamme.gdshader`, réglages `pvp.json > fanal_look`, tests
