@@ -11,6 +11,8 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-18 (Claude, fil « Refaire le HUD et les menus ») : **image des Talons temporels (Demain-9) enfin visible dans la forge** :
+  `forge_sheet.gd > show_weapon` montre `assets/ui/v3/weapon_<héros>.png` quand elle existe, au lieu d'un modèle 3D illisible.
 - 2026-12-17 (Claude, fil « HUD PvP v2 », branche locale `hudpvp-work`, commits NON poussés) : **HUD du Débordement
   allégé** d'après la critique de l'agent extérieur (`/mnt/project-files/hud-pvp-v2/critique.md`, GDD
   `multijoueur-pvp.md` D2, D5, D6). Foreuses sans titres ni « PRESSION x / SEUIL y », serrées contre l'horloge (la

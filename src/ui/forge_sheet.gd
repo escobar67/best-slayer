@@ -1085,6 +1085,11 @@ class WeaponShowcase extends Control:
 		_hero_id = id
 		if _holder != null:
 			_holder.queue_free()
+			_holder = null
+		# Arme peinte fournie pour ce héros (Demain-9 : aucune arme 3D lisible) : on la montre au lieu du modèle 3D.
+		if ResourceLoader.exists("res://assets/ui/v3/weapon_%s.png" % str(hero.get("hero_id"))):
+			_show_art(str(hero.get("hero_id")))
+			return
 		_holder = Node3D.new()
 		_pivot.add_child(_holder)
 		var parts: Array[MeshInstance3D] = []
