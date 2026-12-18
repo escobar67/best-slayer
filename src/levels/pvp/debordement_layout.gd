@@ -1,7 +1,7 @@
 extends Node3D
 ## Géométrie du Débordement (GDD multijoueur-pvp.md D2 R1) posée sur la cour de La Fonderie agrandie : mur central bas
 ## (on voit l'autre moitié par-dessus, on ne le saute pas), fosse du boss commun au centre, Brèches (passages fermés hors
-## des fenêtres d'invasion) et deux Foreuses. Données : `arena_debordement.json > layout`.
+## des fenêtres d'invasion) et deux Fanaux. Données : `arena_debordement.json > layout`.
 ##
 ## Calques : mur et Brèches fermées sur le calque 1 (décor : héros et monstres bloqués, couvert des zones d'effet).
 ## Une Brèche OUVERTE passe sur le calque 32 (`ENEMY_ONLY_LAYER`), que seuls les monstres du Débordement voient
@@ -11,14 +11,14 @@ extends Node3D
 ##           l.set_breaches(true)   # toutes les Brèches s'ouvrent
 
 const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
-const ForeuseScript := preload("res://src/gameplay/pvp/foreuse.gd")
+const FanalScript := preload("res://src/gameplay/pvp/fanal.gd")
 const PvpFurniture := preload("res://src/levels/pvp/pvp_furniture.gd")
 
 ## Calque des Brèches ouvertes : bloque seulement les monstres (bit 6).
 const ENEMY_ONLY_LAYER := Rules.ENEMY_ONLY_LAYER
 
-## Foreuses par équipe.
-var foreuses := {}
+## Fanaux par équipe.
+var fanaux := {}
 ## Passages des Brèches (corps de collision).
 var barriers: Array[StaticBody3D] = []
 ## Centres des passages, au sol (pour l'interface et les bots).
@@ -47,7 +47,7 @@ var _warn := false
 var _pulse := 0.0
 
 
-## Construit le mur, la fosse, les Brèches (fermées) et les Foreuses. `mats` : {"steel", "rust"} (matières du décor de la
+## Construit le mur, la fosse, les Brèches (fermées) et les Fanaux. `mats` : {"steel", "rust"} (matières du décor de la
 ## Fonderie, ou null pour des matières neutres).
 func build(layout: Dictionary, deb: Dictionary, half: float, mats: Dictionary = {}) -> void:
 	_layout = layout
@@ -142,14 +142,14 @@ func build(layout: Dictionary, deb: Dictionary, half: float, mats: Dictionary = 
 				fires.add_child(sb)
 				sb.position = foot
 			decor.set_process(not Engine.is_editor_hint())
-	# Foreuses
+	# Fanaux
 	for team: String in Rules.TEAMS:
 		var f := StaticBody3D.new()
-		f.set_script(ForeuseScript)
+		f.set_script(FanalScript)
 		add_child(f)
 		f.call("setup", team, layout, deb, steel, rust)
-		f.position = Rules.foreuse_pos(team, layout)
-		foreuses[team] = f
+		f.position = Rules.fanal_pos(team, layout)
+		fanaux[team] = f
 		_standards(team, f.position)
 	set_team_view(Rules.TEAMS[0], Color("#BCD0E6"), Color("#E8A25A"))
 	set_breaches(false)
@@ -383,7 +383,7 @@ func _pier(at: Vector2, ang: float, cap: Material) -> void:
 	holder.add_child(top)
 
 
-## Étendards de fer de part et d'autre de la Foreuse de `team` (`layout.emblem`) : mât, potence, plaque d'équipe face au
+## Étendards de fer de part et d'autre du Fanal de `team` (`layout.emblem`) : mât, potence, plaque d'équipe face au
 ## centre de l'arène. Collision fine sur le calque 1 (on ne traverse pas le mât).
 func _standards(team: String, at: Vector3) -> void:
 	var cfg: Dictionary = _layout.get("emblem", {})

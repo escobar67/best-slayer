@@ -15,7 +15,7 @@ const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
 
 ## But en cours (`Brain.DEFEND`, `INVADE`, `BOSS`, `RETREAT`) : lisible par les tests et les outils de mise au point.
 var goal := Brain.DEFEND
-## Cible en cours (monstre, héros adverse, boss ou Foreuse) ; null : rien à frapper.
+## Cible en cours (monstre, héros adverse, boss ou Fanal) ; null : rien à frapper.
 var target: Node3D
 ## Dernier état relevé pour le cerveau (mise au point).
 var last_ctx := {}
@@ -75,7 +75,7 @@ func next_frame(hero: Node3D, server: Node, director: Node) -> RefCounted:
 	if _think_in <= 0 or lost:
 		_think_in = _ticks(float(cfg.get("think_every_s", 0.25)))
 		_think(hero, server, director, cfg, layout, team)
-	# Point visé : la cible, sinon le poste de garde devant la Foreuse
+	# Point visé : la cible, sinon le poste de garde devant le Fanal
 	var aim_at := _guard_point(team, slot, layout, cfg)
 	var reach := 0.0
 	var has_target := is_instance_valid(target) and goal != Brain.RETREAT
@@ -224,16 +224,16 @@ func _defend_target(hero: Node3D, server: Node, director: Node, cfg: Dictionary,
 			if not bool(h.get("_dead")) and Rules.zone_of(h.global_position, layout) == team:
 				nodes.append(h)
 				list.append({"id": h.get_instance_id(), "pos": h.global_position, "type": "hero", "weight": 1.0})
-	var i := Brain.pick_monster(list, Rules.foreuse_pos(team, layout), hero.global_position, prev_id, cfg, ally_target)
+	var i := Brain.pick_monster(list, Rules.fanal_pos(team, layout), hero.global_position, prev_id, cfg, ally_target)
 	return nodes[i] if i >= 0 else null
 
 
 ## Cible d'une invasion : le héros adverse vivant le plus proche dans sa moitié à moins de `invade.chase_radius` m,
-## sinon la Foreuse adverse.
+## sinon le Fanal adverse.
 func _invade_target(hero: Node3D, server: Node, director: Node, cfg: Dictionary, layout: Dictionary,
 		enemy_team: String) -> Node3D:
 	var radius := float((cfg.get("invade", {}) as Dictionary).get("chase_radius", 12.0))
-	var best: Node3D = director.call("foreuse", enemy_team) as Node3D
+	var best: Node3D = director.call("fanal", enemy_team) as Node3D
 	var best_d := radius
 	for h: Node3D in _team(server, enemy_team):
 		if bool(h.get("_dead")) or Rules.zone_of(h.global_position, layout) != enemy_team:
@@ -266,7 +266,7 @@ func _every(seconds: float, slot: int) -> bool:
 
 
 func _is_dead(node: Object) -> bool:
-	# `get` rend null pour une propriété absente (héros : `_dead` ; monstres, boss : `is_dead` ; Foreuse : `is_dead`)
+	# `get` rend null pour une propriété absente (héros : `_dead` ; monstres, boss : `is_dead` ; Fanal : `is_dead`)
 	return node.get("is_dead") == true or node.get("_dead") == true or (node is Node and (node as Node).is_queued_for_deletion())
 
 
@@ -280,15 +280,15 @@ func _hp_ratio(hero: Node) -> float:
 func _ultimate_worth(combat: Dictionary) -> bool:
 	if not is_instance_valid(target):
 		return false
-	if target.is_in_group("boss") or target.get("pvp_team") != null and not target.is_in_group("pvp_foreuse"):
+	if target.is_in_group("boss") or target.get("pvp_team") != null and not target.is_in_group("pvp_fanal"):
 		return true
 	return _monsters_near >= int(combat.get("ultimate_min_monsters", 3))
 
 
-## Poste de garde : devant sa Foreuse (`move.guard_dist` m vers le mur), un couloir z par emplacement.
+## Poste de garde : devant son Fanal (`move.guard_dist` m vers le mur), un couloir z par emplacement.
 func _guard_point(team: String, slot: int, layout: Dictionary, cfg: Dictionary) -> Vector3:
 	var mv: Dictionary = cfg.get("move", {})
-	var f := Rules.foreuse_pos(team, layout)
+	var f := Rules.fanal_pos(team, layout)
 	var lane := float(mv.get("guard_spread", 3.0)) * (1.0 if slot % 4 >= 2 else -1.0)
 	return Vector3(f.x - Rules.side(team) * float(mv.get("guard_dist", 7.0)), 0.0, lane)
 
@@ -308,21 +308,21 @@ func _kit_range(hero: Node, part: String, cfg: Dictionary) -> float:
 	return float((_kit.get(part, {}) as Dictionary).get("range", (cfg.get("combat", {}) as Dictionary).get("default_range", 2.4)))
 
 
-## Rayon (m) de `node` ajouté à la portée, lu une fois par cible : la Foreuse vaut `foreuse_radius` ; sinon le rayon de
+## Rayon (m) de `node` ajouté à la portée, lu une fois par cible : le Fanal vaut `fanal_radius` ; sinon le rayon de
 ## la première forme de collision du corps (capsule, sphère, cylindre ; demi-grand côté d'une boîte) × son échelle.
 ## Contremaître : 2,55 m ; Fissureur : 0,75 m ; une Élite agrandie compte son échelle.
 func _radius(node: Node3D, layout: Dictionary) -> float:
 	if node == _radius_of:
 		return _target_radius
 	_radius_of = node
-	_target_radius = body_radius(node, float(layout.get("foreuse_radius", 3.4)))
+	_target_radius = body_radius(node, float(layout.get("fanal_radius", 3.4)))
 	return _target_radius
 
 
-## Voir `_radius`. Fonction sans état (testable) : `foreuse_radius` sert pour une Foreuse.
-static func body_radius(node: Node3D, foreuse_radius: float) -> float:
-	if node.is_in_group("pvp_foreuse"):
-		return foreuse_radius
+## Voir `_radius`. Fonction sans état (testable) : `fanal_radius` sert pour un Fanal.
+static func body_radius(node: Node3D, fanal_radius: float) -> float:
+	if node.is_in_group("pvp_fanal"):
+		return fanal_radius
 	for child: Node in node.get_children():
 		var cs := child as CollisionShape3D
 		if cs == null or cs.shape == null or cs.disabled:

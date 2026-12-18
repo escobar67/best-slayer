@@ -75,9 +75,9 @@ func test_closed_salvos_are_purged() -> void:
 	assert_int((b.get_meta("pvp_salvos") as Dictionary).size()).is_equal(1)
 
 
-# --- Lot 9 v2 : seuls les héros se battent en duel ; la Foreuse garde ses règles ---
+# --- Lot 9 v2 : seuls les héros se battent en duel ; le Fanal garde ses règles ---
 
-## Structure d'équipe (comme la Foreuse) : porte `pvp_team` mais n'est pas un héros.
+## Structure d'équipe (comme le Fanal) : porte `pvp_team` mais n'est pas un héros.
 class FakeStructure extends Node3D:
 	var pvp_team := "bleu"
 	var received := 0

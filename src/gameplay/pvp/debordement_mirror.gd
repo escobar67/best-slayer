@@ -3,7 +3,7 @@ extends Node
 ## ADR-0015 point 5). L'invité n'a pas de directeur (`debordement_director.gd` ne tourne que chez l'hôte) : ce nœud
 ## garde le dernier état reçu de l'hôte (`apply_state`, `pvp_state_codec.gd`) et rejoue ses événements ponctuels
 ## (`apply_event`) par les MÊMES signaux et la MÊME API de lecture que le directeur. Le HUD (`debordement_hud.gd`), les
-## Foreuses et le rideau des Brèches s'y branchent sans changement. Rien n'est décidé ici : un envoi demandé part chez
+## Fanaux et le rideau des Brèches s'y branchent sans changement. Rien n'est décidé ici : un envoi demandé part chez
 ## l'hôte (`request_send` → `remote.send_request("pvp_send")`), qui répond par `send_resolved`.
 ##
 ## Exemple (fait par `wave_manager.gd > _setup_versus_mirror`) :
@@ -98,7 +98,7 @@ func setup(p_wave_manager: Node, p_server: Node, p_layout_node: Node, p_half: fl
 	centre_boss.name = "CentreBoss"
 	add_child(centre_boss)
 	for team: String in Rules.TEAMS:
-		var f := foreuse(team)
+		var f := fanal(team)
 		if f != null:
 			f.set("clock", clock)
 			f.set("breach_open", breach_open)
@@ -108,7 +108,7 @@ func _exit_tree() -> void:
 	PvpHeroCombat.reset_match_state()
 
 
-## État de l'hôte reçu (forme de `PvpStateCodec.blank` ; {} ignoré) : Foreuses, Brèches, mort subite, fin.
+## État de l'hôte reçu (forme de `PvpStateCodec.blank` ; {} ignoré) : Fanaux, Brèches, mort subite, fin.
 func apply_state(s: Dictionary) -> void:
 	if s.is_empty() or not s.has("teams"):
 		return
@@ -118,7 +118,7 @@ func apply_state(s: Dictionary) -> void:
 	states_applied += 1
 	_state_ms = Time.get_ticks_msec()
 	for team: String in Rules.TEAMS:
-		var f := foreuse(team)
+		var f := fanal(team)
 		var t: Dictionary = (s["teams"] as Dictionary).get(team, {})
 		if is_instance_valid(f) and float(t.get("hp_max", 0.0)) > 0.0:
 			f.set("max_health", float(t["hp_max"]))
@@ -234,10 +234,10 @@ func _since_state() -> float:
 	return clampf(float(Time.get_ticks_msec() - _state_ms) / 1000.0, 0.0, CLOCK_RUN_MAX_S)
 
 
-func foreuse(team: String) -> Node:
+func fanal(team: String) -> Node:
 	if layout_node == null:
 		return null
-	return (layout_node.get("foreuses") as Dictionary).get(team) as Node
+	return (layout_node.get("fanaux") as Dictionary).get(team) as Node
 
 
 func breach_open() -> bool:
@@ -271,7 +271,7 @@ func team_color(team: String) -> String:
 
 func apply_team_colors() -> void:
 	for team: String in Rules.TEAMS:
-		var f := foreuse(team)
+		var f := fanal(team)
 		if f != null:
 			f.call("set_ring_color", Color(team_color(team)))
 

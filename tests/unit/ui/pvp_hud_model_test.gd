@@ -208,8 +208,8 @@ func test_message_zones_never_overlap_on_screen() -> void:
 		rects.append(["rancune", overlay.call("rancune_plate")])
 		rects.append(["capacités", overlay.call("skills_rect")])
 		rects.append(["confirmation", overlay.call("confirm_rect")])
-		rects.append(["foreuse", top.call("gauge_rect", "mine")])
-		rects.append(["foreuse adverse", top.call("gauge_rect", "theirs")])
+		rects.append(["fanal", top.call("gauge_rect", "mine")])
+		rects.append(["fanal adverse", top.call("gauge_rect", "theirs")])
 		rects.append(["joueurs", top.call("players_rect", "mine")])
 		rects.append(["joueurs adverses", top.call("players_rect", "theirs")])
 		rects.append(["horloge", top.call("clock_rect")])
@@ -221,7 +221,7 @@ func test_message_zones_never_overlap_on_screen() -> void:
 
 
 ## Juge du lot 5, P0-4 : pendant le boss commun, tout le bandeau tient en `compact.max_bottom_px` (200 px) et les
-## Foreuses ne passent pas sous la barre du boss. HUD PvP v2 : ni la jauge ni ses pastilles n'entrent dans la place de
+## Fanaux ne passent pas sous la barre du boss. HUD PvP v2 : ni la jauge ni ses pastilles n'entrent dans la place de
 ## la série du HUD de combat (haut gauche, `compact.left_reserve_px`), et le fil des événements passe dessous.
 func test_compact_stack_during_common_boss_stays_under_200_px() -> void:
 	if GameData.get_state() == GameData.State.NOT_LOADED:

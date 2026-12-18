@@ -421,7 +421,7 @@ func _assign_pvp_teams(party: Array[Node3D]) -> void:
 
 
 ## Débordement : crée le directeur du mode si la scène porte la géométrie (« DebordementLayout »), place les équipes
-## devant leurs Foreuses, branche la réapparition dans sa moitié et l'interface du mode. Les équipes sans joueur humain
+## devant leurs Fanaux, branche la réapparition dans sa moitié et l'interface du mode. Les équipes sans joueur humain
 ## (bots seuls) envoient des monstres d'elles-mêmes (scène d'essai).
 func _setup_versus(party: Array[Node3D]) -> void:
 	var layout_node := get_parent().get_node_or_null("DebordementLayout")

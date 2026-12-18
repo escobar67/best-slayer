@@ -1,6 +1,6 @@
 extends RefCounted
 ## Règles du mode Débordement (GDD multijoueur-pvp.md D2, formules F-P9 et F-P10) en fonctions pures : zones de l'arène en
-## miroir, pli des apparitions dans une moitié, calendrier des Brèches, perte de la Foreuse par débordement et par coups de
+## miroir, pli des apparitions dans une moitié, calendrier des Brèches, perte du Fanal par débordement et par coups de
 ## héros, coque d'ouverture, vainqueur. Données : `layout` = `arena_debordement.json > layout`, `deb` =
 ## `pvp.json > modes.debordement`.
 ##
@@ -54,9 +54,9 @@ static func fold(pos: Vector3, team: String, layout: Dictionary, half: float) ->
 	return Vector3(x, pos.y, z)
 
 
-## Position de la Foreuse de `team` (au fond de sa moitié, sur l'axe z = 0).
-static func foreuse_pos(team: String, layout: Dictionary) -> Vector3:
-	return Vector3(float(layout.get("foreuse_x", 24.0)) * side(team), 0.0, 0.0)
+## Position du Fanal de `team` (au fond de sa moitié, sur l'axe z = 0).
+static func fanal_pos(team: String, layout: Dictionary) -> Vector3:
+	return Vector3(float(layout.get("fanal_x", 24.0)) * side(team), 0.0, 0.0)
 
 
 ## Lacet (rad) du pivot de caméra d'un héros de `team` au départ : face au mur central, l'autre moitié en fond.
@@ -64,7 +64,7 @@ static func facing_wall_yaw(team: String) -> float:
 	return PI * 0.5 * side(team)
 
 
-## Points de départ (et de réapparition) de l'équipe `team` pour `count` héros : devant sa Foreuse, en ligne sur z.
+## Points de départ (et de réapparition) de l'équipe `team` pour `count` héros : devant son Fanal, en ligne sur z.
 static func spawn_points(team: String, count: int, layout: Dictionary) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var spread := float(layout.get("spawn_spread", 2.5))
@@ -107,35 +107,35 @@ static func breach_state(t: float, deb: Dictionary) -> Dictionary:
 ## monte, mais une moitié tenue propre ne saigne pas. Sans ces données (ou hors mort subite) : seuil fixe.
 ## Exemple (22, −3 par minute, plancher 12) : 22 hors mort subite ; 16 après 2 min ; 12 à partir de 3 min 20.
 static func overflow_threshold(sudden_elapsed_s: float, deb: Dictionary) -> float:
-	var f: Dictionary = deb.get("foreuse", {})
+	var f: Dictionary = deb.get("fanal", {})
 	var base := float(f.get("overflow_threshold", 18))
 	var drop := float(f.get("sudden_threshold_drop_per_min", 0.0)) * maxf(sudden_elapsed_s, 0.0) / 60.0
 	return maxf(minf(base, float(f.get("sudden_threshold_floor", 0.0))), base - drop)
 
 
-## F-P9 — plafond de perte par seconde d'une Foreuse par débordement : `overflow_cap_per_min` × PV max par minute, ou
-## `sudden_cap_per_min` en mort subite (plus haut, mais borné : une mort seule ne fait pas tomber une Foreuse).
+## F-P9 — plafond de perte par seconde d'un Fanal par débordement : `overflow_cap_per_min` × PV max par minute, ou
+## `sudden_cap_per_min` en mort subite (plus haut, mais borné : une mort seule ne fait pas tomber un Fanal).
 ## INF si la donnée du cas est absente.
 static func overflow_cap_per_s(sudden: bool, deb: Dictionary) -> float:
-	var f: Dictionary = deb.get("foreuse", {})
+	var f: Dictionary = deb.get("fanal", {})
 	var key := "sudden_cap_per_min" if sudden else "overflow_cap_per_min"
 	if not f.has(key):
 		return INF
 	return float(f[key]) * float(f.get("health", 1200.0)) / 60.0
 
 
-## F-P9 — usure de mort subite : en mort subite, CHAQUE Foreuse perd `sudden_drain_per_min` × PV max par minute, quel que
+## F-P9 — usure de mort subite : en mort subite, CHAQUE Fanal perd `sudden_drain_per_min` × PV max par minute, quel que
 ## soit l'état de sa moitié. La partie finit donc forcément, et l'avance de PV acquise avant vaut du temps (à 4 PV/s,
 ## 300 PV d'avance = 75 s de marge). 0 hors mort subite ou sans la donnée.
 static func sudden_drain_per_s(sudden: bool, deb: Dictionary) -> float:
 	if not sudden:
 		return 0.0
-	var f: Dictionary = deb.get("foreuse", {})
+	var f: Dictionary = deb.get("fanal", {})
 	return float(f.get("sudden_drain_per_min", 0.0)) * float(f.get("health", 1200.0)) / 60.0
 
 
 ## Pression d'une moitié : monstres vivants pondérés / seuil de débordement en vigueur (≥ 1 = elle déborde). Seuil à 0
-## (fin de mort subite) : 1 dès qu'un monstre vit. Sert à la présentation (carotte de la Foreuse), pas aux PV.
+## (fin de mort subite) : 1 dès qu'un monstre vit. Sert à la présentation (carotte du Fanal), pas aux PV.
 ## Exemple (seuil 22) : 11 monstres → 0,5 ; 22 → 1,0 ; 33 → 1,5.
 static func pressure(weighted_alive: float, threshold: float) -> float:
 	if threshold <= 0.0:
@@ -143,12 +143,12 @@ static func pressure(weighted_alive: float, threshold: float) -> float:
 	return maxf(weighted_alive, 0.0) / threshold
 
 
-## F-P9 — perte de PV par seconde d'une Foreuse dont la moitié compte `weighted_alive` ennemis vivants (Élites et
+## F-P9 — perte de PV par seconde d'un Fanal dont la moitié compte `weighted_alive` ennemis vivants (Élites et
 ## mini-boss envoyés pesés par `overflow_weight`) : d × max(0 ; n − seuil), ×`sudden_death_mult` en mort subite (seuil
 ## abaissé selon `sudden_elapsed_s`, voir `overflow_threshold`), plus l'usure de mort subite (`sudden_drain_per_s`) ;
 ## le tout borné par `overflow_cap_per_s`.
 static func overflow_loss_per_s(weighted_alive: float, sudden: bool, deb: Dictionary, sudden_elapsed_s := 0.0) -> float:
-	var f: Dictionary = deb.get("foreuse", {})
+	var f: Dictionary = deb.get("fanal", {})
 	var excess := maxf(0.0, weighted_alive - overflow_threshold(sudden_elapsed_s if sudden else 0.0, deb))
 	var loss := float(f.get("overflow_per_enemy_s", 0.4)) * excess
 	if sudden:
@@ -164,30 +164,30 @@ static func overflow_weight(elite: bool, miniboss: bool, deb: Dictionary) -> flo
 	return float(w.get("elite", 2)) if elite else 1.0
 
 
-## F-P10 — PV retirés à une Foreuse par un coup de héros adverse : `hero_hit_loss` (1 PV), ×`defended_mult` si un
+## F-P10 — PV retirés à un Fanal par un coup de héros adverse : `hero_hit_loss` (1 PV), ×`defended_mult` si un
 ## défenseur vivant est à moins de `defended_radius` m. Le plafond de coups par seconde est tenu par `HitLimiter`.
 static func hero_hit_loss(defended: bool, deb: Dictionary) -> float:
-	var f: Dictionary = deb.get("foreuse", {})
+	var f: Dictionary = deb.get("fanal", {})
 	return float(f.get("hero_hit_loss", 1.0)) * (float(f.get("defended_mult", 0.5)) if defended else 1.0)
 
 
-## Coque d'ouverture (audit d'équilibrage §0.7) : avant `opening_drill_until_s`, la Foreuse ne descend pas sous
-## `opening_drill_floor` × PV max. Renvoie les PV après une perte de `loss`.
+## Coque d'ouverture (audit d'équilibrage §0.7) : avant `opening_fanal_until_s`, le Fanal ne descend pas sous
+## `opening_fanal_floor` × PV max. Renvoie les PV après une perte de `loss`.
 static func apply_loss(hp: float, loss: float, max_hp: float, t: float, deb: Dictionary) -> float:
 	var after := maxf(0.0, hp - loss)
-	if t < float(deb.get("opening_drill_until_s", 360)):
-		after = maxf(after, minf(hp, float(deb.get("opening_drill_floor", 0.5)) * max_hp))
+	if t < float(deb.get("opening_fanal_until_s", 360)):
+		after = maxf(after, minf(hp, float(deb.get("opening_fanal_floor", 0.5)) * max_hp))
 	return after
 
 
-## Vainqueur au chronomètre final (D2 R6) : l'équipe dont la Foreuse a le plus de PV en part du maximum ; « » = nul.
+## Vainqueur au chronomètre final (D2 R6) : l'équipe dont le Fanal a le plus de PV en part du maximum ; « » = nul.
 static func winner_on_timeout(ratio_rouge: float, ratio_bleu: float) -> String:
 	if is_equal_approx(ratio_rouge, ratio_bleu):
 		return ""
 	return "rouge" if ratio_rouge > ratio_bleu else "bleu"
 
 
-## Vainqueur quand des Foreuses tombent (D2 R6) : `fallen` = équipes dont la Foreuse est à 0 au même tick. Une seule →
+## Vainqueur quand des Fanaux tombent (D2 R6) : `fallen` = équipes dont le Fanal est à 0 au même tick. Une seule →
 ## l'autre gagne ; les deux → nul (« ») ; aucune → « » aussi (l'appelant ne décide que si `fallen` n'est pas vide).
 ## Exemple : winner_on_fall(["rouge"]) → "bleu" ; winner_on_fall(["rouge", "bleu"]) → "".
 static func winner_on_fall(fallen: Array) -> String:
@@ -198,8 +198,8 @@ static func winner_on_fall(fallen: Array) -> String:
 	return "bleu" if red else "rouge"
 
 
-## Verdict quand des Foreuses tombent (D2 R6). `fell_at` = {équipe: horloge de sa chute}. Fenêtre de nul
-## `end.draw_window_s` : la partie se décide `draw_window_s` après la première chute ; si l'autre Foreuse est tombée
+## Verdict quand des Fanaux tombent (D2 R6). `fell_at` = {équipe: horloge de sa chute}. Fenêtre de nul
+## `end.draw_window_s` : la partie se décide `draw_window_s` après la première chute ; si l'autre Fanal est tombé
 ## entre-temps (écart ≤ fenêtre), match nul ; sinon l'équipe restée debout gagne. Renvoie {decided, winner}.
 ## Exemple (fenêtre 1 s) : {rouge: 900,0} à 900,5 → pas décidé ; à 901,0 → bleu gagne ;
 ## {rouge: 900,0 ; bleu: 900,6} → nul ; {rouge: 900,0 ; bleu: 901,5} → bleu gagne.
@@ -281,8 +281,8 @@ static func send_arrive_delay(kind: String, deb: Dictionary) -> float:
 
 
 ## Point d'arrivée de l'envoi `kind` chez `target` : celui de `send_arrival` (bord extérieur de la moitié), rapproché
-## du mur central de `sends.<kind>.arrive_inset_m` m s'il est donné. Le mini-boss sort ainsi DEVANT la Foreuse (qui
-## se tient à `foreuse_x`, près du bord) : il n'est jamais caché derrière elle, ni pris dans sa collision.
+## du mur central de `sends.<kind>.arrive_inset_m` m s'il est donné. Le mini-boss sort ainsi DEVANT le Fanal (qui
+## se tient à `fanal_x`, près du bord) : il n'est jamais caché derrière elle, ni pris dans sa collision.
 ## Exemple (demi-largeur 30, bord 4, retrait 10) : chez « bleu », envoi 0 → x = 26 ; mini-boss → x = 16.
 static func send_arrival_for(kind: String, target: String, send_index: int, layout: Dictionary, half: float,
 		deb: Dictionary) -> Vector3:
@@ -347,10 +347,10 @@ static func confirm_open(asked_at: float, now: float, deb: Dictionary) -> bool:
 
 ## Crans de pression d'une moitié pour l'interface : `total` = seuil de débordement de base (crans dessinés), `limit` =
 ## seuil en vigueur (il baisse en mort subite : les crans au-delà sont condamnés), `filled` = monstres pondérés sous le
-## seuil en vigueur, `over` = monstres au-delà (chacun retire des PV à la Foreuse, F-P9), `overflowing` = over > 0.
+## seuil en vigueur, `over` = monstres au-delà (chacun retire des PV au Fanal, F-P9), `overflowing` = over > 0.
 ## Exemple (base 22) : (15, 22) → filled 15, over 0 ; (25, 22) → filled 22, over 3 ; mort subite (14, 12) → limit 12, over 2.
 static func pressure_notches(weighted_alive: float, threshold_now: float, deb: Dictionary) -> Dictionary:
-	var total := maxi(int(float((deb.get("foreuse", {}) as Dictionary).get("overflow_threshold", 22))), 1)
+	var total := maxi(int(float((deb.get("fanal", {}) as Dictionary).get("overflow_threshold", 22))), 1)
 	var limit := clampi(ceili(threshold_now), 0, total)
 	var n := maxi(roundi(weighted_alive), 0)
 	return {"total": total, "limit": limit, "filled": mini(n, limit), "over": maxi(n - limit, 0),
@@ -461,7 +461,7 @@ static func centre_boss_partial(damage: Dictionary, boss_max_hp: float, s_of_w: 
 	return out
 
 
-## Plafond de coups de héros comptés sur une Foreuse : au plus `hits_per_s` coups par héros et par seconde (F-P10).
+## Plafond de coups de héros comptés sur un Fanal : au plus `hits_per_s` coups par héros et par seconde (F-P10).
 class HitLimiter:
 	extends RefCounted
 	var _times := {}

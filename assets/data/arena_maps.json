@@ -2,7 +2,7 @@
 	"schema_version": 1,
 	"_doc": "Cartes proposées au lancement d'une partie : scène, textes (clés de traduction), moment de la journée (time), réglages d'arène qui remplacent arena_waves.json (arena_overrides), online, ui_line (filets du HUD = froid de l'arène, DA 2026-12-14 choix D). Logique : src/core/map_catalog.gd.",
 	"default": "cour",
-	"_doc_debordement": "Débordement (PvP) : carte cachée du menu des cartes (absente de order, pvp_only), lancée par le mode PvP ; mur, Brèches et Foreuses dans arena_debordement.json.",
+	"_doc_debordement": "Débordement (PvP) : carte cachée du menu des cartes (absente de order, pvp_only), lancée par le mode PvP ; mur, Brèches et Fanaux dans arena_debordement.json.",
 	"_doc_fonderie": "Fonderie : cour carrée de 48 m (muret à 24 m, arena_fonderie.json) ; arena_half_size, escape_margin, boss_arena_edge, respawn_probe et portes calés sur le muret et les socles (détail dans le GDD Arène procédurale).",
 	"_doc_reverb": "Réverbération par carte : champs de AudioEffectReverb recopiés sur le bus Effets au chargement de l'arène (Audio.set_arena_reverb) ; wet ≤ 0,2 pour ne pas noyer les télégraphes ; carte sans « reverb » : sèche.",
 	"_doc_ambience": "Boucle d'ambiance de chaque carte : nom d'un événement de audio.json (amb_<arène>, bus Ambiance), lancé en fondu par Audio.play_ambience au chargement de l'arène ; carte sans « ambience » : aucune.",

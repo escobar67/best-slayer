@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Lot 2 du Débordement (Story PVP-LOT2, GDD multijoueur-pvp.md D2, D5, CA-P13, CA-P17, F-P13) dans la vraie arène :
 ## vague propre malgré un Pétard de vague qui explose seul, envoi refusé quand la moitié adverse est pleine, deux
-## Foreuses à 0 au même tick = nul, réapparition raccourcie en Brèche, récompense partielle du boss commun, file
+## Fanaux à 0 au même tick = nul, réapparition raccourcie en Brèche, récompense partielle du boss commun, file
 ## retenue gardée d'une vague à l'autre, Pétard envoyé tué pendant sa mèche.
 
 const Fixture := preload("res://tests/integration/coop/coop_fixture.gd")
@@ -162,13 +162,13 @@ func _window_ticks(director: Node) -> int:
 	return ceili(float((director.get("deb") as Dictionary)["end"]["draw_window_s"]) * 60.0)
 
 
-# Deux Foreuses à 0 au même tick : nul (avant le lot 2, rouge était traitée en premier et bleu gagnait toujours). Le
+# Deux Fanaux à 0 au même tick : nul (avant le lot 2, rouge était traitée en premier et bleu gagnait toujours). Le
 # verdict attend la fenêtre de nul `end.draw_window_s`.
 func test_both_drills_falling_in_the_same_tick_is_a_draw() -> void:
 	var director: Node = await _start(CLOCK_CLOSED)
 	var t := float(director.call("clock"))
 	for team: String in Rules.TEAMS:
-		var f: Node = director.call("foreuse", team)
+		var f: Node = director.call("fanal", team)
 		f.call("lose", float(f.get("max_health")) * 2.0, t)
 	await _ticks(2)
 	assert_bool(bool(director.get("finished"))).is_true()
@@ -180,8 +180,8 @@ func test_both_drills_falling_in_the_same_tick_is_a_draw() -> void:
 # parce que c'est dans la fenêtre, pas à cause de l'ordre de traitement.
 func test_second_drill_falling_inside_the_draw_window_is_a_draw() -> void:
 	var director: Node = await _start(CLOCK_CLOSED)
-	var red: Node = director.call("foreuse", "rouge")
-	var blue: Node = director.call("foreuse", "bleu")
+	var red: Node = director.call("fanal", "rouge")
+	var blue: Node = director.call("fanal", "bleu")
 	red.call("lose", float(red.get("max_health")) * 2.0, float(director.call("clock")))
 	await _ticks(_window_ticks(director) / 3)
 	assert_bool(bool(director.get("finished"))).is_false()   # le verdict attend la fenêtre
@@ -194,14 +194,14 @@ func test_second_drill_falling_inside_the_draw_window_is_a_draw() -> void:
 # Fenêtre passée : la partie est décidée pour l'équipe restée debout, et une chute plus tardive n'y change rien.
 func test_a_single_fallen_drill_loses_once_the_draw_window_has_passed() -> void:
 	var director: Node = await _start(CLOCK_CLOSED)
-	var f: Node = director.call("foreuse", "bleu")
+	var f: Node = director.call("fanal", "bleu")
 	f.call("lose", float(f.get("max_health")) * 2.0, float(director.call("clock")))
 	await _ticks(2)
 	assert_bool(bool(director.get("finished"))).is_false()
 	await _ticks(_window_ticks(director) + 4)
 	assert_bool(bool(director.get("finished"))).is_true()
 	assert_str(str(director.get("winner"))).is_equal("rouge")
-	var red: Node = director.call("foreuse", "rouge")
+	var red: Node = director.call("fanal", "rouge")
 	red.call("lose", float(red.get("max_health")) * 2.0, float(director.call("clock")))
 	await _ticks(4)
 	assert_str(str(director.get("winner"))).is_equal("rouge")
@@ -264,7 +264,7 @@ func test_centre_boss_withdrawal_pays_each_team_its_damage_share() -> void:
 	cb.connect("partial_rewarded", func(paid: Dictionary) -> void: heard.append(paid))
 	cb.connect("withdrew", func() -> void: withdrew.append(true))
 	var before: Dictionary = _bank(director).duplicate()
-	var f: Node = director.call("foreuse", "rouge")
+	var f: Node = director.call("fanal", "rouge")
 	f.call("lose", 100.0, float(director.call("clock")))
 	var hp_before := float(f.get("health"))
 	cb.call("on_breach", false, 0.0)   # ce que fait le directeur à la fermeture
@@ -401,7 +401,7 @@ func test_held_monsters_survive_the_end_of_a_wave_and_come_out_away_from_heroes(
 	assert_int((wm.get("_announced") as Array).filter(func(a: Dictionary) -> bool:
 		return not (a["entry"] as Dictionary).has("_sent_by")).size()).is_equal(2)
 	# fin de partie : tout est annulé
-	director.call("_finish", "rouge", "foreuse")
+	director.call("_finish", "rouge", "fanal")
 	_set_cap(wm, 0)
 	wm.call("_spawn_mirrored_capped", FAUCHEUR.duplicate(), held_at)
 	wm.call("_cancel_spawns")

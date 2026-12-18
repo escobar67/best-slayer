@@ -1,6 +1,6 @@
 extends RefCounted
 ## Première partie guidée du Débordement (lot 8, Story PVP-LOT8 ; juge du 2026-12-16, chantier 13 « Tutoriel ») :
-## quelques consignes courtes, chacune montrée UNE SEULE FOIS dans la vie du profil, au moment où elle sert (la Foreuse
+## quelques consignes courtes, chacune montrée UNE SEULE FOIS dans la vie du profil, au moment où elle sert (le Fanal
 ## à défendre, la pression qui monte, la Rancune à dépenser, la Brèche ouverte, un mini-boss qui arrive, le boss
 ## commun, la mort subite). Modèle pur : aucun nœud, aucune horloge réelle, aucune sauvegarde. Le HUD
 ## (`debordement_hud.gd`) lui donne l'état de la partie, affiche la consigne rendue et l'inscrit au profil

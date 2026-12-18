@@ -1,17 +1,17 @@
 extends RefCounted
 ## Écran de fin PvP du Débordement (plan PvP lot 6), partie pure : résultat du poste, raison, bilan par équipe et par
 ## joueur. Les équipes sont nommées du point de vue du joueur local (« Votre équipe », « Équipe adverse »), la sienne
-## en premier. Par joueur : dégâts aux héros, héros mis à terre, K.O. subis, dégâts à la Foreuse, monstres tués (la
-## meilleure valeur de chaque colonne, toutes équipes confondues, est marquée). Par équipe : Foreuse restante, Rancune
+## en premier. Par joueur : dégâts aux héros, héros mis à terre, K.O. subis, dégâts au Fanal, monstres tués (la
+## meilleure valeur de chaque colonne, toutes équipes confondues, est marquée). Par équipe : Fanal restante, Rancune
 ## dépensée, envois, boss communs remportés (un envoi se décide pour l'équipe).
-## Exemple : `PvpEndModel.build("rouge", "foreuse", false, "rouge", 754.0, players, teams)` →
+## Exemple : `PvpEndModel.build("rouge", "fanal", false, "rouge", 754.0, players, teams)` →
 ## `{result: "won", title, reason, time, teams: [{mine: true, won: true, players: [...]}, {...}]}`
 
 const CombatHudModel := preload("res://src/ui/combat_hud_model.gd")
 const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 const TEAMS := ["rouge", "bleu"]
 ## Colonnes chiffrées d'un joueur, dans l'ordre affiché. « deaths » : le moins est le mieux.
-const COLUMNS := ["hero_damage", "kos", "deaths", "foreuse_damage", "kills"]
+const COLUMNS := ["hero_damage", "kos", "deaths", "fanal_damage", "kills"]
 const LOWER_IS_BETTER := ["deaths"]
 
 
@@ -31,27 +31,27 @@ static func title_key(res: String) -> String:
 	return "pvp.end.title.%s" % (res if res in ["won", "lost"] else "draw")
 
 
-## Clé de la raison (`reason` du directeur : « foreuse », « timeout », « abandoned ») selon le résultat du poste.
+## Clé de la raison (`reason` du directeur : « fanal », « timeout », « abandoned ») selon le résultat du poste.
 static func reason_key(res: String, reason: String) -> String:
-	if reason in ["foreuse", "timeout"]:
+	if reason in ["fanal", "timeout"]:
 		return "pvp.end.reason.%s_%s" % [reason, res]
 	if reason in ["abandon", "abandoned"]:
 		return "pvp.end.reason.abandoned"
 	return "pvp.end.reason.other"
 
 
-## Texte de la raison ; en mort subite, une Foreuse détruite le dit.
+## Texte de la raison ; en mort subite, un Fanal détruit le dit.
 static func reason_text(res: String, reason: String, sudden: bool) -> String:
 	var text := _t(reason_key(res, reason))
-	if sudden and reason == "foreuse":
+	if sudden and reason == "fanal":
 		text = _t("pvp.end.sudden") + " " + text
 	return text
 
 
-## Pourcentages affichés des deux Foreuses (`ratio_a`, `ratio_b` de 0 à 1) : entiers, jamais « 0 » tant qu'il reste
-## des PV, et une décimale quand les deux entiers seraient égaux alors que les Foreuses ne le sont pas (au temps
+## Pourcentages affichés des deux Fanaux (`ratio_a`, `ratio_b` de 0 à 1) : entiers, jamais « 0 » tant qu'il reste
+## des PV, et une décimale quand les deux entiers seraient égaux alors que les Fanaux ne le sont pas (au temps
 ## écoulé, « 62 % » contre « 62 % » contredirait « la moins abîmée »).
-static func foreuse_texts(ratio_a: float, ratio_b: float) -> Array:
+static func fanal_texts(ratio_a: float, ratio_b: float) -> Array:
 	var a := clampf(ratio_a, 0.0, 1.0) * 100.0
 	var b := clampf(ratio_b, 0.0, 1.0) * 100.0
 	var ia := maxi(1, roundi(a)) if a > 0.0 else 0
@@ -61,8 +61,8 @@ static func foreuse_texts(ratio_a: float, ratio_b: float) -> Array:
 	return [str(ia), str(ib)]
 
 
-## Bilan complet. `players` : [{slot, hero_id, name, is_local, bot, kills, hero_damage, kos, deaths, foreuse_damage}] ;
-## `teams` : {rouge: {spent, sends, bosses, foreuse (0 à 1)}, bleu: {...}}. Équipe du joueur local d'abord, joueurs par
+## Bilan complet. `players` : [{slot, hero_id, name, is_local, bot, kills, hero_damage, kos, deaths, fanal_damage}] ;
+## `teams` : {rouge: {spent, sends, bosses, fanal (0 à 1)}, bleu: {...}}. Équipe du joueur local d'abord, joueurs par
 ## emplacement. `forced_result` (« won », « lost ») : la partie s'est terminée sans décision du mode (le serveur l'a
 ## close) : le titre suit ce résultat et aucune équipe n'est dite victorieuse sans gagnante connue.
 static func build(winner: String, reason: String, sudden: bool, local_team: String, time_s: float, players: Array,
@@ -70,8 +70,8 @@ static func build(winner: String, reason: String, sudden: bool, local_team: Stri
 	var res := forced_result if forced_result != "" else result(winner, local_team)
 	var other := "bleu" if local_team == "rouge" else "rouge"
 	var order: Array = [local_team, other]
-	var pct := foreuse_texts(float((teams.get(local_team, {}) as Dictionary).get("foreuse", 0.0)),
-		float((teams.get(other, {}) as Dictionary).get("foreuse", 0.0)))
+	var pct := fanal_texts(float((teams.get(local_team, {}) as Dictionary).get("fanal", 0.0)),
+		float((teams.get(other, {}) as Dictionary).get("fanal", 0.0)))
 	var best := best_values(players)
 	var out_teams: Array = []
 	for i in order.size():
@@ -94,7 +94,7 @@ static func build(winner: String, reason: String, sudden: bool, local_team: Stri
 		rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["slot"]) < int(b["slot"]))
 		out_teams.append({"id": team, "mine": team == local_team, "won": winner == team,
 			"name": _t("pvp.team.mine") if team == local_team else _t("pvp.team.theirs"),
-			"foreuse": clampf(float(t.get("foreuse", 0.0)), 0.0, 1.0), "foreuse_text": str(pct[i]),
+			"fanal": clampf(float(t.get("fanal", 0.0)), 0.0, 1.0), "fanal_text": str(pct[i]),
 			"spent": int(t.get("spent", 0)), "sends": int(t.get("sends", 0)), "bosses": int(t.get("bosses", 0)),
 			"players": rows})
 	return {"result": res, "winner": winner, "reason_id": reason, "title": _t(title_key(res)),
@@ -115,9 +115,9 @@ static func best_values(players: Array) -> Dictionary:
 	return out
 
 
-## Libellé de la Foreuse d'une équipe : « Foreuse 62 % ».
-static func foreuse_line(team: Dictionary) -> String:
-	return _t("pvp.end.foreuse") % str(team.get("foreuse_text", "0"))
+## Libellé du Fanal d'une équipe : « Fanal 62 % ».
+static func fanal_line(team: Dictionary) -> String:
+	return _t("pvp.end.fanal") % str(team.get("fanal_text", "0"))
 
 
 ## Ligne d'équipe : « Rancune dépensée 140  ·  Envois 6  ·  Boss communs 1 ».

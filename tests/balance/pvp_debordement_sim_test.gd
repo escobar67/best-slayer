@@ -36,7 +36,7 @@ func test_same_seed_gives_the_same_match() -> void:
 	assert_str(JSON.stringify(Sim.play(ctx, setup))).is_not_equal(JSON.stringify(a))
 
 
-# L'avance acquise compte : 300 PV de Foreuse d'avance à l'entrée en mort subite → victoire dans ≥ 65 % des parties,
+# L'avance acquise compte : 300 PV de Fanal d'avance à l'entrée en mort subite → victoire dans ≥ 65 % des parties,
 # quel que soit le côté (le modèle est symétrique : la même avance donnée à bleu renverse le résultat).
 func test_a_300_hp_lead_at_sudden_death_wins_at_least_65_percent() -> void:
 	var at := float(ctx["deb"]["end"]["sudden_death_s"])
@@ -76,11 +76,11 @@ func test_strong_against_weak_ends_between_9_and_15_minutes() -> void:
 	assert_float(float(s["rouge_wins"])).is_equal(1.0)
 
 
-# Une mort seule ne fait pas perdre la Foreuse : en mort subite, la partie jouée la plus défavorable (les deux héros
-# d'une équipe absents toute une Brèche, « deux » contre « aucun ») ne fait jamais tomber une Foreuse en moins de temps
+# Une mort seule ne fait pas perdre le Fanal : en mort subite, la partie jouée la plus défavorable (les deux héros
+# d'une équipe absents toute une Brèche, « deux » contre « aucun ») ne fait jamais tomber un Fanal en moins de temps
 # que ne le permet le plafond de perte par seconde.
 func test_a_drill_never_falls_faster_than_the_sudden_death_cap_allows() -> void:
-	var f: Dictionary = ctx["deb"]["foreuse"]
+	var f: Dictionary = ctx["deb"]["fanal"]
 	var cap_per_s := float(f["sudden_cap_per_min"]) * float(f["health"]) / 60.0
 	var hits_per_s := 2.0 * float(f["hits_per_s"]) * float(f["hero_hit_loss"])   # deux envahisseurs sans défense
 	for game_seed in [1, 2, 3, 4]:

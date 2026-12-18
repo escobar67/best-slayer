@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## Débordement en ligne (lot 10, juge extérieur) avec le VRAI directeur : la vraie arène du mode tourne (MatchServer,
-## directeur, boss commun, Foreuses, portails), un vrai `HostReplicator` y est attaché, et ses événements (validés par
+## directeur, boss commun, Fanaux, portails), un vrai `HostReplicator` y est attaché, et ses événements (validés par
 ## `EventBatch.valid`, état encodé par `PvpStateCodec`) alimentent un vrai miroir d'invité qui a ses propres portails.
 ## Vérifie : `net_state()` réel arrivé dans le miroir ; les signaux du boss commun ; et surtout la Brèche DATÉE : la
 ## collision du portail change chez l'invité au même tick de simulation que chez l'hôte, que la prédiction de l'invité

@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## Lot 1 « règles fiables » du Débordement (Story PVP-LOT1, GDD multijoueur-pvp.md D2, D5, CA-P13) : compteur
 ## d'envoyés vivants rendu à toute sortie d'un monstre envoyé, explosions des envoyés qui épargnent l'envoyeur, plafond
 ## d'ennemis PAR moitié, XP ÷ taille d'équipe, résultat par équipe gagnante lu pour le joueur de ce poste, garde-fou
-## de fin de partie, Foreuse intouchable hors Brèche, états statiques remis à zéro.
+## de fin de partie, Fanal intouchable hors Brèche, états statiques remis à zéro.
 
 const Fixture := preload("res://tests/integration/coop/coop_fixture.gd")
 const Rng := preload("res://src/core/rng.gd")
@@ -238,8 +238,8 @@ func test_pvp_win_names_the_winning_team_and_is_not_a_final_boss_kill() -> void:
 	var server: Node = director.get("server")
 	var heard: Array = []
 	server.connect("pvp_decided", func(w: String, why: String) -> void: heard.append([w, why]))
-	director.call("_finish", "rouge", "foreuse")   # le joueur de ce poste est rouge (emplacement 1)
-	assert_array(heard).is_equal([["rouge", "foreuse"]])
+	director.call("_finish", "rouge", "fanal")   # le joueur de ce poste est rouge (emplacement 1)
+	assert_array(heard).is_equal([["rouge", "fanal"]])
 	assert_str(str(server.get("pvp_winner"))).is_equal("rouge")
 	assert_str(str(server.get("result"))).is_equal("won")
 	assert_bool(bool(server.get("_final_boss_dead"))).is_false()
@@ -258,7 +258,7 @@ func test_result_and_fog_follow_the_local_player_team_of_this_station() -> void:
 	((director.get("state") as RefCounted).get("rancune") as Dictionary)["rouge"] = 200.0
 	assert_bool(bool(director.call("request_send", "rouge", "curse_fog")["ok"])).is_true()
 	assert_bool(bool(nights[0].get("active"))).is_true()
-	director.call("_finish", "bleu", "foreuse")
+	director.call("_finish", "bleu", "fanal")
 	assert_str(str(server.get("pvp_winner"))).is_equal("bleu")
 	assert_str(str(server.get("result"))).is_equal("won")
 
@@ -272,20 +272,20 @@ func test_draw_is_a_loss_named_draw() -> void:
 	assert_str(str(server.get("pvp_winner"))).is_equal("")
 
 
-# Point 6 : au chronomètre final, une Foreuse absente compte pour 0 PV, sans erreur.
-func test_timeout_without_a_foreuse_does_not_crash() -> void:
+# Point 6 : au chronomètre final, un Fanal absent compte pour 0 PV, sans erreur.
+func test_timeout_without_a_fanal_does_not_crash() -> void:
 	var director: Node = await _start()
-	(director.get("layout_node").get("foreuses") as Dictionary).erase("bleu")
+	(director.get("layout_node").get("fanaux") as Dictionary).erase("bleu")
 	director.call("_check_end", 99999.0)
 	assert_bool(bool(director.get("finished"))).is_true()
 	assert_str(str(director.get("winner"))).is_equal("rouge")
 	assert_array(catcher.errors).is_empty()
 
 
-# Point 9 : hors Brèche, un coup de héros adverse ne retire rien à la Foreuse ; Brèches ouvertes, il compte.
-func test_foreuse_ignores_enemy_hero_hits_outside_a_breach() -> void:
+# Point 9 : hors Brèche, un coup de héros adverse ne retire rien au Fanal ; Brèches ouvertes, il compte.
+func test_fanal_ignores_enemy_hero_hits_outside_a_breach() -> void:
 	var director: Node = await _start(400.0)   # entre deux Brèches, coque d'ouverture passée
-	var f: Node3D = director.call("foreuse", "bleu")
+	var f: Node3D = director.call("fanal", "bleu")
 	var red: Node3D = _team(director, "rouge")[0]
 	for h: Node3D in _team(director, "bleu"):
 		h.global_position = Vector3(20.0, 0.1, 20.0)
@@ -296,14 +296,14 @@ func test_foreuse_ignores_enemy_hero_hits_outside_a_breach() -> void:
 	assert_float(float(f.get("health"))).is_equal(hp)
 
 
-# Point 9, cas positif : Brèches ouvertes, le coup d'un héros adverse compte sur la Foreuse (F-P10 : `hero_hit_loss`
+# Point 9, cas positif : Brèches ouvertes, le coup d'un héros adverse compte sur le Fanal (F-P10 : `hero_hit_loss`
 # sans défenseur près d'elle) ; un coup de son propre camp ne compte jamais.
-func test_foreuse_takes_enemy_hero_hits_while_a_breach_is_open() -> void:
+func test_fanal_takes_enemy_hero_hits_while_a_breach_is_open() -> void:
 	var director: Node = await _start(CLOCK_BREACH)
-	var f: Node3D = director.call("foreuse", "bleu")
+	var f: Node3D = director.call("fanal", "bleu")
 	var red: Node3D = _team(director, "rouge")[0]
 	for h: Node3D in _team(director, "bleu"):
-		h.global_position = Vector3(20.0, 0.1, 20.0)   # aucun défenseur près de la Foreuse
+		h.global_position = Vector3(20.0, 0.1, 20.0)   # aucun défenseur près du Fanal
 	await _ticks(3)
 	assert_bool(bool(director.call("breach_open"))).is_true()
 	var hp := float(f.get("health"))

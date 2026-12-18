@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://dc61ipr7hx4lh"
-path="res://.godot/imported/pvp_foreuse_danger_1.wav-b4eda1b31c6823652be4df87520a410e.sample"
+path="res://.godot/imported/pvp_fanal_danger_1.wav-3b8b75665f47cf083cfa03d4ca85e794.sample"
 
 [deps]
 
-source_file="res://assets/audio/sfx/pvp_foreuse_danger_1.wav"
-dest_files=["res://.godot/imported/pvp_foreuse_danger_1.wav-b4eda1b31c6823652be4df87520a410e.sample"]
+source_file="res://assets/audio/sfx/pvp_fanal_danger_1.wav"
+dest_files=["res://.godot/imported/pvp_fanal_danger_1.wav-3b8b75665f47cf083cfa03d4ca85e794.sample"]
 
 [params]
 

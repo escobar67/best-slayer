@@ -1,8 +1,8 @@
 extends Control
 ## Écran de fin PvP du Débordement (plan PvP lot 6 ; juge : « résultat par équipe », « écran de fin PvP ») : résultat
-## du poste, raison (Foreuse détruite, temps écoulé, égalité, mort subite, abandon), durée, puis les deux équipes côte à
-## côte (la sienne d'abord). Par équipe : sa Foreuse en grand (libellé et jauge), Rancune dépensée, envois, boss
-## communs. Par joueur : dégâts aux héros, héros mis à terre, K.O. subis, dégâts à la Foreuse, monstres tués ; la
+## du poste, raison (Fanal détruit, temps écoulé, égalité, mort subite, abandon), durée, puis les deux équipes côte à
+## côte (la sienne d'abord). Par équipe : son Fanal en grand (libellé et jauge), Rancune dépensée, envois, boss
+## communs. Par joueur : dégâts aux héros, héros mis à terre, K.O. subis, dégâts au Fanal, monstres tués ; la
 ## meilleure valeur de chaque colonne est en or clair (le chiffre reste lisible sans la couleur).
 ## Boutons « Rejouer » (focus par défaut), « Changer d'équipes », « Retour à l'accueil » (Échap / B), avec leurs
 ## pastilles de touches. Après un abandon, « Rejouer » n'est pas proposé.
@@ -23,7 +23,7 @@ const HudModel := preload("res://src/ui/combat_hud_model.gd")
 const Roster := preload("res://src/gameplay/player/hero_roster.gd")
 ## Colonnes chiffrées d'un joueur et clé de leur en-tête (sur deux lignes).
 const HEADERS := {"hero_damage": "pvp.end.col_hero_damage", "kos": "pvp.end.col_kos", "deaths": "pvp.end.col_deaths",
-	"foreuse_damage": "pvp.end.col_foreuse_damage", "kills": "pvp.end.col_kills"}
+	"fanal_damage": "pvp.end.col_fanal_damage", "kills": "pvp.end.col_kills"}
 
 var title_label: Label
 var reason_label: Label
@@ -38,7 +38,7 @@ var team_panels: Array = []
 var lock := 0.8
 var lock_quiet := 0.35
 var lock_max := 2.5
-## Attente avant l'apparition (secondes réelles) : la chute de la Foreuse se voit d'abord.
+## Attente avant l'apparition (secondes réelles) : la chute du Fanal se voit d'abord.
 var start_delay := 0.0
 var unlocked := false
 var answered := false
@@ -74,8 +74,8 @@ static func gather(director: Node, server: Node, roster: Array, server_result :=
 	var teams := {}
 	for team: String in Model.TEAMS:
 		var t: Dictionary = stats.call("team", team) if stats != null else {}
-		var f: Node = director.call("foreuse", team)
-		t["foreuse"] = float(f.call("ratio")) if is_instance_valid(f) else 0.0
+		var f: Node = director.call("fanal", team)
+		t["fanal"] = float(f.call("ratio")) if is_instance_valid(f) else 0.0
 		teams[team] = t
 	var decided := bool(director.get("finished"))
 	return Model.build(str(director.get("winner")), str(director.get("end_reason")) if decided else server_reason,
@@ -212,12 +212,12 @@ func _team_panel(team: Dictionary) -> Control:
 	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if won:
 		Parts.label(head, tr("pvp.end.winner_tag"), int(_num("label_px", 18)), Parts.GOLD_LIGHT)
-	# La Foreuse décide du match : libellé en grand et jauge sur toute la largeur
-	var ratio := float(team.get("foreuse", 0.0))
-	var foreuse := Parts.label(box, Model.foreuse_line(team), int(_num("foreuse_px", 22)), Parts.INK)
-	foreuse.name = "ForeuseLabel"
+	# Le Fanal décide du match : libellé en grand et jauge sur toute la largeur
+	var ratio := float(team.get("fanal", 0.0))
+	var fanal := Parts.label(box, Model.fanal_line(team), int(_num("fanal_px", 22)), Parts.INK)
+	fanal.name = "FanalLabel"
 	var gauge := Panel.new()
-	gauge.name = "ForeuseGauge"
+	gauge.name = "FanalGauge"
 	gauge.custom_minimum_size = Vector2(0, _num("gauge_h", 8))
 	gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# vide (0 %) : la jauge entière passe au rouille, lisible aussi par le libellé « 0 % »

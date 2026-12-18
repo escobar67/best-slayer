@@ -188,7 +188,7 @@ func test_hud_menu_navigation_affix_and_quiet_combat_hud() -> void:
 	var allies := combat_hud.find_child("HudAllies", true, false) as CanvasItem
 	if allies != null:
 		assert_bool(allies.visible).is_false()
-	# les deux lectures de la Foreuse : PV (ratio) et crans (seuil en vigueur lu dans le directeur)
+	# les deux lectures du Fanal : PV (ratio) et crans (seuil en vigueur lu dans le directeur)
 	var state: Dictionary = (hud.get("top") as Control).get("state")
 	var notches: Dictionary = (state["mine"] as Dictionary)["notches"]
 	assert_int(int(notches["limit"])).is_equal(ceili(float(director.call("overflow_threshold_now"))))

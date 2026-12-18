@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## Lot 2 du Débordement (Story PVP-LOT2, GDD multijoueur-pvp.md D2 R6, R8, D5, CA-P17, F-P13) : règles pures ajoutées.
-## Deux Foreuses à 0 au même tick = nul ; réapparition raccourcie pendant une Brèche ; récompense partielle du boss
+## Deux Fanaux à 0 au même tick = nul ; réapparition raccourcie pendant une Brèche ; récompense partielle du boss
 ## commun au prorata des dégâts ; envoi refusé quand la moitié adverse n'a plus de place (Rancune gardée).
 
 const GameData := preload("res://src/core/game_data.gd")
@@ -94,8 +94,8 @@ func test_send_to_a_full_half_is_refused_and_keeps_the_rancune() -> void:
 
 
 ## Réglages d'essai de la mort subite (règles seules) : seuil 22 → plancher 12 à −3 par minute, ×2, usure 0,25 par
-## minute (5 PV/s), plafond 0,35 par minute (7 PV/s), Foreuse 1 200 PV ; fenêtre de nul 1 s.
-const SUDDEN := {"foreuse": {"health": 1200.0, "overflow_threshold": 22, "overflow_per_enemy_s": 0.6,
+## minute (5 PV/s), plafond 0,35 par minute (7 PV/s), Fanal 1 200 PV ; fenêtre de nul 1 s.
+const SUDDEN := {"fanal": {"health": 1200.0, "overflow_threshold": 22, "overflow_per_enemy_s": 0.6,
 	"overflow_cap_per_min": 0.2, "sudden_death_mult": 2.0, "sudden_threshold_drop_per_min": 3.0,
 	"sudden_threshold_floor": 12, "sudden_drain_per_min": 0.25, "sudden_cap_per_min": 0.35},
 	"end": {"draw_window_s": 1.0}}
@@ -111,7 +111,7 @@ func test_sudden_death_threshold_drops_slowly_and_stops_at_its_floor() -> void:
 
 
 func test_a_floor_above_the_threshold_never_raises_it() -> void:
-	var odd := {"foreuse": {"overflow_threshold": 10, "sudden_threshold_floor": 14, "sudden_threshold_drop_per_min": 3.0}}
+	var odd := {"fanal": {"overflow_threshold": 10, "sudden_threshold_floor": 14, "sudden_threshold_drop_per_min": 3.0}}
 	assert_float(Rules.overflow_threshold(600.0, odd)).is_equal(10.0)
 
 
@@ -129,15 +129,15 @@ func test_sudden_death_wears_both_drills_and_is_capped_per_second() -> void:
 
 
 # Avec les réglages livrés : une mort seule (réapparition la plus longue, en mort subite) ne coûte qu'une petite part de
-# la Foreuse de plus qu'à l'adversaire, et 300 PV d'avance survivent à deux morts de suite.
+# le Fanal de plus qu'à l'adversaire, et 300 PV d'avance survivent à deux morts de suite.
 func test_shipped_sudden_death_does_not_let_one_death_decide_the_match() -> void:
-	var f: Dictionary = deb["foreuse"]
+	var f: Dictionary = deb["fanal"]
 	var worst_gap_per_s := Rules.overflow_cap_per_s(true, deb) - Rules.sudden_drain_per_s(true, deb)
 	var longest_death := float((waves["pvp_respawn"] as Dictionary)["max"]) * Rules.respawn_mult(true, false, deb)
 	assert_float(worst_gap_per_s).is_greater(0.0)
 	assert_float(worst_gap_per_s * longest_death).is_less_equal(0.1 * float(f["health"]))
 	assert_float(300.0 / worst_gap_per_s).is_greater_equal(2.0 * longest_death)
-	# une Foreuse pleine tient au moins 2 min au pire rythme : pas de chute en quelques secondes
+	# un Fanal plein tient au moins 2 min au pire rythme : pas de chute en quelques secondes
 	assert_float(float(f["health"]) / Rules.overflow_cap_per_s(true, deb)).is_greater_equal(120.0)
 	assert_float(float(f["sudden_threshold_floor"])).is_greater_equal(10.0)
 	# et l'usure finit la partie avant le chronomètre final

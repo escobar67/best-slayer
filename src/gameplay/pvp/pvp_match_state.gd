@@ -117,7 +117,7 @@ func release_sent(sender: String) -> void:
 	sent_alive[victim] = maxi(int(sent_alive[victim]) - 1, 0)
 
 
-## Met à jour les paliers de rattrapage depuis les PV des Foreuses (en %) et les niveaux moyens.
+## Met à jour les paliers de rattrapage depuis les PV des Fanaux (en %) et les niveaux moyens.
 func update_tiers(core_rouge: float, core_bleu: float, level_rouge: float, level_bleu: float) -> void:
 	var d := Eco.lead_index(core_rouge, core_bleu, level_rouge, level_bleu, cfg)
 	tier["rouge"] = Eco.lead_tier(d, int(tier["rouge"]), cfg)

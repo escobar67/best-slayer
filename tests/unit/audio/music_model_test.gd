@@ -225,6 +225,6 @@ func test_pvp_boss_plays_every_layer_whatever_the_pressure() -> void:
 
 func test_draw_does_not_play_the_defeat_theme() -> void:
 	assert_str(M.end_theme_for(2)).is_equal("defeat")
-	assert_str(M.end_theme_for(2, "foreuse")).is_equal("defeat")
+	assert_str(M.end_theme_for(2, "fanal")).is_equal("defeat")
 	assert_str(M.end_theme_for(2, "draw")).is_equal("")
 	assert_str(M.end_theme_for(1, "draw")).is_equal("victory")

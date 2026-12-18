@@ -307,7 +307,7 @@ static func keycap_height(px: int) -> float:
 
 
 ## Texte réparti AU MOT sur plusieurs lignes d'au plus `width` px (un mot plus long que la ligne reste entier).
-## Exemple : wrap_words(font, "Défendez votre Foreuse", 26, 200.0) → ["Défendez votre", "Foreuse"].
+## Exemple : wrap_words(font, "Défendez votre Fanal", 26, 200.0) → ["Défendez votre", "Fanal"].
 static func wrap_words(font: Font, s: String, px: int, width: float) -> PackedStringArray:
 	var out := PackedStringArray()
 	var line := ""

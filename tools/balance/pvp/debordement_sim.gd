@@ -1,7 +1,7 @@
 extends RefCounted
 ## Simulateur déterministe du mode Débordement 2v2 (GDD multijoueur-pvp.md D2, D5, F-P9 à F-P13), au niveau des RÈGLES :
 ## aucune scène, aucun nœud. Il réutilise les fonctions pures du jeu (`debordement_rules.gd` : Brèches, débordement F-P9,
-## coque, coups sur la Foreuse F-P10, boss commun, réapparition ; `pvp_match_state.gd` / `pvp_economy.gd` : Rancune F-P11,
+## coque, coups sur le Fanal F-P10, boss commun, réapparition ; `pvp_match_state.gd` / `pvp_economy.gd` : Rancune F-P11,
 ## prix, plafonds, rattrapage ; `wave_composer.gd` / `wave_schedule.gd` : vagues et plafond de vivants ;
 ## `match_math.gd` : réapparition F-P13) et y ajoute un MODÈLE des équipes (`modele_equipes.json` : vitesse de
 ## nettoyage, taux de mort, duels, stratégie d'envoi et d'invasion). Outil d'observation : il ne modifie rien.
@@ -10,7 +10,7 @@ extends RefCounted
 ##   var ctx := Sim.load_context()
 ##   var r := Sim.play(ctx, {"seed": 7, "rouge": {"profile": "moyen", "invade": "un"},
 ##       "bleu": {"profile": "moyen", "invade": "un"}})
-##   r["reason"]   # "foreuse", "sudden" (Foreuse tombée en mort subite) ou "timeout" ; r["t_end"] en secondes
+##   r["reason"]   # "fanal", "sudden" (Fanal tombé en mort subite) ou "timeout" ; r["t_end"] en secondes
 
 const GameData := preload("res://src/core/game_data.gd")
 const GameRng := preload("res://src/core/game_rng.gd")
@@ -27,15 +27,15 @@ const TEAM_SIZE := 2
 ## Les 4 profils de l'étude : [nom, profil rouge, profil bleu].
 const MATCHUPS := [["egales_fortes", "fort", "fort"], ["egales_moyennes", "moyen", "moyen"],
 	["forte_contre_faible", "fort", "faible"], ["faible_contre_faible", "faible", "faible"]]
-## Stratégies d'invasion : combien de héros passent à chaque Brèche ; le suffixe « _foreuse » = aux Brèches du boss
-## commun, ils ignorent le boss et vont frapper la Foreuse adverse (sinon ils vont au boss).
-const STRATEGIES: Array[String] = ["deux", "un", "aucun", "deux_foreuse", "un_foreuse"]
+## Stratégies d'invasion : combien de héros passent à chaque Brèche ; le suffixe « _fanal » = aux Brèches du boss
+## commun, ils ignorent le boss et vont frapper le Fanal adverse (sinon ils vont au boss).
+const STRATEGIES: Array[String] = ["deux", "un", "aucun", "deux_fanal", "un_fanal"]
 ## Décalages de graine des flux d'une partie (vagues, apparitions, hasard du modèle).
 const SEED_WAVES := 1
 const SEED_SPAWNS := 2
 const SEED_MODEL := 3
 const SEED_STRIDE := 7919
-## La fosse du boss commun est à mi-chemin de la Foreuse adverse.
+## La fosse du boss commun est à mi-chemin du Fanal adverse.
 const CENTRE_TRAVEL_SHARE := 0.5
 
 
@@ -108,10 +108,10 @@ static func boss_kill_seconds(ctx: Dictionary, profile: String, slot: int, heroe
 
 
 ## Joue une partie. `setup` = {seed, rouge: {profile, invade}, bleu: {profile, invade}} ; `invade` ∈ STRATEGIES.
-## Option `lead` = {at_s, team, hp} : à l'horloge `at_s`, les deux Foreuses sont ramenées à leur moyenne puis `team`
+## Option `lead` = {at_s, team, hp} : à l'horloge `at_s`, les deux Fanaux sont ramenées à leur moyenne puis `team`
 ## reçoit `hp` PV d'avance (essai « l'avance acquise compte »).
-## Renvoie {winner (« » = nul), reason ("foreuse" avant la mort subite, "sudden" pendant, "timeout" aux %),
-## t_end (s), ratio {rouge, bleu} (PV de Foreuse en part), ratio_at_sudden {rouge, bleu}, spent {rouge, bleu} (Rancune
+## Renvoie {winner (« » = nul), reason ("fanal" avant la mort subite, "sudden" pendant, "timeout" aux %),
+## t_end (s), ratio {rouge, bleu} (PV de Fanal en part), ratio_at_sudden {rouge, bleu}, spent {rouge, bleu} (Rancune
 ## dépensée), sends {rouge, bleu}, refused_full / refused_cap {rouge, bleu} (envois refusés : moitié pleine, plafonds),
 ## deaths {rouge, bleu}, clean {rouge, bleu} (vagues propres), dropped {rouge, bleu} (monstres retenus abandonnés),
 ## bosses [{slot, killed, winner, seconds, partial {rouge, bleu}}], overflow_loss / hit_loss {rouge, bleu} (PV perdus)}.
@@ -142,15 +142,15 @@ static func batch(ctx: Dictionary, rouge_profile: String, bleu_profile: String, 
 	return summarize(results)
 
 
-## Statistiques d'un lot de parties : {games, median_s, p10_s, p90_s, foreuse (part des fins par Foreuse avant la mort
-## subite), sudden, timeout, draws, rouge_wins, in_15_20 (part des parties où une Foreuse tombe entre 15 et 20 min),
+## Statistiques d'un lot de parties : {games, median_s, p10_s, p90_s, fanal (part des fins par Fanal avant la mort
+## subite), sudden, timeout, draws, rouge_wins, in_15_20 (part des parties où un Fanal tombe entre 15 et 20 min),
 ## in_9_15, boss_killed (part des boss sortis qui sont tués), boss_seen, spent (Rancune dépensée moyenne par équipe),
 ## refused_full / refused_cap (secondes par équipe et par partie où un envoi voulu est refusé : moitié adverse pleine,
-## plafonds d'envois), sends (envois partis, idem), ratio_at_sudden (PV moyens des Foreuses à la mort subite),
+## plafonds d'envois), sends (envois partis, idem), ratio_at_sudden (PV moyens des Fanaux à la mort subite),
 ## boss2_reached (part des parties encore en cours à l'heure du 2e boss commun), mean_s}.
 static func summarize(results: Array) -> Dictionary:
 	var times: Array[float] = []
-	var out := {"games": results.size(), "foreuse": 0.0, "sudden": 0.0, "timeout": 0.0, "draws": 0.0, "rouge_wins": 0.0,
+	var out := {"games": results.size(), "fanal": 0.0, "sudden": 0.0, "timeout": 0.0, "draws": 0.0, "rouge_wins": 0.0,
 		"in_15_20": 0.0, "in_9_15": 0.0, "boss_killed": 0.0, "boss_seen": 0, "spent": 0.0, "refused_full": 0.0,
 		"refused_cap": 0.0, "sends": 0.0, "boss2_reached": 0.0, "mean_s": 0.0, "ratio_at_sudden": 0.0}
 	var n := maxf(float(results.size()), 1.0)
@@ -227,13 +227,13 @@ class _Game:
 	var queue: Array = []
 	var spawn_timer := 0.0
 	var breach := {"open": false, "index": -1}
-	## Par équipe : profil, stratégie, PV de Foreuse, héros, monstres de sa moitié, file retenue, compteurs.
+	## Par équipe : profil, stratégie, PV de Fanal, héros, monstres de sa moitié, file retenue, compteurs.
 	var team := {}
 	var max_hp := 1200.0
 	var boss := {}
 	var bosses: Array = []
 	var spawned_slots: Array[int] = []
-	## Horloge de chute de chaque Foreuse tombée (fenêtre de nul : `Rules.fall_verdict`).
+	## Horloge de chute de chaque Fanal tombé (fenêtre de nul : `Rules.fall_verdict`).
 	var fell_at := {}
 	var lead := {}
 	var ratio_at_sudden := {}
@@ -252,7 +252,7 @@ class _Game:
 		rng_spawns = GameRng.new(game_seed * SEED_STRIDE + SEED_SPAWNS)
 		rng = GameRng.new(game_seed * SEED_STRIDE + SEED_MODEL)
 		state = MatchState.new(deb, waves)
-		max_hp = float((deb.get("foreuse", {}) as Dictionary).get("health", 1200.0))
+		max_hp = float((deb.get("fanal", {}) as Dictionary).get("health", 1200.0))
 		lead = (setup.get("lead", {}) as Dictionary).duplicate()
 		for name: String in TEAMS:
 			var s: Dictionary = setup[name]
@@ -260,8 +260,8 @@ class _Game:
 			for i in TEAM_SIZE:
 				heroes.append({"alive": true, "respawn_at": 0.0, "loc": "home", "arrive_at": 0.0})
 			var plan := str(s.get("invade", "un"))
-			team[name] = {"profile": str(s["profile"]), "invade": plan.trim_suffix("_foreuse"),
-				"skip_boss": plan.ends_with("_foreuse"), "hp": max_hp, "refused_cap": 0, "dropped": 0,
+			team[name] = {"profile": str(s["profile"]), "invade": plan.trim_suffix("_fanal"),
+				"skip_boss": plan.ends_with("_fanal"), "hp": max_hp, "refused_cap": 0, "dropped": 0,
 				"heroes": heroes, "enemies": [], "backlog": [], "kill_credit": 0.0, "last_send": -INF, "cursor": 0,
 				"spent": 0.0, "sends": 0, "refused_full": 0, "deaths": 0, "clean": 0, "track": {},
 				"overflow_loss": 0.0, "hit_loss": 0.0}
@@ -299,11 +299,11 @@ class _Game:
 		_centre_boss()
 		for name: String in TEAMS:
 			_overflow(name)
-			_foreuse_hits(name)
+			_fanal_hits(name)
 		state.update_tiers(_ratio("rouge") * 100.0, _ratio("bleu") * 100.0, float(_level("rouge")), float(_level("bleu")))
 		_check_end(float(end.get("timeout_s", 1500.0)))
 
-	## Essai « l'avance compte » : les deux Foreuses à leur moyenne, puis `hp` PV d'écart en faveur de `team`.
+	## Essai « l'avance compte » : les deux Fanaux à leur moyenne, puis `hp` PV d'écart en faveur de `team`.
 	func _apply_lead() -> void:
 		var gap := float(lead["hp"])
 		var mean := clampf((float(team["rouge"]["hp"]) + float(team["bleu"]["hp"])) * 0.5, gap * 0.5 + 1.0, max_hp - gap * 0.5)
@@ -651,7 +651,7 @@ class _Game:
 			"partial": paid})
 		boss = {}
 
-	# --- Foreuses : débordement (F-P9), coups d'envahisseurs (F-P10), coque --------------------------------
+	# --- Fanaux : débordement (F-P9), coups d'envahisseurs (F-P10), coque --------------------------------
 	func _lose(name: String, loss: float, key: String) -> void:
 		var tm: Dictionary = team[name]
 		var after := Rules.apply_loss(float(tm["hp"]), loss, max_hp, t, deb)
@@ -669,15 +669,15 @@ class _Game:
 		if loss > 0.0:
 			_lose(name, loss, "overflow_loss")
 
-	func _foreuse_hits(name: String) -> void:
+	func _fanal_hits(name: String) -> void:
 		if not bool(breach["open"]):
 			return
 		var invaders := _present(Rules.other(name), "away")
 		if invaders == 0:
 			return
 		var defended := _present(name, "home") > 0
-		var f: Dictionary = deb.get("foreuse", {})
-		var uptime := float(model.get("foreuse_uptime_fought" if defended else "foreuse_uptime_free", 0.5))
+		var f: Dictionary = deb.get("fanal", {})
+		var uptime := float(model.get("fanal_uptime_fought" if defended else "fanal_uptime_free", 0.5))
 		var hits := float(invaders) * float(f.get("hits_per_s", 3)) * uptime * dt
 		_lose(name, hits * Rules.hero_hit_loss(defended, deb), "hit_loss")
 
@@ -686,7 +686,7 @@ class _Game:
 		if bool(verdict["decided"]):
 			over = true
 			winner = str(verdict["winner"])
-			reason = "sudden" if sudden else "foreuse"
+			reason = "sudden" if sudden else "fanal"
 		elif t >= timeout_s:
 			over = true
 			winner = Rules.winner_on_timeout(_ratio("rouge"), _ratio("bleu"))
