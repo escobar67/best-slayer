@@ -275,7 +275,9 @@ func _follow_match(delta: float) -> void:
 	var wave := int(wm.get("current_wave")) if wm != null else 0
 	raw_intensity = Model.intensity(get_tree().get_nodes_in_group("enemy").size(), max_alive, hp_ratio, wave)
 	intensity = Model.smooth(intensity, raw_intensity, delta)
-	var t := Model.targets(phase, intensity, boss_id, dead)
+	# Thème de combat propre à la carte, à tour de rôle entre les vagues (`audio.json > music > arena_themes`).
+	var map_id := str(wm.call("map_id")) if wm != null and wm.has_method("map_id") else str(scene.get_meta(&"map_id", ""))
+	var t := Model.targets(phase, intensity, boss_id, dead, map_id, wave)
 	if phase == "BOSS" and boss != null and boss.has_method("phase_thresholds"):
 		# Boss épiques (2026-12-03) : la base seule pendant l'entrée, puis les couches montent de phase en phase.
 		# Lu sur l'horloge locale et la vie du boss (répliquée), pour que l'invité entende la même chose que l'hôte.
