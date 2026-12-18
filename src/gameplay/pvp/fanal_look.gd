@@ -584,6 +584,12 @@ func _apply() -> void:
 		var pool_e := lerpf(float(pe[0]), float(pe[1]), k) * keep * pulse
 		(_rift_pool.material_override as ShaderMaterial).set_shader_parameter("energy", pool_e)
 		_rift_pool.visible = pool_e > 0.01
+		# la flaque s'étend avec la pression (`rift_pool_grow` : part du rayon à pression 0 → 1)
+		var grow: Array = cfg.get("rift_pool_grow", [1.0, 1.0])
+		var gs := lerpf(float(grow[0]), float(grow[1]), k)
+		_rift_pool.scale = Vector3(gs, 1.0, gs)
+		if _rift_ground != null:
+			_rift_ground.omni_range = (float(cfg.get("rift_pool_radius_m", 4.0)) + 1.0) * gs
 	if _rift_ground != null:
 		var ge: Array = cfg.get("rift_ground_light", [0.0, 3.0])
 		_rift_ground.light_energy = lerpf(float(ge[0]), float(ge[1]), k) * keep * pulse

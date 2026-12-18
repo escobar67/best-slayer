@@ -99,8 +99,20 @@ static func tame_decor(decor: Node, cfg: Dictionary, fanal_x: float) -> int:
 			var sm := mi.material_override as ShaderMaterial
 			if sm != null and sm.get_shader_parameter("energy") != null:
 				sm = sm.duplicate() as ShaderMaterial
-				sm.set_shader_parameter("energy", float(sm.get_shader_parameter("energy")) * mult)
+				for param: StringName in [&"energy", &"core_energy"]:
+					if sm.get_shader_parameter(param) != null:
+						sm.set_shader_parameter(param, float(sm.get_shader_parameter(param)) * mult)
 				mi.material_override = sm
+	# Lampes des alcôves : froides et plus sourdes près des Fanaux (l'ambre des arcades se confondait avec l'adversaire)
+	if cfg.has("alcove_color") and decor.has_method("_alcoves"):
+		var warm := Color(str((decor.call("_alcoves") as Dictionary).get("light_color", "#DBEDFF")))
+		for l: OmniLight3D in decor.find_children("*", "OmniLight3D", true, false):
+			if l.name == &"PorteAlcove" or not l.light_color.is_equal_approx(warm):
+				continue
+			if forges != null and forges.is_ancestor_of(l):
+				continue
+			l.light_color = Color(str(cfg["alcove_color"]))
+			l.light_energy *= float(cfg.get("alcove_mult", 1.0))
 	# Néons sous les arcs : plus sourds et d'un gris chaud (juge v2 : l'ambre des tubes concurrençait le Fanal)
 	var nm := decor.get("neon") as StandardMaterial3D if "neon" in decor else null
 	if nm != null:
