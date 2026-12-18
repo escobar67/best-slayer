@@ -153,23 +153,28 @@ Règles : les couleurs de danger ne dépassent jamais 5 % de la surface du déco
 
 ## 7. UI/HUD Visual Direction
 
-> **Décision du créateur (2026-11-11)** : la référence visuelle du jeu devient le dossier `design/art/PNG/`
-> (« Cour des Astres Morts » : cour gothique sous l'orage, pierre pâle, tentures rouge sombre, fissures cyan, panneaux de
-> verre sombre aux bords brisés, logo en métal gravé, titres en capitales à empattements). L'interface suit déjà cette
-> direction (`src/ui/ui_theme.gd`, `assets/ui/astral/`). Les points ci-dessous et les sections 1 à 6 décrivent l'ancienne
-> direction « ferraille » et restent à réécrire ; les codes couleur de danger (section 4) restent valables.
+> **État au 2026-12-18.** Cette section remplace l'ancienne direction (« ferraille », puis « astrale » Cinzel + Inter,
+> puis style Céleste v2). Référence détaillée : `design/ux/style-interface.md`. La Fonderie n'est qu'**une** arène :
+> l'interface n'a pas d'identité de forge.
 
-- **HUD en écran** (pas diégétique) : plaques de métal peint aux coins biseautés, semi-transparentes ; centre de l'écran vide.
-- **Typographie** (décision de Juan David du 2026-12-02, remplace la direction « occulte futuriste » du 2026-11-15) :
-  deux familles OFL, les mêmes dans les deux styles d'interface. **Cinzel** pour les titres, noms de héros et de boss,
-  annonces et libellés courts (capitales romaines gravées ; ses minuscules sont des petites capitales) ; **Inter** pour
-  les boutons, les descriptions, aides, statistiques et tous les chiffres qui bougent (dégâts, ressources, chronomètre :
-  chiffres de même largeur). Cinzel est trop large pour un bouton de plus de trois mots. Contours fins (un contour épais
-  bouche les empattements). Détail des tailles : `design/ux/style-interface.md` § 3. Pirata One et Oxanium ne sont plus
-  affichées. Crédits et licences : `assets/ui/fonts/CREDITS.md`.
-- **Icônes** : silhouettes pleines sur fond rond, une couleur d'accent ; lisibles à 32 px.
-- **Animations d'interface** : rapides (≤ 0,15 s), légers rebonds ; les cartes d'objets « claquent » à l'apparition.
-- **Bannières** : texte très gros, court, avec une touche d'ironie dans le sous-titre.
+- **Style « sobre »** (demande de Juan David du 2026-12-14, « ultra kitsch » → refonte, PR 403) : cadres droits en verre
+  sombre mat, filet fin de 1 px, barre d'accent sur un bord pour l'état actif. Aucune étoile, arc, constellation,
+  losange ni halo. Le seul saturé de l'écran est du gameplay. Le style classique reste dans Options > Jeu.
+- **HUD en écran** (pas diégétique), centre de l'écran vide ; filets à la couleur froide de l'arène (choix D du
+  2026-12-14 dans `direction-artistique.md`) ; en multijoueur on garde le HUD solo et on allège seulement ce que le PvP
+  ajoute autour.
+- **Typographie** (choisie par un agent DA extérieur, 2026-12-14) : **Cormorant** pour les titres, noms de héros et de
+  boss ; **Source Sans 3** pour tout le reste (boutons, descriptions, chiffres). Marcellus SC, Barlow, Cinzel et Inter ne
+  sont plus utilisées. Crédits et licences : `assets/ui/fonts/CREDITS.md`.
+- **Fiche v3** (`hud.json > forged_hud.enabled`) : pause (`pause_sheet.gd`), level-up, forge (`forge_sheet.gd`, onglets
+  Arme et Objets), accueil. Rareté lue par la couleur **et** le libellé **et** la forme du cadre ; l'Unique garde une
+  lumière multicolore qui fait le tour de la carte. Textes ≥ 20 px dans la forge.
+- **Icônes peintes** (Gemini, détourées, 128 px) : héros, voies de forge, familles d'augments (`assets/ui/v3/`,
+  `assets/ui/cards/`), mutations (`forge_mut_*.png`), monnaies (`assets/ui/astral/res_*.png`), esquive. Recette :
+  détourage par luminance, recadrage, carré. Lisibles à 32 px.
+- **Animations d'interface** : rapides (≤ 0,15 s), skippables, respectent les réglages d'accessibilité.
+- **Noms** : jamais de blague dans les noms d'augments et d'objets ; titres de cartes sur une ligne.
+- **Bannières** : texte très gros et court.
 
 ## 8. Asset Standards
 
