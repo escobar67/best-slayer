@@ -225,6 +225,36 @@ func test_dead_fanal_puts_its_flame_out_and_drops_its_spire() -> void:
 	assert_bool((look.get_node("ColonneFumee") as CPUParticles3D).emitting).is_true()
 
 
+func test_fallen_spire_lies_on_its_side_on_the_ground_away_from_the_tower() -> void:
+	# Arrange (juge v2 : la flèche plantée à moitié dans les dalles se lisait en éventail de tiges)
+	var cfg: Dictionary = deb["fanal_look"]
+	var rest: Dictionary = cfg["collapse_spire_rest"]
+	# Act
+	var xf := Look.fallen_spire_xf(cfg)
+	# Assert : base posée (au-dessus du sol, sous son rayon), loin du pied, axe presque couché
+	assert_float(xf.origin.y).is_between(0.0, float(rest["base_r_m"]))
+	assert_float(Vector2(xf.origin.x, xf.origin.z).length()).is_equal_approx(float(rest["dist_m"]), 0.01)
+	var rise := rad_to_deg(asin(clampf(xf.basis.y.normalized().y, -1.0, 1.0)))
+	assert_float(rise).is_equal_approx(float(rest["rise_deg"]), 0.5)
+
+
+func test_dead_fanal_leaves_rubble_and_grounded_pinnacles() -> void:
+	# Arrange
+	var f := _fanal()
+	var look: Node3D = f.get("look")
+	# Act
+	look.call("collapse", true)
+	_settle(look)
+	# Assert : éboulis visibles ; pinacles à terre, plus en l'air (juge v2 : bloc flottant à 1,5 m)
+	var rubble := look.find_children("Eboulis_*", "MeshInstance3D", false, false)
+	assert_int(rubble.size()).is_equal((deb["fanal_look"]["collapse_rubble"] as Array).size())
+	for r: Node in rubble:
+		assert_bool((r as Node3D).visible).is_true()
+	for i in 3:
+		var pin := look.get_node("Fixe/pinacle_%d" % i) as Node3D
+		assert_float(pin.position.y).override_failure_message("pinacle %d en l'air" % i).is_less(0.6)
+
+
 func test_both_teams_get_the_same_tower_facing_the_centre() -> void:
 	var lr: Node3D = _fanal("rouge").get("look")
 	var lb: Node3D = _fanal("bleu").get("look")

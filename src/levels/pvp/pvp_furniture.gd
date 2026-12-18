@@ -143,9 +143,14 @@ static func emblem(ally: bool, color: Color, size: float, layout: Dictionary) ->
 	m.shader = BANNER_SHADER
 	m.set_shader_parameter("ally", ally)
 	# drap : la couleur d'équipe éteinte (grande surface désaturée, DA § 3) ; broderie : la couleur franche
+	# `emblem.cloth` / `emblem.charge` (ally, enemy) fixent la paire du drap et de la broderie ; sinon dérivées de `color`
+	var side := "ally" if ally else "enemy"
 	var dark := float(cfg.get("cloth_darken", 0.45))
-	m.set_shader_parameter("cloth_tint", color.darkened(dark).lerp(Color(0.1, 0.105, 0.12), 0.35))
-	m.set_shader_parameter("charge_color", color)
+	var cloth_c: Dictionary = cfg.get("cloth", {})
+	var charge_c: Dictionary = cfg.get("charge", {})
+	m.set_shader_parameter("cloth_tint", Color(str(cloth_c[side])) if cloth_c.has(side)
+		else color.darkened(dark).lerp(Color(0.1, 0.105, 0.12), 0.35))
+	m.set_shader_parameter("charge_color", Color(str(charge_c[side])) if charge_c.has(side) else color)
 	m.set_shader_parameter("charge_glow", float(cfg.get("glow", 0.35)))
 	m.set_shader_parameter("aspect", aspect)
 	m.set_shader_parameter("noise_tex", NOISE_TEX)

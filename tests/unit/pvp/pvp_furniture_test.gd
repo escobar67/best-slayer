@@ -188,6 +188,24 @@ func test_team_marks_are_cloth_banners_with_a_scanned_wool_texture() -> void:
 	assert_float(tint.get_luminance()).is_less(Color("#E8A25A").get_luminance() * 0.6)
 
 
+func test_banner_pairs_read_by_value_without_glowing() -> void:
+	# Arrange (juge v2 : bouclier pâle sur drap bleu-nuit, losange bronze sur drap brun ; broderie à peine lumineuse)
+	var cfg := _layout_cfg()
+	var em: Dictionary = cfg["emblem"]
+	# Act
+	var mine: Node3D = auto_free(PvpFurniture.emblem(true, Color("#BCD0E6"), 1.2, cfg))
+	var theirs: Node3D = auto_free(PvpFurniture.emblem(false, Color("#E8A25A"), 1.2, cfg))
+	# Assert
+	for pair: Array in [[mine, "ally"], [theirs, "enemy"]]:
+		var m := ((pair[0] as Node3D).get_node("Drap") as MeshInstance3D).material_override as ShaderMaterial
+		var cloth: Color = m.get_shader_parameter("cloth_tint")
+		var charge: Color = m.get_shader_parameter("charge_color")
+		assert_str(cloth.to_html(false)).is_equal(Color(str(em["cloth"][pair[1]])).to_html(false))
+		assert_str(charge.to_html(false)).is_equal(Color(str(em["charge"][pair[1]])).to_html(false))
+		assert_float(charge.get_luminance() - cloth.get_luminance()).is_greater(0.15)
+		assert_float(float(m.get_shader_parameter("charge_glow"))).is_less_equal(0.4)
+
+
 func test_each_tower_carries_its_own_team_banners() -> void:
 	var l := _built()
 	l.call("set_team_view", "bleu", Color("#BCD0E6"), Color("#E8A25A"))

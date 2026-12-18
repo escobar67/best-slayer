@@ -101,6 +101,12 @@ static func tame_decor(decor: Node, cfg: Dictionary, fanal_x: float) -> int:
 				sm = sm.duplicate() as ShaderMaterial
 				sm.set_shader_parameter("energy", float(sm.get_shader_parameter("energy")) * mult)
 				mi.material_override = sm
+	# Néons sous les arcs : plus sourds et d'un gris chaud (juge v2 : l'ambre des tubes concurrençait le Fanal)
+	var nm := decor.get("neon") as StandardMaterial3D if "neon" in decor else null
+	if nm != null:
+		nm.emission_energy_multiplier *= float(cfg.get("neon_mult", 1.0))
+		if cfg.has("neon_color"):
+			nm.emission = Color(str(cfg["neon_color"]))
 	return cut
 
 

@@ -79,9 +79,30 @@ var _plume: CPUParticles3D
 var _smokes: Array[CPUParticles3D] = []
 var _column: CPUParticles3D
 var _burst: CPUParticles3D
+## Éboulis au pied de la tour tombée (`collapse_rubble`) et leur taille finale.
+var _rubble: Array[MeshInstance3D] = []
+var _rubble_size: Array[Vector3] = []
 
 
 # --- Règles d'aspect (pures, testées) -------------------------------------------------------------
+
+## Pose finale de la flèche tombée, dans le repère de la tour (`collapse_spire_rest`) : base à `dist_m` du centre
+## dans la direction `dir_deg` (0 = +X, sens trigonométrique vu de dessus), couchée sur un flanc (axe relevé de
+## `rise_deg`, le demi-angle du cône), enfoncée de `sink_m`, roulée de `roll_deg`.
+## Exemple : dist 4,2, rise 34°, base_r 1,8 → centre de la base à 1,8 × cos 34° − sink au-dessus du sol.
+static func fallen_spire_xf(c: Dictionary) -> Transform3D:
+	var r: Dictionary = c.get("collapse_spire_rest", {})
+	var a := deg_to_rad(float(r.get("dir_deg", 40.0)))
+	var out := Vector3(cos(a), 0.0, -sin(a))
+	var rise := deg_to_rad(float(r.get("rise_deg", 34.0)))
+	var axis := (out * cos(rise) + Vector3.UP * sin(rise)).normalized()
+	# base du cône : le flanc inférieur touche le sol, centre de la base à rayon × cos(rise)
+	var h := float(r.get("base_r_m", 1.8)) * cos(rise) - float(r.get("sink_m", 0.2))
+	var side := axis.cross(Vector3.UP).normalized()
+	var b := Basis(side, axis, side.cross(axis)).orthonormalized()
+	b = Basis(axis, deg_to_rad(float(r.get("roll_deg", 20.0)))) * b
+	return Transform3D(b, out * float(r.get("dist_m", 4.2)) + Vector3.UP * h)
+
 
 ## Hauteur (m) atteinte par la Faille au cran `p_notch`. Exemple (0,5 → 7,2 m, 10 crans) : cran 5 → 3,85 m.
 static func notch_height(p_notch: int, c: Dictionary) -> float:
@@ -225,6 +246,7 @@ func build(p_cfg: Dictionary) -> bool:
 	_spire = _head.get_node_or_null("fleche") as Node3D
 	if _spire != null:
 		_spire_rest = _spire.transform
+		_spire_shell()
 	for i in 8:
 		var cb := _static.get_node_or_null("contrefort_%d" % i) as Node3D
 		if cb == null:
@@ -254,8 +276,52 @@ func build(p_cfg: Dictionary) -> bool:
 	_build_flame()
 	_build_lights()
 	_build_particles()
+	_build_rubble()
 	_apply()
 	return true
+
+
+## Pans pleins de la flèche (`spire_shell` : rayon de base, hauteur, côtés), sous les arêtiers du modèle : les faces du
+## cône du GLB ne se voyaient que de l'intérieur, la flèche se lisait en squelette (et en éventail de tiges, tombée).
+func _spire_shell() -> void:
+	var sh: Dictionary = cfg.get("spire_shell", {})
+	if sh.is_empty():
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "Pans"
+	var cm := CylinderMesh.new()
+	cm.bottom_radius = float(sh.get("base_r_m", 1.75))
+	cm.top_radius = float(sh.get("top_r_m", 0.05))
+	cm.height = float(sh.get("height_m", 2.67))
+	cm.radial_segments = int(sh.get("sides", 8))
+	cm.rings = 1
+	cm.cap_top = false
+	mi.mesh = cm
+	mi.position.y = cm.height * 0.5
+	mi.rotation.y = deg_to_rad(float(sh.get("turn_deg", 22.5)))
+	mi.material_override = _material("pierre")
+	_spire.add_child(mi)
+
+
+## Éboulis de la chute (`collapse_rubble` : [x, z, taille m] dans le repère de la tour), cachés tant qu'elle tient.
+## Blocs de pierre de la tour, orientés par leur rang (sans hasard).
+func _build_rubble() -> void:
+	var list: Array = cfg.get("collapse_rubble", [])
+	for i in list.size():
+		var e: Array = list[i]
+		var mi := MeshInstance3D.new()
+		mi.name = "Eboulis_%d" % i
+		var bm := BoxMesh.new()
+		bm.size = Vector3(1.0, 0.62, 0.8)
+		mi.mesh = bm
+		mi.material_override = _material("pierre")
+		var sz := float(e[2])
+		mi.position = Vector3(float(e[0]), sz * 0.22, float(e[1]))
+		mi.rotation = Vector3(0.35 * sin(i * 2.1), i * 1.37, 0.4 * cos(i * 1.7))
+		mi.visible = false
+		add_child(mi)
+		_rubble.append(mi)
+		_rubble_size.append(Vector3.ONE * sz)
 
 
 static func _reparent(node: Node3D, to: Node3D) -> void:
@@ -426,7 +492,9 @@ func _apply() -> void:
 	for i in _pinnacles.size():
 		var t := _ease(_pin_t[i])
 		var tip := deg_to_rad(float(cfg.get("silhouette_pinnacle_deg", 95.0))) * _ease(minf(_pin_t[i] * 2.0, 1.0))
-		var drop := float(cfg.get("silhouette_pinnacle_drop_m", 4.6)) * t * t
+		# le pinacle finit posé au sol (`silhouette_pinnacle_rest_m` au-dessus des dalles), jamais en l'air
+		var drop := maxf(_pin_rest[i].origin.y - float(cfg.get("silhouette_pinnacle_rest_m", 0.3)), 0.0) * t * t \
+			if cfg.has("silhouette_pinnacle_rest_m") else float(cfg.get("silhouette_pinnacle_drop_m", 4.6)) * t * t
 		_pinnacles[i].transform = _pin_rest[i] * Transform3D(Basis(Vector3(0, 0, 1), -tip) * Basis(Vector3(1, 0, 0), 0.4 * t),
 			Vector3(0.9 * t, -drop, 0.2 * t))
 	if _spire != null:
@@ -438,6 +506,17 @@ func _apply() -> void:
 		var off := Vector3(float(throw[0]), 0.0, float(throw[1])) * dead
 		_spire.transform = _spire_rest * Transform3D(Basis(Vector3(1, 0, 0.35).normalized(), lean), Vector3(0.0, -sink, 0.0))
 		_spire.position += off
+		# Fin de chute (juge v2) : la flèche finit d'UN bloc, couchée sur son flanc au sol, un peu enfoncée — jamais
+		# plantée à moitié dans les dalles (ses arêtiers en éventail)
+		if dead > 0.0 and _head != null and cfg.has("collapse_spire_rest"):
+			var land := fallen_spire_xf(cfg)
+			var head_xf := Transform3D(Basis(Vector3(0.35, 0, 1).normalized(),
+				deg_to_rad(float(cfg.get("collapse_head_tilt_deg", 0.0))) * dead), _head.position)
+			var to := head_xf.affine_inverse() * land
+			_spire.transform = _spire.transform.interpolate_with(to, _ease(clampf(dead * 1.4 - 0.4, 0.0, 1.0)))
+	for i in _rubble.size():
+		_rubble[i].visible = dead > 0.05
+		_rubble[i].scale = _rubble_size[i] * _ease(clampf(dead * 1.6 - 0.6, 0.0, 1.0))
 	if _head != null:
 		# Lanterne qui penche sur sa cage quand le Fanal tombe (silhouette cassée, lisible de loin)
 		var tilt := deg_to_rad(float(cfg.get("collapse_head_tilt_deg", 0.0))) * dead

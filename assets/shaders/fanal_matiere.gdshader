@@ -47,6 +47,12 @@ uniform float rift_front = 0.45;
 uniform float rift_scale = 2.6;
 // Demi-largeur des veines, en part de cellule (0,028 ≈ 1 cm ; 0,05 ≈ 10 cm de large à rift_scale 0,95)
 uniform float rift_width = 0.028;
+// Bord sombre des veines (halo étroit) et part des arêtes de cellule ouvertes (0 à 1 : moins = veines plus rares)
+uniform vec3 rift_edge : source_color = vec3(0.23, 0.08, 0.4);
+uniform float rift_keep = 0.55;
+// Gradient le long de la montée : au pied, veines larges et vives ; vers le front, fines et sourdes (part 0 à 1)
+uniform float rift_top_width = 0.25;
+uniform float rift_top_gain = 0.35;
 
 varying float world_y;
 
@@ -153,17 +159,21 @@ void fragment() {
 		cuv += (vec2(vnoise(cuv * 0.7 + 3.1), vnoise(cuv * 0.7 + 17.3)) - 0.5) * 0.9;
 		float c = crack(cuv);
 		// une arête sur deux environ : des veines qui courent, pas un pavage
-		float keep = step(0.45, hash2(floor(cuv * 1.7) + 23.0).x);
-		// largeur et éclat qui varient le long de la veine (de rift_width à un cinquième)
+		float keep = step(1.0 - rift_keep, hash2(floor(cuv * 1.7) + 23.0).x);
+		// part de la montée : 0 au pied, 1 au front
+		float hf = clamp(y / max(rift_height, 0.5), 0.0, 1.0);
+		// largeur et éclat qui varient le long de la veine (de rift_width à un cinquième), plus fines en montant
 		float taper = vnoise(cuv * 2.3 + 7.0);
-		float w = rift_width * mix(0.2, 1.0, taper);
+		float w = rift_width * mix(0.2, 1.0, taper) * mix(1.0, rift_top_width, hf);
 		float vein = (1.0 - smoothstep(w * 0.45, w, c)) * keep * mix(0.45, 1.2, taper);
-		float halo = (1.0 - smoothstep(w, w * 2.0, c)) * keep * 0.25;
-		float fine = (1.0 - smoothstep(0.0, 0.012, crack(UV * rift_scale * 2.7 + 5.0))) * step(0.6, hash2(floor(UV * rift_scale * 2.0)).y);
-		float front = smoothstep(0.0, 0.18, under) * (1.0 - smoothstep(0.18, 0.75, under));
+		float halo = (1.0 - smoothstep(w, w * 2.2, c)) * keep;
+		float fine = (1.0 - smoothstep(0.0, 0.01, crack(UV * rift_scale * 2.7 + 5.0))) * step(0.7, hash2(floor(UV * rift_scale * 2.0)).y);
+		float front = smoothstep(0.0, 0.18, under) * (1.0 - smoothstep(0.18, 1.0, under));
 		float breath = 0.8 + 0.2 * sin(TIME * 1.9 + y * 2.0);
-		em += rift_color * rift_energy * rift_mask * zone * ((vein + halo) * (0.6 + 1.6 * front) + fine * 0.3 * front) * breath;
-		ALBEDO = mix(ALBEDO, ALBEDO * vec3(0.85, 0.8, 0.92), zone * 0.35 * rift_mask);
+		float gain = rift_energy * rift_mask * zone * mix(1.0, rift_top_gain, hf) * breath;
+		em += (rift_color * (vein * (0.7 + 1.2 * front) + fine * 0.3 * front) + rift_edge * halo * 0.6) * gain;
+		// la pierre reste visible : seul le lit de la veine s'assombrit (fissure ouverte), jamais toute la zone
+		ALBEDO = mix(ALBEDO, ALBEDO * 0.35, clamp(vein + halo * 0.5, 0.0, 1.0) * zone * rift_mask);
 	}
 	EMISSION = em;
 }
