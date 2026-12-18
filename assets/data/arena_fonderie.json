@@ -17,6 +17,10 @@
 	"alcoves": {"back_color": "#22272E", "back_roughness": 0.95, "light_color": "#E8A25A", "light_energy": 2.8, "light_range": 9.5, "light_attenuation": 1.7, "light_specular": 0.4, "light_fog_energy": 1.5, "light_z": 2.6, "light_drop": 0.6, "neon_color": "#E8A25A", "neon_emission": 3.2, "neon_radius": 0.035},
 	"_sky": "Ciel couvert (fonderie_ciel.gdshader) : couleurs zenith, horizon, cloud_lit, cloud_dark, ground, sun_glow ; cover (0 à 1), cover_softness, cloud_scale, cloud_offset, sun_strength ; clé absente = ancien dégradé.",
 	"sky": {"zenith": "#2C323C", "horizon": "#6E7581", "cloud_lit": "#8C929B", "cloud_dark": "#383E48", "ground": "#1C1F24", "sun_glow": "#B4AC9E", "cover": 0.8, "cover_softness": 0.24, "cloud_scale": 1.1, "cloud_offset": 3.0, "sun_strength": 0.35},
+	"_castle": "Château lointain (fonderie_decor.gd > _castle) : lit_every = une meurtrière sur n éclairée de l'intérieur (0 = aucune), window_color, window_energy (lueur sous le seuil du bloom).",
+	"castle": {"lit_every": 4, "window_color": "#E8A25A", "window_energy": 0.8},
+	"_wall_details": "Modénature des murs côté cour (fonderie_decor.gd > _wall_details) : corbel_step_m = pas des corbeaux sous la corniche (m) ; rubble_piles = tas d'éboulis au pied du muret, par côté.",
+	"wall_details": {"corbel_step_m": 1.05, "rubble_piles": 9},
 	"_relief": "Relief de la pierre (stone_relief.gd) : floor (sol) et stone (arcades, socles) ; bevel_m / bevel_strength, warp, grain_m / grain_strength, stain_m / stain_dark, edge_wear ; stone.scan, scans (far, rust, steel, dark = fond des alcôves) : matières scannées CC0 ; présentation seule.",
 	"relief": {
 		"floor": {"bevel_m": 0.07, "bevel_strength": 0.9, "warp": 0.04, "grain_m": 0.8, "grain_strength": 0.45, "stain_m": 6.0, "stain_dark": 0.3, "edge_wear": 0.22},
