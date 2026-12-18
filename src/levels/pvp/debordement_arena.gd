@@ -11,6 +11,8 @@ extends Node3D
 
 const GameData := preload("res://src/core/game_data.gd")
 const DebordementLayout := preload("res://src/levels/pvp/debordement_layout.gd")
+const DebordementYard := preload("res://src/levels/pvp/debordement_yard.gd")
+const PvpFurniture := preload("res://src/levels/pvp/pvp_furniture.gd")
 
 ## Vrai : 2v2 (1 et 3 rouges contre 2 et 4 bleus) ; faux : duel 1v1 (scène d'essai seulement).
 @export var two_vs_two := true
@@ -63,6 +65,11 @@ func _ready() -> void:
 	layout.build(data.get("layout", {}), (GameData.get_domain("pvp").get("modes", {}) as Dictionary).get("debordement", {}),
 		float(data.get("half", 30.0)), mats)
 	layout.set_meta("half", float(data.get("half", 30.0)))
+	# objets au sol de la cour (voies de wagonnets, éclats) : sans collision, fusionnés (`arena_debordement.json > yard`)
+	if decor != null:
+		var fer := PvpFurniture.material("fer", (data.get("layout", {}) as Dictionary).get("materials", {}))
+		DebordementYard.build(layout, data.get("yard", {}),
+			{"rail": fer, "sleeper": decor.get("rust"), "debris": decor.get("stone")})
 
 
 func _exit_tree() -> void:

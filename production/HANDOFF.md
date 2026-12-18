@@ -4203,6 +4203,10 @@
   Forme des décors (PR suivante) : chaperons des créneaux, corbeaux de mâchicoulis, cordons (`fonderie_decor.gd >
   _wall_details`), château avec talus, contreforts et fenêtres éclairées (`castle > lit_every`), éboulis au pied du
   muret sans collision (`wall_details > rubble_piles`, hachage fixe `_h01`, pas de tirage global). data_version 277.
+  PR 445 (fusionnée) : à 80 m, 6 travées faisaient monter les ogives au-dessus du mur (triangles clairs sur le ciel) →
+  `FonderieDecor.bay_count(half, bays)` (10 travées au Débordement) ; château écarté (× half/24) ; vapeur éclairée.
+  Cour du Débordement (PR suivante) : voies de wagonnets et tas d'éclats sans collision (`debordement_yard.gd`,
+  `arena_debordement.json > yard`). data_version 278. Vues `voies`, `fond-tele` de `capture_pvp_arene.gd`.
 - 2026-12-18 (Claude, fil « Remplacer la Foreuse par Le Fanal ») :
   **Fumée du Fanal et matières scannées** (demande de Juan David : fumée « trop noire, pas assez réaliste », matériaux
   téléchargés sur l'arène, le décor et la tour). Fumée éclairée grise en volutes (`fanal_look.gd > billow_image`,
