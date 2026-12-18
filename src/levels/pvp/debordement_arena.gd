@@ -103,6 +103,23 @@ static func tame_decor(decor: Node, cfg: Dictionary, fanal_x: float) -> int:
 					if sm.get_shader_parameter(param) != null:
 						sm.set_shader_parameter(param, float(sm.get_shader_parameter(param)) * mult)
 				mi.material_override = sm
+	# Braseros éteints près des Fanaux (`forge_cold_m`) : le feu orange de l'alcôve volait le regard à la tour
+	var cold := float(cfg.get("forge_cold_m", 0.0))
+	if forges != null and cold > 0.0:
+		for n: Node3D in forges.find_children("*", "Node3D", true, false):
+			if not (n is OmniLight3D or (n is MeshInstance3D and (n as MeshInstance3D).material_override is ShaderMaterial
+					and ((n as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("core_energy") != null)):
+				continue
+			if not n.is_inside_tree():
+				continue
+			var q := n.global_position
+			for fx: float in [-fanal_x, fanal_x]:
+				if Vector2(q.x - fx, q.z).length() < cold:
+					if n is OmniLight3D:
+						n.set_meta(&"base_energy", 0.0)
+						(n as OmniLight3D).light_energy = 0.0
+					n.visible = false
+					break
 	# Lampes des alcôves : froides et plus sourdes près des Fanaux (l'ambre des arcades se confondait avec l'adversaire)
 	if cfg.has("alcove_color") and decor.has_method("_alcoves"):
 		var warm := Color(str((decor.call("_alcoves") as Dictionary).get("light_color", "#DBEDFF")))
