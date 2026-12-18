@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-18 (Claude, `/bs-avance`, branche `claude/debordement-80m-*`, au-dessus de la PR 435) : **cour du Débordement
+  agrandie de 60 à 80 m** (choix de Juan David sur carte : « Agrandir de 33 % » ; avant, chaque moitié, 2 héros et
+  jusqu'à 30 monstres, était plus petite que La Fonderie solo). `arena_debordement.json` : half 40, Fanal à 32 m,
+  départs à 25, Brèches à ±25, socles, îlots et sol mouillé à l'échelle ; fosse du boss inchangée (r 11).
+  `pvp.json` : cadeau `drop_x` 19 et couloirs ±11, retrait du mini-boss 13 m. Le décor suit `half`. Piège trouvé :
+  les murs de collision de l'arène héritée (`arena.tscn`, 30,5 m) restaient actifs et coupaient chaque moitié d'une
+  ligne invisible → `fonderie_terrain.gd > _hide_inherited_bounds` les désactive quand la cour les dépasse (test
+  `debordement_lot4_test > test_court_has_no_invisible_wall…` vu rouge sur WallW puis vert). Tests
+  `tests/unit/pvp/debordement_size_test.gd` ; points de caméra du test lot 4 et vues de `capture_pvp_arene.gd` recalés.
+  930 tests (pvp, data, levels, vfx, integration pvp/levels/net, fonderie_layout) verts. data_version 272. Captures :
+  `production/qa/evidence/pvp-arene-80m/`. À juger en jeu : temps de marche jusqu'au Fanal, plafond de 30 monstres
+  par moitié (plus clairsemés), images/s sur PC (décor plus long), fosse peut-être à grossir (r 13).
 - 2026-12-18 (Claude, `/bs-avance`, branche `claude/project-thread-g25eos`, PR 435) : **les envois du Débordement ne
   naissent plus derrière le Fanal** (reste noté au lot 8). Cause : le couloir 0 (z = 0) de `send_arrival` posait le
   centre à x = ±26, derrière le Fanal (x = ±24, étriers jusqu'à 4,3 m) : la Meute naissait à 0,5 m de son axe, dans
