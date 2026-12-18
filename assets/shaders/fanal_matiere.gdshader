@@ -45,15 +45,46 @@ uniform float rift_mask = 0.0;
 uniform float rift_energy = 1.0;
 uniform float rift_front = 0.45;
 uniform float rift_scale = 2.6;
+// Demi-largeur des veines, en part de cellule (0,028 ≈ 1 cm ; 0,05 ≈ 10 cm de large à rift_scale 0,95)
+uniform float rift_width = 0.028;
+// Bord sombre des veines (halo étroit) et part des arêtes de cellule ouvertes (0 à 1 : moins = veines plus rares)
+uniform vec3 rift_edge : source_color = vec3(0.23, 0.08, 0.4);
+uniform float rift_keep = 0.55;
+// Pression (0 à 1) : la part des veines ouvertes et leur largeur croissent avec elle (`rift_keep_hi` à 100 %)
+uniform float rift_pressure = 1.0;
+uniform float rift_keep_hi = 0.55;
+// Gradient le long de la montée : au pied, veines larges et vives ; vers le front, fines et sourdes (part 0 à 1)
+uniform float rift_top_width = 0.25;
+uniform float rift_top_gain = 0.35;
+// Ruine (Fanal tombé, juge v7) : au-dessus de `ruin_cut` (m au-dessus de `ground_y`), la pierre est arrachée selon une
+// cassure dentelée (`ruin_jag` m d'amplitude) ; juste sous la cassure, pierre fraîche plus claire (`ruin_fresh`)
+uniform float ruin_cut = 1000.0;
+uniform float ruin_jag = 1.1;
+uniform float ruin_jag_scale = 1.6;
+uniform vec3 ruin_fresh : source_color = vec3(0.62, 0.6, 0.56);
+// lanterne éteinte : suie de la flamme morte, en taches (0 = propre ; juge v10 : la tête tombée restait pâle)
+uniform float soot = 0.0;
+uniform vec3 soot_color : source_color = vec3(0.07, 0.072, 0.08);
 
 varying float world_y;
+varying vec2 world_xz;
 
 void vertex() {
-	world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_y = wp.y;
+	world_xz = wp.xz;
 }
 
 vec2 hash2(vec2 p) {
 	return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
+}
+
+// Bruit de valeur lissé (0 à 1) : tord les cellules et fait varier largeur et éclat des veines.
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash2(i).x, hash2(i + vec2(1.0, 0.0)).x, u.x), mix(hash2(i + vec2(0.0, 1.0)).x, hash2(i + vec2(1.0)).x, u.x), u.y);
 }
 
 // Distance au bord de cellule de Voronoï le plus proche (0 sur la fissure).
@@ -89,6 +120,12 @@ float crack(vec2 p) {
 }
 
 void fragment() {
+	// Cassure : bruit lent (grands crocs) + bruit par cellule (éclats), jamais une coupe droite
+	float jag = (vnoise(world_xz * ruin_jag_scale) - 0.5) * ruin_jag + (hash2(floor(world_xz * 3.0) + 5.0).x - 0.5) * 0.3;
+	float above = world_y - ground_y - (ruin_cut + jag);
+	if (above > 0.0) {
+		discard;
+	}
 	vec2 uv = UV * uv_scale;
 	vec3 t = texture(albedo_tex, uv).rgb;
 	float lum = dot(t, vec3(0.299, 0.587, 0.114));
@@ -139,15 +176,32 @@ void fragment() {
 		float under = rift_height + wob - y;
 		float zone = smoothstep(-0.05, 0.25, under);
 		vec2 cuv = UV * rift_scale + vec2(0.0, 0.37);
+		// cellules tordues par un bruit lent : des fissures qui serpentent, pas un carrelage (juge v2 du 2026-12-18)
+		cuv += (vec2(vnoise(cuv * 0.7 + 3.1), vnoise(cuv * 0.7 + 17.3)) - 0.5) * 0.9;
 		float c = crack(cuv);
 		// une arête sur deux environ : des veines qui courent, pas un pavage
-		float keep = step(0.45, hash2(floor(cuv * 1.7) + 23.0).x);
-		float vein = (1.0 - smoothstep(0.0, 0.028, c)) * keep;
-		float fine = (1.0 - smoothstep(0.0, 0.012, crack(UV * rift_scale * 2.7 + 5.0))) * step(0.6, hash2(floor(UV * rift_scale * 2.0)).y);
-		float front = smoothstep(0.0, 0.18, under) * (1.0 - smoothstep(0.18, 0.75, under));
+		float keep = step(1.0 - mix(rift_keep, rift_keep_hi, rift_pressure), hash2(floor(cuv * 1.7) + 23.0).x);
+		// part de la montée : 0 au pied, 1 au front
+		float hf = clamp(y / max(rift_height, 0.5), 0.0, 1.0);
+		// largeur et éclat qui varient le long de la veine (de rift_width à un cinquième), plus fines en montant
+		float taper = vnoise(cuv * 2.3 + 7.0);
+		float w = rift_width * mix(0.2, 1.0, taper) * mix(1.0, rift_top_width, hf) * mix(0.6, 1.0, rift_pressure);
+		float vein = (1.0 - smoothstep(w * 0.45, w, c)) * keep * mix(0.45, 1.2, taper);
+		float halo = (1.0 - smoothstep(w, w * 2.2, c)) * keep;
+		float fine = (1.0 - smoothstep(0.0, 0.01, crack(UV * rift_scale * 2.7 + 5.0))) * step(0.7, hash2(floor(UV * rift_scale * 2.0)).y);
+		float front = smoothstep(0.0, 0.18, under) * (1.0 - smoothstep(0.18, 1.0, under));
 		float breath = 0.8 + 0.2 * sin(TIME * 1.9 + y * 2.0);
-		em += rift_color * rift_energy * rift_mask * zone * (vein * (0.45 + 1.6 * front) + fine * 0.3 * front) * breath;
-		ALBEDO = mix(ALBEDO, ALBEDO * vec3(0.85, 0.8, 0.92), zone * 0.35 * rift_mask);
+		float gain = rift_energy * rift_mask * zone * mix(1.0, rift_top_gain, hf) * breath;
+		em += (rift_color * (vein * (0.7 + 1.2 * front) + fine * 0.3 * front) + rift_edge * halo * 0.6) * gain;
+		// la pierre reste visible : seul le lit de la veine s'assombrit (fissure ouverte), jamais toute la zone
+		ALBEDO = mix(ALBEDO, ALBEDO * 0.35, clamp(vein + halo * 0.5, 0.0, 1.0) * zone * rift_mask);
 	}
+	// arête de cassure : pierre fraîche, mate, sur les 25 derniers centimètres
+	float fresh = smoothstep(-0.25, 0.0, above) * step(ruin_cut, 500.0);
+	ALBEDO = mix(ALBEDO, ruin_fresh, fresh * 0.6);
+	ROUGHNESS = mix(ROUGHNESS, 0.95, fresh);
+	float smudge = soot * (0.55 + 0.45 * vnoise(UV * 1.7 + 11.0));
+	ALBEDO = mix(ALBEDO, soot_color, smudge);
+	ROUGHNESS = mix(ROUGHNESS, 1.0, smudge);
 	EMISSION = em;
 }

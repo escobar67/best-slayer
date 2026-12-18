@@ -13,6 +13,7 @@ extends Node3D
 const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
 const FanalScript := preload("res://src/gameplay/pvp/fanal.gd")
 const PvpFurniture := preload("res://src/levels/pvp/pvp_furniture.gd")
+const Ramparts := preload("res://src/levels/pvp/debordement_ramparts.gd")
 
 ## Calque des Brèches ouvertes : bloque seulement les monstres (bit 6).
 const ENEMY_ONLY_LAYER := Rules.ENEMY_ONLY_LAYER
@@ -151,6 +152,12 @@ func build(layout: Dictionary, deb: Dictionary, half: float, mats: Dictionary = 
 		f.position = Rules.fanal_pos(team, layout)
 		fanaux[team] = f
 		_standards(team, f.position)
+	_centre_line(half)
+	# Remparts : contreforts, corbeaux et bannières de chaque moitié (sur le décor de la Fonderie seulement)
+	if decor != null:
+		var rcfg: Dictionary = _layout.get("ramparts", {})
+		var slots := Ramparts.build(self, half, int(decor.get("bays")), decor.get("stone"), rcfg)
+		_rampart_banners(slots, float(rcfg.get("banner_size", 1.3)))
 	set_team_view(Rules.TEAMS[0], Color("#BCD0E6"), Color("#E8A25A"))
 	set_breaches(false)
 
@@ -320,7 +327,8 @@ func _barrier(center: Vector3, width: float, yaw: float) -> void:
 	for side_s: float in [-1.0, 1.0]:
 		var px := side_s * (width * 0.5 + 0.28)
 		_part(body, Vector3(0.75, 0.4, 0.95), Vector3(px, 0.2, 0.0), _frame_mat)
-		_part(body, Vector3(0.48, post_h, 0.7), Vector3(px, post_h * 0.5, 0.0), _bar_mat)
+		# fût en pierre grise (juge extérieur du 2026-12-18 : le fer lisse virait au rose sous les lumières de la Brèche)
+		_part(body, Vector3(0.48, post_h, 0.7), Vector3(px, post_h * 0.5, 0.0), _stone_mat)
 		_part(body, Vector3(0.66, 0.26, 0.86), Vector3(px, post_h + 0.13, 0.0), _frame_mat)
 		for face: float in [-1.0, 1.0]:
 			_part(body, Vector3(0.05, post_h - 1.2, 0.02), Vector3(px - side_s * 0.12, 0.45 + (post_h - 1.2) * 0.5, face * 0.36), _tip_mat)
@@ -328,12 +336,14 @@ func _barrier(center: Vector3, width: float, yaw: float) -> void:
 	# Plaque d'équipe sur le linteau des Brèches du mur droit : chaque face annonce la moitié d'en face
 	if absf(center.x) < 0.01:
 		var esize := float((_layout.get("emblem", {}) as Dictionary).get("gate_size", 0.9))
-		# panneau de fer entre les deux plaques : de chaque moitié, on ne voit que la sienne
-		_part(body, Vector3(esize * 1.2, esize * 1.2, 0.14), Vector3(0.0, post_h + 0.25 + esize * 0.5, 0.0), _bar_mat)
+		var aspect := float((_layout.get("emblem", {}) as Dictionary).get("banner_aspect", 1.8))
+		# panneau de fer entre les deux bannières : de chaque moitié, on ne voit que la sienne
+		var panel_h := esize * aspect * 0.6
+		_part(body, Vector3(esize * 1.2, panel_h, 0.14), Vector3(0.0, post_h + 0.25 + panel_h * 0.5, 0.0), _bar_mat)
 		for team: String in Rules.TEAMS:
-			# vue de la moitié de `team`, la plaque montre l'autre équipe
+			# vue de la moitié de `team`, la bannière montre l'autre équipe ; elle pend du haut du panneau
 			var slot := Node3D.new()
-			slot.position = Vector3(0.0, post_h + 0.25 + esize * 0.5, 0.2 * Rules.side(team))
+			slot.position = Vector3(0.0, post_h + 0.25 + panel_h, 0.12 * Rules.side(team))
 			slot.rotation.y = PI if Rules.side(team) > 0.0 else 0.0
 			body.add_child(slot)
 			_emblem_slots.append({"node": slot, "team": Rules.other(team), "size": esize})
@@ -383,7 +393,7 @@ func _pier(at: Vector2, ang: float, cap: Material) -> void:
 	holder.add_child(top)
 
 
-## Étendards de fer de part et d'autre du Fanal de `team` (`layout.emblem`) : mât, potence, plaque d'équipe face au
+## Étendards de fer de part et d'autre du Fanal de `team` (`layout.emblem`) : mât, potence, bannière d'équipe face au
 ## centre de l'arène. Collision fine sur le calque 1 (on ne traverse pas le mât).
 func _standards(team: String, at: Vector3) -> void:
 	var cfg: Dictionary = _layout.get("emblem", {})
@@ -407,7 +417,7 @@ func _standards(team: String, at: Vector3) -> void:
 		body.add_child(cs)
 		_part(body, Vector3(0.7, 0.3, 0.7), Vector3(0.0, 0.15, 0.0), _stone_mat)
 		_part(body, Vector3(0.16, mast_h, 0.16), Vector3(0.0, mast_h * 0.5, 0.0), _bar_mat)
-		_part(body, Vector3(0.1, 0.1, size * 0.9), Vector3(0.0, mast_h - 0.1, 0.0), _bar_mat)   # potence
+		_part(body, Vector3(0.1, 0.1, size * 1.25), Vector3(0.0, mast_h - 0.1, 0.0), _bar_mat)   # potence
 		var tip := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
 		cm.top_radius = 0.0
@@ -418,11 +428,68 @@ func _standards(team: String, at: Vector3) -> void:
 		tip.position.y = mast_h + 0.25
 		tip.material_override = _bar_mat
 		body.add_child(tip)
+		# bannière pendue sous la potence, face (+Z du drap) vers le centre
 		var slot := Node3D.new()
-		slot.position = Vector3(-side * 0.14, mast_h - 0.2 - size * 0.55, 0.0)
-		slot.rotation.y = -PI * 0.5 * side   # face (+Z de la plaque) vers le centre
+		slot.position = Vector3(0.0, mast_h - 0.16, 0.0)
+		slot.rotation.y = -PI * 0.5 * side
 		body.add_child(slot)
 		_emblem_slots.append({"node": slot, "team": team, "size": size})
+	_tower_banners(team, at)
+
+
+## Bannières de `team` sur sa propre tour (juge extérieur du 2026-12-18 : « rien ne dit quelle tour est la mienne ») :
+## une sur chaque étrier avant, face au centre (`emblem.tower` : angles du modèle en degrés, rayon, avancée, haut, taille).
+func _tower_banners(team: String, at: Vector3) -> void:
+	var cfg: Dictionary = (_layout.get("emblem", {}) as Dictionary).get("tower", {})
+	if cfg.is_empty():
+		return
+	var yaw := -PI * 0.5 * Rules.side(team)   # même repère que le Fanal (fanal.gd)
+	var angles: Array = cfg.get("angles_deg", [])
+	for i in angles.size():
+		var ang := deg_to_rad(float(angles[i]))
+		var local := Vector3(cos(ang), 0.0, -sin(ang)) * float(cfg.get("radius", 4.0)) \
+			+ Vector3(0.0, float(cfg.get("top_m", 5.6)), float(cfg.get("out_m", 0.6)))
+		var slot := Node3D.new()
+		slot.name = "BanniereTour_%s_%d" % [team, i]
+		add_child(slot)
+		slot.position = at + local.rotated(Vector3.UP, yaw)
+		slot.rotation.y = yaw
+		_emblem_slots.append({"node": slot, "team": team, "size": float(cfg.get("size", 1.2))})
+
+
+## Bannières des remparts : chaque contrefort porte celle de l'équipe de sa moitié (signe de x).
+func _rampart_banners(slots: Array[Dictionary], size: float) -> void:
+	for i in slots.size():
+		var sl: Dictionary = slots[i]
+		var pos: Vector3 = sl["pos"]
+		var team := Rules.TEAMS[0] if signf(pos.x) == Rules.side(Rules.TEAMS[0]) else Rules.TEAMS[1]
+		var slot := Node3D.new()
+		slot.name = "BanniereRempart_%s_%d" % [team, i]
+		add_child(slot)
+		slot.position = pos
+		slot.rotation.y = float(sl["yaw"])
+		_emblem_slots.append({"node": slot, "team": team, "size": size})
+
+
+## Ligne médiane au sol (juge extérieur du 2026-12-18) : deux rails de fer affleurants de part et d'autre du mur droit,
+## d'un muret à l'autre (coupés par la fosse), qui disent « ici commence l'autre moitié » même quand le mur est caché.
+## Réglages : `layout.centre_line` (`offset_m` du mur, `width_m`, `height_m`).
+func _centre_line(half: float) -> void:
+	var cfg: Dictionary = _layout.get("centre_line", {})
+	if cfg.is_empty():
+		return
+	var pit := float(_layout.get("pit_radius", 11.0))
+	var w := float(cfg.get("width_m", 0.3))
+	var hgt := float(cfg.get("height_m", 0.02))
+	var off := float(cfg.get("offset_m", 1.1))
+	var start := sqrt(maxf(pit * pit - off * off, 0.0)) + 0.6
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var length := half - start
+			var mi := _part(self, Vector3(w, hgt, length), Vector3(sx * off, hgt * 0.5, sz * (start + length * 0.5)),
+				_frame_mat)
+			mi.name = "LigneMediane_%d_%d" % [int(sx), int(sz)]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Pose les plaques d'équipe pour le joueur de ce poste : l'équipe `local_team` porte l'écusson à la couleur `ally`,

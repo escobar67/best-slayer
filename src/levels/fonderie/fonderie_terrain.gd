@@ -77,7 +77,7 @@ func _ready() -> void:
 
 
 ## Données de La Fonderie avec la forme d'une autre cour par-dessus (logique pure, copie) : `half`, `wall`, `plinths` et
-## la liste `islands.items` de `overlay` remplacent celles de `base` ; le reste (matières, réglages des îlots) est gardé.
+## les clés de `overlay.islands` (dont `items`) remplacent celles de `base` ; le reste (matières, réglages des îlots) est gardé.
 static func overlaid(base: Dictionary, overlay: Dictionary) -> Dictionary:
 	if overlay.is_empty():
 		return base
@@ -85,9 +85,10 @@ static func overlaid(base: Dictionary, overlay: Dictionary) -> Dictionary:
 	for k: String in ["half", "wall", "plinths"]:
 		if overlay.has(k):
 			out[k] = overlay[k]
-	if (overlay.get("islands", {}) as Dictionary).has("items"):
+	# îlots : chaque clé donnée (items, metal_tint…) remplace celle de La Fonderie, les autres réglages sont gardés
+	if overlay.get("islands") is Dictionary:
 		var isl: Dictionary = (out.get("islands", {}) as Dictionary).duplicate(true)
-		isl["items"] = (overlay["islands"] as Dictionary)["items"]
+		isl.merge(overlay["islands"] as Dictionary, true)
 		out["islands"] = isl
 	# Sol : les clés données remplacent celles de La Fonderie (cour plus grande : centre mat plus large, eau repoussée)
 	if overlay.get("floor") is Dictionary:

@@ -4,6 +4,8 @@ extends GdUnitTestSuite
 
 const PvpFurniture := preload("res://src/levels/pvp/pvp_furniture.gd")
 const DebordementLayout := preload("res://src/levels/pvp/debordement_layout.gd")
+const Ramparts := preload("res://src/levels/pvp/debordement_ramparts.gd")
+const DebordementArena := preload("res://src/levels/pvp/debordement_arena.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const HeroCamera := preload("res://src/gameplay/player/hero_camera.gd")
 ## Valeur (max des canaux) au-delà de laquelle une couleur peu saturée compte comme un blanc pur.
@@ -166,3 +168,103 @@ func test_each_family_centres_its_texture_on_the_texture_own_mean_value() -> voi
 		if mid is float:
 			assert_float(float(mid)).override_failure_message("%s : gris moyen %.3f, texture %.3f" % [key, mid, mean]) \
 				.is_between(mean * 0.75, mean * 1.33)
+
+
+# --- Juge extérieur du 2026-12-18 : bannières, remparts, ligne médiane, décor apaisé ------------------------------
+
+func test_team_marks_are_cloth_banners_with_a_scanned_wool_texture() -> void:
+	var b: Node3D = auto_free(PvpFurniture.emblem(false, Color("#E8A25A"), 1.2, _layout_cfg()))
+	var cloth := b.get_node("Drap") as MeshInstance3D
+	var m := cloth.material_override as ShaderMaterial
+	assert_object(m.get_shader_parameter("albedo_tex")).is_not_null()
+	assert_object(m.get_shader_parameter("cloth_normal")).is_not_null()
+	assert_bool(bool(m.get_shader_parameter("ally"))).is_false()
+	# le drap pend sous la hampe (origine = haut), plus haut que large
+	var aabb := cloth.transform * cloth.get_aabb()
+	assert_float(aabb.end.y).is_less_equal(0.0)
+	assert_float(aabb.size.y).is_greater(aabb.size.x)
+	# grande surface éteinte : le drap est bien plus sombre que la broderie
+	var tint: Color = m.get_shader_parameter("cloth_tint")
+	assert_float(tint.get_luminance()).is_less(Color("#E8A25A").get_luminance() * 0.6)
+
+
+func test_banner_pairs_read_by_value_without_glowing() -> void:
+	# Arrange (juge v2 : bouclier pâle sur drap bleu-nuit, losange bronze sur drap brun ; broderie à peine lumineuse)
+	var cfg := _layout_cfg()
+	var em: Dictionary = cfg["emblem"]
+	# Act
+	var mine: Node3D = auto_free(PvpFurniture.emblem(true, Color("#BCD0E6"), 1.2, cfg))
+	var theirs: Node3D = auto_free(PvpFurniture.emblem(false, Color("#E8A25A"), 1.2, cfg))
+	# Assert
+	for pair: Array in [[mine, "ally"], [theirs, "enemy"]]:
+		var m := ((pair[0] as Node3D).get_node("Drap") as MeshInstance3D).material_override as ShaderMaterial
+		var cloth: Color = m.get_shader_parameter("cloth_tint")
+		var charge: Color = m.get_shader_parameter("charge_color")
+		assert_str(cloth.to_html(false)).is_equal(Color(str(em["cloth"][pair[1]])).to_html(false))
+		assert_str(charge.to_html(false)).is_equal(Color(str(em["charge"][pair[1]])).to_html(false))
+		assert_float(charge.get_luminance() - cloth.get_luminance()).is_greater(0.15)
+		assert_float(float(m.get_shader_parameter("charge_glow"))).is_less_equal(0.4)
+
+
+func test_each_tower_carries_its_own_team_banners() -> void:
+	var l := _built()
+	l.call("set_team_view", "bleu", Color("#BCD0E6"), Color("#E8A25A"))
+	for team: String in ["rouge", "bleu"]:
+		var slots := l.find_children("BanniereTour_%s*" % team, "Node3D", false, false)
+		assert_int(slots.size()).is_equal(2)
+		var f: Node3D = (l.get("fanaux") as Dictionary)[team]
+		for s: Node3D in slots:
+			# près de sa tour, du côté du centre de l'arène
+			assert_float(Vector2(s.position.x - f.position.x, s.position.z).length()).is_less(5.5)
+			assert_float(absf(s.position.x)).is_less(absf(f.position.x))
+			assert_bool(bool((s.get_child(0) as Node3D).get_meta("ally"))).is_equal(team == "bleu")
+
+
+func test_ramparts_get_buttresses_and_half_banners_without_entering_the_court() -> void:
+	var holder: Node3D = auto_free(Node3D.new())
+	add_child(holder)
+	var stone := StandardMaterial3D.new()
+	var cfg: Dictionary = _layout_cfg().get("ramparts", {})
+	var slots: Array[Dictionary] = Ramparts.build(holder, 30.0, 6, stone, cfg)
+	# 5 piliers intérieurs par côté, moins les deux du mur central
+	assert_int(slots.size()).is_equal(18)
+	for sl: Dictionary in slots:
+		var p: Vector3 = sl["pos"]
+		assert_float(maxf(absf(p.x), absf(p.z))).is_greater_equal(30.0)
+	for mi: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+		var bb := mi.global_transform * mi.get_aabb()
+		# rien ne dépasse dans la cour de 60 m (tout reste derrière la face du muret)
+		var inner := AABB(Vector3(-29.99, -1.0, -29.99), Vector3(59.98, 20.0, 59.98))
+		var cut := bb.intersection(inner)
+		assert_float(cut.get_volume()).is_less(0.001)
+
+
+func test_centre_line_runs_straight_on_both_sides_of_the_wall() -> void:
+	var l := _built()
+	var lines := l.find_children("LigneMediane*", "MeshInstance3D", false, false)
+	assert_int(lines.size()).is_equal(4)
+	for mi: MeshInstance3D in lines:
+		assert_float(mi.get_aabb().size.y).is_less(0.05)
+		assert_float(mi.get_aabb().size.z).is_greater(10.0)
+
+
+func test_tame_decor_cuts_steam_near_the_fanaux_and_halves_the_forges() -> void:
+	var decor: Node3D = auto_free(Node3D.new())
+	decor.set_script(load("res://src/levels/fonderie/fonderie_decor.gd"))
+	add_child(decor)
+	var near := 0
+	var far := 0
+	for ps: CPUParticles3D in decor.find_children("*", "CPUParticles3D", true, false):
+		if (ps.mesh as QuadMesh) != null and (ps.mesh as QuadMesh).material == decor.call("_steam_material"):
+			if Vector2(absf(ps.global_position.x) - 24.0, ps.global_position.z).length() < 12.0:
+				near += 1
+			else:
+				far += 1
+	var lights := decor.get_node("Forges").find_children("Brasero*", "OmniLight3D", true, false)
+	assert_int(lights.size()).is_greater(0)
+	var before_e := float((lights[0] as OmniLight3D).get_meta(&"base_energy"))
+	var cut := DebordementArena.tame_decor(decor, {"steam_clear_m": 12.0, "forge_mult": 0.5}, 24.0)
+	assert_int(near).is_greater(0)
+	assert_int(cut).is_equal(near)
+	assert_int(far).is_greater(0)
+	assert_float(float((lights[0] as OmniLight3D).get_meta(&"base_energy"))).is_equal_approx(before_e * 0.5, 0.001)

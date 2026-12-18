@@ -17,6 +17,7 @@ attribution obligatoire. On les cite quand même, par principe.
 | `pierre_grain/` | Poly Haven (https://polyhaven.com/a/rock_surface) | rock_surface, 2K JPG (grain des blocs de la Fonderie) |
 | `mur_grand_appareil/` | Poly Haven (https://polyhaven.com/a/large_sandstone_blocks) | large_sandstone_blocks, 2K JPG (murs et arcades de la Fonderie) |
 | `cuivre_patine/` | ambientCG (https://ambientcg.com/a/Metal047B) | Metal047B, 2K JPG (cuivre du Fanal) |
+| `tissu_laine_caban/` | Poly Haven (https://polyhaven.com/a/caban) | caban, 2K JPG (drap de laine des bannières d'équipe du Débordement) |
 
 Cartes : `albedo` (couleur), `normal` (format OpenGL, Y+), `rough` (rugosité), `ao` (occlusion), `height` (hauteur),
 `metal` (métal), `mask` (1 = matière, 0 = trou). Licences : https://docs.ambientcg.com/license/ et https://polyhaven.com/license.
@@ -32,3 +33,4 @@ copier la matière ici sous un nom de surface (`<surface>_<matière>/`) et ajout
 - Poly Haven (`ph_<id>/`, 2K) : stone_tiles_02, concrete_floor_worn_001, granite_tile, castle_brick_07,
   medieval_blocks_03, rustic_stone_wall_02, cracked_concrete_wall, rock_face_03, rusty_metal_02, metal_plate,
   corrugated_iron, velour_velvet, rough_linen, brown_leather.
+| `ardoise_toit/` | Poly Haven (https://polyhaven.com/a/roof_slates_02) | roof_slates_02, 2K JPG (pans de la flèche du Fanal) |

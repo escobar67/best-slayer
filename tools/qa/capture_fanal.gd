@@ -4,7 +4,7 @@ extends SceneTree
 ## états posés d'un coup : pression 0 / 0,5 / 1 et PV 100 % / 40 % / 0. Mode daltonien forcé à « none », non enregistré.
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1600x900x24" <godot> --path . \
 ##     --rendering-driver vulkan --audio-driver Dummy --resolution 1600x900 -s res://tools/qa/capture_fanal.gd \
-##     -- [dossier] [états, ex. « p0-hp100,p100-hp0 »] [vues, ex. « jeu,pres »] [studio]
+##     -- [dossier] [états, ex. « p0-hp100,p100-hp0 »] [vues, ex. « jeu,pres,jeu_moi » (_moi : tour du joueur)] [studio]
 ## « studio » : le Fanal seul sur un sol nu, lune froide et lueur chaude (réglage rapide du modèle, sans l'arène).
 ## Fichiers : <dossier>/fanal-<vue>-p<pression %>-hp<PV %>.png (défaut : production/qa/evidence/pvp-fanal/)
 
@@ -137,6 +137,13 @@ func _process(_d: float) -> bool:
 	var f := _fanal()
 	if f == null or _frames < (20 if _studio_f != null else 90):
 		return _frames > 3000
+	# Pas de trou d'occlusion du héros (trame de Bayer) : le héros rangé hors du cadre le projetait sur le haut des
+	# remparts, que les juges voyaient « pixelisé » (2026-12-18)
+	for occ: Node in root.find_children("*", "Node", true, false):
+		var occ_s := occ.get_script() as Script
+		if occ_s != null and occ_s.resource_path == "res://src/vfx/hero_occlusion.gd":
+			occ.set_process(false)
+			occ.call("release")
 	# Aucun monstre : la capture juge la machine, et un héros tué désaturerait l'image (fin de partie)
 	for e: Node in root.get_tree().get_nodes_in_group("enemy"):
 		e.queue_free()
@@ -160,6 +167,19 @@ func _process(_d: float) -> bool:
 				_state += 1
 		return _state >= _states.size()
 	_pose(f, float(_states[_state][0]), float(_states[_state][1]))
-	_place(f, VIEWS[_views[_view]])
+	# vue « <vue>_moi » : la tour filmée est celle du joueur (bannières alliées) ; sinon, la tour adverse
+	var vname := str(_views[_view])
+	_team_view(f, vname.ends_with("_moi"))
+	_place(f, VIEWS[vname.trim_suffix("_moi")])
 	_wait = 14
 	return false
+
+
+## Bannières vues depuis l'équipe de la tour filmée (`mine`) ou depuis l'équipe d'en face.
+func _team_view(f: Node3D, mine: bool) -> void:
+	var layout := _arena.find_child("DebordementLayout", true, false)
+	if layout == null or not layout.has_method("set_team_view"):
+		return
+	var team := str(f.get("pvp_team"))
+	var other := "rouge" if team == "bleu" else "bleu"
+	layout.call("set_team_view", team if mine else other, Color("#BCD0E6"), Color("#E8A25A"))

@@ -21,7 +21,9 @@ const DangerPalette := preload("res://src/core/danger_palette.gd")
 const FonderieDecor := preload("res://src/levels/fonderie/fonderie_decor.gd")
 const MATTER_SHADER := preload("res://assets/shaders/fanal_matiere.gdshader")
 const GLASS_SHADER := preload("res://assets/shaders/fanal_verre.gdshader")
+const PAINTED_FLAME_SHADER := preload("res://assets/shaders/fanal_flamme_peinte.gdshader")
 const FLAME_SHADER := preload("res://assets/shaders/fanal_flamme.gdshader")
+const LIGHT_POOL_SHADER := preload("res://assets/shaders/fx_light_pool.gdshader")
 const DEFAULT_MODEL := "res://assets/models/pvp/prp_fanal.glb"
 const PBR := "res://assets/textures/pbr/"
 ## Textures CC0 de chaque matière du modèle (dossier de `assets/textures/pbr/`).
@@ -47,12 +49,17 @@ var panes: Array[Node3D] = []
 var _static: Node3D
 var _cradle: Node3D
 var _spire: Node3D
+## Tête de la tour (lanterne, vitraux, flèche) : pivot au plancher de la lanterne, elle penche quand le Fanal tombe.
+var _head: Node3D
 var _flame_root: Node3D
 var _flame_core: MeshInstance3D
 var _flame_halo: MeshInstance3D
 var _flame_glow: MeshInstance3D
 var _flame_light: OmniLight3D
 var _rift_light: OmniLight3D
+## Flaque de lumière violette au pied de la tour (fx_light_pool : jamais un anneau) et sa lumière rasante.
+var _rift_pool: MeshInstance3D
+var _rift_ground: OmniLight3D
 var _mats := {}
 var _pane_rest: Array[Transform3D] = []
 var _pane_t: Array[float] = []
@@ -68,14 +75,39 @@ var _jolt := 0.0
 var _flash := 0.0
 var _time := 0.0
 var _collapse_t := 0.0
+var _ruin_mats: Array[ShaderMaterial] = []
+var _soot_mats: Array[ShaderMaterial] = []
+var _extras: Array[OmniLight3D] = []
+var _flame_tongues: MeshInstance3D
 var _sparks: CPUParticles3D
 var _plume: CPUParticles3D
 var _smokes: Array[CPUParticles3D] = []
 var _column: CPUParticles3D
 var _burst: CPUParticles3D
+## Éboulis au pied de la tour tombée (`collapse_rubble`) et leur taille finale.
+var _rubble: Array[MeshInstance3D] = []
+var _rubble_size: Array[Vector3] = []
 
 
 # --- Règles d'aspect (pures, testées) -------------------------------------------------------------
+
+## Pose finale de la flèche tombée, dans le repère de la tour (`collapse_spire_rest`) : base à `dist_m` du centre
+## dans la direction `dir_deg` (0 = +X, sens trigonométrique vu de dessus), couchée sur un flanc (axe relevé de
+## `rise_deg`, le demi-angle du cône), enfoncée de `sink_m`, roulée de `roll_deg`.
+## Exemple : dist 4,2, rise 34°, base_r 1,8 → centre de la base à 1,8 × cos 34° − sink au-dessus du sol.
+static func fallen_spire_xf(c: Dictionary) -> Transform3D:
+	var r: Dictionary = c.get("collapse_spire_rest", {})
+	var a := deg_to_rad(float(r.get("dir_deg", 40.0)))
+	var out := Vector3(cos(a), 0.0, -sin(a))
+	var rise := deg_to_rad(float(r.get("rise_deg", 34.0)))
+	var axis := (out * cos(rise) + Vector3.UP * sin(rise)).normalized()
+	# base du cône : le flanc inférieur touche le sol, centre de la base à rayon × cos(rise)
+	var h := float(r.get("base_r_m", 1.8)) * cos(rise) - float(r.get("sink_m", 0.2))
+	var side := axis.cross(Vector3.UP).normalized()
+	var b := Basis(side, axis, side.cross(axis)).orthonormalized()
+	b = Basis(axis, deg_to_rad(float(r.get("roll_deg", 20.0)))) * b
+	return Transform3D(b, out * float(r.get("dist_m", 4.2)) + Vector3.UP * h)
+
 
 ## Hauteur (m) atteinte par la Faille au cran `p_notch`. Exemple (0,5 → 7,2 m, 10 crans) : cran 5 → 3,85 m.
 static func notch_height(p_notch: int, c: Dictionary) -> float:
@@ -181,6 +213,9 @@ static func faille_energy(p_pressure: float, c: Dictionary) -> float:
 func build(p_cfg: Dictionary) -> bool:
 	cfg = p_cfg
 	name = "Fanal"
+	# Tour plus haute que les remparts (juge extérieur du 2026-12-18) : échelle du modèle, la collision suit `layout`
+	var ls: Array = cfg.get("look_scale", [1.0, 1.0, 1.0])
+	scale = Vector3(float(ls[0]), float(ls[1]), float(ls[2]))
 	var path := str(cfg.get("model", DEFAULT_MODEL))
 	if not ResourceLoader.exists(path):
 		push_warning("Fanal : modèle absent (%s)" % path)
@@ -204,9 +239,21 @@ func build(p_cfg: Dictionary) -> bool:
 		_static.add_child(mi)
 	scene.free()
 	_cradle = _static.get_node_or_null("nacelle") as Node3D
-	_spire = _static.get_node_or_null("fleche") as Node3D
+	_tower_ruin()
+	# Tête : lanterne, vitraux et flèche sous un pivot posé au plancher de la lanterne
+	_head = Node3D.new()
+	_head.name = "Tete"
+	_head.position = Vector3(0.0, float(cfg.get("lantern_floor_m", 7.0)), 0.0)
+	_static.add_child(_head)
+	for hn: Node in _static.get_children():
+		var hs := str(hn.name)
+		if hs == "lanterne" or hs == "fleche" or hs.begins_with("vitre_"):
+			_reparent(hn as Node3D, _head)
+	_spire = _head.get_node_or_null("fleche") as Node3D
 	if _spire != null:
 		_spire_rest = _spire.transform
+		_spire_shell()
+	_head_soot()
 	for i in 8:
 		var cb := _static.get_node_or_null("contrefort_%d" % i) as Node3D
 		if cb == null:
@@ -236,8 +283,151 @@ func build(p_cfg: Dictionary) -> bool:
 	_build_flame()
 	_build_lights()
 	_build_particles()
+	_build_rubble()
 	_apply()
 	return true
+
+
+## Pans pleins de la flèche (`spire_shell` : rayon de base, hauteur, côtés), sous les arêtiers du modèle : les faces du
+## cône du GLB ne se voyaient que de l'intérieur, la flèche se lisait en squelette (et en éventail de tiges, tombée).
+func _spire_shell() -> void:
+	var sh: Dictionary = cfg.get("spire_shell", {})
+	if sh.is_empty():
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "Pans"
+	mi.mesh = shell_mesh(float(sh.get("base_r_m", 1.75)), float(sh.get("top_r_m", 0.05)),
+		float(sh.get("height_m", 2.67)), int(sh.get("sides", 8)), deg_to_rad(float(sh.get("turn_deg", 22.5))))
+	# pierre de la tour, veines rares (`rift_mask`) : tombée, la flèche ne fait pas une seconde tache violette
+	var m := (_material("pierre") as ShaderMaterial).duplicate() as ShaderMaterial
+	m.set_shader_parameter("rift_mask", float(sh.get("rift_mask", 0.2)))
+	_mats["pierre_fleche"] = m
+	# pans en ardoise (`spire_shell.material`, juge v11 : tombée, la flèche se lisait en dalle de pierre) ; les
+	# arêtiers du modèle gardent la pierre
+	var pm := m
+	if sh.has("material"):
+		pm = (_material(str(sh["material"])) as ShaderMaterial).duplicate() as ShaderMaterial
+		pm.set_shader_parameter("rift_mask", float(sh.get("rift_mask", 0.2)))
+		_mats["%s_fleche" % str(sh["material"])] = pm
+	mi.material_override = pm
+	_spire.add_child(mi)
+	# toute la pierre de la flèche prend ces veines rares (juge v7 : tombée, elle faisait une 2e tache violette)
+	var sm := _spire as MeshInstance3D
+	if sm != null:
+		for i in sm.mesh.get_surface_count():
+			if sm.get_surface_override_material(i) == _mats.get("pierre"):
+				sm.set_surface_override_material(i, m)
+
+
+## Matières propres au fût (`tour` du modèle) : seules elles portent la cassure de la ruine (`ruin_cut`), la lanterne
+## et la flèche gardent les matières communes.
+func _tower_ruin() -> void:
+	var tower := _static.get_node_or_null("tour") as MeshInstance3D
+	if tower == null or not cfg.has("collapse_ruin_m"):
+		return
+	for i in tower.mesh.get_surface_count():
+		var src := tower.get_surface_override_material(i) as ShaderMaterial
+		if src == null or src.shader != MATTER_SHADER:
+			continue
+		var key := ""
+		for k: String in _mats:
+			if _mats[k] == src:
+				key = k
+		var m := src.duplicate() as ShaderMaterial
+		_mats["%s_fut" % key] = m
+		_ruin_mats.append(m)
+		tower.set_surface_override_material(i, m)
+
+
+## Matières propres à la tête (lanterne, flèche) pour la suie de la tour tombée (`collapse_soot`) : le reste de la
+## tour garde sa pierre claire.
+func _head_soot() -> void:
+	if _head == null or not cfg.has("collapse_soot"):
+		return
+	var copies := {}
+	for mi: MeshInstance3D in _head.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or mi.name.begins_with("vitre"):
+			continue
+		for i in mi.mesh.get_surface_count():
+			var src := mi.get_surface_override_material(i) as ShaderMaterial
+			if src == null or src.shader != MATTER_SHADER:
+				continue
+			if not copies.has(src):
+				var key := ""
+				for k: String in _mats:
+					if _mats[k] == src:
+						key = k
+				var m := src.duplicate() as ShaderMaterial
+				copies[src] = m
+				if key != "":
+					_mats["%s_tete" % key] = m
+				_soot_mats.append(m)
+			mi.set_surface_override_material(i, copies[src])
+
+
+## Cône à facettes (pans plats, base fermée) dont les UV sont en mètres le long de chaque pan, comme la pierre du
+## modèle : la texture garde son grain (un CylinderMesh étalait 1 UV sur tout le tour, pan lisse « en voile »).
+static func shell_mesh(r0: float, r1: float, h: float, sides: int, turn: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := maxi(sides, 3)
+	var edge := 2.0 * r0 * sin(PI / float(n))
+	var slant := sqrt(h * h + (r0 - r1) * (r0 - r1))
+	for k in n:
+		var a0 := turn + TAU * float(k) / float(n)
+		var a1 := turn + TAU * float(k + 1) / float(n)
+		var b0 := Vector3(cos(a0) * r0, 0.0, sin(a0) * r0)
+		var b1 := Vector3(cos(a1) * r0, 0.0, sin(a1) * r0)
+		var t0 := Vector3(cos(a0) * r1, h, sin(a0) * r1)
+		var t1 := Vector3(cos(a1) * r1, h, sin(a1) * r1)
+		var nrm := (t0 - b0).cross(b1 - b0).normalized()
+		if nrm.dot(b0 + b1) < 0.0:
+			nrm = -nrm
+		var u0 := float(k) * edge
+		var inset := (edge - 2.0 * r1 * sin(PI / float(n))) * 0.5
+		var quad := [[b0, Vector2(u0, slant)], [b1, Vector2(u0 + edge, slant)], [t1, Vector2(u0 + edge - inset, 0.0)],
+			[b0, Vector2(u0, slant)], [t1, Vector2(u0 + edge - inset, 0.0)], [t0, Vector2(u0 + inset, 0.0)]]
+		# sens des triangles : face vers l'extérieur (le culling arrière garde le côté vu)
+		var tri_n := (quad[1][0] as Vector3 - quad[0][0] as Vector3).cross(quad[2][0] as Vector3 - quad[0][0] as Vector3)
+		if tri_n.dot(nrm) > 0.0:
+			quad = [quad[0], quad[2], quad[1], quad[3], quad[5], quad[4]]
+		for v: Array in quad:
+			st.set_normal(nrm)
+			st.set_color(Color(0.0, 1.0, 0.0))
+			st.set_uv(v[1])
+			st.add_vertex(v[0])
+		# base fermée (vue à la chute)
+		var tb := [Vector3.ZERO, b0, b1]
+		if (b0 - Vector3.ZERO).cross(b1 - Vector3.ZERO).dot(Vector3.DOWN) > 0.0:
+			tb = [Vector3.ZERO, b1, b0]
+		for v: Vector3 in tb:
+			st.set_normal(Vector3.DOWN)
+			st.set_color(Color(0.0, 1.0, 0.0))
+			st.set_uv(Vector2(v.x, v.z))
+			st.add_vertex(v)
+	st.index()
+	return st.commit()
+
+
+## Éboulis de la chute (`collapse_rubble` : [x, z, taille m] dans le repère de la tour), cachés tant qu'elle tient.
+## Blocs de pierre de la tour, orientés par leur rang (sans hasard).
+func _build_rubble() -> void:
+	var list: Array = cfg.get("collapse_rubble", [])
+	for i in list.size():
+		var e: Array = list[i]
+		var mi := MeshInstance3D.new()
+		mi.name = "Eboulis_%d" % i
+		var bm := BoxMesh.new()
+		bm.size = Vector3(1.0, 0.62, 0.8)
+		mi.mesh = bm
+		mi.material_override = _material("pierre")
+		var sz := float(e[2])
+		mi.position = Vector3(float(e[0]), sz * 0.22, float(e[1]))
+		mi.rotation = Vector3(0.35 * sin(i * 2.1), i * 1.37, 0.4 * cos(i * 1.7))
+		mi.visible = false
+		add_child(mi)
+		_rubble.append(mi)
+		_rubble_size.append(Vector3.ONE * sz)
 
 
 static func _reparent(node: Node3D, to: Node3D) -> void:
@@ -368,7 +558,7 @@ func _apply() -> void:
 		_flame_root.position = Vector3(0.0, fy + 0.05, 0.0)
 		_flame_root.scale = Vector3.ONE * maxf(size * (1.0 - 0.25 * _flash), 0.001)
 		_flame_root.visible = size > 0.02
-		for mi: MeshInstance3D in [_flame_core, _flame_halo]:
+		for mi: MeshInstance3D in ([_flame_core, _flame_halo, _flame_tongues] if _flame_tongues != null else [_flame_core, _flame_halo]):
 			var fm := mi.material_override as ShaderMaterial
 			fm.set_shader_parameter("strength", clampf(flick, 0.0, 1.0))
 			fm.set_shader_parameter("gutter", maxf(g, 0.6 * _flash))
@@ -387,6 +577,8 @@ func _apply() -> void:
 		var vm := _mats["verre"] as ShaderMaterial
 		vm.set_shader_parameter("glow", in_lantern * flick * 0.9 + 0.1 * (1.0 - dead) * (1.0 - in_lantern))
 		vm.set_shader_parameter("cracks", clampf(w * 1.3, 0.0, 1.0))
+		# flamme sortie de la lanterne : verre terni, plus de reflets en X qui la font croire allumée (juge v7)
+		vm.set_shader_parameter("dull", maxf(1.0 - in_lantern / 0.6, dead))
 		vm.set_shader_parameter("flame_pos", to_global(Vector3(0.0, fy + 0.5, 0.0)) if is_inside_tree() else Vector3(0.0, fy + 0.5, 0.0))
 	var hang_every := maxi(2, int(cfg.get("pane_hang_every", 3)))
 	for i in panes.size():
@@ -408,16 +600,48 @@ func _apply() -> void:
 	for i in _pinnacles.size():
 		var t := _ease(_pin_t[i])
 		var tip := deg_to_rad(float(cfg.get("silhouette_pinnacle_deg", 95.0))) * _ease(minf(_pin_t[i] * 2.0, 1.0))
-		var drop := float(cfg.get("silhouette_pinnacle_drop_m", 4.6)) * t * t
+		# le pinacle finit posé au sol (`silhouette_pinnacle_rest_m` au-dessus des dalles), jamais en l'air
+		var drop := maxf(_pin_rest[i].origin.y - float(cfg.get("silhouette_pinnacle_rest_m", 0.3)), 0.0) * t * t \
+			if cfg.has("silhouette_pinnacle_rest_m") else float(cfg.get("silhouette_pinnacle_drop_m", 4.6)) * t * t
 		_pinnacles[i].transform = _pin_rest[i] * Transform3D(Basis(Vector3(0, 0, 1), -tip) * Basis(Vector3(1, 0, 0), 0.4 * t),
 			Vector3(0.9 * t, -drop, 0.2 * t))
+	if _head != null:
+		# Lanterne qui penche et s'affaisse sur la cage rompue quand le Fanal tombe (`collapse_head_drop_m`)
+		var tilt := deg_to_rad(float(cfg.get("collapse_head_tilt_deg", 0.0))) * dead
+		_head.basis = Basis(Vector3(0.35, 0, 1).normalized(), tilt)
+		_head.position.y = float(cfg.get("lantern_floor_m", 7.0)) - float(cfg.get("collapse_head_drop_m", 0.0)) * dead
+	for ml: OmniLight3D in _extras:
+		ml.light_energy = float(ml.get_meta(&"base_energy")) * lerpf(1.0, float(ml.get_meta(&"dead_keep")), dead)
+	# Ruine : la cassure du fût descend pendant la chute (`collapse_ruin_m` : de, à, en m au-dessus du sol)
+	if not _ruin_mats.is_empty():
+		var rr: Array = cfg.get("collapse_ruin_m", [12.0, 5.5])
+		var cut := lerpf(float(rr[0]), float(rr[1]), dead) if dead > 0.001 else 1000.0
+		for m: ShaderMaterial in _ruin_mats:
+			m.set_shader_parameter("ruin_cut", cut)
+	for m: ShaderMaterial in _soot_mats:
+		m.set_shader_parameter("soot", float(cfg.get("collapse_soot", 0.0)) * dead)
 	if _spire != null:
 		var lean := deg_to_rad(float(cfg.get("silhouette_spire_lean_deg", 9.0))) * _ease(_lean_t)
 		lean = maxf(lean, deg_to_rad(float(cfg.get("collapse_spire_tilt_deg", 38.0))) * dead)
 		var sink := float(cfg.get("collapse_spire_drop_m", 1.2)) * dead
+		# Toit arraché à la chute : la flèche glisse hors de la lanterne et finit à terre, couchée
+		var throw: Array = cfg.get("collapse_spire_throw_m", [0.0, 0.0])
+		var off := Vector3(float(throw[0]), 0.0, float(throw[1])) * dead
 		_spire.transform = _spire_rest * Transform3D(Basis(Vector3(1, 0, 0.35).normalized(), lean), Vector3(0.0, -sink, 0.0))
+		_spire.position += off
+		# Fin de chute (juge v2) : la flèche finit d'UN bloc, couchée sur son flanc au sol, un peu enfoncée — jamais
+		# plantée à moitié dans les dalles (ses arêtiers en éventail)
+		if dead > 0.0 and _head != null and cfg.has("collapse_spire_rest"):
+			var land := fallen_spire_xf(cfg)
+			# repère réel de la tête (penchée et affaissée juste au-dessus) : la flèche finit au sol quoi qu'il arrive
+			var to := _head.transform.affine_inverse() * land
+			_spire.transform = _spire.transform.interpolate_with(to, _ease(clampf(dead * 1.4 - 0.4, 0.0, 1.0)))
+	for i in _rubble.size():
+		_rubble[i].visible = dead > 0.05
+		_rubble[i].scale = _rubble_size[i] * _ease(clampf(dead * 1.6 - 0.6, 0.0, 1.0))
 	# Faille : hauteur atteinte, énergie, pulsation au débordement ; tablettes de runes
-	var fe := faille_energy(pressure, cfg) * (1.0 - dead) * (1.0 + 0.35 * _jolt) * pulse
+	# Les veines restent sur le Fanal tombé (atténuées par `collapse_rift_keep`) : la pression ne s'efface pas à la mort
+	var fe := faille_energy(pressure, cfg) * (1.0 - dead * (1.0 - float(cfg.get("collapse_rift_keep", 0.6)))) * (1.0 + 0.35 * _jolt) * pulse
 	var ground := global_position.y if is_inside_tree() else 0.0
 	for key: String in _mats:
 		var m := _mats[key] as ShaderMaterial
@@ -426,6 +650,7 @@ func _apply() -> void:
 		m.set_shader_parameter("rift_height", _rift_h)
 		m.set_shader_parameter("ground_y", ground)
 		m.set_shader_parameter("rift_energy", fe)
+		m.set_shader_parameter("rift_pressure", k)
 	for level in _gauge_glow.size():
 		var gm := _mats.get("jauge%d" % level) as ShaderMaterial
 		if gm != null:
@@ -435,6 +660,22 @@ func _apply() -> void:
 		_rift_light.light_energy = lerpf(float(re[0]), float(re[1]), k) * (1.0 - dead) * pulse
 		_rift_light.position = Vector3(0.0, maxf(_rift_h - 0.8, 0.6), 0.0)
 		_rift_light.visible = _rift_light.light_energy > 0.01
+	var keep := 1.0 - dead * (1.0 - float(cfg.get("collapse_rift_keep", 0.6)))
+	if _rift_pool != null:
+		var pe: Array = cfg.get("rift_pool_energy", [0.0, 1.2])
+		var pool_e := lerpf(float(pe[0]), float(pe[1]), k) * keep * pulse
+		(_rift_pool.material_override as ShaderMaterial).set_shader_parameter("energy", pool_e)
+		_rift_pool.visible = pool_e > 0.01
+		# la flaque s'étend avec la pression (`rift_pool_grow` : part du rayon à pression 0 → 1)
+		var grow: Array = cfg.get("rift_pool_grow", [1.0, 1.0])
+		var gs := lerpf(float(grow[0]), float(grow[1]), k)
+		_rift_pool.scale = Vector3(gs, 1.0, gs)
+		if _rift_ground != null:
+			_rift_ground.omni_range = (float(cfg.get("rift_pool_radius_m", 4.0)) + 1.0) * gs
+	if _rift_ground != null:
+		var ge: Array = cfg.get("rift_ground_light", [0.0, 3.0])
+		_rift_ground.light_energy = lerpf(float(ge[0]), float(ge[1]), k) * keep * pulse
+		_rift_ground.visible = _rift_ground.light_energy > 0.01
 	if _plume != null:
 		_plume.emitting = over
 		_plume.position.y = _rift_h
@@ -549,6 +790,27 @@ func _build_flame() -> void:
 	_flame_glow.position.y = float(f.get("core_height_m", 0.85)) * 0.45
 	_flame_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flame_root.add_child(_flame_glow)
+	# Langues peintes (juge v9 : la flamme se lisait en tube de néon) : panneau face caméra, `flame.painted`
+	var pt: Dictionary = f.get("painted", {})
+	if not pt.is_empty():
+		_flame_tongues = MeshInstance3D.new()
+		_flame_tongues.name = "Langues"
+		var pq := QuadMesh.new()
+		pq.size = Vector2.ONE
+		_flame_tongues.mesh = pq
+		var pw := float(pt.get("width_m", 0.9))
+		var ph := float(pt.get("height_m", 1.7))
+		_flame_tongues.scale = Vector3(pw, ph, pw)
+		_flame_tongues.position.y = ph * 0.5 - float(pt.get("sink_m", 0.1))
+		var pm := ShaderMaterial.new()
+		pm.shader = PAINTED_FLAME_SHADER
+		pm.set_shader_parameter("core_color", Color(str(cfg.get("flame_core", "#FFF2DC"))))
+		pm.set_shader_parameter("edge_color", Color(str(cfg.get("flame_edge", "#BFD6EE"))))
+		pm.set_shader_parameter("tip_color", Color(str(pt.get("tip_color", "#737A8C"))))
+		pm.set_shader_parameter("energy", float(pt.get("energy", 1.6)))
+		_flame_tongues.material_override = pm
+		_flame_tongues.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_flame_root.add_child(_flame_tongues)
 
 
 func _build_lights() -> void:
@@ -568,6 +830,58 @@ func _build_lights() -> void:
 	_rift_light.shadow_enabled = false
 	_rift_light.light_specular = 0.0
 	add_child(_rift_light)
+	# Pied de la tour : la pression se lit aussi au sol, en flaque de lumière diffuse (jamais un cercle)
+	var rift := DangerPalette.role_color("rift")
+	_rift_pool = MeshInstance3D.new()
+	_rift_pool.name = "FlaqueFaille"
+	var pq := QuadMesh.new()
+	var pr := float(cfg.get("rift_pool_radius_m", 4.0))
+	pq.size = Vector2(pr * 2.0, pr * 2.0)
+	pq.orientation = PlaneMesh.FACE_Y
+	_rift_pool.mesh = pq
+	var pm := ShaderMaterial.new()
+	pm.shader = LIGHT_POOL_SHADER
+	pm.set_shader_parameter("color", rift)
+	pm.set_shader_parameter("falloff", 2.4)
+	_rift_pool.material_override = pm
+	_rift_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rift_pool.position = Vector3(0.0, 0.06, 0.0)
+	add_child(_rift_pool)
+	_rift_ground = OmniLight3D.new()
+	_rift_ground.name = "LueurFailleSol"
+	_rift_ground.light_color = rift
+	_rift_ground.omni_range = pr + 1.0
+	_rift_ground.omni_attenuation = 1.6
+	_rift_ground.shadow_enabled = false
+	_rift_ground.light_specular = 0.0
+	_rift_ground.position = Vector3(0.0, 0.7, 0.0)
+	add_child(_rift_ground)
+	# Contre-jour lunaire (juge extérieur du 2026-12-18 : la tour doit se détacher des remparts) : lumière froide,
+	# sans ombre, haute et derrière la tour (côté opposé au centre), qui dessine son liseré vu de la cour.
+	for pair: Array in [["fill_light", "Appoint"], ["moon_rim", "ContreJour"]]:
+		_extra_light(cfg.get(pair[0], {}), pair[1])
+
+
+## Lumière sans ombre de `fanal_look` (`moon_rim`, `fill_light`) : couleur, énergie, portée, reflets, position.
+func _extra_light(moon: Dictionary, label: String) -> void:
+	if not moon.is_empty():
+		var ml := OmniLight3D.new()
+		ml.name = label
+		ml.light_color = Color(str(moon.get("color", "#9FB4D8")))
+		ml.light_energy = float(moon.get("energy", 2.0))
+		ml.omni_range = float(moon.get("range_m", 14.0))
+		ml.omni_attenuation = 0.8
+		ml.shadow_enabled = false
+		ml.light_specular = float(moon.get("specular", 0.6))
+		var at: Array = moon.get("at", [0.0, 12.0, -5.0])
+		ml.position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+		# pas de halo dans le brouillard (juge v9 : un pan de brume bleu glacé derrière la lanterne éteinte)
+		ml.light_volumetric_fog_energy = float(moon.get("fog_energy", 0.0))
+		# part gardée sur la tour tombée (`dead_keep`) : la lune ne rallume plus le verre et la fumée d'une ruine
+		ml.set_meta(&"base_energy", ml.light_energy)
+		ml.set_meta(&"dead_keep", float(moon.get("dead_keep", 1.0)))
+		_extras.append(ml)
+		add_child(ml)
 
 
 static var _smoke_mat: StandardMaterial3D

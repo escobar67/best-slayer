@@ -125,7 +125,7 @@ func test_model_has_the_named_parts_for_animation() -> void:
 	var look: Node3D = _fanal().get("look")
 	assert_object(look).is_not_null()
 	assert_int((look.get("panes") as Array).size()).is_equal(PANES)
-	for path: String in ["Fixe/tour", "Fixe/lanterne", "Fixe/fleche", "Fixe/nacelle", "Fixe/contrefort_0",
+	for path: String in ["Fixe/tour", "Fixe/Tete/lanterne", "Fixe/Tete/fleche", "Fixe/nacelle", "Fixe/contrefort_0",
 			"Fixe/pinacle_0", "Fixe/contrefort_0/jauge_0_0", "Fixe/gravats", "Flamme", "LueurFlamme", "LueurFaille"]:
 		assert_object(look.get_node_or_null(path)).override_failure_message("pièce absente : " + path).is_not_null()
 
@@ -137,8 +137,10 @@ func test_tower_is_tall_under_the_triangle_budget() -> void:
 	for mi: MeshInstance3D in (look.get_node("Fixe") as Node3D).find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
 			tris += (mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
-		top = maxf(top, (mi.transform * mi.mesh.get_aabb()).end.y)
-	assert_float(top).is_greater_equal(11.0)
+		# hauteur réelle au-dessus du pied (tête et échelle du look comprises)
+		var rel := look.get_parent_node_3d().global_transform.affine_inverse() * mi.global_transform
+		top = maxf(top, (rel * mi.mesh.get_aabb()).end.y)
+	assert_float(top).is_greater_equal(13.0)
 	assert_int(tris).is_less(60000)
 
 
@@ -179,10 +181,12 @@ func test_rift_climbs_the_tower_with_pressure_in_the_scene() -> void:
 func test_panes_break_with_wear_and_repair_restores_them() -> void:
 	var f := _fanal()
 	var look: Node3D = f.get("look")
-	f.set("health", float(f.get("max_health")) * 0.4)
+	# les vitraux ne cèdent qu'aux derniers PV (`wear_start`, juge du 2026-12-18 : pas de vitre tombée à 40 %)
+	f.set("health", float(f.get("max_health")) * 0.2)
 	f.call("_process", TICK)
 	_settle(look)
-	assert_int(int(look.get("torn"))).is_equal(Look.torn_panes(0.4, PANES, deb["fanal_look"]))
+	assert_int(int(look.get("torn"))).is_equal(Look.torn_panes(0.2, PANES, deb["fanal_look"]))
+	assert_int(Look.torn_panes(0.4, PANES, deb["fanal_look"])).is_equal(0)
 	assert_bool(bool(look.call("is_pane_torn", 0))).is_true()
 	assert_bool(bool(look.call("is_pane_torn", PANES - 1))).is_false()
 	f.set("health", float(f.get("max_health")))
@@ -197,7 +201,7 @@ func test_pinnacles_break_and_the_spire_leans_at_low_health() -> void:
 	var look: Node3D = _fanal().get("look")
 	var pin := look.get_node("Fixe/pinacle_1") as Node3D
 	var pin_rest := pin.transform
-	var spire := look.get_node("Fixe/fleche") as Node3D
+	var spire := look.get_node("Fixe/Tete/fleche") as Node3D
 	var spire_rest := spire.transform
 	look.call("set_health_ratio", 0.6, true)
 	_settle(look)
@@ -218,16 +222,106 @@ func test_dead_fanal_puts_its_flame_out_and_drops_its_spire() -> void:
 	assert_bool(bool(look.get("collapsed"))).is_true()
 	assert_bool(bool(look.call("is_lit"))).is_false()
 	assert_bool((look.get_node("LueurFlamme") as OmniLight3D).visible).is_false()
-	var spire := look.get_node("Fixe/fleche") as Node3D
+	var spire := look.get_node("Fixe/Tete/fleche") as Node3D
 	assert_float(rad_to_deg(spire.basis.y.angle_to(Vector3.UP))).is_greater_equal(20.0)
 	assert_bool((look.get_node("ColonneFumee") as CPUParticles3D).emitting).is_true()
+
+
+func test_fallen_spire_lies_on_its_side_on_the_ground_away_from_the_tower() -> void:
+	# Arrange (juge v2 : la flèche plantée à moitié dans les dalles se lisait en éventail de tiges)
+	var cfg: Dictionary = deb["fanal_look"]
+	var rest: Dictionary = cfg["collapse_spire_rest"]
+	# Act
+	var xf := Look.fallen_spire_xf(cfg)
+	# Assert : base posée (au-dessus du sol, sous son rayon), loin du pied, axe presque couché
+	assert_float(xf.origin.y).is_between(0.0, float(rest["base_r_m"]))
+	assert_float(Vector2(xf.origin.x, xf.origin.z).length()).is_equal_approx(float(rest["dist_m"]), 0.01)
+	var rise := rad_to_deg(asin(clampf(xf.basis.y.normalized().y, -1.0, 1.0)))
+	assert_float(rise).is_equal_approx(float(rest["rise_deg"]), 0.5)
+
+
+func test_dead_fanal_leaves_rubble_and_grounded_pinnacles() -> void:
+	# Arrange
+	var f := _fanal()
+	var look: Node3D = f.get("look")
+	# Act
+	look.call("collapse", true)
+	_settle(look)
+	# Assert : éboulis visibles ; pinacles à terre, plus en l'air (juge v2 : bloc flottant à 1,5 m)
+	var rubble := look.find_children("Eboulis_*", "MeshInstance3D", false, false)
+	assert_int(rubble.size()).is_equal((deb["fanal_look"]["collapse_rubble"] as Array).size())
+	for r: Node in rubble:
+		assert_bool((r as Node3D).visible).is_true()
+	for i in 3:
+		var pin := look.get_node("Fixe/pinacle_%d" % i) as Node3D
+		assert_float(pin.position.y).override_failure_message("pinacle %d en l'air" % i).is_less(0.6)
+
+
+func test_dead_fanal_breaks_its_shaft_and_the_lantern_sinks_onto_it() -> void:
+	# Arrange (juge v7 : à 0 PV la tour restait debout à 90 %)
+	var f := _fanal()
+	var look: Node3D = f.get("look")
+	var c: Dictionary = deb["fanal_look"]
+	var tower := look.get_node("Fixe/tour") as MeshInstance3D
+	var mat := tower.get_surface_override_material(0) as ShaderMaterial
+	_settle(look)
+	var alive_cut := float(mat.get_shader_parameter("ruin_cut"))
+	var head := look.get_node("Fixe/Tete") as Node3D
+	var head_y := head.position.y
+	# Act
+	look.call("collapse", true)
+	_settle(look)
+	# Assert : le fût seul est rompu à collapse_ruin_m[1] ; la lanterne garde sa matière entière et s'affaisse
+	assert_float(alive_cut).is_greater(100.0)
+	assert_float(float(mat.get_shader_parameter("ruin_cut"))).is_equal_approx(float(c["collapse_ruin_m"][1]), 0.01)
+	var shared := (look.get("_mats") as Dictionary)["pierre"] as ShaderMaterial
+	var shared_cut: Variant = shared.get_shader_parameter("ruin_cut")
+	assert_bool(shared_cut == null or float(shared_cut) > 100.0).is_true()
+	assert_float(head_y - head.position.y).is_equal_approx(float(c["collapse_head_drop_m"]), 0.01)
+
+
+func test_dead_fanal_soots_only_its_lantern_head() -> void:
+	# Arrange (juge v10 : la tête tombée restait pâle, on la lisait encore allumée)
+	var f := _fanal()
+	var look: Node3D = f.get("look")
+	var c: Dictionary = deb["fanal_look"]
+	var lantern := look.get_node("Fixe/Tete/lanterne") as MeshInstance3D
+	var head_mat := lantern.get_surface_override_material(0) as ShaderMaterial
+	var base := look.get_node("Fixe/tour") as MeshInstance3D
+	var base_mat := base.get_surface_override_material(0) as ShaderMaterial
+	_settle(look)
+	var alive: Variant = head_mat.get_shader_parameter("soot")
+	# Act
+	look.call("collapse", true)
+	_settle(look)
+	# Assert : suie pleine sur la tête seule, le fût et le socle restent propres
+	assert_bool(alive == null or float(alive) < 0.01).is_true()
+	assert_float(float(head_mat.get_shader_parameter("soot"))).is_equal_approx(float(c["collapse_soot"]), 0.01)
+	var base_soot: Variant = base_mat.get_shader_parameter("soot")
+	assert_bool(base_soot == null or float(base_soot) < 0.01).is_true()
+
+
+func test_spire_panels_are_slate_while_its_rafters_stay_stone() -> void:
+	# Arrange (juge v11 : tombée, la flèche se lisait en dalle de pierre)
+	var look: Node3D = _fanal().get("look")
+	var c: Dictionary = deb["fanal_look"]
+	# Act
+	var pans := look.get_node("Fixe/Tete/fleche/Pans") as MeshInstance3D
+	var m := pans.material_override as ShaderMaterial
+	# Assert
+	var key := str(c["spire_shell"]["material"])
+	var tex := str(c["materials"][key]["tex"])
+	assert_str((m.get_shader_parameter("albedo_tex") as Texture2D).resource_path).contains(tex)
+	assert_bool(m != (look.get("_mats") as Dictionary)["pierre_fleche"]).is_true()
 
 
 func test_both_teams_get_the_same_tower_facing_the_centre() -> void:
 	var lr: Node3D = _fanal("rouge").get("look")
 	var lb: Node3D = _fanal("bleu").get("look")
-	assert_float((lr.basis * Vector3.BACK).x).is_equal_approx(1.0, 0.001)
-	assert_float((lb.basis * Vector3.BACK).x).is_equal_approx(-1.0, 0.001)
+	assert_float((lr.basis * Vector3.BACK).normalized().x).is_equal_approx(1.0, 0.001)
+	assert_float((lb.basis * Vector3.BACK).normalized().x).is_equal_approx(-1.0, 0.001)
+	# même échelle des deux côtés (tour agrandie par look_scale)
+	assert_bool(lr.basis.get_scale().is_equal_approx(lb.basis.get_scale())).is_true()
 	assert_int((lr.get("panes") as Array).size()).is_equal((lb.get("panes") as Array).size())
 
 

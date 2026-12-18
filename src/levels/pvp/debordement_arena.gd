@@ -65,11 +65,126 @@ func _ready() -> void:
 	layout.build(data.get("layout", {}), (GameData.get_domain("pvp").get("modes", {}) as Dictionary).get("debordement", {}),
 		float(data.get("half", 30.0)), mats)
 	layout.set_meta("half", float(data.get("half", 30.0)))
+	if decor != null:
+		tame_decor(decor, data.get("decor_tame", {}), float((data.get("layout", {}) as Dictionary).get("fanal_x", 24.0)))
+	# Ombre de la lune sur les remparts lointains (juge v7 : bande haute « pixelisée », marches de texels d'ombre en
+	# contre-ciel) : biais de normale plus fort et cascades fondues (`sun_shadow`)
+	var sh: Dictionary = data.get("sun_shadow", {})
+	var sun := get_node_or_null("Sun") as DirectionalLight3D
+	if sun != null and not sh.is_empty():
+		sun.shadow_normal_bias = float(sh.get("normal_bias", sun.shadow_normal_bias))
+		sun.shadow_bias = float(sh.get("bias", sun.shadow_bias))
+		sun.directional_shadow_blend_splits = bool(sh.get("blend_splits", true))
+		if sh.has("max_distance_m"):
+			sun.directional_shadow_max_distance = float(sh["max_distance_m"])
 	# objets au sol de la cour (voies de wagonnets, éclats) : sans collision, fusionnés (`arena_debordement.json > yard`)
 	if decor != null:
 		var fer := PvpFurniture.material("fer", (data.get("layout", {}) as Dictionary).get("materials", {}))
 		DebordementYard.build(layout, data.get("yard", {}),
 			{"rail": fer, "sleeper": decor.get("rust"), "debris": decor.get("stone")})
+
+
+## Décor de La Fonderie remis à sa place autour des Fanaux (juge extérieur du 2026-12-18 : il volait leurs signaux) :
+## plus de vapeur à moins de `steam_clear_m` d'un Fanal (elle ressemblait à la fumée d'une tour blessée), feux de forge
+## ramenés à `forge_mult` (lumière et flamme). Renvoie le nombre de jets de vapeur coupés.
+## Exemple : `tame_decor(decor, {"steam_clear_m": 12.0, "forge_mult": 0.5}, 24.0)`.
+static func tame_decor(decor: Node, cfg: Dictionary, fanal_x: float) -> int:
+	if cfg.is_empty():
+		return 0
+	var clear := float(cfg.get("steam_clear_m", 0.0))
+	var cut := 0
+	var steam_mat: Material = decor.call("_steam_material") if decor.has_method("_steam_material") else null
+	for ps: CPUParticles3D in decor.find_children("*", "CPUParticles3D", true, false):
+		var q := ps.mesh as QuadMesh
+		if q == null or steam_mat == null or q.material != steam_mat or not ps.is_inside_tree():
+			continue
+		var p := ps.global_position
+		for fx: float in [-fanal_x, fanal_x]:
+			if Vector2(p.x - fx, p.z).length() < clear:
+				ps.emitting = false
+				ps.visible = false
+				cut += 1
+				break
+	var mult := float(cfg.get("forge_mult", 1.0))
+	var forges := decor.get_node_or_null("Forges")
+	if forges != null and not is_equal_approx(mult, 1.0):
+		for l: OmniLight3D in forges.find_children("*", "OmniLight3D", true, false):
+			if l.has_meta(&"base_energy"):
+				l.set_meta(&"base_energy", float(l.get_meta(&"base_energy")) * mult)
+			l.light_energy *= mult
+		for mi: MeshInstance3D in forges.find_children("*", "MeshInstance3D", true, false):
+			var sm := mi.material_override as ShaderMaterial
+			if sm != null and sm.get_shader_parameter("energy") != null:
+				sm = sm.duplicate() as ShaderMaterial
+				for param: StringName in [&"energy", &"core_energy"]:
+					if sm.get_shader_parameter(param) != null:
+						sm.set_shader_parameter(param, float(sm.get_shader_parameter(param)) * mult)
+				mi.material_override = sm
+	# Braseros éteints près des Fanaux (`forge_cold_m`) : le feu orange de l'alcôve volait le regard à la tour
+	var cold := float(cfg.get("forge_cold_m", 0.0))
+	if forges != null and cold > 0.0:
+		for n: Node3D in forges.find_children("*", "Node3D", true, false):
+			if not (n is OmniLight3D or (n is MeshInstance3D and (n as MeshInstance3D).material_override is ShaderMaterial
+					and ((n as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("core_energy") != null)):
+				continue
+			if not n.is_inside_tree():
+				continue
+			var q := n.global_position
+			for fx: float in [-fanal_x, fanal_x]:
+				if Vector2(q.x - fx, q.z).length() < cold:
+					if n is OmniLight3D:
+						n.set_meta(&"base_energy", 0.0)
+						(n as OmniLight3D).light_energy = 0.0
+					n.visible = false
+					break
+	# Lampes des alcôves : froides et plus sourdes près des Fanaux (l'ambre des arcades se confondait avec l'adversaire)
+	if cfg.has("alcove_color") and decor.has_method("_alcoves"):
+		var warm := Color(str((decor.call("_alcoves") as Dictionary).get("light_color", "#DBEDFF")))
+		for l: OmniLight3D in decor.find_children("*", "OmniLight3D", true, false):
+			if l.name == &"PorteAlcove" or not l.light_color.is_equal_approx(warm):
+				continue
+			if forges != null and forges.is_ancestor_of(l):
+				continue
+			l.light_color = Color(str(cfg["alcove_color"]))
+			l.light_energy *= float(cfg.get("alcove_mult", 1.0))
+	# Fond des alcôves plus clair et lampe basse une travée sur deux (juge v7 : les arcades restaient des trous noirs,
+	# 30 % de l'écran sans information) ; `arch_fill` = couleur, énergie, portée (m), hauteur (m), recul depuis le fond
+	if cfg.has("alcove_back_color") and "stone_dark" in decor and decor.get("stone_dark") is StandardMaterial3D:
+		(decor.get("stone_dark") as StandardMaterial3D).albedo_color = Color(str(cfg["alcove_back_color"]))
+	var fill: Dictionary = cfg.get("arch_fill", {})
+	if not fill.is_empty() and cfg.has("alcove_color"):
+		var back := float(decor.get_script().get_script_constant_map().get("ALCOVE", 6.5))
+		var cool := Color(str(cfg["alcove_color"]))
+		var lamps: Array[OmniLight3D] = []
+		for l: OmniLight3D in decor.find_children("*", "OmniLight3D", true, false):
+			if l.light_color.is_equal_approx(cool) and l.name != &"PorteAlcove" and l.get_parent() is Node3D:
+				lamps.append(l)
+		var every := maxi(int(fill.get("every", 2)), 1)
+		for i in lamps.size():
+			if i % every != 0:
+				continue
+			var src := lamps[i]
+			var f := OmniLight3D.new()
+			f.name = "LampeBasse"
+			f.light_color = Color(str(fill.get("color", cfg["alcove_color"])))
+			f.light_energy = float(fill.get("energy", 1.5))
+			f.omni_range = float(fill.get("range_m", 6.0))
+			f.light_specular = 0.1
+			f.shadow_enabled = false
+			src.get_parent().add_child(f)
+			f.position = Vector3(src.position.x, float(fill.get("y_m", 3.0)), back - float(fill.get("back_m", 1.2)))
+	# Lueur de la porte de forge (braise orange qui restait seule à l'écran, juge v8) : `door_color` × `door_mult`
+	if cfg.has("door_color"):
+		for l: OmniLight3D in decor.find_children("PorteAlcove", "OmniLight3D", true, false):
+			l.light_color = Color(str(cfg["door_color"]))
+			l.light_energy *= float(cfg.get("door_mult", 1.0))
+	# Néons sous les arcs : plus sourds et d'un gris chaud (juge v2 : l'ambre des tubes concurrençait le Fanal)
+	var nm := decor.get("neon") as StandardMaterial3D if "neon" in decor else null
+	if nm != null:
+		nm.emission_energy_multiplier *= float(cfg.get("neon_mult", 1.0))
+		if cfg.has("neon_color"):
+			nm.emission = Color(str(cfg["neon_color"]))
+	return cut
 
 
 func _exit_tree() -> void:

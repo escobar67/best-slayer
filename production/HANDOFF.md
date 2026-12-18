@@ -4207,6 +4207,25 @@
   `FonderieDecor.bay_count(half, bays)` (10 travées au Débordement) ; château écarté (× half/24) ; vapeur éclairée.
   Cour du Débordement (PR suivante) : voies de wagonnets et tas d'éclats sans collision (`debordement_yard.gd`,
   `arena_debordement.json > yard`). data_version 278. Vues `voies`, `fond-tele` de `capture_pvp_arene.gd`.
+
+- 2026-12-18 (Claude, fil « Remplacer la Foreuse par Le Fanal », branche `claude/fanal-juge-1797600000`) :
+  **[Fait, PR à fusionner] corrections du juge extérieur** (captures `production/qa/evidence/pvp-fanal-juge/`, suite complète 4 244 cas verte) (/mnt/project-files/audits/fanal-2026-12-18/, Juan David : « fais tout ce
+  que l'agent dit »). Tour : flamme plus grosse, tête (`Fixe/Tete` : lanterne + flèche) qui penche à 0 PV, veines plus
+  larges (`fanal_matiere.gdshader > rift_width`), flaque de lumière violette au sol (`FlaqueFaille`, jamais d'anneau),
+  `look_scale` [1,08, 1,2, 1,08] (collision des étriers suivie), contre-jour lunaire (`fanal_look > moon_rim`), pierre
+  plus claire. Arène : vapeur coupée à 16 m des Fanaux et forges ÷2 (`debordement_arena.gd > tame_decor`,
+  `arena_debordement.json > decor_tame`), fût des Brèches en pierre, bannières de laine scannée CC0
+  (`pvp_banniere.gdshader`, `tissu_laine_caban/`, `PvpFurniture.emblem`) au lieu des plaques, sur les étendards, les
+  Brèches, les étriers de la tour et les contreforts des remparts (`debordement_ramparts.gd`, `layout > ramparts`),
+  ligne médiane (`layout > centre_line`), couverts mi-hauteur (`islands`). data_version 276.
+  **Tours suivants (juges v3 à v7, même PR ; Juan David : « minimum 8/10 »)** : veines croissantes avec la pression
+  (`rift_pressure`, `rift_keep_hi`, `rift_edge`), flèche tombée à pans de pierre couchée de profil
+  (`fanal_look > spire_shell`, `collapse_spire_rest`, `collapse_rubble`, `FanalLook.fallen_spire_xf`), pinacles posés
+  au sol, vitraux intacts au-dessus de 30 % de PV, appoint froid (`fill_light`), bannières bouclier / losange en
+  paires fixes (`layout > emblem > cloth, charge`), 4 couverts près des tours, alcôves froides, néons sourds,
+  braseros éteints à moins de 16 m d'un Fanal (`decor_tame`), créneaux du château sur parapet, pierre de la Fonderie
+  anticrénelée (`fonderie_stone.gdshader`). Capture : vues `_moi` (`tools/qa/capture_fanal.gd`). Notes du juge v6 :
+  tour 7, intégration 7, arène 5,5.
 - 2026-12-18 (Claude, fil « Remplacer la Foreuse par Le Fanal ») :
   **Fumée du Fanal et matières scannées** (demande de Juan David : fumée « trop noire, pas assez réaliste », matériaux
   téléchargés sur l'arène, le décor et la tour). Fumée éclairée grise en volutes (`fanal_look.gd > billow_image`,
@@ -4598,3 +4617,10 @@
   Levée ponctuellement par Juan David pour la tâche de nuit du 2026-11-14 (modèles des héros et des ennemis).
 
 - 2026-12-15 (fil HUD et menus) : icône du dash remplacée par l'image Gemini (version peinte sombre d origine (éclaircie), jugée meilleure par Juan David), 128 px, noir détouré en alpha. data_version 248.
+
+## 2026-12-18 (soir) — Fanal : juges v10 à v12 (PR 442)
+
+- Fait : pierre du Fanal accordée aux remparts (mesures PIL : fût ≈ #313945), drap adverse brun terne `#7E5E48` + losange fer, verre éteint en suie, suie sur la tête tombée (`collapse_soot`), lumières de ruine baissées (`dead_keep`), flamme peinte, flèche en ardoise CC0 (`ardoise_toit`, Poly Haven roof_slates_02), fûts de la cour plus clairs (`islands.metal_tint` : une cour peut maintenant changer les réglages des îlots).
+- Notes des juges : v10 7,5/7/6,5 ; v11 7,5/7,5/6,5 ; v12 7,5/7,5/6,5 (plateau). Rapports et captures : /mnt/project-files/audits/fanal-2026-12-18/.
+- Piège : le visualiseur d'images montre les PNG plus clairs ; mesurer au PIL.
+- Reste pour 8/10 : vraie flamme peinte lisible dans la cage, flèche tombée remodelée (Blender), bande haute des remparts pixelisée (cause inconnue), fond droit, fûts, braise de la porte de forge.
