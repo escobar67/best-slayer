@@ -10,8 +10,9 @@ const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 
 ## Positions du héros (x, z) contre le décor : muret extérieur, deux angles (l'épaule n'est pas symétrique : l'angle
 ## sud-ouest laissait passer l'objectif derrière le muret, 2026-12-17), mur central, parapet de la fosse, Fanal.
-const CAMERA_SPOTS := [Vector2(-10.0, 29.4), Vector2(-29.4, -5.0), Vector2(-29.3, 29.3), Vector2(-29.3, -29.3), Vector2(-0.9, 24.0),
-	Vector2(-12.0, 3.5), Vector2(-19.6, 0.0), Vector2(-26.5, 4.6)]
+## Cour de 80 m depuis le 2026-12-18 (muret à 40 m, Fanal à 32 m).
+const CAMERA_SPOTS := [Vector2(-13.0, 39.4), Vector2(-39.4, -7.0), Vector2(-39.3, 39.3), Vector2(-39.3, -39.3), Vector2(-0.9, 32.0),
+	Vector2(-12.0, 3.5), Vector2(-27.6, 0.0), Vector2(-34.5, 4.6)]
 const CAMERA_YAWS := 8
 ## Tangages essayés (°) : vue de départ, plongée moyenne, forte plongée (la caméra monte et recule).
 const CAMERA_PITCHES := [-10.0, -25.0, -45.0]
@@ -88,6 +89,23 @@ func test_game_camera_never_enters_a_wall_even_under_full_shake() -> void:
 				if not hits.is_empty() or absf(eye.x) > half or absf(eye.z) > half:
 					inside.append("héros %s, lacet %d/%d, tangage %d°, secousse %s → objectif %s" % [spot, i % CAMERA_YAWS, CAMERA_YAWS, int(CAMERA_PITCHES[i / CAMERA_YAWS]), raw, eye])
 	assert_array(inside).is_empty()
+
+
+## Régression (2026-12-18, cour passée de 60 à 80 m) : les murs de collision de l'arène héritée (à 30,5 m) restaient
+## actifs et coupaient chaque moitié d'une ligne invisible. Un rayon à hauteur de buste traverse la moitié rouge du
+## muret extérieur jusqu'au mur central sans rien toucher, sur une ligne libre de mobilier (z = 21 : entre les poutrelles et les Brèches, hors de la fosse).
+func test_court_has_no_invisible_wall_between_the_muret_and_the_centre() -> void:
+	# Arrange
+	await _start()
+	var half := float(arena.get_node("DebordementLayout").get_meta("half"))
+	var space := (arena.get_node("Player") as Node3D).get_world_3d().direct_space_state
+	# Act
+	var q := PhysicsRayQueryParameters3D.create(Vector3(-half + 0.5, 1.0, 21.0), Vector3(-1.0, 1.0, 21.0), 1)
+	var hit := space.intersect_ray(q)
+	# Assert
+	assert_bool(hit.is_empty()).override_failure_message("obstacle invisible à %s (%s)" % [hit.get("position"),
+		hit.get("collider")]).is_true()
+	assert_float(half).is_greater(30.0)
 
 
 func test_fog_curse_rolls_mist_around_the_cursed_local_player_then_clears() -> void:

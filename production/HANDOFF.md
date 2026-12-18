@@ -11,6 +11,37 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **explosion du Pétard sans arc orange plat au sol** (juge visuel
+  PvP du 2026-12-16 : « arc orange plat au sol, croissants plats »). `feedback.json > flipbooks > effects > explosion` :
+  la couche `shockwave` posée à plat (billboard 2, 6 m) est remplacée par des langues de flammes projetées
+  (`flame_tongue`) et une gerbe de poussière face caméra (`dust_burst`). Commun au jeu (Pétard, cadeau empoisonné,
+  tirs explosifs). data_version 274. Test `fx_flipbooks_test.gd > test_explosion_has_no_flat_layer_on_the_ground` ;
+  `tests/unit/vfx` vert. Captures `tools/qa/capture_petard_explosion.gd` → `production/qa/evidence/petard-explosion/`
+  (`planche-avant-haut-apres-bas.jpg`). Reste : boule de feu encore lisse (planche `fire_burst`).
+- 2026-12-18 (Claude, `/bs-avance`, branche `claude/debordement-80m-*`, au-dessus de la PR 435) : **cour du Débordement
+  agrandie de 60 à 80 m** (choix de Juan David sur carte : « Agrandir de 33 % » ; avant, chaque moitié, 2 héros et
+  jusqu'à 30 monstres, était plus petite que La Fonderie solo). `arena_debordement.json` : half 40, Fanal à 32 m,
+  départs à 25, Brèches à ±25, socles, îlots et sol mouillé à l'échelle ; fosse du boss inchangée (r 11).
+  `pvp.json` : cadeau `drop_x` 19 et couloirs ±11, retrait du mini-boss 13 m. Le décor suit `half`. Piège trouvé :
+  les murs de collision de l'arène héritée (`arena.tscn`, 30,5 m) restaient actifs et coupaient chaque moitié d'une
+  ligne invisible → `fonderie_terrain.gd > _hide_inherited_bounds` les désactive quand la cour les dépasse (test
+  `debordement_lot4_test > test_court_has_no_invisible_wall…` vu rouge sur WallW puis vert). Tests
+  `tests/unit/pvp/debordement_size_test.gd` ; points de caméra du test lot 4 et vues de `capture_pvp_arene.gd` recalés.
+  930 tests (pvp, data, levels, vfx, integration pvp/levels/net, fonderie_layout) verts. data_version 273. Captures :
+  `production/qa/evidence/pvp-arene-80m/`. À juger en jeu : temps de marche jusqu'au Fanal, plafond de 30 monstres
+  par moitié (plus clairsemés), images/s sur PC (décor plus long), fosse peut-être à grossir (r 13).
+- 2026-12-18 (Claude, `/bs-avance`, branche `claude/project-thread-g25eos`, PR 435) : **les envois du Débordement ne
+  naissent plus derrière le Fanal** (reste noté au lot 8). Cause : le couloir 0 (z = 0) de `send_arrival` posait le
+  centre à x = ±26, derrière le Fanal (x = ±24, étriers jusqu'à 4,3 m) : la Meute naissait à 0,5 m de son axe, dans
+  sa collision, côté muret. Correction commune à tous les envois de monstres : `DebordementRules.clear_of_fanal`
+  (appelée par `send_arrival_for`) repousse vers le mur central, z gardé, tout centre dont l'anneau (`sends.spread`)
+  passerait à moins de `sends.fanal_clear_m` (1,5 m, `pvp.json`) de la collision (`fanal_reach` : cylindre ou
+  étriers). Couloir 0 : x = ±26 → ±15,7 ; autres couloirs et mini-boss inchangés. data_version 272. Test de régression
+  `debordement_lot8_rules_test.gd > test_no_sent_monster_spawns_behind_or_inside_the_fanal` (tous envois × 5 couloirs ×
+  8 places de l'anneau), vu rouge sur l'ancien code (90 échecs, 0,5 m) puis vert ; `tests/unit/pvp`,
+  `tests/integration/pvp`, `tests/unit/data` : 363 verts. Capture : scène `meute_couloir0` de
+  `tools/qa/capture_pvp_lot8.gd` → `production/qa/evidence/pvp-envois-fanal/avant|apres/`. Skill `bs-avance` : audit
+  extérieur seulement sur demande (questionnaire du 13).
 - 2026-12-18 (Claude, fil « Refaire le HUD et les menus ») : docs mises à jour : `art-bible.md` § 7 réécrite (style sobre, polices, fiche v3, icônes peintes) et `direction-artistique.md` § 8 (choix D validé et appliqué).
 - 2026-12-18 (Claude, fil « Refaire le HUD et les menus ») : **image des Talons temporels (Demain-9) enfin visible dans la forge** :
   `forge_sheet.gd > show_weapon` montre `assets/ui/v3/weapon_<héros>.png` quand elle existe, au lieu d'un modèle 3D illisible.
@@ -4136,7 +4167,7 @@
   `fanal_look > smoke_*`). Matières CC0 ajoutées (pierre_blocs_medievaux, mur_chateau, debris_briques, pierre_grain,
   cuivre_patine) : Fanal en vraies couleurs (`fanal_matiere.gdshader > color_mix`), grain réel sur la pierre de la
   Fonderie (`fonderie_stone.gdshader > scan_*`, `arena_fonderie.json > relief > stone > scan`), château lointain, fer et
-  rouille en triplanaire (`relief > scans`, `fonderie_decor.gd > _scanned`). Touche aussi La Fonderie du solo. data_version 272.
+  rouille en triplanaire (`relief > scans`, `fonderie_decor.gd > _scanned`). Touche aussi La Fonderie du solo. data_version 275.
 - 2026-12-18 (Claude, tâche planifiée de nuit, branche `claude/nuit-1218-musiques`, PR brouillon 432) : **[En cours,
   commits poussés] musiques de combat variées** (journal de la nuit du 13 : « le code ne joue qu'un thème arena »).
   Fait : 6 vraies pistes OpenGameArt **CC0** (licence relevée sur chaque page), OGG Vorbis q5, silences rognés, −13 LUFS
