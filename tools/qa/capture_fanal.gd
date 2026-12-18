@@ -4,7 +4,7 @@ extends SceneTree
 ## états posés d'un coup : pression 0 / 0,5 / 1 et PV 100 % / 40 % / 0. Mode daltonien forcé à « none », non enregistré.
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1600x900x24" <godot> --path . \
 ##     --rendering-driver vulkan --audio-driver Dummy --resolution 1600x900 -s res://tools/qa/capture_fanal.gd \
-##     -- [dossier] [états, ex. « p0-hp100,p100-hp0 »] [vues, ex. « jeu,pres »] [studio]
+##     -- [dossier] [états, ex. « p0-hp100,p100-hp0 »] [vues, ex. « jeu,pres,jeu_moi » (_moi : tour du joueur)] [studio]
 ## « studio » : le Fanal seul sur un sol nu, lune froide et lueur chaude (réglage rapide du modèle, sans l'arène).
 ## Fichiers : <dossier>/fanal-<vue>-p<pression %>-hp<PV %>.png (défaut : production/qa/evidence/pvp-fanal/)
 
@@ -160,6 +160,19 @@ func _process(_d: float) -> bool:
 				_state += 1
 		return _state >= _states.size()
 	_pose(f, float(_states[_state][0]), float(_states[_state][1]))
-	_place(f, VIEWS[_views[_view]])
+	# vue « <vue>_moi » : la tour filmée est celle du joueur (bannières alliées) ; sinon, la tour adverse
+	var vname := str(_views[_view])
+	_team_view(f, vname.ends_with("_moi"))
+	_place(f, VIEWS[vname.trim_suffix("_moi")])
 	_wait = 14
 	return false
+
+
+## Bannières vues depuis l'équipe de la tour filmée (`mine`) ou depuis l'équipe d'en face.
+func _team_view(f: Node3D, mine: bool) -> void:
+	var layout := _arena.find_child("DebordementLayout", true, false)
+	if layout == null or not layout.has_method("set_team_view"):
+		return
+	var team := str(f.get("pvp_team"))
+	var other := "rouge" if team == "bleu" else "bleu"
+	layout.call("set_team_view", team if mine else other, Color("#BCD0E6"), Color("#E8A25A"))

@@ -508,19 +508,29 @@ func _castle_cone(st: SurfaceTool, t: Transform3D, pos: Vector3, radius: float, 
 ## Créneaux sur le pourtour d'un rectangle `size` (x, z) au sommet `top` ; `front_only` : une seule rangée (courtine).
 func _castle_merlons(st: SurfaceTool, t: Transform3D, size: Vector2, top: float, m: float, at := Vector3.ZERO,
 		front_only := false) -> void:
+	# Créneaux posés DANS le pourtour, sur un parapet en encorbellement : vus de loin, ils débordaient des angles et se
+	# lisaient en cubes flottants (juge extérieur du 2026-12-18)
+	var lip := m * 0.3
+	var slab := m * 0.5
+	var depth := size.y if not front_only else m
+	_castle_box(st, t, Vector3(size.x + lip * 2.0, slab, depth + lip * 2.0),
+		at + Vector3(0, top + slab * 0.5, -size.y * 0.5 + depth * 0.5 if front_only else 0.0))
+	var base := top + slab
+	var hx := size.x * 0.5 + lip - m * 0.5
+	var hz := size.y * 0.5 + lip - m * 0.5
 	var nx := maxi(int(size.x / (m * 2.0)), 2)
 	var nz := maxi(int(size.y / (m * 2.0)), 2)
 	for k in nx + 1:
-		var x := -size.x * 0.5 + k * size.x / nx
-		_castle_box(st, t, Vector3(m, m, m), at + Vector3(x, top + m * 0.5, -size.y * 0.5))
+		var x := -hx + k * hx * 2.0 / nx
+		_castle_box(st, t, Vector3(m, m, m), at + Vector3(x, base + m * 0.5, -hz))
 		if not front_only:
-			_castle_box(st, t, Vector3(m, m, m), at + Vector3(x, top + m * 0.5, size.y * 0.5))
+			_castle_box(st, t, Vector3(m, m, m), at + Vector3(x, base + m * 0.5, hz))
 	if front_only:
 		return
 	for k in range(1, nz):
-		var z := -size.y * 0.5 + k * size.y / nz
-		for sx: float in [-0.5, 0.5]:
-			_castle_box(st, t, Vector3(m, m, m), at + Vector3(size.x * sx, top + m * 0.5, z))
+		var z := -hz + k * hz * 2.0 / nz
+		for sx: float in [-1.0, 1.0]:
+			_castle_box(st, t, Vector3(m, m, m), at + Vector3(hx * sx, base + m * 0.5, z))
 
 
 ## Ouvertures du château : plus sombres que la pierre lointaine, sans lumière (la brume les adoucit).

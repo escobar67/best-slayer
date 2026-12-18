@@ -289,18 +289,54 @@ func _spire_shell() -> void:
 		return
 	var mi := MeshInstance3D.new()
 	mi.name = "Pans"
-	var cm := CylinderMesh.new()
-	cm.bottom_radius = float(sh.get("base_r_m", 1.75))
-	cm.top_radius = float(sh.get("top_r_m", 0.05))
-	cm.height = float(sh.get("height_m", 2.67))
-	cm.radial_segments = int(sh.get("sides", 8))
-	cm.rings = 1
-	cm.cap_top = false
-	mi.mesh = cm
-	mi.position.y = cm.height * 0.5
-	mi.rotation.y = deg_to_rad(float(sh.get("turn_deg", 22.5)))
+	mi.mesh = shell_mesh(float(sh.get("base_r_m", 1.75)), float(sh.get("top_r_m", 0.05)),
+		float(sh.get("height_m", 2.67)), int(sh.get("sides", 8)), deg_to_rad(float(sh.get("turn_deg", 22.5))))
 	mi.material_override = _material("pierre")
 	_spire.add_child(mi)
+
+
+## Cône à facettes (pans plats, base fermée) dont les UV sont en mètres le long de chaque pan, comme la pierre du
+## modèle : la texture garde son grain (un CylinderMesh étalait 1 UV sur tout le tour, pan lisse « en voile »).
+static func shell_mesh(r0: float, r1: float, h: float, sides: int, turn: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := maxi(sides, 3)
+	var edge := 2.0 * r0 * sin(PI / float(n))
+	var slant := sqrt(h * h + (r0 - r1) * (r0 - r1))
+	for k in n:
+		var a0 := turn + TAU * float(k) / float(n)
+		var a1 := turn + TAU * float(k + 1) / float(n)
+		var b0 := Vector3(cos(a0) * r0, 0.0, sin(a0) * r0)
+		var b1 := Vector3(cos(a1) * r0, 0.0, sin(a1) * r0)
+		var t0 := Vector3(cos(a0) * r1, h, sin(a0) * r1)
+		var t1 := Vector3(cos(a1) * r1, h, sin(a1) * r1)
+		var nrm := (t0 - b0).cross(b1 - b0).normalized()
+		if nrm.dot(b0 + b1) < 0.0:
+			nrm = -nrm
+		var u0 := float(k) * edge
+		var inset := (edge - 2.0 * r1 * sin(PI / float(n))) * 0.5
+		var quad := [[b0, Vector2(u0, slant)], [b1, Vector2(u0 + edge, slant)], [t1, Vector2(u0 + edge - inset, 0.0)],
+			[b0, Vector2(u0, slant)], [t1, Vector2(u0 + edge - inset, 0.0)], [t0, Vector2(u0 + inset, 0.0)]]
+		# sens des triangles : face vers l'extérieur (le culling arrière garde le côté vu)
+		var tri_n := (quad[1][0] as Vector3 - quad[0][0] as Vector3).cross(quad[2][0] as Vector3 - quad[0][0] as Vector3)
+		if tri_n.dot(nrm) > 0.0:
+			quad = [quad[0], quad[2], quad[1], quad[3], quad[5], quad[4]]
+		for v: Array in quad:
+			st.set_normal(nrm)
+			st.set_color(Color(0.0, 1.0, 0.0))
+			st.set_uv(v[1])
+			st.add_vertex(v[0])
+		# base fermée (vue à la chute)
+		var tb := [Vector3.ZERO, b0, b1]
+		if (b0 - Vector3.ZERO).cross(b1 - Vector3.ZERO).dot(Vector3.DOWN) > 0.0:
+			tb = [Vector3.ZERO, b1, b0]
+		for v: Vector3 in tb:
+			st.set_normal(Vector3.DOWN)
+			st.set_color(Color(0.0, 1.0, 0.0))
+			st.set_uv(Vector2(v.x, v.z))
+			st.add_vertex(v)
+	st.index()
+	return st.commit()
 
 
 ## Éboulis de la chute (`collapse_rubble` : [x, z, taille m] dans le repère de la tour), cachés tant qu'elle tient.
@@ -532,6 +568,7 @@ func _apply() -> void:
 		m.set_shader_parameter("rift_height", _rift_h)
 		m.set_shader_parameter("ground_y", ground)
 		m.set_shader_parameter("rift_energy", fe)
+		m.set_shader_parameter("rift_pressure", k)
 	for level in _gauge_glow.size():
 		var gm := _mats.get("jauge%d" % level) as ShaderMaterial
 		if gm != null:
@@ -712,10 +749,15 @@ func _build_lights() -> void:
 	add_child(_rift_ground)
 	# Contre-jour lunaire (juge extérieur du 2026-12-18 : la tour doit se détacher des remparts) : lumière froide,
 	# sans ombre, haute et derrière la tour (côté opposé au centre), qui dessine son liseré vu de la cour.
-	var moon: Dictionary = cfg.get("moon_rim", {})
+	for pair: Array in [["fill_light", "Appoint"], ["moon_rim", "ContreJour"]]:
+		_extra_light(cfg.get(pair[0], {}), pair[1])
+
+
+## Lumière sans ombre de `fanal_look` (`moon_rim`, `fill_light`) : couleur, énergie, portée, reflets, position.
+func _extra_light(moon: Dictionary, label: String) -> void:
 	if not moon.is_empty():
 		var ml := OmniLight3D.new()
-		ml.name = "ContreJour"
+		ml.name = label
 		ml.light_color = Color(str(moon.get("color", "#9FB4D8")))
 		ml.light_energy = float(moon.get("energy", 2.0))
 		ml.omni_range = float(moon.get("range_m", 14.0))

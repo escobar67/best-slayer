@@ -50,6 +50,9 @@ uniform float rift_width = 0.028;
 // Bord sombre des veines (halo étroit) et part des arêtes de cellule ouvertes (0 à 1 : moins = veines plus rares)
 uniform vec3 rift_edge : source_color = vec3(0.23, 0.08, 0.4);
 uniform float rift_keep = 0.55;
+// Pression (0 à 1) : la part des veines ouvertes et leur largeur croissent avec elle (`rift_keep_hi` à 100 %)
+uniform float rift_pressure = 1.0;
+uniform float rift_keep_hi = 0.55;
 // Gradient le long de la montée : au pied, veines larges et vives ; vers le front, fines et sourdes (part 0 à 1)
 uniform float rift_top_width = 0.25;
 uniform float rift_top_gain = 0.35;
@@ -159,12 +162,12 @@ void fragment() {
 		cuv += (vec2(vnoise(cuv * 0.7 + 3.1), vnoise(cuv * 0.7 + 17.3)) - 0.5) * 0.9;
 		float c = crack(cuv);
 		// une arête sur deux environ : des veines qui courent, pas un pavage
-		float keep = step(1.0 - rift_keep, hash2(floor(cuv * 1.7) + 23.0).x);
+		float keep = step(1.0 - mix(rift_keep, rift_keep_hi, rift_pressure), hash2(floor(cuv * 1.7) + 23.0).x);
 		// part de la montée : 0 au pied, 1 au front
 		float hf = clamp(y / max(rift_height, 0.5), 0.0, 1.0);
 		// largeur et éclat qui varient le long de la veine (de rift_width à un cinquième), plus fines en montant
 		float taper = vnoise(cuv * 2.3 + 7.0);
-		float w = rift_width * mix(0.2, 1.0, taper) * mix(1.0, rift_top_width, hf);
+		float w = rift_width * mix(0.2, 1.0, taper) * mix(1.0, rift_top_width, hf) * mix(0.6, 1.0, rift_pressure);
 		float vein = (1.0 - smoothstep(w * 0.45, w, c)) * keep * mix(0.45, 1.2, taper);
 		float halo = (1.0 - smoothstep(w, w * 2.2, c)) * keep;
 		float fine = (1.0 - smoothstep(0.0, 0.01, crack(UV * rift_scale * 2.7 + 5.0))) * step(0.7, hash2(floor(UV * rift_scale * 2.0)).y);
