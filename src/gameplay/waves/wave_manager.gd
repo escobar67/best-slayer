@@ -514,6 +514,10 @@ func _tag_versus_enemy(enemy: Node3D, entry: Dictionary) -> void:
 	enemy.set_meta("pvp_zone", str(entry["_zone"]))
 	if enemy is CollisionObject3D:
 		(enemy as CollisionObject3D).collision_mask |= DebordementRules.ENEMY_ONLY_LAYER
+	# Barre de vie sans le rouge réservé au corps à corps ; un envoi porte la couleur de l'équipe qui l'envoie
+	var bar := enemy.get_node_or_null(^"HealthBar3D")
+	if bar != null and bar.has_method("set_colors") and versus != null and versus.has_method("enemy_bar_colors"):
+		bar.call("set_colors", versus.call("enemy_bar_colors", str(entry.get("_sent_by", ""))))
 	if not entry.has("_sent_by"):
 		return
 	enemy.set_meta("pvp_sent_by", str(entry["_sent_by"]))

@@ -23,6 +23,8 @@ const FADE_SPEED := 8.0
 ## Largeur à l'écran (px) bornée : `{min_px, max_px, ref_height, elite_mult}` de `feedback.json >
 ## hero_readability.bar_size`, lue une fois. Vide : taille en perspective (ancien comportement).
 var _size_cfg := {}
+## Couleurs posées par `set_colors` (remplissage, traînée, fond), gardées pour le matériau créé au `_ready`.
+var _colors := {}
 
 
 func _ready() -> void:
@@ -39,6 +41,7 @@ func _ready() -> void:
 		material.set_shader_parameter(&"max_px", float(_size_cfg.get("max_px", 0.0)))
 		material.set_shader_parameter(&"ref_height", float(_size_cfg.get("ref_height", 1080.0)))
 		material_override = material
+		_apply_colors()
 	_set_param("size_mult", _size_mult())
 	visible = _elite
 	_set_param("fill", 1.0)
@@ -56,6 +59,27 @@ func set_elite(value: bool) -> void:
 	_elite = value
 	visible = _fill > 0.0 and (_fill < 1.0 or _elite)
 	_set_param("size_mult", _size_mult())
+
+
+## Couleurs de la barre (mode Débordement : jamais le rouge réservé au corps à corps). Clés `fill`, `trail`, `empty`
+## (Color) ; une clé absente garde la couleur du shader. Appelable avant l'entrée dans l'arbre.
+## Exemple : `bar.set_colors({"fill": Color("#A89F92"), "trail": Color("#EDE4D3")})`.
+func set_colors(colors: Dictionary) -> void:
+	_colors = colors.duplicate()
+	_apply_colors()
+
+
+## Couleurs posées par `set_colors` (vide : celles du shader).
+func colors() -> Dictionary:
+	return _colors
+
+
+func _apply_colors() -> void:
+	var m := material_override as ShaderMaterial
+	if m == null:
+		return
+	for key: String in _colors:
+		m.set_shader_parameter(StringName(key + "_color"), _colors[key])
 
 
 func _size_mult() -> float:
