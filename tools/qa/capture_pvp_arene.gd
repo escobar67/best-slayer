@@ -8,17 +8,18 @@ extends SceneTree
 ## Fichiers : <dossier>/arene-<vue>.png (défaut : production/qa/evidence/pvp-arene/). Mode daltonien forcé à « none »,
 ## non enregistré.
 
-## Vue → [position du héros (x, z), point regardé (x, y, z), tangage (°), action avant la vue]
+## Vue → [position du héros (x, z), point regardé (x, y, z), tangage (°), action avant la vue] ; cour de 80 m
+## (muret à 40 m, Fanal à 32 m) depuis le 2026-12-18.
 const VIEWS := [
-	["depart", Vector2(-19.0, 0.0), Vector3(0.0, 1.0, 0.0), -10.0, ""],
-	["fanal", Vector2(-14.5, 5.0), Vector3(-24.0, 2.5, 0.0), -4.0, ""],
+	["depart", Vector2(-25.0, 0.0), Vector3(0.0, 1.0, 0.0), -10.0, ""],
+	["fanal", Vector2(-19.5, 5.0), Vector3(-32.0, 2.5, 0.0), -4.0, ""],
 	["fosse", Vector2(-15.5, -6.0), Vector3(0.0, 0.5, 0.0), -12.0, ""],
-	["breche", Vector2(-6.5, 14.0), Vector3(0.0, 1.2, 19.0), -8.0, ""],
-	["breche-ouverte", Vector2(-6.5, 14.0), Vector3(0.0, 1.2, 19.0), -8.0, "open"],
-	["mur", Vector2(-29.4, 9.0), Vector3(0.0, 1.0, 9.0), -10.0, "close"],
-	["angle", Vector2(-29.3, -29.3), Vector3(0.0, 1.0, 0.0), -25.0, ""],
-	["mur-central", Vector2(-0.9, 25.0), Vector3(-20.0, 1.0, 25.0), -10.0, ""],
-	["ensemble", Vector2(-19.0, 0.0), Vector3(4.0, 0.0, 0.0), 0.0, "free"],
+	["breche", Vector2(-6.5, 20.0), Vector3(0.0, 1.2, 25.0), -8.0, ""],
+	["breche-ouverte", Vector2(-6.5, 20.0), Vector3(0.0, 1.2, 25.0), -8.0, "open"],
+	["mur", Vector2(-39.4, 9.0), Vector3(0.0, 1.0, 9.0), -10.0, "close"],
+	["angle", Vector2(-39.3, -39.3), Vector3(0.0, 1.0, 0.0), -25.0, ""],
+	["mur-central", Vector2(-0.9, 33.0), Vector3(-27.0, 1.0, 33.0), -10.0, ""],
+	["ensemble", Vector2(-25.0, 0.0), Vector3(4.0, 0.0, 0.0), 0.0, "free"],
 	["chair-lourde", Vector2(-19.5, 2.0), Vector3(0.0, 1.0, 2.0), -14.0, "curse_heavy"],
 	["chair-lourde-profil", Vector2(-19.5, 2.0), Vector3(0.0, 1.0, 2.0), -14.0, "profile"],
 	["brouillard", Vector2(-19.5, 2.0), Vector3(0.0, 1.0, 2.0), -10.0, "curse_fog"],
@@ -83,7 +84,7 @@ func _act(action: String, p: Node3D, director: Node) -> void:
 			if _cam == null:
 				_cam = Camera3D.new()
 				_arena.add_child(_cam)
-			_cam.global_position = Vector3(-36.0, 31.0, 0.0)
+			_cam.global_position = Vector3(-48.0, 41.0, 0.0)
 			_cam.look_at(Vector3(4.0, 0.0, 0.0))
 			_cam.fov = 70.0
 			_cam.make_current()
