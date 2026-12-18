@@ -40,9 +40,25 @@ func test_alcove_back_wall_is_lit_stone_not_a_black_hole() -> void:
 	var d := _decor()
 	# Act
 	var back := d.get("stone_dark") as StandardMaterial3D
+	# valeur perçue = teinte × gris moyen de la pierre scannée (`relief > scans > dark > mean`), sinon la teinte seule
+	var lum := back.albedo_color.get_luminance()
+	if back.albedo_texture != null:
+		var scans: Dictionary = GameData.get_domain("arena_fonderie")["relief"]["scans"]
+		lum *= float(scans["dark"]["mean"])
 	# Assert : assez clair pour que la lumière y dessine quelque chose (avant : 0,04)
-	assert_float(back.albedo_color.get_luminance()).is_greater(0.12)
-	assert_float(back.albedo_color.get_luminance()).is_less(0.3)   # reste plus sombre que la façade
+	assert_float(lum).is_greater(0.12)
+	assert_float(lum).is_less(0.3)   # reste plus sombre que la façade
+
+
+func test_alcove_back_wall_wears_scanned_masonry() -> void:
+	# Arrange
+	var d := _decor()
+	# Act
+	var back := d.get("stone_dark") as StandardMaterial3D
+	# Assert : vraie maçonnerie CC0 (relief compris) en triplanaire monde, plus un aplat sombre (2026-12-18)
+	assert_object(back.albedo_texture).is_not_null()
+	assert_object(back.normal_texture).is_not_null()
+	assert_bool(back.uv1_world_triplanar).is_true()
 
 
 func test_bay_light_sits_in_front_of_the_press() -> void:
@@ -69,3 +85,14 @@ func test_door_bay_light_glows_like_the_forge() -> void:
 	assert_object(l).is_not_null()
 	assert_bool(l.light_color.is_equal_approx(Color(str(door["light_color"])))).is_true()
 	assert_float(l.light_energy).is_equal_approx(float(door["light_energy"]), 0.001)
+
+
+func test_walls_and_arches_wear_full_scanned_masonry() -> void:
+	# Arrange
+	var d := _decor()
+	# Act
+	var stone := d.get("stone") as ShaderMaterial
+	# Assert : murs, piliers et arcades en maçonnerie scannée entière (2026-12-18, rendu réaliste), plus en blocs dessinés
+	assert_float(float(stone.get_shader_parameter("scan_full"))).is_equal(1.0)
+	assert_object(stone.get_shader_parameter("scan_albedo")).is_not_null()
+	assert_object(stone.get_shader_parameter("scan_ao")).is_not_null()

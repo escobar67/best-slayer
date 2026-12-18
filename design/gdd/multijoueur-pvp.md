@@ -238,7 +238,7 @@ Brèches (1) ; tests et captures (0,5 à 1,5).
    pression de la moitié (veines violettes par crans, tablettes de runes à 25, 50, 75 et 100 %). Réglages :
    `pvp.json > modes > debordement > fanal_look`.
 2. **Vagues.** Chaque moitié a son propre déroulé de vagues, **tiré du même flux de graine** pour les deux équipes
-   (mêmes compositions, mêmes Élites, mêmes affixes, aux mêmes moments). Échelle d'équipe : `M(N)` du GDD Vagues (F7)
+   (mêmes compositions, mêmes Élites, mêmes affixes ; plus « aux mêmes moments » depuis le 2026-12-18, voir R2b). Échelle d'équipe : `M(N)` du GDD Vagues (F7)
    avec N = taille de l'équipe ; plafond d'ennemis vivants **30 par moitié** (60 au total, ADR-0012). Le rythme suit
    **l'horloge**, la même pour les deux équipes : une vague toutes les 71 s (65 s + 6 s de pause, valeurs PVE de
    `arena_waves.json`), même si la précédente n'est pas finie. On est donc vers la vague 17 à 20 min (PV des monstres
@@ -248,6 +248,15 @@ Brèches (1) ; tests et captures (0,5 à 1,5).
    Ordre de grandeur (GDD coop A3, build sans Failles à 2 joueurs) : une vague se vide en 7 à 13 % de 65 s, soit 5 à
    9 s ; la pression vient donc surtout des envois et des héros absents (morts, en invasion). À vérifier par
    simulation (CA-P18).
+2b. **Rythme par équipe (décision de Juan David du 2026-12-18, après une partie : « le temps d'attente est
+   monstrueusement long »).** L'horloge commune laissait une minute vide après chaque vague vidée en 5 à 13 s. Désormais
+   chaque moitié avance à son rythme : dès qu'elle est vide (file sortie, plus aucun monstre de sa vague en vie ni
+   retenu ; les envois ne comptent pas), sa vague suivante arrive `early_break_s` = 6 s plus tard ; sinon au bout de
+   `wave_duration` + `break_time` = 71 s comme avant. Chaque vague est tirée une seule fois, par la première équipe qui
+   l'atteint, puis rejouée telle quelle pour l'autre (`pvp_wave_pacer.gd`). Une équipe rapide monte donc plus vite :
+   monstres plus solides (PV de SA vague), plus de Rancune ; les envois se paient et se règlent à la vague de la moitié
+   visée. La vague de la partie (boss commun, statistiques) est la plus avancée des deux. ⚠ À surveiller en partie :
+   l'écart de vague entre équipes (boule de neige) et le PV des monstres vers 20 min pour l'équipe rapide.
 3. **Débordement.** Quand une moitié compte plus de `seuil` ennemis vivants (18 par défaut), son Fanal perd des PV
    chaque seconde selon F-P9. Les ennemis ne visent pas le Fanal (pas de nouvelle IA) : c'est la **pression** qui
    blesse. Ils visent, selon la menace de l'IA (IA ennemie R4), **tout héros présent dans leur moitié**, défenseurs et

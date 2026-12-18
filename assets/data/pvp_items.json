@@ -109,7 +109,8 @@
 				"charge_after_s": 3.0,
 				"min_speed_share": 0.5,
 				"dash_distance_mult": 2.0,
-				"spark_every_s": 0.5
+				"spark_every_s": 0.5,
+				"fx": { "charged_sparks": 4, "charged_speed": 0.35, "charged_size": 0.7, "dash_sparks": 14, "dash_embers": 6, "dash_crackle_size": 0.6 }
 			},
 			"enabled": true
 		},
