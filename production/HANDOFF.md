@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **barres de vie des monstres sans rouge dans le Débordement**
+  (DA : rouge réservé au corps à corps ; juge visuel PvP du 2026-12-16). `pvp.json > modes > debordement > enemy_bar` :
+  monstre des vagues = ivoire éteint `#A89F92`, envoi = couleur relative de l'équipe qui l'envoie (cuivre = l'adversaire),
+  traînée `#EDE4D3`, fond `#15131A`. `HealthBar3D.set_colors`, `DebordementDirector.enemy_bar_colors`, posé par
+  `WaveManager._tag_versus_enemy`. Solo inchangé (barres rouges). Corps des ennemis : déjà en fer froid désaturé depuis
+  `enemies.json > look` (captures du HUD PvP du 2026-12-17). data_version 275. Test
+  `tests/integration/pvp/debordement_enemy_bar_test.gd` (vu rouge sans le branchement, puis vert). Reste : invité réseau
+  (barres répliquées sans ces couleurs), capture en jeu ; décider si le solo garde le rouge.
 - 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **explosion du Pétard sans arc orange plat au sol** (juge visuel
   PvP du 2026-12-16 : « arc orange plat au sol, croissants plats »). `feedback.json > flipbooks > effects > explosion` :
   la couche `shockwave` posée à plat (billboard 2, 6 m) est remplacée par des langues de flammes projetées
