@@ -111,16 +111,22 @@ func _make_materials() -> void:
 	var scan: Dictionary = _relief("stone").get("scan", {})
 	if not scan.is_empty():
 		var sdir := str(scan.get("dir", ""))
-		for pair: Array in [["scan_albedo", "albedo"], ["scan_normal", "normal"], ["scan_rough", "rough"]]:
+		for pair: Array in [["scan_albedo", "albedo"], ["scan_normal", "normal"], ["scan_rough", "rough"], ["scan_ao", "ao"]]:
 			if ResourceLoader.exists(sdir + str(pair[1]) + ".jpg"):
 				stone.set_shader_parameter(pair[0], load(sdir + str(pair[1]) + ".jpg"))
-		for k: String in ["scan_amount", "scan_tile_m", "scan_mean", "scan_normal_strength"]:
+		# scan_full = 1 : la maçonnerie scannée remplace les blocs procéduraux (teinte scan_tint, rendu réaliste)
+		for k: String in ["scan_amount", "scan_tile_m", "scan_mean", "scan_normal_strength", "scan_full",
+				"scan_saturation", "scan_contrast", "scan_ao_strength"]:
 			if scan.has(k):
 				stone.set_shader_parameter(k, float(scan[k]))
+		if scan.has("scan_tint"):
+			stone.set_shader_parameter("scan_tint", Color(str(scan["scan_tint"])))
 	# Fond et voûte des alcôves (rendu AAA du 2026-12-07) : pierre gris-bleu sombre, plus un aplat presque noir, pour que
 	# la lumière des néons y dessine les presses et les citernes comme sur le moodboard (arena_fonderie.json > alcoves)
 	var alc := _alcoves()
 	stone_dark = _painted(Color(str(alc.get("back_color", "#0A0B0E"))), 0.0, float(alc.get("back_roughness", 1.0)), 0.0)
+	# vraie maçonnerie scannée au fond et sous la voûte (2026-12-18 : plus d'aplat sombre derrière les machines)
+	_scanned(stone_dark, "dark")
 	# Rouille brune patinée, pas rouge (rendu AAA du 2026-12-06, écart 4 : le rouge est réservé au corps à corps, bible § 4 ;
 	# avec les noirs francs de l’étalonnage, l’ancien brun-rouge virait au rouge danger sur les treillis et les socles).
 	rust = _painted(Color(0.145, 0.118, 0.098), 0.45, 0.78, 0.06)
@@ -214,7 +220,8 @@ func _side(side: int) -> void:
 	h.rotation.y = side * PI * 0.5
 	h.position = Vector3(0, 0, half).rotated(Vector3.UP, side * PI * 0.5)
 	var length := half * 2.0
-	var bay := length / bays
+	var nb := bay_count(half, bays)
+	var bay := length / nb
 	# muret et garde-corps (la collision est le mur invisible Geometry/Bounds, sur la même ligne) ; coupés devant la
 	# porte de forge (le Contremaître en sort, `boss_door`)
 	var door_x := NAN
@@ -238,9 +245,9 @@ func _side(side: int) -> void:
 		_box(h, Vector3(0.08, 0.7, 0.08), Vector3(px, 0.9, 0.2), rust)
 	# piliers, travées
 	_cur_side = side
-	for i in bays + 1:
+	for i in nb + 1:
 		_pier(h, -half + i * bay, i, side)
-	for i in bays:
+	for i in nb:
 		_bay(h, -half + bay * (i + 0.5), bay, (i + side * 2) % 3, i)
 	# bandeau haut, créneaux, fond des alcôves, sol des alcôves
 	var band_y0 := SPRING + _arch_height(bay - PIER)
@@ -248,7 +255,12 @@ func _side(side: int) -> void:
 	_box(h, Vector3(length + 4.0, 0.35, PIER_DEPTH + 0.4), Vector3(0, WALL_TOP - 0.2, PIER_Z - 0.1), stone)
 	var merlons := int(length / 3.2)
 	for i in merlons + 1:
-		_box(h, Vector3(1.4, 1.0, PIER_DEPTH), Vector3(-half + i * (length / merlons), WALL_TOP + 0.5, PIER_Z), stone)
+		var mx := -half + i * (length / merlons)
+		_box(h, Vector3(1.4, 1.0, PIER_DEPTH), Vector3(mx, WALL_TOP + 0.5, PIER_Z), stone)
+		# chaperon : pierre de couronnement débordante (2026-12-18, « forme des décors » : le merlon n'est plus un cube)
+		_box(h, Vector3(1.62, 0.16, PIER_DEPTH + 0.22), Vector3(mx, WALL_TOP + 1.08, PIER_Z), stone)
+	_wall_details(h, length, band_y0)
+	_wall_rubble(h, length, side)
 	_box(h, Vector3(length + 4.0, WALL_TOP, 0.6), Vector3(0, WALL_TOP * 0.5, ALCOVE), stone_dark)
 	# voûte des alcôves : intérieur à l'ombre, comme sur le moodboard
 	var roof_d := ALCOVE - (PIER_Z + PIER_DEPTH * 0.5)
@@ -261,12 +273,77 @@ func _side(side: int) -> void:
 	_pipe(h, Vector3(-half - 1.5, 2.8, ALCOVE - 0.7), Vector3(half + 1.5, 2.8, ALCOVE - 0.7), 0.34, rust)
 	_pipe(h, Vector3(-half - 1.5, 4.1, ALCOVE - 0.6), Vector3(half + 1.5, 4.1, ALCOVE - 0.6), 0.18, steel)
 	# grilles affleurantes devant le muret (une travée sur deux), vapeur qui en sort
-	for i in bays:
+	for i in nb:
 		if (i + side) % 2 == 0:
 			var x := -half + bay * (i + 0.5)
 			_floor_grate(h, Vector3(x, 0, -1.4), Vector2(3.2, 1.1))
 			if steam:
 				_steam(h, Vector3(x + 0.6, 0.05, -1.3), 10, 0.55)
+
+
+## Modénature du mur côté cour (2026-12-18, retour de Juan David : viser le rendu AAA) : rangée de corbeaux
+## (mâchicoulis) sous la corniche et cordon mouluré à la naissance du bandeau ; la façade ne lit plus comme une boîte.
+## Pas et tailles : `arena_fonderie.json > wall_details` (absent = valeurs ci-dessous).
+func _wall_details(h: Node3D, length: float, band_y0: float) -> void:
+	var cfg: Dictionary = _decor_cfg("wall_details")
+	var face := PIER_Z - PIER_DEPTH * 0.5
+	var step := maxf(float(cfg.get("corbel_step_m", 1.05)), 0.4)
+	var n := int((length + 4.0) / step)
+	var cy := WALL_TOP - 0.4
+	for k in n + 1:
+		var x := -half - 2.0 + k * step
+		# corbeau à deux ressauts (le haut déborde plus que le bas)
+		_box(h, Vector3(0.34, 0.32, 0.36), Vector3(x, cy - 0.16, face - 0.18), stone)
+		_box(h, Vector3(0.3, 0.3, 0.2), Vector3(x, cy - 0.47, face - 0.1), stone)
+	# cordon mouluré à la naissance du bandeau, et larmier sous la corniche
+	_box(h, Vector3(length + 4.0, 0.22, 0.24), Vector3(0, band_y0 + 0.11, face - 0.12), stone)
+	_box(h, Vector3(length + 4.0, 0.14, 0.42), Vector3(0, cy + 0.07, face - 0.21), stone)
+
+
+## Éboulis au pied du muret (2026-12-18, « objets au sol ») : éclats de pierre et blocs tombés serrés contre le muret,
+## bas (≤ 0,35 m), sans collision, hors de la piste et des grilles ; graine fixe par côté (rendu reproductible).
+## Nombre de tas par côté : `arena_fonderie.json > wall_details > rubble_piles` (0 = aucun).
+func _wall_rubble(h: Node3D, length: float, side: int) -> void:
+	var piles := int(_decor_cfg("wall_details").get("rubble_piles", 0))
+	if piles <= 0:
+		return
+	# tous les éclats d'un côté dans UN maillage (un seul appel de dessin ; les éclats ne sont pas des primitives,
+	# la fusion par matériau de fonderie_terrain.gd ne les regrouperait pas)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 0
+	for p in piles:
+		var x := -half + length * (float(p) + lerpf(0.2, 0.8, _h01(side, p, 0))) / float(maxi(piles, 1))
+		for k in 3 + int(_h01(side, p, 1) * 4.0):
+			n += 1
+			var sz := lerpf(0.14, 0.42, _h01(side, n, 2))
+			var shard := FxMeshes.rock_shard(sz * lerpf(0.45, 0.8, _h01(side, n, 3)), sz, 5 + int(_h01(side, n, 4) * 3.0), p * 7 + k)
+			var rot := Basis.from_euler(Vector3(lerpf(-0.3, 0.3, _h01(side, n, 7)), _h01(side, n, 8) * TAU, lerpf(-0.3, 0.3, _h01(side, n, 9))))
+			var pos := Vector3(x + lerpf(-0.9, 0.9, _h01(side, n, 5)), 0.0, -lerpf(0.12, 0.55, _h01(side, n, 6)))
+			st.append_from(shard, 0, Transform3D(rot, pos))
+	var r := MeshInstance3D.new()
+	r.name = "Eboulis"
+	r.mesh = st.commit()
+	r.material_override = stone
+	h.add_child(r)
+	for p in piles:
+		var x := -half + length * (float(p) + lerpf(0.2, 0.8, _h01(side, p, 0))) / float(maxi(piles, 1))
+		if p % 3 == 1:   # un bloc d'appareil tombé, couché de travers
+			var b := _box(h, Vector3(0.75, 0.32, 0.4), Vector3(x + lerpf(-0.6, 0.6, _h01(side, p, 10)), 0.16, -0.32), stone)
+			b.rotation.y = lerpf(-0.5, 0.5, _h01(side, p, 11))
+
+
+## Valeur pseudo-aléatoire fixe dans [0, 1[ pour (côté, index, canal) : décor reproductible, sans tirage global.
+static func _h01(a: int, b: int, c: int) -> float:
+	var v := sin(float(a) * 12.9898 + float(b) * 78.233 + float(c) * 37.719) * 43758.5453
+	return v - floorf(v)
+
+
+## Bloc de réglages `key` de `arena_fonderie.json` ({} si absent).
+func _decor_cfg(key: String) -> Dictionary:
+	if GameData.get_state() == GameData.State.NOT_LOADED:
+		GameData.load_all()
+	return GameData.get_domain("arena_fonderie").get(key, {}) as Dictionary
 
 
 func _pier(h: Node3D, x: float, i: int, side: int) -> void:
@@ -450,10 +527,19 @@ func _castle() -> void:
 	# (pierre lointaine, ouvertures sombres) : deux appels de dessin pour tout le château, ombres coupées (trop loin).
 	var spots := [Vector3(-24, 0, -64), Vector3(-6, 0, -72), Vector3(16, 0, -66), Vector3(38, 0, -60),
 		Vector3(-62, 0, -26), Vector3(64, 0, 12), Vector3(-62, 0, 32), Vector3(12, 0, 68)]
+	# places pensées pour la cour de 48 m : écartées avec la cour (Débordement à 80 m, 2026-12-18 : à l'échelle d'origine
+	# la courtine montait juste derrière le mur du fond, cachait les créneaux et brouillait la ligne de ciel)
+	var spread := maxf(half / 24.0, 1.0)
+	for k in spots.size():
+		spots[k] = (spots[k] as Vector3) * spread
 	var body := SurfaceTool.new()
 	body.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var holes := SurfaceTool.new()
 	holes.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var windows := SurfaceTool.new()
+	windows.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ccfg := _decor_cfg("castle")
+	var lit_every := int(ccfg.get("lit_every", 0))
 	var i := 0
 	for s: Vector3 in spots:
 		var ht := 22.0 + float((i * 37) % 17)
@@ -470,19 +556,37 @@ func _castle() -> void:
 		_castle_box(body, t, Vector3(4, 10, 4), Vector3(2.5, ht + 5.0, 1.0))
 		_castle_merlons(body, t, Vector2(4.4, 4.4), ht + 10.0, 0.9, Vector3(2.5, 0, 1.0))
 		_castle_cone(body, t, Vector3(2.5, ht + 10.0, 1.0), 2.4, 7.0)
-		# meurtrières en ogive simplifiée sur la face vue
+		# meurtrières en ogive simplifiée sur la face vue ; quelques-unes éclairées de l'intérieur (lueur chaude ténue :
+		# le château est habité, l'échelle se lit dans la brume ; `castle > lit_every`)
 		for k in 3:
 			for r in 2:
-				_castle_box(holes, t, Vector3(0.7, 2.6, 0.3), Vector3(-2.4 + k * 2.4, ht * (0.45 + r * 0.28), -4.55))
+				var lit := lit_every > 0 and (i * 6 + k * 2 + r) % lit_every == 0
+				_castle_box(windows if lit else holes, t, Vector3(0.7, 2.6, 0.3), Vector3(-2.4 + k * 2.4, ht * (0.45 + r * 0.28), -4.55))
+		# talus au pied, cordons, contreforts d'angle et mâchicoulis : le donjon n'est plus une boîte
+		_castle_box(body, t, Vector3(10.6, 3.2, 10.6), Vector3(0, 1.6, 0))
+		for f: float in [0.36, 0.7]:
+			_castle_box(body, t, Vector3(9.5, 0.45, 9.5), Vector3(0, ht * f, 0))
+		for sx: float in [-1.0, 1.0]:
+			_castle_box(body, t, Vector3(1.3, ht * 0.62, 1.6), Vector3(sx * 4.2, ht * 0.31, -4.9))
+			_castle_box(body, t, Vector3(1.0, 2.2, 1.0), Vector3(sx * 4.2, ht * 0.62 + 1.1, -4.75))
+		for k in 8:
+			_castle_box(body, t, Vector3(0.5, 0.9, 0.7), Vector3(-3.95 + k * 1.13, ht - 0.45, -4.75))
+		_castle_box(body, t, Vector3(9.9, 0.5, 9.9), Vector3(0, ht - 0.05, 0))
 		# courtine crénelée vers le donjon voisin
 		_castle_box(body, t, Vector3(26, 14, 3), Vector3(13, 7, 4))
 		_castle_merlons(body, t, Vector2(26, 3.2), 14.0, 1.2, Vector3(13, 0, 4), true)
 		i += 1
-	for st: SurfaceTool in [body, holes]:
+	var lit_mat := _castle_window_mat(ccfg)
+	for st: SurfaceTool in [body, holes, windows]:
+		if st == windows and lit_every <= 0:
+			continue
 		st.generate_normals()
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
-		mi.material_override = far if st == body else _castle_hole_mat()
+		if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+			continue
+		mi.name = "ChateauFenetres" if st == windows else ("Chateau" if st == body else "ChateauOuvertures")
+		mi.material_override = far if st == body else (lit_mat if st == windows else _castle_hole_mat())
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_root.add_child(mi)
 
@@ -531,6 +635,16 @@ func _castle_merlons(st: SurfaceTool, t: Transform3D, size: Vector2, top: float,
 		var z := -hz + k * hz * 2.0 / nz
 		for sx: float in [-1.0, 1.0]:
 			_castle_box(st, t, Vector3(m, m, m), at + Vector3(hx * sx, base + m * 0.5, z))
+
+
+## Fenêtres éclairées du château (`arena_fonderie.json > castle` : `window_color`, `window_energy`) : lueur cuivre
+## ambrée ténue (DA § 6, lampes de la Fonderie #E8A25A), sous le seuil du bloom pour rester une lueur lointaine.
+func _castle_window_mat(cfg: Dictionary) -> StandardMaterial3D:
+	var m := _painted(Color(0.03, 0.025, 0.02), 0.0, 1.0, 0.0)
+	m.emission_enabled = true
+	m.emission = Color(str(cfg.get("window_color", "#E8A25A")))
+	m.emission_energy_multiplier = float(cfg.get("window_energy", 0.8))
+	return m
 
 
 ## Ouvertures du château : plus sombres que la pierre lointaine, sans lumière (la brume les adoucit).
@@ -1036,7 +1150,12 @@ static func _steam_material() -> StandardMaterial3D:
 	if _steam_mat != null:
 		return _steam_mat
 	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# éclairée (2026-12-18) : sans éclairage, la vapeur restait gris clair dans le noir (« coton » vu de la caméra) ;
+	# éclairée, elle prend l'ambre des braseros et s'éteint dans l'ombre, comme une vraie vapeur
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	m.roughness = 1.0
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	m.disable_receive_shadows = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.vertex_color_use_as_albedo = true
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
@@ -1068,6 +1187,14 @@ static func steam_wisp_image(res: int) -> Image:
 			var a := clampf(pow(disc, 1.5) * (0.35 + 0.65 * smoothstep(0.2, 0.8, n)), 0.0, 1.0)
 			img.set_pixel(x, y, Color(1, 1, 1, a))
 	return img
+
+
+## Travées par côté pour une cour de demi-côté `half` : au moins `wanted`, et assez pour que la clé des ogives reste
+## sous le bandeau (≥ 1 m sous le haut du mur). Cour de 80 m (2026-12-18) : à 6 travées de 13 m, les ogives montaient
+## à 15 m, au-dessus du mur de 12,5 m (triangles et bandeau retourné sur la ligne de ciel). Pure, testable.
+static func bay_count(half_m: float, wanted: int) -> int:
+	var max_span := (WALL_TOP - 1.0 - SPRING) / sqrt(0.85 * 0.85 - 0.35 * 0.35)
+	return maxi(wanted, ceili(half_m * 2.0 / (max_span + PIER)))
 
 
 ## Hauteur sous clé d'une ogive de portée `span` (arcs de rayon 0,85 × portée).

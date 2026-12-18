@@ -11,6 +11,25 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-18 (Claude, fil « Refaire le salon PvP ») : **salon du Débordement refait, « Veillée d'armes »** (option A
+  choisie par Juan David sur carte, `design/ux/salon-pvp.md`). La vraie cour de nuit en 3D derrière l'interface
+  (`src/ui/pvp/pvp_lobby_stage.gd`, SubViewport, ni règle ni monstre) : caméra basse au pied de mon Fanal, Fanal adverse
+  au loin derrière la herse de la fosse (halo cuivre), mes héros en grand au premier plan, bots « aléatoires » en ombre
+  au bord coloré. Plaques sans cadre, touches dessinées clavier/manette (`pvp_keycap.gd`), lancement en maintenant
+  Entrée/Start/clic : une mèche court entre les deux Fanaux (`pvp_fuse.gd`), puis cor, herses qui s'enfoncent, caméra
+  qui fonce. Musique CC0 `music/pvp_lobby.ogg` (thème `pvp_lobby`) et sons `pvp_lobby_swap/fuse/horn` (CC0, crédits).
+  `HeroStage.make_model` extrait (salon et écran de héros). API et tests du salon inchangés. Réglages
+  `hud.json > pvp_menus > lobby` (`plates`, `stage`). Captures `tools/qa/capture_salon_pvp.gd` (≈ 15 min) →
+  `production/qa/evidence/salon-pvp/`. data_version 277. Reste : écoute de la musique par Juan David ; plan de lancement non capturé.
+- 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **vagues du PvP au rythme de chaque équipe** (retour de partie
+  de Juan David : « le temps d'attente est monstrueusement long » ; il a choisi « vague suivante dès le ménage » sur
+  carte). `src/gameplay/pvp/pvp_wave_pacer.gd` : moitié vidée → vague suivante 6 s plus tard
+  (`arena_waves.json > modes > debordement > team_paced`, `early_break_s`), sinon à 71 s ; vague tirée une fois et
+  rejouée pour l'autre équipe ; envois et Cadeau à la vague de la moitié visée (`wave_manager.zone_wave`), bonus de
+  vague propre par moitié (`zone_done_spawning`). GDD multijoueur-pvp.md D2 R2b. data_version 276. Tests :
+  `tests/unit/pvp/pvp_wave_pacer_test.gd`, `tests/integration/pvp/debordement_team_pace_test.gd`. Reste : l'invité
+  réseau voit la bannière de la vague la plus avancée (pas celle de son équipe) ; reprise de partie sans l'état du
+  rythme ; portes des vagues non utilisées dans ce mode (anneau F6 replié dans la moitié).
 - 2026-12-18 (Claude, fil « Finir le PvP Débordement ») : **barres de vie des monstres sans rouge dans le Débordement**
   (DA : rouge réservé au corps à corps ; juge visuel PvP du 2026-12-16). `pvp.json > modes > debordement > enemy_bar` :
   monstre des vagues = ivoire éteint `#A89F92`, envoi = couleur relative de l'équipe qui l'envoie (cuivre = l'adversaire),
@@ -4169,6 +4188,26 @@
 - 2026-12-17 (Claude, fil « Prototyper les portails d'apparition tournants ») : **PROTOTYPE portails tournants, carte cachée `proto_portails` seulement** — `src/gameplay/waves/rotating_gates.gd` (logique pure, flux `spawns` de la graine partagée) : 14 points sur l'anneau (20 en mode infini), 2 portails au début puis jusqu'à 7 en vague 20 (paliers `by_wave`) et jusqu'à 15 en mode infini (`endless_*`, aucun mode infini encore), filet de sécurité 6 s, lueur 1 s avant la sortie, ouverture à ≥ 7 m des héros, porte qui attend (héros à < 7 m → pas de sortie, relogée après 4 s), fermeture après 3 groupes ou 8,4-14 s, pas de point répété dans la vague ni à la suivante (règles levées seulement quand tout a servi). Branché par 5 petits crochets dans `wave_manager.gd`, actifs seulement si la carte déclare `rotating_gates.enabled` (`arena_maps.json > proto_portails`). Scène `src/levels/proto_portails/proto_portails_arena.tscn` (héritée de la Cour). Tests `tests/unit/waves/rotating_gates_test.gd`, captures `production/qa/evidence/portails-tournants-*-2026-12-17.png` (`tools/qa/capture_portails_tournants.gd`). Reste : coop en réseau (l'invité ne voit pas les portails : `gate_status` limité à 8 points), sauvegarde de partie suspendue, essai en jeu par Juan David, puis décision de l'étendre aux vraies arènes.
 
 ## En cours
+- 2026-12-18 (Claude, fil « Appliquer les textures PBR au décor », PR 438, suite de la 434) : **matières CC0 sur les
+  surfaces encore lisses** (demande de Juan David : textures téléchargées sur l'arène, le décor et la tour ; Fanal et
+  fumée laissés à la PR 434). Fond, voûte et joues des alcôves en maçonnerie scannée (`fonderie_decor.gd >
+  _scanned(stone_dark, "dark")`, `arena_fonderie.json > relief > scans > dark`, valeur perçue inchangée), château
+  lointain en briques lisibles de loin (`scans > far` : 5 m, relief 1,6), tôles du mobilier PvP moins rosées
+  (`arena_debordement.json > layout > materials > plaque` : saturation 0,12). Touche aussi La Fonderie du solo.
+  data_version 272. Captures : `production/qa/evidence/textures-pbr-decor/`. Test : `fonderie_alcoves_test.gd`.
+  Passe 2 (Juan David : « pas beaucoup de différence », vise 8/10) : murs, piliers et arcades en maçonnerie scannée
+  ENTIÈRE (`mur_grand_appareil` = large_sandstone_blocks ; `fonderie_stone.gdshader > scan_full`, `scan_tint`,
+  `scan_ao`), blocs procéduraux effacés ; château lointain et parapet PvP sur la même pierre (le parapet virait au rouge).
+  Herses et cadres en fer forgé rouillé (`materials > fer`). Lumière de la Fonderie : lune 0,95, feux 13 / 14 m,
+  haut-fourneau 13, SDFGI 1,5, SSIL 1,3 (plus de contraste lune / feu). data_version 276.
+  Forme des décors (PR suivante) : chaperons des créneaux, corbeaux de mâchicoulis, cordons (`fonderie_decor.gd >
+  _wall_details`), château avec talus, contreforts et fenêtres éclairées (`castle > lit_every`), éboulis au pied du
+  muret sans collision (`wall_details > rubble_piles`, hachage fixe `_h01`, pas de tirage global). data_version 277.
+  PR 445 (fusionnée) : à 80 m, 6 travées faisaient monter les ogives au-dessus du mur (triangles clairs sur le ciel) →
+  `FonderieDecor.bay_count(half, bays)` (10 travées au Débordement) ; château écarté (× half/24) ; vapeur éclairée.
+  Cour du Débordement (PR suivante) : voies de wagonnets et tas d'éclats sans collision (`debordement_yard.gd`,
+  `arena_debordement.json > yard`). data_version 278. Vues `voies`, `fond-tele` de `capture_pvp_arene.gd`.
+
 - 2026-12-18 (Claude, fil « Remplacer la Foreuse par Le Fanal », branche `claude/fanal-juge-1797600000`) :
   **[Fait, PR à fusionner] corrections du juge extérieur** (captures `production/qa/evidence/pvp-fanal-juge/`, suite complète 4 244 cas verte) (/mnt/project-files/audits/fanal-2026-12-18/, Juan David : « fais tout ce
   que l'agent dit »). Tour : flamme plus grosse, tête (`Fixe/Tete` : lanterne + flèche) qui penche à 0 PV, veines plus
@@ -4578,3 +4617,10 @@
   Levée ponctuellement par Juan David pour la tâche de nuit du 2026-11-14 (modèles des héros et des ennemis).
 
 - 2026-12-15 (fil HUD et menus) : icône du dash remplacée par l'image Gemini (version peinte sombre d origine (éclaircie), jugée meilleure par Juan David), 128 px, noir détouré en alpha. data_version 248.
+
+## 2026-12-18 (soir) — Fanal : juges v10 à v12 (PR 442)
+
+- Fait : pierre du Fanal accordée aux remparts (mesures PIL : fût ≈ #313945), drap adverse brun terne `#7E5E48` + losange fer, verre éteint en suie, suie sur la tête tombée (`collapse_soot`), lumières de ruine baissées (`dead_keep`), flamme peinte, flèche en ardoise CC0 (`ardoise_toit`, Poly Haven roof_slates_02), fûts de la cour plus clairs (`islands.metal_tint` : une cour peut maintenant changer les réglages des îlots).
+- Notes des juges : v10 7,5/7/6,5 ; v11 7,5/7,5/6,5 ; v12 7,5/7,5/6,5 (plateau). Rapports et captures : /mnt/project-files/audits/fanal-2026-12-18/.
+- Piège : le visualiseur d'images montre les PNG plus clairs ; mesurer au PIL.
+- Reste pour 8/10 : vraie flamme peinte lisible dans la cage, flèche tombée remodelée (Blender), bande haute des remparts pixelisée (cause inconnue), fond droit, fûts, braise de la porte de forge.

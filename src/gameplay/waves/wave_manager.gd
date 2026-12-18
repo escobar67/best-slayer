@@ -38,6 +38,7 @@ const PLAYER_SCENE := preload("res://src/gameplay/player/player.tscn")
 const BotDriver := preload("res://src/gameplay/player/bot_driver.gd")
 const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 const DebordementRules := preload("res://src/gameplay/pvp/debordement_rules.gd")
+const PvpWavePacer := preload("res://src/gameplay/pvp/pvp_wave_pacer.gd")
 const DEBORDEMENT_DIRECTOR := "res://src/gameplay/pvp/debordement_director.gd"
 const DEBORDEMENT_HUD := "res://src/ui/debordement_hud.gd"
 const DEBORDEMENT_MIRROR := "res://src/gameplay/pvp/debordement_mirror.gd"
@@ -172,6 +173,8 @@ var mirror_break := [-1, 0]
 ## nœud « DebordementLayout » et que le mode d'équipe est « pvp ». Chaque vague est alors posée en miroir dans les deux
 ## moitiés (`_spawn_with_marker`), suit l'horloge, et ni Faille ni Autel ne s'ouvrent.
 var versus: Node
+## Débordement : vagues au rythme de chaque équipe (`modes.debordement.team_paced`, `pvp_wave_pacer.gd`), sinon null.
+var pacer: RefCounted
 ## Invité d'un Débordement en ligne (lot 10) : miroir du directeur (`debordement_mirror.gd`), rempli par l'hôte.
 var versus_mirror: Node
 
@@ -428,6 +431,8 @@ func _setup_versus(party: Array[Node3D]) -> void:
 	if layout_node == null or not Rng.is_authority():
 		return
 	versus = (load(DEBORDEMENT_DIRECTOR) as GDScript).new()
+	if PvpWavePacer.enabled(mode_cfg):
+		pacer = PvpWavePacer.new(self, mode_cfg, cfg)
 	get_parent().add_child(versus)
 	versus.call("setup", self, server, layout_node, float(layout_node.get_meta("half", 30.0)))
 	var offset: Variant = get_parent().get("pvp_clock_offset_s")
@@ -536,6 +541,8 @@ func _tag_versus_enemy(enemy: Node3D, entry: Dictionary) -> void:
 ## Envoi du Débordement (`debordement_director.gd > request_send`) : l'entrée porte déjà sa moitié et son envoyeur ;
 ## annoncé par la lueur d'arrivée habituelle, quelle que soit la phase.
 func spawn_pvp(entry: Dictionary, pos: Vector3) -> void:
+	if pacer != null and entry.has("_zone") and not entry.has("_wave"):
+		entry["_wave"] = zone_wave(str(entry["_zone"]))   # au rythme des équipes : PV et dégâts de la moitié visée
 	_spawn_with_marker(entry, pos, AMBUSH_ANY_PHASE)
 
 
@@ -732,10 +739,17 @@ func _physics_process(delta: float) -> void:
 	_recover_escaped(delta)
 	match phase:
 		Phase.PREP:
-			_prepare_gates()
+			if pacer == null:
+				_prepare_gates()
 			if _phase_time >= float(cfg.get("prep_time", 5.0)):
 				_start_next_wave()
 		Phase.WAVE:
+			if pacer != null:
+				_advance_markers()
+				if _any_hero_alive():
+					_drain_versus_backlog()
+				pacer.call("tick", delta)
+				return
 			if current_wave < total_waves() and _phase_time >= float(cfg.get("wave_duration", 65.0)):
 				_end_wave()
 				return
@@ -772,6 +786,12 @@ func _physics_process(delta: float) -> void:
 # --- Vagues --------------------------------------------------------------------
 
 func _start_next_wave() -> void:
+	if pacer != null:
+		_wave_heroes = _team_size()
+		_enter(Phase.WAVE)
+		Audio.play("stage_start")
+		pacer.call("begin")
+		return
 	current_wave += 1
 	server.run_stats.note_wave(current_wave)
 	current_special = _pick_special(current_wave)
@@ -794,6 +814,52 @@ func _start_next_wave() -> void:
 	elif _rift_wave:
 		var rc: Dictionary = rift.get("cfg")
 		special_wave.emit(tr(str(rc.get("wave_label", "VAGUE DE FAILLE"))), tr(str(rc.get("wave_sub", ""))))
+
+
+## Débordement au rythme des équipes : la moitié `zone` commence sa vague `w` (tirée une fois pour les deux équipes).
+## La vague la plus avancée sert de vague de la partie (prix des envois, boss commun) ; bannière et son pour l'équipe
+## du joueur local seulement.
+func pvp_zone_wave_started(zone: String, w: int, special: String) -> void:
+	_trim_zone_backlog(zone, w)
+	var top := int(pacer.call("max_wave"))
+	if top > current_wave:
+		current_wave = top
+		server.run_stats.note_wave(current_wave)
+	var local := str(versus.get("local_team")) if versus != null else ""
+	if local != "" and zone != local:
+		return
+	current_special = special
+	Audio.play("wave_start")
+	wave_started.emit(w, total_waves())
+	if special != "":
+		var sp: Dictionary = cfg["specials"][special]
+		special_wave.emit(str(sp.get("label", "")), str(sp.get("sub", "")))
+
+
+## Débordement au rythme des équipes : la moitié `zone` a vidé sa vague `w` ; ses gemmes viennent aux héros.
+func pvp_zone_cleared(zone: String, _w: int) -> void:
+	var lay: Dictionary = versus.get("layout")
+	for gem: Node in get_tree().get_nodes_in_group("xp_gem"):
+		if gem is Node3D and DebordementRules.zone_of((gem as Node3D).global_position, lay) == zone:
+			gem.set("magnetized", true)
+
+
+## Vague en cours de la moitié `zone` (au rythme des équipes), sinon celle de la partie.
+func zone_wave(zone: String) -> int:
+	return int((pacer.get("wave") as Dictionary).get(zone, current_wave)) if pacer != null else current_wave
+
+
+## Plus rien à sortir pour la vague en cours de la moitié `zone` (suivi du bonus de vague propre du directeur).
+func zone_done_spawning(zone: String) -> bool:
+	if pacer != null:
+		return bool(pacer.call("done_spawning", zone))
+	return _queue.is_empty() and _announced.is_empty() and versus_backlog_size(zone) == 0
+
+
+## Retenus de la moitié `zone` : une vague de retard au plus (même règle que `_trim_versus_backlog`).
+func _trim_zone_backlog(zone: String, w: int) -> void:
+	_versus_backlog[zone] = (_versus_backlog.get(zone, []) as Array).filter(func(h: Dictionary) -> bool:
+		return int((h["entry"] as Dictionary).get("_wave", w)) >= w - 1)
 
 
 func _end_wave() -> void:

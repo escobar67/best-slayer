@@ -11,6 +11,8 @@ extends Node3D
 
 const GameData := preload("res://src/core/game_data.gd")
 const DebordementLayout := preload("res://src/levels/pvp/debordement_layout.gd")
+const DebordementYard := preload("res://src/levels/pvp/debordement_yard.gd")
+const PvpFurniture := preload("res://src/levels/pvp/pvp_furniture.gd")
 
 ## Vrai : 2v2 (1 et 3 rouges contre 2 et 4 bleus) ; faux : duel 1v1 (scène d'essai seulement).
 @export var two_vs_two := true
@@ -75,6 +77,11 @@ func _ready() -> void:
 		sun.directional_shadow_blend_splits = bool(sh.get("blend_splits", true))
 		if sh.has("max_distance_m"):
 			sun.directional_shadow_max_distance = float(sh["max_distance_m"])
+	# objets au sol de la cour (voies de wagonnets, éclats) : sans collision, fusionnés (`arena_debordement.json > yard`)
+	if decor != null:
+		var fer := PvpFurniture.material("fer", (data.get("layout", {}) as Dictionary).get("materials", {}))
+		DebordementYard.build(layout, data.get("yard", {}),
+			{"rail": fer, "sleeper": decor.get("rust"), "debris": decor.get("stone")})
 
 
 ## Décor de La Fonderie remis à sa place autour des Fanaux (juge extérieur du 2026-12-18 : il volait leurs signaux) :

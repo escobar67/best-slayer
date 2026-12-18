@@ -4932,6 +4932,15 @@ msgstr "%s %d s"
 msgid "menu.debordement"
 msgstr "Débordement (2v2)"
 
+msgid "pvp.lobby.kicker"
+msgstr "2 contre 2"
+
+msgid "pvp.lobby.hold"
+msgstr "Maintenir"
+
+msgid "pvp.lobby.light_fuse"
+msgstr "pour allumer la mèche"
+
 msgid "pvp.lobby.title"
 msgstr "Débordement"
 

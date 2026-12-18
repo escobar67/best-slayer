@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Cor;src:url(Cormorant-Variable.ttf)}
+@font-face{font-family:Src;src:url(SourceSans3-Variable.ttf)}
+*{margin:0;box-sizing:border-box}
+body{width:1920px;height:1080px;overflow:hidden;background:#07080b;font-family:Src;color:#ECE6DA;position:relative}
+.half{position:absolute;top:0;bottom:0;width:1100px;overflow:hidden}
+.L{left:0;clip-path:polygon(0 0,100% 0,78% 100%,0 100%)}
+.R{right:0;clip-path:polygon(22% 0,100% 0,100% 100%,0 100%)}
+.half .bg{position:absolute;inset:0;background:url(fanal.png) center/cover;filter:blur(6px) brightness(.32) saturate(.5)}
+.L .tint{position:absolute;inset:0;background:linear-gradient(100deg,rgba(40,60,90,.55),rgba(10,14,22,.2) 70%)}
+.R .tint{position:absolute;inset:0;background:linear-gradient(260deg,rgba(150,80,20,.55),rgba(30,14,6,.25) 70%)}
+.seam{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none}
+.hero{position:absolute;bottom:230px;height:860px}
+.hero img{height:100%;filter:drop-shadow(0 0 30px rgba(0,0,0,.8))}
+.L .hero img{filter:drop-shadow(-6px 0 14px rgba(188,208,230,.45)) brightness(1.05)}
+.R .hero img{filter:drop-shadow(6px 0 14px rgba(232,162,90,.55)) brightness(.9)}
+.plate{position:absolute;bottom:128px;width:380px}
+.plate .who{font:600 15px Src;letter-spacing:.22em;text-transform:uppercase;opacity:.6}
+.plate .name{font:600 52px Cor;letter-spacing:.06em;line-height:1}
+.plate .role{font:500 20px Src;opacity:.75;margin-top:2px}
+.plate .bar{height:3px;width:120px;margin-top:12px}
+.L .bar{background:#BCD0E6}.R .bar{background:#E8A25A}
+.top{z-index:5;position:absolute;text-shadow:0 0 24px #000,0 0 6px #000;top:34px;width:100%;text-align:center}
+.top h1{font:600 64px Cor;letter-spacing:.32em;text-indent:.32em}
+.top p{font:500 21px Src;opacity:.7;letter-spacing:.08em;margin-top:4px}
+.tl{position:absolute;top:150px;font:600 18px Src;letter-spacing:.3em}
+.mystery{position:absolute;bottom:230px;height:860px;width:420px;display:flex;align-items:center;justify-content:center}
+.mystery img{height:100%;filter:brightness(.06) drop-shadow(0 0 2px rgba(232,162,90,.9)) drop-shadow(8px 0 22px rgba(232,162,90,.35));opacity:.92}
+.q{position:absolute;font:600 120px Cor;color:rgba(232,162,90,.75);top:330px}
+.vs{position:absolute;left:910px;top:470px;width:100px;text-align:center;font:600 30px Cor;letter-spacing:.2em;color:#fff;text-shadow:0 0 18px #fff}
+.actions{z-index:5;position:absolute;bottom:34px;left:0;right:0;display:flex;justify-content:center;gap:24px;align-items:center}
+.blade{height:60px;padding:0 54px;display:flex;align-items:center;gap:14px;font:600 24px Src;letter-spacing:.12em;text-transform:uppercase;clip-path:polygon(18px 0,100% 0,calc(100% - 18px) 100%,0 100%)}
+.blade.main{background:linear-gradient(90deg,#8a5f36,#c8915a 50%,#8a5f36);color:#140c06;box-shadow:inset 0 0 0 1px #f0c48c}
+.blade.sec{background:rgba(20,22,28,.85);color:#ECE6DA;box-shadow:inset 0 0 0 1px rgba(236,230,218,.25)}
+.key{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:30px;padding:0 8px;border-radius:4px;font:700 14px Src;letter-spacing:.04em;background:linear-gradient(#3a3d45,#1d1f25);color:#ECE6DA;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 2px 0 #000}
+.main .key{background:linear-gradient(#2a1b0f,#120a04);color:#f0c48c}
+.chev{position:absolute;font:300 64px Cor;opacity:.55}
+.tag{display:inline-block;margin-top:10px;font:600 13px Src;letter-spacing:.25em;padding:4px 10px;border:1px solid rgba(236,230,218,.3)}
+</style></head><body>
+<div class="half L"><div class="bg"></div><div class="tint"></div>
+ <div class="hero" style="left:-70px"><img src="cut-severe.png"></div>
+ <div class="hero" style="left:360px;height:760px;bottom:180px;opacity:.95"><img src="cut-fantassin.png"></div>
+ <div class="plate" style="left:70px"><div class="who">Vous</div><div class="name"><span style="font-size:38px;opacity:.6;vertical-align:6px">‹ </span>SÉVÈRE<span style="font-size:38px;opacity:.6;vertical-align:6px"> ›</span></div><div class="role">Arcaniste</div><div class="bar"></div></div>
+ <div class="plate" style="left:470px"><div class="who">Allié · bot</div><div class="name">FANTASSIN</div><div class="role">Combattant</div><div class="bar" style="width:70px;opacity:.6"></div></div>
+ 
+</div>
+<div class="half R"><div class="bg"></div><div class="tint"></div>
+ <div class="mystery" style="right:420px"><img src="cut-breche.png"><div class="q">?</div></div>
+ <div class="mystery" style="right:-10px"><img src="cut-demain_9.png"><div class="q">?</div></div>
+ <div class="plate" style="right:420px;text-align:right"><div class="who">Adversaire · bot</div><div class="name">INCONNU</div><div class="role">Tiré au lancement</div><div class="bar" style="margin-left:auto;width:70px;opacity:.6"></div></div>
+ <div class="plate" style="right:40px;text-align:right"><div class="who">Adversaire · bot</div><div class="name">INCONNU</div><div class="role">Tiré au lancement</div><div class="bar" style="margin-left:auto;width:70px;opacity:.6"></div></div>
+ 
+</div>
+<svg class="seam" viewBox="0 0 1920 1080"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BCD0E6"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#E8A25A"/></linearGradient><filter id="b"><feGaussianBlur stdDeviation="6"/></filter></defs>
+<path d="M1062 0 L1031 140 L1046 260 L1004 420 L1012 560 L978 720 L986 880 L958 1080" stroke="url(#g)" stroke-width="10" fill="none" filter="url(#b)" opacity=".8"/>
+<path d="M1062 0 L1031 140 L1046 260 L1004 420 L1012 560 L978 720 L986 880 L958 1080" stroke="#fff" stroke-width="1.6" fill="none"/>
+</svg>
+<div class="top"><h1>DÉBORDEMENT</h1><p>Défendez votre Fanal. Détruisez celui d'en face.</p></div>
+<div class="actions">
+ <div class="blade sec"><span class="key">◄ ►</span>Héros</div>
+ <div class="blade main"><span class="key">ENTRÉE</span>Lancer la partie</div>
+ <div class="blade sec"><span class="key">ÉCHAP</span>Retour</div>
+</div>
+</body></html>

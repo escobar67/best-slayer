@@ -234,8 +234,17 @@ func _follow_match(delta: float) -> void:
 		return
 	if server == null:
 		_update_low_health(delta, false)
-		if scene != null and scene.has_method("audio_menu_theme") and _select_local_theme(scene.audio_menu_theme()):
+		var menu_theme := str(scene.audio_menu_theme()) if scene != null and scene.has_method("audio_menu_theme") else ""
+		if menu_theme != "" and _select_local_theme(menu_theme):
 			return
+		# Salon PvP (Veillée d'armes, 2026-12-18) : thème publié propre (`music/pvp_lobby.ogg`) quand aucune piste
+		# locale ne le remplace.
+		if menu_theme == "pvp_lobby":
+			_ensure_theme(menu_theme)
+			if mode_of(menu_theme) != "none":
+				_current_theme = menu_theme
+				_target_layers = [1.0, 0.0, 0.0]
+				return
 		var menu := Model.targets("MENU", 0.0)
 		_current_theme = _playable_theme(menu["theme"])
 		_target_layers = menu["layers"]
