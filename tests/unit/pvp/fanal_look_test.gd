@@ -280,6 +280,27 @@ func test_dead_fanal_breaks_its_shaft_and_the_lantern_sinks_onto_it() -> void:
 	assert_float(head_y - head.position.y).is_equal_approx(float(c["collapse_head_drop_m"]), 0.01)
 
 
+func test_dead_fanal_soots_only_its_lantern_head() -> void:
+	# Arrange (juge v10 : la tête tombée restait pâle, on la lisait encore allumée)
+	var f := _fanal()
+	var look: Node3D = f.get("look")
+	var c: Dictionary = deb["fanal_look"]
+	var lantern := look.get_node("Fixe/Tete/lanterne") as MeshInstance3D
+	var head_mat := lantern.get_surface_override_material(0) as ShaderMaterial
+	var base := look.get_node("Fixe/tour") as MeshInstance3D
+	var base_mat := base.get_surface_override_material(0) as ShaderMaterial
+	_settle(look)
+	var alive: Variant = head_mat.get_shader_parameter("soot")
+	# Act
+	look.call("collapse", true)
+	_settle(look)
+	# Assert : suie pleine sur la tête seule, le fût et le socle restent propres
+	assert_bool(alive == null or float(alive) < 0.01).is_true()
+	assert_float(float(head_mat.get_shader_parameter("soot"))).is_equal_approx(float(c["collapse_soot"]), 0.01)
+	var base_soot: Variant = base_mat.get_shader_parameter("soot")
+	assert_bool(base_soot == null or float(base_soot) < 0.01).is_true()
+
+
 func test_both_teams_get_the_same_tower_facing_the_centre() -> void:
 	var lr: Node3D = _fanal("rouge").get("look")
 	var lb: Node3D = _fanal("bleu").get("look")

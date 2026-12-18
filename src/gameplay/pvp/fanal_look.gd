@@ -76,6 +76,7 @@ var _flash := 0.0
 var _time := 0.0
 var _collapse_t := 0.0
 var _ruin_mats: Array[ShaderMaterial] = []
+var _soot_mats: Array[ShaderMaterial] = []
 var _extras: Array[OmniLight3D] = []
 var _flame_tongues: MeshInstance3D
 var _sparks: CPUParticles3D
@@ -252,6 +253,7 @@ func build(p_cfg: Dictionary) -> bool:
 	if _spire != null:
 		_spire_rest = _spire.transform
 		_spire_shell()
+	_head_soot()
 	for i in 8:
 		var cb := _static.get_node_or_null("contrefort_%d" % i) as Node3D
 		if cb == null:
@@ -328,6 +330,32 @@ func _tower_ruin() -> void:
 		_mats["%s_fut" % key] = m
 		_ruin_mats.append(m)
 		tower.set_surface_override_material(i, m)
+
+
+## Matières propres à la tête (lanterne, flèche) pour la suie de la tour tombée (`collapse_soot`) : le reste de la
+## tour garde sa pierre claire.
+func _head_soot() -> void:
+	if _head == null or not cfg.has("collapse_soot"):
+		return
+	var copies := {}
+	for mi: MeshInstance3D in _head.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or mi.name.begins_with("vitre"):
+			continue
+		for i in mi.mesh.get_surface_count():
+			var src := mi.get_surface_override_material(i) as ShaderMaterial
+			if src == null or src.shader != MATTER_SHADER:
+				continue
+			if not copies.has(src):
+				var key := ""
+				for k: String in _mats:
+					if _mats[k] == src:
+						key = k
+				var m := src.duplicate() as ShaderMaterial
+				copies[src] = m
+				if key != "":
+					_mats["%s_tete" % key] = m
+				_soot_mats.append(m)
+			mi.set_surface_override_material(i, copies[src])
 
 
 ## Cône à facettes (pans plats, base fermée) dont les UV sont en mètres le long de chaque pan, comme la pierre du
@@ -583,6 +611,8 @@ func _apply() -> void:
 		var cut := lerpf(float(rr[0]), float(rr[1]), dead) if dead > 0.001 else 1000.0
 		for m: ShaderMaterial in _ruin_mats:
 			m.set_shader_parameter("ruin_cut", cut)
+	for m: ShaderMaterial in _soot_mats:
+		m.set_shader_parameter("soot", float(cfg.get("collapse_soot", 0.0)) * dead)
 	if _spire != null:
 		var lean := deg_to_rad(float(cfg.get("silhouette_spire_lean_deg", 9.0))) * _ease(_lean_t)
 		lean = maxf(lean, deg_to_rad(float(cfg.get("collapse_spire_tilt_deg", 38.0))) * dead)

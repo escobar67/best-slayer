@@ -11,6 +11,8 @@
 		{"pos": [17.0, -17.0], "radius": 2.2, "height": 0.6}
 	],
 	"islands": {
+		"_metal": "Fûts et plaques plus clairs et moins métalliques qu'à La Fonderie (juge v10 : fûts noirs dans la cour de nuit).",
+		"metal_tint": "#E6E2DA", "metal_metallic": 0.08,
 		"items": [
 			{"kind": "lingots", "pos": [-12.0, 28.0], "rot_deg": 25.0, "size": [3.0, 1.15, 2.0]},
 			{"kind": "lingots", "pos": [12.0, 28.0], "rot_deg": -25.0, "size": [3.0, 1.15, 2.0]},
@@ -32,7 +34,7 @@
 	"_decor_tame": "Décor de la Fonderie près des Fanaux : sans vapeur à moins de steam_clear_m, forges × forge_mult, éteintes à moins de forge_cold_m, néons × neon_mult en neon_color, alcôves en alcove_color × alcove_mult, fond alcove_back_color, lampe basse arch_fill une travée sur every.",
 	"_sun_shadow": "Ombre de la lune en PvP : biais de normale et biais (unités Godot), cascades fondues, portée max_distance_m (m) si donnée.",
 	"sun_shadow": {"normal_bias": 2.0, "bias": 0.1, "blend_splits": true},
-	"decor_tame": {"alcove_color": "#6F7F99", "alcove_mult": 2.2, "forge_cold_m": 34.0, "alcove_back_color": "#56606C", "arch_fill": {"color": "#7A8AA3", "energy": 4.0, "range_m": 7.0, "y_m": 3.0, "back_m": 1.4, "every": 1}, "door_color": "#6A5A4A", "door_mult": 0.4, "neon_mult": 0.33, "neon_color": "#8C7A66", "steam_clear_m": 48.0, "forge_mult": 0.25},
+	"decor_tame": {"alcove_color": "#6F7F99", "alcove_mult": 2.2, "forge_cold_m": 34.0, "alcove_back_color": "#56606C", "arch_fill": {"color": "#7A8AA3", "energy": 6.0, "range_m": 9.0, "y_m": 3.0, "back_m": 1.4, "every": 1}, "door_color": "#6A5A4A", "door_mult": 0.15, "neon_mult": 0.33, "neon_color": "#8C7A66", "steam_clear_m": 48.0, "forge_mult": 0.25},
 	"layout": {
 		"wall_thickness": 0.5,
 		"visible_height": 1.4,
@@ -62,7 +64,7 @@
 		"pit_pier_every": 3,
 		"pit_pier": [0.7, 1.3, 0.95],
 		"_emblem": "Bannières (forme = équipe : écusson la mienne, losange l'adverse). cloth / charge = drap et broderie (ally, enemy), glow = lueur. Étendards : mât mast_height m, drap size m (× banner_aspect), à behind_m / aside_m du Fanal ; gate_size aux Brèches ; tower : sur la tour",
-		"emblem": {"size": 1.15, "banner_aspect": 2.3, "mast_height": 5.4, "behind_m": 2.4, "aside_m": 6.6, "gate_size": 0.7, "glow": 0.0, "cloth_darken": 0.45, "cloth": {"ally": "#3A5068", "enemy": "#54402F"}, "charge": {"ally": "#D6DEE6", "enemy": "#857058"}, "charge_size": 0.78, "pleat": 0.05, "sway": 0.08,
+		"emblem": {"size": 1.15, "banner_aspect": 2.3, "mast_height": 5.4, "behind_m": 2.4, "aside_m": 6.6, "gate_size": 0.7, "glow": 0.0, "cloth_darken": 0.45, "cloth": {"ally": "#3A5068", "enemy": "#865E44"}, "charge": {"ally": "#D6DEE6", "enemy": "#C4A882"}, "charge_size": 0.78, "pleat": 0.05, "sway": 0.08,
 			"tower": {"angles_deg": [210.0, 330.0], "radius": 3.75, "out_m": 0.75, "top_m": 6.6, "size": 1.35}},
 		"_ramparts": "Remparts : contrefort devant chaque pilier (tier_low / tier_high = largeur, haut, avancée m ; larmier weathering_m), corbeaux sous la corniche (taille, tous les corbel_every_m), bannière de la moitié sur chaque contrefort (banner_size m).",
 		"ramparts": {"tier_low": [2.0, 4.2, 0.02], "tier_high": [1.7, 8.6, 0.32], "weathering_m": 0.7, "corbel": [0.34, 0.5, 0.4], "corbel_every_m": 1.1, "banner_size": 1.3, "banner_gap_m": 0.05, "banner_drop_m": 0.25},

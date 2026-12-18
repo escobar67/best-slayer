@@ -62,6 +62,9 @@ uniform float ruin_cut = 1000.0;
 uniform float ruin_jag = 1.1;
 uniform float ruin_jag_scale = 1.6;
 uniform vec3 ruin_fresh : source_color = vec3(0.62, 0.6, 0.56);
+// lanterne éteinte : suie de la flamme morte, en taches (0 = propre ; juge v10 : la tête tombée restait pâle)
+uniform float soot = 0.0;
+uniform vec3 soot_color : source_color = vec3(0.07, 0.072, 0.08);
 
 varying float world_y;
 varying vec2 world_xz;
@@ -197,5 +200,8 @@ void fragment() {
 	float fresh = smoothstep(-0.25, 0.0, above) * step(ruin_cut, 500.0);
 	ALBEDO = mix(ALBEDO, ruin_fresh, fresh * 0.6);
 	ROUGHNESS = mix(ROUGHNESS, 0.95, fresh);
+	float smudge = soot * (0.55 + 0.45 * vnoise(UV * 1.7 + 11.0));
+	ALBEDO = mix(ALBEDO, soot_color, smudge);
+	ROUGHNESS = mix(ROUGHNESS, 1.0, smudge);
 	EMISSION = em;
 }
