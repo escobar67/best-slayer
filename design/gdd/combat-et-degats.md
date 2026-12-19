@@ -122,6 +122,7 @@ malin que lui. Quand on encaisse, on comprend pourquoi : on a ignoré un télég
 | 0 | Invulnérabilité / allié | cible en dash, en récupération, morte ou alliée → coup ignoré |
 | 1 | Stat de dégâts (figée au début de l'attaque) | `D1 = base × damage` |
 | 2 | Critique (un tirage par coup, flux `combat`) | `D2 = D1 × crit_damage` si critique, sinon `D1` |
+| 2 bis | Chaîne de dégâts (coup de héros hors duel PvP, ajoutée le 2026-12-19) | `C = damage × crit × compétence` ; si `C > F` : `D2' = D2 × (F + e / (1 + e / K)) / C`, avec `e = C − F` ; `F` = `stats.json > damage_chain.free_until` (4), `K` = `soft_cap` (3). ×4 intact, ×8 → ×5,7, plafond ×7. Les faiblesses de la cible restent hors chaîne. |
 | 3 | Résistance au type | `D3 = D2 × (1 − R_type)` |
 | 4 | Armure (physique uniquement) | `D4 = D3 × (1 − min(A / (A + 100), 0,6))` |
 | 5 | Arrondi et minimum | `final = max(1, arrondi(D4))` si `base > 0` ; une base à 0 n'émet aucun événement |

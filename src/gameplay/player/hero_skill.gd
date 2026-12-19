@@ -133,6 +133,7 @@ func spawn_boomerang(dir: Vector3, primary: bool) -> void:
 	boomerang.set("thrower", _h)
 	boomerang.set("direction", dir)
 	boomerang.set("damage", _h.skill_damage * _h.stat("skill_damage_mult"))
+	boomerang.set("chain_extra", _h.stat("skill_damage_mult"))
 	boomerang.set("max_distance", _h.skill_range * _h.stat("blade_range_mult"))
 	boomerang.set("return_damage_mult", _h.stat("blade_return_mult"))
 	_h.get_parent().add_child(boomerang)

@@ -185,6 +185,7 @@ func spawn_storm_blade(config: Dictionary, start: Vector3, direction: Vector3, p
 	blade.thrower = _h
 	blade.direction = direction
 	blade.damage = float(config.get("damage", 18.0)) * _h.stat("skill_damage_mult") * power
+	blade.chain_extra = _h.stat("skill_damage_mult")
 	blade.max_distance = float(config.get("distance", 9.0))
 	blade.knockback = float(config.get("knockback", 5.0))
 	blade.from_ult = true

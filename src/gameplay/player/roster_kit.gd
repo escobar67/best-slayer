@@ -113,7 +113,8 @@ func setup_crescents(model: Node3D) -> void:
 func _crescent_hit(enemy: Node3D, step: int, origin: Vector3) -> void:
 	if step == SevereCrescents.ULTIMATE_HIT:
 		if Combat.hit(enemy, float(ultimate_data["damage"]) * _crown_scale * player.stat("skill_damage_mult"), origin,
-				float(ultimate_data["knockback"]), player._hero_opts({"tag": "couronne", "type": "feu", "area": true})) > 0:
+				float(ultimate_data["knockback"]), player._hero_opts({"tag": "couronne", "type": "feu", "area": true,
+				"chain_extra": player.stat("skill_damage_mult")})) > 0:
 			impact_feel(enemy, "ultimate")
 			if _crown_echo_wave:
 				for i in roundi(float(ultimate_data.get("echo_braises", 0)) * player.stat("couronne_echo_mult")):
@@ -863,10 +864,12 @@ func _bolt_hit(enemy: Node3D, bolt: Dictionary, origin: Vector3) -> void:
 	if str(bolt.get("tag", "")) == "eventail" and bool(bolt.get("blast_on_contact", false)) and not bool(bolt.get("blasted", false)):
 		_fan_blast(bolt, enemy.global_position)
 	var damage := float(bolt["damage"])
+	var chain_extra := 1.0
 	if bool(bolt.get("skill", false)):
-		damage *= player.stat("skill_damage_mult")
+		chain_extra = player.stat("skill_damage_mult")
+		damage *= chain_extra
 	if Combat.hit(enemy, damage, origin, float(bolt.get("knockback", 0.0)),
-			player._hero_opts({"tag": str(bolt["tag"]), "type": "feu"})) > 0:
+			player._hero_opts({"tag": str(bolt["tag"]), "type": "feu", "chain_extra": chain_extra})) > 0:
 		if str(bolt["tag"]) in (passive_braise().get("from_tags", []) as Array):
 			_add_braise(enemy)
 		# Revue AAA (2026-11-25) : l'éclat qui touche s'entend et marque un court arrêt (il était muet)
@@ -1356,8 +1359,9 @@ func _clear_to_enemy(origin: Vector3, enemy: Node3D) -> bool:
 
 func _breche_hit(enemy: Node3D, impact: Dictionary, origin: Vector3) -> int:
 	var skill: bool = impact.get("skill", false)
-	var damage := float(impact.damage) * (float(player.stat("skill_damage_mult")) if skill else 1.0)
-	var opts: Dictionary = player._hero_opts({
+	var chain_extra := float(player.stat("skill_damage_mult")) if skill else 1.0
+	var damage := float(impact.damage) * chain_extra
+	var opts: Dictionary = player._hero_opts({"chain_extra": chain_extra,
 		"tag": impact.tag, "type": "faille", "area": skill or impact.has("convergence") or impact.tag == "dash_attack",
 		"combo_link": impact.get("combo_link", ""), "is_crit": Combat.roll_crit(player.stat("crit_chance")),
 	})
@@ -1428,8 +1432,9 @@ func _area(center: Vector3, radius: float, damage: float, tag: String) -> Array[
 
 func _hit(enemy: Node3D, damage: float, origin: Vector3, tag: String) -> int:
 	# Audit 2026-12-04 point 24 : options du héros (critique, `crit_damage`, esquive lue) comme ses autres coups
-	return Combat.hit(enemy, damage * float(player.call("stat", "skill_damage_mult")), origin, 5.0, player._hero_opts({
-		"tag": tag, "type": "feu" if id == "severe" else "faille", "area": tag not in ["retour", "retour_marque"],
+	var chain_extra := float(player.call("stat", "skill_damage_mult"))
+	return Combat.hit(enemy, damage * chain_extra, origin, 5.0, player._hero_opts({
+		"tag": tag, "chain_extra": chain_extra, "type": "feu" if id == "severe" else "faille", "area": tag not in ["retour", "retour_marque"],
 		"is_crit": Combat.roll_crit(float(player.call("stat", "crit_chance"))),
 	}))
 

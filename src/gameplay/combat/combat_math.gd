@@ -35,6 +35,18 @@ static func resolve_damage_exact(base: float, damage_stat: float, is_crit: bool,
 
 
 ## F1 étape 0 : une cible invulnérable, morte ou alliée ignore le coup.
+## F1 bis, chaîne de dégâts (questionnaire 2026-12-13 : « pas de plafond fixe, mais un calcul qui évite ×2 + ×2 + ×2 »).
+## `chain` = produit des multiplicateurs du héros sur un coup (stat de dégâts × critique × dégâts de compétence).
+## Intact jusqu'à `free`, puis compressé comme la couche mult : free + e / (1 + e / k), avec e = chain − free.
+## Renvoie le facteur à appliquer à la base pour passer de la chaîne brute à la chaîne compressée (≤ 1).
+## Exemples (free 4, k 3) : ×2 → 1 ; ×4 (×2 dégâts, critique ×2) → 1 ; ×8 (×2 × ×2 × ×2) → 0,714 (×5,71).
+static func chain_factor(chain: float, free: float, k: float) -> float:
+	if chain <= free or k <= 0.0 or free <= 0.0:
+		return 1.0
+	var extra := chain - free
+	return (free + extra / (1.0 + extra / k)) / chain
+
+
 static func can_be_hit(is_invulnerable: bool, is_dead: bool, is_ally: bool) -> bool:
 	return not (is_invulnerable or is_dead or is_ally)
 

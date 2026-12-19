@@ -12,6 +12,7 @@ const DamagePacket := preload("res://src/gameplay/combat/damage_packet.gd")
 const Rng := preload("res://src/core/rng.gd")
 const CombatEvents := preload("res://src/gameplay/combat/combat_events.gd")
 const AreaCover := preload("res://src/gameplay/combat/area_cover.gd")
+const GameData := preload("res://src/core/game_data.gd")
 const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 
 static var _events: RefCounted
@@ -101,6 +102,12 @@ static func apply(packet: RefCounted, target: Object) -> int:
 		var keep := PvpHeroCombat.crit_keep_chance(packet)
 		if packet.is_crit and keep < 1.0 and not roll_crit(keep):
 			packet.is_crit = false
+	if not duel and packet.team == "hero":
+		# F1 bis : la chaîne des multiplicateurs du héros (dégâts × critique × compétence) est compressée au-dessus
+		# de `stats.json > damage_chain.free_until` ; les faiblesses de la cible (`mult`) restent hors chaîne
+		var chain := damage_stat * (crit_damage if packet.is_crit else 1.0) * maxf(packet.chain_extra, 0.0)
+		var cfg: Dictionary = GameData.get_domain("stats").get("damage_chain", {})
+		mult *= CombatMath.chain_factor(chain, float(cfg.get("free_until", 0.0)), float(cfg.get("soft_cap", 0.0)))
 	var final := CombatMath.resolve_damage(packet.base * mult, damage_stat, packet.is_crit,
 			crit_damage, resist, float(profile.get("armor", 0.0)), packet.type == "physique")
 	if duel and final > 0:
