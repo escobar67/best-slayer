@@ -30,6 +30,8 @@ var return_speed := 26.0
 var return_damage_mult := 1.0
 var max_distance := 13.0
 var damage := 12.0
+## Dégâts de compétence déjà compris dans `damage` (chaîne de dégâts, CombatMath F1 bis). 1 = aucun.
+var chain_extra := 1.0
 var hit_radius := 1.4
 var knockback := 3.0
 ## Lame de l'ultime : n'est pas rattrapée et ne remplit pas la jauge
@@ -259,7 +261,7 @@ func _hit_enemies(prev: Vector3) -> void:
 		var tag := "blade_ult" if from_ult else "blade"
 		var opts: Dictionary = {"source": thrower, "team": "hero", "damage_stat": stat, "tag": tag}
 		if thrower.has_method("_hero_opts"):
-			opts = thrower.call("_hero_opts", {"tag": tag,
+			opts = thrower.call("_hero_opts", {"tag": tag, "chain_extra": chain_extra,
 				"is_crit": Combat.roll_crit(float(thrower.call("stat", "crit_chance")))})
 		var landed := Combat.hit(enemy, damage * (return_damage_mult if _returning else 1.0) + bonus, global_position, knockback,
 				opts)

@@ -10,6 +10,9 @@ var type := "physique"
 var damage_stat := 1.0
 var is_crit := false
 var crit_damage := 2.0
+## Facteur du héros déjà compris dans `base` (dégâts de compétence) : compté dans la chaîne de dégâts (F1 bis),
+## jamais remultiplié. 1 = aucun.
+var chain_extra := 1.0
 var knockback := 0.0
 var origin := Vector3.ZERO
 ## Nœud source (peut être invalide si l'attaquant est mort entre-temps)
