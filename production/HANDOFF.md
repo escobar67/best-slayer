@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-19 (Claude, fil « Appliquer les textures PBR au décor ») : **sol et murs vieillis** (« pousser le réalisme »).
+  Sol (`pbr_floor.gdshader`, `arena_fonderie.json > floor`) : relief en parallaxe (`parallax_depth` 4,5 cm, 3 pas sans
+  boucle), crasse des joints (`crevice_*`), dalles inégales chaud/froid (`tone_variation`), sommets polis
+  (`wear_polish`) ; jamais sur les plaques de métal. Murs (`fonderie_stone.gdshader`, `relief > stone > scan`) :
+  coulures sous la corniche (`streak_*`) et remontée d'humidité au pied (`damp_*`). Défauts à 0 : les autres sols et
+  pierres ne changent pas. Tests `pbr_floor_test.gd`, `fonderie_weathering_test.gd`. data_version 282.
 - 2026-12-18 (Claude, fil « Refaire le salon PvP ») : **salon du Débordement refait, « Veillée d'armes »** (option A
   choisie par Juan David sur carte, `design/ux/salon-pvp.md`). La vraie cour de nuit en 3D derrière l'interface
   (`src/ui/pvp/pvp_lobby_stage.gd`, SubViewport, ni règle ni monstre) : caméra basse au pied de mon Fanal, Fanal adverse
