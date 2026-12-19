@@ -4188,6 +4188,10 @@
 - 2026-12-17 (Claude, fil « Prototyper les portails d'apparition tournants ») : **PROTOTYPE portails tournants, carte cachée `proto_portails` seulement** — `src/gameplay/waves/rotating_gates.gd` (logique pure, flux `spawns` de la graine partagée) : 14 points sur l'anneau (20 en mode infini), 2 portails au début puis jusqu'à 7 en vague 20 (paliers `by_wave`) et jusqu'à 15 en mode infini (`endless_*`, aucun mode infini encore), filet de sécurité 6 s, lueur 1 s avant la sortie, ouverture à ≥ 7 m des héros, porte qui attend (héros à < 7 m → pas de sortie, relogée après 4 s), fermeture après 3 groupes ou 8,4-14 s, pas de point répété dans la vague ni à la suivante (règles levées seulement quand tout a servi). Branché par 5 petits crochets dans `wave_manager.gd`, actifs seulement si la carte déclare `rotating_gates.enabled` (`arena_maps.json > proto_portails`). Scène `src/levels/proto_portails/proto_portails_arena.tscn` (héritée de la Cour). Tests `tests/unit/waves/rotating_gates_test.gd`, captures `production/qa/evidence/portails-tournants-*-2026-12-17.png` (`tools/qa/capture_portails_tournants.gd`). Reste : coop en réseau (l'invité ne voit pas les portails : `gate_status` limité à 8 points), sauvegarde de partie suspendue, essai en jeu par Juan David, puis décision de l'étendre aux vraies arènes.
 
 ## En cours
+- 2026-12-19 (Claude, tâche planifiée de nuit, branche `claude/nuit-1219-empilement-degats`) : **[En cours] audit de
+  l'empilement des dégâts par simulation de builds** (journal de la nuit du 13 : « autres sources de dégâts hors couche
+  stat (critique, etc.) non touchées : à auditer par une simulation de build » ; réponse de Juan David : pas de plafond
+  fixe, mais un calcul qui évite ×2+×2+×2). Réservé ; en cours.
 - 2026-12-18 (Claude, fil « Appliquer les textures PBR au décor », PR 438, suite de la 434) : **matières CC0 sur les
   surfaces encore lisses** (demande de Juan David : textures téléchargées sur l'arène, le décor et la tour ; Fanal et
   fumée laissés à la PR 434). Fond, voûte et joues des alcôves en maçonnerie scannée (`fonderie_decor.gd >
