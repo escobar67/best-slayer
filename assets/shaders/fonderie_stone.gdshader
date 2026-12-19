@@ -31,12 +31,29 @@ uniform vec3 scan_tint : source_color = vec3(0.19, 0.2, 0.225);
 uniform float scan_saturation = 0.15;
 uniform float scan_contrast = 1.0;
 uniform float scan_ao_strength = 1.0;
+// Vieillissement (2026-12-19, « pousser le réalisme des murs ») : coulures de pluie sombres qui descendent de la
+// corniche (streak_top_m, hauteur monde) et remontée d'humidité irrégulière au pied, plus sombre et plus lisse.
+// 0 = coupé.
+uniform float streak_amount = 0.0;
+uniform float streak_top_m = 11.0;
+uniform float streak_len_m = 6.0;
+uniform float streak_cell_m = 0.45;
+uniform float damp_amount = 0.0;
+uniform float damp_height_m = 1.2;
+uniform vec3 damp_tint : source_color = vec3(0.82, 0.84, 0.76);
 
 varying vec3 wpos;
 varying vec3 wnorm;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(41.3, 289.1))) * 15731.743);
+}
+
+// Bruit de valeur 1D lissé le long de x (graine : seed)
+float noise1(float x, float seed) {
+	float i = floor(x);
+	float t = smoothstep(0.0, 1.0, fract(x));
+	return mix(hash(vec2(i, seed)), hash(vec2(i + 1.0, seed)), t);
 }
 
 void vertex() {
@@ -123,6 +140,31 @@ void fragment() {
 		tilt = vec2(fn.x, -fn.y) * scan_normal_strength;
 		scan_r = mix(0.75, 1.0, texture(scan_rough, fuv).r);
 		worn = 0.0;
+	}
+	// Vieillissement des faces verticales : coulures sous la corniche, remontée d'humidité au pied
+	float vert = 1.0 - smoothstep(0.4, 0.7, abs(wnorm.y));
+	if (streak_amount > 0.0) {
+		float su = face_m.x / streak_cell_m;
+		float sn = noise1(su, 13.1) * 0.7 + noise1(su * 2.7, 4.3) * 0.3;
+		float s_line = smoothstep(0.5, 0.8, sn);
+		// de loin, la coulure tient sous le pixel : on garde sa valeur moyenne au lieu de scintiller
+		float s_fade = 1.0 - clamp(fwidth(su) * 2.0 - 0.5, 0.0, 1.0);
+		s_line = mix(0.22, s_line, s_fade);
+		float s_len = streak_len_m * mix(0.25, 1.0, noise1(face_m.x / (streak_cell_m * 3.1), 7.7));
+		float s_y = smoothstep(streak_top_m - s_len, streak_top_m - 0.15 * s_len, wpos.y)
+				* (1.0 - smoothstep(streak_top_m, streak_top_m + 0.3, wpos.y));
+		float st = streak_amount * s_line * s_y * vert;
+		col *= 1.0 - st;
+		scan_r = mix(scan_r, max(scan_r - 0.15, 0.5), st);
+	}
+	if (damp_amount > 0.0) {
+		float edge = damp_height_m * (0.7 + 0.6 * noise1(face_m.x / 1.9, 21.3)) + 0.12 * (noise1(face_m.x / 0.35, 2.9) - 0.5);
+		float wet = (1.0 - smoothstep(edge - 0.35, edge, wpos.y)) * vert * damp_amount;
+		// liseré de sels un peu plus clair juste au-dessus de la limite de l'eau
+		float tide = (smoothstep(edge - 0.02, edge + 0.03, wpos.y) - smoothstep(edge + 0.03, edge + 0.14, wpos.y)) * vert * damp_amount;
+		col *= mix(vec3(1.0), damp_tint * 0.62, wet);
+		col *= 1.0 + 0.18 * tide;
+		scan_r = mix(scan_r, 0.42, wet);
 	}
 	vec3 n = relief_normal(axis_u, axis_v, wnorm, tilt);
 	n = FRONT_FACING ? n : -n;   // double face : la face arrière prend la normale opposée

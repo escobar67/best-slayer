@@ -19,8 +19,9 @@ const FLOATS := [
 	"inlay_size", "inlay_chance", "inlay_clear_half", "inlay_rim", "saturation", "value", "macro_variation",
 	"stain_dark", "ao_strength", "edge_width", "edge_dark", "wet_amount", "wet_center", "wet_inner", "wet_outer",
 	"damp_dark", "damp_rough", "puddle_level", "puddle_spread", "puddle_dark", "puddle_rough", "grate_m", "grate_frame",
+	"parallax_depth", "crevice_dark", "crevice_height", "tone_variation", "wear_polish",
 ]
-const COLORS := ["tint", "metal_tint", "pit_color"]
+const COLORS := ["tint", "metal_tint", "pit_color", "crevice_tint"]
 
 
 ## Chemin de chaque carte présente d'un jeu de textures (dossier `res://…/`). Carte absente : clé absente.

@@ -11,7 +11,7 @@
 //      pierre (carte de hauteur), lisse la normale et donne des reflets nets (sonde de reflets + SSR). Centre mat.
 // Le sol ne dépend d'aucune disposition : trous, murets et plateformes de l'arène procédurale s'y posent tels quels.
 // Réglages : arena_fonderie.json > floor (posés par src/levels/arena/pbr_floor.gd). Cible : Forward+ (Mobile et
-// Compatibilité compilent, sans SSR). Coût : 15 lectures par pixel de pierre, 25 sur les plaques encastrées de texture par pixel, sans boucle.
+// Compatibilité compilent, sans SSR). Coût : 15 lectures par pixel de pierre (+6 avec parallax_depth, +2 avec tone_variation), 25 sur les plaques encastrées de texture par pixel, sans boucle.
 shader_type spatial;
 #include "res://assets/shaders/decor_saturation.gdshaderinc"
 
@@ -27,6 +27,19 @@ uniform float stone_normal_strength = 1.0;
 // Rugosité : la carte est ramenée dans [rough_min, rough_max] (mat, jamais plastique ni miroir)
 uniform float rough_min = 0.62;
 uniform float rough_max = 0.95;
+// Relief par décalage de parallaxe (m) : les joints s'enfoncent vraiment sous la caméra rasante. 0 = coupé.
+uniform float parallax_depth = 0.0;
+group_uniforms;
+
+group_uniforms usure;
+// Crasse des joints : terre et suie tassées dans les creux de la pierre (hauteur sous crevice_height). 0 = coupé.
+uniform float crevice_dark = 0.0;
+uniform float crevice_height = 0.5;
+uniform vec3 crevice_tint : source_color = vec3(0.55, 0.5, 0.45);
+// Dalles inégales : chaque zone de ~3 m tire vers une pierre plus chaude/froide, plus claire/sombre. 0 = coupé.
+uniform float tone_variation = 0.0;
+// Sommets polis par le passage : rugosité baissée sur les hauteurs, la lune y accroche un reflet. 0 = coupé.
+uniform float wear_polish = 0.0;
 group_uniforms;
 
 group_uniforms metal;
@@ -103,6 +116,13 @@ group_uniforms;
 varying vec3 wpos;
 varying vec3 wnorm;
 
+// Hauteur de la pierre mêlée (lectures A et B) au point p du sol, pour le parallaxe.
+float stone_h(vec2 p, float wb) {
+	float ha = texture(stone_height, p / stone_m).r;
+	float hb = texture(stone_height, vec2(p.y, -p.x) / (stone_m * 1.13) + vec2(0.37, 0.61)).r;
+	return max(ha * (1.0 - wb), hb * wb) / max(1.0 - wb, wb);
+}
+
 float hash2(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
@@ -118,6 +138,19 @@ void fragment() {
 	float m_big = texture(macro_tex, p / 47.0).r;
 	float m_mix = texture(macro_tex, p / 13.0 + vec2(0.41, 0.17)).b;
 	float m_wet = texture(macro_tex, p / 9.0 + vec2(0.13, 0.29)).g;
+
+	// --- 0. parallaxe : on remonte le rayon de vue sous la surface (3 pas déroulés, sans boucle)
+	if (parallax_depth > 0.0) {
+		float wb0 = smoothstep(0.35, 0.65, m_mix);
+		vec3 vw = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+		vec2 dir = vw.xz / max(vw.y, 0.35) * parallax_depth * wnorm.y;
+		float h0 = stone_h(p, wb0);
+		vec2 p1 = p - dir * (1.0 - h0);
+		float h1 = stone_h(p1, wb0);
+		vec2 p2 = p - dir * (1.0 - 0.5 * (h0 + h1));
+		float h2 = stone_h(p2, wb0);
+		p = p - dir * (1.0 - 0.5 * (h1 + h2));
+	}
 
 	// --- 1. pierre : lecture A (droite) et B (tournée de 90°, décalée), mêlées par la hauteur
 	vec2 ua = p / stone_m;
@@ -187,6 +220,25 @@ void fragment() {
 	}
 	col *= 1.0 + (m_big - 0.5) * 2.0 * macro_variation;
 	col *= mix(1.0, 1.0 - stain_dark, smoothstep(0.55, 0.85, m_mix) * (1.0 - height));
+	float stone_here = (has_inlay && max(d.x, d.y) < half_in + inlay_rim) ? 0.0 : 1.0;
+	// dalles inégales : deux octaves de bruit à ~3 m et ~1,3 m, chaud/froid et clair/sombre
+	if (tone_variation > 0.0) {
+		float t1 = texture(macro_tex, p / 3.1 + vec2(0.71, 0.05)).r - 0.5;
+		float t2 = texture(macro_tex, p / 1.3 + vec2(0.23, 0.83)).b - 0.5;
+		float tv = (t1 * 1.4 + t2 * 0.6) * tone_variation;
+		vec3 hue = mix(vec3(0.97, 1.0, 1.04), vec3(1.05, 1.0, 0.93), clamp(0.5 + t1 * 3.0, 0.0, 1.0));
+		col *= mix(vec3(1.0), (1.0 + tv) * mix(vec3(1.0), hue, min(tone_variation * 4.0, 1.0)), stone_here);
+	}
+	// crasse des joints : plus sombre, plus brune, plus mate, plus occluse
+	// (pas sur les plaques de métal encastrées : leur hauteur est conventionnelle, posée pour l'eau)
+	float crev = crevice_dark * smoothstep(crevice_height, crevice_height * 0.45, height) * stone_here;
+	col = mix(col, col * crevice_tint * 0.55, crev);
+	rough = mix(rough, 1.0, crev);
+	ao *= 1.0 - crev * 0.5;
+	// sommets polis (plus lisses et un peu plus clairs) là où l'on marche le plus (bruit à grande échelle)
+	float polish = wear_polish * smoothstep(0.62, 0.85, height) * smoothstep(0.3, 0.7, m_big) * stone_here;
+	rough = mix(rough, rough * 0.55, polish);
+	col *= 1.0 + polish * 0.12;
 	if (edge_half > 0.0) {
 		col *= mix(1.0, edge_dark, smoothstep(edge_half - edge_width, edge_half, edge_d));
 	}
