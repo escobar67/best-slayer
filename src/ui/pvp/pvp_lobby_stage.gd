@@ -116,7 +116,7 @@ func show_slot(slot: int, id: String, silhouette: bool) -> void:
 		_shade(model, _silhouettes[LobbyModel.team(slot)])
 	if not first:
 		_swap[slot] = 1.0
-		model.scale = Vector3.ONE * 0.9
+		model.scale = Vector3.ONE * 0.9 * Roster.model_scale(id)
 
 
 ## Le héros de `slot` passe en avant (sa lumière d'appoint s'allume, les autres baissent) ; 0 = aucun.
@@ -177,7 +177,8 @@ func _process(delta: float) -> void:
 		_swap[slot] = k
 		if models.has(slot) and is_instance_valid(models[slot]):
 			var e := 1.0 - k
-			(models[slot] as Node3D).scale = Vector3.ONE * (0.9 + 0.1 * (1.0 - pow(1.0 - e, 3.0)))
+			var base := Roster.model_scale(str(shown.get(slot, "")).get_slice("|", 0))
+			(models[slot] as Node3D).scale = Vector3.ONE * base * (0.9 + 0.1 * (1.0 - pow(1.0 - e, 3.0)))
 		if k <= 0.0:
 			_swap.erase(slot)
 	if camera != null and _charge < 1.0:

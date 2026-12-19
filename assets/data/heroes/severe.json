@@ -301,6 +301,11 @@
     "hit_radius": 1.6,
     "recover_ticks": 7
   },
+  "stature": {
+    "_doc": "Taille du modèle visible (hero_roster.gd > model_scale) : scale multiplie le modèle importé ; height_m = taille obtenue, pour lecture. Gamme voulue (2026-12-19) : Brèche 2,06 > Sévère 1,98 > Fantassin 1,86 > Demain-9 1,76 m.",
+    "scale": 1.0,
+    "height_m": 1.98
+  },
   "look": {
     "_doc": "Rendu du modèle (painted_look.gd) : brightness, glow, tint (teinte commune), saturation, roughness_scale / metallic_scale, rim / rim_tint (rim × (1 − rim_tint) ≤ 0,1 : au-delà le héros vire au blanc), accent (contre-jour du héros seul) et accent_energy.",
     "brightness": 1.0,

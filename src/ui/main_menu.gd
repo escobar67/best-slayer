@@ -794,6 +794,7 @@ func _preview_hero(id: String) -> void:
 	var scene: PackedScene = Roster.MODELS.get(_preview_id,
 		TripoSwap.scene(preload("res://assets/models/characters/chr_fantassin_anim.glb")))
 	_preview_model = scene.instantiate() as Node3D
+	_preview_model.scale *= Roster.model_scale(_preview_id)
 	_preview_stage.add_child(_preview_model)
 	if _preview_id == "severe":   # mêmes éclats d'obsidienne qu'en jeu, à la place des cornes du modèle
 		var pieces := _preview_model.find_children("Fragment*", "MeshInstance3D", true, false)

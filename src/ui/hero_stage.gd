@@ -104,6 +104,7 @@ static func make_model(id: String) -> Node3D:
 	var hero := Roster.valid_id(id)
 	var scene: PackedScene = Roster.MODELS.get(hero, TripoSwap.scene(DEFAULT_MODEL))
 	var model := scene.instantiate() as Node3D
+	model.scale *= Roster.model_scale(hero)
 	if hero == "severe":   # mêmes éclats d'obsidienne qu'en jeu, à la place des cornes du modèle
 		var pieces := model.find_children("Fragment*", "MeshInstance3D", true, false)
 		for i in pieces.size():
