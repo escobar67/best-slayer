@@ -89,3 +89,31 @@ func test_every_texture_folder_used_is_credited_in_the_licences() -> void:
 	for k: String in ["stone", "metal", "grate"]:
 		var folder := str(cfg[k]).trim_suffix("/").get_file()
 		assert_str(text).override_failure_message(folder + " absent de LICENCES.md").contains("`%s/`" % folder)
+
+
+func test_weathering_settings_reach_the_shader() -> void:
+	# Arrange : relief en parallaxe, crasse des joints, dalles inégales, sommets polis (2026-12-19)
+	var cfg := _cfg()
+	# Act
+	var mat := PbrFloor.make(cfg, 24.0)
+	# Assert
+	for k: String in ["parallax_depth", "crevice_dark", "crevice_height", "tone_variation", "wear_polish"]:
+		assert_bool(cfg.has(k)).override_failure_message("floor sans " + k).is_true()
+		assert_float(float(mat.get_shader_parameter(k))).is_equal_approx(float(cfg[k]), 0.0001)
+	assert_object(mat.get_shader_parameter("crevice_tint")).is_equal(Color(str(cfg["crevice_tint"])))
+
+
+func test_weathering_is_off_by_default_for_other_floors() -> void:
+	# Arrange : un sol qui ne règle rien garde l'ancien rendu (défauts du shader à 0)
+	# (lu dans le code : le rendu factice des tests sans fenêtre ne donne pas les valeurs par défaut)
+	var code := PbrFloor.SHADER.code
+	# Act / Assert
+	for k: String in ["parallax_depth", "crevice_dark", "tone_variation", "wear_polish"]:
+		assert_bool(code.contains("uniform float %s = 0.0;" % k)).override_failure_message(k).is_true()
+
+
+func test_parallax_stays_shallow() -> void:
+	# Arrange : au-delà de quelques cm, la pierre « nage » sous la caméra rasante et les flaques décollent
+	var depth := float(_cfg().get("parallax_depth", 0.0))
+	# Assert
+	assert_float(depth).is_between(0.0, 0.08)
