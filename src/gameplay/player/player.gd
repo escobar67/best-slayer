@@ -36,6 +36,7 @@ const TransformationAura := preload("res://src/vfx/transformation_aura.gd")
 const HeroLight := preload("res://src/vfx/hero_light.gd")
 const ItemBehaviors := preload("res://src/gameplay/items/item_behaviors.gd")
 const PvpItemBehaviors := preload("res://src/gameplay/items/pvp_item_behaviors.gd")
+const PvpStealth := preload("res://src/gameplay/items/pvp_stealth.gd")
 const HeroAccent := preload("res://src/vfx/hero_accent.gd")
 
 ## Fiche du héros (GDD Héros & compétences) : assets/data/heroes/<id>.json
@@ -370,6 +371,8 @@ var _bulwark_ready_tick := 0
 var _item_fx: RefCounted = ItemBehaviors.new(self)
 ## Effets des objets spéciaux PvP du Débordement (`pvp_item_behaviors.gd`) ; inactif sans objet PvP
 var _pvp_fx: RefCounted = PvpItemBehaviors.new(self)
+## Cape de fumée et règle P-Furtif (`pvp_stealth.gd`) ; inactive sans la cape
+var _stealth: RefCounted = PvpStealth.new(self)
 var _dash_from := Vector3.ZERO
 ## Instants (ms) des textes de prise d'objet encore visibles : présentation seulement, pour les empiler.
 var _pickup_text_ms: Array[int] = []
@@ -1071,6 +1074,23 @@ func is_read_empowered() -> bool:
 ## Combat : coup ignoré pendant l'invulnérabilité (esquive lue) (relais de `HeroHurt.on_hit_evaded`).
 func on_hit_evaded(packet: RefCounted) -> void:
 	_hurt_part.on_hit_evaded(packet)
+	_stealth.on_hit_evaded(packet)   # Cape de fumée (objet PvP)
+
+
+## Vrai pendant la furtivité de la Cape de fumée (hôte : décompte ; réplique : drapeau reçu ; `PvpStealth`).
+func is_stealthed() -> bool:
+	return _stealth.is_active()
+
+
+## P-Furtif : vrai si ce héros doit être caché au héros `viewer` (adversaire à plus de 4 m pendant la furtivité) :
+## losange, barre de vie et ciblage des bots. Exemple : `if foe.call("hidden_from", me): continue`.
+func hidden_from(viewer: Node) -> bool:
+	return _stealth.hidden_from(viewer)
+
+
+## Les monstres peuvent-ils viser ce héros ? Faux pendant la furtivité (« les monstres te perdent »).
+func is_targetable_by_monsters() -> bool:
+	return not _stealth.is_active()
 
 
 ## Le coup renforcé par l'esquive lue a touché `target` (relais de `HeroHurt.spend_read_dodge`).

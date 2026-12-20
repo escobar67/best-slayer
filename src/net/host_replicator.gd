@@ -448,6 +448,8 @@ static func hero_state(h: Node) -> Dictionary:
 	var hurt: Variant = h.call("blink_ticks") if h.has_method("blink_ticks") else h.get("_hurt_ticks")
 	if hurt != null and int(hurt) > 0:
 		flags |= SnapshotCodec.HERO_BLINK
+	if h.has_method("is_stealthed") and bool(h.call("is_stealthed")):
+		flags |= SnapshotCodec.HERO_STEALTH
 	var ult := float(h.get("ult_charge")) / maxf(float(h.call("ult_max")), 0.001) if h.has_method("ult_max") else 0.0
 	return {"slot": int(h.get("slot")), "pos": (h as Node3D).global_position, "yaw": body.rotation.y if body != null else 0.0,
 		"hp": float(h.get("health")), "hp_max": float(h.get("max_health")), "flags": flags, "ult": ult,

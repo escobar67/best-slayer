@@ -196,6 +196,7 @@ func _think(hero: Node3D, server: Node, director: Node, cfg: Dictionary, layout:
 func _boss_target(hero: Node3D, boss: Node3D, cfg: Dictionary, enemy_team: String) -> Node3D:
 	var bo: Dictionary = cfg.get("boss", {})
 	if is_instance_valid(_attacker) and not _is_dead(_attacker) and str(_attacker.get("pvp_team")) == enemy_team \
+			and not _hidden(_attacker, hero) \
 			and _tick - _attacker_tick <= _riposte_ticks \
 			and Brain.flat_distance(_attacker.global_position, hero.global_position) <= float(bo.get("riposte_radius", 8.0)):
 		return _attacker
@@ -221,7 +222,7 @@ func _defend_target(hero: Node3D, server: Node, director: Node, cfg: Dictionary,
 			_monsters_near += 1
 	if bool(director.call("breach_open")):
 		for h: Node3D in _team(server, Rules.other(team)):
-			if not bool(h.get("_dead")) and Rules.zone_of(h.global_position, layout) == team:
+			if not bool(h.get("_dead")) and Rules.zone_of(h.global_position, layout) == team and not _hidden(h, hero):
 				nodes.append(h)
 				list.append({"id": h.get_instance_id(), "pos": h.global_position, "type": "hero", "weight": 1.0})
 	var i := Brain.pick_monster(list, Rules.fanal_pos(team, layout), hero.global_position, prev_id, cfg, ally_target)
@@ -236,7 +237,7 @@ func _invade_target(hero: Node3D, server: Node, director: Node, cfg: Dictionary,
 	var best: Node3D = director.call("fanal", enemy_team) as Node3D
 	var best_d := radius
 	for h: Node3D in _team(server, enemy_team):
-		if bool(h.get("_dead")) or Rules.zone_of(h.global_position, layout) != enemy_team:
+		if bool(h.get("_dead")) or Rules.zone_of(h.global_position, layout) != enemy_team or _hidden(h, hero):
 			continue
 		var d := Brain.flat_distance(h.global_position, hero.global_position)
 		if d < best_d:
@@ -254,6 +255,11 @@ func _team(server: Node, team: String) -> Array:
 
 
 # --- Outils --------------------------------------------------------------------------------------
+
+## P-Furtif : un héros adverse furtif à plus de `reveal_radius_m` m n'est pas une cible pour le bot.
+func _hidden(foe: Node, me: Node) -> bool:
+	return foe.has_method("hidden_from") and bool(foe.call("hidden_from", me))
+
 
 func _ticks(seconds: float) -> int:
 	return maxi(int(round(seconds * float(Engine.physics_ticks_per_second))), 1)

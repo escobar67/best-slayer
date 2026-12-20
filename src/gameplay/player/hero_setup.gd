@@ -52,6 +52,8 @@ func ready() -> void:
 	_h.item_added.connect(_h._pvp_fx.on_item_added)   # objets PvP : crochets activés à la première prise
 	_h.ultimate_used.connect(_h._pvp_fx.on_ultimate_used)   # Sceau d'ultime
 	_h.skill_used.connect(_h._pvp_fx.on_skill_used)   # Compétence voisine
+	_h.skill_used.connect(_h._stealth.break_now)   # P-Furtif : une compétence rompt la furtivité
+	_h.ultimate_used.connect(_h._stealth.break_now)
 	_h._ult.filled.connect(func() -> void: _h._flash(Color(1.0, 0.6, 0.15)))
 	# Dash propre au héros (fiche JSON > dash) ; l'attaque en dash vient de la fiche (> dash_attack, fusionnée au chargement)
 	var hero_dash: Dictionary = _h.hero.get("dash", {})
