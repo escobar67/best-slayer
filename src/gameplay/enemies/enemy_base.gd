@@ -440,7 +440,8 @@ func _find_target() -> Node3D:
 		var key := hero.get_instance_id()
 		by_key[key] = hero
 		candidates.append({"key": key, "slot": _slots_cache[i], "distance": to.length(),
-				"targetable": not bool(hero.get("_dead")) and _in_my_zone(hero),
+				"targetable": not bool(hero.get("_dead")) and _in_my_zone(hero) \
+						and not (hero.has_method("is_targetable_by_monsters") and not bool(hero.call("is_targetable_by_monsters"))),
 				"guarding": hero.has_method("is_guarding") and bool(hero.call("is_guarding"))})
 	var picked := _selector.pick(candidates, ai_clock())
 	return by_key.get(picked) as Node3D if picked != -1 else null

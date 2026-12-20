@@ -254,9 +254,10 @@ func test_hooves_reset_when_too_slow() -> void:
 
 # --- Données ---
 
-func test_unfinished_items_are_not_offered() -> void:
+func test_all_nineteen_items_are_offered_and_family_shield_needs_a_team() -> void:
 	var items: Dictionary = B.catalog()["items"]
-	assert_bool(bool(items["cape_fumee"].get("enabled", true))).is_false()
+	# Cape de fumée proposée depuis le 2026-12-20 (P-Furtif répliqué, `pvp_stealth.gd`)
+	assert_bool(bool(items["cape_fumee"].get("enabled", false))).is_true()
 	assert_int(int(items["bouclier_dernier_coup"].get("requires_team", 1))).is_equal(2)
 
 

@@ -451,6 +451,8 @@ func _refresh_visibility() -> void:
 		var team := str((h as Node).get("pvp_team"))
 		if team == "":
 			continue
+		if team != mine and local != null and (h as Node).has_method("hidden_from") and bool((h as Node).call("hidden_from", local)):
+			continue   # P-Furtif (Cape de fumée) : ni losange ni barre de vie d'un adversaire furtif hors de portée
 		var head := (h as Node3D).global_position + Vector3(0.0, float(m.get("height_m", 2.55)), 0.0)
 		if team != mine and space != null:
 			var q := PhysicsRayQueryParameters3D.create(cam.global_position, head - Vector3(0.0, 1.2, 0.0), int(m.get("occlusion_mask", 1)))

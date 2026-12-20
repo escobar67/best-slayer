@@ -33,6 +33,8 @@ const HERO_ABSENT := 8
 ## Invulnérable (dash, réapparition, coup reçu…) ; clignote (invulnérabilité après un coup ou une réapparition).
 const HERO_INVULN := 16
 const HERO_BLINK := 32
+## Furtif (Cape de fumée, P-Furtif) : chaque écran en déduit l'allure du héros (`pvp_stealth.gd`).
+const HERO_STEALTH := 64
 ## Bornes par défaut de la quantification (net.json > snapshot_bounds_min / max).
 const DEFAULT_MIN := Vector3(-64.0, -16.0, -64.0)
 const DEFAULT_MAX := Vector3(64.0, 48.0, 64.0)

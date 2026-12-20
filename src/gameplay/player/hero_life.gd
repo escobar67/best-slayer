@@ -127,6 +127,7 @@ func apply_replica_status(flags: int, ult_ratio: float, dash_ratio: float, skill
 		return
 	_h._net_invulnerable = flags & 16 != 0
 	_h._net_blink = flags & 32 != 0
+	_h._stealth.net_active = flags & 64 != 0   # SnapshotCodec.HERO_STEALTH (Cape de fumée)
 	_h._net_dash_ratio = dash_ratio
 	_h._net_skill_ratio = skill_ratio
 	var top: float = _h._ult.max_charge

@@ -27,6 +27,8 @@ func _init(host: CharacterBody3D = null) -> void:
 func step(delta: float) -> void:
 	_h._sim_tick += 1
 	_h._net_pred.rec_from = _h.global_position
+	_h._stealth.tick()   # Cape de fumée : une attaque rompt la furtivité (hôte)
+	_h._stealth.update_look(Feedback.local_hero())   # P-Furtif : silhouette vue par l'écran de cette machine
 	if _h._local_input != null:
 		_h._local_input.gamepad_look(delta)
 	if _h.replica and not _h.predicted and not _h.puppet:
