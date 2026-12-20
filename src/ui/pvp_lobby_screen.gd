@@ -68,6 +68,10 @@ func _ready() -> void:
 	var colors: Dictionary = ((GameData.get_domain("pvp").get("modes", {}) as Dictionary).get("debordement", {}) as Dictionary).get("colors", {})
 	_ally = Color(str(colors.get("ally", _ally.to_html(false))))
 	_enemy = Color(str(colors.get("enemy", "#E8A25A")))
+	# Salon : mon équipe en bleu, l'équipe adverse en rouge (choix de Juan David, 2026-12-19 ; `lobby.team_colors`)
+	var team_colors: Dictionary = _cfg.get("team_colors", {})
+	_ally = Color(str(team_colors.get("mine", _ally.to_html(false))))
+	_enemy = Color(str(team_colors.get("theirs", _enemy.to_html(false))))
 	_build()
 	resized.connect(_fit)
 	visible = false
@@ -324,15 +328,21 @@ func _build() -> void:
 	_shadow(title)
 	var sub := Parts.label(head, tr("pvp.lobby.subtitle"), int(_num("rule_px", 21)), Color(Parts.INK, 0.78))
 	_shadow(sub)
-	# Plaques (`lobby.plates`, px à 1080p) : la mienne à côté de mon héros, celle de mon allié à gauche sous le sien,
-	# l'équipe adverse en haut à droite, alignée à droite
+	# Deux colonnes (`lobby.columns`, px à 1080p, retour de Juan David du 2026-12-19 : « où je suis, qui est qui, où
+	# sont les bots ») : « Ton équipe » à gauche en bleu (ma plaque en tête, puis mon allié), « Adversaires » à droite en
+	# rouge, alignés à droite. Chaque colonne : voile de sa couleur depuis le bord, titre et filet.
 	var mine: Array = Model.team_slots("rouge")
 	var theirs: Array = Model.team_slots("bleu")
-	var at: Array = _cfg.get("plates", [[860, 690], [m, 790], [1920.0 - m, 262], [1920.0 - m, 462]])
-	_plate(mine[0], Vector2(float(at[0][0]), float(at[0][1])), false, true)
-	_plate(mine[1], Vector2(float(at[1][0]), float(at[1][1])), false, false)
-	_plate(theirs[0], Vector2(float(at[2][0]), float(at[2][1])), true, false)
-	_plate(theirs[1], Vector2(float(at[3][0]), float(at[3][1])), true, false)
+	var cols: Dictionary = _cfg.get("columns", {})
+	var top := float(cols.get("top", 262))
+	var gap := float(cols.get("gap", 196))
+	var head_h := float(cols.get("head_h", 44))
+	for right: bool in [false, true]:
+		_column(right, m, top, head_h + gap * 2.0, float(cols.get("veil_alpha", 0.3)))
+	_plate(mine[0], Vector2(m, top + head_h), false, true)
+	_plate(mine[1], Vector2(m, top + head_h + gap), false, false)
+	_plate(theirs[0], Vector2(1920.0 - m, top + head_h), true, false)
+	_plate(theirs[1], Vector2(1920.0 - m, top + head_h + gap), true, false)
 	# Mèche (« Lancer ») en bas au centre
 	launch_button = Button.new()
 	launch_button.name = "LaunchButton"
@@ -410,6 +420,44 @@ func _build() -> void:
 	_wire_focus()
 
 
+## Colonne d'une équipe (`right` : l'adverse) : voile de la couleur de l'équipe qui part du bord de l'écran, titre en
+## capitales espacées et filet de couleur, à partir de `top` sur `height` px.
+func _column(right: bool, m: float, top: float, height: float, veil_alpha: float) -> void:
+	var accent := _enemy if right else _ally
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(accent.darkened(0.55), veil_alpha), Color(accent.darkened(0.55), 0.0)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill_from = Vector2(1.0 if right else 0.0, 0.5)
+	tex.fill_to = Vector2(0.0 if right else 1.0, 0.5)
+	tex.width = 64
+	tex.height = 8
+	var veil := TextureRect.new()
+	veil.name = "Veil%s" % ("Theirs" if right else "Mine")
+	veil.texture = tex
+	veil.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	veil.stretch_mode = TextureRect.STRETCH_SCALE
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veil.size = Vector2(m + 640.0, height + 40.0)
+	veil.position = Vector2(1920.0 - veil.size.x if right else 0.0, top - 20.0)
+	_hud.add_child(veil)
+	var head := Parts.label(_hud, tr("pvp.lobby.team_theirs" if right else "pvp.lobby.team_mine").to_upper(),
+		int(_num("team_px", 20)), accent.lightened(0.25))
+	head.name = "Team%s" % ("Theirs" if right else "Mine")
+	head.add_theme_font_override("font", UiFonts.celeste_tech())
+	_spaced(head, 5)
+	_shadow(head)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
+	head.size = Vector2(560, 30)
+	head.position = Vector2(1920.0 - m - 560.0 if right else m, top)
+	var rule := ColorRect.new()
+	rule.color = accent
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rule.size = Vector2(560, 2)
+	rule.position = Vector2(head.position.x, top + 32.0)
+	_hud.add_child(rule)
+
+
 ## Plaque d'un emplacement à `at` (coin haut gauche, ou haut droit si `right`) : qui (« Vous », « Allié (bot) »…),
 ## nom du héros en Cormorant entre chevrons au focus, rôle, filet à la couleur de l'équipe, et au focus la bande des
 ## héros possibles (l'actuel éclairé, « ? » pour aléatoire).
@@ -435,7 +483,10 @@ func _plate(slot: int, at: Vector2, right: bool, big: bool) -> void:
 	card.add_child(box)
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var align := HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
-	var who := Parts.label(box, tr(Model.slot_label_key(slot)), int(_num("who_px", 15)), Color(Parts.INK, 0.62))
+	var local := slot == Model.LOCAL_SLOT
+	var who_text := tr(Model.slot_label_key(slot))
+	var who := Parts.label(box, who_text.to_upper() if local else who_text,
+		int(_num("who_px", 15)) + (4 if local else 0), accent.lightened(0.3) if local else Color(Parts.INK, 0.66))
 	who.name = "Who%d" % slot
 	who.horizontal_alignment = align
 	who.add_theme_font_override("font", UiFonts.celeste_tech())

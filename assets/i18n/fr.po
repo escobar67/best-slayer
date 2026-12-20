@@ -5037,6 +5037,12 @@ msgstr "Allié (bot)"
 msgid "pvp.lobby.enemy_bot"
 msgstr "Adversaire (bot)"
 
+msgid "pvp.lobby.team_mine"
+msgstr "Ton équipe"
+
+msgid "pvp.lobby.team_theirs"
+msgstr "Adversaires"
+
 msgid "pvp.lobby.hint_hero"
 msgstr "Changer de héros"
 

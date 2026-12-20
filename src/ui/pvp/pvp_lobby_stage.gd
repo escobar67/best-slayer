@@ -116,7 +116,7 @@ func show_slot(slot: int, id: String, silhouette: bool) -> void:
 		_shade(model, _silhouettes[LobbyModel.team(slot)])
 	if not first:
 		_swap[slot] = 1.0
-		model.scale = Vector3.ONE * 0.9
+		model.scale = Vector3.ONE * 0.9 * Roster.model_scale(id)
 
 
 ## Le héros de `slot` passe en avant (sa lumière d'appoint s'allume, les autres baissent) ; 0 = aucun.
@@ -168,15 +168,17 @@ func _process(delta: float) -> void:
 	for slot: int in _focus_lights:
 		var fl: SpotLight3D = _focus_lights[slot]
 		var want := float(cfg.get("focus_light", 5.0)) * (1.0 if slot == _focused else float(cfg.get("unfocus_k", 0.35)))
+		# Changement de héros : petit rehaut borné (`swap_flash`, énergie ajoutée au plus), qui retombe avec le fondu ;
+		# l'ancien ajout à chaque image s'accumulait (×8 environ, héros « super lumineux » plusieurs secondes)
+		want += float(_swap.get(slot, 0.0)) * float(cfg.get("swap_flash", 1.5))
 		fl.light_energy = move_toward(fl.light_energy, want, delta * 14.0)
 	for slot: int in _swap.keys():
 		var k: float = maxf(0.0, float(_swap[slot]) - delta / float(cfg.get("swap_s", 0.45)))
 		_swap[slot] = k
 		if models.has(slot) and is_instance_valid(models[slot]):
 			var e := 1.0 - k
-			(models[slot] as Node3D).scale = Vector3.ONE * (0.9 + 0.1 * (1.0 - pow(1.0 - e, 3.0)))
-		if slot in _focus_lights:
-			(_focus_lights[slot] as SpotLight3D).light_energy += k * float(cfg.get("swap_flash", 18.0)) * delta * 10.0
+			var base := Roster.model_scale(str(shown.get(slot, "")).get_slice("|", 0))
+			(models[slot] as Node3D).scale = Vector3.ONE * base * (0.9 + 0.1 * (1.0 - pow(1.0 - e, 3.0)))
 		if k <= 0.0:
 			_swap.erase(slot)
 	if camera != null and _charge < 1.0:

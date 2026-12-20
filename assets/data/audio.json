@@ -389,7 +389,7 @@
 		"pvp_miniboss_warn": {"_doc": "Débordement, PROVISOIRE : mini-boss en approche, 2,5 s (boss_arrival_rumble qui enfle, enemy_fissureur_voc grave).", "files": ["pvp_miniboss_warn_1.wav"], "bus": "Effets", "volume_db": -3.0, "priority": 1},
 		"pvp_miniboss_emerge": {"_doc": "Débordement, PROVISOIRE : le mini-boss sort de terre (fissureur_eruption grave, boss_slam).", "files": ["pvp_miniboss_emerge_1.wav"], "bus": "Effets", "volume_db": -2.0, "priority": 1},
 		"pvp_guide": {"_doc": "Consigne de première partie du Débordement, PROVISOIRE : card_pick transposé.", "files": ["card_pick_1.wav"], "bus": "Interface", "volume_db": -10.0, "priority": 3, "ui": true, "pitch": 1.2},
-		"pvp_lobby_swap": {"files": ["pvp_lobby_swap_1.ogg"], "bus": "Interface", "volume_db": -12.0, "priority": 3, "ui": true},
+		"pvp_lobby_swap": {"files": ["hero_hover_1.wav", "hero_hover_2.wav", "hero_hover_3.wav"], "bus": "Interface", "volume_db": -15.0, "priority": 3, "ui": true},
 		"pvp_lobby_fuse": {"files": ["pvp_lobby_fuse_1.ogg"], "bus": "Interface", "volume_db": -10.0, "priority": 3, "ui": true, "pitch_var": 0.08},
 		"pvp_lobby_horn": {"files": ["pvp_lobby_horn_1.ogg"], "bus": "Interface", "volume_db": -4.0, "priority": 1, "ui": true},
 		"level_up": {

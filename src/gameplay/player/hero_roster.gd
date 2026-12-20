@@ -34,3 +34,9 @@ static func data(id: String) -> Dictionary:
 	return GameData.get_domain("hero_%s" % valid_id(id))
 
 
+## Échelle du modèle visible du héros (`<héros>.json > stature > scale`, 1 par défaut) : tailles variées et voulues
+## (demande de Juan David, 2026-12-19). Présentation seule : capsule, portées et caméra ne changent pas.
+static func model_scale(id: String) -> float:
+	return clampf(float((data(id).get("stature", {}) as Dictionary).get("scale", 1.0)), 0.5, 1.5)
+
+

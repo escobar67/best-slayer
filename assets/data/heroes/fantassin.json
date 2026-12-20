@@ -309,6 +309,11 @@
 		"emprise": { "_doc": "Emprise (passif Consumé) : fissures turquoise (overlay_*), arrachage (wisp_*, plafond wisps_max), éclat à 3 marques.", "chest_height": 1.0, "rip_flare": 0.6, "sparks_per_mark": 4, "smoke_per_mark": 1, "wisps_per_mark": 2, "wisps_max_per_rip": 6, "wisps_max": 40, "wisp_size": 0.2, "wisp_lift": 1.3, "wisp_life_s": 0.42, "wisp_stagger_s": 0.025, "wisp_trail_s": 0.035, "absorb_flare": 0.7, "burst_flare": 2.2, "burst_sparks": 26, "burst_embers": 14, "burst_smoke": 4, "burst_light": 2.4, "overlay_crack_scale": 0.45, "overlay_vein_width": 0.05, "overlay_vein_energy": 1.2, "overlay_mist": 0.0, "overlay_halo": 0.04, "overlay_max_meshes": 12 },
 		"ultimate": { "star_radius": 3.2, "star_energy": 0.8, "star_life_s": 0.7, "dust": 10, "dust_radius": 2.4, "debris": 12, "sparks": 24, "light_energy": 1.5, "windup_radius": 1.3, "shock_radius": 7.0, "lance_length": 3.4, "lances_max": 4, "flare_size": 2.0 }
 	},
+	"stature": {
+		"_doc": "Taille du modèle visible (hero_roster.gd > model_scale) : scale multiplie le modèle importé ; height_m = taille obtenue, pour lecture. Gamme voulue (2026-12-19) : Brèche 2,06 > Sévère 1,98 > Fantassin 1,86 > Demain-9 1,76 m.",
+		"scale": 1.088,
+		"height_m": 1.86
+	},
 	"look": {
 		"_doc": "Rendu du modèle (painted_look.gd) : brightness, glow, tint (teinte commune), saturation, roughness_scale / metallic_scale, rim / rim_tint (rim × (1 − rim_tint) ≤ 0,1 : au-delà le héros vire au blanc), accent (contre-jour du héros seul) et accent_energy.",
 		"brightness": 1.2,

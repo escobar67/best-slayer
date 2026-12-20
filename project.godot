@@ -54,7 +54,7 @@ locale/translations=PackedStringArray("res://assets/i18n/fr.po", "res://assets/i
 
 [rendering]
 
-rendering_device/driver.windows="d3d12"
+rendering_device/driver.windows="vulkan"
 
 [shader_globals]
 

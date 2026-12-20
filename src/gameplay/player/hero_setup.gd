@@ -64,6 +64,7 @@ func ready() -> void:
 	if _h.hero_id == "fantassin" and model != null:
 		# Modèle Tripo du Fantassin (version retenue), clips cuits sur son squelette (tripo_swap.gd)
 		model = TripoSwap.replace_model(model as Node3D)
+		(model as Node3D).scale *= Roster.model_scale("fantassin")
 	if _h.hero_id != "fantassin":
 		_h._roster_kit = RosterKit.new(_h, _h.hero_id, _h.hero)
 		var scene: PackedScene = Roster.MODELS[_h.hero_id]
@@ -72,6 +73,7 @@ func ready() -> void:
 			_h.body.remove_child(model)
 			model.queue_free()
 		visual.name = "Model"
+		visual.scale *= Roster.model_scale(_h.hero_id)
 		_h.body.add_child(visual)
 		_h._model_mats = PaintedLook.stylize(visual, _h._look({"outline": 0.009, "rim": 0.38}))
 		_h._hit_fx.attach_weapon_auras(visual)

@@ -5008,6 +5008,12 @@ msgstr "Ally (bot)"
 msgid "pvp.lobby.enemy_bot"
 msgstr "Opponent (bot)"
 
+msgid "pvp.lobby.team_mine"
+msgstr "Your team"
+
+msgid "pvp.lobby.team_theirs"
+msgstr "Opponents"
+
 msgid "pvp.lobby.hint_hero"
 msgstr "Change hero"
 
