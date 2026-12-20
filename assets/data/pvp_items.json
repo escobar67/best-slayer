@@ -75,13 +75,14 @@
 			"params": {
 				"stealth_s": 1.0,
 				"cooldown_s": 8.0,
-				"stealth_visible_alpha": 0.15,
+				"stealth_visible_alpha": 0.3,
 				"ally_visible_alpha": 0.55,
 				"reveal_radius_m": 4.0,
-				"smoke_color": "#9aa0a6"
+				"smoke_color": "#9aa0a6",
+				"rim_strength": 0.8
 			},
 			"enabled": true,
-			"_doc_enabled": "P-Furtif (pvp_stealth.gd, 2026-12-20) : adversaire hors de reveal_radius_m = silhouette à stealth_visible_alpha, ni losange ni barre, pas ciblé par les bots ; ton équipe te voit à ally_visible_alpha ; monstres sans cible ; état répliqué."
+			"_doc_enabled": "P-Furtif (pvp_stealth.gd, 2026-12-20) : adversaire hors de reveal_radius_m = silhouette à stealth_visible_alpha (0,3 : 0,15 de l audit disparaissait de nuit à 9 m), ni losange ni barre, pas ciblé par les bots ; ton équipe te voit à ally_visible_alpha ; monstres sans cible ; état répliqué."
 		},
 		"relais_foule": {
 			"name": "Relais de la foule",

@@ -11,6 +11,7 @@ extends RefCounted
 const GameData := preload("res://src/core/game_data.gd")
 const Rng := preload("res://src/core/rng.gd")
 const ImpactSparks := preload("res://src/vfx/impact_sparks.gd")
+const RIM_SHADER := preload("res://assets/shaders/pvp_fumee_contour.gdshader")
 
 const ITEM := "cape_fumee"
 ## Opacité vue par l'équipe du héros furtif (lui compris) : il se sait furtif sans se perdre de vue.
@@ -25,6 +26,8 @@ var ready_tick := 0
 var net_active := false
 var _meshes: Array = []
 var _applied := 1.0
+var _rim: ShaderMaterial
+var _saved_overlays := {}
 
 
 func _init(owner: Node3D) -> void:
@@ -121,9 +124,27 @@ func update_look(viewer: Node) -> void:
 		var root: Node = player.get("body") if player.get("body") != null else player
 		for n: Node in root.find_children("*", "GeometryInstance3D", true, false):
 			_meshes.append(n)
+	if _rim == null:
+		_rim = ShaderMaterial.new()
+		_rim.shader = RIM_SHADER
+		var p := params()
+		_rim.set_shader_parameter("smoke", Color(str(p.get("smoke_color", "#9aa0a6"))))
+		_rim.set_shader_parameter("strength", float(p.get("rim_strength", 0.8)))
 	for m: Variant in _meshes:
-		if is_instance_valid(m):
-			(m as GeometryInstance3D).transparency = 1.0 - target
+		if not is_instance_valid(m):
+			continue
+		var g := m as GeometryInstance3D
+		g.transparency = 1.0 - target
+		# contour de fumée : la silhouette d'un furtif se lit toujours (P-Furtif), le corps s'efface
+		if g is MeshInstance3D:
+			var mi := g as MeshInstance3D
+			if target < 1.0:
+				if mi.material_overlay != _rim:
+					_saved_overlays[mi] = mi.material_overlay   # contour d'un autre effet, rendu à la sortie
+					mi.material_overlay = _rim
+			elif _saved_overlays.has(mi):
+				mi.material_overlay = _saved_overlays[mi]
+				_saved_overlays.erase(mi)
 
 
 ## Bouffée de fumée grise au départ de la furtivité (présentation, hôte ; la réplique voit la silhouette s'effacer).

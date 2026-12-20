@@ -378,7 +378,11 @@ offre de niveau (et de ses relances) devient un objet spécial de `pvp_items.jso
 raretés qui ont un objet disponible, dans le flux de l'offre, en respectant `copies` (`src/gameplay/items/pvp_items.gd`,
 branché dans `MatchServer._roll_offer`) ; PvE et récompenses de boss inchangés. Effets dans
 `src/gameplay/items/pvp_item_behaviors.gd` (règles pures testées, P-Ralenti, P-Bouclier, P-Soins-objets) : 18 objets
-proposés. **Cape de fumée** reste `enabled: false` (P-Furtif demande une invisibilité répliquée). Écarts assumés :
+proposés. **Cape de fumée** proposée depuis le 2026-12-20 (`src/gameplay/items/pvp_stealth.gd`) : esquive réussie
+pendant le dash → furtif 1 s (recharge 8 s), monstres sans cible, adversaire à plus de 4 m : silhouette à **30 %**
+d'opacité (0,15 de l'audit disparaissait de nuit à 9 m) avec contour de fumée gris, ni losange ni barre, pas ciblé
+par les bots ; ton équipe te voit à 55 % ; attaque, compétence ou ultime y mettent fin ; drapeau réseau
+`HERO_STEALTH`. Pas de distorsion d'écran (contour de fumée à la place). Écarts assumés :
 Sablier fêlé n'accélère que le déplacement de l'équipe (pas la cadence ni les monstres de la moitié) ; Bouclier du
 dernier coup n'a ni l'immunité d'étourdissement ni le repli « +20 PV max » ; Garde brisée ne compte pas pour
 P-Ténacité (pas encore codée) ; Poche profonde remplace la chance de 12 % par un accumulateur sans tirage.
