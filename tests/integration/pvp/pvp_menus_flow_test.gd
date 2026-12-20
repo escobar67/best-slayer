@@ -154,7 +154,8 @@ func test_menu_entry_opens_the_lobby_ready_to_launch() -> void:
 		assert_str(str(choices[slot])).is_equal(LobbyModel.RANDOM)
 	# Vocabulaire du joueur, pas des numéros d'emplacement ; la règle du mode en sous-titre
 	var texts := _texts(lobby)
-	for wanted: String in ["Vous", "Allié (bot)", "Adversaire (bot)", "Défendez votre Fanal. Détruisez celui d'en face."]:
+	# « VOUS » en capitales et à la couleur de mon équipe (colonnes du salon, 2026-12-19)
+	for wanted: String in ["VOUS", "Allié (bot)", "Adversaire (bot)", "Défendez votre Fanal. Détruisez celui d'en face."]:
 		assert_bool(texts.has(wanted)).is_true()
 
 
