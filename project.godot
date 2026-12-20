@@ -52,10 +52,6 @@ locale/translations=PackedStringArray("res://assets/i18n/fr.po", "res://assets/i
 
 3d/physics_engine="Jolt Physics"
 
-[rendering]
-
-rendering_device/driver.windows="vulkan"
-
 [shader_globals]
 
 decor_saturation={
