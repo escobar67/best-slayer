@@ -52,7 +52,7 @@ func test_gates_are_announced_during_prep_and_enemies_come_out_of_them() -> void
 	assert_int(_gate_nodes().size()).is_equal(3)
 	assert_bool(bool(_gate_nodes()[0].get("announcing"))).is_true()
 	wm.call("_start_next_wave")
-	await _frames(360)
+	await _frames(120)
 	assert_int(announces.size()).is_greater(0)
 	var cfg: Dictionary = wm.get("cfg")
 	var reach := float(cfg["gates"]["spread"]) + float(cfg["group_radius"]) + 0.01
@@ -61,14 +61,30 @@ func test_gates_are_announced_during_prep_and_enemies_come_out_of_them() -> void
 		for g: Vector3 in gates:
 			near = near or SpawnPlacer.flat_distance(pos, g) <= reach
 		assert_bool(near).override_failure_message("apparition en %s loin des portes %s" % [pos, gates]).is_true()
-	# retour de Juan David (2026-12-20) : les groupes sortent à tour de rôle de toutes les portes, pas d'une seule
+
+
+## Retour de Juan David (2026-12-20) : les groupes sortent à tour de rôle de chacune des portes ouvertes, pas d'une
+## seule. Trois groupes de suite (point d'arrivée tiré comme pour un vrai groupe) → trois portes différentes.
+func test_successive_groups_come_out_of_every_open_gate() -> void:
+	# Arrange : vague 1 lancée, ses portes ouvertes
+	await _frames(3)
+	wm.call("_start_next_wave")
+	await _frames(1)
+	var cfg: Dictionary = wm.get("cfg")
+	var pts := WaveGates.points(cfg)
+	var open: Array = wm.get("_gate_ids")
+	var reach := float(cfg["gates"]["spread"]) + 0.01
+	# Act
 	var used := {}
-	for pos: Vector3 in announces:
-		for g: Vector3 in gates:
-			if SpawnPlacer.flat_distance(pos, g) <= reach:
-				used[g] = true
-	assert_int(used.size()).override_failure_message("groupes sortis de %d porte(s) sur %d" % [used.size(), gates.size()]) \
-		.is_equal(gates.size())
+	for k in open.size():
+		var pos: Vector3 = wm.call("_pick_gate_position")
+		for i in open:
+			if SpawnPlacer.flat_distance(pos, pts[int(i)]) <= reach:
+				used[i] = true
+	# Assert
+	assert_int(open.size()).is_equal(WaveGates.count(1, 1, cfg))
+	assert_int(used.size()).override_failure_message("groupes sortis de %d porte(s) sur %d" % [used.size(), open.size()]) \
+		.is_equal(open.size())
 
 
 func test_next_wave_gets_other_gates_announced_in_the_break() -> void:
