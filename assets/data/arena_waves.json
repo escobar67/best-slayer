@@ -109,7 +109,7 @@
 	"marker_time": 0.6,
 	"_doc_spawn_sound": "Son d'apparition d'un groupe : event (audio.json) une fois par groupe, spatialisé ; pas de rejeu à moins de merge_radius m et min_gap s du précédent ; enabled false = muet.",
 	"spawn_sound": { "enabled": true, "event": "spawn_group", "min_gap": 0.6, "merge_radius": 6.0 },
-	"_doc_gates": "Portes des vagues (2026-12-20, retour de Juan David : plus de vague par une seule porte, sinon on aligne tous les monstres) : count porte(s) par vague (count_late, coop_count, rift_count*), tirées parmi gate_points, min_separation m entre elles ; look = arche (m, énergie, fondu en s), scale, spread ; max_count = plafond ; enabled false = anneau seul.",
+	"_doc_gates": "Portes des vagues (3 dès la vague 1 depuis le 2026-12-20) : count porte(s) par vague (count_late, coop_count, rift_count*), tirées parmi gate_points, min_separation m entre elles ; look = arche (m, énergie, fondu en s), scale, spread ; max_count = plafond ; enabled false = anneau seul.",
 	"gates": {
 		"enabled": true,
 		"count": 3,
