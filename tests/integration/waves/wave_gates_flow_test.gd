@@ -134,7 +134,7 @@ func test_gate_status_packs_announced_then_open_gates() -> void:
 	assert_int(int(wm.call("gate_status"))).is_equal(bits)
 	wm.call("_start_next_wave")
 	await _frames(1)
-	assert_int(int(wm.call("gate_status"))).is_equal(bits << 8)
+	assert_int(int(wm.call("gate_status"))).is_equal(bits << int(wm.get("GATE_BITS")))
 
 
 
@@ -173,8 +173,9 @@ func test_guest_mirror_plays_announce_then_open_once() -> void:
 	wm.call("mirror_gates", 1 << 2)            # même état reçu à nouveau : rien
 	var gate: Node = (wm.get("_mirror_gates") as Dictionary)[2]
 	assert_array(Array(gate.get("played"))).is_equal(["gate_announce"])
-	wm.call("mirror_gates", (1 << 2) << 8)     # vague : porte 2 ouverte
-	wm.call("mirror_gates", (1 << 2) << 8)
+	var shift := int(wm.get("GATE_BITS"))
+	wm.call("mirror_gates", (1 << 2) << shift)     # vague : porte 2 ouverte
+	wm.call("mirror_gates", (1 << 2) << shift)
 	assert_array(Array(gate.get("played"))).is_equal(["gate_announce", "gate_open"])
 
 
@@ -188,7 +189,11 @@ func test_every_gate_point_has_a_slab_and_the_lit_gate_is_a_tear_that_opens() ->
 	# Act : la porte de la vague 1 s'annonce pendant la préparation
 	await _frames(3)
 	# Assert : une dalle par point, basse (on marche dessus), aucune collision ; aucun portail de pierre
-	assert_int(slabs.size()).is_equal(points.size())
+	# dalle aux seuls points du bord (2026-12-20 : les portes de l'intérieur laissent le centre dégagé)
+	var min_r := float(cfg["gate_slabs"].get("min_radius", 0.0))
+	var edge := points.filter(func(p: Array) -> bool: return Vector2(float(p[0]), float(p[1])).length() >= min_r)
+	assert_int(edge.size()).is_less(points.size())
+	assert_int(slabs.size()).is_equal(edge.size())
 	assert_int(portals.size()).is_equal(0)
 	for sl: Node3D in slabs:
 		assert_float(float(sl.call("thickness"))).is_less(0.1)
@@ -199,7 +204,8 @@ func test_every_gate_point_has_a_slab_and_the_lit_gate_is_a_tear_that_opens() ->
 	assert_bool(bool(g.call("is_tear"))).is_true()
 	assert_object(g.get_node_or_null("Tear")).is_not_null()
 	assert_object(g.get_node_or_null("Arch")).is_null()
-	assert_bool(slabs.any(func(sl: Node3D) -> bool: return sl.global_position.distance_to(g.global_position) < 0.01)).is_true()
+	var on_slab := slabs.any(func(sl: Node3D) -> bool: return sl.global_position.distance_to(g.global_position) < 0.01)
+	assert_bool(on_slab).is_equal(Vector2(g.global_position.x, g.global_position.z).length() >= min_r)
 	# elle s'ouvre en open_time s (à peine commencée au bout de 3 images, ouverte une seconde plus tard)
 	assert_float(float(g.call("opening"))).is_less(0.5)
 	await _frames(int(float(cfg["gates"]["look"]["open_time"]) * 60.0) + 10)

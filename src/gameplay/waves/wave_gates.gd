@@ -94,6 +94,7 @@ static func pick_more(gate_points: Array[Vector3], chosen: Array, n: int, previo
 ##    toutes les portes.
 ## 2. La première porte est tirée uniformément ; chaque porte suivante est tirée parmi les candidates restantes à au
 ##    moins `gates.min_separation` m de toutes celles déjà prises, ou, s'il n'y en a pas, parmi toutes les restantes.
+## 3. À 3 portes ou plus, tirage refait (même flux) tant qu'elles sont toutes d'un même côté (`widest_gap_deg`).
 ## Le résultat est trié (ordre des données) pour que la suite de la vague ne dépende pas de l'ordre du tirage.
 static func pick(gate_points: Array[Vector3], n: int, previous: Array, cfg: Dictionary, rng: GameRng,
 		usable: Callable = Callable()) -> Array[int]:
@@ -107,22 +108,63 @@ static func pick(gate_points: Array[Vector3], n: int, previous: Array, cfg: Dict
 	if all_ids.is_empty():
 		for i in gate_points.size():
 			all_ids.append(i)
-	var candidates: Array[int] = []
-	candidates.assign(all_ids.filter(func(i: int) -> bool: return not previous.has(i)))
-	if candidates.size() < mini(n, all_ids.size()):
-		candidates = all_ids.duplicate()
-	var min_sep := float(settings(cfg).get("min_separation", 0.0))
-	while out.size() < n and not candidates.is_empty():
-		var far: Array = candidates.filter(func(i: int) -> bool:
-			for j in out:
-				if SpawnPlacer.flat_distance(gate_points[i], gate_points[j]) < min_sep:
-					return false
-			return true)
-		var choice := int(rng.pick(far if not far.is_empty() else candidates))
-		out.append(choice)
-		candidates.erase(choice)
-	out.sort()
-	return out
+	var pool: Array[int] = []
+	pool.assign(all_ids.filter(func(i: int) -> bool: return not previous.has(i)))
+	if pool.size() < mini(n, all_ids.size()):
+		pool = all_ids.duplicate()
+	var g := settings(cfg)
+	var min_sep := float(g.get("min_separation", 0.0))
+	# portes « un peu partout » (2026-12-20) : à 3 portes ou plus, on retire jusqu'à `pick_attempts` fois tant qu'un
+	# demi-plan vu du centre les contient toutes (plus grand écart d'angle > `max_gap_deg`) ; sinon le moins mauvais
+	var max_gap := float(g.get("max_gap_deg", 360.0))
+	var tries := maxi(int(g.get("pick_attempts", 1)), 1) if n >= 3 else 1
+	var best: Array[int] = []
+	var best_gap := INF
+	for attempt in tries:
+		out = []
+		var candidates := pool.duplicate()
+		while out.size() < n and not candidates.is_empty():
+			var far: Array = candidates.filter(func(i: int) -> bool:
+				for j in out:
+					if SpawnPlacer.flat_distance(gate_points[i], gate_points[j]) < min_sep:
+						return false
+				return true)
+			var choice := int(rng.pick(far if not far.is_empty() else candidates))
+			out.append(choice)
+			candidates.erase(choice)
+		var gap := widest_gap_deg(gate_points, out)
+		if gap < best_gap:
+			best_gap = gap
+			best = out.duplicate()
+		if gap <= max_gap:
+			break
+	best.sort()
+	return best
+
+
+## Plus grand écart d'angle (degrés, vu du centre de l'arène) entre deux portes voisines de `ids` ; 360 pour une seule.
+## ≤ 180 : aucun demi-plan ne contient toutes les portes, elles encerclent le centre.
+static func widest_gap_deg(gate_points: Array[Vector3], ids: Array) -> float:
+	if ids.size() < 2:
+		return 360.0
+	var angles: Array[float] = []
+	for i in ids:
+		angles.append(fposmod(atan2(gate_points[int(i)].z, gate_points[int(i)].x), TAU))
+	angles.sort()
+	var widest := TAU - angles[-1] + angles[0]
+	for k in range(1, angles.size()):
+		widest = maxf(widest, angles[k] - angles[k - 1])
+	return rad_to_deg(widest)
+
+
+## Vrai si la porte `p` est à au moins `gates.pick_hero_clearance` m de chaque héros (`heroes` : positions) : une porte
+## de l'intérieur de l'arène ne s'annonce pas sous les pieds d'un héros (2026-12-20).
+static func clear_of_heroes(p: Vector3, heroes: Array, cfg: Dictionary) -> bool:
+	var clearance := float(settings(cfg).get("pick_hero_clearance", 0.0))
+	for h: Vector3 in heroes:
+		if SpawnPlacer.flat_distance(p, h) < clearance:
+			return false
+	return true
 
 
 ## Point d'arrivée d'un groupe à la porte `gate` : jusqu'à `gates.attempts` essais (angle uniforme, rayon uniforme dans
