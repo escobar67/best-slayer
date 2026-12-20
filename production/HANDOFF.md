@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-20 (Claude, même fil, 2e retour) : **portes aussi à l'intérieur de l'arène** (« un peu partout », pas
+  seulement au bord). 5 à 8 points de porte intérieurs par carte (Cour 8, Radôme 6, Fonderie 5), choisis par
+  `tools/qa/probe_gate_points.gd` (sol libre, hors îlots, socles et départ du héros). Tirage (`WaveGates.pick`) : pas à
+  moins de `gates.pick_hero_clearance` m d'un héros, refait jusqu'à `pick_attempts` fois si toutes les portes sont d'un
+  même côté (`max_gap_deg`), `min_separation` 16. Dalles gravées au bord seulement (`gate_slabs.min_radius`). État
+  réseau des portes sur 16 + 16 bits (`WaveManager.GATE_BITS`). data_version 287.
 - 2026-12-20 (Claude, fil « Répartir les portes de vagues sur l'arène ») : **plus de vague par une seule porte**. Juan
   David voyait en solo un seul portail qui sortait tous les monstres (on les aligne, la vague tombe vite). Cause : le
   réglage `arena_waves.json > gates.count` valait 1 jusqu'à la vague 3. Désormais 3 portes dès la vague 1 (solo et

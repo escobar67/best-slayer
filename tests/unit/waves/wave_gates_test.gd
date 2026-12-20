@@ -29,8 +29,8 @@ func test_gates_are_enabled_on_both_maps_with_points_inside_the_arena() -> void:
 		assert_int(pts.size()).override_failure_message(map_id).is_greater_equal(4)
 		for p in pts:
 			assert_bool(SpawnPlacer.in_arena(p, cfg)).override_failure_message("%s %s" % [map_id, p]).is_true()
-			# au bord : plus loin du centre que l'anneau d'apparition minimal, pour qu'on la voie arriver
-			assert_float(Vector2(p.x, p.z).length()).is_greater(float(cfg["spawn_ring_max"]))
+			# 2026-12-20 : au bord ou à l'intérieur, mais jamais au centre (le héros y démarre)
+			assert_float(Vector2(p.x, p.z).length()).is_greater(float(WaveGates.settings(cfg)["pick_hero_clearance"]))
 
 
 ## 2026-12-20 : trois portes dès la vague 1 en solo comme en coop, quatre à partir de `late_from_wave`.
@@ -188,13 +188,38 @@ func test_solo_waves_come_from_three_gates_surrounding_the_centre() -> void:
 			var ids := WaveGates.pick(pts, n, prev, cfg, rng, _always_free)
 			# Assert
 			assert_int(n).override_failure_message("%s vague %d : %d porte(s)" % [map_id, w, n]).is_greater_equal(3)
-			var angles: Array[float] = []
-			for i in ids:
-				angles.append(fposmod(atan2(pts[i].z, pts[i].x), TAU))
-			angles.sort()
-			var widest := TAU - angles[-1] + angles[0]
-			for k in range(1, angles.size()):
-				widest = maxf(widest, angles[k] - angles[k - 1])
-			assert_float(rad_to_deg(widest)).override_failure_message("%s vague %d : portes %s du même côté" % [map_id, w, ids]) \
+			assert_float(WaveGates.widest_gap_deg(pts, ids)).override_failure_message("%s vague %d : portes %s du même côté" % [map_id, w, ids]) \
 				.is_less_equal(180.5)
 			prev = ids
+
+
+
+## Retour de Juan David (2026-12-20, 2e) : les portes ne sont pas seulement au bord, elles s'ouvrent « un peu partout ».
+## Chaque carte a des points à l'intérieur de l'arène, et sur une partie on en voit s'ouvrir.
+func test_gates_also_open_inside_the_arena() -> void:
+	for map_id: String in MAPS:
+		# Arrange
+		var cfg := _cfg(map_id)
+		var pts := WaveGates.points(cfg)
+		var inner := float(cfg["gate_slabs"]["min_radius"])   # sous ce rayon : porte de l'intérieur, sans dalle
+		var rng := GameRng.new(20261221)
+		var prev: Array[int] = []
+		var inside := 0
+		# Act : 20 vagues en solo
+		for w in range(1, 21):
+			prev = WaveGates.pick(pts, WaveGates.count(w, 1, cfg), prev, cfg, rng, _always_free)
+			for i in prev:
+				if Vector2(pts[i].x, pts[i].z).length() < inner:
+					inside += 1
+		# Assert
+		assert_int(pts.size()).override_failure_message(map_id).is_less_equal(16)   # 16 bits réseau par état
+		assert_int(inside).override_failure_message("%s : aucune porte à l'intérieur" % map_id).is_greater(5)
+
+
+## Une porte de l'intérieur ne s'annonce pas sous les pieds d'un héros (`pick_hero_clearance`).
+func test_gate_too_close_to_a_hero_is_not_usable() -> void:
+	var cfg := _cfg("cour")
+	var clearance := float(WaveGates.settings(cfg)["pick_hero_clearance"])
+	var gate := Vector3(4.59, 0.0, -11.09)
+	assert_bool(WaveGates.clear_of_heroes(gate, [gate + Vector3(clearance - 0.5, 0.0, 0.0)], cfg)).is_false()
+	assert_bool(WaveGates.clear_of_heroes(gate, [gate + Vector3(clearance + 0.5, 0.0, 0.0)], cfg)).is_true()

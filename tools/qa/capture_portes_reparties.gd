@@ -3,11 +3,11 @@ extends SceneTree
 ## caméra de jeu : 3 portes annoncées dès la vague 1, groupes qui sortent de chacune, puis une vue de dessus.
 ## Linux : export VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json ; xvfb-run -a -s "-screen 0 1280x720x24" <godot> --path . \
 ##   --rendering-driver vulkan --resolution 1280x720 --fixed-fps 30 -s res://tools/qa/capture_portes_reparties.gd -- <cour|radome|fonderie>
-## Sortie : production/qa/evidence/portes-reparties-2026-12-20/<carte>-<n°>-<moment>.jpg
+## Sortie : production/qa/evidence/portes-partout-2026-12-20/<carte>-<n°>-<moment>.jpg
 
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const GameData := preload("res://src/core/game_data.gd")
-const OUT := "res://production/qa/evidence/portes-reparties-2026-12-20/"
+const OUT := "res://production/qa/evidence/portes-partout-2026-12-20/"
 
 var _map := "cour"
 
@@ -79,4 +79,21 @@ func _run() -> void:
 	top.make_current()
 	await _frames(4)
 	await _shot(n, "vague1-vue-dessus")
+	# pauses suivantes : nouvelles portes annoncées, au bord ou à l'intérieur (2026-12-20)
+	var wm := current_scene.get_node("WaveManager")
+	for w in [2, 3, 4]:
+		n += 1
+		wm.call("_end_wave")
+		await _frames(30)
+		print("PORTES vague %d : %s" % [w, _gates()])
+		await _shot(n, "pause-vague%d-vue-dessus" % w)
+		wm.call("_start_next_wave")
+		await _frames(30)
+	n += 1
+	top.clear_current(true)
+	var gs := _gates()
+	if not gs.is_empty():
+		_face(player, gs[0])
+	await _frames(30)
+	await _shot(n, "vague4-camera-jeu")
 	quit()

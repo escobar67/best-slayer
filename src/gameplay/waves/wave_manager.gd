@@ -135,6 +135,10 @@ var _anchor_cursor := 0
 ## Portes (R9b, `WaveGates`) : indices dans `gate_points` des portes annoncées pour la vague qui vient, de la vague en
 ## cours et de la vague précédente (jamais reprises si possible) ; porte du prochain groupe (à tour de rôle).
 var _next_gate_ids: Array[int] = []
+## État des portes envoyé aux invités (`gate_status`) : GATE_BITS bits de portes annoncées puis GATE_BITS de portes
+## ouvertes ; 16 depuis les portes à l'intérieur de l'arène (2026-12-20, 16 points par carte au plus).
+const GATE_BITS := 16
+const GATE_BITS_MASK := (1 << GATE_BITS) - 1
 var _gate_ids: Array[int] = []
 var _prev_gate_ids: Array[int] = []
 var _gate_cursor := 0
@@ -1336,7 +1340,7 @@ func _prepare_gates(with_sound := true) -> void:
 	var pts := WaveGates.points(cfg)
 	if _next_gate_ids.is_empty():
 		var n := WaveGates.count(current_wave + 1, _hero_count(), cfg)
-		_next_gate_ids = WaveGates.pick(pts, n, _prev_gate_ids, cfg, Rng.stream("spawns"), _spawn_floor_free)
+		_next_gate_ids = WaveGates.pick(pts, n, _prev_gate_ids, cfg, Rng.stream("spawns"), _gate_usable)
 	if not _gate_markers.is_empty():
 		return
 	var centers: Array = []
@@ -1382,7 +1386,7 @@ func _add_rift_gates() -> void:
 	var pts := WaveGates.points(cfg)
 	var before := _gate_ids.duplicate()
 	var prev_wave := _prev_gate_ids.filter(func(i: int) -> bool: return not before.has(i))
-	_gate_ids = WaveGates.pick_more(pts, before, n, prev_wave, cfg, Rng.stream("spawns"), _spawn_floor_free)
+	_gate_ids = WaveGates.pick_more(pts, before, n, prev_wave, cfg, Rng.stream("spawns"), _gate_usable)
 	for i in _gate_ids:
 		if before.has(i):
 			continue
@@ -1408,10 +1412,10 @@ func gate_status() -> int:
 	var bits := 0
 	if phase == Phase.PREP or phase == Phase.BREAK:
 		for i in _next_gate_ids:
-			bits |= (1 << i) & 0xFF
+			bits |= (1 << i) & GATE_BITS_MASK
 	elif phase == Phase.WAVE and not _gate_markers.is_empty():
 		for i in _gate_ids:
-			bits |= ((1 << i) & 0xFF) << 8
+			bits |= ((1 << i) & GATE_BITS_MASK) << GATE_BITS
 	return bits
 
 
@@ -1426,7 +1430,7 @@ func mirror_gates(bits: int) -> void:
 	var pts := WaveGates.points(cfg)
 	for i in pts.size():
 		var announced := bits & (1 << i) != 0
-		var opened := bits & (1 << (i + 8)) != 0
+		var opened := bits & (1 << (i + GATE_BITS)) != 0
 		var marker: Node3D = _mirror_gates.get(i)
 		if not announced and not opened:
 			if marker != null and is_instance_valid(marker):
@@ -1492,7 +1496,10 @@ func _build_gate_slabs() -> void:
 	holder.name = "GateSlabs"
 	add_child(holder)
 	var stone: Material = ArenaMaterials.new().stone(Color(str((sc as Dictionary).get("tint", "#4a4d52"))), 0.0)
+	var min_r := float((sc as Dictionary).get("min_radius", 0.0))
 	for p: Vector3 in WaveGates.points(cfg):
+		if Vector2(p.x, p.z).length() < min_r:
+			continue   # porte de l'intérieur : le centre reste dégagé (pas de dalle)
 		var s := WaveGateSlab.new()
 		holder.add_child(s)
 		s.setup(p, Vector3.ZERO, sc, stone)
@@ -1582,6 +1589,11 @@ func _hero_positions() -> Array:
 func _hazard_positions() -> Array:
 	return get_tree().get_nodes_in_group("hazard").filter(func(hazard: Node) -> bool:
 		return get_parent().is_ancestor_of(hazard)).map(func(hazard: Node3D) -> Vector3: return hazard.global_position)
+
+
+## Porte utilisable au tirage : sol libre et assez loin des héros (portes à l'intérieur de l'arène, 2026-12-20).
+func _gate_usable(pos: Vector3) -> bool:
+	return _spawn_floor_free(pos) and WaveGates.clear_of_heroes(pos, _hero_positions(), cfg)
 
 
 func _spawn_floor_free(pos: Vector3) -> bool:

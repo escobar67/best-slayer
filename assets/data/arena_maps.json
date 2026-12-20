@@ -63,8 +63,8 @@
 			"reflection_probe": { "enabled": true, "min_quality": 1, "size": [66.0, 20.0, 66.0], "center": [0.0, 8.0, 0.0], "origin_offset": [0.0, -6.0, 0.0], "intensity": 1.0, "blend_distance": 2.0, "box_projection": false, "interior": false, "shadows": true, "ambient_mode": "environment", "ambient_color": "#000000", "ambient_energy": 1.0 },
 			"online": true,
 			"arena_overrides": { "arena_radius": 28.5, "arena_half_size": 28.5, "boss_arena_edge": 20.0, "escape_margin": 2.2,
-				"gate_points": [[0.0, 25.0], [17.68, 17.68], [25.0, 0.0], [17.68, -17.68], [0.0, -25.0], [-17.68, -17.68], [-25.0, 0.0], [-17.68, 17.68]],
-				"gate_slabs": { "enabled": true, "width": 3.2, "depth": 1.6, "height": 0.06, "tint": "#6e7275", "inlay_color": "#6b5a3e" },
+				"gate_points": [[0.0, 25.0], [17.68, 17.68], [25.0, 0.0], [17.68, -17.68], [0.0, -25.0], [-17.68, -17.68], [-25.0, 0.0], [-17.68, 17.68], [11.36, -11.97], [11.51, -3.41], [4.59, 11.09], [-4.59, 11.09], [-11.51, -3.41], [-10.33, -10.88]],
+				"gate_slabs": { "enabled": true, "min_radius": 18.0, "width": 3.2, "depth": 1.6, "height": 0.06, "tint": "#6e7275", "inlay_color": "#6b5a3e" },
 				"gate_portals": { "enabled": false, "collide": true, "pillar_width": 1.0, "depth": 1.6, "head_extra": 0.8, "plinth_height": 0.5, "plinth_margin": 0.15, "impost_height": 0.35, "impost_margin": 0.12, "keystone_width": 0.7, "keystone_height": 1.0, "keystone_out": 0.12, "cornice_height": 0.45, "cornice_margin": 0.2, "arch_steps": 16, "tint": "#a9adb1", "void_color": "#0c0e13", "void_inset": 0.35 } },
 			"reverb": { "room_size": 0.8, "damping": 0.35, "spread": 1.0, "hipass": 0.15, "dry": 1.0, "wet": 0.16, "predelay_msec": 60.0, "predelay_feedback": 0.3 },
 			"ambience": "amb_radome"
@@ -92,7 +92,7 @@
 			"reflection_probe": { "enabled": true, "min_quality": 1, "size": [52.0, 16.0, 52.0], "center": [0.0, 6.0, 0.0], "origin_offset": [0.0, -4.0, 0.0], "intensity": 1.0, "blend_distance": 2.0, "box_projection": true, "interior": false, "shadows": true, "ambient_mode": "environment", "ambient_color": "#000000", "ambient_energy": 1.0 },
 			"online": true,
 			"arena_overrides": { "arena_half_size": 22.5, "boss_arena_edge": 24.0, "escape_margin": 1.8, "respawn_probe": true,
-				"gate_points": [[0.0, -22.5], [16.0, -16.0], [22.5, 0.0], [16.0, 16.0], [0.0, 22.5], [-16.0, 16.0], [-22.5, 0.0], [-16.0, -16.0]],
+				"gate_points": [[0.0, -22.5], [16.0, -16.0], [22.5, 0.0], [16.0, 16.0], [0.0, 22.5], [-16.0, 16.0], [-22.5, 0.0], [-16.0, -16.0], [2.8, -11.67], [11.31, -4.01], [6.89, 6.54], [-6.27, 10.23], [-13.27, -2.46]],
 				"gate_portals": { "enabled": false } },
 			"reverb": { "room_size": 0.6, "damping": 0.25, "spread": 0.9, "hipass": 0.1, "dry": 1.0, "wet": 0.12, "predelay_msec": 40.0, "predelay_feedback": 0.35 },
 			"ambience": "amb_fonderie"

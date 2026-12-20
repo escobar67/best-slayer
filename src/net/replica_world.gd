@@ -719,7 +719,7 @@ func apply_status(tick: int, phase: int, wave: int, total: int, kills: int, stre
 		if "_boss_is_final" in wave_manager:
 			wave_manager.set("_boss_is_final", (waiting & EventBatch.STATUS_FINAL_BOSS) != 0)
 		if wave_manager.has_method("mirror_gates"):
-			wave_manager.call("mirror_gates", (waiting >> EventBatch.STATUS_GATES_SHIFT) & 0xFFFF)
+			wave_manager.call("mirror_gates", (waiting >> EventBatch.STATUS_GATES_SHIFT) & 0xFFFFFFFF)
 	if server.get("streak") != null and int(server.get("streak")) != streak:
 		server.set("streak", streak)
 		server.emit_signal("streak_changed", streak, MatchMath.streak_damage_bonus(streak))
