@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-20 (Claude, fil « Répartir les portes de vagues sur l'arène ») : **plus de vague par une seule porte**. Juan
+  David voyait en solo un seul portail qui sortait tous les monstres (on les aligne, la vague tombe vite). Cause : le
+  réglage `arena_waves.json > gates.count` valait 1 jusqu'à la vague 3. Désormais 3 portes dès la vague 1 (solo et
+  coop), 4 dès la vague 8 (`late_from_wave`), Faille 4 ; plafond `max_count` 4 inchangé. Cour (et Cour de jour) et
+  Radôme passent à 8 points de porte (côtés + diagonales, vérifiés libres) comme la Fonderie : avec `min_separation`
+  30, les portes d'une vague encerclent l'arène et changent de jeu à chaque vague. Code inchangé (les groupes
+  tournaient déjà de porte en porte). Test de régression `wave_gates_test.gd > test_solo_waves_come_from_three_gates_
+  surrounding_the_centre`, flux `wave_gates_flow_test.gd` (chaque porte sort au moins un groupe), référence du test
+  d'or réécrite. Captures `tools/qa/capture_portes_reparties.gd` → `production/qa/evidence/portes-reparties-2026-12-20/`.
+  data_version 286. Non traité : `gates.hero_clearance` / dégâts réduits à la sortie (proposition du 2026-12-17).
 - 2026-12-19 (Claude, fil « Appliquer les textures PBR au décor ») : **sol et murs vieillis** (« pousser le réalisme »).
   Sol (`pbr_floor.gdshader`, `arena_fonderie.json > floor`) : relief en parallaxe (`parallax_depth` 4,5 cm, 3 pas sans
   boucle), crasse des joints (`crevice_*`), dalles inégales chaud/froid (`tone_variation`), sommets polis
