@@ -3,6 +3,7 @@ extends GdUnitTestSuite
 ## les portes de la vague 1 sont annoncées pendant la préparation, les ennemis sortent de ces portes, les portes se
 ## referment, puis la pause annonce d'autres portes pour la vague suivante.
 
+const WaveGates := preload("res://src/gameplay/waves/wave_gates.gd")
 const SpawnPlacer := preload("res://src/gameplay/waves/spawn_placer.gd")
 const GameData := preload("res://src/core/game_data.gd")
 
@@ -47,11 +48,11 @@ func test_gates_are_announced_during_prep_and_enemies_come_out_of_them() -> void
 	assert_int(int(server.phase)).is_equal(0)   # PREP
 	assert_int(announced_gates.size()).is_equal(1)
 	var gates: Array = announced_gates[0]
-	assert_int(gates.size()).is_equal(1)   # vague 1 en solo : une porte
-	assert_int(_gate_nodes().size()).is_equal(1)
+	assert_int(gates.size()).is_equal(3)   # vague 1 en solo : trois portes (2026-12-20)
+	assert_int(_gate_nodes().size()).is_equal(3)
 	assert_bool(bool(_gate_nodes()[0].get("announcing"))).is_true()
 	wm.call("_start_next_wave")
-	await _frames(120)
+	await _frames(360)
 	assert_int(announces.size()).is_greater(0)
 	var cfg: Dictionary = wm.get("cfg")
 	var reach := float(cfg["gates"]["spread"]) + float(cfg["group_radius"]) + 0.01
@@ -60,6 +61,14 @@ func test_gates_are_announced_during_prep_and_enemies_come_out_of_them() -> void
 		for g: Vector3 in gates:
 			near = near or SpawnPlacer.flat_distance(pos, g) <= reach
 		assert_bool(near).override_failure_message("apparition en %s loin des portes %s" % [pos, gates]).is_true()
+	# retour de Juan David (2026-12-20) : les groupes sortent à tour de rôle de toutes les portes, pas d'une seule
+	var used := {}
+	for pos: Vector3 in announces:
+		for g: Vector3 in gates:
+			if SpawnPlacer.flat_distance(pos, g) <= reach:
+				used[g] = true
+	assert_int(used.size()).override_failure_message("groupes sortis de %d porte(s) sur %d" % [used.size(), gates.size()]) \
+		.is_equal(gates.size())
 
 
 func test_next_wave_gets_other_gates_announced_in_the_break() -> void:
@@ -83,7 +92,8 @@ func test_gates_close_once_the_queue_is_empty() -> void:
 	await _frames(3)
 	wm.call("_start_next_wave")
 	await _frames(90)   # premiers ennemis sortis et vivants : la vague continue
-	assert_int(_gate_nodes().size()).is_equal(1)
+	# trois portes dès la vague 1 (2026-12-20)
+	assert_int(_gate_nodes().size()).is_equal(WaveGates.count(1, 1, wm.get("cfg")))
 	(wm.get("_queue") as Array).clear()
 	await _frames(2)
 	assert_int(int(server.phase)).is_equal(1)   # WAVE
@@ -101,11 +111,14 @@ func test_gates_close_once_the_queue_is_empty() -> void:
 func test_gate_status_packs_announced_then_open_gates() -> void:
 	await _frames(3)
 	var ids: Array = (wm.get("_next_gate_ids") as Array).duplicate()
-	assert_int(ids.size()).is_equal(1)
-	assert_int(int(wm.call("gate_status"))).is_equal(1 << int(ids[0]))
+	assert_int(ids.size()).is_equal(WaveGates.count(1, 1, wm.get("cfg")))
+	var bits := 0
+	for i in ids:
+		bits |= 1 << int(i)
+	assert_int(int(wm.call("gate_status"))).is_equal(bits)
 	wm.call("_start_next_wave")
 	await _frames(1)
-	assert_int(int(wm.call("gate_status"))).is_equal(1 << (int(ids[0]) + 8))
+	assert_int(int(wm.call("gate_status"))).is_equal(bits << 8)
 
 
 
@@ -177,9 +190,9 @@ func test_every_gate_point_has_a_slab_and_the_lit_gate_is_a_tear_that_opens() ->
 	assert_float(float(g.call("opening"))).is_equal_approx(1.0, 0.001)
 
 
-## Faille à partir de la vague 12 (2026-12-05) : au début de la vague, les portes annoncées sont complétées jusqu'à 3,
-## toutes affichées.
-func test_rift_wave_twelve_opens_three_gates() -> void:
+## Faille (2026-12-05, plafond porté à 4 portes le 2026-12-20) : au début de la vague, les portes annoncées sont
+## complétées jusqu'à `max_count`, toutes affichées.
+func test_rift_wave_twelve_opens_up_to_the_gate_cap() -> void:
 	await _frames(3)
 	wm.call("_close_gates")
 	var announced: Array[int] = [0, 2]   # deux portes annoncées pendant la pause (tirage de la vague 12 en solo)
@@ -191,8 +204,9 @@ func test_rift_wave_twelve_opens_three_gates() -> void:
 	wm.call("_open_gates")
 	for i in announced:
 		assert_bool(Array(wm.get("_gate_ids")).has(i)).is_true()
-	assert_int(Array(wm.get("_gate_ids")).size()).is_equal(3)
-	assert_int(_gate_nodes().size()).is_equal(3)
+	var cap := int((wm.get("cfg") as Dictionary)["gates"]["max_count"])
+	assert_int(Array(wm.get("_gate_ids")).size()).is_equal(cap)
+	assert_int(_gate_nodes().size()).is_equal(cap)
 	wm.set("_rift_wave", false)
 
 

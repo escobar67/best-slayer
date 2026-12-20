@@ -63,7 +63,7 @@
 			"reflection_probe": { "enabled": true, "min_quality": 1, "size": [66.0, 20.0, 66.0], "center": [0.0, 8.0, 0.0], "origin_offset": [0.0, -6.0, 0.0], "intensity": 1.0, "blend_distance": 2.0, "box_projection": false, "interior": false, "shadows": true, "ambient_mode": "environment", "ambient_color": "#000000", "ambient_energy": 1.0 },
 			"online": true,
 			"arena_overrides": { "arena_radius": 28.5, "arena_half_size": 28.5, "boss_arena_edge": 20.0, "escape_margin": 2.2,
-				"gate_points": [[0.0, 25.0], [25.0, 0.0], [0.0, -25.0], [-25.0, 0.0]],
+				"gate_points": [[0.0, 25.0], [17.68, 17.68], [25.0, 0.0], [17.68, -17.68], [0.0, -25.0], [-17.68, -17.68], [-25.0, 0.0], [-17.68, 17.68]],
 				"gate_slabs": { "enabled": true, "width": 3.2, "depth": 1.6, "height": 0.06, "tint": "#6e7275", "inlay_color": "#6b5a3e" },
 				"gate_portals": { "enabled": false, "collide": true, "pillar_width": 1.0, "depth": 1.6, "head_extra": 0.8, "plinth_height": 0.5, "plinth_margin": 0.15, "impost_height": 0.35, "impost_margin": 0.12, "keystone_width": 0.7, "keystone_height": 1.0, "keystone_out": 0.12, "cornice_height": 0.45, "cornice_margin": 0.2, "arch_steps": 16, "tint": "#a9adb1", "void_color": "#0c0e13", "void_inset": 0.35 } },
 			"reverb": { "room_size": 0.8, "damping": 0.35, "spread": 1.0, "hipass": 0.15, "dry": 1.0, "wet": 0.16, "predelay_msec": 60.0, "predelay_feedback": 0.3 },

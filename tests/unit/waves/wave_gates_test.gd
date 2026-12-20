@@ -33,14 +33,15 @@ func test_gates_are_enabled_on_both_maps_with_points_inside_the_arena() -> void:
 			assert_float(Vector2(p.x, p.z).length()).is_greater(float(cfg["spawn_ring_max"]))
 
 
-func test_one_gate_early_two_later_and_two_in_coop() -> void:
+## 2026-12-20 : trois portes dès la vague 1 en solo comme en coop, quatre à partir de `late_from_wave`.
+func test_three_gates_early_four_later_and_three_in_coop() -> void:
 	var cfg := _cfg("cour")
 	var g := WaveGates.settings(cfg)
 	var late := int(g["late_from_wave"])
 	assert_int(WaveGates.count(1, 1, cfg)).is_equal(int(g["count"]))
-	assert_int(WaveGates.count(late - 1, 1, cfg)).is_equal(1)
-	assert_int(WaveGates.count(late, 1, cfg)).is_equal(2)
-	assert_int(WaveGates.count(1, 2, cfg)).is_equal(2)
+	assert_int(WaveGates.count(late - 1, 1, cfg)).is_equal(3)
+	assert_int(WaveGates.count(late, 1, cfg)).is_equal(4)
+	assert_int(WaveGates.count(1, 2, cfg)).is_equal(3)
 
 
 func test_no_gate_of_the_previous_wave_is_reused_over_200_waves() -> void:
@@ -139,15 +140,14 @@ func test_disabled_gates_mean_ring_only() -> void:
 	assert_bool(WaveGates.enabled(cfg)).is_false()
 
 
-## Faille (2026-12-05) : 2 portes avant la vague 12, 3 à partir de la vague 12 ; jamais plus de `max_count` (4).
-func test_rift_wave_opens_two_then_three_gates_and_never_more_than_four() -> void:
+## Faille : une porte violette de plus tant que la vague n'en ouvre que 3 (2026-12-20 : 4 portes au total, le plafond) ;
+## jamais plus de `max_count` (4).
+func test_rift_wave_opens_one_more_gate_and_never_more_than_four() -> void:
 	var cfg := _cfg("cour")
 	var g := WaveGates.settings(cfg)
-	var late := int(g["rift_late_from_wave"])
 	assert_int(WaveGates.count(2, 1, cfg, true)).is_equal(int(g["rift_count"]))
-	assert_int(WaveGates.count(late - 1, 1, cfg, true)).is_equal(2)
-	assert_int(WaveGates.count(late, 1, cfg, true)).is_equal(3)
-	assert_int(WaveGates.count(late, 1, cfg, false)).is_equal(2)
+	assert_int(WaveGates.count(2, 1, cfg, true)).is_equal(WaveGates.count(2, 1, cfg, false) + 1)
+	assert_int(WaveGates.count(int(g["rift_late_from_wave"]), 1, cfg, true)).is_equal(int(g["max_count"]))
 	var lots := cfg.duplicate(true)
 	lots["gates"]["count_late"] = 9
 	lots["gates"]["rift_count_late"] = 9
@@ -170,3 +170,31 @@ func test_rift_extra_gates_complete_the_announced_ones() -> void:
 		for i in more:
 			uniq[i] = true
 		assert_int(uniq.size()).is_equal(3)
+
+
+## Retour de Juan David (2026-12-20) : en solo, une seule porte sortait tous les monstres, on les alignait et la vague
+## tombait trop vite. Dès la vague 1, chaque vague arrive par au moins 3 portes qui encerclent le centre : aucun
+## demi-plan (vu du centre) ne contient toutes les portes, l'écart d'angle entre deux portes voisines reste ≤ 180°.
+func test_solo_waves_come_from_three_gates_surrounding_the_centre() -> void:
+	for map_id: String in MAPS:
+		# Arrange
+		var cfg := _cfg(map_id)
+		var pts := WaveGates.points(cfg)
+		var rng := GameRng.new(20261220)
+		var prev: Array[int] = []
+		for w in range(1, 41):
+			# Act
+			var n := WaveGates.count(w, 1, cfg)
+			var ids := WaveGates.pick(pts, n, prev, cfg, rng, _always_free)
+			# Assert
+			assert_int(n).override_failure_message("%s vague %d : %d porte(s)" % [map_id, w, n]).is_greater_equal(3)
+			var angles: Array[float] = []
+			for i in ids:
+				angles.append(fposmod(atan2(pts[i].z, pts[i].x), TAU))
+			angles.sort()
+			var widest := TAU - angles[-1] + angles[0]
+			for k in range(1, angles.size()):
+				widest = maxf(widest, angles[k] - angles[k - 1])
+			assert_float(rad_to_deg(widest)).override_failure_message("%s vague %d : portes %s du même côté" % [map_id, w, ids]) \
+				.is_less_equal(180.5)
+			prev = ids
