@@ -5349,6 +5349,9 @@ msgstr "Combattez"
 msgid "manches.shop"
 msgstr "Préparation"
 
+msgid "manches.offer_title"
+msgstr "Offres de manche"
+
 msgid "manches.shop_hint"
 msgstr "Choisissez vos offres avant la manche"
 

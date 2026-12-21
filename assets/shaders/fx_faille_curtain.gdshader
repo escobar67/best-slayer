@@ -13,6 +13,9 @@ uniform float closing = 0.0;
 // Périmètre du cercle (m) : garde la taille des filaments constante quand le rayon change
 uniform float perimeter = 138.0;
 uniform float alpha_scale = 1.0;
+// Fondu près de la caméra (m) : un pan de rideau entre l'œil et le héros ne voile pas tout l'écran
+uniform float near_fade_start = 2.5;
+uniform float near_fade_end = 7.0;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -51,5 +54,6 @@ void fragment() {
 	float a = veil * (0.25 + streak * 0.55 + strands * 0.45) + lip * 0.7 + crackle * 0.8;
 	vec3 col = mix(color.rgb, core.rgb, clamp(lip * 0.7 + crackle + strands * 0.25, 0.0, 1.0));
 	ALBEDO = col * energy;
-	ALPHA = clamp(a * alpha_scale, 0.0, 1.0);
+	float near = smoothstep(near_fade_start, near_fade_end, length(VERTEX));
+	ALPHA = clamp(a * alpha_scale * near, 0.0, 1.0);
 }

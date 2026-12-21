@@ -512,7 +512,7 @@ au centre et d'un Gardien. Réglages : `pvp.json > modes.manches` ; règles pure
 Fonderie telle quelle).
 
 **Boucle.** 2v2 en manches courtes, première équipe à `rounds_to_win` (4) manches. Une manche : intro (3 s, héros
-figés à leur départ, face à face à x = ±15 m) → combat → fin de manche (4 s) → préparation (18 s, ou 4 s si toutes les
+figés à leur départ, face à face à x = ±12 m) → combat → fin de manche (4 s) → préparation (18 s, ou 4 s si toutes les
 offres sont choisies) → manche suivante. Entre deux manches, tout le monde revient à son départ, PV pleins.
 
 **Règles d'une manche (F-M1 à F-M6) :**

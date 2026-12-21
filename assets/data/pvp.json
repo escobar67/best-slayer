@@ -448,7 +448,7 @@
 			"overtime": {"max_s": 25.0, "capture_s": 3.0, "decay_per_s": 0.0, "rift_extra_share_per_s": 0.1},
 			"tie_share": 0.02,
 			"_doc_spawn": "Départ des équipes : rouge à x = -spawn_x, bleu à +spawn_x, héros écartés de spawn_gap m en z, tournés vers le centre.",
-			"spawn_x": 15.0,
+			"spawn_x": 12.0,
 			"spawn_gap": 3.5,
 			"_doc_rift": "La Faille se referme (F-M1) : rayon start_radius_m jusqu'à close_start_s, puis linéaire jusqu'à min_radius_m à close_end_s. Dehors : damage_share_per_s des PV max par s (+ ramp), par pas de tick_s, sans armure. Rideau violet vertical, jamais de cercle au sol.",
 			"rift": {"start_radius_m": 18.0, "close_start_s": 30.0, "close_end_s": 65.0, "min_radius_m": 7.0, "damage_share_per_s": 0.07, "damage_ramp_per_s": 0.004, "tick_s": 0.25, "warn_s": 5.0, "look": {"color": "#8A4DFF", "core": "#D9C2FF", "height_m": 9.0, "energy": 2.2, "segments": 96, "tear_count": 14, "light_energy": 1.6}},

@@ -8,4 +8,4 @@ script = ExtResource("2_arena")
 metadata/map_id = "fonderie"
 
 [node name="Player" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 0.1, -1.75)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0.1, -1.75)

@@ -205,7 +205,8 @@ func _on_offer_reserved(slot: int, offer_id: int) -> void:
 
 ## Ouvre la réserve en bande si elle n'est pas vide et rien n'est ouvert (Manches de la Faille : début de boutique,
 ## `manches_hud.gd`). Sans effet en solo.
-func open_reserve() -> void:
+func open_reserve(title := "") -> void:
+	model.title_override = title
 	if not _open and not _solo() and _reserve_count() > 0:
 		_open_band()
 

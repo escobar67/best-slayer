@@ -8,7 +8,7 @@ const Rules := preload("res://src/gameplay/pvp/manches_rules.gd")
 const Pilot := preload("res://src/gameplay/pvp/manches_bot_pilot.gd")
 
 const CFG := {
-	"rounds_to_win": 4, "max_rounds": 7, "round_max_s": 75.0, "tie_share": 0.02, "spawn_x": 15.0, "spawn_gap": 3.5,
+	"rounds_to_win": 4, "max_rounds": 7, "round_max_s": 75.0, "tie_share": 0.02, "spawn_x": 12.0, "spawn_gap": 3.5,
 	"overtime": {"max_s": 25.0, "capture_s": 3.0, "decay_per_s": 0.0, "rift_extra_share_per_s": 0.1},
 	"rift": {"start_radius_m": 18.0, "close_start_s": 30.0, "close_end_s": 65.0, "min_radius_m": 7.0,
 		"damage_share_per_s": 0.07, "damage_ramp_per_s": 0.004, "warn_s": 5.0},
@@ -170,8 +170,8 @@ func test_one_revive_per_team_and_none_late_in_the_round() -> void:
 func test_spawn_points_face_each_other_across_the_centre() -> void:
 	var red := Rules.spawn_points("rouge", 2, CFG)
 	var blue := Rules.spawn_points("bleu", 2, CFG)
-	assert_vector(red[0]).is_equal(Vector3(-15.0, 0.1, -1.75))
-	assert_vector(blue[1]).is_equal(Vector3(15.0, 0.1, 1.75))
+	assert_vector(red[0]).is_equal(Vector3(-12.0, 0.1, -1.75))
+	assert_vector(blue[1]).is_equal(Vector3(12.0, 0.1, 1.75))
 	assert_float(Rules.facing_yaw("rouge")).is_equal(-PI / 2.0)
 
 
@@ -229,6 +229,6 @@ func test_pvp_json_has_a_complete_manches_block() -> void:
 			"offers", "bots", "colors", "spawn_x"]:
 		assert_bool(m.has(key)).override_failure_message("modes.manches sans « %s »" % key).is_true()
 	# Les équipes partent dans la Faille, avec de la marge
-	assert_float(float(m["spawn_x"])).is_less(float((m["rift"] as Dictionary)["start_radius_m"]) - 2.0)
+	assert_float(float(m["spawn_x"])).is_less(float((m["rift"] as Dictionary)["start_radius_m"]) - 5.0)
 	# Le cercle final laisse la place de se battre (revue systèmes : ≥ 7 m)
 	assert_float(float((m["rift"] as Dictionary)["min_radius_m"])).is_greater_equal(7.0)

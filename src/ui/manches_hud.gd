@@ -139,7 +139,7 @@ func _on_gardien_slain(team: String) -> void:
 func _open_offers() -> void:
 	var ui := get_parent().get_node_or_null(^"LevelUpUI") if get_parent() != null else null
 	if ui != null and ui.has_method("open_reserve"):
-		ui.call("open_reserve")
+		ui.call("open_reserve", tr("manches.offer_title").to_upper())
 
 
 # --- Lecture de la partie ---------------------------------------------------------------------------------

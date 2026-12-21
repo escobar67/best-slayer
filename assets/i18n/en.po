@@ -5320,6 +5320,9 @@ msgstr "Fight"
 msgid "manches.shop"
 msgstr "Preparation"
 
+msgid "manches.offer_title"
+msgstr "Round offers"
+
 msgid "manches.shop_hint"
 msgstr "Pick your offers before the round"
 

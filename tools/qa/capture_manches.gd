@@ -148,8 +148,8 @@ func _stage(director: Node, me: Node3D) -> void:
 			_cam_yaw(-PI / 2.0)
 		"gardien":
 			director.set("round_time", maxf(float(director.get("round_time")), 2.0))
-			_pin(me, Vector3(0.0, 0.1, -3.0), Vector3(0.0, 0.0, -14.0))
-			_pin(ally, Vector3(-2.5, 0.1, -4.0))
+			_pin(me, Vector3(2.5, 0.1, -6.0), Vector3(0.0, 0.0, -14.0))   # caméra hors du brasero central
+			_pin(ally, Vector3(-1.0, 0.1, -7.0))
 			_pin(blues[0], Vector3(9.0, 0.1, 4.0))
 			_pin(blues[1], Vector3(10.0, 0.1, 6.0))
 			_cam_yaw(0.0)
