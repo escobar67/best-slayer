@@ -176,7 +176,8 @@ struct BESTSLAYER_API FBSBossAttackData
 	/** Textes de l'attaque hors couleurs (ex. hatch_type = « tireur »), sous leur nom JSON. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FString> Strings;
 	// Objets imbriqués d'une attaque (ex. jet > beam, jet > reticle) aplatis en « <objet>.<clé> » : nombres à tous les
-	// niveaux dans Numbers, couleurs et textes sur un niveau (« beam.wall_ray_height », « beam.color »). Listes non lues.
+	// niveaux dans Numbers, couleurs et textes sur un niveau (« beam.wall_ray_height », « beam.color »). Listes de
+	// nombres aplaties en « <clé>_<i> » (meltdown > waves → waves_0, waves_1, waves_2).
 
 	float GetNumber(FName Key, float Default = 0.f) const
 	{
@@ -257,9 +258,12 @@ struct BESTSLAYER_API FBSBossData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString UnrealModelPath;
 	/**
 	 * Valeurs numériques du boss hors attaques, sous leur nom JSON ; objets imbriqués aplatis à tous les niveaux en clés
-	 * pointées (keep_min, hop_time, arrival.land_t, model.shatter.vanish.after_s). Listes non lues.
+	 * pointées (keep_min, hop_time, arrival.land_t, model.shatter.vanish.after_s). Listes de nombres en « <clé>_<i> »
+	 * (model.rouages_vivants.spark_every_s_0).
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Numbers;
+	/** Accessoires du boss (props > cube, saw), chemins Unreal des modèles importés (`/Game/…`). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FString> Props;
 
 	float GetNumber(FName Key, float Default = 0.f) const
 	{

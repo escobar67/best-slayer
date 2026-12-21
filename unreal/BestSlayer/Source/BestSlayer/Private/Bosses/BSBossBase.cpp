@@ -277,7 +277,7 @@ FVector ABSBossBase::IdleMove(const FVector& ToTarget, float DistCm)
 
 void ABSBossBase::ChooseAttack(float DistM)
 {
-	const FName Id = Selector.Choose(Rng, Phases.Phase, DistM);
+	const FName Id = Selector.Choose(Rng, Phases.Phase, DistM, [this, DistM](FName Attack) { return CanUseAttack(Attack, DistM); });
 	CurrentAttack = NAME_None;
 	if (Id.IsNone())
 	{
