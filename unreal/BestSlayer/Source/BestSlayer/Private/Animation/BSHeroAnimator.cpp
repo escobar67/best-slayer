@@ -180,23 +180,24 @@ void FBSHeroAnimator::KitSynced(EBSHeroAnim Anim, float WindupS, float TotalS)
 	{
 		return;
 	}
-	KitPlay(Anim, TotalS, FMath::Clamp(Clip.Impact - WindupS, 0.f, Clip.Length), Config.Blend);
+	// Fondu jamais plus long que l'armement : la pose de frappe est entière à l'impact (écart voulu avec Godot)
+	KitPlay(Anim, TotalS, FMath::Clamp(Clip.Impact - WindupS, 0.f, Clip.Length), FMath::Min(Config.Blend, FMath::Max(WindupS, Config.SwingBlendMinS)));
 }
 
 void FBSHeroAnimator::OnSwing(int32 Step, bool bMoulinet, float WindupS, float TotalS)
 {
+	if (bMoulinet && !bSuspended && !bDead)
+	{
+		// Moulinet : tour complet du modèle, avec ou sans clip dédié (comme Godot)
+		FBSHeroAnimCue Cue;
+		Cue.bSpinModel = true;
+		Cue.SpinDelayS = Config.SpinDelayS;
+		Cue.SpinTurnS = Config.SpinTurnS;
+		Cues.Add(Cue);
+	}
 	if (bMoulinet && Config.Get(EBSHeroAnim::Spin).IsValid())
 	{
-		// Moulinet : le geste de revers, plus le tour complet du modèle
 		KitSynced(EBSHeroAnim::Spin, WindupS, TotalS);
-		if (!bSuspended && !bDead)
-		{
-			FBSHeroAnimCue Cue;
-			Cue.bSpinModel = true;
-			Cue.SpinDelayS = Config.SpinDelayS;
-			Cue.SpinTurnS = Config.SpinTurnS;
-			Cues.Add(Cue);
-		}
 		return;
 	}
 	const int32 Index = FMath::Clamp(Step, 0, 2);
@@ -209,11 +210,11 @@ void FBSHeroAnimator::OnDashAttack(float WindupS, float HoldS)
 	KitSynced(EBSHeroAnim::DashAttack, WindupS, HoldS);
 }
 
-void FBSHeroAnimator::OnDashAttackEnd(float HoldS)
+void FBSHeroAnimator::OnDashAttackEnd()
 {
 	if (!bDead && Current == Config.Get(EBSHeroAnim::DashAttack).Clip)
 	{
-		Lock = FMath::Min(Lock, HoldS);
+		Lock = FMath::Min(Lock, Config.DashAttackEndHoldS);
 	}
 }
 
@@ -342,6 +343,7 @@ void FBSHeroAnimator::OnRespawn()
 	bDead = false;
 	Lock = 0.f;
 	Tail = 0.f;
+	MinVy = 0.f;
 	Current = FString();
 	bRunning = false;
 }
@@ -357,6 +359,7 @@ void FBSHeroAnimator::Resume()
 {
 	bSuspended = false;
 	Lock = 0.f;
+	MinVy = 0.f;
 	Current = FString();
 }
 
@@ -419,13 +422,20 @@ bool FBSHeroAnimator::Tick(const FBSHeroAnimInput& In, FBSClipCommand& Out)
 	const bool bPlaying = !In.bClipFinished || !Pending.IsEmpty();
 	if (Lock > 0.f)
 	{
-		Lock -= In.Dt;
+		// Gel sur coup : le clip est en pause, le geste tenu aussi (écart voulu avec Godot)
+		if (!In.bFrozen)
+		{
+			Lock -= In.Dt;
+		}
 		return false;
 	}
 	const float V = In.GroundSpeedMS;
 	if (Tail > 0.f)
 	{
-		Tail -= In.Dt;
+		if (!In.bFrozen)
+		{
+			Tail -= In.Dt;
+		}
 		const bool bMoving = V > Config.MoveThresholdMS || !In.bOnFloor;
 		if (!(bMoving && Config.bTailCancel) && bPlaying)
 		{

@@ -43,6 +43,10 @@ struct BESTSLAYER_API FBSHeroAnimConfig
 
 	/** Fondus (s) : BLEND, et ceux propres à certains gestes. */
 	float Blend = 0.1f;
+	/** Fondu minimal d'un coup : le fondu d'un coup vaut min(Blend, max(armement, ceci)). */
+	float SwingBlendMinS = 0.02f;
+	/** Tenue du clip de percée après sa fin côté jeu (s), pour que la course reprenne sans à-coup. */
+	float DashAttackEndHoldS = 0.12f;
 	float JumpBlend = 0.06f;
 	float AirBlend = 0.15f;
 	float LandBlend = 0.05f;
@@ -159,8 +163,8 @@ public:
 	void OnSwing(int32 Step, bool bMoulinet, float WindupS, float TotalS);
 	/** Attaque en dash (percée) : clip dédié calé sur l'impact, tenu HoldS. */
 	void OnDashAttack(float WindupS, float HoldS);
-	/** Fin de la percée côté jeu : le geste ne tient plus que HoldS (s) au plus. */
-	void OnDashAttackEnd(float HoldS);
+	/** Fin de la percée côté jeu : le geste ne tient plus que DashAttackEndHoldS au plus. */
+	void OnDashAttackEnd();
 	void OnDash();
 	void OnJump();
 	void OnPlungeStart();
@@ -186,7 +190,7 @@ public:
 	/** Une image : renvoie vrai si Out est à jouer. */
 	bool Tick(const FBSHeroAnimInput& In, FBSClipCommand& Out);
 
-	/** Ordres et signaux produits par les événements depuis le dernier appel (à jouer avant Tick). */
+	/** Ordres et signaux produits depuis le dernier appel, par les événements ou par Tick : à vider avant ET après Tick. */
 	TArray<FBSClipCommand> ConsumeCommands();
 	TArray<FBSHeroAnimCue> ConsumeCues();
 

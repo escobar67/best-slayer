@@ -5,6 +5,7 @@
 #include "Animation/BSBossAnimator.h"
 #include "Animation/BSEnemyAnimator.h"
 #include "Animation/BSHeroAnimator.h"
+#include "Combat/BSHeroCombatComponent.h"
 #include "Templates/UniquePtr.h"
 #include "BSModelPresenter.generated.h"
 
@@ -110,4 +111,8 @@ private:
 	void TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt);
 	void TickBossAnimator(ABSBossBase* Boss, float Dt);
 	void TickModelSpin(float Dt);
+	void FlushHeroAnimator();
+	/** Coup reçu (OnHeroHurtBP) : réaction du héros, sauf esquive, brûlure et super-armure. */
+	UFUNCTION()
+	void HandleHeroHurt(const FBSHeroHurtInfo& HurtInfo);
 };
