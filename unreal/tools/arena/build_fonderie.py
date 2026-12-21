@@ -589,9 +589,11 @@ def build_instances(arena, render, pbr, emissive, floor_mat, molten, noise):
               "Usure": L(f["stain_dark"], f["tone_variation"], f["crevice_dark"], f["crevice_height"]),
               "Rugosites": L(f["rough_min"], f["rough_max"], f["wear_polish"], f["ao_strength"]),
               "Bordure": L(arena["half"] + f["edge_offset"], f["edge_width"], f["edge_dark"], 0.0),
-              "Eau": L(f["wet_amount"], f["wet_center"], f["wet_inner"], f["wet_outer"]),
+              # eau : atténuée sous Lumen (arena_render.json > floor_wet_scale, floor_puddle_dark_min)
+              "Eau": L(f["wet_amount"] * render.get("floor_wet_scale", 1.0), f["wet_center"], f["wet_inner"], f["wet_outer"]),
               "Humide": L(f["damp_dark"], f["damp_rough"], 0.0, 0.0),
-              "Flaques": L(f["puddle_level"], f["puddle_spread"], f["puddle_dark"], f["puddle_rough"])})
+              "Flaques": L(f["puddle_level"], f["puddle_spread"], max(f["puddle_dark"], render.get("floor_puddle_dark_min", 0.0)),
+                           f["puddle_rough"])})
 
     # Pierre des arcades : scan ramené à sa moyenne (scan_mean) puis teinté (scan_tint), comme stone_relief.gd
     t = tex(stone["dir"])
