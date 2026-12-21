@@ -1,0 +1,61 @@
+{
+	"issue": "defaite",
+	"duree_s": 38.858493804931641,
+	"remises_en_vie_aide_capture": 0,
+	"moments":
+	{
+		"preparation":
+		{
+			"images": 246,
+			"ms_moyenne": 12.181889533996582,
+			"ips_moyennes": 82.089073181152344,
+			"ms_99e_centile": 12.821000099182129,
+			"ms_pire": 400,
+			"ennemis_en_vie_max": 0
+		},
+		"vague_1":
+		{
+			"images": 1370,
+			"ms_moyenne": 11.161903381347656,
+			"ips_moyennes": 89.5904541015625,
+			"ms_99e_centile": 12.967799186706543,
+			"ms_pire": 225.48240661621094,
+			"ennemis_en_vie_max": 6
+		},
+		"pause":
+		{
+			"images": 745,
+			"ms_moyenne": 10.741414070129395,
+			"ips_moyennes": 93.097610473632812,
+			"ms_99e_centile": 11.948399543762207,
+			"ms_pire": 15.934799194335938,
+			"ennemis_en_vie_max": 0
+		},
+		"vague_2":
+		{
+			"images": 581,
+			"ms_moyenne": 11.292805671691895,
+			"ips_moyennes": 88.551956176757812,
+			"ms_99e_centile": 12.817401885986328,
+			"ms_pire": 45.593803405761719,
+			"ennemis_en_vie_max": 7
+		},
+		"defaite":
+		{
+			"images": 327,
+			"ms_moyenne": 12.271434783935547,
+			"ips_moyennes": 81.490066528320312,
+			"ms_99e_centile": 13.462100028991699,
+			"ms_pire": 252.92500305175781,
+			"ennemis_en_vie_max": 6
+		}
+	},
+	"ips_moyennes": 88.67523193359375,
+	"ms_99e_centile": 12.817401885986328,
+	"images_au_dessus_16_6_ms": 7,
+	"captures": [
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/preparation_03s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_1_10s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/defaite_02s.png"
+	]
+}
