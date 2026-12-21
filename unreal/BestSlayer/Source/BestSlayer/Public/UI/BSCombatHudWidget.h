@@ -65,7 +65,7 @@ protected:
 	/** Entrée (vrai) ou sortie (faux) de la vie basse : battement de cœur, filtre du mixage. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnLowHealthChanged(bool bLow);
 	/** Bannière affichée : 1 vague, 2 dernière vague, 3 boss, 4 victoire, 5 défaite. */
-	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnBanner(int32 Kind, int32 Wave);
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnBanner(int32 Kind, int32 WaveIndex);
 	/** Marque de phase du boss franchie (Phase = nouvelle phase). */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnBossPhaseMarker(int32 Phase);
 	/** Le dash est de nouveau prêt. */
