@@ -4,7 +4,7 @@
 
 namespace
 {
-	TArray<int32> ToInts(const TArray<float>& Values)
+	TArray<int32> BrecheToInts(const TArray<float>& Values)
 	{
 		TArray<int32> Out;
 		for (const float V : Values)
@@ -15,7 +15,7 @@ namespace
 	}
 
 	/** Réglage [min, max] d'une charge (`hero_moves.gd > scaled`) : une liste de 2 nombres, ou un nombre seul. */
-	void ReadRange(const FBSFlatReader& R, const FString& Key, float& OutMin, float& OutMax)
+	void BrecheReadRange(const FBSFlatReader& R, const FString& Key, float& OutMin, float& OutMax)
 	{
 		if (!R.Raw().Range(Key, OutMin, OutMax))
 		{
@@ -64,8 +64,8 @@ bool FBSBrecheConfig::Parse(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.ComboDamage = H.Nums(TEXT("attack.combo_damage"), 3);
 	Out.ComboKnockback = H.Nums(TEXT("attack.combo_knockback"), 3);
 	Out.Range = H.Num(TEXT("attack.range"));
-	Out.Phases = ToInts(H.Nums(TEXT("attack.phases"), 3));
-	Out.FinisherPhases = ToInts(H.Nums(TEXT("attack.finisher_phases"), 3));
+	Out.Phases = BrecheToInts(H.Nums(TEXT("attack.phases"), 3));
+	Out.FinisherPhases = BrecheToInts(H.Nums(TEXT("attack.finisher_phases"), 3));
 	Out.ComboWindowTicks = H.Int(TEXT("attack.combo_window_ticks"));
 	Out.AttackMoveFactor = H.Num(TEXT("attack.move_factor"));
 	Out.Convergence = H.Num(TEXT("attack.convergence"));
@@ -125,10 +125,10 @@ bool FBSBrecheConfig::Parse(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.ChargeMoveFactor = H.Num(TEXT("combos.charge.move_factor"));
 	Out.ChargeFrontBlock = H.Num(TEXT("combos.charge.front_block"));
 	Out.ChargeFrontHalfAngleDeg = H.Num(TEXT("combos.charge.front_half_angle_deg"));
-	ReadRange(H, TEXT("combos.charge.reach"), Out.PushReachMin, Out.PushReachMax);
+	BrecheReadRange(H, TEXT("combos.charge.reach"), Out.PushReachMin, Out.PushReachMax);
 	Out.PushHalfAngleDeg = H.Num(TEXT("combos.charge.half_angle_deg"));
-	ReadRange(H, TEXT("combos.charge.damage"), Out.PushDamageMin, Out.PushDamageMax);
-	ReadRange(H, TEXT("combos.charge.knockback"), Out.PushKnockbackMin, Out.PushKnockbackMax);
+	BrecheReadRange(H, TEXT("combos.charge.damage"), Out.PushDamageMin, Out.PushDamageMax);
+	BrecheReadRange(H, TEXT("combos.charge.knockback"), Out.PushKnockbackMin, Out.PushKnockbackMax);
 	Out.PushRecoverTicks = H.Int(TEXT("combos.charge.recover_ticks"));
 	Out.LeapSpeed = H.Num(TEXT("combos.jump_cancel.leap_speed"));
 	Out.LeapMinForwardDot = H.Num(TEXT("combos.jump_cancel.min_forward_dot"));
@@ -181,6 +181,13 @@ bool FBSBrecheConfig::Parse(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.KickLightM = F.Num(TEXT("shake.kick.light_m"));
 	Out.KickCritM = F.Num(TEXT("shake.kick.crit_m"));
 	Out.KickFinisherM = F.Num(TEXT("shake.kick.finisher_m"));
+
+	Out.HitstopReturnS = F.Num(TEXT("hitstop_return.s"));
+	Out.HitstopReturnMaxM = F.Num(TEXT("hitstop_return.max_m"));
+	Out.FreezeShakeM = F.Num(TEXT("hitstop_freeze.shake_m"));
+	Out.FreezeShakeHz = F.Num(TEXT("hitstop_freeze.shake_hz"));
+	Out.DashFovKickDeg = F.Num(TEXT("dash_fov_kick"));
+	Out.DashFovLerpK = C.Num(TEXT("dash.fov_lerp_k"));
 
 	Out.GravityDelayS = L.Num(TEXT("special_params.citadel_gravity.delay"));
 	Out.GravityForce = L.Num(TEXT("special_params.citadel_gravity.force"));

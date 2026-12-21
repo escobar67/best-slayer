@@ -159,6 +159,11 @@ struct BESTSLAYER_API FBSBrecheConfig
 	int32 HitstopHitMs = 0, HitstopHeavyMs = 0, HitstopCritMs = 0, HitstopUltimateMs = 0;
 	float ShakeHit = 0.f, ShakeCrit = 0.f, ShakeFinisher = 0.f, ShakeUltimate = 0.f;
 	float KickLightM = 0.f, KickCritM = 0.f, KickFinisherM = 0.f;
+	/** Corps figé rendu en douceur (s, m) et tremblement des cibles pendant le gel (m, Hz). */
+	float HitstopReturnS = 0.f, HitstopReturnMaxM = 0.f;
+	float FreezeShakeM = 0.f, FreezeShakeHz = 0.f;
+	/** Élargissement du champ de vision pendant le bélier (degrés) et son lissage (1/s, hero_controller.json). */
+	float DashFovKickDeg = 0.f, DashFovLerpK = 0.f;
 
 	// --- loot_items.json > special_params (légendaire « Citadelle inversée », Unique « Sursaut de garde ») ---
 	float GravityDelayS = 0.f;
