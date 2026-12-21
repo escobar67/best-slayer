@@ -141,6 +141,8 @@ enum class EBSDemain9Event : uint8
 	UltimateLand,
 	/** Ultime coupé (mort, réapparition) : préparation, voyage et caméra s'arrêtent. */
 	UltimateCancel,
+	/** La jauge vient de se remplir : l'ultime est prêt. */
+	UltimateReady,
 	/** Repère de combo pour le son et les VFX (Cue). */
 	Cue,
 };
@@ -189,6 +191,8 @@ struct BESTSLAYER_API FBSDemain9EventData
 	/** Part de charge relâchée, 0..1 (ChargeRelease). */
 	float Ratio = 0.f;
 	uint64 TargetId = 0;
+	/** Numéro de l'écho : relie EchoScheduled à son EchoFired (0 = sans objet). */
+	int32 EchoId = 0;
 	FString Tag;
 };
 
@@ -299,6 +303,8 @@ public:
 	 * faut arrêter à l'écran (dash, charge, Piqué, échos, ancre, marques, ultime).
 	 */
 	void Reset();
+	/** Réapparition en partie (`hero_life.gd > respawn`) : Reset, puis HealthRatio des PV et l'invulnérabilité donnée. */
+	void Respawn(float InvulnerabilitySeconds, float HealthRatio);
 	/** Vrai pendant Tick : un coup reçu à ce moment laisse ses événements dans ceux du tick. */
 	bool IsTicking() const { return bTicking; }
 
@@ -328,6 +334,8 @@ public:
 	 */
 	bool IsInvulnerable() const;
 	bool IsDead() const { return Body.IsDead(); }
+	/** Ticks d'invulnérabilité à montrer (clignotement) : coup reçu, réapparition ou fin d'ultime (`_hurt_ticks`). */
+	int32 VisibleIframesLeft() const { return FMath::Max(Body.HurtIframesLeft(), PostUltIframes); }
 	int32 ComboStep() const { return ComboStepIndex; }
 	bool IsFinisher() const;
 	bool IsPauseVariant() const { return bPauseVariant; }
@@ -369,6 +377,7 @@ private:
 	/** Écho retardé de `hero_moves.gd` (Talon à retardement, écho de l'Élan, Élan inversé, Paradoxe). */
 	struct FEcho
 	{
+		int32 Id = 0;
 		int32 Ticks = 0;
 		bool bSweep = false;
 		FVector From = FVector(0, 0, 0);
@@ -532,6 +541,7 @@ private:
 	bool bChargeFullShown = false;
 	bool bEchoOnStrikeEnd = false;
 	TArray<FEcho> Echoes;
+	int32 NextEchoId = 1;
 	bool bDiving = false;
 	int32 DiveTicks = 0;
 	int32 DiveBounceCount = 0;

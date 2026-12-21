@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/Controller.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Common/BSKitHitPacket.h"
 
@@ -91,6 +92,19 @@ bool UBSDemain9KitComponent::LoadData(FBSDemain9Config& OutConfig, TArray<FStrin
 	const FBSFlatReader StatsReader(StatsJson, TEXT("stats.json"), OutErrors);
 	ChainFree = StatsReader.Num(TEXT("damage_chain.free_until"));
 	ChainSoftCap = StatsReader.Num(TEXT("damage_chain.soft_cap"));
+
+	FBSFlatJson EnemiesJson;
+	if (!BSFlatJsonLoader::LoadDataFile(TEXT("enemies.json"), EnemiesJson, OutErrors))
+	{
+		return false;
+	}
+	const FBSFlatReader E(EnemiesJson, TEXT("enemies.json"), OutErrors);
+	AreaCover.bEnabled = E.OptBool(TEXT("ai.area_cover.enabled"), true);
+	AreaCover.OriginLift = E.Opt(TEXT("ai.area_cover.origin_lift_m"), 0.6f);
+	AreaCover.TargetLift = E.Opt(TEXT("ai.area_cover.target_lift_m"), 0.9f);
+	AreaCover.BossTargetLift = E.Opt(TEXT("ai.area_cover.boss_target_lift_m"), 2.f);
+	AreaCover.MinDistance = E.Opt(TEXT("ai.area_cover.min_distance_m"), 0.5f);
+	AreaCover.ExemptTags = EnemiesJson.Texts(TEXT("ai.area_cover.exempt_tags"));
 
 	const FBSFlatReader F(FeedbackJson, TEXT("feedback.json"), OutErrors);
 	Presentation.HitstopBudgetMs = F.Int(TEXT("hitstop_budget_ms_per_s"));
@@ -219,6 +233,7 @@ void UBSDemain9KitComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	{
 		return;
 	}
+	FollowController();
 	// Simulation à pas fixe de 60 Hz, comme le jeu Godot (les durées des JSON sont en ticks)
 	Accumulator = FMath::Min(Accumulator + DeltaTime, D9MaxCatchUp);
 	SubTickOffset = FVector::ZeroVector;
@@ -228,6 +243,12 @@ void UBSDemain9KitComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	{
 		StepSimulation();
 		Accumulator -= D9SimStep;
+		if (Accumulator >= D9SimStep)
+		{
+			// Le tick suivant part de là où celui-ci mène vraiment : l'avance prévue s'arrête au mur, elle aussi
+			const FVector Chest = FeetMeters() + FVector(0.0, 0.0, FBSDemain9Kit::ChestHeight);
+			SubTickOffset = ClipPath(Chest, Chest + SubTickOffset) - Chest;
+		}
 	}
 	UCharacterMovementComponent* Cmc = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
 	if (Cmc && FrameTicks > 1)
@@ -333,10 +354,12 @@ void UBSDemain9KitComponent::StepSimulation()
 		}
 	}
 	// Deux ticks dans la même image : le second part de là où le premier a mené le héros
-	SubTickOffset += FVector(TickMove.Velocity.X, TickMove.Velocity.Y, 0.0) * D9SimStep;
+	const double StepZ = TickMove.bOverrideZ ? TickMove.Velocity.Z : (Cmc && !Cmc->IsMovingOnGround() ? Cmc->Velocity.Z / D9Cm : 0.0);
+	SubTickOffset += FVector(TickMove.Velocity.X, TickMove.Velocity.Y, StepZ) * D9SimStep;
 	FrameVelocitySum += FVector(TickMove.Velocity.X, TickMove.Velocity.Y, 0.0) * D9Cm;
 	++FrameTicks;
 
+	const int32 ResetBefore = ResetCount;
 	PlayFeedback(TickFeedback);
 	for (const FBSDemain9HitRecord& Record : TickHits)
 	{
@@ -358,8 +381,15 @@ void UBSDemain9KitComponent::StepSimulation()
 			Info.ImpactPoint = (Shape.Feet + FVector(0.0, 0.0, Shape.Height * 0.5) - Info.Direction * Shape.Radius) * D9Cm;
 		}
 		OnDemain9HitBP.Broadcast(Info);
+		if (ResetCount != ResetBefore)
+		{
+			return; // un abonné a fait réapparaître le héros : la suite de ce tick est périmée
+		}
 	}
-	PublishEvents(TickEvents);
+	if (ResetCount == ResetBefore)
+	{
+		PublishEvents(TickEvents);
+	}
 	if (Kit.IsDead() && !bDeathAnnounced)
 	{
 		bDeathAnnounced = true;
@@ -369,6 +399,7 @@ void UBSDemain9KitComponent::StepSimulation()
 
 void UBSDemain9KitComponent::PublishEvents(const TArray<FBSDemain9EventData>& List)
 {
+	const int32 ResetBefore = ResetCount;
 	for (const FBSDemain9EventData& E : List)
 	{
 		switch (E.Type)
@@ -396,6 +427,10 @@ void UBSDemain9KitComponent::PublishEvents(const TArray<FBSDemain9EventData>& Li
 			break;
 		}
 		OnDemain9EventBP.Broadcast(ToInfo(E));
+		if (ResetCount != ResetBefore)
+		{
+			return;
+		}
 	}
 }
 
@@ -422,6 +457,7 @@ FBSDemain9EventInfo UBSDemain9KitComponent::ToInfo(const FBSDemain9EventData& E)
 	Info.RadiusCm = E.Radius * static_cast<float>(D9Cm);
 	Info.PitchDeg = E.PitchDeg;
 	Info.ChargeRatio = E.Ratio;
+	Info.EchoId = E.EchoId;
 	Info.TargetActor = E.TargetId != 0 ? FindActor(E.TargetId) : nullptr;
 	Info.Tag = FName(*E.Tag);
 	Info.SoundEvent = SoundFor(E);
@@ -532,7 +568,10 @@ void UBSDemain9KitComponent::Gather(const FVector& CenterMeters, float RadiusMet
 	// On ramasse large, la forme exacte du coup est jugée ensuite (BSHitGeometry)
 	TArray<FOverlapResult> Overlaps;
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSDemain9Kit), false, Owner);
-	World->OverlapMultiByChannel(Overlaps, CenterMeters * D9Cm, FQuat::Identity, TargetChannel,
+	// Par type d'objet et non par canal : un boss qui charge ignore le canal Pawn, il doit rester touchable (Godot : couche)
+	FCollisionObjectQueryParams Types(ECC_Pawn);
+	Types.AddObjectTypesToQuery(ECC_WorldDynamic);
+	World->OverlapMultiByObjectType(Overlaps, CenterMeters * D9Cm, FQuat::Identity, Types,
 		FCollisionShape::MakeSphere((RadiusMeters + D9GatherMargin) * static_cast<float>(D9Cm)), Params);
 	TSet<const AActor*> Seen;
 	for (const FOverlapResult& Overlap : Overlaps)
@@ -725,6 +764,10 @@ FBSKitHitResult UBSDemain9KitComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit
 	{
 		return Result;
 	}
+	if (Hit.bArea && IsBehindCover(*A, Feet, Hit))
+	{
+		return Result;
+	}
 	const float CritChance = Kit.Stats.GetOr(TEXT("crit_chance"), 0.f);
 	const bool bCrit = Hit.bCanCrit && CritChance > 0.f && CritStream.FRand() < CritChance;
 	// Coup renforcé par une esquive lue : bonus de dégâts (`player.gd > _hero_opts`)
@@ -746,6 +789,35 @@ FBSKitHitResult UBSDemain9KitComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit
 		Stun(Id, Hit.StunSeconds);
 	}
 	return Result;
+}
+
+bool UBSDemain9KitComponent::IsBehindCover(const AActor& Target, const FVector& TargetFeetMeters, const FBSKitHit& Hit) const
+{
+	if (!AreaCover.bEnabled || AreaCover.ExemptTags.Contains(Hit.Tag)
+		|| (TargetFeetMeters - Hit.From).SizeSquared2D() < static_cast<double>(AreaCover.MinDistance) * AreaCover.MinDistance)
+	{
+		return false;
+	}
+	const float Lift = Target.ActorHasTag(TEXT("Boss")) ? AreaCover.BossTargetLift : AreaCover.TargetLift;
+	return !HasClearLine(Hit.From + FVector(0.0, 0.0, AreaCover.OriginLift), TargetFeetMeters + FVector(0.0, 0.0, Lift));
+}
+
+void UBSDemain9KitComponent::FollowController()
+{
+	AController* Controller = Character.IsValid() ? Character->GetController() : nullptr;
+	if (Controller == FollowedController.Get())
+	{
+		return;
+	}
+	if (AController* Old = FollowedController.Get())
+	{
+		RemoveTickPrerequisiteActor(Old);
+	}
+	if (Controller)
+	{
+		AddTickPrerequisiteActor(Controller);
+	}
+	FollowedController = Controller;
 }
 
 void UBSDemain9KitComponent::Stun(uint64 Id, float Seconds)
@@ -935,6 +1007,7 @@ void UBSDemain9KitComponent::ResetKit()
 	DashFov = 0.f;
 	SetPassThrough(false, true);
 	Kit.Reset();
+	++ResetCount;
 	const TArray<FBSDemain9EventData> StopEvents = Kit.GetEvents();
 	PublishEvents(StopEvents); // dash, charge, échos, ancre, marques, ultime : tout s'efface à l'écran
 	KnownTargets.Reset();
@@ -946,6 +1019,16 @@ void UBSDemain9KitComponent::ResetKit()
 	Kick.InS = Presentation.KickInS;
 	Kick.OutS = Presentation.KickOutS;
 	UpdateBlink();
+}
+
+void UBSDemain9KitComponent::RespawnKit(float InvulnerabilitySeconds, float HealthRatio)
+{
+	ResetKit();
+	Kit.Respawn(InvulnerabilitySeconds, HealthRatio);
+	if (UCharacterMovementComponent* Cmc = Character.IsValid() ? Character->GetCharacterMovement() : nullptr)
+	{
+		Cmc->StopMovementImmediately();
+	}
 }
 
 bool UBSDemain9KitComponent::AddStatModifier(FName StatName, EBSDemain9StatLayer StatLayer, float Amount, FName FromSource)
@@ -1201,7 +1284,7 @@ void UBSDemain9KitComponent::UpdateBlink()
 		return;
 	}
 	// Clignotement pendant l'invulnérabilité après un coup reçu, toutes les 3 ticks (`hero_tick.gd`)
-	const int32 Left = Kit.IsDead() ? 0 : Kit.GetBody().HurtIframesLeft();
+	const int32 Left = Kit.IsDead() ? 0 : Kit.VisibleIframesLeft();
 	const bool bHide = Left > 0 && (Left / 3) % 2 == 1;
 	if (bHide != bBlinkHidden)
 	{
