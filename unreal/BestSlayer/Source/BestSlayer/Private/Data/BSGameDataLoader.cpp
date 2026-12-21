@@ -126,7 +126,8 @@ namespace
 
 	/**
 	 * Nombres de Obj et de ses objets imbriqués, à tous les niveaux, rangés sous « <Prefix><objet>.<clé> »
-	 * (ex. arrival.spin.ramp_s). Clés « _… » et clés de Skip (au premier niveau) ignorées ; listes non lues.
+	 * (ex. arrival.spin.ramp_s). Clés « _… » et clés de Skip (au premier niveau) ignorées ; listes de nombres en
+	 * « <clé>_<index> ».
 	 */
 	void ReadNumbersDeep(const TSharedPtr<FJsonObject>& Obj, const FString& Prefix, TMap<FName, float>& Out, const TCHAR* Skip = nullptr)
 	{
@@ -149,6 +150,19 @@ namespace
 			else if (Field.Value->Type == EJson::Object && Field.Value->TryGetObject(Nested) && Nested)
 			{
 				ReadNumbersDeep(*Nested, Prefix + Field.Key + TEXT("."), Out);
+			}
+			else if (Field.Value->Type == EJson::Array)
+			{
+				// Listes de nombres en « <clé>_<index> », comme ReadFlatNumberArrays (meltdown > waves → waves_0..2).
+				const TArray<TSharedPtr<FJsonValue>>& Values = Field.Value->AsArray();
+				for (int32 i = 0; i < Values.Num(); ++i)
+				{
+					double Item = 0.0;
+					if (Values[i].IsValid() && Values[i]->Type == EJson::Number && Values[i]->TryGetNumber(Item))
+					{
+						Out.Add(FName(*FString::Printf(TEXT("%s%s_%d"), *Prefix, *Field.Key, i)), static_cast<float>(Item));
+					}
+				}
 			}
 		}
 	}
@@ -222,7 +236,7 @@ const TArray<FName>& FBSGameDataLoader::SliceEnemies()
 
 const TArray<FName>& FBSGameDataLoader::SliceBosses()
 {
-	static const TArray<FName> Ids = {TEXT("contremaitre")};
+	static const TArray<FName> Ids = {TEXT("contremaitre"), TEXT("grand_recycleur")};
 	return Ids;
 }
 
@@ -398,11 +412,28 @@ bool FBSGameDataLoader::ParseBoss(FName Id, const TSharedPtr<FJsonObject>& Json,
 	ReadOptionalNumber(Json, TEXT("intro_time"), Out.IntroTime);
 	// Nombres de la racine et de ses objets, à tous les niveaux (keep_min, arrival.land_t, model.shatter.vanish.after_s…).
 	ReadNumbersDeep(Json, TEXT(""), Out.Numbers, TEXT("attacks"));
-	float Phase2At = -1.f;
-	ReadOptionalNumber(Json, TEXT("phase2_at"), Phase2At);
-	if (Phase2At > 0.f)
+	// Seuils de phase (boss_base.gd > phase_thresholds) : la liste « phases » si elle existe ([0.66, 0.33] : 3 phases),
+	// sinon phase2_at seul.
+	const TArray<TSharedPtr<FJsonValue>>* PhaseList = nullptr;
+	if (Json->TryGetArrayField(TEXT("phases"), PhaseList) && PhaseList)
 	{
-		Out.PhaseThresholds.Add(Phase2At);
+		for (const TSharedPtr<FJsonValue>& V : *PhaseList)
+		{
+			double Share = 0.0;
+			if (V.IsValid() && V->TryGetNumber(Share) && Share > 0.0)
+			{
+				Out.PhaseThresholds.Add(static_cast<float>(Share));
+			}
+		}
+	}
+	else
+	{
+		float Phase2At = -1.f;
+		ReadOptionalNumber(Json, TEXT("phase2_at"), Phase2At);
+		if (Phase2At > 0.f)
+		{
+			Out.PhaseThresholds.Add(Phase2At);
+		}
 	}
 	float Adds = 0.f;
 	ReadOptionalNumber(Json, TEXT("phase2_adds"), Adds);
@@ -447,6 +478,19 @@ bool FBSGameDataLoader::ParseBoss(FName Id, const TSharedPtr<FJsonObject>& Json,
 		Out.TelegraphColor = FLinearColor::FromSRGBColor(FColor::FromHex(Telegraph));
 	}
 	Out.UnrealModelPath = BSAssetPaths::GodotToUnreal(Out.GodotModelPath);
+	// Accessoires posés par le boss (props > cube, saw…) : chemin Godot → chemin Unreal importé.
+	const TSharedPtr<FJsonObject>* Props = nullptr;
+	if (Json->TryGetObjectField(TEXT("props"), Props) && Props)
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Prop : (*Props)->Values)
+		{
+			FString Path;
+			if (!Prop.Key.StartsWith(TEXT("_")) && Prop.Value.IsValid() && Prop.Value->TryGetString(Path))
+			{
+				Out.Props.Add(FName(*Prop.Key), BSAssetPaths::GodotToUnreal(Path));
+			}
+		}
+	}
 
 	const TSharedPtr<FJsonObject> Attacks = GetJsonObject(Json, TEXT("attacks"), Where, OutErrors);
 	if (Attacks.IsValid())

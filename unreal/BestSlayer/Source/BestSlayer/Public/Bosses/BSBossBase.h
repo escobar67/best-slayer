@@ -182,6 +182,8 @@ protected:
 
 	// --- Crochets des boss ---------------------------------------------------------------------------------------
 	virtual void OnBossSetup() {}
+	/** Peut-on lancer cette attaque maintenant (boss_base.gd > _can_use) ? Filtre le tirage ; vrai par défaut. */
+	virtual bool CanUseAttack(FName AttackId, float DistM) const { return true; }
 	virtual void OnWindupStart(FName AttackId) {}
 	/** Préparation : T de 0 à 1. */
 	virtual void WindupTick(float T, float Dt, const FVector& ToTarget) { Face(ToTarget, Dt); }

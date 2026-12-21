@@ -104,6 +104,11 @@ public:
 	float WeightOf(FName Id) const;
 	/** Tire une attaque prête et l'enregistre ; NAME_None si aucune n'est prête (pas de tirage consommé). */
 	FName Choose(FRandomStream& Rng, int32 Phase, float DistM);
+	/**
+	 * Même tirage, parmi les attaques prêtes que CanUse accepte (boss_base.gd > _choose_attack filtre ready_attacks par
+	 * _can_use : l'Aimant du Recycleur exige des cubes). Filtre toujours vrai = Choose ci-dessus, tirage identique.
+	 */
+	FName Choose(FRandomStream& Rng, int32 Phase, float DistM, TFunctionRef<bool(FName)> CanUse);
 	/** Enregistre une attaque lancée hors tirage (enchaînement scripté). */
 	void Record(FName Id);
 
