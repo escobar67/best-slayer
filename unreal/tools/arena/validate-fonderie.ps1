@@ -29,10 +29,10 @@ if (-not $SkipBuild) {
 
 if (-not $SkipAssets) {
     Write-Host "== Matériaux PBR et carte L_Fonderie =="
-    & $EditorCmd $Project -run=pythonscript "-script=$Script" -AllowCommandletRendering -unattended -stdout -FullStdOutLogOutput
+    & $EditorCmd $Project -run=pythonscript "-script=$Script" -AllowCommandletRendering -unattended -NoLiveCoding -stdout -FullStdOutLogOutput
     if (-not (Test-Path (Join-Path (Split-Path $Project) "Content\BestSlayer\Maps\L_Fonderie.umap"))) {
         Write-Host "Carte absente après le commandlet : nouvel essai dans l'éditeur (-ExecutePythonScript)"
-        & $Editor $Project "-ExecutePythonScript=$Script" -unattended | Out-Null
+        & $Editor $Project "-ExecutePythonScript=$Script" -unattended -NoLiveCoding | Out-Null
     }
     Get-Content (Join-Path $Saved "arena-build.json") -ErrorAction SilentlyContinue
 }
@@ -42,7 +42,7 @@ if (-not (Test-Path (Join-Path (Split-Path $Project) "Content\BestSlayer\Maps\L_
 
 Write-Host "== Tests BestSlayer.Arena =="
 $Log = Join-Path $Saved "tests-arene.log"
-& $EditorCmd $Project "-ExecCmds=Automation RunTests BestSlayer.Arena; Quit" -unattended -nullrhi -stdout -FullStdOutLogOutput "-abslog=$Log" "-ReportExportPath=$(Join-Path $Saved 'RapportTestsArene')"
+& $EditorCmd $Project "-ExecCmds=Automation RunTests BestSlayer.Arena; Quit" -unattended -NoLiveCoding -nullrhi -stdout -FullStdOutLogOutput "-abslog=$Log" "-ReportExportPath=$(Join-Path $Saved 'RapportTestsArene')"
 $testCode = $LASTEXITCODE
 Select-String -Path $Log -Pattern "Test Completed|Passage le plus|Contremaître|Error:" | ForEach-Object { $_.Line }
 
@@ -50,7 +50,7 @@ Write-Host "== Validation en jeu (fenêtre 1920 x 1080, se ferme seule) =="
 $ProbeDir = Join-Path $Saved "ArenaProbe"
 Remove-Item -Recurse -Force $ProbeDir -ErrorAction SilentlyContinue
 $probeLog = Join-Path $Saved "validation-arene.log"
-& $Editor $Project "/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSArenaProbeGameMode" -game -windowed -ResX=1920 -ResY=1080 -NoSound "-abslog=$probeLog" | Out-Null
+& $Editor $Project "/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSArenaProbeGameMode" -game -windowed -ResX=1920 -ResY=1080 -NoSound -NoLiveCoding "-abslog=$probeLog" | Out-Null
 Select-String -Path $probeLog -Pattern "Validation|BS_ARENA_PROBE|Arène" | ForEach-Object { $_.Line }
 Get-ChildItem $ProbeDir -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
 

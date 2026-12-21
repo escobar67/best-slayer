@@ -326,7 +326,7 @@ def build_map(arena_data):
     if eal.does_asset_exist(MAP_PATH):
         les.load_level(MAP_PATH)
         for actor in eas.get_all_level_actors():
-            if isinstance(actor, (unreal.BSArenaActor, unreal.PlayerStart, unreal.NavMeshBoundsVolume)):
+            if isinstance(actor, (unreal.BSArenaActor, unreal.PlayerStart, unreal.TargetPoint, unreal.NavMeshBoundsVolume)):
                 eas.destroy_actor(actor)
     else:
         les.new_level(MAP_PATH)
@@ -345,6 +345,11 @@ def build_map(arena_data):
     nav.set_actor_scale3d(unreal.Vector(reach_cm / base, reach_cm / base, 1000.0 / max(half_extent.z, 1.0)))
     report["nav_bounds_cm"] = [round(v, 1) for v in (nav.get_actor_bounds(False)[1].x, nav.get_actor_bounds(False)[1].y,
                                                      nav.get_actor_bounds(False)[1].z)]
+    # porte de forge : point d'arrivée du boss (BossSpawnPoint de la boucle de vagues), tourné vers la cour
+    door = arena.get_boss_door()
+    point = eas.spawn_actor_from_class(unreal.TargetPoint, door.translation, door.rotation.rotator())
+    point.set_actor_label("PorteBoss")
+    point.tags = [unreal.Name("PorteBoss")]
     les.save_current_level()
     report["map"] = MAP_PATH
 
