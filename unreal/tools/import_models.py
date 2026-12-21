@@ -27,6 +27,12 @@ SOURCE_ART = os.path.join(PROJECT, "SourceArt")
 REPORT = os.path.join(PROJECT, "Saved", "import-modeles.json")
 HEIGHT_TOLERANCE = 0.05
 PIVOT_TOLERANCE_CM = 2.0
+# Normes de l'art-bible § 8, par dossier de assets/models/ : (triangles max, côté de texture max en px).
+BUDGETS = {"characters": (25000, 2048), "enemies": (10000, 1024), "bosses": (50000, 2048)}
+
+
+def budget(model):
+    return BUDGETS.get(model["path"].split("/")[0], (None, 2048))
 LINEAR_HINTS = ("normal", "_rm", "_orm", "roughness", "metallic", "occlusion")
 
 
@@ -112,13 +118,22 @@ def import_glb(source, destination):
     unreal.EditorAssetLibrary.save_directory(destination, only_if_is_dirty=False, recursive=True)
 
 
-def fix_texture(info):
-    """Cartes de données (normales, rugosité/métal) en linéaire : en sRGB elles faussent l'éclairage."""
+def fix_texture(info, max_px):
+    """Cartes de données (normales, rugosité/métal) en linéaire : en sRGB elles faussent l'éclairage. Côté plafonné à
+    la norme de l'art-bible (1024 px pour un ennemi) sans toucher la source."""
     name = info["name"].lower()
-    if info["class"] != "Texture2D" or not is_linear(name):
+    if info["class"] != "Texture2D":
         return None
     texture = unreal.load_asset(info["path"])
     changed = []
+    if max(info.get("size", [0])) > max_px and texture.get_editor_property("max_texture_size") != max_px:
+        texture.set_editor_property("max_texture_size", max_px)
+        changed.append("max_texture_size={}".format(max_px))
+    info["max_px"] = max_px
+    if not is_linear(name):
+        if changed:
+            unreal.EditorAssetLibrary.save_loaded_asset(texture)
+        return changed or None
     if texture.get_editor_property("srgb"):
         texture.set_editor_property("srgb", False)
         changed.append("srgb=False")
@@ -163,7 +178,7 @@ def _node_matrix(node):
 
 
 def body_bounds(source):
-    """Corps seul, sans les armes : boîte des maillages SKINNÉS du GLB importé, en pose de repos (égale à la pose de
+    """Boîte des maillages SKINNÉS du GLB importé (depuis glb_rest_pose.py, épée et lames le sont aussi), en pose de repos (égale à la pose de
     référence Unreal depuis glb_rest_pose.py), en cm, axe vertical glTF Y = Z d'Unreal. Les maillages simplement
     accrochés à un os (épée, lames) sont exclus : en pose de référence l'épée pend sous les pieds et fausse la boîte
     du SkeletalMesh. Lecture du GLB autonome (le Python d'Unreal n'a pas Pillow). Retourne (bas_cm, haut_cm) ou None."""
@@ -199,6 +214,20 @@ def body_bounds(source):
     return (round(min(ys) * 100, 1), round(max(ys) * 100, 1)) if ys else None
 
 
+def glb_triangles(source):
+    """Triangles de tous les maillages du GLB (budget de l'art-bible § 8)."""
+    import struct
+    data = open(source, "rb").read()
+    gltf = json.loads(data[20:20 + struct.unpack_from("<I", data, 12)[0]])
+    total = 0
+    for node in gltf["nodes"]:
+        for prim in gltf["meshes"][node["mesh"]]["primitives"] if "mesh" in node else []:
+            count = gltf["accessors"][prim["indices"]]["count"] if "indices" in prim else \
+                gltf["accessors"][prim["attributes"]["POSITION"]]["count"]
+            total += count // 3
+    return total
+
+
 def check(model, entry):
     checks = {}
     meshes = [a for a in entry["assets"] if a["class"] == "SkeletalMesh"]
@@ -209,30 +238,42 @@ def check(model, entry):
     mesh = max(meshes, key=lambda m: m.get("size_cm", [0, 0, 0])[2])
     box_height = mesh.get("size_cm", [0, 0, 0])[2]
     box_min = mesh.get("min_z_cm", 999)
-    # Mesure sur le corps seul (maillages skinnés du GLB, armes exclues) ; la boîte Unreal reste notée à côté.
+    box_top = round(box_min + box_height, 1)
+    # Verdict sur l'asset Unreal (boîte du SkeletalMesh en pose de référence) : un import à la mauvaise échelle ou
+    # au mauvais pivot échoue ici. Le corps seul du GLB (armes exclues) est noté à côté pour comparaison.
     try:
         body = body_bounds(entry["source"])
     except Exception as error:
         body, entry["corps_erreur"] = None, str(error)
-    min_z, height = (body[0], round(body[1] - body[0], 1)) if body else (box_min, box_height)
-    method = "corps seul : maillages skinnés du GLB en pose de repos, armes exclues" if body else "boîte du SkeletalMesh Unreal"
     expected = model["native_height_m"] * 100
     checks["echelle"] = {
-        "verdict": "ok" if abs(height - expected) <= expected * HEIGHT_TOLERANCE else "a_verifier",
-        "mesure_cm": height, "attendu_cm": round(expected, 1),
-        "en_jeu_cm": round(height * model["game_scale"]["value_at_export"], 1),
-        "methode": method, "boite_unreal_cm": {"hauteur": box_height, "bas": box_min,
-                                                "haut": round(box_min + box_height, 1)},
+        "verdict": "ok" if abs(box_top - expected) <= expected * HEIGHT_TOLERANCE else "a_verifier",
+        "haut_unreal_cm": box_top, "attendu_cm": round(expected, 1),
+        "en_jeu_cm": round(box_top * model["game_scale"]["value_at_export"], 1),
+        "methode": "haut de la boîte du SkeletalMesh Unreal (pied au sol)",
+        "corps_glb_cm": {"bas": body[0], "haut": body[1]} if body else None,
     }
-    checks["pivot"] = {"verdict": "ok" if abs(min_z) <= PIVOT_TOLERANCE_CM else "a_verifier",
-                       "bas_du_corps_cm": min_z, "methode": method}
+    checks["pivot"] = {"verdict": "ok" if abs(box_min) <= PIVOT_TOLERANCE_CM else "a_verifier",
+                       "bas_unreal_cm": box_min, "methode": "bas de la boîte du SkeletalMesh Unreal"}
+    statics = [a["name"] for a in entry["assets"] if a["class"] == "StaticMesh"]
+    checks["un_seul_maillage"] = {"verdict": "ok" if len(meshes) == 1 and not statics else "a_verifier",
+                                  "skeletal_meshes": len(meshes), "static_meshes": statics,
+                                  "detail": "armes et lames doivent être dans le SkeletalMesh (glb_rest_pose.py)"}
+    max_tris, max_px = budget(model)
+    try:
+        tris = glb_triangles(entry["source"])
+    except Exception as error:
+        tris, entry["triangles_erreur"] = None, str(error)
+    checks["triangles"] = {"verdict": "ok" if tris is not None and (max_tris is None or tris <= max_tris) else "a_verifier",
+                           "nombre": tris, "budget": max_tris}
     clips = {clip_name(a["name"], mesh["name"], os.path.basename(model["path"])): a for a in entry["assets"] if a["class"] == "AnimSequence"}
     entry["animations"] = {k: v.get("length_s") for k, v in sorted(clips.items())}
     missing = [c for c in model.get("required_clips", []) if not any(k == c or k.endswith("_" + c) for k in clips)]
     checks["clips"] = {"verdict": "ok" if not missing else "a_verifier", "importes": len(clips), "manquants": missing}
     textures = [a for a in entry["assets"] if a["class"] == "Texture2D"]
     wrong = [t["name"] for t in textures if is_linear(t["name"]) and t.get("srgb")]
-    checks["textures"] = {"verdict": "ok" if textures and not wrong else "a_verifier", "nombre": len(textures), "srgb_a_tort": wrong}
+    checks["textures"] = {"verdict": "ok" if textures and not wrong else "a_verifier", "nombre": len(textures),
+                          "srgb_a_tort": wrong, "cote_max_px": max_px}
     checks["materiaux"] = {"verdict": "ok" if mesh.get("materials") else "a_verifier", "slots": mesh.get("materials")}
     checks["physique"] = {"verdict": "ok" if mesh.get("physics_asset") else "a_verifier", "asset": mesh.get("physics_asset")}
     return checks
@@ -289,6 +330,25 @@ def tidy_names(model, destination):
     return renames
 
 
+LOD_COUNT = 3  # LOD0 + 2 réductions automatiques d'Unreal (foule d'ennemis, boss lointain)
+
+
+def make_lods(destination):
+    """LOD automatiques du SkeletalMesh (réduction du moteur). Renvoie le nombre de LOD, ou l'erreur si l'API a
+    changé : le rapport le dit au lieu de bloquer l'import."""
+    try:
+        subsystem = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
+        for path in unreal.EditorAssetLibrary.list_assets(destination, recursive=False, include_folder=False):
+            mesh = unreal.load_asset(str(path))
+            if isinstance(mesh, unreal.SkeletalMesh):
+                subsystem.regenerate_lod(mesh, LOD_COUNT, False, False)
+                unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+                return subsystem.get_lod_count(mesh)
+    except Exception as error:  # noqa: BLE001 — noté dans le rapport
+        return "erreur : {}".format(error)
+    return 0
+
+
 def main():
     config = json.load(open(os.path.join(TOOLS, "models.json"), encoding="utf-8"))
     report = {"engine": unreal.SystemLibrary.get_engine_version(), "models": []}
@@ -303,13 +363,14 @@ def main():
             continue
         import_glb(source, destination)
         entry["renommages"] = tidy_names(model, destination)
+        entry["lods"] = make_lods(destination)
         for path in unreal.EditorAssetLibrary.list_assets(destination, recursive=True, include_folder=False):
             asset = unreal.load_asset(str(path))
             if asset:
                 entry["assets"].append(describe(asset))
         fixed = {}
         for info in entry["assets"]:
-            change = fix_texture(info)
+            change = fix_texture(info, budget(model)[1])
             if change:
                 fixed[info["name"]] = change
         entry["textures_corrigees"] = fixed

@@ -1,11 +1,11 @@
-# Preuves — import des 5 modèles de la mini-version Unreal (21/12/2026)
+# Preuves — import des 6 modèles de la mini-version Unreal (21/12/2026)
 
 Unreal 5.9.0 (5.9.0-61469031+++UE5+Release-5.9), Visual Studio 2026 / MSVC 14.44, RTX 4060 (pilote 610.88).
 
 ## Rapports
 
 - `import-modeles.json` : rapport de `unreal/tools/import_models.py`, après la correction de pose du Fantassin
-  (`glb_rest_pose.py`). Les 5 modèles sont « ok » sur échelle, pivot, clips, textures, matériaux et physique.
+  (`glb_rest_pose.py`). Les 6 modèles (Tireur compris) étaient « ok » sur échelle, pivot, clips, textures, matériaux et physique.
   **Méthode de hauteur / pivot** (`checks > echelle > methode`) : corps seul, c'est-à-dire la boîte des maillages
   skinnés du GLB importé en pose de repos (= pose de référence Unreal), armes accrochées aux os exclues. La boîte
   du SkeletalMesh Unreal est notée à côté (`boite_unreal_cm`) : pour le Fantassin elle va de -37,8 à 171,2 cm, car
@@ -18,7 +18,7 @@ Unreal 5.9.0 (5.9.0-61469031+++UE5+Release-5.9), Visual Studio 2026 / MSVC 14.44
   86 cm. La mise en scène de l'ancien script est ratée (cadrage, contre-jour, sol absent sous les plans 3 et 4).
   Gardées comme preuve du défaut.
 - `captures-1906-apres-correction-pose/` : série de vérification, APRÈS la correction. Le Fantassin est debout,
-  pieds au sol. Les 5 modèles ont le même sens d'import : avec un yaw de -90°, le héros est vu de dos
+  pieds au sol. Les modèles ont le même sens d'import : avec un yaw de -90°, le héros est vu de dos
   (`camera-jeu.png`) et les ennemis lui font face. Restent deux défauts du script de capture :
   1. l'idle ne joue pas (pose de liaison : Faucheurs en T-pose, épée du Fantassin hors de la main) ;
   2. `alignement.png` et `profil.png` coupent le bas des modèles.
@@ -33,7 +33,7 @@ Unreal 5.9.0 (5.9.0-61469031+++UE5+Release-5.9), Visual Studio 2026 / MSVC 14.44
 
 ## Sens de marche
 
-Les GLB importés regardent +Y d'Unreal à yaw 0, et les 5 modèles sont dans le même sens. Le code de jeu doit
+Les GLB importés regardent +Y d'Unreal à yaw 0, et les 6 modèles sont dans le même sens. Le code de jeu doit
 tourner le maillage de **-90°** (`MESH_YAW_OFFSET` dans `capture_models.py`) pour qu'un acteur orienté +X
 (l'avant d'Unreal) montre sa face.
 
@@ -44,8 +44,6 @@ Points fondés, à reprendre :
 - alignement et profil coupés en bas, Pétard hors cadre ;
 - héros absent de `boss.png` ;
 - Tank à contre-jour sur `camera-jeu.png` ;
-- SkeletalMesh du héros nommé « Epee » (Interchange donne au mesh fusionné le nom du premier morceau) et slot de
-  matériau nommé par un UUID ;
 - Tank et Pétard n'ont qu'une texture de couleur, sans normale ni ORM (c'est le cas des GLB du jeu Godot) ;
 - émission cyan du héros proche du bleu électrique réservé à la foudre (look du jeu Godot) : à trancher par la
   direction artistique.
@@ -57,3 +55,17 @@ Points écartés :
   les JSON) ; l'échelle de l'asset (299 et 171 cm) est juste ;
 - le « bloc flottant » de `profil.png` est la masse du boss, bras à l'horizontale, à 9 m de haut ;
 - le fragment rouge est l'écharpe du Faucheur en T-pose.
+
+## Relecture AAA finale (relecteur neuf) : assets 6,5/10, preuves 2,5/10, sous AAA
+
+Corrigé ensuite dans les scripts, PAS encore revérifié sur le PC (le rapport `import-modeles.json` ci-dessus est
+celui d'avant ces corrections) :
+- lames du dos en StaticMesh à part, hors du héros → `glb_rest_pose.py` skinne épée et lames sur leur os (vérifié
+  dans la VM : écart < 0,001 mm avec la pose du jeu ; épée de 22 à 88 cm au repos, plus sous les pieds) ;
+- échelle et pivot comparaient le GLB à lui-même → verdict sur la boîte du SkeletalMesh Unreal ;
+- triangles comptés (héros : 44 383 avec épée et lames, au-dessus des 25 k de l'art-bible) et 3 LOD Unreal ;
+- textures d'ennemis plafonnées à 1024 px (`max_texture_size`) ;
+- documentation (6 modèles, règle « Sens » en double) et chemin personnel retiré du journal.
+
+Reste : nouvelles captures (Tireur, idle, planches boss et silhouettes) depuis la scène jouable ; choix de
+direction artistique (rouges du Contremaître, normales et rugosité de Tank / Pétard / Tireur, cyan du héros).
