@@ -12,7 +12,7 @@
  * Demain-9 en logique pure, 60 Hz fixes : tout son kit, fidèle au jeu Godot actuel.
  * Portage de `roster_kit.gd` (partie demain_9), `hero_moves.gd` (Élan, Talon à retardement, Piqué, échos, Paradoxe),
  * `hero_attack.gd` (combo « Contretemps »), `hero_rush.gd` (dash, percée, ruées), `hero_ultimate.gd`, `hero_tick.gd`
- * et `hero_skill.gd`. GDD : design/gdd/heros-competences.md (Demain-9), audit des héros du 2026-12-05 (§3.2).
+ * et `hero_skill.gd`. GDD : design/gdd/heros-et-competences.md (Demain-9), audit des héros du 2026-12-05 (§3.2).
  *
  * Le monde est injecté (IBSHeroWorld) et appelé de façon synchrone, comme `HitQuery` et `Combat.hit` dans Godot :
  * requêtes de cibles, coups, déplacements imposés (Aller-retour, retour, pas de l'ultime), tirage du critique.
@@ -108,10 +108,14 @@ enum class EBSDemain9Event : uint8
 	DiveStart,
 	DiveBounce,
 	DiveLand,
+	/** Piqué coupé sans rebond ni arrivée au sol (étourdi, compétence, ultime, durée maximale) : la pose s'arrête. */
+	DiveEnd,
 	/** Écho retardé posé (Talon : bDisc faux, secteur From/Dir/Reach/HalfAngleDeg ; Élan : segment From → To, Radius ; Ticks). */
 	EchoScheduled,
 	/** Écho qui frappe (Tag : talon_echo, elan_echo, elan_inverse, paradoxe ; Count = cibles touchées). */
 	EchoFired,
+	/** Échos en attente retirés sans frapper (mort, réapparition) : effacer leurs télégraphes. */
+	EchoesCleared,
 	/** Ancre posée (From = point de l'ancre au sol, Ticks = durée en ticks) / effacée (retour ou expiration). */
 	AnchorPlaced,
 	AnchorCleared,
@@ -119,8 +123,12 @@ enum class EBSDemain9Event : uint8
 	Step,
 	/** Retour à l'ancre de From à To (balayage, Count = cibles touchées). */
 	Return,
-	/** Marque posée sur TargetId (au point To). */
+	/** Marque posée ou prolongée sur TargetId (au point To, Ticks = durée qui reste). */
 	MarkPlaced,
+	/** Marque retirée de TargetId (Count = 1 : consommée par le retour, 0 : expirée ou effacée). */
+	MarkCleared,
+	/** Des coups ont porté à ce tick (combo ou ruée) : un seul son et une seule onde pour le groupe (Count, bFinisher, bCrit, bCharge, Tag). */
+	Impact,
 	UltimateWindup,
 	UltimateRelease,
 	/** Appui de l'ultime sur TargetId (« echo_step ») ; To = point de l'écho laissé. */
@@ -131,6 +139,8 @@ enum class EBSDemain9Event : uint8
 	ZeroPoint,
 	/** Retour au point d'incantation (« demain_ultimate_land »). */
 	UltimateLand,
+	/** Ultime coupé (mort, réapparition) : préparation, voyage et caméra s'arrêtent. */
+	UltimateCancel,
 	/** Repère de combo pour le son et les VFX (Cue). */
 	Cue,
 };
@@ -163,6 +173,8 @@ struct BESTSLAYER_API FBSDemain9EventData
 	bool bPause = false;
 	bool bCharge = false;
 	bool bDisc = false;
+	/** Au moins un coup critique dans le groupe (Impact). */
+	bool bCrit = false;
 	int32 ActiveIndex = 0;
 	int32 ActiveCount = 0;
 	int32 Ticks = 0;
@@ -174,6 +186,8 @@ struct BESTSLAYER_API FBSDemain9EventData
 	float HalfAngleDeg = 0.f;
 	float Radius = 0.f;
 	float PitchDeg = 0.f;
+	/** Part de charge relâchée, 0..1 (ChargeRelease). */
+	float Ratio = 0.f;
 	uint64 TargetId = 0;
 	FString Tag;
 };
@@ -188,6 +202,8 @@ struct BESTSLAYER_API FBSDemain9HitRecord
 	bool bCrit = false;
 	bool bKilled = false;
 	bool bArea = false;
+	/** Coup renforcé par une esquive lue. */
+	bool bEmpowered = false;
 	FVector From = FVector(0, 0, 0);
 };
 
@@ -241,8 +257,8 @@ public:
 	static constexpr float ReverseElanMinDistance = 0.5f;
 	/** Sortie de ruée (× vitesse de course). */
 	static constexpr float LungeExitSpeedFactor = 0.5f;
-	/** Fréquence du ménage des marques expirées (s). */
-	static constexpr float MarkSweepSeconds = 1.f;
+	/** Hauteur des disques de coup (m, `hit_query.gd > disc`) : pas vertical de la recherche de cibles de l'ultime. */
+	static constexpr float DiscBandHeight = 2.4f;
 
 	void Configure(const FBSDemain9Config& InConfig);
 	const FBSDemain9Config& GetConfig() const { return Config; }
@@ -251,6 +267,15 @@ public:
 	FBSHeroStats Stats;
 	/** Ajoute un effet spécial d'objet (echo_marks, zero_point, unique_anchor_burst). */
 	void AddSpecial(const FString& Name) { Specials.Add(Name); }
+	/** Retire un exemplaire de l'effet ; faux s'il n'est pas porté. */
+	bool RemoveSpecial(const FString& Name);
+	/**
+	 * Reporte sur le corps les stats qu'il garde (max_health, armor, knockback_resist). Fait à chaque tick ; à appeler
+	 * après un changement hors tick si le HUD doit le voir tout de suite. PV max : `StatFormulas.apply_max_health_change`.
+	 */
+	void RefreshStats();
+	/** Gravité du personnage : `gravity_multiplier` × stat `gravity_mult`. */
+	float GravityScale() const { return Config.Body.GravityMultiplier * Stat(TEXT("gravity_mult"), 1.f); }
 	int32 SpecialCount(const FString& Name) const;
 
 	/** Avance d'un tick (1/60 s) ; World est appelé pendant le tick (requêtes, coups, déplacements imposés). */
@@ -264,11 +289,18 @@ public:
 	/**
 	 * Coup d'un ennemi (`hero_hurt.gd > on_damage`) : le corps décide (invulnérabilité, armure, super-armure, recul) ;
 	 * le kit ajoute la jauge (gain par tranche de 5 dégâts), coupe l'attaque, la charge et le Piqué s'il est étourdi.
+	 * Hors d'un tick, GetEvents() rend ensuite les seuls événements de ce coup (coupures, ancre effacée à la mort) ;
+	 * pendant un tick (IsTicking), ils s'ajoutent à ceux du tick.
 	 */
 	FBSHeroHurtResult ReceiveHit(const FBSHeroIncomingHit& Hit);
 
-	/** Réapparition : PV pleins, tout remis à zéro (la jauge est gardée, comme Godot). */
+	/**
+	 * Réapparition : PV pleins, tout remis à zéro (la jauge est gardée, comme Godot). GetEvents() rend ensuite ce qu'il
+	 * faut arrêter à l'écran (dash, charge, Piqué, échos, ancre, marques, ultime).
+	 */
 	void Reset();
+	/** Vrai pendant Tick : un coup reçu à ce moment laisse ses événements dans ceux du tick. */
+	bool IsTicking() const { return bTicking; }
 
 	/**
 	 * Un coup de ce héros a interrompu une préparation ennemie par son recul (F7, `Combat.events().interrupted`) :
@@ -359,6 +391,9 @@ private:
 	};
 
 	// --- Outils ---
+	void TickState(const FBSDemain9Input& In, IBSHeroWorld& World);
+	/** Coupe et signale tout ce qui est en cours (mort, réapparition). */
+	void StopEverything();
 	FBSDemain9EventData& Emit(EBSDemain9Event Type);
 	void EmitCue(EBSDemain9Cue Cue);
 	float Stat(const TCHAR* Name, float Default) const { return Stats.GetOr(Name, Default); }
@@ -417,6 +452,8 @@ private:
 	void MarkOutbound(const FVector& Start, const FVector& Finish, IBSHeroWorld& World);
 	void Mark(uint64 Id, float Duration, IBSHeroWorld& World);
 	void ClearAnchor();
+	/** Retire la marque I et le signale. */
+	void ClearMark(int32 I, bool bConsumed);
 	FBSKitHitResult KitHit(IBSHeroWorld& World, uint64 Id, float Damage, const FVector& Origin, const FString& Tag);
 	TArray<uint64> KitArea(IBSHeroWorld& World, const FVector& Center, float Radius, float Damage, const FString& Tag);
 	void OnMeleeHit(uint64 Id, bool bFinisher, IBSHeroWorld& World);
@@ -446,6 +483,7 @@ private:
 	FBSUltimateGauge Gauge;
 	FBSAttackRunner Runner;
 	TArray<FString> Specials;
+	bool bTicking = false;
 
 	TArray<FBSDemain9EventData> Events;
 	TArray<FBSDemain9HitRecord> Hits;
@@ -503,7 +541,6 @@ private:
 
 	// Kit (secondes, comme Godot : le jeu compte en secondes à pas fixe)
 	double ClockS = 0.0;
-	double MarkSweepIn = 1.0;
 	TArray<FMark> Marks;
 	double ReturnLeft = 0.0;
 	FVector Anchor = FVector(0, 0, 0);

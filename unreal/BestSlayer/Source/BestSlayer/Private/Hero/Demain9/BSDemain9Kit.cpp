@@ -110,7 +110,45 @@ void FBSDemain9Kit::Configure(const FBSDemain9Config& InConfig)
 	{
 		Crit->Def.Base = Config.CritChanceBase;
 	}
+	// `player.gd > _build_stat_block` : PV max et armure de la fiche remplacent aussi la base du catalogue
+	if (FBSStatValue* MaxHp = Stats.Find(TEXT("max_health")))
+	{
+		MaxHp->Def.Base = Config.Body.MaxHealth;
+	}
+	if (FBSStatValue* Armor = Stats.Find(TEXT("armor")))
+	{
+		Armor->Def.Base = Config.Body.Armor;
+	}
 	ResetState();
+}
+
+bool FBSDemain9Kit::RemoveSpecial(const FString& Name)
+{
+	for (int32 I = Specials.Num() - 1; I >= 0; --I)
+	{
+		if (Specials[I] == Name)
+		{
+			Specials.RemoveAt(I);
+			return true;
+		}
+	}
+	return false;
+}
+
+void FBSDemain9Kit::RefreshStats()
+{
+	Body.SetArmor(Stat(TEXT("armor"), Config.Body.Armor));
+	Body.SetKnockbackResist(Stat(TEXT("knockback_resist"), Config.Body.KnockbackResist));
+	const float OldMax = Body.GetMaxHealth();
+	const float NewMax = Stat(TEXT("max_health"), Config.Body.MaxHealth);
+	if (FMath::Abs(NewMax - OldMax) > 1e-3f)
+	{
+		Body.SetMaxHealth(NewMax, false);
+		if (NewMax > OldMax && !Body.IsDead())
+		{
+			Body.Heal(NewMax - OldMax); // F5 : les PV actuels suivent la hausse du maximum
+		}
+	}
 }
 
 int32 FBSDemain9Kit::SpecialCount(const FString& Name) const
@@ -128,8 +166,56 @@ int32 FBSDemain9Kit::SpecialCount(const FString& Name) const
 
 void FBSDemain9Kit::Reset()
 {
+	if (!bTicking)
+	{
+		Events.Reset();
+	}
+	StopEverything();
+	const TArray<FBSDemain9EventData> Stopped = Events;
+	RefreshStats();
 	Body.Reset();
 	ResetState();
+	Events = Stopped;
+}
+
+void FBSDemain9Kit::StopEverything()
+{
+	CancelAttack();
+	if (Body.IsDashing())
+	{
+		const FVector D = Body.GetDash().Direction;
+		Body.GetDash().Stop();
+		Emit(EBSDemain9Event::DashEnd).Dir = D;
+	}
+	const bool bHadEchoes = !Echoes.IsEmpty() || !UltEchoes.IsEmpty();
+	CancelMoves(true);
+	if (bHadEchoes)
+	{
+		Emit(EBSDemain9Event::EchoesCleared);
+	}
+	StrikeTicksLeft = 0;
+	PlungeRecover = 0;
+	if (ReturnLeft > 0.0)
+	{
+		ReturnLeft = 0.0;
+		ClearAnchor();
+	}
+	bAnchorHeld = false;
+	bAnchoredChain = false;
+	while (!Marks.IsEmpty())
+	{
+		ClearMark(Marks.Num() - 1, false);
+	}
+	if (IsCasting())
+	{
+		Emit(EBSDemain9Event::UltimateCancel);
+	}
+	UltWindupTicks = -1;
+	bUltReturn = false;
+	UltTargets.Reset();
+	UltEchoes.Reset();
+	ZeroPointEchoes = 0;
+	ZeroPointPool = 0.f;
 }
 
 void FBSDemain9Kit::ResetState()
@@ -166,7 +252,6 @@ void FBSDemain9Kit::ResetState()
 	DiveBounceCount = 0;
 	DiveHits.Reset();
 	bAnchoredChain = false;
-	MarkSweepIn = 1.0;
 	Marks.Reset();
 	ReturnLeft = 0.0;
 	bAnchorHeld = false;
@@ -218,6 +303,7 @@ FBSKitHitResult FBSDemain9Kit::Land(IBSHeroWorld& World, uint64 Id, FBSKitHit Hi
 	Rec.bCrit = R.bCrit;
 	Rec.bKilled = R.bKilled;
 	Rec.bArea = Hit.bArea;
+	Rec.bEmpowered = Body.IsEmpowered();
 	Rec.From = Hit.From;
 	// `hero_ultimate.gd > on_hit_landed` : jauge (sauf coups de l'ultime) ; `hero_progress.gd` : kill et Temps volé
 	Gauge.GainHit(Hit.Tag);
@@ -245,12 +331,20 @@ void FBSDemain9Kit::NotifyInterrupted()
 
 void FBSDemain9Kit::Tick(const FBSDemain9Input& In, IBSHeroWorld& World)
 {
+	bTicking = true;
+	TickState(In, World);
+	bTicking = false;
+}
+
+void FBSDemain9Kit::TickState(const FBSDemain9Input& In, IBSHeroWorld& World)
+{
 	Events.Reset();
 	Hits.Reset();
 	Feedback = FBSDemain9Feedback();
 	Move = FBSDemain9Move();
 	Pos = In.Position;
 	AimPitch = In.AimPitchDeg;
+	RefreshStats();
 	FVector V = In.Velocity;
 
 	// Fin du tick Godot précédent (après move_and_slide) : arrivée au sol du Piqué, contact au sol
@@ -455,7 +549,12 @@ float FBSDemain9Kit::HealCapacityNow() const
 
 FBSHeroHurtResult FBSDemain9Kit::ReceiveHit(const FBSHeroIncomingHit& Hit)
 {
+	if (!bTicking)
+	{
+		Events.Reset();
+	}
 	FBSHeroHitContext Ctx;
+	Ctx.IncomingMult = Stat(TEXT("damage_taken_mult"), 1.f);
 	Ctx.bAttacking = bAttacking && Config.bSuperArmor;
 	// Percée (ruée du dash) et préparation de l'ultime : invulnérables ; la ruée de l'Élan reste vulnérable
 	Ctx.bKitDodging = StrikeTicksLeft > 0 && Special == ESpecial::Dash;
@@ -465,25 +564,19 @@ FBSHeroHurtResult FBSDemain9Kit::ReceiveHit(const FBSHeroIncomingHit& Hit)
 	{
 		Gauge.TakeDamage(static_cast<float>(R.Taken));
 	}
-	if (R.bStaggered || R.bDied)
-	{
-		CancelAttack();
-		CancelMoves(R.bDied);
-	}
 	if (R.bDied)
 	{
 		// `hero_life.gd > die` : ruée coupée, kit remis à zéro (ancre, marques, ultime) ; la jauge est gardée
-		StrikeTicksLeft = 0;
-		PlungeRecover = 0;
-		ReturnLeft = 0.0;
-		bAnchorHeld = false;
-		Marks.Reset();
-		UltWindupTicks = -1;
-		bUltReturn = false;
-		UltTargets.Reset();
-		UltEchoes.Reset();
-		ZeroPointEchoes = 0;
-		ZeroPointPool = 0.f;
+		StopEverything();
+	}
+	else if (R.bStaggered)
+	{
+		CancelAttack();
+		CancelMoves(false);
+	}
+	if (R.bCancelledDash)
+	{
+		Emit(EBSDemain9Event::DashEnd).Dir = Body.GetDash().Direction;
 	}
 	return R;
 }
@@ -716,6 +809,15 @@ void FBSDemain9Kit::DealHits(int32 K, int32 N, IBSHeroWorld& World)
 	{
 		Emit(EBSDemain9Event::OrbReflected).Count = OrbCount;
 	}
+	if (HitCount > 0)
+	{
+		FBSDemain9EventData& E = Emit(EBSDemain9Event::Impact);
+		E.Step = ComboStepIndex;
+		E.Count = HitCount;
+		E.bFinisher = bFinisher;
+		E.bCrit = bAnyCrit;
+		E.Tag = bFinisher ? TEXT("finisher") : TEXT("combo");
+	}
 	if (HitCount + OrbCount > 0)
 	{
 		// Paliers de force de frappe : finisher > critique > coup
@@ -775,7 +877,7 @@ void FBSDemain9Kit::StartDash(const FBSDemain9Input& In)
 	ClearComboFlags();
 	const FVector Wanted = D9FlatOf(In.MoveDir);
 	const FVector Dir = Wanted.Size() > 0.1 ? Wanted.GetSafeNormal() : FacingDir;
-	if (!Body.TryDash(Dir, In.bGrounded, 1.f))
+	if (!Body.TryDash(Dir, In.bGrounded, Stat(TEXT("dash_cooldown_mult"), 1.f)))
 	{
 		return;
 	}
@@ -787,7 +889,7 @@ void FBSDemain9Kit::StartDash(const FBSDemain9Input& In)
 void FBSDemain9Kit::ProcessDash()
 {
 	// `hero_rush.gd > process_dash` : vitesse imposée, à plat (sans arrêt au mur pour Demain-9)
-	Move.Velocity = Body.DashVelocity();
+	Move.Velocity = Body.DashVelocity() * Stat(TEXT("dash_speed_mult"), 1.f);
 	Move.Velocity.Z = 0.0;
 	Move.bOverrideZ = true;
 	if (Body.TickDash(false))
@@ -801,8 +903,9 @@ void FBSDemain9Kit::EndDash()
 	Body.GetDash().Stop();
 	TicksSinceDash = 0;
 	const FVector D = Body.GetDash().Direction;
-	Move.Velocity.X = D.X * Config.Body.MoveSpeed;
-	Move.Velocity.Y = D.Y * Config.Body.MoveSpeed;
+	const float Speed = Config.Body.MoveSpeed * Stat(TEXT("move_speed_mult"), 1.f);
+	Move.Velocity.X = D.X * Speed;
+	Move.Velocity.Y = D.Y * Speed;
 	Emit(EBSDemain9Event::DashEnd).Dir = D;
 }
 
@@ -892,6 +995,11 @@ void FBSDemain9Kit::ProcessStrike(const FBSDemain9Input& In, IBSHeroWorld& World
 	{
 		// Paliers : critique > coup spécial lourd ; secousse et kick de finisher (percée et Élan)
 		bStrikeConnected = true;
+		FBSDemain9EventData& Hitting = Emit(EBSDemain9Event::Impact);
+		Hitting.Count = HitCount;
+		Hitting.bCrit = bAnyCrit;
+		Hitting.bCharge = Special == ESpecial::Charge;
+		Hitting.Tag = StrikeTag;
 		Feedback.Stop(bAnyCrit ? Config.HitstopCritMs : Config.HitstopHeavyMs);
 		Feedback.Shake(Config.ShakeFinisher);
 		Feedback.Kick(Config.KickFinisherM, AttackDirection);
@@ -954,7 +1062,7 @@ void FBSDemain9Kit::RefundDashCooldown(float Fraction)
 {
 	// `player.gd > refund_dash_cooldown` : rend une part de la recharge totale
 	FBSDashModel& D = Body.GetDash();
-	const int32 Refund = FMath::RoundToInt(static_cast<float>(D.CooldownTicksFor(1.f)) * Fraction);
+	const int32 Refund = FMath::RoundToInt(static_cast<float>(D.CooldownTicksFor(Stat(TEXT("dash_cooldown_mult"), 1.f))) * Fraction);
 	D.CooldownTicksLeft = FMath::Max(0, D.CooldownTicksLeft - Refund);
 }
 
@@ -1071,7 +1179,7 @@ void FBSDemain9Kit::ReleaseCharge(const FBSDemain9Input& In)
 	AttackDirection = Forward;
 	FBSDemain9EventData& E = Emit(EBSDemain9Event::ChargeRelease);
 	E.Dir = Forward;
-	E.Radius = Ratio;
+	E.Ratio = Ratio;
 	// `hero_moves.gd > _release_lunge` : valeurs [min, max] interpolées par la charge
 	bEchoOnStrikeEnd = Ratio >= 1.f && Config.bChargeEcho;
 	StartLunge(Forward, ESpecial::Charge, D9LerpRange(Config.ChargeDamageMin, Config.ChargeDamageMax, Ratio),
@@ -1084,7 +1192,11 @@ void FBSDemain9Kit::CancelMoves(bool bClearEchoes)
 {
 	CancelCharge();
 	HoldTicks = 0;
-	bDiving = false;
+	if (bDiving)
+	{
+		bDiving = false;
+		Emit(EBSDemain9Event::DiveEnd).Dir = DiveDir;
+	}
 	bEchoOnStrikeEnd = false;
 	if (bClearEchoes)
 	{
@@ -1107,6 +1219,7 @@ void FBSDemain9Kit::ScheduleHeelEcho(const FVector& Origin, const FVector& Dir, 
 	Echo.Tag = TEXT("talon_echo");
 	FBSDemain9EventData& E = Emit(EBSDemain9Event::EchoScheduled);
 	E.From = Origin;
+	E.To = Origin + Dir * Reach;
 	E.Dir = Dir;
 	E.Reach = Reach;
 	E.HalfAngleDeg = HalfAngle;
@@ -1312,6 +1425,7 @@ void FBSDemain9Kit::TickDive(IBSHeroWorld& World)
 	else if (DiveTicks >= Config.DiveMaxTicks)
 	{
 		bDiving = false;
+		Emit(EBSDemain9Event::DiveEnd).Dir = DiveDir;
 	}
 }
 
@@ -1360,12 +1474,12 @@ void FBSDemain9Kit::KitTick(IBSHeroWorld& World)
 {
 	ClockS += D9KitDt;
 	HealReserveValue = FMath::Min(HealCapacityNow(), HealReserveValue + static_cast<float>(D9KitDt) * Config.HealRegen);
-	MarkSweepIn -= D9KitDt;
-	if (MarkSweepIn <= 0.0)
+	for (int32 I = Marks.Num() - 1; I >= 0; --I)
 	{
-		MarkSweepIn = MarkSweepSeconds;
-		const double Now = ClockS;
-		Marks.RemoveAll([Now](const FMark& M) { return M.Until < Now; });
+		if (Marks[I].Until < ClockS)
+		{
+			ClearMark(I, false);
+		}
 	}
 	if (ReturnLeft > 0.0 && !bAnchorHeld)
 	{
@@ -1466,6 +1580,7 @@ void FBSDemain9Kit::KitUseSkill(const FVector& Direction, IBSHeroWorld& World)
 	FBSDemain9EventData& E = Emit(EBSDemain9Event::AnchorPlaced);
 	E.From = World.FloorPoint(Anchor);
 	E.Ticks = FMath::RoundToInt(static_cast<float>(ReturnLeft) * 60.f);
+	E.Dir = Direction;
 	const FVector Start = Pos;
 	StepBy(Direction * Config.SkillRange, World);
 	MarkOutbound(Start, Pos, World);
@@ -1474,6 +1589,15 @@ void FBSDemain9Kit::KitUseSkill(const FVector& Direction, IBSHeroWorld& World)
 void FBSDemain9Kit::ClearAnchor()
 {
 	Emit(EBSDemain9Event::AnchorCleared).From = Anchor;
+}
+
+void FBSDemain9Kit::ClearMark(int32 I, bool bConsumed)
+{
+	const uint64 Id = Marks[I].Id;
+	Marks.RemoveAt(I);
+	FBSDemain9EventData& E = Emit(EBSDemain9Event::MarkCleared);
+	E.TargetId = Id;
+	E.Count = bConsumed ? 1 : 0;
 }
 
 void FBSDemain9Kit::StepBy(const FVector& Offset, IBSHeroWorld& World)
@@ -1527,6 +1651,7 @@ void FBSDemain9Kit::SetMark(uint64 Id, double Until, IBSHeroWorld& World)
 	}
 	FBSDemain9EventData& E = Emit(EBSDemain9Event::MarkPlaced);
 	E.TargetId = Id;
+	E.Ticks = FMath::Max(0, FMath::RoundToInt(static_cast<float>((Until - ClockS) * 60.0)));
 	FVector Feet;
 	if (World.TargetFeet(Id, Feet))
 	{
@@ -1585,6 +1710,7 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 	FBSDemain9EventData& Ret = Emit(EBSDemain9Event::Return);
 	Ret.From = Start;
 	Ret.To = Finish;
+	Ret.Dir = FacingDir;
 	if (SpecialCount(TEXT("unique_anchor_burst")) > 0)
 	{
 		Ret.Radius = Config.AnchorBurstRadius;
@@ -1620,7 +1746,10 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 		}
 		if (bMarked)
 		{
-			Marks.RemoveAll([Id](const FMark& M) { return M.Id == Id; });
+			for (int32 I = Marks.Num() - 1; I >= 0; --I)
+			{
+				if (Marks[I].Id == Id) { ClearMark(I, true); }
+			}
 			bMarkedHit = true;
 		}
 	}
@@ -1770,7 +1899,12 @@ TArray<uint64> FBSDemain9Kit::UltimateTargets(IBSHeroWorld& World, float Reach) 
 {
 	// Cibles vivantes les plus proches du point d'incantation (distance 3D aux pieds), puis par identifiant
 	TArray<uint64> Found;
-	World.QueryDisc(UltOrigin, Reach, Found);
+	// Godot parcourt tous les ennemis vivants en distance 3D : disques empilés sur toute la hauteur, puis tri exact
+	const int32 Bands = FMath::CeilToInt(Reach / DiscBandHeight);
+	for (int32 B = -Bands; B <= Bands; ++B)
+	{
+		World.QueryDisc(UltOrigin + FVector(0, 0, B * DiscBandHeight), Reach, Found);
+	}
 	TArray<uint64> Ids;
 	TArray<double> Dist;
 	for (const uint64 Id : Found)
@@ -1830,6 +1964,7 @@ void FBSDemain9Kit::TickUltimateTravel(IBSHeroWorld& World)
 			FBSDemain9EventData& E = Emit(EBSDemain9Event::UltimateStrike);
 			E.TargetId = Id;
 			E.To = At;
+			E.Dir = FacingDir;
 			KitHit(World, Id, UltEchoDamage, Pos, TEXT("appui"));
 			UltEchoes.Add(At);
 			if (SpecialCount(TEXT("zero_point")) > 0)

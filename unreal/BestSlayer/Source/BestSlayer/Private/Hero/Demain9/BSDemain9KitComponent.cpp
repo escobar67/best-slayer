@@ -33,6 +33,8 @@ namespace
 	constexpr double D9WallGap = 0.08;
 	constexpr double D9FloorUp = 0.5;
 	constexpr double D9FloorDown = 6.0;
+	/** Un ennemi qui colle le héros ne le laisse pas traversable plus longtemps que ça (ticks). */
+	constexpr int32 D9PassThroughMaxWait = 30;
 }
 
 void FBSDemain9PresentationTick::ExecuteTick(float DeltaTime, ELevelTick TickType, ENamedThreads::Type CurrentThread,
@@ -220,11 +222,24 @@ void UBSDemain9KitComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	// Simulation à pas fixe de 60 Hz, comme le jeu Godot (les durées des JSON sont en ticks)
 	Accumulator = FMath::Min(Accumulator + DeltaTime, D9MaxCatchUp);
 	SubTickOffset = FVector::ZeroVector;
+	FrameVelocitySum = FVector::ZeroVector;
+	FrameTicks = 0;
 	while (Accumulator >= D9SimStep)
 	{
 		StepSimulation();
 		Accumulator -= D9SimStep;
 	}
+	UCharacterMovementComponent* Cmc = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
+	if (Cmc && FrameTicks > 1)
+	{
+		// Sous 60 images/s, le déplacement de l'image est celui de tous ses ticks, pas du dernier seulement
+		KitVelocity = Cmc->Velocity;
+		const FVector Mean = FrameVelocitySum / static_cast<double>(FrameTicks);
+		Cmc->Velocity = FVector(Mean.X, Mean.Y, KitVelocity.Z);
+		SentVelocity = Cmc->Velocity;
+		bSentAverage = true;
+	}
+	CastCamera.Step(DeltaTime);
 	SubTickOffset = FVector::ZeroVector;
 	Shake.Step(DeltaTime);
 	UpdateFacing(DeltaTime);
@@ -264,6 +279,16 @@ void UBSDemain9KitComponent::StepSimulation()
 	In.Position = FeetMeters() + SubTickOffset;
 	In.bGrounded = Cmc ? Cmc->IsMovingOnGround() : true;
 	In.Velocity = Cmc ? Cmc->Velocity / D9Cm : FVector::ZeroVector;
+	if (bSentAverage)
+	{
+		bSentAverage = false;
+		if (Cmc && (Cmc->Velocity - SentVelocity).SizeSquared2D() < 1.0)
+		{
+			// Rien n'a freiné le héros : le kit repart de sa propre vitesse, pas de la moyenne de l'image
+			In.Velocity.X = KitVelocity.X / D9Cm;
+			In.Velocity.Y = KitVelocity.Y / D9Cm;
+		}
+	}
 
 	KnockInterrupts = 0;
 	Kit.Tick(In, *this);
@@ -288,9 +313,14 @@ void UBSDemain9KitComponent::StepSimulation()
 			Owner->SetActorLocation(TickMove.TeleportTo * D9Cm + FVector(0.0, 0.0, Half), false, nullptr, ETeleportType::TeleportPhysics);
 		}
 		SubTickOffset = FVector::ZeroVector;
+		FrameVelocitySum = FVector::ZeroVector; // l'avance d'avant la pose ne compte plus
 	}
 	if (Cmc)
 	{
+		if (bConfigureCharacterMovement)
+		{
+			Cmc->GravityScale = Kit.GravityScale();
+		}
 		FVector V = TickMove.Velocity * D9Cm;
 		if (!TickMove.bOverrideZ)
 		{
@@ -304,6 +334,8 @@ void UBSDemain9KitComponent::StepSimulation()
 	}
 	// Deux ticks dans la même image : le second part de là où le premier a mené le héros
 	SubTickOffset += FVector(TickMove.Velocity.X, TickMove.Velocity.Y, 0.0) * D9SimStep;
+	FrameVelocitySum += FVector(TickMove.Velocity.X, TickMove.Velocity.Y, 0.0) * D9Cm;
+	++FrameTicks;
 
 	PlayFeedback(TickFeedback);
 	for (const FBSDemain9HitRecord& Record : TickHits)
@@ -316,28 +348,54 @@ void UBSDemain9KitComponent::StepSimulation()
 		Info.bArea = Record.bArea;
 		Info.Tag = FName(*Record.Tag);
 		Info.DamageType = FName(*Record.DamageType);
-		FVector Feet;
-		if (TargetFeet(Record.Target, Feet))
+		Info.bEmpowered = Record.bEmpowered;
+		if (Info.Target)
 		{
-			const FVector Away(Feet.X - Record.From.X, Feet.Y - Record.From.Y, 0.0);
+			FCandidate Shape;
+			ShapeOf(*Info.Target, Shape);
+			const FVector Away(Shape.Feet.X - Record.From.X, Shape.Feet.Y - Record.From.Y, 0.0);
 			Info.Direction = Away.IsNearlyZero() ? Kit.AttackDir() : Away.GetSafeNormal();
+			Info.ImpactPoint = (Shape.Feet + FVector(0.0, 0.0, Shape.Height * 0.5) - Info.Direction * Shape.Radius) * D9Cm;
 		}
-		Info.SoundEvent = Sfx.FindRef(TEXT("impact"));
 		OnDemain9HitBP.Broadcast(Info);
 	}
-	for (const FBSDemain9EventData& E : TickEvents)
-	{
-		if (E.Type == EBSDemain9Event::SwingStart || E.Type == EBSDemain9Event::LungeStart || E.Type == EBSDemain9Event::DiveStart
-			|| E.Type == EBSDemain9Event::AnchorPlaced || E.Type == EBSDemain9Event::UltimateStrike)
-		{
-			bSnapFacing = true; // le corps se tourne d'un coup vers l'action qui part
-		}
-		OnDemain9EventBP.Broadcast(ToInfo(E));
-	}
+	PublishEvents(TickEvents);
 	if (Kit.IsDead() && !bDeathAnnounced)
 	{
 		bDeathAnnounced = true;
 		OnHeroDiedBP.Broadcast();
+	}
+}
+
+void UBSDemain9KitComponent::PublishEvents(const TArray<FBSDemain9EventData>& List)
+{
+	for (const FBSDemain9EventData& E : List)
+	{
+		switch (E.Type)
+		{
+		case EBSDemain9Event::SwingStart:
+		case EBSDemain9Event::LungeStart:
+		case EBSDemain9Event::DiveStart:
+		case EBSDemain9Event::AnchorPlaced:
+		case EBSDemain9Event::Return:
+		case EBSDemain9Event::UltimateStrike:
+			// Le corps se tourne d'un coup vers l'action qui part, même stick tenu ailleurs
+			bSnapFacing = true;
+			SnapDirection = E.Dir;
+			break;
+		case EBSDemain9Event::UltimateWindup:
+			CastCamera.Begin(static_cast<float>(E.Ticks) * FBSDemain9Kit::TickSeconds, KitConfig);
+			break;
+		case EBSDemain9Event::UltimateRelease:
+			CastCamera.Release();
+			break;
+		case EBSDemain9Event::UltimateCancel:
+			CastCamera.Cancel();
+			break;
+		default:
+			break;
+		}
+		OnDemain9EventBP.Broadcast(ToInfo(E));
 	}
 }
 
@@ -351,6 +409,7 @@ FBSDemain9EventInfo UBSDemain9KitComponent::ToInfo(const FBSDemain9EventData& E)
 	Info.bPause = E.bPause;
 	Info.bCharge = E.bCharge;
 	Info.bDisc = E.bDisc;
+	Info.bCrit = E.bCrit;
 	Info.ActiveIndex = E.ActiveIndex;
 	Info.ActiveCount = E.ActiveCount;
 	Info.Ticks = E.Ticks;
@@ -362,6 +421,7 @@ FBSDemain9EventInfo UBSDemain9KitComponent::ToInfo(const FBSDemain9EventData& E)
 	Info.HalfAngleDeg = E.HalfAngleDeg;
 	Info.RadiusCm = E.Radius * static_cast<float>(D9Cm);
 	Info.PitchDeg = E.PitchDeg;
+	Info.ChargeRatio = E.Ratio;
 	Info.TargetActor = E.TargetId != 0 ? FindActor(E.TargetId) : nullptr;
 	Info.Tag = FName(*E.Tag);
 	Info.SoundEvent = SoundFor(E);
@@ -372,13 +432,19 @@ FName UBSDemain9KitComponent::SoundFor(const FBSDemain9EventData& E) const
 {
 	switch (E.Type)
 	{
-	case EBSDemain9Event::SwingStart:
+	case EBSDemain9Event::SwingActive:
+		if (E.ActiveIndex != 1)
+		{
+			return NAME_None; // le souffle part avec la lame, une fois par coup
+		}
 		// `hero_hit_present.gd` demande « spin » pour le talon à retardement ; absent de la fiche, il prend le finisher
-		if (E.bPause && Sfx.Contains(TEXT("spin")))
+		if (Kit.IsPauseVariant() && Sfx.Contains(TEXT("spin")))
 		{
 			return Sfx.FindRef(TEXT("spin"));
 		}
 		return Sfx.FindRef(E.bFinisher ? TEXT("finisher") : TEXT("swing"));
+	case EBSDemain9Event::Impact:
+		return Sfx.FindRef(TEXT("impact"));
 	case EBSDemain9Event::OrbReflected:
 		return FName(TEXT("reflect"));
 	case EBSDemain9Event::DashStart:
@@ -435,6 +501,25 @@ AActor* UBSDemain9KitComponent::FindActor(uint64 Key) const
 	return Found ? Found->Get() : nullptr;
 }
 
+void UBSDemain9KitComponent::ShapeOf(const AActor& Target, FCandidate& Out)
+{
+	const ACharacter* TargetCharacter = Cast<ACharacter>(&Target);
+	if (const UCapsuleComponent* Capsule = TargetCharacter ? TargetCharacter->GetCapsuleComponent() : nullptr)
+	{
+		const double Half = Capsule->GetScaledCapsuleHalfHeight();
+		Out.Feet = (Target.GetActorLocation() - FVector(0.0, 0.0, Half)) / D9Cm;
+		Out.Radius = Capsule->GetScaledCapsuleRadius() / static_cast<float>(D9Cm);
+		Out.Height = static_cast<float>(2.0 * Half / D9Cm);
+		return;
+	}
+	FVector Origin;
+	FVector Extent;
+	Target.GetActorBounds(true, Origin, Extent);
+	Out.Feet = (Origin - FVector(0.0, 0.0, Extent.Z)) / D9Cm;
+	Out.Radius = static_cast<float>(FMath::Max(Extent.X, Extent.Y) / D9Cm);
+	Out.Height = static_cast<float>(2.0 * Extent.Z / D9Cm);
+}
+
 void UBSDemain9KitComponent::Gather(const FVector& CenterMeters, float RadiusMeters, bool bProjectiles,
 	TArray<FCandidate>& OutCandidates) const
 {
@@ -468,23 +553,7 @@ void UBSDemain9KitComponent::Gather(const FVector& CenterMeters, float RadiusMet
 		FCandidate& Candidate = OutCandidates.AddDefaulted_GetRef();
 		Candidate.Key = Key;
 		Candidate.bProjectile = bProjectiles;
-		const ACharacter* TargetCharacter = Cast<ACharacter>(A);
-		if (const UCapsuleComponent* Capsule = TargetCharacter ? TargetCharacter->GetCapsuleComponent() : nullptr)
-		{
-			const double Half = Capsule->GetScaledCapsuleHalfHeight();
-			Candidate.Feet = (A->GetActorLocation() - FVector(0.0, 0.0, Half)) / D9Cm;
-			Candidate.Radius = Capsule->GetScaledCapsuleRadius() / static_cast<float>(D9Cm);
-			Candidate.Height = static_cast<float>(2.0 * Half / D9Cm);
-		}
-		else
-		{
-			FVector Origin;
-			FVector Extent;
-			A->GetActorBounds(true, Origin, Extent);
-			Candidate.Feet = (Origin - FVector(0.0, 0.0, Extent.Z)) / D9Cm;
-			Candidate.Radius = static_cast<float>(FMath::Max(Extent.X, Extent.Y) / D9Cm);
-			Candidate.Height = static_cast<float>(2.0 * Extent.Z / D9Cm);
-		}
+		ShapeOf(*A, Candidate);
 	}
 }
 
@@ -596,12 +665,9 @@ bool UBSDemain9KitComponent::TargetFeet(uint64 Id, FVector& OutFeet) const
 	{
 		return false;
 	}
-	double Half = 0.0;
-	if (const ACharacter* TargetCharacter = Cast<ACharacter>(A); TargetCharacter && TargetCharacter->GetCapsuleComponent())
-	{
-		Half = TargetCharacter->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-	}
-	OutFeet = (A->GetActorLocation() - FVector(0.0, 0.0, Half)) / D9Cm;
+	FCandidate Shape;
+	ShapeOf(*A, Shape);
+	OutFeet = Shape.Feet;
 	return true;
 }
 
@@ -612,7 +678,9 @@ bool UBSDemain9KitComponent::TargetCenter(uint64 Id, FVector& OutCenter) const
 	{
 		return false;
 	}
-	OutCenter = A->GetActorLocation() / D9Cm;
+	FCandidate Shape;
+	ShapeOf(*A, Shape);
+	OutCenter = Shape.Feet + FVector(0.0, 0.0, Shape.Height * 0.5);
 	return true;
 }
 
@@ -734,11 +802,43 @@ int32 UBSDemain9KitComponent::BlockProjectilesInBox(const FVector& OriginFeet, c
 	return 0; // Bastion de Brèche : sans objet pour Demain-9
 }
 
-void UBSDemain9KitComponent::SetPassThrough(bool bPass)
+bool UBSDemain9KitComponent::OverlapsTarget() const
+{
+	const UCapsuleComponent* Capsule = Character.IsValid() ? Character->GetCapsuleComponent() : nullptr;
+	if (!Capsule)
+	{
+		return false;
+	}
+	const FVector Feet = FeetMeters();
+	const float HeroRadius = Capsule->GetScaledCapsuleRadius() / static_cast<float>(D9Cm);
+	const double HeroHeight = 2.0 * Capsule->GetScaledCapsuleHalfHeight() / D9Cm;
+	TArray<FCandidate> Near;
+	Gather(Feet, HeroRadius, false, Near);
+	for (const FCandidate& T : Near)
+	{
+		const double Reach = HeroRadius + T.Radius;
+		if ((T.Feet - Feet).SizeSquared2D() < Reach * Reach && T.Feet.Z < Feet.Z + HeroHeight && T.Feet.Z + T.Height > Feet.Z)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void UBSDemain9KitComponent::SetPassThrough(bool bPass, bool bForce)
 {
 	UCapsuleComponent* Capsule = Character.IsValid() ? Character->GetCapsuleComponent() : nullptr;
+	if (bPass)
+	{
+		PassThroughWait = 0;
+	}
 	if (!Capsule || bPass == bPassThrough)
 	{
+		return;
+	}
+	if (!bPass && !bForce && PassThroughWait < D9PassThroughMaxWait && OverlapsTarget())
+	{
+		++PassThroughWait; // redevenir solide dans un ennemi éjecterait le héros : on attend d'en être sorti
 		return;
 	}
 	if (bPass)
@@ -794,6 +894,8 @@ float UBSDemain9KitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	Incoming.bSoft = Packet.bSoft;
 	Incoming.SourceId = Source ? static_cast<uint64>(Source->GetUniqueID()) : 0;
 	const FBSHeroHurtResult R = Kit.ReceiveHit(Incoming);
+	// Copie : un abonné peut provoquer un autre coup. Pendant un tick, StepSimulation diffuse ces événements lui-même
+	const TArray<FBSDemain9EventData> HurtEvents = Kit.IsTicking() ? TArray<FBSDemain9EventData>() : Kit.GetEvents();
 	if (R.Taken > 0)
 	{
 		StartHitstop(R.HitstopMs, TArray<uint64>());
@@ -802,13 +904,7 @@ float UBSDemain9KitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 			Shake.Add(R.Trauma);
 		}
 	}
-	if (R.bCancelledAttack)
-	{
-		FBSDemain9EventData Cancel;
-		Cancel.Type = EBSDemain9Event::AttackCancelled;
-		Cancel.Dir = Kit.AttackDir();
-		OnDemain9EventBP.Broadcast(ToInfo(Cancel));
-	}
+	PublishEvents(HurtEvents);
 	if (R.Taken > 0 || R.bReadDodge)
 	{
 		FBSHeroHurtInfo Info;
@@ -835,17 +931,62 @@ void UBSDemain9KitComponent::ResetKit()
 	SubTickOffset = FVector::ZeroVector;
 	bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false;
 	bDeathAnnounced = false;
-	bSnapFacing = false;
+	bSentAverage = false;
 	DashFov = 0.f;
-	KnownTargets.Reset();
-	SetPassThrough(false);
+	SetPassThrough(false, true);
 	Kit.Reset();
+	const TArray<FBSDemain9EventData> StopEvents = Kit.GetEvents();
+	PublishEvents(StopEvents); // dash, charge, échos, ancre, marques, ultime : tout s'efface à l'écran
+	KnownTargets.Reset();
+	CastCamera.Cancel();
+	bSnapFacing = false;
 	Hitstop = FBSHitstopModel(Presentation.HitstopBudgetMs);
 	Shake.Trauma = 0.f;
 	Kick = FBSCameraKickModel();
 	Kick.InS = Presentation.KickInS;
 	Kick.OutS = Presentation.KickOutS;
 	UpdateBlink();
+}
+
+bool UBSDemain9KitComponent::AddStatModifier(FName StatName, EBSDemain9StatLayer StatLayer, float Amount, FName FromSource)
+{
+	const bool bKnown = Kit.Stats.AddModifier(StatName.ToString(), static_cast<EBSStatLayer>(static_cast<uint8>(StatLayer)), Amount,
+		FromSource.ToString());
+	if (!bKnown)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Demain-9 : stat inconnue « %s » (source %s)"), *StatName.ToString(), *FromSource.ToString());
+	}
+	Kit.RefreshStats();
+	return bKnown;
+}
+
+void UBSDemain9KitComponent::AddSpecialEffect(FName EffectName, FName FromSource)
+{
+	SpecialSources.Emplace(EffectName.ToString(), FromSource);
+	Kit.AddSpecial(EffectName.ToString());
+}
+
+void UBSDemain9KitComponent::RemoveAugmentSource(FName FromSource)
+{
+	Kit.Stats.RemoveSource(FromSource.ToString());
+	for (int32 i = SpecialSources.Num() - 1; i >= 0; --i)
+	{
+		if (SpecialSources[i].Value == FromSource)
+		{
+			Kit.RemoveSpecial(SpecialSources[i].Key);
+			SpecialSources.RemoveAt(i);
+		}
+	}
+	Kit.RefreshStats();
+}
+
+bool UBSDemain9KitComponent::GetUltimateCamera(float& OutFovDeg, float& OutArmCm) const
+{
+	const float Motion = FMath::Clamp(ScreenShakeSetting, 0.f, 1.f);
+	const FVector2D Offset = CastCamera.Offset() * static_cast<double>(Motion);
+	OutFovDeg = static_cast<float>(Offset.X);
+	OutArmCm = static_cast<float>(Offset.Y * D9Cm);
+	return Motion > 0.f && CastCamera.Phase != FBSDemain9CastCamera::EPhase::Idle;
 }
 
 bool UBSDemain9KitComponent::GetAnchor(FVector& OutPointCm, float& OutRatio) const
@@ -1038,7 +1179,7 @@ void UBSDemain9KitComponent::UpdateFacing(float DeltaTime)
 	{
 		return;
 	}
-	const float TargetYaw = BSHitGeometry::YawFromDir(Kit.Facing());
+	const float TargetYaw = BSHitGeometry::YawFromDir(bSnapFacing ? SnapDirection : Kit.Facing());
 	FRotator Rot = Owner->GetActorRotation();
 	if (bSnapFacing)
 	{

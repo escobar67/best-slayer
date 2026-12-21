@@ -8,6 +8,7 @@
 #include "Engine/EngineTypes.h"
 #include "Hero/Common/BSFlatJson.h"
 #include "Hero/Common/BSHeroWorld.h"
+#include "Hero/Demain9/BSDemain9CastCamera.h"
 #include "Hero/Demain9/BSDemain9Kit.h"
 #include "Math/RandomStream.h"
 #include "BSDemain9KitComponent.generated.h"
@@ -20,9 +21,9 @@ UENUM(BlueprintType)
 enum class EBSDemain9EventKind : uint8
 {
 	SwingStart, SwingActive, SwingEnd, OrbReflected, AttackCancelled, DashStart, DashEnd, Jump, LungeStart, LungeEnd,
-	ChargeStart, ChargeReady, ChargeFull, ChargeRelease, ChargeCancel, DiveStart, DiveBounce, DiveLand, EchoScheduled,
-	EchoFired, AnchorPlaced, AnchorCleared, Step, Return, MarkPlaced, UltimateWindup, UltimateRelease, UltimateStrike,
-	UltimateEcho, ZeroPoint, UltimateLand, Cue
+	ChargeStart, ChargeReady, ChargeFull, ChargeRelease, ChargeCancel, DiveStart, DiveBounce, DiveLand, DiveEnd,
+	EchoScheduled, EchoFired, EchoesCleared, AnchorPlaced, AnchorCleared, Step, Return, MarkPlaced, MarkCleared, Impact, UltimateWindup, UltimateRelease, UltimateStrike,
+	UltimateEcho, ZeroPoint, UltimateLand, UltimateCancel, Cue
 };
 static_assert(static_cast<uint8>(EBSDemain9EventKind::Cue) == static_cast<uint8>(EBSDemain9Event::Cue),
 	"EBSDemain9EventKind doit suivre l'ordre de EBSDemain9Event");
@@ -36,6 +37,12 @@ enum class EBSDemain9CueKind : uint8
 };
 static_assert(static_cast<uint8>(EBSDemain9CueKind::ReserveRefill) == static_cast<uint8>(EBSDemain9Cue::ReserveRefill),
 	"EBSDemain9CueKind doit suivre l'ordre de EBSDemain9Cue");
+
+/** Couche d'un modificateur de stat (miroir Blueprint de EBSStatLayer, même ordre) : (base + Flat) × (1 + Add) × Mult. */
+UENUM(BlueprintType)
+enum class EBSDemain9StatLayer : uint8 { Flat, Add, Mult };
+static_assert(static_cast<uint8>(EBSDemain9StatLayer::Mult) == static_cast<uint8>(EBSStatLayer::Mult),
+	"EBSDemain9StatLayer doit suivre l'ordre de EBSStatLayer");
 
 /** Événement du kit pour l'animation, les sons, les VFX et le HUD (positions en cm). */
 USTRUCT(BlueprintType)
@@ -53,11 +60,13 @@ struct BESTSLAYER_API FBSDemain9EventInfo
 	/** Ruée de l'Élan (et non percée). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") bool bCharge = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") bool bDisc = false;
+	/** Au moins un critique dans le groupe (Impact). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") bool bCrit = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") int32 ActiveIndex = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") int32 ActiveCount = 0;
-	/** Durée en ticks de 60 Hz (écho posé, ancre). */
+	/** Durée en ticks de 60 Hz (écho posé, ancre, marque). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") int32 Ticks = 0;
-	/** Cibles touchées (écho, retour) ou orbes renvoyées. */
+	/** Cibles touchées (Impact, écho, retour), orbes renvoyées, ou 1 si la marque est consommée (MarkCleared). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") int32 Count = 0;
 	/** Axe à plat (unitaire). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") FVector Direction = FVector::ForwardVector;
@@ -67,6 +76,8 @@ struct BESTSLAYER_API FBSDemain9EventInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") float HalfAngleDeg = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") float RadiusCm = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") float PitchDeg = 0.f;
+	/** Part de charge de l'Élan relâché, 0..1 (ChargeRelease). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") float ChargeRatio = 0.f;
 	/** Cible marquée ou frappée par l'appui de l'ultime. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") TObjectPtr<AActor> TargetActor = nullptr;
 	/** Étiquette Godot de l'écho (talon_echo, elan_echo, elan_inverse, paradoxe). */
@@ -75,7 +86,7 @@ struct BESTSLAYER_API FBSDemain9EventInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") FName SoundEvent;
 };
 
-/** Coup de Demain-9 qui a porté (chiffres de dégâts, étincelles violettes de la Faille, son d'impact). */
+/** Coup de Demain-9 qui a porté (chiffres de dégâts, étincelles violettes de la Faille). Le son est porté par l'événement Impact. */
 USTRUCT(BlueprintType)
 struct BESTSLAYER_API FBSDemain9HitInfo
 {
@@ -86,14 +97,16 @@ struct BESTSLAYER_API FBSDemain9HitInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") bool bCrit = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") bool bKilled = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") bool bArea = false;
-	/** Étiquette Godot du coup (finisher, aller_retour, retour, retour_marque, echo_step, paradoxe…). */
+	/** Étiquette Godot du coup (combo, finisher, dash_attack, elan, pique, aller, retour, retour_marque, appui, echo, paradoxe…). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") FName Tag;
 	/** Type de dégâts (« physique » pour le combo, « faille » pour le kit) : code couleur. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") FName DamageType;
 	/** Direction du coup à plat (de l'origine vers la cible). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") FVector Direction = FVector::ForwardVector;
-	/** Son d'impact (`sfx.impact`). */
-	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") FName SoundEvent;
+	/** Coup renforcé par une esquive lue. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") bool bEmpowered = false;
+	/** Point d'impact à la surface de la cible, à mi-hauteur du corps (cm). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") FVector ImpactPoint = FVector::ZeroVector;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnDemain9EventBP, const FBSDemain9EventInfo&, Event);
@@ -133,7 +146,8 @@ struct TStructOpsTypeTraits<FBSDemain9PresentationTick> : public TStructOpsTypeT
  *
  * Contrat d'animation (clips à fournir par le fil animation, aucun branchement ici) : SwingStart (Step 0, 1, 2 ;
  * bPause = talon), LungeStart (percée / Élan), ChargeStart → ChargeRelease (pose de charge), DiveStart / DiveBounce /
- * DiveLand, AnchorPlaced (saut aller), Return (retour), UltimateWindup / UltimateStrike / UltimateLand, DashStart, Jump.
+ * DiveLand / DiveEnd (coupé), AnchorPlaced (saut aller), Return (retour), UltimateWindup / UltimateStrike / UltimateLand /
+ * UltimateCancel, DashStart, Jump. AttackCancelled, ChargeCancel, DiveEnd arrivent aussi hors tick (coup reçu, réapparition).
  */
 UCLASS(ClassGroup = (BestSlayer), meta = (BlueprintSpawnableComponent))
 class BESTSLAYER_API UBSDemain9KitComponent : public UActorComponent, public IBSHeroWorld
@@ -202,6 +216,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")
 	void ResetKit();
 
+	// --- Augments et objets, par source (nom de la carte ou de l'objet) ---
+	/** Ajoute un modificateur de stat (`stats.json`) ; faux si la stat est inconnue. Appliqué tout de suite. */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")
+	bool AddStatModifier(FName StatName, EBSDemain9StatLayer StatLayer, float Amount, FName FromSource);
+	/** Ajoute un effet spécial (`echo_marks`, `zero_point`, `unique_anchor_burst`). */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")
+	void AddSpecialEffect(FName EffectName, FName FromSource);
+	/** Retire les modificateurs et les effets spéciaux d'une source. */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")
+	void RemoveAugmentSource(FName FromSource);
+
 	// --- Lecture (animation, HUD) ---
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Demain-9") bool IsConfigured() const { return bConfigured; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Demain-9") bool IsAttacking() const { return Kit.IsAttacking(); }
@@ -237,6 +262,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Demain-9") FVector GetCameraFeedback(FRotator CameraRotation) const;
 	/** Supplément de champ de vision pendant le dash (degrés). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Demain-9") float GetDashFovKick() const { return DashFov; }
+	/**
+	 * Plan d'ultime (`cast_camera.gd`) à ajouter à la caméra : champ de vision (degrés) et longueur du bras (cm). Tant
+	 * qu'il est actif (renvoie vrai), le champ de vision doit suivre vite (Godot : lissage à 40/s), l'éjection est franche.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Demain-9") bool GetUltimateCamera(float& OutFovDeg, float& OutArmCm) const;
 
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Demain-9") FBSOnDemain9EventBP OnDemain9EventBP;
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Demain-9") FBSOnDemain9HitBP OnDemain9HitBP;
@@ -334,6 +364,10 @@ private:
 	template <typename TTest>
 	void Collect(const FVector& Ref, float RadiusMeters, bool bProjectiles, TTest Test, TArray<uint64>& Out) const;
 	AActor* FindActor(uint64 Key) const;
+	/** Pieds, rayon et hauteur (m) d'une cible : sa capsule, sinon ses bornes de collision. */
+	static void ShapeOf(const AActor& Target, FCandidate& Out);
+	/** Suites d'un lot d'événements (rotation d'un coup, caméra d'ultime), puis diffusion Blueprint. */
+	void PublishEvents(const TArray<FBSDemain9EventData>& List);
 	FVector FeetMeters() const;
 	float AssistedAimYaw() const;
 	FBSDemain9EventInfo ToInfo(const FBSDemain9EventData& E) const;
@@ -345,7 +379,9 @@ private:
 	void ReleaseFrozen();
 	void UpdateFacing(float DeltaTime);
 	/** Dash, ruées, Piqué, Aller-retour et ultime traversent les ennemis (jamais les murs). */
-	void SetPassThrough(bool bPass);
+	void SetPassThrough(bool bPass, bool bForce = false);
+	/** Le corps du héros recouvre un ennemi (fin de dash dans une cible). */
+	bool OverlapsTarget() const;
 	void UpdateBlink();
 	FVector2D KickScreenDir(const FVector& WorldDir) const;
 	double NowSeconds() const;
@@ -353,6 +389,8 @@ private:
 
 	FBSDemain9Kit Kit;
 	FBSDemain9Config KitConfig;
+	/** Effets spéciaux portés : (effet, source). */
+	TArray<TPair<FString, FName>> SpecialSources;
 	FPresentation Presentation;
 	/** `heroes/demain_9.json > sfx` : clé du jeu → événement sonore (`audio.json`). */
 	TMap<FString, FName> Sfx;
@@ -363,6 +401,7 @@ private:
 	FBSHitstopModel Hitstop;
 	FBSShakeModel Shake;
 	FBSCameraKickModel Kick;
+	FBSDemain9CastCamera CastCamera;
 	mutable float LastCameraYaw = 0.f;
 	mutable bool bHasCameraYaw = false;
 	TArray<FFrozenMesh> Frozen;
@@ -378,13 +417,23 @@ private:
 	TWeakObjectPtr<ACharacter> Character;
 	bool bConfigured = false;
 	bool bSnapFacing = false;
+	/** Direction de l'action qui vient de partir : le corps s'y tourne d'un coup, puis reprend sa rotation lissée. */
+	FVector SnapDirection = FVector::ForwardVector;
 	bool bPassThrough = false;
+	/** Ticks passés à attendre de sortir d'un ennemi avant de redevenir solide. */
+	int32 PassThroughWait = 0;
 	TEnumAsByte<ECollisionResponse> PawnResponseAtRest = ECR_Block;
 	bool bDeathAnnounced = false;
 	bool bBlinkHidden = false;
 	float DashFov = 0.f;
 	double Accumulator = 0.0;
 	FVector SubTickOffset = FVector::ZeroVector;
+	/** Plusieurs ticks dans une image : CharacterMovement reçoit leur vitesse moyenne, le kit garde la dernière. */
+	FVector FrameVelocitySum = FVector::ZeroVector;
+	int32 FrameTicks = 0;
+	FVector SentVelocity = FVector::ZeroVector;
+	FVector KitVelocity = FVector::ZeroVector;
+	bool bSentAverage = false;
 
 	bool bPendingAttack = false;
 	bool bAttackHeldInput = false;
