@@ -4706,3 +4706,10 @@
 - Communs boss (commits isolés 6bb2328, 7d1ac3b) : données aplaties (`Numbers`, `Strings`), `AddStaggerAmount`, recul réglable de l'orbe. `SliceBosses` charge `mere_crachat`.
 - Tests : `bash unreal/tools/cloud-tests/run.sh crapaud` → 11/11 ; tout : 94/94. Code moteur NON compilé (pas de PC) : compilation et `BestSlayer.Bosses.*` sur PC à faire.
 - Reste : Blueprints (faisceau, crachats, flaques à bord organique, œuf, sons, clip « hop »), fenêtre d'esquive du laser à juger en jeu (0,8 s), gueule ouverte ×2 seulement via `ReceiveHeroHit`.
+## 2026-12-21 — Unreal : Grand Recycleur (branche claude/project-thread-tyl3u4 → claude/project-thread-4xk2a2, après Crapaud)
+
+- Commun boss (e6b1151) : `CanUseAttack` + `FBSBossAttackSelector::Choose` filtré (tirage inchangé sans filtre, test `BestSlayer.Bosses.SelectorUnchanged`), `phases` (3 phases), listes JSON aplaties en `<clé>_<i>`, `FBSBossData.Props`, module cloud `boss`.
+- Recycleur : logique pure `Bosses/BSRecycleurLogic.*` (griffes, cubes, scies et rebonds, aimant, fonte, broyeurs, calendrier de l'apparition « assemble », rouages vivants), acteur `ABSGrandRecycleur` (`Bosses/BSRecycleur.*`), cubes et scies (`Bosses/BSRecycleurProps.*`). Module cloud `recycleur` (12 tests).
+- ÉTAT : cloud 104/104 ; acteur NON compilé sur le PC (essai demandé au fil mini-version le 21/12).
+- Écarts avec Godot : télégraphes du cube et de l'Aimant élargis à la zone exacte des coups ; l'entrée imposée (`boss_intro_time`) est allongée jusqu'à la carte-titre de l'assemblage ; valeurs codées en dur dans `grand_recycleur.gd` gardées en constantes (renforts « faucheur », pas des broyeurs 0,5 s…) ; `grand_recycleur` absent de `final_boss_pool`.
+- Reste : entrée `grand_recycleur` dans `presentation.json` + import du GLB et des accessoires, classe de présentation et choix du boss (GameMode), épaves de `recycler_scraps.gd`, effets et sons sur les `BP_*`, type « feu » des ondes de la Fonte (la base n'a pas de type d'onde).
