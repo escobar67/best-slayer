@@ -241,6 +241,23 @@ bool FBSGameDataLoader::ParseEnemy(FName Id, const TSharedPtr<FJsonObject>& Json
 	return OutErrors.Num() == ErrorsBefore;
 }
 
+bool FBSGameDataLoader::ParseEnemyAI(const TSharedPtr<FJsonObject>& EnemiesJson, FBSEnemyAIData& Out, TArray<FString>& OutErrors)
+{
+	const int32 ErrorsBefore = OutErrors.Num();
+	const FString Where = TEXT("enemies.json");
+	ReadNumber(EnemiesJson, TEXT("min_telegraph"), Out.MinTelegraph, Where, OutErrors);
+	ReadNumber(EnemiesJson, TEXT("prep_jitter"), Out.PrepJitter, Where, OutErrors);
+	const FString AIWhere = TEXT("enemies.json > ai");
+	const TSharedPtr<FJsonObject> AI = GetJsonObject(EnemiesJson, TEXT("ai"), Where, OutErrors);
+	ReadInt(AI, TEXT("decision_interval"), Out.DecisionInterval, AIWhere, OutErrors);
+	ReadNumber(AI, TEXT("interrupt_threshold"), Out.InterruptThreshold, AIWhere, OutErrors);
+	ReadNumber(AI, TEXT("spawn_time"), Out.SpawnTime, AIWhere, OutErrors);
+	ReadOptionalNumber(AI, TEXT("gravity_multiplier"), Out.GravityMultiplier);
+	ReadOptionalNumber(AI, TEXT("separation_distance"), Out.SeparationDistance);
+	ReadOptionalNumber(AI, TEXT("separation_gain"), Out.SeparationGain);
+	return OutErrors.Num() == ErrorsBefore;
+}
+
 bool FBSGameDataLoader::ParseBoss(FName Id, const TSharedPtr<FJsonObject>& Json, FBSBossData& Out, TArray<FString>& OutErrors)
 {
 	const int32 ErrorsBefore = OutErrors.Num();
@@ -294,6 +311,7 @@ bool FBSGameDataLoader::LoadAll(const FString& DataDir, FBSGameData& OutData, TA
 
 	if (const TSharedPtr<FJsonObject> EnemiesJson = ReadJsonFile(DataDir / TEXT("enemies.json"), OutErrors))
 	{
+		ParseEnemyAI(EnemiesJson, OutData.EnemyAI, OutErrors);
 		const TSharedPtr<FJsonObject> Types = GetJsonObject(EnemiesJson, TEXT("types"), TEXT("enemies.json"), OutErrors);
 		for (const FName& EnemyId : SliceEnemies())
 		{
