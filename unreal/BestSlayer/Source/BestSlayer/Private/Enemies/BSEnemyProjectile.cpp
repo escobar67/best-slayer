@@ -122,7 +122,7 @@ void ABSEnemyProjectile::HitHeroes(const FVector& From, const FVector& To)
 		}
 		FBSEnemyHitPacket Packet;
 		Packet.Damage = Orb.Damage;
-		Packet.Knockback = FBSOrbState::HeroKnockback * BSUnits::CmPerMeter;
+		Packet.Knockback = HeroKnockbackMS * BSUnits::CmPerMeter;
 		Packet.From = GetActorLocation();
 		Packet.DamageType = DamageType;
 		Packet.Tag = TEXT("projectile");

@@ -125,6 +125,74 @@ namespace
 	}
 
 	/**
+	 * Nombres de Obj et de ses objets imbriqués, à tous les niveaux, rangés sous « <Prefix><objet>.<clé> »
+	 * (ex. arrival.spin.ramp_s). Clés « _… » et clés de Skip (au premier niveau) ignorées ; listes de nombres en
+	 * « <clé>_<index> ».
+	 */
+	void ReadNumbersDeep(const TSharedPtr<FJsonObject>& Obj, const FString& Prefix, TMap<FName, float>& Out, const TCHAR* Skip = nullptr)
+	{
+		if (!Obj.IsValid())
+		{
+			return;
+		}
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Field : Obj->Values)
+		{
+			if (Field.Key.StartsWith(TEXT("_")) || !Field.Value.IsValid() || (Skip && Field.Key == Skip))
+			{
+				continue;
+			}
+			double Number = 0.0;
+			const TSharedPtr<FJsonObject>* Nested = nullptr;
+			if (Field.Value->Type == EJson::Number && Field.Value->TryGetNumber(Number))
+			{
+				Out.Add(FName(*(Prefix + Field.Key)), static_cast<float>(Number));
+			}
+			else if (Field.Value->Type == EJson::Object && Field.Value->TryGetObject(Nested) && Nested)
+			{
+				ReadNumbersDeep(*Nested, Prefix + Field.Key + TEXT("."), Out);
+			}
+			else if (Field.Value->Type == EJson::Array)
+			{
+				// Listes de nombres en « <clé>_<index> », comme ReadFlatNumberArrays (meltdown > waves → waves_0..2).
+				const TArray<TSharedPtr<FJsonValue>>& Values = Field.Value->AsArray();
+				for (int32 i = 0; i < Values.Num(); ++i)
+				{
+					double Item = 0.0;
+					if (Values[i].IsValid() && Values[i]->Type == EJson::Number && Values[i]->TryGetNumber(Item))
+					{
+						Out.Add(FName(*FString::Printf(TEXT("%s%s_%d"), *Prefix, *Field.Key, i)), static_cast<float>(Item));
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * Textes d'une attaque de boss : « #RRGGBB » → Colors (linéaire), le reste → Strings, sous Prefix + clé
+	 * (Prefix vide à la racine de l'attaque, « beam. » pour jet > beam). Clés « _doc » ignorées.
+	 */
+	void ReadAttackTexts(const TSharedPtr<FJsonObject>& Obj, const FString& Prefix, FBSBossAttackData& Out)
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Field : Obj->Values)
+		{
+			FString Text;
+			if (Field.Key.StartsWith(TEXT("_")) || !Field.Value.IsValid() || Field.Value->Type != EJson::String || !Field.Value->TryGetString(Text))
+			{
+				continue;
+			}
+			const FName Key(*(Prefix + Field.Key));
+			if (Text.StartsWith(TEXT("#")))
+			{
+				Out.Colors.Add(Key, FLinearColor::FromSRGBColor(FColor::FromHex(Text)));
+			}
+			else
+			{
+				Out.Strings.Add(Key, Text);
+			}
+		}
+	}
+
+	/**
 	 * Listes de nombres d'une fiche d'ennemi (ex. tireur > first_shot_delay = [1, 2]) : chaque élément est rangé
 	 * dans Out sous « <clé>_<index> » (first_shot_delay_0, first_shot_delay_1), à côté des nombres simples.
 	 */
@@ -168,7 +236,7 @@ const TArray<FName>& FBSGameDataLoader::SliceEnemies()
 
 const TArray<FName>& FBSGameDataLoader::SliceBosses()
 {
-	static const TArray<FName> Ids = {TEXT("contremaitre")};
+	static const TArray<FName> Ids = {TEXT("contremaitre"), TEXT("grand_recycleur"), TEXT("mere_crachat")};
 	return Ids;
 }
 
@@ -342,11 +410,30 @@ bool FBSGameDataLoader::ParseBoss(FName Id, const TSharedPtr<FJsonObject>& Json,
 	ReadOptionalNumber(Json, TEXT("rush_range"), Out.RushRange);
 	ReadOptionalNumber(Json, TEXT("rush_speed_mult"), Out.RushSpeedMult);
 	ReadOptionalNumber(Json, TEXT("intro_time"), Out.IntroTime);
-	float Phase2At = -1.f;
-	ReadOptionalNumber(Json, TEXT("phase2_at"), Phase2At);
-	if (Phase2At > 0.f)
+	// Nombres de la racine et de ses objets, à tous les niveaux (keep_min, arrival.land_t, model.shatter.vanish.after_s…).
+	ReadNumbersDeep(Json, TEXT(""), Out.Numbers, TEXT("attacks"));
+	// Seuils de phase (boss_base.gd > phase_thresholds) : la liste « phases » si elle existe ([0.66, 0.33] : 3 phases),
+	// sinon phase2_at seul.
+	const TArray<TSharedPtr<FJsonValue>>* PhaseList = nullptr;
+	if (Json->TryGetArrayField(TEXT("phases"), PhaseList) && PhaseList)
 	{
-		Out.PhaseThresholds.Add(Phase2At);
+		for (const TSharedPtr<FJsonValue>& V : *PhaseList)
+		{
+			double Share = 0.0;
+			if (V.IsValid() && V->TryGetNumber(Share) && Share > 0.0)
+			{
+				Out.PhaseThresholds.Add(static_cast<float>(Share));
+			}
+		}
+	}
+	else
+	{
+		float Phase2At = -1.f;
+		ReadOptionalNumber(Json, TEXT("phase2_at"), Phase2At);
+		if (Phase2At > 0.f)
+		{
+			Out.PhaseThresholds.Add(Phase2At);
+		}
 	}
 	float Adds = 0.f;
 	ReadOptionalNumber(Json, TEXT("phase2_adds"), Adds);
@@ -391,6 +478,19 @@ bool FBSGameDataLoader::ParseBoss(FName Id, const TSharedPtr<FJsonObject>& Json,
 		Out.TelegraphColor = FLinearColor::FromSRGBColor(FColor::FromHex(Telegraph));
 	}
 	Out.UnrealModelPath = BSAssetPaths::GodotToUnreal(Out.GodotModelPath);
+	// Accessoires posés par le boss (props > cube, saw…) : chemin Godot → chemin Unreal importé.
+	const TSharedPtr<FJsonObject>* Props = nullptr;
+	if (Json->TryGetObjectField(TEXT("props"), Props) && Props)
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Prop : (*Props)->Values)
+		{
+			FString Path;
+			if (!Prop.Key.StartsWith(TEXT("_")) && Prop.Value.IsValid() && Prop.Value->TryGetString(Path))
+			{
+				Out.Props.Add(FName(*Prop.Key), BSAssetPaths::GodotToUnreal(Path));
+			}
+		}
+	}
 
 	const TSharedPtr<FJsonObject> Attacks = GetJsonObject(Json, TEXT("attacks"), Where, OutErrors);
 	if (Attacks.IsValid())
@@ -416,13 +516,16 @@ bool FBSGameDataLoader::ParseBoss(FName Id, const TSharedPtr<FJsonObject>& Json,
 			ReadOptionalNumber(*AttackObj, TEXT("max_phase"), MaxPhase);
 			A.MinPhase = FMath::RoundToInt(MinPhase);
 			A.MaxPhase = FMath::RoundToInt(MaxPhase);
-			ReadNumberMap(*AttackObj, A.Numbers);
+			// Nombres à tous les niveaux (jet > beam > radius → « beam.radius ») ; textes et couleurs sur un niveau.
+			ReadNumbersDeep(*AttackObj, TEXT(""), A.Numbers);
+			ReadAttackTexts(*AttackObj, TEXT(""), A);
 			for (const TPair<FString, TSharedPtr<FJsonValue>>& Field : (*AttackObj)->Values)
 			{
-				FString Text;
-				if (Field.Value.IsValid() && Field.Value->TryGetString(Text) && Text.StartsWith(TEXT("#")))
+				const TSharedPtr<FJsonObject>* Nested = nullptr;
+				if (!Field.Key.StartsWith(TEXT("_")) && Field.Value.IsValid() && Field.Value->Type == EJson::Object
+					&& Field.Value->TryGetObject(Nested) && Nested)
 				{
-					A.Colors.Add(FName(*Field.Key), FLinearColor::FromSRGBColor(FColor::FromHex(Text)));
+					ReadAttackTexts(*Nested, Field.Key + TEXT("."), A);
 				}
 			}
 			Out.Attacks.Add(A.Id, A);
