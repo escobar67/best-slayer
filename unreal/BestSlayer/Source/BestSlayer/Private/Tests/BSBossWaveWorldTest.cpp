@@ -209,22 +209,41 @@ bool FBSWaveMatchLoopTest::RunTest(const FString& Parameters)
 	Director->Seed = 3;
 	Director->FinishSpawning(Center);
 
-	// Act : la partie avance jusqu'au boss (les ennemis ne bougent pas : chaque vague finit à l'horloge).
-	TMap<TWeakObjectPtr<ABSEnemyBase>, int32> SeenWave;
+	// Act : la partie avance jusqu'au boss. Les ennemis ne bougent pas : les vagues 1 et 2 finissent à l'horloge ;
+	// la vague finale doit être nettoyée (règle de wave_manager.gd) : passé wave_duration, le test retire ses ennemis.
+	TSet<TWeakObjectPtr<ABSEnemyBase>> Seen;
+	int32 Spawned = 0;
+	bool bPetardTooEarly = false;
+	bool bTankTooEarly = false;
 	bool bSpawnTooClose = false;
 	bool bSpawnOutside = false;
+	bool bFinalHeldByEnemies = false;
+	int32 FinalSteps = 0;
 	const float Half = 27.f * 100.f;
 	for (int32 i = 0; i < 60 * 60 * 10 && Director->GetMatchPhase() != EBSMatchPhase::Boss; ++i)
 	{
 		Director->StepMatch(BSBossWaveWorldTest::Step);
+		const int32 Wave = Director->GetCurrentWave();
 		for (TActorIterator<ABSEnemyBase> It(World); It; ++It)
 		{
-			if (!SeenWave.Contains(*It))
+			if (Seen.Contains(*It))
 			{
-				SeenWave.Add(*It, Director->GetCurrentWave());
-				const FVector P = It->GetActorLocation();
-				bSpawnTooClose |= FVector::Dist2D(P, Scoped.Hero->GetActorLocation()) < 7.9f * 100.f;
-				bSpawnOutside |= FMath::Abs(P.X) > Half + 1.f || FMath::Abs(P.Y) > Half + 1.f;
+				continue;
+			}
+			Seen.Add(*It);
+			++Spawned;
+			bPetardTooEarly |= It->IsA<ABSPetard>() && Wave < 2;
+			bTankTooEarly |= It->IsA<ABSTank>() && Wave < 3;
+			const FVector P = It->GetActorLocation();
+			bSpawnTooClose |= FVector::Dist2D(P, Scoped.Hero->GetActorLocation()) < 7.9f * 100.f;
+			bSpawnOutside |= FMath::Abs(P.X) > Half + 1.f || FMath::Abs(P.Y) > Half + 1.f;
+		}
+		if (Wave == Director->GetFinalWave() && Director->GetMatchPhase() == EBSMatchPhase::Wave && ++FinalSteps > 70 * 60)
+		{
+			bFinalHeldByEnemies = true; // toujours en vague finale après wave_duration : l'horloge ne la termine pas
+			for (TActorIterator<ABSEnemyBase> It(World); It; ++It)
+			{
+				It->Destroy();
 			}
 		}
 	}
@@ -232,23 +251,10 @@ bool FBSWaveMatchLoopTest::RunTest(const FString& Parameters)
 	// Assert : 3 vagues, ennemis débloqués vague par vague, jamais collés au héros ni hors de l'arène, puis le boss.
 	TestEqual(TEXT("Le boss arrive"), Director->GetMatchPhase(), EBSMatchPhase::Boss);
 	TestEqual(TEXT("Après la vague finale"), Director->GetCurrentWave(), Director->GetFinalWave());
-	TestTrue(TEXT("Des ennemis sont sortis"), SeenWave.Num() > 0);
-	for (const TPair<TWeakObjectPtr<ABSEnemyBase>, int32>& Pair : SeenWave)
-	{
-		const ABSEnemyBase* Enemy = Pair.Key.Get();
-		if (!Enemy)
-		{
-			continue;
-		}
-		if (Enemy->IsA<ABSPetard>())
-		{
-			TestTrue(TEXT("Pétard pas avant la vague 2"), Pair.Value >= 2);
-		}
-		if (Enemy->IsA<ABSTank>())
-		{
-			TestTrue(TEXT("Tank pas avant la vague 3"), Pair.Value >= 3);
-		}
-	}
+	TestTrue(FString::Printf(TEXT("Des ennemis sont sortis (%d)"), Spawned), Spawned > 0);
+	TestTrue(TEXT("La vague finale se gagne en tuant tout, pas à l'horloge"), bFinalHeldByEnemies);
+	TestFalse(TEXT("Pétard pas avant la vague 2"), bPetardTooEarly);
+	TestFalse(TEXT("Tank pas avant la vague 3"), bTankTooEarly);
 	TestFalse(TEXT("Aucune apparition à moins de spawn_min_distance du héros"), bSpawnTooClose);
 	TestFalse(TEXT("Aucune apparition hors de l'arène"), bSpawnOutside);
 
