@@ -31,6 +31,11 @@ var _beam: MeshInstance3D
 var _beam_mat: ShaderMaterial
 var _light: OmniLight3D
 var _ember_mat: StandardMaterial3D
+## Couronne de petites flammes debout sur le bord de la zone de prise (revue AAA du 2026-12-21, point 8) : la zone se
+## lit depuis la caméra, sans cercle plat au sol (règle sol-sans-cercles). Orange : libre ; couleur de l'équipe qui
+## la prend ; clignote quand elle est contestée.
+var _crown: Array[ShaderMaterial] = []
+var _crown_nodes: Array[MeshInstance3D] = []
 
 
 ## Branche le brasero sur le directeur des manches.
@@ -101,6 +106,27 @@ func _build() -> void:
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_beam.visible = false
 	add_child(_beam)
+	var radius := float(cfg.get("radius_m", 3.5))
+	var count := int(look.get("crown_count", 14))
+	for i in count:
+		var q := QuadMesh.new()
+		q.size = Vector2(0.9, 0.9)
+		var m := ShaderMaterial.new()
+		m.shader = FLAME_SHADER
+		m.set_shader_parameter("life", 0.35)
+		m.set_shader_parameter("seed", 11.0 + float(i) * 2.3)
+		m.set_shader_parameter("height", 0.0)
+		m.set_shader_parameter("width", 0.3)
+		var mi := MeshInstance3D.new()
+		mi.name = "Couronne%d" % i
+		mi.mesh = q
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(cos(TAU * i / count) * radius, 0.05, sin(TAU * i / count) * radius)
+		mi.visible = false
+		add_child(mi)
+		_crown.append(m)
+		_crown_nodes.append(mi)
 	_light = OmniLight3D.new()
 	_light.name = "Lueur"
 	_light.light_color = Color(str(look.get("color", "#FF8A3A")))
@@ -135,6 +161,13 @@ func _process(delta: float) -> void:
 	_ember_mat.emission_energy_multiplier = lerpf(0.6, 3.0, shown_lit) * flicker
 	_light.light_energy = lerpf(0.4, float(look.get("light_energy", 3.0)), shown_lit) * flicker
 	var team := str(state.get("team", ""))
+	var crown_color := Color(str(look.get("color", "#FF8A3A"))) if team == "" else Color(str(director.call("team_color", team)))
+	var contested := bool(state.get("contested", false))
+	var blink := 0.35 + 0.65 * absf(sin(Time.get_ticks_msec() * 0.001 * PI * 3.0)) if contested else 1.0
+	for i in _crown.size():
+		_crown_nodes[i].visible = shown_lit > 0.05
+		_crown[i].set_shader_parameter("height", lerpf(0.0, float(look.get("crown_height_m", 0.7)), shown_lit) * blink)
+		_crown[i].set_shader_parameter("body_color", crown_color)
 	_beam.visible = shown_value > 0.02 and team != ""
 	if _beam.visible:
 		var c := Color(str(director.call("team_color", team)))

@@ -8,13 +8,21 @@ extends CanvasLayer
 ## - bannières du centre, une à la fois (manche, combat, manche gagnée / perdue, balle de match, Gardien, prolongation) ;
 ## - compte à rebours 3, 2, 1 pendant l'intro ; consigne de la boutique (offres) ; voile violet au bord de l'écran
 ##   quand le héros local est hors de la Faille.
+## - revue AAA du 2026-12-21 : nom et barre de vie au-dessus de chaque autre héros, à la couleur de son équipe, écartés
+##   quand ils se touchent ; barres de vie des quatre héros sous la plaque ; Gardien nommé et repéré ; bonus du Gardien
+##   et balle de match affichés toute la manche ; intro en face-à-face ; coup décisif marqué (gel, secousse, éclair,
+##   son) avant la bannière ; sons propres au mode (`audio.json > manches_*`).
 ## Lit le directeur (`manches_director.gd`) et n'écrit rien dans la partie, sauf l'ouverture de la réserve d'offres
-## du joueur local au début de la boutique (`levelup_ui.gd > open_reserve`). Réglages : `hud.json > manches_hud`.
+## du joueur local au début de la boutique et sa fermeture à l'intro (`levelup_ui.gd > open_reserve / shelve`), et la
+## mise en scène locale du coup décisif (`Feedback`). Réglages : `hud.json > manches_hud`.
 
 const GameData := preload("res://src/core/game_data.gd")
 const Rules := preload("res://src/gameplay/pvp/manches_rules.gd")
 const Director := preload("res://src/gameplay/pvp/manches_director.gd")
 const UiTheme := preload("res://src/ui/ui_theme.gd")
+const Roster := preload("res://src/gameplay/player/hero_roster.gd")
+## Nom 3D de la coop posé sur chaque héros (`hud_allies.gd`) : remplacé ici par un nom à la couleur de l'équipe.
+const ALLY_TAG := "AllyTag"
 
 ## Nœuds du HUD de combat masqués dans ce mode (numéro de vague, panneau des touches, fiches coop).
 const HIDDEN_ROOT_NODES := ["ControlsPlate", "WaveRule", "WaveVeil", "HudAllies"]
@@ -29,6 +37,11 @@ var queue: Array = []
 
 var _view: Control
 var _t := 0.0
+## Éclair du coup décisif : {"color", "t", "dur"} ({} : aucun).
+var _flash: Dictionary = {}
+## Traînée claire de chaque barre de vie (id du nœud → part), et durée de la dernière image.
+var _trails := {}
+var _dt := 0.0
 var _quiet_t := 0.0
 var _last_count := -1
 
@@ -68,17 +81,19 @@ func _ready() -> void:
 	director.connect("match_point", func(team: String) -> void:
 		push_banner(tr("manches.match_point"), tr("manches.match_point_us") if team == _team() else tr("manches.match_point_them"),
 			_team_color(team))
-		Audio.play("pvp_breach_open"))
+		Audio.play("manches_match_point"))
 
 
 # --- Bannières --------------------------------------------------------------------------------------------
 
 ## Ajoute une bannière au centre (après celles déjà en file ; la même bannière n'est pas empilée deux fois).
-func push_banner(title: String, sub: String, color: Color) -> void:
+## `delay` : secondes d'attente avant qu'elle n'apparaisse (le coup décisif se voit d'abord).
+func push_banner(title: String, sub: String, color: Color, delay := 0.0) -> void:
 	for b: Dictionary in queue:
 		if str(b["title"]) == title and str(b["sub"]) == sub:
 			return
-	queue.append({"title": title, "sub": sub, "color": color, "t": 0.0, "dur": float(cfg.get("banner_s", 2.4))})
+	queue.append({"title": title, "sub": sub, "color": color, "t": -maxf(delay, 0.0),
+		"dur": float(cfg.get("banner_s", 2.4))})
 
 
 func _tick_banner(delta: float) -> void:
@@ -97,18 +112,17 @@ func _on_phase(phase: int, round_index: int) -> void:
 		Director.Phase.SHOP:
 			_open_offers.call_deferred()
 		Director.Phase.INTRO:
-			var score: Dictionary = director.get("score")
-			var mine := _team()
+			_close_offers()
 			queue.clear()
 			banner = {}
-			push_banner(tr("manches.round_n").format({"n": round_index}),
-				tr("manches.score_line").format({"a": int(score.get(mine, 0)), "b": int(score.get(Rules.other(mine), 0))}), _c("ink"))
-			Audio.play("stage_start")
+			# face-à-face (Brawlhalla, Rocket League) : qui affronte qui, plutôt que le score déjà sur la plaque
+			push_banner(tr("manches.round_n").format({"n": round_index}), versus_line(), _c("ink"))
+			Audio.play("manches_intro")
 		Director.Phase.FIGHT:
 			queue.clear()
 			banner = {}
 			push_banner(tr("manches.fight"), "", _c("ink"))
-			Audio.play("pvp_lobby_horn")
+			Audio.play("manches_fight")
 
 
 func _on_round_decided(winner: String, reason: String, _score: Dictionary) -> void:
@@ -116,15 +130,36 @@ func _on_round_decided(winner: String, reason: String, _score: Dictionary) -> vo
 	banner = {}
 	var mine := _team()
 	var sub := tr("manches.reason." + reason)
+	var delay := 0.0
+	if reason == "elimination":
+		delay = _final_blow(winner)
 	if winner == "":
-		push_banner(tr("manches.round_draw"), sub, _c("ink_dim"))
+		push_banner(tr("manches.round_draw"), sub, _c("ink_dim"), delay)
 		Audio.play("pvp_draw")
 	elif winner == mine:
-		push_banner(tr("manches.round_won"), sub, _team_color(mine))
-		Audio.play("gate_announce")
+		push_banner(tr("manches.round_won"), sub, _team_color(mine), delay)
+		Audio.play("manches_round_won")
 	else:
-		push_banner(tr("manches.round_lost"), sub, _team_color(winner))
-		Audio.play("pvp_fanal_danger")
+		push_banner(tr("manches.round_lost"), sub, _team_color(winner), delay)
+		Audio.play("manches_round_lost")
+
+
+## Coup décisif (For Honor, Brawlhalla) : gel des deux corps, secousse, éclair à la couleur du vainqueur et impact
+## sonore, puis la bannière. Jamais `Engine.time_scale` (ADR-0005). Renvoie le délai de la bannière (s).
+func _final_blow(winner: String) -> float:
+	var fb: Dictionary = cfg.get("final_blow", {})
+	var kill: Dictionary = director.get("last_kill")
+	var nodes: Array = []
+	for key: String in ["victim", "killer"]:
+		var n: Variant = kill.get(key)
+		if n is Node3D and is_instance_valid(n):
+			var body: Variant = (n as Node3D).get("body")
+			nodes.append(body if body is Node3D else n)
+	Feedback.hitstop(int(fb.get("hitstop_ms", 220)), nodes)
+	Feedback.shake(float(fb.get("shake", 0.6)))
+	_flash = {"color": _team_color(winner) if winner != "" else _c("ink"), "t": 0.0, "dur": float(fb.get("flash_s", 0.35))}
+	Audio.play("manches_final_blow")
+	return float(fb.get("banner_delay_s", 0.45))
 
 
 func _on_gardien_slain(team: String) -> void:
@@ -132,7 +167,7 @@ func _on_gardien_slain(team: String) -> void:
 	var sub := tr("manches.gardien_buff").format({"pct": roundi(float(g.get("damage_add", 0.15)) * 100.0),
 		"s": roundi(float(g.get("duration_s", 12.0)))})
 	push_banner(tr("manches.gardien_ours") if team == _team() else tr("manches.gardien_theirs"), sub, _team_color(team))
-	Audio.play("pvp_breach_close")
+	Audio.play("manches_gardien_slain")
 
 
 ## Début de boutique : la réserve d'offres du joueur local s'ouvre seule (il peut la refermer et y revenir).
@@ -142,7 +177,37 @@ func _open_offers() -> void:
 		ui.call("open_reserve", tr("manches.offer_title").to_upper())
 
 
+## Fin de la préparation : la réserve d'offres se range (elle revient à la préparation suivante) et le HUD de combat
+## (barre de vie, compétences) réapparaît.
+func _close_offers() -> void:
+	var ui := get_parent().get_node_or_null(^"LevelUpUI") if get_parent() != null else null
+	if ui != null and ui.has_method("shelve"):
+		ui.call("shelve")
+
+
 # --- Lecture de la partie ---------------------------------------------------------------------------------
+
+## « Vous + Sévère   VS   Brèche + Demain-9 » : les deux équipes de la manche, la sienne d'abord.
+func versus_line() -> String:
+	var mine := _team()
+	return tr("manches.versus").format({"a": _team_names(mine, true), "b": _team_names(Rules.other(mine), false)})
+
+
+func _team_names(team: String, with_you: bool) -> String:
+	var names: Array[String] = []
+	for h: Variant in director.call("team_heroes", team):
+		var node := h as Node
+		if with_you and bool(node.get("is_local")):
+			names.push_front(tr("manches.you"))
+		else:
+			names.append(_hero_name(node))
+	return " + ".join(names)
+
+
+func _hero_name(hero: Node) -> String:
+	var id := str(hero.get("hero_id"))
+	return str(Roster.data(id).get("name", id))
+
 
 func _team() -> String:
 	return str(director.call("local_team_now")) if director != null else "rouge"
@@ -184,7 +249,12 @@ func _process(delta: float) -> void:
 	if director == null or not is_instance_valid(director):
 		return
 	_t += delta
+	_dt = delta
 	_tick_banner(delta)
+	if not _flash.is_empty():
+		_flash["t"] = float(_flash["t"]) + delta
+		if float(_flash["t"]) >= float(_flash["dur"]):
+			_flash = {}
 	if int(director.get("phase")) == Director.Phase.INTRO:
 		var n := ceili(float(director.call("phase_left")))
 		if n != _last_count and n > 0:
@@ -223,32 +293,97 @@ func _draw_view() -> void:
 	_draw_markers(k)
 	_draw_plate(k)
 	_draw_center(k)
+	if not _flash.is_empty():
+		var a := (1.0 - float(_flash["t"]) / maxf(float(_flash["dur"]), 0.01)) * float((cfg.get("final_blow", {}) as Dictionary).get("flash_alpha", 0.28))
+		_view.draw_rect(Rect2(Vector2.ZERO, _view.size), Color(_flash["color"] as Color, clampf(a, 0.0, 1.0)))
 
 
-## Repère au-dessus de chaque autre héros vivant (allié : froid, adversaire : chaud) : pointe vers le bas, à l'écran
-## seulement. Lisibilité d'un duel 2v2 où les quatre héros peuvent porter le même modèle.
+## Au-dessus de chaque autre héros vivant (et du Gardien) : nom à la couleur de son équipe, barre de vie avec traînée
+## claire, petite pointe vers le bas (Overwatch, Brawlhalla). Deux étiquettes qui se touchent sont écartées en hauteur.
 func _draw_markers(k: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var server: Node = director.get("server")
 	if cam == null or not is_instance_valid(server):
 		return
-	var mine := _team()
 	var lift := float(cfg.get("marker_lift_m", 2.6))
-	var r := float(cfg.get("marker_px", 9.0)) * k
+	var tags: Array[Dictionary] = []
 	for h: Variant in server.call("heroes"):
 		var hero := h as Node3D
 		if hero == null or not is_instance_valid(hero) or bool(hero.get("is_local")) or bool(hero.get("_dead")):
 			continue
-		var at := hero.global_position + Vector3.UP * lift
-		if cam.is_position_behind(at):
-			continue
-		var p := cam.unproject_position(at)
-		if not p.is_finite() or not Rect2(Vector2.ZERO, _view.size).grow(r * 2.0).has_point(p):
-			continue
-		var color := _team_color(str(hero.get("pvp_team")))
-		var tri := PackedVector2Array([p + Vector2(-r, -r * 1.2), p + Vector2(r, -r * 1.2), p + Vector2(0.0, r * 0.4)])
-		_view.draw_colored_polygon(tri, Color(color, 0.95 if str(hero.get("pvp_team")) != mine else 0.75))
-		_view.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(_c("plate"), 0.9), maxf(1.0, k))
+		var team := str(hero.get("pvp_team"))
+		_add_tag(tags, cam, hero, lift, _hero_name(hero), _team_color(team), k)
+	var g: Variant = director.get("gardien")
+	if g is Node3D and is_instance_valid(g) and not bool((g as Node).get("is_dead")):
+		_add_tag(tags, cam, g as Node3D, float(cfg.get("gardien_lift_m", 3.4)), tr("manches.gardien_name"), _c("faille"), k)
+	place_tags(tags, float(cfg.get("tag_gap_px", 4.0)) * k)
+	for t: Dictionary in tags:
+		_draw_tag(t, k)
+
+
+func _add_tag(tags: Array[Dictionary], cam: Camera3D, node: Node3D, lift: float, text: String, color: Color, k: float) -> void:
+	var at := node.global_position + Vector3.UP * lift
+	if cam.is_position_behind(at):
+		return
+	var p := cam.unproject_position(at)
+	var w := float(cfg.get("marker_bar_w", 64.0)) * k
+	if not p.is_finite() or not Rect2(Vector2.ZERO, _view.size).grow(w).has_point(p):
+		return
+	var font := UiTheme.body_font()
+	var px := roundi(float(cfg.get("tag_px", 17)) * k)
+	var tw := maxf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, w)
+	var hp := float(node.get("health")) if node.get("health") != null else 0.0
+	var hp_max := maxf(float(node.get("max_health")) if node.get("max_health") != null else 1.0, 1.0)
+	var h := float(px) + (float(cfg.get("marker_bar_h", 6.0)) + 6.0) * k
+	tags.append({"anchor": p, "rect": Rect2(p.x - tw / 2.0, p.y - h, tw, h), "text": text, "color": color, "px": px,
+		"share": clampf(hp / hp_max, 0.0, 1.0), "id": node.get_instance_id()})
+
+
+## Écarte en hauteur les étiquettes qui se chevauchent (de la plus basse à la plus haute) : chaque rectangle `rect`
+## qui en touche un déjà placé remonte au-dessus de lui, plus `gap` px. Pur, testé.
+static func place_tags(tags: Array[Dictionary], gap: float) -> void:
+	tags.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a["rect"] as Rect2).end.y > (b["rect"] as Rect2).end.y)
+	var placed: Array[Rect2] = []
+	for t: Dictionary in tags:
+		var r: Rect2 = t["rect"]
+		var moved := true
+		while moved:
+			moved = false
+			for o: Rect2 in placed:
+				if r.grow(gap * 0.5).intersects(o.grow(gap * 0.5)):
+					r.position.y = o.position.y - gap - r.size.y
+					moved = true
+		t["rect"] = r
+		placed.append(r)
+
+
+func _draw_tag(t: Dictionary, k: float) -> void:
+	var r: Rect2 = t["rect"]
+	var color: Color = t["color"]
+	var px := int(t["px"])
+	var cx := r.get_center().x
+	_text(cx, r.position.y + float(px) * 0.85, str(t["text"]), px, color, UiTheme.body_font())
+	var bw := float(cfg.get("marker_bar_w", 64.0)) * k
+	var bh := float(cfg.get("marker_bar_h", 6.0)) * k
+	var bar := Rect2(cx - bw / 2.0, r.end.y - bh - 4.0 * k, bw, bh)
+	_hp_bar(bar, float(t["share"]), color, int(t["id"]), k)
+	# pointe vers le héros quand l'étiquette a été écartée de lui
+	var anchor: Vector2 = t["anchor"]
+	if anchor.y - r.end.y > 6.0 * k:
+		_view.draw_line(Vector2(cx, r.end.y), Vector2(anchor.x, anchor.y), Color(color, 0.45), maxf(1.0, k))
+	var tri := PackedVector2Array([Vector2(cx - 5.0 * k, r.end.y), Vector2(cx + 5.0 * k, r.end.y), Vector2(cx, r.end.y + 6.0 * k)])
+	_view.draw_colored_polygon(tri, color)
+
+
+## Barre de vie : fond sombre, part blanche qui suit (traînée), part pleine à la couleur de l'équipe, filet.
+func _hp_bar(r: Rect2, share: float, color: Color, id: int, k: float) -> void:
+	var trail := float(_trails.get(id, share))
+	trail = share if share > trail else move_toward(trail, share, float(cfg.get("trail_per_s", 0.6)) * _dt)
+	_trails[id] = trail
+	_view.draw_rect(r, Color(_c("plate"), 0.85))
+	_view.draw_rect(Rect2(r.position, Vector2(r.size.x * trail, r.size.y)), Color(_c("ink"), 0.75))
+	_view.draw_rect(Rect2(r.position, Vector2(r.size.x * share, r.size.y)), color)
+	_view.draw_rect(r, Color(_c("plate"), 0.95), false, maxf(1.0, k))
 
 
 ## Plaque du haut : [barrettes · score allié] [manche · chrono] [score adverse · barrettes].
@@ -289,7 +424,15 @@ func _draw_plate(k: float) -> void:
 	var tcolor := _c("ink")
 	if phase == Director.Phase.FIGHT and left <= float(cfg.get("low_time_s", 10.0)):
 		tcolor = _c("overtime") if bool(director.get("overtime")) else _c("braise")
-	_text(cx, top + h * 0.7, clock_text(left), roundi(float(cfg.get("timer_px", 34)) * k), tcolor, num)
+	if phase != Director.Phase.INTRO:   # l'intro a son grand compte à rebours : pas de chrono en double
+		_text(cx, top + h * 0.7, clock_text(left), roundi(float(cfg.get("timer_px", 34)) * k), tcolor, num)
+	# balle de match (Rocket League) : le bord de l'équipe concernée bat toute la manche
+	for t: String in [mine, theirs]:
+		if Rules.match_point(score, t, dcfg) and phase != Director.Phase.OVER:
+			var pulse := 0.45 + 0.55 * absf(sin(_t * PI * float(cfg.get("match_point_hz", 1.2))))
+			var edge := Rect2(rect.position, Vector2(3.0 * k, h)) if t == mine else Rect2(rect.position + Vector2(w - 3.0 * k, 0.0), Vector2(3.0 * k, h))
+			_view.draw_rect(edge.grow(2.0 * k), Color(_team_color(t), pulse))
+			_view.draw_rect(rect.grow(1.0 * k), Color(_team_color(t), pulse * 0.6), false, maxf(1.5, 2.0 * k))
 	# sous la plaque : état de la Faille, héros vivants de chaque équipe
 	var status := ""
 	var scolor := _c("faille")
@@ -302,6 +445,19 @@ func _draw_plate(k: float) -> void:
 	elif phase == Director.Phase.SHOP:
 		status = tr("manches.status_shop")
 		scolor = _c("ink_dim")
+	var gteam := str(director.get("gardien_team"))
+	var buff_left := float(director.get("gardien_buff_until")) - float(director.get("round_time"))
+	if phase == Director.Phase.FIGHT and gteam != "" and buff_left > 0.0:
+		# bonus du Gardien : qui l'a et combien de temps il reste
+		var g: Dictionary = dcfg.get("gardien", {})
+		status = tr("manches.gardien_buff_live").format({"pct": roundi(float(g.get("damage_add", 0.15)) * 100.0),
+			"s": ceili(buff_left)})
+		scolor = _team_color(gteam)
+	elif status == "" and phase != Director.Phase.OVER:
+		for t: String in [mine, theirs]:
+			if Rules.match_point(score, t, dcfg):
+				status = tr("manches.match_point_us") if t == mine else tr("manches.match_point_them")
+				scolor = _team_color(t)
 	var below := top + h + 22.0 * k
 	var lit := bool(director.get("_lit")) and phase == Director.Phase.FIGHT
 	if status != "" or lit:
@@ -312,8 +468,9 @@ func _draw_plate(k: float) -> void:
 	if status != "":
 		_text(cx, below, status, lpx, scolor, body)
 		below += 14.0 * k
-	_draw_alive(Vector2(rect.position.x + 10.0 * k, top + h + 8.0 * k), mine, ally, k, false)
-	_draw_alive(Vector2(rect.end.x - 10.0 * k, top + h + 8.0 * k), theirs, enemy, k, true)
+	# barres de vie des deux équipes de part et d'autre de la plaque (portraits d'équipe de Valorant)
+	_draw_alive(Vector2(rect.position.x - 12.0 * k, top + h * 0.38), mine, ally, k, true)
+	_draw_alive(Vector2(rect.end.x + 12.0 * k, top + h * 0.38), theirs, enemy, k, false)
 	if lit:
 		_draw_braise(Vector2(cx, below + 6.0 * k), k, mine)
 
@@ -333,18 +490,21 @@ func _draw_pips(at: Vector2, need: int, won: int, color: Color, k: float) -> voi
 			_view.draw_rect(r, Color(color, 0.55), false, maxf(1.0, k))
 
 
-## Une barrette verticale par héros de `team` (pleine : vivant ; creuse : à terre), alignée sur un bord de la plaque.
+## Une barre de vie par héros de `team` (creuse et barrée : à terre), alignée sur un bord de la plaque.
 func _draw_alive(at: Vector2, team: String, color: Color, k: float, from_right: bool) -> void:
 	var list: Array = director.call("team_heroes", team)
-	var bw := 6.0 * k
-	var bh := 16.0 * k
+	var bw := float(cfg.get("alive_bar_w", 70.0)) * k
+	var bh := float(cfg.get("alive_bar_h", 6.0)) * k
 	for i in list.size():
-		var x := at.x + (-1.0 if from_right else 1.0) * float(i) * (bw + 5.0 * k) - (bw if from_right else 0.0)
-		var r := Rect2(x, at.y, bw, bh)
-		if bool((list[i] as Node).get("_dead")):
+		var hero := list[i] as Node
+		var x := at.x - (bw if from_right else 0.0)
+		var r := Rect2(x, at.y + float(i) * (bh + 5.0 * k), bw, bh)
+		if bool(hero.get("_dead")):
 			_view.draw_rect(r, Color(color, 0.5), false, maxf(1.0, k))
+			_view.draw_line(r.position, r.end, Color(color, 0.5), maxf(1.0, k))
 		else:
-			_view.draw_rect(r, color)
+			var share := clampf(float(hero.get("health")) / maxf(float(hero.get("max_health")), 1.0), 0.0, 1.0)
+			_hp_bar(r, share, color, hero.get_instance_id(), k)
 
 
 ## Jauge de la Braise : remplie à la couleur de l'équipe qui la prend ; contestée = clignote ; libellé au-dessus.
@@ -439,6 +599,12 @@ func _quiet_combat_hud() -> void:
 			var label := child.get(prop) as CanvasItem
 			if label != null:
 				label.self_modulate.a = 0.0
+	var server: Node = director.get("server")
+	if is_instance_valid(server):
+		for h: Variant in server.call("heroes"):
+			var tag := (h as Node).get_node_or_null(ALLY_TAG) as Node3D if is_instance_valid(h) else null
+			if tag != null:
+				tag.visible = false
 	var root := hud.get("root") as Node
 	for n: String in HIDDEN_ROOT_NODES:
 		var node := (root.find_child(n, true, false) if root != null else null) as CanvasItem

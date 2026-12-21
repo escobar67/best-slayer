@@ -92,6 +92,10 @@ var revives_used := {"rouge": 0, "bleu": 0}
 ## Gardien de la Faille en vie (null sinon) ; équipe qui porte son bonus de dégâts (« » : personne).
 var gardien: Node = null
 var gardien_team := ""
+## Fin du bonus du Gardien (temps de manche, s) ; 0 : aucun bonus en cours (lu par l'interface).
+var gardien_buff_until := 0.0
+## Dernier héros tombé de la manche : {"victim": Node3D, "killer": Node3D ou null} (mise en scène du coup décisif).
+var last_kill := {}
 var finished := false
 var winner := ""
 var end_reason := ""
@@ -225,6 +229,22 @@ func note_native_spawn(enemy: Node, _zone: String) -> void:
 		enemy.set("max_health", float(sb.call("get_stat", &"max_health")))
 		enemy.set("health", float(enemy.get("max_health")))
 	gardien = enemy
+	_title_gardien.call_deferred(enemy)
+
+
+## Le Gardien porte son nom au-dessus de lui (et plus seulement l'affixe d'élite), en violet de la Faille.
+func _title_gardien(enemy: Node) -> void:
+	if not is_instance_valid(enemy):
+		return
+	var title := tr("manches.gardien_name").to_upper()
+	var color := Color(str((cfg.get("rift", {}) as Dictionary).get("look", {}).get("core", "#D9C2FF")))
+	for child: Node in enemy.get_children():
+		var label := child as Label3D
+		if label != null and not label.text.begins_with(title):
+			label.text = title if label.text == "" else "%s · %s" % [title, label.text]
+			label.modulate = color
+			enemy.set_meta(&"manches_gardien", true)
+			return
 
 
 ## Abandon du joueur local en partie locale (menu pause) : l'équipe adverse l'emporte.
@@ -355,6 +375,7 @@ func _begin_intro() -> void:
 	overtime = false
 	_gardien_out = false
 	_revive_open = true
+	last_kill = {}
 	revives_used = {"rouge": 0, "bleu": 0}
 	braise = {"team": "", "value": 0.0, "contested": false}
 	rift_radius = Rules.rift_radius(0.0, cfg.get("rift", {}))
@@ -476,6 +497,7 @@ func _grant_gardien_buff(team: String) -> void:
 	var g: Dictionary = cfg.get("gardien", {})
 	var ticks := int(round(float(g.get("duration_s", 12.0)) * Engine.physics_ticks_per_second))
 	gardien_team = team
+	gardien_buff_until = round_time + float(g.get("duration_s", 12.0))
 	for h: Node in team_heroes(team):
 		var sb: Variant = h.get("stat_block")
 		if sb != null:
@@ -486,6 +508,7 @@ func _grant_gardien_buff(team: String) -> void:
 
 func _clear_gardien_buff() -> void:
 	gardien_team = ""
+	gardien_buff_until = 0.0
 	for h: Node in team_heroes("rouge") + team_heroes("bleu"):
 		var sb: Variant = h.get("stat_block")
 		if sb != null:
@@ -576,6 +599,7 @@ func _on_killed(victim: Object, killer: Object) -> void:
 		return
 	if not is_instance_valid(server):
 		return
+	last_kill = {"victim": victim, "killer": killer if killer is Node3D and is_instance_valid(killer) else null}
 	var by := 0
 	if killer is Node and is_instance_valid(killer) and team_of(killer) != "" and team_of(killer) != team_of(victim):
 		by = int(server.call("slot_of_hero", killer as Node))

@@ -987,7 +987,7 @@ msgid "offer.indicator_boss_many"
 msgstr "★ OFFRES ×%d   [%s]   dont %d de boss"
 
 msgid "offer.band_waiting"
-msgstr "◆ en attente après : %d"
+msgstr "◆ encore %d ensuite"
 
 msgid "offer.band_hint_kb"
 msgstr "%s : changer  ·  %s ou %s : prendre  ·  1 / 2 / 3  ·  %s maintenu : relancer (%d)  ·  Échap : plus tard"
@@ -5350,7 +5350,19 @@ msgid "manches.shop"
 msgstr "Préparation"
 
 msgid "manches.offer_title"
-msgstr "Offres de manche"
+msgstr "Offres"
+
+msgid "manches.gardien_name"
+msgstr "Gardien de la Faille"
+
+msgid "manches.versus"
+msgstr "{a}   VS   {b}"
+
+msgid "manches.you"
+msgstr "Vous"
+
+msgid "manches.gardien_buff_live"
+msgstr "Gardien : +{pct} % de dégâts · {s} s"
 
 msgid "manches.shop_hint"
 msgstr "Choisissez vos offres avant la manche"
