@@ -9,10 +9,12 @@
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Dom/JsonObject.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/CollisionProfile.h"
 #include "Materials/MaterialInterface.h"
@@ -610,34 +612,51 @@ bool ABSArenaActor::BuildForgeDoor(const FVector& Sill, const FVector& Court)
 	struct FPiece { const TCHAR* Name; float CenterXM; };
 	static const FPiece Pieces[] = {
 		{TEXT("Cadre"), 0.f}, {TEXT("BattantG"), -1.619f}, {TEXT("BattantD"), 1.619f}, {TEXT("BarreG"), -1.165f}, {TEXT("BarreD"), 1.165f}};
-	TArray<UStaticMesh*> Meshes;
+	// Les battants portent les clés de forme « bombe1 » / « bombe2 » du jeu : l'import glTF en fait des maillages
+	// squelettiques (SK_Porte_*, PC du 2026-12-21 : SM_Porte_BattantG absent), les autres pièces restent statiques.
+	TArray<UStaticMesh*> Statics;
+	TArray<USkeletalMesh*> Skeletals;
 	for (const FPiece& P : Pieces)
 	{
-		const FString Path = FString::Printf(TEXT("/Game/BestSlayer/Arena/Fonderie/Porte/SM_Porte_%s.SM_Porte_%s"), P.Name, P.Name);
-		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
-		if (!Mesh)
+		const FString DoorDir = TEXT("/Game/BestSlayer/Arena/Fonderie/Porte/");
+		const FString SmPath = FString::Printf(TEXT("%sSM_Porte_%s.SM_Porte_%s"), *DoorDir, P.Name, P.Name);
+		const FString SkPath = FString::Printf(TEXT("%sSK_Porte_%s.SK_Porte_%s"), *DoorDir, P.Name, P.Name);
+		UStaticMesh* Sm = LoadObject<UStaticMesh>(nullptr, *SmPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		USkeletalMesh* Sk = Sm ? nullptr : LoadObject<USkeletalMesh>(nullptr, *SkPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Sm && !Sk)
 		{
-			BuildErrors.Add(FString::Printf(TEXT("porte de forge : %s absent (lancer build_fonderie.py) ; vantail de blocage à la place"), *Path));
+			BuildErrors.Add(FString::Printf(TEXT("porte de forge : %s (ou SK_) absent (lancer build_fonderie.py) ; vantail de blocage à la place"), *SmPath));
 			return false;
 		}
-		Meshes.Add(Mesh);
+		Statics.Add(Sm);
+		Skeletals.Add(Sk);
 	}
 	// Repère du modèle importé (glTF → Unreal) : X = travers, Y = côté cour, Z = haut ; `door_mesh_yaw_deg` corrige
 	// un import qui l'aurait tourné. La porte regarde la cour.
 	const FRotator Rot = (FRotationMatrix::MakeFromYZ(Court, FVector::UpVector).Rotator() + FRotator(0.f, Calib.DoorMeshYawDeg, 0.f));
-	for (int32 k = 0; k < Meshes.Num(); ++k)
+	for (int32 k = 0; k < UE_ARRAY_COUNT(Pieces); ++k)
 	{
-		UStaticMesh* Mesh = Meshes[k];
-		const FBox B = Mesh->GetBoundingBox();
+		const FBox B = Statics[k] ? Statics[k]->GetBoundingBox() : Skeletals[k]->GetBounds().GetBox();
 		// l'import peut garder ou non le décalage des charnières (nœuds à ±3,25 m) et l'échelle : on recale sur le centre
 		// attendu de chaque pièce, en mètres du modèle (12,4 m de haut pour le cadre)
 		const double Scale = B.GetSize().Z < 100.0 ? 100.0 : 1.0;
 		const FVector Offset((Pieces[k].CenterXM * 100.0) - B.GetCenter().X * Scale, 0.0, 0.0);
-		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this, MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(),
-			*FString::Printf(TEXT("Porte%s"), Pieces[k].Name)));
+		const FName CompName = *FString::Printf(TEXT("Porte%s"), Pieces[k].Name);
+		UMeshComponent* C = nullptr;
+		if (Statics[k])
+		{
+			UStaticMeshComponent* S = NewObject<UStaticMeshComponent>(this, MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(), CompName));
+			S->SetStaticMesh(Statics[k]);
+			C = S;
+		}
+		else
+		{
+			USkeletalMeshComponent* S = NewObject<USkeletalMeshComponent>(this, MakeUniqueObjectName(this, USkeletalMeshComponent::StaticClass(), CompName));
+			S->SetSkeletalMesh(Skeletals[k]);
+			C = S;
+		}
 		C->CreationMethod = EComponentCreationMethod::UserConstructionScript;
 		C->SetupAttachment(Root);
-		C->SetStaticMesh(Mesh);
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // présentation seulement (ADR-0005), comme Godot
 		C->SetCanEverAffectNavigation(false);
 		C->SetRelativeTransform(FTransform(Rot, Sill + Rot.RotateVector(Offset), FVector(Scale)));
