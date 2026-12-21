@@ -47,6 +47,43 @@ struct BESTSLAYER_API FBSBossPhases
 	bool Reached(float Health, float MaxHealth) const;
 	/** Passe à la phase suivante ; renvoie son numéro. */
 	int32 Advance();
+	/**
+	 * Minuteur de phase du boss final (boss_phases.gd > time_due) : vrai quand FightTicks de combat actif atteint
+	 * IntervalTicks × phase actuelle, hors dernière phase. Ex. TimeDue(4500, 1, 4500, 2) = vrai ; (4499, …) = faux.
+	 */
+	static bool TimeDue(int32 FightTicks, int32 CurrentPhase, int32 IntervalTicks, int32 PhaseCount)
+	{
+		return IntervalTicks > 0 && CurrentPhase < PhaseCount && FightTicks >= IntervalTicks * CurrentPhase;
+	}
+};
+
+/**
+ * Armure à paliers du boss final (boss_armor.gd ; bosses.json > <boss> > armor). Les dégâts reçus sont cumulés sur
+ * WindowTicks glissants ; au-delà de ThresholdShare des PV max, un palier monte (jusqu'à MaxTier, −ReductionPerTier
+ * de dégâts chacun) et la fenêtre repart de zéro. Après CalmTicks sans dégât, un palier retombe. Aucun hasard.
+ */
+struct BESTSLAYER_API FBSBossArmor
+{
+	bool bEnabled = false;
+	int32 WindowTicks = 300;
+	float ThresholdShare = 0.12f;
+	int32 MaxTier = 3;
+	float ReductionPerTier = 0.15f;
+	int32 CalmTicks = 180;
+	int32 Tier = 0;
+
+	/** Avance d'un pas : purge la fenêtre, fait retomber un palier après le calme. */
+	void Tick();
+	/** Multiplicateur de dégâts du palier courant (1 = aucune armure). */
+	float DamageMult() const { return bEnabled ? FMath::Max(1.f - ReductionPerTier * static_cast<float>(Tier), 0.f) : 1.f; }
+	/** Enregistre des dégâts réellement infligés ; vrai si un palier vient de monter. */
+	bool Record(float Damage, float MaxHealth);
+
+private:
+	struct FEntry { int32 Tick; float Damage; };
+	TArray<FEntry> Window;
+	int32 Now = 0;
+	int32 LastHitTick = 0;
 };
 
 /**

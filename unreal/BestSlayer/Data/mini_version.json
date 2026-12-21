@@ -8,5 +8,7 @@
 		"tank": 3
 	},
 	"_doc_boss_intro": "Entrée du Contremaître (s), invulnérable, face au héros : son intro_time de bosses.json (7,2 s) est réglé pour l'arrivée par la porte de forge, pas encore reprise ici (mise en scène dans le Blueprint via BP_OnIntro).",
-	"boss_intro_time": 2.5
+	"boss_intro_time": 2.5,
+	"_doc_boss_final": "Le Contremaître est le boss final de la tranche : son minuteur de phase (phase 2 après 75 s de combat actif) et son armure à paliers (bosses.json > contremaitre > phase_timer, armor, final_only) s'appliquent. Écart connu : dans le jeu Godot actuel, boss_base.gd lit ces blocs à la racine de bosses.json, où ils n'existent pas, donc ils y restent inactifs.",
+	"boss_is_final": true
 }

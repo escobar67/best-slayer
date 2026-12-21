@@ -72,6 +72,15 @@ bool FBSWaveComposeTest::RunTest(const FString& Parameters)
 			TestTrue(FString::Printf(TEXT("Vague %d : part max de %s"), W, *Share.Key.ToString()), PerType.FindRef(Share.Key) <= Share.Value * Budget + 1e-3f);
 		}
 	}
+	// Régression : un coût nul dans les données bouclait sans fin (avant le correctif, ce test ne se terminait pas).
+	{
+		TMap<FName, float> ZeroCost = BSWaveTest::Costs;
+		ZeroCost.Add(TEXT("faucheur"), 0.f);
+		FRandomStream Rng(5);
+		const TArray<FName> Queue = BSWaveRules::Compose(3, C, BSWaveTest::Unlock, ZeroCost, Rng);
+		TestFalse(TEXT("Coût nul : type ignoré"), Queue.Contains(FName(TEXT("faucheur"))));
+		TestTrue(TEXT("Coût nul : la vague se compose quand même"), !Queue.IsEmpty());
+	}
 	FRandomStream A(77), B(77);
 	TestTrue(TEXT("Même graine, même vague"), BSWaveRules::Compose(3, C, BSWaveTest::Unlock, BSWaveTest::Costs, A)
 		== BSWaveRules::Compose(3, C, BSWaveTest::Unlock, BSWaveTest::Costs, B));
@@ -120,6 +129,7 @@ bool FBSWaveDataTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Rythme lu"), Data.Waves.GetNumber(TEXT("wave_duration")) > 0.f && Data.Waves.GetNumber(TEXT("prep_time")) > 0.f);
 	TestEqual(TEXT("Mini-version : 3 vagues"), Data.Slice.FinalWave, 3);
 	TestTrue(TEXT("Mini-version : entrée du boss réglée"), Data.Slice.BossIntroTime > 0.f);
+	TestTrue(TEXT("Mini-version : le Contremaître est le boss final"), Data.Slice.bBossIsFinal);
 	TestTrue(TEXT("Mini-version : le Contremaître"), Data.Slice.Boss == FName(TEXT("contremaitre")));
 	for (const TPair<FName, int32>& Pair : Data.Slice.TypeUnlockWave)
 	{

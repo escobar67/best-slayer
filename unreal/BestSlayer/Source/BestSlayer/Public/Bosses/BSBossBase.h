@@ -74,6 +74,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FBSBossRequestAdds, ABSBossBase*,
  * → Étourdi, dégâts subis × damage_taken_mult. Pas fixe de 1/60 s comme les ennemis (parties rejouables).
  * Chaque boss remplit les crochets OnWindupStart, WindupTick, OnRelease, ActiveTick, BossTick, CleanupEffects.
  * Présentation (animations, VFX, sons, secousses) : événements BP_* et délégués, branchés dans les Blueprints et le HUD.
+ * Boss final (bFinalBoss) : minuteur de phase et armure à paliers. Pas encore repris : contres adaptatifs
+ * (bosses.json > adaptive, habitudes d'esquive du héros), à brancher sur le combat du Fantassin à la fusion.
  */
 UCLASS(Abstract)
 class BESTSLAYER_API ABSBossBase : public ACharacter
@@ -113,6 +115,10 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	float IntroTimeOverride = -1.f;
 
+	/** Boss final de la partie (mini_version.json > boss_is_final), posé par les vagues : minuteur de phase et armure. */
+	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
+	bool bFinalBoss = false;
+
 	/** Renforts demandés (phase 2) : les vagues les placent au sol, les annoncent et les suivent. Sans abonné, le boss les fait apparaître lui-même. */
 	UPROPERTY(BlueprintAssignable) FBSBossRequestAdds OnRequestAdds;
 
@@ -134,6 +140,8 @@ public:
 	/** Avancement de la préparation (0..1). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetWindupAmount() const { return WindupAmount; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") FBSBossData GetBossData() const { return Boss; }
+	/** Palier d'armure du boss final (0 = aucune). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") int32 GetArmorTier() const { return Armor.bEnabled ? Armor.Tier : 0; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") bool IsInvulnerableNow() const
 	{
 		return State == EBSBossState::Intro || State == EBSBossState::Transition || State == EBSBossState::Dead;
@@ -177,8 +185,8 @@ protected:
 	virtual FVector IdleMove(const FVector& ToTarget, float DistCm);
 	virtual void CleanupEffects() {}
 	virtual void OnPhaseEntered(int32 NewPhase) {}
-	/** Dégâts subis × (Étourdi). */
-	virtual float IncomingMultiplier() const { return Stagger.TakenMult(); }
+	/** Dégâts subis × Étourdi × armure du boss final (boss_base.gd > incoming_multiplier). */
+	virtual float IncomingMultiplier() const { return Stagger.TakenMult() * Armor.DamageMult(); }
 
 	// --- Outils pour les boss ------------------------------------------------------------------------------------
 	/** Termine la phase active ; RecoverOverrideS ≥ 0 remplace la récupération de l'attaque. */
@@ -218,7 +226,8 @@ protected:
 	void Shake(float Amount) { OnShake.Broadcast(Amount); }
 
 	/** Zones au sol : ajout (renvoie l'id), déplacement, remplissage, suppression. */
-	int32 AddZone(EBSBossZoneShape Shape, const FVector& Center, const FVector& Dir, float SizeA, float SizeB, const FLinearColor& Color);
+	/** AttackTag remplace l'attaque en cours pour le choix du décalque (ex. pilon_final). */
+	int32 AddZone(EBSBossZoneShape Shape, const FVector& Center, const FVector& Dir, float SizeA, float SizeB, const FLinearColor& Color, FName AttackTag = NAME_None);
 	void MoveZone(int32 Id, const FVector& Center);
 	void SetZonesProgress(float Progress);
 	void ClearZones();
@@ -244,6 +253,13 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnStunEnded();
 	/** Onde d'air du changement de phase qui repousse les héros (jamais un anneau plat au sol). */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnPhasePush(float RadiusCm);
+	/** L'armure du boss final change de palier (plaques qui se ferment, son métallique ; 0 = retombée à nu). */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnArmorTier(int32 Tier);
+	/** Le minuteur du boss final force la phase suivante (juste avant le changement de phase) : rugissement de rage. */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnPhaseTimer();
+
+	/** Surbrillance de préparation (0..1). */
+	void SetGlow(float Amount);
 
 	FBSBossData Boss;
 	FBSBossCommonData Common;
@@ -260,6 +276,7 @@ protected:
 	FBSBossAttackSelector Selector;
 	FRandomStream Rng;
 	FLinearColor TelegraphColor = FLinearColor::Red;
+	FBSBossArmor Armor;
 
 private:
 	struct FShockwave
@@ -280,8 +297,8 @@ private:
 	void UpdateShockwaves(float Dt);
 	void UpdatePhasePush(float Dt);
 	void AcquireTarget();
-	void SetGlow(float Amount);
 	void EmitStagger();
+	void TickPhaseTimer();
 	void Die(AActor* Killer);
 
 	TWeakObjectPtr<AActor> Target;
@@ -291,6 +308,10 @@ private:
 	int32 PushTicksLeft = 0;
 	int32 NextZoneId = 1;
 	int32 NextWaveId = 1;
+	/** Pas de combat actif (hors entrée, changement de phase, Étourdi) : minuteur de phase du boss final. */
+	int32 FightTicks = 0;
+	/** Clés de bosses.json absentes déjà signalées (une fois par boss, donc par partie). */
+	mutable TSet<FString> ReportedKeys;
 	/** Héros vivants du pas en cours (une seule recherche par pas). */
 	mutable TArray<AActor*> StepHeroes;
 	mutable bool bStepHeroesValid = false;

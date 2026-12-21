@@ -10,6 +10,7 @@
 #include "Enemies/BSEnemyBase.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Waves/BSWaveRules.h"
 
@@ -77,6 +78,11 @@ void ABSWaveDirector::Enter(EBSMatchPhase NewPhase)
 {
 	Phase = NewPhase;
 	PhaseTime = 0.f;
+	if (NewPhase == EBSMatchPhase::Victory || NewPhase == EBSMatchPhase::Defeat)
+	{
+		CancelPending();
+		FreezeCombat();
+	}
 	OnMatchPhaseChanged.Broadcast(Phase, CurrentWave);
 }
 
@@ -195,8 +201,7 @@ void ABSWaveDirector::StartNextWave()
 void ABSWaveDirector::EndWave()
 {
 	// Vague finie à l'horloge : ce qui n'est pas encore sorti est annulé (wave_manager.gd > _cancel_spawns).
-	Queue.Reset();
-	Announced.Reset();
+	CancelPending();
 	if (!GateIds.IsEmpty())
 	{
 		PreviousGates = GateIds;
@@ -301,8 +306,7 @@ void ABSWaveDirector::ProcessSpawning(float Dt)
 		Group.Points.Add(Point);
 		Queue.RemoveAt(0);
 	}
-	BP_OnGroupAnnounced(Group.Points, Group.TimeLeft);
-	Announced.Add(MoveTemp(Group));
+	Announce(MoveTemp(Group));
 }
 
 void ABSWaveDirector::AdvanceAnnounced(float Dt)
@@ -321,6 +325,7 @@ void ABSWaveDirector::AdvanceAnnounced(float Dt)
 		{
 			SpawnEnemy(Ready.Types[k], Ready.Points[k], Ready.Wave, Ready.bBossAdd);
 		}
+		BP_OnGroupSpawned(Ready.Id);
 	}
 }
 
@@ -371,7 +376,12 @@ void ABSWaveDirector::StartBoss()
 	FVector Feet = GetActorLocation();
 	if (BossSpawnPoint)
 	{
-		Feet = BossSpawnPoint->GetActorLocation();
+		// Ramené au sol : le point du niveau peut flotter un peu.
+		const FVector Wanted = BossSpawnPoint->GetActorLocation();
+		if (!GroundAt(Wanted, Feet))
+		{
+			Feet = FVector(Wanted.X, Wanted.Y, GetActorLocation().Z);
+		}
 	}
 	else
 	{
@@ -386,10 +396,11 @@ void ABSWaveDirector::StartBoss()
 			{
 				Nearest = FMath::Min(Nearest, FVector::Dist2D(H, P));
 			}
-			if (Nearest > Far)
+			FVector Ground;
+			if (Nearest > Far && GroundAt(P, Ground))
 			{
 				Far = Nearest;
-				GroundAt(P, Feet);
+				Feet = Ground;
 			}
 		}
 	}
@@ -408,6 +419,7 @@ void ABSWaveDirector::StartBoss()
 	// Carré des boss : boss_arena_edge, sinon arena_half_size + 3 (wave_manager.gd > boss_arena_edge).
 	Spawned->ArenaHalfSizeM = Num(TEXT("boss_arena_edge"), Num(TEXT("arena_half_size"), 27.f) + 3.f);
 	Spawned->IntroTimeOverride = Slice.BossIntroTime;
+	Spawned->bFinalBoss = Slice.bBossIsFinal;
 	Spawned->OnRequestAdds.AddDynamic(this, &ABSWaveDirector::HandleBossAdds);
 	Spawned->FinishSpawning(Xf);
 	Boss = Spawned;
@@ -477,7 +489,55 @@ bool ABSWaveDirector::IsValidSpawn(const FVector& FeetCm) const
 			return false;
 		}
 	}
-	return true;
+	return HasClearance(FeetCm);
+}
+
+bool ABSWaveDirector::HasClearance(const FVector& FeetCm) const
+{
+	// spawn_clearance_radius × spawn_clearance_height, soulevée de spawn_free_probe_height : rien du décor dedans.
+	const float Radius = M(Num(TEXT("spawn_clearance_radius"), 0.5f));
+	const float Height = M(Num(TEXT("spawn_clearance_height"), 1.8f));
+	const float Lift = M(Num(TEXT("spawn_free_probe_height"), 0.5f));
+	const float HalfHeight = FMath::Max(Height * 0.5f, Radius);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSWaveClearance), false, this);
+	return GetWorld() && !GetWorld()->OverlapAnyTestByObjectType(FeetCm + FVector(0.f, 0.f, Lift + HalfHeight), FQuat::Identity,
+		FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeCapsule(Radius, HalfHeight), Params);
+}
+
+void ABSWaveDirector::Announce(FPendingGroup&& Group)
+{
+	Group.Id = NextGroupId++;
+	BP_OnGroupAnnounced(Group.Id, Group.Points, Group.Types, Group.TimeLeft, Group.bBossAdd);
+	Announced.Add(MoveTemp(Group));
+}
+
+void ABSWaveDirector::CancelPending()
+{
+	Queue.Reset();
+	if (!Announced.IsEmpty())
+	{
+		Announced.Reset();
+		BP_OnGroupsCancelled();
+	}
+}
+
+void ABSWaveDirector::FreezeCombat()
+{
+	for (const FTracked& T : Alive)
+	{
+		if (ABSEnemyBase* Enemy = T.Enemy.Get())
+		{
+			Enemy->SetActorTickEnabled(false);
+			Enemy->GetCharacterMovement()->StopMovementImmediately();
+			Enemy->GetCharacterMovement()->DisableMovement();
+		}
+	}
+	if (ABSBossBase* B = Boss.Get(); B && !B->IsDead())
+	{
+		B->SetActorTickEnabled(false);
+		B->GetCharacterMovement()->StopMovementImmediately();
+		B->GetCharacterMovement()->DisableMovement();
+	}
 }
 
 bool ABSWaveDirector::GroundAt(const FVector& XY, FVector& OutFeet) const
@@ -493,7 +553,11 @@ bool ABSWaveDirector::GroundAt(const FVector& XY, FVector& OutFeet) const
 	}
 	if (Hit.ImpactNormal.Z < Num(TEXT("spawn_ground_min_normal_y"), 0.98f))
 	{
-		return false; // pente, marche ou dessus d'un obstacle
+		return false; // pente ou marche
+	}
+	if (FMath::Abs(Hit.ImpactPoint.Z - GetActorLocation().Z) > M(Num(TEXT("spawn_ground_tolerance"), 0.15f)))
+	{
+		return false; // dessus plat d'une caisse ou d'un obstacle : pas le sol de l'arène
 	}
 	OutFeet = Hit.ImpactPoint;
 	return true;
@@ -558,7 +622,7 @@ void ABSWaveDirector::HandleBossAdds(ABSBossBase* InBoss, FName Type, const TArr
 			// Premier essai au point voulu, puis autour, de plus en plus loin.
 			const float Angle = SpawnRng.FRandRange(0.f, UE_TWO_PI);
 			const float R = A == 0 ? 0.f : M(1.f) * A;
-			if (GroundAt(Clamped + FVector(FMath::Cos(Angle) * R, FMath::Sin(Angle) * R, 0.f), Feet))
+			if (GroundAt(Clamped + FVector(FMath::Cos(Angle) * R, FMath::Sin(Angle) * R, 0.f), Feet) && HasClearance(Feet))
 			{
 				bFound = !HeroLocations().ContainsByPredicate([&](const FVector& H) { return FVector::Dist2D(H, Feet) < MinD; });
 			}
@@ -571,8 +635,7 @@ void ABSWaveDirector::HandleBossAdds(ABSBossBase* InBoss, FName Type, const TArr
 	}
 	if (!Group.Types.IsEmpty())
 	{
-		BP_OnGroupAnnounced(Group.Points, Group.TimeLeft);
-		Announced.Add(MoveTemp(Group));
+		Announce(MoveTemp(Group));
 	}
 }
 

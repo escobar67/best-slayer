@@ -157,8 +157,8 @@ bool ABSContremaitre::OnRelease(FName AttackId)
 	}
 	else if (AttackId == Leap)
 	{
-		ClearZones();
-		LeapZone = AddZone(EBSBossZoneShape::Disc, LeapTo, Forward(), M(N(TEXT("radius"), 4.5f)), 0.f, TelegraphColor);
+		// La zone de la préparation reste la même (même contour organique) : elle se fige, pleine, au décollage.
+		MoveZone(LeapZone, LeapTo);
 		SetZonesProgress(1.f);
 		LeapFrom = GetActorLocation();
 		LeapT = 0.f;
@@ -267,8 +267,12 @@ void ABSContremaitre::OnPhaseEntered(int32 NewPhase)
 	}
 	const ACharacter* Cdo = (*AddClass)->GetDefaultObject<ACharacter>();
 	const float HalfHeight = Cdo && Cdo->GetCapsuleComponent() ? Cdo->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
-	for (const FVector& Feet : Points)
+	for (FVector Feet : Points)
 	{
+		// Sans directeur de vagues : gardé dans l'arène (carré de demi-côté ArenaHalfSizeM, marge d'un mètre).
+		const float Limit = M(ArenaHalfSizeM - 1.f);
+		Feet = GroundAt(FVector(FMath::Clamp(Feet.X, ArenaCenter.X - Limit, ArenaCenter.X + Limit),
+			FMath::Clamp(Feet.Y, ArenaCenter.Y - Limit, ArenaCenter.Y + Limit), Feet.Z));
 		const FVector At = Feet + FVector(0.f, 0.f, HalfHeight);
 		const FTransform Xf(FRotator(0.f, (GetActorLocation() - At).Rotation().Yaw, 0.f), At);
 		ABSEnemyBase* Add = GetWorld()->SpawnActorDeferred<ABSEnemyBase>(*AddClass, Xf, nullptr, nullptr,
@@ -328,7 +332,16 @@ void ABSContremaitre::TickHook(float Dt)
 		const float Range = M(AttackNumber(Hook, TEXT("range"), 14.f));
 		const FVector Before = HookFrom + HookDir * HookDist;
 		HookDist = FMath::Min(HookDist + M(AttackNumber(Hook, TEXT("speed"), 30.f)) * Dt, Range);
-		const FVector After = HookFrom + HookDir * HookDist;
+		FVector After = HookFrom + HookDir * HookDist;
+		// Le crochet se plante dans le décor qu'il rencontre : un pilier ou une caisse protège du grappin.
+		FHitResult Wall;
+		FCollisionQueryParams WallParams(SCENE_QUERY_STAT(BSHookWall), false, this);
+		const bool bWall = GetWorld()->LineTraceSingleByObjectType(Wall, Before, After, FCollisionObjectQueryParams(ECC_WorldStatic), WallParams);
+		if (bWall)
+		{
+			After = Wall.ImpactPoint;
+			HookDist = FVector::Dist(HookFrom, After);
+		}
 		HookPoint = After;
 		const float HalfW = M(AttackNumber(Hook, TEXT("width"), 1.4f)) * 0.5f;
 		for (AActor* Hero : LivingHeroes())
@@ -343,7 +356,7 @@ void ABSContremaitre::TickHook(float Dt)
 				return;
 			}
 		}
-		if (HookDist >= Range)
+		if (bWall || HookDist >= Range)
 		{
 			SetHookStep(EBSHookStep::Anchored); // clang sec du crochet planté (son dans le Blueprint)
 		}
@@ -365,6 +378,8 @@ void ABSContremaitre::TickHook(float Dt)
 			PilonCenter = GroundAt(Hero->GetActorLocation());
 			PilonZone = AddZone(EBSBossZoneShape::Disc, PilonCenter, Forward(), M(AttackNumber(Pilon, TEXT("radius"), 3.5f)), 0.f, TelegraphColor);
 			SetHookStep(EBSHookStep::Slam);
+			// Coup lisible malgré sa préparation courte : pilon levé, lueur et son de préparation comme une attaque tirée.
+			BP_OnWindup(TEXT("hook_slam"), FMath::Max(AttackNumber(Hook, TEXT("slam_windup"), 0.5f), Common.MinTelegraph));
 			return;
 		}
 		Hero->AddActorWorldOffset(ToBoss.GetSafeNormal() * M(AttackNumber(Hook, TEXT("pull_speed"), 22.f)) * Dt, true);
@@ -375,8 +390,10 @@ void ABSContremaitre::TickHook(float Dt)
 	{
 		const float Wait = FMath::Max(AttackNumber(Hook, TEXT("slam_windup"), 0.5f), Common.MinTelegraph);
 		SetZonesProgress(StepTime / Wait);
+		SetGlow(FMath::Min(StepTime / Wait * 4.f, 1.f));
 		if (StepTime >= Wait)
 		{
+			SetGlow(0.f);
 			const float R = M(AttackNumber(Pilon, TEXT("radius"), 3.5f));
 			GroundImpact(PilonCenter, R, BossDamage(AttackNumber(Pilon, TEXT("damage"), 26.f)), AttackNumber(Pilon, TEXT("knockback"), 10.f), Pilon);
 			EndHook(false);
@@ -454,7 +471,10 @@ FVector ABSContremaitre::TickPilon(float Dt)
 			Face(TargetOffset(), Dt * 3.f);
 		}
 		PilonCenter = PilonTarget();
-		PilonZone = AddZone(EBSBossZoneShape::Disc, PilonCenter, Forward(), M(AttackNumber(Pilon, TEXT("radius"), 3.5f)), 0.f, TelegraphColor);
+		// Le dernier coup est annoncé à part (pilon_final) : le Blueprint montre que l'onde à sauter va suivre.
+		const int32 Hits = FMath::RoundToInt(AttackNumber(Pilon, Phases.Phase >= 2 ? TEXT("hits_phase2") : TEXT("hits"), 3.f));
+		PilonZone = AddZone(EBSBossZoneShape::Disc, PilonCenter, Forward(), M(AttackNumber(Pilon, TEXT("radius"), 3.5f)), 0.f, TelegraphColor,
+			PilonDone + 1 >= Hits ? FName(TEXT("pilon_final")) : NAME_None);
 	}
 	PilonWait -= Dt;
 	SetZonesProgress(1.f - PilonWait / FMath::Max(PilonSpan, 0.01f));

@@ -55,6 +55,46 @@ bool FBSBossPhasesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSBossFinalRulesTest, "BestSlayer.Bosses.FinalBossRules", BSBossTest::Flags)
+bool FBSBossFinalRulesTest::RunTest(const FString& Parameters)
+{
+	// Minuteur de phase (boss_phases.gd > time_due) : 75 s = 4500 pas.
+	TestTrue(TEXT("Minuteur : phase 2 à 4500 pas"), FBSBossPhases::TimeDue(4500, 1, 4500, 2));
+	TestFalse(TEXT("Minuteur : pas avant"), FBSBossPhases::TimeDue(4499, 1, 4500, 2));
+	TestFalse(TEXT("Minuteur : jamais en dernière phase"), FBSBossPhases::TimeDue(99999, 2, 4500, 2));
+
+	// Armure : 1000 PV max, seuil 12 % = 120 dégâts sur la fenêtre.
+	FBSBossArmor Armor;
+	Armor.bEnabled = true;
+	Armor.WindowTicks = 300;
+	Armor.ThresholdShare = 0.12f;
+	Armor.MaxTier = 3;
+	Armor.ReductionPerTier = 0.15f;
+	Armor.CalmTicks = 180;
+	TestFalse(TEXT("Armure : 100 dégâts, sous le seuil"), Armor.Record(100.f, 1000.f));
+	Armor.Tick();
+	TestTrue(TEXT("Armure : 120 cumulés, palier 1"), Armor.Record(20.f, 1000.f));
+	TestEqual(TEXT("Armure : −15 % au palier 1"), Armor.DamageMult(), 0.85f, 1e-5f);
+	// La fenêtre repart de zéro après un palier : 119 de plus ne suffisent pas.
+	TestFalse(TEXT("Armure : fenêtre vidée au palier"), Armor.Record(119.f, 1000.f));
+	// Hors fenêtre : les vieux dégâts ne comptent plus.
+	for (int32 i = 0; i < 301; ++i)
+	{
+		Armor.Tick();
+	}
+	TestEqual(TEXT("Armure : un palier retombe après le calme"), Armor.Tier, 0);
+	TestFalse(TEXT("Armure : vieux dégâts sortis de la fenêtre"), Armor.Record(110.f, 1000.f));
+	for (int32 i = 0; i < 6; ++i)
+	{
+		Armor.Record(200.f, 1000.f);
+	}
+	TestEqual(TEXT("Armure : plafonnée à MaxTier"), Armor.Tier, 3);
+	FBSBossArmor Off;
+	Off.Tier = 2;
+	TestEqual(TEXT("Armure désactivée : aucun effet"), Off.DamageMult(), 1.f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSBossSelectorTest, "BestSlayer.Bosses.AttackSelector", BSBossTest::Flags)
 bool FBSBossSelectorTest::RunTest(const FString& Parameters)
 {
@@ -168,6 +208,13 @@ bool FBSBossDataTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(TEXT("Phase 2 seulement"), Leap->MinPhase, 2);
 	}
+	const TSharedPtr<FJsonObject> Timer = C->GetObjectField(TEXT("phase_timer"));
+	TestEqual(TEXT("Minuteur de phase lu"), Boss.bPhaseTimer, Timer->GetBoolField(TEXT("enabled")));
+	TestEqual(TEXT("Minuteur : secondes"), Boss.PhaseTimerSeconds, static_cast<float>(Timer->GetNumberField(TEXT("seconds"))));
+	const TSharedPtr<FJsonObject> ArmorJson = C->GetObjectField(TEXT("armor"));
+	TestEqual(TEXT("Armure lue"), Boss.bArmor, ArmorJson->GetBoolField(TEXT("enabled")));
+	TestEqual(TEXT("Armure : réduction par palier"), Boss.ArmorReductionPerTier, static_cast<float>(ArmorJson->GetNumberField(TEXT("reduction_per_tier"))));
+	TestEqual(TEXT("Armure : fenêtre"), Boss.ArmorWindowTicks, static_cast<int32>(ArmorJson->GetNumberField(TEXT("window_ticks"))));
 	TestEqual(TEXT("Entrée en scène"), Boss.IntroTime, static_cast<float>(C->GetNumberField(TEXT("intro_time"))));
 	TestTrue(TEXT("Télégraphe rouge du boss (model > telegraph)"), Boss.TelegraphColor.R > Boss.TelegraphColor.G && Boss.TelegraphColor.R > Boss.TelegraphColor.B);
 	return true;

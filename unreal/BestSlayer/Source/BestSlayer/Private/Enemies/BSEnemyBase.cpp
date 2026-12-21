@@ -290,8 +290,15 @@ float ABSEnemyBase::HitHero(AActor* Hero, float Damage, float KnockbackMS, const
 		Packet.Source = this;
 		return Damageable->ReceiveEnemyHit(Packet);
 	}
-	// Repli : héros qui n'implémente pas encore l'interface.
-	return UGameplayStatics::ApplyDamage(Hero, Damage, nullptr, this, nullptr);
+	// Le héros doit implémenter IBSHeroDamageable en C++ (ABSHeroCharacter, branche du combat) : pas de repli
+	// silencieux par ApplyDamage (ni recul, ni esquive, ni mort propre). Signalé une fois par partie.
+	static TWeakObjectPtr<UWorld> ReportedWorld;
+	if (ReportedWorld.Get() != GetWorld())
+	{
+		ReportedWorld = GetWorld();
+		UE_LOG(LogBestSlayer, Error, TEXT("%s : %s n'implémente pas IBSHeroDamageable, coups ignorés"), *GetName(), *GetNameSafe(Hero));
+	}
+	return 0.f;
 }
 
 int32 ABSEnemyBase::SweepHeroes(const FVector& From, const FVector& To, float RadiusCm, float Damage, float KnockbackMS)
@@ -306,7 +313,8 @@ int32 ABSEnemyBase::SweepHeroes(const FVector& From, const FVector& To, float Ra
 	for (const FHitResult& Hit : Hits)
 	{
 		AActor* Actor = Hit.GetActor();
-		if (Actor && !Done.Contains(Actor) && !Actor->IsA<ABSEnemyBase>())
+		// Ni les autres ennemis ni le boss (étiquette « Enemy ») : les ennemis ne frappent que les héros.
+		if (Actor && !Done.Contains(Actor) && !Actor->ActorHasTag(TEXT("Enemy")))
 		{
 			Done.Add(Actor);
 			if (HitHero(Actor, Damage, KnockbackMS, GetActorLocation(), false) > 0.f)
@@ -332,7 +340,7 @@ int32 ABSEnemyBase::WedgeHeroes(float ReachCm, float HalfAngleDeg, float Damage,
 	for (const FOverlapResult& Overlap : Overlaps)
 	{
 		AActor* Actor = Overlap.GetActor();
-		if (!Actor || Done.Contains(Actor) || Actor->IsA<ABSEnemyBase>())
+		if (!Actor || Done.Contains(Actor) || Actor->ActorHasTag(TEXT("Enemy")))
 		{
 			continue;
 		}
@@ -368,7 +376,7 @@ void ABSEnemyBase::Blast(const FVector& Center, float RadiusCm, float Damage, bo
 				Enemy->ApplyResolvedHit(Damage, KnockbackMS, Center, true, Killer.IsValid() ? Killer.Get() : this);
 			}
 		}
-		else
+		else if (!Actor->ActorHasTag(TEXT("Enemy"))) // le boss n'est pas touché par les explosions des siens
 		{
 			HitHero(Actor, Damage, KnockbackMS, Center, true);
 		}

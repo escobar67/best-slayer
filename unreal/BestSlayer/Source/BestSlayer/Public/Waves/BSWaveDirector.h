@@ -26,7 +26,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSBossSpawned, ABSBossBase*, Boss);
 /**
  * Boucle de la mini-version (GDD design/gdd/vagues-et-apparitions.md ; reprise allégée de wave_manager.gd) :
  * préparation, final_wave vagues (mini_version.json), pauses, puis le boss ; victoire à sa mort, défaite si tous
- * les héros tombent. À poser au centre de l'arène : les portes (gate_points) et les bornes sont relatives à lui.
+ * les héros tombent. À poser au centre de l'arène, AU SOL : les portes (gate_points), les bornes et la tolérance de
+ * sol des apparitions (spawn_ground_tolerance) sont relatives à lui.
  * Apparitions par groupes aux portes de la vague, annoncées marker_time s avant (BP_OnGroupAnnounced), plafonnées
  * par max_alive. Hasard : flux « waves » (composition) et « spawns » (placement) tirés de Seed.
  * Pas encore repris : Élites, vagues spéciales, Faille, coop, réapparitions (hors mini-version).
@@ -82,8 +83,15 @@ protected:
 	/** Portes de la vague qui s'ouvrent (positions au sol, cm) : le Blueprint ouvre les déchirures. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnGatesOpened(const TArray<FVector>& Gates);
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnGatesClosed();
-	/** Groupe annoncé : l'ennemi sortira à chaque point après MarkerS s (marque au sol, son spawn_group). */
-	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnGroupAnnounced(const TArray<FVector>& Points, float MarkerS);
+	/**
+	 * Groupe annoncé : l'ennemi Types[i] sortira en Points[i] après MarkerS s (marque au sol, son spawn_group).
+	 * bBossAdd = renforts appelés par le boss (marque teintée du boss). GroupId sert à BP_OnGroupSpawned.
+	 */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnGroupAnnounced(int32 GroupId, const TArray<FVector>& Points, const TArray<FName>& Types, float MarkerS, bool bBossAdd);
+	/** Le groupe est sorti : sa marque s'éteint. */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnGroupSpawned(int32 GroupId);
+	/** Groupes annoncés annulés (fin de vague à l'horloge, fin de partie) : toutes les marques restantes s'éteignent. */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnGroupsCancelled();
 
 private:
 	struct FPendingGroup
@@ -92,6 +100,7 @@ private:
 		TArray<FVector> Points;
 		float TimeLeft = 0.f;
 		int32 Wave = 1;
+		int32 Id = 0;
 		bool bBossAdd = false;
 	};
 
@@ -110,6 +119,15 @@ private:
 	bool PickSpawnPoint(FVector& OutFeet);
 	bool IsValidSpawn(const FVector& FeetCm) const;
 	bool GroundAt(const FVector& XY, FVector& OutFeet) const;
+	/** Place libre au-dessus du sol (capsule spawn_clearance_radius × spawn_clearance_height contre le décor). */
+	bool HasClearance(const FVector& FeetCm) const;
+	/** Annonce un groupe (événement + suivi). */
+	void Announce(FPendingGroup&& Group);
+	/** Annule les groupes annoncés et la file. */
+	void CancelPending();
+	/** Fin de partie : le combat se fige (ennemis et boss arrêtés, comme l'écran de victoire du jeu Godot). */
+	void FreezeCombat();
+	int32 NextGroupId = 1;
 	FVector GatePointWorld(int32 Index) const;
 	TArray<FVector> HeroLocations() const;
 	bool AnyHeroAlive() const;

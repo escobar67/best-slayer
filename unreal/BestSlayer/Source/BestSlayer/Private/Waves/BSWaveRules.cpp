@@ -88,7 +88,8 @@ TArray<FName> BSWaveRules::Compose(int32 W, const FBSWaveData& Cfg, const TMap<F
 		{
 			const int32* UnlockWave = Unlock.Find(Pair.Key);
 			const float* Cost = Costs.Find(Pair.Key);
-			if (!UnlockWave || W < *UnlockWave || !Cost || Pair.Value <= 0.f || *Cost > Left + Eps)
+			// Coût nul ou négatif ignoré : la boucle ne finirait jamais.
+			if (!UnlockWave || W < *UnlockWave || !Cost || *Cost <= 0.f || Pair.Value <= 0.f || *Cost > Left + Eps)
 			{
 				continue;
 			}

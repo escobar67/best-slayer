@@ -342,3 +342,46 @@ bool BSContremaitreMath::ChainCrossed(float Angle, float Before, float After)
 	}
 	return Rel <= After - Before;
 }
+
+// --- Armure du boss final (boss_armor.gd) ---------------------------------------------------------------------------
+
+void FBSBossArmor::Tick()
+{
+	++Now;
+	int32 Expired = 0;
+	while (Expired < Window.Num() && Now - Window[Expired].Tick > WindowTicks)
+	{
+		++Expired;
+	}
+	if (Expired > 0)
+	{
+		Window.RemoveAt(0, Expired);
+	}
+	if (Tier > 0 && Now - LastHitTick >= CalmTicks)
+	{
+		--Tier;
+		LastHitTick = Now;
+	}
+}
+
+bool FBSBossArmor::Record(float Damage, float MaxHealth)
+{
+	if (!bEnabled || Damage <= 0.f || MaxHealth <= 0.f)
+	{
+		return false;
+	}
+	Window.Add({Now, Damage});
+	LastHitTick = Now;
+	float Total = 0.f;
+	for (const FEntry& E : Window)
+	{
+		Total += E.Damage;
+	}
+	if (Total >= ThresholdShare * MaxHealth && Tier < MaxTier)
+	{
+		++Tier;
+		Window.Reset();
+		return true;
+	}
+	return false;
+}

@@ -19,6 +19,11 @@ namespace
 	constexpr int32 MaxStepsPerFrame = 8;
 	/** La surbrillance est pleine dès le quart de la préparation (set_glow(t × 4) de boss_base.gd) : lecture précoce. */
 	constexpr float GlowRamp = 4.f;
+	/**
+	 * Recul de l'onde de choc (m/s) : valeur de boss_base.gd (Combat.hit(…, 9.0, …)), absente de bosses.json.
+	 * À déplacer dans les données le jour où bosses.json la porte (les JSON du jeu Godot ne sont pas modifiés ici).
+	 */
+	constexpr float ShockwaveKnockbackMS = 9.f;
 
 	FVector Flat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
 }
@@ -62,6 +67,13 @@ void ABSBossBase::BeginPlay()
 	// Mini-version solo : la jauge et les PV ne montent pas encore avec le nombre de héros (coop plus tard).
 	Stagger = FBSBossStagger(Common, 1, 0.f);
 	MaxHealth = Health = Boss.Health;
+	// Armure à paliers : boss final seulement (final_only), réglages de bosses.json.
+	Armor.bEnabled = bFinalBoss && Boss.bArmor;
+	Armor.WindowTicks = Boss.ArmorWindowTicks;
+	Armor.ThresholdShare = Boss.ArmorThresholdShare;
+	Armor.MaxTier = Boss.ArmorMaxTier;
+	Armor.ReductionPerTier = Boss.ArmorReductionPerTier;
+	Armor.CalmTicks = Boss.ArmorCalmTicks;
 	MoveSpeedCm = BSUnits::Meters(Boss.Speed);
 
 	if (TelegraphOverlay && GetMesh())
@@ -118,6 +130,13 @@ void ABSBossBase::StepBoss(float Dt)
 	}
 	const bool bStunOver = Stagger.Tick(State != EBSBossState::Windup && State != EBSBossState::Active);
 	EmitStagger();
+	const int32 TierBefore = Armor.Tier;
+	Armor.Tick();
+	if (Armor.bEnabled && Armor.Tier != TierBefore)
+	{
+		BP_OnArmorTier(Armor.Tier);
+	}
+	TickPhaseTimer();
 	BossTick(Dt);
 	UpdateShockwaves(Dt);
 	UpdatePhasePush(Dt);
@@ -313,11 +332,10 @@ float ABSBossBase::AttackNumber(FName Attack, FName Key, float Default) const
 		return *Found;
 	}
 	// Clé absente (faute de frappe, ou valeur à ajouter dans bosses.json) : signalée une fois, jamais en silence.
-	static TSet<FString> Reported;
 	const FString Where = FString::Printf(TEXT("%s > attacks > %s > %s"), *Boss.Id.ToString(), *Attack.ToString(), *Key.ToString());
-	if (!Reported.Contains(Where))
+	if (!ReportedKeys.Contains(Where))
 	{
-		Reported.Add(Where);
+		ReportedKeys.Add(Where);
 		UE_LOG(LogBestSlayer, Warning, TEXT("bosses.json : %s absent, repli sur %g"), *Where, Default);
 	}
 	return Default;
@@ -352,6 +370,10 @@ float ABSBossBase::ApplyResolvedHit(float Damage, const FVector& From, FName Tag
 	const float NextT = Phases.NextThresholdHP(MaxHealth);
 	const float Applied = Phases.ClampDamage(Health, MaxHealth, Damage);
 	Health -= Applied;
+	if (Armor.Record(Applied, MaxHealth))
+	{
+		BP_OnArmorTier(Armor.Tier);
+	}
 	BP_OnDamaged(Applied, From, Tag, bBack, Applied + KINDA_SMALL_NUMBER < Damage);
 	if (Health <= 0.f)
 	{
@@ -390,6 +412,30 @@ void ABSBossBase::StartPhaseChange()
 	OnBossPhaseChanged.Broadcast(Phases.Phase);
 }
 
+void ABSBossBase::TickPhaseTimer()
+{
+	// Boss final (bosses.json > <boss> > phase_timer, final_only) : après PhaseTimerSeconds de combat actif par phase,
+	// la phase suivante démarre même si les PV n'ont pas atteint le seuil. Le changement attend un état sûr.
+	if (!bFinalBoss || !Boss.bPhaseTimer || IsDead())
+	{
+		return;
+	}
+	if (State == EBSBossState::Intro || State == EBSBossState::Transition || State == EBSBossState::Stunned)
+	{
+		return;
+	}
+	++FightTicks;
+	if (State != EBSBossState::Choose && State != EBSBossState::Reposition && State != EBSBossState::Recover)
+	{
+		return;
+	}
+	if (FBSBossPhases::TimeDue(FightTicks, Phases.Phase, BSBossRules::ToTicks(Boss.PhaseTimerSeconds), Phases.PhaseCount()))
+	{
+		BP_OnPhaseTimer();
+		StartPhaseChange();
+	}
+}
+
 void ABSBossBase::UpdatePhasePush(float Dt)
 {
 	if (PushTicksLeft <= 0)
@@ -425,6 +471,13 @@ void ABSBossBase::Die(AActor* Killer)
 {
 	CleanupEffects();
 	ClearZones();
+	for (const FShockwave& W : Waves)
+	{
+		if (W.bStarted)
+		{
+			BP_OnShockwaveEnd(W.Id); // l'onde retombe en poussière avec le boss
+		}
+	}
 	Waves.Reset();
 	State = EBSBossState::Dead;
 	DesiredVelocity = FVector::ZeroVector;
@@ -557,8 +610,13 @@ float ABSBossBase::HitHero(AActor* Hero, float Damage, float KnockbackMS, const 
 		Packet.Source = this;
 		return Damageable->ReceiveEnemyHit(Packet);
 	}
-	// Le héros doit implémenter IBSHeroDamageable (recul, esquive, mort) : pas de repli silencieux.
-	UE_LOG(LogBestSlayer, Error, TEXT("%s : %s n'implémente pas IBSHeroDamageable, coup ignoré"), *GetName(), *GetNameSafe(Hero));
+	// Le héros doit implémenter IBSHeroDamageable en C++ (ABSHeroCharacter, branche du combat) : pas de repli silencieux.
+	// Signalé une fois par boss, pas à chaque pas.
+	if (!ReportedKeys.Contains(TEXT("#IBSHeroDamageable")))
+	{
+		ReportedKeys.Add(TEXT("#IBSHeroDamageable"));
+		UE_LOG(LogBestSlayer, Error, TEXT("%s : %s n'implémente pas IBSHeroDamageable, coups ignorés"), *GetName(), *GetNameSafe(Hero));
+	}
 	return 0.f;
 }
 
@@ -630,7 +688,7 @@ void ABSBossBase::UpdateShockwaves(float Dt)
 			// Centre du héros contre la bande montrée (boss_base.gd) : on n'est jamais touché par une vague déjà passée.
 			const float HalfW = W.Width * 0.5f;
 			if (BSBossRules::RingHits(FlatM, Radius, HalfW, HeightM, W.Jump)
-				&& HitHero(Hero, W.Damage, 9.f, W.Center, true, TEXT("shockwave")) > 0.f)
+				&& HitHero(Hero, W.Damage, ShockwaveKnockbackMS, W.Center, true, TEXT("shockwave")) > 0.f)
 			{
 				W.Hit.Add(Hero);
 			}
@@ -645,11 +703,11 @@ void ABSBossBase::UpdateShockwaves(float Dt)
 
 // --- Zones au sol ---------------------------------------------------------------------------------------------------
 
-int32 ABSBossBase::AddZone(EBSBossZoneShape Shape, const FVector& Center, const FVector& Dir, float SizeA, float SizeB, const FLinearColor& Color)
+int32 ABSBossBase::AddZone(EBSBossZoneShape Shape, const FVector& Center, const FVector& Dir, float SizeA, float SizeB, const FLinearColor& Color, FName AttackTag)
 {
 	FBSBossZone& Z = Zones.AddDefaulted_GetRef();
 	Z.Id = NextZoneId++;
-	Z.Attack = CurrentAttack;
+	Z.Attack = AttackTag.IsNone() ? CurrentAttack : AttackTag;
 	Z.EdgeSeed = static_cast<int32>(HashCombine(GetTypeHash(Z.Id), GetTypeHash(AISeed))); // hors du flux de jeu
 	Z.Shape = Shape;
 	Z.Center = FVector(Center.X, Center.Y, FeetLocation().Z);

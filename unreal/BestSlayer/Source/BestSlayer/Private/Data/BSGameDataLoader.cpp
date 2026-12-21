@@ -47,6 +47,16 @@ namespace
 		}
 	}
 
+	/** Booléen facultatif : garde la valeur actuelle s'il manque. */
+	void ReadOptionalBool(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, bool& Out)
+	{
+		bool Value = false;
+		if (Obj.IsValid() && Obj->TryGetBoolField(Key, Value))
+		{
+			Out = Value;
+		}
+	}
+
 	void ReadOptionalString(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, FString& Out)
 	{
 		FString Value;
@@ -310,6 +320,28 @@ bool FBSGameDataLoader::ParseBoss(FName Id, const TSharedPtr<FJsonObject>& Json,
 	Out.Phase2AddType = FName(*AddType);
 	ReadOptionalNumber(Json, TEXT("phase2_add_distance"), Out.Phase2AddDistance);
 
+	// Boss final : minuteur de phase et armure à paliers (facultatifs, désactivés s'ils manquent).
+	const TSharedPtr<FJsonObject>* PhaseTimer = nullptr;
+	if (Json->TryGetObjectField(TEXT("phase_timer"), PhaseTimer) && PhaseTimer)
+	{
+		ReadOptionalBool(*PhaseTimer, TEXT("enabled"), Out.bPhaseTimer);
+		ReadOptionalNumber(*PhaseTimer, TEXT("seconds"), Out.PhaseTimerSeconds);
+	}
+	const TSharedPtr<FJsonObject>* Armor = nullptr;
+	if (Json->TryGetObjectField(TEXT("armor"), Armor) && Armor)
+	{
+		ReadOptionalBool(*Armor, TEXT("enabled"), Out.bArmor);
+		float WindowTicks = Out.ArmorWindowTicks, MaxTier = Out.ArmorMaxTier, CalmTicks = Out.ArmorCalmTicks;
+		ReadOptionalNumber(*Armor, TEXT("window_ticks"), WindowTicks);
+		ReadOptionalNumber(*Armor, TEXT("max_tier"), MaxTier);
+		ReadOptionalNumber(*Armor, TEXT("calm_ticks"), CalmTicks);
+		Out.ArmorWindowTicks = FMath::RoundToInt(WindowTicks);
+		Out.ArmorMaxTier = FMath::RoundToInt(MaxTier);
+		Out.ArmorCalmTicks = FMath::RoundToInt(CalmTicks);
+		ReadOptionalNumber(*Armor, TEXT("threshold_share"), Out.ArmorThresholdShare);
+		ReadOptionalNumber(*Armor, TEXT("reduction_per_tier"), Out.ArmorReductionPerTier);
+	}
+
 	const TSharedPtr<FJsonObject> Model = GetJsonObject(Json, TEXT("model"), Where, OutErrors);
 	if (Model.IsValid() && !Model->TryGetStringField(TEXT("scene"), Out.GodotModelPath))
 	{
@@ -542,6 +574,7 @@ bool FBSGameDataLoader::ParseSlice(const TSharedPtr<FJsonObject>& Json, FBSSlice
 	}
 	Out.Boss = FName(*Boss);
 	ReadOptionalNumber(Json, TEXT("boss_intro_time"), Out.BossIntroTime);
+	ReadOptionalBool(Json, TEXT("boss_is_final"), Out.bBossIsFinal);
 	ReadIntMap(GetJsonObject(Json, TEXT("type_unlock_wave"), Where, OutErrors), Out.TypeUnlockWave);
 	if (Out.TypeUnlockWave.IsEmpty())
 	{

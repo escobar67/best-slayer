@@ -232,6 +232,19 @@ struct BESTSLAYER_API FBSBossData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 Phase2Adds = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName Phase2AddType;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Phase2AddDistance = 0.f;
+	/**
+	 * Boss final (bosses.json > <boss> > phase_timer, armor ; final_only) : phase suivante après PhaseTimerSeconds de
+	 * combat actif par phase, et armure à paliers contre les rafales de dégâts. Appliqués seulement si la partie
+	 * désigne ce boss comme final (mini_version.json > boss_is_final).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bPhaseTimer = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PhaseTimerSeconds = 75.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bArmor = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 ArmorWindowTicks = 300;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ArmorThresholdShare = 0.12f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 ArmorMaxTier = 3;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ArmorReductionPerTier = 0.15f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 ArmorCalmTicks = 180;
 	/** Modèle côté Godot (`res://…`). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString GodotModelPath;
 	/** Le même modèle une fois importé dans Unreal (`/Game/…`), voir BSAssetPaths. */
@@ -306,6 +319,8 @@ struct BESTSLAYER_API FBSSliceRules
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName Boss;
 	/** Entrée du boss (s) tant que l'arrivée par la porte de forge n'est pas reprise ; < 0 = intro_time de bosses.json. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BossIntroTime = -1.f;
+	/** Le boss de la tranche est le boss final : son minuteur de phase et son armure (final_only) s'appliquent. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bBossIsFinal = false;
 	/** Vague de déblocage de chaque type de la mini-version (remplace type_unlock_wave, fait pour 8 vagues et plus). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, int32> TypeUnlockWave;
 };
