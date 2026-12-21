@@ -85,7 +85,6 @@ namespace
 		return Brush;
 	}
 }
-}
 
 void UBSCombatHudWidget::NativeOnInitialized()
 {
