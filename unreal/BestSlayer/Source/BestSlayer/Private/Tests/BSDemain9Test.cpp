@@ -18,7 +18,7 @@
 namespace BSDemain9TestUtil
 {
 	/** Ennemi de test : cylindre posé au sol. */
-	struct FFakeEnemy
+	struct FD9FakeEnemy
 	{
 		uint64 Id = 0;
 		FVector Feet = FVector(0, 0, 0);
@@ -29,23 +29,23 @@ namespace BSDemain9TestUtil
 	};
 
 	/** Un coup reçu par un ennemi de test. */
-	struct FFakeHit
+	struct FD9FakeHit
 	{
 		uint64 Id = 0;
 		FBSKitHit Hit;
 		int32 Final = 0;
 	};
 
-	constexpr float EnemyRadius = 0.4f;
-	constexpr float EnemyHeight = 1.8f;
+	constexpr float D9EnemyRadius = 0.4f;
+	constexpr float D9EnemyHeight = 1.8f;
 
 	/** Monde de test : pas de murs, sol plat à Z = 0, aucun critique (le tirage est celui du composant). */
-	class FFakeWorld : public IBSHeroWorld
+	class FD9FakeWorld : public IBSHeroWorld
 	{
 	public:
 		FVector HeroPos = FVector(0, 0, 0);
-		TArray<FFakeEnemy> Enemies;
-		TArray<FFakeHit> Log;
+		TArray<FD9FakeEnemy> Enemies;
+		TArray<FD9FakeHit> Log;
 		/** Une orbe ennemie devant le héros (0 = aucune). */
 		uint64 OrbId = 0;
 		FVector OrbAt = FVector(0, 0, 0);
@@ -53,31 +53,31 @@ namespace BSDemain9TestUtil
 
 		uint64 AddEnemy(const FVector& Feet)
 		{
-			FFakeEnemy& E = Enemies.AddDefaulted_GetRef();
+			FD9FakeEnemy& E = Enemies.AddDefaulted_GetRef();
 			E.Id = static_cast<uint64>(Enemies.Num());
 			E.Feet = Feet;
 			return E.Id;
 		}
-		FFakeEnemy* Find(uint64 Id)
+		FD9FakeEnemy* Find(uint64 Id)
 		{
-			for (FFakeEnemy& E : Enemies) { if (E.Id == Id) { return &E; } }
+			for (FD9FakeEnemy& E : Enemies) { if (E.Id == Id) { return &E; } }
 			return nullptr;
 		}
-		const FFakeEnemy* FindConst(uint64 Id) const
+		const FD9FakeEnemy* FindConst(uint64 Id) const
 		{
-			for (const FFakeEnemy& E : Enemies) { if (E.Id == Id) { return &E; } }
+			for (const FD9FakeEnemy& E : Enemies) { if (E.Id == Id) { return &E; } }
 			return nullptr;
 		}
 		int32 CountTag(const FString& Tag) const
 		{
 			int32 N = 0;
-			for (const FFakeHit& H : Log) { if (H.Hit.Tag == Tag) { ++N; } }
+			for (const FD9FakeHit& H : Log) { if (H.Hit.Tag == Tag) { ++N; } }
 			return N;
 		}
-		const FFakeHit* LastTag(const FString& Tag) const
+		const FD9FakeHit* LastTag(const FString& Tag) const
 		{
-			const FFakeHit* Found = nullptr;
-			for (const FFakeHit& H : Log) { if (H.Hit.Tag == Tag) { Found = &H; } }
+			const FD9FakeHit* Found = nullptr;
+			for (const FD9FakeHit& H : Log) { if (H.Hit.Tag == Tag) { Found = &H; } }
 			return Found;
 		}
 
@@ -90,7 +90,7 @@ namespace BSDemain9TestUtil
 		{
 			TArray<uint64> Ids;
 			TArray<double> Dist;
-			for (const FFakeEnemy& E : Enemies)
+			for (const FD9FakeEnemy& E : Enemies)
 			{
 				if (!E.bAlive || !Test(E.Feet))
 				{
@@ -107,26 +107,26 @@ namespace BSDemain9TestUtil
 
 		virtual void QueryDisc(const FVector& CenterFeet, float Radius, TArray<uint64>& Out) const override
 		{
-			Collect(CenterFeet, [&](const FVector& F) { return BSHitGeometry::DiscHits(CenterFeet, Radius, 2.4f, F, EnemyRadius, EnemyHeight); }, Out);
+			Collect(CenterFeet, [&](const FVector& F) { return BSHitGeometry::DiscHits(CenterFeet, Radius, 2.4f, F, D9EnemyRadius, D9EnemyHeight); }, Out);
 		}
 		virtual void QuerySweep(const FVector& From, const FVector& To, float Radius, TArray<uint64>& Out) const override
 		{
-			Collect(From, [&](const FVector& F) { return BSHitGeometry::SweepHits(From, To, Radius, F, EnemyRadius, EnemyHeight); }, Out);
+			Collect(From, [&](const FVector& F) { return BSHitGeometry::SweepHits(From, To, Radius, F, D9EnemyRadius, D9EnemyHeight); }, Out);
 		}
 		virtual void QueryWedge(const FVector& OriginFeet, const FVector& Dir, float Reach, float HalfAngleDeg, TArray<uint64>& Out) const override
 		{
-			Collect(OriginFeet, [&](const FVector& F) { return BSHitGeometry::WedgeHits(OriginFeet, Dir, Reach, HalfAngleDeg, -0.4f, 2.2f, F, EnemyRadius, EnemyHeight); }, Out);
+			Collect(OriginFeet, [&](const FVector& F) { return BSHitGeometry::WedgeHits(OriginFeet, Dir, Reach, HalfAngleDeg, -0.4f, 2.2f, F, D9EnemyRadius, D9EnemyHeight); }, Out);
 		}
 		virtual void QueryWedgePitched(const FVector& OriginFeet, const FVector& Dir, float Reach, float HalfAngleDeg, float PitchDeg,
 			float PivotHeight, TArray<uint64>& Out) const override
 		{
 			Collect(OriginFeet, [&](const FVector& F) { return BSHitGeometry::PitchedWedgeHits(OriginFeet, Dir, Reach, HalfAngleDeg, -0.4f, 2.2f,
-				PitchDeg, PivotHeight, F, EnemyRadius, EnemyHeight); }, Out);
+				PitchDeg, PivotHeight, F, D9EnemyRadius, D9EnemyHeight); }, Out);
 		}
 		virtual void QueryBox(const FVector& OriginFeet, const FVector& Dir, float Length, float HalfWidth, TArray<uint64>& Out) const override {}
 		virtual bool TargetFeet(uint64 Id, FVector& OutFeet) const override
 		{
-			const FFakeEnemy* E = FindConst(Id);
+			const FD9FakeEnemy* E = FindConst(Id);
 			if (E == nullptr) { return false; }
 			OutFeet = E->Feet;
 			return true;
@@ -139,17 +139,17 @@ namespace BSDemain9TestUtil
 		}
 		virtual bool IsAlive(uint64 Id) const override
 		{
-			const FFakeEnemy* E = FindConst(Id);
+			const FD9FakeEnemy* E = FindConst(Id);
 			return E != nullptr && E->bAlive;
 		}
 		virtual bool IsWindingUp(uint64 Id) const override
 		{
-			const FFakeEnemy* E = FindConst(Id);
+			const FD9FakeEnemy* E = FindConst(Id);
 			return E != nullptr && E->bWindingUp;
 		}
 		virtual bool InterruptWindup(uint64 Id) override
 		{
-			FFakeEnemy* E = Find(Id);
+			FD9FakeEnemy* E = Find(Id);
 			if (E == nullptr || !E->bWindingUp) { return false; }
 			E->bWindingUp = false;
 			E->bInterrupted = true;
@@ -158,12 +158,12 @@ namespace BSDemain9TestUtil
 		virtual FBSKitHitResult ApplyHit(uint64 Id, const FBSKitHit& Hit) override
 		{
 			FBSKitHitResult R;
-			FFakeEnemy* E = Find(Id);
+			FD9FakeEnemy* E = Find(Id);
 			if (E == nullptr || !E->bAlive) { return R; }
 			R.Final = FMath::Max(1, FMath::RoundToInt(Hit.Damage));
 			E->Health -= static_cast<float>(R.Final);
 			if (E->Health <= 0.f) { E->bAlive = false; R.bKilled = true; }
-			FFakeHit& L = Log.AddDefaulted_GetRef();
+			FD9FakeHit& L = Log.AddDefaulted_GetRef();
 			L.Id = Id;
 			L.Hit = Hit;
 			L.Final = R.Final;
@@ -193,7 +193,7 @@ namespace BSDemain9TestUtil
 	};
 
 	/** Charge les réglages et les stats de Demain-9 depuis les vrais JSON ; faux si un fichier manque. */
-	inline bool LoadConfig(FBSDemain9Config& Out, FBSHeroStats& Stats, TArray<FString>& Errors)
+	inline bool D9LoadConfig(FBSDemain9Config& Out, FBSHeroStats& Stats, TArray<FString>& Errors)
 	{
 		FBSFlatJson Hero;
 		FBSFlatJson Controller;
@@ -214,20 +214,20 @@ namespace BSDemain9TestUtil
 	}
 
 	/** Demain-9 et son monde : un pas fait un tick du kit puis le déplacement (gravité simple, sol à Z = 0). */
-	struct FRig
+	struct FD9Rig
 	{
 		FBSDemain9Kit Kit;
-		FFakeWorld World;
+		FD9FakeWorld World;
 		FBSDemain9Input In;
 		FVector Vel = FVector(0, 0, 0);
 		TArray<FBSDemain9EventData> AllEvents;
 		bool bLoaded = false;
 
-		FRig()
+		FD9Rig()
 		{
 			FBSDemain9Config C;
 			TArray<FString> Errors;
-			bLoaded = LoadConfig(C, Kit.Stats, Errors);
+			bLoaded = D9LoadConfig(C, Kit.Stats, Errors);
 			Kit.Configure(C);
 		}
 		bool Grounded() const { return World.HeroPos.Z <= 1e-4; }
@@ -318,7 +318,7 @@ BS_TEST(FBSDemain9ConfigLoadsTest, "BestSlayer.Demain9.Config.ReadsGodotData")
 	FBSDemain9Config C;
 	FBSHeroStats S;
 	TArray<FString> Errors;
-	BS_TRUE("Fichiers lus et clés obligatoires présentes", LoadConfig(C, S, Errors));
+	BS_TRUE("Fichiers lus et clés obligatoires présentes", D9LoadConfig(C, S, Errors));
 	BS_EQ("Aucune erreur", Errors.Num(), 0);
 	BS_EQ("3 coups au combo", C.ComboSize(), 3);
 	BS_NEAR("Aller-retour : recharge 2,6 s", C.SkillCooldown, 2.6, 1e-5);
@@ -351,7 +351,7 @@ BS_TEST(FBSDemain9PureRulesTest, "BestSlayer.Demain9.Rules.ChargeAndDiveFormulas
 
 BS_TEST(FBSDemain9ComboTest, "BestSlayer.Demain9.Combo.ThreeHitsAndFinisherMarks")
 {
-	FRig R;
+	FD9Rig R;
 	BS_TRUE("Réglages chargés", R.bLoaded);
 	const uint64 Enemy = R.World.AddEnemy(FVector(1.6, 0, 0));
 	for (int32 I = 0; I < 3; ++I)
@@ -366,7 +366,7 @@ BS_TEST(FBSDemain9ComboTest, "BestSlayer.Demain9.Combo.ThreeHitsAndFinisherMarks
 	R.Settle();
 	BS_EQ("Deux coups du combo", R.World.CountTag(TEXT("combo")), 2);
 	BS_EQ("Un finisher", R.World.CountTag(TEXT("finisher")), 1);
-	const FFakeHit* Fin = R.World.LastTag(TEXT("finisher"));
+	const FD9FakeHit* Fin = R.World.LastTag(TEXT("finisher"));
 	BS_TRUE("Finisher trouvé", Fin != nullptr);
 	if (Fin != nullptr)
 	{
@@ -379,7 +379,7 @@ BS_TEST(FBSDemain9ComboTest, "BestSlayer.Demain9.Combo.ThreeHitsAndFinisherMarks
 
 BS_TEST(FBSDemain9HeelTest, "BestSlayer.Demain9.Combo.PauseFinisherSchedulesHeelEcho")
 {
-	FRig R;
+	FD9Rig R;
 	R.World.AddEnemy(FVector(1.6, 0, 0));
 	// Clic, clic, puis pause : le Talon n'est prêt qu'une fois la fenêtre de combo du coup 2 refermée
 	R.Click();
@@ -394,7 +394,7 @@ BS_TEST(FBSDemain9HeelTest, "BestSlayer.Demain9.Combo.PauseFinisherSchedulesHeel
 	R.Settle();
 	BS_EQ("Écho du talon en attente", R.Kit.PendingEchoes(), 1);
 	R.Step(30);
-	const FFakeHit* Echo = R.World.LastTag(TEXT("talon_echo"));
+	const FD9FakeHit* Echo = R.World.LastTag(TEXT("talon_echo"));
 	BS_TRUE("L'écho du talon a frappé", Echo != nullptr);
 	if (Echo != nullptr)
 	{
@@ -406,7 +406,7 @@ BS_TEST(FBSDemain9HeelTest, "BestSlayer.Demain9.Combo.PauseFinisherSchedulesHeel
 
 BS_TEST(FBSDemain9SkillTest, "BestSlayer.Demain9.Skill.OutboundThenReturnWithMarkBonus")
 {
-	FRig R;
+	FD9Rig R;
 	// La cible est sur le chemin du retour (entre l'ancre et le point d'arrivée)
 	const uint64 Enemy = R.World.AddEnemy(FVector(2.4, 0, 0));
 	R.In.bSkillPressed = true;
@@ -420,7 +420,7 @@ BS_TEST(FBSDemain9SkillTest, "BestSlayer.Demain9.Skill.OutboundThenReturnWithMar
 	R.Step();
 	BS_FALSE("Ancre reprise", R.Kit.HasRecast());
 	BS_NEAR("Retour à l'ancre", R.World.HeroPos.X, 0.0, 0.1);
-	const FFakeHit* Ret = R.World.LastTag(TEXT("retour"));
+	const FD9FakeHit* Ret = R.World.LastTag(TEXT("retour"));
 	BS_TRUE("Le retour frappe la cible traversée", Ret != nullptr && Ret->Id == Enemy);
 	if (Ret != nullptr)
 	{
@@ -432,7 +432,7 @@ BS_TEST(FBSDemain9SkillTest, "BestSlayer.Demain9.Skill.OutboundThenReturnWithMar
 
 BS_TEST(FBSDemain9MarkedReturnTest, "BestSlayer.Demain9.Skill.MarkedReturnRefundsDashAndCounterTime")
 {
-	FRig R;
+	FD9Rig R;
 	const uint64 Enemy = R.World.AddEnemy(FVector(1.6, 0, 0));
 	// Finisher sur la cible : elle est marquée
 	for (int32 I = 0; I < 3; ++I) { R.Click(); R.Settle(); }
@@ -448,7 +448,7 @@ BS_TEST(FBSDemain9MarkedReturnTest, "BestSlayer.Demain9.Skill.MarkedReturnRefund
 	const float GaugeBefore = R.Kit.GetGauge().Charge;
 	R.In.bSkillPressed = true;
 	R.Step();
-	const FFakeHit* Ret = R.World.LastTag(TEXT("retour_marque"));
+	const FD9FakeHit* Ret = R.World.LastTag(TEXT("retour_marque"));
 	BS_TRUE("Retour marqué", Ret != nullptr);
 	if (Ret != nullptr)
 	{
@@ -463,7 +463,7 @@ BS_TEST(FBSDemain9MarkedReturnTest, "BestSlayer.Demain9.Skill.MarkedReturnRefund
 
 BS_TEST(FBSDemain9ChargeTest, "BestSlayer.Demain9.Charge.FullElanLungesAndEchoes")
 {
-	FRig R;
+	FD9Rig R;
 	R.World.AddEnemy(FVector(3.0, 0, 0));
 	R.In.bAttackPressed = true;
 	R.In.bAttackHeld = true;
@@ -477,7 +477,7 @@ BS_TEST(FBSDemain9ChargeTest, "BestSlayer.Demain9.Charge.FullElanLungesAndEchoes
 	BS_TRUE("Ruée de l'Élan", R.Kit.IsLunging());
 	BS_FALSE("L'Élan reste vulnérable", R.Kit.IsInvulnerable());
 	R.Settle();
-	const FFakeHit* Elan = R.World.LastTag(TEXT("elan"));
+	const FD9FakeHit* Elan = R.World.LastTag(TEXT("elan"));
 	BS_TRUE("L'Élan touche", Elan != nullptr);
 	if (Elan != nullptr)
 	{
@@ -485,7 +485,7 @@ BS_TEST(FBSDemain9ChargeTest, "BestSlayer.Demain9.Charge.FullElanLungesAndEchoes
 	}
 	BS_TRUE("Élan qui touche : le clic suivant est le finisher", R.HasCue(EBSDemain9Cue::ChargeFollowUp));
 	R.Step(40);
-	const FFakeHit* Echo = R.World.LastTag(TEXT("elan_echo"));
+	const FD9FakeHit* Echo = R.World.LastTag(TEXT("elan_echo"));
 	BS_TRUE("Écho de l'Élan", Echo != nullptr);
 	if (Echo != nullptr)
 	{
@@ -496,7 +496,7 @@ BS_TEST(FBSDemain9ChargeTest, "BestSlayer.Demain9.Charge.FullElanLungesAndEchoes
 
 BS_TEST(FBSDemain9ParadoxTest, "BestSlayer.Demain9.Combo.ReturnThroughPendingEchoFiresParadox")
 {
-	FRig R;
+	FD9Rig R;
 	R.World.AddEnemy(FVector(2.5, 0, 0));
 	// Élan pleine charge vers +X : son écho attend sur le trajet de la ruée
 	R.In.bAttackPressed = true;
@@ -515,7 +515,7 @@ BS_TEST(FBSDemain9ParadoxTest, "BestSlayer.Demain9.Combo.ReturnThroughPendingEch
 	R.Step();
 	BS_TRUE("Repère Paradoxe", R.HasCue(EBSDemain9Cue::Paradox));
 	BS_EQ("Plus d'écho en attente", R.Kit.PendingEchoes(), 0);
-	const FFakeHit* P = R.World.LastTag(TEXT("paradoxe"));
+	const FD9FakeHit* P = R.World.LastTag(TEXT("paradoxe"));
 	BS_TRUE("Le Paradoxe frappe", P != nullptr);
 	if (P != nullptr)
 	{
@@ -528,7 +528,7 @@ BS_TEST(FBSDemain9ParadoxTest, "BestSlayer.Demain9.Combo.ReturnThroughPendingEch
 BS_TEST(FBSDemain9DashAttackTest, "BestSlayer.Demain9.Rush.DashAttackFollowUpAndMissRecover")
 {
 	{
-		FRig R;
+		FD9Rig R;
 		R.World.AddEnemy(FVector(4.0, 0, 0));
 		R.In.MoveDir = FVector(1, 0, 0);
 		R.In.bDashPressed = true;
@@ -544,7 +544,7 @@ BS_TEST(FBSDemain9DashAttackTest, "BestSlayer.Demain9.Rush.DashAttackFollowUpAnd
 		BS_EQ("Aperçu : coup 2", R.Kit.NextStepPreview(), 1);
 	}
 	{
-		FRig R;
+		FD9Rig R;
 		R.In.MoveDir = FVector(1, 0, 0);
 		R.In.bDashPressed = true;
 		R.Step(2);
@@ -561,7 +561,7 @@ BS_TEST(FBSDemain9DashAttackTest, "BestSlayer.Demain9.Rush.DashAttackFollowUpAnd
 
 BS_TEST(FBSDemain9DiveTest, "BestSlayer.Demain9.Dive.BouncesWithGrowingDamage")
 {
-	FRig R;
+	FD9Rig R;
 	R.World.AddEnemy(FVector(2.0, 0, 0));
 	R.In.bJumpPressed = true;
 	R.Step(6);
@@ -569,7 +569,7 @@ BS_TEST(FBSDemain9DiveTest, "BestSlayer.Demain9.Dive.BouncesWithGrowingDamage")
 	R.Click();
 	BS_TRUE("Piqué", R.Kit.IsDiving());
 	for (int32 I = 0; I < 40 && R.Kit.IsDiving(); ++I) { R.Step(); }
-	const FFakeHit* Pique = R.World.LastTag(TEXT("pique"));
+	const FD9FakeHit* Pique = R.World.LastTag(TEXT("pique"));
 	BS_TRUE("Le Piqué touche", Pique != nullptr);
 	if (Pique != nullptr)
 	{
@@ -590,7 +590,7 @@ BS_TEST(FBSDemain9DiveTest, "BestSlayer.Demain9.Dive.BouncesWithGrowingDamage")
 
 BS_TEST(FBSDemain9UltimateTest, "BestSlayer.Demain9.Ultimate.StrikesEchoesAndReturn")
 {
-	FRig R;
+	FD9Rig R;
 	const uint64 A = R.World.AddEnemy(FVector(3.0, 0, 0));
 	const uint64 B = R.World.AddEnemy(FVector(0, 4.0, 0));
 	R.Kit.GetGauge().SetCharge(R.Kit.GetGauge().MaxCharge);
@@ -613,7 +613,7 @@ BS_TEST(FBSDemain9UltimateTest, "BestSlayer.Demain9.Ultimate.StrikesEchoesAndRet
 
 BS_TEST(FBSDemain9RunnerHealTest, "BestSlayer.Demain9.Passive.StolenTimeHealsFromReserve")
 {
-	FRig R;
+	FD9Rig R;
 	R.World.AddEnemy(FVector(1.6, 0, 0));
 	FBSHeroIncomingHit Hit;
 	Hit.Damage = 40.f;
@@ -636,7 +636,7 @@ BS_TEST(FBSDemain9RunnerHealTest, "BestSlayer.Demain9.Passive.StolenTimeHealsFro
 
 BS_TEST(FBSDemain9DashCancelsElanTest, "BestSlayer.Demain9.Rush.DashCancelsElanStrike")
 {
-	FRig R;
+	FD9Rig R;
 	R.In.bAttackPressed = true;
 	R.In.bAttackHeld = true;
 	R.Step();
@@ -655,7 +655,7 @@ BS_TEST(FBSDemain9DashCancelsElanTest, "BestSlayer.Demain9.Rush.DashCancelsElanS
 BS_TEST(FBSDemain9CutTest, "BestSlayer.Demain9.Hurt.CutsAreReportedOutsideTheTick")
 {
 	{
-		FRig R;
+		FD9Rig R;
 		R.FullCharge();
 		const FBSHeroHurtResult Hurt = R.Hurt(5.f);
 		BS_TRUE("Étourdi", Hurt.bStaggered);
@@ -663,7 +663,7 @@ BS_TEST(FBSDemain9CutTest, "BestSlayer.Demain9.Hurt.CutsAreReportedOutsideTheTic
 		BS_EQ("Fin de charge signalée", R.Pending(EBSDemain9Event::ChargeCancel), 1);
 	}
 	{
-		FRig R;
+		FD9Rig R;
 		R.In.bJumpPressed = true;
 		R.Step(8);
 		R.Click();
@@ -674,7 +674,7 @@ BS_TEST(FBSDemain9CutTest, "BestSlayer.Demain9.Hurt.CutsAreReportedOutsideTheTic
 	}
 	{
 		// Mort ancre posée, cible marquée : tout ce qui est affiché s'arrête, sans attendre un tick
-		FRig R;
+		FD9Rig R;
 		const uint64 Enemy = R.World.AddEnemy(FVector(1.6, 0, 0));
 		for (int32 I = 0; I < 3; ++I) { R.Click(); R.Settle(); }
 		BS_TRUE("Marquée", R.Kit.IsMarked(Enemy));
@@ -690,7 +690,7 @@ BS_TEST(FBSDemain9CutTest, "BestSlayer.Demain9.Hurt.CutsAreReportedOutsideTheTic
 		BS_EQ("Rien à effacer deux fois", R.Kit.GetEvents().Num(), 0);
 	}
 	{
-		FRig R;
+		FD9Rig R;
 		R.In.MoveDir = FVector(1, 0, 0);
 		R.In.bDashPressed = true;
 		R.Step(2);
@@ -706,7 +706,7 @@ BS_TEST(FBSDemain9StatsTest, "BestSlayer.Demain9.Stats.AugmentsReachTheBody")
 	const FString Src = TEXT("augment");
 	{
 		// Vitesse et recharge du dash, vitesse de sortie
-		FRig R;
+		FD9Rig R;
 		R.Kit.Stats.AddModifier(TEXT("dash_speed_mult"), EBSStatLayer::Mult, 1.5f, Src);
 		R.Kit.Stats.AddModifier(TEXT("move_speed_mult"), EBSStatLayer::Mult, 1.2f, Src);
 		R.In.MoveDir = FVector(1, 0, 0);
@@ -721,7 +721,7 @@ BS_TEST(FBSDemain9StatsTest, "BestSlayer.Demain9.Stats.AugmentsReachTheBody")
 	}
 	{
 		// Dégâts subis, PV max, gravité
-		FRig R;
+		FD9Rig R;
 		R.Kit.Stats.AddModifier(TEXT("damage_taken_mult"), EBSStatLayer::Mult, 2.f, Src);
 		R.Kit.Stats.AddModifier(TEXT("max_health"), EBSStatLayer::Flat, 24.f, Src);
 		R.Kit.Stats.AddModifier(TEXT("gravity_mult"), EBSStatLayer::Mult, 0.5f, Src);
@@ -736,7 +736,7 @@ BS_TEST(FBSDemain9StatsTest, "BestSlayer.Demain9.Stats.AugmentsReachTheBody")
 		BS_NEAR("PV bornés au maximum", R.Kit.GetBody().GetHealth(), 76.0, 1e-3);
 	}
 	{
-		FRig R;
+		FD9Rig R;
 		R.Kit.AddSpecial(TEXT("echo_marks"));
 		BS_EQ("Légendaire portée", R.Kit.SpecialCount(TEXT("echo_marks")), 1);
 		BS_TRUE("Retirée", R.Kit.RemoveSpecial(TEXT("echo_marks")));
@@ -748,7 +748,7 @@ BS_TEST(FBSDemain9StatsTest, "BestSlayer.Demain9.Stats.AugmentsReachTheBody")
 
 BS_TEST(FBSDemain9OutboundTest, "BestSlayer.Demain9.Augments.OutboundMarksHitsAndRefunds")
 {
-	FRig R;
+	FD9Rig R;
 	const uint64 Enemy = R.World.AddEnemy(FVector(2.4, 0, 0));
 	R.Kit.Stats.AddModifier(TEXT("outbound_mark"), EBSStatLayer::Flat, 2.f, TEXT("premier_pas"));
 	R.Kit.Stats.AddModifier(TEXT("return_reserve"), EBSStatLayer::Flat, 1.f, TEXT("temps_rendu"));
@@ -767,7 +767,7 @@ BS_TEST(FBSDemain9OutboundTest, "BestSlayer.Demain9.Augments.OutboundMarksHitsAn
 
 BS_TEST(FBSDemain9LegendaryTest, "BestSlayer.Demain9.Augments.LegendariesOfTheKit")
 {
-	FRig R;
+	FD9Rig R;
 	const uint64 Enemy = R.World.AddEnemy(FVector(3.0, 0, 0));
 	R.Kit.AddSpecial(TEXT("echo_marks"));
 	R.Kit.AddSpecial(TEXT("zero_point"));
@@ -780,7 +780,7 @@ BS_TEST(FBSDemain9LegendaryTest, "BestSlayer.Demain9.Augments.LegendariesOfTheKi
 	BS_EQ("Point zéro : une explosion", R.CountEvents(EBSDemain9Event::ZeroPoint), 1);
 	BS_EQ("Point zéro touche", R.World.CountTag(TEXT("point_zero")), 1);
 
-	FRig B;
+	FD9Rig B;
 	B.World.AddEnemy(FVector(5.5, 0, 0));
 	B.Kit.AddSpecial(TEXT("unique_anchor_burst"));
 	B.Skill();
@@ -792,7 +792,7 @@ BS_TEST(FBSDemain9LegendaryTest, "BestSlayer.Demain9.Augments.LegendariesOfTheKi
 
 BS_TEST(FBSDemain9UltHeightTest, "BestSlayer.Demain9.Ultimate.TargetsInThreeDimensions")
 {
-	FRig R;
+	FD9Rig R;
 	const uint64 High = R.World.AddEnemy(FVector(3.0, 0, 5.0));
 	R.World.AddEnemy(FVector(0, 0, static_cast<double>(R.Kit.GetConfig().UltDistance) + 1.0));
 	R.Kit.GetGauge().SetCharge(R.Kit.GetGauge().MaxCharge);
@@ -808,7 +808,7 @@ BS_TEST(FBSDemain9UltHeightTest, "BestSlayer.Demain9.Ultimate.TargetsInThreeDime
 BS_TEST(FBSDemain9ActionDirTest, "BestSlayer.Demain9.Facing.EventsCarryTheActionDirection")
 {
 	// Stick tenu à l'opposé : l'action garde sa direction dans l'événement, le corps s'y tourne d'un coup
-	FRig R;
+	FD9Rig R;
 	R.In.MoveDir = FVector(0, 1, 0);
 	R.Skill();
 	BS_NEAR("Aller vers le viseur", R.Last(EBSDemain9Event::AnchorPlaced).Dir.X, 1.0, 1e-4);
@@ -816,7 +816,7 @@ BS_TEST(FBSDemain9ActionDirTest, "BestSlayer.Demain9.Facing.EventsCarryTheAction
 	R.Skill();
 	BS_TRUE("Retour tourné vers l'ancre", R.Last(EBSDemain9Event::Return).Dir.X < -0.9);
 
-	FRig U;
+	FD9Rig U;
 	U.World.AddEnemy(FVector(-4, 0, 0));
 	U.In.MoveDir = FVector(1, 0, 0);
 	U.Kit.GetGauge().SetCharge(U.Kit.GetGauge().MaxCharge);
@@ -831,7 +831,7 @@ BS_TEST(FBSDemain9AnchorCombosTest, "BestSlayer.Demain9.Combo.ReverseElanAnchore
 {
 	{
 		// Élan inversé : ancre posée, l'écho part de l'ancre
-		FRig R;
+		FD9Rig R;
 		R.Skill();
 		R.FullCharge();
 		R.In.bAttackHeld = false;
@@ -843,7 +843,7 @@ BS_TEST(FBSDemain9AnchorCombosTest, "BestSlayer.Demain9.Combo.ReverseElanAnchore
 	}
 	{
 		// Ancre plongeante : le temps de l'ancre est suspendu en Piqué
-		FRig R;
+		FD9Rig R;
 		R.Skill();
 		R.In.bJumpPressed = true;
 		R.Step(8);
@@ -854,7 +854,7 @@ BS_TEST(FBSDemain9AnchorCombosTest, "BestSlayer.Demain9.Combo.ReverseElanAnchore
 	}
 	{
 		// Expiration : l'ancre s'efface seule, une fois
-		FRig R;
+		FD9Rig R;
 		R.Skill();
 		R.Step(FMath::CeilToInt(R.Kit.GetConfig().ReturnTime * 60.f) + 2);
 		BS_FALSE("Ancre expirée", R.Kit.HasRecast());
@@ -865,7 +865,7 @@ BS_TEST(FBSDemain9AnchorCombosTest, "BestSlayer.Demain9.Combo.ReverseElanAnchore
 
 BS_TEST(FBSDemain9HeelRefundTest, "BestSlayer.Demain9.Combo.DashAttackOnMarkedTargetRefundsDash")
 {
-	FRig R;
+	FD9Rig R;
 	R.World.AddEnemy(FVector(1.6, 0, 0));
 	for (int32 I = 0; I < 3; ++I) { R.Click(); R.Settle(); }
 	R.Step(30);
@@ -882,7 +882,7 @@ BS_TEST(FBSDemain9HeelRefundTest, "BestSlayer.Demain9.Combo.DashAttackOnMarkedTa
 
 BS_TEST(FBSDemain9ImpactTest, "BestSlayer.Demain9.Feedback.OneImpactPerSwingAndTiers")
 {
-	FRig R;
+	FD9Rig R;
 	R.World.AddEnemy(FVector(1.5, 0.1, 0));
 	R.World.AddEnemy(FVector(1.5, -0.1, 0));
 	R.World.OrbId = 77;
@@ -906,7 +906,7 @@ BS_TEST(FBSDemain9ImpactTest, "BestSlayer.Demain9.Feedback.OneImpactPerSwingAndT
 
 BS_TEST(FBSDemain9CastCameraTest, "BestSlayer.Demain9.Ultimate.CastCameraZoomsSnapsAndReturns")
 {
-	FRig R;
+	FD9Rig R;
 	const FBSDemain9Config& C = R.Kit.GetConfig();
 	BS_TRUE("Plan d'ultime dans la fiche", C.bHasUltCamera);
 	FBSDemain9CastCamera Cam;
@@ -921,6 +921,69 @@ BS_TEST(FBSDemain9CastCameraTest, "BestSlayer.Demain9.Ultimate.CastCameraZoomsSn
 	Cam.Step(C.UltCamSettleS + 0.01f);
 	BS_NEAR("Revenue", Cam.Offset().X, 0.0, 1e-6);
 	BS_TRUE("Inactive", Cam.Phase == FBSDemain9CastCamera::EPhase::Idle);
+	BS_PASS;
+}
+
+BS_TEST(FBSDemain9StaggeredElanTest, "BestSlayer.Demain9.Hurt.StaggerStopsTheElanRush")
+{
+	FD9Rig R;
+	R.World.AddEnemy(FVector(4.0, 0, 0));
+	R.FullCharge();
+	R.In.bAttackHeld = false;
+	R.Step(2);
+	BS_TRUE("Ruée de l'Élan", R.Kit.IsLunging());
+	BS_TRUE("Étourdi", R.Hurt(5.f).bStaggered);
+	BS_FALSE("La ruée s'arrête", R.Kit.IsLunging());
+	BS_EQ("Attaque coupée signalée", R.Pending(EBSDemain9Event::AttackCancelled), 1);
+	R.Step(20);
+	BS_EQ("L'Élan ne frappe plus", R.World.CountTag(TEXT("elan")), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSDemain9DashPairTest, "BestSlayer.Demain9.Rush.EveryDashStartHasItsEnd")
+{
+	FD9Rig R;
+	R.In.MoveDir = FVector(1, 0, 0);
+	R.In.bDashPressed = true;
+	R.Step(3);
+	R.Click(); // percée pendant le dash
+	BS_TRUE("Percée", R.Kit.IsLunging());
+	BS_EQ("Dash fermé par la percée", R.CountEvents(EBSDemain9Event::DashEnd), 1);
+	R.Settle();
+	R.Step(60);
+	R.In.bDashPressed = true;
+	R.Step(30);
+	BS_EQ("Deux dashs", R.CountEvents(EBSDemain9Event::DashStart), 2);
+	BS_EQ("Deux fins", R.CountEvents(EBSDemain9Event::DashEnd), 2);
+	BS_PASS;
+}
+
+BS_TEST(FBSDemain9RespawnTest, "BestSlayer.Demain9.Life.RespawnGivesHealthShareAndIframes")
+{
+	FD9Rig R;
+	R.Hurt(1000.f);
+	BS_TRUE("Mort", R.Kit.IsDead());
+	R.Kit.Respawn(1.5f, 0.5f);
+	BS_NEAR("Moitié des PV", R.Kit.GetBody().GetHealth(), 38.0, 1e-3);
+	BS_NEAR("PV max intacts", R.Kit.GetBody().GetMaxHealth(), 76.0, 1e-3);
+	BS_EQ("Protégé", R.Hurt(10.f).Taken, 0);
+	BS_EQ("90 ticks à montrer", R.Kit.VisibleIframesLeft(), 90);
+	R.Step(91);
+	BS_TRUE("Protection finie", R.Hurt(10.f).Taken > 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSDemain9SignalsTest, "BestSlayer.Demain9.Events.EchoIdsAndUltimateReady")
+{
+	FD9Rig R;
+	R.World.AddEnemy(FVector(3.0, 0, 0));
+	R.Kit.GetGauge().SetCharge(R.Kit.GetGauge().MaxCharge - 0.5f);
+	R.FullCharge();
+	R.In.bAttackHeld = false;
+	R.Step(60);
+	BS_TRUE("Écho numéroté", R.Last(EBSDemain9Event::EchoScheduled).EchoId > 0);
+	BS_EQ("Même numéro à la frappe", R.Last(EBSDemain9Event::EchoFired).EchoId, R.Last(EBSDemain9Event::EchoScheduled).EchoId);
+	BS_EQ("Ultime prêt signalé une fois", R.CountEvents(EBSDemain9Event::UltimateReady), 1);
 	BS_PASS;
 }
 

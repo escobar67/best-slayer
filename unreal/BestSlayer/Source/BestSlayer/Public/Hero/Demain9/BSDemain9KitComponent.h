@@ -14,6 +14,7 @@
 #include "BSDemain9KitComponent.generated.h"
 
 class ACharacter;
+class AController;
 class USkeletalMeshComponent;
 
 /** Événement du kit de Demain-9 (miroir Blueprint de EBSDemain9Event, même ordre). */
@@ -23,7 +24,7 @@ enum class EBSDemain9EventKind : uint8
 	SwingStart, SwingActive, SwingEnd, OrbReflected, AttackCancelled, DashStart, DashEnd, Jump, LungeStart, LungeEnd,
 	ChargeStart, ChargeReady, ChargeFull, ChargeRelease, ChargeCancel, DiveStart, DiveBounce, DiveLand, DiveEnd,
 	EchoScheduled, EchoFired, EchoesCleared, AnchorPlaced, AnchorCleared, Step, Return, MarkPlaced, MarkCleared, Impact, UltimateWindup, UltimateRelease, UltimateStrike,
-	UltimateEcho, ZeroPoint, UltimateLand, UltimateCancel, Cue
+	UltimateEcho, ZeroPoint, UltimateLand, UltimateCancel, UltimateReady, Cue
 };
 static_assert(static_cast<uint8>(EBSDemain9EventKind::Cue) == static_cast<uint8>(EBSDemain9Event::Cue),
 	"EBSDemain9EventKind doit suivre l'ordre de EBSDemain9Event");
@@ -80,6 +81,8 @@ struct BESTSLAYER_API FBSDemain9EventInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") float ChargeRatio = 0.f;
 	/** Cible marquée ou frappée par l'appui de l'ultime. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") TObjectPtr<AActor> TargetActor = nullptr;
+	/** Relie un écho posé (EchoScheduled) à sa frappe (EchoFired) : effacer le bon télégraphe. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") int32 EchoId = 0;
 	/** Étiquette Godot de l'écho (talon_echo, elan_echo, elan_inverse, paradoxe). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") FName Tag;
 	/** Son de l'événement (`heroes/demain_9.json > sfx`, `audio.json`) ; vide = aucun son propre. */
@@ -157,10 +160,6 @@ class BESTSLAYER_API UBSDemain9KitComponent : public UActorComponent, public IBS
 public:
 	UBSDemain9KitComponent();
 
-	/** Canal de la requête de recouvrement qui ramasse les cibles (ennemis, boss, orbes). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Demain-9")
-	TEnumAsByte<ECollisionChannel> TargetChannel = ECC_Pawn;
-
 	/** Étiquette des orbes ennemies : renvoyées d'un coup d'épée, ignorées par l'aide à la visée. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Demain-9")
 	FName EnemyProjectileTag = TEXT("EnemyProjectile");
@@ -215,6 +214,12 @@ public:
 	/** Réapparition : PV pleins, kit remis à zéro (la jauge d'ultime est gardée, comme Godot), gel et secousse effacés. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")
 	void ResetKit();
+	/**
+	 * Réapparition en partie (`hero_life.gd > respawn`) : ResetKit, vitesse nulle, HealthRatio des PV (1 = tous) et
+	 * invulnérabilité pour ne pas être touché aussitôt. À appeler une fois le personnage posé à sa place.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Demain-9")
+	void RespawnKit(float InvulnerabilitySeconds, float HealthRatio = 1.f);
 
 	// --- Augments et objets, par source (nom de la carte ou de l'objet) ---
 	/** Ajoute un modificateur de stat (`stats.json`) ; faux si la stat est inconnue. Appliqué tout de suite. */
@@ -250,6 +255,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Demain-9") bool HasSkillRecast() const { return Kit.HasRecast(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Demain-9") float GetUltimateRatio() const { return Kit.GetGauge().Ratio(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Demain-9") bool IsUltimateReady() const { return Kit.GetGauge().IsFull(); }
+	/** Prochain coup renforcé par une esquive lue. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Demain-9") bool IsEmpowered() const { return Kit.GetBody().IsEmpoweredUnspent(); }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Demain-9") float GetHealReserveMax() const { return Kit.HealCapacityNow(); }
 	/** Réserve de soin de Temps volé (PV). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Demain-9") float GetHealReserve() const { return Kit.HealReserve(); }
 	/** Ancre posée : point au sol (cm) et part du temps qui reste ; faux sans ancre. */
@@ -344,6 +352,17 @@ private:
 		float FreezeShakeHz = 0.f;
 	};
 
+	/** Couvert contre les zones (`enemies.json > ai > area_cover`, `area_cover.gd`), hauteurs et distance en mètres. */
+	struct FAreaCover
+	{
+		bool bEnabled = true;
+		float OriginLift = 0.6f;
+		float TargetLift = 0.9f;
+		float BossTargetLift = 2.f;
+		float MinDistance = 0.5f;
+		TArray<FString> ExemptTags;
+	};
+
 	/** Corps figé par le gel d'image, puis rendu en douceur à sa place (même rendu que le Fantassin). */
 	struct FFrozenMesh
 	{
@@ -382,6 +401,10 @@ private:
 	void SetPassThrough(bool bPass, bool bForce = false);
 	/** Le corps du héros recouvre un ennemi (fin de dash dans une cible). */
 	bool OverlapsTarget() const;
+	/** Une zone ne traverse pas le décor : vrai si un mur coupe la ligne du centre du coup au buste de la cible. */
+	bool IsBehindCover(const AActor& Target, const FVector& TargetFeetMeters, const FBSKitHit& Hit) const;
+	/** Le kit passe après le contrôleur du joueur : les entrées de l'image servent dans la même image. */
+	void FollowController();
 	void UpdateBlink();
 	FVector2D KickScreenDir(const FVector& WorldDir) const;
 	double NowSeconds() const;
@@ -392,6 +415,10 @@ private:
 	/** Effets spéciaux portés : (effet, source). */
 	TArray<TPair<FString, FName>> SpecialSources;
 	FPresentation Presentation;
+	FAreaCover AreaCover;
+	TWeakObjectPtr<AController> FollowedController;
+	/** Change à chaque réapparition : un lot d'événements en cours de diffusion s'arrête là. */
+	int32 ResetCount = 0;
 	/** `heroes/demain_9.json > sfx` : clé du jeu → événement sonore (`audio.json`). */
 	TMap<FString, FName> Sfx;
 	float CritDamage = 2.f;

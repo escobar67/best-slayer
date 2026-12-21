@@ -178,6 +178,20 @@ void FBSDemain9Kit::Reset()
 	Events = Stopped;
 }
 
+void FBSDemain9Kit::Respawn(float InvulnerabilitySeconds, float HealthRatio)
+{
+	Reset();
+	const float Ratio = FMath::Clamp(HealthRatio, 0.01f, 1.f);
+	if (Ratio < 1.f)
+	{
+		// Body n'expose pas de PV directs : on baisse le maximum un instant, puis on le rend sans soigner
+		const float Full = Body.GetMaxHealth();
+		Body.SetMaxHealth(Full * Ratio, false);
+		Body.SetMaxHealth(Full, false);
+	}
+	Body.GrantIframes(FMath::Max(0, FMath::RoundToInt(InvulnerabilitySeconds * 60.f)));
+}
+
 void FBSDemain9Kit::StopEverything()
 {
 	CancelAttack();
@@ -333,6 +347,10 @@ void FBSDemain9Kit::Tick(const FBSDemain9Input& In, IBSHeroWorld& World)
 {
 	bTicking = true;
 	TickState(In, World);
+	if (Gauge.ConsumeFilledSignal())
+	{
+		Emit(EBSDemain9Event::UltimateReady);
+	}
 	bTicking = false;
 }
 
@@ -571,6 +589,8 @@ FBSHeroHurtResult FBSDemain9Kit::ReceiveHit(const FBSHeroIncomingHit& Hit)
 	}
 	else if (R.bStaggered)
 	{
+		// GDD Contrôleur (« Étourdi : aucune action, décélération ») : la ruée de l'Élan s'arrête. Godot la laisse finir.
+		StrikeTicksLeft = 0;
 		CancelAttack();
 		CancelMoves(false);
 	}
@@ -914,6 +934,10 @@ void FBSDemain9Kit::StartDashAttack(const FBSDemain9Input& In)
 	const FVector DashDir = Body.GetDash().Direction;
 	const bool bFromDash = (Body.IsDashing() || TicksSinceDash < 999) && DashDir.Size() > 0.1;
 	const FVector Dir = bFromDash ? DashDir : AimForward(In);
+	if (Body.IsDashing())
+	{
+		Emit(EBSDemain9Event::DashEnd).Dir = DashDir; // la percée prend la suite : la traînée du dash se ferme
+	}
 	Body.GetDash().Stop();
 	TicksSinceDash = 999; // une seule percée par dash
 	StartLunge(Dir, ESpecial::Dash, Config.DashAttackDamage, Config.DashAttackKnockback, Config.DashAttackStrikeTicks,
@@ -1207,6 +1231,7 @@ void FBSDemain9Kit::CancelMoves(bool bClearEchoes)
 void FBSDemain9Kit::ScheduleHeelEcho(const FVector& Origin, const FVector& Dir, float Reach, float HalfAngle, float Damage, float Knockback)
 {
 	FEcho& Echo = Echoes.AddDefaulted_GetRef();
+	Echo.Id = NextEchoId++;
 	Echo.Ticks = Config.HeelEchoDelayTicks;
 	Echo.bSweep = false;
 	Echo.From = Origin;
@@ -1220,6 +1245,7 @@ void FBSDemain9Kit::ScheduleHeelEcho(const FVector& Origin, const FVector& Dir, 
 	FBSDemain9EventData& E = Emit(EBSDemain9Event::EchoScheduled);
 	E.From = Origin;
 	E.To = Origin + Dir * Reach;
+	E.EchoId = Echo.Id;
 	E.Dir = Dir;
 	E.Reach = Reach;
 	E.HalfAngleDeg = HalfAngle;
@@ -1244,6 +1270,7 @@ void FBSDemain9Kit::OnStrikeEnd(ESpecial Kind, const FVector& From, const FVecto
 		EmitCue(EBSDemain9Cue::ReverseElan);
 	}
 	FEcho& Echo = Echoes.AddDefaulted_GetRef();
+	Echo.Id = NextEchoId++;
 	Echo.Ticks = Config.ChargeEchoDelayTicks;
 	Echo.bSweep = true;
 	Echo.From = Start;
@@ -1255,6 +1282,7 @@ void FBSDemain9Kit::OnStrikeEnd(ESpecial Kind, const FVector& From, const FVecto
 	Echo.Tag = Tag;
 	FBSDemain9EventData& E = Emit(EBSDemain9Event::EchoScheduled);
 	E.bCharge = true;
+	E.EchoId = Echo.Id;
 	E.From = Start;
 	E.To = To;
 	E.Radius = Echo.Radius;
@@ -1347,6 +1375,7 @@ void FBSDemain9Kit::FireEcho(const FEcho& Echo, IBSHeroWorld& World)
 	}
 	FBSDemain9EventData& E = Emit(EBSDemain9Event::EchoFired);
 	E.bCharge = Echo.bSweep;
+	E.EchoId = Echo.Id;
 	E.From = Echo.From;
 	E.To = Echo.To;
 	E.Dir = Echo.Dir;
