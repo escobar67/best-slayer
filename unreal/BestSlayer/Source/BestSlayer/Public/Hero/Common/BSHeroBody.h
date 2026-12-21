@@ -164,6 +164,13 @@ public:
 	float GetMaxHealth() const { return Config.MaxHealth; }
 	/** Soin borné au maximum ; renvoie le soin réel. */
 	float Heal(float Amount);
+	/** Armure du moment (garde de Brèche, objets « armor ») : lue par le prochain ReceiveHit, sans remise à zéro. */
+	void SetArmor(float Value) { Config.Armor = FMath::Max(Value, 0.f); }
+	float GetArmor() const { return Config.Armor; }
+	/** PV max du moment (objets) ; bKeepRatio garde la part de PV, sinon les PV sont seulement bornés au maximum. */
+	void SetMaxHealth(float Value, bool bKeepRatio);
+	/** Vitesse de course du moment (move_speed × move_speed_mult). */
+	void SetMoveSpeed(float Value) { Config.MoveSpeed = FMath::Max(Value, 0.f); }
 
 	// --- Esquive lue ---
 	bool IsEmpowered() const { return ReadTicks > 0; }

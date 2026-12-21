@@ -37,6 +37,12 @@ struct BESTSLAYER_API FBSKitHit
 	bool bCadenced = false;
 	/** Étourdissement infligé (s), 0 = aucun (Godot `stun` des impacts de Brèche). */
 	float StunSeconds = 0.f;
+	/**
+	 * Part « compétence » de la chaîne des multiplicateurs (Godot `chain_extra` : skill_damage_mult pour une compétence,
+	 * 1 sinon). Le composant compresse dégâts × critique × ChainExtra au-dessus de `stats.json > damage_chain`
+	 * (FBSStatValue::ChainFactor) avant de passer le paquet à la cible.
+	 */
+	float ChainExtra = 1.f;
 };
 
 /** Ce que le coup a produit chez la cible (dégâts finaux, critique pour le palier d'impact, mort pour gain_kill). */
