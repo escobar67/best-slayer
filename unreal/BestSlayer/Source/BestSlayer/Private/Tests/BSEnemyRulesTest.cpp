@@ -1,78 +1,96 @@
 // Règles pures des ennemis : mêmes résultats que enemy_phases.gd, telegraph.gd et enemy_rules.gd (jeu Godot).
 
+// Tournent dans Unreal (PC) et dans le cloud avec g++ (bash unreal/tools/cloud-tests/run.sh).
+
+#include "BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
+
 #include "Enemies/BSEnemyRules.h"
-#include "Misc/AutomationTest.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
-
-namespace BSEnemyRulesTest
-{
-	constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSEnemyPhasesTest, "BestSlayer.Enemies.PhaseTransitions", BSEnemyRulesTest::Flags)
-bool FBSEnemyPhasesTest::RunTest(const FString& Parameters)
+BS_TEST(FBSEnemyPhasesTest, "BestSlayer.Enemies.PhaseTransitions")
 {
 	using P = EBSEnemyPhase;
-	TestTrue(TEXT("Déplacement → Préparation"), BSEnemyRules::CanTransition(P::Move, P::Windup));
-	TestTrue(TEXT("Préparation → Récupération (interruption)"), BSEnemyRules::CanTransition(P::Windup, P::Recover));
-	TestTrue(TEXT("Active → Mort (le Pétard explose)"), BSEnemyRules::CanTransition(P::Active, P::Dead));
-	TestTrue(TEXT("Étourdi prolongé"), BSEnemyRules::CanTransition(P::Stunned, P::Stunned));
-	TestFalse(TEXT("Déplacement → Active sans préparation"), BSEnemyRules::CanTransition(P::Move, P::Active));
-	TestFalse(TEXT("Rien après la mort"), BSEnemyRules::CanTransition(P::Dead, P::Move));
-	TestFalse(TEXT("L'étourdi n'agit pas"), BSEnemyRules::IsActing(P::Stunned));
-	TestTrue(TEXT("La récupération compte comme agir"), BSEnemyRules::IsActing(P::Recover));
-	TestTrue(TEXT("Tick de décision 6 sur 3"), BSEnemyRules::IsDecisionTick(6, 3));
-	TestFalse(TEXT("Tick 7 sur 3"), BSEnemyRules::IsDecisionTick(7, 3));
-	return true;
+	BS_TRUE("Déplacement → Préparation", BSEnemyRules::CanTransition(P::Move, P::Windup));
+	BS_TRUE("Préparation → Récupération (interruption)", BSEnemyRules::CanTransition(P::Windup, P::Recover));
+	BS_TRUE("Active → Mort (le Pétard explose)", BSEnemyRules::CanTransition(P::Active, P::Dead));
+	BS_TRUE("Étourdi prolongé", BSEnemyRules::CanTransition(P::Stunned, P::Stunned));
+	BS_FALSE("Déplacement → Active sans préparation", BSEnemyRules::CanTransition(P::Move, P::Active));
+	BS_FALSE("Rien après la mort", BSEnemyRules::CanTransition(P::Dead, P::Move));
+	BS_FALSE("L'étourdi n'agit pas", BSEnemyRules::IsActing(P::Stunned));
+	BS_TRUE("La récupération compte comme agir", BSEnemyRules::IsActing(P::Recover));
+	BS_TRUE("Tick de décision 6 sur 3", BSEnemyRules::IsDecisionTick(6, 3));
+	BS_FALSE("Tick 7 sur 3", BSEnemyRules::IsDecisionTick(7, 3));
+	BS_PASS;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSEnemyPrepDurationTest, "BestSlayer.Enemies.PrepDuration", BSEnemyRulesTest::Flags)
-bool FBSEnemyPrepDurationTest::RunTest(const FString& Parameters)
+BS_TEST(FBSEnemyPrepDurationTest, "BestSlayer.Enemies.PrepDuration")
 {
 	// Faucheur : 0,55 s = 33 ticks.
-	TestEqual(TEXT("Sans variation"), BSEnemyRules::PrepDuration(0.55f, 1.f, 0.f, 0.4f), 33.f / 60.f);
+	BS_NEAR("Sans variation", BSEnemyRules::PrepDuration(0.55f, 1.f, 0.f, 0.4f), 33.f / 60.f, 1e-6);
 	// Variation de +15 % : 0,6325 s → 38 ticks.
-	TestEqual(TEXT("Variation +15 %"), BSEnemyRules::PrepDuration(0.55f, 1.f, 0.15f, 0.4f), 38.f / 60.f);
+	BS_NEAR("Variation +15 %", BSEnemyRules::PrepDuration(0.55f, 1.f, 0.15f, 0.4f), 38.f / 60.f, 1e-6);
 	// Plancher : jamais sous 0,4 s = 24 ticks, quels que soient affixes et variations.
-	TestEqual(TEXT("Plancher du télégraphe"), BSEnemyRules::PrepDuration(0.2f, 0.5f, -0.15f, 0.4f), 24.f / 60.f);
-	return true;
+	BS_NEAR("Plancher du télégraphe", BSEnemyRules::PrepDuration(0.2f, 0.5f, -0.15f, 0.4f), 24.f / 60.f, 1e-6);
+	BS_PASS;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSEnemyInterruptTest, "BestSlayer.Enemies.Interrupts", BSEnemyRulesTest::Flags)
-bool FBSEnemyInterruptTest::RunTest(const FString& Parameters)
+BS_TEST(FBSEnemyInterruptTest, "BestSlayer.Enemies.Interrupts")
 {
 	// 3e coup du Fantassin (recul 14) contre un Faucheur (kr 0) : interrompt (seuil 10).
-	TestTrue(TEXT("Finisher interrompt le Faucheur"), BSEnemyRules::Interrupts(true, 14.f, 0.f, false, true, 10.f));
+	BS_TRUE("Finisher interrompt le Faucheur", BSEnemyRules::Interrupts(true, 14.f, 0.f, false, true, 10.f));
 	// Coup 1 (recul 4) : non.
-	TestFalse(TEXT("Coup léger n'interrompt pas"), BSEnemyRules::Interrupts(true, 4.f, 0.f, false, true, 10.f));
+	BS_FALSE("Coup léger n'interrompt pas", BSEnemyRules::Interrupts(true, 4.f, 0.f, false, true, 10.f));
 	// Tank (kr 0,5) : 14 × 0,5 = 7 < 10.
-	TestFalse(TEXT("Le Tank résiste"), BSEnemyRules::Interrupts(true, 14.f, 0.5f, false, true, 10.f));
-	TestFalse(TEXT("Élite jamais interrompu"), BSEnemyRules::Interrupts(true, 30.f, 0.f, true, true, 10.f));
-	TestFalse(TEXT("Mèche du Pétard non interruptible"), BSEnemyRules::Interrupts(true, 30.f, 0.f, false, false, 10.f));
-	TestFalse(TEXT("Hors préparation"), BSEnemyRules::Interrupts(false, 30.f, 0.f, false, true, 10.f));
-	return true;
+	BS_FALSE("Le Tank résiste", BSEnemyRules::Interrupts(true, 14.f, 0.5f, false, true, 10.f));
+	BS_FALSE("Élite jamais interrompu", BSEnemyRules::Interrupts(true, 30.f, 0.f, true, true, 10.f));
+	BS_FALSE("Mèche du Pétard non interruptible", BSEnemyRules::Interrupts(true, 30.f, 0.f, false, false, 10.f));
+	BS_FALSE("Hors préparation", BSEnemyRules::Interrupts(false, 30.f, 0.f, false, true, 10.f));
+	BS_PASS;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSEnemyShieldTest, "BestSlayer.Enemies.TankShield", BSEnemyRulesTest::Flags)
-bool FBSEnemyShieldTest::RunTest(const FString& Parameters)
+BS_TEST(FBSEnemyShieldTest, "BestSlayer.Enemies.TankShield")
 {
 	const FVector Forward(1.f, 0.f, 0.f);
-	TestEqual(TEXT("Coup de face réduit de 80 %"), BSEnemyRules::ShieldMultiplier(Forward, FVector(300.f, 50.f, 0.f), false, false, 60.f, 0.8f), 0.2f, 1e-4f);
-	TestEqual(TEXT("Coup dans le dos"), BSEnemyRules::ShieldMultiplier(Forward, FVector(-300.f, 0.f, 0.f), false, false, 60.f, 0.8f), 1.f);
-	TestEqual(TEXT("Bord à 70° : non bloqué"), BSEnemyRules::ShieldMultiplier(Forward, FVector(100.f, 274.7f, 0.f), false, false, 60.f, 0.8f), 1.f);
-	TestEqual(TEXT("Zone : jamais bloquée"), BSEnemyRules::ShieldMultiplier(Forward, FVector(300.f, 0.f, 0.f), true, false, 60.f, 0.8f), 1.f);
-	TestEqual(TEXT("Bouclier baissé"), BSEnemyRules::ShieldMultiplier(Forward, FVector(300.f, 0.f, 0.f), false, true, 60.f, 0.8f), 1.f);
-	TestEqual(TEXT("Hauteur ignorée"), BSEnemyRules::ShieldMultiplier(Forward, FVector(300.f, 0.f, 900.f), false, false, 60.f, 0.8f), 0.2f, 1e-4f);
-	return true;
+	BS_NEAR("Coup de face réduit de 80 %", BSEnemyRules::ShieldMultiplier(Forward, FVector(300.f, 50.f, 0.f), false, false, 60.f, 0.8f), 0.2f, 1e-4);
+	BS_NEAR("Coup dans le dos", BSEnemyRules::ShieldMultiplier(Forward, FVector(-300.f, 0.f, 0.f), false, false, 60.f, 0.8f), 1.f, 1e-6);
+	BS_NEAR("Bord à 70° : non bloqué", BSEnemyRules::ShieldMultiplier(Forward, FVector(100.f, 274.7f, 0.f), false, false, 60.f, 0.8f), 1.f, 1e-6);
+	BS_NEAR("Zone : jamais bloquée", BSEnemyRules::ShieldMultiplier(Forward, FVector(300.f, 0.f, 0.f), true, false, 60.f, 0.8f), 1.f, 1e-6);
+	BS_NEAR("Bouclier baissé", BSEnemyRules::ShieldMultiplier(Forward, FVector(300.f, 0.f, 0.f), false, true, 60.f, 0.8f), 1.f, 1e-6);
+	BS_NEAR("Hauteur ignorée", BSEnemyRules::ShieldMultiplier(Forward, FVector(300.f, 0.f, 900.f), false, false, 60.f, 0.8f), 0.2f, 1e-4);
+	BS_PASS;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSPetardDeathTest, "BestSlayer.Enemies.PetardExplodesOnDeath", BSEnemyRulesTest::Flags)
-bool FBSPetardDeathTest::RunTest(const FString& Parameters)
+BS_TEST(FBSEnemyReachedTest, "BestSlayer.Enemies.PhaseTimeReachedOnTheExactTick")
 {
-	TestTrue(TEXT("Tué pendant la mèche : explose"), BSEnemyRules::PetardExplodesOnDeath(true, true));
-	TestFalse(TEXT("Tué avant la mèche : non"), BSEnemyRules::PetardExplodesOnDeath(false, true));
-	return true;
+	// 0,8 s cumulée par pas de 1/60 s en float : 48 pas, pas 49 (régression : le Tank frappait un tick trop tard).
+	float Elapsed = 0.f;
+	int32 Ticks = 0;
+	while (!BSEnemyRules::Reached(Elapsed, 0.8f) && Ticks < 100)
+	{
+		Elapsed += 1.f / 60.f;
+		++Ticks;
+	}
+	BS_EQ("0,8 s = 48 ticks", Ticks, 48);
+	BS_FALSE("Un tick avant : pas encore", BSEnemyRules::Reached(47.f / 60.f, 0.8f));
+	BS_PASS;
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+BS_TEST(FBSPetardBlastCreditTest, "BestSlayer.Enemies.PetardBlastCredit")
+{
+	using C = BSEnemyRules::EBlastCredit;
+	BS_TRUE("Tué pendant la mèche : son tueur", BSEnemyRules::BlastCredit(true, true, true, 0.f, 10.f, 2.f) == C::Killer);
+	BS_TRUE("Poussé il y a 1,5 s : le pousseur", BSEnemyRules::BlastCredit(false, false, true, 8.5f, 10.f, 2.f) == C::Pusher);
+	BS_TRUE("Poussé il y a 2,5 s : personne", BSEnemyRules::BlastCredit(false, false, true, 7.5f, 10.f, 2.f) == C::None);
+	BS_TRUE("Mèche finie sans héros : personne (pas de morts créditées)", BSEnemyRules::BlastCredit(false, false, false, 0.f, 10.f, 2.f) == C::None);
+	BS_PASS;
+}
+
+BS_TEST(FBSPetardDeathTest, "BestSlayer.Enemies.PetardExplodesOnDeath")
+{
+	BS_TRUE("Tué pendant la mèche : explose", BSEnemyRules::PetardExplodesOnDeath(true, true));
+	BS_FALSE("Tué avant la mèche : non", BSEnemyRules::PetardExplodesOnDeath(false, true));
+	BS_PASS;
+}
+
+#endif

@@ -112,6 +112,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnHitLandedBP, const FBSHitLanded
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnHitFeedbackBP, const FBSHitFeedbackInfo&, Feedback);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnHeroHurtBP, const FBSHeroHurtInfo&, Hurt);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FBSOnHeroDiedBP);
+/** Orbes renvoyées par le coup du tick ; SoundEvent = « reflect » (`hero_attack.gd > deal_hits`, Audio.play). */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSOnOrbsReflectedBP, int32, Count, FName, SoundEvent);
 
 /**
  * Seconde fonction de tick du composant, en fin d'image (TG_PostUpdateWork) : pose les corps figés par le hit-stop
@@ -165,6 +167,10 @@ public:
 	/** Étiquette des acteurs frappables sans IBSHittable (repli). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Combat")
 	FName EnemyTag = TEXT("Enemy");
+
+	/** Étiquette des orbes ennemies : renvoyées d'un coup d'épée, ignorées par l'aide à la visée. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Combat")
+	FName EnemyProjectileTag = TEXT("EnemyProjectile");
 
 	/** Option « Aide à la visée » : la frappe s'aimante vers l'ennemi proche de l'axe visé. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Combat")
@@ -283,6 +289,9 @@ public:
 	/** Le héros vient de mourir (une seule fois jusqu'à ResetCombat). */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Combat")
 	FBSOnHeroDiedBP OnHeroDiedBP;
+	/** Le coup a renvoyé une ou plusieurs orbes : son « reflect ». Le gel et la secousse passent par OnHitFeedbackBP. */
+	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Combat")
+	FBSOnOrbsReflectedBP OnOrbsReflectedBP;
 
 	/** Logique de combat (tests, débogage). */
 	const FBSHeroCombat& GetCombat() const { return Combat; }
@@ -331,6 +340,7 @@ private:
 	void HandleCombatEvent(const FBSCombatEventData& Event);
 	int32 ApplyHit(const FCandidate& Target, const FBSHitSpec& Spec, const FVector& FromMeters, bool& bOutCrit);
 	void Feedback(EBSHitSource Source, int32 Count, bool bAnyCrit, const TArray<AActor*>& HitActors);
+	void ApplyFeedback(const FBSHitFeedback& Fb, const TArray<AActor*>& HitActors);
 	void FreezeActor(AActor* Actor, bool bShake, const FVector& ShakeDir);
 	void StartHitstop(int32 Ms, const TArray<AActor*>& Targets);
 	void UpdateBlink();
@@ -341,6 +351,8 @@ private:
 		struct FGroup
 		{
 			int32 Count = 0;
+			/** Orbes renvoyées (pas des touches : ni combo, ni enchaînement). */
+			int32 Reflected = 0;
 			bool bAnyCrit = false;
 			TArray<AActor*> Actors;
 		};

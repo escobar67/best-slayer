@@ -250,6 +250,16 @@ void UBSHeroCombatComponent::StepSimulation()
 		// La réception ne fige que le héros (`hero_plunge.gd > land`)
 		Feedback(EBSHitSource::Plunge, Pending.Plunge.Count, false, TArray<AActor*>());
 	}
+	// Orbes renvoyées (`hero_attack.gd > deal_hits`) : son « reflect » ; gel et secousse seulement si rien d'autre n'a porté
+	const int32 Reflected = Pending.Swing.Reflected + Pending.Lunge.Reflected + Pending.Plunge.Reflected;
+	if (Reflected > 0)
+	{
+		if (Pending.Swing.Count == 0 && Pending.Lunge.Count == 0 && !Pending.bPlungeLanded)
+		{
+			ApplyFeedback(Combat.ReflectFeedback(), TArray<AActor*>());
+		}
+		OnOrbsReflectedBP.Broadcast(Reflected, FName(TEXT("reflect")));
+	}
 	if (Combat.IsDead() && !bDeathAnnounced)
 	{
 		bDeathAnnounced = true;
@@ -264,13 +274,16 @@ float UBSHeroCombatComponent::AssistedAimYaw() const
 	{
 		return AimYaw;
 	}
-	TArray<FVector> Points;
+	TArray<BSHitGeometry::FAimCandidate> Candidates;
 	const FVector Feet = FeetMeters();
 	for (const FCandidate& C : GatherCandidates(Feet, Config.MeleeSnapRangeM))
 	{
-		Points.Add(C.Feet);
+		const AActor* A = C.Actor.Get();
+		BSHitGeometry::FAimCandidate& Aim = Candidates.AddDefaulted_GetRef();
+		Aim.Feet = C.Feet;
+		Aim.bEnemyProjectile = A && A->ActorHasTag(EnemyProjectileTag);
 	}
-	return BSHitGeometry::MeleeSnapYaw(Feet, AimYaw, Points, Config.MeleeSnapDeg, Config.MeleeSnapRangeM);
+	return BSHitGeometry::MeleeSnapYaw(Feet, AimYaw, BSHitGeometry::AimAssistPoints(Candidates), Config.MeleeSnapDeg, Config.MeleeSnapRangeM);
 }
 
 TArray<UBSHeroCombatComponent::FCandidate> UBSHeroCombatComponent::GatherCandidates(const FVector& CenterMeters, float RadiusMeters) const
@@ -344,6 +357,15 @@ void UBSHeroCombatComponent::HandleCombatEvent(const FBSCombatEventData& Event)
 			++Group->Count;
 			Group->bAnyCrit |= bCrit;
 			Group->Actors.Add(A);
+		}
+		else if (A->ActorHasTag(EnemyProjectileTag))
+		{
+			// L'orbe absorbe le coup (0 dégât) ; elle ne se laisse plus frapper une fois renvoyée
+			const IBSHittable* Orb = Cast<IBSHittable>(A);
+			if (Orb && !Orb->CanReceiveHeroHit())
+			{
+				++Group->Reflected;
+			}
 		}
 	};
 
@@ -483,7 +505,11 @@ int32 UBSHeroCombatComponent::ApplyHit(const FCandidate& Target, const FBSHitSpe
 
 void UBSHeroCombatComponent::Feedback(EBSHitSource Source, int32 Count, bool bAnyCrit, const TArray<AActor*>& HitActors)
 {
-	const FBSHitFeedback Fb = Combat.ReportHits(Source, Count, bAnyCrit);
+	ApplyFeedback(Combat.ReportHits(Source, Count, bAnyCrit), HitActors);
+}
+
+void UBSHeroCombatComponent::ApplyFeedback(const FBSHitFeedback& Fb, const TArray<AActor*>& HitActors)
+{
 	StartHitstop(Fb.HitstopMs, HitActors);
 	if (Fb.Trauma > 0.f)
 	{

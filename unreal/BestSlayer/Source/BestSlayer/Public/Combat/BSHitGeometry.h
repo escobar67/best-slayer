@@ -45,6 +45,17 @@ namespace BSHitGeometry
 	 */
 	BESTSLAYER_API float MeleeSnapYaw(const FVector& Origin, float AimYawDeg, const TArray<FVector>& Points, float ConeDeg, float MaxM);
 
+	/** Cible ramassée pour l'aide à la visée : pieds (m) et nature. */
+	struct FAimCandidate
+	{
+		FVector Feet = FVector(0, 0, 0);
+		/** Orbe ennemie (étiquette « EnemyProjectile ») : on la renvoie d'un coup, la visée ne s'y aimante pas. */
+		bool bEnemyProjectile = false;
+	};
+
+	/** Points qui aimantent la frappe : les ennemis seulement, jamais les orbes (`hero_attack.gd > melee_yaw`). */
+	BESTSLAYER_API TArray<FVector> AimAssistPoints(const TArray<FAimCandidate>& Candidates);
+
 	/** Capsule balayée entre deux points (ruée) : rien ne passe entre deux ticks. */
 	BESTSLAYER_API bool SweepHits(const FVector& From, const FVector& To, float Radius, const FVector& TargetFeet, float TargetRadius, float TargetHeight);
 }

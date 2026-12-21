@@ -222,6 +222,13 @@ public:
 	FBSHitFeedback ReportHits(EBSHitSource Source, int32 Count, bool bAnyCrit);
 
 	/**
+	 * Ressenti d'un tick où le coup n'a fait que renvoyer des orbes ennemies (`hero_attack.gd > deal_hits`,
+	 * orb_count > 0 sans touche) : arrêt sur image et secousse au palier finisher ou coup, sans kick ni critique.
+	 * Ne change rien à l'état du combo (un renvoi n'est pas une touche).
+	 */
+	FBSHitFeedback ReflectFeedback() const;
+
+	/**
 	 * Coup d'un ennemi (`hero_hurt.gd > on_damage`, hors objets et PvP) : esquivé pendant l'invulnérabilité, sinon
 	 * armure (BSCombatMath::ResolveDamage), PV, puis soit super-armure (le coup en cours continue), soit recul,
 	 * petit bond, étourdissement et attaque coupée. Le recul part au tick suivant.
