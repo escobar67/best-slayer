@@ -241,6 +241,22 @@ bool FBSBossStagger::AddHit(FName Tag, bool bFromBack)
 	return false;
 }
 
+bool FBSBossStagger::AddAmount(float Amount)
+{
+	if (IsStunned() || Amount <= 0.f)
+	{
+		return false;
+	}
+	TicksSinceHit = 0;
+	Value = FMath::Min(Value + Amount, Threshold);
+	if (Value >= Threshold)
+	{
+		StunLeft = StunTicks;
+		return true;
+	}
+	return false;
+}
+
 bool FBSBossStagger::Tick(bool bAllowDecay)
 {
 	if (IsStunned())

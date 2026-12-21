@@ -116,6 +116,22 @@ void ABSBossBase::Tick(float DeltaSeconds)
 
 // --- Boucle ---------------------------------------------------------------------------------------------------------
 
+void ABSBossBase::AddStaggerAmount(float Amount)
+{
+	if (IsDead() || Amount <= 0.f || Stagger.IsStunned() || IsInvulnerableNow())
+	{
+		return;
+	}
+	if (Stagger.AddAmount(Amount))
+	{
+		CleanupEffects();
+		ClearZones();
+		Enter(EBSBossState::Stunned);
+		OnStaggered.Broadcast();
+	}
+	EmitStagger();
+}
+
 void ABSBossBase::StepBoss(float Dt)
 {
 	if (IsDead())

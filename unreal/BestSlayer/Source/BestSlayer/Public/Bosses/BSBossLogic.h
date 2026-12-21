@@ -139,6 +139,11 @@ public:
 	float TakenMult() const { return IsStunned() ? DamageTakenMult : 1.f; }
 	/** Ajoute un coup ; vrai si la jauge vient de se remplir (début de l'Étourdi). */
 	bool AddHit(FName Tag, bool bFromBack = false);
+	/**
+	 * Gain direct hors coup (œuf brisé de la Mère-Crachat, boss_stagger.gd > add_amount) ; compte comme un coup pour
+	 * le délai de décroissance. Rien si étourdi ou Amount ≤ 0. Vrai si la jauge vient de se remplir.
+	 */
+	bool AddAmount(float Amount);
 	/** Avance d'un tick ; vrai au tick où l'Étourdi se termine. */
 	bool Tick(bool bAllowDecay = true);
 
