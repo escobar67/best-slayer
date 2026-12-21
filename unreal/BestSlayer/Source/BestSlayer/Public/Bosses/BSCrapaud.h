@@ -153,10 +153,12 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnGulpStart(float PullS, float PullRadiusCm);
 	/** Gorgée : elle recrache OrbCount orbes (explosion de bile, secousse). */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnGulpSpit(int32 OrbCount);
+	/** Gorgée terminée : flux d'aspiration et son coupés ; bInterrupted vrai si un Étourdi, la phase ou la mort l'a coupée avant le crachat. */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnGulpEnd(bool bInterrupted);
 
 	/** Bond de phase 2 : décolle de LiftOff vers Landing en HopS (clip « hop »). */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnHop(FVector LiftOff, FVector Landing, float HopS);
-	/** Atterrissage du bond : bile, poussière humide, son de chair lourde (aucun dégât). */
+	/** Atterrissage du bond (ou retombée immédiate s'il est interrompu) : bile, poussière humide, son de chair lourde (aucun dégât). */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnHopLanded(FVector Landing);
 
 private:
@@ -170,6 +172,7 @@ private:
 	void TickAcid(float Dt);
 	// Laser
 	void StartJet();
+	void LockJet();
 	void LockTick(float Elapsed, float Dt);
 	void TickJet(float Dt);
 	void EndJet();
@@ -180,11 +183,15 @@ private:
 	// Gorgée
 	void TickGulp(float Dt);
 	void SpitOrb(const FVector& Dir);
+	void PullHero(AActor* Hero, const FVector& Delta) const;
+	void EndGulp(bool bInterrupted);
 	// Bond
 	void TickHop(float Dt);
 	void ShoveHeroesOut();
 
-	FVector GroundAt(const FVector& P) const { return FVector(P.X, P.Y, FeetLocation().Z); }
+	/** Sol sous elle : pendant un bond, celui du départ (jamais la hauteur de l'arc). */
+	float GroundZ() const;
+	FVector GroundAt(const FVector& P) const { return FVector(P.X, P.Y, GroundZ()); }
 
 	FBSCrapaudAcid Acid;
 	TArray<FVector> Spots;
@@ -201,6 +208,7 @@ private:
 	TMap<TWeakObjectPtr<AActor>, float> JetHits;
 	// Gorgée
 	float GulpTime = 0.f;
+	bool bGulpRunning = false;
 	int32 GulpOrbCount = 0;
 	// Bond de phase 2
 	float HopLeft = 0.f;

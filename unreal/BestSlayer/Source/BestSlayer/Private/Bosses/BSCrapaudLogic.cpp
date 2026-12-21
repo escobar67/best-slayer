@@ -158,8 +158,9 @@ FVector BSCrapaudMath::IdleMove(const FVector& ToTarget, float Dist, float KeepM
 	{
 		return Dir * Speed;
 	}
-	// Entre les deux : elle tourne autour du héros (perpendiculaire au sol), à 60 % de sa vitesse (mere_crachat.gd).
-	return FVector(Dir.Y, -Dir.X, 0.0) * (Speed * 0.6);
+	// Entre les deux : elle tourne autour du héros (dir.cross(UP) de mere_crachat.gd, même sens une fois le repère converti),
+	// à 60 % de sa vitesse.
+	return FVector(-Dir.Y, Dir.X, 0.0) * (Speed * 0.6);
 }
 
 FVector BSCrapaudMath::FarPoint(const FVector& ArenaCenter, float StartRad, int32 Points, float Radius, const FVector& Target, bool bHasTarget)
@@ -197,16 +198,19 @@ int32 FBSCrapaudAcid::Mark(const FVector& At, int32 Order, float Total)
 	return S.Id;
 }
 
-void FBSCrapaudAcid::Release(float Flight)
+TArray<int32> FBSCrapaudAcid::Release(float Flight)
 {
+	TArray<int32> Ids;
 	for (FShot& S : Shots)
 	{
 		if (!S.bReleased)
 		{
 			S.bReleased = true;
 			S.FlightLeft = Flight;
+			Ids.Add(S.Id);
 		}
 	}
+	return Ids;
 }
 
 TArray<int32> FBSCrapaudAcid::DropUnreleased()

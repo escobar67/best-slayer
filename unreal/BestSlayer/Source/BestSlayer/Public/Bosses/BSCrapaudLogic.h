@@ -117,8 +117,8 @@ struct BESTSLAYER_API FBSCrapaudAcid
 
 	/** Annonce un crachat en At (durée du télégraphe Total = préparation + vol) ; renvoie son id. */
 	int32 Mark(const FVector& At, int32 Order, float Total);
-	/** Les crachats annoncés partent : ils s'écrasent dans Flight s. */
-	void Release(float Flight);
+	/** Les crachats annoncés partent : ils s'écrasent dans Flight s. Ids des crachats partis. */
+	TArray<int32> Release(float Flight);
 	/** Préparation interrompue (Étourdi, changement de phase) : les crachats pas encore partis n'ont pas lieu. Ids retirés. */
 	TArray<int32> DropUnreleased();
 	/** Avance d'un pas : vols, télégraphes, flaques. */

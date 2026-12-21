@@ -4691,3 +4691,10 @@
 - Tireur dans les vagues dès la vague 2 (choix de Juan David, 2026-12-21).
 - Tests : cloud 79/79 (dont `BestSlayer.Presentation.*`) ; PC à faire : `BestSlayer.Play.*`, `BestSlayer.*`.
 - Reste (sous AAA, connu) : pas de VFX ni de sons d'impact (événements `BP_*` non branchés), cadavres retirés après 0,23 s (Godot garde la dépouille), pas de pose additive (poids des attaques, flinch), entrée du boss sans mise en scène de porte.
+
+## 2026-12-21 — Unreal : la Mère-Crachat, boss « Crapaud » (branche claude/project-thread-qr54f3 → PR brouillon vers claude/project-thread-4xk2a2)
+
+- Fait : `Bosses/BSCrapaud.*` (laser verrouillé, Mortier et flaques d'acide, Couvée, Gorgée, bond de phase 2), `BSCrapaudEgg.*` (œuf cassable, éclosion en Tireur), logique pure `BSCrapaudLogic.*`. Valeurs : `bosses.json > mere_crachat`. Présentation : événements `BP_*` et accesseurs (rien dans Presentation/).
+- Communs boss (commits isolés 6bb2328, 7d1ac3b) : données aplaties (`Numbers`, `Strings`), `AddStaggerAmount`, recul réglable de l'orbe. `SliceBosses` charge `mere_crachat`.
+- Tests : `bash unreal/tools/cloud-tests/run.sh crapaud` → 11/11 ; tout : 94/94. Code moteur NON compilé (pas de PC) : compilation et `BestSlayer.Bosses.*` sur PC à faire.
+- Reste : Blueprints (faisceau, crachats, flaques à bord organique, œuf, sons, clip « hop »), fenêtre d'esquive du laser à juger en jeu (0,8 s), gueule ouverte ×2 seulement via `ReceiveHeroHit`.
