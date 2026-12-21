@@ -4720,3 +4720,11 @@
 - Sons : `UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/import_audio.py" -unattended -stdout` (→ `/Game/BestSlayer/Audio/{sfx,music}`, boucles et lecture silencieuse réglées à l'import, rapport `Saved/import-audio.json`).
 - Tests : cloud 96/96 (module `audio`, 17 tests `BestSlayer.Audio.*`). Moteur (`BSAudioSubsystem`, `BSAudioDataLoader`) NON compilé : compilation PC par le fil mini-version.
 - Reste : écoute en jeu sur le PC, `Data/` à embarquer au packaging, réglages de volume du joueur (CA-01), réverbération d'arène, compresseur, boucles de présence des boss, musique privée (`_local`). Écarts GDD ↔ code listés dans le README d'Audio/.
+
+## 2026-12-21 — Unreal : Demain-9 (branche claude/project-thread-msfbyd → claude/project-thread-4xk2a2, après Sévère)
+
+- Fait : `unreal/.../Hero/Demain9/` : `BSDemain9Config` (JSON du jeu), `BSDemain9Kit` (logique pure 60 Hz : combo et Talon à retardement, Élan et échos, percée, Piqué, Aller-retour et marques, Contre-temps, Paradoxe, Temps volé, ultime, augments et légendaires du kit), `BSDemain9CastCamera` (plan d'ultime), `UBSDemain9KitComponent` (requêtes, coups, gel, secousse, kick, événements Blueprint, augments par source) et `ABSDemain9Character`. Base commune `Hero/Common/` reprise de Sévère sans modification.
+- Tests : `bash unreal/tools/cloud-tests/run.sh demain9` → 24/24 ; tout : 206/206. Code moteur vérifié au cloud avec de faux en-têtes seulement : NON compilé par UHT/MSVC (essai demandé au fil mini-version).
+- À brancher : `OnDemain9EventBP` (animation, sons, VFX), `OnDemain9HitBP` (chiffres, étincelles), `GetCameraFeedback` et `GetUltimateCamera` (caméra), `Press*` / `SetAttackHeld` / `SetMoveInput` / `SetAimYaw` / `SetAimPitch` (entrées). Les coupures (charge, Piqué, ancre, marques) arrivent aussi hors tick, sur un coup reçu ou une réapparition.
+- Écarts code/GDD ou données : liste dans la PR (demi-angles du combo codés en dur côté Godot, sons de combo muets côté Godot…).
+- Reste : personnage jouable (caméra, entrées, modèle), choix du héros, clips, VFX, préparation des boss non lue par le Contre-temps, objets génériques, PvP, réseau.
