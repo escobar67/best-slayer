@@ -416,6 +416,12 @@ BS_TEST(FBSSevereDashStrikeTest, "BestSlayer.Severe.Dash.CometHitsOnceCarriesSea
 	BS_TRUE("Invulnérable pendant le dash", R.Kit.IsInvulnerable() && R.Kit.GetBody().IsDashing());
 	R.Click();
 	BS_TRUE("Comète", R.Kit.IsLunging() && R.Kit.IsInvulnerable());
+	// Le dash est fini, la ruée le prolonge : un coup évité pendant elle est lu comme pendant le dash
+	FBSHeroIncomingHit Evaded;
+	Evaded.Damage = 10.f;
+	const FBSHeroHurtResult Read = R.Kit.ReceiveHit(Evaded);
+	BS_TRUE("Coup évité et lu pendant la Comète", Read.bEvaded && Read.bReadDodge && !R.Kit.GetBody().IsDashing());
+	BS_FALSE("Une seule esquive lue par dash", R.Kit.ReceiveHit(Evaded).bReadDodge);
 	R.Wait(R.C().DashAttackStrikeTicks);
 	BS_FALSE("Fin de la ruée", R.Kit.IsLunging());
 	BS_EQ("Une touche par cible", R.World.CountTag(TEXT("dash_attack"), E), 1);
