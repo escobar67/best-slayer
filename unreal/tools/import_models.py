@@ -16,6 +16,8 @@ L'échelle du jeu (models.json > game_scale) n'est PAS appliquée à l'asset : l
 """
 import json
 import os
+import re
+import shutil
 
 import unreal
 
@@ -81,10 +83,26 @@ def gltf_pipelines():
     return pipelines
 
 
-def import_glb(source, destination):
-    # Réimport propre : les assets d'un import précédent (autre découpage, autres noms) ne doivent pas rester.
-    if unreal.EditorAssetLibrary.does_directory_exist(destination):
+def clear_destination(destination):
+    """Réimport propre : les assets d'un import précédent (autre découpage, noms renommés) ne doivent pas rester,
+    sinon ils seraient doublés au lieu d'être remplacés. delete_directory charge chaque asset avant de le supprimer
+    et peut échouer (animation dont le squelette a été renommé) : on efface alors les .uasset sur le disque, ce qui
+    est sans risque ici puisque tout le dossier se régénère depuis SourceArt/."""
+    if not unreal.EditorAssetLibrary.does_directory_exist(destination):
+        return
+    try:
         unreal.EditorAssetLibrary.delete_directory(destination)
+        return
+    except Exception as error:  # noqa: BLE001 — repli disque documenté ci-dessus
+        unreal.log_warning("Best Slayer : suppression par l'éditeur impossible ({}), effacement disque".format(error))
+    folder = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()),
+                          destination[len("/Game/"):].replace("/", os.sep))
+    shutil.rmtree(folder, ignore_errors=True)
+    unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous([destination], True)
+
+
+def import_glb(source, destination):
+    clear_destination(destination)
     params = unreal.ImportAssetParameters()
     params.set_editor_property("is_automated", True)
     params.set_editor_property("replace_existing", True)
@@ -222,8 +240,8 @@ def check(model, entry):
 
 def _looks_generated(name):
     """Nom donné par Tripo / Interchange (UUID, « Epee » pour un maillage fusionné…) plutôt qu'un nom lisible."""
-    compact = name.replace("_", "").replace("-", "")
-    return len(compact) >= 24 and all(c in "0123456789abcdefABCDEF" for c in compact[:24])
+    # Un UUID (8-4-4-4-12 hexa, séparé par « _ » ou « - ») n'importe où dans le nom, y compris « tripo_<uuid> ».
+    return re.search(r"[0-9a-fA-F]{8}[_-][0-9a-fA-F]{4}[_-][0-9a-fA-F]{4}[_-][0-9a-fA-F]{4}[_-][0-9a-fA-F]{12}", name) is not None
 
 
 def tidy_names(model, destination):
@@ -255,13 +273,19 @@ def tidy_names(model, destination):
     for asset in assets:
         if isinstance(asset, unreal.SkeletalMesh):
             slots = asset.get_editor_property("materials")
-            generated = [s for s in slots if _looks_generated(str(s.get_editor_property("material_slot_name")))]
-            for i, slot in enumerate(generated):
-                slot.set_editor_property("material_slot_name", "corps" if len(generated) == 1 else "corps_{}".format(i + 1))
+            generated = [i for i, s in enumerate(slots) if _looks_generated(str(s.get_editor_property("material_slot_name")))]
+            # Les éléments d'un tableau de structs sont des copies : modifier la copie puis la remettre à son index.
+            for n, i in enumerate(generated):
+                slot = slots[i]
+                slot.set_editor_property("material_slot_name", "corps" if len(generated) == 1 else "corps_{}".format(n + 1))
+                slots[i] = slot
             if generated:
                 asset.set_editor_property("materials", slots)
                 unreal.EditorAssetLibrary.save_loaded_asset(asset)
                 renames["emplacements"] = len(generated)
+    # Enregistre aussi les assets qui référencent les renommés (animations → squelette), sinon le disque garde
+    # les anciens chemins et le passage suivant ne peut plus recharger les animations.
+    unreal.EditorAssetLibrary.save_directory(destination, only_if_is_dirty=False, recursive=True)
     return renames
 
 
@@ -277,9 +301,6 @@ def main():
             entry["error"] = "GLB introuvable (lancer prepare-models.ps1)"
             report["models"].append(entry)
             continue
-        # Réimport propre : les assets renommés d'un passage précédent ne seraient pas remplacés mais doublés.
-        if unreal.EditorAssetLibrary.does_directory_exist(destination):
-            unreal.EditorAssetLibrary.delete_directory(destination)
         import_glb(source, destination)
         entry["renommages"] = tidy_names(model, destination)
         for path in unreal.EditorAssetLibrary.list_assets(destination, recursive=True, include_folder=False):

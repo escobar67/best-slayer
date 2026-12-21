@@ -33,7 +33,6 @@ PROJECT = os.path.normpath(os.path.join(TOOLS, "..", "BestSlayer"))
 DATA = os.path.normpath(os.path.join(TOOLS, "..", "..", "assets", "data"))
 OUT = os.path.join(PROJECT, "Saved", "Captures", "modeles")
 IDLE = {"fantassin": "ual__Sword_Idle", "contremaitre": "idle"}
-SHOTS_DIR = os.path.join(PROJECT, "Saved", "Screenshots")
 # Taille des captures ; BS_CAPTURE_SIZE=1280x720 pour une machine chargée (GPU partagé, rendu allégé).
 WIDTH, HEIGHT = (int(v) for v in os.environ.get("BS_CAPTURE_SIZE", "1920x1080").split("x"))
 # Attente avant chaque capture : images ET secondes (Lumen, streaming des textures, et surtout la compilation des
@@ -134,11 +133,17 @@ def camera(location, target, fov=50.0):
     direction = target - location
     yaw = math.degrees(math.atan2(direction.y, direction.x))
     pitch = math.degrees(math.atan2(direction.z, math.hypot(direction.x, direction.y)))
-    cam = spawn(unreal.CineCameraActor, location, unreal.Rotator(roll=0, pitch=pitch, yaw=yaw))
-    cam.get_cine_camera_component().set_editor_property("current_focal_length", 36.0 / (2 * math.tan(math.radians(fov) / 2)))
-    focus = cam.get_cine_camera_component().get_editor_property("focus_settings")
-    focus.set_editor_property("focus_method", unreal.CameraFocusMethod.DISABLE)
-    cam.get_cine_camera_component().set_editor_property("focus_settings", focus)
+    # SceneCapture2D et non une capture du viewport : take_high_res_screenshot n'écrit rien quand la fenêtre de
+    # l'éditeur n'est pas dessinée (PC verrouillé, fenêtre en arrière-plan : constaté le 21/12/2026 à 18:59).
+    cam = spawn(unreal.SceneCapture2D, location, unreal.Rotator(roll=0, pitch=pitch, yaw=yaw))
+    comp = cam.capture_component2d
+    comp.set_editor_property("fov_angle", fov)  # champ horizontal, en degrés
+    comp.set_editor_property("capture_source", unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR)
+    comp.set_editor_property("capture_every_frame", False)
+    comp.set_editor_property("capture_on_movement", False)
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    comp.set_editor_property("texture_target", unreal.RenderingLibrary.create_render_target2d(
+        world, WIDTH, HEIGHT, unreal.TextureRenderTargetFormat.RTF_RGBA8, unreal.LinearColor(0, 0, 0, 1)))
     return cam
 
 
@@ -171,7 +176,7 @@ def main():
     def clear():
         """Retire les modèles et caméras du plan précédent (le décor reste)."""
         for actor in list(actors):
-            if isinstance(actor, (unreal.SkeletalMeshActor, unreal.CineCameraActor)):
+            if isinstance(actor, (unreal.SkeletalMeshActor, unreal.SceneCapture2D)):
                 actor.destroy_actor()
                 actors.remove(actor)
 
@@ -229,17 +234,6 @@ def main():
 
     def tick(_delta):
         try:
-            if state["pending"]:
-                # take_high_res_screenshot écrit dans Saved/Screenshots/<plateforme>/ : on attend le fichier, on le copie.
-                name, started = state["pending"]
-                found = [os.path.join(d, name) for d, _s, files in os.walk(SHOTS_DIR) if name in files]
-                if found and os.path.getsize(found[0]) > 0:
-                    shutil.copyfile(found[0], os.path.join(OUT, name))
-                    unreal.log_warning("Best Slayer : capture " + name)
-                    state.update(pending=None, frame=0, since=time.time(), index=state["index"] + 1)
-                elif time.time() - started > 180:
-                    finish("capture absente après 180 s : " + name)
-                return
             if state["index"] >= len(shots):
                 finish("captures écrites dans " + OUT)
                 return
@@ -251,15 +245,23 @@ def main():
             wait_s = FIRST_WAIT_S if state["index"] == 0 else WAIT_S
             if state["frame"] >= WARMUP_FRAMES and time.time() - state["since"] >= wait_s:
                 name, cam = shots[state["index"]][0], state["camera"]
-                for d, _s, files in os.walk(SHOTS_DIR):
-                    if name in files:
-                        os.remove(os.path.join(d, name))
-                unreal.AutomationLibrary.take_high_res_screenshot(WIDTH, HEIGHT, name, cam)
-                state["pending"] = (name, time.time())
+                comp = cam.capture_component2d
+                comp.capture_scene()
+                world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+                target = os.path.join(OUT, name)
+                if os.path.exists(target):
+                    os.remove(target)
+                # Export PNG (cible 8 bits). Le canal alpha d'une SceneCapture vaut l'inverse de l'opacité :
+                # flatten_alpha() le remet à 255 hors de l'éditeur (le Python d'Unreal n'a pas Pillow).
+                unreal.RenderingLibrary.export_render_target(world, comp.get_editor_property("texture_target"), OUT, name)
+                unreal.log_warning("Best Slayer : capture " + name)
+                state.update(frame=0, since=time.time(), index=state["index"] + 1)
         except Exception:
             import traceback
             finish("ERREUR " + traceback.format_exc())
 
+    # Sans ça, l'éditeur en arrière-plan (PC laissé seul) ralentit à quelques images/s.
+    unreal.get_default_object(unreal.EditorPerformanceSettings).set_editor_property("throttle_cpu_when_not_foreground", False)
     handle = unreal.register_slate_post_tick_callback(tick)
 
 
