@@ -59,6 +59,17 @@ public:
 	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
 	virtual bool CanReceiveHeroHit() const override { return !IsDead() && Phase != EBSEnemyPhase::Spawn; }
 
+	/** Prépare une attaque (télégraphe en cours) : `enemy_base.gd > is_winding_up` (Contre-temps de Demain-9). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi")
+	bool IsWindingUp() const { return !IsDead() && Phase == EBSEnemyPhase::Windup; }
+
+	/**
+	 * Interrompt la préparation sans condition de recul (`enemy_base.gd > interrupt_windup`, Contre-temps de Demain-9) :
+	 * passe en récupération et joue On Interrupted. Faux si l'ennemi ne préparait rien, porte l'étiquette « Boss » ou
+	 * prépare une attaque non interruptible (mèche du Pétard). Pas d'Élite dans la mini-version. Source : le héros.
+	 */
+	bool InterruptWindup(AActor* Source);
+
 	/** Id du type dans enemies.json > types (faucheur, tank, petard). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Ennemi")
 	FName EnemyId;
