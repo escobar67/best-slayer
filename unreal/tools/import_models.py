@@ -220,6 +220,51 @@ def check(model, entry):
     return checks
 
 
+def _looks_generated(name):
+    """Nom donné par Tripo / Interchange (UUID, « Epee » pour un maillage fusionné…) plutôt qu'un nom lisible."""
+    compact = name.replace("_", "").replace("-", "")
+    return len(compact) >= 24 and all(c in "0123456789abcdefABCDEF" for c in compact[:24])
+
+
+def tidy_names(model, destination):
+    """Noms stables et lisibles pour le code de jeu (sinon Interchange nomme le maillage fusionné d'après son
+    premier morceau, « Epee », et les clips « <fichier><clip> ») :
+      SK_<id> (maillage), SKEL_<id> (squelette), PA_<id> (physique), Animations/<clip> (nom du clip du jeu),
+      emplacements de matériau « corps » quand Tripo les a nommés par un UUID. Renvoie les renommages faits."""
+    file_name = os.path.basename(model["path"])
+    tag = model["id"].capitalize()
+    renames = {}
+    assets = [unreal.load_asset(str(p)) for p in unreal.EditorAssetLibrary.list_assets(destination, recursive=True, include_folder=False)]
+    mesh_name = next((a.get_name() for a in assets if isinstance(a, unreal.SkeletalMesh)), "")
+    for asset in assets:
+        if asset is None:
+            continue
+        old = asset.get_path_name().split(".")[0]
+        if isinstance(asset, unreal.SkeletalMesh):
+            new = "{}/SK_{}".format(destination, tag)
+        elif isinstance(asset, unreal.Skeleton):
+            new = "{}/SKEL_{}".format(destination, tag)
+        elif isinstance(asset, unreal.PhysicsAsset):
+            new = "{}/PA_{}".format(destination, tag)
+        elif isinstance(asset, unreal.AnimSequence):
+            new = "{}/Animations/{}".format(destination, clip_name(asset.get_name(), mesh_name, file_name))
+        else:
+            continue
+        if old != new and unreal.EditorAssetLibrary.rename_asset(old, new):
+            renames[old.rsplit("/", 1)[-1]] = new.rsplit("/", 1)[-1]
+    for asset in assets:
+        if isinstance(asset, unreal.SkeletalMesh):
+            slots = asset.get_editor_property("materials")
+            generated = [s for s in slots if _looks_generated(str(s.get_editor_property("material_slot_name")))]
+            for i, slot in enumerate(generated):
+                slot.set_editor_property("material_slot_name", "corps" if len(generated) == 1 else "corps_{}".format(i + 1))
+            if generated:
+                asset.set_editor_property("materials", slots)
+                unreal.EditorAssetLibrary.save_loaded_asset(asset)
+                renames["emplacements"] = len(generated)
+    return renames
+
+
 def main():
     config = json.load(open(os.path.join(TOOLS, "models.json"), encoding="utf-8"))
     report = {"engine": unreal.SystemLibrary.get_engine_version(), "models": []}
@@ -232,7 +277,11 @@ def main():
             entry["error"] = "GLB introuvable (lancer prepare-models.ps1)"
             report["models"].append(entry)
             continue
+        # Réimport propre : les assets renommés d'un passage précédent ne seraient pas remplacés mais doublés.
+        if unreal.EditorAssetLibrary.does_directory_exist(destination):
+            unreal.EditorAssetLibrary.delete_directory(destination)
         import_glb(source, destination)
+        entry["renommages"] = tidy_names(model, destination)
         for path in unreal.EditorAssetLibrary.list_assets(destination, recursive=True, include_folder=False):
             asset = unreal.load_asset(str(path))
             if asset:

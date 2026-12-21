@@ -55,6 +55,10 @@ exporté depuis la scène Godot `chr_fantassin_tripo.tscn` par `tools/export_fan
 | 4. Captures | `UnrealEditor.exe <uproject> -NoLiveCoding -ExecCmds="py <abs>/unreal/tools/capture_models.py"` (l'éditeur s'ouvre puis se ferme seul ; GPU partagé : voir l'en-tête du script pour les `-dpcvars` sans ray tracing) | `Saved\Captures\modeles\*.png` |
 
 Règles :
+- **Noms** (posés par `import_models.py`, stables pour le code) : `/Game/BestSlayer/Models/<dossier>/<nom>/SK_<Id>`,
+  `SKEL_<Id>`, `PA_<Id>`, `Animations/<clip>` (ex. `…/chr_fantassin_tripo_jeu/Animations/kit__combo_1`). Chaque
+  import repart d'un dossier vide (le contenu se régénère par les scripts).
+- **Sens** : à yaw 0 les modèles regardent +Y ; le maillage se tourne de −90° dans l'acteur pour regarder +X.
 - **Échelle** : assets à l'échelle 1 du GLB (1 m glTF = 100 cm). L'échelle du jeu (`models.json > game_scale` :
   `stature.scale` du héros, `contremaitre.model.scale` = 3,15) est appliquée par le code au composant, jamais
   dans l'asset : une seule source, les JSON.

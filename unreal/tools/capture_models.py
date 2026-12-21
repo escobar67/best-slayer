@@ -47,6 +47,11 @@ MESH_YAW_OFFSET = -90.0
 actors = []
 
 
+# Mise en scène de contrôle (présentation seule) : albédo du sol et force du contre-jour.
+FLOOR_ALBEDO = 0.04
+RIM_INTENSITY = 2.5
+
+
 def spawn(cls, location, rotation=None):
     rotation = rotation or unreal.Rotator(roll=0, pitch=0, yaw=0)
     actor = unreal.get_editor_subsystem(unreal.EditorActorSubsystem).spawn_actor_from_class(cls, location, rotation)
@@ -68,6 +73,17 @@ def setup_stage():
     floor.static_mesh_component.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Cube"))
     floor.set_actor_scale3d(unreal.Vector(300, 300, 0.1))
     floor.static_mesh_component.set_material(0, unreal.load_asset("/Engine/BasicShapes/BasicShapeMaterial"))
+    # Sol de la DA (art-bible : centre sombre, mat, désaturé) : un sol blanc écrase les silhouettes sombres et
+    # fausse la lecture des matières. Gris anthracite à 4 % de réflectance, rugosité forte.
+    floor_mid = floor.static_mesh_component.create_dynamic_material_instance(0)
+    if floor_mid:
+        floor_mid.set_vector_parameter_value("Color", unreal.LinearColor(FLOOR_ALBEDO, FLOOR_ALBEDO, FLOOR_ALBEDO * 1.05, 1))
+    # Contre-jour froid derrière les modèles (vu de la caméra de jeu) : détache les silhouettes sombres du sol,
+    # comme le liseré du rendu Godot. Le soleil reste la lumière principale.
+    rim = spawn(unreal.DirectionalLight, unreal.Vector(0, 0, 1000), unreal.Rotator(roll=0, pitch=-20, yaw=200))
+    rim.light_component.set_editor_property("intensity", RIM_INTENSITY)
+    rim.light_component.set_light_color(unreal.LinearColor(0.75, 0.85, 1.0, 1))
+    rim.light_component.set_editor_property("cast_shadows", False)
     post = spawn(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
     post.set_editor_property("unbound", True)
     settings = post.get_editor_property("settings")
