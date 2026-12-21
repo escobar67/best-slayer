@@ -105,6 +105,8 @@ struct BESTSLAYER_API FBSHeroHurtInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float Health = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float MaxHealth = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") TObjectPtr<AActor> Source = nullptr;
+	/** Recul du coup (m/s, avant résistance) ; 0 si le héros n'est pas repoussé (super-armure, brûlure). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float Knockback = 0.f;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnCombatEventBP, const FBSCombatEventInfo&, Event);
