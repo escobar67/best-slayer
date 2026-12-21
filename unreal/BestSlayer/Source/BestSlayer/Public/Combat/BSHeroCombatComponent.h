@@ -324,7 +324,7 @@ private:
 	FVector FeetMeters() const;
 	TArray<FCandidate> GatherCandidates(const FVector& CenterMeters, float RadiusMeters) const;
 	float AssistedAimYaw() const;
-	void ProcessEvent(const FBSCombatEventData& Event);
+	void HandleCombatEvent(const FBSCombatEventData& Event);
 	int32 ApplyHit(const FCandidate& Target, const FBSHitSpec& Spec, const FVector& FromMeters, bool& bOutCrit);
 	void Feedback(EBSHitSource Source, int32 Count, bool bAnyCrit, const TArray<AActor*>& HitActors);
 	void FreezeActor(AActor* Actor, bool bShake, const FVector& ShakeDir);

@@ -229,7 +229,7 @@ void UBSHeroCombatComponent::StepSimulation()
 	Pending = FPendingHits();
 	for (const FBSCombatEventData& Event : Combat.GetEvents())
 	{
-		ProcessEvent(Event);
+		HandleCombatEvent(Event);
 		OnCombatEvent.Broadcast(Event);
 		OnCombatEventBP.Broadcast(ToInfo(Event));
 		if (Event.Type == EBSCombatEvent::SwingStart || Event.Type == EBSCombatEvent::LungeStart || Event.Type == EBSCombatEvent::PlungeStart)
@@ -325,7 +325,7 @@ TArray<UBSHeroCombatComponent::FCandidate> UBSHeroCombatComponent::GatherCandida
 	return Out;
 }
 
-void UBSHeroCombatComponent::ProcessEvent(const FBSCombatEventData& Event)
+void UBSHeroCombatComponent::HandleCombatEvent(const FBSCombatEventData& Event)
 {
 	const FVector Feet = TickFeet;
 	FPendingHits::FGroup* Group = Event.Type == EBSCombatEvent::SwingActive ? &Pending.Swing
