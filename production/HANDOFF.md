@@ -4216,6 +4216,9 @@
   `BestSlayer`, lecture des JSON de `assets/data/` (une seule source d'équilibrage), tests `BestSlayer.Data.*`,
   `unreal/tools/build-and-test.ps1`. Compilation et import des modèles : sur le PC de Juan David (Remote Control).
   Plan : `/mnt/project-files/unreal/plan-mini-version.md`. Branche `claude/project-thread-4xk2a2`, PR brouillon.
+  Suite : ennemis (`Enemies/`), Contremaître (`Bosses/BSBossBase`, `BSContremaitre`, présentation par événements BP_*),
+  boucle de vagues (`Waves/BSWaveDirector`, règles de la tranche `unreal/BestSlayer/Data/mini_version.json`).
+  `r.PathTracing=False` obligatoire (plantage du pilote RTX à l'ouverture de l'éditeur sinon).
 - 2026-12-19 (Claude, tâche planifiée de nuit, branche `claude/nuit-1219-empilement-degats`) : **[Fait, PR 448 non fusionnée]
   empilement des dégâts** : dégâts × critique × compétence d'un coup de héros intacts jusqu'à ×4, puis rendement
   décroissant (`stats.json > damage_chain`, ×8 → ×5,7, plafond ×7 ; GDD Combat F1 étape 2 bis) ; couche mult de
