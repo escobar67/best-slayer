@@ -4712,3 +4712,10 @@
 - Sons : `UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/import_audio.py" -unattended -stdout` (→ `/Game/BestSlayer/Audio/{sfx,music}`, boucles et lecture silencieuse réglées à l'import, rapport `Saved/import-audio.json`).
 - Tests : cloud 96/96 (module `audio`, 17 tests `BestSlayer.Audio.*`). Moteur (`BSAudioSubsystem`, `BSAudioDataLoader`) NON compilé : compilation PC par le fil mini-version.
 - Reste : écoute en jeu sur le PC, `Data/` à embarquer au packaging, réglages de volume du joueur (CA-01), réverbération d'arène, compresseur, boucles de présence des boss, musique privée (`_local`). Écarts GDD ↔ code listés dans le README d'Audio/.
+## 2026-12-21 — Unreal : Grand Recycleur (branche claude/project-thread-tyl3u4 → claude/project-thread-4xk2a2, après Crapaud)
+
+- Commun boss (e6b1151) : `CanUseAttack` + `FBSBossAttackSelector::Choose` filtré (tirage inchangé sans filtre, test `BestSlayer.Bosses.SelectorUnchanged`), `phases` (3 phases), listes JSON aplaties en `<clé>_<i>`, `FBSBossData.Props`, module cloud `boss`.
+- Recycleur : logique pure `Bosses/BSRecycleurLogic.*` (griffes, cubes, scies et rebonds, aimant, fonte, broyeurs, calendrier de l'apparition « assemble », rouages vivants), acteur `ABSGrandRecycleur` (`Bosses/BSRecycleur.*`), cubes et scies (`Bosses/BSRecycleurProps.*`). Module cloud `recycleur` (12 tests).
+- ÉTAT : cloud 104/104 ; acteur NON compilé sur le PC (essai demandé au fil mini-version le 21/12).
+- Écarts avec Godot : télégraphes du cube et de l'Aimant élargis à la zone exacte des coups ; l'entrée imposée (`boss_intro_time`) est allongée jusqu'à la carte-titre de l'assemblage ; valeurs codées en dur dans `grand_recycleur.gd` gardées en constantes (renforts « faucheur », pas des broyeurs 0,5 s…) ; `grand_recycleur` absent de `final_boss_pool`.
+- Reste : entrée `grand_recycleur` dans `presentation.json` + import du GLB et des accessoires, classe de présentation et choix du boss (GameMode), épaves de `recycler_scraps.gd`, effets et sons sur les `BP_*`, type « feu » des ondes de la Fonte (la base n'a pas de type d'onde).

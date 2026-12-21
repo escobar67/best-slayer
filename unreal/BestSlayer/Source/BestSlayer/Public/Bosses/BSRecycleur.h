@@ -57,7 +57,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") bool AreGrindersActive() const { return bGrinders; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetGrinderInnerEdgeCm() const;
 	/** Griffe centrale : point visé (cm) et remplissage de son télégraphe (0..1). */
-	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") FVector GetFinalClawSpot() const { return Spots.Num() > 2 ? Spots[2] : FeetLocation(); }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") FVector GetFinalClawSpot() const { return CurrentAttack == FName(TEXT("claws")) && Spots.Num() > 2 ? Spots[2] : FeetLocation(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetFinalClawProgress() const { return Claw.FinalProgress(); }
 
 	/** Scies d'épaule (rouages vivants) : régime 0..1 (montée pendant l'apparition), tours/min, parts d'étincelles et de flou. */
@@ -92,7 +92,10 @@ protected:
 	virtual float IncomingMultiplier() const override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	/** Presse : la plaque s'abat sur le rectangle EXACT qui frappe (départ, direction, longueur, largeur en cm). */
+	/**
+	 * Presse : la plaque s'abat sur le rectangle EXACT qui frappe (départ, direction, longueur, largeur en cm). Le
+	 * Blueprint y joue le ressenti « press » de feedback.json > boss_impacts (son, secousse, kick), comme BP_OnImpact.
+	 */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnPressSlam(FVector SlabStart, FVector SlabDir, float SlabLengthCm, float SlabWidthCm);
 	/** Compactage : il recrache les cubes (un événement par cube, à son point de chute). */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnCubeSpat(ABSRecycleurCube* NewCube, FVector Spot);
@@ -100,6 +103,8 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnMagnetPull(const TArray<ABSRecycleurCube*>& PulledCubes);
 	/** Phase 2 : les bords de l'arène deviennent des broyeurs (bandes de MarginCm, carré sûr de demi-côté InnerEdgeCm). */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnGrindersStart(FVector SafeCenter, float InnerEdgeCm, float MarginCm);
+	/** Mort du boss : les broyeurs ralentissent et s'arrêtent. */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnGrindersEnd();
 	/** Fonte : le cœur s'emballe et lâche ses ondes de feu (Count ondes). */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnMeltdown(int32 WaveCount);
 	/** Après la Fonte : il évacue la chaleur, cœur à nu, ExposedS secondes (vapeur, grille ouverte). */
@@ -136,7 +141,6 @@ private:
 	// Scies
 	void LaunchSaw(const FVector& Dir);
 	void TickSaws(float Dt);
-	void EndSaws();
 	// Aimant
 	void TickPulled(float Dt);
 	// Broyeurs et renforts
@@ -145,7 +149,8 @@ private:
 	void CallAdds();
 	/** Mort : retire cubes, scies et cubes rappelés (grand_recycleur.gd > _on_death). */
 	UFUNCTION() void HandleBossDied();
-	void ClearProps();
+	/** bSilent : démontage du niveau, accessoires détruits sans effets. */
+	void ClearProps(bool bSilent);
 
 	FVector Ground(const FVector& P) const { return FVector(P.X, P.Y, FeetLocation().Z); }
 	float ArenaEdgeCm() const { return BSUnits::Meters(ArenaHalfSizeM); }
