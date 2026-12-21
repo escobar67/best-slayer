@@ -208,9 +208,12 @@ void ABSAutoPilot::Tick(float DeltaSeconds)
 		: Phase == EBSMatchPhase::Prep ? TArray<float>{3.f}
 		: (Phase == EBSMatchPhase::Victory || Phase == EBSMatchPhase::Defeat) ? TArray<float>{1.5f}
 		: TArray<float>{};
+	// Le corps clignote après un coup (invulnérabilité) : la capture attend qu'il soit visible, au plus 3 s
+	const ABSPlayableHero* Shown = Hero();
+	const bool bBlinking = Shown && Shown->Combat && Shown->Combat->GetHurtIframesLeft() > 0;
 	for (const float M : Marks)
 	{
-		if (PhaseClock >= M && !CaptureMarks.Contains(M))
+		if (PhaseClock >= M && !CaptureMarks.Contains(M) && (!bBlinking || PhaseClock >= M + 3.f))
 		{
 			CaptureMarks.Add(M);
 			Capture(FString::Printf(TEXT("%s_%02ds"), *Key, FMath::RoundToInt(M)));
