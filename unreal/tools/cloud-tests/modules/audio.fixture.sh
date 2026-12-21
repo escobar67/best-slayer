@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Module audio : écrit $BS_OUT/BSAudioJsonFixture.h, qui remplit FBSAudioConfig depuis assets/data/audio.json (et
+# heroes/fantassin.json > sfx, arena_maps.json) avec la MÊME règle que FBSAudioDataLoader (Unreal) : clés « _… »
+# ignorées, réglages absents = défauts du code Godot. Les tests cloud tournent ainsi sur les vraies données du jeu.
+set -euo pipefail
+python3 - "$BS_REPO/assets/data" "$BS_OUT/BSAudioJsonFixture.h" <<'PY'
+import json, sys, os
+data, dst = sys.argv[1], sys.argv[2]
+a = json.load(open(os.path.join(data, "audio.json"), encoding="utf-8"))
+hero = json.load(open(os.path.join(data, "heroes", "fantassin.json"), encoding="utf-8"))
+maps = json.load(open(os.path.join(data, "arena_maps.json"), encoding="utf-8"))
+ctrl = json.load(open(os.path.join(data, "hero_controller.json"), encoding="utf-8"))
+cues = json.load(open(os.path.join(os.environ["BS_REPO"], "unreal", "BestSlayer", "Data", "audio_cues.json"), encoding="utf-8"))
+RULES = {"@telegraph": "Telegraph", "@telegraph_only": "TelegraphOnly", "@vocal": "Vocal", "@death": "Death", "@shot": "Shot", "@read_dodge": "ReadDodge"}
+CU = []
+for cue, val in cues["cues"].items():
+    if cue.startswith("_") or not isinstance(val, str): continue
+    CU.append(f"\tC.Cues.Add({json.dumps(cue, ensure_ascii=False)}); {{ TArray<FBSCueTerm>& L = C.Terms.AddDefaulted_GetRef();")
+    for part in [p.strip() for p in val.split("+") if p.strip()]:
+        if part.startswith("@sfx:"):
+            key, _, fb = part[5:].partition("|")
+            CU.append(f"\t\t{{ FBSCueTerm& T = L.AddDefaulted_GetRef(); T.Rule = EBSCueRule::HeroSfx; T.Arg = {json.dumps(key)}; T.Fallback = {json.dumps(fb)}; }}")
+        elif part in RULES:
+            CU.append(f"\t\t{{ FBSCueTerm& T = L.AddDefaulted_GetRef(); T.Rule = EBSCueRule::{RULES[part]}; }}")
+        elif part.startswith("@"):
+            raise SystemExit(f"audio_cues.json : règle inconnue {part} ({cue})")
+        else:
+            CU.append(f"\t\t{{ FBSCueTerm& T = L.AddDefaulted_GetRef(); T.Arg = {json.dumps(part)}; }}")
+    CU.append("\t}")
+L = []
+def s(v): return json.dumps(str(v), ensure_ascii=False)
+def f(v): return repr(float(v)) + "f"
+def num(o, k, d): v = o.get(k, d) if isinstance(o, dict) else d; return v if isinstance(v, (int, float)) and not isinstance(v, bool) else d
+def table(obj, name, kind="str"):
+    for k, v in (obj or {}).items():
+        if k.startswith("_"): continue
+        if kind == "str" and isinstance(v, str): L.append(f"\tC.{name}.Set({s(k)}, {s(v)});")
+        elif kind == "list" and isinstance(v, list): L.append(f"\tC.{name}.Set({s(k)}, {{{', '.join(s(x) for x in v)}}});")
+        elif kind == "num" and isinstance(v, (int, float)) and not isinstance(v, bool): L.append(f"\tC.{name}.Set({s(k)}, {f(v)});")
+def three(obj, k, name):
+    v = obj.get(k) if isinstance(obj, dict) else None
+    if isinstance(v, list) and len(v) >= 3:
+        for i in range(3): L.append(f"\t{name}[{i}] = {f(v[i])};")
+L.append(f"\tC.MaxVoices = {round(num(a,'max_voices',48))};")
+L.append(f"\tC.MaxPerSound = {round(num(a,'max_per_sound',4))};")
+L.append(f"\tC.PitchVariation = {f(num(a,'pitch_variation',0.05))};")
+L.append(f"\tC.VolumeVariationDb = {f(num(a,'volume_variation_db',2.0))};")
+table(a.get("buses"), "BusTrimDb", "num")
+for eid, ev in a["events"].items():
+    if eid.startswith("_") or not isinstance(ev, dict): continue
+    files = ev["files"] if "files" in ev else ([ev["file"]] if ev.get("file") else [])
+    duck = ev.get("duck")
+    rule = "Always" if duck is True else ("BossOnly" if duck == "boss" else "None")
+    L.append("\t{ FBSSoundEventDef& E = C.Events.AddDefaulted_GetRef();")
+    L.append(f"\t\tE.Id = {s(eid)}; E.Bus = {s(ev.get('bus',''))}; E.VolumeDb = {f(num(ev,'volume_db',0))}; E.Priority = {round(num(ev,'priority',3))};")
+    L.append(f"\t\tE.Pitch = {f(num(ev,'pitch',1))}; E.PitchVar = {f(num(ev,'pitch_var',-1))}; E.LengthS = {f(num(ev,'length_s',0))}; E.FadeS = {f(num(ev,'fade_s',0.05))};")
+    if isinstance(ev.get("floor_db"), (int, float)): L.append(f"\t\tE.bHasFloorDb = true; E.FloorDb = {f(ev['floor_db'])};")
+    L.append(f"\t\tE.Duck = EBSDuckRule::{rule}; E.bUi = {str(bool(ev.get('ui', False))).lower()}; E.bLoop = {str(bool(ev.get('loop', True))).lower()}; E.bLocalOnly = {str(bool(ev.get('local_only', False))).lower()};")
+    for x in files: L.append(f"\t\tE.Files.Add({s(x)});")
+    L.append("\t}")
+for key, name, kind in [("combat_events","CombatEvents","str"),("damage_types","DamageTypes","str"),("enemy_telegraphs","EnemyTelegraphs","str"),
+        ("enemy_impacts","EnemyImpacts","list"),("enemy_deaths","EnemyDeaths","str"),("enemy_shots","EnemyShots","str"),("enemy_vocals","EnemyVocals","str"),
+        ("boss_telegraphs","BossTelegraphs","str"),("boss_vocals","BossVocals","str"),("boss_impacts","BossImpacts","list"),("voice_events","VoiceEvents","str")]:
+    table(a.get(key), name, kind)
+for k, name, d in [("ambience_fade_s","AmbienceFadeS",2.5),("voice_min_gap_s","VoiceMinGapS",8.0),("voice_telegraph_guard_s","VoiceTelegraphGuardS",1.0),
+        ("dedup_radius_m","DedupRadiusM",1.5),("duck_db","DuckDb",-4.0),("duck_hold_s","DuckHoldS",1.0)]:
+    L.append(f"\tC.{name} = {f(num(a,k,d))};")
+L.append(f"\tC.DedupMs = {round(num(a,'dedup_ms',40))};")
+sp = a.get("spatial", {})
+L.append(f"\tC.SpatialFullM = {f(num(sp,'full_m',5))}; C.SpatialSilentM = {f(num(sp,'silent_m',40))}; C.SpatialP1FloorDb = {f(num(sp,'p1_floor_db',-18))};")
+m = a.get("music", {})
+L.append("\tFBSMusicConfig& M = C.Music;")
+three(m, "weights", "M.Weights")
+L.append(f"\tM.WaveFull = {round(num(m,'wave_full',20))};")
+t = m.get("thresholds")
+if isinstance(t, list) and len(t) >= 2: L.append(f"\tM.Thresholds[0] = {f(t[0])}; M.Thresholds[1] = {f(t[1])};")
+for k, name, d in [("smoothing_s","SmoothingS",2.0),("layer_fade_s","LayerFadeS",1.5),("theme_fade_s","ThemeFadeS",2.0),
+        ("low_health_ratio","LowHealthRatio",0.2),("low_health_db","LowHealthDb",-27.0),("bpm","Bpm",120.0)]:
+    L.append(f"\tM.{name} = {f(num(m,k,d))};")
+three(m, "menu_layers", "M.MenuLayers"); three(m, "break_layers", "M.BreakLayers")
+L.append(f"\tM.MatchTheme = {s(m.get('match_theme',''))};")
+bl = m.get("boss_layers", {})
+three(bl, "intro", "M.BossIntroLayers"); three(bl, "first", "M.BossFirstLayers"); three(bl, "last", "M.BossLastLayers")
+L.append(f"\tM.BossLocalFallback = {s(str(m.get('boss_local_fallback','combat_contremaitre')).strip())};")
+L.append(f"\tM.bBarSync = {str(bool(m.get('bar_sync', True))).lower()};")
+L.append(f"\tM.BeatsPerBar = {round(num(m,'beats_per_bar',4))};")
+for th, tv in (m.get("tempo") or {}).items():
+    if th.startswith("_") or not isinstance(tv, dict): continue
+    L.append(f"\t{{ FBSTempo& T = M.Tempo.AddDefaulted_GetRef(); T.Theme = {s(th)}; T.Bpm = {f(num(tv,'bpm',num(m,'bpm',120)))}; T.BeatsPerBar = {round(num(tv,'beats_per_bar',num(m,'beats_per_bar',4)))}; }}")
+et = m.get("end_themes")
+if isinstance(et, dict): L.append(f"\tM.EndVictory = {s(et.get('victory',''))}; M.EndDefeat = {s(et.get('defeat',''))}; M.EndDraw = {s(et.get('draw',''))};")
+table(m.get("theme_gain_db"), "Music.ThemeGainDb", "num")
+table(m.get("arena_themes"), "Music.ArenaThemes", "list")
+L.append(f"\tM.ArenaRotateWaves = {round(num(m,'arena_rotate_waves',2))};")
+pv = m.get("pvp", {})
+for k, name, d in [("pressure","PvpPressure",0.6),("enemy_share","PvpEnemyShare",0.6),("breach","PvpBreach",0.25),("hurt","PvpHurt",0.15),("sudden","PvpSudden",0.75),("calm_volume","PvpCalmVolume",0.55)]:
+    L.append(f"\tM.{name} = {f(num(pv,k,d))};")
+three(pv, "boss_layers", "M.PvpBossLayers")
+H = []
+for k, v in (hero.get("sfx") or {}).items():
+    if not k.startswith("_") and isinstance(v, str): H.append(f"\tT.Set({s(k)}, {s(v)});")
+amb = (maps.get("maps", {}).get("fonderie", {}) or {}).get("ambience", "")
+rd = (ctrl.get("read_dodge", {}) or {}).get("sound", "esquive_lue")
+with open(dst, "w", encoding="utf-8") as out:
+    out.write("// Généré par modules/audio.fixture.sh depuis assets/data/ : ne pas modifier.\n#pragma once\n#include \"Audio/BSAudioRules.h\"\n")
+    out.write("namespace BSAudioJsonFixture {\ninline void Fill(FBSAudioConfig& C) {\n\tC = FBSAudioConfig();\n" + "\n".join(L) + "\n}\n")
+    out.write("inline void FantassinSfx(FBSStringTable& T) {\n" + "\n".join(H) + "\n}\n")
+    out.write("inline void Cues(FBSCueTable& C) {\n\tC = FBSCueTable();\n" + "\n".join(CU) + "\n}\n")
+    out.write(f"inline FString FonderieAmbience() {{ return {s(amb)}; }}\ninline FString ReadDodgeSound() {{ return {s(rd)}; }}\n}}\n")
+PY
