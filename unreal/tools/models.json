@@ -1,0 +1,10 @@
+{
+	"_doc": "Modèles de la mini-version : chemin dans assets/models/ (sans .glb) et hauteur attendue en jeu (m), pour vérifier l'échelle à l'import. Le Contremaître est le modèle désigné par bosses.json > contremaitre > model > scene.",
+	"models": [
+		{"id": "fantassin", "path": "characters/chr_fantassin_anim", "expected_height_m": 1.8},
+		{"id": "faucheur", "path": "enemies/enm_faucheur_tripo_rig", "expected_height_m": null},
+		{"id": "tank", "path": "enemies/enm_tank_tripo_rig", "expected_height_m": null},
+		{"id": "petard", "path": "enemies/enm_petard_tripo_rig", "expected_height_m": null},
+		{"id": "contremaitre", "path": "bosses/bos_contremaitre_robot", "expected_height_m": null}
+	]
+}
