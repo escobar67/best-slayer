@@ -1,0 +1,17 @@
+# Module severe (BestSlayer.Severe.*) : kit complet de Sévère en logique pure (Hero/Severe/), sur les vraies données
+# (heroes/severe.json, hero_controller.json, feedback.json, stats.json, loot_items.json). Fixture : severe.fixture.sh.
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSAttackRunner.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSFeedbackModels.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Combat/BSHeroCombat.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Hero/Common/BSHeroBody.cpp
+Private/Hero/Common/BSUltimateGauge.cpp
+Private/Hero/Common/BSKitBolts.cpp
+Private/Hero/Severe/BSSevereConfig.cpp
+Private/Hero/Severe/BSSevereCrescents.cpp
+Private/Hero/Severe/BSSevereKit.cpp
+Private/Tests/BSSevereTest.cpp
