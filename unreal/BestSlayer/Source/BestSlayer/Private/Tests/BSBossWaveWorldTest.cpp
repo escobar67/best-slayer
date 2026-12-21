@@ -59,8 +59,14 @@ namespace BSBossWaveWorldTest
 			UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 			if (Floor && Cube)
 			{
+				// Un composant statique déjà enregistré refuse SetStaticMesh : mobile le temps de poser le cube.
+				// Le type d'objet reste WorldStatic (profil BlockAll), celui que tracent le sol et la place libre.
+				Floor->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
 				Floor->GetStaticMeshComponent()->SetStaticMesh(Cube);
 				Floor->SetActorScale3D(FVector(80.f, 80.f, 1.f));
+				FHitResult Hit;
+				bFloor = World->LineTraceSingleByObjectType(Hit, FVector(0.f, 0.f, 100.f), FVector(0.f, 0.f, -100.f),
+					FCollisionObjectQueryParams(ECC_WorldStatic));
 			}
 			Hero = World->SpawnActor<ABSHeroCharacter>(FVector(HeroXY.X, HeroXY.Y, 100.f), FRotator::ZeroRotator, Params);
 			APlayerController* Pc = World->SpawnActor<APlayerController>(FVector::ZeroVector, FRotator::ZeroRotator, Params);
@@ -87,8 +93,10 @@ namespace BSBossWaveWorldTest
 		bool IsReady() const
 		{
 			const UBSGameDataSubsystem* Data = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
-			return World && Hero && Data && Data->IsLoaded();
+			return World && Hero && Data && Data->IsLoaded() && bFloor;
 		}
+
+		bool bFloor = false;
 	};
 
 	/** Coup du héros de BaseDamage (étiquette combo), venu de 2 m devant le boss. */
