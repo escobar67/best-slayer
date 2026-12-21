@@ -1,0 +1,364 @@
+#include "Audio/BSAudioDataLoader.h"
+
+#include "Data/BSGameDataLoader.h"
+#include "Dom/JsonObject.h"
+#include "Misc/Paths.h"
+
+namespace
+{
+	float NumOr(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, float Default)
+	{
+		double V = 0.0;
+		return Obj.IsValid() && Obj->TryGetNumberField(Key, V) ? static_cast<float>(V) : Default;
+	}
+
+	bool BoolOr(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, bool Default)
+	{
+		bool V = false;
+		return Obj.IsValid() && Obj->TryGetBoolField(Key, V) ? V : Default;
+	}
+
+	FString StrOr(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, const FString& Default)
+	{
+		FString V;
+		return Obj.IsValid() && Obj->TryGetStringField(Key, V) ? V : Default;
+	}
+
+	TSharedPtr<FJsonObject> ObjOf(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key)
+	{
+		const TSharedPtr<FJsonObject>* Found = nullptr;
+		return Obj.IsValid() && Obj->TryGetObjectField(Key, Found) && Found != nullptr ? *Found : nullptr;
+	}
+
+	/** Tableau de 3 nombres (couches) ; laissé tel quel s'il manque ou n'a pas 3 éléments. */
+	void Floats3(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, float Out[3])
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+		if (Obj.IsValid() && Obj->TryGetArrayField(Key, Arr) && Arr != nullptr && Arr->Num() >= 3)
+		{
+			for (int32 I = 0; I < 3; ++I)
+			{
+				Out[I] = static_cast<float>((*Arr)[I]->AsNumber());
+			}
+		}
+	}
+
+	void Strings(const TSharedPtr<FJsonValue>& Value, TArray<FString>& Out)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+		if (Value.IsValid() && Value->TryGetArray(Arr) && Arr != nullptr)
+		{
+			for (const TSharedPtr<FJsonValue>& V : *Arr)
+			{
+				Out.Add(V->AsString());
+			}
+		}
+	}
+
+	/** Table « clé → texte », clés de documentation (« _… ») ignorées. */
+	void StringTable(const TSharedPtr<FJsonObject>& Obj, FBSStringTable& Out)
+	{
+		if (!Obj.IsValid())
+		{
+			return;
+		}
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Obj->Values)
+		{
+			FString V;
+			if (!Pair.Key.StartsWith(TEXT("_")) && Pair.Value.IsValid() && Pair.Value->TryGetString(V))
+			{
+				Out.Set(Pair.Key, V);
+			}
+		}
+	}
+
+	void ListTable(const TSharedPtr<FJsonObject>& Obj, FBSStringListTable& Out)
+	{
+		if (!Obj.IsValid())
+		{
+			return;
+		}
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Obj->Values)
+		{
+			if (Pair.Key.StartsWith(TEXT("_")))
+			{
+				continue;
+			}
+			TArray<FString> List;
+			Strings(Pair.Value, List);
+			Out.Set(Pair.Key, List);
+		}
+	}
+
+	void FloatTable(const TSharedPtr<FJsonObject>& Obj, FBSFloatTable& Out)
+	{
+		if (!Obj.IsValid())
+		{
+			return;
+		}
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Obj->Values)
+		{
+			double V = 0.0;
+			if (!Pair.Key.StartsWith(TEXT("_")) && Pair.Value.IsValid() && Pair.Value->TryGetNumber(V))
+			{
+				Out.Set(Pair.Key, static_cast<float>(V));
+			}
+		}
+	}
+
+	void ParseEvent(const FString& Id, const TSharedPtr<FJsonObject>& Ev, FBSSoundEventDef& Out)
+	{
+		Out.Id = Id;
+		// `files` (variantes), sinon `file` (une seule) : `audio_service.gd > _ready`
+		if (Ev->HasField(TEXT("files")))
+		{
+			Strings(Ev->TryGetField(TEXT("files")), Out.Files);
+		}
+		else
+		{
+			const FString One = StrOr(Ev, TEXT("file"), FString());
+			if (!One.IsEmpty())
+			{
+				Out.Files.Add(One);
+			}
+		}
+		Out.Bus = StrOr(Ev, TEXT("bus"), FString());
+		Out.VolumeDb = NumOr(Ev, TEXT("volume_db"), 0.f);
+		Out.Priority = FMath::RoundToInt(NumOr(Ev, TEXT("priority"), 3.f));
+		Out.Pitch = NumOr(Ev, TEXT("pitch"), 1.f);
+		Out.PitchVar = NumOr(Ev, TEXT("pitch_var"), -1.f);
+		double Floor = 0.0;
+		Out.bHasFloorDb = Ev->TryGetNumberField(TEXT("floor_db"), Floor);
+		Out.FloorDb = static_cast<float>(Floor);
+		Out.LengthS = NumOr(Ev, TEXT("length_s"), 0.f);
+		Out.FadeS = NumOr(Ev, TEXT("fade_s"), 0.05f);
+		Out.bUi = BoolOr(Ev, TEXT("ui"), false);
+		Out.bLoop = BoolOr(Ev, TEXT("loop"), true);
+		Out.bLocalOnly = BoolOr(Ev, TEXT("local_only"), false);
+		bool bDuck = false;
+		FString DuckText;
+		if (Ev->TryGetBoolField(TEXT("duck"), bDuck))
+		{
+			Out.Duck = bDuck ? EBSDuckRule::Always : EBSDuckRule::None;
+		}
+		else if (Ev->TryGetStringField(TEXT("duck"), DuckText))
+		{
+			Out.Duck = DuckText == TEXT("boss") ? EBSDuckRule::BossOnly : EBSDuckRule::None;
+		}
+	}
+}
+
+bool FBSAudioDataLoader::Load(const FString& DataDir, FBSAudioConfig& Out, TArray<FString>& OutErrors)
+{
+	const TSharedPtr<FJsonObject> Json = FBSGameDataLoader::ReadJsonFile(DataDir / TEXT("audio.json"), OutErrors);
+	return Json.IsValid() && Parse(Json, Out, OutErrors);
+}
+
+bool FBSAudioDataLoader::Parse(const TSharedPtr<FJsonObject>& Audio, FBSAudioConfig& Out, TArray<FString>& OutErrors)
+{
+	Out = FBSAudioConfig();
+	const TSharedPtr<FJsonObject> Events = ObjOf(Audio, TEXT("events"));
+	if (!Events.IsValid())
+	{
+		OutErrors.Add(TEXT("audio.json : objet « events » absent"));
+		return false;
+	}
+	Out.MaxVoices = FMath::RoundToInt(NumOr(Audio, TEXT("max_voices"), 48.f));
+	Out.MaxPerSound = FMath::RoundToInt(NumOr(Audio, TEXT("max_per_sound"), 4.f));
+	Out.PitchVariation = NumOr(Audio, TEXT("pitch_variation"), 0.05f);
+	Out.VolumeVariationDb = NumOr(Audio, TEXT("volume_variation_db"), 2.f);
+	FloatTable(ObjOf(Audio, TEXT("buses")), Out.BusTrimDb);
+	for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Events->Values)
+	{
+		const TSharedPtr<FJsonObject>* Ev = nullptr;
+		if (Pair.Key.StartsWith(TEXT("_")) || !Pair.Value.IsValid() || !Pair.Value->TryGetObject(Ev) || Ev == nullptr)
+		{
+			continue;
+		}
+		ParseEvent(Pair.Key, *Ev, Out.Events.AddDefaulted_GetRef());
+	}
+	StringTable(ObjOf(Audio, TEXT("combat_events")), Out.CombatEvents);
+	StringTable(ObjOf(Audio, TEXT("damage_types")), Out.DamageTypes);
+	StringTable(ObjOf(Audio, TEXT("enemy_telegraphs")), Out.EnemyTelegraphs);
+	ListTable(ObjOf(Audio, TEXT("enemy_impacts")), Out.EnemyImpacts);
+	StringTable(ObjOf(Audio, TEXT("enemy_deaths")), Out.EnemyDeaths);
+	StringTable(ObjOf(Audio, TEXT("enemy_shots")), Out.EnemyShots);
+	StringTable(ObjOf(Audio, TEXT("enemy_vocals")), Out.EnemyVocals);
+	StringTable(ObjOf(Audio, TEXT("boss_telegraphs")), Out.BossTelegraphs);
+	StringTable(ObjOf(Audio, TEXT("boss_vocals")), Out.BossVocals);
+	ListTable(ObjOf(Audio, TEXT("boss_impacts")), Out.BossImpacts);
+	StringTable(ObjOf(Audio, TEXT("voice_events")), Out.VoiceEvents);
+	Out.AmbienceFadeS = NumOr(Audio, TEXT("ambience_fade_s"), 2.5f);
+	Out.VoiceMinGapS = NumOr(Audio, TEXT("voice_min_gap_s"), 8.f);
+	Out.VoiceTelegraphGuardS = NumOr(Audio, TEXT("voice_telegraph_guard_s"), 1.f);
+	Out.DedupMs = FMath::RoundToInt(NumOr(Audio, TEXT("dedup_ms"), 40.f));
+	Out.DedupRadiusM = NumOr(Audio, TEXT("dedup_radius_m"), 1.5f);
+	const TSharedPtr<FJsonObject> Spatial = ObjOf(Audio, TEXT("spatial"));
+	Out.SpatialFullM = NumOr(Spatial, TEXT("full_m"), 5.f);
+	Out.SpatialSilentM = NumOr(Spatial, TEXT("silent_m"), 40.f);
+	Out.SpatialP1FloorDb = NumOr(Spatial, TEXT("p1_floor_db"), -18.f);
+	Out.DuckDb = NumOr(Audio, TEXT("duck_db"), -4.f);
+	Out.DuckHoldS = NumOr(Audio, TEXT("duck_hold_s"), 1.f);
+	ParseMusic(ObjOf(Audio, TEXT("music")), Out.Music);
+	return true;
+}
+
+void FBSAudioDataLoader::ParseMusic(const TSharedPtr<FJsonObject>& Music, FBSMusicConfig& Out)
+{
+	Out = FBSMusicConfig();
+	if (!Music.IsValid())
+	{
+		return;
+	}
+	Floats3(Music, TEXT("weights"), Out.Weights);
+	Out.WaveFull = FMath::RoundToInt(NumOr(Music, TEXT("wave_full"), 20.f));
+	const TArray<TSharedPtr<FJsonValue>>* Thr = nullptr;
+	if (Music->TryGetArrayField(TEXT("thresholds"), Thr) && Thr != nullptr && Thr->Num() >= 2)
+	{
+		Out.Thresholds[0] = static_cast<float>((*Thr)[0]->AsNumber());
+		Out.Thresholds[1] = static_cast<float>((*Thr)[1]->AsNumber());
+	}
+	Out.SmoothingS = NumOr(Music, TEXT("smoothing_s"), 2.f);
+	Out.LayerFadeS = NumOr(Music, TEXT("layer_fade_s"), 1.5f);
+	Out.ThemeFadeS = NumOr(Music, TEXT("theme_fade_s"), 2.f);
+	Floats3(Music, TEXT("menu_layers"), Out.MenuLayers);
+	Floats3(Music, TEXT("break_layers"), Out.BreakLayers);
+	Out.MatchTheme = StrOr(Music, TEXT("match_theme"), FString());
+	const TSharedPtr<FJsonObject> Boss = ObjOf(Music, TEXT("boss_layers"));
+	Floats3(Boss, TEXT("intro"), Out.BossIntroLayers);
+	Floats3(Boss, TEXT("first"), Out.BossFirstLayers);
+	Floats3(Boss, TEXT("last"), Out.BossLastLayers);
+	Out.LowHealthRatio = NumOr(Music, TEXT("low_health_ratio"), 0.2f);
+	Out.LowHealthDb = NumOr(Music, TEXT("low_health_db"), -27.f);
+	Out.BossLocalFallback = StrOr(Music, TEXT("boss_local_fallback"), TEXT("combat_contremaitre")).TrimStartAndEnd();
+	Out.bBarSync = BoolOr(Music, TEXT("bar_sync"), true);
+	Out.Bpm = NumOr(Music, TEXT("bpm"), 120.f);
+	Out.BeatsPerBar = FMath::RoundToInt(NumOr(Music, TEXT("beats_per_bar"), 4.f));
+	const TSharedPtr<FJsonObject> Tempo = ObjOf(Music, TEXT("tempo"));
+	if (Tempo.IsValid())
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Tempo->Values)
+		{
+			const TSharedPtr<FJsonObject>* T = nullptr;
+			if (Pair.Key.StartsWith(TEXT("_")) || !Pair.Value->TryGetObject(T) || T == nullptr)
+			{
+				continue;
+			}
+			FBSTempo& Entry = Out.Tempo.AddDefaulted_GetRef();
+			Entry.Theme = Pair.Key;
+			Entry.Bpm = NumOr(*T, TEXT("bpm"), Out.Bpm);
+			Entry.BeatsPerBar = FMath::RoundToInt(NumOr(*T, TEXT("beats_per_bar"), static_cast<float>(Out.BeatsPerBar)));
+		}
+	}
+	const TSharedPtr<FJsonObject> End = ObjOf(Music, TEXT("end_themes"));
+	if (End.IsValid())
+	{
+		Out.EndVictory = StrOr(End, TEXT("victory"), FString());
+		Out.EndDefeat = StrOr(End, TEXT("defeat"), FString());
+		Out.EndDraw = StrOr(End, TEXT("draw"), FString());
+	}
+	FloatTable(ObjOf(Music, TEXT("theme_gain_db")), Out.ThemeGainDb);
+	ListTable(ObjOf(Music, TEXT("arena_themes")), Out.ArenaThemes);
+	Out.ArenaRotateWaves = FMath::RoundToInt(NumOr(Music, TEXT("arena_rotate_waves"), 2.f));
+	const TSharedPtr<FJsonObject> Pvp = ObjOf(Music, TEXT("pvp"));
+	Out.PvpPressure = NumOr(Pvp, TEXT("pressure"), 0.6f);
+	Out.PvpEnemyShare = NumOr(Pvp, TEXT("enemy_share"), 0.6f);
+	Out.PvpBreach = NumOr(Pvp, TEXT("breach"), 0.25f);
+	Out.PvpHurt = NumOr(Pvp, TEXT("hurt"), 0.15f);
+	Out.PvpSudden = NumOr(Pvp, TEXT("sudden"), 0.75f);
+	Out.PvpCalmVolume = NumOr(Pvp, TEXT("calm_volume"), 0.55f);
+	Floats3(Pvp, TEXT("boss_layers"), Out.PvpBossLayers);
+}
+
+bool FBSAudioDataLoader::LoadHeroSfx(const FString& DataDir, const FString& HeroId, FBSStringTable& Out,
+	TArray<FString>& OutErrors)
+{
+	const TSharedPtr<FJsonObject> Json = FBSGameDataLoader::ReadJsonFile(DataDir / TEXT("heroes") / (HeroId + TEXT(".json")),
+		OutErrors);
+	StringTable(ObjOf(Json, TEXT("sfx")), Out);
+	return Json.IsValid();
+}
+
+FString FBSAudioDataLoader::LoadReadDodgeSound(const FString& DataDir)
+{
+	TArray<FString> Ignored;
+	const TSharedPtr<FJsonObject> Json = FBSGameDataLoader::ReadJsonFile(DataDir / TEXT("hero_controller.json"), Ignored);
+	return StrOr(ObjOf(Json, TEXT("read_dodge")), TEXT("sound"), TEXT("esquive_lue"));
+}
+
+FString FBSAudioDataLoader::LoadMapAmbience(const FString& DataDir, const FString& MapId)
+{
+	TArray<FString> Ignored;
+	const TSharedPtr<FJsonObject> Json = FBSGameDataLoader::ReadJsonFile(DataDir / TEXT("arena_maps.json"), Ignored);
+	return StrOr(ObjOf(ObjOf(Json, TEXT("maps")), *MapId), TEXT("ambience"), FString());
+}
+
+FString FBSAudioDataLoader::DefaultCuesFile()
+{
+	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data") / TEXT("audio_cues.json"));
+}
+
+bool FBSAudioDataLoader::LoadCues(const FString& Path, FBSCueTable& Out, TArray<FString>& OutErrors)
+{
+	const TSharedPtr<FJsonObject> Json = FBSGameDataLoader::ReadJsonFile(Path, OutErrors);
+	return Json.IsValid() && ParseCues(Json, Out, OutErrors);
+}
+
+bool FBSAudioDataLoader::ParseCues(const TSharedPtr<FJsonObject>& Json, FBSCueTable& Out, TArray<FString>& OutErrors)
+{
+	Out = FBSCueTable();
+	const TSharedPtr<FJsonObject> Cues = ObjOf(Json, TEXT("cues"));
+	if (!Cues.IsValid())
+	{
+		OutErrors.Add(TEXT("audio_cues.json : objet « cues » absent"));
+		return false;
+	}
+	bool bOk = true;
+	for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Cues->Values)
+	{
+		FString Value;
+		if (Pair.Key.StartsWith(TEXT("_")) || !Pair.Value.IsValid() || !Pair.Value->TryGetString(Value))
+		{
+			continue;
+		}
+		TArray<FString> Parts;
+		Value.ParseIntoArray(Parts, TEXT("+"), true);
+		TArray<FBSCueTerm> Terms;
+		for (FString Part : Parts)
+		{
+			Part.TrimStartAndEndInline();
+			FBSCueTerm& T = Terms.AddDefaulted_GetRef();
+			if (Part.StartsWith(TEXT("@sfx:")))
+			{
+				T.Rule = EBSCueRule::HeroSfx;
+				FString Key = Part.RightChop(5), Fallback;
+				FString Left;
+				if (Key.Split(TEXT("|"), &Left, &Fallback))
+				{
+					Key = Left;
+				}
+				T.Arg = Key;
+				T.Fallback = Fallback;
+			}
+			else if (Part == TEXT("@telegraph")) { T.Rule = EBSCueRule::Telegraph; }
+			else if (Part == TEXT("@telegraph_only")) { T.Rule = EBSCueRule::TelegraphOnly; }
+			else if (Part == TEXT("@vocal")) { T.Rule = EBSCueRule::Vocal; }
+			else if (Part == TEXT("@death")) { T.Rule = EBSCueRule::Death; }
+			else if (Part == TEXT("@shot")) { T.Rule = EBSCueRule::Shot; }
+			else if (Part == TEXT("@read_dodge")) { T.Rule = EBSCueRule::ReadDodge; }
+			else if (Part.StartsWith(TEXT("@")))
+			{
+				OutErrors.Add(FString::Printf(TEXT("audio_cues.json : règle inconnue « %s » (%s)"), *Part, *Pair.Key));
+				bOk = false;
+				Terms.RemoveAt(Terms.Num() - 1);
+			}
+			else
+			{
+				T.Arg = Part;
+			}
+		}
+		Out.Cues.Add(Pair.Key);
+		Out.Terms.Add(Terms);
+	}
+	return bOk;
+}
