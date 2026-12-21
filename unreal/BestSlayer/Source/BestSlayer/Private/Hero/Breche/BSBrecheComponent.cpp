@@ -34,6 +34,11 @@ namespace
 	constexpr float BrecheFloorDown = 6.f;
 	/** `enemy_base.gd > _knockback.move_toward` : freinage du recul et de l'attraction (m/s²). */
 	constexpr float BrechePullDecay = 30.f;
+	/** `roster_animator.gd` : les remparts en main rejoignent leur pose (1/s). */
+	constexpr float BrecheWallFollow = 16.f;
+	/** Bélier contre un mur : marche franchissable ignorée (cm), pente encore marchable. */
+	constexpr float BrecheRamStep = 45.f;
+	constexpr float BrecheWalkableZ = 0.7f;
 	/** Appui vers le bas du kick (`camera_kick_model.gd > screen_dir`). */
 	constexpr float BrecheKickDepth = 0.5f;
 
@@ -142,6 +147,11 @@ void UBSBrecheComponent::BeginPlay()
 
 	if (Character.IsValid())
 	{
+		if (bPassThroughPawns && Character->GetCapsuleComponent())
+		{
+			// Les coups des ennemis cherchent le héros par type d'objet : ils ne passent pas par cette réponse
+			Character->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+		}
 		if (UCharacterMovementComponent* Cmc = Character->GetCharacterMovement())
 		{
 			if (bConfigureCharacterMovement)
@@ -165,6 +175,12 @@ void UBSBrecheComponent::BeginPlay()
 
 void UBSBrecheComponent::ResetBreche()
 {
+	if (bInStep)
+	{
+		bResetPending = true; // demandée par un abonné pendant la simulation : faite à la fin du tick
+		return;
+	}
+	bResetPending = false;
 	// Réapparition : corps figés rendus, appuis et effets d'image effacés ; jauge et objets gardés par le kit
 	ReleaseFrozen();
 	Kit.Reset();
@@ -185,6 +201,7 @@ void UBSBrecheComponent::ResetBreche()
 	Kick.InS = KickIn;
 	Kick.OutS = KickOut;
 	DashFov = 0.f;
+	GuardBlend = 0.f;
 	UpdateBlink();
 }
 
@@ -264,6 +281,7 @@ void UBSBrecheComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	UpdateFacing(DeltaTime);
 	UpdateBlink();
 	const float FovTarget = Kit.IsRamming() ? Config.DashFovKickDeg * FMath::Clamp(ScreenShakeSetting, 0.f, 1.f) : 0.f;
+	GuardBlend += ((Kit.HoldsGuardPose() ? 1.f : 0.f) - GuardBlend) * (1.f - FMath::Exp(-BrecheWallFollow * DeltaTime));
 	DashFov += (FovTarget - DashFov) * (1.f - FMath::Exp(-Config.DashFovLerpK * DeltaTime));
 }
 
@@ -302,7 +320,7 @@ void UBSBrecheComponent::StepSimulation()
 {
 	// Les cibles sont recherchées à chaque tick : rien ne garde un acteur disparu
 	Known.Reset();
-	TickHits.Reset();
+	bEmpoweredShown = false;
 	StepPulls();
 	UCharacterMovementComponent* Cmc = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
 	FBSBrecheTickInput In;
@@ -326,7 +344,14 @@ void UBSBrecheComponent::StepSimulation()
 	// Le bélier s'arrête net contre un mur : le mouvement a été bloqué au tick précédent
 	In.bOnWall = bWasBlocked;
 
+	bInStep = true;
 	Kit.Tick(In);
+	bInStep = false;
+	if (bResetPending)
+	{
+		ResetBreche();
+		return;
+	}
 
 	if (Cmc)
 	{
@@ -345,18 +370,7 @@ void UBSBrecheComponent::StepSimulation()
 		{
 			Cmc->SetMovementMode(MOVE_Falling);
 		}
-		// Mur devant pendant le bélier : un rayon court dans l'axe (ce que Godot lit par is_on_wall)
-		bWasBlocked = false;
-		if (Kit.IsRamming())
-		{
-			const FVector Flat(V.X, V.Y, 0.f);
-			const FVector Chest = GetOwner()->GetActorLocation() + SubTickOffset * BrecheCm;
-			const FVector Ahead = Chest + Flat * BrecheSimStep + Flat.GetSafeNormal() * (Character->GetCapsuleComponent()
-				? Character->GetCapsuleComponent()->GetScaledCapsuleRadius() : 40.f);
-			FHitResult Hit;
-			FCollisionQueryParams Params(SCENE_QUERY_STAT(BSBrecheWall), false, GetOwner());
-			bWasBlocked = GetWorld() && GetWorld()->LineTraceSingleByChannel(Hit, Chest, Ahead, WallChannel, Params);
-		}
+		bWasBlocked = Kit.IsRamming() && RamWallAhead(V);
 	}
 
 	// Deux ticks dans la même image : le second part de là où le premier a mené le héros
@@ -365,26 +379,53 @@ void UBSBrecheComponent::StepSimulation()
 	// Copies : un abonné peut réinitialiser le héros (mort, réapparition) pendant l'annonce
 	const TArray<FBSBrecheEventData> TickEvents = Kit.GetEvents();
 	const FBSHitFeedback TickFeedback = Kit.GetFeedback();
-	const TArray<FBSBrecheHitInfo> Landed = TickHits;
-	TArray<TWeakObjectPtr<AActor>> HitActors;
-	for (const FBSBrecheHitInfo& Info : Landed)
+	TArray<TWeakObjectPtr<AActor>> FreezeActors;
+	for (const uint64 Id : Kit.GetFreezeTargets())
 	{
-		HitActors.AddUnique(Info.Target.Get());
+		FreezeActors.Add(ActorOf(Id));
 	}
-	ApplyFeedback(TickFeedback, HitActors);
+	ApplyFeedback(TickFeedback, FreezeActors);
 	for (const FBSBrecheEventData& Event : TickEvents)
 	{
 		Broadcast(Event);
 	}
-	for (const FBSBrecheHitInfo& Info : Landed)
-	{
-		OnHitLandedBP.Broadcast(Info);
-	}
+	FlushHits();
 	if (Kit.GetBody().IsDead() && !bDeathAnnounced)
 	{
 		bDeathAnnounced = true;
 		OnHeroDiedBP.Broadcast();
 	}
+}
+
+void UBSBrecheComponent::FlushHits()
+{
+	const TArray<FBSBrecheHitInfo> Landed = TickHits;
+	TickHits.Reset();
+	for (const FBSBrecheHitInfo& Info : Landed)
+	{
+		OnHitLanded.Broadcast(Info);
+		OnHitLandedBP.Broadcast(Info);
+	}
+}
+
+bool UBSBrecheComponent::RamWallAhead(const FVector& VelocityCm) const
+{
+	const UCapsuleComponent* Capsule = Character.IsValid() ? Character->GetCapsuleComponent() : nullptr;
+	const FVector Flat(VelocityCm.X, VelocityCm.Y, 0.f);
+	if (!Capsule || !GetWorld() || Flat.IsNearlyZero())
+	{
+		return false;
+	}
+	// Corps sans la marche franchissable : une bordure basse ne coupe pas le bélier, une caisse si
+	const float Radius = Capsule->GetScaledCapsuleRadius() * 0.95f;
+	const float Half = FMath::Max(Capsule->GetScaledCapsuleHalfHeight() - BrecheRamStep * 0.5f, Radius);
+	const FVector Start = GetOwner()->GetActorLocation() + SubTickOffset * BrecheCm + FVector(0.f, 0.f, BrecheRamStep * 0.5f);
+	const FVector End = Start + Flat * BrecheSimStep + Flat.GetSafeNormal() * 4.f;
+	FHitResult Hit;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSBrecheWall), false, GetOwner());
+	return GetWorld()->SweepSingleByObjectType(Hit, Start, End, FQuat::Identity, FCollisionObjectQueryParams(WallChannel.GetValue()),
+		FCollisionShape::MakeCapsule(Radius, Half), Params) && FMath::Abs(Hit.ImpactNormal.Z) < BrecheWalkableZ
+		&& FVector::DotProduct(Hit.ImpactNormal, Flat) < 0.0;
 }
 
 void UBSBrecheComponent::Broadcast(const FBSBrecheEventData& E)
@@ -394,7 +435,9 @@ void UBSBrecheComponent::Broadcast(const FBSBrecheEventData& E)
 	{
 		bSnapFacing = true;
 	}
-	OnBrecheEventBP.Broadcast(BrecheToInfo(E));
+	const FBSBrecheEventInfo Info = BrecheToInfo(E);
+	OnBrecheEvent.Broadcast(Info);
+	OnBrecheEventBP.Broadcast(Info);
 }
 
 float UBSBrecheComponent::AssistedAimYaw() const
@@ -525,6 +568,7 @@ void UBSBrecheComponent::FreezeActor(AActor* Actor, bool bShakeTarget, const FVe
 		Entry.Mesh = Mesh;
 		Entry.FrozenWorld = Mesh->GetComponentLocation();
 		Entry.FrozenRotation = Mesh->GetComponentQuat();
+		Entry.OwnerForward = Actor->GetActorForwardVector().GetSafeNormal2D();
 		Entry.bShake = bShakeTarget;
 		Entry.ShakeDir = ShakeDir;
 		Mesh->bPauseAnims = true;
@@ -627,8 +671,29 @@ float UBSBrecheComponent::GetStockRatio() const
 FVector UBSBrecheComponent::GetRempartPose(int32 Side, float& OutSpinDeg, bool& bOutInFlight) const
 {
 	// Remparts en main : ils suivent le corps affiché (rotation lissée), pas la face de la simulation
-	const FVector Forward = GetOwner() ? GetOwner()->GetActorForwardVector().GetSafeNormal2D() : FVector::ForwardVector;
-	const FBSRempartPose Pose = Kit.RempartPose(Side, FeetMeters(), Forward);
+	FVector Forward = GetOwner() ? GetOwner()->GetActorForwardVector().GetSafeNormal2D() : FVector::ForwardVector;
+	FVector Feet = FeetMeters();
+	// Corps figé par l'arrêt sur image : les boucliers en main restent avec lui, puis reviennent avec lui
+	const USkeletalMeshComponent* Body = Character.IsValid() ? Character->GetMesh() : nullptr;
+	for (const FFrozenMesh& F : Frozen)
+	{
+		if (!Body || F.Mesh.Get() != Body || !Body->GetAttachParent())
+		{
+			continue;
+		}
+		if (F.bReleased)
+		{
+			Feet += BSHitstopReturn::Remaining(F.GapAtRelease, static_cast<float>(NowSeconds() - F.ReleasedAt),
+				Config.HitstopReturnS, Config.HitstopReturnMaxM);
+		}
+		else
+		{
+			const FVector SimWorld = Body->GetAttachParent()->GetComponentTransform().TransformPosition(F.RelativeLocation);
+			Feet += (F.FrozenWorld - SimWorld) / BrecheCm;
+			Forward = F.OwnerForward;
+		}
+	}
+	const FBSRempartPose Pose = Kit.RempartPose(Side, Feet, Forward, GuardBlend);
 	OutSpinDeg = Pose.SpinDeg;
 	bOutInFlight = Pose.bInFlight;
 	return Pose.Position * BrecheCm;
@@ -677,6 +742,10 @@ float UBSBrecheComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	const bool bGuardedBefore = Kit.IsGuarding();
 	const FBSHeroHurtResult R = Kit.ReceiveHit(Hit);
 	StartHitstop(R.HitstopMs, TArray<TWeakObjectPtr<AActor>>());
+	if (!bInStep)
+	{
+		FlushHits(); // Sursaut de garde : ses touches partent hors du tick
+	}
 	if (R.Trauma > 0.f)
 	{
 		Shake.Add(R.Trauma);
@@ -714,7 +783,7 @@ FVector UBSBrecheComponent::ClipPath(const FVector& From, const FVector& To) con
 	}
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSBrecheClip), false, GetOwner());
-	if (!W->LineTraceSingleByChannel(Hit, From * BrecheCm, To * BrecheCm, WallChannel, Params))
+	if (!W->LineTraceSingleByObjectType(Hit, From * BrecheCm, To * BrecheCm, FCollisionObjectQueryParams(WallChannel.GetValue()), Params))
 	{
 		return To;
 	}
@@ -732,7 +801,7 @@ FVector UBSBrecheComponent::FloorPoint(const FVector& P) const
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSBrecheFloor), false, GetOwner());
 	const FVector Start = (P + FVector(0, 0, BrecheFloorUp)) * BrecheCm;
 	const FVector End = (P - FVector(0, 0, BrecheFloorDown)) * BrecheCm;
-	return W->LineTraceSingleByChannel(Hit, Start, End, WallChannel, Params) ? Hit.ImpactPoint / BrecheCm : P;
+	return W->LineTraceSingleByObjectType(Hit, Start, End, FCollisionObjectQueryParams(WallChannel.GetValue()), Params) ? Hit.ImpactPoint / BrecheCm : P;
 }
 
 void UBSBrecheComponent::Gather(const FVector& CenterMeters, float RadiusMeters, TArray<FCandidate>& Out) const
@@ -855,7 +924,7 @@ void UBSBrecheComponent::QueryBox(const FVector& OriginFeet, const FVector& Dir,
 		const FVector Rel(C.Feet.X - OriginFeet.X, C.Feet.Y - OriginFeet.Y, 0.f);
 		const double Along = FVector::DotProduct(Rel, F);
 		const double Across = FVector::DotProduct(Rel, S);
-		const bool bBand = C.Feet.Z + C.Height >= OriginFeet.Z + BrecheBandMinZ && C.Feet.Z <= OriginFeet.Z + BrecheBandMaxZ;
+		const bool bBand = C.Feet.Z + C.Height >= OriginFeet.Z && C.Feet.Z <= OriginFeet.Z + BrecheDiscHeight;
 		if (bBand && Along >= -C.Radius && Along <= Length + C.Radius && FMath::Abs(Across) <= HalfWidth + C.Radius)
 		{
 			Out.Add(C.Id);
@@ -962,6 +1031,8 @@ FBSKitHitResult UBSBrecheComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit)
 		Info.Direction = Packet.Direction;
 		Info.bArea = Hit.bArea;
 		Info.bKilled = R.bKilled;
+		Info.bEmpowered = Kit.GetBody().IsEmpowered() && !bEmpoweredShown;
+		bEmpoweredShown |= Info.bEmpowered;
 		TickHits.Add(Info); // annoncée après la simulation du tick
 	}
 	return R;
@@ -1023,10 +1094,10 @@ int32 UBSBrecheComponent::BlockProjectilesInBox(const FVector& OriginFeet, const
 	{
 		return 0;
 	}
-	// Boîte de `HitQuery.box` : de OriginFeet le long de Dir sur Width, épaisseur 2 × HalfThickness, hauteur 2,6 m
+	// Boîte de `HitQuery.box` : de OriginFeet le long de Dir sur Width, épaisseur 2 × HalfThickness, hauteur 2,4 m depuis le sol
 	const FVector F = FVector(Dir.X, Dir.Y, 0.f).GetSafeNormal();
-	const FVector Center = (OriginFeet + F * (Width * 0.5f) + FVector(0, 0, (BrecheBandMaxZ + BrecheBandMinZ) * 0.5f)) * BrecheCm;
-	const FVector Extent(Width * 0.5f * BrecheCm, HalfThickness * BrecheCm, (BrecheBandMaxZ - BrecheBandMinZ) * 0.5f * BrecheCm);
+	const FVector Center = (OriginFeet + F * (Width * 0.5f) + FVector(0, 0, BrecheDiscHeight * 0.5f)) * BrecheCm;
+	const FVector Extent(Width * 0.5f * BrecheCm, HalfThickness * BrecheCm, BrecheDiscHeight * 0.5f * BrecheCm);
 	const FQuat Rot = FRotator(0.f, BSHitGeometry::YawFromDir(F), 0.f).Quaternion();
 	TArray<FOverlapResult> Overlaps;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSBrecheBastion), false, GetOwner());

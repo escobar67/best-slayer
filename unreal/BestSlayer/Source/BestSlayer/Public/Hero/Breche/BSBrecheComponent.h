@@ -69,6 +69,8 @@ struct BESTSLAYER_API FBSBrecheHitInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") FVector Direction = FVector::ForwardVector;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bArea = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bKilled = false;
+	/** Première cible d'un coup renforcé par une esquive lue : gerbes or. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bEmpowered = false;
 };
 
 /** Coup reçu par Brèche (garde comprise). */
@@ -97,6 +99,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnBrecheEventBP, const FBSBrecheE
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnBrecheHitBP, const FBSBrecheHitInfo&, Hit);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnBrecheHurtBP, const FBSBrecheHurtInfo&, Hurt);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FBSOnBrecheDiedBP);
+/** Versions C++ (présentation native, tests), diffusées juste avant celles des Blueprints. */
+DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnBrecheEvent, const FBSBrecheEventInfo&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnBrecheHit, const FBSBrecheHitInfo&);
 /** Orbe ennemie détruite par un mur du Bastion (éclat à cet endroit, en cm). */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnBrecheBlockedBP, FVector, Where);
 
@@ -125,7 +130,7 @@ struct TStructOpsTypeTraits<FBSBrechePresentationTick> : public TStructOpsTypeTr
 /**
  * Brèche dans Unreal : fait tourner FBSBrecheKit à 60 Hz fixes et lui prête le monde (IBSHeroWorld) avec de vraies
  * requêtes de collision : cibles par recouvrement (canal TargetChannel, forme exacte jugée par BSHitGeometry), murs
- * et sol par lancer de rayon (canal WallChannel), coups par IBSHittable (repli TakeDamage), étourdissement par
+ * et sol par type d'objet (WallChannel : décor seul, jamais un corps), coups par IBSHittable (repli TakeDamage), étourdissement par
  * ABSEnemyBase::Stun, attraction par déplacement balayé, orbes du Bastion détruites.
  * Réglages : heroes/breche.json, hero_controller.json, feedback.json, stats.json, loot_items.json (BSFlatJsonLoader).
  *
@@ -144,7 +149,10 @@ public:
 	/** Canal de la requête qui ramasse les cibles candidates. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Brèche")
 	TEnumAsByte<ECollisionChannel> TargetChannel = ECC_Pawn;
-	/** Canal des murs et du sol (remparts arrêtés, ligne de vue, point au sol). */
+	/**
+	 * Type d'objet des murs et du sol (remparts arrêtés, ligne de vue, point au sol, bélier). Recherche par type et non par
+	 * canal : la capsule d'un ennemi bloque le canal WorldStatic mais n'est pas un mur (Godot : masque 1, décor seul).
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Brèche")
 	TEnumAsByte<ECollisionChannel> WallChannel = ECC_WorldStatic;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Brèche")
@@ -163,6 +171,9 @@ public:
 	/** Règle le mouvement du personnage pour tenir la vitesse imposée par le kit. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Brèche")
 	bool bConfigureCharacterMovement = true;
+	/** Le héros traverse les ennemis, comme Godot (masque 1, décor seul) : le bélier fend la meute au lieu de buter. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Brèche")
+	bool bPassThroughPawns = true;
 	/** Clignotement du corps pendant l'invulnérabilité qui suit un coup reçu. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Brèche")
 	bool bBlinkOnHurt = true;
@@ -207,7 +218,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Brèche") float GetSkillCooldownRatio() const { return Kit.GetBody().SkillCooldownRatio(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Brèche") float GetDashCooldownRatio() const { return Kit.GetBody().GetDash().CooldownRatio(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Brèche") int32 GetBastionWalls() const { return Kit.BastionWalls(); }
-	/** Position d'un rempart (Side 0 gauche, 1 droit, cm) et rotation en vol (degrés de lacet ajoutés). */
+	/** Position d'un rempart (Side 0 gauche, 1 droit, cm) et degrés de lacet à ajouter à celui du corps (vol ou ouverture). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Brèche") FVector GetRempartPose(int32 Side, float& OutSpinDeg, bool& bOutInFlight) const;
 	/** Décalage caméra (X droite cm, Y haut cm, Z roulis degrés) : secousse × réglage + kick. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Brèche") FVector GetCameraFeedback(FRotator CameraRotation) const;
@@ -222,8 +233,13 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheDiedBP OnHeroDiedBP;
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheBlockedBP OnProjectileBlockedBP;
 
+	FBSOnBrecheEvent OnBrecheEvent;
+	FBSOnBrecheHit OnHitLanded;
+
 	const FBSBrecheKit& GetKit() const { return Kit; }
 
+	/** Avance d'un tick de simulation (1/60 s) : public pour les tests. */
+	void StepSimulation();
 	/** Pose des corps figés (seconde fonction de tick, fin d'image). */
 	void UpdateFrozen();
 
@@ -272,6 +288,7 @@ private:
 		FQuat FrozenRotation = FQuat::Identity;
 		FVector RelativeLocation = FVector::ZeroVector;
 		FRotator RelativeRotation = FRotator::ZeroRotator;
+		FVector OwnerForward = FVector::ForwardVector;
 		FVector ShakeDir = FVector::ZeroVector;
 		bool bShake = false;
 		bool bReleased = false;
@@ -288,8 +305,11 @@ private:
 		float Speed = 0.f;
 	};
 
-	void StepSimulation();
 	void StepPulls();
+	/** Annonce des touches (après la simulation, ou tout de suite pour un coup rendu hors tick). */
+	void FlushHits();
+	/** Le bélier va buter contre un mur au prochain pas (corps entier, pas le sol ni les pentes marchables). */
+	bool RamWallAhead(const FVector& VelocityCm) const;
 	void Gather(const FVector& CenterMeters, float RadiusMeters, TArray<FCandidate>& Out) const;
 	const FCandidate* FindCandidate(uint64 Id) const;
 	AActor* ActorOf(uint64 Id) const;
@@ -346,6 +366,11 @@ private:
 	FVector SubTickOffset = FVector::ZeroVector;
 	float DashFov = 0.f;
 	bool bBlinkHidden = false;
+	/** Remparts aux épaules (0) ou devant (1), lissé. */
+	float GuardBlend = 0.f;
+	bool bInStep = false;
+	bool bEmpoweredShown = false;
+	bool bResetPending = false;
 	/** Sens du kick à l'écran fixé au moment du coup, depuis le lacet du dernier GetCameraFeedback. */
 	mutable float LastCameraYaw = 0.f;
 	mutable bool bHasCameraYaw = false;
