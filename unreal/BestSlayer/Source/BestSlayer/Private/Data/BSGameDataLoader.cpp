@@ -349,6 +349,14 @@ bool FBSGameDataLoader::ParseBoss(FName Id, const TSharedPtr<FJsonObject>& Json,
 			A.MinPhase = FMath::RoundToInt(MinPhase);
 			A.MaxPhase = FMath::RoundToInt(MaxPhase);
 			ReadNumberMap(*AttackObj, A.Numbers);
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Field : (*AttackObj)->Values)
+			{
+				FString Text;
+				if (Field.Value.IsValid() && Field.Value->TryGetString(Text) && Text.StartsWith(TEXT("#")))
+				{
+					A.Colors.Add(FName(*Field.Key), FLinearColor::FromSRGBColor(FColor::FromHex(Text)));
+				}
+			}
 			Out.Attacks.Add(A.Id, A);
 		}
 	}
@@ -533,6 +541,7 @@ bool FBSGameDataLoader::ParseSlice(const TSharedPtr<FJsonObject>& Json, FBSSlice
 		OutErrors.Add(Where + TEXT(" : « boss » absent"));
 	}
 	Out.Boss = FName(*Boss);
+	ReadOptionalNumber(Json, TEXT("boss_intro_time"), Out.BossIntroTime);
 	ReadIntMap(GetJsonObject(Json, TEXT("type_unlock_wave"), Where, OutErrors), Out.TypeUnlockWave);
 	if (Out.TypeUnlockWave.IsEmpty())
 	{

@@ -88,7 +88,9 @@ void ABSWaveDirector::StepMatch(float Dt)
 	}
 	PhaseTime += Dt;
 	MatchTime += Dt;
-	Alive.RemoveAll([](const TWeakObjectPtr<ABSEnemyBase>& E) { return !E.IsValid() || E->IsDead(); });
+	bStepHeroesValid = false;
+	Alive.RemoveAll([](const FTracked& T) { return !T.Enemy.IsValid() || T.Enemy->IsDead(); });
+	RecoverEscaped(Dt);
 
 	if (!AnyHeroAlive())
 	{
@@ -107,7 +109,9 @@ void ABSWaveDirector::StepMatch(float Dt)
 	case EBSMatchPhase::Wave:
 	{
 		AdvanceAnnounced(Dt);
-		const bool bCleared = Queue.IsEmpty() && Announced.IsEmpty() && Alive.IsEmpty();
+		// Seuls les ennemis de CETTE vague la retiennent (wave_manager.gd > _wave_alive_count).
+		const bool bCleared = Queue.IsEmpty() && Announced.IsEmpty()
+			&& !Alive.ContainsByPredicate([this](const FTracked& T) { return T.Wave == CurrentWave; });
 		// Vagues intermédiaires à l'horloge ; la dernière se gagne en tuant tout (avant le boss).
 		if (bCleared || (CurrentWave < Slice.FinalWave && PhaseTime >= Num(TEXT("wave_duration"), 65.f)))
 		{
@@ -139,6 +143,7 @@ void ABSWaveDirector::StepMatch(float Dt)
 		}
 		break;
 	case EBSMatchPhase::Boss:
+		AdvanceAnnounced(Dt);
 		if (!Boss.IsValid() || Boss->IsDead())
 		{
 			Enter(EBSMatchPhase::Victory);
@@ -165,9 +170,9 @@ float ABSWaveDirector::GetCountdown() const
 int32 ABSWaveDirector::GetAliveCount() const
 {
 	int32 Count = 0;
-	for (const TWeakObjectPtr<ABSEnemyBase>& E : Alive)
+	for (const FTracked& T : Alive)
 	{
-		Count += E.IsValid() && !E->IsDead() ? 1 : 0;
+		Count += T.Enemy.IsValid() && !T.Enemy->IsDead() ? 1 : 0;
 	}
 	return Count;
 }
@@ -189,6 +194,9 @@ void ABSWaveDirector::StartNextWave()
 
 void ABSWaveDirector::EndWave()
 {
+	// Vague finie à l'horloge : ce qui n'est pas encore sorti est annulé (wave_manager.gd > _cancel_spawns).
+	Queue.Reset();
+	Announced.Reset();
 	if (!GateIds.IsEmpty())
 	{
 		PreviousGates = GateIds;
@@ -260,7 +268,13 @@ void ABSWaveDirector::ProcessSpawning(float Dt)
 	{
 		return; // tout est occupé par les héros : nouvel essai au prochain groupe
 	}
-	const int32 Size = FMath::Min3(SpawnRng.RandRange(1, FMath::Max(FMath::RoundToInt(Num(TEXT("group_size_max"), 4.f)), 1)), Room, Queue.Num());
+	// Un groupe = un seul type (le premier de la file), coupé au changement de type.
+	int32 SameType = 0;
+	while (SameType < Queue.Num() && Queue[SameType] == Queue[0])
+	{
+		++SameType;
+	}
+	const int32 Size = FMath::Min(SameType, FMath::Min3(SpawnRng.RandRange(1, FMath::Max(FMath::RoundToInt(Num(TEXT("group_size_max"), 4.f)), 1)), Room, Queue.Num()));
 	FPendingGroup Group;
 	Group.Wave = CurrentWave;
 	Group.TimeLeft = Num(TEXT("marker_time"), 0.6f);
@@ -305,12 +319,12 @@ void ABSWaveDirector::AdvanceAnnounced(float Dt)
 		Announced.RemoveAt(i);
 		for (int32 k = 0; k < Ready.Types.Num(); ++k)
 		{
-			SpawnEnemy(Ready.Types[k], Ready.Points[k], Ready.Wave);
+			SpawnEnemy(Ready.Types[k], Ready.Points[k], Ready.Wave, Ready.bBossAdd);
 		}
 	}
 }
 
-void ABSWaveDirector::SpawnEnemy(FName Type, const FVector& Feet, int32 Wave)
+void ABSWaveDirector::SpawnEnemy(FName Type, const FVector& Feet, int32 Wave, bool bBossAdd)
 {
 	const TSubclassOf<ABSEnemyBase>* Class = EnemyClasses.Find(Type);
 	if (!Class || !*Class)
@@ -341,7 +355,7 @@ void ABSWaveDirector::SpawnEnemy(FName Type, const FVector& Feet, int32 Wave)
 	Enemy->HealthScale = BSWaveRules::HealthMultiplier(Wave, Waves);
 	Enemy->DamageScale = BSWaveRules::DamageMultiplier(Wave, Waves);
 	Enemy->FinishSpawning(Xf);
-	Alive.Add(Enemy);
+	Alive.Add({Enemy, bBossAdd ? 0 : Wave, 0.f});
 }
 
 // --- Boss -----------------------------------------------------------------------------------------------------------
@@ -393,6 +407,8 @@ void ABSWaveDirector::StartBoss()
 	Spawned->ArenaCenter = GetActorLocation();
 	// Carré des boss : boss_arena_edge, sinon arena_half_size + 3 (wave_manager.gd > boss_arena_edge).
 	Spawned->ArenaHalfSizeM = Num(TEXT("boss_arena_edge"), Num(TEXT("arena_half_size"), 27.f) + 3.f);
+	Spawned->IntroTimeOverride = Slice.BossIntroTime;
+	Spawned->OnRequestAdds.AddDynamic(this, &ABSWaveDirector::HandleBossAdds);
 	Spawned->FinishSpawning(Xf);
 	Boss = Spawned;
 	Enter(EBSMatchPhase::Boss);
@@ -486,12 +502,18 @@ bool ABSWaveDirector::GroundAt(const FVector& XY, FVector& OutFeet) const
 FVector ABSWaveDirector::GatePointWorld(int32 Index) const
 {
 	const FVector2D P = Waves.GatePoints.IsValidIndex(Index) ? Waves.GatePoints[Index] : FVector2D::ZeroVector;
-	return GetActorLocation() + FVector(M(P.X), M(P.Y), 0.f);
+	return GetActorLocation() + BSUnits::GodotXZToUE(P.X, P.Y);
 }
 
 TArray<FVector> ABSWaveDirector::HeroLocations() const
 {
-	TArray<FVector> Out;
+	if (bStepHeroesValid)
+	{
+		return StepHeroes;
+	}
+	TArray<FVector>& Out = StepHeroes;
+	Out.Reset();
+	bStepHeroesValid = true;
 	const int32 Players = UGameplayStatics::GetNumPlayerControllers(this);
 	for (int32 i = 0; i < Players; ++i)
 	{
@@ -512,4 +534,69 @@ TArray<FVector> ABSWaveDirector::HeroLocations() const
 bool ABSWaveDirector::AnyHeroAlive() const
 {
 	return !HeroLocations().IsEmpty();
+}
+
+// --- Renforts du boss et ennemis égarés -----------------------------------------------------------------------------
+
+void ABSWaveDirector::HandleBossAdds(ABSBossBase* InBoss, FName Type, const TArray<FVector>& Points)
+{
+	// Comme spawn_boss_add (wave_manager.gd) : dans l'arène, au sol, à boss_add_min_distance des héros, annoncés.
+	const float Half = M(Num(TEXT("arena_half_size"), 27.f) - 1.f);
+	const float MinD = M(Num(TEXT("boss_add_min_distance"), 4.f));
+	FPendingGroup Group;
+	Group.Wave = FMath::Max(CurrentWave, 1);
+	Group.bBossAdd = true;
+	Group.TimeLeft = Num(TEXT("marker_time"), 0.6f);
+	for (const FVector& Wanted : Points)
+	{
+		const FVector Rel = Wanted - GetActorLocation();
+		const FVector Clamped = GetActorLocation() + FVector(FMath::Clamp(Rel.X, -Half, Half), FMath::Clamp(Rel.Y, -Half, Half), 0.f);
+		FVector Feet;
+		bool bFound = false;
+		for (int32 A = 0; A < 8 && !bFound; ++A)
+		{
+			// Premier essai au point voulu, puis autour, de plus en plus loin.
+			const float Angle = SpawnRng.FRandRange(0.f, UE_TWO_PI);
+			const float R = A == 0 ? 0.f : M(1.f) * A;
+			if (GroundAt(Clamped + FVector(FMath::Cos(Angle) * R, FMath::Sin(Angle) * R, 0.f), Feet))
+			{
+				bFound = !HeroLocations().ContainsByPredicate([&](const FVector& H) { return FVector::Dist2D(H, Feet) < MinD; });
+			}
+		}
+		if (bFound)
+		{
+			Group.Types.Add(Type);
+			Group.Points.Add(Feet);
+		}
+	}
+	if (!Group.Types.IsEmpty())
+	{
+		BP_OnGroupAnnounced(Group.Points, Group.TimeLeft);
+		Announced.Add(MoveTemp(Group));
+	}
+}
+
+void ABSWaveDirector::RecoverEscaped(float Dt)
+{
+	const float Limit = M(Num(TEXT("arena_half_size"), 27.f) + Num(TEXT("escape_margin"), 4.f));
+	const float Floor = GetActorLocation().Z - M(5.f);
+	const float Delay = Num(TEXT("escape_delay"), 2.f);
+	for (FTracked& T : Alive)
+	{
+		ABSEnemyBase* E = T.Enemy.Get();
+		if (!E)
+		{
+			continue;
+		}
+		const FVector Rel = E->GetActorLocation() - GetActorLocation();
+		const bool bOut = FMath::Abs(Rel.X) > Limit || FMath::Abs(Rel.Y) > Limit || E->GetActorLocation().Z < Floor;
+		T.OutTime = bOut ? T.OutTime + Dt : 0.f;
+		FVector Feet;
+		if (T.OutTime >= Delay && PickSpawnPoint(Feet))
+		{
+			T.OutTime = 0.f;
+			const float HalfHeight = E->GetCapsuleComponent() ? E->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+			E->TeleportTo(Feet + FVector(0.f, 0.f, HalfHeight), E->GetActorRotation());
+		}
+	}
 }

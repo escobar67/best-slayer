@@ -6,6 +6,7 @@
 #include "GameFramework/Character.h"
 #include "BSBossBase.generated.h"
 
+class ABSBossBase;
 class UMaterialInstanceDynamic;
 
 /** États d'un boss (boss_base.gd > State). Entrée et changement de phase : invulnérable. */
@@ -46,6 +47,9 @@ struct BESTSLAYER_API FBSBossZone
 	GENERATED_BODY()
 
 	UPROPERTY(BlueprintReadOnly) int32 Id = 0;
+	/** Attaque qui l'annonce (le Blueprint choisit le décalque), et graine du bord organique (stable d'une image à l'autre). */
+	UPROPERTY(BlueprintReadOnly) FName Attack;
+	UPROPERTY(BlueprintReadOnly) int32 EdgeSeed = 0;
 	UPROPERTY(BlueprintReadOnly) EBSBossZoneShape Shape = EBSBossZoneShape::Disc;
 	UPROPERTY(BlueprintReadOnly) FVector Center = FVector::ZeroVector;
 	UPROPERTY(BlueprintReadOnly) FVector Direction = FVector::ForwardVector;
@@ -61,6 +65,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSBossStaggerChanged, float, Value
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSBossPhaseChanged, int32, Phase);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSBossShake, float, Amount);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FBSBossEvent);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FBSBossRequestAdds, ABSBossBase*, Boss, FName, Type, const TArray<FVector>&, Points);
 
 /**
  * Base des boss (GDD design/gdd/boss-scriptes.md ; reprise de boss_base.gd).
@@ -103,6 +108,13 @@ public:
 	FVector ArenaCenter = FVector::ZeroVector;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Boss")
 	float ArenaHalfSizeM = 30.f;
+
+	/** Durée d'entrée imposée (s) par la partie (mini_version.json > boss_intro_time) ; < 0 = intro_time du boss. */
+	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
+	float IntroTimeOverride = -1.f;
+
+	/** Renforts demandés (phase 2) : les vagues les placent au sol, les annoncent et les suivent. Sans abonné, le boss les fait apparaître lui-même. */
+	UPROPERTY(BlueprintAssignable) FBSBossRequestAdds OnRequestAdds;
 
 	UPROPERTY(BlueprintAssignable) FBSBossHealthChanged OnBossHealthChanged;
 	UPROPERTY(BlueprintAssignable) FBSBossStaggerChanged OnStaggerChanged;
@@ -174,8 +186,8 @@ protected:
 	/** Lance une attaque hors tirage (enchaînement scripté) : préparation complète. */
 	void BeginAttack(FName Id);
 	/** Valeur de l'attaque en cours, sous son nom JSON. */
-	float N(FName Key, float Default = 0.f) const { return AttackCfg.GetNumber(Key, Default); }
-	/** Valeur d'une autre attaque du boss. */
+	float N(FName Key, float Default = 0.f) const { return AttackNumber(AttackCfg.Id, Key, Default); }
+	/** Valeur d'une attaque du boss ; une clé absente de bosses.json est signalée une fois dans le journal (repli Default). */
 	float AttackNumber(FName Attack, FName Key, float Default = 0.f) const;
 	/** Dégâts d'une attaque : base × boss × créneau. */
 	float BossDamage(float Base) const;
@@ -195,7 +207,7 @@ protected:
 	static float HeroRadius(const AActor* Hero);
 
 	/** Coup boss → héros ; Knockback en m/s (unité des JSON). Renvoie les dégâts pris. */
-	float HitHero(AActor* Hero, float Damage, float KnockbackMS, const FVector& From, bool bArea, FName Tag, FName DamageType = NAME_None);
+	float HitHero(AActor* Hero, float Damage, float KnockbackMS, const FVector& From, bool bArea, FName Tag, FName DamageType = NAME_None, bool bSoft = false);
 	/** Héros dans le disque au sol (cm), rayon du héros compris. */
 	TArray<AActor*> HeroesInDisc(const FVector& Center, float RadiusCm) const;
 	/** Coup au sol en disque : touche, puis BP_OnImpact (feel = son, secousse et VFX de l'attaque). */
@@ -220,8 +232,18 @@ protected:
 	/** Coup au sol : Feel = attaque dont l'impact, le son et la secousse sont joués (feedback.json > boss_impacts). */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnImpact(FName Feel, FVector Center, float RadiusCm);
 	/** Onde de choc qui naît : vague de pierre de la largeur exacte de la bande touchée, crête sous la hauteur de saut. */
-	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnShockwave(FName Feel, FVector Center, float R0Cm, float R1Cm, float DurS, float WidthCm, float CrestCm);
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnShockwave(int32 WaveId, FName Feel, FVector Center, float R0Cm, float R1Cm, float DurS, float WidthCm, float CrestCm);
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnDeath();
+	/** Entrée en scène (invulnérable) de IntroS secondes : marche d'entrée, rugissement, caméra de boss. */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnIntro(float IntroS);
+	/** Coup reçu : flash, arrêt sur image, chiffres, son. bClamped = le coup a buté sur un seuil de phase. */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnDamaged(float Applied, FVector From, FName Tag, bool bFromBack, bool bClamped);
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnZoneMoved(int32 ZoneId, FVector Center);
+	/** L'onde ne frappe plus : elle retombe en poussière (sans dégâts). */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnShockwaveEnd(int32 WaveId);
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnStunEnded();
+	/** Onde d'air du changement de phase qui repousse les héros (jamais un anneau plat au sol). */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnPhasePush(float RadiusCm);
 
 	FBSBossData Boss;
 	FBSBossCommonData Common;
@@ -246,6 +268,7 @@ private:
 		float T = 0.f;
 		float R0 = 0.f, R1 = 0.f, Dur = 0.f, Width = 0.f, Damage = 0.f, Jump = 0.f;
 		FName Feel;
+		int32 Id = 0;
 		bool bStarted = false;
 		TSet<TWeakObjectPtr<AActor>> Hit;
 	};
@@ -267,7 +290,12 @@ private:
 	int32 RecoverOverrideTicks = -1;
 	int32 PushTicksLeft = 0;
 	int32 NextZoneId = 1;
+	int32 NextWaveId = 1;
+	/** Héros vivants du pas en cours (une seule recherche par pas). */
+	mutable TArray<AActor*> StepHeroes;
+	mutable bool bStepHeroesValid = false;
 	float LastStaggerSent = -1.f;
+	float IntroSeconds() const { return IntroTimeOverride >= 0.f ? IntroTimeOverride : Boss.IntroTime; }
 	float StepAccumulator = 0.f;
 	FVector DesiredVelocity = FVector::ZeroVector;
 

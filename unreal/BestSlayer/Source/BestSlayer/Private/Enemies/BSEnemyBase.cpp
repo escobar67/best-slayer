@@ -33,6 +33,10 @@ ABSEnemyBase::ABSEnemyBase()
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->bOrientRotationToMovement = false;
 	Move->bRequestedMoveUseAcceleration = false;
+	// Pas d'AIController (60 ennemis) : le composant simule quand même le déplacement demandé par RequestDirectMove.
+	Move->bRunPhysicsWithNoController = true;
+	Move->bEnablePhysicsInteraction = false;
+	Move->bUseRVOAvoidance = false;
 	Move->MaxWalkSpeed = 5000.f; // la vitesse vient de l'IA (RequestDirectMove) : pas de bridage ici
 	bUseControllerRotationYaw = false;
 }

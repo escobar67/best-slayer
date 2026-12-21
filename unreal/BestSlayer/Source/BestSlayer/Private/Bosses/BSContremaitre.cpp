@@ -18,11 +18,21 @@ namespace
 	const FName Leap(TEXT("leap"));
 	const FName Spent(TEXT("spent"));
 
-	/** Orange du feu et des explosions (code couleur du jeu) : couloirs de la Coulée. */
-	const FLinearColor FireOrange(1.f, 0.54f, 0.12f, 1.f);
+	/** Repli si furnace.molten_color manque : orange du feu (code couleur du jeu). */
+	const FLinearColor FireOrangeFallback(1.f, 0.54f, 0.12f, 1.f);
 
 	float M(float Meters) { return BSUnits::Meters(Meters); }
 	FVector Flat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
+}
+
+namespace
+{
+	FLinearColor MoltenOf(const FBSBossData& Boss)
+	{
+		const FBSBossAttackData* F = Boss.Attacks.Find(TEXT("furnace"));
+		const FLinearColor* C = F ? F->Colors.Find(TEXT("molten_color")) : nullptr;
+		return C ? *C : FireOrangeFallback;
+	}
 }
 
 ABSContremaitre::ABSContremaitre()
@@ -85,7 +95,7 @@ void ABSContremaitre::OnWindupStart(FName AttackId)
 		for (const FVector& Dir : Lanes)
 		{
 			AddZone(EBSBossZoneShape::Corridor, Here + Dir * M(N(TEXT("start"), 1.7f)), Dir, M(N(TEXT("length"), 12.f)),
-				M(N(TEXT("width"), 1.8f)), FireOrange);
+				M(N(TEXT("width"), 1.8f)), MoltenOf(Boss));
 		}
 	}
 }
@@ -164,7 +174,7 @@ bool ABSContremaitre::OnRelease(FName AttackId)
 		// Les couloirs du télégraphe cèdent la place à la fonte elle-même : double coup de poings au sol.
 		ClearZones();
 		Burn(BossDamage(N(TEXT("damage"), 30.f)), N(TEXT("knockback"), 8.f));
-		BP_OnFurnace(Lanes, M(N(TEXT("start"), 1.7f)), M(N(TEXT("length"), 12.f)), M(N(TEXT("width"), 1.8f)), FireOrange,
+		BP_OnFurnace(Lanes, M(N(TEXT("start"), 1.7f)), M(N(TEXT("length"), 12.f)), M(N(TEXT("width"), 1.8f)), MoltenOf(Boss),
 			N(TEXT("flow_time"), 0.18f));
 		BP_OnImpact(TEXT("furnace"), FeetLocation(), M(N(TEXT("start"), 1.7f)));
 	}
@@ -237,22 +247,35 @@ void ABSContremaitre::OnPhaseEntered(int32 NewPhase)
 		return;
 	}
 	// Phase 2 : il siffle des renforts autour de lui (bosses.json > phase2_adds, phase2_add_type, phase2_add_distance).
+	const int32 Count = Boss.Phase2Adds;
+	TArray<FVector> Points;
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const float A = UE_TWO_PI * static_cast<float>(i) / static_cast<float>(FMath::Max(Count, 1));
+		Points.Add(FeetLocation() + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * M(Boss.Phase2AddDistance));
+	}
+	// Les vagues les placent au sol, dans l'arène, loin des héros, les annoncent et les comptent.
+	if (OnRequestAdds.IsBound())
+	{
+		OnRequestAdds.Broadcast(this, Boss.Phase2AddType, Points);
+		return;
+	}
 	const TSubclassOf<ABSEnemyBase>* AddClass = AddClasses.Find(Boss.Phase2AddType);
 	if (!AddClass || !*AddClass || !GetWorld())
 	{
 		return;
 	}
-	const int32 Count = Boss.Phase2Adds;
-	for (int32 i = 0; i < Count; ++i)
+	const ACharacter* Cdo = (*AddClass)->GetDefaultObject<ACharacter>();
+	const float HalfHeight = Cdo && Cdo->GetCapsuleComponent() ? Cdo->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+	for (const FVector& Feet : Points)
 	{
-		const float A = UE_TWO_PI * static_cast<float>(i) / static_cast<float>(FMath::Max(Count, 1));
-		const FVector At = GetActorLocation() + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * M(Boss.Phase2AddDistance);
-		const FTransform Xf(FRotator(0.f, FMath::RadiansToDegrees(A) + 180.f, 0.f), At);
+		const FVector At = Feet + FVector(0.f, 0.f, HalfHeight);
+		const FTransform Xf(FRotator(0.f, (GetActorLocation() - At).Rotation().Yaw, 0.f), At);
 		ABSEnemyBase* Add = GetWorld()->SpawnActorDeferred<ABSEnemyBase>(*AddClass, Xf, nullptr, nullptr,
 			ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 		if (Add)
 		{
-			Add->AISeed = Rng.RandHelper(MAX_int32);
+			Add->AISeed = static_cast<int32>(HashCombine(GetTypeHash(AISeed), GetTypeHash(Feet))); // hors du flux du boss
 			Add->FinishSpawning(Xf);
 		}
 	}
@@ -281,6 +304,7 @@ void ABSContremaitre::CleanupEffects()
 		// Étourdi en plein saut : il retombe là où il est, au sol.
 		SetActorLocation(FVector(GetActorLocation().X, GetActorLocation().Y, LeapFrom.Z));
 		GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+		ShoveHeroesOut();
 	}
 	LeapT = -1.f;
 }
@@ -505,7 +529,7 @@ void ABSContremaitre::Burn(float Amount, float KnockbackMS)
 		{
 			if (BSContremaitreMath::InCorridor(Hero->GetActorLocation(), Here + Dir * Start, Dir, Length, HalfW))
 			{
-				HitHero(Hero, Amount, KnockbackMS, Here, true, Furnace, TEXT("feu"));
+				HitHero(Hero, Amount, KnockbackMS, Here, true, Furnace, TEXT("feu"), KnockbackMS <= 0.f);
 				break;
 			}
 		}
@@ -548,11 +572,13 @@ void ABSContremaitre::StartRamRun()
 	RamHits.Reset();
 	RamStall = 0;
 	RamFrom = GroundAt(GetActorLocation());
-	RamPrevPos = GetActorLocation();
+	RamStallFrame = 0;
+	RamFrames = 0;
 	// Charge : il traverse héros et sbires (le corps percute par requête), pas le décor.
 	if (!bPassThroughPawns)
 	{
 		bPassThroughPawns = true;
+		PawnResponseBeforeRam = GetCapsuleComponent()->GetCollisionResponseToChannel(ECC_Pawn);
 		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 	}
 	SetZonesProgress(1.f);
@@ -564,7 +590,7 @@ void ABSContremaitre::RestoreCollision()
 	if (bPassThroughPawns)
 	{
 		bPassThroughPawns = false;
-		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, PawnResponseBeforeRam);
 	}
 }
 
@@ -609,9 +635,14 @@ FVector ABSContremaitre::TickRam(float Dt)
 	}
 	// Bloqué par un obstacle bas : il s'y écrase aussi (on peut l'arrêter avec le décor).
 	const float Speed = M(AttackNumber(Ram, TEXT("speed"), 19.f));
-	const float Moved = FVector::Dist2D(GetActorLocation(), RamPrevPos) / FMath::Max(Dt, 0.001f);
-	RamPrevPos = GetActorLocation();
-	RamStall = Moved < Speed * 0.3f ? RamStall + 1 : 0;
+	// Vitesse réelle du composant (après glissement contre le décor), lue une fois par image : un à-coup de l'image
+	// (plusieurs pas d'IA par image) ne passe pas pour un mur. La première image de la charge ne compte pas.
+	if (GFrameCounter != RamStallFrame)
+	{
+		RamStallFrame = GFrameCounter;
+		const float Real = GetCharacterMovement()->Velocity.Size2D();
+		RamStall = (++RamFrames > 2 && Real < Speed * 0.3f) ? RamStall + 1 : 0;
+	}
 	if (Along >= RamLen - 20.f || RamStall >= 3)
 	{
 		RamCrash();
@@ -639,7 +670,7 @@ void ABSContremaitre::RamCrash()
 		AimRam();
 		bRamRetarget = true;
 		StepTime = 0.f;
-		BP_OnWindup(Ram, FMath::Max(AttackNumber(Ram, TEXT("retarget_windup"), 0.6f), Common.MinTelegraph));
+		BP_OnRamRetarget(RamDir, FMath::Max(AttackNumber(Ram, TEXT("retarget_windup"), 0.6f), Common.MinTelegraph));
 		return;
 	}
 	// Coincé contre le mur, sonné : la fenêtre de punition.
@@ -687,10 +718,28 @@ void ABSContremaitre::TickLeap(float Dt)
 	LeapT = -1.f;
 	SetActorLocation(Ground);
 	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	ShoveHeroesOut();
 	ClearZones();
 	GroundImpact(LeapTo, M(N(TEXT("radius"), 4.5f)), BossDamage(N(TEXT("damage"), 32.f)), N(TEXT("knockback"), 12.f), Leap);
 	Shake(N(TEXT("shake"), 0.9f));
 	SpawnShockwave(LeapTo, N(TEXT("ring_start"), 4.f), N(TEXT("ring_end"), 14.f), N(TEXT("ring_time"), 0.9f), N(TEXT("ring_width"), 1.f),
 		BossDamage(N(TEXT("ring_damage"), 22.f)), N(TEXT("jump_height"), 0.6f), TEXT("leap_ring"));
 	FinishActive();
+}
+
+void ABSContremaitre::ShoveHeroesOut()
+{
+	// Il retombe sans balayage : un héros resté dessous (esquive, pas de recul) est sorti de sa capsule, au bord.
+	const float Body = GetCapsuleComponent()->GetScaledCapsuleRadius();
+	for (AActor* Hero : LivingHeroes())
+	{
+		const FVector Away = Flat(Hero->GetActorLocation() - GetActorLocation());
+		const float Need = Body + HeroRadius(Hero);
+		const float D = Away.Size();
+		if (D < Need)
+		{
+			const FVector Dir = D > 1.f ? Away / D : Forward();
+			Hero->AddActorWorldOffset(Dir * (Need - D + 5.f), true);
+		}
+	}
 }

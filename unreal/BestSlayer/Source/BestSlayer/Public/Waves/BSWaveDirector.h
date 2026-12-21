@@ -92,15 +92,20 @@ private:
 		TArray<FVector> Points;
 		float TimeLeft = 0.f;
 		int32 Wave = 1;
+		bool bBossAdd = false;
 	};
 
+	/** Renforts demandés par le boss : placés au sol comme les vagues, annoncés, comptés. */
+	UFUNCTION() void HandleBossAdds(ABSBossBase* InBoss, FName Type, const TArray<FVector>& Points);
+	/** Ennemis tombés ou sortis de l'arène depuis escape_delay s : ramenés à une porte (sinon la vague ne finit jamais). */
+	void RecoverEscaped(float Dt);
 	void Enter(EBSMatchPhase NewPhase);
 	void StartNextWave();
 	void EndWave();
 	void StartBoss();
 	void ProcessSpawning(float Dt);
 	void AdvanceAnnounced(float Dt);
-	void SpawnEnemy(FName Type, const FVector& Feet, int32 Wave);
+	void SpawnEnemy(FName Type, const FVector& Feet, int32 Wave, bool bBossAdd = false);
 	void OpenGates();
 	bool PickSpawnPoint(FVector& OutFeet);
 	bool IsValidSpawn(const FVector& FeetCm) const;
@@ -127,6 +132,16 @@ private:
 	TArray<int32> GateIds;
 	TArray<int32> PreviousGates;
 	int32 GateCursor = 0;
-	TArray<TWeakObjectPtr<ABSEnemyBase>> Alive;
+	struct FTracked
+	{
+		TWeakObjectPtr<ABSEnemyBase> Enemy;
+		/** Vague d'apparition (0 = renfort du boss). */
+		int32 Wave = 0;
+		float OutTime = 0.f;
+	};
+	TArray<FTracked> Alive;
+	/** Héros du pas en cours. */
+	mutable TArray<FVector> StepHeroes;
+	mutable bool bStepHeroesValid = false;
 	TWeakObjectPtr<ABSBossBase> Boss;
 };

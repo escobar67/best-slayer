@@ -74,6 +74,8 @@ protected:
 	/** Bélier : départ (jet de vapeur) et choc contre le mur (éclats, poussière, étincelles). */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnRamStart(FVector Direction);
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnRamCrash(FVector WallPoint, FVector Normal);
+	/** Phase 2 : il se retourne contre le mur et vise de nouveau (préparation courte, l'état reste « actif »). */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnRamRetarget(FVector Direction, float WindupS);
 	/** Chute de la presse : sifflement de la masse qui tombe, juste avant le contact. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnLeapWhistle(FVector Ground);
 
@@ -97,6 +99,8 @@ private:
 	FVector TickRam(float Dt);
 	void RamCrash();
 	void RestoreCollision();
+	/** Pousse hors de son corps les héros qu'il recouvre (atterrissage, chute pendant un Étourdi). */
+	void ShoveHeroesOut();
 	// Chute
 	FVector LeapTarget() const;
 	void TickLeap(float Dt);
@@ -130,7 +134,10 @@ private:
 	// Bélier
 	FVector RamDir = FVector::ForwardVector;
 	FVector RamFrom = FVector::ZeroVector;
-	FVector RamPrevPos = FVector::ZeroVector;
+	/** Image du dernier contrôle de blocage (un contrôle par image : le déplacement n'a lieu qu'une fois par image). */
+	uint64 RamStallFrame = 0;
+	int32 RamFrames = 0;
+	TEnumAsByte<ECollisionResponse> PawnResponseBeforeRam = ECR_Block;
 	float RamLen = 0.f;
 	bool bRamRunning = false;
 	bool bRamRetarget = false;

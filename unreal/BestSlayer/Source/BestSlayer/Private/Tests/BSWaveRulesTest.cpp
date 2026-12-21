@@ -119,6 +119,7 @@ bool FBSWaveDataTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Portes lues"), Data.Waves.GatePoints.Num() >= 8);
 	TestTrue(TEXT("Rythme lu"), Data.Waves.GetNumber(TEXT("wave_duration")) > 0.f && Data.Waves.GetNumber(TEXT("prep_time")) > 0.f);
 	TestEqual(TEXT("Mini-version : 3 vagues"), Data.Slice.FinalWave, 3);
+	TestTrue(TEXT("Mini-version : entrée du boss réglée"), Data.Slice.BossIntroTime > 0.f);
 	TestTrue(TEXT("Mini-version : le Contremaître"), Data.Slice.Boss == FName(TEXT("contremaitre")));
 	for (const TPair<FName, int32>& Pair : Data.Slice.TypeUnlockWave)
 	{

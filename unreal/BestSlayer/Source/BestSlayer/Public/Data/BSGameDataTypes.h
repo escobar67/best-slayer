@@ -169,6 +169,8 @@ struct BESTSLAYER_API FBSBossAttackData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MaxRange = -1.f;
 	/** Toutes les valeurs numériques de l'attaque, sous leur nom JSON (hits, radius, ring_end…). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Numbers;
+	/** Couleurs de l'attaque (valeurs « #RRGGBB » du JSON, ex. molten_color), en linéaire. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FLinearColor> Colors;
 
 	float GetNumber(FName Key, float Default = 0.f) const
 	{
@@ -302,6 +304,8 @@ struct BESTSLAYER_API FBSSliceRules
 	/** Dernière vague avant le boss. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 FinalWave = 3;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName Boss;
+	/** Entrée du boss (s) tant que l'arrivée par la porte de forge n'est pas reprise ; < 0 = intro_time de bosses.json. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BossIntroTime = -1.f;
 	/** Vague de déblocage de chaque type de la mini-version (remplace type_unlock_wave, fait pour 8 vagues et plus). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, int32> TypeUnlockWave;
 };
@@ -333,4 +337,9 @@ namespace BSUnits
 
 	inline float Meters(float M) { return M * CmPerMeter; }
 	inline float Ticks(int32 T) { return static_cast<float>(T) / TicksPerSecond; }
+	/**
+	 * Point au sol des JSON (Godot : [x, z] en m) → Unreal (cm, X/Y). Seule conversion d'axes du projet : à garder
+	 * identique à celle de l'import de l'arène (fil de la Fonderie). Godot X → Unreal X, Godot Z → Unreal Y.
+	 */
+	inline FVector GodotXZToUE(double X, double Z) { return FVector(Meters(X), Meters(Z), 0.f); }
 }

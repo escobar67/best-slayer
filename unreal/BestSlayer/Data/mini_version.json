@@ -6,5 +6,7 @@
 		"faucheur": 1,
 		"petard": 2,
 		"tank": 3
-	}
+	},
+	"_doc_boss_intro": "Entrée du Contremaître (s), invulnérable, face au héros : son intro_time de bosses.json (7,2 s) est réglé pour l'arrivée par la porte de forge, pas encore reprise ici (mise en scène dans le Blueprint via BP_OnIntro).",
+	"boss_intro_time": 2.5
 }
