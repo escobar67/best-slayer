@@ -1,7 +1,13 @@
 """Planche de contrôle des 5 modèles importés, rendue par Unreal (Lumen, vraie carte graphique).
 
 Lancer l'éditeur complet (pas le commandlet : il faut le rendu) :
-  UnrealEditor.exe "<abs>/BestSlayer.uproject" -ExecutePythonScript="<abs>/unreal/tools/capture_models.py"
+  UnrealEditor.exe "<abs>/BestSlayer.uproject" -NoLiveCoding -ExecCmds="py <abs>/unreal/tools/capture_models.py"
+(-NoLiveCoding : sans lui, le Live Coding de cet éditeur bloque la compilation du même module dans un autre clone.)
+Machine partagée ou GPU fragile (plantage DXGI_ERROR_DEVICE_REMOVED au chargement, constaté le 21/12/2026 pendant
+la compilation du path tracing) : ajouter, sans changer DefaultEngine.ini,
+  -dpcvars=r.RayTracing=0,r.PathTracing=0,r.Lumen.HardwareRayTracing=0,r.DynamicGlobalIlluminationMethod=0,r.ReflectionMethod=0,r.Shadow.Virtual.Enable=0,r.Nanite=0
+et la variable d'environnement BS_CAPTURE_SIZE=1280x720.
+(pas -ExecutePythonScript : en 5.9 il ferme l'éditeur dès la fin du script, avant toute image rendue.)
 L'éditeur s'ouvre, monte une scène temporaire (sol mat sombre, soleil, ciel), y pose les modèles **à leur échelle de
 jeu** (models.json > game_scale) en pose de repos, prend les captures puis se ferme. Sorties dans
 BestSlayer/Saved/Captures/modeles/ :
@@ -10,10 +16,15 @@ BestSlayer/Saved/Captures/modeles/ :
 - boss.png : Fantassin face au Contremaître, même caméra reculée ;
 - profil.png : les 5 de profil (sens de marche, pivot).
 Rien n'est enregistré : la scène est jetée à la fermeture.
+Sens d'import : les GLB arrivent face avant vers +Y d'Unreal (yaw 0), les 5 dans le même sens (profil.png). Le code
+de jeu doit tourner le maillage de -90° (MESH_YAW_OFFSET) pour qu'un acteur regardant +X (avant Unreal) montre sa face.
+Chaque plan est monté seul (les modèles du plan précédent sont retirés), au centre d'un grand sol.
 """
 import json
 import math
 import os
+import shutil
+import time
 
 import unreal
 
@@ -22,33 +33,40 @@ PROJECT = os.path.normpath(os.path.join(TOOLS, "..", "BestSlayer"))
 DATA = os.path.normpath(os.path.join(TOOLS, "..", "..", "assets", "data"))
 OUT = os.path.join(PROJECT, "Saved", "Captures", "modeles")
 IDLE = {"fantassin": "ual__Sword_Idle", "contremaitre": "idle"}
-WIDTH, HEIGHT = 1920, 1080
-# Frames d'attente avant chaque capture (Lumen et streaming des textures doivent se poser) et entre deux captures.
-WARMUP_FRAMES = 240
-SHOT_FRAMES = 90
+SHOTS_DIR = os.path.join(PROJECT, "Saved", "Screenshots")
+# Taille des captures ; BS_CAPTURE_SIZE=1280x720 pour une machine chargée (GPU partagé, rendu allégé).
+WIDTH, HEIGHT = (int(v) for v in os.environ.get("BS_CAPTURE_SIZE", "1920x1080").split("x"))
+# Attente avant chaque capture : images ET secondes (Lumen, streaming des textures, et surtout la compilation des
+# shaders à la première, sinon le damier par défaut remplace les matériaux).
+WARMUP_FRAMES = 90
+FIRST_WAIT_S = 40.0
+WAIT_S = 6.0
+# Les GLB importés regardent +Y d'Unreal (yaw 0) : yaw de l'acteur = cap voulu (0 = +X) + MESH_YAW_OFFSET.
+MESH_YAW_OFFSET = -90.0
 
 actors = []
 
 
-def spawn(cls, location, rotation=unreal.Rotator(0, 0, 0)):
-    actor = unreal.EditorLevelLibrary.spawn_actor_from_class(cls, location, rotation)
+def spawn(cls, location, rotation=None):
+    rotation = rotation or unreal.Rotator(roll=0, pitch=0, yaw=0)
+    actor = unreal.get_editor_subsystem(unreal.EditorActorSubsystem).spawn_actor_from_class(cls, location, rotation)
     actors.append(actor)
     return actor
 
 
 def setup_stage():
-    sun = spawn(unreal.DirectionalLight, unreal.Vector(0, 0, 1000), unreal.Rotator(roll=0, pitch=-40, yaw=-130))
+    sun = spawn(unreal.DirectionalLight, unreal.Vector(0, 0, 1000), unreal.Rotator(roll=0, pitch=-35, yaw=35))
     sun.light_component.set_editor_property("intensity", 6.0)
     sun.light_component.set_light_color(unreal.LinearColor(1.0, 0.9, 0.8, 1))
     sun.light_component.set_editor_property("atmosphere_sun_light", True)
     spawn(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0))
     sky = spawn(unreal.SkyLight, unreal.Vector(0, 0, 500))
     sky.light_component.set_editor_property("real_time_capture", True)
-    sky.light_component.set_editor_property("intensity", 0.6)
+    sky.light_component.set_editor_property("intensity", 1.0)
     spawn(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0))
     floor = spawn(unreal.StaticMeshActor, unreal.Vector(0, 0, -5))
     floor.static_mesh_component.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Cube"))
-    floor.set_actor_scale3d(unreal.Vector(80, 80, 0.1))
+    floor.set_actor_scale3d(unreal.Vector(300, 300, 0.1))
     floor.static_mesh_component.set_material(0, unreal.load_asset("/Engine/BasicShapes/BasicShapeMaterial"))
     post = spawn(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
     post.set_editor_property("unbound", True)
@@ -56,7 +74,7 @@ def setup_stage():
     settings.set_editor_property("override_auto_exposure_method", True)
     settings.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_MANUAL)
     settings.set_editor_property("override_auto_exposure_bias", True)
-    settings.set_editor_property("auto_exposure_bias", 10.0)
+    settings.set_editor_property("auto_exposure_bias", 9.0)
     post.set_editor_property("settings", settings)
 
 
@@ -64,7 +82,8 @@ def game_scale(model):
     return float(model["game_scale"]["value_at_export"])
 
 
-def place(model, location, yaw):
+def place(model, location, heading):
+    """Pose le modèle à `location`, regardant le cap `heading` (degrés, 0 = +X d'Unreal), en idle."""
     folder, name = os.path.split(model["path"])
     root = "/Game/BestSlayer/Models/{}/{}".format(folder, name)
     meshes = [unreal.load_asset(str(p)) for p in unreal.EditorAssetLibrary.list_assets(root, recursive=True, include_folder=False)]
@@ -72,12 +91,13 @@ def place(model, location, yaw):
     if mesh is None:
         unreal.log_warning("Best Slayer : pas de SkeletalMesh pour " + model["id"])
         return None
-    actor = spawn(unreal.SkeletalMeshActor, location, unreal.Rotator(0, 0, yaw))
+    actor = spawn(unreal.SkeletalMeshActor, location, unreal.Rotator(roll=0, pitch=0, yaw=heading + MESH_YAW_OFFSET))
     comp = actor.skeletal_mesh_component
     comp.set_skeletal_mesh_asset(mesh) if hasattr(comp, "set_skeletal_mesh_asset") else comp.set_skeletal_mesh(mesh)
     actor.set_actor_scale3d(unreal.Vector(1, 1, 1) * game_scale(model))
     wanted = IDLE.get(model["id"], "idle")
     anim = next((m for m in meshes if isinstance(m, unreal.AnimSequence) and m.get_name().endswith(wanted)), None)
+    comp.set_update_animation_in_editor(True)  # sans ça l'idle ne joue pas dans l'éditeur (pose de liaison)
     if anim:
         comp.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
         comp.override_animation_data(anim, True, True, 0.0, 1.0)
@@ -111,55 +131,103 @@ def game_camera(hero, scale=1.0):
 def main():
     os.makedirs(OUT, exist_ok=True)
     level = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-    level.new_level("/Temp/BS_CaptureModeles")
+    # is_partitioned_world=False : sinon 5.9 part du modèle « Open World » (landscape à damier).
+    # Nom unique : un /Temp/… déjà chargé fait échouer new_level (« already an asset at the destination »).
+    if not level.new_level("/Temp/BS_CaptureModeles_{}".format(int(time.time())), False):
+        raise RuntimeError("new_level a échoué : la scène de capture n'a pas été créée")
+    subsystem = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    for actor in subsystem.get_all_level_actors():
+        if not isinstance(actor, (unreal.WorldSettings, unreal.WorldDataLayers)):
+            actor.destroy_actor()
     setup_stage()
     models = {m["id"]: m for m in json.load(open(os.path.join(TOOLS, "models.json"), encoding="utf-8"))["models"]}
 
-    shots = []
-    # 1. Alignement : yaw 0 pour tous (même orientation d'import) ; caméra de face en -X, puis de profil en -Y.
-    #    Le sens d'import (avant glTF +Z → axe Unreal) se lit sur ces deux images.
-    ys = {"petard": -500, "fantassin": -250, "faucheur": 0, "tank": 250, "contremaitre": 1300}
-    for mid, y in ys.items():
-        place(models[mid], unreal.Vector(0, y, 0), 0)
-    center = unreal.Vector(0, 400, 420)
-    shots.append(("alignement.png", camera(center + unreal.Vector(-3200, 0, 0), center, 45)))
-    # Même rangée, mais alignée sur X (à 20 m), vue de côté : les modèles ne se masquent pas.
-    for mid, y in ys.items():
-        place(models[mid], unreal.Vector(y, -2000, 0), 0)
-    shots.append(("profil.png", camera(unreal.Vector(400, -5200, 420), unreal.Vector(400, -2000, 420), 45)))
+    def clear():
+        """Retire les modèles et caméras du plan précédent (le décor reste)."""
+        for actor in list(actors):
+            if isinstance(actor, (unreal.SkeletalMeshActor, unreal.CineCameraActor)):
+                actor.destroy_actor()
+                actors.remove(actor)
 
-    # 2. Groupe vu de la caméra de jeu, à 40 m de l'alignement.
-    base = unreal.Vector(4000, 0, 0)
-    place(models["fantassin"], base, 0)
-    for i, (mid, angle, r) in enumerate([("faucheur", 40, 280), ("tank", -35, 330), ("petard", 120, 240), ("faucheur", -110, 300)]):
-        a = math.radians(angle)
-        place(models[mid], base + unreal.Vector(math.cos(a) * r, math.sin(a) * r, 0), angle + 180)
-    eye, target = game_camera(base)
-    shots.append(("camera-jeu.png", camera(eye, target, 70)))
+    def width(mid):
+        return 120.0 * game_scale(models[mid]) + 60.0
 
-    # 3. Boss : le Contremaître à son échelle de jeu face au Fantassin.
-    boss_base = unreal.Vector(8000, 0, 0)
-    place(models["fantassin"], boss_base, 0)
-    place(models["contremaitre"], boss_base + unreal.Vector(700, 0, 0), 180)
-    eye, target = game_camera(boss_base, 1.6)
-    shots.append(("boss.png", camera(eye, target + unreal.Vector(0, 0, 250), 70)))
+    def lineup(heading, side):
+        """Les 5 en rang à leur échelle de jeu, cap `heading`. side=False : rang selon Y, caméra en -X (de face) ;
+        side=True : rang selon X, caméra en -Y (de profil, cap 0 = vers +X = gauche de l'image)."""
+        clear()
+        order = ["petard", "fantassin", "faucheur", "tank", "contremaitre"]
+        total = sum(width(m) for m in order)
+        pos = -total / 2
+        for mid in order:
+            pos += width(mid) / 2
+            place(models[mid], unreal.Vector(pos, 0, 0) if side else unreal.Vector(0, pos, 0), heading)
+            pos += width(mid) / 2
+        target = unreal.Vector(0, 0, 320)
+        dist = total * 1.05
+        eye = target + (unreal.Vector(0, -dist, 0) if side else unreal.Vector(-dist, 0, 0))
+        return camera(eye, target, 45)
 
-    state = {"frame": 0, "index": 0}
+    def group():
+        clear()
+        place(models["fantassin"], unreal.Vector(0, 0, 0), 0)
+        for mid, angle, r in [("faucheur", 40, 280), ("tank", -35, 330), ("petard", 15, 420), ("faucheur", -10, 520)]:
+            a = math.radians(angle)
+            place(models[mid], unreal.Vector(math.cos(a) * r, math.sin(a) * r, 0), angle + 180)
+        eye, target = game_camera(unreal.Vector(0, 0, 0))
+        return camera(eye, target, 70)
+
+    def boss():
+        clear()
+        place(models["fantassin"], unreal.Vector(0, 0, 0), 0)
+        place(models["contremaitre"], unreal.Vector(900, 0, 0), 180)
+        eye, target = game_camera(unreal.Vector(0, 0, 0), 1.8)
+        return camera(eye, target + unreal.Vector(0, 0, 300), 70)
+
+    # 1. Alignement : tous face caméra. 2. Profil : tous cap +X ; un modèle tourné autrement trahit un sens d'import
+    #    différent. 3. Groupe vu de la caméra de jeu (héros de dos). 4. Boss face au Fantassin.
+    shots = [("alignement.png", lambda: lineup(180, False)), ("profil.png", lambda: lineup(0, True)),
+             ("camera-jeu.png", group), ("boss.png", boss)]
+
+    state = {"frame": 0, "index": 0, "since": time.time(), "pending": None}
+
+    def finish(message):
+        unreal.unregister_slate_post_tick_callback(handle)
+        unreal.log_warning("Best Slayer : " + message)
+        unreal.SystemLibrary.quit_editor()
 
     def tick(_delta):
-        state["frame"] += 1
-        if state["index"] < len(shots):
-            wait = WARMUP_FRAMES if state["index"] == 0 else SHOT_FRAMES
-            if state["frame"] >= wait:
-                name, cam = shots[state["index"]]
-                unreal.AutomationLibrary.take_high_res_screenshot(WIDTH, HEIGHT, os.path.join(OUT, name), cam)
-                unreal.log("Best Slayer : capture " + name)
-                state["index"] += 1
-                state["frame"] = 0
-        elif state["frame"] > SHOT_FRAMES:
-            unreal.unregister_slate_post_tick_callback(handle)
-            unreal.log("Best Slayer : captures écrites dans " + OUT)
-            unreal.SystemLibrary.quit_editor()
+        try:
+            if state["pending"]:
+                # take_high_res_screenshot écrit dans Saved/Screenshots/<plateforme>/ : on attend le fichier, on le copie.
+                name, started = state["pending"]
+                found = [os.path.join(d, name) for d, _s, files in os.walk(SHOTS_DIR) if name in files]
+                if found and os.path.getsize(found[0]) > 0:
+                    shutil.copyfile(found[0], os.path.join(OUT, name))
+                    unreal.log_warning("Best Slayer : capture " + name)
+                    state.update(pending=None, frame=0, since=time.time(), index=state["index"] + 1)
+                elif time.time() - started > 180:
+                    finish("capture absente après 180 s : " + name)
+                return
+            if state["index"] >= len(shots):
+                finish("captures écrites dans " + OUT)
+                return
+            if state.get("camera_for") != state["index"]:
+                state["camera"] = shots[state["index"]][1]()
+                state.update(camera_for=state["index"], frame=0, since=time.time())
+                return
+            state["frame"] += 1
+            wait_s = FIRST_WAIT_S if state["index"] == 0 else WAIT_S
+            if state["frame"] >= WARMUP_FRAMES and time.time() - state["since"] >= wait_s:
+                name, cam = shots[state["index"]][0], state["camera"]
+                for d, _s, files in os.walk(SHOTS_DIR):
+                    if name in files:
+                        os.remove(os.path.join(d, name))
+                unreal.AutomationLibrary.take_high_res_screenshot(WIDTH, HEIGHT, name, cam)
+                state["pending"] = (name, time.time())
+        except Exception:
+            import traceback
+            finish("ERREUR " + traceback.format_exc())
 
     handle = unreal.register_slate_post_tick_callback(tick)
 

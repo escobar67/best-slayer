@@ -1,6 +1,7 @@
 ﻿# Prépare les GLB de la mini-version pour Unreal (sorties : unreal\BestSlayer\SourceArt\, hors Git).
 # - Modèles « godot_export » (le Fantassin du jeu) : exportés depuis Godot par export_fantassin_glb.gd.
 # - Les autres : textures WebP du jeu Godot → PNG/JPEG embarqués (glb_webp_to_png.py).
+# - Tous : pose de liaison ramenée à la pose de repos (glb_rest_pose.py).
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1 [-KeepGodotExport]
 # -KeepGodotExport : garde un GLB « godot_export » déjà présent dans SourceArt (copié d'un autre poste) au lieu de le refaire.
 param([switch]$KeepGodotExport)
@@ -26,9 +27,7 @@ foreach ($m in $Models) {
     New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
     if ($m.source -eq "godot_export" -and $KeepGodotExport -and (Test-Path $dst)) {
         Write-Host ("{0} : export Godot gardé ({1})" -f $m.id, $dst)
-        continue
-    }
-    if ($m.source -eq "godot_export") {
+    } elseif ($m.source -eq "godot_export") {
         $godot = Find-Godot
         # Premier passage sur ce clone : Godot doit importer le projet avant de pouvoir charger les scènes.
         if (-not (Test-Path (Join-Path $Root ".godot\imported"))) {
@@ -43,6 +42,9 @@ foreach ($m in $Models) {
         & $Python (Join-Path $PSScriptRoot "glb_webp_to_png.py") $src $dst
         if ($LASTEXITCODE -ne 0) { throw "Conversion en échec : $src" }
     }
+    # Pose de liaison = pose de repos : sinon Interchange pose le Fantassin enfoncé de 86 cm (sans effet sur les autres).
+    & $Python (Join-Path $PSScriptRoot "glb_rest_pose.py") $dst $dst
+    if ($LASTEXITCODE -ne 0) { throw "Correction de la pose en échec : $dst" }
     Write-Host ("{0} prêt : {1}" -f $m.id, $dst)
 }
 Write-Host "Modèles prêts dans unreal\BestSlayer\SourceArt\"

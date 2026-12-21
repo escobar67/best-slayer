@@ -1,6 +1,7 @@
 """Matériaux des modèles de la mini-version (Python de l'éditeur Unreal), à lancer après import_models.py.
 
-  UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/setup_materials.py" -unattended -stdout
+  UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/setup_materials.py" -unattended -stdout -AllowCommandletRendering
+(-AllowCommandletRendering est obligatoire en 5.9 : sans renderer, recompile_material lève une erreur.)
 
 1. Crée (ou refait) le matériau maître /Game/BestSlayer/Materials/M_BS_Personnage (et sa variante double face) :
    PBR glTF (couleur, rugosité = vert / métal = bleu, normales, émission) + les réglages de rendu du jeu Godot
@@ -26,6 +27,9 @@ MEL = unreal.MaterialEditingLibrary
 WHITE = "/Engine/EngineResources/WhiteSquareTexture"
 BLACK = "/Engine/EngineResources/Black"
 FLAT_NORMAL = "/Engine/EngineMaterials/DefaultNormal"
+# Blanc par défaut de la carte rugosité/métal : linéaire et en TC_MASKS comme les cartes importées (import_models.py
+# les passe en TC_MASKS). WhiteSquareTexture est sRGB : avec lui le maître ne compile pas (« Default Material »).
+WHITE_MASKS = MAT_DIR + "/T_BS_BlancMasques"
 
 
 # --- Matériau maître ---------------------------------------------------------------------------------------------
@@ -57,6 +61,16 @@ def _mul(mat, a, b, x, y, a_out="", b_out=""):
     return m
 
 
+def white_masks():
+    """Copie de WhiteSquareTexture en linéaire / TC_MASKS (créée une fois)."""
+    if not unreal.EditorAssetLibrary.does_asset_exist(WHITE_MASKS):
+        tex = unreal.EditorAssetLibrary.duplicate_asset(WHITE, WHITE_MASKS)
+        tex.set_editor_property("srgb", False)
+        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+        unreal.EditorAssetLibrary.save_loaded_asset(tex)
+    return WHITE_MASKS
+
+
 def build_master(name, two_sided):
     path = "{}/{}".format(MAT_DIR, name)
     if unreal.EditorAssetLibrary.does_asset_exist(path):
@@ -65,7 +79,7 @@ def build_master(name, two_sided):
     mat.set_editor_property("two_sided", two_sided)
 
     color = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
-    linear = unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
+    masks = unreal.MaterialSamplerType.SAMPLERTYPE_MASKS
     normal = unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL
 
     # Couleur : texture × facteur glTF, désaturée (Saturation 1 = telle quelle), × teinte × luminosité.
@@ -85,7 +99,7 @@ def build_master(name, two_sided):
     MEL.connect_material_property(final_color, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
     # Rugosité (vert) et métal (bleu) de la carte glTF, × facteurs glTF × échelles du look.
-    rm = _tex(mat, "MetallicRoughness", WHITE, linear, -1400, 150)
+    rm = _tex(mat, "MetallicRoughness", white_masks(), masks, -1400, 150)
     rough_f = _scalar(mat, "RoughnessFactor", 1.0, -1100, 350)
     rough_s = _scalar(mat, "RoughnessScale", 1.0, -1100, 450)
     rough = _mul(mat, _mul(mat, rm, rough_f, -900, 150, "G", ""), rough_s, -700, 150)

@@ -51,14 +51,17 @@ exporté depuis la scène Godot `chr_fantassin_tripo.tscn` par `tools/export_fan
 |---|---|---|
 | 1. Préparer | `powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1` | `BestSlayer\SourceArt\` (hors Git) |
 | 2. Importer + contrôler | `UnrealEditor-Cmd.exe <uproject> -run=pythonscript -script=<abs>\unreal\tools\import_models.py -unattended -stdout` | `/Game/BestSlayer/Models/…`, `Saved\import-modeles.json` |
-| 3. Matériaux | même commande avec `setup_materials.py` | `M_BS_Personnage`, `MI_<modèle>_<slot>`, `Saved\materiaux-modeles.json` |
-| 4. Captures | `UnrealEditor.exe <uproject> -ExecutePythonScript=<abs>\unreal\tools\capture_models.py` | `Saved\Captures\modeles\*.png` |
+| 3. Matériaux | même commande avec `setup_materials.py`, plus `-AllowCommandletRendering` (obligatoire en 5.9) | `M_BS_Personnage`, `MI_<modèle>_<slot>`, `Saved\materiaux-modeles.json` |
+| 4. Captures | `UnrealEditor.exe <uproject> -NoLiveCoding -ExecCmds="py <abs>/unreal/tools/capture_models.py"` (l'éditeur s'ouvre puis se ferme seul ; GPU partagé : voir l'en-tête du script pour les `-dpcvars` sans ray tracing) | `Saved\Captures\modeles\*.png` |
 
 Règles :
 - **Échelle** : assets à l'échelle 1 du GLB (1 m glTF = 100 cm). L'échelle du jeu (`models.json > game_scale` :
   `stature.scale` du héros, `contremaitre.model.scale` = 3,15) est appliquée par le code au composant, jamais
   dans l'asset : une seule source, les JSON.
-- **Pivot** aux pieds (bas du maillage à z = 0), contrôlé à ±2 cm ; **hauteur** contrôlée à ±5 %.
+- **Pivot** aux pieds (bas du maillage à z = 0), contrôlé à ±2 cm ; **hauteur** contrôlée à ±5 %. Le GLB du Fantassin
+  exporté par Godot a une pose de liaison différente de la pose de repos : `glb_rest_pose.py` (lancé par
+  `prepare-models.ps1`) les fait coïncider, sinon Unreal le pose enfoncé de 86 cm.
+- **Sens** : les GLB importés regardent +Y d'Unreal ; le code tourne le maillage de -90° pour un acteur orienté +X.
 - **Clips** : `required_clips` = ceux que le jeu joue ; noms du Fantassin `<bibliothèque>__<clip>` et
   correspondance pièce du kit → clip dans `SourceArt\characters\chr_fantassin_tripo_jeu.clips.json`
   (durées, boucles, instant d'impact).

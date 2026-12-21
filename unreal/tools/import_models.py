@@ -63,14 +63,35 @@ def describe(asset):
     return info
 
 
+def gltf_pipelines():
+    """Pipelines glTF du moteur, réglés en mémoire (l'asset du moteur n'est pas enregistré) : les morceaux d'un même
+    squelette et les maillages accrochés aux os (épée, lames du Fantassin) forment UN SkeletalMesh, comme dans
+    Godot. AssetImportTask garde DO_NOT_COMBINE en 5.9 : le Fantassin sortait en 2 SkeletalMesh + 1 StaticMesh."""
+    assets = unreal.load_asset("/Interchange/Pipelines/DefaultGLTFAssetsPipeline")
+    assets.get_editor_property("mesh_pipeline").set_editor_property(
+        "combine_skeletal_meshes_behavior", unreal.InterchangeCombineSkeletalMeshesBehavior.BY_SKELETON)
+    assets.get_editor_property("common_meshes_properties").set_editor_property(
+        "convert_statics_in_bone_hierarchy_to_skeletals", True)
+    pipelines = []
+    for path in ("/Interchange/Pipelines/DefaultGLTFAssetsPipeline.DefaultGLTFAssetsPipeline",
+                 "/Interchange/Pipelines/DefaultGLTFPipeline.DefaultGLTFPipeline"):
+        soft = unreal.SoftObjectPath()
+        soft.import_text(path)
+        pipelines.append(soft)
+    return pipelines
+
+
 def import_glb(source, destination):
-    task = unreal.AssetImportTask()
-    task.set_editor_property("filename", source)
-    task.set_editor_property("destination_path", destination)
-    task.set_editor_property("automated", True)
-    task.set_editor_property("replace_existing", True)
-    task.set_editor_property("save", True)
-    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    # Réimport propre : les assets d'un import précédent (autre découpage, autres noms) ne doivent pas rester.
+    if unreal.EditorAssetLibrary.does_directory_exist(destination):
+        unreal.EditorAssetLibrary.delete_directory(destination)
+    params = unreal.ImportAssetParameters()
+    params.set_editor_property("is_automated", True)
+    params.set_editor_property("replace_existing", True)
+    params.set_editor_property("override_pipelines", gltf_pipelines())
+    manager = unreal.InterchangeManager.get_interchange_manager_scripted()
+    manager.import_asset(destination, unreal.InterchangeManager.create_source_data(source), params)
+    unreal.EditorAssetLibrary.save_directory(destination, only_if_is_dirty=False, recursive=True)
 
 
 def fix_texture(info):
@@ -97,9 +118,13 @@ def fix_texture(info):
     return changed or None
 
 
-def clip_name(asset_name, mesh_name):
-    """Unreal préfixe parfois le clip par le nom du maillage ou du squelette : on compare sur la fin du nom."""
-    for prefix in (mesh_name + "_Anim_", mesh_name + "_", "Anim_"):
+def clip_name(asset_name, mesh_name, file_name=""):
+    """Unreal préfixe le clip par le nom du maillage, ou (Interchange glTF 5.9) par le nom du fichier collé sans
+    séparateur (« enm_tank_tripo_rigidle ») : on retire ces préfixes avant de comparer."""
+    prefixes = [mesh_name + "_Anim_", mesh_name + "_", "Anim_"]
+    if file_name:
+        prefixes += [file_name + "_Anim_", file_name + "_", file_name]
+    for prefix in prefixes:
         if asset_name.startswith(prefix):
             return asset_name[len(prefix):]
     return asset_name
@@ -122,7 +147,7 @@ def check(model, entry):
     }
     min_z = mesh.get("min_z_cm", 999)
     checks["pivot"] = {"verdict": "ok" if abs(min_z) <= PIVOT_TOLERANCE_CM else "a_verifier", "bas_du_maillage_cm": min_z}
-    clips = {clip_name(a["name"], mesh["name"]): a for a in entry["assets"] if a["class"] == "AnimSequence"}
+    clips = {clip_name(a["name"], mesh["name"], os.path.basename(model["path"])): a for a in entry["assets"] if a["class"] == "AnimSequence"}
     entry["animations"] = {k: v.get("length_s") for k, v in sorted(clips.items())}
     missing = [c for c in model.get("required_clips", []) if not any(k == c or k.endswith("_" + c) for k in clips)]
     checks["clips"] = {"verdict": "ok" if not missing else "a_verifier", "importes": len(clips), "manquants": missing}
