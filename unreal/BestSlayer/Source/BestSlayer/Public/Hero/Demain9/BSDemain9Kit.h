@@ -59,8 +59,6 @@ struct BESTSLAYER_API FBSDemain9Input
 	/** Tangage visé (degrés, positif = vers le haut) : le secteur du combo s'incline vers le viseur. */
 	float AimPitchDeg = 0.f;
 	bool bGrounded = true;
-	/** Le dash a buté contre un mur au tick précédent (`is_on_wall`). */
-	bool bOnWall = false;
 	/** Pieds du héros (m). */
 	FVector Position = FVector(0, 0, 0);
 	/** Vitesse réellement gardée par le mouvement (m/s). */
@@ -74,6 +72,12 @@ struct BESTSLAYER_API FBSDemain9Move
 	FVector Velocity = FVector(0, 0, 0);
 	bool bOverrideZ = false;
 	bool bJumped = false;
+	/**
+	 * Fin du voyage de l'ultime : le héros est posé au point d'incantation sans collision (Godot `global_position =`),
+	 * le composant le téléporte en TeleportTo (m, pieds).
+	 */
+	bool bTeleport = false;
+	FVector TeleportTo = FVector(0, 0, 0);
 };
 
 /** Événements du tick, pour l'animation, les sons, les VFX et le HUD (positions en mètres). */
@@ -84,6 +88,8 @@ enum class EBSDemain9Event : uint8
 	/** Tick actif d'un coup (Dir = axe du secteur, HalfAngleDeg, Reach, PitchDeg ; bDisc = cible collée). */
 	SwingActive,
 	SwingEnd,
+	/** Orbes ennemies renvoyées par un coup d'épée (Count) : son « reflect ». */
+	OrbReflected,
 	/** Coup, ruée ou charge coupé avant sa fin : l'animation de coup s'arrête. */
 	AttackCancelled,
 	DashStart,
@@ -264,6 +270,12 @@ public:
 	/** Réapparition : PV pleins, tout remis à zéro (la jauge est gardée, comme Godot). */
 	void Reset();
 
+	/**
+	 * Un coup de ce héros a interrompu une préparation ennemie par son recul (F7, `Combat.events().interrupted`) :
+	 * gain « interrupt » de la jauge. Le Contre-temps (retour à l'ancre) le compte lui-même.
+	 */
+	void NotifyInterrupted();
+
 	// --- Lecture (HUD, animation, tests) ---
 	const FBSHeroBody& GetBody() const { return Body; }
 	FBSHeroBody& GetBody() { return Body; }
@@ -357,6 +369,7 @@ private:
 	// --- Combo (hero_attack.gd) ---
 	void RequestAttack(const FBSDemain9Input& In, IBSHeroWorld& World);
 	void StartSwing(const FBSDemain9Input& In);
+	void ResetState();
 	void ProcessSwing(const FBSDemain9Input& In, IBSHeroWorld& World);
 	void DealHits(int32 K, int32 N, IBSHeroWorld& World);
 	void CancelAttack();
@@ -422,6 +435,11 @@ private:
 	// --- Déplacement ---
 	bool CanJump(bool bGrounded) const;
 	void ProcessMovement(const FBSDemain9Input& In, bool bJumpPressed);
+	void DoJump();
+	void ProcessDash();
+	void SetMark(uint64 Id, double Until, IBSHeroWorld& World);
+	float AnchorDuration() const;
+	void UpdateFacing(const FBSDemain9Input& In);
 
 	FBSDemain9Config Config;
 	FBSHeroBody Body;
@@ -496,6 +514,8 @@ private:
 
 	// Ultime
 	int32 UltWindupTicks = -1;
+	/** Invulnérabilité après le départ de l'ultime (`hurt_ticks` = invulnerability − windup), tenue par le kit. */
+	int32 PostUltIframes = 0;
 	bool bUltReturn = false;
 	FVector UltOrigin = FVector(0, 0, 0);
 	TArray<uint64> UltTargets;

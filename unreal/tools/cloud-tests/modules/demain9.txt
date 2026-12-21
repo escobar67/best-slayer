@@ -1,0 +1,15 @@
+# Module demain9 (BestSlayer.Demain9.*) : kit de Demain-9 en logique pure (Hero/Demain9/), fil « Porter Demain-9 ».
+# Fixture : demain9.fixture.sh (mêmes JSON aplatis que heros_commun). Dépendances : base commune des héros, combat.
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSAttackRunner.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSFeedbackModels.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Combat/BSHeroCombat.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Hero/Common/BSHeroBody.cpp
+Private/Hero/Common/BSUltimateGauge.cpp
+Private/Hero/Demain9/BSDemain9Config.cpp
+Private/Hero/Demain9/BSDemain9Kit.cpp
+Private/Tests/BSDemain9Test.cpp
