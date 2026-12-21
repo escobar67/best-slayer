@@ -35,6 +35,8 @@ var _batch_total := 0
 var _batch_done := 0
 ## Offre affichée (null si aucune) : {"kind", "level", "id", "items"}
 var current: Dictionary = {}
+## Titre imposé par le mode (Manches de la Faille : « OFFRES DE MANCHE »), à la place de « NIVEAU n ! ». Vide : titre normal.
+var title_override := ""
 
 ## Demande envoyée au serveur et pas encore confirmée : "" | "choice" | "reroll"
 var pending_request := ""
@@ -167,7 +169,9 @@ func title() -> String:
 	if current.is_empty():
 		return ""
 	var base: String = ""
-	if str(current["kind"]) == KIND_BOSS:
+	if title_override != "":
+		base = title_override
+	elif str(current["kind"]) == KIND_BOSS:
 		base = str(TranslationServer.translate("RÉCOMPENSE DU BOSS !"))
 	else:
 		base = str(TranslationServer.translate("NIVEAU %d !")) % int(current["level"])

@@ -502,6 +502,70 @@ plupart des coups touchent des monstres. Le classé (système 32) exigera un ser
   de 15 % des PV du Fanal par minute avant la mort subite (plafond de F-P9). Aucune aide qui récompense le fait de
   perdre exprès.
 
+### D7. Mode Manches de la Faille : règles (2026-12-20)
+
+**Statut :** choix de Juan David du 2026-12-20 (option B du comparatif, Claude Doc « Mode PvP pour Best Slayer »),
+codé en plus du Débordement, qui reste tel quel. Valeurs revues par un game designer et un concepteur de systèmes
+extérieurs (2026-12-20). C'est le mode 3 de D1 (« Manches courtes »), enrichi d'une Faille qui se referme, d'une Braise
+au centre et d'un Gardien. Réglages : `pvp.json > modes.manches` ; règles pures : `manches_rules.gd` ; directeur :
+`manches_director.gd` ; interface : `manches_hud.gd` ; arène : `src/levels/pvp/manches_arena.tscn` (cour de La
+Fonderie telle quelle).
+
+**Boucle.** 2v2 en manches courtes, première équipe à `rounds_to_win` (4) manches. Une manche : intro (3 s, héros
+figés à leur départ, face à face à x = ±12 m, écartés de 5 m) → combat → fin de manche (4 s) → préparation (18 s, ou 4 s si toutes les
+offres sont choisies) → manche suivante. Entre deux manches, tout le monde revient à son départ, PV pleins.
+
+**Règles d'une manche (F-M1 à F-M6) :**
+- **R1. Pas de réapparition.** Un héros mort reste à terre jusqu'à la fin de la manche. Exception : **un relèvement
+  par équipe et par manche** (stèle, un allié 2 s à moins de 2 m, chaque coup reçu par le sauveteur ajoute 0,75 s ;
+  retour à 50 % des PV), jamais après 30 s de combat.
+- **R2. La Faille se referme.** Cercle de 18 m de rayon jusqu'à 12 s, puis jusqu'à 7 m à 40 s (rideau violet vertical,
+  jamais de cercle au sol). Dehors : 7 % des PV max par seconde, +0,4 point par seconde de fermeture, par pas de
+  0,25 s, sans armure. Annonce 5 s avant.
+- **R3. La Braise du centre** s'allume à 20 s. Une équipe **seule** à moins de 3,5 m la remplit en 5 s (×1,25 plus
+  vite à deux) ; les deux équipes : figée ; personne : retombe de 15 % par seconde. L'équipe qui la remplit gagne la
+  manche. Se tenir sur la Braise adverse la vide au moins aussi vite qu'elle retombe seule.
+- **R4. Le Gardien.** À 10 s, un Tank élite neutre (PV ×1,2), nommé « Gardien de la Faille », sort à 10 m du centre, au nord ou au sud selon la
+  manche (loin des deux départs). L'équipe qui l'achève gagne +15 % de dégâts pendant 12 s. Ni XP ni butin.
+- **R5. Prolongation.** À 45 s : la Braise se prend en 3 s et ne retombe plus, la Faille blesse de 10 points de plus par
+  seconde. Après 15 s de prolongation : l'équipe à la plus grande part de PV gagne (écart < 2 % : manche nulle).
+- **R6. Verdict, dans l'ordre :** les deux équipes tombent ensemble = manche nulle ; une équipe éliminée = perdue ;
+  Braise pleine ; fin de prolongation.
+
+**Rythme (revue AAA du 2026-12-21).** Un 2v2 se règle en 15 à 25 s (temps pour tuer de 1,8 à 7,2 s selon A1, 4 s
+pour se rejoindre) : la première version (manche de 75 s, Faille à 30 s, Gardien à 35 s, Braise à 40 s) arrivait après
+la fin du combat. Les objectifs tombent maintenant pendant le combat (Gardien 10 s, Faille 12 s, Braise 20 s), sur le
+modèle des manches de 40 s du mode Gunfight de CoD. Cible à mesurer en partie d'essai : manche médiane de 30 s.
+
+**Match (F-M4).** Première à 4. Après 7 manches, la meilleure équipe gagne ; à égalité, on rejoue jusqu'à ce qu'une
+équipe mène : jamais de match nul. Une manche nulle ne donne aucun point.
+
+**Offres (F-M5).** 2 offres avant la manche 1, puis 1 à chaque joueur, gagnant ou perdant (pas de bonus au perdant :
+la revue systèmes montre qu'à 3-0, ×2 offres au perdant le rendait favori). Revue AAA du 2026-12-21 (modèle : Arena de LoL) : une
+seule rareté par préparation, tirée dans un flux commun, la même pour les quatre joueurs (`offers.shared_rarity`) ;
+une seule relance par match (`offers.rerolls`). La réserve se range à l'intro (les offres non prises reviennent à la
+préparation suivante). Pas d'XP ni d'offre de montée de niveau
+dans ce mode. La réserve s'ouvre seule au début de la préparation.
+
+**Interface (revue AAA du 2026-12-21).** Nom et barre de vie (traînée claire) au-dessus de chaque autre héros, à la
+couleur de son équipe, écartés en hauteur quand ils se touchent (les noms 3D de la coop sont masqués) ; barres de vie
+des quatre héros de part et d'autre de la plaque ; intro en face-à-face (« Vous + Sévère VS Brèche + Demain-9 »),
+sans chrono en double ; coup décisif d'une élimination : gel des deux corps 220 ms, secousse, éclair à la couleur du
+vainqueur, impact sonore, puis la bannière 0,45 s plus tard (jamais `Engine.time_scale`, ADR-0005) ; Gardien nommé
+« Gardien de la Faille », repéré en violet, bonus affiché sous la plaque avec son temps restant ; balle de match :
+bord de la plaque qui bat et ligne permanente ; couronne de petites flammes debout au bord de la zone de la Braise
+(pas de cercle au sol) ; sons propres au mode (`audio.json > manches_*`, provisoires). Réglages :
+`hud.json > manches_hud`.
+
+**Interface (première version).** Plaque du haut (score en grand + une barrette par manche, numéro de manche, chrono de la phase, état de
+la Faille), barrettes des héros vivants, jauge de la Braise, bannières (Manche n, Combattez, Manche gagnée / perdue
+avec la raison, Balle de match, Gardien, Prolongation, Allié relevé), compte à rebours 3-2-1, voile violet au bord
+de l'écran hors de la Faille, repère au-dessus de chaque autre héros (allié froid, adversaire chaud). Écran de fin :
+le même que le Débordement, avec « Manches 4 / 4 » et le détail élimination / Braise / prolongation.
+
+**Hors de cette première version :** partie en ligne (invité réseau) ; plancher de rareté des offres du perdant et
+réduction des cartes de PV dans ce mode (`offer_stat_mult`, revue systèmes) : à mesurer d'abord en partie d'essai.
+
 ## Formulas
 
 Toutes les formules marquées « P- » ne s'appliquent qu'aux coups **d'un héros sur un héros adverse**. Ticks à 60 Hz.

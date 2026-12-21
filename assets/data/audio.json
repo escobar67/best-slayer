@@ -392,6 +392,13 @@
 		"pvp_lobby_swap": {"files": ["hero_hover_1.wav", "hero_hover_2.wav", "hero_hover_3.wav"], "bus": "Interface", "volume_db": -15.0, "priority": 3, "ui": true},
 		"pvp_lobby_fuse": {"files": ["pvp_lobby_fuse_1.ogg"], "bus": "Interface", "volume_db": -10.0, "priority": 3, "ui": true, "pitch_var": 0.08},
 		"pvp_lobby_horn": {"files": ["pvp_lobby_horn_1.ogg"], "bus": "Interface", "volume_db": -4.0, "priority": 1, "ui": true},
+		"manches_intro": {"files": ["stage_start_1.wav"], "bus": "Interface", "volume_db": -8.0, "priority": 1, "ui": true, "pitch": 0.85},
+		"manches_fight": {"files": ["pvp_lobby_horn_1.ogg"], "bus": "Interface", "volume_db": -4.0, "priority": 1, "ui": true},
+		"manches_final_blow": {"files": ["pvp_fanal_destroyed_1.wav"], "bus": "Effets", "volume_db": -3.0, "priority": 1},
+		"manches_round_won": {"files": ["victory_1.wav"], "bus": "Interface", "volume_db": -5.0, "priority": 1, "ui": true},
+		"manches_round_lost": {"files": ["pvp_defeat_1.wav"], "bus": "Interface", "volume_db": -5.0, "priority": 1, "ui": true},
+		"manches_match_point": {"files": ["pvp_breach_open_1.wav"], "bus": "Interface", "volume_db": -5.0, "priority": 1, "ui": true},
+		"manches_gardien_slain": {"files": ["pvp_breach_close_1.wav"], "bus": "Effets", "volume_db": -4.0, "priority": 1},
 		"level_up": {
 			"volume_db": -0.2,
 			"bus": "Interface",

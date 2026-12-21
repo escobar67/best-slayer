@@ -13,6 +13,10 @@ const Rules := preload("res://src/gameplay/pvp/pvp_combat_rules.gd")
 ## Débordement : faux hors des Brèches (GDD D2 R5, seule fenêtre de combat entre héros) ; posé par le directeur du mode,
 ## vrai partout ailleurs (scène d'essai sans arène coupée).
 static var duels_open := true
+## Réglages de combat propres au mode en cours (`pvp.json > modes.<mode>.combat_override`), posés par son directeur
+## et retirés à sa sortie : ils remplacent clé par clé `pvp.json > combat` (les Manches tuent moins vite que le
+## Débordement). Vide : réglages communs.
+static var mode_override: Dictionary = {}
 ## Débordement en ligne, hôte (lot 10) : fenêtre de duel jugée au tick que voyait un invité pour SON coup direct de ce
 ## tick (`judge_at`, posé par `pvp_rewind.gd`) : [identifiant du héros, tick de la partie, fenêtre ouverte].
 static var _judged: Array = []
@@ -67,7 +71,7 @@ static func is_duel(packet: RefCounted, target: Object) -> bool:
 ## Dégâts retenus (entiers pour l'instant, minimum 1 si quelque chose passe) d'un coup héros → héros dont le chemin PvE
 ## a donné `pve_final`. `tick` : tick de simulation courant. Le serveur seul appelle cette fonction.
 static func final_damage(packet: RefCounted, target: Object, pve_final: float, tick: int) -> int:
-	var cfg: Dictionary = GameData.get_domain("pvp").get("combat", {})
+	var cfg := _cfg()
 	var src := packet.get("source") as Node
 	var attacker := str(src.get("hero_id")) if src.get("hero_id") != null else ""
 	var victim := str(target.get("hero_id")) if target.get("hero_id") != null else ""
@@ -76,7 +80,8 @@ static func final_damage(packet: RefCounted, target: Object, pve_final: float, t
 	var ultimate := _is_ultimate(src, str(packet.get("tag")))
 	var salvo: Object = _salvo(target, src, str(packet.get("tag")), tick, ultimate, cfg)
 	var kept: float = salvo.add(scaled, max_health, ultimate, cfg)
-	var burst: Object = _burst(target)
+	# plafond par victime (commun) ou par attaquant (`burst_cap_scope` « attacker » : à deux, on tue deux fois plus vite)
+	var burst: Object = _burst(target, src if str(cfg.get("burst_cap_scope", "victim")) == "attacker" else null)
 	kept = burst.admit(kept, tick, max_health, cfg)
 	salvo.admitted += kept
 	if bool(cfg.get("fractional_health", true)):
@@ -158,7 +163,12 @@ static func hit_control(victim: Object, base_stagger: int, knockback: float, dam
 
 
 static func _cfg() -> Dictionary:
-	return GameData.get_domain("pvp").get("combat", {})
+	var base: Dictionary = GameData.get_domain("pvp").get("combat", {})
+	if mode_override.is_empty():
+		return base
+	var merged := base.duplicate()
+	merged.merge(mode_override, true)
+	return merged
 
 
 static func _controls(victim: Object, tick: int, cfg: Dictionary) -> Array:
@@ -205,7 +215,7 @@ static func crit_keep_chance(packet: RefCounted) -> float:
 ## C = 1 + κ × (crit_damage − 1), κ = `pvp.json > combat.crit_damage_ratio` (1 = comme en PvE). Exemple : ×2, κ 0,5 → ×1,5.
 static func duel_crit_damage(crit_damage: float, cfg: Dictionary = {}) -> float:
 	if cfg.is_empty():
-		cfg = GameData.get_domain("pvp").get("combat", {})
+		cfg = _cfg()
 	return 1.0 + float(cfg.get("crit_damage_ratio", 1.0)) * (crit_damage - 1.0)
 
 
@@ -214,10 +224,17 @@ static func _is_ultimate(src: Node, tag: String) -> bool:
 	return gauge != null and tag != "" and (gauge.get("ultimate_tags") as Array).has(tag)
 
 
-static func _burst(target: Object) -> Object:
-	if not target.has_meta("pvp_burst"):
-		target.set_meta("pvp_burst", Rules.BurstWindow.new())
-	return target.get_meta("pvp_burst")
+static func _burst(target: Object, attacker: Object = null) -> Object:
+	if attacker == null:
+		if not target.has_meta("pvp_burst"):
+			target.set_meta("pvp_burst", Rules.BurstWindow.new())
+		return target.get_meta("pvp_burst")
+	var windows: Dictionary = target.get_meta("pvp_burst_by", {})
+	var key := attacker.get_instance_id()
+	if not windows.has(key):
+		windows[key] = Rules.BurstWindow.new()
+		target.set_meta("pvp_burst_by", windows)
+	return windows[key]
 
 
 ## Salve en cours de cet attaquant sur cette victime pour cette étiquette de coup ; une nouvelle commence passé la fenêtre.

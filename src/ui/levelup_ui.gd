@@ -44,6 +44,9 @@ var rerolls_left: int:
 
 ## État de l'écran (file, offre courante, demande en vol, sélection)
 var model := LevelupModel.new()
+## Faux : la réserve ne s'ouvre jamais seule (ni à la mort, ni à l'arrivée d'une offre). Les Manches de la Faille
+## l'ouvrent elles-mêmes à la boutique (`manches_hud.gd`) : jamais de cartes par-dessus un combat en cours.
+var auto_open := true
 
 ## Compatibilité (tests, autres écrans) : offre de boss affichée et objets de l'offre courante
 var _boss_offer: bool:
@@ -181,7 +184,8 @@ func _on_hero_died(hero: Node3D) -> void:
 	if hero != _player:
 		return
 	if not _solo():
-		_open_band_if_dead.call_deferred()   # règle 4 : la réserve s'ouvre seule à la mort, même pendant un boss
+		if auto_open:
+			_open_band_if_dead.call_deferred()   # règle 4 : la réserve s'ouvre seule à la mort, même pendant un boss
 		return
 	_open_if_allowed.call_deferred()
 
@@ -200,7 +204,16 @@ func _on_offer_reserved(slot: int, offer_id: int) -> void:
 	if _open and _band:
 		_refresh_header()
 		return
-	_open_band_if_dead.call_deferred()
+	if auto_open:
+		_open_band_if_dead.call_deferred()
+
+
+## Ouvre la réserve en bande si elle n'est pas vide et rien n'est ouvert (Manches de la Faille : début de boutique,
+## `manches_hud.gd`). Sans effet en solo.
+func open_reserve(title := "") -> void:
+	model.title_override = title
+	if not _open and not _solo() and _reserve_count() > 0:
+		_open_band()
 
 
 func _open_band_if_dead() -> void:

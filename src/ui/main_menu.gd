@@ -38,6 +38,8 @@ const PvpLobbyScreen := preload("res://src/ui/pvp_lobby_screen.gd")
 const PvpLobbyModel := preload("res://src/ui/pvp_lobby_model.gd")
 ## Arène du mode Débordement (PvP 2v2), lancée depuis le salon.
 const PVP_ARENA := "res://src/levels/pvp/debordement_arena.tscn"
+## Arène des Manches de la Faille (PvP 2v2 en manches, GDD multijoueur-pvp D7).
+const MANCHES_ARENA := "res://src/levels/pvp/manches_arena.tscn"
 const SWORD_MODEL := preload("res://assets/models/weapons/wpn_epee_fantassin.glb")
 
 var _resume_button: Button
@@ -121,6 +123,7 @@ var _preview_art: TextureRect
 var _net_panel: VBoxContainer
 ## Entrée « Débordement (2v2) » et son salon local (plan PvP lot 6).
 var _pvp_button: Button
+var _manches_button: Button
 var _pvp_lobby: Control
 
 
@@ -196,6 +199,10 @@ func _ready() -> void:
 	_pvp_button = _button(tr("menu.debordement"), _open_pvp_lobby)
 	_pvp_button.name = "PvpButton"
 	box.add_child(_pvp_button)
+	# Manches de la Faille (PvP 2v2 en manches, 2026-12-20) : même salon, autre arène
+	_manches_button = _button(tr("menu.manches"), _open_pvp_lobby.bind(true, "manches"))
+	_manches_button.name = "ManchesButton"
+	box.add_child(_manches_button)
 	box.add_child(_button(tr("pause.options"), func() -> void:
 			_main_box.visible = false
 			_options.visible = true
@@ -298,7 +305,7 @@ func _ready() -> void:
 	_pvp_lobby.connect("closed", func() -> void:
 		MatchSettings.pvp_roster = []   # plus de partie en vue : l'arène lancée seule reprend ses valeurs d'essai
 		_main_box.visible = true
-		_pvp_button.grab_focus())
+		(_manches_button if str(MatchSettings.pvp_mode) == "manches" else _pvp_button).grab_focus())
 	# Salon ouvert : plus d'illustration plein écran derrière (ni le héros peint), seulement le fond uni et son voile
 	_pvp_lobby.visibility_changed.connect(func() -> void: _backdrop.visible = not _pvp_lobby.visible)
 	# Règle du mode en une ligne, en bas à droite, quand l'entrée « Débordement (2v2) » a le focus
@@ -316,8 +323,13 @@ func _ready() -> void:
 	pvp_hint.visible = false
 	_pvp_button.focus_entered.connect(func() -> void: pvp_hint.visible = _main_box.visible)
 	_pvp_button.focus_exited.connect(func() -> void: pvp_hint.visible = false)
+	_manches_button.focus_entered.connect(func() -> void:
+		pvp_hint.text = tr("menu.manches_hint")
+		pvp_hint.visible = _main_box.visible)
+	_manches_button.focus_exited.connect(func() -> void: pvp_hint.visible = false)
+	_pvp_button.focus_entered.connect(func() -> void: pvp_hint.text = tr("menu.debordement_hint"))
 	_main_box.visibility_changed.connect(func() -> void:
-		pvp_hint.visible = _main_box.visible and _pvp_button.has_focus())
+		pvp_hint.visible = _main_box.visible and (_pvp_button.has_focus() or _manches_button.has_focus()))
 	_pvp_lobby.connect("launch_requested", _start_pvp)
 	# CA-02 : « Reprendre la partie » (s'il existe) a le focus à l'ouverture (navigation manette)
 	(_resume_button if _resume_button != null else _tutorial_button).grab_focus.call_deferred()
@@ -336,7 +348,7 @@ func _ready() -> void:
 	if str(MatchSettings.menu_screen) == "pvp_lobby":
 		MatchSettings.menu_screen = ""
 		if _main_box.visible:
-			_open_pvp_lobby(false)
+			_open_pvp_lobby(false, str(MatchSettings.pvp_mode))
 	# Lancement par la ligne de commande (`-- --net=host`, `-- --net=join:IP`, `--bot`) : seulement dans le jeu, et pas au
 	# retour d'une partie en ligne (session restée ouverte : son salon vient d'être rouvert)
 	if get_tree().current_scene == self and (session == null or not bool(session.call("is_online"))):
@@ -1062,7 +1074,8 @@ func _start(mode: String, seed: int) -> void:
 
 
 ## Ouvre le salon 2v2 du Débordement : le héros du joueur en emplacement 1 (parmi ses héros débloqués), trois bots.
-func _open_pvp_lobby(with_sound := true) -> void:
+func _open_pvp_lobby(with_sound := true, mode := "debordement") -> void:
+	MatchSettings.pvp_mode = mode
 	if with_sound:
 		Audio.play("menu_mode_pick")
 	_skip_intro()
@@ -1082,7 +1095,8 @@ func _open_pvp_lobby(with_sound := true) -> void:
 func _start_pvp(players: Array, choices: Dictionary) -> void:
 	NetSession.use_offline(get_tree())
 	_apply_pvp_settings(players, choices)
-	LoadingScreen.launch(get_tree(), PVP_ARENA, PvpLobbyModel.loading_info(players))
+	var arena := MANCHES_ARENA if str(MatchSettings.pvp_mode) == "manches" else PVP_ARENA
+	LoadingScreen.launch(get_tree(), arena, PvpLobbyModel.loading_info(players))
 
 
 ## Réglages d'une partie de Débordement lancée du salon (sans changer de scène). `choices` : choix bruts du salon,

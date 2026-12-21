@@ -109,3 +109,21 @@ func test_hero_hits_a_team_structure_at_full_damage() -> void:
 	assert_array(dealt).is_equal([100, 100, 100, 100, 100])
 	assert_int(structure.received).is_equal(500)
 	assert_bool(structure.has_meta("pvp_burst")).is_false()
+
+
+# Analyse du 2026-12-21 : réglages de combat d'un mode (Manches) et plafond de perte compté par attaquant.
+func test_mode_override_replaces_common_keys_and_is_cleared() -> void:
+	Hook.mode_override = {"damage_scale": 0.5}
+	var merged: Dictionary = Hook._cfg()
+	Hook.mode_override = {}
+	assert_float(float(merged["damage_scale"])).is_equal(0.5)
+	assert_float(float(Hook._cfg()["damage_scale"])).is_not_equal(0.5)
+
+
+func test_attacker_scope_gives_each_attacker_its_own_burst_window() -> void:
+	var a := _hero("rouge")
+	var c := _hero("rouge")
+	var b := _hero("bleu")
+	assert_object(Hook._burst(b, a)).is_not_same(Hook._burst(b, c))
+	assert_object(Hook._burst(b, a)).is_same(Hook._burst(b, a))
+	assert_object(Hook._burst(b)).is_not_same(Hook._burst(b, a))

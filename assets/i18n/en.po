@@ -971,7 +971,7 @@ msgid "offer.indicator_boss_many"
 msgstr "★ OFFERS ×%d   [%s]   incl. %d from bosses"
 
 msgid "offer.band_waiting"
-msgstr "◆ waiting after: %d"
+msgstr "◆ %d more after this"
 
 msgid "offer.band_hint_kb"
 msgstr "%s: switch  ·  %s or %s: take  ·  1 / 2 / 3  ·  %s held: reroll (%d)  ·  Esc: later"
@@ -5310,3 +5310,204 @@ msgstr "{curse}  {s} s"
 
 msgid "pvp.msg.overflow_line"
 msgstr "Our half is overflowing: our Beacon is losing health"
+
+msgid "manches.round_n"
+msgstr "Round {n}"
+
+msgid "manches.fight"
+msgstr "Fight"
+
+msgid "manches.shop"
+msgstr "Preparation"
+
+msgid "manches.offer_title"
+msgstr "Offers"
+
+msgid "manches.gardien_name"
+msgstr "Rift Warden"
+
+msgid "manches.versus"
+msgstr "{a}   VS   {b}"
+
+msgid "manches.you"
+msgstr "You"
+
+msgid "manches.gardien_buff_live"
+msgstr "Warden: +{pct}% damage · {s} s"
+
+msgid "manches.shop_hint"
+msgstr "Pick your offers before the round"
+
+msgid "manches.status_shop"
+msgstr "Both teams are gearing up"
+
+msgid "manches.status_closing"
+msgstr "The Rift is closing"
+
+msgid "manches.status_overtime"
+msgstr "Overtime: take the Ember"
+
+msgid "manches.rift_warn"
+msgstr "The Rift is about to close"
+
+msgid "manches.rift_warn_sub"
+msgstr "Stay behind the violet curtain"
+
+msgid "manches.braise_lit"
+msgstr "The Ember ignites"
+
+msgid "manches.braise_lit_sub"
+msgstr "Hold the centre alone to win the round"
+
+msgid "manches.braise"
+msgstr "Ember"
+
+msgid "manches.braise_contested"
+msgstr "Ember contested"
+
+msgid "manches.braise_ours"
+msgstr "We are taking the Ember"
+
+msgid "manches.braise_theirs"
+msgstr "They are taking the Ember"
+
+msgid "manches.gardien"
+msgstr "The Warden leaves the Rift"
+
+msgid "manches.gardien_sub"
+msgstr "Finish it for a damage bonus"
+
+msgid "manches.gardien_ours"
+msgstr "Warden slain"
+
+msgid "manches.gardien_theirs"
+msgstr "They slew the Warden"
+
+msgid "manches.gardien_buff"
+msgstr "+{pct}% damage for {s} s"
+
+msgid "manches.overtime"
+msgstr "Overtime"
+
+msgid "manches.overtime_sub"
+msgstr "The Ember is taken in a flash and no longer fades"
+
+msgid "manches.revived_ally"
+msgstr "Ally revived"
+
+msgid "manches.revived_enemy"
+msgstr "An enemy was revived"
+
+msgid "manches.match_point"
+msgstr "Match point"
+
+msgid "manches.match_point_us"
+msgstr "One round from victory"
+
+msgid "manches.match_point_them"
+msgstr "They are one round from victory"
+
+msgid "manches.round_won"
+msgstr "Round won"
+
+msgid "manches.round_lost"
+msgstr "Round lost"
+
+msgid "manches.round_draw"
+msgstr "Round drawn"
+
+msgid "manches.reason.elimination"
+msgstr "Enemy team eliminated"
+
+msgid "manches.reason.wipe"
+msgstr "Both teams fell"
+
+msgid "manches.reason.braise"
+msgstr "The Ember was taken"
+
+msgid "manches.reason.timeout"
+msgstr "Overtime over: remaining health decides"
+
+msgid "manches.downed_revive"
+msgstr "Revive {name}"
+
+msgid "manches.downed_execute"
+msgstr "Finish {name}"
+
+msgid "manches.downed_self"
+msgstr "Down"
+
+msgid "manches.downed_self_sub"
+msgstr "Your ally can revive you"
+
+msgid "manches.downed_self_exec"
+msgstr "An enemy is finishing you!"
+
+msgid "manches.next_braise"
+msgstr "Ember in {s} s"
+
+msgid "manches.next_rift"
+msgstr "The Rift closes in {s} s"
+
+msgid "manches.reason.elimination.won"
+msgstr "Enemy team eliminated"
+
+msgid "manches.reason.elimination.lost"
+msgstr "Your team fell"
+
+msgid "manches.reason.braise.won"
+msgstr "Your team took the Ember"
+
+msgid "manches.reason.braise.lost"
+msgstr "The enemy team took the Ember"
+
+msgid "manches.reason.timeout.won"
+msgstr "Time up: your team has more health"
+
+msgid "manches.reason.timeout.lost"
+msgstr "Time up: the enemy team has more health"
+
+msgid "manches.reason.wipe.won"
+msgstr "Both teams fell"
+
+msgid "manches.reason.wipe.lost"
+msgstr "Both teams fell"
+
+msgid "manches.why.elimination"
+msgstr "Elimination"
+
+msgid "manches.why.braise"
+msgstr "Ember taken"
+
+msgid "manches.why.timeout"
+msgstr "Time up"
+
+msgid "manches.why.wipe"
+msgstr "Double down"
+
+msgid "menu.manches"
+msgstr "Rift Rounds (2v2)"
+
+msgid "menu.manches_hint"
+msgstr "2 versus 2 in short rounds. First team to win 4 rounds."
+
+msgid "pvp.end.rounds"
+msgstr "Rounds %d / %d"
+
+msgid "pvp.end.rounds_line"
+msgstr "Eliminations %d  ·  Embers taken %d  ·  Overtime finishes %d"
+
+msgid "pvp.end.reason.rounds_won"
+msgstr "Your team wins the rounds."
+
+msgid "pvp.end.reason.rounds_lost"
+msgstr "The enemy team wins the rounds."
+
+msgid "pvp.end.reason.rounds_draw"
+msgstr "Both teams are tied."
+
+msgid "Manches de la Faille (PvP)"
+msgstr "Rift Rounds (PvP)"
+
+msgid "manches.score_line"
+msgstr "{a} – {b}"

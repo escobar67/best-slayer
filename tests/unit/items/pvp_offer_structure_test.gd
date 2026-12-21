@@ -189,3 +189,23 @@ func test_duel_crit_is_one_and_a_half_instead_of_two() -> void:
 	assert_float(PvpHeroCombat.duel_crit_damage(2.0, {"crit_damage_ratio": 0.5})).is_equal_approx(1.5, 0.0001)
 	assert_float(PvpHeroCombat.duel_crit_damage(2.0, {"crit_damage_ratio": 1.0})).is_equal_approx(2.0, 0.0001)
 	assert_float(float(GameData.get_domain("pvp")["combat"]["crit_damage_ratio"])).is_equal_approx(0.5, 0.0001)
+
+
+## Manches de la Faille (revue AAA 2026-12-21) : rareté imposée pour tous ; ici « rare » pour les 3 cartes de chaque tirage.
+func test_forced_rank_gives_every_card_that_rarity_when_available() -> void:
+	for s in SEEDS:
+		# Act
+		var out := PvpItems.roll_level_offer(GameRng.new(s), {}, [], {"rank": 1}, _cat())
+		# Assert
+		for it: Dictionary in out["items"]:
+			assert_str(str(it["rarity"])).is_equal("rare")
+
+
+func test_forced_rank_falls_back_to_the_nearest_rarity() -> void:
+	for s in SEEDS:
+		var out := PvpItems.roll_level_offer(GameRng.new(s), {}, [], {"rank": 2}, _cat())
+		var rarities: Array = (out["items"] as Array).map(func(it: Dictionary) -> String: return str(it["rarity"]))
+		# seule l'attaque a une super rare ; la défense et la spéciale prennent la plus proche (rare)
+		assert_str(str(rarities[0])).is_equal("super_rare")
+		assert_str(str(rarities[1])).is_equal("rare")
+		assert_str(str(rarities[2])).is_equal("rare")

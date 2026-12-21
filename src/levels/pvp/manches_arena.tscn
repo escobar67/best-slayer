@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/levels/fonderie/fonderie_arena.tscn" id="1_fonderie"]
+[ext_resource type="Script" path="res://src/levels/pvp/manches_arena.gd" id="2_arena"]
+
+[node name="Arena" instance=ExtResource("1_fonderie")]
+script = ExtResource("2_arena")
+metadata/map_id = "fonderie"
+
+[node name="Player" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0.1, -1.75)

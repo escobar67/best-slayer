@@ -38,6 +38,9 @@ var pvp_roster: Array = []
 ## Choix bruts du salon 2v2 : {emplacement: id de héros ou « random »}. Relus quand le salon se rouvre (« Changer
 ## d'équipes » de l'écran de fin), bots « aléatoires » compris ; `pvp_roster` ne garde que les héros déjà tirés.
 var pvp_choices: Dictionary = {}
+## Mode PvP choisi à l'accueil : « debordement » ou « manches » (Manches de la Faille, GDD multijoueur-pvp D7). Relu
+## quand le salon se rouvre après une partie (bouton « Salon » de l'écran de fin).
+var pvp_mode := "debordement"
 ## Sous-écran que l'accueil ouvre à son arrivée, puis oublie : « pvp_lobby » (bouton « Salon » de l'écran de fin PvP).
 var menu_screen := ""
 ## Mode Entraînement (outil de test, `practice_rules.gd`) : arène sans vagues, panneau F1 pour invoquer les boss et

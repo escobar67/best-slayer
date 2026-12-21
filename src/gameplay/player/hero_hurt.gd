@@ -363,9 +363,12 @@ func on_damage(final: int, packet: RefCounted) -> void:
 		var control := PvpHeroCombat.hit_control(_h, stagger, knockback, dmg, PvpHeroCombat.match_tick(_h), salvo)
 		_h._duel_invuln_ticks = maxi(_h._duel_invuln_ticks, int(combat.get("i_frames_global", 0)))
 		if bool(control["light"]):
-			# Coup léger : dégâts seuls, éclair et son ; ni recul, ni étourdissement, ni attaque coupée
-			_h._flash(Color(1.0, 0.15, 0.1))
+			# Coup léger : dégâts, éclair blanc (le rouge est réservé au corps à corps des monstres), son et un court
+			# gel de la victime (`pvp.json > combat > duel_light_hitstop_ms`) ; ni recul, ni étourdissement, ni attaque coupée
+			_h._flash(duel_flash_color())
 			Audio.play("hurt", _h.global_position)
+			_h.add_shake(Feedback.trauma("hurt") * float(combat.get("duel_light_shake_share", 0.35)))
+			_h._hit_stop(int(combat.get("duel_light_hitstop_ms", 45)))
 			if _h.health <= 0.0:
 				_h._die()
 			return
@@ -383,10 +386,16 @@ func on_damage(final: int, packet: RefCounted) -> void:
 	if interrupt:
 		_h._cancel_attack()
 		_h._moves.cancel()
-	_h._flash(Color(1.0, 0.15, 0.1))
+	_h._flash(duel_flash_color() if duel else Color(1.0, 0.15, 0.1))
 	Audio.play("hurt", _h.global_position)
 	_h.add_shake(Feedback.trauma("hurt"))
 	_h._hit_stop(Feedback.ms("hurt"))
 	_h.hurt.emit(from, knockback)
 	if _h.health <= 0.0:
 		_h._die()
+
+
+## Éclair d'un coup reçu d'un héros adverse (PvP) : blanc chaud, jamais le rouge du corps à corps des monstres
+## (`pvp.json > combat > duel_flash_color`).
+static func duel_flash_color() -> Color:
+	return Color(str(GameData.get_domain("pvp").get("combat", {}).get("duel_flash_color", "#FFF1DC")))

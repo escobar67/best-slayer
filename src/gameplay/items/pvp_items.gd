@@ -67,9 +67,17 @@ static func draw_special(rng: RefCounted, cat: Dictionary, owned: Dictionary, ex
 			by_rarity[r] = []
 		(by_rarity[r] as Array).append(c)
 	var entries: Array = []
-	for r in RARITIES:
-		if by_rarity.has(r):
-			entries.append({"id": r, "weight": int(weights.get(r, 0))})
+	var forced := int(ctx.get("rank", -1))
+	if forced >= 0:
+		# rareté imposée (Manches) : la plus proche disponible, au-dessus d'abord
+		for i: int in range(forced, RARITIES.size()) + range(forced - 1, -1, -1):
+			if by_rarity.has(RARITIES[i]):
+				entries.append({"id": RARITIES[i], "weight": 1})
+				break
+	else:
+		for r in RARITIES:
+			if by_rarity.has(r):
+				entries.append({"id": r, "weight": int(weights.get(r, 0))})
 	if entries.is_empty() or rng == null:
 		return {}
 	var chosen: Variant = rng.call("pick_weighted", entries)
@@ -242,6 +250,8 @@ static func _roll_rank(rng: RefCounted, cat: Dictionary) -> int:
 ##   carte d'attaque est au moins rare quand `pity_misses` ≥ `pity_after` > 0 ;
 ## - `special_misses` (int) : offres de suite sans carte spéciale disponible ; à partir de `offer.special_fallback_after`
 ##   la place spéciale devient une carte de base de rareté +1 (avant : rareté tirée) ;
+## - `rank` (int, facultatif, ≥ 0) : rareté imposée aux cartes de base et à la spéciale (la plus proche disponible),
+##   la même pour tous les joueurs d'une préparation des Manches de la Faille ; la protection ne s'applique plus ;
 ## - `kit_items` (Array) : augments de kit proposables du héros (déjà filtrés : pas au maximum, stat pas bornée) ;
 ##   `kit_chance` (float) : `progression.json > kit_offer_chance`.
 ## Renvoie {"items": Array, "special": bool} (`special` faux : aucune carte spéciale n'était disponible).
@@ -256,14 +266,15 @@ static func roll_level_offer(rng: RefCounted, owned: Dictionary, picked: Array, 
 	# 1. Attaque (au moins rare sous protection), 2. défense
 	var pity_after := int(ctx.get("pity_after", 0))
 	var pity := pity_after > 0 and int(ctx.get("pity_misses", 0)) >= pity_after
+	var forced := int(ctx.get("rank", -1))
 	for slot in [SLOT_ATTACK, SLOT_DEFENSE]:
-		var min_rank := 1 if pity and slot == SLOT_ATTACK else 0
+		var min_rank := 1 if pity and slot == SLOT_ATTACK and forced < 0 else 0
 		var pool := _base_pool(cat, slot, totals, taken, min_rank)
 		if pool.is_empty() and min_rank > 0:
 			pool = _base_pool(cat, "", totals, taken, min_rank)   # aucune attaque rare : une autre carte rare ou mieux
 		if pool.is_empty():
 			pool = _base_pool(cat, "", totals, taken, 0)
-		var c := _draw_from(rng, cat, pool)
+		var c := _draw_from(rng, cat, pool, forced)
 		if not c.is_empty():
 			items.append(c)
 			taken.append(str(c["id"]))
@@ -276,7 +287,7 @@ static func roll_level_offer(rng: RefCounted, owned: Dictionary, picked: Array, 
 	var has_special := not special.is_empty()
 	if not has_special:
 		var bump := int(ctx.get("special_misses", 0)) + 1 >= int(offer_cfg.get("special_fallback_after", 2))
-		var rank := mini(_roll_rank(rng, cat) + (1 if bump else 0), RARITIES.size() - 1)
+		var rank := forced if forced >= 0 else mini(_roll_rank(rng, cat) + (1 if bump else 0), RARITIES.size() - 1)
 		special = _draw_from(rng, cat, _base_pool(cat, "", totals, taken, 0), rank)
 	if not special.is_empty():
 		items.append(special)
