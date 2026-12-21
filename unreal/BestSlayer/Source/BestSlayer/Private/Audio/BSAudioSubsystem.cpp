@@ -25,6 +25,8 @@ namespace
 {
 	/** Passe-bas du bus Musique pendant la pause (`default_bus_layout.tres > AudioEffectLowPassFilter > cutoff_hz`). */
 	constexpr float PauseLowPassHz = 900.f;
+	/** Au-delà, un son est une boucle (USoundBase renvoie INDEFINITELY_LOOPING_DURATION) : pas de ducking sans fin. */
+	constexpr float MaxDuckSoundS = 60.f;
 	/** Volume de départ et d'arrivée des fondus d'ambiance (`audio_service.gd > play_ambience`). */
 	constexpr float AmbienceSilentDb = -60.f;
 	/** Vivants maximum quand la partie ne le dit pas (`music_service.gd > _follow_match`, repli 30). */
@@ -114,6 +116,10 @@ void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	SpawnHandle = InWorld.AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &UBSAudioSubsystem::HandleActorSpawned));
 	EnsureTheme(FBSMusicModel::ArenaTheme());
 	EnsureTheme(FBSMusicModel::HubTheme());
+	// Pistes de fin préchargées : pas d'à-coup de chargement à l'écran de fin
+	EnsureTheme(Config.Music.EndVictory, false);
+	EnsureTheme(Config.Music.EndDefeat, false);
+	EnsureTheme(Config.Music.EndDraw, false);
 	PlayAmbience(FBSAudioDataLoader::LoadMapAmbience(UBSGameDataSubsystem::ResolveDataDirectory(), MapId));
 }
 
@@ -149,6 +155,19 @@ void UBSAudioSubsystem::BindActor(AActor* Actor)
 	if (UBSHeroCombatComponent* Combat = Actor->FindComponentByClass<UBSHeroCombatComponent>())
 	{
 		Hero = Actor;
+		const FString NewHeroId = Combat->HeroId.ToString();
+		if (NewHeroId != HeroId && !NewHeroId.IsEmpty())
+		{
+			// Sons d'attaque du héros joué (`heroes/<id>.json > sfx`) : un autre héros que le Fantassin se branche seul
+			HeroId = NewHeroId;
+			HeroSfx = FBSStringTable();   // aucun son du héros précédent ne reste
+			TArray<FString> Errors;
+			FBSAudioDataLoader::LoadHeroSfx(UBSGameDataSubsystem::ResolveDataDirectory(), HeroId, HeroSfx, Errors);
+			for (const FString& E : Errors)
+			{
+				UE_LOG(LogBestSlayer, Warning, TEXT("Son : %s"), *E);
+			}
+		}
 		Combat->OnCombatEventBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleCombatEvent);
 		Combat->OnHitLandedBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleHitLanded);
 		Combat->OnHeroHurtBP.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleHeroHurt);
@@ -359,6 +378,11 @@ void UBSAudioSubsystem::PollBosses()
 			{
 				PlayCueInternal(TEXT("boss.windup"), true, B->GetActorLocation(), B->BossId.ToString(), true);
 			}
+			else if (State == EBSBossState::Dead)
+			{
+				// Mort du boss : `boss_base.gd` passe par Combat.killed → enemy_deaths, sinon combat_events.killed
+				PlayCueInternal(TEXT("boss.death"), true, B->GetActorLocation(), B->BossId.ToString(), true);
+			}
 		}
 	}
 }
@@ -412,8 +436,30 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	{
 		return;
 	}
+	// Variante tirée parmi les fichiers réellement importés (`audio_service.gd` ne garde que les flux chargés) :
+	// un import partiel ne fait jamais sauter le son au hasard.
+	TArray<int32>& Loaded = LoadedVariants.FindOrAdd(EventId);
+	if (Loaded.Num() == 0)
+	{
+		for (int32 F = 0; F < Ev->Files.Num(); ++F)
+		{
+			if (SoundFor(Ev->Files[F], TEXT("sfx")) != nullptr)
+			{
+				Loaded.Add(F);
+			}
+		}
+		if (Loaded.Num() == 0)
+		{
+			Loaded.Add(INDEX_NONE);   // aucun fichier : mémorisé pour ne plus chercher
+		}
+	}
+	if (Loaded[0] == INDEX_NONE)
+	{
+		return;
+	}
 	int32& Last = LastVariant.FindOrAdd(EventId, -1);
-	const int32 Variant = FBSVoiceModel::PickVariant(Ev->Files.Num(), Last, (CosmeticU() + 1.f) * 0.5f);
+	const int32 Pick = FBSVoiceModel::PickVariant(Loaded.Num(), Last, (CosmeticU() + 1.f) * 0.5f);
+	const int32 Variant = Loaded[Pick];
 	USoundBase* Sound = SoundFor(Ev->Files[Variant], TEXT("sfx"));
 	if (Sound == nullptr)
 	{
@@ -424,7 +470,7 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	{
 		return;
 	}
-	Last = Variant;
+	Last = Pick;
 	for (const int32 StopId : Request.Stop)
 	{
 		for (int32 I = 0; I < Active.Num(); ++I)
@@ -448,7 +494,9 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	}
 	if (FBSAudioRules::Ducks(Ev->Duck, bBossPresent))
 	{
-		const float Hold = FMath::Max(Sound->GetDuration(), Config.DuckHoldS);
+		// Un son en boucle annonce une durée « infinie » : on retombe alors sur duck_hold_s
+		const float Length = Sound->GetDuration();
+		const float Hold = FMath::Max(Length < MaxDuckSoundS ? Length : 0.f, Config.DuckHoldS);
 		Voices.StartDuck(Now, static_cast<int64>(Hold * 1000.f));
 	}
 	const bool bUi = Ev->bUi || !bHasPos;
@@ -585,9 +633,10 @@ void UBSAudioSubsystem::PlayAmbience(const FString& EventId)
 	{
 		return;
 	}
-	if (USoundWave* Wave = Cast<USoundWave>(Sound))
+	if (Ev->bLoop && Sound->GetDuration() < MaxDuckSoundS)
 	{
-		Wave->bLooping = Ev->bLoop;
+		// La boucle se règle à l'import (import_audio.py, d'après events.<id>.loop) : l'asset n'est pas modifié ici
+		UE_LOG(LogBestSlayer, Warning, TEXT("Son : ambiance %s importée sans boucle, relancer import_audio.py"), *EventId);
 	}
 	Ambience = UGameplayStatics::CreateSound2D(this, Sound, 0.f, 1.f, 0.f, nullptr, false, false);
 	if (Ambience == nullptr)
@@ -698,14 +747,17 @@ void UBSAudioSubsystem::EnsureTheme(const FString& Theme, bool bLoop)
 	float Duration = 0.f;
 	if (Files.Num() > 0)
 	{
-		Duration = Files[0]->GetDuration();
+		// Durée réelle (GetDuration renvoie une durée « infinie » pour un son en boucle)
+		const USoundWave* First = Cast<USoundWave>(Files[0]);
+		Duration = First != nullptr ? First->Duration : Files[0]->GetDuration();
 	}
 	const int32 Index = Mixer.AddTheme(Theme, Mode, Duration, bLoop);
 	for (int32 L = 0; L < Files.Num(); ++L)
 	{
-		if (USoundWave* Wave = Cast<USoundWave>(Files[L]))
+		// Boucle et lecture silencieuse (couches calées entre elles) réglées à l'import (import_audio.py)
+		if (Files[L]->VirtualizationMode != EVirtualizationMode::PlayWhenSilent)
 		{
-			Wave->bLooping = bLoop;
+			UE_LOG(LogBestSlayer, Warning, TEXT("Musique : %s doit jouer en silence (PlayWhenSilent), relancer import_audio.py"), *Files[L]->GetName());
 		}
 		UAudioComponent* Comp = UGameplayStatics::CreateSound2D(this, Files[L], 0.f, 1.f, 0.f, nullptr, false, false);
 		if (Comp == nullptr)
@@ -714,6 +766,7 @@ void UBSAudioSubsystem::EnsureTheme(const FString& Theme, bool bLoop)
 		}
 		// La musique continue pendant la pause, étouffée par le passe-bas (`music_service.gd > _apply_pause_filter`)
 		Comp->bIsUISound = true;
+		Comp->bAlwaysPlay = true;   // jamais retirée par la limite de voix du moteur (couches calées entre elles)
 		Comp->SetLowPassFilterFrequency(PauseLowPassHz);
 		MusicComps.Add(Comp);
 		MusicCompTheme.Add(Index);
