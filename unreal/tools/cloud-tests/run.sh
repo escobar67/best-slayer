@@ -66,7 +66,7 @@ int main()
 	return BSCloud::Failures() == 0 ? 0 : 1;
 }
 CPP
-g++ -std=c++20 -Wall -Wextra -Wno-unused-parameter -DBS_CLOUD_TESTS \
+g++ -std=c++20 -Wall -Wextra -Wshadow -Werror -Wno-unused-parameter -DBS_CLOUD_TESTS \
 	-I"$here/shim" -I"$src/Public" -I"$src/Private/Tests" -I"$out" \
 	"$src/Private/Combat/BSCombatMath.cpp" "$src/Private/Combat/BSAttackRunner.cpp" \
 	"$src/Private/Combat/BSDashModel.cpp" "$src/Private/Combat/BSFeedbackModels.cpp" \
