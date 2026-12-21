@@ -1,0 +1,452 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Combat/BSAttackRunner.h"
+#include "Combat/BSHeroCombat.h"
+#include "Hero/Breche/BSBrecheConfig.h"
+#include "Hero/Common/BSHeroBody.h"
+#include "Hero/Common/BSHeroStats.h"
+#include "Hero/Common/BSHeroWorld.h"
+#include "Hero/Common/BSUltimateGauge.h"
+
+/**
+ * Kit de Brèche en logique pure (GDD Héros & compétences, fiche `heroes/breche.json`, audit des héros du 2026-12-05),
+ * porté de `roster_kit.gd` (partie « breche »), `hero_attack.gd`, `hero_moves.gd`, `hero_rush.gd`, `hero_plunge.gd`,
+ * `hero_ultimate.gd`, `hero_hurt.gd` et `hero_kit.gd`. Un appel de Tick = un tick de 60 Hz. Le monde (cibles, murs,
+ * sol, orbes) est injecté par IBSHeroWorld : le kit cherche lui-même ses cibles et rend au composant des événements
+ * de présentation (animation, effets, sons) et le ressenti du tick (arrêt sur image, secousse, kick).
+ *
+ * États exclusifs du corps et transitions :
+ * | État              | Entrée                                             | Sortie                                              |
+ * |-------------------|----------------------------------------------------|-----------------------------------------------------|
+ * | Libre             | —                                                  | clic → Coup ; dash → Bélier ; clic en l'air → Chute ; compétence → Garde ; ultime → Préparation |
+ * | Coup (remparts)   | clic au sol (droite, gauche, Rupture)              | fin des phases → Libre ; dash → Bélier (combo gardé) ; saut → Bond |
+ * | Mur d'acier       | clic maintenu `hold_ticks` (hors préparation/coup) | relâché → Poussée (≥ min_ticks) ou annulé ; saut, dash, coup reçu → annulé |
+ * | Bélier (dash)     | dash prêt                                          | fin des ticks ou mur → Libre (ou onde si armé)        |
+ * | Chute du rempart  | clic en l'air (≥ 4 ticks)                          | sol → Récupération (faille en ligne)                  |
+ * | Récupération      | Poussée, onde du bélier blindé, réception          | fin des ticks → Libre                                 |
+ * | Préparation ult.  | ultime, jauge pleine                               | 29 ticks → Citadelle de Faille                        |
+ * La Garde (compétence) se superpose à Libre et Coup ; elle bloque le clic (sauf en dash) et se finit au 2e appui
+ * (lancer), à expiration (lancer auto si stock), par un dash (Bélier blindé) ou par l'ultime.
+ *
+ * Écarts assumés (à valider sur PC) : le gain « interrupt » de la jauge n'est pas compté (le monde ne rapporte pas
+ * les préparations coupées par les remparts) ; pas de PvP, ni d'objets hors Brèche ; `ranged_attack_connected` (effets
+ * d'objets sur touche) non porté ; le critique est tiré par le composant (IBSHeroWorld::ApplyHit).
+ */
+
+/** Constantes codées en dur côté Godot (pas dans les JSON) : gardées telles quelles, citées par fichier. */
+namespace BSBrecheConst
+{
+	/** `roster_kit.gd > OUTBOUND` : aller d'un rempart (s). */
+	constexpr float RempartOutboundS = 0.16f;
+	/** `roster_kit.gd > VOLLEY_TIME` : aller + retour en main (s). */
+	constexpr float RempartVolleyS = 0.44f;
+	/** `_tick_volley` : rayon balayé d'un rempart de compétence / du combo (m). */
+	constexpr float SkillSweepRadius = 1.15f;
+	constexpr float ComboSweepRadius = 0.76f;
+	/** `_launch_remparts` : les remparts lancés en compétence s'écartent de ±0,21 rad (12,03°). */
+	constexpr float SkillEdgeDeg = 12.0321f;
+	/** `_launch_remparts` : hauteur du point de convergence (m). */
+	constexpr float LaunchHeight = 0.9f;
+	/** `_clear_to_enemy` : visée du torse de la cible (m au-dessus des pieds). */
+	constexpr float TargetTorsoHeight = 0.65f;
+	/** `ram_segment` : capsule à hauteur de poitrine (m) et origine du recul 0,25 m derrière. */
+	constexpr float RamChestHeight = 0.85f;
+	constexpr float RamOriginBack = 0.25f;
+	/** Recul fixe du lancer de compétence et du Sursaut de garde (`_throw_guard`, `_hit`). */
+	constexpr float SkillKnockback = 5.f;
+	/** Durées des ondes : convergence 0,19 s, arrivée du bélier 0,20 s. */
+	constexpr float ConvergenceWaveS = 0.19f;
+	constexpr float RamWaveS = 0.20f;
+	/** Secousses (`add_shake`) : touche du bélier, parade, convergence, réception, onde du bélier, ultime. */
+	constexpr float ShakeRamHit = 0.28f;
+	constexpr float ShakePerfectGuard = 0.35f;
+	constexpr float ShakePushBase = 0.35f;
+	constexpr float ShakePushRatio = 0.35f;
+	constexpr float ShakeConvergence = 0.48f;
+	constexpr float ShakePlungeLand = 0.6f;
+	constexpr float ShakeRamWave = 0.62f;
+	constexpr float ShakeUltimate = 1.f;
+	/** `hero_plunge.gd` : vitesse horizontale gardée au départ de la chute, ticks ajoutés à la fenêtre du combo. */
+	constexpr float PlungeKeepHorizontal = 0.3f;
+	constexpr int32 PlungeFollowUpExtraTicks = 14;
+	/** `hero_attack.gd` : ticks en l'air avant qu'un clic devienne la chute. */
+	constexpr int32 PlungeAirborneTicks = 4;
+	/** `roster_animator.gd` : remparts au repos (m, repère du héros avant×droite×haut, × stature). */
+	constexpr float WallRestSide = 0.69f;
+	constexpr float WallRestBack = 0.18f;
+	constexpr float WallGuardSide = 0.37f;
+	constexpr float WallGuardFront = 0.42f;
+	constexpr float WallHeight = 1.31f;
+}
+
+/** Entrées d'un tick (mètres, m/s, Z en haut, lacet Unreal en degrés). */
+struct BESTSLAYER_API FBSBrecheTickInput
+{
+	bool bAttackPressed = false;
+	/** Clic tenu (Mur d'acier). */
+	bool bAttackHeld = false;
+	bool bDashPressed = false;
+	bool bJumpPressed = false;
+	bool bSkillPressed = false;
+	bool bUltimatePressed = false;
+	/** Direction voulue à plat (longueur ≤ 1), relative à la caméra. */
+	FVector MoveDir = FVector(0, 0, 0);
+	/** Lacet visé (centre de l'écran), sans aimant. */
+	float AimYawDeg = 0.f;
+	/** Lacet des remparts du combo, aimanté (BSHitGeometry::MeleeSnapYaw) ; sinon AimYawDeg. */
+	float SwingYawDeg = 0.f;
+	bool bHasSwingYaw = false;
+	bool bGrounded = true;
+	/** Le corps a buté contre un mur au tick précédent (le bélier s'arrête net). */
+	bool bOnWall = false;
+	FVector Position = FVector(0, 0, 0);
+	FVector Velocity = FVector(0, 0, 0);
+};
+
+enum class EBSBrecheEvent : uint8
+{
+	/** Départ d'un coup du combo (Step 0 droite, 1 gauche, 2 Rupture ; Dir). */
+	SwingStart,
+	/** Rempart lancé (Side 0 gauche / 1 droite ; From, To ; bFlag = compétence ; Radius > 0 si convergence). */
+	RempartLaunch,
+	/** Rempart qui percute une cible (From = pieds de la cible, Dir ; bFlag = lourd). */
+	RempartHit,
+	/** Onde au sol qui s'ouvre (From = centre, Radius, Duration, Ratio = fractures ; Name = étiquette). */
+	Wave,
+	/** Garde posée / refermée (Dir = face). */
+	GuardOpen,
+	GuardClose,
+	/** Coup encaissé en garde (bFlag = parade parfaite ; Ratio = stock / plafond). */
+	GuardHit,
+	/** Armure gagnée en garde (Ratio = armure totale gagnée). */
+	GuardArmor,
+	/** Lancer des Remparts impériaux (bFlag = Riposte de faille ; Ratio = stock emporté). */
+	SkillThrow,
+	/** Sursaut de garde (Unique) : From, Radius. */
+	GuardBurst,
+	/** Bélier : départ (Dir ; bFlag = blindé), touche (From = pieds de la cible), fin. */
+	RamStart,
+	RamHit,
+	RamEnd,
+	/** Mur d'acier : début, seuil min atteint, charge pleine, annulé. */
+	ChargeStart,
+	ChargeReady,
+	ChargeFull,
+	ChargeCancel,
+	/** Poussée des remparts (Dir, Radius = portée, Ratio = charge). */
+	Push,
+	/** Bond du bélier (Dir). */
+	Leap,
+	Jump,
+	/** Chute du rempart : départ, réception (From = pieds, Radius), faille en ligne (From, Dir, Radius = longueur ; bFlag = ancre). */
+	PlungeStart,
+	PlungeLand,
+	PlungeLine,
+	/** Ultime : préparation, Citadelle (From, Radius), attraction (légendaire), Bastion levé / tombé. */
+	UltWindup,
+	UltRelease,
+	CitadelPull,
+	BastionRaise,
+	BastionFall,
+	/** Coup ou charge coupé avant sa fin (animation à arrêter). */
+	AttackCancelled,
+	/** Annonce d'enchaînement (`combo_cue` : charged_rupture, riposte, armored_ram, perfect_guard, rupture_anchor, plunge_followup, bastion). */
+	ComboCue,
+	/** Son (Name = événement de audio.json, From = position). */
+	Sound,
+};
+
+struct BESTSLAYER_API FBSBrecheEventData
+{
+	EBSBrecheEvent Type = EBSBrecheEvent::SwingStart;
+	int32 Step = -1;
+	int32 Side = -1;
+	FVector Dir = FVector(1, 0, 0);
+	FVector From = FVector(0, 0, 0);
+	FVector To = FVector(0, 0, 0);
+	float Radius = 0.f;
+	float Duration = 0.f;
+	float Ratio = 0.f;
+	bool bFlag = false;
+	FString Name;
+};
+
+/** Un rempart (Side 0 = RempartL, 1 = RempartR) : position du monde pour le rendu (en main, en vol ou au retour). */
+struct BESTSLAYER_API FBSRempartPose
+{
+	FVector Position = FVector(0, 0, 0);
+	bool bInFlight = false;
+	/** Rotation en vol (degrés de lacet ajoutés, `sin(progress × π) × ±0,28 rad`). */
+	float SpinDeg = 0.f;
+};
+
+class BESTSLAYER_API FBSBrecheKit
+{
+public:
+	static constexpr float TickSeconds = 1.f / 60.f;
+
+	/** Réglages, catalogue de stats (`stats.json` aplati) et monde. Remet tout à zéro. */
+	void Configure(const FBSBrecheConfig& InConfig, const FBSFlatJson& StatsJson, IBSHeroWorld* InWorld);
+	const FBSBrecheConfig& GetConfig() const { return Config; }
+	/** Réapparition : PV pleins, garde, volées, ondes et Bastion effacés ; la jauge et les objets sont gardés. */
+	void Reset();
+
+	void Tick(const FBSBrecheTickInput& In);
+	const TArray<FBSBrecheEventData>& GetEvents() const { return Events; }
+	const FBSCombatMoveOutput& GetMove() const { return Move; }
+	/** Ressenti cumulé du tick : arrêt sur image le plus long, secousse additionnée, kick le plus fort. */
+	const FBSHitFeedback& GetFeedback() const { return Feedback; }
+
+	/**
+	 * Coup d'un ennemi (`hero_hurt.gd > on_damage`) : garde (× guard_damage_mult, stock, parade, armure gagnée, sans
+	 * réaction), Mur d'acier de face (× (1 − front_block), sans réaction), super-armure, invulnérabilités du kit.
+	 */
+	FBSHeroHurtResult ReceiveHit(const FBSHeroIncomingHit& Hit);
+
+	// --- Augments et objets ---
+	/** Stats d'un objet (`loot_items.json > items[i].stats` aplati) : couches de `stats.json > item_stat_map`. */
+	int32 ApplyItemStats(const FBSFlatJson& StatsJson, const TArray<FString>& Keys, const TArray<float>& Values,
+		const FString& Source);
+	void RemoveItem(const FString& Source) { Stats.RemoveSource(Source); }
+	/** Effet spécial d'objet (`special` : citadel_gravity, unique_guard_burst) ; Count ≤ 0 le retire. */
+	void SetSpecial(const FString& Special, int32 Count);
+	int32 SpecialCount(const FString& Special) const;
+
+	// --- Formules pures (`hero_kit.gd`), testées à part ---
+	/** Passif Acier résonant : bonus de dégâts = min(max(bonus, 0) × par point × échelle, plafond × échelle). */
+	static float ArmorPower(float ArmorBonus, float PerPoint, float Cap, float Scale);
+	/** Armure gagnée en garde : niveau ≤ 0 → inchangée, sinon max(actuelle, min(actuelle + pas × niveau, plafond × niveau)). */
+	static float GuardArmorAfter(float Current, float Step, float Cap, float Level);
+	/** Parade : fenêtre > 0, coup franc et 0 ≤ écoulé ≤ fenêtre. */
+	static bool IsPerfectGuard(float Elapsed, float Window, bool bSoft);
+	/** Charge : −1 sous le minimum, sinon (ticks − min) / (plein − min) borné à [0 ; 1]. */
+	static float ChargeRatio(int32 Ticks, int32 MinTicks, int32 FullTicks);
+	/** Mur d'acier : 1 − blocage si la source est dans le demi-angle devant, sinon 1 (dégénéré → 1). */
+	static float FrontBlockMultiplier(const FVector& Pos, const FVector& Facing, const FVector& From, float HalfAngleDeg, float Block);
+
+	// --- Lecture (HUD, animation, tests) ---
+	const FBSHeroBody& GetBody() const { return Body; }
+	FBSHeroBody& GetBody() { return Body; }
+	const FBSHeroStats& GetStats() const { return Stats; }
+	FBSHeroStats& GetStats() { return Stats; }
+	const FBSUltimateGauge& GetGauge() const { return Gauge; }
+	FBSUltimateGauge& GetGauge() { return Gauge; }
+	bool IsAttacking() const { return bAttacking; }
+	int32 ComboStep() const { return Step; }
+	int32 ComboWindowLeft() const { return Runner.ComboWindowLeft; }
+	const FBSAttackRunner& GetRunner() const { return Runner; }
+	bool IsGuarding() const { return GuardLeft > 0.f; }
+	float GuardLeftSeconds() const { return GuardLeft; }
+	float StoredImpact() const { return Stock; }
+	float StockCap() const;
+	float GuardArmor() const { return GuardArmorValue; }
+	bool IsCharging() const { return bCharging; }
+	/** Ratio de charge du Mur d'acier (−1 sous le minimum). */
+	float CurrentChargeRatio() const { return bCharging ? ChargeRatio(ChargeTicks, Config.ChargeMinTicks, Config.ChargeFullTicks) : -1.f; }
+	bool IsRamming() const { return Body.IsDashing(); }
+	bool IsRamArmed() const { return bRamArmed; }
+	bool IsPlunging() const { return bPlunging; }
+	int32 RecoverLeft() const { return PlungeRecover; }
+	bool IsCastingUltimate() const { return UltWindupLeft >= 0; }
+	int32 BastionWalls() const { return Bastion.Num(); }
+	int32 ActiveVolleys() const { return Volleys.Num(); }
+	int32 ActiveWaves() const { return Waves.Num(); }
+	/** Bonus de dégâts du passif (0,4 au plafond) : armure actuelle − armure de base du héros. */
+	float ArmorPowerBonus() const;
+	/** Facteur de dégâts des coups du héros (`_hero_opts > damage_stat`) : damage_mult × (1 + passif) × esquive lue. */
+	float DamageStat() const;
+	/** Pose d'un rempart (Side 0 ou 1) pour le rendu, depuis la position et la face du héros. */
+	FBSRempartPose RempartPose(int32 Side, const FVector& HeroFeet) const;
+	FVector Facing() const { return FacingDir; }
+	FVector AttackDir() const { return AttackDirection; }
+	double Clock() const { return ClockSeconds; }
+
+private:
+	/** Impact d'un coup du kit (`impact` des dictionnaires Godot). */
+	struct FImpact
+	{
+		float Damage = 0.f;
+		float Knockback = 0.f;
+		FString Tag;
+		bool bSkill = false;
+		bool bArea = false;
+		bool bConvergence = false;
+		float ConvergenceDistance = 0.f;
+		float Radius = 0.f;
+		bool bPierce = false;
+		float StunS = 0.f;
+		/** Pas de critique (zones du plongeon, Poussée). */
+		bool bNoCrit = false;
+	};
+	struct FRegistry
+	{
+		TArray<uint64> Ids;
+		bool Has(uint64 Id) const { return Ids.Contains(Id); }
+	};
+	struct FPath
+	{
+		int32 Side = 0;
+		FVector Start = FVector(0, 0, 0);
+		FVector End = FVector(0, 0, 0);
+		FVector Previous = FVector(0, 0, 0);
+		int32 Registry = -1;
+	};
+	struct FVolley
+	{
+		TArray<FPath> Paths;
+		float Elapsed = 0.f;
+		int32 Registry = -1;
+		FImpact Impact;
+		FVector Center = FVector(0, 0, 0);
+	};
+	struct FWave
+	{
+		FVector Center = FVector(0, 0, 0);
+		float Radius = 0.f;
+		float Duration = 0.f;
+		float Elapsed = 0.f;
+		FImpact Impact;
+		int32 Registry = -1;
+	};
+	struct FBastionWall
+	{
+		FVector Center = FVector(0, 0, 0);
+		FVector Dir = FVector(1, 0, 0);
+	};
+	enum class EFeel : uint8 { Hit, Heavy, Ultimate };
+
+	void TickInner(const FBSBrecheTickInput& In);
+	FBSBrecheEventData& Emit(EBSBrecheEvent Type);
+	/** Ressenti du tick en cours, ou en attente du prochain hors tick (coup reçu). */
+	FBSHitFeedback& FeelTarget();
+	void EmitSound(const FString& Key, const FString& Fallback, const FVector& At);
+	void Cue(const TCHAR* Name);
+	int32 NewRegistry();
+	float StatOr(const TCHAR* Name, float Default) const;
+
+	// Combo et remparts
+	void RequestAttack(const FBSBrecheTickInput& In);
+	void StartSwing(const FBSBrecheTickInput& In);
+	void ProcessSwing(const FBSBrecheTickInput& In);
+	void CancelAttack(bool bKeepCombo);
+	void LaunchRemparts(const FVector& Dir, float Reach, int32 SideMask, const FImpact& Impact);
+	void TickVolleys();
+	void StartWave(const FVector& Center, float Radius, float Duration, const FImpact& Impact, float Fractures, int32 Registry);
+	void TickWaves();
+	/** Une touche par registre ; renvoie vrai si la cible a pris des dégâts. */
+	bool HitOnce(uint64 Id, int32 Registry, const FImpact& Impact, const FVector& Origin, bool bStruck);
+	FBSKitHitResult KitHit(uint64 Id, const FImpact& Impact, const FVector& Origin);
+	bool ClearToTarget(const FVector& Origin, uint64 Id) const;
+	void ImpactFeel(EFeel Kind, bool bCrit);
+
+	// Garde et compétence
+	void TrySkill(const FBSBrecheTickInput& In);
+	void OpenGuard(float Seconds);
+	void CloseGuard();
+	void ThrowGuard(const FVector& Dir);
+	void StoreImpact(float Damage, bool bSoft, uint64 Attacker);
+	void SetGuardArmor(float Value);
+
+	// Bélier
+	bool RamReady(bool bGrounded) const;
+	void StartRam(const FBSBrecheTickInput& In);
+	void RamSegment(const FVector& From, const FVector& To);
+	void EndRam(const FBSBrecheTickInput& In, FVector& V);
+
+	// Mur d'acier
+	void TickCharge(const FBSBrecheTickInput& In);
+	void CancelCharge();
+	void ReleasePush(float Ratio, const FBSBrecheTickInput& In);
+
+	// Saut et chute
+	bool CanJump(bool bGrounded) const;
+	void DoJump(const FBSBrecheTickInput& In);
+	void StartPlunge(const FBSBrecheTickInput& In);
+	void LandPlunge(const FBSBrecheTickInput& In);
+
+	// Ultime
+	void TryUltimate(const FBSBrecheTickInput& In);
+	void ReleaseUltimate(const FBSBrecheTickInput& In);
+	void TickBastion();
+
+	void Die();
+	float MoveFactor() const;
+	FVector AimFlat(const FBSBrecheTickInput& In) const;
+
+	FBSBrecheConfig Config;
+	IBSHeroWorld* World = nullptr;
+	FBSHeroBody Body;
+	FBSHeroStats Stats;
+	FBSUltimateGauge Gauge;
+	FBSAttackRunner Runner;
+
+	TArray<FBSBrecheEventData> Events;
+	FBSCombatMoveOutput Move;
+	FBSHitFeedback Feedback;
+	/** Événements et ressenti produits hors tick (ReceiveHit) : ils sortent au tick suivant. */
+	TArray<FBSBrecheEventData> PendingEvents;
+	FBSHitFeedback PendingFeedback;
+	bool bInTick = false;
+
+	TArray<FString> SpecialNames;
+	TArray<int32> SpecialCounts;
+
+	double ClockSeconds = 0.0;
+	FVector Position = FVector(0, 0, 0);
+	FVector FacingDir = FVector(1, 0, 0);
+	FVector AttackDirection = FVector(1, 0, 0);
+
+	// Combo
+	int32 Step = 0;
+	bool bAttacking = false;
+	bool bAttackBuffered = false;
+
+	// Remparts et ondes
+	TArray<FRegistry> Registries;
+	TArray<FVolley> Volleys;
+	TArray<FWave> Waves;
+	double LastConvergenceAt = -100.0;
+	FVector LastConvergencePoint = FVector(0, 0, 0);
+
+	// Garde
+	float GuardLeft = 0.f;
+	float Stock = 0.f;
+	double GuardPosedAt = -100.0;
+	double RiposteUntil = -100.0;
+	bool bGuardBurstUsed = false;
+	float GuardArmorValue = 0.f;
+	FVector GuardFacing = FVector(1, 0, 0);
+
+	// Bélier
+	FVector RamDir = FVector(1, 0, 0);
+	FVector RamPrevious = FVector(0, 0, 0);
+	bool bRamArmed = false;
+	float RamStock = 0.f;
+	TArray<uint64> RamHits;
+
+	// Mur d'acier
+	int32 HeldTicks = 0;
+	bool bHoldEligible = false;
+	bool bCharging = false;
+	int32 ChargeTicks = 0;
+	int32 RuptureTicks = 0;
+
+	// Chute, récupération
+	bool bPlunging = false;
+	FVector PlungeDir = FVector(1, 0, 0);
+	bool bHasAnchor = false;
+	FVector Anchor = FVector(0, 0, 0);
+	int32 PlungeRecover = 0;
+
+	// Ultime : -1 = rien ; sinon ticks de préparation restants (relâché quand il passe sous 0)
+	int32 UltWindupLeft = -1;
+	int32 KitInvulnTicks = 0;
+	bool bCitadelPending = false;
+	double CitadelReleaseAt = 0.0;
+	FVector CitadelCenter = FVector(0, 0, 0);
+	float CitadelRadius = 0.f;
+	float CitadelDamage = 0.f;
+	TArray<FBastionWall> Bastion;
+	float BastionLeft = 0.f;
+};

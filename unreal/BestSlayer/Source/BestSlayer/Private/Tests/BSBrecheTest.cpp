@@ -1,0 +1,518 @@
+// Tests du kit de Brèche (Hero/Breche/) sur les VRAIES données du jeu (heroes/breche.json, hero_controller.json,
+// feedback.json, stats.json, loot_items.json) et un faux monde (cibles = cylindres, un mur facultatif).
+// Unreal : UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -ExecCmds="Automation RunTests BestSlayer.Breche; Quit" -unattended -nullrhi
+// Cloud (logique pure, sans Unreal) : bash unreal/tools/cloud-tests/run.sh breche
+
+#include "BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
+
+#include "Combat/BSHitGeometry.h"
+#include "Hero/Breche/BSBrecheConfig.h"
+#include "Hero/Breche/BSBrecheKit.h"
+#include "Hero/Common/BSFlatJson.h"
+#include "BSHeroTestData.h"
+
+namespace BSBrecheTestUtil
+{
+	constexpr float TargetRadius = 0.4f;
+	constexpr float TargetHeight = 1.8f;
+
+	struct FTarget
+	{
+		uint64 Id = 0;
+		FVector Feet = FVector(0, 0, 0);
+		float Health = 1000.f;
+		float StunS = 0.f;
+		FVector PulledTo = FVector(0, 0, 0);
+		float PullForce = 0.f;
+		TArray<float> Damages;
+		TArray<FString> Tags;
+		float Total() const { float T = 0.f; for (const float D : Damages) { T += D; } return T; }
+	};
+
+	/** Faux monde : sol plat en Z = 0, un mur facultatif (plan X = WallX), cibles cylindriques. */
+	class FFakeWorld : public IBSHeroWorld
+	{
+	public:
+		TArray<FTarget> Targets;
+		bool bHasWall = false;
+		float WallX = 0.f;
+		int32 BlockedShots = 0;
+		int32 BoxCalls = 0;
+
+		uint64 Add(const FVector& Feet, float Health = 1000.f)
+		{
+			FTarget T;
+			T.Id = static_cast<uint64>(Targets.Num() + 1);
+			T.Feet = Feet;
+			T.Health = Health;
+			Targets.Add(T);
+			return T.Id;
+		}
+		FTarget& Get(uint64 Id) { return Targets[static_cast<int32>(Id) - 1]; }
+
+		virtual FVector ClipPath(const FVector& From, const FVector& To) const override
+		{
+			if (bHasWall && ((From.X < WallX) != (To.X < WallX)) && FMath::Abs(To.X - From.X) > 1e-6)
+			{
+				const float T = static_cast<float>((WallX - From.X) / (To.X - From.X));
+				const FVector Hit = From + (To - From) * T;
+				return Hit - (To - From).GetSafeNormal() * 0.08f;
+			}
+			return To;
+		}
+		virtual FVector FloorPoint(const FVector& P) const override { return FVector(P.X, P.Y, 0.0); }
+		template <typename F> void Collect(TArray<uint64>& Out, F&& Test) const
+		{
+			for (const FTarget& T : Targets)
+			{
+				if (T.Health > 0.f && Test(T.Feet))
+				{
+					Out.Add(T.Id);
+				}
+			}
+		}
+		virtual void QueryDisc(const FVector& C, float R, TArray<uint64>& Out) const override
+		{
+			Collect(Out, [&](const FVector& Feet) { return BSHitGeometry::DiscHits(C, R, 2.4f, Feet, TargetRadius, TargetHeight); });
+		}
+		virtual void QuerySweep(const FVector& A, const FVector& B, float R, TArray<uint64>& Out) const override
+		{
+			Collect(Out, [&](const FVector& Feet) { return BSHitGeometry::SweepHits(A, B, R, Feet, TargetRadius, TargetHeight); });
+		}
+		virtual void QueryWedge(const FVector& O, const FVector& D, float Reach, float Half, TArray<uint64>& Out) const override
+		{
+			Collect(Out, [&](const FVector& Feet) { return BSHitGeometry::WedgeHits(O, D, Reach, Half, -0.4f, 2.2f, Feet, TargetRadius, TargetHeight); });
+		}
+		virtual void QueryBox(const FVector& O, const FVector& D, float Length, float HalfWidth, TArray<uint64>& Out) const override
+		{
+			const FVector F = FVector(D.X, D.Y, 0.0).GetSafeNormal();
+			const FVector S(-F.Y, F.X, 0.0);
+			Collect(Out, [&](const FVector& Feet)
+			{
+				const FVector Rel(Feet.X - O.X, Feet.Y - O.Y, 0.0);
+				const double Along = FVector::DotProduct(Rel, F);
+				const double Across = FVector::DotProduct(Rel, S);
+				return Along >= -TargetRadius && Along <= Length + TargetRadius && FMath::Abs(Across) <= HalfWidth + TargetRadius;
+			});
+		}
+		virtual bool TargetFeet(uint64 Id, FVector& Out) const override
+		{
+			if (Id == 0 || Id > static_cast<uint64>(Targets.Num())) { return false; }
+			Out = Targets[static_cast<int32>(Id) - 1].Feet;
+			return true;
+		}
+		virtual bool TargetCenter(uint64 Id, FVector& Out) const override
+		{
+			if (!TargetFeet(Id, Out)) { return false; }
+			Out.Z += TargetHeight * 0.5f;
+			return true;
+		}
+		virtual bool IsAlive(uint64 Id) const override { FVector F; return TargetFeet(Id, F) && Targets[static_cast<int32>(Id) - 1].Health > 0.f; }
+		virtual bool IsWindingUp(uint64) const override { return false; }
+		virtual bool InterruptWindup(uint64) override { return false; }
+		virtual FBSKitHitResult ApplyHit(uint64 Id, const FBSKitHit& Hit) override
+		{
+			FBSKitHitResult R;
+			FTarget& T = Get(Id);
+			if (T.Health <= 0.f) { return R; }
+			R.Final = FMath::RoundToInt(Hit.Damage);
+			T.Damages.Add(Hit.Damage);
+			T.Tags.Add(Hit.Tag);
+			T.Health -= static_cast<float>(R.Final);
+			R.bKilled = T.Health <= 0.f;
+			return R;
+		}
+		virtual void Stun(uint64 Id, float Seconds) override { Get(Id).StunS = FMath::Max(Get(Id).StunS, Seconds); }
+		virtual void PullToward(uint64 Id, const FVector& C, float S) override { Get(Id).PulledTo = C; Get(Id).PullForce = S; }
+		virtual void QueryProjectiles(const FVector&, const FVector&, float, TArray<uint64>&) const override {}
+		virtual bool ReflectProjectile(uint64, const FVector&) override { return false; }
+		virtual int32 BlockProjectilesInBox(const FVector&, const FVector&, float, float) override { ++BoxCalls; return 0; }
+		virtual FVector MoveHero(const FVector& Delta) override { return Delta; }
+		virtual float RandomUnit() override { return 0.5f; }
+	};
+
+	/** Brèche sur les vraies données, dans un faux monde ; Step intègre la position comme un personnage simple. */
+	struct FSim
+	{
+		FBSFlatJson Hero, Controller, Feedback, Stats, Loot;
+		FBSBrecheConfig Config;
+		TArray<FString> Errors;
+		FFakeWorld World;
+		FBSBrecheKit Kit;
+		FBSBrecheTickInput In;
+		TArray<FBSBrecheEventData> All;
+
+		FSim()
+		{
+			BSHeroTestData::Load(TEXT("heroes/breche.json"), Hero);
+			BSHeroTestData::Load(TEXT("hero_controller.json"), Controller);
+			BSHeroTestData::Load(TEXT("feedback.json"), Feedback);
+			BSHeroTestData::Load(TEXT("stats.json"), Stats);
+			BSHeroTestData::Load(TEXT("loot_items.json"), Loot);
+			FBSBrecheConfig::Parse(Hero, Controller, Feedback, Loot, Config, Errors);
+			Kit.Configure(Config, Stats, &World);
+			In.AimYawDeg = 0.f; // face à +X
+		}
+
+		/** Un tick ; les appuis sont remis à zéro après (le maintien du clic reste). */
+		void Step()
+		{
+			Kit.Tick(In);
+			for (const FBSBrecheEventData& E : Kit.GetEvents()) { All.Add(E); }
+			const FBSCombatMoveOutput& M = Kit.GetMove();
+			FVector V = M.Velocity;
+			if (!M.bOverrideZ)
+			{
+				V.Z = In.bGrounded ? 0.f : In.Velocity.Z - 9.8f * Config.Body.GravityMultiplier / 60.f;
+			}
+			In.Position = In.Position + V / 60.f;
+			if (In.Position.Z <= 0.0)
+			{
+				In.Position.Z = 0.0;
+				In.bGrounded = V.Z <= 0.f;
+				if (In.bGrounded) { V.Z = 0.f; }
+			}
+			else
+			{
+				In.bGrounded = false;
+			}
+			In.Velocity = V;
+			In.bAttackPressed = In.bDashPressed = In.bJumpPressed = In.bSkillPressed = In.bUltimatePressed = false;
+		}
+		void Run(int32 N) { for (int32 I = 0; I < N; ++I) { Step(); } }
+		int32 Count(EBSBrecheEvent Type) const { int32 N = 0; for (const FBSBrecheEventData& E : All) { N += E.Type == Type ? 1 : 0; } return N; }
+		const FBSBrecheEventData* Last(EBSBrecheEvent Type) const
+		{
+			for (int32 I = All.Num() - 1; I >= 0; --I) { if (All[I].Type == Type) { return &All[I]; } }
+			return nullptr;
+		}
+		void Click() { In.bAttackPressed = true; Step(); }
+		/** Coup d'un ennemi placé devant (+X) à 1 m. */
+		FBSHeroHurtResult EnemyHit(float Damage, uint64 Source, float FromX = 1.f)
+		{
+			FBSHeroIncomingHit H;
+			H.Damage = Damage;
+			H.Knockback = 8.f;
+			H.From = In.Position + FVector(FromX, 0, 0);
+			H.HeroPosition = In.Position;
+			H.bInterrupts = true;
+			H.SourceId = Source;
+			return Kit.ReceiveHit(H);
+		}
+	};
+}
+
+using namespace BSBrecheTestUtil;
+
+BS_TEST(FBSBrecheConfigTest, "BestSlayer.Breche.Config.ReadsGameData")
+{
+	FSim S;
+	BS_EQ("Aucune clé manquante", S.Errors.Num(), 0);
+	for (const FString& E : S.Errors) { BS_TRUE(*E, false); }
+	BS_NEAR("PV (stats.max_health)", S.Config.Body.MaxHealth, 165.0, 1e-4);
+	BS_NEAR("Armure de base", S.Config.Armor, 32.0, 1e-4);
+	BS_NEAR("Dash du bélier : 19 m/s", S.Config.Body.DashSpeed, 19.0, 1e-4);
+	BS_EQ("Dash du bélier : 6 ticks", S.Config.Body.DashDurationTicks, 6);
+	BS_NEAR("Coup 3 (Rupture) : 40", S.Config.ComboDamage[2], 40.0, 1e-4);
+	BS_NEAR("Convergence 3,1 m", S.Config.Convergence, 3.1, 1e-4);
+	BS_NEAR("Garde 1,35 s", S.Config.GuardTime, 1.35, 1e-4);
+	BS_NEAR("Poussée : portée max 5 m", S.Config.PushReachMax, 5.0, 1e-4);
+	BS_NEAR("Ultime : invulnérabilité par défaut Godot", S.Config.UltInvulnerability, 0.5, 1e-4);
+	BS_NEAR("Jauge : plafond 100", S.Kit.GetGauge().MaxCharge, 100.0, 1e-4);
+	BS_NEAR("Citadelle inversée : force 16", S.Config.GravityForce, 16.0, 1e-4);
+	BS_TRUE("Son du lancer lu dans breche.json > sfx", S.Config.Sfx(TEXT("skill_throw"), TEXT("")) == FString(TEXT("breche_lance")));
+	BS_NEAR("Armure de la stat = armure du héros", S.Kit.GetBody().GetArmor(), 32.0, 1e-4);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheFormulaTest, "BestSlayer.Breche.Formulas.HeroKit")
+{
+	BS_NEAR("Acier résonant : 20 points × 0,0034", FBSBrecheKit::ArmorPower(20.f, 0.0034f, 0.4f, 1.f), 0.068, 1e-5);
+	BS_NEAR("Acier résonant plafonné", FBSBrecheKit::ArmorPower(500.f, 0.0034f, 0.4f, 1.f), 0.4, 1e-5);
+	BS_NEAR("Puissance d'armure × 1,7 (plafond aussi)", FBSBrecheKit::ArmorPower(500.f, 0.0034f, 0.4f, 1.7f), 0.68, 1e-5);
+	BS_NEAR("Bonus négatif → 0", FBSBrecheKit::ArmorPower(-5.f, 0.0034f, 0.4f, 1.f), 0.0, 1e-6);
+	BS_NEAR("Blindage réactif niveau 0 : rien", FBSBrecheKit::GuardArmorAfter(4.f, 2.f, 20.f, 0.f), 4.0, 1e-6);
+	BS_NEAR("Niveau 1 : +2", FBSBrecheKit::GuardArmorAfter(4.f, 2.f, 20.f, 1.f), 6.0, 1e-6);
+	BS_NEAR("Plafond × niveau", FBSBrecheKit::GuardArmorAfter(19.f, 2.f, 20.f, 1.f), 20.0, 1e-6);
+	BS_TRUE("Parade dans la fenêtre", FBSBrecheKit::IsPerfectGuard(0.1f, 0.15f, false));
+	BS_FALSE("Parade trop tard", FBSBrecheKit::IsPerfectGuard(0.2f, 0.15f, false));
+	BS_FALSE("Jamais sur un coup doux", FBSBrecheKit::IsPerfectGuard(0.f, 0.15f, true));
+	BS_NEAR("Charge sous le minimum", FBSBrecheKit::ChargeRatio(10, 18, 60), -1.0, 1e-6);
+	BS_NEAR("Charge à mi-chemin", FBSBrecheKit::ChargeRatio(39, 18, 60), 0.5, 1e-6);
+	BS_NEAR("Charge pleine bornée", FBSBrecheKit::ChargeRatio(90, 18, 60), 1.0, 1e-6);
+	BS_NEAR("Mur d'acier : source devant", FBSBrecheKit::FrontBlockMultiplier(FVector(0, 0, 0), FVector(1, 0, 0), FVector(3, 1, 0), 70.f, 0.6f), 0.4, 1e-5);
+	BS_NEAR("Source derrière : rien", FBSBrecheKit::FrontBlockMultiplier(FVector(0, 0, 0), FVector(1, 0, 0), FVector(-3, 0, 0), 70.f, 0.6f), 1.0, 1e-6);
+	BS_NEAR("Dégénéré : rien", FBSBrecheKit::FrontBlockMultiplier(FVector(0, 0, 0), FVector(1, 0, 0), FVector(0, 0, 0), 70.f, 0.6f), 1.0, 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheComboTest, "BestSlayer.Breche.Combo.RightLeftRupture")
+{
+	FSim S;
+	const uint64 Ahead = S.World.Add(FVector(4.5, 0, 0));
+	S.Click();
+	BS_EQ("Coup 1 lancé", S.Count(EBSBrecheEvent::SwingStart), 1);
+	S.Run(S.Config.Phases[0] + 1);
+	const FBSBrecheEventData* L1 = S.Last(EBSBrecheEvent::RempartLaunch);
+	BS_TRUE("Rempart lancé à la fin de la préparation", L1 != nullptr);
+	BS_EQ("Coup 1 : rempart droit", L1 ? L1->Side : -1, 1);
+	S.Run(12);
+	BS_EQ("Une touche du coup 1", S.World.Get(Ahead).Damages.Num(), 1);
+	BS_NEAR("16 dégâts (combo_damage.0)", S.World.Get(Ahead).Total(), 16.0, 1e-4);
+	S.Run(15);
+	S.Click();
+	BS_EQ("Coup 2 dans la fenêtre", S.Kit.ComboStep(), 1);
+	S.Run(S.Config.Phases[0] + 1);
+	BS_EQ("Coup 2 : rempart gauche", S.Last(EBSBrecheEvent::RempartLaunch)->Side, 0);
+	S.Run(18);
+	S.Click();
+	BS_EQ("Rupture", S.Kit.ComboStep(), 2);
+	const int32 Before = S.Count(EBSBrecheEvent::RempartLaunch);
+	S.Run(S.Config.FinisherPhases[0] + 1);
+	BS_EQ("Rupture : les deux remparts", S.Count(EBSBrecheEvent::RempartLaunch) - Before, 2);
+	S.Run(30);
+	BS_EQ("Onde de convergence", S.Count(EBSBrecheEvent::Wave), 1);
+	BS_NEAR("Rempart + onde : la volée ne touche qu'une fois (16 + 19 + 40)", S.World.Get(Ahead).Total(), 75.0, 1e-3);
+	BS_EQ("Combo refermé après la Rupture", S.Kit.ComboWindowLeft(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheWallTest, "BestSlayer.Breche.Combo.RempartStopsAtWall")
+{
+	FSim S;
+	S.World.bHasWall = true;
+	S.World.WallX = 2.f;
+	const uint64 Behind = S.World.Add(FVector(4.0, 0, 0));
+	S.Click();
+	S.Run(40);
+	const FBSBrecheEventData* L = S.Last(EBSBrecheEvent::RempartLaunch);
+	BS_TRUE("Le rempart s'arrête au mur", L && L->To.X < 2.0);
+	BS_EQ("Rien derrière le mur", S.World.Get(Behind).Damages.Num(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheGuardTest, "BestSlayer.Breche.Guard.ParryStockAndThrow")
+{
+	FSim S;
+	const uint64 Enemy = S.World.Add(FVector(4.0, 0, 0));
+	S.In.bSkillPressed = true;
+	S.Step();
+	BS_TRUE("Garde posée", S.Kit.IsGuarding());
+	BS_EQ("Événement de garde", S.Count(EBSBrecheEvent::GuardOpen), 1);
+	const FBSHeroHurtResult R = S.EnemyHit(40.f, Enemy);
+	BS_TRUE("Encaissé sans réaction", R.bAbsorbed);
+	BS_FALSE("Pas d'étourdissement", R.bStaggered);
+	BS_NEAR("Base × 0,25 avant l'armure", R.BaseBeforeArmor, 10.0, 1e-4);
+	BS_NEAR("Parade : stock plein d'un coup", S.Kit.StoredImpact(), S.Kit.StockCap(), 1e-4);
+	BS_NEAR("Attaquant étourdi (parry_stun_s)", S.World.Get(Enemy).StunS, S.Config.ParryStunS, 1e-5);
+	S.Run(5);
+	BS_EQ("Annonce de parade (au tick suivant)", S.Count(EBSBrecheEvent::ComboCue), 1);
+	S.In.bSkillPressed = true;
+	S.Step();
+	BS_FALSE("Le 2e appui lance la garde", S.Kit.IsGuarding());
+	BS_TRUE("Riposte de faille (relance juste après le coup)", S.Last(EBSBrecheEvent::SkillThrow)->bFlag);
+	S.Run(30);
+	BS_EQ("Les deux remparts traversants touchent chacun", S.World.Get(Enemy).Damages.Num(), 2);
+	BS_NEAR("42 + stock (40), × skill_damage_mult", S.World.Get(Enemy).Damages[0], 82.0, 1e-3);
+	BS_NEAR("Riposte : étourdit", S.World.Get(Enemy).StunS, S.Config.RiposteStunS, 1e-5);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheGuardExpiryTest, "BestSlayer.Breche.Guard.AutoThrowAndBlocksClick")
+{
+	FSim S;
+	const uint64 Enemy = S.World.Add(FVector(4.0, 0, 0));
+	S.In.bSkillPressed = true;
+	S.Step();
+	S.Run(20);
+	S.EnemyHit(20.f, 0); // source inconnue (piège) : pas de parade, stock = max(base, pris) × 0,6
+	BS_TRUE("Stock gagné", S.Kit.StoredImpact() > 0.f);
+	S.Click();
+	BS_FALSE("Le clic est bloqué en garde", S.Kit.IsAttacking());
+	S.Run(FMath::CeilToInt(S.Config.GuardTime * 60.f) + 30);
+	BS_EQ("Lancer automatique à expiration", S.Count(EBSBrecheEvent::SkillThrow), 1);
+	BS_EQ("Volée sans riposte : une touche partagée", S.World.Get(Enemy).Damages.Num(), 1);
+	BS_TRUE("Recharge de la compétence en cours", !S.Kit.GetBody().SkillReady());
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheRamTest, "BestSlayer.Breche.Ram.SweepArmAndWave")
+{
+	FSim S;
+	const uint64 OnPath = S.World.Add(FVector(1.2, 0, 0));
+	const uint64 Near = S.World.Add(FVector(2.6, 1.8, 0));
+	S.In.MoveDir = FVector(1, 0, 0);
+	S.In.bDashPressed = true;
+	S.Step();
+	BS_TRUE("Bélier lancé", S.Kit.IsRamming());
+	S.In.MoveDir = FVector(0, 0, 0);
+	S.Click();
+	BS_TRUE("Clic en dash : bélier armé", S.Kit.IsRamArmed());
+	S.Run(8);
+	BS_NEAR("Touche du bélier : 16", S.World.Get(OnPath).Damages[0], 16.0, 1e-4);
+	BS_EQ("Onde d'arrivée", S.Count(EBSBrecheEvent::Wave), 1);
+	S.Run(20);
+	BS_NEAR("Onde : 29 sur la cible proche", S.World.Get(Near).Total(), 29.0, 1e-4);
+	BS_NEAR("Distance du bélier : 19 m/s × 6 ticks", S.In.Position.X, 19.0 * 6 / 60.0, 0.4);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheArmoredRamTest, "BestSlayer.Breche.Ram.ArmoredCarriesStock")
+{
+	FSim S;
+	const uint64 Near = S.World.Add(FVector(3.0, 1.5, 0));
+	S.In.bSkillPressed = true;
+	S.Step();
+	S.Run(30);
+	S.EnemyHit(40.f, 0);
+	const float Stock = S.Kit.StoredImpact();
+	BS_TRUE("Stock en garde", Stock > 0.f);
+	S.In.MoveDir = FVector(1, 0, 0);
+	S.In.bDashPressed = true;
+	S.Step();
+	BS_FALSE("Le dash consomme la garde", S.Kit.IsGuarding());
+	BS_TRUE("Bélier blindé armé", S.Kit.IsRamArmed());
+	S.Run(30);
+	BS_NEAR("Onde : 29 + stock", S.World.Get(Near).Total(), 29.0 + Stock, 1e-3);
+	BS_TRUE("Étiquette du bélier blindé", S.World.Get(Near).Tags[0] == FString(TEXT("belier_blinde")));
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheChargeTest, "BestSlayer.Breche.Charge.WallPushAndChargedRupture")
+{
+	FSim S;
+	const uint64 Enemy = S.World.Add(FVector(3.0, 0, 0), 5000.f);
+	S.In.bAttackHeld = true;
+	S.Click();
+	S.Run(S.Config.ChargeHoldTicks + 10);
+	BS_TRUE("Mur d'acier", S.Kit.IsCharging());
+	const FBSHeroHurtResult R = S.EnemyHit(30.f, Enemy);
+	BS_TRUE("Coup de face bloqué sans réaction", R.bAbsorbed);
+	BS_TRUE("Toujours en charge", S.Kit.IsCharging());
+	S.Run(S.Config.ChargeFullTicks + 5);
+	BS_EQ("Charge pleine annoncée", S.Count(EBSBrecheEvent::ChargeFull), 1);
+	const float Before = S.World.Get(Enemy).Total();
+	S.In.bAttackHeld = false;
+	S.Step();
+	BS_EQ("Poussée", S.Count(EBSBrecheEvent::Push), 1);
+	BS_NEAR("Poussée pleine : 64", S.World.Get(Enemy).Total() - Before, 64.0, 1e-3);
+	BS_EQ("Récupération de la Poussée", S.Kit.RecoverLeft(), S.Config.PushRecoverTicks);
+	S.Run(3);
+	S.Click();
+	BS_EQ("Rupture chargée : coup 3 tout de suite", S.Kit.ComboStep(), 2);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrechePlungeTest, "BestSlayer.Breche.Plunge.CircleAndRiftLine")
+{
+	FSim S;
+	const uint64 Close = S.World.Add(FVector(2.0, 0, 0));
+	const uint64 Far = S.World.Add(FVector(6.5, 0, 0));
+	S.In.Position = FVector(0, 0, 3.0);
+	S.In.bGrounded = false;
+	S.Run(6);
+	S.Click();
+	BS_TRUE("Chute du rempart", S.Kit.IsPlunging());
+	S.Run(20);
+	BS_FALSE("Réception", S.Kit.IsPlunging());
+	BS_NEAR("Cercle : 35", S.World.Get(Close).Total(), 35.0, 1e-3);
+	BS_NEAR("Faille en ligne : 26", S.World.Get(Far).Total(), 26.0, 1e-3);
+	BS_EQ("La chute qui touche ouvre le coup 2", S.Kit.ComboStep(), 1);
+	BS_TRUE("Fenêtre ouverte", S.Kit.ComboWindowLeft() > 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheUltimateTest, "BestSlayer.Breche.Ultimate.CitadelAndBastion")
+{
+	FSim S;
+	const uint64 Enemy = S.World.Add(FVector(5.0, 0, 0), 5000.f);
+	S.Kit.GetGauge().SetCharge(S.Kit.GetGauge().MaxCharge);
+	S.In.bSkillPressed = true;
+	S.Step();
+	S.Run(20);
+	S.EnemyHit(200.f, 0);
+	const float Stock = S.Kit.StoredImpact();
+	BS_TRUE("Stock ≥ min_stock du Bastion", Stock >= S.Config.BastionMinStock);
+	S.In.bUltimatePressed = true;
+	S.Step();
+	BS_TRUE("Préparation", S.Kit.IsCastingUltimate());
+	const FBSHeroHurtResult R = S.EnemyHit(50.f, Enemy);
+	BS_TRUE("Invulnérable en préparation", R.bEvaded);
+	S.Run(static_cast<int32>(S.Config.UltWindup * 60.f) + 1);
+	BS_EQ("Citadelle", S.Count(EBSBrecheEvent::UltRelease), 1);
+	BS_EQ("Bastion levé (garde + stock)", S.Kit.BastionWalls(), S.Config.BastionWalls);
+	S.Run(40);
+	BS_NEAR("90 + stock × stock_ratio", S.World.Get(Enemy).Total(), 90.0 + Stock * S.Config.UltStockRatio, 1e-2);
+	BS_TRUE("Les murs bloquent les orbes", S.World.BoxCalls > 0);
+	BS_NEAR("La jauge ne se remplit pas sur l'ultime", S.Kit.GetGauge().Charge, 0.0, 1e-4);
+	S.Run(FMath::CeilToInt(S.Config.BastionDurationS * 60.f));
+	BS_EQ("Bastion tombé", S.Kit.BastionWalls(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheAugmentTest, "BestSlayer.Breche.Augments.StatsAndLegendaries")
+{
+	FSim S;
+	TArray<FString> Keys;
+	TArray<float> Values;
+	Keys.Add(TEXT("ram_damage_mult"));
+	Values.Add(0.2f);
+	Keys.Add(TEXT("rempart_range_mult"));
+	Values.Add(0.2f);
+	S.Kit.ApplyItemStats(S.Stats, Keys, Values, TEXT("belier_de_siege"));
+	BS_NEAR("ram_damage_mult 1,2", S.Kit.GetStats().Get(TEXT("ram_damage_mult")), 1.2, 1e-4);
+	const uint64 OnPath = S.World.Add(FVector(1.2, 0, 0));
+	S.In.MoveDir = FVector(1, 0, 0);
+	S.In.bDashPressed = true;
+	S.Step();
+	S.Run(8);
+	BS_NEAR("Bélier : 16 × 1,2", S.World.Get(OnPath).Damages[0], 19.2, 1e-3);
+
+	FSim G;
+	G.Kit.SetSpecial(TEXT("citadel_gravity"), 1);
+	const uint64 Outer = G.World.Add(FVector(10.0, 0, 0));
+	G.Kit.GetGauge().SetCharge(G.Kit.GetGauge().MaxCharge);
+	G.In.bUltimatePressed = true;
+	G.Step();
+	G.Run(static_cast<int32>(G.Config.UltWindup * 60.f) + 1);
+	BS_NEAR("Citadelle inversée : attire au-delà du rayon (× 1,5)", G.World.Get(Outer).PullForce, G.Config.GravityForce, 1e-4);
+	BS_EQ("Attraction annoncée", G.Count(EBSBrecheEvent::CitadelPull), 1);
+
+	FSim B;
+	B.Kit.SetSpecial(TEXT("unique_guard_burst"), 1);
+	const uint64 Nearby = B.World.Add(FVector(2.0, 0, 0));
+	B.In.bSkillPressed = true;
+	B.Step();
+	B.Run(20);
+	B.EnemyHit(20.f, 0);
+	B.Run(40);
+	B.EnemyHit(20.f, 0);
+	B.Run(1);
+	BS_EQ("Sursaut de garde : une fois par garde", B.Count(EBSBrecheEvent::GuardBurst), 1);
+	BS_NEAR("24 × skill_damage_mult", B.World.Get(Nearby).Total(), 24.0, 1e-3);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheHurtTest, "BestSlayer.Breche.Hurt.StaggerCancelsAndDeathClears")
+{
+	FSim S;
+	S.Click();
+	S.Run(2);
+	const FBSHeroHurtResult R = S.EnemyHit(30.f, 1);
+	BS_TRUE("Coup franc : étourdi", R.bStaggered);
+	BS_FALSE("Coup coupé", S.Kit.IsAttacking());
+	BS_TRUE("La jauge se remplit des dégâts subis", S.Kit.GetGauge().Charge > 0.f);
+	S.Run(40);
+	S.In.bSkillPressed = true;
+	S.Step();
+	S.EnemyHit(5000.f, 1);
+	BS_TRUE("Mort", S.Kit.GetBody().IsDead());
+	BS_FALSE("Garde effacée", S.Kit.IsGuarding());
+	S.Kit.Reset();
+	BS_FALSE("Réapparition", S.Kit.GetBody().IsDead());
+	BS_PASS;
+}
+
+#endif
