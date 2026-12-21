@@ -15,7 +15,7 @@ namespace
 	}
 
 	/** Valeur [min, max] ou nombre seul (`hero_moves.gd > scaled`) ; absente : erreur nommée. */
-	void ReadRange(const FBSFlatJson& Json, const FString& Key, float& OutMin, float& OutMax, TArray<FString>& Errors)
+	void D9ReadRange(const FBSFlatJson& Json, const FString& Key, float& OutMin, float& OutMax, TArray<FString>& Errors)
 	{
 		if (!Json.Range(Key, OutMin, OutMax))
 		{
@@ -99,6 +99,15 @@ bool FBSDemain9Config::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.UltStepInterval = H.Num(TEXT("ultimate.step_interval"));
 	Out.UltEchoInterval = H.Num(TEXT("ultimate.echo_interval"));
 	Out.UltRadius = H.Num(TEXT("ultimate.radius"));
+	// Plan d'ultime : défauts de `cast_camera.gd` pour une clé absente, aucun plan si la fiche n'a pas le bloc
+	Out.bHasUltCamera = Hero.Has(TEXT("vfx.aaa.ult_camera.zoom_fov_deg"));
+	Out.UltCamZoomFovDeg = H.Opt(TEXT("vfx.aaa.ult_camera.zoom_fov_deg"), -12.f);
+	Out.UltCamZoomDistanceM = H.Opt(TEXT("vfx.aaa.ult_camera.zoom_distance"), -1.4f);
+	Out.UltCamSnapFovDeg = H.Opt(TEXT("vfx.aaa.ult_camera.snap_fov_deg"), 9.f);
+	Out.UltCamSnapDistanceM = H.Opt(TEXT("vfx.aaa.ult_camera.snap_distance"), 1.2f);
+	Out.UltCamSnapS = H.Opt(TEXT("vfx.aaa.ult_camera.snap_s"), 0.08f);
+	Out.UltCamSettleS = H.Opt(TEXT("vfx.aaa.ult_camera.settle_s"), 0.45f);
+	Out.UltCamMaxHoldS = H.Opt(TEXT("vfx.aaa.ult_camera.max_hold_s"), 0.6f);
 	Out.UltChargeMax = FMath::Max(H.Opt(TEXT("ultimate.charge_max"), 100.f), 1.f);
 	Out.UltGainHit = H.Opt(TEXT("ultimate.gain_hit"), 0.f);
 	Out.UltGainKill = H.Opt(TEXT("ultimate.gain_kill"), 0.f);
@@ -140,9 +149,9 @@ bool FBSDemain9Config::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 		Out.ChargeMinTicks = H.OptInt(TEXT("combos.charge.min_ticks"), 18);
 		Out.ChargeFullTicks = H.OptInt(TEXT("combos.charge.full_ticks"), 54);
 		Out.ChargeMoveFactor = H.Opt(TEXT("combos.charge.move_factor"), 0.4f);
-		ReadRange(Hero, TEXT("combos.charge.damage"), Out.ChargeDamageMin, Out.ChargeDamageMax, OutErrors);
-		ReadRange(Hero, TEXT("combos.charge.knockback"), Out.ChargeKnockbackMin, Out.ChargeKnockbackMax, OutErrors);
-		ReadRange(Hero, TEXT("combos.charge.strike_ticks"), Out.ChargeStrikeTicksMin, Out.ChargeStrikeTicksMax, OutErrors);
+		D9ReadRange(Hero, TEXT("combos.charge.damage"), Out.ChargeDamageMin, Out.ChargeDamageMax, OutErrors);
+		D9ReadRange(Hero, TEXT("combos.charge.knockback"), Out.ChargeKnockbackMin, Out.ChargeKnockbackMax, OutErrors);
+		D9ReadRange(Hero, TEXT("combos.charge.strike_ticks"), Out.ChargeStrikeTicksMin, Out.ChargeStrikeTicksMax, OutErrors);
 		Out.ChargeStrikeSpeed = H.Opt(TEXT("combos.charge.strike_speed"), 26.f);
 		Out.ChargeHitRadius = H.Opt(TEXT("combos.charge.hit_radius"), 1.3f);
 		Out.ChargeRecoverTicks = H.OptInt(TEXT("combos.charge.recover_ticks"), 8);

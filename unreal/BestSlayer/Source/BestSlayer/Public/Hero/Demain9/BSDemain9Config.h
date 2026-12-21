@@ -71,6 +71,16 @@ struct BESTSLAYER_API FBSDemain9Config
 	float UltGainPer5DamageTaken = 0.f;
 	TArray<FString> UltTags;
 
+	// --- vfx.aaa.ult_camera (`cast_camera.gd`) : plan d'ultime, degrés de champ de vision et mètres de recul ---
+	bool bHasUltCamera = false;
+	float UltCamZoomFovDeg = 0.f;
+	float UltCamZoomDistanceM = 0.f;
+	float UltCamSnapFovDeg = 0.f;
+	float UltCamSnapDistanceM = 0.f;
+	float UltCamSnapS = 0.f;
+	float UltCamSettleS = 0.f;
+	float UltCamMaxHoldS = 0.f;
+
 	// --- passive (« Temps volé ») ---
 	float Omnivamp = 0.f;
 	float AreaOmnivamp = 0.f;

@@ -4736,3 +4736,10 @@
 - Tests : `bash unreal/tools/cloud-tests/run.sh animation`, puis `run.sh` complet.
 - Garde brisée du héros (`hit_heavy`, recul ≥ 12 m/s) : `Knockback` ajouté à `FBSHurtResult` et `FBSHeroHurtInfo` (combat, ajout pur accordé par le fil d'orchestration).
 - Reste (sous AAA) : signaux sonores des boss calculés, non joués ; charge, lame montante, compétence, ultime (pas d'événement côté combat Unreal) ; pose des ennemis écrasée pendant le retour après gel (`UpdateFrozen`) ; armement de la percée = celui du combo (à vérifier) ; arrivée et lueur des boss, agonie des ennemis.
+## 2026-12-21 — Unreal : Demain-9 (branche claude/project-thread-msfbyd → claude/project-thread-4xk2a2, après Sévère)
+
+- Fait : `unreal/.../Hero/Demain9/` : `BSDemain9Config` (JSON du jeu), `BSDemain9Kit` (logique pure 60 Hz : combo et Talon à retardement, Élan et échos, percée, Piqué, Aller-retour et marques, Contre-temps, Paradoxe, Temps volé, ultime, augments et légendaires du kit), `BSDemain9CastCamera` (plan d'ultime), `UBSDemain9KitComponent` (requêtes, coups, gel, secousse, kick, événements Blueprint, augments par source) et `ABSDemain9Character`. Base commune `Hero/Common/` reprise de Sévère sans modification.
+- Tests : `bash unreal/tools/cloud-tests/run.sh demain9` → 24/24 ; tout : 206/206. Code moteur vérifié au cloud avec de faux en-têtes seulement : NON compilé par UHT/MSVC (essai demandé au fil mini-version).
+- À brancher : `OnDemain9EventBP` (animation, sons, VFX), `OnDemain9HitBP` (chiffres, étincelles), `GetCameraFeedback` et `GetUltimateCamera` (caméra), `Press*` / `SetAttackHeld` / `SetMoveInput` / `SetAimYaw` / `SetAimPitch` (entrées). Les coupures (charge, Piqué, ancre, marques) arrivent aussi hors tick, sur un coup reçu ou une réapparition.
+- Écarts code/GDD ou données : liste dans la PR (demi-angles du combo codés en dur côté Godot, sons de combo muets côté Godot…).
+- Reste : personnage jouable (caméra, entrées, modèle), choix du héros, clips, VFX, préparation des boss non lue par le Contre-temps, objets génériques, PvP, réseau.
