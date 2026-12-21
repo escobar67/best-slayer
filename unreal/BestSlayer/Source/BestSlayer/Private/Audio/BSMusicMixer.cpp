@@ -11,7 +11,7 @@ int32 FBSMusicMixer::AddTheme(const FString& Name, EBSMusicMode Mode, float Dura
 	if (Index < 0)
 	{
 		Index = Themes.Num();
-		Themes.AddDefaulted();
+		Themes.Add(FBSMusicThemeState());
 		for (int32 L = 0; L < FBSMusicModel::LayerCount; ++L)
 		{
 			OutDb.Add(SilentDb);
