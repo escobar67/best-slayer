@@ -354,6 +354,41 @@ BS_TEST(FBSBossBarTest, "BestSlayer.Hud.Boss.BarFillsTrailsAndPhases")
 	BS_PASS;
 }
 
+BS_TEST(FBSBossRevealTest, "BestSlayer.Hud.Boss.HiddenUntilRevealThenStaggerAndPhaseCard")
+{
+	FBSHudTuning T;
+	FBSBossBarModel M;
+	M.Configure(T);
+	// Entrée imposée par la partie (2,5 s), barre cachée 55 % du temps puis remplie sur 0,9 × le reste
+	M.Start(TArray<float>(), 2.5f, 2.5f * T.BossRevealShare);
+	M.Update(1000.f, 1000.f, 1.0f);
+	BS_FALSE("Cachée pendant la sortie du boss", M.IsRevealed());
+	BS_NEAR("Vide tant qu'elle est cachée", M.Shown(), 0.0, 1e-6);
+	M.Update(1000.f, 1000.f, 0.5f);
+	BS_TRUE("Apparue et en remplissage", M.IsRevealed() && M.IsFilling());
+	M.Update(1000.f, 1000.f, 1.2f);
+	BS_FALSE("Pleine avant la fin de l'entrée", M.IsFilling());
+	BS_NEAR("Pleine", M.Shown(), 1.0, 1e-4);
+
+	M.SetStagger(30.f, 120.f);
+	BS_NEAR("Déséquilibre au quart", M.StaggerRatio(), 0.25, 1e-4);
+	M.SetStunned();
+	BS_TRUE("Étourdi : jauge pleine en blanc", M.IsStunned() && M.StaggerRatio() > 0.999f);
+	M.SetStagger(60.f, 120.f);
+	BS_TRUE("Reste étourdi tant que la jauge n'est pas vide", M.IsStunned());
+	M.SetStagger(0.f, 120.f);
+	BS_FALSE("Fin de l'étourdissement à 0", M.IsStunned());
+
+	FBSWaveHudModel W;
+	W.Configure(T);
+	W.Update(EBSHudPhase::Boss, 5, 5, -1.f, Frame);
+	W.ShowBossPhase(2);
+	BS_TRUE("Carte « PHASE II »", W.Banner().Kind == EBSBannerKind::BossPhase && W.Banner().Wave == 2);
+	for (int32 I = 0; I < 140; ++I) W.Update(EBSHudPhase::Boss, 5, 5, -1.f, Frame);
+	BS_TRUE("Partie après phase_card_seconds", W.Banner().Kind == EBSBannerKind::None);
+	BS_PASS;
+}
+
 BS_TEST(FBSDangerPaletteTest, "BestSlayer.Hud.Colorblind.AdaptsDangerColorsOnly")
 {
 	const FBSDangerPalette P;

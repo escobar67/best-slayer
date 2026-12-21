@@ -50,8 +50,19 @@ namespace BSHudPaint
 	void Lines(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const TArray<FVector2f>& Points, float Thickness, const FLinearColor& Color);
 	/** Losange centré sur Center, demi-diagonale R : contour (Thickness > 0) ou plein (Thickness ≤ 0). */
 	void Diamond(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2f& Center, float R, float Thickness, const FLinearColor& Color);
-	/** Halo doux autour d'un rectangle : anneaux concentriques de plus en plus transparents sur Spread px, coins compris. */
+	/** Halo doux autour d'un rectangle : dégradé continu (maillage) qui s'éteint sur Spread px, coins compris. */
 	void Glow(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2f& Pos, const FVector2f& Size, float Spread, const FLinearColor& Color);
+
+	/** Maillage de triangles à couleurs par sommet (MakeCustomVerts sur le blanc de Slate) : dégradés, halos, polygones. */
+	void Mesh(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const TArray<FVector2f>& Points,
+		const TArray<FLinearColor>& Colors, const TArray<uint32>& Indices);
+	/** Polygone convexe plein (éventail), une couleur par sommet. */
+	void ConvexFill(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const TArray<FVector2f>& Points,
+		const TArray<FLinearColor>& Colors);
+	/** Polygone convexe coupé entre deux verticales x = MinX et x = MaxX (Sutherland-Hodgman). */
+	TArray<FVector2f> ClipX(const TArray<FVector2f>& Poly, float MinX, float MaxX);
+	/** Forme de la barre de boss (hud_boss_bar.gd > _shape) : bande à pointes, Inset px vers l'intérieur. */
+	TArray<FVector2f> BossShape(float X0, float Y0, float W, float H, float Inset);
 
 	/** Taille d'un texte dans une police. */
 	FVector2f Measure(const FText& Text, const FSlateFontInfo& Font);

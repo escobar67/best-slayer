@@ -47,6 +47,20 @@ struct BESTSLAYER_API FBSHudTuning
 	float BannerTopPx = 106.f;
 	float BannerTitlePx = 40.f;
 	float BannerSubPx = 19.f;
+	float BannerPadPx = 34.f;
+	// hud.json > announce > boss_top_px : haut de la bannière quand la barre du boss est là
+	float BannerBossTopPx = 150.f;
+	// feedback.json > boss_show > phase_card_seconds : carte « PHASE II »
+	float PhaseCardSeconds = 2.2f;
+	// feedback.json > boss_arrival > reveal_share : part de l'entrée du boss avant que sa barre n'apparaisse
+	float BossRevealShare = 0.55f;
+	// hud.json > boss_stagger : jauge de déséquilibre sous la barre du boss
+	float StaggerWidthPx = 520.f;
+	float StaggerHeightPx = 12.f;
+	float StaggerLabelPx = 14.f;
+	// hud.json > ability_icon : secondes restantes sur l'emplacement au-dessus de seconds_min_s
+	float AbilitySecondsMin = 1.f;
+	float AbilitySecondsPx = 20.f;
 	// progression.json : verrou anti-clic des cartes (s)
 	float OfferLockMin = 0.5f;
 	float OfferLockQuiet = 0.35f;
@@ -196,8 +210,11 @@ class BESTSLAYER_API FBSBossBarModel
 {
 public:
 	void Configure(const FBSHudTuning& InTuning) { Tuning = InTuning; }
-	/** Nouveau boss : seuils de phase (fractions de PV), durée d'entrée (s) dont BossFillShare sert au remplissage. */
-	void Start(const TArray<float>& Thresholds, float IntroS);
+	/**
+	 * Nouveau boss : seuils de phase (fractions de PV), durée d'entrée (s). La barre reste cachée RevealS s (le boss
+	 * sort de terre ou de sa porte), puis se remplit sur BossFillShare × (IntroS − RevealS), comme hud_extra.gd.
+	 */
+	void Start(const TArray<float>& Thresholds, float IntroS, float RevealS = 0.f);
 	void Update(float Current, float Max, float Dt);
 
 	bool IsActive() const { return bActive; }
@@ -206,6 +223,14 @@ public:
 	float Shown() const { return ShownRatio; }
 	float TrailRatio() const { return Trail; }
 	bool IsFilling() const { return FillElapsed < FillTime; }
+	/** Barre visible (délai d'apparition écoulé). */
+	bool IsRevealed() const { return bActive && FillElapsed >= 0.f; }
+	/** Jauge de déséquilibre (signal stagger_changed du boss). */
+	void SetStagger(float Value, float Maximum);
+	/** Étourdi (signal staggered) : la jauge passe en blanc pur jusqu'à ce qu'elle retombe à 0 (stun_display_ends). */
+	void SetStunned();
+	float StaggerRatio() const { return StunShown ? 1.f : FMath::Clamp(StaggerValue / FMath::Max(StaggerMax, 0.001f), 0.f, 1.f); }
+	bool IsStunned() const { return StunShown; }
 	int32 Phase() const { return PhaseNum; }
 	/** Ancres des marques de phase, de droite à gauche (0..1). */
 	const TArray<float>& Anchors() const { return MarkerAnchors; }
@@ -238,6 +263,9 @@ private:
 	float HoldLeft = 0.f;
 	float SinceHit = 1.0e9f;
 	int32 PhaseNum = 1;
+	float StaggerValue = 0.f;
+	float StaggerMax = 1.f;
+	bool StunShown = false;
 };
 
 /** Temps d'une partie vus par le HUD (miroir de EBSMatchPhase, pour que la logique pure n'inclue pas le moteur). */
@@ -271,7 +299,7 @@ struct BESTSLAYER_API FBSWaveLine
 };
 
 /** Genre de la bannière du centre haut. */
-enum class EBSBannerKind : uint8 { None, WaveStart, LastWave, BossIncoming, Victory, Defeat };
+enum class EBSBannerKind : uint8 { None, WaveStart, LastWave, BossIncoming, Victory, Defeat, BossPhase };
 
 struct BESTSLAYER_API FBSBannerState
 {
@@ -298,6 +326,9 @@ public:
 	FBSBannerState Banner() const;
 	/** Ligne qui vient de changer de valeur (pour un petit éclat du texte). */
 	float LineFlash() const { return BSHudMath::FlashAlpha(SinceLineChange, Tuning.ReadyFlash); }
+
+	/** Carte « PHASE II » au passage de phase du boss (hud_boss_show.gd > show_phase) ; Wave porte le numéro de phase. */
+	void ShowBossPhase(int32 Phase) { StartBanner(EBSBannerKind::BossPhase, Phase); }
 
 	static FBSWaveLine MakeLine(EBSHudPhase Phase, int32 Wave, int32 FinalWave, float Countdown);
 

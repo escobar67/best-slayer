@@ -85,8 +85,8 @@ def hurt_arc(layer,angle,life):
 
 def vitals(layer,cur,mx,trail,hitflash=0.0):
     d=ImageDraw.Draw(layer)
-    left=58; top=H-120; width=576; bt=top+36; bh=16
-    big=bold(28); small=bold(20)
+    left=58; top=H-120; width=576; bt=top+42; bh=20
+    big=bold(32); small=bold(22)
     col=tuple(int(IVORY[j]+(LOW[j]-IVORY[j])*hitflash*0.7) for j in range(3))
     cw,ch=tsize(d,str(cur),big); text(d,left,top,str(cur),big,col)
     text(d,left+cw+6,top+8,'/ %d'%mx,small,DIM)
@@ -101,9 +101,10 @@ def vitals(layer,cur,mx,trail,hitflash=0.0):
     if hitflash>0: rect(d,left,bt,fill,bh,INK,0.5*hitflash*hitflash)
     rect(d,left+fill-2,bt,2,bh,k(band,1.5),0.9)
     for q in (1,2,3): rect(d,left+int(width*q/4),bt,1,bh,INK,0.55)
+    if trail>r: rect(d,left+fill,bt,2,bh,(0,0,0),0.8)
 
 ICONS='/home/user/best-slayer/assets/ui/v3/'
-def dash(layer,cooldown):
+def dash(layer,cooldown,secs=0,pad=False):
     d=ImageDraw.Draw(layer); px=82; x=W-70-px; y=H-24-px-22
     layer.alpha_composite(Image.open(ICONS+'slot.png').convert('RGBA').resize((px,px)),(int(x),int(y)))
     ic=Image.open(ICONS+'icon_dash.png').convert('RGBA').resize((int(px*0.68),int(px*0.68)))
@@ -112,10 +113,12 @@ def dash(layer,cooldown):
     layer.alpha_composite(ic,(int(x+px*0.16),int(y+px*0.16)))
     d=ImageDraw.Draw(layer)
     if cooldown>0:
-        rect(d,x,y,px,int(px*cooldown),INK,0.6); rect(d,x,y+px-3,int(px*(1-cooldown)),3,STEEL,0.9)
+        vh=int(px*cooldown); rect(d,x,y,px,vh,(0,0,0),0.55); rect(d,x,y+vh-1,px,2,STEEL,0.85)
     fr=Image.open(ICONS+'bezel.png').convert('RGBA').resize((int(px*1.12),int(px*1.12)))
     layer.alpha_composite(fr,(int(x-px*0.06),int(y-px*0.06)))
-    d=ImageDraw.Draw(layer); ctext(d,x+px/2,y+px+4,'Maj',sans(18),IVORY,0.9,1)
+    d=ImageDraw.Draw(layer)
+    if cooldown>0 and secs>1: ctext(d,x+px/2,y+(px-27)/2,str(math.ceil(secs)),bold(20),IVORY,1,2)
+    ctext(d,x+px/2,y+px+4,'RB' if pad else 'Maj',sans(18),IVORY,0.9,1)
 
 def wave_line(layer,title,sub=None,copper=False):
     d=ImageDraw.Draw(layer)
@@ -123,23 +126,45 @@ def wave_line(layer,title,sub=None,copper=False):
     rule(layer,W/2,22+th+6,tw+60,STEEL,0.5)
     if sub: ctext(ImageDraw.Draw(layer),W/2,22+th+12,sub,sans(20),DIM)
 
-def boss_bar(layer,name,shown,trail,phase,anchors,filling=False,burst=None):
+def boss_bar(layer,name,shown,trail,phase,anchors,filling=False,burst=None,stagger=None,stun=False):
     d=ImageDraw.Draw(layer); top=6
     nw,nh=tsize(d,name,corm(30)); text(d,W/2-nw/2,top,name,corm(30),BNAME,1,2,2)
     w,h=720,26; x0=W/2-w/2; strip=top+nh+2; y0=strip+22; ins=3; iw=w-2*ins
     sf=sans(18)
     if anchors: text(d,x0+h/2,strip,'PHASE '+['I','II','III'][phase-1],sf,BTRAIL,1,1.5,2)
     pct='%d %%'%math.ceil(shown*100-1e-4); text(d,x0+w-h/2-tsize(d,pct,sf)[0],strip,pct,sf,BTRAIL,1,1.5,2)
-    rect(d,x0-3,y0-3,w+6,h+6,(0,0,0),0.55); rect(d,x0,y0,w,h,BBACK,1)
-    fw=iw*shown
-    if trail>shown: rect(d,x0+ins+fw,y0+ins,iw*(trail-shown),h-2*ins,BTRAIL,0.9)
+    def shape(x,y,ww,hh,i):
+        cap=hh/2; t=y+i; b=y+hh-i; m=y+hh/2
+        return [(x+i,m),(x+cap+i*0.4,t),(x+ww-cap-i*0.4,t),(x+ww-i,m),(x+ww-cap-i*0.4,b),(x+cap+i*0.4,b)]
+    def clip(poly,a,b):
+        def side(P,X,g):
+            R=[]
+            for j in range(len(P)):
+                p,q=P[j],P[(j+1)%len(P)]; pi=(p[0]>=X) if g else (p[0]<=X); qi=(q[0]>=X) if g else (q[0]<=X)
+                if pi: R.append(p)
+                if pi!=qi and p[0]!=q[0]: u=(X-p[0])/(q[0]-p[0]); R.append((X,p[1]+(q[1]-p[1])*u))
+            return R
+        return side(side(poly,a,True),b,False) if b>a else []
+    def fillpoly(poly,c,a):
+        if len(poly)<3: return
+        m=Image.new('RGBA',(W,H),(0,0,0,0)); ImageDraw.Draw(m).polygon(poly,fill=c+(int(255*a),)); layer.alpha_composite(m)
+    fillpoly(shape(x0-3,y0-3,w+6,h+6,0),(0,0,0),0.55); fillpoly(shape(x0,y0,w,h,0),BBACK,1)
+    fw=iw*shown; inner=shape(x0,y0,w,h,ins); left=x0+ins
+    if trail>shown: fillpoly(clip(inner,left+fw,left+iw*trail),BTRAIL,0.9)
     top_c=tuple(int(BFILL[j]+(BTOP[j]-BFILL[j])*0.45) for j in range(3))
-    grad(layer,x0+ins,y0+ins,max(fw,1),h-2*ins,False,[(0,top_c+(255,)),(0.55,BFILL+(255,)),(1,k(BFILL,0.7)+(255,))])
-    d=ImageDraw.Draw(layer); rect(d,x0+ins+h/2,y0+ins+1,max(fw-h/2-2,0),2,(255,217,191),0.55)
+    fp=clip(inner,left,left+fw)
+    if len(fp)>=3:
+        g=Image.new('RGBA',(W,H),(0,0,0,0)); grad(g,x0,y0,w,h,False,[(0,top_c+(255,)),(0.5,BFILL+(255,)),(1,k(BFILL,0.7)+(255,))])
+        mk=Image.new('L',(W,H),0); ImageDraw.Draw(mk).polygon(fp,fill=255)
+        cut=Image.new('RGBA',(W,H),(0,0,0,0)); cut.paste(g,(0,0),mk); layer.alpha_composite(cut)
+    d=ImageDraw.Draw(layer); fr=min(left+fw,x0+w-h/2)
+    if fr>x0+h/2: rect(d,x0+h/2,y0+ins+1,fr-x0-h/2,2,(255,217,191),0.55)
     if filling:
-        rect(d,x0+ins+fw-1,y0+1,3,h-2,(255,242,217),0.95)
-    for i in range(1,10): rect(d,x0+ins+iw*i/10,y0+h-ins-4,1,4,(0,0,0),0.45)
-    frame(d,x0,y0,w,h,1.5,BFRAME,1)
+        rect(d,left+fw-1,y0+ins,3,h-2*ins,(255,242,217),0.95)
+    for i in range(1,10):
+        tx=left+iw*i/10
+        if x0+h/2<tx<x0+w-h/2: rect(d,tx,y0+h-ins-4,1,4,(0,0,0),0.45)
+    o=shape(x0,y0,w,h,0); d.line(o+[o[0]],fill=BFRAME+(255,),width=2)
     for i,a in enumerate(anchors):
         mx=x0+ins+iw*a; crossed=i<phase-1; col=(89,82,77) if crossed else BTRAIL
         rect(d,mx-2,y0+1,4,h-2,(0,0,0),0.7); rect(d,mx-1,y0+1,2,h-2,col,1)
@@ -147,6 +172,14 @@ def boss_bar(layer,name,shown,trail,phase,anchors,filling=False,burst=None):
             diamond(d,mx,yy,6,(0,0,0),0.8); diamond(d,mx,yy,4.5,col if crossed else tuple(int(BFILL[j]+(BTRAIL[j]-BFILL[j])*0.6) for j in range(3)),1)
         if burst is not None:
             kk=1-burst; diamond(d,mx,y0+h/2,6+34*kk,tuple(int(BFILL[j]+(255-BFILL[j])*0.4) for j in range(3)),burst,3)
+    if stagger is not None:
+        top2=y0+h+10; lf=sans(18); cap='Déséquilibre'; cw2,ch2=tsize(d,cap,lf); sw,shh=520,12; rw=cw2+8+sw; xx=W/2-rw/2
+        rowh=max(ch2,shh); text(d,xx,top2+(rowh-ch2)/2-3,cap,lf,IVORY,0.9,1,1)
+        bx=xx+cw2+8; by=top2+(rowh-shh)/2
+        rect(d,bx-1,by-1,sw+2,shh+2,(0,0,0),0.6); rect(d,bx,by,sw,shh,BBACK,0.9)
+        rect(d,bx,by,sw*(1 if stun else stagger),shh,(255,255,255) if stun else BTRAIL,1)
+        frame(d,bx,by,sw,shh,1,BFRAME,0.7)
+        if stun: ctext(d,W/2,top2+rowh+4,'ÉTOURDI',corm(20),(255,255,255),1,2)
 
 def banner(layer,t,s,c,lc,top=106,scale=1.0):
     d3=ImageDraw.Draw(layer)
@@ -258,13 +291,17 @@ def s1(L):
     vitals(L,54,100,0.70); dash(L,0.0); wave_line(L,'Vague 3 / 3'); banner(L,'VAGUE 3','Dernière vague avant le boss !',IVORY,STEEL)
 scene(im,s1).convert('RGB').save(outdir+'/emu-hud-vague.png')
 def s2(L):
-    edges(L,0.5); hurt_arc(L,math.radians(150),0.75); vitals(L,22,100,0.29,0.6); dash(L,0.45)
-    boss_bar(L,'LE CONTREMAÎTRE',0.42,0.50,2,[0.5],burst=0.4)
+    edges(L,0.5); hurt_arc(L,math.radians(150),0.75); vitals(L,22,100,0.29,0.6); dash(L,0.45,2.2)
+    boss_bar(L,'LE CONTREMAÎTRE',0.42,0.50,2,[0.5],burst=0.4,stagger=1.0,stun=True)
 scene(im,s2).convert('RGB').save(outdir+'/emu-hud-boss-vie-basse.png')
 def s3(L):
-    vitals(L,81,100,0.81); dash(L,0.0); boss_bar(L,'LE CONTREMAÎTRE',0.62,0.62,1,[0.5],filling=True)
-    banner(L,'LE CONTREMAÎTRE','Maître des presses de la Fonderie',COPPER,COPPER,top=124)
+    vitals(L,81,100,0.81); dash(L,0.0,pad=True); boss_bar(L,'LE CONTREMAÎTRE',0.62,0.62,1,[0.5],filling=True,stagger=0.0)
+    banner(L,'LE CONTREMAÎTRE','Maître des presses de la Fonderie',COPPER,COPPER,top=150)
 scene(im,s3).convert('RGB').save(outdir+'/emu-hud-boss-arrivee.png')
+def s5(L):
+    vitals(L,63,100,0.71); dash(L,0.0); boss_bar(L,'LE CONTREMAÎTRE',0.49,0.55,2,[0.5],burst=0.8,stagger=0.35)
+    banner(L,'PHASE II','LE CONTREMAÎTRE',COPPER,COPPER,top=150)
+scene(im,s5).convert('RGB').save(outdir+'/emu-hud-boss-phase.png')
 def s4(L):
     vitals(L,100,100,1.0); dash(L,0.0); wave_line(L,'Prépare-toi…','0:04')
 scene(im,s4).convert('RGB').save(outdir+'/emu-hud-preparation.png')

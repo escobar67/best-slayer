@@ -76,7 +76,22 @@ bool FBSHudDataLoader::Load(const FString& DataDir, FBSHudTuning& Out, TArray<FS
 	{
 		return false;
 	}
-	return Parse(Hud, Prog, Out, OutErrors);
+	if (!Parse(Hud, Prog, Out, OutErrors))
+	{
+		return false;
+	}
+	const TSharedPtr<FJsonObject> Feedback = FBSGameDataLoader::ReadJsonFile(FPaths::Combine(DataDir, TEXT("feedback.json")), OutErrors);
+	return Feedback.IsValid() && ParseFeedback(Feedback, Out, OutErrors);
+}
+
+bool FBSHudDataLoader::ParseFeedback(const TSharedPtr<FJsonObject>& Feedback, FBSHudTuning& Out, TArray<FString>& OutErrors)
+{
+	FHudReader F{Feedback, TEXT("feedback.json"), &OutErrors};
+	FHudReader Show = F.Child(TEXT("boss_show"));
+	Show.Num(TEXT("phase_card_seconds"), Out.PhaseCardSeconds);
+	FHudReader Arrival = F.Child(TEXT("boss_arrival"));
+	Arrival.Num(TEXT("reveal_share"), Out.BossRevealShare);
+	return F.bOk && Show.bOk && Arrival.bOk;
 }
 
 bool FBSHudDataLoader::Parse(const TSharedPtr<FJsonObject>& Hud, const TSharedPtr<FJsonObject>& Progression,
@@ -103,10 +118,12 @@ bool FBSHudDataLoader::Parse(const TSharedPtr<FJsonObject>& Hud, const TSharedPt
 	Banner.Num(TEXT("title_px"), Out.BannerTitlePx);
 	Banner.Num(TEXT("sub_px"), Out.BannerSubPx);
 	Banner.Num(TEXT("pop_scale"), Out.BannerPopScale);
+	Banner.Num(TEXT("pad_px"), Out.BannerPadPx);
 
 	FHudReader Announce = H.Child(TEXT("announce"));
 	Announce.Num(TEXT("fade_s"), Out.BannerFadeS);
 	Announce.Num(TEXT("pop_s"), Out.BannerPopS);
+	Announce.Num(TEXT("boss_top_px"), Out.BannerBossTopPx);
 	FHudReader Kinds = Announce.Child(TEXT("kinds"));
 	FHudReader WaveKind = Kinds.Child(TEXT("wave"));
 	WaveKind.Num(TEXT("seconds"), Out.WaveBannerSeconds);
@@ -138,6 +155,15 @@ bool FBSHudDataLoader::Parse(const TSharedPtr<FJsonObject>& Hud, const TSharedPt
 	Boss.Num(TEXT("low_ratio"), Out.BossLowRatio);
 	Boss.Num(TEXT("low_pulse_hz"), Out.BossLowPulseHz);
 
+	FHudReader Stagger = H.Child(TEXT("boss_stagger"));
+	Stagger.Num(TEXT("width_px"), Out.StaggerWidthPx);
+	Stagger.Num(TEXT("height_px"), Out.StaggerHeightPx);
+	Stagger.Num(TEXT("label_px"), Out.StaggerLabelPx);
+
+	FHudReader Ability = H.Child(TEXT("ability_icon"));
+	Ability.Num(TEXT("seconds_min_s"), Out.AbilitySecondsMin);
+	Ability.Num(TEXT("seconds_px"), Out.AbilitySecondsPx);
+
 	FHudReader P{Progression, TEXT("progression.json"), &OutErrors};
 	P.Num(TEXT("offer_lock_min"), Out.OfferLockMin);
 	P.Num(TEXT("offer_lock_quiet"), Out.OfferLockQuiet);
@@ -150,7 +176,7 @@ bool FBSHudDataLoader::Parse(const TSharedPtr<FJsonObject>& Hud, const TSharedPt
 	Band.Num(TEXT("stick_repeat_every"), Out.StickRepeatEvery);
 
 	return H.bOk && Banner.bOk && Announce.bOk && Kinds.bOk && WaveKind.bOk && BossKind.bOk && Offer.bOk && Forged.bOk && Boss.bOk
-		&& P.bOk && Band.bOk;
+		&& Stagger.bOk && Ability.bOk && P.bOk && Band.bOk;
 }
 
 void FBSHudDataLoader::AppendTokens(const FString& Key, TArray<FString>& Out)
