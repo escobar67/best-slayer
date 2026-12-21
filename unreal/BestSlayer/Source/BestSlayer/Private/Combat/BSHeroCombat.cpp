@@ -527,6 +527,16 @@ FBSHitFeedback FBSHeroCombat::ReportHits(EBSHitSource Source, int32 Count, bool 
 	return Fb;
 }
 
+FBSHitFeedback FBSHeroCombat::ReflectFeedback() const
+{
+	// Godot : tier = finisher si finisher, sinon crit si any_crit (jamais vrai sans touche), sinon hit ; kick si hit_count > 0
+	FBSHitFeedback Fb;
+	const bool bFinisher = IsFinisher();
+	Fb.HitstopMs = bFinisher ? Config.HitstopFinisherMs : Config.HitstopHitMs;
+	Fb.Trauma = bFinisher ? Config.ShakeFinisher : Config.ShakeHit;
+	return Fb;
+}
+
 // --- Dash et percée -----------------------------------------------------------------------------------------------
 
 bool FBSHeroCombat::DashReady(bool bGrounded) const

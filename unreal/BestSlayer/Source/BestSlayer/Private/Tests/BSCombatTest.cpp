@@ -259,6 +259,35 @@ BS_TEST(FBSCombatSwingFeedbackTest, "BestSlayer.Combat.Feel.SwingTiers")
 	BS_PASS;
 }
 
+BS_TEST(FBSCombatReflectFeedbackTest, "BestSlayer.Combat.Feel.ReflectOnlyFreezesAndShakes")
+{
+	// hero_attack.gd > deal_hits : un coup qui ne fait que renvoyer une orbe gèle et secoue au palier du coup
+	// (finisher ou coup), sans kick ; le renvoi n'est pas une touche, le combo n'en sait rien
+	FBody B;
+	B.Attack();
+	const int32 StepBefore = B.Combat.ComboStep();
+	const FBSHitFeedback Fb = B.Combat.ReflectFeedback();
+	BS_EQ("Renvoi : arrêt du coup (feedback.json > hit)", Fb.HitstopMs, B.Combat.GetConfig().HitstopHitMs);
+	BS_EQ("Renvoi : 50 ms", Fb.HitstopMs, 50);
+	BS_NEAR("Renvoi : secousse du coup", Fb.Trauma, B.Combat.GetConfig().ShakeHit, 1e-6);
+	BS_NEAR("Renvoi : pas de kick", Fb.KickM, 0.0, 1e-6);
+	BS_EQ("Le combo ne bouge pas", B.Combat.ComboStep(), StepBefore);
+	BS_TRUE("La cible du coup reste libre", B.Combat.RegisterTarget(7));
+
+	FBody F;
+	F.Attack();
+	F.Run(14);
+	F.Attack();
+	F.Run(14);
+	F.Attack();
+	BS_TRUE("C'est le finisher", F.Combat.IsFinisher());
+	const FBSHitFeedback Fin = F.Combat.ReflectFeedback();
+	BS_EQ("Renvoi au finisher : 100 ms", Fin.HitstopMs, F.Combat.GetConfig().HitstopFinisherMs);
+	BS_NEAR("Renvoi au finisher : secousse du finisher", Fin.Trauma, F.Combat.GetConfig().ShakeFinisher, 1e-6);
+	BS_NEAR("Renvoi au finisher : pas de kick", Fin.KickM, 0.0, 1e-6);
+	BS_PASS;
+}
+
 BS_TEST(FBSCombatSwingMovementTest, "BestSlayer.Combat.Combo.StepForwardAndSlowWalk")
 {
 	FBody Idle;
@@ -546,6 +575,27 @@ BS_TEST(FBSCombatGeometryYawTest, "BestSlayer.Combat.Geometry.YawRightIsPositive
 	const float Snap = BSHitGeometry::MeleeSnapYaw(FVector(0, 0, 0), 0.f, Enemies, 10.f, 4.5f);
 	BS_NEAR("Aide à la visée : vers l'ennemi à 7,6°", Snap, 7.595, 0.01);
 	BS_NEAR("Hors du cône : visée inchangée", BSHitGeometry::MeleeSnapYaw(FVector(0, 0, 0), -90.f, Enemies, 10.f, 4.5f), -90.0, 1e-5);
+	BS_PASS;
+}
+
+BS_TEST(FBSCombatAimAssistIgnoresOrbsTest, "BestSlayer.Combat.Geometry.AimAssistIgnoresEnemyOrbs")
+{
+	// Une orbe pile dans l'axe et un ennemi à 7,6° : la frappe s'aimante à l'ennemi, jamais à l'orbe
+	TArray<BSHitGeometry::FAimCandidate> Candidates;
+	BSHitGeometry::FAimCandidate Orb;
+	Orb.Feet = FVector(1.5, 0.05, 0);
+	Orb.bEnemyProjectile = true;
+	BSHitGeometry::FAimCandidate Enemy;
+	Enemy.Feet = FVector(3.0, 0.4, 0);
+	Candidates.Add(Orb);
+	Candidates.Add(Enemy);
+	const TArray<FVector> Points = BSHitGeometry::AimAssistPoints(Candidates);
+	BS_EQ("Seul l'ennemi aimante", Points.Num(), 1);
+	BS_NEAR("Vers l'ennemi, pas l'orbe", BSHitGeometry::MeleeSnapYaw(FVector(0, 0, 0), 0.f, Points, 10.f, 4.5f), 7.595, 0.01);
+	TArray<BSHitGeometry::FAimCandidate> OnlyOrb;
+	Orb.Feet = FVector(2.0, 0.3, 0);
+	OnlyOrb.Add(Orb);
+	BS_NEAR("Une orbe seule : visée inchangée", BSHitGeometry::MeleeSnapYaw(FVector(0, 0, 0), 0.f, BSHitGeometry::AimAssistPoints(OnlyOrb), 10.f, 4.5f), 0.0, 1e-5);
 	BS_PASS;
 }
 
