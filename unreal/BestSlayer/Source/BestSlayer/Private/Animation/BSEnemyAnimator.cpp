@@ -154,7 +154,7 @@ void FBSEnemyAnimator::OnDealtHit()
 	}
 }
 
-void FBSEnemyAnimator::OnDeath()
+void FBSEnemyAnimator::OnDeath(bool bPlayClip)
 {
 	if (bDead)
 	{
@@ -163,7 +163,7 @@ void FBSEnemyAnimator::OnDeath()
 	bDead = true;
 	HoldLeft = 0.f;
 	// Déjà sur « death » : il continue (play() de Godot sur le même clip)
-	if (Config.Get(EBSEnemyAnim::Death).IsValid() && !(bHasAnim && CurrentAnim == EBSEnemyAnim::Death))
+	if (bPlayClip && Config.Get(EBSEnemyAnim::Death).IsValid() && !(bHasAnim && CurrentAnim == EBSEnemyAnim::Death))
 	{
 		FBSClipCommand C = Make(EBSEnemyAnim::Death, 1.f, true);
 		C.Blend = Config.DeathBlend;
@@ -241,6 +241,11 @@ void FBSEnemyAnimator::ApplyWeight(const FBSEnemyAnimInput& In)
 	Pose.Offset = FVector(FMath::Sin(Clock * 55.f) * Shake, -Crouch, 0.0) + Step;
 }
 
+bool FBSEnemyAnimator::CurrentLoops() const
+{
+	return bHasAnim && (CurrentAnim == EBSEnemyAnim::Idle || CurrentAnim == EBSEnemyAnim::Move);
+}
+
 bool FBSEnemyAnimator::Tick(const FBSEnemyAnimInput& In, FBSClipCommand& Out)
 {
 	if (bDead)
@@ -254,6 +259,7 @@ bool FBSEnemyAnimator::Tick(const FBSEnemyAnimInput& In, FBSClipCommand& Out)
 		HoldLeft -= In.Dt;
 		Out = FBSClipCommand();
 		Out.Clip = Current;
+		Out.bLoop = CurrentLoops();
 		Out.bRestart = false;
 		Out.Rate = 0.f;
 		if (HoldLeft <= 0.f)
@@ -302,6 +308,7 @@ bool FBSEnemyAnimator::Tick(const FBSEnemyAnimInput& In, FBSClipCommand& Out)
 		// Retour au repos ralenti : geste lourd
 		Out = FBSClipCommand();
 		Out.Clip = Current;
+		Out.bLoop = CurrentLoops();
 		Out.bRestart = false;
 		Out.Rate = BSAttackWeight::RecoverRate(Config.Weight);
 		return true;

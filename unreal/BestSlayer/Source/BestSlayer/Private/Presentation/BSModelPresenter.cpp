@@ -220,6 +220,7 @@ void UBSModelPresenter::BeginPlay()
 		if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()); Hero && Hero->Combat)
 		{
 			Hero->Combat->OnHeroHurtBP.AddDynamic(this, &UBSModelPresenter::HandleHeroHurt);
+			Hero->Combat->OnHitLandedBP.AddDynamic(this, &UBSModelPresenter::HandleHitLanded);
 		}
 	}
 }
@@ -233,6 +234,11 @@ void UBSModelPresenter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()); Hero && Hero->Combat)
 	{
 		Hero->Combat->OnHeroHurtBP.RemoveDynamic(this, &UBSModelPresenter::HandleHeroHurt);
+		Hero->Combat->OnHitLandedBP.RemoveDynamic(this, &UBSModelPresenter::HandleHitLanded);
+	}
+	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(GetOwner()))
+	{
+		Enemy->OnPhaseChanged.RemoveDynamic(this, &UBSModelPresenter::HandleEnemyPhase);
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -570,6 +576,14 @@ bool UBSModelPresenter::CreateAnimators()
 		}
 		return Found;
 	};
+	// Réglages relus à chaque nouvelle partie (JSON modifiés entre deux lancements dans l'éditeur)
+	static TWeakObjectPtr<const UWorld> CachedWorld;
+	if (CachedWorld.Get() != GetWorld())
+	{
+		CachedWorld = GetWorld();
+		PresenterEnemyConfigCache().Reset();
+		PresenterBossConfigCache().Reset();
+	}
 	const FString AnimPath = BSAnimationData::DefaultPath();
 	const FString DataDir = UBSGameDataSubsystem::ResolveDataDirectory();
 	TArray<FString> Errors;
@@ -582,9 +596,13 @@ bool UBSModelPresenter::CreateAnimators()
 		{
 			// Graine propre à l'instance : deux héros du même modèle n'ont pas les mêmes postures de repos
 			HeroAnimator = MakeUnique<FBSHeroAnimator>(Config, static_cast<int64>(GetOwner()->GetUniqueID()));
+			if (UBSClipAnimInstance* Instance = Anim())
+			{
+				Instance->SetFlinchBones(BSAnimationData::LoadHeroFlinchBones(AnimPath, ModelId));
+			}
 		}
 	}
-	else if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(GetOwner()))
+	else if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(GetOwner()))
 	{
 		FBSEnemyAnimConfig Config;
 		if (const FBSEnemyAnimConfig* Cached = PresenterEnemyConfigCache().Find(Enemy->EnemyId))
@@ -604,6 +622,8 @@ bool UBSModelPresenter::CreateAnimators()
 		{
 			EnemyAnimator = MakeUnique<FBSEnemyAnimator>(Config, static_cast<int64>(Enemy->GetUniqueID()), Enemy->GetHealth());
 			EnemyAnimator->OnSpawn();
+			PhaseQueue.Add(static_cast<int32>(Enemy->GetPhase()));
+			Enemy->OnPhaseChanged.AddDynamic(this, &UBSModelPresenter::HandleEnemyPhase);
 		}
 	}
 	else if (const ABSBossBase* Boss = Cast<ABSBossBase>(GetOwner()))
@@ -717,6 +737,11 @@ void UBSModelPresenter::FlushHeroAnimator()
 	{
 		if (Cue.bSpinModel)
 		{
+			if (const ACharacter* Character = Cast<ACharacter>(GetOwner()); SpinElapsed >= 0.f && Character && Character->GetMesh())
+			{
+				// Tour relancé pendant un tour : on repart du lacet de base
+				Character->GetMesh()->SetRelativeRotation(MeshBaseRotation);
+			}
 			SpinWait = Cue.SpinDelayS;
 			SpinTurn = FMath::Max(Cue.SpinTurnS, 0.01f);
 			SpinElapsed = 0.f;
@@ -726,15 +751,52 @@ void UBSModelPresenter::FlushHeroAnimator()
 
 void UBSModelPresenter::HandleHeroHurt(const FBSHeroHurtInfo& HurtInfo)
 {
+	if (HurtInfo.Taken > 0 && !HurtInfo.bEvaded && HurtInfo.Source)
+	{
+		// L'attaquant se fige un instant quand son coup touche (enemy_animator.gd > _on_damage_taken)
+		if (UBSModelPresenter* Attacker = HurtInfo.Source->FindComponentByClass<UBSModelPresenter>())
+		{
+			Attacker->NotifyDealtHit();
+		}
+	}
 	// Esquive, brûlure continue et coup encaissé sous super-armure : le geste en cours reste à l'écran
 	if (!HeroAnimator || HurtInfo.bDied || HurtInfo.bEvaded || HurtInfo.bSoft || HurtInfo.bKeptAttack || HurtInfo.Taken <= 0)
 	{
 		return;
 	}
-	// Sans origine ni recul dans FBSHeroHurtInfo : coup de face, réaction entière (pas de garde brisée)
-	const AActor* Owner = GetOwner();
-	HeroAnimator->OnHurt(Owner ? -Owner->GetActorForwardVector() : FVector::ZeroVector, 0.f);
+	// Sens : de l'attaquant vers le héros ; inconnu = coup de face. Le recul (m/s) n'est pas dans FBSHeroHurtInfo :
+	// la garde brisée (hit_heavy, recul ≥ 12 m/s dans Godot) n'est pas encore jouée.
+	const FVector PushWorld = HurtInfo.Source ? GetOwner()->GetActorLocation() - HurtInfo.Source->GetActorLocation() : FVector::ZeroVector;
+	HeroAnimator->OnHurt(PushWorld, 0.f);
 	FlushHeroAnimator();
+}
+
+void UBSModelPresenter::HandleHitLanded(const FBSHitLandedInfo& HitInfo)
+{
+	if (UBSModelPresenter* Struck = HitInfo.Target ? HitInfo.Target->FindComponentByClass<UBSModelPresenter>() : nullptr)
+	{
+		Struck->NotifyStruck(HitInfo.Direction, HitInfo.bCrit || HitInfo.bEmpowered);
+	}
+}
+
+void UBSModelPresenter::HandleEnemyPhase(ABSEnemyBase* PhaseOwner, EBSEnemyPhase EnteredPhase)
+{
+	// Lue au Tick : la durée de la préparation n'est posée par l'ennemi qu'après ce signal
+	PhaseQueue.Add(static_cast<int32>(EnteredPhase));
+}
+
+void UBSModelPresenter::NotifyDealtHit()
+{
+	if (EnemyAnimator)
+	{
+		EnemyAnimator->OnDealtHit();
+	}
+}
+
+void UBSModelPresenter::NotifyStruck(const FVector& PushWorld, bool bHeavy)
+{
+	StruckPushWorld = PushWorld;
+	bStruckHeavy = bHeavy;
 }
 
 void UBSModelPresenter::TickHeroAnimator(ABSHeroCharacter* Hero, float Dt)
@@ -757,10 +819,9 @@ void UBSModelPresenter::TickHeroAnimator(ABSHeroCharacter* Hero, float Dt)
 		// Réapparition (ResetCombat) : la locomotion reprend
 		HeroAnimator->OnRespawn();
 		bDeathPlayed = false;
-		LastHealth = -1.f;
 	}
 	const UCharacterMovementComponent* Move = Hero->GetCharacterMovement();
-	const UBSClipAnimInstance* Instance = Anim();
+	UBSClipAnimInstance* Instance = Anim();
 	FBSHeroAnimInput In;
 	In.Dt = Dt;
 	In.GroundSpeedMS = HorizontalSpeedMS(Hero);
@@ -778,6 +839,18 @@ void UBSModelPresenter::TickHeroAnimator(ABSHeroCharacter* Hero, float Dt)
 	// Tick remplit aussi la file (départ et arrêt de course, réception) : jouée dans la même image
 	FlushHeroAnimator();
 	TickModelSpin(In.bFrozen ? 0.f : Dt);
+
+	// Coup reçu : le buste penche à l'opposé de l'attaquant, par-dessus le clip (hero_flinch.gd)
+	FVector Axis = FVector::ZeroVector;
+	float Angle = 0.f;
+	const FBSHeroAnimConfig& Config = HeroAnimator->GetConfig();
+	const USkeletalMeshComponent* SkMesh = Hero->GetMesh();
+	if (Instance && SkMesh)
+	{
+		const bool bLean = HeroAnimator->GetFlinch().AxisAngle(Hero->GetActorForwardVector(), FVector::UpVector, Config.FlinchDeg,
+			FMath::Max(Config.FlinchRiseS, 0.001f), FMath::Max(Config.FlinchDecayS, 0.001f), Config.SideShare, Axis, Angle);
+		Instance->SetFlinch(bLean ? SkMesh->GetComponentTransform().InverseTransformVectorNoScale(Axis) : FVector::ZeroVector, bLean ? Angle : 0.f);
+	}
 }
 
 void UBSModelPresenter::TickModelSpin(float Dt)
@@ -815,23 +888,20 @@ void UBSModelPresenter::TickModelSpin(float Dt)
 void UBSModelPresenter::TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt)
 {
 	const int32 Phase = static_cast<int32>(Enemy->GetPhase());
-	if (Phase != LastAnimPhase)
+	for (const int32 Entered : PhaseQueue)
 	{
-		if (Phase == BSClipRules::EnemyDead)
+		if (Entered == BSClipRules::EnemyDead)
 		{
 			// Le Pétard qui explose ne laisse pas de dépouille : pas de clip de mort
-			if (FBSEnemyAnimator::LeavesCorpse(Enemy->EnemyId.ToString(), EnemyAnimator->GetLastLivePhase()))
-			{
-				EnemyAnimator->OnDeath();
-			}
+			EnemyAnimator->OnDeath(FBSEnemyAnimator::LeavesCorpse(Enemy->EnemyId.ToString(), EnemyAnimator->GetLastLivePhase()));
 		}
 		else
 		{
-			EnemyAnimator->OnPhaseChanged(Phase, Enemy->GetWindupDuration());
+			EnemyAnimator->OnPhaseChanged(Entered, Enemy->GetWindupDuration());
 		}
-		LastAnimPhase = Phase;
 		AnimPhaseClock = 0.f;
 	}
+	PhaseQueue.Reset();
 	AnimPhaseClock += Dt;
 
 	const UBSGameDataSubsystem* Data = PresenterGameData(this);
@@ -846,6 +916,10 @@ void UBSModelPresenter::TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt)
 	In.GroundSpeedMS = HorizontalSpeedMS(Enemy);
 	In.MoveSpeedMS = E ? E->Speed : 3.f;
 	In.Health = Enemy->GetHealth();
+	// Sens du coup dans le repère Godot du modèle (+X droite, −Z devant)
+	In.LastHitPushLocal = FVector(FVector::DotProduct(StruckPushWorld, Enemy->GetActorRightVector()), 0.0,
+		-FVector::DotProduct(StruckPushWorld, Enemy->GetActorForwardVector()));
+	In.bLastHitHeavy = bStruckHeavy;
 	In.bClipFinished = Instance && Instance->IsCurrentFinished();
 	for (const FBSClipCommand& Command : EnemyAnimator->ConsumeCommands())
 	{
@@ -893,6 +967,8 @@ void UBSModelPresenter::TickBossAnimator(ABSBossBase* Boss, float Dt)
 	In.GroundSpeedMS = HorizontalSpeedMS(Boss);
 	In.MoveSpeedMS = B ? B->Speed : 3.f;
 	In.Health = Boss->GetHealth();
+	In.ForcedClip = Boss->ForcedClip.IsNone() ? FString() : Boss->ForcedClip.ToString();
+	In.ForcedClipS = Boss->ForcedClipTime;
 	// Durée réelle de la préparation : jamais sous le télégraphe minimal des boss (ABSBossBase, R3)
 	const float MinTelegraphS = Data ? Data->GetData().BossCommon.MinTelegraph : 0.f;
 	In.WindupS = Attack ? BSBossRules::TelegraphTicks(Attack->Windup, MinTelegraphS) / static_cast<float>(BSBossRules::TicksPerSecond) : 0.5f;
