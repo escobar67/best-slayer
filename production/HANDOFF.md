@@ -4216,6 +4216,9 @@
   `BestSlayer`, lecture des JSON de `assets/data/` (une seule source d'équilibrage), tests `BestSlayer.Data.*`,
   `unreal/tools/build-and-test.ps1`. Compilation et import des modèles : sur le PC de Juan David (Remote Control).
   Plan : `/mnt/project-files/unreal/plan-mini-version.md`. Branche `claude/project-thread-4xk2a2`, PR brouillon.
+  Suite : ennemis (`Enemies/`), Contremaître (`Bosses/BSBossBase`, `BSContremaitre`, présentation par événements BP_*),
+  boucle de vagues (`Waves/BSWaveDirector`, règles de la tranche `unreal/BestSlayer/Data/mini_version.json`).
+  `r.PathTracing=False` obligatoire (plantage du pilote RTX à l'ouverture de l'éditeur sinon).
 - 2026-12-19 (Claude, tâche planifiée de nuit, branche `claude/nuit-1219-empilement-degats`) : **[Fait, PR 448 non fusionnée]
   empilement des dégâts** : dégâts × critique × compétence d'un coup de héros intacts jusqu'à ×4, puis rendement
   décroissant (`stats.json > damage_chain`, ×8 → ×5,7, plafond ×7 ; GDD Combat F1 étape 2 bis) ; couche mult de
@@ -4658,3 +4661,10 @@
 - Notes des juges : v10 7,5/7/6,5 ; v11 7,5/7,5/6,5 ; v12 7,5/7,5/6,5 (plateau). Rapports et captures : /mnt/project-files/audits/fanal-2026-12-18/.
 - Piège : le visualiseur d'images montre les PNG plus clairs ; mesurer au PIL.
 - Reste pour 8/10 : vraie flamme peinte lisible dans la cage, flèche tombée remodelée (Blender), bande haute des remparts pixelisée (cause inconnue), fond droit, fûts, braise de la porte de forge.
+
+## 2026-12-21 — Unreal : les 4 ennemis de base (PR 460 → claude/project-thread-4xk2a2)
+
+- Fait : Faucheur, Tank, Pétard, Tireur en C++ (`unreal/.../Enemies/BSEnemyBrains.*` logique pure à 60 Hz, `BSEnemyTypes.*`, nouvel `ABSEnemyProjectile` étiqueté `EnemyProjectile`, renvoyable une fois à l'épée). Valeurs lues dans `enemies.json` et `feedback.json`.
+- Combat du héros (ajout validé par le fil d'orchestration) : renvoi d'orbe = gel + secousse (`FBSHeroCombat::ReflectFeedback`) + `OnOrbsReflectedBP` (« reflect ») ; l'aide à la visée ignore les orbes.
+- Tests : `bash unreal/tools/cloud-tests/run.sh` → 58/58. Compilation Unreal et tests PC : à faire par le fil mini-version (`-NoLiveCoding`).
+- Reste : Tireur absent des vagues (ajouter `"tireur"` à `mini_version.json`), visuels/sons en Blueprint sur les `BP_*`, Élites, palette daltonienne, séparation O(N²).
