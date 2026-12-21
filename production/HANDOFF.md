@@ -4675,3 +4675,19 @@
 - Navigation : génération dynamique autour d'un invocateur porté par l'arène (`DefaultEngine.ini`), pas de volume à poser.
 - Vérifier sur le PC : `unreal/tools/arena/validate-fonderie.ps1` (compilation, matériaux, carte, tests, validation en jeu).
 - Rendu (2026-12-21, relecture AAA) : sol `M_ArenaFloor` (portage de `pbr_floor.gdshader`), métal en fusion `M_ArenaMolten`, porte de forge = `env_porte_forge.glb` importé (`SM_Porte_*`, composants étiquetés `PorteForge`). Points de jeu : `ABSArenaActor::GetGatePoints()`, `GetHeroStart()`, TargetPoint « PorteBoss ». Axes : X d'Unreal = −z de Godot, Y = x.
+
+## 2026-12-21 — Unreal : HUD de combat et écran des cartes (PR 462 → claude/project-thread-4xk2a2)
+
+- Fait : HUD Slate en C++ (`unreal/.../UI/` : `ABSCombatHud`, `UBSCombatHudWidget`, `UBSOfferScreenWidget`) : vie du héros (traînée, flash, vie basse), dash, ligne de vague et bannières, barre de boss (phases, marqueurs), direction des coups, cartes d'amélioration (verrou anti-clic, rareté, Unique, détail des effets, manette), mode daltonien (`feedback.json`), mouvement réduit. Logique pure dans `BSHudModels.*` / `BSOfferModels.*`, valeurs dans `hud.json`.
+- Tests : `bash unreal/tools/cloud-tests/run.sh` → 75/75 (combat + ennemis + HUD). Code moteur non compilé : compilation PC par le fil mini-version (`-NoLiveCoding`), qui branche `BSCombatHud` comme HUD Class du mode de jeu.
+- Aperçu : console `BSHudPreviewOffer 2`, `BSHudPreviewUnique`. Émulations Python (pas Unreal) dans `production/qa/evidence/hud-unreal-2026-12-21/`.
+- Reste : tirage réel des objets et relances, aperçu avant/après des stats, packaging des polices (`unreal/BestSlayer/Fonts/`) et de `assets/ui/v3`, touche du dash fixe (« Maj »), captures Unreal.
+
+## 2026-12-21 — Unreal : scène jouable de la mini-version (claude/project-thread-4xk2a2, PR 457 brouillon)
+
+- ÉTAT DE COMPILATION : dernier commit vert sur le PC = `e6d4ae81` (80/80). Tout ce qui suit (fusions 461 Fonderie et 462 HUD sans compilation PC préalable, accord du fil d'orchestration, puis la scène jouable) n'est PAS encore compilé. Mettre cette ligne à jour dès que c'est vert.
+- Fait : mode de jeu `ABSGameMode` (carte par défaut `L_Fonderie`) : directeur de vagues au centre de l'arène, ennemis et boss jouables (`Game/BSPlayActors.*`, corps de collision des scènes Godot), boss par le TargetPoint « PorteBoss », HUD `ABSCombatHud`. `ABSPlayableHero` (caméra à l'épaule de `hero_controller.json`, ressenti des coups, fov du dash), `ABSPlayerController` (Enhanced Input créé en C++ ; ZQSD/souris/clic/espace/Maj, manette ; Entrée relance en fin de partie, console `BSRestart`).
+- Présentation : `UBSModelPresenter` + `UBSClipAnimInstance` (clips choisis comme `enemy_animator.gd`, `boss_model.gd`, `hero_animator.gd`, fondus sans Blueprint d'animation), `UBSDangerZoneDecals` (zones du boss, bord organique), orbe du Tireur visible (`ABSPlayOrb`). Réglages : `unreal/BestSlayer/Data/presentation.json`. Matériaux : `unreal/tools/setup_play_materials.py` (à lancer après `import_models.py`).
+- Tireur dans les vagues dès la vague 2 (choix de Juan David, 2026-12-21).
+- Tests : cloud 79/79 (dont `BestSlayer.Presentation.*`) ; PC à faire : `BestSlayer.Play.*`, `BestSlayer.*`.
+- Reste (sous AAA, connu) : pas de VFX ni de sons d'impact (événements `BP_*` non branchés), cadavres retirés après 0,23 s (Godot garde la dépouille), pas de pose additive (poids des attaques, flinch), entrée du boss sans mise en scène de porte.

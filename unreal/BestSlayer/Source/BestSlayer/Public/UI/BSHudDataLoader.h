@@ -18,6 +18,9 @@ public:
 	static bool Parse(const TSharedPtr<FJsonObject>& Hud, const TSharedPtr<FJsonObject>& Progression,
 		FBSHudTuning& Out, TArray<FString>& OutErrors);
 
+	/** Mise en scène du boss vue par le HUD : `feedback.json > boss_show > phase_card_seconds`, `boss_arrival > reveal_share`. */
+	static bool ParseFeedback(const TSharedPtr<FJsonObject>& Feedback, FBSHudTuning& Out, TArray<FString>& OutErrors);
+
 	/** Palette daltonienne des codes danger (`feedback.json > colorblind`). */
 	static bool LoadPalette(const FString& DataDir, FBSDangerPalette& Out, TArray<FString>& OutErrors);
 

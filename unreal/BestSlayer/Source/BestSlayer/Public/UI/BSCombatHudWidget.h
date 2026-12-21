@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "Brushes/SlateImageBrush.h"
+#include "Styling/SlateBrush.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "UI/BSHudModels.h"
 #include "BSCombatHudWidget.generated.h"
@@ -10,6 +10,7 @@
 class ABSBossBase;
 class ABSWaveDirector;
 class UBSOfferScreenWidget;
+class UTexture2D;
 
 /**
  * HUD de combat de la mini-version (HUD v3 sobre, `hud.json > forged_hud`) :
@@ -36,7 +37,7 @@ public:
 	/** Dossier des images du HUD du jeu (assets/ui/v3), pour l'icône du dash. */
 	void SetIconDirectory(const FString& Dir);
 	/** Écran des cartes à suivre : le HUD s'efface dessous (hud.json > offer_screen). */
-	void SetOfferScreen(UBSOfferScreenWidget* InOffer) { Offer = InOffer; }
+	void SetOfferScreen(UBSOfferScreenWidget* InOffer);
 
 	/** Taille du HUD choisie par le joueur (bornée par hud_scale_min / max). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|HUD") void SetHudScale(float InScale);
@@ -54,6 +55,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|HUD") FSlateFontInfo NumberFont;
 	/** Touche du dash affichée sous son emplacement. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|HUD") FText DashKeyLabel;
+	/** Libellé du dash à la manette (dernière entrée venue d'une manette). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|HUD") FText DashPadLabel;
 
 protected:
 	/** Sons et effets (banque de sons, Niagara) : branchés dans un Blueprint dérivé. */
@@ -112,22 +115,38 @@ private:
 	TWeakObjectPtr<ABSBossBase> Boss;
 	TWeakObjectPtr<UBSHeroCombatComponent> BoundCombat;
 	TWeakObjectPtr<UBSOfferScreenWidget> Offer;
-	TSharedPtr<FSlateImageBrush> DashIcon;
+	/** Images du HUD du jeu lues en textures (FImageUtils) : gardées par le ramasse-miettes, pinceaux Slate dessus. */
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> DashIconTex;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> SlotBackTex;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> BezelTex;
+	TSharedPtr<FSlateBrush> DashIcon;
 	/** Fond de case (slot.png, opaque) et biseau de fer par-dessus (bezel.png, centre transparent). */
-	TSharedPtr<FSlateImageBrush> SlotBack;
-	TSharedPtr<FSlateImageBrush> Bezel;
+	TSharedPtr<FSlateBrush> SlotBack;
+	TSharedPtr<FSlateBrush> Bezel;
+	/** Secondes de recharge du dash (affichées au-dessus de AbilitySecondsMin). */
+	float DashSecondsLeft = 0.f;
+	float DashCdStartRatio = 0.f;
+	float DashCdElapsed = 0.f;
+	/** Dernière entrée venue d'une manette (libellé du dash). */
+	bool bGamepadLast = false;
 
 	ABSWaveDirector* FindDirector();
 	ABSBossBase* FindBoss();
 	void BindHero(UBSHeroCombatComponent* Combat);
-	void RefreshSafeZone(const FGeometry& Geo);
+	void RefreshSafeZone(const FGeometry& Geo, float Dt);
+	void DetectInputDevice();
 	UFUNCTION() void HandleHeroHurt(const FBSHeroHurtInfo& Hurt);
+	UFUNCTION() void HandleBossStagger(float Value, float Maximum);
+	UFUNCTION() void HandleBossStaggered();
+	void BindBoss(ABSBossBase* NewBoss);
+	TWeakObjectPtr<ABSBossBase> BoundBoss;
 	FLinearColor Danger(const FLinearColor& C) const;
 
 	int32 PaintVitals(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const;
 	int32 PaintDash(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const;
 	int32 PaintWaveLine(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const;
 	int32 PaintBossBar(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const;
+	int32 PaintStagger(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A, float Top) const;
 	int32 PaintBanner(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const;
 	int32 PaintEdges(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const;
 	int32 PaintHurtDirection(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const;

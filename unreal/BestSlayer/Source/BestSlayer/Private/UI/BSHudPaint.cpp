@@ -5,7 +5,9 @@
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Misc/Paths.h"
+#include "Rendering/RenderingCommon.h"
 #include "Rendering/SlateRenderer.h"
+#include "Textures/SlateShaderResource.h"
 #include "Styling/CoreStyle.h"
 
 namespace
@@ -90,15 +92,124 @@ void BSHudPaint::Diamond(FSlateWindowElementList& Out, int32 Layer, const FGeome
 
 void BSHudPaint::Glow(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2f& Pos, const FVector2f& Size, float Spread, const FLinearColor& Color)
 {
-	// Anneaux de 1/8 de l'étalement, opacité en (1 − k)² : un halo continu tout autour, coins pleins (pas d'encoche)
-	constexpr int32 Rings = 8;
-	const float Step = Spread / Rings;
-	for (int32 K = 0; K < Rings; ++K)
+	// Trois cadres de sommets (bord, 35 % de l'étalement, bord extérieur) reliés en quadrilatères : opacité continue
+	// 1 → 0,4 → 0 sans paliers visibles, coins compris
+	if (Spread <= 0.f || Color.A <= 0.001f)
 	{
-		const float U = 1.f - (K + 0.5f) / Rings;
-		const float Off = Step * (K + 1);
-		Frame(Out, Layer, Geo, Pos - FVector2f(Off, Off), Size + FVector2f(2.f * Off, 2.f * Off), Step, WithAlpha(Color, U * U));
+		return;
 	}
+	const float Offs[3] = {0.f, Spread * 0.35f, Spread};
+	const float Alphas[3] = {1.f, 0.4f, 0.f};
+	TArray<FVector2f> P;
+	TArray<FLinearColor> C;
+	for (int32 R = 0; R < 3; ++R)
+	{
+		const float O = Offs[R];
+		const FLinearColor Col = WithAlpha(Color, Alphas[R]);
+		P.Add(Pos + FVector2f(-O, -O));
+		P.Add(Pos + FVector2f(Size.X + O, -O));
+		P.Add(Pos + FVector2f(Size.X + O, Size.Y + O));
+		P.Add(Pos + FVector2f(-O, Size.Y + O));
+		for (int32 K = 0; K < 4; ++K)
+		{
+			C.Add(Col);
+		}
+	}
+	TArray<uint32> I;
+	for (uint32 R = 0; R < 2; ++R)
+	{
+		for (uint32 K = 0; K < 4; ++K)
+		{
+			const uint32 A0 = R * 4 + K;
+			const uint32 A1 = R * 4 + (K + 1) % 4;
+			const uint32 B0 = A0 + 4;
+			const uint32 B1 = A1 + 4;
+			I.Append({A0, A1, B1, A0, B1, B0});
+		}
+	}
+	Mesh(Out, Layer, Geo, P, C, I);
+}
+
+void BSHudPaint::Mesh(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const TArray<FVector2f>& Points,
+	const TArray<FLinearColor>& Colors, const TArray<uint32>& Indices)
+{
+	if (!FSlateApplication::IsInitialized() || Points.Num() < 3 || Indices.Num() < 3 || Colors.Num() != Points.Num())
+	{
+		return;
+	}
+	const FSlateResourceHandle Handle = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*White());
+	// Le blanc peut être dans un atlas : on vise le centre de sa zone
+	FVector2f Uv(0.5f, 0.5f);
+	if (const FSlateShaderResourceProxy* Proxy = Handle.GetResourceProxy())
+	{
+		Uv = Proxy->StartUV + Proxy->SizeUV * 0.5f;
+	}
+	const FSlateRenderTransform& T = Geo.GetAccumulatedRenderTransform();
+	TArray<FSlateVertex> Verts;
+	Verts.Reserve(Points.Num());
+	for (int32 K = 0; K < Points.Num(); ++K)
+	{
+		Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(T, Points[K], Uv, Colors[K].ToFColor(true)));
+	}
+	TArray<SlateIndex> Idx;
+	Idx.Reserve(Indices.Num());
+	for (const uint32 V : Indices)
+	{
+		Idx.Add(static_cast<SlateIndex>(V));
+	}
+	FSlateDrawElement::MakeCustomVerts(Out, Layer, Handle, Verts, Idx, nullptr, 0, 0);
+}
+
+void BSHudPaint::ConvexFill(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const TArray<FVector2f>& Points,
+	const TArray<FLinearColor>& Colors)
+{
+	TArray<uint32> I;
+	for (uint32 K = 1; K + 1 < static_cast<uint32>(Points.Num()); ++K)
+	{
+		I.Append({0u, K, K + 1});
+	}
+	Mesh(Out, Layer, Geo, Points, Colors, I);
+}
+
+TArray<FVector2f> BSHudPaint::ClipX(const TArray<FVector2f>& Poly, float MinX, float MaxX)
+{
+	auto ClipSide = [](const TArray<FVector2f>& In, float X, bool bKeepGreater)
+	{
+		TArray<FVector2f> Res;
+		const int32 N = In.Num();
+		for (int32 K = 0; K < N; ++K)
+		{
+			const FVector2f& P = In[K];
+			const FVector2f& Q = In[(K + 1) % N];
+			const bool bPIn = bKeepGreater ? P.X >= X : P.X <= X;
+			const bool bQIn = bKeepGreater ? Q.X >= X : Q.X <= X;
+			if (bPIn)
+			{
+				Res.Add(P);
+			}
+			if (bPIn != bQIn && !FMath::IsNearlyEqual(P.X, Q.X))
+			{
+				const float U = (X - P.X) / (Q.X - P.X);
+				Res.Add(FVector2f(X, P.Y + (Q.Y - P.Y) * U));
+			}
+		}
+		return Res;
+	};
+	if (MaxX <= MinX)
+	{
+		return TArray<FVector2f>();
+	}
+	return ClipSide(ClipSide(Poly, MinX, true), MaxX, false);
+}
+
+TArray<FVector2f> BSHudPaint::BossShape(float X0, float Y0, float W, float H, float Inset)
+{
+	const float Cap = H * 0.5f;
+	const float T = Y0 + Inset;
+	const float B = Y0 + H - Inset;
+	const float M = Y0 + H * 0.5f;
+	return {FVector2f(X0 + Inset, M), FVector2f(X0 + Cap + Inset * 0.4f, T), FVector2f(X0 + W - Cap - Inset * 0.4f, T),
+		FVector2f(X0 + W - Inset, M), FVector2f(X0 + W - Cap - Inset * 0.4f, B), FVector2f(X0 + Cap + Inset * 0.4f, B)};
 }
 
 FVector2f BSHudPaint::Measure(const FText& Text, const FSlateFontInfo& Font)

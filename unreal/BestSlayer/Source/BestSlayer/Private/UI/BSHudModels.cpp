@@ -252,7 +252,7 @@ const TCHAR* FBSBossBarModel::Roman(int32 N)
 	return Table[FMath::Clamp(N, 1, 10) - 1];
 }
 
-void FBSBossBarModel::Start(const TArray<float>& Thresholds, float IntroS)
+void FBSBossBarModel::Start(const TArray<float>& Thresholds, float IntroS, float RevealS)
 {
 	bActive = true;
 	MarkerAnchors = PhaseAnchors(Thresholds);
@@ -261,10 +261,14 @@ void FBSBossBarModel::Start(const TArray<float>& Thresholds, float IntroS)
 	{
 		BurstAge.Add(1.0e9f);
 	}
-	FillTime = FMath::Max(IntroS * Tuning.BossFillShare, 0.f);
-	FillElapsed = 0.f;
+	const float Reveal = FMath::Clamp(RevealS, 0.f, FMath::Max(IntroS, 0.f));
+	FillTime = FMath::Max((IntroS - Reveal) * Tuning.BossFillShare, 0.f);
+	FillElapsed = -Reveal;
+	StaggerValue = 0.f;
+	StaggerMax = 1.f;
+	StunShown = false;
 	HealthRatio = 1.f;
-	ShownRatio = FillTime > 0.f ? 0.f : 1.f;
+	ShownRatio = FillTime > 0.f || Reveal > 0.f ? 0.f : 1.f;
 	Trail = ShownRatio;
 	HoldLeft = 0.f;
 	SinceHit = 1.0e9f;
@@ -319,6 +323,21 @@ void FBSBossBarModel::Update(float Current, float Max, float Dt)
 		}
 		++PhaseNum;
 	}
+}
+
+void FBSBossBarModel::SetStagger(float Value, float Maximum)
+{
+	StaggerValue = FMath::Max(Value, 0.f);
+	StaggerMax = FMath::Max(Maximum, 0.001f);
+	if (StunShown && StaggerValue <= 0.f)
+	{
+		StunShown = false;
+	}
+}
+
+void FBSBossBarModel::SetStunned()
+{
+	StunShown = true;
 }
 
 float FBSBossBarModel::MarkerBurst(int32 Index) const
@@ -408,6 +427,10 @@ void FBSWaveHudModel::StartBanner(EBSBannerKind Kind, int32 Wave)
 
 float FBSWaveHudModel::BannerSeconds() const
 {
+	if (BannerKind == EBSBannerKind::BossPhase)
+	{
+		return Tuning.PhaseCardSeconds;
+	}
 	return BannerKind == EBSBannerKind::BossIncoming ? Tuning.BossBannerSeconds : Tuning.WaveBannerSeconds;
 }
 
