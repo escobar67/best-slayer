@@ -128,6 +128,79 @@ struct BESTSLAYER_API FBSEnemyData
 	}
 };
 
+/** Réglages communs de l'IA des ennemis (`enemies.json` : min_telegraph, prep_jitter, ai). */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSEnemyAIData
+{
+	GENERATED_BODY()
+
+	/** Plancher de toute préparation d'attaque (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MinTelegraph = 0.f;
+	/** Variation aléatoire des préparations (±, fraction). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PrepJitter = 0.f;
+	/** Ticks (60 Hz) entre deux décisions d'attaque. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 DecisionInterval = 1;
+	/** Recul effectif à partir duquel un coup interrompt une préparation (m/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float InterruptThreshold = 0.f;
+	/** Durée de l'apparition (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SpawnTime = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float GravityMultiplier = 1.f;
+	/** Distance de séparation entre ennemis (m) et gain du ressort. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SeparationDistance = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SeparationGain = 0.f;
+};
+
+/** Une attaque de boss (`bosses.json > <id> > attacks > <attaque>`). Durées en s, distances en m. */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSBossAttackData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName Id;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Weight = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Windup = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Recover = 0.f;
+	/** Recharge (s) ; 0 = aucune. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Cooldown = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 MinPhase = 1;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 MaxPhase = 99;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MinRange = 0.f;
+	/** Portée max (m) ; négative = illimitée. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MaxRange = -1.f;
+	/** Toutes les valeurs numériques de l'attaque, sous leur nom JSON (hits, radius, ring_end…). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Numbers;
+	/** Couleurs de l'attaque (valeurs « #RRGGBB » du JSON, ex. molten_color), en linéaire. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FLinearColor> Colors;
+
+	float GetNumber(FName Key, float Default = 0.f) const
+	{
+		const float* Found = Numbers.Find(Key);
+		return Found ? *Found : Default;
+	}
+};
+
+/** Réglages communs des boss (`bosses.json` : min_telegraph, selection, stagger, phase_change). */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSBossCommonData
+{
+	GENERATED_BODY()
+
+	/** Plancher de toute préparation d'attaque de boss (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MinTelegraph = 0.f;
+	/** Sélection : poids × RepeatWeightMult si c'était la dernière attaque, MaxRepeats fois de suite au plus. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RepeatWeightMult = 0.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 MaxRepeats = 2;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RepositionTime = 0.f;
+	/** Récupération × PhaseRecoverMult^(phase − 1). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PhaseRecoverMult = 1.f;
+	/** Jauge de déséquilibre (stagger) : toutes les valeurs, sous leur nom JSON. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Stagger;
+	/** Gains de la jauge par étiquette des kits (stagger > tag_gains). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> StaggerTagGains;
+	/** Onde du changement de phase (push_radius m, push_speed m/s, push_time s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> PhaseChange;
+};
+
 /** Un boss (`bosses.json > <id>`). */
 USTRUCT(BlueprintType)
 struct BESTSLAYER_API FBSBossData
@@ -136,6 +209,42 @@ struct BESTSLAYER_API FBSBossData
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName Id;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString Name;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString Epithet;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Health = 0.f;
+	/** Vitesse de marche (m/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Speed = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float DamageMult = 1.f;
+	/** Seuils de phase en fraction des PV (phase2_at). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<float> PhaseThresholds;
+	/** Durée du changement de phase (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PhaseTransition = 0.f;
+	/** Ruée vers le héros au-delà de RushRange (m), vitesse × RushSpeedMult. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RushRange = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RushSpeedMult = 1.f;
+	/** Échelle du modèle en jeu (model > scale). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ModelScale = 1.f;
+	/** Durée de l'entrée en scène, invulnérable (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float IntroTime = 2.f;
+	/** Couleur du télégraphe du boss (model > telegraph), rouge si absente. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FLinearColor TelegraphColor = FLinearColor::Red;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FBSBossAttackData> Attacks;
+	/** Renforts de la phase 2 : nombre, type, distance (m). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 Phase2Adds = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName Phase2AddType;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Phase2AddDistance = 0.f;
+	/**
+	 * Boss final (bosses.json > <boss> > phase_timer, armor ; final_only) : phase suivante après PhaseTimerSeconds de
+	 * combat actif par phase, et armure à paliers contre les rafales de dégâts. Appliqués seulement si la partie
+	 * désigne ce boss comme final (mini_version.json > boss_is_final).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bPhaseTimer = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PhaseTimerSeconds = 75.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bArmor = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 ArmorWindowTicks = 300;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ArmorThresholdShare = 0.12f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 ArmorMaxTier = 3;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ArmorReductionPerTier = 0.15f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 ArmorCalmTicks = 180;
 	/** Modèle côté Godot (`res://…`). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString GodotModelPath;
 	/** Le même modèle une fois importé dans Unreal (`/Game/…`), voir BSAssetPaths. */
@@ -166,6 +275,58 @@ struct BESTSLAYER_API FBSFeedbackData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> HitstopMs;
 	/** Intensité de secousse par type de coup (0..1). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Shake;
+	/** Couleur du télégraphe par type d'ennemi (`telegraph > colors`) : rouge corps à corps, orange feu… */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FLinearColor> TelegraphColors;
+	/** Couleurs de l'orbe du Tireur (`enemy_orb`) : body_color (vert acide), core_color, reflected_color (or). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FLinearColor> OrbColors;
+};
+
+/** Vagues (`arena_waves.json`) : rythme, budget, montée, plafond de vivants, portes. */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSWaveData
+{
+	GENERATED_BODY()
+
+	/** Toutes les valeurs numériques de premier niveau, sous leur nom JSON (prep_time, budget_base, group_interval…). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Numbers;
+	/** Poids de tirage, vague de déblocage et part maximale du budget par type. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> TypeWeights;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, int32> TypeUnlockWave;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> TypeMaxShare;
+	/** Portes des vagues (gates : count, min_separation, spread, attempts, pick_hero_clearance, max_gap_deg…). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Gates;
+	/** Points des portes (m, X/Z de Godot → X/Y d'Unreal), relatifs au centre de l'arène. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FVector2D> GatePoints;
+
+	float GetNumber(FName Key, float Default = 0.f) const
+	{
+		const float* Found = Numbers.Find(Key);
+		return Found ? *Found : Default;
+	}
+	float GetGate(FName Key, float Default = 0.f) const
+	{
+		const float* Found = Gates.Find(Key);
+		return Found ? *Found : Default;
+	}
+};
+
+/** Règles propres à la mini-version (`unreal/BestSlayer/Data/mini_version.json`) : nombre de vagues, boss, types. */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSSliceRules
+{
+	GENERATED_BODY()
+
+	/** Dernière vague avant le boss. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 FinalWave = 3;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName Boss;
+	/** Entrée du boss (s) tant que l'arrivée par la porte de forge n'est pas reprise ; < 0 = intro_time de bosses.json. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BossIntroTime = -1.f;
+	/** Le boss de la tranche est le boss final : son minuteur de phase et son armure (final_only) s'appliquent. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bBossIsFinal = false;
+	/** Minuteur de phase du boss final autorisé (mini_version.json > boss_phase_timer) ; éteint dans la mini-version. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bBossPhaseTimer = false;
+	/** Vague de déblocage de chaque type de la mini-version (remplace type_unlock_wave, fait pour 8 vagues et plus). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, int32> TypeUnlockWave;
 };
 
 /** Tout ce que la mini-version lit dans les JSON. */
@@ -176,9 +337,13 @@ struct BESTSLAYER_API FBSGameData
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FBSHeroData> Heroes;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FBSEnemyData> Enemies;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSEnemyAIData EnemyAI;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FBSBossData> Bosses;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSBossCommonData BossCommon;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSCameraData Camera;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSFeedbackData Feedback;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSWaveData Waves;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSSliceRules Slice;
 };
 
 /** Conversion des unités des JSON (Godot) vers Unreal. */
@@ -191,4 +356,9 @@ namespace BSUnits
 
 	inline float Meters(float M) { return M * CmPerMeter; }
 	inline float Ticks(int32 T) { return static_cast<float>(T) / TicksPerSecond; }
+	/**
+	 * Point au sol des JSON (Godot : [x, z] en m) → Unreal (cm). Même conversion que l'arène (BSArenaSpace::ToUnreal,
+	 * fil de la Fonderie) : Unreal X = −Godot Z (le nord de Godot, haut-fourneau et porte de forge, est +X), Unreal Y = Godot X.
+	 */
+	inline FVector GodotXZToUE(double X, double Z) { return FVector(Meters(-Z), Meters(X), 0.f); }
 }
