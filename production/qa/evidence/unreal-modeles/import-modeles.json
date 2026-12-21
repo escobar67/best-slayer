@@ -7,6 +7,324 @@
       "destination": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu",
       "assets": [
         {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/attack_1.attack_1",
+          "class": "AnimSequence",
+          "name": "attack_1",
+          "length_s": 1.083
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/attack_2.attack_2",
+          "class": "AnimSequence",
+          "name": "attack_2",
+          "length_s": 1.5
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/attack_3.attack_3",
+          "class": "AnimSequence",
+          "name": "attack_3",
+          "length_s": 1.792
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/dash.dash",
+          "class": "AnimSequence",
+          "name": "dash",
+          "length_s": 0.708
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/death.death",
+          "class": "AnimSequence",
+          "name": "death",
+          "length_s": 1.875
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/hit.hit",
+          "class": "AnimSequence",
+          "name": "hit",
+          "length_s": 0.958
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/idle.idle",
+          "class": "AnimSequence",
+          "name": "idle",
+          "length_s": 2.625
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/jump.jump",
+          "class": "AnimSequence",
+          "name": "jump",
+          "length_s": 0.625
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__charge_hold.kit__charge_hold",
+          "class": "AnimSequence",
+          "name": "kit__charge_hold",
+          "length_s": 1.0
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__charge_release.kit__charge_release",
+          "class": "AnimSequence",
+          "name": "kit__charge_release",
+          "length_s": 0.66
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__combo_1.kit__combo_1",
+          "class": "AnimSequence",
+          "name": "kit__combo_1",
+          "length_s": 0.431
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__combo_2.kit__combo_2",
+          "class": "AnimSequence",
+          "name": "kit__combo_2",
+          "length_s": 0.53
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__combo_3.kit__combo_3",
+          "class": "AnimSequence",
+          "name": "kit__combo_3",
+          "length_s": 0.95
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__dash.kit__dash",
+          "class": "AnimSequence",
+          "name": "kit__dash",
+          "length_s": 0.4
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__dash_attack.kit__dash_attack",
+          "class": "AnimSequence",
+          "name": "kit__dash_attack",
+          "length_s": 0.55
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__hit_front.kit__hit_front",
+          "class": "AnimSequence",
+          "name": "kit__hit_front",
+          "length_s": 0.33
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__hit_heavy.kit__hit_heavy",
+          "class": "AnimSequence",
+          "name": "kit__hit_heavy",
+          "length_s": 0.7
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__jump_start.kit__jump_start",
+          "class": "AnimSequence",
+          "name": "kit__jump_start",
+          "length_s": 0.431
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__land.kit__land",
+          "class": "AnimSequence",
+          "name": "kit__land",
+          "length_s": 0.63
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__rising.kit__rising",
+          "class": "AnimSequence",
+          "name": "kit__rising",
+          "length_s": 0.53
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__run_start.kit__run_start",
+          "class": "AnimSequence",
+          "name": "kit__run_start",
+          "length_s": 0.271
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__run_stop.kit__run_stop",
+          "class": "AnimSequence",
+          "name": "kit__run_stop",
+          "length_s": 0.36
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__skill_throw.kit__skill_throw",
+          "class": "AnimSequence",
+          "name": "kit__skill_throw",
+          "length_s": 0.771
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/kit__spin.kit__spin",
+          "class": "AnimSequence",
+          "name": "kit__spin",
+          "length_s": 0.47
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/posture__idle.posture__idle",
+          "class": "AnimSequence",
+          "name": "posture__idle",
+          "length_s": 3.2
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/posture__idle_canne.posture__idle_canne",
+          "class": "AnimSequence",
+          "name": "posture__idle_canne",
+          "length_s": 5.0
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/posture__idle_danse.posture__idle_danse",
+          "class": "AnimSequence",
+          "name": "posture__idle_danse",
+          "length_s": 2.8
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/posture__idle_epaule.posture__idle_epaule",
+          "class": "AnimSequence",
+          "name": "posture__idle_epaule",
+          "length_s": 4.6
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/posture__idle_lancer.posture__idle_lancer",
+          "class": "AnimSequence",
+          "name": "posture__idle_lancer",
+          "length_s": 3.4
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/posture__idle_moulinet.posture__idle_moulinet",
+          "class": "AnimSequence",
+          "name": "posture__idle_moulinet",
+          "length_s": 3.0
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/posture__idle_nuque.posture__idle_nuque",
+          "class": "AnimSequence",
+          "name": "posture__idle_nuque",
+          "length_s": 3.4
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/posture__idle_poignet.posture__idle_poignet",
+          "class": "AnimSequence",
+          "name": "posture__idle_poignet",
+          "length_s": 3.0
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/posture__idle_pointe.posture__idle_pointe",
+          "class": "AnimSequence",
+          "name": "posture__idle_pointe",
+          "length_s": 4.6
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/proc__plunge_dive.proc__plunge_dive",
+          "class": "AnimSequence",
+          "name": "proc__plunge_dive",
+          "length_s": 0.033
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/proc__plunge_plant.proc__plunge_plant",
+          "class": "AnimSequence",
+          "name": "proc__plunge_plant",
+          "length_s": 0.033
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/quaternius__ultimate.quaternius__ultimate",
+          "class": "AnimSequence",
+          "name": "quaternius__ultimate",
+          "length_s": 0.5
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/run.run",
+          "class": "AnimSequence",
+          "name": "run",
+          "length_s": 0.542
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/throw.throw",
+          "class": "AnimSequence",
+          "name": "throw",
+          "length_s": 2.792
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/ual__Death01.ual__Death01",
+          "class": "AnimSequence",
+          "name": "ual__Death01",
+          "length_s": 2.375
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/ual__Hit_Chest.ual__Hit_Chest",
+          "class": "AnimSequence",
+          "name": "ual__Hit_Chest",
+          "length_s": 0.333
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/ual__Hit_Head.ual__Hit_Head",
+          "class": "AnimSequence",
+          "name": "ual__Hit_Head",
+          "length_s": 0.417
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/ual__Idle_Loop.ual__Idle_Loop",
+          "class": "AnimSequence",
+          "name": "ual__Idle_Loop",
+          "length_s": 2.5
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/ual__Jog_Fwd_Loop.ual__Jog_Fwd_Loop",
+          "class": "AnimSequence",
+          "name": "ual__Jog_Fwd_Loop",
+          "length_s": 0.917
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/ual__Jump_Land.ual__Jump_Land",
+          "class": "AnimSequence",
+          "name": "ual__Jump_Land",
+          "length_s": 1.25
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/ual__Jump_Loop.ual__Jump_Loop",
+          "class": "AnimSequence",
+          "name": "ual__Jump_Loop",
+          "length_s": 2.5
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/ual__Jump_Start.ual__Jump_Start",
+          "class": "AnimSequence",
+          "name": "ual__Jump_Start",
+          "length_s": 1.333
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/ual__Punch_Jab.ual__Punch_Jab",
+          "class": "AnimSequence",
+          "name": "ual__Punch_Jab",
+          "length_s": 0.833
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/ual__Roll.ual__Roll",
+          "class": "AnimSequence",
+          "name": "ual__Roll",
+          "length_s": 1.458
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/ual__Spell_Simple_Shoot.ual__Spell_Simple_Shoot",
+          "class": "AnimSequence",
+          "name": "ual__Spell_Simple_Shoot",
+          "length_s": 0.5
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/ual__Sprint_Loop.ual__Sprint_Loop",
+          "class": "AnimSequence",
+          "name": "ual__Sprint_Loop",
+          "length_s": 0.667
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/ual__Sword_Attack.ual__Sword_Attack",
+          "class": "AnimSequence",
+          "name": "ual__Sword_Attack",
+          "length_s": 1.5
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/ual__Sword_Idle.ual__Sword_Idle",
+          "class": "AnimSequence",
+          "name": "ual__Sword_Idle",
+          "length_s": 1.667
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/Animations/ual__Walk_Loop.ual__Walk_Loop",
+          "class": "AnimSequence",
+          "name": "ual__Walk_Loop",
+          "length_s": 1.333
+        },
+        {
           "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/Materials/d2fcd5e9_3ff9_4f36_9025_b8ee744061112.d2fcd5e9_3ff9_4f36_9025_b8ee744061112",
           "class": "MaterialInstanceConstant",
           "name": "d2fcd5e9_3ff9_4f36_9025_b8ee744061112"
@@ -20,351 +338,6 @@
           "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/Materials/M20F_ARMES.M20F_ARMES",
           "class": "MaterialInstanceConstant",
           "name": "M20F_ARMES"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuattack_1.chr_fantassin_tripo_jeuattack_1",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuattack_1",
-          "length_s": 1.083
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuattack_2.chr_fantassin_tripo_jeuattack_2",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuattack_2",
-          "length_s": 1.5
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuattack_3.chr_fantassin_tripo_jeuattack_3",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuattack_3",
-          "length_s": 1.792
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeudash.chr_fantassin_tripo_jeudash",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeudash",
-          "length_s": 0.708
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeudeath.chr_fantassin_tripo_jeudeath",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeudeath",
-          "length_s": 1.875
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuhit.chr_fantassin_tripo_jeuhit",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuhit",
-          "length_s": 0.958
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuidle.chr_fantassin_tripo_jeuidle",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuidle",
-          "length_s": 2.625
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeujump.chr_fantassin_tripo_jeujump",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeujump",
-          "length_s": 0.625
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__charge_hold.chr_fantassin_tripo_jeukit__charge_hold",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__charge_hold",
-          "length_s": 1.0
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__charge_release.chr_fantassin_tripo_jeukit__charge_release",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__charge_release",
-          "length_s": 0.66
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__combo_1.chr_fantassin_tripo_jeukit__combo_1",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__combo_1",
-          "length_s": 0.431
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__combo_2.chr_fantassin_tripo_jeukit__combo_2",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__combo_2",
-          "length_s": 0.53
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__combo_3.chr_fantassin_tripo_jeukit__combo_3",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__combo_3",
-          "length_s": 0.95
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__dash.chr_fantassin_tripo_jeukit__dash",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__dash",
-          "length_s": 0.4
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__dash_attack.chr_fantassin_tripo_jeukit__dash_attack",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__dash_attack",
-          "length_s": 0.55
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__hit_front.chr_fantassin_tripo_jeukit__hit_front",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__hit_front",
-          "length_s": 0.33
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__hit_heavy.chr_fantassin_tripo_jeukit__hit_heavy",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__hit_heavy",
-          "length_s": 0.7
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__jump_start.chr_fantassin_tripo_jeukit__jump_start",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__jump_start",
-          "length_s": 0.431
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__land.chr_fantassin_tripo_jeukit__land",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__land",
-          "length_s": 0.63
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__rising.chr_fantassin_tripo_jeukit__rising",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__rising",
-          "length_s": 0.53
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__run_start.chr_fantassin_tripo_jeukit__run_start",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__run_start",
-          "length_s": 0.271
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__run_stop.chr_fantassin_tripo_jeukit__run_stop",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__run_stop",
-          "length_s": 0.36
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__skill_throw.chr_fantassin_tripo_jeukit__skill_throw",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__skill_throw",
-          "length_s": 0.771
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeukit__spin.chr_fantassin_tripo_jeukit__spin",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeukit__spin",
-          "length_s": 0.47
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuposture__idle.chr_fantassin_tripo_jeuposture__idle",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuposture__idle",
-          "length_s": 3.2
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuposture__idle_canne.chr_fantassin_tripo_jeuposture__idle_canne",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuposture__idle_canne",
-          "length_s": 5.0
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuposture__idle_danse.chr_fantassin_tripo_jeuposture__idle_danse",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuposture__idle_danse",
-          "length_s": 2.8
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuposture__idle_epaule.chr_fantassin_tripo_jeuposture__idle_epaule",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuposture__idle_epaule",
-          "length_s": 4.6
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuposture__idle_lancer.chr_fantassin_tripo_jeuposture__idle_lancer",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuposture__idle_lancer",
-          "length_s": 3.4
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuposture__idle_moulinet.chr_fantassin_tripo_jeuposture__idle_moulinet",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuposture__idle_moulinet",
-          "length_s": 3.0
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuposture__idle_nuque.chr_fantassin_tripo_jeuposture__idle_nuque",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuposture__idle_nuque",
-          "length_s": 3.4
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuposture__idle_poignet.chr_fantassin_tripo_jeuposture__idle_poignet",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuposture__idle_poignet",
-          "length_s": 3.0
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuposture__idle_pointe.chr_fantassin_tripo_jeuposture__idle_pointe",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuposture__idle_pointe",
-          "length_s": 4.6
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuproc__plunge_dive.chr_fantassin_tripo_jeuproc__plunge_dive",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuproc__plunge_dive",
-          "length_s": 0.033
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuproc__plunge_plant.chr_fantassin_tripo_jeuproc__plunge_plant",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuproc__plunge_plant",
-          "length_s": 0.033
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuquaternius__ultimate.chr_fantassin_tripo_jeuquaternius__ultimate",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuquaternius__ultimate",
-          "length_s": 0.5
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeurun.chr_fantassin_tripo_jeurun",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeurun",
-          "length_s": 0.542
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuthrow.chr_fantassin_tripo_jeuthrow",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuthrow",
-          "length_s": 2.792
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuual__Death01.chr_fantassin_tripo_jeuual__Death01",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuual__Death01",
-          "length_s": 2.375
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuual__Hit_Chest.chr_fantassin_tripo_jeuual__Hit_Chest",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuual__Hit_Chest",
-          "length_s": 0.333
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuual__Hit_Head.chr_fantassin_tripo_jeuual__Hit_Head",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuual__Hit_Head",
-          "length_s": 0.417
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuual__Idle_Loop.chr_fantassin_tripo_jeuual__Idle_Loop",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuual__Idle_Loop",
-          "length_s": 2.5
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuual__Jog_Fwd_Loop.chr_fantassin_tripo_jeuual__Jog_Fwd_Loop",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuual__Jog_Fwd_Loop",
-          "length_s": 0.917
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuual__Jump_Land.chr_fantassin_tripo_jeuual__Jump_Land",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuual__Jump_Land",
-          "length_s": 1.25
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuual__Jump_Loop.chr_fantassin_tripo_jeuual__Jump_Loop",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuual__Jump_Loop",
-          "length_s": 2.5
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuual__Jump_Start.chr_fantassin_tripo_jeuual__Jump_Start",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuual__Jump_Start",
-          "length_s": 1.333
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuual__Punch_Jab.chr_fantassin_tripo_jeuual__Punch_Jab",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuual__Punch_Jab",
-          "length_s": 0.833
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuual__Roll.chr_fantassin_tripo_jeuual__Roll",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuual__Roll",
-          "length_s": 1.458
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuual__Spell_Simple_Shoot.chr_fantassin_tripo_jeuual__Spell_Simple_Shoot",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuual__Spell_Simple_Shoot",
-          "length_s": 0.5
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuual__Sprint_Loop.chr_fantassin_tripo_jeuual__Sprint_Loop",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuual__Sprint_Loop",
-          "length_s": 0.667
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuual__Sword_Attack.chr_fantassin_tripo_jeuual__Sword_Attack",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuual__Sword_Attack",
-          "length_s": 1.5
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuual__Sword_Idle.chr_fantassin_tripo_jeuual__Sword_Idle",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuual__Sword_Idle",
-          "length_s": 1.667
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/chr_fantassin_tripo_jeuual__Walk_Loop.chr_fantassin_tripo_jeuual__Walk_Loop",
-          "class": "AnimSequence",
-          "name": "chr_fantassin_tripo_jeuual__Walk_Loop",
-          "length_s": 1.333
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/Epee.Epee",
-          "class": "SkeletalMesh",
-          "name": "Epee",
-          "size_cm": [
-            115.9,
-            109.5,
-            209.0
-          ],
-          "min_z_cm": -37.8,
-          "skeleton": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/mixamorig_Hips_Skeleton.mixamorig_Hips_Skeleton",
-          "materials": [
-            "EPEE_TRIPO",
-            "d2fcd5e9_3ff9_4f36_9025_b8ee744061112"
-          ],
-          "physics_asset": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/Epee_PhysicsAsset.Epee_PhysicsAsset"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/Epee_PhysicsAsset.Epee_PhysicsAsset",
-          "class": "PhysicsAsset",
-          "name": "Epee_PhysicsAsset"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/mixamorig_Hips_Skeleton.mixamorig_Hips_Skeleton",
-          "class": "Skeleton",
-          "name": "mixamorig_Hips_Skeleton"
         },
         {
           "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/StaticMeshes/Lames.Lames",
@@ -491,8 +464,94 @@
           ],
           "srgb": false,
           "compression": "<TextureCompressionSettings.TC_MASKS: 2>"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/PA_Fantassin.PA_Fantassin",
+          "class": "PhysicsAsset",
+          "name": "PA_Fantassin"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/SK_Fantassin.SK_Fantassin",
+          "class": "SkeletalMesh",
+          "name": "SK_Fantassin",
+          "size_cm": [
+            115.9,
+            109.5,
+            209.0
+          ],
+          "min_z_cm": -37.8,
+          "skeleton": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/SKEL_Fantassin.SKEL_Fantassin",
+          "materials": [
+            "EPEE_TRIPO",
+            "corps"
+          ],
+          "physics_asset": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/PA_Fantassin.PA_Fantassin"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/SKEL_Fantassin.SKEL_Fantassin",
+          "class": "Skeleton",
+          "name": "SKEL_Fantassin"
         }
       ],
+      "renommages": {
+        "chr_fantassin_tripo_jeuattack_1": "attack_1",
+        "chr_fantassin_tripo_jeuattack_2": "attack_2",
+        "chr_fantassin_tripo_jeuattack_3": "attack_3",
+        "chr_fantassin_tripo_jeudash": "dash",
+        "chr_fantassin_tripo_jeudeath": "death",
+        "chr_fantassin_tripo_jeuhit": "hit",
+        "chr_fantassin_tripo_jeuidle": "idle",
+        "chr_fantassin_tripo_jeujump": "jump",
+        "chr_fantassin_tripo_jeukit__charge_hold": "kit__charge_hold",
+        "chr_fantassin_tripo_jeukit__charge_release": "kit__charge_release",
+        "chr_fantassin_tripo_jeukit__combo_1": "kit__combo_1",
+        "chr_fantassin_tripo_jeukit__combo_2": "kit__combo_2",
+        "chr_fantassin_tripo_jeukit__combo_3": "kit__combo_3",
+        "chr_fantassin_tripo_jeukit__dash": "kit__dash",
+        "chr_fantassin_tripo_jeukit__dash_attack": "kit__dash_attack",
+        "chr_fantassin_tripo_jeukit__hit_front": "kit__hit_front",
+        "chr_fantassin_tripo_jeukit__hit_heavy": "kit__hit_heavy",
+        "chr_fantassin_tripo_jeukit__jump_start": "kit__jump_start",
+        "chr_fantassin_tripo_jeukit__land": "kit__land",
+        "chr_fantassin_tripo_jeukit__rising": "kit__rising",
+        "chr_fantassin_tripo_jeukit__run_start": "kit__run_start",
+        "chr_fantassin_tripo_jeukit__run_stop": "kit__run_stop",
+        "chr_fantassin_tripo_jeukit__skill_throw": "kit__skill_throw",
+        "chr_fantassin_tripo_jeukit__spin": "kit__spin",
+        "chr_fantassin_tripo_jeuposture__idle": "posture__idle",
+        "chr_fantassin_tripo_jeuposture__idle_canne": "posture__idle_canne",
+        "chr_fantassin_tripo_jeuposture__idle_danse": "posture__idle_danse",
+        "chr_fantassin_tripo_jeuposture__idle_epaule": "posture__idle_epaule",
+        "chr_fantassin_tripo_jeuposture__idle_lancer": "posture__idle_lancer",
+        "chr_fantassin_tripo_jeuposture__idle_moulinet": "posture__idle_moulinet",
+        "chr_fantassin_tripo_jeuposture__idle_nuque": "posture__idle_nuque",
+        "chr_fantassin_tripo_jeuposture__idle_poignet": "posture__idle_poignet",
+        "chr_fantassin_tripo_jeuposture__idle_pointe": "posture__idle_pointe",
+        "chr_fantassin_tripo_jeuproc__plunge_dive": "proc__plunge_dive",
+        "chr_fantassin_tripo_jeuproc__plunge_plant": "proc__plunge_plant",
+        "chr_fantassin_tripo_jeuquaternius__ultimate": "quaternius__ultimate",
+        "chr_fantassin_tripo_jeurun": "run",
+        "chr_fantassin_tripo_jeuthrow": "throw",
+        "chr_fantassin_tripo_jeuual__Death01": "ual__Death01",
+        "chr_fantassin_tripo_jeuual__Hit_Chest": "ual__Hit_Chest",
+        "chr_fantassin_tripo_jeuual__Hit_Head": "ual__Hit_Head",
+        "chr_fantassin_tripo_jeuual__Idle_Loop": "ual__Idle_Loop",
+        "chr_fantassin_tripo_jeuual__Jog_Fwd_Loop": "ual__Jog_Fwd_Loop",
+        "chr_fantassin_tripo_jeuual__Jump_Land": "ual__Jump_Land",
+        "chr_fantassin_tripo_jeuual__Jump_Loop": "ual__Jump_Loop",
+        "chr_fantassin_tripo_jeuual__Jump_Start": "ual__Jump_Start",
+        "chr_fantassin_tripo_jeuual__Punch_Jab": "ual__Punch_Jab",
+        "chr_fantassin_tripo_jeuual__Roll": "ual__Roll",
+        "chr_fantassin_tripo_jeuual__Spell_Simple_Shoot": "ual__Spell_Simple_Shoot",
+        "chr_fantassin_tripo_jeuual__Sprint_Loop": "ual__Sprint_Loop",
+        "chr_fantassin_tripo_jeuual__Sword_Attack": "ual__Sword_Attack",
+        "chr_fantassin_tripo_jeuual__Sword_Idle": "ual__Sword_Idle",
+        "chr_fantassin_tripo_jeuual__Walk_Loop": "ual__Walk_Loop",
+        "Epee": "SK_Fantassin",
+        "Epee_PhysicsAsset": "PA_Fantassin",
+        "mixamorig_Hips_Skeleton": "SKEL_Fantassin",
+        "emplacements": 1
+      },
       "textures_corrigees": {
         "chr_fantassin_anim_armes_orm": [
           "TC_MASKS"
@@ -505,7 +564,7 @@
         ]
       },
       "skeletal_meshes": [
-        "Epee"
+        "SK_Fantassin"
       ],
       "animations": {
         "attack_1": 1.083,
@@ -594,12 +653,12 @@
           "verdict": "ok",
           "slots": [
             "EPEE_TRIPO",
-            "d2fcd5e9_3ff9_4f36_9025_b8ee744061112"
+            "corps"
           ]
         },
         "physique": {
           "verdict": "ok",
-          "asset": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/chr_fantassin_tripo_jeu/SkeletalMeshes/Epee_PhysicsAsset.Epee_PhysicsAsset"
+          "asset": "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu/PA_Fantassin.PA_Fantassin"
         }
       },
       "verdict": "ok"
@@ -610,71 +669,45 @@
       "destination": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig",
       "assets": [
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/enm_faucheur_tripo_rig/Materials/faucheur_tripo.faucheur_tripo",
-          "class": "MaterialInstanceConstant",
-          "name": "faucheur_tripo"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/enm_faucheur_tripo_rig/SkeletalMeshes/enm_faucheur_tripo_rig.enm_faucheur_tripo_rig",
-          "class": "SkeletalMesh",
-          "name": "enm_faucheur_tripo_rig",
-          "size_cm": [
-            217.2,
-            95.3,
-            199.7
-          ],
-          "min_z_cm": 0.0,
-          "skeleton": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/enm_faucheur_tripo_rig/SkeletalMeshes/enm_faucheur_tripo_rig_Skeleton.enm_faucheur_tripo_rig_Skeleton",
-          "materials": [
-            "faucheur_tripo"
-          ],
-          "physics_asset": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/enm_faucheur_tripo_rig/SkeletalMeshes/enm_faucheur_tripo_rig_PhysicsAsset.enm_faucheur_tripo_rig_PhysicsAsset"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/enm_faucheur_tripo_rig/SkeletalMeshes/enm_faucheur_tripo_rig_PhysicsAsset.enm_faucheur_tripo_rig_PhysicsAsset",
-          "class": "PhysicsAsset",
-          "name": "enm_faucheur_tripo_rig_PhysicsAsset"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/enm_faucheur_tripo_rig/SkeletalMeshes/enm_faucheur_tripo_rig_Skeleton.enm_faucheur_tripo_rig_Skeleton",
-          "class": "Skeleton",
-          "name": "enm_faucheur_tripo_rig_Skeleton"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/enm_faucheur_tripo_rig/SkeletalMeshes/enm_faucheur_tripo_rigattack.enm_faucheur_tripo_rigattack",
+          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/Animations/attack.attack",
           "class": "AnimSequence",
-          "name": "enm_faucheur_tripo_rigattack",
+          "name": "attack",
           "length_s": 0.933
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/enm_faucheur_tripo_rig/SkeletalMeshes/enm_faucheur_tripo_rigattack_windup.enm_faucheur_tripo_rigattack_windup",
+          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/Animations/attack_windup.attack_windup",
           "class": "AnimSequence",
-          "name": "enm_faucheur_tripo_rigattack_windup",
+          "name": "attack_windup",
           "length_s": 0.567
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/enm_faucheur_tripo_rig/SkeletalMeshes/enm_faucheur_tripo_rigdeath.enm_faucheur_tripo_rigdeath",
+          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/Animations/death.death",
           "class": "AnimSequence",
-          "name": "enm_faucheur_tripo_rigdeath",
+          "name": "death",
           "length_s": 1.033
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/enm_faucheur_tripo_rig/SkeletalMeshes/enm_faucheur_tripo_righit.enm_faucheur_tripo_righit",
+          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/Animations/hit.hit",
           "class": "AnimSequence",
-          "name": "enm_faucheur_tripo_righit",
+          "name": "hit",
           "length_s": 0.367
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/enm_faucheur_tripo_rig/SkeletalMeshes/enm_faucheur_tripo_rigidle.enm_faucheur_tripo_rigidle",
+          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/Animations/idle.idle",
           "class": "AnimSequence",
-          "name": "enm_faucheur_tripo_rigidle",
+          "name": "idle",
           "length_s": 1.633
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/enm_faucheur_tripo_rig/SkeletalMeshes/enm_faucheur_tripo_rigmove.enm_faucheur_tripo_rigmove",
+          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/Animations/move.move",
           "class": "AnimSequence",
-          "name": "enm_faucheur_tripo_rigmove",
+          "name": "move",
           "length_s": 0.667
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/enm_faucheur_tripo_rig/Materials/faucheur_tripo.faucheur_tripo",
+          "class": "MaterialInstanceConstant",
+          "name": "faucheur_tripo"
         },
         {
           "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/enm_faucheur_tripo_rig/Textures/faucheur_tripo_base.faucheur_tripo_base",
@@ -708,15 +741,52 @@
           ],
           "srgb": false,
           "compression": "<TextureCompressionSettings.TC_MASKS: 2>"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/PA_Faucheur.PA_Faucheur",
+          "class": "PhysicsAsset",
+          "name": "PA_Faucheur"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/SK_Faucheur.SK_Faucheur",
+          "class": "SkeletalMesh",
+          "name": "SK_Faucheur",
+          "size_cm": [
+            217.2,
+            95.3,
+            199.7
+          ],
+          "min_z_cm": 0.0,
+          "skeleton": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/SKEL_Faucheur.SKEL_Faucheur",
+          "materials": [
+            "faucheur_tripo"
+          ],
+          "physics_asset": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/PA_Faucheur.PA_Faucheur"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/SKEL_Faucheur.SKEL_Faucheur",
+          "class": "Skeleton",
+          "name": "SKEL_Faucheur"
         }
       ],
+      "renommages": {
+        "enm_faucheur_tripo_rig": "SK_Faucheur",
+        "enm_faucheur_tripo_rig_PhysicsAsset": "PA_Faucheur",
+        "enm_faucheur_tripo_rig_Skeleton": "SKEL_Faucheur",
+        "enm_faucheur_tripo_rigattack": "attack",
+        "enm_faucheur_tripo_rigattack_windup": "attack_windup",
+        "enm_faucheur_tripo_rigdeath": "death",
+        "enm_faucheur_tripo_righit": "hit",
+        "enm_faucheur_tripo_rigidle": "idle",
+        "enm_faucheur_tripo_rigmove": "move"
+      },
       "textures_corrigees": {
         "faucheur_tripo_rm": [
           "TC_MASKS"
         ]
       },
       "skeletal_meshes": [
-        "enm_faucheur_tripo_rig"
+        "SK_Faucheur"
       ],
       "animations": {
         "attack": 0.933,
@@ -762,7 +832,7 @@
         },
         "physique": {
           "verdict": "ok",
-          "asset": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/enm_faucheur_tripo_rig/SkeletalMeshes/enm_faucheur_tripo_rig_PhysicsAsset.enm_faucheur_tripo_rig_PhysicsAsset"
+          "asset": "/Game/BestSlayer/Models/enemies/enm_faucheur_tripo_rig/PA_Faucheur.PA_Faucheur"
         }
       },
       "verdict": "ok"
@@ -773,77 +843,51 @@
       "destination": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig",
       "assets": [
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/Materials/tank_tripo.tank_tripo",
-          "class": "MaterialInstanceConstant",
-          "name": "tank_tripo"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/SkeletalMeshes/enm_tank_tripo_rig.enm_tank_tripo_rig",
-          "class": "SkeletalMesh",
-          "name": "enm_tank_tripo_rig",
-          "size_cm": [
-            190.4,
-            135.4,
-            213.0
-          ],
-          "min_z_cm": 0.2,
-          "skeleton": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/SkeletalMeshes/enm_tank_tripo_rig_Skeleton.enm_tank_tripo_rig_Skeleton",
-          "materials": [
-            "tank_tripo"
-          ],
-          "physics_asset": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/SkeletalMeshes/enm_tank_tripo_rig_PhysicsAsset.enm_tank_tripo_rig_PhysicsAsset"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/SkeletalMeshes/enm_tank_tripo_rig_PhysicsAsset.enm_tank_tripo_rig_PhysicsAsset",
-          "class": "PhysicsAsset",
-          "name": "enm_tank_tripo_rig_PhysicsAsset"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/SkeletalMeshes/enm_tank_tripo_rig_Skeleton.enm_tank_tripo_rig_Skeleton",
-          "class": "Skeleton",
-          "name": "enm_tank_tripo_rig_Skeleton"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/SkeletalMeshes/enm_tank_tripo_rigattack.enm_tank_tripo_rigattack",
+          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/Animations/attack.attack",
           "class": "AnimSequence",
-          "name": "enm_tank_tripo_rigattack",
+          "name": "attack",
           "length_s": 1.3
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/SkeletalMeshes/enm_tank_tripo_rigattack_windup.enm_tank_tripo_rigattack_windup",
+          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/Animations/attack_windup.attack_windup",
           "class": "AnimSequence",
-          "name": "enm_tank_tripo_rigattack_windup",
+          "name": "attack_windup",
           "length_s": 0.833
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/SkeletalMeshes/enm_tank_tripo_rigdeath.enm_tank_tripo_rigdeath",
+          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/Animations/death.death",
           "class": "AnimSequence",
-          "name": "enm_tank_tripo_rigdeath",
+          "name": "death",
           "length_s": 1.333
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/SkeletalMeshes/enm_tank_tripo_righit.enm_tank_tripo_righit",
+          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/Animations/hit.hit",
           "class": "AnimSequence",
-          "name": "enm_tank_tripo_righit",
+          "name": "hit",
           "length_s": 0.333
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/SkeletalMeshes/enm_tank_tripo_rigidle.enm_tank_tripo_rigidle",
+          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/Animations/idle.idle",
           "class": "AnimSequence",
-          "name": "enm_tank_tripo_rigidle",
+          "name": "idle",
           "length_s": 2.033
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/SkeletalMeshes/enm_tank_tripo_rigmove.enm_tank_tripo_rigmove",
+          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/Animations/move.move",
           "class": "AnimSequence",
-          "name": "enm_tank_tripo_rigmove",
+          "name": "move",
           "length_s": 0.967
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/SkeletalMeshes/enm_tank_tripo_rigshield_up.enm_tank_tripo_rigshield_up",
+          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/Animations/shield_up.shield_up",
           "class": "AnimSequence",
-          "name": "enm_tank_tripo_rigshield_up",
+          "name": "shield_up",
           "length_s": 0.433
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/Materials/tank_tripo.tank_tripo",
+          "class": "MaterialInstanceConstant",
+          "name": "tank_tripo"
         },
         {
           "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/Textures/tank_tripo_base.tank_tripo_base",
@@ -855,11 +899,49 @@
           ],
           "srgb": true,
           "compression": "<TextureCompressionSettings.TC_DEFAULT: 0>"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/PA_Tank.PA_Tank",
+          "class": "PhysicsAsset",
+          "name": "PA_Tank"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/SK_Tank.SK_Tank",
+          "class": "SkeletalMesh",
+          "name": "SK_Tank",
+          "size_cm": [
+            190.4,
+            135.4,
+            213.0
+          ],
+          "min_z_cm": 0.2,
+          "skeleton": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/SKEL_Tank.SKEL_Tank",
+          "materials": [
+            "tank_tripo"
+          ],
+          "physics_asset": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/PA_Tank.PA_Tank"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/SKEL_Tank.SKEL_Tank",
+          "class": "Skeleton",
+          "name": "SKEL_Tank"
         }
       ],
+      "renommages": {
+        "enm_tank_tripo_rig": "SK_Tank",
+        "enm_tank_tripo_rig_PhysicsAsset": "PA_Tank",
+        "enm_tank_tripo_rig_Skeleton": "SKEL_Tank",
+        "enm_tank_tripo_rigattack": "attack",
+        "enm_tank_tripo_rigattack_windup": "attack_windup",
+        "enm_tank_tripo_rigdeath": "death",
+        "enm_tank_tripo_righit": "hit",
+        "enm_tank_tripo_rigidle": "idle",
+        "enm_tank_tripo_rigmove": "move",
+        "enm_tank_tripo_rigshield_up": "shield_up"
+      },
       "textures_corrigees": {},
       "skeletal_meshes": [
-        "enm_tank_tripo_rig"
+        "SK_Tank"
       ],
       "animations": {
         "attack": 1.3,
@@ -906,7 +988,7 @@
         },
         "physique": {
           "verdict": "ok",
-          "asset": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/enm_tank_tripo_rig/SkeletalMeshes/enm_tank_tripo_rig_PhysicsAsset.enm_tank_tripo_rig_PhysicsAsset"
+          "asset": "/Game/BestSlayer/Models/enemies/enm_tank_tripo_rig/PA_Tank.PA_Tank"
         }
       },
       "verdict": "ok"
@@ -917,71 +999,45 @@
       "destination": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig",
       "assets": [
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/enm_petard_tripo_rig/Materials/petard_tripo.petard_tripo",
-          "class": "MaterialInstanceConstant",
-          "name": "petard_tripo"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/enm_petard_tripo_rig/SkeletalMeshes/enm_petard_tripo_rig.enm_petard_tripo_rig",
-          "class": "SkeletalMesh",
-          "name": "enm_petard_tripo_rig",
-          "size_cm": [
-            108.9,
-            52.6,
-            108.9
-          ],
-          "min_z_cm": 0.0,
-          "skeleton": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/enm_petard_tripo_rig/SkeletalMeshes/enm_petard_tripo_rig_Skeleton.enm_petard_tripo_rig_Skeleton",
-          "materials": [
-            "petard_tripo"
-          ],
-          "physics_asset": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/enm_petard_tripo_rig/SkeletalMeshes/enm_petard_tripo_rig_PhysicsAsset.enm_petard_tripo_rig_PhysicsAsset"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/enm_petard_tripo_rig/SkeletalMeshes/enm_petard_tripo_rig_PhysicsAsset.enm_petard_tripo_rig_PhysicsAsset",
-          "class": "PhysicsAsset",
-          "name": "enm_petard_tripo_rig_PhysicsAsset"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/enm_petard_tripo_rig/SkeletalMeshes/enm_petard_tripo_rig_Skeleton.enm_petard_tripo_rig_Skeleton",
-          "class": "Skeleton",
-          "name": "enm_petard_tripo_rig_Skeleton"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/enm_petard_tripo_rig/SkeletalMeshes/enm_petard_tripo_rigattack.enm_petard_tripo_rigattack",
+          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/Animations/attack.attack",
           "class": "AnimSequence",
-          "name": "enm_petard_tripo_rigattack",
+          "name": "attack",
           "length_s": 0.3
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/enm_petard_tripo_rig/SkeletalMeshes/enm_petard_tripo_rigattack_windup.enm_petard_tripo_rigattack_windup",
+          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/Animations/attack_windup.attack_windup",
           "class": "AnimSequence",
-          "name": "enm_petard_tripo_rigattack_windup",
+          "name": "attack_windup",
           "length_s": 1.033
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/enm_petard_tripo_rig/SkeletalMeshes/enm_petard_tripo_rigdeath.enm_petard_tripo_rigdeath",
+          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/Animations/death.death",
           "class": "AnimSequence",
-          "name": "enm_petard_tripo_rigdeath",
+          "name": "death",
           "length_s": 0.933
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/enm_petard_tripo_rig/SkeletalMeshes/enm_petard_tripo_righit.enm_petard_tripo_righit",
+          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/Animations/hit.hit",
           "class": "AnimSequence",
-          "name": "enm_petard_tripo_righit",
+          "name": "hit",
           "length_s": 0.3
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/enm_petard_tripo_rig/SkeletalMeshes/enm_petard_tripo_rigidle.enm_petard_tripo_rigidle",
+          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/Animations/idle.idle",
           "class": "AnimSequence",
-          "name": "enm_petard_tripo_rigidle",
+          "name": "idle",
           "length_s": 1.233
         },
         {
-          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/enm_petard_tripo_rig/SkeletalMeshes/enm_petard_tripo_rigmove.enm_petard_tripo_rigmove",
+          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/Animations/move.move",
           "class": "AnimSequence",
-          "name": "enm_petard_tripo_rigmove",
+          "name": "move",
           "length_s": 0.4
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/enm_petard_tripo_rig/Materials/petard_tripo.petard_tripo",
+          "class": "MaterialInstanceConstant",
+          "name": "petard_tripo"
         },
         {
           "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/enm_petard_tripo_rig/Textures/petard_tripo_base.petard_tripo_base",
@@ -993,11 +1049,48 @@
           ],
           "srgb": true,
           "compression": "<TextureCompressionSettings.TC_DEFAULT: 0>"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/PA_Petard.PA_Petard",
+          "class": "PhysicsAsset",
+          "name": "PA_Petard"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/SK_Petard.SK_Petard",
+          "class": "SkeletalMesh",
+          "name": "SK_Petard",
+          "size_cm": [
+            108.9,
+            52.6,
+            108.9
+          ],
+          "min_z_cm": 0.0,
+          "skeleton": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/SKEL_Petard.SKEL_Petard",
+          "materials": [
+            "petard_tripo"
+          ],
+          "physics_asset": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/PA_Petard.PA_Petard"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/SKEL_Petard.SKEL_Petard",
+          "class": "Skeleton",
+          "name": "SKEL_Petard"
         }
       ],
+      "renommages": {
+        "enm_petard_tripo_rig": "SK_Petard",
+        "enm_petard_tripo_rig_PhysicsAsset": "PA_Petard",
+        "enm_petard_tripo_rig_Skeleton": "SKEL_Petard",
+        "enm_petard_tripo_rigattack": "attack",
+        "enm_petard_tripo_rigattack_windup": "attack_windup",
+        "enm_petard_tripo_rigdeath": "death",
+        "enm_petard_tripo_righit": "hit",
+        "enm_petard_tripo_rigidle": "idle",
+        "enm_petard_tripo_rigmove": "move"
+      },
       "textures_corrigees": {},
       "skeletal_meshes": [
-        "enm_petard_tripo_rig"
+        "SK_Petard"
       ],
       "animations": {
         "attack": 0.3,
@@ -1043,7 +1136,155 @@
         },
         "physique": {
           "verdict": "ok",
-          "asset": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/enm_petard_tripo_rig/SkeletalMeshes/enm_petard_tripo_rig_PhysicsAsset.enm_petard_tripo_rig_PhysicsAsset"
+          "asset": "/Game/BestSlayer/Models/enemies/enm_petard_tripo_rig/PA_Petard.PA_Petard"
+        }
+      },
+      "verdict": "ok"
+    },
+    {
+      "id": "tireur",
+      "source": "C:\\Users\\escoj\\Documents\\bs-unreal-modeles\\unreal\\BestSlayer\\SourceArt\\enemies/enm_tireur_tripo_rig.glb",
+      "destination": "/Game/BestSlayer/Models/enemies/enm_tireur_tripo_rig",
+      "assets": [
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_tireur_tripo_rig/Animations/attack.attack",
+          "class": "AnimSequence",
+          "name": "attack",
+          "length_s": 0.567
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_tireur_tripo_rig/Animations/attack_windup.attack_windup",
+          "class": "AnimSequence",
+          "name": "attack_windup",
+          "length_s": 0.633
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_tireur_tripo_rig/Animations/death.death",
+          "class": "AnimSequence",
+          "name": "death",
+          "length_s": 1.133
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_tireur_tripo_rig/Animations/hit.hit",
+          "class": "AnimSequence",
+          "name": "hit",
+          "length_s": 0.333
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_tireur_tripo_rig/Animations/idle.idle",
+          "class": "AnimSequence",
+          "name": "idle",
+          "length_s": 1.833
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_tireur_tripo_rig/Animations/move.move",
+          "class": "AnimSequence",
+          "name": "move",
+          "length_s": 0.433
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_tireur_tripo_rig/enm_tireur_tripo_rig/Materials/tireur_tripo.tireur_tripo",
+          "class": "MaterialInstanceConstant",
+          "name": "tireur_tripo"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_tireur_tripo_rig/enm_tireur_tripo_rig/Textures/tireur_tripo_base.tireur_tripo_base",
+          "class": "Texture2D",
+          "name": "tireur_tripo_base",
+          "size": [
+            2048,
+            2048
+          ],
+          "srgb": true,
+          "compression": "<TextureCompressionSettings.TC_DEFAULT: 0>"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_tireur_tripo_rig/PA_Tireur.PA_Tireur",
+          "class": "PhysicsAsset",
+          "name": "PA_Tireur"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_tireur_tripo_rig/SK_Tireur.SK_Tireur",
+          "class": "SkeletalMesh",
+          "name": "SK_Tireur",
+          "size_cm": [
+            156.3,
+            197.1,
+            169.7
+          ],
+          "min_z_cm": 0.2,
+          "skeleton": "/Game/BestSlayer/Models/enemies/enm_tireur_tripo_rig/SKEL_Tireur.SKEL_Tireur",
+          "materials": [
+            "tireur_tripo"
+          ],
+          "physics_asset": "/Game/BestSlayer/Models/enemies/enm_tireur_tripo_rig/PA_Tireur.PA_Tireur"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/enemies/enm_tireur_tripo_rig/SKEL_Tireur.SKEL_Tireur",
+          "class": "Skeleton",
+          "name": "SKEL_Tireur"
+        }
+      ],
+      "renommages": {
+        "enm_tireur_tripo_rig": "SK_Tireur",
+        "enm_tireur_tripo_rig_PhysicsAsset": "PA_Tireur",
+        "enm_tireur_tripo_rig_Skeleton": "SKEL_Tireur",
+        "enm_tireur_tripo_rigattack": "attack",
+        "enm_tireur_tripo_rigattack_windup": "attack_windup",
+        "enm_tireur_tripo_rigdeath": "death",
+        "enm_tireur_tripo_righit": "hit",
+        "enm_tireur_tripo_rigidle": "idle",
+        "enm_tireur_tripo_rigmove": "move"
+      },
+      "textures_corrigees": {},
+      "skeletal_meshes": [
+        "SK_Tireur"
+      ],
+      "animations": {
+        "attack": 0.567,
+        "attack_windup": 0.633,
+        "death": 1.133,
+        "hit": 0.333,
+        "idle": 1.833,
+        "move": 0.433
+      },
+      "checks": {
+        "echelle": {
+          "verdict": "ok",
+          "mesure_cm": 169.7,
+          "attendu_cm": 170.0,
+          "en_jeu_cm": 169.7,
+          "methode": "corps seul : maillages skinnés du GLB en pose de repos, armes exclues",
+          "boite_unreal_cm": {
+            "hauteur": 169.7,
+            "bas": 0.2,
+            "haut": 169.9
+          }
+        },
+        "pivot": {
+          "verdict": "ok",
+          "bas_du_corps_cm": 0.2,
+          "methode": "corps seul : maillages skinnés du GLB en pose de repos, armes exclues"
+        },
+        "clips": {
+          "verdict": "ok",
+          "importes": 6,
+          "manquants": []
+        },
+        "textures": {
+          "verdict": "ok",
+          "nombre": 1,
+          "srgb_a_tort": []
+        },
+        "materiaux": {
+          "verdict": "ok",
+          "slots": [
+            "tireur_tripo"
+          ]
+        },
+        "physique": {
+          "verdict": "ok",
+          "asset": "/Game/BestSlayer/Models/enemies/enm_tireur_tripo_rig/PA_Tireur.PA_Tireur"
         }
       },
       "verdict": "ok"
@@ -1054,143 +1295,117 @@
       "destination": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot",
       "assets": [
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/Materials/tripo_1fab337b_7d39_458f_b63d_f14bf10d892f.tripo_1fab337b_7d39_458f_b63d_f14bf10d892f",
-          "class": "MaterialInstanceConstant",
-          "name": "tripo_1fab337b_7d39_458f_b63d_f14bf10d892f"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robot.bos_contremaitre_robot",
-          "class": "SkeletalMesh",
-          "name": "bos_contremaitre_robot",
-          "size_cm": [
-            354.6,
-            137.0,
-            298.8
-          ],
-          "min_z_cm": 0.0,
-          "skeleton": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robot_Skeleton.bos_contremaitre_robot_Skeleton",
-          "materials": [
-            "tripo_1fab337b_7d39_458f_b63d_f14bf10d892f"
-          ],
-          "physics_asset": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robot_PhysicsAsset.bos_contremaitre_robot_PhysicsAsset"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robot_PhysicsAsset.bos_contremaitre_robot_PhysicsAsset",
-          "class": "PhysicsAsset",
-          "name": "bos_contremaitre_robot_PhysicsAsset"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robot_Skeleton.bos_contremaitre_robot_Skeleton",
-          "class": "Skeleton",
-          "name": "bos_contremaitre_robot_Skeleton"
-        },
-        {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotattack_chain.bos_contremaitre_robotattack_chain",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/attack_chain.attack_chain",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotattack_chain",
+          "name": "attack_chain",
           "length_s": 0.933
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotattack_furnace.bos_contremaitre_robotattack_furnace",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/attack_furnace.attack_furnace",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotattack_furnace",
+          "name": "attack_furnace",
           "length_s": 2.033
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotattack_hook.bos_contremaitre_robotattack_hook",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/attack_hook.attack_hook",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotattack_hook",
+          "name": "attack_hook",
           "length_s": 0.933
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotattack_pilon.bos_contremaitre_robotattack_pilon",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/attack_pilon.attack_pilon",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotattack_pilon",
+          "name": "attack_pilon",
           "length_s": 0.833
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotattack_ram.bos_contremaitre_robotattack_ram",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/attack_ram.attack_ram",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotattack_ram",
+          "name": "attack_ram",
           "length_s": 0.767
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotdeath.bos_contremaitre_robotdeath",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/death.death",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotdeath",
+          "name": "death",
           "length_s": 3.633
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robothit.bos_contremaitre_robothit",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/hit.hit",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robothit",
+          "name": "hit",
           "length_s": 0.4
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotidle.bos_contremaitre_robotidle",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/idle.idle",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotidle",
+          "name": "idle",
           "length_s": 2.433
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotintro.bos_contremaitre_robotintro",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/intro.intro",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotintro",
+          "name": "intro",
           "length_s": 2.033
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotmove.bos_contremaitre_robotmove",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/move.move",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotmove",
+          "name": "move",
           "length_s": 1.133
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotphase.bos_contremaitre_robotphase",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/phase.phase",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotphase",
+          "name": "phase",
           "length_s": 1.433
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotspent.bos_contremaitre_robotspent",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/spent.spent",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotspent",
+          "name": "spent",
           "length_s": 1.633
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotstunned.bos_contremaitre_robotstunned",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/stunned.stunned",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotstunned",
+          "name": "stunned",
           "length_s": 1.833
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotwindup_chain.bos_contremaitre_robotwindup_chain",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/windup_chain.windup_chain",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotwindup_chain",
+          "name": "windup_chain",
           "length_s": 1.033
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotwindup_furnace.bos_contremaitre_robotwindup_furnace",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/windup_furnace.windup_furnace",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotwindup_furnace",
+          "name": "windup_furnace",
           "length_s": 1.033
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotwindup_hook.bos_contremaitre_robotwindup_hook",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/windup_hook.windup_hook",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotwindup_hook",
+          "name": "windup_hook",
           "length_s": 1.033
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotwindup_pilon.bos_contremaitre_robotwindup_pilon",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/windup_pilon.windup_pilon",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotwindup_pilon",
+          "name": "windup_pilon",
           "length_s": 1.033
         },
         {
-          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robotwindup_ram.bos_contremaitre_robotwindup_ram",
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/Animations/windup_ram.windup_ram",
           "class": "AnimSequence",
-          "name": "bos_contremaitre_robotwindup_ram",
+          "name": "windup_ram",
           "length_s": 1.033
+        },
+        {
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/Materials/tripo_1fab337b_7d39_458f_b63d_f14bf10d892f.tripo_1fab337b_7d39_458f_b63d_f14bf10d892f",
+          "class": "MaterialInstanceConstant",
+          "name": "tripo_1fab337b_7d39_458f_b63d_f14bf10d892f"
         },
         {
           "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/Textures/steampunk_robot_3d_model_basecolor.steampunk_robot_3d_model_basecolor",
@@ -1224,15 +1439,65 @@
           ],
           "srgb": false,
           "compression": "<TextureCompressionSettings.TC_MASKS: 2>"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/PA_Contremaitre.PA_Contremaitre",
+          "class": "PhysicsAsset",
+          "name": "PA_Contremaitre"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/SK_Contremaitre.SK_Contremaitre",
+          "class": "SkeletalMesh",
+          "name": "SK_Contremaitre",
+          "size_cm": [
+            354.6,
+            137.0,
+            298.8
+          ],
+          "min_z_cm": 0.0,
+          "skeleton": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/SKEL_Contremaitre.SKEL_Contremaitre",
+          "materials": [
+            "corps"
+          ],
+          "physics_asset": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/PA_Contremaitre.PA_Contremaitre"
+        },
+        {
+          "path": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/SKEL_Contremaitre.SKEL_Contremaitre",
+          "class": "Skeleton",
+          "name": "SKEL_Contremaitre"
         }
       ],
+      "renommages": {
+        "bos_contremaitre_robot": "SK_Contremaitre",
+        "bos_contremaitre_robot_PhysicsAsset": "PA_Contremaitre",
+        "bos_contremaitre_robot_Skeleton": "SKEL_Contremaitre",
+        "bos_contremaitre_robotattack_chain": "attack_chain",
+        "bos_contremaitre_robotattack_furnace": "attack_furnace",
+        "bos_contremaitre_robotattack_hook": "attack_hook",
+        "bos_contremaitre_robotattack_pilon": "attack_pilon",
+        "bos_contremaitre_robotattack_ram": "attack_ram",
+        "bos_contremaitre_robotdeath": "death",
+        "bos_contremaitre_robothit": "hit",
+        "bos_contremaitre_robotidle": "idle",
+        "bos_contremaitre_robotintro": "intro",
+        "bos_contremaitre_robotmove": "move",
+        "bos_contremaitre_robotphase": "phase",
+        "bos_contremaitre_robotspent": "spent",
+        "bos_contremaitre_robotstunned": "stunned",
+        "bos_contremaitre_robotwindup_chain": "windup_chain",
+        "bos_contremaitre_robotwindup_furnace": "windup_furnace",
+        "bos_contremaitre_robotwindup_hook": "windup_hook",
+        "bos_contremaitre_robotwindup_pilon": "windup_pilon",
+        "bos_contremaitre_robotwindup_ram": "windup_ram",
+        "emplacements": 1
+      },
       "textures_corrigees": {
         "steampunk_robot_3d_model_rm": [
           "TC_MASKS"
         ]
       },
       "skeletal_meshes": [
-        "bos_contremaitre_robot"
+        "SK_Contremaitre"
       ],
       "animations": {
         "attack_chain": 0.933,
@@ -1285,12 +1550,12 @@
         "materiaux": {
           "verdict": "ok",
           "slots": [
-            "tripo_1fab337b_7d39_458f_b63d_f14bf10d892f"
+            "corps"
           ]
         },
         "physique": {
           "verdict": "ok",
-          "asset": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/bos_contremaitre_robot/SkeletalMeshes/bos_contremaitre_robot_PhysicsAsset.bos_contremaitre_robot_PhysicsAsset"
+          "asset": "/Game/BestSlayer/Models/bosses/bos_contremaitre_robot/PA_Contremaitre.PA_Contremaitre"
         }
       },
       "verdict": "ok"

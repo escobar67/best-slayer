@@ -1,4 +1,4 @@
-"""Planche de contrôle des 5 modèles importés, rendue par Unreal (Lumen, vraie carte graphique).
+"""Planche de contrôle des 6 modèles importés, rendue par Unreal (Lumen, vraie carte graphique).
 
 Lancer l'éditeur complet (pas le commandlet : il faut le rendu) :
   UnrealEditor.exe "<abs>/BestSlayer.uproject" -NoLiveCoding -ExecCmds="py <abs>/unreal/tools/capture_models.py"
@@ -261,8 +261,16 @@ def main():
             finish("ERREUR " + traceback.format_exc())
 
     # Sans ça, l'éditeur en arrière-plan (PC laissé seul) ralentit à quelques images/s.
-    unreal.get_default_object(unreal.EditorPerformanceSettings).set_editor_property("throttle_cpu_when_not_foreground", False)
+    # (classe non exposée au Python en 5.9 : on tente, sans bloquer ; la SceneCapture2D ne dépend pas du viewport.)
+    settings_class = getattr(unreal, "EditorPerformanceSettings", None)
+    if settings_class:
+        unreal.get_default_object(settings_class).set_editor_property("throttle_cpu_when_not_foreground", False)
     handle = unreal.register_slate_post_tick_callback(tick)
 
 
-main()
+try:
+    main()
+except Exception:  # noqa: BLE001 — sans ça l'éditeur reste ouvert sur une erreur de mise en scène
+    import traceback
+    unreal.log_error("Best Slayer : ERREUR " + traceback.format_exc())
+    unreal.SystemLibrary.quit_editor()
