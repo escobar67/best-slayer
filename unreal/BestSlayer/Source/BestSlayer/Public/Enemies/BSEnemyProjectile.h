@@ -52,7 +52,7 @@ public:
 	/** L'orbe part (couleurs de feedback.json > enemy_orb : corps vert acide, cœur clair). */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Orbe") void BP_OnLaunched(FLinearColor BodyColor, FLinearColor CoreColor);
 	/** Renvoyé par un coup d'épée : passe à la couleur de renvoi (or), son de renvoi, petit éclat. */
-	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Orbe") void BP_OnReflected(FLinearColor ReflectedColor, AActor* By);
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Orbe") void BP_OnReflected(FLinearColor Color, AActor* By);
 	/** Éclate (bHit : sur une cible ; sinon décor ou fin de vie) ; l'acteur disparaît PopLingerSeconds plus tard. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Orbe") void BP_OnPop(FVector At, bool bHit);
 
