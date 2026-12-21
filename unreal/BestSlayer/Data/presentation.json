@@ -73,9 +73,9 @@
 		"pitch_max_deg": 35.0
 	},
 	"decals": {
-		"_doc": "Matériaux créés par unreal/tools/setup_play_materials.py. Zones du boss : décalque au bord organique (règle « sol sans cercles », 2026-12-10). depth_m = épaisseur projetée.",
+		"_doc": "Matériaux créés par unreal/tools/setup_play_materials.py. Zones du boss : décalque au bord organique (règle « sol sans cercles », 2026-12-10). depth_m = épaisseur projetée, centrée sur le sol : assez pour les socles (0,6 m), trop peu pour monter sur les murs.",
 		"zone_material": "/Game/BestSlayer/Materials/Play/M_DangerZone.M_DangerZone",
 		"telegraph_overlay": "/Game/BestSlayer/Materials/Play/M_TelegraphOverlay.M_TelegraphOverlay",
-		"depth_m": 3.0
+		"depth_m": 1.4
 	}
 }
