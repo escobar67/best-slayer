@@ -197,6 +197,8 @@ protected:
 	virtual void OnPhaseEntered(int32 NewPhase) {}
 	/** Dégâts subis × Étourdi × armure du boss final (boss_base.gd > incoming_multiplier). */
 	virtual float IncomingMultiplier() const { return Stagger.TakenMult() * Armor.DamageMult(); }
+	/** Déséquilibre hors coup direct (boss_base.gd > add_stagger : œuf brisé…). Jauge pleine : Étourdi. */
+	void AddStaggerAmount(float Amount);
 
 	// --- Outils pour les boss ------------------------------------------------------------------------------------
 	/** Termine la phase active ; RecoverOverrideS ≥ 0 remplace la récupération de l'attaque. */

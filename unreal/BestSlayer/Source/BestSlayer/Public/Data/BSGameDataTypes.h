@@ -173,6 +173,10 @@ struct BESTSLAYER_API FBSBossAttackData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Numbers;
 	/** Couleurs de l'attaque (valeurs « #RRGGBB » du JSON, ex. molten_color), en linéaire. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FLinearColor> Colors;
+	/** Textes de l'attaque hors couleurs (ex. hatch_type = « tireur »), sous leur nom JSON. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FString> Strings;
+	// Objets imbriqués d'une attaque (ex. jet > beam, jet > reticle) aplatis en « <objet>.<clé> » : nombres à tous les
+	// niveaux dans Numbers, couleurs et textes sur un niveau (« beam.wall_ray_height », « beam.color »). Listes non lues.
 
 	float GetNumber(FName Key, float Default = 0.f) const
 	{
@@ -251,6 +255,17 @@ struct BESTSLAYER_API FBSBossData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString GodotModelPath;
 	/** Le même modèle une fois importé dans Unreal (`/Game/…`), voir BSAssetPaths. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString UnrealModelPath;
+	/**
+	 * Valeurs numériques du boss hors attaques, sous leur nom JSON ; objets imbriqués aplatis à tous les niveaux en clés
+	 * pointées (keep_min, hop_time, arrival.land_t, model.shatter.vanish.after_s). Listes non lues.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Numbers;
+
+	float GetNumber(FName Key, float Default = 0.f) const
+	{
+		const float* Found = Numbers.Find(Key);
+		return Found ? *Found : Default;
+	}
 };
 
 /** Caméra à l'épaule (`hero_controller.json > camera`). */
