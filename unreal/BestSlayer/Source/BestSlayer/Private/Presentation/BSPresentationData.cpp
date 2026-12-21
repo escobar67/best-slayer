@@ -77,9 +77,9 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 	Num(Root, TEXT("boss_hit_cooldown_s"), Out.BossHitCooldownS);
 	Num(Root, TEXT("run_speed_ref_ms"), Out.RunSpeedRefMS);
 
-	if (const TSharedPtr<FJsonObject> Models = Child(Root, TEXT("models")))
+	if (const TSharedPtr<FJsonObject> ModelsJson = Child(Root, TEXT("models")))
 	{
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Models->Values)
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : ModelsJson->Values)
 		{
 			const TSharedPtr<FJsonObject>* Obj = nullptr;
 			if (Pair.Key.StartsWith(TEXT("_")) || !Pair.Value.IsValid() || !Pair.Value->TryGetObject(Obj) || !Obj)

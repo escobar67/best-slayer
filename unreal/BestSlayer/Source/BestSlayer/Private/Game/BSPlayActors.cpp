@@ -74,9 +74,9 @@ ABSPlayOrb::ABSPlayOrb()
 void ABSPlayOrb::BeginPlay()
 {
 	Super::BeginPlay();
-	if (const UBSGameDataSubsystem* GameData = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBSGameDataSubsystem>() : nullptr)
+	if (const UBSGameDataSubsystem* DataSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBSGameDataSubsystem>() : nullptr)
 	{
-		const TMap<FName, FLinearColor>& Colors = GameData->GetData().Feedback.OrbColors;
+		const TMap<FName, FLinearColor>& Colors = DataSubsystem->GetData().Feedback.OrbColors;
 		if (const FLinearColor* C = Colors.Find(TEXT("body_color"))) { BodyColor = *C; }
 		if (const FLinearColor* C = Colors.Find(TEXT("core_color"))) { CoreColor = *C; }
 		if (const FLinearColor* C = Colors.Find(TEXT("reflected_color"))) { ReflectColor = *C; }

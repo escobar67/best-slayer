@@ -55,6 +55,11 @@ void ABSPlayableHero::BeginPlay()
 	CameraArm->SocketOffset = FVector(0.f, Cam.ShoulderOffset * 100.f, 0.f);
 	CameraArm->ProbeSize = FMath::Max(Cam.ProbeRadius * 100.f, 5.f);
 	StartPitchDeg = Cam.PitchDeg;
+	// Le pion est possédé avant BeginPlay : on réapplique le tangage de départ lu dans les données
+	if (AController* C = GetController())
+	{
+		C->SetControlRotation(FRotator(StartPitchDeg, GetActorRotation().Yaw, 0.f));
+	}
 }
 
 void ABSPlayableHero::Tick(float DeltaSeconds)

@@ -67,11 +67,12 @@ void UBSDangerZoneDecals::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			Decal->SetUsingAbsoluteLocation(true);
 			Decal->SetUsingAbsoluteRotation(true);
 			Decal->SetUsingAbsoluteScale(true);
+			Decal->SetFadeScreenSize(0.f);
 			Decal->RegisterComponent();
 			UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(ZoneMaterial, Decal);
 			Decal->SetDecalMaterial(Mid);
 			Mid->SetScalarParameterValue(TEXT("Seed"), static_cast<float>(Zone.EdgeSeed % 1000) / 1000.f);
-			Mid->SetScalarParameterValue(TEXT("Shape"), static_cast<float>(Zone.Shape));
+			Mid->SetScalarParameterValue(TEXT("Shape"), static_cast<float>(static_cast<int32>(Zone.Shape)));
 			Item = &Shown.Add(Zone.Id, FShown{Decal, Mid});
 		}
 		UDecalComponent* Decal = Item->Decal.Get();

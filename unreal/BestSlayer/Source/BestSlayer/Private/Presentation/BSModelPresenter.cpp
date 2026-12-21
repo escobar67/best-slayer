@@ -24,7 +24,7 @@ static_assert(static_cast<int32>(EBSBossState::Reposition) == BSClipRules::BossR
 
 namespace
 {
-	const UBSGameDataSubsystem* GameData(const UObject* Context)
+	const UBSGameDataSubsystem* PresenterGameData(const UObject* Context)
 	{
 		const UWorld* World = Context ? Context->GetWorld() : nullptr;
 		const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
@@ -72,7 +72,7 @@ void UBSModelPresenter::InitializeComponent()
 
 	// Échelle de jeu : une seule source, les JSON du jeu Godot
 	float Scale = Model->Scale;
-	if (const UBSGameDataSubsystem* Data = GameData(this))
+	if (const UBSGameDataSubsystem* Data = PresenterGameData(this))
 	{
 		if (Model->ScaleFrom == TEXT("hero_stature"))
 		{
@@ -126,7 +126,7 @@ void UBSModelPresenter::ProbeClips(const FBSModelEntry& Model)
 		TEXT("recover"), TEXT("windup"), TEXT("attack"), TEXT("attack_windup"), TEXT("shield_up")};
 	if (const ABSBossBase* Boss = Cast<ABSBossBase>(GetOwner()))
 	{
-		if (const UBSGameDataSubsystem* Data = GameData(this))
+		if (const UBSGameDataSubsystem* Data = PresenterGameData(this))
 		{
 			if (const FBSBossData* B = Data->FindBoss(Boss->BossId))
 			{
@@ -400,7 +400,7 @@ void UBSModelPresenter::TickEnemy(ABSEnemyBase* Enemy, float Dt)
 	float Rate = 1.f;
 	if (Want == TEXT("move"))
 	{
-		const UBSGameDataSubsystem* Data = GameData(this);
+		const UBSGameDataSubsystem* Data = PresenterGameData(this);
 		const FBSEnemyData* E = Data ? Data->FindEnemy(Enemy->EnemyId) : nullptr;
 		Rate = FMath::Clamp(Speed / FMath::Max(E ? E->Speed : 3.f, 0.1f), 0.6f, 1.6f);
 	}
@@ -472,7 +472,7 @@ void UBSModelPresenter::TickBoss(ABSBossBase* Boss, float Dt)
 	}
 	else if (Want == TEXT("move") && Instance)
 	{
-		const UBSGameDataSubsystem* Data = GameData(this);
+		const UBSGameDataSubsystem* Data = PresenterGameData(this);
 		const FBSBossData* B = Data ? Data->FindBoss(Boss->BossId) : nullptr;
 		Instance->SetRate(FMath::Clamp(Speed / FMath::Max(B ? B->Speed : 3.f, 0.1f), 0.6f, 1.6f));
 	}
