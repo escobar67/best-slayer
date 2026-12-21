@@ -345,6 +345,8 @@ BS_TEST(FBSHeroCommonBodyHooksTest, "BestSlayer.HeroCommon.Body.KitHooksForRoste
 	BS_FALSE("Attaque gardée", G.bCancelledAttack);
 	BS_EQ("Pas de gel", G.HitstopMs, 0);
 	BS_TRUE("Blessé", G.Taken > 0);
+	BS_FALSE("Aucune invulnérabilité courte (comme Godot)", A.IsInvulnerable());
+	BS_TRUE("Rafale : le coup suivant du même tick compte aussi", A.ReceiveHit(Hit(20.f), Guard).Taken > 0);
 	bool bZ = false;
 	const FVector V = A.BeginTick(FVector(0, 0, 0), true, bZ);
 	BS_FALSE("Aucun recul au tick suivant", bZ || V.X != 0.0);

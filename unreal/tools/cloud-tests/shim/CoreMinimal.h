@@ -68,6 +68,9 @@ struct FMath
 	template <typename T> static T Square(T V) { return V * V; }
 	static int32 RoundToInt(float V) { return static_cast<int32>(std::floor(V + 0.5f)); }
 	static int32 CeilToInt(float V) { return static_cast<int32>(std::ceil(V)); }
+	static int32 FloorToInt(float V) { return static_cast<int32>(std::floor(V)); }
+	static float Tan(float V) { return std::tan(V); }
+	static float Fmod(float X, float Y) { return std::fmod(X, Y); }
 	static float Sin(float V) { return std::sin(V); }
 	static float Cos(float V) { return std::cos(V); }
 	static float Atan2(float Y, float X) { return std::atan2(Y, X); }
@@ -136,6 +139,8 @@ public:
 	bool IsValidIndex(int32 I) const { return I >= 0 && I < Num(); }
 	template <typename P> int32 RemoveAll(P Pred) { const auto N = V.size(); V.erase(std::remove_if(V.begin(), V.end(), Pred), V.end()); return static_cast<int32>(N - V.size()); }
 	bool Contains(const T& X) const { return std::find(V.begin(), V.end(), X) != V.end(); }
+	template <typename P> void Sort(P Pred) { std::sort(V.begin(), V.end(), Pred); }
+	T& Last() { return V.back(); }
 	T& operator[](int32 I) { return V[I]; }
 	const T& operator[](int32 I) const { return V[I]; }
 	auto begin() { return V.begin(); }
