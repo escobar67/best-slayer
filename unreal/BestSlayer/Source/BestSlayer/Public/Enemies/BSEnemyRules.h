@@ -49,6 +49,12 @@ namespace BSEnemyRules
 	BESTSLAYER_API bool Interrupts(bool bInWindup, float Knockback, float KnockbackResist, bool bElite, bool bInterruptible, float Threshold);
 
 	/**
+	 * Interruption sans condition de recul (Contre-temps de Demain-9, `enemy_base.gd > interrupt_windup`) : la cible doit
+	 * préparer une attaque, et n'être ni Élite, ni boss (pas de squelette), ni en préparation non interruptible.
+	 */
+	BESTSLAYER_API bool CanInterruptWindup(bool bWindingUp, bool bElite, bool bBoss, bool bInterruptible);
+
+	/**
 	 * F4 : bouclier du Tank. Multiplicateur du dégât : (1 − Reduction) si le coup vient de face (angle au sol entre l'avant
 	 * et la direction vers la source ≤ HalfAngleDeg), hors dégât de zone et bouclier levé ; sinon 1.
 	 */

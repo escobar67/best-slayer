@@ -1,0 +1,4 @@
+# Module crapaud (BestSlayer.Bosses.Crapaud.*) : logique pure de la Mère-Crachat (laser verrouillé, mortier et flaques,
+# Gorgée, bond de phase 2). Fixture : crapaud.fixture.sh (valeurs de bosses.json > mere_crachat).
+Private/Bosses/BSCrapaudLogic.cpp
+Private/Tests/BSCrapaudLogicTest.cpp

@@ -1,0 +1,61 @@
+{
+	"_doc": "Animateurs du portage Unreal (Source/BestSlayer/*/Animation/, lus par BSAnimationData). Ces valeurs sont des constantes de code dans le jeu Godot : elles sont recopiées ici telles quelles, avec leur source. Les réglages déjà dans les données du jeu restent lus là-bas : assets/data/heroes/<id>.json > poses (kit, rest, plunge), feedback.json > crowd_variety et enemy_weight, bosses.json > <id> > model (clip_alias, loops, step_interval) et intro_time. Clips : noms plats des GLB exportés (« / » de Godot → « __ »). Un héros, un ennemi ou un boss s'ajoute ici par données, sans code.",
+	"heroes": {
+		"fantassin": {
+			"_doc": "hero_animator.gd : KIT_CLIPS et TRIPO_CLIPS (clips), KIT_HOLD (hold_s), BLEND et fondus propres (blend_s), RUN_SPEED_REF, seuil de mouvement 0,6 m/s, parts tenues des clips de course et de réception, réaction atténuée d'un coup sans direction (0,6), moulinet (_spin_model). rest_prefix = bibliothèque des variantes d'attente (poses > rest > variants).",
+			"clips": {
+				"idle": "ual__Sword_Idle",
+				"run": "run",
+				"air": "ual__Jump_Loop",
+				"jump": "kit__jump_start",
+				"land": "kit__land",
+				"run_start": "kit__run_start",
+				"run_stop": "kit__run_stop",
+				"attack_1": "kit__combo_1",
+				"attack_2": "kit__combo_2",
+				"attack_3": "kit__combo_3",
+				"spin": "kit__spin",
+				"charge": "kit__charge_hold",
+				"charge_release": "kit__charge_release",
+				"rising": "kit__rising",
+				"dash_attack": "kit__dash_attack",
+				"plunge": "proc__plunge_dive",
+				"plunge_land": "proc__plunge_plant",
+				"skill": "kit__skill_throw",
+				"ultimate": "quaternius__ultimate",
+				"dash": "kit__dash",
+				"hit": "kit__hit_front",
+				"hit_heavy": "kit__hit_heavy",
+				"death": "death"
+			},
+			"loops": ["idle", "run", "air"],
+			"rest_prefix": "posture__",
+			"hold_s": { "skill": 0.45, "ultimate": 0.56, "dash": 0.22, "hit": 0.3, "hit_heavy": 0.5, "default": 0.4 },
+			"hold_part": { "run_start": 0.9, "run_stop": 0.8, "land_still": 0.6 },
+			"blend_s": { "default": 0.1, "jump": 0.06, "air": 0.15, "land": 0.05, "run": 0.08, "charge": 0.15 },
+			"move_threshold_ms": 0.6,
+			"run_speed_ref_ms": 7.0,
+			"soft_flinch_strength": 0.6,
+			"spin": { "delay_s": 0.12, "turn_s": 0.3 },
+			"flinch_bones": { "mixamorig_Spine": 0.25, "mixamorig_Spine1": 0.3, "mixamorig_Spine2": 0.3, "mixamorig_Neck": 0.15 }
+		}
+	},
+	"enemies": {
+		"_doc": "enemy_animator.gd : CLIPS, BLEND (0,12), fondu de la mort (0,05), MOVE_THRESHOLD, MOVE_RATE_MIN / MAX, désynchronisation de l'idle à l'apparition (identifiant modulo 997 × 0,37 s). types > <id> > clips : clips propres à un type (vide = noms ci-dessous).",
+		"clips": { "idle": "idle", "move": "move", "attack_windup": "attack_windup", "attack": "attack", "hit": "hit", "death": "death" },
+		"blend_s": 0.12,
+		"death_blend_s": 0.05,
+		"move_threshold_ms": 0.35,
+		"move_rate": [0.6, 1.6],
+		"spawn_desync_s": 0.37,
+		"types": {}
+	},
+	"bosses": {
+		"_doc": "boss_model.gd : BLEND (0,15), MOVE_THRESHOLD (0,4), HIT_COOLDOWN (0,6 s), clips toujours en boucle (idle, move, stunned, recover, plus model > loops du boss), noms cherchés dans le GLB (plus windup_ et attack_ de chaque attaque de bosses.json).",
+		"blend_s": 0.15,
+		"move_threshold_ms": 0.4,
+		"hit_cooldown_s": 0.6,
+		"loops": ["idle", "move", "stunned", "recover"],
+		"clips": ["idle", "move", "intro", "phase", "hit", "stunned", "death", "recover", "windup", "attack"]
+	}
+}
