@@ -2,6 +2,7 @@
 
 #include "UI/BSHudModels.h"
 
+#include "Fonts/CompositeFont.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Misc/Paths.h"
@@ -319,7 +320,15 @@ FSlateFontInfo BSHudPaint::GameFont(const TCHAR* File, float SizePx, FName Engin
 	const FString Path = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("Fonts"), File));
 	if (FPaths::FileExists(Path))
 	{
-		return FSlateFontInfo(Path, FMath::RoundToInt(SizePx * 0.75f));
+		// Police composite autonome (le constructeur FSlateFontInfo(chemin, taille) est obsolète en 5.9), une par
+		// fichier : le cache de glyphes de Slate est indexé par la police, pas par appel
+		static TMap<FString, TSharedPtr<const FCompositeFont>> Cache;
+		TSharedPtr<const FCompositeFont>& Font = Cache.FindOrAdd(Path);
+		if (!Font.IsValid())
+		{
+			Font = MakeShared<FStandaloneCompositeFont>(NAME_None, Path, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+		}
+		return FSlateFontInfo(Font, static_cast<float>(FMath::RoundToInt(SizePx * 0.75f)));
 	}
 	return FCoreStyle::GetDefaultFontStyle(EngineFallback, FMath::RoundToInt(SizePx * 0.75f));
 }
@@ -331,14 +340,14 @@ FSlateFontInfo BSHudPaint::Sized(const FSlateFontInfo& Font, float SizePx)
 	return F;
 }
 
-FLinearColor BSHudPaint::AdaptDanger(const FLinearColor& C, const FBSDangerPalette& Palette, EBSColorblindMode Mode)
+FLinearColor BSHudPaint::AdaptDanger(const FLinearColor& C, const FBSDangerPalette& Danger, EBSColorblindMode Mode)
 {
 	if (Mode == EBSColorblindMode::None)
 	{
 		return C;
 	}
 	const FColor S = C.ToFColor(true);
-	const FBSRgb R = Palette.Adapt(FBSRgb{S.R / 255.f, S.G / 255.f, S.B / 255.f}, Mode);
+	const FBSRgb R = Danger.Adapt(FBSRgb{S.R / 255.f, S.G / 255.f, S.B / 255.f}, Mode);
 	FLinearColor Out(FColor(FMath::RoundToInt(R.R * 255.f), FMath::RoundToInt(R.G * 255.f), FMath::RoundToInt(R.B * 255.f)));
 	Out.A = C.A;
 	return Out;

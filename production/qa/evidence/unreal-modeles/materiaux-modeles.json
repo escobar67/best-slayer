@@ -37,7 +37,7 @@
           "tint": "#FFF4E8",
           "double_face": false
         },
-        "d2fcd5e9_3ff9_4f36_9025_b8ee744061112": {
+        "corps": {
           "textures": [
             "BaseColor",
             "Emissive",
@@ -162,6 +162,39 @@
       }
     },
     {
+      "id": "tireur",
+      "look": {
+        "saturation": 0.5,
+        "tint": "#D2D8E0",
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.1,
+        "rim_color": null,
+        "metallic": null,
+        "roughness": null
+      },
+      "slots": {
+        "tireur_tripo": {
+          "textures": [
+            "BaseColor"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.1,
+            "MetallicScale": 1.0,
+            "RoughnessScale": 1.0,
+            "MetallicFactor": 0.0,
+            "RoughnessFactor": 0.8999999761581421
+          },
+          "tint": "#D2D8E0",
+          "double_face": false
+        }
+      }
+    },
+    {
       "id": "contremaitre",
       "look": {
         "saturation": 0.45,
@@ -175,7 +208,7 @@
         "roughness": 0.55
       },
       "slots": {
-        "tripo_1fab337b_7d39_458f_b63d_f14bf10d892f": {
+        "corps": {
           "textures": [
             "BaseColor",
             "MetallicRoughness",

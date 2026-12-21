@@ -56,6 +56,9 @@ struct FMath
 {
 	template <typename T> static T Max(T A, T B) { return A > B ? A : B; }
 	template <typename T> static T Min(T A, T B) { return A < B ? A : B; }
+	// Unreal mélange float et double (LWC) : même chose ici, au type commun.
+	template <typename A, typename B> static auto Min(A X, B Y) -> std::common_type_t<A, B> { using T = std::common_type_t<A, B>; return T(X) < T(Y) ? T(X) : T(Y); }
+	template <typename A, typename B> static auto Max(A X, B Y) -> std::common_type_t<A, B> { using T = std::common_type_t<A, B>; return T(X) > T(Y) ? T(X) : T(Y); }
 	template <typename T> static T Clamp(T V, T Lo, T Hi) { return V < Lo ? Lo : (V > Hi ? Hi : V); }
 	// Unreal accepte float et double mélangés (surcharges LWC) : même chose ici, au type commun.
 	template <typename A, typename B, typename C> static auto Clamp(A V, B Lo, C Hi) -> std::common_type_t<A, B, C>
@@ -75,6 +78,11 @@ struct FMath
 	static float Asin(float V) { return std::asin(V); }
 	static float Sqrt(float V) { return std::sqrt(V); }
 	static float Exp(float V) { return std::exp(V); }
+	static float Pow(float A, float B) { return std::pow(A, B); }
+	static float Fmod(float A, float B) { return std::fmod(A, B); }
+	template <typename T> static T Sign(T V) { return V > 0 ? T(1) : (V < 0 ? T(-1) : T(0)); }
+	static int32 TruncToInt(float V) { return static_cast<int32>(V); }
+	static int32 FloorToInt(float V) { return static_cast<int32>(std::floor(V)); }
 	static float DegreesToRadians(float D) { return D * PI / 180.f; }
 	static float RadiansToDegrees(float R) { return R * 180.f / PI; }
 	static float UnwindDegrees(float A)
@@ -104,6 +112,8 @@ struct FVector
 	FVector GetClampedToMaxSize(double M) const { const double S = Size(); return S > M && S > 0 ? *this * (M / S) : *this; }
 	static double DotProduct(const FVector& A, const FVector& B) { return A.X * B.X + A.Y * B.Y + A.Z * B.Z; }
 	bool IsNearlyZero(double Tol = 1e-4) const { return std::fabs(X) <= Tol && std::fabs(Y) <= Tol && std::fabs(Z) <= Tol; }
+	double& operator[](int32 I) { return I == 0 ? X : (I == 1 ? Y : Z); }
+	double operator[](int32 I) const { return I == 0 ? X : (I == 1 ? Y : Z); }
 };
 inline const FVector FVector::ZeroVector = FVector();
 inline FVector operator*(double S, const FVector& V) { return V * S; }
@@ -117,6 +127,8 @@ struct FVector2D
 	double Size() const { return std::sqrt(X * X + Y * Y); }
 	double SizeSquared() const { return X * X + Y * Y; }
 	FVector2D GetSafeNormal() const { const double S = Size(); return S < 1e-8 ? FVector2D() : FVector2D(X / S, Y / S); }
+	FVector2D operator-(const FVector2D& O) const { return {X - O.X, Y - O.Y}; }
+	static double DotProduct(const FVector2D& A, const FVector2D& B) { return A.X * B.X + A.Y * B.Y; }
 };
 
 template <typename T>
@@ -131,7 +143,10 @@ public:
 	void Reset() { V.clear(); }
 	void Empty() { V.clear(); }
 	void Insert(const T& X, int32 I) { V.insert(V.begin() + I, X); }
-	void RemoveAt(int32 I) { V.erase(V.begin() + I); }
+	void RemoveAt(int32 I, int32 Count = 1) { V.erase(V.begin() + I, V.begin() + I + Count); }
+	template <typename P> void Sort(P Less) { std::sort(V.begin(), V.end(), Less); }
+	T& Last() { return V.back(); }
+	const T& Last() const { return V.back(); }
 	bool IsEmpty() const { return V.empty(); }
 	bool IsValidIndex(int32 I) const { return I >= 0 && I < Num(); }
 	template <typename P> int32 RemoveAll(P Pred) { const auto N = V.size(); V.erase(std::remove_if(V.begin(), V.end(), Pred), V.end()); return static_cast<int32>(N - V.size()); }
