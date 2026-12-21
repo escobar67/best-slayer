@@ -165,6 +165,31 @@ BS_TEST(FBSAnimHeroSwingSyncedTest, "BestSlayer.Animation.HeroSwingImpactLandsOn
 	BS_PASS;
 }
 
+BS_TEST(FBSAnimHeroHitstopTest, "BestSlayer.Animation.HeroHitstopHoldsGestureAndSwingSnaps")
+{
+	FBSHeroAnimator A(AnimTestHeroConfig());
+	A.OnSwing(0, false, 3.f / 60.f, 14.f / 60.f);
+	const TArray<FBSClipCommand> C = A.ConsumeCommands();
+	BS_NEAR("Fondu du coup ≤ armement : pose de frappe entière à l'impact", C[0].Blend, 3.f / 60.f, 1e-6);
+	FBSClipCommand Out;
+	FBSHeroAnimInput Frozen = AnimTestGround(0.f);
+	Frozen.bFrozen = true;
+	for (int32 I = 0; I < 6; ++I)   // 0,1 s de gel sur coup
+	{
+		A.Tick(Frozen, Out);
+	}
+	BS_NEAR("Gel : le geste tenu ne s'écoule pas", A.GetLock(), 14.f / 60.f, 1e-5);
+	A.Tick(AnimTestGround(0.f), Out);
+	BS_NEAR("Hors gel : il reprend", A.GetLock(), 13.f / 60.f, 1e-5);
+	FBSHeroAnimConfig NoSpin = AnimTestHeroConfig();
+	NoSpin.Edit(EBSHeroAnim::Spin) = FBSAnimClip();
+	FBSHeroAnimator B(NoSpin);
+	B.OnSwing(2, true, 0.1f, 0.5f);
+	BS_EQ("Sans clip de moulinet : le modèle tourne quand même", B.ConsumeCues().Num(), 1);
+	BS_TRUE("Et le coup 3 est joué", B.ConsumeCommands()[0].Clip == FString("kit__combo_3"));
+	BS_PASS;
+}
+
 BS_TEST(FBSAnimHeroMoulinetTest, "BestSlayer.Animation.HeroMoulinetPlaysSpinAndTurnsModel")
 {
 	FBSHeroAnimator A(AnimTestHeroConfig());
@@ -197,7 +222,9 @@ BS_TEST(FBSAnimHeroRunCycleTest, "BestSlayer.Animation.HeroRunStartsStopsAndKeep
 	BS_NEAR("Au même instant de son cycle", Out.Start, 0.38f, 1e-5);
 	BS_NEAR("Cadence des pieds = vitesse au sol", Out.Rate, 1.f, 1e-5);
 	BS_TRUE("Course en cours : vitesse seule", A.Tick(AnimTestGround(10.5f), Out) && !Out.bRestart);
-	BS_NEAR("Bornée à 1,5", Out.Rate, 1.5f, 1e-5);
+	BS_NEAR("1,5 à 10,5 m/s", Out.Rate, 1.5f, 1e-5);
+	BS_TRUE("Toujours en course", A.Tick(AnimTestGround(14.f), Out) && !Out.bRestart);
+	BS_NEAR("Bornée au-delà", Out.Rate, 1.6f, 1e-5);
 	A.Tick(AnimTestGround(0.f), Out);
 	C = A.ConsumeCommands();
 	BS_TRUE("Arrêt de course", C.Num() == 1 && C[0].Clip == FString("kit__run_stop"));
@@ -267,7 +294,7 @@ BS_TEST(FBSAnimHeroTailTest, "BestSlayer.Animation.HeroClipTailFadesWhenMoving")
 	{
 		Still.Tick(AnimTestGround(0.f), Out);
 	}
-	BS_TRUE("Sans clip de lancer, rien n'est joué", Still.GetCurrent().IsEmpty() || Still.GetCurrent() == FString("ual__Sword_Idle"));
+	BS_TRUE("Sans clip de lancer, le repos reprend", Still.GetCurrent() == FString("ual__Sword_Idle"));
 	Still.OnDash();
 	Moving.OnDash();
 	for (int32 I = 0; I < 15; ++I)   // 0,25 s : dash tenu 0,22 s, fin du clip à effacer
@@ -276,9 +303,11 @@ BS_TEST(FBSAnimHeroTailTest, "BestSlayer.Animation.HeroClipTailFadesWhenMoving")
 		Moving.Tick(AnimTestGround(0.f), Out);
 	}
 	BS_TRUE("Immobile : la fin du dash va au bout", !Still.Tick(AnimTestGround(0.f), Out) && Still.GetCurrent() == FString("kit__dash"));
+	Moving.ConsumeCommands();
 	const bool bPlayed = Moving.Tick(AnimTestGround(6.f), Out);
-	const TArray<FBSClipCommand> C = Moving.ConsumeCommands();
-	BS_TRUE("En mouvement : la fin s'efface, la course reprend", bPlayed || (C.Num() == 1 && C[0].Clip == FString("kit__run_start")));
+	// Pas de démarrage de course depuis un dash (seulement depuis le repos) : le cycle de course reprend aussitôt
+	BS_TRUE("En mouvement : la fin s'efface, la course reprend", bPlayed && Out.Clip == FString("ual__Jog_Fwd_Loop"));
+	BS_EQ("Rien d'autre en file", Moving.ConsumeCommands().Num(), 0);
 	BS_PASS;
 }
 
@@ -417,7 +446,7 @@ BS_TEST(FBSAnimEnemyHitTest, "BestSlayer.Animation.EnemyHitKeepsTelegraphReadabl
 	FBSClipCommand Out;
 	A.Tick(In, Out);
 	BS_EQ("Touché pendant la préparation : pas de « hit »", A.ConsumeCommands().Num(), 0);
-	BS_TRUE("Mais le corps encaisse un peu (vers l'arrière)", A.GetPose().Pitch > -0.5f);
+	BS_TRUE("Mais le corps encaisse un peu (vers l'arrière)", A.GetPose().Pitch > 0.f);
 	In.Phase = BSClipRules::EnemyMove;
 	In.Health = 30.f;
 	A.Tick(In, Out);

@@ -162,7 +162,8 @@ void FBSEnemyAnimator::OnDeath()
 	}
 	bDead = true;
 	HoldLeft = 0.f;
-	if (Config.Get(EBSEnemyAnim::Death).IsValid())
+	// Déjà sur « death » : il continue (play() de Godot sur le même clip)
+	if (Config.Get(EBSEnemyAnim::Death).IsValid() && !(bHasAnim && CurrentAnim == EBSEnemyAnim::Death))
 	{
 		FBSClipCommand C = Make(EBSEnemyAnim::Death, 1.f, true);
 		C.Blend = Config.DeathBlend;
