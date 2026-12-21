@@ -5351,7 +5351,7 @@ msgid "manches.rift_warn"
 msgstr "The Rift is about to close"
 
 msgid "manches.rift_warn_sub"
-msgstr "Stay inside the violet circle"
+msgstr "Stay behind the violet curtain"
 
 msgid "manches.braise_lit"
 msgstr "The Ember ignites"
@@ -5427,6 +5427,63 @@ msgstr "The Ember was taken"
 
 msgid "manches.reason.timeout"
 msgstr "Overtime over: remaining health decides"
+
+msgid "manches.downed_revive"
+msgstr "Revive {name}"
+
+msgid "manches.downed_execute"
+msgstr "Finish {name}"
+
+msgid "manches.downed_self"
+msgstr "Down"
+
+msgid "manches.downed_self_sub"
+msgstr "Your ally can revive you"
+
+msgid "manches.downed_self_exec"
+msgstr "An enemy is finishing you!"
+
+msgid "manches.next_braise"
+msgstr "Ember in {s} s"
+
+msgid "manches.next_rift"
+msgstr "The Rift closes in {s} s"
+
+msgid "manches.reason.elimination.won"
+msgstr "Enemy team eliminated"
+
+msgid "manches.reason.elimination.lost"
+msgstr "Your team fell"
+
+msgid "manches.reason.braise.won"
+msgstr "Your team took the Ember"
+
+msgid "manches.reason.braise.lost"
+msgstr "The enemy team took the Ember"
+
+msgid "manches.reason.timeout.won"
+msgstr "Time up: your team has more health"
+
+msgid "manches.reason.timeout.lost"
+msgstr "Time up: the enemy team has more health"
+
+msgid "manches.reason.wipe.won"
+msgstr "Both teams fell"
+
+msgid "manches.reason.wipe.lost"
+msgstr "Both teams fell"
+
+msgid "manches.why.elimination"
+msgstr "Elimination"
+
+msgid "manches.why.braise"
+msgstr "Ember taken"
+
+msgid "manches.why.timeout"
+msgstr "Time up"
+
+msgid "manches.why.wipe"
+msgstr "Double down"
 
 msgid "menu.manches"
 msgstr "Rift Rounds (2v2)"

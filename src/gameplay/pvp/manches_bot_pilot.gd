@@ -6,7 +6,7 @@ extends RefCounted
 ## des manches.
 ##
 ## Buts, par priorité : rentrer dans la Faille (hors du cercle) ; relever un allié à terre (aucun adversaire tout
-## près) ; prendre la Braise (prolongation, adversaire qui la prend, ou personne à moins de 8 m) ; frapper le Gardien
+## près) ; achever un adversaire à terre (aucun adversaire à moins de 3 m) ; prendre la Braise (prolongation, adversaire qui la prend, ou personne à moins de 8 m) ; frapper le Gardien
 ## (aucun adversaire à moins de 10 m) ; sinon le héros adverse le plus intéressant (proche et blessé).
 ##
 ## Exemple : var pilot := ManchesBotPilot.new(); var frame := pilot.next_frame(hero, server, director)
@@ -19,6 +19,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const GOAL_IDLE := "idle"
 const GOAL_RIFT := "rift"
 const GOAL_REVIVE := "revive"
+const GOAL_EXECUTE := "execute"
 const GOAL_BRAISE := "braise"
 const GOAL_GARDIEN := "gardien"
 const GOAL_DUEL := "duel"
@@ -63,6 +64,9 @@ static func choose(ctx: Dictionary, cfg: Dictionary) -> Dictionary:
 	var down: Variant = ctx.get("down_ally")
 	if down is Vector3 and nearest > 4.0:
 		return {"goal": GOAL_REVIVE, "index": -1, "point": down}
+	var foe_down: Variant = ctx.get("down_foe")
+	if foe_down is Vector3 and nearest > 3.0:
+		return {"goal": GOAL_EXECUTE, "index": -1, "point": foe_down}
 	if bool(ctx.get("lit", false)):
 		var b: Dictionary = ctx.get("braise", {})
 		var theirs := str(b.get("team", "")) not in ["", str(ctx.get("team", ""))] and float(b.get("value", 0.0)) > 0.0
@@ -99,13 +103,13 @@ func next_frame(hero: Node3D, server: Node, director: Node) -> RefCounted:
 		aim = target.global_position if goal in [GOAL_DUEL, GOAL_GARDIEN] else aim
 		reach = _range(hero, "attack", combat) + 0.6
 	var dist := Brain.flat_distance(pos, aim)
-	var stop := 0.8 if goal in [GOAL_REVIVE, GOAL_BRAISE] else reach * float(combat.get("range_share", 0.8))
+	var stop := 0.8 if goal in [GOAL_REVIVE, GOAL_BRAISE, GOAL_EXECUTE] else reach * float(combat.get("range_share", 0.8))
 	var dir := Vector2.ZERO
 	if dist > maxf(stop, 0.4):
 		var to := Vector2(aim.x - pos.x, aim.z - pos.z)
 		dir = to.normalized() if to.length() > 0.001 else Vector2.ZERO
 	var in_reach := has_target and Brain.flat_distance(pos, target.global_position) <= reach
-	dir = _unstick(pos, dir, cfg, in_reach or goal in [GOAL_REVIVE, GOAL_BRAISE] and dist <= 1.2)
+	dir = _unstick(pos, dir, cfg, in_reach or goal in [GOAL_REVIVE, GOAL_BRAISE, GOAL_EXECUTE] and dist <= 1.2)
 	var buttons := 0
 	if has_target and Brain.flat_distance(pos, target.global_position) <= reach * 2.0:
 		_yaw = Brain.yaw_to(pos, target.global_position, _yaw)
@@ -137,8 +141,13 @@ func _think(hero: Node3D, server: Node, director: Node, cfg: Dictionary) -> void
 			if h != null and str(h.get("pvp_team")) == team and h != hero and float(d.get("revive", 0.0)) >= 0.0 \
 					and _has_stele(server, int(d.get("slot", 0))):
 				down = d.get("pos")
+	var foe_down: Variant = null
+	if director.has_method("downed_state"):
+		for d: Dictionary in director.call("downed_state"):
+			if str(d.get("team", "")) != team:
+				foe_down = d.get("pos")
 	var g: Node = director.get("gardien")
-	var ctx := {"me": hero.global_position, "hp": _hp_ratio(hero), "rift_radius": float(director.get("rift_radius")),
+	var ctx := {"down_foe": foe_down, "me": hero.global_position, "hp": _hp_ratio(hero), "rift_radius": float(director.get("rift_radius")),
 		"lit": bool(director.get("_lit")), "overtime": bool(director.get("overtime")), "braise": director.get("braise"),
 		"team": team, "enemies": enemies, "down_ally": down,
 		"gardien": (g as Node3D).global_position if g != null and is_instance_valid(g) and not _is_dead(g) else null}

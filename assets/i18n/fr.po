@@ -5380,7 +5380,7 @@ msgid "manches.rift_warn"
 msgstr "La Faille va se refermer"
 
 msgid "manches.rift_warn_sub"
-msgstr "Restez dans le cercle violet"
+msgstr "Restez derrière le rideau violet"
 
 msgid "manches.braise_lit"
 msgstr "La Braise s'allume"
@@ -5456,6 +5456,63 @@ msgstr "La Braise est prise"
 
 msgid "manches.reason.timeout"
 msgstr "Fin de la prolongation : la vie restante tranche"
+
+msgid "manches.downed_revive"
+msgstr "Relevez {name}"
+
+msgid "manches.downed_execute"
+msgstr "Achevez {name}"
+
+msgid "manches.downed_self"
+msgstr "À terre"
+
+msgid "manches.downed_self_sub"
+msgstr "Votre allié peut vous relever"
+
+msgid "manches.downed_self_exec"
+msgstr "Un adversaire vous achève !"
+
+msgid "manches.next_braise"
+msgstr "Braise dans {s} s"
+
+msgid "manches.next_rift"
+msgstr "La Faille se referme dans {s} s"
+
+msgid "manches.reason.elimination.won"
+msgstr "Équipe adverse éliminée"
+
+msgid "manches.reason.elimination.lost"
+msgstr "Votre équipe est tombée"
+
+msgid "manches.reason.braise.won"
+msgstr "Votre équipe a pris la Braise"
+
+msgid "manches.reason.braise.lost"
+msgstr "L'équipe adverse a pris la Braise"
+
+msgid "manches.reason.timeout.won"
+msgstr "Fin du temps : votre équipe a plus de vie"
+
+msgid "manches.reason.timeout.lost"
+msgstr "Fin du temps : l'équipe adverse a plus de vie"
+
+msgid "manches.reason.wipe.won"
+msgstr "Les deux équipes sont tombées"
+
+msgid "manches.reason.wipe.lost"
+msgstr "Les deux équipes sont tombées"
+
+msgid "manches.why.elimination"
+msgstr "Élimination"
+
+msgid "manches.why.braise"
+msgstr "Braise prise"
+
+msgid "manches.why.timeout"
+msgstr "Temps écoulé"
+
+msgid "manches.why.wipe"
+msgstr "Double chute"
 
 msgid "menu.manches"
 msgstr "Manches de la Faille (2v2)"

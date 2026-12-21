@@ -141,7 +141,7 @@ func _on_damage(packet: RefCounted, target: Object) -> void:
 	var from_hero := src is Node and is_instance_valid(src) and (src as Node).get("hero_id") != null
 	if to_hero and from_hero and Director.team_of(src) != Director.team_of(target):
 		_cur["hero_hits"] = int(_cur["hero_hits"]) + 1
-		_cur["hero_damage"] = float(_cur["hero_damage"]) + float(packet.get("amount") if packet.get("amount") != null else 0.0)
+		_cur["hero_damage"] = float(_cur["hero_damage"]) + float(packet.get("final_damage") if packet.get("final_damage") != null else 0.0)
 		if float(_cur["first_contact"]) < 0.0:
 			_cur["first_contact"] = snappedf(_t() - float(_cur["start"]), 0.01)
 			_log("premier_contact", {"par": _name(src), "sur": _name(target)})

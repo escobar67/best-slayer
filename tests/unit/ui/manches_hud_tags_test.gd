@@ -35,3 +35,14 @@ func test_three_tags_in_a_pile_never_overlap() -> void:
 	for i in tags.size():
 		for j in range(i + 1, tags.size()):
 			assert_bool((tags[i]["rect"] as Rect2).intersects(tags[j]["rect"] as Rect2)).is_false()
+
+
+func test_a_tag_projected_to_nan_is_hidden_and_does_not_hang() -> void:
+	# Arrange : héros à terre sous la caméra (projection NaN) à côté d'un nom normal ; Rect2.intersects vaut vrai
+	# avec NaN, l'ancienne boucle ne finissait jamais (partie d'essai figée, 2026-12-21)
+	var tags: Array[Dictionary] = [_tag(700.0, 300.0), {"rect": Rect2(NAN, NAN, 120.0, 30.0)}]
+	# Act
+	Hud.place_tags(tags, GAP)
+	# Assert
+	var hidden := tags.filter(func(t: Dictionary) -> bool: return bool(t.get("hidden", false)))
+	assert_int(hidden.size()).is_equal(1)

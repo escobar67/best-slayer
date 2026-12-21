@@ -141,6 +141,7 @@ func test_gardien_leaves_the_rift_and_its_slayer_team_gets_the_bonus() -> void:
 	var director: Node = pair[1]
 	var c: Dictionary = director.get("cfg")
 	(c["gardien"] as Dictionary)["at_s"] = 0.2
+	(c["gardien"] as Dictionary)["decisive_only"] = false   # le Gardien ne sort qu'en manche décisive : forcé ici
 	await _until(director, Director.Phase.FIGHT)
 	var n := 0
 	while not is_instance_valid(director.get("gardien")) and n < 120:
@@ -167,8 +168,9 @@ func test_standing_outside_the_rift_hurts() -> void:
 	await _until(director, Director.Phase.FIGHT)
 	var blue: Node3D = _team(server, "bleu")[0]
 	var hp := float(blue.get("health"))
+	var outside := float(director.get("rift_radius")) + 2.0   # juste derrière le rideau, quel que soit le rayon réglé
 	for i in 40:
-		blue.global_position = Vector3(21.0, 0.1, 0.0)
+		blue.global_position = Vector3(outside, 0.1, 0.0)
 		await get_tree().physics_frame
 	assert_float(float(blue.get("health"))).is_less(hp)
 	assert_array(catcher.errors).is_empty()
@@ -182,3 +184,15 @@ func test_shop_shares_one_rarity_and_one_reroll() -> void:
 	var rank := int(server.get("pvp_offer_rank"))
 	assert_int(rank).is_greater_equal(0)
 	assert_int(int(server.get("rerolls").call("remaining", 1, false))).is_equal(1)
+
+
+## Analyse du 2026-12-21 : hors manche décisive, le Gardien reste dans la Faille.
+func test_gardien_stays_in_the_rift_outside_the_decisive_round() -> void:
+	var pair: Array = await _start()
+	var director: Node = pair[1]
+	var c: Dictionary = director.get("cfg")
+	(c["gardien"] as Dictionary)["at_s"] = 0.2
+	await _until(director, Director.Phase.FIGHT)
+	for i in 40:
+		await get_tree().physics_frame
+	assert_bool(is_instance_valid(director.get("gardien"))).is_false()

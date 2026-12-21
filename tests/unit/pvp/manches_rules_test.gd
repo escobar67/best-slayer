@@ -243,3 +243,41 @@ func test_objectives_arrive_while_the_duel_is_still_on() -> void:
 	assert_float(float(m["round_max_s"])).is_less_equal(50.0)
 	# le relèvement reste possible pendant la fenêtre où la manche se joue
 	assert_float(float((m["revive"] as Dictionary)["lock_after_s"])).is_greater_equal(float((m["braise"] as Dictionary)["ignite_s"]))
+
+
+# --- Analyse complète du 2026-12-21 : état « à terre », manche décisive --------------------------------------
+
+const DOWNED := {"bleed_s": 8.0, "execute_s": 1.5}
+
+
+func test_a_lone_foe_executes_a_downed_hero_in_execute_s() -> void:
+	var e := {"t": 10.0, "exec": 0.0}
+	var r := {}
+	for i in 15:
+		r = Rules.downed_step(e, 10.0 + 0.1 * i, 1, 0, 0.1, DOWNED)
+		e["exec"] = r["exec"]
+	assert_str(str(r["outcome"])).is_equal("executed")
+
+
+func test_an_ally_beside_the_body_stops_the_execution() -> void:
+	var r := Rules.downed_step({"t": 10.0, "exec": 1.4}, 11.0, 1, 1, 0.2, DOWNED)
+	assert_str(str(r["outcome"])).is_equal("")
+	assert_float(float(r["exec"])).is_equal(0.0)
+
+
+func test_a_downed_hero_left_alone_bleeds_out() -> void:
+	assert_str(str(Rules.downed_step({"t": 10.0, "exec": 0.0}, 17.9, 0, 0, 0.1, DOWNED)["outcome"])).is_equal("")
+	assert_str(str(Rules.downed_step({"t": 10.0, "exec": 0.0}, 18.0, 0, 0, 0.1, DOWNED)["outcome"])).is_equal("bled")
+
+
+func test_decisive_round_only_at_match_point_for_both_or_last_round() -> void:
+	var c := {"rounds_to_win": 5, "max_rounds": 9}
+	assert_bool(Rules.decisive_round({"rouge": 4, "bleu": 4}, 8, c)).is_true()
+	assert_bool(Rules.decisive_round({"rouge": 4, "bleu": 3}, 7, c)).is_false()
+	assert_bool(Rules.decisive_round({"rouge": 3, "bleu": 3}, 8, c)).is_true()
+	assert_bool(Rules.decisive_round({"rouge": 1, "bleu": 0}, 1, c)).is_false()
+
+
+func test_bot_executes_a_downed_foe_when_no_enemy_is_close() -> void:
+	var ctx := _ctx({"down_foe": Vector3(3.0, 0.0, 0.0), "enemies": [{"pos": Vector3(12.0, 0.0, 0.0), "hp": 1.0}]})
+	assert_str(str(Pilot.choose(ctx, BOTS)["goal"])).is_equal(Pilot.GOAL_EXECUTE)

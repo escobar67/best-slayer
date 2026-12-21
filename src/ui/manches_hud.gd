@@ -44,6 +44,10 @@ var _trails := {}
 var _dt := 0.0
 var _quiet_t := 0.0
 var _last_count := -1
+var _spectating := false
+var _stage_cam: Camera3D
+var _game_cam: Camera3D
+var _pivot_home := Vector3(0.0, 1.6, 0.0)
 
 
 func _ready() -> void:
@@ -61,24 +65,25 @@ func _ready() -> void:
 	if director == null:
 		return
 	director.connect("phase_changed", _on_phase)
+	_offers_ui.call_deferred()
 	director.connect("round_decided", _on_round_decided)
 	director.connect("rift_warned", func() -> void:
-		push_banner(tr("manches.rift_warn"), tr("manches.rift_warn_sub"), _c("faille"))
+		push_banner(tr("manches.rift_warn"), tr("manches.rift_warn_sub"), _c("faille"), 0.0, true)
 		Audio.play("faille_fissure"))
 	director.connect("rift_closing_started", func() -> void: Audio.play("faille_fermeture"))
 	director.connect("braise_lit", func() -> void:
-		push_banner(tr("manches.braise_lit"), tr("manches.braise_lit_sub"), _c("braise"))
+		push_banner(tr("manches.braise_lit"), tr("manches.braise_lit_sub"), _c("braise"), 0.0, true)
 		Audio.play("gate_open"))
 	director.connect("gardien_released", func() -> void:
-		push_banner(tr("manches.gardien"), tr("manches.gardien_sub"), _c("faille"))
+		push_banner(tr("manches.gardien"), tr("manches.gardien_sub"), _c("faille"), 0.0, true)
 
 		Audio.play("pvp_miniboss_emerge"))
 	director.connect("gardien_slain", _on_gardien_slain)
 	director.connect("overtime_started", func() -> void:
-		push_banner(tr("manches.overtime"), tr("manches.overtime_sub"), _c("overtime"))
+		push_banner(tr("manches.overtime"), tr("manches.overtime_sub"), _c("overtime"), 0.0, true)
 		Audio.play("pvp_fanal_danger"))
 	director.connect("hero_revived", func(team: String) -> void:
-		push_banner(tr("manches.revived_ally") if team == _team() else tr("manches.revived_enemy"), "", _team_color(team)))
+		push_banner(tr("manches.revived_ally") if team == _team() else tr("manches.revived_enemy"), "", _team_color(team), 0.0, true))
 	director.connect("match_point", func(team: String) -> void:
 		push_banner(tr("manches.match_point"), tr("manches.match_point_us") if team == _team() else tr("manches.match_point_them"),
 			_team_color(team))
@@ -89,12 +94,15 @@ func _ready() -> void:
 
 ## Ajoute une bannière au centre (après celles déjà en file ; la même bannière n'est pas empilée deux fois).
 ## `delay` : secondes d'attente avant qu'elle n'apparaisse (le coup décisif se voit d'abord).
-func push_banner(title: String, sub: String, color: Color, delay := 0.0) -> void:
+## `small` : bannière de combat (Valorant, Overwatch) : courte, plus petite et collée sous la plaque, pour ne jamais
+## couvrir les adversaires (`hud.json > manches_hud > fight_banner`).
+func push_banner(title: String, sub: String, color: Color, delay := 0.0, small := false) -> void:
 	for b: Dictionary in queue:
 		if str(b["title"]) == title and str(b["sub"]) == sub:
 			return
-	queue.append({"title": title, "sub": sub, "color": color, "t": -maxf(delay, 0.0),
-		"dur": float(cfg.get("banner_s", 2.4))})
+	var fb: Dictionary = cfg.get("fight_banner", {})
+	queue.append({"title": title, "sub": sub, "color": color, "t": -maxf(delay, 0.0), "small": small,
+		"dur": float(fb.get("s", 1.6)) if small else float(cfg.get("banner_s", 2.4))})
 
 
 func _tick_banner(delta: float) -> void:
@@ -122,7 +130,9 @@ func _on_phase(phase: int, round_index: int) -> void:
 		Director.Phase.FIGHT:
 			queue.clear()
 			banner = {}
-			push_banner(tr("manches.fight"), "", _c("ink"))
+			push_banner(tr("manches.fight"), "", _c("ink"), 0.0, true)
+			banner = queue.pop_front()
+			banner["dur"] = float((cfg.get("fight_banner", {}) as Dictionary).get("go_s", 0.8))
 			Audio.play("manches_fight")
 
 
@@ -130,7 +140,7 @@ func _on_round_decided(winner: String, reason: String, _score: Dictionary) -> vo
 	queue.clear()
 	banner = {}
 	var mine := _team()
-	var sub := tr("manches.reason." + reason)
+	var sub := tr(reason_key(reason, winner, mine))
 	var delay := 0.0
 	if reason == "elimination":
 		delay = _final_blow(winner)
@@ -145,6 +155,29 @@ func _on_round_decided(winner: String, reason: String, _score: Dictionary) -> vo
 		Audio.play("manches_round_lost")
 
 
+## Prochaine échéance de la manche, annoncée à l'avance (frise d'objectifs de Brawl Stars) : « Braise dans 9 s »,
+## « La Faille se referme dans 4 s ». Vide quand tout est en place.
+static func next_objective_line(t: float, dcfg: Dictionary, lit: bool, closing: bool) -> String:
+	var steps: Array = []
+	if not lit:
+		steps.append([float((dcfg.get("braise", {}) as Dictionary).get("ignite_s", 20.0)) - t, "manches.next_braise"])
+	if not closing:
+		steps.append([float((dcfg.get("rift", {}) as Dictionary).get("close_start_s", 15.0)) - t, "manches.next_rift"])
+	steps.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	for s: Array in steps:
+		if float(s[0]) > 0.0:
+			return TranslationServer.translate(str(s[1])).format({"s": ceili(float(s[0]))})
+	return ""
+
+
+## Clé du motif d'une manche, du point de vue de l'équipe `mine` : « Équipe adverse éliminée » quand on gagne,
+## « Votre équipe est tombée » quand on perd (une seule clé pour les manches nulles).
+static func reason_key(reason: String, winner: String, mine: String) -> String:
+	if winner == "":
+		return "manches.reason." + reason
+	return "manches.reason.%s.%s" % [reason, "won" if winner == mine else "lost"]
+
+
 ## Coup décisif (For Honor, Brawlhalla) : gel des deux corps, secousse, éclair à la couleur du vainqueur et impact
 ## sonore, puis la bannière. Jamais `Engine.time_scale` (ADR-0005). Renvoie le délai de la bannière (s).
 func _final_blow(winner: String) -> float:
@@ -156,7 +189,7 @@ func _final_blow(winner: String) -> float:
 		if n is Node3D and is_instance_valid(n):
 			var body: Variant = (n as Node3D).get("body")
 			nodes.append(body if body is Node3D else n)
-	Feedback.hitstop(int(fb.get("hitstop_ms", 220)), nodes)
+	Feedback.hitstop(int(fb.get("hitstop_ms", 220)), nodes, true)
 	Feedback.shake(float(fb.get("shake", 0.6)))
 	_flash = {"color": _team_color(winner) if winner != "" else _c("ink"), "t": 0.0, "dur": float(fb.get("flash_s", 0.35))}
 	Audio.play("manches_final_blow")
@@ -167,13 +200,22 @@ func _on_gardien_slain(team: String) -> void:
 	var g: Dictionary = (director.get("cfg") as Dictionary).get("gardien", {})
 	var sub := tr("manches.gardien_buff").format({"pct": roundi(float(g.get("damage_add", 0.15)) * 100.0),
 		"s": roundi(float(g.get("duration_s", 12.0)))})
-	push_banner(tr("manches.gardien_ours") if team == _team() else tr("manches.gardien_theirs"), sub, _team_color(team))
+	push_banner(tr("manches.gardien_ours") if team == _team() else tr("manches.gardien_theirs"), sub, _team_color(team), 0.0, true)
 	Audio.play("manches_gardien_slain")
+
+
+## Bande d'offres du joueur local : jamais d'ouverture seule dans ce mode (ni à la mort, ni à l'arrivée d'une
+## offre) ; seule la boutique l'ouvre.
+func _offers_ui() -> Node:
+	var ui := get_parent().get_node_or_null(^"LevelUpUI") if get_parent() != null else null
+	if ui != null and ui.get("auto_open") != null:
+		ui.set("auto_open", false)
+	return ui
 
 
 ## Début de boutique : la réserve d'offres du joueur local s'ouvre seule (il peut la refermer et y revenir).
 func _open_offers() -> void:
-	var ui := get_parent().get_node_or_null(^"LevelUpUI") if get_parent() != null else null
+	var ui := _offers_ui()
 	if ui != null and ui.has_method("open_reserve"):
 		ui.call("open_reserve", tr("manches.offer_title").to_upper())
 
@@ -181,7 +223,7 @@ func _open_offers() -> void:
 ## Fin de la préparation : la réserve d'offres se range (elle revient à la préparation suivante) et le HUD de combat
 ## (barre de vie, compétences) réapparaît.
 func _close_offers() -> void:
-	var ui := get_parent().get_node_or_null(^"LevelUpUI") if get_parent() != null else null
+	var ui := _offers_ui()
 	if ui != null and ui.has_method("shelve"):
 		ui.call("shelve")
 
@@ -264,11 +306,104 @@ func _process(delta: float) -> void:
 	else:
 		_last_count = -1
 	_hide_gardien_marks()
+	_spectate(delta)
+	_stage(delta)
 	_view.queue_redraw()
 	_quiet_t -= delta
 	if _quiet_t <= 0.0:
 		_quiet_t = 0.5
 		_quiet_combat_hud()
+
+
+## Mise en scène (Valorant, CoD Gunfight, Rocket League) : à l'intro, un plan sur notre duo puis un plan sur le duo
+## adverse, avant de rendre la caméra de jeu au « 1 » ; en fin de match, un plan sur le duo vainqueur. Caméra à part,
+## présentation seule (`hud.json > manches_hud > staging`) : la simulation ne la lit jamais.
+func _stage(delta: float) -> void:
+	var st: Dictionary = cfg.get("staging", {})
+	if st.is_empty() or not bool(st.get("enabled", true)):
+		return
+	var phase := int(director.get("phase"))
+	var pt := float(director.get("phase_time"))
+	var team := ""
+	var shot_t := 0.0
+	if phase == Director.Phase.INTRO:
+		var a := float(st.get("intro_ours_s", 1.0))
+		var b := float(st.get("intro_theirs_s", 0.9))
+		if pt < a:
+			team = _team()
+			shot_t = pt / a
+		elif pt < a + b:
+			team = Rules.other(_team())
+			shot_t = (pt - a) / b
+	elif phase == Director.Phase.OVER and str(director.get("winner")) != "":
+		team = str(director.get("winner"))
+		shot_t = clampf(pt / float(st.get("winner_s", 4.0)), 0.0, 1.0)
+	if team == "":
+		_end_stage()
+		return
+	var heroes: Array = director.call("team_heroes", team)
+	if heroes.is_empty():
+		_end_stage()
+		return
+	var mid := Vector3.ZERO
+	for h: Node3D in heroes:
+		mid += h.global_position
+	mid /= float(heroes.size())
+	var inward := Vector3(-mid.x, 0.0, -mid.z).normalized() if Vector2(mid.x, mid.z).length() > 0.5 else Vector3.FORWARD
+	var side := inward.cross(Vector3.UP).normalized()
+	var dist := float(st.get("distance_m", 4.6))
+	var drift := float(st.get("drift_m", 1.2)) * (shot_t - 0.5)
+	var eye := mid + inward * dist + side * drift + Vector3.UP * float(st.get("height_m", 1.5))
+	var look := mid + Vector3.UP * float(st.get("look_height_m", 1.25))
+	if _stage_cam == null or not is_instance_valid(_stage_cam):
+		_stage_cam = Camera3D.new()
+		_stage_cam.name = "ManchesStageCam"
+		_stage_cam.fov = float(st.get("fov", 50.0))
+		get_parent().add_child(_stage_cam)
+	if not _stage_cam.current:
+		_game_cam = get_viewport().get_camera_3d()
+		_stage_cam.global_position = eye
+		_stage_cam.make_current()
+	_stage_cam.global_position = _stage_cam.global_position.lerp(eye, clampf(delta * 10.0, 0.0, 1.0))
+	if _stage_cam.global_position.distance_to(look) > 0.1:
+		_stage_cam.look_at(look, Vector3.UP)
+
+
+func _end_stage() -> void:
+	if _stage_cam != null and is_instance_valid(_stage_cam) and _stage_cam.current:
+		_stage_cam.clear_current(false)
+		if _game_cam != null and is_instance_valid(_game_cam):
+			_game_cam.make_current()
+
+
+## Caméra du joueur tombé (Valorant, CoD Gunfight) : elle quitte son corps et suit l'allié encore debout, en vue de
+## jeu, jusqu'à la fin de la manche ; relevé ou à la manche suivante, elle revient sur son héros.
+func _spectate(delta: float) -> void:
+	var server: Node = director.get("server")
+	if not is_instance_valid(server):
+		return
+	var me: Node3D = null
+	for h: Variant in server.call("heroes"):
+		if is_instance_valid(h) and bool((h as Node).get("is_local")):
+			me = h as Node3D
+	var pivot := me.get_node_or_null("CameraPivot") as Node3D if me != null else null
+	if pivot == null:
+		return
+	var phase := int(director.get("phase"))
+	var follow: Node3D = null
+	if bool(me.get("_dead")) and (phase == Director.Phase.FIGHT or phase == Director.Phase.OUTRO):
+		for h: Variant in director.call("team_heroes", _team(), true):
+			follow = h as Node3D
+	if follow == null:
+		if _spectating and not bool(me.get("_dead")):
+			pivot.position = _pivot_home   # relevé ou manche suivante : la caméra revient sur son héros
+			_spectating = false
+		return
+	if not _spectating:
+		_spectating = true
+		_pivot_home = pivot.position
+	var target := me.to_local(follow.global_position) + Vector3(0.0, _pivot_home.y, 0.0)
+	pivot.position = pivot.position.lerp(target, clampf(delta * float(cfg.get("spectate_lerp", 6.0)), 0.0, 1.0))
 
 
 # --- Dessin -----------------------------------------------------------------------------------------------
@@ -295,9 +430,40 @@ func _draw_view() -> void:
 	_draw_markers(k)
 	_draw_plate(k)
 	_draw_center(k)
+	_draw_self_downed(k)
 	if not _flash.is_empty():
 		var a := (1.0 - float(_flash["t"]) / maxf(float(_flash["dur"]), 0.01)) * float((cfg.get("final_blow", {}) as Dictionary).get("flash_alpha", 0.28))
 		_view.draw_rect(Rect2(Vector2.ZERO, _view.size), Color(_flash["color"] as Color, clampf(a, 0.0, 1.0)))
+
+
+## Héros du poste à terre (Valorant, Apex) : « À TERRE », saignement restant, et l'achèvement adverse en cours.
+func _draw_self_downed(k: float) -> void:
+	if not director.has_method("downed_state") or int(director.get("phase")) != Director.Phase.FIGHT:
+		return
+	var server: Node = director.get("server")
+	var dn: Dictionary = (director.get("cfg") as Dictionary).get("downed", {})
+	for d: Dictionary in director.call("downed_state"):
+		var hero := server.call("hero_in_slot", int(d["slot"])) as Node if is_instance_valid(server) else null
+		if hero == null or not bool(hero.get("is_local")):
+			continue
+		var cx := _view.size.x / 2.0
+		var y := _view.size.y * float(cfg.get("downed_y_share", 0.68))
+		var w := float(cfg.get("downed_bar_w", 360.0)) * k
+		var bh := 10.0 * k
+		var share := clampf(float(d["left"]) / maxf(float(dn.get("bleed_s", 8.0)), 0.01), 0.0, 1.0)
+		_view.draw_rect(Rect2(cx - w / 2.0 - 16.0 * k, y - 46.0 * k, w + 32.0 * k, 96.0 * k), Color(_c("plate"), 0.72))
+		_text(cx, y - 14.0 * k, tr("manches.downed_self").to_upper(), roundi(34.0 * k), _c("ink"), UiTheme.title_font())
+		var bar := Rect2(cx - w / 2.0, y, w, bh)
+		_view.draw_rect(bar, Color(_c("ink"), 0.15))
+		_view.draw_rect(Rect2(bar.position, Vector2(w * share, bh)), _team_color(_team()))
+		var exec := float(d["exec"])
+		var line := tr("manches.downed_self_sub")
+		var lc := _c("ink_dim")
+		if exec > 0.0:
+			_view.draw_rect(Rect2(bar.position + Vector2(0.0, bh + 4.0 * k), Vector2(w * exec, 4.0 * k)), _team_color(Rules.other(_team())))
+			line = tr("manches.downed_self_exec")
+			lc = _team_color(Rules.other(_team()))
+		_text(cx, y + bh + 30.0 * k, line, roundi(20.0 * k), lc, UiTheme.body_font())
 
 
 ## Au-dessus de chaque autre héros vivant (et du Gardien) : nom à la couleur de son équipe, barre de vie avec traînée
@@ -316,14 +482,33 @@ func _draw_markers(k: float) -> void:
 		if hero == null or not is_instance_valid(hero) or bool(hero.get("is_local")) or bool(hero.get("_dead")):
 			continue
 		var team := str(hero.get("pvp_team"))
+		var before_n := tags.size()
 		_add_tag(tags, cam, hero, lift, _hero_name(hero), _team_color(team), k)
+		if tags.size() > before_n:
+			tags[-1]["shape"] = "ally" if team == _team() else "enemy"
 	var g: Variant = director.get("gardien")
 	if g is Node3D and is_instance_valid(g) and not bool((g as Node).get("is_dead")):
 		_add_tag(tags, cam, g as Node3D, float(cfg.get("gardien_lift_m", 3.4)), tr("manches.gardien_name"), _c("faille"),
 			k * float(cfg.get("gardien_tag_scale", 1.35)))
+	# héros à terre (F-M8) : « Relevez » pour un allié, « Achevez » pour un adversaire ; la barre est le saignement
+	var dn: Dictionary = (director.get("cfg") as Dictionary).get("downed", {})
+	if director.has_method("downed_state"):
+		for d: Dictionary in director.call("downed_state"):
+			var hero := server.call("hero_in_slot", int(d["slot"])) as Node3D
+			if hero == null or not is_instance_valid(hero) or bool(hero.get("is_local")):
+				continue
+			var ours := str(d["team"]) == _team()
+			var key := "manches.downed_revive" if ours else "manches.downed_execute"
+			var col := _team_color(str(d["team"]))
+			var before := tags.size()
+			_add_tag(tags, cam, hero, 1.2, tr(key).format({"name": _hero_name(hero)}).to_upper(), col, k)
+			if tags.size() > before:
+				tags[-1]["share"] = clampf(float(d["left"]) / maxf(float(dn.get("bleed_s", 8.0)), 0.01), 0.0, 1.0)
+				tags[-1]["id"] = -int(d["slot"])   # traînée propre à la barre de saignement
 	place_tags(tags, float(cfg.get("tag_gap_px", 4.0)) * k)
 	for t: Dictionary in tags:
-		_draw_tag(t, k)
+		if not bool(t.get("hidden", false)):
+			_draw_tag(t, k)
 
 
 func _add_tag(tags: Array[Dictionary], cam: Camera3D, node: Node3D, lift: float, text: String, color: Color, k: float) -> void:
@@ -351,9 +536,14 @@ static func place_tags(tags: Array[Dictionary], gap: float) -> void:
 	var placed: Array[Rect2] = []
 	for t: Dictionary in tags:
 		var r: Rect2 = t["rect"]
+		if not (r.position.is_finite() and r.size.is_finite()):
+			t["hidden"] = true
+			continue   # point projeté hors de l'écran (NaN, infini) : Rect2.intersects vaut vrai, la boucle ne finirait pas
 		var moved := true
-		while moved:
+		var guard := placed.size() + 2   # chaque passe monte au-dessus d'un rectangle placé au plus une fois
+		while moved and guard > 0:
 			moved = false
+			guard -= 1
 			for o: Rect2 in placed:
 				if r.grow(gap * 0.5).intersects(o.grow(gap * 0.5)):
 					r.position.y = o.position.y - gap - r.size.y
@@ -368,6 +558,15 @@ func _draw_tag(t: Dictionary, k: float) -> void:
 	var px := int(t["px"])
 	var cx := r.get_center().x
 	_text(cx, r.position.y + float(px) * 0.85, str(t["text"]), px, color, UiTheme.body_font())
+	# forme d'équipe en plus de la couleur (daltonisme) : chevron ▲ allié, losange ◆ adversaire, à gauche du nom
+	var shape := str(t.get("shape", ""))
+	if shape != "":
+		var tw := UiTheme.body_font().get_string_size(str(t["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var c := Vector2(cx - tw / 2.0 - 10.0 * k, r.position.y + float(px) * 0.5)
+		var sz := 5.5 * k
+		var pts := PackedVector2Array([c + Vector2(0, -sz), c + Vector2(sz, sz * 0.8), c + Vector2(-sz, sz * 0.8)]) if shape == "ally" \
+			else PackedVector2Array([c + Vector2(0, -sz), c + Vector2(sz, 0), c + Vector2(0, sz), c + Vector2(-sz, 0)])
+		_view.draw_colored_polygon(pts, color)
 	var bw := float(cfg.get("marker_bar_w", 64.0)) * k
 	var bh := float(cfg.get("marker_bar_h", 6.0)) * k
 	var bar := Rect2(cx - bw / 2.0, r.end.y - bh - 4.0 * k, bw, bh)
@@ -429,7 +628,12 @@ func _draw_plate(k: float) -> void:
 	var tcolor := _c("ink")
 	if phase == Director.Phase.FIGHT and left <= float(cfg.get("low_time_s", 10.0)):
 		tcolor = _c("overtime") if bool(director.get("overtime")) else _c("braise")
-	if phase != Director.Phase.INTRO:   # l'intro a son grand compte à rebours : pas de chrono en double
+	if phase == Director.Phase.OUTRO or phase == Director.Phase.OVER:
+		# fin de manche : le motif (« ÉLIMINATION ») plutôt qu'un chrono qui fait croire que la manche continue
+		var why := str((director.get("last_round") as Dictionary).get("reason", ""))
+		if why != "":
+			_text(cx, top + h * 0.7, tr("manches.why." + why).to_upper(), roundi(float(cfg.get("label_px", 18)) * 1.25 * k), _c("ink"), title)
+	elif phase != Director.Phase.INTRO:   # l'intro a son grand compte à rebours : pas de chrono en double
 		_text(cx, top + h * 0.7, clock_text(left), roundi(float(cfg.get("timer_px", 34)) * k), tcolor, num)
 	# balle de match (Rocket League) : le bord de l'équipe concernée bat toute la manche
 	for t: String in [mine, theirs]:
@@ -447,6 +651,9 @@ func _draw_plate(k: float) -> void:
 			scolor = _c("overtime")
 		elif bool(director.get("_closing")):
 			status = tr("manches.status_closing")
+		else:
+			status = next_objective_line(float(director.get("round_time")), dcfg, bool(director.get("_lit")), bool(director.get("_closing")))
+			scolor = _c("ink_dim")
 	elif phase == Director.Phase.SHOP:
 		status = tr("manches.status_shop")
 		scolor = _c("ink_dim")
@@ -542,11 +749,15 @@ func _draw_center(k: float) -> void:
 	var title := UiTheme.title_font()
 	var phase := int(director.get("phase"))
 	if not banner.is_empty():
+		var small := bool(banner.get("small", false))
+		var fbc: Dictionary = cfg.get("fight_banner", {})
+		if small:
+			y = _view.size.y * float(fbc.get("y_share", 0.17))
 		var bt := float(banner["t"])
 		var fade := maxf(float(cfg.get("banner_fade_s", 0.25)), 0.01)
 		var a := clampf(minf(bt / fade, (float(banner["dur"]) - bt) / fade), 0.0, 1.0)
 		var color: Color = banner["color"]
-		var px := roundi(float(cfg.get("banner_px", 64)) * k)
+		var px := roundi(float(fbc.get("px", 40) if small else cfg.get("banner_px", 64)) * k)
 		var text := str(banner["title"]).to_upper()
 		var tw := title.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 		_text(cx, y, text, px, Color(color, a), title)
@@ -555,7 +766,8 @@ func _draw_center(k: float) -> void:
 		_view.draw_line(Vector2(cx - tw / 2.0 - 24.0 * k - line_w, ly), Vector2(cx - tw / 2.0 - 24.0 * k, ly), Color(color, a * 0.7), maxf(1.0, k))
 		_view.draw_line(Vector2(cx + tw / 2.0 + 24.0 * k, ly), Vector2(cx + tw / 2.0 + 24.0 * k + line_w, ly), Color(color, a * 0.7), maxf(1.0, k))
 		if str(banner["sub"]) != "":
-			_text(cx, y + 40.0 * k, str(banner["sub"]), roundi(float(cfg.get("banner_sub_px", 24)) * k), Color(_c("ink"), a), UiTheme.body_font())
+			var spx := float(fbc.get("sub_px", 20) if small else cfg.get("banner_sub_px", 24))
+			_text(cx, y + (px * 0.55 + spx * 0.9), str(banner["sub"]), roundi(spx * k), Color(_c("ink"), a), UiTheme.body_font())
 	if phase == Director.Phase.INTRO:
 		var n := ceili(float(director.call("phase_left")))
 		if n > 0:
@@ -609,12 +821,14 @@ func _quiet_combat_hud() -> void:
 	var hud := get_parent().get_node_or_null(^"HUD") if get_parent() != null else null
 	if hud == null:
 		return
-	var wave := hud.get("wave_label") as CanvasItem
-	if wave != null:
-		wave.visible = false
-		wave.self_modulate.a = 0.0
+	# numéro de vague, niveau et barre d'expérience du solo : sans objet en manches (aucun niveau ni XP)
+	for prop: String in ["wave_label", "level_label", "xp_bar"]:
+		var item := hud.get(prop) as CanvasItem
+		if item != null:
+			item.visible = false
+			item.self_modulate.a = 0.0
 	for child: Node in hud.find_children("*", "", true, false):
-		for prop: String in ["_clock", "_allies_label"]:
+		for prop: String in ["_clock", "_allies_label", "_rerolls_label"]:
 			var label := child.get(prop) as CanvasItem
 			if label != null:
 				label.self_modulate.a = 0.0

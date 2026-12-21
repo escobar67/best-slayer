@@ -524,10 +524,13 @@ func trauma(kind: String) -> float:
 ## Fige l'affichage de `nodes` (Node3D visuels : corps du héros avec son arme, corps des cibles) pendant `duration_ms`.
 ## La simulation continue : seuls les transforms affichés sont gelés (top_level), puis restaurés en douceur
 ## (`step_returns`). La caméra n'est JAMAIS figée (audit 2026-12-04 point 33) : une Camera3D passée est ignorée, la
-## visée à la souris reste immédiate.
-func hitstop(duration_ms: int, nodes: Array) -> void:
+## visée à la souris reste immédiate. `exempt` : gel hors budget (coup décisif d'une manche PvP, un par manche) : le
+## budget glissant est remis à zéro avant la demande, pour que les coups d'avant ne rognent pas ce moment.
+func hitstop(duration_ms: int, nodes: Array, exempt := false) -> void:
 	if not enabled or duration_ms <= 0:
 		return
+	if exempt:
+		_hitstop.reset()
 	var now := Time.get_ticks_msec()
 	_hitstop.request(now, duration_ms)
 	if not _hitstop.is_frozen(now):

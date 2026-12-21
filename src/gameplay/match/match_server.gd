@@ -679,6 +679,19 @@ func set_pvp_revive(rcfg: Dictionary) -> void:
 
 
 ## Retire les stèles en cours (les héros restent à terre) : fin de la fenêtre de relèvement d'une manche.
+## Éteint la stèle d'un seul emplacement (Manches de la Faille : héros à terre qui saigne jusqu'au bout ou qu'un
+## adversaire achève) ; sans effet si cet emplacement n'est pas à terre.
+func drop_revive(slot: int) -> void:
+	var entry: Variant = _downs.get(slot)
+	if not (entry is Dictionary):
+		return
+	(entry as Dictionary)["revive"] = {}
+	var marker: Variant = (entry as Dictionary).get("marker")
+	if marker is Node and is_instance_valid(marker):
+		(marker as Node).queue_free()
+	(entry as Dictionary)["marker"] = null
+
+
 func drop_revives() -> void:
 	for slot: int in _downs.keys():
 		var entry: Dictionary = _downs[slot]

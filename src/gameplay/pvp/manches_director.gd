@@ -60,6 +60,8 @@ signal gardien_slain(team: String)
 signal overtime_started
 ## Un héros de `team` vient d'être relevé par un allié.
 signal hero_revived(team: String)
+## Un héros à terre sort de la manche : achevé par un adversaire (`executed`) ou après son saignement (`bled`).
+signal hero_out(team: String, how: String)
 ## Balle de match : `team` est à une manche de la victoire (annoncé en début de boutique).
 signal match_point(team: String)
 ## Partie jouée jusqu'au bout : `winner` = « rouge », « bleu » ou « » (nul).
@@ -117,6 +119,8 @@ var _lit := false
 var _gardien_out := false
 var _revive_open := true
 var _monsters: Array = []
+## Héros à terre de la manche (F-M8) : emplacement → {"t", "exec", "pos", "hero"}.
+var _downed := {}
 var _hp_seen := {}
 var _ring: Node3D
 var _braise_fx: Node3D
@@ -145,6 +149,7 @@ func setup(p_wave_manager: Node, p_server: Node) -> void:
 		if server.has_signal("hero_revived"):
 			server.connect("hero_revived", _on_hero_revived)
 	PvpHeroCombat.duels_open = false
+	PvpHeroCombat.mode_override = cfg.get("combat_override", {})   # tuer moins vite que dans le Débordement
 	Combat.events().killed.connect(_on_killed)
 	Combat.events().hit_landed.connect(_on_hit_landed)
 	_build_fx()
@@ -152,6 +157,7 @@ func setup(p_wave_manager: Node, p_server: Node) -> void:
 
 func _exit_tree() -> void:
 	PvpHeroCombat.reset_match_state()
+	PvpHeroCombat.mode_override = {}
 	if Combat.events().killed.is_connected(_on_killed):
 		Combat.events().killed.disconnect(_on_killed)
 	if Combat.events().hit_landed.is_connected(_on_hit_landed):
@@ -360,6 +366,7 @@ func _begin_intro() -> void:
 	_gardien_out = false
 	_revive_open = true
 	last_kill = {}
+	_downed.clear()
 	revives_used = {"rouge": 0, "bleu": 0}
 	braise = {"team": "", "value": 0.0, "contested": false}
 	rift_radius = Rules.rift_radius(0.0, cfg.get("rift", {}))
@@ -386,6 +393,9 @@ func _reset_heroes(lock: bool) -> void:
 			var pivot := hero.get_node_or_null("CameraPivot") as Node3D
 			if pivot != null:
 				pivot.global_rotation.y = Rules.facing_yaw(team)
+			var ult: Variant = hero.get("_ult")
+			if lock and bool(cfg.get("ult_reset_each_round", false)) and ult != null and (ult as Object).has_method("set_charge"):
+				(ult as Object).call("set_charge", 0.0)   # chaque manche repart à égalité (Valorant : orbes à prendre)
 			if ticks > 0 and "_stagger_ticks" in hero:
 				hero.set("_stagger_ticks", maxi(int(hero.get("_stagger_ticks")), ticks))
 
@@ -421,6 +431,7 @@ func _tick_fight(delta: float) -> void:
 		_rift_tick -= step
 		_hurt_outside(step)
 	_tick_gardien()
+	_tick_downed(delta)
 	var b := Rules.braise_now(round_time, cfg)
 	if Rules.braise_lit(round_time, b):
 		if not _lit:
@@ -467,6 +478,8 @@ func _tick_gardien() -> void:
 	var g: Dictionary = cfg.get("gardien", {})
 	if _gardien_out or g.is_empty() or round_time < float(g.get("at_s", 35.0)):
 		return
+	if bool(g.get("decisive_only", false)) and not Rules.decisive_round(score, played, cfg):
+		return
 	_gardien_out = true
 	# nord ou sud selon la manche (axe loin des deux départs)
 	var spots := Rules.monster_spots(rift_radius, 2, 0, float(g.get("edge_inset_m", 3.0)))
@@ -512,6 +525,59 @@ func _on_hero_revived(hero: Node3D, _rescuer_slot: int) -> void:
 		return
 	revives_used[team] = int(revives_used.get(team, 0)) + 1
 	hero_revived.emit(team)
+
+
+## F-M8 : chaque héros à terre saigne ; un adversaire seul près de lui l'achève. Relevé : il quitte la liste.
+func _tick_downed(delta: float) -> void:
+	var dn: Dictionary = cfg.get("downed", {})
+	for h: Node in team_heroes("rouge") + team_heroes("bleu"):   # nouvelles chutes (stèle posée par le serveur)
+		var hs := int(server.call("slot_of_hero", h))
+		if bool(h.get("_dead")) and not _downed.has(hs) and _has_stele(hs):
+			_downed[hs] = {"t": round_time, "exec": 0.0, "pos": (h as Node3D).global_position, "hero": h}
+	for slot: int in _downed.keys():
+		var e: Dictionary = _downed[slot]
+		var hero := e["hero"] as Node3D
+		if not is_instance_valid(hero) or not bool(hero.get("_dead")) or not _has_stele(slot):
+			_downed.erase(slot)
+			continue
+		var team := team_of(hero)
+		var r := float(dn.get("execute_radius_m", 2.2))
+		var foes := 0
+		var mates := 0
+		for h: Node in team_heroes(Rules.other(team), true):
+			if Vector2((h as Node3D).global_position.x - (e["pos"] as Vector3).x, (h as Node3D).global_position.z - (e["pos"] as Vector3).z).length() <= r:
+				foes += 1
+		for h: Node in team_heroes(team, true):
+			if Vector2((h as Node3D).global_position.x - (e["pos"] as Vector3).x, (h as Node3D).global_position.z - (e["pos"] as Vector3).z).length() <= r:
+				mates += 1
+		var step := Rules.downed_step(e, round_time, foes, mates, delta, dn)
+		e["exec"] = float(step["exec"])
+		if str(step["outcome"]) != "":
+			server.call("drop_revive", slot)
+			_downed.erase(slot)
+			hero_out.emit(team, str(step["outcome"]))
+
+
+## État des héros à terre pour l'interface et les bots : [{"slot", "team", "pos", "left" (s de saignement),
+## "exec" (part d'achèvement 0..1)}].
+func downed_state() -> Array:
+	var dn: Dictionary = cfg.get("downed", {})
+	var out: Array = []
+	for slot: int in _downed.keys():
+		var e: Dictionary = _downed[slot]
+		if not is_instance_valid(e["hero"]):
+			continue
+		out.append({"slot": slot, "team": team_of(e["hero"]), "pos": e["pos"],
+			"left": maxf(float(dn.get("bleed_s", 8.0)) - (round_time - float(e["t"])), 0.0),
+			"exec": clampf(float(e["exec"]) / maxf(float(dn.get("execute_s", 1.5)), 0.01), 0.0, 1.0)})
+	return out
+
+
+func _has_stele(slot: int) -> bool:
+	var downs: Variant = server.get("_downs") if is_instance_valid(server) else null
+	if not (downs is Dictionary) or not (downs as Dictionary).has(slot):
+		return false
+	return not (((downs as Dictionary)[slot] as Dictionary).get("revive", {}) as Dictionary).is_empty()
 
 
 func _clear_monsters() -> void:

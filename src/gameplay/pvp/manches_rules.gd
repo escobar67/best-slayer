@@ -222,3 +222,33 @@ static func result_for(winner: String, team: String) -> String:
 	if winner == "":
 		return "draw"
 	return "won" if winner == team else "lost"
+
+
+## F-M8 — État « à terre » (choix de Juan David, 2026-12-21) : un héros tombé saigne `downed.bleed_s` s avant de
+## sortir de la manche ; un adversaire qui reste `downed.execute_s` s près de lui (à `downed.execute_radius_m` m),
+## sans allié de la victime dans ce rayon, l'achève. `entry` : {"t": heure de chute, "exec": achèvement en cours (s)}.
+## `foes` / `mates` : héros vivants près du corps. Renvoie {"exec": s, "outcome": « » | « bled » | « executed »}.
+## Ex. (8 s, 1,5 s) : 1 adversaire seul pendant 1,5 s → « executed » ; personne pendant 8 s → « bled ».
+static func downed_step(entry: Dictionary, now: float, foes: int, mates: int, delta: float, downed: Dictionary) -> Dictionary:
+	var exec := float(entry.get("exec", 0.0))
+	if foes > 0 and mates == 0:
+		exec += delta
+	else:
+		exec = 0.0
+	if exec >= float(downed.get("execute_s", 1.5)):
+		return {"exec": exec, "outcome": "executed"}
+	if now - float(entry.get("t", now)) >= float(downed.get("bleed_s", 8.0)):
+		return {"exec": exec, "outcome": "bled"}
+	return {"exec": exec, "outcome": ""}
+
+
+## Vrai si la manche à jouer décide du match pour les deux équipes : chacune à une manche de la victoire, ou dernière
+## manche comptée (`max_rounds`) à égalité. Le Gardien ne sort que dans cette manche (`gardien.decisive_only`).
+## Ex. (premier à 5, 9 au plus) : 4-4 → vrai ; 4-3 → faux ; 3-3 après 8 manches → vrai.
+static func decisive_round(score: Dictionary, played: int, cfg: Dictionary) -> bool:
+	var need := int(cfg.get("rounds_to_win", 4))
+	var a := int(score.get("rouge", 0))
+	var b := int(score.get("bleu", 0))
+	if a == need - 1 and b == need - 1:
+		return true
+	return a == b and played >= int(cfg.get("max_rounds", 7)) - 1
