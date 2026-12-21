@@ -25,6 +25,10 @@ struct FBSClipAnimProxy : public FAnimInstanceProxy
 	FBSClipPlayback From;
 	FBSClipPlayback To;
 	float Alpha = 1.f;
+	/** Penché du buste au coup reçu (hero_flinch.gd) : axe dans le repère du maillage, angle (rad), part par os. */
+	FVector FlinchAxis = FVector::ZeroVector;
+	float FlinchAngle = 0.f;
+	TArray<TPair<FName, float>> FlinchBones;
 
 protected:
 	virtual void PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds) override;
@@ -59,6 +63,14 @@ public:
 	bool IsCurrentFinished() const;
 	float GetCurrentTime() const { return To.Time; }
 
+	/** Os penchés par la réaction au coup et part de l'angle de chacun. */
+	void SetFlinchBones(const TArray<TPair<FName, float>>& InBones) { FlinchBones = InBones; }
+	/** Rotation ajoutée au buste par-dessus le clip : axe (repère du maillage, unitaire), angle (rad) ; 0 = aucune. */
+	void SetFlinch(const FVector& InAxis, float InAngle) { FlinchAxis = InAxis; FlinchAngle = InAngle; }
+	const TArray<TPair<FName, float>>& GetFlinchBones() const { return FlinchBones; }
+	const FVector& GetFlinchAxis() const { return FlinchAxis; }
+	float GetFlinchAngle() const { return FlinchAngle; }
+
 	/** État lu par le proxy (fil du jeu). */
 	const FBSClipPlayback& GetFrom() const { return From; }
 	const FBSClipPlayback& GetTo() const { return To; }
@@ -81,6 +93,9 @@ private:
 	float Alpha = 1.f;
 	float BlendTime = 0.f;
 	float BlendElapsed = 0.f;
+	TArray<TPair<FName, float>> FlinchBones;
+	FVector FlinchAxis = FVector::ZeroVector;
+	float FlinchAngle = 0.f;
 
 	static void Advance(FBSClipPlayback& Clip, float Dt);
 };

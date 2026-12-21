@@ -4720,3 +4720,10 @@
 - Sons : `UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/import_audio.py" -unattended -stdout` (→ `/Game/BestSlayer/Audio/{sfx,music}`, boucles et lecture silencieuse réglées à l'import, rapport `Saved/import-audio.json`).
 - Tests : cloud 96/96 (module `audio`, 17 tests `BestSlayer.Audio.*`). Moteur (`BSAudioSubsystem`, `BSAudioDataLoader`) NON compilé : compilation PC par le fil mini-version.
 - Reste : écoute en jeu sur le PC, `Data/` à embarquer au packaging, réglages de volume du joueur (CA-01), réverbération d'arène, compresseur, boucles de présence des boss, musique privée (`_local`). Écarts GDD ↔ code listés dans le README d'Audio/.
+
+## 2026-12-21 — Unreal : animateurs, corrections de la deuxième relecture (claude/project-thread-ev88oc → 4xk2a2, suite de la PR 467)
+
+- La PR 467 (fusionnée, tête `6947720`) a été compilée sur le PC. CE LOT-CI NE L'EST PAS : `BSModelPresenter.*` et `BSClipAnimInstance.*` ont changé depuis. Aucun contrôle visuel : garder `bs.Anim.Animators` à 0 par défaut.
+- Corrigé (relecture par un agent neuf, 6,5/10 avant ces corrections) : phases d'IA reçues par signal et non lues à l'image (le tir du Tireur se perdait), clip imposé des boss (`ForcedClip`), penché du buste du héros appliqué aux os (`UBSClipAnimInstance::SetFlinch`), sens du coup reçu (héros et ennemis), coup lourd sur les ennemis, attaquant figé quand son coup touche, boucle conservée pendant le figé.
+- Tests : `bash unreal/tools/cloud-tests/run.sh animation`, puis `run.sh` complet.
+- Reste (sous AAA) : garde brisée du héros (`hit_heavy` : le recul manque dans `FBSHeroHurtInfo`) ; signaux sonores des boss calculés, non joués ; charge, lame montante, compétence, ultime (pas d'événement côté combat Unreal) ; pose des ennemis écrasée pendant le retour après gel (`UpdateFrozen`) ; armement de la percée = celui du combo (à vérifier) ; arrivée et lueur des boss, agonie des ennemis.

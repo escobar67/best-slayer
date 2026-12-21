@@ -100,9 +100,9 @@ bool FBSHeroFlinch::AxisAngle(const FVector& Forward, const FVector& Up, float M
 	}
 	const FVector Fwd = Forward.GetSafeNormal();
 	// Attaquant inconnu : le buste part en arrière (de face)
-	const FVector Push = Dir.SizeSquared() > 0.0 ? Dir : -Fwd;
+	const FVector PushDir = Dir.SizeSquared() > 0.0 ? Dir : -Fwd;
 	const FVector Right = BSAnimMath::Cross(Fwd, Up);
-	const FVector D = Fwd * FVector::DotProduct(Push, Fwd) + Right * (FVector::DotProduct(Push, Right) * SideShare);
+	const FVector D = Fwd * FVector::DotProduct(PushDir, Fwd) + Right * (FVector::DotProduct(PushDir, Right) * SideShare);
 	if (D.Size() < 0.001)
 	{
 		return false;
