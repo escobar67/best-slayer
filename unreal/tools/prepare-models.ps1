@@ -1,7 +1,9 @@
 ﻿# Prépare les GLB de la mini-version pour Unreal (sorties : unreal\BestSlayer\SourceArt\, hors Git).
 # - Modèles « godot_export » (le Fantassin du jeu) : exportés depuis Godot par export_fantassin_glb.gd.
 # - Les autres : textures WebP du jeu Godot → PNG/JPEG embarqués (glb_webp_to_png.py).
-# Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1
+# Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1 [-KeepGodotExport]
+# -KeepGodotExport : garde un GLB « godot_export » déjà présent dans SourceArt (copié d'un autre poste) au lieu de le refaire.
+param([switch]$KeepGodotExport)
 # Il faut un Python 3 avec Pillow (« py -m pip install pillow ») et Godot 4.7.2 ($env:GODOT, sinon C:\Program Files\Godot).
 $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -22,6 +24,10 @@ function Find-Godot {
 foreach ($m in $Models) {
     $dst = Join-Path $Root ("unreal\BestSlayer\SourceArt\" + $m.path + ".glb")
     New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
+    if ($m.source -eq "godot_export" -and $KeepGodotExport -and (Test-Path $dst)) {
+        Write-Host ("{0} : export Godot gardé ({1})" -f $m.id, $dst)
+        continue
+    }
     if ($m.source -eq "godot_export") {
         $godot = Find-Godot
         # Premier passage sur ce clone : Godot doit importer le projet avant de pouvoir charger les scènes.
