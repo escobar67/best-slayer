@@ -292,6 +292,8 @@ BS_TEST(FBSAudioCuesTest, "BestSlayer.Audio.Choix.DeclencheursAudioCues")
 	Boss.bBoss = true;
 	FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("boss.windup"), Boss, Out);
 	BS_TRUE("préparation du boss", Out.Num() == 2 && Out[0] == FString(TEXT("telegraph_contremaitre")));
+	FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("boss.death"), Boss, Out);
+	BS_EQ("mort du boss : un son (enemy_deaths, sinon combat_events.killed)", Out.Num(), 1);
 	FBSCueContext Hero;
 	Hero.Who = TEXT("fantassin");
 	Hero.HeroSfx = &Sfx;

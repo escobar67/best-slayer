@@ -22,6 +22,7 @@
 		"enemy.windup": "@telegraph",
 		"enemy.fuse_tick": "@telegraph_only",
 		"enemy.death": "@death",
+		"boss.death": "@death",
 		"enemy.shot": "@shot",
 		"enemy.wall_slam": "wall_slam",
 		"petard.explode": "petard_explosion",

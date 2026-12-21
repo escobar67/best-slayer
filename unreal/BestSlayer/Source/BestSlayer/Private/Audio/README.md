@@ -42,7 +42,7 @@ non spatialisé (interface).
 
 Coups du héros (balayage, tourbillon, finisher, estoc, dash, plongeon), impact + critique, blessure ou esquive
 lue, mort du héros, orbes renvoyées, préparation et mort des ennemis, tir du Tireur (départ de l'orbe),
-préparation des boss, apparition du boss, début de vague et de partie, fin de partie (musique).
+préparation, apparition et mort des boss, début de vague et de partie, fin de partie (musique).
 
 ## À brancher : une ligne par propriétaire (commit séparé, autorisé après l'extinction du PC)
 
@@ -73,3 +73,10 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - GDD R1 : pas de bus Ambiance ; le code en a un (Ambiance → Effets).
 - Non portés : réverbération d'arène, compresseur/limiteur, boucles de présence des boss (`boss_soundscape`),
   musique privée (`_local`), boucle de PV bas.
+
+## Reste à faire (hors de ce dossier)
+
+- `Data/` n'est pas embarqué dans un jeu packagé (TODO déjà noté dans `Config/DefaultGame.ini`) : `audio_cues.json`
+  et `mini_version.json` en ont besoin (`DirectoriesToAlwaysStageAsNonUFS`).
+- `SetBusVolume` attend l'écran des réglages et la sauvegarde du joueur (GDD CA-01).
+- Calage des couches : horloge du mixeur (comme Godot). Si une dérive s'entend sur le PC, passer les départs sur Quartz.

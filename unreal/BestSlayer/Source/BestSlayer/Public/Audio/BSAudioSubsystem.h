@@ -135,6 +135,8 @@ private:
 	UPROPERTY() TMap<FString, TObjectPtr<USoundBase>> Sounds;
 	TSet<FString> MissingLogged;
 	TMap<FString, int32> LastVariant;
+	/** Événement → index des fichiers réellement importés ({INDEX_NONE} : aucun). */
+	TMap<FString, TArray<int32>> LoadedVariants;
 	TMap<FString, float> BusVolumes;
 	UPROPERTY() TObjectPtr<USoundAttenuation> PanOnly;
 
