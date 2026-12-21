@@ -107,6 +107,8 @@ void UBSModelPresenter::InitializeComponent()
 	SkMesh->SetRelativeLocationAndRotation(MeshBaseLocation, MeshBaseRotation);
 	SkMesh->SetRelativeScale3D(FVector(Scale));
 	SkMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// Les zones de danger marquent le sol, jamais les personnages (la cape et l'ombre du héros viraient au rouge)
+	SkMesh->SetReceivesDecals(false);
 	SkMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
 	SkMesh->SetAnimInstanceClass(UBSClipAnimInstance::StaticClass());
 	// Les ennemis loin de la caméra gardent leur pose sans rien calculer en trop

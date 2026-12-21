@@ -1,5 +1,6 @@
 #include "Game/BSPlayableHero.h"
 
+#include "Bosses/BSBossBase.h"
 #include "Camera/CameraComponent.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -8,6 +9,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Presentation/BSModelPresenter.h"
@@ -47,7 +49,8 @@ void ABSPlayableHero::BeginPlay()
 	{
 		return;
 	}
-	const FBSCameraData& Cam = Data->GetData().Camera;
+	CameraData = Data->GetData().Camera;
+	const FBSCameraData& Cam = CameraData;
 	const float HalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
 	// Pivot à PivotHeight m au-dessus des pieds ; épaule à droite (Godot : décalage latéral de la caméra)
 	CameraArm->SetRelativeLocation(FVector(0.f, 0.f, Cam.PivotHeight * 100.f - HalfHeight));
@@ -62,6 +65,30 @@ void ABSPlayableHero::BeginPlay()
 	}
 }
 
+void ABSPlayableHero::UpdateBossFight(float DeltaSeconds)
+{
+	if (!CameraData.bBossFight || !CameraArm)
+	{
+		return;
+	}
+	float Want = 0.f;
+	for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsDead() && It->GetBossState() != EBSBossState::Intro
+			&& FVector::Dist(It->GetActorLocation(), GetActorLocation()) <= CameraData.BossFightRangeM * 100.f)
+		{
+			Want = 1.f;
+			break;
+		}
+	}
+	BossFightShare = FMath::Lerp(BossFightShare, Want, 1.f - FMath::Exp(-CameraData.BossFightK * DeltaSeconds));
+	if (FMath::Abs(BossFightShare - Want) < 0.001f)
+	{
+		BossFightShare = Want;
+	}
+	CameraArm->TargetArmLength = (CameraData.Distance + CameraData.BossFightExtraDistance * BossFightShare) * 100.f;
+}
+
 void ABSPlayableHero::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -69,6 +96,7 @@ void ABSPlayableHero::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	UpdateBossFight(DeltaSeconds);
 	// Ressenti des coups : décalage (cm) dans le repère de la caméra et roulis ; jamais figé par le gel d'image
 	const FVector Feedback = Combat->GetCameraFeedback(Camera->GetComponentRotation());
 	Camera->SetRelativeLocationAndRotation(FVector(0.f, Feedback.X, Feedback.Y), FRotator(0.f, 0.f, Feedback.Z));
@@ -88,6 +116,6 @@ void ABSPlayableHero::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	const float VerticalRad = FMath::DegreesToRadians(P.VerticalFovDeg + Combat->GetDashFovKick());
+	const float VerticalRad = FMath::DegreesToRadians(P.VerticalFovDeg + Combat->GetDashFovKick() + CameraData.BossFightFovAddDeg * BossFightShare);
 	Camera->SetFieldOfView(FMath::RadiansToDegrees(2.f * FMath::Atan(FMath::Tan(VerticalRad * 0.5f) * Aspect)));
 }

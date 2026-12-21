@@ -34,6 +34,7 @@ bool FBSDataLoadsSliceTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("1 héros"), Data.Heroes.Num(), FBSGameDataLoader::SliceHeroes().Num());
 	TestEqual(TEXT("3 ennemis"), Data.Enemies.Num(), FBSGameDataLoader::SliceEnemies().Num());
 	TestEqual(TEXT("1 boss"), Data.Bosses.Num(), FBSGameDataLoader::SliceBosses().Num());
+	TestTrue(TEXT("Caméra du combat de boss (feedback.json > boss_fight_camera)"), Data.Camera.bBossFight && Data.Camera.BossFightExtraDistance > 0.f && Data.Camera.BossFightK > 0.f);
 	return true;
 }
 
