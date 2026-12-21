@@ -622,6 +622,7 @@ float UBSHeroCombatComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.Health = Combat.GetHealth();
 		Info.MaxHealth = Combat.GetMaxHealth();
 		Info.Source = Source;
+		Info.Knockback = R.Knockback;
 		OnHeroHurtBP.Broadcast(Info);
 	}
 	return static_cast<float>(R.Taken);
