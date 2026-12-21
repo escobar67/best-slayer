@@ -4210,6 +4210,16 @@
 - 2026-12-17 (Claude, fil « Prototyper les portails d'apparition tournants ») : **PROTOTYPE portails tournants, carte cachée `proto_portails` seulement** — `src/gameplay/waves/rotating_gates.gd` (logique pure, flux `spawns` de la graine partagée) : 14 points sur l'anneau (20 en mode infini), 2 portails au début puis jusqu'à 7 en vague 20 (paliers `by_wave`) et jusqu'à 15 en mode infini (`endless_*`, aucun mode infini encore), filet de sécurité 6 s, lueur 1 s avant la sortie, ouverture à ≥ 7 m des héros, porte qui attend (héros à < 7 m → pas de sortie, relogée après 4 s), fermeture après 3 groupes ou 8,4-14 s, pas de point répété dans la vague ni à la suivante (règles levées seulement quand tout a servi). Branché par 5 petits crochets dans `wave_manager.gd`, actifs seulement si la carte déclare `rotating_gates.enabled` (`arena_maps.json > proto_portails`). Scène `src/levels/proto_portails/proto_portails_arena.tscn` (héritée de la Cour). Tests `tests/unit/waves/rotating_gates_test.gd`, captures `production/qa/evidence/portails-tournants-*-2026-12-17.png` (`tools/qa/capture_portails_tournants.gd`). Reste : coop en réseau (l'invité ne voit pas les portails : `gate_status` limité à 8 points), sauvegarde de partie suspendue, essai en jeu par Juan David, puis décision de l'étendre aux vraies arènes.
 
 ## En cours
+- 2026-12-21 (Codex, reprise de la PR 457) : partie complète de contrôle Unreal, correction du rendu de La Fonderie et des matériaux en jeu, branche `codex/2026-12-21-validation-fonderie`.
+- 2026-12-21 (Claude, fil « Lancer la mini-version Unreal ») : **réécriture Unreal Engine 5.9, étape 1 = mini-version**
+  (Fantassin, Fonderie, Faucheur/Tank/Pétard, Contremaître) dans `unreal/` (projet `unreal/BestSlayer/`, ignoré par Godot
+  via `.gdignore`). Rien d'autre du dépôt n'est touché ; le jeu Godot reste la référence. Socle C++ posé : module
+  `BestSlayer`, lecture des JSON de `assets/data/` (une seule source d'équilibrage), tests `BestSlayer.Data.*`,
+  `unreal/tools/build-and-test.ps1`. Compilation et import des modèles : sur le PC de Juan David (Remote Control).
+  Plan : `/mnt/project-files/unreal/plan-mini-version.md`. Branche `claude/project-thread-4xk2a2`, PR brouillon.
+  Suite : ennemis (`Enemies/`), Contremaître (`Bosses/BSBossBase`, `BSContremaitre`, présentation par événements BP_*),
+  boucle de vagues (`Waves/BSWaveDirector`, règles de la tranche `unreal/BestSlayer/Data/mini_version.json`).
+  `r.PathTracing=False` obligatoire (plantage du pilote RTX à l'ouverture de l'éditeur sinon).
 - 2026-12-19 (Claude, tâche planifiée de nuit, branche `claude/nuit-1219-empilement-degats`) : **[Fait, PR 448 non fusionnée]
   empilement des dégâts** : dégâts × critique × compétence d'un coup de héros intacts jusqu'à ×4, puis rendement
   décroissant (`stats.json > damage_chain`, ×8 → ×5,7, plafond ×7 ; GDD Combat F1 étape 2 bis) ; couche mult de
@@ -4652,3 +4662,33 @@
 - Notes des juges : v10 7,5/7/6,5 ; v11 7,5/7,5/6,5 ; v12 7,5/7,5/6,5 (plateau). Rapports et captures : /mnt/project-files/audits/fanal-2026-12-18/.
 - Piège : le visualiseur d'images montre les PNG plus clairs ; mesurer au PIL.
 - Reste pour 8/10 : vraie flamme peinte lisible dans la cage, flèche tombée remodelée (Blender), bande haute des remparts pixelisée (cause inconnue), fond droit, fûts, braise de la porte de forge.
+
+## 2026-12-21 — Unreal : les 4 ennemis de base (PR 460 → claude/project-thread-4xk2a2)
+
+- Fait : Faucheur, Tank, Pétard, Tireur en C++ (`unreal/.../Enemies/BSEnemyBrains.*` logique pure à 60 Hz, `BSEnemyTypes.*`, nouvel `ABSEnemyProjectile` étiqueté `EnemyProjectile`, renvoyable une fois à l'épée). Valeurs lues dans `enemies.json` et `feedback.json`.
+- Combat du héros (ajout validé par le fil d'orchestration) : renvoi d'orbe = gel + secousse (`FBSHeroCombat::ReflectFeedback`) + `OnOrbsReflectedBP` (« reflect ») ; l'aide à la visée ignore les orbes.
+- Tests : `bash unreal/tools/cloud-tests/run.sh` → 58/58. Compilation Unreal et tests PC : à faire par le fil mini-version (`-NoLiveCoding`).
+- Reste : Tireur absent des vagues (ajouter `"tireur"` à `mini_version.json`), visuels/sons en Blueprint sur les `BP_*`, Élites, palette daltonienne, séparation O(N²).
+
+## 2026-12-21 — Unreal : La Fonderie (branche claude/project-thread-l78nam, issue de la PR 457)
+
+- Arène portée en C++ (`unreal/BestSlayer/Source/BestSlayer/*/Arena/`), lue dans les JSON du jeu Godot ; Godot et `main` intouchés.
+- Navigation : génération dynamique autour d'un invocateur porté par l'arène (`DefaultEngine.ini`), pas de volume à poser.
+- Vérifier sur le PC : `unreal/tools/arena/validate-fonderie.ps1` (compilation, matériaux, carte, tests, validation en jeu).
+- Rendu (2026-12-21, relecture AAA) : sol `M_ArenaFloor` (portage de `pbr_floor.gdshader`), métal en fusion `M_ArenaMolten`, porte de forge = `env_porte_forge.glb` importé (`SM_Porte_*`, composants étiquetés `PorteForge`). Points de jeu : `ABSArenaActor::GetGatePoints()`, `GetHeroStart()`, TargetPoint « PorteBoss ». Axes : X d'Unreal = −z de Godot, Y = x.
+
+## 2026-12-21 — Unreal : HUD de combat et écran des cartes (PR 462 → claude/project-thread-4xk2a2)
+
+- Fait : HUD Slate en C++ (`unreal/.../UI/` : `ABSCombatHud`, `UBSCombatHudWidget`, `UBSOfferScreenWidget`) : vie du héros (traînée, flash, vie basse), dash, ligne de vague et bannières, barre de boss (phases, marqueurs), direction des coups, cartes d'amélioration (verrou anti-clic, rareté, Unique, détail des effets, manette), mode daltonien (`feedback.json`), mouvement réduit. Logique pure dans `BSHudModels.*` / `BSOfferModels.*`, valeurs dans `hud.json`.
+- Tests : `bash unreal/tools/cloud-tests/run.sh` → 75/75 (combat + ennemis + HUD). Code moteur non compilé : compilation PC par le fil mini-version (`-NoLiveCoding`), qui branche `BSCombatHud` comme HUD Class du mode de jeu.
+- Aperçu : console `BSHudPreviewOffer 2`, `BSHudPreviewUnique`. Émulations Python (pas Unreal) dans `production/qa/evidence/hud-unreal-2026-12-21/`.
+- Reste : tirage réel des objets et relances, aperçu avant/après des stats, packaging des polices (`unreal/BestSlayer/Fonts/`) et de `assets/ui/v3`, touche du dash fixe (« Maj »), captures Unreal.
+
+## 2026-12-21 — Unreal : scène jouable de la mini-version (claude/project-thread-4xk2a2, PR 457 brouillon)
+
+- ÉTAT DE COMPILATION : dernier commit vert sur le PC = `79fcf7f1` (110/110 tests BestSlayer., 2026-12-21), qui contient les fusions 461 Fonderie, 462 HUD, 458 modèles, la scène jouable et le pilote -BSAutoPlay. Corrections MSVC nécessaires : accolade en trop, boucles sur FJsonObject::Values à typer en TPair<FString, TSharedPtr<FJsonValue>> (auto refusé en 5.9), paramètre d'UFUNCTION portant le nom d'un membre (C4458 dans le .gen.cpp).
+- Fait : mode de jeu `ABSGameMode` (carte par défaut `L_Fonderie`) : directeur de vagues au centre de l'arène, ennemis et boss jouables (`Game/BSPlayActors.*`, corps de collision des scènes Godot), boss par le TargetPoint « PorteBoss », HUD `ABSCombatHud`. `ABSPlayableHero` (caméra à l'épaule de `hero_controller.json`, ressenti des coups, fov du dash), `ABSPlayerController` (Enhanced Input créé en C++ ; ZQSD/souris/clic/espace/Maj, manette ; Entrée relance en fin de partie, console `BSRestart`).
+- Présentation : `UBSModelPresenter` + `UBSClipAnimInstance` (clips choisis comme `enemy_animator.gd`, `boss_model.gd`, `hero_animator.gd`, fondus sans Blueprint d'animation), `UBSDangerZoneDecals` (zones du boss, bord organique), orbe du Tireur visible (`ABSPlayOrb`). Réglages : `unreal/BestSlayer/Data/presentation.json`. Matériaux : `unreal/tools/setup_play_materials.py` (à lancer après `import_models.py`).
+- Tireur dans les vagues dès la vague 2 (choix de Juan David, 2026-12-21).
+- Tests : cloud 79/79 (dont `BestSlayer.Presentation.*`) ; PC à faire : `BestSlayer.Play.*`, `BestSlayer.*`.
+- Reste (sous AAA, connu) : pas de VFX ni de sons d'impact (événements `BP_*` non branchés), cadavres retirés après 0,23 s (Godot garde la dépouille), pas de pose additive (poids des attaques, flinch), entrée du boss sans mise en scène de porte.

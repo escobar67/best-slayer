@@ -1,0 +1,226 @@
+#include "Presentation/BSPresentationData.h"
+
+#include "BestSlayer.h"
+#include "Components/CapsuleComponent.h"
+#include "Dom/JsonObject.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+
+FString FBSModelEntry::MeshObjectPath() const
+{
+	return FString::Printf(TEXT("/Game/BestSlayer/Models/%s/SK_%s.SK_%s"), *Path, *Tag, *Tag);
+}
+
+FString FBSModelEntry::ClipObjectPath(const FString& Clip) const
+{
+	return FString::Printf(TEXT("/Game/BestSlayer/Models/%s/Animations/%s.%s"), *Path, *Clip, *Clip);
+}
+
+FString FBSPresentationData::DefaultPath()
+{
+	return FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/presentation.json"));
+}
+
+namespace
+{
+	void Num(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, float& Out)
+	{
+		double V = 0.0;
+		if (Obj.IsValid() && Obj->TryGetNumberField(Key, V))
+		{
+			Out = static_cast<float>(V);
+		}
+	}
+
+	void Str(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, FString& Out)
+	{
+		if (Obj.IsValid())
+		{
+			Obj->TryGetStringField(Key, Out);
+		}
+	}
+
+	TSharedPtr<FJsonObject> Child(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key)
+	{
+		const TSharedPtr<FJsonObject>* Found = nullptr;
+		return (Obj.IsValid() && Obj->TryGetObjectField(Key, Found) && Found) ? *Found : nullptr;
+	}
+
+	TSharedPtr<FJsonObject> ReadJson(const FString& Path)
+	{
+		FString Text;
+		if (!FFileHelper::LoadFileToString(Text, *Path))
+		{
+			return nullptr;
+		}
+		TSharedPtr<FJsonObject> Root;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Text);
+		return FJsonSerializer::Deserialize(Reader, Root) ? Root : nullptr;
+	}
+}
+
+bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TArray<FString>& OutErrors)
+{
+	const TSharedPtr<FJsonObject> Root = ReadJson(Path);
+	if (!Root.IsValid())
+	{
+		OutErrors.Add(FString::Printf(TEXT("presentation.json illisible : %s"), *Path));
+		return false;
+	}
+	Num(Root, TEXT("mesh_yaw_deg"), Out.MeshYawDeg);
+	Num(Root, TEXT("blend_s"), Out.BlendS);
+	Num(Root, TEXT("enemy_move_threshold_ms"), Out.EnemyMoveThresholdMS);
+	Num(Root, TEXT("boss_move_threshold_ms"), Out.BossMoveThresholdMS);
+	Num(Root, TEXT("hero_move_threshold_ms"), Out.HeroMoveThresholdMS);
+	Num(Root, TEXT("boss_hit_cooldown_s"), Out.BossHitCooldownS);
+	Num(Root, TEXT("run_speed_ref_ms"), Out.RunSpeedRefMS);
+
+	if (const TSharedPtr<FJsonObject> ModelsJson = Child(Root, TEXT("models")))
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : ModelsJson->Values)
+		{
+			const TSharedPtr<FJsonObject>* Obj = nullptr;
+			if (Pair.Key.StartsWith(TEXT("_")) || !Pair.Value.IsValid() || !Pair.Value->TryGetObject(Obj) || !Obj)
+			{
+				continue;
+			}
+			FBSModelEntry E;
+			Str(*Obj, TEXT("path"), E.Path);
+			Str(*Obj, TEXT("tag"), E.Tag);
+			Num(*Obj, TEXT("scale"), E.Scale);
+			Str(*Obj, TEXT("scale_from"), E.ScaleFrom);
+			Str(*Obj, TEXT("clips_sidecar"), E.ClipsSidecar);
+			if (const TSharedPtr<FJsonObject> Body = Child(*Obj, TEXT("body")))
+			{
+				Num(Body, TEXT("radius"), E.RadiusM);
+				Num(Body, TEXT("height"), E.HeightM);
+			}
+			if (const TSharedPtr<FJsonObject> Alias = Child(*Obj, TEXT("clip_alias")))
+			{
+				for (const TPair<FString, TSharedPtr<FJsonValue>>& A : Alias->Values)
+				{
+					FString To;
+					if (!A.Key.StartsWith(TEXT("_")) && A.Value.IsValid() && A.Value->TryGetString(To))
+					{
+						E.ClipAlias.Add(A.Key, To);
+					}
+				}
+			}
+			if (E.Path.IsEmpty() || E.Tag.IsEmpty())
+			{
+				OutErrors.Add(FString::Printf(TEXT("presentation.json > models > %s : path ou tag manquant"), *Pair.Key));
+				continue;
+			}
+			Out.Models.Add(FName(*Pair.Key), E);
+		}
+	}
+
+	if (const TSharedPtr<FJsonObject> H = Child(Root, TEXT("hero_clips")))
+	{
+		FBSHeroClips& C = Out.Hero;
+		Str(H, TEXT("idle"), C.Idle);
+		Str(H, TEXT("run"), C.Run);
+		Str(H, TEXT("air"), C.Air);
+		Str(H, TEXT("jump"), C.Jump);
+		Str(H, TEXT("land"), C.Land);
+		Str(H, TEXT("dash"), C.Dash);
+		Str(H, TEXT("dash_attack"), C.DashAttack);
+		Str(H, TEXT("plunge"), C.Plunge);
+		Str(H, TEXT("plunge_land"), C.PlungeLand);
+		Str(H, TEXT("hit"), C.Hit);
+		Str(H, TEXT("death"), C.Death);
+		const TArray<TSharedPtr<FJsonValue>>* Combo = nullptr;
+		if (H->TryGetArrayField(TEXT("combo"), Combo) && Combo)
+		{
+			for (const TSharedPtr<FJsonValue>& V : *Combo)
+			{
+				FString S;
+				if (V.IsValid() && V->TryGetString(S))
+				{
+					C.Combo.Add(S);
+				}
+			}
+		}
+		if (const TSharedPtr<FJsonObject> Hold = Child(H, TEXT("hold_s")))
+		{
+			Num(Hold, TEXT("dash"), C.HoldDash);
+			Num(Hold, TEXT("hit"), C.HoldHit);
+			Num(Hold, TEXT("land"), C.HoldLand);
+		}
+	}
+
+	if (const TSharedPtr<FJsonObject> Cam = Child(Root, TEXT("camera")))
+	{
+		Num(Cam, TEXT("vertical_fov_deg"), Out.VerticalFovDeg);
+		Num(Cam, TEXT("mouse_rad_per_px"), Out.MouseRadPerPx);
+		Num(Cam, TEXT("gamepad_rad_s"), Out.GamepadRadS);
+		Num(Cam, TEXT("pitch_min_deg"), Out.PitchMinDeg);
+		Num(Cam, TEXT("pitch_max_deg"), Out.PitchMaxDeg);
+	}
+	if (const TSharedPtr<FJsonObject> Decals = Child(Root, TEXT("decals")))
+	{
+		Str(Decals, TEXT("zone_material"), Out.ZoneMaterial);
+		Str(Decals, TEXT("telegraph_overlay"), Out.TelegraphOverlay);
+		Num(Decals, TEXT("depth_m"), Out.DecalDepthM);
+	}
+	Out.bLoaded = true;
+	return true;
+}
+
+const FBSPresentationData& FBSPresentationData::Get()
+{
+	static FBSPresentationData Data;
+	static bool bTried = false;
+	if (!bTried)
+	{
+		bTried = true;
+		TArray<FString> Errors;
+		Load(DefaultPath(), Data, Errors);
+		for (const FString& E : Errors)
+		{
+			UE_LOG(LogBestSlayer, Error, TEXT("%s"), *E);
+		}
+	}
+	return Data;
+}
+
+void BSPresentation::ApplyBody(UCapsuleComponent* Capsule, FName ModelId)
+{
+	const FBSModelEntry* Model = FBSPresentationData::Get().FindModel(ModelId);
+	if (!Capsule || !Model)
+	{
+		return;
+	}
+	const float Radius = Model->RadiusM * 100.f;
+	const float HalfHeight = FMath::Max(Model->HeightM * 50.f, Radius);
+	Capsule->InitCapsuleSize(Radius, HalfHeight);
+}
+
+TMap<FString, float> BSPresentation::LoadClipImpacts(const FString& SidecarRelativePath)
+{
+	TMap<FString, float> Impacts;
+	if (SidecarRelativePath.IsEmpty())
+	{
+		return Impacts;
+	}
+	const TSharedPtr<FJsonObject> Root = ReadJson(FPaths::Combine(FPaths::ProjectDir(), SidecarRelativePath));
+	if (const TSharedPtr<FJsonObject> Clips = Child(Root, TEXT("clips")))
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Clips->Values)
+		{
+			const TSharedPtr<FJsonObject>* Clip = nullptr;
+			if (Pair.Value.IsValid() && Pair.Value->TryGetObject(Clip) && Clip)
+			{
+				float Impact = -1.f;
+				Num(Child(*Clip, TEXT("meta")), TEXT("impact"), Impact);
+				if (Impact >= 0.f)
+				{
+					Impacts.Add(Pair.Key, Impact);
+				}
+			}
+		}
+	}
+	return Impacts;
+}

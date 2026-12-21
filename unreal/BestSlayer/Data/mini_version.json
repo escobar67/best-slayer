@@ -1,0 +1,16 @@
+{
+	"_doc": "Règles propres à la mini-version Unreal (plan : /mnt/project-files/unreal/plan-mini-version.md). Tout le reste vient de assets/data/ (arena_waves.json, enemies.json, bosses.json) : une seule source d'équilibrage. final_wave = dernière vague avant le boss. type_unlock_wave remplace celui d'arena_waves.json, réglé pour des parties de 8 vagues et plus : ici les 4 ennemis de la tranche entrent sur 3 vagues (Tireur ajouté en vague 2, choix de Juan David du 2026-12-21). Pas d'Élites ni de vagues spéciales dans la mini-version.",
+	"final_wave": 3,
+	"boss": "contremaitre",
+	"type_unlock_wave": {
+		"faucheur": 1,
+		"tireur": 2,
+		"petard": 2,
+		"tank": 3
+	},
+	"_doc_boss_intro": "Entrée du Contremaître (s), invulnérable, face au héros : son intro_time de bosses.json (7,2 s) est réglé pour l'arrivée par la porte de forge, pas encore reprise ici (mise en scène dans le Blueprint via BP_OnIntro).",
+	"boss_intro_time": 2.5,
+	"_doc_boss_final": "Le Contremaître est le boss final de la tranche : son armure à paliers (bosses.json > contremaitre > armor, final_only) s'applique. Son minuteur de phase (phase_timer, phase 2 après 75 s) reste éteint, comme dans le jeu Godot actuel (choix de Juan David, 2026-12-21). Écart connu : boss_base.gd lit ces deux blocs à la racine de bosses.json, où ils n'existent pas, donc les deux y sont inactifs.",
+	"boss_is_final": true,
+	"boss_phase_timer": false
+}
