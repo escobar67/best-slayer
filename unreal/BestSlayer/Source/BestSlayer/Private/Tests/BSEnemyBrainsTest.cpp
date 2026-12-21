@@ -180,6 +180,18 @@ BS_TEST(FBSFaucheurDecisionTickTest, "BestSlayer.Enemies.Faucheur.WindupOnlyOnDe
 	// R11 : décisions un pas sur decision_interval (répartit 60 ennemis sur les images).
 	const int32 N = Sim.RunUntil(EBSEnemyPhase::Windup, 10);
 	BS_EQ("Préparation au premier pas de décision", N, Sim.Interval);
+
+	FBSFaucheurBrain B2;
+	B2.T = B.T;
+	BT::FSim Sim2(B2, TEXT("faucheur"));
+	Sim2.Target = Sim.Target;
+	FBSEnemyIntent Start;
+	for (int32 n = 0; n < 10 && !Start.Enters(EBSEnemyPhase::Windup); ++n)
+	{
+		Start = Sim2.Step();
+	}
+	BS_NEAR("La préparation annonce sa durée (son, animation)", Start.WindupDuration,
+		BSEnemyRules::PrepDuration(B.T.Windup, 1.f, 0.f, Sim2.Brain.AI.MinTelegraph), 1e-6);
 	BS_FALSE("Transitions permises", Sim.bBadTransition);
 	BS_PASS;
 }

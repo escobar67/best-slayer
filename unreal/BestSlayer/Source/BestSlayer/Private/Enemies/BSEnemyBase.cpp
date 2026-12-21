@@ -67,6 +67,10 @@ void ABSEnemyBase::BeginPlay()
 	MoveSpeedCm = BSUnits::Meters(Data.Speed);
 	GetCharacterMovement()->GravityScale = AI.GravityMultiplier;
 	SetupFromData(Data);
+	if (GetMesh())
+	{
+		BaseMeshScale = GetMesh()->GetRelativeScale3D();
+	}
 
 	if (TelegraphOverlay && GetMesh())
 	{
@@ -154,6 +158,7 @@ bool ABSEnemyBase::SetPhase(EBSEnemyPhase NewPhase)
 	{
 		SetTelegraph(0.f);
 	}
+	ApplySwell();
 	OnPhaseEntered(NewPhase);
 	OnPhaseChanged.Broadcast(this, NewPhase);
 	return true;
@@ -201,12 +206,61 @@ FVector ABSEnemyBase::RunBrain(FBSEnemyBrain& Brain, float Dt)
 	{
 		PerformAction(Intent);
 	}
+	if (Intent.Enters(EBSEnemyPhase::Windup))
+	{
+		WindupDuration = Intent.WindupDuration;
+		BP_OnWindupStart(WindupDuration, TelegraphColor);
+	}
 	OnIntent(Intent);
 	if (Intent.bDie)
 	{
 		Die(false);
 	}
+	ApplySwell();
 	return Intent.Velocity;
+}
+
+void ABSEnemyBase::ApplySwell()
+{
+	if (WindupSwell <= 0.f || !GetMesh())
+	{
+		return;
+	}
+	const float Progress = Phase == EBSEnemyPhase::Windup && WindupDuration > 0.f ? FMath::Clamp(PhaseTime / WindupDuration, 0.f, 1.f) : 0.f;
+	GetMesh()->SetRelativeScale3D(BaseMeshScale * (1.f + WindupSwell * Progress));
+}
+
+bool ABSEnemyBase::IsHero(const AActor* Actor)
+{
+	return Actor && Actor->GetClass()->ImplementsInterface(UBSHeroDamageable::StaticClass());
+}
+
+bool BSEnemyWorld::DecorBlocks(const UWorld* World, const FVector& From, const FVector& To, const AActor* Ignore, FHitResult* OutHit)
+{
+	if (!World)
+	{
+		return false;
+	}
+	FCollisionObjectQueryParams Objects;
+	Objects.AddObjectTypesToQuery(ECC_WorldStatic);
+	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSDecorTrace), false, Ignore);
+	TArray<FHitResult> Hits;
+	World->LineTraceMultiByObjectType(Hits, From, To, Objects, Params);
+	for (const FHitResult& Hit : Hits) // triés du plus proche au plus loin
+	{
+		const AActor* Actor = Hit.GetActor();
+		if (Actor && (Actor->ActorHasTag(TEXT("Enemy")) || Actor->ActorHasTag(TEXT("EnemyProjectile")) || IsHero(Actor) || Actor->IsA<APawn>()))
+		{
+			continue;
+		}
+		if (OutHit)
+		{
+			*OutHit = Hit;
+		}
+		return true;
+	}
+	return false;
 }
 
 float ABSEnemyBase::PrepTime(float Base)
@@ -316,7 +370,14 @@ void ABSEnemyBase::ApplyDesiredVelocity(const FVector& Desired, float Dt)
 
 void ABSEnemyBase::SetTelegraph(float Amount)
 {
-	TelegraphAmount = FMath::Clamp(Amount, 0.f, 1.f);
+	const float New = FMath::Clamp(Amount, 0.f, 1.f);
+	// 60 ennemis à 60 Hz : on ne réveille le matériau et le Blueprint que si la valeur bouge vraiment (ou s'éteint).
+	const bool bChanged = FMath::Abs(New - TelegraphAmount) >= 0.01f || (New != TelegraphAmount && (New == 0.f || New == 1.f));
+	TelegraphAmount = New;
+	if (!bChanged)
+	{
+		return;
+	}
 	if (OverlayInstance)
 	{
 		OverlayInstance->SetScalarParameterValue(TEXT("Intensity"), TelegraphAmount);
@@ -403,7 +464,7 @@ int32 ABSEnemyBase::WedgeHeroes(float ReachCm, float HalfAngleDeg, float Damage,
 	return Count;
 }
 
-void ABSEnemyBase::Blast(const FVector& Center, float RadiusCm, float Damage, bool bHurtEnemies, float KnockbackMS)
+void ABSEnemyBase::Blast(const FVector& Center, float RadiusCm, float Damage, bool bHurtEnemies, float KnockbackMS, AActor* Credit)
 {
 	TArray<FOverlapResult> Overlaps;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSEnemyBlast), false, this);
@@ -422,7 +483,7 @@ void ABSEnemyBase::Blast(const FVector& Center, float RadiusCm, float Damage, bo
 		{
 			if (bHurtEnemies && !Enemy->IsDead())
 			{
-				Enemy->ApplyResolvedHit(Damage, KnockbackMS, Center, true, Killer.IsValid() ? Killer.Get() : this);
+				Enemy->ApplyResolvedHit(Damage, KnockbackMS, Center, true, Credit ? Credit : this);
 			}
 		}
 		else if (!Actor->ActorHasTag(TEXT("Enemy"))) // le boss n'est pas touché par les explosions des siens
@@ -458,10 +519,16 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 	const FVector Away = Flat(GetActorLocation() - From).GetSafeNormal();
 	KnockbackVelocity = Away * BSUnits::Meters(KnockbackMS * (1.f - KR));
 
+	if (IsHero(Source) && KnockbackMS > 0.f)
+	{
+		LastPusher = Source;
+		LastPushAt = AIClock();
+	}
 	if (Health <= 0.f)
 	{
 		Killer = Source;
-		Die(Source != this);
+		// Mort créditée au héros seulement s'il est la source (coup, orbe renvoyé, explosion qu'il a provoquée).
+		Die(IsHero(Source));
 		return Applied;
 	}
 	if (BSEnemyRules::Interrupts(Phase == EBSEnemyPhase::Windup, KnockbackMS, KR, false, IsWindupInterruptible(), AI.InterruptThreshold))
@@ -473,6 +540,10 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 
 void ABSEnemyBase::Stun(float Seconds)
 {
+	if (!CanBeStunned())
+	{
+		return;
+	}
 	if (IsDead() || Seconds <= 0.f)
 	{
 		return;

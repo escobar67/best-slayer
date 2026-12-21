@@ -90,10 +90,15 @@ protected:
 	virtual void PerformAction(const FBSEnemyIntent& Intent) override;
 	virtual void OnIntent(const FBSEnemyIntent& Intent) override;
 	virtual bool IsWindupInterruptible() const override { return false; }
+	virtual bool CanBeStunned() const override { return !bFuseLit; }
 	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) override;
 	virtual void OnDeath(bool bKilledByHero) override;
 
-	void Explode();
+	/**
+	 * Explosion à At : victimes créditées au tueur (tué pendant la mèche) ou au dernier héros qui l'a poussé dans
+	 * credit_window s ; sinon à personne (enemy_rules.gd > blast_credit).
+	 */
+	void Explode(const FVector& At, bool bKilledDuringFuse);
 
 	FBSPetardBrain Brain;
 	bool bFuseLit = false;

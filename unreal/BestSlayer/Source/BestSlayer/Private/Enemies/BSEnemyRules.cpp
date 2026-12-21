@@ -76,6 +76,19 @@ bool BSEnemyRules::InWedge(const FVector& Forward, const FVector& ToTarget, floa
 	return T.Size() <= Reach && FVector::DotProduct(T.GetSafeNormal(), F) >= FMath::Cos(FMath::DegreesToRadians(HalfAngleDeg));
 }
 
+BSEnemyRules::EBlastCredit BSEnemyRules::BlastCredit(bool bKillerValid, bool bKilledDuringFuse, bool bPusherValid, float PushedAt, float Now, float Window)
+{
+	if (bKilledDuringFuse && bKillerValid)
+	{
+		return EBlastCredit::Killer;
+	}
+	if (bPusherValid && Now - PushedAt <= Window)
+	{
+		return EBlastCredit::Pusher;
+	}
+	return EBlastCredit::None;
+}
+
 bool BSEnemyRules::PetardExplodesOnDeath(bool bFuseLit, bool bKilledByDamage)
 {
 	return bFuseLit && bKilledByDamage;

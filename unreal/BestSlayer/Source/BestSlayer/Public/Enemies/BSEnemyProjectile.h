@@ -2,6 +2,7 @@
 
 #include "Combat/BSHittable.h"
 #include "CoreMinimal.h"
+#include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyBrains.h"
 #include "GameFramework/Actor.h"
 #include "BSEnemyProjectile.generated.h"
@@ -45,6 +46,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Orbe") bool IsReflected() const { return Orb.bReflected; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Orbe") float GetDamage() const { return Orb.Damage; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Orbe") FVector GetDirection() const { return Orb.Direction; }
+	/** Vitesse (cm/s), pour la traînée. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Orbe") float GetSpeed() const { return Orb.Speed; }
 
 	/** L'orbe part (couleurs de feedback.json > enemy_orb : corps vert acide, cœur clair). */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Orbe") void BP_OnLaunched(FLinearColor BodyColor, FLinearColor CoreColor);

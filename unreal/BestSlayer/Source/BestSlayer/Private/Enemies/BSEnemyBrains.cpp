@@ -40,6 +40,7 @@ FBSEnemyIntent FBSFaucheurBrain::Step(const FBSEnemySense& S, float Dt, IBSEnemy
 		if (Dist < T.TriggerRange && S.bDecisionTick)
 		{
 			Windup = PrepTime(T.Windup, Dice);
+			I.WindupDuration = Windup;
 			I.Go(EBSEnemyPhase::Windup);
 		}
 		break;
@@ -96,6 +97,7 @@ FBSEnemyIntent FBSTankBrain::Step(const FBSEnemySense& S, float Dt, IBSEnemyDice
 		if (Dist < T.TriggerRange && S.bDecisionTick)
 		{
 			Windup = PrepTime(T.Windup, Dice);
+			I.WindupDuration = Windup;
 			I.Go(EBSEnemyPhase::Windup);
 			return I;
 		}
@@ -158,6 +160,7 @@ FBSEnemyIntent FBSPetardBrain::Step(const FBSEnemySense& S, float Dt, IBSEnemyDi
 		if (Dist < T.FuseRange && S.bDecisionTick)
 		{
 			Fuse = PrepTime(T.Fuse, Dice);
+			I.WindupDuration = Fuse;
 			BeepCount = 0;
 			BeepLeft = 0.f;
 			I.Go(EBSEnemyPhase::Windup);
@@ -225,6 +228,7 @@ FBSEnemyIntent FBSTireurBrain::Step(const FBSEnemySense& S, float Dt, IBSEnemyDi
 		if (FireCooldown <= 0.f && Dist < T.FireRange() && S.bDecisionTick && S.bLineOfSight)
 		{
 			Windup = PrepTime(T.Windup, Dice);
+			I.WindupDuration = Windup;
 			I.Go(EBSEnemyPhase::Windup);
 			return I;
 		}

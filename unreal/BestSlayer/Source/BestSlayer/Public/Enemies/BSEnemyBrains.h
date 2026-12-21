@@ -99,6 +99,8 @@ struct BESTSLAYER_API FBSEnemyIntent
 	bool bFuseTick = false;
 	bool bFirstFuseTick = false;
 	float FuseProgress = 0.f;
+	/** Durée tirée de la préparation qui commence ce pas (s ; 0 sinon) : son de télégraphe, animation, cône au sol. */
+	float WindupDuration = 0.f;
 	/** L'ennemi meurt après l'action (le Pétard explose). */
 	bool bDie = false;
 
@@ -249,11 +251,14 @@ struct BESTSLAYER_API FBSPetardTuning
 	float Fuse = 1.f;
 	float Radius = 300.f;
 	float Knockback = 9.f;
+	/** Un héros qui l'a poussé depuis moins de credit_window s est crédité des victimes de l'explosion. */
+	float CreditWindow = 2.f;
 
 	template <typename FGetter>
 	static FBSPetardTuning FromData(FGetter&& Get)
 	{
 		FBSPetardTuning T;
+		T.CreditWindow = Get(TEXT("credit_window"), 2.f);
 		T.FuseRange = Get(TEXT("fuse_range"), 2.5f) * 100.f;
 		T.Fuse = Get(TEXT("fuse"), 1.f);
 		T.Radius = Get(TEXT("radius"), 3.f) * 100.f;

@@ -2,6 +2,7 @@
 
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
+#include "TimerManager.h"
 #include "Enemies/BSEnemyProjectile.h"
 
 // Valeurs : enemies.json > types > <id>, lues par les FromData des cerveaux (BSEnemyBrains.h) ; les valeurs par défaut
@@ -21,6 +22,7 @@ namespace
 ABSFaucheur::ABSFaucheur()
 {
 	EnemyId = TEXT("faucheur");
+	WindupSwell = 0.2f; // enemy.gd : il gonfle de 20 % en préparant son bond
 }
 
 void ABSFaucheur::SetupFromData(const FBSEnemyData& D)
@@ -79,6 +81,7 @@ float ABSTank::IncomingMultiplier(const FVector& From, bool bArea) const
 ABSPetard::ABSPetard()
 {
 	EnemyId = TEXT("petard");
+	WindupSwell = 0.3f; // petard.gd : il enfle de 30 % pendant la mèche
 }
 
 void ABSPetard::SetupFromData(const FBSEnemyData& D)
@@ -90,13 +93,13 @@ void ABSPetard::PerformAction(const FBSEnemyIntent& Intent)
 {
 	if (Intent.Action == EBSEnemyAction::Explode)
 	{
-		Explode();
+		Explode(GetActorLocation(), false);
 	}
 }
 
 void ABSPetard::OnIntent(const FBSEnemyIntent& Intent)
 {
-	if (Intent.bFuseTick)
+	if (Intent.bFuseTick && !Intent.bDie) // pas de tic après la détonation
 	{
 		BP_OnFuseTick(Intent.bFirstFuseTick, Intent.FuseProgress);
 	}
@@ -112,21 +115,37 @@ void ABSPetard::OnPhaseEntered(EBSEnemyPhase NewPhase)
 
 void ABSPetard::OnDeath(bool bKilledByHero)
 {
-	if (BSEnemyRules::PetardExplodesOnDeath(bFuseLit, bKilledByHero))
+	if (!BSEnemyRules::PetardExplodesOnDeath(bFuseLit, bKilledByHero))
 	{
-		Explode();
+		return;
 	}
+	// Explosion au pas suivant, à l'endroit de la mort (petard.gd) : jamais au milieu du coup du héros qui le tue,
+	// et les chaînes de Pétards se propagent d'image en image au lieu de tout résoudre d'un coup.
+	const FVector At = GetActorLocation();
+	GetWorldTimerManager().SetTimerForNextTick([WeakThis = TWeakObjectPtr<ABSPetard>(this), At]()
+	{
+		if (WeakThis.IsValid())
+		{
+			WeakThis->Explode(At, true);
+		}
+	});
 }
 
-void ABSPetard::Explode()
+void ABSPetard::Explode(const FVector& At, bool bKilledDuringFuse)
 {
 	if (bExploded)
 	{
 		return;
 	}
 	bExploded = true;
-	const FVector At = GetActorLocation();
-	Blast(At, Brain.T.Radius, Data.Damage, true, Brain.T.Knockback);
+	AActor* Credit = this;
+	switch (BSEnemyRules::BlastCredit(Killer.IsValid(), bKilledDuringFuse, LastPusher.IsValid(), LastPushAt, AIClock(), Brain.T.CreditWindow))
+	{
+	case BSEnemyRules::EBlastCredit::Killer: Credit = Killer.Get(); break;
+	case BSEnemyRules::EBlastCredit::Pusher: Credit = LastPusher.Get(); break;
+	default: break;
+	}
+	Blast(At, Brain.T.Radius, Data.Damage, true, Brain.T.Knockback, Credit);
 	BP_OnExplode(At, Brain.T.Radius);
 }
 
@@ -154,9 +173,7 @@ bool ABSTireur::SenseLineOfSight(bool bDecisionTick)
 		const FVector Lift(0.f, 0.f, 100.f - GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 		const FVector From = GetActorLocation() + Lift;
 		const FVector To = Target->GetActorLocation() + FVector(0.f, 0.f, 100.f - Target->GetSimpleCollisionHalfHeight());
-		FCollisionQueryParams Params(SCENE_QUERY_STAT(BSTireurSight), false, this);
-		Params.AddIgnoredActor(Target.Get());
-		bLineOfSight = !GetWorld()->LineTraceTestByObjectType(From, To, FCollisionObjectQueryParams(ECC_WorldStatic), Params);
+		bLineOfSight = !BSEnemyWorld::DecorBlocks(GetWorld(), From, To, this);
 	}
 	return bLineOfSight;
 }

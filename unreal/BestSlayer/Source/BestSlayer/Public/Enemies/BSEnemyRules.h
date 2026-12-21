@@ -60,6 +60,15 @@ namespace BSEnemyRules
 	 */
 	BESTSLAYER_API bool InWedge(const FVector& Forward, const FVector& ToTarget, float Reach, float HalfAngleDeg);
 
+	/** Qui est crédité des victimes d'une explosion de Pétard (enemy_rules.gd > blast_credit). */
+	enum class EBlastCredit : uint8 { None, Killer, Pusher };
+
+	/**
+	 * Tué pendant la mèche : son tueur ; sinon le dernier héros qui l'a poussé, s'il l'a fait depuis moins de Window s ;
+	 * sinon personne (les victimes ne comptent pas comme tuées par un héros).
+	 */
+	BESTSLAYER_API EBlastCredit BlastCredit(bool bKillerValid, bool bKilledDuringFuse, bool bPusherValid, float PushedAt, float Now, float Window);
+
 	/** Le Pétard explose à sa mort seulement s'il est tué pendant sa mèche. */
 	BESTSLAYER_API bool PetardExplodesOnDeath(bool bFuseLit, bool bKilledByDamage);
 }

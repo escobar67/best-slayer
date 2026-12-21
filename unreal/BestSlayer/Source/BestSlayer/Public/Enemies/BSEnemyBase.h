@@ -23,6 +23,16 @@ private:
 	FRandomStream& Stream;
 };
 
+namespace BSEnemyWorld
+{
+	/**
+	 * Le décor coupe-t-il le segment From → To ? Objets WorldStatic et WorldDynamic (portes, destructibles), sauf les
+	 * personnages, les ennemis et les orbes (étiquettes « Enemy », « EnemyProjectile ») et Ignore. OutHit : premier mur.
+	 * Sert à la ligne de vue du Tireur et au vol de son orbe (projectile.gd : rayon sur le calque du décor).
+	 */
+	BESTSLAYER_API bool DecorBlocks(const UWorld* World, const FVector& From, const FVector& To, const AActor* Ignore, FHitResult* OutHit = nullptr);
+}
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyPhaseChanged, ABSEnemyBase*, Enemy, EBSEnemyPhase, NewPhase);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyDied, ABSEnemyBase*, Enemy, bool, bKilledByHero);
 
@@ -58,6 +68,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Ennemi")
 	float KnockbackDecayMS2 = 30.f;
 
+	/**
+	 * Gonflement du corps pendant la préparation (fraction à la fin : enemy.gd 0,2 pour le Faucheur, petard.gd 0,3 ;
+	 * 0 = corps rigide, Tank et Tireur). Appliqué à l'échelle du maillage.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Présentation")
+	float WindupSwell = 0.f;
+
 	/** Matériau de surbrillance posé par-dessus le modèle pendant les télégraphes (paramètres Color, Intensity). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Présentation")
 	TObjectPtr<UMaterialInterface> TelegraphOverlay;
@@ -81,6 +98,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsDead() const { return Phase == EBSEnemyPhase::Dead; }
 	/** Avancement du télégraphe en cours (0..1), pour l'animation et les VFX. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetTelegraphAmount() const { return TelegraphAmount; }
+	/** Durée tirée de la préparation en cours (s). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetWindupDuration() const { return WindupDuration; }
 
 	/**
 	 * Applique un coup dont les dégâts sont déjà calculés (armure, critique : BSCombatMath, côté combat).
@@ -89,8 +108,11 @@ public:
 	 */
 	float ApplyResolvedHit(float Damage, float KnockbackMS, const FVector& From, bool bArea, AActor* Source);
 
-	/** Étourdit (s) : interrompt tout, prolongé par un nouvel étourdissement. */
+	/** Étourdit (s) : interrompt tout, prolongé par un nouvel étourdissement (sauf si CanBeStunned est faux). */
 	void Stun(float Seconds);
+
+	/** Faux quand un étourdissement ne doit pas couper l'ennemi (mèche allumée du Pétard : petard.gd > can_wall_stun). */
+	virtual bool CanBeStunned() const { return true; }
 
 	/** Pas d'IA fixe (1/60 s) ; public pour les tests. */
 	void StepAI(float Dt);
@@ -153,14 +175,30 @@ protected:
 	/** Touche les héros dans un cône au sol (coup du Tank). */
 	int32 WedgeHeroes(float ReachCm, float HalfAngleDeg, float Damage, float KnockbackMS);
 
-	/** Explosion : héros (et ennemis si bHurtEnemies) dans le rayon. */
-	void Blast(const FVector& Center, float RadiusCm, float Damage, bool bHurtEnemies, float KnockbackMS);
+	/**
+	 * Explosion : héros (et ennemis si bHurtEnemies) dans le rayon. Credit = source des coups portés aux ennemis
+	 * (un héros : morts créditées à ce héros ; nul : l'ennemi lui-même, morts non créditées).
+	 */
+	void Blast(const FVector& Center, float RadiusCm, float Damage, bool bHurtEnemies, float KnockbackMS, AActor* Credit = nullptr);
 
 	/** Surbrillance du télégraphe (0 = éteint, 1 = coup imminent), couleur feedback.json > telegraph > colors. */
 	void SetTelegraph(float Amount);
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation", meta = (DisplayName = "On Telegraph"))
 	void BP_OnTelegraph(float Amount, FLinearColor Color);
+
+	/**
+	 * Une préparation commence (son de télégraphe, animation calée sur Duration, cône du Tank, mèche du Pétard).
+	 * Appelé une fois par attaque ; BP_OnTelegraph suit la montée (seulement quand elle change de plus de 1 %).
+	 */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation", meta = (DisplayName = "On Windup Start"))
+	void BP_OnWindupStart(float Duration, FLinearColor Color);
+
+	/** Horloge de l'IA (s depuis l'apparition, pas fixes). */
+	float AIClock() const { return static_cast<float>(TicksAlive) / BSEnemyRules::TicksPerSecond; }
+
+	/** Vrai si l'acteur est un héros (pour le crédit des morts : XP, récompenses). */
+	static bool IsHero(const AActor* Actor);
 
 	void Die(bool bKilledByHero);
 
@@ -184,6 +222,11 @@ protected:
 
 	TWeakObjectPtr<AActor> Target;
 	TWeakObjectPtr<AActor> Killer;
+	/** Dernier héros qui l'a repoussé, et quand (AIClock) : crédit des explosions de Pétard. */
+	TWeakObjectPtr<AActor> LastPusher;
+	float LastPushAt = -1.e9f;
+	/** Préparation en cours (s), posée par BP_OnWindupStart. */
+	float WindupDuration = 0.f;
 	FRandomStream Rng;
 
 private:
@@ -191,7 +234,10 @@ private:
 	FVector Separation() const;
 	void ApplyDesiredVelocity(const FVector& Desired, float Dt);
 
+	void ApplySwell();
+
 	float StepAccumulator = 0.f;
+	FVector BaseMeshScale = FVector(1.0, 1.0, 1.0);
 	/** Vitesse voulue au dernier pas (cm/s) et recul en cours (cm/s), réappliqués à chaque image. */
 	FVector DesiredVelocity = FVector::ZeroVector;
 	FVector KnockbackVelocity = FVector::ZeroVector;

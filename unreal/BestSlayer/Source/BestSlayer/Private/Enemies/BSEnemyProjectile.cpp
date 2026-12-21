@@ -86,10 +86,9 @@ void ABSEnemyProjectile::StepOrb(float Dt)
 		return;
 	}
 	const FVector To = From + Move;
-	// Le décor arrête l'orbe (projectile.gd : rayon sur le calque 1).
+	// Le décor arrête l'orbe (projectile.gd : rayon sur le calque du décor), portes et destructibles compris.
 	FHitResult Wall;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSOrbWall), false, this);
-	if (GetWorld()->LineTraceSingleByObjectType(Wall, From, To, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+	if (BSEnemyWorld::DecorBlocks(GetWorld(), From, To, this, &Wall))
 	{
 		SetActorLocation(Wall.ImpactPoint);
 		Pop(false);
@@ -175,7 +174,18 @@ int32 ABSEnemyProjectile::ReceiveHeroHit(const FBSHitPacket& Packet)
 	}
 	Reflector = Packet.Source;
 	ReflectorDamageStat = Packet.DamageStat;
-	Orb.Reflect(Packet.Direction);
+	// Renvoyé là où le héros frappe (hero_attack.gd : _attack_dir) : le corps du héros est tourné vers son coup
+	// pendant la frappe. Packet.Direction (pieds du héros → orbe) ne sert que de repli.
+	FVector Aim = Packet.Direction;
+	if (const AActor* Hero = Packet.Source.Get())
+	{
+		const FVector Facing = Hero->GetActorForwardVector().GetSafeNormal2D();
+		if (!Facing.IsNearlyZero())
+		{
+			Aim = Facing;
+		}
+	}
+	Orb.Reflect(Aim);
 	SetActorRotation(Orb.Direction.Rotation());
 	BP_OnReflected(ReflectedColor, Reflector.Get());
 	// Aucun dégât sur l'orbe : rien à compter côté héros (pas de chiffre de dégâts).

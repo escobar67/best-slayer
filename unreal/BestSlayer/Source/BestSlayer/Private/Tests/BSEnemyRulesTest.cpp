@@ -76,6 +76,16 @@ BS_TEST(FBSEnemyReachedTest, "BestSlayer.Enemies.PhaseTimeReachedOnTheExactTick"
 	BS_PASS;
 }
 
+BS_TEST(FBSPetardBlastCreditTest, "BestSlayer.Enemies.PetardBlastCredit")
+{
+	using C = BSEnemyRules::EBlastCredit;
+	BS_TRUE("Tué pendant la mèche : son tueur", BSEnemyRules::BlastCredit(true, true, true, 0.f, 10.f, 2.f) == C::Killer);
+	BS_TRUE("Poussé il y a 1,5 s : le pousseur", BSEnemyRules::BlastCredit(false, false, true, 8.5f, 10.f, 2.f) == C::Pusher);
+	BS_TRUE("Poussé il y a 2,5 s : personne", BSEnemyRules::BlastCredit(false, false, true, 7.5f, 10.f, 2.f) == C::None);
+	BS_TRUE("Mèche finie sans héros : personne (pas de morts créditées)", BSEnemyRules::BlastCredit(false, false, false, 0.f, 10.f, 2.f) == C::None);
+	BS_PASS;
+}
+
 BS_TEST(FBSPetardDeathTest, "BestSlayer.Enemies.PetardExplodesOnDeath")
 {
 	BS_TRUE("Tué pendant la mèche : explose", BSEnemyRules::PetardExplodesOnDeath(true, true));
