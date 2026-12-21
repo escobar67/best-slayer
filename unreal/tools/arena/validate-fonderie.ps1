@@ -29,7 +29,7 @@ if (-not $SkipBuild) {
 
 if (-not $SkipAssets) {
     Write-Host "== Matériaux PBR et carte L_Fonderie =="
-    & $EditorCmd $Project -run=pythonscript "-script=$Script" -AllowCommandletRendering -unattended -NoLiveCoding -stdout -FullStdOutLogOutput
+    & $EditorCmd $Project -run=pythonscript "-script=$Script" -AllowCommandletRendering -unattended -NoLiveCoding "-ini:Engine:[/Script/Engine.RendererSettings]:r.RayTracing=False,[/Script/Engine.RendererSettings]:r.Lumen.HardwareRayTracing=False,[/Script/Engine.RendererSettings]:r.PathTracing=False" -stdout -FullStdOutLogOutput
     if (-not (Test-Path (Join-Path (Split-Path $Project) "Content\BestSlayer\Maps\L_Fonderie.umap"))) {
         Write-Host "Carte absente après le commandlet : nouvel essai dans l'éditeur (-ExecutePythonScript)"
         & $Editor $Project "-ExecutePythonScript=$Script" -unattended -NoLiveCoding "-ini:Engine:[/Script/Engine.RendererSettings]:r.RayTracing=False,[/Script/Engine.RendererSettings]:r.Lumen.HardwareRayTracing=False,[/Script/Engine.RendererSettings]:r.PathTracing=False" | Out-Null
