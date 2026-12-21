@@ -232,7 +232,11 @@ def instance(name, parent, scalars=None, vectors=None, textures=None):
         eal.delete_asset(path)
     mi = tools.create_asset(name, INST_ROOT, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     mel.set_material_instance_parent(mi, parent)
-    for k, v in (scalars or {}).items():
+    scalars = dict(scalars or {})
+    if textures is not None and parent.get_name() == "M_ArenaPBR" and "AO" not in textures:
+        # matière sans carte AO (métaux) : pas d'occlusion, sinon l'AO du sol (texture par défaut) s'y imprimerait
+        scalars["ForceAO"] = 0.0
+    for k, v in scalars.items():
         mel.set_material_instance_scalar_parameter_value(mi, k, float(v))
     for k, v in (vectors or {}).items():
         mel.set_material_instance_vector_parameter_value(mi, k, v)
@@ -245,7 +249,9 @@ def instance(name, parent, scalars=None, vectors=None, textures=None):
 
 
 def pbr_textures(tex):
-    return {"Albedo": tex["albedo"], "Normale": tex["normal"], "Rugosite": tex["rough"], "AO": tex["ao"]}
+    """Seules les cartes présentes : certaines matières CC0 n'ont pas d'AO (metal_plaques_rouille, porte_fer_forge)."""
+    names = {"albedo": "Albedo", "normal": "Normale", "rough": "Rugosite", "ao": "AO"}
+    return {param: tex[kind] for kind, param in names.items() if kind in tex}
 
 
 def build_instances(arena, render, pbr, emissive):
@@ -314,13 +320,13 @@ def build_instances(arena, render, pbr, emissive):
 # --------------------------------------------------------------------------------------------------------------------
 # 4. Carte
 # --------------------------------------------------------------------------------------------------------------------
-def build_map():
+def build_map(arena_data):
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     if eal.does_asset_exist(MAP_PATH):
         les.load_level(MAP_PATH)
         for actor in eas.get_all_level_actors():
-            if isinstance(actor, (unreal.BSArenaActor, unreal.PlayerStart)):
+            if isinstance(actor, (unreal.BSArenaActor, unreal.PlayerStart, unreal.NavMeshBoundsVolume)):
                 eas.destroy_actor(actor)
     else:
         les.new_level(MAP_PATH)
@@ -328,6 +334,17 @@ def build_map():
     arena.set_actor_label("Fonderie")
     start = eas.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(0, 0, 100), unreal.Rotator(0, 0, 0))
     start.set_actor_label("DepartHeros")
+    # Volume de navigation : sans lui, le mode « génération autour des invocateurs » ne crée aucune donnée de
+    # navigation (validation en jeu : nav_present = false). Il borne la cour + 10 m ; l'invocateur de
+    # ABSArenaActor décide toujours où les tuiles sont construites.
+    reach_cm = (arena_data["half"] + 10.0) * 100.0
+    nav = eas.spawn_actor_from_class(unreal.NavMeshBoundsVolume, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    nav.set_actor_label("NavigationCour")
+    half_extent = nav.get_actor_bounds(False)[1]  # brosse cubique par défaut de la fabrique de volumes
+    base = max(half_extent.x, 1.0)
+    nav.set_actor_scale3d(unreal.Vector(reach_cm / base, reach_cm / base, 1000.0 / max(half_extent.z, 1.0)))
+    report["nav_bounds_cm"] = [round(v, 1) for v in (nav.get_actor_bounds(False)[1].x, nav.get_actor_bounds(False)[1].y,
+                                                     nav.get_actor_bounds(False)[1].z)]
     les.save_current_level()
     report["map"] = MAP_PATH
 
@@ -340,7 +357,7 @@ def main():
     emissive = build_emissive_master()
     build_instances(arena, render, pbr, emissive)
     try:
-        build_map()
+        build_map(arena)
     except Exception as error:  # le rapport sort même si l'API des cartes a changé en 5.9
         report["errors"].append("carte : {}".format(error))
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)

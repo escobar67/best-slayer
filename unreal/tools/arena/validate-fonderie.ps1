@@ -29,12 +29,15 @@ if (-not $SkipBuild) {
 
 if (-not $SkipAssets) {
     Write-Host "== Matériaux PBR et carte L_Fonderie =="
-    & $EditorCmd $Project -run=pythonscript "-script=$Script" -unattended -stdout -FullStdOutLogOutput
+    & $EditorCmd $Project -run=pythonscript "-script=$Script" -AllowCommandletRendering -unattended -stdout -FullStdOutLogOutput
     if (-not (Test-Path (Join-Path (Split-Path $Project) "Content\BestSlayer\Maps\L_Fonderie.umap"))) {
         Write-Host "Carte absente après le commandlet : nouvel essai dans l'éditeur (-ExecutePythonScript)"
         & $Editor $Project "-ExecutePythonScript=$Script" -unattended | Out-Null
     }
     Get-Content (Join-Path $Saved "arena-build.json") -ErrorAction SilentlyContinue
+}
+if (-not (Test-Path (Join-Path (Split-Path $Project) "Content\BestSlayer\Maps\L_Fonderie.umap"))) {
+    throw "Carte L_Fonderie absente : voir l'erreur Python dans Saved\Logs\BestSlayer.log (la validation en jeu resterait bloquée)"
 }
 
 Write-Host "== Tests BestSlayer.Arena =="

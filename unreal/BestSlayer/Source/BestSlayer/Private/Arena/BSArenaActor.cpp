@@ -238,15 +238,18 @@ void ABSArenaActor::BuildCollisions()
 			FVector(I.Size.Z, I.Size.X, I.Size.Y) * 50.f, BSArenaSpace::YawToUnreal(I.RotDeg));
 	}
 
-	// Socles : cylindre de Godot → prisme convexe à 16 côtés
+	// Socles : cylindre de Godot → prisme convexe à 16 côtés, circonscrit comme FBSArenaNavigation
+	// (inscrit, il serait jusqu'à 5 cm plus étroit que le cylindre de Godot entre deux sommets)
+	const float Circumscribe = 1.f / FMath::Cos(PI / 16.f);
 	for (const FBSArenaPlinth& P : Layout.Plinths)
 	{
 		TArray<FVector> Hull;
 		const FVector Base = BSArenaSpace::GroundToUnreal(P.Pos);
+		const float Rc = P.Radius * 100.f * Circumscribe;
 		for (int32 k = 0; k < 16; ++k)
 		{
 			const float A = 2.f * PI * k / 16.f;
-			const FVector D(FMath::Cos(A) * P.Radius * 100.f, FMath::Sin(A) * P.Radius * 100.f, 0.f);
+			const FVector D(FMath::Cos(A) * Rc, FMath::Sin(A) * Rc, 0.f);
 			Hull.Add(Base + D);
 			Hull.Add(Base + D + FVector(0, 0, P.Height * 100.f));
 		}
@@ -300,9 +303,9 @@ void ABSArenaActor::BuildDecor()
 		if (I.Kind == TEXT("lingots"))
 		{
 			// trois lits de lingots croisés, du plus large au plus étroit
-			const int32 Layers = 3;
-			const float LayerH = S.Y / Layers;
-			for (int32 l = 0; l < Layers; ++l)
+			const int32 NumLayers = 3;
+			const float LayerH = S.Y / NumLayers;
+			for (int32 l = 0; l < NumLayers; ++l)
 			{
 				const bool bAlongX = l % 2 == 0;
 				const float Spread = (bAlongX ? S.Z : S.X) * (1.f - 0.18f * l);

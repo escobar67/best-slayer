@@ -445,7 +445,7 @@ FBSArenaNavigation::FBSArenaNavigation(const FBSArenaLayout& InLayout)
 			const double X = L.X * I.Size.X * 0.5, Z = L.Y * I.Size.Z * 0.5;
 			Poly.Add(I.Pos + FVector2D(X * C + Z * S, -X * S + Z * C));
 		}
-		Obstacles.Add({TEXT("îlot ") + I.Kind, Poly, I.Size.Y});
+		Obstacles.Add({TEXT("îlot ") + I.Kind, Poly, static_cast<float>(I.Size.Y)});
 	}
 }
 

@@ -6,7 +6,8 @@ namespace
 	 * Convention d'Unreal pour une face visible : normale = (B - A) ^ (C - A) dirigée vers l'observateur.
 	 * Si les captures montrent les faces retournées, mettre à true (un seul endroit à changer).
 	 */
-	constexpr bool bFlipWinding = false;
+	// Validé sur les captures du 2026-12-21 : à false, sol invisible et îlots vus de l'intérieur (faces retournées).
+	constexpr bool bFlipWinding = true;
 
 	/** UV en mètres par projection sur le plan le plus proche de la face, et tangente le long du U. */
 	void PlanarUV(const FVector& P, const FVector& N, FVector2D& OutUV, FVector& OutTangent)

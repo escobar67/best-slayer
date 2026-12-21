@@ -358,6 +358,13 @@ void ABSArenaProbeRunner::StartAgents(bool bCrossings)
 		A.GridPathLength = GridLen * 100.f;
 		if (A.Body.IsValid())
 		{
+			if (bCrossings)
+			{
+				// les 4 traversées, de même longueur et lancées ensemble, se croisent au centre au même instant ;
+				// sans évitement (désactivé pour rester déterministe) elles s'y bloqueraient l'une l'autre.
+				// Chaque traversée mesure l'arène seule : les agents s'ignorent, l'arène les bloque toujours.
+				A.Body->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+			}
 			A.Last = A.Body->GetActorLocation();
 			if (AAIController* Ctrl = Cast<AAIController>(A.Body->GetController()))
 			{
