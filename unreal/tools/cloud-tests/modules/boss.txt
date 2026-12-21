@@ -1,0 +1,4 @@
+# Base des boss : logique pure (BSBossLogic) et non-régression du tirage, des phases et du déséquilibre.
+# Fixture : modules/boss.fixture.sh (bosses.json). Shim : shim/BSGameDataTypes.generated.h.
+Private/Bosses/BSBossLogic.cpp
+Private/Tests/BSBossSharedTest.cpp
