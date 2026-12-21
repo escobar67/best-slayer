@@ -320,7 +320,7 @@ def build_map():
     if eal.does_asset_exist(MAP_PATH):
         les.load_level(MAP_PATH)
         for actor in eas.get_all_level_actors():
-            if isinstance(actor, (unreal.BSArenaActor, unreal.PlayerStart)):
+            if isinstance(actor, (unreal.BSArenaActor, unreal.PlayerStart, unreal.TargetPoint)):
                 eas.destroy_actor(actor)
     else:
         les.new_level(MAP_PATH)
@@ -328,6 +328,11 @@ def build_map():
     arena.set_actor_label("Fonderie")
     start = eas.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(0, 0, 100), unreal.Rotator(0, 0, 0))
     start.set_actor_label("DepartHeros")
+    # porte de forge : point d'arrivée du boss (BossSpawnPoint de la boucle de vagues), tourné vers la cour
+    door = arena.get_boss_door()
+    point = eas.spawn_actor_from_class(unreal.TargetPoint, door.translation, door.rotation.rotator())
+    point.set_actor_label("PorteBoss")
+    point.tags = [unreal.Name("PorteBoss")]
     les.save_current_level()
     report["map"] = MAP_PATH
 
