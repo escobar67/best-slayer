@@ -1,6 +1,7 @@
 #include "Enemies/BSEnemyBase.h"
 
 #include "BestSlayer.h"
+#include "Combat/BSCombatMath.h"
 #include "Combat/BSEnemyHit.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -381,6 +382,19 @@ void ABSEnemyBase::Blast(const FVector& Center, float RadiusCm, float Damage, bo
 			HitHero(Actor, Damage, KnockbackMS, Center, true);
 		}
 	}
+}
+
+int32 ABSEnemyBase::ReceiveHeroHit(const FBSHitPacket& Packet)
+{
+	if (!CanReceiveHeroHit())
+	{
+		return 0;
+	}
+	// F1 (combat_math.gd) : armure de l'ennemi, critique tiré par le héros. From est en m dans le monde Unreal.
+	const int32 Final = BSCombatMath::ResolveDamage(Packet.BaseDamage, Packet.DamageStat, Packet.bCrit, Packet.CritDamage, 0.f, Data.Armor, Packet.bPhysical);
+	const float Applied = ApplyResolvedHit(static_cast<float>(Final), Packet.Knockback, Packet.From * BSUnits::CmPerMeter, Packet.bArea,
+		Packet.Source.Get());
+	return FMath::RoundToInt(Applied);
 }
 
 float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVector& From, bool bArea, AActor* Source)

@@ -1,5 +1,7 @@
 #include "Enemies/BSEnemyRules.h"
 
+#include "Combat/BSCombatMath.h"
+
 bool BSEnemyRules::CanTransition(EBSEnemyPhase From, EBSEnemyPhase To)
 {
 	using P = EBSEnemyPhase;
@@ -41,7 +43,8 @@ bool BSEnemyRules::Interrupts(bool bInWindup, float Knockback, float KnockbackRe
 	{
 		return false;
 	}
-	return Knockback * (1.f - KnockbackResist) >= Threshold;
+	// Même recul effectif que le combat (BSCombatMath::EffectiveKnockback : résistance bornée à 0,8).
+	return BSCombatMath::EffectiveKnockback(Knockback, KnockbackResist) >= Threshold;
 }
 
 float BSEnemyRules::ShieldMultiplier(const FVector& Forward, const FVector& ToSource, bool bIsArea, bool bLowered, float HalfAngleDeg, float Reduction)

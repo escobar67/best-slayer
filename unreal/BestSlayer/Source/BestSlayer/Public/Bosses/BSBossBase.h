@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Bosses/BSBossLogic.h"
+#include "Combat/BSHittable.h"
 #include "CoreMinimal.h"
 #include "Data/BSGameDataTypes.h"
 #include "GameFramework/Character.h"
@@ -78,12 +79,18 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FBSBossRequestAdds, ABSBossBase*,
  * (bosses.json > adaptive, habitudes d'esquive du héros), à brancher sur le combat du Fantassin à la fusion.
  */
 UCLASS(Abstract)
-class BESTSLAYER_API ABSBossBase : public ACharacter
+class BESTSLAYER_API ABSBossBase : public ACharacter, public IBSHittable
 {
 	GENERATED_BODY()
 
 public:
 	ABSBossBase();
+
+	/** Coup du héros : F1 (sans armure de base, le boss ne recule pas), puis ApplyResolvedHit avec l'étiquette du kit. */
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual bool CanReceiveHeroHit() const override { return !IsInvulnerableNow(); }
+	/** Étiquette de déséquilibre d'un coup du Fantassin (finisher, combo… ; absente de bosses.json = gain_normal). */
+	static FName StaggerTagOf(EBSHitTag Tag);
 
 	/** Clé dans bosses.json. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Boss")

@@ -3,6 +3,7 @@
 #include "Bosses/BSBossBase.h"
 
 #include "BestSlayer.h"
+#include "Combat/BSCombatMath.h"
 #include "Combat/BSEnemyHit.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -347,6 +348,30 @@ float ABSBossBase::BossDamage(float Base) const
 }
 
 // --- Dégâts reçus, phases, déséquilibre ----------------------------------------------------------------------------
+
+FName ABSBossBase::StaggerTagOf(EBSHitTag Tag)
+{
+	switch (Tag)
+	{
+	case EBSHitTag::Finisher: return TEXT("finisher");
+	case EBSHitTag::Moulinet: return TEXT("moulinet");
+	case EBSHitTag::DashAttack: return TEXT("estoc_charge"); // hero_moves.gd
+	case EBSHitTag::PlungeStab: return TEXT("plunge");
+	case EBSHitTag::PlungeWave: return TEXT("plunge"); // hero_plunge.gd : même étiquette
+	default: return TEXT("combo");
+	}
+}
+
+int32 ABSBossBase::ReceiveHeroHit(const FBSHitPacket& Packet)
+{
+	if (!CanReceiveHeroHit())
+	{
+		return 0;
+	}
+	// F1 (combat_math.gd) ; recul ignoré : knockback_resist 1 pour les boss (boss_base.gd). From est en m.
+	const int32 Final = BSCombatMath::ResolveDamage(Packet.BaseDamage, Packet.DamageStat, Packet.bCrit, Packet.CritDamage, 0.f, 0.f, Packet.bPhysical);
+	return FMath::RoundToInt(ApplyResolvedHit(static_cast<float>(Final), Packet.From * BSUnits::CmPerMeter, StaggerTagOf(Packet.Tag), Packet.Source.Get()));
+}
 
 float ABSBossBase::ApplyResolvedHit(float Damage, const FVector& From, FName Tag, AActor* Source)
 {

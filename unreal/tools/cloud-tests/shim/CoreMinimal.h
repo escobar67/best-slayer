@@ -1,0 +1,131 @@
+// Remplaçant minimal de CoreMinimal.h d'Unreal pour compiler la LOGIQUE PURE du combat avec g++ dans le cloud
+// (pas d'Unreal dans la VM). Seuls les types et fonctions utilisés par Source/BestSlayer/*/Combat/BS*.h (hors
+// composant et lecture JSON) sont imités. Ce n'est PAS une référence de l'API Unreal : la vraie compilation se fait
+// sur le PC (unreal/tools/build-and-test.ps1).
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <initializer_list>
+#include <set>
+#include <string>
+#include <vector>
+
+#define BESTSLAYER_API
+#define TEXT(x) x
+
+/** Chaîne minimale (FString d'Unreal) : juste ce que la logique de combat utilise. */
+class FString
+{
+public:
+	FString() = default;
+	FString(const char* S) : Str(S ? S : "") {}
+	bool IsEmpty() const { return Str.empty(); }
+	bool operator==(const FString& O) const { return Str == O.Str; }
+	bool operator!=(const FString& O) const { return Str != O.Str; }
+private:
+	std::string Str;
+};
+#ifndef PI
+#define PI 3.1415926535897932f
+#endif
+
+using int32 = int32_t;
+using int64 = int64_t;
+using uint8 = uint8_t;
+using uint64 = uint64_t;
+
+struct FMath
+{
+	template <typename T> static T Max(T A, T B) { return A > B ? A : B; }
+	template <typename T> static T Min(T A, T B) { return A < B ? A : B; }
+	template <typename T> static T Clamp(T V, T Lo, T Hi) { return V < Lo ? Lo : (V > Hi ? Hi : V); }
+	template <typename T> static T Abs(T V) { return V < 0 ? -V : V; }
+	template <typename T> static T Square(T V) { return V * V; }
+	static int32 RoundToInt(float V) { return static_cast<int32>(std::floor(V + 0.5f)); }
+	static int32 CeilToInt(float V) { return static_cast<int32>(std::ceil(V)); }
+	static float Sin(float V) { return std::sin(V); }
+	static float Cos(float V) { return std::cos(V); }
+	static float Atan2(float Y, float X) { return std::atan2(Y, X); }
+	static float Acos(float V) { return std::acos(V); }
+	static float Asin(float V) { return std::asin(V); }
+	static float Sqrt(float V) { return std::sqrt(V); }
+	static float Exp(float V) { return std::exp(V); }
+	static float DegreesToRadians(float D) { return D * PI / 180.f; }
+	static float RadiansToDegrees(float R) { return R * 180.f / PI; }
+	static float UnwindDegrees(float A)
+	{
+		while (A > 180.f) A -= 360.f;
+		while (A < -180.f) A += 360.f;
+		return A;
+	}
+};
+
+struct FVector
+{
+	double X = 0, Y = 0, Z = 0;
+	FVector() = default;
+	FVector(double InX, double InY, double InZ) : X(InX), Y(InY), Z(InZ) {}
+	static const FVector ZeroVector;
+	FVector operator+(const FVector& O) const { return {X + O.X, Y + O.Y, Z + O.Z}; }
+	FVector operator-(const FVector& O) const { return {X - O.X, Y - O.Y, Z - O.Z}; }
+	FVector operator-() const { return {-X, -Y, -Z}; }
+	FVector operator*(double S) const { return {X * S, Y * S, Z * S}; }
+	FVector operator/(double S) const { return {X / S, Y / S, Z / S}; }
+	FVector& operator+=(const FVector& O) { X += O.X; Y += O.Y; Z += O.Z; return *this; }
+	double Size() const { return std::sqrt(X * X + Y * Y + Z * Z); }
+	double SizeSquared() const { return X * X + Y * Y + Z * Z; }
+	FVector GetSafeNormal() const { const double S = Size(); return S < 1e-8 ? FVector() : *this / S; }
+	FVector GetSafeNormal2D() const { return FVector(X, Y, 0).GetSafeNormal(); }
+	FVector GetClampedToMaxSize(double M) const { const double S = Size(); return S > M && S > 0 ? *this * (M / S) : *this; }
+	bool IsNearlyZero(double Tol = 1e-4) const { return std::fabs(X) <= Tol && std::fabs(Y) <= Tol && std::fabs(Z) <= Tol; }
+};
+inline const FVector FVector::ZeroVector = FVector();
+inline FVector operator*(double S, const FVector& V) { return V * S; }
+
+struct FVector2D
+{
+	double X = 0, Y = 0;
+	FVector2D() = default;
+	FVector2D(double InX, double InY) : X(InX), Y(InY) {}
+	FVector2D operator*(double S) const { return {X * S, Y * S}; }
+	double Size() const { return std::sqrt(X * X + Y * Y); }
+	double SizeSquared() const { return X * X + Y * Y; }
+	FVector2D GetSafeNormal() const { const double S = Size(); return S < 1e-8 ? FVector2D() : FVector2D(X / S, Y / S); }
+};
+
+template <typename T>
+class TArray
+{
+public:
+	TArray() = default;
+	TArray(std::initializer_list<T> L) : V(L) {}
+	int32 Num() const { return static_cast<int32>(V.size()); }
+	void Add(const T& X) { V.push_back(X); }
+	T& AddDefaulted_GetRef() { V.emplace_back(); return V.back(); }
+	void Reset() { V.clear(); }
+	bool IsValidIndex(int32 I) const { return I >= 0 && I < Num(); }
+	template <typename P> int32 RemoveAll(P Pred) { const auto N = V.size(); V.erase(std::remove_if(V.begin(), V.end(), Pred), V.end()); return static_cast<int32>(N - V.size()); }
+	bool Contains(const T& X) const { return std::find(V.begin(), V.end(), X) != V.end(); }
+	T& operator[](int32 I) { return V[I]; }
+	const T& operator[](int32 I) const { return V[I]; }
+	auto begin() { return V.begin(); }
+	auto end() { return V.end(); }
+	auto begin() const { return V.begin(); }
+	auto end() const { return V.end(); }
+private:
+	std::vector<T> V;
+};
+
+template <typename T>
+class TSet
+{
+public:
+	bool Contains(const T& X) const { return S.count(X) > 0; }
+	void Add(const T& X) { S.insert(X); }
+	void Reset() { S.clear(); }
+	int32 Num() const { return static_cast<int32>(S.size()); }
+private:
+	std::set<T> S;
+};

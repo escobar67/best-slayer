@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Combat/BSHittable.h"
 #include "CoreMinimal.h"
 #include "Data/BSGameDataTypes.h"
 #include "Enemies/BSEnemyRules.h"
@@ -20,12 +21,16 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyDied, ABSEnemyBase*, Enemy,
  * Présentation (animations, VFX, sons) : événements OnPhaseChanged / BP_OnTelegraph, branchés dans les Blueprints.
  */
 UCLASS(Abstract)
-class BESTSLAYER_API ABSEnemyBase : public ACharacter
+class BESTSLAYER_API ABSEnemyBase : public ACharacter, public IBSHittable
 {
 	GENERATED_BODY()
 
 public:
 	ABSEnemyBase();
+
+	/** Coup du héros (combat du Fantassin) : F1 avec l'armure de enemies.json, puis ApplyResolvedHit. */
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual bool CanReceiveHeroHit() const override { return !IsDead() && Phase != EBSEnemyPhase::Spawn; }
 
 	/** Id du type dans enemies.json > types (faucheur, tank, petard). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Ennemi")
