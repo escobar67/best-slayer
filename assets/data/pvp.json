@@ -458,8 +458,8 @@
 			"revive": {"per_round": 1, "lock_after_s": 30.0, "channel_s": 2.0, "radius_m": 2.0, "hp_share": 0.5, "invuln_s": 1.0, "hit_pause_s": 0.75},
 			"_doc_gardien": "Gardien de la Faille : un Tank élite neutre sort à edge_inset_m m en deçà du bord de la Faille à at_s (PV x health_mult). L'équipe qui l'achève gagne +damage_add aux dégâts pendant duration_s s. Ni XP ni butin. Retiré à la fin de la manche.",
 			"gardien": {"at_s": 10.0, "type": "tank", "wave": 3, "health_mult": 1.2, "edge_inset_m": 8.0, "damage_add": 0.15, "duration_s": 12.0},
-			"_doc_offers": "Offres entre deux manches : first avant la manche 1, puis winner / loser / draw. Pas de bonus au perdant (revue systèmes : sinon gagner tôt est puni). Pas d'offre de montée de niveau dans ce mode.",
-			"offers": {"first": 2, "winner": 1, "loser": 1, "draw": 1},
+			"_doc_offers": "Offres entre deux manches : first avant la manche 1, puis winner / loser / draw. Pas de bonus au perdant (revue systèmes : sinon gagner tôt est puni). Pas d'offre de niveau. shared_rarity : une rareté par préparation pour les 4 joueurs ; rerolls : relances par match.",
+			"offers": {"first": 2, "winner": 1, "loser": 1, "draw": 1, "shared_rarity": true, "rerolls": 1},
 			"_doc_bots": "Bots du duel (manches_bot_pilot.gd) : vont vers le héros adverse le plus faible, restent dans la Faille, prennent la Braise quand elle brûle, relèvent un allié.",
 			"bots": {"think_every_s": 0.25, "focus_low_hp": 1.5, "braise_weight": 1.2, "rift_margin_m": 2.5, "retreat_hp": 0.25, "combat": {"range_share": 0.8, "default_range": 2.4, "attack_every_s": 0.3, "skill_every_s": 4.0, "ultimate_every_s": 7.0, "dash_gap": 8.0, "dash_every_s": 3.0}, "move": {"avoid_margin": 1.0, "stuck_s": 0.8, "stuck_dist": 0.4, "unstick_s": 0.5}},
 			"colors": {"ally": "#BCD0E6", "enemy": "#E8A25A"}

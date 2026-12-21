@@ -172,3 +172,13 @@ func test_standing_outside_the_rift_hurts() -> void:
 		await get_tree().physics_frame
 	assert_float(float(blue.get("health"))).is_less(hp)
 	assert_array(catcher.errors).is_empty()
+
+
+## Revue AAA 2026-12-21 : même rareté imposée aux quatre joueurs pendant la préparation, une seule relance par match.
+func test_shop_shares_one_rarity_and_one_reroll() -> void:
+	var pair := await _start()
+	var server: Node = pair[0]
+	await _until(pair[1], Director.Phase.INTRO)
+	var rank := int(server.get("pvp_offer_rank"))
+	assert_int(rank).is_greater_equal(0)
+	assert_int(int(server.get("rerolls").call("remaining", 1, false))).is_equal(1)

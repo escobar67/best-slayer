@@ -93,6 +93,9 @@ var _pvp_revive := {}
 var pvp_revive_gate: Callable
 ## Faux = une montée de niveau ne réserve plus d'offre (Manches de la Faille : offres entre deux manches seulement).
 var level_offers := true
+## Manches de la Faille (revue AAA 2026-12-21) : rareté imposée aux offres de niveau PvP tirées pendant la préparation,
+## la même pour les quatre joueurs (indice dans `PvpItems.RARITIES`) ; −1 : rareté tirée comme d'habitude.
+var pvp_offer_rank := -1
 ## Équipe gagnante de la partie de PvP finie (« » : nul, ou partie non décidée / hors PvP).
 var pvp_winner := ""
 ## Débordement : motif de la fin (« fanal », « timeout »), envoyé aux invités avec l'équipe gagnante (lot 10).
@@ -1183,7 +1186,7 @@ func _roll_pvp_offer(slot: int, hero: Node, stream: String, count: int, full_off
 		"team_size": _pvp_team_size(hero), "pity_misses": int(_pity_misses.get(slot, 0)),
 		"pity_after": int(progression.get("pity_after_offers", 0)),
 		"special_misses": int(_pvp_special_misses.get(slot, 0)), "kit_items": kit,
-		"kit_chance": float(progression.get("kit_offer_chance", 0.0))})
+		"kit_chance": float(progression.get("kit_offer_chance", 0.0)), "rank": pvp_offer_rank})
 	var items: Array = drawn["items"]
 	if not full_offer:
 		return items.slice(maxi(items.size() - count, 0))

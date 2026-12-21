@@ -28,6 +28,7 @@ const MatchStats := preload("res://src/gameplay/pvp/pvp_match_stats.gd")
 const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 const FailleRing := preload("res://src/gameplay/pvp/faille_ring.gd")
 const BraiseCentre := preload("res://src/gameplay/pvp/braise_centre.gd")
+const PvpItems := preload("res://src/gameplay/items/pvp_items.gd")
 
 enum Phase { SHOP, INTRO, FIGHT, OUTRO, OVER }
 
@@ -319,6 +320,17 @@ func _begin_shop() -> void:
 	_clear_monsters()
 	_clear_gardien_buff()
 	_reset_heroes(false)
+	# Offres équitables (revue AAA 2026-12-21, modèle : Arena de LoL) : une rareté par préparation, tirée dans le flux
+	# commun « rift », la même pour les quatre joueurs ; les cartes restent propres à chacun.
+	if played == 0 and is_instance_valid(server):
+		# Relances d'offres du match (revue AAA : la chance ne décide pas d'une manche courte) ; posées au premier tour,
+		# après la remise à zéro du serveur au lancement
+		var rr := int((cfg.get("offers", {}) as Dictionary).get("rerolls", -1))
+		var reroll_state: Variant = server.get("rerolls")
+		if rr >= 0 and reroll_state != null:
+			reroll_state.call("reset", rr)
+	if bool((cfg.get("offers", {}) as Dictionary).get("shared_rarity", false)) and is_instance_valid(server):
+		server.set("pvp_offer_rank", PvpItems._roll_rank(Rng.stream("rift"), PvpItems.catalog()))
 	for h: Node in team_heroes("rouge") + team_heroes("bleu"):
 		var slot := int(server.call("slot_of_hero", h))
 		var team := team_of(h)
