@@ -1,0 +1,473 @@
+// Tests de la logique pure des sons et de la musique (BestSlayer.Audio.*) : cloud (g++) et Unreal (PC).
+// Données réelles du jeu : BSAudioTestData (audio.json, heroes/fantassin.json, arena_maps.json).
+
+#include "Audio/BSAudioRules.h"
+#include "Audio/BSMusicMixer.h"
+#include "Audio/BSMusicModel.h"
+#include "Audio/BSVoiceModel.h"
+#include "BSAudioTestData.h"
+#include "BSTestMacros.h"
+
+#if WITH_DEV_AUTOMATION_TESTS || defined(BS_CLOUD_TESTS)
+
+// --- Voix (R3, CA-02) ------------------------------------------------------------------------------------------------
+
+BS_TEST(FBSAudioVoiceLimitTest, "BestSlayer.Audio.Voix.LimiteParSonEtGlobale")
+{
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	BS_EQ("48 voix (audio.json)", Cfg.MaxVoices, 48);
+	BS_EQ("4 par son", Cfg.MaxPerSound, 4);
+	FBSVoiceModel V(Cfg.MaxVoices, Cfg.MaxPerSound);
+	// CA-02 : 20 Pétards explosent au même tick → au plus 4 explosions
+	for (int32 I = 0; I < 20; ++I)
+	{
+		V.Request(TEXT("petard_explosion"), 2, 1000);
+	}
+	BS_EQ("4 explosions", V.CountOf(TEXT("petard_explosion")), 4);
+	// 44 autres sons P3 : la limite globale de 48 est atteinte
+	const TCHAR* Names[] = {TEXT("hit_a"), TEXT("hit_b"), TEXT("hit_c"), TEXT("hit_d"), TEXT("hit_e"), TEXT("hit_f"),
+		TEXT("hit_g"), TEXT("hit_h"), TEXT("hit_i"), TEXT("hit_j"), TEXT("hit_k"), TEXT("hit_l"), TEXT("hit_m"), TEXT("hit_n")};
+	for (int32 I = 0; I < 56; ++I)
+	{
+		V.Request(Names[I % 14], 3, 1000 + I);
+	}
+	BS_EQ("limite globale atteinte", V.Count(), 48);
+	// Un P4 est refusé quand tout est plein de sons plus importants
+	const int32 Before = V.Count();
+	const FBSVoiceRequest P4 = V.Request(TEXT("gem"), 4, 2000);
+	BS_TRUE("P4 refusé", !P4.bOk || V.Count() <= Before);
+	// Un télégraphe de boss simultané est joué (un P1 n'est jamais refusé)
+	const FBSVoiceRequest P1 = V.Request(TEXT("telegraph_contremaitre"), 1, 2000);
+	BS_TRUE("le P1 joue", P1.bOk);
+	BS_PASS;
+}
+
+BS_TEST(FBSAudioVoiceStealTest, "BestSlayer.Audio.Voix.VolDeLaMoinsImportante")
+{
+	FBSVoiceModel V(3, 4);
+	const FBSVoiceRequest A = V.Request(TEXT("gem"), 4, 10);
+	V.Request(TEXT("hit"), 3, 20);
+	V.Request(TEXT("hurt"), 2, 30);
+	// Pleine : un P2 vole le P4 (le moins important)
+	const FBSVoiceRequest R = V.Request(TEXT("hurt2"), 2, 40);
+	BS_TRUE("acceptée", R.bOk);
+	BS_EQ("une voix coupée", R.Stop.Num(), 1);
+	BS_TRUE("c'est la gemme", R.Stop.Num() == 1 && R.Stop[0] == A.Id);
+	BS_FALSE("gemme libérée", V.HasVoice(A.Id));
+	// Les P1 ne sont jamais volés : 3 P1, puis un P1 de plus dépasse la limite
+	FBSVoiceModel W(2, 4);
+	W.Request(TEXT("t1"), 1, 0);
+	W.Request(TEXT("t2"), 1, 0);
+	BS_FALSE("un P3 ne vole pas un P1", W.Request(TEXT("hit"), 3, 1).bOk);
+	BS_TRUE("un P1 passe quand même", W.Request(TEXT("t3"), 1, 1).bOk);
+	BS_EQ("3 voix au-delà de la limite", W.Count(), 3);
+	// Par son : un son moins important que la plus ancienne instance est refusé
+	FBSVoiceModel S(48, 1);
+	S.Request(TEXT("x"), 2, 0);
+	BS_FALSE("P3 refusé derrière un P2 du même son", S.Request(TEXT("x"), 3, 1).bOk);
+	BS_TRUE("P2 remplace", S.Request(TEXT("x"), 2, 2).bOk);
+	BS_EQ("toujours 1", S.CountOf(TEXT("x")), 1);
+	BS_PASS;
+}
+
+// --- Variation (R4, CA-04) -------------------------------------------------------------------------------------------
+
+BS_TEST(FBSAudioVariationTest, "BestSlayer.Audio.Variation.JamaisDeuxFoisLaMeme")
+{
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	const FBSSoundEventDef* Swing = Cfg.FindEvent(TEXT("fantassin_swing"));
+	BS_TRUE("fantassin_swing déclaré", Swing != nullptr);
+	const int32 N = Swing ? Swing->Files.Num() : 4;
+	int32 Last = -1;
+	TArray<int32> Seen;
+	for (int32 K = 0; K < 10; ++K)
+	{
+		const float U = static_cast<float>((K * 37) % 100) / 100.f;   // suite fixe (déterministe)
+		const int32 I = FBSVoiceModel::PickVariant(N, Last, U);
+		BS_TRUE("dans les bornes", I >= 0 && I < N);
+		BS_TRUE("jamais la précédente", I != Last);
+		if (!Seen.Contains(I)) Seen.Add(I);
+		Last = I;
+	}
+	BS_TRUE("au moins 3 variantes sur 10 coups (CA-04)", Seen.Num() >= 3);
+	BS_EQ("une seule variante : 0", FBSVoiceModel::PickVariant(1, 0, 0.9f), 0);
+	// Hauteur : 1 ± pitch_var (0,09 sur l'impact du Fantassin) ; volume ± volume_variation_db / 2 (fidèle au Godot)
+	const FBSSoundEventDef* Impact = Cfg.FindEvent(TEXT("fantassin_impact"));
+	BS_NEAR("pitch_var propre", Impact ? FBSAudioRules::PitchVarOf(Cfg, *Impact) : 0.f, 0.09f, 1e-5);
+	BS_NEAR("pitch_variation commun", Swing ? FBSAudioRules::PitchVarOf(Cfg, *Swing) : 0.f, Cfg.PitchVariation, 1e-6);
+	BS_NEAR("hauteur max", FBSVoiceModel::VariationPitch(1.f, 0.09f), 1.09f, 1e-5);
+	BS_NEAR("hauteur bornée", FBSVoiceModel::VariationPitch(-3.f, 0.09f), 0.91f, 1e-5);
+	BS_NEAR("volume ±1 dB pour 2 dB", FBSVoiceModel::VariationVolumeDb(1.f, Cfg.VolumeVariationDb), Cfg.VolumeVariationDb * 0.5f, 1e-5);
+	BS_PASS;
+}
+
+BS_TEST(FBSAudioDedupTest, "BestSlayer.Audio.Voix.DoublonDuMemeCoup")
+{
+	FBSVoiceModel V;
+	const FVector Here(100.0, 0.0, 0.0);
+	V.NoteStarted(TEXT("fantassin_impact"), true, Here, 1000);
+	BS_TRUE("même coup, 1 m plus loin", V.IsDuplicate(TEXT("fantassin_impact"), true, FVector(200.0, 0.0, 0.0), 1020, 40, 150.f));
+	BS_FALSE("trop loin", V.IsDuplicate(TEXT("fantassin_impact"), true, FVector(400.0, 0.0, 0.0), 1020, 40, 150.f));
+	BS_FALSE("trop tard", V.IsDuplicate(TEXT("fantassin_impact"), true, Here, 1040, 40, 150.f));
+	BS_FALSE("un autre son", V.IsDuplicate(TEXT("hit"), true, Here, 1010, 40, 150.f));
+	V.NoteStarted(TEXT("card_pick"), false, FVector::ZeroVector, 0);
+	BS_TRUE("sans position", V.IsDuplicate(TEXT("card_pick"), false, FVector::ZeroVector, 10, 40, 150.f));
+	BS_FALSE("l'un avec, l'autre sans", V.IsDuplicate(TEXT("card_pick"), true, Here, 10, 40, 150.f));
+	BS_PASS;
+}
+
+// --- Ducking (R2, CA-03) et atténuation (F2) -------------------------------------------------------------------------
+
+BS_TEST(FBSAudioDuckTest, "BestSlayer.Audio.Mixage.DuckingDuTelegrapheDeBoss")
+{
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	const FBSSoundEventDef* Tel = Cfg.FindEvent(FBSAudioRules::BossTelegraphEvent(Cfg, TEXT("contremaitre")));
+	BS_TRUE("télégraphe du Contremaître déclaré", Tel != nullptr);
+	FBSVoiceModel V;
+	BS_NEAR("rien avant", V.DuckDb(0, Cfg.DuckDb), 0.f, 1e-6);
+	if (Tel && FBSAudioRules::Ducks(Tel->Duck, true))
+	{
+		V.StartDuck(1000, static_cast<int64>(Cfg.DuckHoldS * 1000.f));
+	}
+	BS_NEAR("−4 dB pendant (CA-03)", V.DuckDb(1500, Cfg.DuckDb), -4.f, 1e-6);
+	BS_NEAR("revient après", V.DuckDb(2001, Cfg.DuckDb), 0.f, 1e-6);
+	// Le ducking touche les P4 et la musique, jamais les autres sons
+	FBSSoundEventDef P4;
+	P4.Priority = 4;
+	FBSSoundEventDef P3;
+	P3.Priority = 3;
+	BS_NEAR("P4 baissé", FBSAudioRules::FinalVolumeDb(Cfg, P4, 0.f, 0.f, -4.f), -4.f, 1e-5);
+	BS_NEAR("P3 intact", FBSAudioRules::FinalVolumeDb(Cfg, P3, 0.f, 0.f, -4.f), 0.f, 1e-5);
+	// Musique : la couche jouée baisse de 4 dB
+	FBSMusicMixer Mix;
+	Mix.AddTheme(TEXT("boss_contremaitre"), EBSMusicMode::Single, 120.f, true);
+	const float Full[3] = {1.f, 1.f, 1.f};
+	Mix.Request(Cfg.Music, TEXT("boss_contremaitre"), Full);
+	for (int32 K = 0; K < 200; ++K) Mix.Tick(Cfg.Music, 1.f / 60.f, 0.f, 0.f);
+	const float Normal = Mix.LayerDb(0, 0);
+	Mix.Tick(Cfg.Music, 1.f / 60.f, -4.f, 0.f);
+	BS_NEAR("musique −4 dB", Mix.LayerDb(0, 0) - Normal, -4.f, 1e-3);
+	// Ducking « boss » : pas de boss présent, pas de ducking
+	BS_FALSE("sans boss", FBSAudioRules::Ducks(EBSDuckRule::BossOnly, false));
+	BS_PASS;
+}
+
+BS_TEST(FBSAudioAttenuationTest, "BestSlayer.Audio.Mixage.AttenuationF2")
+{
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	const float F = Cfg.SpatialFullM, S = Cfg.SpatialSilentM, P = Cfg.SpatialP1FloorDb;
+	BS_NEAR("plein à 5 m", FBSVoiceModel::AttenuationDb(5.f, 3, F, S, P), 0.f, 1e-5);
+	BS_NEAR("moitié de l'amplitude à 22,5 m", FBSVoiceModel::AttenuationDb(22.5f, 3, F, S, P), -6.0206f, 1e-3);
+	BS_NEAR("silence à 40 m", FBSVoiceModel::AttenuationDb(40.f, 3, F, S, P), -80.f, 1e-5);
+	BS_NEAR("P1 jamais sous −18 dB", FBSVoiceModel::AttenuationDb(60.f, 1, F, S, P), -18.f, 1e-5);
+	FBSSoundEventDef Door;
+	Door.bHasFloorDb = true;
+	Door.FloorDb = -3.f;
+	BS_NEAR("plancher d'un son de mise en scène", FBSAudioRules::DistanceFloorDb(-80.f, Door), -3.f, 1e-6);
+	BS_PASS;
+}
+
+// --- Choix des sons (tables d'audio.json) ----------------------------------------------------------------------------
+
+BS_TEST(FBSAudioTablesTest, "BestSlayer.Audio.Choix.ParTypeEtParBoss")
+{
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	BS_TRUE("préparation du Tank", FBSAudioRules::TelegraphEvent(Cfg, TEXT("tank")) == FString(TEXT("telegraph_tank")));
+	BS_TRUE("type inconnu : générique", FBSAudioRules::TelegraphEvent(Cfg, TEXT("inconnu")) == FString(TEXT("telegraph")));
+	BS_TRUE("mort du Faucheur", FBSAudioRules::DeathEvent(Cfg, TEXT("faucheur")) == FString(TEXT("enemy_faucheur_death")));
+	BS_TRUE("mort générique", FBSAudioRules::DeathEvent(Cfg, TEXT("inconnu")) == Cfg.CombatEvents.Get(TEXT("killed")));
+	BS_TRUE("tir du Tireur", FBSAudioRules::ShotEvent(Cfg, TEXT("tireur")) == FString(TEXT("enemy_tireur_shot")));
+	BS_TRUE("le Faucheur ne tire pas", FBSAudioRules::ShotEvent(Cfg, TEXT("faucheur")).IsEmpty());
+	BS_TRUE("voix du Contremaître", FBSAudioRules::BossVocalEvent(Cfg, TEXT("contremaitre")) == FString(TEXT("voc_contremaitre")));
+	TArray<FString> Layers;
+	FBSAudioRules::ImpactLayers(Cfg, EBSImpactTarget::Enemy, TEXT("tank"), false, true, 12, Layers);
+	BS_EQ("2 couches sur le Tank", Layers.Num(), 2);
+	FBSAudioRules::ImpactLayers(Cfg, EBSImpactTarget::Boss, TEXT("contremaitre"), false, true, 12, Layers);
+	BS_EQ("matière du boss", Layers.Num(), 1);
+	FBSAudioRules::ImpactLayers(Cfg, EBSImpactTarget::Enemy, TEXT("tank"), true, true, 12, Layers);
+	BS_EQ("coup doux : rien", Layers.Num(), 0);
+	FBSAudioRules::ImpactLayers(Cfg, EBSImpactTarget::Enemy, TEXT("tank"), false, true, 0, Layers);
+	BS_EQ("sans dégâts : rien", Layers.Num(), 0);
+	FBSAudioRules::ImpactLayers(Cfg, EBSImpactTarget::Hero, TEXT("fantassin"), false, false, 12, Layers);
+	BS_EQ("héros touché : rien", Layers.Num(), 0);
+	BS_TRUE("feu", FBSAudioRules::DamageTypeEvent(Cfg, TEXT("feu")) == FString(TEXT("impact_feu")));
+	BS_TRUE("la foudre attend son son", FBSAudioRules::DamageTypeEvent(Cfg, TEXT("foudre")).IsEmpty());
+	BS_TRUE("ambiance de La Fonderie déclarée", Cfg.HasEvent(BSAudioTestData::FonderieAmbience()));
+	BS_TRUE("esquive lue déclarée", Cfg.HasEvent(BSAudioTestData::ReadDodgeSound()));
+	BS_PASS;
+}
+
+BS_TEST(FBSAudioCoverageTest, "BestSlayer.Audio.Choix.TelegraphesDistinctsCA06")
+{
+	// CA-06 : chaque ennemi et boss de la mini-version a sa préparation, aucun fichier partagé entre deux types
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	const TCHAR* Enemies[] = {TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard")};
+	TArray<FString> Files;
+	TArray<FString> Events;
+	for (const TCHAR* E : Enemies)
+	{
+		Events.Add(FBSAudioRules::TelegraphEvent(Cfg, E));
+	}
+	Events.Add(FBSAudioRules::BossTelegraphEvent(Cfg, TEXT("contremaitre")));
+	for (const FString& Id : Events)
+	{
+		const FBSSoundEventDef* Ev = Cfg.FindEvent(Id);
+		BS_TRUE("préparation déclarée", Ev != nullptr && Ev->Files.Num() > 0);
+		BS_TRUE("préparation en P1", Ev != nullptr && Ev->Priority == 1);
+		if (Ev == nullptr) continue;
+		for (const FString& F : Ev->Files)
+		{
+			BS_FALSE("fichier non partagé", Files.Contains(F));
+			Files.Add(F);
+		}
+	}
+	// Toute entrée d'une table renvoie à un événement déclaré (ou est vide : son pas encore produit)
+	const FBSStringTable* Tables[] = {&Cfg.EnemyTelegraphs, &Cfg.EnemyDeaths, &Cfg.EnemyShots, &Cfg.EnemyVocals,
+		&Cfg.BossTelegraphs, &Cfg.BossVocals, &Cfg.CombatEvents};
+	for (const FBSStringTable* T : Tables)
+	{
+		for (const FString& V : T->Values)
+		{
+			BS_TRUE("événement de table déclaré", V.IsEmpty() || Cfg.HasEvent(V));
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSAudioHeroTest, "BestSlayer.Audio.Choix.SonsDuFantassin")
+{
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	const FBSStringTable Sfx = BSAudioTestData::FantassinSfx();
+	auto Key = [](bool bThrust, bool bMoulinet, bool bFinisher, bool bDash)
+	{
+		return FString(FBSAudioRules::SwingKey(FBSAudioRules::SwingKind(bThrust, bMoulinet, bFinisher, bDash)));
+	};
+	BS_TRUE("coup simple", Key(false, false, false, false) == FString(TEXT("swing")));
+	BS_TRUE("finisher", Key(false, false, true, false) == FString(TEXT("finisher")));
+	BS_TRUE("finisher du dash : souffle simple", Key(false, false, true, true) == FString(TEXT("swing")));
+	BS_TRUE("moulinet", Key(false, true, true, false) == FString(TEXT("spin")));
+	BS_TRUE("percée", Key(true, false, false, false) == FString(TEXT("thrust")));
+	const TCHAR* Keys[] = {TEXT("swing"), TEXT("spin"), TEXT("finisher"), TEXT("thrust"), TEXT("impact"), TEXT("dash"), TEXT("plunge")};
+	for (const TCHAR* K : Keys)
+	{
+		BS_TRUE("son d'attaque déclaré", Cfg.HasEvent(FBSAudioRules::HeroSfx(Sfx, K)));
+	}
+	BS_TRUE("clé absente : repli", FBSAudioRules::HeroSfx(Sfx, TEXT("parry"), TEXT("shield_block")) == FString(TEXT("shield_block")));
+	BS_PASS;
+}
+
+BS_TEST(FBSAudioVoiceLineTest, "BestSlayer.Audio.Choix.RepliquesR10")
+{
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	BS_TRUE("aucune réplique produite", FBSAudioRules::VoiceEvent(Cfg, TEXT("boss_intro"), TEXT("contremaitre")).IsEmpty());
+	FBSAudioConfig With = Cfg;
+	FBSSoundEventDef& Line = With.Events.AddDefaulted_GetRef();
+	Line.Id = TEXT("vo_intro_cm");
+	With.VoiceEvents.Set(TEXT("boss_intro_contremaitre"), TEXT("vo_intro_cm"));
+	BS_TRUE("réplique précise", FBSAudioRules::VoiceEvent(With, TEXT("boss_intro"), TEXT("contremaitre")) == FString(TEXT("vo_intro_cm")));
+	BS_TRUE("une réplique libre", FBSAudioRules::VoiceAllowed(10000, -1, -1, 8000, 1000));
+	BS_FALSE("8 s entre deux", FBSAudioRules::VoiceAllowed(10000, 5000, -1, 8000, 1000));
+	BS_FALSE("pas sur un télégraphe", FBSAudioRules::VoiceAllowed(10000, -1, 9500, 8000, 1000));
+	BS_PASS;
+}
+
+BS_TEST(FBSAudioCuesTest, "BestSlayer.Audio.Choix.DeclencheursAudioCues")
+{
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	const FBSCueTable Cues = BSAudioTestData::Cues();
+	const FBSStringTable Sfx = BSAudioTestData::FantassinSfx();
+	BS_TRUE("table lue", Cues.Cues.Num() > 20);
+	TArray<FString> Out;
+	FBSCueContext Tank;
+	Tank.Who = TEXT("tank");
+	FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("enemy.windup"), Tank, Out);
+	BS_EQ("préparation + voix", Out.Num(), 2);
+	BS_TRUE("préparation du Tank d'abord", Out.Num() == 2 && Out[0] == FString(TEXT("telegraph_tank")));
+	FBSCueContext Petard;
+	Petard.Who = TEXT("petard");
+	FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("enemy.fuse_tick"), Petard, Out);
+	BS_EQ("tic de mèche : préparation seule", Out.Num(), 1);
+	FBSCueContext Boss;
+	Boss.Who = TEXT("contremaitre");
+	Boss.bBoss = true;
+	FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("boss.windup"), Boss, Out);
+	BS_TRUE("préparation du boss", Out.Num() == 2 && Out[0] == FString(TEXT("telegraph_contremaitre")));
+	FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("boss.death"), Boss, Out);
+	BS_EQ("mort du boss : un son (enemy_deaths, sinon combat_events.killed)", Out.Num(), 1);
+	FBSCueContext Hero;
+	Hero.Who = TEXT("fantassin");
+	Hero.HeroSfx = &Sfx;
+	Hero.ReadDodgeSound = BSAudioTestData::ReadDodgeSound();
+	FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("hero.finisher"), Hero, Out);
+	BS_TRUE("finisher du Fantassin", Out.Num() == 1 && Out[0] == FString(TEXT("fantassin_finisher")));
+	FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("hero.parry"), Hero, Out);
+	BS_TRUE("parade absente du kit : repli", Out.Num() == 1 && Out[0] == FString(TEXT("shield_block")));
+	FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("hero.read_dodge"), Hero, Out);
+	BS_TRUE("esquive lue", Out.Num() == 1 && Out[0] == FString(TEXT("esquive_lue")));
+	FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("crit"), Hero, Out);
+	BS_TRUE("hors table : l'événement du même nom", Out.Num() == 1);
+	FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("rien_du_tout"), Hero, Out);
+	BS_EQ("inconnu : rien", Out.Num(), 0);
+	// Chaque déclencheur fixe (hors règles par type) joue au moins un son déclaré pour le Fantassin et la mini-version
+	FBSCueContext Any = Hero;
+	for (int32 I = 0; I < Cues.Cues.Num(); ++I)
+	{
+		const FString& Cue = Cues.Cues[I];
+		Any.bBoss = Cue.StartsWith(TEXT("boss."));
+		Any.Who = Cue.StartsWith(TEXT("enemy.")) ? FString(TEXT("tireur")) : (Any.bBoss ? FString(TEXT("contremaitre")) : FString(TEXT("fantassin")));
+		FBSAudioRules::ResolveCue(Cfg, Cues, Cue, Any, Out);
+		const bool bOptional = Cue == FString(TEXT("hero.ult_windup")) || Cue == FString(TEXT("hero.ult_release"))
+			|| Cue == FString(TEXT("hero.blade_throw")) || Cue == FString(TEXT("hero.blade_catch"));
+		BS_TRUE("le déclencheur joue un son", bOptional || Out.Num() > 0);
+	}
+	BS_PASS;
+}
+
+// --- Musique (F1, R9, CA-05) -----------------------------------------------------------------------------------------
+
+BS_TEST(FBSMusicIntensityTest, "BestSlayer.Audio.Musique.IntensiteCA05")
+{
+	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	const float I = FBSMusicModel::Intensity(M, 20, 30, 0.5f, 10);
+	BS_NEAR("0,58", I, 0.5833f, 1e-3);
+	const FBSMusicTarget T = FBSMusicModel::Targets(M, EBSMusicPhase::Wave, I, TEXT(""), false, TEXT(""), 10);
+	BS_NEAR("base", T.Layers[0], 1.f, 1e-6);
+	BS_NEAR("percussions", T.Layers[1], 1.f, 1e-6);
+	BS_NEAR("pas de cuivres", T.Layers[2], 0.f, 1e-6);
+	const FBSMusicTarget Dead = FBSMusicModel::Targets(M, EBSMusicPhase::Boss, 1.f, TEXT("contremaitre"), true, TEXT(""), 3);
+	BS_NEAR("héros à terre : percussions ≤ 0,4", Dead.Layers[1], 0.4f, 1e-6);
+	BS_NEAR("héros à terre : cuivres coupés", Dead.Layers[2], 0.f, 1e-6);
+	// Lissage : après smoothing_s, ~63 % du chemin
+	float S = 0.f;
+	for (int32 K = 0; K < 120; ++K) S = FBSMusicModel::Smooth(M, S, 1.f, M.SmoothingS / 120.f);
+	BS_NEAR("lissage exponentiel", S, 1.f - FMath::Exp(-1.f), 1e-3);
+	BS_PASS;
+}
+
+BS_TEST(FBSMusicThemesTest, "BestSlayer.Audio.Musique.ThemesDeLaFonderieEtDuBoss")
+{
+	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	const FString A = TEXT("arena_fonderie_a"), B = TEXT("arena_fonderie_b");
+	BS_TRUE("vague 1 : a", FBSMusicModel::ArenaThemeOf(M, TEXT("fonderie"), 1, EBSMusicPhase::Wave) == A);
+	BS_TRUE("vague 2 : a", FBSMusicModel::ArenaThemeOf(M, TEXT("fonderie"), 2, EBSMusicPhase::Wave) == A);
+	BS_TRUE("pause après la vague 2 : b (au calme)", FBSMusicModel::ArenaThemeOf(M, TEXT("fonderie"), 2, EBSMusicPhase::Break) == B);
+	BS_TRUE("vague 3 : b", FBSMusicModel::ArenaThemeOf(M, TEXT("fonderie"), 3, EBSMusicPhase::Wave) == B);
+	BS_TRUE("vague 5 : a", FBSMusicModel::ArenaThemeOf(M, TEXT("fonderie"), 5, EBSMusicPhase::Wave) == A);
+	BS_TRUE("carte inconnue : arena", FBSMusicModel::ArenaThemeOf(M, TEXT("nulle_part"), 1, EBSMusicPhase::Wave) == FString(TEXT("arena")));
+	BS_TRUE("thème du Contremaître", FBSMusicModel::ThemeFor(M, EBSMusicPhase::Boss, TEXT("contremaitre"), TEXT("fonderie"), 3)
+		== FString(TEXT("boss_contremaitre")));
+	BS_TRUE("menu : hub", FBSMusicModel::Targets(M, EBSMusicPhase::Menu, 0.f, TEXT(""), false, TEXT(""), 0).Theme == FString(TEXT("hub")));
+	TArray<FString> Local;
+	FBSMusicModel::BossLocalThemes(M, TEXT("contremaitre"), true, Local);
+	BS_EQ("final, propre (le repli est le même)", Local.Num(), 2);
+	BS_TRUE("combat_final d'abord", Local.Num() > 0 && Local[0] == FString(TEXT("combat_final")));
+	BS_TRUE("victoire", FBSMusicModel::EndThemeFor(M, 1) == M.EndVictory);
+	BS_TRUE("égalité : silence", FBSMusicModel::EndThemeFor(M, 2, true).IsEmpty());
+	BS_PASS;
+}
+
+BS_TEST(FBSMusicBossLayersTest, "BestSlayer.Audio.Musique.CouchesDuBossParPhase")
+{
+	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	float L[3];
+	FBSMusicModel::BossLayers(M, true, 1, 3, false, L);
+	BS_NEAR("entrée : base seule", L[1], 0.f, 1e-6);
+	FBSMusicModel::BossLayers(M, false, 1, 3, false, L);
+	BS_NEAR("phase 1 : percussions", L[1], 1.f, 1e-6);
+	BS_NEAR("phase 1 : pas de cuivres", L[2], 0.f, 1e-6);
+	FBSMusicModel::BossLayers(M, false, 2, 3, false, L);
+	BS_NEAR("phase 2 : à mi-chemin", L[2], 0.5f, 1e-6);
+	FBSMusicModel::BossLayers(M, false, 3, 3, false, L);
+	BS_NEAR("dernière phase : tout", L[2], 1.f, 1e-6);
+	int32 Phase = 0, Count = 0;
+	TArray<float> Thr;
+	Thr.Add(0.66f);
+	Thr.Add(0.33f);
+	FBSMusicModel::BossPhaseOf(0.4f, Thr, Phase, Count);
+	BS_EQ("phase 2", Phase, 2);
+	BS_EQ("sur 3", Count, 3);
+	BS_PASS;
+}
+
+BS_TEST(FBSMusicTempoTest, "BestSlayer.Audio.Musique.CalageSurLaMesure")
+{
+	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	BS_NEAR("mesure de 2 s à 120 bpm", FBSMusicModel::SecondsToNextBar(2.5f, 120.f, 4), 1.5f, 1e-4);
+	BS_NEAR("sur la barre", FBSMusicModel::SecondsToNextBar(4.f, 120.f, 4), 0.f, 1e-6);
+	BS_NEAR("tempo inconnu", FBSMusicModel::SecondsToNextBar(1.f, 0.f, 4), 0.f, 1e-6);
+	float Bpm = 0.f;
+	int32 Beats = 0;
+	FBSMusicModel::TempoOf(M, TEXT("arena"), Bpm, Beats);
+	BS_NEAR("arena 80 bpm", Bpm, 80.f, 1e-4);
+	FBSMusicModel::TempoOf(M, TEXT("local_arena"), Bpm, Beats);
+	BS_NEAR("local_<nom> prend <nom>", Bpm, 80.f, 1e-4);
+	FBSMusicModel::TempoOf(M, TEXT("absent"), Bpm, Beats);
+	BS_NEAR("défaut", Bpm, M.Bpm, 1e-4);
+	// Mixeur : arena (80 bpm, mesure de 3 s) joue depuis 1 s ; le passage au thème du boss attend 2 s
+	FBSMusicMixer Mix;
+	const int32 Arena = Mix.AddTheme(TEXT("arena"), EBSMusicMode::Single, 300.f, true);
+	const int32 Boss = Mix.AddTheme(TEXT("boss_contremaitre"), EBSMusicMode::Single, 300.f, true);
+	const float Base[3] = {1.f, 0.f, 0.f};
+	Mix.Request(M, TEXT("arena"), Base);
+	BS_TRUE("arena démarre", Mix.Starts().Contains(Arena));
+	Mix.ClearCommands();
+	for (int32 K = 0; K < 60; ++K) Mix.Tick(M, 1.f / 60.f, 0.f, 0.f);
+	const float Full[3] = {1.f, 1.f, 1.f};
+	Mix.Request(M, TEXT("boss_contremaitre"), Full);
+	Mix.ClearCommands();
+	for (int32 K = 0; K < 60; ++K) Mix.Tick(M, 1.f / 60.f, 0.f, 0.f);
+	BS_TRUE("1 s après : pas encore appliqué", Mix.AppliedTheme() == FString(TEXT("arena")));
+	for (int32 K = 0; K < 66; ++K) Mix.Tick(M, 1.f / 60.f, 0.f, 0.f);
+	BS_TRUE("à la barre : le boss", Mix.AppliedTheme() == FString(TEXT("boss_contremaitre")));
+	// Fondu croisé : l'arène s'éteint en theme_fade_s puis s'arrête ; le boss monte en layer_fade_s
+	for (int32 K = 0; K < static_cast<int32>(M.ThemeFadeS * 60.f) + 5; ++K) Mix.Tick(M, 1.f / 60.f, 0.f, 0.f);
+	BS_TRUE("arena arrêtée", Mix.Stops().Contains(Arena));
+	BS_FALSE("arena ne joue plus", Mix.Theme(Arena).bPlaying);
+	BS_NEAR("boss au plein", Mix.Theme(Boss).Vol[0], 1.f, 1e-4);
+	BS_NEAR("piste unique : couche 0 seule", Mix.LayerDb(Boss, 1), FBSMusicMixer::SilentDb, 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSMusicMixerTest, "BestSlayer.Audio.Musique.ReplisEtFinDePartie")
+{
+	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	FBSMusicMixer Mix;
+	Mix.AddTheme(TEXT("arena"), EBSMusicMode::None, 0.f, true);
+	Mix.AddTheme(TEXT("hub"), EBSMusicMode::Single, 60.f, true);
+	Mix.AddTheme(TEXT("arena_fonderie_a"), EBSMusicMode::None, 0.f, true);
+	BS_TRUE("thème sans fichier : repli sur le hub", Mix.PlayableTheme(TEXT("arena_fonderie_a")) == FString(TEXT("hub")));
+	FBSMusicMixer Empty;
+	BS_TRUE("rien : silence propre", Empty.PlayableTheme(TEXT("arena")).IsEmpty());
+	// Fin de partie : piste jouée une fois, puis le silence
+	const int32 Win = Mix.AddTheme(TEXT("victory"), EBSMusicMode::Single, 1.f, false);
+	const float Base[3] = {1.f, 0.f, 0.f};
+	Mix.Request(M, TEXT("victory"), Base);
+	for (int32 K = 0; K < 30; ++K) Mix.Tick(M, 1.f / 60.f, 0.f, 0.f);
+	BS_TRUE("joue", Mix.Theme(Win).bPlaying);
+	for (int32 K = 0; K < 60; ++K) Mix.Tick(M, 1.f / 60.f, 0.f, 0.f);
+	BS_FALSE("se tait à la fin", Mix.Theme(Win).bPlaying);
+	BS_NEAR("muet", Mix.LayerDb(Win, 0), FBSMusicMixer::SilentDb, 1e-6);
+	// Correction de volume par thème (theme_gain_db) et compensation du bus
+	FBSMusicMixer G;
+	G.AddTheme(TEXT("victory"), EBSMusicMode::Single, 100.f, true);
+	G.Request(M, TEXT("victory"), Base);
+	for (int32 K = 0; K < 200; ++K) G.Tick(M, 1.f / 60.f, 0.f, -6.f);
+	BS_NEAR("gain du thème + bus", G.LayerDb(0, 0), FBSMusicModel::ThemeGainDb(M, TEXT("victory")) - 6.f, 1e-3);
+	BS_PASS;
+}
+
+BS_TEST(FBSMusicPvpTest, "BestSlayer.Audio.Musique.Debordement")
+{
+	const FBSMusicConfig& M = BSAudioTestData::Config().Music;
+	BS_NEAR("moitié à demi pleine, calme", FBSMusicModel::PvpIntensity(M, 0.5f, 0.f, false, 1.f, false), 0.3f, 1e-4);
+	BS_NEAR("qui déborde en Brèche", FBSMusicModel::PvpIntensity(M, 1.f, 0.f, true, 1.f, false), 0.85f, 1e-4);
+	BS_NEAR("mort subite", FBSMusicModel::PvpIntensity(M, 0.f, 0.f, false, 1.f, true), M.PvpSudden, 1e-4);
+	float L[3];
+	FBSMusicModel::PvpLayers(M, 0.f, false, false, L);
+	BS_NEAR("calme", L[0], M.PvpCalmVolume, 1e-4);
+	FBSMusicModel::PvpLayers(M, 0.2f, true, false, L);
+	BS_NEAR("boss commun : tout", L[2], 1.f, 1e-4);
+	BS_PASS;
+}
+
+#endif
