@@ -512,25 +512,30 @@ au centre et d'un Gardien. Réglages : `pvp.json > modes.manches` ; règles pure
 Fonderie telle quelle).
 
 **Boucle.** 2v2 en manches courtes, première équipe à `rounds_to_win` (4) manches. Une manche : intro (3 s, héros
-figés à leur départ, face à face à x = ±12 m) → combat → fin de manche (4 s) → préparation (18 s, ou 4 s si toutes les
+figés à leur départ, face à face à x = ±12 m, écartés de 5 m) → combat → fin de manche (4 s) → préparation (18 s, ou 4 s si toutes les
 offres sont choisies) → manche suivante. Entre deux manches, tout le monde revient à son départ, PV pleins.
 
 **Règles d'une manche (F-M1 à F-M6) :**
 - **R1. Pas de réapparition.** Un héros mort reste à terre jusqu'à la fin de la manche. Exception : **un relèvement
-  par équipe et par manche** (stèle, un allié 3 s à moins de 2 m, chaque coup reçu par le sauveteur ajoute 0,75 s ;
-  retour à 35 % des PV), jamais après 60 s de combat.
-- **R2. La Faille se referme.** Cercle de 18 m de rayon jusqu'à 30 s, puis jusqu'à 7 m à 65 s (rideau violet vertical,
+  par équipe et par manche** (stèle, un allié 2 s à moins de 2 m, chaque coup reçu par le sauveteur ajoute 0,75 s ;
+  retour à 50 % des PV), jamais après 30 s de combat.
+- **R2. La Faille se referme.** Cercle de 18 m de rayon jusqu'à 12 s, puis jusqu'à 7 m à 40 s (rideau violet vertical,
   jamais de cercle au sol). Dehors : 7 % des PV max par seconde, +0,4 point par seconde de fermeture, par pas de
   0,25 s, sans armure. Annonce 5 s avant.
-- **R3. La Braise du centre** s'allume à 40 s. Une équipe **seule** à moins de 3,5 m la remplit en 7 s (×1,25 plus
+- **R3. La Braise du centre** s'allume à 20 s. Une équipe **seule** à moins de 3,5 m la remplit en 5 s (×1,25 plus
   vite à deux) ; les deux équipes : figée ; personne : retombe de 15 % par seconde. L'équipe qui la remplit gagne la
   manche. Se tenir sur la Braise adverse la vide au moins aussi vite qu'elle retombe seule.
-- **R4. Le Gardien.** À 35 s, un Tank élite neutre (PV ×2) sort au bord de la Faille, au nord ou au sud selon la
+- **R4. Le Gardien.** À 10 s, un Tank élite neutre (PV ×1,2), nommé « Gardien de la Faille », sort à 10 m du centre, au nord ou au sud selon la
   manche (loin des deux départs). L'équipe qui l'achève gagne +15 % de dégâts pendant 12 s. Ni XP ni butin.
-- **R5. Prolongation.** À 75 s : la Braise se prend en 3 s et ne retombe plus, la Faille blesse de 10 points de plus par
-  seconde. Après 25 s de prolongation : l'équipe à la plus grande part de PV gagne (écart < 2 % : manche nulle).
+- **R5. Prolongation.** À 45 s : la Braise se prend en 3 s et ne retombe plus, la Faille blesse de 10 points de plus par
+  seconde. Après 15 s de prolongation : l'équipe à la plus grande part de PV gagne (écart < 2 % : manche nulle).
 - **R6. Verdict, dans l'ordre :** les deux équipes tombent ensemble = manche nulle ; une équipe éliminée = perdue ;
   Braise pleine ; fin de prolongation.
+
+**Rythme (revue AAA du 2026-12-21).** Un 2v2 se règle en 15 à 25 s (temps pour tuer de 1,8 à 7,2 s selon A1, 4 s
+pour se rejoindre) : la première version (manche de 75 s, Faille à 30 s, Gardien à 35 s, Braise à 40 s) arrivait après
+la fin du combat. Les objectifs tombent maintenant pendant le combat (Gardien 10 s, Faille 12 s, Braise 20 s), sur le
+modèle des manches de 40 s du mode Gunfight de CoD. Cible à mesurer en partie d'essai : manche médiane de 30 s.
 
 **Match (F-M4).** Première à 4. Après 7 manches, la meilleure équipe gagne ; à égalité, on rejoue jusqu'à ce qu'une
 équipe mène : jamais de match nul. Une manche nulle ne donne aucun point.

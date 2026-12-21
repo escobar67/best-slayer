@@ -232,3 +232,14 @@ func test_pvp_json_has_a_complete_manches_block() -> void:
 	assert_float(float(m["spawn_x"])).is_less(float((m["rift"] as Dictionary)["start_radius_m"]) - 5.0)
 	# Le cercle final laisse la place de se battre (revue systèmes : ≥ 7 m)
 	assert_float(float((m["rift"] as Dictionary)["min_radius_m"])).is_greater_equal(7.0)
+
+
+## Revue AAA du 2026-12-21 : un 2v2 se règle en 15 à 25 s, les objectifs doivent tomber pendant le combat.
+func test_objectives_arrive_while_the_duel_is_still_on() -> void:
+	var m: Dictionary = (GameData.get_domain("pvp").get("modes", {}) as Dictionary).get("manches", {})
+	assert_float(float((m["gardien"] as Dictionary)["at_s"])).is_less_equal(15.0)
+	assert_float(float((m["rift"] as Dictionary)["close_start_s"])).is_less_equal(15.0)
+	assert_float(float((m["braise"] as Dictionary)["ignite_s"])).is_less_equal(25.0)
+	assert_float(float(m["round_max_s"])).is_less_equal(50.0)
+	# le relèvement reste possible pendant la fenêtre où la manche se joue
+	assert_float(float((m["revive"] as Dictionary)["lock_after_s"])).is_greater_equal(float((m["braise"] as Dictionary)["ignite_s"]))
