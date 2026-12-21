@@ -71,6 +71,7 @@ struct FMath
 	template <typename T> static T Square(T V) { return V * V; }
 	static int32 RoundToInt(float V) { return static_cast<int32>(std::floor(V + 0.5f)); }
 	static int32 CeilToInt(float V) { return static_cast<int32>(std::ceil(V)); }
+	static float Tan(float V) { return std::tan(V); }
 	static float Sin(float V) { return std::sin(V); }
 	static float Cos(float V) { return std::cos(V); }
 	static float Atan2(float Y, float X) { return std::atan2(Y, X); }
