@@ -764,10 +764,10 @@ void UBSModelPresenter::HandleHeroHurt(const FBSHeroHurtInfo& HurtInfo)
 	{
 		return;
 	}
-	// Sens : de l'attaquant vers le héros ; inconnu = coup de face. Le recul (m/s) n'est pas dans FBSHeroHurtInfo :
-	// la garde brisée (hit_heavy, recul ≥ 12 m/s dans Godot) n'est pas encore jouée.
+	// Sens : de l'attaquant vers le héros ; inconnu = coup de face.
+	// Recul ≥ heavy_knockback : garde brisée (hit_heavy).
 	const FVector PushWorld = HurtInfo.Source ? GetOwner()->GetActorLocation() - HurtInfo.Source->GetActorLocation() : FVector::ZeroVector;
-	HeroAnimator->OnHurt(PushWorld, 0.f);
+	HeroAnimator->OnHurt(PushWorld, HurtInfo.Knockback);
 	FlushHeroAnimator();
 }
 
