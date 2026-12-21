@@ -1,0 +1,292 @@
+"""Matériaux des modèles de la mini-version (Python de l'éditeur Unreal), à lancer après import_models.py.
+
+  UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/setup_materials.py" -unattended -stdout -AllowCommandletRendering
+(-AllowCommandletRendering est obligatoire en 5.9 : sans renderer, recompile_material lève une erreur.)
+
+1. Crée (ou refait) le matériau maître /Game/BestSlayer/Materials/M_BS_Personnage (et sa variante double face) :
+   PBR glTF (couleur, rugosité = vert / métal = bleu, normales, émission) + les réglages de rendu du jeu Godot
+   (painted_look.gd) : Saturation, Tint, Brightness, RoughnessScale, MetallicScale, Glow (× GltfEmissiveStrength), Rim / RimColor.
+2. Pour chaque matériau importé d'un modèle (models.json), crée MI_<modèle>_<slot> (enfant du maître), y recopie
+   textures et facteurs du matériau glTF importé, puis les réglages « look » lus dans les JSON du jeu
+   (une seule source : assets/data/ ; relancer ce script après un changement de look), et le pose sur le maillage.
+Rapport : BestSlayer/Saved/materiaux-modeles.json.
+"""
+import json
+import os
+
+import unreal
+
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+PROJECT = os.path.normpath(os.path.join(TOOLS, "..", "BestSlayer"))
+DATA = os.path.normpath(os.path.join(TOOLS, "..", "..", "assets", "data"))
+REPORT = os.path.join(PROJECT, "Saved", "materiaux-modeles.json")
+MAT_DIR = "/Game/BestSlayer/Materials"
+MASTER = "M_BS_Personnage"
+MASTER_TWO_SIDED = "M_BS_Personnage_DoubleFace"
+MEL = unreal.MaterialEditingLibrary
+WHITE = "/Engine/EngineResources/WhiteSquareTexture"
+BLACK = "/Engine/EngineResources/Black"
+FLAT_NORMAL = "/Engine/EngineMaterials/DefaultNormal"
+# Blanc par défaut de la carte rugosité/métal : linéaire et en TC_MASKS comme les cartes importées (import_models.py
+# les passe en TC_MASKS). WhiteSquareTexture est sRGB : avec lui le maître ne compile pas (« Default Material »).
+WHITE_MASKS = MAT_DIR + "/T_BS_BlancMasques"
+
+
+# --- Matériau maître ---------------------------------------------------------------------------------------------
+
+def _expr(mat, cls, x, y, **props):
+    e = MEL.create_material_expression(mat, cls, x, y)
+    for k, v in props.items():
+        e.set_editor_property(k, v)
+    return e
+
+
+def _tex(mat, name, default, sampler, x, y):
+    return _expr(mat, unreal.MaterialExpressionTextureSampleParameter2D, x, y,
+                 parameter_name=name, texture=unreal.load_asset(default), sampler_type=sampler)
+
+
+def _scalar(mat, name, value, x, y):
+    return _expr(mat, unreal.MaterialExpressionScalarParameter, x, y, parameter_name=name, default_value=value)
+
+
+def _vector(mat, name, color, x, y):
+    return _expr(mat, unreal.MaterialExpressionVectorParameter, x, y, parameter_name=name, default_value=color)
+
+
+def _mul(mat, a, b, x, y, a_out="", b_out=""):
+    m = _expr(mat, unreal.MaterialExpressionMultiply, x, y)
+    MEL.connect_material_expressions(a, a_out, m, "A")
+    MEL.connect_material_expressions(b, b_out, m, "B")
+    return m
+
+
+def white_masks():
+    """Copie de WhiteSquareTexture en linéaire / TC_MASKS (créée une fois)."""
+    if not unreal.EditorAssetLibrary.does_asset_exist(WHITE_MASKS):
+        tex = unreal.EditorAssetLibrary.duplicate_asset(WHITE, WHITE_MASKS)
+        tex.set_editor_property("srgb", False)
+        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+        unreal.EditorAssetLibrary.save_loaded_asset(tex)
+    return WHITE_MASKS
+
+
+def build_master(name, two_sided):
+    path = "{}/{}".format(MAT_DIR, name)
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        unreal.EditorAssetLibrary.delete_asset(path)
+    mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("two_sided", two_sided)
+
+    color = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
+    masks = unreal.MaterialSamplerType.SAMPLERTYPE_MASKS
+    normal = unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL
+
+    # Couleur : texture × facteur glTF, désaturée (Saturation 1 = telle quelle), × teinte × luminosité.
+    base = _tex(mat, "BaseColor", WHITE, color, -1400, -400)
+    factor = _vector(mat, "BaseColorFactor", unreal.LinearColor(1, 1, 1, 1), -1400, -150)
+    col = _mul(mat, base, factor, -1100, -300, "RGB", "")
+    saturation = _scalar(mat, "Saturation", 1.0, -1100, -100)
+    one_minus = _expr(mat, unreal.MaterialExpressionOneMinus, -900, -100)
+    MEL.connect_material_expressions(saturation, "", one_minus, "")
+    desat = _expr(mat, unreal.MaterialExpressionDesaturation, -800, -300)
+    MEL.connect_material_expressions(col, "", desat, "")
+    MEL.connect_material_expressions(one_minus, "", desat, "Fraction")
+    tint = _vector(mat, "Tint", unreal.LinearColor(1, 1, 1, 1), -800, -100)
+    tinted = _mul(mat, desat, tint, -600, -300)
+    brightness = _scalar(mat, "Brightness", 1.0, -600, -100)
+    final_color = _mul(mat, tinted, brightness, -400, -300)
+    MEL.connect_material_property(final_color, "", unreal.MaterialProperty.MP_BASE_COLOR)
+
+    # Rugosité (vert) et métal (bleu) de la carte glTF, × facteurs glTF × échelles du look.
+    rm = _tex(mat, "MetallicRoughness", white_masks(), masks, -1400, 150)
+    rough_f = _scalar(mat, "RoughnessFactor", 1.0, -1100, 350)
+    rough_s = _scalar(mat, "RoughnessScale", 1.0, -1100, 450)
+    rough = _mul(mat, _mul(mat, rm, rough_f, -900, 150, "G", ""), rough_s, -700, 150)
+    clamp_r = _expr(mat, unreal.MaterialExpressionClamp, -500, 150)
+    MEL.connect_material_expressions(rough, "", clamp_r, "")
+    MEL.connect_material_property(clamp_r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    metal_f = _scalar(mat, "MetallicFactor", 1.0, -1100, 600)
+    metal_s = _scalar(mat, "MetallicScale", 1.0, -1100, 700)
+    metal = _mul(mat, _mul(mat, rm, metal_f, -900, 600, "B", ""), metal_s, -700, 600)
+    MEL.connect_material_property(metal, "", unreal.MaterialProperty.MP_METALLIC)
+
+    nrm = _tex(mat, "Normal", FLAT_NORMAL, normal, -1400, 850)
+    MEL.connect_material_property(nrm, "RGB", unreal.MaterialProperty.MP_NORMAL)
+
+    # Émission glTF × force, + liseré (Fresnel) : le « rim » du rendu Godot, pour détacher la silhouette du décor.
+    emi = _tex(mat, "Emissive", BLACK, color, -1400, 1150)
+    emi_f = _vector(mat, "EmissiveFactor", unreal.LinearColor(1, 1, 1, 1), -1400, 1400)
+    emi_s = _mul(mat, _scalar(mat, "GltfEmissiveStrength", 1.0, -1300, 1400), _scalar(mat, "Glow", 1.0, -1300, 1500), -1100, 1400)
+    emission = _mul(mat, _mul(mat, emi, emi_f, -1100, 1150, "RGB", ""), emi_s, -900, 1150)
+    fresnel = _expr(mat, unreal.MaterialExpressionFresnel, -900, 1500, exponent=4.0, base_reflect_fraction=0.0)
+    rim = _scalar(mat, "Rim", 0.0, -900, 1650)
+    rim_color = _vector(mat, "RimColor", unreal.LinearColor(1, 1, 1, 1), -900, 1750)
+    rim_light = _mul(mat, _mul(mat, fresnel, rim, -700, 1500), rim_color, -500, 1500)
+    add = _expr(mat, unreal.MaterialExpressionAdd, -300, 1150)
+    MEL.connect_material_expressions(emission, "", add, "A")
+    MEL.connect_material_expressions(rim_light, "", add, "B")
+    MEL.connect_material_property(add, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    return mat
+
+
+# --- Réglages « look » lus dans les JSON du jeu ------------------------------------------------------------------
+
+def _load(name):
+    with open(os.path.join(DATA, name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _color(hex_str, default=(1, 1, 1)):
+    if not hex_str:
+        return unreal.LinearColor(*default, 1)
+    h = hex_str.lstrip("#")
+    srgb = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb]
+    return unreal.LinearColor(lin[0], lin[1], lin[2], 1)
+
+
+# Liseré blanc du rendu Godot : rim × (1 − rim_tint) (fantassin.json > look > _doc). Le Fresnel d'Unreal est plus
+# fort que le liseré Godot à valeur égale : RIM_TO_UNREAL est le point de départ, à régler à l'œil sur les captures.
+RIM_TO_UNREAL = 0.25
+
+
+def _rim(look):
+    return float(look.get("rim", 0.0)) * (1.0 - float(look.get("rim_tint", 0.0))) * RIM_TO_UNREAL
+
+
+def look_for(model_id):
+    """Réglages de rendu du modèle dans les JSON du jeu (mêmes règles que painted_look.gd / enemy_shapes.gd)."""
+    if model_id == "fantassin":
+        look = _load("heroes/fantassin.json").get("look", {})
+        return {"saturation": look.get("saturation", 1.0), "tint": look.get("tint"), "brightness": look.get("brightness", 1.0),
+                "glow": look.get("glow", 1.0), "rim": _rim(look), "rim_color": None,
+                "metallic_scale": look.get("metallic_scale", 1.0), "roughness_scale": look.get("roughness_scale", 1.0)}
+    if model_id == "contremaitre":
+        bosses = _load("bosses.json")
+        cfg = (bosses.get("contremaitre") or bosses.get("bosses", {}).get("contremaitre", {})).get("model", {})
+        surfaces = (cfg.get("materials", {}) or {}).get("surfaces", {})
+        surface = next(iter(surfaces.values()), {}) if surfaces else {}
+        return {"saturation": cfg.get("saturation", 1.0), "tint": cfg.get("tint"), "brightness": cfg.get("brightness", 1.0),
+                "glow": cfg.get("glow", 1.0), "rim": 0.0, "rim_color": None,
+                "roughness_scale": cfg.get("roughness_scale", 1.0), "metallic": surface.get("metallic"), "roughness": surface.get("roughness")}
+    enemies = _load("enemies.json")
+    look = {}
+    block = enemies.get("look", {})
+    if block.get("enabled", False):
+        for src in (block.get("default", {}), block.get("types", {}).get(model_id, {})):
+            look.update({k: v for k, v in src.items() if not k.startswith("_")})
+    mats = (enemies.get("materials", {}) or {}).get(model_id) or {}
+    return {"saturation": look.get("saturation", 1.0), "tint": look.get("tint"), "brightness": look.get("brightness", 1.0),
+            "glow": 1.0, "rim": _rim(look), "rim_color": None,
+            "metallic": mats.get("metallic"), "roughness": mats.get("roughness")}
+
+
+# --- Instances par modèle ----------------------------------------------------------------------------------------
+
+TEXTURE_KEYS = (("normal", "Normal"), ("emissive", "Emissive"), ("metallic", "MetallicRoughness"), ("rough", "MetallicRoughness"),
+                ("basecolor", "BaseColor"), ("base_color", "BaseColor"), ("diffuse", "BaseColor"), ("albedo", "BaseColor"))
+
+
+def _source_values(material):
+    """Textures et facteurs du matériau glTF importé (noms de paramètres d'Interchange, reconnus par mot-clé)."""
+    out = {"textures": {}, "scalars": {}, "vectors": {}}
+    if not isinstance(material, unreal.MaterialInstance):
+        return out
+    for p in material.get_editor_property("texture_parameter_values") or []:
+        key = str(p.parameter_info.name).lower().replace(" ", "")
+        for word, target in TEXTURE_KEYS:
+            if word in key and p.parameter_value and target not in out["textures"]:
+                out["textures"][target] = p.parameter_value
+                break
+    for p in material.get_editor_property("scalar_parameter_values") or []:
+        out["scalars"][str(p.parameter_info.name).lower().replace(" ", "")] = p.parameter_value
+    for p in material.get_editor_property("vector_parameter_values") or []:
+        out["vectors"][str(p.parameter_info.name).lower().replace(" ", "")] = p.parameter_value
+    return out
+
+
+def _find(values, *words):
+    exact = "".join(words) + "factor"
+    if exact in values:
+        return values[exact]
+    for key, value in values.items():
+        if all(w in key for w in words):
+            return value
+    return None
+
+
+def make_instance(model_id, slot_name, source, master, look, folder):
+    # Valeurs lues AVANT de refaire l'instance : au 2e passage la source est l'instance faite par ce script.
+    src = _source_values(source)
+    name = "MI_{}_{}".format(model_id, slot_name)[:60]
+    path = "{}/{}".format(folder, name)
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        unreal.EditorAssetLibrary.delete_asset(path)
+    mi = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.MaterialInstanceConstant,
+                                                                unreal.MaterialInstanceConstantFactoryNew())
+    MEL.set_material_instance_parent(mi, master)
+    for target, texture in src["textures"].items():
+        MEL.set_material_instance_texture_parameter_value(mi, target, texture)
+    base_factor = _find(src["vectors"], "base", "color") or _find(src["vectors"], "diffuse")
+    if base_factor:
+        MEL.set_material_instance_vector_parameter_value(mi, "BaseColorFactor", base_factor)
+    emissive_factor = _find(src["vectors"], "emissive")
+    if emissive_factor:
+        MEL.set_material_instance_vector_parameter_value(mi, "EmissiveFactor", emissive_factor)
+    strength = src["scalars"].get("gltfemissivestrength") or src["scalars"].get("emissivestrength") or 1.0
+    metal = look.get("metallic") if look.get("metallic") is not None else _find(src["scalars"], "metallic")
+    rough = look.get("roughness") if look.get("roughness") is not None else _find(src["scalars"], "roughness")
+    if "MetallicRoughness" not in src["textures"] and look.get("metallic") is None:
+        metal = metal if metal is not None else 0.0
+    scalars = {
+        "Saturation": look.get("saturation", 1.0), "Brightness": look.get("brightness", 1.0),
+        "GltfEmissiveStrength": float(strength), "Glow": float(look.get("glow", 1.0)), "Rim": look.get("rim", 0.0),
+        "MetallicScale": look.get("metallic_scale", 1.0), "RoughnessScale": look.get("roughness_scale", 1.0),
+        "MetallicFactor": metal if metal is not None else 1.0, "RoughnessFactor": rough if rough is not None else 1.0,
+    }
+    for k, v in scalars.items():
+        MEL.set_material_instance_scalar_parameter_value(mi, k, float(v))
+    MEL.set_material_instance_vector_parameter_value(mi, "Tint", _color(look.get("tint")))
+    if look.get("rim_color"):
+        MEL.set_material_instance_vector_parameter_value(mi, "RimColor", _color(look.get("rim_color")))
+    MEL.update_material_instance(mi)
+    unreal.EditorAssetLibrary.save_loaded_asset(mi)
+    return mi, {"textures": sorted(src["textures"].keys()), "scalars": scalars, "tint": look.get("tint")}
+
+
+def main():
+    masters = {False: build_master(MASTER, False), True: build_master(MASTER_TWO_SIDED, True)}
+    config = json.load(open(os.path.join(TOOLS, "models.json"), encoding="utf-8"))
+    report = {"masters": [m.get_path_name() for m in masters.values()], "models": []}
+    for model in config["models"]:
+        folder, name = os.path.split(model["path"])
+        root = "/Game/BestSlayer/Models/{}/{}".format(folder, name)
+        look = look_for(model["id"])
+        entry = {"id": model["id"], "look": look, "slots": {}}
+        for path in unreal.EditorAssetLibrary.list_assets(root, recursive=True, include_folder=False):
+            mesh = unreal.load_asset(str(path))
+            if not isinstance(mesh, unreal.SkeletalMesh):
+                continue
+            slots = mesh.get_editor_property("materials")
+            for slot in slots:
+                source = slot.get_editor_property("material_interface")
+                slot_name = str(slot.get_editor_property("material_slot_name"))
+                two_sided = bool(source and source.get_base_material().get_editor_property("two_sided"))
+                mi, info = make_instance(model["id"], slot_name, source, masters[two_sided], look, root + "/Materiaux")
+                info["double_face"] = two_sided
+                slot.set_editor_property("material_interface", mi)
+                entry["slots"][slot_name] = info
+            mesh.set_editor_property("materials", slots)
+            unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+        report["models"].append(entry)
+        unreal.log("Best Slayer : matériaux de {} posés ({} emplacements)".format(model["id"], len(entry["slots"])))
+    os.makedirs(os.path.dirname(REPORT), exist_ok=True)
+    with open(REPORT, "w", encoding="utf-8") as f:
+        json.dump(report, f, ensure_ascii=False, indent=2)
+
+
+main()

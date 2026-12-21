@@ -1,10 +1,176 @@
 {
-	"_doc": "Modèles de la mini-version : chemin dans assets/models/ (sans .glb) et hauteur attendue en jeu (m), pour vérifier l'échelle à l'import. Le Contremaître est le modèle désigné par bosses.json > contremaitre > model > scene.",
+	"_doc": "Modèles de la mini-version (import_models.py, prepare-models.ps1). source = fichier de assets/models/ (sans .glb) préparé tel quel, ou « godot_export » : scène Godot exportée en GLB par export_fantassin_glb.gd (le Fantassin du jeu = modèle Tripo + épée + lames + clips des bibliothèques Godot). native_height_m = hauteur du GLB à l'échelle 1 (mesurée dans le glTF), contrôlée à l'import à ±5 %. game_scale = où le jeu lit l'échelle appliquée au modèle (une seule source : les JSON ; Unreal l'applique au composant, jamais dans l'asset). required_clips = clips que le jeu joue (enemy_animator.gd, boss_model.gd, hero_animator.gd > KIT_CLIPS) : un clip absent à l'import est une erreur. look = bloc JSON des réglages de rendu repris par setup_materials.py.",
 	"models": [
-		{"id": "fantassin", "path": "characters/chr_fantassin_anim", "expected_height_m": 1.8},
-		{"id": "faucheur", "path": "enemies/enm_faucheur_tripo_rig", "expected_height_m": null},
-		{"id": "tank", "path": "enemies/enm_tank_tripo_rig", "expected_height_m": null},
-		{"id": "petard", "path": "enemies/enm_petard_tripo_rig", "expected_height_m": null},
-		{"id": "contremaitre", "path": "bosses/bos_contremaitre_robot", "expected_height_m": null}
+		{
+			"id": "fantassin",
+			"path": "characters/chr_fantassin_tripo_jeu",
+			"source": "godot_export",
+			"godot_scene": "res://assets/models/characters/chr_fantassin_tripo.tscn",
+			"native_height_m": 1.71,
+			"game_scale": {
+				"file": "heroes/fantassin.json",
+				"key": "stature.scale",
+				"value_at_export": 1.088
+			},
+			"game_height_m": 1.86,
+			"required_clips": [
+				"ual__Sword_Idle",
+				"ual__Jog_Fwd_Loop",
+				"ual__Sprint_Loop",
+				"ual__Jump_Loop",
+				"kit__combo_1",
+				"kit__combo_2",
+				"kit__combo_3",
+				"kit__charge_hold",
+				"kit__charge_release",
+				"kit__rising",
+				"kit__spin",
+				"kit__dash_attack",
+				"kit__skill_throw",
+				"kit__dash",
+				"kit__jump_start",
+				"kit__land",
+				"kit__hit_front",
+				"kit__hit_heavy",
+				"kit__run_start",
+				"kit__run_stop",
+				"proc__plunge_dive",
+				"proc__plunge_plant",
+				"quaternius__ultimate",
+				"death"
+			],
+			"look": {
+				"file": "heroes/fantassin.json",
+				"key": "look"
+			}
+		},
+		{
+			"id": "faucheur",
+			"path": "enemies/enm_faucheur_tripo_rig",
+			"native_height_m": 2.0,
+			"game_scale": {
+				"file": "enemies.json",
+				"key": "1 (échelle native) × feedback.json > crowd_variety > looks (build, size_jitter)",
+				"value_at_export": 1.0
+			},
+			"game_height_m": 2.0,
+			"required_clips": [
+				"idle",
+				"move",
+				"attack_windup",
+				"attack",
+				"hit",
+				"death"
+			],
+			"look": {
+				"file": "enemies.json",
+				"key": "look > default + types > faucheur"
+			}
+		},
+		{
+			"id": "tank",
+			"path": "enemies/enm_tank_tripo_rig",
+			"native_height_m": 2.13,
+			"game_scale": {
+				"file": "enemies.json",
+				"key": "1 (échelle native) × feedback.json > crowd_variety > looks",
+				"value_at_export": 1.0
+			},
+			"game_height_m": 2.13,
+			"required_clips": [
+				"idle",
+				"move",
+				"attack_windup",
+				"attack",
+				"shield_up",
+				"hit",
+				"death"
+			],
+			"look": {
+				"file": "enemies.json",
+				"key": "look > default + types > tank ; materials > tank"
+			}
+		},
+		{
+			"id": "petard",
+			"path": "enemies/enm_petard_tripo_rig",
+			"native_height_m": 1.09,
+			"game_scale": {
+				"file": "enemies.json",
+				"key": "1 (échelle native) × feedback.json > crowd_variety > looks",
+				"value_at_export": 1.0
+			},
+			"game_height_m": 1.09,
+			"required_clips": [
+				"idle",
+				"move",
+				"attack_windup",
+				"attack",
+				"hit",
+				"death"
+			],
+			"look": {
+				"file": "enemies.json",
+				"key": "look > default + types > petard"
+			}
+		},
+		{
+			"id": "tireur",
+			"path": "enemies/enm_tireur_tripo_rig",
+			"native_height_m": 1.7,
+			"game_scale": {
+				"file": "enemies.json",
+				"key": "1 (échelle native) × feedback.json > crowd_variety > looks",
+				"value_at_export": 1.0
+			},
+			"game_height_m": 1.7,
+			"required_clips": [
+				"idle",
+				"move",
+				"attack_windup",
+				"attack",
+				"hit",
+				"death"
+			],
+			"look": {
+				"file": "enemies.json",
+				"key": "look > default + types > tireur"
+			}
+		},
+		{
+			"id": "contremaitre",
+			"path": "bosses/bos_contremaitre_robot",
+			"native_height_m": 2.99,
+			"game_scale": {
+				"file": "bosses.json",
+				"key": "contremaitre.model.scale",
+				"value_at_export": 3.15
+			},
+			"game_height_m": 9.41,
+			"required_clips": [
+				"idle",
+				"move",
+				"intro",
+				"phase",
+				"hit",
+				"stunned",
+				"death",
+				"spent",
+				"windup_ram",
+				"attack_ram",
+				"windup_hook",
+				"attack_hook",
+				"windup_pilon",
+				"attack_pilon",
+				"windup_chain",
+				"attack_chain",
+				"windup_furnace",
+				"attack_furnace"
+			],
+			"look": {
+				"file": "bosses.json",
+				"key": "contremaitre.model (tint, saturation, glow, glow_tint, brightness, materials)"
+			}
+		}
 	]
 }
