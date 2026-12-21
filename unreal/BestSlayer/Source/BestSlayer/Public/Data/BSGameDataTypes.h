@@ -188,6 +188,8 @@ struct BESTSLAYER_API FBSFeedbackData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> HitstopMs;
 	/** Intensité de secousse par type de coup (0..1). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Shake;
+	/** Couleur du télégraphe par type d'ennemi (`telegraph > colors`) : rouge corps à corps, orange feu… */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FLinearColor> TelegraphColors;
 };
 
 /** Tout ce que la mini-version lit dans les JSON. */

@@ -291,6 +291,20 @@ bool FBSGameDataLoader::ParseFeedback(const TSharedPtr<FJsonObject>& Json, FBSFe
 	const int32 ErrorsBefore = OutErrors.Num();
 	ReadNumberMap(GetJsonObject(Json, TEXT("hitstop_ms"), TEXT("feedback.json"), OutErrors), Out.HitstopMs);
 	ReadNumberMap(GetJsonObject(Json, TEXT("shake"), TEXT("feedback.json"), OutErrors), Out.Shake);
+	const TSharedPtr<FJsonObject> Telegraph = GetJsonObject(Json, TEXT("telegraph"), TEXT("feedback.json"), OutErrors);
+	const TSharedPtr<FJsonObject> Colors = GetJsonObject(Telegraph, TEXT("colors"), TEXT("feedback.json > telegraph"), OutErrors);
+	if (Colors.IsValid())
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Colors->Values)
+		{
+			FString Hex;
+			if (Pair.Value.IsValid() && Pair.Value->TryGetString(Hex))
+			{
+				// Les couleurs des JSON sont en sRGB (#RRGGBB) : conversion en couleur linéaire pour les matériaux.
+				Out.TelegraphColors.Add(FName(*Pair.Key), FLinearColor::FromSRGBColor(FColor::FromHex(Hex)));
+			}
+		}
+	}
 	return OutErrors.Num() == ErrorsBefore;
 }
 
