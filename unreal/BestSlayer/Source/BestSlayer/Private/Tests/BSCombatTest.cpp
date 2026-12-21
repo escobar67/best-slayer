@@ -309,6 +309,7 @@ BS_TEST(FBSCombatDashCancelTest, "BestSlayer.Combat.Dash.CancelKeepsCombo")
 	B.Run(3);
 	B.DashPress(); // tick 5 : en plein coup 1
 	BS_FALSE("Le dash coupe le coup", B.Combat.IsAttacking());
+	BS_TRUE("L'animation de coup est prévenue", B.Fired(EBSCombatEvent::AttackCancelled));
 	BS_TRUE("Dash", B.Combat.IsDashing());
 	B.Run(15);     // tick 20 : dash fini depuis 6 ticks
 	B.Attack();    // tick 21 : hors fenêtre de percée, dans la fenêtre de combo
@@ -723,6 +724,7 @@ BS_TEST(FBSCombatHurtSuperArmorTest, "BestSlayer.Combat.Hurt.SuperArmorKeepsComb
 	C.Run(2);
 	const FBSHurtResult R2 = C.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(10.f, true));
 	BS_TRUE("Un interrupteur étourdit", R2.bStaggered);
+	BS_TRUE("Le coup coupé est signalé", R2.bCancelledAttack);
 	BS_FALSE("Et coupe le coup", C.Combat.IsAttacking());
 	BS_PASS;
 }

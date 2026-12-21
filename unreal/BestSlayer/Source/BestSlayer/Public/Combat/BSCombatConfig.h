@@ -103,6 +103,8 @@ struct BESTSLAYER_API FBSCombatConfig
 	float FreezeShakeM = 0.f;
 	float FreezeShakeHz = 0.f;
 	float DashFovKickDeg = 0.f;
+	/** Vitesse du lissage du champ de vision du dash (1/s, hero_controller.json > dash.fov_lerp_k). */
+	float DashFovLerpK = 12.f;
 	/** Coups reçus par le héros (feedback.json > hitstop_ms.hurt, shake.hurt). */
 	int32 HitstopHurtMs = 0;
 	float ShakeHurt = 0.f;

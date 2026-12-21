@@ -387,6 +387,10 @@ void FBSHeroCombat::ProcessSwing(const FBSCombatTickInput& In)
 
 void FBSHeroCombat::CancelAttack()
 {
+	if (bAttacking)
+	{
+		Emit(EBSCombatEvent::AttackCancelled);
+	}
 	bMoulinet = false;
 	StrikeRecover = 0;
 	Runner.Cancel(bAttacking && !IsFinisher() && Special == ESpecial::None);
@@ -790,6 +794,7 @@ FBSHurtResult FBSHeroCombat::ReceiveHit(const FBSIncomingHit& Hit)
 		KnockVelocity = FVector(Dir.X * Speed, Dir.Y * Speed, HurtHopSpeed);
 		bKnockPending = true;
 		StaggerTicks = FMath::Max(StaggerTicks, Config.HurtStaggerTicks);
+		R.bCancelledAttack = bAttacking;
 		CancelAttack();
 		R.bStaggered = true;
 		R.Trauma = Config.ShakeHurt;
@@ -798,6 +803,8 @@ FBSHurtResult FBSHeroCombat::ReceiveHit(const FBSIncomingHit& Hit)
 	if (Health <= 0.f)
 	{
 		bDead = true;
+		R.bCancelledAttack |= bAttacking;
+		R.bCancelledDash = Dash.IsDashing();
 		CancelAttack();
 		Dash.Stop();
 		bPlunging = false;

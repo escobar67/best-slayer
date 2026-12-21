@@ -84,6 +84,8 @@ enum class EBSCombatEvent : uint8
 	Jump,
 	/** Une touche a ouvert un enchaînement (après percée : coup 2 ; après plongée : finisher). */
 	FollowUpOpened,
+	/** Coup ou percée coupé avant sa fin (dash, coup reçu, plongée, mort) : l'animation de coup doit s'arrêter. */
+	AttackCancelled,
 };
 
 struct BESTSLAYER_API FBSCombatEventData
@@ -148,6 +150,9 @@ struct BESTSLAYER_API FBSHurtResult
 	bool bKeptAttack = false;
 	bool bStaggered = false;
 	bool bDied = false;
+	/** Le coup reçu a coupé une attaque ou un dash en cours (à signaler à l'animation). */
+	bool bCancelledAttack = false;
+	bool bCancelledDash = false;
 	int32 HitstopMs = 0;
 	float Trauma = 0.f;
 };
@@ -240,6 +245,8 @@ public:
 	float EmpoweredDamageFactor() const { return IsEmpowered() ? 1.f + Config.ReadDamageBonus : 1.f; }
 	/** Le coup renforcé a touché : le bonus tombe au tick suivant (`hero_hurt.gd > spend_read_dodge`). */
 	void SpendEmpowered() { if (ReadTicks > 0) { bReadSpent = true; } }
+	/** Vrai tant que le coup renforcé n'a encore touché personne (étincelles or sur la première cible seulement). */
+	bool IsEmpoweredUnspent() const { return ReadTicks > 0 && !bReadSpent; }
 	bool IsStaggered() const { return StaggerTicks > 0; }
 	float GetHealth() const { return Health; }
 	float GetMaxHealth() const { return Config.MaxHealth; }

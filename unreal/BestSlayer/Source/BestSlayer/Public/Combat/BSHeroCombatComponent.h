@@ -25,12 +25,16 @@ UENUM(BlueprintType)
 enum class EBSCombatEventKind : uint8
 {
 	SwingStart, SwingActive, SwingEnd, DashStart, DashEnd, LungeStart, LungeSweep, LungeEnd,
-	PlungeStart, PlungeDive, PlungeLand, Jump, FollowUpOpened
+	PlungeStart, PlungeDive, PlungeLand, Jump, FollowUpOpened, AttackCancelled
 };
+static_assert(static_cast<uint8>(EBSCombatEventKind::AttackCancelled) == static_cast<uint8>(EBSCombatEvent::AttackCancelled),
+	"EBSCombatEventKind doit suivre l'ordre de EBSCombatEvent");
 
 /** Nature d'un coup (miroir Blueprint de EBSHitTag, même ordre). */
 UENUM(BlueprintType)
 enum class EBSHitKind : uint8 { Combo, Finisher, Moulinet, DashAttack, PlungeStab, PlungeWave };
+static_assert(static_cast<uint8>(EBSHitKind::PlungeWave) == static_cast<uint8>(EBSHitTag::PlungeWave),
+	"EBSHitKind doit suivre l'ordre de EBSHitTag");
 
 /** Événement du combat pour l'animation, les sons et les VFX (positions en cm). */
 USTRUCT(BlueprintType)
@@ -50,6 +54,8 @@ struct BESTSLAYER_API FBSCombatEventInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") FVector To = FVector::ZeroVector;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float ReachCm = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float HalfAngleDeg = 0.f;
+	/** Inclinaison du coup vers le viseur (degrés, positif = vers le haut) : traînée de lame inclinée. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float PitchDeg = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bDisc = false;
 };
 
@@ -192,6 +198,8 @@ public:
 	/**
 	 * Coup d'un ennemi (IBSHeroDamageable du personnage) : esquive pendant l'invulnérabilité, armure, PV,
 	 * super-armure ou recul et étourdissement, gel d'image et secousse. Renvoie les PV retirés.
+	 * Contrat : un boss porte l'étiquette d'acteur « Boss » (il coupe toujours le combo) ; un ennemi ordinaire est un
+	 * ABSEnemyBase dont EnemyId est comparé à hero_controller.json > super_armor > interrupters.
 	 */
 	float ReceiveEnemyHit(const FBSEnemyHitPacket& Packet);
 
@@ -249,7 +257,7 @@ public:
 
 	/** Supplément de champ de vision pendant le dash (degrés, `feedback.json > dash_fov_kick`). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
-	float GetDashFovKick() const { return Combat.IsDashing() ? Config.DashFovKickDeg : 0.f; }
+	float GetDashFovKick() const { return DashFov; }
 
 	/** Branchements C++ (tests). Les Blueprints et l'AnimBP utilisent les versions *Event ci-dessous. */
 	FBSOnCombatEvent OnCombatEvent;
@@ -341,6 +349,11 @@ private:
 	FVector TickFeet = FVector::ZeroVector;
 	bool bSnapFacing = false;
 	bool bDeathAnnounced = false;
+	/** Supplément de champ de vision du dash, lissé (`hero_camera.gd`, dash.fov_lerp_k). */
+	float DashFov = 0.f;
+	/** Mesh caché par le clignotement : la visibilité n'est rendue qu'à la fin, sans écraser un autre masquage. */
+	bool bBlinkHidden = false;
+
 	FVector2D KickScreenDir(const FVector& WorldDir) const;
 	void UpdateFacing(float DeltaTime);
 	double NowSeconds() const;

@@ -38,6 +38,7 @@ namespace
 		I.To = E.To * Cm;
 		I.ReachCm = E.Reach * Cm;
 		I.HalfAngleDeg = E.HalfAngleDeg;
+		I.PitchDeg = E.PitchDeg;
 		I.bDisc = E.bDisc;
 		return I;
 	}
@@ -165,6 +166,8 @@ void UBSHeroCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	Shake.Step(DeltaTime);
 	UpdateFacing(DeltaTime);
 	UpdateBlink();
+	const float FovTarget = Combat.IsDashing() ? Config.DashFovKickDeg * FMath::Clamp(ScreenShakeSetting, 0.f, 1.f) : 0.f;
+	DashFov += (FovTarget - DashFov) * (1.f - FMath::Exp(-Config.DashFovLerpK * DeltaTime));
 }
 
 FVector UBSHeroCombatComponent::FeetMeters() const
@@ -191,7 +194,8 @@ void UBSHeroCombatComponent::StepSimulation()
 	bPendingAttack = bPendingDash = bPendingJump = false;
 	In.MoveDir = FVector(MoveInput.X, MoveInput.Y, 0.f).GetClampedToMaxSize(1.f);
 	In.AimYawDeg = AimYaw;
-	In.SwingYawDeg = AssistedAimYaw();
+	// L'aimant (requête physique) ne sert qu'aux ticks où un coup du combo peut partir : clic ou coup en cours
+	In.SwingYawDeg = (In.bAttackPressed || Combat.IsAttacking()) ? AssistedAimYaw() : AimYaw;
 	In.bHasSwingYaw = true;
 	In.AimPitchDeg = AimPitch;
 	In.Position = FeetMeters() + SubTickOffset;
@@ -255,7 +259,7 @@ void UBSHeroCombatComponent::StepSimulation()
 
 float UBSHeroCombatComponent::AssistedAimYaw() const
 {
-	// Calculé à chaque tick : chaque coup du combo (aussi ceux enchaînés par la mémoire de clic) s'aimante à son départ
+	// Chaque coup du combo (aussi ceux enchaînés par la mémoire de clic) s'aimante à son départ
 	if (!bMeleeAimAssist || Config.MeleeSnapDeg <= 0.f)
 	{
 		return AimYaw;
@@ -418,6 +422,7 @@ int32 UBSHeroCombatComponent::ApplyHit(const FCandidate& Target, const FBSHitSpe
 	}
 	bOutCrit = Spec.bCanCrit && Config.CritChance > 0.f && CritStream.FRand() < Config.CritChance;
 	const bool bEmpowered = Combat.IsEmpowered();
+	const bool bFirstEmpowered = Combat.IsEmpoweredUnspent();
 
 	FBSHitPacket Packet;
 	Packet.BaseDamage = Spec.Damage;
@@ -466,7 +471,7 @@ int32 UBSHeroCombatComponent::ApplyHit(const FCandidate& Target, const FBSHitSpe
 		Info.Kind = static_cast<EBSHitKind>(static_cast<uint8>(Packet.Tag));
 		Info.Direction = Packet.Direction;
 		Info.bArea = Packet.bArea;
-		Info.bEmpowered = bEmpowered;
+		Info.bEmpowered = bFirstEmpowered; // étincelles or sur la première cible du coup renforcé
 		OnHitLandedBP.Broadcast(Info);
 		if (bEmpowered)
 		{
@@ -567,7 +572,16 @@ float UBSHeroCombatComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 			Shake.Add(R.Trauma);
 		}
 	}
-	if (R.Taken > 0 || R.bEvaded)
+	// Rafale de coups ignorés pendant l'invulnérabilité : rien à montrer ; l'esquive lue, elle, se voit
+	if (R.bCancelledAttack || R.bCancelledDash)
+	{
+		FBSCombatEventData Cancel;
+		Cancel.Type = R.bCancelledAttack ? EBSCombatEvent::AttackCancelled : EBSCombatEvent::DashEnd;
+		Cancel.Dir = Combat.AttackDir();
+		OnCombatEvent.Broadcast(Cancel);
+		OnCombatEventBP.Broadcast(ToInfo(Cancel));
+	}
+	if (R.Taken > 0 || R.bReadDodge)
 	{
 		FBSHeroHurtInfo Info;
 		Info.Taken = R.Taken;
@@ -712,10 +726,12 @@ void UBSHeroCombatComponent::UpdateBlink()
 	}
 	// Clignotement pendant l'invulnérabilité après un coup reçu, toutes les 3 ticks (`hero_tick.gd`)
 	const int32 Left = Combat.IsDead() ? 0 : Combat.HurtIframesLeft();
-	const bool bVisible = Left <= 0 || (Left / 3) % 2 == 0;
-	if (Character->GetMesh()->bHiddenInGame == bVisible)
+	const bool bHide = Left > 0 && (Left / 3) % 2 == 1;
+	if (bHide != bBlinkHidden)
 	{
-		Character->GetMesh()->SetHiddenInGame(!bVisible, true);
+		// Seul le clignotement touche à la visibilité : un masquage posé ailleurs (cinématique) n'est pas écrasé
+		bBlinkHidden = bHide;
+		Character->GetMesh()->SetHiddenInGame(bHide, true);
 	}
 }
 
@@ -735,6 +751,9 @@ void UBSHeroCombatComponent::ResetCombat()
 	SubTickOffset = FVector::ZeroVector;
 	bPendingAttack = bPendingDash = bPendingJump = false;
 	bDeathAnnounced = false;
+	DashFov = 0.f;
+	Shake = FBSShakeModel();
+	Kick = FBSCameraKickModel();
 	if (bConfigured)
 	{
 		ApplyConfig(Config); // nouveaux modèles de gel, secousse et kick ; Combat.Configure remet tout à zéro

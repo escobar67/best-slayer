@@ -191,6 +191,7 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		D.Num(TEXT("cooldown_mult_floor"), Out.DashCooldownMultFloor);
 		D.Num(TEXT("cooldown_min_extra_seconds"), Out.DashCooldownMinExtraSeconds);
 		D.Int(TEXT("air_dashes"), Out.AirDashes);
+		D.Num(TEXT("fov_lerp_k"), Out.DashFovLerpK);
 		bOk &= D.bOk;
 		FReader M = C.Child(TEXT("movement"));
 		M.Num(TEXT("acceleration"), Out.Acceleration);
