@@ -91,12 +91,23 @@ public:
 	int32 BatchIndex() const { return BatchDone + 1; }
 	int32 BatchTotal() const { return BatchTotalCount; }
 
-	/** Temps réel écoulé, pour le verrou et l'apparition des cartes. */
+	/** Temps réel écoulé, pour le verrou et l'apparition des cartes. Le déverrouillage, une fois atteint, est acquis. */
 	void Tick(float Dt);
-	/** Un appui de souris ou de touche pendant l'offre : relance le délai de calme du verrou. */
-	void NotePress() { SinceLastPress = 0.f; }
-	bool IsUnlocked() const;
+	/**
+	 * Un appui (clic, touche, flèche, stick) pendant le verrou : relance le délai de calme. Sans effet une fois
+	 * déverrouillé (levelup_ui.gd : tout appui verrouillé est absorbé, rien d'autre).
+	 */
+	void NotePress();
+	/** Vrai dès que le verrou s'est ouvert pour ces cartes (définitif jusqu'au choix, `_is_unlocked` de Godot). */
+	bool IsUnlocked() const { return bUnlocked; }
+	/** Avancement 0..1 vers le déverrouillage (jauge sous les cartes). */
+	float LockProgress() const;
+	/** Le joueur a appuyé pendant le verrou : l'aide « Arrête de cliquer » n'est montrée qu'à lui. */
+	bool PressedWhileLocked() const { return bPressedLocked; }
+	/** Temps depuis l'arrivée des cartes (apparition, verrou). */
 	float SinceOpen() const { return OpenAge; }
+	/** Temps depuis l'ouverture de l'offre, cartes reçues ou non (délai de secours sans cartes). */
+	float SinceOpened() const { return OpenedFor; }
 
 	int32 Selected() const { return Sel; }
 	/** −1 gauche, +1 droite, bornée aux cartes présentes (pas de bouclage). */
@@ -125,6 +136,9 @@ private:
 	int32 BatchDone = 0;
 	int32 BatchTotalCount = 0;
 	float OpenAge = 0.f;
+	float OpenedFor = 0.f;
 	float SinceLastPress = 1.0e9f;
+	bool bUnlocked = false;
+	bool bPressedLocked = false;
 	TArray<float> Decisions;
 };

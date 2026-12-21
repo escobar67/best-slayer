@@ -5,6 +5,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Math/RandomStream.h"
+#include "Misc/Paths.h"
 #include "UI/BSCombatHudWidget.h"
 #include "UI/BSHudDataLoader.h"
 #include "UI/BSOfferScreenWidget.h"
@@ -40,6 +41,18 @@ void ABSCombatHud::BeginPlay()
 		return;
 	}
 	CombatHud->SetTuning(Tuning);
+	FBSDangerPalette Palette;
+	TArray<FString> PaletteErrors;
+	if (!FBSHudDataLoader::LoadPalette(DataDir, Palette, PaletteErrors))
+	{
+		for (const FString& E : PaletteErrors)
+		{
+			UE_LOG(LogBestSlayer, Warning, TEXT("HUD : %s"), *E);
+		}
+	}
+	CombatHud->SetDangerPalette(Palette);
+	// Images du HUD du jeu (assets/ui/v3) à côté du dossier de données (assets/data) : une seule source
+	CombatHud->SetIconDirectory(FPaths::ConvertRelativePathToFull(FPaths::Combine(DataDir, TEXT(".."), TEXT("ui"), TEXT("v3"))));
 	OfferScreen->SetTuning(Tuning);
 	CombatHud->SetOfferScreen(OfferScreen);
 	CombatHud->AddToViewport(10);
@@ -67,21 +80,30 @@ void ABSCombatHud::HandleOfferOpenChanged(bool bOpen)
 	if (bOpen)
 	{
 		bCursorBefore = PC->bShowMouseCursor;
+		bPausedBefore = UGameplayStatics::IsGamePaused(this);
 		PC->bShowMouseCursor = true;
 		FInputModeUIOnly Mode;
 		Mode.SetWidgetToFocus(OfferScreen->TakeWidget());
 		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
 		PC->SetInputMode(Mode);
-		if (bPauseDuringOffer)
+		if (bPauseDuringOffer && !bPausedBefore)
 		{
 			UGameplayStatics::SetGamePaused(this, true);
 		}
 	}
 	else
 	{
+		// On rend exactement ce qu'on a pris : curseur, mode d'entrée du jeu, pause seulement si c'est nous qui l'avions mise
 		PC->bShowMouseCursor = bCursorBefore;
-		PC->SetInputMode(FInputModeGameOnly());
-		if (bPauseDuringOffer)
+		if (bCursorBefore)
+		{
+			PC->SetInputMode(FInputModeGameAndUI());
+		}
+		else
+		{
+			PC->SetInputMode(FInputModeGameOnly());
+		}
+		if (bPauseDuringOffer && !bPausedBefore)
 		{
 			UGameplayStatics::SetGamePaused(this, false);
 		}
@@ -90,6 +112,8 @@ void ABSCombatHud::HandleOfferOpenChanged(bool bOpen)
 
 void ABSCombatHud::HandleCardsNeeded(EBSOfferKind Kind, int32 Level)
 {
+	// Seuls les aperçus sont servis ici : le tirage du jeu (rareté, chance, kit) n'est pas porté. Une offre que personne
+	// ne sert est abandonnée par l'écran après son délai de secours (journal), la partie n'est jamais figée.
 	if (PreviewPending <= 0 || OfferScreen == nullptr)
 	{
 		return;
@@ -117,6 +141,18 @@ void ABSCombatHud::HandleCardsNeeded(EBSOfferKind Kind, int32 Level)
 			Picked.Add(AllCards[I]);
 		}
 	}
+	if (PreviewUniquePending > 0 && Picked.Num() > 0)
+	{
+		--PreviewUniquePending;
+		FBSOfferCard Unique;
+		Unique.Id = TEXT("apercu_unique");
+		Unique.Name = TEXT("Cœur de la Faille (aperçu)");
+		Unique.Rarity = EBSRarity::Unique;
+		Unique.EffectLines = {TEXT("+18 % de dégâts"), TEXT("+12 % de vitesse d'attaque"), TEXT("+8 % de chances de coup critique"),
+			TEXT("Les coups critiques ouvrent une petite faille qui frappe les ennemis proches"), TEXT("+40 PV max")};
+		Unique.Tokens = {TEXT("damage"), TEXT("attack"), TEXT("speed"), TEXT("crit"), TEXT("chance"), TEXT("rift")};
+		Picked[Picked.Num() - 1] = Unique;
+	}
 	OfferScreen->SetCards(Picked);
 }
 
@@ -129,3 +165,10 @@ void ABSCombatHud::BSHudPreviewOffer(int32 Level)
 	++PreviewPending;
 	OfferScreen->EnqueueLevelOffer(FMath::Max(Level, 1));
 }
+
+void ABSCombatHud::BSHudPreviewUnique()
+{
+	++PreviewUniquePending;
+	BSHudPreviewOffer(5);
+}
+

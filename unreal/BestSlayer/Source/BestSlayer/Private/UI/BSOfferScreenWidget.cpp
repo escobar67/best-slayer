@@ -1,6 +1,7 @@
 #include "UI/BSOfferScreenWidget.h"
 
 #include "BSHudPaint.h"
+#include "BestSlayer.h"
 #include "Framework/Application/SlateApplication.h"
 #include "InputCoreTypes.h"
 
@@ -143,6 +144,12 @@ void UBSOfferScreenWidget::OpenIfIdle()
 		return;
 	}
 	bShownEventSent = false;
+	bUnlockSent = false;
+	RefusedAge = 1.0e9f;
+	// Un stick tenu au moment de l'ouverture ne fait pas défiler les cartes tout seul
+	StickLeftX = 0.f;
+	StickRightX = 0.f;
+	Stick = FBSStickStepper();
 	for (float& L : Lift)
 	{
 		L = 0.f;
@@ -154,6 +161,7 @@ void UBSOfferScreenWidget::OpenIfIdle()
 void UBSOfferScreenWidget::SetCards(const TArray<FBSOfferCard>& Cards)
 {
 	Queue.SetCards(Cards);
+	++CardsSerial;
 }
 
 void UBSOfferScreenWidget::ClearOffers()
@@ -161,6 +169,7 @@ void UBSOfferScreenWidget::ClearOffers()
 	Queue.Clear();
 	ExitAge = -1.f;
 	ExitCards.Reset();
+	Scrim = 0.f;
 	SetOpenState(false);
 }
 
@@ -181,6 +190,12 @@ void UBSOfferScreenWidget::SetOpenState(bool bOpen)
 
 void UBSOfferScreenWidget::Move(int32 Step)
 {
+	if (!Queue.IsUnlocked())
+	{
+		// Verrou : la navigation est absorbée comme tout appui (levelup_ui.gd) et prolonge le calme demandé
+		Queue.NotePress();
+		return;
+	}
 	const int32 Before = Queue.Selected();
 	if (Queue.MoveSelection(Step) != Before)
 	{
@@ -190,7 +205,7 @@ void UBSOfferScreenWidget::Move(int32 Step)
 
 void UBSOfferScreenWidget::TryChoose(int32 Index)
 {
-	if (!Queue.HasCards() || ExitAge >= 0.f)
+	if (!Queue.HasCards() || ExitAge >= 0.f || !Queue.GetCards().IsValidIndex(Index))
 	{
 		return;
 	}
@@ -199,6 +214,7 @@ void UBSOfferScreenWidget::TryChoose(int32 Index)
 		// Un joueur qui mitraille l'attaque ne prend pas une carte par accident : l'appui relance le délai de calme
 		Queue.NotePress();
 		RefusedAge = 0.f;
+		RefusedIndex = Index;
 		BP_OnChoiceRefused();
 		return;
 	}
@@ -226,23 +242,37 @@ void UBSOfferScreenWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 	RefusedAge += Dt;
 	Queue.Tick(Dt);
 
+	if (Queue.IsOpen() && !Queue.HasCards() && Queue.SinceOpened() >= NoCardsTimeoutS)
+	{
+		// Personne n'a fourni les cartes : on rend la main au jeu plutôt que de le laisser figé en pause
+		UE_LOG(LogBestSlayer, Error, TEXT("Écran des cartes : aucune carte reçue en %.1f s (OnCardsNeeded sans réponse) ; offres abandonnées."), NoCardsTimeoutS);
+		ClearOffers();
+		return;
+	}
 	if (Queue.HasCards() && !bShownEventSent)
 	{
 		bShownEventSent = true;
 		BP_OnOfferShown(BSOfferMath::RarityRank(BSOfferMath::BestRarity(Queue.GetCards())));
 	}
+	if (Queue.IsUnlocked() && !bUnlockSent)
+	{
+		bUnlockSent = true;
+		BP_OnUnlocked();
+	}
 	if (Queue.HasCards())
 	{
+		// Le stick le plus poussé décide (gauche ou droit)
+		const float StickX = FMath::Abs(StickLeftX) >= FMath::Abs(StickRightX) ? StickLeftX : StickRightX;
 		const int32 Step = Stick.Step(StickX, Dt, Tuning);
 		if (Step != 0)
 		{
 			Move(Step);
 		}
 	}
-	// Lévitation lissée (ressort critique simple) : la carte visée monte, les autres se posent
+	// Lévitation lissée : la carte visée monte, les autres se posent (aucune en « réduire les mouvements »)
 	for (int32 I = 0; I < 8; ++I)
 	{
-		const float Target = (Queue.HasCards() && I == Queue.Selected()) ? 1.f : 0.f;
+		const float Target = (!bReduceMotion && Queue.HasCards() && I == Queue.Selected()) ? 1.f : 0.f;
 		Lift[I] += (Target - Lift[I]) * FMath::Min(Dt * 16.f, 1.f);
 	}
 
@@ -265,6 +295,61 @@ void UBSOfferScreenWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 				SetOpenState(false);
 			}
 		}
+	}
+}
+
+void UBSOfferScreenWidget::EnsureLayouts(const TArray<FBSOfferCard>& Cards, float S) const
+{
+	if (LayoutSerial == CardsSerial && FMath::IsNearlyEqual(LayoutScale, S) && Layouts.Num() == Cards.Num())
+	{
+		return;
+	}
+	LayoutSerial = CardsSerial;
+	LayoutScale = S;
+	Layouts.Reset();
+	const float NameW = (CardW - 48.f) * S;
+	const float TextW = (CardW - 52.f) * S;
+	// Place des effets : du filet (≈ 296 px avec un nom d'une ligne) au bas réservé (−54 px)
+	for (const FBSOfferCard& Card : Cards)
+	{
+		FBSOfferCardLayout L;
+		L.NameLines = WrapLines(Card.Name, Sized(TitleFont, 32.f * S), NameW);
+		if (L.NameLines.Num() > 2)
+		{
+			L.NameLines.SetNum(2);
+			L.NameLines[1] += TEXT("…");
+		}
+		const float NameH = L.NameLines.Num() * LineHeight(Sized(TitleFont, 32.f * S), 1.05f);
+		const float Room = (CardH - 54.f) * S - (124.f + 26.f + 16.f) * S - NameH - (6.f + 26.f + 24.f) * S;
+		for (const float Px : {20.f, 18.f})
+		{
+			const FSlateFontInfo F = Sized(BodyFont, Px * S);
+			const float LineH = LineHeight(F, 1.3f);
+			L.EffectPx = Px;
+			L.EffectLines.Reset();
+			L.HiddenEffects = 0;
+			float Used = 0.f;
+			for (int32 E = 0; E < Card.EffectLines.Num(); ++E)
+			{
+				const TArray<FString> Wrapped = WrapLines(Card.EffectLines[E], F, TextW);
+				// Il faut garder une ligne pour « … +N » s'il reste des effets après celui-ci
+				const float Need = Wrapped.Num() * LineH + 4.f * S;
+				const float Reserve = E + 1 < Card.EffectLines.Num() ? LineH : 0.f;
+				if (Used + Need + Reserve > Room)
+				{
+					L.HiddenEffects = Card.EffectLines.Num() - E;
+					break;
+				}
+				L.EffectLines.Append(Wrapped);
+				L.EffectLines.Add(FString());  // séparateur d'effets
+				Used += Need;
+			}
+			if (L.HiddenEffects == 0)
+			{
+				break;
+			}
+		}
+		Layouts.Add(MoveTemp(L));
 	}
 }
 
@@ -299,6 +384,7 @@ FReply UBSOfferScreenWidget::NativeOnKeyDown(const FGeometry& InGeometry, const 
 		return FReply::Unhandled();
 	}
 	const FKey K = InKeyEvent.GetKey();
+	bGamepadLast = K.IsGamepadKey();
 	if (K == EKeys::One || K == EKeys::NumPadOne) { TryChoose(0); return FReply::Handled(); }
 	if (K == EKeys::Two || K == EKeys::NumPadTwo) { TryChoose(1); return FReply::Handled(); }
 	if (K == EKeys::Three || K == EKeys::NumPadThree) { TryChoose(2); return FReply::Handled(); }
@@ -319,7 +405,11 @@ FReply UBSOfferScreenWidget::NativeOnAnalogValueChanged(const FGeometry& InGeome
 	const FKey K = InAnalogEvent.GetKey();
 	if (K == EKeys::Gamepad_LeftX || K == EKeys::Gamepad_RightX)
 	{
-		StickX = InAnalogEvent.GetAnalogValue();
+		(K == EKeys::Gamepad_LeftX ? StickLeftX : StickRightX) = InAnalogEvent.GetAnalogValue();
+		if (FMath::Abs(InAnalogEvent.GetAnalogValue()) > 0.5f)
+		{
+			bGamepadLast = true;
+		}
 		return FReply::Handled();
 	}
 	return Super::NativeOnAnalogValueChanged(InGeometry, InAnalogEvent);
@@ -327,6 +417,10 @@ FReply UBSOfferScreenWidget::NativeOnAnalogValueChanged(const FGeometry& InGeome
 
 FReply UBSOfferScreenWidget::NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
+	if (!InMouseEvent.GetCursorDelta().IsNearlyZero())
+	{
+		bGamepadLast = false;
+	}
 	if (Queue.HasCards() && ExitAge < 0.f)
 	{
 		const FVector2f Local = InGeometry.AbsoluteToLocal(InMouseEvent.GetScreenSpacePosition());
@@ -347,8 +441,9 @@ FReply UBSOfferScreenWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry
 	{
 		return FReply::Unhandled();
 	}
+	bGamepadLast = false;
 	const FVector2f Local = InGeometry.AbsoluteToLocal(InMouseEvent.GetScreenSpacePosition());
-		const int32 At = CardAt(InGeometry, Local);
+	const int32 At = CardAt(InGeometry, Local);
 	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && At >= 0)
 	{
 		TryChoose(At);
@@ -393,7 +488,7 @@ int32 UBSOfferScreenWidget::NativePaint(const FPaintArgs& Args, const FGeometry&
 	{
 		Title = FText::Format(LOCTEXT("Batch", "{0}  ({1}/{2})"), Title, FText::AsNumber(BatchIdx), FText::AsNumber(BatchTot));
 	}
-	const float TitleIn = BSHudMath::EaseOut(Queue.SinceOpen() / 0.3f);
+	const float TitleIn = BSHudMath::EaseOut(Queue.SinceOpened() / 0.3f);
 	const float TitleA = (bExit ? 1.f - ExitT : TitleIn) * Scrim;
 	const FLinearColor TitleColor = Kind == EBSOfferKind::Boss ? Palette::Gold : Palette::Ivory;
 	const FVector2f TitleSize = TextCentered(Out, Layer, Geo, Screen.X * 0.5f, TitleTop * S + (1.f - TitleIn) * 10.f * S, Title,
@@ -407,42 +502,102 @@ int32 UBSOfferScreenWidget::NativePaint(const FPaintArgs& Args, const FGeometry&
 		// Offre ouverte, cartes pas encore reçues du serveur : rien à cliquer, juste le titre
 		return Layer;
 	}
-	const bool bUnlocked = !bExit && Queue.IsUnlocked();
+	EnsureLayouts(Cards, S);
 	for (int32 I = 0; I < Cards.Num(); ++I)
 	{
 		const float Appear = BSHudMath::EaseOut((Queue.SinceOpen() - I * AppearStagger) / AppearS);
-		Layer = PaintCard(Geo, Out, Layer, Cards[I], I, Cards.Num(), bExit ? 1.f : Appear,
-			!bExit && I == Queue.Selected(), bExit && I == ExitChosen, ExitT, S);
+		Layer = PaintCard(Geo, Out, Layer, Cards[I], Layouts[I], I, Cards.Num(), bExit ? 1.f : Appear,
+			!bExit && I == Queue.Selected(), bExit && I == ExitChosen, bExit, ExitT, S);
 	}
 
-	// Aide sous les cartes (levelup.hint / hint_locked) ; pas de relance tant que le tirage n'est pas porté
-	if (!bExit)
+	const float BelowRow = (CardTop + CardH + 22.f) * S;
+	if (bExit)
 	{
-		const float HintTop = (CardTop + CardH + 46.f) * S;
-		const FText Hint = bUnlocked ? LOCTEXT("Hint", "Clic, touches 1 / 2 / 3 ou manette (gauche/droite + A) pour choisir")
-			: LOCTEXT("HintLocked", "Arrête de cliquer pour choisir…");
-		TextCentered(Out, Layer, Geo, Screen.X * 0.5f, HintTop, Hint, Sized(LabelFont, 19.f * S),
-			WithAlpha(bUnlocked ? Palette::TextDim : Palette::Steel, Scrim), 1.f);
-		if (Queue.PendingCount() > 0)
-		{
-			TextCentered(Out, Layer, Geo, Screen.X * 0.5f, HintTop + 30.f * S,
-				FText::Format(LOCTEXT("Waiting", "Offres en attente : {0}"), FText::AsNumber(Queue.PendingCount())),
-				Sized(BodyFont, 18.f * S), WithAlpha(Palette::TextDim, Scrim), 1.f);
-		}
-		Layer += 2;
+		return Layer;
 	}
-	return Layer;
+	// Détail de la carte visée : tous ses effets, en clair, sous la rangée (rien n'est coupé sur la carte)
+	const float DetailA = Scrim * BSHudMath::EaseOut(Queue.SinceOpen() / AppearS);
+	float Y = BelowRow;
+	if (Cards.IsValidIndex(Queue.Selected()))
+	{
+		Y += static_cast<float>(PaintDetail(Geo, Out, Layer, Cards[Queue.Selected()], Y, S, DetailA));
+	}
+	Layer += 2;
+
+	// Verrou : fine jauge qui se remplit jusqu'à l'ouverture ; l'aide « arrête de cliquer » seulement à qui clique
+	const bool bUnlocked = Queue.IsUnlocked();
+	Y += 14.f * S;
+	if (!bUnlocked)
+	{
+		const float GaugeW = 220.f * S;
+		const FVector2f GP(Screen.X * 0.5f - GaugeW * 0.5f, Y);
+		Box(Out, Layer, Geo, GP, FVector2f(GaugeW, 2.f * S), WithAlpha(Palette::TextDim, 0.35f * Scrim));
+		Box(Out, Layer + 1, Geo, GP, FVector2f(GaugeW * Queue.LockProgress(), 2.f * S), WithAlpha(Palette::Steel, 0.9f * Scrim));
+	}
+	Y += 10.f * S;
+	const int32 N = Cards.Num();
+	const FText Keys = N >= 3 ? LOCTEXT("Keys3", "1 / 2 / 3") : (N == 2 ? LOCTEXT("Keys2", "1 / 2") : LOCTEXT("Keys1", "1"));
+	FText Hint;
+	if (!bUnlocked && Queue.PressedWhileLocked())
+	{
+		Hint = LOCTEXT("HintLocked", "Arrête de cliquer pour choisir…");
+	}
+	else if (bGamepadLast)
+	{
+		Hint = LOCTEXT("HintPad", "Gauche / droite puis A pour choisir");
+	}
+	else
+	{
+		Hint = FText::Format(LOCTEXT("HintKeys", "Clic ou touches {0} pour choisir"), Keys);
+	}
+	const bool bWarn = !bUnlocked && Queue.PressedWhileLocked();
+	TextCentered(Out, Layer + 2, Geo, Screen.X * 0.5f, Y, Hint, Sized(LabelFont, 19.f * S),
+		WithAlpha(bWarn ? Palette::Ivory : Palette::TextDim, (bUnlocked || bWarn ? 1.f : 0.6f) * Scrim), 1.f);
+	if (Queue.PendingCount() > 0)
+	{
+		TextCentered(Out, Layer + 2, Geo, Screen.X * 0.5f, Y + 30.f * S,
+			FText::Format(LOCTEXT("Waiting", "Offres en attente : {0}"), FText::AsNumber(Queue.PendingCount())),
+			Sized(BodyFont, 18.f * S), WithAlpha(Palette::TextDim, Scrim), 1.f);
+	}
+	return Layer + 4;
+}
+
+int32 UBSOfferScreenWidget::PaintDetail(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, const FBSOfferCard& Card,
+	float Top, float S, float A) const
+{
+	// « Nom  ·  effet 1  ·  effet 2 … » sur une plaque de verre, au plus trois lignes de 20 px sur 1100 px
+	const FVector2f Screen = Geo.GetLocalSize();
+	const float W = 1100.f * S;
+	const FSlateFontInfo F = Sized(BodyFont, 20.f * S);
+	const FString Joined = FString::Join(Card.EffectLines, TEXT("  ·  "));
+	const TArray<FString> Lines = WrapLines(Joined, F, W - 40.f * S);
+	const int32 Shown = FMath::Min(Lines.Num(), 3);
+	const float LineH = LineHeight(F, 1.25f);
+	const float H = Shown * LineH + 18.f * S;
+	const FVector2f P(Screen.X * 0.5f - W * 0.5f, Top);
+	Gradient(Out, Layer, Geo, P, FVector2f(W, H), true, {{0.f, WithAlpha(Palette::Ink, 0.f)}, {0.15f, WithAlpha(Palette::Ink, 0.8f * A)},
+		{0.85f, WithAlpha(Palette::Ink, 0.8f * A)}, {1.f, WithAlpha(Palette::Ink, 0.f)}});
+	for (int32 I = 0; I < Shown; ++I)
+	{
+		FString L = Lines[I];
+		if (I == Shown - 1 && Lines.Num() > Shown)
+		{
+			L += TEXT("…");
+		}
+		TextCentered(Out, Layer + 1, Geo, Screen.X * 0.5f, Top + 9.f * S + I * LineH, FText::FromString(L), F, WithAlpha(Palette::Ivory, 0.95f * A), 1.f);
+	}
+	return FMath::RoundToInt(H);
 }
 
 int32 UBSOfferScreenWidget::PaintCard(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, const FBSOfferCard& Card,
-	int32 Index, int32 Count, float Appear, bool bSelected, bool bChosen, float ExitT, float S) const
+	const FBSOfferCardLayout& L, int32 Index, int32 Count, float Appear, bool bSelected, bool bChosen, bool bExit, float ExitT, float S) const
 {
 	FBox2f R = CardRect(Geo, Index, Count);
 	// Entrée : la carte monte de 40 px en apparaissant ; sortie : la choisie grossit et blanchit, les autres tombent
 	float Alpha = Appear;
 	FVector2f Offset(0.f, (1.f - Appear) * 40.f * S);
 	float Grow = 0.f;
-	if (ExitT > 0.f)
+	if (bExit)
 	{
 		if (bChosen)
 		{
@@ -455,8 +610,8 @@ int32 UBSOfferScreenWidget::PaintCard(const FGeometry& Geo, FSlateWindowElementL
 			Alpha = 1.f - BSHudMath::EaseOut(ExitT * 1.6f);
 		}
 	}
-	// Choix refusé par le verrou : la carte visée tremble un court instant
-	if (bSelected && RefusedAge < 0.25f)
+	// Choix refusé par le verrou : la carte visée (touche 1/2/3 ou sélection) tremble un court instant
+	if (!bExit && Index == RefusedIndex && RefusedAge < 0.25f && !bReduceMotion)
 	{
 		Offset.X += FMath::Sin(RefusedAge * 70.f) * 5.f * S * (1.f - RefusedAge / 0.25f);
 	}
@@ -470,20 +625,25 @@ int32 UBSOfferScreenWidget::PaintCard(const FGeometry& Geo, FSlateWindowElementL
 	const float Cx = Pos.X + Size.X * 0.5f;
 	const FLinearColor Rar = RarityColor(Card.Rarity);
 	const FLinearColor FrameC = FrameColor(Card.Rarity);
-	const bool bLocked = !Queue.IsUnlocked() && ExitT <= 0.f;
-	const float Dim = bLocked ? 0.82f : 1.f;
-	const float Sel = Index < 8 ? Lift[Index] : 0.f;
+	// Verrouillé : cartes nettement éteintes (le choix n'est pas encore possible), plein éclat à l'ouverture
+	const bool bLocked = !bExit && !Queue.IsUnlocked();
+	const float Dim = bLocked ? 0.6f : 1.f;
+	const float Sel = Index < 8 ? (bReduceMotion ? (bSelected ? 1.f : 0.f) : Lift[Index]) : 0.f;
 
 	// Halo de sélection autour de la carte, à la couleur de la rareté, qui respire doucement
 	if (Sel > 0.01f)
 	{
-		const float Breath = 0.85f + 0.15f * FMath::Sin(Clock * 3.f);
+		const float Breath = bReduceMotion ? 1.f : 0.85f + 0.15f * FMath::Sin(Clock * 3.f);
 		Glow(Out, Layer, Geo, Pos, Size, 22.f * S, WithAlpha(Rar, 0.30f * Sel * Breath * Alpha));
 	}
-	// Corps : verre sombre, lueur de rareté en haut, fond plus profond en bas
+	// Corps : verre bleu nuit neutre (la rareté se lit au cadre, aux carrés et au libellé, pas à une grande surface)
 	Box(Out, Layer + 1, Geo, Pos, Size, WithAlpha(Palette::Ink, 0.94f * Alpha));
 	Gradient(Out, Layer + 2, Geo, Pos, Size, false,
-		{{0.f, WithAlpha(Rar, 0.20f * Alpha * Dim)}, {0.42f, WithAlpha(Rar, 0.f)}, {1.f, FLinearColor(0.f, 0.f, 0.f, 0.35f * Alpha)}});
+		{{0.f, WithAlpha(Palette::Steel, 0.05f * Alpha)}, {0.42f, WithAlpha(Palette::Steel, 0.f)}, {1.f, FLinearColor(0.f, 0.f, 0.f, 0.35f * Alpha)}});
+	if (bLocked)
+	{
+		Box(Out, Layer + 2, Geo, Pos, Size, FLinearColor(0.f, 0.f, 0.f, 0.25f * Alpha));
+	}
 	// Double cadre : filet extérieur de la famille de rareté, filet intérieur discret
 	const float T = FMath::Max(2.f * S, 1.f);
 	Frame(Out, Layer + 3, Geo, Pos, Size, T, WithAlpha(FMath::Lerp(FrameC, FLinearColor::White, 0.35f * Sel), (0.75f + 0.25f * Sel) * Alpha * Dim));
@@ -501,24 +661,51 @@ int32 UBSOfferScreenWidget::PaintCard(const FGeometry& Geo, FSlateWindowElementL
 		const float X2 = (K & 1) ? Pos.X + Size.X - T * 2.f : Pos.X;
 		Box(Out, Layer + 4, Geo, FVector2f(X2, Y2), FVector2f(T * 2.f, C), Corner);
 	}
-	// Unique : une lumière multicolore fait le tour du cadre (demande de Juan David, 2026-12-14)
+	// Unique : une lumière multicolore fait le tour du cadre (demande de Juan David, 2026-12-14). Traînée continue de
+	// segments dont la teinte tourne, en deux passes (halo large et transparent, puis trait vif), sur deux bras opposés
 	if (Card.Rarity == EBSRarity::Unique)
 	{
-		constexpr int32 Tail = 28;
-		for (int32 K = 0; K < Tail; ++K)
+		constexpr int32 Segs = 40;
+		constexpr float Length = 0.16f;  // part du périmètre couverte par chaque bras
+		const float Head = bReduceMotion ? 0.f : Clock * 0.22f;
+		for (int32 Pass = 0; Pass < 2; ++Pass)
 		{
-			const float U = 1.f - static_cast<float>(K) / Tail;
+			const float Thick = (Pass == 0 ? 9.f : 2.5f) * S;
 			for (int32 Arm = 0; Arm < 2; ++Arm)
 			{
-				const float At = Clock * 0.22f + Arm * 0.5f - K * 0.004f;
-				const FLinearColor Hue = FLinearColor::MakeFromHSV8(static_cast<uint8>(FMath::Fmod(At * 255.f * 1.7f + K * 3.f, 255.f)), 140, 255);
-				const FVector2f P = Perimeter(R, At);
-				const float Dot = (2.f + 3.f * U) * S;
-				Box(Out, Layer + 5, Geo, P - FVector2f(Dot, Dot) * 0.5f, FVector2f(Dot, Dot), WithAlpha(Hue, U * U * Alpha));
+				for (int32 K = 0; K < Segs; ++K)
+				{
+					const float U0 = static_cast<float>(K) / Segs;
+					const float U1 = static_cast<float>(K + 1) / Segs;
+					const float At0 = FMath::Frac(Head + Arm * 0.5f - U0 * Length);
+					const float At1 = FMath::Frac(Head + Arm * 0.5f - U1 * Length);
+					const FVector2f P0 = Perimeter(R, At0);
+					const FVector2f P1 = Perimeter(R, At1);
+					if (FVector2f::Distance(P0, P1) > Size.X * 0.5f)
+					{
+						continue;  // passage par un coin du rectangle : segment non tracé plutôt qu'une diagonale
+					}
+					const float Hue = FMath::Frac(Head * 1.7f + U0 * 0.6f + Arm * 0.5f);
+					const FLinearColor Col = FLinearColor::MakeFromHSV8(static_cast<uint8>(Hue * 255.f), 150, 255);
+					const float Fade = (1.f - U0) * (1.f - U0);
+					Lines(Out, Layer + 5, Geo, {P0, P1}, Thick, WithAlpha(Col, (Pass == 0 ? 0.25f : 1.f) * Fade * Alpha));
+				}
 			}
 		}
 	}
 	Layer += 6;
+
+	// Emblème de rareté (la place de l'illustration du jeu Godot, en attendant les icônes peintes) : halo léger,
+	// deux losanges de contour et un cœur plein ; seule zone teintée de la rareté
+	const FVector2f Emblem(Cx, Pos.Y + 74.f * S - 4.f * S * Sel);
+	Gradient(Out, Layer, Geo, FVector2f(Pos.X + 8.f * S, Pos.Y + 8.f * S), FVector2f(Size.X - 16.f * S, 128.f * S), false,
+		{{0.f, WithAlpha(Rar, 0.f)}, {0.5f, WithAlpha(Rar, 0.08f * Alpha * Dim)}, {1.f, WithAlpha(Rar, 0.f)}});
+	const float ER = (38.f + 3.f * Sel) * S;
+	Diamond(Out, Layer + 1, Geo, Emblem, ER, FMath::Max(1.5f * S, 1.f), WithAlpha(FrameC, 0.9f * Alpha * Dim));
+	Diamond(Out, Layer + 1, Geo, Emblem, ER * 0.62f, FMath::Max(1.f, S), WithAlpha(Rar, 0.8f * Alpha * Dim));
+	Diamond(Out, Layer + 1, Geo, Emblem, ER * 0.26f, 0.f, WithAlpha(FMath::Lerp(Rar, FLinearColor::White, 0.3f), Alpha * Dim));
+	Lines(Out, Layer + 1, Geo, {Emblem - FVector2f(ER * 1.9f, 0.f), Emblem - FVector2f(ER * 1.15f, 0.f)}, FMath::Max(1.f, S), WithAlpha(FrameC, 0.6f * Alpha));
+	Lines(Out, Layer + 1, Geo, {Emblem + FVector2f(ER * 1.15f, 0.f), Emblem + FVector2f(ER * 1.9f, 0.f)}, FMath::Max(1.f, S), WithAlpha(FrameC, 0.6f * Alpha));
 
 	// Ligne de rareté : « [1]  ■■■■□□  ÉPIQUE » (les losanges du jeu en carrés : pas de glyphe manquant)
 	const FSlateFontInfo SmallF = Sized(LabelFont, 18.f * S);
@@ -530,17 +717,6 @@ int32 UBSOfferScreenWidget::PaintCard(const FGeometry& Geo, FSlateWindowElementL
 	const float PipGap = 4.f * S;
 	const float PipsW = 6.f * Pip + 5.f * PipGap;
 	const float LineW = KeySize.X + 12.f * S + PipsW + 12.f * S + LabelSize.X;
-	// Emblème de rareté (la place de l'illustration du jeu Godot, en attendant les icônes peintes) : halo, deux
-	// losanges de contour et un cœur plein ; il grossit d'un rien sur la carte visée
-	const FVector2f Emblem(Cx, Pos.Y + 74.f * S - 4.f * S * Sel);
-	Gradient(Out, Layer, Geo, FVector2f(Pos.X + 8.f * S, Pos.Y + 8.f * S), FVector2f(Size.X - 16.f * S, 128.f * S), false,
-		{{0.f, WithAlpha(Rar, 0.f)}, {0.5f, WithAlpha(Rar, 0.16f * Alpha * Dim)}, {1.f, WithAlpha(Rar, 0.f)}});
-	const float ER = (38.f + 3.f * Sel) * S;
-	Diamond(Out, Layer + 1, Geo, Emblem, ER, FMath::Max(1.5f * S, 1.f), WithAlpha(FrameC, 0.9f * Alpha * Dim));
-	Diamond(Out, Layer + 1, Geo, Emblem, ER * 0.62f, FMath::Max(1.f, S), WithAlpha(Rar, 0.8f * Alpha * Dim));
-	Diamond(Out, Layer + 1, Geo, Emblem, ER * 0.26f, 0.f, WithAlpha(FMath::Lerp(Rar, FLinearColor::White, 0.3f), Alpha * Dim));
-	Lines(Out, Layer + 1, Geo, {Emblem - FVector2f(ER * 1.9f, 0.f), Emblem - FVector2f(ER * 1.15f, 0.f)}, FMath::Max(1.f, S), WithAlpha(FrameC, 0.6f * Alpha));
-	Lines(Out, Layer + 1, Geo, {Emblem + FVector2f(ER * 1.15f, 0.f), Emblem + FVector2f(ER * 1.9f, 0.f)}, FMath::Max(1.f, S), WithAlpha(FrameC, 0.6f * Alpha));
 	const float LineTop = Pos.Y + 124.f * S;
 	float X = Cx - LineW * 0.5f;
 	Text(Out, Layer, Geo, FVector2f(X, LineTop), Key, SmallF, WithAlpha(Rar, Alpha * Dim), 1.f);
@@ -561,10 +737,14 @@ int32 UBSOfferScreenWidget::PaintCard(const FGeometry& Geo, FSlateWindowElementL
 	X += PipsW + 12.f * S;
 	Text(Out, Layer, Geo, FVector2f(X, LineTop), RLabel, SmallF, WithAlpha(Rar, Alpha * Dim), 1.f);
 
-	// Nom (Cormorant, deux lignes au plus), puis étiquettes, puis effets en clair
+	// Nom (Cormorant, deux lignes au plus), puis étiquettes, puis effets en clair (coupures pré-calculées)
 	float Y = LineTop + KeySize.Y + 16.f * S;
-	Y += WrappedCentered(Out, Layer, Geo, Cx, Y, Size.X - 48.f * S, Card.Name, Sized(TitleFont, 32.f * S),
-		WithAlpha(Palette::Ivory, Alpha), 1.05f, 2);
+	const FSlateFontInfo NameF = Sized(TitleFont, 32.f * S);
+	for (const FString& NameLine : L.NameLines)
+	{
+		TextCentered(Out, Layer, Geo, Cx, Y, FText::FromString(NameLine), NameF, WithAlpha(Palette::Ivory, Alpha * (bLocked ? 0.8f : 1.f)), 1.f);
+		Y += LineHeight(NameF, 1.05f);
+	}
 	const TArray<EBSCardTag> Tags = BSOfferMath::TagsFor(Card);
 	if (Tags.Num() > 0)
 	{
@@ -581,32 +761,23 @@ int32 UBSOfferScreenWidget::PaintCard(const FGeometry& Geo, FSlateWindowElementL
 	Y += 10.f * S;
 	FadedRule(Out, Layer, Geo, FVector2f(Cx, Y), Size.X * 0.6f, FMath::Max(1.f, S), WithAlpha(FrameC, 0.5f * Alpha));
 	Y += 14.f * S;
-	// Effets en clair : 20 px, ou 18 px (plancher du jeu) si le texte ne tient pas ; la carte ne s'allonge jamais
-	const float Bottom = Pos.Y + Size.Y - 54.f * S;
-	const float TextW = Size.X - 52.f * S;
-	FSlateFontInfo BodyF = Sized(BodyFont, 20.f * S);
-	auto Needed = [&](const FSlateFontInfo& F)
+	const FSlateFontInfo BodyF = Sized(BodyFont, L.EffectPx * S);
+	const float LineH = LineHeight(BodyF, 1.3f);
+	for (const FString& Line : L.EffectLines)
 	{
-		float H = 0.f;
-		for (const FString& Line : Card.EffectLines)
+		if (Line.IsEmpty())
 		{
-			H += WrapLines(Line, F, TextW).Num() * LineHeight(F, 1.3f) + 4.f * S;
+			Y += 4.f * S;
+			continue;
 		}
-		return H;
-	};
-	if (Needed(BodyF) > Bottom - Y)
-	{
-		BodyF = Sized(BodyFont, 18.f * S);
+		TextCentered(Out, Layer, Geo, Cx, Y, FText::FromString(Line), BodyF, WithAlpha(Palette::Ivory, 0.92f * Alpha * (bLocked ? 0.8f : 1.f)), 1.f);
+		Y += LineH;
 	}
-	for (const FString& Line : Card.EffectLines)
+	if (L.HiddenEffects > 0)
 	{
-		const int32 Room = FMath::FloorToInt((Bottom - Y) / LineHeight(BodyF, 1.3f));
-		if (Room <= 0)
-		{
-			break;
-		}
-		Y += WrappedCentered(Out, Layer, Geo, Cx, Y, TextW, Line, BodyF, WithAlpha(Palette::Ivory, 0.92f * Alpha), 1.3f, Room);
-		Y += 4.f * S;
+		// Le reste est dans la ligne de détail sous la rangée
+		TextCentered(Out, Layer, Geo, Cx, Y, FText::Format(LOCTEXT("MoreEffects", "… +{0} effets (détail dessous)"), FText::AsNumber(L.HiddenEffects)),
+			BodyF, WithAlpha(Palette::Steel, Alpha), 1.f);
 	}
 	// Bas de carte : « Nouveau » ou « ×2 → ×3 »
 	const FText Owned = Card.Owned <= 0 ? LOCTEXT("New", "Nouveau")

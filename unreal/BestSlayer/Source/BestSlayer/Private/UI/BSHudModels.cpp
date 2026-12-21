@@ -76,7 +76,8 @@ float BSHudMath::EaseOut(float T)
 
 void FBSHealthBarModel::Update(float Current, float Max, float Dt)
 {
-	const float Ratio = FMath::Clamp(Current / FMath::Max(Max, 1.f), 0.f, 1.f);
+	const float SafeMax = FMath::Max(Max, 1.f);
+	const float Ratio = FMath::Clamp(Current / SafeMax, 0.f, 1.f);
 	if (!bInitialised)
 	{
 		// Premier relevé : pas de traînée ni d'éclat à l'apparition du HUD
@@ -84,18 +85,37 @@ void FBSHealthBarModel::Update(float Current, float Max, float Dt)
 		HpRatio = Ratio;
 		Trail = Ratio;
 	}
-	else if (Ratio < HpRatio - 0.00001f)
+	else
 	{
-		// Coup reçu : la traînée garde l'ancienne valeur, puis fond (perte en deux temps, hud.gd)
-		Trail = FMath::Max(Trail, HpRatio);
-		Gap = Trail - Ratio;
-		Held = 0.f;
-		SinceHit = 0.f;
-	}
-	else if (Ratio > HpRatio + 0.00001f)
-	{
-		Trail = Ratio;
-		SinceHeal = 0.f;
+		if (FMath::Abs(Max - MaxHp) > 0.0001f && MaxHp > 0.f)
+		{
+			// Le maximum change (carte « +PV max ») : la traînée garde ses PV sur la nouvelle échelle, sans éclat
+			Trail = FMath::Clamp(Trail * MaxHp / SafeMax, 0.f, 1.f);
+		}
+		if (Current < Cur - 0.0001f)
+		{
+			// Perte de vie (en PV, pas en part : un maximum qui grandit n'est pas un coup)
+			const float Loss = (Cur - Current) / SafeMax;
+			Trail = FMath::Max(Trail, FMath::Clamp(Cur / SafeMax, 0.f, 1.f));
+			Gap = Trail - Ratio;
+			SmallLoss += Loss;
+			SinceLoss = 0.f;
+			if (SmallLoss >= Tuning.HitMinShare)
+			{
+				// Coup net : la traînée tient l'ancienne valeur, puis fond (perte en deux temps, hud.gd) ; éclat, secousse
+				LastHit = SmallLoss * SafeMax;
+				SmallLoss = 0.f;
+				Held = 0.f;
+				SinceHit = 0.f;
+				++HitCount;
+			}
+		}
+		else if (Current > Cur + 0.0001f)
+		{
+			// Soin : la traînée encore au-dessus continue de fondre depuis où elle était
+			Trail = FMath::Max(Trail, Ratio);
+			SinceHeal = 0.f;
+		}
 	}
 	HpRatio = Ratio;
 	Cur = Current;
@@ -104,6 +124,11 @@ void FBSHealthBarModel::Update(float Current, float Max, float Dt)
 	Held += Dt;
 	SinceHit += Dt;
 	SinceHeal += Dt;
+	SinceLoss += Dt;
+	if (SinceLoss > 0.5f)
+	{
+		SmallLoss = 0.f;
+	}
 	Trail = BSHudMath::TrailStep(Trail, HpRatio, Gap, Held, Dt, Tuning.TrailHold, Tuning.TrailFade);
 	// La pulsation repart du creux à chaque passage en vie basse : pas de bord déjà au maximum à l'entrée
 	PulseT = IsLow() ? PulseT + Dt : 0.f;
@@ -115,7 +140,190 @@ float FBSHealthBarModel::LowPulse() const
 	{
 		return 0.f;
 	}
+	if (bReduceMotion)
+	{
+		return 0.5f * (Tuning.PulseMin + Tuning.PulseMax);
+	}
 	return BSHudMath::PulseAlpha(PulseT, Tuning.PulsePeriod, Tuning.PulseMin, Tuning.PulseMax);
+}
+
+// --- Palette daltonienne -----------------------------------------------------------------------------------------
+
+namespace
+{
+	FBSRgb Hex(uint32 V)
+	{
+		return FBSRgb{((V >> 16) & 0xFF) / 255.f, ((V >> 8) & 0xFF) / 255.f, (V & 0xFF) / 255.f};
+	}
+}
+
+FBSDangerPalette::FBSDangerPalette()
+{
+	// feedback.json > colorblind (2026-12-21) : corps à corps, tirs, feu, foudre, Faille
+	const uint32 B[RoleCount] = {0xE0331F, 0x6CFF4F, 0xFF8A1F, 0x3FA8FF, 0x9B4DFF};
+	const uint32 M[3][RoleCount] = {
+		{0xFFB000, 0x4F8BFF, 0xFE6100, 0xEAF2FF, 0x8F5BD9},
+		{0xFFC20A, 0x3E7CFF, 0xE66100, 0xEAF2FF, 0x9A6BE0},
+		{0xF0203A, 0x3BE87A, 0xFF7FBF, 0xF2F2F2, 0x7D2BB5}};
+	for (int32 R = 0; R < RoleCount; ++R)
+	{
+		Base[R] = Hex(B[R]);
+		for (int32 K = 0; K < 3; ++K)
+		{
+			Modes[K][R] = Hex(M[K][R]);
+		}
+	}
+}
+
+int32 FBSDangerPalette::RoleOf(const FBSRgb& C) const
+{
+	int32 Best = -1;
+	float BestD = Tolerance;
+	for (int32 R = 0; R < RoleCount; ++R)
+	{
+		const float D = FMath::Sqrt(FMath::Square(C.R - Base[R].R) + FMath::Square(C.G - Base[R].G) + FMath::Square(C.B - Base[R].B));
+		if (D <= BestD)
+		{
+			BestD = D;
+			Best = R;
+		}
+	}
+	return Best;
+}
+
+FBSRgb FBSDangerPalette::Adapt(const FBSRgb& C, EBSColorblindMode Mode) const
+{
+	if (Mode == EBSColorblindMode::None)
+	{
+		return C;
+	}
+	const int32 Role = RoleOf(C);
+	return Role < 0 ? C : Modes[static_cast<int32>(Mode) - 1][Role];
+}
+
+// --- Barre du boss -----------------------------------------------------------------------------------------------
+
+TArray<float> FBSBossBarModel::PhaseAnchors(const TArray<float>& Thresholds)
+{
+	// Tri par insertion, du plus haut au plus bas (deux ou trois seuils au plus)
+	TArray<float> Out;
+	for (float T : Thresholds)
+	{
+		if (T <= 0.f || T >= 1.f)
+		{
+			continue;
+		}
+		int32 At = 0;
+		while (At < Out.Num() && Out[At] >= T)
+		{
+			++At;
+		}
+		Out.Insert(T, At);
+	}
+	return Out;
+}
+
+float FBSBossBarModel::FillRatio(float Elapsed, float InFillTime)
+{
+	if (InFillTime <= 0.f)
+	{
+		return 1.f;
+	}
+	const float T = FMath::Clamp(Elapsed / InFillTime, 0.f, 1.f);
+	return 1.f - (1.f - T) * (1.f - T) * (1.f - T);
+}
+
+int32 FBSBossBarModel::MarkersPassed(float Ratio, const TArray<float>& InAnchors)
+{
+	int32 N = 0;
+	for (float A : InAnchors)
+	{
+		if (Ratio <= A + 0.0005f)
+		{
+			++N;
+		}
+	}
+	return N;
+}
+
+const TCHAR* FBSBossBarModel::Roman(int32 N)
+{
+	static const TCHAR* Table[] = {TEXT("I"), TEXT("II"), TEXT("III"), TEXT("IV"), TEXT("V"), TEXT("VI"), TEXT("VII"), TEXT("VIII"), TEXT("IX"), TEXT("X")};
+	return Table[FMath::Clamp(N, 1, 10) - 1];
+}
+
+void FBSBossBarModel::Start(const TArray<float>& Thresholds, float IntroS)
+{
+	bActive = true;
+	MarkerAnchors = PhaseAnchors(Thresholds);
+	BurstAge.Reset();
+	for (int32 I = 0; I < MarkerAnchors.Num(); ++I)
+	{
+		BurstAge.Add(1.0e9f);
+	}
+	FillTime = FMath::Max(IntroS * Tuning.BossFillShare, 0.f);
+	FillElapsed = 0.f;
+	HealthRatio = 1.f;
+	ShownRatio = FillTime > 0.f ? 0.f : 1.f;
+	Trail = ShownRatio;
+	HoldLeft = 0.f;
+	SinceHit = 1.0e9f;
+	PhaseNum = 1;
+}
+
+void FBSBossBarModel::Update(float Current, float Max, float Dt)
+{
+	if (!bActive)
+	{
+		return;
+	}
+	const float R = FMath::Clamp(Current / FMath::Max(Max, 1.f), 0.f, 1.f);
+	if (R < HealthRatio - 0.0001f)
+	{
+		SinceHit = 0.f;
+		HoldLeft = Tuning.BossTrailHold;
+	}
+	HealthRatio = R;
+	SinceHit += Dt;
+	for (float& Age : BurstAge)
+	{
+		Age += Dt;
+	}
+	if (IsFilling())
+	{
+		FillElapsed += Dt;
+		ShownRatio = FMath::Min(FillRatio(FillElapsed, FillTime), HealthRatio);
+		Trail = ShownRatio;
+		return;
+	}
+	ShownRatio = HealthRatio;
+	if (Trail <= HealthRatio)
+	{
+		Trail = HealthRatio;
+		HoldLeft = 0.f;
+	}
+	else if (HoldLeft > 0.f)
+	{
+		HoldLeft = FMath::Max(HoldLeft - Dt, 0.f);
+	}
+	else
+	{
+		Trail = FMath::Max(Trail - Tuning.BossTrailSpeed * Dt, HealthRatio);
+	}
+	const int32 Passed = MarkersPassed(HealthRatio, MarkerAnchors);
+	while (PhaseNum < Passed + 1)
+	{
+		if (BurstAge.IsValidIndex(PhaseNum - 1))
+		{
+			BurstAge[PhaseNum - 1] = 0.f;
+		}
+		++PhaseNum;
+	}
+}
+
+float FBSBossBarModel::MarkerBurst(int32 Index) const
+{
+	return BurstAge.IsValidIndex(Index) ? BSHudMath::FlashAlpha(BurstAge[Index], Tuning.BossMarkerBurstS) : 0.f;
 }
 
 // --- Vague -------------------------------------------------------------------------------------------------------

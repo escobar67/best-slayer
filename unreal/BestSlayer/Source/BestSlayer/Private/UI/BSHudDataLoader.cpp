@@ -123,6 +123,20 @@ bool FBSHudDataLoader::Parse(const TSharedPtr<FJsonObject>& Hud, const TSharedPt
 	Out.VitalsLeftPx = Vitals[0];
 	Out.VitalsTopPx = Vitals[1];
 	Out.VitalsWidthPx = Vitals[2];
+	Forged.Num(TEXT("ability_px"), Out.AbilityPx);
+	Forged.Num(TEXT("ability_right_px"), Out.AbilityRightPx);
+	Forged.Num(TEXT("ability_bottom_px"), Out.AbilityBottomPx);
+
+	FHudReader Boss = H.Child(TEXT("boss_bar"));
+	Boss.Num(TEXT("width_px"), Out.BossBarWidthPx);
+	Boss.Num(TEXT("height_px"), Out.BossBarHeightPx);
+	Boss.Num(TEXT("fill_share"), Out.BossFillShare);
+	Boss.Num(TEXT("trail_hold"), Out.BossTrailHold);
+	Boss.Num(TEXT("trail_speed"), Out.BossTrailSpeed);
+	Boss.Num(TEXT("hit_flash_s"), Out.BossHitFlashS);
+	Boss.Num(TEXT("marker_burst_s"), Out.BossMarkerBurstS);
+	Boss.Num(TEXT("low_ratio"), Out.BossLowRatio);
+	Boss.Num(TEXT("low_pulse_hz"), Out.BossLowPulseHz);
 
 	FHudReader P{Progression, TEXT("progression.json"), &OutErrors};
 	P.Num(TEXT("offer_lock_min"), Out.OfferLockMin);
@@ -135,7 +149,7 @@ bool FBSHudDataLoader::Parse(const TSharedPtr<FJsonObject>& Hud, const TSharedPt
 	Band.Num(TEXT("stick_repeat_delay"), Out.StickRepeatDelay);
 	Band.Num(TEXT("stick_repeat_every"), Out.StickRepeatEvery);
 
-	return H.bOk && Banner.bOk && Announce.bOk && Kinds.bOk && WaveKind.bOk && BossKind.bOk && Offer.bOk && Forged.bOk
+	return H.bOk && Banner.bOk && Announce.bOk && Kinds.bOk && WaveKind.bOk && BossKind.bOk && Offer.bOk && Forged.bOk && Boss.bOk
 		&& P.bOk && Band.bOk;
 }
 
@@ -215,3 +229,56 @@ bool FBSHudDataLoader::ParseCards(const TSharedPtr<FJsonObject>& LootItems, TArr
 	}
 	return bOk;
 }
+
+namespace
+{
+	bool ParseRgb(const FString& Hex, FBSRgb& Out)
+	{
+		const FColor C = FColor::FromHex(Hex);
+		const FString Clean = Hex.Replace(TEXT("#"), TEXT(""));
+		if (Clean.Len() != 6)
+		{
+			return false;
+		}
+		Out = FBSRgb{C.R / 255.f, C.G / 255.f, C.B / 255.f};
+		return true;
+	}
+}
+
+bool FBSHudDataLoader::LoadPalette(const FString& DataDir, FBSDangerPalette& Out, TArray<FString>& OutErrors)
+{
+	const TSharedPtr<FJsonObject> Feedback = FBSGameDataLoader::ReadJsonFile(FPaths::Combine(DataDir, TEXT("feedback.json")), OutErrors);
+	if (!Feedback.IsValid())
+	{
+		return false;
+	}
+	FHudReader F{Feedback, TEXT("feedback.json"), &OutErrors};
+	FHudReader Cb = F.Child(TEXT("colorblind"));
+	Cb.Num(TEXT("match_tolerance"), Out.Tolerance);
+	static const TCHAR* Roles[FBSDangerPalette::RoleCount] = {TEXT("melee"), TEXT("ranged"), TEXT("fire"), TEXT("lightning"), TEXT("rift")};
+	static const TCHAR* ModeKeys[3] = {TEXT("protanopia"), TEXT("deuteranopia"), TEXT("tritanopia")};
+	auto ReadRoles = [&](FHudReader& R, FBSRgb* Dest)
+	{
+		for (int32 I = 0; I < FBSDangerPalette::RoleCount; ++I)
+		{
+			FString Hex;
+			if (!R.Obj.IsValid() || !R.Obj->TryGetStringField(Roles[I], Hex) || !ParseRgb(Hex, Dest[I]))
+			{
+				OutErrors.Add(FString::Printf(TEXT("%s : couleur « %s » absente"), *R.Where, Roles[I]));
+				R.bOk = false;
+			}
+		}
+	};
+	FHudReader Base = Cb.Child(TEXT("base"));
+	ReadRoles(Base, Out.Base);
+	FHudReader Palettes = Cb.Child(TEXT("palettes"));
+	bool bModes = true;
+	for (int32 K = 0; K < 3; ++K)
+	{
+		FHudReader M = Palettes.Child(ModeKeys[K]);
+		ReadRoles(M, Out.Modes[K]);
+		bModes &= M.bOk;
+	}
+	return F.bOk && Cb.bOk && Base.bOk && Palettes.bOk && bModes;
+}
+

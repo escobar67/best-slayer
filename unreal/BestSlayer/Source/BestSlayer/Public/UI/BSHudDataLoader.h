@@ -18,6 +18,9 @@ public:
 	static bool Parse(const TSharedPtr<FJsonObject>& Hud, const TSharedPtr<FJsonObject>& Progression,
 		FBSHudTuning& Out, TArray<FString>& OutErrors);
 
+	/** Palette daltonienne des codes danger (`feedback.json > colorblind`). */
+	static bool LoadPalette(const FString& DataDir, FBSDangerPalette& Out, TArray<FString>& OutErrors);
+
 	/** Toutes les cartes d'objet de `loot_items.json > items` (dans l'ordre du fichier). */
 	static bool LoadCards(const FString& DataDir, TArray<FBSOfferCard>& Out, TArray<FString>& OutErrors);
 	static bool ParseCards(const TSharedPtr<FJsonObject>& LootItems, TArray<FBSOfferCard>& Out, TArray<FString>& OutErrors);

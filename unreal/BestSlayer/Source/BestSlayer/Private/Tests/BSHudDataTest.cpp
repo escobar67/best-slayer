@@ -49,6 +49,15 @@ bool FBSHudTuningMatchesJsonTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Verrou minimum des cartes"), T.OfferLockMin, static_cast<float>(Prog->GetNumberField(TEXT("offer_lock_min"))));
 	TestEqual(TEXT("Verrou maximum des cartes"), T.OfferLockMax, static_cast<float>(Prog->GetNumberField(TEXT("offer_lock_max"))));
 	TestEqual(TEXT("Relances par partie"), T.RerollsPerGame, static_cast<int32>(Prog->GetNumberField(TEXT("rerolls_per_game"))));
+	TestEqual(TEXT("Largeur de la barre du boss"), T.BossBarWidthPx,
+		static_cast<float>(Hud->GetObjectField(TEXT("boss_bar"))->GetNumberField(TEXT("width_px"))));
+	TestEqual(TEXT("Vitesse de la traînée du boss"), T.BossTrailSpeed,
+		static_cast<float>(Hud->GetObjectField(TEXT("boss_bar"))->GetNumberField(TEXT("trail_speed"))));
+	TestEqual(TEXT("Taille d'une capacité"), T.AbilityPx,
+		static_cast<float>(Hud->GetObjectField(TEXT("forged_hud"))->GetNumberField(TEXT("ability_px"))));
+	FBSDangerPalette Palette;
+	TestTrue(TEXT("feedback.json > colorblind se lit"), FBSHudDataLoader::LoadPalette(UBSGameDataSubsystem::ResolveDataDirectory(), Palette, Errors));
+	TestEqual(TEXT("Protanopie : rouge danger → #FFB000 (vert)"), Palette.Modes[0][0].G, 176.f / 255.f, 1e-3f);
 	return true;
 }
 

@@ -165,7 +165,10 @@ bool FBSOfferQueue::OpenNext()
 	Cards.Reset();
 	Sel = 0;
 	OpenAge = 0.f;
+	OpenedFor = 0.f;
 	SinceLastPress = 1.0e9f;
+	bUnlocked = false;
+	bPressedLocked = false;
 	return true;
 }
 
@@ -175,22 +178,60 @@ void FBSOfferQueue::SetCards(const TArray<FBSOfferCard>& InCards)
 	{
 		return;
 	}
+	if (Cards.Num() == 0 && InCards.Num() > 0)
+	{
+		// Le verrou et l'apparition comptent depuis l'arrivée des cartes, pas depuis l'ouverture (serveur lent)
+		OpenAge = 0.f;
+		SinceLastPress = 1.0e9f;
+		bUnlocked = false;
+		bPressedLocked = false;
+	}
 	Cards = InCards;
 	Sel = FMath::Clamp(Sel, 0, FMath::Max(Cards.Num() - 1, 0));
 }
 
 void FBSOfferQueue::Tick(float Dt)
 {
-	if (bOpen)
+	if (!bOpen)
 	{
-		OpenAge += Dt;
-		SinceLastPress += Dt;
+		return;
+	}
+	OpenedFor += Dt;
+	if (!HasCards())
+	{
+		return;
+	}
+	OpenAge += Dt;
+	SinceLastPress += Dt;
+	if (!bUnlocked && BSOfferMath::OfferUnlocked(OpenAge, SinceLastPress, Tuning.OfferLockMin, Tuning.OfferLockQuiet, Tuning.OfferLockMax))
+	{
+		bUnlocked = true;
 	}
 }
 
-bool FBSOfferQueue::IsUnlocked() const
+void FBSOfferQueue::NotePress()
 {
-	return HasCards() && BSOfferMath::OfferUnlocked(OpenAge, SinceLastPress, Tuning.OfferLockMin, Tuning.OfferLockQuiet, Tuning.OfferLockMax);
+	if (bOpen && !bUnlocked)
+	{
+		SinceLastPress = 0.f;
+		bPressedLocked = HasCards();
+	}
+}
+
+float FBSOfferQueue::LockProgress() const
+{
+	if (bUnlocked)
+	{
+		return 1.f;
+	}
+	if (!HasCards())
+	{
+		return 0.f;
+	}
+	// Deux chemins vers l'ouverture : (Min écoulé ET Quiet sans appui) ou Max écoulé ; on montre le plus avancé
+	const float Calm = FMath::Min(OpenAge / FMath::Max(Tuning.OfferLockMin, 0.001f), FMath::Min(SinceLastPress / FMath::Max(Tuning.OfferLockQuiet, 0.001f), 1.f));
+	const float Cap = OpenAge / FMath::Max(Tuning.OfferLockMax, 0.001f);
+	return FMath::Clamp(FMath::Max(Calm, Cap), 0.f, 1.f);
 }
 
 int32 FBSOfferQueue::MoveSelection(int32 Step)

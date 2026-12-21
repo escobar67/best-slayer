@@ -73,10 +73,54 @@ BS_TEST(FBSHudTrailStackTest, "BestSlayer.Hud.Health.SecondHitKeepsHighestTrail"
 	M.Update(80.f, 100.f, Frame);
 	M.Update(50.f, 100.f, Frame);
 	BS_NEAR("Deux coups : la traînée part du haut", M.TrailRatio(), 1.0, 1e-5);
-	// Un soin efface la traînée et fait briller la barre
+	// Un soin fait briller la barre ; la traînée encore au-dessus finit de fondre au lieu de disparaître d'un coup
 	M.Update(70.f, 100.f, Frame);
-	BS_FALSE("Soin : pas de traînée", M.HasTrail());
 	BS_TRUE("Éclat de soin", M.HealFlash() > 0.9f);
+	BS_TRUE("Traînée au-dessus du soin gardée", M.HasTrail());
+	for (int32 I = 0; I < 60; ++I) M.Update(70.f, 100.f, Frame);
+	BS_FALSE("Puis fondue", M.HasTrail());
+	BS_PASS;
+}
+
+BS_TEST(FBSHudMaxChangeTest, "BestSlayer.Hud.Health.MaxChangeIsNotAHit")
+{
+	FBSHealthBarModel M;
+	M.Configure(FBSHudTuning());
+	M.Update(54.f, 100.f, Frame);
+	M.Update(54.f, 120.f, Frame);  // carte « +20 PV max » : le ratio baisse mais aucun PV n'est perdu
+	BS_FALSE("Pas de traînée", M.HasTrail());
+	BS_NEAR("Pas d'éclat", M.HitFlash(), 0.0, 1e-6);
+	BS_EQ("Aucun coup compté", M.HitSerial(), 0);
+	BS_EQ("54 / 120", M.ShownMax(), 120);
+	// Un coup reçu juste après se lit sur la nouvelle échelle
+	M.Update(30.f, 120.f, Frame);
+	BS_NEAR("Traînée à l'ancienne vie", M.TrailRatio(), 54.0 / 120.0, 1e-4);
+	BS_EQ("Un coup", M.HitSerial(), 1);
+	BS_NEAR("24 PV perdus", M.LastHitAmount(), 24.0, 1e-3);
+	BS_PASS;
+}
+
+BS_TEST(FBSHudBurnTest, "BestSlayer.Hud.Health.SmallTicksDoNotFlicker")
+{
+	FBSHealthBarModel M;
+	M.Configure(FBSHudTuning());
+	M.Update(100.f, 100.f, Frame);
+	// Brûlure : 0,05 PV par image (3 PV / s) : petites pertes additionnées, un éclat tous les 2 PV, pas à chaque image
+	float Hp = 100.f;
+	int32 Flashes = 0;
+	int32 Last = 0;
+	for (int32 I = 0; I < 120; ++I)
+	{
+		Hp -= 0.05f;
+		M.Update(Hp, 100.f, Frame);
+		if (M.HitSerial() != Last)
+		{
+			++Flashes;
+			Last = M.HitSerial();
+		}
+	}
+	BS_TRUE("2 s de brûlure : 2 à 3 éclats, pas 120", Flashes >= 2 && Flashes <= 3);
+	BS_TRUE("La traînée suit sans rester bloquée en haut", M.TrailRatio() < 0.99f);
 	BS_PASS;
 }
 
@@ -193,6 +237,34 @@ BS_TEST(FBSOfferLockTest, "BestSlayer.Hud.Offer.LockAgainstMisclicks")
 	BS_PASS;
 }
 
+BS_TEST(FBSOfferLatchTest, "BestSlayer.Hud.Offer.UnlockIsLatched")
+{
+	FBSOfferQueue Q;
+	Q.Configure(FBSHudTuning());
+	Q.Enqueue(EBSOfferKind::Level, 2);
+	Q.OpenNext();
+	Q.Tick(0.4f);
+	BS_NEAR("Sans cartes, pas de verrou qui avance", Q.LockProgress(), 0.0, 1e-6);
+	TArray<FBSOfferCard> Cards;
+	Cards.Add(Card(TEXT("a"), EBSRarity::Commun, {}));
+	Cards.Add(Card(TEXT("b"), EBSRarity::Rare, {}));
+	Q.SetCards(Cards);
+	BS_NEAR("Le verrou compte depuis l'arrivée des cartes", Q.SinceOpen(), 0.0, 1e-6);
+	BS_TRUE("Délai de secours : l'ouverture compte toujours", Q.SinceOpened() > 0.39f);
+	Q.Tick(0.3f);
+	BS_FALSE("Aucun appui : pas d'aide « arrête de cliquer »", Q.PressedWhileLocked());
+	Q.NotePress();
+	BS_TRUE("Appui pendant le verrou", Q.PressedWhileLocked());
+	BS_TRUE("Jauge partielle", Q.LockProgress() > 0.f && Q.LockProgress() < 1.f);
+	Q.Tick(0.4f);
+	BS_TRUE("Ouvert après 0,35 s de calme", Q.IsUnlocked());
+	Q.NotePress();
+	Q.Tick(Frame);
+	BS_TRUE("Un appui après l'ouverture ne referme pas", Q.IsUnlocked());
+	BS_NEAR("Jauge pleine", Q.LockProgress(), 1.0, 1e-6);
+	BS_PASS;
+}
+
 BS_TEST(FBSOfferQueueTest, "BestSlayer.Hud.Offer.QueueSelectionAndChoice")
 {
 	FBSOfferQueue Q;
@@ -249,3 +321,50 @@ BS_TEST(FBSOfferStickTest, "BestSlayer.Hud.Offer.StickStepsAndRepeats")
 }
 
 #endif
+
+BS_TEST(FBSBossBarTest, "BestSlayer.Hud.Boss.BarFillsTrailsAndPhases")
+{
+	FBSHudTuning T;
+	FBSBossBarModel M;
+	M.Configure(T);
+	TArray<float> Th;
+	Th.Add(0.5f);
+	Th.Add(1.0f);  // hors de ]0, 1[ : ignoré
+	M.Start(Th, 2.0f);
+	BS_EQ("Une marque", M.Anchors().Num(), 1);
+	BS_NEAR("Vide à l'entrée", M.Shown(), 0.0, 1e-6);
+	M.Update(1000.f, 1000.f, 0.9f);
+	BS_TRUE("Se remplit", M.IsFilling() && M.Shown() > 0.5f && M.Shown() < 1.f);
+	M.Update(1000.f, 1000.f, 1.0f);
+	BS_NEAR("Pleine après 0,9 × 2 s", M.Shown(), 1.0, 1e-4);
+	M.Update(700.f, 1000.f, Frame);
+	BS_NEAR("Traînée tenue", M.TrailRatio(), 1.0, 1e-4);
+	BS_TRUE("Éclat de coup", M.HitFlash() > 0.8f);
+	for (int32 I = 0; I < 27; ++I) M.Update(700.f, 1000.f, Frame);  // 0,45 s de tenue
+	for (int32 I = 0; I < 40; ++I) M.Update(700.f, 1000.f, Frame);  // 0,3 de barre à 0,55 / s ≈ 0,55 s
+	BS_NEAR("Traînée descendue", M.TrailRatio(), 0.7, 0.01);
+	BS_EQ("Phase I", M.Phase(), 1);
+	M.Update(480.f, 1000.f, Frame);
+	BS_EQ("Marque franchie : phase II", M.Phase(), 2);
+	BS_TRUE("La marque éclate", M.MarkerBurst(0) > 0.9f);
+	BS_TRUE("« II »", FString(FBSBossBarModel::Roman(2)) == FString(TEXT("II")));
+	M.Update(200.f, 1000.f, Frame);
+	BS_TRUE("Vie basse du boss sous 25 %", M.IsLow());
+	BS_EQ("20 %", M.Percent(), 20);
+	BS_PASS;
+}
+
+BS_TEST(FBSDangerPaletteTest, "BestSlayer.Hud.Colorblind.AdaptsDangerColorsOnly")
+{
+	const FBSDangerPalette P;
+	const FBSRgb Red{224.f / 255.f, 51.f / 255.f, 31.f / 255.f};
+	const FBSRgb Pro = P.Adapt(Red, EBSColorblindMode::Protanopia);
+	BS_NEAR("Rouge danger → ambre (protanopie) R", Pro.R, 1.0, 1e-3);
+	BS_NEAR("Rouge danger → ambre (protanopie) G", Pro.G, 176.0 / 255.0, 1e-3);
+	const FBSRgb Same = P.Adapt(Red, EBSColorblindMode::None);
+	BS_NEAR("Sans mode : inchangé", Same.G, Red.G, 1e-6);
+	const FBSRgb Gold{1.f, 201.f / 255.f, 60.f / 255.f};
+	BS_NEAR("L'or des récompenses ne change pas", P.Adapt(Gold, EBSColorblindMode::Deuteranopia).B, Gold.B, 1e-6);
+	BS_EQ("Rôle du vert acide", P.RoleOf(FBSRgb{108.f / 255.f, 1.f, 79.f / 255.f}), 1);
+	BS_PASS;
+}

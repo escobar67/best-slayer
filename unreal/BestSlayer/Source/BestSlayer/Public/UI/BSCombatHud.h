@@ -36,6 +36,11 @@ public:
 	 * graine fixe. Ce n'est PAS le tirage du jeu (rareté, chance, kit) : il reste à porter avec la progression.
 	 */
 	UFUNCTION(Exec, BlueprintCallable, Category = "Best Slayer|HUD") void BSHudPreviewOffer(int32 Level = 2);
+	/**
+	 * Aperçu d'une offre avec une carte Unique FACTICE (console : BSHudPreviewUnique) : les Uniques du jeu sont générés
+	 * en partie (aucun dans loot_items.json) ; celle-ci ne sert qu'à voir la lumière qui tourne et un long texte d'effets.
+	 */
+	UFUNCTION(Exec, BlueprintCallable, Category = "Best Slayer|HUD") void BSHudPreviewUnique();
 
 protected:
 	virtual void BeginPlay() override;
@@ -49,7 +54,10 @@ private:
 	/** Offres d'aperçu en attente de leurs cartes. */
 	int32 PreviewPending = 0;
 	bool bCursorBefore = false;
+	/** La partie était-elle déjà en pause à l'ouverture (menu) : on ne la relance pas à la fermeture. */
+	bool bPausedBefore = false;
 	int32 PreviewDraws = 0;
+	int32 PreviewUniquePending = 0;
 
 	UFUNCTION() void HandleOfferOpenChanged(bool bOpen);
 	void HandleCardsNeeded(EBSOfferKind Kind, int32 Level);

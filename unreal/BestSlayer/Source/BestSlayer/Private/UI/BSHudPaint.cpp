@@ -1,5 +1,7 @@
 #include "BSHudPaint.h"
 
+#include "UI/BSHudModels.h"
+
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Misc/Paths.h"
@@ -88,12 +90,15 @@ void BSHudPaint::Diamond(FSlateWindowElementList& Out, int32 Layer, const FGeome
 
 void BSHudPaint::Glow(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2f& Pos, const FVector2f& Size, float Spread, const FLinearColor& Color)
 {
-	FLinearColor Clear = Color;
-	Clear.A = 0.f;
-	Gradient(Out, Layer, Geo, FVector2f(Pos.X, Pos.Y - Spread), FVector2f(Size.X, Spread), false, {{0.f, Clear}, {1.f, Color}});
-	Gradient(Out, Layer, Geo, FVector2f(Pos.X, Pos.Y + Size.Y), FVector2f(Size.X, Spread), false, {{0.f, Color}, {1.f, Clear}});
-	Gradient(Out, Layer, Geo, FVector2f(Pos.X - Spread, Pos.Y), FVector2f(Spread, Size.Y), true, {{0.f, Clear}, {1.f, Color}});
-	Gradient(Out, Layer, Geo, FVector2f(Pos.X + Size.X, Pos.Y), FVector2f(Spread, Size.Y), true, {{0.f, Color}, {1.f, Clear}});
+	// Anneaux de 1/8 de l'étalement, opacité en (1 − k)² : un halo continu tout autour, coins pleins (pas d'encoche)
+	constexpr int32 Rings = 8;
+	const float Step = Spread / Rings;
+	for (int32 K = 0; K < Rings; ++K)
+	{
+		const float U = 1.f - (K + 0.5f) / Rings;
+		const float Off = Step * (K + 1);
+		Frame(Out, Layer, Geo, Pos - FVector2f(Off, Off), Size + FVector2f(2.f * Off, 2.f * Off), Step, WithAlpha(Color, U * U));
+	}
 }
 
 FVector2f BSHudPaint::Measure(const FText& Text, const FSlateFontInfo& Font)
@@ -131,6 +136,25 @@ FVector2f BSHudPaint::TextCentered(FSlateWindowElementList& Out, int32 Layer, co
 	const FVector2f Size = Measure(InText, Font);
 	Text(Out, Layer, Geo, FVector2f(CenterX - Size.X * 0.5f, Top), InText, Font, Color, ShadowPx);
 	return Size;
+}
+
+void BSHudPaint::TextCenteredScaled(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float CenterX, float Top, const FText& InText,
+	const FSlateFontInfo& Font, const FLinearColor& Color, float Scale, float ShadowPx)
+{
+	if (Color.A <= 0.001f || InText.IsEmpty())
+	{
+		return;
+	}
+	const FVector2f Size = Measure(InText, Font) + FVector2f(4.f, 4.f);
+	const FVector2f Pos(CenterX - Size.X * 0.5f, Top);
+	const FSlateRenderTransform Grow(Scale);
+	auto At = [&](const FVector2f& P) { return Geo.ToPaintGeometry(Size, FSlateLayoutTransform(1.f, P), Grow, FVector2f(0.5f, 0.5f)); };
+	if (ShadowPx > 0.f)
+	{
+		FSlateDrawElement::MakeText(Out, Layer, At(Pos + FVector2f(0.f, ShadowPx)), InText, Font, ESlateDrawEffect::None, FLinearColor(0.f, 0.f, 0.f, 0.55f * Color.A));
+		FSlateDrawElement::MakeText(Out, Layer, At(Pos + FVector2f(ShadowPx, ShadowPx * 1.5f)), InText, Font, ESlateDrawEffect::None, FLinearColor(0.f, 0.f, 0.f, 0.25f * Color.A));
+	}
+	FSlateDrawElement::MakeText(Out, Layer + 1, At(Pos), InText, Font, ESlateDrawEffect::None, Color);
 }
 
 TArray<FString> BSHudPaint::WrapLines(const FString& InText, const FSlateFontInfo& Font, float Width)
@@ -195,3 +219,17 @@ FSlateFontInfo BSHudPaint::Sized(const FSlateFontInfo& Font, float SizePx)
 	F.Size = FMath::Max(SizePx * 0.75f, 1.f);
 	return F;
 }
+
+FLinearColor BSHudPaint::AdaptDanger(const FLinearColor& C, const FBSDangerPalette& Palette, EBSColorblindMode Mode)
+{
+	if (Mode == EBSColorblindMode::None)
+	{
+		return C;
+	}
+	const FColor S = C.ToFColor(true);
+	const FBSRgb R = Palette.Adapt(FBSRgb{S.R / 255.f, S.G / 255.f, S.B / 255.f}, Mode);
+	FLinearColor Out(FColor(FMath::RoundToInt(R.R * 255.f), FMath::RoundToInt(R.G * 255.f), FMath::RoundToInt(R.B * 255.f)));
+	Out.A = C.A;
+	return Out;
+}
+

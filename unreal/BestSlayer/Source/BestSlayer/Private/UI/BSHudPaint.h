@@ -7,6 +7,7 @@
 #include "Fonts/SlateFontInfo.h"
 #include "Layout/Geometry.h"
 #include "Rendering/DrawElements.h"
+#include "UI/BSHudModels.h"
 
 namespace BSHudPaint
 {
@@ -22,7 +23,14 @@ namespace BSHudPaint
 		const FLinearColor HpHigh = FLinearColor(FColor(76, 184, 138));    // #4cb88a vert jade mat
 		const FLinearColor HpMid = FLinearColor(FColor(232, 223, 198));    // #e8dfc6 ivoire chaud
 		const FLinearColor HpLow = FLinearColor(FColor(224, 51, 31));      // #e0331f rouge « danger »
-		const FLinearColor Trail = FLinearColor(FColor(244, 230, 200));    // #F4E6C8 traînée de vie perdue
+		/** Traînée de vie perdue du héros : gris chaud (hud.gd > DamageTrail), lisible à côté de la vie ivoire à mi-niveau. */
+		const FLinearColor Trail = FLinearColor(FColor(143, 134, 118));    // Color(0.56, 0.525, 0.463)
+		/** Barre du boss (hud.json > boss_bar). */
+		const FLinearColor BossFill = FLinearColor(FColor(196, 32, 26));     // #C4201A
+		const FLinearColor BossFillTop = FLinearColor(FColor(255, 90, 60));  // #FF5A3C
+		const FLinearColor BossTrail = FLinearColor(FColor(244, 230, 200));  // #F4E6C8
+		const FLinearColor BossBack = FLinearColor(FColor(18, 12, 14));      // #120C0E
+		const FLinearColor BossFrame = FLinearColor(FColor(185, 168, 138));  // #B9A88A
 	}
 
 	/** Rectangle plein. */
@@ -42,7 +50,7 @@ namespace BSHudPaint
 	void Lines(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const TArray<FVector2f>& Points, float Thickness, const FLinearColor& Color);
 	/** Losange centré sur Center, demi-diagonale R : contour (Thickness > 0) ou plein (Thickness ≤ 0). */
 	void Diamond(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2f& Center, float R, float Thickness, const FLinearColor& Color);
-	/** Halo doux autour d'un rectangle : quatre dégradés vers l'extérieur sur Size px (pas de boîte à bord franc). */
+	/** Halo doux autour d'un rectangle : anneaux concentriques de plus en plus transparents sur Spread px, coins compris. */
 	void Glow(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2f& Pos, const FVector2f& Size, float Spread, const FLinearColor& Color);
 
 	/** Taille d'un texte dans une police. */
@@ -53,6 +61,10 @@ namespace BSHudPaint
 	/** Texte centré horizontalement sur CenterX. Renvoie sa taille. */
 	FVector2f TextCentered(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float CenterX, float Top, const FText& Text,
 		const FSlateFontInfo& Font, const FLinearColor& Color, float ShadowPx = 2.f);
+	/** Texte centré sur CenterX, grossi de Scale autour de son centre par une transformation de rendu (police fixe : pas
+	 *  de nouvelle taille de glyphes à chaque image pendant une animation). */
+	void TextCenteredScaled(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float CenterX, float Top, const FText& Text,
+		const FSlateFontInfo& Font, const FLinearColor& Color, float Scale, float ShadowPx = 2.f);
 	/** Coupe un texte en lignes de largeur max Width (aux espaces). */
 	TArray<FString> WrapLines(const FString& Text, const FSlateFontInfo& Font, float Width);
 	/** Hauteur d'une ligne de texte pour un interligne donné. */
@@ -65,8 +77,16 @@ namespace BSHudPaint
 	FSlateFontInfo GameFont(const TCHAR* File, float SizePx, FName EngineFallback = TEXT("Regular"));
 	/** Même police à une autre taille (FSlateFontInfo compte en points : 1 px de la base 1080p = 0,75 pt). */
 	FSlateFontInfo Sized(const FSlateFontInfo& Font, float SizePx);
+	/** Texte courant : SizePx × Scale, jamais sous 18 px à 1080p (plancher de lisibilité du jeu, ui_theme.gd), même
+	 *  avec une taille de HUD réduite. Base1080 = échelle de l'écran seule, sans le réglage du joueur. */
+	inline FSlateFontInfo Readable(const FSlateFontInfo& Font, float SizePx, float Scale, float Base1080)
+	{
+		return Sized(Font, FMath::Max(SizePx * Scale, 18.f * Base1080));
+	}
 
 	/** Échelle de la base 1080p pour un widget de cette taille. */
 	inline float Scale1080(const FGeometry& Geo) { return FMath::Max(Geo.GetLocalSize().Y / 1080.f, 0.25f); }
 	inline FLinearColor WithAlpha(FLinearColor C, float A) { C.A *= A; return C; }
+	/** Couleur de danger adaptée au mode daltonien (comparaison en sRGB, comme danger_palette.gd) ; alpha conservé. */
+	FLinearColor AdaptDanger(const FLinearColor& C, const FBSDangerPalette& Palette, EBSColorblindMode Mode);
 }
