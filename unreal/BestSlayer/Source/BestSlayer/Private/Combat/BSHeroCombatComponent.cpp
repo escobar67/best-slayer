@@ -164,6 +164,7 @@ void UBSHeroCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	SubTickOffset = FVector::ZeroVector;
 	Shake.Step(DeltaTime);
 	UpdateFacing(DeltaTime);
+	UpdateBlink();
 }
 
 FVector UBSHeroCombatComponent::FeetMeters() const
@@ -189,9 +190,12 @@ void UBSHeroCombatComponent::StepSimulation()
 	In.bJumpPressed = bPendingJump;
 	bPendingAttack = bPendingDash = bPendingJump = false;
 	In.MoveDir = FVector(MoveInput.X, MoveInput.Y, 0.f).GetClampedToMaxSize(1.f);
-	In.AimYawDeg = AssistedAimYaw();
+	In.AimYawDeg = AimYaw;
+	In.SwingYawDeg = AssistedAimYaw();
+	In.bHasSwingYaw = true;
 	In.AimPitchDeg = AimPitch;
 	In.Position = FeetMeters() + SubTickOffset;
+	TickFeet = In.Position; // les coups de ce tick partent d'ici (avant le déplacement, comme Godot)
 
 	UCharacterMovementComponent* Cmc = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
 	In.bGrounded = Cmc ? Cmc->IsMovingOnGround() : true;
@@ -217,11 +221,35 @@ void UBSHeroCombatComponent::StepSimulation()
 	// Deux ticks dans la même image : le second part de là où le premier a mené le héros
 	SubTickOffset += FVector(Combat.GetMove().Velocity.X, Combat.GetMove().Velocity.Y, 0.f) * SimStep;
 
+	// Les touches d'un tick sont rendues en une fois (`hero_attack.gd > deal_hits`) : un seul gel, une secousse, un kick
+	Pending = FPendingHits();
 	for (const FBSCombatEventData& Event : Combat.GetEvents())
 	{
 		ProcessEvent(Event);
 		OnCombatEvent.Broadcast(Event);
 		OnCombatEventBP.Broadcast(ToInfo(Event));
+		if (Event.Type == EBSCombatEvent::SwingStart || Event.Type == EBSCombatEvent::LungeStart || Event.Type == EBSCombatEvent::PlungeStart)
+		{
+			bSnapFacing = true; // le corps se tourne d'un coup vers le coup qui part
+		}
+	}
+	if (Pending.Swing.Count > 0)
+	{
+		Feedback(EBSHitSource::Swing, Pending.Swing.Count, Pending.Swing.bAnyCrit, Pending.Swing.Actors);
+	}
+	if (Pending.Lunge.Count > 0)
+	{
+		Feedback(EBSHitSource::Lunge, Pending.Lunge.Count, Pending.Lunge.bAnyCrit, Pending.Lunge.Actors);
+	}
+	if (Pending.bPlungeLanded)
+	{
+		// La réception ne fige que le héros (`hero_plunge.gd > land`)
+		Feedback(EBSHitSource::Plunge, Pending.Plunge.Count, false, TArray<AActor*>());
+	}
+	if (Combat.IsDead() && !bDeathAnnounced)
+	{
+		bDeathAnnounced = true;
+		OnHeroDiedBP.Broadcast();
 	}
 }
 
@@ -295,10 +323,9 @@ TArray<UBSHeroCombatComponent::FCandidate> UBSHeroCombatComponent::GatherCandida
 
 void UBSHeroCombatComponent::ProcessEvent(const FBSCombatEventData& Event)
 {
-	const FVector Feet = FeetMeters();
-	TArray<AActor*> HitActors;
-	bool bAnyCrit = false;
-	int32 Count = 0;
+	const FVector Feet = TickFeet;
+	FPendingHits::FGroup* Group = Event.Type == EBSCombatEvent::SwingActive ? &Pending.Swing
+		: Event.Type == EBSCombatEvent::LungeSweep ? &Pending.Lunge : &Pending.Plunge;
 
 	auto TryHit = [&](const FCandidate& C, const FBSHitSpec& Spec, const FVector& From)
 	{
@@ -310,9 +337,9 @@ void UBSHeroCombatComponent::ProcessEvent(const FBSCombatEventData& Event)
 		bool bCrit = false;
 		if (ApplyHit(C, Spec, From, bCrit) > 0)
 		{
-			++Count;
-			bAnyCrit |= bCrit;
-			HitActors.Add(A);
+			++Group->Count;
+			Group->bAnyCrit |= bCrit;
+			Group->Actors.Add(A);
 		}
 	};
 
@@ -333,7 +360,6 @@ void UBSHeroCombatComponent::ProcessEvent(const FBSCombatEventData& Event)
 				TryHit(C, Spec, Feet);
 			}
 		}
-		Feedback(EBSHitSource::Swing, Count, bAnyCrit, HitActors);
 		break;
 	}
 	case EBSCombatEvent::LungeSweep:
@@ -348,7 +374,6 @@ void UBSHeroCombatComponent::ProcessEvent(const FBSCombatEventData& Event)
 				TryHit(C, Spec, Feet - Event.Dir); // le recul part de derrière le héros, dans l'axe de la ruée
 			}
 		}
-		Feedback(EBSHitSource::Lunge, Count, bAnyCrit, HitActors);
 		break;
 	}
 	case EBSCombatEvent::PlungeLand:
@@ -371,7 +396,7 @@ void UBSHeroCombatComponent::ProcessEvent(const FBSCombatEventData& Event)
 				TryHit(C, Wave, Event.From);
 			}
 		}
-		Feedback(EBSHitSource::Plunge, Count, bAnyCrit, HitActors);
+		Pending.bPlungeLanded = true;
 		break;
 	}
 	case EBSCombatEvent::SwingStart:
@@ -391,7 +416,8 @@ int32 UBSHeroCombatComponent::ApplyHit(const FCandidate& Target, const FBSHitSpe
 	{
 		return 0;
 	}
-	bOutCrit = Config.CritChance > 0.f && CritStream.FRand() < Config.CritChance;
+	bOutCrit = Spec.bCanCrit && Config.CritChance > 0.f && CritStream.FRand() < Config.CritChance;
+	const bool bEmpowered = Combat.IsEmpowered();
 
 	FBSHitPacket Packet;
 	Packet.BaseDamage = Spec.Damage;
@@ -402,7 +428,8 @@ int32 UBSHeroCombatComponent::ApplyHit(const FCandidate& Target, const FBSHitSpe
 	Packet.Tag = Spec.Tag;
 	Packet.bCrit = bOutCrit;
 	Packet.CritDamage = Config.CritDamage;
-	Packet.DamageStat = Config.DamageMult;
+	// Coup renforcé par une esquive lue : bonus de dégâts (`player.gd > _hero_opts`)
+	Packet.DamageStat = Config.DamageMult * Combat.EmpoweredDamageFactor();
 	Packet.bArea = Spec.bArea;
 	Packet.Source = GetOwner();
 
@@ -439,7 +466,12 @@ int32 UBSHeroCombatComponent::ApplyHit(const FCandidate& Target, const FBSHitSpe
 		Info.Kind = static_cast<EBSHitKind>(static_cast<uint8>(Packet.Tag));
 		Info.Direction = Packet.Direction;
 		Info.bArea = Packet.bArea;
+		Info.bEmpowered = bEmpowered;
 		OnHitLandedBP.Broadcast(Info);
+		if (bEmpowered)
+		{
+			Combat.SpendEmpowered(); // étincelles or sur la première cible, puis le bonus tombe
+		}
 	}
 	return Final;
 }
@@ -540,6 +572,7 @@ float UBSHeroCombatComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		FBSHeroHurtInfo Info;
 		Info.Taken = R.Taken;
 		Info.bEvaded = R.bEvaded;
+		Info.bReadDodge = R.bReadDodge;
 		Info.bKeptAttack = R.bKeptAttack;
 		Info.bStaggered = R.bStaggered;
 		Info.bDied = R.bDied;
@@ -646,9 +679,11 @@ void UBSHeroCombatComponent::UpdateFacing(float DeltaTime)
 	}
 	const float TargetYaw = BSHitGeometry::YawFromDir(Combat.Facing());
 	FRotator Rot = Owner->GetActorRotation();
-	if (Combat.IsAttacking() || Combat.IsDashing() || Combat.IsPlunging())
+	if (bSnapFacing)
 	{
-		Rot.Yaw = TargetYaw; // le coup part net vers le viseur
+		// Coup, percée, plongée : le corps se tourne net vers le coup qui part ; le reste du temps, rotation lissée
+		bSnapFacing = false;
+		Rot.Yaw = TargetYaw;
 	}
 	else
 	{
@@ -667,4 +702,46 @@ FVector UBSHeroCombatComponent::GetCameraFeedback(FRotator CameraRotation) const
 	// Kick : sens à l'écran fixé au coup (KickScreenDir), X = droite, Y = haut
 	const FVector2D KickOffset = Kick.Offset(static_cast<float>(Now), ScreenShakeSetting);
 	return FVector((S.X + KickOffset.X) * Cm, (S.Y + KickOffset.Y) * Cm, S.Z);
+}
+
+void UBSHeroCombatComponent::UpdateBlink()
+{
+	if (!bBlinkOnHurt || !Character.IsValid() || !Character->GetMesh())
+	{
+		return;
+	}
+	// Clignotement pendant l'invulnérabilité après un coup reçu, toutes les 3 ticks (`hero_tick.gd`)
+	const int32 Left = Combat.IsDead() ? 0 : Combat.HurtIframesLeft();
+	const bool bVisible = Left <= 0 || (Left / 3) % 2 == 0;
+	if (Character->GetMesh()->bHiddenInGame == bVisible)
+	{
+		Character->GetMesh()->SetHiddenInGame(!bVisible, true);
+	}
+}
+
+void UBSHeroCombatComponent::ResetCombat()
+{
+	// Réapparition : rend les corps figés, efface gel, secousse et kick, puis remet le combat à zéro (PV pleins)
+	for (const FFrozenMesh& F : Frozen)
+	{
+		if (USkeletalMeshComponent* Mesh = F.Mesh.Get())
+		{
+			Mesh->bPauseAnims = false;
+			Mesh->SetRelativeLocationAndRotation(F.RelativeLocation, F.RelativeRotation);
+		}
+	}
+	Frozen.Reset();
+	Accumulator = 0.0;
+	SubTickOffset = FVector::ZeroVector;
+	bPendingAttack = bPendingDash = bPendingJump = false;
+	bDeathAnnounced = false;
+	if (bConfigured)
+	{
+		ApplyConfig(Config); // nouveaux modèles de gel, secousse et kick ; Combat.Configure remet tout à zéro
+	}
+	else
+	{
+		Combat.Reset();
+	}
+	UpdateBlink();
 }

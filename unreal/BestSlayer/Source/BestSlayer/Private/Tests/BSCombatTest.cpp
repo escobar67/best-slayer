@@ -672,6 +672,30 @@ BS_TEST(FBSCombatHurtDodgeTest, "BestSlayer.Combat.Hurt.DashDodgesAndDeathStopsA
 	BS_PASS;
 }
 
+BS_TEST(FBSCombatReadDodgeTest, "BestSlayer.Combat.Hurt.ReadDodgeRefillsDashAndEmpowers")
+{
+	FBody B;
+	B.DashPress();
+	const int32 DashLeft = B.Combat.GetDash().TicksLeft;
+	const FBSHurtResult R = B.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(20.f));
+	BS_TRUE("Coup traversé en dash : esquive lue", R.bReadDodge);
+	BS_EQ("Dash prêt 0,25 s après la fin du dash", B.Combat.GetDash().CooldownTicksLeft, DashLeft + 15);
+	BS_TRUE("Prochain coup renforcé", B.Combat.IsEmpowered());
+	BS_NEAR("Bonus de dégâts +50 %", B.Combat.EmpoweredDamageFactor(), 1.5, 1e-5);
+	BS_FALSE("Une seule esquive lue par dash", B.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(20.f)).bReadDodge);
+	B.Run(3);
+	B.Combat.SpendEmpowered(); // le coup renforcé a touché
+	B.Step();
+	BS_FALSE("Le bonus tombe au tick suivant", B.Combat.IsEmpowered());
+
+	FBody C; // invulnérabilité après un coup : esquivé, mais pas « lu »
+	C.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(20.f));
+	const FBSHurtResult R2 = C.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(20.f));
+	BS_TRUE("Esquivé par l'invulnérabilité", R2.bEvaded);
+	BS_FALSE("Pas d'esquive lue hors dash", R2.bReadDodge);
+	BS_PASS;
+}
+
 BS_TEST(FBSCombatHurtSuperArmorTest, "BestSlayer.Combat.Hurt.SuperArmorKeepsCombo")
 {
 	const FBSCombatConfig Cfg = FantassinConfig();
@@ -762,6 +786,10 @@ BS_TEST(FBSCombatDataMatchesJsonTest, "BestSlayer.Combat.Data.FixtureMatchesJson
 	BS_EQ("Pivot de visée", Loaded.AimOriginHeight, F.AimOriginHeight);
 	BS_EQ("Multiplicateur de dégâts", Loaded.DamageMult, F.DamageMult);
 	BS_EQ("Portée de l'épée", Loaded.SwordReachMult, F.SwordReachMult);
+	BS_EQ("Esquive lue", Loaded.bReadDodge, F.bReadDodge);
+	BS_EQ("Esquive lue : recharge", Loaded.ReadRefillAfterDashS, F.ReadRefillAfterDashS);
+	BS_EQ("Esquive lue : durée", Loaded.ReadEmpoweredS, F.ReadEmpoweredS);
+	BS_EQ("Esquive lue : bonus", Loaded.ReadDamageBonus, F.ReadDamageBonus);
 	BS_PASS;
 }
 

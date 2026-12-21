@@ -24,5 +24,11 @@ float ABSHeroCharacter::TakeDamage(float DamageAmount, const FDamageEvent& Damag
 	Packet.Damage = DamageAmount;
 	Packet.From = DamageCauser ? DamageCauser->GetActorLocation() : GetActorLocation();
 	Packet.Source = DamageCauser;
-	return ReceiveEnemyHit(Packet);
+	const float Taken = ReceiveEnemyHit(Packet);
+	if (Taken > 0.f)
+	{
+		// Garde les abonnés génériques du moteur (OnTakeAnyDamage) informés des PV réellement retirés
+		Super::TakeDamage(Taken, DamageEvent, EventInstigator, DamageCauser);
+	}
+	return Taken;
 }

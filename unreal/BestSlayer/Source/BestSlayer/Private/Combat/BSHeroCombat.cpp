@@ -67,6 +67,9 @@ void FBSHeroCombat::Reset()
 	bKnockHasDir = false;
 	KnockVelocity = FVector(0, 0, 0);
 	AimPitch = 0.f;
+	bReadThisDash = false;
+	ReadTicks = 0;
+	bReadSpent = false;
 }
 
 FBSCombatEventData& FBSHeroCombat::EmitData(EBSCombatEvent Type)
@@ -139,6 +142,15 @@ void FBSHeroCombat::Tick(const FBSCombatTickInput& In)
 	}
 	IdleTicks = bAttacking ? 0 : FMath::Min(IdleTicks + 1, 999);
 	HurtTicks = FMath::Max(HurtTicks - 1, 0);
+	if (bReadSpent)
+	{
+		bReadSpent = false;
+		ReadTicks = 0;
+	}
+	else
+	{
+		ReadTicks = FMath::Max(ReadTicks - 1, 0);
+	}
 	StaggerTicks = FMath::Max(StaggerTicks - 1, 0);
 
 	if (bDead)
@@ -287,8 +299,8 @@ void FBSHeroCombat::StartSwing(const FBSCombatTickInput& In)
 	bPauseReady = false;
 	const bool bFinisher = IsFinisher();
 	Runner.Start(BSCombatMath::ScaledPhases(bFinisher ? Config.FinisherPhases : Config.Phases, Config.AttackSpeed));
-	// On frappe vers le viseur (centre de l'écran)
-	AttackDirection = BSHitGeometry::DirFromYaw(In.AimYawDeg);
+	// On frappe vers le viseur (centre de l'écran), aimanté vers l'ennemi proche de l'axe
+	AttackDirection = BSHitGeometry::DirFromYaw(In.bHasSwingYaw ? In.SwingYawDeg : In.AimYawDeg);
 	FacingDir = AttackDirection;
 	const float Step = bFinisher ? Config.FinisherStepForward : Config.StepForward;
 	Move.Velocity.X += AttackDirection.X * Step;
@@ -444,6 +456,7 @@ FBSHitSpec FBSHeroCombat::PlungeStabHit() const
 	Hit.Damage = Config.PlungeStabDamage;
 	Hit.Knockback = Config.PlungeKnockback;
 	Hit.Tag = EBSHitTag::PlungeStab;
+	Hit.bCanCrit = false;
 	return Hit;
 }
 
@@ -453,6 +466,7 @@ FBSHitSpec FBSHeroCombat::PlungeWaveHit() const
 	Hit.Damage = Config.PlungeDamage;
 	Hit.Knockback = Config.PlungeKnockback;
 	Hit.Tag = EBSHitTag::PlungeWave;
+	Hit.bCanCrit = false;
 	Hit.bArea = true;
 	return Hit;
 }
@@ -526,6 +540,7 @@ void FBSHeroCombat::StartDash(const FBSCombatTickInput& In)
 	}
 	bPlunging = false;
 	PlungeWindup = 0;
+	bReadThisDash = false;
 	FacingDir = Dash.Direction;
 	FBSCombatEventData& E = EmitData(EBSCombatEvent::DashStart);
 	E.Dir = Dash.Direction;
@@ -690,13 +705,19 @@ void FBSHeroCombat::ProcessMovement(const FBSCombatTickInput& In, bool bJumpPres
 	}
 	FVector Target = FVector(In.MoveDir.X, In.MoveDir.Y, 0.f) * Speed;
 	float Accel = In.bGrounded ? Config.Acceleration : Config.Acceleration * Config.AirControl;
-	if (StaggerTicks > 0 || bDead)
+	if (bDead)
+	{
+		Target = FVector(0, 0, 0);
+		Accel = DeathDecel;
+	}
+	else if (StaggerTicks > 0)
 	{
 		Target = FVector(0, 0, 0);
 		Accel = BSCombatMath::KnockbackDecel; // F5 : le recul décélère à 30 m/s²
 	}
 	Move.Velocity = MoveTowardFlat(Move.Velocity, Target, Accel * TickSeconds);
-	if (!bAttacking && !bPlunging && StaggerTicks <= 0 && !bDead && In.MoveDir.Size() > 0.1f)
+	// Le corps se tourne vers l'entrée, aussi pendant l'étourdissement (`hero_tick.gd > update_body_rotation`)
+	if (!bAttacking && !bPlunging && !bDead && In.MoveDir.Size() > 0.1f)
 	{
 		FacingDir = FVector(In.MoveDir.X, In.MoveDir.Y, 0.f).GetSafeNormal();
 	}
@@ -728,6 +749,20 @@ FBSHurtResult FBSHeroCombat::ReceiveHit(const FBSIncomingHit& Hit)
 	if (IsInvulnerable())
 	{
 		R.bEvaded = true;
+		// Esquive lue (`hero_hurt.gd > on_hit_evaded`) : seulement pendant le dash ou la percée qui le prolonge,
+		// une fois par dash ; le dash redevient prêt peu après la fin du dash, le prochain coup est renforcé
+		const bool bDodging = Dash.IsDashing() || (StrikeTicksLeft > 0 && Special == ESpecial::Dash);
+		if (Config.bReadDodge && bDodging && !bReadThisDash)
+		{
+			bReadThisDash = true;
+			const int32 DashLeft = Dash.IsDashing() ? Dash.TicksLeft : 0;
+			const float Refill = FMath::Max(Config.ReadRefillAfterDashS, Config.DashCooldownMinExtraSeconds);
+			const int32 RefillTicks = FMath::Max(0, FMath::CeilToInt(Refill * 60.f - 1e-4f));
+			Dash.CooldownTicksLeft = FMath::Min(Dash.CooldownTicksLeft, DashLeft + RefillTicks);
+			ReadTicks = FMath::Max(0, FMath::CeilToInt(Config.ReadEmpoweredS * 60.f - 1e-4f));
+			bReadSpent = false;
+			R.bReadDodge = true;
+		}
 		return R;
 	}
 	const int32 Final = BSCombatMath::ResolveDamage(Hit.Damage, 1.f, false, 1.f, 0.f, Config.Armor, Hit.bPhysical);

@@ -27,6 +27,9 @@ namespace BSCombatWorldTest
 			Context.SetCurrentWorld(World);
 			World->InitializeActorsForPlay(FURL());
 			World->BeginPlay();
+			// Sans GameMode, UWorld::BeginPlay ne marque pas le monde comme démarré : les acteurs créés ensuite
+			// ne recevraient pas BeginPlay (où le combat lit ses JSON). On le marque à la main.
+			World->SetBegunPlay(true);
 		}
 
 		~FScopedWorld()

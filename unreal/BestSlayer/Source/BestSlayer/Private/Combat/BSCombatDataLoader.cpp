@@ -211,6 +211,12 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		FReader Aim = C.Child(TEXT("aim"));
 		Aim.Num(TEXT("origin_height"), Out.AimOriginHeight);
 		bOk &= Aim.bOk;
+		FReader Rd = C.Child(TEXT("read_dodge"));
+		Rd.Bool(TEXT("enabled"), Out.bReadDodge);
+		Rd.Num(TEXT("refill_after_dash_seconds"), Out.ReadRefillAfterDashS);
+		Rd.Num(TEXT("empowered_seconds"), Out.ReadEmpoweredS);
+		Rd.Num(TEXT("damage_bonus"), Out.ReadDamageBonus);
+		bOk &= Rd.bOk;
 		FReader Sa = C.Child(TEXT("super_armor"));
 		Sa.Bool(TEXT("enabled"), Out.bSuperArmor);
 		Sa.Bool(TEXT("bosses_interrupt"), Out.bBossesInterrupt);

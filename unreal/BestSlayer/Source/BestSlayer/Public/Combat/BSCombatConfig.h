@@ -120,6 +120,14 @@ struct BESTSLAYER_API FBSCombatConfig
 	int32 HurtIframesTicks = 36;
 	int32 HurtStaggerTicks = 15;
 
+	// --- hero_controller.json > read_dodge (esquive lue) ---
+	bool bReadDodge = false;
+	/** Le dash redevient prêt ce délai (s) après la fin du dash qui a lu le coup (plancher : cooldown_min_extra_seconds). */
+	float ReadRefillAfterDashS = 0.f;
+	/** Durée (s) du coup renforcé après une esquive lue, et bonus de dégâts (+50 % = 0,5). */
+	float ReadEmpoweredS = 0.f;
+	float ReadDamageBonus = 0.f;
+
 	// --- stats.json (bases, sans objet) ---
 	/** Multiplicateur de dégâts du héros (stats.damage_mult.base), passé à la cible dans le paquet. */
 	float DamageMult = 1.f;

@@ -100,6 +100,10 @@ namespace BSCombatTestUtil
 		C.DamageMult = 1.f;
 		C.SwordReachMult = 1.f;
 		C.KnockbackResist = 0.f;
+		C.bReadDodge = true;
+		C.ReadRefillAfterDashS = 0.25f;
+		C.ReadEmpoweredS = 1.5f;
+		C.ReadDamageBonus = 0.5f;
 		return C;
 	}
 

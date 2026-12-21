@@ -36,8 +36,11 @@ struct BESTSLAYER_API FBSCombatTickInput
 	bool bJumpPressed = false;
 	/** Direction voulue à plat (longueur ≤ 1), déjà relative à la caméra. */
 	FVector MoveDir = FVector(0, 0, 0);
-	/** Lacet visé (centre de l'écran), déjà aimanté par BSHitGeometry::MeleeSnapYaw si l'aide est active. */
+	/** Lacet visé (centre de l'écran), sans aimant : percée hors dash, plongée (`aim_forward` côté Godot). */
 	float AimYawDeg = 0.f;
+	/** Lacet des coups du combo, aimanté par BSHitGeometry::MeleeSnapYaw (`hero_attack.gd > melee_yaw`). */
+	float SwingYawDeg = 0.f;
+	bool bHasSwingYaw = false;
 	/** Tangage visé (degrés, positif = vers le haut) : les coups au corps à corps s'inclinent vers le viseur. */
 	float AimPitchDeg = 0.f;
 	bool bGrounded = true;
@@ -112,6 +115,8 @@ struct BESTSLAYER_API FBSHitSpec
 	float Knockback = 0.f;
 	EBSHitTag Tag = EBSHitTag::Combo;
 	bool bArea = false;
+	/** L'estoc et l'onde de la plongée ne font jamais de critique (`hero_plunge.gd`). */
+	bool bCanCrit = true;
 };
 
 /** Coup d'un ennemi sur le héros, en unités du simulateur (m, m/s). */
@@ -137,6 +142,8 @@ struct BESTSLAYER_API FBSHurtResult
 	int32 Taken = 0;
 	/** Coup ignoré : dash, percée, invulnérabilité après un coup. */
 	bool bEvaded = false;
+	/** Esquive lue : coup traversé en dash (une fois par dash), dash rechargé tôt, prochain coup renforcé. */
+	bool bReadDodge = false;
 	/** Encaissé sous super-armure : dégâts sans recul ni interruption. */
 	bool bKeptAttack = false;
 	bool bStaggered = false;
@@ -178,6 +185,8 @@ public:
 	static constexpr float HurtHopSpeed = 3.f;
 	/** Secousse quand la super-armure encaisse (× shake.hurt) : `hero_hurt.gd`, codé en dur côté Godot. */
 	static constexpr float SuperArmorTraumaFactor = 0.5f;
+	/** Freinage du héros mort (m/s²) : `hero_tick.gd`, codé en dur côté Godot. */
+	static constexpr float DeathDecel = 20.f;
 
 	void Configure(const FBSCombatConfig& InConfig);
 	const FBSCombatConfig& GetConfig() const { return Config; }
@@ -223,6 +232,14 @@ public:
 	/** Invulnérable : dash, percée (GDD Combat, « percée invulnérable »), juste après un coup reçu, mort. */
 	bool IsInvulnerable() const { return Dash.IsDashing() || StrikeTicksLeft > 0 || HurtTicks > 0 || bDead; }
 	bool IsDead() const { return bDead; }
+	/** Ticks d'invulnérabilité restants après un coup reçu (clignotement du corps, `hero_tick.gd`). */
+	int32 HurtIframesLeft() const { return HurtTicks; }
+	/** Coup renforcé par une esquive lue (bonus de dégâts read_dodge.damage_bonus). */
+	bool IsEmpowered() const { return ReadTicks > 0; }
+	/** Multiplicateur de dégâts du prochain coup (1 + bonus si renforcé). */
+	float EmpoweredDamageFactor() const { return IsEmpowered() ? 1.f + Config.ReadDamageBonus : 1.f; }
+	/** Le coup renforcé a touché : le bonus tombe au tick suivant (`hero_hurt.gd > spend_read_dodge`). */
+	void SpendEmpowered() { if (ReadTicks > 0) { bReadSpent = true; } }
 	bool IsStaggered() const { return StaggerTicks > 0; }
 	float GetHealth() const { return Health; }
 	float GetMaxHealth() const { return Config.MaxHealth; }
@@ -315,4 +332,7 @@ private:
 	bool bKnockHasDir = false;
 	FVector KnockVelocity = FVector(0, 0, 0);
 	float AimPitch = 0.f;
+	bool bReadThisDash = false;
+	int32 ReadTicks = 0;
+	bool bReadSpent = false;
 };

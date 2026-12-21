@@ -65,6 +65,8 @@ struct BESTSLAYER_API FBSHitLandedInfo
 	/** Direction du recul à plat (unitaire). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") FVector Direction = FVector::ForwardVector;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bArea = false;
+	/** Coup renforcé par une esquive lue : étincelles or, rendu de coup lourd (read_dodge.hit_sparks). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bEmpowered = false;
 };
 
 /** Ressenti d'une série de touches (feedback.json). */
@@ -84,6 +86,8 @@ struct BESTSLAYER_API FBSHeroHurtInfo
 	GENERATED_BODY()
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") int32 Taken = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bEvaded = false;
+	/** Esquive lue (coup traversé en dash) : éclat or, son « esquive_lue », dash rechargé, prochain coup renforcé. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bReadDodge = false;
 	/** Encaissé sous super-armure : dégâts sans recul ni interruption. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bKeptAttack = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bStaggered = false;
@@ -97,6 +101,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnCombatEventBP, const FBSCombatE
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnHitLandedBP, const FBSHitLandedInfo&, Hit);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnHitFeedbackBP, const FBSHitFeedbackInfo&, Feedback);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnHeroHurtBP, const FBSHeroHurtInfo&, Hurt);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FBSOnHeroDiedBP);
 
 /**
  * Seconde fonction de tick du composant, en fin d'image (TG_PostUpdateWork) : pose les corps figés par le hit-stop
@@ -209,9 +214,19 @@ public:
 	float GetHealth() const { return Combat.GetHealth(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
 	float GetMaxHealth() const { return Combat.GetMaxHealth(); }
-	/** Réapparition : PV pleins, combo et recharges remis à zéro. */
+	/** Réapparition : PV pleins, combo et recharges remis à zéro, gel et secousse effacés. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
-	void ResetCombat() { Combat.Reset(); }
+	void ResetCombat();
+	/** Ticks d'invulnérabilité restants après un coup reçu (le corps clignote). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	int32 GetHurtIframesLeft() const { return Combat.HurtIframesLeft(); }
+	/** Coup renforcé par une esquive lue en cours (lueur or de la lame, par exemple). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	bool IsEmpowered() const { return Combat.IsEmpowered(); }
+
+	/** Le corps du héros clignote pendant l'invulnérabilité après un coup (`hero_tick.gd`). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Combat")
+	bool bBlinkOnHurt = true;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
 	int32 GetComboStep() const { return Combat.ComboStep(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
@@ -253,6 +268,9 @@ public:
 	/** Le héros a reçu un coup (ou l'a esquivé). */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Combat")
 	FBSOnHeroHurtBP OnHeroHurtBP;
+	/** Le héros vient de mourir (une seule fois jusqu'à ResetCombat). */
+	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Combat")
+	FBSOnHeroDiedBP OnHeroDiedBP;
 
 	/** Logique de combat (tests, débogage). */
 	const FBSHeroCombat& GetCombat() const { return Combat; }
@@ -303,6 +321,26 @@ private:
 	void Feedback(EBSHitSource Source, int32 Count, bool bAnyCrit, const TArray<AActor*>& HitActors);
 	void FreezeActor(AActor* Actor, bool bShake, const FVector& ShakeDir);
 	void StartHitstop(int32 Ms, const TArray<AActor*>& Targets);
+	void UpdateBlink();
+
+	/** Touches d'un tick, rendues en une fois. */
+	struct FPendingHits
+	{
+		struct FGroup
+		{
+			int32 Count = 0;
+			bool bAnyCrit = false;
+			TArray<AActor*> Actors;
+		};
+		FGroup Swing;
+		FGroup Lunge;
+		FGroup Plunge;
+		bool bPlungeLanded = false;
+	};
+	FPendingHits Pending;
+	FVector TickFeet = FVector::ZeroVector;
+	bool bSnapFacing = false;
+	bool bDeathAnnounced = false;
 	FVector2D KickScreenDir(const FVector& WorldDir) const;
 	void UpdateFacing(float DeltaTime);
 	double NowSeconds() const;
