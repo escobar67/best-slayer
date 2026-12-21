@@ -4661,3 +4661,10 @@
 - Notes des juges : v10 7,5/7/6,5 ; v11 7,5/7,5/6,5 ; v12 7,5/7,5/6,5 (plateau). Rapports et captures : /mnt/project-files/audits/fanal-2026-12-18/.
 - Piège : le visualiseur d'images montre les PNG plus clairs ; mesurer au PIL.
 - Reste pour 8/10 : vraie flamme peinte lisible dans la cage, flèche tombée remodelée (Blender), bande haute des remparts pixelisée (cause inconnue), fond droit, fûts, braise de la porte de forge.
+
+## 2026-12-21 — Unreal : les 4 ennemis de base (PR 460 → claude/project-thread-4xk2a2)
+
+- Fait : Faucheur, Tank, Pétard, Tireur en C++ (`unreal/.../Enemies/BSEnemyBrains.*` logique pure à 60 Hz, `BSEnemyTypes.*`, nouvel `ABSEnemyProjectile` étiqueté `EnemyProjectile`, renvoyable une fois à l'épée). Valeurs lues dans `enemies.json` et `feedback.json`.
+- Combat du héros (ajout validé par le fil d'orchestration) : renvoi d'orbe = gel + secousse (`FBSHeroCombat::ReflectFeedback`) + `OnOrbsReflectedBP` (« reflect ») ; l'aide à la visée ignore les orbes.
+- Tests : `bash unreal/tools/cloud-tests/run.sh` → 58/58. Compilation Unreal et tests PC : à faire par le fil mini-version (`-NoLiveCoding`).
+- Reste : Tireur absent des vagues (ajouter `"tireur"` à `mini_version.json`), visuels/sons en Blueprint sur les `BP_*`, Élites, palette daltonienne, séparation O(N²).
