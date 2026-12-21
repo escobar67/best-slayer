@@ -12,4 +12,6 @@ Private/Hero/Common/BSHeroBody.cpp
 Private/Hero/Common/BSUltimateGauge.cpp
 Private/Hero/Demain9/BSDemain9Config.cpp
 Private/Hero/Demain9/BSDemain9Kit.cpp
+Private/Enemies/BSEnemyRules.cpp
 Private/Tests/BSDemain9Test.cpp
+Private/Tests/BSEnemyWindupTest.cpp

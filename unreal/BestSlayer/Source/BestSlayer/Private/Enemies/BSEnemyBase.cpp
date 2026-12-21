@@ -549,6 +549,20 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 	return Applied;
 }
 
+bool ABSEnemyBase::InterruptWindup(AActor* Source)
+{
+	if (!BSEnemyRules::CanInterruptWindup(IsWindingUp(), false, ActorHasTag(TEXT("Boss")), IsWindupInterruptible()))
+	{
+		return false;
+	}
+	if (!SetPhase(EBSEnemyPhase::Recover))
+	{
+		return false;
+	}
+	BP_OnInterrupted();
+	return true;
+}
+
 void ABSEnemyBase::Stun(float Seconds)
 {
 	if (!CanBeStunned())
