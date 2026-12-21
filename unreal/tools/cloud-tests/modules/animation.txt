@@ -1,0 +1,9 @@
+# Module animation (BestSlayer.Animation.*) : animateurs du héros, des ennemis et des boss.
+# Dépendance : choix des clips de la scène jouable (lecture seule).
+Private/Presentation/BSClipRules.cpp
+Private/Animation/BSAnimTypes.cpp
+Private/Animation/BSCrowdVariety.cpp
+Private/Animation/BSHeroAnimator.cpp
+Private/Animation/BSEnemyAnimator.cpp
+Private/Animation/BSBossAnimator.cpp
+Private/Tests/BSAnimatorTest.cpp

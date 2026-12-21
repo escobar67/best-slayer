@@ -1,6 +1,8 @@
 #include "Presentation/BSModelPresenter.h"
 
 #include "Animation/AnimSequence.h"
+#include "Animation/BSAnimationData.h"
+#include "HAL/IConsoleManager.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
 #include "Combat/BSHeroCombatComponent.h"
@@ -24,6 +26,11 @@ static_assert(static_cast<int32>(EBSBossState::Reposition) == BSClipRules::BossR
 
 namespace
 {
+	TAutoConsoleVariable<int32> CVarBSAnimators(TEXT("bs.Anim.Animators"),
+		0,
+		TEXT("1 : les personnages qui apparaissent ensuite choisissent leurs clips par les animateurs portés de Godot (Animation/). 0 : règles simples de la scène."),
+		ECVF_Default);
+
 	const UBSGameDataSubsystem* PresenterGameData(const UObject* Context)
 	{
 		const UWorld* World = Context ? Context->GetWorld() : nullptr;
@@ -93,7 +100,9 @@ void UBSModelPresenter::InitializeComponent()
 	USkeletalMeshComponent* SkMesh = Character->GetMesh();
 	SkMesh->SetSkeletalMeshAsset(Mesh);
 	const float HalfHeight = Character->GetCapsuleComponent() ? Character->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() : 0.f;
-	SkMesh->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -HalfHeight), FRotator(0.f, P.MeshYawDeg, 0.f));
+	MeshBaseLocation = FVector(0.f, 0.f, -HalfHeight);
+	MeshBaseRotation = FRotator(0.f, P.MeshYawDeg, 0.f);
+	SkMesh->SetRelativeLocationAndRotation(MeshBaseLocation, MeshBaseRotation);
 	SkMesh->SetRelativeScale3D(FVector(Scale));
 	SkMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	SkMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
@@ -202,6 +211,11 @@ void UBSModelPresenter::BeginPlay()
 	if (!bHasModel)
 	{
 		SetComponentTickEnabled(false);
+		return;
+	}
+	if (bUseAnimators || CVarBSAnimators.GetValueOnGameThread() > 0)
+	{
+		CreateAnimators();
 	}
 }
 
@@ -223,15 +237,36 @@ void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	}
 	if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()))
 	{
-		TickHero(Hero, DeltaTime);
+		if (HeroAnimator)
+		{
+			TickHeroAnimator(Hero, DeltaTime);
+		}
+		else
+		{
+			TickHero(Hero, DeltaTime);
+		}
 	}
 	else if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(GetOwner()))
 	{
-		TickEnemy(Enemy, DeltaTime);
+		if (EnemyAnimator)
+		{
+			TickEnemyAnimator(Enemy, DeltaTime);
+		}
+		else
+		{
+			TickEnemy(Enemy, DeltaTime);
+		}
 	}
 	else if (ABSBossBase* Boss = Cast<ABSBossBase>(GetOwner()))
 	{
-		TickBoss(Boss, DeltaTime);
+		if (BossAnimator)
+		{
+			TickBossAnimator(Boss, DeltaTime);
+		}
+		else
+		{
+			TickBoss(Boss, DeltaTime);
+		}
 	}
 }
 
@@ -239,6 +274,11 @@ void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 
 void UBSModelPresenter::HandleCombatEvent(const FBSCombatEventData& Event)
 {
+	if (HeroAnimator)
+	{
+		HandleCombatEventAnimator(Event);
+		return;
+	}
 	const ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner());
 	if (!Hero || !Hero->Combat || bDeathPlayed)
 	{
@@ -476,4 +516,325 @@ void UBSModelPresenter::TickBoss(ABSBossBase* Boss, float Dt)
 		const FBSBossData* B = Data ? Data->FindBoss(Boss->BossId) : nullptr;
 		Instance->SetRate(FMath::Clamp(Speed / FMath::Max(B ? B->Speed : 3.f, 0.1f), 0.6f, 1.6f));
 	}
+}
+
+// --- Animateurs portés de Godot (Animation/) ------------------------------------------------------------------------
+
+namespace
+{
+	/** Armement et durée (s) d'un coup du combo, d'après les phases du combat (hero_animator.gd > _kit_synced). */
+	void PresenterSwingTiming(const UBSHeroCombatComponent& Combat, bool bFinisher, float& OutWindupS, float& OutTotalS)
+	{
+		const FBSCombatConfig& Config = Combat.GetCombat().GetConfig();
+		const TArray<int32>& Phases = (bFinisher && Config.FinisherPhases.Num() >= 3) ? Config.FinisherPhases : Config.Phases;
+		OutWindupS = Phases.Num() >= 1 ? Phases[0] / 60.f : 3.f / 60.f;
+		OutTotalS = Phases.Num() >= 3 ? (Phases[0] + Phases[1] + Phases[2]) / 60.f : 14.f / 60.f;
+	}
+}
+
+bool UBSModelPresenter::CreateAnimators()
+{
+	const BSAnimationData::FClipResolver Resolver = [this](const FString& Asset)
+	{
+		FBSAnimClip Found;
+		if (const UAnimSequence* Sequence = Clip(Asset))
+		{
+			Found.Clip = Asset;
+			Found.Length = Sequence->GetPlayLength();
+			Found.Impact = Impacts.FindRef(Asset);
+		}
+		return Found;
+	};
+	const FString AnimPath = BSAnimationData::DefaultPath();
+	const FString DataDir = UBSGameDataSubsystem::ResolveDataDirectory();
+	TArray<FString> Errors;
+	bool bOk = false;
+	if (Cast<ABSHeroCharacter>(GetOwner()))
+	{
+		FBSHeroAnimConfig Config;
+		bOk = BSAnimationData::LoadHero(AnimPath, DataDir, ModelId, Resolver, Config, Errors);
+		if (bOk)
+		{
+			HeroAnimator = MakeUnique<FBSHeroAnimator>(Config, static_cast<int64>(GetTypeHash(ModelId)));
+		}
+	}
+	else if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(GetOwner()))
+	{
+		FBSEnemyAnimConfig Config;
+		bOk = BSAnimationData::LoadEnemy(AnimPath, DataDir, Enemy->EnemyId, Resolver, Config, Errors);
+		if (bOk)
+		{
+			EnemyAnimator = MakeUnique<FBSEnemyAnimator>(Config, static_cast<int64>(Enemy->GetUniqueID()), Enemy->GetHealth());
+			EnemyAnimator->OnSpawn();
+		}
+	}
+	else if (const ABSBossBase* Boss = Cast<ABSBossBase>(GetOwner()))
+	{
+		TArray<FName> Attacks;
+		const UBSGameDataSubsystem* Data = PresenterGameData(this);
+		if (const FBSBossData* B = Data ? Data->FindBoss(Boss->BossId) : nullptr)
+		{
+			B->Attacks.GetKeys(Attacks);
+		}
+		FBSBossAnimConfig Config;
+		bOk = BSAnimationData::LoadBoss(AnimPath, DataDir, Boss->BossId, Attacks, Resolver, Config, Errors);
+		if (bOk)
+		{
+			BossAnimator = MakeUnique<FBSBossAnimator>(Config, Boss->GetHealth());
+			BossAnimator->OnSpawn();
+		}
+	}
+	for (const FString& Error : Errors)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("%s : animateur : %s"), *GetNameSafe(GetOwner()), *Error);
+	}
+	if (!bOk)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("%s : animateur indisponible, règles simples de la scène"), *GetNameSafe(GetOwner()));
+	}
+	return bOk;
+}
+
+void UBSModelPresenter::ApplyClipCommand(const FBSClipCommand& Command)
+{
+	UBSClipAnimInstance* Instance = Anim();
+	UAnimSequence* Sequence = Clip(Command.Clip);
+	if (!Instance || !Sequence)
+	{
+		return;
+	}
+	Instance->PlayClip(Sequence, Command.bLoop, Command.Blend, Command.Rate, Command.Start, Command.bRestart);
+	Playing = Command.Clip;
+}
+
+void UBSModelPresenter::HandleCombatEventAnimator(const FBSCombatEventData& Event)
+{
+	const ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner());
+	if (!Hero || !Hero->Combat)
+	{
+		return;
+	}
+	switch (Event.Type)
+	{
+	case EBSCombatEvent::SwingStart:
+	{
+		float WindupS = 0.f;
+		float TotalS = 0.f;
+		PresenterSwingTiming(*Hero->Combat, Event.bFinisher, WindupS, TotalS);
+		HeroAnimator->OnSwing(Event.Step, Event.bMoulinet, WindupS, TotalS);
+		break;
+	}
+	case EBSCombatEvent::DashStart:
+		HeroAnimator->OnDash();
+		break;
+	case EBSCombatEvent::LungeStart:
+	{
+		// Percée : tenue jusqu'à sa fin côté jeu (LungeEnd), impact du clip au premier tick actif
+		float WindupS = 0.f;
+		float TotalS = 0.f;
+		PresenterSwingTiming(*Hero->Combat, false, WindupS, TotalS);
+		HeroAnimator->OnDashAttack(WindupS, BSAnimMath::Forever);
+		break;
+	}
+	case EBSCombatEvent::LungeEnd:
+		HeroAnimator->OnDashAttackEnd(0.12f);
+		break;
+	case EBSCombatEvent::PlungeStart:
+		HeroAnimator->OnPlungeStart();
+		break;
+	case EBSCombatEvent::PlungeLand:
+		HeroAnimator->OnPlungeLand();
+		break;
+	case EBSCombatEvent::Jump:
+		HeroAnimator->OnJump();
+		break;
+	case EBSCombatEvent::AttackCancelled:
+		HeroAnimator->OnAttackCancelled();
+		break;
+	default:
+		break;
+	}
+	for (const FBSClipCommand& Command : HeroAnimator->ConsumeCommands())
+	{
+		ApplyClipCommand(Command);
+	}
+	for (const FBSHeroAnimCue& Cue : HeroAnimator->ConsumeCues())
+	{
+		if (Cue.bSpinModel)
+		{
+			SpinWait = Cue.SpinDelayS;
+			SpinTurn = FMath::Max(Cue.SpinTurnS, 0.01f);
+			SpinElapsed = 0.f;
+		}
+	}
+}
+
+void UBSModelPresenter::TickHeroAnimator(ABSHeroCharacter* Hero, float Dt)
+{
+	UBSHeroCombatComponent* Combat = Hero->Combat;
+	if (!Combat)
+	{
+		return;
+	}
+	if (Combat->IsDead())
+	{
+		if (!bDeathPlayed)
+		{
+			HeroAnimator->OnDeath();
+			bDeathPlayed = true;
+		}
+	}
+	else if (bDeathPlayed)
+	{
+		// Réapparition (ResetCombat) : la locomotion reprend
+		HeroAnimator->OnRespawn();
+		bDeathPlayed = false;
+		LastHealth = -1.f;
+	}
+	const float Health = Combat->GetHealth();
+	if (!bDeathPlayed && LastHealth >= 0.f && Health < LastHealth)
+	{
+		HeroAnimator->OnHealthDrop();
+	}
+	LastHealth = Health;
+
+	const UCharacterMovementComponent* Move = Hero->GetCharacterMovement();
+	const UBSClipAnimInstance* Instance = Anim();
+	FBSHeroAnimInput In;
+	In.Dt = Dt;
+	In.GroundSpeedMS = HorizontalSpeedMS(Hero);
+	In.VerticalSpeedMS = static_cast<float>(Hero->GetVelocity().Z) / 100.f;
+	In.bOnFloor = !(Move && Move->IsFalling());
+	In.bClipFinished = Instance && Instance->IsCurrentFinished();
+	In.ClipTime = Instance ? Instance->GetCurrentTime() : 0.f;
+	In.bFrozen = Combat->IsHitstopFrozen();
+	for (const FBSClipCommand& Command : HeroAnimator->ConsumeCommands())
+	{
+		ApplyClipCommand(Command);
+	}
+	FBSClipCommand Command;
+	if (HeroAnimator->Tick(In, Command))
+	{
+		ApplyClipCommand(Command);
+	}
+	TickModelSpin(Dt);
+}
+
+void UBSModelPresenter::TickModelSpin(float Dt)
+{
+	if (SpinElapsed < 0.f)
+	{
+		return;
+	}
+	const ACharacter* Character = Cast<ACharacter>(GetOwner());
+	USkeletalMeshComponent* SkMesh = Character ? Character->GetMesh() : nullptr;
+	if (!SkMesh)
+	{
+		SpinElapsed = -1.f;
+		return;
+	}
+	if (SpinWait > 0.f)
+	{
+		SpinWait -= Dt;
+		return;
+	}
+	SpinElapsed += Dt;
+	const float T = FMath::Clamp(SpinElapsed / SpinTurn, 0.f, 1.f);
+	// Tour complet, détente à la fin (Tween TRANS_QUAD, EASE_OUT) ; sens de rotation.y − TAU de Godot = lacet + d'Unreal
+	const float Eased = 1.f - (1.f - T) * (1.f - T);
+	FRotator Rotation = MeshBaseRotation;
+	Rotation.Yaw += 360.f * Eased;
+	SkMesh->SetRelativeRotation(T >= 1.f ? MeshBaseRotation : Rotation);
+	if (T >= 1.f)
+	{
+		SpinElapsed = -1.f;
+	}
+}
+
+void UBSModelPresenter::TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt)
+{
+	const int32 Phase = static_cast<int32>(Enemy->GetPhase());
+	if (Phase != LastAnimPhase)
+	{
+		if (Phase == BSClipRules::EnemyDead)
+		{
+			EnemyAnimator->OnDeath();
+		}
+		else
+		{
+			EnemyAnimator->OnPhaseChanged(Phase, Enemy->GetWindupDuration());
+		}
+		LastAnimPhase = Phase;
+		AnimPhaseClock = 0.f;
+	}
+	AnimPhaseClock += Dt;
+
+	const UBSGameDataSubsystem* Data = PresenterGameData(this);
+	const FBSEnemyData* E = Data ? Data->FindEnemy(Enemy->EnemyId) : nullptr;
+	const UBSClipAnimInstance* Instance = Anim();
+	FBSEnemyAnimInput In;
+	In.Dt = Dt;
+	In.Phase = Phase;
+	In.PhaseTime = AnimPhaseClock;
+	In.WindupTime = Enemy->GetWindupDuration();
+	In.RecoverTime = E ? E->Recover : 0.6f;
+	In.GroundSpeedMS = HorizontalSpeedMS(Enemy);
+	In.MoveSpeedMS = E ? E->Speed : 3.f;
+	In.Health = Enemy->GetHealth();
+	In.bClipFinished = Instance && Instance->IsCurrentFinished();
+	for (const FBSClipCommand& Command : EnemyAnimator->ConsumeCommands())
+	{
+		ApplyClipCommand(Command);
+	}
+	FBSClipCommand Command;
+	if (EnemyAnimator->Tick(In, Command))
+	{
+		ApplyClipCommand(Command);
+	}
+
+	// Pose ajoutée au modèle (repère Godot du modèle, rad et m) → repère du maillage d'Unreal (degrés, cm), pivot aux pieds
+	const ACharacter* Character = Cast<ACharacter>(GetOwner());
+	if (USkeletalMeshComponent* SkMesh = Character ? Character->GetMesh() : nullptr)
+	{
+		const FBSEnemyPose& Pose = EnemyAnimator->GetPose();
+		const FRotator Added(FMath::RadiansToDegrees(Pose.Pitch), -FMath::RadiansToDegrees(Pose.Yaw), -FMath::RadiansToDegrees(Pose.Roll));
+		const FVector Offset(-Pose.Offset.Z * 100.0, Pose.Offset.X * 100.0, Pose.Offset.Y * 100.0);
+		const FQuat Rotation = Added.Quaternion() * MeshBaseRotation.Quaternion();
+		SkMesh->SetRelativeLocationAndRotation(MeshBaseLocation + Offset, Rotation);
+	}
+}
+
+void UBSModelPresenter::TickBossAnimator(ABSBossBase* Boss, float Dt)
+{
+	const int32 State = static_cast<int32>(Boss->GetBossState());
+	if (State == BSClipRules::BossDead && !bDeathPlayed)
+	{
+		BossAnimator->OnDeath();
+		bDeathPlayed = true;
+	}
+	const UBSGameDataSubsystem* Data = PresenterGameData(this);
+	const FBSBossData* B = Data ? Data->FindBoss(Boss->BossId) : nullptr;
+	const FName AttackId = Boss->GetCurrentAttack();
+	const FBSBossAttackData* Attack = (B && !AttackId.IsNone()) ? B->Attacks.Find(AttackId) : nullptr;
+	const UBSClipAnimInstance* Instance = Anim();
+	FBSBossAnimInput In;
+	In.Dt = Dt;
+	In.State = State;
+	In.Attack = AttackId.IsNone() ? FString() : AttackId.ToString();
+	In.GroundSpeedMS = HorizontalSpeedMS(Boss);
+	In.MoveSpeedMS = B ? B->Speed : 3.f;
+	In.Health = Boss->GetHealth();
+	In.WindupS = Attack ? Attack->Windup : 0.5f;
+	In.bClipFinished = Instance && Instance->IsCurrentFinished();
+	for (const FBSClipCommand& Command : BossAnimator->ConsumeCommands())
+	{
+		ApplyClipCommand(Command);
+	}
+	FBSClipCommand Command;
+	if (BossAnimator->Tick(In, Command))
+	{
+		ApplyClipCommand(Command);
+	}
+	// Signaux pour le son (bos_<id>_<clip>, pas) : pas encore de système sonore branché ici, on les vide
+	BossAnimator->ConsumeCues();
 }

@@ -2,6 +2,10 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Animation/BSBossAnimator.h"
+#include "Animation/BSEnemyAnimator.h"
+#include "Animation/BSHeroAnimator.h"
+#include "Templates/UniquePtr.h"
 #include "BSModelPresenter.generated.h"
 
 class ABSBossBase;
@@ -30,6 +34,14 @@ public:
 	/** Id dans presentation.json > models (fantassin, faucheur, tireur, tank, petard, contremaitre). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Présentation")
 	FName ModelId;
+
+	/**
+	 * Vrai : les clips sont choisis par les animateurs portés de Godot (Animation/, réglages animation.json),
+	 * sinon par les règles simples de la scène jouable. Aussi activable pour tous par « bs.Anim.Animators 1 »
+	 * (console, avant l'apparition des personnages). Faux par défaut : comportement de la scène inchangé.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Présentation")
+	bool bUseAnimators = false;
 
 	/** Vrai si le maillage du modèle a été trouvé et posé. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Présentation")
@@ -75,4 +87,27 @@ private:
 	void TickEnemy(ABSEnemyBase* Enemy, float Dt);
 	void TickBoss(ABSBossBase* Boss, float Dt);
 	void HandleCombatEvent(const FBSCombatEventData& Event);
+
+	// --- Animateurs portés de Godot (Animation/), actifs si bUseAnimators ou bs.Anim.Animators -------------------
+	TUniquePtr<FBSHeroAnimator> HeroAnimator;
+	TUniquePtr<FBSEnemyAnimator> EnemyAnimator;
+	TUniquePtr<FBSBossAnimator> BossAnimator;
+	/** Phase d'IA vue à l'image précédente et temps passé dedans (s). */
+	int32 LastAnimPhase = -1;
+	float AnimPhaseClock = 0.f;
+	/** Pose du maillage posée à l'initialisation (pieds au bas de la capsule, lacet d'import). */
+	FVector MeshBaseLocation = FVector::ZeroVector;
+	FRotator MeshBaseRotation = FRotator::ZeroRotator;
+	/** Tour complet du modèle au moulinet : attente, durée, temps écoulé (s) ; négatif = aucun. */
+	float SpinWait = 0.f;
+	float SpinTurn = 0.f;
+	float SpinElapsed = -1.f;
+
+	bool CreateAnimators();
+	void ApplyClipCommand(const FBSClipCommand& Command);
+	void HandleCombatEventAnimator(const FBSCombatEventData& Event);
+	void TickHeroAnimator(ABSHeroCharacter* Hero, float Dt);
+	void TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt);
+	void TickBossAnimator(ABSBossBase* Boss, float Dt);
+	void TickModelSpin(float Dt);
 };
