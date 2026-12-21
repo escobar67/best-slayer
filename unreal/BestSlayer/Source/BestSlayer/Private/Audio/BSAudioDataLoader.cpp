@@ -135,15 +135,15 @@ namespace
 		Out.bUi = BoolOr(Ev, TEXT("ui"), false);
 		Out.bLoop = BoolOr(Ev, TEXT("loop"), true);
 		Out.bLocalOnly = BoolOr(Ev, TEXT("local_only"), false);
-		bool bDuck = false;
-		FString DuckText;
-		if (Ev->TryGetBoolField(TEXT("duck"), bDuck))
+		// Le type d'abord : TryGetBoolField accepte aussi une chaîne et lit « boss » comme faux
+		const TSharedPtr<FJsonValue> Duck = Ev->TryGetField(TEXT("duck"));
+		if (Duck.IsValid() && Duck->Type == EJson::Boolean)
 		{
-			Out.Duck = bDuck ? EBSDuckRule::Always : EBSDuckRule::None;
+			Out.Duck = Duck->AsBool() ? EBSDuckRule::Always : EBSDuckRule::None;
 		}
-		else if (Ev->TryGetStringField(TEXT("duck"), DuckText))
+		else if (Duck.IsValid() && Duck->Type == EJson::String)
 		{
-			Out.Duck = DuckText == TEXT("boss") ? EBSDuckRule::BossOnly : EBSDuckRule::None;
+			Out.Duck = Duck->AsString() == TEXT("boss") ? EBSDuckRule::BossOnly : EBSDuckRule::None;
 		}
 	}
 }
