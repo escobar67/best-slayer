@@ -71,6 +71,7 @@ func _ready() -> void:
 		Audio.play("gate_open"))
 	director.connect("gardien_released", func() -> void:
 		push_banner(tr("manches.gardien"), tr("manches.gardien_sub"), _c("faille"))
+
 		Audio.play("pvp_miniboss_emerge"))
 	director.connect("gardien_slain", _on_gardien_slain)
 	director.connect("overtime_started", func() -> void:
@@ -262,6 +263,7 @@ func _process(delta: float) -> void:
 			Audio.play("pvp_lobby_swap")
 	else:
 		_last_count = -1
+	_hide_gardien_marks()
 	_view.queue_redraw()
 	_quiet_t -= delta
 	if _quiet_t <= 0.0:
@@ -305,6 +307,8 @@ func _draw_markers(k: float) -> void:
 	var server: Node = director.get("server")
 	if cam == null or not is_instance_valid(server):
 		return
+	if int(director.get("phase")) == Director.Phase.INTRO:
+		return   # l'intro nomme déjà les deux équipes dans sa bannière
 	var lift := float(cfg.get("marker_lift_m", 2.6))
 	var tags: Array[Dictionary] = []
 	for h: Variant in server.call("heroes"):
@@ -315,7 +319,8 @@ func _draw_markers(k: float) -> void:
 		_add_tag(tags, cam, hero, lift, _hero_name(hero), _team_color(team), k)
 	var g: Variant = director.get("gardien")
 	if g is Node3D and is_instance_valid(g) and not bool((g as Node).get("is_dead")):
-		_add_tag(tags, cam, g as Node3D, float(cfg.get("gardien_lift_m", 3.4)), tr("manches.gardien_name"), _c("faille"), k)
+		_add_tag(tags, cam, g as Node3D, float(cfg.get("gardien_lift_m", 3.4)), tr("manches.gardien_name"), _c("faille"),
+			k * float(cfg.get("gardien_tag_scale", 1.35)))
 	place_tags(tags, float(cfg.get("tag_gap_px", 4.0)) * k)
 	for t: Dictionary in tags:
 		_draw_tag(t, k)
@@ -582,6 +587,20 @@ func _draw_vignette(k: float) -> void:
 			var on_edge := p.x <= 0.0 or p.y <= 0.0 or p.x >= sz.x or p.y >= sz.y
 			cols.append(c if on_edge else clear)
 		_view.draw_polygon(poly, cols)
+
+
+## Le Gardien n'a que l'étiquette du mode (nom + barre) : son affixe d'élite et sa barre 3D, que chaque coup reçu
+## rallume, sont masqués à chaque image.
+func _hide_gardien_marks() -> void:
+	var g: Variant = director.get("gardien")
+	if not (g is Node) or not is_instance_valid(g):
+		return
+	for child: Node in (g as Node).get_children():
+		if child is Label3D:
+			(child as Label3D).visible = false
+	var bar: Variant = (g as Node).get("health_bar")
+	if bar is Node3D:
+		(bar as Node3D).visible = false
 
 
 ## Masque du HUD de combat ce qui n'a pas de sens ici (numéro de vague, chronomètre de vague, panneau des touches,

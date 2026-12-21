@@ -99,12 +99,14 @@ func _process(_d: float) -> bool:
 					_mark = _frames
 				_stage(director, me)
 				ready = _frames - _mark > (90 if _scene == "gardien" else 45)
+				if _scene == "braise":   # la Braise se prend en 5 s : on la saisit à moitié remplie, avant la fin de la manche
+					ready = float((director.get("braise") as Dictionary).get("value", 0.0)) >= 0.35
 		"manche":
 			if phase == Director.Phase.FIGHT and _mark < 0:
 				_mark = _frames
 				for h: Node3D in _heroes(director, "bleu"):
 					Combat.hit(h, float(h.get("max_health")) * 10.0, Vector3.ZERO, 0.0, {"team": "enemy", "type": "faille", "soft": true})
-			ready = phase == Director.Phase.OUTRO and float(director.get("phase_time")) > 0.6
+			ready = phase == Director.Phase.OUTRO and float(director.get("phase_time")) > 1.1   # après le coup décisif
 		"fin":
 			if phase == Director.Phase.FIGHT and _mark < 0:
 				_mark = _frames

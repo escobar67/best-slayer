@@ -229,22 +229,6 @@ func note_native_spawn(enemy: Node, _zone: String) -> void:
 		enemy.set("max_health", float(sb.call("get_stat", &"max_health")))
 		enemy.set("health", float(enemy.get("max_health")))
 	gardien = enemy
-	_title_gardien.call_deferred(enemy)
-
-
-## Le Gardien porte son nom au-dessus de lui (et plus seulement l'affixe d'élite), en violet de la Faille.
-func _title_gardien(enemy: Node) -> void:
-	if not is_instance_valid(enemy):
-		return
-	var title := tr("manches.gardien_name").to_upper()
-	var color := Color(str((cfg.get("rift", {}) as Dictionary).get("look", {}).get("core", "#D9C2FF")))
-	for child: Node in enemy.get_children():
-		var label := child as Label3D
-		if label != null and not label.text.begins_with(title):
-			label.text = title if label.text == "" else "%s · %s" % [title, label.text]
-			label.modulate = color
-			enemy.set_meta(&"manches_gardien", true)
-			return
 
 
 ## Abandon du joueur local en partie locale (menu pause) : l'équipe adverse l'emporte.

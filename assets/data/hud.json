@@ -203,8 +203,8 @@
 		"marker_lift_m": 2.6,
 		"marker_px": 9.0,
 			"_doc_aaa": "Revue AAA 2026-12-21 : étiquettes des autres héros (nom tag_px, barre marker_bar_w × marker_bar_h, écart tag_gap_px), Gardien à gardien_lift_m, barres de vie à côté de la plaque (alive_bar_*), traînée trail_per_s, balle de match match_point_hz, coup décisif final_blow.",
-			"tag_px": 17, "tag_gap_px": 4.0, "marker_bar_w": 64.0, "marker_bar_h": 6.0, "gardien_lift_m": 3.4,
-			"alive_bar_w": 70.0, "alive_bar_h": 6.0, "trail_per_s": 0.6, "match_point_hz": 1.2,
+			"tag_px": 21, "tag_gap_px": 4.0, "marker_bar_w": 76.0, "marker_bar_h": 7.0, "gardien_lift_m": 3.4, "gardien_tag_scale": 1.35,
+			"alive_bar_w": 76.0, "alive_bar_h": 8.0, "trail_per_s": 0.6, "match_point_hz": 1.2,
 			"final_blow": {"hitstop_ms": 220, "shake": 0.6, "flash_s": 0.35, "flash_alpha": 0.28, "banner_delay_s": 0.45}
 	},
 	"pvp_hud": {
