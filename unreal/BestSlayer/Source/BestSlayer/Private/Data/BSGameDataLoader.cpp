@@ -295,6 +295,7 @@ bool FBSGameDataLoader::ParseBoss(FName Id, const TSharedPtr<FJsonObject>& Json,
 	ReadOptionalNumber(Json, TEXT("phase_transition"), Out.PhaseTransition);
 	ReadOptionalNumber(Json, TEXT("rush_range"), Out.RushRange);
 	ReadOptionalNumber(Json, TEXT("rush_speed_mult"), Out.RushSpeedMult);
+	ReadOptionalNumber(Json, TEXT("intro_time"), Out.IntroTime);
 	float Phase2At = -1.f;
 	ReadOptionalNumber(Json, TEXT("phase2_at"), Phase2At);
 	if (Phase2At > 0.f)
@@ -315,6 +316,12 @@ bool FBSGameDataLoader::ParseBoss(FName Id, const TSharedPtr<FJsonObject>& Json,
 		OutErrors.Add(Where + TEXT(" > model : « scene » absent"));
 	}
 	ReadOptionalNumber(Model, TEXT("scale"), Out.ModelScale);
+	FString Telegraph;
+	ReadOptionalString(Model, TEXT("telegraph"), Telegraph);
+	if (!Telegraph.IsEmpty())
+	{
+		Out.TelegraphColor = FLinearColor::FromSRGBColor(FColor::FromHex(Telegraph));
+	}
 	Out.UnrealModelPath = BSAssetPaths::GodotToUnreal(Out.GodotModelPath);
 
 	const TSharedPtr<FJsonObject> Attacks = GetJsonObject(Json, TEXT("attacks"), Where, OutErrors);

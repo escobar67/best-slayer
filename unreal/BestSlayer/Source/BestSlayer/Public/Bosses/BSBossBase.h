@@ -1,0 +1,276 @@
+#pragma once
+
+#include "Bosses/BSBossLogic.h"
+#include "CoreMinimal.h"
+#include "Data/BSGameDataTypes.h"
+#include "GameFramework/Character.h"
+#include "BSBossBase.generated.h"
+
+class UMaterialInstanceDynamic;
+
+/** États d'un boss (boss_base.gd > State). Entrée et changement de phase : invulnérable. */
+UENUM(BlueprintType)
+enum class EBSBossState : uint8
+{
+	Intro,
+	Choose,
+	Windup,
+	Active,
+	Recover,
+	Transition,
+	Stunned,
+	Reposition,
+	Dead
+};
+
+/** Forme d'une zone de danger au sol. */
+UENUM(BlueprintType)
+enum class EBSBossZoneShape : uint8
+{
+	/** Disque de rayon SizeA. */
+	Disc,
+	/** Couloir qui part de Center vers Direction : longueur SizeA, largeur SizeB. */
+	Corridor,
+	/** Couronne entre SizeA (intérieur) et SizeB (extérieur). */
+	Annulus
+};
+
+/**
+ * Zone de danger annoncée au sol (télégraphe). Le gameplay la décrit, le Blueprint la dessine : décalque au bord
+ * organique cassé par plaques, jamais un cercle ou un anneau plat net (règle « sol sans cercles », 2026-12-10).
+ * Tailles en cm.
+ */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSBossZone
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly) int32 Id = 0;
+	UPROPERTY(BlueprintReadOnly) EBSBossZoneShape Shape = EBSBossZoneShape::Disc;
+	UPROPERTY(BlueprintReadOnly) FVector Center = FVector::ZeroVector;
+	UPROPERTY(BlueprintReadOnly) FVector Direction = FVector::ForwardVector;
+	UPROPERTY(BlueprintReadOnly) float SizeA = 0.f;
+	UPROPERTY(BlueprintReadOnly) float SizeB = 0.f;
+	UPROPERTY(BlueprintReadOnly) FLinearColor Color = FLinearColor::Red;
+	/** Remplissage du télégraphe (0 = annoncé, 1 = coup). */
+	UPROPERTY(BlueprintReadOnly) float Progress = 0.f;
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSBossHealthChanged, float, Current, float, Maximum);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSBossStaggerChanged, float, Value, float, Maximum);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSBossPhaseChanged, int32, Phase);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSBossShake, float, Amount);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FBSBossEvent);
+
+/**
+ * Base des boss (GDD design/gdd/boss-scriptes.md ; reprise de boss_base.gd).
+ * Entrée invulnérable, choix d'attaque pondéré à graine (jamais 3 fois la même), préparation télégraphiée (≥ min_telegraph),
+ * phase active, récupération ; phase 2 à un seuil de PV sans saut de phase ; jamais interrompu : jauge de déséquilibre
+ * → Étourdi, dégâts subis × damage_taken_mult. Pas fixe de 1/60 s comme les ennemis (parties rejouables).
+ * Chaque boss remplit les crochets OnWindupStart, WindupTick, OnRelease, ActiveTick, BossTick, CleanupEffects.
+ * Présentation (animations, VFX, sons, secousses) : événements BP_* et délégués, branchés dans les Blueprints et le HUD.
+ */
+UCLASS(Abstract)
+class BESTSLAYER_API ABSBossBase : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	ABSBossBase();
+
+	/** Clé dans bosses.json. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Boss")
+	FName BossId;
+
+	/** Vitesse de rotation vers la cible (1/s, lissage exponentiel ; turn_speed de enemy_base.gd). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Boss")
+	float TurnSpeed = 10.f;
+
+	/** Matériau de surbrillance pendant les préparations (paramètres Color, Intensity). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Présentation")
+	TObjectPtr<UMaterialInterface> TelegraphOverlay;
+
+	/** Graine du flux « boss » (posée par les vagues avant BeginPlay). */
+	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
+	int32 AISeed = 0;
+
+	/** Multiplicateur de dégâts du créneau (boss de 20:00 : × 1,4), posé par les vagues. */
+	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
+	float DamageScale = 1.f;
+
+	/** Centre de l'arène et demi-côté du carré jouable (m) : bornes du Bélier et de la Chute (arena_edge). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Boss")
+	FVector ArenaCenter = FVector::ZeroVector;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Boss")
+	float ArenaHalfSizeM = 30.f;
+
+	UPROPERTY(BlueprintAssignable) FBSBossHealthChanged OnBossHealthChanged;
+	UPROPERTY(BlueprintAssignable) FBSBossStaggerChanged OnStaggerChanged;
+	UPROPERTY(BlueprintAssignable) FBSBossPhaseChanged OnBossPhaseChanged;
+	/** Secousse demandée aux caméras des héros (0..1). */
+	UPROPERTY(BlueprintAssignable) FBSBossShake OnShake;
+	UPROPERTY(BlueprintAssignable) FBSBossEvent OnStaggered;
+	UPROPERTY(BlueprintAssignable) FBSBossEvent OnBossDied;
+
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") EBSBossState GetBossState() const { return State; }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") int32 GetBossPhase() const { return Phases.Phase; }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetHealth() const { return Health; }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetMaxHealth() const { return MaxHealth; }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") bool IsDead() const { return State == EBSBossState::Dead; }
+	/** Attaque en cours (clip d'animation attack_<id> / windup_<id>), None hors attaque. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") FName GetCurrentAttack() const { return CurrentAttack; }
+	/** Avancement de la préparation (0..1). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetWindupAmount() const { return WindupAmount; }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") FBSBossData GetBossData() const { return Boss; }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") bool IsInvulnerableNow() const
+	{
+		return State == EBSBossState::Intro || State == EBSBossState::Transition || State == EBSBossState::Dead;
+	}
+
+	/** Zones de danger en cours (le Blueprint lit leur Progress et leur Center à chaque image). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Boss")
+	TArray<FBSBossZone> Zones;
+
+	/** Clip imposé au modèle (« spent » pendant une fenêtre de punition), None sinon ; et sa durée (s). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Présentation") FName ForcedClip;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Présentation") float ForcedClipTime = 0.f;
+
+	/**
+	 * Applique un coup de héros dont les dégâts sont calculés (BSCombatMath, côté combat).
+	 * Déséquilibre d'abord (Tag = étiquette du kit : normal, finisher, blade…), puis PV plafonnés au seuil de phase.
+	 * @return PV réellement retirés (0 si invulnérable).
+	 */
+	float ApplyResolvedHit(float Damage, const FVector& From, FName Tag, AActor* Source);
+
+	/** Pas fixe (1/60 s) ; public pour les tests. */
+	void StepBoss(float Dt);
+
+	virtual void Tick(float DeltaSeconds) override;
+
+protected:
+	virtual void BeginPlay() override;
+
+	// --- Crochets des boss ---------------------------------------------------------------------------------------
+	virtual void OnBossSetup() {}
+	virtual void OnWindupStart(FName AttackId) {}
+	/** Préparation : T de 0 à 1. */
+	virtual void WindupTick(float T, float Dt, const FVector& ToTarget) { Face(ToTarget, Dt); }
+	/** Fin de la préparation ; vrai si l'attaque a une phase active (sinon → récupération). */
+	virtual bool OnRelease(FName AttackId) { return false; }
+	/** Phase active : vitesse voulue (cm/s) ; appeler FinishActive() pour terminer. */
+	virtual FVector ActiveTick(float Dt) { FinishActive(); return FVector::ZeroVector; }
+	/** À chaque pas, tous états confondus (projectiles, minuteries). */
+	virtual void BossTick(float Dt) {}
+	/** Déplacement quand aucune attaque n'est prête (cm/s). */
+	virtual FVector IdleMove(const FVector& ToTarget, float DistCm);
+	virtual void CleanupEffects() {}
+	virtual void OnPhaseEntered(int32 NewPhase) {}
+	/** Dégâts subis × (Étourdi). */
+	virtual float IncomingMultiplier() const { return Stagger.TakenMult(); }
+
+	// --- Outils pour les boss ------------------------------------------------------------------------------------
+	/** Termine la phase active ; RecoverOverrideS ≥ 0 remplace la récupération de l'attaque. */
+	void FinishActive(float RecoverOverrideS = -1.f);
+	/** Lance une attaque hors tirage (enchaînement scripté) : préparation complète. */
+	void BeginAttack(FName Id);
+	/** Valeur de l'attaque en cours, sous son nom JSON. */
+	float N(FName Key, float Default = 0.f) const { return AttackCfg.GetNumber(Key, Default); }
+	/** Valeur d'une autre attaque du boss. */
+	float AttackNumber(FName Attack, FName Key, float Default = 0.f) const;
+	/** Dégâts d'une attaque : base × boss × créneau. */
+	float BossDamage(float Base) const;
+
+	void Face(const FVector& Dir, float Dt);
+	FVector Forward() const;
+	/** Pieds du boss (bas de la capsule). */
+	FVector FeetLocation() const;
+	/** Vecteur au sol vers la cible (cm), zéro sans cible. */
+	FVector TargetOffset() const;
+	bool HasTarget() const;
+	AActor* GetTarget() const { return Target.Get(); }
+	/** Héros vivants (pions des joueurs ciblables). */
+	TArray<AActor*> LivingHeroes() const;
+	/** Pieds d'un héros, et sa hauteur au-dessus du sol Ground (cm). */
+	static FVector HeroFeet(const AActor* Hero);
+	static float HeroRadius(const AActor* Hero);
+
+	/** Coup boss → héros ; Knockback en m/s (unité des JSON). Renvoie les dégâts pris. */
+	float HitHero(AActor* Hero, float Damage, float KnockbackMS, const FVector& From, bool bArea, FName Tag, FName DamageType = NAME_None);
+	/** Héros dans le disque au sol (cm), rayon du héros compris. */
+	TArray<AActor*> HeroesInDisc(const FVector& Center, float RadiusCm) const;
+	/** Coup au sol en disque : touche, puis BP_OnImpact (feel = son, secousse et VFX de l'attaque). */
+	void GroundImpact(const FVector& Center, float RadiusCm, float Damage, float KnockbackMS, FName Feel);
+	/** Onde de choc en anneau à sauter (m, s), qui part de Center après DelayS. */
+	void SpawnShockwave(const FVector& Center, float R0M, float R1M, float DurS, float WidthM, float Damage, float JumpM, FName Feel, float DelayS = 0.f);
+	/** Demande une secousse aux caméras des héros. */
+	void Shake(float Amount) { OnShake.Broadcast(Amount); }
+
+	/** Zones au sol : ajout (renvoie l'id), déplacement, remplissage, suppression. */
+	int32 AddZone(EBSBossZoneShape Shape, const FVector& Center, const FVector& Dir, float SizeA, float SizeB, const FLinearColor& Color);
+	void MoveZone(int32 Id, const FVector& Center);
+	void SetZonesProgress(float Progress);
+	void ClearZones();
+
+	// --- Présentation (Blueprint) --------------------------------------------------------------------------------
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnStateChanged(EBSBossState NewState);
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnWindup(FName Attack, float WindupS);
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnRelease(FName Attack);
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnZoneAdded(const FBSBossZone& Zone);
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnZonesCleared();
+	/** Coup au sol : Feel = attaque dont l'impact, le son et la secousse sont joués (feedback.json > boss_impacts). */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnImpact(FName Feel, FVector Center, float RadiusCm);
+	/** Onde de choc qui naît : vague de pierre de la largeur exacte de la bande touchée, crête sous la hauteur de saut. */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnShockwave(FName Feel, FVector Center, float R0Cm, float R1Cm, float DurS, float WidthCm, float CrestCm);
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation") void BP_OnDeath();
+
+	FBSBossData Boss;
+	FBSBossCommonData Common;
+	FBSBossAttackData AttackCfg;
+	FName CurrentAttack;
+	EBSBossState State = EBSBossState::Intro;
+	int32 StateTicks = 0;
+	float Health = 0.f;
+	float MaxHealth = 0.f;
+	float MoveSpeedCm = 0.f;
+	float WindupAmount = 0.f;
+	FBSBossPhases Phases;
+	FBSBossStagger Stagger;
+	FBSBossAttackSelector Selector;
+	FRandomStream Rng;
+	FLinearColor TelegraphColor = FLinearColor::Red;
+
+private:
+	struct FShockwave
+	{
+		FVector Center;
+		float T = 0.f;
+		float R0 = 0.f, R1 = 0.f, Dur = 0.f, Width = 0.f, Damage = 0.f, Jump = 0.f;
+		FName Feel;
+		bool bStarted = false;
+		TSet<TWeakObjectPtr<AActor>> Hit;
+	};
+
+	void Enter(EBSBossState NewState);
+	void ChooseAttack(float DistM);
+	void EndAttack();
+	void StartPhaseChange();
+	void UpdateShockwaves(float Dt);
+	void UpdatePhasePush(float Dt);
+	void AcquireTarget();
+	void SetGlow(float Amount);
+	void EmitStagger();
+	void Die(AActor* Killer);
+
+	TWeakObjectPtr<AActor> Target;
+	TArray<FShockwave> Waves;
+	int32 WindupTicks = 30;
+	int32 RecoverOverrideTicks = -1;
+	int32 PushTicksLeft = 0;
+	int32 NextZoneId = 1;
+	float LastStaggerSent = -1.f;
+	float StepAccumulator = 0.f;
+	FVector DesiredVelocity = FVector::ZeroVector;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> OverlayInstance;
+};

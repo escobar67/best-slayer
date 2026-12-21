@@ -122,3 +122,30 @@ private:
 	TMap<FName, float> Gains;
 	TMap<FName, float> TagGains;
 };
+
+/**
+ * Géométrie pure du Contremaître (contremaitre.gd, boss_zones.gd). Positions au sol (X, Y d'Unreal), unités au choix
+ * de l'appelant tant qu'elles sont cohérentes (le jeu passe des mètres, comme les JSON).
+ */
+namespace BSContremaitreMath
+{
+	/** Vrai si P est dans la couronne [Inner, Outer] autour de Center. */
+	BESTSLAYER_API bool InAnnulus(const FVector& P, const FVector& Center, float Inner, float Outer);
+	/** Vrai si P est dans le couloir qui part de Origin vers Dir (longueur, demi-largeur). */
+	BESTSLAYER_API bool InCorridor(const FVector& P, const FVector& Origin, const FVector& Dir, float Length, float HalfWidth);
+	/** Count directions en étoile, régulièrement espacées à partir de l'angle Start (radians). */
+	BESTSLAYER_API TArray<FVector> StarDirs(float Start, int32 Count);
+	/**
+	 * Longueur de la charge du Bélier depuis From (relatif au centre de l'arène) dans Dir : jusqu'au mur (Wall, < 0 = aucun)
+	 * ou au bord du carré de demi-côté Edge, moins WallMargin, bornée à [MinLength, MaxLength].
+	 * Exemple : depuis le centre vers +X, Edge 30, sans mur, marge 2,5 → 27,5.
+	 */
+	BESTSLAYER_API float RamLength(const FVector& From, const FVector& Dir, float Wall, float Edge,
+		float MaxLength, float MinLength, float WallMargin);
+	/** Hauteur de la Chute de la presse à la part K (0..1) du vol : montée qui ralentit, sommet tenu, chute qui accélère. */
+	BESTSLAYER_API float LeapHeight(float K, float Height, float Rise = 0.4f, float Hold = 0.2f);
+	/** Part horizontale du trajet du saut à la part K du vol : au-dessus de la zone au sommet, puis chute droite. */
+	BESTSLAYER_API float LeapGlide(float K, float Rise = 0.4f, float Hold = 0.2f);
+	/** Moulinet : la chaîne passée de Before à After (radians, After ≥ Before) a-t-elle balayé l'angle Angle ? */
+	BESTSLAYER_API bool ChainCrossed(float Angle, float Before, float After);
+}

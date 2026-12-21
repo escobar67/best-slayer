@@ -221,6 +221,10 @@ struct BESTSLAYER_API FBSBossData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RushSpeedMult = 1.f;
 	/** Échelle du modèle en jeu (model > scale). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ModelScale = 1.f;
+	/** Durée de l'entrée en scène, invulnérable (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float IntroTime = 2.f;
+	/** Couleur du télégraphe du boss (model > telegraph), rouge si absente. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FLinearColor TelegraphColor = FLinearColor::Red;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FBSBossAttackData> Attacks;
 	/** Renforts de la phase 2 : nombre, type, distance (m). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 Phase2Adds = 0;

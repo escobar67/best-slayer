@@ -168,6 +168,44 @@ bool FBSBossDataTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(TEXT("Phase 2 seulement"), Leap->MinPhase, 2);
 	}
+	TestEqual(TEXT("Entrée en scène"), Boss.IntroTime, static_cast<float>(C->GetNumberField(TEXT("intro_time"))));
+	TestTrue(TEXT("Télégraphe rouge du boss (model > telegraph)"), Boss.TelegraphColor.R > Boss.TelegraphColor.G && Boss.TelegraphColor.R > Boss.TelegraphColor.B);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSContremaitreMathTest, "BestSlayer.Bosses.ContremaitreMath", BSBossTest::Flags)
+bool FBSContremaitreMathTest::RunTest(const FString& Parameters)
+{
+	using namespace BSContremaitreMath;
+	// Bélier (exemple de contremaitre.gd > ram_length) : centre vers +X, bord 30, sans mur, marge 2,5 → 27,5.
+	TestEqual(TEXT("Bélier jusqu'au bord"), RamLength(FVector::ZeroVector, FVector(1, 0, 0), -1.f, 30.f, 40.f, 10.f, 2.5f), 27.5f);
+	TestEqual(TEXT("Bélier jusqu'au mur"), RamLength(FVector::ZeroVector, FVector(1, 0, 0), 15.f, 30.f, 40.f, 10.f, 2.5f), 12.5f);
+	TestEqual(TEXT("Bélier : jamais sous la longueur minimale"), RamLength(FVector(28, 0, 0), FVector(1, 0, 0), -1.f, 30.f, 40.f, 10.f, 2.5f), 10.f);
+	TestEqual(TEXT("Bélier en diagonale : premier bord touché"), RamLength(FVector(20, 0, 0), FVector(0.6f, 0.8f, 0), -1.f, 30.f, 40.f, 10.f, 2.5f), 10.f / 0.6f - 2.5f, 1e-3f);
+
+	// Chute de la presse : sol au départ et à l'arrivée, sommet tenu, au-dessus de la zone au sommet.
+	TestEqual(TEXT("Saut : au sol au départ"), LeapHeight(0.f, 7.f), 0.f);
+	TestEqual(TEXT("Saut : sommet à la fin de la montée"), LeapHeight(0.4f, 7.f), 7.f, 1e-4f);
+	TestEqual(TEXT("Saut : sommet tenu"), LeapHeight(0.55f, 7.f), 7.f);
+	TestEqual(TEXT("Saut : au sol au contact"), LeapHeight(1.f, 7.f), 0.f, 1e-4f);
+	TestTrue(TEXT("Saut : la chute accélère"), LeapHeight(0.7f, 7.f) - LeapHeight(0.8f, 7.f) < LeapHeight(0.9f, 7.f) - LeapHeight(1.f, 7.f));
+	TestEqual(TEXT("Glissé : au-dessus de la zone au milieu du sommet"), LeapGlide(0.5f), 1.f);
+	TestEqual(TEXT("Glissé : au départ"), LeapGlide(0.f), 0.f);
+
+	// Zones.
+	TestTrue(TEXT("Couronne : dedans"), InAnnulus(FVector(6, 0, 0), FVector::ZeroVector, 4.5f, 10.5f));
+	TestFalse(TEXT("Couronne : collé au boss"), InAnnulus(FVector(2, 0, 0), FVector::ZeroVector, 4.5f, 10.5f));
+	TestTrue(TEXT("Couloir : dedans"), InCorridor(FVector(5, 0.8f, 0), FVector::ZeroVector, FVector(1, 0, 0), 12.f, 0.9f));
+	TestFalse(TEXT("Couloir : derrière l'origine"), InCorridor(FVector(-1, 0, 0), FVector::ZeroVector, FVector(1, 0, 0), 12.f, 0.9f));
+	TestFalse(TEXT("Couloir : sur le côté"), InCorridor(FVector(5, 1.f, 0), FVector::ZeroVector, FVector(1, 0, 0), 12.f, 0.9f));
+	const TArray<FVector> Star = StarDirs(0.f, 5);
+	TestEqual(TEXT("Coulée : 5 couloirs"), Star.Num(), 5);
+	TestTrue(TEXT("Coulée : couloirs à 72°"), FMath::IsNearlyEqual(FVector::DotProduct(Star[0], Star[1]), FMath::Cos(UE_TWO_PI / 5.f), 1e-4f));
+
+	// Moulinet : balayage de l'angle entre deux pas, y compris au passage de 2π.
+	TestTrue(TEXT("Moulinet : angle balayé"), ChainCrossed(0.5f, 0.4f, 0.6f));
+	TestFalse(TEXT("Moulinet : angle pas encore atteint"), ChainCrossed(0.7f, 0.4f, 0.6f));
+	TestTrue(TEXT("Moulinet : passage de 2π"), ChainCrossed(0.05f, UE_TWO_PI - 0.1f, UE_TWO_PI + 0.1f));
 	return true;
 }
 
