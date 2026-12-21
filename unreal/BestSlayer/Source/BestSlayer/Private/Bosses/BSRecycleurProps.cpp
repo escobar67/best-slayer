@@ -9,6 +9,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Data/BSGameDataTypes.h"
 #include "Engine/StaticMesh.h"
+#include "GameFramework/Pawn.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -17,6 +19,8 @@ namespace
 	constexpr float EngineShapeCm = 100.f;
 	/** Épaisseur du disque de repli d'une scie (grand_recycleur.gd > _launch_saw : 0,16 m). */
 	constexpr float SawThicknessM = 0.16f;
+	/** Contrôle du cube encore traversable (un héros dedans) : toutes les 0,1 s. */
+	constexpr float SolidifyCheckS = 0.1f;
 }
 
 // --- Cube -----------------------------------------------------------------------------------------------------------
@@ -71,7 +75,29 @@ void ABSRecycleurCube::BeginPlay()
 	Super::BeginPlay();
 	// L'acteur est posé au sol : la boîte (centrée sur la racine) remonte d'un demi-côté.
 	AddActorWorldOffset(FVector(0.f, 0.f, HalfSizeCm));
+	// Le premier cube tombe sur le héros : il naît traversable pour les pions et ne devient solide qu'une fois vide,
+	// sinon la sortie de collision du héros le hisserait dessus ou le coincerait.
+	Box->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	GetWorldTimerManager().SetTimer(SolidifyTimer, this, &ABSRecycleurCube::TrySolidify, SolidifyCheckS, true, 0.f);
 	BP_OnLanded(HalfSizeCm * 2.f);
+}
+
+void ABSRecycleurCube::TrySolidify()
+{
+	if (bBroken)
+	{
+		GetWorldTimerManager().ClearTimer(SolidifyTimer);
+		return;
+	}
+	TArray<AActor*> Inside;
+	Box->GetOverlappingActors(Inside, APawn::StaticClass());
+	// Le boss traverse ses cubes : il ne les empêche pas de durcir.
+	Inside.RemoveAll([this](const AActor* A) { return A == GetOwner(); });
+	if (Inside.Num() == 0)
+	{
+		Box->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+		GetWorldTimerManager().ClearTimer(SolidifyTimer);
+	}
 }
 
 int32 ABSRecycleurCube::ReceiveHeroHit(const FBSHitPacket& Packet)

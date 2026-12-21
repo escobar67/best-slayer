@@ -3,20 +3,24 @@
 
 #include "Bosses/BSRecycleurLogic.h"
 
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
 namespace
 {
-	constexpr float TwoPi = 6.28318530717958647692f;
+	constexpr float RecLogicTwoPi = 6.28318530717958647692f;
 
-	FVector Flat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
+	FVector RecLogicFlat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
 
 	/** Modulo positif (fposmod de Godot). */
-	float PosMod(float X, float M)
+	float RecLogicPosMod(float X, float M)
 	{
 		const float R = std::fmod(X, M);
 		return R < 0.f ? R + M : R;
 	}
 
-	float Share(float Rpm, float Lo, float Hi)
+	float RecLogicShare(float Rpm, float Lo, float Hi)
 	{
 		const float H = FMath::Max(Hi, Lo + 1.f);
 		return FMath::Clamp((FMath::Abs(Rpm) - Lo) / (H - Lo), 0.f, 1.f);
@@ -39,16 +43,16 @@ FVector BSRecycleurMath::RotateFlat(const FVector& Dir, float Angle)
 
 TArray<FVector> BSRecycleurMath::ClawSpots(const FVector& Here, const FVector& Fwd, float Reach, float Side)
 {
-	const FVector F = Flat(Fwd).GetSafeNormal();
+	const FVector F = RecLogicFlat(Fwd).GetSafeNormal();
 	const FVector R = RightOf(F);
-	const FVector Front = Flat(Here) + F * Reach;
+	const FVector Front = RecLogicFlat(Here) + F * Reach;
 	return {Front - R * Side, Front + R * Side, Front};
 }
 
 FVector BSRecycleurMath::CubeSpot(const FVector& Center, float Angle, float Dist, float Limit, const FVector& ArenaCenter)
 {
 	const float L = FMath::Max(Limit, 0.f);
-	const FVector Rel = Flat(Center - ArenaCenter) + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.f) * Dist;
+	const FVector Rel = RecLogicFlat(Center - ArenaCenter) + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.f) * Dist;
 	return FVector(ArenaCenter.X + FMath::Clamp(Rel.X, -L, L), ArenaCenter.Y + FMath::Clamp(Rel.Y, -L, L), 0.f);
 }
 
@@ -60,7 +64,7 @@ float BSRecycleurMath::CubeLimit(int32 Phase, float ArenaEdge, float EdgeMargin,
 TArray<FVector> BSRecycleurMath::SawDirs(const FVector& Fwd, float AngleRad, int32 Count)
 {
 	TArray<FVector> Out;
-	const FVector F = Flat(Fwd).GetSafeNormal();
+	const FVector F = RecLogicFlat(Fwd).GetSafeNormal();
 	const float Span = static_cast<float>(FMath::Max(Count - 1, 1));
 	for (int32 i = 0; i < Count; ++i)
 	{
@@ -101,7 +105,7 @@ FVector BSRecycleurMath::Bounce(const FVector& Rel, const FVector& Dir, float Ed
 FVector BSRecycleurMath::SawCubeBounce(const FVector& SawPos, const FVector& Dir, const FVector& CubePos, float HalfCube, float Radius, bool& bHit)
 {
 	bHit = false;
-	const FVector Rel = Flat(SawPos - CubePos);
+	const FVector Rel = RecLogicFlat(SawPos - CubePos);
 	const bool bTouch = FMath::Abs(Rel.X) < HalfCube + Radius && FMath::Abs(Rel.Y) < HalfCube + Radius;
 	// Elle ne rebondit que si elle va vers le cube (sinon elle en sort déjà).
 	if (!bTouch || FVector::DotProduct(Dir, -Rel) <= 0.f)
@@ -120,7 +124,7 @@ FVector BSRecycleurMath::SawCubeBounce(const FVector& SawPos, const FVector& Dir
 
 FVector BSRecycleurMath::MagnetStep(const FVector& Cube, const FVector& BossPos, float Speed, float Dt, float Arrive, bool& bArrived)
 {
-	const FVector To = Flat(BossPos - Cube);
+	const FVector To = RecLogicFlat(BossPos - Cube);
 	const float Len = To.Size();
 	bArrived = Len <= Arrive;
 	if (bArrived)
@@ -132,7 +136,7 @@ FVector BSRecycleurMath::MagnetStep(const FVector& Cube, const FVector& BossPos,
 
 void BSRecycleurMath::MagnetLane(const FVector& Cube, const FVector& BossPos, FVector& OutDir, float& OutLength)
 {
-	const FVector To = Flat(BossPos - Cube);
+	const FVector To = RecLogicFlat(BossPos - Cube);
 	OutLength = To.Size();
 	OutDir = To.GetSafeNormal();
 }
@@ -251,7 +255,7 @@ TArray<int32> FBSAssembleTiming::ArrivalOrder(const TArray<FVector>& Homes, cons
 	for (int32 i = 0; i < Homes.Num(); ++i)
 	{
 		const FVector D = Homes[i] - Spot;
-		Keys.push_back({PosMod(FMath::Atan2(D.Y, D.X) - StartAngle, TwoPi), i});
+		Keys.push_back({RecLogicPosMod(FMath::Atan2(D.Y, D.X) - StartAngle, RecLogicTwoPi), i});
 	}
 	// Tri stable : deux morceaux au même angle gardent l'ordre de la liste (sort_custom de Godot n'est pas stable,
 	// mais l'égalité exacte d'angle n'arrive pas avec des places tirées au hasard).
@@ -268,17 +272,17 @@ TArray<int32> FBSAssembleTiming::ArrivalOrder(const TArray<FVector>& Homes, cons
 
 float FBSSawSpin::AngleAfter(float Rpm, float Seconds)
 {
-	return PosMod(Rpm / 60.f * TwoPi * Seconds, TwoPi);
+	return RecLogicPosMod(Rpm / 60.f * RecLogicTwoPi * Seconds, RecLogicTwoPi);
 }
 
 float FBSSawSpin::SparkShare(float Rpm) const
 {
-	return Share(Rpm, SparkMinRpm, SparkFullRpm);
+	return RecLogicShare(Rpm, SparkMinRpm, SparkFullRpm);
 }
 
 float FBSSawSpin::BlurShare(float Rpm) const
 {
-	return Share(Rpm, BlurMinRpm, BlurFullRpm);
+	return RecLogicShare(Rpm, BlurMinRpm, BlurFullRpm);
 }
 
 float FBSSawSpin::SparkDelay(int32 I, int32 N) const

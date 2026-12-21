@@ -60,6 +60,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Best Slayer|Boss") TObjectPtr<UStaticMeshComponent> Visual;
 
 private:
+	/** Devient solide pour les pions dès qu'aucun héros n'est plus dedans. */
+	void TrySolidify();
+	FTimerHandle SolidifyTimer;
 	float HalfSizeCm = 100.f;
 	float HealthLeft = 600.f;
 	float HealthMax = 600.f;
