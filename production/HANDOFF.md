@@ -4210,6 +4210,10 @@
 - 2026-12-17 (Claude, fil « Prototyper les portails d'apparition tournants ») : **PROTOTYPE portails tournants, carte cachée `proto_portails` seulement** — `src/gameplay/waves/rotating_gates.gd` (logique pure, flux `spawns` de la graine partagée) : 14 points sur l'anneau (20 en mode infini), 2 portails au début puis jusqu'à 7 en vague 20 (paliers `by_wave`) et jusqu'à 15 en mode infini (`endless_*`, aucun mode infini encore), filet de sécurité 6 s, lueur 1 s avant la sortie, ouverture à ≥ 7 m des héros, porte qui attend (héros à < 7 m → pas de sortie, relogée après 4 s), fermeture après 3 groupes ou 8,4-14 s, pas de point répété dans la vague ni à la suivante (règles levées seulement quand tout a servi). Branché par 5 petits crochets dans `wave_manager.gd`, actifs seulement si la carte déclare `rotating_gates.enabled` (`arena_maps.json > proto_portails`). Scène `src/levels/proto_portails/proto_portails_arena.tscn` (héritée de la Cour). Tests `tests/unit/waves/rotating_gates_test.gd`, captures `production/qa/evidence/portails-tournants-*-2026-12-17.png` (`tools/qa/capture_portails_tournants.gd`). Reste : coop en réseau (l'invité ne voit pas les portails : `gate_status` limité à 8 points), sauvegarde de partie suspendue, essai en jeu par Juan David, puis décision de l'étendre aux vraies arènes.
 
 ## En cours
+- 2026-12-21 (Claude, tâche planifiée de nuit, branche `claude/nuit-1221-pvp-invite`) : **[En cours] Débordement en
+  ligne : l'invité voit et répond comme l'hôte** (reste du lot 8 et du lot 10 : mini-boss annoncé, confirmation d'un
+  envoi par un allié, affixe, gains de Rancune, barres des monstres et taille du mini-boss, Chair lourde prédite).
+  Réservé ; en cours.
 - 2026-12-19 (Claude, tâche planifiée de nuit, branche `claude/nuit-1219-empilement-degats`) : **[Fait, PR 448 non fusionnée]
   empilement des dégâts** : dégâts × critique × compétence d'un coup de héros intacts jusqu'à ×4, puis rendement
   décroissant (`stats.json > damage_chain`, ×8 → ×5,7, plafond ×7 ; GDD Combat F1 étape 2 bis) ; couche mult de
