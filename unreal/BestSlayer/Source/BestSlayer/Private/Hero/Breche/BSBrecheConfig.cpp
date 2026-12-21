@@ -150,6 +150,20 @@ bool FBSBrecheConfig::Parse(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.BastionWidth = H.Num(TEXT("combos.bastion.width"));
 	Out.BastionThickness = H.Num(TEXT("combos.bastion.thickness"));
 	Out.StatureScale = H.Num(TEXT("stature.scale"));
+	Out.ChargeFullSound = Hero.TextOr(TEXT("combos.charge.full_sound"), FString());
+	// Clés logiques lues par le kit (`player._attack_sfx`) : les autres restent côté Godot
+	static const TCHAR* const SfxNames[] = {TEXT("swing"), TEXT("finisher"), TEXT("impact"), TEXT("thrust"),
+		TEXT("plunge"), TEXT("parry"), TEXT("dash"), TEXT("ult_windup"), TEXT("ult_release"), TEXT("skill_throw"),
+		TEXT("guard"), TEXT("quake")};
+	for (const TCHAR* Name : SfxNames)
+	{
+		FString Event;
+		if (Hero.Text(FString(TEXT("sfx.")) + FString(Name), Event))
+		{
+			Out.SfxKeys.Add(FString(Name));
+			Out.SfxEvents.Add(Event);
+		}
+	}
 
 	Out.TurnSpeed = C.Num(TEXT("movement.turn_speed"));
 	Out.bSuperArmor = C.OptBool(TEXT("super_armor.enabled"), false);

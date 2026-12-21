@@ -128,6 +128,24 @@ struct BESTSLAYER_API FBSBrecheConfig
 	float BastionWidth = 0.f;
 	float BastionThickness = 0.f;
 
+	/** breche.json > combos > charge > full_sound : son de la charge pleine. */
+	FString ChargeFullSound;
+	/** breche.json > sfx : clé logique (swing, finisher, impact, guard, skill_throw, quake…) → événement de audio.json. */
+	TArray<FString> SfxKeys;
+	TArray<FString> SfxEvents;
+	/** Événement sonore d'une clé logique (`player._attack_sfx`) ; Fallback si la clé manque. */
+	FString Sfx(const FString& Key, const FString& Fallback) const
+	{
+		for (int32 I = 0; I < SfxKeys.Num(); ++I)
+		{
+			if (SfxKeys[I] == Key)
+			{
+				return SfxEvents[I];
+			}
+		}
+		return Fallback;
+	}
+
 	/** breche.json > stature > scale : taille du modèle (les remparts flottent à hauteur d'épaule de ce modèle). */
 	float StatureScale = 1.f;
 
