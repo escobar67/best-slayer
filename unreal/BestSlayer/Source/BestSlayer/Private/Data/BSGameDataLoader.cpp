@@ -236,7 +236,7 @@ const TArray<FName>& FBSGameDataLoader::SliceEnemies()
 
 const TArray<FName>& FBSGameDataLoader::SliceBosses()
 {
-	static const TArray<FName> Ids = {TEXT("contremaitre"), TEXT("grand_recycleur")};
+	static const TArray<FName> Ids = {TEXT("contremaitre"), TEXT("grand_recycleur"), TEXT("mere_crachat")};
 	return Ids;
 }
 
