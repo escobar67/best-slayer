@@ -1,0 +1,194 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "BSGameDataTypes.generated.h"
+
+/**
+ * Données d'équilibrage de Best Slayer, lues dans les JSON de `assets/data/` (les mêmes que le jeu Godot).
+ * Les valeurs gardent les unités des JSON : mètres, secondes, degrés, ticks à 60 Hz.
+ * La conversion vers les unités d'Unreal (centimètres) se fait à l'usage, avec BSUnits.
+ */
+
+/** Combo d'épée du héros (`heroes/<id>.json > attack`). */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSHeroAttackData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString Name;
+	/** Dégâts des coups 1 à 3. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<float> ComboDamage;
+	/** Recul des coups 1 à 3 (m/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<float> ComboKnockback;
+	/** Portée du coup (m). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Range = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float HalfAngleDeg = 0.f;
+	/** Ticks de préparation, coup, récupération de chaque coup ordinaire. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<int32> PhaseTicks;
+	/** Ticks de préparation, coup, récupération du finisher. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<int32> FinisherPhaseTicks;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 ComboWindowTicks = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MoveFactor = 0.f;
+	/** Pas en avant d'un coup ordinaire / du finisher (m). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float StepForward = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float FinisherStepForward = 0.f;
+};
+
+/** Attaque de dash (`dash_attack`). */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSDashAttackData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Damage = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Knockback = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 StrikeTicks = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float StrikeSpeed = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float HitRadius = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 RecoverTicks = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 WindowTicks = 0;
+};
+
+/** Estoc plongeant (`plunge`). */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSPlungeData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString Name;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Damage = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Knockback = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Radius = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float FallSpeed = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 WindupTicks = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 RecoverTicks = 0;
+};
+
+/** Compétence (`skill`). */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSSkillData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString Name;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Cooldown = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Damage = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Range = 0.f;
+};
+
+/** Un héros (`heroes/<id>.json`). */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSHeroData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName Id;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString Name;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MaxHealth = 0.f;
+	/** Vitesse de course (m/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MoveSpeed = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Armor = 0.f;
+	/** Recharge du dash (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float DashCooldown = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSHeroAttackData Attack;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSDashAttackData DashAttack;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSPlungeData Plunge;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSSkillData Skill;
+};
+
+/**
+ * Un type d'ennemi (`enemies.json > types > <id>`).
+ * Les champs communs sont typés ; les champs propres à un type (mèche du Pétard, coup du Tank…)
+ * restent dans Numbers, sous leur nom JSON.
+ */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSEnemyData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName Id;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Health = 0.f;
+	/** Vitesse de marche (m/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Speed = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Damage = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Armor = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float KnockbackResist = 0.f;
+	/** Préparation de l'attaque (s) : durée du télégraphe. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Windup = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Recover = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName DamageType;
+	/** Toutes les valeurs numériques du type, sous leur nom JSON (ex. "fuse", "slam_range"). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Numbers;
+
+	/** Valeur numérique par son nom JSON, ou Default si le type ne l'a pas. */
+	float GetNumber(FName Key, float Default = 0.f) const
+	{
+		const float* Found = Numbers.Find(Key);
+		return Found ? *Found : Default;
+	}
+};
+
+/** Un boss (`bosses.json > <id>`). */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSBossData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName Id;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString Name;
+	/** Modèle côté Godot (`res://…`). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString GodotModelPath;
+	/** Le même modèle une fois importé dans Unreal (`/Game/…`), voir BSAssetPaths. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString UnrealModelPath;
+};
+
+/** Caméra à l'épaule (`hero_controller.json > camera`). */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSCameraData
+{
+	GENERATED_BODY()
+
+	/** Longueur du bras (m). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Distance = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PivotHeight = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PitchDeg = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ShoulderOffset = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ProbeRadius = 0.f;
+};
+
+/** Ressenti des coups (`feedback.json`). */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSFeedbackData
+{
+	GENERATED_BODY()
+
+	/** Gel de l'image par type de coup (ms) : hit, heavy, crit, finisher, hurt… */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> HitstopMs;
+	/** Intensité de secousse par type de coup (0..1). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Shake;
+};
+
+/** Tout ce que la mini-version lit dans les JSON. */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSGameData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FBSHeroData> Heroes;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FBSEnemyData> Enemies;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FBSBossData> Bosses;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSCameraData Camera;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSFeedbackData Feedback;
+};
+
+/** Conversion des unités des JSON (Godot) vers Unreal. */
+namespace BSUnits
+{
+	/** 1 m (Godot) = 100 cm (Unreal). */
+	constexpr float CmPerMeter = 100.f;
+	/** Le gameplay de Best Slayer compte en ticks de 60 Hz. */
+	constexpr float TicksPerSecond = 60.f;
+
+	inline float Meters(float M) { return M * CmPerMeter; }
+	inline float Ticks(int32 T) { return static_cast<float>(T) / TicksPerSecond; }
+}

@@ -1,0 +1,14 @@
+# Fichiers qu'Unreal recrée tout seul : jamais dans le dépôt
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+*.sln
+*.VC.db
+*.opensdf
+*.sdf
+*.suo
+*.xcworkspace
+.idea/
+*.code-workspace
