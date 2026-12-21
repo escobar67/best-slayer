@@ -11,8 +11,16 @@ const InputChannel := preload("res://src/net/input_channel.gd")
 const WorldProps := preload("res://src/net/world_props.gd")
 const EventMirror := preload("res://src/net/event_mirror.gd")
 
-## [E_ENEMY, id, genre, pos, pv_max, élite, affixe, affixe2, mult_pv]
+## [E_ENEMY, id, genre, pos, pv_max, élite, affixe, affixe2, mult_pv] ; en Débordement, deux champs de plus :
+## [..., marque PvP (`ENEMY_PVP_*`), échelle visuelle] (barre sans rouge, couleur de l'envoyeur, taille du mini-boss).
 const E_ENEMY := 1
+## Marque PvP d'un monstre (E_ENEMY, 10e champ) : monstre du Débordement, envoyé par « rouge » ou « bleu », mini-boss.
+const ENEMY_PVP := 1
+const ENEMY_PVP_BY_ROUGE := 2
+const ENEMY_PVP_BY_BLEU := 4
+const ENEMY_PVP_MINIBOSS := 8
+## Échelle visuelle au plus d'un monstre répliqué (mini-boss ×1,3 aujourd'hui).
+const ENEMY_SCALE_MAX := 4.0
 ## [E_GONE, id] : l'entité a quitté la partie (fin de l'animation de mort, sortie, ramassage).
 const E_GONE := 2
 ## [E_KILL, victime, tueur, manière] (références : id > 0 entité, −emplacement héros, 0 aucun ; manière : KILL_*).
@@ -81,8 +89,11 @@ const E_PVP_EVT := 22
 ## mêmes tailles que `DebordementMirror.EVENTS`. Bornes propres au mode : une Rancune ou un or de fin de partie
 ## dépassent les 1 000 des impacts de boss (`_fx_args`) et ne doivent pas être jetés.
 ## « breach » : [ouverte, annonce, tick de l'hôte où le changement prend effet] (collision des Brèches, lot 10).
+## « send_pending » : [équipe, envoi, affixe, emplacement du demandeur, prix, demandé à, jusqu'à] (envoi vide : plus rien
+## en attente) ; « send_affix » : [équipe, envoi, affixe] ; « miniboss_incoming » : [envoyeur, visée, x, z, délai].
 const PVP_EVENTS := {"send_launched": "ssi", "send_resolved": "ssbs", "curse_changed": "ssbs", "gift_resolved": "ssib",
-	"boss_appeared": "si", "boss_defeated": "sff", "boss_withdrew": "", "breach": "bbi"}
+	"boss_appeared": "si", "boss_defeated": "sff", "boss_withdrew": "", "breach": "bbi", "send_pending": "sssifff",
+	"send_affix": "sss", "miniboss_incoming": "ssfff"}
 const PVP_TEXT_MAX := 48
 const PVP_INT_MAX := 2147483647
 const PVP_NUM_MAX := 1.0e9
@@ -177,9 +188,12 @@ static func valid(e: Variant) -> bool:
 	var a: Array = e
 	match int(a[0]):
 		E_ENEMY:
-			return a.size() == 9 and a[1] is int and a[2] is int and int(a[2]) > 0 and int(a[2]) < SCENES.size() \
-				and a[3] is Vector3 and (a[4] is float or a[4] is int) and a[5] is bool and a[6] is String and a[7] is String \
-				and (a[8] is float or a[8] is int)
+			if a.size() == 11 and not (a[9] is int and int(a[9]) >= 0 and int(a[9]) <= 15 and (a[10] is float or a[10] is int)
+					and float(a[10]) > 0.0 and float(a[10]) <= ENEMY_SCALE_MAX):
+				return false
+			return (a.size() == 9 or a.size() == 11) and a[1] is int and a[2] is int and int(a[2]) > 0 \
+				and int(a[2]) < SCENES.size() and a[3] is Vector3 and (a[4] is float or a[4] is int) and a[5] is bool \
+				and a[6] is String and a[7] is String and (a[8] is float or a[8] is int)
 		E_GONE:
 			return a.size() == 2 and a[1] is int
 		E_FRAMES:
@@ -306,3 +320,28 @@ static func _nums_of(d: Dictionary, keys: Array) -> bool:
 		if not (d.get(k) is float or d.get(k) is int):
 			return false
 	return true
+
+
+## Marque PvP d'un monstre (`ENEMY_PVP_*`) d'après ses métas posées par `wave_manager.gd > _tag_versus_enemy` ; 0 hors
+## Débordement. Pure (ne lit que les métas). Exemple : envoyé par « bleu », mini-boss → 1 | 4 | 8 = 13.
+static func enemy_pvp_flags(n: Object) -> int:
+	if n == null or not n.has_meta("pvp_zone"):
+		return 0
+	var flags := ENEMY_PVP
+	match str(n.get_meta("pvp_sent_by", "")):
+		"rouge":
+			flags |= ENEMY_PVP_BY_ROUGE
+		"bleu":
+			flags |= ENEMY_PVP_BY_BLEU
+	if bool(n.get_meta("pvp_miniboss", false)):
+		flags |= ENEMY_PVP_MINIBOSS
+	return flags
+
+
+## Envoyeur lu dans une marque PvP (« » : monstre des vagues). Pure.
+static func enemy_pvp_sender(flags: int) -> String:
+	if flags & ENEMY_PVP_BY_ROUGE:
+		return "rouge"
+	if flags & ENEMY_PVP_BY_BLEU:
+		return "bleu"
+	return ""

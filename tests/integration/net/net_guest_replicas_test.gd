@@ -428,3 +428,37 @@ func test_remote_demain_ultimate_shows_windup_and_release_shards() -> void:
 	world.set("predicted_slot", 1)
 	world.call("on_events", tick + 2, PackedByteArray(), [windup, release])
 	assert_int(count_shards.call()).is_equal(released)
+
+
+## Miroir du Débordement minimal : la règle de couleur de barre que lit la réplique.
+class BarMirror extends Node:
+	const FILL := Color(0.2, 0.4, 0.9)
+
+	func enemy_bar_colors(sender: String) -> Dictionary:
+		return {"fill": FILL if sender != "" else Color.GRAY, "trail": Color.WHITE, "empty": Color.BLACK}
+
+
+func test_debordement_tag_gives_the_replica_its_sender_bar_and_miniboss_size() -> void:
+	# Arrange : un miroir sur le gestionnaire de vagues, une Élite simple et un mini-boss envoyé par « rouge » (×1,3)
+	await _load()
+	var mirror := BarMirror.new()
+	arena.add_child(mirror)
+	arena.get_node("WaveManager").set("versus_mirror", mirror)
+	const SCALE := 1.3
+	var plain := [EventBatch.E_ENEMY, 30, 1, FAR, ENEMY_HP, true, "", "", 1.0, EventBatch.ENEMY_PVP, 1.0]
+	var boss := [EventBatch.E_ENEMY, 31, 1, FAR + Vector3(2.0, 0.0, 0.0), ENEMY_HP, true, "", "", 1.0,
+		EventBatch.ENEMY_PVP | EventBatch.ENEMY_PVP_BY_ROUGE | EventBatch.ENEMY_PVP_MINIBOSS, SCALE]
+	host[30] = {"kind": 1, "pos": plain[3], "hp": 1.0, "state": 0, "dead": false}
+	host[31] = {"kind": 1, "pos": boss[3], "hp": 1.0, "state": 0, "dead": false}
+	# Act
+	await _send([plain, boss])
+	# Assert
+	var a := world.call("entity", 30) as Node3D
+	var b := world.call("entity", 31) as Node3D
+	assert_str(str(b.get_meta("pvp_sent_by", ""))).is_equal("rouge")
+	assert_bool(bool(b.get_meta("pvp_miniboss", false))).is_true()
+	assert_bool(a.has_meta("pvp_sent_by")).is_false()
+	assert_float(float(b.get("_visual_scale")) / float(a.get("_visual_scale"))).is_equal_approx(SCALE, 0.001)
+	assert_object((b.get_node("HealthBar3D").call("colors") as Dictionary)["fill"]).is_equal(BarMirror.FILL)
+	assert_object((a.get_node("HealthBar3D").call("colors") as Dictionary)["fill"]).is_equal(Color.GRAY)
+	assert_array(catcher.errors).is_empty()

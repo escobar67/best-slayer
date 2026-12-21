@@ -4210,6 +4210,19 @@
 - 2026-12-17 (Claude, fil « Prototyper les portails d'apparition tournants ») : **PROTOTYPE portails tournants, carte cachée `proto_portails` seulement** — `src/gameplay/waves/rotating_gates.gd` (logique pure, flux `spawns` de la graine partagée) : 14 points sur l'anneau (20 en mode infini), 2 portails au début puis jusqu'à 7 en vague 20 (paliers `by_wave`) et jusqu'à 15 en mode infini (`endless_*`, aucun mode infini encore), filet de sécurité 6 s, lueur 1 s avant la sortie, ouverture à ≥ 7 m des héros, porte qui attend (héros à < 7 m → pas de sortie, relogée après 4 s), fermeture après 3 groupes ou 8,4-14 s, pas de point répété dans la vague ni à la suivante (règles levées seulement quand tout a servi). Branché par 5 petits crochets dans `wave_manager.gd`, actifs seulement si la carte déclare `rotating_gates.enabled` (`arena_maps.json > proto_portails`). Scène `src/levels/proto_portails/proto_portails_arena.tscn` (héritée de la Cour). Tests `tests/unit/waves/rotating_gates_test.gd`, captures `production/qa/evidence/portails-tournants-*-2026-12-17.png` (`tools/qa/capture_portails_tournants.gd`). Reste : coop en réseau (l'invité ne voit pas les portails : `gate_status` limité à 8 points), sauvegarde de partie suspendue, essai en jeu par Juan David, puis décision de l'étendre aux vraies arènes.
 
 ## En cours
+- 2026-12-21 (Claude, tâche planifiée de nuit, branche `claude/nuit-1221-pvp-invite`) : **[Fait, PR 456 non fusionnée]
+  Débordement en ligne : l'invité voit et répond comme l'hôte** (reste des lots 8 et 10). Trouvé : le HUD du mode
+  plantait à chaque image chez l'invité (`pending_send` et `_breach` absents du miroir), donc aucun envoi possible ;
+  le HUD lit maintenant `breach_warn()`. Le miroir (`debordement_mirror.gd`) a la même API que le directeur : demande
+  d'accord d'un allié (`E_PVP_EVT send_pending`) et accord de l'invité (demande `pvp_confirm`, jugée pour l'équipe et
+  l'emplacement de sa connexion ; `pvp_send` passe aussi l'emplacement), affixe d'un Champion, Rancune gagnée (lue dans
+  les états), mini-boss annoncé avec son faisceau, bancs du Brouillard, Chair lourde prédite sur son héros et chaînes
+  sur toute l'équipe (`DebordementDirector.set_heavy`, statique). Monstres répliqués : marque PvP et échelle dans
+  `E_ENEMY` (barre sans rouge à la couleur de l'envoyeur via `Rules.enemy_bar_colors`, taille du mini-boss).
+  Protocole 7. GDD Edge Cases. Tests : `tests/integration/pvp/debordement_mirror_guest_test.gd` (le cas HUD échouait
+  avant le correctif), `pvp_replication_test.gd`, `net_guest_replicas_test.gd`, `event_batch_test.gd` ; suite complète 4 317 cas verte. Pas de capture
+  (effets identiques à ceux de l'hôte, `production/qa/evidence/pvp-lot8/`). Reste : coffre du Cadeau empoisonné
+  invisible chez l'invité (non répliqué), sons provisoires, essai réel à 2 PC.
 - 2026-12-19 (Claude, tâche planifiée de nuit, branche `claude/nuit-1219-empilement-degats`) : **[Fait, PR 448 non fusionnée]
   empilement des dégâts** : dégâts × critique × compétence d'un coup de héros intacts jusqu'à ×4, puis rendement
   décroissant (`stats.json > damage_chain`, ×8 → ×5,7, plafond ×7 ; GDD Combat F1 étape 2 bis) ; couche mult de

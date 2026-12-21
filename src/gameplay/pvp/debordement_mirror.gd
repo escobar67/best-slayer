@@ -17,6 +17,9 @@ const Rules := preload("res://src/gameplay/pvp/debordement_rules.gd")
 const PvpEconomy := preload("res://src/gameplay/pvp/pvp_economy.gd")
 const PvpHeroCombat := preload("res://src/gameplay/pvp/pvp_hero_combat.gd")
 const PvpStateCodec := preload("res://src/net/pvp_state_codec.gd")
+const Director := preload("res://src/gameplay/pvp/debordement_director.gd")
+const MinibossArrival := preload("res://src/vfx/pvp_miniboss_arrival.gd")
+const FogCurseFx := preload("res://src/vfx/fog_curse_fx.gd")
 
 signal breaches_changed(open: bool, warn: bool)
 signal send_resolved(team: String, kind: String, ok: bool, reason: String)
@@ -25,10 +28,18 @@ signal curse_changed(team: String, kind: String, active: bool, sender: String)
 signal gift_resolved(team: String, outcome: Dictionary, exploded: bool)
 signal sudden_death_started
 signal decided(winner: String, reason: String)
+## Reste du lot 8 chez l'invité (mêmes signaux que le directeur) : demande d'accord d'un allié, affixe d'un Champion,
+## Rancune gagnée (lue dans les états), mini-boss annoncé.
+signal send_pending_changed(team: String, pending: Dictionary)
+signal send_affix_announced(team: String, kind: String, affix: String)
+signal rancune_gained(team: String, amount: float)
+signal miniboss_incoming(sender: String, target: String, pos: Vector3, delay_s: float)
 
 ## Événements ponctuels de l'hôte (`EventBatch.E_PVP_EVT`) et nombre d'arguments attendus.
 const EVENTS := {"send_launched": 3, "send_resolved": 4, "curse_changed": 4, "gift_resolved": 4, "boss_appeared": 2,
-	"boss_defeated": 3, "boss_withdrew": 0, "breach": 3}
+	"boss_defeated": 3, "boss_withdrew": 0, "breach": 3, "send_pending": 7, "send_affix": 3, "miniboss_incoming": 5}
+## Marge (s) après la fin annoncée d'une demande d'accord avant de l'oublier sans nouvelle de l'hôte.
+const PENDING_GRACE_S := 1.0
 ## Sans événement daté en attente ni appliqué depuis ce délai (ms), la collision des Brèches suit l'état reçu (image
 ## complète d'une reconnexion, événement perdu avec la liaison).
 const BREACH_STATE_AFTER_MS := 1500
@@ -77,6 +88,10 @@ var _breach_plan: Array = []
 var _breach_set: Array = [false, false]
 var _breach_ms := -100000
 var breach_applied_tick := -1
+## Envoi en attente d'accord, par équipe (forme de `debordement_director.gd > pending_send`), donné par l'hôte.
+var _pending := {}
+## Rancune de chaque équipe au dernier état (gains rejoués par `rancune_gained`) ; vide avant le premier état.
+var _rancune_seen := {}
 const CLOCK_RUN_MAX_S := 3.0
 
 
@@ -147,7 +162,9 @@ func apply_state(s: Dictionary) -> void:
 		finished = true
 		winner = str(s["winner"])
 		decided.emit(winner, str(s["reason"]))
+	_watch_rancune()
 	_apply_curse_view()
+	_sync_heavy()
 
 
 ## Événement ponctuel de l'hôte (`EVENTS`) : rejoué par le signal du même nom. Forme inconnue : ignoré.
@@ -181,6 +198,22 @@ func apply_event(kind: String, args: Array) -> void:
 			centre_boss.emit_signal("withdrew")
 		"breach":
 			plan_breach(bool(args[0]), bool(args[1]), int(args[2]))
+		"send_pending":
+			var team := str(args[0])
+			if str(args[1]) == "":
+				_pending.erase(team)
+				send_pending_changed.emit(team, {})
+			else:
+				var p := {"kind": str(args[1]), "affix": str(args[2]), "by": int(args[3]), "price": float(args[4]),
+					"asked_at": float(args[5]), "until": float(args[6])}
+				_pending[team] = p
+				send_pending_changed.emit(team, p.duplicate())
+		"send_affix":
+			send_affix_announced.emit(str(args[0]), str(args[1]), str(args[2]))
+		"miniboss_incoming":
+			_announce_miniboss(str(args[0]), str(args[1]), Vector3(float(args[2]), 0.0, float(args[3])), float(args[4]))
+	if kind == "curse_changed" and str(args[1]) == "curse_heavy":
+		_set_team_heavy(str(args[0]), bool(args[2]))   # tout de suite, sans attendre l'état suivant
 
 
 # --- Brèches datées (lot 10, juge P0-2) -------------------------------------------------------------
@@ -336,13 +369,49 @@ func menu_entries(team: String) -> Array:
 
 
 ## Demande d'envoi : transmise à l'hôte, qui décide pour l'équipe de CE joueur (jamais celle écrite ici) et répond par
-## `send_resolved`. Renvoie {"ok": false, "reason": "pending"} : rien n'est décidé chez l'invité.
-func request_send(_team_name: String, kind: String, affix := "") -> Dictionary:
+## `send_resolved`. Renvoie {"ok": false, "reason": "pending"} : rien n'est décidé chez l'invité. Même signature que le
+## directeur (le HUD passe l'emplacement du demandeur) ; l'hôte, lui, prend l'emplacement de la connexion.
+func request_send(_team_name: String, kind: String, affix := "", _by_slot := 0) -> Dictionary:
 	if finished or not (deb.get("menu", []) as Array).has(kind):
 		return {"ok": false, "reason": "unknown"}
 	if remote != null and remote.has_method("send_request"):
 		remote.call("send_request", "pvp_send", {"kind": kind, "affix": affix})
 	return {"ok": false, "reason": "pending"}
+
+
+## Envoi en attente d'accord pour `team` ({} si aucun), tel que l'hôte l'a annoncé ; tombe seul après sa fenêtre
+## (`until`) si l'annonce de fin s'est perdue avec la liaison.
+func pending_send(team: String) -> Dictionary:
+	var p: Dictionary = _pending.get(team, {})
+	if not p.is_empty() and clock() > float(p["until"]) + PENDING_GRACE_S:
+		_pending.erase(team)
+		send_pending_changed.emit(team, {})
+		return {}
+	return p.duplicate()
+
+
+## Accord d'un allié à l'envoi en attente de `team` : transmis à l'hôte, qui le juge pour l'équipe et l'emplacement de
+## CETTE connexion (jamais ceux écrits ici). Même réponse que le directeur quand rien n'attend ou que le demandeur se
+## confirme lui-même ; sinon {"ok": false, "reason": "pending"} (l'hôte répond par `send_launched` ou un refus).
+func confirm_send(team: String, by_slot := 0) -> Dictionary:
+	var p := pending_send(team)
+	if p.is_empty():
+		return {"ok": false, "reason": "none"}
+	if by_slot != 0 and by_slot == int(p["by"]):
+		return {"ok": false, "reason": "self"}
+	if remote != null and remote.has_method("send_request"):
+		remote.call("send_request", "pvp_confirm", {})
+	return {"ok": false, "reason": "pending"}
+
+
+## Vrai pendant l'annonce d'une Brèche (avant son ouverture), comme `debordement_director.gd > breach_warn`.
+func breach_warn() -> bool:
+	return bool(state.get("breach_warn", false))
+
+
+## Couleurs de la barre de vie d'un monstre répliqué : même calcul que le directeur (`Rules.enemy_bar_colors`).
+func enemy_bar_colors(sender: String) -> Dictionary:
+	return Rules.enemy_bar_colors(deb, team_color(sender) if sender != "" else "")
 
 
 func curse_active(team: String, kind: String) -> bool:
@@ -364,3 +433,62 @@ func _apply_curse_view() -> void:
 	var on := curse_active(local_team_now(), "curse_fog")
 	for n: Node in get_tree().get_nodes_in_group("neon_night"):
 		n.call("set_forced", on)
+	# Bancs de brume autour du joueur maudit (`fog_curse_fx.gd`), comme chez l'hôte
+	var fogs := get_tree().get_nodes_in_group("pvp_fog_fx")
+	if on and fogs.is_empty():
+		var hero := _local_hero()
+		if hero != null:
+			var fog := FogCurseFx.new()
+			fog.set("cfg", ((deb.get("curses", {}) as Dictionary).get("curse_fog", {}) as Dictionary).get("look", {}))
+			fog.set("target", hero)
+			(get_parent() if get_parent() != null else self).add_child(fog)
+	elif not on:
+		for f: Node in fogs:
+			f.call("dissipate")
+
+
+## Héros du joueur de ce poste (null s'il n'y en a pas).
+func _local_hero() -> Node3D:
+	if is_instance_valid(server):
+		for h: Variant in server.call("heroes"):
+			if is_instance_valid(h) and bool((h as Node).get("is_local")):
+				return h as Node3D
+	return null
+
+
+## Rancune gagnée depuis le dernier état (dépense exclue) : rejouée par `rancune_gained`, comme le directeur le fait à
+## chaque tick chez l'hôte (le HUD en tire le « +N »). Rien au premier état (pas de gain inventé au départ).
+func _watch_rancune() -> void:
+	for team: String in Rules.TEAMS:
+		var now := rancune(team)
+		if _rancune_seen.has(team) and now > float(_rancune_seen[team]) + 0.001:
+			rancune_gained.emit(team, now - float(_rancune_seen[team]))
+		_rancune_seen[team] = now
+
+
+## Chair lourde : chaînes sur chaque héros de l'équipe maudite, et saut et dash réduits sur le héros PRÉDIT de ce poste
+## (sinon l'hôte le corrige à chaque saut). Suit l'état reçu (reconnexion, réapparition).
+func _sync_heavy() -> void:
+	for team: String in Rules.TEAMS:
+		_set_team_heavy(team, curse_active(team, "curse_heavy"))
+
+
+func _set_team_heavy(team: String, on: bool) -> void:
+	if not is_instance_valid(server):
+		return
+	for h: Variant in server.call("heroes"):
+		if is_instance_valid(h) and team_of(h) == team:
+			Director.set_heavy(h, on, deb, Color(send_color(Rules.other(team))), bool((h as Node).get("is_local")))
+
+
+## Mini-boss annoncé par l'hôte : bandeau du HUD (signal) et, au point de sortie, le même faisceau à la couleur de
+## l'envoyeur pendant tout le délai (`pvp_miniboss_arrival.gd`, présentation seule).
+func _announce_miniboss(sender: String, target: String, pos: Vector3, delay_s: float) -> void:
+	miniboss_incoming.emit(sender, target, pos, delay_s)
+	var parent := get_parent() if get_parent() != null else self
+	if not parent.is_inside_tree():
+		return
+	var fx := MinibossArrival.new()
+	fx.call("configure", deb.get("miniboss_arrival", {}), Color(send_color(sender)), maxf(delay_s, 0.1))
+	parent.add_child(fx)
+	fx.global_position = Vector3(pos.x, 0.0, pos.z)

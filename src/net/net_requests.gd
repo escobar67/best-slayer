@@ -104,14 +104,18 @@ func _rpc_request(kind: String, args: Dictionary) -> void:
 	elif kind == "signal":
 		_guest_signal(slot, args)
 	elif kind == "pvp_send" and args.get("kind") is String and (args["kind"] as String).length() <= 32:
-		# Débordement (lot 10) : envoi demandé par un invité, pour l'équipe de SON héros (jamais une équipe écrite par lui)
-		var arena: Node = _s.match_server.get_parent()
-		var director := arena.get_node_or_null("DebordementDirector") if arena != null else null
-		var hero: Node = _s.match_server.call("hero_in_slot", slot)
-		var team := str(hero.get("pvp_team")) if hero != null and hero.get("pvp_team") != null else ""
-		if director != null and director.has_method("request_send") and team != "":
+		# Débordement (lot 10) : envoi demandé par un invité, pour l'équipe de SON héros (jamais une équipe écrite par lui),
+		# au nom de SON emplacement (un allié pourra le confirmer, lui non)
+		var pvp := _pvp_for(slot)
+		if not pvp.is_empty():
 			var affix: Variant = args.get("affix", "")
-			director.call("request_send", team, str(args["kind"]), str(affix) if affix is String and (affix as String).length() <= 32 else "")
+			pvp["director"].call("request_send", pvp["team"], str(args["kind"]),
+				str(affix) if affix is String and (affix as String).length() <= 32 else "", slot)
+	elif kind == "pvp_confirm":
+		# accord d'un invité à l'envoi qu'un allié a demandé (D5, CA-P17) : son équipe, son emplacement
+		var pvp := _pvp_for(slot)
+		if not pvp.is_empty() and pvp["director"].has_method("confirm_send"):
+			pvp["director"].call("confirm_send", pvp["team"], slot)
 	elif kind == "pvp_probe" and is_instance_valid(_s.pvp_probe) and args.get("hits") is Array and (args["hits"] as Array).size() <= 64:
 		_s.pvp_probe.call("on_guest_report", slot, args)   # outil de mesure seulement (tools/net/mesure_pvp.gd)
 	elif kind == "merchant_buy" and args.get("index") is int and args.get("item") is String:
@@ -285,3 +289,14 @@ func _on_offer_reserved(slot: int, offer_id: int) -> void:
 		return
 	_s._rpc_offer.rpc_id(pid, {"id": offer_id, "items": info["items"], "boss": str(info.get("kind", "")) == "boss",
 		"level": int(info.get("level", 0))})
+
+
+## Directeur du Débordement et équipe du héros de l'emplacement `slot` ({} hors Débordement ou sans héros d'équipe).
+func _pvp_for(slot: int) -> Dictionary:
+	var arena: Node = _s.match_server.get_parent()
+	var director := arena.get_node_or_null("DebordementDirector") if arena != null else null
+	var hero: Node = _s.match_server.call("hero_in_slot", slot)
+	var team := str(hero.get("pvp_team")) if hero != null and hero.get("pvp_team") != null else ""
+	if director == null or not director.has_method("request_send") or team == "":
+		return {}
+	return {"director": director, "team": team}

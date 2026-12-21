@@ -502,3 +502,15 @@ class HitLimiter:
 		list.append(t)
 		_times[key] = list
 		return true
+
+
+## Couleurs de la barre de vie d'un monstre (`pvp.json > enemy_bar`) : jamais le rouge du corps à corps. Monstre des
+## vagues (`sender_color` vide) : remplissage neutre ; envoi : couleur relative de l'équipe qui l'envoie. Même calcul
+## chez l'hôte (directeur) et chez l'invité (miroir). Pure.
+## Exemple : `enemy_bar_colors(deb, "")` → {fill: #A89F92, trail: #EDE4D3, empty: #15131A}.
+static func enemy_bar_colors(deb: Dictionary, sender_color: String) -> Dictionary:
+	var c: Dictionary = deb.get("enemy_bar", {})
+	var fill := Color(str(c.get("fill", "#A89F92")))
+	if sender_color != "" and bool(c.get("sent_team_color", true)):
+		fill = Color(sender_color)
+	return {"fill": fill, "trail": Color(str(c.get("trail", "#EDE4D3"))), "empty": Color(str(c.get("empty", "#15131A")))}
