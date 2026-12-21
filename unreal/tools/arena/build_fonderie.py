@@ -353,10 +353,15 @@ float ao_out = lerp(1.0, ao, Rough.w);
 
 
 def vec4_param(mat, name, values, x, y):
+    """Paramètre vecteur à 4 composantes : la sortie par défaut d'un VectorParameter n'a que RGB (float3), d'où
+    l'erreur « swizzle 'w' out of bounds » (PC, 2026-12-21) ; on y raccroche A par un AppendVector."""
     e = expr(mat, unreal.MaterialExpressionVectorParameter, x, y)
     e.set_editor_property("parameter_name", name)
     e.set_editor_property("default_value", unreal.LinearColor(*values))
-    return e
+    app = expr(mat, unreal.MaterialExpressionAppendVector, x + 220, y)
+    mel.connect_material_expressions(e, "", app, "A")
+    mel.connect_material_expressions(e, "A", app, "B")
+    return app
 
 
 def build_floor_master(tex, macro):
@@ -385,7 +390,9 @@ def build_floor_master(tex, macro):
     }
     tint = vector_rgb(mat, "Teinte", unreal.LinearColor(1, 1, 1, 1), -1300, 400)
     crev = vector_rgb(mat, "TeinteJoints", unreal.LinearColor(0.55, 0.5, 0.45, 1), -1300, 500)
-    inputs = [("Pos", pos, ""), ("VN", vn, ""), ("Tint", tint, ""), ("CrevTint", crev, "")]
+    # StoneM : taille d'une dalle (m), entrée oubliée au premier passage (« undeclared identifier 'StoneM' », PC 21/12)
+    stone_m = scalar(mat, "TailleDalle", 6.0, -1300, 600)
+    inputs = [("Pos", pos, ""), ("VN", vn, ""), ("Tint", tint, ""), ("CrevTint", crev, ""), ("StoneM", stone_m, "")]
     inputs += [(k, e, "") for k, e in t.items()]
     inputs += [(k, e, "") for k, e in v.items()]
     col = custom(mat, "SolCouleur", FLOOR_PROLOGUE + "return col;", inputs, F3, -700, -300)
@@ -405,8 +412,8 @@ def build_floor_master(tex, macro):
 # Métal en fusion : portage de assets/shaders/fonderie_molten.gdshader (mode 0 gueule, 1 coulée ; sans parallaxe).
 # UV = repère de la boîte posé par FBSArenaMeshBuilder::AddBoxUV (gueule : 0-1, bas = 0 ; coulée : travers, long).
 MOLTEN_PROLOGUE = """
-float t = Time * Anim.x + Anim.w;
-float pulse = 1.0 + Anim.y * (sin(Time * 1.3 + Anim.w * 7.0) * 0.6 + sin(Time * 3.1 + Anim.w) * 0.4);
+float t = TimeS * Anim.x + Anim.w;
+float pulse = 1.0 + Anim.y * (sin(TimeS * 1.3 + Anim.w * 7.0) * 0.6 + sin(TimeS * 3.1 + Anim.w) * 0.4);
 float hot = 0.0;
 float open = 1.0;
 if (Anim.z < 0.5)
@@ -441,7 +448,7 @@ def build_molten_master(noise):
     uv = expr(mat, unreal.MaterialExpressionTextureCoordinate, -1400, -200)
     time = expr(mat, unreal.MaterialExpressionTime, -1400, -100)
     inputs = [
-        ("UV", uv, ""), ("Time", time, ""),
+        ("UV", uv, ""), ("TimeS", time, ""),
         ("Noise", tex_object(mat, "Bruit", noise, LINEAR, -1400, 0), ""),
         ("Anim", vec4_param(mat, "Animation", (0.35, 0.18, 0.0, 0.0), -1400, 200), ""),
         ("Crust", scalar(mat, "Croute", 0.55, -1400, 300), ""),
@@ -575,7 +582,7 @@ def build_instances(arena, render, pbr, emissive, floor_mat, molten, noise):
     # suie au pied des murs, humidité et flaques en bordure seulement (centre mat)
     f = floor
     L = unreal.LinearColor
-    instance("MI_Fonderie_Sol", floor_mat, {},
+    instance("MI_Fonderie_Sol", floor_mat, {"TailleDalle": f["stone_m"]},
              {"Teinte": srgb_to_linear(f["tint"]), "TeinteJoints": srgb_to_linear(f["crevice_tint"]),
               "Contraste": L(f["center_contrast"], f["edge_contrast"], f["contrast_inner"], f["contrast_outer"]),
               "Ton": L(f["saturation"], f["value"], f["macro_variation"], f["stone_normal_strength"]),

@@ -116,6 +116,66 @@ def read_any(glb, index):
 TOLERANCE = 1e-4
 
 
+def skin_attached(glb):
+    """Maillages accrochés à un os sans skin (épée dans la main, lames dans le dos) → skinnés à 100 % sur cet os,
+    dans le skin du corps. Interchange 5.9 ne fusionne pas toujours ces maillages au SkeletalMesh malgré
+    convert_statics_in_bone_hierarchy_to_skeletals : les lames du Fantassin sortaient en StaticMesh à part, absentes
+    du héros. À appeler APRÈS fix() : les matrices de liaison du skin valent alors inverse(repos de l'os) × monde du
+    nœud du corps, donc un sommet exprimé dans l'espace du nœud du corps retombe exactement à sa place au repos.
+    Le nœud converti devient frère du nœud du corps (même transformation locale). Idempotent."""
+    g = glb.gltf
+    nodes = g["nodes"]
+    changes = []
+    for s, skin in enumerate(g.get("skins", [])):
+        parent = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
+
+        def world(i):
+            m = mat_from_node(nodes[i])
+            while i in parent:
+                i = parent[i]
+                m = mat_mul(mat_from_node(nodes[i]), m)
+            return m
+
+        body = next((i for i, n in enumerate(nodes) if n.get("skin") == s and "mesh" in n), None)
+        if body is None:
+            continue
+        joints = skin["joints"]
+        to_body = mat_inverse_affine(world(body))
+        for i, n in enumerate(nodes):
+            if "mesh" not in n or "skin" in n or parent.get(i) not in joints:
+                continue
+            joint = joints.index(parent[i])
+            m = mat_mul(to_body, world(i))
+            for prim in g["meshes"][n["mesh"]]["primitives"]:
+                attrs = prim["attributes"]
+                positions = [transform(m, v[:3], 1.0) for v in glb.read(attrs["POSITION"])]
+                attrs["POSITION"] = glb.add(positions, "VEC3", with_bounds=True)
+                for key, kind in (("NORMAL", "VEC3"), ("TANGENT", "VEC4")):
+                    if key in attrs:
+                        res = []
+                        for v in glb.read(attrs[key]):
+                            t = transform(m, v[:3], 0.0)
+                            length = sum(c * c for c in t) ** 0.5 or 1.0
+                            res.append([c / length for c in t] + ([v[3]] if kind == "VEC4" else []))
+                        attrs[key] = glb.add(res, kind)
+                attrs["JOINTS_0"] = glb.add([[joint, 0, 0, 0]] * len(positions), "VEC4", component=USHORT)
+                attrs["WEIGHTS_0"] = glb.add([[1.0, 0.0, 0.0, 0.0]] * len(positions), "VEC4")
+            nodes[parent[i]]["children"].remove(i)
+            for key in ("matrix", "translation", "rotation", "scale"):
+                n.pop(key, None)
+                if key in nodes[body]:
+                    n[key] = list(nodes[body][key])
+            holder = parent.get(body)
+            if holder is None:
+                g["scenes"][g.get("scene", 0)]["nodes"].append(i)
+            else:
+                nodes[holder]["children"].append(i)
+            n["skin"] = s
+            changes.append("{} : skinné sur l'os {}".format(n.get("name", i), nodes[joints[joint]].get("name")))
+            parent = {c: k for k, nd in enumerate(nodes) for c in nd.get("children", [])}
+    return changes
+
+
 def fix(src, dst):
     glb = Glb(*read_glb(src))
     g = glb.gltf
@@ -179,6 +239,7 @@ def fix(src, dst):
                     changes.append("attention : morph targets non convertis (maillage {})".format(mi))
         skin["inverseBindMatrices"] = glb.add([mat_mul(mat_inverse_affine(r), mesh_world) for r in rest], "MAT4")
         changes.append("skin {} : pose de liaison remplacée par la pose de repos (écart {:.3f}, maillages {})".format(s, drift, meshes))
+    changes += skin_attached(glb)
     glb.write(dst)
     return changes
 
