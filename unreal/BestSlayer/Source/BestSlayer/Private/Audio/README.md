@@ -1,0 +1,75 @@
+# Audio/ : sons et musique (portage de audio_service.gd et music_service.gd)
+
+## Où sont les données
+
+| Donnée | Fichier | Qui l'écrit |
+|---|---|---|
+| Sons (événements, bus, voix, musique) | `assets/data/audio.json` | jeu Godot, source unique |
+| Sons d'attaque d'un héros | `assets/data/heroes/<id>.json > sfx` | jeu Godot |
+| Déclencheurs Unreal → sons | `unreal/BestSlayer/Data/audio_cues.json` | fils Unreal |
+| Assets | `/Game/BestSlayer/Audio/{sfx,music}/<nom>` | `unreal/tools/import_audio.py` |
+
+## Format d'`audio_cues.json`
+
+```json
+"cues": { "<déclencheur>": "<valeur>" }
+```
+
+Valeur :
+- `"petard_explosion"` : un événement d'`audio.json` ;
+- `"hit+crit"` : plusieurs événements joués ensemble ;
+- `"@sfx:dash|dash"` : son `dash` du héros (`heroes/<id>.json > sfx`), sinon l'événement `dash` ;
+- `"@telegraph"` : préparation du type (`enemy_telegraphs` / `boss_telegraphs`) et sa voix ;
+- `"@telegraph_only"` : préparation seule (tics de mèche) ;
+- `"@vocal"`, `"@death"`, `"@shot"`, `"@read_dodge"` : tables du même nom d'`audio.json`.
+
+Un déclencheur absent de la table qui porte le nom d'un événement d'`audio.json` joue cet événement.
+Une règle `@` inconnue est une erreur de chargement (journal).
+
+**Ajouter un héros ou un boss** : ses sons vont dans `audio.json` (+ `heroes/<id>.json > sfx`,
+`boss_telegraphs`, `boss_vocals`) ; le code ne change pas. Une ligne dans `audio_cues.json` seulement pour
+un déclencheur nouveau, puis une ligne de code là où il se produit :
+
+```cpp
+#include "Audio/BSAudioSubsystem.h"
+UBSAudioSubsystem::Cue(this, TEXT("<déclencheur>"), <position>, TEXT("<type ou id>"));
+```
+
+`Who` = id d'ennemi, de boss ou de héros (sert aux règles `@`). Position omise (`bHasPosition = false`) : son
+non spatialisé (interface).
+
+## Déjà branché sans toucher au jeu (délégués existants)
+
+Coups du héros (balayage, tourbillon, finisher, estoc, dash, plongeon), impact + critique, blessure ou esquive
+lue, mort du héros, orbes renvoyées, préparation et mort des ennemis, tir du Tireur (départ de l'orbe),
+préparation des boss, apparition du boss, début de vague et de partie, fin de partie (musique).
+
+## À brancher : une ligne par propriétaire (commit séparé, autorisé après l'extinction du PC)
+
+Chaque ligne s'ajoute juste après l'appel Blueprint cité (le Blueprint reste appelé).
+
+| Fichier (appel existant) | Ligne à ajouter | Godot |
+|---|---|---|
+| `Private/Enemies/BSEnemyTypes.cpp` ~105, `ABSPetard::OnIntent` après `BP_OnFuseTick(...)` | `UBSAudioSubsystem::Cue(this, TEXT("enemy.fuse_tick"), GetActorLocation(), EnemyId.ToString());` | petard.gd:57 |
+| `Private/Enemies/BSEnemyTypes.cpp` ~151, après `BP_OnExplode(At, ...)` | `UBSAudioSubsystem::Cue(this, TEXT("petard.explode"), At, EnemyId.ToString());` | petard.gd:79 |
+| `Private/Enemies/BSEnemyTypes.cpp` ~66, `ABSTank` après `BP_OnSlam()` | `UBSAudioSubsystem::Cue(this, TEXT("tank.slam"), GetActorLocation(), EnemyId.ToString());` | tank.gd:151 |
+| `Private/Enemies/BSEnemyTypes.cpp` ~75, après `BP_OnShieldBlock(From)` | `UBSAudioSubsystem::Cue(this, TEXT("tank.shield_block"), GetActorLocation(), EnemyId.ToString());` | tank.gd:167 |
+| `Private/Bosses/BSContremaitre.cpp` ~322, `SetHookStep` : si `Step == EBSHookStep::Anchored` | `UBSAudioSubsystem::Cue(this, TEXT("contremaitre.hook_planted"), HookPoint, TEXT("contremaitre"), true);` | contremaitre.gd:271 |
+| `Private/Bosses/BSContremaitre.cpp` ~605, après `BP_OnRamStart(RamDir)` | `UBSAudioSubsystem::Cue(this, TEXT("contremaitre.ram_start"), GetActorLocation(), TEXT("contremaitre"), true);` | contremaitre.gd:544 |
+| `Private/Bosses/BSContremaitre.cpp` ~732, après `BP_OnLeapWhistle(LeapTo)` | `UBSAudioSubsystem::Cue(this, TEXT("contremaitre.leap_whistle"), LeapTo + FVector(0, 0, 600), TEXT("contremaitre"), true);` | contremaitre.gd:653 |
+| `Private/UI/BSOfferScreenWidget.cpp` ~255, après `BP_OnOfferShown(...)` | `UBSAudioSubsystem::Cue(this, TEXT("ui.offer_open"), FVector::ZeroVector, FString(), false, false);` puis `ui.rarity_flash_high` si le rang ≥ 4, sinon `ui.rarity_flash` | levelup_ui.gd:815, 954 |
+| `Private/UI/BSOfferScreenWidget.cpp` ~202 et ~432, après `BP_OnSelectionMoved(...)` | `UBSAudioSubsystem::Cue(this, TEXT("ui.card_hover"), FVector::ZeroVector, FString(), false, false);` | levelup_ui.gd:579 |
+| `Private/UI/BSOfferScreenWidget.cpp` ~233, après `BP_OnCardChosen(...)` | `UBSAudioSubsystem::Cue(this, TEXT("ui.card_pick"), FVector::ZeroVector, FString(), false, false);` | levelup_ui.gd:1058 |
+
+Pas encore de système dans Unreal (lignes à poser quand il existera) : choc contre un mur (`enemy.wall_slam`,
+enemy_base.gd:978), gemme d'expérience (`pickup.gem`, xp_gem.gd:67), montée de niveau (`hero.level_up`),
+arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.step`, boss_door_arrival.gd).
+`match.gate_announce` n'est joué qu'en PvP dans Godot.
+
+## Écarts connus (non tranchés, signalés)
+
+- GDD R3 : coupe la voix « la plus ancienne ou la plus lointaine » ; le code Godot (et ce portage) coupe la plus ancienne.
+- GDD R4 : volume ±2 dB ; le code applique ±1 dB (`volume_variation_db / 2`). Hauteur : GDD ±5 %, données 0,04 + `pitch_var`.
+- GDD R1 : pas de bus Ambiance ; le code en a un (Ambiance → Effets).
+- Non portés : réverbération d'arène, compresseur/limiteur, boucles de présence des boss (`boss_soundscape`),
+  musique privée (`_local`), boucle de PV bas.
