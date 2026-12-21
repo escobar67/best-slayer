@@ -30,6 +30,10 @@ protected:
 	virtual FVector Think(float Dt) override { return RunBrain(Brain, Dt); }
 	virtual void PerformAction(const FBSEnemyIntent& Intent) override;
 
+	/** Le bond a touché un héros (son et éclat de la lame ; enemy_base.gd > on_attack_performed). */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation", meta = (DisplayName = "On Lunge Hit"))
+	void BP_OnLungeHit();
+
 	FBSFaucheurBrain Brain;
 };
 
@@ -92,7 +96,7 @@ protected:
 	virtual bool IsWindupInterruptible() const override { return false; }
 	virtual bool CanBeStunned() const override { return !bFuseLit; }
 	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) override;
-	virtual void OnDeath(bool bKilledByHero) override;
+	virtual void OnDeath(bool bByDamage) override;
 
 	/**
 	 * Explosion à At : victimes créditées au tueur (tué pendant la mèche) ou au dernier héros qui l'a poussé dans

@@ -52,6 +52,7 @@ FBSEnemyIntent FBSFaucheurBrain::Step(const FBSEnemySense& S, float Dt, IBSEnemy
 			// Direction figée au départ du bond : esquiver sur le côté pendant la préparation est le contre prévu.
 			LungeDir = Dist > MinAimDistance ? To / Dist : S.Forward;
 			bHasHit = false;
+			bSweepTail = false;
 			I.Go(EBSEnemyPhase::Active);
 		}
 		break;
@@ -65,9 +66,20 @@ FBSEnemyIntent FBSFaucheurBrain::Step(const FBSEnemySense& S, float Dt, IBSEnemy
 		if (BSEnemyRules::Reached(S.PhaseTime, T.LungeTime))
 		{
 			I.Go(EBSEnemyPhase::Recover);
+			bSweepTail = true;
 		}
 		break;
 	case EBSEnemyPhase::Recover:
+		// Le balayage couvre le pas précédent : le dernier pas du bond se balaie ici, une seule fois
+		if (bSweepTail)
+		{
+			bSweepTail = false;
+			if (!bHasHit && S.bHasTarget)
+			{
+				I.Action = EBSEnemyAction::LungeSweep;
+				I.ActionDir = LungeDir;
+			}
+		}
 		if (BSEnemyRules::Reached(S.PhaseTime, S.Recover))
 		{
 			I.Go(EBSEnemyPhase::Move);

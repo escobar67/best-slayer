@@ -9,6 +9,7 @@
 #include "BSEnemyBase.generated.h"
 
 class UMaterialInstanceDynamic;
+class UMaterialInterface;
 struct FBSEnemyHitPacket;
 
 /** Hasard des cerveaux branché sur le flux d'IA d'un ennemi (graine posée par les vagues : parties rejouables). */
@@ -26,11 +27,13 @@ private:
 namespace BSEnemyWorld
 {
 	/**
-	 * Le décor coupe-t-il le segment From → To ? Objets WorldStatic et WorldDynamic (portes, destructibles), sauf les
-	 * personnages, les ennemis et les orbes (étiquettes « Enemy », « EnemyProjectile ») et Ignore. OutHit : premier mur.
+	 * Le décor coupe-t-il le segment From → To ? Seuls les objets qui BLOQUENT le canal Channel comptent (pas les volumes
+	 * déclencheurs ni les ramassables en recouvrement), sauf les personnages, les ennemis et les orbes (étiquettes
+	 * « Enemy », « EnemyProjectile ») et Ignore. OutHit : premier mur.
 	 * Sert à la ligne de vue du Tireur et au vol de son orbe (projectile.gd : rayon sur le calque du décor).
 	 */
-	BESTSLAYER_API bool DecorBlocks(const UWorld* World, const FVector& From, const FVector& To, const AActor* Ignore, FHitResult* OutHit = nullptr);
+	BESTSLAYER_API bool DecorBlocks(const UWorld* World, const FVector& From, const FVector& To, const AActor* Ignore, FHitResult* OutHit = nullptr,
+		ECollisionChannel Channel = ECC_Visibility);
 }
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyPhaseChanged, ABSEnemyBase*, Enemy, EBSEnemyPhase, NewPhase);
@@ -79,6 +82,14 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Présentation")
 	TObjectPtr<UMaterialInterface> TelegraphOverlay;
 
+	/** Le corps reste ce temps après la mort avant d'être détruit (enemy_base.gd > _die : queue_free après 0,23 s). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Présentation")
+	float DeathLingerSeconds = 0.23f;
+
+	/** Canal des obstacles du décor (ligne de vue du Tireur, éclatement des orbes) : seuls les blocages comptent. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Ennemi")
+	TEnumAsByte<ECollisionChannel> DecorChannel = ECC_Visibility;
+
 	/** Graine du flux d'IA de cet ennemi (posée par les vagues avant BeginPlay : parties rejouables à l'identique). */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
 	int32 AISeed = 0;
@@ -91,6 +102,9 @@ public:
 
 	UPROPERTY(BlueprintAssignable) FBSEnemyPhaseChanged OnPhaseChanged;
 	UPROPERTY(BlueprintAssignable) FBSEnemyDied OnDied;
+
+	/** Vrai si l'acteur est un héros (pour le crédit des morts : XP, récompenses). */
+	static bool IsHero(const AActor* Actor);
 
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") EBSEnemyPhase GetPhase() const { return Phase; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetHealth() const { return Health; }
@@ -150,7 +164,8 @@ protected:
 	virtual bool IsWindupInterruptible() const { return true; }
 
 	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) {}
-	virtual void OnDeath(bool bKilledByHero) {}
+	/** bByDamage : tué par des dégâts (coup, orbe, explosion), et non par sa propre explosion. */
+	virtual void OnDeath(bool bByDamage) {}
 
 	/** Change de phase si la table le permet ; renvoie faux sinon. */
 	bool SetPhase(EBSEnemyPhase NewPhase);
@@ -197,10 +212,17 @@ protected:
 	/** Horloge de l'IA (s depuis l'apparition, pas fixes). */
 	float AIClock() const { return static_cast<float>(TicksAlive) / BSEnemyRules::TicksPerSecond; }
 
-	/** Vrai si l'acteur est un héros (pour le crédit des morts : XP, récompenses). */
-	static bool IsHero(const AActor* Actor);
 
-	void Die(bool bKilledByHero);
+	/** bByDamage : mort par des dégâts (chaînes de Pétards) ; bCreditHero : mort créditée au héros (XP, récompenses). */
+	void Die(bool bByDamage, bool bCreditHero);
+
+	/** Coup reçu (flash, écrasement, son d'impact : enemy_base.gd > _flash, play_hit_squash). bReduced : bouclier. */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation", meta = (DisplayName = "On Damaged"))
+	void BP_OnDamaged(float Applied, FVector From, bool bReduced, bool bKilled);
+
+	/** Préparation coupée par un gros coup (enemy_base.gd > interrupted). */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Présentation", meta = (DisplayName = "On Interrupted"))
+	void BP_OnInterrupted();
 
 	/** Coup ennemi → héros (applique au héros s'il implémente IBSHeroDamageable). */
 	float HitHero(AActor* Hero, float Damage, float KnockbackMS, const FVector& From, bool bArea);

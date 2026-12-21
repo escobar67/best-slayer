@@ -252,6 +252,27 @@ BS_TEST(FBSFaucheurLungeTest, "BestSlayer.Enemies.Faucheur.TelegraphThenSingleHi
 	BS_PASS;
 }
 
+BS_TEST(FBSFaucheurLungeTailTest, "BestSlayer.Enemies.Faucheur.SweepsTheLastLungeStep")
+{
+	// Le balayage couvre le déplacement du pas précédent : le dernier pas du bond se balaie au 1er pas de récupération
+	FBSFaucheurBrain B;
+	B.T = FBSFaucheurTuning::FromData(BSEnemyTestData::FGetter{TEXT("faucheur")});
+	BT::FSim Sim(B, TEXT("faucheur"));
+	Sim.Target = FVector(B.T.TriggerRange * 0.9f, 0, 0);
+	BS_TRUE("Bond lancé", Sim.RunUntil(EBSEnemyPhase::Active, 400) > 0);
+	FBSEnemyIntent I;
+	int32 Guard = 0;
+	do
+	{
+		I = Sim.Step();
+	} while (!I.Enters(EBSEnemyPhase::Recover) && ++Guard < 100);
+	I = Sim.Step();
+	BS_TRUE("1er pas de récupération : balayage du dernier pas", I.Action == EBSEnemyAction::LungeSweep);
+	I = Sim.Step();
+	BS_TRUE("Puis plus rien", I.Action == EBSEnemyAction::None);
+	BS_PASS;
+}
+
 // --- Tank --------------------------------------------------------------------------------------------------------
 
 BS_TEST(FBSTankSlamTest, "BestSlayer.Enemies.Tank.TurnLockThenConeSlam")

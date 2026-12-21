@@ -190,6 +190,8 @@ private:
 	float Windup = 0.55f;
 	FVector LungeDir = FVector(1, 0, 0);
 	bool bHasHit = false;
+	/** Le dernier pas du bond reste à balayer (au 1er pas de récupération). */
+	bool bSweepTail = false;
 };
 
 // ---------------------------------------------------------------- Tank

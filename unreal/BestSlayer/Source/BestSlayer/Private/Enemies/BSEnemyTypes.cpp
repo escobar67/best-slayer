@@ -40,6 +40,7 @@ void ABSFaucheur::PerformAction(const FBSEnemyIntent& Intent)
 	if (SweepHeroes(PrevLocation, GetActorLocation(), FMath::Max(Brain.T.HitRadius - 40.f, 30.f), Data.Damage, Brain.T.Knockback) > 0)
 	{
 		Brain.NotifyLungeHit();
+		BP_OnLungeHit();
 	}
 }
 
@@ -113,9 +114,10 @@ void ABSPetard::OnPhaseEntered(EBSEnemyPhase NewPhase)
 	}
 }
 
-void ABSPetard::OnDeath(bool bKilledByHero)
+void ABSPetard::OnDeath(bool bByDamage)
 {
-	if (!BSEnemyRules::PetardExplodesOnDeath(bFuseLit, bKilledByHero))
+	// Godot : tout Pétard tué par des dégâts mèche allumée explose, aussi par l'explosion d'un autre (chaînes)
+	if (!BSEnemyRules::PetardExplodesOnDeath(bFuseLit, bByDamage))
 	{
 		return;
 	}
@@ -173,7 +175,7 @@ bool ABSTireur::SenseLineOfSight(bool bDecisionTick)
 		const FVector Lift(0.f, 0.f, 100.f - GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 		const FVector From = GetActorLocation() + Lift;
 		const FVector To = Target->GetActorLocation() + FVector(0.f, 0.f, 100.f - Target->GetSimpleCollisionHalfHeight());
-		bLineOfSight = !BSEnemyWorld::DecorBlocks(GetWorld(), From, To, this);
+		bLineOfSight = !BSEnemyWorld::DecorBlocks(GetWorld(), From, To, this, nullptr, DecorChannel);
 	}
 	return bLineOfSight;
 }

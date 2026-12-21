@@ -214,7 +214,7 @@ FVector ABSEnemyBase::RunBrain(FBSEnemyBrain& Brain, float Dt)
 	OnIntent(Intent);
 	if (Intent.bDie)
 	{
-		Die(false);
+		Die(false, false);
 	}
 	ApplySwell();
 	return Intent.Velocity;
@@ -235,23 +235,26 @@ bool ABSEnemyBase::IsHero(const AActor* Actor)
 	return Actor && Actor->GetClass()->ImplementsInterface(UBSHeroDamageable::StaticClass());
 }
 
-bool BSEnemyWorld::DecorBlocks(const UWorld* World, const FVector& From, const FVector& To, const AActor* Ignore, FHitResult* OutHit)
+bool BSEnemyWorld::DecorBlocks(const UWorld* World, const FVector& From, const FVector& To, const AActor* Ignore, FHitResult* OutHit,
+	ECollisionChannel Channel)
 {
 	if (!World)
 	{
 		return false;
 	}
-	FCollisionObjectQueryParams Objects;
-	Objects.AddObjectTypesToQuery(ECC_WorldStatic);
-	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSDecorTrace), false, Ignore);
-	TArray<FHitResult> Hits;
-	World->LineTraceMultiByObjectType(Hits, From, To, Objects, Params);
-	for (const FHitResult& Hit : Hits) // triés du plus proche au plus loin
+	// Premier blocage du canal ; un personnage qui bloque est écarté et le rayon repart (quelques passes au plus)
+	for (int32 Pass = 0; Pass < 6; ++Pass)
 	{
-		const AActor* Actor = Hit.GetActor();
-		if (Actor && (Actor->ActorHasTag(TEXT("Enemy")) || Actor->ActorHasTag(TEXT("EnemyProjectile")) || IsHero(Actor) || Actor->IsA<APawn>()))
+		FHitResult Hit;
+		if (!World->LineTraceSingleByChannel(Hit, From, To, Channel, Params))
 		{
+			return false;
+		}
+		AActor* Actor = Hit.GetActor();
+		if (Actor && (Actor->ActorHasTag(TEXT("Enemy")) || Actor->ActorHasTag(TEXT("EnemyProjectile")) || ABSEnemyBase::IsHero(Actor) || Actor->IsA<APawn>()))
+		{
+			Params.AddIgnoredActor(Actor);
 			continue;
 		}
 		if (OutHit)
@@ -483,7 +486,9 @@ void ABSEnemyBase::Blast(const FVector& Center, float RadiusCm, float Damage, bo
 		{
 			if (bHurtEnemies && !Enemy->IsDead())
 			{
-				Enemy->ApplyResolvedHit(Damage, KnockbackMS, Center, true, Credit ? Credit : this);
+				// Godot passe par Combat.hit : l'armure de la victime compte (F1)
+				const float Resolved = static_cast<float>(BSCombatMath::ResolveDamage(Damage, 1.f, false, 2.f, 0.f, Enemy->Data.Armor, true));
+				Enemy->ApplyResolvedHit(Resolved, KnockbackMS, Center, true, Credit ? Credit : this);
 			}
 		}
 		else if (!Actor->ActorHasTag(TEXT("Enemy"))) // le boss n'est pas touché par les explosions des siens
@@ -524,16 +529,22 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 		LastPusher = Source;
 		LastPushAt = AIClock();
 	}
-	if (Health <= 0.f)
+	const bool bKilled = Health <= 0.f;
+	BP_OnDamaged(Applied, From, IncomingMultiplier(From, bArea) < 1.f, bKilled);
+	if (bKilled)
 	{
 		Killer = Source;
-		// Mort créditée au héros seulement s'il est la source (coup, orbe renvoyé, explosion qu'il a provoquée).
-		Die(IsHero(Source));
+		// Mort par dégâts (Godot : _take_damage → _die(true)), créditée au héros seulement s'il en est la source
+		// (coup, orbe renvoyé, explosion qu'il a provoquée).
+		Die(true, IsHero(Source));
 		return Applied;
 	}
 	if (BSEnemyRules::Interrupts(Phase == EBSEnemyPhase::Windup, KnockbackMS, KR, false, IsWindupInterruptible(), AI.InterruptThreshold))
 	{
-		SetPhase(EBSEnemyPhase::Recover);
+		if (SetPhase(EBSEnemyPhase::Recover))
+		{
+			BP_OnInterrupted();
+		}
 	}
 	return Applied;
 }
@@ -554,7 +565,7 @@ void ABSEnemyBase::Stun(float Seconds)
 	}
 }
 
-void ABSEnemyBase::Die(bool bKilledByHero)
+void ABSEnemyBase::Die(bool bByDamage, bool bCreditHero)
 {
 	if (IsDead())
 	{
@@ -562,8 +573,12 @@ void ABSEnemyBase::Die(bool bKilledByHero)
 	}
 	SetPhase(EBSEnemyPhase::Dead);
 	DesiredVelocity = FVector::ZeroVector;
+	KnockbackVelocity = FVector::ZeroVector;
 	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	OnDeath(bKilledByHero);
-	OnDied.Broadcast(this, bKilledByHero);
+	OnDeath(bByDamage);
+	OnDied.Broadcast(this, bCreditHero);
+	// Le corps disparaît peu après (enemy_base.gd > _die) ; il n'entre plus dans la séparation ni les requêtes
+	SetLifeSpan(FMath::Max(DeathLingerSeconds, 0.05f));
 }
