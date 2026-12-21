@@ -264,6 +264,48 @@ struct BESTSLAYER_API FBSFeedbackData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FLinearColor> TelegraphColors;
 };
 
+/** Vagues (`arena_waves.json`) : rythme, budget, montée, plafond de vivants, portes. */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSWaveData
+{
+	GENERATED_BODY()
+
+	/** Toutes les valeurs numériques de premier niveau, sous leur nom JSON (prep_time, budget_base, group_interval…). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Numbers;
+	/** Poids de tirage, vague de déblocage et part maximale du budget par type. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> TypeWeights;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, int32> TypeUnlockWave;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> TypeMaxShare;
+	/** Portes des vagues (gates : count, min_separation, spread, attempts, pick_hero_clearance, max_gap_deg…). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Gates;
+	/** Points des portes (m, X/Z de Godot → X/Y d'Unreal), relatifs au centre de l'arène. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FVector2D> GatePoints;
+
+	float GetNumber(FName Key, float Default = 0.f) const
+	{
+		const float* Found = Numbers.Find(Key);
+		return Found ? *Found : Default;
+	}
+	float GetGate(FName Key, float Default = 0.f) const
+	{
+		const float* Found = Gates.Find(Key);
+		return Found ? *Found : Default;
+	}
+};
+
+/** Règles propres à la mini-version (`unreal/BestSlayer/Data/mini_version.json`) : nombre de vagues, boss, types. */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSSliceRules
+{
+	GENERATED_BODY()
+
+	/** Dernière vague avant le boss. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 FinalWave = 3;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName Boss;
+	/** Vague de déblocage de chaque type de la mini-version (remplace type_unlock_wave, fait pour 8 vagues et plus). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, int32> TypeUnlockWave;
+};
+
 /** Tout ce que la mini-version lit dans les JSON. */
 USTRUCT(BlueprintType)
 struct BESTSLAYER_API FBSGameData
@@ -277,6 +319,8 @@ struct BESTSLAYER_API FBSGameData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSBossCommonData BossCommon;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSCameraData Camera;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSFeedbackData Feedback;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSWaveData Waves;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSSliceRules Slice;
 };
 
 /** Conversion des unités des JSON (Godot) vers Unreal. */
