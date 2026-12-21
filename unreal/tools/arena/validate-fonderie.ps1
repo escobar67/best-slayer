@@ -55,4 +55,8 @@ Select-String -Path $probeLog -Pattern "Validation|BS_ARENA_PROBE|Arène" | ForE
 Get-ChildItem $ProbeDir -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
 
 if ($testCode -ne 0) { throw "Tests de l'arène en échec (code $testCode), journal : $Log" }
+# la sonde en jeu sort toujours avec le code 0 : son verdict est la ligne BS_ARENA_PROBE du journal
+$verdict = Select-String -Path $probeLog -Pattern "BS_ARENA_PROBE (OK|ECHEC)" | Select-Object -Last 1
+if (-not $verdict) { throw "Validation en jeu sans verdict (fenêtre fermée trop tôt ?), journal : $probeLog" }
+if ($verdict.Matches[0].Groups[1].Value -ne "OK") { throw "Validation en jeu en ÉCHEC, rapport : $(Join-Path $ProbeDir 'fonderie-probe.json')" }
 Write-Host "Terminé. Rapport : $(Join-Path $ProbeDir 'fonderie-probe.json')"

@@ -23,6 +23,7 @@
 #include "Misc/Paths.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "NavigationData.h"
+#include "NavigationPath.h"
 #include "NavigationSystem.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
@@ -225,12 +226,51 @@ void ABSArenaProbeRunner::Tick(float DeltaSeconds)
 
 void ABSArenaProbeRunner::TickWaitNav(float Dt)
 {
+	// Navigation construite autour de l'invocateur de l'arène : « plus de construction en cours » ne suffit pas (PC du
+	// 2026-12-21, lot bcaf4c1d : 13 trajets porte → centre refusés, les tuiles n'étaient pas encore toutes là alors que
+	// les traversées, lancées plus tard, passaient). On attend donc que TOUS les trajets mesurés existent en entier
+	// (chemin complet, pas partiel), vérifiés deux fois de suite à 0,5 s d'écart ; au plus 60 s.
 	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 	const bool bBuilding = Nav && Nav->IsNavigationBuildInProgress();
-	if ((PhaseTime > 3.f && !bBuilding) || PhaseTime > 40.f)
+	int32 Ready = 0, Total = 0;
+	if (Nav && PhaseTime > 3.f && !bBuilding && PhaseTime - LastNavCheck >= 0.5f)
+	{
+		LastNavCheck = PhaseTime;
+		const FBSArenaLayout& L = Arena->GetLayout();
+		TArray<TPair<FVector2D, FVector2D>> Trips;
+		for (const FVector2D& Gate : L.GatePoints)
+		{
+			Trips.Add({Gate, L.HeroStart});
+		}
+		const float G = L.GameplayHalf, D = G * 0.71f;
+		Trips.Append({{FVector2D(0, -G), FVector2D(0, G)}, {FVector2D(G, 0), FVector2D(-G, 0)},
+		              {FVector2D(D, D), FVector2D(-D, -D)}, {FVector2D(-D, D), FVector2D(D, -D)}});
+		for (const TPair<FVector2D, FVector2D>& T : Trips)
+		{
+			++Total;
+			const FVector A = BSArenaSpace::GroundToUnreal(T.Key) + FVector(0, 0, 50.f);
+			const FVector B = BSArenaSpace::GroundToUnreal(T.Value) + FVector(0, 0, 50.f);
+			const UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(), A, B);
+			if (Path && Path->IsValid() && !Path->IsPartial())
+			{
+				++Ready;
+			}
+		}
+		NavReadyStreak = (Ready == Total) ? NavReadyStreak + 1 : 0;
+		LastNavReady = Ready;
+		LastNavTotal = Total;
+	}
+	if (NavReadyStreak >= 2 || PhaseTime > 60.f)
 	{
 		Report->SetNumberField(TEXT("nav_wait_s"), PhaseTime);
 		Report->SetBoolField(TEXT("nav_present"), Nav && Nav->GetDefaultNavDataInstance() != nullptr);
+		Report->SetNumberField(TEXT("nav_paths_ready"), LastNavReady);
+		Report->SetNumberField(TEXT("nav_paths_total"), LastNavTotal);
+		if (NavReadyStreak < 2)
+		{
+			bAllOk = false;   // la navigation n'a jamais couvert toute la cour : échec, même si la suite passe
+			UE_LOG(LogBestSlayer, Error, TEXT("Validation : navigation incomplète après 60 s (%d / %d trajets)"), LastNavReady, LastNavTotal);
+		}
 		StartPhase(EPhase::PlayerRuns);
 	}
 }

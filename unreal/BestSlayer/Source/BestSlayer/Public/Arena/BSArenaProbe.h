@@ -94,6 +94,11 @@ private:
 
 	EPhase Phase = EPhase::WaitNav;
 	float PhaseTime = 0.f;
+	/** Attente de la navigation : dernier contrôle des trajets (s), contrôles complets de suite, trajets prêts / total. */
+	float LastNavCheck = -1.f;
+	int32 NavReadyStreak = 0;
+	int32 LastNavReady = 0;
+	int32 LastNavTotal = 0;
 	float Clock = 0.f;
 	int32 Index = 0;
 	bool bStepStarted = false;
