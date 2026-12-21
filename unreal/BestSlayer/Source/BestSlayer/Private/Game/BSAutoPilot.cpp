@@ -105,7 +105,7 @@ void ABSAutoPilot::Drive(float Dt)
 	PC->SetAutoPiloted(true);
 	UBSHeroCombatComponent* Combat = H->Combat;
 	const float Health = Combat->GetHealth();
-	if (bKeepAlive && Health < Combat->GetMaxHealth() * 0.25f)
+	if (bKeepAlive && Health < Combat->GetMaxHealth() * 0.6f)
 	{
 		Combat->ResetCombat();
 		++Revives;
