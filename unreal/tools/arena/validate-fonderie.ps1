@@ -32,7 +32,7 @@ if (-not $SkipAssets) {
     & $EditorCmd $Project -run=pythonscript "-script=$Script" -AllowCommandletRendering -unattended -NoLiveCoding -stdout -FullStdOutLogOutput
     if (-not (Test-Path (Join-Path (Split-Path $Project) "Content\BestSlayer\Maps\L_Fonderie.umap"))) {
         Write-Host "Carte absente après le commandlet : nouvel essai dans l'éditeur (-ExecutePythonScript)"
-        & $Editor $Project "-ExecutePythonScript=$Script" -unattended -NoLiveCoding | Out-Null
+        & $Editor $Project "-ExecutePythonScript=$Script" -unattended -NoLiveCoding "-ini:Engine:[/Script/Engine.RendererSettings]:r.RayTracing=False,[/Script/Engine.RendererSettings]:r.Lumen.HardwareRayTracing=False,[/Script/Engine.RendererSettings]:r.PathTracing=False" | Out-Null
     }
     Get-Content (Join-Path $Saved "arena-build.json") -ErrorAction SilentlyContinue
 }
@@ -50,7 +50,7 @@ Write-Host "== Validation en jeu (fenêtre 1920 x 1080, se ferme seule) =="
 $ProbeDir = Join-Path $Saved "ArenaProbe"
 Remove-Item -Recurse -Force $ProbeDir -ErrorAction SilentlyContinue
 $probeLog = Join-Path $Saved "validation-arene.log"
-& $Editor $Project "/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSArenaProbeGameMode" -game -windowed -ResX=1920 -ResY=1080 -NoSound -NoLiveCoding "-abslog=$probeLog" | Out-Null
+& $Editor $Project "/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSArenaProbeGameMode" -game -windowed -ResX=1920 -ResY=1080 -NoSound -NoLiveCoding "-ini:Engine:[/Script/Engine.RendererSettings]:r.RayTracing=False,[/Script/Engine.RendererSettings]:r.Lumen.HardwareRayTracing=False,[/Script/Engine.RendererSettings]:r.PathTracing=False" "-abslog=$probeLog" | Out-Null
 Select-String -Path $probeLog -Pattern "Validation|BS_ARENA_PROBE|Arène" | ForEach-Object { $_.Line }
 Get-ChildItem $ProbeDir -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
 
