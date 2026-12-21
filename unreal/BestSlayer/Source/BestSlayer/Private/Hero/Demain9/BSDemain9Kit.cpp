@@ -8,14 +8,14 @@
 
 namespace
 {
-	const double KitDt = 1.0 / 60.0;
+	const double D9KitDt = 1.0 / 60.0;
 
-	FVector FlatOf(const FVector& V)
+	FVector D9FlatOf(const FVector& V)
 	{
 		return FVector(V.X, V.Y, 0.0);
 	}
 
-	double Dist2D(const FVector& A, const FVector& B)
+	double D9Dist2D(const FVector& A, const FVector& B)
 	{
 		const double DX = A.X - B.X;
 		const double DY = A.Y - B.Y;
@@ -23,28 +23,28 @@ namespace
 	}
 
 	/** Point de [A ; B] le plus proche de P, à plat (`Geometry2D.get_closest_point_to_segment`). */
-	FVector ClosestOnSegment2D(const FVector& P, const FVector& A, const FVector& B)
+	FVector D9ClosestOnSegment2D(const FVector& P, const FVector& A, const FVector& B)
 	{
-		const FVector AB = FlatOf(B - A);
+		const FVector AB = D9FlatOf(B - A);
 		const double L2 = AB.SizeSquared();
 		if (L2 < 1e-12)
 		{
-			return FlatOf(A);
+			return D9FlatOf(A);
 		}
-		const double T = FMath::Clamp(FVector::DotProduct(FlatOf(P - A), AB) / L2, 0.0, 1.0);
-		return FlatOf(A) + AB * T;
+		const double T = FMath::Clamp(FVector::DotProduct(D9FlatOf(P - A), AB) / L2, 0.0, 1.0);
+		return D9FlatOf(A) + AB * T;
 	}
 
 	/** Distance à plat entre deux segments (`Geometry2D.get_closest_points_between_segments`). */
-	double SegmentDistance2D(const FVector& A, const FVector& B, const FVector& C, const FVector& D)
+	double D9SegmentDistance2D(const FVector& A, const FVector& B, const FVector& C, const FVector& D)
 	{
 		// Segments qui se croisent : distance nulle
-		const FVector R = FlatOf(B - A);
-		const FVector S = FlatOf(D - C);
+		const FVector R = D9FlatOf(B - A);
+		const FVector S = D9FlatOf(D - C);
 		const double Den = R.X * S.Y - R.Y * S.X;
 		if (FMath::Abs(Den) > 1e-12)
 		{
-			const FVector AC = FlatOf(C - A);
+			const FVector AC = D9FlatOf(C - A);
 			const double T = (AC.X * S.Y - AC.Y * S.X) / Den;
 			const double U = (AC.X * R.Y - AC.Y * R.X) / Den;
 			if (T >= 0.0 && T <= 1.0 && U >= 0.0 && U <= 1.0)
@@ -52,20 +52,20 @@ namespace
 				return 0.0;
 			}
 		}
-		double Best = Dist2D(C, ClosestOnSegment2D(C, A, B));
-		Best = FMath::Min(Best, Dist2D(D, ClosestOnSegment2D(D, A, B)));
-		Best = FMath::Min(Best, Dist2D(A, ClosestOnSegment2D(A, C, D)));
-		Best = FMath::Min(Best, Dist2D(B, ClosestOnSegment2D(B, C, D)));
+		double Best = D9Dist2D(C, D9ClosestOnSegment2D(C, A, B));
+		Best = FMath::Min(Best, D9Dist2D(D, D9ClosestOnSegment2D(D, A, B)));
+		Best = FMath::Min(Best, D9Dist2D(A, D9ClosestOnSegment2D(A, C, D)));
+		Best = FMath::Min(Best, D9Dist2D(B, D9ClosestOnSegment2D(B, C, D)));
 		return Best;
 	}
 
-	float LerpRange(float Min, float Max, float Ratio)
+	float D9LerpRange(float Min, float Max, float Ratio)
 	{
 		const float T = FMath::Clamp(Ratio, 0.f, 1.f);
 		return Min + (Max - Min) * T;
 	}
 
-	bool IsReturnTag(const FString& Tag)
+	bool D9IsReturnTag(const FString& Tag)
 	{
 		return Tag == TEXT("retour") || Tag == TEXT("retour_marque");
 	}
@@ -358,7 +358,7 @@ void FBSDemain9Kit::Tick(const FBSDemain9Input& In, IBSHeroWorld& World)
 void FBSDemain9Kit::UpdateFacing(const FBSDemain9Input& In)
 {
 	// `hero_tick.gd > update_body_rotation` (sans le lissage, fait par le personnage)
-	FVector Look = FlatOf(In.MoveDir);
+	FVector Look = D9FlatOf(In.MoveDir);
 	if (bCharging)
 	{
 		Look = AimForward(In);
@@ -773,7 +773,7 @@ void FBSDemain9Kit::StartDash(const FBSDemain9Input& In)
 {
 	CancelMoves(false);
 	ClearComboFlags();
-	const FVector Wanted = FlatOf(In.MoveDir);
+	const FVector Wanted = D9FlatOf(In.MoveDir);
 	const FVector Dir = Wanted.Size() > 0.1 ? Wanted.GetSafeNormal() : FacingDir;
 	if (!Body.TryDash(Dir, In.bGrounded, 1.f))
 	{
@@ -834,7 +834,7 @@ void FBSDemain9Kit::StartLunge(const FVector& Dir, ESpecial Kind, float Damage, 
 	ComboStepIndex = -1;
 	Runner.CloseCombo();
 	bAttacking = true;
-	AttackDirection = FlatOf(Dir).GetSafeNormal();
+	AttackDirection = D9FlatOf(Dir).GetSafeNormal();
 	FacingDir = AttackDirection;
 	StrikeTicksLeft = StrikeTicks;
 	StrikeRecover = 0;
@@ -857,7 +857,7 @@ void FBSDemain9Kit::ProcessStrike(const FBSDemain9Input& In, IBSHeroWorld& World
 	}
 	// Balayage entre la position actuelle et la suivante : rien ne passe entre deux ticks
 	const FVector From = Pos + FVector(0, 0, ChestHeight);
-	const FVector To = From + Move.Velocity * KitDt;
+	const FVector To = From + Move.Velocity * D9KitDt;
 	TArray<uint64> Targets;
 	World.QuerySweep(From, To, StrikeRadius, Targets);
 	int32 HitCount = 0;
@@ -1074,9 +1074,9 @@ void FBSDemain9Kit::ReleaseCharge(const FBSDemain9Input& In)
 	E.Radius = Ratio;
 	// `hero_moves.gd > _release_lunge` : valeurs [min, max] interpolées par la charge
 	bEchoOnStrikeEnd = Ratio >= 1.f && Config.bChargeEcho;
-	StartLunge(Forward, ESpecial::Charge, LerpRange(Config.ChargeDamageMin, Config.ChargeDamageMax, Ratio),
-		LerpRange(Config.ChargeKnockbackMin, Config.ChargeKnockbackMax, Ratio),
-		FMath::RoundToInt(LerpRange(Config.ChargeStrikeTicksMin, Config.ChargeStrikeTicksMax, Ratio)), Config.ChargeStrikeSpeed,
+	StartLunge(Forward, ESpecial::Charge, D9LerpRange(Config.ChargeDamageMin, Config.ChargeDamageMax, Ratio),
+		D9LerpRange(Config.ChargeKnockbackMin, Config.ChargeKnockbackMax, Ratio),
+		FMath::RoundToInt(D9LerpRange(Config.ChargeStrikeTicksMin, Config.ChargeStrikeTicksMax, Ratio)), Config.ChargeStrikeSpeed,
 		Config.ChargeHitRadius, Config.ChargeRecoverTicks, TEXT("elan"));
 }
 
@@ -1163,12 +1163,12 @@ void FBSDemain9Kit::TriggerParadox(const FVector& From, const FVector& To, float
 		if (Echo.bSweep)
 		{
 			// Zone de l'Élan : le segment de la ruée, épaissi de son rayon
-			bCrossed = SegmentDistance2D(From, To, Echo.From, Echo.To) <= Echo.Radius;
+			bCrossed = D9SegmentDistance2D(From, To, Echo.From, Echo.To) <= Echo.Radius;
 		}
 		else
 		{
 			const FVector Center = Echo.From + Echo.Dir * (Echo.Reach * 0.5f);
-			bCrossed = Dist2D(Center, ClosestOnSegment2D(Center, From, To)) <= Echo.Reach * 0.5f;
+			bCrossed = D9Dist2D(Center, D9ClosestOnSegment2D(Center, From, To)) <= Echo.Reach * 0.5f;
 		}
 		if (bCrossed) { Fired.Add(Echo); } else { Keep.Add(Echo); }
 	}
@@ -1279,10 +1279,10 @@ void FBSDemain9Kit::TickDive(IBSHeroWorld& World)
 		return;
 	}
 	++DiveTicks;
-	Move.Velocity = FlatOf(DiveDir).GetSafeNormal() * Config.DiveSpeedH + FVector(0, 0, -Config.DiveSpeedV);
+	Move.Velocity = D9FlatOf(DiveDir).GetSafeNormal() * Config.DiveSpeedH + FVector(0, 0, -Config.DiveSpeedV);
 	Move.bOverrideZ = true;
 	const FVector From = Pos + FVector(0, 0, DiveSweepHeight);
-	const FVector To = From + Move.Velocity * KitDt;
+	const FVector To = From + Move.Velocity * D9KitDt;
 	const float Damage = DiveDamageFor(Config.DiveDamage, Config.DiveDamagePerBounce, DiveBounceCount)
 		* Stat(TEXT("pique_damage_mult"), 1.f);
 	TArray<uint64> Targets;
@@ -1324,7 +1324,7 @@ void FBSDemain9Kit::Bounce()
 		Body.CutSkillCooldown(Config.AnchoredDiveRefundS, Config.CooldownCutFloor);
 		EmitCue(EBSDemain9Cue::AnchoredDiveRefund);
 	}
-	Move.Velocity = FlatOf(DiveDir) * -Config.DiveBounceBack + FVector(0, 0, Config.DiveBounceUp);
+	Move.Velocity = D9FlatOf(DiveDir) * -Config.DiveBounceBack + FVector(0, 0, Config.DiveBounceUp);
 	Move.bOverrideZ = true;
 	Feedback.Stop(Config.HitstopHitMs);
 	Feedback.Shake(DiveBounceTrauma);
@@ -1358,9 +1358,9 @@ void FBSDemain9Kit::OnFloor()
 
 void FBSDemain9Kit::KitTick(IBSHeroWorld& World)
 {
-	ClockS += KitDt;
-	HealReserveValue = FMath::Min(HealCapacityNow(), HealReserveValue + static_cast<float>(KitDt) * Config.HealRegen);
-	MarkSweepIn -= KitDt;
+	ClockS += D9KitDt;
+	HealReserveValue = FMath::Min(HealCapacityNow(), HealReserveValue + static_cast<float>(D9KitDt) * Config.HealRegen);
+	MarkSweepIn -= D9KitDt;
 	if (MarkSweepIn <= 0.0)
 	{
 		MarkSweepIn = MarkSweepSeconds;
@@ -1369,7 +1369,7 @@ void FBSDemain9Kit::KitTick(IBSHeroWorld& World)
 	}
 	if (ReturnLeft > 0.0 && !bAnchorHeld)
 	{
-		ReturnLeft = FMath::Max(ReturnLeft - KitDt, 0.0);
+		ReturnLeft = FMath::Max(ReturnLeft - D9KitDt, 0.0);
 		if (ReturnLeft <= 0.0)
 		{
 			ClearAnchor();
@@ -1381,7 +1381,7 @@ void FBSDemain9Kit::KitTick(IBSHeroWorld& World)
 	}
 	else if (!UltEchoes.IsEmpty())
 	{
-		UltEchoLeft -= KitDt;
+		UltEchoLeft -= D9KitDt;
 		if (UltEchoLeft <= 0.0)
 		{
 			UltEchoLeft = Config.UltEchoInterval;
@@ -1573,7 +1573,7 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 {
 	const FVector Start = Pos;
 	bAnchorHeld = false;
-	const FVector Offset = FlatOf(Anchor - Start);
+	const FVector Offset = D9FlatOf(Anchor - Start);
 	if (Offset.Size() > 0.001)
 	{
 		FacingDir = Offset.GetSafeNormal();
@@ -1668,7 +1668,7 @@ FBSKitHitResult FBSDemain9Kit::KitHit(IBSHeroWorld& World, uint64 Id, float Dama
 	Hit.From = Origin;
 	Hit.Tag = Tag;
 	Hit.DamageType = TEXT("faille");
-	Hit.bArea = !IsReturnTag(Tag);
+	Hit.bArea = !D9IsReturnTag(Tag);
 	Hit.bSkill = true;
 	Hit.bCanCrit = true;
 	return Land(World, Id, Hit);
@@ -1692,7 +1692,7 @@ TArray<uint64> FBSDemain9Kit::KitArea(IBSHeroWorld& World, const FVector& Center
 void FBSDemain9Kit::RunnerHeal(const FBSKitHit& Hit, const FBSKitHitResult& Result, uint64 Target, IBSHeroWorld& World)
 {
 	// Passif « Temps volé » (`roster_kit.gd > runner_heal`) : soin borné par la réserve et les PV manquants
-	if (!IsReturnTag(Hit.Tag))
+	if (!D9IsReturnTag(Hit.Tag))
 	{
 		FVector Feet;
 		if (!World.TargetFeet(Target, Feet))
@@ -1802,7 +1802,7 @@ TArray<uint64> FBSDemain9Kit::UltimateTargets(IBSHeroWorld& World, float Reach) 
 
 void FBSDemain9Kit::TickUltimateTravel(IBSHeroWorld& World)
 {
-	UltStepIn -= KitDt;
+	UltStepIn -= D9KitDt;
 	if (UltStepIn > 0.0)
 	{
 		return;
@@ -1817,7 +1817,7 @@ void FBSDemain9Kit::TickUltimateTravel(IBSHeroWorld& World)
 		{
 			continue;
 		}
-		const FVector Advance = FlatOf(At - Pos);
+		const FVector Advance = D9FlatOf(At - Pos);
 		const double Len = Advance.Size();
 		const double Spacing = FMath::Min(static_cast<double>(Config.UltStrikeSpacing), Len);
 		if (Len > 0.001)
@@ -1841,7 +1841,7 @@ void FBSDemain9Kit::TickUltimateTravel(IBSHeroWorld& World)
 		return;
 	}
 	// Plus de cible : retour au point d'incantation (posé sans collision, comme Godot)
-	StepBy(FlatOf(UltOrigin - Pos), World);
+	StepBy(D9FlatOf(UltOrigin - Pos), World);
 	Pos = UltOrigin;
 	Move.bTeleport = true;
 	Move.TeleportTo = UltOrigin;

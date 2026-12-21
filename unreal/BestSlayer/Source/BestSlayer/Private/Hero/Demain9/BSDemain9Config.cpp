@@ -4,7 +4,7 @@
 
 namespace
 {
-	TArray<int32> ToInts(const TArray<float>& In)
+	TArray<int32> D9ToInts(const TArray<float>& In)
 	{
 		TArray<int32> Out;
 		for (const float V : In)
@@ -62,8 +62,8 @@ bool FBSDemain9Config::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.ComboKnockback = H.Nums(TEXT("attack.combo_knockback"), 3);
 	Out.Range = H.Num(TEXT("attack.range"));
 	Out.HalfAngleDeg = H.Num(TEXT("attack.half_angle_deg"));
-	Out.Phases = ToInts(H.Nums(TEXT("attack.phases"), 3));
-	Out.FinisherPhases = ToInts(H.Nums(TEXT("attack.finisher_phases"), 3));
+	Out.Phases = D9ToInts(H.Nums(TEXT("attack.phases"), 3));
+	Out.FinisherPhases = D9ToInts(H.Nums(TEXT("attack.finisher_phases"), 3));
 	Out.ComboWindowTicks = H.Int(TEXT("attack.combo_window_ticks"));
 	Out.AttackMoveFactor = H.Num(TEXT("attack.move_factor"));
 
