@@ -338,8 +338,8 @@ namespace BSUnits
 	inline float Meters(float M) { return M * CmPerMeter; }
 	inline float Ticks(int32 T) { return static_cast<float>(T) / TicksPerSecond; }
 	/**
-	 * Point au sol des JSON (Godot : [x, z] en m) → Unreal (cm, X/Y). Seule conversion d'axes du projet : à garder
-	 * identique à celle de l'import de l'arène (fil de la Fonderie). Godot X → Unreal X, Godot Z → Unreal Y.
+	 * Point au sol des JSON (Godot : [x, z] en m) → Unreal (cm). Même conversion que l'arène (BSArenaSpace::ToUnreal,
+	 * fil de la Fonderie) : Unreal X = −Godot Z (le nord de Godot, haut-fourneau et porte de forge, est +X), Unreal Y = Godot X.
 	 */
-	inline FVector GodotXZToUE(double X, double Z) { return FVector(Meters(X), Meters(Z), 0.f); }
+	inline FVector GodotXZToUE(double X, double Z) { return FVector(Meters(-Z), Meters(X), 0.f); }
 }
