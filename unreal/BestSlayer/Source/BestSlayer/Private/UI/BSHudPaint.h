@@ -99,5 +99,5 @@ namespace BSHudPaint
 	inline float Scale1080(const FGeometry& Geo) { return FMath::Max(Geo.GetLocalSize().Y / 1080.f, 0.25f); }
 	inline FLinearColor WithAlpha(FLinearColor C, float A) { C.A *= A; return C; }
 	/** Couleur de danger adaptée au mode daltonien (comparaison en sRGB, comme danger_palette.gd) ; alpha conservé. */
-	FLinearColor AdaptDanger(const FLinearColor& C, const FBSDangerPalette& Palette, EBSColorblindMode Mode);
+	FLinearColor AdaptDanger(const FLinearColor& C, const FBSDangerPalette& Danger, EBSColorblindMode Mode);
 }
