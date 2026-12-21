@@ -182,7 +182,7 @@ def main():
         """Les 5 en rang à leur échelle de jeu, cap `heading`. side=False : rang selon Y, caméra en -X (de face) ;
         side=True : rang selon X, caméra en -Y (de profil, cap 0 = vers +X = gauche de l'image)."""
         clear()
-        order = ["petard", "fantassin", "faucheur", "tank", "contremaitre"]
+        order = [m for m in ["petard", "tireur", "fantassin", "faucheur", "tank", "contremaitre"] if m in models]
         total = sum(width(m) for m in order)
         pos = -total / 2
         for mid in order:
@@ -200,7 +200,7 @@ def main():
     def group():
         clear()
         place(models["fantassin"], unreal.Vector(0, 0, 0), 0)
-        for mid, angle, r in [("faucheur", 40, 280), ("tank", -35, 330), ("petard", 15, 420), ("faucheur", -10, 520)]:
+        for mid, angle, r in [("faucheur", 40, 280), ("tank", -35, 330), ("petard", 15, 420), ("tireur" if "tireur" in models else "faucheur", -10, 520)]:
             a = math.radians(angle)
             place(models[mid], unreal.Vector(math.cos(a) * r, math.sin(a) * r, 0), angle + 180)
         eye, target = game_camera(unreal.Vector(0, 0, 0))
