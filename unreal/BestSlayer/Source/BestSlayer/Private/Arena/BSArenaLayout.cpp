@@ -292,6 +292,9 @@ bool FBSArenaLayoutLoader::Parse(const TSharedPtr<FJsonObject>& Arena, const TSh
 			Num(Furnace, TEXT("light_height"), Out.FurnaceLightHeight, UW, OutErrors);
 			Num(Furnace, TEXT("light_z"), Out.FurnaceLightZ, UW, OutErrors);
 			Color(Furnace, TEXT("mouth_color"), Out.FurnaceMouthColor, UW, OutErrors);
+			Num(Furnace, TEXT("mouth_height"), Out.FurnaceMouthHeight, UW, OutErrors);
+			Num(Furnace, TEXT("run_width"), Out.FurnaceRunWidth, UW, OutErrors);
+			Num(Furnace, TEXT("run_to"), Out.FurnaceRunTo, UW, OutErrors);
 		}
 	}
 

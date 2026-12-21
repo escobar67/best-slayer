@@ -27,6 +27,13 @@ public:
 	void AddBox(const FVector& Center, const FVector& HalfExtent, float YawDeg = 0.f, float RollDeg = 0.f);
 
 	/**
+	 * Boîte dont les UV viennent de son propre repère : MapUV reçoit la position du sommet ramenée à 0-1 sur chaque axe
+	 * de la boîte (X, Y, Z locaux avant lacet) et rend son UV. Sert aux matières qui habillent une pièce entière
+	 * (gueule du haut-fourneau, coulée), comme `VERTEX / size + 0.5` dans les shaders de Godot.
+	 */
+	void AddBoxUV(const FVector& Center, const FVector& HalfExtent, float YawDeg, TFunctionRef<FVector2D(const FVector&)> MapUV);
+
+	/**
 	 * Prisme vertical à Sides côtés (cylindre si Sides est grand) : base au point Base (cm), rayons en bas et en haut,
 	 * hauteur (cm), décalage angulaire (degrés). Couvercles inclus.
 	 */

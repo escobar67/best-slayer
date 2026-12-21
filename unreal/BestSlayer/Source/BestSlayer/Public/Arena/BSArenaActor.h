@@ -43,6 +43,10 @@ struct BESTSLAYER_API FBSArenaRenderCalibration
 	float MoltenEmissive = 80.f;
 	/** Rayon de la source des feux (cm) : ombres douces. */
 	float FireSourceRadiusCm = 25.f;
+	/** Correction de lacet (degrés) du modèle de la porte de forge importé, si l'import l'a tourné. */
+	float DoorMeshYawDeg = 0.f;
+	/** Énergie (unités de Godot) de la lueur du seuil de la porte au repos (`bosses.json > … > door > sill_rest`). */
+	float DoorSillEnergy = 1.6f;
 
 	/** Lit le fichier ; garde les valeurs par défaut pour une clé absente. Faux si le fichier ne se lit pas. */
 	static bool Load(const FString& Path, FBSArenaRenderCalibration& Out, TArray<FString>& OutErrors);
@@ -156,5 +160,11 @@ private:
 	void BuildCollisions();
 	void BuildDecor();
 	void BuildLighting();
+	/**
+	 * Porte de forge du boss : pièces du modèle du jeu (SM_Porte_*), seuil Sill (cm), tournée vers Court (unitaire).
+	 * Composants étiquetés « PorteForge », nommés PorteCadre, PorteBattantG/D, PorteBarreG/D (pour l'apparition).
+	 * Faux (rien posé) si le modèle n'est pas importé.
+	 */
+	bool BuildForgeDoor(const FVector& Sill, const FVector& Court);
 	void BuildMarkers();
 };

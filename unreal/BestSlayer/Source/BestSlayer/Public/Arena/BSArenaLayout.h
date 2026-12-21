@@ -116,6 +116,10 @@ struct BESTSLAYER_API FBSArenaLayout
 	float FurnaceLightHeight = 0.f;
 	float FurnaceLightZ = 0.f;
 	FLinearColor FurnaceMouthColor = FLinearColor::Black;
+	/** Gueule (hauteur, m) et coulée de métal vers la cour (largeur, m ; s'arrête à `run_to` m de la face du muret). */
+	float FurnaceMouthHeight = 1.8f;
+	float FurnaceRunWidth = 0.45f;
+	float FurnaceRunTo = 0.9f;
 	/** Porte de forge du boss : côté, travée, profondeur derrière la face du muret (m) ; -1 = absente. */
 	int32 BossDoorSide = -1;
 	int32 BossDoorBay = -1;

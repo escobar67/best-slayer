@@ -7,7 +7,7 @@
 	"_cd_per_energy": "Candelas par unité d'énergie : égalise l'éclairement de Godot (énergie / d^attenuation) et d'Unreal (cd / d²) à la distance typique de la lumière (feux 4 m, att. 0,9 ; haut-fourneau 6 m, att. 0,8 ; alcôves 3 m, att. 1,7), facteur π compris.",
 	"brazier_cd_per_energy": 12.0,
 	"focal_cd_per_energy": 27.0,
-	"alcove_cd_per_energy": 4.4,
+	"alcove_cd_per_energy": 6.0,
 	"door_cd_per_energy": 30.0,
 	"_sky_light_per_energy": "Intensité de la SkyLight par unité de lighting_peint > physique > sky_energy. 6,0 (captures du 2026-12-21) : la SkyLight capte un ciel de nuit très sombre ; à 1,0 (et encore à 2,0) le côté est de la cour, le mur est et l'ombre du héros tombaient au noir pur (art bible : ombres jamais noires).",
 	"sky_light_per_energy": 6.0,
@@ -15,8 +15,12 @@
 	"fog_density_scale": 4.0,
 	"fog_height_falloff": 0.2,
 	"volumetric_extinction_scale": 1.0,
-	"_emissive": "Luminance des braises et du métal en fusion (matériaux MI_Fonderie_Braise / _Fusion, paramètre Intensite).",
+	"_emissive": "Luminance des braises (MI_Fonderie_Braise, nits). Le métal en fusion (MI_Fonderie_Gueule / _Coulee, M_ArenaMolten) prend les énergies de Godot (forges.furnace.mouth_energy, run_energy) × molten_nits_per_energy : même rapport que les braises (40 nits pour ember_energy 3).",
 	"ember_emissive": 40.0,
-	"molten_emissive": 80.0,
-	"fire_source_radius_cm": 25.0
+	"fire_source_radius_cm": 25.0,
+	"molten_nits_per_energy": 13.3,
+	"_door": "Porte de forge : door_mesh_yaw_deg corrige le lacet du modèle importé si l'import l'a tourné (0 = repère glTF → Unreal attendu : X travers, Y côté cour, Z haut). door_sill_energy = lueur du seuil au repos (bosses.json > contremaitre > arrival > door > sill_rest), en unités de Godot × door_cd_per_energy.",
+	"door_mesh_yaw_deg": 0.0,
+	"door_sill_energy": 1.6,
+	"_alcove_note": "alcove_cd_per_energy relevé de 4,4 à 6,0 (relecture du 2026-12-21 : fonds d'arcades du mur est presque noirs)."
 }

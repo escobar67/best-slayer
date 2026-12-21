@@ -10,8 +10,10 @@
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Dom/JsonObject.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/CollisionProfile.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -63,6 +65,8 @@ bool FBSArenaRenderCalibration::Load(const FString& Path, FBSArenaRenderCalibrat
 	Read(TEXT("ember_emissive"), Out.EmberEmissive);
 	Read(TEXT("molten_emissive"), Out.MoltenEmissive);
 	Read(TEXT("fire_source_radius_cm"), Out.FireSourceRadiusCm);
+	Read(TEXT("door_mesh_yaw_deg"), Out.DoorMeshYawDeg);
+	Read(TEXT("door_sill_energy"), Out.DoorSillEnergy);
 	return true;
 }
 
@@ -75,12 +79,12 @@ namespace
 	/** Sections du décor : une par matière. */
 	enum EDecorSection : int32
 	{
-		Sol, Pierre, PierreSombre, Rouille, Acier, Braise, Fusion, Count
+		Sol, Pierre, PierreSombre, Rouille, Acier, Braise, Gueule, Coulee, Count
 	};
 
 	const TCHAR* const SectionMaterials[EDecorSection::Count] = {
 		TEXT("MI_Fonderie_Sol"), TEXT("MI_Fonderie_Pierre"), TEXT("MI_Fonderie_PierreSombre"), TEXT("MI_Fonderie_Rouille"),
-		TEXT("MI_Fonderie_Acier"), TEXT("MI_Fonderie_Braise"), TEXT("MI_Fonderie_Fusion")};
+		TEXT("MI_Fonderie_Acier"), TEXT("MI_Fonderie_Braise"), TEXT("MI_Fonderie_Gueule"), TEXT("MI_Fonderie_Coulee")};
 
 	/** Hauteur sous clé d'une ogive de portée Span (m), comme `fonderie_decor.gd > _arch_height`. */
 	float ArchHeight(float Span)
@@ -281,7 +285,8 @@ void ABSArenaActor::BuildDecor()
 		{
 			const float A = FMath::DegreesToRadians(90.f + 45.f * k);
 			const FVector C = Base + FVector(FMath::Cos(A), FMath::Sin(A), 0) * (P.Radius + 0.02f) * 100.f;
-			M[Rouille].AddBox(C + FVector(0, 0, P.Height * 50.f), FVector(6.f, 6.f, P.Height * 50.f + 1.f), FMath::RadiansToDegrees(A));
+			// arrêtées 4 cm sous le dessus : plus de pointes qui dépassent du plateau (relecture du 2026-12-21)
+			M[Rouille].AddBox(C + FVector(0, 0, P.Height * 50.f - 2.f), FVector(4.f, 7.f, P.Height * 50.f - 2.f), FMath::RadiansToDegrees(A));
 		}
 	}
 
@@ -316,7 +321,7 @@ void ABSArenaActor::BuildDecor()
 					const FVector C = bAlongX ? FVector(0, LayerH * (l + 0.5f), O * Spread) : FVector(O * Spread, LayerH * (l + 0.5f), 0);
 					const FVector Sz = bAlongX ? FVector(S.X * (0.92f - 0.15f * l), LayerH * 0.9f, Spread / Count * 0.8f)
 					                           : FVector(Spread / Count * 0.8f, LayerH * 0.9f, S.Z * (0.9f - 0.15f * l));
-					Box(Acier, C, Sz);
+					Box(l % 2 == 0 ? Acier : Rouille, C, Sz);   // lits alternés : les gradins se lisent
 				}
 			}
 		}
@@ -326,7 +331,7 @@ void ABSArenaActor::BuildDecor()
 			const float R = FMath::Min(S.X, S.Z) * 0.42f * 100.f;
 			M[Rouille].AddPrism(Base, R * 0.82f, R, S.Y * 80.f, 12, Yaw);
 			M[Acier].AddPrism(Base + FVector(0, 0, S.Y * 80.f), R * 1.04f, R * 1.06f, S.Y * 12.f, 12, Yaw);
-			M[Fusion].AddPrism(Base + FVector(0, 0, S.Y * 80.f), R * 0.9f, R * 0.9f, S.Y * 8.f, 12, Yaw);
+			M[Coulee].AddPrism(Base + FVector(0, 0, S.Y * 80.f), R * 0.9f, R * 0.9f, S.Y * 8.f, 12, Yaw);
 			Box(Acier, FVector(S.X * 0.32f, S.Y * 0.3f, 0), FVector(S.X * 0.3f, S.Y * 0.6f, S.Z * 0.25f));   // berceau
 			Box(Rouille, FVector(S.X * 0.12f, S.Y * 0.06f, S.Z * 0.35f), FVector(S.X * 0.5f, S.Y * 0.12f, S.Z * 0.12f), 18.f);
 		}
@@ -465,12 +470,17 @@ void ABSArenaActor::BuildDecor()
 			const float X = -Half + Bay * (i + 0.5f);
 			if (bDoorSide && i == Layout.BossDoorBay)
 			{
-				// porte de forge en fer, au fond de l'arcade (le Contremaître l'enfonce)
-				const float DoorH = Spring + Key * 0.85f;
-				Box(Acier, FVector(X, DoorH * 0.5f, Layout.BossDoorDepth), FVector(Span - 0.3f, DoorH, 0.35f));
-				for (int32 k = 1; k <= 4; ++k)
+				// porte de forge en fer, au fond de l'arcade (le Contremaître l'enfonce) : le modèle du jeu
+				// (env_porte_forge.glb, importé par build_fonderie.py) ; à défaut, un vantail de blocage
+				const FVector Sill = W(FVector(X, 0.f, Layout.BossDoorDepth));
+				if (!BuildForgeDoor(Sill, (W(FVector(X, 0.f, Layout.BossDoorDepth - 1.f)) - Sill).GetSafeNormal()))
 				{
-					Box(Rouille, FVector(X, DoorH * k / 5.f, Layout.BossDoorDepth - 0.2f), FVector(Span - 0.4f, 0.16f, 0.1f));
+					const float DoorH = Spring + Key * 0.85f;
+					Box(Acier, FVector(X, DoorH * 0.5f, Layout.BossDoorDepth), FVector(Span - 0.3f, DoorH, 0.35f));
+					for (int32 k = 1; k <= 4; ++k)
+					{
+						Box(Rouille, FVector(X, DoorH * k / 5.f, Layout.BossDoorDepth - 0.2f), FVector(Span - 0.4f, 0.16f, 0.1f));
+					}
 				}
 				continue;
 			}
@@ -486,14 +496,31 @@ void ABSArenaActor::BuildDecor()
 					M[Acier].AddPrism(W(FVector(X, Fy, Z)), Rr, Rr, 22.f, 8, SideYaw + 22.5f);
 				}
 				M[Rouille].AddPrism(W(FVector(X, Layout.FurnaceHeight, Z)), Rb * 50.f, Rb * 38.f, (WallTop - Layout.FurnaceHeight) * 100.f, 12, SideYaw);
-				// gueule incandescente côté cour, linteau de fonte, coulée vers le muret
-				Box(Fusion, FVector(X, 1.3f, Z - Rb + 0.05f), FVector(1.5f, 1.1f, 0.3f));
-				Box(Acier, FVector(X, 1.95f, Z - Rb - 0.05f), FVector(2.1f, 0.25f, 0.3f));
+				// gueule en métal en fusion (fonderie_molten : langues de chaleur, bords dans l'ombre), linteau et
+				// jambages de fonte boulonnés, coulée qui avance vers la cour sous sa croûte (`_furnace` de Godot)
+				const float W2 = Layout.FurnaceWidth;
+				const float Mh = Layout.FurnaceMouthHeight;
+				const float Front = Z - Rb * FMath::Cos(PI / 8.f);
+				Box(Acier, FVector(X, 0.4f + Mh + 0.15f, Front - 0.05f), FVector(W2 * 0.62f, 0.3f, 0.3f));
 				for (const float S : {-1.f, 1.f})
 				{
-					Box(Acier, FVector(X + S * 0.9f, 1.25f, Z - Rb - 0.05f), FVector(0.25f, 1.4f, 0.3f));
+					Box(Acier, FVector(X + S * W2 * 0.28f, 0.4f + Mh * 0.5f, Front - 0.05f), FVector(0.24f, Mh + 0.3f, 0.3f));
+					for (int32 k = 0; k < 3; ++k)
+					{
+						Box(Rouille, FVector(X + S * W2 * 0.28f, 0.7f + k * Mh * 0.35f, Front - 0.22f), FVector(0.08f, 0.08f, 0.06f));
+					}
 				}
-				Box(Fusion, FVector(X, 0.03f, (Z - Rb + 0.9f) * 0.5f), FVector(0.45f, 0.06f, Z - Rb - 0.9f));
+				// repère de la boîte (X = profondeur, Y = le long du mur, Z = haut) → uv de la face avant (0 en bas)
+				const FVector MouthSz(W2 * 0.5f, Mh, 0.1f);
+				M[Gueule].AddBoxUV(W(FVector(X, 0.4f + Mh * 0.5f, Front - 0.02f)), FVector(MouthSz.Z, MouthSz.X, MouthSz.Y) * 50.f, SideYaw,
+					[](const FVector& L) { return FVector2D(L.Y, L.Z); });
+				const float RunFrom = Front - 0.07f, RunTo = Layout.FurnaceRunTo, RunW = Layout.FurnaceRunWidth;
+				const float RunLen = FMath::Max(RunFrom - RunTo, 0.1f);
+				const float Aspect = RunLen / FMath::Max(RunW, 0.01f);
+				// uv.x = travers de la rigole, uv.y = long de la rigole (en largeurs de rigole), vers la cour
+				M[Coulee].AddBoxUV(W(FVector(X, 0.02f, (RunFrom + RunTo) * 0.5f)), FVector(RunLen, RunW, 0.03f) * 50.f, SideYaw,
+					[Aspect](const FVector& L) { return FVector2D(L.Y, (1.0 - L.X) * Aspect); });
+				Box(Acier, FVector(X, 0.f, (RunFrom + RunTo) * 0.5f), FVector(RunW + 0.3f, 0.06f, RunLen));
 				continue;
 			}
 			switch ((i + Side * 2) % 3)
@@ -577,6 +604,50 @@ UPointLightComponent* ABSArenaActor::AddPointLight(const FName& Name, const FVec
 	return L;
 }
 
+bool ABSArenaActor::BuildForgeDoor(const FVector& Sill, const FVector& Court)
+{
+	// pièces du modèle (nœuds de env_porte_forge.glb) et abscisse attendue de leur centre (m, repère de la porte)
+	struct FPiece { const TCHAR* Name; float CenterXM; };
+	static const FPiece Pieces[] = {
+		{TEXT("Cadre"), 0.f}, {TEXT("BattantG"), -1.619f}, {TEXT("BattantD"), 1.619f}, {TEXT("BarreG"), -1.165f}, {TEXT("BarreD"), 1.165f}};
+	TArray<UStaticMesh*> Meshes;
+	for (const FPiece& P : Pieces)
+	{
+		const FString Path = FString::Printf(TEXT("/Game/BestSlayer/Arena/Fonderie/Porte/SM_Porte_%s.SM_Porte_%s"), P.Name, P.Name);
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Mesh)
+		{
+			BuildErrors.Add(FString::Printf(TEXT("porte de forge : %s absent (lancer build_fonderie.py) ; vantail de blocage à la place"), *Path));
+			return false;
+		}
+		Meshes.Add(Mesh);
+	}
+	// Repère du modèle importé (glTF → Unreal) : X = travers, Y = côté cour, Z = haut ; `door_mesh_yaw_deg` corrige
+	// un import qui l'aurait tourné. La porte regarde la cour.
+	const FRotator Rot = (FRotationMatrix::MakeFromYZ(Court, FVector::UpVector).Rotator() + FRotator(0.f, Calib.DoorMeshYawDeg, 0.f));
+	for (int32 k = 0; k < Meshes.Num(); ++k)
+	{
+		UStaticMesh* Mesh = Meshes[k];
+		const FBox B = Mesh->GetBoundingBox();
+		// l'import peut garder ou non le décalage des charnières (nœuds à ±3,25 m) et l'échelle : on recale sur le centre
+		// attendu de chaque pièce, en mètres du modèle (12,4 m de haut pour le cadre)
+		const double Scale = B.GetSize().Z < 100.0 ? 100.0 : 1.0;
+		const FVector Offset((Pieces[k].CenterXM * 100.0) - B.GetCenter().X * Scale, 0.0, 0.0);
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this, MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(),
+			*FString::Printf(TEXT("Porte%s"), Pieces[k].Name)));
+		C->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+		C->SetupAttachment(Root);
+		C->SetStaticMesh(Mesh);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // présentation seulement (ADR-0005), comme Godot
+		C->SetCanEverAffectNavigation(false);
+		C->SetRelativeTransform(FTransform(Rot, Sill + Rot.RotateVector(Offset), FVector(Scale)));
+		C->ComponentTags.Add(TEXT("PorteForge"));
+		C->RegisterComponent();
+		Built.Add(C);
+	}
+	return true;
+}
+
 void ABSArenaActor::BuildLighting()
 {
 	const FBSArenaLighting& Li = Layout.Lighting;
@@ -637,6 +708,14 @@ void ABSArenaActor::BuildLighting()
 			const bool bDoor = Layout.BossDoorSide == Side && Layout.BossDoorBay == i;
 			AddPointLight(bDoor ? FName(TEXT("PorteAlcove")) : FName(TEXT("Alcove")), P, bDoor ? Li.Door : Li.Alcove,
 				bDoor ? Calib.DoorCdPerEnergy : Calib.AlcoveCdPerEnergy, false);
+			if (bDoor)
+			{
+				// lueur de la forge qui passe sous les battants et lèche le seuil (`forge_door.gd > _sill`, au repos)
+				FBSArenaLightSpec SillSpec = Li.Door;
+				SillSpec.Energy = Calib.DoorSillEnergy;
+				SillSpec.RangeM = 5.f;
+				AddPointLight(TEXT("PorteSeuil"), W(FVector(X, 0.35f, Layout.BossDoorDepth - 0.7f)), SillSpec, Calib.DoorCdPerEnergy, false);
+			}
 			if (Layout.FurnaceSide == Side && Layout.FurnaceBay == i)
 			{
 				const bool bShadow = Li.bLocalShadows && Li.Focal.Energy >= Li.LocalShadowMinEnergy;

@@ -107,6 +107,19 @@ void FBSArenaMeshBuilder::AddBox(const FVector& Center, const FVector& HalfExten
 	QuadFacing(*this, P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), P(1, -1, -1), Dir(0, 0, -1));
 }
 
+void FBSArenaMeshBuilder::AddBoxUV(const FVector& Center, const FVector& HalfExtent, float YawDeg,
+	TFunctionRef<FVector2D(const FVector&)> MapUV)
+{
+	const int32 First = Vertices.Num();
+	AddBox(Center, HalfExtent, YawDeg);
+	const FTransform Xf(FRotator(0.f, YawDeg, 0.f), Center);
+	for (int32 v = First; v < Vertices.Num(); ++v)
+	{
+		const FVector L = Xf.InverseTransformPosition(Vertices[v]) / HalfExtent.ComponentMax(FVector(UE_KINDA_SMALL_NUMBER));
+		UV0[v] = MapUV((L + FVector::OneVector) * 0.5);
+	}
+}
+
 void FBSArenaMeshBuilder::AddPrism(const FVector& Base, float RadiusBottom, float RadiusTop, float Height, int32 Sides, float AngleDeg)
 {
 	Sides = FMath::Max(Sides, 3);
