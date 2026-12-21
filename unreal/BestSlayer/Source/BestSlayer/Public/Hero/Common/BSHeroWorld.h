@@ -53,6 +53,8 @@ struct BESTSLAYER_API FBSKitHitResult
 	bool bCrit = false;
 	/** La cible est morte de ce coup. */
 	bool bKilled = false;
+	/** Le coup a interrompu une préparation de la cible (gain « interrupt » de la jauge, Combat.events().interrupted). */
+	bool bInterrupted = false;
 };
 
 class BESTSLAYER_API IBSHeroWorld

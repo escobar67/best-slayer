@@ -201,19 +201,25 @@ FVector FBSHeroBody::Steer(const FVector& Velocity, const FVector& MoveDir, floa
 
 void FBSHeroBody::StartSkillCooldown(float Seconds)
 {
-	SkillTicksTotal = FMath::Max(0, FMath::RoundToInt(Seconds * 60.f));
+	// `player.gd > _cooldown_ticks` : arrondi au tick supérieur (0,7 s = 42 ticks, jamais 43)
+	SkillTicksTotal = SecondsToCooldownTicks(Seconds);
 	SkillTicksLeft = SkillTicksTotal;
 }
 
 float FBSHeroBody::CooldownAfterCut(float Left, float Cut, float Floor)
 {
-	return FMath::Max(Left - Cut, FMath::Min(Left, Floor));
+	// HeroKit.cooldown_after_cut : une coupe nulle ou négative ne change rien, plancher jamais négatif.
+	if (Cut <= 0.f)
+	{
+		return Left;
+	}
+	return FMath::Max(Left - Cut, FMath::Min(Left, FMath::Max(Floor, 0.f)));
 }
 
 void FBSHeroBody::CutSkillCooldown(float CutSeconds, float FloorSeconds)
 {
 	const float Left = CooldownAfterCut(SkillCooldownLeft(), CutSeconds, FloorSeconds);
-	SkillTicksLeft = FMath::Max(0, FMath::RoundToInt(Left * 60.f));
+	SkillTicksLeft = SecondsToCooldownTicks(Left);
 }
 
 float FBSHeroBody::Heal(float Amount)
@@ -281,8 +287,8 @@ FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const F
 	}
 	else if (Ctx.bAbsorbNoReaction)
 	{
-		// Encaissé sans réaction (garde de Brèche) : ni recul, ni interruption, ni gel ; l'invulnérabilité courte reste
-		HurtTicks = Config.HurtIframesTicks;
+		// Encaissé sans réaction (garde de Brèche) : ni recul, ni interruption, ni gel, ni invulnérabilité courte
+		// (`hero_hurt.gd > on_damage` sort avant `_hurt_ticks`) : chaque coup d'une rafale compte
 		R.bAbsorbed = true;
 		R.bKeptAttack = Ctx.bAttacking;
 	}
