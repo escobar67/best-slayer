@@ -9,10 +9,24 @@
 #include <functional>
 #include <initializer_list>
 #include <set>
+#include <string>
 #include <vector>
 
 #define BESTSLAYER_API
 #define TEXT(x) x
+
+/** Chaîne minimale (FString d'Unreal) : juste ce que la logique de combat utilise. */
+class FString
+{
+public:
+	FString() = default;
+	FString(const char* S) : Str(S ? S : "") {}
+	bool IsEmpty() const { return Str.empty(); }
+	bool operator==(const FString& O) const { return Str == O.Str; }
+	bool operator!=(const FString& O) const { return Str != O.Str; }
+private:
+	std::string Str;
+};
 #ifndef PI
 #define PI 3.1415926535897932f
 #endif

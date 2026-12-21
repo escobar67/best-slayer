@@ -103,6 +103,30 @@ struct BESTSLAYER_API FBSCombatConfig
 	float FreezeShakeM = 0.f;
 	float FreezeShakeHz = 0.f;
 	float DashFovKickDeg = 0.f;
+	/** Coups reçus par le héros (feedback.json > hitstop_ms.hurt, shake.hurt). */
+	int32 HitstopHurtMs = 0;
+	float ShakeHurt = 0.f;
+
+	// --- Héros blessé (heroes/<id>.json > stats ; hero_controller.json > super_armor, aim) ---
+	float MaxHealth = 0.f;
+	float Armor = 0.f;
+	/** Super-armure du combo : en pleine attaque, seuls ces ennemis et les boss interrompent le héros. */
+	bool bSuperArmor = false;
+	TArray<FString> SuperArmorInterrupters;
+	bool bBossesInterrupt = true;
+	/** Hauteur (m) du pivot de l'inclinaison des coups vers le viseur (aim.origin_height). */
+	float AimOriginHeight = 1.2f;
+	/** Ticks d'invulnérabilité et d'étourdissement après un coup reçu : `player.gd` (@export, hors JSON côté Godot). */
+	int32 HurtIframesTicks = 36;
+	int32 HurtStaggerTicks = 15;
+
+	// --- stats.json (bases, sans objet) ---
+	/** Multiplicateur de dégâts du héros (stats.damage_mult.base), passé à la cible dans le paquet. */
+	float DamageMult = 1.f;
+	/** Portée de l'épée (stats.sword_reach_mult.base), × attack.range. */
+	float SwordReachMult = 1.f;
+	/** Résistance au recul du héros (stats.knockback_resist.base, plafonnée à 0,8). */
+	float KnockbackResist = 0.f;
 
 	/** Nombre de coups du combo (3 pour le Fantassin). */
 	int32 ComboSize() const { return ComboDamage.Num(); }

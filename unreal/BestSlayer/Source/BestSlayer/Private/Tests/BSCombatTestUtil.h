@@ -89,6 +89,17 @@ namespace BSCombatTestUtil
 		C.FreezeShakeM = 0.025f;
 		C.FreezeShakeHz = 30.f;
 		C.DashFovKickDeg = 12.f;
+		C.HitstopHurtMs = 80;
+		C.ShakeHurt = 0.7f;
+		C.MaxHealth = 100.f;
+		C.Armor = 10.f;
+		C.bSuperArmor = true;
+		C.SuperArmorInterrupters = {TEXT("tank"), TEXT("petard")};
+		C.bBossesInterrupt = true;
+		C.AimOriginHeight = 1.2f;
+		C.DamageMult = 1.f;
+		C.SwordReachMult = 1.f;
+		C.KnockbackResist = 0.f;
 		return C;
 	}
 
@@ -115,6 +126,7 @@ namespace BSCombatTestUtil
 			Combat.Tick(In);
 			Next = FBSCombatTickInput();
 			Next.AimYawDeg = In.AimYawDeg;
+			Next.AimPitchDeg = In.AimPitchDeg;
 			Next.MoveDir = In.MoveDir;
 			const FBSCombatMoveOutput& M = Combat.GetMove();
 			Vel = M.Velocity;

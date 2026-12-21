@@ -59,6 +59,14 @@ void FBSHeroCombat::Reset()
 	PlungeRecover = 0;
 	TicksSinceFloor = 0;
 	bJumpedSinceFloor = false;
+	Health = Config.MaxHealth;
+	bDead = false;
+	HurtTicks = 0;
+	StaggerTicks = 0;
+	bKnockPending = false;
+	bKnockHasDir = false;
+	KnockVelocity = FVector(0, 0, 0);
+	AimPitch = 0.f;
 }
 
 FBSCombatEventData& FBSHeroCombat::EmitData(EBSCombatEvent Type)
@@ -89,6 +97,19 @@ void FBSHeroCombat::Tick(const FBSCombatTickInput& In)
 	Events.Reset();
 	Move = FBSCombatMoveOutput();
 	Move.Velocity = In.Velocity;
+	AimPitch = In.AimPitchDeg;
+	if (bKnockPending)
+	{
+		// Recul du coup reçu (apply_knockback) et petit bond, posés juste après le coup côté Godot
+		bKnockPending = false;
+		if (bKnockHasDir)
+		{
+			Move.Velocity.X = KnockVelocity.X;
+			Move.Velocity.Y = KnockVelocity.Y;
+		}
+		Move.Velocity.Z = KnockVelocity.Z;
+		Move.bOverrideZ = true;
+	}
 
 	// Fin du tick précédent côté Godot (après le déplacement) : réception de la plongée, contact avec le sol
 	if (bPlunging && In.bGrounded && PlungeWindup <= 0)
@@ -117,6 +138,15 @@ void FBSHeroCombat::Tick(const FBSCombatTickInput& In)
 		TicksSinceDash = FMath::Min(TicksSinceDash + 1, 999);
 	}
 	IdleTicks = bAttacking ? 0 : FMath::Min(IdleTicks + 1, 999);
+	HurtTicks = FMath::Max(HurtTicks - 1, 0);
+	StaggerTicks = FMath::Max(StaggerTicks - 1, 0);
+
+	if (bDead)
+	{
+		// Mort : plus aucune action, l'élan retombe
+		ProcessMovement(In, false);
+		return;
+	}
 
 	// Mémoire d'entrée (F7) : un appui recharge sa mémoire, qui s'use d'un tick à chaque tick sans appui
 	const int32 Keep = Config.InputBufferTicks() + 1;
@@ -188,7 +218,7 @@ void FBSHeroCombat::Tick(const FBSCombatTickInput& In)
 
 void FBSHeroCombat::RequestAttack(const FBSCombatTickInput& In)
 {
-	if (bPlunging || PlungeRecover > 0)
+	if (bPlunging || PlungeRecover > 0 || StaggerTicks > 0 || bDead)
 	{
 		return;
 	}
@@ -291,7 +321,7 @@ void FBSHeroCombat::ProcessSwing(const FBSCombatTickInput& In)
 				E.ActiveIndex = K;
 				E.ActiveCount = N;
 				E.bDisc = true;
-				E.Reach = Config.Range * Config.PauseRadiusMult;
+				E.Reach = SwordReach() * Config.PauseRadiusMult;
 				E.HalfAngleDeg = 180.f;
 			}
 		}
@@ -304,7 +334,8 @@ void FBSHeroCombat::ProcessSwing(const FBSCombatTickInput& In)
 			E.ActiveCount = N;
 			E.Dir = BSHitGeometry::RotateYaw(AttackDirection, (Sec.X + Sec.Y) * 0.5f);
 			E.HalfAngleDeg = FMath::Abs(Sec.Y - Sec.X) * 0.5f + 2.f;
-			E.Reach = Config.Range;
+			E.Reach = SwordReach();
+			E.PitchDeg = AimPitch;
 			if (K == 1 && Config.CloseRange > 0.f)
 			{
 				// Une cible collée au héros est touchée dès le premier tick
@@ -482,7 +513,7 @@ FBSHitFeedback FBSHeroCombat::ReportHits(EBSHitSource Source, int32 Count, bool 
 
 bool FBSHeroCombat::DashReady(bool bGrounded) const
 {
-	return Dash.CanStart(bGrounded, false);
+	return StaggerTicks <= 0 && !bDead && Dash.CanStart(bGrounded, false);
 }
 
 void FBSHeroCombat::StartDash(const FBSCombatTickInput& In)
@@ -601,6 +632,7 @@ void FBSHeroCombat::StartPlunge(const FBSCombatTickInput& In)
 {
 	CancelAttack();
 	ClearComboFlags();
+	SwingHits.Reset(); // l'estoc et l'onde sont un nouveau coup : la cible du coup précédent est touchable
 	bPlunging = true;
 	PlungeDir = BSHitGeometry::DirFromYaw(In.AimYawDeg);
 	FacingDir = PlungeDir;
@@ -637,7 +669,7 @@ void FBSHeroCombat::LandPlunge(const FBSCombatTickInput& In)
 
 bool FBSHeroCombat::CanJump(bool bGrounded) const
 {
-	return !bPlunging && PlungeRecover <= 0 && (bGrounded || !bJumpedSinceFloor);
+	return !bPlunging && PlungeRecover <= 0 && StaggerTicks <= 0 && !bDead && (bGrounded || !bJumpedSinceFloor);
 }
 
 void FBSHeroCombat::ProcessMovement(const FBSCombatTickInput& In, bool bJumpPressed)
@@ -656,11 +688,86 @@ void FBSHeroCombat::ProcessMovement(const FBSCombatTickInput& In, bool bJumpPres
 	{
 		Speed = 0.f;
 	}
-	const FVector Target = FVector(In.MoveDir.X, In.MoveDir.Y, 0.f) * Speed;
-	const float Accel = In.bGrounded ? Config.Acceleration : Config.Acceleration * Config.AirControl;
+	FVector Target = FVector(In.MoveDir.X, In.MoveDir.Y, 0.f) * Speed;
+	float Accel = In.bGrounded ? Config.Acceleration : Config.Acceleration * Config.AirControl;
+	if (StaggerTicks > 0 || bDead)
+	{
+		Target = FVector(0, 0, 0);
+		Accel = BSCombatMath::KnockbackDecel; // F5 : le recul décélère à 30 m/s²
+	}
 	Move.Velocity = MoveTowardFlat(Move.Velocity, Target, Accel * TickSeconds);
-	if (!bAttacking && !bPlunging && In.MoveDir.Size() > 0.1f)
+	if (!bAttacking && !bPlunging && StaggerTicks <= 0 && !bDead && In.MoveDir.Size() > 0.1f)
 	{
 		FacingDir = FVector(In.MoveDir.X, In.MoveDir.Y, 0.f).GetSafeNormal();
 	}
+}
+
+// --- Coups reçus ---------------------------------------------------------------------------------------------------
+
+bool FBSHeroCombat::Interrupts(const FBSCombatConfig& InConfig, const FString& EnemyId, bool bBoss)
+{
+	if (!InConfig.bSuperArmor)
+	{
+		return true;
+	}
+	if (bBoss)
+	{
+		return InConfig.bBossesInterrupt;
+	}
+	// Source inconnue : le coup coupe (prudence, comme Godot)
+	return EnemyId.IsEmpty() || InConfig.SuperArmorInterrupters.Contains(EnemyId);
+}
+
+FBSHurtResult FBSHeroCombat::ReceiveHit(const FBSIncomingHit& Hit)
+{
+	FBSHurtResult R;
+	if (bDead || Hit.Damage <= 0.f)
+	{
+		return R;
+	}
+	if (IsInvulnerable())
+	{
+		R.bEvaded = true;
+		return R;
+	}
+	const int32 Final = BSCombatMath::ResolveDamage(Hit.Damage, 1.f, false, 1.f, 0.f, Config.Armor, Hit.bPhysical);
+	if (Final <= 0)
+	{
+		return R;
+	}
+	R.Taken = Final;
+	Health = FMath::Max(Health - static_cast<float>(Final), 0.f);
+	HurtTicks = Config.HurtIframesTicks;
+
+	if (bAttacking && !Hit.bInterrupts)
+	{
+		// Super-armure du combo : le coup blesse sans couper l'enchaînement
+		R.bKeptAttack = true;
+		R.Trauma = Config.ShakeHurt * SuperArmorTraumaFactor;
+	}
+	else
+	{
+		// Recul loin de l'origine du coup ; un coup venu d'aplomb garde l'élan horizontal (apply_knockback)
+		const FVector Flat(Hit.HeroPosition.X - Hit.From.X, Hit.HeroPosition.Y - Hit.From.Y, 0.f);
+		const float Speed = Hit.Knockback * (1.f - FMath::Clamp(Config.KnockbackResist, 0.f, BSCombatMath::KnockbackResistMax));
+		bKnockHasDir = Flat.SizeSquared() > 1e-6f && Speed > 0.f;
+		const FVector Dir = bKnockHasDir ? Flat.GetSafeNormal() : FVector(0, 0, 0);
+		KnockVelocity = FVector(Dir.X * Speed, Dir.Y * Speed, HurtHopSpeed);
+		bKnockPending = true;
+		StaggerTicks = FMath::Max(StaggerTicks, Config.HurtStaggerTicks);
+		CancelAttack();
+		R.bStaggered = true;
+		R.Trauma = Config.ShakeHurt;
+		R.HitstopMs = Config.HitstopHurtMs;
+	}
+	if (Health <= 0.f)
+	{
+		bDead = true;
+		CancelAttack();
+		Dash.Stop();
+		bPlunging = false;
+		PlungeWindup = 0;
+		R.bDied = true;
+	}
+	return R;
 }

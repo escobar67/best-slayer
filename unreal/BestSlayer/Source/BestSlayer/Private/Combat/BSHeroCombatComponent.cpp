@@ -8,6 +8,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Enemies/BSEnemyBase.h"
 #include "Engine/DamageEvents.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
@@ -20,12 +21,60 @@ namespace
 	/** Au-delà, l'image a trop traîné : on ne rattrape pas plus de 15 ticks (évite la spirale). */
 	constexpr double MaxCatchUp = 0.25;
 	constexpr float Cm = 100.f;
+	/** Appui vers le bas du kick d'un coup droit devant (`camera_kick_model.gd > screen_dir`, codé en dur côté Godot). */
+	constexpr float KickDepthFactor = 0.5f;
+
+	FBSCombatEventInfo ToInfo(const FBSCombatEventData& E)
+	{
+		FBSCombatEventInfo I;
+		I.Kind = static_cast<EBSCombatEventKind>(static_cast<uint8>(E.Type));
+		I.Step = E.Step;
+		I.bFinisher = E.bFinisher;
+		I.bMoulinet = E.bMoulinet;
+		I.ActiveIndex = E.ActiveIndex;
+		I.ActiveCount = E.ActiveCount;
+		I.Direction = E.Dir;
+		I.From = E.From * Cm;
+		I.To = E.To * Cm;
+		I.ReachCm = E.Reach * Cm;
+		I.HalfAngleDeg = E.HalfAngleDeg;
+		I.bDisc = E.bDisc;
+		return I;
+	}
+}
+
+void FBSHitstopPresentationTick::ExecuteTick(float DeltaTime, ELevelTick TickType, ENamedThreads::Type CurrentThread,
+	const FGraphEventRef& MyCompletionGraphEvent)
+{
+	if (Target && IsValid(Target))
+	{
+		Target->UpdateFrozen();
+	}
 }
 
 UBSHeroCombatComponent::UBSHeroCombatComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.TickGroup = TG_PrePhysics;
+	PresentationTick.bCanEverTick = true;
+	PresentationTick.bStartWithTickEnabled = true;
+	PresentationTick.TickGroup = TG_PostUpdateWork;
+}
+
+void UBSHeroCombatComponent::RegisterComponentTickFunctions(bool bRegister)
+{
+	Super::RegisterComponentTickFunctions(bRegister);
+	if (bRegister)
+	{
+		if (SetupActorComponentTickFunction(&PresentationTick))
+		{
+			PresentationTick.Target = this;
+		}
+	}
+	else if (PresentationTick.IsTickFunctionRegistered())
+	{
+		PresentationTick.UnRegisterTickFunction();
+	}
 }
 
 void UBSHeroCombatComponent::BeginPlay()
@@ -79,6 +128,11 @@ void UBSHeroCombatComponent::ApplyConfig(const FBSCombatConfig& InConfig)
 		}
 		Character->bUseControllerRotationYaw = false;
 	}
+	if (Character.IsValid() && Character->GetCharacterMovement())
+	{
+		// Le mouvement du personnage lit la vitesse imposée par le combat dans la même image
+		Character->GetCharacterMovement()->PrimaryComponentTick.AddPrerequisite(this, PrimaryComponentTick);
+	}
 }
 
 double UBSHeroCombatComponent::NowSeconds() const
@@ -101,13 +155,14 @@ void UBSHeroCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	}
 	// Simulation à pas fixe de 60 Hz, comme le jeu Godot (les durées des JSON sont en ticks)
 	Accumulator = FMath::Min(Accumulator + DeltaTime, MaxCatchUp);
+	SubTickOffset = FVector::ZeroVector;
 	while (Accumulator >= SimStep)
 	{
 		StepSimulation();
 		Accumulator -= SimStep;
 	}
+	SubTickOffset = FVector::ZeroVector;
 	Shake.Step(DeltaTime);
-	UpdateFrozen();
 	UpdateFacing(DeltaTime);
 }
 
@@ -135,7 +190,8 @@ void UBSHeroCombatComponent::StepSimulation()
 	bPendingAttack = bPendingDash = bPendingJump = false;
 	In.MoveDir = FVector(MoveInput.X, MoveInput.Y, 0.f).GetClampedToMaxSize(1.f);
 	In.AimYawDeg = AssistedAimYaw();
-	In.Position = FeetMeters();
+	In.AimPitchDeg = AimPitch;
+	In.Position = FeetMeters() + SubTickOffset;
 
 	UCharacterMovementComponent* Cmc = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
 	In.bGrounded = Cmc ? Cmc->IsMovingOnGround() : true;
@@ -158,16 +214,21 @@ void UBSHeroCombatComponent::StepSimulation()
 		}
 	}
 
+	// Deux ticks dans la même image : le second part de là où le premier a mené le héros
+	SubTickOffset += FVector(Combat.GetMove().Velocity.X, Combat.GetMove().Velocity.Y, 0.f) * SimStep;
+
 	for (const FBSCombatEventData& Event : Combat.GetEvents())
 	{
 		ProcessEvent(Event);
 		OnCombatEvent.Broadcast(Event);
+		OnCombatEventBP.Broadcast(ToInfo(Event));
 	}
 }
 
 float UBSHeroCombatComponent::AssistedAimYaw() const
 {
-	if (!bMeleeAimAssist || Config.MeleeSnapDeg <= 0.f || Combat.IsAttacking())
+	// Calculé à chaque tick : chaque coup du combo (aussi ceux enchaînés par la mémoire de clic) s'aimante à son départ
+	if (!bMeleeAimAssist || Config.MeleeSnapDeg <= 0.f)
 	{
 		return AimYaw;
 	}
@@ -264,8 +325,9 @@ void UBSHeroCombatComponent::ProcessEvent(const FBSCombatEventData& Event)
 		{
 			const bool bTouch = Event.bDisc
 				? BSHitGeometry::DiscHits(Feet, Event.Reach, FBSHeroCombat::DiscHeight, C.Feet, C.Radius, C.Height)
-				: BSHitGeometry::WedgeHits(Feet, Event.Dir, Event.Reach, Event.HalfAngleDeg,
-					FBSHeroCombat::SwingMinZ, FBSHeroCombat::SwingMaxZ, C.Feet, C.Radius, C.Height);
+				: BSHitGeometry::PitchedWedgeHits(Feet, Event.Dir, Event.Reach, Event.HalfAngleDeg,
+					FBSHeroCombat::SwingMinZ, FBSHeroCombat::SwingMaxZ, Event.PitchDeg, Config.AimOriginHeight,
+					C.Feet, C.Radius, C.Height);
 			if (bTouch)
 			{
 				TryHit(C, Spec, Feet);
@@ -340,6 +402,7 @@ int32 UBSHeroCombatComponent::ApplyHit(const FCandidate& Target, const FBSHitSpe
 	Packet.Tag = Spec.Tag;
 	Packet.bCrit = bOutCrit;
 	Packet.CritDamage = Config.CritDamage;
+	Packet.DamageStat = Config.DamageMult;
 	Packet.bArea = Spec.bArea;
 	Packet.Source = GetOwner();
 
@@ -369,6 +432,14 @@ int32 UBSHeroCombatComponent::ApplyHit(const FCandidate& Target, const FBSHitSpe
 	if (Final > 0)
 	{
 		OnHitLanded.Broadcast(A, Packet, Final);
+		FBSHitLandedInfo Info;
+		Info.Target = A;
+		Info.FinalDamage = Final;
+		Info.bCrit = Packet.bCrit;
+		Info.Kind = static_cast<EBSHitKind>(static_cast<uint8>(Packet.Tag));
+		Info.Direction = Packet.Direction;
+		Info.bArea = Packet.bArea;
+		OnHitLandedBP.Broadcast(Info);
 	}
 	return Final;
 }
@@ -376,33 +447,108 @@ int32 UBSHeroCombatComponent::ApplyHit(const FCandidate& Target, const FBSHitSpe
 void UBSHeroCombatComponent::Feedback(EBSHitSource Source, int32 Count, bool bAnyCrit, const TArray<AActor*>& HitActors)
 {
 	const FBSHitFeedback Fb = Combat.ReportHits(Source, Count, bAnyCrit);
-	if (Fb.HitstopMs > 0)
-	{
-		const int64 NowMs = static_cast<int64>(NowSeconds() * 1000.0);
-		Hitstop.Request(NowMs, Fb.HitstopMs);
-		if (Hitstop.IsFrozen(NowMs))
-		{
-			FreezeActor(GetOwner(), false, FVector::ZeroVector);
-			for (AActor* A : HitActors)
-			{
-				const FVector Dir = (A->GetActorLocation() - GetOwner()->GetActorLocation()).GetSafeNormal2D();
-				FreezeActor(A, true, Dir);
-			}
-		}
-	}
+	StartHitstop(Fb.HitstopMs, HitActors);
 	if (Fb.Trauma > 0.f)
 	{
 		Shake.Add(Fb.Trauma);
 	}
 	if (Fb.KickM > 0.f)
 	{
-		// Le sens à l'écran est calculé à la lecture (GetCameraFeedback) ; ici on garde l'amplitude et l'axe monde
-		Kick.Kick(static_cast<float>(NowSeconds()), Fb.KickM, FVector2D(1.f, 0.f));
+		// Sens à l'écran fixé au moment du coup (un dash lancé pendant le kick ne le retourne pas)
+		Kick.Kick(static_cast<float>(NowSeconds()), Fb.KickM, KickScreenDir(KickWorldDir));
 	}
 	if (Fb.HitstopMs > 0 || Fb.Trauma > 0.f || Fb.KickM > 0.f)
 	{
 		OnHitFeedback.Broadcast(Fb);
+		FBSHitFeedbackInfo Info;
+		Info.HitstopMs = Fb.HitstopMs;
+		Info.Trauma = Fb.Trauma;
+		Info.KickCm = Fb.KickM * Cm;
+		OnHitFeedbackBP.Broadcast(Info);
 	}
+}
+
+void UBSHeroCombatComponent::StartHitstop(int32 Ms, const TArray<AActor*>& Targets)
+{
+	if (Ms <= 0)
+	{
+		return;
+	}
+	const int64 NowMs = static_cast<int64>(NowSeconds() * 1000.0);
+	Hitstop.Request(NowMs, Ms);
+	if (!Hitstop.IsFrozen(NowMs))
+	{
+		return; // budget de 160 ms par seconde épuisé
+	}
+	FreezeActor(GetOwner(), false, FVector::ZeroVector);
+	for (AActor* A : Targets)
+	{
+		if (IsValid(A))
+		{
+			const FVector Dir = (A->GetActorLocation() - GetOwner()->GetActorLocation()).GetSafeNormal2D();
+			FreezeActor(A, true, Dir);
+		}
+	}
+}
+
+FVector2D UBSHeroCombatComponent::KickScreenDir(const FVector& WorldDir) const
+{
+	// `camera_kick_model.gd > screen_dir` : composante latérale, léger appui vers le bas pour la profondeur
+	const FVector Flat(WorldDir.X, WorldDir.Y, 0.f);
+	if (!bHasCameraYaw || Flat.SizeSquared() < 1e-6f)
+	{
+		return FVector2D::ZeroVector;
+	}
+	const FRotationMatrix Cam(FRotator(0.f, LastCameraYaw, 0.f));
+	const FVector F = Flat.GetSafeNormal();
+	const FVector2D V(static_cast<float>(FVector::DotProduct(F, Cam.GetUnitAxis(EAxis::Y))),
+		-KickDepthFactor * FMath::Abs(static_cast<float>(FVector::DotProduct(F, Cam.GetUnitAxis(EAxis::X)))));
+	return V.SizeSquared() > 1e-6f ? V.GetSafeNormal() : FVector2D::ZeroVector;
+}
+
+float UBSHeroCombatComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
+{
+	if (!bConfigured)
+	{
+		return 0.f;
+	}
+	AActor* Source = Packet.Source.Get();
+	FString EnemyId;
+	if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Source))
+	{
+		EnemyId = Enemy->EnemyId.ToString();
+	}
+	FBSIncomingHit Hit;
+	Hit.Damage = Packet.Damage;
+	Hit.Knockback = Packet.Knockback / Cm;
+	Hit.From = Packet.From / Cm;
+	Hit.HeroPosition = FeetMeters();
+	Hit.bPhysical = Packet.DamageType.IsNone() || Packet.DamageType == FName(TEXT("physique"));
+	Hit.bInterrupts = FBSHeroCombat::Interrupts(Config, EnemyId, Source && Source->ActorHasTag(TEXT("Boss")));
+	const FBSHurtResult R = Combat.ReceiveHit(Hit);
+
+	if (R.Taken > 0)
+	{
+		StartHitstop(R.HitstopMs, TArray<AActor*>());
+		if (R.Trauma > 0.f)
+		{
+			Shake.Add(R.Trauma);
+		}
+	}
+	if (R.Taken > 0 || R.bEvaded)
+	{
+		FBSHeroHurtInfo Info;
+		Info.Taken = R.Taken;
+		Info.bEvaded = R.bEvaded;
+		Info.bKeptAttack = R.bKeptAttack;
+		Info.bStaggered = R.bStaggered;
+		Info.bDied = R.bDied;
+		Info.Health = Combat.GetHealth();
+		Info.MaxHealth = Combat.GetMaxHealth();
+		Info.Source = Source;
+		OnHeroHurtBP.Broadcast(Info);
+	}
+	return static_cast<float>(R.Taken);
 }
 
 void UBSHeroCombatComponent::FreezeActor(AActor* Actor, bool bShakeTarget, const FVector& ShakeDir)
@@ -425,14 +571,17 @@ void UBSHeroCombatComponent::FreezeActor(AActor* Actor, bool bShakeTarget, const
 		{
 			// Regelé pendant son retour : on fige la pose affichée, sans le décalage résiduel
 			Entry.RelativeLocation = Existing->RelativeLocation;
+			Entry.RelativeRotation = Existing->RelativeRotation;
 			Frozen.RemoveAll([Mesh](const FFrozenMesh& F) { return F.Mesh.Get() == Mesh; });
 		}
 		else
 		{
 			Entry.RelativeLocation = Mesh->GetRelativeLocation();
+			Entry.RelativeRotation = Mesh->GetRelativeRotation();
 		}
 		Entry.Mesh = Mesh;
 		Entry.FrozenWorld = Mesh->GetComponentLocation();
+		Entry.FrozenRotation = Mesh->GetComponentQuat();
 		Entry.bShake = bShakeTarget;
 		Entry.ShakeDir = ShakeDir;
 		Mesh->bPauseAnims = true;
@@ -462,7 +611,8 @@ void UBSHeroCombatComponent::UpdateFrozen()
 			{
 				Offset = F.ShakeDir * FMath::Sin(static_cast<float>(Now) * 2.f * PI * Config.FreezeShakeHz) * Config.FreezeShakeM * Cm;
 			}
-			Mesh->SetWorldLocation(F.FrozenWorld + Offset);
+			// Position ET orientation figées : un coup enchaîné qui tourne l'acteur ne fait pas pivoter le corps gelé
+			Mesh->SetWorldLocationAndRotation(F.FrozenWorld + Offset, F.FrozenRotation);
 			continue;
 		}
 		if (!F.bReleased)
@@ -471,6 +621,7 @@ void UBSHeroCombatComponent::UpdateFrozen()
 			F.ReleasedAt = Now;
 			F.GapAtRelease = (F.FrozenWorld - SimWorld) / Cm;
 			Mesh->bPauseAnims = false;
+			Mesh->SetRelativeRotation(F.RelativeRotation); // l'orientation reprend tout de suite, le corps glisse en place
 		}
 		const FVector Remaining = BSHitstopReturn::Remaining(F.GapAtRelease, static_cast<float>(Now - F.ReleasedAt),
 			Config.HitstopReturnS, Config.HitstopReturnMaxM);
@@ -509,13 +660,11 @@ void UBSHeroCombatComponent::UpdateFacing(float DeltaTime)
 
 FVector UBSHeroCombatComponent::GetCameraFeedback(FRotator CameraRotation) const
 {
+	LastCameraYaw = CameraRotation.Yaw;
+	bHasCameraYaw = true;
 	const double Now = NowSeconds();
 	const FVector S = Shake.Offset(static_cast<float>(Now), ScreenShakeSetting);
-	// Kick : la caméra part dans le sens du coup vu à l'écran (composante latérale), avec un léger appui vers le bas
-	const FVector Right = FRotationMatrix(FRotator(0.f, CameraRotation.Yaw, 0.f)).GetUnitAxis(EAxis::Y);
-	const FVector Fwd = FRotationMatrix(FRotator(0.f, CameraRotation.Yaw, 0.f)).GetUnitAxis(EAxis::X);
-	const FVector2D ScreenDir(static_cast<float>(FVector::DotProduct(KickWorldDir, Right)),
-		-0.35f * FMath::Abs(static_cast<float>(FVector::DotProduct(KickWorldDir, Fwd))));
-	const FVector2D KickOffset = Kick.Offset(static_cast<float>(Now), ScreenShakeSetting).Size() * ScreenDir.GetSafeNormal();
+	// Kick : sens à l'écran fixé au coup (KickScreenDir), X = droite, Y = haut
+	const FVector2D KickOffset = Kick.Offset(static_cast<float>(Now), ScreenShakeSetting);
 	return FVector((S.X + KickOffset.X) * Cm, (S.Y + KickOffset.Y) * Cm, S.Z);
 }

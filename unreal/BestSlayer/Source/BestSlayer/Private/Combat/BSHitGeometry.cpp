@@ -63,6 +63,57 @@ namespace BSHitGeometry
 		return Angle <= FMath::Min(HalfAngleDeg, 89.f) + Widen;
 	}
 
+	bool PitchedWedgeHits(const FVector& OriginFeet, const FVector& Dir, float Reach, float HalfAngleDeg, float MinZ, float MaxZ,
+		float PitchDeg, float PivotHeight, const FVector& TargetFeet, float TargetRadius, float TargetHeight)
+	{
+		if (FMath::Abs(PitchDeg) < 1e-3f)
+		{
+			return WedgeHits(OriginFeet, Dir, Reach, HalfAngleDeg, MinZ, MaxZ, TargetFeet, TargetRadius, TargetHeight);
+		}
+		const FVector Fwd = FVector(Dir.X, Dir.Y, 0.f).GetSafeNormal();
+		if (Fwd.IsNearlyZero())
+		{
+			return false;
+		}
+		const FVector Right(-Fwd.Y, Fwd.X, 0.f);
+		const float P = FMath::DegreesToRadians(PitchDeg);
+		const float C = FMath::Cos(P);
+		const float S = FMath::Sin(P);
+		const float Half = FMath::Min(HalfAngleDeg, 89.f);
+		constexpr int32 Samples = 9;
+		for (int32 i = 0; i < Samples; ++i)
+		{
+			const float H = FMath::Max(TargetHeight, 0.f) * static_cast<float>(i) / static_cast<float>(Samples - 1);
+			const FVector Rel = TargetFeet + FVector(0.f, 0.f, H) - OriginFeet;
+			const float F = static_cast<float>(Rel.X * Fwd.X + Rel.Y * Fwd.Y);
+			const float R = static_cast<float>(Rel.X * Right.X + Rel.Y * Right.Y);
+			const float U = static_cast<float>(Rel.Z) - PivotHeight;
+			// Rotation inverse autour du pivot : le point revient dans le repère du secteur à plat
+			const float LocalF = F * C + U * S;
+			const float LocalZ = -F * S + U * C + PivotHeight;
+			if (LocalZ < MinZ || LocalZ > MaxZ)
+			{
+				continue;
+			}
+			const float D = FMath::Sqrt(LocalF * LocalF + R * R);
+			if (D > Reach + TargetRadius)
+			{
+				continue;
+			}
+			if (D <= TargetRadius)
+			{
+				return true;
+			}
+			const float Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(LocalF / D, -1.f, 1.f)));
+			const float Widen = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(TargetRadius / D, 0.f, 1.f)));
+			if (Angle <= Half + Widen)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	bool DiscHits(const FVector& CenterFeet, float Radius, float Height, const FVector& TargetFeet, float TargetRadius, float TargetHeight)
 	{
 		return InVerticalBand(CenterFeet, 0.f, Height, TargetFeet, TargetHeight) && Dist2D(CenterFeet, TargetFeet) <= Radius + TargetRadius;

@@ -481,6 +481,22 @@ BS_TEST(FBSCombatPlungeMissTest, "BestSlayer.Combat.Plunge.MissStillShakesNoFoll
 	BS_PASS;
 }
 
+BS_TEST(FBSCombatPlungeRetargetTest, "BestSlayer.Combat.Plunge.SameTargetAfterSwingIsHit")
+{
+	FBody B;
+	B.Attack();
+	B.Run(3); // coup 1 actif
+	BS_TRUE("La cible prend le coup 1", B.Combat.RegisterTarget(7));
+	BS_FALSE("Une seule touche par coup", B.Combat.RegisterTarget(7));
+	B.Run(11); // coup 1 fini
+	B.Jump();
+	B.Run(4);
+	B.Attack();
+	BS_TRUE("Plongée", B.Combat.IsPlunging());
+	BS_TRUE("La même cible prend l'estoc et l'onde (relecture AAA, bloquant 1)", B.Combat.RegisterTarget(7));
+	BS_PASS;
+}
+
 BS_TEST(FBSCombatGroundClickNoPlungeTest, "BestSlayer.Combat.Plunge.NeedsFourAirborneTicks")
 {
 	FBody B;
@@ -534,6 +550,24 @@ BS_TEST(FBSCombatGeometryYawTest, "BestSlayer.Combat.Geometry.YawRightIsPositive
 
 // --- Ressenti : arrêt sur image, secousse, kick ---------------------------------------------------------------------
 
+BS_TEST(FBSCombatGeometryPitchTest, "BestSlayer.Combat.Geometry.SwingTiltsTowardAim")
+{
+	const FVector O(0, 0, 0);
+	const FVector F(1, 0, 0);
+	// Fantassin : portée 2,8 m, demi-angle 70°, bande de −0,4 à 2,2 m, pivot à 1,2 m (hit_query.gd > wedge)
+	auto Hits = [&](float Pitch, const FVector& Target, float Height)
+	{
+		return BSHitGeometry::PitchedWedgeHits(O, F, 2.8f, 70.f, -0.4f, 2.2f, Pitch, 1.2f, Target, 0.5f, Height);
+	};
+	BS_TRUE("À plat : ennemi au sol à 2,6 m touché", Hits(0.f, FVector(2.6, 0, 0), 1.8f));
+	BS_FALSE("Viseur vers le ciel (60°) : le même ennemi n'est plus touché", Hits(60.f, FVector(2.6, 0, 0), 1.8f));
+	BS_FALSE("À plat : cible en l'air (2,6 m de haut) ratée", Hits(0.f, FVector(2, 0, 2.6), 0.8f));
+	BS_TRUE("Viseur levé (45°) : cible en l'air touchée", Hits(45.f, FVector(2, 0, 2.6), 0.8f));
+	BS_TRUE("Tangage nul = secteur à plat",
+		Hits(0.f, FVector(2, 1, 0), 1.8f) == BSHitGeometry::WedgeHits(O, F, 2.8f, 70.f, -0.4f, 2.2f, FVector(2, 1, 0), 0.5f, 1.8f));
+	BS_PASS;
+}
+
 BS_TEST(FBSCombatHitstopTest, "BestSlayer.Combat.Feel.HitstopExtendsWithinBudget")
 {
 	FBSHitstopModel H(160);
@@ -573,6 +607,101 @@ BS_TEST(FBSCombatShakeKickTest, "BestSlayer.Combat.Feel.ShakeAndKickEnvelopes")
 }
 
 // --- Réglages : la copie des tests = les vrais JSON (Unreal seulement) --------------------------------------------
+
+// --- Coups reçus (hero_hurt.gd) -------------------------------------------------------------------------------------
+
+namespace BSCombatTestUtil
+{
+	inline FBSIncomingHit EnemyHit(float Damage, bool bInterrupts = true)
+	{
+		FBSIncomingHit Hit;
+		Hit.Damage = Damage;
+		Hit.Knockback = 8.f;
+		Hit.From = FVector(-1, 0, 0); // l'ennemi est derrière : recul vers +X
+		Hit.bInterrupts = bInterrupts;
+		return Hit;
+	}
+}
+
+BS_TEST(FBSCombatHurtTest, "BestSlayer.Combat.Hurt.ArmorKnockbackStaggerIframes")
+{
+	FBody B;
+	const FBSHurtResult R = B.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(20.f));
+	const int32 Expected = BSCombatMath::ResolveDamage(20.f, 1.f, false, 1.f, 0.f, 10.f, true);
+	BS_TRUE("L'armure (10) réduit le coup", Expected < 20);
+	BS_EQ("Dégâts après armure", R.Taken, Expected);
+	BS_NEAR("PV restants", B.Combat.GetHealth(), 100.0 - Expected, 1e-4);
+	BS_TRUE("Étourdi", R.bStaggered);
+	BS_EQ("Arrêt « hurt » (feedback.json)", R.HitstopMs, 80);
+	BS_NEAR("Secousse « hurt »", R.Trauma, 0.7, 1e-5);
+	B.Step();
+	BS_NEAR("Recul loin de l'ennemi, freiné à 30 m/s²", B.Vel.X, 8.0 - 30.0 / 60.0, 1e-3);
+	BS_TRUE("Petit bond", B.Vel.Z > 0.f);
+	B.Attack();
+	BS_FALSE("Pas d'attaque pendant l'étourdissement", B.Combat.IsAttacking());
+	B.DashPress();
+	BS_FALSE("Pas de dash pendant l'étourdissement", B.Combat.IsDashing());
+	BS_TRUE("Invulnérable juste après le coup", B.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(20.f)).bEvaded);
+	B.Run(33); // 36 ticks d'invulnérabilité (player.gd > hurt_iframes_ticks)
+	BS_FALSE("Invulnérabilité finie après 36 ticks", B.Combat.IsInvulnerable());
+	B.Attack();
+	BS_TRUE("On rattaque une fois remis", B.Combat.IsAttacking());
+	BS_PASS;
+}
+
+BS_TEST(FBSCombatHurtDodgeTest, "BestSlayer.Combat.Hurt.DashDodgesAndDeathStopsAll")
+{
+	FBody B;
+	B.DashPress();
+	BS_TRUE("Coup esquivé pendant le dash", B.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(500.f)).bEvaded);
+	BS_NEAR("PV intacts", B.Combat.GetHealth(), 100.0, 1e-4);
+	B.Run(10);
+	const FBSHurtResult R = B.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(500.f));
+	BS_TRUE("Coup mortel", R.bDied);
+	BS_TRUE("Mort", B.Combat.IsDead());
+	BS_NEAR("PV à 0", B.Combat.GetHealth(), 0.0, 1e-4);
+	B.Run(40);
+	B.Attack();
+	BS_FALSE("Aucune attaque une fois mort", B.Combat.IsAttacking());
+	B.DashPress();
+	BS_FALSE("Aucun dash une fois mort", B.Combat.IsDashing());
+	BS_EQ("Un mort ne reprend pas de coup", B.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(10.f)).Taken, 0);
+	B.Combat.Reset();
+	BS_FALSE("Réapparition", B.Combat.IsDead());
+	BS_NEAR("PV pleins", B.Combat.GetHealth(), 100.0, 1e-4);
+	BS_PASS;
+}
+
+BS_TEST(FBSCombatHurtSuperArmorTest, "BestSlayer.Combat.Hurt.SuperArmorKeepsCombo")
+{
+	const FBSCombatConfig Cfg = FantassinConfig();
+	BS_FALSE("Faucheur : n'interrompt pas le combo", FBSHeroCombat::Interrupts(Cfg, TEXT("faucheur"), false));
+	BS_TRUE("Tank : interrompt", FBSHeroCombat::Interrupts(Cfg, TEXT("tank"), false));
+	BS_TRUE("Pétard : interrompt", FBSHeroCombat::Interrupts(Cfg, TEXT("petard"), false));
+	BS_TRUE("Boss : interrompt", FBSHeroCombat::Interrupts(Cfg, TEXT("contremaitre"), true));
+	BS_TRUE("Source inconnue : interrompt (prudence)", FBSHeroCombat::Interrupts(Cfg, TEXT(""), false));
+
+	FBody B;
+	B.Attack();
+	B.Run(2);
+	const FBSHurtResult R = B.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(10.f, false));
+	BS_TRUE("Encaissé sous super-armure", R.bKeptAttack);
+	BS_FALSE("Pas d'étourdissement", R.bStaggered);
+	BS_TRUE("Le coup continue", B.Combat.IsAttacking());
+	BS_EQ("Pas de gel du héros", R.HitstopMs, 0);
+	BS_NEAR("Demi-secousse", R.Trauma, 0.35, 1e-5);
+	BS_TRUE("Blessé quand même", R.Taken > 0);
+	B.Run(12);
+	BS_EQ("Le coup 1 va au bout", B.Count(EBSCombatEvent::SwingEnd), 1);
+
+	FBody C;
+	C.Attack();
+	C.Run(2);
+	const FBSHurtResult R2 = C.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(10.f, true));
+	BS_TRUE("Un interrupteur étourdit", R2.bStaggered);
+	BS_FALSE("Et coupe le coup", C.Combat.IsAttacking());
+	BS_PASS;
+}
 
 #ifndef BS_CLOUD_TESTS
 #include "Combat/BSCombatDataLoader.h"
@@ -624,6 +753,15 @@ BS_TEST(FBSCombatDataMatchesJsonTest, "BestSlayer.Combat.Data.FixtureMatchesJson
 	BS_EQ("Secousse : finisher", Loaded.ShakeFinisher, F.ShakeFinisher);
 	BS_EQ("Kick : finisher", Loaded.KickFinisherM, F.KickFinisherM);
 	BS_EQ("Critique : chance", Loaded.CritChance, F.CritChance);
+	BS_EQ("PV max", Loaded.MaxHealth, F.MaxHealth);
+	BS_EQ("Armure", Loaded.Armor, F.Armor);
+	BS_EQ("Super-armure", Loaded.bSuperArmor, F.bSuperArmor);
+	BS_EQ("Super-armure : interrupteurs", Loaded.SuperArmorInterrupters.Num(), F.SuperArmorInterrupters.Num());
+	BS_EQ("Arrêt : coup reçu", Loaded.HitstopHurtMs, F.HitstopHurtMs);
+	BS_EQ("Secousse : coup reçu", Loaded.ShakeHurt, F.ShakeHurt);
+	BS_EQ("Pivot de visée", Loaded.AimOriginHeight, F.AimOriginHeight);
+	BS_EQ("Multiplicateur de dégâts", Loaded.DamageMult, F.DamageMult);
+	BS_EQ("Portée de l'épée", Loaded.SwordReachMult, F.SwordReachMult);
 	BS_PASS;
 }
 

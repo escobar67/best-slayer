@@ -28,6 +28,14 @@ namespace BSHitGeometry
 	BESTSLAYER_API bool WedgeHits(const FVector& OriginFeet, const FVector& Dir, float Reach, float HalfAngleDeg, float MinZ, float MaxZ,
 		const FVector& TargetFeet, float TargetRadius, float TargetHeight);
 
+	/**
+	 * Même secteur incliné vers le viseur de PitchDeg (positif = vers le haut) autour d'un axe horizontal passant à
+	 * PivotHeight au-dessus des pieds (`hit_query.gd > wedge_transform`, pitch et pivot_height). PitchDeg = 0 : WedgeHits.
+	 * La cible est testée en 9 points le long de son axe vertical.
+	 */
+	BESTSLAYER_API bool PitchedWedgeHits(const FVector& OriginFeet, const FVector& Dir, float Reach, float HalfAngleDeg, float MinZ, float MaxZ,
+		float PitchDeg, float PivotHeight, const FVector& TargetFeet, float TargetRadius, float TargetHeight);
+
 	/** Disque au sol (cylindre de hauteur Height posé sur les pieds). */
 	BESTSLAYER_API bool DiscHits(const FVector& CenterFeet, float Radius, float Height, const FVector& TargetFeet, float TargetRadius, float TargetHeight);
 

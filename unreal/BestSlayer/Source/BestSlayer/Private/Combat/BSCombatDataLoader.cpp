@@ -56,6 +56,38 @@ namespace
 			bOk = false;
 		}
 
+		void Bool(const TCHAR* Key, bool& Out)
+		{
+			bool V = false;
+			if (Obj.IsValid() && Obj->TryGetBoolField(Key, V))
+			{
+				Out = V;
+				return;
+			}
+			Errors->Add(FString::Printf(TEXT("%s : booléen « %s » absent"), *Where, Key));
+			bOk = false;
+		}
+
+		void Strings(const TCHAR* Key, TArray<FString>& Out)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+			if (!Obj.IsValid() || !Obj->TryGetArrayField(Key, Arr) || Arr == nullptr)
+			{
+				Errors->Add(FString::Printf(TEXT("%s : tableau « %s » absent"), *Where, Key));
+				bOk = false;
+				return;
+			}
+			Out.Reset();
+			for (const TSharedPtr<FJsonValue>& V : *Arr)
+			{
+				FString Text;
+				if (V.IsValid() && V->TryGetString(Text))
+				{
+					Out.Add(Text);
+				}
+			}
+		}
+
 		template <typename T>
 		void Array(const TCHAR* Key, TArray<T>& Out)
 		{
@@ -145,6 +177,8 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		FReader S = H.Child(TEXT("stats"));
 		S.Num(TEXT("move_speed"), Out.MoveSpeed);
 		S.Num(TEXT("dash_cooldown"), Out.DashCooldown);
+		S.Num(TEXT("max_health"), Out.MaxHealth);
+		S.Num(TEXT("armor"), Out.Armor);
 		bOk &= S.bOk;
 		bOk &= H.bOk;
 	}
@@ -174,6 +208,14 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		Assist.Num(TEXT("melee_snap_deg"), Out.MeleeSnapDeg);
 		Assist.Num(TEXT("melee_snap_range_m"), Out.MeleeSnapRangeM);
 		bOk &= Assist.bOk;
+		FReader Aim = C.Child(TEXT("aim"));
+		Aim.Num(TEXT("origin_height"), Out.AimOriginHeight);
+		bOk &= Aim.bOk;
+		FReader Sa = C.Child(TEXT("super_armor"));
+		Sa.Bool(TEXT("enabled"), Out.bSuperArmor);
+		Sa.Bool(TEXT("bosses_interrupt"), Out.bBossesInterrupt);
+		Sa.Strings(TEXT("interrupters"), Out.SuperArmorInterrupters);
+		bOk &= Sa.bOk;
 		bOk &= C.bOk;
 	}
 
@@ -184,12 +226,14 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		Ms.Int(TEXT("heavy"), Out.HitstopHeavyMs);
 		Ms.Int(TEXT("crit"), Out.HitstopCritMs);
 		Ms.Int(TEXT("finisher"), Out.HitstopFinisherMs);
+		Ms.Int(TEXT("hurt"), Out.HitstopHurtMs);
 		bOk &= Ms.bOk;
 		F.Int(TEXT("hitstop_budget_ms_per_s"), Out.HitstopBudgetMsPerS);
 		FReader Sh = F.Child(TEXT("shake"));
 		Sh.Num(TEXT("hit"), Out.ShakeHit);
 		Sh.Num(TEXT("crit"), Out.ShakeCrit);
 		Sh.Num(TEXT("finisher"), Out.ShakeFinisher);
+		Sh.Num(TEXT("hurt"), Out.ShakeHurt);
 		FReader K = Sh.Child(TEXT("kick"));
 		K.Num(TEXT("light_m"), Out.KickLightM);
 		K.Num(TEXT("crit_m"), Out.KickCritM);
@@ -216,6 +260,9 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		All.Child(TEXT("attack_speed_mult")).Num(TEXT("base"), Out.AttackSpeed);
 		All.Child(TEXT("crit_chance")).Num(TEXT("base"), Out.CritChance);
 		All.Child(TEXT("crit_damage")).Num(TEXT("base"), Out.CritDamage);
+		All.Child(TEXT("damage_mult")).Num(TEXT("base"), Out.DamageMult);
+		All.Child(TEXT("sword_reach_mult")).Num(TEXT("base"), Out.SwordReachMult);
+		All.Child(TEXT("knockback_resist")).Num(TEXT("base"), Out.KnockbackResist);
 		bOk &= All.bOk && St.bOk;
 	}
 

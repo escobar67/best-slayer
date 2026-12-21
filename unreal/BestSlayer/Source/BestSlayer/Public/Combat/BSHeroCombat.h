@@ -38,6 +38,8 @@ struct BESTSLAYER_API FBSCombatTickInput
 	FVector MoveDir = FVector(0, 0, 0);
 	/** Lacet visé (centre de l'écran), déjà aimanté par BSHitGeometry::MeleeSnapYaw si l'aide est active. */
 	float AimYawDeg = 0.f;
+	/** Tangage visé (degrés, positif = vers le haut) : les coups au corps à corps s'inclinent vers le viseur. */
+	float AimPitchDeg = 0.f;
 	bool bGrounded = true;
 	/** Position des pieds (m). */
 	FVector Position = FVector(0, 0, 0);
@@ -94,6 +96,8 @@ struct BESTSLAYER_API FBSCombatEventData
 	FVector To = FVector(0, 0, 0);
 	float Reach = 0.f;
 	float HalfAngleDeg = 0.f;
+	/** Inclinaison du secteur vers le viseur (degrés, positif = vers le haut), autour de la poitrine. */
+	float PitchDeg = 0.f;
 	/** Disque autour du héros au lieu d'un secteur (Moulinet, cible collée). */
 	bool bDisc = false;
 };
@@ -108,6 +112,37 @@ struct BESTSLAYER_API FBSHitSpec
 	float Knockback = 0.f;
 	EBSHitTag Tag = EBSHitTag::Combo;
 	bool bArea = false;
+};
+
+/** Coup d'un ennemi sur le héros, en unités du simulateur (m, m/s). */
+struct BESTSLAYER_API FBSIncomingHit
+{
+	/** Dégâts bruts, avant l'armure du héros. */
+	float Damage = 0.f;
+	/** Recul (m/s), loin de From. */
+	float Knockback = 0.f;
+	/** Origine du coup (m). */
+	FVector From = FVector(0, 0, 0);
+	/** Pieds du héros au moment du coup (m). */
+	FVector HeroPosition = FVector(0, 0, 0);
+	bool bPhysical = true;
+	/** Le coup coupe une attaque en cours malgré la super-armure (boss, ennemi de la liste, source inconnue). */
+	bool bInterrupts = true;
+};
+
+/** Ce que le coup reçu a produit (pour le rendu : éclair, son, gel, secousse). */
+struct BESTSLAYER_API FBSHurtResult
+{
+	/** PV retirés (0 si esquivé ou mort). */
+	int32 Taken = 0;
+	/** Coup ignoré : dash, percée, invulnérabilité après un coup. */
+	bool bEvaded = false;
+	/** Encaissé sous super-armure : dégâts sans recul ni interruption. */
+	bool bKeptAttack = false;
+	bool bStaggered = false;
+	bool bDied = false;
+	int32 HitstopMs = 0;
+	float Trauma = 0.f;
 };
 
 /** Origine d'une série de touches, pour choisir le palier de ressenti. */
@@ -139,6 +174,10 @@ public:
 	static constexpr float DiscHeight = 2.4f;
 	/** Hauteur de poitrine de la ruée (m) : `hero_rush.gd > process_strike`. */
 	static constexpr float LungeChestHeight = 0.9f;
+	/** Petit bond du héros blessé (m/s vers le haut) : `hero_hurt.gd > on_damage`, codé en dur côté Godot. */
+	static constexpr float HurtHopSpeed = 3.f;
+	/** Secousse quand la super-armure encaisse (× shake.hurt) : `hero_hurt.gd`, codé en dur côté Godot. */
+	static constexpr float SuperArmorTraumaFactor = 0.5f;
 
 	void Configure(const FBSCombatConfig& InConfig);
 	const FBSCombatConfig& GetConfig() const { return Config; }
@@ -163,13 +202,30 @@ public:
 	 */
 	FBSHitFeedback ReportHits(EBSHitSource Source, int32 Count, bool bAnyCrit);
 
+	/**
+	 * Coup d'un ennemi (`hero_hurt.gd > on_damage`, hors objets et PvP) : esquivé pendant l'invulnérabilité, sinon
+	 * armure (BSCombatMath::ResolveDamage), PV, puis soit super-armure (le coup en cours continue), soit recul,
+	 * petit bond, étourdissement et attaque coupée. Le recul part au tick suivant.
+	 */
+	FBSHurtResult ReceiveHit(const FBSIncomingHit& Hit);
+
+	/** Super-armure : vrai si un coup de ce type d'ennemi coupe l'attaque (`hero_hurt.gd > keeps_attack`). */
+	static bool Interrupts(const FBSCombatConfig& Config, const FString& EnemyId, bool bBoss);
+
+	/** Portée de la lame (attack.range × sword_reach_mult). */
+	float SwordReach() const { return Config.Range * Config.SwordReachMult; }
+
 	// --- Lecture (HUD, animation, tests) ---
 	bool IsAttacking() const { return bAttacking; }
 	bool IsDashing() const { return Dash.IsDashing(); }
 	bool IsLunging() const { return StrikeTicksLeft > 0; }
 	bool IsPlunging() const { return bPlunging; }
-	/** Invulnérable : dash, percée (GDD Combat, « percée invulnérable »). */
-	bool IsInvulnerable() const { return Dash.IsDashing() || StrikeTicksLeft > 0; }
+	/** Invulnérable : dash, percée (GDD Combat, « percée invulnérable »), juste après un coup reçu, mort. */
+	bool IsInvulnerable() const { return Dash.IsDashing() || StrikeTicksLeft > 0 || HurtTicks > 0 || bDead; }
+	bool IsDead() const { return bDead; }
+	bool IsStaggered() const { return StaggerTicks > 0; }
+	float GetHealth() const { return Health; }
+	float GetMaxHealth() const { return Config.MaxHealth; }
 	int32 ComboStep() const { return ComboStepIndex; }
 	bool IsFinisher() const;
 	bool IsMoulinet() const { return bMoulinet; }
@@ -184,7 +240,7 @@ public:
 	/** Prochain coup du combo si le joueur clique maintenant (curseur de visée). */
 	int32 NextStepPreview() const;
 
-	/** Réapparition : tout est remis à zéro. */
+	/** Réapparition : tout est remis à zéro, PV pleins. */
 	void Reset();
 
 private:
@@ -250,4 +306,13 @@ private:
 
 	int32 TicksSinceFloor = 0;
 	bool bJumpedSinceFloor = false;
+
+	float Health = 0.f;
+	bool bDead = false;
+	int32 HurtTicks = 0;
+	int32 StaggerTicks = 0;
+	bool bKnockPending = false;
+	bool bKnockHasDir = false;
+	FVector KnockVelocity = FVector(0, 0, 0);
+	float AimPitch = 0.f;
 };
