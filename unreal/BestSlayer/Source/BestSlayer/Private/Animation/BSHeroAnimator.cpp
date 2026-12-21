@@ -209,6 +209,14 @@ void FBSHeroAnimator::OnDashAttack(float WindupS, float HoldS)
 	KitSynced(EBSHeroAnim::DashAttack, WindupS, HoldS);
 }
 
+void FBSHeroAnimator::OnDashAttackEnd(float HoldS)
+{
+	if (!bDead && Current == Config.Get(EBSHeroAnim::DashAttack).Clip)
+	{
+		Lock = FMath::Min(Lock, HoldS);
+	}
+}
+
 void FBSHeroAnimator::OnDash()
 {
 	KitAction(EBSHeroAnim::Dash, Config.HoldDash);

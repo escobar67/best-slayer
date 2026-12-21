@@ -159,6 +159,8 @@ public:
 	void OnSwing(int32 Step, bool bMoulinet, float WindupS, float TotalS);
 	/** Attaque en dash (percée) : clip dédié calé sur l'impact, tenu HoldS. */
 	void OnDashAttack(float WindupS, float HoldS);
+	/** Fin de la percée côté jeu : le geste ne tient plus que HoldS (s) au plus. */
+	void OnDashAttackEnd(float HoldS);
 	void OnDash();
 	void OnJump();
 	void OnPlungeStart();
