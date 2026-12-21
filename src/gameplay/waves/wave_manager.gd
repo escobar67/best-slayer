@@ -42,6 +42,8 @@ const PvpWavePacer := preload("res://src/gameplay/pvp/pvp_wave_pacer.gd")
 const DEBORDEMENT_DIRECTOR := "res://src/gameplay/pvp/debordement_director.gd"
 const DEBORDEMENT_HUD := "res://src/ui/debordement_hud.gd"
 const DEBORDEMENT_MIRROR := "res://src/gameplay/pvp/debordement_mirror.gd"
+const MANCHES_DIRECTOR := "res://src/gameplay/pvp/manches_director.gd"
+const MANCHES_HUD := "res://src/ui/manches_hud.gd"
 const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const PracticeRules := preload("res://src/gameplay/match/practice_rules.gd")
 
@@ -181,6 +183,9 @@ var versus: Node
 var pacer: RefCounted
 ## Invité d'un Débordement en ligne (lot 10) : miroir du directeur (`debordement_mirror.gd`), rempli par l'hôte.
 var versus_mirror: Node
+## Manches de la Faille (PvP, GDD multijoueur-pvp.md D7) : directeur des manches (`manches_director.gd`) quand le mode
+## n'a pas de vagues (`arena_waves.json > modes.<mode>.no_waves`). Aussi rangé dans `versus` (écran de fin, pause).
+var rounds: Node
 
 
 func _ready() -> void:
@@ -431,6 +436,9 @@ func _assign_pvp_teams(party: Array[Node3D]) -> void:
 ## devant leurs Fanaux, branche la réapparition dans sa moitié et l'interface du mode. Les équipes sans joueur humain
 ## (bots seuls) envoient des monstres d'elles-mêmes (scène d'essai).
 func _setup_versus(party: Array[Node3D]) -> void:
+	if bool(mode_cfg.get("no_waves", false)):
+		_setup_rounds(party)
+		return
 	var layout_node := get_parent().get_node_or_null("DebordementLayout")
 	if layout_node == null or not Rng.is_authority():
 		return
@@ -462,6 +470,24 @@ func _setup_versus(party: Array[Node3D]) -> void:
 	var hud := CanvasLayer.new()
 	hud.set_script(load(DEBORDEMENT_HUD))
 	hud.set("director", versus)
+	get_parent().add_child(hud)
+
+
+## Manches de la Faille : crée le directeur des manches et son interface. Aucune vague : le directeur mène la partie
+## (boutique, manche, Faille, Braise) et fait sortir les monstres de la Faille par `spawn_pvp`.
+func _setup_rounds(_party: Array[Node3D]) -> void:
+	if not Rng.is_authority():
+		return
+	rounds = (load(MANCHES_DIRECTOR) as GDScript).new()
+	versus = rounds
+	get_parent().add_child(rounds)
+	rounds.call("setup", self, server)
+	var local := get_parent().get_node_or_null("Player") as Node3D
+	if local != null:
+		rounds.set("local_team", str(local.get("pvp_team")))
+	var hud := CanvasLayer.new()
+	hud.set_script(load(MANCHES_HUD))
+	hud.set("director", rounds)
 	get_parent().add_child(hud)
 
 
@@ -520,6 +546,12 @@ func _versus_spot(pos: Vector3) -> Vector3:
 ## Monstre du Débordement : sa moitié (il ne vise que les héros qui s'y trouvent), le calque des Brèches ouvertes (il ne
 ## passe pas), et pour un envoi : l'envoyeur, la part du prix (prime), le palier et le renfort de rattrapage.
 func _tag_versus_enemy(enemy: Node3D, entry: Dictionary) -> void:
+	if rounds != null:
+		# Manches de la Faille : monstre commun aux deux équipes (ni moitié ni calque de Brèche), barre sans rouge
+		var neutral := enemy.get_node_or_null(^"HealthBar3D")
+		if neutral != null and neutral.has_method("set_colors"):
+			neutral.call("set_colors", rounds.call("enemy_bar_colors", ""))
+		return
 	enemy.set_meta("pvp_zone", str(entry["_zone"]))
 	if enemy is CollisionObject3D:
 		(enemy as CollisionObject3D).collision_mask |= DebordementRules.ENEMY_ONLY_LAYER
@@ -735,6 +767,9 @@ func _enter(p: int) -> void:
 func _physics_process(delta: float) -> void:
 	if server == null or not _match_started or game_over or _replica or practice:
 		return   # Entraînement : ni vagues, ni horloge de partie ; les boss viennent du panneau
+	if rounds != null:
+		_advance_markers()   # Manches de la Faille : pas de vagues, seulement les monstres de la Faille annoncés
+		return
 	_phase_time += delta
 	if _check_schedule():
 		return
@@ -1901,6 +1936,8 @@ func _open_practice_panel() -> void:
 
 ## Écouteur XP (GDD Combat R11 : killed → butin d'XP). Serveur seul.
 func _on_combat_killed(victim: Object, _killer: Object) -> void:
+	if rounds != null:
+		return   # Manches de la Faille : le Gardien ne laisse ni XP ni butin (offres entre deux manches seulement)
 	if Rng.is_authority() and is_instance_valid(victim) and victim.has_method("drop_xp"):
 		victim.call("drop_xp")
 		if victim is Node3D and victim.get_parent() == self and not victim.is_in_group("boss"):

@@ -19,6 +19,7 @@ const ScriptedInput := preload("res://src/gameplay/player/scripted_input.gd")
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const PvpBotPilot := preload("res://src/gameplay/pvp/pvp_bot_pilot.gd")
+const ManchesBotPilot := preload("res://src/gameplay/pvp/manches_bot_pilot.gd")
 const SCRIPT_PATH := "res://src/gameplay/player/bot_driver.gd"
 
 ## Après MatchServer (-100), avant les héros (0).
@@ -124,17 +125,18 @@ func _pvp_frame() -> RefCounted:
 		return null
 	if not is_instance_valid(_pvp_director):
 		_pvp_director = get_tree().get_first_node_in_group(&"pvp_director")
-		if _pvp_director == null or not _pvp_director.has_method("breach_open"):
+		if _pvp_director == null or not (_pvp_director.has_method("breach_open") or _pvp_director.has_method("fighting")):
 			return null
 	if pvp_pilot == null:
-		pvp_pilot = PvpBotPilot.new()
+		# Manches de la Faille : pilote du duel en manches (`manches_bot_pilot.gd`) ; Débordement : pilote du Fanal
+		pvp_pilot = ManchesBotPilot.new() if _pvp_director.has_method("fighting") else PvpBotPilot.new()
 		Combat.events().damage_taken.connect(_on_damage_taken)
 	return pvp_pilot.call("next_frame", hero, server, _pvp_director)
 
 
 ## Coup reçu par le héros piloté : son auteur est donné au pilote PvP (riposte au héros adverse qui le frappe au boss).
 func _on_damage_taken(packet: RefCounted, target: Object) -> void:
-	if target == hero and pvp_pilot != null:
+	if target == hero and pvp_pilot != null and pvp_pilot.has_method("note_hit"):
 		pvp_pilot.call("note_hit", packet.get("source"))
 
 

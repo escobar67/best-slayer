@@ -83,6 +83,16 @@ const TEAM_MODES: Array[String] = ["solo", "coop", "pvp"]
 var respawn_point_provider: Callable
 ## Débordement : multiplicateur des délais de réapparition PvP (×1,5 en mort subite, GDD D2 R6).
 var pvp_respawn_mult := 1.0
+## Manches de la Faille (PvP, GDD multijoueur-pvp.md D7) : vrai = un héros mort reste à terre jusqu'à la fin de la
+## manche ; le directeur du mode le relève (`respawn_hero_now`). Faux partout ailleurs.
+var respawn_hold := false
+## Manches de la Faille : relèvement par un allié de la même équipe (réglages ReviveRules : time, radius, health,
+## invuln, hit_pause ; vide = aucun relèvement en PvP). Posé par `set_pvp_revive`.
+var _pvp_revive := {}
+## Manches de la Faille : vrai si le héros mort peut être relevé (budget de l'équipe, heure de la manche).
+var pvp_revive_gate: Callable
+## Faux = une montée de niveau ne réserve plus d'offre (Manches de la Faille : offres entre deux manches seulement).
+var level_offers := true
 ## Équipe gagnante de la partie de PvP finie (« » : nul, ou partie non décidée / hors PvP).
 var pvp_winner := ""
 ## Débordement : motif de la fin (« fanal », « timeout »), envoyé aux invités avec l'équipe gagnante (lot 10).
@@ -593,12 +603,15 @@ func _on_hero_died(hero: Node3D) -> void:
 		return
 	# Coop / PVP : une attente par emplacement, sans limite de vies (M1) ; la défaite est jugée en fin de tick (M2)
 	_clear_down(slot)
-	var seconds := respawn_seconds(hero)
+	var seconds := -1.0 if respawn_hold and team_mode == "pvp" else respawn_seconds(hero)
 	var entry := {"hero": hero, "ticks": ReviveRules.to_ticks(seconds) if seconds >= 0.0 else -1,
 		"pos": hero.global_position, "revive": {}, "marker": null}
 	if team_mode == "coop":
 		var duration := ReviveRules.duration_seconds(_revive_cfg, int(_revives_received.get(slot, 0)))
 		entry["revive"] = ReviveRules.new_state(ReviveRules.to_ticks(duration))
+		entry["marker"] = _spawn_marker(slot, hero.global_position)
+	elif team_mode == "pvp" and not _pvp_revive.is_empty() and (not pvp_revive_gate.is_valid() or bool(pvp_revive_gate.call(hero))):
+		entry["revive"] = ReviveRules.new_state(ReviveRules.to_ticks(float(_revive_cfg.get("time", 3.0))))
 		entry["marker"] = _spawn_marker(slot, hero.global_position)
 	_downs[slot] = entry
 	slot_down.emit(slot, seconds)
@@ -642,6 +655,37 @@ func _tick_downs() -> void:
 		hero_respawned.emit(hero)
 
 
+## Relève ou replace tout de suite `hero` en `at` (PV pleins, `invuln_s` s d'invulnérabilité) et retire son attente
+## de réapparition. Manches de la Faille : début de boutique et de manche (`manches_director.gd`). Serveur seul.
+func respawn_hero_now(hero: Node3D, at: Vector3, invuln_s: float) -> void:
+	if not Rng.is_authority() or not is_instance_valid(hero) or is_over():
+		return
+	var was_dead := bool(hero.get("_dead"))
+	_clear_down(slot_of_hero(hero))
+	hero.call("respawn", at, invuln_s)
+	if was_dead:
+		hero_respawned.emit(hero)
+
+
+## Manches de la Faille : active le relèvement en PvP avec `rcfg` (clés ReviveRules) ; {} le coupe.
+func set_pvp_revive(rcfg: Dictionary) -> void:
+	_pvp_revive = rcfg.duplicate()
+	_revive_cfg = ReviveRules.config(cfg)
+	for key: String in _pvp_revive:
+		_revive_cfg[key] = _pvp_revive[key]
+
+
+## Retire les stèles en cours (les héros restent à terre) : fin de la fenêtre de relèvement d'une manche.
+func drop_revives() -> void:
+	for slot: int in _downs.keys():
+		var entry: Dictionary = _downs[slot]
+		entry["revive"] = {}
+		var marker: Variant = entry.get("marker")
+		if marker is Node and is_instance_valid(marker):
+			(marker as Node).queue_free()
+		entry["marker"] = null
+
+
 ## Avance la stèle de l'emplacement `slot` d'un tick (ReviveRules.step) ; vrai si le héros vient d'être relevé :
 ## il revient SUR la stèle avec `revive.health` × PV max et `revive.invuln` s d'invulnérabilité (M3).
 func _step_revive(slot: int, entry: Dictionary) -> bool:
@@ -649,7 +693,10 @@ func _step_revive(slot: int, entry: Dictionary) -> bool:
 	var pos: Vector3 = entry["pos"]
 	var radius := float(_revive_cfg.get("radius", 2.5))
 	var in_radius: Array = []
+	var team: Variant = hero.get("pvp_team") if team_mode == "pvp" else null
 	for h in living_heroes():
+		if team != null and h.get("pvp_team") != team:
+			continue   # PvP : seul un allié relève
 		if h != hero and ReviveRules.in_range(h.global_position, pos, radius):
 			in_radius.append(slot_of_hero(h))
 	var st := ReviveRules.step(entry["revive"], in_radius, _hits_by_slot,
@@ -676,7 +723,7 @@ func _on_damage_taken(packet: RefCounted, target: Object) -> void:
 		var hurt := slot_of_hero(target as Node)
 		if hurt > 0:
 			_taken_by_slot[hurt] = int(_taken_by_slot.get(hurt, 0)) + maxi(int(packet.get("final_damage")), 0)
-	if team_mode != "coop" or is_over() or _downs.is_empty() or bool(packet.get("soft")):
+	if (team_mode != "coop" and _pvp_revive.is_empty()) or is_over() or _downs.is_empty() or bool(packet.get("soft")):
 		return
 	if not (target is Node3D) or not _heroes.has(target as Node3D):
 		return
@@ -736,6 +783,8 @@ func _reset_downs() -> void:
 	_hits_by_slot.clear()
 	_revive_lock_ticks = 0
 	_revive_cfg = ReviveRules.config(cfg)
+	for key: String in _pvp_revive:
+		_revive_cfg[key] = _pvp_revive[key]
 
 
 ## F6 : point de réapparition à ≥ 10 m de tout ennemi et ≥ 4 m de tout danger ; solo : le plus proche du centre.
@@ -1194,7 +1243,7 @@ func reserve_offer(slot: int, boss: bool = false, level: int = 0) -> int:
 ## Montée de niveau d'un héros inscrit : en coop / PVP, une offre de plus dans sa réserve (AM-01). Rien en solo (l'écran
 ## d'amélioration ouvre et tire tout de suite, comme avant).
 func _on_hero_leveled_up(level: int, hero: Node3D) -> void:
-	if is_solo():
+	if is_solo() or not level_offers:
 		return
 	reserve_offer(slot_of_hero(hero), false, level)
 

@@ -236,6 +236,7 @@
 			"enrage_start": 0,
 			"hard_cap": 0
 		},
+		"manches": {"label": "Manches de la Faille (PvP)", "_doc": "Mode PvP en manches (GDD multijoueur-pvp.md D7) : aucune vague, ni Faille d'événement, ni Autel, ni boss ; le directeur du mode (manches_director.gd) mène les manches et fait sortir quelques monstres de la Faille.", "final_wave": 999, "final_boss": "", "mid_boss_times": [], "final_boss_deadline": 0, "enrage_start": 0, "hard_cap": 0, "no_waves": true},
 		"debordement": {
 			"label": "Débordement (PvP)",
 			"_doc": "Mode PvP (GDD multijoueur-pvp.md D2 R2) : vagues à l'horloge, sans Faille, Autel ni boss de vague ; fin par les Fanaux (debordement_director.gd). Chaque vague est tirée une fois et posée en miroir dans les deux moitiés, au plus max_alive_per_half ennemis vivants par moitié.",

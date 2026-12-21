@@ -203,6 +203,13 @@ func _on_offer_reserved(slot: int, offer_id: int) -> void:
 	_open_band_if_dead.call_deferred()
 
 
+## Ouvre la réserve en bande si elle n'est pas vide et rien n'est ouvert (Manches de la Faille : début de boutique,
+## `manches_hud.gd`). Sans effet en solo.
+func open_reserve() -> void:
+	if not _open and not _solo() and _reserve_count() > 0:
+		_open_band()
+
+
 func _open_band_if_dead() -> void:
 	if not _open and _hero_dead() and _reserve_count() > 0:
 		_open_band()

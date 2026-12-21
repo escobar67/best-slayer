@@ -5339,3 +5339,132 @@ msgstr "{curse}  {s} s"
 
 msgid "pvp.msg.overflow_line"
 msgstr "Notre moitié déborde : notre Fanal perd des PV"
+
+msgid "manches.round_n"
+msgstr "Manche {n}"
+
+msgid "manches.fight"
+msgstr "Combattez"
+
+msgid "manches.shop"
+msgstr "Préparation"
+
+msgid "manches.shop_hint"
+msgstr "Choisissez vos offres avant la manche"
+
+msgid "manches.status_shop"
+msgstr "Les deux équipes s'équipent"
+
+msgid "manches.status_closing"
+msgstr "La Faille se referme"
+
+msgid "manches.status_overtime"
+msgstr "Prolongation : prenez la Braise"
+
+msgid "manches.rift_warn"
+msgstr "La Faille va se refermer"
+
+msgid "manches.rift_warn_sub"
+msgstr "Restez dans le cercle violet"
+
+msgid "manches.braise_lit"
+msgstr "La Braise s'allume"
+
+msgid "manches.braise_lit_sub"
+msgstr "Tenez le centre seuls pour gagner la manche"
+
+msgid "manches.braise"
+msgstr "Braise"
+
+msgid "manches.braise_contested"
+msgstr "Braise contestée"
+
+msgid "manches.braise_ours"
+msgstr "Nous prenons la Braise"
+
+msgid "manches.braise_theirs"
+msgstr "Ils prennent la Braise"
+
+msgid "manches.gardien"
+msgstr "Le Gardien sort de la Faille"
+
+msgid "manches.gardien_sub"
+msgstr "Achevez-le pour un bonus de dégâts"
+
+msgid "manches.gardien_ours"
+msgstr "Gardien abattu"
+
+msgid "manches.gardien_theirs"
+msgstr "Ils ont abattu le Gardien"
+
+msgid "manches.gardien_buff"
+msgstr "+{pct} % de dégâts pendant {s} s"
+
+msgid "manches.overtime"
+msgstr "Prolongation"
+
+msgid "manches.overtime_sub"
+msgstr "La Braise se prend en un éclair et ne retombe plus"
+
+msgid "manches.revived_ally"
+msgstr "Allié relevé"
+
+msgid "manches.revived_enemy"
+msgstr "Un adversaire est relevé"
+
+msgid "manches.match_point"
+msgstr "Balle de match"
+
+msgid "manches.match_point_us"
+msgstr "Une manche de la victoire"
+
+msgid "manches.match_point_them"
+msgstr "Ils sont à une manche de la victoire"
+
+msgid "manches.round_won"
+msgstr "Manche gagnée"
+
+msgid "manches.round_lost"
+msgstr "Manche perdue"
+
+msgid "manches.round_draw"
+msgstr "Manche nulle"
+
+msgid "manches.reason.elimination"
+msgstr "Équipe adverse éliminée"
+
+msgid "manches.reason.wipe"
+msgstr "Les deux équipes sont tombées"
+
+msgid "manches.reason.braise"
+msgstr "La Braise est prise"
+
+msgid "manches.reason.timeout"
+msgstr "Fin de la prolongation : la vie restante tranche"
+
+msgid "menu.manches"
+msgstr "Manches de la Faille (2v2)"
+
+msgid "menu.manches_hint"
+msgstr "2 contre 2 en manches courtes. Première équipe à 4 manches gagnées."
+
+msgid "pvp.end.rounds"
+msgstr "Manches %d / %d"
+
+msgid "pvp.end.rounds_line"
+msgstr "Éliminations %d  ·  Braises prises %d  ·  Fins de prolongation %d"
+
+msgid "pvp.end.reason.rounds_won"
+msgstr "Votre équipe remporte les manches."
+
+msgid "pvp.end.reason.rounds_lost"
+msgstr "L'équipe adverse remporte les manches."
+
+msgid "pvp.end.reason.rounds_draw"
+msgstr "Les deux équipes sont à égalité."
+
+msgid "Manches de la Faille (PvP)"
+msgstr "Manches de la Faille (PvP)"
+
+msgid "manches.score_line"
+msgstr "{a} – {b}"

@@ -33,7 +33,7 @@ static func title_key(res: String) -> String:
 
 ## Clé de la raison (`reason` du directeur : « fanal », « timeout », « abandoned ») selon le résultat du poste.
 static func reason_key(res: String, reason: String) -> String:
-	if reason in ["fanal", "timeout"]:
+	if reason in ["fanal", "timeout", "rounds"]:
 		return "pvp.end.reason.%s_%s" % [reason, res]
 	if reason in ["abandon", "abandoned"]:
 		return "pvp.end.reason.abandoned"
@@ -73,6 +73,9 @@ static func build(winner: String, reason: String, sudden: bool, local_team: Stri
 	var pct := fanal_texts(float((teams.get(local_team, {}) as Dictionary).get("fanal", 0.0)),
 		float((teams.get(other, {}) as Dictionary).get("fanal", 0.0)))
 	var best := best_values(players)
+	# Manches de la Faille (GDD multijoueur-pvp D7) : manches gagnées au lieu du Fanal, pas de colonne « dégâts au Fanal »
+	var manches := (teams.get(local_team, {}) as Dictionary).has("rounds")
+	var columns: Array = COLUMNS.filter(func(c: String) -> bool: return not (manches and c == "fanal_damage"))
 	var out_teams: Array = []
 	for i in order.size():
 		var team: String = order[i]
@@ -92,11 +95,19 @@ static func build(winner: String, reason: String, sudden: bool, local_team: Stri
 					(row["best"] as Array).append(col)
 			rows.append(row)
 		rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["slot"]) < int(b["slot"]))
-		out_teams.append({"id": team, "mine": team == local_team, "won": winner == team,
+		var entry := {"id": team, "mine": team == local_team, "won": winner == team,
 			"name": _t("pvp.team.mine") if team == local_team else _t("pvp.team.theirs"),
 			"fanal": clampf(float(t.get("fanal", 0.0)), 0.0, 1.0), "fanal_text": str(pct[i]),
 			"spent": int(t.get("spent", 0)), "sends": int(t.get("sends", 0)), "bosses": int(t.get("bosses", 0)),
-			"players": rows})
+			"players": rows, "columns": columns}
+		if manches:
+			var need := maxi(int(t.get("need", 4)), 1)
+			entry["rounds"] = int(t.get("rounds", 0))
+			entry["need"] = need
+			entry["fanal"] = clampf(float(entry["rounds"]) / float(need), 0.0, 1.0)   # jauge : manches gagnées
+			for key: String in ["elimination", "braise", "timeout"]:
+				entry[key] = int(t.get(key, 0))
+		out_teams.append(entry)
 	return {"result": res, "winner": winner, "reason_id": reason, "title": _t(title_key(res)),
 		"reason": reason_text(res, reason, sudden),
 		"time": _t("pvp.end.time") % CombatHudModel.format_clock(time_s), "teams": out_teams}
@@ -117,9 +128,13 @@ static func best_values(players: Array) -> Dictionary:
 
 ## Libellé du Fanal d'une équipe : « Fanal 62 % ».
 static func fanal_line(team: Dictionary) -> String:
+	if team.has("rounds"):
+		return _t("pvp.end.rounds") % [int(team["rounds"]), int(team.get("need", 4))]   # « Manches 4 / 4 »
 	return _t("pvp.end.fanal") % str(team.get("fanal_text", "0"))
 
 
 ## Ligne d'équipe : « Rancune dépensée 140  ·  Envois 6  ·  Boss communs 1 ».
 static func team_line(team: Dictionary) -> String:
+	if team.has("rounds"):
+		return _t("pvp.end.rounds_line") % [int(team.get("elimination", 0)), int(team.get("braise", 0)), int(team.get("timeout", 0))]
 	return _t("pvp.end.team_line") % [int(team.get("spent", 0)), int(team.get("sends", 0)), int(team.get("bosses", 0))]

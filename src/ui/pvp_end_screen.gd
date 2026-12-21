@@ -76,6 +76,11 @@ static func gather(director: Node, server: Node, roster: Array, server_result :=
 		var t: Dictionary = stats.call("team", team) if stats != null else {}
 		var f: Node = director.call("fanal", team)
 		t["fanal"] = float(f.call("ratio")) if is_instance_valid(f) else 0.0
+		if director.has_method("rounds_won"):
+			# Manches de la Faille : manches gagnées, et comment (élimination, Braise, fin de prolongation)
+			t["rounds"] = int(director.call("rounds_won", team))
+			t["need"] = int((director.get("cfg") as Dictionary).get("rounds_to_win", 4))
+			t.merge((director.get("round_wins") as Dictionary).get(team, {}), true)
 		teams[team] = t
 	var decided := bool(director.get("finished"))
 	return Model.build(str(director.get("winner")), str(director.get("end_reason")) if decided else server_reason,
@@ -236,7 +241,8 @@ func _team_panel(team: Dictionary) -> Control:
 	Parts.rule(box, 0.35)
 	var grid := GridContainer.new()
 	grid.name = "Players"
-	grid.columns = 1 + Model.COLUMNS.size()
+	var columns: Array = team.get("columns", Model.COLUMNS)
+	grid.columns = 1 + columns.size()
 	grid.add_theme_constant_override("h_separation", int(_num("col_gap_px", 10)))
 	grid.add_theme_constant_override("v_separation", 8)
 	box.add_child(grid)
@@ -245,7 +251,7 @@ func _team_panel(team: Dictionary) -> Control:
 	var head_player := Parts.label(grid, tr("pvp.end.col_player"), small, Parts.INK_DIM)
 	head_player.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head_player.size_flags_vertical = Control.SIZE_SHRINK_END
-	for col: String in Model.COLUMNS:
+	for col: String in columns:
 		_right(Parts.label(grid, tr(str(HEADERS[col])), small, Parts.INK_DIM))
 	for p: Dictionary in team.get("players", []):
 		var color := Parts.INK if bool(p.get("is_local", false)) else Color(Parts.INK, 0.82)
@@ -256,7 +262,7 @@ func _team_panel(team: Dictionary) -> Control:
 		Parts.label(cell, str(p.get("name", "")), px, color)
 		if str(p.get("who", "")) != "":
 			Parts.label(cell, str(p.get("who", "")), small, Parts.INK_DIM)
-		for col: String in Model.COLUMNS:
+		for col: String in columns:
 			var best := (p.get("best", []) as Array).has(col)
 			var value := Parts.label(grid, str(int(p.get(col, 0))), px, Parts.GOLD_LIGHT if best else color)
 			value.name = "%s_%d" % [col, int(p.get("slot", 0))]

@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-20 (Claude, fil « Créer le mode PvP Manches de la Faille ») : **nouveau mode PvP « Manches de la Faille »**
+  (choix de Juan David, en plus du Débordement, gardé tel quel). 2v2 en manches courtes dans la cour de La Fonderie,
+  première équipe à 4 : Faille qui se referme (rideau violet `fx_faille_curtain.gdshader`), Braise au centre
+  (`braise_centre.gd`), un relèvement d'allié par manche, Gardien élite neutre (+15 % de dégâts), prolongation, offres
+  entre les manches (pas d'offre de niveau ni d'XP). Valeurs revues par un game designer et un concepteur de systèmes
+  extérieurs. Règles `manches_rules.gd`, directeur `manches_director.gd`, bots `manches_bot_pilot.gd`, HUD
+  `manches_hud.gd`, arène `src/levels/pvp/manches_arena.tscn` (F6 = 2v2 local avec 3 bots), entrée « Manches de la
+  Faille (2v2) » à l'accueil (même salon, `MatchSettings.pvp_mode`), écran de fin PvP avec les manches. MatchServer :
+  `respawn_hold`, `respawn_hero_now`, `set_pvp_revive`, `drop_revives`, `level_offers`. GDD `multijoueur-pvp.md` D7.
+  Tests `manches_rules_test.gd`, `manches_arena_test.gd` ; captures `tools/qa/capture_manches.gd` →
+  `production/qa/evidence/manches/`. data_version 288. Pas encore en ligne (invité réseau).
 - 2026-12-20 (Claude, même fil, 2e retour) : **portes aussi à l'intérieur de l'arène** (« un peu partout », pas
   seulement au bord). 5 à 8 points de porte intérieurs par carte (Cour 8, Radôme 6, Fonderie 5), choisis par
   `tools/qa/probe_gate_points.gd` (sol libre, hors îlots, socles et départ du héros). Tirage (`WaveGates.pick`) : pas à
