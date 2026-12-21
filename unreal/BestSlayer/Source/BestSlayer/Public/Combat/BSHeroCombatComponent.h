@@ -98,6 +98,10 @@ struct BESTSLAYER_API FBSHeroHurtInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bKeptAttack = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bStaggered = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bDied = false;
+	/** Brûlure continue (Coulée) : lueur orange seulement, pas d'éclair rouge ni de son « hurt ». */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bSoft = false;
+	/** Étiquette de l'attaque reçue (hook, pilon, shockwave, furnace…) : son et réaction. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") FName Tag;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float Health = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float MaxHealth = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") TObjectPtr<AActor> Source = nullptr;

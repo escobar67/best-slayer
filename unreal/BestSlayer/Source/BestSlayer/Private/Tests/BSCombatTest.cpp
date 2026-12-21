@@ -729,6 +729,41 @@ BS_TEST(FBSCombatHurtSuperArmorTest, "BestSlayer.Combat.Hurt.SuperArmorKeepsComb
 	BS_PASS;
 }
 
+BS_TEST(FBSCombatHurtSoftTest, "BestSlayer.Combat.Hurt.SoftBurnHurtsWithoutReaction")
+{
+	// Brûlure continue (Coulée du Contremaître) : `hero_hurt.gd > on_damage`, branche `soft`
+	FBody B;
+	B.Attack();
+	B.Run(2);
+	FBSIncomingHit Burn = BSCombatTestUtil::EnemyHit(15.f, true);
+	Burn.bSoft = true;
+	const FBSHurtResult R = B.Combat.ReceiveHit(Burn);
+	BS_EQ("Dégâts après armure", R.Taken, BSCombatMath::ResolveDamage(15.f, 1.f, false, 1.f, 0.f, 10.f, true));
+	BS_FALSE("Pas d'étourdissement", R.bStaggered);
+	BS_FALSE("Pas d'attaque coupée", R.bCancelledAttack);
+	BS_TRUE("Le coup continue", B.Combat.IsAttacking());
+	BS_EQ("Pas de gel", R.HitstopMs, 0);
+	BS_NEAR("Pas de secousse", R.Trauma, 0.0, 1e-6);
+	BS_FALSE("Pas d'invulnérabilité après coup", B.Combat.IsInvulnerable());
+	B.Step();
+	BS_NEAR("Pas de recul", B.Vel.X, 0.0, 1e-4);
+	BS_TRUE("La brûlure suivante blesse aussi", B.Combat.ReceiveHit(Burn).Taken > 0);
+	BS_TRUE("Un vrai coup juste après n'est pas esquivé", B.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(10.f)).Taken > 0);
+
+	FBody C; // en dash : esquivée, mais jamais « lue »
+	C.DashPress();
+	const FBSHurtResult R2 = C.Combat.ReceiveHit(Burn);
+	BS_TRUE("Esquivée en dash", R2.bEvaded);
+	BS_FALSE("Pas d'esquive lue sur une brûlure", R2.bReadDodge);
+	BS_TRUE("Le coup suivant peut encore être lu", C.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(10.f)).bReadDodge);
+
+	FBody D; // une brûlure peut tuer
+	FBSIncomingHit Lethal = Burn;
+	Lethal.Damage = 500.f;
+	BS_TRUE("Brûlure mortelle", D.Combat.ReceiveHit(Lethal).bDied);
+	BS_PASS;
+}
+
 #ifndef BS_CLOUD_TESTS
 #include "Combat/BSCombatDataLoader.h"
 #include "Dom/JsonObject.h"

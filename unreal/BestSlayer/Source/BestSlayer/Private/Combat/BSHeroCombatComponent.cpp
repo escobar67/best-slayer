@@ -562,6 +562,7 @@ float UBSHeroCombatComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	Hit.HeroPosition = FeetMeters();
 	Hit.bPhysical = Packet.DamageType.IsNone() || Packet.DamageType == FName(TEXT("physique"));
 	Hit.bInterrupts = FBSHeroCombat::Interrupts(Config, EnemyId, Source && Source->ActorHasTag(TEXT("Boss")));
+	Hit.bSoft = Packet.bSoft;
 	const FBSHurtResult R = Combat.ReceiveHit(Hit);
 
 	if (R.Taken > 0)
@@ -590,6 +591,8 @@ float UBSHeroCombatComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.bKeptAttack = R.bKeptAttack;
 		Info.bStaggered = R.bStaggered;
 		Info.bDied = R.bDied;
+		Info.bSoft = R.bSoft;
+		Info.Tag = Packet.Tag;
 		Info.Health = Combat.GetHealth();
 		Info.MaxHealth = Combat.GetMaxHealth();
 		Info.Source = Source;

@@ -135,6 +135,9 @@ struct BESTSLAYER_API FBSIncomingHit
 	bool bPhysical = true;
 	/** Le coup coupe une attaque en cours malgré la super-armure (boss, ennemi de la liste, source inconnue). */
 	bool bInterrupts = true;
+	/** Coup doux (brûlure continue, Coulée du Contremaître) : dégâts seuls, sans recul, interruption, gel, secousse
+	 *  ni invulnérabilité après coup ; jamais une esquive lue (`hero_hurt.gd > on_damage`, `HeroKit.is_read_dodge`). */
+	bool bSoft = false;
 };
 
 /** Ce que le coup reçu a produit (pour le rendu : éclair, son, gel, secousse). */
@@ -153,6 +156,8 @@ struct BESTSLAYER_API FBSHurtResult
 	/** Le coup reçu a coupé une attaque ou un dash en cours (à signaler à l'animation). */
 	bool bCancelledAttack = false;
 	bool bCancelledDash = false;
+	/** Coup doux encaissé (brûlure) : lueur orange côté rendu, sans réaction. */
+	bool bSoft = false;
 	int32 HitstopMs = 0;
 	float Trauma = 0.f;
 };

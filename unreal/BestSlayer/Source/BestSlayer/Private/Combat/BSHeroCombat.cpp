@@ -756,7 +756,7 @@ FBSHurtResult FBSHeroCombat::ReceiveHit(const FBSIncomingHit& Hit)
 		// Esquive lue (`hero_hurt.gd > on_hit_evaded`) : seulement pendant le dash ou la percée qui le prolonge,
 		// une fois par dash ; le dash redevient prêt peu après la fin du dash, le prochain coup est renforcé
 		const bool bDodging = Dash.IsDashing() || (StrikeTicksLeft > 0 && Special == ESpecial::Dash);
-		if (Config.bReadDodge && bDodging && !bReadThisDash)
+		if (Config.bReadDodge && bDodging && !bReadThisDash && !Hit.bSoft)
 		{
 			bReadThisDash = true;
 			const int32 DashLeft = Dash.IsDashing() ? Dash.TicksLeft : 0;
@@ -775,12 +775,17 @@ FBSHurtResult FBSHeroCombat::ReceiveHit(const FBSIncomingHit& Hit)
 		return R;
 	}
 	R.Taken = Final;
+	R.bSoft = Hit.bSoft;
 	Health = FMath::Max(Health - static_cast<float>(Final), 0.f);
-	HurtTicks = Config.HurtIframesTicks;
 
-	if (bAttacking && !Hit.bInterrupts)
+	if (Hit.bSoft)
+	{
+		// Coup doux (brûlure continue) : les PV seulement, aucune réaction ni invulnérabilité (`hero_hurt.gd > on_damage`)
+	}
+	else if (bAttacking && !Hit.bInterrupts)
 	{
 		// Super-armure du combo : le coup blesse sans couper l'enchaînement
+		HurtTicks = Config.HurtIframesTicks;
 		R.bKeptAttack = true;
 		R.Trauma = Config.ShakeHurt * SuperArmorTraumaFactor;
 	}
@@ -793,6 +798,7 @@ FBSHurtResult FBSHeroCombat::ReceiveHit(const FBSIncomingHit& Hit)
 		const FVector Dir = bKnockHasDir ? Flat.GetSafeNormal() : FVector(0, 0, 0);
 		KnockVelocity = FVector(Dir.X * Speed, Dir.Y * Speed, HurtHopSpeed);
 		bKnockPending = true;
+		HurtTicks = Config.HurtIframesTicks;
 		StaggerTicks = FMath::Max(StaggerTicks, Config.HurtStaggerTicks);
 		R.bCancelledAttack = bAttacking;
 		CancelAttack();
