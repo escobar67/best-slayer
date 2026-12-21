@@ -40,3 +40,31 @@ powershell -ExecutionPolicy Bypass -File unreal\tools\build-and-test.ps1
 ```
 
 Puis ouvrir `unreal\BestSlayer\BestSlayer.uproject`.
+
+## Modèles 3D (étape 2)
+
+Les 5 modèles de la tranche (`tools/models.json`) : le **Fantassin du jeu** (modèle Tripo, épée, lames et 53 clips,
+exporté depuis la scène Godot `chr_fantassin_tripo.tscn` par `tools/export_fantassin_glb.gd` ; l'ancien
+`chr_fantassin_anim.glb` n'est qu'un repli de dépannage), Faucheur, Tank, Pétard et Contremaître (GLB Tripo du jeu).
+
+| Étape | Commande (racine du clone, éditeur Unreal fermé) | Sortie |
+|---|---|---|
+| 1. Préparer | `powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1` | `BestSlayer\SourceArt\` (hors Git) |
+| 2. Importer + contrôler | `UnrealEditor-Cmd.exe <uproject> -run=pythonscript -script=<abs>\unreal\tools\import_models.py -unattended -stdout` | `/Game/BestSlayer/Models/…`, `Saved\import-modeles.json` |
+| 3. Matériaux | même commande avec `setup_materials.py` | `M_BS_Personnage`, `MI_<modèle>_<slot>`, `Saved\materiaux-modeles.json` |
+| 4. Captures | `UnrealEditor.exe <uproject> -ExecutePythonScript=<abs>\unreal\tools\capture_models.py` | `Saved\Captures\modeles\*.png` |
+
+Règles :
+- **Échelle** : assets à l'échelle 1 du GLB (1 m glTF = 100 cm). L'échelle du jeu (`models.json > game_scale` :
+  `stature.scale` du héros, `contremaitre.model.scale` = 3,15) est appliquée par le code au composant, jamais
+  dans l'asset : une seule source, les JSON.
+- **Pivot** aux pieds (bas du maillage à z = 0), contrôlé à ±2 cm ; **hauteur** contrôlée à ±5 %.
+- **Clips** : `required_clips` = ceux que le jeu joue ; noms du Fantassin `<bibliothèque>__<clip>` et
+  correspondance pièce du kit → clip dans `SourceArt\characters\chr_fantassin_tripo_jeu.clips.json`
+  (durées, boucles, instant d'impact).
+- **Matériaux** : `M_BS_Personnage` (PBR glTF + réglages du rendu Godot : saturation, teinte, luminosité,
+  lueur, liseré, échelles rugosité/métal). Les valeurs viennent des blocs `look` des JSON : relancer
+  `setup_materials.py` après un changement.
+- Non porté (à refaire côté Unreal) : chaîne vivante du Contremaître (`chaine_vivante.gd`, SpringBone),
+  bras sous la cape et réaction au coup du Fantassin (modificateurs d'os Godot), variété de foule
+  (`feedback.json > crowd_variety`).
