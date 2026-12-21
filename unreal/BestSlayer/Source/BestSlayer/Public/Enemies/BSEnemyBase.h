@@ -3,6 +3,7 @@
 #include "Combat/BSHittable.h"
 #include "CoreMinimal.h"
 #include "Data/BSGameDataTypes.h"
+#include "Enemies/BSEnemyBrains.h"
 #include "Enemies/BSEnemyRules.h"
 #include "GameFramework/Character.h"
 #include "BSEnemyBase.generated.h"
@@ -10,13 +11,26 @@
 class UMaterialInstanceDynamic;
 struct FBSEnemyHitPacket;
 
+/** Hasard des cerveaux branché sur le flux d'IA d'un ennemi (graine posée par les vagues : parties rejouables). */
+class FBSStreamDice final : public IBSEnemyDice
+{
+public:
+	explicit FBSStreamDice(FRandomStream& InStream) : Stream(InStream) {}
+	virtual float Range(float Lo, float Hi) override { return Stream.FRandRange(Lo, Hi); }
+	virtual bool Chance(float P) override { return Stream.FRand() < P; }
+
+private:
+	FRandomStream& Stream;
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyPhaseChanged, ABSEnemyBase*, Enemy, EBSEnemyPhase, NewPhase);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyDied, ABSEnemyBase*, Enemy, bool, bKilledByHero);
 
 /**
  * Base des ennemis de la mini-version (GDD IA ennemie ; repris de enemy_base.gd).
  * L'IA avance à pas fixes de 1/60 s (comme le jeu Godot) : mêmes durées en ticks, résultat indépendant des images/s.
- * Chaque type (Faucheur, Tank, Pétard) ne décide que QUAND changer de phase, dans Think.
+ * Chaque type (Faucheur, Tireur, Tank, Pétard) décide dans un cerveau en logique pure (BSEnemyBrains.h, testé dans
+ * le cloud) ; l'acteur le fait tourner (RunBrain) et joue ses actions (PerformAction : bond, cône, explosion, tir).
  * Les valeurs viennent de enemies.json (UBSGameDataSubsystem) ; les unités du JSON (m, m/s) sont converties en cm.
  * Présentation (animations, VFX, sons) : événements OnPhaseChanged / BP_OnTelegraph, branchés dans les Blueprints.
  */
@@ -85,6 +99,21 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+
+	/**
+	 * Fait tourner le cerveau du type pour ce pas : perception → Step → orientation, télégraphe, phases, action.
+	 * Renvoie la vitesse voulue (cm/s) ; à appeler depuis Think.
+	 */
+	FVector RunBrain(FBSEnemyBrain& Brain, float Dt);
+
+	/** Action décidée par le cerveau (bond, cône, explosion, tir), jouée après le premier changement de phase. */
+	virtual void PerformAction(const FBSEnemyIntent& Intent) {}
+
+	/** Le reste de l'intention propre au type (tics de mèche du Pétard…), après les phases et l'action. */
+	virtual void OnIntent(const FBSEnemyIntent& Intent) {}
+
+	/** Ligne de vue vers la cible pour le cerveau (Tireur) ; relevée aux pas de décision seulement (R5). */
+	virtual bool SenseLineOfSight(bool bDecisionTick) { return true; }
 
 	/** Lecture des champs propres au type (Numbers de FBSEnemyData). */
 	virtual void SetupFromData(const FBSEnemyData& InData) {}

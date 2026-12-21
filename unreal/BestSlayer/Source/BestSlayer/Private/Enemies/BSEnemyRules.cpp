@@ -18,6 +18,11 @@ bool BSEnemyRules::CanTransition(EBSEnemyPhase From, EBSEnemyPhase To)
 	return false;
 }
 
+bool BSEnemyRules::Reached(float Elapsed, float Duration)
+{
+	return Elapsed + 1e-4f >= Duration;
+}
+
 bool BSEnemyRules::IsActing(EBSEnemyPhase Phase)
 {
 	return Phase == EBSEnemyPhase::Move || Phase == EBSEnemyPhase::Windup
@@ -62,6 +67,13 @@ float BSEnemyRules::ShieldMultiplier(const FVector& Forward, const FVector& ToSo
 	}
 	const float AngleDeg = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(F.GetSafeNormal(), T.GetSafeNormal()), -1.f, 1.f)));
 	return AngleDeg <= HalfAngleDeg ? 1.f - Reduction : 1.f;
+}
+
+bool BSEnemyRules::InWedge(const FVector& Forward, const FVector& ToTarget, float Reach, float HalfAngleDeg)
+{
+	const FVector F = FVector(Forward.X, Forward.Y, 0.f).GetSafeNormal();
+	const FVector T(ToTarget.X, ToTarget.Y, 0.f);
+	return T.Size() <= Reach && FVector::DotProduct(T.GetSafeNormal(), F) >= FMath::Cos(FMath::DegreesToRadians(HalfAngleDeg));
 }
 
 bool BSEnemyRules::PetardExplodesOnDeath(bool bFuseLit, bool bKilledByDamage)

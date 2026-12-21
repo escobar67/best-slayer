@@ -116,7 +116,7 @@ void ABSEnemyBase::StepAI(float Dt)
 	switch (Phase)
 	{
 	case EBSEnemyPhase::Spawn:
-		if (PhaseTime >= AI.SpawnTime)
+		if (BSEnemyRules::Reached(PhaseTime, AI.SpawnTime))
 		{
 			SetPhase(EBSEnemyPhase::Move);
 		}
@@ -157,6 +157,56 @@ bool ABSEnemyBase::SetPhase(EBSEnemyPhase NewPhase)
 	OnPhaseEntered(NewPhase);
 	OnPhaseChanged.Broadcast(this, NewPhase);
 	return true;
+}
+
+FVector ABSEnemyBase::RunBrain(FBSEnemyBrain& Brain, float Dt)
+{
+	Brain.AI.PrepJitter = AI.PrepJitter;
+	Brain.AI.MinTelegraph = AI.MinTelegraph;
+
+	FBSEnemySense Sense;
+	Sense.Phase = Phase;
+	Sense.PhaseTime = PhaseTime;
+	Sense.bHasTarget = HasTarget();
+	Sense.ToTarget = TargetOffset();
+	Sense.Forward = Forward();
+	Sense.bDecisionTick = IsDecisionTick();
+	Sense.bLineOfSight = Sense.bHasTarget ? SenseLineOfSight(Sense.bDecisionTick) : true;
+	Sense.MoveSpeed = MoveSpeedCm;
+	Sense.Recover = Data.Recover;
+
+	FBSStreamDice Dice(Rng);
+	const FBSEnemyIntent Intent = Brain.Step(Sense, Dt, Dice);
+
+	if (!Intent.FaceDir.IsNearlyZero())
+	{
+		Face(Intent.FaceDir, Dt * Intent.FaceRate);
+	}
+	if (Intent.bSetTelegraph)
+	{
+		SetTelegraph(Intent.Telegraph);
+	}
+	// Ordre du jeu Godot : première phase, action, phases suivantes (Tireur : Active → tir → Récupération).
+	bool bActed = Intent.Action == EBSEnemyAction::None;
+	for (int32 i = 0; i < Intent.NumPhases && !IsDead(); ++i)
+	{
+		SetPhase(Intent.Phases[i]);
+		if (!bActed)
+		{
+			bActed = true;
+			PerformAction(Intent);
+		}
+	}
+	if (!bActed && !IsDead())
+	{
+		PerformAction(Intent);
+	}
+	OnIntent(Intent);
+	if (Intent.bDie)
+	{
+		Die(false);
+	}
+	return Intent.Velocity;
 }
 
 float ABSEnemyBase::PrepTime(float Base)
@@ -335,7 +385,6 @@ int32 ABSEnemyBase::WedgeHeroes(float ReachCm, float HalfAngleDeg, float Damage,
 	GetWorld()->OverlapMultiByObjectType(Overlaps, Center, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
 		FCollisionShape::MakeSphere(ReachCm), Params);
 	const FVector Fwd = Forward();
-	const float CosHalf = FMath::Cos(FMath::DegreesToRadians(HalfAngleDeg));
 	TSet<AActor*> Done;
 	int32 Count = 0;
 	for (const FOverlapResult& Overlap : Overlaps)
@@ -346,8 +395,7 @@ int32 ABSEnemyBase::WedgeHeroes(float ReachCm, float HalfAngleDeg, float Damage,
 			continue;
 		}
 		Done.Add(Actor);
-		const FVector To = Flat(Actor->GetActorLocation() - Center);
-		if (To.Size() <= ReachCm && FVector::DotProduct(To.GetSafeNormal(), Fwd) >= CosHalf)
+		if (BSEnemyRules::InWedge(Fwd, Actor->GetActorLocation() - Center, ReachCm, HalfAngleDeg))
 		{
 			Count += HitHero(Actor, Damage, KnockbackMS, Center, false) > 0.f ? 1 : 0;
 		}

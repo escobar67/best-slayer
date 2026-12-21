@@ -8,12 +8,17 @@
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
+#include <type_traits>
 #include <set>
 #include <string>
 #include <vector>
 
 #define BESTSLAYER_API
 #define TEXT(x) x
+using TCHAR = char;
+// Macros de réflexion d'Unreal : sans effet ici (les en-têtes .generated.h du cloud sont des fichiers vides du shim).
+#define UENUM(...)
+#define UMETA(...)
 
 /** Chaîne minimale (FString d'Unreal) : juste ce que la logique de combat utilise. */
 class FString
@@ -41,6 +46,13 @@ struct FMath
 	template <typename T> static T Max(T A, T B) { return A > B ? A : B; }
 	template <typename T> static T Min(T A, T B) { return A < B ? A : B; }
 	template <typename T> static T Clamp(T V, T Lo, T Hi) { return V < Lo ? Lo : (V > Hi ? Hi : V); }
+	// Unreal accepte float et double mélangés (surcharges LWC) : même chose ici, au type commun.
+	template <typename A, typename B, typename C> static auto Clamp(A V, B Lo, C Hi) -> std::common_type_t<A, B, C>
+	{
+		using T = std::common_type_t<A, B, C>;
+		const T X = V, L = Lo, H = Hi;
+		return X < L ? L : (X > H ? H : X);
+	}
 	template <typename T> static T Abs(T V) { return V < 0 ? -V : V; }
 	template <typename T> static T Square(T V) { return V * V; }
 	static int32 RoundToInt(float V) { return static_cast<int32>(std::floor(V + 0.5f)); }
@@ -79,6 +91,7 @@ struct FVector
 	FVector GetSafeNormal() const { const double S = Size(); return S < 1e-8 ? FVector() : *this / S; }
 	FVector GetSafeNormal2D() const { return FVector(X, Y, 0).GetSafeNormal(); }
 	FVector GetClampedToMaxSize(double M) const { const double S = Size(); return S > M && S > 0 ? *this * (M / S) : *this; }
+	static double DotProduct(const FVector& A, const FVector& B) { return A.X * B.X + A.Y * B.Y + A.Z * B.Z; }
 	bool IsNearlyZero(double Tol = 1e-4) const { return std::fabs(X) <= Tol && std::fabs(Y) <= Tol && std::fabs(Z) <= Tol; }
 };
 inline const FVector FVector::ZeroVector = FVector();

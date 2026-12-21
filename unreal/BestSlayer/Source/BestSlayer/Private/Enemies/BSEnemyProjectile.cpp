@@ -1,0 +1,196 @@
+#include "Enemies/BSEnemyProjectile.h"
+
+#include "Combat/BSEnemyHit.h"
+#include "Components/SphereComponent.h"
+#include "Data/BSGameDataSubsystem.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+
+namespace
+{
+	constexpr float StepSeconds = 1.f / BSEnemyRules::TicksPerSecond;
+	constexpr int32 MaxStepsPerFrame = 8;
+}
+
+ABSEnemyProjectile::ABSEnemyProjectile()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	Tags.Add(TEXT("EnemyProjectile"));
+
+	Hurtbox = CreateDefaultSubobject<USphereComponent>(TEXT("Hurtbox"));
+	// Zone que l'épée du héros doit toucher pour renvoyer (projectile.gd : taille + 0,25 m).
+	Hurtbox->InitSphereRadius(VisualRadiusCm + 25.f);
+	Hurtbox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Hurtbox->SetCollisionObjectType(ECC_WorldDynamic);
+	Hurtbox->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Hurtbox->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	Hurtbox->SetGenerateOverlapEvents(false);
+	Hurtbox->SetCanEverAffectNavigation(false);
+	RootComponent = Hurtbox;
+}
+
+void ABSEnemyProjectile::Launch(const FBSOrbState& InOrb, FName InDamageType, AActor* InShooter)
+{
+	Orb = InOrb;
+	Orb.bReflected = false;
+	DamageType = InDamageType;
+	Shooter = InShooter;
+}
+
+void ABSEnemyProjectile::BeginPlay()
+{
+	Super::BeginPlay();
+	Hurtbox->SetSphereRadius(VisualRadiusCm + 25.f);
+	FLinearColor Body(0.06f, 0.87f, 0.02f);
+	FLinearColor Core(0.58f, 1.f, 0.39f);
+	const UBSGameDataSubsystem* GameData = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
+	if (GameData)
+	{
+		const TMap<FName, FLinearColor>& Colors = GameData->GetData().Feedback.OrbColors;
+		if (const FLinearColor* C = Colors.Find(TEXT("body_color"))) { Body = *C; }
+		if (const FLinearColor* C = Colors.Find(TEXT("core_color"))) { Core = *C; }
+		if (const FLinearColor* C = Colors.Find(TEXT("reflected_color"))) { ReflectedColor = *C; }
+	}
+	BP_OnLaunched(Body, Core);
+}
+
+void ABSEnemyProjectile::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	StepAccumulator += DeltaSeconds;
+	int32 Steps = 0;
+	while (!bPopped && StepAccumulator >= StepSeconds && Steps < MaxStepsPerFrame)
+	{
+		StepAccumulator -= StepSeconds;
+		StepOrb(StepSeconds);
+		++Steps;
+	}
+	if (Steps == MaxStepsPerFrame)
+	{
+		StepAccumulator = 0.f;
+	}
+}
+
+void ABSEnemyProjectile::StepOrb(float Dt)
+{
+	if (bPopped)
+	{
+		return;
+	}
+	bool bAlive = true;
+	const FVector From = GetActorLocation();
+	const FVector Move = Orb.Advance(Dt, bAlive);
+	if (!bAlive)
+	{
+		Pop(false);
+		return;
+	}
+	const FVector To = From + Move;
+	// Le décor arrête l'orbe (projectile.gd : rayon sur le calque 1).
+	FHitResult Wall;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSOrbWall), false, this);
+	if (GetWorld()->LineTraceSingleByObjectType(Wall, From, To, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+	{
+		SetActorLocation(Wall.ImpactPoint);
+		Pop(false);
+		return;
+	}
+	SetActorLocation(To);
+	if (Orb.bReflected)
+	{
+		HitEnemies(From, To);
+	}
+	else
+	{
+		HitHeroes(From, To);
+	}
+}
+
+void ABSEnemyProjectile::HitHeroes(const FVector& From, const FVector& To)
+{
+	// Capsule balayée : un dash bien placé traverse l'orbe (le héros invulnérable renvoie 0).
+	TArray<FHitResult> Hits;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSOrbHero), false, this);
+	GetWorld()->SweepMultiByObjectType(Hits, From, To, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+		FCollisionShape::MakeSphere(VisualRadiusCm + 10.f), Params);
+	for (const FHitResult& Hit : Hits)
+	{
+		AActor* Actor = Hit.GetActor();
+		IBSHeroDamageable* Hero = Cast<IBSHeroDamageable>(Actor);
+		if (!Hero || Actor->ActorHasTag(TEXT("Enemy")))
+		{
+			continue;
+		}
+		FBSEnemyHitPacket Packet;
+		Packet.Damage = Orb.Damage;
+		Packet.Knockback = FBSOrbState::HeroKnockback * BSUnits::CmPerMeter;
+		Packet.From = GetActorLocation();
+		Packet.DamageType = DamageType;
+		Packet.Tag = TEXT("projectile");
+		Packet.Source = Shooter;
+		if (Hero->ReceiveEnemyHit(Packet) > 0.f)
+		{
+			Pop(true);
+			return;
+		}
+	}
+}
+
+void ABSEnemyProjectile::HitEnemies(const FVector& From, const FVector& To)
+{
+	TArray<FHitResult> Hits;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSOrbEnemy), false, this);
+	GetWorld()->SweepMultiByObjectType(Hits, From, To, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+		FCollisionShape::MakeSphere(VisualRadiusCm + 20.f), Params);
+	for (const FHitResult& Hit : Hits)
+	{
+		AActor* Actor = Hit.GetActor();
+		IBSHittable* Target = Cast<IBSHittable>(Actor);
+		if (!Target || Actor == Reflector.Get() || !Actor->ActorHasTag(TEXT("Enemy")) || !Target->CanReceiveHeroHit())
+		{
+			continue;
+		}
+		FBSHitPacket Packet;
+		Packet.BaseDamage = Orb.Damage;
+		Packet.Knockback = FBSOrbState::EnemyKnockback;
+		Packet.From = GetActorLocation() / BSUnits::CmPerMeter; // les coups du héros sont en mètres (FBSHitPacket)
+		Packet.Direction = Orb.Direction;
+		Packet.DamageStat = ReflectorDamageStat;
+		Packet.bCrit = false; // F8 : pas de critique sur un renvoi
+		Packet.bPhysical = DamageType == TEXT("physique");
+		Packet.Source = Reflector;
+		if (Target->ReceiveHeroHit(Packet) > 0)
+		{
+			Pop(true);
+			return;
+		}
+	}
+}
+
+int32 ABSEnemyProjectile::ReceiveHeroHit(const FBSHitPacket& Packet)
+{
+	if (!CanReceiveHeroHit())
+	{
+		return 0;
+	}
+	Reflector = Packet.Source;
+	ReflectorDamageStat = Packet.DamageStat;
+	Orb.Reflect(Packet.Direction);
+	SetActorRotation(Orb.Direction.Rotation());
+	BP_OnReflected(ReflectedColor, Reflector.Get());
+	// Aucun dégât sur l'orbe : rien à compter côté héros (pas de chiffre de dégâts).
+	return 0;
+}
+
+void ABSEnemyProjectile::Pop(bool bHit)
+{
+	if (bPopped)
+	{
+		return;
+	}
+	bPopped = true;
+	Hurtbox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SetActorTickEnabled(false);
+	BP_OnPop(GetActorLocation(), bHit);
+	SetLifeSpan(FMath::Max(PopLingerSeconds, 0.01f));
+}
