@@ -686,34 +686,56 @@ def build_door(tri):
     task.set_editor_property("replace_existing", True)
     task.set_editor_property("save", False)
     tools.import_asset_tasks([task])
+    # Les battants ont des clés de forme (« bombe1 », « bombe2 ») : l'import glTF en fait des maillages squelettiques.
+    # On garde les deux sortes (SM_Porte_* statiques, SK_Porte_* squelettiques, lues par ABSArenaActor) ; la première
+    # version ne cherchait que des StaticMesh (PC du 2026-12-21 : SM_Porte_BattantG absent, vantail de blocage).
     meshes = {}
+    found = []
     for path in eal.list_assets(DOOR_ROOT + "/Import", recursive=True, include_folder=False):
         a = unreal.load_asset(path.split(".")[0])
-        if isinstance(a, unreal.StaticMesh):
+        found.append("{} ({})".format(a.get_name(), a.get_class().get_name()) if a else path)
+        if isinstance(a, (unreal.StaticMesh, unreal.SkeletalMesh)):
             for piece in DOOR_PIECES:
                 if piece.lower() in a.get_name().lower():
-                    meshes[piece] = a
-    door_report = {}
+                    # un StaticMesh l'emporte sur un SkeletalMesh du même nœud
+                    if piece not in meshes or isinstance(a, unreal.StaticMesh):
+                        meshes[piece] = a
+    door_report = {"imported": found}
     for piece in DOOR_PIECES:
         a = meshes.get(piece)
         if a is None:
-            report["errors"].append("porte : maillage {} introuvable après import (noms : {})".format(
-                piece, [m.get_name() for m in meshes.values()]))
+            report["errors"].append("porte : maillage {} introuvable après import (assets : {})".format(piece, found))
             continue
-        target = "{}/SM_Porte_{}".format(DOOR_ROOT, piece)
+        skeletal = isinstance(a, unreal.SkeletalMesh)
+        target = "{}/{}_Porte_{}".format(DOOR_ROOT, "SK" if skeletal else "SM", piece)
         eal.rename_asset(a.get_path_name().split(".")[0], target)
         a = unreal.load_asset(target)
-        slots = a.get_editor_property("static_materials")
         names = []
-        for i, slot in enumerate(slots):
-            slot_name = str(slot.get_editor_property("material_slot_name"))
-            names.append(slot_name)
-            key = "porte_fer" if "porte_fer" == slot_name.lower() else ("porte_cadre" if "cadre" in slot_name.lower() else "")
-            a.set_material(i, mats[key])
+
+        def pick(slot_name):
+            low = slot_name.lower()
+            return mats["porte_fer" if low == "porte_fer" else ("porte_cadre" if "cadre" in low else "")]
+
+        if skeletal:
+            slots = list(a.get_editor_property("materials"))
+            for slot in slots:
+                slot_name = str(slot.get_editor_property("material_slot_name"))
+                names.append(slot_name)
+                slot.set_editor_property("material_interface", pick(slot_name))
+            a.set_editor_property("materials", slots)
+            box = a.get_bounds()
+            o, e = box.origin, box.box_extent
+            lo, hi = (o.x - e.x, o.y - e.y, o.z - e.z), (o.x + e.x, o.y + e.y, o.z + e.z)
+        else:
+            for i, slot in enumerate(a.get_editor_property("static_materials")):
+                slot_name = str(slot.get_editor_property("material_slot_name"))
+                names.append(slot_name)
+                a.set_material(i, pick(slot_name))
+            bb = a.get_bounding_box()
+            lo, hi = (bb.min.x, bb.min.y, bb.min.z), (bb.max.x, bb.max.y, bb.max.z)
         eal.save_loaded_asset(a)
-        b = a.get_bounding_box()
-        door_report[piece] = {"slots": names, "min_cm": [round(b.min.x, 1), round(b.min.y, 1), round(b.min.z, 1)],
-                              "max_cm": [round(b.max.x, 1), round(b.max.y, 1), round(b.max.z, 1)]}
+        door_report[piece] = {"asset": target, "slots": names,
+                              "min_cm": [round(v, 1) for v in lo], "max_cm": [round(v, 1) for v in hi]}
     report["door"] = door_report
 
 
