@@ -104,6 +104,14 @@ void FBSBrecheKit::Configure(const FBSBrecheConfig& InConfig, const FBSFlatJson&
 	{
 		ArmorStat->Def.Base = Config.Armor;
 	}
+	if (FBSStatValue* HealthStat = Stats.Find(TEXT("max_health")))
+	{
+		HealthStat->Def.Base = Config.Body.MaxHealth;
+	}
+	if (FBSStatValue* ResistStat = Stats.Find(TEXT("knockback_resist")))
+	{
+		ResistStat->Def.Base = Config.Body.KnockbackResist;
+	}
 	Body.Configure(Config.Body);
 	Gauge = Config.GaugeTemplate;
 	Gauge.SetCharge(0.f);
@@ -162,8 +170,31 @@ int32 FBSBrecheKit::ApplyItemStats(const FBSFlatJson& StatsJson, const TArray<FS
 	const FString& Source)
 {
 	const int32 N = Stats.ApplyItem(StatsJson, Keys, Values, Source);
-	Body.SetArmor(Stats.Get(TEXT("armor")));
+	SyncStats();
 	return N;
+}
+
+void FBSBrecheKit::RemoveItem(const FString& Source)
+{
+	Stats.RemoveSource(Source);
+	SyncStats();
+}
+
+void FBSBrecheKit::SyncStats()
+{
+	// `stat_formulas.gd > apply_max_health_change` : les PV suivent une hausse, une baisse ne fait que les borner
+	const float OldMax = Body.GetMaxHealth();
+	const float NewMax = StatOr(TEXT("max_health"), Config.Body.MaxHealth);
+	if (NewMax != OldMax)
+	{
+		Body.SetMaxHealth(NewMax, false);
+		if (NewMax > OldMax)
+		{
+			Body.Heal(NewMax - OldMax);
+		}
+	}
+	Body.SetArmor(StatOr(TEXT("armor"), Config.Armor));
+	Body.SetKnockbackResist(StatOr(TEXT("knockback_resist"), Config.Body.KnockbackResist));
 }
 
 void FBSBrecheKit::SetSpecial(const FString& Special, int32 Count)
@@ -800,11 +831,10 @@ FBSKitHitResult FBSBrecheKit::KitHit(uint64 Id, const FImpact& Impact, const FVe
 	Hit.bSkill = Impact.bSkill;
 	Hit.bCanCrit = !Impact.bNoCrit;
 	Hit.bCadenced = Impact.Tag == TEXT("combo") || Impact.Tag == TEXT("finisher");
-	const bool bWasWindingUp = World->IsWindingUp(Id);
 	const FBSKitHitResult R = World->ApplyHit(Id, Hit);
 	if (R.Final > 0)
 	{
-		if (bWasWindingUp && !R.bKilled && !World->IsWindingUp(Id))
+		if (R.bInterrupted)
 		{
 			// Le recul a coupé la préparation de l'ennemi (R7) : `_on_combat_interrupted`
 			Gauge.Gain(FBSUltimateGauge::EEvent::Interrupt);

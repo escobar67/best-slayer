@@ -29,8 +29,7 @@
  * La Garde (compétence) se superpose à Libre et Coup ; elle bloque le clic (sauf en dash) et se finit au 2e appui
  * (lancer), à expiration (lancer auto si stock), par un dash (Bélier blindé) ou par l'ultime.
  *
- * Écarts assumés (à valider sur PC) : le gain « interrupt » de la jauge n'est pas compté (le monde ne rapporte pas
- * les préparations coupées par les remparts) ; pas de PvP, ni d'objets hors Brèche ; `ranged_attack_connected` (effets
+ * Écarts assumés (à valider sur PC) : pas de PvP, ni d'objets hors Brèche ; `ranged_attack_connected` (effets
  * d'objets sur touche) non porté ; le critique est tiré par le composant (IBSHeroWorld::ApplyHit).
  */
 
@@ -221,7 +220,7 @@ public:
 	/** Stats d'un objet (`loot_items.json > items[i].stats` aplati) : couches de `stats.json > item_stat_map`. */
 	int32 ApplyItemStats(const FBSFlatJson& StatsJson, const TArray<FString>& Keys, const TArray<float>& Values,
 		const FString& Source);
-	void RemoveItem(const FString& Source) { Stats.RemoveSource(Source); }
+	void RemoveItem(const FString& Source);
 	/** Effet spécial d'objet (`special` : citadel_gravity, unique_guard_burst) ; Count ≤ 0 le retire. */
 	void SetSpecial(const FString& Special, int32 Count);
 	int32 SpecialCount(const FString& Special) const;
@@ -343,6 +342,8 @@ private:
 	void Cue(const TCHAR* Name);
 	int32 NewRegistry();
 	float StatOr(const TCHAR* Name, float Default) const;
+	/** Corps à jour des stats d'objets : PV max (les PV suivent une hausse), armure, résistance au recul. */
+	void SyncStats();
 
 	// Combo et remparts
 	void RequestAttack(const FBSBrecheTickInput& In, FVector& V);

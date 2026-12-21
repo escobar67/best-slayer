@@ -12,6 +12,8 @@
 #include "BSBrecheComponent.generated.h"
 
 class ACharacter;
+class UBSBrecheComponent;
+class USkeletalMeshComponent;
 
 /** Événement du kit de Brèche (miroir Blueprint de EBSBrecheEvent, même ordre). */
 UENUM(BlueprintType)
@@ -20,7 +22,7 @@ enum class EBSBrecheEventKind : uint8
 	SwingStart, RempartLaunch, RempartHit, Wave, GuardOpen, GuardClose, GuardHit, GuardArmor, SkillThrow, GuardBurst,
 	RamStart, RamHit, RamEnd, ChargeStart, ChargeReady, ChargeFull, ChargeCancel, Push, Leap, Jump,
 	PlungeStart, PlungeLand, PlungeLine, UltWindup, UltRelease, CitadelPull, BastionRaise, BastionFall,
-	AttackCancelled, ComboCue, Sound
+	AttackCancelled, FrontBlock, ComboCue, Sound
 };
 static_assert(static_cast<uint8>(EBSBrecheEventKind::Sound) == static_cast<uint8>(EBSBrecheEvent::Sound),
 	"EBSBrecheEventKind doit suivre l'ordre de EBSBrecheEvent");
@@ -62,6 +64,8 @@ struct BESTSLAYER_API FBSBrecheHitInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") int32 FinalDamage = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bCrit = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") FName Tag;
+	/** « faille » (remparts, ondes, ultime) ou « physique » (Poussée, Chute) : couleur des étincelles et des chiffres. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") FName DamageType;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") FVector Direction = FVector::ForwardVector;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bArea = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bKilled = false;
@@ -78,6 +82,8 @@ struct BESTSLAYER_API FBSBrecheHurtInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bReadDodge = false;
 	/** Encaissé en garde ou par le Mur d'acier : étincelles sur le rempart, pas d'éclair rouge. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bAbsorbed = false;
+	/** bAbsorbed par le Mur d'acier (clic tenu) et non par la garde de la compétence. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bFrontBlock = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bStaggered = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bDied = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bSoft = false;
@@ -95,14 +101,37 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FBSOnBrecheDiedBP);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnBrecheBlockedBP, FVector, Where);
 
 /**
+ * Seconde fonction de tick du composant, en fin d'image (TG_PostUpdateWork) : pose les corps figés par l'arrêt sur
+ * image APRÈS le déplacement des capsules (même principe que FBSHitstopPresentationTick du Fantassin).
+ */
+USTRUCT()
+struct FBSBrechePresentationTick : public FTickFunction
+{
+	GENERATED_BODY()
+
+	UBSBrecheComponent* Target = nullptr;
+
+	virtual void ExecuteTick(float DeltaTime, ELevelTick TickType, ENamedThreads::Type CurrentThread,
+		const FGraphEventRef& MyCompletionGraphEvent) override;
+	virtual FString DiagnosticMessage() override { return TEXT("UBSBrecheComponent::UpdateFrozen"); }
+};
+
+template <>
+struct TStructOpsTypeTraits<FBSBrechePresentationTick> : public TStructOpsTypeTraitsBase2<FBSBrechePresentationTick>
+{
+	enum { WithCopy = false };
+};
+
+/**
  * Brèche dans Unreal : fait tourner FBSBrecheKit à 60 Hz fixes et lui prête le monde (IBSHeroWorld) avec de vraies
  * requêtes de collision : cibles par recouvrement (canal TargetChannel, forme exacte jugée par BSHitGeometry), murs
  * et sol par lancer de rayon (canal WallChannel), coups par IBSHittable (repli TakeDamage), étourdissement par
- * ABSEnemyBase::Stun, attraction par LaunchCharacter, orbes du Bastion détruites.
+ * ABSEnemyBase::Stun, attraction par déplacement balayé, orbes du Bastion détruites.
  * Réglages : heroes/breche.json, hero_controller.json, feedback.json, stats.json, loot_items.json (BSFlatJsonLoader).
  *
- * Entrées : PressAttack, SetAttackHeld, PressDash, PressJump, PressSkill, PressUltimate, SetMoveInput, SetAimYaw.
- * Présentation : OnBrecheEventBP, OnHitLandedBP, OnHeroHurtBP, GetRempartPose, GetCameraFeedback.
+ * Entrées : PressAttack, SetAttackHeld, PressDash, PressJump, PressSkill, PressUltimate, SetMoveInput, SetAimYaw,
+ * SetAimPitch.
+ * Présentation : OnBrecheEventBP, OnHitLandedBP, OnHeroHurtBP, GetRempartPose, GetCameraFeedback, GetDashFovKick.
  */
 UCLASS(ClassGroup = (BestSlayer), meta = (BlueprintSpawnableComponent))
 class BESTSLAYER_API UBSBrecheComponent : public UActorComponent, public IBSHeroWorld
@@ -134,6 +163,9 @@ public:
 	/** Règle le mouvement du personnage pour tenir la vitesse imposée par le kit. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Brèche")
 	bool bConfigureCharacterMovement = true;
+	/** Clignotement du corps pendant l'invulnérabilité qui suit un coup reçu. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Brèche")
+	bool bBlinkOnHurt = true;
 
 	// --- Entrées ---
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void PressAttack() { bPendingAttack = true; }
@@ -145,6 +177,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void PressUltimate() { bPendingUltimate = true; }
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void SetMoveInput(FVector WorldDir) { MoveInput = WorldDir; }
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void SetAimYaw(float YawDeg) { AimYaw = YawDeg; }
+	/** Hauteur visée (degrés, positif = vers le haut) : les remparts du combo partent vers le viseur. */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void SetAimPitch(float PitchDeg) { AimPitch = FRotator::NormalizeAxis(PitchDeg); }
 
 	/** Objet ramassé (`loot_items.json > items`, par id) : stats par stats.json > item_stat_map et effet spécial. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") bool ApplyLootItem(FName ItemId);
@@ -178,6 +212,8 @@ public:
 	/** Décalage caméra (X droite cm, Y haut cm, Z roulis degrés) : secousse × réglage + kick. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Brèche") FVector GetCameraFeedback(FRotator CameraRotation) const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Brèche") bool IsHitstopFrozen() const;
+	/** Degrés à ajouter au champ de vision (bélier), lissés et multipliés par le réglage de secousse. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Brèche") float GetDashFovKick() const { return DashFov; }
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void ResetBreche();
 
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheEventBP OnBrecheEventBP;
@@ -187,6 +223,9 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheBlockedBP OnProjectileBlockedBP;
 
 	const FBSBrecheKit& GetKit() const { return Kit; }
+
+	/** Pose des corps figés (seconde fonction de tick, fin d'image). */
+	void UpdateFrozen();
 
 	// --- IBSHeroWorld (mètres) ---
 	virtual FVector ClipPath(const FVector& From, const FVector& To) const override;
@@ -211,6 +250,8 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void RegisterComponentTickFunctions(bool bRegister) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
@@ -223,15 +264,45 @@ private:
 		float Height = 1.8f;
 	};
 
+	/** Corps figé par l'arrêt sur image, puis rendu en douceur à sa place. */
+	struct FFrozenMesh
+	{
+		TWeakObjectPtr<USkeletalMeshComponent> Mesh;
+		FVector FrozenWorld = FVector::ZeroVector;
+		FQuat FrozenRotation = FQuat::Identity;
+		FVector RelativeLocation = FVector::ZeroVector;
+		FRotator RelativeRotation = FRotator::ZeroRotator;
+		FVector ShakeDir = FVector::ZeroVector;
+		bool bShake = false;
+		bool bReleased = false;
+		FVector GapAtRelease = FVector::ZeroVector;
+		double ReleasedAt = 0.0;
+	};
+
+	/** Cible attirée (`enemy_base.gd > pull_toward`) : vitesse à plat qui retombe de 30 m/s². */
+	struct FPull
+	{
+		TWeakObjectPtr<AActor> Actor;
+		uint64 Id = 0;
+		FVector Direction = FVector::ZeroVector;
+		float Speed = 0.f;
+	};
+
 	void StepSimulation();
+	void StepPulls();
 	void Gather(const FVector& CenterMeters, float RadiusMeters, TArray<FCandidate>& Out) const;
 	const FCandidate* FindCandidate(uint64 Id) const;
 	AActor* ActorOf(uint64 Id) const;
 	FVector FeetMeters() const;
 	float AssistedAimYaw() const;
-	void ApplyFeedback(const FBSHitFeedback& Fb);
+	double NowSeconds() const;
+	void ApplyFeedback(const FBSHitFeedback& Fb, const TArray<TWeakObjectPtr<AActor>>& HitActors);
+	void StartHitstop(int32 Ms, const TArray<TWeakObjectPtr<AActor>>& Targets);
+	void FreezeActor(AActor* Actor, bool bShakeTarget, const FVector& ShakeDir);
+	void ReleaseFrozen();
+	void UpdateBlink();
+	FVector2D KickScreenDir(const FVector& WorldDir) const;
 	void UpdateFacing(float DeltaTime);
-	void UpdateFreeze();
 	void Broadcast(const FBSBrecheEventData& E);
 
 	FBSBrecheKit Kit;
@@ -254,6 +325,7 @@ private:
 	bool bPendingUltimate = false;
 	FVector MoveInput = FVector::ZeroVector;
 	float AimYaw = 0.f;
+	float AimPitch = 0.f;
 	bool bWasBlocked = false;
 	bool bDeathAnnounced = false;
 	bool bSnapFacing = false;
@@ -265,8 +337,16 @@ private:
 	float MeleeSnapRangeM = 0.f;
 	float ChainFree = 4.f;
 	float ChainSoftCap = 3.f;
-	/** Acteurs figés par le gel d'image (dilatation du temps remise à 1 à la fin). */
-	TArray<TWeakObjectPtr<AActor>> FrozenActors;
-	FVector KickWorldDir = FVector::ForwardVector;
+	/** Touches du tick : annoncées après la simulation, figées avec le ressenti du tick. */
+	TArray<FBSBrecheHitInfo> TickHits;
+	TArray<FFrozenMesh> Frozen;
+	TArray<FPull> Pulls;
+	FBSBrechePresentationTick PresentationTick;
+	/** Avance de la simulation (m) entre deux sous-ticks d'une même image : le moteur n'a pas encore bougé la capsule. */
+	FVector SubTickOffset = FVector::ZeroVector;
+	float DashFov = 0.f;
+	bool bBlinkHidden = false;
+	/** Sens du kick à l'écran fixé au moment du coup, depuis le lacet du dernier GetCameraFeedback. */
 	mutable float LastCameraYaw = 0.f;
+	mutable bool bHasCameraYaw = false;
 };
