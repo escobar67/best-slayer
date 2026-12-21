@@ -160,6 +160,7 @@ void UBSAudioSubsystem::BindActor(AActor* Actor)
 		{
 			// Sons d'attaque du héros joué (`heroes/<id>.json > sfx`) : un autre héros que le Fantassin se branche seul
 			HeroId = NewHeroId;
+			HeroSfx = FBSStringTable();   // aucun son du héros précédent ne reste
 			TArray<FString> Errors;
 			FBSAudioDataLoader::LoadHeroSfx(UBSGameDataSubsystem::ResolveDataDirectory(), HeroId, HeroSfx, Errors);
 			for (const FString& E : Errors)
@@ -765,6 +766,7 @@ void UBSAudioSubsystem::EnsureTheme(const FString& Theme, bool bLoop)
 		}
 		// La musique continue pendant la pause, étouffée par le passe-bas (`music_service.gd > _apply_pause_filter`)
 		Comp->bIsUISound = true;
+		Comp->bAlwaysPlay = true;   // jamais retirée par la limite de voix du moteur (couches calées entre elles)
 		Comp->SetLowPassFilterFrequency(PauseLowPassHz);
 		MusicComps.Add(Comp);
 		MusicCompTheme.Add(Index);

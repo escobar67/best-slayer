@@ -80,3 +80,6 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
   et `mini_version.json` en ont besoin (`DirectoriesToAlwaysStageAsNonUFS`).
 - `SetBusVolume` attend l'écran des réglages et la sauvegarde du joueur (GDD CA-01).
 - Calage des couches : horloge du mixeur (comme Godot). Si une dérive s'entend sur le PC, passer les départs sur Quartz.
+- Les variantes importées d'un son sont mémorisées au premier jeu : après un réimport pendant une session de
+  l'éditeur (PIE), relancer la session.
+- À vérifier à la compilation PC : `USoundWave::Duration` (durée réelle d'une piste en boucle) toujours public en 5.9.

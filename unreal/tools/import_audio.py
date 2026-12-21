@@ -9,8 +9,8 @@ Source unique : assets/audio/ du dépôt Godot (rien n'est copié dans le dépô
 C'est le chemin que lit UBSAudioSubsystem (BSAssetPaths : res://assets/audio/<dossier>/<nom>.<ext>).
 assets/audio/music/_local/ (musiques privées, non versionnées) est ignoré.
 
-Boucles : la musique boucle sauf victory/defeat (pistes de fin) ; un son boucle si son événement d'audio.json
-est une ambiance (amb_*) ou porte « loop » (events.<id>.loop, vrai par défaut pour une ambiance, comme
+Boucles : la musique boucle sauf les pistes de fin (audio.json > music.end_themes) ; un son boucle si son événement d'audio.json
+est une ambiance (amb_* ou citée par arena_maps.json > maps.*.ambience) ou porte « loop » (events.<id>.loop, vrai par défaut pour une ambiance, comme
 audio_service.gd > play_ambience). Le jeu ne modifie jamais un asset : tout se règle ici.
 Musique : jouée même muette (virtualization_mode = PLAY_WHEN_SILENT), sinon une couche à 0 serait virtualisée
 puis relancée du début et les 3 couches d'un thème se décaleraient.
@@ -30,7 +30,7 @@ AUDIO_JSON = os.path.join(REPO, "assets", "data", "audio.json")
 REPORT = os.path.join(PROJECT, "Saved", "import-audio.json")
 FOLDERS = ("sfx", "music")
 EXTENSIONS = (".wav", ".ogg", ".mp3")
-NO_LOOP_MUSIC = ("victory", "defeat")
+ARENA_MAPS_JSON = os.path.join(REPO, "assets", "data", "arena_maps.json")
 
 
 def destination(folder):
@@ -60,17 +60,21 @@ def referenced_files():
     """(noms cités par audio.json, noms à faire boucler) d'après events.*.files / file et loop."""
     with open(AUDIO_JSON, encoding="utf-8") as handle:
         data = json.load(handle)
+    with open(ARENA_MAPS_JSON, encoding="utf-8") as handle:
+        maps = json.load(handle).get("maps", {})
+    ambiences = {m.get("ambience") for m in maps.values() if isinstance(m, dict) and m.get("ambience")}
     names, looping = set(), set()
     for event_id, event in data.get("events", {}).items():
         if event_id.startswith("_") or not isinstance(event, dict):
             continue
         files = event.get("files", [event["file"]] if "file" in event else [])
-        loops = bool(event.get("loop", event_id.startswith("amb_")))
+        loops = bool(event.get("loop", event_id.startswith("amb_") or event_id in ambiences))
         for file_name in files:
             names.add(os.path.splitext(file_name)[0])
             if loops:
                 looping.add(os.path.splitext(file_name)[0])
-    return names, looping
+    end_themes = {v for v in data.get("music", {}).get("end_themes", {}).values() if v}
+    return names, looping, end_themes
 
 
 def import_all():
@@ -86,7 +90,7 @@ def import_all():
         tasks.append((folder, name, path, task))
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t for _, _, _, t in tasks])
 
-    referenced, looping = referenced_files()
+    referenced, looping, end_themes = referenced_files()
     report = {"imported": [], "failed": [], "missing_for_audio_json": []}
     present = set()
     for folder, name, path, task in tasks:
@@ -97,7 +101,7 @@ def import_all():
             continue
         present.add(name)
         if folder == "music":
-            asset.set_editor_property("looping", name not in NO_LOOP_MUSIC)
+            asset.set_editor_property("looping", name not in end_themes)
             asset.set_editor_property("virtualization_mode", unreal.VirtualizationMode.PLAY_WHEN_SILENT)
         else:
             asset.set_editor_property("looping", name in looping)
