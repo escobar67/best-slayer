@@ -47,6 +47,12 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
 	int32 AISeed = 0;
 
+	/** Montée des vagues (R12, F8), posée par les vagues avant BeginPlay : PV et dégâts × ces valeurs. */
+	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
+	float HealthScale = 1.f;
+	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
+	float DamageScale = 1.f;
+
 	UPROPERTY(BlueprintAssignable) FBSEnemyPhaseChanged OnPhaseChanged;
 	UPROPERTY(BlueprintAssignable) FBSEnemyDied OnDied;
 

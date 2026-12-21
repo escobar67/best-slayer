@@ -24,6 +24,10 @@ struct BESTSLAYER_API FBSEnemyHitPacket
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) FName DamageType;
 	/** Coup de zone (explosion, onde) : le Tank ne bloque pas, le couvert du décor compte. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bArea = false;
+	/** Coup doux (brûlure continue de la Coulée) : dégâts sans réaction de coup, sans recul ni interruption. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bSoft = false;
+	/** Étiquette de l'attaque (hook, pilon, shockwave, furnace…) : son et réaction côté héros. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FName Tag;
 	/** Ennemi ou boss qui frappe. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) TWeakObjectPtr<AActor> Source;
 };

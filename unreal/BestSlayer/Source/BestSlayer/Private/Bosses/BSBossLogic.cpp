@@ -263,3 +263,82 @@ bool FBSBossStagger::Tick(bool bAllowDecay)
 	}
 	return false;
 }
+
+// --- Contremaître -------------------------------------------------------------------------------------------------
+
+bool BSContremaitreMath::InAnnulus(const FVector& P, const FVector& Center, float Inner, float Outer)
+{
+	const float D = FVector2D(P.X - Center.X, P.Y - Center.Y).Size();
+	return D >= Inner && D <= Outer;
+}
+
+bool BSContremaitreMath::InCorridor(const FVector& P, const FVector& Origin, const FVector& Dir, float Length, float HalfWidth)
+{
+	const FVector2D D = FVector2D(Dir.X, Dir.Y).GetSafeNormal();
+	const FVector2D Rel(P.X - Origin.X, P.Y - Origin.Y);
+	const float Along = FVector2D::DotProduct(Rel, D);
+	return Along >= 0.f && Along <= Length && FMath::Abs(FVector2D::DotProduct(Rel, FVector2D(-D.Y, D.X))) <= HalfWidth;
+}
+
+TArray<FVector> BSContremaitreMath::StarDirs(float Start, int32 Count)
+{
+	TArray<FVector> Out;
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const float A = Start + UE_TWO_PI * static_cast<float>(i) / static_cast<float>(Count);
+		Out.Add(FVector(FMath::Cos(A), FMath::Sin(A), 0.f));
+	}
+	return Out;
+}
+
+float BSContremaitreMath::RamLength(const FVector& From, const FVector& Dir, float Wall, float Edge,
+	float MaxLength, float MinLength, float WallMargin)
+{
+	float Reach = MaxLength;
+	if (Wall >= 0.f)
+	{
+		Reach = FMath::Min(Reach, Wall);
+	}
+	for (int32 Axis = 0; Axis < 2; ++Axis)
+	{
+		const float D = Dir[Axis];
+		if (FMath::Abs(D) > 0.001f)
+		{
+			Reach = FMath::Min(Reach, (Edge * FMath::Sign(D) - From[Axis]) / D);
+		}
+	}
+	return FMath::Clamp(Reach - WallMargin, MinLength, MaxLength);
+}
+
+float BSContremaitreMath::LeapHeight(float K, float Height, float Rise, float Hold)
+{
+	K = FMath::Clamp(K, 0.f, 1.f);
+	Rise = FMath::Clamp(Rise, 0.05f, 0.9f);
+	Hold = FMath::Clamp(Hold, 0.f, 0.9f - Rise);
+	if (K <= Rise)
+	{
+		return FMath::Sin(K / Rise * UE_HALF_PI) * Height;
+	}
+	if (K <= Rise + Hold)
+	{
+		return Height;
+	}
+	const float F = (K - Rise - Hold) / FMath::Max(1.f - Rise - Hold, 0.01f);
+	return (1.f - F * F) * Height;
+}
+
+float BSContremaitreMath::LeapGlide(float K, float Rise, float Hold)
+{
+	const float X = FMath::Clamp(K / FMath::Max(Rise + Hold * 0.5f, 0.05f), 0.f, 1.f);
+	return X * X * (3.f - 2.f * X); // smoothstep(0, 1, x) de Godot
+}
+
+bool BSContremaitreMath::ChainCrossed(float Angle, float Before, float After)
+{
+	float Rel = FMath::Fmod(Angle - Before, UE_TWO_PI);
+	if (Rel < 0.f)
+	{
+		Rel += UE_TWO_PI;
+	}
+	return Rel <= After - Before;
+}
