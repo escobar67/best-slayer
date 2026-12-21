@@ -4692,6 +4692,14 @@
 - Tests : cloud 79/79 (dont `BestSlayer.Presentation.*`) ; PC à faire : `BestSlayer.Play.*`, `BestSlayer.*`.
 - Reste (sous AAA, connu) : pas de VFX ni de sons d'impact (événements `BP_*` non branchés), cadavres retirés après 0,23 s (Godot garde la dépouille), pas de pose additive (poids des attaques, flinch), entrée du boss sans mise en scène de porte.
 
+## 2026-12-21 — Unreal : sons et musique (branche claude/project-thread-c3ifx5 → claude/project-thread-4xk2a2)
+
+- Fait : `unreal/.../Audio/` = portage de `audio_service.gd`, `audio_voice_model.gd`, `music_service.gd`, `music_model.gd`. Logique pure (voix 48 / 4 par son / P1 jamais coupé, variante jamais répétée, variations, doublons, ducking, atténuation F2, intensité F1, thèmes de carte et de boss, calage sur la mesure, fins de partie) + `UBSAudioSubsystem` (UTickableWorldSubsystem) qui écoute les délégués existants du combat, des ennemis, des boss et des vagues sans rien modifier. Valeurs lues dans `assets/data/audio.json` (+ `heroes/<id>.json > sfx`, `arena_maps.json`, `hero_controller.json`).
+- Déclencheurs par données : `unreal/BestSlayer/Data/audio_cues.json` ; format et lignes `UBSAudioSubsystem::Cue(...)` à poser, fichier par fichier, dans `Private/Audio/README.md` (Pétard, Tank, Contremaître, écran des cartes ; autorisées par l'orchestrateur en commit séparé après l'extinction du PC).
+- Sons : `UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/import_audio.py" -unattended -stdout` (→ `/Game/BestSlayer/Audio/{sfx,music}`, boucles et lecture silencieuse réglées à l'import, rapport `Saved/import-audio.json`).
+- Tests : cloud 96/96 (module `audio`, 17 tests `BestSlayer.Audio.*`). Moteur (`BSAudioSubsystem`, `BSAudioDataLoader`) NON compilé : compilation PC par le fil mini-version.
+- Reste : écoute en jeu sur le PC, `Data/` à embarquer au packaging, réglages de volume du joueur (CA-01), réverbération d'arène, compresseur, boucles de présence des boss, musique privée (`_local`). Écarts GDD ↔ code listés dans le README d'Audio/.
+
 ## 2026-12-21 — Unreal : animateurs du héros, des ennemis et des boss (claude/project-thread-ev88oc → claude/project-thread-4xk2a2, PR brouillon)
 
 - Fait : portage de `hero_animator.gd`, `enemy_animator.gd`, `boss_model.gd`, `crowd_variety.gd`, `attack_weight_model.gd`, `hero_flinch.gd` en logique pure (`unreal/.../Animation/`) : coups calés sur l'impact, moulinet (tour du modèle), départ/arrêt de course, réception, coup léger/lourd, postures de repos sans répétition, variété de foule (même hachage que Godot), poids des attaques ennemies, gel au coup porté, préparation et intro des boss calées sur leur durée, pas des boss. Réglages : `unreal/BestSlayer/Data/animation.json` + JSON du jeu (`heroes/<id>.json > poses`, `feedback.json`, `bosses.json`). Un héros ou un boss s'ajoute par données (table de clips par id).
