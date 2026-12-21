@@ -133,14 +133,14 @@ func _stage(director: Node, me: Node3D) -> void:
 			_pin(blues[1], Vector3(4.0, 0.1, -2.5), Vector3(-4.0, 0.0, -3.5))
 			_cam_yaw(-PI / 2.0)
 		"braise":
-			director.set("round_time", maxf(float(director.get("round_time")), 44.0))
+			director.set("round_time", maxf(float(director.get("round_time")), 24.0))
 			_pin(me, Vector3(-1.5, 0.1, 6.5), Vector3(0.0, 0.0, 0.0))
 			_pin(ally, Vector3(0.6, 0.1, 0.8))
 			_pin(blues[0], Vector3(10.0, 0.1, -3.0), Vector3(0.0, 0.0, 0.0))
 			_pin(blues[1], Vector3(11.0, 0.1, 2.0), Vector3(0.0, 0.0, 0.0))
 			_cam_yaw(0.0)
 		"faille":
-			director.set("round_time", maxf(float(director.get("round_time")), 58.0))
+			director.set("round_time", maxf(float(director.get("round_time")), 36.0))
 			_pin(me, Vector3(-12.5, 0.1, 0.0), Vector3(0.0, 0.0, 0.0))
 			_pin(ally, Vector3(-4.0, 0.1, 2.0))
 			_pin(blues[0], Vector3(5.0, 0.1, -2.0), Vector3(-4.0, 0.0, 2.0))

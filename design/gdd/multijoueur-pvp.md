@@ -541,10 +541,23 @@ modèle des manches de 40 s du mode Gunfight de CoD. Cible à mesurer en partie 
 équipe mène : jamais de match nul. Une manche nulle ne donne aucun point.
 
 **Offres (F-M5).** 2 offres avant la manche 1, puis 1 à chaque joueur, gagnant ou perdant (pas de bonus au perdant :
-la revue systèmes montre qu'à 3-0, ×2 offres au perdant le rendait favori). Pas d'XP ni d'offre de montée de niveau
+la revue systèmes montre qu'à 3-0, ×2 offres au perdant le rendait favori). Revue AAA du 2026-12-21 (modèle : Arena de LoL) : une
+seule rareté par préparation, tirée dans un flux commun, la même pour les quatre joueurs (`offers.shared_rarity`) ;
+une seule relance par match (`offers.rerolls`). La réserve se range à l'intro (les offres non prises reviennent à la
+préparation suivante). Pas d'XP ni d'offre de montée de niveau
 dans ce mode. La réserve s'ouvre seule au début de la préparation.
 
-**Interface.** Plaque du haut (score en grand + une barrette par manche, numéro de manche, chrono de la phase, état de
+**Interface (revue AAA du 2026-12-21).** Nom et barre de vie (traînée claire) au-dessus de chaque autre héros, à la
+couleur de son équipe, écartés en hauteur quand ils se touchent (les noms 3D de la coop sont masqués) ; barres de vie
+des quatre héros de part et d'autre de la plaque ; intro en face-à-face (« Vous + Sévère VS Brèche + Demain-9 »),
+sans chrono en double ; coup décisif d'une élimination : gel des deux corps 220 ms, secousse, éclair à la couleur du
+vainqueur, impact sonore, puis la bannière 0,45 s plus tard (jamais `Engine.time_scale`, ADR-0005) ; Gardien nommé
+« Gardien de la Faille », repéré en violet, bonus affiché sous la plaque avec son temps restant ; balle de match :
+bord de la plaque qui bat et ligne permanente ; couronne de petites flammes debout au bord de la zone de la Braise
+(pas de cercle au sol) ; sons propres au mode (`audio.json > manches_*`, provisoires). Réglages :
+`hud.json > manches_hud`.
+
+**Interface (première version).** Plaque du haut (score en grand + une barrette par manche, numéro de manche, chrono de la phase, état de
 la Faille), barrettes des héros vivants, jauge de la Braise, bannières (Manche n, Combattez, Manche gagnée / perdue
 avec la raison, Balle de match, Gardien, Prolongation, Allié relevé), compte à rebours 3-2-1, voile violet au bord
 de l'écran hors de la Faille, repère au-dessus de chaque autre héros (allié froid, adversaire chaud). Écran de fin :
