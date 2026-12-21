@@ -52,6 +52,11 @@ bool BSEnemyRules::Interrupts(bool bInWindup, float Knockback, float KnockbackRe
 	return BSCombatMath::EffectiveKnockback(Knockback, KnockbackResist) >= Threshold;
 }
 
+bool BSEnemyRules::CanInterruptWindup(bool bWindingUp, bool bElite, bool bBoss, bool bInterruptible)
+{
+	return bWindingUp && !bElite && !bBoss && bInterruptible;
+}
+
 float BSEnemyRules::ShieldMultiplier(const FVector& Forward, const FVector& ToSource, bool bIsArea, bool bLowered, float HalfAngleDeg, float Reduction)
 {
 	if (bIsArea || bLowered)

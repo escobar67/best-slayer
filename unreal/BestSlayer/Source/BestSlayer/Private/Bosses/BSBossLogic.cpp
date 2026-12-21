@@ -112,7 +112,13 @@ float FBSBossAttackSelector::WeightOf(FName Id) const
 
 FName FBSBossAttackSelector::Choose(FRandomStream& Rng, int32 Phase, float DistM)
 {
-	const TArray<FName> Options = ReadyAttacks(Phase, DistM);
+	return Choose(Rng, Phase, DistM, [](FName) { return true; });
+}
+
+FName FBSBossAttackSelector::Choose(FRandomStream& Rng, int32 Phase, float DistM, TFunctionRef<bool(FName)> CanUse)
+{
+	TArray<FName> Options = ReadyAttacks(Phase, DistM);
+	Options.RemoveAll([&CanUse](const FName& Id) { return !CanUse(Id); });
 	if (Options.Num() == 0)
 	{
 		return NAME_None;
@@ -233,6 +239,22 @@ bool FBSBossStagger::AddHit(FName Tag, bool bFromBack)
 	}
 	TicksSinceHit = 0;
 	Value = FMath::Min(Value + GainFor(Tag, bFromBack), Threshold);
+	if (Value >= Threshold)
+	{
+		StunLeft = StunTicks;
+		return true;
+	}
+	return false;
+}
+
+bool FBSBossStagger::AddAmount(float Amount)
+{
+	if (IsStunned() || Amount <= 0.f)
+	{
+		return false;
+	}
+	TicksSinceHit = 0;
+	Value = FMath::Min(Value + Amount, Threshold);
 	if (Value >= Threshold)
 	{
 		StunLeft = StunTicks;

@@ -116,6 +116,22 @@ void ABSBossBase::Tick(float DeltaSeconds)
 
 // --- Boucle ---------------------------------------------------------------------------------------------------------
 
+void ABSBossBase::AddStaggerAmount(float Amount)
+{
+	if (IsDead() || Amount <= 0.f || Stagger.IsStunned() || IsInvulnerableNow())
+	{
+		return;
+	}
+	if (Stagger.AddAmount(Amount))
+	{
+		CleanupEffects();
+		ClearZones();
+		Enter(EBSBossState::Stunned);
+		OnStaggered.Broadcast();
+	}
+	EmitStagger();
+}
+
 void ABSBossBase::StepBoss(float Dt)
 {
 	if (IsDead())
@@ -261,7 +277,7 @@ FVector ABSBossBase::IdleMove(const FVector& ToTarget, float DistCm)
 
 void ABSBossBase::ChooseAttack(float DistM)
 {
-	const FName Id = Selector.Choose(Rng, Phases.Phase, DistM);
+	const FName Id = Selector.Choose(Rng, Phases.Phase, DistM, [this, DistM](FName Attack) { return CanUseAttack(Attack, DistM); });
 	CurrentAttack = NAME_None;
 	if (Id.IsNone())
 	{
