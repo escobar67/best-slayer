@@ -1,0 +1,6 @@
+# Module audio (BestSlayer.Audio.*) : voix, choix des sons, musique adaptative. Fixture : audio.fixture.sh.
+Private/Audio/BSVoiceModel.cpp
+Private/Audio/BSAudioRules.cpp
+Private/Audio/BSMusicModel.cpp
+Private/Audio/BSMusicMixer.cpp
+Private/Tests/BSAudioTest.cpp
