@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compile et lance, sans Unreal, les tests de la logique pure avec g++ : combat (BestSlayer.Combat.*) et ennemis
+# Compile et lance, sans Unreal, les tests de la logique pure avec g++ : combat (BestSlayer.Combat.*), HUD (BestSlayer.Hud.*) et ennemis
 # (BestSlayer.Enemies.* : Faucheur, Tireur, Tank, Pétard, orbe du Tireur, règles communes).
 # Les tests qui ont besoin du moteur (lecture des JSON par Unreal, composants, acteurs) ne tournent que sur le PC
 # (build-and-test.ps1). Les tests des ennemis lisent assets/data/enemies.json via BSEnemyJsonFixture.h, généré ici.
@@ -72,6 +72,7 @@ g++ -std=c++20 -Wall -Wextra -Wshadow -Werror -Wno-unused-parameter -DBS_CLOUD_T
 	"$src/Private/Combat/BSDashModel.cpp" "$src/Private/Combat/BSFeedbackModels.cpp" \
 	"$src/Private/Combat/BSHitGeometry.cpp" "$src/Private/Combat/BSHeroCombat.cpp" \
 	"$src/Private/Enemies/BSEnemyRules.cpp" "$src/Private/Enemies/BSEnemyBrains.cpp" \
+	"$src/Private/UI/BSHudModels.cpp" "$src/Private/UI/BSOfferModels.cpp" \
 	"$src/Private/Tests/BSCombatTest.cpp" "$src/Private/Tests/BSEnemyRulesTest.cpp" "$src/Private/Tests/BSEnemyBrainsTest.cpp" \
-	"$out/main.cpp" -o "$out/tests"
+	"$src/Private/Tests/BSHudTest.cpp" "$out/main.cpp" -o "$out/tests"
 "$out/tests"

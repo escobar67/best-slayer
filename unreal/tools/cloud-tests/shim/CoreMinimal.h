@@ -39,6 +39,7 @@ private:
 using int32 = int32_t;
 using int64 = int64_t;
 using uint8 = uint8_t;
+using uint32 = uint32_t;
 using uint64 = uint64_t;
 
 struct FMath
@@ -118,6 +119,10 @@ public:
 	void Add(const T& X) { V.push_back(X); }
 	T& AddDefaulted_GetRef() { V.emplace_back(); return V.back(); }
 	void Reset() { V.clear(); }
+	void Empty() { V.clear(); }
+	void Insert(const T& X, int32 I) { V.insert(V.begin() + I, X); }
+	void RemoveAt(int32 I) { V.erase(V.begin() + I); }
+	bool IsEmpty() const { return V.empty(); }
 	bool IsValidIndex(int32 I) const { return I >= 0 && I < Num(); }
 	template <typename P> int32 RemoveAll(P Pred) { const auto N = V.size(); V.erase(std::remove_if(V.begin(), V.end(), Pred), V.end()); return static_cast<int32>(N - V.size()); }
 	bool Contains(const T& X) const { return std::find(V.begin(), V.end(), X) != V.end(); }
