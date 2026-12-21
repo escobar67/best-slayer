@@ -414,4 +414,22 @@ BS_TEST(FBSHeroCommonBodySkillTest, "BestSlayer.HeroCommon.Body.SkillCooldownCut
 	BS_PASS;
 }
 
+BS_TEST(FBSHeroCommonChainAndSettersTest, "BestSlayer.HeroCommon.Body.ArmorHealthAndDamageChain")
+{
+	using namespace BSHeroCommonTestUtil;
+	// F1 bis (combat_math.gd) : free 4, K 3 → chaîne ×8 ramenée à 4 + 4 / (1 + 4 / 3) = 5,714 ; ×3 intacte
+	BS_NEAR("Chaîne ×8 → ×5,71", 8.0 * FBSStatValue::ChainFactor(8.f, 4.f, 3.f), 4.0 + 4.0 / (1.0 + 4.0 / 3.0), 1e-4);
+	BS_NEAR("Chaîne ×3 intacte", FBSStatValue::ChainFactor(3.f, 4.f, 3.f), 1.0, 1e-6);
+
+	FBSHeroBody B;
+	B.Configure(FBSHeroBodyConfig::FromCombatConfig(BSCombatTestUtil::FantassinConfig()));
+	B.SetArmor(0.f);
+	BS_EQ("Sans armure : 20 pleins", B.ReceiveHit(Hit(20.f), FBSHeroHitContext()).Taken, 20);
+	B.SetMaxHealth(160.f, true);
+	BS_NEAR("PV gardés en proportion (80 % de 160)", B.GetHealth(), 128.0, 1e-4);
+	B.SetMaxHealth(100.f, false);
+	BS_NEAR("PV bornés au nouveau maximum", B.GetHealth(), 100.0, 1e-4);
+	BS_PASS;
+}
+
 #endif

@@ -53,6 +53,11 @@ struct BESTSLAYER_API FBSStatValue
 	static float MultCompressed(float Prod, float K, float Free);
 	/** Hâte : 1 / (1 − S) si S < 0, sinon 1 + S. */
 	static float HasteFactor(float SumAdd);
+	/**
+	 * F1 bis (`combat_math.gd > chain_factor`) : facteur appliqué aux dégâts quand la chaîne dégâts × critique × compétence
+	 * dépasse `damage_chain.free_until` : (free + e / (1 + e / K)) / chaîne, 1 en dessous.
+	 */
+	static float ChainFactor(float Chain, float Free, float K);
 };
 
 /** Stats d'un héros, par nom. */
