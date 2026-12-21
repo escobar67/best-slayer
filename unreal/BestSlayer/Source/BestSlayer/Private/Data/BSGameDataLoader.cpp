@@ -209,6 +209,12 @@ bool FBSGameDataLoader::ParseHero(const TSharedPtr<FJsonObject>& Json, FBSHeroDa
 	ReadNumber(Stats, TEXT("armor"), Out.Armor, Where, OutErrors);
 	ReadNumber(Stats, TEXT("dash_cooldown"), Out.DashCooldown, Where, OutErrors);
 
+	const TSharedPtr<FJsonObject>* Stature = nullptr;
+	if (Json->TryGetObjectField(TEXT("stature"), Stature) && Stature)
+	{
+		ReadOptionalNumber(*Stature, TEXT("scale"), Out.StatureScale);
+	}
+
 	const FString AttackWhere = Where + TEXT(" > attack");
 	const TSharedPtr<FJsonObject> Attack = GetJsonObject(Json, TEXT("attack"), Where, OutErrors);
 	FBSHeroAttackData& A = Out.Attack;

@@ -131,6 +131,7 @@ bool FBSWaveDataTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Mini-version : entrée du boss réglée"), Data.Slice.BossIntroTime > 0.f);
 	TestTrue(TEXT("Mini-version : le Contremaître est le boss final (armure)"), Data.Slice.bBossIsFinal);
 	TestFalse(TEXT("Mini-version : minuteur de phase éteint (choix du 2026-12-21)"), Data.Slice.bBossPhaseTimer);
+	TestEqual(TEXT("Mini-version : le Tireur entre en vague 2 (choix du 2026-12-21)"), Data.Slice.TypeUnlockWave.FindRef(TEXT("tireur")), 2);
 	TestTrue(TEXT("Mini-version : le Contremaître"), Data.Slice.Boss == FName(TEXT("contremaitre")));
 	for (const TPair<FName, int32>& Pair : Data.Slice.TypeUnlockWave)
 	{

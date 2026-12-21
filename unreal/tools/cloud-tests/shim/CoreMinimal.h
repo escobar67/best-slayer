@@ -29,6 +29,10 @@ public:
 	bool IsEmpty() const { return Str.empty(); }
 	bool operator==(const FString& O) const { return Str == O.Str; }
 	bool operator!=(const FString& O) const { return Str != O.Str; }
+	bool operator<(const FString& O) const { return Str < O.Str; }
+	FString operator+(const FString& O) const { FString R; R.Str = Str + O.Str; return R; }
+	bool StartsWith(const FString& P) const { return Str.compare(0, P.Str.size(), P.Str) == 0; }
+	const char* operator*() const { return Str.c_str(); }
 private:
 	std::string Str;
 };

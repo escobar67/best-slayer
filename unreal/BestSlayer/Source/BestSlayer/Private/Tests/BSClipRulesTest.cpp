@@ -1,0 +1,77 @@
+// Tests du choix des clips (scène jouable) : mêmes réponses que enemy_animator.gd > clip_for et boss_model.gd > clip_for.
+// Unreal : Automation RunTests BestSlayer.Presentation ; cloud : bash unreal/tools/cloud-tests/run.sh
+
+#include "BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
+
+#include "Presentation/BSClipRules.h"
+
+namespace
+{
+	using namespace BSClipRules;
+	constexpr float EnemyThreshold = 0.35f;
+	constexpr float BossThreshold = 0.4f;
+
+	TSet<FString> ContremaitreClips()
+	{
+		TSet<FString> Has;
+		for (const char* C : {"idle", "move", "intro", "phase", "hit", "stunned", "death", "spent", "windup_ram", "attack_ram",
+			"windup_hook", "attack_hook", "windup_pilon", "attack_pilon"})
+		{
+			Has.Add(FString(C));
+		}
+		return Has;
+	}
+}
+
+BS_TEST(FBSClipRulesEnemyTest, "BestSlayer.Presentation.EnemyClipFollowsPhase")
+{
+	BS_TRUE("Marche lente : idle", EnemyClip(EnemyMove, 0.2f, EnemyThreshold, FString()) == FString("idle"));
+	BS_TRUE("Marche : move", EnemyClip(EnemyMove, 2.f, EnemyThreshold, FString()) == FString("move"));
+	BS_TRUE("Préparation", EnemyClip(EnemyWindup, 0.f, EnemyThreshold, FString()) == FString("attack_windup"));
+	BS_TRUE("Coup", EnemyClip(EnemyActive, 0.f, EnemyThreshold, FString()) == FString("attack"));
+	BS_TRUE("Récupération : l'attaque va au bout", EnemyClip(EnemyRecover, 0.f, EnemyThreshold, FString("attack")) == FString("attack"));
+	BS_TRUE("Récupération : attaque finie → idle", EnemyClip(EnemyRecover, 0.f, EnemyThreshold, FString()) == FString("idle"));
+	BS_TRUE("Étourdi : le coup reçu va au bout", EnemyClip(EnemyStunned, 0.f, EnemyThreshold, FString("hit")) == FString("hit"));
+	BS_TRUE("Mort", EnemyClip(EnemyDead, 0.f, EnemyThreshold, FString()) == FString("death"));
+	BS_FALSE("Pas de « hit » pendant la préparation (télégraphe lisible)", EnemyHitAllowed(EnemyWindup));
+	BS_FALSE("Pas de « hit » pendant le coup", EnemyHitAllowed(EnemyActive));
+	BS_TRUE("« hit » en marche", EnemyHitAllowed(EnemyMove));
+	BS_PASS;
+}
+
+BS_TEST(FBSClipRulesBossTest, "BestSlayer.Presentation.BossClipFollowsState")
+{
+	const TSet<FString> Has = ContremaitreClips();
+	BS_TRUE("Entrée", BossClip(BossIntro, FString(), 0.f, BossThreshold, Has, FString(), false) == FString("intro"));
+	BS_TRUE("Choix immobile : idle", BossClip(BossChoose, FString(), 0.1f, BossThreshold, Has, FString(), false) == FString("idle"));
+	BS_TRUE("Repositionnement : move", BossClip(BossReposition, FString(), 3.f, BossThreshold, Has, FString(), false) == FString("move"));
+	BS_TRUE("Préparation du crochet", BossClip(BossWindup, FString("hook"), 0.f, BossThreshold, Has, FString(), false) == FString("windup_hook"));
+	BS_TRUE("Coup du pilon", BossClip(BossActive, FString("pilon"), 0.f, BossThreshold, Has, FString(), false) == FString("attack_pilon"));
+	BS_TRUE("Attaque sans clip propre : idle", BossClip(BossActive, FString("chain"), 0.f, BossThreshold, Has, FString(), false) == FString("idle"));
+	BS_TRUE("Récupération : l'attaque va au bout", BossClip(BossRecover, FString("ram"), 0.f, BossThreshold, Has, FString("attack_ram"), false) == FString("attack_ram"));
+	BS_TRUE("Récupération après préparation coupée : l'attaque joue", BossClip(BossRecover, FString("ram"), 0.f, BossThreshold, Has, FString("windup_ram"), false) == FString("attack_ram"));
+	BS_TRUE("Récupération, attaque finie : idle", BossClip(BossRecover, FString("ram"), 0.f, BossThreshold, Has, FString("attack_ram"), true) == FString("idle"));
+	BS_TRUE("Changement de phase", BossClip(BossTransition, FString(), 0.f, BossThreshold, Has, FString(), false) == FString("phase"));
+	BS_TRUE("Étourdi", BossClip(BossStunned, FString(), 0.f, BossThreshold, Has, FString(), false) == FString("stunned"));
+	BS_TRUE("Mort", BossClip(BossDead, FString(), 0.f, BossThreshold, Has, FString(), false) == FString("death"));
+	BS_TRUE("Aucun clip : rien ne change", BossClip(BossChoose, FString(), 0.f, BossThreshold, TSet<FString>(), FString(), false).IsEmpty());
+	BS_FALSE("Pas de « hit » sur le boss pendant une préparation", BossHitAllowed(BossWindup));
+	BS_TRUE("« hit » sur le boss quand il choisit", BossHitAllowed(BossChoose));
+	BS_PASS;
+}
+
+BS_TEST(FBSClipRulesBlendTest, "BestSlayer.Presentation.RunRateAndBlend")
+{
+	BS_NEAR("Course à 7 m/s : vitesse 1", RunRate(7.f, 7.f), 1.f, 1e-6);
+	BS_NEAR("Course lente bornée à 0,6", RunRate(1.f, 7.f), 0.6f, 1e-6);
+	BS_NEAR("Course rapide bornée à 1,6", RunRate(30.f, 7.f), 1.6f, 1e-6);
+	BS_NEAR("Fondu : départ", BlendAlpha(0.f, 0.1f), 0.f, 1e-6);
+	BS_NEAR("Fondu : milieu", BlendAlpha(0.05f, 0.1f), 0.5f, 1e-6);
+	BS_NEAR("Fondu : fini", BlendAlpha(0.2f, 0.1f), 1.f, 1e-6);
+	BS_NEAR("Sans fondu : tout de suite", BlendAlpha(0.f, 0.f), 1.f, 1e-6);
+	BS_PASS;
+}
+
+#endif

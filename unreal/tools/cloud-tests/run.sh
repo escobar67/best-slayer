@@ -72,7 +72,7 @@ g++ -std=c++20 -Wall -Wextra -Wshadow -Werror -Wno-unused-parameter -DBS_CLOUD_T
 	"$src/Private/Combat/BSDashModel.cpp" "$src/Private/Combat/BSFeedbackModels.cpp" \
 	"$src/Private/Combat/BSHitGeometry.cpp" "$src/Private/Combat/BSHeroCombat.cpp" \
 	"$src/Private/Enemies/BSEnemyRules.cpp" "$src/Private/Enemies/BSEnemyBrains.cpp" \
-	"$src/Private/UI/BSHudModels.cpp" "$src/Private/UI/BSOfferModels.cpp" \
+	"$src/Private/UI/BSHudModels.cpp" "$src/Private/UI/BSOfferModels.cpp" "$src/Private/Presentation/BSClipRules.cpp" \
 	"$src/Private/Tests/BSCombatTest.cpp" "$src/Private/Tests/BSEnemyRulesTest.cpp" "$src/Private/Tests/BSEnemyBrainsTest.cpp" \
-	"$src/Private/Tests/BSHudTest.cpp" "$out/main.cpp" -o "$out/tests"
+	"$src/Private/Tests/BSHudTest.cpp" "$src/Private/Tests/BSClipRulesTest.cpp" "$out/main.cpp" -o "$out/tests"
 "$out/tests"

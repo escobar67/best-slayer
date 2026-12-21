@@ -94,6 +94,8 @@ struct BESTSLAYER_API FBSHeroData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSDashAttackData DashAttack;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSPlungeData Plunge;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSSkillData Skill;
+	/** Échelle du modèle visible (stature > scale ; hero_roster.gd > model_scale). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float StatureScale = 1.f;
 };
 
 /**

@@ -1,0 +1,81 @@
+{
+	"_doc": "Présentation de la scène jouable de la mini-version (UBSModelPresenter, ABSPlayableHero). Modèles importés par unreal/tools/import_models.py sous /Game/BestSlayer/Models/<path>/ (SK_<tag>, Animations/<clip>). Les GLB regardent +Y d'Unreal : lacet du maillage = mesh_yaw_deg (capture_models.py > MESH_YAW_OFFSET). body = corps de collision du jeu Godot (scènes .tscn : player.tscn cylindre, enemy.tscn, enemy_ranged.tscn, tank.tscn boîte, petard.tscn sphère, contremaitre.tscn), en m, ramené à une capsule (rayon, hauteur totale). scale : échelle de jeu du modèle ; scale_from = où la lire dans les JSON du jeu (hero_stature : heroes/<id>.json > stature > scale ; boss_model : bosses.json > <boss> > model > scale). blend_s = fondu entre deux clips (hero_animator.gd > BLEND).",
+	"mesh_yaw_deg": -90.0,
+	"blend_s": 0.1,
+	"_doc_rythme": "Seuils des animateurs du jeu Godot : enemy_animator.gd > MOVE_THRESHOLD (0,35 m/s), boss_model.gd > MOVE_THRESHOLD (0,4) et HIT_COOLDOWN (0,6 s), hero_animator.gd > RUN_SPEED_REF (7 m/s : cycle de course à vitesse 1).",
+	"enemy_move_threshold_ms": 0.35,
+	"boss_move_threshold_ms": 0.4,
+	"hero_move_threshold_ms": 0.5,
+	"boss_hit_cooldown_s": 0.6,
+	"run_speed_ref_ms": 7.0,
+	"models": {
+		"fantassin": {
+			"path": "characters/chr_fantassin_tripo_jeu",
+			"tag": "Fantassin",
+			"scale_from": "hero_stature",
+			"body": { "radius": 0.38, "height": 1.8 },
+			"clips_sidecar": "SourceArt/characters/chr_fantassin_tripo_jeu.clips.json"
+		},
+		"faucheur": {
+			"path": "enemies/enm_faucheur_tripo_rig",
+			"tag": "Faucheur",
+			"scale": 1.0,
+			"body": { "radius": 0.45, "height": 1.6 }
+		},
+		"tireur": {
+			"path": "enemies/enm_tireur_tripo_rig",
+			"tag": "Tireur",
+			"scale": 1.0,
+			"body": { "radius": 0.4, "height": 1.5 }
+		},
+		"tank": {
+			"path": "enemies/enm_tank_tripo_rig",
+			"tag": "Tank",
+			"scale": 1.0,
+			"body": { "radius": 0.65, "height": 1.9 }
+		},
+		"petard": {
+			"path": "enemies/enm_petard_tripo_rig",
+			"tag": "Petard",
+			"scale": 1.0,
+			"body": { "radius": 0.42, "height": 0.84 }
+		},
+		"contremaitre": {
+			"path": "bosses/bos_contremaitre_robot",
+			"tag": "Contremaitre",
+			"scale_from": "boss_model",
+			"body": { "radius": 2.55, "height": 7.8 },
+			"clip_alias": { "windup_leap": "windup_furnace", "attack_leap": "attack_pilon" }
+		}
+	},
+	"hero_clips": {
+		"_doc": "hero_animator.gd > KIT_CLIPS et TRIPO_CLIPS, noms plats du GLB exporté (« / » → « __ »). hold_s = durée tenue avant que la locomotion reprenne (KIT_HOLD).",
+		"idle": "ual__Sword_Idle",
+		"run": "ual__Jog_Fwd_Loop",
+		"air": "ual__Jump_Loop",
+		"jump": "kit__jump_start",
+		"land": "kit__land",
+		"combo": ["kit__combo_1", "kit__combo_2", "kit__combo_3"],
+		"dash": "kit__dash",
+		"dash_attack": "kit__dash_attack",
+		"plunge": "proc__plunge_dive",
+		"plunge_land": "proc__plunge_plant",
+		"hit": "kit__hit_front",
+		"death": "death",
+		"hold_s": { "dash": 0.22, "hit": 0.3, "land": 0.18 }
+	},
+	"camera": {
+		"_doc": "Réglages joueur par défaut du jeu Godot (settings_model.gd) : fov vertical 70° (Unreal le convertit en horizontal selon l'écran), souris 0,0025 rad/pixel, manette 2,6 rad/s. Bornes de tangage de la caméra à l'épaule (player.gd > pitch_min_deg, pitch_max_deg), en degrés.",
+		"vertical_fov_deg": 70.0,
+		"mouse_rad_per_px": 0.0025,
+		"gamepad_rad_s": 2.6,
+		"pitch_min_deg": -60.0,
+		"pitch_max_deg": 35.0
+	},
+	"decals": {
+		"_doc": "Matériaux créés par unreal/tools/setup_play_materials.py. Zones du boss : décalque au bord organique (règle « sol sans cercles », 2026-12-10). depth_m = épaisseur projetée.",
+		"zone_material": "/Game/BestSlayer/Materials/Play/M_DangerZone.M_DangerZone",
+		"telegraph_overlay": "/Game/BestSlayer/Materials/Play/M_TelegraphOverlay.M_TelegraphOverlay",
+		"depth_m": 3.0
+	}
+}
