@@ -108,7 +108,10 @@ if (Shape > 1.5)
 float inside = outer * inner;
 float rim = inside * (1.0 - smoothstep(0.0, 0.07, edge - dist));
 float front = Progress * (1.0 + 0.08 * (n - 0.5));
-float fill = inside * (1.0 - smoothstep(front - 0.05, front, dist / max(edge, 0.01)));
+float reach = dist / max(edge, 0.01);
+float fill = inside * (1.0 - smoothstep(front - 0.05, front, reach));
+// Liseré qui avance avec le remplissage : il dit QUAND le coup tombe, sans noyer le sol sous un aplat
+float edgeFront = inside * step(0.01, Progress) * smoothstep(front - 0.07, front - 0.02, reach) * (1.0 - smoothstep(front - 0.02, front, reach));
 """
 
 
@@ -125,10 +128,10 @@ def danger_zone():
     glow = scalar(mat, "Glow", 6.0, -1200, 700)
     ins = [("UV", uv, ""), ("Progress", progress, ""), ("Seed", seed, ""), ("Shape", shape, ""), ("Inner", inner, "")]
     em = custom(mat, "Zone : lumière", ZONE_SHAPE + r"""
-return Color.rgb * Glow * (0.10 * inside + 0.55 * fill + 1.6 * rim);
+return Color.rgb * Glow * (0.03 * inside + 0.10 * fill + 0.7 * edgeFront + 1.4 * rim);
 """, ins + [("Color", color, ""), ("Glow", glow, "")], F3, -700, 100)
     op = custom(mat, "Zone : opacité", ZONE_SHAPE + r"""
-return saturate(0.22 * inside + 0.45 * fill + 0.6 * rim);
+return saturate(0.14 * inside + 0.16 * fill + 0.4 * edgeFront + 0.6 * rim);
 """, ins, F1, -700, 400)
     base = custom(mat, "Zone : sol assombri", "return Color.rgb * 0.05;", [("Color", color, "")], F3, -700, -100)
     mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
