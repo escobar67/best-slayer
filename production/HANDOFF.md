@@ -4668,3 +4668,10 @@
 - Combat du héros (ajout validé par le fil d'orchestration) : renvoi d'orbe = gel + secousse (`FBSHeroCombat::ReflectFeedback`) + `OnOrbsReflectedBP` (« reflect ») ; l'aide à la visée ignore les orbes.
 - Tests : `bash unreal/tools/cloud-tests/run.sh` → 58/58. Compilation Unreal et tests PC : à faire par le fil mini-version (`-NoLiveCoding`).
 - Reste : Tireur absent des vagues (ajouter `"tireur"` à `mini_version.json`), visuels/sons en Blueprint sur les `BP_*`, Élites, palette daltonienne, séparation O(N²).
+
+## 2026-12-21 — Unreal : HUD de combat et écran des cartes (PR 462 → claude/project-thread-4xk2a2)
+
+- Fait : HUD Slate en C++ (`unreal/.../UI/` : `ABSCombatHud`, `UBSCombatHudWidget`, `UBSOfferScreenWidget`) : vie du héros (traînée, flash, vie basse), dash, ligne de vague et bannières, barre de boss (phases, marqueurs), direction des coups, cartes d'amélioration (verrou anti-clic, rareté, Unique, détail des effets, manette), mode daltonien (`feedback.json`), mouvement réduit. Logique pure dans `BSHudModels.*` / `BSOfferModels.*`, valeurs dans `hud.json`.
+- Tests : `bash unreal/tools/cloud-tests/run.sh` → 75/75 (combat + ennemis + HUD). Code moteur non compilé : compilation PC par le fil mini-version (`-NoLiveCoding`), qui branche `BSCombatHud` comme HUD Class du mode de jeu.
+- Aperçu : console `BSHudPreviewOffer 2`, `BSHudPreviewUnique`. Émulations Python (pas Unreal) dans `production/qa/evidence/hud-unreal-2026-12-21/`.
+- Reste : tirage réel des objets et relances, aperçu avant/après des stats, packaging des polices (`unreal/BestSlayer/Fonts/`) et de `assets/ui/v3`, touche du dash fixe (« Maj »), captures Unreal.
