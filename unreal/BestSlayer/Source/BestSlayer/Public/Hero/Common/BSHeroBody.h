@@ -1,0 +1,196 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Combat/BSCombatConfig.h"
+#include "Combat/BSDashModel.h"
+#include "Combat/BSHeroCombat.h"
+
+class FBSFlatJson;
+
+/**
+ * Corps commun des héros du roster (Sévère, Demain-9, Brèche) : PV, coups reçus, esquive lue, étourdissement, recul,
+ * dash propre au héros, mémoires d'entrée (F7), déplacement et recharge de la compétence. Logique pure, 60 Hz.
+ *
+ * Portage des parties communes de `player.gd`, `hero_tick.gd`, `hero_hurt.gd` et `hero_rush.gd`. Le kit du héros
+ * (FBSSevereKit…) garde ses propres états (attaque, compétence, ultime) et décrit au corps, coup par coup, ce qui le
+ * protège (FBSHeroHitContext). Le combat du Fantassin (FBSHeroCombat) n'est pas modifié : BestSlayer.HeroCommon.Body.
+ * MatchesFantassin prouve que ReceiveHit rend les mêmes résultats pour les mêmes entrées.
+ */
+struct BESTSLAYER_API FBSHeroBodyConfig
+{
+	// --- heroes/<id>.json > stats ---
+	float MaxHealth = 100.f;
+	float Armor = 0.f;
+	float MoveSpeed = 7.f;
+	float DashCooldown = 0.7f;
+
+	// --- hero_controller.json, sauf `dash` propre au héros (heroes/<id>.json > dash : speed, ticks) ---
+	float DashSpeed = 24.f;
+	int32 DashDurationTicks = 9;
+	float DashCooldownMultFloor = 0.3f;
+	float DashCooldownMinExtraSeconds = 0.25f;
+	int32 AirDashes = 1;
+	float Acceleration = 60.f;
+	float AirControl = 0.4f;
+	float JumpVelocity = 8.f;
+	float GravityMultiplier = 1.f;
+	float InputBufferSeconds = 0.12f;
+
+	// --- Coups reçus (feedback.json, hero_controller.json > read_dodge, stats.json, player.gd) ---
+	int32 HurtIframesTicks = 36;
+	int32 HurtStaggerTicks = 15;
+	float ShakeHurt = 0.f;
+	int32 HitstopHurtMs = 0;
+	float KnockbackResist = 0.f;
+	bool bReadDodge = false;
+	float ReadRefillAfterDashS = 0.f;
+	float ReadEmpoweredS = 0.f;
+	float ReadDamageBonus = 0.f;
+
+	/** Mêmes réglages que ceux du Fantassin (FBSCombatConfig), pour la non-régression et un héros sans bloc propre. */
+	static FBSHeroBodyConfig FromCombatConfig(const FBSCombatConfig& C);
+	/** Dash propre au héros (`heroes/<id>.json > dash` : speed, ticks) ; garde la valeur commune si la clé manque. */
+	void ApplyHeroDash(const FBSFlatJson& HeroJson);
+
+	int32 InputBufferTicks() const { return FMath::RoundToInt(InputBufferSeconds * 60.f); }
+};
+
+/** Coup d'un ennemi sur le héros, avec sa source (pour Brèche : ennemi connu ou orbe). */
+struct BESTSLAYER_API FBSHeroIncomingHit : public FBSIncomingHit
+{
+	/** Ennemi qui frappe (0 = inconnu : piège, zone, brûlure). */
+	uint64 SourceId = 0;
+	/** Le coup vient d'un projectile (orbe du Tireur…), pas d'un corps à corps. */
+	bool bFromProjectile = false;
+};
+
+/** Ce que le kit dit au corps au moment d'un coup reçu. */
+struct BESTSLAYER_API FBSHeroHitContext
+{
+	/** Une attaque du combo est en cours (super-armure si le coup ne l'interrompt pas). */
+	bool bAttacking = false;
+	/** Invulnérabilité propre au kit (percée, préparation de l'ultime, lancer en l'air…). */
+	bool bKitInvulnerable = false;
+	/** Le kit esquive en plus du dash (percée qui prolonge un dash) : l'esquive lue reste possible. */
+	bool bKitDodging = false;
+	/** Multiplicateur des dégâts subis (posture, bouclier…), appliqué avant l'armure. 1 = aucun effet. */
+	float IncomingMult = 1.f;
+	/** Coup encaissé sans réaction : PV seulement, ni recul, ni interruption, ni gel (garde de Brèche). */
+	bool bAbsorbNoReaction = false;
+};
+
+/** Résultat d'un coup reçu : celui du Fantassin, plus la valeur de base et la source. */
+struct BESTSLAYER_API FBSHeroHurtResult : public FBSHurtResult
+{
+	/** Dégâts du coup après IncomingMult et avant l'armure (Brèche convertit cette valeur). */
+	float BaseBeforeArmor = 0.f;
+	uint64 SourceId = 0;
+	bool bFromProjectile = false;
+	/** Encaissé sans réaction (bAbsorbNoReaction). */
+	bool bAbsorbed = false;
+};
+
+/** Mémoire d'une touche (F7) : un appui reste valable N ticks. */
+struct BESTSLAYER_API FBSInputBuffer
+{
+	int32 TicksLeft = 0;
+	void Press(int32 Ticks) { TicksLeft = FMath::Max(TicksLeft, Ticks); }
+	/** Vrai et vidé si un appui est en attente. */
+	bool Consume() { const bool bHad = TicksLeft > 0; TicksLeft = 0; return bHad; }
+	bool IsPending() const { return TicksLeft > 0; }
+	void Tick() { TicksLeft = FMath::Max(TicksLeft - 1, 0); }
+};
+
+class BESTSLAYER_API FBSHeroBody
+{
+public:
+	static constexpr float TickSeconds = 1.f / 60.f;
+
+	void Configure(const FBSHeroBodyConfig& InConfig);
+	const FBSHeroBodyConfig& GetConfig() const { return Config; }
+	/** Réapparition : PV pleins, timers à zéro. */
+	void Reset();
+
+	/**
+	 * Début du tick (`hero_tick.gd`) : recul en attente, contact au sol, compteurs (recharge du dash, invulnérabilité,
+	 * étourdissement, esquive lue, mémoires, compétence). Renvoie la vitesse de départ ; bOutOverrideZ si Z est imposée.
+	 */
+	FVector BeginTick(const FVector& Velocity, bool bGrounded, bool& bOutOverrideZ);
+
+	// --- Mémoires d'entrée (F7) ---
+	FBSInputBuffer AttackBuffer;
+	FBSInputBuffer DashBuffer;
+	FBSInputBuffer JumpBuffer;
+	FBSInputBuffer SkillBuffer;
+	/** Note les appuis du tick dans les mémoires. */
+	void PressInputs(bool bAttack, bool bDash, bool bJump, bool bSkill);
+
+	// --- Dash propre au héros ---
+	/** Démarre le dash vers Dir (à plat) si la recharge, le sol et l'étourdissement le permettent. */
+	bool TryDash(const FVector& Dir, bool bGrounded, float CooldownMult = 1.f);
+	/** Tick du dash : vrai s'il vient de finir. bOnWall l'arrête net (mur devant, `hero_rush.gd`). */
+	bool TickDash(bool bOnWall);
+	bool IsDashing() const { return Dash.IsDashing(); }
+	FVector DashVelocity() const { return Dash.DashVelocity(); }
+	FBSDashModel& GetDash() { return Dash; }
+	const FBSDashModel& GetDash() const { return Dash; }
+
+	// --- Déplacement ---
+	/**
+	 * Vitesse horizontale vers MoveDir × MoveSpeed × SpeedFactor (accélération, contrôle en l'air), freinée à 30 m/s²
+	 * pendant l'étourdissement et 20 m/s² à la mort, comme le Fantassin. Z est gardée.
+	 */
+	FVector Steer(const FVector& Velocity, const FVector& MoveDir, float SpeedFactor, bool bGrounded) const;
+
+	// --- Compétence ---
+	void StartSkillCooldown(float Seconds);
+	/** `HeroKit.cooldown_after_cut` : reste = max(reste − Cut, min(reste, Floor)) (secondes). */
+	void CutSkillCooldown(float CutSeconds, float FloorSeconds = 0.f);
+	bool SkillReady() const { return SkillTicksLeft <= 0; }
+	float SkillCooldownLeft() const { return SkillTicksLeft * TickSeconds; }
+	float SkillCooldownRatio() const { return SkillTicksTotal > 0 ? static_cast<float>(SkillTicksLeft) / SkillTicksTotal : 0.f; }
+	/** `HeroKit.cooldown_after_cut` en secondes (pur). */
+	static float CooldownAfterCut(float Left, float Cut, float Floor);
+
+	// --- Coups reçus ---
+	/** `hero_hurt.gd > on_damage` : mêmes règles et mêmes nombres que FBSHeroCombat::ReceiveHit. */
+	FBSHeroHurtResult ReceiveHit(const FBSHeroIncomingHit& Hit, const FBSHeroHitContext& Ctx);
+	/** Invulnérable par le corps seul : dash, juste après un coup reçu, mort. */
+	bool IsInvulnerable() const { return Dash.IsDashing() || HurtTicks > 0 || bDead; }
+	bool IsDead() const { return bDead; }
+	bool IsStaggered() const { return StaggerTicks > 0; }
+	int32 HurtIframesLeft() const { return HurtTicks; }
+	float GetHealth() const { return Health; }
+	float GetMaxHealth() const { return Config.MaxHealth; }
+	/** Soin borné au maximum ; renvoie le soin réel. */
+	float Heal(float Amount);
+
+	// --- Esquive lue ---
+	bool IsEmpowered() const { return ReadTicks > 0; }
+	float EmpoweredDamageFactor() const { return IsEmpowered() ? 1.f + Config.ReadDamageBonus : 1.f; }
+	void SpendEmpowered() { if (ReadTicks > 0) { bReadSpent = true; } }
+	bool IsEmpoweredUnspent() const { return ReadTicks > 0 && !bReadSpent; }
+
+	// --- Sol ---
+	int32 TicksSinceFloor() const { return SinceFloor; }
+	bool JumpedSinceFloor() const { return bJumpedSinceFloor; }
+	void MarkJumped() { bJumpedSinceFloor = true; }
+
+private:
+	FBSHeroBodyConfig Config;
+	FBSDashModel Dash;
+	float Health = 0.f;
+	bool bDead = false;
+	int32 HurtTicks = 0;
+	int32 StaggerTicks = 0;
+	bool bKnockPending = false;
+	bool bKnockHasDir = false;
+	FVector KnockVelocity = FVector(0, 0, 0);
+	bool bReadThisDash = false;
+	int32 ReadTicks = 0;
+	bool bReadSpent = false;
+	int32 SkillTicksLeft = 0;
+	int32 SkillTicksTotal = 0;
+	int32 SinceFloor = 0;
+	bool bJumpedSinceFloor = false;
+};

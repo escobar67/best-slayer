@@ -1,0 +1,175 @@
+// Non-régression de la base des boss (module cloud « boss ») : le filtre d'attaque ajouté pour le Grand Recycleur
+// (CanUseAttack, Choose avec filtre) ne change RIEN au tirage du Contremaître, les seuils de phase sont ceux de Godot,
+// et le gain direct de déséquilibre (AddAmount) se comporte comme boss_stagger.gd > add_amount.
+// Unreal : Automation RunTests BestSlayer.Bosses ; cloud : bash unreal/tools/cloud-tests/run.sh boss
+
+#include "BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
+
+#include "BSBossTestData.h"
+#include "Bosses/BSBossLogic.h"
+
+namespace BSBossSharedTest
+{
+	/**
+	 * Copie mot pour mot de FBSBossAttackSelector::Choose AVANT l'ajout du filtre (commit 6bb2328) : la référence
+	 * contre laquelle la nouvelle version est comparée.
+	 */
+	FName ReferenceChoose(FBSBossAttackSelector& Sel, FRandomStream& Rng, int32 Phase, float DistM)
+	{
+		const TArray<FName> Options = Sel.ReadyAttacks(Phase, DistM);
+		if (Options.Num() == 0)
+		{
+			return NAME_None;
+		}
+		float Total = 0.f;
+		for (const FName& Id : Options)
+		{
+			Total += Sel.WeightOf(Id);
+		}
+		float Roll = Rng.FRand() * Total;
+		FName Picked = Options.Last();
+		for (const FName& Id : Options)
+		{
+			Roll -= Sel.WeightOf(Id);
+			if (Roll < 0.f)
+			{
+				Picked = Id;
+				break;
+			}
+		}
+		Sel.Record(Picked);
+		return Picked;
+	}
+
+	/** Distance de la pioche n (m) : balaie de 0 à 20 m pour couvrir les portées min/max des attaques. */
+	float DistAt(int32 N) { return static_cast<float>((N * 37) % 200) / 10.f; }
+}
+
+BS_TEST(FBSBossSelectorUnchangedTest, "BestSlayer.Bosses.SelectorUnchanged")
+{
+	using namespace BSBossSharedTest;
+	FBSBossData Boss;
+	BS_TRUE("contremaitre lu dans bosses.json", BSBossTestData::Boss(TEXT("contremaitre"), Boss));
+	const FBSBossCommonData Common = BSBossTestData::Common();
+	int32 Draws = 0;
+	int32 Mismatches = 0;
+	int32 Nones = 0;
+	for (const int32 Seed : {1, 7, 42, 1234, 987654})
+	{
+		for (int32 Phase = 1; Phase <= 2; ++Phase)
+		{
+			FBSBossAttackSelector Ref(Boss.Attacks, Common.RepeatWeightMult, Common.MaxRepeats);
+			FBSBossAttackSelector New3(Boss.Attacks, Common.RepeatWeightMult, Common.MaxRepeats);
+			FBSBossAttackSelector New4(Boss.Attacks, Common.RepeatWeightMult, Common.MaxRepeats);
+			FRandomStream RngRef(Seed), RngNew3(Seed), RngNew4(Seed);
+			for (int32 n = 0; n < 200; ++n)
+			{
+				// Quelques ticks entre deux tirages : les recharges comptent, comme en combat.
+				for (int32 t = 0; t < (n % 5) * 20; ++t)
+				{
+					Ref.Tick();
+					New3.Tick();
+					New4.Tick();
+				}
+				const float Dist = DistAt(n);
+				const FName A = ReferenceChoose(Ref, RngRef, Phase, Dist);
+				const FName B = New3.Choose(RngNew3, Phase, Dist);
+				const FName C = New4.Choose(RngNew4, Phase, Dist, [](FName) { return true; });
+				++Draws;
+				Nones += A.IsNone() ? 1 : 0;
+				if (!(A == B) || !(A == C) || RngRef.GetCurrentSeed() != RngNew3.GetCurrentSeed()
+					|| RngRef.GetCurrentSeed() != RngNew4.GetCurrentSeed())
+				{
+					++Mismatches;
+				}
+			}
+		}
+	}
+	BS_EQ("2 000 tirages comparés", Draws, 2000);
+	BS_EQ("Même attaque et même flux à chaque tirage", Mismatches, 0);
+	BS_TRUE("Le scénario tire vraiment des attaques", Nones < Draws / 2);
+	BS_PASS;
+}
+
+BS_TEST(FBSBossSelectorFilterTest, "BestSlayer.Bosses.SelectorFilter")
+{
+	FBSBossData Boss;
+	BS_TRUE("contremaitre lu dans bosses.json", BSBossTestData::Boss(TEXT("contremaitre"), Boss));
+	const FBSBossCommonData Common = BSBossTestData::Common();
+	FBSBossAttackSelector Sel(Boss.Attacks, Common.RepeatWeightMult, Common.MaxRepeats);
+	FRandomStream Rng(5);
+	const FName Banned(TEXT("pilon"));
+	int32 Seen = 0;
+	for (int32 n = 0; n < 300; ++n)
+	{
+		Sel.Tick();
+		const FName Id = Sel.Choose(Rng, 2, 3.f, [&Banned](FName A) { return !(A == Banned); });
+		Seen += (Id == Banned) ? 1 : 0;
+	}
+	BS_EQ("Une attaque refusée par le filtre n'est jamais tirée", Seen, 0);
+	// Tout refusé : aucune attaque, et le flux n'est pas consommé (comme « aucune prête »).
+	const auto Before = Rng.GetCurrentSeed();
+	const FName None = Sel.Choose(Rng, 2, 3.f, [](FName) { return false; });
+	BS_TRUE("Tout refusé : aucune attaque", None.IsNone());
+	BS_TRUE("Tout refusé : flux intact", Rng.GetCurrentSeed() == Before);
+	BS_PASS;
+}
+
+BS_TEST(FBSBossPhaseThresholdsTest, "BestSlayer.Bosses.PhaseThresholds")
+{
+	// boss_base.gd > phase_thresholds : « phases » si la liste existe, sinon phase2_at.
+	FBSBossData Contremaitre, Recycleur;
+	BS_TRUE("contremaitre lu", BSBossTestData::Boss(TEXT("contremaitre"), Contremaitre));
+	BS_TRUE("grand_recycleur lu", BSBossTestData::Boss(TEXT("grand_recycleur"), Recycleur));
+	BS_EQ("Contremaître : un seuil (phase2_at)", Contremaitre.PhaseThresholds.Num(), 1);
+	BS_NEAR("Contremaître : 50 %", Contremaitre.PhaseThresholds[0], 0.5f, 1e-6);
+	BS_EQ("Recycleur : deux seuils (phases)", Recycleur.PhaseThresholds.Num(), 2);
+	BS_NEAR("Recycleur : 66 %", Recycleur.PhaseThresholds[0], 0.66f, 1e-6);
+	BS_NEAR("Recycleur : 33 %", Recycleur.PhaseThresholds[1], 0.33f, 1e-6);
+
+	// Trois phases sans saut : un coup énorme s'arrête au seuil suivant.
+	FBSBossPhases P(Recycleur.PhaseThresholds);
+	BS_EQ("3 phases", P.PhaseCount(), 3);
+	const float Max = Recycleur.Health;
+	BS_NEAR("Coup de 90 % : s'arrête à 66 %", P.ClampDamage(Max, Max, Max * 0.9f), Max * 0.34f, 1.0);
+	P.Advance();
+	BS_NEAR("Phase 2 : s'arrête à 33 %", P.ClampDamage(Max * 0.66f, Max, Max), Max * 0.33f, 1.0);
+	P.Advance();
+	BS_EQ("Phase 3 = dernière", P.Phase, 3);
+	BS_TRUE("Dernière phase : plus de seuil", P.NextThresholdHP(Max) < 0.f);
+	BS_PASS;
+}
+
+BS_TEST(FBSBossStaggerAddAmountCloudTest, "BestSlayer.Bosses.StaggerAddAmountCloud")
+{
+	// GDD Boss scriptés F2 / CA-06, sur les vraies valeurs de bosses.json > stagger (seuil solo).
+	const FBSBossCommonData Common = BSBossTestData::Common();
+	FBSBossStagger S(Common, 1, 0.f);
+	const float Threshold = S.GetThreshold();
+	BS_TRUE("Seuil lu", Threshold > 0.f);
+	BS_FALSE("Gain nul : rien", S.AddAmount(0.f));
+	BS_FALSE("Gain négatif : rien", S.AddAmount(-5.f));
+	BS_NEAR("Jauge intacte", S.GetValue(), 0.f, 1e-6);
+	BS_FALSE("Moitié : pas encore plein", S.AddAmount(Threshold * 0.5f));
+	BS_NEAR("Moitié de la jauge", S.GetValue(), Threshold * 0.5f, 1e-4);
+	BS_TRUE("Le reste : Étourdi", S.AddAmount(Threshold));
+	BS_TRUE("Étourdi", S.IsStunned());
+	BS_NEAR("Jauge plafonnée au seuil", S.GetValue(), Threshold, 1e-4);
+	BS_FALSE("Pas de gain direct pendant l'Étourdi", S.AddAmount(10.f));
+	// Le gain direct compte comme un coup pour le délai de décroissance : rien ne baisse pendant decay_delay.
+	FBSBossStagger D(Common, 1, 0.f);
+	D.AddAmount(Threshold * 0.5f);
+	const int32 Delay = BSBossRules::ToTicks(Common.Stagger.FindRef(TEXT("decay_delay")));
+	for (int32 t = 0; t < Delay; ++t)
+	{
+		D.Tick();
+	}
+	BS_NEAR("Pas de décroissance pendant le délai", D.GetValue(), Threshold * 0.5f, 1e-4);
+	D.Tick();
+	BS_TRUE("Puis elle baisse", D.GetValue() < Threshold * 0.5f);
+	BS_PASS;
+}
+
+#endif

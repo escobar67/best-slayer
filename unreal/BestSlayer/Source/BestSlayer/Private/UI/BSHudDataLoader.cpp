@@ -238,7 +238,7 @@ bool FBSHudDataLoader::ParseCards(const TSharedPtr<FJsonObject>& LootItems, TArr
 		const TSharedPtr<FJsonObject>* Stats = nullptr;
 		if (Item->TryGetObjectField(TEXT("stats"), Stats) && Stats != nullptr && Stats->IsValid())
 		{
-			for (const auto& Pair : (*Stats)->Values)
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*Stats)->Values)
 			{
 				AppendTokens(Pair.Key, Card.Tokens);
 			}
