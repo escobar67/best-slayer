@@ -322,4 +322,67 @@ bool FBSBossNestedDataTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSBossContremaitreDataUnchangedTest, "BestSlayer.Bosses.ContremaitreDataUnchanged", BSBossTest::Flags)
+bool FBSBossContremaitreDataUnchangedTest::RunTest(const FString& Parameters)
+{
+	// Non-régression de la lecture des attaques (ajout des objets imbriqués, 2026-12-21) : pour le Contremaître, qui n'a
+	// aucun objet imbriqué, Numbers = exactement les nombres de chaque attaque, Colors = exactement ses « #RRGGBB »
+	// (furnace > molten_color), aucun texte. Mêmes clés et mêmes valeurs qu'avant.
+	TArray<FString> Errors;
+	const TSharedPtr<FJsonObject> Json = FBSGameDataLoader::ReadJsonFile(UBSGameDataSubsystem::ResolveDataDirectory() / TEXT("bosses.json"), Errors);
+	const TSharedPtr<FJsonObject>* Obj = nullptr;
+	if (!TestTrue(TEXT("bosses.json > contremaitre"), Json.IsValid() && Json->TryGetObjectField(TEXT("contremaitre"), Obj) && Obj))
+	{
+		return false;
+	}
+	FBSBossData Boss;
+	FBSGameDataLoader::ParseBoss(TEXT("contremaitre"), *Obj, Boss, Errors);
+	for (const FString& Error : Errors)
+	{
+		AddError(Error);
+	}
+	const TSharedPtr<FJsonObject> Attacks = (*Obj)->GetObjectField(TEXT("attacks"));
+	int32 Checked = 0;
+	for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Attacks->Values)
+	{
+		const TSharedPtr<FJsonObject>* AttackJson = nullptr;
+		if (Pair.Key.StartsWith(TEXT("_")) || !Pair.Value->TryGetObject(AttackJson) || !AttackJson)
+		{
+			continue;
+		}
+		const FBSBossAttackData* A = Boss.Attacks.Find(FName(*Pair.Key));
+		if (!TestNotNull(*Pair.Key, A))
+		{
+			continue;
+		}
+		int32 Numbers = 0;
+		int32 Colors = 0;
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Field : (*AttackJson)->Values)
+		{
+			FString Text;
+			if (Field.Key.StartsWith(TEXT("_")))
+			{
+				continue;
+			}
+			if (Field.Value->Type == EJson::Number)
+			{
+				++Numbers;
+				TestEqual(*(Pair.Key + TEXT(" > ") + Field.Key), A->GetNumber(FName(*Field.Key), -12345.f), static_cast<float>(Field.Value->AsNumber()));
+			}
+			else if (Field.Value->Type == EJson::String && Field.Value->TryGetString(Text) && Text.StartsWith(TEXT("#")))
+			{
+				++Colors;
+				TestTrue(*(Pair.Key + TEXT(" > couleur ") + Field.Key), A->Colors.Contains(FName(*Field.Key)));
+			}
+		}
+		TestEqual(*(Pair.Key + TEXT(" : autant de nombres que dans le JSON")), A->Numbers.Num(), Numbers);
+		TestEqual(*(Pair.Key + TEXT(" : autant de couleurs que dans le JSON")), A->Colors.Num(), Colors);
+		TestEqual(*(Pair.Key + TEXT(" : aucun texte")), A->Strings.Num(), 0);
+		++Checked;
+	}
+	TestEqual(TEXT("6 attaques du Contremaître"), Checked, 6);
+	TestTrue(TEXT("furnace > molten_color"), Boss.Attacks.FindChecked(TEXT("furnace")).Colors.Contains(TEXT("molten_color")));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
