@@ -89,6 +89,12 @@ bool FBSDataEnemiesMatchJsonTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("%s : dégâts"), *Id.ToString()), Enemy.Damage, static_cast<float>(Type->GetNumberField(TEXT("damage"))));
 		TestEqual(FString::Printf(TEXT("%s : vitesse"), *Id.ToString()), Enemy.Speed, static_cast<float>(Type->GetNumberField(TEXT("speed"))));
 	}
+	// Réglages communs de l'IA.
+	FBSEnemyAIData AI;
+	TestTrue(TEXT("enemies.json > ai : lecture"), FBSGameDataLoader::ParseEnemyAI(Raw, AI, Errors));
+	TestEqual(TEXT("Plancher du télégraphe"), AI.MinTelegraph, static_cast<float>(Raw->GetNumberField(TEXT("min_telegraph"))));
+	TestEqual(TEXT("Seuil d'interruption"), AI.InterruptThreshold, static_cast<float>(Raw->GetObjectField(TEXT("ai"))->GetNumberField(TEXT("interrupt_threshold"))));
+
 	// Champs propres à un type, gardés sous leur nom JSON.
 	FBSEnemyData Petard;
 	FBSGameDataLoader::ParseEnemy(TEXT("petard"), Types->GetObjectField(TEXT("petard")), Petard, Errors);
