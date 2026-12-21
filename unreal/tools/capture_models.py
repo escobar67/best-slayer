@@ -1,4 +1,4 @@
-"""Planche de contrôle des 5 modèles importés, rendue par Unreal (Lumen, vraie carte graphique).
+"""Planche de contrôle des 6 modèles importés, rendue par Unreal (Lumen, vraie carte graphique).
 
 Lancer l'éditeur complet (pas le commandlet : il faut le rendu) :
   UnrealEditor.exe "<abs>/BestSlayer.uproject" -NoLiveCoding -ExecCmds="py <abs>/unreal/tools/capture_models.py"

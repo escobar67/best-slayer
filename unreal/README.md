@@ -43,9 +43,9 @@ Puis ouvrir `unreal\BestSlayer\BestSlayer.uproject`.
 
 ## Modèles 3D (étape 2)
 
-Les 5 modèles de la tranche (`tools/models.json`) : le **Fantassin du jeu** (modèle Tripo, épée, lames et 53 clips,
+Les 6 modèles de la tranche (`tools/models.json`) : le **Fantassin du jeu** (modèle Tripo, épée, lames et 53 clips,
 exporté depuis la scène Godot `chr_fantassin_tripo.tscn` par `tools/export_fantassin_glb.gd` ; l'ancien
-`chr_fantassin_anim.glb` n'est qu'un repli de dépannage), Faucheur, Tank, Pétard et Contremaître (GLB Tripo du jeu).
+`chr_fantassin_anim.glb` n'est qu'un repli de dépannage), Faucheur, Tank, Pétard, Tireur et Contremaître (GLB Tripo du jeu).
 
 | Étape | Commande (racine du clone, éditeur Unreal fermé) | Sortie |
 |---|---|---|
@@ -64,8 +64,12 @@ Règles :
   dans l'asset : une seule source, les JSON.
 - **Pivot** aux pieds (bas du maillage à z = 0), contrôlé à ±2 cm ; **hauteur** contrôlée à ±5 %. Le GLB du Fantassin
   exporté par Godot a une pose de liaison différente de la pose de repos : `glb_rest_pose.py` (lancé par
-  `prepare-models.ps1`) les fait coïncider, sinon Unreal le pose enfoncé de 86 cm.
-- **Sens** : les GLB importés regardent +Y d'Unreal ; le code tourne le maillage de -90° pour un acteur orienté +X.
+  `prepare-models.ps1`) les fait coïncider, sinon Unreal le pose enfoncé de 86 cm. Il skinne aussi à 100 % sur leur
+  os les maillages seulement accrochés (épée dans la main, lames dans le dos) : sans cela Interchange 5.9 sortait
+  les lames en StaticMesh à part, absentes du héros. Le contrôle `un_seul_maillage` échoue s'il reste un StaticMesh.
+- **Contrôles** (`Saved\import-modeles.json`) : échelle et pivot jugés sur la boîte du SkeletalMesh **Unreal**,
+  triangles et côté de texture contre l'art-bible § 8 (héros 25 k / 2048 px, ennemi 10 k / 1024 px, boss 50 k),
+  3 LOD générés par Unreal.
 - **Clips** : `required_clips` = ceux que le jeu joue ; noms du Fantassin `<bibliothèque>__<clip>` et
   correspondance pièce du kit → clip dans `SourceArt\characters\chr_fantassin_tripo_jeu.clips.json`
   (durées, boucles, instant d'impact).

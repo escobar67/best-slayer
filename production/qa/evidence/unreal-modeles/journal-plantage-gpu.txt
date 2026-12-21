@@ -24,4 +24,4 @@
 [2026.12.21-17.46.19:671][251]LogPython: Warning: Best Slayer : capture profil.png
 [2026.12.21-17.46.25:834][955]LogPython: Warning: Best Slayer : capture camera-jeu.png
 [2026.12.21-17.46.31:991][659]LogPython: Warning: Best Slayer : capture boss.png
-[2026.12.21-17.46.32:008][660]LogPython: Warning: Best Slayer : captures écrites dans C:\Users\escoj\Documents\bs-unreal-modeles\unreal\BestSlayer\Saved\Captures\modeles
+[2026.12.21-17.46.32:008][660]LogPython: Warning: Best Slayer : captures écrites dans <documents>\bs-unreal-modeles\unreal\BestSlayer\Saved\Captures\modeles
