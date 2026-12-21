@@ -130,6 +130,57 @@ def clip_name(asset_name, mesh_name, file_name=""):
     return asset_name
 
 
+def _node_matrix(node):
+    """Matrice 4×4 (lignes) d'un nœud glTF : translation × rotation × échelle."""
+    if "matrix" in node:
+        m = node["matrix"]
+        return [[m[c * 4 + r] for c in range(4)] for r in range(4)]
+    x, y, z, w = node.get("rotation", [0, 0, 0, 1])
+    sx, sy, sz = node.get("scale", [1, 1, 1])
+    tx, ty, tz = node.get("translation", [0, 0, 0])
+    return [[(1 - 2 * (y * y + z * z)) * sx, 2 * (x * y - z * w) * sy, 2 * (x * z + y * w) * sz, tx],
+            [2 * (x * y + z * w) * sx, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z - x * w) * sz, ty],
+            [2 * (x * z - y * w) * sx, 2 * (y * z + x * w) * sy, (1 - 2 * (x * x + y * y)) * sz, tz],
+            [0, 0, 0, 1]]
+
+
+def body_bounds(source):
+    """Corps seul, sans les armes : boîte des maillages SKINNÉS du GLB importé, en pose de repos (égale à la pose de
+    référence Unreal depuis glb_rest_pose.py), en cm, axe vertical glTF Y = Z d'Unreal. Les maillages simplement
+    accrochés à un os (épée, lames) sont exclus : en pose de référence l'épée pend sous les pieds et fausse la boîte
+    du SkeletalMesh. Lecture du GLB autonome (le Python d'Unreal n'a pas Pillow). Retourne (bas_cm, haut_cm) ou None."""
+    import struct
+    data = open(source, "rb").read()
+    json_len = struct.unpack_from("<I", data, 12)[0]
+    gltf = json.loads(data[20:20 + json_len])
+    binary = data[20 + json_len + 8:]
+    nodes = gltf["nodes"]
+    parent = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
+
+    def world(i):
+        m = _node_matrix(nodes[i])
+        while i in parent:
+            i = parent[i]
+            p = _node_matrix(nodes[i])
+            m = [[sum(p[r][k] * m[k][c] for k in range(4)) for c in range(4)] for r in range(4)]
+        return m
+
+    ys = []
+    for i, n in enumerate(nodes):
+        if "mesh" not in n or "skin" not in n:
+            continue
+        row = world(i)[1]
+        for prim in gltf["meshes"][n["mesh"]]["primitives"]:
+            acc = gltf["accessors"][prim["attributes"]["POSITION"]]
+            view = gltf["bufferViews"][acc["bufferView"]]
+            start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+            stride = view.get("byteStride", 12)
+            for k in range(acc["count"]):
+                x, y, z = struct.unpack_from("<3f", binary, start + k * stride)
+                ys.append(row[0] * x + row[1] * y + row[2] * z + row[3])
+    return (round(min(ys) * 100, 1), round(max(ys) * 100, 1)) if ys else None
+
+
 def check(model, entry):
     checks = {}
     meshes = [a for a in entry["assets"] if a["class"] == "SkeletalMesh"]
@@ -138,15 +189,25 @@ def check(model, entry):
         checks["maillage"] = {"verdict": "a_verifier", "detail": "aucun SkeletalMesh importé"}
         return checks
     mesh = max(meshes, key=lambda m: m.get("size_cm", [0, 0, 0])[2])
-    height = mesh.get("size_cm", [0, 0, 0])[2]
+    box_height = mesh.get("size_cm", [0, 0, 0])[2]
+    box_min = mesh.get("min_z_cm", 999)
+    # Mesure sur le corps seul (maillages skinnés du GLB, armes exclues) ; la boîte Unreal reste notée à côté.
+    try:
+        body = body_bounds(entry["source"])
+    except Exception as error:
+        body, entry["corps_erreur"] = None, str(error)
+    min_z, height = (body[0], round(body[1] - body[0], 1)) if body else (box_min, box_height)
+    method = "corps seul : maillages skinnés du GLB en pose de repos, armes exclues" if body else "boîte du SkeletalMesh Unreal"
     expected = model["native_height_m"] * 100
     checks["echelle"] = {
         "verdict": "ok" if abs(height - expected) <= expected * HEIGHT_TOLERANCE else "a_verifier",
         "mesure_cm": height, "attendu_cm": round(expected, 1),
         "en_jeu_cm": round(height * model["game_scale"]["value_at_export"], 1),
+        "methode": method, "boite_unreal_cm": {"hauteur": box_height, "bas": box_min,
+                                                "haut": round(box_min + box_height, 1)},
     }
-    min_z = mesh.get("min_z_cm", 999)
-    checks["pivot"] = {"verdict": "ok" if abs(min_z) <= PIVOT_TOLERANCE_CM else "a_verifier", "bas_du_maillage_cm": min_z}
+    checks["pivot"] = {"verdict": "ok" if abs(min_z) <= PIVOT_TOLERANCE_CM else "a_verifier",
+                       "bas_du_corps_cm": min_z, "methode": method}
     clips = {clip_name(a["name"], mesh["name"], os.path.basename(model["path"])): a for a in entry["assets"] if a["class"] == "AnimSequence"}
     entry["animations"] = {k: v.get("length_s") for k, v in sorted(clips.items())}
     missing = [c for c in model.get("required_clips", []) if not any(k == c or k.endswith("_" + c) for k in clips)]

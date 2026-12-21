@@ -78,6 +78,11 @@ def setup_stage():
     post.set_editor_property("settings", settings)
 
 
+def model_height_cm(model):
+    """Hauteur en jeu (cm) : models.json > game_height_m."""
+    return float(model.get("game_height_m", model["native_height_m"])) * 100.0
+
+
 def game_scale(model):
     return float(model["game_scale"]["value_at_export"])
 
@@ -99,8 +104,13 @@ def place(model, location, heading):
     anim = next((m for m in meshes if isinstance(m, unreal.AnimSequence) and m.get_name().endswith(wanted)), None)
     comp.set_update_animation_in_editor(True)  # sans ça l'idle ne joue pas dans l'éditeur (pose de liaison)
     if anim:
+        # override_animation_data seul laissait la pose de liaison (T-pose, épée sous les pieds) le 21/12 :
+        # play_animation lance réellement l'idle en boucle (non revérifié par une capture à ce jour).
         comp.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
         comp.override_animation_data(anim, True, True, 0.0, 1.0)
+        comp.play_animation(anim, True)
+    else:
+        unreal.log_warning("Best Slayer : idle introuvable pour " + model["id"])
     return actor
 
 
@@ -163,8 +173,11 @@ def main():
             pos += width(mid) / 2
             place(models[mid], unreal.Vector(pos, 0, 0) if side else unreal.Vector(0, pos, 0), heading)
             pos += width(mid) / 2
-        target = unreal.Vector(0, 0, 320)
-        dist = total * 1.05
+        # Cadre : toute la rangée en largeur (champ 45°) ET le plus grand modèle en hauteur (champ vertical ~26° en
+        # 16:9), avec 15 % de marge ; visée à mi-hauteur du plus grand pour voir les pieds de tous.
+        tallest = max(model_height_cm(models[m]) for m in order)
+        target = unreal.Vector(0, 0, tallest * 0.5)
+        dist = 1.15 * max((total / 2) / math.tan(math.radians(22.5)), (tallest / 2) / math.tan(math.radians(13.0)))
         eye = target + (unreal.Vector(0, -dist, 0) if side else unreal.Vector(-dist, 0, 0))
         return camera(eye, target, 45)
 
@@ -181,8 +194,10 @@ def main():
         clear()
         place(models["fantassin"], unreal.Vector(0, 0, 0), 0)
         place(models["contremaitre"], unreal.Vector(900, 0, 0), 180)
-        eye, target = game_camera(unreal.Vector(0, 0, 0), 1.8)
-        return camera(eye, target + unreal.Vector(0, 0, 300), 70)
+        # Héros au premier plan ET boss entier : caméra reculée derrière le héros, visée entre les deux, à mi-hauteur
+        # du boss (9,4 m en jeu). Non revérifié par une capture à ce jour.
+        eye, _target = game_camera(unreal.Vector(0, 0, 0), 2.6)
+        return camera(eye, unreal.Vector(450, 0, model_height_cm(models["contremaitre"]) * 0.4), 70)
 
     # 1. Alignement : tous face caméra. 2. Profil : tous cap +X ; un modèle tourné autrement trahit un sens d'import
     #    différent. 3. Groupe vu de la caméra de jeu (héros de dos). 4. Boss face au Fantassin.
