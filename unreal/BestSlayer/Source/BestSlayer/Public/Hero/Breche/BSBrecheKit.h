@@ -58,6 +58,10 @@ namespace BSBrecheConst
 	/** Durées des ondes : convergence 0,19 s, arrivée du bélier 0,20 s. */
 	constexpr float ConvergenceWaveS = 0.19f;
 	constexpr float RamWaveS = 0.20f;
+	/** Densité de fissures des ondes (rendu) et rotation des remparts en vol (rad). */
+	constexpr float ConvergenceFractures = 0.30f;
+	constexpr float RamWaveFractures = 0.35f;
+	constexpr float RempartSpinRad = 0.28f;
 	/** Secousses (`add_shake`) : touche du bélier, parade, convergence, réception, onde du bélier, ultime. */
 	constexpr float ShakeRamHit = 0.28f;
 	constexpr float ShakePerfectGuard = 0.35f;
@@ -97,6 +101,11 @@ struct BESTSLAYER_API FBSBrecheTickInput
 	/** Lacet des remparts du combo, aimanté (BSHitGeometry::MeleeSnapYaw) ; sinon AimYawDeg. */
 	float SwingYawDeg = 0.f;
 	bool bHasSwingYaw = false;
+	/** Hauteur visée (degrés, positif = vers le haut) : les remparts du combo partent vers le viseur, en hauteur aussi. */
+	float AimPitchDeg = 0.f;
+	/** Face affichée du corps (lissée par le composant) : les remparts partent de cette pose ; sinon la face du kit. */
+	FVector BodyDir = FVector(1, 0, 0);
+	bool bHasBodyDir = false;
 	bool bGrounded = true;
 	/** Le corps a buté contre un mur au tick précédent (le bélier s'arrête net). */
 	bool bOnWall = false;
@@ -151,7 +160,9 @@ enum class EBSBrecheEvent : uint8
 	BastionFall,
 	/** Coup ou charge coupé avant sa fin (animation à arrêter). */
 	AttackCancelled,
-	/** Annonce d'enchaînement (`combo_cue` : charged_rupture, riposte, armored_ram, perfect_guard, rupture_anchor, plunge_followup, bastion). */
+	/** Coup de face encaissé par le Mur d'acier (Dir = vers l'attaquant) : éclat violet sur les remparts. */
+	FrontBlock,
+	/** Annonce d'enchaînement (`combo_cue` : ram_armed, charged_rupture, riposte, armored_ram, perfect_guard, rupture_anchor, plunge_followup, bastion). */
 	ComboCue,
 	/** Son (Name = événement de audio.json, From = position). */
 	Sound,
@@ -197,6 +208,8 @@ public:
 	const FBSCombatMoveOutput& GetMove() const { return Move; }
 	/** Ressenti cumulé du tick : arrêt sur image le plus long, secousse additionnée, kick le plus fort. */
 	const FBSHitFeedback& GetFeedback() const { return Feedback; }
+	/** Sens du kick de caméra du dernier coup porté : du héros vers la cible. */
+	FVector GetKickDir() const { return KickDir; }
 
 	/**
 	 * Coup d'un ennemi (`hero_hurt.gd > on_damage`) : garde (× guard_damage_mult, stock, parade, armure gagnée, sans
@@ -257,7 +270,8 @@ public:
 	/** Facteur de dégâts des coups du héros (`_hero_opts > damage_stat`) : damage_mult × (1 + passif) × esquive lue. */
 	float DamageStat() const;
 	/** Pose d'un rempart (Side 0 ou 1) pour le rendu, depuis la position et la face du héros. */
-	FBSRempartPose RempartPose(int32 Side, const FVector& HeroFeet) const;
+	FBSRempartPose RempartPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward) const;
+	FBSRempartPose RempartPose(int32 Side, const FVector& HeroFeet) const { return RempartPose(Side, HeroFeet, FacingDir); }
 	FVector Facing() const { return FacingDir; }
 	FVector AttackDir() const { return AttackDirection; }
 	double Clock() const { return ClockSeconds; }
@@ -278,6 +292,8 @@ private:
 		float StunS = 0.f;
 		/** Pas de critique (zones du plongeon, Poussée). */
 		bool bNoCrit = false;
+		/** Type « physique » (soumis à l'armure) au lieu de « faille ». */
+		bool bPhysical = false;
 	};
 	struct FRegistry
 	{
@@ -317,6 +333,9 @@ private:
 	enum class EFeel : uint8 { Hit, Heavy, Ultimate };
 
 	void TickInner(const FBSBrecheTickInput& In);
+	void UpdateFacing(const FBSBrecheTickInput& In);
+	/** Volées, ondes et Bastion effacés (mort) ; attend la fin du tick si un tick est en cours. */
+	void ClearEffects();
 	FBSBrecheEventData& Emit(EBSBrecheEvent Type);
 	/** Ressenti du tick en cours, ou en attente du prochain hors tick (coup reçu). */
 	FBSHitFeedback& FeelTarget();
@@ -326,11 +345,12 @@ private:
 	float StatOr(const TCHAR* Name, float Default) const;
 
 	// Combo et remparts
-	void RequestAttack(const FBSBrecheTickInput& In);
+	void RequestAttack(const FBSBrecheTickInput& In, FVector& V);
 	void StartSwing(const FBSBrecheTickInput& In);
-	void ProcessSwing(const FBSBrecheTickInput& In);
-	void CancelAttack(bool bKeepCombo);
-	void LaunchRemparts(const FVector& Dir, float Reach, int32 SideMask, const FImpact& Impact);
+	void ProcessSwing(const FBSBrecheTickInput& In, FVector& V);
+	void CancelAttack();
+	void LaunchRemparts(const FVector& Dir, float Reach, int32 SideMask, const FImpact& Impact, bool bFromGuard);
+	FVector RestPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward, bool bGuard) const;
 	void TickVolleys();
 	void StartWave(const FVector& Center, float Radius, float Duration, const FImpact& Impact, float Fractures, int32 Registry);
 	void TickWaves();
@@ -338,7 +358,7 @@ private:
 	bool HitOnce(uint64 Id, int32 Registry, const FImpact& Impact, const FVector& Origin, bool bStruck);
 	FBSKitHitResult KitHit(uint64 Id, const FImpact& Impact, const FVector& Origin);
 	bool ClearToTarget(const FVector& Origin, uint64 Id) const;
-	void ImpactFeel(EFeel Kind, bool bCrit);
+	void ImpactFeel(EFeel Kind, uint64 Id);
 
 	// Garde et compétence
 	void TrySkill(const FBSBrecheTickInput& In);
@@ -352,6 +372,7 @@ private:
 	bool RamReady(bool bGrounded) const;
 	void StartRam(const FBSBrecheTickInput& In);
 	void RamSegment(const FVector& From, const FVector& To);
+	void ExitRam(FVector& V);
 	void EndRam(const FBSBrecheTickInput& In, FVector& V);
 
 	// Mur d'acier
@@ -361,12 +382,12 @@ private:
 
 	// Saut et chute
 	bool CanJump(bool bGrounded) const;
-	void DoJump(const FBSBrecheTickInput& In);
-	void StartPlunge(const FBSBrecheTickInput& In);
-	void LandPlunge(const FBSBrecheTickInput& In);
+	void DoJump(const FBSBrecheTickInput& In, FVector& V);
+	void StartPlunge(const FBSBrecheTickInput& In, FVector& V);
+	void LandPlunge(const FBSBrecheTickInput& In, FVector& V);
 
 	// Ultime
-	void TryUltimate(const FBSBrecheTickInput& In);
+	void TryUltimate(const FBSBrecheTickInput& In, FVector& V);
 	void ReleaseUltimate(const FBSBrecheTickInput& In);
 	void TickBastion();
 
@@ -388,6 +409,8 @@ private:
 	TArray<FBSBrecheEventData> PendingEvents;
 	FBSHitFeedback PendingFeedback;
 	bool bInTick = false;
+	bool bClearEffects = false;
+	FVector KickDir = FVector(1, 0, 0);
 
 	TArray<FString> SpecialNames;
 	TArray<int32> SpecialCounts;
@@ -396,11 +419,17 @@ private:
 	FVector Position = FVector(0, 0, 0);
 	FVector FacingDir = FVector(1, 0, 0);
 	FVector AttackDirection = FVector(1, 0, 0);
+	/** Direction 3D des remparts du combo (viseur) et face affichée du corps ce tick. */
+	FVector StrikeDirection = FVector(1, 0, 0);
+	FVector BodyDir = FVector(1, 0, 0);
 
 	// Combo
 	int32 Step = 0;
 	bool bAttacking = false;
 	bool bAttackBuffered = false;
+	/** `_combo_hit_live` : le combo peut encore donner le Bond ; `_pending_combo_link == "plunge"` : fenêtre ouverte par la chute. */
+	bool bComboHitLive = false;
+	bool bPlungeLink = false;
 
 	// Remparts et ondes
 	TArray<FRegistry> Registries;
@@ -416,7 +445,6 @@ private:
 	double RiposteUntil = -100.0;
 	bool bGuardBurstUsed = false;
 	float GuardArmorValue = 0.f;
-	FVector GuardFacing = FVector(1, 0, 0);
 
 	// Bélier
 	FVector RamDir = FVector(1, 0, 0);

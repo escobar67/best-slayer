@@ -8,34 +8,34 @@ using namespace BSBrecheConst;
 
 namespace
 {
-	int32 SecondsToTicks(float Seconds)
+	int32 BrecheTicks(float Seconds)
 	{
 		return FMath::Max(0, FMath::RoundToInt(Seconds * 60.f));
 	}
 
-	FVector Flat(const FVector& V)
+	FVector BrecheFlat(const FVector& V)
 	{
 		return FVector(V.X, V.Y, 0.0);
 	}
 
-	FVector FlatNormal(const FVector& V, const FVector& Fallback)
+	FVector BrecheFlatDir(const FVector& V, const FVector& Fallback)
 	{
-		const FVector F = Flat(V);
+		const FVector F = BrecheFlat(V);
 		return F.SizeSquared() > 1e-4 ? F.GetSafeNormal() : Fallback;
 	}
 
-	float Lerp(float A, float B, float T)
+	float BrecheLerp(float A, float B, float T)
 	{
 		return A + (B - A) * T;
 	}
 
-	FVector LerpV(const FVector& A, const FVector& B, float T)
+	FVector BrecheLerpV(const FVector& A, const FVector& B, float T)
 	{
 		return A + (B - A) * T;
 	}
 
-	/** Gauche du repère (Unreal : lacet positif = à droite, Z en haut). */
-	FVector RightOf(const FVector& Forward)
+	/** Droite du repère (Unreal : lacet positif = à droite, Z en haut). */
+	FVector BrecheRight(const FVector& Forward)
 	{
 		return FVector(-Forward.Y, Forward.X, 0.0);
 	}
@@ -79,8 +79,8 @@ float FBSBrecheKit::ChargeRatio(int32 Ticks, int32 MinTicks, int32 FullTicks)
 
 float FBSBrecheKit::FrontBlockMultiplier(const FVector& Pos, const FVector& FacingIn, const FVector& From, float HalfAngleDeg, float Block)
 {
-	const FVector ToSource = Flat(From - Pos);
-	const FVector Face = Flat(FacingIn);
+	const FVector ToSource = BrecheFlat(From - Pos);
+	const FVector Face = BrecheFlat(FacingIn);
 	if (ToSource.SizeSquared() < 1e-6 || Face.SizeSquared() < 1e-6)
 	{
 		return 1.f;
@@ -122,9 +122,14 @@ void FBSBrecheKit::Reset()
 	Events.Reset();
 	Move = FBSCombatMoveOutput();
 	Feedback = FBSHitFeedback();
+	PendingEvents.Reset();
+	PendingFeedback = FBSHitFeedback();
+	bClearEffects = false;
 	Step = 0;
 	bAttacking = false;
 	bAttackBuffered = false;
+	bComboHitLive = false;
+	bPlungeLink = false;
 	Registries.Reset();
 	Volleys.Reset();
 	Waves.Reset();
@@ -296,6 +301,31 @@ void FBSBrecheKit::Tick(const FBSBrecheTickInput& In)
 {
 	TickInner(In);
 	bInTick = false;
+	if (bClearEffects)
+	{
+		ClearEffects();
+	}
+}
+
+void FBSBrecheKit::ClearEffects()
+{
+	// Mort au milieu d'un tick (l'explosion d'une cible tuée peut frapper en retour) : on attend la fin du tick,
+	// les boucles des volées et des ondes sont peut-être en cours
+	if (bInTick)
+	{
+		bClearEffects = true;
+		return;
+	}
+	bClearEffects = false;
+	if (Bastion.Num() > 0)
+	{
+		Bastion.Reset();
+		BastionLeft = 0.f;
+		Emit(EBSBrecheEvent::BastionFall);
+	}
+	Volleys.Reset();
+	Waves.Reset();
+	Registries.Reset();
 }
 
 void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
@@ -307,23 +337,40 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 	PendingFeedback = FBSHitFeedback();
 	bInTick = true;
 	Move = FBSCombatMoveOutput();
-	ClockSeconds += TickSeconds;
 	Position = In.Position;
+	BodyDir = In.bHasBodyDir ? BrecheFlatDir(In.BodyDir, FacingDir) : FacingDir;
 
 	bool bOverrideZ = false;
 	FVector V = Body.BeginTick(In.Velocity, In.bGrounded, bOverrideZ);
-	Move.bOverrideZ = bOverrideZ;
-	Body.PressInputs(In.bAttackPressed, In.bDashPressed, In.bJumpPressed, In.bSkillPressed);
+	// Seuls le dash et le saut ont une mémoire d'entrée (`tick_input_buffers`) : les autres appuis valent pour ce tick
+	Body.PressInputs(false, In.bDashPressed, In.bJumpPressed, false);
 	KitInvulnTicks = FMath::Max(KitInvulnTicks - 1, 0);
 	RuptureTicks = FMath::Max(RuptureTicks - 1, 0);
 
 	if (World == nullptr)
 	{
 		Move.Velocity = V;
+		Move.bOverrideZ = bOverrideZ;
 		return;
 	}
 
-	// Remparts, ondes, Bastion et Citadelle à retardement vivent même hors de toute action
+	// Fin du tick précédent, une fois le héros déplacé : segment et arrivée du bélier, réception de la chute
+	if (Body.IsDashing())
+	{
+		RamSegment(RamPrevious, In.Position);
+		RamPrevious = In.Position;
+		if (Body.TickDash(In.bOnWall))
+		{
+			EndRam(In, V);
+		}
+	}
+	if (bPlunging && In.bGrounded)
+	{
+		LandPlunge(In, V);
+	}
+
+	// `roster_kit.gd > tick` : garde, remparts, ondes, Bastion et Citadelle à retardement
+	ClockSeconds += TickSeconds;
 	TickVolleys();
 	TickWaves();
 	TickBastion();
@@ -336,7 +383,6 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 		Impact.StunS = Config.GravityStunS;
 		Impact.Tag = TEXT("citadelle");
 		Impact.bSkill = true;
-		Impact.bArea = true;
 		StartWave(CitadelCenter, CitadelRadius, Config.UltWaveTime, Impact, 1.f, NewRegistry());
 	}
 	if (Volleys.Num() == 0 && Waves.Num() == 0)
@@ -347,6 +393,7 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 	if (Body.IsDead())
 	{
 		Move.Velocity = Body.Steer(V, FVector(0, 0, 0), 0.f, In.bGrounded);
+		Move.bOverrideZ = bOverrideZ;
 		return;
 	}
 
@@ -368,18 +415,8 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 		}
 	}
 
-	// Bélier en cours : capsule balayée du tick, puis fin au mur ou à la fin des ticks
-	if (Body.IsDashing())
-	{
-		RamSegment(RamPrevious, In.Position);
-		RamPrevious = In.Position;
-		if (Body.TickDash(In.bOnWall))
-		{
-			EndRam(In, V);
-		}
-	}
-
-	// Préparation de l'ultime
+	// Récupération (Poussée, onde du bélier, réception), puis préparation de l'ultime
+	PlungeRecover = FMath::Max(PlungeRecover - 1, 0);
 	if (UltWindupLeft >= 0)
 	{
 		--UltWindupLeft;
@@ -389,85 +426,103 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 		}
 	}
 
-	// Récupération (Poussée, bélier blindé, réception)
-	if (PlungeRecover > 0)
+	// Ordre de `hero_tick.gd` : charge, attaque, compétence, ultime, puis saut, chute et dash. Un clic refusé est perdu ;
+	// un clic du même tick que le bélier l'arme.
+	TickCharge(In);
+	const bool bRamInput = In.bDashPressed && RamReady(In.bGrounded);
+	if (In.bAttackPressed && !bRamInput)
 	{
-		--PlungeRecover;
+		RequestAttack(In, V);
 	}
-
-	// Ordre de `hero_tick.gd` : ultime, compétence, dash, attaque (charge comprise), saut
-	if (In.bUltimatePressed)
-	{
-		TryUltimate(In);
-	}
-	if (Body.SkillBuffer.IsPending())
+	if (In.bSkillPressed)
 	{
 		TrySkill(In);
 	}
-	if (Body.DashBuffer.IsPending() && RamReady(In.bGrounded))
+	if (In.bUltimatePressed)
 	{
-		StartRam(In);
-	}
-	TickCharge(In);
-	if (Body.AttackBuffer.IsPending())
-	{
-		RequestAttack(In);
-	}
-	if (Body.JumpBuffer.IsPending() && CanJump(In.bGrounded))
-	{
-		Body.JumpBuffer.Consume();
-		DoJump(In);
-		V = Move.Velocity;
+		TryUltimate(In, V);
 	}
 
-	ProcessSwing(In);
-
-	if (bPlunging && In.bGrounded && !Move.bJumped)
-	{
-		LandPlunge(In);
-	}
-
-	// Mouvement
-	if (Move.bJumped)
-	{
-		return;
-	}
 	if (Body.IsDashing())
 	{
-		const FVector D = Body.DashVelocity();
-		Move.Velocity = FVector(D.X, D.Y, 0.0);
-		Move.bOverrideZ = true;
-		return;
+		if (Body.JumpBuffer.IsPending() && CanJump(In.bGrounded) && !bRamArmed)
+		{
+			// Saut pendant un bélier non armé : il s'arrête là, l'élan retombe à la vitesse de course
+			Body.GetDash().Stop();
+			ExitRam(V);
+			DoJump(In, V);
+			bOverrideZ = true;
+		}
+		else
+		{
+			V = Body.DashVelocity();
+			V.Z = 0.0;
+			bOverrideZ = true;
+		}
 	}
-	if (bPlunging)
+	else
 	{
-		Move.Velocity = FVector(V.X, V.Y, -Config.PlungeFallSpeed);
-		Move.bOverrideZ = true;
-		return;
+		ProcessSwing(In, V);
+		if (Body.JumpBuffer.IsPending() && CanJump(In.bGrounded))
+		{
+			DoJump(In, V);
+			bOverrideZ = true;
+		}
+		V = Body.Steer(V, In.MoveDir, MoveFactor(), In.bGrounded);
+		if (bPlunging)
+		{
+			V.Z = -Config.PlungeFallSpeed;
+			bOverrideZ = true;
+		}
+		if (Body.DashBuffer.IsPending() && RamReady(In.bGrounded))
+		{
+			CancelAttack();
+			StartRam(In);
+			V = Body.DashVelocity();
+			V.Z = 0.0;
+			bOverrideZ = true;
+			if (bRamInput && In.bAttackPressed)
+			{
+				RequestAttack(In, V);
+			}
+		}
 	}
-	const FVector Wanted = In.MoveDir;
-	if (Flat(Wanted).SizeSquared() > 0.01 && !bAttacking && !bCharging && UltWindupLeft < 0)
+	UpdateFacing(In);
+	Move.Velocity = V;
+	Move.bOverrideZ = bOverrideZ;
+}
+
+void FBSBrecheKit::UpdateFacing(const FBSBrecheTickInput& In)
+{
+	// `hero_tick.gd > update_body_rotation` : charge (viseur), bélier, coup en cours, sinon l'entrée
+	if (bCharging)
 	{
-		FacingDir = FlatNormal(Wanted, FacingDir);
+		AttackDirection = AimFlat(In);
+		FacingDir = AttackDirection;
 	}
-	if (bAttacking || bCharging)
+	else if (Body.IsDashing())
+	{
+		FacingDir = RamDir;
+	}
+	else if (bAttacking)
 	{
 		FacingDir = AttackDirection;
 	}
-	const FVector Steered = Body.Steer(V, Wanted, MoveFactor(), In.bGrounded);
-	Move.Velocity = Steered;
+	else if (BrecheFlat(In.MoveDir).SizeSquared() > 0.01)
+	{
+		FacingDir = BrecheFlatDir(In.MoveDir, FacingDir);
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Combo : « Droite, gauche, rupture »
 
-void FBSBrecheKit::RequestAttack(const FBSBrecheTickInput& In)
+void FBSBrecheKit::RequestAttack(const FBSBrecheTickInput& In, FVector& V)
 {
 	const bool bDashing = Body.IsDashing();
 	// Rupture chargée : clic juste après une Poussée pleine, au sol → coup 3 (convergence) tout de suite
-	if (RuptureTicks > 0 && !Body.IsStaggered() && In.bGrounded && !bAttacking && !bDashing)
+	if (RuptureTicks > 0 && !Body.IsDead() && !Body.IsStaggered() && In.bGrounded && !bAttacking && !bDashing)
 	{
-		Body.AttackBuffer.Consume();
 		RuptureTicks = 0;
 		PlungeRecover = 0;
 		Step = 1;
@@ -476,63 +531,63 @@ void FBSBrecheKit::RequestAttack(const FBSBrecheTickInput& In)
 		Cue(TEXT("charged_rupture"));
 		return;
 	}
-	if (Body.IsStaggered() || bPlunging || PlungeRecover > 0 || UltWindupLeft >= 0)
+	if (Body.IsDead() || Body.IsStaggered() || bPlunging || PlungeRecover > 0 || UltWindupLeft >= 0 || bCharging
+		|| (GuardLeft > 0.f && !bDashing))
 	{
-		return;
-	}
-	if (bCharging)
-	{
-		Body.AttackBuffer.Consume();
-		return;
-	}
-	if (GuardLeft > 0.f && !bDashing)
-	{
-		Body.AttackBuffer.Consume();
 		return;
 	}
 	if (bDashing)
 	{
 		// Clic pendant le bélier : il s'arme une fois (onde à l'arrivée)
-		Body.AttackBuffer.Consume();
-		bRamArmed = true;
+		if (!bRamArmed)
+		{
+			bRamArmed = true;
+			Cue(TEXT("ram_armed"));
+		}
 		return;
 	}
-	const bool bAirborne = Body.TicksSinceFloor() >= PlungeAirborneTicks;
-	if (bAirborne && (!bAttacking || Runner.Phase == FBSAttackRunner::EPhase::Recovery))
+	// En l'air : chute du rempart, aussi depuis la récupération d'un coup
+	if (!In.bGrounded && Body.TicksSinceFloor() >= PlungeAirborneTicks
+		&& (!bAttacking || Runner.Phase == FBSAttackRunner::EPhase::Recovery))
 	{
-		Body.AttackBuffer.Consume();
-		StartPlunge(In);
+		StartPlunge(In, V);
 		return;
 	}
 	if (bAttacking)
 	{
+		// Clic gardé seulement dans la mémoire d'entrée avant la fin du coup
 		if (Runner.TicksLeft() <= Config.Body.InputBufferTicks())
 		{
-			Body.AttackBuffer.Consume();
 			bAttackBuffered = true;
 		}
 		return;
 	}
-	Body.AttackBuffer.Consume();
 	StartSwing(In);
 }
 
 void FBSBrecheKit::StartSwing(const FBSBrecheTickInput& In)
 {
+	bAttackBuffered = false;
+	bPlungeLink = false;
 	Step = Runner.ComboWindowLeft > 0 ? (Step + 1) % 3 : 0;
 	Runner.CloseCombo();
 	bAttacking = true;
+	bComboHitLive = true;
 	const bool bFinisher = Step == 2;
 	Runner.Start(BSCombatMath::ScaledPhases(bFinisher ? Config.FinisherPhases : Config.Phases,
 		StatOr(TEXT("attack_speed_mult"), 1.f)));
 	AttackDirection = BSHitGeometry::DirFromYaw(In.bHasSwingYaw ? In.SwingYawDeg : In.AimYawDeg);
+	// On frappe vers le viseur, en hauteur aussi (`AimRules.vector(strike_yaw, aim_pitch)`)
+	const float Pitch = FMath::DegreesToRadians(FMath::Clamp(In.AimPitchDeg, -89.f, 89.f));
+	StrikeDirection = AttackDirection * FMath::Cos(Pitch) + FVector(0, 0, FMath::Sin(Pitch));
 	FacingDir = AttackDirection;
+	BodyDir = AttackDirection; // le corps se tourne net : les remparts partent de sa nouvelle pose
 	FBSBrecheEventData& D = Emit(EBSBrecheEvent::SwingStart);
 	D.Step = Step;
 	D.Dir = AttackDirection;
 }
 
-void FBSBrecheKit::ProcessSwing(const FBSBrecheTickInput& In)
+void FBSBrecheKit::ProcessSwing(const FBSBrecheTickInput& In, FVector& V)
 {
 	if (!bAttacking)
 	{
@@ -556,7 +611,7 @@ void FBSBrecheKit::ProcessSwing(const FBSBrecheTickInput& In)
 			Impact.ConvergenceDistance = Config.Convergence * RangeMult;
 			Impact.Radius = Config.ShockRadius;
 		}
-		LaunchRemparts(AttackDirection, Config.Range * RangeMult, Sides, Impact);
+		LaunchRemparts(StrikeDirection, Config.Range * RangeMult, Sides, Impact, GuardLeft > 0.f);
 		if (Step == 2)
 		{
 			EmitSound(TEXT("finisher"), TEXT("breche_lance"), Position);
@@ -582,27 +637,29 @@ void FBSBrecheKit::ProcessSwing(const FBSBrecheTickInput& In)
 			}
 			else
 			{
-				Body.AttackBuffer.Press(1);
-				RequestAttack(In);
+				RequestAttack(In, V); // clic gardé pendant un coup, puis saut : chute du rempart
 			}
 		}
 	}
 }
 
-void FBSBrecheKit::CancelAttack(bool bKeepCombo)
+void FBSBrecheKit::CancelAttack()
 {
+	// `hero_attack.gd > cancel` : le combo survit si le coup coupé n'était pas la Rupture ; hors coup, la fenêtre se ferme
+	const bool bKeepCombo = bAttacking && Step != 2;
 	if (bAttacking)
 	{
 		Emit(EBSBrecheEvent::AttackCancelled);
 	}
 	bAttacking = false;
 	bAttackBuffered = false;
+	bPlungeLink = false;
 	Runner.Cancel(bKeepCombo);
 }
 
-void FBSBrecheKit::LaunchRemparts(const FVector& Dir, float Reach, int32 SideMask, const FImpact& Impact)
+void FBSBrecheKit::LaunchRemparts(const FVector& Dir, float Reach, int32 SideMask, const FImpact& Impact, bool bFromGuard)
 {
-	const FVector D = FlatNormal(Dir, FacingDir);
+	const FVector D = Dir.SizeSquared() > 1e-4 ? Dir.GetSafeNormal() : FacingDir;
 	const FVector Up(0, 0, LaunchHeight);
 	FVolley Volley;
 	Volley.Impact = Impact;
@@ -616,7 +673,7 @@ void FBSBrecheKit::LaunchRemparts(const FVector& Dir, float Reach, int32 SideMas
 		}
 		FPath Path;
 		Path.Side = Side;
-		Path.Start = RempartPose(Side, Position).Position;
+		Path.Start = RestPose(Side, Position, BodyDir, bFromGuard);
 		// En compétence, le rempart gauche dévie vers la droite et le droit vers la gauche (±0,21 rad)
 		const FVector Edge = Impact.bSkill ? BSHitGeometry::RotateYaw(D, Side == 0 ? SkillEdgeDeg : -SkillEdgeDeg) : D;
 		Path.End = World->ClipPath(Path.Start, Impact.bConvergence ? Volley.Center : Path.Start + Edge * Reach);
@@ -638,7 +695,7 @@ void FBSBrecheKit::TickVolleys()
 {
 	for (int32 Index = Volleys.Num() - 1; Index >= 0; --Index)
 	{
-		FVolley& Volley = Volleys[Index];
+		FVolley& Volley = Volleys[Index]; // stable pendant la boucle : rien n'ajoute ni n'efface de volée ici
 		const float Previous = Volley.Elapsed;
 		Volley.Elapsed = Previous + TickSeconds;
 		const float Progress = FMath::Clamp(Volley.Elapsed / RempartOutboundS, 0.f, 1.f);
@@ -647,7 +704,7 @@ void FBSBrecheKit::TickVolleys()
 			const float Width = Volley.Impact.bSkill ? SkillSweepRadius : ComboSweepRadius;
 			for (FPath& Path : Volley.Paths)
 			{
-				const FVector Next = LerpV(Path.Start, Path.End, Progress);
+				const FVector Next = BrecheLerpV(Path.Start, Path.End, Progress);
 				TArray<uint64> Found;
 				World->QuerySweep(Path.Previous, Next, Width, Found);
 				for (const uint64 Id : Found)
@@ -666,8 +723,7 @@ void FBSBrecheKit::TickVolleys()
 				LastConvergenceAt = ClockSeconds;
 				LastConvergencePoint = Center;
 				FImpact WaveImpact = Volley.Impact;
-				WaveImpact.bArea = true;
-				StartWave(Center, Volley.Impact.Radius, ConvergenceWaveS, WaveImpact, 0.30f, Volley.Registry);
+				StartWave(Center, Volley.Impact.Radius, ConvergenceWaveS, WaveImpact, ConvergenceFractures, Volley.Registry);
 				FeelTarget().Trauma += ShakeConvergence;
 			}
 		}
@@ -738,14 +794,21 @@ FBSKitHitResult FBSBrecheKit::KitHit(uint64 Id, const FImpact& Impact, const FVe
 	Hit.Knockback = Impact.Knockback;
 	Hit.From = Origin;
 	Hit.Tag = Impact.Tag;
-	Hit.DamageType = TEXT("faille");
+	// `_breche_hit` et `_hit` frappent en « faille » (sans armure) ; Poussée, chute et faille en ligne restent physiques
+	Hit.DamageType = Impact.bPhysical ? TEXT("physique") : TEXT("faille");
 	Hit.bArea = Impact.bArea || Impact.bSkill || Impact.bConvergence || Impact.Tag == TEXT("dash_attack");
 	Hit.bSkill = Impact.bSkill;
 	Hit.bCanCrit = !Impact.bNoCrit;
 	Hit.bCadenced = Impact.Tag == TEXT("combo") || Impact.Tag == TEXT("finisher");
+	const bool bWasWindingUp = World->IsWindingUp(Id);
 	const FBSKitHitResult R = World->ApplyHit(Id, Hit);
 	if (R.Final > 0)
 	{
+		if (bWasWindingUp && !R.bKilled && !World->IsWindingUp(Id))
+		{
+			// Le recul a coupé la préparation de l'ennemi (R7) : `_on_combat_interrupted`
+			Gauge.Gain(FBSUltimateGauge::EEvent::Interrupt);
+		}
 		Gauge.GainHit(Impact.Tag);
 		if (R.bKilled)
 		{
@@ -758,12 +821,13 @@ FBSKitHitResult FBSBrecheKit::KitHit(uint64 Id, const FImpact& Impact, const FVe
 
 bool FBSBrecheKit::HitOnce(uint64 Id, int32 Registry, const FImpact& Impact, const FVector& Origin, bool bStruck)
 {
-	FRegistry& Reg = Registries[Registry];
-	if (Reg.Has(Id))
+	// Aucune référence gardée au-delà de l'appel au monde : un coup peut en provoquer un autre qui ajoute un registre
+	if (Registries[Registry].Has(Id))
 	{
 		return false;
 	}
-	Reg.Ids.Add(Id);
+	Registries[Registry].Ids.Add(Id);
+	const bool bFirst = Registries[Registry].Ids.Num() == 1;
 	const FBSKitHitResult R = KitHit(Id, Impact, Origin);
 	if (R.Final <= 0)
 	{
@@ -776,9 +840,9 @@ bool FBSBrecheKit::HitOnce(uint64 Id, int32 Registry, const FImpact& Impact, con
 	// Force de frappe (revue AAA du 2026-11-25) : chaque rempart qui percute, et la première cible de chaque onde
 	const bool bHeavy = Impact.bConvergence || Impact.bSkill || Impact.Tag == TEXT("dash_attack")
 		|| Impact.Tag == TEXT("plunge") || Impact.Tag == TEXT("faille_ligne");
-	if (bStruck || Registries[Registry].Ids.Num() == 1)
+	if (bStruck || bFirst)
 	{
-		ImpactFeel(Impact.Tag == TEXT("citadelle") ? EFeel::Ultimate : (bHeavy ? EFeel::Heavy : EFeel::Hit), R.bCrit);
+		ImpactFeel(Impact.Tag == TEXT("citadelle") ? EFeel::Ultimate : (bHeavy ? EFeel::Heavy : EFeel::Hit), Id);
 	}
 	if (bStruck)
 	{
@@ -786,52 +850,56 @@ bool FBSBrecheKit::HitOnce(uint64 Id, int32 Registry, const FImpact& Impact, con
 		World->TargetFeet(Id, Feet);
 		FBSBrecheEventData& E = Emit(EBSBrecheEvent::RempartHit);
 		E.From = World->FloorPoint(Feet);
-		E.Dir = FlatNormal(Feet - Origin, FacingDir);
+		E.Dir = BrecheFlatDir(Feet - Origin, FacingDir);
 		E.bFlag = Impact.bSkill || Impact.bConvergence;
 		EmitSound(TEXT("impact"), TEXT("breche_coup"), Feet);
 	}
 	return true;
 }
 
-void FBSBrecheKit::ImpactFeel(EFeel Kind, bool bCrit)
+void FBSBrecheKit::ImpactFeel(EFeel Kind, uint64 Id)
 {
-	// `roster_kit.gd > impact_feel` : arrêt, secousse et kick au palier du coup (critique : hit → crit)
-	int32 Ms = 0;
-	float Shake = 0.f;
-	float Kick = 0.f;
-	switch (Kind)
+	// `roster_kit.gd > impact_feel` : arrêt, secousse et kick au palier du coup. Brèche n'y passe jamais le critique.
+	int32 Ms = Config.HitstopHitMs;
+	float Shake = Config.ShakeHit;
+	float Kick = Config.KickLightM;
+	if (Kind == EFeel::Ultimate)
 	{
-	case EFeel::Ultimate:
 		Ms = Config.HitstopUltimateMs;
 		Shake = Config.ShakeUltimate;
 		Kick = Config.KickFinisherM;
-		break;
-	case EFeel::Heavy:
+	}
+	else if (Kind == EFeel::Heavy)
+	{
 		Ms = Config.HitstopHeavyMs;
 		Shake = Config.ShakeFinisher;
 		Kick = Config.KickFinisherM;
-		break;
-	default:
-		Ms = bCrit ? Config.HitstopCritMs : Config.HitstopHitMs;
-		Shake = bCrit ? Config.ShakeCrit : Config.ShakeHit;
-		Kick = bCrit ? Config.KickCritM : Config.KickLightM;
-		break;
 	}
-	FeelTarget().HitstopMs = FMath::Max(FeelTarget().HitstopMs, Ms);
-	FeelTarget().Trauma += Shake;
-	FeelTarget().KickM = FMath::Max(FeelTarget().KickM, Kick);
+	FBSHitFeedback& F = FeelTarget();
+	F.HitstopMs = FMath::Max(F.HitstopMs, Ms);
+	F.Trauma += Shake;
+	FVector Feet;
+	if (Kick > F.KickM && World->TargetFeet(Id, Feet))
+	{
+		// Kick de caméra vers la cible touchée
+		F.KickM = Kick;
+		KickDir = BrecheFlatDir(Feet - Position, FacingDir);
+	}
 }
 
-FBSRempartPose FBSBrecheKit::RempartPose(int32 Side, const FVector& HeroFeet) const
+FVector FBSBrecheKit::RestPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward, bool bGuard) const
 {
 	// Repos (`roster_animator.gd`) : à l'épaule, un peu en arrière ; en garde, devant et serrés
-	const bool bGuard = GuardLeft > 0.f;
-	const float Scale = Config.StatureScale;
-	const FVector F = FlatNormal(FacingDir, FVector(1, 0, 0));
-	const FVector R = RightOf(F);
+	const FVector F = BrecheFlatDir(BodyForward, FVector(1, 0, 0));
 	const float SideSign = Side == 0 ? -1.f : 1.f;
-	const FVector Rest = HeroFeet + (R * (SideSign * (bGuard ? WallGuardSide : WallRestSide))
-		+ F * (bGuard ? WallGuardFront : -WallRestBack) + FVector(0, 0, WallHeight)) * Scale;
+	return HeroFeet + (BrecheRight(F) * (SideSign * (bGuard ? WallGuardSide : WallRestSide))
+		+ F * (bGuard ? WallGuardFront : -WallRestBack) + FVector(0, 0, WallHeight)) * Config.StatureScale;
+}
+
+FBSRempartPose FBSBrecheKit::RempartPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward) const
+{
+	// Garde et Mur d'acier : remparts devant (`roster_animator.gd` : guard = garde ou charge)
+	const FVector Rest = RestPose(Side, HeroFeet, BodyForward, GuardLeft > 0.f || bCharging);
 	FBSRempartPose Pose;
 	Pose.Position = Rest;
 	for (const FVolley& Volley : Volleys)
@@ -844,9 +912,9 @@ FBSRempartPose FBSBrecheKit::RempartPose(int32 Side, const FVector& HeroFeet) co
 			}
 			const float Progress = FMath::Clamp(Volley.Elapsed / RempartOutboundS, 0.f, 1.f);
 			const float Back = FMath::Clamp((Volley.Elapsed - RempartOutboundS) / (RempartVolleyS - RempartOutboundS), 0.f, 1.f);
-			Pose.Position = LerpV(LerpV(Path.Start, Path.End, Progress), Rest, Back);
+			Pose.Position = BrecheLerpV(BrecheLerpV(Path.Start, Path.End, Progress), Rest, Back);
 			Pose.bInFlight = true;
-			Pose.SpinDeg = FMath::RadiansToDegrees(FMath::Sin(Progress * PI) * 0.28f) * (Side == 0 ? 1.f : -1.f);
+			Pose.SpinDeg = FMath::RadiansToDegrees(FMath::Sin(Progress * PI) * RempartSpinRad) * (Side == 0 ? -1.f : 1.f); // lacet Unreal inversé
 		}
 	}
 	return Pose;
@@ -859,7 +927,7 @@ void FBSBrecheKit::TrySkill(const FBSBrecheTickInput& In)
 {
 	const bool bRecast = GuardLeft > 0.f;
 	// `HeroKit.skill_refusal` : mort, étourdi, verrou (préparation, récupération, bélier), recharge sauf relance
-	if (Body.IsStaggered() || UltWindupLeft >= 0 || PlungeRecover > 0 || Body.IsDashing())
+	if (Body.IsDead() || Body.IsStaggered() || UltWindupLeft >= 0 || PlungeRecover > 0 || Body.IsDashing())
 	{
 		return;
 	}
@@ -867,7 +935,6 @@ void FBSBrecheKit::TrySkill(const FBSBrecheTickInput& In)
 	{
 		return;
 	}
-	Body.SkillBuffer.Consume();
 	CancelCharge();
 	if (bRecast)
 	{
@@ -885,7 +952,6 @@ void FBSBrecheKit::OpenGuard(float Seconds)
 {
 	GuardLeft = Seconds;
 	GuardPosedAt = ClockSeconds;
-	GuardFacing = FacingDir;
 	Emit(EBSBrecheEvent::GuardOpen).Dir = FacingDir;
 }
 
@@ -912,12 +978,12 @@ void FBSBrecheKit::ThrowGuard(const FVector& Dir)
 		Cue(TEXT("riposte"));
 	}
 	RiposteUntil = -100.0;
-	FacingDir = FlatNormal(Dir, FacingDir);
+	const FVector ThrowDir = BrecheFlatDir(Dir, FacingDir);
 	FBSBrecheEventData& E = Emit(EBSBrecheEvent::SkillThrow);
 	E.bFlag = bRiposte;
 	E.Ratio = Stock;
-	E.Dir = FacingDir;
-	LaunchRemparts(FacingDir, Config.SkillRange, 3, Impact);
+	E.Dir = ThrowDir;
+	LaunchRemparts(ThrowDir, Config.SkillRange, 3, Impact, true); // ils partent de la pose de garde
 	Stock = 0.f;
 	EmitSound(TEXT("skill_throw"), TEXT("breche_lance"), Position);
 	EmitSound(TEXT("skill_layer"), TEXT("breche_skill_layer"), Position);
@@ -938,13 +1004,11 @@ void FBSBrecheKit::StoreImpact(float Damage, bool bSoft, uint64 Attacker)
 		Burst.Knockback = SkillKnockback;
 		Burst.Tag = TEXT("unique_guard_burst");
 		Burst.bSkill = true;
-		Burst.bArea = true;
 		TArray<uint64> Found;
 		World->QueryDisc(Position, Config.GuardBurstRadius, Found);
-		const int32 Reg = NewRegistry();
 		for (const uint64 Id : Found)
 		{
-			HitOnce(Id, Reg, Burst, Position, false);
+			KitHit(Id, Burst, Position); // `_hit` direct : ni arrêt sur image, ni kick
 		}
 		FBSBrecheEventData& E = Emit(EBSBrecheEvent::GuardBurst);
 		E.From = Position;
@@ -969,7 +1033,7 @@ void FBSBrecheKit::StoreImpact(float Damage, bool bSoft, uint64 Attacker)
 	FBSBrecheEventData& E = Emit(EBSBrecheEvent::GuardHit);
 	E.bFlag = bPerfect;
 	E.Ratio = Cap > 0.f ? Stock / Cap : 0.f;
-	EmitSound(TEXT("parry"), TEXT("breche_parade"), Position);
+	EmitSound(TEXT("parry"), TEXT("shield_block"), Position);
 	const float Gained = GuardArmorAfter(GuardArmorValue, Config.GuardArmorStep, Config.GuardArmorCap,
 		StatOr(TEXT("guard_armor_add"), 0.f));
 	if (Gained > GuardArmorValue)
@@ -997,13 +1061,14 @@ void FBSBrecheKit::SetGuardArmor(float Value)
 
 bool FBSBrecheKit::RamReady(bool bGrounded) const
 {
-	return !Body.IsDashing() && !Body.IsStaggered() && UltWindupLeft < 0 && PlungeRecover <= 0 && !bPlunging
+	// `dash_ready` : la chute n'empêche pas le dash, il la coupe
+	return !Body.IsDead() && !Body.IsDashing() && !Body.IsStaggered() && UltWindupLeft < 0 && PlungeRecover <= 0
 		&& Body.GetDash().CanStart(bGrounded, Body.IsStaggered());
 }
 
 void FBSBrecheKit::StartRam(const FBSBrecheTickInput& In)
 {
-	const FVector Dir = FlatNormal(In.MoveDir, FlatNormal(FacingDir, FVector(1, 0, 0)));
+	const FVector Dir = BrecheFlatDir(In.MoveDir, BrecheFlatDir(FacingDir, FVector(1, 0, 0)));
 	FBSDashModel& Dash = Body.GetDash();
 	Dash.Speed = Config.RamSpeed * StatOr(TEXT("dash_speed_mult"), 1.f);
 	Dash.DurationTicks = Config.RamTicks;
@@ -1012,7 +1077,8 @@ void FBSBrecheKit::StartRam(const FBSBrecheTickInput& In)
 		return;
 	}
 	CancelCharge();
-	CancelAttack(true);
+	bComboHitLive = false;
+	bPlunging = false;
 	RamDir = Dir;
 	FacingDir = Dir;
 	RamPrevious = In.Position;
@@ -1026,8 +1092,11 @@ void FBSBrecheKit::StartRam(const FBSBrecheTickInput& In)
 		Stock = 0.f;
 		RiposteUntil = -100.0;
 		CloseGuard();
-		bRamArmed = true;
-		Cue(TEXT("armored_ram"));
+		if (RamStock > 0.f)
+		{
+			bRamArmed = true;
+			Cue(TEXT("armored_ram"));
+		}
 	}
 	FBSBrecheEventData& E = Emit(EBSBrecheEvent::RamStart);
 	E.Dir = Dir;
@@ -1040,7 +1109,7 @@ void FBSBrecheKit::RamSegment(const FVector& From, const FVector& To)
 	const FVector Chest(0, 0, RamChestHeight);
 	TArray<uint64> Found;
 	World->QuerySweep(From + Chest, To + Chest, Config.RamHitRadius, Found);
-	const FVector Dir = FlatNormal(To - From, RamDir);
+	const FVector Dir = BrecheFlatDir(To - From, RamDir);
 	for (const uint64 Id : Found)
 	{
 		if (RamHits.Contains(Id))
@@ -1065,14 +1134,19 @@ void FBSBrecheKit::RamSegment(const FVector& From, const FVector& To)
 	}
 }
 
+void FBSBrecheKit::ExitRam(FVector& V)
+{
+	// `end_dash` : l'élan est gardé à la vitesse de course
+	Emit(EBSBrecheEvent::RamEnd).Dir = RamDir;
+	const FVector Keep = RamDir * (Config.Body.MoveSpeed * StatOr(TEXT("move_speed_mult"), 1.f));
+	V = FVector(Keep.X, Keep.Y, V.Z);
+}
+
 void FBSBrecheKit::EndRam(const FBSBrecheTickInput& In, FVector& V)
 {
-	Emit(EBSBrecheEvent::RamEnd).Dir = RamDir;
+	ExitRam(V);
 	if (!bRamArmed)
 	{
-		// `end_dash` : on garde l'élan à la vitesse de course
-		const FVector Keep = RamDir * (Config.Body.MoveSpeed * StatOr(TEXT("move_speed_mult"), 1.f));
-		V = FVector(Keep.X, Keep.Y, V.Z);
 		return;
 	}
 	bRamArmed = false;
@@ -1081,17 +1155,17 @@ void FBSBrecheKit::EndRam(const FBSBrecheTickInput& In, FVector& V)
 	if (Config.bRamCooldownAfterRecover)
 	{
 		FBSDashModel& Dash = Body.GetDash();
-		Dash.CooldownTicksLeft += Config.RamWaveRecoverTicks;
+		// La recharge entière repart de la fin de la récupération (−1 : ce tick a déjà été décompté)
 		Dash.CooldownTicksTotal += Config.RamWaveRecoverTicks;
+		Dash.CooldownTicksLeft = Dash.CooldownTicksTotal - 1;
 	}
 	// Onde d'arrivée (`ram_burst`) ; le stock d'un Bélier blindé s'ajoute aux dégâts
 	FImpact Impact;
 	Impact.Damage = Config.RamWaveDamage * StatOr(TEXT("ram_damage_mult"), 1.f) + RamStock;
 	Impact.Knockback = Config.RamWaveKnockback;
 	Impact.Tag = RamStock > 0.f ? TEXT("belier_blinde") : TEXT("dash_attack");
-	Impact.bArea = true;
 	StartWave(World->FloorPoint(In.Position), Config.RamWaveRadius * StatOr(TEXT("ram_wave_mult"), 1.f), RamWaveS,
-		Impact, 0.35f, NewRegistry());
+		Impact, RamWaveFractures, NewRegistry());
 	RamStock = 0.f;
 	EmitSound(TEXT("quake"), TEXT("breche_coup"), In.Position);
 	EmitSound(TEXT("shockwave"), TEXT("breche_shockwave"), In.Position);
@@ -1103,16 +1177,32 @@ void FBSBrecheKit::EndRam(const FBSBrecheTickInput& In, FVector& V)
 
 void FBSBrecheKit::TickCharge(const FBSBrecheTickInput& In)
 {
-	if (In.bAttackPressed)
+	// `hero_moves.gd > tick_input`
+	if (bCharging)
 	{
-		// Le clic qui commence le maintien doit partir du sol, hors bélier, chute ou coup spécial
-		HeldTicks = 0;
-		bHoldEligible = In.bGrounded && !Body.IsDashing() && !bPlunging;
-	}
-	if (!In.bAttackHeld)
-	{
-		HeldTicks = 0;
-		if (bCharging)
+		if (Body.IsDead() || Body.IsStaggered() || Body.IsDashing() || UltWindupLeft >= 0)
+		{
+			CancelCharge();
+		}
+		else if (In.bAttackHeld)
+		{
+			++ChargeTicks;
+			if (ChargeTicks == Config.ChargeMinTicks)
+			{
+				Emit(EBSBrecheEvent::ChargeReady);
+			}
+			if (ChargeTicks == Config.ChargeFullTicks)
+			{
+				Emit(EBSBrecheEvent::ChargeFull);
+				if (!Config.ChargeFullSound.IsEmpty())
+				{
+					FBSBrecheEventData& S = Emit(EBSBrecheEvent::Sound);
+					S.Name = Config.ChargeFullSound;
+					S.From = Position;
+				}
+			}
+		}
+		else
 		{
 			const float Ratio = ChargeRatio(ChargeTicks, Config.ChargeMinTicks, Config.ChargeFullTicks);
 			if (Ratio < 0.f)
@@ -1126,43 +1216,35 @@ void FBSBrecheKit::TickCharge(const FBSBrecheTickInput& In)
 		}
 		return;
 	}
-	++HeldTicks;
-	if (bCharging)
+	if (!In.bAttackHeld)
 	{
-		const bool bKeep = !Body.IsDead() && !Body.IsStaggered() && !Body.IsDashing() && UltWindupLeft < 0;
-		if (!bKeep)
-		{
-			CancelCharge();
-			return;
-		}
-		++ChargeTicks;
-		AttackDirection = AimFlat(In);
-		if (ChargeTicks == Config.ChargeMinTicks)
-		{
-			Emit(EBSBrecheEvent::ChargeReady);
-		}
-		if (ChargeTicks == Config.ChargeFullTicks)
-		{
-			Emit(EBSBrecheEvent::ChargeFull);
-			if (!Config.ChargeFullSound.IsEmpty())
-			{
-				FBSBrecheEventData& S = Emit(EBSBrecheEvent::Sound);
-				S.Name = Config.ChargeFullSound;
-				S.From = Position;
-			}
-		}
+		HeldTicks = 0;
+		bHoldEligible = false;
 		return;
 	}
-	const bool bCanStart = bHoldEligible && HeldTicks >= Config.ChargeHoldTicks && In.bGrounded && !Body.IsDashing()
-		&& !bPlunging && PlungeRecover <= 0 && !Body.IsStaggered() && UltWindupLeft < 0
-		&& Runner.Phase != FBSAttackRunner::EPhase::Windup && Runner.Phase != FBSAttackRunner::EPhase::Active;
-	if (bCanStart)
+	if (In.bAttackPressed)
 	{
-		CancelAttack(false);
+		HeldTicks = 0;
+		bHoldEligible = true;
+	}
+	// Un appui passé par le bélier, la chute ou l'air ne devient jamais une charge
+	if (bPlunging || Body.IsDashing() || !In.bGrounded)
+	{
+		bHoldEligible = false;
+	}
+	if (!bHoldEligible)
+	{
+		return;
+	}
+	++HeldTicks;
+	if (HeldTicks >= Config.ChargeHoldTicks && PlungeRecover <= 0 && !Body.IsStaggered() && UltWindupLeft < 0
+		&& Runner.Phase != FBSAttackRunner::EPhase::Windup && Runner.Phase != FBSAttackRunner::EPhase::Active)
+	{
+		CancelAttack();
+		bComboHitLive = false;
 		Runner.CloseCombo();
 		bCharging = true;
 		ChargeTicks = 0;
-		bHoldEligible = false;
 		AttackDirection = AimFlat(In);
 		Emit(EBSBrecheEvent::ChargeStart).Dir = AttackDirection;
 	}
@@ -1174,6 +1256,7 @@ void FBSBrecheKit::CancelCharge()
 	{
 		bCharging = false;
 		ChargeTicks = 0;
+		HeldTicks = 0;
 		Emit(EBSBrecheEvent::ChargeCancel);
 	}
 	bHoldEligible = false;
@@ -1183,22 +1266,22 @@ void FBSBrecheKit::ReleasePush(float Ratio, const FBSBrecheTickInput& In)
 {
 	bCharging = false;
 	ChargeTicks = 0;
+	HeldTicks = 0;
 	const FVector Forward = AimFlat(In);
 	AttackDirection = Forward;
 	FacingDir = Forward;
-	const float Reach = Lerp(Config.PushReachMin, Config.PushReachMax, Ratio);
+	const float Reach = BrecheLerp(Config.PushReachMin, Config.PushReachMax, Ratio);
 	FImpact Impact;
-	Impact.Damage = Lerp(Config.PushDamageMin, Config.PushDamageMax, Ratio);
-	Impact.Knockback = Lerp(Config.PushKnockbackMin, Config.PushKnockbackMax, Ratio);
+	Impact.Damage = BrecheLerp(Config.PushDamageMin, Config.PushDamageMax, Ratio);
+	Impact.Knockback = BrecheLerp(Config.PushKnockbackMin, Config.PushKnockbackMax, Ratio);
 	Impact.Tag = TEXT("poussee");
 	Impact.bNoCrit = true;
+	Impact.bPhysical = true;
 	TArray<uint64> Found;
 	World->QueryWedge(In.Position, Forward, Reach, Config.PushHalfAngleDeg, Found);
 	int32 Hits = 0;
-	const int32 Reg = NewRegistry();
 	for (const uint64 Id : Found)
 	{
-		Registries[Reg].Ids.Add(Id);
 		if (KitHit(Id, Impact, In.Position).Final > 0)
 		{
 			++Hits;
@@ -1209,7 +1292,7 @@ void FBSBrecheKit::ReleasePush(float Ratio, const FBSBrecheTickInput& In)
 	E.Radius = Reach;
 	E.Ratio = Ratio;
 	E.Step = Hits;
-	EmitSound(TEXT("thrust"), TEXT("breche_thrust"), Position);
+	EmitSound(TEXT("thrust"), TEXT("breche_coup"), Position);
 	FeelTarget().Trauma += ShakePushBase + ShakePushRatio * Ratio;
 	if (Hits > 0)
 	{
@@ -1227,66 +1310,56 @@ void FBSBrecheKit::ReleasePush(float Ratio, const FBSBrecheTickInput& In)
 
 bool FBSBrecheKit::CanJump(bool bGrounded) const
 {
-	if (Body.IsDashing() && bRamArmed)
-	{
-		return false;
-	}
 	return !Body.IsStaggered() && UltWindupLeft < 0 && PlungeRecover <= 0 && !bPlunging
 		&& (bGrounded || !Body.JumpedSinceFloor());
 }
 
-void FBSBrecheKit::DoJump(const FBSBrecheTickInput& In)
+void FBSBrecheKit::DoJump(const FBSBrecheTickInput& In, FVector& V)
 {
-	const bool bWasAttacking = bAttacking;
-	const bool bWindowOpen = Runner.ComboWindowLeft > 0 && !Body.IsDashing();
-	if (Body.IsDashing())
-	{
-		// Saut pendant un bélier non armé : il s'arrête là
-		Body.GetDash().Stop();
-		Emit(EBSBrecheEvent::RamEnd).Dir = RamDir;
-	}
+	// `_do_jump` : le saut du combo demande un coup encore « vivant » (ni dash, ni chute, ni charge depuis)
+	const bool bWasAttacking = bAttacking && bComboHitLive;
+	const bool bWindowOpen = Runner.ComboWindowLeft > 0 && bComboHitLive && !bPlungeLink;
+	Body.JumpBuffer.Consume();
 	Body.MarkJumped();
-	FVector V = In.Velocity;
 	V.Z = Config.Body.JumpVelocity * StatOr(TEXT("jump_velocity_mult"), 1.f);
+	Move.bJumped = true;
 	Emit(EBSBrecheEvent::Jump);
 	if (bCharging)
 	{
 		CancelCharge();
+		return;
 	}
-	else if (In.bGrounded && (bWasAttacking || bWindowOpen))
+	if (!In.bGrounded || !(bWasAttacking || bWindowOpen))
 	{
-		// Bond du bélier (`hero_moves.gd > on_jump`) : dans la direction voulue, sinon vers le viseur
-		const FVector Forward = AimFlat(In);
-		const FVector Dir = Flat(In.MoveDir).SizeSquared() > 0.01 ? FlatNormal(In.MoveDir, Forward) : Forward;
-		if (FVector::DotProduct(Dir, Forward) >= Config.LeapMinForwardDot)
-		{
-			V.X = Dir.X * Config.LeapSpeed;
-			V.Y = Dir.Y * Config.LeapSpeed;
-			FacingDir = Dir;
-			Emit(EBSBrecheEvent::Leap).Dir = Dir;
-		}
+		return;
 	}
-	Move.Velocity = V;
-	Move.bOverrideZ = true;
-	Move.bJumped = true;
+	// Bond du bélier (`hero_moves.gd > on_jump`) : dans la direction voulue, sinon vers le viseur
+	const FVector Forward = AimFlat(In);
+	const FVector Dir = BrecheFlat(In.MoveDir).SizeSquared() > 0.01 ? BrecheFlatDir(In.MoveDir, Forward) : Forward;
+	if (FVector::DotProduct(Dir, Forward) >= Config.LeapMinForwardDot)
+	{
+		V.X = Dir.X * Config.LeapSpeed;
+		V.Y = Dir.Y * Config.LeapSpeed;
+		Emit(EBSBrecheEvent::Leap).Dir = Dir;
+	}
 }
 
-void FBSBrecheKit::StartPlunge(const FBSBrecheTickInput& In)
+void FBSBrecheKit::StartPlunge(const FBSBrecheTickInput& In, FVector& V)
 {
-	CancelAttack(false);
+	CancelAttack();
+	bComboHitLive = false;
 	bPlunging = true;
 	PlungeDir = AimFlat(In);
-	FacingDir = PlungeDir;
 	// Ancre de rempart : une convergence récente marque le point d'où partira la faille
 	bHasAnchor = ClockSeconds - LastConvergenceAt <= Config.AnchorWindowS;
 	Anchor = LastConvergencePoint;
-	Move.Velocity = FVector(In.Velocity.X * PlungeKeepHorizontal, In.Velocity.Y * PlungeKeepHorizontal, -Config.PlungeFallSpeed);
-	Move.bOverrideZ = true;
+	// Une seule fois au départ : ensuite, le héros dirige sa chute comme en l'air
+	V.X *= PlungeKeepHorizontal;
+	V.Y *= PlungeKeepHorizontal;
 	Emit(EBSBrecheEvent::PlungeStart).Dir = PlungeDir;
-	EmitSound(TEXT("plunge"), TEXT("breche_plunge"), Position);
 }
 
-void FBSBrecheKit::LandPlunge(const FBSBrecheTickInput& In)
+void FBSBrecheKit::LandPlunge(const FBSBrecheTickInput& In, FVector& V)
 {
 	bPlunging = false;
 	PlungeRecover = Config.PlungeRecoverTicks;
@@ -1297,15 +1370,16 @@ void FBSBrecheKit::LandPlunge(const FBSBrecheTickInput& In)
 	Circle.Tag = TEXT("plunge");
 	Circle.bArea = true;
 	Circle.bNoCrit = true;
+	Circle.bPhysical = true;
 	TArray<uint64> Found;
 	World->QueryDisc(Feet, Config.PlungeRadius, Found);
-	const int32 CircleReg = NewRegistry();
+	TArray<uint64> Struck;
 	int32 Hits = 0;
 	for (const uint64 Id : Found)
 	{
-		Registries[CircleReg].Ids.Add(Id);
 		if (KitHit(Id, Circle, Feet).Final > 0)
 		{
+			Struck.Add(Id);
 			++Hits;
 		}
 	}
@@ -1320,9 +1394,10 @@ void FBSBrecheKit::LandPlunge(const FBSBrecheTickInput& In)
 	Line.Tag = TEXT("faille_ligne");
 	Line.bArea = true;
 	Line.bNoCrit = true;
+	Line.bPhysical = true;
 	FVector LineFrom = Feet;
 	float StartDist = Config.PlungeRadius;
-	const bool bAnchored = bHasAnchor && Flat(Anchor - Feet).Size() <= Config.AnchorMaxDistance;
+	const bool bAnchored = bHasAnchor && BrecheFlat(Anchor - Feet).Size() <= Config.AnchorMaxDistance;
 	if (bAnchored)
 	{
 		LineFrom = Anchor;
@@ -1338,12 +1413,12 @@ void FBSBrecheKit::LandPlunge(const FBSBrecheTickInput& In)
 	World->QueryBox(LineFrom, Dir, Length, Config.LineHalfWidth, InBox);
 	for (const uint64 Id : InBox)
 	{
-		if (Registries[CircleReg].Has(Id))
+		if (Struck.Contains(Id))
 		{
 			continue;
 		}
 		FVector TF;
-		if (!World->TargetFeet(Id, TF) || FVector::DotProduct(Flat(TF - LineFrom), Dir) < StartDist)
+		if (!World->TargetFeet(Id, TF) || BrecheFlat(TF - LineFrom).Size() <= StartDist)
 		{
 			continue;
 		}
@@ -1358,41 +1433,43 @@ void FBSBrecheKit::LandPlunge(const FBSBrecheTickInput& In)
 	L.Radius = Config.LineLength;
 	L.bFlag = bAnchored;
 	FeelTarget().Trauma += ShakePlungeLand;
-	EmitSound(TEXT("quake"), TEXT("breche_plunge"), Feet);
+	EmitSound(TEXT("plunge"), Hits > 0 ? TEXT("finisher") : TEXT("boss_slam"), Feet);
 	if (Hits > 0)
 	{
 		// La chute qui touche ouvre le coup 2 du combo
 		Step = 1;
 		Runner.Cancel(true);
 		Runner.ComboWindowLeft = FMath::Max(Runner.ComboWindowLeft, Config.PlungeRecoverTicks + PlungeFollowUpExtraTicks);
+		bPlungeLink = true;
 		Cue(TEXT("plunge_followup"));
 		FeelTarget().HitstopMs = FMath::Max(FeelTarget().HitstopMs, Config.HitstopHeavyMs);
 	}
-	Move.Velocity = FVector(0, 0, In.Velocity.Z);
+	V.X = 0.0;
+	V.Y = 0.0;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Ultime : « Citadelle de Faille »
 
-void FBSBrecheKit::TryUltimate(const FBSBrecheTickInput& In)
+void FBSBrecheKit::TryUltimate(const FBSBrecheTickInput& /*In*/, FVector& V)
 {
-	if (Body.IsStaggered() || !Gauge.IsFull() || UltWindupLeft >= 0 || PlungeRecover > 0 || Body.IsDashing() || bPlunging)
+	if (Body.IsDead() || Body.IsStaggered() || !Gauge.IsFull() || UltWindupLeft >= 0 || PlungeRecover > 0 || Body.IsDashing() || bPlunging)
 	{
 		return;
 	}
 	CancelCharge();
 	Gauge.Consume();
 	UltWindupLeft = static_cast<int32>(Config.UltWindup * 60.f + 1e-3f);
-	CancelAttack(false);
-	FacingDir = AimFlat(In);
-	Move.Velocity = FVector(0, 0, In.Velocity.Z);
+	CancelAttack();
+	V.X = 0.0; // arrêt net
+	V.Y = 0.0;
 	Emit(EBSBrecheEvent::UltWindup).Duration = Config.UltWindup;
 	EmitSound(TEXT("ult_windup"), TEXT("ultimate"), Position);
 }
 
 void FBSBrecheKit::ReleaseUltimate(const FBSBrecheTickInput& In)
 {
-	KitInvulnTicks = FMath::Max(KitInvulnTicks, SecondsToTicks(Config.UltInvulnerability - Config.UltWindup));
+	KitInvulnTicks = FMath::Max(KitInvulnTicks, BrecheTicks(Config.UltInvulnerability - Config.UltWindup));
 	const float Charged = StatOr(TEXT("citadel_stock_mult"), 0.f);
 	const bool bBastion = Config.BastionWalls > 0 && GuardLeft > 0.f && Stock >= Config.BastionMinStock;
 	const float Damage = Config.UltDamage + Stock * (Charged + Config.UltStockRatio);
@@ -1432,13 +1509,12 @@ void FBSBrecheKit::ReleaseUltimate(const FBSBrecheTickInput& In)
 		Impact.Knockback = Config.UltKnockback;
 		Impact.Tag = TEXT("citadelle");
 		Impact.bSkill = true;
-		Impact.bArea = true;
 		StartWave(Center, Radius, Config.UltWaveTime, Impact, 1.f, NewRegistry());
 	}
 	if (bBastion)
 	{
 		Bastion.Reset();
-		const FVector Dir = FlatNormal(AimFlat(In), FVector(1, 0, 0));
+		const FVector Dir = BrecheFlatDir(AimFlat(In), FVector(1, 0, 0));
 		const int32 Count = FMath::Max(Config.BastionWalls, 1);
 		FBSBrecheEventData& B = Emit(EBSBrecheEvent::BastionRaise);
 		B.From = Center;
@@ -1466,7 +1542,7 @@ void FBSBrecheKit::ReleaseUltimate(const FBSBrecheTickInput& In)
 	R.Radius = Radius;
 	R.Ratio = Damage;
 	EmitSound(TEXT("ult_release"), TEXT("boss_slam"), Center);
-	FeelTarget().Trauma += ShakeUltimate;
+	FeelTarget().Trauma += ShakeUltimate; // `roster_kit` 1,0 + `hero_ultimate.gd` 0,6, borné à 1 par le modèle de secousse
 }
 
 void FBSBrecheKit::TickBastion()
@@ -1495,8 +1571,15 @@ void FBSBrecheKit::TickBastion()
 // ---------------------------------------------------------------------------------------------------------------------
 // Coups reçus
 
-FBSHeroHurtResult FBSBrecheKit::ReceiveHit(const FBSHeroIncomingHit& Hit)
+FBSHeroHurtResult FBSBrecheKit::ReceiveHit(const FBSHeroIncomingHit& Incoming)
 {
+	FBSHeroIncomingHit Hit = Incoming;
+	if (Hit.bFromProjectile)
+	{
+		// Une orbe n'a pas de source dans le jeu : elle coupe toujours l'attaque et sa parade n'étourdit personne
+		Hit.SourceId = 0;
+		Hit.bInterrupts = true;
+	}
 	FBSHeroHitContext Ctx;
 	Ctx.bAttacking = bAttacking;
 	Ctx.bKitInvulnerable = UltWindupLeft >= 0 || KitInvulnTicks > 0;
@@ -1518,12 +1601,18 @@ FBSHeroHurtResult FBSBrecheKit::ReceiveHit(const FBSHeroIncomingHit& Hit)
 	Gauge.TakeDamage(static_cast<float>(R.Taken));
 	if (bGuarding)
 	{
-		// `store_impact(max(base, dégâts))` : le stock se nourrit du coup avant l'armure
-		StoreImpact(FMath::Max(R.BaseBeforeArmor, static_cast<float>(R.Taken)), Hit.bSoft, Hit.SourceId);
+		// `store_impact(max(base, dégâts))` : le stock part du coup brut, avant la garde et l'armure
+		StoreImpact(FMath::Max(Hit.Damage, static_cast<float>(R.Taken)), Hit.bSoft, Hit.SourceId);
+	}
+	else if (Front < 1.f)
+	{
+		// Mur d'acier : encaissé sans réaction, la charge continue
+		Emit(EBSBrecheEvent::FrontBlock).Dir = BrecheFlatDir(Hit.From - Hit.HeroPosition, FacingDir);
+		EmitSound(FString(), TEXT("shield_block"), Hit.HeroPosition);
 	}
 	if (R.bStaggered)
 	{
-		CancelAttack(false);
+		CancelAttack();
 		CancelCharge();
 	}
 	if (R.bDied)
@@ -1536,7 +1625,8 @@ FBSHeroHurtResult FBSBrecheKit::ReceiveHit(const FBSHeroIncomingHit& Hit)
 
 void FBSBrecheKit::Die()
 {
-	CancelAttack(false);
+	CancelAttack();
+	bComboHitLive = false;
 	CancelCharge();
 	if (GuardLeft > 0.f)
 	{
@@ -1548,11 +1638,5 @@ void FBSBrecheKit::Die()
 	UltWindupLeft = -1;
 	bCitadelPending = false;
 	bRamArmed = false;
-	if (Bastion.Num() > 0)
-	{
-		Bastion.Reset();
-		Emit(EBSBrecheEvent::BastionFall);
-	}
-	Volleys.Reset();
-	Waves.Reset();
+	ClearEffects();
 }
