@@ -11,5 +11,8 @@ public class BestSlayer : ModuleRules
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
 			"Json", "JsonUtilities"
 		});
+
+		// Arène (La Fonderie) : maillages procéduraux, navigation, IA de la scène de validation
+		PublicDependencyModuleNames.AddRange(new string[] { "ProceduralMeshComponent", "NavigationSystem", "AIModule" });
 	}
 }

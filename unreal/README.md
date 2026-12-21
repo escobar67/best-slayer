@@ -40,3 +40,20 @@ powershell -ExecutionPolicy Bypass -File unreal\tools\build-and-test.ps1
 ```
 
 Puis ouvrir `unreal\BestSlayer\BestSlayer.uproject`.
+
+## La Fonderie (arène)
+
+Construite en C++ depuis `assets/data/arena_fonderie.json` et `arena_maps.json` (aucune valeur recopiée) :
+`Source/BestSlayer/*/Arena/` (`ABSArenaActor`). Collisions identiques à Godot (sol, muret invisible à `half`,
+2 socles sautables, 4 îlots), 13 points d'apparition, départ du héros, porte du boss, arcades et alcôves,
+haut-fourneau, 8 feux de forge, éclairage de base. Repère : nord = +X, est = +Y (`BSArenaSpace`).
+
+| Fichier | Rôle |
+|---|---|
+| `Data/arena_render.json` | Calibration propre à Unreal (énergies de Godot → lux / candelas, exposition, brouillard) |
+| `tools/arena/build_fonderie.py` | Importe les textures CC0, crée les matériaux `MI_Fonderie_*` et la carte `L_Fonderie` |
+| `tools/arena/validate-fonderie.ps1` | Compile, construit, lance `BestSlayer.Arena.*`, puis la validation en jeu |
+
+Validation en jeu (`ABSArenaProbeGameMode`) : le héros (capsule et vitesse du Fantassin) court contre le muret, bute
+sur un socle, saute dessus, glisse le long d'un îlot ; un ennemi part de chaque point d'apparition et contourne les
+obstacles jusqu'au centre ; captures depuis la caméra de jeu. Résultats : `BestSlayer/Saved/ArenaProbe/`.

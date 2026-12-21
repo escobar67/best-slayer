@@ -4658,3 +4658,9 @@
 - Notes des juges : v10 7,5/7/6,5 ; v11 7,5/7,5/6,5 ; v12 7,5/7,5/6,5 (plateau). Rapports et captures : /mnt/project-files/audits/fanal-2026-12-18/.
 - Piège : le visualiseur d'images montre les PNG plus clairs ; mesurer au PIL.
 - Reste pour 8/10 : vraie flamme peinte lisible dans la cage, flèche tombée remodelée (Blender), bande haute des remparts pixelisée (cause inconnue), fond droit, fûts, braise de la porte de forge.
+
+## 2026-12-21 — Unreal : La Fonderie (branche claude/project-thread-l78nam, issue de la PR 457)
+
+- Arène portée en C++ (`unreal/BestSlayer/Source/BestSlayer/*/Arena/`), lue dans les JSON du jeu Godot ; Godot et `main` intouchés.
+- Navigation : génération dynamique autour d'un invocateur porté par l'arène (`DefaultEngine.ini`), pas de volume à poser.
+- Vérifier sur le PC : `unreal/tools/arena/validate-fonderie.ps1` (compilation, matériaux, carte, tests, validation en jeu).
