@@ -749,8 +749,11 @@ def build_map(arena_data):
     eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     if eal.does_asset_exist(MAP_PATH):
         les.load_level(MAP_PATH)
+        # La navigation enregistrée dans la carte (RecastNavMesh) part aussi : gardée d'une construction à l'autre, elle
+        # reste périmée en jeu (PC du 2026-12-21 : centre absent, socle ignoré, 13 trajets porte → centre refusés).
         for actor in eas.get_all_level_actors():
-            if isinstance(actor, (unreal.BSArenaActor, unreal.PlayerStart, unreal.TargetPoint, unreal.NavMeshBoundsVolume)):
+            if (isinstance(actor, (unreal.BSArenaActor, unreal.PlayerStart, unreal.TargetPoint, unreal.NavMeshBoundsVolume))
+                    or "NavMesh" in actor.get_class().get_name() or "NavData" in actor.get_class().get_name()):
                 eas.destroy_actor(actor)
     else:
         les.new_level(MAP_PATH)

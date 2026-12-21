@@ -3,6 +3,7 @@
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
 #include "Combat/BSHeroCombatComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Dom/JsonObject.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Engine/World.h"
@@ -131,6 +132,12 @@ void ABSAutoPilot::Drive(float Dt)
 		if (!It->IsDead())
 		{
 			const float D = FVector::Dist2D(Me, It->GetActorLocation()) - 200.f;
+			if (It->GetCapsuleComponent()->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Ignore)
+			{
+				ChargeFramesInReach += D <= 280.f ? 1 : 0;
+				HitsDuringCharge += LastBossHealth >= 0.f && It->GetHealth() < LastBossHealth ? 1 : 0;
+			}
+			LastBossHealth = It->GetHealth();
 			if (D < Best) { Best = D; Target = *It; }
 		}
 	}
@@ -237,6 +244,8 @@ void ABSAutoPilot::WriteReport(const FString& Outcome)
 	Root->SetStringField(TEXT("issue"), Outcome);
 	Root->SetNumberField(TEXT("duree_s"), Clock);
 	Root->SetNumberField(TEXT("remises_en_vie_aide_capture"), Revives);
+	Root->SetNumberField(TEXT("coups_au_boss_pendant_sa_charge"), HitsDuringCharge);
+	Root->SetNumberField(TEXT("images_a_portee_pendant_sa_charge"), ChargeFramesInReach);
 	const TSharedRef<FJsonObject> Phases = MakeShared<FJsonObject>();
 	TArray<float> All;
 	for (TPair<FString, FPhaseStats>& Pair : Stats)
