@@ -160,10 +160,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Combat")
 	FName HeroId = TEXT("fantassin");
 
-	/** Canal de la requête de recouvrement qui ramasse les cibles candidates. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Combat")
-	TEnumAsByte<ECollisionChannel> TargetChannel = ECC_Pawn;
-
 	/** Étiquette des acteurs frappables sans IBSHittable (repli). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Combat")
 	FName EnemyTag = TEXT("Enemy");
