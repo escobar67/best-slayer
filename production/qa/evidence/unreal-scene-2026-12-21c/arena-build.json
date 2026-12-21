@@ -1,0 +1,172 @@
+{
+  "engine": "5.9.0-61469031+++UE5+Release-5.9",
+  "textures": [
+    "/Game/BestSlayer/Textures/pbr/sol_dalles_chateau/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/sol_dalles_chateau/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/sol_dalles_chateau/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/sol_dalles_chateau/ao.ao",
+    "/Game/BestSlayer/Textures/pbr/sol_dalles_chateau/height.height",
+    "/Game/BestSlayer/Textures/pbr/bruits/macro.macro",
+    "/Game/BestSlayer/Textures/pbr/bruits/fx_noise.fx_noise",
+    "/Game/BestSlayer/Textures/pbr/mur_grand_appareil/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/mur_grand_appareil/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/mur_grand_appareil/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/mur_grand_appareil/ao.ao",
+    "/Game/BestSlayer/Textures/pbr/mur_grand_appareil/height.height",
+    "/Game/BestSlayer/Textures/pbr/mur_chateau/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/mur_chateau/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/mur_chateau/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/mur_chateau/ao.ao",
+    "/Game/BestSlayer/Textures/pbr/mur_chateau/height.height",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/metal.metal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/metal.metal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/metal.metal",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/metal.metal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/metal.metal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_rouille/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_rouille/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_rouille/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_rouille/ao.ao"
+  ],
+  "materials": [
+    "/Game/BestSlayer/Arena/Materials/M_ArenaPBR.M_ArenaPBR",
+    "/Game/BestSlayer/Arena/Materials/M_ArenaEmissive.M_ArenaEmissive",
+    "/Game/BestSlayer/Arena/Materials/M_ArenaFloor.M_ArenaFloor",
+    "/Game/BestSlayer/Arena/Materials/M_ArenaMolten.M_ArenaMolten",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_Sol.MI_Fonderie_Sol",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_Pierre.MI_Fonderie_Pierre",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_PierreSombre.MI_Fonderie_PierreSombre",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_Rouille.MI_Fonderie_Rouille",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_Acier.MI_Fonderie_Acier",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_Braise.MI_Fonderie_Braise",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_Gueule.MI_Fonderie_Gueule",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_Coulee.MI_Fonderie_Coulee",
+    "/Game/BestSlayer/Arena/Materials/M_ArenaTriplanar.M_ArenaTriplanar",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Porte_Tole.MI_Porte_Tole",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Porte_Cadre.MI_Porte_Cadre",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Porte_Ferrures.MI_Porte_Ferrures"
+  ],
+  "errors": [],
+  "door": {
+    "imported": [
+      "porte_cadre (MaterialInstanceConstant)",
+      "porte_fer (MaterialInstanceConstant)",
+      "porte_ferrures (MaterialInstanceConstant)",
+      "BattantD (SkeletalMesh)",
+      "BattantD_PhysicsAsset (PhysicsAsset)",
+      "BattantD_Skeleton (Skeleton)",
+      "BattantG (SkeletalMesh)",
+      "BattantG_PhysicsAsset (PhysicsAsset)",
+      "BattantG_Skeleton (Skeleton)",
+      "env_porte_forgeBattantD (AnimSequence)",
+      "env_porte_forgeBattantG (AnimSequence)",
+      "BarreD (StaticMesh)",
+      "BarreG (StaticMesh)",
+      "Cadre (StaticMesh)"
+    ],
+    "Cadre": {
+      "asset": "/Game/BestSlayer/Arena/Fonderie/Porte/SM_Porte_Cadre",
+      "slots": [
+        "porte_ferrures",
+        "porte_cadre"
+      ],
+      "min_cm": [
+        -375.0,
+        -35.0,
+        0.0
+      ],
+      "max_cm": [
+        375.0,
+        75.0,
+        1238.0
+      ]
+    },
+    "BattantG": {
+      "asset": "/Game/BestSlayer/Arena/Fonderie/Porte/SK_Porte_BattantG",
+      "slots": [
+        "porte_fer",
+        "porte_ferrures"
+      ],
+      "min_cm": [
+        -322.0,
+        -21.0,
+        2.0
+      ],
+      "max_cm": [
+        -1.8,
+        62.6,
+        1082.1
+      ]
+    },
+    "BattantD": {
+      "asset": "/Game/BestSlayer/Arena/Fonderie/Porte/SK_Porte_BattantD",
+      "slots": [
+        "porte_fer",
+        "porte_ferrures"
+      ],
+      "min_cm": [
+        1.8,
+        -21.0,
+        2.0
+      ],
+      "max_cm": [
+        322.0,
+        62.6,
+        1082.1
+      ]
+    },
+    "BarreG": {
+      "asset": "/Game/BestSlayer/Arena/Fonderie/Porte/SM_Porte_BarreG",
+      "slots": [
+        "porte_ferrures"
+      ],
+      "min_cm": [
+        -240.0,
+        27.0,
+        315.0
+      ],
+      "max_cm": [
+        7.0,
+        56.0,
+        345.0
+      ]
+    },
+    "BarreD": {
+      "asset": "/Game/BestSlayer/Arena/Fonderie/Porte/SM_Porte_BarreD",
+      "slots": [
+        "porte_ferrures"
+      ],
+      "min_cm": [
+        -7.0,
+        27.0,
+        315.0
+      ],
+      "max_cm": [
+        240.0,
+        56.0,
+        345.0
+      ]
+    }
+  },
+  "nav_bounds_cm": [
+    3400.0,
+    3400.0,
+    1000.0
+  ],
+  "map": "/Game/BestSlayer/Maps/L_Fonderie"
+}
