@@ -207,7 +207,11 @@ func _scale() -> float:
 
 func _text(center_x: float, baseline: float, text: String, px: int, color: Color, font: Font) -> void:
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	_view.draw_string(font, Vector2(center_x - w / 2.0, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+	var at := Vector2(center_x - w / 2.0, baseline)
+	# contour sombre : le texte reste lisible sur le rayon de la Braise ou le rideau violet de la Faille
+	var outline := maxi(2, roundi(float(px) * float(cfg.get("text_outline_share", 0.16))))
+	_view.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, outline, Color(_c("plate"), color.a * 0.85))
+	_view.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
 
 
 func _draw_view() -> void:
@@ -299,12 +303,18 @@ func _draw_plate(k: float) -> void:
 		status = tr("manches.status_shop")
 		scolor = _c("ink_dim")
 	var below := top + h + 22.0 * k
+	var lit := bool(director.get("_lit")) and phase == Director.Phase.FIGHT
+	if status != "" or lit:
+		# bandeau sombre sous la plaque : l'état et la jauge ne se perdent pas dans la lumière de l'arène
+		var bw := float(cfg.get("braise_w", 300.0)) * k + 40.0 * k
+		var bh := (14.0 if status != "" else 0.0) * k + (40.0 if lit else 10.0) * k + 8.0 * k
+		_view.draw_rect(Rect2(cx - bw / 2.0, top + h + 4.0 * k, bw, bh), Color(_c("plate"), float(cfg.get("plate_alpha", 0.78)) * 0.8))
 	if status != "":
 		_text(cx, below, status, lpx, scolor, body)
 		below += 14.0 * k
 	_draw_alive(Vector2(rect.position.x + 10.0 * k, top + h + 8.0 * k), mine, ally, k, false)
 	_draw_alive(Vector2(rect.end.x - 10.0 * k, top + h + 8.0 * k), theirs, enemy, k, true)
-	if bool(director.get("_lit")) and phase == Director.Phase.FIGHT:
+	if lit:
 		_draw_braise(Vector2(cx, below + 6.0 * k), k, mine)
 
 
