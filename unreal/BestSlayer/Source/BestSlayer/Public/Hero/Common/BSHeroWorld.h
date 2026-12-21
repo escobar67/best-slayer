@@ -65,6 +65,16 @@ public:
 	virtual void QuerySweep(const FVector& From, const FVector& To, float Radius, TArray<uint64>& Out) const = 0;
 	/** Ennemis dans le secteur devant OriginFeet (axe Dir à plat, portée Reach, demi-angle), bande de −0,4 à 2,2 m. */
 	virtual void QueryWedge(const FVector& OriginFeet, const FVector& Dir, float Reach, float HalfAngleDeg, TArray<uint64>& Out) const = 0;
+	/**
+	 * Secteur incliné vers le viseur (Godot `wedge(..., pitch, pivot_height)` des coups au corps à corps) : PitchDeg positif
+	 * = vers le haut, autour du pivot à PivotHeight au-dessus des pieds. Par défaut, le secteur à plat ; le composant la
+	 * surcharge avec BSHitGeometry::PitchedWedgeHits.
+	 */
+	virtual void QueryWedgePitched(const FVector& OriginFeet, const FVector& Dir, float Reach, float HalfAngleDeg, float PitchDeg,
+		float PivotHeight, TArray<uint64>& Out) const
+	{
+		QueryWedge(OriginFeet, Dir, Reach, HalfAngleDeg, Out);
+	}
 	/** Ennemis dans la boîte qui part de OriginFeet le long de Dir (à plat) sur Length, demi-largeur HalfWidth. */
 	virtual void QueryBox(const FVector& OriginFeet, const FVector& Dir, float Length, float HalfWidth, TArray<uint64>& Out) const = 0;
 
@@ -91,6 +101,11 @@ public:
 
 	/** Orbes ennemies (étiquette « EnemyProjectile ») croisées par la capsule From → To. */
 	virtual void QueryProjectiles(const FVector& From, const FVector& To, float Radius, TArray<uint64>& Out) const = 0;
+	/** Orbes ennemies dans un secteur (renvoi par un coup d'épée, `hero_attack.gd > deal_hits`). Par défaut : aucune. */
+	virtual void QueryProjectilesWedge(const FVector& OriginFeet, const FVector& Dir, float Reach, float HalfAngleDeg,
+		TArray<uint64>& Out) const
+	{
+	}
 	/** Renvoie l'orbe Id dans la direction Dir (à elle de devenir un tir du héros) ; faux si elle n'est plus là. */
 	virtual bool ReflectProjectile(uint64 Id, const FVector& Dir) = 0;
 	/** Détruit les orbes ennemies dans la boîte (Bastion de Brèche) ; renvoie le nombre détruit. */
