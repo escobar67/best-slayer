@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compile et lance, sans Unreal, les tests de la logique pure du combat (BestSlayer.Combat.*) avec g++.
+# Compile et lance, sans Unreal, les tests de la logique pure du combat et du HUD (BestSlayer.Combat.*, BestSlayer.Hud.*) avec g++.
 # Les tests qui ont besoin du moteur (lecture des JSON, composant) ne tournent que sur le PC (build-and-test.ps1).
 # Usage : bash unreal/tools/cloud-tests/run.sh
 set -euo pipefail
@@ -30,5 +30,6 @@ g++ -std=c++20 -Wall -Wextra -Wno-unused-parameter -DBS_CLOUD_TESTS \
 	"$src/Private/Combat/BSCombatMath.cpp" "$src/Private/Combat/BSAttackRunner.cpp" \
 	"$src/Private/Combat/BSDashModel.cpp" "$src/Private/Combat/BSFeedbackModels.cpp" \
 	"$src/Private/Combat/BSHitGeometry.cpp" "$src/Private/Combat/BSHeroCombat.cpp" \
-	"$src/Private/Tests/BSCombatTest.cpp" "$out/main.cpp" -o "$out/tests"
+	"$src/Private/UI/BSHudModels.cpp" "$src/Private/UI/BSOfferModels.cpp" \
+	"$src/Private/Tests/BSCombatTest.cpp" "$src/Private/Tests/BSHudTest.cpp" "$out/main.cpp" -o "$out/tests"
 "$out/tests"

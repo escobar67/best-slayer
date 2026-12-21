@@ -9,7 +9,9 @@ public class BestSlayer : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
-			"Json", "JsonUtilities"
+			"Json", "JsonUtilities",
+			// HUD de combat et écran des cartes (UI/, dessinés en C++ dans NativePaint)
+			"UMG", "Slate", "SlateCore"
 		});
 	}
 }
