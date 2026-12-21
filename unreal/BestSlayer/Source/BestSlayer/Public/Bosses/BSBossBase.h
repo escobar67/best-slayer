@@ -118,6 +118,9 @@ public:
 	/** Boss final de la partie (mini_version.json > boss_is_final), posé par les vagues : minuteur de phase et armure. */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	bool bFinalBoss = false;
+	/** Minuteur de phase du boss final autorisé par la partie (mini_version.json > boss_phase_timer). */
+	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
+	bool bAllowPhaseTimer = false;
 
 	/** Renforts demandés (phase 2) : les vagues les placent au sol, les annoncent et les suivent. Sans abonné, le boss les fait apparaître lui-même. */
 	UPROPERTY(BlueprintAssignable) FBSBossRequestAdds OnRequestAdds;

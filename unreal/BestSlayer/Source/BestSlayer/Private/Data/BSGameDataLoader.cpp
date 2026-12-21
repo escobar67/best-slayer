@@ -575,6 +575,7 @@ bool FBSGameDataLoader::ParseSlice(const TSharedPtr<FJsonObject>& Json, FBSSlice
 	Out.Boss = FName(*Boss);
 	ReadOptionalNumber(Json, TEXT("boss_intro_time"), Out.BossIntroTime);
 	ReadOptionalBool(Json, TEXT("boss_is_final"), Out.bBossIsFinal);
+	ReadOptionalBool(Json, TEXT("boss_phase_timer"), Out.bBossPhaseTimer);
 	ReadIntMap(GetJsonObject(Json, TEXT("type_unlock_wave"), Where, OutErrors), Out.TypeUnlockWave);
 	if (Out.TypeUnlockWave.IsEmpty())
 	{

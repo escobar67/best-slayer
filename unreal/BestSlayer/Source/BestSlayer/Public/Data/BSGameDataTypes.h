@@ -321,6 +321,8 @@ struct BESTSLAYER_API FBSSliceRules
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BossIntroTime = -1.f;
 	/** Le boss de la tranche est le boss final : son minuteur de phase et son armure (final_only) s'appliquent. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bBossIsFinal = false;
+	/** Minuteur de phase du boss final autorisé (mini_version.json > boss_phase_timer) ; éteint dans la mini-version. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bBossPhaseTimer = false;
 	/** Vague de déblocage de chaque type de la mini-version (remplace type_unlock_wave, fait pour 8 vagues et plus). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, int32> TypeUnlockWave;
 };

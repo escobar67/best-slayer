@@ -420,6 +420,7 @@ void ABSWaveDirector::StartBoss()
 	Spawned->ArenaHalfSizeM = Num(TEXT("boss_arena_edge"), Num(TEXT("arena_half_size"), 27.f) + 3.f);
 	Spawned->IntroTimeOverride = Slice.BossIntroTime;
 	Spawned->bFinalBoss = Slice.bBossIsFinal;
+	Spawned->bAllowPhaseTimer = Slice.bBossPhaseTimer;
 	Spawned->OnRequestAdds.AddDynamic(this, &ABSWaveDirector::HandleBossAdds);
 	Spawned->FinishSpawning(Xf);
 	Boss = Spawned;

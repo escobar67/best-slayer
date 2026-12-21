@@ -416,7 +416,7 @@ void ABSBossBase::TickPhaseTimer()
 {
 	// Boss final (bosses.json > <boss> > phase_timer, final_only) : après PhaseTimerSeconds de combat actif par phase,
 	// la phase suivante démarre même si les PV n'ont pas atteint le seuil. Le changement attend un état sûr.
-	if (!bFinalBoss || !Boss.bPhaseTimer || IsDead())
+	if (!bFinalBoss || !bAllowPhaseTimer || !Boss.bPhaseTimer || IsDead())
 	{
 		return;
 	}
