@@ -33,6 +33,8 @@ public:
 	FString operator+(const FString& O) const { FString R; R.Str = Str + O.Str; return R; }
 	bool StartsWith(const FString& P) const { return Str.compare(0, P.Str.size(), P.Str) == 0; }
 	const char* operator*() const { return Str.c_str(); }
+	/** Entier en texte (comme FString::FromInt d'Unreal). */
+	static FString FromInt(int32_t V) { return FString(std::to_string(V).c_str()); }
 private:
 	std::string Str;
 };
