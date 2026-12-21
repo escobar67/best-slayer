@@ -227,6 +227,17 @@ float FBSHeroBody::Heal(float Amount)
 	return Health - Before;
 }
 
+void FBSHeroBody::SetMaxHealth(float Value, bool bKeepRatio)
+{
+	const float NewMax = FMath::Max(Value, 1.f);
+	const float Ratio = Config.MaxHealth > 0.f ? Health / Config.MaxHealth : 1.f;
+	Config.MaxHealth = NewMax;
+	if (!bDead)
+	{
+		Health = bKeepRatio ? FMath::Max(NewMax * Ratio, 1.f) : FMath::Min(Health, NewMax);
+	}
+}
+
 FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const FBSHeroHitContext& Ctx)
 {
 	FBSHeroHurtResult R;
