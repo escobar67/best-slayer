@@ -4699,3 +4699,9 @@
 - Tests : `bash unreal/tools/cloud-tests/run.sh animation` (20 tests, dont parité des valeurs avec le GDScript) ; total cloud 99/99. Code moteur (`BSAnimationData.cpp`, présentateur) non compilé au cloud : à compiler sur le PC.
 - Écarts signalés : clip de course `run` (Godot, base Mixamo) contre `ual__Jog_Fwd_Loop` dans presentation.json.
 - Reste : penché du buste au coup reçu (flinch, calculé mais pas encore appliqué aux os), direction et recul du coup reçu (absents de `FBSHeroHurtInfo`), gel de l'ennemi quand son coup touche, signaux sonores des boss (calculés, non joués), charge/rising/compétence/ultime (pas d'événement côté combat Unreal).
+## 2026-12-21 — Unreal : la Mère-Crachat, boss « Crapaud » (branche claude/project-thread-qr54f3 → PR brouillon vers claude/project-thread-4xk2a2)
+
+- Fait : `Bosses/BSCrapaud.*` (laser verrouillé, Mortier et flaques d'acide, Couvée, Gorgée, bond de phase 2), `BSCrapaudEgg.*` (œuf cassable, éclosion en Tireur), logique pure `BSCrapaudLogic.*`. Valeurs : `bosses.json > mere_crachat`. Présentation : événements `BP_*` et accesseurs (rien dans Presentation/).
+- Communs boss (commits isolés 6bb2328, 7d1ac3b) : données aplaties (`Numbers`, `Strings`), `AddStaggerAmount`, recul réglable de l'orbe. `SliceBosses` charge `mere_crachat`.
+- Tests : `bash unreal/tools/cloud-tests/run.sh crapaud` → 11/11 ; tout : 94/94. Code moteur NON compilé (pas de PC) : compilation et `BestSlayer.Bosses.*` sur PC à faire.
+- Reste : Blueprints (faisceau, crachats, flaques à bord organique, œuf, sons, clip « hop »), fenêtre d'esquive du laser à juger en jeu (0,8 s), gueule ouverte ×2 seulement via `ReceiveHeroHit`.

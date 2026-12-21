@@ -209,7 +209,8 @@ BS_TEST(FBSCrapaudAcidTest, "BestSlayer.Bosses.Crapaud.AcidShotsAndPuddles")
 	{
 		BS_EQ("Rien ne tombe pendant la préparation", Acid.Tick(Dt).Landed.Num(), 0);
 	}
-	Acid.Release(Flight);
+	BS_EQ("Tous les crachats annoncés partent", Acid.Release(Flight).Num(), Count);
+	BS_EQ("Un départ ne se répète pas", Acid.Release(Flight).Num(), 0);
 	int32 Landed = 0;
 	int32 Frames = 0;
 	float Fill = 0.f;
@@ -338,6 +339,8 @@ BS_TEST(FBSCrapaudMovementTest, "BestSlayer.Bosses.Crapaud.KeepsDistanceAndHops"
 	const FVector Orbit = BSCrapaudMath::IdleMove(To * 12.0, 12.f, KeepMin, KeepMax, Speed);
 	BS_NEAR("À bonne distance : elle tourne (perpendiculaire)", Orbit.X, 0.0, 1e-9);
 	BS_NEAR("À 60 % de sa vitesse", Orbit.Size(), Speed * 0.6, 1e-5);
+	// Godot : dir.cross(UP) ; héros en +X Unreal = −z Godot → orbite +x Godot = +Y Unreal (même sens de rotation).
+	BS_TRUE("Même sens de rotation que le jeu Godot", Orbit.Y > 0.0);
 
 	// Bond de phase 2 : vers la plus éloignée des 3 positions en étoile (rayon hop_radius autour du centre).
 	const FVector Arena(0.0, 0.0, 0.0);
