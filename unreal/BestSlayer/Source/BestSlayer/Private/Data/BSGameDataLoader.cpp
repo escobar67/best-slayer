@@ -123,6 +123,35 @@ namespace
 			}
 		}
 	}
+
+	/**
+	 * Listes de nombres d'une fiche d'ennemi (ex. tireur > first_shot_delay = [1, 2]) : chaque élément est rangé
+	 * dans Out sous « <clé>_<index> » (first_shot_delay_0, first_shot_delay_1), à côté des nombres simples.
+	 */
+	void ReadFlatNumberArrays(const TSharedPtr<FJsonObject>& Obj, TMap<FName, float>& Out)
+	{
+		if (!Obj.IsValid())
+		{
+			return;
+		}
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Obj->Values)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+			if (Pair.Key.StartsWith(TEXT("_")) || !Pair.Value.IsValid() || Pair.Value->Type != EJson::Array || !Pair.Value->TryGetArray(Values))
+			{
+				continue;
+			}
+			for (int32 i = 0; i < Values->Num(); ++i)
+			{
+				double Number = 0.0;
+				const TSharedPtr<FJsonValue>& V = (*Values)[i];
+				if (V.IsValid() && V->Type == EJson::Number && V->TryGetNumber(Number))
+				{
+					Out.Add(FName(*FString::Printf(TEXT("%s_%d"), *Pair.Key, i)), static_cast<float>(Number));
+				}
+			}
+		}
+	}
 }
 
 const TArray<FName>& FBSGameDataLoader::SliceHeroes()
@@ -133,7 +162,7 @@ const TArray<FName>& FBSGameDataLoader::SliceHeroes()
 
 const TArray<FName>& FBSGameDataLoader::SliceEnemies()
 {
-	static const TArray<FName> Ids = {TEXT("faucheur"), TEXT("tank"), TEXT("petard")};
+	static const TArray<FName> Ids = {TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard")};
 	return Ids;
 }
 
@@ -248,6 +277,7 @@ bool FBSGameDataLoader::ParseEnemy(FName Id, const TSharedPtr<FJsonObject>& Json
 	ReadOptionalString(Json, TEXT("damage_type"), DamageType);
 	Out.DamageType = FName(*DamageType);
 	ReadNumberMap(Json, Out.Numbers);
+	ReadFlatNumberArrays(Json, Out.Numbers);
 	return OutErrors.Num() == ErrorsBefore;
 }
 
@@ -428,6 +458,19 @@ bool FBSGameDataLoader::ParseFeedback(const TSharedPtr<FJsonObject>& Json, FBSFe
 			{
 				// Les couleurs des JSON sont en sRGB (#RRGGBB) : conversion en couleur linéaire pour les matériaux.
 				Out.TelegraphColors.Add(FName(*Pair.Key), FLinearColor::FromSRGBColor(FColor::FromHex(Hex)));
+			}
+		}
+	}
+	// Orbe des tirs ennemis (facultatif) : body_color, core_color, reflected_color (#RRGGBB sRGB).
+	const TSharedPtr<FJsonObject>* Orb = nullptr;
+	if (Json.IsValid() && Json->TryGetObjectField(TEXT("enemy_orb"), Orb) && Orb && Orb->IsValid())
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*Orb)->Values)
+		{
+			FString Hex;
+			if (Pair.Key.EndsWith(TEXT("_color")) && Pair.Value.IsValid() && Pair.Value->TryGetString(Hex))
+			{
+				Out.OrbColors.Add(FName(*Pair.Key), FLinearColor::FromSRGBColor(FColor::FromHex(Hex)));
 			}
 		}
 	}

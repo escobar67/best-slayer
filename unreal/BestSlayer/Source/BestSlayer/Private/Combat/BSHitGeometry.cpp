@@ -139,6 +139,19 @@ namespace BSHitGeometry
 		return P.Z + Radius >= Bottom && P.Z - Radius <= Top;
 	}
 
+	TArray<FVector> AimAssistPoints(const TArray<FAimCandidate>& Candidates)
+	{
+		TArray<FVector> Points;
+		for (const FAimCandidate& C : Candidates)
+		{
+			if (!C.bEnemyProjectile)
+			{
+				Points.Add(C.Feet);
+			}
+		}
+		return Points;
+	}
+
 	float MeleeSnapYaw(const FVector& Origin, float AimYawDeg, const TArray<FVector>& Points, float ConeDeg, float MaxM)
 	{
 		float Best = AimYawDeg;

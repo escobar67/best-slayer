@@ -1,82 +1,47 @@
 #include "Enemies/BSEnemyTypes.h"
 
-// Valeurs : enemies.json > types > <id>. Les valeurs par défaut de GetNumber sont celles du jeu Godot (même repli).
+#include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
+#include "Enemies/BSEnemyProjectile.h"
+
+// Valeurs : enemies.json > types > <id>, lues par les FromData des cerveaux (BSEnemyBrains.h) ; les valeurs par défaut
+// sont celles du jeu Godot (même repli). Les décisions sont dans les cerveaux ; ici, seulement ce qui touche le monde.
+
+namespace
+{
+	/** Lecteur des nombres d'une fiche d'ennemi pour les FromData. */
+	auto NumberGetter(const FBSEnemyData& D)
+	{
+		return [&D](const TCHAR* Key, float Default) { return D.GetNumber(FName(Key), Default); };
+	}
+}
 
 // ---------------------------------------------------------------- Faucheur
 
 ABSFaucheur::ABSFaucheur()
 {
 	EnemyId = TEXT("faucheur");
+	WindupSwell = 0.2f; // enemy.gd : il gonfle de 20 % en préparant son bond
 }
 
 void ABSFaucheur::SetupFromData(const FBSEnemyData& D)
 {
-	TriggerRangeCm = BSUnits::Meters(D.GetNumber(TEXT("attack_trigger_range"), 3.2f));
-	StopDistanceCm = BSUnits::Meters(D.GetNumber(TEXT("stop_distance"), 1.2f));
-	WindupBase = D.GetNumber(TEXT("windup"), 0.55f);
-	LungeSpeedCm = BSUnits::Meters(D.GetNumber(TEXT("lunge_speed"), 14.f));
-	LungeTime = D.GetNumber(TEXT("lunge_time"), 0.2f);
-	HitRadiusCm = BSUnits::Meters(D.GetNumber(TEXT("hit_radius"), 1.3f));
-	LungeKnockback = D.GetNumber(TEXT("knockback"), 9.f);
-	Windup = WindupBase;
+	Brain.T = FBSFaucheurTuning::FromData(NumberGetter(D));
 }
 
-FVector ABSFaucheur::Think(float Dt)
+void ABSFaucheur::PerformAction(const FBSEnemyIntent& Intent)
 {
-	const FVector ToTarget = TargetOffset();
-	const float Dist = ToTarget.Size();
-	FVector Desired = FVector::ZeroVector;
-	switch (Phase)
+	if (Intent.Action != EBSEnemyAction::LungeSweep)
 	{
-	case EBSEnemyPhase::Move:
-		if (!HasTarget())
-		{
-			return FVector::ZeroVector;
-		}
-		if (Dist > StopDistanceCm)
-		{
-			Desired = ToTarget / Dist * MoveSpeedCm;
-		}
-		Face(ToTarget, Dt);
-		if (Dist < TriggerRangeCm && IsDecisionTick())
-		{
-			Windup = PrepTime(WindupBase);
-			SetPhase(EBSEnemyPhase::Windup);
-		}
-		break;
-	case EBSEnemyPhase::Windup:
-		Face(ToTarget, Dt);
-		SetTelegraph(PhaseTime / Windup);
-		if (PhaseTime >= Windup)
-		{
-			LungeDir = Dist > 10.f ? ToTarget / Dist : Forward();
-			bHasHit = false;
-			SetPhase(EBSEnemyPhase::Active);
-		}
-		break;
-	case EBSEnemyPhase::Active:
-		Desired = LungeDir * LungeSpeedCm;
-		// Capsule balayée entre l'ancienne et la nouvelle position (ADR-0004) ; un seul coup par bond.
-		if (!bHasHit && HasTarget()
-			&& SweepHeroes(PrevLocation, GetActorLocation(), FMath::Max(HitRadiusCm - 40.f, 30.f), Data.Damage, LungeKnockback) > 0)
-		{
-			bHasHit = true;
-		}
-		if (PhaseTime >= LungeTime)
-		{
-			SetPhase(EBSEnemyPhase::Recover);
-		}
-		break;
-	case EBSEnemyPhase::Recover:
-		if (PhaseTime >= Data.Recover)
-		{
-			SetPhase(EBSEnemyPhase::Move);
-		}
-		break;
-	default:
-		break;
+		return;
 	}
-	return Desired;
+	// Capsule balayée entre l'ancienne et la nouvelle position (ADR-0004) ; un seul coup par bond.
+	if (SweepHeroes(PrevLocation, GetActorLocation(), FMath::Max(Brain.T.HitRadius - 40.f, 30.f), Data.Damage, Brain.T.Knockback) > 0)
+	{
+		Brain.NotifyLungeHit();
+		BP_OnLungeHit();
+	}
 }
 
 // ---------------------------------------------------------------- Tank
@@ -88,73 +53,23 @@ ABSTank::ABSTank()
 
 void ABSTank::SetupFromData(const FBSEnemyData& D)
 {
-	TriggerRangeCm = BSUnits::Meters(D.GetNumber(TEXT("trigger_range"), 2.6f));
-	WindupBase = D.GetNumber(TEXT("windup"), 0.8f);
-	SlamRangeCm = BSUnits::Meters(D.GetNumber(TEXT("slam_range"), 2.2f));
-	SlamHitMarginCm = BSUnits::Meters(D.GetNumber(TEXT("slam_hit_margin"), 0.5f));
-	SlamHalfAngle = D.GetNumber(TEXT("slam_half_angle"), 45.f);
-	SlamKnockback = D.GetNumber(TEXT("slam_knockback"), 14.f);
-	SlamTime = D.GetNumber(TEXT("slam_time"), 0.15f);
-	ShieldHalfAngle = D.GetNumber(TEXT("shield_half_angle"), 60.f);
-	ShieldReduction = D.GetNumber(TEXT("shield_reduction"), 0.8f);
-	TurnLockFraction = FMath::Clamp(D.GetNumber(TEXT("turn_lock_fraction"), 0.55f), 0.f, 1.f);
-	Windup = WindupBase;
+	Brain.T = FBSTankTuning::FromData(NumberGetter(D));
 }
 
-FVector ABSTank::Think(float Dt)
+void ABSTank::PerformAction(const FBSEnemyIntent& Intent)
 {
-	const FVector ToTarget = TargetOffset();
-	const float Dist = ToTarget.Size();
-	switch (Phase)
+	if (Intent.Action != EBSEnemyAction::Slam)
 	{
-	case EBSEnemyPhase::Move:
-		if (!HasTarget())
-		{
-			return FVector::ZeroVector;
-		}
-		Face(ToTarget, Dt);
-		if (Dist < TriggerRangeCm && IsDecisionTick())
-		{
-			Windup = PrepTime(WindupBase);
-			SetPhase(EBSEnemyPhase::Windup);
-			return FVector::ZeroVector;
-		}
-		return ToTarget / FMath::Max(Dist, 1.f) * MoveSpeedCm;
-	case EBSEnemyPhase::Windup:
-		if (PhaseTime < Windup * TurnLockFraction)
-		{
-			Face(ToTarget, Dt * 0.5f);
-		}
-		SetTelegraph(PhaseTime / Windup);
-		if (PhaseTime >= Windup)
-		{
-			SetPhase(EBSEnemyPhase::Active);
-			WedgeHeroes(SlamReachCm(), SlamHalfAngle, Data.Damage, SlamKnockback);
-			BP_OnSlam();
-		}
-		break;
-	case EBSEnemyPhase::Active:
-		if (PhaseTime >= SlamTime)
-		{
-			SetPhase(EBSEnemyPhase::Recover);
-		}
-		break;
-	case EBSEnemyPhase::Recover:
-		if (PhaseTime >= Data.Recover)
-		{
-			SetPhase(EBSEnemyPhase::Move);
-		}
-		break;
-	default:
-		break;
+		return;
 	}
-	return FVector::ZeroVector;
+	WedgeHeroes(Brain.T.SlamReach(), Brain.T.SlamHalfAngle, Data.Damage, Brain.T.SlamKnockback);
+	BP_OnSlam();
 }
 
 float ABSTank::IncomingMultiplier(const FVector& From, bool bArea) const
 {
 	const float Mult = BSEnemyRules::ShieldMultiplier(Forward(), From - GetActorLocation(), bArea, IsShieldLowered(),
-		ShieldHalfAngle, ShieldReduction);
+		Brain.T.ShieldHalfAngle, Brain.T.ShieldReduction);
 	if (Mult < 1.f)
 	{
 		BP_OnShieldBlock(From);
@@ -167,63 +82,28 @@ float ABSTank::IncomingMultiplier(const FVector& From, bool bArea) const
 ABSPetard::ABSPetard()
 {
 	EnemyId = TEXT("petard");
+	WindupSwell = 0.3f; // petard.gd : il enfle de 30 % pendant la mèche
 }
 
 void ABSPetard::SetupFromData(const FBSEnemyData& D)
 {
-	FuseRangeCm = BSUnits::Meters(D.GetNumber(TEXT("fuse_range"), 2.5f));
-	FuseTime = D.GetNumber(TEXT("fuse"), 1.f);
-	RadiusCm = BSUnits::Meters(D.GetNumber(TEXT("radius"), 3.f));
-	BlastKnockback = D.GetNumber(TEXT("knockback"), 9.f);
-	Fuse = FuseTime;
+	Brain.T = FBSPetardTuning::FromData(NumberGetter(D));
 }
 
-FVector ABSPetard::Think(float Dt)
+void ABSPetard::PerformAction(const FBSEnemyIntent& Intent)
 {
-	const FVector ToTarget = TargetOffset();
-	const float Dist = ToTarget.Size();
-	switch (Phase)
+	if (Intent.Action == EBSEnemyAction::Explode)
 	{
-	case EBSEnemyPhase::Move:
-		if (!HasTarget())
-		{
-			return FVector::ZeroVector;
-		}
-		Face(ToTarget, Dt);
-		if (Dist < FuseRangeCm && IsDecisionTick())
-		{
-			Fuse = PrepTime(FuseTime);
-			BeepCount = 0;
-			BeepLeft = 0.f;
-			SetPhase(EBSEnemyPhase::Windup);
-			return FVector::ZeroVector;
-		}
-		return ToTarget / FMath::Max(Dist, 1.f) * MoveSpeedCm;
-	case EBSEnemyPhase::Windup:
+		Explode(GetActorLocation(), false);
+	}
+}
+
+void ABSPetard::OnIntent(const FBSEnemyIntent& Intent)
+{
+	if (Intent.bFuseTick && !Intent.bDie) // pas de tic après la détonation
 	{
-		const float T = FMath::Clamp(PhaseTime / Fuse, 0.f, 1.f);
-		// Clignotement qui accélère (petard.gd) : la surbrillance alterne plein / faible.
-		const float Blink = FMath::Sin(PhaseTime * (10.f + 40.f * T));
-		SetTelegraph(Blink > 0.f ? 1.f : 0.125f);
-		BeepLeft -= Dt;
-		if (BeepLeft <= 0.f)
-		{
-			BeepLeft = FMath::Lerp(0.3f, 0.08f, T);
-			BP_OnFuseTick(BeepCount == 0, T);
-			++BeepCount;
-		}
-		if (PhaseTime >= Fuse)
-		{
-			SetPhase(EBSEnemyPhase::Active);
-			Explode();
-			Die(false);
-		}
-		break;
+		BP_OnFuseTick(Intent.bFirstFuseTick, Intent.FuseProgress);
 	}
-	default:
-		break;
-	}
-	return FVector::ZeroVector;
 }
 
 void ABSPetard::OnPhaseEntered(EBSEnemyPhase NewPhase)
@@ -234,22 +114,96 @@ void ABSPetard::OnPhaseEntered(EBSEnemyPhase NewPhase)
 	}
 }
 
-void ABSPetard::OnDeath(bool bKilledByHero)
+void ABSPetard::OnDeath(bool bByDamage)
 {
-	if (BSEnemyRules::PetardExplodesOnDeath(bFuseLit, bKilledByHero))
+	// Godot : tout Pétard tué par des dégâts mèche allumée explose, aussi par l'explosion d'un autre (chaînes)
+	if (!BSEnemyRules::PetardExplodesOnDeath(bFuseLit, bByDamage))
 	{
-		Explode();
+		return;
 	}
+	// Explosion au pas suivant, à l'endroit de la mort (petard.gd) : jamais au milieu du coup du héros qui le tue,
+	// et les chaînes de Pétards se propagent d'image en image au lieu de tout résoudre d'un coup.
+	const FVector At = GetActorLocation();
+	GetWorldTimerManager().SetTimerForNextTick([WeakThis = TWeakObjectPtr<ABSPetard>(this), At]()
+	{
+		if (WeakThis.IsValid())
+		{
+			WeakThis->Explode(At, true);
+		}
+	});
 }
 
-void ABSPetard::Explode()
+void ABSPetard::Explode(const FVector& At, bool bKilledDuringFuse)
 {
 	if (bExploded)
 	{
 		return;
 	}
 	bExploded = true;
-	const FVector At = GetActorLocation();
-	Blast(At, RadiusCm, Data.Damage, true, BlastKnockback);
-	BP_OnExplode(At, RadiusCm);
+	AActor* Credit = this;
+	switch (BSEnemyRules::BlastCredit(Killer.IsValid(), bKilledDuringFuse, LastPusher.IsValid(), LastPushAt, AIClock(), Brain.T.CreditWindow))
+	{
+	case BSEnemyRules::EBlastCredit::Killer: Credit = Killer.Get(); break;
+	case BSEnemyRules::EBlastCredit::Pusher: Credit = LastPusher.Get(); break;
+	default: break;
+	}
+	Blast(At, Brain.T.Radius, Data.Damage, true, Brain.T.Knockback, Credit);
+	BP_OnExplode(At, Brain.T.Radius);
+}
+
+// ---------------------------------------------------------------- Tireur
+
+ABSTireur::ABSTireur()
+{
+	EnemyId = TEXT("tireur");
+	ProjectileClass = ABSEnemyProjectile::StaticClass();
+}
+
+void ABSTireur::SetupFromData(const FBSEnemyData& D)
+{
+	Brain.T = FBSTireurTuning::FromData(NumberGetter(D));
+	// Tirages de départ (sens de rotation, premier tir) sur le flux d'IA de cet ennemi : parties rejouables.
+	FBSStreamDice Dice(Rng);
+	Brain.Begin(Dice);
+}
+
+bool ABSTireur::SenseLineOfSight(bool bDecisionTick)
+{
+	if (bDecisionTick && Target.IsValid())
+	{
+		// Rayon buste à buste contre le décor seulement (enemy_ranged.gd > _has_line_of_sight, calque 1).
+		const FVector Lift(0.f, 0.f, 100.f - GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		const FVector From = GetActorLocation() + Lift;
+		const FVector To = Target->GetActorLocation() + FVector(0.f, 0.f, 100.f - Target->GetSimpleCollisionHalfHeight());
+		bLineOfSight = !BSEnemyWorld::DecorBlocks(GetWorld(), From, To, this, nullptr, DecorChannel);
+	}
+	return bLineOfSight;
+}
+
+void ABSTireur::PerformAction(const FBSEnemyIntent& Intent)
+{
+	if (Intent.Action != EBSEnemyAction::Fire || !ProjectileClass)
+	{
+		return;
+	}
+	const FVector Dir = FVector(Intent.ActionDir.X, Intent.ActionDir.Y, 0.f).GetSafeNormal();
+	const FVector Feet = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	const FVector Muzzle = Feet + FVector(0.f, 0.f, MuzzleHeightCm) + Dir * MuzzleForwardCm;
+	const FTransform Xf(Dir.Rotation(), Muzzle);
+	ABSEnemyProjectile* Orb = GetWorld()->SpawnActorDeferred<ABSEnemyProjectile>(ProjectileClass, Xf, this, nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Orb)
+	{
+		return;
+	}
+	FBSOrbState Shot;
+	Shot.Direction = Dir;
+	Shot.Speed = Brain.T.ProjectileSpeed;
+	Shot.Damage = Data.Damage; // montée des vagues déjà comprise (BeginPlay)
+	Shot.Lifetime = Brain.T.ProjectileLifetime;
+	Shot.ReflectSpeedMult = Brain.T.ReflectSpeedMult;
+	Shot.ReflectDamageMult = Brain.T.ReflectDamageMult;
+	Orb->Launch(Shot, Data.DamageType, this);
+	Orb->FinishSpawning(Xf);
+	BP_OnFire(Orb, Muzzle, Dir);
 }

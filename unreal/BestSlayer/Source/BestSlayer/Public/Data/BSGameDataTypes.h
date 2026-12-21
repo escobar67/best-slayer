@@ -277,6 +277,8 @@ struct BESTSLAYER_API FBSFeedbackData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Shake;
 	/** Couleur du télégraphe par type d'ennemi (`telegraph > colors`) : rouge corps à corps, orange feu… */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FLinearColor> TelegraphColors;
+	/** Couleurs de l'orbe du Tireur (`enemy_orb`) : body_color (vert acide), core_color, reflected_color (or). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FLinearColor> OrbColors;
 };
 
 /** Vagues (`arena_waves.json`) : rythme, budget, montée, plafond de vivants, portes. */
