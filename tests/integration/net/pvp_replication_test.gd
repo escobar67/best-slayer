@@ -39,7 +39,11 @@ class FakeDirector extends Node:
 	signal send_launched(team: String, kind: String, units: int)
 	signal curse_changed(team: String, kind: String, active: bool, sender: String)
 	signal gift_resolved(team: String, outcome: Dictionary, exploded: bool)
+	signal send_pending_changed(team: String, pending: Dictionary)
+	signal send_affix_announced(team: String, kind: String, affix: String)
+	signal miniboss_incoming(sender: String, target: String, pos: Vector3, delay_s: float)
 	var finished := false
+	var confirmed: Array = []
 	var centre_boss: Node = null
 	var state := {}
 	var asked: Array = []
@@ -56,10 +60,14 @@ class FakeDirector extends Node:
 	func net_state() -> Dictionary:
 		return state
 
-	func request_send(team: String, kind: String, affix := "") -> Dictionary:
-		asked.append([team, kind, affix])
+	func request_send(team: String, kind: String, affix := "", by_slot := 0) -> Dictionary:
+		asked.append([team, kind, affix, by_slot])
 		send_resolved.emit(team, kind, false, "funds")
 		return {"ok": false, "reason": "funds"}
+
+	func confirm_send(team: String, by_slot := 0) -> Dictionary:
+		confirmed.append([team, by_slot])
+		return {"ok": true}
 
 
 class PvpServer extends "res://tests/integration/net/net_fixture.gd".FakeServer:
@@ -282,8 +290,34 @@ func test_guest_send_is_decided_by_the_host_for_the_team_of_its_hero() -> void:
 	await fx.call("wait_until", func() -> bool: return not refused.is_empty())
 	# Assert : rien décidé chez l'invité ; l'hôte a jugé pour les bleus et son refus est revenu
 	assert_str(str(answer["reason"])).is_equal("pending")
-	assert_array(director.asked).is_equal([["bleu", "pack", ""]])
+	assert_array(director.asked).is_equal([["bleu", "pack", "", GUEST_SLOT]])
 	assert_array(refused).is_equal([["bleu", "pack", false, "funds"]])
+
+
+func test_ally_request_affix_and_miniboss_reach_the_guest_and_its_accord_goes_back() -> void:
+	assert_bool(await _start()).is_true()
+	var got: Array = []
+	mirror.connect("send_affix_announced", func(team: String, kind: String, affix: String) -> void:
+		got.append(["affix", team, kind, affix]))
+	mirror.connect("miniboss_incoming", func(sender: String, target: String, pos: Vector3, delay: float) -> void:
+		got.append(["miniboss", sender, target, pos, delay]))
+	await fx.call("wait_until", func() -> bool: return int(mirror.get("states_applied")) >= 1)
+	var t := float(mirror.call("clock"))
+	# Act : le bot allié de l'invité (emplacement 4, bleu) demande un envoi cher ; un Champion et un mini-boss partent
+	director.send_pending_changed.emit("bleu", {"kind": "pack", "affix": "", "by": 4, "price": 34.0, "asked_at": t,
+		"until": t + 5.0})
+	director.send_affix_announced.emit("rouge", "champion", "blinde")
+	director.miniboss_incoming.emit("rouge", "bleu", Vector3(4.0, 0.0, -20.0), 2.5)
+	await fx.call("wait_until", func() -> bool: return got.size() >= 2 and not (mirror.call("pending_send", "bleu") as Dictionary).is_empty())
+	var answer: Dictionary = mirror.call("confirm_send", "bleu", GUEST_SLOT)
+	await fx.call("wait_until", func() -> bool: return not director.confirmed.is_empty())
+	# Assert : l'accord est jugé chez l'hôte pour l'équipe et l'emplacement de l'invité
+	assert_int(int((mirror.call("pending_send", "bleu") as Dictionary)["by"])).is_equal(4)
+	assert_array(got).is_equal([["affix", "rouge", "champion", "blinde"], ["miniboss", "rouge", "bleu",
+		Vector3(4.0, 0.0, -20.0), 2.5]])
+	assert_str(str(answer["reason"])).is_equal("pending")
+	assert_array(director.confirmed).is_equal([["bleu", GUEST_SLOT]])
+	assert_array(catcher.errors).is_empty()
 
 
 func test_match_end_gives_each_side_the_result_of_its_own_team() -> void:

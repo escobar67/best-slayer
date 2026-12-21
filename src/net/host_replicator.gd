@@ -504,8 +504,12 @@ func _creation_event(e: Dictionary, n: Node) -> Array:
 	var pos := (n as Node3D).global_position
 	match str(e["kind"]):
 		"enemy":
-			return [EventBatch.E_ENEMY, id, int(e["scene"]), pos, float(n.get("max_health")), bool(n.get("is_elite")),
+			var ev := [EventBatch.E_ENEMY, id, int(e["scene"]), pos, float(n.get("max_health")), bool(n.get("is_elite")),
 				str(n.get("affix")), str(n.get("affix2")), float(n.get("health_multiplier"))]
+			var pvp := EventBatch.enemy_pvp_flags(n)
+			if pvp != 0:   # Débordement : barre sans rouge à la couleur de l'envoyeur, taille du mini-boss
+				ev.append_array([pvp, clampf(float(n.get_meta("visual_scale_mult", 1.0)), 0.1, EventBatch.ENEMY_SCALE_MAX)])
+			return ev
 		"shot":
 			return shot_event(id, n)
 		"gem":
@@ -720,6 +724,17 @@ func _link_pvp(d: Node) -> void:
 			push.call("send_resolved", [team, kind, ok, reason]))
 	_hook(d, "curse_changed", func(team: String, kind: String, active: bool, sender: String) -> void:
 		push.call("curse_changed", [team, kind, active, sender]))
+	# reste du lot 8 chez l'invité : demande d'accord d'un allié, affixe d'un Champion, annonce du mini-boss
+	if d.has_signal("send_pending_changed"):
+		_hook(d, "send_pending_changed", func(team: String, p: Dictionary) -> void:
+			push.call("send_pending", [team, str(p.get("kind", "")), str(p.get("affix", "")), int(p.get("by", 0)),
+				float(p.get("price", 0.0)), float(p.get("asked_at", 0.0)), float(p.get("until", 0.0))]))
+	if d.has_signal("send_affix_announced"):
+		_hook(d, "send_affix_announced", func(team: String, kind: String, affix: String) -> void:
+			push.call("send_affix", [team, kind, affix]))
+	if d.has_signal("miniboss_incoming"):
+		_hook(d, "miniboss_incoming", func(sender: String, target: String, pos: Vector3, delay_s: float) -> void:
+			push.call("miniboss_incoming", [sender, target, pos.x, pos.z, delay_s]))
 	_hook(d, "gift_resolved", func(team: String, outcome: Dictionary, exploded: bool) -> void:
 		var key := "gold" if outcome.has("gold") else ("petards" if outcome.has("petards") else "")
 		push.call("gift_resolved", [team, key, int(outcome.get(key, 0)), exploded]))

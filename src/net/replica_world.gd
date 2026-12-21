@@ -433,7 +433,8 @@ func on_events(tick: int, hits: PackedByteArray, events: Array, live := true) ->
 func _apply_event(a: Array, live := true) -> void:
 	match int(a[0]):
 		EventBatch.E_ENEMY:
-			_spawn_enemy(int(a[1]), int(a[2]), a[3], float(a[4]), bool(a[5]), str(a[6]), str(a[7]), float(a[8]))
+			_spawn_enemy(int(a[1]), int(a[2]), a[3], float(a[4]), bool(a[5]), str(a[6]), str(a[7]), float(a[8]),
+				int(a[9]) if a.size() > 10 else 0, float(a[10]) if a.size() > 10 else 1.0)
 		EventBatch.E_GONE:
 			_gone(int(a[1]))
 		EventBatch.E_KILL:
@@ -587,7 +588,7 @@ func _apply_event(a: Array, live := true) -> void:
 
 
 func _spawn_enemy(id: int, kind: int, pos: Vector3, max_hp: float, elite: bool, affix: String, affix2: String,
-		mult: float) -> void:
+		mult: float, pvp := 0, scale := 1.0) -> void:
 	if _entities.has(id) or not is_instance_valid(root):
 		return
 	var path: String = EventBatch.SCENES[kind]
@@ -602,8 +603,12 @@ func _spawn_enemy(id: int, kind: int, pos: Vector3, max_hp: float, elite: bool, 
 	n.set("affix", affix)
 	n.set("affix2", affix2)
 	n.position = pos
+	if pvp != 0:
+		_tag_pvp_enemy(n, pvp, scale)
 	var boss := path.contains("/bosses/")
 	_add(id, n, "enemy", boss)
+	if pvp != 0:
+		_color_pvp_bar(n, EventBatch.enemy_pvp_sender(pvp))
 	n.set("max_health", max_hp)
 	n.set("health", max_hp)
 	if n is CollisionObject3D:
@@ -612,6 +617,27 @@ func _spawn_enemy(id: int, kind: int, pos: Vector3, max_hp: float, elite: bool, 
 	if boss and is_instance_valid(wave_manager) and wave_manager.has_signal("boss_spawned"):
 		wave_manager.emit_signal("boss_spawned", n)   # barre de boss du HUD
 		n.emit_signal("boss_health_changed", max_hp, max_hp)
+
+
+## Monstre du Débordement vu de l'invité : mêmes métas que chez l'hôte (`wave_manager.gd > _tag_versus_enemy`), posées
+## AVANT l'entrée dans l'arbre (la taille du mini-boss est lue au `_ready`).
+func _tag_pvp_enemy(n: Node3D, pvp: int, scale: float) -> void:
+	var sender := EventBatch.enemy_pvp_sender(pvp)
+	if sender != "":
+		n.set_meta("pvp_sent_by", sender)
+	if pvp & EventBatch.ENEMY_PVP_MINIBOSS:
+		n.set_meta("pvp_miniboss", true)
+	if not is_equal_approx(scale, 1.0):
+		n.set_meta("visual_scale_mult", scale)
+
+
+## Barre de vie sans le rouge du corps à corps, à la couleur de l'envoyeur (`pvp.json > enemy_bar`) : la lit le miroir
+## du mode, comme le directeur la donne chez l'hôte.
+func _color_pvp_bar(n: Node3D, sender: String) -> void:
+	var bar := n.get_node_or_null(^"HealthBar3D")
+	var mirror: Node = wave_manager.get("versus_mirror") if is_instance_valid(wave_manager) else null
+	if bar != null and bar.has_method("set_colors") and mirror != null and mirror.has_method("enemy_bar_colors"):
+		bar.call("set_colors", mirror.call("enemy_bar_colors", sender))
 
 
 func _shot(id: int, pos: Vector3, dir: Vector3, speed: float, size: float, type: String, life: float, reflected: bool) -> void:

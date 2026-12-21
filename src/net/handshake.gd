@@ -35,7 +35,9 @@ const ArenaLayout := preload("res://src/levels/arena/arena_layout.gd")
 ## attaques des autres joueurs.
 ## 6 (2026-12-16, lot 10 du plan PvP) : mode Débordement en ligne (réglages avec bots, E_PVP, E_PVP_EVT, demande
 ## « pvp_send », mesure d'aller-retour `_rpc_ping` / `_rpc_pong`, vainqueur par équipe dans la fin de partie).
-const PROTOCOL_VERSION := 6
+## 7 (2026-12-21) : Débordement chez l'invité : demande d'accord, affixe et mini-boss en E_PVP_EVT, demande
+## « pvp_confirm », marque PvP et échelle des monstres dans E_ENEMY.
+const PROTOCOL_VERSION := 7
 ## Taille au plus d'un bonjour ou d'une réponse (octets) : au-delà, message illisible (protection de l'hôte).
 const MAX_BYTES := 1024
 ## Taille d'un secret de reconnexion (octets).
