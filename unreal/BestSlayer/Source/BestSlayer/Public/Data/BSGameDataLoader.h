@@ -30,6 +30,7 @@ public:
 	static bool ParseHero(const TSharedPtr<FJsonObject>& Json, FBSHeroData& Out, TArray<FString>& OutErrors);
 	static bool ParseEnemy(FName Id, const TSharedPtr<FJsonObject>& Json, FBSEnemyData& Out, TArray<FString>& OutErrors);
 	static bool ParseEnemyAI(const TSharedPtr<FJsonObject>& EnemiesJson, FBSEnemyAIData& Out, TArray<FString>& OutErrors);
+	static bool ParseBossCommon(const TSharedPtr<FJsonObject>& BossesJson, FBSBossCommonData& Out, TArray<FString>& OutErrors);
 	static bool ParseBoss(FName Id, const TSharedPtr<FJsonObject>& Json, FBSBossData& Out, TArray<FString>& OutErrors);
 	static bool ParseCamera(const TSharedPtr<FJsonObject>& Json, FBSCameraData& Out, TArray<FString>& OutErrors);
 	static bool ParseFeedback(const TSharedPtr<FJsonObject>& Json, FBSFeedbackData& Out, TArray<FString>& OutErrors);

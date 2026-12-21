@@ -258,18 +258,97 @@ bool FBSGameDataLoader::ParseEnemyAI(const TSharedPtr<FJsonObject>& EnemiesJson,
 	return OutErrors.Num() == ErrorsBefore;
 }
 
+bool FBSGameDataLoader::ParseBossCommon(const TSharedPtr<FJsonObject>& BossesJson, FBSBossCommonData& Out, TArray<FString>& OutErrors)
+{
+	const int32 ErrorsBefore = OutErrors.Num();
+	const FString Where = TEXT("bosses.json");
+	ReadNumber(BossesJson, TEXT("min_telegraph"), Out.MinTelegraph, Where, OutErrors);
+	const TSharedPtr<FJsonObject> Selection = GetJsonObject(BossesJson, TEXT("selection"), Where, OutErrors);
+	ReadNumber(Selection, TEXT("repeat_weight_mult"), Out.RepeatWeightMult, Where + TEXT(" > selection"), OutErrors);
+	ReadInt(Selection, TEXT("max_repeats"), Out.MaxRepeats, Where + TEXT(" > selection"), OutErrors);
+	ReadOptionalNumber(Selection, TEXT("reposition_time"), Out.RepositionTime);
+	ReadOptionalNumber(Selection, TEXT("phase_recover_mult"), Out.PhaseRecoverMult);
+	const TSharedPtr<FJsonObject> Stagger = GetJsonObject(BossesJson, TEXT("stagger"), Where, OutErrors);
+	ReadNumberMap(Stagger, Out.Stagger);
+	if (Stagger.IsValid())
+	{
+		const TSharedPtr<FJsonObject>* Tags = nullptr;
+		if (Stagger->TryGetObjectField(TEXT("tag_gains"), Tags) && Tags)
+		{
+			ReadNumberMap(*Tags, Out.StaggerTagGains);
+		}
+	}
+	ReadNumberMap(GetJsonObject(BossesJson, TEXT("phase_change"), Where, OutErrors), Out.PhaseChange);
+	return OutErrors.Num() == ErrorsBefore;
+}
+
 bool FBSGameDataLoader::ParseBoss(FName Id, const TSharedPtr<FJsonObject>& Json, FBSBossData& Out, TArray<FString>& OutErrors)
 {
 	const int32 ErrorsBefore = OutErrors.Num();
 	const FString Where = FString::Printf(TEXT("bosses.json > %s"), *Id.ToString());
 	Out.Id = Id;
 	ReadOptionalString(Json, TEXT("name"), Out.Name);
+	ReadOptionalString(Json, TEXT("epithet"), Out.Epithet);
+	ReadNumber(Json, TEXT("health"), Out.Health, Where, OutErrors);
+	ReadNumber(Json, TEXT("speed"), Out.Speed, Where, OutErrors);
+	ReadOptionalNumber(Json, TEXT("damage_mult"), Out.DamageMult);
+	ReadOptionalNumber(Json, TEXT("phase_transition"), Out.PhaseTransition);
+	ReadOptionalNumber(Json, TEXT("rush_range"), Out.RushRange);
+	ReadOptionalNumber(Json, TEXT("rush_speed_mult"), Out.RushSpeedMult);
+	float Phase2At = -1.f;
+	ReadOptionalNumber(Json, TEXT("phase2_at"), Phase2At);
+	if (Phase2At > 0.f)
+	{
+		Out.PhaseThresholds.Add(Phase2At);
+	}
+	float Adds = 0.f;
+	ReadOptionalNumber(Json, TEXT("phase2_adds"), Adds);
+	Out.Phase2Adds = FMath::RoundToInt(Adds);
+	FString AddType;
+	ReadOptionalString(Json, TEXT("phase2_add_type"), AddType);
+	Out.Phase2AddType = FName(*AddType);
+	ReadOptionalNumber(Json, TEXT("phase2_add_distance"), Out.Phase2AddDistance);
+
 	const TSharedPtr<FJsonObject> Model = GetJsonObject(Json, TEXT("model"), Where, OutErrors);
 	if (Model.IsValid() && !Model->TryGetStringField(TEXT("scene"), Out.GodotModelPath))
 	{
 		OutErrors.Add(Where + TEXT(" > model : « scene » absent"));
 	}
+	ReadOptionalNumber(Model, TEXT("scale"), Out.ModelScale);
 	Out.UnrealModelPath = BSAssetPaths::GodotToUnreal(Out.GodotModelPath);
+
+	const TSharedPtr<FJsonObject> Attacks = GetJsonObject(Json, TEXT("attacks"), Where, OutErrors);
+	if (Attacks.IsValid())
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Attacks->Values)
+		{
+			const TSharedPtr<FJsonObject>* AttackObj = nullptr;
+			if (Pair.Key.StartsWith(TEXT("_")) || !Pair.Value.IsValid() || !Pair.Value->TryGetObject(AttackObj) || !AttackObj)
+			{
+				continue;
+			}
+			const FString AttackWhere = Where + TEXT(" > attacks > ") + Pair.Key;
+			FBSBossAttackData A;
+			A.Id = FName(*Pair.Key);
+			ReadNumber(*AttackObj, TEXT("windup"), A.Windup, AttackWhere, OutErrors);
+			ReadNumber(*AttackObj, TEXT("recover"), A.Recover, AttackWhere, OutErrors);
+			ReadOptionalNumber(*AttackObj, TEXT("weight"), A.Weight);
+			ReadOptionalNumber(*AttackObj, TEXT("cooldown"), A.Cooldown);
+			ReadOptionalNumber(*AttackObj, TEXT("min_range"), A.MinRange);
+			ReadOptionalNumber(*AttackObj, TEXT("max_range"), A.MaxRange);
+			float MinPhase = 1.f, MaxPhase = 99.f;
+			ReadOptionalNumber(*AttackObj, TEXT("min_phase"), MinPhase);
+			ReadOptionalNumber(*AttackObj, TEXT("max_phase"), MaxPhase);
+			A.MinPhase = FMath::RoundToInt(MinPhase);
+			A.MaxPhase = FMath::RoundToInt(MaxPhase);
+			ReadNumberMap(*AttackObj, A.Numbers);
+			Out.Attacks.Add(A.Id, A);
+		}
+	}
+	if (Out.Attacks.IsEmpty())
+	{
+		OutErrors.Add(Where + TEXT(" : aucune attaque"));
+	}
 	return OutErrors.Num() == ErrorsBefore;
 }
 
@@ -340,6 +419,7 @@ bool FBSGameDataLoader::LoadAll(const FString& DataDir, FBSGameData& OutData, TA
 
 	if (const TSharedPtr<FJsonObject> BossesJson = ReadJsonFile(DataDir / TEXT("bosses.json"), OutErrors))
 	{
+		ParseBossCommon(BossesJson, OutData.BossCommon, OutErrors);
 		for (const FName& BossId : SliceBosses())
 		{
 			const TSharedPtr<FJsonObject> Boss = GetJsonObject(BossesJson, *BossId.ToString(), TEXT("bosses.json"), OutErrors);

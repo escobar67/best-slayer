@@ -1,0 +1,265 @@
+#include "Bosses/BSBossLogic.h"
+
+// ---------------------------------------------------------------- BSBossRules (boss_rules.gd)
+
+int32 BSBossRules::ToTicks(float Seconds)
+{
+	return FMath::Max(FMath::RoundToInt(Seconds * TicksPerSecond), 0);
+}
+
+int32 BSBossRules::TelegraphTicks(float WindupS, float MinTelegraphS)
+{
+	return FMath::Max(ToTicks(WindupS), ToTicks(MinTelegraphS));
+}
+
+int32 BSBossRules::RecoverTicks(float RecoverS, int32 Phase, float PhaseRecoverMult)
+{
+	return ToTicks(RecoverS * FMath::Pow(PhaseRecoverMult, static_cast<float>(FMath::Max(Phase - 1, 0))));
+}
+
+float BSBossRules::ScaledDamage(float Base, float BossMult, float SlotMult, float Rage)
+{
+	return Base * BossMult * SlotMult * Rage;
+}
+
+bool BSBossRules::RingHits(float FlatDist, float Radius, float HalfWidth, float HeroHeight, float JumpHeight)
+{
+	return FMath::Abs(FlatDist - Radius) <= HalfWidth && HeroHeight < JumpHeight;
+}
+
+// ---------------------------------------------------------------- FBSBossPhases (boss_phases.gd)
+
+float FBSBossPhases::NextThresholdHP(float MaxHealth) const
+{
+	const int32 Index = Phase - 1 + (bPending ? 1 : 0);
+	return Thresholds.IsValidIndex(Index) ? MaxHealth * Thresholds[Index] : -1.f;
+}
+
+float FBSBossPhases::ClampDamage(float Health, float MaxHealth, float Damage) const
+{
+	const float T = NextThresholdHP(MaxHealth);
+	if (T < 0.f)
+	{
+		return bPending ? FMath::Min(Damage, FMath::Max(Health - MinPendingHP, 0.f)) : Damage;
+	}
+	return FMath::Min(Damage, FMath::Max(Health - T, 0.f));
+}
+
+bool FBSBossPhases::Reached(float Health, float MaxHealth) const
+{
+	const float T = NextThresholdHP(MaxHealth);
+	return T >= 0.f && Health <= T + 0.001f;
+}
+
+int32 FBSBossPhases::Advance()
+{
+	bPending = false;
+	Phase = FMath::Min(Phase + 1, PhaseCount());
+	return Phase;
+}
+
+// ---------------------------------------------------------------- FBSBossAttackSelector (boss_attack_selector.gd)
+
+FBSBossAttackSelector::FBSBossAttackSelector(const TMap<FName, FBSBossAttackData>& InAttacks, float InRepeatWeightMult, int32 InMaxRepeats)
+	: Attacks(InAttacks), RepeatWeightMult(InRepeatWeightMult), MaxRepeats(InMaxRepeats)
+{
+}
+
+void FBSBossAttackSelector::Tick()
+{
+	for (TPair<FName, int32>& Pair : Cooldowns)
+	{
+		Pair.Value = FMath::Max(Pair.Value - 1, 0);
+	}
+}
+
+TArray<FName> FBSBossAttackSelector::ReadyAttacks(int32 Phase, float DistM) const
+{
+	TArray<FName> Ids;
+	Attacks.GetKeys(Ids);
+	Ids.Sort([](const FName& A, const FName& B) { return A.ToString() < B.ToString(); });
+	TArray<FName> Out;
+	for (const FName& Id : Ids)
+	{
+		const FBSBossAttackData& A = Attacks[Id];
+		if (Phase < A.MinPhase || Phase > A.MaxPhase || GetCooldownTicks(Id) > 0)
+		{
+			continue;
+		}
+		if (DistM < A.MinRange || (A.MaxRange >= 0.f && DistM > A.MaxRange))
+		{
+			continue;
+		}
+		if (WouldExceedRepeats(Id))
+		{
+			continue;
+		}
+		Out.Add(Id);
+	}
+	return Out;
+}
+
+float FBSBossAttackSelector::WeightOf(FName Id) const
+{
+	const FBSBossAttackData* A = Attacks.Find(Id);
+	float W = A ? A->Weight : 1.f;
+	if (History.Num() > 0 && History.Last() == Id)
+	{
+		W *= RepeatWeightMult;
+	}
+	return W;
+}
+
+FName FBSBossAttackSelector::Choose(FRandomStream& Rng, int32 Phase, float DistM)
+{
+	const TArray<FName> Options = ReadyAttacks(Phase, DistM);
+	if (Options.Num() == 0)
+	{
+		return NAME_None;
+	}
+	float Total = 0.f;
+	for (const FName& Id : Options)
+	{
+		Total += WeightOf(Id);
+	}
+	float Roll = Rng.FRand() * Total;
+	FName Picked = Options.Last();
+	for (const FName& Id : Options)
+	{
+		Roll -= WeightOf(Id);
+		if (Roll < 0.f)
+		{
+			Picked = Id;
+			break;
+		}
+	}
+	Record(Picked);
+	return Picked;
+}
+
+void FBSBossAttackSelector::Record(FName Id)
+{
+	History.Add(Id);
+	while (History.Num() > FMath::Max(MaxRepeats, 1) + 1)
+	{
+		History.RemoveAt(0);
+	}
+	const FBSBossAttackData* A = Attacks.Find(Id);
+	if (A && A->Cooldown > 0.f)
+	{
+		Cooldowns.Add(Id, BSBossRules::ToTicks(A->Cooldown));
+	}
+}
+
+bool FBSBossAttackSelector::WouldExceedRepeats(FName Id) const
+{
+	if (History.Num() < MaxRepeats)
+	{
+		return false;
+	}
+	for (int32 i = History.Num() - MaxRepeats; i < History.Num(); ++i)
+	{
+		if (History[i] != Id)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------- FBSBossStagger (boss_stagger.gd)
+
+namespace
+{
+	float Num(const TMap<FName, float>& Map, const TCHAR* Key, float Default)
+	{
+		const float* Found = Map.Find(Key);
+		return Found ? *Found : Default;
+	}
+}
+
+FBSBossStagger::FBSBossStagger(const FBSBossCommonData& Common, int32 Heroes, float PerExtraHero)
+{
+	const TMap<FName, float>& C = Common.Stagger;
+	Threshold = ThresholdFor(Num(C, TEXT("threshold"), 100.f), PerExtraHero, Heroes);
+	DecayPerTick = Num(C, TEXT("decay_per_s"), 5.f) / BSBossRules::TicksPerSecond;
+	StunTicks = BSBossRules::ToTicks(Num(C, TEXT("stun_time"), 3.f));
+	DecayDelayTicks = BSBossRules::ToTicks(Num(C, TEXT("decay_delay"), 1.f));
+	DamageTakenMult = Num(C, TEXT("damage_taken_mult"), 1.25f);
+	BackAngleDeg = Num(C, TEXT("back_angle_deg"), 120.f);
+	Gains.Add(TEXT("normal"), Num(C, TEXT("gain_normal"), 1.f));
+	Gains.Add(TEXT("finisher"), Num(C, TEXT("gain_finisher"), 8.f));
+	Gains.Add(TEXT("blade"), Num(C, TEXT("gain_blade"), 3.f));
+	Gains.Add(TEXT("blade_back"), Num(C, TEXT("gain_blade_back"), 6.f));
+	Gains.Add(TEXT("reflect"), Num(C, TEXT("gain_reflect"), 25.f));
+	Gains.Add(TEXT("reflect_giant"), Num(C, TEXT("gain_reflect_giant"), 35.f));
+	TagGains = Common.StaggerTagGains;
+}
+
+float FBSBossStagger::ThresholdFor(float Base, float PerExtraHero, int32 Heroes)
+{
+	return Base * (1.f + PerExtraHero * static_cast<float>(FMath::Max(Heroes, 1) - 1));
+}
+
+bool FBSBossStagger::IsBackHit(const FVector& BossForward, const FVector& BossPos, const FVector& Origin, float AngleDeg)
+{
+	const FVector ToHit(Origin.X - BossPos.X, Origin.Y - BossPos.Y, 0.f);
+	const FVector Fwd(BossForward.X, BossForward.Y, 0.f);
+	if (ToHit.SizeSquared() < 1.f || Fwd.SizeSquared() < 1e-6f)
+	{
+		return false;
+	}
+	const float Cos = FVector::DotProduct(Fwd.GetSafeNormal(), ToHit.GetSafeNormal());
+	return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Cos, -1.f, 1.f))) > AngleDeg;
+}
+
+float FBSBossStagger::GainFor(FName Tag, bool bFromBack) const
+{
+	static const FName Finisher(TEXT("finisher")), Blade(TEXT("blade")), BladeUlt(TEXT("blade_ult")),
+		Reflect(TEXT("reflect")), ReflectGiant(TEXT("reflect_giant")), GiantReflect(TEXT("giant_reflect"));
+	if (Tag == Finisher) return Gains.FindRef(TEXT("finisher"));
+	if (Tag == Blade || Tag == BladeUlt) return Gains.FindRef(bFromBack ? TEXT("blade_back") : TEXT("blade"));
+	if (Tag == Reflect) return Gains.FindRef(TEXT("reflect"));
+	if (Tag == ReflectGiant || Tag == GiantReflect) return Gains.FindRef(TEXT("reflect_giant"));
+	const float* Found = TagGains.Find(Tag);
+	return Found ? *Found : Gains.FindRef(TEXT("normal"));
+}
+
+bool FBSBossStagger::AddHit(FName Tag, bool bFromBack)
+{
+	if (IsStunned())
+	{
+		return false;
+	}
+	TicksSinceHit = 0;
+	Value = FMath::Min(Value + GainFor(Tag, bFromBack), Threshold);
+	if (Value >= Threshold)
+	{
+		StunLeft = StunTicks;
+		return true;
+	}
+	return false;
+}
+
+bool FBSBossStagger::Tick(bool bAllowDecay)
+{
+	if (IsStunned())
+	{
+		if (--StunLeft <= 0)
+		{
+			StunLeft = 0;
+			Value = 0.f;
+			return true;
+		}
+		return false;
+	}
+	if (TicksSinceHit < (1 << 30))
+	{
+		++TicksSinceHit;
+	}
+	if (bAllowDecay && TicksSinceHit > DecayDelayTicks)
+	{
+		Value = FMath::Max(Value - DecayPerTick, 0.f);
+	}
+	return false;
+}

@@ -150,6 +150,55 @@ struct BESTSLAYER_API FBSEnemyAIData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SeparationGain = 0.f;
 };
 
+/** Une attaque de boss (`bosses.json > <id> > attacks > <attaque>`). Durées en s, distances en m. */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSBossAttackData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName Id;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Weight = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Windup = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Recover = 0.f;
+	/** Recharge (s) ; 0 = aucune. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Cooldown = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 MinPhase = 1;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 MaxPhase = 99;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MinRange = 0.f;
+	/** Portée max (m) ; négative = illimitée. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MaxRange = -1.f;
+	/** Toutes les valeurs numériques de l'attaque, sous leur nom JSON (hits, radius, ring_end…). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Numbers;
+
+	float GetNumber(FName Key, float Default = 0.f) const
+	{
+		const float* Found = Numbers.Find(Key);
+		return Found ? *Found : Default;
+	}
+};
+
+/** Réglages communs des boss (`bosses.json` : min_telegraph, selection, stagger, phase_change). */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSBossCommonData
+{
+	GENERATED_BODY()
+
+	/** Plancher de toute préparation d'attaque de boss (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MinTelegraph = 0.f;
+	/** Sélection : poids × RepeatWeightMult si c'était la dernière attaque, MaxRepeats fois de suite au plus. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RepeatWeightMult = 0.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 MaxRepeats = 2;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RepositionTime = 0.f;
+	/** Récupération × PhaseRecoverMult^(phase − 1). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PhaseRecoverMult = 1.f;
+	/** Jauge de déséquilibre (stagger) : toutes les valeurs, sous leur nom JSON. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Stagger;
+	/** Gains de la jauge par étiquette des kits (stagger > tag_gains). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> StaggerTagGains;
+	/** Onde du changement de phase (push_radius m, push_speed m/s, push_time s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> PhaseChange;
+};
+
 /** Un boss (`bosses.json > <id>`). */
 USTRUCT(BlueprintType)
 struct BESTSLAYER_API FBSBossData
@@ -158,6 +207,25 @@ struct BESTSLAYER_API FBSBossData
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName Id;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString Name;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString Epithet;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Health = 0.f;
+	/** Vitesse de marche (m/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Speed = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float DamageMult = 1.f;
+	/** Seuils de phase en fraction des PV (phase2_at). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<float> PhaseThresholds;
+	/** Durée du changement de phase (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PhaseTransition = 0.f;
+	/** Ruée vers le héros au-delà de RushRange (m), vitesse × RushSpeedMult. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RushRange = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RushSpeedMult = 1.f;
+	/** Échelle du modèle en jeu (model > scale). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ModelScale = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FBSBossAttackData> Attacks;
+	/** Renforts de la phase 2 : nombre, type, distance (m). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 Phase2Adds = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName Phase2AddType;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Phase2AddDistance = 0.f;
 	/** Modèle côté Godot (`res://…`). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString GodotModelPath;
 	/** Le même modèle une fois importé dans Unreal (`/Game/…`), voir BSAssetPaths. */
@@ -202,6 +270,7 @@ struct BESTSLAYER_API FBSGameData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FBSEnemyData> Enemies;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSEnemyAIData EnemyAI;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FBSBossData> Bosses;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSBossCommonData BossCommon;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSCameraData Camera;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSFeedbackData Feedback;
 };
