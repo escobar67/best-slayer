@@ -35,6 +35,10 @@ public:
 	const char* operator*() const { return Str.c_str(); }
 	/** Entier en texte (comme FString::FromInt d'Unreal). */
 	static FString FromInt(int32_t V) { return FString(std::to_string(V).c_str()); }
+	int32_t Len() const { return static_cast<int32_t>(Str.size()); }
+	bool EndsWith(const FString& P) const { return Str.size() >= P.Str.size() && Str.compare(Str.size() - P.Str.size(), P.Str.size(), P.Str) == 0; }
+	bool Contains(const FString& P) const { return Str.find(P.Str) != std::string::npos; }
+	FString Mid(int32_t Start, int32_t Count) const { FString R; if (Start < static_cast<int32_t>(Str.size()) && Count > 0) { R.Str = Str.substr(Start, Count); } return R; }
 private:
 	std::string Str;
 };
