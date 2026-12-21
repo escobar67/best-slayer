@@ -1,6 +1,7 @@
 #include "Game/BSGameMode.h"
 
 #include "Arena/BSArenaActor.h"
+#include "Game/BSAutoPilot.h"
 #include "BestSlayer.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
@@ -106,6 +107,10 @@ void ABSGameMode::StartPlay()
 	Spawned->FinishSpawning(FTransform(Center));
 	Director = Spawned;
 	UE_LOG(LogBestSlayer, Log, TEXT("Partie lancée (graine %d)"), Spawned->Seed);
+	if (ABSAutoPilot::Requested())
+	{
+		World->SpawnActor<ABSAutoPilot>(ABSAutoPilot::StaticClass(), FTransform::Identity);
+	}
 }
 
 void ABSGameMode::BSRestart()

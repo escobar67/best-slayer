@@ -201,7 +201,7 @@ void ABSPlayerController::PlayerTick(float DeltaTime)
 		AddLook(StickLook.X * DegS * DeltaTime, StickLook.Y * DegS * DeltaTime);
 	}
 	ABSPlayableHero* H = Hero();
-	if (!H || !H->Combat)
+	if (!H || !H->Combat || bAutoPiloted)
 	{
 		return;
 	}

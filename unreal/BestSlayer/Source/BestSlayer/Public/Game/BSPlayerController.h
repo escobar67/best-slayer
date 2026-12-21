@@ -26,6 +26,9 @@ public:
 
 	virtual void PlayerTick(float DeltaTime) override;
 
+	/** Partie de contrôle (ABSAutoPilot) : les commandes ne pilotent plus le héros. */
+	void SetAutoPiloted(bool bOn) { bAutoPiloted = bOn; }
+
 	/** Relance la partie (console). */
 	UFUNCTION(Exec)
 	void BSRestart();
@@ -46,6 +49,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> RestartAction;
 
 	FVector2D MoveValue = FVector2D::ZeroVector;
+	bool bAutoPiloted = false;
 	FVector2D StickLook = FVector2D::ZeroVector;
 
 	void BuildInput();
