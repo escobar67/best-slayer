@@ -128,6 +128,28 @@ struct BESTSLAYER_API FBSEnemyData
 	}
 };
 
+/** Réglages communs de l'IA des ennemis (`enemies.json` : min_telegraph, prep_jitter, ai). */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSEnemyAIData
+{
+	GENERATED_BODY()
+
+	/** Plancher de toute préparation d'attaque (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MinTelegraph = 0.f;
+	/** Variation aléatoire des préparations (±, fraction). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PrepJitter = 0.f;
+	/** Ticks (60 Hz) entre deux décisions d'attaque. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 DecisionInterval = 1;
+	/** Recul effectif à partir duquel un coup interrompt une préparation (m/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float InterruptThreshold = 0.f;
+	/** Durée de l'apparition (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SpawnTime = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float GravityMultiplier = 1.f;
+	/** Distance de séparation entre ennemis (m) et gain du ressort. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SeparationDistance = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SeparationGain = 0.f;
+};
+
 /** Un boss (`bosses.json > <id>`). */
 USTRUCT(BlueprintType)
 struct BESTSLAYER_API FBSBossData
@@ -166,6 +188,8 @@ struct BESTSLAYER_API FBSFeedbackData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> HitstopMs;
 	/** Intensité de secousse par type de coup (0..1). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Shake;
+	/** Couleur du télégraphe par type d'ennemi (`telegraph > colors`) : rouge corps à corps, orange feu… */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FLinearColor> TelegraphColors;
 };
 
 /** Tout ce que la mini-version lit dans les JSON. */
@@ -176,6 +200,7 @@ struct BESTSLAYER_API FBSGameData
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FBSHeroData> Heroes;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FBSEnemyData> Enemies;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSEnemyAIData EnemyAI;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FBSBossData> Bosses;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSCameraData Camera;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSFeedbackData Feedback;
