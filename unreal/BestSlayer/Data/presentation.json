@@ -44,7 +44,7 @@
 			"path": "bosses/bos_contremaitre_robot",
 			"tag": "Contremaitre",
 			"scale_from": "boss_model",
-			"body": { "radius": 2.55, "height": 7.8 },
+			"body": { "radius": 2.55, "height": 7.8, "shape": { "type": "capsule", "radius": 2.55, "height": 7.8, "center_y": 3.9, "from": "src/gameplay/bosses/contremaitre.tscn" } },
 			"clip_alias": { "windup_leap": "windup_furnace", "attack_leap": "attack_pilon" },
 			"props": { "hook": "prop_hook" }
 		},
@@ -90,10 +90,9 @@
 					"jump": 0.45,
 					"dash_attack": 0.42,
 					"charge_release": 0.4,
-					"plunge": 0.42,
-					"plunge_land": 0.28
+					"jump_cancel": 0.45
 				},
-				"_doc_hold_s": "Durées tenues écrites dans roster_animator.gd (_kit_special, RELEASE_CLIPS, PROFILES > jump_time) ; les autres dans hold_from.",
+				"_doc_hold_s": "Durées tenues écrites dans roster_animator.gd (_kit_special, RELEASE_CLIPS, PROFILES > jump_time) ; les autres dans hold_from. plunge : heroes/severe.json > levitation > air_cast > hover_ticks / 60 (impact à impact_tick).",
 				"hover_from": "heroes/severe.json > levitation (hover_height 0,22 m, bob_height ; plunge tenu air_cast.hover_ticks, impact à impact_tick)"
 			},
 			"props": {
@@ -146,13 +145,11 @@
 					"jump": 0.35,
 					"dash_attack": 0.26,
 					"charge_release": 0.32,
-					"plunge": 0.42,
-					"plunge_land": 0.28,
 					"dive": 0.5,
 					"dive_bounce": 0.4,
 					"dive_land": 0.2
 				},
-				"_doc_hold_s": "Durées tenues écrites dans roster_animator.gd (_kit_special, RELEASE_CLIPS, PROFILES > jump_time) ; les autres dans hold_from.",
+				"_doc_hold_s": "Durées tenues écrites dans roster_animator.gd (_kit_special, RELEASE_CLIPS, PROFILES > jump_time) ; les autres dans hold_from. pause_finisher : somme des phases de l'attaque (attack > phases) ; ult_step : ultimate > step_interval.",
 				"hover_from": "roster_animator.gd > _update_demain_hover (sauts de jambe en l'air)"
 			}
 		},
@@ -202,7 +199,8 @@
 					"dash_attack": 0.42,
 					"charge_release": 0.4,
 					"plunge": 0.42,
-					"plunge_land": 0.28
+					"plunge_land": 0.28,
+					"jump_cancel": 0.35
 				},
 				"_doc_hold_s": "Durées tenues écrites dans roster_animator.gd (_kit_special, RELEASE_CLIPS, PROFILES > jump_time) ; les autres dans hold_from."
 			},

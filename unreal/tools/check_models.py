@@ -39,6 +39,8 @@ def game_scale_now(model):
     source, key = ref.get("file", ""), ref.get("key", "")
     if source.startswith("heroes/") and key == "stature.scale":
         return float(load(os.path.join(DATA, source)).get("stature", {}).get("scale", 1.0))
+    if source.startswith("heroes/") and key.startswith("orbit."):  # éclats de Sévère : orbit.size_first
+        return float(load(os.path.join(DATA, source))["orbit"][key.split(".", 1)[1]])
     if source == "bosses.json" and key.endswith(".model.scale"):
         boss = key.split(".")[0]
         return float(load(os.path.join(DATA, "bosses.json"))[boss]["model"]["scale"])
@@ -62,7 +64,9 @@ def hero_clip_values(clips):
 def tscn_body(path):
     """Forme du CollisionShape3D posé sur la racine d'une scène .tscn : type, tailles, centre en hauteur (m)."""
     text = open(path, encoding="utf-8").read()
-    node = re.search(r'\[node name="CollisionShape3D" type="CollisionShape3D" parent="\."\]\n(.*?)(?:\n\n|\n\[)', text, re.S)
+    node = re.search(r'\[node name="[^"]+" type="CollisionShape3D" parent="\."\]\n(.*?)(?:\n\n|\n\[)', text, re.S)
+    if node is None:
+        raise ValueError("aucun CollisionShape3D posé sur la racine de " + path)
     body = node.group(1)
     shape_id = re.search(r'shape = SubResource\("([^"]+)"\)', body).group(1)
     center = 0.0
@@ -129,7 +133,11 @@ def main():
                 errors.append("{} : capsule invalide, rayon {} > demi-hauteur (ApplyBody en ferait une sphère)".format(mid, body["radius"]))
             shape = body.get("shape")
             if shape:
-                real = tscn_body(os.path.join(REPO, shape["from"]))
+                try:
+                    real = tscn_body(os.path.join(REPO, shape["from"]))
+                except (OSError, ValueError, AttributeError) as error:
+                    errors.append("{} > body.shape : {}".format(mid, error))
+                    continue
                 for key, value in real.items():
                     mine = shape.get(key)
                     same = mine == value if isinstance(value, str) else (

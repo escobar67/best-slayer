@@ -68,6 +68,7 @@ def describe(asset):
             ext, org = bounds.box_extent, bounds.origin
             info["size_cm"] = [round(ext.x * 2, 1), round(ext.y * 2, 1), round(ext.z * 2, 1)]
             info["min_z_cm"] = round(org.z - ext.z, 1)
+            info["center_z_cm"] = round(org.z, 1)
         elif isinstance(asset, unreal.AnimSequence):
             info["length_s"] = round(asset.get_play_length(), 3)
         elif isinstance(asset, unreal.Texture2D):
@@ -79,7 +80,7 @@ def describe(asset):
     return info
 
 
-def gltf_pipelines():
+def gltf_pipelines(model=None):
     """Pipelines glTF du moteur, réglés en mémoire (l'asset du moteur n'est pas enregistré) : les morceaux d'un même
     squelette et les maillages accrochés aux os (épée, lames du Fantassin) forment UN SkeletalMesh, comme dans
     Godot. AssetImportTask garde DO_NOT_COMBINE en 5.9 : le Fantassin sortait en 2 SkeletalMesh + 1 StaticMesh."""
@@ -92,8 +93,12 @@ def gltf_pipelines():
     # le jeu place séparément. Fixé ici plutôt que laissé au réglage par défaut du moteur.
     try:
         assets.get_editor_property("mesh_pipeline").set_editor_property("combine_static_meshes", False)
+        # Pièces fixes : pivot = origine du NŒUD (roster_animator.gd place l'origine du rempart), donc la
+        # transformation de scène n'est pas cuite dans le maillage. Les personnages gardent le réglage du moteur.
+        assets.get_editor_property("common_meshes_properties").set_editor_property(
+            "bake_meshes", not (model and model.get("kind") == "static"))
     except Exception as error:  # noqa: BLE001 — propriété renommée : le contrôle « pieces » le verra
-        unreal.log_warning("Best Slayer : combine_static_meshes non réglé ({})".format(error))
+        unreal.log_warning("Best Slayer : combine_static_meshes / bake_meshes non réglés ({})".format(error))
     pipelines = []
     for path in ("/Interchange/Pipelines/DefaultGLTFAssetsPipeline.DefaultGLTFAssetsPipeline",
                  "/Interchange/Pipelines/DefaultGLTFPipeline.DefaultGLTFPipeline"):
@@ -121,12 +126,12 @@ def clear_destination(destination):
     unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous([destination], True)
 
 
-def import_glb(source, destination):
+def import_glb(source, destination, model=None):
     clear_destination(destination)
     params = unreal.ImportAssetParameters()
     params.set_editor_property("is_automated", True)
     params.set_editor_property("replace_existing", True)
-    params.set_editor_property("override_pipelines", gltf_pipelines())
+    params.set_editor_property("override_pipelines", gltf_pipelines(model))
     manager = unreal.InterchangeManager.get_interchange_manager_scripted()
     manager.import_asset(destination, unreal.InterchangeManager.create_source_data(source), params)
     unreal.EditorAssetLibrary.save_directory(destination, only_if_is_dirty=False, recursive=True)
@@ -269,7 +274,8 @@ def bottom_m(model):
 def check_static(model, entry):
     """Accessoire fixe (kind « static » : croissant de Sévère, remparts de Brèche) : un ou plusieurs StaticMesh, que
     le jeu place et anime lui-même pièce par pièce (aucun os, aucun clip). Contrôle : présence, aucun SkeletalMesh,
-    triangles, textures. Pas de pivot au sol : chaque pièce tourne autour de son centre dans le jeu Godot."""
+    triangles, textures, pivot. Pas de pivot au sol : chaque pièce garde l'origine de son nœud glTF (bake_meshes coupé),
+    le point que le jeu Godot place et fait tourner."""
     checks = {}
     statics = [a for a in entry["assets"] if a["class"] == "StaticMesh"]
     skeletal = [a["name"] for a in entry["assets"] if a["class"] == "SkeletalMesh"]
@@ -290,9 +296,49 @@ def check_static(model, entry):
                            "nombre": tris, "budget": max_tris}
     textures = [a for a in entry["assets"] if a["class"] == "Texture2D"]
     wrong = [t["name"] for t in textures if is_linear(t["name"]) and t.get("srgb")]
-    checks["textures"] = {"verdict": "ok" if textures and not wrong else "a_verifier", "nombre": len(textures),
-                          "srgb_a_tort": wrong, "cote_max_px": max_px}
+    images = glb_image_count(entry["source"])
+    checks["textures"] = {"verdict": "ok" if (textures or images == 0) and not wrong else "a_verifier",
+                          "nombre": len(textures), "images_glb": images, "srgb_a_tort": wrong, "cote_max_px": max_px}
+    # Pivot de chaque pièce = origine de son nœud : centre vertical Unreal (cm) = centre local du maillage glTF (y)
+    centers = glb_local_centers_y(entry["source"])
+    off = {}
+    for mesh in statics:
+        node = mesh["name"][len("SM_"):]
+        if node in centers and "center_z_cm" in mesh and abs(mesh["center_z_cm"] - centers[node] * 100) > PIVOT_TOLERANCE_CM:
+            off[node] = {"unreal_cm": mesh["center_z_cm"], "glb_cm": round(centers[node] * 100, 1)}
+    checks["pivot"] = {"verdict": "ok" if not off else "a_verifier", "ecarts": off,
+                       "methode": "centre vertical de chaque SM_ contre le centre local de son maillage glTF"}
     return checks
+
+
+def glb_image_count(source):
+    try:
+        if TOOLS not in sys.path:
+            sys.path.insert(0, TOOLS)
+        from glb_webp_to_png import read_glb
+        return len(read_glb(source)[0].get("images", []))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def glb_local_centers_y(source):
+    """Nœud → centre vertical (m, glTF y) de son maillage dans le repère du nœud (bornes des POSITION)."""
+    try:
+        if TOOLS not in sys.path:
+            sys.path.insert(0, TOOLS)
+        from glb_webp_to_png import read_glb
+        gltf = read_glb(source)[0]
+    except Exception:  # noqa: BLE001
+        return {}
+    out = {}
+    for n in gltf.get("nodes", []):
+        if "mesh" not in n or not n.get("name"):
+            continue
+        accessors = [gltf["accessors"][p["attributes"]["POSITION"]] for p in gltf["meshes"][n["mesh"]]["primitives"]]
+        low = min(a["min"][1] for a in accessors)
+        high = max(a["max"][1] for a in accessors)
+        out[n["name"]] = (low + high) / 2
+    return out
 
 
 def check(model, entry):
@@ -441,7 +487,7 @@ def main():
             entry["error"] = "GLB introuvable (lancer prepare-models.ps1)"
             report["models"].append(entry)
             continue
-        import_glb(source, destination)
+        import_glb(source, destination, model)
         entry["renommages"] = tidy_names(model, destination)
         entry["lods"] = make_lods(destination)
         for path in unreal.EditorAssetLibrary.list_assets(destination, recursive=True, include_folder=False):

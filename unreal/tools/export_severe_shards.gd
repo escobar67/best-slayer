@@ -30,12 +30,15 @@ func _initialize() -> void:
 		var piece := MeshInstance3D.new()
 		piece.name = "Fragment" if i == 0 else "Fragment2"
 		piece.mesh = shard_script.call("build", i, shape)
-		# Noms uniques dans tout le glTF (Godot renomme sinon) : maillage eclat_<i>, matériaux pierre / fissure
+		# Noms uniques dans tout le glTF : maillage eclat_<i>, matériaux pierre_<i> / fissure_<i>
 		piece.mesh.resource_name = "eclat_%d" % i
 		for surface in piece.mesh.get_surface_count():
-			var material := piece.mesh.surface_get_material(surface)
+			var material := piece.mesh.surface_get_material(surface) as BaseMaterial3D
 			if material != null:
-				material.resource_name = "pierre" if surface == 0 else "fissure"
+				material.resource_name = ("pierre_%d" if surface == 0 else "fissure_%d") % i
+				# L'exporteur glTF de Godot 4.7 écrit emissiveFactor = linear_to_srgb(emission) au lieu de la valeur
+				# linéaire (srgb_to_linear) : on compense pour que le GLB porte la vraie couleur de la braise.
+				material.emission = material.emission.srgb_to_linear().srgb_to_linear()
 		root.add_child(piece)
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()

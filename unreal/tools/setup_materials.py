@@ -208,7 +208,8 @@ def look_for(model_id, look_ref=None):
         look = _hero_look(os.path.splitext(os.path.basename(source))[0])
         # Couleur d'albédo imposée par le jeu à un accessoire (ivoire des remparts de Brèche, hero_hit_present.gd)
         if ref.get("albedo"):
-            look["albedo"] = ref["albedo"]
+            # Le jeu REMPLACE la couleur après PaintedLook (hero_hit_present.gd) : teinte et luminosité du look perdues
+            look.update({"albedo": ref["albedo"], "tint": None, "brightness": 1.0})
         return look
     if source == "bosses.json":
         return _boss_look(ref.get("key", model_id).split(".")[0].split(" ")[0])
