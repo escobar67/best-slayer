@@ -368,7 +368,7 @@ void FBSMenuPause::PaintCombos(IBSMenuCanvas& C, const FBSMenuHero& H, float X, 
 		const FBSMenuCombo& Combo = H.Combos[I];
 		const float Y = 200.f + RowH * static_cast<float>(I);
 		BSMenuDraw::Panel(C, {X, Y, W, RowH - 10.f}, H.Color.WithA(0.85f), 0.55f);
-		const float Mid = X + FMath::Min(W * 0.58f, FMath::Max(W * 0.42f, 420.f));
+		const float Mid = X + FMath::Min(W * 0.605f, FMath::Max(W * 0.42f, 420.f));
 		C.TextFit(X + 26.f, Y + 38.f, Mid - X - 46.f, Combo.Name, BSMenuDraw::Title(29.f), 22.f);
 		C.TextFit(X + 26.f, Y + 68.f, Mid - X - 34.f, Combo.Input, BSMenuDraw::Strong(19.f, SteelLight));
 		// Écran étroit : trois lignes serrées plutôt qu'une phrase coupée
