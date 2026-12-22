@@ -324,7 +324,7 @@ FBSMenuMasteryView BSMenuEndModel::Mastery(const FBSMenuCatalog& Catalog, const 
 	V.RatioBefore = V.bRankUp ? 0.f : (bMax ? 1.f : FMath::Clamp(static_cast<float>(Report.PmBefore - Lo) / Span, 0.f, V.RatioAfter));
 	V.RankText = V.bRankUp ? Catalog.Texts.Format(TEXT("meta.rank_up"), {FString::FromInt(Before), FString::FromInt(After)})
 						   : Catalog.Texts.Format(TEXT("meta.rank"), {FString::FromInt(After)});
-	V.ProgressText = bMax ? Catalog.T(TEXT("meta.rank_max")) : Catalog.Texts.Format(TEXT("meta.rank_progress"), {BSMenuFormat::GroupDigits(Total), BSMenuFormat::GroupDigits(Hi)});
+	V.ProgressText = bMax ? Catalog.T(TEXT("meta.rank_max")) : Catalog.Texts.Format(TEXT("meta.rank_progress"), {BSMenuFormat::GroupDigits(Total - Lo), BSMenuFormat::GroupDigits(Hi - Lo)});
 	V.NextText = bMax ? FString() : Catalog.Texts.Format(TEXT("end.rank_next"), {FString::FromInt(FMath::Max(Hi - Total, 0)), FString::FromInt(After + 1)});
 	return V;
 }
@@ -364,6 +364,16 @@ FBSMenuEnd::FBSMenuEnd(const FBSMenuCatalog& InCatalog, const FBSMenuEndRun& InR
 	AllSources = BSMenuEndModel::Sources(Catalog, Run);
 	Items = BSMenuEndModel::Decisive(Catalog, Run);
 	View = BSMenuEndModel::Mastery(Catalog, Run.Mastery);
+	// Les points gagnés hors objectifs ont leur ligne : la liste fait toujours le total affiché
+	int32 Rest = Run.Mastery.Gained;
+	for (const FBSMenuObjective& Goal : Run.Mastery.Done)
+	{
+		Rest -= Goal.Pm;
+	}
+	if (Rest > 0 && !Run.Mastery.bCapped)
+	{
+		Run.Mastery.Done.Insert(FBSMenuObjective{FString(TEXT("match")), FString(TEXT("Partie terminée")), Rest}, 0);
+	}
 }
 
 float FBSMenuEnd::Step(float Start, float Duration) const
@@ -641,7 +651,6 @@ void FBSMenuEnd::PaintRight(IBSMenuCanvas& C) const
 	{
 		BSMenuDraw::Section(C, X, Y, RightW, T(TEXT("recap.sources_title")));
 		Y += 38.f;
-		const float Top = FMath::Max(Rows[0].Share, 0.01f);
 		const float B = Step(E.BarsAt, E.BarsS);
 		for (const FBSMenuSource& S : Rows)
 		{
@@ -649,7 +658,7 @@ void FBSMenuEnd::PaintRight(IBSMenuCanvas& C) const
 			const FBSMenuColor Tint = bOther ? Dim : (S.Rarity.IsEmpty() ? HeroTint : BSMenuRarity::Color(S.Rarity));
 			C.TextFit(X, Y, RightW - 100.f, S.Label, BSMenuDraw::Body(20.f, bOther ? Dim : Ink));
 			C.Text(X + RightW, Y, BSMenuFormat::Share(S.Share), BSMenuDraw::Number(21.f).Aligned(EBSMenuAlign::Right));
-			BSMenuDraw::Bar(C, {X, Y + 9.f, RightW, 6.f}, S.Share / Top * B, Tint.WithA(0.92f));
+			BSMenuDraw::Bar(C, {X, Y + 9.f, RightW, 6.f}, S.Share * B, Tint.WithA(0.92f));
 			Y += RowH;
 		}
 	}

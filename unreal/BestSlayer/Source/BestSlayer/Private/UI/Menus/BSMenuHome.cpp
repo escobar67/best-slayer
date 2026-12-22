@@ -512,7 +512,7 @@ void FBSMenuHome::PaintMain(IBSMenuCanvas& C) const
 			BSMenuDraw::Rule(C, Margin, RuleY, 516.f, Steel.WithA(0.4f));
 		}
 	}
-	const float Foot = 1080.f - 52.f;
+	const float Foot = 1080.f - 26.f;
 	if (Profile.Games > 0)
 	{
 		const FString Line = Texts.Format(TEXT("menu.parties_victoires_eliminations_meilleur"),
@@ -544,10 +544,10 @@ void FBSMenuHome::PaintArt(IBSMenuCanvas& C) const
 		const float SheetLeft = SheetRect().X;
 		const float Center = 452.f + (SheetLeft - 452.f) * 0.5f;
 		const float SetupCenter = FMath::Min(ArtW * 0.5f + 24.f, (W - 72.f - FMath::Min(900.f, W - 640.f)) * 0.5f);
-		const float X = Center + (SetupCenter - Center) * SlideK - ArtW * 0.5f + 24.f * (1.f - Alpha);
+		const float X = Center + (SetupCenter - Center) * SlideK - ArtW * 0.5f + 24.f * (1.f - Alpha) - 40.f * SlideK * FMath::Clamp((1800.f - W) / 200.f, 0.f, 1.f);
 		const FBSMenuRect R{X, 0.f, ArtW, ArtH};
 		C.Image(H.Art, R, H.ArtUv, FBSMenuColor{});
-		const float Feather = ArtW * 0.2f;
+		const float Feather = ArtW * 0.09f;
 		C.Gradient({R.X - 1.f, 0.f, Feather, ArtH}, true, {{0.f, H.Ground}, {1.f, H.Ground.WithA(0.f)}});
 		C.Gradient({R.Right() - Feather + 1.f, 0.f, Feather, ArtH}, true, {{0.f, H.Ground.WithA(0.f)}, {1.f, H.Ground}});
 	};
@@ -568,6 +568,9 @@ void FBSMenuHome::PaintArt(IBSMenuCanvas& C) const
 		C.Box({SheetX + 20.f, 0.f, W - SheetX - 20.f, IBSMenuCanvas::Height}, InkGround.WithA(0.86f * Veil));
 	}
 	C.Gradient({0.f, 800.f, W, 280.f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.78f)}});
+	// Réglages : le nom du héros se pose sur ses bottes, il lui faut un sol sombre
+	C.Gradient({0.f, 800.f, W * 0.6f, 120.f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.6f * SlideK)}});
+	C.Box({0.f, 920.f, W * 0.6f, 160.f}, InkGround.WithA(0.6f * SlideK));
 	const float In = BSMenuDraw::Ease(PhaseT, 0.f, 0.3f);
 	if (FirstPhase == EBSMenuHomePhase::Main && Phase == EBSMenuHomePhase::Hero && In < 1.f)
 	{
@@ -598,7 +601,7 @@ void FBSMenuHome::PaintHero(IBSMenuCanvas& C) const
 			C.Box({R.X, R.Y, 3.f, R.H}, H.Color.WithA(0.3f + 0.65f * G));
 			C.Image(H.Art, {R.X + 3.f, R.Y + 1.f, R.H - 2.f, R.H - 2.f}, H.FaceUv, FBSMenuColor{1.f, 1.f, 1.f, H.bLocked ? 0.35f : 0.62f + 0.38f * G});
 			C.TextFit(R.X + R.H + 20.f, R.Y + 50.f, R.W - R.H - 32.f, H.Name, BSMenuDraw::Title(35.f, Ink.WithA(0.72f + 0.28f * G)), 24.f);
-			C.TextFit(R.X + R.H + 20.f, R.Y + 78.f, R.W - R.H - 32.f, It.Note, BSMenuDraw::Body(18.f, H.bLocked ? Copper : Dim));
+			C.TextFit(R.X + R.H + 20.f, R.Y + 78.f, R.W - R.H - 32.f, It.Note, BSMenuDraw::Body(18.f, H.bLocked ? Steel : Dim));
 		}
 	}
 	const float S = BSMenuDraw::Ease(PhaseT, 0.12f, 0.32f);
@@ -619,17 +622,17 @@ void FBSMenuHome::PaintSheet(IBSMenuCanvas& C, const FBSMenuRect& R) const
 	const float Swap = Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(HeroT, 0.f, 1.f);
 	const FBSMenuLayer Layer(C, 0.25f + 0.75f * Swap, 14.f * (1.f - Swap));
 	C.TextFit(X, 128.f, W, H.Name, BSMenuDraw::Title(88.f), 48.f);
-	C.TextFit(X, 166.f, W, H.Style, BSMenuDraw::Body(21.f, Soft));
-	BSMenuDraw::Pips(C, X, 204.f, H.Difficulty, 3, H.Color);
-	C.Text(X + 72.f, 204.f, H.DifficultyText, BSMenuDraw::Strong(20.f, Soft));
+	C.TextFit(X, 178.f, W, H.Style, BSMenuDraw::Body(21.f, Soft));
+	BSMenuDraw::Pips(C, X, 214.f, H.Difficulty, 3, H.Color);
+	C.Text(X + 72.f, 214.f, H.DifficultyText, BSMenuDraw::Strong(20.f, Soft));
 	// Trois jauges : la part du meilleur héros du roster
 	const float CellW = (W - 40.f) / 3.f;
 	for (int32 I = 0; I < H.Stats.Num(); ++I)
 	{
 		const float SX = X + (CellW + 20.f) * static_cast<float>(I);
-		C.Text(SX, 252.f, H.Stats[I].Label, BSMenuDraw::Body(18.f, Dim));
-		C.Text(SX + CellW, 252.f, H.Stats[I].Value, BSMenuDraw::Number(20.f).Aligned(EBSMenuAlign::Right));
-		BSMenuDraw::Bar(C, {SX, 264.f, CellW, 6.f}, H.Stats[I].Ratio * Swap, H.Color.WithA(0.9f));
+		C.Text(SX, 258.f, H.Stats[I].Label, BSMenuDraw::Body(18.f, Dim));
+		C.Text(SX + CellW, 258.f, H.Stats[I].Value, BSMenuDraw::Number(20.f).Aligned(EBSMenuAlign::Right));
+		BSMenuDraw::Bar(C, {SX, 270.f, CellW, 6.f}, H.Stats[I].Ratio * Swap, H.Color.WithA(0.9f));
 	}
 	float Y = 322.f;
 	if (bCombos)
@@ -694,7 +697,8 @@ void FBSMenuHome::PaintSetup(IBSMenuCanvas& C) const
 	}
 	for (const FBSMenuChoice& D : Catalog.Difficulties)
 	{
-		if (D.Id == Shown)
+		// La case montre déjà la première phrase : la ligne ne sert que s'il y en a une seconde
+		if (D.Id == Shown && FirstSentence(D.Sub).Len() + 1 < D.Sub.Len())
 		{
 			C.TextFit(X, 806.f, W, D.Sub, BSMenuDraw::Body(19.f, Soft));
 		}
@@ -718,7 +722,7 @@ void FBSMenuHome::PaintSetup(IBSMenuCanvas& C) const
 		C.ImageCover(M->Art, R, {0.5f, 0.5f}, FBSMenuColor{Lit, Lit, Lit, 1.f});
 		C.Gradient({R.X, R.Y + R.H * 0.35f, R.W, R.H * 0.65f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.92f)}});
 		const FString Line = It.bEnabled ? M->Sub : It.Note;
-		const FBSMenuTextStyle Small = BSMenuDraw::Body(18.f, It.bEnabled ? Soft : Copper);
+		const FBSMenuTextStyle Small = BSMenuDraw::Body(18.f, It.bEnabled ? Soft : Steel);
 		const int32 Rows = FMath::Min(C.Wrap(Line, Small, R.W - 36.f).Num(), 3);
 		const float Top = R.Bottom() - 16.f - 22.f * static_cast<float>(Rows - 1);
 		C.TextFit(R.X + 18.f, Top - 25.f, R.W - 36.f, M->Label, BSMenuDraw::Title(31.f, Ink.WithA(It.bEnabled ? 1.f : 0.65f)), 24.f);
@@ -740,9 +744,12 @@ void FBSMenuHome::PaintHints(IBSMenuCanvas& C) const
 {
 	using namespace BSMenuHomeDetail;
 	const float Y = 1080.f - 26.f;
-	float X = C.Width() - 72.f;
+	float X = Phase == EBSMenuHomePhase::Hero ? SheetRect().Right() - 32.f : C.Width() - 72.f;
 	const FString Ok = Env.bPad ? T(TEXT("menu.hint_key_pad")) : T(TEXT("menu.hint_key_keyboard"));
-	X = BSMenuDraw::KeyHintRight(C, X, Y, Ok, T(TEXT("menu.hint_confirm"))) - 28.f;
+	if (Phase != EBSMenuHomePhase::Hero || !CurrentHero().bLocked)
+	{
+		X = BSMenuDraw::KeyHintRight(C, X, Y, Ok, T(TEXT("menu.hint_confirm"))) - 28.f;
+	}
 	if (Phase != EBSMenuHomePhase::Main)
 	{
 		X = BSMenuDraw::KeyHintRight(C, X, Y, FString(Env.bPad ? TEXT("B") : TEXT("Échap")), T(TEXT("menu.back"))) - 28.f;
@@ -805,7 +812,7 @@ void FBSMenuCredits::OnPaint(IBSMenuCanvas& C) const
 	const float Top = 190.f;
 	float Y = Top + 40.f - Scroll;
 	// Une ligne ne se dessine que si elle est entière dans la fenêtre ; les bords fondent
-	auto Alpha = [](float LineY) { return FMath::Clamp((LineY - 200.f) / 40.f, 0.f, 1.f) * FMath::Clamp((1010.f - LineY) / 40.f, 0.f, 1.f); };
+	auto Alpha = [this](float LineY) { return FMath::Clamp((LineY - 200.f + 40.f * FMath::Clamp(1.f - Scroll / 40.f, 0.f, 1.f)) / 40.f, 0.f, 1.f) * FMath::Clamp((1010.f - LineY) / 40.f, 0.f, 1.f); };
 	auto Line = [&](const FString& Text, const FBSMenuTextStyle& Style, float Leading)
 	{
 		for (const FString& Row : C.Wrap(Text, Style, ColW))

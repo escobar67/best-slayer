@@ -332,9 +332,9 @@ namespace BSMenusTestUtil
 		E.ByTag = {{TEXT("attack_1"), 14000}, {TEXT("finisher"), 11800}, {TEXT("dash_attack"), 9200}, {TEXT("plunge"), 6100}, {TEXT("moulinet"), 5110}, {TEXT("chain_lightning"), 2000}};
 		E.Picked = Loot();
 		E.Mastery.bKnown = true;
-		E.Mastery.Gained = 70;
+		E.Mastery.Gained = bWon ? 70 : 40;
 		E.Mastery.PmBefore = 610;
-		if (Slice().Objectives.Num() > 0)
+		if (bWon && Slice().Objectives.Num() > 0)
 		{
 			E.Mastery.Done.Add(Slice().Objectives[0]);
 		}
