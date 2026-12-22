@@ -62,6 +62,8 @@ BS_TEST(FBSEliteBodyTest, "BestSlayer.Elites.Body")
 	const FBSEliteBody Armored = BSEliteRules::ApplyBody(Base, Plain, EliteWorn(TEXT("blinde")), T);
 	BS_NEAR("armure Blindé", Armored.Armor, 60.0, 1.0e-9);
 	BS_NEAR("vitesse normale", Armored.Speed, 300.0, 1.0e-9);
+	const FBSEliteBody Reaper = BSEliteRules::ApplyBody(Base, T.ModsOf(TEXT("faucheur")), EliteWorn(TEXT("rapide")), T);
+	BS_NEAR("Faucheur Rapide : 300 × 0,85 × 1,35", Reaper.Speed, 344.25, 1.0e-6);
 	Base.KnockbackResist = 0.9;
 	const FBSEliteBody Both = BSEliteRules::ApplyBody(Base, Plain, EliteWorn(TEXT("incendiaire"), TEXT("rapide")), T);
 	BS_NEAR("le second affixe compte", Both.Speed, 405.0, 1.0e-9);
@@ -90,23 +92,22 @@ BS_TEST(FBSEliteTuneTest, "BestSlayer.Elites.Tune")
 	const FBSEliteTables T = EliteTestTables();
 	const FBSEliteAffixPair Fast = EliteWorn(TEXT("rapide"));
 	const FBSEliteAffixPair Slow = EliteWorn(TEXT("blinde"));
-	const double Prep = T.Affixes.FastPrepMult;
 
 	const FBSEliteTypeMods Mf = T.ModsOf(TEXT("faucheur"));
 	FBSFaucheurTuning F;
 	F.Windup = 1.f; F.TriggerRange = 100.f; F.HitRadius = 100.f; F.LungeSpeed = 100.f; F.StopDistance = 100.f;
 	BSEliteRules::Tune(F, Mf, Fast, T);
-	BS_NEAR("Faucheur : préparation", F.Windup, Mf.WindupMult * Prep, 1.0e-5);
-	BS_NEAR("Faucheur : portée", F.TriggerRange, 100.0 * Mf.TriggerRangeMult, 1.0e-3);
-	BS_NEAR("Faucheur : rayon", F.HitRadius, 100.0 * Mf.HitRadiusMult, 1.0e-3);
-	BS_NEAR("Faucheur : élan", F.LungeSpeed, 100.0 * Mf.LungeSpeedMult, 1.0e-3);
+	BS_NEAR("Faucheur : préparation", F.Windup, 1.4 * 0.85, 1.0e-5);
+	BS_NEAR("Faucheur : portée", F.TriggerRange, 140.0, 1.0e-3);
+	BS_NEAR("Faucheur : rayon", F.HitRadius, 160.0, 1.0e-3);
+	BS_NEAR("Faucheur : élan", F.LungeSpeed, 110.0, 1.0e-3);
 	BS_NEAR("Faucheur : arrêt", F.StopDistance, 160.0, 1.0e-3);
 
 	const FBSEliteTypeMods Mt = T.ModsOf(TEXT("tank"));
 	FBSTankTuning K;
 	K.Windup = 1.f; K.TriggerRange = 100.f; K.SlamRange = 100.f;
 	BSEliteRules::Tune(K, Mt, Slow, T);
-	BS_NEAR("Tank : préparation", K.Windup, Mt.WindupMult, 1.0e-5);
+	BS_NEAR("Tank : préparation", K.Windup, 1.0, 1.0e-5);
 	BS_NEAR("Tank : portée", K.TriggerRange, 160.0, 1.0e-3);
 	BS_NEAR("Tank : frappe", K.SlamRange, 160.0, 1.0e-3);
 
@@ -114,14 +115,14 @@ BS_TEST(FBSEliteTuneTest, "BestSlayer.Elites.Tune")
 	FBSPetardTuning P;
 	P.Fuse = 1.f; P.Radius = 100.f;
 	BSEliteRules::Tune(P, Mp, Fast, T);
-	BS_NEAR("Pétard : mèche", P.Fuse, Mp.WindupMult * Prep, 1.0e-5);
-	BS_NEAR("Pétard : rayon", P.Radius, 100.0 * Mp.RadiusMult, 1.0e-3);
+	BS_NEAR("Pétard : mèche", P.Fuse, 0.85, 1.0e-5);
+	BS_NEAR("Pétard : rayon", P.Radius, 130.0, 1.0e-3);
 
 	const FBSEliteTypeMods Mr = T.ModsOf(TEXT("tireur"));
 	FBSTireurTuning R;
 	R.Windup = 1.f;
 	BSEliteRules::Tune(R, Mr, Fast, T);
-	BS_NEAR("Tireur : préparation", R.Windup, Mr.WindupMult * Prep, 1.0e-5);
+	BS_NEAR("Tireur : préparation", R.Windup, 0.85, 1.0e-5);
 	BS_PASS;
 }
 
@@ -145,7 +146,13 @@ BS_TEST(FBSEliteZoneTest, "BestSlayer.Elites.Zones")
 	BS_NEAR("la flaque prévient d'abord", First, T.Affixes.Pool.Warn, EliteStep * 1.5);
 	BS_NEAR("elle dure", Steps * EliteStep, T.Affixes.Pool.Warn + T.Affixes.Pool.Duration, EliteStep * 1.5);
 	BS_NEAR("un tic vaut dps × tic, à l'échelle de la vague", Total / Hits, T.Affixes.Pool.Dps * T.Affixes.Pool.Tick * 2.0, 1.0e-9);
-	BS_TRUE("six ou sept tics en 3 s", Hits == 6 || Hits == 7);
+	BS_EQ("tics en 3 s", Hits, 6);
+	FBSEliteZoneClock Cut;
+	Cut.Begin(T.Affixes.Burst);
+	Cut.Step(EliteStep);
+	Cut.Stop();
+	BS_TRUE("éteinte en fin de partie", Cut.IsDone() && !Cut.IsWarning());
+	BS_NEAR("sans blesser", Cut.Step(5.0), 0.0, 1.0e-12);
 	BS_NEAR("finie, elle ne blesse plus", Pool.Step(EliteStep), 0.0, 1.0e-12);
 
 	FBSEliteZoneClock Burst;

@@ -35,7 +35,17 @@ namespace
 		const FVector Reach(0.f, 0.f, 600.f);
 		if (World->LineTraceSingleByObjectType(Hit, At, At - Reach, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
 		{
-			return Hit.ImpactPoint;
+			// Point dans un mur : le rayon rend son départ, on garde alors la hauteur du sol sous l'Élite
+			if (!Hit.bStartPenetrating)
+			{
+				return Hit.ImpactPoint;
+			}
+			const FVector From = Ignored ? Ignored->GetActorLocation() : At;
+			if (Ignored && World->LineTraceSingleByObjectType(Hit, From, From - Reach, FCollisionObjectQueryParams(ECC_WorldStatic), Params)
+				&& !Hit.bStartPenetrating)
+			{
+				return FVector(At.X, At.Y, Hit.ImpactPoint.Z);
+			}
 		}
 		return At;
 	}
@@ -196,6 +206,15 @@ void ABSEliteZone::HurtHeroes(double Amount)
 		{
 			Hero->ReceiveEnemyHit(Packet);
 		}
+	}
+}
+
+void ABSEliteZone::Extinguish()
+{
+	if (IsDangerous())
+	{
+		Clock.Stop();
+		Finish();
 	}
 }
 

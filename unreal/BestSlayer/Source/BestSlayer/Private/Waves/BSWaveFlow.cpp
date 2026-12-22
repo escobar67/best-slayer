@@ -159,13 +159,8 @@ void FBSWaveFlow::Step(double Dt, const FBSWaveInput& In, TArray<FBSWaveEvent>& 
 		break;
 	case EBSWaveStage::Wave:
 	{
-		bool bWavePending = false;
-		for (const FPending& P : Pending)
-		{
-			bWavePending = bWavePending || !P.bAmbush;
-		}
 		// Les ennemis sortis à ce pas ne sont pas encore dans In.AliveInWave : la vague ne peut pas finir sur ce pas
-		if (Queue.Num() == 0 && !bWavePending && ArrivedThisStep == 0 && In.AliveInWave <= 0)
+		if (Queue.Num() == 0 && Pending.Num() == 0 && ArrivedThisStep == 0 && In.AliveInWave <= 0)
 		{
 			EndWave(Out);
 			break;
@@ -275,7 +270,7 @@ void FBSWaveFlow::StartWave(const FBSWaveInput& In, TArray<FBSWaveEvent>& Out)
 
 void FBSWaveFlow::EndWave(TArray<FBSWaveEvent>& Out)
 {
-	CancelSpawns(true, Out);
+	CancelSpawns(Out);
 	FBSWaveEvent& E = Out.AddDefaulted_GetRef();
 	E.Type = EBSWaveEventType::WaveEnded;
 	E.Stage = EBSWaveStage::Break;
@@ -289,7 +284,7 @@ void FBSWaveFlow::EndWave(TArray<FBSWaveEvent>& Out)
 void FBSWaveFlow::StartBoss(bool bFinalBoss, TArray<FBSWaveEvent>& Out)
 {
 	bRift = false;
-	CancelSpawns(false, Out);
+	CancelSpawns(Out);
 	const int32 Index = MidIndex;
 	if (bFinalBoss)
 	{
@@ -313,7 +308,7 @@ void FBSWaveFlow::NotifyBossDefeated(TArray<FBSWaveEvent>& Out)
 	{
 		return;
 	}
-	CancelSpawns(false, Out);
+	CancelSpawns(Out);
 	if (bFinalStarted)
 	{
 		EnterStage(EBSWaveStage::Over, Out);
@@ -329,27 +324,19 @@ void FBSWaveFlow::NotifyMatchOver(TArray<FBSWaveEvent>& Out)
 	{
 		return;
 	}
-	CancelSpawns(false, Out);
+	CancelSpawns(Out);
 	EnterStage(EBSWaveStage::Over, Out);
 }
 
-void FBSWaveFlow::CancelSpawns(bool bKeepAmbushes, TArray<FBSWaveEvent>& Out)
+void FBSWaveFlow::CancelSpawns(TArray<FBSWaveEvent>& Out)
 {
 	Queue.Reset();
 	TArray<int32> Cancelled;
-	TArray<FPending> Kept;
 	for (const FPending& P : Pending)
 	{
-		if (bKeepAmbushes && P.bAmbush)
-		{
-			Kept.Add(P);
-		}
-		else
-		{
-			Cancelled.Add(P.Id);
-		}
+		Cancelled.Add(P.Id);
 	}
-	Pending = Kept;
+	Pending.Reset();
 	if (Cancelled.Num() > 0)
 	{
 		FBSWaveEvent& E = Out.AddDefaulted_GetRef();
@@ -488,7 +475,7 @@ void FBSWaveFlow::AdvancePending(const FBSWaveInput& In, TArray<FBSWaveEvent>& O
 		for (FBSWaveOrder& O : P.Orders)
 		{
 			O.Wave = Wave;
-			O.HoldsWave = O.bAmbush || O.bBossAdd ? 0 : Wave;
+			O.HoldsWave = O.bBossAdd ? 0 : Wave; // une embuscade sortie pendant la pause ne retient pas la vague suivante
 			O.HealthScale = BSWaveCompose::HealthMultiplier(Wave, Tables, WaveHeroes) * (bRift ? Tables.Rift.HealthMult : 1.0);
 			O.DamageScale = BSWaveCompose::DamageMultiplier(Wave, Tables) * (bRift ? Tables.Rift.DamageMult : 1.0);
 			O.XpScale = BSWaveSchedule::XpScale(In.XpTier, In.HeroCount, Tables);

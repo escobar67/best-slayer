@@ -18,8 +18,10 @@
   Consommé par le directeur du fil Match (`FBSWaveFlow::Step` → événements), pas de second directeur. Tests :
   `bash unreal/tools/cloud-tests/run.sh vagues_elites` (24, dont 7 comparés à des sorties du vrai jeu Godot, régénérables par
   `modules/vagues_elites.golden.gd`). Code moteur contrôlé avec les faux en-têtes du fil Demain-9 seulement : **attend le PC**
-  (compilation MSVC, taille et étiquette des Élites, zones au sol). Reste : fissureur, soigneur, volant ; liseré d'Élite ;
-  ciblage par menace en coop.
+  (compilation MSVC, taille et étiquette des Élites, zones au sol). Relecture extérieure 6,5/10, corrigée ensuite (embuscades, boss
+  final devant la caméra, sol libre, zones éteintes en fin de partie). Reste : effets de feu et de foudre en volume
+  (`ABSEliteZone::OnAnyZone`), liseré, barre de vie et étiquette à travers le décor (matériau de texte), ciblage par menace
+  en coop, fissureur, soigneur, volant ; déroulé `FBSWaveFlow` pas encore comparé à une trace de `wave_manager.gd`.
 - 2026-12-20 (Claude, même fil, 2e retour) : **portes aussi à l'intérieur de l'arène** (« un peu partout », pas
   seulement au bord). 5 à 8 points de porte intérieurs par carte (Cour 8, Radôme 6, Fonderie 5), choisis par
   `tools/qa/probe_gate_points.gd` (sol libre, hors îlots, socles et départ du héros). Tirage (`WaveGates.pick`) : pas à

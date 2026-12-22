@@ -32,6 +32,9 @@ private:
 /**
  * Ce qui fait d'un ennemi un Élite : affixes, valeurs, taille, étiquette au-dessus de la tête, flaque et éclat. Porté par
  * les classes ABSElite* (BSEliteEnemies.h), qui lui passent leurs valeurs au moment de SetupFromData.
+ * Manques par rapport à Godot, qui dépendent du socle ou des effets : liseré blanc-argent (elite.visual ; la surcouche du
+ * corps sert déjà au télégraphe), barre de vie permanente, élan d'apparition, ciblage par menace en coop (elite.targeting),
+ * étiquette visible à travers le décor avec contour (demande un matériau de texte du projet).
  */
 UCLASS(ClassGroup = (BestSlayer))
 class BESTSLAYER_API UBSEliteComponent : public UActorComponent
@@ -65,6 +68,8 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Élite") bool HasAffix(const FString& Id) const { return Worn.Has(Id); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Élite") float GetBodyScale() const { return bPromoted ? static_cast<float>(Tables.Scale) : 1.f; }
+	/** Vrai une fois les valeurs d'Élite appliquées. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Élite") bool IsPromoted() const { return bPromoted; }
 	/** Valeur des gemmes : × 8 pour un Élite. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Élite") int32 GetXpMult() const { return bPromoted ? Tables.XpMult : 1; }
 	/** Libellés des affixes (« RAPIDE · BLINDÉ »). */
