@@ -44,6 +44,14 @@ func _export(id: String, out_path: String) -> int:
 		push_error("Rig/RosterMotion introuvable : " + id)
 		return 1
 
+	# Sens : les scènes du roster tournent le Rig de 180° (chr_<id>_tripo.tscn : modèle Tripo face +Z → face −Z en jeu),
+	# le Fantassin non. Unreal attend tous les personnages comme le Fantassin (orteil devant la cheville en +Z glTF,
+	# mesh_yaw_deg −90 → +X) : la rotation du Rig est remise à zéro avant l'export (les pistes visent les os sous le
+	# Rig, jamais le Rig lui-même). Contrôle : check_models.py > orteil devant.
+	var rig := model.get_node("Rig") as Node3D
+	var rig_yaw := rig.rotation_degrees.y
+	rig.rotation = Vector3.ZERO
+
 	# Accessoires hors squelette : notés puis retirés du GLB du héros.
 	var props := []
 	for child in model.get_children():
@@ -95,6 +103,7 @@ func _export(id: String, out_path: String) -> int:
 		"kit_clips": _flat_value(RosterAnimator.KIT_CLIPS.get(id, {})),
 		"profile": flat_profile,
 		"props": props,
+		"rig_yaw_deg_en_jeu": rig_yaw,
 		"clips": clips,
 	}, "\t", true))
 	print("%s exporté : %s (%d clips, %d accessoires)" % [id, out_path, clips.size(), props.size()])

@@ -51,6 +51,11 @@ foreach ($m in $Models) {
     # Pose de liaison = pose de repos : sinon Interchange pose le Fantassin enfoncé de 86 cm (sans effet sur les autres).
     & $Python (Join-Path $PSScriptRoot "glb_rest_pose.py") $dst $dst
     if ($LASTEXITCODE -ne 0) { throw "Correction de la pose en échec : $dst" }
+    # Sens : l'avant d'un personnage doit être en +Z glTF, comme le Fantassin (sinon il court à reculons dans Unreal).
+    if (-not $m.kind) {
+        & $Python (Join-Path $PSScriptRoot "check_models.py") "--sens" $dst
+        if ($LASTEXITCODE -ne 0) { throw "Modèle tourné à l'envers : $dst" }
+    }
     # Relief cuit (bake_relief.py, cartes commitées dans tools\relief\) pour les ennemis qui n'ont qu'une couleur.
     if ($m.relief) {
         & $Python (Join-Path $PSScriptRoot "glb_add_relief.py") $m.id $dst

@@ -10,13 +10,20 @@ JSON du jeu ↔ GLB du dépôt. Sort en erreur (code 1) au premier écart listé
 - accessoires : chaque props d'un modèle de presentation.json désigne un modèle de models.json ;
 - corps : capsule valide (rayon ≤ demi-hauteur) ; body.shape = forme du .tscn du jeu (type, tailles, centre) ;
 - boss : bosses.json > <boss> > model > scene et > props = path des modèles de models.json ;
-- GLB du dépôt : native_height_m et pivot_bottom_m mesurés à ±5 % / ±2 cm, parts = nœuds maillés du GLB.
+- GLB du dépôt : native_height_m et pivot_bottom_m mesurés à ±5 % / ±2 cm, parts = nœuds maillés du GLB ;
+- sens : l'avant d'un personnage est en +Z glTF (orteil devant la cheville, pattes avant devant les pattes arrière),
+  comme le Fantassin, que mesh_yaw_deg (−90) tourne vers +X dans Unreal ;
+- modèles « godot_export » : si Godot 4.7.2 est là ($GODOT, sinon ~/.cache/best-slayer/godot-4.7.2/), ils sont
+  exportés dans un dossier temporaire puis contrôlés comme les autres (hauteur, clips, sens, pièces).
 Usage : python3 unreal/tools/check_models.py
+        python3 unreal/tools/check_models.py --sens <fichier.glb>...   (sens seul, après prepare-models.ps1)
 """
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 
 from glb_webp_to_png import read_glb
 
@@ -101,6 +108,103 @@ def glb_mesh_nodes(path):
     return {n.get("name") for n in gltf.get("nodes", []) if "mesh" in n}
 
 
+# Repères avant / arrière (os du squelette) : (arrière, avant). L'avant doit être en +Z glTF.
+# Humanoïdes : orteil devant la cheville ; Mère-Crachat, Tireur : pattes avant ; corps sans jambes utiles : Grand
+# Recycleur (aimant devant le buste), Astrarique (lune avant / lune arrière), Tank (pagne devant le torse). Le Pétard,
+# rond et symétrique, n'a pas de repère.
+FORWARD_MARKS = [(r"leftfoot$", r"lefttoe(base|_end)?$"), (r"^foot_b_l$", r"^foot_f_l$"), (r"^leg_bl$", r"^leg_fl$"),
+                 (r"^chest$", r"^magnet$"), (r"^moon_b$", r"^moon_f$"), (r"^torso$", r"^rag$")]
+
+
+def _node_matrix(node):
+    """Matrice 4×4 (listes, sans numpy : prepare-models.ps1 n'exige que Pillow) d'un nœud glTF."""
+    if "matrix" in node:
+        m = node["matrix"]
+        return [[m[c * 4 + r] for c in range(4)] for r in range(4)]
+    x, y, z, w = node.get("rotation", [0, 0, 0, 1])
+    sx, sy, sz = node.get("scale", [1, 1, 1])
+    tx, ty, tz = node.get("translation", [0, 0, 0])
+    rot = [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+           [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+           [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+    return [[rot[0][0] * sx, rot[0][1] * sy, rot[0][2] * sz, tx],
+            [rot[1][0] * sx, rot[1][1] * sy, rot[1][2] * sz, ty],
+            [rot[2][0] * sx, rot[2][1] * sy, rot[2][2] * sz, tz],
+            [0.0, 0.0, 0.0, 1.0]]
+
+
+def _mul(a, b):
+    return [[sum(a[r][k] * b[k][c] for k in range(4)) for c in range(4)] for r in range(4)]
+
+
+def forward_check(path):
+    """(repère arrière, repère avant, écart en z glTF en m) du premier couple d'os trouvé, ou None sans repère."""
+    gltf, _ = read_glb(path)
+    nodes = gltf.get("nodes", [])
+    parent = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
+
+    def world(i):
+        matrix = _node_matrix(nodes[i])
+        while i in parent:
+            i = parent[i]
+            matrix = _mul(_node_matrix(nodes[i]), matrix)
+        return [matrix[0][3], matrix[1][3], matrix[2][3]]
+
+    names = {re.sub(r"^mixamorig[:_]", "", n.get("name", "")).lower(): i for i, n in enumerate(nodes)}
+    for back, front in FORWARD_MARKS:
+        b = next((i for k, i in names.items() if re.search(back, k)), None)
+        f = next((i for k, i in names.items() if re.search(front, k)), None)
+        if b is not None and f is not None:
+            return nodes[b]["name"], nodes[f]["name"], float(world(f)[2] - world(b)[2])
+    return None
+
+
+def find_godot():
+    for path in (os.environ.get("GODOT", ""),
+                 os.path.expanduser("~/.cache/best-slayer/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64")):
+        if path and os.path.exists(path):
+            return path
+    return None
+
+
+def godot_export(godot, model, folder):
+    """Exporte un modèle « godot_export » comme prepare-models.ps1 (script, arguments), puis la pose de repos."""
+    out = os.path.join(folder, os.path.basename(model["path"]) + ".glb")
+    script = model.get("godot_script", "unreal/tools/export_fantassin_glb.gd")
+    cmd = [godot, "--headless", "--path", REPO, "-s", script, "--"] + list(model.get("godot_args", [])) + [out]
+    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600, check=False)
+    if not os.path.exists(out):
+        return None
+    subprocess.run([sys.executable, os.path.join(TOOLS, "glb_rest_pose.py"), out, out],
+                   stdout=subprocess.DEVNULL, check=True)
+    return out
+
+
+def check_glb(mid, model, glb, errors):
+    """Contrôles d'un GLB prêt (dépôt ou export Godot) : pièces, hauteur et pivot, clips, sens."""
+    if model.get("kind") == "static":
+        missing = [p for p in model.get("parts", []) if p not in glb_mesh_nodes(glb)]
+        if missing:
+            errors.append("{} : parts sans maillage dans le GLB : {}".format(mid, ", ".join(missing)))
+        return
+    if "native_height_m" in model:
+        low, high = glb_bounds(glb)
+        bottom = float(model.get("pivot_bottom_m", 0.0))
+        top = model["native_height_m"] + bottom
+        if abs(low - bottom) > 0.02 or abs(high - top) > max(0.05 * model["native_height_m"], 0.02):
+            errors.append("{} : GLB de {:.3f} à {:.3f} m, attendu {:.3f} à {:.3f} m".format(mid, low, high, bottom, top))
+    if model.get("required_clips"):
+        have = clip_names(glb)
+        missing = [c for c in model["required_clips"] if c not in have]
+        if missing:
+            errors.append("{} : clips absents du GLB : {}".format(mid, ", ".join(missing)))
+    if model.get("kind") != "prop":
+        forward = forward_check(glb)
+        if forward and forward[2] <= 0:
+            errors.append("{} : regarde −Z glTF ({} à {:+.3f} m de {}) : il avancerait à reculons dans Unreal".format(
+                mid, forward[1], forward[2], forward[0]))
+
+
 def main():
     errors = []
     models = {m["id"]: m for m in load(os.path.join(TOOLS, "models.json"))["models"]}
@@ -151,6 +255,8 @@ def main():
             if target not in models:
                 errors.append("{} > props : {} absent de models.json".format(mid, target))
 
+    godot = find_godot()
+    exported = tempfile.mkdtemp(prefix="bs-check-models-") if godot else None
     for mid, model in models.items():
         if model.get("source") == "godot_export":
             if not os.path.exists(res_path(model["godot_scene"])):
@@ -158,26 +264,20 @@ def main():
             script = model.get("godot_script", "unreal/tools/export_fantassin_glb.gd")
             if not os.path.exists(os.path.join(REPO, script)):
                 errors.append("{} : script d'export {} introuvable".format(mid, script))
-            continue
-        glb = os.path.join(REPO, "assets", "models", model["path"] + ".glb")
-        if not os.path.exists(glb):
-            errors.append("{} : {} introuvable".format(mid, glb))
-            continue
-        if model.get("kind") == "static":
-            missing = [p for p in model.get("parts", []) if p not in glb_mesh_nodes(glb)]
-            if missing:
-                errors.append("{} : parts sans maillage dans le GLB : {}".format(mid, ", ".join(missing)))
-        elif "native_height_m" in model:
-            low, high = glb_bounds(glb)
-            bottom = float(model.get("pivot_bottom_m", 0.0))
-            top = model["native_height_m"] + bottom
-            if abs(low - bottom) > 0.02 or abs(high - top) > max(0.05 * model["native_height_m"], 0.02):
-                errors.append("{} : GLB de {:.3f} à {:.3f} m, attendu {:.3f} à {:.3f} m".format(mid, low, high, bottom, top))
-        if model.get("required_clips"):
-            have = clip_names(glb)
-            missing = [c for c in model["required_clips"] if c not in have]
-            if missing:
-                errors.append("{} : clips absents du GLB : {}".format(mid, ", ".join(missing)))
+                continue
+            if not godot:
+                print("info    modèles : {} non exporté (Godot absent), GLB non contrôlé".format(mid))
+                continue
+            glb = godot_export(godot, model, exported)
+            if glb is None:
+                errors.append("{} : export Godot en échec ({})".format(mid, script))
+                continue
+        else:
+            glb = os.path.join(REPO, "assets", "models", model["path"] + ".glb")
+            if not os.path.exists(glb):
+                errors.append("{} : {} introuvable".format(mid, glb))
+                continue
+        check_glb(mid, model, glb, errors)
 
     bosses = load(os.path.join(DATA, "bosses.json"))
     by_path = {"res://assets/models/{}.glb".format(m["path"]): mid for mid, m in models.items() if m.get("source") != "godot_export"}
@@ -198,5 +298,22 @@ def main():
     return 1 if errors else 0
 
 
+def main_sens(paths):
+    """Sens seul des GLB préparés (prepare-models.ps1) : code 1 si l'un regarde −Z glTF."""
+    bad = 0
+    for path in paths:
+        forward = forward_check(path)
+        if forward is None:
+            print("{} : pas de repère avant/arrière".format(path))
+        else:
+            ok = forward[2] > 0
+            bad += 0 if ok else 1
+            print("{} : {} à {:+.3f} m de {} → {}".format(path, forward[1], forward[2], forward[0],
+                                                          "avant en +Z" if ok else "À RECULONS (−Z)"))
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] == "--sens":
+        sys.exit(main_sens(sys.argv[2:]))
     sys.exit(main())
