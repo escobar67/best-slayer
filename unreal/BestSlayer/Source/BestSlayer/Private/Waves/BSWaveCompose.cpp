@@ -12,8 +12,8 @@ namespace
 	/** d² de la montée de fin de partie : d = vagues au-delà de late_from_wave. */
 	double WaveLateSquare(int32 W, const FBSWaveTables& T)
 	{
-		const double D = static_cast<double>(FMath::Max(W - T.LateFromWave, 0));
-		return D * D;
+		const double Late = static_cast<double>(FMath::Max(W - T.LateFromWave, 0));
+		return Late * Late;
 	}
 
 	void AddWaveSpent(TArray<FBSWaveValue>& Spent, const FString& Id, double Points)

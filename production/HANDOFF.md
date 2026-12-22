@@ -17,6 +17,15 @@
   sur PC ni vu à l'écran.** À brancher hors du dossier : `astrarique` dans `FBSGameDataLoader::SliceBosses()`, modèle
   dans `presentation.json`, `UBSDangerZoneDecals`, choix du boss dans `BSGameMode`, secousses (`OnShake`), HUD de garde.
   L'œuf et `laser_lock.gd` sont au Crapaud, déjà portés. Reproduire : `bash unreal/tools/cloud-tests/run.sh astrarique`.
+- 2026-12-22 (Claude, fil « Porter les élites et vagues complètes vers Unreal ») : **vagues complètes et Élites en C++
+  Unreal** (branche `claude/project-thread-bawizb`, PR brouillon vers `claude/project-thread-4xk2a2`). `Waves/BSWave{Tables,
+  Compose,Schedule,Placer,Portals,Flow}` = logique pure (difficultés, vagues spéciales, portes, portails, Faille, embuscades,
+  boss, coop, reprise) ; `Waves/BSWaveWorld` = apparition dans le monde ; `Enemies/Elites/` = 4 Élites, affixes et zones.
+  Consommé par le directeur du fil Match (`FBSWaveFlow::Step` → événements), pas de second directeur. Tests :
+  `bash unreal/tools/cloud-tests/run.sh vagues_elites` (24, dont 7 comparés à des sorties du vrai jeu Godot, régénérables par
+  `modules/vagues_elites.golden.gd`). Code moteur contrôlé avec les faux en-têtes du fil Demain-9 seulement : **attend le PC**
+  (compilation MSVC, taille et étiquette des Élites, zones au sol). Reste : fissureur, soigneur, volant ; liseré d'Élite ;
+  ciblage par menace en coop.
 - 2026-12-20 (Claude, même fil, 2e retour) : **portes aussi à l'intérieur de l'arène** (« un peu partout », pas
   seulement au bord). 5 à 8 points de porte intérieurs par carte (Cour 8, Radôme 6, Fonderie 5), choisis par
   `tools/qa/probe_gate_points.gd` (sol libre, hors îlots, socles et départ du héros). Tirage (`WaveGates.pick`) : pas à
