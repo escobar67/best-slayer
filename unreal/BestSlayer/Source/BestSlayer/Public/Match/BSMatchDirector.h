@@ -1,0 +1,152 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Match/BSMatchRun.h"
+#include "Templates/UniquePtr.h"
+#include "Waves/BSWaveWorld.h"
+#include "BSMatchDirector.generated.h"
+
+class ABSBossBase;
+class ABSEnemyBase;
+class ABSMatchMarker;
+class UBSMatchHeroRig;
+class UBSProgressionSubsystem;
+enum class EBSMatchMark : uint8;
+
+/** Message court de la partie, lu par le HUD (événement, Faille, vague spéciale, gain). */
+struct BESTSLAYER_API FBSMatchToast
+{
+	FString Title;
+	FString Sub;
+	FLinearColor Color = FLinearColor::White;
+	/** Grande annonce au centre haut, sinon ligne discrète au-dessus de la vie. */
+	bool bBig = false;
+	/** Horloge du monde à l'affichage (s). */
+	double At = 0.0;
+};
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchBossSpawned, ABSBossBase* /*Boss*/);
+
+/**
+ * Directeur d'une partie complète dans Unreal : il fait tourner FBSMatchRun à pas fixe, relève le monde pour lui (héros,
+ * ennemis, dangers) et joue ce qu'elle produit (ennemis, boss, réapparitions, récompenses, sons, repères). Toutes les
+ * règles sont dans FBSMatchRun et ses données JSON.
+ *
+ * Posé au centre de l'arène, au sol. Les réglages se posent avant FinishSpawning ; la partie démarre dès que le héros du
+ * joueur est prêt. Un seul joueur dans cette version (emplacement 1).
+ */
+UCLASS()
+class BESTSLAYER_API ABSMatchDirector : public AActor, public IBSMatchHost
+{
+	GENERATED_BODY()
+
+public:
+	ABSMatchDirector();
+
+	/** Mode et boss final ; vides : `arena_waves.json > default_mode`, boss du mode. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Mode;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString FinalBoss;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Map = TEXT("fonderie");
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") int32 Seed = 1;
+	/** Porte d'entrée du Contremaître. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") TObjectPtr<AActor> BossDoor;
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	// --- Joueur -----------------------------------------------------------------------------------------------------
+	/** [Interagir] : point d'intérêt ou portail au contact. */
+	void PressInteract();
+	/** Achat de l'article Index (0 à 2) de l'étal ouvert, au contact du Marchand. */
+	void PressBuy(int32 Index);
+
+	// --- Lecture (HUD) ----------------------------------------------------------------------------------------------
+	const FBSMatchRun& GetRun() const { return *Run; }
+	bool IsRunning() const { return Run.IsValid() && Run->IsStarted(); }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool IsOver() const { return IsRunning() && Run->GetState().IsOver(); }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool IsVictory() const;
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") int32 GetAliveEnemies() const { return Enemies.Num(); }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") ABSBossBase* GetBoss() const { return Boss.Get(); }
+	/** Motif d'un lancement impossible (données absentes), vide sinon. */
+	const FString& GetFailure() const { return Failure; }
+	const TArray<FBSMatchToast>& GetToasts() const { return Toasts; }
+	/** Invite [Interagir], et étal du Marchand s'il est ouvert et au contact ; vides hors de portée. */
+	FString GetPrompt() const;
+	const FBSMerchantStall* GetStall() const;
+	UBSMatchHeroRig* GetRig() const { return Rig.Get(); }
+
+	FBSOnMatchBossSpawned OnBossSpawned;
+
+	// --- IBSMatchHost -----------------------------------------------------------------------------------------------
+	virtual void Grant(int32 Slot, const TArray<FBSResourceAmount>& Gains) override;
+	virtual FString SpendRefusal(int32 Slot, const TArray<FBSResourceAmount>& Costs) const override;
+	virtual bool Spend(int32 Slot, const TArray<FBSResourceAmount>& Costs) override;
+	virtual bool MaxHealthOf(int32 Slot, float& OutCurrent, float& OutBase) const override;
+	virtual bool AddModifier(int32 Slot, const FString& Stat, const FString& Layer, float Value, const FString& Source) override;
+	virtual void RemoveModifiers(int32 Slot, const FString& Source) override;
+	virtual void OpenRewardOffer(int32 Slot, const FString& MinRarity) override;
+	virtual TArray<FBSItemDef> DrawMerchantItems(int32 Slot, const FString& MinRarity, int32 Count, FBSGameRng& Rng) override;
+	virtual void GiveItem(int32 Slot, const FBSItemDef& Item) override;
+	virtual TArray<FBSResourceAmount> RollChest(int32 Wave, int32 Slot) override;
+	virtual void RewardWave(int32 Wave) override;
+	virtual void RewardMidBoss(int32 Wave) override;
+	virtual void CollectLoot() override;
+
+private:
+	struct FMarkEntry
+	{
+		int32 Group = 0;
+		int32 Id = 0;
+		TWeakObjectPtr<ABSMatchMarker> Mark;
+	};
+
+	/** Lance la partie dès que le héros est prêt ; faux tant qu'il faut attendre. */
+	bool TryStart();
+	void ReadHero(FBSMatchWorldInput& World);
+	void ReadEnemies(FBSMatchWorldInput& World);
+	void PlayMatchEvents();
+	void PlayWaveEvents();
+	void PlayWaveEvent(const FBSWaveEvent& E);
+	void PlayNotices();
+	void SpawnBoss(const FBSMatchBossOrder& Order);
+	void ReturnHero(const FVector2D& Point, float HealthRatio, float InvulnerabilityS);
+	void Finish();
+	void RefreshMarks();
+	/** Pose, garde ou retire un repère unique (Group 0). */
+	void KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point);
+	void DropMarks(int32 Group, float FadeS);
+	FVector FloorAt(const FVector2D& Point) const;
+	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig);
+	void Sound(const TCHAR* Name, const FVector& At, const FString& Who = FString(), bool bBoss = false) const;
+	void SyncStats();
+
+	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
+	UFUNCTION() void HandleBossDied();
+	UFUNCTION() void HandleBossPhase(int32 Phase);
+	UFUNCTION() void HandleBossAdds(ABSBossBase* Caller, FName Type, const TArray<FVector>& Points);
+
+	TUniquePtr<FBSMatchRun> Run;
+	TUniquePtr<FBSWaveWorldGround> Ground;
+	FBSFlatJson BossJson;
+	FString Failure;
+	bool bFailed = false;
+	bool bFinished = false;
+
+	TWeakObjectPtr<UBSMatchHeroRig> Rig;
+	TWeakObjectPtr<UBSProgressionSubsystem> Progress;
+	FDelegateHandle ItemHandle;
+	/** Au moins une image du héros écoulée : ses PV de départ sont connus. */
+	float BaseMaxHealth = 0.f;
+	bool bHeroDown = false;
+
+	TArray<TWeakObjectPtr<ABSEnemyBase>> Enemies;
+	TWeakObjectPtr<ABSBossBase> Boss;
+	FString BossId;
+	float BossOrderDamage = 1.f;
+
+	double Accumulator = 0.0;
+	int32 Steps = 0;
+	TArray<FMarkEntry> Marks;
+	TArray<FBSMatchToast> Toasts;
+};

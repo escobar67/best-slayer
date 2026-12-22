@@ -1,0 +1,132 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "Data/BSGameDataTypes.h"
+#include "Hero/Common/BSHeroStats.h"
+#include "Match/BSMatchPlay.h"
+#include "BSMatchHeroRig.generated.h"
+
+class ACharacter;
+class UBSBrecheComponent;
+class UBSDemain9KitComponent;
+class UBSHeroCombatComponent;
+class UBSSevereKitComponent;
+class UCameraComponent;
+class USpringArmComponent;
+struct FBSBrecheHitInfo;
+struct FBSDemain9HitInfo;
+struct FBSHitPacket;
+struct FBSItemDef;
+struct FBSRosterHitInfo;
+
+/**
+ * Un même volant pour les quatre héros : entrées, jauges, réapparition, stats de Progression et caméra à l'épaule. Le
+ * contrôleur, le directeur et le HUD de la partie ne parlent qu'à lui et ignorent quel kit est dessous. Il ne décide
+ * rien du combat.
+ *
+ * Caméra : mêmes réglages que le Fantassin jouable (hero_controller.json, feedback.json > boss_fight_camera). Le
+ * Fantassin garde la sienne : le volant ne prend que celle qu'il a créée.
+ */
+UCLASS(ClassGroup = (BestSlayer))
+class BESTSLAYER_API UBSMatchHeroRig : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UBSMatchHeroRig();
+
+	/** À appeler dans le constructeur du personnage. bWithCamera faux : il a déjà sa caméra. */
+	static UBSMatchHeroRig* Build(ACharacter& Hero, FName InHeroId, bool bWithCamera);
+	/** Volant d'un pion ; nullptr s'il n'en a pas. */
+	static UBSMatchHeroRig* Of(const AActor* Actor);
+
+	/** Identifiant du jeu (severe, demain_9, breche, fantassin). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Best Slayer|Partie") FName HeroId;
+
+	// --- Entrées ----------------------------------------------------------------------------------------------------
+	void PressAttack();
+	void SetAttackHeld(bool bHeld);
+	void PressDash();
+	void PressJump();
+	void PressSkill();
+	void PressUltimate();
+	/** Direction voulue dans le monde, à plat, longueur ≤ 1. */
+	void SetMove(const FVector& WorldDir);
+	/** Regard de la caméra (degrés). */
+	void SetAim(float YawDeg, float PitchDeg);
+	/** Fin de partie : plus aucune entrée n'arrive au kit. */
+	void SetInputLocked(bool bLocked);
+
+	// --- Lecture (HUD, partie) --------------------------------------------------------------------------------------
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool IsReady() const;
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool IsDead() const;
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetHealth() const;
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetMaxHealth() const;
+	/** Part de recharge restante (1 = vient de partir, 0 = prêt) ; −1 : ce héros n'a pas la capacité. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetDashCooldown() const;
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetSkillCooldown() const;
+	/** Jauge d'ultime (0 à 1) ; −1 : pas d'ultime. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetUltimate() const;
+	/** Tangage de départ de la caméra (degrés). */
+	float GetStartPitchDeg() const { return CameraData.PitchDeg; }
+
+	/** Dégâts infligés, et PV perdus, depuis le dernier appel. */
+	int32 TakeDamageDealt();
+	int32 TakeHealthLost();
+
+	// --- Partie -----------------------------------------------------------------------------------------------------
+	/** Remet le héros en jeu, centre de capsule en Location : protection (s) et part des PV max. */
+	void Respawn(const FVector& Location, float InvulnerabilityS, float HealthRatio);
+
+	/** Vrai si ce kit accepte des modificateurs de stat par nom (Sévère, Demain-9). */
+	bool AcceptsStats() const;
+	/** Reporte dans le kit ce que Progression a posé (niveaux, objets, mutateurs). */
+	void SyncStats(const FBSHeroStats& Wanted);
+	/** Modificateur posé par la partie (série, pacte, anomalie) ; faux si le kit ne sait pas le porter. */
+	bool AddModifier(const FString& Stat, EBSStatLayer Layer, float Value, const FString& Source);
+	void RemoveModifiers(const FString& Source);
+	/** Objet pris : effet spécial (Sévère, Demain-9), ou objet entier (Brèche, qui lit loot_items.json). */
+	void TakeItem(const FBSItemDef& Item);
+
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+private:
+	/** Appelle Fn sur le kit présent. */
+	template <typename TFn> void WithKit(TFn&& Fn) const;
+	FVector CameraFeedback(const FRotator& View) const;
+	float DashFovKick() const;
+	void TickCamera(float Dt);
+	void UpdateBossFight(float Dt);
+	void HideNearCamera();
+	void HandleBrecheHit(const FBSBrecheHitInfo& Hit);
+	void HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage);
+	UFUNCTION() void HandleRosterHit(const FBSRosterHitInfo& Hit);
+	UFUNCTION() void HandleDemain9Hit(const FBSDemain9HitInfo& Hit);
+
+	TWeakObjectPtr<ACharacter> Body;
+	TWeakObjectPtr<UBSSevereKitComponent> Severe;
+	TWeakObjectPtr<UBSDemain9KitComponent> Demain9;
+	TWeakObjectPtr<UBSBrecheComponent> Breche;
+	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
+	TWeakObjectPtr<USpringArmComponent> Arm;
+	TWeakObjectPtr<UCameraComponent> Eye;
+	UPROPERTY() bool bOwnsCamera = false;
+
+	FBSCameraData CameraData;
+	/** Recul du combat de boss et cadrage rapproché : parts 0 à 1, lissées. */
+	float BossShare = 0.f;
+	float CloseShare = 0.f;
+	bool bHidden = false;
+	bool bInputLocked = false;
+
+	int32 DamageDealt = 0;
+	float LastHealth = -1.f;
+	float HealthLost = 0.f;
+	/** Ce que SyncStats a déjà posé. */
+	TArray<FBSMatchStatMod> Synced;
+	/** Exemplaires d'effets spéciaux portés (Sévère compte, Demain-9 empile par source). */
+	TMap<FString, int32> Specials;
+};
