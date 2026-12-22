@@ -13,6 +13,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Waves/BSWaveRules.h"
+#include "Waves/BSMatchFeed.h"
 
 namespace
 {
@@ -72,6 +73,10 @@ void ABSWaveDirector::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	StepMatch(DeltaSeconds);
+	if (UBSMatchFeed* Feed = bStarted ? UBSMatchFeed::Of(this) : nullptr)
+	{
+		Feed->SetCounts(GetAliveCount(), GetFinalWave(), GetCountdown());
+	}
 }
 
 void ABSWaveDirector::Enter(EBSMatchPhase NewPhase)
@@ -84,6 +89,10 @@ void ABSWaveDirector::Enter(EBSMatchPhase NewPhase)
 		FreezeCombat();
 	}
 	OnMatchPhaseChanged.Broadcast(Phase, CurrentWave);
+	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this))
+	{
+		Feed->SetPhase(Phase, CurrentWave);
+	}
 }
 
 void ABSWaveDirector::StepMatch(float Dt)
@@ -426,6 +435,10 @@ void ABSWaveDirector::StartBoss()
 	Boss = Spawned;
 	Enter(EBSMatchPhase::Boss);
 	OnBossSpawned.Broadcast(Spawned);
+	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this))
+	{
+		Feed->NotifyBoss(Spawned);
+	}
 }
 
 // --- Placement ------------------------------------------------------------------------------------------------------

@@ -12,6 +12,7 @@
 #include "BSAudioSubsystem.generated.h"
 
 class ABSBossBase;
+class UBSMatchFeed;
 class ABSEnemyBase;
 class UAudioComponent;
 class USoundAttenuation;
@@ -99,8 +100,9 @@ private:
 	UFUNCTION() void HandleOrbsReflected(int32 Count, FName SoundEvent);
 	UFUNCTION() void HandleEnemyPhase(ABSEnemyBase* Enemy, EBSEnemyPhase NewPhase);
 	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
-	UFUNCTION() void HandleMatchPhase(EBSMatchPhase NewPhase, int32 WaveNumber);
-	UFUNCTION() void HandleBossSpawned(ABSBossBase* SpawnedBoss);
+	void HandleMatchPhase(EBSMatchPhase NewPhase, int32 WaveNumber);
+	void HandleBossSpawned(ABSBossBase* SpawnedBoss);
+	void HandleHeroReturn();
 
 	// Lecture
 	void PlayResolved(const FString& EventId, bool bHasPos, const FVector& At);
@@ -169,7 +171,8 @@ private:
 	bool bMusicPaused = false;
 
 	TWeakObjectPtr<AActor> Hero;
-	TWeakObjectPtr<ABSWaveDirector> Director;
+	/** État de la partie, publié par le directeur, quel qu'il soit. */
+	TWeakObjectPtr<UBSMatchFeed> Feed;
 	TArray<TWeakObjectPtr<ABSBossBase>> Bosses;
 	TArray<uint8> BossLastState;
 	TWeakObjectPtr<ABSBossBase> CurrentBoss;
