@@ -266,6 +266,8 @@ public:
 	/** Stats d'un objet (`loot_items.json > items[i].stats` aplati) : couches de `stats.json > item_stat_map`. */
 	int32 ApplyItemStats(const FBSFlatJson& StatsJson, const TArray<FString>& Keys, const TArray<float>& Values,
 		const FString& Source);
+	/** Un seul modificateur (carte, niveau, pacte) ; faux si la stat est inconnue. Retiré par RemoveItem. */
+	bool AddStatModifier(const FString& Stat, EBSStatLayer Layer, float Value, const FString& Source);
 	void RemoveItem(const FString& Source);
 	/** Effet spécial d'objet (`special` : citadel_gravity, unique_guard_burst) ; Count ≤ 0 le retire. */
 	void SetSpecial(const FString& Special, int32 Count);
