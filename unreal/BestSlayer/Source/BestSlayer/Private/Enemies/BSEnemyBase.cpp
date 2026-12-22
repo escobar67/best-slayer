@@ -16,13 +16,13 @@
 
 namespace
 {
-	constexpr float StepSeconds = 1.f / BSEnemyRules::TicksPerSecond;
+	constexpr float EnemyBaseStepSeconds = 1.f / BSEnemyRules::TicksPerSecond;
 	/** Hauteur du buste pour les balayages (enemy_base.gd > sweep_heroes : 0,9 m). */
 	constexpr float ChestLiftCm = 90.f;
 	/** Pas d'IA rattrapés au plus par image (évite la spirale après un gel de l'image). */
-	constexpr int32 MaxStepsPerFrame = 8;
+	constexpr int32 EnemyBaseMaxStepsPerFrame = 8;
 
-	FVector Flat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
+	FVector EnemyBaseFlat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
 }
 
 ABSEnemyBase::ABSEnemyBase()
@@ -90,13 +90,13 @@ void ABSEnemyBase::Tick(float DeltaSeconds)
 	}
 	StepAccumulator += DeltaSeconds;
 	int32 Steps = 0;
-	while (StepAccumulator >= StepSeconds && Steps < MaxStepsPerFrame)
+	while (StepAccumulator >= EnemyBaseStepSeconds && Steps < EnemyBaseMaxStepsPerFrame)
 	{
-		StepAccumulator -= StepSeconds;
-		StepAI(StepSeconds);
+		StepAccumulator -= EnemyBaseStepSeconds;
+		StepAI(EnemyBaseStepSeconds);
 		++Steps;
 	}
-	if (Steps == MaxStepsPerFrame)
+	if (Steps == EnemyBaseMaxStepsPerFrame)
 	{
 		StepAccumulator = 0.f;
 	}
@@ -274,7 +274,7 @@ float ABSEnemyBase::PrepTime(float Base)
 
 void ABSEnemyBase::Face(const FVector& Dir, float Dt)
 {
-	const FVector D = Flat(Dir);
+	const FVector D = EnemyBaseFlat(Dir);
 	if (D.SizeSquared() < 1.f)
 	{
 		return;
@@ -288,12 +288,12 @@ void ABSEnemyBase::Face(const FVector& Dir, float Dt)
 
 FVector ABSEnemyBase::Forward() const
 {
-	return Flat(GetActorForwardVector()).GetSafeNormal();
+	return EnemyBaseFlat(GetActorForwardVector()).GetSafeNormal();
 }
 
 FVector ABSEnemyBase::TargetOffset() const
 {
-	return HasTarget() ? Flat(Target->GetActorLocation() - GetActorLocation()) : FVector::ZeroVector;
+	return HasTarget() ? EnemyBaseFlat(Target->GetActorLocation() - GetActorLocation()) : FVector::ZeroVector;
 }
 
 bool ABSEnemyBase::HasTarget() const
@@ -355,7 +355,7 @@ FVector ABSEnemyBase::Separation() const
 		{
 			continue;
 		}
-		const FVector Away = Flat(Here - Other->GetActorLocation());
+		const FVector Away = EnemyBaseFlat(Here - Other->GetActorLocation());
 		const float Dist = Away.Size();
 		if (Dist < MinDist && Dist > KINDA_SMALL_NUMBER)
 		{
@@ -368,7 +368,7 @@ FVector ABSEnemyBase::Separation() const
 
 void ABSEnemyBase::ApplyDesiredVelocity(const FVector& Desired, float Dt)
 {
-	DesiredVelocity = Flat(Desired);
+	DesiredVelocity = EnemyBaseFlat(Desired);
 }
 
 void ABSEnemyBase::SetTelegraph(float Amount)
@@ -521,7 +521,7 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 	Health -= Applied;
 
 	const float KR = Data.KnockbackResist;
-	const FVector Away = Flat(GetActorLocation() - From).GetSafeNormal();
+	const FVector Away = EnemyBaseFlat(GetActorLocation() - From).GetSafeNormal();
 	KnockbackVelocity = Away * BSUnits::Meters(KnockbackMS * (1.f - KR));
 
 	if (IsHero(Source) && KnockbackMS > 0.f)

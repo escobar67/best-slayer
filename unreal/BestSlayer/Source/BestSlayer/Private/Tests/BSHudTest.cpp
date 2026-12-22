@@ -12,7 +12,7 @@
 
 namespace
 {
-	constexpr float Frame = 1.f / 60.f;
+	constexpr float HudTestFrame = 1.f / 60.f;
 
 	FBSOfferCard Card(const TCHAR* Id, EBSRarity Rarity, std::initializer_list<const TCHAR*> Tokens)
 	{
@@ -48,19 +48,19 @@ BS_TEST(FBSHudTrailTest, "BestSlayer.Hud.Health.TrailHoldsThenFades")
 	FBSHudTuning T;
 	FBSHealthBarModel M;
 	M.Configure(T);
-	M.Update(100.f, 100.f, Frame);
+	M.Update(100.f, 100.f, HudTestFrame);
 	BS_FALSE("Pas de traînée à l'apparition", M.HasTrail());
-	M.Update(60.f, 100.f, Frame);
+	M.Update(60.f, 100.f, HudTestFrame);
 	BS_NEAR("Vie à 60 %", M.Ratio(), 0.6, 1e-5);
 	BS_NEAR("La traînée garde 100 %", M.TrailRatio(), 1.0, 1e-5);
-	BS_NEAR("Éclat du coup plein", M.HitFlash(), 1.0 - Frame / (T.TrailHold + T.TrailFade), 1e-4);
+	BS_NEAR("Éclat du coup plein", M.HitFlash(), 1.0 - HudTestFrame / (T.TrailHold + T.TrailFade), 1e-4);
 	// Pendant la tenue (0,15 s) la traînée ne bouge pas
-	for (int32 I = 0; I < 7; ++I) M.Update(60.f, 100.f, Frame);
+	for (int32 I = 0; I < 7; ++I) M.Update(60.f, 100.f, HudTestFrame);
 	BS_NEAR("Tenue", M.TrailRatio(), 1.0, 1e-5);
 	// Puis elle fond à vitesse écart / fondu : 0,4 en 0,4 s → rejoint la vie
-	for (int32 I = 0; I < 13; ++I) M.Update(60.f, 100.f, Frame);  // ≈ 0,2 s de fonte : à mi-chemin
+	for (int32 I = 0; I < 13; ++I) M.Update(60.f, 100.f, HudTestFrame);  // ≈ 0,2 s de fonte : à mi-chemin
 	BS_NEAR("Fond à vitesse écart / fondu", M.TrailRatio(), 0.8, 0.02);
-	for (int32 I = 0; I < 14; ++I) M.Update(60.f, 100.f, Frame);
+	for (int32 I = 0; I < 14; ++I) M.Update(60.f, 100.f, HudTestFrame);
 	BS_FALSE("Rejoint la vie", M.HasTrail());
 	BS_PASS;
 }
@@ -69,15 +69,15 @@ BS_TEST(FBSHudTrailStackTest, "BestSlayer.Hud.Health.SecondHitKeepsHighestTrail"
 {
 	FBSHealthBarModel M;
 	M.Configure(FBSHudTuning());
-	M.Update(100.f, 100.f, Frame);
-	M.Update(80.f, 100.f, Frame);
-	M.Update(50.f, 100.f, Frame);
+	M.Update(100.f, 100.f, HudTestFrame);
+	M.Update(80.f, 100.f, HudTestFrame);
+	M.Update(50.f, 100.f, HudTestFrame);
 	BS_NEAR("Deux coups : la traînée part du haut", M.TrailRatio(), 1.0, 1e-5);
 	// Un soin fait briller la barre ; la traînée encore au-dessus finit de fondre au lieu de disparaître d'un coup
-	M.Update(70.f, 100.f, Frame);
+	M.Update(70.f, 100.f, HudTestFrame);
 	BS_TRUE("Éclat de soin", M.HealFlash() > 0.9f);
 	BS_TRUE("Traînée au-dessus du soin gardée", M.HasTrail());
-	for (int32 I = 0; I < 60; ++I) M.Update(70.f, 100.f, Frame);
+	for (int32 I = 0; I < 60; ++I) M.Update(70.f, 100.f, HudTestFrame);
 	BS_FALSE("Puis fondue", M.HasTrail());
 	BS_PASS;
 }
@@ -86,14 +86,14 @@ BS_TEST(FBSHudMaxChangeTest, "BestSlayer.Hud.Health.MaxChangeIsNotAHit")
 {
 	FBSHealthBarModel M;
 	M.Configure(FBSHudTuning());
-	M.Update(54.f, 100.f, Frame);
-	M.Update(54.f, 120.f, Frame);  // carte « +20 PV max » : le ratio baisse mais aucun PV n'est perdu
+	M.Update(54.f, 100.f, HudTestFrame);
+	M.Update(54.f, 120.f, HudTestFrame);  // carte « +20 PV max » : le ratio baisse mais aucun PV n'est perdu
 	BS_FALSE("Pas de traînée", M.HasTrail());
 	BS_NEAR("Pas d'éclat", M.HitFlash(), 0.0, 1e-6);
 	BS_EQ("Aucun coup compté", M.HitSerial(), 0);
 	BS_EQ("54 / 120", M.ShownMax(), 120);
 	// Un coup reçu juste après se lit sur la nouvelle échelle
-	M.Update(30.f, 120.f, Frame);
+	M.Update(30.f, 120.f, HudTestFrame);
 	BS_NEAR("Traînée à l'ancienne vie", M.TrailRatio(), 54.0 / 120.0, 1e-4);
 	BS_EQ("Un coup", M.HitSerial(), 1);
 	BS_NEAR("24 PV perdus", M.LastHitAmount(), 24.0, 1e-3);
@@ -104,7 +104,7 @@ BS_TEST(FBSHudBurnTest, "BestSlayer.Hud.Health.SmallTicksDoNotFlicker")
 {
 	FBSHealthBarModel M;
 	M.Configure(FBSHudTuning());
-	M.Update(100.f, 100.f, Frame);
+	M.Update(100.f, 100.f, HudTestFrame);
 	// Brûlure : 0,05 PV par image (3 PV / s) : petites pertes additionnées, un éclat tous les 2 PV, pas à chaque image
 	float Hp = 100.f;
 	int32 Flashes = 0;
@@ -112,7 +112,7 @@ BS_TEST(FBSHudBurnTest, "BestSlayer.Hud.Health.SmallTicksDoNotFlicker")
 	for (int32 I = 0; I < 120; ++I)
 	{
 		Hp -= 0.05f;
-		M.Update(Hp, 100.f, Frame);
+		M.Update(Hp, 100.f, HudTestFrame);
 		if (M.HitSerial() != Last)
 		{
 			++Flashes;
@@ -129,14 +129,14 @@ BS_TEST(FBSHudLowPulseTest, "BestSlayer.Hud.Health.LowPulseStartsAtTrough")
 	FBSHudTuning T;
 	FBSHealthBarModel M;
 	M.Configure(T);
-	M.Update(100.f, 100.f, Frame);
+	M.Update(100.f, 100.f, HudTestFrame);
 	BS_NEAR("Pas de bord rouge à 100 %", M.LowPulse(), 0.0, 1e-6);
-	M.Update(20.f, 100.f, Frame);
+	M.Update(20.f, 100.f, HudTestFrame);
 	BS_TRUE("Vie basse", M.IsLow());
 	BS_NEAR("Bord rouge au creux en entrant", M.LowPulse(), T.PulseMin, 0.01);
-	for (int32 I = 0; I < 26; ++I) M.Update(20.f, 100.f, Frame);  // ≈ demi-période 0,45 s
+	for (int32 I = 0; I < 26; ++I) M.Update(20.f, 100.f, HudTestFrame);  // ≈ demi-période 0,45 s
 	BS_NEAR("Sommet à la demi-période", M.LowPulse(), T.PulseMax, 0.02);
-	M.Update(0.f, 100.f, Frame);
+	M.Update(0.f, 100.f, HudTestFrame);
 	BS_NEAR("Mort : plus de bord", M.LowPulse(), 0.0, 1e-6);
 	BS_TRUE("Mort", M.IsDead());
 	BS_PASS;
@@ -170,26 +170,26 @@ BS_TEST(FBSHudWaveBannerTest, "BestSlayer.Hud.Wave.BannerOnEachWaveAndBoss")
 	FBSHudTuning T;
 	FBSWaveHudModel M;
 	M.Configure(T);
-	M.Update(EBSHudPhase::Prep, 0, 3, 3.f, Frame);
+	M.Update(EBSHudPhase::Prep, 0, 3, 3.f, HudTestFrame);
 	BS_TRUE("Pas de bannière en préparation", M.Banner().Kind == EBSBannerKind::None);
-	M.Update(EBSHudPhase::Wave, 1, 3, -1.f, Frame);
+	M.Update(EBSHudPhase::Wave, 1, 3, -1.f, HudTestFrame);
 	BS_TRUE("VAGUE 1", M.Banner().Kind == EBSBannerKind::WaveStart && M.Banner().Wave == 1);
 	BS_TRUE("Apparition avec grossissement", M.Banner().Scale > 1.f);
 	BS_TRUE("La ligne brille au changement", M.LineFlash() > 0.9f);
-	for (int32 I = 0; I < 30; ++I) M.Update(EBSHudPhase::Wave, 1, 3, -1.f, Frame);
+	for (int32 I = 0; I < 30; ++I) M.Update(EBSHudPhase::Wave, 1, 3, -1.f, HudTestFrame);
 	BS_NEAR("Pleine après le pop", M.Banner().Alpha, 1.0, 1e-4);
 	BS_NEAR("Taille normale après le pop", M.Banner().Scale, 1.0, 1e-4);
-	for (int32 I = 0; I < 120; ++I) M.Update(EBSHudPhase::Wave, 1, 3, -1.f, Frame);
+	for (int32 I = 0; I < 120; ++I) M.Update(EBSHudPhase::Wave, 1, 3, -1.f, HudTestFrame);
 	BS_TRUE("Disparue après 2 s", M.Banner().Kind == EBSBannerKind::None);
-	M.Update(EBSHudPhase::Break, 1, 3, 8.f, Frame);
-	M.Update(EBSHudPhase::Wave, 3, 3, -1.f, Frame);
+	M.Update(EBSHudPhase::Break, 1, 3, 8.f, HudTestFrame);
+	M.Update(EBSHudPhase::Wave, 3, 3, -1.f, HudTestFrame);
 	BS_TRUE("Dernière vague annoncée", M.Banner().Kind == EBSBannerKind::LastWave);
-	M.Update(EBSHudPhase::Boss, 3, 3, -1.f, Frame);
+	M.Update(EBSHudPhase::Boss, 3, 3, -1.f, HudTestFrame);
 	BS_TRUE("Boss annoncé", M.Banner().Kind == EBSBannerKind::BossIncoming);
-	for (int32 I = 0; I < 150; ++I) M.Update(EBSHudPhase::Boss, 3, 3, -1.f, Frame);
+	for (int32 I = 0; I < 150; ++I) M.Update(EBSHudPhase::Boss, 3, 3, -1.f, HudTestFrame);
 	BS_TRUE("Bannière du boss : 3 s", M.Banner().Kind == EBSBannerKind::BossIncoming);
-	M.Update(EBSHudPhase::Victory, 3, 3, -1.f, Frame);
-	for (int32 I = 0; I < 600; ++I) M.Update(EBSHudPhase::Victory, 3, 3, -1.f, Frame);
+	M.Update(EBSHudPhase::Victory, 3, 3, -1.f, HudTestFrame);
+	for (int32 I = 0; I < 600; ++I) M.Update(EBSHudPhase::Victory, 3, 3, -1.f, HudTestFrame);
 	BS_TRUE("Victoire : la bannière reste", M.Banner().Kind == EBSBannerKind::Victory && M.Banner().Alpha > 0.99f);
 	BS_PASS;
 }
@@ -199,9 +199,9 @@ BS_TEST(FBSHudFadeTest, "BestSlayer.Hud.Wave.HudFadesUnderCards")
 	FBSHudTuning T;
 	FBSHudFadeModel F;
 	F.Configure(T);
-	for (int32 I = 0; I < 9; ++I) F.Update(true, Frame);   // 0,15 s
+	for (int32 I = 0; I < 9; ++I) F.Update(true, HudTestFrame);   // 0,15 s
 	BS_NEAR("Effacé en 0,15 s", F.Alpha(), 0.0, 1e-4);
-	for (int32 I = 0; I < 15; ++I) F.Update(false, Frame);  // 0,25 s
+	for (int32 I = 0; I < 15; ++I) F.Update(false, HudTestFrame);  // 0,25 s
 	BS_NEAR("Revenu en 0,25 s", F.Alpha(), 1.0, 1e-4);
 	BS_PASS;
 }
@@ -259,7 +259,7 @@ BS_TEST(FBSOfferLatchTest, "BestSlayer.Hud.Offer.UnlockIsLatched")
 	Q.Tick(0.4f);
 	BS_TRUE("Ouvert après 0,35 s de calme", Q.IsUnlocked());
 	Q.NotePress();
-	Q.Tick(Frame);
+	Q.Tick(HudTestFrame);
 	BS_TRUE("Un appui après l'ouverture ne referme pas", Q.IsUnlocked());
 	BS_NEAR("Jauge pleine", Q.LockProgress(), 1.0, 1e-6);
 	BS_PASS;
@@ -286,7 +286,7 @@ BS_TEST(FBSOfferQueueTest, "BestSlayer.Hud.Offer.QueueSelectionAndChoice")
 	BS_EQ("Gauche bornée", Q.MoveSelection(-1), 0);
 	BS_EQ("Droite", Q.MoveSelection(+1), 1);
 	BS_EQ("Droite bornée", (Q.MoveSelection(+1), Q.MoveSelection(+1)), 2);
-	for (int32 I = 0; I < 40; ++I) Q.Tick(Frame);  // 0,67 s
+	for (int32 I = 0; I < 40; ++I) Q.Tick(HudTestFrame);  // 0,67 s
 	BS_TRUE("Déverrouillé", Q.IsUnlocked());
 	BS_EQ("Choix accepté", Q.Choose(1), 1);
 	BS_FALSE("Fermée après le choix", Q.IsOpen());
@@ -301,7 +301,7 @@ BS_TEST(FBSOfferQueueTest, "BestSlayer.Hud.Offer.QueueSelectionAndChoice")
 	Q.Tick(1.6f);
 	Q.Choose(2);
 	BS_EQ("Série finie : compteur remis à zéro", Q.BatchTotal(), 0);
-	BS_NEAR("Durée moyenne des décisions", Q.AverageDecisionSeconds(), (40 * Frame + 1.6 + 1.6) / 3.0, 1e-4);
+	BS_NEAR("Durée moyenne des décisions", Q.AverageDecisionSeconds(), (40 * HudTestFrame + 1.6 + 1.6) / 3.0, 1e-4);
 	BS_PASS;
 }
 
@@ -309,14 +309,14 @@ BS_TEST(FBSOfferStickTest, "BestSlayer.Hud.Offer.StickStepsAndRepeats")
 {
 	FBSHudTuning T;
 	FBSStickStepper S;
-	BS_EQ("Geste à droite", S.Step(0.8f, Frame, T), 1);
+	BS_EQ("Geste à droite", S.Step(0.8f, HudTestFrame, T), 1);
 	int32 Moves = 0;
-	for (int32 I = 0; I < 23; ++I) Moves += S.Step(0.8f, Frame, T);  // 0,38 s : pas encore de répétition
+	for (int32 I = 0; I < 23; ++I) Moves += S.Step(0.8f, HudTestFrame, T);  // 0,38 s : pas encore de répétition
 	BS_EQ("Pas de répétition avant 0,4 s", Moves, 0);
-	for (int32 I = 0; I < 2; ++I) Moves += S.Step(0.8f, Frame, T);
+	for (int32 I = 0; I < 2; ++I) Moves += S.Step(0.8f, HudTestFrame, T);
 	BS_EQ("Répétition à 0,4 s", Moves, 1);
-	BS_EQ("Relâché sous le réarmement", S.Step(0.1f, Frame, T), 0);
-	BS_EQ("Nouveau geste à gauche", S.Step(-0.9f, Frame, T), -1);
+	BS_EQ("Relâché sous le réarmement", S.Step(0.1f, HudTestFrame, T), 0);
+	BS_EQ("Nouveau geste à gauche", S.Step(-0.9f, HudTestFrame, T), -1);
 	BS_PASS;
 }
 
@@ -337,18 +337,18 @@ BS_TEST(FBSBossBarTest, "BestSlayer.Hud.Boss.BarFillsTrailsAndPhases")
 	BS_TRUE("Se remplit", M.IsFilling() && M.Shown() > 0.5f && M.Shown() < 1.f);
 	M.Update(1000.f, 1000.f, 1.0f);
 	BS_NEAR("Pleine après 0,9 × 2 s", M.Shown(), 1.0, 1e-4);
-	M.Update(700.f, 1000.f, Frame);
+	M.Update(700.f, 1000.f, HudTestFrame);
 	BS_NEAR("Traînée tenue", M.TrailRatio(), 1.0, 1e-4);
 	BS_TRUE("Éclat de coup", M.HitFlash() > 0.8f);
-	for (int32 I = 0; I < 27; ++I) M.Update(700.f, 1000.f, Frame);  // 0,45 s de tenue
-	for (int32 I = 0; I < 40; ++I) M.Update(700.f, 1000.f, Frame);  // 0,3 de barre à 0,55 / s ≈ 0,55 s
+	for (int32 I = 0; I < 27; ++I) M.Update(700.f, 1000.f, HudTestFrame);  // 0,45 s de tenue
+	for (int32 I = 0; I < 40; ++I) M.Update(700.f, 1000.f, HudTestFrame);  // 0,3 de barre à 0,55 / s ≈ 0,55 s
 	BS_NEAR("Traînée descendue", M.TrailRatio(), 0.7, 0.01);
 	BS_EQ("Phase I", M.Phase(), 1);
-	M.Update(480.f, 1000.f, Frame);
+	M.Update(480.f, 1000.f, HudTestFrame);
 	BS_EQ("Marque franchie : phase II", M.Phase(), 2);
 	BS_TRUE("La marque éclate", M.MarkerBurst(0) > 0.9f);
 	BS_TRUE("« II »", FString(FBSBossBarModel::Roman(2)) == FString(TEXT("II")));
-	M.Update(200.f, 1000.f, Frame);
+	M.Update(200.f, 1000.f, HudTestFrame);
 	BS_TRUE("Vie basse du boss sous 25 %", M.IsLow());
 	BS_EQ("20 %", M.Percent(), 20);
 	BS_PASS;
@@ -381,10 +381,10 @@ BS_TEST(FBSBossRevealTest, "BestSlayer.Hud.Boss.HiddenUntilRevealThenStaggerAndP
 
 	FBSWaveHudModel W;
 	W.Configure(T);
-	W.Update(EBSHudPhase::Boss, 5, 5, -1.f, Frame);
+	W.Update(EBSHudPhase::Boss, 5, 5, -1.f, HudTestFrame);
 	W.ShowBossPhase(2);
 	BS_TRUE("Carte « PHASE II »", W.Banner().Kind == EBSBannerKind::BossPhase && W.Banner().Wave == 2);
-	for (int32 I = 0; I < 140; ++I) W.Update(EBSHudPhase::Boss, 5, 5, -1.f, Frame);
+	for (int32 I = 0; I < 140; ++I) W.Update(EBSHudPhase::Boss, 5, 5, -1.f, HudTestFrame);
 	BS_TRUE("Partie après phase_card_seconds", W.Banner().Kind == EBSBannerKind::None);
 	BS_PASS;
 }

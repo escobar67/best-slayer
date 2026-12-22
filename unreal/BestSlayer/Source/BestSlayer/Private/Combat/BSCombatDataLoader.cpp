@@ -8,17 +8,17 @@
 namespace
 {
 	/** Lecteur d'un objet JSON : chaque clé obligatoire absente ajoute une erreur « fichier > chemin : clé ». */
-	struct FReader
+	struct FCombatJsonReader
 	{
 		TSharedPtr<FJsonObject> Obj;
 		FString Where;
 		TArray<FString>* Errors;
 		bool bOk = true;
 
-		FReader Child(const TCHAR* Key)
+		FCombatJsonReader Child(const TCHAR* Key)
 		{
 			const TSharedPtr<FJsonObject>* Found = nullptr;
-			FReader Out{nullptr, Where + TEXT(" > ") + Key, Errors};
+			FCombatJsonReader Out{nullptr, Where + TEXT(" > ") + Key, Errors};
 			if (Obj.IsValid() && Obj->TryGetObjectField(Key, Found) && Found != nullptr && Found->IsValid())
 			{
 				Out.Obj = *Found;
@@ -127,9 +127,9 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 {
 	bool bOk = true;
 
-	FReader H{Hero, TEXT("heroes/<id>.json"), &OutErrors};
+	FCombatJsonReader H{Hero, TEXT("heroes/<id>.json"), &OutErrors};
 	{
-		FReader A = H.Child(TEXT("attack"));
+		FCombatJsonReader A = H.Child(TEXT("attack"));
 		A.Array(TEXT("combo_damage"), Out.ComboDamage);
 		A.Array(TEXT("combo_knockback"), Out.ComboKnockback);
 		A.Num(TEXT("range"), Out.Range);
@@ -143,7 +143,7 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		A.Num(TEXT("finisher_step_forward"), Out.FinisherStepForward);
 		bOk &= A.bOk;
 
-		FReader D = H.Child(TEXT("dash_attack"));
+		FCombatJsonReader D = H.Child(TEXT("dash_attack"));
 		D.Num(TEXT("damage"), Out.DashAttackDamage);
 		D.Num(TEXT("knockback"), Out.DashAttackKnockback);
 		D.Int(TEXT("strike_ticks"), Out.DashAttackStrikeTicks);
@@ -153,7 +153,7 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		D.Int(TEXT("window_ticks"), Out.DashAttackWindowTicks);
 		bOk &= D.bOk;
 
-		FReader P = H.Child(TEXT("plunge"));
+		FCombatJsonReader P = H.Child(TEXT("plunge"));
 		P.Num(TEXT("damage"), Out.PlungeDamage);
 		P.Num(TEXT("knockback"), Out.PlungeKnockback);
 		P.Num(TEXT("radius"), Out.PlungeRadius);
@@ -166,7 +166,7 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		P.Num(TEXT("stab_damage"), Out.PlungeStabDamage);
 		bOk &= P.bOk;
 
-		FReader Pause = H.Child(TEXT("combos")).Child(TEXT("pause_finisher"));
+		FCombatJsonReader Pause = H.Child(TEXT("combos")).Child(TEXT("pause_finisher"));
 		Pause.Int(TEXT("pause_min"), Out.PauseMinTicks);
 		Pause.Int(TEXT("pause_max"), Out.PauseMaxTicks);
 		Pause.Num(TEXT("damage_mult"), Out.PauseDamageMult);
@@ -174,7 +174,7 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		Pause.Num(TEXT("radius_mult"), Out.PauseRadiusMult);
 		bOk &= Pause.bOk;
 
-		FReader S = H.Child(TEXT("stats"));
+		FCombatJsonReader S = H.Child(TEXT("stats"));
 		S.Num(TEXT("move_speed"), Out.MoveSpeed);
 		S.Num(TEXT("dash_cooldown"), Out.DashCooldown);
 		S.Num(TEXT("max_health"), Out.MaxHealth);
@@ -183,9 +183,9 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		bOk &= H.bOk;
 	}
 
-	FReader C{Controller, TEXT("hero_controller.json"), &OutErrors};
+	FCombatJsonReader C{Controller, TEXT("hero_controller.json"), &OutErrors};
 	{
-		FReader D = C.Child(TEXT("dash"));
+		FCombatJsonReader D = C.Child(TEXT("dash"));
 		D.Num(TEXT("speed"), Out.DashSpeed);
 		D.Int(TEXT("duration_ticks"), Out.DashDurationTicks);
 		D.Num(TEXT("cooldown_mult_floor"), Out.DashCooldownMultFloor);
@@ -193,32 +193,32 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		D.Int(TEXT("air_dashes"), Out.AirDashes);
 		D.Num(TEXT("fov_lerp_k"), Out.DashFovLerpK);
 		bOk &= D.bOk;
-		FReader M = C.Child(TEXT("movement"));
+		FCombatJsonReader M = C.Child(TEXT("movement"));
 		M.Num(TEXT("acceleration"), Out.Acceleration);
 		M.Num(TEXT("turn_speed"), Out.TurnSpeed);
 		M.Num(TEXT("air_control"), Out.AirControl);
 		bOk &= M.bOk;
-		FReader J = C.Child(TEXT("jump"));
+		FCombatJsonReader J = C.Child(TEXT("jump"));
 		J.Num(TEXT("velocity"), Out.JumpVelocity);
 		J.Num(TEXT("gravity_multiplier"), Out.GravityMultiplier);
 		bOk &= J.bOk;
-		FReader I = C.Child(TEXT("input"));
+		FCombatJsonReader I = C.Child(TEXT("input"));
 		I.Num(TEXT("buffer_seconds"), Out.InputBufferSeconds);
 		bOk &= I.bOk;
-		FReader Assist = C.Child(TEXT("aim")).Child(TEXT("assist"));
+		FCombatJsonReader Assist = C.Child(TEXT("aim")).Child(TEXT("assist"));
 		Assist.Num(TEXT("melee_snap_deg"), Out.MeleeSnapDeg);
 		Assist.Num(TEXT("melee_snap_range_m"), Out.MeleeSnapRangeM);
 		bOk &= Assist.bOk;
-		FReader Aim = C.Child(TEXT("aim"));
+		FCombatJsonReader Aim = C.Child(TEXT("aim"));
 		Aim.Num(TEXT("origin_height"), Out.AimOriginHeight);
 		bOk &= Aim.bOk;
-		FReader Rd = C.Child(TEXT("read_dodge"));
+		FCombatJsonReader Rd = C.Child(TEXT("read_dodge"));
 		Rd.Bool(TEXT("enabled"), Out.bReadDodge);
 		Rd.Num(TEXT("refill_after_dash_seconds"), Out.ReadRefillAfterDashS);
 		Rd.Num(TEXT("empowered_seconds"), Out.ReadEmpoweredS);
 		Rd.Num(TEXT("damage_bonus"), Out.ReadDamageBonus);
 		bOk &= Rd.bOk;
-		FReader Sa = C.Child(TEXT("super_armor"));
+		FCombatJsonReader Sa = C.Child(TEXT("super_armor"));
 		Sa.Bool(TEXT("enabled"), Out.bSuperArmor);
 		Sa.Bool(TEXT("bosses_interrupt"), Out.bBossesInterrupt);
 		Sa.Strings(TEXT("interrupters"), Out.SuperArmorInterrupters);
@@ -226,9 +226,9 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		bOk &= C.bOk;
 	}
 
-	FReader F{Feedback, TEXT("feedback.json"), &OutErrors};
+	FCombatJsonReader F{Feedback, TEXT("feedback.json"), &OutErrors};
 	{
-		FReader Ms = F.Child(TEXT("hitstop_ms"));
+		FCombatJsonReader Ms = F.Child(TEXT("hitstop_ms"));
 		Ms.Int(TEXT("hit"), Out.HitstopHitMs);
 		Ms.Int(TEXT("heavy"), Out.HitstopHeavyMs);
 		Ms.Int(TEXT("crit"), Out.HitstopCritMs);
@@ -236,12 +236,12 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		Ms.Int(TEXT("hurt"), Out.HitstopHurtMs);
 		bOk &= Ms.bOk;
 		F.Int(TEXT("hitstop_budget_ms_per_s"), Out.HitstopBudgetMsPerS);
-		FReader Sh = F.Child(TEXT("shake"));
+		FCombatJsonReader Sh = F.Child(TEXT("shake"));
 		Sh.Num(TEXT("hit"), Out.ShakeHit);
 		Sh.Num(TEXT("crit"), Out.ShakeCrit);
 		Sh.Num(TEXT("finisher"), Out.ShakeFinisher);
 		Sh.Num(TEXT("hurt"), Out.ShakeHurt);
-		FReader K = Sh.Child(TEXT("kick"));
+		FCombatJsonReader K = Sh.Child(TEXT("kick"));
 		K.Num(TEXT("light_m"), Out.KickLightM);
 		K.Num(TEXT("crit_m"), Out.KickCritM);
 		K.Num(TEXT("finisher_m"), Out.KickFinisherM);
@@ -252,18 +252,18 @@ bool FBSCombatDataLoader::Parse(const TSharedPtr<FJsonObject>& Hero, const TShar
 		F.Num(TEXT("shake_max_roll_deg"), Out.ShakeMaxRollDeg);
 		F.Num(TEXT("shake_decay_per_s"), Out.ShakeDecayPerS);
 		F.Num(TEXT("dash_fov_kick"), Out.DashFovKickDeg);
-		FReader R = F.Child(TEXT("hitstop_return"));
+		FCombatJsonReader R = F.Child(TEXT("hitstop_return"));
 		R.Num(TEXT("s"), Out.HitstopReturnS);
 		R.Num(TEXT("max_m"), Out.HitstopReturnMaxM);
-		FReader Fr = F.Child(TEXT("hitstop_freeze"));
+		FCombatJsonReader Fr = F.Child(TEXT("hitstop_freeze"));
 		Fr.Num(TEXT("shake_m"), Out.FreezeShakeM);
 		Fr.Num(TEXT("shake_hz"), Out.FreezeShakeHz);
 		bOk &= R.bOk && Fr.bOk && F.bOk;
 	}
 
-	FReader St{Stats, TEXT("stats.json"), &OutErrors};
+	FCombatJsonReader St{Stats, TEXT("stats.json"), &OutErrors};
 	{
-		FReader All = St.Child(TEXT("stats"));
+		FCombatJsonReader All = St.Child(TEXT("stats"));
 		All.Child(TEXT("attack_speed_mult")).Num(TEXT("base"), Out.AttackSpeed);
 		All.Child(TEXT("crit_chance")).Num(TEXT("base"), Out.CritChance);
 		All.Child(TEXT("crit_damage")).Num(TEXT("base"), Out.CritDamage);

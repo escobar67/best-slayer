@@ -4,6 +4,7 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
 #include "Game/BSGameMode.h"
 #include "Game/BSPlayableHero.h"
 #include "InputAction.h"
