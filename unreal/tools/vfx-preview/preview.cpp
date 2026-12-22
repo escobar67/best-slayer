@@ -1,0 +1,324 @@
+// Aperçu cloud des effets de Vfx/ : joue les vraies recettes et dessine leurs maillages avec un petit rendu logiciel
+// (même calcul que les matériaux de setup_vfx_materials.py, éclairage et bloom approchés). Ce n'est PAS une capture Unreal.
+// Compilé et lancé par preview.sh.
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <functional>
+#include <string>
+#include <vector>
+#include "BSVfxTestData.h"
+#include "Vfx/BSVfxRecipes.h"
+
+using namespace BSVfxRecipes;
+
+namespace
+{
+	const int W = 960, H = 540;
+	struct Px { float R = 0, G = 0, B = 0; };
+	std::vector<Px> Img;
+	std::vector<float> Depth;
+	FVector Cam(-560, 60, 330), Fwd, Right, Up;
+	float Focal = 0.f;
+	float TimeS = 0.f;
+	float GainK = 8.f;
+	std::vector<FBSVfxLight> Lights;
+
+	float Fract(float X) { return X - std::floor(X); }
+	float Rnd(float X, float Y) { return Fract(std::sin(X * 12.9898f + Y * 78.233f) * 43758.5453f); }
+	float Value(float X, float Y)
+	{
+		const float Ix = std::floor(X), Iy = std::floor(Y);
+		float Fx = X - Ix, Fy = Y - Iy;
+		Fx = Fx * Fx * (3 - 2 * Fx);
+		Fy = Fy * Fy * (3 - 2 * Fy);
+		const float A = Rnd(Ix, Iy), B = Rnd(Ix + 1, Iy), C = Rnd(Ix, Iy + 1), D = Rnd(Ix + 1, Iy + 1);
+		return (A + (B - A) * Fx) + ((C + (D - C) * Fx) - (A + (B - A) * Fx)) * Fy;
+	}
+	float Fbm(float X, float Y) { return 0.65f * Value(X, Y) + 0.35f * Value(X * 2.3f + 5.1f, Y * 2.3f + 1.7f); }
+	float Sat(float X) { return X < 0 ? 0 : X > 1 ? 1 : X; }
+	float Smooth(float A, float B, float X) { const float T = Sat((X - A) / (B - A)); return T * T * (3 - 2 * T); }
+
+	void Look(const FVector& At)
+	{
+		Fwd = (At - Cam).GetSafeNormal();
+		Right = FVector::CrossProduct(FVector(0, 0, 1), Fwd).GetSafeNormal();
+		Up = FVector::CrossProduct(Fwd, Right);
+		Focal = (W * 0.5f) / std::tan(80.f * 0.5f * 3.14159f / 180.f);
+	}
+
+	struct V { FVector P; FLinearColor C; float U = 0, T = 0; };
+
+	Px Lit(const FVector& P, const FVector& N, const FLinearColor& Base)
+	{
+		const FVector Sun = FVector(-0.35, -0.5, 0.8).GetSafeNormal();
+		const float K = 0.35f + 0.9f * Sat(static_cast<float>(FVector::DotProduct(N, Sun)));
+		Px O{Base.R * K, Base.G * K, Base.B * K};
+		for (const FBSVfxLight& L : Lights)
+		{
+			const float E = L.Now();
+			const FVector To = L.At - P;
+			const float D = static_cast<float>(To.Size());
+			if (E <= 0 || D > L.RangeCm || D < 0.1f) { continue; }
+			const float Fall = (1 - D / L.RangeCm) * (1 - D / L.RangeCm) * (0.25f + 0.75f * Sat(static_cast<float>(FVector::DotProduct(N, To / D)))) * E * 1.4f;
+			O.R += Base.R * L.Color.R * Fall;
+			O.G += Base.G * L.Color.G * Fall;
+			O.B += Base.B * L.Color.B * Fall;
+		}
+		return O;
+	}
+
+	enum EMode { Solid, Glow, Dust };
+
+	void Tri(const V& A, const V& B, const V& C, EMode Mode)
+	{
+		const V In[3] = {A, B, C};
+		float Z[3], X[3], Y[3];
+		for (int I = 0; I < 3; ++I)
+		{
+			const FVector D = In[I].P - Cam;
+			Z[I] = static_cast<float>(FVector::DotProduct(D, Fwd));
+			if (Z[I] < 15.f) { return; }
+			X[I] = W * 0.5f + Focal * static_cast<float>(FVector::DotProduct(D, Right)) / Z[I];
+			Y[I] = H * 0.5f - Focal * static_cast<float>(FVector::DotProduct(D, Up)) / Z[I];
+		}
+		const float Area = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]);
+		if (std::fabs(Area) < 1e-6f) { return; }
+		const int X0 = std::max(0, static_cast<int>(std::floor(std::min({X[0], X[1], X[2]}))));
+		const int X1 = std::min(W - 1, static_cast<int>(std::ceil(std::max({X[0], X[1], X[2]}))));
+		const int Y0 = std::max(0, static_cast<int>(std::floor(std::min({Y[0], Y[1], Y[2]}))));
+		const int Y1 = std::min(H - 1, static_cast<int>(std::ceil(std::max({Y[0], Y[1], Y[2]}))));
+		FVector N = FVector::CrossProduct(In[1].P - In[0].P, In[2].P - In[0].P).GetSafeNormal();
+		if (FVector::DotProduct(N, Cam - In[0].P) < 0) { N = N * -1.0; }
+		for (int Yy = Y0; Yy <= Y1; ++Yy)
+		{
+			for (int Xx = X0; Xx <= X1; ++Xx)
+			{
+				float Cover = 0, W0 = 0, W1 = 0, W2 = 0;
+				for (int S = 0; S < 4; ++S)
+				{
+					const float Sx = Xx + 0.25f + 0.5f * (S & 1), Sy = Yy + 0.25f + 0.5f * (S >> 1);
+					const float B1 = ((Sx - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Sy - Y[0])) / Area;
+					const float B2 = ((X[1] - X[0]) * (Sy - Y[0]) - (Sx - X[0]) * (Y[1] - Y[0])) / Area;
+					const float B0 = 1 - B1 - B2;
+					if (B0 >= 0 && B1 >= 0 && B2 >= 0) { Cover += 0.25f; W0 += B0; W1 += B1; W2 += B2; }
+				}
+				if (Cover <= 0) { continue; }
+				const float K = 0.25f / Cover;
+				W0 *= K; W1 *= K; W2 *= K;
+				const float Dz = 1 / (W0 / Z[0] + W1 / Z[1] + W2 / Z[2]);
+				float& Dp = Depth[Yy * W + Xx];
+				if (Dz > Dp) { continue; }
+				const float P0 = W0 / Z[0] * Dz, P1 = W1 / Z[1] * Dz, P2 = W2 / Z[2] * Dz;
+				const FLinearColor Co(P0 * A.C.R + P1 * B.C.R + P2 * C.C.R, P0 * A.C.G + P1 * B.C.G + P2 * C.C.G,
+					P0 * A.C.B + P1 * B.C.B + P2 * C.C.B, P0 * A.C.A + P1 * B.C.A + P2 * C.C.A);
+				const float U = P0 * A.U + P1 * B.U + P2 * C.U, T = P0 * A.T + P1 * B.T + P2 * C.T;
+				const FVector P = In[0].P * P0 + In[1].P * P1 + In[2].P * P2;
+				Px& O = Img[Yy * W + Xx];
+				if (Mode == Solid)
+				{
+					const Px L = Lit(P, N, Co);
+					if (Cover > 0.6f) { Dp = Dz; }
+					O.R += (L.R - O.R) * Cover; O.G += (L.G - O.G) * Cover; O.B += (L.B - O.B) * Cover;
+				}
+				else if (Mode == Glow)
+				{
+					// = GLOW_CODE de setup_vfx_materials.py
+					float M = 1;
+					if (T >= 0)
+					{
+						const float Cell = std::floor(T / 10), Vv = T - Cell * 10;
+						const float Nn = Fbm(U * 1.7f + Cell * 7.3f, Vv * 5.f - TimeS * 3.2f + Cell * 3.1f);
+						M = Smooth(0.f, 0.4f, (1 - std::fabs(U)) + (Nn - 0.5f) * 1.1f) * (0.35f + 1.1f * Smooth(0.25f, 0.75f, Nn));
+					}
+					const float E = Co.A * GainK * M * Cover * (0.35f + 0.65f * Sat((Dp - Dz) / 12.f));
+					O.R += Co.R * E; O.G += Co.G * E; O.B += Co.B * E;
+				}
+				else
+				{
+					// = DUST_CODE de setup_vfx_materials.py
+					const float Cell = std::floor(T / 10);
+					const float Pu = U * 2 - 1, Pv = (T - Cell * 10) * 2 - 1;
+					const float Nn = Fbm(Pu * 1.6f + Cell * 5.7f, Pv * 1.6f + Cell * 2.9f + TimeS * 0.25f);
+					const float R = std::sqrt(Pu * Pu + Pv * Pv);
+					const float Mask = Smooth(0.f, 0.75f, 1 - R + (Nn - 0.5f) * 0.9f) * (1.f - Smooth(0.8f, 1.f, R)) * (0.55f + 0.7f * Nn);
+					const float Al = Sat(Co.A * Mask * Sat((Dp - Dz) / 45.f)) * Cover;
+					const Px L = Lit(P, FVector(0, 0, 1), Co);
+					O.R += (L.R - O.R) * Al; O.G += (L.G - O.G) * Al; O.B += (L.B - O.B) * Al;
+				}
+			}
+		}
+	}
+
+	void Box(const FVector& C, float Sx, float Sy, float Z0, float Z1, const FLinearColor& Col)
+	{
+		FVector P[8];
+		for (int I = 0; I < 8; ++I) { P[I] = FVector(C.X + ((I & 1) ? Sx : -Sx), C.Y + ((I & 2) ? Sy : -Sy), C.Z + ((I & 4) ? Z1 : Z0)); }
+		const int F[6][4] = {{0, 1, 3, 2}, {4, 5, 7, 6}, {0, 1, 5, 4}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 3, 7, 5}};
+		for (const auto& Q : F)
+		{
+			const V A{P[Q[0]], Col}, B{P[Q[1]], Col}, D{P[Q[2]], Col}, E{P[Q[3]], Col};
+			Tri(A, B, D, Solid);
+			Tri(A, D, E, Solid);
+		}
+	}
+
+	void DrawMesh(const FBSVfxMesh& M, EMode Mode)
+	{
+		for (int I = 0; I + 2 < M.Triangles.Num(); I += 3)
+		{
+			V T[3];
+			for (int K = 0; K < 3; ++K)
+			{
+				const int J = M.Triangles[I + K];
+				T[K] = V{M.Vertices[J], M.Colors[J], static_cast<float>(M.UVs[J].X), static_cast<float>(M.UVs[J].Y)};
+			}
+			Tri(T[0], T[1], T[2], Mode);
+		}
+	}
+
+	void Render(const FBSVfxSim& S, const char* Path)
+	{
+		Img.assign(W * H, Px{0.02f, 0.022f, 0.03f});
+		Depth.assign(W * H, 1.0e9f);
+		Lights.clear();
+		TArray<FBSVfxLight> Zones;
+		S.ZoneLights(Zones);
+		for (const FBSVfxLight& L : S.GetLights()) { Lights.push_back(L); }
+		for (FBSVfxLight L : Zones) { L.Age = 0.0001f; L.Rise = 0.f; Lights.push_back(L); }
+		// Sol de dalles sombres de 2 m, assombri par les marques d'impact
+		for (int Yi = -12; Yi < 12; ++Yi)
+		{
+			for (int Xi = -4; Xi < 20; ++Xi)
+			{
+				for (int Sub = 0; Sub < 16; ++Sub)
+				{
+					const float X0 = Xi * 100.f + (Sub % 4) * 25.f, Y0 = Yi * 100.f + (Sub / 4) * 25.f;
+					const bool bJoint = (Xi % 2 == 0 && Sub % 4 == 0) || (Yi % 2 == 0 && Sub / 4 == 0);
+					const float Tone = 0.055f + 0.02f * Rnd(std::floor(Xi / 2.f), std::floor(Yi / 2.f)) - (bJoint ? 0.02f : 0.f);
+					FLinearColor C(Tone, Tone * 0.97f, Tone * 0.95f);
+					for (const FBSVfxCrater& K : S.GetCraters())
+					{
+						const float D = static_cast<float>((FVector(X0 + 12, Y0 + 12, 0) - FVector(K.At.X, K.At.Y, 0)).Size()) / K.RadiusCm;
+						const float M = (1.f - Smooth(0.35f, 0.95f, D + (Fbm(X0 * 0.02f, Y0 * 0.02f) - 0.5f) * 0.7f)) * K.Opacity();
+						C.R += (K.Color.R - C.R) * M; C.G += (K.Color.G - C.G) * M; C.B += (K.Color.B - C.B) * M;
+					}
+					const V A{FVector(X0, Y0, 0), C}, B{FVector(X0 + 25, Y0, 0), C}, D{FVector(X0 + 25, Y0 + 25, 0), C}, E{FVector(X0, Y0 + 25, 0), C};
+					Tri(A, B, D, Solid);
+					Tri(A, D, E, Solid);
+				}
+			}
+		}
+		// Mannequin de 1,80 m à l'origine : l'échelle du héros
+		const FLinearColor Body(0.12f, 0.14f, 0.17f);
+		Box(FVector(0, 0, 0), 14, 22, 0, 90, Body);
+		Box(FVector(0, 0, 0), 16, 28, 90, 150, Body);
+		Box(FVector(0, 0, 0), 12, 12, 152, 180, Body);
+		FBSVfxMesh G, D, So;
+		S.Build(Cam, G, D, So);
+		DrawMesh(So, Solid);
+		DrawMesh(D, Dust);
+		DrawMesh(G, Glow);
+		if (FILE* F = std::fopen(Path, "wb"))
+		{
+			std::fwrite(Img.data(), sizeof(Px), Img.size(), F);
+			std::fclose(F);
+		}
+	}
+}
+
+int main(int Argc, char** Argv)
+{
+	const std::string Out = Argc > 1 ? Argv[1] : ".";
+	const std::string Only = Argc > 2 ? Argv[2] : "";
+	FBSVfxSources Src;
+	FBSVfxConfig C;
+	TArray<FString> E;
+	if (!BSVfxTestData::LoadAll(Src) || !C.Load(Src, E))
+	{
+		std::printf("données illisibles\n");
+		return 1;
+	}
+	GainK = C.Gain;
+	const FBSVfxSignature L = C.SignatureOf(TEXT("contremaitre"));
+	const FVector F(1, 0, 0), Z0(0, 0, 0), Boss(420, 0, 0);
+	float Drip = 0.f;
+	struct Shot
+	{
+		std::string Name;
+		std::vector<float> Times;
+		std::function<void(FBSVfxSim&)> Go;
+		std::function<void(FBSVfxSim&, float)> Each;
+	};
+	const std::vector<Shot> Shots = {
+		{"boss_disc", {.03f, .12f, .3f, .7f}, [&](FBSVfxSim& S) { BossDisc(S, C, L, Boss, 350.f, true); }, {}},
+		{"boss_sector", {.03f, .12f, .3f, .6f}, [&](FBSVfxSim& S) { BossSector(S, C, L, Boss, FVector(-1, 0, 0), 450.f, 100.f); }, {}},
+		{"boss_rect", {.03f, .12f, .3f, .6f}, [&](FBSVfxSim& S) { BossRect(S, C, L, FVector(700, 200, 0), FVector(-1, -.3, 0), 700.f, 250.f); }, {}},
+		{"boss_wave", {.1f, .35f, .6f, .85f}, [&](FBSVfxSim& S) { S.StartWave(MakeWave(C, L, 1, FVector(600, 0, 0), 100.f, 1300.f, 1.2f, 110.f, 45.f)); }, {}},
+		{"furnace", {.2f, .5f, .9f, 1.6f}, [&](FBSVfxSim& S) { for (int I = -1; I <= 1; ++I) { FurnaceLane(S, C, L, 5 + I, FVector(800, 0, 0), FVector(-1, .45 * I, 0), 150.f, 900.f, 160.f, .7f); } }, {}},
+		{"ram_start", {.05f, .15f, .35f, .7f}, [&](FBSVfxSim& S) { RamStart(S, C, L, Boss, FVector(-.4, 1, 0), 120.f); }, {}},
+		{"wall_crash", {.03f, .12f, .3f, .6f}, [&](FBSVfxSim& S) { WallCrash(S, C, L, FVector(600, 0, 120), FVector(-1, 0, 0), 0.f); }, {}},
+		{"petard", {.03f, .1f, .2f, .4f}, [&](FBSVfxSim& S) { PetardExplosion(S, C, FVector(400, 0, 60), 0.f, 250.f); }, {}},
+		{"tank_slam", {.03f, .12f, .3f, .6f}, [&](FBSVfxSim& S) { TankSlam(S, C, FVector(450, 0, 0), FVector(-1, 0, 0), 300.f, 60.f); }, {}},
+		{"orb", {.15f, .3f, .5f, .56f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			if (T < .5f) { OrbFlight(S, C, 4, FVector(900 - T * 1300, 150 - T * 200, 110), FVector(-1, -.15, 0), false, 22.f, Drip); }
+			else if (T < .517f) { OrbPop(S, C, FVector(250, 50, 110), FVector(-1, -.15, 0), false, true); } }},
+		{"fantassin_dash", {.05f, .12f, .25f, .45f}, [&](FBSVfxSim& S) { FantassinDash(S, C, Z0, FVector(.4, 1, 0), 400.f); }, {}},
+		{"fantassin_thrust", {.04f, .1f, .2f, .3f}, [&](FBSVfxSim& S) { FantassinThrust(S, C, Z0, F, 400.f); }, {}},
+		{"fantassin_finisher", {.03f, .1f, .25f, .5f}, [&](FBSVfxSim& S) { FantassinFinisher(S, C, Z0, F, 320.f); }, {}},
+		{"fantassin_plunge", {.05f, .12f, .25f, .5f}, [&](FBSVfxSim& S) { FantassinPlungeLand(S, C, Z0, FVector(60, 0, 0), 300.f); }, {}},
+		{"severe_eruption", {.06f, .15f, .3f, .55f}, [&](FBSVfxSim& S) { SevereEruption(S, C, FVector(400, 0, 0), 250.f, 1.f); }, {}},
+		{"severe_seal", {.3f, .8f, .9f, 1.4f}, [&](FBSVfxSim& S) { S.StartZone(SevereSeal(C, 5, FVector(350, 0, 0), 300.f)); }, [&](FBSVfxSim& S, float T) {
+			if (T > .8f && T < .817f) { SevereSealPulse(S, C, 5, FVector(350, 0, 0), 300.f); } }},
+		{"severe_split", {.04f, .1f, .2f, .35f}, [&](FBSVfxSim& S) { SevereCast(S, C, Z0, F, true); SevereSplit(S, C, FVector(350, 0, 100), F); }, {}},
+		{"severe_crown", {.15f, .4f, .6f, .75f}, [&](FBSVfxSim& S) { SevereCrown(S, C, Z0, F, .6f); }, {}},
+		{"severe_wave", {.08f, .2f, .4f, .6f}, [&](FBSVfxSim& S) { SevereWave(S, C, Z0, F, 1000.f, 40.f, .4f, false); }, {}},
+		{"severe_fan", {.04f, .1f, .18f, .28f}, [&](FBSVfxSim& S) { SevereFan(S, C, FVector(40, 0, 120), F, 1.f, 6); }, {}},
+		{"severe_crescents", {.1f, .3f, .5f, .7f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			SevereCrescent(S, C, 21, FVector(80 + T * 900, 120, 110), F, 1.f, true, false, T);
+			SevereCrescent(S, C, 22, FVector(80 + T * 900, -140, 110), F, 1.f, true, true, T);
+			SevereCrescent(S, C, 23, FVector(-20, 90, 120), FVector(-.2, 1, 0), 1.f, false, false, T);
+			SevereBolt(S, C, 24, FVector(60 + T * 1100, 0, 100), F); }},
+		{"severe_comet", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { SevereComet(S, C, Z0, FVector(.5, 1, 0), 450.f); }, {}},
+		{"breche_swing", {.03f, .08f, .15f, .25f}, [&](FBSVfxSim& S) { BrecheSwing(S, C, Z0, F, 2); }, {}},
+		{"breche_wave", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BrecheWave(S, C, Z0, F, 500.f, .35f, 1.f); }, {}},
+		{"breche_line", {.08f, .2f, .35f, .6f}, [&](FBSVfxSim& S) { BrecheLine(S, C, Z0, F, 900.f, 200.f); }, {}},
+		{"breche_guard", {.1f, .52f, .58f, .7f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			BrecheGuard(S, C, Z0, F, .6f);
+			if (T > .5f && T < .517f) { BrecheGuardHit(S, C, Z0, F, true); } }},
+		{"breche_ram", {.05f, .12f, .2f, .35f}, [&](FBSVfxSim& S) { BrecheRam(S, C, Z0, F); BrecheLaunch(S, C, FVector(0, 200, 0), F, true); }, {}},
+		{"breche_citadel", {.15f, .35f, .55f, .8f}, [&](FBSVfxSim& S) { BrecheCitadelRise(S, C, Z0, F, .7f); }, {}},
+		{"demain_kick", {.03f, .08f, .14f, .22f}, [&](FBSVfxSim& S) { DemainKick(S, C, Z0, F, 2, true); }, {}},
+		{"demain_thrust", {.03f, .08f, .16f, .25f}, [&](FBSVfxSim& S) { DemainThrust(S, C, Z0, F, 0.f); }, {}},
+		{"demain_echo", {.04f, .1f, .2f, .35f}, [&](FBSVfxSim& S) { DemainEcho(S, C, FVector(350, 0, 0), F, 250.f); DemainMark(S, C, FVector(350, 0, 210)); }, {}},
+		{"demain_dive", {.05f, .12f, .25f, .35f}, [&](FBSVfxSim& S) { DemainDive(S, C, FVector(250, 0, 0), 300.f, true); }, {}},
+		{"demain_ult", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { DemainUltimate(S, C, FVector(300, 0, 0), 500.f); }, {}},
+		{"demain_step", {.04f, .1f, .16f, .3f}, [&](FBSVfxSim& S) { DemainStep(S, C, FVector(0, -250, 0), FVector(100, 200, 0)); }, {}},
+	};
+	Look(FVector(250, 0, 90));
+	const int Shard = Argc > 3 ? std::atoi(Argv[3]) : 0, ShardCount = Argc > 4 ? std::atoi(Argv[4]) : 1;
+	for (int Index = 0; Index < static_cast<int>(Shots.size()); ++Index)
+	{
+		const Shot& Sh = Shots[Index];
+		if (Index % ShardCount != Shard || (!Only.empty() && Sh.Name.find(Only) == std::string::npos)) { continue; }
+		const std::string File = Out + "/" + (Index < 10 ? "0" : "") + std::to_string(Index) + "_" + Sh.Name + "_";
+		FBSVfxSim S;
+		S.Budget = C.Budget;
+		Sh.Go(S);
+		size_t Next = 0;
+		for (int I = 1; Next < Sh.Times.size(); ++I)
+		{
+			TimeS = static_cast<float>(I) / 60.f;
+			S.BeginFrame();
+			if (Sh.Each) { Sh.Each(S, TimeS); }
+			S.Step(1.f / 60.f);
+			if (TimeS + 0.001f >= Sh.Times[Next])
+			{
+				Render(S, (File + std::to_string(Next) + ".raw").c_str());
+				++Next;
+			}
+		}
+	}
+	return 0;
+}

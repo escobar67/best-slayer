@@ -1,0 +1,412 @@
+// Effets visuels (Vfx/) : logique pure sur les vraies données. Cloud : unreal/tools/cloud-tests/run.sh vfx.
+
+#include "BSTestMacros.h"
+#include "BSVfxTestData.h"
+#include "Vfx/BSVfxFeedback.h"
+#include "Vfx/BSVfxRecipes.h"
+#include "Vfx/BSVfxSim.h"
+
+namespace BSVfxTestKit
+{
+	const FVector Fwd(1, 0, 0);
+	const FVector Zero(0, 0, 0);
+
+	bool Config(FBSVfxConfig& C, const FBSDangerPalette* Palette = nullptr, EBSColorblindMode Mode = EBSColorblindMode::None)
+	{
+		FBSVfxSources S;
+		TArray<FString> Errors;
+		return BSVfxTestData::LoadAll(S) && C.Load(S, Errors, Palette, Mode) && Errors.Num() == 0;
+	}
+
+	FBSVfxSim Sim(const FBSVfxConfig& C)
+	{
+		FBSVfxSim S;
+		S.Budget = C.Budget;
+		return S;
+	}
+
+	void Run(FBSVfxSim& S, float Seconds)
+	{
+		for (float T = 0.f; T < Seconds; T += 1.f / 60.f)
+		{
+			S.BeginFrame();
+			S.Step(1.f / 60.f);
+		}
+	}
+
+	bool Finite(const FBSVfxMesh& M)
+	{
+		for (const FVector& V : M.Vertices)
+		{
+			if (!(FMath::Abs(V.X) < 1.0e6) || !(FMath::Abs(V.Y) < 1.0e6) || !(FMath::Abs(V.Z) < 1.0e6))
+			{
+				return false;
+			}
+		}
+		return M.Vertices.Num() == M.Colors.Num() && M.Vertices.Num() == M.UVs.Num() && M.Triangles.Num() % 3 == 0;
+	}
+
+	/** Joue toutes les recettes, une par numéro ; faux quand il n'y en a plus. */
+	bool Play(int32 N, FBSVfxSim& S, const FBSVfxConfig& C)
+	{
+		using namespace BSVfxRecipes;
+		const FBSVfxSignature& L = C.SignatureOf(TEXT("contremaitre"));
+		const FVector P(0, 0, 100);
+		float Drip = 0.f;
+		switch (N)
+		{
+		case 0: BossDisc(S, C, L, Zero, 400.f, true); return true;
+		case 1: BossSector(S, C, L, Zero, Fwd, 500.f, 90.f); return true;
+		case 2: BossRect(S, C, L, Zero, Fwd, 900.f, 300.f); return true;
+		case 3: WallCrash(S, C, L, P, Fwd, 0.f); return true;
+		case 4: S.StartWave(MakeWave(C, L, 1, Zero, 100.f, 1200.f, 0.8f, 120.f, 50.f)); return true;
+		case 5: RamStart(S, C, L, Zero, Fwd, 150.f); return true;
+		case 6: FurnaceLane(S, C, L, 1, Zero, Fwd, 150.f, 900.f, 200.f, 0.6f); return true;
+		case 7: PetardExplosion(S, C, P, 0.f, 300.f); return true;
+		case 8: TankSlam(S, C, Zero, Fwd, 350.f, 60.f); return true;
+		case 9: OrbFlight(S, C, 3, P, Fwd, false, 200.f, Drip); return true;
+		case 10: OrbPop(S, C, P, Fwd, false, true); return true;
+		case 11: OrbReflect(S, C, P, Fwd); return true;
+		case 12: FantassinDash(S, C, Zero, Fwd, 450.f); return true;
+		case 13: FantassinThrust(S, C, Zero, Fwd, 350.f); return true;
+		case 14: FantassinFinisher(S, C, Zero, Fwd, 300.f); return true;
+		case 15: FantassinMoulinet(S, C, Zero, 300.f); return true;
+		case 16: FantassinPlungeDive(S, C, Zero, Fwd); return true;
+		case 17: FantassinPlungeLand(S, C, Zero, FVector(50, 0, 0), 300.f); return true;
+		case 18: SevereEruption(S, C, Zero, 300.f, 1.f); return true;
+		case 19: S.StartZone(SevereSeal(C, 5, Zero, 300.f)); return true;
+		case 20: SevereSealPulse(S, C, 5, Zero, 300.f); return true;
+		case 21: SevereOmen(S, C, Zero, 300.f, 0.5f); return true;
+		case 22: SevereCast(S, C, Zero, Fwd, false); SevereCast(S, C, Zero, Fwd, true); return true;
+		case 23: SevereSplit(S, C, P, Fwd); return true;
+		case 24: SevereDash(S, C, Zero, Fwd); SevereComet(S, C, Zero, Fwd, 500.f); return true;
+		case 25: SevereLift(S, C, Zero, true); return true;
+		case 26: SevereBoltHit(S, C, Zero); SevereHit(S, C, P, Fwd, true); return true;
+		case 27: SevereFan(S, C, P, Fwd, 1.f, 6); return true;
+		case 28: SevereCrown(S, C, Zero, Fwd, 0.6f); return true;
+		case 29: SevereWave(S, C, Zero, Fwd, 1000.f, 45.f, 0.4f, false); return true;
+		case 30: SevereCrescent(S, C, 8, P, Fwd, 1.f, true, true, 0.3f); SevereCrescent(S, C, 9, P, Fwd, 1.f, false, false, 0.3f); SevereBolt(S, C, 10, P, Fwd); return true;
+		case 31: BrecheSwing(S, C, Zero, Fwd, 0); BrecheSwing(S, C, Zero, Fwd, 2); return true;
+		case 32: BrecheLaunch(S, C, Zero, Fwd, true); BrecheRempart(S, C, 11, P); return true;
+		case 33: BrecheHit(S, C, Zero, Fwd, false); return true;
+		case 34: BrecheWave(S, C, Zero, Fwd, 500.f, 0.35f, 1.f); return true;
+		case 35: BrecheRam(S, C, Zero, Fwd); return true;
+		case 36: BrecheCharge(S, C, Zero, 1.f, true); return true;
+		case 37: BrechePush(S, C, Zero, Fwd, 500.f, 50.f); return true;
+		case 38: BrecheLine(S, C, Zero, Fwd, 800.f, 200.f); return true;
+		case 39: BrecheGuard(S, C, Zero, Fwd, 1.f); BrecheGuardHit(S, C, Zero, Fwd, true); return true;
+		case 40: BrecheCitadelRise(S, C, Zero, Fwd, 0.6f); return true;
+		case 41: DemainKick(S, C, Zero, Fwd, 0, false); DemainKick(S, C, Zero, Fwd, 1, false); DemainKick(S, C, Zero, Fwd, 2, true); return true;
+		case 42: DemainThrust(S, C, Zero, Fwd, 0.f); return true;
+		case 43: DemainStep(S, C, Zero, FVector(400, 0, 0)); return true;
+		case 44: DemainEcho(S, C, Zero, Fwd, 250.f); return true;
+		case 45: DemainDive(S, C, Zero, 300.f, true); return true;
+		case 46: DemainCharge(S, C, Zero, true); DemainMark(S, C, FVector(0, 0, 210)); return true;
+		case 47: DemainUltimate(S, C, Zero, 500.f); return true;
+		default: return false;
+		}
+	}
+	const int32 RecipeCount = 48;
+}
+
+BS_TEST(FBSVfxConfigTest, "BestSlayer.Vfx.Config.RealData")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Les réglages se lisent sans erreur", BSVfxTestKit::Config(C));
+	BS_TRUE("Matière du Contremaître trouvée", C.SignatureOf(TEXT("contremaitre")).EmberEnergy > 0.f);
+	BS_TRUE("Attaque inconnue : aucune", C.AttackOf(TEXT("contremaitre"), TEXT("inconnue")) == nullptr);
+	BS_TRUE("Table des attaques lue", C.Attacks.Num() > 10);
+	BS_EQ("Une base vide est refusée", static_cast<int32>([] { FBSVfxConfig X; TArray<FString> E; return X.Load(FBSVfxSources(), E); }()), 0);
+	// Code couleur de l'art bible
+	BS_TRUE("Feu orange", C.Fire.Color.R > C.Fire.Color.G && C.Fire.Color.G > C.Fire.Color.B);
+	BS_TRUE("Tir vert acide", C.Orb.Enemy.Body.G > C.Orb.Enemy.Body.R && C.Orb.Enemy.Body.G > C.Orb.Enemy.Body.B);
+	BS_TRUE("Fantassin turquoise", C.FantassinRamp.Body.G > C.FantassinRamp.Body.R && C.FantassinRamp.Body.B > C.FantassinRamp.Body.R);
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxFeltTest, "BestSlayer.Vfx.Config.FeltShake")
+{
+	BS_NEAR("Au centre : trauma entier", FBSVfxConfig::FeltTrauma(0.6f, 30.f, 0.f, 0.15f), 0.6f, 1e-4);
+	BS_NEAR("À mi-rayon : le quart", FBSVfxConfig::FeltTrauma(0.6f, 30.f, 15.f, 0.f), 0.15f, 1e-4);
+	BS_NEAR("Hors rayon : part minimale", FBSVfxConfig::FeltTrauma(0.6f, 30.f, 50.f, 0.15f), 0.09f, 1e-4);
+	FBSVfxNearShake S;
+	S.Trauma = 0.5f;
+	S.RadiusM = 12.f;
+	BS_NEAR("Pétard à 6 m", S.At(6.f), 0.125f, 1e-4);
+	BS_NEAR("Pétard au-delà", S.At(13.f), 0.f, 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxAllTest, "BestSlayer.Vfx.Recipes.AllLiveAndDie")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	int32 Played = 0;
+	for (int32 N = 0; N < BSVfxTestKit::RecipeCount; ++N)
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		if (!BSVfxTestKit::Play(N, S, C))
+		{
+			break;
+		}
+		++Played;
+		S.Step(1.f / 60.f);
+		S.Step(1.f / 60.f);
+		FBSVfxMesh Glow, Dust, Solid;
+		int32 Best = 0;
+		for (int32 I = 0; I < 30; ++I)
+		{
+			S.Build(FVector(-600, 0, 300), Glow, Dust, Solid);
+			BS_TRUE("Maillage sain", BSVfxTestKit::Finite(Glow) && BSVfxTestKit::Finite(Dust) && BSVfxTestKit::Finite(Solid));
+			Best = FMath::Max(Best, Glow.Vertices.Num() + Dust.Vertices.Num() + Solid.Vertices.Num());
+			S.Step(1.f / 60.f);
+		}
+		BS_TRUE("L'effet se voit", Best > 0);
+		for (int32 Id = 0; Id < 12; ++Id)
+		{
+			S.StopZone(Id);
+			S.EndWave(Id);
+		}
+		BSVfxTestKit::Run(S, 10.f);
+		BS_TRUE("L'effet finit et rend la place", S.IsEmpty());
+	}
+	BS_EQ("Toutes les recettes jouées", Played, BSVfxTestKit::RecipeCount);
+	for (const FBSVfxSheet* Sheet : {&C.Fantassin, &C.Severe, &C.Demain9, &C.Breche, &C.Petard, &C.OrbSheet, &C.TankSlam, &C.RamStart, &C.WallCrash})
+	{
+		BS_EQ("Aucune clé absente des données", Sheet->Missing.Num(), 0);
+#ifdef BS_CLOUD_TESTS
+		for (const FString& K : Sheet->Missing) { std::printf("    clé absente : %s\n", std::string(*K).c_str()); }
+#endif
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxBudgetTest, "BestSlayer.Vfx.Sim.BudgetHolds")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSVfxSim S = BSVfxTestKit::Sim(C);
+	for (int32 I = 0; I < 40; ++I)
+	{
+		for (int32 N = 0; N < BSVfxTestKit::RecipeCount; ++N)
+		{
+			BSVfxTestKit::Play(N, S, C);
+		}
+	}
+	int32 Parts = 0;
+	for (const EBSVfxPart K : {EBSVfxPart::Spark, EBSVfxPart::Ember, EBSVfxPart::Flare, EBSVfxPart::Dust, EBSVfxPart::Chunk, EBSVfxPart::Shard})
+	{
+		Parts += S.Count(K);
+	}
+	BS_TRUE("Plafond de particules", Parts <= C.Budget.Particles);
+	BS_TRUE("Plafond de langues", S.GetTongues().Num() <= C.Budget.Tongues);
+	BS_TRUE("Plafond de lames", S.GetBlades().Num() <= C.Budget.Blades);
+	BS_TRUE("Plafond de cratères", S.GetCraters().Num() <= C.Budget.Craters);
+	S.Step(0.05f);
+	FBSVfxMesh Glow, Dust, Solid;
+	S.Build(FVector(-600, 0, 300), Glow, Dust, Solid);
+	BS_TRUE("Pire cas borné", Glow.Vertices.Num() + Dust.Vertices.Num() + Solid.Vertices.Num() < 140000);
+	S.Clear();
+	BS_TRUE("Clear vide tout", S.IsEmpty());
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxWaveTest, "BestSlayer.Vfx.Wave.ShowsExactHitBand")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSVfxSim S = BSVfxTestKit::Sim(C);
+	S.StartWave(BSVfxRecipes::MakeWave(C, C.SignatureOf(TEXT("contremaitre")), 7, BSVfxTestKit::Zero, 100.f, 1100.f, 1.f, 160.f, 50.f));
+	S.Density = 0.f;
+	for (int32 I = 0; I < 30; ++I)
+	{
+		S.Step(1.f / 60.f);
+	}
+	BS_NEAR("À mi-course : rayon de la règle", S.GetWaves()[0].Radius(), 600.f, 1.f);
+	FBSVfxMesh Glow, Dust, Solid;
+	FBSVfxSim Bare = BSVfxTestKit::Sim(C);
+	FBSVfxWave W = BSVfxRecipes::MakeWave(C, C.SignatureOf(TEXT("contremaitre")), 7, BSVfxTestKit::Zero, 100.f, 1100.f, 1.f, 160.f, 50.f);
+	W.DebrisPerS = W.DustPerS = W.SparksPerS = 0.f;
+	Bare.StartWave(W);
+	Bare.Step(0.5f);
+	Bare.Build(FVector(-900, 0, 400), Glow, Dust, Solid);
+	double Min = 1.0e9, Max = 0.0, Top = 0.0;
+	for (const FVector& V : Solid.Vertices)
+	{
+		const double R = FMath::Sqrt(V.X * V.X + V.Y * V.Y);
+		Min = FMath::Min(Min, R);
+		Max = FMath::Max(Max, R);
+		Top = FMath::Max(Top, V.Z);
+	}
+	BS_TRUE("Des dalles se lèvent", Solid.Vertices.Num() > 0);
+	BS_TRUE("Bord intérieur dans la bande", Min >= 520.0 - 6.0 && Min < 545.0);
+	BS_TRUE("Front dans la bande", Max <= 680.0 + 6.0 && Max > 655.0);
+	BS_TRUE("La crête reste sautable à l'œil", Top > 20.0 && Top < 110.0);
+	S.EndWave(7);
+	BSVfxTestKit::Run(S, 4.f);
+	BS_TRUE("L'onde retombe", S.IsEmpty());
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxZoneTest, "BestSlayer.Vfx.Zone.EnvelopeAndLanes")
+{
+	FBSVfxZoneLayer L;
+	L.PerM2 = 2.f;
+	L.Min = 3;
+	L.Max = 16;
+	BS_EQ("Rayon 1,5 m", L.Amount(PI * 1.5f * 1.5f), 14);
+	BS_EQ("Rayon 5 m : plafond", L.Amount(PI * 25.f), 16);
+	BS_EQ("Rayon 0,2 m : plancher", L.Amount(PI * 0.04f), 3);
+	BS_NEAR("Naissance à moitié", FBSVfxZone::Envelope(0.15f, -1.f, 0.3f, 0.6f), 0.5f, 1e-4);
+	BS_NEAR("Extinction à moitié", FBSVfxZone::Envelope(5.3f, 5.f, 0.3f, 0.6f), 0.5f, 1e-4);
+
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSVfxSim S = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::FurnaceLane(S, C, C.SignatureOf(TEXT("contremaitre")), 1, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 150.f, 900.f, 200.f, 0.6f);
+	for (const FBSVfxTongue& T : S.GetTongues())
+	{
+		BS_TRUE("Le feu naît dans le couloir", T.Base.X >= 150.0 && T.Base.X <= 1050.0 && FMath::Abs(T.Base.Y) <= 100.0);
+	}
+	BSVfxTestKit::Run(S, 2.f);
+	BS_EQ("La coulée tient jusqu'à l'ordre d'arrêt", S.GetZones().Num(), 1);
+	TArray<FBSVfxLight> Lights;
+	S.ZoneLights(Lights);
+	BS_TRUE("Elle éclaire", Lights.Num() > 0 && Lights[0].Energy > 0.f);
+	S.StopZone(1);
+	BSVfxTestKit::Run(S, 6.f);
+	BS_TRUE("Puis elle s'éteint", S.IsEmpty());
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxRadiusTest, "BestSlayer.Vfx.Recipes.StayInTheirZone")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSVfxSim S = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::SevereEruption(S, C, BSVfxTestKit::Zero, 300.f, 1.f);
+	BSVfxRecipes::PetardExplosion(S, C, FVector(0, 0, 60), 0.f, 300.f);
+	double Far = 0.0;
+	for (const FBSVfxTongue& T : S.GetTongues())
+	{
+		Far = FMath::Max(Far, T.Base.Size());
+	}
+	BS_TRUE("Les flammes couvrent la zone sans la dépasser", Far > 200.0 && Far <= 300.0);
+	FBSVfxSim B = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::BrecheWave(B, C, BSVfxTestKit::Zero, BSVfxTestKit::Fwd, 500.f, 0.35f, 1.f);
+	BS_NEAR("L'onde de Brèche finit au rayon qui touche", B.GetBlades()[0].R1, 500.f, 1e-3);
+	for (const FBSVfxBlade& X : B.GetBlades())
+	{
+		BS_TRUE("Jamais un anneau fermé", X.HalfDeg <= 150.f);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxDeterminismTest, "BestSlayer.Vfx.Sim.SameInputsSameImage")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSVfxMesh A[3], B[3];
+	for (int32 K = 0; K < 2; ++K)
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		BSVfxRecipes::PetardExplosion(S, C, FVector(0, 0, 60), 0.f, 300.f);
+		S.Step(0.1f);
+		FBSVfxMesh* M = K == 0 ? A : B;
+		S.Build(FVector(-600, 0, 300), M[0], M[1], M[2]);
+	}
+	BS_EQ("Même nombre de sommets", A[0].Vertices.Num(), B[0].Vertices.Num());
+	double Gap = 0.0;
+	for (int32 I = 0; I < FMath::Min(A[0].Vertices.Num(), B[0].Vertices.Num()); ++I)
+	{
+		Gap = FMath::Max(Gap, (A[0].Vertices[I] - B[0].Vertices[I]).Size());
+	}
+	BS_NEAR("Mêmes positions", Gap, 0.0, 1e-9);
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxTrailTest, "BestSlayer.Vfx.Trail.FollowsAndFades")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSVfxSim S = BSVfxTestKit::Sim(C);
+	float Drip = 0.f;
+	for (int32 I = 0; I < 20; ++I)
+	{
+		BSVfxRecipes::OrbFlight(S, C, 4, FVector(I * 20.0, 0, 100), BSVfxTestKit::Fwd, false, 20.f, Drip);
+		S.Step(1.f / 60.f);
+	}
+	BS_EQ("Une seule traîne par orbe", S.GetTrails().Num(), 1);
+	BS_TRUE("Des gouttes tombent", S.Count(EBSVfxPart::Ember) > 0);
+	BSVfxRecipes::OrbFlight(S, C, 4, FVector(5000, 0, 100), BSVfxTestKit::Fwd, false, 0.f, Drip);
+	BS_EQ("Une réapparition ne trace pas l'arène", S.GetTrails()[0].Points.Num(), 1);
+	BSVfxTestKit::Run(S, 2.f);
+	BS_TRUE("Elle s'efface seule", S.IsEmpty());
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxReadabilityTest, "BestSlayer.Vfx.Feedback.Readability")
+{
+	FBSFlatJson J;
+	TArray<FString> E;
+	FBSVfxReadability R;
+	BS_TRUE("Réglages", BSVfxTestData::Load(TEXT("feedback.json"), J) && R.Load(J, E));
+	for (int32 I = 0; I < 31; ++I)
+	{
+		R.Register(2, 0.0, 1.f);
+	}
+	BS_EQ("62 de charge : niveau 1", R.Update(0.0), 1);
+	BS_NEAR("Ambiance réduite", R.ScaleFor(4), 0.5f, 1e-6);
+	for (int32 I = 0; I < 16; ++I)
+	{
+		R.Register(2, 0.0, 2.f);
+	}
+	BS_EQ("94 de charge : niveau 2", R.Update(0.0), 2);
+	BS_NEAR("Ambiance coupée", R.ScaleFor(4), 0.f, 1e-6);
+	BS_NEAR("Secondaire à moitié", R.ScaleFor(3), 0.5f, 1e-6);
+	BS_NEAR("Vital jamais réduit", R.ScaleFor(2), 1.f, 1e-6);
+	BS_EQ("Retour au calme", R.Update(1.5), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxFlashTest, "BestSlayer.Vfx.Feedback.FlashGate")
+{
+	FBSFlatJson J;
+	TArray<FString> E;
+	FBSVfxFlashGate G;
+	BS_TRUE("Réglages", BSVfxTestData::Load(TEXT("feedback.json"), J) && G.Load(J, E));
+	BS_NEAR("Mode normal : plein", G.Request(0.0, true), 1.f, 1e-6);
+	G.bPhotosensitive = true;
+	BS_NEAR("Plein écran interdit", G.Request(0.0, true), 0.f, 1e-6);
+	for (int32 I = 0; I < 3; ++I)
+	{
+		BS_NEAR("Trois flashs doux", G.Request(0.1 * I), 0.45f, 1e-6);
+	}
+	BS_NEAR("Le quatrième est refusé", G.Request(0.4), 0.f, 1e-6);
+	const FBSVfxFlashGate::FShow Rim = G.Resolve(0.f, 0.4);
+	BS_TRUE("Repli : liseré faible", Rim.bRimOnly && !Rim.bPeak && FMath::Abs(Rim.Mix - 0.3f) < 1e-4f);
+	for (int32 I = 0; I < 5; ++I)
+	{
+		G.Resolve(0.f, 0.5);
+	}
+	BS_NEAR("Liserés plafonnés aussi", G.Resolve(0.f, 0.6).Mix, 0.f, 1e-6);
+	BS_NEAR("Une seconde plus tard", G.Request(1.2), 0.45f, 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxHapticsTest, "BestSlayer.Vfx.Feedback.Haptics")
+{
+	FBSFlatJson J;
+	TArray<FString> E;
+	FBSVfxHaptics H;
+	BS_TRUE("Réglages", BSVfxTestData::Load(TEXT("feedback.json"), J) && H.Load(J, E));
+	BS_FALSE("Sous le seuil : rien", H.Pulse(0.1f, 1.f).IsPlayed());
+	BS_FALSE("Vibrations coupées", H.Pulse(1.f, 0.f).IsPlayed());
+	const FBSVfxHaptics::FPulse Finisher = H.Pulse(0.55f, 1.f);
+	BS_NEAR("Moteur léger", Finisher.Weak, 0.495f, 1e-4);
+	BS_NEAR("Moteur lourd", Finisher.Strong, 0.2f / 0.65f, 1e-4);
+	BS_TRUE("Première impulsion jouée", H.Request(0.0, 0.8f, 1.f).IsPlayed());
+	BS_FALSE("Une plus faible est couverte", H.Request(0.02, 0.3f, 1.f).IsPlayed());
+	BS_TRUE("Une plus forte prend la place", H.Request(0.03, 1.f, 1.f).IsPlayed());
+	BS_PASS;
+}

@@ -1,0 +1,114 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Vfx/BSVfxSim.h"
+
+/** Ressenti d'une attaque de boss (feedback.json > boss_impacts > attacks > <boss>.<feel>). */
+struct BESTSLAYER_API FBSVfxBossAttack
+{
+	FString Key;
+	float Trauma = 0.f;
+	float RadiusM = 1.f;
+	float KickM = 0.f;
+	bool bCrater = false;
+	/** Son propre ; bOwnSound faux = son de la signature ; vide = silence voulu. */
+	FString Sound;
+	bool bOwnSound = false;
+};
+
+/** Secousse d'un gros impact ennemi (feedback.json > shake_near). */
+struct BESTSLAYER_API FBSVfxNearShake
+{
+	float Trauma = 0.f;
+	float RadiusM = 1.f;
+	/** trauma × (1 − d / r)², 0 au-delà. */
+	float At(float DistanceM) const;
+};
+
+/** Réglages communs des impacts de boss (feedback.json > boss_impacts). */
+struct BESTSLAYER_API FBSVfxBossTuning
+{
+	float FlashShare = 0.35f;
+	float LightRangeShare = 1.2f;
+	float LightS = 0.25f;
+	float MinShare = 0.15f;
+	float SectorStepM = 2.2f;
+	float RectStepM = 1.5f;
+	float CrushS = 0.2f;
+	float WallHeightM = 2.5f;
+	float WaveFadeOutS = 0.15f;
+	float WaveDebris = 56.f;
+	float WaveDust = 28.f;
+	float CraterLife = 8.f;
+	float CraterAlpha = 0.75f;
+	int32 CraterMax = 6;
+	FLinearColor CraterColor;
+};
+
+/** Gerbes types (vfx.json > bursts). */
+struct BESTSLAYER_API FBSVfxBursts
+{
+	FBSVfxBurst Sparks, Embers, Smoke, Flare, Debris, Rock, Scrap;
+};
+
+/** Couleurs de l'orbe du Tireur (feedback.json > enemy_orb). */
+struct BESTSLAYER_API FBSVfxOrbLook
+{
+	FBSVfxRamp Enemy;
+	FBSVfxRamp Reflected;
+};
+
+/** JSON aplatis dont les effets ont besoin. */
+struct BESTSLAYER_API FBSVfxSources
+{
+	FBSFlatJson Feedback;
+	FBSFlatJson Fantassin;
+	FBSFlatJson Severe;
+	FBSFlatJson Demain9;
+	FBSFlatJson Breche;
+	/** Data/vfx.json du projet Unreal. */
+	FBSFlatJson Vfx;
+};
+
+/** Tous les réglages des effets, lus une fois. */
+struct BESTSLAYER_API FBSVfxConfig
+{
+	FBSVfxBursts Bursts;
+	FBSVfxBossTuning Boss;
+	TArray<FBSVfxBossAttack> Attacks;
+	FBSVfxNearShake PetardShake, TankShake;
+	FBSVfxOrbLook Orb;
+	FBSVfxZoneKind Fire, Lightning, Acid;
+	FBSVfxRamp FantassinRamp, SevereRamp, BrecheRamp, DemainRamp;
+	FLinearColor Soot, Gem, Stone, Metal;
+	FBSVfxBudget Budget;
+	float CandelaPerEnergy = 12.f;
+	float Gain = 8.f;
+	float FarM = 45.f;
+
+	/** heroes/<id>.json > vfx, et vfx.json > petard, orb, tank_slam, ram_start, wall_crash. */
+	FBSVfxSheet Fantassin, Severe, Demain9, Breche, Petard, OrbSheet, TankSlam, RamStart, WallCrash;
+
+	/**
+	 * Lit tout. Palette et Mode : couleurs de danger adaptées au daltonisme (orbe, Pétard, zones), comme
+	 * `danger_palette.gd` ; Palette nulle = couleurs d'origine. Faux et erreurs nommées si une valeur manque.
+	 */
+	bool Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, const FBSDangerPalette* Palette = nullptr,
+		EBSColorblindMode Mode = EBSColorblindMode::None);
+
+	/** Matière d'un boss ; « forge » si l'id est inconnu. */
+	const FBSVfxSignature& SignatureOf(const FString& BossId) const;
+	const FBSVfxSignature* SignatureNamed(const FString& Name) const;
+	/** Attaque « boss.feel » ; nul si le ressenti n'est pas dans la table (l'impact se joue sans secousse). */
+	const FBSVfxBossAttack* AttackOf(const FString& BossId, const FString& Feel) const;
+	/** Trauma ressenti à DistanceM : max((1 − d / r)², part minimale) (`fx_boss_impact.gd > felt_trauma`). */
+	static float FeltTrauma(float Trauma, float RadiusM, float DistanceM, float MinShare);
+	static float FeltKick(float KickM, float RadiusM, float DistanceM);
+
+private:
+	struct FNamed { FString Name; FBSVfxSignature Look; };
+	struct FBossLook { FString Boss; FString Signature; };
+	TArray<FNamed> Signatures;
+	TArray<FBossLook> BossLooks;
+	FBSVfxSignature Default;
+};

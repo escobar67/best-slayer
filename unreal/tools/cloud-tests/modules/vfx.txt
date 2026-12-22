@@ -1,0 +1,10 @@
+# Module vfx (BestSlayer.Vfx.*) : effets visuels et règles de ressenti en logique pure (Vfx/), sur les vraies données
+# (feedback.json, heroes/*.json, unreal/BestSlayer/Data/vfx.json). Fixture : vfx.fixture.sh.
+Private/Hero/Common/BSFlatJson.cpp
+Private/UI/BSHudModels.cpp
+Private/Vfx/BSVfxTypes.cpp
+Private/Vfx/BSVfxSim.cpp
+Private/Vfx/BSVfxConfig.cpp
+Private/Vfx/BSVfxRecipes.cpp
+Private/Vfx/BSVfxFeedback.cpp
+Private/Tests/BSVfxTest.cpp
