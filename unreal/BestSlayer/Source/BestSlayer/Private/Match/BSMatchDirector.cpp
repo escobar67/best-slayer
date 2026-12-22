@@ -44,6 +44,8 @@ namespace
 	/** Dépouille d'un boss de mi-parcours : début de l'enfoncement et disparition (s après sa mort). */
 	constexpr float MatchCorpseSinkS = 4.4f;
 	constexpr float MatchCorpseGoneS = 6.f;
+	/** Durée retenue d'un clip de mort de boss (s), pour les chocs donnés en part du clip. */
+	constexpr float MatchDeathClipS = 2.4f;
 	/** Gabarit des éclats qui accompagnent l'arrivée d'un boss. */
 	constexpr float MatchBossMarkScale = 3.6f;
 
@@ -188,6 +190,18 @@ bool ABSMatchDirector::TryStart()
 		Finale.StopMs = Feel.NumberOr(TEXT("last_kill.hitstop_ms"), Finale.StopMs);
 		Finale.Trauma = Feel.NumberOr(TEXT("last_kill.trauma"), Finale.Trauma);
 		Finale.BurstS = Feel.NumberOr(TEXT("last_kill.ground_s"), Finale.BurstS);
+		const auto Beat = [&Feel](const TCHAR* Moment, FBossBeat& Out)
+		{
+			const FString Key = FString(TEXT("boss_show.")) + Moment;
+			Out.StopMs = Feel.NumberOr(Key + TEXT(".hitstop_ms"), Out.StopMs);
+			Out.Shake = Feel.NumberOr(Key + TEXT(".shake"), Out.Shake);
+		};
+		Beat(TEXT("intro"), RevealBeat);
+		Beat(TEXT("phase"), PhaseBeat);
+		Beat(TEXT("death"), DeathBeat);
+		CorpseShake = Feel.NumberOr(TEXT("boss_death.shake"), CorpseShake);
+		ChimeDelayS = Feel.NumberOr(TEXT("boss_death.reward_delay_s"), ChimeDelayS);
+		OfferDelayS = Feel.NumberOr(TEXT("boss_death.offer_delay_s"), OfferDelayS);
 	}
 	Ground = MakeUnique<FBSWaveWorldGround>(GetWorld(), GetActorLocation(), Run->GetFlow().GetTables());
 	if (UBSProgressionSubsystem* P = Progress.Get())
@@ -301,12 +315,69 @@ void ABSMatchDirector::PlayFinale()
 		return;
 	}
 	LastKillAt = -1.0;
-	UGameplayStatics::SetGlobalTimeDilation(this, MatchFinaleSlow);
-	SlowUntil = GetWorld()->GetRealTimeSeconds() + static_cast<double>(Finale.StopMs) / 1000.0;
+	Freeze(Finale.StopMs);
 	if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(Finale.Trauma); }
 	if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(Finale.Trauma); }
 	ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Finale, LastKillFeet, 0.f, Finale.BurstS);
 	if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayEvent(TEXT("wall_slam"), LastKillFeet); }
+}
+
+void ABSMatchDirector::Freeze(float StopMs)
+{
+	const double Until = GetWorld()->GetRealTimeSeconds() + static_cast<double>(StopMs) / 1000.0;
+	if (StopMs > 0.f && !bFinished && Until > SlowUntil)
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, MatchFinaleSlow);
+		SlowUntil = Until;
+	}
+}
+
+void ABSMatchDirector::PunchBossReveal(bool bStaged)
+{
+	Freeze(RevealBeat.StopMs);
+	UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>();
+	if (!bStaged && Stage) { Stage->AddShake(RevealBeat.Shake); }
+	if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(RevealBeat.Shake); }
+}
+
+void ABSMatchDirector::TickBossDeath(float Dt)
+{
+	if (DeathAge < 0.f)
+	{
+		return;
+	}
+	DeathAge += Dt;
+	UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>();
+	while (CorpseHits.Num() > 0 && DeathAge >= CorpseHits[0].At)
+	{
+		const FCorpseHit Hit = CorpseHits[0];
+		CorpseHits.RemoveAt(0);
+		if (Audio) { Audio->PlayEvent(TEXT("boss_corpse_fall"), CorpseAt); }
+		if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(CorpseShake * Hit.Power); }
+		if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(CorpseShake * Hit.Power); }
+		if (CorpseHits.Num() == 0)
+		{
+			// Le corps est à terre : grondement, puis le carillon de la victoire un instant après
+			if (Audio) { Audio->PlayEvent(TEXT("boss_corpse_rumble"), CorpseAt); }
+			ChimeAt = DeathAge + ChimeDelayS;
+		}
+	}
+	if (ChimeAt >= 0.f && DeathAge >= ChimeAt)
+	{
+		ChimeAt = -1.f;
+		Chime(TEXT("boss_victory"));
+	}
+	if (HeldOffers > 0 && (bFinished || DeathAge >= OfferDelayS))
+	{
+		UBSProgressionSubsystem* P = Progress.Get();
+		if (P) { P->bHoldLevelOffers = false; }
+		for (; HeldOffers > 0; --HeldOffers)
+		{
+			if (P && !bFinished) { P->OpenReward(MatchSlot); }
+		}
+		if (P && !bFinished) { P->OpenPending(); } // niveaux gagnés avec le butin du boss
+	}
+	if (CorpseHits.Num() == 0 && ChimeAt < 0.f && HeldOffers == 0) { DeathAge = -1.f; }
 }
 
 void ABSMatchDirector::Tick(float DeltaSeconds)
@@ -327,6 +398,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		}
 		return;
 	}
+	TickBossDeath(DeltaSeconds);
 	if (bFinished)
 	{
 		return;
@@ -822,7 +894,27 @@ void ABSMatchDirector::HandleBossDied()
 	if (IsRunning() && !bFinished)
 	{
 		bBossUp = false;
+		CorpseHits.Reset();
+		ChimeAt = -1.f;
+		DeathAge = 0.f;
+		if (Boss.IsValid()) { CorpseAt = Boss->GetActorLocation() - FVector(0.f, 0.f, Boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()); }
+		const FString Impacts = BossId + TEXT(".model.death_impacts");
+		for (int32 i = 0; i < BossJson.ArrayNum(Impacts); ++i)
+		{
+			const FString Key = FBSFlatJson::Key(Impacts, i);
+			CorpseHits.Add({BossJson.NumberOr(Key + TEXT(".at_s"), MatchDeathClipS * BossJson.NumberOr(Key + TEXT(".t"), 0.85f)), BossJson.NumberOr(Key + TEXT(".power"), 1.f)});
+		}
+		if (CorpseHits.Num() == 0) { CorpseHits.Add({MatchDeathClipS * 0.85f, 1.f}); }
+		// Le coup de grâce se voit avant tout le reste ; Finish pose ensuite son propre ralenti si la partie s'arrête là
+		Freeze(DeathBeat.StopMs);
+		if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(DeathBeat.Shake); }
+		if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(DeathBeat.Shake); }
+		UBSProgressionSubsystem* P = Progress.Get();
+		if (P) { P->bHoldLevelOffers = true; } // aucune carte ne coupe la chute du boss
+		bHoldOffers = true;
 		Run->NoteBossKilled(MatchSlot);
+		bHoldOffers = false;
+		if (P && HeldOffers == 0) { P->bHoldLevelOffers = false; }
 		// La dépouille d'un boss de mi-parcours libère l'arène une fois tombée ; celle du boss final reste
 		if (Boss.IsValid() && !Boss->bFinalBoss)
 		{
@@ -837,6 +929,9 @@ void ABSMatchDirector::HandleBossPhase(int32 Phase)
 	if (IsRunning())
 	{
 		Run->NoteBossPhase();
+		Freeze(PhaseBeat.StopMs);
+		if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(PhaseBeat.Shake); }
+		if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(PhaseBeat.Shake); }
 	}
 }
 
@@ -1148,7 +1243,12 @@ void ABSMatchDirector::RemoveModifiers(int32 Slot, const FString& Source)
 
 void ABSMatchDirector::OpenRewardOffer(int32 Slot, const FString& MinRarity)
 {
-	// Progression n'ouvre que des offres épiques : la récompense « rare » de la Faille est donc un peu plus généreuse
+	// Toutes les récompenses ouvrent une offre épique, comme le jeu Godot (wave_manager.gd > _grant_reward_offer ignore min_rarity)
+	if (bHoldOffers)
+	{
+		++HeldOffers;
+		return;
+	}
 	if (UBSProgressionSubsystem* P = Progress.Get()) { P->OpenReward(Slot); }
 }
 

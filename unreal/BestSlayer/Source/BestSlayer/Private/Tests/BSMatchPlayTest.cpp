@@ -142,6 +142,8 @@ BS_TEST(FBSMatchPlayThreatTest, "BestSlayer.Match.PlayThreats")
 	BS_NEAR("vitesse inconnue : rien", Dash.Left(), 0.f, 1e-6);
 	for (int32 i = 1; i <= 10; ++i) { Dash.Update(1.f - 0.025f * static_cast<float>(i), 0.1f); }
 	BS_NEAR("recharge de 4 s, une passée", Dash.Left(), 3.f, 0.02f);
+	for (int32 i = 0; i < 100; ++i) { Dash.Update(0.75f, 0.f); }
+	BS_NEAR("pause au milieu : le temps restant ne bouge pas", Dash.Left(), 3.f, 0.02f);
 	Dash.Update(0.f, 0.1f);
 	BS_NEAR("prête", Dash.Left(), 0.f, 1e-6);
 	BS_PASS;

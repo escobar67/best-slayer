@@ -29,7 +29,7 @@ namespace
 	}
 
 	/** Lit un texte obligatoire. */
-	FString MatchText(const FBSFlatJson& Json, const FString& Key, TArray<FString>& Errors)
+	FString MatchRuleText(const FBSFlatJson& Json, const FString& Key, TArray<FString>& Errors)
 	{
 		FString Out;
 		if (!Json.Text(Key, Out))
@@ -46,8 +46,8 @@ bool FBSMatchConfig::Load(const FBSFlatJson& ArenaWaves, const FString& ModeId, 
 	*this = FBSMatchConfig();
 	const FBSFlatReader R(ArenaWaves, TEXT("arena_waves.json"), OutErrors);
 
-	Mode.Id = ModeId.IsEmpty() ? MatchText(ArenaWaves, TEXT("default_mode"), OutErrors) : ModeId;
-	Difficulty = DifficultyId.IsEmpty() ? MatchText(ArenaWaves, TEXT("default_difficulty"), OutErrors) : DifficultyId;
+	Mode.Id = ModeId.IsEmpty() ? MatchRuleText(ArenaWaves, TEXT("default_mode"), OutErrors) : ModeId;
+	Difficulty = DifficultyId.IsEmpty() ? MatchRuleText(ArenaWaves, TEXT("default_difficulty"), OutErrors) : DifficultyId;
 	const FString ModeKey = FString(TEXT("modes.")) + Mode.Id;
 	const FString DiffKey = FString(TEXT("difficulties.")) + Difficulty;
 	if (!ArenaWaves.HasObject(ModeKey))
@@ -65,7 +65,7 @@ bool FBSMatchConfig::Load(const FBSFlatJson& ArenaWaves, const FString& ModeId, 
 	auto M = [&ModeKey](const TCHAR* Field) { return FBSFlatJson::Key(ModeKey, FString(Field)); };
 	Mode.Label = ArenaWaves.TextOr(M(TEXT("label")), Mode.Id);
 	Mode.FinalWave = R.Int(M(TEXT("final_wave")));
-	Mode.FinalBoss = MatchText(ArenaWaves, M(TEXT("final_boss")), OutErrors);
+	Mode.FinalBoss = MatchRuleText(ArenaWaves, M(TEXT("final_boss")), OutErrors);
 	Mode.MidBossPool = ArenaWaves.Texts(M(TEXT("mid_boss_pool")));
 	Mode.MidBossHealth = ArenaWaves.Numbers(M(TEXT("mid_boss_health")));
 	Mode.MidBossDamageMult = ArenaWaves.Numbers(M(TEXT("mid_boss_damage_mult")));

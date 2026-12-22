@@ -704,7 +704,7 @@ void UBSMatchHeroRig::TickCamera(float Dt)
 	const FVector At = Body->GetActorLocation();
 	const float FeetZ = static_cast<float>(At.Z) - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	BossCamera.Update(GetWorld(), At, FeetZ, Cam, Body->GetControlRotation().GetNormalized().Pitch, VerticalDeg, CameraData, Dt);
-	const float EndPull = bEndShot ? 1.f + 0.45f * FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(EndShotS / 3.f, 0.f, 1.f), 2.f) : 1.f;
+	const float EndPull = bEndShot && !bCalm ? 1.f + 0.45f * FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(EndShotS / 3.f, 0.f, 1.f), 2.f) : 1.f;
 	const float DownPull = 1.f + 0.6f * FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(DownS / MatchDownShotS, 0.f, 1.f), 2.f);
 	Boom->TargetArmLength = (BossCamera.ArmLengthCm(CameraData) + CastArmCm) * EndPull * DownPull;
 	// Secousse et coup de caméra : cm dans le repère de l'image et roulis ; jamais figés par le gel d'image
@@ -751,7 +751,8 @@ void UBSMatchHeroRig::TickDownShot(float Dt)
 
 void UBSMatchHeroRig::TickEndShot()
 {
-	AController* C = bEndShot && Body.IsValid() ? Body->GetController() : nullptr;
+	// Mouvements réduits : le plan de fin reste celui du dernier coup
+	AController* C = bEndShot && !bCalm && Body.IsValid() ? Body->GetController() : nullptr;
 	if (!C)
 	{
 		return;
@@ -780,11 +781,14 @@ void UBSMatchHeroRig::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	const float Health = GetHealth();
+	const float MaxHealth = GetMaxHealth();
 	if (LastHealth >= 0.f && Health < LastHealth)
 	{
-		HealthLost += LastHealth - Health;
+		// Un pacte qui baisse les PV max ne compte pas comme un coup reçu
+		HealthLost += FMath::Max(LastHealth - Health - FMath::Max(LastMaxHealth - MaxHealth, 0.f), 0.f);
 	}
 	LastHealth = Health;
+	LastMaxHealth = MaxHealth;
 	ApplyFantassinStats();
 	WatchUltimate();
 	TickEndShot();

@@ -66,7 +66,7 @@ private:
 	struct FBossShow
 	{
 		float CardS = 3.f, BandPx = 64.f, BandS = 0.35f, NamePx = 64.f, EpithetPx = 20.f;
-		float IntroShake = 1.f, IntroFlash = 0.5f, PhaseFlash = 0.55f;
+		float IntroFlash = 0.5f, PhaseFlash = 0.55f, DeathFlash = 0.7f;
 		/** Part des bandes noires à l'écran, temps depuis l'apparition et instant de la carte (s). */
 		float Bands = 0.f, Age = 0.f, RevealS = 0.f;
 		bool bRevealed = false;
@@ -102,7 +102,7 @@ private:
 	int32 PaintThreats(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
 	/** Bandes noires, éclat et carte-titre du boss. */
 	int32 PaintBossShow(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
-	void TickBossShow(const ABSBossBase* Now, float Dt);
+	void TickBossShow(const ABSBossBase* Now, float Dt, float LiveDt);
 	/** Direction au bord de l'image d'un point du monde (nulle s'il est visible), et sa place dans l'image (0 à 1). */
 	bool AimAt(const FVector& World, float Aspect, float Safe, FVector2D& OutWay, FVector2f* OutSpot = nullptr) const;
 	ABSMatchDirector* Director() const;
@@ -113,14 +113,16 @@ private:
 	/** Rouge de danger, adapté au mode daltonien. */
 	FLinearColor Danger(const FLinearColor& C) const;
 	int32 PaintStall(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D, const FBSMerchantStall& Stall) const;
-	void WatchBoss(float Dt);
+	/** Dt : temps de jeu, nul en pause et ralenti avec le monde ; LiveDt : temps réel hors pause, pour les éclats et la carte. */
+	void WatchBoss(float Dt, float LiveDt);
 	static EBSHudPhase PhaseOf(const ABSMatchDirector& D);
 	void FeedSlot(int32 Index, const TCHAR* Name, const TCHAR* Key, const TCHAR* Pad, float ReadyShare, bool bGauge, float Dt);
 
 	int32 PaintVitals(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
 	int32 PaintSlots(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
-	int32 PaintTop(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const;
-	int32 PaintBanner(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const;
+	/** OutBottom : bas du bloc du haut, sous lequel la bannière se place. */
+	int32 PaintTop(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D, float& OutBottom) const;
+	int32 PaintBanner(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D, float Above) const;
 	int32 PaintGains(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const;
 	int32 PaintPrompt(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const;
 	int32 PaintEnd(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const;

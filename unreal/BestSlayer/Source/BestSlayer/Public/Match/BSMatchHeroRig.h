@@ -211,6 +211,7 @@ private:
 
 	int32 DamageDealt = 0;
 	float LastHealth = -1.f;
+	float LastMaxHealth = 0.f;
 	float HealthLost = 0.f;
 	/** Ce que SyncStats a déjà posé. */
 	TArray<FBSMatchStatMod> Synced;

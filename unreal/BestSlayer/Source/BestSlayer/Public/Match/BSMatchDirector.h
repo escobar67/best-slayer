@@ -99,6 +99,8 @@ public:
 	/** Événement en cours et secondes restantes ; vide sans événement. */
 	FString GetEventLine(bool& bOutUrgent) const;
 	/** Convoi : part du trajet faite, et s'il avance (le joueur est assez près) ; faux sans convoi. */
+	/** Le boss se dévoile : gel court, et secousse si son arrivée n'est pas déjà mise en scène. Appelé par le HUD avec sa carte-titre. */
+	void PunchBossReveal(bool bStaged);
 	bool GetEscort(float& OutShare, bool& bOutNear) const;
 	/** Ennemis vivants de la partie. */
 	const TArray<TWeakObjectPtr<ABSEnemyBase>>& GetEnemies() const { return Enemies; }
@@ -148,6 +150,10 @@ private:
 	void ReturnHero(const FVector2D& Point, float HealthRatio, float InvulnerabilityS);
 	void WatchBoss();
 	void Finish();
+	/** Dépouille d'un boss (feedback.json > boss_death) : chocs au sol, carillon, puis l'offre épique d'un mi-parcours. */
+	void TickBossDeath(float Dt);
+	/** Arrêt sur image de StopMs ms réelles ; ne raccourcit jamais un ralenti en cours. */
+	void Freeze(float StopMs);
 	/** Ponctue le coup qui vide une vague (feedback.json > last_kill) : arrêt sur image, secousse, gerbe d'éclats. */
 	void PlayFinale();
 	void RefreshMarks();
@@ -187,6 +193,29 @@ private:
 		float WindowS = 0.35f, StopMs = 150.f, Trauma = 0.75f, BurstS = 0.5f;
 	};
 	FFinale Finale;
+	/** Un temps fort de boss (feedback.json > boss_show) : gel (ms) et secousse. */
+	struct FBossBeat
+	{
+		float StopMs = 0.f, Shake = 1.f;
+	};
+	FBossBeat RevealBeat = {90.f, 1.f};
+	FBossBeat PhaseBeat = {180.f, 0.9f};
+	FBossBeat DeathBeat = {260.f, 1.f};
+	struct FCorpseHit
+	{
+		float At = 0.f, Power = 1.f;
+	};
+	/** Chocs de la dépouille au sol qui restent à jouer, dans l'ordre. */
+	TArray<FCorpseHit> CorpseHits;
+	FVector CorpseAt = FVector::ZeroVector;
+	/** Temps de jeu depuis la mort du boss ; négatif : rien à jouer. */
+	float DeathAge = -1.f;
+	/** Instant du carillon de victoire ; négatif : déjà joué. */
+	float ChimeAt = -1.f;
+	float CorpseShake = 0.9f, ChimeDelayS = 0.45f, OfferDelayS = 3.6f;
+	/** Offres retenues le temps de voir tomber le boss. */
+	bool bHoldOffers = false;
+	int32 HeldOffers = 0;
 	double LastKillAt = -1.0;
 	FVector LastKillFeet = FVector::ZeroVector;
 	bool bEnraged = false;
