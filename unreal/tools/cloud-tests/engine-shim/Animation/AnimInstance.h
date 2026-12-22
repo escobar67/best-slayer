@@ -1,0 +1,6 @@
+// Faux en-tête Unreal (vérification au cloud) : voir README.md
+#pragma once
+#include "Animation/AnimationAsset.h"
+#include "Animation/AnimSequenceBase.h"
+#include "Components/ActorComponent.h"
+struct FAnimInstanceProxy; class USkeletalMeshComponent; class UAnimMontage; class UAnimInstance : public UObject { public: UAnimInstance(const FObjectInitializer& = FObjectInitializer::Get()); static UClass* StaticClass(); USkeletalMeshComponent* GetSkelMeshComponent() const; USkeletalMeshComponent* GetOwningComponent() const; class AActor* GetOwningActor() const; class APawn* TryGetPawnOwner() const; virtual void NativeInitializeAnimation(); virtual void NativeUpdateAnimation(float DeltaSeconds); virtual void NativeThreadSafeUpdateAnimation(float DeltaSeconds); virtual void NativePostEvaluateAnimation(); virtual void NativeUninitializeAnimation(); virtual void NativeBeginPlay(); float Montage_Play(UAnimMontage*, float = 1.f); void Montage_Stop(float, const UAnimMontage* = nullptr); protected: virtual FAnimInstanceProxy* CreateAnimInstanceProxy(); virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy); template <typename T> T& GetProxyOnGameThread(); template <typename T> const T& GetProxyOnGameThread() const; template <typename T> T& GetProxyOnAnyThread(); };

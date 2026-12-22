@@ -1,0 +1,5 @@
+// Faux en-tête Unreal (vérification au cloud) : voir README.md
+#pragma once
+#include "Engine/EngineTypes.h"
+DECLARE_DELEGATE(FTimerDelegate);
+class FTimerManager { public: template <typename U> void SetTimer(FTimerHandle&, U*, void (std::type_identity_t<U>::*)(), float, bool = false, float = -1.f); template <typename U> void SetTimer(FTimerHandle&, U*, void (std::type_identity_t<U>::*)() const, float, bool = false, float = -1.f); void SetTimer(FTimerHandle&, const FTimerDelegate&, float, bool, float = -1.f); void SetTimer(FTimerHandle&, float, bool, float = -1.f); void SetTimer(FTimerHandle&, TFunction<void()>&&, float, bool, float = -1.f); template <typename U> FTimerHandle SetTimerForNextTick(U*, void (std::type_identity_t<U>::*)()); FTimerHandle SetTimerForNextTick(const FTimerDelegate&); FTimerHandle SetTimerForNextTick(TFunction<void()>&&); void ClearTimer(FTimerHandle&); void ClearAllTimersForObject(const void*); bool IsTimerActive(FTimerHandle) const; void PauseTimer(FTimerHandle); void UnPauseTimer(FTimerHandle); float GetTimerRemaining(FTimerHandle) const; float GetTimerElapsed(FTimerHandle) const; bool TimerExists(FTimerHandle) const; };

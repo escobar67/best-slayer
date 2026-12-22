@@ -4729,3 +4729,12 @@
 - Réapparition : `RespawnKit(invulnérabilité, part des PV)` ; murs : une zone ne traverse pas le décor (`enemies.json > ai.area_cover`). Un étourdissement coupe la ruée de l'Élan (règle du GDD, Godot la laisse finir).
 - Écarts code/GDD ou données : liste dans la PR (demi-angles du combo codés en dur côté Godot, sons de combo muets côté Godot…).
 - Reste : personnage jouable (caméra, entrées, modèle), choix du héros, clips, VFX, préparation des boss non lue par le Contre-temps, objets génériques, PvP, réseau.
+
+## 2026-12-22 — Unreal : contrôle du code moteur sans le PC (branche claude/project-thread-msfbyd, PR 474)
+
+- `bash unreal/tools/cloud-tests/check-engine.sh [Source/BestSlayer]` relit tous les .cpp moteur avec clang et g++ contre de
+  faux en-têtes Unreal : syntaxe, types, masquages (C4456 à C4459, membres hérités compris), règles d'UHT, `AddDynamic`,
+  noms en double entre .cpp. `--selftest` : 18 fautes connues, toutes attrapées.
+- Étalonné sur `65860962` (dernier vert PC) : 0 erreur. Lot du matin à `0e5d9afd` : 111 .cpp, 0 erreur, 23 alertes.
+- Ne prouve ni les vraies signatures d'Unreal, ni l'édition de liens, ni l'exécution : `engine-shim/README.md` et
+  `engine-shim/API-SUPPOSEES.md` (première section = noms jamais confirmés par MSVC, à regarder d'abord si le PC est rouge).
