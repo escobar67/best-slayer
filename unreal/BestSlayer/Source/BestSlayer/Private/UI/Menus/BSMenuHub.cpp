@@ -330,9 +330,23 @@ void FBSMenuHubOverlay::PaintWorkshop(IBSMenuCanvas& C) const
 
 // ------------------------------------------------------------------------------------------------ Records
 
+namespace BSMenuRecordsDetail
+{
+	// La hauteur suit le contenu : pas de vide avant le bouton
+	static FBSMenuRect Frame(float Width, int32 Goals, int32 Runs)
+	{
+		FBSMenuRect R = BSMenuHubDetail::Shell(Width);
+		const float Lists = FMath::Max(80.f * static_cast<float>(FMath::Min(Goals, 3)), 56.f * static_cast<float>(FMath::Clamp(Runs, 1, 6)));
+		const float H = FMath::Min(380.f + Lists + 118.f, R.H);
+		R.Y += (R.H - H) * 0.5f;
+		R.H = H;
+		return R;
+	}
+}
+
 void FBSMenuRecords::Rebuild()
 {
-	const FBSMenuRect R = BSMenuHubDetail::Shell(Width);
+	const FBSMenuRect R = BSMenuRecordsDetail::Frame(Width, Catalog.Objectives.Num(), Profile.Recent.Num());
 	FBSMenuItem It;
 	It.Id = TEXT("close");
 	It.Label = T(TEXT("meta.close"));
@@ -347,7 +361,7 @@ void FBSMenuRecords::OnPaint(IBSMenuCanvas& C) const
 	using namespace BSMenuHubDetail;
 	const float K = Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(Time, 0.f, 0.2f);
 	const FBSMenuLayer Layer(C, K, 0.f, 14.f * (1.f - K));
-	const FBSMenuRect R = Shell(C.Width());
+	const FBSMenuRect R = BSMenuRecordsDetail::Frame(C.Width(), Catalog.Objectives.Num(), Profile.Recent.Num());
 	PaintShell(C, R, K, FString(TEXT("Records")), Gold);
 	const float X = R.X + 56.f;
 	const float W = R.W - 112.f;
