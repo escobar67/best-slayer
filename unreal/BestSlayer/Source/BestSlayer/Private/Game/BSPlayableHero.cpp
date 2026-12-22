@@ -71,13 +71,16 @@ void ABSPlayableHero::UpdateBossFight(float DeltaSeconds)
 	{
 		return;
 	}
+	const FBSPresentationData& P = FBSPresentationData::Get();
 	float Want = 0.f;
+	float WantClose = 0.f;
 	for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
 	{
 		if (!It->IsDead() && It->GetBossState() != EBSBossState::Intro
 			&& FVector::Dist(It->GetActorLocation(), GetActorLocation()) <= CameraData.BossFightRangeM * 100.f)
 		{
 			Want = 1.f;
+			WantClose = P.BossCloseShare(FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) / 100.f);
 			break;
 		}
 	}
@@ -86,7 +89,9 @@ void ABSPlayableHero::UpdateBossFight(float DeltaSeconds)
 	{
 		BossFightShare = Want;
 	}
-	CameraArm->TargetArmLength = (CameraData.Distance + CameraData.BossFightExtraDistance * BossFightShare) * 100.f;
+	BossCloseShare = FMath::Lerp(BossCloseShare, WantClose, 1.f - FMath::Exp(-CameraData.BossFightK * DeltaSeconds));
+	CameraArm->TargetArmLength = (CameraData.Distance + CameraData.BossFightExtraDistance * BossFightShare
+		+ P.BossCloseExtraDistanceM * BossCloseShare) * 100.f;
 }
 
 void ABSPlayableHero::Tick(float DeltaSeconds)
@@ -99,10 +104,12 @@ void ABSPlayableHero::Tick(float DeltaSeconds)
 	UpdateBossFight(DeltaSeconds);
 	// Ressenti des coups : décalage (cm) dans le repère de la caméra et roulis ; jamais figé par le gel d'image
 	const FVector Feedback = Combat->GetCameraFeedback(Camera->GetComponentRotation());
-	Camera->SetRelativeLocationAndRotation(FVector(0.f, Feedback.X, Feedback.Y), FRotator(0.f, 0.f, Feedback.Z));
+	// Cadrage rapproché : l'image se relève vers le buste du boss, la visée (rotation de contrôle) ne change pas
+	const FBSPresentationData& P = FBSPresentationData::Get();
+	Camera->SetRelativeLocationAndRotation(FVector(0.f, Feedback.X, Feedback.Y),
+		FRotator(P.BossClosePitchUpDeg * BossCloseShare, 0.f, Feedback.Z));
 
 	// Champ de vision : fov vertical des réglages du jeu Godot, converti en horizontal pour l'écran, + kick du dash
-	const FBSPresentationData& P = FBSPresentationData::Get();
 	float Aspect = 16.f / 9.f;
 	if (const APlayerController* PC = Cast<APlayerController>(GetController()))
 	{

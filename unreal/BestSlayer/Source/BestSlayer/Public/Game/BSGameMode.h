@@ -37,5 +37,7 @@ private:
 
 	ABSArenaActor* FindOrSpawnArena();
 	AActor* FindOrSpawnBossDoor(ABSArenaActor* Arena);
+	/** Contre-lumière des personnages, opposée à la lune (presentation.json > character_fill). */
+	void SpawnCharacterFill(const ABSArenaActor* Arena);
 	int32 PickSeed() const;
 };
