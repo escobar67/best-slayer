@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-22 (Claude, fil « Porter le boss Astrarique vers Unreal ») : **boss Astrarique porté en C++ Unreal**
+  (`design/gdd/boss-scriptes.md`), dans `Bosses/Astrarique/` seulement : garde ×0,1, Orbites, Pendule, Alignement (son
+  laser), Cadran, coque, effets et sons. 14 tests `BestSlayer.Bosses.Astrarique`, 173/173 au cloud. **Jamais compilé
+  sur PC ni vu à l'écran.** À brancher hors du dossier : `astrarique` dans `FBSGameDataLoader::SliceBosses()`, modèle
+  dans `presentation.json`, `UBSDangerZoneDecals`, choix du boss dans `BSGameMode`, secousses (`OnShake`), HUD de garde.
+  L'œuf et `laser_lock.gd` sont au Crapaud, déjà portés. Reproduire : `bash unreal/tools/cloud-tests/run.sh astrarique`.
 - 2026-12-20 (Claude, même fil, 2e retour) : **portes aussi à l'intérieur de l'arène** (« un peu partout », pas
   seulement au bord). 5 à 8 points de porte intérieurs par carte (Cour 8, Radôme 6, Fonderie 5), choisis par
   `tools/qa/probe_gate_points.gd` (sol libre, hors îlots, socles et départ du héros). Tirage (`WaveGates.pick`) : pas à

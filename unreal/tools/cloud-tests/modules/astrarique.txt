@@ -1,0 +1,4 @@
+# Module astrarique (BestSlayer.Bosses.Astrarique.*) : logique pure de l'Astrarique (garde et coque, Orbites, Pendule,
+# Alignement, Cadran). Fixture : astrarique.fixture.sh (valeurs de bosses.json > astrarique).
+Private/Bosses/Astrarique/BSAstrariqueLogic.cpp
+Private/Bosses/Astrarique/BSAstrariqueLogicTest.cpp
