@@ -2,6 +2,7 @@
 # - Modèles « godot_export » (le Fantassin du jeu) : exportés depuis Godot par export_fantassin_glb.gd.
 # - Les autres : textures WebP du jeu Godot → PNG/JPEG embarqués (glb_webp_to_png.py).
 # - Tous : pose de liaison ramenée à la pose de repos (glb_rest_pose.py).
+# - Tank, Pétard, Tireur (bloc « relief ») : normales et rugosité cuites ajoutées (glb_add_relief.py).
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1 [-KeepGodotExport]
 # -KeepGodotExport : garde un GLB « godot_export » déjà présent dans SourceArt (copié d'un autre poste) au lieu de le refaire.
 param([switch]$KeepGodotExport)
@@ -45,6 +46,11 @@ foreach ($m in $Models) {
     # Pose de liaison = pose de repos : sinon Interchange pose le Fantassin enfoncé de 86 cm (sans effet sur les autres).
     & $Python (Join-Path $PSScriptRoot "glb_rest_pose.py") $dst $dst
     if ($LASTEXITCODE -ne 0) { throw "Correction de la pose en échec : $dst" }
+    # Relief cuit (bake_relief.py, cartes commitées dans tools\relief\) pour les ennemis qui n'ont qu'une couleur.
+    if ($m.relief) {
+        & $Python (Join-Path $PSScriptRoot "glb_add_relief.py") $m.id $dst
+        if ($LASTEXITCODE -ne 0) { throw "Ajout du relief en échec : $dst" }
+    }
     Write-Host ("{0} prêt : {1}" -f $m.id, $dst)
 }
 Write-Host "Modèles prêts dans unreal\BestSlayer\SourceArt\"
