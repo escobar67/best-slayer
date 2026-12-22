@@ -50,6 +50,9 @@ bool FBSMatchRun::Begin(const FBSMatchFiles& Files, const FBSMatchChoice& InChoi
 	// La carte peut changer la taille de l'arène : les points de réapparition la suivent
 	MatchConfig.ArenaHalfSize = static_cast<float>(Tables.ArenaHalfSize);
 	MatchConfig.ArenaRadius = static_cast<float>(Tables.ArenaRadius);
+	const FString MapRules = FBSFlatJson::Key(FBSFlatJson::Key(TEXT("maps"), Choice.Map), TEXT("arena_overrides"));
+	MatchConfig.BossArenaEdge = Files.ArenaMaps.NumberOr(FBSFlatJson::Key(MapRules, TEXT("boss_arena_edge")),
+		Files.ArenaWaves.NumberOr(TEXT("boss_arena_edge"), MatchConfig.ArenaHalfSize + 3.f));
 	Choice.Mode = MatchConfig.Mode.Id;
 	Choice.Difficulty = MatchConfig.Difficulty;
 

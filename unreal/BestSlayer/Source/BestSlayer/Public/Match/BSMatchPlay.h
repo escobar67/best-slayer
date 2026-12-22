@@ -1,0 +1,51 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Hero/Common/BSHeroStats.h"
+
+/**
+ * Petites règles de la partie jouable, sans moteur (testées dans le cloud) : noms acceptés en ligne de commande, report
+ * des stats de Progression vers le kit du héros, valeur d'XP d'un ennemi, textes de temps.
+ */
+
+/** Un modificateur de stat, avec sa source (« item:… », « level », « mutator:… »). */
+struct BESTSLAYER_API FBSMatchStatMod
+{
+	FString Stat;
+	EBSStatLayer Layer = EBSStatLayer::Add;
+	float Value = 0.f;
+	FString Source;
+
+	bool operator==(const FBSMatchStatMod& O) const { return Stat == O.Stat && Layer == O.Layer && Value == O.Value && Source == O.Source; }
+};
+
+/** Ce qu'il faut faire au kit pour passer d'une liste à l'autre : retirer des sources, puis ajouter. */
+struct BESTSLAYER_API FBSMatchStatPlan
+{
+	TArray<FString> Remove;
+	TArray<FBSMatchStatMod> Add;
+	bool IsEmpty() const { return Remove.Num() == 0 && Add.Num() == 0; }
+};
+
+namespace BSMatchPlay
+{
+	/** Identifiant du jeu d'un héros (« Sévère », « demain9 », « DEMAIN-9 » → severe, demain_9) ; vide si inconnu. */
+	BESTSLAYER_API FString HeroIdOf(const FString& Text);
+	/** Identifiant du jeu d'un boss (« crapaud » → mere_crachat, « recycleur » → grand_recycleur) ; vide si inconnu. */
+	BESTSLAYER_API FString BossIdOf(const FString& Text);
+
+	/** Tous les modificateurs posés, stat par stat. */
+	BESTSLAYER_API TArray<FBSMatchStatMod> ModsOf(const FBSHeroStats& Stats);
+	/**
+	 * Plan pour que le kit, qui porte Applied, porte Wanted. Une source qui n'a fait que grandir est complétée sans être
+	 * retirée : retirer puis reposer un bonus de PV max ferait perdre des PV au passage.
+	 */
+	BESTSLAYER_API FBSMatchStatPlan PlanStats(const TArray<FBSMatchStatMod>& Applied, const TArray<FBSMatchStatMod>& Wanted);
+
+	/** XP d'un ennemi : valeur du type × Élite × palier de temps, au moins 1. Exemple : 2 × 8 × 1,5 → 24. */
+	BESTSLAYER_API int32 KillXp(double TypeXp, int32 XpMult, double XpScale);
+	/** Temps de partie : 754 → « 12:34 ». */
+	BESTSLAYER_API FString ClockText(double Seconds);
+	/** Motif d'une défaite, pour le joueur (`no_lives`, `team_wiped`, `time`, `abandoned`, `boss_missing`). */
+	BESTSLAYER_API FString ReasonText(const FString& Reason);
+}
