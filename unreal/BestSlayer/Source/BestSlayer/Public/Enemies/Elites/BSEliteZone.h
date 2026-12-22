@@ -26,7 +26,7 @@ enum class EBSEliteZoneMoment : uint8
  * les HÉROS seulement, dans un cylindre de Radius m et 2,4 m de haut (un héros en l'air assez haut y échappe). Pas fixe de
  * 1/60 s. Rien n'apparaît dessus : les vagues relèvent ces zones (BSWaveWorld::CollectHazards, étiquette « Hazard »).
  * Visuel de base : le décalque de danger commun (presentation.json > zone_material) et une lumière de sa couleur ; les
- * effets en couches se branchent sur OnAnyZone.
+ * effets en couches (ABSVfxWorld) se branchent sur OnAnyZone, et le décalque s'efface alors à la frappe.
  */
 UCLASS()
 class BESTSLAYER_API ABSEliteZone : public AActor
