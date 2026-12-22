@@ -23,10 +23,13 @@ class BESTSLAYER_API UBSMatchBody : public UActorComponent
 public:
 	UBSMatchBody();
 
-	/** severe, demain_9, breche, mere_crachat, grand_recycleur. */
+	/** severe, demain_9, breche, contremaitre, mere_crachat, grand_recycleur, astrarique. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Présentation") FName BodyId;
 	/** Boss de mi-parcours : PV voulus par la partie, lus par le boss à son apparition ; 0 = PV propres. */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Partie") float WantedHealth = 0.f;
+
+	/** Le corps vole en éclats : la silhouette disparaît d'un coup au lieu de tomber. */
+	void Vanish();
 
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;

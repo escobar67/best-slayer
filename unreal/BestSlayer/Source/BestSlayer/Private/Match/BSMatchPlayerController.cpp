@@ -1,5 +1,6 @@
 #include "Match/BSMatchPlayerController.h"
 
+#include "Arena/BSArenaStage.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
@@ -174,7 +175,7 @@ void ABSMatchPlayerController::BeginPlay()
 		ChosenHero = Mode->GetHeroId();
 		ChosenBoss = Mode->GetBossId();
 		bStartMenu = Mode->WantsMenu();
-		if (Mode->GetArenas().Num() > 1) { ChosenArena = Mode->GetArenaId(); }
+		ChosenArena = Mode->GetArenaId();
 	}
 	bShowMouseCursor = false;
 	SetInputMode(FInputModeGameOnly());
@@ -302,18 +303,17 @@ void ABSMatchPlayerController::OnBossBack(const FInputActionValue& Value)
 
 void ABSMatchPlayerController::OnArena(const FInputActionValue& Value)
 {
-	const ABSMatchGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ABSMatchGameMode>() : nullptr;
-	if (!bHalted && IsChoosing() && Mode && !ChosenArena.IsEmpty())
+	if (!bHalted && IsChoosing())
 	{
 		PlayTick();
-		ChosenArena = BSMatchPlay::Cycle(Mode->GetArenas(), ChosenArena, 1);
+		ChosenArena = BSMatchPlay::Cycle(BSArenaStage::Known(), ChosenArena, 1);
 	}
 }
 
 void ABSMatchPlayerController::OnPause(const FInputActionValue& Value)
 {
 	const ABSMatchDirector* D = FindDirector();
-	if (!bStartMenu && D && !D->IsOver()) { SetHalted(!bHalted); }
+	if (!bStartMenu && !ABSMatchGameMode::MenusInCharge(this) && D && !D->IsOver()) { SetHalted(!bHalted); }
 }
 
 void ABSMatchPlayerController::OnStart(const FInputActionValue& Value)
@@ -330,6 +330,10 @@ void ABSMatchPlayerController::OnQuit(const FInputActionValue& Value)
 bool ABSMatchPlayerController::IsChoosing() const
 {
 	const ABSMatchDirector* D = FindDirector();
+	if (ABSMatchGameMode::MenusInCharge(this))
+	{
+		return false; // l'accueil et l'écran de fin du jeu s'en chargent
+	}
 	return bStartMenu || (D && (D->IsOver() || !D->GetFailure().IsEmpty()));
 }
 

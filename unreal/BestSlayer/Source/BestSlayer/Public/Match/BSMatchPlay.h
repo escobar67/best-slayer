@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Combat/BSCombatConfig.h"
+#include "Combat/BSHeroCombat.h"
 #include "CoreMinimal.h"
 #include "Hero/Common/BSHeroStats.h"
 
@@ -28,8 +29,28 @@ struct BESTSLAYER_API FBSMatchStatPlan
 	bool IsEmpty() const { return Remove.Num() == 0 && Add.Num() == 0; }
 };
 
+/** Choix d'une partie, portés par l'adresse de la carte d'une relance à l'autre. */
+struct BESTSLAYER_API FBSMatchLaunch
+{
+	FString Hero;
+	/** Vide : boss du mode. */
+	FString Boss;
+	FString Mode;
+	FString Map;
+	FString Difficulty;
+	/** 0 : au hasard. */
+	int32 Seed = 0;
+	/** Ouvre le menu de départ au lieu de lancer la partie. */
+	bool bMenu = false;
+};
+
 namespace BSMatchPlay
 {
+	/** Options d'adresse d'une partie complète ; un choix vide n'est pas écrit (« game=…?BSHero=severe?BSMap=radome »). */
+	BESTSLAYER_API FString LaunchOptions(const FBSMatchLaunch& Launch);
+	/** Étiquette Godot d'un coup du Fantassin (hud.json > end_recap). */
+	BESTSLAYER_API FString HitTag(EBSHitTag Tag);
+
 	/** Identifiant du jeu d'un héros (« Sévère », « demain9 », « DEMAIN-9 » → severe, demain_9) ; vide si inconnu. */
 	BESTSLAYER_API FString HeroIdOf(const FString& Text);
 	/** Identifiant du jeu d'un boss (« crapaud » → mere_crachat, « recycleur » → grand_recycleur) ; vide si inconnu. */
@@ -38,9 +59,7 @@ namespace BSMatchPlay
 	/** Héros et boss finaux au choix, dans l'ordre du menu (boss vide : celui du mode). */
 	BESTSLAYER_API TArray<FString> Heroes();
 	BESTSLAYER_API TArray<FString> Bosses();
-	/** Arènes d'une partie complète, dans l'ordre du menu (identifiants d'arena_maps.json), et leur carte Unreal. */
-	BESTSLAYER_API TArray<FString> Arenas();
-	BESTSLAYER_API FString ArenaMap(const FString& Id);
+	/** Nom affiché d'une arène ; son identifiant si elle n'a pas de nom. */
 	BESTSLAYER_API FString ArenaName(const FString& Id);
 	/** Voisin de Id dans List, en boucle ; le premier si Id n'y est pas. */
 	BESTSLAYER_API FString Cycle(const TArray<FString>& List, const FString& Id, int32 Step);

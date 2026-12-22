@@ -145,13 +145,26 @@ BS_TEST(FBSMatchPlayFantassinTest, "BestSlayer.Match.PlayFantassinStats")
 	BS_PASS;
 }
 
-BS_TEST(FBSMatchPlayArenaTest, "BestSlayer.Match.PlayArenas")
+BS_TEST(FBSMatchPlayLaunchTest, "BestSlayer.Match.PlayLaunch")
 {
-	for (const FString& Id : BSMatchPlay::Arenas())
-	{
-		BS_FALSE("carte connue", BSMatchPlay::ArenaMap(Id).IsEmpty());
-		BS_FALSE("nom affichable", BSMatchPlay::ArenaName(Id) == Id);
-	}
-	BS_TRUE("arène inconnue : pas de carte", BSMatchPlay::ArenaMap(TEXT("autre")).IsEmpty());
+	BS_FALSE("la Fonderie a un nom", BSMatchPlay::ArenaName(TEXT("fonderie")) == FString(TEXT("fonderie")));
+	BS_FALSE("le Radôme a un nom", BSMatchPlay::ArenaName(TEXT("radome")) == FString(TEXT("radome")));
+	BS_TRUE("arène sans nom : son identifiant", BSMatchPlay::ArenaName(TEXT("autre")) == FString(TEXT("autre")));
+
+	FBSMatchLaunch Launch;
+	Launch.Hero = TEXT("severe");
+	BS_TRUE("les choix vides ne s'écrivent pas",
+		BSMatchPlay::LaunchOptions(Launch) == FString(TEXT("game=/Script/BestSlayer.BSMatchGameMode?BSHero=severe")));
+	Launch.Boss = TEXT("astrarique");
+	Launch.Mode = TEXT("tranche");
+	Launch.Map = TEXT("radome");
+	Launch.Difficulty = TEXT("normal");
+	Launch.Seed = 12;
+	BS_TRUE("tous les choix gardés à la relance", BSMatchPlay::LaunchOptions(Launch)
+		== FString(TEXT("game=/Script/BestSlayer.BSMatchGameMode?BSHero=severe?BSBoss=astrarique?BSMode=tranche?BSMap=radome?BSDifficulty=normal?BSSeed=12")));
+
+	BS_TRUE("finisher", BSMatchPlay::HitTag(EBSHitTag::Finisher) == FString(TEXT("finisher")));
+	BS_TRUE("estoc plongeant et son onde sous la même étiquette",
+		BSMatchPlay::HitTag(EBSHitTag::PlungeStab) == BSMatchPlay::HitTag(EBSHitTag::PlungeWave));
 	BS_PASS;
 }

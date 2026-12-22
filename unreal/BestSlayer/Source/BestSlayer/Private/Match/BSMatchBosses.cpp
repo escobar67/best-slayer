@@ -92,8 +92,6 @@ void ABSMatchRecycleur::BeginPlay()
 
 ABSMatchAstrarique::ABSMatchAstrarique()
 {
-	Model = MatchBossModel(*this, TEXT("astrarique"));
-	ZoneDecals = CreateDefaultSubobject<UBSDangerZoneDecals>(TEXT("ZoneDecals"));
 	Stand = MatchBossStand(*this, TEXT("astrarique"));
 }
 
@@ -102,6 +100,12 @@ void ABSMatchAstrarique::BeginPlay()
 	Super::BeginPlay();
 	Health = MaxHealth = MatchSlotHealth(Stand, MaxHealth);
 	OnBossHealthChanged.Broadcast(Health, MaxHealth);
+}
+
+void ABSMatchAstrarique::OnShattered()
+{
+	Super::OnShattered();
+	Stand->Vanish();
 }
 
 void ABSMatchEgg::BeginPlay()

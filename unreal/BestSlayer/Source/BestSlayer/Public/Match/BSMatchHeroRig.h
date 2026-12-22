@@ -142,6 +142,8 @@ private:
 	/** Son du kit : tout nom d'événement d'audio.json se joue tel quel. */
 	void PlaySound(FName Event, const FVector& At) const;
 	void NoteHurt(bool bLanded, bool bReadDodge, const AActor* Source, const FVector& From);
+	/** Compte un coup : total de la partie, et étiquette pour l'écran de fin. */
+	void NoteDealt(const FString& Tag, int32 Damage);
 	void HandleBrecheHit(const FBSBrecheHitInfo& Hit);
 	void HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage);
 	UFUNCTION() void HandleRosterHit(const FBSRosterHitInfo& Hit);

@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "Match/BSMatchRun.h"
 #include "Templates/UniquePtr.h"
+#include "Waves/BSMatchFeed.h"
 #include "Waves/BSWaveWorld.h"
 #include "BSMatchDirector.generated.h"
 
@@ -48,6 +49,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Mode;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString FinalBoss;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Map = TEXT("fonderie");
+	/** Vide : `arena_waves.json > default_difficulty`. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Difficulty;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") int32 Seed = 1;
 	/** Porte d'entrée du Contremaître. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") TObjectPtr<AActor> BossDoor;
@@ -115,8 +118,10 @@ private:
 	void PlayWaveEvents();
 	void PlayWaveEvent(const FBSWaveEvent& E);
 	void PlayNotices();
-	/** Moment, vague et ennemis vers UBSMatchFeed : musique, gong et sons de partie. */
-	void PublishState() const;
+	/** Moment, vague, ennemis et faits de la partie vers UBSMatchFeed : musique, sons, menus et pilote. */
+	void PublishState();
+	/** Niveau, cartes et objets pris, vers les menus, seulement quand ils changent. */
+	void PublishBuild();
 	void SpawnBoss(const FBSMatchBossOrder& Order);
 	void ReturnHero(const FVector2D& Point, float HealthRatio, float InvulnerabilityS);
 	void WatchBoss();
@@ -151,6 +156,10 @@ private:
 	FDelegateHandle ItemHandle;
 	/** Au moins une image du héros écoulée : ses PV de départ sont connus. */
 	float BaseMaxHealth = 0.f;
+	/** Dernier relevé envoyé aux menus : niveau et or restent lisibles une fois la progression fermée. */
+	FBSMatchFeedRun Facts;
+	int32 ShownLevel = 0;
+	int32 ShownCards = -1;
 	bool bHeroDown = false;
 
 	TArray<TWeakObjectPtr<ABSEnemyBase>> Enemies;

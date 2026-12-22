@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Bosses/Astrarique/BSAstrarique.h"
+#include "Bosses/Astrarique/BSPlayAstrarique.h"
 #include "Bosses/BSCrapaud.h"
 #include "Bosses/BSCrapaudEgg.h"
 #include "Bosses/BSRecycleur.h"
@@ -61,17 +61,16 @@ protected:
 };
 
 UCLASS()
-class BESTSLAYER_API ABSMatchAstrarique : public ABSAstrarique
+class BESTSLAYER_API ABSMatchAstrarique : public ABSPlayAstrarique
 {
 	GENERATED_BODY()
 public:
 	ABSMatchAstrarique();
-	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSModelPresenter> Model;
-	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSDangerZoneDecals> ZoneDecals;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSMatchBody> Stand;
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void OnShattered() override;
 };
 
 /** Œuf de la Couvée visible : coque vert acide qui gigote de plus en plus avant d'éclore. */

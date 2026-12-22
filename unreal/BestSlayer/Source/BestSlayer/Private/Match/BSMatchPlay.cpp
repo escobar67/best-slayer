@@ -195,16 +195,34 @@ TArray<FString> BSMatchPlay::Bosses()
 	return {TEXT(""), TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("grand_recycleur"), TEXT("astrarique")};
 }
 
-TArray<FString> BSMatchPlay::Arenas()
+FString BSMatchPlay::LaunchOptions(const FBSMatchLaunch& Launch)
 {
-	return {TEXT("fonderie"), TEXT("radome")};
+	FString Out = FString(TEXT("game=/Script/BestSlayer.BSMatchGameMode"));
+	const auto Add = [&Out](const TCHAR* Key, const FString& Value)
+	{
+		if (!Value.IsEmpty()) { Out = Out + FString(TEXT("?")) + FString(Key) + FString(TEXT("=")) + Value; }
+	};
+	Add(TEXT("BSHero"), Launch.Hero);
+	Add(TEXT("BSBoss"), Launch.Boss);
+	Add(TEXT("BSMode"), Launch.Mode);
+	Add(TEXT("BSMap"), Launch.Map);
+	Add(TEXT("BSDifficulty"), Launch.Difficulty);
+	if (Launch.Seed != 0) { Add(TEXT("BSSeed"), FString::FromInt(Launch.Seed)); }
+	if (Launch.bMenu) { Add(TEXT("BSMenu"), FString(TEXT("1"))); }
+	return Out;
 }
 
-FString BSMatchPlay::ArenaMap(const FString& Id)
+FString BSMatchPlay::HitTag(EBSHitTag Tag)
 {
-	if (Id == TEXT("fonderie")) { return TEXT("/Game/BestSlayer/Maps/L_Fonderie"); }
-	if (Id == TEXT("radome")) { return TEXT("/Game/BestSlayer/Maps/L_Radome"); }
-	return FString();
+	switch (Tag)
+	{
+	case EBSHitTag::Finisher: return FString(TEXT("finisher"));
+	case EBSHitTag::Moulinet: return FString(TEXT("moulinet"));
+	case EBSHitTag::DashAttack: return FString(TEXT("dash_attack"));
+	case EBSHitTag::PlungeStab:
+	case EBSHitTag::PlungeWave: return FString(TEXT("plunge"));
+	default: return FString(TEXT("combo"));
+	}
 }
 
 FString BSMatchPlay::ArenaName(const FString& Id)

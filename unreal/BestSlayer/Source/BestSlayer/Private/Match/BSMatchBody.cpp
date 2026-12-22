@@ -57,6 +57,11 @@ void UBSMatchBody::BeginPlay()
 	}
 }
 
+void UBSMatchBody::Vanish()
+{
+	if (Pivot) { Pivot->SetVisibility(false, true); }
+}
+
 void UBSMatchBody::BuildSilhouette()
 {
 	ACharacter* Body = Cast<ACharacter>(GetOwner());

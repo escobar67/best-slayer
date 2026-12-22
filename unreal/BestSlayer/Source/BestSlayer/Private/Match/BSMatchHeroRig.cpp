@@ -23,6 +23,7 @@
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Presentation/BSPresentationData.h"
 #include "Progression/BSItemCatalog.h"
+#include "Waves/BSMatchFeed.h"
 
 UBSMatchHeroRig::UBSMatchHeroRig()
 {
@@ -289,25 +290,34 @@ namespace
 	}
 }
 
+void UBSMatchHeroRig::NoteDealt(const FString& Tag, int32 Damage)
+{
+	DamageDealt += Damage;
+	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NoteDealt(Tag, Damage); }
+}
+
 void UBSMatchHeroRig::HandleRosterHit(const FBSRosterHitInfo& Hit)
 {
-	DamageDealt += Hit.FinalDamage;
+	NoteDealt(Hit.Tag.ToString(), Hit.FinalDamage);
 	OnHit.Broadcast(MatchHitOf(Hit));
 }
 
 void UBSMatchHeroRig::HandleDemain9Hit(const FBSDemain9HitInfo& Hit)
 {
-	DamageDealt += Hit.FinalDamage;
+	NoteDealt(Hit.Tag.ToString(), Hit.FinalDamage);
 	OnHit.Broadcast(MatchHitOf(Hit));
 }
 
 void UBSMatchHeroRig::HandleBrecheHit(const FBSBrecheHitInfo& Hit)
 {
-	DamageDealt += Hit.FinalDamage;
+	NoteDealt(Hit.Tag.ToString(), Hit.FinalDamage);
 	OnHit.Broadcast(MatchHitOf(Hit));
 }
 
-void UBSMatchHeroRig::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage) { DamageDealt += FinalDamage; }
+void UBSMatchHeroRig::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage)
+{
+	NoteDealt(BSMatchPlay::HitTag(Packet.Tag), FinalDamage);
+}
 
 void UBSMatchHeroRig::PlaySound(FName Event, const FVector& At) const
 {

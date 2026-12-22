@@ -1,19 +1,17 @@
 #include "Match/BSMatchGameMode.h"
 
-#include "Arena/BSArenaActor.h"
-#include "Arena/Radome/BSRadomeArenaActor.h"
 #include "BestSlayer.h"
-#include "Components/DirectionalLightComponent.h"
-#include "Engine/DirectionalLight.h"
-#include "Engine/TargetPoint.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
 #include "Game/BSAutoPilot.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchFx.h"
 #include "Match/BSMatchHeroes.h"
+#include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchHud.h"
 #include "Match/BSMatchPilot.h"
 #include "Match/BSMatchPlay.h"
@@ -23,8 +21,8 @@
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
 #include "Presentation/BSCombatFx.h"
-#include "Presentation/BSPresentationData.h"
 #include "Vfx/BSVfxWorld.h"
+#include "Waves/BSMatchFeed.h"
 
 ABSMatchGameMode::ABSMatchGameMode()
 {
@@ -64,6 +62,9 @@ void ABSMatchGameMode::InitGame(const FString& MapName, const FString& Options, 
 	MatchMode = ReadChoice(Options, TEXT("BSMode"));
 	MatchSeed = FCString::Atoi(*ReadChoice(Options, TEXT("BSSeed")));
 	bSeedAsked = MatchSeed != 0;
+	WantedArena = ReadChoice(Options, TEXT("BSMap"));
+	Difficulty = ReadChoice(Options, TEXT("BSDifficulty"));
+	bHeroInAddress = UGameplayStatics::HasOption(Options, TEXT("BSHero"));
 	bMenu = bMenu && !ABSAutoPilot::Requested(); // le pilote de contrôle n'a personne pour choisir
 	if (!bSeedAsked)
 	{
@@ -77,101 +78,26 @@ UClass* ABSMatchGameMode::GetDefaultPawnClassForController_Implementation(AContr
 	return Hero ? Hero : Super::GetDefaultPawnClassForController_Implementation(InController);
 }
 
-FString ABSMatchGameMode::GetArenaId() const
+bool ABSMatchGameMode::MenusInCharge(const UObject* Context)
 {
-	TActorIterator<ABSRadomeArenaActor> It(GetWorld());
-	return It ? TEXT("radome") : TEXT("fonderie");
+	const UBSMatchFeed* Feed = UBSMatchFeed::Of(Context);
+	return Feed && Feed->bMenusInCharge;
 }
 
-TArray<FString> ABSMatchGameMode::GetArenas() const
+void ABSMatchGameMode::SeatHero()
 {
-	TArray<FString> Out;
-	const FString Here = GetArenaId();
-	for (const FString& Id : BSMatchPlay::Arenas())
-	{
-		if (Id == Here || FPackageName::DoesPackageExist(BSMatchPlay::ArenaMap(Id))) { Out.Add(Id); }
-	}
-	return Out;
-}
-
-ABSMatchGameMode::FArena ABSMatchGameMode::FindOrSpawnArena()
-{
-	FArena Out;
-	const auto Read = [&Out](auto* Arena)
-	{
-		Out.Actor = Arena;
-		Out.HeroStart = Arena->GetHeroStart();
-		Out.BossDoor = Arena->GetBossDoor();
-	};
-	for (TActorIterator<ABSRadomeArenaActor> It(GetWorld()); It; ++It)
-	{
-		Read(*It);
-		return Out;
-	}
-	for (TActorIterator<ABSArenaActor> It(GetWorld()); It; ++It)
-	{
-		Read(*It);
-		return Out;
-	}
-	FActorSpawnParameters Params;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	if (ABSArenaActor* Spawned = GetWorld()->SpawnActor<ABSArenaActor>(ABSArenaActor::StaticClass(), FTransform::Identity, Params))
-	{
-		Read(Spawned);
-	}
-	return Out;
-}
-
-AActor* ABSMatchGameMode::FindOrSpawnBossDoor(const FArena& Arena)
-{
-	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
-	{
-		if (It->ActorHasTag(TEXT("PorteBoss")))
-		{
-			return *It;
-		}
-	}
-	if (!Arena.Actor)
-	{
-		return nullptr;
-	}
-	FActorSpawnParameters Params;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	ATargetPoint* Door = GetWorld()->SpawnActor<ATargetPoint>(ATargetPoint::StaticClass(), Arena.BossDoor, Params);
-	if (Door)
-	{
-		Door->Tags.Add(TEXT("PorteBoss"));
-	}
-	return Door;
-}
-
-void ABSMatchGameMode::SpawnFill(const AActor* Arena)
-{
-	const FBSPresentationData& P = FBSPresentationData::Get();
-	UDirectionalLightComponent* Moon = Arena ? Arena->FindComponentByClass<UDirectionalLightComponent>() : nullptr;
-	if (!Moon || P.CharacterFillLux <= 0.f)
+	APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	ACharacter* Hero = Player ? Cast<ACharacter>(Player->GetPawn()) : nullptr;
+	if (!Hero || !Stage.IsValid())
 	{
 		return;
 	}
-	Moon->SetForwardShadingPriority(1);
-	const FTransform Xf(FRotator(P.CharacterFillPitchDeg, Moon->GetComponentRotation().Yaw + 180.f, 0.f));
-	ADirectionalLight* Fill = GetWorld()->SpawnActorDeferred<ADirectionalLight>(ADirectionalLight::StaticClass(), Xf);
-	if (!Fill)
-	{
-		return;
-	}
-	if (UDirectionalLightComponent* L = Cast<UDirectionalLightComponent>(Fill->GetLightComponent()))
-	{
-		L->SetMobility(EComponentMobility::Movable);
-		L->SetAtmosphereSunLight(false);
-		L->SetCastShadows(false);
-		L->SetVolumetricScatteringIntensity(0.f);
-		L->SetIndirectLightingIntensity(0.f);
-		L->SetLightingChannels(false, true, false);
-		L->SetIntensity(P.CharacterFillLux);
-		L->SetLightColor(FLinearColor(FColor::FromHex(P.CharacterFillColor)), true);
-	}
-	Fill->FinishSpawning(Xf);
+	// Le héros naît avant l'arène, au départ de la carte ouverte : il rejoint celui de l'arène en place
+	const FRotator Look(0.f, Stage.HeroStart.Rotator().Yaw, 0.f);
+	const float Half = Hero->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	Hero->SetActorLocationAndRotation(Stage.HeroStart.GetLocation() + FVector(0.f, 0.f, Half + 2.f), Look, false, nullptr, ETeleportType::TeleportPhysics);
+	const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Hero);
+	Player->SetControlRotation(FRotator(Rig ? Rig->GetStartPitchDeg() : 0.f, Look.Yaw, 0.f));
 }
 
 void ABSMatchGameMode::StartPlay()
@@ -182,14 +108,11 @@ void ABSMatchGameMode::StartPlay()
 	{
 		return;
 	}
-	const FArena Arena = FindOrSpawnArena();
-	SpawnFill(Arena.Actor);
+	Stage = BSArenaStage::FindOrSpawn(*World, WantedArena);
+	SeatHero();
+	BSArenaStage::SpawnCharacterFill(*World, Stage);
 	// Au centre de l'arène, au sol : portes, bornes et points d'apparition sont relatifs au directeur
-	FVector Center = Arena.Actor ? Arena.Actor->GetActorLocation() : FVector::ZeroVector;
-	if (Arena.Actor)
-	{
-		Center.Z = Arena.HeroStart.GetLocation().Z;
-	}
+	const FVector Center = Stage.Center;
 	ABSMatchDirector* Spawned = World->SpawnActorDeferred<ABSMatchDirector>(ABSMatchDirector::StaticClass(), FTransform(Center), this,
 		nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!Spawned)
@@ -199,10 +122,12 @@ void ABSMatchGameMode::StartPlay()
 	}
 	Spawned->Mode = MatchMode;
 	Spawned->FinalBoss = BossId;
-	Spawned->Map = GetArenaId();
+	if (Stage.IsValid()) { Spawned->Map = Stage.MapId; }
+	Spawned->Difficulty = Difficulty;
 	Spawned->Seed = MatchSeed;
-	Spawned->bHold = bMenu;
-	Spawned->BossDoor = FindOrSpawnBossDoor(Arena);
+	// Accueil du jeu ouvert : la partie attend ; il recharge la carte avec les choix
+	Spawned->bHold = MenusInCharge(this) ? !bHeroInAddress && !ABSAutoPilot::Requested() : bMenu;
+	Spawned->BossDoor = BSArenaStage::FindOrSpawnBossDoor(*World, Stage);
 	Spawned->FinishSpawning(FTransform(Center));
 	Director = Spawned;
 	// Morts d'ennemis et coups du Fantassin, puis coups des trois autres héros
@@ -225,19 +150,23 @@ void ABSMatchGameMode::BackToMenu() { Reload(true); }
 
 void ABSMatchGameMode::Reload(bool bToMenu)
 {
-	FString Options = FString(TEXT("game=/Script/BestSlayer.BSMatchGameMode?BSHero=")) + HeroId;
-	if (!BossId.IsEmpty()) { Options += FString(TEXT("?BSBoss=")) + BossId; }
-	if (!MatchMode.IsEmpty()) { Options += FString(TEXT("?BSMode=")) + MatchMode; }
-	if (bSeedAsked && !bToMenu) { Options += FString(TEXT("?BSSeed=")) + FString::FromInt(MatchSeed); }
-	if (bToMenu) { Options += TEXT("?BSMenu=1"); }
-	const bool bMove = !NextArena.IsEmpty() && NextArena != GetArenaId();
-	const FString Level = bMove ? BSMatchPlay::ArenaMap(NextArena) : UGameplayStatics::GetCurrentLevelName(this, true);
-	UGameplayStatics::OpenLevel(this, FName(*Level), true, Options);
+	FBSMatchLaunch Next;
+	Next.Hero = HeroId;
+	Next.Boss = BossId;
+	Next.Mode = MatchMode;
+	Next.Map = BSArenaStage::Known().Contains(WantedArena) ? WantedArena : GetArenaId();
+	Next.Difficulty = Difficulty;
+	Next.Seed = bSeedAsked && !bToMenu ? MatchSeed : 0;
+	Next.bMenu = bToMenu;
+	// Une arène dont la carte n'est pas encore construite se pose dans celle qui est ouverte
+	const FString Wanted = BSArenaStage::LevelOf(Next.Map);
+	const FString Level = !Wanted.IsEmpty() && FPackageName::DoesPackageExist(Wanted) ? Wanted : UGameplayStatics::GetCurrentLevelName(this, true);
+	UGameplayStatics::OpenLevel(this, FName(*Level), true, BSMatchPlay::LaunchOptions(Next));
 }
 
 void ABSMatchGameMode::Choose(const FString& Hero, const FString& Boss, const FString& Arena)
 {
-	NextArena = Arena;
+	if (!Arena.IsEmpty()) { WantedArena = Arena; }
 	HeroId = Hero;
 	BossId = Boss;
 }

@@ -17,11 +17,12 @@
 #include "Kismet/GameplayStatics.h"
 #include "Match/BSMatchBody.h"
 #include "Match/BSMatchBosses.h"
+#include "Match/BSMatchGameMode.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchMarker.h"
 #include "Match/BSMatchPlay.h"
 #include "Progression/BSProgressionSubsystem.h"
-#include "Waves/BSMatchFeed.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 
 namespace
 {
@@ -107,6 +108,7 @@ bool ABSMatchDirector::TryStart()
 	FBSMatchChoice Choice;
 	Choice.Mode = Mode;
 	Choice.Map = Map;
+	Choice.Difficulty = Difficulty;
 	Choice.FinalBoss = FinalBoss;
 	Choice.Seed = static_cast<uint64>(static_cast<uint32>(Seed));
 	Choice.EnemyTypes = BSWaveWorld::SpawnableTypes();
@@ -146,6 +148,11 @@ bool ABSMatchDirector::TryStart()
 			UE_LOG(LogBestSlayer, Error, TEXT("Partie : progression non lancée, ni XP ni butin"));
 		}
 	}
+	Facts = FBSMatchFeedRun();
+	Facts.HeroId = Found->HeroId.ToString();
+	Facts.BossName = BSMatchPlay::BossLabel(Run->GetFinalBoss());
+	Facts.MapId = Map;
+	Facts.Taken = 0;
 	SyncStats();
 	Found->TakeDamageDealt();
 	Found->TakeHealthLost();
@@ -189,7 +196,11 @@ void ABSMatchDirector::ReadHero(FBSMatchWorldInput& World)
 	const int32 Dealt = R->TakeDamageDealt();
 	if (Dealt > 0) { Run->NoteDamageDealt(MatchSlot, Dealt); }
 	const int32 Lost = R->TakeHealthLost();
-	if (Lost > 0) { Run->NoteHeroHurt(MatchSlot, Lost, false); }
+	if (Lost > 0)
+	{
+		Run->NoteHeroHurt(MatchSlot, Lost, false);
+		Facts.Taken += Lost;
+	}
 	if (!Hero.bAlive && !bHeroDown)
 	{
 		bHeroDown = true;
@@ -299,7 +310,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	RefreshMarks();
 }
 
-void ABSMatchDirector::PublishState() const
+void ABSMatchDirector::PublishState()
 {
 	UBSMatchFeed* Feed = UBSMatchFeed::Of(this);
 	if (!Feed)
@@ -321,7 +332,53 @@ void ABSMatchDirector::PublishState() const
 	case EBSMatchStage::Boss: Moment = EBSMatchPhase::Boss; break;
 	case EBSMatchStage::Over: Moment = IsVictory() ? EBSMatchPhase::Victory : EBSMatchPhase::Defeat; break;
 	}
+	// Faits publiés avant le moment : l'écran de fin les lit dès l'annonce de la défaite
+	float XpShare = 0.f;
+	int32 Gold = 0;
+	if (GetProgress(Facts.Level, Gold, XpShare)) { Facts.Gold = Gold; }
+	if (const UBSMatchHeroRig* R = Rig.Get())
+	{
+		Facts.Health = R->GetHealth();
+		Facts.MaxHealth = R->GetMaxHealth();
+	}
+	Facts.Cause = Moment == EBSMatchPhase::Defeat ? BSMatchPlay::ReasonText(Run->GetState().GetReason()) : FString();
+	Feed->SetRun(Facts);
+	PublishBuild();
 	Feed->SetPhase(Moment, Flow.GetWave());
+}
+
+void ABSMatchDirector::PublishBuild()
+{
+	const FBSRunProgression* P = Progress.IsValid() ? Progress->GetRun() : nullptr;
+	const FBSPlayerProgress* Player = P ? P->Player(MatchSlot) : nullptr;
+	UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>();
+	if (!Menus || !Player || (Player->Level == ShownLevel && Player->Picked.Num() == ShownCards))
+	{
+		return;
+	}
+	ShownLevel = Player->Level;
+	ShownCards = Player->Picked.Num();
+	TArray<FBSMenuPicked> Cards;
+	for (const FBSItemDef& Item : Player->Picked)
+	{
+		if (FBSMenuPicked* Same = Cards.FindByPredicate([&Item](const FBSMenuPicked& C) { return C.Id == Item.Id; }))
+		{
+			++Same->Count;
+			continue;
+		}
+		FBSMenuPicked Card;
+		Card.Id = Item.Id;
+		Card.Name = Item.Name;
+		Card.Rarity = Item.Rarity;
+		Card.Description = Item.Description;
+		Card.Special = Item.Special;
+		Card.Kit = Item.Kit;
+		Card.bAugment = Item.IsKitItem();
+		Cards.Add(Card);
+	}
+	const FBSHeroStats* Stats = Progress->StatsOf(MatchSlot);
+	const auto Mult = [Stats](const TCHAR* Name) { return Stats ? Stats->GetOr(Name, 1.f) : 1.f; };
+	Menus->SetBuild(ShownLevel, Cards, Mult(TEXT("damage_mult")), Mult(TEXT("move_speed_mult")), Mult(TEXT("skill_cooldown_mult")));
 }
 
 void ABSMatchDirector::WatchBoss()
@@ -682,7 +739,8 @@ void ABSMatchDirector::Finish()
 	if (UBSMatchHeroRig* R = Rig.Get())
 	{
 		R->SetInputLocked(true);
-		R->StartEndShot(Boss.Get());
+		// Victoire : les menus du jeu posent leur propre plan devant le héros
+		if (!IsVictory() || !ABSMatchGameMode::MenusInCharge(this)) { R->StartEndShot(Boss.Get()); }
 	}
 	UGameplayStatics::SetGlobalTimeDilation(this, MatchEndSlow);
 	SlowUntil = GetWorld()->GetRealTimeSeconds() + MatchEndSlowS;

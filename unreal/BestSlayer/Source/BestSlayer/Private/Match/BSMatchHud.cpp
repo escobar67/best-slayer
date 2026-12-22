@@ -9,6 +9,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Match/BSMatchDirector.h"
+#include "Match/BSMatchGameMode.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchPlay.h"
 #include "Match/BSMatchPlayerController.h"
@@ -795,6 +796,12 @@ int32 UBSMatchHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 	{
 		TextCentered(OutDrawElements, Layer, AllottedGeometry, AllottedGeometry.GetLocalSize().X * 0.5f, 200.f * S,
 			MatchText(FString(TEXT("La partie n'a pas pu démarrer : ")) + D->GetFailure()), Readable(BodyFont, 24.f, S, S), Palette::HpLow);
+		if (ABSMatchGameMode::MenusInCharge(this))
+		{
+			TextCentered(OutDrawElements, Layer, AllottedGeometry, AllottedGeometry.GetLocalSize().X * 0.5f, 260.f * S,
+				MatchText(OnPad() ? TEXT("Start : menu") : TEXT("Échap : menu")), Readable(NumberFont, 22.f, S, S), Palette::Ivory);
+			return Layer + 1;
+		}
 		return PaintChoice(AllottedGeometry, OutDrawElements, Layer + 1, S, 300.f * S, 1.f);
 	}
 	const ABSMatchPlayerController* PC = Cast<ABSMatchPlayerController>(GetOwningPlayer());
@@ -812,6 +819,10 @@ int32 UBSMatchHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 	if (!D || !D->IsRunning())
 	{
 		return Layer;
+	}
+	if (D->IsOver() && ABSMatchGameMode::MenusInCharge(this))
+	{
+		return Layer; // l'écran de fin du jeu prend la suite
 	}
 	if (D->IsOver())
 	{
