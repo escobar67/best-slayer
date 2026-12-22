@@ -43,7 +43,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnRosterHitBP, const FBSRosterHit
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FBSOnRosterRespawnedBP);
 /** Absorbed = dégâts pris par un bouclier ou une réduction ; Passed = dégâts qui ont atteint les PV. */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSOnRosterHitAbsorbedBP, float, Absorbed, float, Passed);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE(FBSOnRosterDeathPreventedBP);
+/** PV laissés au héros (barre de vie, battement de cœur : OnHeroHurtBP n'est pas émis sur ce coup) ; Source peut être nul. */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FBSOnRosterDeathPreventedBP, float, Health, float, MaxHealth, AActor*, Source);
 
 /** Seconde fonction de tick, en fin d'image : pose les corps figés par le gel après le déplacement des capsules. */
 USTRUCT()

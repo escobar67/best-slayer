@@ -201,6 +201,7 @@ inline EBSHeroHurtOutcome FBSHeroHurtHooks::Resolve(FBSHeroHurtView& Hurt, float
 	RunModify(Hurt);
 	if (bDead || Survivals != SurvivalsBefore)
 	{
+		Hurt.Damage = 0.f; // aucun PV retiré par ce coup-ci
 		return EBSHeroHurtOutcome::Interrupted;
 	}
 	// Relus : un modificateur a pu soigner
@@ -211,6 +212,7 @@ inline EBSHeroHurtOutcome FBSHeroHurtHooks::Resolve(FBSHeroHurtView& Hurt, float
 		const bool bPrevented = RunPreventDeath(Hurt);
 		if (bDead)
 		{
+			Hurt.Damage = 0.f; // aucun PV retiré par ce coup-ci
 			return EBSHeroHurtOutcome::Interrupted;
 		}
 		if (bPrevented)
@@ -224,6 +226,7 @@ inline EBSHeroHurtOutcome FBSHeroHurtHooks::Resolve(FBSHeroHurtView& Hurt, float
 		}
 		if (Survivals != SurvivalsBefore)
 		{
+			Hurt.Damage = 0.f; // aucun PV retiré par ce coup-ci
 			return EBSHeroHurtOutcome::Interrupted;
 		}
 	}

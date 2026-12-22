@@ -57,6 +57,8 @@ namespace BSHeroCommonTestUtil
 		IBSHeroHurtHook* RemoveOnModify = nullptr;
 		/** Riposte immédiate d'un ennemi à un renvoi de dégâts. */
 		float NestedDamage = 0.f;
+		/** Même riposte, mais dès ModifyHeroHurt. */
+		float NestedOnModify = 0.f;
 		int32 Modified = 0;
 		int32 Saves = 0;
 		int32 Hurts = 0;
@@ -73,6 +75,12 @@ namespace BSHeroCommonTestUtil
 			if (RemoveOnModify)
 			{
 				Body->RemoveHurtHook(RemoveOnModify);
+			}
+			if (NestedOnModify > 0.f)
+			{
+				const float Damage = NestedOnModify;
+				NestedOnModify = 0.f;
+				Nested = Body->ReceiveHit(Hit(Damage), FBSHeroHitContext());
 			}
 			const float Absorbed = FMath::Min(Shield, Hurt.Damage);
 			Shield -= Absorbed;
@@ -806,6 +814,13 @@ BS_TEST(FBSHeroCommonHurtHookNestedTest, "BestSlayer.HeroCommon.HurtHooks.Nested
 	BS_EQ("1,5 s gardées", B.HurtIframesLeft(), 90);
 	BS_FALSE("Pas étourdi", Saved.bStaggered || B.IsStaggered());
 	BS_EQ("Dégâts vus par l'ennemi", Saved.AfterArmor, 10);
+
+	// Riposte mortelle avant même la perte de PV : le premier coup ne compte plus (jauge d'ultime)
+	B.Reset();
+	Thorns.NestedOnModify = 500.f;
+	const FBSHeroHurtResult Cut = B.ReceiveHit(Hit(10.f), FBSHeroHitContext());
+	BS_TRUE("Une seule mort, rendue par la riposte", Thorns.Nested.bDied && !Cut.bDied);
+	BS_NEAR("Aucun dégât compté", Cut.Damage, 0.0, 0.0);
 
 	// Onde vitale : le soin de l'étape d'après coup s'ajoute aux PV restants
 	B.Reset();

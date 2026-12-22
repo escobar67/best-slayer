@@ -845,7 +845,7 @@ float UBSRosterKitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	KitFlushEvents();
 	if (ResetCount == ResetBefore && R.bDeathPrevented)
 	{
-		OnHeroDeathPreventedBP.Broadcast();
+		OnHeroDeathPreventedBP.Broadcast(GetHealth(), GetMaxHealth(), Source);
 	}
 	else if (ResetCount == ResetBefore && R.bLanded && R.Damage < static_cast<float>(R.AfterArmor))
 	{

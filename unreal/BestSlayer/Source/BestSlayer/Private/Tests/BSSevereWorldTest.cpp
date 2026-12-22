@@ -154,10 +154,13 @@ bool FBSSevereWorldHurtHookTest::RunTest(const FString& Parameters)
 	const float Full = Kit->GetHealth();
 	FBSEnemyHitPacket Packet;
 	Packet.Damage = 10.f;
+	Packet.bSoft = true; // sans invulnérabilité courte : la riposte en attente doit porter
 	TestTrue(TEXT("Tout absorbé : l'ennemi voit quand même un coup qui touche"), Kit->ReceiveEnemyHit(Packet) > 0.f);
 	TestEqual(TEXT("PV intacts"), Kit->GetHealth(), Full);
 	TestEqual(TEXT("Riposte mise en attente"), Ward.NestedResult, 0.f);
 	TestFalse(TEXT("Toujours vivante"), Kit->IsDead());
+	Kit->StepSimulation();
+	TestTrue(TEXT("Riposte résolue au tick suivant"), Kit->IsDead());
 	Kit->RemoveHurtHook(&Ward);
 	return true;
 }
