@@ -6,12 +6,14 @@
 #include "Subsystems/WorldSubsystem.h"
 class AActor; class APawn; class AController; class APlayerController; class AGameModeBase; class AGameStateBase; class UGameInstance; class FTimerManager; class ULevel; class UCanvas; class UNavigationSystemBase; class APlayerCameraManager; class UGameViewportClient; class AWorldSettings; class APhysicsVolume; class UAudioComponent;
 struct FActorSpawnParameters { FName Name; AActor* Template; AActor* Owner; APawn* Instigator; ULevel* OverrideLevel; ESpawnActorCollisionHandlingMethod SpawnCollisionHandlingOverride; uint8 bNoFail : 1; uint8 bDeferConstruction : 1; EObjectFlags ObjectFlags; FActorSpawnParameters(); };
+typedef TArray<TWeakObjectPtr<APlayerController>>::TConstIterator FConstPlayerControllerIterator; typedef TArray<TWeakObjectPtr<AController>>::TConstIterator FConstControllerIterator;
 class ULevel : public UObject { public: TArray<TObjectPtr<AActor>> Actors; };
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnActorSpawned, AActor*); DECLARE_MULTICAST_DELEGATE(FOnWorldBeginPlay);
 class UWorld : public UObject
 {
 public:
 	struct InitializationValues { InitializationValues& AllowAudioPlayback(bool); InitializationValues& CreatePhysicsScene(bool); InitializationValues& RequiresHitProxies(bool); InitializationValues& CreateNavigation(bool); InitializationValues& CreateAISystem(bool); InitializationValues& ShouldSimulatePhysics(bool); InitializationValues& SetTransactional(bool); };
+	FConstPlayerControllerIterator GetPlayerControllerIterator() const; FConstControllerIterator GetControllerIterator() const; int32 GetNumPlayerControllers() const;
 	TEnumAsByte<EWorldType::Type> WorldType; TObjectPtr<ULevel> PersistentLevel; FURL URL; FOnWorldBeginPlay OnWorldBeginPlay; double TimeSeconds;
 	static UClass* StaticClass(); static UWorld* CreateWorld(const EWorldType::Type, bool, FName = NAME_None, UPackage* = nullptr, bool = true, int32 = 0, const InitializationValues* = nullptr, bool = false); void DestroyWorld(bool, UWorld* = nullptr); void InitializeActorsForPlay(const FURL&, bool = true, class FRegisterComponentContext* = nullptr); void BeginPlay(); bool HasBegunPlay() const; void SetBegunPlay(bool); void CleanupWorld(bool = true, bool = true, UWorld* = nullptr); void Tick(ELevelTick, float); bool SetGameMode(const FURL&);
 	double GetTimeSeconds() const; double GetUnpausedTimeSeconds() const; double GetRealTimeSeconds() const; double GetAudioTimeSeconds() const; float GetDeltaSeconds() const; double TimeSince(double) const; bool IsGameWorld() const; bool IsPlayInEditor() const; bool IsPaused() const; ENetMode GetNetMode() const; bool IsNetMode(ENetMode) const; FTimerManager& GetTimerManager() const; FString GetMapName() const; void ServerTravel(const FString&, bool = false, bool = false); AWorldSettings* GetWorldSettings(bool = false, bool = true) const; float GetGravityZ() const; ULevel* GetCurrentLevel() const; bool IsBeingCleanedUp() const; bool bIsTearingDown;

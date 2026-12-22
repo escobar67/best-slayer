@@ -4,7 +4,7 @@
 namespace { float Doublon(float V) { return V; } }
 void ABSSelfTest::PasReflechie(AActor* Acteur)
 {
-	const int32 Interne = 3;   // ATTENDU: shadows a field
+	const int32 Interne = 3;   // ATTENDU: 'Interne' shadows a field
 	OnDestroyed.AddDynamic(this, &ABSSelfTest::PasReflechie);   // ATTENDU: n'est pas une UFUNCTION
 	for (int32 I = 0; I < Interne; ++I) { { const int32 I = 2; (void)I; } }   // ATTENDU: shadows a local
 	const int64 Grand = FMath::RoundToInt(2.0);

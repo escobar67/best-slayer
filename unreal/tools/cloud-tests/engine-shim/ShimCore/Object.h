@@ -18,7 +18,7 @@
 #define GENERATED_UCLASS_BODY(...) GENERATED_BODY()
 #define GENERATED_USTRUCT_BODY(...) GENERATED_BODY()
 class UObject; class UClass; class UPackage; class UWorld; class UScriptStruct; class UEnum; class FObjectInitializer; class FReferenceCollector;
-enum EObjectFlags { RF_NoFlags = 0, RF_Public = 1, RF_Standalone = 2, RF_Transactional = 8, RF_Transient = 0x40 }; inline EObjectFlags operator|(EObjectFlags A, EObjectFlags B) { return (EObjectFlags)((int)A | (int)B); } inline EObjectFlags& operator|=(EObjectFlags& A, EObjectFlags B) { return A = A | B; }
+enum EObjectFlags { RF_NoFlags = 0, RF_Public = 1, RF_Standalone = 2, RF_Transactional = 8, RF_Transient = 0x40 }; inline EObjectFlags operator|(EObjectFlags A, EObjectFlags B) { return (EObjectFlags)((int)A | (int)B); } inline EObjectFlags& operator|=(EObjectFlags& A, EObjectFlags B) { return A = A | B; } inline EObjectFlags operator&(EObjectFlags A, EObjectFlags B) { return (EObjectFlags)((int)A & (int)B); }
 enum ELoadFlags { LOAD_None = 0, LOAD_NoWarn = 2, LOAD_Quiet = 0x2000 };
 class UObjectBase { public: uint32 GetUniqueID() const; UClass* GetClass() const; UObject* GetOuter() const; FName GetFName() const; private: EObjectFlags ObjectFlags; int32 InternalIndex; UClass* ClassPrivate; FName NamePrivate; UObject* OuterPrivate; };
 class UObject : public UObjectBase

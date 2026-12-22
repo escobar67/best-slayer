@@ -57,7 +57,8 @@ public:
 	bool operator==(const TArray&) const;
 	T* begin(); T* end(); const T* begin() const; const T* end() const;
 	struct TIterator { TIterator(TArray&); T& operator*() const; T* operator->() const; TIterator& operator++(); explicit operator bool() const; int32 GetIndex() const; void RemoveCurrent(); };
-	TIterator CreateIterator();
+	struct TConstIterator { TConstIterator(const TArray&); const T& operator*() const; const T* operator->() const; TConstIterator& operator++(); explicit operator bool() const; int32 GetIndex() const; };
+	TIterator CreateIterator(); TConstIterator CreateConstIterator() const;
 };
 template <typename T, typename SizeType> class TArrayView
 {
