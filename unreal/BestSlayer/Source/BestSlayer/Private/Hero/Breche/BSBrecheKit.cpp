@@ -100,7 +100,7 @@ float FBSBrecheKit::FrontBlockMultiplier(const FVector& Pos, const FVector& Faci
 // ---------------------------------------------------------------------------------------------------------------------
 // Configuration
 
-void FBSBrecheKit::Configure(const FBSBrecheConfig& InConfig, const FBSFlatJson& StatsJson, IBSHeroWorld* InWorld)
+void FBSBrecheKit::Configure(const FBSBrecheConfig& InConfig, const FBSFlatJson& StatsJson, IBSBrecheWorld* InWorld)
 {
 	Config = InConfig;
 	World = InWorld;
@@ -884,7 +884,7 @@ bool FBSBrecheKit::ClearToTarget(const FVector& Origin, uint64 Id) const
 	{
 		return false;
 	}
-	return World->HasClearLine(Origin, Feet + FVector(0, 0, TargetTorsoHeight));
+	return World->HasClearLineTo(Origin, Feet + FVector(0, 0, TargetTorsoHeight), Id);
 }
 
 FBSKitHitResult FBSBrecheKit::KitHit(uint64 Id, const FImpact& Impact, const FVector& Origin)
