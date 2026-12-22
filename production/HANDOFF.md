@@ -4736,3 +4736,13 @@
 - Tests : `bash unreal/tools/cloud-tests/run.sh animation`, puis `run.sh` complet.
 - Garde brisée du héros (`hit_heavy`, recul ≥ 12 m/s) : `Knockback` ajouté à `FBSHurtResult` et `FBSHeroHurtInfo` (combat, ajout pur accordé par le fil d'orchestration).
 - Reste (sous AAA) : signaux sonores des boss calculés, non joués ; charge, lame montante, compétence, ultime (pas d'événement côté combat Unreal) ; pose des ennemis écrasée pendant le retour après gel (`UpdateFrozen`) ; armement de la percée = celui du combo (à vérifier) ; arrivée et lueur des boss, agonie des ennemis.
+
+## 2026-12-22 — Unreal : objets et forge (branche claude/project-thread-g8knib → claude/project-thread-4xk2a2)
+
+- Fait, logique pure sans moteur (`unreal/.../Items/`, design : `design/gdd/`, référence `src/gameplay/items/` et `run_forge.gd`) : table des stats, budget, Uniques (`FBSUniqueGenerator`), transformations et Éveils, renforts, inventaire du héros, forge d'arme (voies, mutations, renforts, suspension), 24 effets de comportement (`FBSItemEffects`). Tout se charge par `FBSItemsData::Load`.
+- S'appuie sur `Progression/` (branche 69o28a) : à fusionner AVANT cette branche.
+- Tests : `bash unreal/tools/cloud-tests/run.sh items`. Références produites par le vrai Godot 4.7.2 (`modules/items.golden.gd`) : 166 Uniques, 90 budgets, renforts, prix, forge des 4 héros.
+- Attend le PC : aucune compilation MSVC. Rien n'est branché : il manque un point d'entrée dans `FBSHeroBody::ReceiveHit` (Absorb → TrySecondWind → PV → OnDamageTaken) et les appels OnAttackHits, OnFinisher, OnSkillUsed, OnDashStart/End, OnKill, OnHitDealt.
+- Écart voulu : une carte de kit déjà possédée ne promet plus l'Éveil (Godot l'annonce à tort).
+- Relecture par un agent neuf : 8,3/10 avant corrections (reprise de partie, contrat du Gant, repères visuels et secousses, retours de prise : corrigés). Reste : 4 reculs, anneaux, secousses et 5 couleurs repris de constantes Godot, à déplacer dans `special_params` (clés `knockback`, `ring`, `shake`, `color` déjà lues).
+- PvP et réseau exclus.

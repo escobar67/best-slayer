@@ -1,0 +1,204 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Items/BSEnchantments.h"
+#include "Items/BSHeroInventory.h"
+#include "Items/BSItemStatMap.h"
+#include "Progression/BSGameRng.h"
+#include "Progression/BSWallet.h"
+
+class FBSFlatJson;
+
+/**
+ * Forge de Vulcain (GDD Monnaies & matériaux n° 20 « Forge de l'arme », Artisanat d'objets n° 19), portée de
+ * `src/gameplay/match/run_forge.gd` et de la partie forge de `match_server.gd`. Logique pure, une instance par joueur.
+ *
+ * Trois services : les voies de l'arme du héros (« track:<voie> », or et ferrite, un rang par achat), les mutations
+ * communes (« tranchant », « resonance », or et os) et le renfort d'un pouvoir détenu (sève).
+ */
+
+/** Une voie d'amélioration de l'arme d'un héros. */
+struct BESTSLAYER_API FBSForgeTrack
+{
+	FString Id;
+	FString Label;
+	FString Desc;
+	/** Stats gagnées à chaque rang. */
+	TArray<FBSItemStat> Stats;
+	int32 MaxRank = 0;
+
+	FString Action() const { return FString(TEXT("track:")) + Id; }
+};
+
+struct BESTSLAYER_API FBSForgeHero
+{
+	FString HeroId;
+	FString Weapon;
+	TArray<FBSForgeTrack> Tracks;
+};
+
+struct BESTSLAYER_API FBSForgeMutation
+{
+	FString Id;
+	FString Label;
+	TArray<FBSItemStat> Stats;
+};
+
+/** Réglages lus dans `forge.json`. */
+struct BESTSLAYER_API FBSForgeConfig
+{
+	int32 MaxRank = 0;
+	double GoldBase = 0.0;
+	double GoldGrowth = 1.0;
+	int32 MutationGold = 0;
+	int32 MutationBones = 0;
+	/** Rang d'arme demandé par la 1re, la 2e… mutation. */
+	TArray<int32> MutationRanks;
+	TArray<FBSForgeMutation> Mutations;
+	TArray<FBSForgeHero> Heroes;
+	FBSEnchantments Enchants;
+
+	bool Load(const FBSFlatJson& ForgeJson, TArray<FString>& OutErrors);
+
+	const FBSForgeHero* FindHero(const FString& HeroId) const;
+	const FBSForgeTrack* FindTrack(const FString& HeroId, const FString& TrackId) const;
+	const FBSForgeMutation* FindMutation(const FString& Id) const;
+	/** Prix du rang Rank → Rank + 1 : or = ceil(base × croissance ^ Rank), ferrite = Rank + 1. */
+	TArray<FBSResourceAmount> RankCost(int32 Rank) const;
+	/** Rang demandé quand OwnedMutations mutations sont déjà actives. */
+	int32 MutationRankFor(int32 OwnedMutations) const;
+};
+
+/** Pourquoi un service est refusé (clés `forge.*` de Godot). */
+enum class EBSForgeRefusal : uint8
+{
+	None,
+	/** Hors préparation et pause, héros mort, partie finie… */
+	Unavailable,
+	Unknown,
+	MaxRank,
+	TrackMax,
+	MutationActive,
+	RankRequired,
+	Cost,
+	/** Stat déjà à son plafond ou à son plancher : la forge ne vend rien d'inutile. */
+	NoEffect,
+	EnchantNotOwned,
+	Enchanted,
+	EnchantNotOffered
+};
+
+/** État de la partie au moment d'ouvrir la forge (match_server.gd > can_use_forge). */
+struct BESTSLAYER_API FBSForgeAccess
+{
+	bool bForgeInMatch = true;
+	bool bAuthority = true;
+	bool bMatchOver = false;
+	/** Préparation ou pause entre deux vagues. */
+	bool bBetweenWaves = true;
+	bool bHeroAlive = true;
+	bool bSolo = true;
+	/** Une offre de cartes est ouverte : bloque la forge en solo seulement (en coop rien ne s'arrête). */
+	bool bOfferOpen = false;
+
+	bool IsOpen() const
+	{
+		return bForgeInMatch && bAuthority && !bMatchOver && bBetweenWaves && bHeroAlive && !(bSolo && bOfferOpen);
+	}
+};
+
+/** Un pouvoir détenu, tel que l'onglet des renforts le montre. */
+struct BESTSLAYER_API FBSForgeItemRow
+{
+	FString Id;
+	FString Name;
+	FString Rarity;
+	int32 Count = 0;
+	/** Bonus déjà posé ; vides sinon. */
+	FString EnchantId;
+	FString EnchantLabel;
+};
+
+/** Forge en cours de partie, pour la suspension (le portefeuille a son propre instantané). */
+struct BESTSLAYER_API FBSForgeSnapshot
+{
+	struct FTrack { FString Id; int32 Rank = 0; };
+	struct FEnchant { FString ItemId; FString EnchantId; FString Rarity; };
+	struct FOffer { FString ItemId; TArray<FString> Choices; };
+	TArray<FTrack> Tracks;
+	TArray<FString> Mutations;
+	TArray<FEnchant> Enchants;
+	TArray<FOffer> Offers;
+};
+
+class BESTSLAYER_API FBSWeaponForge
+{
+public:
+	/** Réglages, table de stats et portefeuille doivent vivre plus longtemps que la forge. */
+	FBSWeaponForge(const FBSForgeConfig& InConfig, const FBSItemStatMap& InStatMap, FBSWallet& InWallet)
+		: Config(&InConfig), StatMap(&InStatMap), Wallet(&InWallet) {}
+
+	// --- Arme : voies et mutations --------------------------------------------------------------------------------
+	/** Rang de l'arme : somme des rangs des voies. */
+	int32 WeaponRank() const;
+	int32 TrackRank(const FString& TrackId) const;
+	const TArray<FString>& Mutations() const { return State.Mutations; }
+	/** Prix de l'action : prochain rang d'arme pour une voie, prix fixe pour une mutation. */
+	TArray<FBSResourceAmount> CostOf(const FString& Action) const;
+	/** Refus éventuel, prix compris ; la fenêtre d'ouverture et l'effet nul se vérifient dans Buy. */
+	EBSForgeRefusal Refusal(const FString& Action, const FString& HeroId) const;
+	/** Faux si l'achat ne changerait aucune stat du héros (toutes déjà bornées). */
+	bool ChangesSomething(const FString& Action, const FString& HeroId, const FBSHeroStats& Stats) const;
+	/** Refus complet : ouverture, règles, prix, effet nul. None = le bouton est actif. */
+	EBSForgeRefusal BuyRefusal(const FString& Action, const FBSForgeAccess& Access, const FString& HeroId, const FBSHeroStats& Stats) const;
+	/**
+	 * Vérifie, paie, monte le rang et pose les stats. None = acheté : l'appelant met alors à jour les PV
+	 * (FBSItemStatMap::HealthAfterMaxChange, PV max lus avant et après) et les croissants de Sévère. Idem BuyEnchant.
+	 */
+	EBSForgeRefusal Buy(const FString& Action, const FBSForgeAccess& Access, const FString& HeroId, FBSHeroStats& Stats);
+
+	// --- Renfort d'un pouvoir -------------------------------------------------------------------------------------
+	/** Pouvoirs détenus, un par identifiant, dans l'ordre de prise. */
+	TArray<FBSForgeItemRow> EnchantRows(const FBSHeroInventory& Items) const;
+	/**
+	 * Propositions pour un pouvoir : tirées une seule fois dans Rng (« craft:<emplacement> »), puis gardées, pour que
+	 * rouvrir l'écran ne relance pas. Vide si le pouvoir a déjà son bonus, n'est pas détenu, ou sans flux.
+	 */
+	TArray<FString> EnchantChoices(const FString& ItemId, const FBSHeroInventory& Items, FBSGameRng* Rng);
+	EBSForgeRefusal EnchantRefusal(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access,
+		const FBSHeroInventory& Items) const;
+	/** Vérifie, paie et pose le bonus sous « enchant:<objet> ». None = posé. */
+	EBSForgeRefusal BuyEnchant(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access,
+		const FBSHeroInventory& Items, FBSHeroStats& Stats);
+	const FBSForgeSnapshot::FEnchant* FindEnchant(const FString& ItemId) const;
+
+	// --- Commun ---------------------------------------------------------------------------------------------------
+	/**
+	 * Pose la forge sur les stats du héros (« forge:arme » est remplacée à chaque appel). Un bonus déjà posé n'est
+	 * jamais retiré puis reposé : un bonus de PV max rendrait des PV à chaque achat.
+	 */
+	void Apply(FBSHeroStats& Stats, const FString& HeroId) const;
+	/** Phrase montrée au joueur pour ce refus. */
+	FString RefusalText(EBSForgeRefusal Reason, const TArray<FBSResourceAmount>& Cost) const;
+
+	const FBSForgeSnapshot& Snapshot() const { return State; }
+	/** Reprend un instantané : rangs bornés, mutations et bonus inconnus des données actuelles ignorés.
+	 * Ne touche pas aux stats : appeler Apply ensuite. */
+	void Restore(const FBSForgeSnapshot& Data);
+
+	const FBSForgeConfig& GetConfig() const { return *Config; }
+
+	/** Source unique des voies et des mutations. */
+	static FString Source() { return TEXT("forge:arme"); }
+
+private:
+	/** « track:<voie> » → voie ; vide pour une mutation. */
+	static bool IsTrack(const FString& Action, FString& OutTrackId);
+	const TArray<FBSItemStat>* StatsOf(const FString& Action, const FString& HeroId) const;
+	const FBSForgeSnapshot::FOffer* FindOffer(const FString& ItemId) const;
+
+	const FBSForgeConfig* Config;
+	const FBSItemStatMap* StatMap;
+	FBSWallet* Wallet;
+	FBSForgeSnapshot State;
+};
