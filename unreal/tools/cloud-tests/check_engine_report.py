@@ -6,7 +6,7 @@ from pathlib import Path
 
 src, out = Path(sys.argv[1]), Path(sys.argv[2])
 # Traités en erreur par la chaîne d'Unreal sous MSVC (ou par UHT) ; le reste n'est qu'une alerte.
-FATAL = re.compile(r"\[-W(shadow[\w-]*|return-type|delete-incomplete|c\+\+11-narrowing|address-of-temporary|vla|inconsistent-missing-override)\]")
+FATAL = re.compile(r"\[-W(shadow[\w-]*|return-type|delete-incomplete|c\+\+11-narrowing|address-of-temporary|vla|unused-result|inconsistent-missing-override)\]")
 LINE = re.compile(r"^(.*?):(\d+):(\d+): (fatal error|error|warning): (.*)$")
 
 
