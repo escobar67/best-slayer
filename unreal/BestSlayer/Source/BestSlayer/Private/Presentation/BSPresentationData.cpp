@@ -117,6 +117,20 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 		}
 	}
 
+	if (const TSharedPtr<FJsonObject> B = Child(Root, TEXT("boss_close")))
+	{
+		Num(B, TEXT("extra_distance_m"), Out.BossCloseExtraDistanceM);
+		Num(B, TEXT("pitch_up_deg"), Out.BossClosePitchUpDeg);
+		Num(B, TEXT("near_m"), Out.BossCloseNearM);
+		Num(B, TEXT("far_m"), Out.BossCloseFarM);
+	}
+	if (const TSharedPtr<FJsonObject> F = Child(Root, TEXT("character_fill")))
+	{
+		Num(F, TEXT("lux"), Out.CharacterFillLux);
+		Num(F, TEXT("pitch_deg"), Out.CharacterFillPitchDeg);
+		Str(F, TEXT("color"), Out.CharacterFillColor);
+	}
+
 	if (const TSharedPtr<FJsonObject> H = Child(Root, TEXT("hero_clips")))
 	{
 		FBSHeroClips& C = Out.Hero;

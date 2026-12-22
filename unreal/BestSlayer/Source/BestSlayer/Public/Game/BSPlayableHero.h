@@ -43,5 +43,7 @@ private:
 
 	float StartPitchDeg = -10.f;
 	float BossFightShare = 0.f;
+	/** Cadrage rapproché : part 0 à 1, lissée (presentation.json > boss_close). */
+	float BossCloseShare = 0.f;
 	FBSCameraData CameraData;
 };
