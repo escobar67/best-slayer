@@ -11,6 +11,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Hero/BSHeroCharacter.h"
 #include "Misc/Paths.h"
+#include "Presentation/BSBossStage.h"
 #include "UI/BSOfferScreenWidget.h"
 #include "Waves/BSWaveDirector.h"
 
@@ -395,7 +396,7 @@ void UBSCombatHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTi
 					// Entrée imposée par la partie (mini_version.json > boss_intro_time) sinon intro_time du boss ;
 					// barre cachée pendant reveal_share de l'entrée, comme hud_extra.gd (BossArrival.reveal_time)
 					const float Intro = B->IntroTimeOverride >= 0.f ? B->IntroTimeOverride : Data.IntroTime;
-					BossBar.Start(Data.PhaseThresholds, Intro, Intro * FMath::Clamp(Tuning.BossRevealShare, 0.f, 1.f));
+					BossBar.Start(Data.PhaseThresholds, Intro, UBSBossStage::RevealOf(B, Intro * FMath::Clamp(Tuning.BossRevealShare, 0.f, 1.f)));
 					SeenBossPhase = 1;
 					BindBoss(B);
 				}

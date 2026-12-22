@@ -45,8 +45,8 @@ branché nulle part : il attend l'entrée manette du joueur.
 ## À ne pas doubler
 
 - `ABSCombatFx` dessine déjà l'arc de lame, l'éclat de coup, les chiffres et les morts : ce module ne les refait pas.
-- `ABSBossBase::OnShake` secoue déjà la caméra. `ABSVfxWorld::OnFeltShake` donne la version atténuée par la distance
-  (feedback.json) : ne relier que l'une des deux.
+- Secousses : `UBSBossStage` (Presentation/) relie `ABSBossBase::OnShake` et `ABSVfxWorld::OnFeltShake` à la caméra du
+  héros et garde la plus forte de chaque image : ne les relier nulle part ailleurs.
 - Les sons passent par `UBSAudioSubsystem::Cue`.
 
 ## Vérifier

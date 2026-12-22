@@ -236,6 +236,25 @@ bool UBSModelPresenter::Play(const FString& Name, bool bLoop, float Rate, float 
 	return true;
 }
 
+void UBSModelPresenter::SetStagedClip(const FString& Name, float DurationS, const FString& Key, bool bLoop)
+{
+	if (Name.IsEmpty() || Key == StagedKey)
+	{
+		return;
+	}
+	const float Length = ClipLength(Name);
+	const float Rate = DurationS > 0.f && Length > 0.f ? Length / DurationS : 1.f;
+	if (Play(Name, bLoop, Rate, 0.f, true))
+	{
+		StagedKey = Key;
+	}
+}
+
+void UBSModelPresenter::ClearStagedClip()
+{
+	StagedKey.Reset();
+}
+
 void UBSModelPresenter::BeginPlay()
 {
 	Super::BeginPlay();
@@ -322,6 +341,10 @@ void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	}
 	else if (ABSBossBase* Boss = Cast<ABSBossBase>(GetOwner()))
 	{
+		if (!StagedKey.IsEmpty() && Boss->GetBossState() == EBSBossState::Intro)
+		{
+			return; // une mise en scène tient le modèle
+		}
 		if (BossAnimator)
 		{
 			TickBossAnimator(Boss, DeltaTime);

@@ -49,6 +49,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Présentation")
 	bool HasModel() const { return bHasModel; }
 
+	/**
+	 * Clip imposé par une mise en scène (arrivée d'un boss) : joué en DurationS (0 = sa durée), relancé quand Key change ;
+	 * il passe devant l'état du personnage jusqu'à ClearStagedClip. Un clip absent du modèle est ignoré.
+	 */
+	void SetStagedClip(const FString& Name, float DurationS, const FString& Key, bool bLoop);
+	void ClearStagedClip();
+
 	/** Clip joué en ce moment (nom du jeu), vide sans modèle. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Présentation")
 	FString GetPlayingClip() const { return Playing; }
@@ -87,6 +94,8 @@ private:
 	TObjectPtr<UBSRosterPresenter> Roster;
 
 	bool bHasModel = false;
+	/** Clé du clip de mise en scène en cours ; vide : aucun. */
+	FString StagedKey;
 	FString Playing;
 	float LastHealth = -1.f;
 	/** Geste tenu (s) : la locomotion ou l'état ne reprend la main qu'après. */
