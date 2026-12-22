@@ -17,6 +17,9 @@
 #include "Hero/BSHeroCharacter.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Match/BSMatchDirector.h"
+#include "Match/BSMatchGameMode.h"
+#include "Match/BSMatchPlayerController.h"
 #include "Misc/CommandLine.h"
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
@@ -507,7 +510,7 @@ void UBSMenuSubsystem::Open(EBSMenuScreenKind Kind)
 	case EBSMenuScreenKind::Pause: OpenPause(); break;
 	case EBSMenuScreenKind::End: OpenEnd(bEndWon); break;
 	case EBSMenuScreenKind::Options:
-		Push(Kind, MakeShared<FBSMenuOptionsScreen>(Catalog.Texts, Settings, false, Stack.Num() == 0 || Stack[0].Kind != EBSMenuScreenKind::Home));
+		Push(Kind, MakeShared<FBSMenuOptionsScreen>(Catalog.Texts, Settings, Cast<ABSMatchPlayerController>(Player()) != nullptr, Stack.Num() == 0 || Stack[0].Kind != EBSMenuScreenKind::Home));
 		break;
 	case EBSMenuScreenKind::Credits: Push(Kind, MakeShared<FBSMenuCredits>(Catalog)); break;
 	case EBSMenuScreenKind::Records: Push(Kind, MakeShared<FBSMenuRecords>(Catalog, Profile)); break;
@@ -613,10 +616,9 @@ void UBSMenuSubsystem::GiveInputBack()
 void UBSMenuSubsystem::ShowHud(bool bShow)
 {
 	const APlayerController* PC = Player();
-	const ABSCombatHud* Hud = PC != nullptr ? Cast<ABSCombatHud>(PC->GetHUD()) : nullptr;
-	if (Hud != nullptr && Hud->GetCombatHud() != nullptr)
+	if (ABSCombatHud* Hud = PC != nullptr ? Cast<ABSCombatHud>(PC->GetHUD()) : nullptr)
 	{
-		Hud->GetCombatHud()->SetVisibility(bShow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		Hud->SetCombatHudVisible(bShow);
 	}
 }
 
@@ -954,7 +956,10 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 	const bool bPaused = UGameplayStatics::IsGamePaused(this);
 	const UBSMatchFeed* Feed = LiveFeed();
 	const bool bOver = Feed != nullptr && Feed->IsOver();
-	if (!bPaused && !bOver && Feed != nullptr)
+	// Boss à terre : le temps de la partie est arrêté, même si la victoire s'annonce après sa chute
+	const ABSMatchGameMode* Match = World->GetAuthGameMode<ABSMatchGameMode>();
+	const bool bFalling = Match != nullptr && Match->GetDirector() != nullptr && Match->GetDirector()->IsBossFalling();
+	if (!bPaused && !bOver && !bFalling && Feed != nullptr)
 	{
 		RunTime += DeltaTime;
 	}
