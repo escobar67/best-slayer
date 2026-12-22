@@ -689,6 +689,28 @@ BS_TEST(FBSProgressionPreviewTest, "BestSlayer.Progression.CardPreview")
 	BS_PASS;
 }
 
+BS_TEST(FBSProgressionStripTest, "BestSlayer.Progression.RestartLeavesNoBonus")
+{
+	using namespace BSProgressionTestUtil;
+	FBSHeroStats S = Stats();
+	const float Health = S.Get(TEXT("max_health"));
+	const float Damage = S.Get(TEXT("damage_mult"));
+	const float Speed = S.Get(TEXT("move_speed_mult"));
+	FBSRunProgression Run(Data());
+	Run.Begin(42, TEXT("tranche"));
+	BSP_TRUE(Run.AddPlayer(1, TEXT("severe")));
+	Run.AttachStats(1, &S);
+	BSP_TRUE(Run.AddXp(1, 60) > 0);
+	for (int32 n = 0; n < 12; ++n) { Run.Choose(1, Run.OpenOffer(1, false), n % 3); }
+	BSP_TRUE(S.Get(TEXT("max_health")) > Health);
+	Run.StripStats();
+	BSP_NEAR(S.Get(TEXT("max_health")), Health, 1e-4);
+	BSP_NEAR(S.Get(TEXT("damage_mult")), Damage, 1e-4);
+	BSP_NEAR(S.Get(TEXT("move_speed_mult")), Speed, 1e-4);
+	BSP_TRUE(Run.Player(1)->Stats == nullptr);
+	BS_PASS;
+}
+
 BS_TEST(FBSProgressionMerchantStockTest, "BestSlayer.Progression.MerchantStock")
 {
 	using namespace BSProgressionTestUtil;

@@ -33,7 +33,7 @@ struct BESTSLAYER_API FBSKillLoot
  * sa présence ne change rien au jeu.
  *
  * Mini-version, un seul appel : `World->GetSubsystem<UBSProgressionSubsystem>()->StartSlice(Seed, Hero, TEXT("fantassin"));`
- * Partie complète (Match/) : BeginRun, RegisterHero pour chaque joueur, SetEnemyLoot à l'apparition des Élites,
+ * Partie complète (Match/) : BeginRun, RegisterHero pour chaque joueur, WatchDirector, SetEnemyLoot à l'apparition des Élites,
  * DropForBoss, FinishWave, OpenReward, EndRun.
  *
  * Le héros sans stats par nom (Fantassin) en reçoit ici : StatsOf(Slot). Les cartes y posent leurs effets ; à son
@@ -54,6 +54,8 @@ public:
 
 	/** Nouvelle partie ; faux si les données manquent. Mode : « tranche », « complete »… (mutateurs). */
 	bool BeginRun(int64 Seed, const FString& Mode);
+	/** Écoute les vagues : butin de chaque ennemi, fin de vague, fin de partie. À appeler après BeginRun (StartSlice le fait). */
+	void WatchDirector(ABSWaveDirector* InDirector);
 	/** Fin de partie : offres fermées, plus rien n'est crédité. */
 	void EndRun();
 	bool IsRunning() const { return Run.IsValid() && Run->IsRunning(); }
@@ -83,6 +85,16 @@ public:
 
 	/** Ouvre une récompense épique (boss, Faille, Autel) pour ce joueur. */
 	void OpenReward(int32 Slot);
+	/**
+	 * « Niveaux en réserve » (levelup_ui.gd) : les offres de niveau attendent OpenPending au lieu de figer la mêlée.
+	 * Actif dans Godot ; éteint ici tant que le jeu n'a ni touche `open_offer` ni repère à l'écran, sinon les cartes
+	 * seraient introuvables.
+	 */
+	bool bHoldLevelOffers = false;
+	/** Ouvre les offres en réserve ; faux s'il n'y en a pas. */
+	bool OpenPending();
+	/** Offres en réserve (« OFFRE ×N »). */
+	int32 PendingCount() const;
 	/** Relance l'offre affichée ; faux si refus (plus de relance). */
 	bool RerollShownOffer();
 	/** « avant → après » de la carte Index de l'offre affichée. */
@@ -119,12 +131,13 @@ private:
 		int32 OfferId = -1;
 		/** Déjà annoncée à l'écran actuel. */
 		bool bSent = false;
+		/** En réserve : attend OpenPending. */
+		bool bHeld = false;
 	};
 
 	bool LoadData();
 	void BindRunEvents();
 	void TryConsoleStart();
-	void WatchDirector(ABSWaveDirector* InDirector);
 	ABSWaveDirector* FindDirector() const;
 	void WatchEnemy(ABSEnemyBase* Enemy);
 	void HandleActorSpawned(AActor* Actor);
@@ -142,8 +155,9 @@ private:
 	ABSGroundPickup* SpawnPickup(const FVector& At);
 	void Collect(ABSGroundPickup* Pickup);
 	void PlayCollectSound(const ABSGroundPickup& Pickup) const;
-	/** Matériau lumineux partagé par couleur et par teinte de facette. */
-	UMaterialInstanceDynamic* Glow(const FLinearColor& Color, bool bBright);
+	/** Matériau partagé par couleur : facettes lumineuses, ou corps opaque. */
+	UMaterialInstanceDynamic* Paint(const FLinearColor& Color, bool bGlow);
+	void ClearPickups();
 
 	void QueueOffer(int32 Slot, EBSOfferKind Kind, int32 Level);
 	void FindScreen();
@@ -153,6 +167,8 @@ private:
 
 	FBSProgressionData Data;
 	bool bDataLoaded = false;
+	/** Rareté → son de prise d'une carte (`loot_items.json > pickup_fx.<rareté>.sound`). */
+	TMap<FString, FString> TakeSounds;
 	TUniquePtr<FBSRunProgression> Run;
 	TArray<FHeroEntry> Heroes;
 	TMap<TWeakObjectPtr<ABSEnemyBase>, FBSKillLoot> EnemyLoot;
@@ -166,7 +182,7 @@ private:
 	double PlayedS = 0.0;
 
 	UPROPERTY(Transient) TArray<TObjectPtr<ABSGroundPickup>> Pickups;
-	UPROPERTY(Transient) TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> Glows;
+	UPROPERTY(Transient) TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> Paints;
 
 	TWeakObjectPtr<UBSOfferScreenWidget> Screen;
 	FDelegateHandle CardsNeededHandle;

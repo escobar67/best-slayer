@@ -9,6 +9,8 @@ namespace BSGroundPickupDetail
 	constexpr float PopS = 0.28f;
 	constexpr float HopCm = 55.f;
 	constexpr float GrowPulseS = 0.2f;
+	constexpr float BobFadeS = 0.1f;
+	constexpr float VanishS = 0.3f;
 
 	/** Triangles d'une même teinte. */
 	struct FFacets
@@ -109,7 +111,7 @@ ABSGroundPickup::ABSGroundPickup()
 	Mesh->SetCastShadow(false);
 }
 
-void ABSGroundPickup::Build(EBSPickupShape Shape, float SizeCm, UMaterialInterface* Bright, UMaterialInterface* Dark)
+void ABSGroundPickup::Build(EBSPickupShape Shape, float SizeCm, UMaterialInterface* Body, UMaterialInterface* Glow)
 {
 	BSGroundPickupDetail::FTwoTones Tones;
 	switch (Shape)
@@ -118,8 +120,15 @@ void ABSGroundPickup::Build(EBSPickupShape Shape, float SizeCm, UMaterialInterfa
 	case EBSPickupShape::Coin: BSGroundPickupDetail::BuildCoin(Tones); break;
 	case EBSPickupShape::Shard: BSGroundPickupDetail::BuildShard(Tones); break;
 	}
-	BSGroundPickupDetail::Commit(Mesh, 0, Tones.Bright, Bright);
-	BSGroundPickupDetail::Commit(Mesh, 1, Tones.Dark, Dark);
+	// Corps opaque complet, puis facettes claires juste au-dessus de sa surface
+	BSGroundPickupDetail::FFacets Shell = Tones.Dark;
+	const int32 First = Shell.Points.Num();
+	Shell.Points.Append(Tones.Bright.Points);
+	Shell.Normals.Append(Tones.Bright.Normals);
+	for (const int32 Corner : Tones.Bright.Indices) { Shell.Indices.Add(First + Corner); }
+	for (FVector& P : Tones.Bright.Points) { P *= 1.03; }
+	BSGroundPickupDetail::Commit(Mesh, 0, Shell, Body);
+	BSGroundPickupDetail::Commit(Mesh, 1, Tones.Bright, Glow);
 	Size = SizeCm;
 	BobCm = Shape == EBSPickupShape::Gem ? 15.f : 12.f;
 	// Décalage tiré de la position : deux objets voisins ne flottent pas ensemble, sans toucher au hasard de la partie
@@ -146,8 +155,16 @@ void ABSGroundPickup::Animate(float Dt)
 	const float Pop = 1.f + 2.7f * Back * Back * Back + 1.7f * Back * Back;
 	const float Pulse = FMath::Max(1.f - SinceGrow / BSGroundPickupDetail::GrowPulseS, 0.f);
 	const float Hop = BSGroundPickupDetail::HopCm * FMath::Sin(UE_PI * In);
-	const float Bob = Magnet.bPulled ? 0.f : BobCm * FMath::Sin(Clock * 3.f);
-	Mesh->SetRelativeScale3D(FVector(static_cast<double>(FMath::Max(Size * Pop * (1.f + 0.35f * Pulse), 0.01f))));
+	if (Magnet.bPulled) { BobShare = FMath::Max(BobShare - Dt / BSGroundPickupDetail::BobFadeS, 0.f); }
+	const float Bob = BobShare * BobCm * FMath::Sin(Clock * 3.f);
+	Mesh->SetRelativeScale3D(FVector(static_cast<double>(FMath::Max(Size * Pop * (1.f + 0.35f * Pulse) * Shrink, 0.01f))));
 	Mesh->SetRelativeLocationAndRotation(FVector(0.0, 0.0, static_cast<double>(Hop + Bob)),
 		FRotator(0.0, static_cast<double>(Clock * BSGroundPickupDetail::SpinDegPerS), 0.0));
+}
+
+bool ABSGroundPickup::Vanish(float Dt)
+{
+	Shrink = FMath::Max(Shrink - Dt / BSGroundPickupDetail::VanishS, 0.f);
+	Animate(Dt);
+	return Shrink <= 0.f;
 }

@@ -22,7 +22,7 @@ enum class EBSPickupShape : uint8
 /**
  * Objet au sol attiré par le héros : gemme d'XP ou lot de ressource (`xp_gem.gd`, `loot_pickup.gd`). Simple vue sans
  * tick ni collision : UBSProgressionSubsystem décide de la cible, avance l'objet et crédite le ramassage.
- * Facettes claires et sombres en alternance : la rotation scintille avec un matériau non éclairé.
+ * Une facette sur deux est lumineuse : la rotation scintille.
  */
 UCLASS(NotPlaceable, NotBlueprintable)
 class BESTSLAYER_API ABSGroundPickup : public AActor
@@ -41,12 +41,17 @@ public:
 	/** Emplacement du héros qui l'attire (XP). */
 	int32 PulledBy = 0;
 
-	/** Construit la forme. SizeCm : rayon de la gemme ou du jeton, arête du cube. */
-	void Build(EBSPickupShape Shape, float SizeCm, UMaterialInterface* Bright, UMaterialInterface* Dark);
+	/**
+	 * Construit la forme : corps opaque éclairé (silhouette nette sur tout sol) et facettes claires lumineuses posées
+	 * dessus. SizeCm : rayon de la gemme ou du jeton, arête du cube.
+	 */
+	void Build(EBSPickupShape Shape, float SizeCm, UMaterialInterface* Body, UMaterialInterface* Glow);
 	/** Regroupement : nouvelle quantité et nouvelle taille, avec un sursaut. */
 	void Grow(int32 Amount, float SizeCm);
 	/** Présentation d'une image : apparition, rotation, flottement. */
 	void Animate(float Dt);
+	/** Fin de partie : rétrécit ; vrai quand l'objet a disparu. */
+	bool Vanish(float Dt);
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Butin")
@@ -58,4 +63,7 @@ private:
 	/** Temps depuis le dernier regroupement. */
 	float SinceGrow = 1.0e6f;
 	float BobCm = 12.f;
+	/** Part du flottement, amortie quand l'objet est attiré. */
+	float BobShare = 1.f;
+	float Shrink = 1.f;
 };

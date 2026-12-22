@@ -122,6 +122,8 @@ public:
 	 * après une réapparition qui recrée le héros. nullptr débranche (à faire avant de détruire le héros).
 	 */
 	void AttachStats(int32 Slot, FBSHeroStats* Stats);
+	/** Rend aux héros branchés leurs stats d'avant la partie, puis les débranche (relance avec les mêmes héros). */
+	void StripStats();
 
 	/** XP pour ce joueur (rien s'il est mort) ; renvoie les niveaux gagnés. */
 	int32 AddXp(int32 Slot, int32 Amount);

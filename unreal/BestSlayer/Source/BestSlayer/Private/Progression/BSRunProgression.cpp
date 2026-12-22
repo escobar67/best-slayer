@@ -159,6 +159,18 @@ void FBSRunProgression::AttachStats(int32 Slot, FBSHeroStats* Stats)
 	}
 }
 
+void FBSRunProgression::StripStats()
+{
+	for (FBSPlayerProgress& P : Players)
+	{
+		if (!P.Stats) { continue; }
+		ActiveMutators.RemoveFrom(*P.Stats);
+		for (int32 L = 2; L <= P.Level; ++L) { P.Stats->RemoveSource(BSRunProgressionDetail::LevelSource(L)); }
+		for (const FBSItemDef& Item : P.Picked) { P.Stats->RemoveSource(BSRunProgressionDetail::ItemSource(Item)); }
+		P.Stats = nullptr;
+	}
+}
+
 int32 FBSRunProgression::AddXp(int32 Slot, int32 Amount)
 {
 	FBSPlayerProgress* P = FindPlayer(Slot);
