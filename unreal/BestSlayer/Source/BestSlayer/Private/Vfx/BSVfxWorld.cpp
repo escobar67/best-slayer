@@ -1,0 +1,972 @@
+#include "Vfx/BSVfxWorld.h"
+
+#include "BestSlayer.h"
+#include "Bosses/BSBossBase.h"
+#include "Combat/BSHeroCombat.h"
+#include "Combat/BSHeroCombatComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/DecalComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Enemies/BSEnemyProjectile.h"
+#include "Engine/HitResult.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
+#include "Hero/Breche/BSBrecheComponent.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Demain9/BSDemain9KitComponent.h"
+#include "Hero/Severe/BSSevereKitComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/Paths.h"
+#include "ProceduralMeshComponent.h"
+#include "Vfx/BSVfxRecipes.h"
+
+namespace BSVfxActor
+{
+	const TCHAR* const GlowPath = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxGlow.M_VfxGlow");
+	const TCHAR* const GlowFallback = TEXT("/Game/BestSlayer/Materials/Play/M_CombatFx.M_CombatFx");
+	const TCHAR* const DustPath = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxDust.M_VfxDust");
+	const TCHAR* const SolidPath = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxSolid.M_VfxSolid");
+	const TCHAR* const CraterPath = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxCrater.M_VfxCrater");
+
+	// Plages de clés : traînes et zones ne se marchent jamais dessus
+	constexpr int32 SealZone = 5000;
+	constexpr int32 FurnaceZone = 5100;
+	constexpr int32 AnchorKey = 5200;
+	constexpr int32 CrescentKey = 6000;
+	constexpr int32 RempartKey = 7000;
+	constexpr int32 BoltKey = 10000;
+	/** Premier palier de sommets d'une couche. */
+	constexpr int32 TierFloor = 6144;
+	constexpr double CmPerMeter = 100.0;
+
+	/** Clé de la zone posée par un acteur, hors des plages ci-dessus. */
+	int32 ActorZone(const AActor* Source)
+	{
+		return 1000000 + static_cast<int32>(Source->GetUniqueID() % 100000000u);
+	}
+
+	float BodyRadius(const AActor* Actor)
+	{
+		const ACharacter* Ch = Cast<ACharacter>(Actor);
+		return Ch && Ch->GetCapsuleComponent() ? Ch->GetCapsuleComponent()->GetScaledCapsuleRadius() : 40.f;
+	}
+}
+
+ABSVfxWorld::ABSVfxWorld()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PostUpdateWork; // après la caméra : les traits lui font face
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	GlowMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Glow"));
+	DustMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Dust"));
+	SolidMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Solid"));
+	UProceduralMeshComponent* const Surfaces[] = { GlowMesh.Get(), DustMesh.Get(), SolidMesh.Get() };
+	for (UProceduralMeshComponent* Surface : Surfaces)
+	{
+		Surface->SetupAttachment(RootComponent);
+		Surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Surface->SetCastShadow(false);
+		Surface->SetCanEverAffectNavigation(false);
+		Surface->bUseAsyncCooking = true;
+	}
+	DustMesh->SetTranslucentSortPriority(3);
+	GlowMesh->SetTranslucentSortPriority(5);
+}
+
+ABSVfxWorld* ABSVfxWorld::Find(const UObject* Context)
+{
+	UWorld* World = Context ? Context->GetWorld() : nullptr;
+	if (!World)
+	{
+		return nullptr;
+	}
+	for (TActorIterator<ABSVfxWorld> It(World); It; ++It)
+	{
+		return It->bReady ? *It : nullptr;
+	}
+	return nullptr;
+}
+
+UMaterialInstanceDynamic* ABSVfxWorld::Dress(UProceduralMeshComponent* Mesh, const TCHAR* Path, const TCHAR* Fallback)
+{
+	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, Path);
+	if (!Material)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Effets : matériau %s absent (unreal/tools/setup_vfx_materials.py)"), Path);
+		Material = Fallback ? LoadObject<UMaterialInterface>(nullptr, Fallback) : nullptr;
+	}
+	if (!Material)
+	{
+		Mesh->SetHiddenInGame(true); // pas de damier par défaut à l'écran
+		return nullptr;
+	}
+	UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Material, this);
+	Mid->SetScalarParameterValue(TEXT("Gain"), Config.Gain);
+	Mesh->SetMaterial(0, Mid);
+	return Mid;
+}
+
+void ABSVfxWorld::BeginPlay()
+{
+	Super::BeginPlay();
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		SetActorTickEnabled(false);
+		return;
+	}
+	SetActorTransform(FTransform::Identity); // les sommets sont en coordonnées du monde
+
+	FBSVfxSources Src;
+	TArray<FString> LoadErrors;
+	BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Src.Feedback, LoadErrors);
+	BSFlatJsonLoader::LoadDataFile(TEXT("heroes/fantassin.json"), Src.Fantassin, LoadErrors);
+	BSFlatJsonLoader::LoadDataFile(TEXT("heroes/severe.json"), Src.Severe, LoadErrors);
+	BSFlatJsonLoader::LoadDataFile(TEXT("heroes/demain_9.json"), Src.Demain9, LoadErrors);
+	BSFlatJsonLoader::LoadDataFile(TEXT("heroes/breche.json"), Src.Breche, LoadErrors);
+	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/vfx.json"), Src.Vfx, LoadErrors);
+	Config.Load(Src, LoadErrors);
+	Readability.Load(Src.Feedback, LoadErrors);
+	for (const FString& Error : LoadErrors)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Effets : %s"), *Error);
+	}
+	Sim.Budget = Config.Budget;
+
+	Dress(GlowMesh, BSVfxActor::GlowPath, BSVfxActor::GlowFallback);
+	Dress(DustMesh, BSVfxActor::DustPath, nullptr);
+	Dress(SolidMesh, BSVfxActor::SolidPath, nullptr);
+
+	for (int32 I = 0; I < Config.Budget.Lights; ++I)
+	{
+		UPointLightComponent* Lamp = NewObject<UPointLightComponent>(this);
+		Lamp->SetMobility(EComponentMobility::Movable);
+		Lamp->SetUsingAbsoluteLocation(true);
+		Lamp->SetupAttachment(RootComponent);
+		Lamp->SetIntensityUnits(ELightUnits::Candelas);
+		Lamp->SetIntensity(0.f);
+		Lamp->SetCastShadows(false);
+		Lamp->SetLightingChannels(true, true, false);
+		Lamp->SetVisibility(false);
+		Lamp->RegisterComponent();
+		Lamps.Add(Lamp);
+	}
+	if (UMaterialInterface* CraterMaterial = LoadObject<UMaterialInterface>(nullptr, BSVfxActor::CraterPath))
+	{
+		for (int32 I = 0; I < Config.Budget.Craters; ++I)
+		{
+			UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(CraterMaterial, this);
+			UDecalComponent* Decal = NewObject<UDecalComponent>(this);
+			Decal->SetUsingAbsoluteLocation(true);
+			Decal->SetUsingAbsoluteRotation(true);
+			Decal->SetupAttachment(RootComponent);
+			Decal->SetFadeScreenSize(0.f);
+			Decal->SetDecalMaterial(Mid);
+			Decal->SetVisibility(false);
+			Decal->RegisterComponent();
+			CraterDecals.Add(Decal);
+			CraterMaterials.Add(Mid);
+			CraterIds.Add(0);
+		}
+	}
+
+	SpawnHandle = GetWorld()->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &ABSVfxWorld::WatchSpawn));
+	for (TActorIterator<ABSEnemyProjectile> It(GetWorld()); It; ++It)
+	{
+		WatchSpawn(*It);
+	}
+	bReady = true;
+	BindHero();
+}
+
+void ABSVfxWorld::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	bReady = false;
+	UnbindHero();
+	if (GetWorld())
+	{
+		GetWorld()->RemoveOnActorSpawnedHandler(SpawnHandle);
+	}
+	Sim.Clear();
+	Orbs.Reset();
+	Super::EndPlay(EndPlayReason);
+}
+
+// --- Abonnements ---------------------------------------------------------------------------------------------------
+
+void ABSVfxWorld::BindHero()
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Pawn || HeroPawn.Get() == Pawn)
+	{
+		return;
+	}
+	UnbindHero();
+	HeroPawn = Pawn;
+	if (UBSHeroCombatComponent* Combat = Pawn->FindComponentByClass<UBSHeroCombatComponent>())
+	{
+		Fantassin = Combat;
+		FantassinHandle = Combat->OnCombatEvent.AddUObject(this, &ABSVfxWorld::OnFantassin);
+	}
+	if (UBSSevereKitComponent* SevereKit = Pawn->FindComponentByClass<UBSSevereKitComponent>())
+	{
+		Severe = SevereKit;
+		SevereKit->OnSevereEventBP.AddUniqueDynamic(this, &ABSVfxWorld::OnSevere);
+	}
+	if (UBSDemain9KitComponent* DemainKit = Pawn->FindComponentByClass<UBSDemain9KitComponent>())
+	{
+		Demain = DemainKit;
+		DemainKit->OnDemain9EventBP.AddUniqueDynamic(this, &ABSVfxWorld::OnDemain);
+	}
+	if (UBSBrecheComponent* BrecheKit = Pawn->FindComponentByClass<UBSBrecheComponent>())
+	{
+		Breche = BrecheKit;
+		BrecheHandle = BrecheKit->OnBrecheEvent.AddUObject(this, &ABSVfxWorld::OnBreche);
+	}
+}
+
+void ABSVfxWorld::UnbindHero()
+{
+	if (UBSHeroCombatComponent* Combat = Fantassin.Get())
+	{
+		Combat->OnCombatEvent.Remove(FantassinHandle);
+	}
+	if (UBSSevereKitComponent* SevereKit = Severe.Get())
+	{
+		SevereKit->OnSevereEventBP.RemoveDynamic(this, &ABSVfxWorld::OnSevere);
+	}
+	if (UBSDemain9KitComponent* DemainKit = Demain.Get())
+	{
+		DemainKit->OnDemain9EventBP.RemoveDynamic(this, &ABSVfxWorld::OnDemain);
+	}
+	if (UBSBrecheComponent* BrecheKit = Breche.Get())
+	{
+		BrecheKit->OnBrecheEvent.Remove(BrecheHandle);
+	}
+	// Ce qui dure appartenait à l'ancien héros
+	FVector Unused = FVector::ZeroVector;
+	Sim.StopZone(BSVfxActor::SealZone);
+	Sim.ClearAnchor(BSVfxActor::AnchorKey, Unused);
+	Fantassin.Reset();
+	Severe.Reset();
+	Demain.Reset();
+	Breche.Reset();
+	HeroPawn.Reset();
+}
+
+void ABSVfxWorld::WatchSpawn(AActor* Spawned)
+{
+	if (ABSEnemyProjectile* Shot = Cast<ABSEnemyProjectile>(Spawned))
+	{
+		FOrb O;
+		O.Actor = Shot;
+		O.At = Shot->GetActorLocation();
+		O.Dir = Shot->GetDirection();
+		O.Key = NextOrbKey++;
+		Orbs.Add(O);
+	}
+}
+
+// --- Outils --------------------------------------------------------------------------------------------------------
+
+void ABSVfxWorld::Eye(FVector& OutAt) const
+{
+	OutAt = GetActorLocation();
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		FRotator Unused;
+		PC->GetPlayerViewPoint(OutAt, Unused);
+	}
+}
+
+FVector ABSVfxWorld::FloorUnder(const FVector& At) const
+{
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSVfxFloor), false, this);
+	if (GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0, 0, 60), At - FVector(0, 0, 2500), FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+	{
+		return Hit.ImpactPoint;
+	}
+	return At;
+}
+
+FVector ABSVfxWorld::HeroFeet() const
+{
+	const APawn* Pawn = HeroPawn.Get();
+	return Pawn ? Pawn->GetActorLocation() - FVector(0, 0, Pawn->GetSimpleCollisionHalfHeight()) : FVector::ZeroVector;
+}
+
+FVector ABSVfxWorld::HeroFacing() const
+{
+	const APawn* Pawn = HeroPawn.Get();
+	return Pawn ? BSVfxMath::Flat(Pawn->GetActorForwardVector()) : FVector(1, 0, 0);
+}
+
+bool ABSVfxWorld::Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS)
+{
+	const float Scale = Readability.Register(Priority, GetWorld()->GetTimeSeconds(), DurationS);
+	if (Scale <= 0.f)
+	{
+		return false;
+	}
+	FVector Camera;
+	Eye(Camera);
+	const bool bFar = FVector::Dist(Camera, At) > static_cast<double>(Config.FarM) * BSVfxActor::CmPerMeter;
+	Sim.Density = Scale * (bFar ? 0.5f : 1.f);
+	Sim.FloorZ = GroundZ;
+	return true;
+}
+
+void ABSVfxWorld::Felt(const FVector& At, float Trauma, float KickM)
+{
+	if (Trauma > 0.f && HeroPawn.IsValid())
+	{
+		OnFeltShake.Broadcast(Trauma, BSVfxMath::Flat(HeroPawn->GetActorLocation() - At), KickM);
+	}
+}
+
+// --- Boss et ennemis -----------------------------------------------------------------------------------------------
+
+void ABSVfxWorld::BossImpact(const ABSBossBase* Boss, FName Feel, const FVector& Center, float RadiusCm)
+{
+	ABSVfxWorld* W = Find(Boss);
+	if (!W || RadiusCm <= 0.f)
+	{
+		return;
+	}
+	const FString Id = Boss->BossId.ToString();
+	const FBSVfxBossAttack* Attack = W->Config.AttackOf(Id, Feel.ToString());
+	const FVector Ground = W->FloorUnder(Center);
+	if (W->Begin(Ground, static_cast<float>(Ground.Z), 1, 1.f))
+	{
+		BSVfxRecipes::BossDisc(W->Sim, W->Config, W->Config.SignatureOf(Id), Ground, RadiusCm, Attack && Attack->bCrater);
+	}
+	if (Attack && W->HeroPawn.IsValid())
+	{
+		const float DistM = static_cast<float>(FVector::Dist2D(W->HeroPawn->GetActorLocation(), Center) / BSVfxActor::CmPerMeter);
+		W->Felt(Center, FBSVfxConfig::FeltTrauma(Attack->Trauma, Attack->RadiusM, DistM, W->Config.Boss.MinShare),
+			FBSVfxConfig::FeltKick(Attack->KickM, Attack->RadiusM, DistM));
+	}
+}
+
+void ABSVfxWorld::Shockwave(const ABSBossBase* Boss, int32 WaveId, const FVector& Center, float R0Cm, float R1Cm, float DurS, float WidthCm, float CrestCm)
+{
+	if (ABSVfxWorld* W = Find(Boss))
+	{
+		const FVector Ground = W->FloorUnder(Center);
+		W->Begin(Ground, static_cast<float>(Ground.Z), 1, DurS);
+		W->Sim.StartWave(BSVfxRecipes::MakeWave(W->Config, W->Config.SignatureOf(Boss->BossId.ToString()), WaveId, Ground, R0Cm, R1Cm, DurS, WidthCm, CrestCm));
+	}
+}
+
+void ABSVfxWorld::ShockwaveEnd(const ABSBossBase* Boss, int32 WaveId)
+{
+	if (ABSVfxWorld* W = Find(Boss))
+	{
+		W->Sim.EndWave(WaveId);
+	}
+}
+
+void ABSVfxWorld::Furnace(const ABSBossBase* Boss, const TArray<FVector>& LaneDirs, float StartCm, float LengthCm, float WidthCm, float FlowS)
+{
+	ABSVfxWorld* W = Find(Boss);
+	if (!W)
+	{
+		return;
+	}
+	FurnaceEnd(Boss); // une coulée relancée remplace la précédente
+	const FVector Ground = W->FloorUnder(Boss->GetActorLocation());
+	W->Begin(Ground, static_cast<float>(Ground.Z), 1, 2.f);
+	for (int32 I = 0; I < LaneDirs.Num(); ++I)
+	{
+		BSVfxRecipes::FurnaceLane(W->Sim, W->Config, W->Config.SignatureOf(Boss->BossId.ToString()), BSVfxActor::FurnaceZone + I, Ground, LaneDirs[I],
+			StartCm, LengthCm, WidthCm, FlowS);
+	}
+	W->FurnaceLanes = LaneDirs.Num();
+}
+
+void ABSVfxWorld::FurnaceEnd(const ABSBossBase* Boss)
+{
+	if (ABSVfxWorld* W = Find(Boss))
+	{
+		for (int32 I = 0; I < W->FurnaceLanes; ++I)
+		{
+			W->Sim.StopZone(BSVfxActor::FurnaceZone + I);
+		}
+		W->FurnaceLanes = 0;
+	}
+}
+
+void ABSVfxWorld::RamStart(const ABSBossBase* Boss, const FVector& Direction)
+{
+	if (ABSVfxWorld* W = Find(Boss))
+	{
+		const FVector Ground = W->FloorUnder(Boss->GetActorLocation());
+		W->Begin(Ground, static_cast<float>(Ground.Z), 1, 0.8f);
+		BSVfxRecipes::RamStart(W->Sim, W->Config, W->Config.SignatureOf(Boss->BossId.ToString()), Ground, Direction, BSVfxActor::BodyRadius(Boss));
+	}
+}
+
+void ABSVfxWorld::RamCrash(const ABSBossBase* Boss, const FVector& WallPoint, const FVector& Normal)
+{
+	if (ABSVfxWorld* W = Find(Boss))
+	{
+		const FVector Ground = W->FloorUnder(Boss->GetActorLocation());
+		W->Begin(WallPoint, static_cast<float>(Ground.Z), 1, 1.f);
+		BSVfxRecipes::WallCrash(W->Sim, W->Config, W->Config.SignatureOf(Boss->BossId.ToString()), WallPoint, Normal, static_cast<float>(Ground.Z));
+	}
+}
+
+void ABSVfxWorld::PressSlam(const ABSBossBase* Boss, const FVector& From, const FVector& Direction, float LengthCm, float WidthCm)
+{
+	if (ABSVfxWorld* W = Find(Boss))
+	{
+		const FVector Ground = W->FloorUnder(From);
+		W->Begin(Ground, static_cast<float>(Ground.Z), 1, 1.f);
+		BSVfxRecipes::BossRect(W->Sim, W->Config, W->Config.SignatureOf(Boss->BossId.ToString()), Ground, Direction, LengthCm, WidthCm);
+	}
+}
+
+void ABSVfxWorld::PetardExplode(const AActor* Petard, const FVector& At, float RadiusCm)
+{
+	ABSVfxWorld* W = Find(Petard);
+	if (!W)
+	{
+		return;
+	}
+	const FVector Ground = W->FloorUnder(At);
+	if (W->Begin(At, static_cast<float>(Ground.Z), 2, 0.8f))
+	{
+		BSVfxRecipes::PetardExplosion(W->Sim, W->Config, At, static_cast<float>(Ground.Z), RadiusCm);
+	}
+	if (W->HeroPawn.IsValid())
+	{
+		W->Felt(At, W->Config.PetardShake.At(static_cast<float>(FVector::Dist2D(W->HeroPawn->GetActorLocation(), At) / BSVfxActor::CmPerMeter)), 0.f);
+	}
+}
+
+void ABSVfxWorld::TankSlam(const AActor* Tank, float ReachCm, float HalfAngleDeg)
+{
+	ABSVfxWorld* W = Find(Tank);
+	if (!W)
+	{
+		return;
+	}
+	const FVector Ground = W->FloorUnder(Tank->GetActorLocation());
+	if (W->Begin(Ground, static_cast<float>(Ground.Z), 2, 0.6f))
+	{
+		BSVfxRecipes::TankSlam(W->Sim, W->Config, Ground, Tank->GetActorForwardVector(), ReachCm, HalfAngleDeg);
+	}
+	if (W->HeroPawn.IsValid())
+	{
+		W->Felt(Ground, W->Config.TankShake.At(static_cast<float>(FVector::Dist2D(W->HeroPawn->GetActorLocation(), Ground) / BSVfxActor::CmPerMeter)), 0.f);
+	}
+}
+
+void ABSVfxWorld::ZoneWarn(const AActor* Source, FName DamageType, const FVector& Center, float RadiusCm, float WarnS)
+{
+	if (ABSVfxWorld* W = Find(Source))
+	{
+		const FVector Ground = W->FloorUnder(Center);
+		W->Begin(Ground, static_cast<float>(Ground.Z), 1, WarnS); // un danger annoncé ne se coupe jamais
+		BSVfxRecipes::ZoneOmen(W->Sim, W->Config, BSVfxRecipes::ZoneKindOf(W->Config, DamageType.ToString()), Ground, RadiusCm, WarnS);
+	}
+}
+
+void ABSVfxWorld::ZoneStrike(const AActor* Source, FName DamageType, const FVector& Center, float RadiusCm, bool bLasting)
+{
+	if (ABSVfxWorld* W = Find(Source))
+	{
+		const FVector Ground = W->FloorUnder(Center);
+		const FBSVfxZoneKind& Kind = BSVfxRecipes::ZoneKindOf(W->Config, DamageType.ToString());
+		W->Begin(Ground, static_cast<float>(Ground.Z), 1, 0.6f);
+		BSVfxRecipes::ZoneStrike(W->Sim, W->Config, Kind, Ground, RadiusCm);
+		if (bLasting)
+		{
+			W->Sim.StartZone(BSVfxRecipes::MakeZone(Kind, BSVfxActor::ActorZone(Source), Ground, RadiusCm, -1.f));
+		}
+	}
+}
+
+void ABSVfxWorld::ZoneEnd(const AActor* Source)
+{
+	if (ABSVfxWorld* W = Find(Source))
+	{
+		W->Sim.StopZone(BSVfxActor::ActorZone(Source));
+	}
+}
+
+// --- Héros ---------------------------------------------------------------------------------------------------------
+
+void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
+{
+	const UBSHeroCombatComponent* Combat = Fantassin.Get();
+	if (!Combat)
+	{
+		return;
+	}
+	const FVector Feet = HeroFeet();
+	const FBSCombatConfig& C = Combat->GetCombat().GetConfig();
+	const float MeterCm = static_cast<float>(BSVfxActor::CmPerMeter);
+	const float PerTick = 1.f / 60.f;
+	const FVector Ground = FloorUnder(Feet);
+	Begin(Feet, static_cast<float>(Ground.Z), 1, 0.4f);
+	switch (Event.Type)
+	{
+	case EBSCombatEvent::DashStart:
+		BSVfxRecipes::FantassinDash(Sim, Config, Feet, Event.Dir, C.DashSpeed * static_cast<float>(C.DashDurationTicks) * PerTick * MeterCm);
+		break;
+	case EBSCombatEvent::LungeStart:
+		BSVfxRecipes::FantassinThrust(Sim, Config, Feet, Event.Dir, C.DashAttackStrikeSpeed * static_cast<float>(C.DashAttackStrikeTicks) * PerTick * MeterCm);
+		break;
+	case EBSCombatEvent::SwingActive:
+		if (Event.ActiveIndex == 0 && Event.bMoulinet)
+		{
+			BSVfxRecipes::FantassinMoulinet(Sim, Config, Feet, Event.Reach * MeterCm);
+		}
+		else if (Event.ActiveIndex == 0 && Event.bFinisher && !Event.bDisc)
+		{
+			BSVfxRecipes::FantassinFinisher(Sim, Config, Feet, Event.Dir, Event.Reach * MeterCm);
+		}
+		break;
+	case EBSCombatEvent::PlungeDive:
+		BSVfxRecipes::FantassinPlungeDive(Sim, Config, Feet, Event.Dir);
+		break;
+	case EBSCombatEvent::PlungeLand:
+		BSVfxRecipes::FantassinPlungeLand(Sim, Config, Ground, Event.To * BSVfxActor::CmPerMeter, Event.Reach * MeterCm);
+		break;
+	default:
+		break;
+	}
+}
+
+void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
+{
+	const UBSSevereKitComponent* Kit = Severe.Get();
+	if (!Kit)
+	{
+		return;
+	}
+	const FVector At = Event.Location;
+	const FVector Ground = FloorUnder(At);
+	const FBSSevereConfig& C = Kit->GetKit().GetConfig();
+	Begin(At, static_cast<float>(Ground.Z), 1, 0.5f);
+	switch (Event.Kind)
+	{
+	case EBSSevereEventKind::CrescentThrown:
+		BSVfxRecipes::SevereCast(Sim, Config, HeroFeet(), Event.Direction, Event.Step >= 2);
+		break;
+	case EBSSevereEventKind::CrescentSplit:
+		BSVfxRecipes::SevereSplit(Sim, Config, At, Event.Direction);
+		break;
+	case EBSSevereEventKind::Special:
+		if (Event.Name == TEXT("dash")) // la percée ; le dash simple passe par DashStart
+		{
+			BSVfxRecipes::SevereComet(Sim, Config, HeroFeet(), HeroFacing(),
+				C.DashAttackStrikeSpeed * static_cast<float>(C.DashAttackStrikeTicks) / 60.f * static_cast<float>(BSVfxActor::CmPerMeter));
+		}
+		break;
+	case EBSSevereEventKind::AirCastTelegraph:
+	case EBSSevereEventKind::PyrePlanted:
+		BSVfxRecipes::SevereOmen(Sim, Config, Ground, Event.RadiusCm, Event.Seconds);
+		break;
+	case EBSSevereEventKind::Eruption:
+		BSVfxRecipes::SevereEruption(Sim, Config, Ground, Event.RadiusCm, FMath::Max(Event.Strength, 0.2f));
+		break;
+	case EBSSevereEventKind::SealPlaced:
+		Sim.StartZone(BSVfxRecipes::SevereSeal(Config, BSVfxActor::SealZone, Ground, Event.RadiusCm));
+		break;
+	case EBSSevereEventKind::SealMoved:
+		Sim.MoveZone(BSVfxActor::SealZone, Ground, Event.RadiusCm);
+		break;
+	case EBSSevereEventKind::SealPulse:
+		BSVfxRecipes::SevereSealPulse(Sim, Config, BSVfxActor::SealZone, Ground, Event.RadiusCm);
+		break;
+	case EBSSevereEventKind::SealCleared:
+	case EBSSevereEventKind::Died:
+		Sim.StopZone(BSVfxActor::SealZone);
+		break;
+	case EBSSevereEventKind::BoltHit:
+		BSVfxRecipes::SevereBoltHit(Sim, Config, At);
+		break;
+	case EBSSevereEventKind::FanRelease:
+		BSVfxRecipes::SevereFan(Sim, Config, HeroFeet() + FVector(0, 0, 105), Event.Direction, Event.Strength, Event.Count);
+		break;
+	case EBSSevereEventKind::DashStart:
+		BSVfxRecipes::SevereDash(Sim, Config, HeroFeet(), Event.Direction);
+		break;
+	case EBSSevereEventKind::Rise:
+		BSVfxRecipes::SevereLift(Sim, Config, Ground, false);
+		break;
+	case EBSSevereEventKind::Landed:
+		BSVfxRecipes::SevereLift(Sim, Config, Ground, true);
+		break;
+	case EBSSevereEventKind::UltimateWindup:
+		BSVfxRecipes::SevereCrown(Sim, Config, HeroFeet(), Event.Direction, Event.Seconds);
+		break;
+	case EBSSevereEventKind::UltimateWave:
+		BSVfxRecipes::SevereWave(Sim, Config, Ground, Event.Direction, Event.RadiusCm, Event.HalfAngleDeg, C.UltTravelTime, Event.Name == TEXT("echo"));
+		break;
+	case EBSSevereEventKind::ProjectileReflected:
+		if (Event.TargetActor)
+		{
+			BSVfxRecipes::SevereHit(Sim, Config, Event.TargetActor->GetActorLocation(), Event.Direction, false);
+		}
+		break;
+	default:
+		break; // sons, secousses, indices : joués ailleurs
+	}
+}
+
+void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
+{
+	const FVector Feet = Event.From;
+	const FVector Ground = FloorUnder(Feet);
+	FVector Freed = FVector::ZeroVector;
+	Begin(Feet, static_cast<float>(Ground.Z), 1, 0.4f);
+	switch (Event.Kind)
+	{
+	case EBSDemain9EventKind::SwingActive:
+		if (Event.ActiveIndex == 0 && !Event.bDisc)
+		{
+			BSVfxRecipes::DemainKick(Sim, Config, Feet, Event.Direction, Event.Step, Event.bFinisher);
+		}
+		break;
+	case EBSDemain9EventKind::LungeEnd:
+		// Longueur réelle de la ruée, mur compris
+		BSVfxRecipes::DemainThrust(Sim, Config, Event.From, Event.To - Event.From, static_cast<float>(FVector::Dist2D(Event.From, Event.To)));
+		break;
+	case EBSDemain9EventKind::ChargeReady:
+		BSVfxRecipes::DemainCharge(Sim, Config, Feet, false);
+		break;
+	case EBSDemain9EventKind::ChargeFull:
+		BSVfxRecipes::DemainCharge(Sim, Config, Feet, true);
+		break;
+	case EBSDemain9EventKind::DiveBounce:
+		BSVfxRecipes::DemainDive(Sim, Config, Feet, 160.f, false);
+		break;
+	case EBSDemain9EventKind::DiveLand:
+		BSVfxRecipes::DemainDive(Sim, Config, Ground, 160.f, true);
+		break;
+	case EBSDemain9EventKind::EchoFired:
+		if (Event.bCharge)
+		{
+			BSVfxRecipes::DemainThrust(Sim, Config, Event.From, Event.To - Event.From, static_cast<float>(FVector::Dist2D(Event.From, Event.To)));
+		}
+		else
+		{
+			BSVfxRecipes::DemainEcho(Sim, Config, Event.From + BSVfxMath::Flat(Event.Direction) * (Event.ReachCm * 0.5f), Event.Direction, FMath::Max(Event.ReachCm, 120.f));
+		}
+		break;
+	case EBSDemain9EventKind::AnchorPlaced:
+		Sim.SetAnchor(BSVfxActor::AnchorKey, Event.From, Config.DemainRamp.Body);
+		break;
+	case EBSDemain9EventKind::AnchorCleared:
+	case EBSDemain9EventKind::EchoesCleared:
+		if (Sim.ClearAnchor(BSVfxActor::AnchorKey, Freed))
+		{
+			Sim.TimeShards(Freed + FVector(0, 0, 90), 6, 3.f, 0.15f, Config.DemainRamp.Body);
+		}
+		break;
+	case EBSDemain9EventKind::Step:
+	case EBSDemain9EventKind::Return:
+		BSVfxRecipes::DemainStep(Sim, Config, Event.From, Event.To);
+		if (Event.RadiusCm > 0.f)
+		{
+			BSVfxRecipes::DemainDive(Sim, Config, Ground, Event.RadiusCm, true);
+		}
+		break;
+	case EBSDemain9EventKind::MarkPlaced:
+		if (Event.TargetActor)
+		{
+			BSVfxRecipes::DemainMark(Sim, Config, Event.TargetActor->GetActorLocation() + FVector(0, 0, Event.TargetActor->GetSimpleCollisionHalfHeight() + 35.f));
+		}
+		break;
+	case EBSDemain9EventKind::UltimateWindup:
+		BSVfxRecipes::DemainCharge(Sim, Config, Feet, true);
+		break;
+	case EBSDemain9EventKind::UltimateRelease:
+		BSVfxRecipes::DemainUltimate(Sim, Config, Feet, 0.f);
+		break;
+	case EBSDemain9EventKind::UltimateStrike:
+		BSVfxRecipes::DemainKick(Sim, Config, Event.To, Event.Direction, Event.Count % 2, false);
+		break;
+	case EBSDemain9EventKind::UltimateEcho:
+		BSVfxRecipes::DemainEcho(Sim, Config, Event.To, Event.Direction, Event.RadiusCm);
+		break;
+	case EBSDemain9EventKind::ZeroPoint:
+		BSVfxRecipes::DemainUltimate(Sim, Config, Event.To, Event.RadiusCm);
+		break;
+	default:
+		break;
+	}
+}
+
+void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
+{
+	const FVector Feet = Event.From;
+	const FVector Ground = FloorUnder(Feet);
+	const FVector Dir = BSVfxMath::Flat(Event.Direction);
+	Begin(Feet, static_cast<float>(Ground.Z), 1, 0.4f);
+	switch (Event.Kind)
+	{
+	case EBSBrecheEventKind::SwingStart:
+		BSVfxRecipes::BrecheSwing(Sim, Config, Feet, Dir, Event.Step);
+		break;
+	case EBSBrecheEventKind::RempartLaunch:
+		BSVfxRecipes::BrecheLaunch(Sim, Config, Event.From, Event.To - Event.From, Event.bFlag);
+		break;
+	case EBSBrecheEventKind::RempartHit:
+	case EBSBrecheEventKind::RamHit:
+		BSVfxRecipes::BrecheHit(Sim, Config, Feet, Dir, Event.bFlag || Event.Kind == EBSBrecheEventKind::RamHit);
+		break;
+	case EBSBrecheEventKind::Wave:
+		BSVfxRecipes::BrecheWave(Sim, Config, Ground, Feet - HeroFeet(), Event.RadiusCm, Event.DurationS, FMath::Clamp(Event.RadiusCm / 500.f, 0.3f, 1.f));
+		break;
+	case EBSBrecheEventKind::GuardHit:
+		BSVfxRecipes::BrecheGuardHit(Sim, Config, HeroFeet(), HeroFacing(), Event.bFlag);
+		break;
+	case EBSBrecheEventKind::FrontBlock:
+		BSVfxRecipes::BrecheGuardHit(Sim, Config, HeroFeet(), Dir, false);
+		break;
+	case EBSBrecheEventKind::GuardBurst:
+		BSVfxRecipes::BrecheWave(Sim, Config, Ground, HeroFacing(), Event.RadiusCm, 0.3f, 0.7f);
+		break;
+	case EBSBrecheEventKind::RamStart:
+		BSVfxRecipes::BrecheRam(Sim, Config, Feet, Dir);
+		break;
+	case EBSBrecheEventKind::ChargeReady:
+		BSVfxRecipes::BrecheCharge(Sim, Config, HeroFeet(), 0.5f, false);
+		break;
+	case EBSBrecheEventKind::ChargeFull:
+		BSVfxRecipes::BrecheCharge(Sim, Config, HeroFeet(), 1.f, true);
+		break;
+	case EBSBrecheEventKind::Push:
+		BSVfxRecipes::BrechePush(Sim, Config, Feet, Dir, Event.RadiusCm, Event.HalfAngleDeg);
+		break;
+	case EBSBrecheEventKind::PlungeLand:
+		BSVfxRecipes::BrecheWave(Sim, Config, Ground, HeroFacing(), Event.RadiusCm, 0.28f, 0.8f);
+		break;
+	case EBSBrecheEventKind::PlungeLine:
+		BSVfxRecipes::BrecheLine(Sim, Config, Ground, Dir, Event.RadiusCm, Event.WidthCm);
+		break;
+	case EBSBrecheEventKind::UltWindup:
+		BSVfxRecipes::BrecheCitadelRise(Sim, Config, Feet, Dir, Event.DurationS);
+		break;
+	case EBSBrecheEventKind::UltRelease:
+		BSVfxRecipes::BrecheWave(Sim, Config, Ground, Dir, Event.RadiusCm, 0.45f, 1.f, 85.f);
+		BSVfxRecipes::BrecheWave(Sim, Config, Ground, Dir * -1.0, Event.RadiusCm, 0.45f, 1.f, 85.f);
+		break;
+	case EBSBrecheEventKind::BastionRaise:
+		BSVfxRecipes::BrecheLine(Sim, Config, Ground - BSVfxMath::Yaw(Dir, 90.f) * (Event.RadiusCm * 0.5f), BSVfxMath::Yaw(Dir, 90.f), Event.RadiusCm, Event.WidthCm);
+		break;
+	default:
+		break;
+	}
+}
+
+// --- Chaque image --------------------------------------------------------------------------------------------------
+
+void ABSVfxWorld::FeedOrbs(float Dt)
+{
+	for (int32 I = Orbs.Num() - 1; I >= 0; --I)
+	{
+		FOrb& O = Orbs[I];
+		const ABSEnemyProjectile* Shot = O.Actor.Get();
+		const bool bGone = !Shot || Shot->IsActorBeingDestroyed();
+		// Elle éclate : plus rien à toucher, son tick s'arrête (ABSEnemyProjectile::PopLingerSeconds)
+		const bool bPop = !bGone && (Shot->IsReflected() ? !Shot->IsActorTickEnabled() : !Shot->CanReceiveHeroHit());
+		if (!bGone)
+		{
+			const FVector Now = Shot->GetActorLocation();
+			const float Moved = static_cast<float>(FVector::Dist(Now, O.At));
+			O.At = Now;
+			O.Dir = Shot->GetDirection();
+			if (Shot->IsReflected() && !O.bReflected)
+			{
+				O.bReflected = true;
+				Begin(O.At, static_cast<float>(FloorUnder(O.At).Z), 2, 0.3f);
+				BSVfxRecipes::OrbReflect(Sim, Config, O.At, O.Dir);
+			}
+			if (!bPop)
+			{
+				BSVfxRecipes::OrbFlight(Sim, Config, O.Key, O.At, O.Dir, O.bReflected, Moved, O.DripCm);
+				continue;
+			}
+		}
+		const APawn* Pawn = HeroPawn.Get();
+		const bool bHit = O.bReflected || (Pawn && FVector::Dist(Pawn->GetActorLocation(), O.At) < 130.0);
+		if (Begin(O.At, static_cast<float>(FloorUnder(O.At).Z), 3, 0.4f))
+		{
+			BSVfxRecipes::OrbPop(Sim, Config, O.At, O.Dir, O.bReflected, bHit);
+		}
+		Orbs.RemoveAt(I);
+	}
+}
+
+void ABSVfxWorld::FeedHero()
+{
+	const float NowS = static_cast<float>(GetWorld()->GetTimeSeconds());
+	if (const UBSSevereKitComponent* Kit = Severe.Get())
+	{
+		TArray<FBSSevereCrescentView> Views;
+		Kit->GetCrescents(Views);
+		for (int32 I = 0; I < Views.Num(); ++I)
+		{
+			const FBSSevereCrescentView& V = Views[I];
+			const bool bFlying = V.Phase != EBSSevereCrescentPhase::Orbit && V.Phase != EBSSevereCrescentPhase::Charging;
+			const FVector Heading = V.Heading.IsNearlyZero() ? HeroFacing() : V.Heading;
+			BSVfxRecipes::SevereCrescent(Sim, Config, BSVfxActor::CrescentKey + I, V.Location, Heading, V.Size, bFlying, V.bBurning, NowS);
+		}
+		TArray<FBSSevereBoltView> Bolts;
+		Kit->GetBolts(Bolts);
+		for (const FBSSevereBoltView& B : Bolts)
+		{
+			BSVfxRecipes::SevereBolt(Sim, Config, BSVfxActor::BoltKey + B.Id % 80000, B.Location, B.Heading);
+		}
+	}
+	if (const UBSBrecheComponent* Kit = Breche.Get())
+	{
+		if (Kit->IsGuarding())
+		{
+			BSVfxRecipes::BrecheGuard(Sim, Config, HeroFeet(), HeroFacing(), Kit->GetStockRatio());
+		}
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			float SpinDeg = 0.f;
+			bool bInFlight = false;
+			const FVector At = Kit->GetRempartPose(Side, SpinDeg, bInFlight);
+			if (bInFlight)
+			{
+				BSVfxRecipes::BrecheRempart(Sim, Config, BSVfxActor::RempartKey + Side, At);
+			}
+		}
+	}
+}
+
+void ABSVfxWorld::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!bReady)
+	{
+		return;
+	}
+	BindHero();
+	Readability.Update(GetWorld()->GetTimeSeconds());
+	Sim.BeginFrame();
+	FeedOrbs(DeltaSeconds);
+	FeedHero();
+	Sim.Step(DeltaSeconds);
+
+	FVector Camera;
+	Eye(Camera);
+	Sim.Build(Camera, GlowBuffer, DustBuffer, SolidBuffer);
+	PushMesh(GlowMesh, GlowBuffer, GlowTier);
+	PushMesh(DustMesh, DustBuffer, DustTier);
+	PushMesh(SolidMesh, SolidBuffer, SolidTier);
+	PushLights();
+	PushCraters();
+}
+
+void ABSVfxWorld::PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, int32& Tier) const
+{
+	const bool bEmpty = Buffer.Vertices.Num() == 0;
+	Mesh->SetVisibility(!bEmpty);
+	if (bEmpty || Mesh->bHiddenInGame)
+	{
+		return;
+	}
+	const int32 Needed = FBSVfxMesh::Tier(Buffer.Vertices.Num(), BSVfxActor::TierFloor);
+	const bool bCreate = Needed > Tier;
+	Tier = FMath::Max(Tier, Needed);
+	Buffer.Pad(Tier);
+
+	TArray<FColor> Colors;
+	TArray<FVector2D> ShapeUV;
+	Colors.Reserve(Tier);
+	ShapeUV.Reserve(Tier);
+	for (int32 I = 0; I < Buffer.Vertices.Num(); ++I)
+	{
+		Colors.Add(Buffer.Colors[I].ToFColor(false)); // linéaire : le matériau lit la couleur de sommet telle quelle
+		// Graine resserrée (10 → 2 par cran) : un UV en demi-précision garde ainsi le détail de V. Le matériau lit V / 2.
+		const FVector2D& UV = Buffer.UVs[I];
+		const double Cell = UV.Y < 0.0 ? 0.0 : FMath::Max(FMath::FloorToDouble(UV.Y / 10.0), 0.0);
+		ShapeUV.Add(FVector2D(UV.X, UV.Y - 10.0 * Cell + 2.0 * FMath::Max(Cell - 1.0, 0.0)));
+	}
+	const TArray<FVector> NoNormals;
+	const TArray<FProcMeshTangent> NoTangents;
+	if (bCreate)
+	{
+		Mesh->CreateMeshSection(0, Buffer.Vertices, Buffer.Triangles, NoNormals, ShapeUV, Colors, NoTangents, false);
+	}
+	else
+	{
+		Mesh->UpdateMeshSection(0, Buffer.Vertices, NoNormals, ShapeUV, Colors, NoTangents);
+	}
+}
+
+void ABSVfxWorld::PushLights()
+{
+	TArray<FBSVfxLight> Wanted;
+	for (const FBSVfxLight& L : Sim.GetLights())
+	{
+		if (L.Now() > 0.01f)
+		{
+			Wanted.Add(L);
+		}
+	}
+	Sim.ZoneLights(Wanted);
+	Wanted.Sort([](const FBSVfxLight& A, const FBSVfxLight& B) { return A.Now() > B.Now(); });
+	for (int32 I = 0; I < Lamps.Num(); ++I)
+	{
+		UPointLightComponent* Lamp = Lamps[I];
+		const bool bOn = I < Wanted.Num();
+		Lamp->SetVisibility(bOn);
+		if (bOn)
+		{
+			Lamp->SetWorldLocation(Wanted[I].At);
+			Lamp->SetLightColor(Wanted[I].Color);
+			Lamp->SetAttenuationRadius(Wanted[I].RangeCm);
+			Lamp->SetIntensity(Wanted[I].Now() * Config.CandelaPerEnergy);
+		}
+	}
+}
+
+void ABSVfxWorld::PushCraters()
+{
+	const TArray<FBSVfxCrater>& Craters = Sim.GetCraters();
+	for (int32 Slot = 0; Slot < CraterDecals.Num(); ++Slot)
+	{
+		const int32 Id = CraterIds[Slot];
+		if (Id != 0 && !Craters.ContainsByPredicate([Id](const FBSVfxCrater& C) { return C.Id == Id; }))
+		{
+			CraterIds[Slot] = 0;
+			CraterDecals[Slot]->SetVisibility(false);
+		}
+	}
+	for (const FBSVfxCrater& C : Craters)
+	{
+		int32 Slot = CraterIds.IndexOfByKey(C.Id);
+		if (Slot == INDEX_NONE)
+		{
+			Slot = CraterIds.IndexOfByKey(0);
+			if (Slot == INDEX_NONE)
+			{
+				continue;
+			}
+			CraterIds[Slot] = C.Id;
+			UDecalComponent* Decal = CraterDecals[Slot];
+			Decal->DecalSize = FVector(60.f, C.RadiusCm, C.RadiusCm);
+			Decal->SetWorldLocationAndRotation(C.At, FRotator(-90.f, C.YawDeg, 0.f));
+			Decal->MarkRenderStateDirty();
+			Decal->SetVisibility(true);
+			CraterMaterials[Slot]->SetVectorParameterValue(TEXT("Color"), C.Color);
+			CraterMaterials[Slot]->SetScalarParameterValue(TEXT("Seed"), static_cast<float>(C.Id % 17));
+		}
+		CraterMaterials[Slot]->SetScalarParameterValue(TEXT("Opacity"), C.Opacity());
+		CraterMaterials[Slot]->SetScalarParameterValue(TEXT("Heat"), C.Heat * FMath::Exp(-C.Age * 1.6f));
+	}
+}

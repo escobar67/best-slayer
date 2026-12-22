@@ -1,0 +1,53 @@
+#pragma once
+
+// Vraies données des effets pour les tests : assets/data (feedback.json, heroes/*.json) et Data/vfx.json du projet Unreal.
+//  - Unreal (PC) : lues par BSFlatJsonLoader.
+//  - Cloud (g++) : BSVfxJsonFixture.h, généré par unreal/tools/cloud-tests/modules/vfx.fixture.sh.
+
+#include "CoreMinimal.h"
+#include "Vfx/BSVfxConfig.h"
+
+#ifdef BS_CLOUD_TESTS
+#include "BSVfxJsonFixture.h"
+#else
+#include "Hero/Common/BSFlatJsonLoader.h"
+#include "Misc/Paths.h"
+#endif
+
+namespace BSVfxTestData
+{
+#ifdef BS_CLOUD_TESTS
+	inline bool Load(const TCHAR* Relative, FBSFlatJson& Out)
+	{
+		const auto& M = BSVfxJsonFixture::Files();
+		const auto It = M.find(Relative);
+		if (It == M.end())
+		{
+			return false;
+		}
+		for (const BSVfxJsonFixture::FEntry& E : It->second)
+		{
+			if (E.Text) { Out.AddText(E.Key, E.Text); } else { Out.AddNumber(E.Key, E.Number); }
+		}
+		return true;
+	}
+	inline bool LoadVfx(FBSFlatJson& Out) { return Load(TEXT("vfx.json"), Out); }
+#else
+	inline bool Load(const TCHAR* Relative, FBSFlatJson& Out)
+	{
+		TArray<FString> Errors;
+		return BSFlatJsonLoader::LoadDataFile(Relative, Out, Errors);
+	}
+	inline bool LoadVfx(FBSFlatJson& Out)
+	{
+		TArray<FString> Errors;
+		return BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/vfx.json"), Out, Errors);
+	}
+#endif
+
+	inline bool LoadAll(FBSVfxSources& S)
+	{
+		return Load(TEXT("feedback.json"), S.Feedback) && Load(TEXT("heroes/fantassin.json"), S.Fantassin) && Load(TEXT("heroes/severe.json"), S.Severe)
+			&& Load(TEXT("heroes/demain_9.json"), S.Demain9) && Load(TEXT("heroes/breche.json"), S.Breche) && LoadVfx(S.Vfx);
+	}
+}

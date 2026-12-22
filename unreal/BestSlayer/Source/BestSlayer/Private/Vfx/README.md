@@ -1,0 +1,53 @@
+# Vfx/ : effets visuels et règles de ressenti
+
+Portée de `src/vfx/` et de `src/core/feedback/`. Rien ici ne change le jeu.
+
+| Fichier | Rôle |
+|---|---|
+| `BSVfxSim` | Simulation sans moteur : particules, flammes, lames, ondes, zones, traînes, lumières |
+| `BSVfxRecipes` | Une fonction par effet (boss, ennemis, orbe, zones, quatre héros) |
+| `BSVfxConfig` | Réglages lus dans `assets/data` et `unreal/BestSlayer/Data/vfx.json` |
+| `BSVfxFeedback` | Budget de lisibilité, limite de flashs, vibrations de manette |
+| `BSVfxWorld` | `ABSVfxWorld`, le seul fichier moteur : affiche la simulation et s'abonne au héros et aux orbes |
+
+## Brancher (fil mini-version)
+
+1. Matériaux : ajouter `setup_vfx_materials.py` à la liste des scripts de `unreal/tools/matin.ps1` (étape 3). Rapport :
+   `Saved/vfx_materials.json`. Sans eux, la lumière utilise `M_CombatFx` ; poussière, débris et cratères restent cachés.
+2. `BSGameMode.cpp`, juste après le `SpawnActor<ABSCombatFx>` :
+   `World->SpawnActor<ABSVfxWorld>(ABSVfxWorld::StaticClass(), FTransform::Identity);` et `#include "Vfx/BSVfxWorld.h"`.
+   Cette ligne suffit pour les quatre héros et l'orbe du Tireur.
+3. Une ligne par temps fort, juste après l'événement `BP_*` déjà présent (`#include "Vfx/BSVfxWorld.h"`) :
+
+| Fichier | Après | Ligne |
+|---|---|---|
+| `BSBossBase.cpp` | `BP_OnImpact(Feel, Center, RadiusCm);` | `ABSVfxWorld::BossImpact(this, Feel, Center, RadiusCm);` |
+| `BSBossBase.cpp` | `BP_OnShockwave(W.Id, …);` | `ABSVfxWorld::Shockwave(this, W.Id, W.Center, BSUnits::Meters(W.R0), BSUnits::Meters(W.R1), W.Dur, BSUnits::Meters(W.Width), BSUnits::Meters(W.Jump * 0.9f));` |
+| `BSBossBase.cpp` | `BP_OnShockwaveEnd(W.Id);` (deux fois) | `ABSVfxWorld::ShockwaveEnd(this, W.Id);` |
+| `BSContremaitre.cpp` | `BP_OnFurnace(Lanes, …);` | `ABSVfxWorld::Furnace(this, Lanes, CtmM(N(TEXT("start"), 1.7f)), CtmM(N(TEXT("length"), 12.f)), CtmM(N(TEXT("width"), 1.8f)), N(TEXT("flow_time"), 0.18f));` |
+| `BSContremaitre.cpp` | `BP_OnFurnaceEnd();` (deux fois) | `ABSVfxWorld::FurnaceEnd(this);` |
+| `BSContremaitre.cpp` | `BP_OnRamStart(RamDir);` | `ABSVfxWorld::RamStart(this, RamDir);` |
+| `BSContremaitre.cpp` | `BP_OnRamCrash(…);` | `ABSVfxWorld::RamCrash(this, GetActorLocation() + RamDir * Width * 0.5f, -RamDir);` |
+| `BSRecycleur.cpp` | `BP_OnPressSlam(From, Dir, Length, Width);` | `ABSVfxWorld::PressSlam(this, From, Dir, Length, Width);` |
+| `BSEnemyTypes.cpp` | `BP_OnSlam();` | `ABSVfxWorld::TankSlam(this, SlamReachCm(), GetSlamHalfAngleDeg());` |
+| `BSEnemyTypes.cpp` | `BP_OnExplode(At, Brain.T.Radius);` | `ABSVfxWorld::PetardExplode(this, At, Brain.T.Radius);` |
+
+Reprendre dans chaque ligne les mêmes valeurs que l'appel `BP_*` voisin. Un impact direct (`BP_OnImpact` appelé hors de
+`GroundImpact`, par exemple « furnace », « pilon_stomp » ou « ram_crash ») demande sa propre ligne `BossImpact`, sauf
+« ram_crash » : `RamCrash` le montre déjà.
+
+Zones des Élites (`ABSEliteZone::OnAnyZone`), à placer dans l'abonné : `ZoneWarn` sur `Warned`, `ZoneStrike` sur `Struck`
+(`bLasting = !Spec.IsBurst()`), `ZoneEnd` sur `Ended`, avec la zone comme `Source`.
+
+## À ne pas doubler
+
+- `ABSCombatFx` dessine déjà l'arc de lame, l'éclat de coup, les chiffres et les morts : ce module ne les refait pas.
+- `ABSBossBase::OnShake` secoue déjà la caméra. `ABSVfxWorld::OnFeltShake` donne la version atténuée par la distance
+  (feedback.json) : ne relier que l'une des deux.
+- Les sons passent par `UBSAudioSubsystem::Cue`.
+
+## Vérifier
+
+- Règles et durée de vie de chaque effet : `bash unreal/tools/cloud-tests/run.sh vfx`
+- Images depuis la caméra de jeu, sans Unreal : `bash unreal/tools/vfx-preview/preview.sh <dossier> [filtre]`
+- Règles de l'art bible tenues ici : la zone qui touche est montrée à sa taille exacte ; ni cercle plat ni fissure en racine au sol.

@@ -1,0 +1,115 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Vfx/BSVfxConfig.h"
+
+/**
+ * Recettes des effets : chaque fonction ajoute ses pièces à la simulation. Sans moteur, testées dans le cloud.
+ * Positions en cm (au sol sauf mention), rayons et longueurs en cm, directions unitaires. Règles : la zone qui touche est
+ * montrée à sa taille exacte ; aucun cercle plat au sol ; couleurs de l'art bible.
+ */
+namespace BSVfxRecipes
+{
+	// --- Boss (`fx_boss_impact.gd`, `fx_boss_shockwave.gd`) ---
+
+	/** Impact en disque : couronne d'éclats et de poussière au bord exact, éclair au cœur, cratère si l'attaque en laisse. */
+	BESTSLAYER_API void BossDisc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Center, float RadiusCm, bool bCrater);
+	/** Impact en secteur : WidthDeg = ouverture totale autour de Dir. */
+	BESTSLAYER_API void BossSector(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Center, const FVector& Dir, float RadiusCm, float WidthDeg);
+	/** Impact en rectangle (Presse, coup de bélier long) : à partir de Start, longueur vers Dir. */
+	BESTSLAYER_API void BossRect(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Start, const FVector& Dir, float LengthCm, float WidthCm);
+	/** Choc contre un mur : Normal sort du mur ; FloorZ = sol. */
+	BESTSLAYER_API void WallCrash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Point, const FVector& Normal, float FloorZ);
+	BESTSLAYER_API FBSVfxWave MakeWave(const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, int32 Id, const FVector& Center, float R0Cm, float R1Cm,
+		float DurS, float WidthCm, float CrestCm);
+	/** Départ du bélier : vapeur et pierres arrachées derrière lui. Feet au sol, BodyCm = rayon du corps. */
+	BESTSLAYER_API void RamStart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Feet, const FVector& Dir, float BodyCm);
+	/** Coulée de la fournaise : un couloir de feu par direction. Les ids vont de FirstId à FirstId + nombre − 1. */
+	BESTSLAYER_API void FurnaceLane(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, int32 Id, const FVector& Feet, const FVector& Dir,
+		float StartCm, float LengthCm, float WidthCm, float FlowS);
+
+	// --- Zones au sol (`fx_ground_zone.gd`) : flaque de feu, éclat de foudre des Élites, acide ---
+
+	/** Nature d'une zone selon le type de dégâts (« feu », « foudre », « poison » ou « acide ») ; feu par défaut. */
+	BESTSLAYER_API const FBSVfxZoneKind& ZoneKindOf(const FBSVfxConfig& Cfg, const FString& DamageType);
+	/** Alerte : jaillissements de plus en plus serrés jusqu'au bord exact pendant Seconds, sans aplat ni anneau. */
+	BESTSLAYER_API void ZoneOmen(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxZoneKind& Kind, const FVector& Center, float RadiusCm, float Seconds);
+	/** Allumage d'une flaque ou éclat unique : colonne au cœur, gerbes jusqu'au bord. */
+	BESTSLAYER_API void ZoneStrike(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxZoneKind& Kind, const FVector& Center, float RadiusCm);
+	/** Zone qui dure (jusqu'à StopZone si DurationS < 0). */
+	BESTSLAYER_API FBSVfxZone MakeZone(const FBSVfxZoneKind& Kind, int32 Id, const FVector& Center, float RadiusCm, float DurationS);
+
+	// --- Ennemis ---
+
+	BESTSLAYER_API void PetardExplosion(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float FloorZ, float RadiusCm);
+	BESTSLAYER_API void TankSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, float HalfAngleDeg);
+	/** Traîne de l'orbe, à chaque image. DripCm = distance parcourue depuis la dernière goutte (tenue par l'appelant). */
+	BESTSLAYER_API void OrbFlight(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, const FVector& Dir, bool bReflected, float MovedCm, float& DripCm);
+	BESTSLAYER_API void OrbPop(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, bool bReflected, bool bHit);
+	BESTSLAYER_API void OrbReflect(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir);
+
+	// --- Fantassin (`fantassin_fx.gd`) : ce que ABSCombatFx ne montre pas déjà ---
+
+	BESTSLAYER_API void FantassinDash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float DistanceCm);
+	BESTSLAYER_API void FantassinThrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm);
+	BESTSLAYER_API void FantassinFinisher(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm);
+	BESTSLAYER_API void FantassinMoulinet(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm);
+	BESTSLAYER_API void FantassinPlungeDive(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir);
+	BESTSLAYER_API void FantassinPlungeLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Tip, float RadiusCm);
+
+	// --- Sévère (`severe_fx.gd`) ---
+
+	BESTSLAYER_API void SevereEruption(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, float Strength);
+	BESTSLAYER_API FBSVfxZone SevereSeal(const FBSVfxConfig& Cfg, int32 Id, const FVector& Center, float RadiusCm);
+	BESTSLAYER_API void SevereSealPulse(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 ZoneId, const FVector& Center, float RadiusCm);
+	/** Braises annonçant une frappe céleste ou un bûcher : elles montent dans la zone pendant Seconds. */
+	BESTSLAYER_API void SevereOmen(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, float Seconds);
+	BESTSLAYER_API void SevereCast(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, bool bFinisher);
+	BESTSLAYER_API void SevereSplit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir);
+	BESTSLAYER_API void SevereDash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir);
+	BESTSLAYER_API void SevereComet(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm);
+	BESTSLAYER_API void SevereLift(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, bool bLanding);
+	BESTSLAYER_API void SevereBoltHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet);
+	BESTSLAYER_API void SevereHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, bool bFinisher);
+	/** Éventail : Origin à hauteur de main. */
+	BESTSLAYER_API void SevereFan(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Origin, const FVector& Dir, float Ratio, int32 Count);
+	BESTSLAYER_API void SevereCrown(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing, float Seconds);
+	/** Sortie de l'ultime : croissants de feu, puis front de flammes qui avance jusqu'à ReachCm (WaveS secondes). */
+	BESTSLAYER_API void SevereWave(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, const FVector& Dir, float ReachCm, float HalfAngleDeg, float WaveS, bool bEcho);
+	/** Croissant tenu une image : au repos il est fermé et penché, en vol il tourne. */
+	BESTSLAYER_API void SevereCrescent(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, const FVector& Heading, float Size, bool bFlying, bool bBurning, float TimeS);
+	BESTSLAYER_API void SevereBolt(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, const FVector& Heading);
+
+	// --- Brèche (`breche_fx.gd`) ---
+
+	BESTSLAYER_API void BrecheSwing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step);
+	BESTSLAYER_API void BrecheLaunch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, bool bSkill);
+	/** Traîne du rempart qui vole, à chaque image. */
+	BESTSLAYER_API void BrecheRempart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At);
+	BESTSLAYER_API void BrecheHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, bool bHeavy);
+	/** Onde : front d'énergie de HalfDeg de part et d'autre d'Away, jamais un tour fermé ; Power 0..1. */
+	BESTSLAYER_API void BrecheWave(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, const FVector& Away, float RadiusCm, float DurS, float Power, float HalfDeg = 0.f);
+	BESTSLAYER_API void BrecheRam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir);
+	BESTSLAYER_API void BrecheCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float Ratio, bool bFull);
+	BESTSLAYER_API void BrechePush(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, float HalfAngleDeg);
+	BESTSLAYER_API void BrecheLine(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Start, const FVector& Dir, float LengthCm, float WidthCm);
+	/** Bouclier de la garde, tenu une image. */
+	BESTSLAYER_API void BrecheGuard(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing, float Ratio);
+	BESTSLAYER_API void BrecheGuardHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing, bool bPerfect);
+	BESTSLAYER_API void BrecheCitadelRise(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float Seconds);
+
+	// --- Demain-9 (`demain_fx.gd`) ---
+
+	/** Lame de temps et ses échos, de plus en plus pâles. */
+	BESTSLAYER_API void DemainKick(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bFinisher);
+	BESTSLAYER_API void DemainThrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm);
+	BESTSLAYER_API void DemainStep(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To);
+	BESTSLAYER_API void DemainEcho(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, float RadiusCm);
+	BESTSLAYER_API void DemainDive(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float RadiusCm, bool bOnGround);
+	BESTSLAYER_API void DemainCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, bool bFull);
+	BESTSLAYER_API void DemainMark(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Head);
+	BESTSLAYER_API void DemainUltimate(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm);
+
+	/** Traîne qui suit le corps pendant un déplacement rapide (dash, bélier, comète). */
+	BESTSLAYER_API void BodyTrail(FBSVfxSim& Sim, const FBSVfxRamp& Ramp, int32 Key, const FVector& Chest, float RadiusM, float LifeS, float Energy);
+}
