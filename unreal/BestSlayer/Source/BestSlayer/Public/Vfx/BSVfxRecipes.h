@@ -28,6 +28,17 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void FurnaceLane(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, int32 Id, const FVector& Feet, const FVector& Dir,
 		float StartCm, float LengthCm, float WidthCm, float FlowS);
 
+	// --- Zones au sol (`fx_ground_zone.gd`) : flaque de feu, éclat de foudre des Élites, acide ---
+
+	/** Nature d'une zone selon le type de dégâts (« feu », « foudre », « poison » ou « acide ») ; feu par défaut. */
+	BESTSLAYER_API const FBSVfxZoneKind& ZoneKindOf(const FBSVfxConfig& Cfg, const FString& DamageType);
+	/** Alerte : jaillissements de plus en plus serrés jusqu'au bord exact pendant Seconds, sans aplat ni anneau. */
+	BESTSLAYER_API void ZoneOmen(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxZoneKind& Kind, const FVector& Center, float RadiusCm, float Seconds);
+	/** Allumage d'une flaque ou éclat unique : colonne au cœur, gerbes jusqu'au bord. */
+	BESTSLAYER_API void ZoneStrike(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxZoneKind& Kind, const FVector& Center, float RadiusCm);
+	/** Zone qui dure (jusqu'à StopZone si DurationS < 0). */
+	BESTSLAYER_API FBSVfxZone MakeZone(const FBSVfxZoneKind& Kind, int32 Id, const FVector& Center, float RadiusCm, float DurationS);
+
 	// --- Ennemis ---
 
 	BESTSLAYER_API void PetardExplosion(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float FloorZ, float RadiusCm);

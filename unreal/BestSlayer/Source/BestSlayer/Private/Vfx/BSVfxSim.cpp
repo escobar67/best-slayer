@@ -770,7 +770,7 @@ void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust,
 			const FVector At = A.At + FVector(0, 0, 90) + D * 55.0 + FVector(0, 0, (I % 3 - 1) * 35.0);
 			const FVector Up(0, 0, 11);
 			const FVector Side = Yaw(D, 90.f) * 5.0;
-			const FLinearColor C = WithAlpha(A.Color, Alpha(2.6f, FMath::Clamp(A.Age / 0.15f, 0.f, 1.f)));
+			const FLinearColor C = BSVfxMath::WithAlpha(A.Color, Alpha(2.6f, FMath::Clamp(A.Age / 0.15f, 0.f, 1.f)));
 			Glow.Quad(At - Up, At + Side, At + Up, At - Side, C, C, C, C, Sharp, Sharp, Sharp, Sharp);
 		}
 	}
@@ -786,7 +786,7 @@ void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust,
 			const FVector D = Right * FMath::Sin(A) + FVector(0, 0, 1) * FMath::Cos(A);
 			const FVector P = Right * FMath::Cos(A) - FVector(0, 0, 1) * FMath::Sin(A);
 			const float Len = (K == 0 ? 42.f : 28.f) * Pop;
-			const FLinearColor Ca = WithAlpha(C.Color, Alpha(3.4f, 1.f));
+			const FLinearColor Ca = BSVfxMath::WithAlpha(C.Color, Alpha(3.4f, 1.f));
 			Glow.Quad(C.At - P * 2.4, C.At + P * 2.4, C.At + D * Len + P * 0.6, C.At + D * Len - P * 0.6, Ca, Ca, Ca, Ca, Sharp, Sharp, Sharp, Sharp);
 		}
 	}
@@ -837,8 +837,8 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 			const FVector Right = FVector::CrossProduct(FVector(0, 0, 1), View).GetSafeNormal();
 			const FVector Up = FVector::CrossProduct(View, Right);
 			const float A = Alpha(Budget.EnergyRef * P.Alpha, FMath::Square(1.f - T));
-			const FLinearColor Core = WithAlpha(Mix(P.Color, FLinearColor(1.f, 1.f, 1.f), 0.45f), A);
-			const FLinearColor Edge = WithAlpha(P.Color, 0.f);
+			const FLinearColor Core = BSVfxMath::WithAlpha(Mix(P.Color, FLinearColor(1.f, 1.f, 1.f), 0.45f), A);
+			const FLinearColor Edge = BSVfxMath::WithAlpha(P.Color, 0.f);
 			for (int32 R = 0; R < 9; ++R)
 			{
 				const float Angle = P.Spin + 2.f * PI * (static_cast<float>(R) + 0.5f * Hash(P.Seed, 50 + R)) / 9.f;
@@ -856,8 +856,8 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 			const FVector D = FVector(FMath::Cos(P.Spin), FMath::Sin(P.Spin), Hash(P.Seed, 45) * 2.f - 1.f).GetSafeNormal();
 			const FVector Side = FVector::CrossProduct(D, View).GetSafeNormal();
 			// L'arrêt net se lit : éclat vif pendant l'élan, puis tenu plus bas
-			const FLinearColor Bright = WithAlpha(FLinearColor(1.f, 1.f, 1.f), Alpha(P.Age < P.Dash ? 4.f : 2.4f, 1.f));
-			const FLinearColor Dim = WithAlpha(P.Color, Alpha(1.6f, 1.f));
+			const FLinearColor Bright = BSVfxMath::WithAlpha(FLinearColor(1.f, 1.f, 1.f), Alpha(P.Age < P.Dash ? 4.f : 2.4f, 1.f));
+			const FLinearColor Dim = BSVfxMath::WithAlpha(P.Color, Alpha(1.6f, 1.f));
 			Glow.Tri(P.Pos - D * (S * 0.9f), P.Pos + Side * (S * 0.3f), P.Pos + D * (S * 0.9f), Dim, Bright, Dim, Sharp, Sharp, Sharp);
 			Glow.Tri(P.Pos - D * (S * 0.9f), P.Pos + D * (S * 0.9f), P.Pos - Side * (S * 0.3f), Dim, Dim, Dim, Sharp, Sharp, Sharp);
 			continue;
@@ -869,14 +869,14 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 		const float Fade = 1.f - T * T;
 		if (P.Kind == EBSVfxPart::Spark)
 		{
-			const FLinearColor Head = WithAlpha(Mix(P.Color, FLinearColor(1.f, 1.f, 1.f), FMath::Clamp(0.8f - T * 1.4f, 0.f, 1.f)), Alpha(Budget.EnergyRef * P.Alpha, Fade));
-			Glow.Tri(P.Pos - Side, P.Pos + Side, P.Pos - Along * FMath::Clamp(Speed * 0.05f, 10.f, 80.f), Head, Head, WithAlpha(P.Color, 0.f), Sharp, Sharp, Sharp);
+			const FLinearColor Head = BSVfxMath::WithAlpha(Mix(P.Color, FLinearColor(1.f, 1.f, 1.f), FMath::Clamp(0.8f - T * 1.4f, 0.f, 1.f)), Alpha(Budget.EnergyRef * P.Alpha, Fade));
+			Glow.Tri(P.Pos - Side, P.Pos + Side, P.Pos - Along * FMath::Clamp(Speed * 0.05f, 10.f, 80.f), Head, Head, BSVfxMath::WithAlpha(P.Color, 0.f), Sharp, Sharp, Sharp);
 			continue;
 		}
 		const float Twinkle = 0.75f + 0.25f * FMath::Sin(P.Age * 23.f + P.Spin);
-		const FLinearColor C = WithAlpha(P.Color, Alpha(3.f * P.Alpha, Fade * Twinkle));
+		const FLinearColor C = BSVfxMath::WithAlpha(P.Color, Alpha(3.f * P.Alpha, Fade * Twinkle));
 		const FVector Long = Along * FMath::Clamp(Size * 1.2f + Speed * 0.012f, 2.f, 26.f);
-		Glow.Quad(P.Pos - Long, P.Pos + Side * 0.6, P.Pos + Long, P.Pos - Side * 0.6, WithAlpha(P.Color, 0.f), C, C, C, Sharp, Sharp, Sharp, Sharp);
+		Glow.Quad(P.Pos - Long, P.Pos + Side * 0.6, P.Pos + Long, P.Pos - Side * 0.6, BSVfxMath::WithAlpha(P.Color, 0.f), C, C, C, Sharp, Sharp, Sharp, Sharp);
 	}
 	Puffs.Sort([](const FPuff& A, const FPuff& B) { return A.Dist > B.Dist; });
 	for (const FPuff& Puff : Puffs)
@@ -893,7 +893,7 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 		const FVector Up = (Up0 * C - Right0 * S) * Size;
 		// Une bouffée collée à la caméra s'efface : jamais un écran bouché
 		const float Near = SmoothStep(80.f, 260.f, FMath::Sqrt(static_cast<float>(Puff.Dist)));
-		const FLinearColor Col = WithAlpha(P.Color, P.Alpha * FMath::Clamp(T / 0.12f, 0.f, 1.f) * (1.f - T) * Near);
+		const FLinearColor Col = BSVfxMath::WithAlpha(P.Color, P.Alpha * FMath::Clamp(T / 0.12f, 0.f, 1.f) * (1.f - T) * Near);
 		const float V = 10.f * static_cast<float>(1 + P.Seed % 8);
 		Dust.Quad(P.Pos - Right - Up, P.Pos + Right - Up, P.Pos + Right + Up, P.Pos - Right + Up, Col, Col, Col, Col,
 			FVector2D(0.0, V), FVector2D(1.0, V), FVector2D(1.0, V + 1.f), FVector2D(0.0, V + 1.f));
@@ -929,9 +929,9 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 		Half[R] = Right * W;
 		const float Detach = SmoothStep((L - 0.45f) * 1.4f - 0.25f, (L - 0.45f) * 1.4f + 0.05f, V);
 		const float A = Fade * Detach * (1.f - V * V * 0.55f);
-		Core[R] = WithAlpha(V < 0.45f ? Mix(T.Ramp.Core, T.Ramp.Body, V / 0.45f) : Mix(T.Ramp.Body, T.Ramp.Deep, (V - 0.45f) / 0.55f),
+		Core[R] = BSVfxMath::WithAlpha(V < 0.45f ? Mix(T.Ramp.Core, T.Ramp.Body, V / 0.45f) : Mix(T.Ramp.Body, T.Ramp.Deep, (V - 0.45f) / 0.55f),
 			Alpha(T.Energy * FMath::Lerp(1.5f, 0.8f, V), A));
-		Edge[R] = WithAlpha(T.Ramp.Deep, Alpha(T.Energy * 0.35f, A));
+		Edge[R] = BSVfxMath::WithAlpha(T.Ramp.Deep, Alpha(T.Energy * 0.35f, A));
 	}
 	for (int32 R = 0; R < Rows; ++R)
 	{
@@ -998,9 +998,9 @@ void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, FBSVfxMesh& Glow) c
 				Show = Behind * Tear * (1.f - L * L) * (0.45f + 0.55f * SmoothStep(Head - 0.7f, Head, T));
 			}
 		}
-		C[I][0] = WithAlpha(B.Ramp.Core, Alpha(B.Energy * 1.6f, Show));
-		C[I][1] = WithAlpha(B.Ramp.Body, Alpha(B.Energy, Show));
-		C[I][2] = WithAlpha(B.Ramp.Deep, Alpha(B.Energy * 0.35f, Show));
+		C[I][0] = BSVfxMath::WithAlpha(B.Ramp.Core, Alpha(B.Energy * 1.6f, Show));
+		C[I][1] = BSVfxMath::WithAlpha(B.Ramp.Body, Alpha(B.Energy, Show));
+		C[I][2] = BSVfxMath::WithAlpha(B.Ramp.Deep, Alpha(B.Energy * 0.35f, Show));
 		C[I][3] = C[I][1];
 	}
 	for (int32 I = 0; I < N; ++I)
@@ -1051,13 +1051,13 @@ void FBSVfxSim::BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMe
 			const float W = T < 0.75f ? FMath::Lerp(0.25f, 1.f, T / 0.75f) : FMath::Lerp(1.f, 0.f, (T - 0.75f) / 0.25f);
 			Half[I] = Wide * W;
 			const float Tear = SmoothStep(L * 1.3f - 0.4f, L * 1.3f - 0.05f, T);
-			Core[I] = WithAlpha(Mix(S.Ramp.Body, S.Ramp.Core, T), Alpha(S.Energy * 1.5f, Tear * (1.f - L * L) * FMath::Lerp(0.5f, 1.f, T)));
+			Core[I] = BSVfxMath::WithAlpha(Mix(S.Ramp.Body, S.Ramp.Core, T), Alpha(S.Energy * 1.5f, Tear * (1.f - L * L) * FMath::Lerp(0.5f, 1.f, T)));
 		}
 		for (int32 I = 0; I < N; ++I)
 		{
 			const float V0 = static_cast<float>(I) / N;
 			const float V1 = static_cast<float>(I + 1) / N;
-			const FLinearColor E = WithAlpha(S.Ramp.Deep, 0.f);
+			const FLinearColor E = BSVfxMath::WithAlpha(S.Ramp.Deep, 0.f);
 			for (int32 K = -1; K <= 1; K += 2)
 			{
 				const float Kf = static_cast<float>(K);
@@ -1091,9 +1091,9 @@ void FBSVfxSim::BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& S
 		return;
 	}
 	const FVector P[4] = {S.Base - X, S.Base - Y, S.Base + X, S.Base + Y};
-	const FLinearColor Low = WithAlpha(S.Color, Alpha(S.Energy * 0.25f, K));
-	const FLinearColor Lit = WithAlpha(Mix(S.Color, FLinearColor(1.f, 1.f, 1.f), 0.5f), Alpha(S.Energy, K));
-	const FLinearColor Dim = WithAlpha(S.Color, Alpha(S.Energy * 0.6f, K));
+	const FLinearColor Low = BSVfxMath::WithAlpha(S.Color, Alpha(S.Energy * 0.25f, K));
+	const FLinearColor Lit = BSVfxMath::WithAlpha(Mix(S.Color, FLinearColor(1.f, 1.f, 1.f), 0.5f), Alpha(S.Energy, K));
+	const FLinearColor Dim = BSVfxMath::WithAlpha(S.Color, Alpha(S.Energy * 0.6f, K));
 	for (int32 I = 0; I < 4; ++I)
 	{
 		// Deux faces claires, deux sombres : un cristal, pas un aplat
@@ -1156,8 +1156,8 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 				const FVector Foot = W.Center + D * (Ring + Reach * 0.9f) + FVector(0, 0, 3);
 				const FVector Lip = Foot + FVector(0, 0, Height * FMath::Lerp(0.35f, 0.75f, Hash(Id, 91)) + 6.f) + Radial * (Reach * 0.1f);
 				const FVector S0 = Side * (HalfSide * FMath::Lerp(0.4f, 0.9f, Hash(Id, 92)));
-				const FLinearColor Hot = WithAlpha(Mix(W.Look.Ember, W.Look.Flash, 0.35f), Alpha(W.Look.EmberEnergy * Heat, Power));
-				const FLinearColor Cool = WithAlpha(W.Look.Ember, 0.f);
+				const FLinearColor Hot = BSVfxMath::WithAlpha(Mix(W.Look.Ember, W.Look.Flash, 0.35f), Alpha(W.Look.EmberEnergy * Heat, Power));
+				const FLinearColor Cool = BSVfxMath::WithAlpha(W.Look.Ember, 0.f);
 				Glow.Quad(Foot - S0, Foot + S0, Lip + S0 * 0.5, Lip - S0 * 0.5, Hot, Hot, Cool, Cool,
 					Tag(-1.f, 0.f, Id), Tag(1.f, 0.f, Id), Tag(1.f, 0.9f, Id), Tag(-1.f, 0.9f, Id));
 			}
@@ -1182,9 +1182,9 @@ void FBSVfxSim::BuildTrail(const FBSVfxTrail& T, const FVector& Camera, FBSVfxMe
 		const FVector View = (T.Points[I].At - Camera).GetSafeNormal();
 		const float Left = FMath::Clamp(1.f - T.Points[I].Age / T.Life, 0.f, 1.f);
 		Wide[I] = FVector::CrossProduct((B - A).GetSafeNormal(), View).GetSafeNormal() * (T.RadiusCm * FMath::Lerp(0.2f, 1.f, Left));
-		Core[I] = WithAlpha(Mix(T.Ramp.Body, T.Ramp.Core, Left * Left), Alpha(T.Energy * 1.5f, Left * Left));
+		Core[I] = BSVfxMath::WithAlpha(Mix(T.Ramp.Body, T.Ramp.Core, Left * Left), Alpha(T.Energy * 1.5f, Left * Left));
 	}
-	const FLinearColor E = WithAlpha(T.Ramp.Deep, 0.f);
+	const FLinearColor E = BSVfxMath::WithAlpha(T.Ramp.Deep, 0.f);
 	for (int32 I = 0; I + 1 < N; ++I)
 	{
 		const float V0 = static_cast<float>(I) / static_cast<float>(N);

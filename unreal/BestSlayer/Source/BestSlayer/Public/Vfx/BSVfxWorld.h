@@ -59,6 +59,12 @@ public:
 	static void PetardExplode(const AActor* Petard, const FVector& At, float RadiusCm);
 	static void TankSlam(const AActor* Tank, float ReachCm, float HalfAngleDeg);
 
+	// --- Zones au sol (Élites, pièges) : Source identifie la zone, une seule par acteur ; DamageType « feu », « foudre », « poison » ---
+	static void ZoneWarn(const AActor* Source, FName DamageType, const FVector& Center, float RadiusCm, float WarnS);
+	/** bLasting : flaque qui brûle jusqu'à ZoneEnd ; faux : éclat unique. */
+	static void ZoneStrike(const AActor* Source, FName DamageType, const FVector& Center, float RadiusCm, bool bLasting);
+	static void ZoneEnd(const AActor* Source);
+
 	/**
 	 * Secousse des gros impacts ennemis, atténuée par la distance (feedback.json). Non reliée par défaut : ABSBossBase
 	 * diffuse déjà OnShake ; ne relier que l'un des deux.

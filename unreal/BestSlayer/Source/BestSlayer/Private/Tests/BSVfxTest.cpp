@@ -103,10 +103,14 @@ namespace BSVfxTestKit
 		case 45: DemainDive(S, C, Zero, 300.f, true); return true;
 		case 46: DemainCharge(S, C, Zero, true); DemainMark(S, C, FVector(0, 0, 210)); return true;
 		case 47: DemainUltimate(S, C, Zero, 500.f); return true;
+		case 48: ZoneOmen(S, C, ZoneKindOf(C, TEXT("feu")), Zero, 260.f, 0.6f); return true;
+		case 49: ZoneOmen(S, C, ZoneKindOf(C, TEXT("foudre")), Zero, 260.f, 0.6f); return true;
+		case 50: ZoneStrike(S, C, ZoneKindOf(C, TEXT("feu")), Zero, 260.f); S.StartZone(MakeZone(ZoneKindOf(C, TEXT("feu")), 7, Zero, 260.f, -1.f)); return true;
+		case 51: ZoneStrike(S, C, ZoneKindOf(C, TEXT("foudre")), Zero, 260.f); return true;
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 48;
+	const int32 RecipeCount = 52;
 }
 
 BS_TEST(FBSVfxConfigTest, "BestSlayer.Vfx.Config.RealData")

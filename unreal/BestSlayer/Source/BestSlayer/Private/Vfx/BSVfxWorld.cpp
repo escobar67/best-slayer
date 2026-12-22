@@ -42,6 +42,12 @@ namespace BSVfxActor
 	constexpr int32 TierFloor = 6144;
 	constexpr double CmPerMeter = 100.0;
 
+	/** Clé de la zone posée par un acteur, hors des plages ci-dessus. */
+	int32 ActorZone(const AActor* Source)
+	{
+		return 1000000 + static_cast<int32>(Source->GetUniqueID() % 100000000u);
+	}
+
 	float BodyRadius(const AActor* Actor)
 	{
 		const ACharacter* Ch = Cast<ACharacter>(Actor);
@@ -57,14 +63,14 @@ ABSVfxWorld::ABSVfxWorld()
 	GlowMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Glow"));
 	DustMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Dust"));
 	SolidMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Solid"));
-	UProceduralMeshComponent* const Layers[] = { GlowMesh.Get(), DustMesh.Get(), SolidMesh.Get() };
-	for (UProceduralMeshComponent* Layer : Layers)
+	UProceduralMeshComponent* const Surfaces[] = { GlowMesh.Get(), DustMesh.Get(), SolidMesh.Get() };
+	for (UProceduralMeshComponent* Surface : Surfaces)
 	{
-		Layer->SetupAttachment(RootComponent);
-		Layer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Layer->SetCastShadow(false);
-		Layer->SetCanEverAffectNavigation(false);
-		Layer->bUseAsyncCooking = true;
+		Surface->SetupAttachment(RootComponent);
+		Surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Surface->SetCastShadow(false);
+		Surface->SetCanEverAffectNavigation(false);
+		Surface->bUseAsyncCooking = true;
 	}
 	DustMesh->SetTranslucentSortPriority(3);
 	GlowMesh->SetTranslucentSortPriority(5);
@@ -460,6 +466,39 @@ void ABSVfxWorld::TankSlam(const AActor* Tank, float ReachCm, float HalfAngleDeg
 	}
 }
 
+void ABSVfxWorld::ZoneWarn(const AActor* Source, FName DamageType, const FVector& Center, float RadiusCm, float WarnS)
+{
+	if (ABSVfxWorld* W = Find(Source))
+	{
+		const FVector Ground = W->FloorUnder(Center);
+		W->Begin(Ground, static_cast<float>(Ground.Z), 1, WarnS); // un danger annoncé ne se coupe jamais
+		BSVfxRecipes::ZoneOmen(W->Sim, W->Config, BSVfxRecipes::ZoneKindOf(W->Config, DamageType.ToString()), Ground, RadiusCm, WarnS);
+	}
+}
+
+void ABSVfxWorld::ZoneStrike(const AActor* Source, FName DamageType, const FVector& Center, float RadiusCm, bool bLasting)
+{
+	if (ABSVfxWorld* W = Find(Source))
+	{
+		const FVector Ground = W->FloorUnder(Center);
+		const FBSVfxZoneKind& Kind = BSVfxRecipes::ZoneKindOf(W->Config, DamageType.ToString());
+		W->Begin(Ground, static_cast<float>(Ground.Z), 1, 0.6f);
+		BSVfxRecipes::ZoneStrike(W->Sim, W->Config, Kind, Ground, RadiusCm);
+		if (bLasting)
+		{
+			W->Sim.StartZone(BSVfxRecipes::MakeZone(Kind, BSVfxActor::ActorZone(Source), Ground, RadiusCm, -1.f));
+		}
+	}
+}
+
+void ABSVfxWorld::ZoneEnd(const AActor* Source)
+{
+	if (ABSVfxWorld* W = Find(Source))
+	{
+		W->Sim.StopZone(BSVfxActor::ActorZone(Source));
+	}
+}
+
 // --- Héros ---------------------------------------------------------------------------------------------------------
 
 void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
@@ -471,33 +510,33 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 	}
 	const FVector Feet = HeroFeet();
 	const FBSCombatConfig& C = Combat->GetCombat().GetConfig();
-	const float Cm = static_cast<float>(BSVfxActor::CmPerMeter);
+	const float MeterCm = static_cast<float>(BSVfxActor::CmPerMeter);
 	const float PerTick = 1.f / 60.f;
 	const FVector Ground = FloorUnder(Feet);
 	Begin(Feet, static_cast<float>(Ground.Z), 1, 0.4f);
 	switch (Event.Type)
 	{
 	case EBSCombatEvent::DashStart:
-		BSVfxRecipes::FantassinDash(Sim, Config, Feet, Event.Dir, C.DashSpeed * static_cast<float>(C.DashDurationTicks) * PerTick * Cm);
+		BSVfxRecipes::FantassinDash(Sim, Config, Feet, Event.Dir, C.DashSpeed * static_cast<float>(C.DashDurationTicks) * PerTick * MeterCm);
 		break;
 	case EBSCombatEvent::LungeStart:
-		BSVfxRecipes::FantassinThrust(Sim, Config, Feet, Event.Dir, C.DashAttackStrikeSpeed * static_cast<float>(C.DashAttackStrikeTicks) * PerTick * Cm);
+		BSVfxRecipes::FantassinThrust(Sim, Config, Feet, Event.Dir, C.DashAttackStrikeSpeed * static_cast<float>(C.DashAttackStrikeTicks) * PerTick * MeterCm);
 		break;
 	case EBSCombatEvent::SwingActive:
 		if (Event.ActiveIndex == 0 && Event.bMoulinet)
 		{
-			BSVfxRecipes::FantassinMoulinet(Sim, Config, Feet, Event.Reach * Cm);
+			BSVfxRecipes::FantassinMoulinet(Sim, Config, Feet, Event.Reach * MeterCm);
 		}
 		else if (Event.ActiveIndex == 0 && Event.bFinisher && !Event.bDisc)
 		{
-			BSVfxRecipes::FantassinFinisher(Sim, Config, Feet, Event.Dir, Event.Reach * Cm);
+			BSVfxRecipes::FantassinFinisher(Sim, Config, Feet, Event.Dir, Event.Reach * MeterCm);
 		}
 		break;
 	case EBSCombatEvent::PlungeDive:
 		BSVfxRecipes::FantassinPlungeDive(Sim, Config, Feet, Event.Dir);
 		break;
 	case EBSCombatEvent::PlungeLand:
-		BSVfxRecipes::FantassinPlungeLand(Sim, Config, Ground, Event.To * BSVfxActor::CmPerMeter, Event.Reach * Cm);
+		BSVfxRecipes::FantassinPlungeLand(Sim, Config, Ground, Event.To * BSVfxActor::CmPerMeter, Event.Reach * MeterCm);
 		break;
 	default:
 		break;
@@ -846,29 +885,26 @@ void ABSVfxWorld::PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, i
 	Buffer.Pad(Tier);
 
 	TArray<FColor> Colors;
-	TArray<FVector2D> ShapeUV, CellUV;
+	TArray<FVector2D> ShapeUV;
 	Colors.Reserve(Tier);
 	ShapeUV.Reserve(Tier);
-	CellUV.Reserve(Tier);
 	for (int32 I = 0; I < Buffer.Vertices.Num(); ++I)
 	{
 		Colors.Add(Buffer.Colors[I].ToFColor(false)); // linéaire : le matériau lit la couleur de sommet telle quelle
-		// La graine a son propre canal : au-delà de 10, un UV en demi-précision perdrait le détail de V
+		// Graine resserrée (10 → 2 par cran) : un UV en demi-précision garde ainsi le détail de V. Le matériau lit V / 2.
 		const FVector2D& UV = Buffer.UVs[I];
-		const double Cell = UV.Y < 0.0 ? 0.0 : FMath::FloorToDouble(UV.Y / 10.0);
-		ShapeUV.Add(FVector2D(UV.X, UV.Y - 10.0 * Cell));
-		CellUV.Add(FVector2D(Cell, 0.0));
+		const double Cell = UV.Y < 0.0 ? 0.0 : FMath::Max(FMath::FloorToDouble(UV.Y / 10.0), 0.0);
+		ShapeUV.Add(FVector2D(UV.X, UV.Y - 10.0 * Cell + 2.0 * FMath::Max(Cell - 1.0, 0.0)));
 	}
 	const TArray<FVector> NoNormals;
-	const TArray<FVector2D> NoUV;
 	const TArray<FProcMeshTangent> NoTangents;
 	if (bCreate)
 	{
-		Mesh->CreateMeshSection(0, Buffer.Vertices, Buffer.Triangles, NoNormals, ShapeUV, CellUV, NoUV, NoUV, Colors, NoTangents, false);
+		Mesh->CreateMeshSection(0, Buffer.Vertices, Buffer.Triangles, NoNormals, ShapeUV, Colors, NoTangents, false);
 	}
 	else
 	{
-		Mesh->UpdateMeshSection(0, Buffer.Vertices, NoNormals, ShapeUV, CellUV, NoUV, NoUV, Colors, NoTangents);
+		Mesh->UpdateMeshSection(0, Buffer.Vertices, NoNormals, ShapeUV, Colors, NoTangents);
 	}
 }
 

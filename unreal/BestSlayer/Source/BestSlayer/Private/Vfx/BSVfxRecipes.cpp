@@ -533,6 +533,115 @@ namespace BSVfxRecipes
 		Sim.Add(C);
 	}
 
+	const FBSVfxZoneKind& ZoneKindOf(const FBSVfxConfig& Cfg, const FString& DamageType)
+	{
+		if (DamageType == TEXT("foudre"))
+		{
+			return Cfg.Lightning;
+		}
+		return DamageType == TEXT("poison") || DamageType == TEXT("acide") ? Cfg.Acid : Cfg.Fire;
+	}
+
+	void ZoneOmen(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxZoneKind& Kind, const FVector& Center, float RadiusCm, float Seconds)
+	{
+		Sim.FloorZ = static_cast<float>(Center.Z);
+		FBSVfxRamp R;
+		R.Core = Kind.Hot;
+		R.Body = Kind.Color;
+		R.Deep = Mix(Kind.Color, FLinearColor(0.f, 0.f, 0.f), 0.7f);
+		const bool bArc = &Kind == &Cfg.Lightning;
+		const int32 Beats = FMath::Clamp(FMath::RoundToInt(Seconds / 0.03f), 8, 26);
+		for (int32 I = 0; I < Beats; ++I)
+		{
+			const float K = static_cast<float>(I) / static_cast<float>(Beats);
+			// Angle d'or : les jaillissements dessinent le bord exact sans former de couronne régulière
+			const FVector D = Yaw(FVector(1, 0, 0), 137.5f * static_cast<float>(I));
+			const FVector At = Center + D * (RadiusCm * (I % 3 == 2 ? 0.45f : 0.94f));
+			Sim.Burst(bArc ? Cfg.Bursts.Sparks : Cfg.Bursts.Embers, Emit(2.f + 3.f * K, bArc ? 0.4f + 0.3f * K : 0.8f + K, 1.f, 0.7f, 1.f, RadiusCm * 0.25f, Seconds * K), At + UpZ * 8.0, UpZ, Kind.Color);
+			if (bArc)
+			{
+				FBSVfxSpike N;
+				N.Base = At;
+				N.Dir = (UpZ + Yaw(D, 70.f) * 0.35).GetSafeNormal();
+				N.HeightCm = 35.f + 45.f * K;
+				N.WidthCm = 5.f;
+				N.Rise = 0.03f;
+				N.Hold = 0.05f;
+				N.Fall = 0.05f;
+				N.Energy = 2.6f;
+				N.Color = Mix(Kind.Color, Kind.Hot, 0.4f);
+				N.DelayS = Seconds * K;
+				Sim.Add(N);
+			}
+			else
+			{
+				Tongue(Sim, R, At, 0.4f + 0.45f * K, 0.11f, 0.34f, 1.8f, FVector::ZeroVector, Seconds * K);
+			}
+		}
+		FBSVfxLight L;
+		L.At = Center + UpZ * 60.0;
+		L.Color = Kind.Color;
+		L.Energy = Kind.LightEnergy * 0.6f;
+		L.RangeCm = RadiusCm * 1.6f;
+		L.Rise = Seconds * 0.85f;
+		L.Life = Seconds;
+		Sim.Add(L);
+	}
+
+	void ZoneStrike(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxZoneKind& Kind, const FVector& Center, float RadiusCm)
+	{
+		Sim.FloorZ = static_cast<float>(Center.Z);
+		FBSVfxRamp R;
+		R.Core = Kind.Hot;
+		R.Body = Kind.Color;
+		R.Deep = Mix(Kind.Color, FLinearColor(0.f, 0.f, 0.f), 0.7f);
+		const bool bArc = &Kind == &Cfg.Lightning;
+		const float M = RadiusCm / CmPerM;
+		const int32 N = FMath::Clamp(FMath::RoundToInt(3.f + M * 2.f), 5, 11);
+		for (int32 I = 0; I < N; ++I)
+		{
+			const float Out = I == 0 ? 0.f : FMath::Lerp(0.5f, 0.92f, Hash(I, 11));
+			const FVector D = Yaw(FVector(1, 0, 0), 137.5f * static_cast<float>(I) + 20.f * Hash(I, 12));
+			const FVector At = Center + D * (RadiusCm * Out);
+			const float Tall = I == 0 ? 1.f + 0.45f * M : FMath::Lerp(0.6f, 1.05f, Hash(I, 13));
+			if (bArc)
+			{
+				FBSVfxSpike P;
+				P.Base = At;
+				P.Dir = (UpZ + D * (0.45f * Out)).GetSafeNormal();
+				P.HeightCm = Tall * 150.f;
+				P.WidthCm = I == 0 ? 16.f : 8.f;
+				P.Rise = 0.04f;
+				P.Hold = 0.07f + 0.04f * Hash(I, 14);
+				P.Fall = 0.1f;
+				P.DelayS = 0.05f * Out;
+				P.Energy = 3.f;
+				P.Color = Mix(Kind.Color, Kind.Hot, I == 0 ? 0.7f : 0.3f);
+				Sim.Add(P);
+			}
+			else
+			{
+				Tongue(Sim, R, At, Tall, Tall * 0.22f, 0.45f, 2.4f, D * (0.25f * Out), 0.06f * Out);
+			}
+		}
+		Flare(Sim, Cfg, Center + UpZ * 60.0, Mix(Kind.Hot, Kind.Color, 0.3f), 0.8f + 0.4f * M);
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(8.f + 6.f * M, 0.8f), Center + UpZ * 25.0, UpZ, Mix(Kind.Hot, Kind.Color, 0.4f));
+		Sim.Burst(Cfg.Bursts.Debris, Emit(3.f + 2.f * M, 0.8f), Center + UpZ * 10.0, UpZ, Cfg.Stone);
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(2.f + M, 1.f, 0.7f, 0.9f, 0.7f, RadiusCm * 0.4f), Center + UpZ * 20.0, UpZ, Cfg.Soot);
+		Light(Sim, Center + UpZ * 80.0, Kind.Color, Kind.LightEnergy * 1.6f, RadiusCm * 2.2f, 0.28f);
+	}
+
+	FBSVfxZone MakeZone(const FBSVfxZoneKind& Kind, int32 Id, const FVector& Center, float RadiusCm, float DurationS)
+	{
+		FBSVfxZone Z;
+		Z.Id = Id;
+		Z.Kind = Kind;
+		Z.At = Center;
+		Z.A = RadiusCm;
+		Z.Duration = DurationS;
+		return Z;
+	}
+
 	FBSVfxZone SevereSeal(const FBSVfxConfig& Cfg, int32 Id, const FVector& Center, float RadiusCm)
 	{
 		const FBSVfxSheet& S = Cfg.Severe;
