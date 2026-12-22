@@ -1,0 +1,26 @@
+# Module match_deroule (BestSlayer.MatchRun.*) : parties complètes simulées, vagues et économie comprises.
+# DÉPEND de Waves/BSWaveFlow (branche claude/project-thread-bawizb) et de Progression/BSRunProgression (PR 480,
+# claude/project-thread-69o28a) : à fusionner avant. Sans eux, ce module ne compile pas.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Progression/BSGameRng.cpp
+Private/Progression/BSItemCatalog.cpp
+Private/Progression/BSWallet.cpp
+Private/Progression/BSStatTools.cpp
+Private/Progression/BSLootOffer.cpp
+Private/Progression/BSOfferLedger.cpp
+Private/Progression/BSXpCurve.cpp
+Private/Progression/BSDropTables.cpp
+Private/Progression/BSMutators.cpp
+Private/Progression/BSRunProgression.cpp
+Private/Waves/BSWaveTables.cpp
+Private/Waves/BSWaveCompose.cpp
+Private/Waves/BSWaveFlow.cpp
+Private/Waves/BSWavePlacer.cpp
+Private/Waves/BSWavePortals.cpp
+Private/Waves/BSWaveSchedule.cpp
+Private/Match/BSMatchRules.cpp
+Private/Match/BSMatchState.cpp
+Private/Match/BSMatchEvents.cpp
+Private/Match/BSMatchRun.cpp
+Private/Tests/BSMatchRunTest.cpp
