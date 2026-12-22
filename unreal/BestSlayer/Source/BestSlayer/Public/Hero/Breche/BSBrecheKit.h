@@ -259,6 +259,9 @@ public:
 	 */
 	FBSHeroHurtResult ReceiveHit(const FBSHeroIncomingHit& Hit);
 
+	/** Prend tout de suite ce que ReceiveHit a produit hors tick, au lieu d'attendre le tick suivant. */
+	void TakePending(TArray<FBSBrecheEventData>& OutEvents, FBSHitFeedback& OutFeedback);
+
 	// --- Augments et objets ---
 	/** Stats d'un objet (`loot_items.json > items[i].stats` aplati) : couches de `stats.json > item_stat_map`. */
 	int32 ApplyItemStats(const FBSFlatJson& StatsJson, const TArray<FString>& Keys, const TArray<float>& Values,

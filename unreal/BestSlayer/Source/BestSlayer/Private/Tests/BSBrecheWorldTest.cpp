@@ -356,4 +356,104 @@ bool FBSBrecheWorldFramesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSBrecheWorldHurtHookTest, "BestSlayer.Breche.World.HurtHooksReachTheKit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FBSBrecheWorldHurtHookTest::RunTest(const FString& Parameters)
+{
+	/** Absorbe tout, et demande une riposte mortelle au milieu du premier coup. */
+	struct FBrecheWorldWard : public IBSHeroHurtHook
+	{
+		UBSBrecheComponent* Component = nullptr;
+		bool bCallBack = true;
+		float NestedResult = -1.f;
+		virtual float ModifyHeroHurt(const FBSHeroHurtView& Hurt) override { return FMath::Max(Hurt.Damage - 30.f, 0.f); }
+		virtual void OnHeroHurt(const FBSHeroHurtView& Hurt) override
+		{
+			if (bCallBack)
+			{
+				bCallBack = false;
+				FBSEnemyHitPacket Riposte;
+				Riposte.Damage = 9999.f;
+				NestedResult = Component->ReceiveEnemyHit(Riposte);
+			}
+		}
+	};
+	BSBrecheWorldTest::FBrecheScopedWorld W;
+	if (!W.IsReady())
+	{
+		AddError(TEXT("Brèche non configurée"));
+		return false;
+	}
+	UBSBrecheComponent* Breche = W.Hero->Breche;
+	FBrecheWorldWard Ward;
+	Ward.Component = Breche;
+	TestFalse(TEXT("Modificateur nul refusé"), Breche->AddHurtHook(nullptr));
+	TestTrue(TEXT("Modificateur accepté"), Breche->AddHurtHook(&Ward));
+	const float Full = Breche->GetHealth();
+	FBSEnemyHitPacket Packet;
+	Packet.Damage = 10.f;
+	Packet.bSoft = true; // sans invulnérabilité courte : la riposte en attente doit porter
+	TestTrue(TEXT("Tout absorbé : l'ennemi voit quand même un coup qui touche"), Breche->ReceiveEnemyHit(Packet) > 0.f);
+	TestEqual(TEXT("PV intacts"), Breche->GetHealth(), Full);
+	TestEqual(TEXT("Riposte mise en attente"), Ward.NestedResult, 0.f);
+	TestFalse(TEXT("Toujours en vie"), Breche->IsDead());
+	Breche->StepSimulation();
+	TestTrue(TEXT("Riposte résolue au tick suivant"), Breche->IsDead());
+	Breche->RemoveHurtHook(&Ward);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSBrecheWorldHurtOrderTest, "BestSlayer.Breche.World.HurtOrderAndResetInsideHit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FBSBrecheWorldHurtOrderTest::RunTest(const FString& Parameters)
+{
+	/** Demande une réapparition au milieu du coup. */
+	struct FBrecheWorldReset : public IBSHeroHurtHook
+	{
+		UBSBrecheComponent* Component = nullptr;
+		bool bResets = false;
+		virtual void OnHeroHurt(const FBSHeroHurtView& Hurt) override
+		{
+			if (bResets) { Component->ResetBreche(0.f, 1.f); }
+		}
+	};
+
+	// Coup mortel en garde : les fermetures sortent avec le coup, avant l'annonce de la mort
+	BSBrecheWorldTest::FBrecheScopedWorld W;
+	BSBrecheWorldTest::FBrecheScopedWorld Again;
+	if (!W.IsReady() || !Again.IsReady())
+	{
+		AddError(TEXT("Brèche non configurée"));
+		return false;
+	}
+	UBSBrecheComponent* Guarded = W.Hero->Breche;
+	W.BrecheListen();
+	Guarded->PressSkill();
+	W.Run(20);
+	TestTrue(TEXT("En garde"), Guarded->IsGuarding());
+	FBSEnemyHitPacket Lethal;
+	Lethal.Damage = 99999.f;
+	Guarded->ReceiveEnemyHit(Lethal);
+	TestTrue(TEXT("Mort en garde"), Guarded->IsDead());
+	TestTrue(TEXT("Garde refermée avec le coup, sans attendre le tick suivant"), W.Kinds.Contains(EBSBrecheEventKind::GuardClose));
+
+	// Réapparition demandée par un modificateur : faite dès que le coup est rendu, PV pleins
+	UBSBrecheComponent* Back = Again.Hero->Breche;
+	FBrecheWorldReset Hook;
+	Hook.Component = Back;
+	Hook.bResets = true;
+	Back->AddHurtHook(&Hook);
+	FBSEnemyHitPacket Light;
+	Light.Damage = 40.f;
+	TestTrue(TEXT("Le coup touche"), Back->ReceiveEnemyHit(Light) > 0.f);
+	TestEqual(TEXT("PV pleins juste après"), Back->GetHealth(), Back->GetMaxHealth());
+	Hook.bResets = false;
+	TestTrue(TEXT("Le modificateur reste branché, le héros reçoit encore"), Back->ReceiveEnemyHit(Light) > 0.f);
+	TestTrue(TEXT("PV entamés"), Back->GetHealth() < Back->GetMaxHealth());
+	Back->RemoveHurtHook(&Hook);
+	return true;
+}
+
 #endif

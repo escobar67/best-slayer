@@ -83,6 +83,8 @@ struct BESTSLAYER_API FBSBrecheHurtInfo
 	GENERATED_BODY()
 
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") int32 Taken = 0;
+	/** Le coup touche, même si un bouclier a tout pris (Taken = 0) : douleur, son et indicateur restent dus. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bLanded = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bEvaded = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bReadDodge = false;
 	/** Encaissé en garde ou par le Mur d'acier : étincelles sur le rempart, pas d'éclair rouge. */
@@ -105,6 +107,10 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnBrecheEventBP, const FBSBrecheE
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnBrecheHitBP, const FBSBrecheHitInfo&, Hit);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnBrecheHurtBP, const FBSBrecheHurtInfo&, Hurt);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FBSOnBrecheDiedBP);
+/** Absorbed = dégâts pris par un bouclier ou une réduction ; Passed = dégâts qui ont atteint les PV. */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSOnBrecheHitAbsorbedBP, float, Absorbed, float, Passed);
+/** PV laissés au héros ; Source peut être nul. */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FBSOnBrecheDeathPreventedBP, float, Health, float, MaxHealth, AActor*, Source);
 /** Versions C++ (présentation native, tests), diffusées juste avant celles des Blueprints. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnBrecheEvent, const FBSBrecheEventInfo&);
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnBrecheHit, const FBSBrecheHitInfo&);
@@ -195,8 +201,21 @@ public:
 	/** Retire un exemplaire. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void RemoveLootItem(FName ItemId);
 
-	/** Coup d'un ennemi (relayé par le personnage, IBSHeroDamageable). Renvoie les PV retirés. */
+	/**
+	 * Coup d'un ennemi (relayé par le personnage, IBSHeroDamageable). Renvoie les dégâts après l'armure, bouclier ou non
+	 * (`Combat.apply` de Godot) : un coup tout absorbé reste un coup qui touche ; 0 = esquivé. Reçu pendant le tick du kit
+	 * ou pendant un autre coup, il renvoie 0 et attend la fin du tick.
+	 */
 	float ReceiveEnemyHit(const FBSEnemyHitPacket& Packet);
+
+	/**
+	 * Modificateur de coup reçu (objet, carte, augment : IBSHeroHurtHook), gardé après une réapparition. À retirer avant sa
+	 * destruction, et le composant doit encore exister à ce moment-là. Faux si Hook est nul.
+	 */
+	bool AddHurtHook(IBSHeroHurtHook* Hook, int32 Order = 0);
+	void RemoveHurtHook(IBSHeroHurtHook* Hook);
+	/** À appeler depuis PreventHeroDeath (FBSHeroBody::SurviveLethalHit). */
+	void SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds);
 
 	// --- Lecture (HUD, animation) ---
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Brèche") bool IsConfigured() const { return bConfigured; }
@@ -232,6 +251,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheHitBP OnHitLandedBP;
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheHurtBP OnHeroHurtBP;
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheDiedBP OnHeroDiedBP;
+	/** Un modificateur a pris une part du coup. OnHeroHurtBP suit, avec Taken = 0 si tout est absorbé. */
+	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheHitAbsorbedBP OnHeroHitAbsorbedBP;
+	/** Mort annulée (Second souffle…), à la place de OnHeroHurtBP : Godot ne joue pas la douleur sur ce coup. */
+	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheDeathPreventedBP OnHeroDeathPreventedBP;
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheBlockedBP OnProjectileBlockedBP;
 
 	FBSOnBrecheEvent OnBrecheEvent;
@@ -310,11 +333,14 @@ private:
 	void StepPulls();
 	/** Annonce des touches (après la simulation, ou tout de suite pour un coup rendu hors tick). */
 	void FlushHits();
+	void AnnounceDeath();
 	/** Le bélier va buter contre un mur au prochain pas (corps entier, pas le sol ni les pentes marchables). */
 	bool RamWallAhead(const FVector& VelocityCm) const;
 	/** Part du déplacement (0..1) que le corps, bordures basses ignorées, peut faire avant un mur. */
 	float DecorFraction(const FVector& DeltaCm) const;
 	void Gather(const FVector& CenterMeters, float RadiusMeters, TArray<FCandidate>& Out) const;
+	/** Pieds et gabarit d'un acteur : capsule d'un personnage, sinon boîte englobante. */
+	static FCandidate MakeCandidate(AActor* A);
 	const FCandidate* FindCandidate(uint64 Id) const;
 	AActor* ActorOf(uint64 Id) const;
 	FVector FeetMeters() const;
@@ -379,7 +405,11 @@ private:
 	bool bMeanApplied = false;
 	/** Exemplaires portés par objet. */
 	TMap<FString, int32> LootOwned;
+	/** Le kit travaille (tick ou coup reçu) : ripostes et réapparition attendent la fin du tick. */
 	bool bInStep = false;
+	TArray<FBSEnemyHitPacket> DeferredHits;
+	/** Change à chaque réapparition : ce qui restait à annoncer appartient à la vie d'avant. */
+	int32 ResetCount = 0;
 	bool bEmpoweredShown = false;
 	bool bResetPending = false;
 	float PendingInvulnerabilityS = 0.f;

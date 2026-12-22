@@ -240,6 +240,8 @@ void UBSBrecheComponent::ResetBreche(float InvulnerabilityS, float HealthRatio)
 		return;
 	}
 	bResetPending = false;
+	++ResetCount;
+	DeferredHits.Reset();
 	// Réapparition : corps figés rendus, appuis et effets d'image effacés ; jauge et objets gardés par le kit
 	ReleaseFrozen();
 	Kit.Reset(InvulnerabilityS, HealthRatio);
@@ -487,16 +489,27 @@ void UBSBrecheComponent::StepSimulation()
 		FreezeActors.Add(ActorOf(Id));
 	}
 	ApplyFeedback(TickFeedback, FreezeActors);
+	// Un abonné qui fait réapparaître le héros périme le reste (ResetCount)
+	const int32 ResetBefore = ResetCount;
 	for (const FBSBrecheEventData& Event : TickEvents)
 	{
-		Broadcast(Event);
+		if (ResetCount == ResetBefore)
+		{
+			Broadcast(Event);
+		}
 	}
 	FlushHits();
-	if (Kit.GetBody().IsDead() && !bDeathAnnounced)
+	// Ripostes reçues pendant que le kit frappait, jugées avec l'état de fin de tick ; périmées si une réapparition attend
+	const TArray<FBSEnemyHitPacket> Received = DeferredHits;
+	DeferredHits.Reset();
+	for (const FBSEnemyHitPacket& Packet : Received)
 	{
-		bDeathAnnounced = true;
-		OnHeroDiedBP.Broadcast();
+		if (ResetCount == ResetBefore && !bResetPending)
+		{
+			ReceiveEnemyHit(Packet);
+		}
 	}
+	AnnounceDeath();
 	if (bResetPending)
 	{
 		// Demandée pendant la simulation : tout ce que ce tick a produit est annoncé d'abord
@@ -508,10 +521,23 @@ void UBSBrecheComponent::FlushHits()
 {
 	const TArray<FBSBrecheHitInfo> Landed = TickHits;
 	TickHits.Reset();
+	const int32 ResetBefore = ResetCount;
 	for (const FBSBrecheHitInfo& Info : Landed)
 	{
-		OnHitLanded.Broadcast(Info);
-		OnHitLandedBP.Broadcast(Info);
+		if (ResetCount == ResetBefore)
+		{
+			OnHitLanded.Broadcast(Info);
+			OnHitLandedBP.Broadcast(Info);
+		}
+	}
+}
+
+void UBSBrecheComponent::AnnounceDeath()
+{
+	if (Kit.GetBody().IsDead() && !bDeathAnnounced)
+	{
+		bDeathAnnounced = true;
+		OnHeroDiedBP.Broadcast();
 	}
 }
 
@@ -837,6 +863,12 @@ float UBSBrecheComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	{
 		return 0.f;
 	}
+	if (bInStep)
+	{
+		// Riposte d'une cible pendant que le kit, ou un objet, la frappe : résolue à la fin du tick
+		DeferredHits.Add(Packet);
+		return 0.f;
+	}
 	AActor* Source = Packet.Source.Get();
 	FString EnemyId;
 	if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Source))
@@ -861,28 +893,47 @@ float UBSBrecheComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Hit.SourceId = static_cast<uint64>(Source->GetUniqueID());
 		if (!Known.Contains(Hit.SourceId))
 		{
-			FCandidate C;
-			C.Actor = Source;
-			C.Id = Hit.SourceId;
-			C.Feet = Source->GetActorLocation() / BrecheCm;
-			Known.Add(C.Id, C);
+			Known.Add(Hit.SourceId, MakeCandidate(Source)); // étourdissement de la parade, épines
 		}
 	}
 	const bool bGuardedBefore = Kit.IsGuarding();
+	// Un modificateur ou le Sursaut de garde peut frapper ici : ce que la cible répond attend la fin du tick
+	bInStep = true;
 	const FBSHeroHurtResult R = Kit.ReceiveHit(Hit);
+	bInStep = false;
 	StartHitstop(R.HitstopMs, TArray<TWeakObjectPtr<AActor>>());
-	if (!bInStep)
-	{
-		FlushHits(); // Sursaut de garde : ses touches partent hors du tick
-	}
 	if (R.Trauma > 0.f)
 	{
 		Shake.Add(R.Trauma);
 	}
-	if (R.Taken > 0 || R.bReadDodge || R.bAbsorbed || R.bEvaded)
+	// Réapparue pendant une annonce (mort suivie d'un retour immédiat) : la suite appartient à la vie d'avant
+	const int32 ResetBefore = ResetCount;
+	// Parade, fermetures d'une mort : annoncées avec le coup, donc avant OnHeroDiedBP
+	TArray<FBSBrecheEventData> HurtEvents;
+	FBSHitFeedback HurtFeedback;
+	Kit.TakePending(HurtEvents, HurtFeedback);
+	ApplyFeedback(HurtFeedback, TArray<TWeakObjectPtr<AActor>>());
+	for (const FBSBrecheEventData& Event : HurtEvents)
+	{
+		if (ResetCount == ResetBefore)
+		{
+			Broadcast(Event);
+		}
+	}
+	FlushHits(); // Sursaut de garde, épines : leurs touches partent hors du tick
+	if (ResetCount == ResetBefore && R.bDeathPrevented)
+	{
+		OnHeroDeathPreventedBP.Broadcast(GetHealth(), GetMaxHealth(), Source);
+	}
+	else if (ResetCount == ResetBefore && R.bLanded && R.Damage < static_cast<float>(R.AfterArmor))
+	{
+		OnHeroHitAbsorbedBP.Broadcast(static_cast<float>(R.AfterArmor) - R.Damage, R.Damage);
+	}
+	if (ResetCount == ResetBefore && !R.bDeathPrevented && (R.bLanded || R.bEvaded))
 	{
 		FBSBrecheHurtInfo Info;
 		Info.Taken = R.Taken;
+		Info.bLanded = R.bLanded;
 		Info.bEvaded = R.bEvaded;
 		Info.bReadDodge = R.bReadDodge;
 		Info.bAbsorbed = R.bAbsorbed;
@@ -898,7 +949,33 @@ float UBSBrecheComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.Source = Packet.Source.Get();
 		OnHeroHurtBP.Broadcast(Info);
 	}
-	return static_cast<float>(R.Taken);
+	if (bResetPending)
+	{
+		// Demandée au milieu du coup (modificateur) : faite dès qu'il est rendu
+		AnnounceDeath();
+		ResetBreche(PendingInvulnerabilityS, PendingHealthRatio);
+	}
+	return static_cast<float>(R.AfterArmor);
+}
+
+bool UBSBrecheComponent::AddHurtHook(IBSHeroHurtHook* Hook, int32 Order)
+{
+	if (!Hook)
+	{
+		return false;
+	}
+	Kit.GetBody().AddHurtHook(Hook, Order);
+	return true;
+}
+
+void UBSBrecheComponent::RemoveHurtHook(IBSHeroHurtHook* Hook)
+{
+	Kit.GetBody().RemoveHurtHook(Hook);
+}
+
+void UBSBrecheComponent::SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds)
+{
+	Kit.GetBody().SurviveLethalHit(HealthLeft, InvulnerabilitySeconds);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -966,25 +1043,7 @@ void UBSBrecheComponent::Gather(const FVector& CenterMeters, float RadiusMeters,
 		{
 			continue;
 		}
-		FCandidate C;
-		C.Actor = A;
-		C.Id = static_cast<uint64>(A->GetUniqueID());
-		if (const ACharacter* Ch = Cast<ACharacter>(A); Ch && Ch->GetCapsuleComponent())
-		{
-			const float Half = Ch->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-			C.Feet = (A->GetActorLocation() - FVector(0.f, 0.f, Half)) / BrecheCm;
-			C.Radius = Ch->GetCapsuleComponent()->GetScaledCapsuleRadius() / BrecheCm;
-			C.Height = 2.f * Half / BrecheCm;
-		}
-		else
-		{
-			FVector Origin;
-			FVector Extent;
-			A->GetActorBounds(true, Origin, Extent);
-			C.Feet = (Origin - FVector(0.f, 0.f, Extent.Z)) / BrecheCm;
-			C.Radius = static_cast<float>(FMath::Max(Extent.X, Extent.Y) / BrecheCm);
-			C.Height = static_cast<float>(2.0 * Extent.Z / BrecheCm);
-		}
+		const FCandidate C = MakeCandidate(A);
 		Known.Add(C.Id, C);
 		Out.Add(C);
 	}
@@ -995,6 +1054,34 @@ void UBSBrecheComponent::Gather(const FVector& CenterMeters, float RadiusMeters,
 		const double DR = FVector::DistSquared(R.Feet, CenterMeters);
 		return DL == DR ? L.Id < R.Id : DL < DR;
 	});
+}
+
+UBSBrecheComponent::FCandidate UBSBrecheComponent::MakeCandidate(AActor* A)
+{
+	FCandidate C;
+	C.Actor = A;
+	C.Id = static_cast<uint64>(A->GetUniqueID());
+	if (const ACharacter* Ch = Cast<ACharacter>(A); Ch && Ch->GetCapsuleComponent())
+	{
+		const float Half = Ch->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		C.Feet = (A->GetActorLocation() - FVector(0.f, 0.f, Half)) / BrecheCm;
+		C.Radius = Ch->GetCapsuleComponent()->GetScaledCapsuleRadius() / BrecheCm;
+		C.Height = 2.f * Half / BrecheCm;
+	}
+	else
+	{
+		FVector Origin;
+		FVector Extent;
+		A->GetActorBounds(true, Origin, Extent);
+		if (Extent.IsNearlyZero())
+		{
+			Origin = A->GetActorLocation(); // sans collision, la boîte est vide et centrée sur l'origine du monde
+		}
+		C.Feet = (Origin - FVector(0.f, 0.f, Extent.Z)) / BrecheCm;
+		C.Radius = static_cast<float>(FMath::Max(Extent.X, Extent.Y) / BrecheCm);
+		C.Height = static_cast<float>(2.0 * Extent.Z / BrecheCm);
+	}
+	return C;
 }
 
 const UBSBrecheComponent::FCandidate* UBSBrecheComponent::FindCandidate(uint64 Id) const

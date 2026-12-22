@@ -356,7 +356,7 @@ void UBSMatchHeroRig::HandleHurt(const FBSHeroHurtInfo& Hurt)
 
 void UBSMatchHeroRig::HandleBrecheHurt(const FBSBrecheHurtInfo& Hurt)
 {
-	NoteHurt(Hurt.Taken > 0 && !Hurt.bSoft && !Hurt.bAbsorbed && !Hurt.bEvaded, Hurt.bReadDodge, Hurt.Source.Get(), Hurt.From);
+	NoteHurt(Hurt.bLanded && !Hurt.bSoft && !Hurt.bAbsorbed && !Hurt.bEvaded, Hurt.bReadDodge, Hurt.Source.Get(), Hurt.From);
 }
 
 // --- Partie ---------------------------------------------------------------------------------------------------------
