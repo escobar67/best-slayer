@@ -46,7 +46,7 @@ void ABSMatchGameMode::InitGame(const FString& MapName, const FString& Options, 
 		const FString Id = BSMatchPlay::HeroIdOf(Hero);
 		if (Id.IsEmpty()) { UE_LOG(LogBestSlayer, Warning, TEXT("Héros « %s » inconnu : Sévère"), *Hero); }
 		else { HeroId = Id; }
-		bMenu = false;
+		bMenu = UGameplayStatics::HasOption(Options, TEXT("BSMenu"));
 	}
 	// Une relance porte toujours le héros : le boss vide veut alors dire « celui du mode », pas la ligne de commande
 	const FString Boss = UGameplayStatics::HasOption(Options, TEXT("BSHero")) ? UGameplayStatics::ParseOption(Options, TEXT("BSBoss")) : ReadChoice(Options, TEXT("BSBoss"));
@@ -167,11 +167,15 @@ void ABSMatchGameMode::StartPlay()
 	World->SpawnActor<ABSMatchFx>(ABSMatchFx::StaticClass(), FTransform::Identity);
 }
 
-void ABSMatchGameMode::BSMatchRestart()
+void ABSMatchGameMode::BSMatchRestart() { Reload(false); }
+void ABSMatchGameMode::BackToMenu() { Reload(true); }
+
+void ABSMatchGameMode::Reload(bool bToMenu)
 {
 	FString Options = FString(TEXT("game=/Script/BestSlayer.BSMatchGameMode?BSHero=")) + HeroId;
 	if (!BossId.IsEmpty()) { Options += FString(TEXT("?BSBoss=")) + BossId; }
 	if (!MatchMode.IsEmpty()) { Options += FString(TEXT("?BSMode=")) + MatchMode; }
+	if (bToMenu) { Options += TEXT("?BSMenu=1"); }
 	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)), true, Options);
 }
 
