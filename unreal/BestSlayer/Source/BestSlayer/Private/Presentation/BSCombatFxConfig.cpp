@@ -128,24 +128,24 @@ bool FBSCombatFxConfig::Load(const FString& DataDirectory, FBSCombatFxConfig& Ou
 	Read(Death, TEXT("life_s"), Out.DeathLifeS);
 	ReadColor(Death, TEXT("color"), Out.DeathColor);
 
-	const TSharedPtr<FJsonObject> Numbers = Sub(Root, TEXT("numbers"));
+	const TSharedPtr<FJsonObject> NumbersJson = Sub(Root, TEXT("numbers"));
 	FBSDamageNumberConfig& N = Out.Numbers;
-	Read(Numbers, TEXT("merge_window_s"), N.MergeWindowS);
-	Read(Numbers, TEXT("merge_max_s"), N.MergeMaxS);
-	Read(Numbers, TEXT("stack_merge_s"), N.StackMergeS);
-	Read(Numbers, TEXT("max_height_px"), N.MaxHeightPx);
-	ReadInt(Numbers, TEXT("max_on_screen"), N.MaxOnScreen);
-	Read(Numbers, TEXT("font"), N.FontPx);
-	Read(Numbers, TEXT("crit_font"), N.CritFontPx);
-	Read(Numbers, TEXT("merge_grow_per_hit"), N.GrowPerHit);
-	Read(Numbers, TEXT("merge_grow_max"), N.GrowMax);
-	Read(Numbers, TEXT("rise_m"), N.RiseM);
-	Read(Numbers, TEXT("life_s"), N.LifeS);
-	Read(Numbers, TEXT("crit_life_s"), N.CritLifeS);
-	Read(Sub(Numbers, TEXT("crit_pop")), TEXT("from"), N.CritPopFrom);
-	Read(Sub(Numbers, TEXT("crit_pop")), TEXT("s"), N.CritPopS);
-	ReadColor(Sub(Numbers, TEXT("colors")), TEXT("physique"), N.Color);
-	ReadColor(Sub(Numbers, TEXT("colors")), TEXT("crit"), N.CritColor);
+	Read(NumbersJson, TEXT("merge_window_s"), N.MergeWindowS);
+	Read(NumbersJson, TEXT("merge_max_s"), N.MergeMaxS);
+	Read(NumbersJson, TEXT("stack_merge_s"), N.StackMergeS);
+	Read(NumbersJson, TEXT("max_height_px"), N.MaxHeightPx);
+	ReadInt(NumbersJson, TEXT("max_on_screen"), N.MaxOnScreen);
+	Read(NumbersJson, TEXT("font"), N.FontPx);
+	Read(NumbersJson, TEXT("crit_font"), N.CritFontPx);
+	Read(NumbersJson, TEXT("merge_grow_per_hit"), N.GrowPerHit);
+	Read(NumbersJson, TEXT("merge_grow_max"), N.GrowMax);
+	Read(NumbersJson, TEXT("rise_m"), N.RiseM);
+	Read(NumbersJson, TEXT("life_s"), N.LifeS);
+	Read(NumbersJson, TEXT("crit_life_s"), N.CritLifeS);
+	Read(Sub(NumbersJson, TEXT("crit_pop")), TEXT("from"), N.CritPopFrom);
+	Read(Sub(NumbersJson, TEXT("crit_pop")), TEXT("s"), N.CritPopS);
+	ReadColor(Sub(NumbersJson, TEXT("colors")), TEXT("physique"), N.Color);
+	ReadColor(Sub(NumbersJson, TEXT("colors")), TEXT("crit"), N.CritColor);
 
 	// Traînées de lame du Fantassin : heroes/fantassin.json > vfx (`fantassin_fx.gd > slash`)
 	const TSharedPtr<FJsonObject> Vfx = Sub(ReadRoot(DataDirectory / TEXT("heroes/fantassin.json")), TEXT("vfx"));

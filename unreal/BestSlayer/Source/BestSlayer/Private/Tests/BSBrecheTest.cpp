@@ -236,7 +236,11 @@ BS_TEST(FBSBrecheConfigTest, "BestSlayer.Breche.Config.ReadsGameData")
 {
 	FSim S;
 	BS_EQ("Aucune clé manquante", S.Errors.Num(), 0);
+#ifdef BS_CLOUD_TESTS
 	for (const FString& E : S.Errors) { BS_TRUE(*E, false); }
+#else
+	for (const FString& E : S.Errors) { AddError(E); } // BS_TRUE veut un littéral dans Unreal
+#endif
 	BS_NEAR("PV (stats.max_health)", S.Config.Body.MaxHealth, 165.0, 1e-4);
 	BS_NEAR("Armure de base", S.Config.Armor, 32.0, 1e-4);
 	BS_NEAR("Dash du bélier : 19 m/s", S.Config.Body.DashSpeed, 19.0, 1e-4);
