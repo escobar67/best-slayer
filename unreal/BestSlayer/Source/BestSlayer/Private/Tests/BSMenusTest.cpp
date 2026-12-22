@@ -233,7 +233,7 @@ namespace BSMenusTestUtil
 		return F;
 	}
 
-	/** Catalogue du jeu Unreal : la mini-version (Fantassin, La Fonderie), le reste « bientôt ». */
+	/** Catalogue du jeu Unreal : la partie courte (Fantassin, La Fonderie), le reste « bientôt ». */
 	inline const FBSMenuCatalog& Slice()
 	{
 		static FBSMenuCatalog Catalog;
@@ -242,7 +242,7 @@ namespace BSMenusTestUtil
 		{
 			bBuilt = true;
 			TArray<FString> Errors;
-			BSMenuCatalog::Build(LoadFiles(), BSMenuCatalog::MiniVersion(), Catalog, Errors);
+			BSMenuCatalog::Build(LoadFiles(), BSMenuCatalog::ShortRun(), Catalog, Errors);
 		}
 		return Catalog;
 	}
@@ -433,7 +433,7 @@ BS_TEST(FBSMenusCatalogTest, "BestSlayer.Menus.Catalogue")
 	BS_TRUE("crédits", C.Credits.Num() > 0);
 	BS_TRUE("rang 0", C.RankFor(0) == 0);
 	BS_TRUE("rang 1 à 100 PM", C.RankFor(100) == 1 && C.RankFor(99) == 0);
-	// Mini-version : seul ce qui existe dans Unreal est ouvert
+	// Partie courte : seul ce qui existe dans Unreal est ouvert
 	const FBSMenuCatalog& S = Slice();
 	BS_FALSE("Fantassin jouable", S.Hero(TEXT("fantassin"))->bLocked);
 	BS_TRUE("Sévère verrouillée", S.Hero(TEXT("severe"))->bLocked);
@@ -456,7 +456,7 @@ BS_TEST(FBSMenusTravelTest, "BestSlayer.Menus.Lancement")
 	}
 	BS_FALSE("Radôme ouvert", Full.Map(TEXT("radome"))->bLocked);
 	BS_TRUE("Cour verrouillée", Full.Map(TEXT("cour"))->bLocked);
-	// L'accueil retombe sur une arène ouverte et un mode de la partie complète, même après une mini-version
+	// L'accueil retombe sur une arène ouverte et un mode de la partie complète, même après une partie courte
 	FBSMenuProfile Last;
 	Last.Last.Hero = TEXT("severe");
 	Last.Last.Mode = TEXT("mini");
@@ -476,7 +476,7 @@ BS_TEST(FBSMenusTravelTest, "BestSlayer.Menus.Lancement")
 	L.Seed = 42;
 	BS_TRUE("graine écrite", BSMenuTravel::Options(L).EndsWith(FString(TEXT("?BSSeed=")) + FString::FromInt(BSMenuSeed::ToRunSeed(42))));
 	L.Mode = TEXT("mini");
-	BS_TRUE("mini-version : son mode de jeu, sans option", BSMenuTravel::Options(L) == FString(TEXT("game=/Script/BestSlayer.BSGameMode")));
+	BS_TRUE("partie courte : son mode de jeu, sans option", BSMenuTravel::Options(L) == FString(TEXT("game=/Script/BestSlayer.BSGameMode")));
 	BS_PASS;
 }
 

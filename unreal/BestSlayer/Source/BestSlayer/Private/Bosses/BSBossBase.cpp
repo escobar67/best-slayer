@@ -66,7 +66,7 @@ void ABSBossBase::BeginPlay()
 	TelegraphColor = Boss.TelegraphColor;
 	Selector = FBSBossAttackSelector(Boss.Attacks, Common.RepeatWeightMult, Common.MaxRepeats);
 	Phases = FBSBossPhases(Boss.PhaseThresholds);
-	// Mini-version solo : la jauge et les PV ne montent pas encore avec le nombre de héros (coop plus tard).
+	// Partie courte solo : la jauge et les PV ne montent pas encore avec le nombre de héros (coop plus tard).
 	Stagger = FBSBossStagger(Common, 1, 0.f);
 	MaxHealth = Health = Boss.Health;
 	// Armure à paliers : boss final seulement (final_only), réglages de bosses.json.

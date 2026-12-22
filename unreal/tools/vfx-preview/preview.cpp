@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include "BSVfxTestData.h"
+#include "Items/BSItemCueFx.h"
 #include "Presentation/BSArrivalFx.h"
 #include "Presentation/BSBossArrival.h"
 #include "Presentation/BSEndShot.h"
@@ -20,6 +21,16 @@ using namespace BSVfxRecipes;
 namespace
 {
 	const int W = 960, H = 540;
+	FBSItemCue ItemCue(const TCHAR* Effect, EBSItemCue Shape, const FVector& From, const FVector& To, float Radius)
+	{
+		FBSItemCue Q;
+		Q.Effect = Effect;
+		Q.Shape = Shape;
+		Q.From = From;
+		Q.To = To;
+		Q.Radius = Radius;
+		return Q;
+	}
 	struct Px { float R = 0, G = 0, B = 0; };
 	std::vector<Px> Img;
 	std::vector<float> Depth;
@@ -333,6 +344,25 @@ int main(int Argc, char** Argv)
 		{"furnace", {.2f, .5f, .9f, 1.6f}, [&](FBSVfxSim& S) { for (int I = -1; I <= 1; ++I) { FurnaceLane(S, C, L, 5 + I, FVector(800, 0, 0), FVector(-1, .45 * I, 0), 150.f, 900.f, 160.f, .7f); } }, {}},
 		{"ram_start", {.05f, .15f, .35f, .7f}, [&](FBSVfxSim& S) { RamStart(S, C, L, Boss, FVector(-.4, 1, 0), 120.f); }, {}},
 		{"wall_crash", {.03f, .12f, .3f, .6f}, [&](FBSVfxSim& S) { WallCrash(S, C, L, FVector(600, 0, 120), FVector(-1, 0, 0), 0.f); }, {}},
+		{"objet_carnage", {.03f, .1f, .2f, .32f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("kill_burst"), EBSItemCue::Burst, FVector(4, 0, 0), FVector(0, 0, 0), 3.f)); }, {}},
+		{"objet_foule", {.03f, .1f, .2f, .32f}, [&](FBSVfxSim& S) { FBSItemCueGate Gate; for (int I = 0; I < 14; ++I) { const FBSItemCue Q = ItemCue(TEXT("kill_burst"), EBSItemCue::Burst, FVector(3 + (I % 4) * 1.7, -4 + (I * 5 % 14) * .6, 0), FVector(0, 0, 0), 3.f); const float K = Gate.Ask(Q, 1.0 + I * .01).Density; if (K > 0) { BSItemCueFx::Play(S, C, Q, K); } } }, {}},
+		{"objet_danse", {.03f, .1f, .2f, .32f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("whirl_cleave"), EBSItemCue::Burst, FVector(0, 0, 0), FVector(0, 0, 0), 3.f)); }, {}},
+		{"objet_plaques", {.03f, .1f, .2f, .32f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("guard_shock"), EBSItemCue::Burst, FVector(0, 0, 0), FVector(0, 0, 0), 3.5f)); }, {}},
+		{"objet_resonance", {.03f, .1f, .2f, .32f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("skill_nova"), EBSItemCue::Burst, FVector(0, 0, 0), FVector(0, 0, 0), 3.2f)); }, {}},
+		{"objet_frappe_armee", {.03f, .1f, .2f, .32f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("dash_strike"), EBSItemCue::Burst, FVector(3, 0, 0), FVector(0, 0, 0), 2.2f)); }, {}},
+		{"objet_sang_meute", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("kill_pulse"), EBSItemCue::Burst, FVector(0, 0, 0), FVector(0, 0, 0), 3.f)); }, {}},
+		{"objet_second_souffle", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("last_breath"), EBSItemCue::Burst, FVector(0, 0, 0), FVector(0, 0, 0), 4.f)); }, {}},
+		{"objet_lame_tempete", {.05f, .13f, .22f, .34f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("blade_wave"), EBSItemCue::Line, FVector(.5, 0, .9), FVector(9.5, 0, .9), .9f)); }, {}},
+		{"objet_eventail", {.05f, .13f, .22f, .34f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("skill_fan"), EBSItemCue::Line, FVector(.4, -.2, .9), FVector(5.6, -3.2, .9), .5f)); BSItemCueFx::Play(S, C, ItemCue(TEXT("skill_fan"), EBSItemCue::Line, FVector(.4, 0, .9), FVector(5.6, 0, .9), .5f)); BSItemCueFx::Play(S, C, ItemCue(TEXT("skill_fan"), EBSItemCue::Line, FVector(.4, .2, .9), FVector(5.6, 3.2, .9), .5f)); }, {}},
+		{"objet_chaine", {.02f, .06f, .12f, .2f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("overcharge_chain"), EBSItemCue::Line, FVector(0, 0, 1.2), FVector(4, -2, .9), 0.f)); BSItemCueFx::Play(S, C, ItemCue(TEXT("overcharge_chain"), EBSItemCue::Line, FVector(4, -2, .9), FVector(6, 1.5, 1.9), 0.f)); BSItemCueFx::Play(S, C, ItemCue(TEXT("overcharge_chain"), EBSItemCue::Line, FVector(6, 1.5, 1.9), FVector(3, 3.5, .9), 0.f)); }, {}},
+		{"objet_pas_foudre", {.03f, .1f, .2f, .3f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("dash_through"), EBSItemCue::Line, FVector(1, -4, .9), FVector(1, 2, .9), 1.3f)); }, {}},
+		{"objet_eclats", {.04f, .1f, .16f, .26f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("kill_shards"), EBSItemCue::Line, FVector(4, 0, .9), FVector(5, -4, .9), 0.f)); BSItemCueFx::Play(S, C, ItemCue(TEXT("kill_shards"), EBSItemCue::Line, FVector(4, 0, .9), FVector(2, 3.5, .9), 0.f)); }, {}},
+		{"objet_soin", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("hit_mend"), EBSItemCue::Pulse, FVector(0, 0, 0), FVector(0, 0, 0), 0.f)); }, {}},
+		{"objet_arme", {.04f, .12f, .2f, .3f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("skill_empower"), EBSItemCue::Ready, FVector(0, 0, 0), FVector(0, 0, 0), 1.2f)); }, {}},
+		{"objet_egide_brisee", {.03f, .1f, .2f, .32f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("skill_ward"), EBSItemCue::Broken, FVector(0, 0, 0), FVector(0, 0, 0), 1.2f)); }, {}},
+		{"objet_bouclier_tenu", {.1f, .3f, .7f, 1.1f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { if (std::fmod(T, .32f) < 1.f / 60.f) { ItemHeldShield(S, C, FVector(0, 0, 0), T, BSItemCueFx::ColorOf(C, TEXT("skill_ward"), FString())); } }},
+		{"objet_charges_tenues", {.1f, .3f, .7f, 1.1f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { if (std::fmod(T, .32f) < 1.f / 60.f) { ItemHeldCharges(S, C, FVector(0, 0, 0), T, 3, BSItemCueFx::ColorOf(C, TEXT("skill_empower"), FString())); } }},
+		{"objet_riposte_tenue", {.1f, .3f, .7f, 1.1f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { if (std::fmod(T, .32f) < 1.f / 60.f) { ItemHeldRiposte(S, C, FVector(0, 0, 0), T, BSItemCueFx::ColorOf(C, TEXT("last_breath"), FString())); } }},
 		{"petard", {.03f, .1f, .2f, .4f}, [&](FBSVfxSim& S) { PetardExplosion(S, C, FVector(400, 0, 60), 0.f, 250.f); }, {}},
 		{"elite_feu", {.25f, .5f, .66f, 1.6f}, [&](FBSVfxSim& S) { ZoneOmen(S, C, ZoneKindOf(C, TEXT("feu")), FVector(400, 0, 0), 260.f, .6f); }, [&](FBSVfxSim& S, float T) {
 			if (T >= .6f && T < .617f) { ZoneStrike(S, C, ZoneKindOf(C, TEXT("feu")), FVector(400, 0, 0), 260.f); S.StartZone(MakeZone(ZoneKindOf(C, TEXT("feu")), 7, FVector(400, 0, 0), 260.f, -1.f)); } }},

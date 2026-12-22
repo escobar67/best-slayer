@@ -768,6 +768,17 @@ bool FBSHeroCombat::Interrupts(const FBSCombatConfig& InConfig, const FString& E
 	return EnemyId.IsEmpty() || InConfig.SuperArmorInterrupters.Contains(EnemyId);
 }
 
+float FBSHeroCombat::Heal(float Amount)
+{
+	if (bDead || Amount <= 0.f)
+	{
+		return 0.f;
+	}
+	const float Before = Health;
+	Health = FMath::Min(Health + Amount, FMath::Max(Config.MaxHealth, Health));
+	return Health - Before;
+}
+
 void FBSHeroCombat::SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds)
 {
 	if (bDead)

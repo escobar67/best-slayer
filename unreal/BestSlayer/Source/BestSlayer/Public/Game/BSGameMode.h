@@ -7,7 +7,7 @@
 class ABSWaveDirector;
 
 /**
- * Mode de jeu de la mini-version : le Fantassin jouable (ABSPlayableHero, ABSPlayerController), le HUD de combat
+ * Mode de jeu de la partie courte : le Fantassin jouable (ABSPlayableHero, ABSPlayerController), le HUD de combat
  * (ABSCombatHud), et la boucle de partie posée sur La Fonderie — directeur de vagues au centre de l'arène, au sol,
  * ennemis et boss habillés de leurs modèles (BSPlayActors.h), boss par la porte de forge (TargetPoint « PorteBoss »
  * du niveau, sinon celle de l'arène, BSArenaStage). Sans arène dans la carte, il en pose une à l'origine.

@@ -60,7 +60,7 @@ bool FBSWaveComposeTest::RunTest(const FString& Parameters)
 		for (const FName& T : Queue)
 		{
 			TestTrue(FString::Printf(TEXT("Vague %d : %s est débloqué"), W, *T.ToString()), W >= BSWaveTest::Unlock.FindRef(T));
-			TestTrue(TEXT("Type absent de la mini-version jamais acheté"), T != FName(TEXT("tireur")));
+			TestTrue(TEXT("Type absent de la partie courte jamais acheté"), T != FName(TEXT("tireur")));
 			Spent += BSWaveTest::Costs.FindRef(T);
 			PerType.FindOrAdd(T) += BSWaveTest::Costs.FindRef(T);
 		}
@@ -127,15 +127,15 @@ bool FBSWaveDataTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("Portes lues"), Data.Waves.GatePoints.Num() >= 8);
 	TestTrue(TEXT("Rythme lu"), Data.Waves.GetNumber(TEXT("wave_duration")) > 0.f && Data.Waves.GetNumber(TEXT("prep_time")) > 0.f);
-	TestEqual(TEXT("Mini-version : 3 vagues"), Data.Slice.FinalWave, 3);
-	TestTrue(TEXT("Mini-version : entrée du boss réglée"), Data.Slice.BossIntroTime > 0.f);
-	TestTrue(TEXT("Mini-version : le Contremaître est le boss final (armure)"), Data.Slice.bBossIsFinal);
-	TestFalse(TEXT("Mini-version : minuteur de phase éteint (choix du 2026-12-21)"), Data.Slice.bBossPhaseTimer);
-	TestEqual(TEXT("Mini-version : le Tireur entre en vague 2 (choix du 2026-12-21)"), Data.Slice.TypeUnlockWave.FindRef(TEXT("tireur")), 2);
-	TestTrue(TEXT("Mini-version : le Contremaître"), Data.Slice.Boss == FName(TEXT("contremaitre")));
+	TestEqual(TEXT("Partie courte : 3 vagues"), Data.Slice.FinalWave, 3);
+	TestTrue(TEXT("Partie courte : entrée du boss réglée"), Data.Slice.BossIntroTime > 0.f);
+	TestTrue(TEXT("Partie courte : le Contremaître est le boss final (armure)"), Data.Slice.bBossIsFinal);
+	TestFalse(TEXT("Partie courte : minuteur de phase éteint (choix du 2026-12-21)"), Data.Slice.bBossPhaseTimer);
+	TestEqual(TEXT("Partie courte : le Tireur entre en vague 2 (choix du 2026-12-21)"), Data.Slice.TypeUnlockWave.FindRef(TEXT("tireur")), 2);
+	TestTrue(TEXT("Partie courte : le Contremaître"), Data.Slice.Boss == FName(TEXT("contremaitre")));
 	for (const TPair<FName, int32>& Pair : Data.Slice.TypeUnlockWave)
 	{
-		TestTrue(FString::Printf(TEXT("%s est un ennemi de la mini-version"), *Pair.Key.ToString()), Data.Enemies.Contains(Pair.Key));
+		TestTrue(FString::Printf(TEXT("%s est un ennemi de la partie courte"), *Pair.Key.ToString()), Data.Enemies.Contains(Pair.Key));
 		TestTrue(FString::Printf(TEXT("%s a un poids de tirage"), *Pair.Key.ToString()), Data.Waves.TypeWeights.FindRef(Pair.Key) > 0.f);
 	}
 	return true;

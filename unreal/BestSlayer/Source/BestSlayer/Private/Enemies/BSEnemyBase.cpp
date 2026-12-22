@@ -313,7 +313,7 @@ bool ABSEnemyBase::IsDecisionTick() const
 
 void ABSEnemyBase::AcquireTarget()
 {
-	// Mini-version : le héros le plus proche parmi les joueurs (le ciblage par menace F1 viendra avec la coop).
+	// Partie courte : le héros le plus proche parmi les joueurs (le ciblage par menace F1 viendra avec la coop).
 	AActor* Best = nullptr;
 	float BestDist = TNumericLimits<float>::Max();
 	const int32 Players = UGameplayStatics::GetNumPlayerControllers(this);

@@ -34,7 +34,7 @@
  * En parallèle : ancre de l'Aller-retour (posée → retour par la compétence ou expiration), marques, échos retardés
  * (Talon, Élan, Élan inversé), échos de l'ultime, réserve de soin de Temps volé, jauge d'ultime.
  *
- * Écarts assumés (hors de la mini-version, ou propres au jeu en ligne) : pas de PvP ni de réseau (prédiction, répliques),
+ * Écarts assumés (hors de la partie courte, ou propres au jeu en ligne) : pas de PvP ni de réseau (prédiction, répliques),
  * pas d'objets génériques (seulement les augments de Demain-9 et les stats), pas de coupe de retour ni d'objets
  * « Finisher Explosif », « Gant de Surcharge », légendaires de comportement.
  */
@@ -313,6 +313,8 @@ public:
 	 * gain « interrupt » de la jauge. Le Contre-temps (retour à l'ancre) le compte lui-même.
 	 */
 	void NotifyInterrupted();
+	/** Coup d'un effet d'objet déjà porté : jauge d'ultime et « Temps volé », comme les autres coups du héros. */
+	void CreditItemHit(const FBSKitHit& Hit, const FBSKitHitResult& Result, uint64 Target, IBSHeroWorld& World);
 
 	// --- Lecture (HUD, animation, tests) ---
 	const FBSHeroBody& GetBody() const { return Body; }

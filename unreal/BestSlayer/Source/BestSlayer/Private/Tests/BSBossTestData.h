@@ -1,7 +1,7 @@
 #pragma once
 
 // Valeurs de bosses.json pour les tests des boss : les scénarios tournent sur les VRAIES données du jeu.
-//  - Unreal (PC) : lues par le lecteur de la mini-version (FBSGameDataLoader::ParseBossCommon, ParseBoss).
+//  - Unreal (PC) : lues par le lecteur de la partie courte (FBSGameDataLoader::ParseBossCommon, ParseBoss).
 //  - Cloud (g++) : BSBossJsonFixture.h, généré depuis assets/data/bosses.json par modules/boss.fixture.sh, avec les
 //    mêmes règles (nombres imbriqués en clés pointées, listes en « <clé>_<i> », phases sinon phase2_at).
 

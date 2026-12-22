@@ -114,6 +114,41 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void DemainMark(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Head);
 	BESTSLAYER_API void DemainUltimate(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm);
 
+	// --- Objets (Items/) : couleur de l'effet, `vfx.json > items` ---
+
+	/** Explosion : des crêtes de feu jaillissent du sol jusqu'au rayon exact (jamais un anneau). Density < 1 : version légère. */
+	BESTSLAYER_API void ItemBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, const FLinearColor& Color, float Density = 1.f);
+	/** Tourbillon : trois lames penchées qui tournent autour du héros, à trois hauteurs. */
+	BESTSLAYER_API void ItemWhirl(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, const FLinearColor& Color);
+	/** Onde de blindage : deux rangs de plaques dressées qui repoussent. */
+	BESTSLAYER_API void ItemRampart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, const FLinearColor& Color);
+	/** Résonance, écho : rayons lancés du cœur jusqu'au bord. */
+	BESTSLAYER_API void ItemStar(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, const FLinearColor& Color, float Density = 1.f);
+	/** Frappe armée : deux entailles en croix. */
+	BESTSLAYER_API void ItemCross(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, const FLinearColor& Color);
+	/** Onde de soin : des flammes claires s'ouvrent en spirale autour du héros. */
+	BESTSLAYER_API void ItemBloom(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, const FLinearColor& Color);
+	/** Lame qui file de From à To (cm, à hauteur de corps), demi-largeur HalfCm ; les bords du couloir restent visibles. */
+	BESTSLAYER_API void ItemSlash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, float HalfCm, const FLinearColor& Color);
+	/** Foudre tendue d'un corps à l'autre, en l'air, hauteurs comprises. */
+	BESTSLAYER_API void ItemArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color);
+	/** Pas de foudre : l'arc et des colonnes électriques le long du passage. */
+	BESTSLAYER_API void ItemRail(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color);
+	/** Éclat lancé sur une cible, trois pointes à l'impact. */
+	BESTSLAYER_API void ItemShard(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color);
+	/** Soin, bouclier, recharge rendue : des traits de lumière montent le long du corps. */
+	BESTSLAYER_API void ItemPulse(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
+	/** Prochaine attaque armée : aiguilles aspirées vers la poitrine. */
+	BESTSLAYER_API void ItemReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
+	/** Le bouclier vole en éclats, en grands pans courbes. */
+	BESTSLAYER_API void ItemBroken(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
+	/** Bouclier encore debout : trois pans qui tournent. À rejouer toutes les `held.every_s`. */
+	BESTSLAYER_API void ItemHeldShield(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, const FLinearColor& Color);
+	/** Charges prêtes : une aiguille par charge, à l'épaule. */
+	BESTSLAYER_API void ItemHeldCharges(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, int32 Count, const FLinearColor& Color);
+	/** Riposte du Second souffle : flammes d'or dans le dos. */
+	BESTSLAYER_API void ItemHeldRiposte(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, const FLinearColor& Color);
+
 	/** Traîne qui suit le corps pendant un déplacement rapide (dash, bélier, comète). */
 	BESTSLAYER_API void BodyTrail(FBSVfxSim& Sim, const FBSVfxRamp& Ramp, int32 Key, const FVector& Chest, float RadiusM, float LifeS, float Energy);
 }

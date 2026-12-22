@@ -98,6 +98,11 @@ public:
 
 	/** Remplit le catalogue depuis `loot_items.json` aplati ; faux si une donnée obligatoire manque (OutErrors). */
 	bool Load(const FBSFlatJson& LootItems, TArray<FString>& OutErrors);
+	/**
+	 * Note dans LootItems, avant Load, les effets que le jeu Unreal ne sait pas encore jouer : ceux de la compétence du
+	 * Fantassin (lame boomerang et Emprise pas portées). Leurs objets ne sont plus proposés. À retirer avec le portage.
+	 */
+	static void NotePortGaps(FBSFlatJson& LootItems);
 
 	TArray<FBSItemDef> Items;
 	/** Toujours RarityCount entrées, de commun à unique. */
@@ -105,6 +110,8 @@ public:
 	TArray<FBSHeroAffinity> Affinities;
 	/** Effet spécial → seul héros qui peut l'avoir. */
 	TArray<FBSTextPair> SpecialHeroes;
+	/** Héros → effet qui ne ferait rien chez lui (NotePortGaps) ; vide dans les données de Godot. */
+	TArray<FBSTextPair> PortGaps;
 	TArray<FBSTextPair> StatLabels;
 	TArray<FBSTextPair> SpecialLabels;
 	TArray<FBSTextPair> FamilyLabels;

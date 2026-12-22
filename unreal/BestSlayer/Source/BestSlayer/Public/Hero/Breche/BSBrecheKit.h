@@ -316,6 +316,8 @@ public:
 	float ArmorPowerBonus() const;
 	/** Facteur de dégâts des coups du héros (`_hero_opts > damage_stat`) : damage_mult × (1 + passif) × esquive lue. */
 	float DamageStat() const;
+	/** Coup d'un effet d'objet déjà porté : il charge l'ultime comme les autres coups du héros. */
+	void CreditItemHit(const FString& Tag, bool bKilled);
 	/** Remparts devant (garde ou Mur d'acier) plutôt qu'aux épaules. */
 	bool HoldsGuardPose() const { return GuardLeft > 0.f || bCharging; }
 	/**

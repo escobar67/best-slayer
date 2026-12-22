@@ -8,7 +8,7 @@
 class ABSBossBase;
 class ABSEnemyBase;
 
-/** Temps d'une partie de la mini-version : préparation, vague, pause, boss, puis fin. */
+/** Temps d'une partie de la partie courte : préparation, vague, pause, boss, puis fin. */
 UENUM(BlueprintType)
 enum class EBSMatchPhase : uint8
 {
@@ -24,13 +24,13 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSMatchPhaseChanged, EBSMatchPhase
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSBossSpawned, ABSBossBase*, Boss);
 
 /**
- * Boucle de la mini-version (GDD design/gdd/vagues-et-apparitions.md ; reprise allégée de wave_manager.gd) :
- * préparation, final_wave vagues (mini_version.json), pauses, puis le boss ; victoire à sa mort, défaite si tous
+ * Boucle de la partie courte (GDD design/gdd/vagues-et-apparitions.md ; reprise allégée de wave_manager.gd) :
+ * préparation, final_wave vagues (partie_courte.json), pauses, puis le boss ; victoire à sa mort, défaite si tous
  * les héros tombent. À poser au centre de l'arène, AU SOL : les portes (gate_points), les bornes et la tolérance de
  * sol des apparitions (spawn_ground_tolerance) sont relatives à lui.
  * Apparitions par groupes aux portes de la vague, annoncées marker_time s avant (BP_OnGroupAnnounced), plafonnées
  * par max_alive. Hasard : flux « waves » (composition) et « spawns » (placement) tirés de Seed.
- * Pas encore repris : Élites, vagues spéciales, Faille, coop, réapparitions (hors mini-version).
+ * Pas encore repris : Élites, vagues spéciales, Faille, coop, réapparitions (hors partie courte).
  */
 UCLASS()
 class BESTSLAYER_API ABSWaveDirector : public AActor
@@ -44,7 +44,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Vagues")
 	TMap<FName, TSubclassOf<ABSEnemyBase>> EnemyClasses;
 
-	/** Classe Blueprint du boss de la mini-version (mini_version.json > boss). */
+	/** Classe Blueprint du boss de la partie courte (partie_courte.json > boss). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Vagues")
 	TSubclassOf<ABSBossBase> BossClass;
 

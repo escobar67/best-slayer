@@ -1,4 +1,4 @@
-"""Import des modèles de la mini-version dans le projet Unreal, avec contrôles (Python de l'éditeur Unreal).
+"""Import des modèles de Best Slayer dans le projet Unreal, avec contrôles (Python de l'éditeur Unreal).
 
 Lancer (éditeur fermé) :
   UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/import_models.py" -unattended -stdout

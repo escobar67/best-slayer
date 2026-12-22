@@ -10,7 +10,7 @@ class UBSCombatHudWidget;
 class UBSOfferScreenWidget;
 
 /**
- * HUD de la mini-version : crée le HUD de combat et l'écran des cartes, leur donne les réglages de hud.json et
+ * HUD de la partie courte : crée le HUD de combat et l'écran des cartes, leur donne les réglages de hud.json et
  * progression.json, met la partie en pause pendant une offre (solo, ADR-0011) et rend la main au jeu après le choix.
  * À poser comme « HUD Class » du mode de jeu. Les classes de widgets peuvent être remplacées par des Blueprints
  * dérivés (sons, polices importées) sans toucher au C++.

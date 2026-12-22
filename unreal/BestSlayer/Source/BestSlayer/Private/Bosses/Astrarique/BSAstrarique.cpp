@@ -47,7 +47,7 @@ void ABSAstrarique::OnBossSetup()
 		UE_LOG(LogBestSlayer, Error, TEXT("%s : %s"), *GetName(), *Line);
 	}
 	ClosedMult = Boss.GetNumber(TEXT("guard.closed_damage_mult"), BSAstrariqueMath::DefaultClosedMult);
-	// L'entrée imposée par la partie (mini_version.json > boss_intro_time, pensée pour le Contremaître) ne doit pas couper
+	// L'entrée imposée par la partie (partie_courte.json > boss_intro_time, pensée pour le Contremaître) ne doit pas couper
 	// la sienne avant son cri et sa carte-titre (arrival > reveal_t).
 	const float Reveal = Boss.GetNumber(TEXT("arrival.reveal_t"), 0.f);
 	if (IntroTimeOverride >= 0.f && IntroTimeOverride < Reveal)

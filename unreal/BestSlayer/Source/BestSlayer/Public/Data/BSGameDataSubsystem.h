@@ -23,7 +23,7 @@ public:
 
 	const FBSGameData& GetData() const { return Data; }
 
-	/** Héros par son id (`fantassin`) ; nullptr s'il n'est pas dans la mini-version. */
+	/** Héros par son id (`fantassin`) ; nullptr s'il n'est pas dans la partie courte. */
 	const FBSHeroData* FindHero(FName Id) const { return Data.Heroes.Find(Id); }
 	const FBSEnemyData* FindEnemy(FName Id) const { return Data.Enemies.Find(Id); }
 	const FBSBossData* FindBoss(FName Id) const { return Data.Bosses.Find(Id); }

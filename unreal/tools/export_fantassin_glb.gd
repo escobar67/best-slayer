@@ -1,5 +1,5 @@
 extends SceneTree
-## Exporte le Fantassin **tel qu'il est en jeu** vers un GLB pour Unreal (mini-version, étape 2 du plan).
+## Exporte le Fantassin **tel qu'il est en jeu** vers un GLB pour Unreal (partie courte, étape 2 du plan).
 ##
 ## Le Fantassin du jeu n'est pas `chr_fantassin_anim.glb` (ancien modèle, repli de dépannage) mais la scène Tripo
 ## `chr_fantassin_tripo.tscn` (`tripo_swap.gd > USE_TRIPO_MODEL`) : maillage Tripo + épée et lames (maillages Godot

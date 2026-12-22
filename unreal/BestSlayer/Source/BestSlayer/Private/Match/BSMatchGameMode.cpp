@@ -133,7 +133,7 @@ void ABSMatchGameMode::StartPlay()
 	// Morts d'ennemis et coups du Fantassin, puis coups des trois autres héros
 	World->SpawnActor<ABSCombatFx>(ABSCombatFx::StaticClass(), FTransform::Identity);
 	World->SpawnActor<ABSMatchFx>(ABSMatchFx::StaticClass(), FTransform::Identity);
-	// Effets des kits et des boss : même réglage que la mini-version (bs.Vfx.World)
+	// Effets des kits et des boss : même réglage que la partie courte (bs.Vfx.World)
 	const IConsoleVariable* Vfx = IConsoleManager::Get().FindConsoleVariable(TEXT("bs.Vfx.World"));
 	if (!Vfx || Vfx->GetInt() != 0)
 	{

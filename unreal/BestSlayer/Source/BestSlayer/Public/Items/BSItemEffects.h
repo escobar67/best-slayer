@@ -192,7 +192,8 @@ public:
 	 */
 	int32 OnFinisher(const FVector& Center);
 	void OnSkillUsed();
-	void OnDashStart();
+	/** From : pieds du héros avant le départ (m). */
+	void OnDashStart(const FVector& From);
 	void OnDashEnd(const FVector& From, const FVector& To);
 	/** Ennemi tué par le héros ; HitTag = étiquette du coup mortel (coupe les chaînes d'effets). */
 	void OnKill(uint64 VictimId, const FVector& VictimFeet, const FString& HitTag);

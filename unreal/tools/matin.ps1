@@ -4,7 +4,7 @@
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\matin.ps1 [-BudgetMinutes 10] [-ProofsDir <dossier>]
 # Retour du PC après une longue absence : ajouter -Retour (sans contrainte de temps). En plus : modèles 3D préparés et
 # réimportés, sons, cartes de la Fonderie et du Radôme refaites, puis une partie complète par héros et par boss.
-# À lancer dans le worktree du fil mini-version, sur le commit à vérifier, sans éditeur Unreal ouvert.
+# À lancer dans le worktree du fil d’intégration, sur le commit à vérifier, sans éditeur Unreal ouvert.
 # Compilation rouge : le journal et la liste des erreurs sont poussés ; les dossiers isolés en faute (partie complète, menus,
 # Radôme, Astrarique, objets) sont écartés et la compilation repart ; sinon le script s'arrête (code 1). Le repli est la
 # branche claude/project-thread-4xk2a2, déjà verte. Corriger les erreurs puis relancer : la compilation est incrémentale.
@@ -58,7 +58,7 @@ function Push-Proofs([string]$What) {
     $Resume["secondes"] = [int]$Clock.Elapsed.TotalSeconds
     $Resume | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $Out "resume.json")
     git -C $ProofsDir add -f --sparse -- $Rel.Replace('\','/')
-    git -C $ProofsDir commit -q -m "docs(qa): matin Unreal ($What), commit $Commit" -m "Mini-version Unreal (PR 457)."
+    git -C $ProofsDir commit -q -m "docs(qa): matin Unreal ($What), commit $Commit" -m "Réécriture Unreal (PR 457)."
     git -C $ProofsDir push -q origin "HEAD:refs/heads/$ProofsBranch"
     if ($LASTEXITCODE -ne 0) {
         git -C $ProofsDir pull -q --rebase origin $ProofsBranch

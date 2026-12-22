@@ -1,7 +1,7 @@
 #pragma once
 
 // Valeurs de bosses.json > mere_crachat pour les tests de la Mère-Crachat : les scénarios tournent sur les VRAIES données.
-//  - Unreal (PC) : lues par le lecteur de la mini-version (FBSGameDataLoader::ParseBoss, objets imbriqués aplatis).
+//  - Unreal (PC) : lues par le lecteur de la partie courte (FBSGameDataLoader::ParseBoss, objets imbriqués aplatis).
 //  - Cloud (g++) : BSCrapaudJsonFixture.h, généré par unreal/tools/cloud-tests/modules/crapaud.fixture.sh, même règle.
 
 #include "CoreMinimal.h"

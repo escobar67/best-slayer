@@ -269,6 +269,8 @@ public:
 	FBSOnBrecheHit OnHitLanded;
 
 	const FBSBrecheKit& GetKit() const { return Kit; }
+	/** Logique modifiable, pour les objets (Items/) : à toucher hors du tick du kit seulement. */
+	FBSBrecheKit& MutableKit() { return Kit; }
 
 	/** Avance d'un tick de simulation (1/60 s) : public pour les tests. */
 	void StepSimulation();

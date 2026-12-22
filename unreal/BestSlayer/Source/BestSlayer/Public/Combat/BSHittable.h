@@ -51,7 +51,7 @@ class UBSHittable : public UInterface
 /**
  * Ce que le héros peut frapper (ennemis, boss). À implémenter en C++ par chaque ennemi.
  * Sans cette interface, un acteur portant l'étiquette d'ennemi du composant reçoit les dégâts par TakeDamage
- * et le recul par LaunchCharacter (repli de la mini-version, sans armure).
+ * et le recul par LaunchCharacter (repli de la partie courte, sans armure).
  */
 class BESTSLAYER_API IBSHittable
 {

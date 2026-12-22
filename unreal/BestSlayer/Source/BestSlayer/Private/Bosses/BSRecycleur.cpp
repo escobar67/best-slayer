@@ -100,7 +100,7 @@ void ABSGrandRecycleur::OnBossSetup()
 	Spin.SparkEveryMinS = Boss.GetNumber(TEXT("model.rouages_vivants.spark_every_s_0"), Spin.SparkEveryMinS);
 	Spin.SparkEveryMaxS = Boss.GetNumber(TEXT("model.rouages_vivants.spark_every_s_1"), Spin.SparkEveryMaxS);
 
-	// L'entrée imposée par la partie (mini_version.json > boss_intro_time, pensée pour le Contremaître) ne doit pas couper
+	// L'entrée imposée par la partie (partie_courte.json > boss_intro_time, pensée pour le Contremaître) ne doit pas couper
 	// l'assemblage : elle est allongée jusqu'à la carte-titre. Sans entrée imposée, intro_time (10,8 s) la contient déjà.
 	const float Reveal = Timing.RevealTime(FMath::Max(AssemblePieces, 1));
 	if (IntroTimeOverride >= 0.f && IntroTimeOverride < Reveal)

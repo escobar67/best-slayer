@@ -295,6 +295,8 @@ public:
 
 	/** Logique de combat (tests, débogage). */
 	const FBSHeroCombat& GetCombat() const { return Combat; }
+	/** Logique modifiable, pour les objets (Items/) : à toucher hors du tick de combat seulement. */
+	FBSHeroCombat& MutableCombat() { return Combat; }
 
 	/** Remplace les réglages lus au lancement (tests, réglage en direct). */
 	void ApplyConfig(const FBSCombatConfig& InConfig);

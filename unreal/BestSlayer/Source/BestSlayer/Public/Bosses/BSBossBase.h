@@ -119,14 +119,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Boss")
 	float ArenaHalfSizeM = 30.f;
 
-	/** Durée d'entrée imposée (s) par la partie (mini_version.json > boss_intro_time) ; < 0 = intro_time du boss. */
+	/** Durée d'entrée imposée (s) par la partie (partie_courte.json > boss_intro_time) ; < 0 = intro_time du boss. */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	float IntroTimeOverride = -1.f;
 
-	/** Boss final de la partie (mini_version.json > boss_is_final), posé par les vagues : minuteur de phase et armure. */
+	/** Boss final de la partie (partie_courte.json > boss_is_final), posé par les vagues : minuteur de phase et armure. */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	bool bFinalBoss = false;
-	/** Minuteur de phase du boss final autorisé par la partie (mini_version.json > boss_phase_timer). */
+	/** Minuteur de phase du boss final autorisé par la partie (partie_courte.json > boss_phase_timer). */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	bool bAllowPhaseTimer = false;
 

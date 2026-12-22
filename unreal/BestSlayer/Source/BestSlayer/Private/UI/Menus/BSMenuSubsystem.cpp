@@ -196,7 +196,7 @@ bool UBSMenuSubsystem::EnsureReady()
 		const bool bFiles = BSMenuDataLoader::LoadFiles(Files, Errors);
 		const UBSMatchFeed* Feed = LiveFeed();
 		const int32 FinalWave = Feed != nullptr && Feed->GetFinalWave() > 0 ? Feed->GetFinalWave() : 3;
-		const FBSMenuAvailability Open = IsFullGame() ? BSMenuCatalog::FullGame(BSArenaStage::Known()) : BSMenuCatalog::MiniVersion(FinalWave);
+		const FBSMenuAvailability Open = IsFullGame() ? BSMenuCatalog::FullGame(BSArenaStage::Known()) : BSMenuCatalog::ShortRun(FinalWave);
 		bCatalogOk = bFiles && BSMenuCatalog::Build(Files, Open, Catalog, Errors);
 		for (const FString& Error : Errors)
 		{
@@ -675,7 +675,7 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		Profile.Last = Session.Launch;
 		BSMenuDataLoader::SaveProfile(Profile);
 		// Accueil ouvert au lancement, avant la première vague : la partie attend déjà derrière, il suffit de la libérer
-		// (la mini-version seulement : la partie complète se recharge avec le héros et la carte choisis)
+		// (la partie courte seulement : la partie complète se recharge avec le héros et la carte choisis)
 		const UBSMatchFeed* Feed = LiveFeed();
 		const bool bFresh = !IsFullGame() && Feed != nullptr && Feed->GetPhase() == EBSMatchPhase::Prep && RunTime < 0.5f && !Hub.IsValid();
 		if (bFresh)

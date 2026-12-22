@@ -285,6 +285,8 @@ public:
 
 	/** Logique pure (tests, débogage). */
 	const FBSDemain9Kit& GetKit() const { return Kit; }
+	/** Logique modifiable, pour les objets (Items/) : à toucher hors du tick du kit seulement. */
+	FBSDemain9Kit& MutableKit() { return Kit; }
 	/** Remplace les réglages lus au lancement (tests, réglage en direct). */
 	void ApplyConfig(const FBSDemain9Config& InConfig);
 	/** Avance d'un tick de simulation (1/60 s) : public pour les tests. */

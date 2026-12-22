@@ -8,7 +8,7 @@
 class UBSHeroCombatComponent;
 
 /**
- * Personnage du héros (Fantassin dans la mini-version) : porte le combat (UBSHeroCombatComponent) et reçoit les coups
+ * Personnage du héros (Fantassin dans la partie courte) : porte le combat (UBSHeroCombatComponent) et reçoit les coups
  * des ennemis (IBSHeroDamageable). Caméra, entrées et modèle 3D sont branchés par les classes dérivées ou un Blueprint :
  * ils appellent PressAttack / PressDash / PressJump, SetMoveInput, SetAimYaw, SetAimPitch et lisent GetCameraFeedback.
  */

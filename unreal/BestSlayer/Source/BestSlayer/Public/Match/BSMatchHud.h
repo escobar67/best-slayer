@@ -18,7 +18,7 @@ class UTexture2D;
 
 /**
  * HUD d'une partie complète : garde l'écran des cartes de ABSCombatHud et remplace son HUD de combat, écrit pour le
- * Fantassin et la mini-version, par UBSMatchHudWidget, qui lit n'importe quel héros et le directeur de partie.
+ * Fantassin et la partie courte, par UBSMatchHudWidget, qui lit n'importe quel héros et le directeur de partie.
  */
 UCLASS()
 class BESTSLAYER_API ABSMatchHud : public ABSCombatHud

@@ -151,7 +151,7 @@ struct FBSMenuAvailability
 	TArray<FString> Heroes;
 	TArray<FString> Maps;
 	TArray<FString> Modes;
-	/** Mode propre au jeu Unreal (ex. la mini-version), en tête de liste. */
+	/** Mode propre au jeu Unreal (ex. la partie courte), en tête de liste. */
 	TArray<FBSMenuChoice> ExtraModes;
 	/** Dernière vague de la partie : un objectif de vague plus lointain est écarté (0 : aucun filtre). */
 	int32 MaxWave = 0;
@@ -196,7 +196,7 @@ namespace BSMenuCatalog
 	/** Construit le catalogue ; Errors nomme ce qui manque. Faux si aucun héros ou aucun texte. */
 	BESTSLAYER_API bool Build(const FBSMenuFiles& Files, const FBSMenuAvailability& Available, FBSMenuCatalog& Out, TArray<FString>& Errors);
 	/** Contenu réellement jouable dans Unreal aujourd'hui : le Fantassin sur La Fonderie, FinalWave vagues puis le boss. */
-	BESTSLAYER_API FBSMenuAvailability MiniVersion(int32 FinalWave = 3);
+	BESTSLAYER_API FBSMenuAvailability ShortRun(int32 FinalWave = 3);
 	/** Partie complète : les quatre héros, les deux modes solo, et les arènes que le jeu Unreal sait construire. */
 	BESTSLAYER_API FBSMenuAvailability FullGame(const TArray<FString>& Maps);
 	/** Indice d'un choix (0 s'il manque). */

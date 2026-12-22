@@ -7,6 +7,7 @@
 #include "BSItemsTestData.h"
 #include "Combat/BSHitGeometry.h"
 #include "Hero/Common/BSHeroBody.h"
+#include "Items/BSItemFeed.h"
 #include "Items/BSItemHurtHook.h"
 
 namespace BSItemEffectsTestUtil
@@ -293,7 +294,7 @@ BS_TEST(FBSItemFxSkill, "BestSlayer.Items.Effects.SkillAndDash")
 	A.Hurt(5.f);
 	BS_NEAR("expirée après 4 s", A.Health, 91.0, 1e-4);
 
-	A.Effects.OnDashStart();
+	A.Effects.OnDashStart(A.HeroFeet());
 	BS_EQ("écho au départ", A.Hits(TEXT("dash_echo")), 1);
 	A.Effects.OnDashEnd(FVector(0, 0, 0), FVector(5, 0, 0));
 	BS_EQ("traversé", A.Hits(TEXT("dash_through"), Front), 1);
@@ -507,7 +508,7 @@ BS_TEST(FBSItemFxCoverage, "BestSlayer.Items.Effects.EveryGenericSpecialIsHandle
 		A.Wear(*Special);
 		A.AddFoe(1.5, 0.0);
 		A.Health = 40.f;
-		A.Effects.OnDashStart();
+		A.Effects.OnDashStart(A.HeroFeet());
 		A.Effects.OnDashEnd(FVector(0, 0, 0), FVector(2, 0, 0));
 		A.Effects.OnSkillUsed();
 		A.Effects.OnFinisher(FVector(1, 0, 0));
@@ -517,6 +518,139 @@ BS_TEST(FBSItemFxCoverage, "BestSlayer.Items.Effects.EveryGenericSpecialIsHandle
 		A.Hurt(500.f, 1);
 		BS_TRUE("l'effet fait quelque chose", A.Log.Num() > 0 || A.Healed > 0.f || A.SkillCut > 0.f || A.DashResets > 0 || A.Effects.GetState().WardEndTick > 0);
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSItemFeedMelee, "BestSlayer.Items.Feed.MeleeAndRanged")
+{
+	BSItemEffectsTestUtil::FArenaDouble A;
+	A.Wear(TEXT("overcharge_chain"));
+	A.Wear(TEXT("finisher_blast"));
+	const uint64 Foe = A.AddFoe(2.0, 0.0);
+	const uint64 Side = A.AddFoe(2.0, 1.0);
+	const FVector At(2.0, 0.0, 0.0);
+	const FBSItemFeedFrame Still;
+	{
+		FBSItemFeed Feed(A.Effects, FBSItemFeedRules::ForHero(TEXT("fantassin")));
+		Feed.NoteHit(Foe, At, TEXT("combo"), 10, false);
+		Feed.NoteHit(Side, At, TEXT("combo"), 10, false);
+		Feed.NoteHit(Foe, At, TEXT("plunge"), 10, false);
+		Feed.Advance(Still);
+		BS_EQ("deux touches du combo, pas la plongée", A.Effects.GetState().ChainHits, 2);
+		Feed.Advance(Still);
+		BS_EQ("comptées une seule fois", A.Effects.GetState().ChainHits, 2);
+		Feed.NoteHit(Foe, At, TEXT("dash_attack"), 10, false);
+		Feed.Advance(Still);
+		BS_EQ("une percée ne charge pas le Gant", A.Effects.GetState().ChainHits, 2);
+		Feed.NoteFinisher(At, true);
+		Feed.Advance(Still);
+		BS_EQ("l'explosion du finisher touche les deux", A.Hits(TEXT("finisher_blast")), 2);
+		BS_EQ("et compte dans le coup", A.Effects.GetState().ChainHits, 4);
+		Feed.NoteHit(Foe, At, TEXT("finisher_blast"), 22, false);
+		Feed.NoteHit(Foe, At, TEXT("chain"), 15, false);
+		Feed.Advance(Still);
+		BS_EQ("un coup d'effet n'est pas une attaque", A.Effects.GetState().ChainHits, 4);
+	}
+	A.Effects.Reset();
+	{
+		FBSItemFeed Feed(A.Effects, FBSItemFeedRules::ForHero(TEXT("breche")));
+		Feed.NoteHit(Foe, At, TEXT("dash_attack"), 10, false);
+		Feed.NoteHit(Foe, At, TEXT("poussee"), 10, false);
+		Feed.NoteHit(Foe, At, TEXT("remparts"), 10, false);
+		Feed.NoteHit(Foe, At, TEXT("citadelle"), 10, false);
+		Feed.Advance(Still);
+		BS_EQ("Brèche : bélier et poussée comptent, compétence et ultime non", A.Effects.GetState().ChainHits, 2);
+	}
+	A.Effects.Reset();
+	{
+		FBSItemFeed Feed(A.Effects, FBSItemFeedRules::ForHero(TEXT("demain_9")));
+		Feed.NoteHit(Foe, At, TEXT("pique"), 10, false);
+		Feed.NoteHit(Foe, At, TEXT("retour"), 10, false);
+		Feed.NoteHit(Foe, At, TEXT("elan"), 10, false);
+		Feed.Advance(Still);
+		BS_EQ("Demain-9 : ni plongée, ni compétence, ni Élan dans le Gant", A.Effects.GetState().ChainHits, 0);
+		Feed.NoteHit(Foe, At, TEXT("combo"), 10, false);
+		Feed.Advance(Still);
+		BS_EQ("le combo, oui", A.Effects.GetState().ChainHits, 1);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSItemFeedMoves, "BestSlayer.Items.Feed.SkillDashAndKills")
+{
+	BSItemEffectsTestUtil::FArenaDouble A;
+	A.Wear(TEXT("skill_dash_reset"));
+	A.Wear(TEXT("dash_through"));
+	A.Wear(TEXT("vampire_kill"));
+	const uint64 Foe = A.AddFoe(3.0, 0.0);
+	FBSItemFeed Feed(A.Effects, FBSItemFeedRules::ForHero(TEXT("severe")));
+	FBSItemFeedFrame F;
+	F.SkillLeft = 5.f;
+	Feed.Advance(F);
+	BS_EQ("recharge déjà en cours au branchement : pas une compétence", A.DashResets, 0);
+	F.SkillLeft = 0.f;
+	Feed.Advance(F);
+	F.SkillLeft = 6.f;
+	Feed.Advance(F);
+	F.SkillLeft = 5.9f;
+	Feed.Advance(F);
+	BS_EQ("une compétence, un effet", A.DashResets, 1);
+	Feed.NoteSkillRecast();
+	Feed.Advance(F);
+	BS_EQ("le rappel compte aussi", A.DashResets, 2);
+
+	F.bDashing = true;
+	F.Feet = FVector(1.0, 0.0, 0.0);
+	Feed.Advance(F);
+	F.bDashing = false;
+	F.Feet = FVector(5.0, 0.0, 0.0);
+	Feed.Advance(F);
+	BS_EQ("traversé du point de départ à l'arrivée", A.Hits(TEXT("dash_through"), Foe), 1);
+	F.bDashing = true;
+	Feed.Advance(F);
+	F.bDashing = false;
+	F.bLunging = true;
+	F.Feet = FVector(0.0, 0.0, 0.0);
+	Feed.Advance(F);
+	F.bLunging = false;
+	Feed.Advance(F);
+	BS_EQ("dash devenu percée : pas de fin de dash", A.Hits(TEXT("dash_through"), Foe), 1);
+
+	A.Health = 50.f;
+	Feed.NoteHit(Foe, FVector(3.0, 0.0, 0.0), TEXT("combo"), 40, true);
+	F.bDead = true;
+	Feed.Advance(F);
+	BS_NEAR("un héros mort ne vole plus rien", A.Health, 50.0, 1e-4);
+	F.bDead = false;
+	Feed.NoteHit(Foe, FVector(3.0, 0.0, 0.0), TEXT("braise"), 40, true);
+	Feed.Advance(F);
+	BS_NEAR("toute élimination soigne, quelle que soit l'attaque", A.Health, 52.0, 1e-4);
+	BS_PASS;
+}
+
+BS_TEST(FBSItemFeedDashCut, "BestSlayer.Items.Feed.DashCutFloor")
+{
+	using namespace BSItemFeedRules;
+	BS_EQ("coupe simple", DashTicksAfterCut(120, 0.5f, 9, 0.25f, 60), 90);
+	BS_EQ("plancher au départ : 9 + 15 ticks", DashTicksAfterCut(40, 0.5f, 9, 0.25f, 0), 24);
+	BS_EQ("plancher passé", DashTicksAfterCut(20, 0.5f, 9, 0.25f, 30), 0);
+	BS_EQ("ne rallonge jamais", DashTicksAfterCut(10, 0.5f, 9, 0.25f, 0), 10);
+	BS_PASS;
+}
+
+BS_TEST(FBSItemPortGaps, "BestSlayer.Items.Catalog.PortGapsAreNotOffered")
+{
+	BSItemsTestData::FShipped S;
+	const int32 Before = S.Data.Catalog.ItemsForHero(TEXT("fantassin")).Num();
+	const int32 Others = S.Data.Catalog.ItemsForHero(TEXT("severe")).Num();
+	FBSItemCatalog::NotePortGaps(S.Loot);
+	FBSItemsData Gapped;
+	TArray<FString> Errors;
+	BS_TRUE("données lues", Gapped.Load(S.Loot, S.Forge, S.StatsJson, Errors));
+	BS_FALSE("Résonance retirée au Fantassin", Gapped.Catalog.AllowsEffect(TEXT("skill_nova"), TEXT("fantassin")));
+	BS_TRUE("mais pas à Sévère", Gapped.Catalog.AllowsEffect(TEXT("skill_nova"), TEXT("severe")));
+	BS_TRUE("moins d'objets proposés", Gapped.Catalog.ItemsForHero(TEXT("fantassin")).Num() < Before);
+	BS_EQ("autres héros inchangés", Gapped.Catalog.ItemsForHero(TEXT("severe")).Num(), Others);
 	BS_PASS;
 }
 

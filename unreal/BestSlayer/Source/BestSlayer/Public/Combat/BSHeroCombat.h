@@ -25,7 +25,7 @@
  * | Plongée         | clic en l'air (≥ 4 ticks)                                | sol → Récupération de plongée                    |
  * | Récup. plongée  | réception                                                | fin → Libre (finisher prêt si elle a touché)     |
  *
- * Écarts assumés avec Godot (hors de la mini-version) : pas de compétence (lame boomerang), ni d'Emprise, ni de coupe
+ * Écarts assumés avec Godot (hors de la partie courte) : pas de compétence (lame boomerang), ni d'Emprise, ni de coupe
  * de retour, ni d'Estoc chargé, de Lame montante, de rattrapage en dash ; pas d'objets ni de PvP.
  */
 
@@ -267,6 +267,8 @@ public:
 	void RemoveHurtHook(IBSHeroHurtHook* Hook) { HurtHooks.Remove(Hook); }
 	/** À appeler depuis PreventHeroDeath : PV laissés (1 au moins) et invulnérabilité, qui ne raccourcit jamais celle en cours. */
 	void SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds);
+	/** Soin borné aux PV max ; renvoie le soin réel (0 pour un mort). */
+	float Heal(float Amount);
 
 	/** Super-armure : vrai si un coup de ce type d'ennemi coupe l'attaque (`hero_hurt.gd > keeps_attack`). */
 	static bool Interrupts(const FBSCombatConfig& Config, const FString& EnemyId, bool bBoss);
@@ -301,6 +303,8 @@ public:
 	int32 ComboWindowLeft() const { return Runner.ComboWindowLeft; }
 	const FBSAttackRunner& GetRunner() const { return Runner; }
 	const FBSDashModel& GetDash() const { return Dash; }
+	/** Dash modifiable : recharge rendue ou raccourcie par un objet. */
+	FBSDashModel& GetDash() { return Dash; }
 	float DashCooldownRatio() const { return Dash.CooldownRatio(); }
 	int32 PlungeRecoverLeft() const { return PlungeRecover; }
 	int32 StrikeRecoverLeft() const { return StrikeRecover; }

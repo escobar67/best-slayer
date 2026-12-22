@@ -32,7 +32,7 @@ struct BESTSLAYER_API FBSKillLoot
  * Inactif tant que personne n'appelle StartSlice ou BeginRun (ou que la console ne passe pas `bs.Progression 1`) :
  * sa présence ne change rien au jeu.
  *
- * Mini-version, un seul appel : `World->GetSubsystem<UBSProgressionSubsystem>()->StartSlice(Seed, Hero, TEXT("fantassin"));`
+ * Partie courte, un seul appel : `World->GetSubsystem<UBSProgressionSubsystem>()->StartSlice(Seed, Hero, TEXT("fantassin"));`
  * Partie complète (Match/) : BeginRun, RegisterHero pour chaque joueur, WatchDirector, SetEnemyLoot à l'apparition des Élites,
  * DropForBoss, FinishWave, OpenReward, EndRun.
  *
@@ -49,7 +49,7 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
-	/** Solo de la mini-version : partie, héros au premier emplacement, vagues du directeur écoutées. Faux si refus. */
+	/** Solo de la partie courte : partie, héros au premier emplacement, vagues du directeur écoutées. Faux si refus. */
 	bool StartSlice(int64 Seed, AActor* Hero, const FString& HeroId, FBSHeroStats* KitStats = nullptr);
 
 	/** Nouvelle partie ; faux si les données manquent. Mode : « tranche », « complete »… (mutateurs). */
@@ -172,7 +172,7 @@ private:
 	TUniquePtr<FBSRunProgression> Run;
 	TArray<FHeroEntry> Heroes;
 	TMap<TWeakObjectPtr<ABSEnemyBase>, FBSKillLoot> EnemyLoot;
-	/** Vagues écoutées (mini-version) : ennemis et phases branchés tout seuls. */
+	/** Vagues écoutées (partie courte) : ennemis et phases branchés tout seuls. */
 	TWeakObjectPtr<ABSWaveDirector> Director;
 	EBSMatchPhase LastPhase = EBSMatchPhase::Prep;
 	/** La console n'ouvre qu'une partie par carte chargée. */

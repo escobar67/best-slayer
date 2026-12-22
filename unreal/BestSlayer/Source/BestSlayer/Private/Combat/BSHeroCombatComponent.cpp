@@ -482,7 +482,7 @@ int32 UBSHeroCombatComponent::ApplyHit(const FCandidate& Target, const FBSHitSpe
 	}
 	else
 	{
-		// Repli de la mini-version : dégâts sans armure par TakeDamage, recul par LaunchCharacter
+		// Repli de la partie courte : dégâts sans armure par TakeDamage, recul par LaunchCharacter
 		Final = BSCombatMath::ResolveDamage(Packet.BaseDamage, Packet.DamageStat, Packet.bCrit, Packet.CritDamage, 0.f, 0.f, Packet.bPhysical);
 		if (Final > 0)
 		{

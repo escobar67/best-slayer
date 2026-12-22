@@ -9,7 +9,7 @@ class ABSMatchDirector;
 
 /**
  * Mode de jeu d'une partie complète : héros et boss au choix, vagues, événements, Faille, progression. Il vit à côté de
- * ABSGameMode (mini-version), qui ne change pas. L'arène vient de BSArenaStage : celle demandée (BSMap), sinon celle de la
+ * ABSGameMode (partie courte), qui ne change pas. L'arène vient de BSArenaStage : celle demandée (BSMap), sinon celle de la
  * carte ouverte, sinon la Fonderie. Pour le lancer :
  *   L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode -BSHero=severe -BSBoss=crapaud -BSMode=complete -BSSeed=12
  * Héros : fantassin, severe, demain_9, breche. Boss final : contremaitre, crapaud, recycleur, astrarique (sinon celui du mode).

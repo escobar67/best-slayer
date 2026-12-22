@@ -10,7 +10,7 @@ namespace BSMenuTravel
 	BESTSLAYER_API const FString& FullGameMode();
 	BESTSLAYER_API const FString& MiniGameMode();
 
-	/** La mini-version a son propre mode de jeu ; tous les autres modes se jouent dans la partie complète. */
+	/** La partie courte a son propre mode de jeu ; tous les autres modes se jouent dans la partie complète. */
 	BESTSLAYER_API bool IsFullGame(const FBSMenuLaunch& Launch);
 
 	/**

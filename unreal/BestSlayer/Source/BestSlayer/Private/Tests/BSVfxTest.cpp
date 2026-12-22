@@ -2,6 +2,7 @@
 
 #include "BSTestMacros.h"
 #include "BSVfxTestData.h"
+#include "Items/BSItemCueFx.h"
 #include "Vfx/BSVfxFeedback.h"
 #include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxSim.h"
@@ -109,10 +110,25 @@ namespace BSVfxTestKit
 		case 52: BrecheDisc(S, C, Zero, Fwd, 400.f, 0.3f, 1.f); return true;
 		case 53: BrechePull(S, C, Zero, 600.f, 0.5f); return true;
 		case 51: ZoneStrike(S, C, ZoneKindOf(C, TEXT("foudre")), Zero, 260.f); return true;
+		case 54: ItemBurst(S, C, Zero, 300.f, FLinearColor(1.f, 0.2f, 0.05f)); return true;
+		case 55: ItemSlash(S, C, Zero, FVector(900, 0, 0), 90.f, FLinearColor(0.1f, 0.5f, 1.f)); return true;
+		case 56: ItemPulse(S, C, Zero, FLinearColor(0.2f, 1.f, 0.6f)); return true;
+		case 57: ItemReady(S, C, Zero, FLinearColor(0.6f, 0.8f, 1.f)); return true;
+		case 58: ItemBroken(S, C, Zero, FLinearColor(0.7f, 0.8f, 1.f)); return true;
+		case 59: ItemWhirl(S, C, Zero, 300.f, FLinearColor(0.7f, 0.8f, 1.f)); return true;
+		case 60: ItemRampart(S, C, Zero, 350.f, FLinearColor(0.7f, 0.8f, 1.f)); return true;
+		case 61: ItemStar(S, C, Zero, 320.f, FLinearColor(0.2f, 1.f, 0.8f)); return true;
+		case 62: ItemCross(S, C, Zero, 220.f, FLinearColor(0.9f, 0.9f, 1.f)); return true;
+		case 63: ItemBloom(S, C, Zero, 300.f, FLinearColor(1.f, 0.9f, 0.6f)); return true;
+		case 64: ItemArc(S, C, FVector(0, 0, 90), FVector(500, 100, 190), FLinearColor(0.3f, 0.6f, 1.f)); return true;
+		case 65: ItemRail(S, C, FVector(0, 0, 90), FVector(500, 0, 90), FLinearColor(0.3f, 0.6f, 1.f)); return true;
+		case 66: ItemShard(S, C, FVector(0, 0, 90), FVector(500, 0, 90), FLinearColor(1.f, 0.5f, 0.2f)); return true;
+		case 67: ItemHeldShield(S, C, Zero, 0.3f, FLinearColor(0.7f, 0.8f, 1.f)); ItemHeldCharges(S, C, Zero, 0.3f, 3, FLinearColor(0.2f, 1.f, 0.8f)); return true;
+		case 68: ItemHeldRiposte(S, C, Zero, 0.3f, FLinearColor(1.f, 0.8f, 0.2f)); return true;
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 54;
+	const int32 RecipeCount = 69;
 }
 
 BS_TEST(FBSVfxConfigTest, "BestSlayer.Vfx.Config.RealData")
@@ -127,6 +143,46 @@ BS_TEST(FBSVfxConfigTest, "BestSlayer.Vfx.Config.RealData")
 	BS_TRUE("Feu orange", C.Fire.Color.R > C.Fire.Color.G && C.Fire.Color.G > C.Fire.Color.B);
 	BS_TRUE("Tir vert acide", C.Orb.Enemy.Body.G > C.Orb.Enemy.Body.R && C.Orb.Enemy.Body.G > C.Orb.Enemy.Body.B);
 	BS_TRUE("Fantassin turquoise", C.FantassinRamp.Body.G > C.FantassinRamp.Body.R && C.FantassinRamp.Body.B > C.FantassinRamp.Body.R);
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxItemLookTest, "BestSlayer.Vfx.Items.LookAndCrowd")
+{
+	FBSVfxConfig C;
+	BSVfxTestKit::Config(C);
+	// Tous les effets d'objets ont leur couleur, et aucun ne prend le rouge réservé au corps à corps ennemi
+	for (const TCHAR* const Effect : {TEXT("kill_burst"), TEXT("finisher_blast"), TEXT("kill_shards"), TEXT("blade_wave"), TEXT("skill_fan"),
+		TEXT("whirl_cleave"), TEXT("dash_strike"), TEXT("dash_echo"), TEXT("dash_landing"), TEXT("dash_through"), TEXT("overcharge_chain"),
+		TEXT("skill_nova"), TEXT("skill_empower"), TEXT("skill_ward"), TEXT("skill_dash_reset"), TEXT("hurt_recharge"), TEXT("hit_mend"),
+		TEXT("kill_pulse"), TEXT("blood_nova"), TEXT("thorns"), TEXT("guard_shock"), TEXT("bulwark_pulse"), TEXT("last_breath")})
+	{
+		const FString Key = FString(TEXT("look.")) + Effect + TEXT(".color");
+		BS_TRUE("couleur donnée", !C.Items.Json.TextOr(Key, FString()).IsEmpty());
+		const FLinearColor Shown = BSItemCueFx::ColorOf(C, Effect, FString());
+		BS_FALSE("jamais le rouge ennemi", Shown.R > 0.6f && Shown.G < 0.12f && Shown.B < 0.12f);
+	}
+	FBSItemCue Death;
+	Death.Effect = TEXT("kill_burst");
+	Death.Radius = 3.f;
+	FBSItemCueGate Gate;
+	BS_NEAR("première explosion entière", Gate.Ask(Death, 1.0).Density, 1.0, 1e-6);
+	const FBSItemCueGate::FAnswer Twin = Gate.Ask(Death, 1.01);
+	BS_NEAR("sa jumelle au même endroit : fondue", Twin.Density, 0.0, 1e-6);
+	BS_FALSE("un seul son", Twin.bSound);
+	int32 Full = 0;
+	int32 Shown = 0;
+	for (int32 I = 1; I <= 40; ++I)
+	{
+		Death.From = FVector(3.0 * I, 0.0, 0.0);
+		const float Density = Gate.Ask(Death, 1.02).Density;
+		Full += Density >= 1.f ? 1 : 0;
+		Shown += Density > 0.f ? 1 : 0;
+	}
+	BS_EQ("mort de masse : trois explosions entières au plus", Full, 2);
+	BS_EQ("neuf dessinées au plus", Shown, 8);
+	BS_NEAR("tout redevient entier ensuite", Gate.Ask(Death, 2.0).Density, 1.0, 1e-6);
+	Death.Shape = EBSItemCue::Line;
+	BS_NEAR("un trait est toujours montré", Gate.Ask(Death, 2.0).Density, 1.0, 1e-6);
 	BS_PASS;
 }
 
@@ -177,7 +233,7 @@ BS_TEST(FBSVfxAllTest, "BestSlayer.Vfx.Recipes.AllLiveAndDie")
 		BS_TRUE("L'effet finit et rend la place", S.IsEmpty());
 	}
 	BS_EQ("Toutes les recettes jouées", Played, BSVfxTestKit::RecipeCount);
-	for (const FBSVfxSheet* Sheet : {&C.Fantassin, &C.Severe, &C.Demain9, &C.Breche, &C.Petard, &C.OrbSheet, &C.TankSlam, &C.RamStart, &C.WallCrash})
+	for (const FBSVfxSheet* Sheet : {&C.Fantassin, &C.Severe, &C.Demain9, &C.Breche, &C.Petard, &C.OrbSheet, &C.TankSlam, &C.RamStart, &C.WallCrash, &C.Items})
 	{
 		BS_EQ("Aucune clé absente des données", Sheet->Missing.Num(), 0);
 #ifdef BS_CLOUD_TESTS

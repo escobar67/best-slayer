@@ -16,7 +16,7 @@ class UBSOfferScreenWidget;
  * Partie de contrôle d'une partie complète, sans joueur (-BSAutoPlay) : FBSMatchPilotBrain joue n'importe quel héros par
  * les mêmes appuis qu'un joueur. Il suit les moments de la partie sur UBSMatchFeed, capture l'écran aux moments clés
  * (vagues, événement, cartes, étal, ultime, K.O., boss, fin), mesure les images, écrit Saved/PlayReport/play_report.json
- * et quitte. Mêmes options, mêmes noms de captures et mêmes clés de rapport que ABSAutoPilot (mini-version) :
+ * et quitte. Mêmes options, mêmes noms de captures et mêmes clés de rapport que ABSAutoPilot (partie courte) :
  *   -BSAutoPlay                pilote et rapport
  *   -BSAutoPlayKeepAlive       aide de capture, notée au rapport : dégâts reçus réduits, héros remis sur pied sous 35 % de PV
  *   -BSAutoPlayTimeout=300     durée maximale (s)

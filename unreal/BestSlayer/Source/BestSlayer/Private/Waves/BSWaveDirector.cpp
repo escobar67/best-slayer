@@ -1,4 +1,4 @@
-// Boucle de la mini-version : reprise allégée de src/gameplay/waves/wave_manager.gd (solo, sans Élites ni Faille).
+// Boucle de la partie courte : reprise allégée de src/gameplay/waves/wave_manager.gd (solo, sans Élites ni Faille).
 
 #include "Waves/BSWaveDirector.h"
 

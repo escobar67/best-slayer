@@ -333,6 +333,14 @@ FBSKitHitResult FBSDemain9Kit::Land(IBSHeroWorld& World, uint64 Id, FBSKitHit Hi
 	return R;
 }
 
+void FBSDemain9Kit::CreditItemHit(const FBSKitHit& Hit, const FBSKitHitResult& Result, uint64 Target, IBSHeroWorld& World)
+{
+	if (Body.IsDead()) { return; }
+	Gauge.GainHit(Hit.Tag);
+	if (Result.bKilled) { Gauge.Gain(FBSUltimateGauge::EEvent::Kill); }
+	RunnerHeal(Hit, Result, Target, World);
+}
+
 void FBSDemain9Kit::NotifyInterrupted()
 {
 	if (!Body.IsDead())

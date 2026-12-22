@@ -1519,6 +1519,13 @@ FBSKitHitResult FBSSevereKit::DealHit(uint64 Target, const FBSKitHit& Hit)
 	return R;
 }
 
+void FBSSevereKit::CreditItemHit(const FString& Tag, bool bKilled)
+{
+	if (Body.IsDead()) { return; }
+	Gauge.GainHit(Tag);
+	if (bKilled) { Gauge.Gain(FBSUltimateGauge::EEvent::Kill); }
+}
+
 int32 FBSSevereKit::KitHit(uint64 Target, float Damage, const FVector& Origin, const FString& Tag)
 {
 	FBSKitHit Hit;

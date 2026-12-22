@@ -227,6 +227,13 @@ bool FBSItemCatalog::Load(const FBSFlatJson& LootItems, TArray<FString>& OutErro
 		R.Color = LootItems.TextOr(Root + TEXT(".color"), TEXT("#ffffff"));
 	}
 	ReadPairs(LootItems, TEXT("special_heroes"), SpecialHeroes);
+	PortGaps.Reset();
+	for (const FString& Effect : LootItems.Texts(TEXT("port_gaps.fantassin")))
+	{
+		FBSTextPair& Gap = PortGaps.AddDefaulted_GetRef();
+		Gap.Key = TEXT("fantassin");
+		Gap.Value = Effect;
+	}
 	ReadPairs(LootItems, TEXT("stat_labels"), StatLabels);
 	ReadPairs(LootItems, TEXT("special_labels"), SpecialLabels);
 	ReadPairs(LootItems, TEXT("family_labels"), FamilyLabels);
@@ -267,8 +274,23 @@ double FBSItemCatalog::SpecialParam(const FString& Special, const FString& Key, 
 	return Default;
 }
 
+void FBSItemCatalog::NotePortGaps(FBSFlatJson& LootItems)
+{
+	int32 I = 0;
+	for (const TCHAR* const Effect : {TEXT("skill_empower"), TEXT("skill_nova"), TEXT("skill_fan"), TEXT("skill_ward"),
+		TEXT("skill_dash_reset"), TEXT("hurt_recharge"), TEXT("unique_recall_blades"), TEXT("storm_undertow"), TEXT("twin_boomerang"),
+		TEXT("storm_blades"), TEXT("storm_rust")})
+	{
+		LootItems.AddText(FBSFlatJson::Key(TEXT("port_gaps.fantassin"), I++), Effect);
+	}
+}
+
 bool FBSItemCatalog::AllowsEffect(const FString& Effect, const FString& HeroId) const
 {
+	for (const FBSTextPair& Gap : PortGaps)
+	{
+		if (Gap.Key == HeroId && Gap.Value == Effect) { return false; }
+	}
 	return Effect.IsEmpty() || TextOf(SpecialHeroes, Effect, HeroId) == HeroId;
 }
 

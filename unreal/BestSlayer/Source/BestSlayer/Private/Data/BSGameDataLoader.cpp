@@ -588,7 +588,7 @@ bool FBSGameDataLoader::ParseFeedback(const TSharedPtr<FJsonObject>& Json, FBSFe
 
 FString FBSGameDataLoader::DefaultSliceFile()
 {
-	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data/mini_version.json"));
+	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data/partie_courte.json"));
 }
 
 bool FBSGameDataLoader::LoadAll(const FString& DataDir, FBSGameData& OutData, TArray<FString>& OutErrors, const FString& SliceFile)
@@ -725,7 +725,7 @@ bool FBSGameDataLoader::ParseWaves(const TSharedPtr<FJsonObject>& Json, FBSWaveD
 bool FBSGameDataLoader::ParseSlice(const TSharedPtr<FJsonObject>& Json, FBSSliceRules& Out, TArray<FString>& OutErrors)
 {
 	const int32 ErrorsBefore = OutErrors.Num();
-	const FString Where = TEXT("mini_version.json");
+	const FString Where = TEXT("partie_courte.json");
 	ReadInt(Json, TEXT("final_wave"), Out.FinalWave, Where, OutErrors);
 	FString Boss;
 	ReadOptionalString(Json, TEXT("boss"), Boss);

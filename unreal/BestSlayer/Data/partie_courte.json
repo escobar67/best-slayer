@@ -1,5 +1,5 @@
 {
-	"_doc": "Règles propres à la mini-version Unreal (plan : /mnt/project-files/unreal/plan-mini-version.md). Tout le reste vient de assets/data/ (arena_waves.json, enemies.json, bosses.json) : une seule source d'équilibrage. final_wave = dernière vague avant le boss. type_unlock_wave remplace celui d'arena_waves.json, réglé pour des parties de 8 vagues et plus : ici les 4 ennemis de la tranche entrent sur 3 vagues (Tireur ajouté en vague 2, choix de Juan David du 2026-12-21). Pas d'Élites ni de vagues spéciales dans la mini-version.",
+	"_doc": "Règles propres à la partie courte Unreal (plan : /mnt/project-files/unreal/plan-mini-version.md). Tout le reste vient de assets/data/ (arena_waves.json, enemies.json, bosses.json) : une seule source d'équilibrage. final_wave = dernière vague avant le boss. type_unlock_wave remplace celui d'arena_waves.json, réglé pour des parties de 8 vagues et plus : ici les 4 ennemis de la tranche entrent sur 3 vagues (Tireur ajouté en vague 2, choix de Juan David du 2026-12-21). Pas d'Élites ni de vagues spéciales dans la partie courte.",
 	"final_wave": 3,
 	"boss": "contremaitre",
 	"type_unlock_wave": {

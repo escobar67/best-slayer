@@ -89,7 +89,7 @@ void ABSArenaProbeRunner::BeginPlay()
 		Arena = World->SpawnActor<ABSArenaActor>();
 	}
 
-	// Mesures de la mini-version : capsule du héros et de l'ennemi de Godot (player.tscn, enemy.tscn), vitesses des JSON
+	// Mesures de la partie courte : capsule du héros et de l'ennemi de Godot (player.tscn, enemy.tscn), vitesses des JSON
 	if (const UBSGameDataSubsystem* Data = GetGameInstance()->GetSubsystem<UBSGameDataSubsystem>())
 	{
 		if (const FBSHeroData* H = Data->FindHero(TEXT("fantassin")))

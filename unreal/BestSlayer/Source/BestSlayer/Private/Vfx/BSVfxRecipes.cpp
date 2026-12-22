@@ -1552,6 +1552,430 @@ namespace BSVfxRecipes
 		Light(Sim, Feet + UpZ * 130.0, Cfg.DemainRamp.Body, 4.f, R * 2.f, 0.35f);
 	}
 
+	namespace
+	{
+		/** Dégradé d'un effet d'objet : cœur presque blanc, corps à la couleur de l'effet, bord sombre. */
+		FBSVfxRamp ItemRamp(const FBSVfxSheet& S, const FLinearColor& Color)
+		{
+			FBSVfxRamp R;
+			R.Core = Mix(Color, FLinearColor(1.f, 1.f, 1.f), S.N(TEXT("white")));
+			R.Body = Color;
+			R.Deep = Mix(Color, FLinearColor(0.f, 0.f, 0.f), S.N(TEXT("deep")));
+			R.Dust = R.Deep;
+			return R;
+		}
+
+		/** Angle de départ propre à l'endroit : deux explosions voisines ne se ressemblent pas. */
+		float ItemTurn(const FVector& At) { return 360.f * Hash(FMath::RoundToInt(static_cast<float>(At.X * 0.31 + At.Y * 0.17)), 5); }
+	}
+
+	void ItemBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, const FLinearColor& Color, float Density)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		const float M = FMath::Clamp(RadiusCm / CmPerM, 0.5f, S.N(TEXT("max_radius")));
+		const float Turn = ItemTurn(Center);
+		const float Energy = S.N(TEXT("burst.energy"));
+		// Crêtes : arcs séparés, chacun part vers l'extérieur et s'arrête au rayon qui frappe
+		const int32 Crests = Density < 0.7f ? 0 : S.I(TEXT("burst.crests"));
+		for (int32 I = 0; I < Crests; ++I)
+		{
+			FBSVfxBlade B;
+			B.Ramp = R;
+			B.Center = Center + UpZ * (S.N(TEXT("burst.crest_height")) * CmPerM * (0.7f + 0.6f * Hash(I, 21)));
+			B.Dir = Yaw(FVector(1, 0, 0), Turn + 360.f * (static_cast<float>(I) + 0.3f * Hash(I, 22)) / static_cast<float>(FMath::Max(Crests, 1)));
+			B.R0 = RadiusCm * 0.3f;
+			B.R1 = RadiusCm;
+			B.HalfDeg = S.N(TEXT("burst.crest_deg")) * (0.8f + 0.4f * Hash(I, 23));
+			B.WidthCm = S.N(TEXT("burst.crest_width")) * CmPerM * (0.7f + 0.15f * M);
+			B.ThickCm = B.WidthCm * 0.7f;
+			B.Side = 0.f;
+			B.Life = S.N(TEXT("burst.crest_s"));
+			B.Energy = Energy;
+			Sim.Add(B);
+		}
+		// Lames dressées, du centre vers le bord : la zone se lit en hauteur depuis la caméra
+		const int32 Slabs = FMath::Clamp(FMath::RoundToInt((4.f + M * S.N(TEXT("burst.slabs_per_m"))) * Density), 4, 14);
+		for (int32 I = 0; I < Slabs; ++I)
+		{
+			const float Out = I == 0 ? 0.f : FMath::Lerp(0.35f, 0.88f, Hash(I, 24));
+			const FVector D = Yaw(FVector(1, 0, 0), Turn + 137.5f * static_cast<float>(I));
+			const float Tall = S.N(TEXT("burst.slab_height")) * (I == 0 ? 1.2f + 0.2f * M : FMath::Lerp(0.6f, 1.1f, Hash(I, 25)));
+			Tongue(Sim, R, Center + D * (RadiusCm * Out), Tall, Tall * 0.17f, S.N(TEXT("burst.slab_s")), Energy, D * (0.55f * Out), 0.07f * Out);
+		}
+		Flare(Sim, Cfg, Center + UpZ * 55.0, R.Core, S.N(TEXT("burst.flare")) + 0.15f * M);
+		Sim.Burst(Cfg.Bursts.Sparks, Emit((S.N(TEXT("burst.sparks")) + 3.f * M) * Density), Center + UpZ * 25.0, UpZ, Mix(Color, R.Core, 0.5f));
+		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("burst.debris"))), Center + UpZ * 10.0, UpZ, Cfg.Stone);
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("burst.smoke")), 1.f, 0.6f, 0.8f, 0.55f, RadiusCm * 0.4f), Center + UpZ * 15.0, UpZ, Cfg.Soot);
+		Light(Sim, Center + UpZ * 80.0, Color, S.N(TEXT("burst.light")), RadiusCm * 2.f + 100.f, 0.24f);
+	}
+
+	void ItemSlash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, float HalfCm, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FVector Way(To.X - From.X, To.Y - From.Y, 0.0);
+		const float Dist = static_cast<float>(Way.Size());
+		if (Dist < 20.f)
+		{
+			return;
+		}
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		const FVector F = Flat(Way);
+		const FVector Side = Yaw(F, 90.f);
+		const float Life = S.N(TEXT("slash.life_s"));
+		const float Energy = S.N(TEXT("slash.energy"));
+		// Un seul grand croissant couché, large comme le coup, qui file ; un second plus pâle le suit
+		const float R0 = FMath::Max(HalfCm * 1.35f, 55.f);
+		for (int32 I = 0; I < 2; ++I)
+		{
+			FBSVfxBlade B;
+			B.Ramp = R;
+			B.Center = From - F * (static_cast<double>(R0) * 0.6);
+			B.Dir = F;
+			B.R0 = B.R1 = R0;
+			B.HalfDeg = I == 0 ? 72.f : 50.f;
+			B.WidthCm = S.N(TEXT("slash.width")) * CmPerM * (I == 0 ? 1.f : 0.6f);
+			B.ThickCm = B.WidthCm * 0.5f;
+			B.Side = 0.f;
+			B.TiltDeg = 9.f;
+			B.Life = Life;
+			B.Energy = Energy * (I == 0 ? 1.f : 0.4f);
+			B.TravelCm = Dist;
+			B.TravelS = S.N(TEXT("slash.travel_s"));
+			B.DelayS = 0.04f * static_cast<float>(I);
+			Sim.Add(B);
+		}
+		// Les deux bords du couloir tranché restent un instant : longueur et largeur se lisent d'un coup d'œil
+		for (int32 J = -1; J <= 1; J += 2)
+		{
+			Spear(Sim, R, From + Side * static_cast<double>(static_cast<float>(J) * HalfCm) - UpZ * 45.0, F, Dist, S.N(TEXT("slash.edge")), Life * 1.15f, Energy * 0.55f, 0.55f, 0.03f);
+		}
+		// Copeaux soulevés le long de la course, d'un bord à l'autre
+		const int32 Lifts = FMath::Clamp(FMath::RoundToInt(Dist / 150.f), 2, 7);
+		for (int32 I = 0; I < Lifts; ++I)
+		{
+			const float T = (static_cast<float>(I) + 0.6f) / static_cast<float>(Lifts);
+			const float Off = (Hash(I, 61) * 1.6f - 0.8f) * HalfCm;
+			Tongue(Sim, R, From + F * (Dist * T) + Side * static_cast<double>(Off) - UpZ * 80.0, FMath::Lerp(0.5f, 0.9f, Hash(I, 62)), 0.09f, 0.24f, Energy * 0.5f, F * 0.4, S.N(TEXT("slash.travel_s")) * T);
+		}
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(4.f + 2.f * Dist / CmPerM, 0.8f), From + F * (Dist * 0.85f), F + UpZ * 0.3, Mix(Color, R.Core, 0.5f));
+		Light(Sim, From + F * (Dist * 0.5f), Color, S.N(TEXT("slash.light")), Dist * 0.6f + 200.f, Life * 0.7f);
+	}
+
+	void ItemArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FVector Way = To - From;
+		const float Dist = static_cast<float>(Way.Size());
+		if (Dist < 20.f)
+		{
+			return;
+		}
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		const FVector F = Way.GetSafeNormal();
+		const FVector Across = Yaw(Flat(Way), 90.f);
+		const int32 Seed = FMath::RoundToInt(static_cast<float>(From.X + To.Y));
+		const float Energy = S.N(TEXT("arc.energy"));
+		const float Life = S.N(TEXT("arc.life_s"));
+		const float Swing = FMath::Min(S.N(TEXT("arc.swing")) * CmPerM, Dist * 0.16f);
+		// Trait brisé tendu en l'air de corps à corps : jamais au sol, jamais en racines
+		const int32 Links = FMath::Clamp(FMath::RoundToInt(Dist / 110.f), 3, 6);
+		FVector Last = From;
+		for (int32 I = 1; I <= Links; ++I)
+		{
+			const float T = static_cast<float>(I) / static_cast<float>(Links);
+			const float Flip = (I % 2 == 0 ? 1.f : -1.f) * FMath::Lerp(0.6f, 1.f, Hash(I + Seed, 63));
+			const FVector Next = I == Links ? To : From + Way * static_cast<double>(T) + Across * static_cast<double>(Swing * Flip) + UpZ * static_cast<double>(Swing * (Hash(I + Seed, 64) * 1.4f - 0.3f));
+			const FVector Leg = Next - Last;
+			Spear(Sim, R, Last, Leg.GetSafeNormal(), static_cast<float>(Leg.Size()) * 1.08f, S.N(TEXT("arc.width")), Life, Energy, 0.12f, 0.012f * static_cast<float>(I));
+			Last = Next;
+		}
+		Flare(Sim, Cfg, To, R.Core, S.N(TEXT("arc.flare")));
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("arc.sparks")), 0.9f, 0.9f), To, F + UpZ * 0.4, Mix(Color, R.Core, 0.6f));
+		Light(Sim, To, Color, S.N(TEXT("arc.light")), 380.f, Life);
+	}
+
+	void ItemRail(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color)
+	{
+		const FVector Way = To - From;
+		const float Dist = static_cast<float>(Way.Size());
+		if (Dist < 20.f)
+		{
+			return;
+		}
+		ItemArc(Sim, Cfg, From, To, Color);
+		// Colonnes de foudre dressées le long du passage, du départ à l'arrivée
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		const int32 Posts = FMath::Clamp(FMath::RoundToInt(Dist / 110.f), 2, 6);
+		const FVector Across = Yaw(Flat(Way), 90.f);
+		for (int32 I = 0; I < Posts; ++I)
+		{
+			const float T = (static_cast<float>(I) + 0.5f) / static_cast<float>(Posts);
+			const FVector Foot = From + Way * static_cast<double>(T) + Across * static_cast<double>((I % 2 == 0 ? 35.f : -35.f)) - UpZ * 85.0;
+			Spear(Sim, R, Foot, (UpZ + Across * (I % 2 == 0 ? 0.25 : -0.25)).GetSafeNormal(), FMath::Lerp(130.f, 200.f, Hash(I, 65)), S.N(TEXT("arc.width")) * 0.9f, 0.28f, S.N(TEXT("arc.energy")) * 0.8f, 0.2f, 0.03f * static_cast<float>(I));
+		}
+	}
+
+	void ItemShard(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FVector Way = To - From;
+		const float Dist = static_cast<float>(Way.Size());
+		if (Dist < 20.f)
+		{
+			return;
+		}
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		const FVector F = Way.GetSafeNormal();
+		const float Life = S.N(TEXT("shard.life_s"));
+		// Un éclat épais qui part, sa traîne fine derrière lui, et trois pointes à l'impact
+		Spear(Sim, R, From, F, Dist, S.N(TEXT("shard.width")), Life, S.N(TEXT("shard.energy")), 0.4f);
+		Spear(Sim, R, From, F, Dist * 0.85f, S.N(TEXT("shard.width")) * 0.35f, Life * 1.5f, S.N(TEXT("shard.energy")) * 0.5f, 0.3f);
+		for (int32 I = -1; I <= 1; ++I)
+		{
+			const FVector D = (Yaw(Flat(Way), 38.f * static_cast<float>(I)) + UpZ * 0.45).GetSafeNormal();
+			Spear(Sim, R, To, D, 70.f, S.N(TEXT("shard.width")) * 0.7f, 0.2f, S.N(TEXT("shard.energy")) * 0.8f, 0.3f, Life * 0.4f);
+		}
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(6.f, 0.8f), To, F * -1.0 + UpZ * 0.6, Mix(Color, R.Core, 0.5f));
+	}
+
+	void ItemWhirl(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		const float Turn = ItemTurn(Center);
+		// Trois lames qui tournent autour du héros, penchées et à trois hauteurs, chacune sur son tiers
+		for (int32 I = 0; I < 3; ++I)
+		{
+			const float K = static_cast<float>(I);
+			FBSVfxBlade B;
+			B.Ramp = R;
+			B.Center = Center + UpZ * static_cast<double>(70.f + 38.f * K);
+			B.Dir = Yaw(FVector(1, 0, 0), Turn + 125.f * K);
+			B.R0 = RadiusCm * 0.55f;
+			B.R1 = RadiusCm * FMath::Lerp(1.f, 0.82f, K * 0.5f);
+			B.HalfDeg = S.N(TEXT("whirl.half_deg"));
+			B.WidthCm = S.N(TEXT("whirl.width")) * CmPerM;
+			B.ThickCm = B.WidthCm * 0.35f;
+			B.Side = 1.f;
+			B.Sweep = 0.55f;
+			B.TiltDeg = I == 1 ? -20.f : 16.f;
+			B.Life = S.N(TEXT("whirl.life_s"));
+			B.Energy = S.N(TEXT("whirl.energy"));
+			B.DelayS = 0.05f * K;
+			Sim.Add(B);
+		}
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("whirl.sparks")), 1.1f, 0.9f, 0.8f, 1.f, RadiusCm * 0.5f), Center + UpZ * 90.0, UpZ, Mix(Color, R.Core, 0.5f));
+		Light(Sim, Center + UpZ * 110.0, Color, S.N(TEXT("whirl.light")), RadiusCm * 1.8f, 0.25f);
+	}
+
+	void ItemRampart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		const float Turn = ItemTurn(Center);
+		// Plaques dressées qui poussent vers l'extérieur en deux rangs décalés, avec des brèches entre elles
+		const int32 PerRow = S.I(TEXT("rampart.plates"));
+		for (int32 Row = 0; Row < 2; ++Row)
+		{
+			for (int32 I = 0; I < PerRow; ++I)
+			{
+				const int32 Id = Row * PerRow + I;
+				const float Deg = Turn + 360.f * (static_cast<float>(I) + 0.5f * static_cast<float>(Row) + 0.35f * Hash(Id, 66)) / static_cast<float>(FMath::Max(PerRow, 1));
+				const FVector Out = Yaw(FVector(1, 0, 0), Deg);
+				FBSVfxSpike P;
+				P.Base = Center + Out * static_cast<double>(RadiusCm * (Row == 0 ? 0.45f : 0.86f));
+				P.Dir = (UpZ + Out * 0.55).GetSafeNormal();
+				P.HeightCm = S.N(TEXT("rampart.height")) * CmPerM * FMath::Lerp(0.75f, 1.15f, Hash(Id, 67)) * (Row == 0 ? 0.8f : 1.f);
+				P.WidthCm = S.N(TEXT("rampart.width")) * CmPerM;
+				P.Rise = 0.07f;
+				P.Hold = S.N(TEXT("rampart.hold_s"));
+				P.Fall = 0.14f;
+				P.DelayS = 0.05f * static_cast<float>(Row);
+				P.Energy = S.N(TEXT("rampart.energy"));
+				P.Color = Mix(Color, R.Core, 0.25f);
+				Sim.Add(P);
+			}
+		}
+		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("rampart.debris")), 1.1f, 1.f, 1.f, 1.f, RadiusCm * 0.5f), Center + UpZ * 10.0, UpZ, Cfg.Stone);
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(4.f, 1.2f, 0.7f, 0.8f, 0.5f, RadiusCm * 0.6f), Center + UpZ * 15.0, UpZ, Cfg.Soot);
+		Light(Sim, Center + UpZ * 80.0, Color, S.N(TEXT("rampart.light")), RadiusCm * 2.f, 0.22f);
+	}
+
+	void ItemStar(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, const FLinearColor& Color, float Density)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		const float Turn = ItemTurn(Center);
+		const FVector Heart = Center + UpZ * 75.0;
+		// Rayons lancés du cœur jusqu'au bord qui frappe, longs et courts en alternance
+		const int32 Rays = FMath::Max(FMath::RoundToInt(static_cast<float>(S.I(TEXT("star.rays"))) * Density), 4);
+		for (int32 I = 0; I < Rays; ++I)
+		{
+			const FVector Out = Yaw(FVector(1, 0, 0), Turn + 360.f * (static_cast<float>(I) + 0.4f * Hash(I, 68)) / static_cast<float>(Rays));
+			const FVector D = (Out + UpZ * static_cast<double>(FMath::Lerp(-0.08f, 0.3f, Hash(I, 69)))).GetSafeNormal();
+			const bool bLong = I % 2 == 0;
+			Spear(Sim, R, Heart + D * 30.0, D, RadiusCm * (bLong ? 1.f : 0.6f) - 30.f, S.N(TEXT("star.width")) * (bLong ? 1.f : 0.65f), S.N(TEXT("star.life_s")), S.N(TEXT("star.energy")), 0.4f, bLong ? 0.f : 0.035f);
+		}
+		Flare(Sim, Cfg, Heart, R.Core, S.N(TEXT("star.flare")));
+		Sim.Burst(Cfg.Bursts.Embers, Emit(S.N(TEXT("star.embers")) * Density, 1.f, 0.9f, 0.9f, 1.f, RadiusCm * 0.4f), Heart, UpZ, Mix(Color, R.Core, 0.4f));
+		Light(Sim, Heart, Color, S.N(TEXT("star.light")), RadiusCm * 2.f, 0.22f);
+	}
+
+	void ItemCross(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		const FVector Heart = Center + UpZ * 95.0;
+		const float Turn = ItemTurn(Center);
+		// Sentence : deux entailles en croix qui traversent la zone, l'une après l'autre
+		for (int32 I = 0; I < 2; ++I)
+		{
+			const float Sign = I == 0 ? 1.f : -1.f;
+			const FVector D = (Yaw(FVector(0, 1, 0), 25.f * (Hash(I, 70) - 0.5f) + 0.1f * Turn) * static_cast<double>(Sign) + UpZ * -0.75).GetSafeNormal();
+			Spear(Sim, R, Heart - D * static_cast<double>(RadiusCm * 0.95f), D, RadiusCm * 1.9f, S.N(TEXT("cross.width")), S.N(TEXT("cross.life_s")), S.N(TEXT("cross.energy")), 0.35f, 0.07f * static_cast<float>(I));
+		}
+		Flare(Sim, Cfg, Heart, R.Core, S.N(TEXT("cross.flare")));
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("cross.sparks")), 1.2f), Heart, UpZ, Mix(Color, R.Core, 0.5f));
+		Light(Sim, Heart, Color, S.N(TEXT("cross.light")), RadiusCm * 2.f, 0.22f);
+	}
+
+	void ItemBloom(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		const float Turn = ItemTurn(Center);
+		// Souffle de vie : des flammes claires s'ouvrent en spirale depuis le héros, de plus en plus hautes vers le bord
+		const int32 N = S.I(TEXT("bloom.flames"));
+		for (int32 I = 0; I < N; ++I)
+		{
+			const float T = (static_cast<float>(I) + 1.f) / static_cast<float>(FMath::Max(N, 1));
+			const FVector Out = Yaw(FVector(1, 0, 0), Turn + 137.5f * static_cast<float>(I));
+			Tongue(Sim, R, Center + Out * static_cast<double>(RadiusCm * FMath::Lerp(0.15f, 0.92f, FMath::Sqrt(T))), S.N(TEXT("bloom.height")) * FMath::Lerp(0.6f, 1.f, Hash(I, 71)), 0.14f, S.N(TEXT("bloom.life_s")), S.N(TEXT("bloom.energy")), Out * 0.35, S.N(TEXT("bloom.open_s")) * T);
+		}
+		ItemPulse(Sim, Cfg, Center, Color);
+	}
+
+	void ItemPulse(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		const float Turn = ItemTurn(Feet);
+		const float Life = S.N(TEXT("pulse.life_s"));
+		// Traits qui s'élèvent autour du corps, en escalier : la vie remonte
+		const int32 N = S.I(TEXT("pulse.strands"));
+		for (int32 I = 0; I < N; ++I)
+		{
+			const float K = static_cast<float>(I);
+			const FVector Out = Yaw(FVector(1, 0, 0), Turn + 137.5f * K);
+			const FVector At = Feet + Out * static_cast<double>(S.N(TEXT("pulse.around")) * CmPerM * FMath::Lerp(0.85f, 1.25f, Hash(I, 31))) + UpZ * static_cast<double>(15.f + 45.f * Hash(I, 32));
+			Spear(Sim, R, At, (UpZ - Out * 0.12).GetSafeNormal(), S.N(TEXT("pulse.height")) * CmPerM * FMath::Lerp(0.6f, 1.f, Hash(I, 33)), S.N(TEXT("pulse.width")), Life, S.N(TEXT("pulse.energy")), 0.6f, 0.045f * K);
+		}
+		Sim.Burst(Cfg.Bursts.Embers, Emit(S.N(TEXT("pulse.embers")), 0.7f, 0.8f, 0.8f, 1.f, 35.f), Feet + UpZ * 60.0, UpZ, Mix(Color, R.Core, 0.4f));
+		Flare(Sim, Cfg, Feet + UpZ * 110.0, Color, S.N(TEXT("pulse.flare")));
+		Light(Sim, Feet + UpZ * 110.0, Color, S.N(TEXT("pulse.light")), 320.f, Life);
+	}
+
+	void ItemReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		const FVector Chest = Feet + UpZ * (S.N(TEXT("ready.chest")) * CmPerM);
+		const float Turn = ItemTurn(Feet);
+		const float Reach = S.N(TEXT("ready.reach")) * CmPerM;
+		// Longues aiguilles aspirées vers la poitrine, puis le cœur qui s'allume
+		const int32 N = S.I(TEXT("ready.points"));
+		for (int32 I = 0; I < N; ++I)
+		{
+			const FVector D = (Yaw(FVector(1, 0, 0), Turn + 360.f * static_cast<float>(I) / static_cast<float>(FMath::Max(N, 1))) + UpZ * static_cast<double>(FMath::Lerp(-0.35f, 0.8f, Hash(I, 41)))).GetSafeNormal();
+			Spear(Sim, R, Chest + D * static_cast<double>(Reach), D * -1.0, Reach * 0.9f, S.N(TEXT("ready.width")), S.N(TEXT("ready.life_s")), S.N(TEXT("ready.energy")), 0.45f, 0.015f * static_cast<float>(I));
+		}
+		Sim.Burst(Cfg.Bursts.Flare, Emit(1.f, 1.f, S.N(TEXT("ready.flare")), 1.3f, 1.f, 0.f, S.N(TEXT("ready.life_s")) * 0.6f), Chest, UpZ, Mix(Color, R.Core, 0.3f));
+		Light(Sim, Chest, Color, S.N(TEXT("ready.light")), 320.f, 0.3f, 0.12f);
+	}
+
+	void ItemBroken(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		const FVector Chest = Feet + UpZ * (S.N(TEXT("broken.chest")) * CmPerM);
+		const float Turn = ItemTurn(Feet);
+		// Les pans du bouclier éclatent vers l'extérieur : de grands morceaux courbes, puis la poussière de verre
+		const int32 Panes = S.I(TEXT("broken.panes"));
+		for (int32 I = 0; I < Panes; ++I)
+		{
+			const FVector Out = (Yaw(FVector(1, 0, 0), Turn + 360.f * static_cast<float>(I) / static_cast<float>(FMath::Max(Panes, 1))) + UpZ * static_cast<double>(FMath::Lerp(-0.2f, 0.45f, Hash(I, 72)))).GetSafeNormal();
+			FBSVfxBlade B;
+			B.Ramp = R;
+			B.Center = Chest;
+			B.Dir = Out;
+			B.R0 = 70.f;
+			B.R1 = S.N(TEXT("broken.reach")) * CmPerM * FMath::Lerp(0.8f, 1.15f, Hash(I, 73));
+			B.HalfDeg = 17.f;
+			B.WidthCm = S.N(TEXT("broken.pane")) * CmPerM;
+			B.ThickCm = 5.f;
+			B.Side = 0.f;
+			B.TiltDeg = 180.f * Hash(I, 74) - 90.f;
+			B.Life = S.N(TEXT("broken.life_s"));
+			B.Energy = S.N(TEXT("broken.energy"));
+			Sim.Add(B);
+		}
+		Sim.TimeShards(Chest, S.I(TEXT("broken.shards")), S.N(TEXT("broken.speed")), S.N(TEXT("broken.hang_s")), Mix(Color, R.Core, 0.5f));
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("broken.sparks")), 0.9f), Chest, UpZ, R.Core);
+		Flare(Sim, Cfg, Chest, R.Core, S.N(TEXT("broken.flare")));
+		Light(Sim, Chest, Color, S.N(TEXT("broken.light")), 380.f, 0.22f);
+	}
+
+	void ItemHeldShield(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		// Trois pans dressés qui tournent autour du corps : le bouclier tient encore
+		for (int32 I = 0; I < 3; ++I)
+		{
+			FBSVfxBlade B;
+			B.Ramp = R;
+			B.Center = Feet + UpZ * 100.0;
+			B.Dir = Yaw(FVector(1, 0, 0), PhaseS * S.N(TEXT("held.turn_deg_s")) + 120.f * static_cast<float>(I));
+			B.R0 = B.R1 = S.N(TEXT("held.radius")) * CmPerM;
+			B.HalfDeg = 32.f;
+			B.WidthCm = S.N(TEXT("held.width")) * CmPerM;
+			B.ThickCm = 4.f;
+			B.Side = 1.f;
+			B.Sweep = 0.4f;
+			B.TiltDeg = 78.f;
+			B.Life = S.N(TEXT("held.life_s"));
+			B.Energy = S.N(TEXT("held.energy"));
+			Sim.Add(B);
+		}
+	}
+
+	void ItemHeldCharges(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, int32 Count, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		// Une aiguille par charge, dressée à l'épaule : elles se comptent
+		for (int32 I = 0; I < FMath::Clamp(Count, 0, 6); ++I)
+		{
+			const FVector Out = Yaw(FVector(1, 0, 0), PhaseS * S.N(TEXT("held.turn_deg_s")) + 120.f * static_cast<float>(I));
+			Spear(Sim, R, Feet + Out * static_cast<double>(S.N(TEXT("held.radius")) * CmPerM) + UpZ * 125.0, UpZ, S.N(TEXT("held.needle")) * CmPerM, 0.16f, S.N(TEXT("held.life_s")), S.N(TEXT("held.energy")), 0.3f);
+		}
+	}
+
+	void ItemHeldRiposte(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color);
+		// Flammes d'or qui sortent des épaules et du dos pendant la riposte
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const FVector Out = Yaw(FVector(1, 0, 0), PhaseS * 97.f + 90.f * static_cast<float>(I));
+			Tongue(Sim, R, Feet + Out * 38.0 + UpZ * 70.0, S.N(TEXT("held.flame")) * FMath::Lerp(0.7f, 1.f, Hash(I, 75)), 0.13f, S.N(TEXT("held.life_s")), S.N(TEXT("held.energy")), Out * 0.2, 0.05f * static_cast<float>(I));
+		}
+		Light(Sim, Feet + UpZ * 110.0, Color, 0.8f, 300.f, S.N(TEXT("held.life_s")));
+	}
+
 	void BodyTrail(FBSVfxSim& Sim, const FBSVfxRamp& Ramp, int32 Key, const FVector& Chest, float RadiusM, float LifeS, float Energy)
 	{
 		Sim.FeedTrail(Key, Chest, RadiusM * CmPerM, LifeS, Energy, Ramp);

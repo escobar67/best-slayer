@@ -393,7 +393,7 @@ void UBSCombatHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTi
 					const FBSBossData Data = B->GetBossData();
 					BossName = FText::FromString(Data.Name);
 					BossEpithet = FText::FromString(Data.Epithet);
-					// Entrée imposée par la partie (mini_version.json > boss_intro_time) sinon intro_time du boss ;
+					// Entrée imposée par la partie (partie_courte.json > boss_intro_time) sinon intro_time du boss ;
 					// barre cachée pendant reveal_share de l'entrée, comme hud_extra.gd (BossArrival.reveal_time)
 					const float Intro = B->IntroTimeOverride >= 0.f ? B->IntroTimeOverride : Data.IntroTime;
 					BossBar.Start(Data.PhaseThresholds, Intro, UBSBossStage::RevealOf(B, Intro * FMath::Clamp(Tuning.BossRevealShare, 0.f, 1.f)));

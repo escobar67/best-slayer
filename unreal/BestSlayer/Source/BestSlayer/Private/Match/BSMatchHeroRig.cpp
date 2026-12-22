@@ -24,6 +24,7 @@
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
+#include "Items/BSHeroItemsComponent.h"
 #include "Match/BSMatchPlayerController.h"
 #include "Presentation/BSPresentationData.h"
 #include "Progression/BSItemCatalog.h"
@@ -452,6 +453,21 @@ void UBSMatchHeroRig::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Pac
 	if (FinalDamage > 0) { RumbleHit(FName(*Tag), Packet.bCrit); }
 }
 
+void UBSMatchHeroRig::HandleItemHit(const FBSItemHitInfo& Hit)
+{
+	// Pas de vibration : la manette dit les coups du joueur, pas ce que ses objets ajoutent
+	FBSMatchHit Landed;
+	Landed.Target = Hit.Target;
+	Landed.Damage = Hit.Damage;
+	Landed.bArea = Hit.bArea;
+	Landed.Tag = Hit.Tag;
+	Landed.DamageType = Hit.DamageType;
+	Landed.Direction = Hit.Direction;
+	NoteDealt(Hit.Tag.ToString(), Hit.Damage);
+	PlayImpact(Landed);
+	OnHit.Broadcast(Landed);
+}
+
 void UBSMatchHeroRig::PlaySound(FName Event, const FVector& At) const
 {
 	if (!Event.IsNone())
@@ -636,6 +652,15 @@ void UBSMatchHeroRig::SyncStats(const FBSHeroStats& Wanted)
 
 void UBSMatchHeroRig::TakeItem(const FBSItemDef& Item)
 {
+	if (ACharacter* Hero = Body.Get(); Hero && !Item.Special.IsEmpty())
+	{
+		// Créé au premier objet à effet : un héros sans objet n'a rien de plus à calculer
+		if (UBSHeroItemsComponent* Items = UBSHeroItemsComponent::Ensure(*Hero, HeroId))
+		{
+			if (!Items->OnItemHit.IsBoundToObject(this)) { Items->OnItemHit.AddUObject(this, &UBSMatchHeroRig::HandleItemHit); }
+			Items->AddSpecial(Item.Special);
+		}
+	}
 	if (UBSBrecheComponent* B = Breche.Get())
 	{
 		B->ApplyLootItem(FName(*Item.Id));

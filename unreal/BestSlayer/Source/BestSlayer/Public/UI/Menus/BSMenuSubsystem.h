@@ -26,7 +26,7 @@ enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Recor
  * Menus de la partie : accueil, pause, victoire, défaite, options, hub. Ouvre et ferme les écrans, met la partie en pause,
  * prend puis rend la souris et le clavier, compte ce que l'écran de fin affiche.
  *
- * Sert la mini-version (ABSGameMode) et la partie complète (ABSMatchGameMode) : l'état vient d'UBSMatchFeed, publié par les
+ * Sert la partie courte (ABSGameMode) et la partie complète (ABSMatchGameMode) : l'état vient d'UBSMatchFeed, publié par les
  * deux directeurs.
  *
  * `bs.Menu.Auto` vaut 1 dans le jeu (DefaultEngine.ini), sauf avec -BSNoMenu ou -BSAutoPlay : accueil au lancement, Échap / Start

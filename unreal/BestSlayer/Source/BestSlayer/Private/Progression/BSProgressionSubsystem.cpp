@@ -138,6 +138,7 @@ bool UBSProgressionSubsystem::LoadData()
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("mutators.json"), MutatorsJson, Errors);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), StatsJson, Errors);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("arena_waves.json"), Waves, Errors);
+	FBSItemCatalog::NotePortGaps(Items);
 	bOk = bOk && Data.Load(Items, Progression, Currencies, MutatorsJson, StatsJson, Errors);
 	Data.CoopScalePerPlayer = BSProgressionNum::Exact(Waves.NumberOr(TEXT("coop_scale_per_player"), 0.6f));
 	for (const FString& E : Errors)
@@ -228,7 +229,7 @@ bool UBSProgressionSubsystem::StartSlice(int64 Seed, AActor* Hero, const FString
 		return false;
 	}
 	// Le tirage a eu lieu (hasard inchangé), mais ni effets sur les ennemis ni bannière n'existent encore dans la
-	// mini-version : un mutateur invisible serait injuste. Match/ garde les siens en passant par BeginRun.
+	// partie courte : un mutateur invisible serait injuste. Match/ garde les siens en passant par BeginRun.
 	Run->SetMutators({});
 	if (!RegisterHero(1, Hero, HeroId, KitStats))
 	{

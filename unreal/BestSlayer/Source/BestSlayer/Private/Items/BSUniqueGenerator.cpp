@@ -88,11 +88,12 @@ FBSItemDef FBSUniqueGenerator::Generate(FBSGameRng& Rng, int32 Slot, int32 Numbe
 
 	// L'effet : celui de la compétence du héros s'il en a un, sinon au hasard parmi les effets assez peu chers
 	const FString SkillEffect = FBSItemCatalog::TextOf(SkillEffects, HeroId, FString());
+	const bool bOwnSkill = !SkillEffect.IsEmpty() && Catalog.AllowsEffect(SkillEffect, HeroId);
 	TArray<FBSItemStat> Effects;
 	for (const FBSItemStat& E : Budget.EffectPoints)
 	{
 		if (E.Value <= EffectMaxPoints && !BlockedEffects.Contains(E.Key) && !ExcludedEffects.Contains(E.Key)
-			&& Catalog.AllowsEffect(E.Key, HeroId) && (SkillEffect.IsEmpty() || E.Key == SkillEffect))
+			&& Catalog.AllowsEffect(E.Key, HeroId) && (!bOwnSkill || E.Key == SkillEffect))
 		{
 			Effects.Add(E);
 		}

@@ -199,7 +199,7 @@ BS_TEST(FBSAudioTablesTest, "BestSlayer.Audio.Choix.ParTypeEtParBoss")
 
 BS_TEST(FBSAudioCoverageTest, "BestSlayer.Audio.Choix.TelegraphesDistinctsCA06")
 {
-	// CA-06 : chaque ennemi et boss de la mini-version a sa préparation, aucun fichier partagé entre deux types
+	// CA-06 : chaque ennemi et boss de la partie courte a sa préparation, aucun fichier partagé entre deux types
 	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
 	const TCHAR* Enemies[] = {TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard")};
 	TArray<FString> Files;
@@ -308,7 +308,7 @@ BS_TEST(FBSAudioCuesTest, "BestSlayer.Audio.Choix.DeclencheursAudioCues")
 	BS_TRUE("hors table : l'événement du même nom", Out.Num() == 1);
 	FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("rien_du_tout"), Hero, Out);
 	BS_EQ("inconnu : rien", Out.Num(), 0);
-	// Chaque déclencheur fixe (hors règles par type) joue au moins un son déclaré pour le Fantassin et la mini-version
+	// Chaque déclencheur fixe (hors règles par type) joue au moins un son déclaré pour le Fantassin et la partie courte
 	FBSCueContext Any = Hero;
 	for (int32 I = 0; I < Cues.Cues.Num(); ++I)
 	{

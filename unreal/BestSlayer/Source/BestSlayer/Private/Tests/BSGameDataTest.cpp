@@ -30,7 +30,7 @@ bool FBSDataLoadsSliceTest::RunTest(const FString& Parameters)
 	{
 		AddError(Error);
 	}
-	TestTrue(TEXT("Tous les JSON de la mini-version se lisent"), bOk);
+	TestTrue(TEXT("Tous les JSON de la partie courte se lisent"), bOk);
 	TestEqual(TEXT("1 héros"), Data.Heroes.Num(), FBSGameDataLoader::SliceHeroes().Num());
 	TestEqual(TEXT("3 ennemis"), Data.Enemies.Num(), FBSGameDataLoader::SliceEnemies().Num());
 	TestEqual(TEXT("1 boss"), Data.Bosses.Num(), FBSGameDataLoader::SliceBosses().Num());

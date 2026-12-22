@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Matériaux de la scène jouable de la mini-version (lancé dans l'éditeur Unreal, sans fenêtre) :
+"""Matériaux de la scène jouable de la partie courte (lancé dans l'éditeur Unreal, sans fenêtre) :
 
   UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/setup_play_materials.py"
 

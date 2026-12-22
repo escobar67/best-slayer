@@ -19,5 +19,6 @@ Private/Items/BSHeroInventory.cpp
 Private/Items/BSWeaponForge.cpp
 Private/Items/BSItemEffects.cpp
 Private/Items/BSItemsData.cpp
+Private/Items/BSItemFeed.cpp
 Private/Items/Tests/BSItemsTest.cpp
 Private/Items/Tests/BSItemEffectsTest.cpp

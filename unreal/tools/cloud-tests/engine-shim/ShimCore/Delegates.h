@@ -21,7 +21,7 @@ public:
 	using FDelegate = TDelegate<void(Ps...)>;
 	FDelegateHandle Add(const FDelegate&); FDelegateHandle Add(FDelegate&&); template <typename F> requires std::is_invocable_v<F&, Ps...> FDelegateHandle AddLambda(F&&); template <typename U, typename F> requires std::is_invocable_v<F&, Ps...> FDelegateHandle AddWeakLambda(U*, F&&);
 	template <typename U, typename C, typename... Vs> requires std::is_base_of_v<C, U> FDelegateHandle AddUObject(U*, void (C::*)(Ps..., Vs...), std::type_identity_t<Vs>...); template <typename U, typename C, typename... Vs> requires std::is_base_of_v<C, U> FDelegateHandle AddUObject(const U*, void (C::*)(Ps..., Vs...) const, std::type_identity_t<Vs>...);
-	template <typename U, typename C> requires std::is_base_of_v<C, U> FDelegateHandle AddRaw(U*, void (C::*)(Ps...)); template <typename U, typename C> requires std::is_base_of_v<C, U> FDelegateHandle AddSP(U*, void (C::*)(Ps...)); FDelegateHandle AddStatic(void (*)(Ps...)); bool Remove(FDelegateHandle); int32 RemoveAll(const void*); void Clear(); bool IsBound() const; void Broadcast(Ps...) const;
+	template <typename U, typename C> requires std::is_base_of_v<C, U> FDelegateHandle AddRaw(U*, void (C::*)(Ps...)); template <typename U, typename C> requires std::is_base_of_v<C, U> FDelegateHandle AddSP(U*, void (C::*)(Ps...)); FDelegateHandle AddStatic(void (*)(Ps...)); bool Remove(FDelegateHandle); int32 RemoveAll(const void*); void Clear(); bool IsBound() const; bool IsBoundToObject(const void*) const; void Broadcast(Ps...) const;
 };
 template <typename... Ps> class TShimDynamicMulticast
 {

@@ -988,10 +988,15 @@ float UBSDemain9KitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		|| (bBoss ? KitConfig.bBossesInterrupt : EnemyId.IsEmpty() || KitConfig.SuperArmorInterrupters.Contains(EnemyId));
 	Incoming.bSoft = Packet.bSoft;
 	Incoming.SourceId = Source ? static_cast<uint64>(Source->GetUniqueID()) : 0;
+	Incoming.bFromProjectile = Packet.Tag == FName(TEXT("projectile"));
+	if (Source)
+	{
+		KnownTargets.Add(Incoming.SourceId, Source); // les épines visent cet ennemi, même si aucune requête ne l'a encore vu
+	}
 	const FBSHeroHurtResult R = Kit.ReceiveHit(Incoming);
 	// Copie : un abonné peut provoquer un autre coup. Pendant un tick, StepSimulation diffuse ces événements lui-même
 	const TArray<FBSDemain9EventData> HurtEvents = Kit.IsTicking() ? TArray<FBSDemain9EventData>() : Kit.GetEvents();
-	if (R.Taken > 0)
+	if (R.bLanded)
 	{
 		StartHitstop(R.HitstopMs, TArray<uint64>());
 		if (R.Trauma > 0.f)
@@ -1000,7 +1005,7 @@ float UBSDemain9KitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		}
 	}
 	PublishEvents(HurtEvents);
-	if (R.Taken > 0 || R.bReadDodge)
+	if (!R.bDeathPrevented && (R.bLanded || R.bReadDodge))
 	{
 		FBSHeroHurtInfo Info;
 		Info.Taken = R.Taken;
@@ -1017,7 +1022,8 @@ float UBSDemain9KitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.Source = Source;
 		OnHeroHurtBP.Broadcast(Info);
 	}
-	return static_cast<float>(R.Taken);
+	// Après l'armure même si un bouclier a tout pris : l'orbe s'arrête et le crochet accroche, comme dans Godot
+	return static_cast<float>(R.AfterArmor);
 }
 
 void UBSDemain9KitComponent::ResetKit()

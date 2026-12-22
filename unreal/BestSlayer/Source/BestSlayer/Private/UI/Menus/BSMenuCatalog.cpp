@@ -405,7 +405,7 @@ int32 BSMenuCatalog::IndexOf(const TArray<FBSMenuChoice>& Choices, const FString
 	return 0;
 }
 
-FBSMenuAvailability BSMenuCatalog::MiniVersion(int32 FinalWave)
+FBSMenuAvailability BSMenuCatalog::ShortRun(int32 FinalWave)
 {
 	FBSMenuAvailability A;
 	A.Heroes.Add(TEXT("fantassin"));
@@ -413,7 +413,7 @@ FBSMenuAvailability BSMenuCatalog::MiniVersion(int32 FinalWave)
 	A.Modes.Add(TEXT("mini"));
 	FBSMenuChoice Mini;
 	Mini.Id = TEXT("mini");
-	Mini.Label = TEXT("Mini-version");
+	Mini.Label = TEXT("Partie courte");
 	Mini.Sub = FString::FromInt(FinalWave) + FString(TEXT(" vagues, 1 boss"));
 	A.ExtraModes.Add(Mini);
 	A.MaxWave = FinalWave;
@@ -431,7 +431,7 @@ FBSMenuAvailability BSMenuCatalog::FullGame(const TArray<FString>& Maps)
 	A.Maps = Maps;
 	A.Modes.Add(TEXT("complete"));
 	A.Modes.Add(TEXT("tranche"));
-	A.HiddenEntries = MiniVersion().HiddenEntries;
+	A.HiddenEntries = ShortRun().HiddenEntries;
 	return A;
 }
 

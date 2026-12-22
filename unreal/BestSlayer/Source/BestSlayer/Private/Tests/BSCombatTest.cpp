@@ -949,4 +949,22 @@ BS_TEST(FBSCombatDataMissingKeyTest, "BestSlayer.Combat.Data.MissingKeyIsNamed")
 }
 #endif
 
+BS_TEST(FBSCombatHealTest, "BestSlayer.Combat.Hurt.HealIsCappedAndNeverRevives")
+{
+	FBody B;
+	const float Full = B.Combat.GetMaxHealth();
+	BS_NEAR("Plein : rien à soigner", B.Combat.Heal(10.f), 0.0, 1e-5);
+	B.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(20.f));
+	const float Lost = Full - B.Combat.GetHealth();
+	BS_TRUE("Le coup a porté", Lost > 5.f);
+	BS_NEAR("Soin entier", B.Combat.Heal(5.f), 5.0, 1e-4);
+	BS_NEAR("Borné aux PV max", B.Combat.Heal(1000.f), static_cast<double>(Lost) - 5.0, 1e-3);
+	BS_NEAR("PV pleins", B.Combat.GetHealth(), static_cast<double>(Full), 1e-3);
+	BS_NEAR("Soin négatif ignoré", B.Combat.Heal(-3.f), 0.0, 1e-6);
+	FBody Dead;
+	Dead.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(100000.f));
+	BS_NEAR("Un mort n'est pas soigné", Dead.Combat.Heal(50.f), 0.0, 1e-6);
+	BS_PASS;
+}
+
 #endif

@@ -22,6 +22,7 @@ struct FBSBrecheHitInfo;
 struct FBSDemain9HitInfo;
 struct FBSHitPacket;
 struct FBSItemDef;
+struct FBSItemHitInfo;
 struct FBSRosterHitInfo;
 struct FBSBrecheEventInfo;
 struct FBSBrecheHurtInfo;
@@ -129,7 +130,10 @@ public:
 	/** Modificateur posé par la partie (série, pacte, anomalie) ; faux si le kit ne sait pas le porter. */
 	bool AddModifier(const FString& Stat, EBSStatLayer Layer, float Value, const FString& Source);
 	void RemoveModifiers(const FString& Source);
-	/** Objet pris : effet spécial (Sévère, Demain-9), ou objet entier (Brèche, qui lit loot_items.json). */
+	/**
+	 * Objet pris : les effets communs vont à UBSHeroItemsComponent, pour les quatre héros ; les effets propres à un kit y
+	 * vont directement (Sévère, Demain-9), ou l'objet entier (Brèche, qui lit loot_items.json).
+	 */
 	void TakeItem(const FBSItemDef& Item);
 
 	virtual void BeginPlay() override;
@@ -166,6 +170,8 @@ private:
 	void NoteAttack();
 	void WatchUltimate();
 	void HandleBrecheHit(const FBSBrecheHitInfo& Hit);
+	/** Coup d'un effet d'objet : compté et montré comme ceux du kit. */
+	void HandleItemHit(const FBSItemHitInfo& Hit);
 	void HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage);
 	UFUNCTION() void HandleRosterHit(const FBSRosterHitInfo& Hit);
 	UFUNCTION() void HandleDemain9Hit(const FBSDemain9HitInfo& Hit);

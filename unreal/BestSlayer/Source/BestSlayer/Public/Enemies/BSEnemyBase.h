@@ -40,7 +40,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyPhaseChanged, ABSEnemyBase*
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyDied, ABSEnemyBase*, Enemy, bool, bKilledByHero);
 
 /**
- * Base des ennemis de la mini-version (GDD IA ennemie ; repris de enemy_base.gd).
+ * Base des ennemis de la partie courte (GDD IA ennemie ; repris de enemy_base.gd).
  * L'IA avance à pas fixes de 1/60 s (comme le jeu Godot) : mêmes durées en ticks, résultat indépendant des images/s.
  * Chaque type (Faucheur, Tireur, Tank, Pétard) décide dans un cerveau en logique pure (BSEnemyBrains.h, testé dans
  * le cloud) ; l'acteur le fait tourner (RunBrain) et joue ses actions (PerformAction : bond, cône, explosion, tir).
@@ -66,7 +66,7 @@ public:
 	/**
 	 * Interrompt la préparation sans condition de recul (`enemy_base.gd > interrupt_windup`, Contre-temps de Demain-9) :
 	 * passe en récupération et joue On Interrupted. Faux si l'ennemi ne préparait rien, porte l'étiquette « Boss » ou
-	 * prépare une attaque non interruptible (mèche du Pétard). Pas d'Élite dans la mini-version. Source : le héros.
+	 * prépare une attaque non interruptible (mèche du Pétard). Pas d'Élite dans la partie courte. Source : le héros.
 	 */
 	bool InterruptWindup(AActor* Source);
 

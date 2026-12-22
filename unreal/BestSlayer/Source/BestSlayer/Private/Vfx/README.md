@@ -10,7 +10,7 @@ Portée de `src/vfx/` et de `src/core/feedback/`. Rien ici ne change le jeu.
 | `BSVfxFeedback` | Budget de lisibilité, limite de flashs, vibrations de manette |
 | `BSVfxWorld` | `ABSVfxWorld`, le seul fichier moteur : affiche la simulation et s'abonne au héros et aux orbes |
 
-## Brancher (fil mini-version)
+## Brancher (fil d’intégration)
 
 1. Matériaux : ajouter `setup_vfx_materials.py` à la liste des scripts de `unreal/tools/matin.ps1` (étape 3). Rapport :
    `Saved/vfx_materials.json`. Sans eux, la lumière utilise `M_CombatFx` ; poussière, débris et cratères restent cachés.

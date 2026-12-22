@@ -928,6 +928,13 @@ FBSKitHitResult FBSBrecheKit::KitHit(uint64 Id, const FImpact& Impact, const FVe
 	return R;
 }
 
+void FBSBrecheKit::CreditItemHit(const FString& Tag, bool bKilled)
+{
+	if (Body.IsDead()) { return; }
+	Gauge.GainHit(Tag);
+	if (bKilled) { Gauge.Gain(FBSUltimateGauge::EEvent::Kill); }
+}
+
 bool FBSBrecheKit::HitOnce(uint64 Id, int32 Registry, const FImpact& Impact, const FVector& Origin, bool bStruck)
 {
 	// Aucune référence gardée au-delà de l'appel au monde : un coup peut en provoquer un autre qui ajoute un registre

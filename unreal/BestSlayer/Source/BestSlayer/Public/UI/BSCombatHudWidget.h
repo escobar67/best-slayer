@@ -13,7 +13,7 @@ class UBSOfferScreenWidget;
 class UTexture2D;
 
 /**
- * HUD de combat de la mini-version (HUD v3 sobre, `hud.json > forged_hud`) :
+ * HUD de combat de la partie courte (HUD v3 sobre, `hud.json > forged_hud`) :
  * - vie du héros en bas à gauche (chiffres, traînée de vie perdue, bande de couleur, éclats de coup et de soin) ;
  * - coup reçu : voile rouge bref aux bords et arc qui montre d'où vient le coup (hors du champ compris) ;
  * - vie basse : bords rouges pulsés, discrets (le centre et les bords restent lisibles) ;

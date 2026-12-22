@@ -447,10 +447,10 @@ void FBSItemEffects::OnSkillUsed()
 	}
 }
 
-void FBSItemEffects::OnDashStart()
+void FBSItemEffects::OnDashStart(const FVector& From)
 {
 	const int32 Echoes = Stacks(TEXT("dash_echo"));
-	if (Echoes > 0) { StrikeArea(Host->HeroFeet(), Config->DashEcho.Area, Echoes, TEXT("dash_echo")); }
+	if (Echoes > 0) { StrikeArea(From, Config->DashEcho.Area, Echoes, TEXT("dash_echo")); }
 }
 
 void FBSItemEffects::OnDashEnd(const FVector& From, const FVector& To)

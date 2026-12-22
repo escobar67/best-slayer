@@ -876,7 +876,7 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	const UBSGameDataSubsystem* Data = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
 	if (bDoor && Data)
 	{
-		Spawned->IntroTimeOverride = Data->GetData().Slice.BossIntroTime; // entrée par la porte de forge, comme la mini-version
+		Spawned->IntroTimeOverride = Data->GetData().Slice.BossIntroTime; // entrée par la porte de forge, comme la partie courte
 	}
 	Spawned->bFinalBoss = Order.bFinal;
 	Spawned->bAllowPhaseTimer = Order.bFinal;

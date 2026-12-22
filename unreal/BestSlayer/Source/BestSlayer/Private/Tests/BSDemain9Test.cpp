@@ -458,6 +458,13 @@ BS_TEST(FBSDemain9MarkedReturnTest, "BestSlayer.Demain9.Skill.MarkedReturnRefund
 	BS_TRUE("Contre-temps : préparation interrompue", R.World.Find(Enemy)->bInterrupted);
 	BS_TRUE("Repère Contre-temps", R.HasCue(EBSDemain9Cue::CounterTime));
 	BS_TRUE("Jauge : gain de coup et d'interruption", R.Kit.GetGauge().Charge >= GaugeBefore + R.Kit.GetConfig().UltGainInterrupt - 1e-3);
+	const float BeforeItem = R.Kit.GetGauge().Charge;
+	FBSKitHit Burst;
+	Burst.Tag = TEXT("kill_burst");
+	FBSKitHitResult Landed;
+	Landed.Final = 20;
+	R.Kit.CreditItemHit(Burst, Landed, Enemy, R.World);
+	BS_NEAR("Un effet d'objet charge l'ultime", R.Kit.GetGauge().Charge, static_cast<double>(FMath::Min(BeforeItem + R.Kit.GetConfig().UltGainHit, R.Kit.GetGauge().MaxCharge)), 1e-3);
 	BS_PASS;
 }
 

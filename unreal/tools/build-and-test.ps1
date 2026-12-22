@@ -1,4 +1,4 @@
-﻿# Compile la mini-version Unreal de Best Slayer et lance ses tests automatiques (PC Windows).
+﻿# Compile Best Slayer (Unreal) et lance ses tests automatiques (PC Windows).
 # Usage (PowerShell, depuis le clone) :  powershell -ExecutionPolicy Bypass -File unreal\tools\build-and-test.ps1
 # Option : -EngineDir "D:\Epic Games\UE_5.9" si Unreal n'est dans aucun des emplacements cherchés ci-dessous.
 param(

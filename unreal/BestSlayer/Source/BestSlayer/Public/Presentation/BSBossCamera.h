@@ -7,7 +7,7 @@ class UCameraComponent;
 class UWorld;
 
 /**
- * Caméra du combat de boss, commune au Fantassin de la mini-version et aux quatre héros de la partie complète : recul et
+ * Caméra du combat de boss, commune au Fantassin de la partie courte et aux quatre héros de la partie complète : recul et
  * champ de hero_camera.gd > update_boss_fight, plus le cadrage du boss entier (presentation.json > boss_close).
  * Vaut aussi pour l'entrée et la chute du boss.
  */

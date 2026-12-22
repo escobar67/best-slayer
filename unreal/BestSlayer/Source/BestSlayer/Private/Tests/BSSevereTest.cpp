@@ -785,6 +785,8 @@ BS_TEST(FBSSevereGaugeEventsTest, "BestSlayer.Severe.Ultimate.KillsAndInterrupts
 	R.Click();
 	R.Wait(40);
 	BS_NEAR("Touche 0,5 + interruption 10 + mort 1", R.Kit.GetGauge().Charge, 11.5, 1e-4);
+	R.Kit.CreditItemHit(TEXT("kill_burst"), true);
+	BS_NEAR("Un effet d'objet charge comme un coup : +0,5 et +1", R.Kit.GetGauge().Charge, 13.0, 1e-4);
 	BS_PASS;
 }
 

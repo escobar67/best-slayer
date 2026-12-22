@@ -242,7 +242,7 @@ struct BESTSLAYER_API FBSBossData
 	/**
 	 * Boss final (bosses.json > <boss> > phase_timer, armor ; final_only) : phase suivante après PhaseTimerSeconds de
 	 * combat actif par phase, et armure à paliers contre les rafales de dégâts. Appliqués seulement si la partie
-	 * désigne ce boss comme final (mini_version.json > boss_is_final).
+	 * désigne ce boss comme final (partie_courte.json > boss_is_final).
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bPhaseTimer = false;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PhaseTimerSeconds = 75.f;
@@ -342,7 +342,7 @@ struct BESTSLAYER_API FBSWaveData
 	}
 };
 
-/** Règles propres à la mini-version (`unreal/BestSlayer/Data/mini_version.json`) : nombre de vagues, boss, types. */
+/** Règles propres à la partie courte (`unreal/BestSlayer/Data/partie_courte.json`) : nombre de vagues, boss, types. */
 USTRUCT(BlueprintType)
 struct BESTSLAYER_API FBSSliceRules
 {
@@ -355,13 +355,13 @@ struct BESTSLAYER_API FBSSliceRules
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BossIntroTime = -1.f;
 	/** Le boss de la tranche est le boss final : son minuteur de phase et son armure (final_only) s'appliquent. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bBossIsFinal = false;
-	/** Minuteur de phase du boss final autorisé (mini_version.json > boss_phase_timer) ; éteint dans la mini-version. */
+	/** Minuteur de phase du boss final autorisé (partie_courte.json > boss_phase_timer) ; éteint dans la partie courte. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bBossPhaseTimer = false;
-	/** Vague de déblocage de chaque type de la mini-version (remplace type_unlock_wave, fait pour 8 vagues et plus). */
+	/** Vague de déblocage de chaque type de la partie courte (remplace type_unlock_wave, fait pour 8 vagues et plus). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, int32> TypeUnlockWave;
 };
 
-/** Tout ce que la mini-version lit dans les JSON. */
+/** Tout ce que la partie courte lit dans les JSON. */
 USTRUCT(BlueprintType)
 struct BESTSLAYER_API FBSGameData
 {

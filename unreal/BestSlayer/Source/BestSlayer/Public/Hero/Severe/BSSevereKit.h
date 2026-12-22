@@ -180,6 +180,8 @@ public:
 
 	/** Stat de dégâts du héros pour le paquet (`_hero_opts`) : damage_mult, × bonus d'esquive lue si renforcé. */
 	float DamageStat() const;
+	/** Coup d'un effet d'objet déjà porté : il charge l'ultime comme les autres coups du héros. */
+	void CreditItemHit(const FString& Tag, bool bKilled);
 	float CritChance() const { return Stats.Get(TEXT("crit_chance")); }
 	float CritDamage() const { return Stats.Get(TEXT("crit_damage")); }
 

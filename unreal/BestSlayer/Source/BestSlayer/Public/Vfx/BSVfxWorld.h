@@ -47,6 +47,9 @@ public:
 	/** Comme Find, mais le crée s'il manque (Match/, scènes d'essai) ; nul sur un serveur sans affichage. */
 	static ABSVfxWorld* Ensure(UWorld& InWorld);
 
+	/** Réglages des effets, lisibles une fois l'acteur prêt (Find). */
+	const FBSVfxConfig& GetConfig() const { return Config; }
+
 	// --- Mise en scène (Presentation/) ---
 	/** Joue une recette à At : Emit reçoit la simulation et ses réglages. Priorité d'un effet de boss. */
 	void Play(const FVector& At, float DurationS, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit);

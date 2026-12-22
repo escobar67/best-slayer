@@ -1,7 +1,7 @@
 #pragma once
 
 // Valeurs de enemies.json pour les tests des ennemis : les scénarios tournent sur les VRAIES données du jeu.
-//  - Unreal (PC) : lues par le lecteur de la mini-version (FBSGameDataLoader::ParseEnemy, listes aplaties comprises).
+//  - Unreal (PC) : lues par le lecteur de la partie courte (FBSGameDataLoader::ParseEnemy, listes aplaties comprises).
 //  - Cloud (g++) : BSEnemyJsonFixture.h, généré depuis assets/data/enemies.json par unreal/tools/cloud-tests/run.sh,
 //    avec la même règle d'aplatissement des listes (« <clé>_<index> »).
 

@@ -142,6 +142,8 @@ public:
 
 	/** Logique pure (tests, débogage). */
 	const FBSSevereKit& GetKit() const { return Kit; }
+	/** Logique modifiable, pour les objets (Items/) : à toucher hors du tick du kit seulement. */
+	FBSSevereKit& MutableKit() { return Kit; }
 
 protected:
 	virtual FString KitHeroFile() const override { return TEXT("heroes/severe.json"); }
