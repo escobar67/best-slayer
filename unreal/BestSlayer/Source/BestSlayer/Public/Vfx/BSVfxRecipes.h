@@ -33,7 +33,7 @@ namespace BSVfxRecipes
 	/** Nature d'une zone selon le type de dégâts (« feu », « foudre », « poison » ou « acide ») ; feu par défaut. */
 	BESTSLAYER_API const FBSVfxZoneKind& ZoneKindOf(const FBSVfxConfig& Cfg, const FString& DamageType);
 	/** Alerte : jaillissements de plus en plus serrés jusqu'au bord exact pendant Seconds, sans aplat ni anneau. */
-	BESTSLAYER_API void ZoneOmen(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxZoneKind& Kind, const FVector& Center, float RadiusCm, float Seconds);
+	BESTSLAYER_API void ZoneOmen(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxZoneKind& Kind, const FVector& Center, float RadiusCm, float Seconds, int32 Id = -1);
 	/** Allumage d'une flaque ou éclat unique : colonne au cœur, gerbes jusqu'au bord. */
 	BESTSLAYER_API void ZoneStrike(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxZoneKind& Kind, const FVector& Center, float RadiusCm);
 	/** Zone qui dure (jusqu'à StopZone si DurationS < 0). */
@@ -88,7 +88,7 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void BrecheRempart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At);
 	BESTSLAYER_API void BrecheHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, bool bHeavy);
 	/** Onde : front d'énergie de HalfDeg de part et d'autre d'Away, jamais un tour fermé ; Power 0..1. */
-	BESTSLAYER_API void BrecheWave(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, const FVector& Away, float RadiusCm, float DurS, float Power, float HalfDeg = 0.f);
+	BESTSLAYER_API void BrecheWave(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, const FVector& Away, float RadiusCm, float DurS, float Power, float HalfDeg = 0.f, float Soft = 1.f);
 	/** Onde qui frappe tout autour : deux fronts opposés au rayon exact, ouverts sur les côtés (jamais un anneau). */
 	BESTSLAYER_API void BrecheDisc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, const FVector& Facing, float RadiusCm, float DurS, float Power);
 	/** Citadelle inversée : tout est aspiré vers le centre pendant Seconds, l'onde vient après. */
