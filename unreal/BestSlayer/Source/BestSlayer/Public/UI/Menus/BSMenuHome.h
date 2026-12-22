@@ -1,0 +1,130 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UI/Menus/BSMenuCatalog.h"
+#include "UI/Menus/BSMenuPage.h"
+
+/** Partie demandée au lancement. */
+struct FBSMenuLaunch
+{
+	FString Hero;
+	FString Map;
+	FString Mode;
+	FString Difficulty;
+	/** Texte tapé dans le champ de graine. */
+	FString SeedText;
+	/** Graine lue (0 : au hasard). */
+	int64 Seed = 0;
+};
+
+/** Ce que l'accueil sait du joueur (profil, dernière partie choisie). */
+struct FBSMenuProfile
+{
+	int32 Games = 0;
+	int32 Victories = 0;
+	int32 Defeats = 0;
+	int32 Abandons = 0;
+	int32 Kills = 0;
+	int32 BestLevel = 0;
+	/** Secondes ; 0 : aucun record. */
+	float BestTime = 0.f;
+	int32 Pm = 0;
+	/** Cinq derniers résultats, le plus récent d'abord (« Victoire  ·  Fantassin  ·  12:04 »). */
+	TArray<FString> Recent;
+	/** Partie suspendue à reprendre (vide : aucune). */
+	FString Suspended;
+	FBSMenuLaunch Last;
+	/** « Alpha 0.1 · build 12 ». */
+	FString Version;
+};
+
+enum class EBSMenuHomePhase : uint8 { Main, Hero, Setup };
+
+/**
+ * Accueil (main_menu.gd) : entrées principales, puis choix du héros en pied, puis réglages de la partie.
+ * Événements : « launch » (lire GetLaunch), « resume », « tutorial », « hub », « court », « credits », « practice »,
+ * « options », « quit ».
+ */
+class BESTSLAYER_API FBSMenuHome : public FBSMenuScreen
+{
+public:
+	FBSMenuHome(const FBSMenuCatalog& InCatalog, const FBSMenuProfile& InProfile, EBSMenuHomePhase Start = EBSMenuHomePhase::Main);
+
+	EBSMenuHomePhase GetPhase() const { return Phase; }
+	const FBSMenuLaunch& GetLaunch() const { return Launch; }
+	const FBSMenuHero& CurrentHero() const { return Catalog.Heroes[HeroIndex]; }
+	virtual void Typed(const FString& Text) override;
+	virtual bool IsTyping() const override { return bTyping; }
+
+protected:
+	virtual void Rebuild() override;
+	virtual void OnTick(float Dt) override;
+	virtual void OnAccept(const FBSMenuItem& Item) override;
+	virtual void OnBack() override;
+	virtual void OnFocus(const FBSMenuItem& Item) override;
+	virtual bool OnInput(EBSMenuInput In) override;
+	virtual void OnConfirmed(const FBSMenuEvent& E) override;
+	virtual void OnPaint(IBSMenuCanvas& C) const override;
+	virtual bool AcceptsInput() const override { return LaunchT < 0.f; }
+
+private:
+	const FBSMenuCatalog& Catalog;
+	FBSMenuProfile Profile;
+	FBSMenuLaunch Launch;
+	EBSMenuHomePhase Phase = EBSMenuHomePhase::Main;
+	/** Phase d'ouverture : « Hub > Porte de l'Arène » ouvre directement le choix du héros, Retour ferme alors l'écran. */
+	EBSMenuHomePhase FirstPhase = EBSMenuHomePhase::Main;
+	float PhaseT = 0.f;
+	/** 0 : héros au centre (choix) ; 1 : héros à gauche (réglages). */
+	float Slide = 0.f;
+	int32 HeroIndex = 0;
+	int32 LastHeroIndex = -1;
+	float HeroT = 1.f;
+	bool bCombos = false;
+	bool bTyping = false;
+	bool bSeedOk = true;
+	bool bIntroSkipped = false;
+	/** ≥ 0 : fondu au noir avant l'événement « launch ». */
+	float LaunchT = -1.f;
+
+	void Go(EBSMenuHomePhase Next);
+	void ShowHero(int32 Index);
+	void StartLaunch();
+	void EndTyping();
+	void BuildMain(TArray<FBSMenuItem>& Out) const;
+	void BuildHero(TArray<FBSMenuItem>& Out) const;
+	void BuildSetup(TArray<FBSMenuItem>& Out) const;
+	void PaintMain(IBSMenuCanvas& C) const;
+	void PaintHero(IBSMenuCanvas& C) const;
+	void PaintSetup(IBSMenuCanvas& C) const;
+	void PaintArt(IBSMenuCanvas& C) const;
+	void PaintSheet(IBSMenuCanvas& C, const FBSMenuRect& R) const;
+	void PaintHints(IBSMenuCanvas& C) const;
+	float EntryAlpha(int32 Index) const;
+	FBSMenuRect SheetRect() const { return FBSMenuRect{Width - 72.f - 640.f, 0.f, 640.f, 1080.f}; }
+};
+
+/** Crédits et licences (credits_screen.gd) : liste défilante. Événement : « close ». */
+class BESTSLAYER_API FBSMenuCredits : public FBSMenuScreen
+{
+public:
+	explicit FBSMenuCredits(const FBSMenuCatalog& InCatalog) : FBSMenuScreen(InCatalog.Texts), Catalog(InCatalog) {}
+	float GetScroll() const { return Scroll; }
+
+protected:
+	virtual void Rebuild() override;
+	virtual void OnTick(float Dt) override;
+	virtual void OnAccept(const FBSMenuItem&) override { OnBack(); }
+	virtual void OnBack() override { Sound(EBSMenuSound::Back); Emit(TEXT("close")); }
+	virtual bool OnInput(EBSMenuInput In) override;
+	virtual void OnWheel(float Delta) override;
+	virtual void OnPaint(IBSMenuCanvas& C) const override;
+
+private:
+	const FBSMenuCatalog& Catalog;
+	float Scroll = 0.f;
+	float Target = 0.f;
+	/** Hauteur du contenu, mesurée au dessin (dépend de la police). */
+	mutable float ContentHeight = 0.f;
+	void ScrollBy(float Px);
+};
