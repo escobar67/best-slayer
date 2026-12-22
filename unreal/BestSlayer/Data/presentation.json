@@ -352,7 +352,7 @@
 	},
 	"character_fill": {
 		"_doc": "Contre-lumière de nuit pour les personnages seulement (canal d'éclairage 1) : fixe, sans ombre, opposée à la lune ; elle ne suit ni la caméra ni le héros et n'éclaire pas le décor. Sans elle, héros et boss vus à contre-jour sont des silhouettes noires (captures du 2026-12-21). lux 0 = coupée.",
-		"lux": 1.2,
+		"lux": 2.0,
 		"pitch_deg": -20.0,
 		"color": "#A9BCD6"
 	},
@@ -367,6 +367,12 @@
 		"zone_material": "/Game/BestSlayer/Materials/Play/M_DangerZone.M_DangerZone",
 		"telegraph_overlay": "/Game/BestSlayer/Materials/Play/M_TelegraphOverlay.M_TelegraphOverlay",
 		"depth_m": 1.4
+	},
+	"readability": {
+		"_doc": "Liseré des silhouettes (setup_materials.py > readable, à relancer après un changement) : captures du 2026-12-22, ennemis noirs sur arcades noires. rim = éclat ajouté sur les contours, power = finesse (4 : trait mince, 2 : large, visible de loin), couleur froide et neutre pour ne pas dire une famille d'attaque.",
+		"enemies": {"rim": 0.45, "power": 2.6, "color": "#B9CCE8"},
+		"bosses": {"rim": 0.3, "power": 3.0, "color": "#B9CCE8"},
+		"heroes": {"rim": 0.22, "power": 3.2, "color": "#C4D4EA"}
 	},
 	"dissolve": {
 		"_doc": "Dissolution des corps (BSDissolve) : durées, liseré et braises viennent de feedback.json > enemy_dissolve ; ici, couleur du corps par ennemi (enemy_base.gd > BODY_COLORS), matériau (setup_materials.py) et gain du liseré à l'écran dans Unreal.",

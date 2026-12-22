@@ -218,6 +218,7 @@ def build_master(name, two_sided, pieces=False, dissolve=False):
     emi_s = _mul(mat, _scalar(mat, "GltfEmissiveStrength", 1.0, -1300, 1400), _scalar(mat, "Glow", 1.0, -1300, 1500), -1100, 1400)
     emission = _mul(mat, _mul(mat, emi, emi_f, -1100, 1150, "RGB", ""), emi_s, -900, 1150)
     fresnel = _expr(mat, unreal.MaterialExpressionFresnel, -900, 1500, exponent=4.0, base_reflect_fraction=0.0)
+    MEL.connect_material_expressions(_scalar(mat, "RimPower", 4.0, -1100, 1600), "", fresnel, "ExponentIn")
     rim = _scalar(mat, "Rim", 0.0, -900, 1650)
     rim_color = _vector(mat, "RimColor", unreal.LinearColor(1, 1, 1, 1), -900, 1750)
     rim_light = _mul(mat, _mul(mat, fresnel, rim, -700, 1500), rim_color, -500, 1500)
@@ -327,6 +328,25 @@ def look_for(model_id, look_ref=None):
             "glow": 1.0, "rim": _rim(look), "rim_color": None,
             "metallic": mats.get("metallic"), "roughness": mats.get("roughness")}
 
+
+def readable(model_id, look):
+    """Liseré propre à Unreal (presentation.json > readability) : la silhouette se détache des arcades noires. Le plus fort
+    des deux liserés gagne ; la nature du modèle vient des JSON du jeu."""
+    with open(os.path.join(PROJECT, "Data", "presentation.json"), encoding="utf-8") as f:
+        cfg = json.load(f).get("readability", {})
+    if model_id in _load("enemies.json").get("types", {}):
+        block = cfg.get("enemies")
+    elif model_id in _load("bosses.json"):
+        block = cfg.get("bosses")
+    elif os.path.exists(os.path.join(DATA, "heroes", model_id + ".json")):
+        block = cfg.get("heroes")
+    else:
+        block = None
+    if block and block["rim"] > look.get("rim", 0.0):
+        look.update({"rim": block["rim"], "rim_power": block["power"], "rim_color": block["color"]})
+    return look
+
+
 # --- Instances par modèle ----------------------------------------------------------------------------------------
 
 TEXTURE_KEYS = (("normal", "Normal"), ("emissive", "Emissive"), ("metallic", "MetallicRoughness"), ("rough", "MetallicRoughness"),
@@ -423,7 +443,7 @@ def make_instance(model_id, slot_name, source, master, look, folder, glb, textur
         metal = metal if metal is not None else 0.0
     scalars = {
         "Saturation": look.get("saturation", 1.0), "Brightness": look.get("brightness", 1.0),
-        "GltfEmissiveStrength": float(strength), "Glow": float(look.get("glow", 1.0)), "Rim": look.get("rim", 0.0),
+        "GltfEmissiveStrength": float(strength), "Glow": float(look.get("glow", 1.0)), "Rim": look.get("rim", 0.0), "RimPower": look.get("rim_power", 4.0),
         "MetallicScale": look.get("metallic_scale", 1.0), "RoughnessScale": look.get("roughness_scale", 1.0),
         "MetallicFactor": metal if metal is not None else 1.0, "RoughnessFactor": rough if rough is not None else 1.0,
     }
@@ -449,7 +469,7 @@ def main():
     for model in config["models"]:
         folder, name = os.path.split(model["path"])
         root = "/Game/BestSlayer/Models/{}/{}".format(folder, name)
-        look = look_for(model["id"], model.get("look"))
+        look = readable(model["id"], look_for(model["id"], model.get("look")))
         entry = {"id": model["id"], "look": look, "slots": {}}
         glb_path = os.path.join(PROJECT, "SourceArt", *model["path"].split("/")) + ".glb"
         try:
