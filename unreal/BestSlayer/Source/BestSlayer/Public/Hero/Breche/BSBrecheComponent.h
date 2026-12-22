@@ -217,6 +217,14 @@ public:
 	/** À appeler depuis PreventHeroDeath (FBSHeroBody::SurviveLethalHit). */
 	void SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds);
 
+	/**
+	 * Modificateur de stat qui ne vient pas d'un objet (carte, niveau, série, pacte), même contrat que Sévère : faux si la
+	 * stat est inconnue de stats.json. Les objets passent par ApplyLootItem, qui pose déjà leurs stats. Demandé pendant un
+	 * tick du kit ou un coup reçu, il est appliqué juste après.
+	 */
+	bool AddStatModifier(const FString& Stat, EBSStatLayer Layer, float Value, const FString& SourceName);
+	void RemoveStatSource(const FString& SourceName);
+
 	// --- Lecture (HUD, animation) ---
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Brèche") bool IsConfigured() const { return bConfigured; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Brèche") bool IsDead() const { return Kit.GetBody().IsDead(); }
@@ -334,6 +342,8 @@ private:
 	/** Annonce des touches (après la simulation, ou tout de suite pour un coup rendu hors tick). */
 	void FlushHits();
 	void AnnounceDeath();
+	void RunOrDefer(TFunction<void()> Change);
+	void ApplyDeferredChanges();
 	/** Le bélier va buter contre un mur au prochain pas (corps entier, pas le sol ni les pentes marchables). */
 	bool RamWallAhead(const FVector& VelocityCm) const;
 	/** Part du déplacement (0..1) que le corps, bordures basses ignorées, peut faire avant un mur. */
@@ -408,6 +418,7 @@ private:
 	/** Le kit travaille (tick ou coup reçu) : ripostes et réapparition attendent la fin du tick. */
 	bool bInStep = false;
 	TArray<FBSEnemyHitPacket> DeferredHits;
+	TArray<TFunction<void()>> DeferredChanges;
 	/** Change à chaque réapparition : ce qui restait à annoncer appartient à la vie d'avant. */
 	int32 ResetCount = 0;
 	bool bEmpoweredShown = false;

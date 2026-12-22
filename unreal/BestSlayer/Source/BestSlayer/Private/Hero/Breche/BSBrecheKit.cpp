@@ -236,6 +236,13 @@ int32 FBSBrecheKit::ApplyItemStats(const FBSFlatJson& StatsJson, const TArray<FS
 	return N;
 }
 
+bool FBSBrecheKit::AddStatModifier(const FString& Stat, EBSStatLayer Layer, float Value, const FString& Source)
+{
+	const bool bAdded = Stats.AddModifier(Stat, Layer, Value, Source);
+	SyncStats();
+	return bAdded;
+}
+
 void FBSBrecheKit::RemoveItem(const FString& Source)
 {
 	Stats.RemoveSource(Source);
