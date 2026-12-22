@@ -4791,6 +4791,17 @@
 - Étalonné sur `65860962` (dernier vert PC) : 0 erreur. Lot du matin à `0e5d9afd` : 111 .cpp, 0 erreur, 23 alertes.
 - Ne prouve ni les vraies signatures d'Unreal, ni l'édition de liens, ni l'exécution : `engine-shim/README.md` et
   `engine-shim/API-SUPPOSEES.md` (première section = noms jamais confirmés par MSVC, à regarder d'abord si le PC est rouge).
+## 2026-12-22 — Unreal : objets et forge (branche claude/project-thread-g8knib → claude/project-thread-4xk2a2)
+
+- Fait, logique pure sans moteur (`unreal/.../Items/`, design : `design/gdd/`, référence `src/gameplay/items/` et `run_forge.gd`) : table des stats, budget, Uniques (`FBSUniqueGenerator`), transformations et Éveils, renforts, inventaire du héros, forge d'arme (voies, mutations, renforts, suspension), 24 effets de comportement (`FBSItemEffects`). Tout se charge par `FBSItemsData::Load`.
+- S'appuie sur `Progression/` (branche 69o28a) : à fusionner AVANT cette branche.
+- Tests : `bash unreal/tools/cloud-tests/run.sh items`. Références produites par le vrai Godot 4.7.2 (`modules/items.golden.gd`) : 166 Uniques, 90 budgets, renforts, prix, forge des 4 héros.
+- Coup reçu : `FBSItemHurtHook` (Items/) se branche par `AddHurtHook` (PR 476, à fusionner avant), testé avec le vrai `FBSHeroBody`.
+- Avec `Progression/` : à `OnItemTaken`, appeler `FBSHeroInventory::Add(Item, Stats, true)`, car les stats de l'objet sont déjà posées.
+- Attend le PC : aucune compilation MSVC. Restent à brancher : OnAttackHits, OnFinisher, OnSkillUsed, OnDashStart/End, OnKill, OnHitDealt.
+- Écart voulu : une carte de kit déjà possédée ne promet plus l'Éveil (Godot l'annonce à tort).
+- Relecture par un agent neuf : 8,3/10 avant corrections (reprise de partie, contrat du Gant, repères visuels et secousses, retours de prise : corrigés). Reste : 4 reculs, anneaux, secousses et 5 couleurs repris de constantes Godot, à déplacer dans `special_params` (clés `knockback`, `ring`, `shake`, `color` déjà lues).
+
 ## 2026-12-22 — Unreal : cartes, stats, butin et mutateurs (branche claude/project-thread-69o28a → claude/project-thread-4xk2a2)
 
 - Fait (`unreal/.../Progression/`, référence `src/gameplay/{progression,economy,items,stats,mutators}` et `match_server.gd`) : hasard à graine identique à Godot, catalogue, offres (affinités, augments de kit, malchance, relances), XP et partage, portefeuille, tables de butin, mutateurs, progression par joueur (`FBSRunProgression`), étal du marchand. Moteur : `UBSProgressionSubsystem` (partie, offres vers l'écran des cartes) et `ABSGroundPickup` (gemmes, or, matériaux).
@@ -4803,3 +4814,13 @@
 - « Niveaux en réserve » écrit mais éteint (`bHoldLevelOffers`, `OpenPending`, `PendingCount`) : il faut une touche et un repère au HUD. D'ici là, chaque niveau met en pause.
 - Relecture par un agent neuf : 5,5/10 avant corrections (règles ≈ 8,5, expérience jouable ≈ 4). Corrigés : bonus restant après une relance, butin figé en fin de partie, silhouette et couleurs du butin, son de prise d'une carte, vagues écoutables hors mini-version. Reste : effets visuels de niveau et de prise de carte (Vfx/), plus les manques ci-dessus.
 - PvP et réseau exclus.
+
+## 2026-12-22 — Unreal : Sévère et socle commun des héros (branche claude/project-thread-kamcbt → claude/project-thread-4xk2a2, PR brouillon)
+
+- Fait : kit complet de Sévère en logique pure 60 Hz (`Hero/Severe/BSSevereConfig`, `BSSevereCrescents`, `BSSevereKit`), composant moteur `UBSSevereKitComponent` et personnage `ABSSevereCharacter`. Valeurs lues dans `assets/data/*.json`. Clips et événements déclarés (`OnSevereEvent`), rien dans Presentation/ ni Animation/.
+- Socle `Hero/Common/` : `BSHeroBody`, `BSHeroWorld`, `BSKitBolts`, et `UBSRosterKitComponent` (monde réel, 60 Hz, impacts, gel, secousse) réutilisable par Demain-9 et Brèche.
+- Tests : `bash unreal/tools/cloud-tests/run.sh severe` (32), tout : 192/192. Code moteur vérifié en syntaxe avec des en-têtes factices, NON compilé par UHT/MSVC : compilation PC à faire.
+- Écart à connaître (identique dans Godot) : les croissants ratent une cible immobile droit devant entre 2,4 et 5,2 m environ. Choix de design à trancher par Juan David.
+- Reste : caméra, entrées et modèle 3D, choix du héros, VFX et sons, objets génériques, PvP et réseau.
+- Relecture AAA (agent neuf) : 7,5/10, puis 8,7/10 après corrections. Reste sous AAA : aucune preuve en moteur (jouer contre un mur, à 30, 60 et 144 images/s) ; tests Unreal écrits mais pas lancés (`BestSlayer.Severe.World.*`).
+- Pour qui branche la suite : `RespawnHero(position, invulnérabilité, part de PV)`, `GetHoverHeightCm()` à appliquer au maillage, `OnHeroHurtBP` porte aussi les sons « hurt » et « esquive_lue ».

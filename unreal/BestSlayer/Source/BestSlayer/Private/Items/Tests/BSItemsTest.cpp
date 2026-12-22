@@ -263,6 +263,18 @@ BS_TEST(FBSItemsInventoryRestore, "BestSlayer.Items.Inventory.ClearAndRestore")
 	BS_NEAR("reprise : même taille", Inv.BodyScale(), 1.06, 1e-5);
 	BS_EQ("reprise : une transformation", Inv.Transformations().Num(), 1);
 
+	// Progression/ a déjà posé les stats des objets : même total, jamais deux fois
+	FBSHeroStats Shared = Fresh;
+	FBSHeroInventory Late;
+	Late.Configure(S.Data.StatMap, S.Data.Transformations, TEXT("severe"));
+	for (const FBSItemDef& Item : Inv.Picked())
+	{
+		S.Data.StatMap.Apply(Shared, Item.Stats, FBSHeroInventory::Source(Item.Id));
+		Late.Add(Item, Shared, true);
+	}
+	BS_NEAR("stats déjà posées : mêmes PV", Shared.Get(TEXT("max_health")), Health, 1e-4);
+	BS_NEAR("stats déjà posées : mêmes dégâts", Shared.Get(TEXT("damage_mult")), Damage, 1e-6);
+
 	Inv.Clear(Stats);
 	BS_NEAR("vidé : PV de départ", Stats.Get(TEXT("max_health")), Fresh.Get(TEXT("max_health")), 1e-4);
 	BS_EQ("vidé : aucun effet", Inv.Specials().Count(TEXT("vampire_kill")), 0);
