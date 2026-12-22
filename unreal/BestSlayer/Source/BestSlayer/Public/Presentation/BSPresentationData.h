@@ -56,9 +56,33 @@ struct BESTSLAYER_API FBSPresentationData
 	float PitchMinDeg = -60.f;
 	float PitchMaxDeg = 35.f;
 
+	/** Boss au corps à corps : recul et relevé de caméra en plus (`boss_close`). */
+	float BossCloseExtraDistanceM = 0.f;
+	float BossClosePitchUpDeg = 0.f;
+	float BossCloseNearM = 4.5f;
+	float BossCloseFarM = 10.f;
+	/** Part 0 à 1 du cadrage rapproché selon la distance au boss (m). */
+	float BossCloseShare(float DistanceM) const
+	{
+		const float Span = FMath::Max(BossCloseFarM - BossCloseNearM, 0.01f);
+		return FMath::Clamp((BossCloseFarM - DistanceM) / Span, 0.f, 1.f);
+	}
+
+	/** Distance caméra → pivot (m) sous laquelle le héros n'est plus dessiné pour son joueur ; 0 = jamais. */
+	float HeroHideDistanceM = 0.f;
+	/** Contre-lumière des personnages (`character_fill`) ; 0 lux = coupée. */
+	float CharacterFillLux = 0.f;
+	float CharacterFillPitchDeg = -20.f;
+	FString CharacterFillColor = TEXT("#A9BCD6");
+
 	FString ZoneMaterial;
 	FString TelegraphOverlay;
 	float DecalDepthM = 3.f;
+
+	/** Effets de coup (`combat_fx`) : matériau additif, gain de lumière, candelas par unité d'énergie de feedback.json. */
+	FString FxMaterial;
+	float FxGain = 8.f;
+	float FxLightCandela = 12.f;
 
 	bool bLoaded = false;
 

@@ -14,11 +14,11 @@
 
 namespace
 {
-	const FName Mortar(TEXT("mortar"));
-	const FName Jet(TEXT("jet"));
-	const FName Brood(TEXT("brood"));
-	const FName Gulp(TEXT("gulp"));
-	const FName Hop(TEXT("hop"));
+	const FName CrpMortar(TEXT("mortar"));
+	const FName CrpJet(TEXT("jet"));
+	const FName CrpBrood(TEXT("brood"));
+	const FName CrpGulp(TEXT("gulp"));
+	const FName CrpHop(TEXT("hop"));
 
 	/**
 	 * Valeurs de mere_crachat.gd et hazard.gd absentes de bosses.json (le jeu Godot les a en dur) : à déplacer dans les
@@ -46,8 +46,8 @@ namespace
 	 */
 	constexpr float GodotToUnrealYawDeg = 90.f;
 
-	float M(float Meters) { return BSUnits::Meters(Meters); }
-	FVector Flat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
+	float CrpM(float Meters) { return BSUnits::Meters(Meters); }
+	FVector CrpFlat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
 }
 
 ABSCrapaud::ABSCrapaud()
@@ -72,14 +72,14 @@ float ABSCrapaud::IncomingMultiplier() const
 	// Gueule ouverte pendant la Gorgée : les coups venus de face font plus mal.
 	const bool bFront = bPendingHitFrom && IsGulping()
 		&& BSCrapaudMath::IsFrontHit(Forward(), GetActorLocation(), PendingHitFrom, 1.f);
-	return Super::IncomingMultiplier() * (bFront ? AttackNumber(Gulp, TEXT("front_mult"), 2.f) : 1.f);
+	return Super::IncomingMultiplier() * (bFront ? AttackNumber(CrpGulp, TEXT("front_mult"), 2.f) : 1.f);
 }
 
 void ABSCrapaud::OnBossSetup()
 {
-	Acid.Duration = AttackNumber(Mortar, TEXT("puddle_time"), 6.f);
-	Acid.TickInterval = AttackNumber(Mortar, TEXT("puddle_tick"), 0.5f);
-	Acid.MaxPuddles = FMath::RoundToInt(AttackNumber(Mortar, TEXT("puddles_max"), 10.f));
+	Acid.Duration = AttackNumber(CrpMortar, TEXT("puddle_time"), 6.f);
+	Acid.TickInterval = AttackNumber(CrpMortar, TEXT("puddle_tick"), 0.5f);
+	Acid.MaxPuddles = FMath::RoundToInt(AttackNumber(CrpMortar, TEXT("puddles_max"), 10.f));
 	OnBossDied.AddDynamic(this, &ABSCrapaud::HandleCrapaudDied);
 }
 
@@ -95,12 +95,12 @@ float ABSCrapaud::WindupSeconds() const
 
 FVector ABSCrapaud::IdleMove(const FVector& ToTarget, float DistCm)
 {
-	return BSCrapaudMath::IdleMove(ToTarget, DistCm, M(RootNumber(TEXT("keep_min"), 9.f)), M(RootNumber(TEXT("keep_max"), 16.f)), MoveSpeedCm);
+	return BSCrapaudMath::IdleMove(ToTarget, DistCm, CrpM(RootNumber(TEXT("keep_min"), 9.f)), CrpM(RootNumber(TEXT("keep_max"), 16.f)), MoveSpeedCm);
 }
 
 bool ABSCrapaud::IsGulping() const
 {
-	return State == EBSBossState::Active && CurrentAttack == Gulp;
+	return State == EBSBossState::Active && CurrentAttack == CrpGulp;
 }
 
 // --- Préparation et départ des attaques -----------------------------------------------------------------------------
@@ -110,36 +110,36 @@ void ABSCrapaud::OnWindupStart(FName AttackId)
 	ClearZones();
 	Spots.Reset();
 	bHopReady = true;
-	if (AttackId == Mortar)
+	if (AttackId == CrpMortar)
 	{
 		StartMortar();
 	}
-	else if (AttackId == Jet)
+	else if (AttackId == CrpJet)
 	{
 		StartJet();
 	}
-	else if (AttackId == Brood)
+	else if (AttackId == CrpBrood)
 	{
 		// Œufs en étoile autour d'elle, à « ring » m ; petit télégraphe vert sous chacun.
 		const float Start = Rng.FRandRange(0.f, UE_TWO_PI);
-		const float EggR = M(N(TEXT("egg_radius"), 0.6f));
+		const float EggR = CrpM(N(TEXT("egg_radius"), 0.6f));
 		for (const FVector& Dir : BSCrapaudMath::StarDirs(Start, FMath::RoundToInt(N(TEXT("eggs"), 3.f))))
 		{
-			const FVector Spot = GroundAt(GetActorLocation() + Dir * M(N(TEXT("ring"), 4.5f)));
+			const FVector Spot = GroundAt(GetActorLocation() + Dir * CrpM(N(TEXT("ring"), 4.5f)));
 			Spots.Add(Spot);
 			AddZone(EBSBossZoneShape::Disc, Spot, Dir, EggR * 2.f, 0.f, TelegraphColor);
 		}
 	}
-	else if (AttackId == Gulp)
+	else if (AttackId == CrpGulp)
 	{
-		const float Reach = M(N(TEXT("pull_radius"), 16.f));
-		AddZone(EBSBossZoneShape::Annulus, GroundAt(GetActorLocation()), Forward(), Reach - M(GulpRingWidthM), Reach, TelegraphColor);
+		const float Reach = CrpM(N(TEXT("pull_radius"), 16.f));
+		AddZone(EBSBossZoneShape::Annulus, GroundAt(GetActorLocation()), Forward(), Reach - CrpM(GulpRingWidthM), Reach, TelegraphColor);
 	}
 }
 
 void ABSCrapaud::WindupTick(float T, float Dt, const FVector& ToTarget)
 {
-	if (CurrentAttack == Jet)
+	if (CurrentAttack == CrpJet)
 	{
 		LockTick(T * WindupSeconds(), Dt);
 		return;
@@ -149,11 +149,11 @@ void ABSCrapaud::WindupTick(float T, float Dt, const FVector& ToTarget)
 
 bool ABSCrapaud::OnRelease(FName AttackId)
 {
-	if (AttackId == Mortar)
+	if (AttackId == CrpMortar)
 	{
 		const float Flight = N(TEXT("flight"), 0.5f);
 		const TArray<int32> Gone = Acid.Release(Flight);
-		const FVector Mouth = GroundAt(GetActorLocation()) + FVector(0.f, 0.f, M(LobHeightM)) + Forward() * M(LobForwardM);
+		const FVector Mouth = GroundAt(GetActorLocation()) + FVector(0.f, 0.f, CrpM(LobHeightM)) + Forward() * CrpM(LobForwardM);
 		for (const FBSCrapaudAcid::FShot& Shot : Acid.GetShots())
 		{
 			if (Gone.Contains(Shot.Id))
@@ -163,7 +163,7 @@ bool ABSCrapaud::OnRelease(FName AttackId)
 		}
 		return false;
 	}
-	if (AttackId == Jet)
+	if (AttackId == CrpJet)
 	{
 		// Jamais de tir sans couloir : si le verrou n'a pas eu lieu (lock_time ≥ préparation), il se fait au départ.
 		if (JetStep == EBSCrapaudJetStep::Aim)
@@ -178,7 +178,7 @@ bool ABSCrapaud::OnRelease(FName AttackId)
 		BP_OnJetFire(JetDir, JetLen, N(TEXT("beam_time"), 2.f));
 		return true;
 	}
-	if (AttackId == Brood)
+	if (AttackId == CrpBrood)
 	{
 		ClearZones();
 		for (const FVector& Spot : Spots)
@@ -188,7 +188,7 @@ bool ABSCrapaud::OnRelease(FName AttackId)
 		Spots.Reset();
 		return false;
 	}
-	if (AttackId == Gulp)
+	if (AttackId == CrpGulp)
 	{
 		ClearZones();
 		GulpTime = 0.f;
@@ -197,7 +197,7 @@ bool ABSCrapaud::OnRelease(FName AttackId)
 		BP_OnAcidCleared(true);
 		GulpOrbCount = BSCrapaudMath::GulpOrbs(Swallowed, FMath::RoundToInt(N(TEXT("puddles_per_orb"), 3.f)),
 			FMath::RoundToInt(N(TEXT("orbs_min"), 1.f)), FMath::RoundToInt(N(TEXT("orbs_max"), 4.f)));
-		BP_OnGulpStart(N(TEXT("pull_time"), 2.f), M(N(TEXT("pull_radius"), 16.f)));
+		BP_OnGulpStart(N(TEXT("pull_time"), 2.f), CrpM(N(TEXT("pull_radius"), 16.f)));
 		return true;
 	}
 	return false;
@@ -205,11 +205,11 @@ bool ABSCrapaud::OnRelease(FName AttackId)
 
 FVector ABSCrapaud::ActiveTick(float Dt)
 {
-	if (CurrentAttack == Jet)
+	if (CurrentAttack == CrpJet)
 	{
 		TickJet(Dt);
 	}
-	else if (CurrentAttack == Gulp)
+	else if (CurrentAttack == CrpGulp)
 	{
 		TickGulp(Dt);
 	}
@@ -250,7 +250,7 @@ void ABSCrapaud::CleanupEffects()
 		BP_OnHopLanded(GroundAt(HopTo));
 	}
 	HopLeft = 0.f;
-	if (ForcedClip == Hop)
+	if (ForcedClip == CrpHop)
 	{
 		ForcedClip = NAME_None;
 	}
@@ -278,9 +278,9 @@ void ABSCrapaud::StartMortar()
 {
 	// Salve centrée sur le héros visé : le premier crachat tombe sur lui, les autres autour (spread_min à spread m).
 	const int32 Count = FMath::RoundToInt(N(Phases.Phase >= 2 ? TEXT("count_phase2") : TEXT("count"), 5.f));
-	const FVector Center = HasTarget() ? GroundAt(GetTarget()->GetActorLocation()) : GroundAt(GetActorLocation() + Forward() * M(NoTargetAimM));
+	const FVector Center = HasTarget() ? GroundAt(GetTarget()->GetActorLocation()) : GroundAt(GetActorLocation() + Forward() * CrpM(NoTargetAimM));
 	const float RadiusM = N(TEXT("radius"), 2.2f);
-	const float LimitCm = M(ArenaHalfSizeM - RadiusM);
+	const float LimitCm = CrpM(ArenaHalfSizeM - RadiusM);
 	const float Telegraph = WindupSeconds() + N(TEXT("flight"), 0.5f);
 	for (int32 i = 0; i < Count; ++i)
 	{
@@ -289,29 +289,29 @@ void ABSCrapaud::StartMortar()
 		if (i > 0)
 		{
 			Angle = Rng.FRandRange(0.f, UE_TWO_PI);
-			Dist = M(Rng.FRandRange(N(TEXT("spread_min"), 2.f), N(TEXT("spread"), 7.f)));
+			Dist = CrpM(Rng.FRandRange(N(TEXT("spread_min"), 2.f), N(TEXT("spread"), 7.f)));
 		}
 		FVector Spot = BSCrapaudMath::MortarSpot(Center, Angle, Dist, ArenaCenter, LimitCm);
 		Spot.Z = GroundZ();
 		const int32 Id = Acid.Mark(Spot, i, Telegraph);
-		BP_OnMortarMarked(Id, Spot, M(RadiusM), Telegraph);
+		BP_OnMortarMarked(Id, Spot, CrpM(RadiusM), Telegraph);
 	}
 }
 
 void ABSCrapaud::TickAcid(float Dt)
 {
 	const FBSCrapaudAcid::FStepResult Step = Acid.Tick(Dt);
-	const float SplashR = M(AttackNumber(Mortar, TEXT("radius"), 2.2f));
-	const float PuddleR = M(AttackNumber(Mortar, TEXT("puddle_radius"), SplashR / BSUnits::CmPerMeter));
+	const float SplashR = CrpM(AttackNumber(CrpMortar, TEXT("radius"), 2.2f));
+	const float PuddleR = CrpM(AttackNumber(CrpMortar, TEXT("puddle_radius"), SplashR / BSUnits::CmPerMeter));
 	for (const FBSCrapaudAcid::FShot& Shot : Step.Landed)
 	{
 		// Impact du crachat (22 faille, recul), à la taille exacte de son télégraphe, puis flaque d'acide.
 		for (AActor* Hero : HeroesInDisc(Shot.At, SplashR))
 		{
-			HitHero(Hero, BossDamage(AttackNumber(Mortar, TEXT("damage"), 22.f)), MortarKnockbackMS, Shot.At, true, TEXT("hazard"), TEXT("faille"));
+			HitHero(Hero, BossDamage(AttackNumber(CrpMortar, TEXT("damage"), 22.f)), MortarKnockbackMS, Shot.At, true, TEXT("hazard"), TEXT("faille"));
 		}
 		BP_OnMortarSplash(Shot.Id, Shot.At, SplashR, Shot.Order == 0 ? FName(TEXT("mortar")) : FName(TEXT("mortar_quiet")),
-			static_cast<float>(Shot.Order) * AttackNumber(Mortar, TEXT("sound_stagger_s"), 0.045f));
+			static_cast<float>(Shot.Order) * AttackNumber(CrpMortar, TEXT("sound_stagger_s"), 0.045f));
 		if (IsDead())
 		{
 			continue;
@@ -325,7 +325,7 @@ void ABSCrapaud::TickAcid(float Dt)
 		BP_OnPuddleAdded(PuddleId, Shot.At, PuddleR, Acid.Duration);
 	}
 	// Flaques : acide doux (PV seuls, sans réaction ni recul), un coup toutes les puddle_tick s.
-	const float TickDamage = BossDamage(AttackNumber(Mortar, TEXT("puddle_dps"), 10.f)) * Acid.TickInterval;
+	const float TickDamage = BossDamage(AttackNumber(CrpMortar, TEXT("puddle_dps"), 10.f)) * Acid.TickInterval;
 	for (const FBSCrapaudAcid::FPuddle& Puddle : Step.PuddleHits)
 	{
 		for (AActor* Hero : HeroesInDisc(Puddle.At, PuddleR))
@@ -342,7 +342,7 @@ void ABSCrapaud::TickAcid(float Dt)
 TArray<FBSCrapaudGroundMark> ABSCrapaud::GetMortarMarks() const
 {
 	TArray<FBSCrapaudGroundMark> Out;
-	const float R = M(AttackNumber(Mortar, TEXT("radius"), 2.2f));
+	const float R = CrpM(AttackNumber(CrpMortar, TEXT("radius"), 2.2f));
 	for (const FBSCrapaudAcid::FShot& Shot : Acid.GetShots())
 	{
 		FBSCrapaudGroundMark& Mark = Out.AddDefaulted_GetRef();
@@ -358,7 +358,7 @@ TArray<FBSCrapaudGroundMark> ABSCrapaud::GetMortarMarks() const
 TArray<FBSCrapaudGroundMark> ABSCrapaud::GetPuddles() const
 {
 	TArray<FBSCrapaudGroundMark> Out;
-	const float R = M(AttackNumber(Mortar, TEXT("puddle_radius"), 1.7f));
+	const float R = CrpM(AttackNumber(CrpMortar, TEXT("puddle_radius"), 1.7f));
 	for (const FBSCrapaudAcid::FPuddle& Puddle : Acid.GetPuddles())
 	{
 		FBSCrapaudGroundMark& Mark = Out.AddDefaulted_GetRef();
@@ -378,10 +378,10 @@ void ABSCrapaud::StartJet()
 	const TArray<AActor*> Heroes = LivingHeroes();
 	const int32 Index = BSLaserLock::PickIndex(Heroes.Num(), Rng.FRand());
 	LockHero = Heroes.IsValidIndex(Index) ? Heroes[Index] : nullptr;
-	const FVector Aim = LockHero.IsValid() ? LockHero->GetActorLocation() : GetActorLocation() + Forward() * M(NoTargetAimM);
+	const FVector Aim = LockHero.IsValid() ? LockHero->GetActorLocation() : GetActorLocation() + Forward() * CrpM(NoTargetAimM);
 	LockPoint = GroundAt(Aim);
 	JetDir = BSLaserLock::AimDir(GroundAt(GetActorLocation()), LockPoint, Forward(), 1.f);
-	JetLen = BSLaserLock::BeamLength(WallDistanceCm(JetDir), M(N(TEXT("max_length"), 70.f)));
+	JetLen = BSLaserLock::BeamLength(WallDistanceCm(JetDir), CrpM(N(TEXT("max_length"), 70.f)));
 	JetShakeLeft = 0.f;
 	JetElapsed = 0.f;
 	JetHits.Reset();
@@ -393,8 +393,8 @@ void ABSCrapaud::StartJet()
 float ABSCrapaud::WallDistanceCm(const FVector& Dir) const
 {
 	// Premier décor statique dans Dir, à beam.wall_ray_height du sol (au-dessus des obstacles bas) ; −1 si aucun.
-	const FVector From = GroundAt(GetActorLocation()) + FVector(0.f, 0.f, M(AttackNumber(Jet, TEXT("beam.wall_ray_height"), 2.2f)));
-	const FVector To = From + Dir * M(AttackNumber(Jet, TEXT("max_length"), 70.f));
+	const FVector From = GroundAt(GetActorLocation()) + FVector(0.f, 0.f, CrpM(AttackNumber(CrpJet, TEXT("beam.wall_ray_height"), 2.2f)));
+	const FVector To = From + Dir * CrpM(AttackNumber(CrpJet, TEXT("max_length"), 70.f));
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSCrapaudWall), false, this);
 	if (!GetWorld() || !GetWorld()->LineTraceSingleByObjectType(Hit, From, To, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
@@ -414,12 +414,12 @@ void ABSCrapaud::LockTick(float Elapsed, float Dt)
 		AActor* Victim = LockHero.Get();
 		if (Victim && LivingHeroes().Contains(Victim))
 		{
-			LockPoint = BSLaserLock::Follow(LockPoint, Victim->GetActorLocation(), Dt, M(N(TEXT("follow_speed"), 12.f)));
+			LockPoint = BSLaserLock::Follow(LockPoint, Victim->GetActorLocation(), Dt, CrpM(N(TEXT("follow_speed"), 12.f)));
 			LockPoint.Z = GroundZ();
 		}
 		JetDir = BSLaserLock::AimDir(GroundAt(GetActorLocation()), LockPoint, JetDir, 1.f);
 		// Trait de visée jusqu'au mur, mesuré une fois par image (lu ensuite par le Blueprint sans nouveau tracé).
-		JetLen = BSLaserLock::BeamLength(WallDistanceCm(JetDir), M(N(TEXT("max_length"), 70.f)));
+		JetLen = BSLaserLock::BeamLength(WallDistanceCm(JetDir), CrpM(N(TEXT("max_length"), 70.f)));
 		if (BSLaserLock::IsLocked(Elapsed, LockTime))
 		{
 			LockJet();
@@ -440,10 +440,10 @@ void ABSCrapaud::LockTick(float Elapsed, float Dt)
 void ABSCrapaud::LockJet()
 {
 	JetStep = EBSCrapaudJetStep::Locked;
-	JetLen = BSLaserLock::BeamLength(WallDistanceCm(JetDir), M(N(TEXT("max_length"), 70.f)));
+	JetLen = BSLaserLock::BeamLength(WallDistanceCm(JetDir), CrpM(N(TEXT("max_length"), 70.f)));
 	// Couloir de tir figé au sol, sur toute la longueur du faisceau : TOUS les héros doivent en sortir.
-	const float Front = M(N(TEXT("front"), 1.f));
-	BP_OnJetLocked(GroundAt(GetActorLocation()) + JetDir * Front, JetDir, FMath::Max(JetLen - Front, M(0.5f)), M(N(TEXT("width"), 4.5f)),
+	const float Front = CrpM(N(TEXT("front"), 1.f));
+	BP_OnJetLocked(GroundAt(GetActorLocation()) + JetDir * Front, JetDir, FMath::Max(JetLen - Front, CrpM(0.5f)), CrpM(N(TEXT("width"), 4.5f)),
 		FMath::Max(BSLaserLock::DodgeWindow(WindupSeconds(), N(TEXT("lock_time"), 1.f)), 0.f));
 }
 
@@ -457,7 +457,7 @@ void ABSCrapaud::TickJet(float Dt)
 	for (AActor* Hero : LivingHeroes())
 	{
 		const FVector HeroAt = Hero->GetActorLocation();
-		if (!BSLaserLock::Hits(Origin, JetDir, JetLen, HeroAt, M(N(TEXT("front"), 1.f)), M(N(TEXT("width"), 4.5f))))
+		if (!BSLaserLock::Hits(Origin, JetDir, JetLen, HeroAt, CrpM(N(TEXT("front"), 1.f)), CrpM(N(TEXT("width"), 4.5f))))
 		{
 			continue;
 		}
@@ -467,7 +467,7 @@ void ABSCrapaud::TickJet(float Dt)
 			continue;
 		}
 		const FVector PushFrom = HeroAt - BSLaserLock::PushDir(Origin, JetDir, HeroAt) * 100.f;
-		if (HitHero(Hero, BossDamage(N(TEXT("damage"), 18.f)), N(TEXT("knockback"), 9.f), PushFrom, true, Jet, TEXT("faille")) > 0.f)
+		if (HitHero(Hero, BossDamage(N(TEXT("damage"), 18.f)), N(TEXT("knockback"), 9.f), PushFrom, true, CrpJet, TEXT("faille")) > 0.f)
 		{
 			BP_OnJetHit(Hero, HeroAt);
 		}
@@ -510,20 +510,20 @@ float ABSCrapaud::GetJetCharge() const
 float ABSCrapaud::GetJetFire() const
 {
 	return JetStep == EBSCrapaudJetStep::Fire
-		? BSLaserLock::FireEnvelope(JetTime, AttackNumber(Jet, TEXT("beam_time"), 2.f), AttackNumber(Jet, TEXT("beam.fade"), 0.25f))
+		? BSLaserLock::FireEnvelope(JetTime, AttackNumber(CrpJet, TEXT("beam_time"), 2.f), AttackNumber(CrpJet, TEXT("beam.fade"), 0.25f))
 		: 0.f;
 }
 
 FVector ABSCrapaud::GetReticleCenter() const
 {
 	// Cible verticale au niveau du buste du héros visé (pas au sol : on comprend qu'il tire droit).
-	return FVector(LockPoint.X, LockPoint.Y, GroundZ() + M(AttackNumber(Jet, TEXT("reticle.height"), 1.3f)));
+	return FVector(LockPoint.X, LockPoint.Y, GroundZ() + CrpM(AttackNumber(CrpJet, TEXT("reticle.height"), 1.3f)));
 }
 
 float ABSCrapaud::GetReticleRadiusCm() const
 {
-	return M(BSLaserLock::ReticleRadius(JetElapsed, AttackNumber(Jet, TEXT("lock_time"), 1.f),
-		AttackNumber(Jet, TEXT("reticle.radius_start"), 3.4f), AttackNumber(Jet, TEXT("reticle.radius_lock"), 1.5f)));
+	return CrpM(BSLaserLock::ReticleRadius(JetElapsed, AttackNumber(CrpJet, TEXT("lock_time"), 1.f),
+		AttackNumber(CrpJet, TEXT("reticle.radius_start"), 3.4f), AttackNumber(CrpJet, TEXT("reticle.radius_lock"), 1.5f)));
 }
 
 float ABSCrapaud::GetCorridorProgress() const
@@ -532,7 +532,7 @@ float ABSCrapaud::GetCorridorProgress() const
 	{
 		return JetStep == EBSCrapaudJetStep::Fire ? 1.f : 0.f;
 	}
-	const float LockTime = AttackNumber(Jet, TEXT("lock_time"), 1.f);
+	const float LockTime = AttackNumber(CrpJet, TEXT("lock_time"), 1.f);
 	const float Hold = FMath::Max(BSLaserLock::DodgeWindow(WindupSeconds(), LockTime), 0.01f);
 	return FMath::Clamp((JetElapsed - LockTime) / Hold, 0.f, 1.f);
 }
@@ -546,7 +546,7 @@ void ABSCrapaud::LayEgg(const FVector& Spot)
 		return;
 	}
 	// Gardé dans l'arène, à un rayon d'œuf du bord ; orientation tirée de la position (le flux du boss reste celui du Godot).
-	const float Edge = FMath::Max(M(ArenaHalfSizeM) - M(N(TEXT("egg_radius"), 0.6f)), 0.f);
+	const float Edge = FMath::Max(CrpM(ArenaHalfSizeM) - CrpM(N(TEXT("egg_radius"), 0.6f)), 0.f);
 	const FVector At(FMath::Clamp(Spot.X, ArenaCenter.X - Edge, ArenaCenter.X + Edge), FMath::Clamp(Spot.Y, ArenaCenter.Y - Edge, ArenaCenter.Y + Edge), Spot.Z);
 	const float Yaw = static_cast<float>(GetTypeHash(At) % 360u);
 	const FTransform Xf(FRotator(0.f, Yaw, 0.f), At);
@@ -572,7 +572,7 @@ void ABSCrapaud::HandleEggEnded(ABSCrapaudEgg* Egg, bool bBroken)
 	{
 		// Brisé, il l'éclabousse : déséquilibre (Étourdi si la jauge se remplit).
 		BP_OnEggBroken(Spot);
-		AddStaggerAmount(AttackNumber(Brood, TEXT("egg_stagger"), 20.f));
+		AddStaggerAmount(AttackNumber(CrpBrood, TEXT("egg_stagger"), 20.f));
 		return;
 	}
 	if (!IsDead())
@@ -583,7 +583,7 @@ void ABSCrapaud::HandleEggEnded(ABSCrapaudEgg* Egg, bool bBroken)
 
 void ABSCrapaud::HatchAdd(const FVector& Spot)
 {
-	const FBSBossAttackData* Cfg = Boss.Attacks.Find(Brood);
+	const FBSBossAttackData* Cfg = Boss.Attacks.Find(CrpBrood);
 	const FString* TypeText = Cfg ? Cfg->Strings.Find(TEXT("hatch_type")) : nullptr;
 	const FName Type = TypeText ? FName(**TypeText) : FName(TEXT("tireur"));
 	// Les vagues le placent (loin des héros), l'annoncent et le comptent ; sans elles, il sort de l'œuf ici.
@@ -614,7 +614,7 @@ void ABSCrapaud::HatchAdd(const FVector& Spot)
 
 float ABSCrapaud::GetGulpRingScale() const
 {
-	return State == EBSBossState::Windup && CurrentAttack == Gulp ? FMath::Lerp(1.f, GulpRingEndScale, WindupAmount) : 1.f;
+	return State == EBSBossState::Windup && CurrentAttack == CrpGulp ? FMath::Lerp(1.f, GulpRingEndScale, WindupAmount) : 1.f;
 }
 
 void ABSCrapaud::TickGulp(float Dt)
@@ -623,8 +623,8 @@ void ABSCrapaud::TickGulp(float Dt)
 	const FVector Here = GroundAt(GetActorLocation());
 	for (AActor* Hero : LivingHeroes())
 	{
-		const FVector Pull = BSCrapaudMath::PullStep(Here, Hero->GetActorLocation(), Dt, M(N(TEXT("pull_stop"), 4.f)),
-			M(N(TEXT("pull_radius"), 16.f)), M(N(TEXT("pull_speed"), 6.f)));
+		const FVector Pull = BSCrapaudMath::PullStep(Here, Hero->GetActorLocation(), Dt, CrpM(N(TEXT("pull_stop"), 4.f)),
+			CrpM(N(TEXT("pull_radius"), 16.f)), CrpM(N(TEXT("pull_speed"), 6.f)));
 		if (!Pull.IsNearlyZero())
 		{
 			PullHero(Hero, Pull);
@@ -677,7 +677,7 @@ void ABSCrapaud::SpitOrb(const FVector& Dir)
 	{
 		return;
 	}
-	const FVector At = GroundAt(GetActorLocation()) + FVector(0.f, 0.f, M(OrbHeightM)) + Dir * M(OrbForwardM);
+	const FVector At = GroundAt(GetActorLocation()) + FVector(0.f, 0.f, CrpM(OrbHeightM)) + Dir * CrpM(OrbForwardM);
 	const FTransform Xf(Dir.Rotation(), At);
 	ABSEnemyProjectile* Orb = GetWorld()->SpawnActorDeferred<ABSEnemyProjectile>(OrbClass, Xf, this, nullptr,
 		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
@@ -687,10 +687,10 @@ void ABSCrapaud::SpitOrb(const FVector& Dir)
 	}
 	FBSOrbState OrbState;
 	OrbState.Direction = Dir;
-	OrbState.Speed = M(N(TEXT("orb_speed"), 7.f));
+	OrbState.Speed = CrpM(N(TEXT("orb_speed"), 7.f));
 	OrbState.Damage = BossDamage(N(TEXT("orb_damage"), 36.f));
 	OrbState.Lifetime = N(TEXT("orb_life"), 6.f);
-	Orb->VisualRadiusCm = M(N(TEXT("orb_size"), 0.9f));
+	Orb->VisualRadiusCm = CrpM(N(TEXT("orb_size"), 0.9f));
 	Orb->HeroKnockbackMS = N(TEXT("knockback"), 9.f);
 	Orb->Launch(OrbState, TEXT("faille"), this);
 	Orb->FinishSpawning(Xf);
@@ -704,13 +704,13 @@ void ABSCrapaud::TickHop(float Dt)
 	{
 		HopLeft = FMath::Max(HopLeft - Dt, 0.f);
 		const float K = 1.f - HopLeft / FMath::Max(HopSpan, 0.01f);
-		SetActorLocation(BSCrapaudMath::HopPosition(HopFrom, HopTo, K, M(RootNumber(TEXT("hop_height"), 2.5f))));
+		SetActorLocation(BSCrapaudMath::HopPosition(HopFrom, HopTo, K, CrpM(RootNumber(TEXT("hop_height"), 2.5f))));
 		if (HopLeft <= 0.f)
 		{
 			SetActorLocation(HopTo);
 			GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 			ShoveHeroesOut();
-			if (ForcedClip == Hop)
+			if (ForcedClip == CrpHop)
 			{
 				ForcedClip = NAME_None;
 			}
@@ -728,10 +728,10 @@ void ABSCrapaud::TickHop(float Dt)
 	HopFrom = GetActorLocation();
 	const float Start = FMath::DegreesToRadians(RootNumber(TEXT("hop_start_deg"), 90.f) + GodotToUnrealYawDeg);
 	const FVector Far = BSCrapaudMath::FarPoint(ArenaCenter, Start, FMath::RoundToInt(RootNumber(TEXT("hop_points"), 3.f)),
-		M(RootNumber(TEXT("hop_radius"), 12.f)), GetTarget()->GetActorLocation(), true);
+		CrpM(RootNumber(TEXT("hop_radius"), 12.f)), GetTarget()->GetActorLocation(), true);
 	HopTo = FVector(Far.X, Far.Y, HopFrom.Z);
 	HopSpan = HopLeft = FMath::Max(RootNumber(TEXT("hop_time"), 0.8f), 0.05f);
-	ForcedClip = Hop;
+	ForcedClip = CrpHop;
 	ForcedClipTime = HopSpan;
 	GetCharacterMovement()->SetMovementMode(MOVE_Flying);
 	GetCharacterMovement()->StopMovementImmediately();
@@ -749,7 +749,7 @@ void ABSCrapaud::ShoveHeroesOut()
 	const float Body = GetCapsuleComponent()->GetScaledCapsuleRadius();
 	for (AActor* Hero : LivingHeroes())
 	{
-		const FVector Away = Flat(Hero->GetActorLocation() - GetActorLocation());
+		const FVector Away = CrpFlat(Hero->GetActorLocation() - GetActorLocation());
 		const float Need = Body + HeroRadius(Hero);
 		const float D = Away.Size();
 		if (D < Need)
@@ -757,10 +757,10 @@ void ABSCrapaud::ShoveHeroesOut()
 			const FVector Dir = D > 1.f ? Away / D : Forward();
 			Hero->AddActorWorldOffset(Dir * (Need - D + 5.f), true);
 			// Bloqué par un mur : sorti par le côté de l'arène (vers son centre), jamais laissé dans le corps du boss.
-			const FVector Still = Flat(Hero->GetActorLocation() - GetActorLocation());
+			const FVector Still = CrpFlat(Hero->GetActorLocation() - GetActorLocation());
 			if (Still.Size() < Need)
 			{
-				FVector Side = Flat(ArenaCenter - GetActorLocation()).GetSafeNormal();
+				FVector Side = CrpFlat(ArenaCenter - GetActorLocation()).GetSafeNormal();
 				if (Side.IsNearlyZero())
 				{
 					Side = -Dir;

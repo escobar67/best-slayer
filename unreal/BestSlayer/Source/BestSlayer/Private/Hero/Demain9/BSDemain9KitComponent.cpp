@@ -1004,6 +1004,7 @@ float UBSDemain9KitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	{
 		FBSHeroHurtInfo Info;
 		Info.Taken = R.Taken;
+		Info.bLanded = R.bLanded;
 		Info.bEvaded = R.bEvaded;
 		Info.bReadDodge = R.bReadDodge;
 		Info.bKeptAttack = R.bKeptAttack;

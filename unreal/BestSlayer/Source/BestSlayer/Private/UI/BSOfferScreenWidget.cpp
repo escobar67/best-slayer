@@ -1,4 +1,5 @@
 #include "UI/BSOfferScreenWidget.h"
+#include "Audio/BSAudioSubsystem.h"
 
 #include "BSHudPaint.h"
 #include "BestSlayer.h"
@@ -200,6 +201,7 @@ void UBSOfferScreenWidget::Move(int32 Step)
 	if (Queue.MoveSelection(Step) != Before)
 	{
 		BP_OnSelectionMoved(Queue.Selected());
+		UBSAudioSubsystem::Cue(this, TEXT("ui.card_hover"), FVector::ZeroVector, FString(), false, false);
 	}
 }
 
@@ -231,6 +233,7 @@ void UBSOfferScreenWidget::TryChoose(int32 Index)
 	ExitChosen = Chosen;
 	ExitAge = 0.f;
 	BP_OnCardChosen(Chosen, BSOfferMath::RarityRank(ExitCards[Chosen].Rarity));
+	UBSAudioSubsystem::Cue(this, TEXT("ui.card_pick"), FVector::ZeroVector, FString(), false, false);
 	OnCardChosen.Broadcast(ExitCards[Chosen].Id, Chosen);
 }
 
@@ -253,6 +256,8 @@ void UBSOfferScreenWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 	{
 		bShownEventSent = true;
 		BP_OnOfferShown(BSOfferMath::RarityRank(BSOfferMath::BestRarity(Queue.GetCards())));
+		UBSAudioSubsystem::Cue(this, TEXT("ui.offer_open"), FVector::ZeroVector, FString(), false, false);
+		if (const int32 Best = BSOfferMath::RarityRank(BSOfferMath::BestRarity(Queue.GetCards())); Best >= 3) { UBSAudioSubsystem::Cue(this, Best >= 4 ? TEXT("ui.rarity_flash_high") : TEXT("ui.rarity_flash"), FVector::ZeroVector, FString(), false, false); }
 	}
 	if (Queue.IsUnlocked() && !bUnlockSent)
 	{
@@ -430,6 +435,7 @@ FReply UBSOfferScreenWidget::NativeOnMouseMove(const FGeometry& InGeometry, cons
 		{
 			Queue.SetSelected(At);
 			BP_OnSelectionMoved(At);
+			UBSAudioSubsystem::Cue(this, TEXT("ui.card_hover"), FVector::ZeroVector, FString(), false, false);
 		}
 	}
 	return FReply::Handled();

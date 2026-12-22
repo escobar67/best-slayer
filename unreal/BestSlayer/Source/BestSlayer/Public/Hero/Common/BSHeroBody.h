@@ -4,6 +4,7 @@
 #include "Combat/BSCombatConfig.h"
 #include "Combat/BSDashModel.h"
 #include "Combat/BSHeroCombat.h"
+#include "Hero/Common/BSHeroHurtHooks.h"
 
 class FBSFlatJson;
 
@@ -88,6 +89,15 @@ struct BESTSLAYER_API FBSHeroHurtResult : public FBSHurtResult
 	bool bFromProjectile = false;
 	/** Encaissé sans réaction (bAbsorbNoReaction). */
 	bool bAbsorbed = false;
+	/** Le coup a porté (ni esquivé, ni annulé par l'armure), même si un bouclier a tout absorbé (Taken = 0). */
+	bool bLanded = false;
+	/** Un modificateur a annulé la mort (PreventHeroDeath) : le coup s'arrête là, sans réaction. */
+	bool bDeathPrevented = false;
+	/** Dégâts entiers après l'armure, avant les modificateurs (`final` de Combat.apply) : ce que voit l'ennemi. */
+	int32 AfterArmor = 0;
+	/** Dégâts après armure et modificateurs, avant d'être bornés par les PV ; sans modificateur, égal à Taken (qui est son
+	 *  arrondi au supérieur). C'est la valeur qui charge la jauge d'ultime. */
+	float Damage = 0.f;
 };
 
 /** Mémoire d'une touche (F7) : un appui reste valable N ticks. */
@@ -110,6 +120,8 @@ public:
 	const FBSHeroBodyConfig& GetConfig() const { return Config; }
 	/** Réapparition : PV pleins, timers à zéro. */
 	void Reset();
+	/** Réapparition (`hero_life.gd > respawn`) : Reset, part de PV (≥ 1 = pleins, sinon 0,01 au moins), invulnérabilité. */
+	void Revive(float InvulnerabilitySeconds, float HealthRatio = 1.f);
 
 	/**
 	 * Début du tick (`hero_tick.gd`) : recul en attente, contact au sol, compteurs (recharge du dash, invulnérabilité,
@@ -160,6 +172,17 @@ public:
 	// --- Coups reçus ---
 	/** `hero_hurt.gd > on_damage` : mêmes règles et mêmes nombres que FBSHeroCombat::ReceiveHit. */
 	FBSHeroHurtResult ReceiveHit(const FBSHeroIncomingHit& Hit, const FBSHeroHitContext& Ctx);
+	/**
+	 * Branche un modificateur de coup reçu (objet, carte, augment : IBSHeroHurtHook). Sans modificateur, ReceiveHit ne
+	 * change en rien. Il reste branché après une réapparition ; à retirer avant sa destruction.
+	 */
+	void AddHurtHook(IBSHeroHurtHook* Hook, int32 Order = 0) { HurtHooks.Add(Hook, Order); }
+	void RemoveHurtHook(IBSHeroHurtHook* Hook) { HurtHooks.Remove(Hook); }
+	/**
+	 * À appeler depuis PreventHeroDeath : HealthLeft PV (1 au moins, sans dépasser le maximum) et une invulnérabilité de
+	 * InvulnerabilitySeconds, qui ne raccourcit jamais celle en cours.
+	 */
+	void SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds);
 	/** Invulnérable par le corps seul : dash, juste après un coup reçu, mort. */
 	bool IsInvulnerable() const { return Dash.IsDashing() || HurtTicks > 0 || bDead; }
 	bool IsDead() const { return bDead; }
@@ -193,8 +216,12 @@ public:
 	void MarkJumped() { bJumpedSinceFloor = true; }
 
 private:
+	/** Coup porté avec au moins un modificateur branché ; faux si le coup s'arrête là (mort annulée ou déjà rendue). */
+	bool ApplyHookedDamage(const FBSHeroIncomingHit& Hit, int32 AfterArmor, FBSHeroHurtResult& R);
+
 	FBSHeroBodyConfig Config;
 	FBSDashModel Dash;
+	FBSHeroHurtHooks HurtHooks;
 	float Health = 0.f;
 	bool bDead = false;
 	int32 HurtTicks = 0;

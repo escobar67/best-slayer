@@ -92,6 +92,16 @@ void FBSHeroBody::Reset()
 	SkillBuffer = FBSInputBuffer();
 }
 
+void FBSHeroBody::Revive(float InvulnerabilitySeconds, float HealthRatio)
+{
+	Reset();
+	if (HealthRatio < 1.f)
+	{
+		Health = Config.MaxHealth * FMath::Max(HealthRatio, 0.01f);
+	}
+	GrantIframes(SecondsToCooldownTicks(InvulnerabilitySeconds));
+}
+
 FVector FBSHeroBody::BeginTick(const FVector& Velocity, bool bGrounded, bool& bOutOverrideZ)
 {
 	FVector V = Velocity;
@@ -244,6 +254,34 @@ void FBSHeroBody::SetMaxHealth(float Value, bool bKeepRatio)
 	}
 }
 
+void FBSHeroBody::SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds)
+{
+	if (bDead)
+	{
+		return;
+	}
+	HurtHooks.Survive(Health, HealthLeft, Config.MaxHealth);
+	GrantIframes(SecondsToCooldownTicks(InvulnerabilitySeconds));
+}
+
+bool FBSHeroBody::ApplyHookedDamage(const FBSHeroIncomingHit& Hit, int32 AfterArmor, FBSHeroHurtResult& R)
+{
+	FBSHeroHurtView View;
+	View.SourceId = Hit.SourceId;
+	View.bFromProjectile = Hit.bFromProjectile;
+	View.bSoft = Hit.bSoft;
+	View.bPhysical = Hit.bPhysical;
+	View.From = Hit.From;
+	View.HeroPosition = Hit.HeroPosition;
+	View.RawDamage = Hit.Damage;
+	View.AfterArmor = AfterArmor;
+	const EBSHeroHurtOutcome Outcome = HurtHooks.Resolve(View, Health, bDead);
+	R.Damage = View.Damage;
+	R.Taken = FMath::CeilToInt(View.Damage);
+	R.bDeathPrevented = Outcome == EBSHeroHurtOutcome::DeathPrevented;
+	return Outcome == EBSHeroHurtOutcome::Landed;
+}
+
 FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const FBSHeroHitContext& Ctx)
 {
 	FBSHeroHurtResult R;
@@ -277,9 +315,19 @@ FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const F
 	{
 		return R;
 	}
-	R.Taken = Final;
+	R.bLanded = true;
 	R.bSoft = Hit.bSoft;
-	Health = FMath::Max(Health - static_cast<float>(Final), 0.f);
+	R.Damage = static_cast<float>(Final);
+	R.Taken = Final;
+	R.AfterArmor = Final;
+	if (HurtHooks.IsEmpty())
+	{
+		Health = FMath::Max(Health - R.Damage, 0.f);
+	}
+	else if (!ApplyHookedDamage(Hit, Final, R))
+	{
+		return R;
+	}
 
 	if (Hit.bSoft)
 	{
@@ -294,7 +342,7 @@ FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const F
 	}
 	else if (Ctx.bAttacking && !Hit.bInterrupts)
 	{
-		HurtTicks = Config.HurtIframesTicks;
+		GrantIframes(Config.HurtIframesTicks);
 		R.bKeptAttack = true;
 		R.Trauma = Config.ShakeHurt * FBSHeroCombat::SuperArmorTraumaFactor;
 	}
@@ -306,12 +354,13 @@ FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const F
 		const FVector Dir = bKnockHasDir ? Flat.GetSafeNormal() : FVector(0, 0, 0);
 		KnockVelocity = FVector(Dir.X * Speed, Dir.Y * Speed, FBSHeroCombat::HurtHopSpeed);
 		bKnockPending = true;
-		HurtTicks = Config.HurtIframesTicks;
+		GrantIframes(Config.HurtIframesTicks);
 		StaggerTicks = FMath::Max(StaggerTicks, Config.HurtStaggerTicks);
 		R.bCancelledAttack = Ctx.bAttacking;
 		R.bStaggered = true;
 		R.Trauma = Config.ShakeHurt;
 		R.HitstopMs = Config.HitstopHurtMs;
+		R.Knockback = Hit.Knockback;
 	}
 	if (Health <= 0.f)
 	{

@@ -2,8 +2,6 @@
 
 namespace
 {
-	using namespace FBSSevereConstants;
-
 	constexpr float CrescentTau = 2.f * PI;
 
 	FVector CrescentLerp(const FVector& A, const FVector& B, float T)
@@ -103,6 +101,7 @@ void FBSSevereCrescents::Configure(const FBSSevereConfig& InConfig)
 	bSplitPending = false;
 	bConeActive = false;
 	ClockTime = 0.f;
+	Lift = Config.HoverHeight;
 	SetExtraFragments(0);
 }
 
@@ -115,10 +114,11 @@ void FBSSevereCrescents::SetBody(const FVector& Feet, float YawDeg)
 void FBSSevereCrescents::SetExtraFragments(int32 Extra)
 {
 	const int32 Wanted = 2 + FMath::Max(Extra, 0);
-	if (Wanted != Fragments.Num())
+	if (Wanted == Fragments.Num())
 	{
-		Reset();
+		return; // une autre stat a changé : les croissants en vol gardent leur course
 	}
+	Reset();
 	while (Fragments.Num() > Wanted)
 	{
 		Fragments.RemoveAt(Fragments.Num() - 1);
@@ -130,7 +130,11 @@ void FBSSevereCrescents::SetExtraFragments(int32 Extra)
 		Fragments.Add(F);
 	}
 	AssignVolleys();
-	// Comme Godot : chaque appel replace les croissants sur la chaîne
+	SnapToOrbit();
+}
+
+void FBSSevereCrescents::SnapToOrbit()
+{
 	for (FFragment& F : Fragments)
 	{
 		F.Pos = OrbitPosition(F);
@@ -192,7 +196,7 @@ void FBSSevereCrescents::Reserve(float Duration)
 	{
 		if (F.Phase == EPhase::Outbound || F.Phase == EPhase::Parked)
 		{
-			F.Hold = FMath::Max(F.Hold, Duration + ReserveMargin);
+			F.Hold = FMath::Max(F.Hold, Duration + FBSSevereConstants::ReserveMargin);
 		}
 	}
 }
@@ -222,26 +226,26 @@ bool FBSSevereCrescents::Cast(int32 Step, const FVector& Direction)
 		return false;
 	}
 	FFragment& F = *Next;
-	const FVector AimOrigin = BodyFeet + FVector(0, 0, CastOriginHeight);
+	const FVector AimOrigin = BodyFeet + FVector(0, 0, FBSSevereConstants::CastOriginHeight);
 	const float Rank = static_cast<float>(F.Rank);
 	// Le lancer suit le viseur en hauteur : écart latéral à plat, arrivée jamais sous le sol
 	const FVector Lateral = CrescentRightOf(Direction).GetSafeNormal() * F.Side;
-	const float Spread = CastSpreadBase + CastSpreadPerRank * Rank;
-	const FVector Finish = ClampAboveFloor(AimOrigin, Direction, Config.Range - CastReachLossPerRank * Rank, BodyFeet.Z,
+	const float Spread = FBSSevereConstants::CastSpreadBase + FBSSevereConstants::CastSpreadPerRank * Rank;
+	const FVector Finish = ClampAboveFloor(AimOrigin, Direction, Config.Range - FBSSevereConstants::CastReachLossPerRank * Rank, BodyFeet.Z,
 		Config.FloorClearance) + Lateral * Spread;
 	Trajectory(F, EPhase::Outbound, F.Pos,
-		AimOrigin + Direction * CastControlForward + Lateral * (CastControlLateral + CastControlLateralPerRank * Rank), Finish);
+		AimOrigin + Direction * FBSSevereConstants::CastControlForward + Lateral * (FBSSevereConstants::CastControlLateral + FBSSevereConstants::CastControlLateralPerRank * Rank), Finish);
 	F.Step = Step;
 	F.Direction = Direction;
 	F.Hold = Config.HoldTime;
 	F.Hits.Reset();
-	Reserve(F.Hold - ReserveMargin);
+	Reserve(F.Hold - FBSSevereConstants::ReserveMargin);
 	return true;
 }
 
 void FBSSevereCrescents::Slam(const FVector& Ground, float Duration)
 {
-	SlamTime = FMath::Max(Duration, SlamMinTime);
+	SlamTime = FMath::Max(Duration, FBSSevereConstants::SlamMinTime);
 	const float Yaw = FMath::DegreesToRadians(BodyYawDeg);
 	const FVector Right(-FMath::Sin(Yaw), FMath::Cos(Yaw), 0.0);
 	for (FFragment& F : Fragments)
@@ -251,9 +255,9 @@ void FBSSevereCrescents::Slam(const FVector& Ground, float Duration)
 			continue;
 		}
 		const FVector Start = F.Pos;
-		const FVector Finish = Ground + Right * (F.Side * (SlamSpreadBase + SlamSpreadPerRank * static_cast<float>(F.Rank)))
-			+ FVector(0, 0, SlamLandHeight);
-		Trajectory(F, EPhase::Slam, Start, Start + FVector(0, 0, SlamArcHeight) + Right * (F.Side * SlamControlLateral), Finish);
+		const FVector Finish = Ground + Right * (F.Side * (FBSSevereConstants::SlamSpreadBase + FBSSevereConstants::SlamSpreadPerRank * static_cast<float>(F.Rank)))
+			+ FVector(0, 0, FBSSevereConstants::SlamLandHeight);
+		Trajectory(F, EPhase::Slam, Start, Start + FVector(0, 0, FBSSevereConstants::SlamArcHeight) + Right * (F.Side * FBSSevereConstants::SlamControlLateral), Finish);
 	}
 }
 
@@ -276,11 +280,11 @@ void FBSSevereCrescents::ReleaseUltimate(const FVector& Dir, float Distance, flo
 	for (FFragment& F : Fragments)
 	{
 		const FVector Start = F.Pos;
-		const float Fan = -UltimateFan + 2.f * UltimateFan * (static_cast<float>(F.Slot) / Last);
+		const float Fan = -FBSSevereConstants::UltimateFan + 2.f * FBSSevereConstants::UltimateFan * (static_cast<float>(F.Slot) / Last);
 		// Godot : rotated(UP, −fan × demi-angle) ; un angle Godot positif tourne à gauche, donc lacet Unreal +fan × demi-angle
 		const FVector Spread = CrescentRotateYaw(Dir, Fan * HalfAngleDeg);
-		const FVector Finish = World.ClipPath(Start, Origin + FVector(0, 0, UltimateFinishHeight) + Spread * Distance);
-		Trajectory(F, EPhase::Ultimate, Start, CrescentLerp(Start, Finish, 0.5f) + FVector(0, 0, UltimateArcHeight), Finish);
+		const FVector Finish = World.ClipPath(Start, Origin + FVector(0, 0, FBSSevereConstants::UltimateFinishHeight) + Spread * Distance);
+		Trajectory(F, EPhase::Ultimate, Start, CrescentLerp(Start, Finish, 0.5f) + FVector(0, 0, FBSSevereConstants::UltimateArcHeight), Finish);
 	}
 }
 
@@ -323,9 +327,17 @@ void FBSSevereCrescents::Reset()
 	}
 }
 
+void FBSSevereCrescents::UpdateLift(float Dt, bool bDead)
+{
+	// `roster_animator.gd` : le modèle flotte et se balance, il se pose à la mort ; ses croissants le suivent
+	const float LiftTarget = bDead ? 0.f : Config.HoverHeight + FMath::Sin(ClockTime * FBSSevereConstants::HoverBobSpeed) * Config.HoverBob;
+	Lift += (LiftTarget - Lift) * (1.f - FMath::Exp(-FBSSevereConstants::HoverFollow * Dt));
+}
+
 void FBSSevereCrescents::Tick(float Dt, IBSHeroWorld& World, IBSSevereCrescentHandler& Handler)
 {
 	ClockTime += Dt;
+	UpdateLift(Dt, false);
 	if (bConeActive)
 	{
 		TickCone(Dt, World, Handler);
@@ -381,12 +393,12 @@ void FBSSevereCrescents::Tick(float Dt, IBSHeroWorld& World, IBSSevereCrescentHa
 		case EPhase::Charging:
 		{
 			const float E = F.Elapsed;
-			const float Spin = E * (ChargeSpinBase + E * ChargeSpinAccel);
+			const float Spin = E * (FBSSevereConstants::ChargeSpinBase + E * FBSSevereConstants::ChargeSpinAccel);
 			// Repère Godot du modèle : RIGHT × cos + UP × sin, devant elle à hauteur de poitrine
 			const FVector Offset(FMath::Cos(Spin), FMath::Sin(Spin), 0.0);
-			const FVector Local = FVector(0.0, ChargeHeight, -ChargeForward) + Offset * (F.Side * ChargeRadius);
-			const FVector Dest = ModelToWorld(Local, BodyFeet, BodyYawDeg);
-			F.Pos = CrescentLerp(F.Start, Dest, FMath::Min(E / ChargeGatherTime, 1.f));
+			const FVector Local = FVector(0.0, FBSSevereConstants::ChargeHeight, -FBSSevereConstants::ChargeForward) + Offset * (F.Side * FBSSevereConstants::ChargeRadius);
+			const FVector Dest = ModelToWorld(Local, ModelFeet(), BodyYawDeg);
+			F.Pos = CrescentLerp(F.Start, Dest, FMath::Min(E / FBSSevereConstants::ChargeGatherTime, 1.f));
 			break;
 		}
 		case EPhase::Ultimate:
@@ -431,7 +443,7 @@ void FBSSevereCrescents::TickCone(float Dt, IBSHeroWorld& World, IBSSevereCresce
 	const float Reach = ConeDistance * Progress;
 	TArray<uint64> Enemies;
 	World.QueryWedge(ConeOrigin, ConeDirection, Reach, ConeHalfAngleDeg, Enemies);
-	const FVector Eye = ConeOrigin + FVector(0, 0, TargetAimHeight);
+	const FVector Eye = ConeOrigin + FVector(0, 0, FBSSevereConstants::TargetAimHeight);
 	for (const uint64 Enemy : Enemies)
 	{
 		FVector Feet;
@@ -439,10 +451,10 @@ void FBSSevereCrescents::TickCone(float Dt, IBSHeroWorld& World, IBSSevereCresce
 		{
 			continue;
 		}
-		const FVector Target = Feet + FVector(0, 0, TargetAimHeight);
+		const FVector Target = Feet + FVector(0, 0, FBSSevereConstants::TargetAimHeight);
 		if (CrescentNearlySame(World.ClipPath(Eye, Target), Target) && CrescentRegister(ConeHits, Enemy))
 		{
-			Handler.OnCrescentHit(Enemy, UltimateHit, ConeOrigin - ConeDirection * ConeKnockbackBack);
+			Handler.OnCrescentHit(Enemy, UltimateHit, ConeOrigin - ConeDirection * FBSSevereConstants::ConeKnockbackBack);
 		}
 	}
 	if (Progress >= 1.f)
@@ -462,8 +474,8 @@ void FBSSevereCrescents::StartSplit(IBSSevereCrescentHandler& Handler)
 		const FVector Start = F.Pos;
 		Center += Start / N;
 		const FVector Lateral = CrescentRightOf(F.Direction) * F.Side;
-		const FVector Finish = Start + Lateral * Config.SplitWidth + F.Direction * SplitForward;
-		Trajectory(F, EPhase::Split, Start, Start + F.Direction * SplitControlForward + Lateral * SplitControlLateral, Finish);
+		const FVector Finish = Start + Lateral * Config.SplitWidth + F.Direction * FBSSevereConstants::SplitForward;
+		Trajectory(F, EPhase::Split, Start, Start + F.Direction * FBSSevereConstants::SplitControlForward + Lateral * FBSSevereConstants::SplitControlLateral, Finish);
 	}
 	Handler.OnCrescentSplit(Center);
 }
@@ -477,7 +489,7 @@ bool FBSSevereCrescents::Advance(FFragment& F, float Duration, int32 Step, TArra
 	const FVector Next = World.ClipPath(Previous, Desired);
 	F.Pos = Next;
 	TArray<uint64> Found;
-	World.QuerySweep(Previous, Next, CrescentSweepRadius, Found);
+	World.QuerySweep(Previous, Next, FBSSevereConstants::CrescentSweepRadius, Found);
 	for (const uint64 Enemy : Found)
 	{
 		FVector Feet;
@@ -485,7 +497,7 @@ bool FBSSevereCrescents::Advance(FFragment& F, float Duration, int32 Step, TArra
 		{
 			continue;
 		}
-		const FVector Target = Feet + FVector(0, 0, TargetAimHeight);
+		const FVector Target = Feet + FVector(0, 0, FBSSevereConstants::TargetAimHeight);
 		if (CrescentNearlySame(World.ClipPath(Previous, Target), Target) && CrescentRegister(Hits, Enemy))
 		{
 			Handler.OnCrescentHit(Enemy, Step, Previous);
@@ -494,7 +506,7 @@ bool FBSSevereCrescents::Advance(FFragment& F, float Duration, int32 Step, TArra
 	if ((Previous - Next).SizeSquared() > 0.001)
 	{
 		Found.Reset();
-		World.QueryProjectiles(Previous, Next, CrescentSweepRadius, Found);
+		World.QueryProjectiles(Previous, Next, FBSSevereConstants::CrescentSweepRadius, Found);
 		const FVector Out = (Next - Previous).GetSafeNormal();
 		for (const uint64 Orb : Found)
 		{
@@ -511,7 +523,7 @@ void FBSSevereCrescents::BeginReturn(FFragment& F)
 {
 	const FVector Start = F.Pos;
 	const FVector Finish = OrbitPosition(F);
-	Trajectory(F, EPhase::Returning, Start, CrescentLerp(Start, Finish, 0.5f) + FVector(0, 0, ReturnArcHeight), Finish);
+	Trajectory(F, EPhase::Returning, Start, CrescentLerp(Start, Finish, 0.5f) + FVector(0, 0, FBSSevereConstants::ReturnArcHeight), Finish);
 }
 
 void FBSSevereCrescents::Trajectory(FFragment& F, EPhase Phase, const FVector& Start, const FVector& Control, const FVector& Finish)
@@ -525,7 +537,7 @@ void FBSSevereCrescents::Trajectory(FFragment& F, EPhase Phase, const FVector& S
 
 FVector FBSSevereCrescents::OrbitPosition(const FFragment& F, float Ahead) const
 {
-	return ModelToWorld(OrbitPointGodot(Config.Orbit, ClockTime + Ahead, F.Slot, Fragments.Num()), BodyFeet, BodyYawDeg);
+	return ModelToWorld(OrbitPointGodot(Config.Orbit, ClockTime + Ahead, F.Slot, Fragments.Num()), ModelFeet(), BodyYawDeg);
 }
 
 FVector FBSSevereCrescents::OrbitPointGodot(const FBSSevereOrbit& Orbit, float Time, int32 Slot, int32 Total)

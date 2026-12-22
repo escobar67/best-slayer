@@ -643,6 +643,15 @@ bool FBSGameDataLoader::LoadAll(const FString& DataDir, FBSGameData& OutData, TA
 	if (const TSharedPtr<FJsonObject> Feedback = ReadJsonFile(DataDir / TEXT("feedback.json"), OutErrors))
 	{
 		ParseFeedback(Feedback, OutData.Feedback, OutErrors);
+		const TSharedPtr<FJsonObject>* Fight = nullptr;
+		if (Feedback->TryGetObjectField(TEXT("boss_fight_camera"), Fight) && Fight)
+		{
+			ReadOptionalBool(*Fight, TEXT("enabled"), OutData.Camera.bBossFight);
+			ReadOptionalNumber(*Fight, TEXT("extra_distance"), OutData.Camera.BossFightExtraDistance);
+			ReadOptionalNumber(*Fight, TEXT("fov_add_deg"), OutData.Camera.BossFightFovAddDeg);
+			ReadOptionalNumber(*Fight, TEXT("range_m"), OutData.Camera.BossFightRangeM);
+			ReadOptionalNumber(*Fight, TEXT("k"), OutData.Camera.BossFightK);
+		}
 	}
 
 	if (const TSharedPtr<FJsonObject> Waves = ReadJsonFile(DataDir / TEXT("arena_waves.json"), OutErrors))

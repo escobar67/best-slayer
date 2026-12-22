@@ -6,7 +6,7 @@ namespace
 {
 	constexpr float CrapaudPi = 3.1415926535897932f;
 
-	FVector Ground(const FVector& V) { return FVector(V.X, V.Y, 0.0); }
+	FVector CrpGround(const FVector& V) { return FVector(V.X, V.Y, 0.0); }
 }
 
 // --- Laser verrouillé (laser_lock.gd) ------------------------------------------------------------------------------
@@ -33,16 +33,16 @@ float BSLaserLock::DodgeWindow(float Windup, float LockTime)
 
 FVector BSLaserLock::Follow(const FVector& Current, const FVector& Target, float Dt, float FollowSpeed)
 {
-	const FVector From = Ground(Current);
-	const FVector Off = Ground(Target) - From;
+	const FVector From = CrpGround(Current);
+	const FVector Off = CrpGround(Target) - From;
 	const double Step = static_cast<double>(FMath::Max(FollowSpeed * Dt, 0.f));
 	const double Dist = Off.Size();
-	return Dist <= Step || Dist < 1e-9 ? Ground(Target) : From + Off / Dist * Step;
+	return Dist <= Step || Dist < 1e-9 ? CrpGround(Target) : From + Off / Dist * Step;
 }
 
 FVector BSLaserLock::AimDir(const FVector& BossPos, const FVector& Point, const FVector& Fallback, float MinDist)
 {
-	const FVector Off = Ground(Point - BossPos);
+	const FVector Off = CrpGround(Point - BossPos);
 	return Off.Size() > MinDist ? Off.GetSafeNormal() : Fallback;
 }
 
@@ -53,13 +53,13 @@ float BSLaserLock::BeamLength(float Wall, float MaxLength)
 
 bool BSLaserLock::Hits(const FVector& BossPos, const FVector& Dir, float Length, const FVector& HeroPos, float Front, float Width)
 {
-	const FVector D = Ground(Dir);
+	const FVector D = CrpGround(Dir);
 	if (D.Size() < 0.01)
 	{
 		return false;
 	}
 	const FVector N = D.GetSafeNormal();
-	const FVector Rel = Ground(HeroPos - BossPos);
+	const FVector Rel = CrpGround(HeroPos - BossPos);
 	const double Along = FVector::DotProduct(Rel, N);
 	const double Lateral = FMath::Abs(Rel.X * N.Y - Rel.Y * N.X);
 	return Along >= Front && Along <= Length && Lateral <= Width * 0.5;
@@ -73,7 +73,7 @@ bool BSLaserLock::CanHit(float LastT, float Now, float Tick)
 FVector BSLaserLock::PushDir(const FVector& BossPos, const FVector& Dir, const FVector& HeroPos)
 {
 	const FVector Side = FVector(-Dir.Y, Dir.X, 0.0).GetSafeNormal();
-	const FVector Rel = Ground(HeroPos - BossPos);
+	const FVector Rel = CrpGround(HeroPos - BossPos);
 	return FVector::DotProduct(Rel, Side) >= 0.0 ? Side : -Side;
 }
 
@@ -124,7 +124,7 @@ int32 BSCrapaudMath::GulpOrbs(int32 Puddles, int32 PerOrb, int32 Least, int32 Mo
 FVector BSCrapaudMath::FanDir(const FVector& Aim, float Spread, int32 I, int32 Count)
 {
 	const float A = Spread * (static_cast<float>(I) - static_cast<float>(Count - 1) * 0.5f);
-	const FVector D = Ground(Aim).GetSafeNormal();
+	const FVector D = CrpGround(Aim).GetSafeNormal();
 	const double C = FMath::Cos(A);
 	const double S = FMath::Sin(A);
 	return FVector(D.X * C - D.Y * S, D.X * S + D.Y * C, 0.0);
@@ -132,7 +132,7 @@ FVector BSCrapaudMath::FanDir(const FVector& Aim, float Spread, int32 I, int32 C
 
 FVector BSCrapaudMath::PullStep(const FVector& BossPos, const FVector& HeroPos, float Dt, float Stop, float Radius, float Speed)
 {
-	const FVector To = Ground(BossPos - HeroPos);
+	const FVector To = CrpGround(BossPos - HeroPos);
 	const double D = To.Size();
 	if (D <= Stop || D > Radius)
 	{
@@ -143,13 +143,13 @@ FVector BSCrapaudMath::PullStep(const FVector& BossPos, const FVector& HeroPos, 
 
 bool BSCrapaudMath::IsFrontHit(const FVector& BossForward, const FVector& BossPos, const FVector& Origin, float MinDist)
 {
-	const FVector From = Ground(Origin - BossPos);
-	return From.Size() > MinDist && FVector::DotProduct(Ground(BossForward), From.GetSafeNormal()) > 0.0;
+	const FVector From = CrpGround(Origin - BossPos);
+	return From.Size() > MinDist && FVector::DotProduct(CrpGround(BossForward), From.GetSafeNormal()) > 0.0;
 }
 
 FVector BSCrapaudMath::IdleMove(const FVector& ToTarget, float Dist, float KeepMin, float KeepMax, float Speed)
 {
-	const FVector Dir = Ground(ToTarget) / FMath::Max(static_cast<double>(Dist), 0.01);
+	const FVector Dir = CrpGround(ToTarget) / FMath::Max(static_cast<double>(Dist), 0.01);
 	if (Dist < KeepMin)
 	{
 		return -Dir * Speed;
@@ -170,7 +170,7 @@ FVector BSCrapaudMath::FarPoint(const FVector& ArenaCenter, float StartRad, int3
 	for (const FVector& Dir : StarDirs(StartRad, Points))
 	{
 		const FVector P = ArenaCenter + Dir * Radius;
-		const double D = bHasTarget ? Ground(P - Target).Size() : 0.0;
+		const double D = bHasTarget ? CrpGround(P - Target).Size() : 0.0;
 		if (D > BestDist)
 		{
 			BestDist = D;

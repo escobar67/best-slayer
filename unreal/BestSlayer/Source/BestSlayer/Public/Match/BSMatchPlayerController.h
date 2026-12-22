@@ -1,0 +1,120 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/PlayerController.h"
+#include "InputActionValue.h"
+#include "BSMatchPlayerController.generated.h"
+
+class ABSMatchDirector;
+class UBSMatchHeroRig;
+class UInputAction;
+class UInputMappingContext;
+
+/**
+ * Commandes d'une partie, pour les quatre héros (touches de settings_model.gd). Clavier : ZQSD, souris, Espace, Maj, clic
+ * gauche, clic droit (compétence), E (ultime), F (interagir), 1 à 3 (étal), Entrée (rejouer). Manette : sticks, A saut,
+ * RB ou B dash, RT attaque, LT compétence, Y ultime, X interagir, croix pour l'étal, Start pour la pause.
+ *
+ * Pause : Échap ou P. Menu de départ et fin de partie partagent le même choix : gauche et droite pour le héros, haut et bas
+ * pour le boss, Entrée (ou Start) pour jouer, Retour arrière deux fois pour quitter. En pause, Entrée
+ * ou croix haut, deux fois, revient au menu de départ.
+ */
+UCLASS()
+class BESTSLAYER_API ABSMatchPlayerController : public APlayerController
+{
+	GENERATED_BODY()
+
+public:
+	virtual void PlayerTick(float DeltaTime) override;
+	/** Dernière entrée venue d'une manette : le HUD montre ses boutons. */
+	bool IsOnGamepad() const { return bGamepad; }
+	ABSMatchDirector* FindDirector() const;
+
+	/** Choix du héros et du boss affiché : au départ, en fin de partie, ou si la partie n'a pas pu démarrer. */
+	bool IsChoosing() const;
+	/** Menu de départ : la partie n'a pas commencé. */
+	bool IsAtStart() const { return bStartMenu; }
+	bool IsHalted() const { return bHalted; }
+	/** Ordre à confirmer d'un second appui, 3 s au plus. */
+	enum class EConfirm : uint8 { None, Quit, NewGame };
+	EConfirm GetPendingConfirm() const;
+	const FString& GetChosenHero() const { return ChosenHero; }
+	const FString& GetChosenBoss() const { return ChosenBoss; }
+
+	/** Relance la partie (console). */
+	UFUNCTION(Exec) void BSMatchRestart();
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void SetupInputComponent() override;
+
+private:
+	void BuildInput();
+	void AddLook(float YawDeg, float PitchDeg);
+	UBSMatchHeroRig* Rig() const;
+	void Buy(int32 Index);
+	void SetHalted(bool bOn);
+	void Launch();
+	void ReleaseHero();
+	/** Vrai au second appui ; le premier arme seulement. */
+	bool Confirm(EConfirm What);
+	void NewGameFromPause();
+	void PlayTick();
+	/** Clavier ou manette, d'après la dernière touche : les touches affichées suivent. */
+	void WatchDevice();
+	void OnAttackHold(const FInputActionValue& Value);
+	/** Écran des cartes ouvert ou fermé : aucune touche tenue ne doit survivre au changement. */
+	UFUNCTION() void HandleOfferOpen(bool bOpen);
+	void OnBossBack(const FInputActionValue& Value);
+	void OnPause(const FInputActionValue& Value);
+	void OnStart(const FInputActionValue& Value);
+	void OnQuit(const FInputActionValue& Value);
+
+	void OnMove(const FInputActionValue& Value);
+	void OnMoveStop(const FInputActionValue& Value);
+	void OnLookMouse(const FInputActionValue& Value);
+	void OnLookStick(const FInputActionValue& Value);
+	void OnLookStickStop(const FInputActionValue& Value);
+	void OnAttack(const FInputActionValue& Value);
+	void OnAttackStop(const FInputActionValue& Value);
+	void OnJump(const FInputActionValue& Value);
+	void OnDash(const FInputActionValue& Value);
+	void OnSkill(const FInputActionValue& Value);
+	void OnUltimate(const FInputActionValue& Value);
+	void OnInteract(const FInputActionValue& Value);
+	void OnBuyFirst(const FInputActionValue& Value);
+	void OnBuySecond(const FInputActionValue& Value);
+	void OnBuyThird(const FInputActionValue& Value);
+	void OnRestart(const FInputActionValue& Value);
+
+	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Mapping;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> MoveAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> LookMouseAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> LookStickAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> AttackAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> JumpAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> DashAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> SkillAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> UltimateAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> InteractAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> BuyFirstAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> BuySecondAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> BuyThirdAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> RestartAction;
+
+	UPROPERTY(Transient) TObjectPtr<UInputAction> BossBackAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> PauseAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> StartAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> QuitAction;
+
+	bool bStartMenu = false;
+	EConfirm Armed = EConfirm::None;
+	double ArmedAt = 0.0;
+	bool bHalted = false;
+	bool bOfferBound = false;
+	FString ChosenHero;
+	FString ChosenBoss;
+	FVector2D MoveValue = FVector2D::ZeroVector;
+	FVector2D StickLook = FVector2D::ZeroVector;
+	bool bGamepad = false;
+};

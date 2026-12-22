@@ -1,0 +1,430 @@
+#include "Presentation/BSCombatFx.h"
+
+#include "../UI/BSHudPaint.h"
+#include "BestSlayer.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
+#include "Bosses/BSBossBase.h"
+#include "Combat/BSHeroCombat.h"
+#include "Combat/BSHeroCombatComponent.h"
+#include "Combat/BSHittable.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/DecalComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Data/BSGameDataSubsystem.h"
+#include "Enemies/BSEnemyBase.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "Hero/BSHeroCharacter.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Presentation/BSPresentationData.h"
+#include "ProceduralMeshComponent.h"
+
+namespace BSCombatFxActor
+{
+	/** Demi-hauteur et rayon du corps d'un personnage (cm). */
+	void BodyOf(const AActor* Actor, float& OutRadius, float& OutHalf)
+	{
+		OutRadius = 40.f;
+		OutHalf = 90.f;
+		if (const ACharacter* Ch = Cast<ACharacter>(Actor))
+		{
+			OutRadius = Ch->GetCapsuleComponent()->GetScaledCapsuleRadius();
+			OutHalf = Ch->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		}
+	}
+}
+
+// --- Chiffres de dégâts ---------------------------------------------------------------------------------------------
+
+void UBSDamageNumbersWidget::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	Font = BSHudPaint::GameFont(TEXT("SourceSans3-Bold.ttf"), 42.f, TEXT("Bold"));
+	SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+int32 UBSDamageNumbersWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	int32 Layer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
+	APlayerController* PC = GetOwningPlayer();
+	if (!Numbers || !PC || !GetWorld())
+	{
+		return Layer;
+	}
+	const float NowS = static_cast<float>(GetWorld()->GetTimeSeconds());
+	const float S = BSHudPaint::Scale1080(AllottedGeometry);
+	for (const FBSDamageNumber& N : Numbers->GetItems())
+	{
+		const FBSDamageNumberLook L = Numbers->Look(N, NowS);
+		FVector2D Pos;
+		if (L.Alpha <= 0.01f || !UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, N.At + FVector(0, 0, L.RiseCm), Pos, false))
+		{
+			continue;
+		}
+		const FText Label = FText::FromString(FString::FromInt(FMath::RoundToInt(N.Total)) + (N.bCrit ? TEXT(" !") : TEXT("")));
+		const FSlateFontInfo Sized = BSHudPaint::Sized(Font, static_cast<float>(FMath::RoundToInt(L.SizePx * S)));
+		const FLinearColor Color = BSHudPaint::WithAlpha(N.bCrit ? Numbers->Cfg.CritColor : Numbers->Cfg.Color, L.Alpha);
+		++Layer;
+		BSHudPaint::TextCenteredScaled(OutDrawElements, Layer, AllottedGeometry, static_cast<float>(Pos.X) + N.Side * 26.f * S,
+			static_cast<float>(Pos.Y) - L.SizePx * S * 0.5f, Label, Sized, Color, L.Pop, 3.f * S);
+		++Layer; // l'ombre et le texte occupent deux couches
+	}
+	return Layer;
+}
+
+// --- Effets dans le monde -------------------------------------------------------------------------------------------
+
+ABSCombatFx::ABSCombatFx()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PostUpdateWork; // après la caméra : les traits lui font face
+	Mesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Mesh"));
+	RootComponent = Mesh;
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetCastShadow(false);
+	Mesh->SetCanEverAffectNavigation(false);
+	Mesh->bUseAsyncCooking = true;
+	Mesh->SetTranslucentSortPriority(5);
+}
+
+void ABSCombatFx::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!FBSCombatFxConfig::Load(UBSGameDataSubsystem::ResolveDataDirectory(), Config))
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Effets de coup : feedback.json ou heroes/fantassin.json illisible, réglages de secours"));
+	}
+	Numbers.Cfg = Config.Numbers;
+	const FBSPresentationData& P = FBSPresentationData::Get();
+	if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *P.FxMaterial))
+	{
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Material, this);
+		Mid->SetScalarParameterValue(TEXT("Gain"), P.FxGain);
+		Mesh->SetMaterial(0, Mid);
+	}
+	else
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Effets de coup : matériau %s absent (unreal/tools/setup_play_materials.py)"), *P.FxMaterial);
+		Mesh->SetVisibility(false);
+	}
+
+	for (int32 I = 0; I < Config.LightsMax; ++I)
+	{
+		UPointLightComponent* Light = NewObject<UPointLightComponent>(this);
+		Light->SetMobility(EComponentMobility::Movable);
+		Light->SetUsingAbsoluteLocation(true);
+		Light->SetupAttachment(RootComponent);
+		Light->SetIntensityUnits(ELightUnits::Candelas);
+		Light->SetIntensity(0.f);
+		Light->SetAttenuationRadius(Config.LightRangeM * 100.f);
+		Light->SetCastShadows(false);
+		Light->SetLightingChannels(true, true, false);
+		Light->SetVisibility(false);
+		Light->RegisterComponent();
+		Lights.Add(Light);
+		LightStates.Add(FLightState());
+	}
+
+	SpawnHandle = GetWorld()->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &ABSCombatFx::WatchActor));
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		WatchActor(*It);
+	}
+	BindHero();
+}
+
+void ABSCombatFx::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	UnbindHero();
+	if (GetWorld())
+	{
+		GetWorld()->RemoveOnActorSpawnedHandler(SpawnHandle);
+	}
+	if (NumbersWidget)
+	{
+		NumbersWidget->Numbers = nullptr;
+		NumbersWidget->RemoveFromParent();
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void ABSCombatFx::BindHero()
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	ABSHeroCharacter* Found = PC ? Cast<ABSHeroCharacter>(PC->GetPawn()) : nullptr;
+	if (!Found || !Found->Combat || Hero.Get() == Found)
+	{
+		return;
+	}
+	UnbindHero();
+	Hero = Found;
+	EventHandle = Found->Combat->OnCombatEvent.AddUObject(this, &ABSCombatFx::HandleCombatEvent);
+	HitHandle = Found->Combat->OnHitLanded.AddUObject(this, &ABSCombatFx::HandleHitLanded);
+	Found->Combat->OnHeroHurtBP.AddUniqueDynamic(this, &ABSCombatFx::HandleHeroHurt);
+
+	if (!NumbersWidget && PC->IsLocalController())
+	{
+		NumbersWidget = CreateWidget<UBSDamageNumbersWidget>(PC, UBSDamageNumbersWidget::StaticClass());
+		if (NumbersWidget)
+		{
+			NumbersWidget->Numbers = &Numbers;
+			NumbersWidget->AddToViewport(5); // sous le HUD de combat (10) et les cartes (20)
+		}
+	}
+	const FBSPresentationData& P = FBSPresentationData::Get();
+	UMaterialInterface* Zone = P.ZoneMaterial.IsEmpty() ? nullptr : LoadObject<UMaterialInterface>(nullptr, *P.ZoneMaterial);
+	if (Zone && !WarmZone)
+	{
+		float Radius = 0.f;
+		float Half = 0.f;
+		BSCombatFxActor::BodyOf(Found, Radius, Half);
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Zone, this);
+		Mid->SetScalarParameterValue(TEXT("Glow"), 0.f);
+		WarmZone = NewObject<UDecalComponent>(this);
+		WarmZone->SetUsingAbsoluteLocation(true);
+		WarmZone->SetUsingAbsoluteRotation(true);
+		WarmZone->SetupAttachment(RootComponent);
+		WarmZone->DecalSize = FVector(30.f, 3.f, 3.f);
+		WarmZone->SetFadeScreenSize(0.f);
+		WarmZone->SetWorldLocationAndRotation(Found->GetActorLocation() - FVector(0, 0, Half), FRotator(-90.f, 0.f, 0.f));
+		WarmZone->SetDecalMaterial(Mid);
+		WarmZone->RegisterComponent();
+	}
+}
+
+void ABSCombatFx::UnbindHero()
+{
+	if (ABSHeroCharacter* Old = Hero.Get())
+	{
+		if (Old->Combat)
+		{
+			Old->Combat->OnCombatEvent.Remove(EventHandle);
+			Old->Combat->OnHitLanded.Remove(HitHandle);
+			Old->Combat->OnHeroHurtBP.RemoveDynamic(this, &ABSCombatFx::HandleHeroHurt);
+		}
+	}
+	Hero.Reset();
+}
+
+void ABSCombatFx::WatchActor(AActor* Actor)
+{
+	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Actor))
+	{
+		Enemy->OnDied.AddUniqueDynamic(this, &ABSCombatFx::HandleEnemyDied);
+	}
+	else if (ABSBossBase* NewBoss = Cast<ABSBossBase>(Actor))
+	{
+		Boss = NewBoss;
+		NewBoss->OnBossDied.AddUniqueDynamic(this, &ABSCombatFx::HandleBossDied);
+	}
+}
+
+void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
+{
+	const ABSHeroCharacter* H = Hero.Get();
+	if (!H)
+	{
+		return;
+	}
+	const FVector Chest = H->GetActorLocation() + FVector(0, 0, 25);
+	if (Event.Type == EBSCombatEvent::SwingActive && Event.ActiveIndex == 0)
+	{
+		const float Reach = Event.Reach * 100.f;
+		if (Event.bMoulinet)
+		{
+			Sim.AddArc(Chest, Event.Dir, Reach, 180.f, 1.f, 8.f, Config.SlashSpin.WidthM * 100.f, Config.SlashSpin.LifeS, Config.HeroColor);
+		}
+		else if (!Event.bDisc) // le disque collé au corps double le secteur du même coup
+		{
+			const bool bEven = Event.Step % 2 == 0;
+			const float Side = Event.bFinisher || bEven ? 1.f : -1.f;
+			const FBSSlashLook& Look = Event.bFinisher ? Config.SlashFinisher : Config.SlashCombo;
+			const float Tilt = Event.bFinisher ? Config.TiltDeg[2] : Config.TiltDeg[bEven ? 0 : 1] * Side;
+			Sim.AddArc(Chest, Event.Dir, Reach, FMath::Max(Event.HalfAngleDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt,
+				Look.WidthM * 100.f, Look.LifeS, Config.HeroColor);
+		}
+	}
+	else if (Event.Type == EBSCombatEvent::LungeStart)
+	{
+		Sim.AddArc(Chest, Event.Dir, 240.f, 60.f, 1.f, -8.f, Config.SlashDash.WidthM * 100.f, Config.SlashDash.LifeS, Config.HeroColor);
+	}
+	else if (Event.Type == EBSCombatEvent::PlungeLand)
+	{
+		// Réception : gerbe d'éclats vers le haut, jamais d'anneau plat au sol
+		const FVector Tip = Event.To * 100.f;
+		Sim.AddSparks(Tip, FVector(0, 0, 1), 75.f, Config.Finisher.Sparks, Config.SparkSpeedMS * 100.f, Config.SparkLifeS * 1.4f, Config.HeroColor);
+		Flash(Tip + FVector(0, 0, 60), Config.Heavy.LightEnergy, Config.HeroColor);
+	}
+}
+
+void ABSCombatFx::HandleHitLanded(AActor* Target, const FBSHitPacket& Packet, int32 FinalDamage)
+{
+	const ABSHeroCharacter* H = Hero.Get();
+	if (!H || !Target)
+	{
+		return;
+	}
+	float Radius = 0.f;
+	float Half = 0.f;
+	BSCombatFxActor::BodyOf(Target, Radius, Half);
+	const FVector Center = Target->GetActorLocation();
+	const FVector ToHero = (H->GetActorLocation() - Center).GetSafeNormal2D();
+	// Point de contact : bord du corps face au héros, à hauteur de lame
+	FVector At = Center + ToHero * (Radius + 12.f);
+	At.Z = FMath::Clamp(H->GetActorLocation().Z + 25.0, Center.Z - Half * 0.6, Center.Z + Half * 0.8);
+
+	const bool bFinisher = Packet.Tag == EBSHitTag::Finisher;
+	const bool bHeavy = bFinisher || Packet.bCrit || Packet.Tag == EBSHitTag::DashAttack || Packet.Tag == EBSHitTag::PlungeStab;
+	const FBSImpactTier& Tier = Packet.bArea ? Config.Area
+		: (Packet.bCrit ? Config.Crit : (bFinisher ? Config.Finisher : (bHeavy ? Config.Heavy : Config.Light)));
+	Sim.AddImpact(Config, Tier, bHeavy && !Packet.bArea, At, Packet.Direction, Config.HeroColor);
+	Flash(At + ToHero * 40.f, Tier.LightEnergy, Config.HeroColor);
+
+	// Au-dessus de la tête des petits, à hauteur de regard sur un boss
+	FVector Label = At;
+	Label.Z = FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
+	Numbers.Add(static_cast<int32>(Target->GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()),
+		static_cast<float>(FinalDamage), Packet.bCrit, Label);
+}
+
+void ABSCombatFx::HandleHeroHurt(const FBSHeroHurtInfo& Hurt)
+{
+	const ABSHeroCharacter* H = Hero.Get();
+	if (!H || !Hurt.bLanded || Hurt.bSoft)
+	{
+		return;
+	}
+	const FVector From = Hurt.Source ? (H->GetActorLocation() - Hurt.Source->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
+	Sim.AddSparks(H->GetActorLocation() + FVector(0, 0, 20) - From * 30.f, From + FVector(0, 0, 0.45), 60.f, Config.HurtSparks,
+		Config.SparkSpeedMS * 100.f, 0.32f, Config.HurtColor);
+}
+
+void ABSCombatFx::DeathBurst(const FVector& At, float Mult)
+{
+	const FLinearColor C = Config.DeathColor;
+	Sim.AddSparks(At, FVector(0, 0, 1), 110.f, FMath::RoundToInt(Config.DeathSparks * Mult), Config.DeathSpeedMS * 100.f * Mult,
+		Config.DeathLifeS * Mult, C);
+	Flash(At, Config.Heavy.LightEnergy * Mult, C);
+}
+
+void ABSCombatFx::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
+{
+	if (Enemy)
+	{
+		DeathBurst(Enemy->GetActorLocation(), 1.f);
+	}
+}
+
+void ABSCombatFx::HandleBossDied()
+{
+	if (const ABSBossBase* B = Boss.Get())
+	{
+		DeathBurst(B->GetActorLocation(), 2.2f);
+	}
+}
+
+void ABSCombatFx::Flash(const FVector& At, float Energy, const FLinearColor& Color)
+{
+	const float Candela = Energy * FBSPresentationData::Get().FxLightCandela;
+	if (Candela <= 0.f || Lights.Num() == 0)
+	{
+		return;
+	}
+	// La plus avancée dans sa vie (ou une éteinte) sert au nouveau coup
+	int32 Best = 0;
+	float BestLeft = TNumericLimits<float>::Max();
+	for (int32 I = 0; I < LightStates.Num(); ++I)
+	{
+		const float Left = LightStates[I].Life - LightStates[I].Age;
+		if (Left < BestLeft)
+		{
+			BestLeft = Left;
+			Best = I;
+		}
+	}
+	LightStates[Best].Age = 0.f;
+	LightStates[Best].Life = FMath::Max(Config.LightLifeS, 0.02f);
+	LightStates[Best].Candela = Candela;
+	UPointLightComponent* Light = Lights[Best];
+	Light->SetWorldLocation(At);
+	Light->SetLightColor(Color);
+	Light->SetIntensity(Candela);
+	Light->SetVisibility(true);
+}
+
+void ABSCombatFx::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	BindHero();
+	if (WarmZone)
+	{
+		WarmLeftS -= DeltaSeconds;
+		if (WarmLeftS <= 0.f)
+		{
+			WarmZone->DestroyComponent();
+			WarmZone = nullptr;
+			WarmLeftS = 0.f;
+		}
+	}
+	Sim.Step(DeltaSeconds);
+	Numbers.Prune(static_cast<float>(GetWorld()->GetTimeSeconds()));
+	for (int32 I = 0; I < Lights.Num(); ++I)
+	{
+		FLightState& State = LightStates[I];
+		if (State.Life <= 0.f)
+		{
+			continue;
+		}
+		State.Age += DeltaSeconds;
+		const float Left = 1.f - State.Age / State.Life;
+		if (Left <= 0.f)
+		{
+			State = FLightState();
+			Lights[I]->SetVisibility(false);
+			continue;
+		}
+		Lights[I]->SetIntensity(State.Candela * Left * Left);
+	}
+	PushMesh();
+}
+
+void ABSCombatFx::PushMesh()
+{
+	const bool bEmpty = Sim.IsEmpty();
+	if (bEmpty && !bDrawn && Mesh->GetNumSections() > 0)
+	{
+		return;
+	}
+	FVector Eye = GetActorLocation();
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		FRotator EyeRot;
+		PC->GetPlayerViewPoint(Eye, EyeRot);
+	}
+	Sim.Build(Eye, Buffer);
+	const ABSHeroCharacter* H = Hero.Get();
+	Buffer.Pad(FBSCombatFxSim::MaxVertices, H ? H->GetActorLocation() : GetActorLocation());
+	bDrawn = !bEmpty;
+
+	TArray<FColor> Colors;
+	Colors.Reserve(Buffer.Colors.Num());
+	for (const FLinearColor& C : Buffer.Colors)
+	{
+		Colors.Add(C.ToFColor(false)); // linéaire : le matériau lit la couleur de sommet telle quelle
+	}
+	const TArray<FVector> NoNormals;
+	const TArray<FVector2D> NoUV;
+	const TArray<FProcMeshTangent> NoTangents;
+	if (Mesh->GetNumSections() == 0)
+	{
+		Mesh->CreateMeshSection(0, Buffer.Vertices, Buffer.Triangles, NoNormals, NoUV, Colors, NoTangents, false);
+	}
+	else
+	{
+		// Taille fixe : le tampon est mis à jour sans recréer la section
+		Mesh->UpdateMeshSection(0, Buffer.Vertices, NoNormals, NoUV, Colors, NoTangents);
+	}
+}

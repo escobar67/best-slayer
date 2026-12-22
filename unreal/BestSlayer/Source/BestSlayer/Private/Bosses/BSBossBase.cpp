@@ -13,11 +13,12 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Vfx/BSVfxWorld.h"
 
 namespace
 {
-	constexpr float StepSeconds = 1.f / BSBossRules::TicksPerSecond;
-	constexpr int32 MaxStepsPerFrame = 8;
+	constexpr float BossBaseStepSeconds = 1.f / BSBossRules::TicksPerSecond;
+	constexpr int32 BossBaseMaxStepsPerFrame = 8;
 	/** La surbrillance est pleine dès le quart de la préparation (set_glow(t × 4) de boss_base.gd) : lecture précoce. */
 	constexpr float GlowRamp = 4.f;
 	/**
@@ -26,7 +27,7 @@ namespace
 	 */
 	constexpr float ShockwaveKnockbackMS = 9.f;
 
-	FVector Flat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
+	FVector BossBaseFlat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
 }
 
 ABSBossBase::ABSBossBase()
@@ -98,13 +99,13 @@ void ABSBossBase::Tick(float DeltaSeconds)
 	}
 	StepAccumulator += DeltaSeconds;
 	int32 Steps = 0;
-	while (StepAccumulator >= StepSeconds && Steps < MaxStepsPerFrame)
+	while (StepAccumulator >= BossBaseStepSeconds && Steps < BossBaseMaxStepsPerFrame)
 	{
-		StepAccumulator -= StepSeconds;
-		StepBoss(StepSeconds);
+		StepAccumulator -= BossBaseStepSeconds;
+		StepBoss(BossBaseStepSeconds);
 		++Steps;
 	}
-	if (Steps == MaxStepsPerFrame)
+	if (Steps == BossBaseMaxStepsPerFrame)
 	{
 		StepAccumulator = 0.f;
 	}
@@ -266,7 +267,7 @@ void ABSBossBase::StepBoss(float Dt)
 	case EBSBossState::Dead:
 		return;
 	}
-	DesiredVelocity = Flat(Desired);
+	DesiredVelocity = BossBaseFlat(Desired);
 	bStepHeroesValid = false;
 }
 
@@ -489,7 +490,7 @@ void ABSBossBase::UpdatePhasePush(float Dt)
 	const float Speed = BSUnits::Meters(Common.PhaseChange.FindRef(TEXT("push_speed")));
 	for (AActor* Hero : LivingHeroes())
 	{
-		const FVector Away = Flat(Hero->GetActorLocation() - GetActorLocation());
+		const FVector Away = BossBaseFlat(Hero->GetActorLocation() - GetActorLocation());
 		const float D = Away.Size();
 		if (D <= Radius && D > 1.f)
 		{
@@ -517,6 +518,7 @@ void ABSBossBase::Die(AActor* Killer)
 		if (W.bStarted)
 		{
 			BP_OnShockwaveEnd(W.Id); // l'onde retombe en poussière avec le boss
+			ABSVfxWorld::ShockwaveEnd(this, W.Id);
 		}
 	}
 	Waves.Reset();
@@ -586,12 +588,12 @@ bool ABSBossBase::HasTarget() const
 
 FVector ABSBossBase::TargetOffset() const
 {
-	return HasTarget() ? Flat(Target->GetActorLocation() - GetActorLocation()) : FVector::ZeroVector;
+	return HasTarget() ? BossBaseFlat(Target->GetActorLocation() - GetActorLocation()) : FVector::ZeroVector;
 }
 
 void ABSBossBase::Face(const FVector& Dir, float Dt)
 {
-	const FVector D = Flat(Dir);
+	const FVector D = BossBaseFlat(Dir);
 	if (D.SizeSquared() < 1.f)
 	{
 		return;
@@ -604,7 +606,7 @@ void ABSBossBase::Face(const FVector& Dir, float Dt)
 
 FVector ABSBossBase::Forward() const
 {
-	return Flat(GetActorForwardVector()).GetSafeNormal();
+	return BossBaseFlat(GetActorForwardVector()).GetSafeNormal();
 }
 
 FVector ABSBossBase::FeetLocation() const
@@ -682,6 +684,7 @@ void ABSBossBase::GroundImpact(const FVector& Center, float RadiusCm, float Dama
 	}
 	// Impact à la taille EXACTE de la zone qui frappe (audit des ondes 2026-12-13 P0-1).
 	BP_OnImpact(Feel, Center, RadiusCm);
+	ABSVfxWorld::BossImpact(this, Feel, Center, RadiusCm);
 }
 
 void ABSBossBase::SpawnShockwave(const FVector& Center, float R0M, float R1M, float DurS, float WidthM, float Damage, float JumpM, FName Feel, float DelayS)
@@ -715,6 +718,8 @@ void ABSBossBase::UpdateShockwaves(float Dt)
 			// Crête un peu sous la hauteur de saut qui l'évite (boss_base.gd : jump × 0,9).
 			BP_OnShockwave(W.Id, W.Feel, W.Center, BSUnits::Meters(W.R0), BSUnits::Meters(W.R1), W.Dur, BSUnits::Meters(W.Width),
 				BSUnits::Meters(W.Jump * 0.9f));
+			ABSVfxWorld::Shockwave(this, W.Id, W.Center, BSUnits::Meters(W.R0), BSUnits::Meters(W.R1), W.Dur, BSUnits::Meters(W.Width),
+				BSUnits::Meters(W.Jump * 0.9f));
 		}
 		const float K = FMath::Clamp(W.T / W.Dur, 0.f, 1.f);
 		const float Radius = FMath::Lerp(W.R0, W.R1, K);
@@ -728,15 +733,24 @@ void ABSBossBase::UpdateShockwaves(float Dt)
 			const float HeightM = (HeroFeet(Hero).Z - W.Center.Z) / BSUnits::CmPerMeter;
 			// Centre du héros contre la bande montrée (boss_base.gd) : on n'est jamais touché par une vague déjà passée.
 			const float HalfW = W.Width * 0.5f;
-			if (BSBossRules::RingHits(FlatM, Radius, HalfW, HeightM, W.Jump)
-				&& HitHero(Hero, W.Damage, ShockwaveKnockbackMS, W.Center, true, TEXT("shockwave")) > 0.f)
+			if (BSBossRules::RingHits(FlatM, Radius, HalfW, HeightM, W.Jump))
 			{
-				W.Hit.Add(Hero);
+				const bool bLanded = HitHero(Hero, W.Damage, ShockwaveKnockbackMS, W.Center, true, TEXT("shockwave")) > 0.f;
+				// Une riposte peut tuer le boss dans ce coup : Die() vide Waves, W ne vaut plus rien
+				if (State == EBSBossState::Dead || !Waves.IsValidIndex(i))
+				{
+					return;
+				}
+				if (bLanded)
+				{
+					Waves[i].Hit.Add(Hero);
+				}
 			}
 		}
 		if (W.T >= W.Dur)
 		{
 			BP_OnShockwaveEnd(W.Id);
+			ABSVfxWorld::ShockwaveEnd(this, W.Id);
 			Waves.RemoveAt(i);
 		}
 	}
@@ -752,7 +766,7 @@ int32 ABSBossBase::AddZone(EBSBossZoneShape Shape, const FVector& Center, const 
 	Z.EdgeSeed = static_cast<int32>(HashCombine(GetTypeHash(Z.Id), GetTypeHash(AISeed))); // hors du flux de jeu
 	Z.Shape = Shape;
 	Z.Center = FVector(Center.X, Center.Y, FeetLocation().Z);
-	Z.Direction = Flat(Dir).GetSafeNormal();
+	Z.Direction = BossBaseFlat(Dir).GetSafeNormal();
 	Z.SizeA = SizeA;
 	Z.SizeB = SizeB;
 	Z.Color = Color;

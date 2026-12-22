@@ -83,8 +83,8 @@ public:
 	void OnPhaseChanged(int32 Phase, float WindupTime);
 	/** Le coup de cet ennemi a touché le héros : le geste se fige un instant (enemy_weight > hit_hold_s). */
 	void OnDealtHit();
-	/** Mort : clip « death » (allure propre à l'instance). */
-	void OnDeath();
+	/** Mort : clip « death » (allure propre à l'instance), sauf sans dépouille (bPlayClip faux, voir LeavesCorpse). */
+	void OnDeath(bool bPlayClip = true);
 
 	/** Une image : ordre de lecture éventuel dans Out (vrai), pose à jour (GetPose). */
 	bool Tick(const FBSEnemyAnimInput& In, FBSClipCommand& Out);
@@ -103,6 +103,10 @@ public:
 private:
 	FBSEnemyAnimConfig Config;
 	int64 Id = 0;
+
+	/** Le clip en cours boucle : un ordre qui ne change que sa vitesse doit le redire au lecteur. */
+	bool CurrentLoops() const;
+
 	FBSStrikeStyle Style;
 	FString Current;
 	EBSEnemyAnim CurrentAnim = EBSEnemyAnim::Idle;

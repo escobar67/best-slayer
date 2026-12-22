@@ -4,6 +4,8 @@
 #include "UObject/Interface.h"
 #include "BSEnemyHit.generated.h"
 
+class AActor;
+
 /**
  * Coup d'un ennemi ou d'un boss sur un héros (sens ennemi → héros).
  * Le sens héros → ennemi est IBSHittable / FBSHitPacket (fil du combat du Fantassin) : les deux restent séparés.

@@ -4,6 +4,7 @@
 #include "Combat/BSAttackRunner.h"
 #include "Combat/BSCombatConfig.h"
 #include "Combat/BSDashModel.h"
+#include "Hero/Common/BSHeroHurtHooks.h"
 
 /**
  * Combat du Fantassin en logique pure (GDD Combat F3 à F7, Contrôleur du héros règle 3 et F4, Héros & compétences),
@@ -140,6 +141,17 @@ struct BESTSLAYER_API FBSIncomingHit
 	bool bSoft = false;
 };
 
+/** Le coup vu après les modificateurs (IBSHeroHurtHook). À part de FBSHurtResult, que FBSHeroHurtResult complète déjà. */
+struct BESTSLAYER_API FBSHookedHit
+{
+	/** Le coup a porté (ni esquivé, ni annulé par l'armure), même si un bouclier a tout absorbé (Taken = 0). */
+	bool bLanded = false;
+	/** Mort annulée par un modificateur : le coup s'arrête là, sans réaction. */
+	bool bDeathPrevented = false;
+	/** Dégâts après l'armure, avant les modificateurs : ce que l'ennemi reçoit en retour de son coup, comme dans Godot. */
+	int32 AfterArmor = 0;
+};
+
 /** Ce que le coup reçu a produit (pour le rendu : éclair, son, gel, secousse). */
 struct BESTSLAYER_API FBSHurtResult
 {
@@ -160,6 +172,8 @@ struct BESTSLAYER_API FBSHurtResult
 	bool bSoft = false;
 	int32 HitstopMs = 0;
 	float Trauma = 0.f;
+	/** Recul du coup (m/s, avant résistance, comme le signal « hurt » de Godot) ; 0 si le coup n'a pas repoussé le héros. */
+	float Knockback = 0.f;
 };
 
 /** Origine d'une série de touches, pour choisir le palier de ressenti. */
@@ -233,7 +247,21 @@ public:
 	 * armure (BSCombatMath::ResolveDamage), PV, puis soit super-armure (le coup en cours continue), soit recul,
 	 * petit bond, étourdissement et attaque coupée. Le recul part au tick suivant.
 	 */
-	FBSHurtResult ReceiveHit(const FBSIncomingHit& Hit);
+	FBSHurtResult ReceiveHit(const FBSIncomingHit& Hit) { return ReceiveHitFrom(Hit, 0, false, nullptr); }
+	/**
+	 * Même coup, avec sa source pour les modificateurs : SourceId (même clé que les cibles, 0 = inconnu) et projectile.
+	 * OutHook, s'il est donné, dit ce que les modificateurs ont fait du coup.
+	 */
+	FBSHurtResult ReceiveHitFrom(const FBSIncomingHit& Hit, uint64 SourceId, bool bFromProjectile, FBSHookedHit* OutHook);
+
+	/**
+	 * Branche un modificateur de coup reçu (objet, carte, augment : IBSHeroHurtHook), mêmes règles que FBSHeroBody. Sans
+	 * modificateur, ReceiveHit ne change en rien. Il reste branché après une réapparition ; à retirer avant sa destruction.
+	 */
+	void AddHurtHook(IBSHeroHurtHook* Hook, int32 Order = 0) { HurtHooks.Add(Hook, Order); }
+	void RemoveHurtHook(IBSHeroHurtHook* Hook) { HurtHooks.Remove(Hook); }
+	/** À appeler depuis PreventHeroDeath : PV laissés (1 au moins) et invulnérabilité, qui ne raccourcit jamais celle en cours. */
+	void SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds);
 
 	/** Super-armure : vrai si un coup de ce type d'ennemi coupe l'attaque (`hero_hurt.gd > keeps_attack`). */
 	static bool Interrupts(const FBSCombatConfig& Config, const FString& EnemyId, bool bBoss);
@@ -346,6 +374,8 @@ private:
 	float Health = 0.f;
 	bool bDead = false;
 	int32 HurtTicks = 0;
+	/** Modificateurs de coup reçu ; gardés par Reset. */
+	FBSHeroHurtHooks HurtHooks;
 	int32 StaggerTicks = 0;
 	bool bKnockPending = false;
 	bool bKnockHasDir = false;

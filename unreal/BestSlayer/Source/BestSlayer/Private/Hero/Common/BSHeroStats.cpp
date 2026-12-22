@@ -184,9 +184,8 @@ float FBSHeroStats::GetOr(const FString& Name, float Default) const
 bool FBSHeroStats::AddModifier(const FString& Name, EBSStatLayer Layer, float Value, const FString& Source)
 {
 	FBSStatValue* S = Find(Name);
-	if (!S || Source.StartsWith(TEXT("meta:")))
+	if (!S || !CanModify(Name, Source))
 	{
-		// La méta-progression ne fournit jamais de modificateur (stat_block.gd)
 		return false;
 	}
 	FBSStatValue::FMod M;

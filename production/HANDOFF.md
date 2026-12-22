@@ -11,6 +11,33 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-22 (Claude, fil « Porter les effets visuels et paramètres vers Unreal ») : **effets visuels portés en C++ Unreal**
+  (`src/vfx`, `src/core/feedback` de Godot), dans `Vfx/` seulement : ondes, impacts, crochets et fournaise des boss,
+  Pétard, Tank, orbe du Tireur, zones de sol des Élites, Fantassin, Sévère, Demain-9, Brèche ; réglages lus dans
+  `assets/data/` et `unreal/BestSlayer/Data/vfx.json`. 14 tests `BestSlayer.Vfx`, 415/415 au cloud, `check-engine.sh`
+  sans erreur. **Jamais compilé avec MSVC ni vu dans le moteur.** Aperçus : `/mnt/project-files/unreal/vfx-apercus/`.
+  Branché sur les boss, le Pétard, le Tank et le mode de jeu par la mini-version (`bs.Vfx.World 0` pour couper) ; héros,
+  orbes et zones d'Élite s'abonnent seuls. Reste : option photosensible et vibrations de manette.
+  **Attend le PC** : compilation, `unreal/tools/setup_vfx_materials.py` (rapport `Saved/vfx_materials.json`), force de
+  la lueur (gain, bloom) et des lumières, coût par image, lecture à plusieurs ennemis.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier>`.
+- 2026-12-22 (Claude, fil « Porter le boss Astrarique vers Unreal ») : **boss Astrarique porté en C++ Unreal**
+  (`design/gdd/boss-scriptes.md`), dans `Bosses/Astrarique/` seulement : garde ×0,1, Orbites, Pendule, Alignement (son
+  laser), Cadran, coque, effets et sons. 14 tests `BestSlayer.Bosses.Astrarique`, 173/173 au cloud. **Jamais compilé
+  sur PC ni vu à l'écran.** À brancher hors du dossier : `astrarique` dans `FBSGameDataLoader::SliceBosses()`, modèle
+  dans `presentation.json`, `UBSDangerZoneDecals`, choix du boss dans `BSGameMode`, secousses (`OnShake`), HUD de garde.
+  L'œuf et `laser_lock.gd` sont au Crapaud, déjà portés. Reproduire : `bash unreal/tools/cloud-tests/run.sh astrarique`.
+- 2026-12-22 (Claude, fil « Porter les élites et vagues complètes vers Unreal ») : **vagues complètes et Élites en C++
+  Unreal** (branche `claude/project-thread-bawizb`, PR brouillon vers `claude/project-thread-4xk2a2`). `Waves/BSWave{Tables,
+  Compose,Schedule,Placer,Portals,Flow}` = logique pure (difficultés, vagues spéciales, portes, portails, Faille, embuscades,
+  boss, coop, reprise) ; `Waves/BSWaveWorld` = apparition dans le monde ; `Enemies/Elites/` = 4 Élites, affixes et zones.
+  Consommé par le directeur du fil Match (`FBSWaveFlow::Step` → événements), pas de second directeur. Tests :
+  `bash unreal/tools/cloud-tests/run.sh vagues_elites` (24, dont 7 comparés à des sorties du vrai jeu Godot, régénérables par
+  `modules/vagues_elites.golden.gd`). Code moteur contrôlé avec les faux en-têtes du fil Demain-9 seulement : **attend le PC**
+  (compilation MSVC, taille et étiquette des Élites, zones au sol). Relecture extérieure 6,5/10, corrigée ensuite (embuscades, boss
+  final devant la caméra, sol libre, zones éteintes en fin de partie). Reste : effets de feu et de foudre en volume
+  (`ABSEliteZone::OnAnyZone`), liseré, barre de vie et étiquette à travers le décor (matériau de texte), ciblage par menace
+  en coop, fissureur, soigneur, volant ; déroulé `FBSWaveFlow` pas encore comparé à une trace de `wave_manager.gd`.
 - 2026-12-20 (Claude, même fil, 2e retour) : **portes aussi à l'intérieur de l'arène** (« un peu partout », pas
   seulement au bord). 5 à 8 points de porte intérieurs par carte (Cour 8, Radôme 6, Fonderie 5), choisis par
   `tools/qa/probe_gate_points.gd` (sol libre, hors îlots, socles et départ du héros). Tirage (`WaveGates.pick`) : pas à
@@ -4685,12 +4712,25 @@
 
 ## 2026-12-21 — Unreal : scène jouable de la mini-version (claude/project-thread-4xk2a2, PR 457 brouillon)
 
-- ÉTAT DE COMPILATION : dernier commit entièrement vert sur le PC = `6902662d` (même arbre que 773b76ef, 126/126 tests, 2026-12-21). Ajoutés depuis : #467 animation, #468 Crapaud, #470 Recycleur et InterruptWindup ; ce code compile avec MSVC dans le lot d'essai `0a08549a` (200/201, le seul échec venait du son, non fusionné alors). L'assemblage exact de 4xk2a2, avec `fd5f16e3` (flou de mouvement coupé, pilote), n'a pas été compilé tel quel. Pièges MSVC / UE 5.9 : boucles sur FJsonObject::Values à typer en TPair<FString, TSharedPtr<FJsonValue>> ; paramètre d'UFUNCTION portant le nom d'un membre (C4458 dans le .gen.cpp) ; retour [[nodiscard]] ignoré (C4834) ; TryGetBoolField accepte une chaîne et la lit comme faux.
+- ÉTAT DE COMPILATION : dernier commit entièrement vert sur le PC = `65860962` (192/192 tests, 2026-12-22). `ba812193` (tête de `claude/project-thread-4xk2a2`) n'ajoute que la PR 475 (Python et PNG). Partie de contrôle : victoire, 86,5 i/s en moyenne (boss 84,2), 35 remises en vie par l'aide de capture (équilibrage non prouvé). SONDE DE L'ARÈNE ROUGE : 13 trajets porte → centre refusés (petit trou de navigation au point de départ ; la traversée est-ouest est réparée) ; le jeu n'utilise pas cette navigation. Preuves : branche `claude/project-thread-4xk2a2-preuves`. Pièges MSVC / UE 5.9 : boucles sur FJsonObject::Values à typer en TPair<FString, TSharedPtr<FJsonValue>> ; paramètre d'UFUNCTION portant le nom d'un membre (C4458 dans le .gen.cpp) ; retour [[nodiscard]] ignoré (C4834) ; TryGetBoolField accepte une chaîne et la lit comme faux.
+- RÈGLE (2026-12-22, PC éteint une semaine) : `claude/project-thread-4xk2a2` ne reçoit que du code compilé et vert sur le PC. Tout le reste s'accumule sur `claude/project-thread-4xk2a2-matin` (dernier passage PC), puis `claude/project-thread-4xk2a2-cloud`.
+- ATTEND LE PC — jamais compilé avec MSVC (lot `claude/project-thread-4xk2a2-matin`, cloud 419/419, `check-engine.sh` 0 erreur) : Sévère (#476), Demain-9 (#474), Brèche (#477), effets visuels (`Vfx/`), arène du Radôme (#484, `Arena/Radome/`), menus (#485, `UI/Menus/`), `Hero/Common/`, objets et forge (#478, `Items/`), Astrarique (#479, `Bosses/Astrarique/`), cartes et progression (#480, `Progression/`), déroulé de partie (#481, `Match/`, règles et partie jouable `BSMatchGameMode`), vagues complètes et Élites (#482, `Waves/`, `Enemies/Elites/`), effets des coups (`Presentation/BSCombatFx*`), caméra collée au mur (`BSPlayableHero`), modificateurs de coup reçu du Fantassin (`FBSHeroCombat::ReceiveHitFrom`), diagnostic de la sonde. En cas de rouge, lire d'abord `unreal/tools/cloud-tests/engine-shim/API-SUPPOSEES.md`.
+- À BRANCHER (rien n'est actif en jeu) : progression (`UBSProgressionSubsystem::StartSlice`, essai : console `bs.Progression 1` ; le Fantassin ne lit pas encore les stats par nom ; HUD sans niveau, XP ni or), objets (`IBSItemEffectHost` sur le héros, `FBSItemHurtHook` par `AddHurtHook`, appels OnAttackHits, OnFinisher, OnSkillUsed, OnDashStart, OnDashEnd, OnKill, OnHitDealt), Astrarique (`SliceBosses()`, presentation.json, classe de jeu avec présentateur et zones au sol, choix du boss dans `BSGameMode.cpp`, OnShake), partie complète (directeur moteur du fil Match : HUD, sons et pilote automatique à relier). Effets visuels : BRANCHÉS (`ABSVfxWorld` posé par `ABSGameMode`), coupure par `bs.Vfx.World 0`. Radôme : `ABSGameMode` et `BSAudioSubsystem` ne connaissent que `ABSArenaActor` ; boss à poser par `GetBossDoor`. Menus : éteints (`bs.Menu.Auto 0`). PvP Débordement (#483) : règles pures, à prendre dans la branche cloud.
+- ATTEND LE PC — jamais vu en jeu : effets des coups, animateurs (`bs.Anim.Animators 1`), Contremaître touché pendant sa charge, personnages texturés après le réimport (captures 21f2 : gris argile ; `setup_materials.py` relit maintenant le GLB, à relancer), zones de danger allégées, message jaune des deux lumières disparu, sons.
+- ATTEND LE PC — commandes : tout d'un coup avec `powershell -ExecutionPolicy Bypass -File unreal\tools\matin.ps1` (option `-BudgetMinutes 60` sans contrainte de temps) ; il pousse ses preuves dans `production/qa/evidence/unreal-matin-*` de la branche des preuves. Matériaux seuls : `UnrealEditor-Cmd.exe <uproject> -run=pythonscript -script=<abs>/unreal/tools/setup_play_materials.py -AllowCommandletRendering -unattended`, puis `setup_materials.py`. Si un dossier isolé ne compile pas (partie complète, menus, Radôme, Astrarique, objets), le script l'écarte et relance sans lui ; `resume.json` dit lequel. Partie complète : `L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode -BSHero=severe -BSBoss=crapaud -BSMode=tranche -BSSeed=12`.
 - Fait : mode de jeu `ABSGameMode` (carte par défaut `L_Fonderie`) : directeur de vagues au centre de l'arène, ennemis et boss jouables (`Game/BSPlayActors.*`, corps de collision des scènes Godot), boss par le TargetPoint « PorteBoss », HUD `ABSCombatHud`. `ABSPlayableHero` (caméra à l'épaule de `hero_controller.json`, ressenti des coups, fov du dash), `ABSPlayerController` (Enhanced Input créé en C++ ; ZQSD/souris/clic/espace/Maj, manette ; Entrée relance en fin de partie, console `BSRestart`).
 - Présentation : `UBSModelPresenter` + `UBSClipAnimInstance` (clips choisis comme `enemy_animator.gd`, `boss_model.gd`, `hero_animator.gd`, fondus sans Blueprint d'animation), `UBSDangerZoneDecals` (zones du boss, bord organique), orbe du Tireur visible (`ABSPlayOrb`). Réglages : `unreal/BestSlayer/Data/presentation.json`. Matériaux : `unreal/tools/setup_play_materials.py` (à lancer après `import_models.py`).
 - Tireur dans les vagues dès la vague 2 (choix de Juan David, 2026-12-21).
 - Tests : cloud 79/79 (dont `BestSlayer.Presentation.*`) ; PC à faire : `BestSlayer.Play.*`, `BestSlayer.*`.
 - Reste (sous AAA, connu) : pas de VFX ni de sons d'impact (événements `BP_*` non branchés), cadavres retirés après 0,23 s (Godot garde la dépouille), pas de pose additive (poids des attaques, flinch), entrée du boss sans mise en scène de porte.
+
+## 2026-12-21 — Unreal : sons et musique (branche claude/project-thread-c3ifx5 → claude/project-thread-4xk2a2)
+
+- Fait : `unreal/.../Audio/` = portage de `audio_service.gd`, `audio_voice_model.gd`, `music_service.gd`, `music_model.gd`. Logique pure (voix 48 / 4 par son / P1 jamais coupé, variante jamais répétée, variations, doublons, ducking, atténuation F2, intensité F1, thèmes de carte et de boss, calage sur la mesure, fins de partie) + `UBSAudioSubsystem` (UTickableWorldSubsystem) qui écoute les délégués existants du combat, des ennemis, des boss et des vagues sans rien modifier. Valeurs lues dans `assets/data/audio.json` (+ `heroes/<id>.json > sfx`, `arena_maps.json`, `hero_controller.json`).
+- Déclencheurs par données : `unreal/BestSlayer/Data/audio_cues.json` ; format et lignes `UBSAudioSubsystem::Cue(...)` à poser, fichier par fichier, dans `Private/Audio/README.md` (Pétard, Tank, Contremaître, écran des cartes ; autorisées par l'orchestrateur en commit séparé après l'extinction du PC).
+- Sons : `UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/import_audio.py" -unattended -stdout` (→ `/Game/BestSlayer/Audio/{sfx,music}`, boucles et lecture silencieuse réglées à l'import, rapport `Saved/import-audio.json`).
+- Tests : cloud 96/96 (module `audio`, 17 tests `BestSlayer.Audio.*`). Moteur (`BSAudioSubsystem`, `BSAudioDataLoader`) NON compilé : compilation PC par le fil mini-version.
+- Reste : écoute en jeu sur le PC, `Data/` à embarquer au packaging, réglages de volume du joueur (CA-01), réverbération d'arène, compresseur, boucles de présence des boss, musique privée (`_local`). Écarts GDD ↔ code listés dans le README d'Audio/.
 
 ## 2026-12-21 — Unreal : animateurs du héros, des ennemis et des boss (claude/project-thread-ev88oc → claude/project-thread-4xk2a2, PR brouillon)
 
@@ -4721,6 +4761,23 @@
 - Tests : cloud 96/96 (module `audio`, 17 tests `BestSlayer.Audio.*`). Moteur (`BSAudioSubsystem`, `BSAudioDataLoader`) NON compilé : compilation PC par le fil mini-version.
 - Reste : écoute en jeu sur le PC, `Data/` à embarquer au packaging, réglages de volume du joueur (CA-01), réverbération d'arène, compresseur, boucles de présence des boss, musique privée (`_local`). Écarts GDD ↔ code listés dans le README d'Audio/.
 
+## 2026-12-21 — Unreal : animateurs, corrections de la deuxième relecture (claude/project-thread-ev88oc → 4xk2a2, suite de la PR 467)
+
+- La PR 467 (fusionnée, tête `6947720`) a été compilée sur le PC. CE LOT-CI NE L'EST PAS : `BSModelPresenter.*` et `BSClipAnimInstance.*` ont changé depuis. Aucun contrôle visuel : garder `bs.Anim.Animators` à 0 par défaut.
+- Corrigé (relecture par un agent neuf, 6,5/10 avant ces corrections) : phases d'IA reçues par signal et non lues à l'image (le tir du Tireur se perdait), clip imposé des boss (`ForcedClip`), penché du buste du héros appliqué aux os (`UBSClipAnimInstance::SetFlinch`), sens du coup reçu (héros et ennemis), coup lourd sur les ennemis, attaquant figé quand son coup touche, boucle conservée pendant le figé.
+- Tests : `bash unreal/tools/cloud-tests/run.sh animation`, puis `run.sh` complet.
+- Garde brisée du héros (`hit_heavy`, recul ≥ 12 m/s) : `Knockback` ajouté à `FBSHurtResult` et `FBSHeroHurtInfo` (combat, ajout pur accordé par le fil d'orchestration).
+- Reste (sous AAA) : signaux sonores des boss calculés, non joués ; charge, lame montante, compétence, ultime (pas d'événement côté combat Unreal) ; pose des ennemis écrasée pendant le retour après gel (`UpdateFrozen`) ; armement de la percée = celui du combo (à vérifier) ; arrivée et lueur des boss, agonie des ennemis.
+
+## 2026-12-22 — Unreal : Sévère et socle commun des héros (branche claude/project-thread-kamcbt → claude/project-thread-4xk2a2, PR brouillon)
+
+- Fait : kit complet de Sévère en logique pure 60 Hz (`Hero/Severe/BSSevereConfig`, `BSSevereCrescents`, `BSSevereKit`), composant moteur `UBSSevereKitComponent` et personnage `ABSSevereCharacter`. Valeurs lues dans `assets/data/*.json`. Clips et événements déclarés (`OnSevereEvent`), rien dans Presentation/ ni Animation/.
+- Socle `Hero/Common/` : `BSHeroBody`, `BSHeroWorld`, `BSKitBolts`, et `UBSRosterKitComponent` (monde réel, 60 Hz, impacts, gel, secousse) réutilisable par Demain-9 et Brèche.
+- Tests : `bash unreal/tools/cloud-tests/run.sh severe` (32), tout : 192/192. Code moteur vérifié en syntaxe avec des en-têtes factices, NON compilé par UHT/MSVC : compilation PC à faire.
+- Écart à connaître (identique dans Godot) : les croissants ratent une cible immobile droit devant entre 2,4 et 5,2 m environ. Choix de design à trancher par Juan David.
+- Reste : caméra, entrées et modèle 3D, choix du héros, VFX et sons, objets génériques, PvP et réseau.
+- Relecture AAA (agent neuf) : 7,5/10, puis 8,7/10 après corrections. Reste sous AAA : aucune preuve en moteur (jouer contre un mur, à 30, 60 et 144 images/s) ; tests Unreal écrits mais pas lancés (`BestSlayer.Severe.World.*`).
+- Pour qui branche la suite : `RespawnHero(position, invulnérabilité, part de PV)`, `GetHoverHeightCm()` à appliquer au maillage, `OnHeroHurtBP` porte aussi les sons « hurt » et « esquive_lue ».
 ## 2026-12-21 — Unreal : Demain-9 (branche claude/project-thread-msfbyd → claude/project-thread-4xk2a2, après Sévère)
 
 - Fait : `unreal/.../Hero/Demain9/` : `BSDemain9Config` (JSON du jeu), `BSDemain9Kit` (logique pure 60 Hz : combo et Talon à retardement, Élan et échos, percée, Piqué, Aller-retour et marques, Contre-temps, Paradoxe, Temps volé, ultime, augments et légendaires du kit), `BSDemain9CastCamera` (plan d'ultime), `UBSDemain9KitComponent` (requêtes, coups, gel, secousse, kick, événements Blueprint, augments par source) et `ABSDemain9Character`. Base commune `Hero/Common/` reprise de Sévère sans modification.
@@ -4730,6 +4787,24 @@
 - Écarts code/GDD ou données : liste dans la PR (demi-angles du combo codés en dur côté Godot, sons de combo muets côté Godot…).
 - Reste : personnage jouable (caméra, entrées, modèle), choix du héros, clips, VFX, préparation des boss non lue par le Contre-temps, objets génériques, PvP, réseau.
 
+## 2026-12-22 — Unreal : Brèche (branche claude/project-thread-r54s04 → claude/project-thread-4xk2a2, PR brouillon)
+
+- Fait : kit complet en logique pure (`unreal/.../Hero/Breche/BSBrecheKit.*`, `BSBrecheConfig.*`) : combo des remparts et convergence, garde / parade / riposte, bélier et onde, Mur d'acier et Poussée, bond, chute et faille en ligne, Citadelle, Bastion, augments et objets de stats. Moteur : `UBSBrecheComponent` (60 Hz fixes, collisions, gel, secousse, événements Blueprint) et `ABSBrecheCharacter`. Valeurs lues dans `assets/data/`.
+- Tests : `bash unreal/tools/cloud-tests/run.sh breche` → 31/31. Six tests en vrai monde (`BestSlayer.Breche.World.*`) à lancer sur PC. Code moteur jamais compilé avec UHT / MSVC.
+- Écarts avec Godot : critique tiré par le composant ; le Bastion détruit l'orbe (`Destroy` + événement) faute de fonction publique ; les œufs du Crapaud bloquent le corps du héros (réglage de l'œuf). Constantes codées en dur dans le GDScript gardées dans `BSBrecheConst`.
+- Écart voulu (choix de Juan David, 2026-12-22) : les remparts abîment les cubes du Grand Recycleur. Dans Godot, `_clear_to_enemy` bute sur le cube visé ; non corrigé côté Godot.
+- Non porté : PvP, réseau, objets génériques à effet (Dague Phase, Second souffle, Gant de Surcharge, Finisher Explosif, `bulwark_pulse`), pose des boucliers à l'entrée et à la mort.
+- Reste : choix du héros, entrées, caméra, modèle, animations, VFX et sons à brancher sur les événements.
+
+## 2026-12-22 — Unreal : objets et forge (branche claude/project-thread-g8knib → claude/project-thread-4xk2a2)
+
+- Fait, logique pure sans moteur (`unreal/.../Items/`, design : `design/gdd/`, référence `src/gameplay/items/` et `run_forge.gd`) : table des stats, budget, Uniques (`FBSUniqueGenerator`), transformations et Éveils, renforts, inventaire du héros, forge d'arme (voies, mutations, renforts, suspension), 24 effets de comportement (`FBSItemEffects`). Tout se charge par `FBSItemsData::Load`.
+- S'appuie sur `Progression/` (branche 69o28a) : à fusionner AVANT cette branche.
+- Tests : `bash unreal/tools/cloud-tests/run.sh items`. Références produites par le vrai Godot 4.7.2 (`modules/items.golden.gd`) : 166 Uniques, 90 budgets, renforts, prix, forge des 4 héros.
+- Attend le PC : aucune compilation MSVC. Rien n'est branché : il manque un point d'entrée dans `FBSHeroBody::ReceiveHit` (Absorb → TrySecondWind → PV → OnDamageTaken) et les appels OnAttackHits, OnFinisher, OnSkillUsed, OnDashStart/End, OnKill, OnHitDealt.
+- Écart voulu : une carte de kit déjà possédée ne promet plus l'Éveil (Godot l'annonce à tort).
+- Relecture par un agent neuf : 8,3/10 avant corrections (reprise de partie, contrat du Gant, repères visuels et secousses, retours de prise : corrigés). Reste : 4 reculs, anneaux, secousses et 5 couleurs repris de constantes Godot, à déplacer dans `special_params` (clés `knockback`, `ring`, `shake`, `color` déjà lues).
+- PvP et réseau exclus.
 ## 2026-12-22 — Unreal : contrôle du code moteur sans le PC (branche claude/project-thread-msfbyd, PR 474)
 
 - `bash unreal/tools/cloud-tests/check-engine.sh [Source/BestSlayer]` relit tous les .cpp moteur avec clang et g++ contre de
@@ -4738,3 +4813,58 @@
 - Étalonné sur `65860962` (dernier vert PC) : 0 erreur. Lot du matin à `9087cacc` : 204 .cpp, 0 erreur, 0 alerte.
 - Ne prouve ni les vraies signatures d'Unreal, ni l'édition de liens, ni l'exécution : `engine-shim/README.md` et
   `engine-shim/API-SUPPOSEES.md` (première section = noms jamais confirmés par MSVC, à regarder d'abord si le PC est rouge).
+## 2026-12-22 — Unreal : objets et forge (branche claude/project-thread-g8knib → claude/project-thread-4xk2a2)
+
+- Fait, logique pure sans moteur (`unreal/.../Items/`, design : `design/gdd/`, référence `src/gameplay/items/` et `run_forge.gd`) : table des stats, budget, Uniques (`FBSUniqueGenerator`), transformations et Éveils, renforts, inventaire du héros, forge d'arme (voies, mutations, renforts, suspension), 24 effets de comportement (`FBSItemEffects`). Tout se charge par `FBSItemsData::Load`.
+- S'appuie sur `Progression/` (branche 69o28a) : à fusionner AVANT cette branche.
+- Tests : `bash unreal/tools/cloud-tests/run.sh items`. Références produites par le vrai Godot 4.7.2 (`modules/items.golden.gd`) : 166 Uniques, 90 budgets, renforts, prix, forge des 4 héros.
+- Coup reçu : `FBSItemHurtHook` (Items/) se branche par `AddHurtHook` (PR 476, à fusionner avant), testé avec le vrai `FBSHeroBody`.
+- Avec `Progression/` : à `OnItemTaken`, appeler `FBSHeroInventory::Add(Item, Stats, true)`, car les stats de l'objet sont déjà posées.
+- Attend le PC : aucune compilation MSVC. Restent à brancher : OnAttackHits, OnFinisher, OnSkillUsed, OnDashStart/End, OnKill, OnHitDealt.
+- Écart voulu : une carte de kit déjà possédée ne promet plus l'Éveil (Godot l'annonce à tort).
+- Relecture par un agent neuf : 8,3/10 avant corrections (reprise de partie, contrat du Gant, repères visuels et secousses, retours de prise : corrigés). Reste : 4 reculs, anneaux, secousses et 5 couleurs repris de constantes Godot, à déplacer dans `special_params` (clés `knockback`, `ring`, `shake`, `color` déjà lues).
+
+## 2026-12-22 — Unreal : cartes, stats, butin et mutateurs (branche claude/project-thread-69o28a → claude/project-thread-4xk2a2)
+
+- Fait (`unreal/.../Progression/`, référence `src/gameplay/{progression,economy,items,stats,mutators}` et `match_server.gd`) : hasard à graine identique à Godot, catalogue, offres (affinités, augments de kit, malchance, relances), XP et partage, portefeuille, tables de butin, mutateurs, progression par joueur (`FBSRunProgression`), étal du marchand. Moteur : `UBSProgressionSubsystem` (partie, offres vers l'écran des cartes) et `ABSGroundPickup` (gemmes, or, matériaux).
+- ÉTEINT par défaut. Essai : console `bs.Progression 1` avant ou pendant la partie ; branchement définitif en un appel, `StartSlice(Graine, Héros, « fantassin »)`.
+- À fusionner AVANT les objets et la forge (g8knib), qui s'appuient dessus.
+- Tests : `bash unreal/tools/cloud-tests/run.sh progression`. Références produites par le vrai Godot 4.7.2 (`modules/progression.golden.gd`) : 16 parties de 24 offres, butin, mutateurs, hasard.
+- Attend le PC : aucune compilation MSVC, rien n'a été vu en jeu (butin : corps opaque BasicShapeMaterial + facettes M_Orb, à juger sur capture).
+- Manque chez les voisins : le combat du Fantassin ne lit pas de stats par nom, donc les cartes n'y changent encore rien (`StatsOf(1)` les donne) ; le HUD n'affiche ni niveau, ni XP, ni or ; l'écran des cartes n'a ni bouton de relance (`RerollShownOffer`) ni « avant → après » (`PreviewShownCard`) ; les Uniques attendent `Run->MakeUnique` branché sur Items/.
+- Écarts voulus : sans héros debout, une gemme attend au lieu d'être perdue ; grosses gemmes d'XP cyan pâle et non roses (confusion avec l'épique) ; `StartSlice` tire le mutateur mais ne l'applique pas (ni effet sur les ennemis ni bannière dans la mini-version).
+- « Niveaux en réserve » écrit mais éteint (`bHoldLevelOffers`, `OpenPending`, `PendingCount`) : il faut une touche et un repère au HUD. D'ici là, chaque niveau met en pause.
+- Relecture par un agent neuf : 5,5/10 avant corrections (règles ≈ 8,5, expérience jouable ≈ 4). Corrigés : bonus restant après une relance, butin figé en fin de partie, silhouette et couleurs du butin, son de prise d'une carte, vagues écoutables hors mini-version. Reste : effets visuels de niveau et de prise de carte (Vfx/), plus les manques ci-dessus.
+- PvP et réseau exclus.
+
+## 2026-12-22 — Unreal : Sévère et socle commun des héros (branche claude/project-thread-kamcbt → claude/project-thread-4xk2a2, PR brouillon)
+
+- Fait : kit complet de Sévère en logique pure 60 Hz (`Hero/Severe/BSSevereConfig`, `BSSevereCrescents`, `BSSevereKit`), composant moteur `UBSSevereKitComponent` et personnage `ABSSevereCharacter`. Valeurs lues dans `assets/data/*.json`. Clips et événements déclarés (`OnSevereEvent`), rien dans Presentation/ ni Animation/.
+- Socle `Hero/Common/` : `BSHeroBody`, `BSHeroWorld`, `BSKitBolts`, et `UBSRosterKitComponent` (monde réel, 60 Hz, impacts, gel, secousse) réutilisable par Demain-9 et Brèche.
+- Tests : `bash unreal/tools/cloud-tests/run.sh severe` (32), tout : 192/192. Code moteur vérifié en syntaxe avec des en-têtes factices, NON compilé par UHT/MSVC : compilation PC à faire.
+- Écart à connaître (identique dans Godot) : les croissants ratent une cible immobile droit devant entre 2,4 et 5,2 m environ. Choix de design à trancher par Juan David.
+- Reste : caméra, entrées et modèle 3D, choix du héros, VFX et sons, objets génériques, PvP et réseau.
+- Relecture AAA (agent neuf) : 7,5/10, puis 8,7/10 après corrections. Reste sous AAA : aucune preuve en moteur (jouer contre un mur, à 30, 60 et 144 images/s) ; tests Unreal écrits mais pas lancés (`BestSlayer.Severe.World.*`).
+- Pour qui branche la suite : `RespawnHero(position, invulnérabilité, part de PV)`, `GetHoverHeightCm()` à appliquer au maillage, `OnHeroHurtBP` porte aussi les sons « hurt » et « esquive_lue ».
+- Coups reçus, point d'accroche générique (`Hero/Common/BSHeroHurtHooks.h`, `IBSHeroHurtHook`) pour objets, cartes et augments : `ModifyHeroHurt`, `PreventHeroDeath`, `OnHeroHurt`, branché par `AddHurtHook`. Sans effet quand rien n'est branché. Le Fantassin peut réutiliser `FBSHeroHurtHooks::Resolve`. Signaux `OnHeroHitAbsorbedBP` et `OnHeroDeathPreventedBP` : aucun abonné pour l'instant (son et HUD filtrent `Taken > 0`). Relecture : 6,5 puis 8/10. Non compilé avec MSVC.
+## 2026-12-22 — Unreal : arène du Radôme (claude/project-thread-enp2qg → claude/project-thread-4xk2a2, PR brouillon)
+
+- Fait : `Arena/Radome/` = `ABSRadomeArenaActor` (mêmes points de jeu que `ABSArenaActor`), disposition et géométrie en logique pure lues dans `arena_radome.json`, `arena_maps.json`, `arena_grade.json` ; réglages de rendu `unreal/BestSlayer/Data/arena_render_radome.json` ; `unreal/tools/arena/radome/build_radome.py` (textures, matières portées des shaders Godot, modules GLB, carte `L_Radome`).
+- Vérifié au cloud : `bash unreal/tools/cloud-tests/run.sh radome` (15/15) ; `python3 unreal/tools/arena/radome/check_radome.py` (matières, modules et 37 nœuds HLSL compilés par Slang avec `pip install slangpy`) ; `check-engine.sh` de la branche du matin : 0 erreur une fois 7 déclarations ajoutées aux faux en-têtes (corps absents, API réelles).
+- ATTEND LE PC : compilation, `BestSlayer.Arena.Radome.*` (2 tests de moteur en plus), puis `UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/arena/radome/build_radome.py" -unattended -stdout` (rapport `Saved/radome-build.json`) et réglage de l'exposition sur captures. Rendu Unreal jamais vu.
+- PAS ENCORE JOUABLE : `BSGameMode` et `BSAudioSubsystem` ne cherchent que `ABSArenaActor` ; lancé sur `L_Radome`, le jeu poserait la Fonderie par-dessus. À brancher par le fil mini-version (interface commune ou second `Cast`).
+- Écarts avec Godot : le boss entre par la porte (11,4 ; −12,0) car les boss avancent tout droit et le passage plein nord (3,6 m) coince un corps de 5,1 m ; poussière en particules et découpe de la caméra non portées ; décor enrichi (fûts réels, muret, dôme). Au packaging : cuire `/Game/BestSlayer/Arena/Radome` (chargement par chemin).
+## 2026-12-22 — Unreal : menus d'accueil, pause, victoire, défaite, options et hub (branche claude/project-thread-4wjeqg → PR brouillon vers claude/project-thread-4xk2a2)
+- **Fait** : `UI/Menus/` (fichiers neufs seulement). Écrans sans moteur dessinés sur `IBSMenuCanvas` (accueil, choix du héros, réglages, pause, fin, options, crédits, records, guide, étiquettes du hub), donc même code dans le jeu, les tests et les aperçus. Moteur : `UBSMenuSubsystem` (ouvre, ferme, met en pause, compte la partie), `UBSMenuWidget`, `ABSMenuHubActor` / `ABSMenuHubGameMode` (Parvis des Astres, mannequin, stations). Textes lus dans `assets/i18n/fr.po`, données dans `assets/data/`.
+- **Éteint par défaut** : `bs.Menu.Auto 1` = accueil au lancement, pause sur Échap / Start, écran de fin. Aperçu sans rien allumer : console `bs.Menu accueil | heros | pause | victoire | defaite | options | credits | records | guide | hub | fermer`.
+- **Vérifié au cloud** : `bash unreal/tools/cloud-tests/run.sh` 171/171 ; `check-engine.sh` 0 erreur sur l'arbre du lot du matin. Aperçus : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus` puis `python3 unreal/tools/menu_previews.py <dossier> <sortie>`.
+- **Attend le PC** : JAMAIS compilé avec MSVC ni vu en jeu. À regarder : `bs.Menu accueil`, `bs.Menu pause`, `bs.Menu victoire`, `bs.Menu hub` (éclairage et matières du parvis, caméra devant le héros à la victoire).
+- **À brancher (autres dossiers)** : `ABSGameMode::PickSeed` ne lit pas encore la graine et la difficulté choisies (`UBSMenuSubsystem::GetLaunch()`, `BSMenuSeed::ToRunSeed`) ; niveau et cartes de la partie par `UBSMenuSubsystem::SetBuild` (Progression) ; maîtrise (PM) ; sensibilité de caméra (lignes cachées tant qu'elle n'est pas réglable).
+## 2026-12-22 — Unreal : déroulé de partie (PR 481 → claude/project-thread-4xk2a2)
+
+- Fait, tout dans `unreal/BestSlayer/Source/BestSlayer/{Public,Private}/Match/` : règles, vagues, événements, étal, cartes, victoire et défaite en logique pure (`BSMatchRules`, `State`, `Events`, `Run`, `Play`) ; partie jouable (`ABSMatchGameMode`, `Director`, `PlayerController`, `Hud`, `Fx`, `Marker`) ; quatre héros (Fantassin, Sévère, Demain-9, Brèche) et trois boss (Contremaître, Mère-Crachat, Grand Recycleur) au choix. Menu de départ, pause (Échap, P ou Start), quitter, rejouer.
+- Lancer : `L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode -BSHero=severe -BSBoss=crapaud -BSMode=tranche -BSSeed=12`. Sans `-BSHero`, le menu de départ attend un choix : une partie automatique doit toujours donner `-BSHero`.
+- Tests : `bash unreal/tools/cloud-tests/run.sh match match_deroule`, puis tout : 378/378. Contrôle moteur : 174 fichiers, 0 erreur, 0 alerte. Mesures faites sur `claude/project-thread-4xk2a2-matin` plus les PR 480 et 482 ; seule, cette branche ne passe ni l'un ni l'autre. NON compilé par MSVC, jamais vu en jeu.
+- Écarts : le directeur est autonome (`BSWaveDirector` intact ; l'intégrer ou non revient au fil mini-version) ; les cartes de stats n'agissent pas encore sur le Fantassin, Brèche ne reçoit que les objets de stats (pas d'API commune) ; le Fantassin revient avec toute sa vie ; la récompense « rare » de la Faille ouvre une offre épique.
+- Relecture AAA (agent neuf) : 4,8/10, puis 6/10 après corrections ; pause, manette, confirmation et écran d'échec corrigés ensuite, sans nouvelle note. Reste sous AAA : musique du menu pendant toute la partie (`BSAudioSubsystem` n'écoute que `ABSWaveDirector`), traînées de coup de Sévère et Brèche, effets d'ultime.
+- Reste : musique et pilote automatique liés à `ABSWaveDirector`, entrées de `presentation.json` pour Sévère, Demain-9, Brèche, Mère-Crachat et Grand Recycleur, réglage à l'œil sur PC.

@@ -416,6 +416,12 @@ BS_TEST(FBSSevereDashStrikeTest, "BestSlayer.Severe.Dash.CometHitsOnceCarriesSea
 	BS_TRUE("Invulnérable pendant le dash", R.Kit.IsInvulnerable() && R.Kit.GetBody().IsDashing());
 	R.Click();
 	BS_TRUE("Comète", R.Kit.IsLunging() && R.Kit.IsInvulnerable());
+	// Le dash est fini, la ruée le prolonge : un coup évité pendant elle est lu comme pendant le dash
+	FBSHeroIncomingHit Evaded;
+	Evaded.Damage = 10.f;
+	const FBSHeroHurtResult Read = R.Kit.ReceiveHit(Evaded);
+	BS_TRUE("Coup évité et lu pendant la Comète", Read.bEvaded && Read.bReadDodge && !R.Kit.GetBody().IsDashing());
+	BS_FALSE("Une seule esquive lue par dash", R.Kit.ReceiveHit(Evaded).bReadDodge);
 	R.Wait(R.C().DashAttackStrikeTicks);
 	BS_FALSE("Fin de la ruée", R.Kit.IsLunging());
 	BS_EQ("Une touche par cible", R.World.CountTag(TEXT("dash_attack"), E), 1);
@@ -649,6 +655,113 @@ BS_TEST(FBSSevereDeathTest, "BestSlayer.Severe.Hurt.DeathClearsKitAndRespawnRest
 	BS_NEAR("PV pleins", R.Kit.GetBody().GetHealth(), 83.0, 1e-4);
 	R.Click();
 	BS_TRUE("Rejoue", R.Kit.IsAttacking());
+	BS_PASS;
+}
+
+BS_TEST(FBSSevereHurtHookGaugeTest, "BestSlayer.Severe.Hurt.ShieldedHitCutsAttackAndFillsGaugeLess")
+{
+	// Bouclier de 30 (Égide, carte…) : la jauge d'ultime ne compte que les dégâts passés, le coup interrompt quand même
+	struct FSevereTestWard : public IBSHeroHurtHook
+	{
+		float Left = 30.f;
+		virtual float ModifyHeroHurt(const FBSHeroHurtView& Hurt) override
+		{
+			const float Passed = FMath::Max(Hurt.Damage - Left, 0.f);
+			Left = FMath::Max(Left - Hurt.Damage, 0.f);
+			return Passed;
+		}
+	};
+	FSevereTestWard Ward;
+	FRig R;
+	R.Kit.GetBody().SetArmor(0.f);
+	R.Kit.GetBody().AddHurtHook(&Ward);
+	R.Click();
+	BS_TRUE("Attaque en cours", R.Kit.IsAttacking());
+	FBSHeroIncomingHit H;
+	H.Damage = 30.f;
+	H.From = FVector(1, 0, 0);
+	const float Before = R.Kit.GetGauge().Charge;
+	const FBSHeroHurtResult Res = R.Kit.ReceiveHit(H);
+	BS_TRUE("Tout absorbé, mais le coup porte", Res.bLanded && Res.Taken == 0);
+	BS_NEAR("Jauge inchangée", R.Kit.GetGauge().Charge, Before, 0.0);
+	BS_FALSE("Attaque coupée", R.Kit.IsAttacking());
+	R.Kit.GetBody().RemoveHurtHook(&Ward);
+	R.Kit.Respawn();
+	R.Kit.ReceiveHit(H);
+	BS_TRUE("Sans bouclier : la jauge monte", R.Kit.GetGauge().Charge > Before);
+	BS_PASS;
+}
+
+BS_TEST(FBSSevereRespawnTest, "BestSlayer.Severe.Hurt.RespawnIsPlacedAndInvulnerable")
+{
+	FRig R;
+	R.Wait(30);
+	FBSHeroIncomingHit H;
+	H.Damage = 9999.f;
+	H.From = FVector(1, 0, 0);
+	R.Kit.ReceiveHit(H);
+	const FVector At(50, 20, 0);
+	R.Kit.Respawn(2.f, 0.5f);
+	R.Kit.PlaceAt(At, 90.f);
+	BS_NEAR("Relevée à la moitié des PV", R.Kit.GetBody().GetHealth(), 41.5, 1e-4);
+	BS_EQ("2 s d'invulnérabilité", R.Kit.GetBody().HurtIframesLeft(), 120);
+	for (const FBSSevereCrescents::FFragment& F : R.Kit.GetCrescents().GetFragments())
+	{
+		BS_TRUE("Croissants déjà autour d'elle", (F.Pos - At).Size() < 3.0 && (F.LastPos - F.Pos).Size() < 1e-6);
+	}
+	H.Damage = 10.f;
+	BS_EQ("Touchée juste après : rien", R.Kit.ReceiveHit(H).Taken, 0);
+	R.Pos = At;
+	R.Wait(121);
+	BS_TRUE("Protection finie : le coup porte", R.Kit.ReceiveHit(H).Taken > 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSSevereStatInFlightTest, "BestSlayer.Severe.Crescents.StatChangeKeepsFlight")
+{
+	FRig R;
+	R.Click();
+	R.Wait(12);
+	const TArray<FBSSevereCrescents::FFragment> Before = R.Kit.GetCrescents().GetFragments();
+	int32 Flying = 0;
+	for (const FBSSevereCrescents::FFragment& F : Before) { Flying += F.Phase != FBSSevereCrescents::EPhase::Orbit ? 1 : 0; }
+	BS_TRUE("Un croissant est parti", Flying > 0);
+	R.AddStat(TEXT("damage_mult"), 0.2f, EBSStatLayer::Add);
+	for (int32 I = 0; I < Before.Num(); ++I)
+	{
+		BS_NEAR("Course gardée", (R.Kit.GetCrescents().GetFragments()[I].Pos - Before[I].Pos).Size(), 0.0, 1e-9);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSSevereHoverTest, "BestSlayer.Severe.Crescents.FollowFloatingModel")
+{
+	FRig R;
+	double Low = 10.0;
+	double High = -10.0;
+	for (int32 T = 0; T < 600; ++T)
+	{
+		R.Step();
+		Low = FMath::Min(Low, static_cast<double>(R.Kit.HoverLift()));
+		High = FMath::Max(High, static_cast<double>(R.Kit.HoverLift()));
+	}
+	BS_TRUE("Flotte autour de 0,22 m", Low > 0.18 && Low < 0.21 && High > 0.23 && High < 0.26);
+	FBSHeroIncomingHit H;
+	H.Damage = 9999.f;
+	R.Kit.ReceiveHit(H);
+	R.Wait(90);
+	BS_NEAR("Morte : posée au sol", R.Kit.HoverLift(), 0.0, 1e-3);
+	BS_PASS;
+}
+
+BS_TEST(FBSSevereHighAimTest, "BestSlayer.Severe.Seal.AimFromHighLedge")
+{
+	FRig R;
+	R.Pos = FVector(0, 0, 10);
+	R.Next.AimPitchDeg = -70.f;
+	R.Step();
+	// Hauteur réelle 11,2 m : 11,2 / tan 70° = 4,08 m, et non 1,5 m comme avec un sol introuvable
+	BS_NEAR("Point sous le viseur", R.Kit.AimGroundDistance(6.f, R.World), 4.08, 0.05);
 	BS_PASS;
 }
 

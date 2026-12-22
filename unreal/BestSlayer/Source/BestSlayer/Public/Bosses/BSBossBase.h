@@ -9,6 +9,7 @@
 
 class ABSBossBase;
 class UMaterialInstanceDynamic;
+class UMaterialInterface;
 
 /** États d'un boss (boss_base.gd > State). Entrée et changement de phase : invulnérable. */
 UENUM(BlueprintType)

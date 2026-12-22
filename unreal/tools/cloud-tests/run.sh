@@ -45,7 +45,19 @@ int main()
 	return BSCloud::Failures() == 0 ? 0 : 1;
 }
 CPP
-g++ -std=c++20 -Wall -Wextra -Wshadow -Werror -Wno-unused-parameter -DBS_CLOUD_TESTS \
-	-I"$here/shim" -I"$src/Public" -I"$src/Private/Tests" -I"$out" \
-	"${files[@]}" "$out/main.cpp" -o "$out/tests"
-"$out/tests"
+# Un objet par fichier, compilés en parallèle (un processus par cœur)
+objs="$(mktemp -d "$out/obj.XXXXXX")"
+trap 'rm -rf "$objs"' EXIT
+export BS_OBJS="$objs" BS_SHIM="$here/shim"
+compile_one() {
+	local name; name="$(echo "${1#"$BS_SRC"/}" | tr '/' '_')"
+	g++ -std=c++20 -Wall -Wextra -Wshadow -Werror -Wno-unused-parameter -DBS_CLOUD_TESTS \
+		-I"$BS_SHIM" -I"$BS_SRC/Public" -I"$BS_SRC/Private/Tests" -I"$BS_OUT" -c "$1" -o "$BS_OBJS/$name.o"
+}
+export -f compile_one
+printf '%s\0' "${files[@]}" "$out/main.cpp" | xargs -0 -n1 -P"$(nproc)" bash -c 'compile_one "$1"' _
+# Ordre des objets = ordre des fichiers : l'ordre d'enregistrement des tests ne change pas
+link=()
+for f in "${files[@]}" "$out/main.cpp"; do link+=("$objs/$(echo "${f#"$src"/}" | tr '/' '_').o"); done
+g++ "${link[@]}" -o "$objs/tests"
+"$objs/tests"

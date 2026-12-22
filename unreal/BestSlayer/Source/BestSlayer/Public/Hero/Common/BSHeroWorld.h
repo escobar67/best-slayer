@@ -66,6 +66,8 @@ public:
 	virtual FVector ClipPath(const FVector& From, const FVector& To) const = 0;
 	/** Point du sol sous P (P si aucun sol trouvé). */
 	virtual FVector FloorPoint(const FVector& P) const = 0;
+	/** Même chose jusqu'à Depth mètres plus bas (visée au sol depuis une hauteur). Par défaut : FloorPoint. */
+	virtual FVector FloorPointWithin(const FVector& P, float Depth) const { return FloorPoint(P); }
 
 	/** Ennemis dans le cylindre de rayon Radius posé sur CenterFeet (hauteur de `hit_query.gd > disc`, 2,4 m). */
 	virtual void QueryDisc(const FVector& CenterFeet, float Radius, TArray<uint64>& Out) const = 0;

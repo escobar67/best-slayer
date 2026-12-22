@@ -298,7 +298,11 @@ TArray<UBSHeroCombatComponent::FCandidate> UBSHeroCombatComponent::GatherCandida
 	// Marge de 2 m : on ramasse large, la forme exacte du coup est jugée ensuite (BSHitGeometry)
 	TArray<FOverlapResult> Overlaps;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSHeroCombat), false, Owner);
-	World->OverlapMultiByChannel(Overlaps, CenterMeters * Cm, FQuat::Identity, TargetChannel,
+	// Par type d'objet, pas par canal : un boss qui ignore les pions pendant sa charge reste frappable, comme en Godot
+	FCollisionObjectQueryParams Types;
+	Types.AddObjectTypesToQuery(ECC_Pawn);         // ennemis et boss (capsules)
+	Types.AddObjectTypesToQuery(ECC_WorldDynamic); // orbes, œufs, cubes
+	World->OverlapMultiByObjectType(Overlaps, CenterMeters * Cm, FQuat::Identity, Types,
 		FCollisionShape::MakeSphere((RadiusMeters + 2.f) * Cm), Params);
 
 	TSet<AActor*> Seen;
@@ -589,9 +593,11 @@ float UBSHeroCombatComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	Hit.bPhysical = Packet.DamageType.IsNone() || Packet.DamageType == FName(TEXT("physique"));
 	Hit.bInterrupts = FBSHeroCombat::Interrupts(Config, EnemyId, Source && Source->ActorHasTag(TEXT("Boss")));
 	Hit.bSoft = Packet.bSoft;
-	const FBSHurtResult R = Combat.ReceiveHit(Hit);
+	FBSHookedHit Hook;
+	const FBSHurtResult R = Combat.ReceiveHitFrom(Hit, Source ? static_cast<uint64>(Source->GetUniqueID()) : 0,
+		Packet.Tag == FName(TEXT("projectile")), &Hook);
 
-	if (R.Taken > 0)
+	if (Hook.bLanded)
 	{
 		StartHitstop(R.HitstopMs, TArray<AActor*>());
 		if (R.Trauma > 0.f)
@@ -608,10 +614,11 @@ float UBSHeroCombatComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		OnCombatEvent.Broadcast(Cancel);
 		OnCombatEventBP.Broadcast(ToInfo(Cancel));
 	}
-	if (R.Taken > 0 || R.bReadDodge)
+	if (Hook.bLanded || R.bReadDodge)
 	{
 		FBSHeroHurtInfo Info;
 		Info.Taken = R.Taken;
+		Info.bLanded = Hook.bLanded;
 		Info.bEvaded = R.bEvaded;
 		Info.bReadDodge = R.bReadDodge;
 		Info.bKeptAttack = R.bKeptAttack;
@@ -622,9 +629,11 @@ float UBSHeroCombatComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.Health = Combat.GetHealth();
 		Info.MaxHealth = Combat.GetMaxHealth();
 		Info.Source = Source;
+		Info.Knockback = R.Knockback;
 		OnHeroHurtBP.Broadcast(Info);
 	}
-	return static_cast<float>(R.Taken);
+	// Après l'armure même si un bouclier a tout pris : l'orbe s'arrête et le crochet accroche, comme dans Godot
+	return static_cast<float>(Hook.AfterArmor);
 }
 
 void UBSHeroCombatComponent::FreezeActor(AActor* Actor, bool bShakeTarget, const FVector& ShakeDir)

@@ -264,7 +264,7 @@ BS_TEST(FBSCrapaudPuddleCapTest, "BestSlayer.Bosses.Crapaud.PuddleCapAndInterrup
 	FBSCrapaudAcid Acid;
 	Acid.MaxPuddles = static_cast<int32>(Mortar(TEXT("puddles_max")));
 	TArray<int32> Evicted;
-	const int32 Oldest = Acid.AddPuddle(FVector(), Evicted);
+	const int32 Oldest = Acid.AddPuddle(FVector::ZeroVector, Evicted);
 	for (int32 i = 1; i < Acid.MaxPuddles; ++i)
 	{
 		Acid.AddPuddle(FVector(static_cast<double>(i), 0.0, 0.0), Evicted);
@@ -276,10 +276,10 @@ BS_TEST(FBSCrapaudPuddleCapTest, "BestSlayer.Bosses.Crapaud.PuddleCapAndInterrup
 	BS_EQ("Jamais plus que le plafond", Acid.GetPuddles().Num(), Acid.MaxPuddles);
 
 	// Étourdie pendant la préparation : les crachats annoncés n'ont pas lieu ; ceux déjà en vol tombent quand même.
-	Acid.Mark(FVector(), 0, 1.f);
+	Acid.Mark(FVector::ZeroVector, 0, 1.f);
 	Acid.Release(0.5f);
-	Acid.Mark(FVector(), 0, 1.f);
-	Acid.Mark(FVector(), 1, 1.f);
+	Acid.Mark(FVector::ZeroVector, 0, 1.f);
+	Acid.Mark(FVector::ZeroVector, 1, 1.f);
 	BS_EQ("Deux crachats retirés", Acid.DropUnreleased().Num(), 2);
 	BS_EQ("Celui en vol reste", Acid.GetShots().Num(), 1);
 
@@ -353,7 +353,7 @@ BS_TEST(FBSCrapaudMovementTest, "BestSlayer.Bosses.Crapaud.KeepsDistanceAndHops"
 	const FVector Far = BSCrapaudMath::FarPoint(Arena, Start, Points, Radius, Hero, true);
 	BS_TRUE("Jamais la position du héros", (Far - Hero).Size() > Radius);
 	BS_NEAR("Sur le cercle des positions", Far.Size(), Radius, 1e-4);
-	const FVector NoTarget = BSCrapaudMath::FarPoint(Arena, Start, Points, Radius, FVector(), false);
+	const FVector NoTarget = BSCrapaudMath::FarPoint(Arena, Start, Points, Radius, FVector::ZeroVector, false);
 	BS_NEAR("Sans cible : la première position", (NoTarget - Spots[0] * Radius).Size(), 0.0, 1e-4);
 
 	const float Height = BSCrapaudTestData::Root(TEXT("hop_height"), -1.f);

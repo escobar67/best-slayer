@@ -9,14 +9,21 @@
 2. Pour chaque matériau importé d'un modèle (models.json), crée MI_<modèle>_<slot> (enfant du maître), y recopie
    textures et facteurs du matériau glTF importé, puis les réglages « look » lus dans les JSON du jeu
    (une seule source : assets/data/ ; relancer ce script après un changement de look), et le pose sur le maillage.
+   Les images et facteurs viennent d'abord du GLB (SourceArt/, glb_materials.py) : une instance importée qui ne se
+   recharge pas ne laisse plus un personnage gris argile. Un emplacement sans texture de couleur est une ERREUR du rapport.
 Rapport : BestSlayer/Saved/materiaux-modeles.json.
 """
 import json
 import os
+import sys
 
 import unreal
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
+if TOOLS not in sys.path:
+    sys.path.insert(0, TOOLS)
+import glb_materials  # noqa: E402 — module voisin
+
 PROJECT = os.path.normpath(os.path.join(TOOLS, "..", "BestSlayer"))
 DATA = os.path.normpath(os.path.join(TOOLS, "..", "..", "assets", "data"))
 REPORT = os.path.join(PROJECT, "Saved", "materiaux-modeles.json")
@@ -73,9 +80,12 @@ def white_masks():
 
 def build_master(name, two_sided):
     path = "{}/{}".format(MAT_DIR, name)
-    if unreal.EditorAssetLibrary.does_asset_exist(path):
-        unreal.EditorAssetLibrary.delete_asset(path)
-    mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    # Refait sur place : supprimer le maître laisserait sans parent les instances des modèles déjà posées.
+    mat = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
+    if mat:
+        MEL.delete_all_material_expressions(mat)
+    else:
+        mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
     mat.set_editor_property("two_sided", two_sided)
 
     color = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
@@ -128,6 +138,11 @@ def build_master(name, two_sided):
     MEL.connect_material_expressions(rim_light, "", add, "B")
     MEL.connect_material_property(add, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
+    # Usage enregistré avec l'asset : en jeu, le moteur ne l'ajoute pas et montrerait le matériau par défaut.
+    try:
+        MEL.set_material_usage(mat, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH)
+    except Exception as error:  # noqa: BLE001
+        unreal.log_warning("Best Slayer : usage « maillage à squelette » non posé ({})".format(error))
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
     return mat
@@ -191,6 +206,32 @@ TEXTURE_KEYS = (("normal", "Normal"), ("emissive", "Emissive"), ("metallic", "Me
                 ("basecolor", "BaseColor"), ("base_color", "BaseColor"), ("diffuse", "BaseColor"), ("albedo", "BaseColor"))
 
 
+def _textures_in(root):
+    """Textures importées du modèle : nom d'asset → texture."""
+    out = {}
+    for path in unreal.EditorAssetLibrary.list_assets(root, recursive=True, include_folder=False):
+        short = str(path).rsplit("/", 1)[-1].split(".")[0]
+        if "/Textures/" in str(path):
+            tex = unreal.load_asset(str(path))
+            if isinstance(tex, unreal.Texture2D):
+                out[short.lower()] = tex
+    return out
+
+
+def _glb_values(glb, textures):
+    """Mêmes clés que _source_values, d'après le GLB."""
+    out = {"textures": {}, "scalars": {}, "vectors": {}}
+    if glb:
+        for target, image in glb["textures"].items():
+            if image.lower() in textures:
+                out["textures"][target] = textures[image.lower()]
+        out["scalars"].update({k: float(v) for k, v in glb["scalars"].items()})
+        for k, v in glb["vectors"].items():
+            v = list(v) + [1.0] * (4 - len(v))
+            out["vectors"][k] = unreal.LinearColor(v[0], v[1], v[2], v[3])
+    return out
+
+
 def _source_values(material):
     """Textures et facteurs du matériau glTF importé (noms de paramètres d'Interchange, reconnus par mot-clé)."""
     out = {"textures": {}, "scalars": {}, "vectors": {}}
@@ -219,15 +260,22 @@ def _find(values, *words):
     return None
 
 
-def make_instance(model_id, slot_name, source, master, look, folder):
+def make_instance(model_id, slot_name, source, master, look, folder, glb, textures):
     # Valeurs lues AVANT de refaire l'instance : au 2e passage la source est l'instance faite par ce script.
     src = _source_values(source)
+    from_glb = _glb_values(glb, textures)
+    for kind in ("textures", "scalars", "vectors"):
+        src[kind].update(from_glb[kind])
     name = "MI_{}_{}".format(model_id, slot_name)[:60]
     path = "{}/{}".format(folder, name)
-    if unreal.EditorAssetLibrary.does_asset_exist(path):
-        unreal.EditorAssetLibrary.delete_asset(path)
-    mi = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.MaterialInstanceConstant,
-                                                                unreal.MaterialInstanceConstantFactoryNew())
+    mi = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
+    if isinstance(mi, unreal.MaterialInstanceConstant):
+        MEL.clear_all_material_instance_parameters(mi)
+    else:
+        if unreal.EditorAssetLibrary.does_asset_exist(path):
+            unreal.EditorAssetLibrary.delete_asset(path)  # fichier illisible
+        mi = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.MaterialInstanceConstant,
+                                                                    unreal.MaterialInstanceConstantFactoryNew())
     MEL.set_material_instance_parent(mi, master)
     for target, texture in src["textures"].items():
         MEL.set_material_instance_texture_parameter_value(mi, target, texture)
@@ -261,32 +309,58 @@ def make_instance(model_id, slot_name, source, master, look, folder):
 def main():
     masters = {False: build_master(MASTER, False), True: build_master(MASTER_TWO_SIDED, True)}
     config = json.load(open(os.path.join(TOOLS, "models.json"), encoding="utf-8"))
-    report = {"masters": [m.get_path_name() for m in masters.values()], "models": []}
+    report = {"masters": [m.get_path_name() for m in masters.values()], "models": [], "errors": []}
     for model in config["models"]:
         folder, name = os.path.split(model["path"])
         root = "/Game/BestSlayer/Models/{}/{}".format(folder, name)
         look = look_for(model["id"])
         entry = {"id": model["id"], "look": look, "slots": {}}
+        glb_path = os.path.join(PROJECT, "SourceArt", *model["path"].split("/")) + ".glb"
+        try:
+            glb_mats = glb_materials.read_materials(glb_path)
+        except Exception as error:  # noqa: BLE001 — repli sur les instances importées
+            glb_mats = []
+            entry["glb"] = "illisible : {}".format(error)
+        textures = _textures_in(root)
         for path in unreal.EditorAssetLibrary.list_assets(root, recursive=True, include_folder=False):
             mesh = unreal.load_asset(str(path))
             if not isinstance(mesh, unreal.SkeletalMesh):
                 continue
-            slots = mesh.get_editor_property("materials")
-            for slot in slots:
+            slots = list(mesh.get_editor_property("materials"))
+            names = [str(s.get_editor_property("material_slot_name")) for s in slots]
+            fresh = []  # liste neuve : modifier la vue sur place ne marque pas le mesh modifié, il n'était pas sauvé
+            wanted = []
+            for index in range(len(slots)):
+                slot = slots[index].copy()
                 source = slot.get_editor_property("material_interface")
                 slot_name = str(slot.get_editor_property("material_slot_name"))
-                two_sided = bool(source and source.get_base_material().get_editor_property("two_sided"))
-                mi, info = make_instance(model["id"], slot_name, source, masters[two_sided], look, root + "/Materiaux")
+                glb = glb_materials.material_for_slot(glb_mats, slot_name, names)
+                base = source.get_base_material() if source else None
+                two_sided = glb["double_sided"] if glb else bool(base and base.get_editor_property("two_sided"))
+                mi, info = make_instance(model["id"], slot_name, source, masters[two_sided], look, root + "/Materiaux", glb, textures)
+                if "BaseColor" not in info["textures"]:
+                    report["errors"].append("{} / {} : pas de texture de couleur (gris argile)".format(model["id"], slot_name))
                 info["double_face"] = two_sided
                 slot.set_editor_property("material_interface", mi)
+                fresh.append(slot)
+                wanted.append(mi.get_path_name())
                 entry["slots"][slot_name] = info
-            mesh.set_editor_property("materials", slots)
-            unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+            mesh.modify()
+            mesh.set_editor_property("materials", fresh)
+            if not unreal.EditorAssetLibrary.save_loaded_asset(mesh, only_if_is_dirty=False):
+                report["errors"].append("{} : {} non sauvegardé".format(model["id"], mesh.get_path_name()))
+            posed = [s.get_editor_property("material_interface") for s in mesh.get_editor_property("materials")]
+            for slot_name, want, got in zip(names, wanted, posed):
+                if not got or got.get_path_name() != want:
+                    report["errors"].append("{} / {} : l'emplacement pointe sur {} au lieu de {}".format(
+                        model["id"], slot_name, got.get_path_name() if got else None, want))
         report["models"].append(entry)
         unreal.log("Best Slayer : matériaux de {} posés ({} emplacements)".format(model["id"], len(entry["slots"])))
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)
     with open(REPORT, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
+    for error in report["errors"]:
+        unreal.log_error("Best Slayer : " + error)
 
 
 main()

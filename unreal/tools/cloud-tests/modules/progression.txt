@@ -1,0 +1,16 @@
+# Module progression (BestSlayer.Progression.*) : hasard à graine, objets, offres, XP, portefeuille, drops, mutateurs.
+# Fixture : progression.fixture.sh (JSON aplatis). Dépendances : Hero/Common (JSON aplati, stats par nom).
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Progression/BSGameRng.cpp
+Private/Progression/BSItemCatalog.cpp
+Private/Progression/BSWallet.cpp
+Private/Progression/BSStatTools.cpp
+Private/Progression/BSLootOffer.cpp
+Private/Progression/BSOfferLedger.cpp
+Private/Progression/BSXpCurve.cpp
+Private/Progression/BSDropTables.cpp
+Private/Progression/BSMutators.cpp
+Private/Progression/BSPickupMath.cpp
+Private/Progression/BSRunProgression.cpp
+Private/Tests/BSProgressionTest.cpp

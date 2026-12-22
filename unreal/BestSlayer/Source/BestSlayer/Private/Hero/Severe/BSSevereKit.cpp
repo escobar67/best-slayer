@@ -164,7 +164,7 @@ bool FBSSevereKit::IsInvulnerable() const
 float FBSSevereKit::AimGroundDistance(float MaxM, const IBSHeroWorld& InWorld) const
 {
 	// Hauteur de la poitrine au-dessus du sol réel (lévitation, rebord) ; sans sol sous elle : hauteur de la fiche
-	const float Height = static_cast<float>(Feet.Z - InWorld.FloorPoint(Feet).Z) + Config.AimOriginHeight;
+	const float Height = static_cast<float>(Feet.Z - InWorld.FloorPointWithin(Feet, FBSSevereConstants::AimFloorProbe).Z) + Config.AimOriginHeight;
 	return GroundDistance(AimPitch, Height, FMath::Min(Config.AimGroundMinM, MaxM), MaxM);
 }
 
@@ -282,6 +282,7 @@ void FBSSevereKit::Tick(const FBSSevereTickInput& In, IBSHeroWorld& InWorld)
 		Velocity = Body.BeginTick(Velocity, bGrounded, bIgnoredZ);
 		Velocity = Body.Steer(Velocity, FVector(0, 0, 0), 0.f, bGrounded);
 		Velocity.Z -= Config.Gravity * Config.Body.GravityMultiplier * Stats.GetOr(TEXT("gravity_mult"), 1.f) * Dt;
+		Crescents.UpdateLift(Dt, true);
 		bWasGrounded = bGrounded;
 		Move.Velocity = Velocity;
 		World = nullptr;
@@ -1556,9 +1557,9 @@ FBSHeroHurtResult FBSSevereKit::ReceiveHit(const FBSHeroIncomingHit& Hit)
 	Ctx.bKitDodging = StrikeTicksLeft > 0;
 	Ctx.IncomingMult = Stats.GetOr(TEXT("damage_taken_mult"), 1.f);
 	const FBSHeroHurtResult R = Body.ReceiveHit(Hit, Ctx);
-	if (R.Taken > 0)
+	if (R.Damage > 0.f)
 	{
-		Gauge.TakeDamage(static_cast<float>(R.Taken));
+		Gauge.TakeDamage(R.Damage);
 	}
 	if (R.bStaggered)
 	{
@@ -1600,9 +1601,17 @@ void FBSSevereKit::ResetKit()
 	ClearSeal();
 }
 
-void FBSSevereKit::Respawn()
+void FBSSevereKit::PlaceAt(const FVector& NewFeet, float YawDeg)
 {
-	Body.Reset();
+	Feet = NewFeet;
+	BodyYaw = YawDeg;
+	Crescents.SetBody(Feet, BodyYaw);
+	Crescents.SnapToOrbit();
+}
+
+void FBSSevereKit::Respawn(float InvulnerabilitySeconds, float HealthRatio)
+{
+	Body.Revive(InvulnerabilitySeconds, HealthRatio);
 	MovesCancel();
 	ClearComboFlags();
 	CancelAttack();

@@ -1,5 +1,7 @@
 #include "Data/BSAssetPaths.h"
 
+#include "Misc/Paths.h"
+
 FString BSAssetPaths::GodotToUnreal(const FString& GodotPath)
 {
 	static const FString Prefix = TEXT("res://assets/");

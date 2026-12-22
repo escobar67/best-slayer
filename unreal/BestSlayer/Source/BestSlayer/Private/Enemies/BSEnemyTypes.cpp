@@ -1,9 +1,11 @@
 #include "Enemies/BSEnemyTypes.h"
+#include "Audio/BSAudioSubsystem.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 #include "Enemies/BSEnemyProjectile.h"
+#include "Vfx/BSVfxWorld.h"
 
 // Valeurs : enemies.json > types > <id>, lues par les FromData des cerveaux (BSEnemyBrains.h) ; les valeurs par défaut
 // sont celles du jeu Godot (même repli). Les décisions sont dans les cerveaux ; ici, seulement ce qui touche le monde.
@@ -64,6 +66,8 @@ void ABSTank::PerformAction(const FBSEnemyIntent& Intent)
 	}
 	WedgeHeroes(Brain.T.SlamReach(), Brain.T.SlamHalfAngle, Data.Damage, Brain.T.SlamKnockback);
 	BP_OnSlam();
+	ABSVfxWorld::TankSlam(this, SlamReachCm(), GetSlamHalfAngleDeg());
+	UBSAudioSubsystem::Cue(this, TEXT("tank.slam"), GetActorLocation(), EnemyId.ToString());
 }
 
 float ABSTank::IncomingMultiplier(const FVector& From, bool bArea) const
@@ -73,6 +77,7 @@ float ABSTank::IncomingMultiplier(const FVector& From, bool bArea) const
 	if (Mult < 1.f)
 	{
 		BP_OnShieldBlock(From);
+		UBSAudioSubsystem::Cue(this, TEXT("tank.shield_block"), GetActorLocation(), EnemyId.ToString());
 	}
 	return Mult;
 }
@@ -103,6 +108,7 @@ void ABSPetard::OnIntent(const FBSEnemyIntent& Intent)
 	if (Intent.bFuseTick && !Intent.bDie) // pas de tic après la détonation
 	{
 		BP_OnFuseTick(Intent.bFirstFuseTick, Intent.FuseProgress);
+		UBSAudioSubsystem::Cue(this, TEXT("enemy.fuse_tick"), GetActorLocation(), EnemyId.ToString());
 	}
 }
 
@@ -149,6 +155,8 @@ void ABSPetard::Explode(const FVector& At, bool bKilledDuringFuse)
 	}
 	Blast(At, Brain.T.Radius, Data.Damage, true, Brain.T.Knockback, Credit);
 	BP_OnExplode(At, Brain.T.Radius);
+	ABSVfxWorld::PetardExplode(this, At, Brain.T.Radius);
+	UBSAudioSubsystem::Cue(this, TEXT("petard.explode"), At, EnemyId.ToString());
 }
 
 // ---------------------------------------------------------------- Tireur

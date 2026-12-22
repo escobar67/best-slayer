@@ -76,6 +76,7 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 	Num(Root, TEXT("hero_move_threshold_ms"), Out.HeroMoveThresholdMS);
 	Num(Root, TEXT("boss_hit_cooldown_s"), Out.BossHitCooldownS);
 	Num(Root, TEXT("run_speed_ref_ms"), Out.RunSpeedRefMS);
+	Num(Root, TEXT("hero_hide_distance_m"), Out.HeroHideDistanceM);
 
 	if (const TSharedPtr<FJsonObject> ModelsJson = Child(Root, TEXT("models")))
 	{
@@ -115,6 +116,27 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 			}
 			Out.Models.Add(FName(*Pair.Key), E);
 		}
+	}
+
+	if (const TSharedPtr<FJsonObject> B = Child(Root, TEXT("boss_close")))
+	{
+		Num(B, TEXT("extra_distance_m"), Out.BossCloseExtraDistanceM);
+		Num(B, TEXT("pitch_up_deg"), Out.BossClosePitchUpDeg);
+		Num(B, TEXT("near_m"), Out.BossCloseNearM);
+		Num(B, TEXT("far_m"), Out.BossCloseFarM);
+	}
+	if (const TSharedPtr<FJsonObject> F = Child(Root, TEXT("character_fill")))
+	{
+		Num(F, TEXT("lux"), Out.CharacterFillLux);
+		Num(F, TEXT("pitch_deg"), Out.CharacterFillPitchDeg);
+		Str(F, TEXT("color"), Out.CharacterFillColor);
+	}
+
+	if (const TSharedPtr<FJsonObject> X = Child(Root, TEXT("combat_fx")))
+	{
+		Str(X, TEXT("material"), Out.FxMaterial);
+		Num(X, TEXT("gain"), Out.FxGain);
+		Num(X, TEXT("light_candela"), Out.FxLightCandela);
 	}
 
 	if (const TSharedPtr<FJsonObject> H = Child(Root, TEXT("hero_clips")))

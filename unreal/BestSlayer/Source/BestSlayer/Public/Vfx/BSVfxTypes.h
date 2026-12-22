@@ -1,0 +1,85 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Hero/Common/BSFlatJson.h"
+#include "UI/BSHudModels.h"
+
+/** Outils sans moteur des effets visuels (module Vfx/). Unités : cm, s, degrés ; Z vers le haut. */
+namespace BSVfxMath
+{
+	constexpr float CmPerM = 100.f;
+
+	/** « #RRGGBB » en sRGB 0..1 ; faux si le texte n'est pas une couleur. */
+	BESTSLAYER_API bool ParseHex(const FString& Hex, FBSRgb& Out);
+	/** sRGB → linéaire (même courbe que `FLinearColor(FColor)`). */
+	BESTSLAYER_API FLinearColor ToLinear(const FBSRgb& C);
+	BESTSLAYER_API FLinearColor HexToLinear(const FString& Hex, const FLinearColor& Fallback);
+
+	BESTSLAYER_API float SmoothStep(float Edge0, float Edge1, float X);
+	/** Reste positif de X modulo M (`fposmod`). */
+	BESTSLAYER_API float Wrap(float X, float M);
+	/** Valeur stable dans [0, 1[ : présentation seule, jamais le hasard de la partie (ADR-0007). */
+	BESTSLAYER_API float Hash(int32 I, int32 K);
+	BESTSLAYER_API FLinearColor Mix(const FLinearColor& A, const FLinearColor& B, float T);
+	BESTSLAYER_API FLinearColor WithAlpha(const FLinearColor& C, float A);
+	/** Direction à plat, unitaire ; Fallback si Dir est vertical ou nul. */
+	BESTSLAYER_API FVector Flat(const FVector& Dir, const FVector& Fallback = FVector(1, 0, 0));
+	/** Dir tournée de Deg degrés autour de la verticale. */
+	BESTSLAYER_API FVector Yaw(const FVector& Dir, float Deg);
+	/** Deux axes unitaires perpendiculaires à Axis (unitaire). */
+	BESTSLAYER_API void Basis(const FVector& Axis, FVector& OutU, FVector& OutV);
+}
+
+/** Dégradé d'une énergie : cœur (le plus chaud), corps, bord. */
+struct BESTSLAYER_API FBSVfxRamp
+{
+	FLinearColor Core = FLinearColor(1.f, 1.f, 1.f);
+	FLinearColor Body = FLinearColor(1.f, 1.f, 1.f);
+	FLinearColor Deep = FLinearColor(0.5f, 0.5f, 0.5f);
+	FLinearColor Dust = FLinearColor(0.2f, 0.2f, 0.2f);
+};
+
+/** Triangles d'une couche (sommets non partagés). Couleur linéaire, opacité dans A. */
+struct BESTSLAYER_API FBSVfxMesh
+{
+	TArray<FVector> Vertices;
+	TArray<int32> Triangles;
+	TArray<FLinearColor> Colors;
+	/**
+	 * U = position en travers (−1 à 1), V = position le long (0 à 1) + 10 × graine quand le matériau doit déchirer la
+	 * forme par un bruit ; V < 0 : forme nette (étincelle). Dust : U, V de 0 à 1 dans la bouffée.
+	 */
+	TArray<FVector2D> UVs;
+
+	void Reset();
+	void Tri(const FVector& A, const FVector& B, const FVector& C, const FLinearColor& Ca, const FLinearColor& Cb, const FLinearColor& Cc,
+		const FVector2D& Ua, const FVector2D& Ub, const FVector2D& Uc);
+	/** Quadrilatère A B C D dans l'ordre du tour. */
+	void Quad(const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FLinearColor& Ca, const FLinearColor& Cb,
+		const FLinearColor& Cc, const FLinearColor& Cd, const FVector2D& Ua, const FVector2D& Ub, const FVector2D& Uc, const FVector2D& Ud);
+	/** Complète à Capacity sommets par des triangles nuls (taille de section fixe). */
+	void Pad(int32 Capacity);
+	/** Palier de sommets pour Count : multiple de 3, doublé depuis Floor. Une section n'est recréée qu'au changement de palier. */
+	static int32 Tier(int32 Count, int32 Floor);
+};
+
+/**
+ * Sous-arbre d'un JSON du jeu, gardé petit pour être lu à chaque effet. Une clé absente rend le repli et reste notée
+ * dans Missing : les tests exigent une liste vide après avoir joué tous les effets.
+ */
+struct BESTSLAYER_API FBSVfxSheet
+{
+	FBSFlatJson Json;
+	FString Name;
+	mutable TArray<FString> Missing;
+
+	/** Garde les clés de Source qui commencent par « Prefix. », sans ce préfixe. */
+	void Take(const FBSFlatJson& Source, const FString& Prefix, const FString& InName);
+	float N(const FString& Key, float Fallback = 0.f) const;
+	int32 I(const FString& Key, int32 Fallback = 0) const;
+	FString S(const FString& Key, const FString& Fallback = FString()) const;
+	FLinearColor Color(const FString& Key, const FLinearColor& Fallback = FLinearColor(1.f, 1.f, 1.f)) const;
+
+private:
+	void Note(const FString& Key) const;
+};

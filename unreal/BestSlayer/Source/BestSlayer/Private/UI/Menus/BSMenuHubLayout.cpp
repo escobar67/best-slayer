@@ -1,0 +1,750 @@
+#include "UI/Menus/BSMenuHubLayout.h"
+
+namespace BSMenuHubLayoutDetail
+{
+	using EMat = EBSMenuHubMat;
+
+	constexpr float Pi = 3.14159265f;
+	constexpr float SideIn = 16.2f;
+	constexpr float SouthIn = 11.6f;
+	constexpr float Bay = 4.5f;
+	constexpr float ColH = 5.2f;
+	constexpr float Gf = 0.4f;
+	constexpr float Terrace = 2.f;
+	constexpr float StairTop = -14.2f;
+	constexpr float PortalZ = -19.f;
+	constexpr float PortalR = 3.5f;
+	constexpr float PortalK = PortalR / 5.4f;
+	/** Lumières chaudes au plus : elles se recouvrent, et chacune coûte à l'image. */
+	constexpr int32 MaxWarm = 14;
+
+	/** Repère local : origine et axes (rotations d'Euler de Godot, ordre YXZ). */
+	struct FFrame
+	{
+		FVector O = FVector(0, 0, 0);
+		FVector X = FVector(1, 0, 0);
+		FVector Y = FVector(0, 1, 0);
+		FVector Z = FVector(0, 0, 1);
+		FVector At(float Px, float Py, float Pz) const { return O + X * Px + Y * Py + Z * Pz; }
+		FVector At(const FVector& P) const { return O + X * P.X + Y * P.Y + Z * P.Z; }
+		FVector Turn(const FVector& P) const { return X * P.X + Y * P.Y + Z * P.Z; }
+		FFrame Child(const FVector& Pos, float Rx = 0.f, float Ry = 0.f, float Rz = 0.f) const
+		{
+			const float Cx = FMath::Cos(Rx), Sx = FMath::Sin(Rx), Cy = FMath::Cos(Ry), Sy = FMath::Sin(Ry), Cz = FMath::Cos(Rz), Sz = FMath::Sin(Rz);
+			FFrame F;
+			F.O = At(Pos);
+			F.X = Turn(FVector(Cy * Cz + Sy * Sx * Sz, Cx * Sz, -Sy * Cz + Cy * Sx * Sz));
+			F.Y = Turn(FVector(-Cy * Sz + Sy * Sx * Cz, Cx * Cz, Sy * Sz + Cy * Sx * Cz));
+			F.Z = Turn(FVector(Sy * Cx, -Sx, Cy * Cx));
+			return F;
+		}
+	};
+
+	/** Construit les faces ; chaque méthode reprend une pièce du kit de Godot. */
+	class FKit
+	{
+	public:
+		explicit FKit(TArray<FBSMenuHubFace>& InFaces) : Faces(InFaces) {}
+		TArray<FBSMenuHubLight> Lights;
+		TArray<FBSMenuHubBlock> Blocks;
+
+		void Quad(const FVector& A, const FVector& B, const FVector& C, const FVector& D, EMat M)
+		{
+			FBSMenuHubFace F;
+			F.A = A;
+			F.B = B;
+			F.C = C;
+			F.D = D;
+			F.Mat = M;
+			Faces.Add(F);
+		}
+
+		void Box(const FFrame& F, const FVector& Size, const FVector& Center, EMat M, float Rx = 0.f, float Ry = 0.f, float Rz = 0.f)
+		{
+			const FFrame L = F.Child(Center, Rx, Ry, Rz);
+			const FVector H = Size * 0.5;
+			auto P = [&](double Px, double Py, double Pz) { return L.At(FVector(Px * H.X, Py * H.Y, Pz * H.Z)); };
+			Quad(P(1, -1, 1), P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), M);
+			Quad(P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1), M);
+			Quad(P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), P(-1, 1, -1), M);
+			Quad(P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1), M);
+			Quad(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), M);
+			Quad(P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), M);
+		}
+
+		/** Tronc de cône d'axe Y local, base en Base ; couvercles si le rayon n'est pas nul. */
+		void Cone(const FFrame& F, const FVector& Base, float R0, float R1, float H, int32 N, EMat M, float Turn = 0.f)
+		{
+			auto P = [&](int32 I, float R, float Y)
+			{
+				const float A = Turn + 2.f * Pi * static_cast<float>(I) / static_cast<float>(N);
+				return F.At(Base + FVector(FMath::Sin(A) * R, Y, FMath::Cos(A) * R));
+			};
+			const FVector Lo = F.At(Base);
+			const FVector Hi = F.At(Base + FVector(0, H, 0));
+			for (int32 I = 0; I < N; ++I)
+			{
+				Quad(P(I, R0, 0.f), P(I + 1, R0, 0.f), P(I + 1, R1, H), P(I, R1, H), M);
+				if (R1 > 0.f)
+				{
+					Quad(Hi, P(I, R1, H), P(I + 1, R1, H), P(I + 1, R1, H), M);
+				}
+				if (R0 > 0.f)
+				{
+					Quad(Lo, P(I + 1, R0, 0.f), P(I, R0, 0.f), P(I, R0, 0.f), M);
+				}
+			}
+		}
+
+		/** Disque épais d'axe Z (Pitch 90° de Godot) : cibles, meule. */
+		void Disc(const FFrame& F, const FVector& Center, float R, float H, int32 N, EMat M, float Rx, float Rz = 0.f)
+		{
+			const FFrame L = F.Child(Center, Rx, 0.f, Rz);
+			Cone(L, FVector(0, -H * 0.5f, 0), R, R, H, N, M);
+		}
+
+		/** Point d'un arc brisé pour T de 0 (droite) à 1 (gauche) : deux arcs de centres décalés de Shift, en pointe à x = 0. */
+		static FVector ArchPoint(float T, float R, float Shift)
+		{
+			const bool bRight = T < 0.5f;
+			const float U = bRight ? T * 2.f : (1.f - T) * 2.f;
+			const float Rr = R + Shift;
+			const float Top = FMath::Acos(FMath::Clamp(Shift / Rr, 0.f, 1.f));
+			const float X = -Shift + FMath::Cos(U * Top) * Rr;
+			return FVector(bRight ? X : -X, FMath::Sin(U * Top) * Rr, 0);
+		}
+
+		/** Mur plein au-dessus d'un arc : de son extrados jusqu'à H, sur la largeur W d'une travée. */
+		void Spandrel(const FFrame& F, const FVector& At, float R, float W, float H, float Depth, int32 N, float Shift, EMat M)
+		{
+			const FFrame L = F.Child(At);
+			for (const float Z : {-Depth * 0.5f, Depth * 0.5f})
+			{
+				auto Face = [&](float Xa, float Ya, float Xb, float Yb)
+				{
+					// Xa à droite de Xb ; la face regarde vers le signe de Z
+					if (Z > 0.f)
+					{
+						Quad(L.At(Xb, Yb, Z), L.At(Xa, Ya, Z), L.At(Xa, H, Z), L.At(Xb, H, Z), M);
+					}
+					else
+					{
+						Quad(L.At(Xa, Ya, Z), L.At(Xb, Yb, Z), L.At(Xb, H, Z), L.At(Xa, H, Z), M);
+					}
+				};
+				Face(W * 0.5f, 0.f, R, 0.f);
+				Face(-R, 0.f, -W * 0.5f, 0.f);
+				for (int32 I = 0; I < N; ++I)
+				{
+					const FVector A = ArchPoint(static_cast<float>(I) / static_cast<float>(N), R, Shift);
+					const FVector B = ArchPoint(static_cast<float>(I + 1) / static_cast<float>(N), R, Shift);
+					Face(static_cast<float>(A.X), static_cast<float>(A.Y), static_cast<float>(B.X), static_cast<float>(B.Y));
+				}
+			}
+		}
+
+		/** Arc brisé dans le plan XY, d'épaisseur Depth selon z (ArenaMesh.arch). */
+		void Arch(const FFrame& F, const FVector& At, float In, float Out, float Depth, int32 N, float Pointed, EMat M)
+		{
+			const FFrame L = F.Child(At);
+			const float Shift = Pointed * In;
+			auto P = [&](int32 K, float R, float Z)
+			{
+				const FVector V = ArchPoint(static_cast<float>(K) / static_cast<float>(N), R, Shift);
+				return L.At(V + FVector(0, 0, Z));
+			};
+			const float Z0 = -Depth * 0.5f;
+			const float Z1 = Depth * 0.5f;
+			for (int32 K = 0; K < N; ++K)
+			{
+				Quad(P(K, Out, Z1), P(K + 1, Out, Z1), P(K + 1, In, Z1), P(K, In, Z1), M);
+				Quad(P(K + 1, Out, Z0), P(K, Out, Z0), P(K, In, Z0), P(K + 1, In, Z0), M);
+				Quad(P(K, Out, Z0), P(K + 1, Out, Z0), P(K + 1, Out, Z1), P(K, Out, Z1), M);
+				Quad(P(K + 1, In, Z0), P(K, In, Z0), P(K, In, Z1), P(K + 1, In, Z1), M);
+			}
+		}
+
+		/** Portion d'anneau dressé dans le plan XY (angles comptés comme dans hub_decor.gd : (cos a, −sin a)). */
+		void Ring(const FFrame& F, float R, float W, float H, float A0, float A1, int32 N, EMat M)
+		{
+			auto P = [&](float A, float Radius, float Z) { return F.At(FMath::Cos(A) * Radius, -FMath::Sin(A) * Radius, Z); };
+			const float In = R - W * 0.5f;
+			const float Out = R + W * 0.5f;
+			const float Z0 = -H * 0.5f;
+			const float Z1 = H * 0.5f;
+			for (int32 I = 0; I < N; ++I)
+			{
+				const float A = A0 + (A1 - A0) * static_cast<float>(I) / static_cast<float>(N);
+				const float B = A0 + (A1 - A0) * static_cast<float>(I + 1) / static_cast<float>(N);
+				Quad(P(B, Out, Z1), P(A, Out, Z1), P(A, In, Z1), P(B, In, Z1), M);
+				Quad(P(A, Out, Z0), P(B, Out, Z0), P(B, In, Z0), P(A, In, Z0), M);
+				Quad(P(A, Out, Z1), P(B, Out, Z1), P(B, Out, Z0), P(A, Out, Z0), M);
+				Quad(P(B, In, Z1), P(A, In, Z1), P(A, In, Z0), P(B, In, Z0), M);
+			}
+			Quad(P(A0, In, Z1), P(A0, Out, Z1), P(A0, Out, Z0), P(A0, In, Z0), M);
+			Quad(P(A1, Out, Z1), P(A1, In, Z1), P(A1, In, Z0), P(A1, Out, Z0), M);
+		}
+
+		/** Toile à deux faces : Shape(u, v) → point local. */
+		template <typename TShape>
+		void Cloth(const FFrame& F, const FVector& At, int32 Cols, int32 Rows, EMat M, TShape Shape)
+		{
+			auto P = [&](int32 I, int32 J)
+			{ return F.At(At + Shape(static_cast<float>(I) / static_cast<float>(Cols), static_cast<float>(J) / static_cast<float>(Rows))); };
+			for (int32 I = 0; I < Cols; ++I)
+			{
+				for (int32 J = 0; J < Rows; ++J)
+				{
+					Quad(P(I, J), P(I + 1, J), P(I + 1, J + 1), P(I, J + 1), M);
+					Quad(P(I, J), P(I, J + 1), P(I + 1, J + 1), P(I + 1, J), M);
+				}
+			}
+		}
+
+		void Pinnacle(const FFrame& F, const FVector& Base, float R, float H, EMat M = EMat::Pale) { Cone(F, Base, R, 0.f, H, 4, M, Pi * 0.25f); }
+
+		void Column(const FFrame& F, const FVector& Foot, float H, float W)
+		{
+			const EMat M = EMat::Pale;
+			Box(F, {W * 1.35f, 0.5f, W * 1.35f}, Foot + FVector(0, 0.25f, 0), M);
+			Box(F, {W * 1.15f, 0.25f, W * 1.15f}, Foot + FVector(0, 0.62f, 0), M);
+			Box(F, {W * 0.8f, H - 1.3f, W * 0.8f}, Foot + FVector(0, H * 0.5f, 0), M);
+			for (int32 I = 0; I < 4; ++I)
+			{
+				const float Sx = I % 2 == 0 ? -1.f : 1.f;
+				const float Sz = I < 2 ? -1.f : 1.f;
+				Cone(F, Foot + FVector(Sx * W * 0.42f, 0.7f, Sz * W * 0.42f), W * 0.16f, W * 0.14f, H - 1.4f, 8, M);
+			}
+			Box(F, {W * 1.2f, 0.3f, W * 1.2f}, Foot + FVector(0, H - 0.55f, 0), M);
+			Box(F, {W * 1.4f, 0.35f, W * 1.4f}, Foot + FVector(0, H - 0.18f, 0), M);
+		}
+
+		void Balustrade(const FFrame& F, const FVector& A, const FVector& B, float H)
+		{
+			const FVector D = B - A;
+			const float Len = FMath::Sqrt(static_cast<float>(FVector::DotProduct(D, D)));
+			const FVector X = D / Len;
+			const FVector Up(0, 1, 0);
+			// La main courante suit la pente ; les balustres restent verticaux
+			const FVector Side(-X.Z, 0, X.X);
+			FFrame L;
+			L.O = F.At((A + B) * 0.5);
+			L.X = F.Turn(X);
+			L.Y = F.Turn(Up);
+			L.Z = F.Turn(Side);
+			Box(L, {Len, 0.18f, 0.5f}, {0, 0.09f, 0}, EMat::Pale);
+			Box(L, {Len, 0.14f, 0.42f}, {0, H - 0.07f, 0}, EMat::Pale);
+			const int32 N = FMath::Max(FMath::FloorToInt(Len / 0.42f), 1);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const float Px = -Len * 0.5f + (static_cast<float>(I) + 0.5f) * Len / static_cast<float>(N);
+				if (I % 8 == 0 || I == N - 1)
+				{
+					Box(L, {0.36f, H - 0.14f, 0.4f}, {Px, (H - 0.14f) * 0.5f, 0}, EMat::Pale);
+					continue;
+				}
+				Cone(L, {Px, 0.18f, 0}, 0.08f, 0.13f, 0.18f, 6, EMat::Pale);
+				Cone(L, {Px, 0.36f, 0}, 0.13f, 0.06f, H - 0.5f, 6, EMat::Pale);
+			}
+		}
+
+		void Banner(const FFrame& F, const FVector& Top, float W, float Drop)
+		{
+			Cloth(F, Top, 6, 8, EMat::Cloth, [W, Drop](float U, float V)
+				{
+					// Bas en pointe effrangée, plis qui s'ouvrent vers le bas
+					const float Point = (1.f - FMath::Abs(U * 2.f - 1.f)) * 0.16f;
+					return FVector((U - 0.5f) * W * (1.f - 0.06f * V), -V * Drop * (0.88f + Point), FMath::Sin(U * Pi * 3.f) * 0.07f * (0.4f + V) - 0.03f);
+				});
+			Box(F, {W + 0.4f, 0.1f, 0.1f}, Top + FVector(0, 0.05f, -0.02f), EMat::Iron);
+			// Filet de bronze, seul ornement de la toile
+			Box(F, {W * 0.62f, 0.05f, 0.02f}, Top + FVector(0, -0.55f, -0.13f), EMat::Bronze);
+		}
+
+		void Swag(const FFrame& F, const FVector& Center, float Span, float Sag)
+		{
+			Cloth(F, Center, 14, 3, EMat::Cloth, [Span, Sag](float U, float V)
+				{
+					const float C = 1.f - (U * 2.f - 1.f) * (U * 2.f - 1.f);
+					return FVector((U - 0.5f) * Span, -C * Sag * (0.55f + 0.45f * V) - V * 0.35f, FMath::Sin(U * Pi * 5.f + V) * 0.05f - 0.1f * V);
+				});
+		}
+
+		void Flame(const FFrame& F, const FVector& P, float R = 0.05f, float H = 0.16f)
+		{
+			Cone(F, P, R, 0.f, H, 5, EMat::Flame);
+		}
+
+		void Warm(const FVector& P, float Energy, float Range)
+		{
+			if (Lights.Num() < MaxWarm)
+			{
+				FBSMenuHubLight L;
+				L.At = P;
+				L.R = 1.f;
+				L.G = 0.66f;
+				L.B = 0.38f;
+				L.Energy = Energy;
+				L.Range = Range;
+				L.bFlicker = true;
+				Lights.Add(L);
+			}
+		}
+
+		void Candelabra(const FFrame& F, const FVector& Foot, bool bLit)
+		{
+			Cone(F, Foot, 0.06f, 0.045f, 2.f, 6, EMat::Iron);
+			Box(F, {0.6f, 0.08f, 0.6f}, Foot + FVector(0, 0.04f, 0), EMat::Iron);
+			Box(F, {1.1f, 0.05f, 0.08f}, Foot + FVector(0, 1.85f, 0), EMat::Iron);
+			for (int32 K = -2; K <= 2; ++K)
+			{
+				const float X = static_cast<float>(K) * 0.26f;
+				const float Y = 1.88f - static_cast<float>(FMath::Abs(K)) * 0.04f;
+				Cone(F, Foot + FVector(X, Y, 0), 0.035f, 0.035f, 0.2f, 6, EMat::Straw);
+				Flame(F, Foot + FVector(X, Y + 0.22f, 0));
+			}
+			if (bLit)
+			{
+				Warm(F.At(Foot + FVector(0, 2.3f, -0.6f)), 1.6f, 7.f);
+			}
+		}
+
+		void Lantern(const FFrame& F, const FVector& Top)
+		{
+			Box(F, {0.32f, 0.05f, 0.32f}, Top + FVector(0, -0.05f, 0), EMat::Iron);
+			Pinnacle(F, Top + FVector(0, -0.03f, 0), 0.22f, 0.16f, EMat::Iron);
+			Box(F, {0.18f, 0.3f, 0.18f}, Top + FVector(0, -0.25f, 0), EMat::Flame);
+			for (int32 I = 0; I < 4; ++I)
+			{
+				Box(F, {0.03f, 0.36f, 0.03f}, Top + FVector(I % 2 == 0 ? -0.12f : 0.12f, -0.25f, I < 2 ? -0.12f : 0.12f), EMat::Iron);
+			}
+			Box(F, {0.3f, 0.04f, 0.3f}, Top + FVector(0, -0.44f, 0), EMat::Iron);
+			Warm(F.At(Top + FVector(0, -0.6f, 0)), 1.5f, 6.5f);
+		}
+
+		void LanternPost(const FFrame& F, const FVector& Foot)
+		{
+			Block(Foot + FVector(0, 1.f, 0), {0.3f, 2.f, 0.3f});
+			Box(F, {0.3f, 0.1f, 0.3f}, Foot + FVector(0, 0.05f, 0), EMat::Iron);
+			Box(F, {0.08f, 1.6f, 0.08f}, Foot + FVector(0, 0.75f, 0), EMat::Iron);
+			Lantern(F, Foot + FVector(0, 1.95f, 0));
+		}
+
+		void Block(const FVector& Center, const FVector& Size, bool bWall = false)
+		{
+			FBSMenuHubBlock B;
+			B.Center = Center;
+			B.Size = Size;
+			B.bWall = bWall;
+			Blocks.Add(B);
+		}
+
+	private:
+		TArray<FBSMenuHubFace>& Faces;
+	};
+
+	// --------------------------------------------------------------------------------------------- Galeries
+
+	void Arcade(FKit& K, const FFrame& G, float Front, int32 Bays, int32 Phase)
+	{
+		const float Len = static_cast<float>(Bays) * Bay;
+		const float Half = Len * 0.5f;
+		const float Depth = 5.5f;
+		const float R = (Bay - 1.1f) * 0.5f;
+		const float Spring = Gf + ColH;
+		// L'arc brisé monte plus haut que son rayon : le mur commence à sa clé
+		const float Upper = Spring + R + 1.7f;
+		K.Box(G, {Len + 3.f, Gf, Depth + 1.f}, {0, Gf * 0.5f, Front + Depth * 0.5f}, EMat::Mid);
+		K.Box(G, {Len + 3.f, Upper + 6.f, 1.f}, {0, (Upper + 6.f) * 0.5f, Front + Depth + 0.5f}, EMat::Dark);
+		for (int32 I = 0; I <= Bays; ++I)
+		{
+			const float X = -Half + static_cast<float>(I) * Bay;
+			K.Column(G, {X, Gf, Front + 0.5f}, ColH, 1.1f);
+			K.Column(G, {X, Gf, Front + Depth - 0.8f}, ColH, 0.8f);
+			K.Column(G, {X, Upper + 0.22f, Front + 1.4f}, 3.8f, 0.8f);
+			K.Pinnacle(G, {X, Upper + 8.2f, Front + 1.4f}, 0.45f, 2.f);
+		}
+		for (int32 I = 0; I < Bays; ++I)
+		{
+			const float X = -Half + (static_cast<float>(I) + 0.5f) * Bay;
+			K.Arch(G, {X, Spring, Front + 0.5f}, R, R + 0.45f, 1.2f, 14, 0.15f, EMat::Pale);
+			K.Arch(G, {X, Spring - 0.8f, Front + Depth - 0.05f}, R + 0.2f, R + 0.55f, 0.35f, 12, 0.18f, EMat::Dark);
+			K.Arch(G, {X, Upper + 4.f, Front + 1.4f}, R - 0.3f, R + 0.1f, 0.8f, 12, 0.22f, EMat::Pale);
+			K.Spandrel(G, {X, Spring, Front + 0.6f}, R + 0.44f, Bay, Upper - Spring, 1.f, 14, 0.15f * R, EMat::Pale);
+			const int32 Motif = (I + Phase) % 3;
+			if (Motif == 0)
+			{
+				K.Banner(G, {X, Upper - 0.5f, Front - 0.12f}, 1.8f, 4.2f);
+			}
+			else if (Motif == 1)
+			{
+				K.Swag(G, {X, Spring + 0.2f, Front - 0.05f}, Bay - 0.8f, 1.2f);
+			}
+			if (I % 2 == Phase % 2)
+			{
+				K.Candelabra(G, {X, Gf, Front + Depth - 1.8f}, I % 4 == Phase % 4);
+			}
+		}
+		K.Box(G, {Len + 2.f, 0.45f, 2.2f}, {0, Upper, Front + 0.6f}, EMat::Pale);
+		K.Balustrade(G, {-Half - 0.8f, Upper + 0.22f, Front}, {Half + 0.8f, Upper + 0.22f, Front}, 0.95f);
+		K.Box(G, {Len + 2.f, 1.2f, 1.3f}, {0, Upper + 7.6f, Front + 1.4f}, EMat::Pale);
+		for (const float S : {-1.f, 1.f})
+		{
+			K.Column(G, {S * (Half + 1.6f), 0, Front + 1.f}, Upper + 1.f, 2.f);
+			K.Pinnacle(G, {S * (Half + 1.6f), Upper + 1.f, Front + 1.f}, 1.f, 4.f);
+		}
+	}
+
+	// -------------------------------------------------------------------------------- Terrasse et portail
+
+	void TerraceAndStairs(FKit& K, const FFrame& W)
+	{
+		const float StairW = 10.6f;
+		const float Front = -BSMenuHubLayout::HalfZ - 0.7f;
+		K.Box(W, {StairW, Terrace, 16.f}, {0, Terrace * 0.5f, StairTop - 8.f}, EMat::Mid);
+		for (const float S : {-1.f, 1.f})
+		{
+			const float Wing = 22.f;
+			const float Cx = S * (StairW * 0.5f + Wing * 0.5f);
+			K.Box(W, {Wing, Terrace, 16.f + (Front - StairTop)}, {Cx, Terrace * 0.5f, (Front + StairTop - 16.f) * 0.5f}, EMat::Mid);
+			K.Box(W, {Wing, Terrace - 0.2f, 0.3f}, {Cx, (Terrace - 0.2f) * 0.5f, Front + 0.1f}, EMat::Dark);
+			K.Box(W, {Wing, 0.22f, 0.7f}, {Cx, Terrace - 0.05f, Front}, EMat::Pale);
+			K.Balustrade(W, {S * (StairW * 0.5f + 0.4f), Terrace, Front - 0.3f}, {S * 19.f, Terrace, Front - 0.3f}, 0.95f);
+			K.Balustrade(W, {S * (StairW * 0.5f + 0.2f), 0, Front + 0.2f}, {S * (StairW * 0.5f + 0.2f), Terrace, StairTop}, 0.95f);
+			const FVector Base(S * 10.5f, Terrace, -17.f);
+			for (const float J : {-1.f, 1.f})
+			{
+				K.Column(W, Base + FVector(J * 2.4f, 0, 0), 7.5f, 1.3f);
+				K.Pinnacle(W, Base + FVector(J * 2.4f, 7.5f, 0), 0.5f, 2.4f);
+			}
+			K.Arch(W, Base + FVector(0, 7.5f, 0), 1.8f, 2.5f, 1.4f, 14, 0.2f, EMat::Pale);
+			K.Swag(W, Base + FVector(0, 7.2f, 0.75f), 3.8f, 1.1f);
+			K.Banner(W, Base + FVector(S * -2.4f, 7.f, 0.8f), 1.4f, 4.f);
+			K.Candelabra(W, Base + FVector(S * -4.6f, 0, 1.6f), true);
+			K.LanternPost(W, {S * (StairW * 0.5f + 0.6f), 0, Front + 0.9f});
+		}
+		const int32 Steps = 8;
+		const float Tread = (Front - StairTop) / static_cast<float>(Steps);
+		for (int32 I = 0; I < Steps; ++I)
+		{
+			const float H = Terrace * static_cast<float>(I + 1) / static_cast<float>(Steps);
+			const float Z = Front - (static_cast<float>(I) + 0.5f) * Tread;
+			K.Box(W, {StairW, H, Tread}, {0, H * 0.5f, Z}, EMat::Pale);
+			// Nez de marche : l'ombre sous le bord dessine l'escalier de loin
+			K.Box(W, {StairW, 0.05f, 0.1f}, {0, H - 0.02f, Z + Tread * 0.5f + 0.03f}, EMat::Pale);
+		}
+	}
+
+	void Portal(FKit& K, const FFrame& W, FBSMenuHubDecor& Out)
+	{
+		const FVector Centre(0, Terrace + PortalR + 0.9f, PortalZ);
+		Out.PortalCenter = Centre;
+		Out.PortalRadius = PortalR - 0.66f * PortalK;
+		const FFrame Root = W.Child(Centre);
+		K.Box(Root, {3.6f, 1.f, 2.4f}, {0, -PortalR - 0.4f, 0}, EMat::Pale);
+		K.Box(Root, {4.6f, 0.4f, 3.2f}, {0, -PortalR - 0.75f, 0}, EMat::Mid);
+		const float D = Pi / 180.f;
+		for (const float S : {-1.f, 1.f})
+		{
+			const float A0 = S < 0.f ? 108.f * D : -65.f * D;
+			const float A1 = S < 0.f ? 245.f * D : 72.f * D;
+			const FFrame Piece = Root.Child({0.6f * S, -0.3f, 0}, 0.f, 0.f, -6.f * D * S);
+			const float TopEnd = S < 0.f ? A1 : A0;
+			const int32 N = 11;
+			const float Step = (A1 - A0) / static_cast<float>(N);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const float B0 = A0 + static_cast<float>(I) * Step + 0.012f;
+				const float B1 = A0 + static_cast<float>(I + 1) * Step - 0.012f;
+				const float Loose = FMath::Clamp(3.f - FMath::Abs((B0 + B1) * 0.5f - TopEnd) / Step, 0.f, 3.f);
+				K.Ring(Piece, PortalR + Loose * 0.14f * PortalK, (1.25f - Loose * 0.08f) * PortalK, (1.5f - Loose * 0.15f) * PortalK, B0, B1, 4, EMat::Pale);
+			}
+			K.Ring(Piece, PortalR - 0.55f * PortalK, 0.1f, 0.7f * PortalK, A0, A1, 40, EMat::Bronze);
+			K.Ring(Piece, PortalR - 0.66f * PortalK, 0.06f, 0.24f * PortalK, A0 + 0.04f, A1 - 0.04f, 40, EMat::Cold);
+			for (int32 I = 0; I < 3; ++I)
+			{
+				const float F = static_cast<float>(I);
+				const float A = TopEnd + (0.12f + 0.1f * F) * (S < 0.f ? 1.f : -1.f);
+				const float R = PortalR + (0.3f + 0.2f * F) * PortalK;
+				const float Size = (0.7f - 0.16f * F) * PortalK;
+				K.Box(Piece, {Size, Size, Size}, {FMath::Cos(A) * R, -FMath::Sin(A) * R, 0}, EMat::Pale, 0.3f * F + 0.2f, 0.5f * F, 0.25f);
+			}
+		}
+		FBSMenuHubLight L;
+		L.At = Centre + FVector(0, -PortalR * 0.4f, 2.f);
+		L.R = 0.45f;
+		L.G = 0.85f;
+		L.B = 1.f;
+		L.Energy = 1.4f;
+		L.Range = 10.f;
+		K.Lights.Add(L);
+	}
+
+	// ------------------------------------------------------------------------------- Coin d'entraînement
+
+	void Training(FKit& K, const FFrame& W)
+	{
+		// Tapis rouge sombre bordé de bronze sous le mannequin
+		K.Box(W, {5.2f, 0.03f, 6.4f}, {-10.4f, 0.015f, -5.6f}, EMat::Cloth);
+		for (const float S : {-1.f, 1.f})
+		{
+			K.Box(W, {0.06f, 0.012f, 6.f}, {-10.4f + S * 2.4f, 0.034f, -5.6f}, EMat::Bronze);
+			K.Box(W, {4.86f, 0.012f, 0.06f}, {-10.4f, 0.034f, -5.6f + S * 3.f}, EMat::Bronze);
+		}
+		K.Cloth(W, {-16.4f, 3.9f, -6.4f}, 8, 5, EMat::Cloth, [](float U, float V)
+			{ return FVector(V * 4.2f, -V * 1.1f - FMath::Sin(U * Pi * 2.f) * FMath::Sin(U * Pi * 2.f) * 0.12f - FMath::Sin(V * Pi) * 0.25f, (0.5f - U) * 7.8f); });
+		// Lambrequin en pointes sur le bord avant
+		K.Cloth(W, {-12.2f, 2.8f, -6.4f}, 24, 1, EMat::Cloth, [](float U, float V)
+			{ return FVector(0.02f, -V * (0.24f + 0.2f * FMath::Abs(FMath::Sin(U * Pi * 6.f))), (0.5f - U) * 7.8f); });
+		for (const float Z : {-10.f, -6.4f, -2.8f})
+		{
+			K.Cone(W, {-12.2f, 0, Z}, 0.09f, 0.07f, 2.85f, 6, EMat::Wood);
+			K.Block({-12.2f, 1.425f, Z}, {0.22f, 2.85f, 0.22f});
+		}
+		K.Box(W, {0.12f, 0.12f, 7.6f}, {-12.2f, 2.8f, -6.4f}, EMat::Wood);
+		for (const float Z : {-9.f, -7.4f})
+		{
+			const FVector P(-14.f, 0, Z);
+			K.Block(P + FVector(0, 1.f, 0), {0.6f, 2.f, 0.6f});
+			K.Box(W, {0.7f, 0.12f, 0.7f}, P + FVector(0, 0.06f, 0), EMat::Wood);
+			K.Box(W, {0.12f, 1.5f, 0.12f}, P + FVector(0, 0.8f, 0), EMat::Wood);
+			K.Box(W, {0.12f, 0.12f, 1.2f}, P + FVector(0, 1.35f, 0), EMat::Wood);
+			K.Cone(W, P + FVector(0, 0.92f, 0), 0.2f, 0.27f, 0.66f, 8, EMat::Straw);
+			K.Cone(W, P + FVector(0, 1.62f, 0), 0.16f, 0.17f, 0.36f, 8, EMat::Straw);
+			K.Cone(W, P + FVector(0, 1.08f, 0), 0.235f, 0.245f, 0.06f, 8, EMat::Iron);
+		}
+		const FVector Targets[] = {FVector(-14.2f, 0, -3.6f), FVector(-13.4f, 0, -1.9f)};
+		for (const FVector& P : Targets)
+		{
+			K.Block(P + FVector(-0.2f, 0.9f, 0), {0.9f, 1.8f, 1.1f});
+			for (const float Dz : {-0.35f, 0.35f})
+			{
+				K.Box(W, {0.08f, 1.7f, 0.08f}, P + FVector(-0.15f, 0.8f, Dz), EMat::Wood, 0.f, 0.f, -0.18f);
+			}
+			K.Box(W, {0.08f, 1.6f, 0.08f}, P + FVector(-0.55f, 0.75f, 0), EMat::Wood, 0.f, 0.f, 0.35f);
+			const float Radii[] = {0.55f, 0.42f, 0.3f, 0.14f};
+			for (int32 I = 0; I < 4; ++I)
+			{
+				K.Disc(W, P + FVector(-0.05f, 1.15f, 0), Radii[I], 0.12f + 0.01f * static_cast<float>(I), 16, I % 2 == 0 ? EMat::Straw : EMat::Cloth, 0.f, Pi * 0.5f - 0.18f);
+			}
+		}
+		// Râtelier d'armes
+		const FVector Rack(-14.7f, 0, -5.2f);
+		K.Block(Rack + FVector(0, 1.f, 0), {0.6f, 2.f, 2.3f});
+		K.Box(W, {0.5f, 0.1f, 2.2f}, Rack + FVector(0, 0.3f, 0), EMat::Wood);
+		K.Box(W, {0.5f, 0.1f, 2.2f}, Rack + FVector(0, 1.5f, 0), EMat::Wood);
+		for (const float Dz : {-1.f, 1.f})
+		{
+			K.Box(W, {0.12f, 1.7f, 0.12f}, Rack + FVector(0, 0.85f, Dz), EMat::Wood);
+		}
+		for (int32 I = 0; I < 5; ++I)
+		{
+			const float Z = -0.8f + static_cast<float>(I) * 0.4f;
+			K.Box(W, {0.05f, 2.4f, 0.05f}, Rack + FVector(0.15f, 1.2f, Z), EMat::Wood, 0.f, 0.f, 0.12f);
+			K.Cone(W, Rack + FVector(0, 2.38f, Z), 0.06f, 0.f, I % 2 == 0 ? 0.3f : 0.5f, 4, EMat::Iron);
+		}
+		// Lutrin du guide de combat : pupitre incliné, livre ouvert, bougie
+		const FVector Desk(-13.3f, 0, -8.3f);
+		K.Block(Desk + FVector(0, 0.6f, 0), {0.8f, 1.2f, 0.8f});
+		K.Box(W, {0.6f, 0.1f, 0.6f}, Desk + FVector(0, 0.05f, 0), EMat::Wood);
+		K.Box(W, {0.14f, 1.1f, 0.14f}, Desk + FVector(0, 0.6f, 0), EMat::Wood);
+		K.Box(W, {0.6f, 0.06f, 0.8f}, Desk + FVector(0.05f, 1.18f, 0), EMat::Wood, 0.f, 0.f, -0.35f);
+		for (const float Dz : {-0.18f, 0.18f})
+		{
+			K.Box(W, {0.42f, 0.02f, 0.34f}, Desk + FVector(0.06f, 1.23f, Dz), EMat::Straw, Dz > 0.f ? 0.08f : -0.08f, 0.f, -0.35f);
+		}
+		K.Cone(W, Desk + FVector(-0.2f, 1.22f, 0.42f), 0.035f, 0.035f, 0.2f, 6, EMat::Straw);
+		K.Flame(W, Desk + FVector(-0.2f, 1.44f, 0.42f));
+		K.Lantern(W, {-12.2f, 2.75f, -10.f});
+		K.Lantern(W, {-12.2f, 2.75f, -2.8f});
+	}
+
+	// --------------------------------------------------------------------------------- Meubles des stations
+
+	void Furniture(FKit& K, const FFrame& W)
+	{
+		// Vestiaire : armoire à deux battants et support d'armure
+		const FVector A(-14.1f, 0, 3.f);
+		K.Block(A + FVector(0, 1.4f, 0), {1.f, 2.8f, 2.f});
+		K.Box(W, {1.f, 2.7f, 1.9f}, A + FVector(0, 1.35f, 0), EMat::Wood);
+		K.Box(W, {1.15f, 0.18f, 2.1f}, A + FVector(0, 2.78f, 0), EMat::Wood);
+		K.Box(W, {1.1f, 0.16f, 2.02f}, A + FVector(0, 0.08f, 0), EMat::Wood);
+		for (const float S : {-1.f, 1.f})
+		{
+			const float Dz = S * 0.47f;
+			K.Box(W, {0.05f, 2.3f, 0.86f}, A + FVector(0.52f, 1.4f, Dz), EMat::Wood);
+			K.Box(W, {0.04f, 0.9f, 0.58f}, A + FVector(0.55f, 1.95f, Dz), EMat::Wood);
+			K.Box(W, {0.04f, 0.9f, 0.58f}, A + FVector(0.55f, 0.85f, Dz), EMat::Wood);
+			for (const float Y : {0.6f, 2.1f})
+			{
+				K.Box(W, {0.06f, 0.08f, 0.18f}, A + FVector(0.56f, Y, Dz + S * 0.36f), EMat::Iron);
+			}
+			K.Box(W, {0.05f, 0.24f, 0.04f}, A + FVector(0.57f, 1.4f, S * 0.1f), EMat::Bronze);
+		}
+		const FVector Stand = A + FVector(0.9f, 0, 1.9f);
+		K.Block(Stand + FVector(0, 0.9f, 0), {0.6f, 1.8f, 0.6f});
+		K.Box(W, {0.6f, 0.1f, 0.6f}, Stand + FVector(0, 0.05f, 0), EMat::Wood);
+		K.Box(W, {0.1f, 1.f, 0.1f}, Stand + FVector(0, 0.55f, 0), EMat::Wood);
+		K.Cone(W, Stand + FVector(0, 0.98f, 0), 0.2f, 0.3f, 0.6f, 8, EMat::Iron);
+		for (const float S : {-1.f, 1.f})
+		{
+			K.Cone(W, Stand + FVector(0, 1.46f, S * 0.32f), 0.17f, 0.08f, 0.2f, 8, EMat::Iron);
+		}
+		K.Cone(W, Stand + FVector(0, 1.66f, 0), 0.14f, 0.1f, 0.3f, 8, EMat::Iron);
+		// Une lanterne éclaire l'armoire : sans elle la station disparaît dans la galerie
+		K.LanternPost(W, A + FVector(0.7f, 0, -1.7f));
+
+		// Stèle des records : ardoise gravée de lignes de bronze
+		const FVector R(14.1f, 0, 3.f);
+		K.Block(R + FVector(0, 1.5f, 0), {0.9f, 3.f, 2.4f});
+		K.Box(W, {0.9f, 0.4f, 2.4f}, R + FVector(0, 0.2f, 0), EMat::Mid);
+		K.Box(W, {0.45f, 2.6f, 2.f}, R + FVector(0, 1.7f, 0), EMat::Pale);
+		K.Box(W, {0.06f, 2.1f, 1.6f}, R + FVector(-0.24f, 1.7f, 0), EMat::Slate);
+		for (int32 I = 0; I < 7; ++I)
+		{
+			K.Box(W, {0.02f, 0.05f, 1.3f - 0.12f * static_cast<float>(I % 3)}, R + FVector(-0.28f, 2.5f - static_cast<float>(I) * 0.24f, 0), EMat::Bronze);
+		}
+		K.Pinnacle(W, R + FVector(0, 3.f, 0), 0.6f, 1.f);
+		const FFrame East = W.Child(R, 0.f, Pi * 0.5f, 0.f);
+		for (const float S : {-1.f, 1.f})
+		{
+			K.Candelabra(East, {S * 1.75f, 0, 0.1f}, S > 0.f);
+		}
+
+		// Établi : enclume, marteau, coffret, meule
+		const FVector B(13.9f, 0, -6.f);
+		K.Block(B + FVector(0, 0.5f, 0), {1.2f, 1.f, 2.6f});
+		K.Box(W, {1.1f, 0.12f, 2.5f}, B + FVector(0, 0.95f, 0), EMat::Wood);
+		for (int32 I = 0; I < 4; ++I)
+		{
+			K.Box(W, {0.1f, 0.9f, 0.1f}, B + FVector(I % 2 == 0 ? -0.45f : 0.45f, 0.45f, I < 2 ? -1.1f : 1.1f), EMat::Wood);
+		}
+		K.Box(W, {0.9f, 0.08f, 2.3f}, B + FVector(0, 0.25f, 0), EMat::Wood);
+		K.Box(W, {0.35f, 0.22f, 0.6f}, B + FVector(0, 1.12f, -0.6f), EMat::Iron);
+		K.Box(W, {0.2f, 0.12f, 0.85f}, B + FVector(0, 1.28f, -0.6f), EMat::Iron);
+		K.Box(W, {0.05f, 0.05f, 0.5f}, B + FVector(-0.2f, 1.04f, 0.3f), EMat::Wood, 0.f, 0.4f, 0.f);
+		K.Box(W, {0.12f, 0.1f, 0.2f}, B + FVector(-0.1f, 1.06f, 0.53f), EMat::Iron);
+		K.Box(W, {0.5f, 0.3f, 0.45f}, B + FVector(0.1f, 1.16f, 0.8f), EMat::Wood);
+		K.Box(W, {0.52f, 0.04f, 0.47f}, B + FVector(0.1f, 1.24f, 0.8f), EMat::Iron);
+		K.Cone(W, B + FVector(-0.35f, 1.01f, 1.05f), 0.035f, 0.035f, 0.2f, 6, EMat::Straw);
+		K.Flame(W, B + FVector(-0.35f, 1.23f, 1.05f));
+		K.Block(B + FVector(0.3f, 0.6f, -2.f), {0.7f, 1.2f, 0.5f});
+		K.Disc(W, B + FVector(0.3f, 0.75f, -2.f), 0.42f, 0.14f, 16, EMat::Mid, Pi * 0.5f);
+		K.Box(W, {0.6f, 0.5f, 0.3f}, B + FVector(0.3f, 0.25f, -2.f), EMat::Wood);
+		K.LanternPost(W, B + FVector(0.6f, 0, 1.9f));
+	}
+
+	// ------------------------------------------------------------------------------------------- Lointain
+
+	void Tower(FKit& K, const FFrame& W, const FVector& P, float S)
+	{
+		const FFrame T = W.Child(P);
+		const float H = 22.f * S;
+		K.Box(T, {7.f, H, 7.f}, {0, H * 0.5f, 0}, EMat::Mid);
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const float X = I % 2 == 0 ? -3.6f : 3.6f;
+			const float Z = I < 2 ? -3.6f : 3.6f;
+			K.Box(T, {1.6f, H * 0.8f, 1.6f}, {X, H * 0.4f, Z}, EMat::Mid);
+			K.Pinnacle(T, {X, H * 0.8f, Z}, 0.9f, 4.f, EMat::Mid);
+			const float A = static_cast<float>(I) * Pi * 0.5f;
+			const FFrame Win = T.Child({FMath::Sin(A) * 3.52f, H * 0.72f, FMath::Cos(A) * 3.52f}, 0.f, A, 0.f);
+			K.Arch(Win, {0, 0, 0}, 0.9f, 1.25f, 0.3f, 10, 0.3f, EMat::Dark);
+			K.Box(Win, {1.8f, 2.4f, 0.12f}, {0, -1.1f, 0}, EMat::Dark);
+		}
+		K.Box(T, {7.8f, 0.8f, 7.8f}, {0, H + 0.4f, 0}, EMat::Mid);
+		K.Pinnacle(T, {0, H + 0.8f, 0}, 3.6f, 12.f * S, EMat::Mid);
+	}
+
+	void FarSkyline(FKit& K, const FFrame& W)
+	{
+		// Chaîne de flèches et de courtines derrière les galeries, noyée dans la brume
+		for (int32 I = 0; I < 14; ++I)
+		{
+			const float A = -Pi * 0.92f + static_cast<float>(I) * (Pi * 1.84f / 13.f);
+			const float D = 150.f + static_cast<float>((I * 37) % 40);
+			const FVector P(FMath::Cos(A) * D, -22.f, FMath::Sin(A) * D);
+			if (P.Z > 40.0)
+			{
+				continue;
+			}
+			const float H = 30.f + static_cast<float>((I * 13) % 18);
+			K.Box(W, {9.f, H, 9.f}, P + FVector(0, H * 0.5f, 0), EMat::Far);
+			K.Box(W, {22.f, H * 0.55f, 6.f}, P + FVector(10.f, H * 0.27f, 2.f), EMat::Far);
+			K.Pinnacle(W, P + FVector(0, H, 0), 6.f, 16.f, EMat::Far);
+		}
+		// Îles flottantes chargées de tours
+		const FVector Spots[] = {FVector(-70, 4, -95), FVector(58, 10, -110), FVector(-30, -8, -140), FVector(95, -2, -60), FVector(-105, 6, -40), FVector(20, 18, -170)};
+		int32 I = 0;
+		for (const FVector& S : Spots)
+		{
+			const float R = 9.f + static_cast<float>((I * 5) % 7);
+			K.Cone(W, S + FVector(0, -R * 1.6f, 0), R * 0.04f, R * 0.45f, R * 0.7f, 7, EMat::Far);
+			K.Cone(W, S + FVector(0, -R * 0.9f, 0), R * 0.45f, R, R * 0.9f, 7, EMat::Far);
+			const int32 Towers = 1 + I % 3;
+			for (int32 J = 0; J < Towers; ++J)
+			{
+				const FVector Off((static_cast<float>(J) - static_cast<float>(Towers) * 0.5f) * R * 0.5f, 0, static_cast<float>(J % 2) * R * 0.3f);
+				const float Th = R * (1.2f + 0.5f * static_cast<float>((I + J) % 3));
+				K.Box(W, {R * 0.32f, Th, R * 0.32f}, S + Off + FVector(0, Th * 0.5f, 0), EMat::Far);
+				K.Pinnacle(W, S + Off + FVector(0, Th, 0), R * 0.26f, R * 0.9f, EMat::Far);
+			}
+			++I;
+		}
+	}
+}
+
+FBSMenuHubDecor BSMenuHubLayout::Build()
+{
+	using namespace BSMenuHubLayoutDetail;
+	using BSMenuHubLayoutDetail::FFrame; // le FFrame global d'UE (UObject/Stack.h) rend le nom ambigu
+	FBSMenuHubDecor Out;
+	FKit K(Out.Faces);
+	const FFrame W;
+	K.Box(W, {90.f, 1.f, 76.f}, {0, -0.5f, -8.f}, EMat::Floor);
+	// Les lumières chaudes sont comptées : stations et terrasse d'abord, galeries ensuite
+	Portal(K, W, Out);
+	TerraceAndStairs(K, W);
+	Training(K, W);
+	Furniture(K, W);
+	for (const float S : {-1.f, 1.f})
+	{
+		FFrame G;
+		G.X = FVector(0, 0, -S);
+		G.Z = FVector(S, 0, 0);
+		Arcade(K, G, SideIn, 4, S > 0.f ? 2 : 1);
+		Tower(K, W, {S * 27.f, 0, -30.f}, 0.8f);
+	}
+	Arcade(K, W, SouthIn, 7, 0);
+	FarSkyline(K, W);
+	// Aire de jeu fermée : murs invisibles au nu du décor
+	const float H = 4.f;
+	for (const float S : {-1.f, 1.f})
+	{
+		K.Block({0, H * 0.5f, S * (HalfZ + 0.5f)}, {HalfX * 2.f + 1.f, H, 1.f}, true);
+		K.Block({S * (HalfX + 0.5f), H * 0.5f, 0}, {1.f, H, HalfZ * 2.f}, true);
+	}
+	Out.Lights = K.Lights;
+	Out.Blocks = K.Blocks;
+	return Out;
+}
+
+void BSMenuHubLayout::BuildDummy(TArray<FBSMenuHubFace>& Body, TArray<FBSMenuHubFace>& Target)
+{
+	using namespace BSMenuHubLayoutDetail;
+	using BSMenuHubLayoutDetail::FFrame; // le FFrame global d'UE (UObject/Stack.h) rend le nom ambigu
+	const FFrame W;
+	FKit B(Body);
+	FKit T(Target);
+	const float Q = Pi * 0.5f;
+	B.Cone(W, {0, 0, 0}, 0.53f, 0.5f, 0.16f, 12, EMat::Iron);
+	B.Cone(W, {0, 0.1f, 0}, 0.11f, 0.11f, 1.35f, 10, EMat::Wood);
+	B.Cone(W, {0, 1.57f, 0}, 0.16f, 0.2f, 0.3f, 10, EMat::Wood);
+	B.Cone(W, {0, 1.87f, 0}, 0.2f, 0.12f, 0.08f, 10, EMat::Wood);
+	B.Box(W, {1.35f, 0.11f, 0.11f}, {0, 1.42f, 0}, EMat::Wood);
+	B.Disc(W, {0, 1.12f, 0}, 0.49f, 0.2f, 20, EMat::Wood, Q);
+	B.Disc(W, {0, 1.12f, 0.12f}, 0.38f, 0.05f, 20, EMat::Iron, Q);
+	T.Disc(W, {0, 1.12f, 0.15f}, 0.29f, 0.04f, 20, EMat::Straw, Q);
+	B.Disc(W, {0, 1.12f, 0.18f}, 0.13f, 0.04f, 16, EMat::Iron, Q);
+	T.Disc(W, {0, 1.12f, -0.15f}, 0.29f, 0.04f, 20, EMat::Straw, Q);
+}

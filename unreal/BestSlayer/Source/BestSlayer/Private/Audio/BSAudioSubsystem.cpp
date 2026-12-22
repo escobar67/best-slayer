@@ -272,7 +272,7 @@ void UBSAudioSubsystem::HandleHeroHurt(const FBSHeroHurtInfo& Hurt)
 	{
 		PlayCueInternal(TEXT("hero.read_dodge"), true, At, HeroId, false);
 	}
-	else if (!Hurt.bEvaded && !Hurt.bSoft && Hurt.Taken > 0)
+	else if (!Hurt.bEvaded && !Hurt.bSoft && Hurt.bLanded)
 	{
 		// Un coup doux (brûlure) n'a que l'éclair, sans son (`hero_hurt.gd`)
 		PlayCueInternal(TEXT("hero.hurt"), true, At, HeroId, false);
