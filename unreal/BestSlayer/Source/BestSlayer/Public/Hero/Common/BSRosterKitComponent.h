@@ -117,8 +117,18 @@ public:
 	/** Tangage visé (degrés, positif = vers le haut). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Roster") void SetAimPitch(float PitchDeg) { AimPitch = PitchDeg; }
 
-	/** Coup d'un ennemi (IBSHeroDamageable du personnage) ; renvoie les PV retirés. */
+	/** Coup d'un ennemi (IBSHeroDamageable du personnage) ; renvoie les dégâts passés (0 si un bouclier a tout pris). */
 	float ReceiveEnemyHit(const FBSEnemyHitPacket& Packet);
+
+	/**
+	 * Modificateur de coup reçu (objet, carte, augment : IBSHeroHurtHook), gardé après une réapparition. À retirer avant sa
+	 * destruction. Pendant une étape, un coup d'ennemi ou une réapparition attend la fin du tick. Faux si le héros n'en
+	 * accepte pas.
+	 */
+	bool AddHurtHook(IBSHeroHurtHook* Hook, int32 Order = 0);
+	void RemoveHurtHook(IBSHeroHurtHook* Hook);
+	/** À appeler depuis PreventHeroDeath (FBSHeroBody::SurviveLethalHit). */
+	void SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds);
 
 	/**
 	 * Réapparition (`hero_life.gd > respawn`) : le héros est posé en ActorLocationCm (centre de la capsule), à l'arrêt, kit
@@ -232,6 +242,8 @@ protected:
 	virtual void KitRespawn(float InvulnerabilitySeconds, float HealthRatio) {}
 	/** Corps du héros (PV, dash, étourdissement). */
 	virtual const FBSHeroBody& KitBody() const;
+	/** Le même corps, modifiable (AddHurtHook) ; nul par défaut : le héros n'accepte alors aucun modificateur. */
+	virtual FBSHeroBody* KitMutableBody() { return nullptr; }
 	virtual float KitBodyYaw() const { return 0.f; }
 	virtual float KitDamageStat() const { return 1.f; }
 	virtual float KitCritChance() const { return 0.f; }

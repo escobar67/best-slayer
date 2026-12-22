@@ -658,6 +658,40 @@ BS_TEST(FBSSevereDeathTest, "BestSlayer.Severe.Hurt.DeathClearsKitAndRespawnRest
 	BS_PASS;
 }
 
+BS_TEST(FBSSevereHurtHookGaugeTest, "BestSlayer.Severe.Hurt.ShieldedHitCutsAttackAndFillsGaugeLess")
+{
+	// Bouclier de 30 (Égide, carte…) : la jauge d'ultime ne compte que les dégâts passés, le coup interrompt quand même
+	struct FSevereTestWard : public IBSHeroHurtHook
+	{
+		float Left = 30.f;
+		virtual float ModifyHeroHurt(const FBSHeroHurtView& Hurt) override
+		{
+			const float Passed = FMath::Max(Hurt.Damage - Left, 0.f);
+			Left = FMath::Max(Left - Hurt.Damage, 0.f);
+			return Passed;
+		}
+	};
+	FSevereTestWard Ward;
+	FRig R;
+	R.Kit.GetBody().SetArmor(0.f);
+	R.Kit.GetBody().AddHurtHook(&Ward);
+	R.Click();
+	BS_TRUE("Attaque en cours", R.Kit.IsAttacking());
+	FBSHeroIncomingHit H;
+	H.Damage = 30.f;
+	H.From = FVector(1, 0, 0);
+	const float Before = R.Kit.GetGauge().Charge;
+	const FBSHeroHurtResult Res = R.Kit.ReceiveHit(H);
+	BS_TRUE("Tout absorbé, mais le coup porte", Res.bLanded && Res.Taken == 0);
+	BS_NEAR("Jauge inchangée", R.Kit.GetGauge().Charge, Before, 0.0);
+	BS_FALSE("Attaque coupée", R.Kit.IsAttacking());
+	R.Kit.GetBody().RemoveHurtHook(&Ward);
+	R.Kit.Respawn();
+	R.Kit.ReceiveHit(H);
+	BS_TRUE("Sans bouclier : la jauge monte", R.Kit.GetGauge().Charge > Before);
+	BS_PASS;
+}
+
 BS_TEST(FBSSevereRespawnTest, "BestSlayer.Severe.Hurt.RespawnIsPlacedAndInvulnerable")
 {
 	FRig R;
