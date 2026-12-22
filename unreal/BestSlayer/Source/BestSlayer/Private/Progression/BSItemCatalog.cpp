@@ -157,7 +157,7 @@ bool FBSItemCatalog::Load(const FBSFlatJson& LootItems, TArray<FString>& OutErro
 			if (Items.Num() == 0 || !(Head == Current))
 			{
 				Current = Head;
-				Items.AddDefaulted_GetRef();
+				Items.AddDefaulted();
 			}
 			FBSItemDef& Item = Items.Last();
 			const int32 StatFrom = After(Tail, TEXT("stats"));
