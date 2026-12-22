@@ -73,11 +73,13 @@ int32 ABSGameMode::PickSeed() const
 void ABSGameMode::SpawnCharacterFill(const ABSArenaActor* Arena)
 {
 	const FBSPresentationData& P = FBSPresentationData::Get();
-	const UDirectionalLightComponent* Moon = Arena ? Arena->FindComponentByClass<UDirectionalLightComponent>() : nullptr;
+	UDirectionalLightComponent* Moon = Arena ? Arena->FindComponentByClass<UDirectionalLightComponent>() : nullptr;
 	if (!Moon || P.CharacterFillLux <= 0.f)
 	{
 		return;
 	}
+	// Une seule lumière directionnelle sert au brouillard et aux translucides : la lune (sinon message du moteur à l'écran)
+	Moon->SetForwardShadingPriority(1);
 	const FRotator Rot(P.CharacterFillPitchDeg, Moon->GetComponentRotation().Yaw + 180.f, 0.f);
 	ADirectionalLight* Fill = GetWorld()->SpawnActorDeferred<ADirectionalLight>(ADirectionalLight::StaticClass(), FTransform(Rot));
 	if (!Fill)
