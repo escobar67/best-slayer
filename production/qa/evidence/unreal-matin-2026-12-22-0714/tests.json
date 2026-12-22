@@ -1,0 +1,7256 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "DESKTOP-81KA6IV",
+			"instance": "76766B9E401B9038DC5240B633BE8A3D",
+			"instanceName": "DESKTOP-81KA6IV-16336",
+			"platform": "WindowsEditor",
+			"oSVersion": "Windows 11 (26H2) [10.0.26300.10253] ",
+			"model": "Default",
+			"gPU": "NVIDIA GeForce RTX 4060",
+			"cPUModel": "12th Gen Intel(R) Core(TM) i9-12900KF",
+			"rAMInGB": 32,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.22-06.15.49",
+	"succeeded": 450,
+	"succeededWithWarnings": 14,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 6.9388017654418945,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "BossForcedClipAndFootsteps",
+			"fullTestPath": "BestSlayer.Animation.BossForcedClipAndFootsteps",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0077825002372264862,
+			"dateTime": "2026.12.22-06.15.36",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BossHitDoesNotStutter",
+			"fullTestPath": "BestSlayer.Animation.BossHitDoesNotStutter",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082386992871761322,
+			"dateTime": "2026.12.22-06.15.36",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BossWindupAndIntroFitTheirDuration",
+			"fullTestPath": "BestSlayer.Animation.BossWindupAndIntroFitTheirDuration",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081648975610733032,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CrowdVarietyMatchesGodotHash",
+			"fullTestPath": "BestSlayer.Animation.CrowdVarietyMatchesGodotHash",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082625970244407654,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EnemyFlinchSpringSettles",
+			"fullTestPath": "BestSlayer.Animation.EnemyFlinchSpringSettles",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082805976271629333,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EnemyFreezesWhenItsBlowLands",
+			"fullTestPath": "BestSlayer.Animation.EnemyFreezesWhenItsBlowLands",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082757994532585144,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EnemyHeldWalkKeepsLooping",
+			"fullTestPath": "BestSlayer.Animation.EnemyHeldWalkKeepsLooping",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080590993165969849,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EnemyHitKeepsTelegraphReadable",
+			"fullTestPath": "BestSlayer.Animation.EnemyHitKeepsTelegraphReadable",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081472024321556091,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EnemyMoveRateFollowsSpeed",
+			"fullTestPath": "BestSlayer.Animation.EnemyMoveRateFollowsSpeed",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084074996411800385,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EnemyShotPlaysWhenActiveLastsNoFrame",
+			"fullTestPath": "BestSlayer.Animation.EnemyShotPlaysWhenActiveLastsNoFrame",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081601999700069427,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EnemyWeightLeansBackThenStrikes",
+			"fullTestPath": "BestSlayer.Animation.EnemyWeightLeansBackThenStrikes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081754997372627258,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EnemyWindupMatchesTelegraph",
+			"fullTestPath": "BestSlayer.Animation.EnemyWindupMatchesTelegraph",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0079105012118816376,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EnemyWithoutCorpseStaysSilent",
+			"fullTestPath": "BestSlayer.Animation.EnemyWithoutCorpseStaysSilent",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081827007234096527,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeroClipTailFadesWhenMoving",
+			"fullTestPath": "BestSlayer.Animation.HeroClipTailFadesWhenMoving",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082635991275310516,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeroFlinchLeansAwayFromAttacker",
+			"fullTestPath": "BestSlayer.Animation.HeroFlinchLeansAwayFromAttacker",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082163996994495392,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeroGestureLastsTheSameAtAnyFrameRate",
+			"fullTestPath": "BestSlayer.Animation.HeroGestureLastsTheSameAtAnyFrameRate",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082600004971027374,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeroHitstopHoldsGestureAndSwingSnaps",
+			"fullTestPath": "BestSlayer.Animation.HeroHitstopHoldsGestureAndSwingSnaps",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0085542015731334686,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeroHurtLightHeavyAndSoft",
+			"fullTestPath": "BestSlayer.Animation.HeroHurtLightHeavyAndSoft",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082435011863708496,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeroJumpPlungeAndDeath",
+			"fullTestPath": "BestSlayer.Animation.HeroJumpPlungeAndDeath",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.00822419673204422,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeroLandsOnlyFromRealFall",
+			"fullTestPath": "BestSlayer.Animation.HeroLandsOnlyFromRealFall",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083197019994258881,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeroMoulinetPlaysSpinAndTurnsModel",
+			"fullTestPath": "BestSlayer.Animation.HeroMoulinetPlaysSpinAndTurnsModel",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083784013986587524,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeroRestVariantsNeverRepeat",
+			"fullTestPath": "BestSlayer.Animation.HeroRestVariantsNeverRepeat",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082800984382629395,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeroRunStartsStopsAndKeepsCadence",
+			"fullTestPath": "BestSlayer.Animation.HeroRunStartsStopsAndKeepsCadence",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084551982581615448,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeroSwingImpactLandsOnFirstActiveTick",
+			"fullTestPath": "BestSlayer.Animation.HeroSwingImpactLandsOnFirstActiveTick",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008208099752664566,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CollisionShapes",
+			"fullTestPath": "BestSlayer.Arena.Radome.CollisionShapes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.019379500299692154,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Coordinates",
+			"fullTestPath": "BestSlayer.Arena.Radome.Coordinates",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081578977406024933,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DeterministicDecor",
+			"fullTestPath": "BestSlayer.Arena.Radome.DeterministicDecor",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.020448997616767883,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DomeAndBreach",
+			"fullTestPath": "BestSlayer.Arena.Radome.DomeAndBreach",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081757009029388428,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DuskOverridesDay",
+			"fullTestPath": "BestSlayer.Arena.Radome.DuskOverridesDay",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082117989659309387,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EngineCollisions",
+			"fullTestPath": "BestSlayer.Arena.Radome.EngineCollisions",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.093619495630264282,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "IslandRules",
+			"fullTestPath": "BestSlayer.Arena.Radome.IslandRules",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008174598217010498,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MeshIsSound",
+			"fullTestPath": "BestSlayer.Arena.Radome.MeshIsSound",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082666985690593719,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MissingKeyIsNamed",
+			"fullTestPath": "BestSlayer.Arena.Radome.MissingKeyIsNamed",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084174014627933502,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ModulePlacements",
+			"fullTestPath": "BestSlayer.Arena.Radome.ModulePlacements",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082609020173549652,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PropsFitTheirCollision",
+			"fullTestPath": "BestSlayer.Arena.Radome.PropsFitTheirCollision",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083127021789550781,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReadsGameJson",
+			"fullTestPath": "BestSlayer.Arena.Radome.ReadsGameJson",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083406008780002594,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RenderCalibration",
+			"fullTestPath": "BestSlayer.Arena.Radome.RenderCalibration",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082807987928390503,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SameSpaceAsFonderie",
+			"fullTestPath": "BestSlayer.Arena.Radome.SameSpaceAsFonderie",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082578025758266449,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SpawnRules",
+			"fullTestPath": "BestSlayer.Arena.Radome.SpawnRules",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0085808001458644867,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TrackHasNoSeam",
+			"fullTestPath": "BestSlayer.Arena.Radome.TrackHasNoSeam",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081888996064662933,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TrackRules",
+			"fullTestPath": "BestSlayer.Arena.Radome.TrackRules",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0091670006513595581,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CirculationRules",
+			"fullTestPath": "BestSlayer.Arena.CirculationRules",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 1.3009670972824097,
+			"dateTime": "2026.12.22-06.15.37",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Passage le plus étroit : 4.11 m (îlot creuset / îlot poutrelles)",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.37"
+				},
+				{
+					"event":
+					{
+						"type": "Info",
+						"message": "Contremaître : porte → centre accessible (22.7 m) ; part de la cour inaccessible à sa taille : 0 %",
+						"context": "",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.39"
+				}
+			],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Coordinates",
+			"fullTestPath": "BestSlayer.Arena.Coordinates",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080341994762420654,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EngineCollisions",
+			"fullTestPath": "BestSlayer.Arena.EngineCollisions",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.018686499446630478,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogAnimation: SkeletalMesh SkeletalMesh /Game/BestSlayer/Arena/Fonderie/Porte/SK_Porte_BattantG.SK_Porte_BattantG has no skeleton. This needs to fixed before an animation can be set",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogAnimation: SkeletalMesh SkeletalMesh /Game/BestSlayer/Arena/Fonderie/Porte/SK_Porte_BattantD.SK_Porte_BattantD has no skeleton. This needs to fixed before an animation can be set",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.39"
+				}
+			],
+			"warnings": 2,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LayoutMatchesJson",
+			"fullTestPath": "BestSlayer.Arena.LayoutMatchesJson",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0057590007781982422,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DeclencheursAudioCues",
+			"fullTestPath": "BestSlayer.Audio.Choix.DeclencheursAudioCues",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082834996283054352,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ParTypeEtParBoss",
+			"fullTestPath": "BestSlayer.Audio.Choix.ParTypeEtParBoss",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0085682980716228485,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RepliquesR10",
+			"fullTestPath": "BestSlayer.Audio.Choix.RepliquesR10",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082534030079841614,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SonsDuFantassin",
+			"fullTestPath": "BestSlayer.Audio.Choix.SonsDuFantassin",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082985013723373413,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TelegraphesDistinctsCA06",
+			"fullTestPath": "BestSlayer.Audio.Choix.TelegraphesDistinctsCA06",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082779005169868469,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AttenuationF2",
+			"fullTestPath": "BestSlayer.Audio.Mixage.AttenuationF2",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082406029105186462,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DuckingDuTelegrapheDeBoss",
+			"fullTestPath": "BestSlayer.Audio.Mixage.DuckingDuTelegrapheDeBoss",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083469972014427185,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CalageSurLaMesure",
+			"fullTestPath": "BestSlayer.Audio.Musique.CalageSurLaMesure",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0086672008037567139,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CouchesDuBossParPhase",
+			"fullTestPath": "BestSlayer.Audio.Musique.CouchesDuBossParPhase",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.00825510174036026,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Debordement",
+			"fullTestPath": "BestSlayer.Audio.Musique.Debordement",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082600973546504974,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "IntensiteCA05",
+			"fullTestPath": "BestSlayer.Audio.Musique.IntensiteCA05",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081914998590946198,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReplisEtFinDePartie",
+			"fullTestPath": "BestSlayer.Audio.Musique.ReplisEtFinDePartie",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082818977534770966,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ThemesDeLaFonderieEtDuBoss",
+			"fullTestPath": "BestSlayer.Audio.Musique.ThemesDeLaFonderieEtDuBoss",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082552991807460785,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "JamaisDeuxFoisLaMeme",
+			"fullTestPath": "BestSlayer.Audio.Variation.JamaisDeuxFoisLaMeme",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083888024091720581,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DoublonDuMemeCoup",
+			"fullTestPath": "BestSlayer.Audio.Voix.DoublonDuMemeCoup",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082683004438877106,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LimiteParSonEtGlobale",
+			"fullTestPath": "BestSlayer.Audio.Voix.LimiteParSonEtGlobale",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082122981548309326,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "VolDeLaMoinsImportante",
+			"fullTestPath": "BestSlayer.Audio.Voix.VolDeLaMoinsImportante",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082724988460540771,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AlignmentHitsTheAxisOnly",
+			"fullTestPath": "BestSlayer.Bosses.Astrarique.AlignmentHitsTheAxisOnly",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083151981234550476,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ApproachFadesAndSnaps",
+			"fullTestPath": "BestSlayer.Bosses.Astrarique.ApproachFadesAndSnaps",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081666000187397003,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DataReadAndTelegraphsReadable",
+			"fullTestPath": "BestSlayer.Bosses.Astrarique.DataReadAndTelegraphsReadable",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084219984710216522,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DebrisLandAndVanish",
+			"fullTestPath": "BestSlayer.Bosses.Astrarique.DebrisLandAndVanish",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082608014345169067,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DialBlastsLitQuartersThenOthers",
+			"fullTestPath": "BestSlayer.Bosses.Astrarique.DialBlastsLitQuartersThenOthers",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083092004060745239,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DialEdgeIsBrokenButHonest",
+			"fullTestPath": "BestSlayer.Bosses.Astrarique.DialEdgeIsBrokenButHonest",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082906968891620636,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GuardReducesDamageWhenClosed",
+			"fullTestPath": "BestSlayer.Bosses.Astrarique.GuardReducesDamageWhenClosed",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083153992891311646,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "OrbitsHitAHeroStandingOnARing",
+			"fullTestPath": "BestSlayer.Bosses.Astrarique.OrbitsHitAHeroStandingOnARing",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081297010183334351,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "OrbitsLeaveGapsAndSafeBands",
+			"fullTestPath": "BestSlayer.Bosses.Astrarique.OrbitsLeaveGapsAndSafeBands",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082115978002548218,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PendulumEndsWithoutTarget",
+			"fullTestPath": "BestSlayer.Bosses.Astrarique.PendulumEndsWithoutTarget",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083272010087966919,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PendulumSwingsEveryLine",
+			"fullTestPath": "BestSlayer.Bosses.Astrarique.PendulumSwingsEveryLine",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082627013325691223,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShakeFallsWithDistance",
+			"fullTestPath": "BestSlayer.Bosses.Astrarique.ShakeFallsWithDistance",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083566009998321533,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShellFollowsGuard",
+			"fullTestPath": "BestSlayer.Bosses.Astrarique.ShellFollowsGuard",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084788985550403595,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WeightCrossesTheMiddleAtTheStrike",
+			"fullTestPath": "BestSlayer.Bosses.Astrarique.WeightCrossesTheMiddleAtTheStrike",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081648007035255432,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AcidShotsAndPuddles",
+			"fullTestPath": "BestSlayer.Bosses.Crapaud.AcidShotsAndPuddles",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0086029991507530212,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GulpPullsAndSpits",
+			"fullTestPath": "BestSlayer.Bosses.Crapaud.GulpPullsAndSpits",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081390999257564545,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "KeepsDistanceAndHops",
+			"fullTestPath": "BestSlayer.Bosses.Crapaud.KeepsDistanceAndHops",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083809010684490204,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LaserBeamGeometry",
+			"fullTestPath": "BestSlayer.Bosses.Crapaud.LaserBeamGeometry",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082767978310585022,
+			"dateTime": "2026.12.22-06.15.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LaserEnvelopeAndReticle",
+			"fullTestPath": "BestSlayer.Bosses.Crapaud.LaserEnvelopeAndReticle",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082615017890930176,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LaserFollowsThenFreezes",
+			"fullTestPath": "BestSlayer.Bosses.Crapaud.LaserFollowsThenFreezes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082625001668930054,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LaserPicksOneHero",
+			"fullTestPath": "BestSlayer.Bosses.Crapaud.LaserPicksOneHero",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082422010600566864,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LaserTicksWhileInBeam",
+			"fullTestPath": "BestSlayer.Bosses.Crapaud.LaserTicksWhileInBeam",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082694031298160553,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MortarSpotsStayInArena",
+			"fullTestPath": "BestSlayer.Bosses.Crapaud.MortarSpotsStayInArena",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081762000918388367,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PuddleCapAndInterruptions",
+			"fullTestPath": "BestSlayer.Bosses.Crapaud.PuddleCapAndInterruptions",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081428997218608856,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TelegraphsReadable",
+			"fullTestPath": "BestSlayer.Bosses.Crapaud.TelegraphsReadable",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008436400443315506,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ContremaitreFightLoop",
+			"fullTestPath": "BestSlayer.Bosses.World.ContremaitreFightLoop",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.064695894718170166,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSBossWaveWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.40"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AttackSelector",
+			"fullTestPath": "BestSlayer.Bosses.AttackSelector",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0049904994666576385,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ContremaitreDataUnchanged",
+			"fullTestPath": "BestSlayer.Bosses.ContremaitreDataUnchanged",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081917010247707367,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ContremaitreMath",
+			"fullTestPath": "BestSlayer.Bosses.ContremaitreMath",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082329027354717255,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FinalBossRules",
+			"fullTestPath": "BestSlayer.Bosses.FinalBossRules",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008581697940826416,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "NestedAttackData",
+			"fullTestPath": "BestSlayer.Bosses.NestedAttackData",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082543008029460907,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Phases",
+			"fullTestPath": "BestSlayer.Bosses.Phases",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082165002822875977,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PhaseThresholds",
+			"fullTestPath": "BestSlayer.Bosses.PhaseThresholds",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082981996238231659,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Rules",
+			"fullTestPath": "BestSlayer.Bosses.Rules",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081766992807388306,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SelectorFilter",
+			"fullTestPath": "BestSlayer.Bosses.SelectorFilter",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082380995154380798,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SelectorUnchanged",
+			"fullTestPath": "BestSlayer.Bosses.SelectorUnchanged",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.011726099997758865,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Stagger",
+			"fullTestPath": "BestSlayer.Bosses.Stagger",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008250601589679718,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StaggerAddAmount",
+			"fullTestPath": "BestSlayer.Bosses.StaggerAddAmount",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081990994513034821,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StaggerAddAmountCloud",
+			"fullTestPath": "BestSlayer.Bosses.StaggerAddAmountCloud",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082689002156257629,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BodyFollowsStats",
+			"fullTestPath": "BestSlayer.Breche.Augments.BodyFollowsStats",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.015079598873853683,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StatsAndLegendaries",
+			"fullTestPath": "BestSlayer.Breche.Augments.StatsAndLegendaries",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.01551549881696701,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FrontBlockIsAnnounced",
+			"fullTestPath": "BestSlayer.Breche.Charge.FrontBlockIsAnnounced",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082683004438877106,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WallPushAndChargedRupture",
+			"fullTestPath": "BestSlayer.Breche.Charge.WallPushAndChargedRupture",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083178989589214325,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RefusedClickIsLost",
+			"fullTestPath": "BestSlayer.Breche.Combo.RefusedClickIsLost",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082743987441062927,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RempartDamagesTheCubeItHits",
+			"fullTestPath": "BestSlayer.Breche.Combo.RempartDamagesTheCubeItHits",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082755014300346375,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RempartFollowsReticleHeight",
+			"fullTestPath": "BestSlayer.Breche.Combo.RempartFollowsReticleHeight",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.010682199150323868,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RempartStopsAtWall",
+			"fullTestPath": "BestSlayer.Breche.Combo.RempartStopsAtWall",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082533992826938629,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RightLeftRupture",
+			"fullTestPath": "BestSlayer.Breche.Combo.RightLeftRupture",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084137022495269775,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReadsGameData",
+			"fullTestPath": "BestSlayer.Breche.Config.ReadsGameData",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082840994000434875,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeldRempartsSwingAndGuard",
+			"fullTestPath": "BestSlayer.Breche.Feel.HeldRempartsSwingAndGuard",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083464980125427246,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "OnlyTheRightBodiesFreeze",
+			"fullTestPath": "BestSlayer.Breche.Feel.OnlyTheRightBodiesFreeze",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.010896701365709305,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeroKit",
+			"fullTestPath": "BestSlayer.Breche.Formulas.HeroKit",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082053989171981812,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AutoThrowAndBlocksClick",
+			"fullTestPath": "BestSlayer.Breche.Guard.AutoThrowAndBlocksClick",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082665011286735535,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "OrbParryStunsNobody",
+			"fullTestPath": "BestSlayer.Breche.Guard.OrbParryStunsNobody",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0085602998733520508,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ParryStockAndThrow",
+			"fullTestPath": "BestSlayer.Breche.Guard.ParryStockAndThrow",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084658004343509674,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StockFromRawHitsAndRapidFire",
+			"fullTestPath": "BestSlayer.Breche.Guard.StockFromRawHitsAndRapidFire",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081969015300273895,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ThrowHitsEveryBodyInLine",
+			"fullTestPath": "BestSlayer.Breche.Guard.ThrowHitsEveryBodyInLine",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008244197815656662,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DeathInsideOwnHitIsSafe",
+			"fullTestPath": "BestSlayer.Breche.Hurt.DeathInsideOwnHitIsSafe",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080390982329845428,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EveryStateIsClosed",
+			"fullTestPath": "BestSlayer.Breche.Hurt.EveryStateIsClosed",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.014995098114013672,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ResetClosesWhatIsVisible",
+			"fullTestPath": "BestSlayer.Breche.Hurt.ResetClosesWhatIsVisible",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083060003817081451,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RespawnKeepsEndingsAndProtects",
+			"fullTestPath": "BestSlayer.Breche.Hurt.RespawnKeepsEndingsAndProtects",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081866979598999023,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StaggerCancelsAndDeathClears",
+			"fullTestPath": "BestSlayer.Breche.Hurt.StaggerCancelsAndDeathClears",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082559026777744293,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CircleAndRiftLine",
+			"fullTestPath": "BestSlayer.Breche.Plunge.CircleAndRiftLine",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083364993333816528,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LineStartsPastCircle",
+			"fullTestPath": "BestSlayer.Breche.Plunge.LineStartsPastCircle",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082313008606433868,
+			"dateTime": "2026.12.22-06.15.40",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SteeringAndDashCut",
+			"fullTestPath": "BestSlayer.Breche.Plunge.SteeringAndDashCut",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008159000426530838,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ArmoredCarriesStock",
+			"fullTestPath": "BestSlayer.Breche.Ram.ArmoredCarriesStock",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081849992275238037,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "InputsCooldownAndExit",
+			"fullTestPath": "BestSlayer.Breche.Ram.InputsCooldownAndExit",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.019474800676107407,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SweepArmAndWave",
+			"fullTestPath": "BestSlayer.Breche.Ram.SweepArmAndWave",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082029998302459717,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CitadelAndBastion",
+			"fullTestPath": "BestSlayer.Breche.Ultimate.CitadelAndBastion",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083604007959365845,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GaugeGainsOnInterrupt",
+			"fullTestPath": "BestSlayer.Breche.Ultimate.GaugeGainsOnInterrupt",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.011041600257158279,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CubeIsCoverAndShoulderInWallStrikes",
+			"fullTestPath": "BestSlayer.Breche.World.CubeIsCoverAndShoulderInWallStrikes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.10009920597076416,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSBrecheWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.41"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSBrecheWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.41"
+				}
+			],
+			"warnings": 2,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FrameRateAndPushFacing",
+			"fullTestPath": "BestSlayer.Breche.World.FrameRateAndPushFacing",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.17957159876823425,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSBrecheWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.41"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSBrecheWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.41"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSBrecheWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.41"
+				}
+			],
+			"warnings": 3,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeroWalksThroughEnemies",
+			"fullTestPath": "BestSlayer.Breche.World.HeroWalksThroughEnemies",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.048713799566030502,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSBrecheWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.41"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RamCrossesPackAndStopsAtWall",
+			"fullTestPath": "BestSlayer.Breche.World.RamCrossesPackAndStopsAtWall",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.096827596426010132,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSBrecheWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.41"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSBrecheWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.41"
+				}
+			],
+			"warnings": 2,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RempartsPierceBodies",
+			"fullTestPath": "BestSlayer.Breche.World.RempartsPierceBodies",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.049626298248767853,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSBrecheWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.41"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RempartsStopAtDecor",
+			"fullTestPath": "BestSlayer.Breche.World.RempartsStopAtDecor",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.049595799297094345,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSBrecheWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.41"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ClickBufferedNearEndChains",
+			"fullTestPath": "BestSlayer.Combat.Combo.ClickBufferedNearEndChains",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080683976411819458,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Coup1TimingDamageAndArc",
+			"fullTestPath": "BestSlayer.Combat.Combo.Coup1TimingDamageAndArc",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084175989031791687,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Coup2InWindowReversesArc",
+			"fullTestPath": "BestSlayer.Combat.Combo.Coup2InWindowReversesArc",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081517994403839111,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FinisherTimingDamageAndFeel",
+			"fullTestPath": "BestSlayer.Combat.Combo.FinisherTimingDamageAndFeel",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008215002715587616,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LateClickRestartsCombo",
+			"fullTestPath": "BestSlayer.Combat.Combo.LateClickRestartsCombo",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082291997969150543,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PauseFinisherIsMoulinet",
+			"fullTestPath": "BestSlayer.Combat.Combo.PauseFinisherIsMoulinet",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081997998058795929,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StepForwardAndSlowWalk",
+			"fullTestPath": "BestSlayer.Combat.Combo.StepForwardAndSlowWalk",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082755982875823975,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TargetHitOncePerSwing",
+			"fullTestPath": "BestSlayer.Combat.Combo.TargetHitOncePerSwing",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081757977604866028,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CancelKeepsCombo",
+			"fullTestPath": "BestSlayer.Combat.Dash.CancelKeepsCombo",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081094019114971161,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DistanceInvulnerabilityCooldown",
+			"fullTestPath": "BestSlayer.Combat.Dash.DistanceInvulnerabilityCooldown",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081912986934185028,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "OneAirDash",
+			"fullTestPath": "BestSlayer.Combat.Dash.OneAirDash",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0085464008152484894,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LungeDamageFeelAndFollowUp",
+			"fullTestPath": "BestSlayer.Combat.DashAttack.LungeDamageFeelAndFollowUp",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082965008914470673,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MissOpensNothing",
+			"fullTestPath": "BestSlayer.Combat.DashAttack.MissOpensNothing",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082326978445053101,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShortWindowAfterDash",
+			"fullTestPath": "BestSlayer.Combat.DashAttack.ShortWindowAfterDash",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083989016711711884,
+			"dateTime": "2026.12.22-06.15.41",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FixtureMatchesJson",
+			"fullTestPath": "BestSlayer.Combat.Data.FixtureMatchesJson",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081676989793777466,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MissingKeyIsNamed",
+			"fullTestPath": "BestSlayer.Combat.Data.MissingKeyIsNamed",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084297023713588715,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HitstopExtendsWithinBudget",
+			"fullTestPath": "BestSlayer.Combat.Feel.HitstopExtendsWithinBudget",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083498992025852203,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReflectOnlyFreezesAndShakes",
+			"fullTestPath": "BestSlayer.Combat.Feel.ReflectOnlyFreezesAndShakes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081425979733467102,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShakeAndKickEnvelopes",
+			"fullTestPath": "BestSlayer.Combat.Feel.ShakeAndKickEnvelopes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082736983895301819,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SwingTiers",
+			"fullTestPath": "BestSlayer.Combat.Feel.SwingTiers",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082115978002548218,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AimAssistIgnoresEnemyOrbs",
+			"fullTestPath": "BestSlayer.Combat.Geometry.AimAssistIgnoresEnemyOrbs",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081552974879741669,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SwingTiltsTowardAim",
+			"fullTestPath": "BestSlayer.Combat.Geometry.SwingTiltsTowardAim",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082026012241840363,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WedgeDiscSweep",
+			"fullTestPath": "BestSlayer.Combat.Geometry.WedgeDiscSweep",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083798989653587341,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "YawRightIsPositive",
+			"fullTestPath": "BestSlayer.Combat.Geometry.YawRightIsPositive",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082071982324123383,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ArmorKnockbackStaggerIframes",
+			"fullTestPath": "BestSlayer.Combat.Hurt.ArmorKnockbackStaggerIframes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080895982682704926,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DashDodgesAndDeathStopsAll",
+			"fullTestPath": "BestSlayer.Combat.Hurt.DashDodgesAndDeathStopsAll",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082966014742851257,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReadDodgeRefillsDashAndEmpowers",
+			"fullTestPath": "BestSlayer.Combat.Hurt.ReadDodgeRefillsDashAndEmpowers",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008248697966337204,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReportsKnockbackOnlyWhenPushed",
+			"fullTestPath": "BestSlayer.Combat.Hurt.ReportsKnockbackOnlyWhenPushed",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082952007651329041,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SoftBurnHurtsWithoutReaction",
+			"fullTestPath": "BestSlayer.Combat.Hurt.SoftBurnHurtsWithoutReaction",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0085397996008396149,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SuperArmorKeepsCombo",
+			"fullTestPath": "BestSlayer.Combat.Hurt.SuperArmorKeepsCombo",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080372989177703857,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DamageAppliesArmorAndCrit",
+			"fullTestPath": "BestSlayer.Combat.Math.DamageAppliesArmorAndCrit",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080927014350891113,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "KnockbackDistanceAndInterrupt",
+			"fullTestPath": "BestSlayer.Combat.Math.KnockbackDistanceAndInterrupt",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008306700736284256,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SingleJump",
+			"fullTestPath": "BestSlayer.Combat.Move.SingleJump",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081603974103927612,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HitOpensFinisherAfterRecovery",
+			"fullTestPath": "BestSlayer.Combat.Plunge.HitOpensFinisherAfterRecovery",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083687007427215576,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MissStillShakesNoFollowUp",
+			"fullTestPath": "BestSlayer.Combat.Plunge.MissStillShakesNoFollowUp",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081696026027202606,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "NeedsFourAirborneTicks",
+			"fullTestPath": "BestSlayer.Combat.Plunge.NeedsFourAirborneTicks",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084250979125499725,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SameTargetAfterSwingIsHit",
+			"fullTestPath": "BestSlayer.Combat.Plunge.SameTargetAfterSwingIsHit",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082086995244026184,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WindupFallLandAndDamage",
+			"fullTestPath": "BestSlayer.Combat.Plunge.WindupFallLandAndDamage",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080449990928173065,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PhasesThenComboWindow",
+			"fullTestPath": "BestSlayer.Combat.Runner.PhasesThenComboWindow",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083053968846797943,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SectorSweepsAndReverses",
+			"fullTestPath": "BestSlayer.Combat.Runner.SectorSweepsAndReverses",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008295498788356781,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EnemyHitGoesThroughHeroDamageable",
+			"fullTestPath": "BestSlayer.Combat.World.EnemyHitGoesThroughHeroDamageable",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.043970100581645966,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSCombatWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.42"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SwingHitsTaggedEnemyOnce",
+			"fullTestPath": "BestSlayer.Combat.World.SwingHitsTaggedEnemyOnce",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.044886700809001923,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSCombatWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.42"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AssetPaths",
+			"fullTestPath": "BestSlayer.Data.AssetPaths",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083108991384506226,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ContremaitreMatchesJson",
+			"fullTestPath": "BestSlayer.Data.ContremaitreMatchesJson",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008248697966337204,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EnemiesMatchJson",
+			"fullTestPath": "BestSlayer.Data.EnemiesMatchJson",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082231014966964722,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FantassinMatchesJson",
+			"fullTestPath": "BestSlayer.Data.FantassinMatchesJson",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008389599621295929,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LoadsWholeSlice",
+			"fullTestPath": "BestSlayer.Data.LoadsWholeSlice",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083159990608692169,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MissingKeyIsReported",
+			"fullTestPath": "BestSlayer.Data.MissingKeyIsReported",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082904994487762451,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WavesAndSlice",
+			"fullTestPath": "BestSlayer.Data.WavesAndSlice",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082602985203266144,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LegendariesOfTheKit",
+			"fullTestPath": "BestSlayer.Demain9.Augments.LegendariesOfTheKit",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.015790197998285294,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "OutboundMarksHitsAndRefunds",
+			"fullTestPath": "BestSlayer.Demain9.Augments.OutboundMarksHitsAndRefunds",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082782991230487823,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FullElanLungesAndEchoes",
+			"fullTestPath": "BestSlayer.Demain9.Charge.FullElanLungesAndEchoes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083000026643276215,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DashAttackOnMarkedTargetRefundsDash",
+			"fullTestPath": "BestSlayer.Demain9.Combo.DashAttackOnMarkedTargetRefundsDash",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008429698646068573,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PauseFinisherSchedulesHeelEcho",
+			"fullTestPath": "BestSlayer.Demain9.Combo.PauseFinisherSchedulesHeelEcho",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080491006374359131,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReturnThroughPendingEchoFiresParadox",
+			"fullTestPath": "BestSlayer.Demain9.Combo.ReturnThroughPendingEchoFiresParadox",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082582011818885803,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReverseElanAnchoredDiveAndExpiry",
+			"fullTestPath": "BestSlayer.Demain9.Combo.ReverseElanAnchoredDiveAndExpiry",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.01565060019493103,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ThreeHitsAndFinisherMarks",
+			"fullTestPath": "BestSlayer.Demain9.Combo.ThreeHitsAndFinisherMarks",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081689022481441498,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReadsGodotData",
+			"fullTestPath": "BestSlayer.Demain9.Config.ReadsGodotData",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081871002912521362,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BouncesWithGrowingDamage",
+			"fullTestPath": "BestSlayer.Demain9.Dive.BouncesWithGrowingDamage",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0085333995521068573,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EchoIdsAndUltimateReady",
+			"fullTestPath": "BestSlayer.Demain9.Events.EchoIdsAndUltimateReady",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082338973879814148,
+			"dateTime": "2026.12.22-06.15.42",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EventsCarryTheActionDirection",
+			"fullTestPath": "BestSlayer.Demain9.Facing.EventsCarryTheActionDirection",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.01077590137720108,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "OneImpactPerSwingAndTiers",
+			"fullTestPath": "BestSlayer.Demain9.Feedback.OneImpactPerSwingAndTiers",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0085709020495414734,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CutsAreReportedOutsideTheTick",
+			"fullTestPath": "BestSlayer.Demain9.Hurt.CutsAreReportedOutsideTheTick",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.020098701119422913,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StaggerStopsTheElanRush",
+			"fullTestPath": "BestSlayer.Demain9.Hurt.StaggerStopsTheElanRush",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083710998296737671,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RespawnGivesHealthShareAndIframes",
+			"fullTestPath": "BestSlayer.Demain9.Life.RespawnGivesHealthShareAndIframes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081520006060600281,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StolenTimeHealsFromReserve",
+			"fullTestPath": "BestSlayer.Demain9.Passive.StolenTimeHealsFromReserve",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083730034530162811,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ChargeAndDiveFormulas",
+			"fullTestPath": "BestSlayer.Demain9.Rules.ChargeAndDiveFormulas",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083303004503250122,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DashAttackFollowUpAndMissRecover",
+			"fullTestPath": "BestSlayer.Demain9.Rush.DashAttackFollowUpAndMissRecover",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.010765600949525833,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DashCancelsElanStrike",
+			"fullTestPath": "BestSlayer.Demain9.Rush.DashCancelsElanStrike",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081947967410087585,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EveryDashStartHasItsEnd",
+			"fullTestPath": "BestSlayer.Demain9.Rush.EveryDashStartHasItsEnd",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081476010382175446,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MarkedReturnRefundsDashAndCounterTime",
+			"fullTestPath": "BestSlayer.Demain9.Skill.MarkedReturnRefundsDashAndCounterTime",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081304013729095459,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "OutboundThenReturnWithMarkBonus",
+			"fullTestPath": "BestSlayer.Demain9.Skill.OutboundThenReturnWithMarkBonus",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081695988774299622,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AugmentsReachTheBody",
+			"fullTestPath": "BestSlayer.Demain9.Stats.AugmentsReachTheBody",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.014941200613975525,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CastCameraZoomsSnapsAndReturns",
+			"fullTestPath": "BestSlayer.Demain9.Ultimate.CastCameraZoomsSnapsAndReturns",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083472020924091339,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StrikesEchoesAndReturn",
+			"fullTestPath": "BestSlayer.Demain9.Ultimate.StrikesEchoesAndReturn",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082206018269062042,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TargetsInThreeDimensions",
+			"fullTestPath": "BestSlayer.Demain9.Ultimate.TargetsInThreeDimensions",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080590993165969849,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Affixes",
+			"fullTestPath": "BestSlayer.Elites.Affixes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.00820150226354599,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Body",
+			"fullTestPath": "BestSlayer.Elites.Body",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082302987575531006,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Data",
+			"fullTestPath": "BestSlayer.Elites.Data",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081996023654937744,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GodotAffixes",
+			"fullTestPath": "BestSlayer.Elites.GodotAffixes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083127990365028381,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Tune",
+			"fullTestPath": "BestSlayer.Elites.Tune",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0078281983733177185,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Zones",
+			"fullTestPath": "BestSlayer.Elites.Zones",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081751011312007904,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TuningMatchesJson",
+			"fullTestPath": "BestSlayer.Enemies.Data.TuningMatchesJson",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082649998366832733,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ChasesAndStopsAtStopDistance",
+			"fullTestPath": "BestSlayer.Enemies.Faucheur.ChasesAndStopsAtStopDistance",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084180012345314026,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SweepsTheLastLungeStep",
+			"fullTestPath": "BestSlayer.Enemies.Faucheur.SweepsTheLastLungeStep",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080869980156421661,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TelegraphThenSingleHitLunge",
+			"fullTestPath": "BestSlayer.Enemies.Faucheur.TelegraphThenSingleHitLunge",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083318017423152924,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WindupOnlyOnDecisionTick",
+			"fullTestPath": "BestSlayer.Enemies.Faucheur.WindupOnlyOnDecisionTick",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082288980484008789,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FliesThenExpires",
+			"fullTestPath": "BestSlayer.Enemies.Orb.FliesThenExpires",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083039999008178711,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SwordReflectsOnceFasterAndHarder",
+			"fullTestPath": "BestSlayer.Enemies.Orb.SwordReflectsOnceFasterAndHarder",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083491988480091095,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FuseAcceleratesThenExplodes",
+			"fullTestPath": "BestSlayer.Enemies.Petard.FuseAcceleratesThenExplodes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081372000277042389,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ConeReachAndAngle",
+			"fullTestPath": "BestSlayer.Enemies.Tank.ConeReachAndAngle",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081618987023830414,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TurnLockThenConeSlam",
+			"fullTestPath": "BestSlayer.Enemies.Tank.TurnLockThenConeSlam",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083163976669311523,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FiresOnlyWhenReadyInRangeAndInSight",
+			"fullTestPath": "BestSlayer.Enemies.Tireur.FiresOnlyWhenReadyInRangeAndInSight",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084027014672756195,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FlanksThenClosesInWithoutSight",
+			"fullTestPath": "BestSlayer.Enemies.Tireur.FlanksThenClosesInWithoutSight",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082440003752708435,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "KeepsHisDistance",
+			"fullTestPath": "BestSlayer.Enemies.Tireur.KeepsHisDistance",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083349980413913727,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TelegraphAimAtReleaseThenCooldown",
+			"fullTestPath": "BestSlayer.Enemies.Tireur.TelegraphAimAtReleaseThenCooldown",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0085006989538669586,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Interrupts",
+			"fullTestPath": "BestSlayer.Enemies.Interrupts",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081780999898910522,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "InterruptWindupRule",
+			"fullTestPath": "BestSlayer.Enemies.InterruptWindupRule",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082364007830619812,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PetardBlastCredit",
+			"fullTestPath": "BestSlayer.Enemies.PetardBlastCredit",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082750990986824036,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PetardExplodesOnDeath",
+			"fullTestPath": "BestSlayer.Enemies.PetardExplodesOnDeath",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081758983433246613,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PhaseTimeReachedOnTheExactTick",
+			"fullTestPath": "BestSlayer.Enemies.PhaseTimeReachedOnTheExactTick",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080030001699924469,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PhaseTransitions",
+			"fullTestPath": "BestSlayer.Enemies.PhaseTransitions",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082267001271247864,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PrepDuration",
+			"fullTestPath": "BestSlayer.Enemies.PrepDuration",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082468017935752869,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TankShield",
+			"fullTestPath": "BestSlayer.Enemies.TankShield",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081408992409706116,
+			"dateTime": "2026.12.22-06.15.43",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ArmorHealthAndDamageChain",
+			"fullTestPath": "BestSlayer.HeroCommon.Body.ArmorHealthAndDamageChain",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082374997437000275,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HeroDashAndWallStop",
+			"fullTestPath": "BestSlayer.HeroCommon.Body.HeroDashAndWallStop",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083003006875514984,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "KitHooksForRosterHeroes",
+			"fullTestPath": "BestSlayer.HeroCommon.Body.KitHooksForRosterHeroes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082572996616363525,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MatchesFantassin",
+			"fullTestPath": "BestSlayer.HeroCommon.Body.MatchesFantassin",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083574987947940826,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SkillCooldownCutAndBuffers",
+			"fullTestPath": "BestSlayer.HeroCommon.Body.SkillCooldownCutAndBuffers",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082073993980884552,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReadsSevereFile",
+			"fullTestPath": "BestSlayer.HeroCommon.FlatJson.ReadsSevereFile",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080992989242076874,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GainsTagsAndDamageSlices",
+			"fullTestPath": "BestSlayer.HeroCommon.Gauge.GainsTagsAndDamageSlices",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081997998058795929,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FantassinFollowsTheSameRules",
+			"fullTestPath": "BestSlayer.HeroCommon.HurtHooks.FantassinFollowsTheSameRules",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083822980523109436,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LethalHitCanBePrevented",
+			"fullTestPath": "BestSlayer.HeroCommon.HurtHooks.LethalHitCanBePrevented",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008407101035118103,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "NestedHitAndHealAreSafe",
+			"fullTestPath": "BestSlayer.HeroCommon.HurtHooks.NestedHitAndHealAreSafe",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080838017165660858,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "NeutralHookChangesNothing",
+			"fullTestPath": "BestSlayer.HeroCommon.HurtHooks.NeutralHookChangesNothing",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080485008656978607,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "OrderRemovalAndRespawn",
+			"fullTestPath": "BestSlayer.HeroCommon.HurtHooks.OrderRemovalAndRespawn",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008273102343082428,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShieldAndFractionBeforeHealth",
+			"fullTestPath": "BestSlayer.HeroCommon.HurtHooks.ShieldAndFractionBeforeHealth",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083486996591091156,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ItemsFollowItemStatMap",
+			"fullTestPath": "BestSlayer.HeroCommon.Stats.ItemsFollowItemStatMap",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080596990883350372,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ResultDoesNotDependOnOrder",
+			"fullTestPath": "BestSlayer.HeroCommon.Stats.ResultDoesNotDependOnOrder",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008150201290845871,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SoftCapsAndBoundsMatchStatBlock",
+			"fullTestPath": "BestSlayer.HeroCommon.Stats.SoftCapsAndBoundsMatchStatBlock",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081977993249893188,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CooldownSeconds",
+			"fullTestPath": "BestSlayer.Hud.Abilities.CooldownSeconds",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081106014549732208,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BarFillsTrailsAndPhases",
+			"fullTestPath": "BestSlayer.Hud.Boss.BarFillsTrailsAndPhases",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081577003002166748,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HiddenUntilRevealThenStaggerAndPhaseCard",
+			"fullTestPath": "BestSlayer.Hud.Boss.HiddenUntilRevealThenStaggerAndPhaseCard",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082485005259513855,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AdaptsDangerColorsOnly",
+			"fullTestPath": "BestSlayer.Hud.Colorblind.AdaptsDangerColorsOnly",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082281976938247681,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CardsLoadFromLootItems",
+			"fullTestPath": "BestSlayer.Hud.Data.CardsLoadFromLootItems",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.00816350057721138,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TuningMatchesJson",
+			"fullTestPath": "BestSlayer.Hud.Data.TuningMatchesJson",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008371300995349884,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BandsAndAlert",
+			"fullTestPath": "BestSlayer.Hud.Health.BandsAndAlert",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081185996532440186,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LowPulseStartsAtTrough",
+			"fullTestPath": "BestSlayer.Hud.Health.LowPulseStartsAtTrough",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081273987889289856,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MaxChangeIsNotAHit",
+			"fullTestPath": "BestSlayer.Hud.Health.MaxChangeIsNotAHit",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081035979092121124,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SecondHitKeepsHighestTrail",
+			"fullTestPath": "BestSlayer.Hud.Health.SecondHitKeepsHighestTrail",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082172974944114685,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SmallTicksDoNotFlicker",
+			"fullTestPath": "BestSlayer.Hud.Health.SmallTicksDoNotFlicker",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081820003688335419,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TrailHoldsThenFades",
+			"fullTestPath": "BestSlayer.Hud.Health.TrailHoldsThenFades",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081735029816627502,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LockAgainstMisclicks",
+			"fullTestPath": "BestSlayer.Hud.Offer.LockAgainstMisclicks",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081944987177848816,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "QueueSelectionAndChoice",
+			"fullTestPath": "BestSlayer.Hud.Offer.QueueSelectionAndChoice",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083687007427215576,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StickStepsAndRepeats",
+			"fullTestPath": "BestSlayer.Hud.Offer.StickStepsAndRepeats",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082480013370513916,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TagsFollowRules",
+			"fullTestPath": "BestSlayer.Hud.Offer.TagsFollowRules",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083182975649833679,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "UnlockIsLatched",
+			"fullTestPath": "BestSlayer.Hud.Offer.UnlockIsLatched",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082820989191532135,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BannerOnEachWaveAndBoss",
+			"fullTestPath": "BestSlayer.Hud.Wave.BannerOnEachWaveAndBoss",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081137008965015411,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HudFadesUnderCards",
+			"fullTestPath": "BestSlayer.Hud.Wave.HudFadesUnderCards",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082671009004116058,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LineFollowsPhases",
+			"fullTestPath": "BestSlayer.Hud.Wave.LineFollowsPhases",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080875977873802185,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MatchesGodot",
+			"fullTestPath": "BestSlayer.Items.Budget.MatchesGodot",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.013245496898889542,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PointRules",
+			"fullTestPath": "BestSlayer.Items.Budget.PointRules",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082815997302532196,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LoadsShippedFiles",
+			"fullTestPath": "BestSlayer.Items.Data.LoadsShippedFiles",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0087104998528957367,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "NamesMissingKeys",
+			"fullTestPath": "BestSlayer.Items.Data.NamesMissingKeys",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083188004791736603,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AttackCounters",
+			"fullTestPath": "BestSlayer.Items.Effects.AttackCounters",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082147978246212006,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EveryGenericSpecialIsHandled",
+			"fullTestPath": "BestSlayer.Items.Effects.EveryGenericSpecialIsHandled",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.084905698895454407,
+			"dateTime": "2026.12.22-06.15.44",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HookedOnRealHeroBody",
+			"fullTestPath": "BestSlayer.Items.Effects.HookedOnRealHeroBody",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082618966698646545,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HurtReactions",
+			"fullTestPath": "BestSlayer.Items.Effects.HurtReactions",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082353018224239349,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "KillsNeverChain",
+			"fullTestPath": "BestSlayer.Items.Effects.KillsNeverChain",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.010058600455522537,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PureRules",
+			"fullTestPath": "BestSlayer.Items.Effects.PureRules",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082524009048938751,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SecondWind",
+			"fullTestPath": "BestSlayer.Items.Effects.SecondWind",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082572996616363525,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SkillAndDash",
+			"fullTestPath": "BestSlayer.Items.Effects.SkillAndDash",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083894990384578705,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SuspendResumesOnNewClock",
+			"fullTestPath": "BestSlayer.Items.Effects.SuspendResumesOnNewClock",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083614997565746307,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DrawMatchesGodot",
+			"fullTestPath": "BestSlayer.Items.Enchant.DrawMatchesGodot",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0086984001100063324,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EnchantFlow",
+			"fullTestPath": "BestSlayer.Items.Forge.EnchantFlow",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082538984715938568,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MatchesGodot",
+			"fullTestPath": "BestSlayer.Items.Forge.MatchesGodot",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.016536600887775421,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RefusalsAndCaps",
+			"fullTestPath": "BestSlayer.Items.Forge.RefusalsAndCaps",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081983022391796112,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ClearAndRestore",
+			"fullTestPath": "BestSlayer.Items.Inventory.ClearAndRestore",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084615014493465424,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FamilyAndAwakening",
+			"fullTestPath": "BestSlayer.Items.Transformations.FamilyAndAwakening",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082671977579593658,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BlockedEffectsAndNames",
+			"fullTestPath": "BestSlayer.Items.Unique.BlockedEffectsAndNames",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081625990569591522,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MatchesGodot",
+			"fullTestPath": "BestSlayer.Items.Unique.MatchesGodot",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0092581026256084442,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AnomalyAndWindow",
+			"fullTestPath": "BestSlayer.Match.Events.AnomalyAndWindow",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084167979657649994,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Breach",
+			"fullTestPath": "BestSlayer.Match.Events.Breach",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081807002425193787,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Config",
+			"fullTestPath": "BestSlayer.Match.Events.Config",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082967989146709442,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Convoy",
+			"fullTestPath": "BestSlayer.Match.Events.Convoy",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008299902081489563,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Formulas",
+			"fullTestPath": "BestSlayer.Match.Events.Formulas",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083309970796108246,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Merchant",
+			"fullTestPath": "BestSlayer.Match.Events.Merchant",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083403028547763824,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Pact",
+			"fullTestPath": "BestSlayer.Match.Events.Pact",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083162002265453339,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PactRestore",
+			"fullTestPath": "BestSlayer.Match.Events.PactRestore",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0086770020425319672,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BossPick",
+			"fullTestPath": "BestSlayer.Match.BossPick",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083952993154525757,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Config",
+			"fullTestPath": "BestSlayer.Match.Config",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082372017204761505,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CoopRevive",
+			"fullTestPath": "BestSlayer.Match.CoopRevive",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082770995795726776,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GodotParity",
+			"fullTestPath": "BestSlayer.Match.GodotParity",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082572996616363525,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PlayChoice",
+			"fullTestPath": "BestSlayer.Match.PlayChoice",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008201301097869873,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PlayNames",
+			"fullTestPath": "BestSlayer.Match.PlayNames",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082095004618167877,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PlayStatPlan",
+			"fullTestPath": "BestSlayer.Match.PlayStatPlan",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083032995462417603,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PlayTexts",
+			"fullTestPath": "BestSlayer.Match.PlayTexts",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008212801069021225,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Rift",
+			"fullTestPath": "BestSlayer.Match.Rift",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082336999475955963,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Rules",
+			"fullTestPath": "BestSlayer.Match.Rules",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008246399462223053,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SafePoint",
+			"fullTestPath": "BestSlayer.Match.SafePoint",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0086928009986877441,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SoloLives",
+			"fullTestPath": "BestSlayer.Match.SoloLives",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081285983324050903,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Stages",
+			"fullTestPath": "BestSlayer.Match.Stages",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083509013056755066,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StreakAndCap",
+			"fullTestPath": "BestSlayer.Match.StreakAndCap",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083637014031410217,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BossChoisi",
+			"fullTestPath": "BestSlayer.MatchRun.BossChoisi",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.030448596924543381,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Complete",
+			"fullTestPath": "BestSlayer.MatchRun.Complete",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.02173750102519989,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Coop",
+			"fullTestPath": "BestSlayer.MatchRun.Coop",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.068089202046394348,
+			"dateTime": "2026.12.22-06.15.45",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Defaite",
+			"fullTestPath": "BestSlayer.MatchRun.Defaite",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083194971084594727,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Seeds",
+			"fullTestPath": "BestSlayer.MatchRun.Seeds",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.28644108772277832,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Tranche",
+			"fullTestPath": "BestSlayer.MatchRun.Tranche",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.010481100529432297,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Accueil",
+			"fullTestPath": "BestSlayer.Menus.Accueil",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.023840002715587616,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Catalogue",
+			"fullTestPath": "BestSlayer.Menus.Catalogue",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082304030656814575,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Credits",
+			"fullTestPath": "BestSlayer.Menus.Credits",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083581991493701935,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FinDePartie",
+			"fullTestPath": "BestSlayer.Menus.FinDePartie",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081484988331794739,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Graine",
+			"fullTestPath": "BestSlayer.Menus.Graine",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081849992275238037,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Hub",
+			"fullTestPath": "BestSlayer.Menus.Hub",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082124993205070496,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Navigation",
+			"fullTestPath": "BestSlayer.Menus.Navigation",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008308999240398407,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Options",
+			"fullTestPath": "BestSlayer.Menus.Options",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082773007452487946,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Parvis",
+			"fullTestPath": "BestSlayer.Menus.Parvis",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084554031491279602,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Pause",
+			"fullTestPath": "BestSlayer.Menus.Pause",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080717988312244415,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Roster",
+			"fullTestPath": "BestSlayer.Menus.Roster",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082945004105567932,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Textes",
+			"fullTestPath": "BestSlayer.Menus.Textes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084968991577625275,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ActorsUseGodotBodies",
+			"fullTestPath": "BestSlayer.Play.ActorsUseGodotBodies",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080734007060527802,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CombatFxDataLoads",
+			"fullTestPath": "BestSlayer.Play.CombatFxDataLoads",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082163996994495392,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GameModeWiring",
+			"fullTestPath": "BestSlayer.Play.GameModeWiring",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0078766979277133942,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PresentationDataLoads",
+			"fullTestPath": "BestSlayer.Play.PresentationDataLoads",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082700997591018677,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BossClipFollowsState",
+			"fullTestPath": "BestSlayer.Presentation.BossClipFollowsState",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081718005239963531,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DamageNumbersMergeAndCap",
+			"fullTestPath": "BestSlayer.Presentation.DamageNumbersMergeAndCap",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083234012126922607,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EnemyClipFollowsPhase",
+			"fullTestPath": "BestSlayer.Presentation.EnemyClipFollowsPhase",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083700008690357208,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FxStayInsideFixedBuffer",
+			"fullTestPath": "BestSlayer.Presentation.FxStayInsideFixedBuffer",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082998014986515045,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ImpactBurstsThenDies",
+			"fullTestPath": "BestSlayer.Presentation.ImpactBurstsThenDies",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0079576000571250916,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RunRateAndBlend",
+			"fullTestPath": "BestSlayer.Presentation.RunRateAndBlend",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082767009735107422,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SwordArcCoversTheReach",
+			"fullTestPath": "BestSlayer.Presentation.SwordArcCoversTheReach",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082980990409851074,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CappedKitCardsAreHidden",
+			"fullTestPath": "BestSlayer.Progression.CappedKitCardsAreHidden",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0086647011339664459,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CardPreview",
+			"fullTestPath": "BestSlayer.Progression.CardPreview",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082615017890930176,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DropTables",
+			"fullTestPath": "BestSlayer.Progression.DropTables",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0079852007329463959,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GoldenDrops",
+			"fullTestPath": "BestSlayer.Progression.GoldenDrops",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083205997943878174,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GoldenMutators",
+			"fullTestPath": "BestSlayer.Progression.GoldenMutators",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082813985645771027,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GoldenRuns",
+			"fullTestPath": "BestSlayer.Progression.GoldenRuns",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.03432299941778183,
+			"dateTime": "2026.12.22-06.15.46",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "KitCardReplacesSameRarity",
+			"fullTestPath": "BestSlayer.Progression.KitCardReplacesSameRarity",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081575028598308563,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LedgerAcceptsOnce",
+			"fullTestPath": "BestSlayer.Progression.LedgerAcceptsOnce",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082951001822948456,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MerchantStock",
+			"fullTestPath": "BestSlayer.Progression.MerchantStock",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008349001407623291,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MutatorEffects",
+			"fullTestPath": "BestSlayer.Progression.MutatorEffects",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082981996238231659,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MutatorRules",
+			"fullTestPath": "BestSlayer.Progression.MutatorRules",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082679018378257751,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "OfferLimitsAndFamilies",
+			"fullTestPath": "BestSlayer.Progression.OfferLimitsAndFamilies",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084739997982978821,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "OffersWithoutUniqueGenerator",
+			"fullTestPath": "BestSlayer.Progression.OffersWithoutUniqueGenerator",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.014055900275707245,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PickupMotion",
+			"fullTestPath": "BestSlayer.Progression.PickupMotion",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083085000514984131,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PityGivesGoodCard",
+			"fullTestPath": "BestSlayer.Progression.PityGivesGoodCard",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008268401026725769,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RarityWeights",
+			"fullTestPath": "BestSlayer.Progression.RarityWeights",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008029300719499588,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RealDataLoads",
+			"fullTestPath": "BestSlayer.Progression.RealDataLoads",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0085036978125572205,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Rerolls",
+			"fullTestPath": "BestSlayer.Progression.Rerolls",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082419030368328094,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReservedOfferStaysValid",
+			"fullTestPath": "BestSlayer.Progression.ReservedOfferStaysValid",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083076022565364838,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RestartLeavesNoBonus",
+			"fullTestPath": "BestSlayer.Progression.RestartLeavesNoBonus",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080382972955703735,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RngMatchesGodot",
+			"fullTestPath": "BestSlayer.Progression.RngMatchesGodot",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081897005438804626,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RngSnapshotResumes",
+			"fullTestPath": "BestSlayer.Progression.RngSnapshotResumes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0085900984704494476,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RunEconomy",
+			"fullTestPath": "BestSlayer.Progression.RunEconomy",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082557015120983124,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RunLevelsOffersAndRespawn",
+			"fullTestPath": "BestSlayer.Progression.RunLevelsOffersAndRespawn",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008105102926492691,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StatTools",
+			"fullTestPath": "BestSlayer.Progression.StatTools",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083876997232437134,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "UniqueLimitPerMatch",
+			"fullTestPath": "BestSlayer.Progression.UniqueLimitPerMatch",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081649012863636017,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "UniqueText",
+			"fullTestPath": "BestSlayer.Progression.UniqueText",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0086968988180160522,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Wallet",
+			"fullTestPath": "BestSlayer.Progression.Wallet",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081578977406024933,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "XpCurve",
+			"fullTestPath": "BestSlayer.Progression.XpCurve",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082647986710071564,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "XpShare",
+			"fullTestPath": "BestSlayer.Progression.XpShare",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082108974456787109,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AssembleTimeline",
+			"fullTestPath": "BestSlayer.Recycleur.AssembleTimeline",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008351203054189682,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ClawSpotsLeftRightCenter",
+			"fullTestPath": "BestSlayer.Recycleur.ClawSpotsLeftRightCenter",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008270900696516037,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ClawTimelineMatchesGdd",
+			"fullTestPath": "BestSlayer.Recycleur.ClawTimelineMatchesGdd",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008177001029253006,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CubesStayReachable",
+			"fullTestPath": "BestSlayer.Recycleur.CubesStayReachable",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082961991429328918,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DataMatchesJson",
+			"fullTestPath": "BestSlayer.Recycleur.DataMatchesJson",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082727000117301941,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GrindersOnTheRim",
+			"fullTestPath": "BestSlayer.Recycleur.GrindersOnTheRim",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083390995860099792,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MagnetPullsCubesHome",
+			"fullTestPath": "BestSlayer.Recycleur.MagnetPullsCubesHome",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084013007581233978,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MeltdownThreeWavesThenExposed",
+			"fullTestPath": "BestSlayer.Recycleur.MeltdownThreeWavesThenExposed",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.00843840092420578,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PiecesArriveAroundTheArena",
+			"fullTestPath": "BestSlayer.Recycleur.PiecesArriveAroundTheArena",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082321986556053162,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SawBouncesOnEdgesAndCubes",
+			"fullTestPath": "BestSlayer.Recycleur.SawBouncesOnEdgesAndCubes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082122012972831726,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SawsFanOut",
+			"fullTestPath": "BestSlayer.Recycleur.SawsFanOut",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008301999419927597,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShoulderSawsSpinAndSpark",
+			"fullTestPath": "BestSlayer.Recycleur.ShoulderSawsSpinAndSpark",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081833004951477051,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RiseFallsSoftlyAndLandsOnce",
+			"fullTestPath": "BestSlayer.Severe.Air.RiseFallsSoftlyAndLandsOnce",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082332976162433624,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SkyStrikeHitsAheadOncePerRise",
+			"fullTestPath": "BestSlayer.Severe.Air.SkyStrikeHitsAheadOncePerRise",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0086066983640193939,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DoubleCrownPyresAndSealedCrown",
+			"fullTestPath": "BestSlayer.Severe.Augments.DoubleCrownPyresAndSealedCrown",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.015720002353191376,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EmbersContainedAndBurst",
+			"fullTestPath": "BestSlayer.Severe.Augments.EmbersContainedAndBurst",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.010684497654438019,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MoreCrescentsStrongerFinisher",
+			"fullTestPath": "BestSlayer.Severe.Augments.MoreCrescentsStrongerFinisher",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0085535012185573578,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SkyStrikeDetonatesFarSeal",
+			"fullTestPath": "BestSlayer.Severe.Augments.SkyStrikeDetonatesFarSeal",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083239004015922546,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EarlyReleaseAndHitCancel",
+			"fullTestPath": "BestSlayer.Severe.Charge.EarlyReleaseAndHitCancel",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082071013748645782,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FullFanPiercesAndBlastsOnce",
+			"fullTestPath": "BestSlayer.Severe.Charge.FullFanPiercesAndBlastsOnce",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008250601589679718,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LeftRightThenFinisher",
+			"fullTestPath": "BestSlayer.Severe.Combo.LeftRightThenFinisher",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082874000072479248,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CounterSpellRefundsSeal",
+			"fullTestPath": "BestSlayer.Severe.Combos.CounterSpellRefundsSeal",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084307007491588593,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "JumpDuringComboRepels",
+			"fullTestPath": "BestSlayer.Severe.Combos.JumpDuringComboRepels",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.011287201195955276,
+			"dateTime": "2026.12.22-06.15.47",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ReturnThroughSealBurns",
+			"fullTestPath": "BestSlayer.Severe.Combos.ReturnThroughSealBurns",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083138011395931244,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CooldownCutAndCeil",
+			"fullTestPath": "BestSlayer.Severe.Common.CooldownCutAndCeil",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082146003842353821,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LoadsRealData",
+			"fullTestPath": "BestSlayer.Severe.Config.LoadsRealData",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082843005657196045,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FollowFloatingModel",
+			"fullTestPath": "BestSlayer.Severe.Crescents.FollowFloatingModel",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0085318014025688171,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "OrbitStaysAroundBody",
+			"fullTestPath": "BestSlayer.Severe.Crescents.OrbitStaysAroundBody",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0078876987099647522,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StatChangeKeepsFlight",
+			"fullTestPath": "BestSlayer.Severe.Crescents.StatChangeKeepsFlight",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083005018532276154,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WallsStopThem",
+			"fullTestPath": "BestSlayer.Severe.Crescents.WallsStopThem",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082213990390300751,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CancelsComboRechargesAndReadsHits",
+			"fullTestPath": "BestSlayer.Severe.Dash.CancelsComboRechargesAndReadsHits",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083718001842498779,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CometHitsOnceCarriesSealAndOpensCombo",
+			"fullTestPath": "BestSlayer.Severe.Dash.CometHitsOnceCarriesSealAndOpensCombo",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008270900696516037,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TiersFollowFeedbackKeys",
+			"fullTestPath": "BestSlayer.Severe.Feel.TiersFollowFeedbackKeys",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080755017697811127,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "DeathClearsKitAndRespawnRestores",
+			"fullTestPath": "BestSlayer.Severe.Hurt.DeathClearsKitAndRespawnRestores",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082672983407974243,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RespawnIsPlacedAndInvulnerable",
+			"fullTestPath": "BestSlayer.Severe.Hurt.RespawnIsPlacedAndInvulnerable",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082366988062858582,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShieldedHitCutsAttackAndFillsGaugeLess",
+			"fullTestPath": "BestSlayer.Severe.Hurt.ShieldedHitCutsAttackAndFillsGaugeLess",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083105005323886871,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ChargeFanAndAim",
+			"fullTestPath": "BestSlayer.Severe.Rules.ChargeFanAndAim",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0085254013538360596,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AimFromHighLedge",
+			"fullTestPath": "BestSlayer.Severe.Seal.AimFromHighLedge",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081584975123405457,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FinisherDetonatesWithFallenPulsesAndEmbers",
+			"fullTestPath": "BestSlayer.Severe.Seal.FinisherDetonatesWithFallenPulsesAndEmbers",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082737989723682404,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "LandsUnderCrosshairAndWalls",
+			"fullTestPath": "BestSlayer.Severe.Seal.LandsUnderCrosshairAndWalls",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.010589297860860825,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "PulsesThenVanishes",
+			"fullTestPath": "BestSlayer.Severe.Seal.PulsesThenVanishes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083282999694347382,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SameInputsSameResult",
+			"fullTestPath": "BestSlayer.Severe.Sim.SameInputsSameResult",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.011324502527713776,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HealthFollowsMax",
+			"fullTestPath": "BestSlayer.Severe.Stats.HealthFollowsMax",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083060003817081451,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "CrownWaveHitsConeOnce",
+			"fullTestPath": "BestSlayer.Severe.Ultimate.CrownWaveHitsConeOnce",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0080504976212978363,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "KillsAndInterruptsFillGauge",
+			"fullTestPath": "BestSlayer.Severe.Ultimate.KillsAndInterruptsFillGauge",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082079991698265076,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "HurtHooksReachTheKit",
+			"fullTestPath": "BestSlayer.Severe.World.HurtHooksReachTheKit",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.04656900092959404,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSSevereWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.48"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RayLeavesTheWallItStartsIn",
+			"fullTestPath": "BestSlayer.Severe.World.RayLeavesTheWallItStartsIn",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.04742320254445076,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSSevereWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.48"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RespawnPlacesAndProtects",
+			"fullTestPath": "BestSlayer.Severe.World.RespawnPlacesAndProtects",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.046049002557992935,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSSevereWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.48"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FeltShake",
+			"fullTestPath": "BestSlayer.Vfx.Config.FeltShake",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081600993871688843,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "RealData",
+			"fullTestPath": "BestSlayer.Vfx.Config.RealData",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.011825200170278549,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FlashGate",
+			"fullTestPath": "BestSlayer.Vfx.Feedback.FlashGate",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081976018846035004,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Haptics",
+			"fullTestPath": "BestSlayer.Vfx.Feedback.Haptics",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083943009376525879,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Readability",
+			"fullTestPath": "BestSlayer.Vfx.Feedback.Readability",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083570964634418488,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "AllLiveAndDie",
+			"fullTestPath": "BestSlayer.Vfx.Recipes.AllLiveAndDie",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.019044201821088791,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "StayInTheirZone",
+			"fullTestPath": "BestSlayer.Vfx.Recipes.StayInTheirZone",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083328001201152802,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "BudgetHolds",
+			"fullTestPath": "BestSlayer.Vfx.Sim.BudgetHolds",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.017900198698043823,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FlashAskedOncePerEffect",
+			"fullTestPath": "BestSlayer.Vfx.Sim.FlashAskedOncePerEffect",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082705020904541016,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "SameInputsSameImage",
+			"fullTestPath": "BestSlayer.Vfx.Sim.SameInputsSameImage",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008340299129486084,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FollowsAndFades",
+			"fullTestPath": "BestSlayer.Vfx.Trail.FollowsAndFades",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082855001091957092,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "ShowsExactHitBand",
+			"fullTestPath": "BestSlayer.Vfx.Wave.ShowsExactHitBand",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082321986556053162,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "EnvelopeAndLanes",
+			"fullTestPath": "BestSlayer.Vfx.Zone.EnvelopeAndLanes",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083383992314338684,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "WarningsSurviveBrawl",
+			"fullTestPath": "BestSlayer.Vfx.Zone.WarningsSurviveBrawl",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0084428973495960236,
+			"dateTime": "2026.12.22-06.15.48",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "MatchLoop",
+			"fullTestPath": "BestSlayer.Waves.World.MatchLoop",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.093854993581771851,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSBossWaveWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.22-06.15.49"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Compose",
+			"fullTestPath": "BestSlayer.Waves.Compose",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.004892401397228241,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Formulas",
+			"fullTestPath": "BestSlayer.Waves.Formulas",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082357004284858704,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "Gates",
+			"fullTestPath": "BestSlayer.Waves.Gates",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083486996591091156,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FlowAmbush",
+			"fullTestPath": "BestSlayer.WavesFull.FlowAmbush",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081252008676528931,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FlowBoss",
+			"fullTestPath": "BestSlayer.WavesFull.FlowBoss",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008147798478603363,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FlowBossPoint",
+			"fullTestPath": "BestSlayer.WavesFull.FlowBossPoint",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083797015249729156,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FlowCoop",
+			"fullTestPath": "BestSlayer.WavesFull.FlowCoop",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0079562999308109283,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FlowEscape",
+			"fullTestPath": "BestSlayer.WavesFull.FlowEscape",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0083131007850170135,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FlowMissingInput",
+			"fullTestPath": "BestSlayer.WavesFull.FlowMissingInput",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081738978624343872,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FlowPortals",
+			"fullTestPath": "BestSlayer.WavesFull.FlowPortals",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082734003663063049,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FlowRestore",
+			"fullTestPath": "BestSlayer.WavesFull.FlowRestore",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081974007189273834,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FlowRift",
+			"fullTestPath": "BestSlayer.WavesFull.FlowRift",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0081769973039627075,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FlowTimeout",
+			"fullTestPath": "BestSlayer.WavesFull.FlowTimeout",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082088001072406769,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FlowTiming",
+			"fullTestPath": "BestSlayer.WavesFull.FlowTiming",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082742981612682343,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "FlowWholeMatch",
+			"fullTestPath": "BestSlayer.WavesFull.FlowWholeMatch",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0082725025713443756,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GodotCompositions",
+			"fullTestPath": "BestSlayer.WavesFull.GodotCompositions",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.068157196044921875,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GodotDifficulties",
+			"fullTestPath": "BestSlayer.WavesFull.GodotDifficulties",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.066379599273204803,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GodotGates",
+			"fullTestPath": "BestSlayer.WavesFull.GodotGates",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.10079360008239746,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GodotPlaces",
+			"fullTestPath": "BestSlayer.WavesFull.GodotPlaces",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.052734401077032089,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GodotPortals",
+			"fullTestPath": "BestSlayer.WavesFull.GodotPortals",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.008338097482919693,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "GodotSpecials",
+			"fullTestPath": "BestSlayer.WavesFull.GodotSpecials",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"76766B9E401B9038DC5240B633BE8A3D"
+			],
+			"duration": 0.0087280012667179108,
+			"dateTime": "2026.12.22-06.15.49",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}
