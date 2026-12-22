@@ -1,0 +1,1 @@
+﻿C:\Users\escoj\Documents\bs-unreal-lot1\unreal\BestSlayer\Source\BestSlayer\Private\Progression\BSItemCatalog.cpp(160,11): error C4834: abandon de la valeur de retour de la fonction avec lﾒattribut [[nodiscard]]
