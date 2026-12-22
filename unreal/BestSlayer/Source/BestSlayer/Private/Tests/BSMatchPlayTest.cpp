@@ -99,6 +99,22 @@ BS_TEST(FBSMatchPlayTextsTest, "BestSlayer.Match.PlayTexts")
 	BS_PASS;
 }
 
+BS_TEST(FBSMatchPlayGuideTest, "BestSlayer.Match.PlayGuides")
+{
+	const auto Way = [](double X, double Y, double Z) { return BSMatchPlay::EdgeWay(FVector(X, Y, Z), 1.f, 1.6f, 0.9f); };
+	BS_NEAR("visible : pas de flèche", Way(1000.0, 200.0, 100.0).Size(), 0.0, 1e-6);
+	BS_TRUE("hors cadre à droite", Way(500.0, 900.0, 0.0).X > 0.99);
+	BS_TRUE("hors cadre à gauche", Way(500.0, -900.0, 0.0).X < -0.99);
+	BS_TRUE("au-dessus de l'image : flèche vers le haut", Way(500.0, 0.0, 900.0).Y < -0.99);
+	BS_TRUE("dans le dos : flèche vers le bas", Way(-800.0, 0.0, 0.0).Y > 0.99);
+	BS_TRUE("dans le dos à droite", Way(-800.0, 800.0, 0.0).X > 0.5 && Way(-800.0, 800.0, 0.0).Y > 0.5);
+	BS_NEAR("sur la caméra : direction quand même", Way(0.0, 0.0, 0.0).Size(), 1.0, 1e-6);
+	BS_NEAR("rien à l'écran : annonce immédiate", BSMatchPlay::AnnounceAt(50.0, 10.0, 3.6), 50.0, 1e-9);
+	BS_NEAR("deux annonces ensemble : l'une après l'autre", BSMatchPlay::AnnounceAt(50.0, 50.0, 3.6), 53.6, 1e-9);
+	BS_NEAR("jamais plus de deux annonces d'attente", BSMatchPlay::AnnounceAt(50.0, 90.0, 3.6), 57.2, 1e-9);
+	BS_PASS;
+}
+
 BS_TEST(FBSMatchPlayFantassinTest, "BestSlayer.Match.PlayFantassinStats")
 {
 	FBSCombatConfig Base;

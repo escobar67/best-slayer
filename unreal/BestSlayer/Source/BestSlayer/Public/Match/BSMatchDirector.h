@@ -23,8 +23,17 @@ struct BESTSLAYER_API FBSMatchToast
 	FLinearColor Color = FLinearColor::White;
 	/** Grande annonce au centre haut, sinon ligne discrète au-dessus de la vie. */
 	bool bBig = false;
+	/** Durée d'une grande annonce (s) : la suivante attend son tour. */
+	static constexpr double BigLifeS = 3.6;
 	/** Horloge du monde à l'affichage (s). */
 	double At = 0.0;
+};
+
+/** Lieu à retrouver quand il sort de l'image : événement, coffre le plus proche, portail de la Faille. */
+struct BESTSLAYER_API FBSMatchGuide
+{
+	FVector At = FVector::ZeroVector;
+	FLinearColor Color = FLinearColor::White;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchBossSpawned, ABSBossBase* /*Boss*/);
@@ -79,7 +88,11 @@ public:
 	const TArray<FBSMatchToast>& GetToasts() const { return Toasts; }
 	/** Invite [Interagir], et étal du Marchand s'il est ouvert et au contact ; vides hors de portée. */
 	FString GetPrompt() const;
+	/** L'invite attend une touche ; faux si elle ne fait qu'informer. */
+	bool DoesPromptAct() const { return IsRunning() && Run->PromptActs(1); }
 	const FBSMerchantStall* GetStall() const;
+	/** Lieux de la partie à montrer au bord de l'écran. */
+	TArray<FBSMatchGuide> GetGuides() const;
 	/** Événement en cours et secondes restantes ; vide sans événement. */
 	FString GetEventLine(bool& bOutUrgent) const;
 	bool IsHeroDown() const { return bHeroDown; }
@@ -130,13 +143,17 @@ private:
 	void Finish();
 	void RefreshMarks();
 	/** Pose, garde ou retire un repère unique (Group 0). */
-	void KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward, const FString& Title = FString());
+	ABSMatchMarker* KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward, const FString& Title = FString());
 	void DropMarks(int32 Group, float FadeS);
 	FVector FloorAt(const FVector2D& Point) const;
 	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig);
 	/** Son d'interface de la partie, sans place dans l'arène. */
 	void Chime(const TCHAR* EventId) const;
 	void Refuse(const FString& Code);
+	/** Son d'un événement qui commence, propre à son type. */
+	void SoundEventStart(EBSMatchEventType Type) const;
+	/** Dépouille d'un boss de mi-parcours : elle s'enfonce dans le sol avant de disparaître. */
+	void SinkCorpse(float Dt);
 	void Sound(const TCHAR* Name, const FVector& At, const FString& Who = FString(), bool bBoss = false) const;
 	void SyncStats();
 
@@ -175,6 +192,12 @@ private:
 	/** Un boss vivant est attendu : s'il disparaît ou tombe, la partie ne doit pas rester bloquée. */
 	bool bBossUp = false;
 	float BossOrderDamage = 1.f;
+	TWeakObjectPtr<ABSBossBase> Corpse;
+	float CorpseAge = 0.f;
+	/** Portail de la Faille à l'écran, et accepté : ignoré, il se referme avec un son et un mot. */
+	bool bPortalUp = false;
+	bool bPortalTaken = false;
+	FVector PortalFeet = FVector::ZeroVector;
 
 	double Accumulator = 0.0;
 	int32 Steps = 0;

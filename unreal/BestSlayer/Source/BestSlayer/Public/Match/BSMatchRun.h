@@ -148,6 +148,8 @@ public:
 	FString Interact(int32 Slot);
 	/** Invite à montrer à ce héros, vide hors de portée. */
 	FString Prompt(int32 Slot) const;
+	/** L'invite du moment attend [Interagir] ; faux si elle ne fait qu'informer. */
+	bool PromptActs(int32 Slot) const;
 	FString BuyFromMerchant(int32 Slot, int32 Index);
 
 	// --- Sorties, dans l'ordre --------------------------------------------------------------------------------------

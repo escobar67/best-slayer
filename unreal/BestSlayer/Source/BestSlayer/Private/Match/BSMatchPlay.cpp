@@ -168,6 +168,28 @@ int32 BSMatchPlay::KillXp(double TypeXp, int32 XpMult, double XpScale)
 	return FMath::Max(FMath::RoundToInt(static_cast<float>(TypeXp * FMath::Max(XpMult, 1) * XpScale)), 1);
 }
 
+FVector2D BSMatchPlay::EdgeWay(const FVector& Local, float TanHalfWidth, float Aspect, float Safe)
+{
+	const double Wide = static_cast<double>(FMath::Max(TanHalfWidth, 0.01f));
+	const double High = Wide / static_cast<double>(FMath::Max(Aspect, 0.1f));
+	if (Local.X > 1.0)
+	{
+		const double Limit = static_cast<double>(Safe) * Local.X;
+		if (FMath::Abs(Local.Y) <= Limit * Wide && FMath::Abs(Local.Z) <= Limit * High)
+		{
+			return FVector2D(0.0, 0.0);
+		}
+	}
+	// Derrière le joueur, la flèche glisse vers le bas de l'image : « retourne-toi »
+	const FVector2D Way = FVector2D(Local.Y, Local.X > 0.0 ? -Local.Z : -Local.X).GetSafeNormal();
+	return Way.SizeSquared() > 0.5 ? Way : FVector2D(0.0, 1.0);
+}
+
+double BSMatchPlay::AnnounceAt(double Now, double LastAt, double LifeS)
+{
+	return FMath::Clamp(LastAt + LifeS, Now, Now + 2.0 * LifeS);
+}
+
 FString BSMatchPlay::ClockText(double Seconds)
 {
 	const int32 S = FMath::Max(static_cast<int32>(Seconds), 0);

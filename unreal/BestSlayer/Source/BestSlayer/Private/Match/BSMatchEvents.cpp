@@ -893,6 +893,18 @@ FString FBSEventDirector::Prompt(const FBSEventHero& Hero) const
 	}
 }
 
+bool FBSEventDirector::PromptActs(const FBSEventHero& Hero) const
+{
+	if (Def.Type == EBSMatchEventType::Breach)
+	{
+		return !bBreachOpen;
+	}
+	float Current = 0.f;
+	float Base = 0.f;
+	return Def.Type != EBSMatchEventType::Altar || (Ports && Ports->MaxHealthOf(Hero.Slot, Current, Base)
+		&& BSEventRules::PactAllowed(Current, Base, BSEventRules::PactCost(PactsOf(Hero.Slot), Def), Def));
+}
+
 // --- La Faille --------------------------------------------------------------------------------------------------------
 
 bool FBSRiftConfig::Load(const FBSFlatJson& ArenaWaves, TArray<FString>& OutErrors)

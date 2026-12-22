@@ -42,6 +42,8 @@ public:
 	const FString& GetChosenBoss() const { return ChosenBoss; }
 	/** Arène choisie, sinon celle où la partie est posée. */
 	FString GetChosenArena() const;
+	/** Options du joueur : sensibilité de la souris et du stick, axe vertical inversé. */
+	void SetLookOptions(float Mouse, float Pad, bool bInvertY);
 
 	/** Le pilote de contrôle tient le héros et la caméra : les commandes du joueur ne les touchent plus. */
 	void SetPiloted(bool bOn) { bPiloted = bOn; }
@@ -114,6 +116,10 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> StartAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> QuitAction;
 
+	/** Réglages du regard choisis dans les Options. */
+	float MouseScale = 1.f;
+	float PadScale = 1.f;
+	float LookUpSign = 1.f;
 	bool bStartMenu = false;
 	EConfirm Armed = EConfirm::None;
 	double ArmedAt = 0.0;

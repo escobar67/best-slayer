@@ -436,11 +436,13 @@ BS_TEST(FBSMatchPactTest, "BestSlayer.Match.Events.Pact")
 	const double R = T.Events.PoiPos().Size();
 	BS_TRUE("dans l'anneau", R >= 5.0 && R <= 12.0);
 	BS_TRUE("invite", T.Events.Prompt(T.Heroes[0]).Contains(TEXT("10 %")));
+	BS_TRUE("le pacte attend une touche", T.Events.PromptActs(T.Heroes[0]));
 	BS_TRUE("mort refusé", T.Events.Interact(MatchTestEventHero(1, 0.0, 0.0, false)) == TEXT("dead"));
 	BS_TRUE("pacte 1", T.Events.Interact(T.Heroes[0]).IsEmpty());
 	BS_TRUE("pacte 2", T.Events.Interact(T.Heroes[0]).IsEmpty());
 	BS_NEAR("PV max 100 → 72", T.Ports.Max, 72.0, 1e-3);
 	BS_TRUE("pacte 3 au plancher", T.Events.Interact(T.Heroes[0]).IsEmpty());
+	BS_FALSE("au plancher : l'invite informe seulement", T.Events.PromptActs(T.Heroes[0]));
 	BS_TRUE("pacte 4 refusé", T.Events.Interact(T.Heroes[0]) == TEXT("floor"));
 	BS_EQ("offres épiques", T.Ports.Offers.Num(), 3);
 	BS_TRUE("source par pacte", T.Ports.Sources[1] == TEXT("event:autel_pacte:1"));
@@ -518,6 +520,7 @@ BS_TEST(FBSMatchBreachTest, "BestSlayer.Match.Events.Breach")
 	T.Events.StartEvent(TEXT("faille_instable"), 10, T.Heroes);
 	BS_EQ("aucun coffre avant l'ouverture", T.Events.Chests().Num(), 0);
 	BS_TRUE("ouverte", T.Events.Interact(T.Heroes[0]).IsEmpty());
+	BS_FALSE("coffres : l'invite informe seulement", T.Events.PromptActs(T.Heroes[0]));
 	BS_TRUE("une seule fois", T.Events.Interact(T.Heroes[0]) == TEXT("already_open"));
 	BS_EQ("cinq coffres", T.Events.Chests().Num(), 5);
 	BS_EQ("danger de la vague 10", T.Ports.DangerWave, 10);

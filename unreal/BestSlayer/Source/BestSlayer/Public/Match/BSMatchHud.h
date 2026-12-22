@@ -37,7 +37,7 @@ class BESTSLAYER_API UBSMatchHudWidget : public UUserWidget
 
 public:
 	void Setup(UBSOfferScreenWidget* InOffer);
-	/** Relit les options du joueur (taille et opacité du HUD, mode daltonien, mouvements réduits). */
+	/** Relit les options du joueur : HUD, daltonisme, mouvements et flashs réduits, sensibilité du regard. */
 	void ReadOptions();
 
 protected:
@@ -58,6 +58,24 @@ private:
 		float SinceReady = 100.f;
 	};
 
+	/** Viseur au centre (hud.json > aim_cursor), mêmes réglages que le jeu Godot ; px à 1080p. */
+	struct FAim
+	{
+		bool bOn = true;
+		FLinearColor Color = FLinearColor(0.96f, 0.93f, 0.86f);
+		float Size = 1.f, Alpha = 0.7f, FadeS = 0.15f;
+		float Dot = 1.5f, Tick = 6.f, Gap = 4.f, Width = 1.5f, Outline = 0.75f, OutlineAlpha = 0.45f;
+		float Spread = 7.f, SpreadHoldS = 0.08f, SpreadBackS = 0.15f;
+		float Target = 16.f, TargetWidth = 1.5f, TargetAlpha = 0.85f, TargetMarginM = 0.5f, TargetRangeM = 40.f, TargetFadeS = 0.08f;
+	};
+
+	void ReadAim();
+	/** Viseur : apparition, écart à l'attaque, et coins quand un ennemi est visé à portée. */
+	void WatchAim(const ABSMatchDirector& D, const UBSMatchHeroRig* Rig, float Dt);
+	bool IsFoeAimed(const UBSMatchHeroRig& Rig) const;
+	int32 PaintAim(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
+	/** Flèches au bord de l'image vers les événements et la Faille hors du cadre. */
+	int32 PaintGuides(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const;
 	ABSMatchDirector* Director() const;
 	/** HUD demandé par les menus du jeu : caché derrière un écran, options relues à sa fermeture. */
 	void WatchMenus();
@@ -112,6 +130,12 @@ private:
 	float Clock = 0.f;
 	float HudScale = 1.f;
 	float HudOpacity = 1.f;
+	FAim Aim;
+	float AimShown = 0.f;
+	float AimSpread = 0.f;
+	float AimTarget = 0.f;
+	/** Options poussées au héros, à la caméra et aux effets, posés après ce HUD. */
+	bool bOptionsPushed = false;
 	bool bReduceMotion = false;
 	bool bMenuOver = false;
 	EBSColorblindMode ColorMode = EBSColorblindMode::None;

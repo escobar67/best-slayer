@@ -267,6 +267,8 @@ public:
 	TArray<FBSResourceAmount> OpenChest(int32 ChestId, const FBSEventHero& Hero);
 	/** Invite au contact, sans la touche (« −10 % PV max : objet épique ») ; vide si rien à faire. */
 	FString Prompt(const FBSEventHero& Hero) const;
+	/** L'invite propose une action : faux pour une simple information (PV max trop bas, coffres restants). */
+	bool PromptActs(const FBSEventHero& Hero) const;
 
 	bool IsActive() const { return Def.Type != EBSMatchEventType::None; }
 	const FBSEventDef& Active() const { return Def; }

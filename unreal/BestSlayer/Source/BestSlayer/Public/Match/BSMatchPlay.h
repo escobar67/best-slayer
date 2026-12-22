@@ -89,6 +89,14 @@ namespace BSMatchPlay
 	BESTSLAYER_API FString EventLine(const FString& Label, float SecondsLeft);
 	/** Phrase de fin d'un événement que personne n'a conclu, d'après son type et le motif ; vide : rien à dire. */
 	BESTSLAYER_API FString EventEndText(EBSMatchEventType Type, const FString& Why);
+	/**
+	 * Repère hors de l'image : direction de la flèche au bord, X vers la droite et Y vers le bas, longueur 1 ; nulle si le
+	 * point est déjà visible. Local : point dans le repère de la caméra (X devant, Y à droite, Z en haut). Safe : part de
+	 * l'image qui compte comme visible (0 à 1).
+	 */
+	BESTSLAYER_API FVector2D EdgeWay(const FVector& Local, float TanHalfWidth, float Aspect, float Safe);
+	/** Heure d'une grande annonce : tout de suite, ou à la fin de la précédente (LastAt), sans attendre plus de deux annonces. */
+	BESTSLAYER_API double AnnounceAt(double Now, double LastAt, double LifeS);
 	/** Temps de partie : 754 → « 12:34 ». */
 	BESTSLAYER_API FString ClockText(double Seconds);
 	/** Motif d'une défaite, pour le joueur (`no_lives`, `team_wiped`, `time`, `abandoned`, `boss_missing`). */

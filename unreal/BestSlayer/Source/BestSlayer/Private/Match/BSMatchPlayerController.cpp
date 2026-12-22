@@ -188,6 +188,13 @@ ABSMatchDirector* ABSMatchPlayerController::FindDirector() const
 	return Mode ? Mode->GetDirector() : nullptr;
 }
 
+void ABSMatchPlayerController::SetLookOptions(float Mouse, float Pad, bool bInvertY)
+{
+	MouseScale = Mouse;
+	PadScale = Pad;
+	LookUpSign = bInvertY ? -1.f : 1.f;
+}
+
 void ABSMatchPlayerController::AddLook(float YawDeg, float PitchDeg)
 {
 	const FBSPresentationData& P = FBSPresentationData::Get();
@@ -205,9 +212,9 @@ void ABSMatchPlayerController::OnLookMouse(const FInputActionValue& Value)
 {
 	const FVector2D D = Value.Get<FVector2D>();
 	if (bStartMenu) { return; }
-	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx);
+	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx) * MouseScale;
 	if (D.SizeSquared() > 9.0) { bGamepad = false; } // un choc sur la souris ne compte pas
-	AddLook(D.X * DegPerPx, D.Y * DegPerPx);
+	AddLook(D.X * DegPerPx, D.Y * DegPerPx * LookUpSign);
 }
 
 void ABSMatchPlayerController::OnLookStick(const FInputActionValue& Value)
@@ -471,8 +478,8 @@ void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 	}
 	if (!StickLook.IsNearlyZero())
 	{
-		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS);
-		AddLook(StickLook.X * DegS * DeltaTime, StickLook.Y * DegS * DeltaTime);
+		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * PadScale;
+		AddLook(StickLook.X * DegS * DeltaTime, StickLook.Y * DegS * DeltaTime * LookUpSign);
 	}
 	UBSMatchHeroRig* R = Rig();
 	if (!R || bPiloted)

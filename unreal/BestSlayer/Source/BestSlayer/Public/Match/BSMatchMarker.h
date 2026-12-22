@@ -44,12 +44,12 @@ class BESTSLAYER_API ABSMatchMarker : public AActor
 public:
 	ABSMatchMarker();
 
-	/** Pose un repère, pieds en Feet. Life > 0 : durée de l'annonce (s), qui règle la montée des éclats. */
-	static ABSMatchMarker* Drop(UWorld& World, EBSMatchMark Kind, const FVector& Feet, float YawDeg, float Life = 0.f, bool bRift = false);
+	/** Pose un repère, pieds en Feet. Life > 0 : durée de l'annonce (s), qui règle la montée des éclats. Scale : gabarit (Élite, boss). */
+	static ABSMatchMarker* Drop(UWorld& World, EBSMatchMark Kind, const FVector& Feet, float YawDeg, float Life = 0.f, bool bRift = false, float Scale = 1.f);
 	/** Nom affiché au-dessus du repère, tourné vers la caméra. */
 	void SetTitle(const FString& Words);
 
-	/** Porte : ouverte, en violet pour une vague de Faille. */
+	/** Porte : ouverte, en violet pour une vague de Faille. Faille Instable : ouverte, sa cassure s'embrase. */
 	void SetOpen(bool bInOpen, bool bRift);
 	/** Le repère s'efface en FadeS puis se détruit. */
 	void Leave(float FadeS = 0.25f);
@@ -59,8 +59,10 @@ public:
 
 private:
 	void Build();
-	/** Trait vers le ciel d'un événement : visible par-dessus la mêlée. */
-	void PutBeam();
+	/** Trait vers le ciel d'un événement, au-dessus de FromZ (cm) : colonne douce et cœur fin, visibles par-dessus la mêlée. */
+	void PutBeam(float FromZ = 400.f);
+	/** Porte : écarte les lames de lumière du rideau selon Opening. */
+	void SpreadCurtain();
 	UStaticMeshComponent* Put(int32 Form, const FVector& At, const FVector& Size, const FRotator& Turn, const FLinearColor& Color, float Glow);
 	void Tint(const FLinearColor& Color, float Glow);
 
@@ -73,6 +75,11 @@ private:
 	/** Pièce qui flotte et tourne (offrande de l'autel). */
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Floating;
 	float FloatZ = 0.f;
+	/** Lames de lumière de la porte : jointes, une fente ; écartées, un passage ouvert. */
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Curtain;
+	/** Gabarit demandé, et hauteur du titre (cm). */
+	float SizeK = 1.f;
+	float TitleZ = 350.f;
 
 	EBSMatchMark Kind = EBSMatchMark::Altar;
 	FLinearColor Color = FLinearColor::White;

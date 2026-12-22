@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Kismet/GameplayStatics.h"
@@ -37,6 +38,11 @@ namespace
 	/** Dernier coup de la partie au ralenti : vitesse du monde et durée réelle (s). */
 	constexpr float MatchEndSlow = 0.3f;
 	constexpr double MatchEndSlowS = 1.5;
+	/** Dépouille d'un boss de mi-parcours : début de l'enfoncement et disparition (s après sa mort). */
+	constexpr float MatchCorpseSinkS = 4.4f;
+	constexpr float MatchCorpseGoneS = 6.f;
+	/** Gabarit des éclats qui accompagnent l'arrivée d'un boss. */
+	constexpr float MatchBossMarkScale = 3.6f;
 
 	const FLinearColor MatchSayGold = FLinearColor(FColor(255, 201, 60));
 	const FLinearColor MatchSayRift = FLinearColor(FColor(190, 140, 255));
@@ -73,7 +79,14 @@ void ABSMatchDirector::Say(const FString& Title, const FString& Sub, const FLine
 	Toast.Sub = Sub;
 	Toast.Color = Color;
 	Toast.bBig = bBig;
-	Toast.At = GetWorld()->GetTimeSeconds();
+	const double Now = GetWorld()->GetTimeSeconds();
+	Toast.At = Now;
+	if (bBig)
+	{
+		// Deux annonces dans la même pause (événement et Faille) : l'une après l'autre
+		const int32 Last = Toasts.FindLastByPredicate([](const FBSMatchToast& T) { return T.bBig; });
+		if (Last != INDEX_NONE) { Toast.At = BSMatchPlay::AnnounceAt(Now, Toasts[Last].At, FBSMatchToast::BigLifeS); }
+	}
 	Toasts.Add(Toast);
 	constexpr int32 Kept = 12;
 	if (Toasts.Num() > Kept)
@@ -98,7 +111,27 @@ void ABSMatchDirector::Chime(const TCHAR* EventId) const
 void ABSMatchDirector::Refuse(const FString& Code)
 {
 	Say(BSMatchPlay::RefusalText(Code), FString(), MatchSayIvory, false);
-	Chime(TEXT("skill_hover"));
+	Chime(TEXT("hero_lock"));
+}
+
+void ABSMatchDirector::SoundEventStart(EBSMatchEventType Type) const
+{
+	UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>();
+	const TCHAR* EventId = nullptr;
+	switch (Type)
+	{
+	case EBSMatchEventType::Convoy: EventId = TEXT("porte_grincement"); break;
+	case EBSMatchEventType::Breach: EventId = TEXT("faille_fissure"); break;
+	case EBSMatchEventType::Merchant: EventId = TEXT("offer_open"); break;
+	default: break;
+	}
+	if (!Audio || !EventId)
+	{
+		Sound(TEXT("match.stage_start"), GetActorLocation()); // le gong reste à l'autel et à l'anomalie
+		return;
+	}
+	const bool bPlaced = Type != EBSMatchEventType::Merchant;
+	Audio->PlayEvent(EventId, bPlaced ? FloorAt(Run->GetEvents().PoiPos()) : FVector::ZeroVector, bPlaced);
 }
 
 // --- Lancement ------------------------------------------------------------------------------------------------------
@@ -321,6 +354,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		B->DamageScale = BossOrderDamage * Run->GetState().EnrageMult();
 	}
 	WatchBoss();
+	SinkCorpse(DeltaSeconds);
 	RefreshMarks();
 }
 
@@ -393,6 +427,29 @@ void ABSMatchDirector::PublishBuild()
 	const FBSHeroStats* Stats = Progress->StatsOf(MatchSlot);
 	const auto Mult = [Stats](const TCHAR* Name) { return Stats ? Stats->GetOr(Name, 1.f) : 1.f; };
 	Menus->SetBuild(ShownLevel, Cards, Mult(TEXT("damage_mult")), Mult(TEXT("move_speed_mult")), Mult(TEXT("skill_cooldown_mult")));
+}
+
+void ABSMatchDirector::SinkCorpse(float Dt)
+{
+	ABSBossBase* Body = Corpse.Get();
+	if (!Body)
+	{
+		return;
+	}
+	CorpseAge += Dt;
+	if (CorpseAge < MatchCorpseSinkS)
+	{
+		return;
+	}
+	Body->GetCharacterMovement()->DisableMovement();
+	const float K = FMath::Clamp((CorpseAge - MatchCorpseSinkS) / (MatchCorpseGoneS - MatchCorpseSinkS), 0.f, 1.f);
+	const float Speed = 2.4f * Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 2.f * K / (MatchCorpseGoneS - MatchCorpseSinkS);
+	Body->SetActorLocation(Body->GetActorLocation() - FVector(0.f, 0.f, Speed * Dt), false, nullptr, ETeleportType::TeleportPhysics);
+	if (K >= 1.f)
+	{
+		Corpse.Reset();
+		Body->Destroy();
+	}
 }
 
 void ABSMatchDirector::WatchBoss()
@@ -553,7 +610,10 @@ void ABSMatchDirector::PlayWaveEvent(const FBSWaveEvent& E)
 				Marks.Add(Entry);
 			}
 			if (Gate) { Gate->SetOpen(bOpen, E.bRift); }
-			if (E.bWithSound) { Sound(TEXT("match.gate_announce"), FloorAt(E.Points[i])); }
+			// La herse qui s'ouvre n'a pas le son de l'annonce ; deux au plus, elles s'ouvrent ensemble
+			UBSAudioSubsystem* Audio = bOpen && i < 2 ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+			if (Audio) { Audio->PlayEvent(TEXT("gate_open"), FloorAt(E.Points[i])); }
+			else if (E.bWithSound && !bOpen) { Sound(TEXT("match.gate_announce"), FloorAt(E.Points[i])); }
 		}
 		break;
 	}
@@ -575,7 +635,8 @@ void ABSMatchDirector::PlayWaveEvent(const FBSWaveEvent& E)
 		{
 			FMarkEntry Entry;
 			Entry.Group = E.GroupId;
-			Entry.Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, FloorAt(Order.At), static_cast<float>(Order.AISeed % 360), static_cast<float>(E.MarkerSeconds), Run->GetFlow().IsRiftWave());
+			Entry.Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, FloorAt(Order.At), static_cast<float>(Order.AISeed % 360), static_cast<float>(E.MarkerSeconds), Run->GetFlow().IsRiftWave(),
+				Order.Entry.bElite ? static_cast<float>(Run->GetFlow().GetTables().MarkerEliteScale) : 1.f);
 			Marks.Add(Entry);
 		}
 		if (E.bWithSound && E.Points.Num() > 0) { Sound(TEXT("match.group_spawn"), FloorAt(E.Points[0])); }
@@ -611,7 +672,7 @@ void ABSMatchDirector::PlayNotices()
 		if (N.What == TEXT("started"))
 		{
 			Say(N.Label, N.Sub, MatchSaySteel, true);
-			Sound(TEXT("match.stage_start"), GetActorLocation());
+			SoundEventStart(LastEvent);
 		}
 		else if (N.What == TEXT("rift_open"))
 		{
@@ -625,6 +686,7 @@ void ABSMatchDirector::PlayNotices()
 		}
 		else if (N.What == TEXT("rift_accepted"))
 		{
+			bPortalTaken = true;
 			Say(TEXT("Faille acceptée"), TEXT("La vague suivante sera plus dure"), MatchSayRift, false);
 			Sound(TEXT("rift_enter"), FloorAt(Run->GetRift().PortalPos()));
 		}
@@ -700,11 +762,17 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	Spawned->OnBossDied.AddUniqueDynamic(this, &ABSMatchDirector::HandleBossDied);
 	Spawned->OnBossPhaseChanged.AddUniqueDynamic(this, &ABSMatchDirector::HandleBossPhase);
 	Spawned->OnRequestAdds.AddUniqueDynamic(this, &ABSMatchDirector::HandleBossAdds);
+	if (UBSMatchHeroRig* R = Rig.Get()) { Spawned->OnShake.AddUniqueDynamic(R, &UBSMatchHeroRig::HandleBossShake); }
 	Boss = Spawned;
 	bBossUp = true;
 	BossId = Order.Id;
 	Spawned->FinishSpawning(Xf);
 	OnBossSpawned.Broadcast(Spawned);
+	if (!bDoor)
+	{
+		// Le Contremaître a sa porte ; les autres percent l'arène dans une gerbe d'éclats qui se dissipe
+		if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, Look.Rotation().Yaw + 35.f, 0.f, false, MatchBossMarkScale)) { Mark->Leave(1.4f); }
+	}
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NotifyBoss(Spawned); } // cri d'arrivée compris
 }
 
@@ -715,7 +783,11 @@ void ABSMatchDirector::HandleBossDied()
 		bBossUp = false;
 		Run->NoteBossKilled(MatchSlot);
 		// La dépouille d'un boss de mi-parcours libère l'arène une fois tombée ; celle du boss final reste
-		if (Boss.IsValid() && !Boss->bFinalBoss) { Boss->SetLifeSpan(6.f); }
+		if (Boss.IsValid() && !Boss->bFinalBoss)
+		{
+			Corpse = Boss;
+			CorpseAge = 0.f;
+		}
 	}
 }
 
@@ -818,7 +890,7 @@ void ABSMatchDirector::DropMarks(int32 Group, float FadeS)
 	}
 }
 
-void ABSMatchDirector::KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward, const FString& Title)
+ABSMatchMarker* ABSMatchDirector::KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward, const FString& Title)
 {
 	const int32 At = Marks.IndexOfByPredicate([Id](const FMarkEntry& M) { return M.Group == MatchEventGroup && M.Id == Id; });
 	if (!bWanted)
@@ -828,7 +900,7 @@ void ABSMatchDirector::KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const
 			if (ABSMatchMarker* Mark = Marks[At].Mark.Get()) { Mark->Leave(0.5f); }
 			Marks.RemoveAt(At);
 		}
-		return;
+		return nullptr;
 	}
 	const FVector Feet = FloorAt(Point);
 	if (At == INDEX_NONE)
@@ -839,11 +911,11 @@ void ABSMatchDirector::KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const
 		Entry.Mark = ABSMatchMarker::Drop(*GetWorld(), Kind, Feet, (BSWaveWorld::ToWorld(Toward, GetActorLocation()) - Feet).Rotation().Yaw);
 		if (ABSMatchMarker* Mark = Entry.Mark.Get()) { Mark->SetTitle(Title); }
 		Marks.Add(Entry);
+		return Entry.Mark.Get();
 	}
-	else if (ABSMatchMarker* Mark = Marks[At].Mark.Get())
-	{
-		Mark->SetActorLocation(Feet); // le convoi avance
-	}
+	ABSMatchMarker* Kept = Marks[At].Mark.Get();
+	if (Kept) { Kept->SetActorLocation(Feet); } // le convoi avance
+	return Kept;
 }
 
 void ABSMatchDirector::RefreshMarks()
@@ -863,9 +935,25 @@ void ABSMatchDirector::RefreshMarks()
 	default: break;
 	}
 	const FVector2D Middle = FVector2D::ZeroVector;
-	KeepMark(MatchPoiMark, Shape, Events.HasPoi() && !Events.IsBreachOpen(), Events.PoiPos(),
+	ABSMatchMarker* Place = KeepMark(MatchPoiMark, Shape, Events.HasPoi(), Events.PoiPos(),
 		Shape == EBSMatchMark::Convoy ? Events.ConvoyTarget() : Middle, Events.Active().Label);
+	if (Place && Events.IsBreachOpen()) { Place->SetOpen(true, true); }
 	KeepMark(MatchRiftMark, EBSMatchMark::Rift, Rift.IsPortalOpen(), Rift.PortalPos(), Middle, Rift.GetConfig().Label);
+	if (Rift.IsPortalOpen())
+	{
+		if (!bPortalUp) { bPortalTaken = false; }
+		bPortalUp = true;
+		PortalFeet = FloorAt(Rift.PortalPos());
+	}
+	else if (bPortalUp)
+	{
+		bPortalUp = false;
+		if (!bPortalTaken)
+		{
+			Say(TEXT("La Faille s'est refermée"), FString(), MatchSayRift, false);
+			if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayEvent(TEXT("rift_close"), PortalFeet); }
+		}
+	}
 	for (const FBSBreachChest& Chest : Events.Chests())
 	{
 		KeepMark(Chest.Id, EBSMatchMark::Chest, true, Chest.Pos, Middle);
@@ -879,6 +967,41 @@ void ABSMatchDirector::RefreshMarks()
 			Marks.RemoveAt(i);
 		}
 	}
+}
+
+TArray<FBSMatchGuide> ABSMatchDirector::GetGuides() const
+{
+	TArray<FBSMatchGuide> Out;
+	if (!IsRunning() || bFinished || bHeroDown || !Rig.IsValid())
+	{
+		return Out;
+	}
+	const auto Point = [this, &Out](const FVector2D& At, const FLinearColor& Color)
+	{
+		FBSMatchGuide Guide;
+		Guide.At = FloorAt(At) + FVector(0.f, 0.f, 140.f);
+		Guide.Color = Color;
+		Out.Add(Guide);
+	};
+	const FBSEventDirector& Events = Run->GetEvents();
+	if (Events.IsBreachOpen() && Events.Chests().Num() > 0)
+	{
+		// Un seul coffre à la fois, le plus proche
+		const FVector2D Hero = BSWaveWorld::ToArena(Rig->GetOwner()->GetActorLocation(), GetActorLocation());
+		FVector2D Near = Events.Chests()[0].Pos;
+		for (const FBSBreachChest& Chest : Events.Chests())
+		{
+			if ((Chest.Pos - Hero).SizeSquared() < (Near - Hero).SizeSquared()) { Near = Chest.Pos; }
+		}
+		Point(Near, MatchSayGold);
+	}
+	else if (Events.HasPoi())
+	{
+		const EBSMatchEventType Type = Events.Active().Type;
+		Point(Events.PoiPos(), Type == EBSMatchEventType::Breach ? MatchSayRift : (Type == EBSMatchEventType::Altar ? MatchSaySteel : MatchSayGold));
+	}
+	if (Run->GetRift().IsPortalOpen()) { Point(Run->GetRift().PortalPos(), MatchSayRift); }
+	return Out;
 }
 
 FString ABSMatchDirector::GetEventLine(bool& bOutUrgent) const

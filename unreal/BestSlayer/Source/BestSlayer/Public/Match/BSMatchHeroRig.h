@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Combat/BSCombatConfig.h"
+#include "Combat/BSFeedbackModels.h"
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Data/BSGameDataTypes.h"
@@ -96,6 +97,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetSkillCooldown() const;
 	/** Jauge d'ultime (0 à 1) ; −1 : pas d'ultime. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetUltimate() const;
+	/** Portée du coup de base (m) : le viseur dit quand un ennemi est assez près. */
+	float GetReachM() const;
+	/** Temps écoulé depuis la dernière attaque (s) : le viseur s'écarte. */
+	float SinceAttack() const;
+	/** Options du joueur : mouvements réduits, donc secousses des boss très adoucies. */
+	void SetReduceMotion(bool bOn) { ShakeSetting = bOn ? 0.2f : 1.f; }
+	/** Secousse d'un boss (ABSBossBase::OnShake) : caméra et manette. */
+	UFUNCTION() void HandleBossShake(float Trauma);
 	/** Plan de fin de partie : la caméra tourne lentement autour du héros, tournée d'abord vers Focus s'il existe. */
 	void StartEndShot(AActor* Focus);
 	/** Tangage de départ de la caméra (degrés). */
@@ -152,6 +161,9 @@ private:
 	void RumbleHit(FName Tag, bool bCrit);
 	/** Vibration d'un moment (clé de feedback.json > shake), à la manette seulement. */
 	void Rumble(const TCHAR* ShakeKey);
+	void RumbleBy(float Trauma);
+	void TickBossShake(float Dt);
+	void NoteAttack();
 	void WatchUltimate();
 	void HandleBrecheHit(const FBSBrecheHitInfo& Hit);
 	void HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage);
@@ -188,6 +200,10 @@ private:
 	FBSFlatJson FeedbackJson;
 	bool bHaptics = false;
 	float SeenUltimate = -1.f;
+	/** Secousse des boss, à part de celle du kit : les deux s'ajoutent à l'image. */
+	FBSShakeModel BossShake;
+	float ShakeSetting = 1.f;
+	double LastAttackAt = -100.0;
 	/** Impacts sonores de l'image en cours : un balayage dans la foule reste lisible. */
 	uint64 ImpactFrame = 0;
 	int32 ImpactCount = 0;
