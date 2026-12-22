@@ -569,8 +569,9 @@ void FBSMenuHome::PaintArt(IBSMenuCanvas& C) const
 	}
 	C.Gradient({0.f, 800.f, W, 280.f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.78f)}});
 	// Réglages : le nom du héros se pose sur ses bottes, il lui faut un sol sombre
-	C.Gradient({0.f, 800.f, W * 0.6f, 120.f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.6f * SlideK)}});
-	C.Box({0.f, 920.f, W * 0.6f, 160.f}, InkGround.WithA(0.6f * SlideK));
+	// (sur toute la largeur : arrêté en chemin, il laisserait une couture sous la colonne de droite)
+	C.Gradient({0.f, 800.f, W, 120.f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.6f * SlideK)}});
+	C.Box({0.f, 920.f, W, 160.f}, InkGround.WithA(0.6f * SlideK));
 	const float In = BSMenuDraw::Ease(PhaseT, 0.f, 0.3f);
 	if (FirstPhase == EBSMenuHomePhase::Main && Phase == EBSMenuHomePhase::Hero && In < 1.f)
 	{

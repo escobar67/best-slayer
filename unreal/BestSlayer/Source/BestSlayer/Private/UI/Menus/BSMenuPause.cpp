@@ -196,8 +196,7 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 		BSMenuDraw::Rule(C, Left, 208.f, MenuW, Steel.WithA(0.45f));
 		if (const FBSMenuItem* Combos = bCombos ? Page.Find(TEXT("combos")) : nullptr)
 		{
-			// Fiche des combos ouverte : son entrée reste marquée même quand le focus est ailleurs
-			C.Gradient(Combos->Rect, true, {{0.f, Steel.WithA(0.22f)}, {1.f, Steel.WithA(0.f)}});
+			// Fiche des combos ouverte : la barre seule marque son entrée, le fond clair reste au focus
 			C.Box({Combos->Rect.X, Combos->Rect.Y, 3.f, Combos->Rect.H}, SteelLight);
 		}
 		DrawItems(C);
