@@ -428,11 +428,12 @@ BS_TEST(FBSItemFxRealBody, "BestSlayer.Items.Effects.HookedOnRealHeroBody")
 	FBSItemHurtHook Hook(A.Effects);
 	Body.AddHurtHook(&Hook);
 	const uint64 Close = A.AddFoe(2.0, 0.0);
-	const auto Blow = [&](float Damage)
+	const auto Blow = [&](float Damage, bool bShot = false)
 	{
 		FBSHeroIncomingHit H;
 		H.Damage = Damage;
 		H.SourceId = Close;
+		H.bFromProjectile = bShot;
 		for (int32 i = 0; i < 180; ++i)   // fin de l'invulnérabilité du coup précédent
 		{
 			bool bZ = false;
@@ -444,6 +445,8 @@ BS_TEST(FBSItemFxRealBody, "BestSlayer.Items.Effects.HookedOnRealHeroBody")
 	Blow(30.f);
 	BS_NEAR("l'Égide prend 20 sur 30", Body.GetHealth(), 90.0, 1e-4);
 	BS_NEAR("épines sur le coup brut : 0,6 × 30 + 6", A.DamageOf(TEXT("thorns")), 24.0, 1e-4);
+	Blow(5.f, true);
+	BS_EQ("un tir, même de près, ne pique pas son auteur", A.Hits(TEXT("thorns")), 1);
 	BS_TRUE("Second souffle", Blow(500.f).bDeathPrevented);
 	BS_NEAR("1 PV", Body.GetHealth(), 1.0, 1e-5);
 	BS_TRUE("vivant et invulnérable", !Body.IsDead() && Body.IsInvulnerable());
