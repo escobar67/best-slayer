@@ -1,5 +1,6 @@
 #include "UI/Menus/BSMenuSubsystem.h"
 
+#include "Arena/BSArenaStage.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Camera/CameraActor.h"
@@ -16,12 +17,14 @@
 #include "Hero/BSHeroCharacter.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/PackageName.h"
 #include "Stats/Stats.h"
 #include "UI/BSCombatHud.h"
 #include "UI/BSCombatHudWidget.h"
 #include "UI/BSOfferScreenWidget.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuHubActor.h"
+#include "UI/Menus/BSMenuTravel.h"
 #include "UI/Menus/BSMenuWidget.h"
 
 namespace BSMenuSubsystemDetail
@@ -37,6 +40,8 @@ namespace BSMenuSubsystemDetail
 		bool bSkipHome = false;
 		/** « Accueil » demandé depuis la pause ou la fin : s'ouvre même sans bs.Menu.Auto. */
 		bool bOpenHome = false;
+		/** Dernière partie lancée : la partie complète. Le parvis garde ainsi le bon catalogue. */
+		bool bFullGame = false;
 	};
 	FSession& Session()
 	{
@@ -111,6 +116,10 @@ void UBSMenuSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
 	bHomeWanted = Session.bOpenHome || (BSMenuSubsystemDetail::CVarAuto.GetValueOnGameThread() != 0 && !Session.bSkipHome);
 	Session.bOpenHome = false;
+	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this))
+	{
+		Feed->bMenusInCharge = bHomeWanted || BSMenuSubsystemDetail::CVarAuto.GetValueOnGameThread() != 0;
+	}
 	SpawnHandle = InWorld.AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &UBSMenuSubsystem::HandleActorSpawned));
 }
 
@@ -139,7 +148,29 @@ APlayerController* UBSMenuSubsystem::Player() const
 
 FString UBSMenuSubsystem::HeroId() const
 {
+	const UBSMatchFeed* Feed = LiveFeed();
+	if (Feed != nullptr && Feed->HasRun() && !Feed->GetRun().HeroId.IsEmpty())
+	{
+		return Feed->GetRun().HeroId;
+	}
 	return HeroCombat.IsValid() ? HeroCombat->HeroId.ToString() : FString(TEXT("fantassin"));
+}
+
+const UBSMatchFeed* UBSMenuSubsystem::LiveFeed() const
+{
+	const UBSMatchFeed* Feed = UBSMatchFeed::Of(this);
+	return Feed != nullptr && Feed->IsLive() ? Feed : nullptr;
+}
+
+bool UBSMenuSubsystem::IsFullGame() const
+{
+	const AGameModeBase* Mode = GetWorld() != nullptr ? GetWorld()->GetAuthGameMode() : nullptr;
+	if (Mode == nullptr)
+	{
+		return false;
+	}
+	return Mode->GetClass()->GetPathName() == BSMenuTravel::FullGameMode()
+		|| (Mode->IsA<ABSMenuHubGameMode>() && BSMenuSubsystemDetail::Session().bFullGame);
 }
 
 bool UBSMenuSubsystem::EnsureReady()
@@ -150,8 +181,10 @@ bool UBSMenuSubsystem::EnsureReady()
 		FBSMenuFiles Files;
 		TArray<FString> Errors;
 		const bool bFiles = BSMenuDataLoader::LoadFiles(Files, Errors);
-		const int32 FinalWave = Director.IsValid() ? Director->GetFinalWave() : 3;
-		bCatalogOk = bFiles && BSMenuCatalog::Build(Files, BSMenuCatalog::MiniVersion(FinalWave), Catalog, Errors);
+		const UBSMatchFeed* Feed = LiveFeed();
+		const int32 FinalWave = Feed != nullptr && Feed->GetFinalWave() > 0 ? Feed->GetFinalWave() : 3;
+		const FBSMenuAvailability Open = IsFullGame() ? BSMenuCatalog::FullGame(BSArenaStage::Known()) : BSMenuCatalog::MiniVersion(FinalWave);
+		bCatalogOk = bFiles && BSMenuCatalog::Build(Files, Open, Catalog, Errors);
 		for (const FString& Error : Errors)
 		{
 			UE_LOG(LogBestSlayer, Error, TEXT("Menus : %s"), *Error);
@@ -182,15 +215,26 @@ bool UBSMenuSubsystem::EnsureReady()
 void UBSMenuSubsystem::BindWorld()
 {
 	UWorld* World = GetWorld();
-	if (!Director.IsValid())
+	if (!bFeedBound)
 	{
-		if (const ABSGameMode* Mode = World->GetAuthGameMode<ABSGameMode>())
+		if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this))
 		{
-			if (ABSWaveDirector* Found = Mode->GetDirector())
+			bFeedBound = true;
+			Feed->OnPhase.AddUObject(this, &UBSMenuSubsystem::HandlePhase);
+			if (Feed->IsLive())
 			{
-				Director = Found;
-				Found->OnMatchPhaseChanged.AddUniqueDynamic(this, &UBSMenuSubsystem::HandlePhase);
+				HandlePhase(Feed->GetPhase(), Feed->GetWave());
 			}
+		}
+	}
+	if (!bHudReady)
+	{
+		const APlayerController* PC = Player();
+		if (PC != nullptr && Cast<ABSCombatHud>(PC->GetHUD()) != nullptr && PC->GetPawn() != nullptr)
+		{
+			// Premier instant où le HUD et le joueur existent : les réglages gardés s'appliquent
+			bHudReady = true;
+			ApplySettings(false);
 		}
 	}
 	if (!HeroCombat.IsValid())
@@ -202,8 +246,6 @@ void UBSMenuSubsystem::BindWorld()
 			{
 				HeroCombat = Hero->Combat;
 				Hero->Combat->OnHitLandedBP.AddUniqueDynamic(this, &UBSMenuSubsystem::HandleHit);
-				// Premier instant où le HUD et le joueur existent : les réglages gardés s'appliquent
-				ApplySettings(false);
 			}
 		}
 	}
@@ -293,11 +335,15 @@ void UBSMenuSubsystem::SetBuild(int32 Level, const TArray<FBSMenuPicked>& Picked
 void UBSMenuSubsystem::Record(bool bWon, bool bAbandon)
 {
 	// Une partie ne se compte qu'une fois ; le hub et l'accueil n'en sont pas une
-	if (bRecorded || !Director.IsValid() || Run.Wave <= 0)
+	if (bRecorded || LiveFeed() == nullptr || Run.Wave <= 0)
 	{
 		return;
 	}
 	bRecorded = true;
+	if (LiveFeed()->HasRun())
+	{
+		Run.Level = FMath::Max(Run.Level, LiveFeed()->GetRun().Level);
+	}
 	++Profile.Games;
 	Profile.Kills += KillCount;
 	Profile.BestLevel = FMath::Max(Profile.BestLevel, Run.Level);
@@ -390,12 +436,22 @@ void UBSMenuSubsystem::OpenPause()
 		Now.Health = HeroCombat->GetHealth();
 		Now.MaxHealth = HeroCombat->GetMaxHealth();
 	}
-	if (Director.IsValid())
+	if (const UBSMatchFeed* Feed = LiveFeed())
 	{
-		Now.Wave = Director->GetCurrentWave();
-		Now.FinalWave = Director->GetFinalWave();
+		Now.Wave = Feed->GetWave();
+		Now.FinalWave = Feed->GetFinalWave();
 		Now.Kills = KillCount;
+		TakeFeedDamage();
 		Now.Dealt = Dealt;
+		if (Feed->HasRun())
+		{
+			const FBSMatchFeedRun& Facts = Feed->GetRun();
+			Now.Level = Facts.Level;
+			Now.Health = Facts.Health;
+			Now.MaxHealth = Facts.MaxHealth;
+			Now.Gold = Facts.Gold;
+			Now.Taken = Facts.Taken;
+		}
 	}
 	Push(EBSMenuScreenKind::Pause, MakeShared<FBSMenuPause>(Catalog, Now));
 }
@@ -412,15 +468,47 @@ void UBSMenuSubsystem::OpenEnd(bool bWon, const FString& Cause)
 	End.Boss = TEXT("Le Contremaître");
 	End.Hero = HeroId();
 	End.Map = GetLaunch().Map.IsEmpty() ? Catalog.DefaultMap : GetLaunch().Map;
-	End.Wave = Director.IsValid() ? Director->GetCurrentWave() : 0;
-	End.FinalWave = Director.IsValid() ? Director->GetFinalWave() : 0;
 	End.Level = Run.Level;
+	if (const UBSMatchFeed* Feed = LiveFeed())
+	{
+		End.Wave = Feed->GetWave();
+		End.FinalWave = Feed->GetFinalWave();
+		TakeFeedDamage();
+		if (Feed->HasRun())
+		{
+			const FBSMatchFeedRun& Facts = Feed->GetRun();
+			End.Level = Facts.Level;
+			End.Boss = Facts.BossName.IsEmpty() ? End.Boss : Facts.BossName;
+			End.Map = Facts.MapId.IsEmpty() ? End.Map : Facts.MapId;
+			End.Cause = End.Cause.IsEmpty() ? Facts.Cause : End.Cause;
+		}
+	}
 	End.Time = RunTime;
 	End.Kills = KillCount;
 	End.Damage = Dealt;
 	End.ByTag = ByTag;
 	End.Picked = Run.Picked;
 	Push(EBSMenuScreenKind::End, MakeShared<FBSMenuEnd>(Catalog, End));
+}
+
+/** Le directeur compte les coups des quatre héros : son relevé remplace celui du seul Fantassin. */
+void UBSMenuSubsystem::TakeFeedDamage()
+{
+	const UBSMatchFeed* Feed = LiveFeed();
+	if (Feed == nullptr || Feed->GetDealt().Num() == 0)
+	{
+		return;
+	}
+	Dealt = 0;
+	ByTag.Reset();
+	for (const TPair<FString, int64>& Entry : Feed->GetDealt())
+	{
+		FBSMenuTagDamage Row;
+		Row.Tag = Entry.Key;
+		Row.Damage = Entry.Value;
+		ByTag.Add(Row);
+		Dealt += Entry.Value;
+	}
 }
 
 void UBSMenuSubsystem::Open(EBSMenuScreenKind Kind)
@@ -601,7 +689,9 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		Profile.Last = Session.Launch;
 		BSMenuDataLoader::SaveProfile(Profile);
 		// Accueil ouvert au lancement, avant la première vague : la partie attend déjà derrière, il suffit de la libérer
-		const bool bFresh = Director.IsValid() && Director->GetMatchPhase() == EBSMatchPhase::Prep && RunTime < 0.5f && !Hub.IsValid();
+		// (la mini-version seulement : la partie complète se recharge avec le héros et la carte choisis)
+		const UBSMatchFeed* Feed = LiveFeed();
+		const bool bFresh = !IsFullGame() && Feed != nullptr && Feed->GetPhase() == EBSMatchPhase::Prep && RunTime < 0.5f && !Hub.IsValid();
 		if (bFresh)
 		{
 			Session.bSkipHome = true;
@@ -665,6 +755,24 @@ void UBSMenuSubsystem::Restart(bool bToHome)
 	BSMenuSubsystemDetail::Session().bSkipHome = !bToHome;
 	BSMenuSubsystemDetail::Session().bOpenHome = bToHome;
 	UWorld* World = GetWorld();
+	if (IsFullGame())
+	{
+		if (bToHome)
+		{
+			BSMenuSubsystemDetail::Session().bFullGame = true;
+			UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World, true)), true, BSMenuTravel::WaitingOptions());
+			return;
+		}
+		FBSMenuLaunch Launch = GetLaunch();
+		if (Launch.Hero.IsEmpty())
+		{
+			// Partie lancée en ligne de commande : « Rejouer » garde son héros et son arène
+			Launch.Hero = HeroId();
+			Launch.Map = LiveFeed() != nullptr ? LiveFeed()->GetRun().MapId : FString();
+		}
+		Travel(Launch);
+		return;
+	}
 	if (ABSGameMode* Mode = World->GetAuthGameMode<ABSGameMode>())
 	{
 		UGameplayStatics::SetGamePaused(this, false);
@@ -675,9 +783,21 @@ void UBSMenuSubsystem::Restart(bool bToHome)
 	UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World, true)), true, FString(TEXT("game=/Script/BestSlayer.BSGameMode")));
 }
 
+void UBSMenuSubsystem::Travel(const FBSMenuLaunch& Launch)
+{
+	UWorld* World = GetWorld();
+	BSMenuSubsystemDetail::Session().bFullGame = BSMenuTravel::IsFullGame(Launch);
+	// L'arène a sa carte ; si elle n'a pas encore été construite dans l'éditeur, le mode de jeu pose l'arène dans celle-ci
+	const FString Level = BSArenaStage::LevelOf(Launch.Map);
+	const bool bBuilt = !Level.IsEmpty() && FPackageName::DoesPackageExist(Level);
+	const FString Target = bBuilt ? Level : UGameplayStatics::GetCurrentLevelName(World, true);
+	UGameplayStatics::OpenLevel(World, FName(*Target), true, BSMenuTravel::Options(Launch));
+}
+
 void UBSMenuSubsystem::GoToHub()
 {
 	UWorld* World = GetWorld();
+	BSMenuSubsystemDetail::Session().bFullGame = IsFullGame();
 	BSMenuSubsystemDetail::Session().bSkipHome = true;
 	UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World, true)), true, FString(TEXT("game=/Script/BestSlayer.BSMenuHubGameMode")));
 }
@@ -848,8 +968,9 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 	BindWorld();
 	Dispatch();
 	const bool bPaused = UGameplayStatics::IsGamePaused(this);
-	const bool bOver = Director.IsValid() && (Director->GetMatchPhase() == EBSMatchPhase::Victory || Director->GetMatchPhase() == EBSMatchPhase::Defeat);
-	if (!bPaused && !bOver && Director.IsValid())
+	const UBSMatchFeed* Feed = LiveFeed();
+	const bool bOver = Feed != nullptr && Feed->IsOver();
+	if (!bPaused && !bOver && Feed != nullptr)
 	{
 		RunTime += DeltaTime;
 	}
@@ -863,7 +984,8 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 	}
 	TickHub();
 	const bool bAuto = BSMenuSubsystemDetail::CVarAuto.GetValueOnGameThread() != 0;
-	if (bHomeWanted && Director.IsValid())
+	// La partie complète attend le choix du joueur : rien n'y est encore publié
+	if (bHomeWanted && (Feed != nullptr || IsFullGame()))
 	{
 		bHomeWanted = false;
 		OpenHome();

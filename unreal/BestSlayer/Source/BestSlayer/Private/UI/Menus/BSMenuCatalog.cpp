@@ -424,6 +424,17 @@ FBSMenuAvailability BSMenuCatalog::MiniVersion(int32 FinalWave)
 	return A;
 }
 
+FBSMenuAvailability BSMenuCatalog::FullGame(const TArray<FString>& Maps)
+{
+	FBSMenuAvailability A;
+	A.Heroes = HeroIds();
+	A.Maps = Maps;
+	A.Modes.Add(TEXT("complete"));
+	A.Modes.Add(TEXT("tranche"));
+	A.HiddenEntries = MiniVersion().HiddenEntries;
+	return A;
+}
+
 bool BSMenuCatalog::Build(const FBSMenuFiles& Files, const FBSMenuAvailability& Available, FBSMenuCatalog& Out, TArray<FString>& Errors)
 {
 	using namespace BSMenuCatalogDetail;

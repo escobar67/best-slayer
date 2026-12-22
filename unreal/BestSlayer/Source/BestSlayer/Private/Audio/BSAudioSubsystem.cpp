@@ -1,6 +1,6 @@
 #include "Audio/BSAudioSubsystem.h"
 
-#include "Arena/BSArenaActor.h"
+#include "Arena/BSArenaStage.h"
 #include "Audio/BSAudioDataLoader.h"
 #include "Audio/BSMusicModel.h"
 #include "BestSlayer.h"
@@ -118,9 +118,10 @@ void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	for (TActorIterator<AActor> It(&InWorld); It; ++It)
 	{
 		BindActor(*It);
-		if (const ABSArenaActor* Arena = Cast<ABSArenaActor>(*It))
+		FBSArenaStage Stage;
+		if (BSArenaStage::Describe(*It, Stage))
 		{
-			MapId = Arena->MapId.ToString();
+			MapId = Stage.MapId;
 		}
 	}
 	SpawnHandle = InWorld.AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &UBSAudioSubsystem::HandleActorSpawned));
@@ -146,6 +147,13 @@ void UBSAudioSubsystem::Tick(float DeltaTime)
 void UBSAudioSubsystem::HandleActorSpawned(AActor* Actor)
 {
 	BindActor(Actor);
+	FBSArenaStage Stage;
+	if (BSArenaStage::Describe(Actor, Stage) && Stage.MapId != MapId)
+	{
+		// Arène construite par le mode de jeu après le chargement du niveau
+		MapId = Stage.MapId;
+		PlayAmbience(FBSAudioDataLoader::LoadMapAmbience(UBSGameDataSubsystem::ResolveDataDirectory(), MapId));
+	}
 	if (const ABSEnemyProjectile* Orb = Cast<ABSEnemyProjectile>(Actor))
 	{
 		// Tir d'un ennemi à distance, au départ du projectile (`enemy_ranged.gd > Audio.play_enemy_shot`)

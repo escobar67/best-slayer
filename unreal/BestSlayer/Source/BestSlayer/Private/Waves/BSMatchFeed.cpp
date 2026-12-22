@@ -49,3 +49,11 @@ void UBSMatchFeed::NotifyHeroReturn()
 	bHeroDown = false;
 	OnHeroReturn.Broadcast();
 }
+
+void UBSMatchFeed::NoteDealt(const FString& Tag, int32 Damage)
+{
+	if (Damage > 0)
+	{
+		Dealt.FindOrAdd(Tag) += Damage;
+	}
+}

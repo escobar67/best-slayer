@@ -1,0 +1,166 @@
+#include "Arena/BSArenaStage.h"
+
+#include "Arena/BSArenaActor.h"
+#include "Arena/Radome/BSRadomeArenaActor.h"
+#include "BestSlayer.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/TargetPoint.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Presentation/BSPresentationData.h"
+
+namespace
+{
+	const TCHAR* const StageDoorTag = TEXT("PorteBoss");
+	const TCHAR* const StageFonderie = TEXT("fonderie");
+	const TCHAR* const StageRadome = TEXT("radome");
+
+	AActor* SpawnStageArena(UWorld& World, const FString& MapId)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (MapId == StageRadome)
+		{
+			return World.SpawnActor<ABSRadomeArenaActor>(ABSRadomeArenaActor::StaticClass(), FTransform::Identity, Params);
+		}
+		return World.SpawnActor<ABSArenaActor>(ABSArenaActor::StaticClass(), FTransform::Identity, Params);
+	}
+
+	AActor* FindStageDoor(UWorld& World)
+	{
+		for (TActorIterator<AActor> It(&World); It; ++It)
+		{
+			if (It->ActorHasTag(StageDoorTag))
+			{
+				return *It;
+			}
+		}
+		return nullptr;
+	}
+}
+
+const TArray<FString>& BSArenaStage::Known()
+{
+	static const TArray<FString> Ids = {FString(StageFonderie), FString(StageRadome)};
+	return Ids;
+}
+
+FString BSArenaStage::LevelOf(const FString& MapId)
+{
+	if (MapId == StageFonderie) { return FString(TEXT("/Game/BestSlayer/Maps/L_Fonderie")); }
+	if (MapId == StageRadome) { return FString(TEXT("/Game/BestSlayer/Maps/L_Radome")); }
+	return FString();
+}
+
+bool BSArenaStage::Describe(AActor* Actor, FBSArenaStage& Out)
+{
+	if (const ABSArenaActor* Forge = Cast<ABSArenaActor>(Actor))
+	{
+		Out.MapId = Forge->MapId.ToString();
+		Out.HeroStart = Forge->GetHeroStart();
+		Out.BossDoor = Forge->GetBossDoor();
+	}
+	else if (const ABSRadomeArenaActor* Dome = Cast<ABSRadomeArenaActor>(Actor))
+	{
+		Out.MapId = StageRadome;
+		Out.HeroStart = Dome->GetHeroStart();
+		Out.BossDoor = Dome->GetBossDoor();
+	}
+	else
+	{
+		return false;
+	}
+	Out.Actor = Actor;
+	Out.Center = Actor->GetActorLocation();
+	Out.Center.Z = Out.HeroStart.GetLocation().Z;
+	return true;
+}
+
+FBSArenaStage BSArenaStage::FindOrSpawn(UWorld& World, const FString& WantedMap)
+{
+	FString Wanted = WantedMap;
+	if (!Wanted.IsEmpty() && !Known().Contains(Wanted))
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Arène « %s » pas encore dans Unreal : celle du niveau est gardée"), *Wanted);
+		Wanted.Reset();
+	}
+	FBSArenaStage Stage;
+	for (TActorIterator<AActor> It(&World); It; ++It)
+	{
+		if (Describe(*It, Stage))
+		{
+			break;
+		}
+	}
+	if (Stage.IsValid() && (Wanted.IsEmpty() || Wanted == Stage.MapId))
+	{
+		return Stage;
+	}
+	if (Stage.IsValid())
+	{
+		// Le repère de la porte appartient à l'arène retirée
+		if (AActor* Door = FindStageDoor(World))
+		{
+			Door->Destroy();
+		}
+		Stage.Actor->Destroy();
+		Stage = FBSArenaStage();
+	}
+	const FString MapId = Wanted.IsEmpty() ? FString(StageFonderie) : Wanted;
+	UE_LOG(LogBestSlayer, Log, TEXT("Arène « %s » posée à l'origine du niveau"), *MapId);
+	Describe(SpawnStageArena(World, MapId), Stage);
+	return Stage;
+}
+
+AActor* BSArenaStage::FindOrSpawnBossDoor(UWorld& World, const FBSArenaStage& Stage)
+{
+	if (AActor* Placed = FindStageDoor(World))
+	{
+		return Placed;
+	}
+	if (!Stage.IsValid())
+	{
+		return nullptr;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ATargetPoint* Door = World.SpawnActor<ATargetPoint>(ATargetPoint::StaticClass(), Stage.BossDoor, Params);
+	if (Door)
+	{
+		Door->Tags.Add(StageDoorTag);
+	}
+	return Door;
+}
+
+void BSArenaStage::SpawnCharacterFill(UWorld& World, const FBSArenaStage& Stage)
+{
+	const FBSPresentationData& P = FBSPresentationData::Get();
+	// Première lumière directionnelle de l'arène : la lune de La Fonderie, le soleil du Radôme
+	UDirectionalLightComponent* Star = Stage.IsValid() ? Stage.Actor->FindComponentByClass<UDirectionalLightComponent>() : nullptr;
+	if (!Star || P.CharacterFillLux <= 0.f)
+	{
+		return;
+	}
+	// Une seule lumière directionnelle sert au brouillard et aux translucides : l'astre (sinon message du moteur à l'écran)
+	Star->ForwardShadingPriority = 1;
+	Star->MarkRenderStateDirty();
+	const FTransform At(FRotator(P.CharacterFillPitchDeg, Star->GetComponentRotation().Yaw + 180.f, 0.f));
+	ADirectionalLight* Fill = World.SpawnActorDeferred<ADirectionalLight>(ADirectionalLight::StaticClass(), At);
+	if (!Fill)
+	{
+		return;
+	}
+	if (UDirectionalLightComponent* L = Cast<UDirectionalLightComponent>(Fill->GetLightComponent()))
+	{
+		L->SetMobility(EComponentMobility::Movable);
+		L->SetAtmosphereSunLight(false); // l'astre de l'arène reste le seul du ciel
+		L->SetCastShadows(false);
+		L->SetVolumetricScatteringIntensity(0.f);
+		L->SetIndirectLightingIntensity(0.f);
+		L->SetLightingChannels(false, true, false);
+		L->SetIntensity(P.CharacterFillLux);
+		L->SetLightColor(FLinearColor(FColor::FromHex(P.CharacterFillColor)), true);
+	}
+	Fill->FinishSpawning(At);
+}
