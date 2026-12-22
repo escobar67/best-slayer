@@ -136,6 +136,9 @@ public:
 	/** Avance d'un pas ; renvoie les dégâts à infliger maintenant (0 : aucun). */
 	double Step(double Dt);
 
+	/** Arrêt immédiat, sans dégâts. */
+	void Stop() { bDone = true; }
+
 	const FBSEliteZoneSpec& GetSpec() const { return Spec; }
 	/** Dans l'alerte : rien ne blesse encore. */
 	bool IsWarning() const { return !bDone && Seconds < Spec.Warn; }

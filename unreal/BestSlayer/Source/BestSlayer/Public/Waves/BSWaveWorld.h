@@ -17,7 +17,7 @@ class BESTSLAYER_API UBSWaveSpawnInfo : public UActorComponent
 public:
 	/** Vague en cours à la sortie. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Vagues") int32 Wave = 0;
-	/** Vague que cet ennemi retient ; 0 : embuscade ou renfort de boss. */
+	/** Vague que cet ennemi retient ; 0 : renfort de boss. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Vagues") int32 HoldsWave = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Vagues") bool bElite = false;
 	/** Affixes de l'Élite (rapide, blinde, incendiaire, instable) ; vides sinon. */
@@ -43,8 +43,8 @@ public:
 	virtual bool IsFree(const FVector2D& Point) const override;
 	virtual bool SeesPoint(const FVector2D& From, const FVector2D& To) const override;
 
-	/** Le sol plat de l'arène sous Point (cm) ; faux s'il n'y en a pas à cette hauteur. */
-	bool FindFloor(const FVector2D& Point, FVector& OutFeet) const;
+	/** Le sol plat de l'arène sous Point (cm) ; faux sinon. bOutNothing (facultatif) : vrai s'il n'y a aucun sol du tout. */
+	bool FindFloor(const FVector2D& Point, FVector& OutFeet, bool* bOutNothing = nullptr) const;
 
 private:
 	const UWorld* World;
@@ -74,10 +74,13 @@ namespace BSWaveWorld
 	/** Lit arena_waves.json, enemies.json et arena_maps.json. AvailableTypes vide : SpawnableTypes(). Les erreurs vont au journal. */
 	BESTSLAYER_API bool LoadTables(FBSWaveSelection Selection, FBSWaveTables& Out);
 
-	/** Héros vivants des joueurs, au sol ; OutFacings (facultatif) : leur regard, dans le même ordre. */
+	/** Héros vivants des joueurs, au sol ; OutFacings (facultatif) : le regard de leur caméra, dans le même ordre. */
 	BESTSLAYER_API TArray<FVector2D> LivingHeroes(const UWorld* World, const FVector& Origin, TArray<FVector2D>* OutFacings = nullptr);
 	/** Zones d'affixe encore dangereuses (ABSEliteZone). */
 	BESTSLAYER_API TArray<FVector2D> CollectHazards(const UWorld* World, const FVector& Origin);
+
+	/** Fin de partie : éteint toutes les zones d'affixe, sans blesser (à appeler avec NotifyMatchOver et à la victoire). */
+	BESTSLAYER_API void ClearHazards(const UWorld* World);
 
 	/**
 	 * Fait apparaître un ennemi annoncé, face au héros le plus proche, avec sa montée de vague, ses affixes et son

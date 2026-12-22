@@ -135,7 +135,7 @@ BS_TEST(FBSWaveFlowWholeMatchTest, "BestSlayer.WavesFull.FlowWholeMatch")
 	const FBSWaveTables& T = Sim.Flow.GetTables();
 	BS_TRUE("la partie finit", Sim.RunTo(EBSWaveStage::Over));
 	BS_EQ("toutes les vagues jouées", Sim.Count(EBSWaveEventType::WaveStarted), T.Mode.FinalWave);
-	BS_TRUE("chaque vague se termine une fois ou cède au boss", Sim.Count(EBSWaveEventType::WaveEnded) <= T.Mode.FinalWave);
+	BS_EQ("chaque vague se termine une fois", Sim.Count(EBSWaveEventType::WaveEnded), T.Mode.FinalWave);
 	BS_EQ("boss de mi-parcours", Sim.Count(EBSWaveEventType::StartMidBoss), T.Mode.MidBossAfterWaves.Num());
 	BS_EQ("un seul boss final", Sim.Count(EBSWaveEventType::StartFinalBoss), 1);
 	BS_TRUE("des ennemis sont sortis", Sim.Bodies(EBSWaveEventType::GroupArrived) > 30);
@@ -288,21 +288,33 @@ BS_TEST(FBSWaveFlowAmbushTest, "BestSlayer.WavesFull.FlowAmbush")
 	Sim.Run(1.0);
 	BS_EQ("sort même en préparation", Sim.Bodies(EBSWaveEventType::GroupArrived), 1);
 
-	// Annoncée juste avant la fin d'une vague : elle sort quand même
+	// Une embuscade retient la vague en cours : tout le reste mort, la vague attend sa sortie puis sa mort (wave_manager.gd)
 	BS_TRUE("vague 1", Sim.RunTo(EBSWaveStage::Wave));
+	while (Sim.Flow.GetQueuedCount() > 0 || Sim.Flow.GetAnnouncedCount() > 0) { Sim.Tick(); }
+	Sim.Lifetime = 10.0;
+	Sim.Flow.AddAmbush(Entries, Points, Sim.In, Sim.Log);
+	const double Start = Sim.Seconds;
+	BS_TRUE("pause", Sim.RunTo(EBSWaveStage::Break));
+	BS_NEAR("la vague attend l'embuscade", Sim.Seconds - Start, Sim.Flow.GetTables().MarkerTime + 10.0, 0.1);
+
+	// Sortie pendant la pause : elle appartient à la vague finie et ne retient pas la suivante
+	Sim.Lifetime = 1.0e6;
+	Sim.Flow.AddAmbush(Entries, Points, Sim.In, Sim.Log);
+	Sim.Run(1.0);
+	const FBSWaveEvent& Late = Sim.Log[Sim.Log.Num() - 1];
+	BS_TRUE("sort pendant la pause", Late.Type == EBSWaveEventType::GroupArrived && Late.Orders[0].bAmbush);
+	BS_EQ("vague d'origine", Late.Orders[0].HoldsWave, 1);
+
+	// Fin de vague à l'heure : une embuscade encore annoncée est annulée
+	Sim.Lifetime = 1.0;
+	BS_TRUE("vague 2", Sim.RunTo(EBSWaveStage::Wave));
 	Sim.Lifetime = 1.0e6;
 	Sim.Run(Sim.Flow.GetTables().WaveDuration - 0.2);
-	const int32 Id = Sim.Log.Num();
 	Sim.Flow.AddAmbush(Entries, Points, Sim.In, Sim.Log);
-	const int32 Group = Sim.Log[Id].GroupId;
+	const int32 Before = Sim.Bodies(EBSWaveEventType::GroupArrived);
 	Sim.Run(1.0);
-	BS_TRUE("pause", Sim.Flow.GetStage() == EBSWaveStage::Break);
-	bool bCame = false;
-	for (const FBSWaveEvent& E : Sim.Log)
-	{
-		bCame = bCame || (E.Type == EBSWaveEventType::GroupArrived && E.GroupId == Group && E.Orders[0].bAmbush && E.Orders[0].HoldsWave == 0);
-	}
-	BS_TRUE("sortie pendant la pause", bCame);
+	BS_TRUE("pause 2", Sim.Flow.GetStage() == EBSWaveStage::Break);
+	BS_EQ("annulée avec la vague", Sim.Bodies(EBSWaveEventType::GroupArrived), Before);
 
 	Sim.Flow.AddAmbush(Entries, Points, Sim.In, Sim.Log);
 	Sim.Flow.NotifyMatchOver(Sim.Log);
