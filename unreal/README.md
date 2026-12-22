@@ -70,6 +70,9 @@ Règles :
 - **Contrôles** (`Saved\import-modeles.json`) : échelle et pivot jugés sur la boîte du SkeletalMesh **Unreal**,
   triangles et côté de texture contre l'art-bible § 8 (héros 25 k / 2048 px, ennemi 10 k / 1024 px, boss 50 k),
   3 LOD générés par Unreal.
+- **Relief** (Tank, Pétard, Tireur : couleur seule dans le jeu) : normales et rugosité cuites une fois par
+  `tools/bake_relief.py` (Blender/bpy, réglages `models.json > relief`) dans `tools/relief/`, ajoutées au GLB par
+  `prepare-models.ps1` (`glb_add_relief.py`). Recuire après un changement de réglage ou de texture.
 - **Clips** : `required_clips` = ceux que le jeu joue ; noms du Fantassin `<bibliothèque>__<clip>` et
   correspondance pièce du kit → clip dans `SourceArt\characters\chr_fantassin_tripo_jeu.clips.json`
   (durées, boucles, instant d'impact).
