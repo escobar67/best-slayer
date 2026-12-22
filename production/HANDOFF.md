@@ -4737,8 +4737,17 @@
 - Garde brisée du héros (`hit_heavy`, recul ≥ 12 m/s) : `Knockback` ajouté à `FBSHurtResult` et `FBSHeroHurtInfo` (combat, ajout pur accordé par le fil d'orchestration).
 - Reste (sous AAA) : signaux sonores des boss calculés, non joués ; charge, lame montante, compétence, ultime (pas d'événement côté combat Unreal) ; pose des ennemis écrasée pendant le retour après gel (`UpdateFrozen`) ; armement de la percée = celui du combo (à vérifier) ; arrivée et lueur des boss, agonie des ennemis.
 
-## 2026-12-22 (nuit) — Unreal : règles pures du PvP Débordement (claude/nuit-1222-pvp-unreal → claude/project-thread-4xk2a2, PR brouillon)
-- [En cours] Claude (tâche de nuit). Portage en C++ de la logique pure du Débordement : `debordement_rules.gd` (zones,
-  pli, Brèches, perte du Fanal F-P9/F-P10, coque d'ouverture), `pvp_economy.gd` (Rancune, prix et taille des envois,
-  rattrapage) et `pvp_combat_rules.gd` (dégâts entre héros, amorti, plafond par seconde, Ténacité). Dossier neuf
-  `PvP/` seulement + module cloud `modules/pvp.txt` ; valeurs de référence calculées par Godot. Rien ailleurs.
+## 2026-12-22 (nuit) — Unreal : règles pures du PvP Débordement (claude/nuit-1222-pvp-unreal → claude/project-thread-4xk2a2, PR 483)
+- [Fait, PR 483 non fusionnée, JAMAIS compilé sur PC] Claude (tâche de nuit). Portage C++ de la logique pure du
+  Débordement, dossier neuf `PvP/` : `BSDebordementRules` (zones, pli, Brèches, F-P9/F-P10, coque d'ouverture, verdicts,
+  crans de pression, boss commun), `BSDebordementSends` (contenu des envois, recharges, accord d'un allié, cadeau, point
+  d'arrivée, plafond de coups du Fanal), `BSPvpEconomy` (Rancune, prix et taille des envois, rattrapage),
+  `BSPvpCombatRules` (dégâts entre héros, amorti par action, plafond par seconde, Ténacité, invulnérabilités).
+  Réglages lus dans pvp.json, arena_debordement.json, arena_waves.json (`BSPvpConfig`, `FBSPvpJsonNumbers` côté moteur).
+- Preuve : `unreal/tools/pvp_golden.gd` fait tourner les règles GODOT sur les vrais JSON et écrit 715 cas
+  (`Private/PvP/Tests/BSPvpGodotGolden.h`) ; `BestSlayer.PvP.GodotGolden` les rejoue en C++ : 0 écart. Cloud : module
+  `pvp` 8/8, tous modules 167/167 ; `check-engine.sh` (branche msfbyd) : 0 erreur sur PvP/. À relancer après tout
+  changement de ces règles ou de ces JSON : `godot --headless --path . -s unreal/tools/pvp_golden.gd`.
+- Piège : le budget des vagues est gardé en double (1,3 en float fait tomber 15 × s(5) = 21,5 à 21 au lieu de 22).
+- ATTEND LE PC : compilation MSVC de `PvP/` (dont `BSPvpJsonNumbers.cpp`, seul fichier moteur) et
+  `Automation RunTests BestSlayer.PvP`. Rien n'est branché dans Game/ : ni arène ni acteur PvP (étape suivante).
