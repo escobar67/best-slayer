@@ -27,6 +27,8 @@ Code de retour : 0 sans erreur, 1 s'il reste une ERREUR, 2 si l'outil lui-même 
 | Fonction ou catégorie de log déclarée, citée, mais sans corps nulle part | LNK2019 |
 | En-tête d'un module absent de `BestSlayer.Build.cs` (modules courants, liste dans `mini_uht.py`) | C1083 ou LNK2019 |
 | `AddDynamic` vers une fonction qui n'est pas une UFUNCTION | échec à l'exécution |
+| Retour `[[nodiscard]]` ignoré (`AddDefaulted_GetRef`) | C4834 |
+| Type du jeu du nom d'un type global d'Unreal (`FFrame`…), les plus courants | C2872 |
 | Noms en double entre .cpp | compilation unity |
 
 **ERREUR** : à corriger avant le PC. **ALERTE** : à regarder.
@@ -47,8 +49,8 @@ Code de retour : 0 sans erreur, 1 s'il reste une ERREUR, 2 si l'outil lui-même 
 
 ## Étalonnage
 
-Le commit `65860962` est passé sur le PC (192/192) : le contrôle doit y trouver 0 erreur. Toute erreur sur ce commit est un
-défaut des faux en-têtes. Il retrouve aussi les deux fautes corrigées par `0e5d9afd` quand on lui donne le commit précédent.
+Les commits `65860962` (192/192) et `0bd0f86f` (450/450, 22/12) sont passés sur le PC : le contrôle doit y trouver 0 erreur.
+Toute erreur sur eux est un défaut des faux en-têtes. Sur `5243089b^`, il retrouve les deux fautes refusées par MSVC ce jour-là. Il retrouve aussi les deux fautes corrigées par `0e5d9afd` quand on lui donne le commit précédent.
 
 ## Ajouter une API
 

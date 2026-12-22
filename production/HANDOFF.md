@@ -4809,8 +4809,9 @@
 
 - `bash unreal/tools/cloud-tests/check-engine.sh [Source/BestSlayer]` relit tous les .cpp moteur avec clang et g++ contre de
   faux en-têtes Unreal : syntaxe, types, masquages (C4456 à C4459, membres hérités compris), règles d'UHT, `AddDynamic`,
-  noms en double entre .cpp. `--selftest` : 18 fautes connues, toutes attrapées.
-- Étalonné sur `65860962` (dernier vert PC) : 0 erreur. Lot du matin à `0e5d9afd` : 111 .cpp, 0 erreur, 23 alertes.
+  fonctions sans corps, modules de Build.cs, noms en double entre .cpp. `--selftest` : 35 fautes connues, toutes attrapées.
+- Étalonné sur les deux verts du PC (`65860962`, puis `0bd0f86f` le 22/12) : 0 erreur. Il retrouve les deux fautes que MSVC a
+  refusées ce matin-là (`5243089b^`) : retour `[[nodiscard]]` ignoré et nom `FFrame` ambigu avec celui d'Unreal.
 - Ne prouve ni les vraies signatures d'Unreal, ni l'édition de liens, ni l'exécution : `engine-shim/README.md` et
   `engine-shim/API-SUPPOSEES.md` (première section = noms jamais confirmés par MSVC, à regarder d'abord si le PC est rouge).
 ## 2026-12-22 — Unreal : objets et forge (branche claude/project-thread-g8knib → claude/project-thread-4xk2a2)

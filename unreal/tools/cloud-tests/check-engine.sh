@@ -15,7 +15,7 @@ if [ "${1:-}" = "--selftest" ]; then
 		n=$((n + 1)); want="${rest##*ATTENDU: }"
 		grep -F "$(basename "$file"):$line " <<< "$report" | grep -qF -- "$want" || { echo "MANQUÉ $(basename "$file"):$line $want"; miss=$((miss + 1)); }
 	done < <(grep -rn "ATTENDU: " "$here/engine-shim/selftest")
-	got="$(grep -oE '(ERREUR|ALERTE) [^ ]+' <<< "$report" | sort -u | wc -l)"
+	got="$(grep -oE '(ERREUR|ALERTE) [^ ]+' <<< "$report" | cut -d' ' -f2 | sort -u | wc -l)"
 	echo "Autotest : $((n - miss))/$n pièges détectés, $got lignes signalées"
 	[ "$miss" -eq 0 ] && [ "$got" -eq "$n" ]; exit
 fi
