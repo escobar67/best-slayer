@@ -21,7 +21,7 @@ enum class EBSBrecheEventKind : uint8
 {
 	SwingStart, RempartLaunch, RempartHit, Wave, GuardOpen, GuardClose, GuardHit, GuardArmor, SkillThrow, GuardBurst,
 	RamStart, RamHit, RamEnd, ChargeStart, ChargeReady, ChargeFull, ChargeCancel, Push, Leap, Jump,
-	PlungeStart, PlungeLand, PlungeLine, UltWindup, UltRelease, CitadelPull, BastionRaise, BastionFall,
+	PlungeStart, PlungeLand, PlungeLine, PlungeCancel, UltWindup, UltRelease, CitadelPull, UltCancel, BastionRaise, BastionFall,
 	AttackCancelled, FrontBlock, ComboCue, Sound
 };
 static_assert(static_cast<uint8>(EBSBrecheEventKind::Sound) == static_cast<uint8>(EBSBrecheEvent::Sound),
@@ -49,6 +49,9 @@ struct BESTSLAYER_API FBSBrecheEventInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") float RadiusCm = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") float DurationS = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") float Ratio = 0.f;
+	/** Largeur totale et demi-angle de la zone (faille en ligne, Bastion, Poussée) : télégraphes sans chiffre recopié. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") float WidthCm = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") float HalfAngleDeg = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bFlag = false;
 	/** Annonce d'enchaînement, étiquette de l'onde ou événement sonore (audio.json). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") FName Name;
@@ -129,8 +132,8 @@ struct TStructOpsTypeTraits<FBSBrechePresentationTick> : public TStructOpsTypeTr
 
 /**
  * Brèche dans Unreal : fait tourner FBSBrecheKit à 60 Hz fixes et lui prête le monde (IBSHeroWorld) avec de vraies
- * requêtes de collision : cibles par recouvrement (canal TargetChannel, forme exacte jugée par BSHitGeometry), murs
- * et sol par type d'objet (WallChannel : décor seul, jamais un corps), coups par IBSHittable (repli TakeDamage), étourdissement par
+ * requêtes de collision par type d'objet : cibles (Pawn et WorldDynamic, forme exacte jugée par BSHitGeometry ; un boss
+ * qui ignore le canal Pawn en charge reste touchable), murs et sol (décor bloquant et cubes du Grand Recycleur), coups par IBSHittable (repli TakeDamage), étourdissement par
  * ABSEnemyBase::Stun, attraction par déplacement balayé, orbes du Bastion détruites.
  * Réglages : heroes/breche.json, hero_controller.json, feedback.json, stats.json, loot_items.json (BSFlatJsonLoader).
  *
@@ -146,15 +149,6 @@ class BESTSLAYER_API UBSBrecheComponent : public UActorComponent, public IBSHero
 public:
 	UBSBrecheComponent();
 
-	/** Canal de la requête qui ramasse les cibles candidates. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Brèche")
-	TEnumAsByte<ECollisionChannel> TargetChannel = ECC_Pawn;
-	/**
-	 * Type d'objet des murs et du sol (remparts arrêtés, ligne de vue, point au sol, bélier). Recherche par type et non par
-	 * canal : la capsule d'un ennemi bloque le canal WorldStatic mais n'est pas un mur (Godot : masque 1, décor seul).
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Brèche")
-	TEnumAsByte<ECollisionChannel> WallChannel = ECC_WorldStatic;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Brèche")
 	FName EnemyTag = TEXT("Enemy");
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Brèche")
@@ -191,8 +185,11 @@ public:
 	/** Hauteur visée (degrés, positif = vers le haut) : les remparts du combo partent vers le viseur. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void SetAimPitch(float PitchDeg) { AimPitch = FRotator::NormalizeAxis(PitchDeg); }
 
-	/** Objet ramassé (`loot_items.json > items`, par id) : stats par stats.json > item_stat_map et effet spécial. */
+	/**
+	 * Objet ramassé (`loot_items.json > items`, par id) : stats par stats.json > item_stat_map et effet spécial. Refusé si l'objet est
+	 * à un autre héros ou déjà au maximum d'exemplaires (`max_stacks`). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") bool ApplyLootItem(FName ItemId);
+	/** Retire un exemplaire. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void RemoveLootItem(FName ItemId);
 
 	/** Coup d'un ennemi (relayé par le personnage, IBSHeroDamageable). Renvoie les PV retirés. */
@@ -310,6 +307,8 @@ private:
 	void FlushHits();
 	/** Le bélier va buter contre un mur au prochain pas (corps entier, pas le sol ni les pentes marchables). */
 	bool RamWallAhead(const FVector& VelocityCm) const;
+	/** Part du déplacement (0..1) que le corps, bordures basses ignorées, peut faire avant un mur. */
+	float DecorFraction(const FVector& DeltaCm) const;
 	void Gather(const FVector& CenterMeters, float RadiusMeters, TArray<FCandidate>& Out) const;
 	const FCandidate* FindCandidate(uint64 Id) const;
 	AActor* ActorOf(uint64 Id) const;
@@ -366,8 +365,15 @@ private:
 	FVector SubTickOffset = FVector::ZeroVector;
 	float DashFov = 0.f;
 	bool bBlinkHidden = false;
-	/** Remparts aux épaules (0) ou devant (1), lissé. */
-	float GuardBlend = 0.f;
+	/** Direction du corps à prendre net (coup, Poussée), au lieu de la face lissée. */
+	FVector SnapDir = FVector::ForwardVector;
+	/** Déplacement demandé par tous les ticks de l'image (m) ; vitesse moyenne donnée au moteur et vitesse du kit à reprendre. */
+	FVector FrameMove = FVector::ZeroVector;
+	FVector AppliedMean = FVector::ZeroVector;
+	FVector KitVelocity = FVector::ZeroVector;
+	bool bMeanApplied = false;
+	/** Exemplaires portés par objet. */
+	TMap<FString, int32> LootOwned;
 	bool bInStep = false;
 	bool bEmpoweredShown = false;
 	bool bResetPending = false;

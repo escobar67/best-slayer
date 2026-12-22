@@ -81,6 +81,15 @@ namespace BSBrecheConst
 	constexpr float WallGuardSide = 0.37f;
 	constexpr float WallGuardFront = 0.42f;
 	constexpr float WallHeight = 1.31f;
+	/** Élan du coup : `sin(attack × π)` écarte et avance les boucliers ; `attack` retombe de 4,6/s, la pose suit à 16/s. */
+	constexpr float WallSwingSide = 0.24f;
+	constexpr float WallSwingFront = 0.8f;
+	constexpr float WallSwingDecay = 4.6f;
+	constexpr float WallFollow = 16.f;
+	/** Horloge du flottement : × 1,5 à l'arrêt, × 10 à 5 m/s et plus. */
+	constexpr float WallClockIdle = 1.5f;
+	constexpr float WallClockRun = 10.f;
+	constexpr float WallClockSpeed = 5.f;
 	/** Flottement (m, rad/s) et ouverture des boucliers en main (rad : repos, garde). */
 	constexpr float WallBobHeight = 0.04f;
 	constexpr float WallBobSpeed = 1.7f;
@@ -147,22 +156,26 @@ enum class EBSBrecheEvent : uint8
 	ChargeReady,
 	ChargeFull,
 	ChargeCancel,
-	/** Poussée des remparts (Dir, Radius = portée, Ratio = charge). */
+	/** Poussée des remparts (Dir, Radius = portée, HalfAngleDeg, Ratio = charge). */
 	Push,
 	/** Bond du bélier (Dir). */
 	Leap,
 	Jump,
-	/** Chute du rempart : départ, réception (From = pieds, Radius), faille en ligne (From, Dir, Radius = longueur ; bFlag = ancre). */
+	/** Chute du rempart : départ, réception (From = pieds, Radius), faille en ligne (From, Dir, Radius = longueur, Width ;
+	 * bFlag = ancre), chute coupée avant le sol (dash, mort, relance). */
 	PlungeStart,
 	PlungeLand,
 	PlungeLine,
+	PlungeCancel,
 	/**
-	 * Ultime : préparation (From, Dir), Citadelle (From, Radius, Dir), attraction (légendaire), Bastion : un BastionRaise par
-	 * mur (Step = rang, From = pied du mur au sol, Dir = sa face, Radius = largeur, Duration), puis un seul BastionFall.
+	 * Ultime : préparation (From, Dir, Radius = rayon à venir), Citadelle (From, Radius, Dir), attraction (légendaire,
+	 * Radius = rayon attiré), ultime coupé avant sa vague (mort, relance). Bastion : un BastionRaise par mur (Step = rang,
+	 * From = pied du mur au sol, Dir = sa face, Radius = largeur, Width = épaisseur, Duration), puis un seul BastionFall.
 	 */
 	UltWindup,
 	UltRelease,
 	CitadelPull,
+	UltCancel,
 	BastionRaise,
 	BastionFall,
 	/** Coup ou charge coupé avant sa fin (animation à arrêter). */
@@ -186,6 +199,9 @@ struct BESTSLAYER_API FBSBrecheEventData
 	float Radius = 0.f;
 	float Duration = 0.f;
 	float Ratio = 0.f;
+	/** Largeur totale (m) et demi-angle (degrés) de la zone, pour la dessiner sans recopier les réglages. */
+	float Width = 0.f;
+	float HalfAngleDeg = 0.f;
 	bool bFlag = false;
 	FString Name;
 };
@@ -284,13 +300,13 @@ public:
 	/** Remparts devant (garde ou Mur d'acier) plutôt qu'aux épaules. */
 	bool HoldsGuardPose() const { return GuardLeft > 0.f || bCharging; }
 	/**
-	 * Pose d'un rempart (Side 0 ou 1) pour le rendu, depuis la position et la face du héros. GuardBlend : 0 = épaules,
-	 * 1 = garde ; le composant le lisse (`roster_animator.gd`, 16/s).
+	 * Pose d'un rempart (Side 0 ou 1) pour le rendu, depuis la position et la face du héros. Alpha : avancée entre le tick
+	 * précédent (0) et le dernier (1), pour un mouvement continu au-delà de 60 images par seconde.
 	 */
-	FBSRempartPose RempartPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward, float GuardBlend) const;
+	FBSRempartPose RempartPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward, float Alpha) const;
 	FBSRempartPose RempartPose(int32 Side, const FVector& HeroFeet) const
 	{
-		return RempartPose(Side, HeroFeet, FacingDir, HoldsGuardPose() ? 1.f : 0.f);
+		return RempartPose(Side, HeroFeet, FacingDir, 1.f);
 	}
 	FVector Facing() const { return FacingDir; }
 	FVector AttackDir() const { return AttackDirection; }
@@ -371,8 +387,10 @@ private:
 	void StartSwing(const FBSBrecheTickInput& In);
 	void ProcessSwing(const FBSBrecheTickInput& In, FVector& V);
 	void CancelAttack();
-	void LaunchRemparts(const FVector& Dir, float Reach, int32 SideMask, const FImpact& Impact, bool bFromGuard);
-	FVector RestPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward, float GuardBlend) const;
+	void LaunchRemparts(const FVector& Dir, float Reach, int32 SideMask, const FImpact& Impact);
+	/** Place d'un bouclier en main (`roster_animator.gd > _process`) : épaule, garde ou élan, à la pose lissée du tick. */
+	FVector HeldPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward, float Alpha) const;
+	void TickHeldWalls(float FlatSpeed);
 	void TickVolleys();
 	void StartWave(const FVector& Center, float Radius, float Duration, const FImpact& Impact, float Fractures, int32 Registry);
 	void TickWaves();
@@ -446,6 +464,12 @@ private:
 	/** Direction 3D des remparts du combo (viseur) et face affichée du corps ce tick. */
 	FVector StrikeDirection = FVector(1, 0, 0);
 	FVector BodyDir = FVector(1, 0, 0);
+
+	/** Boucliers en main (X = écart, Y = avance, Z = hauteur ; m avant stature), tick précédent et dernier ; élan du coup. */
+	FVector HeldWall = FVector(BSBrecheConst::WallRestSide, -BSBrecheConst::WallRestBack, BSBrecheConst::WallHeight);
+	FVector HeldWallBefore = HeldWall;
+	float WallSwing = 0.f;
+	double WallClock = 0.0;
 
 	// Combo
 	int32 Step = 0;

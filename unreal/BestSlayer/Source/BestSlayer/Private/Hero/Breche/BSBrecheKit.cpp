@@ -137,6 +137,8 @@ void FBSBrecheKit::Reset()
 	const bool bCloseAttack = bAttacking;
 	const bool bCloseRam = Body.IsDashing();
 	const bool bCloseBastion = Bastion.Num() > 0;
+	const bool bClosePlunge = bPlunging;
+	const bool bCloseUlt = UltWindupLeft >= 0 || bCitadelPending;
 	Body.Reset();
 	Runner.Cancel(false);
 	Events.Reset();
@@ -176,11 +178,14 @@ void FBSBrecheKit::Reset()
 	Bastion.Reset();
 	BastionLeft = 0.f;
 	FreezeTargets.Reset();
+	WallSwing = 0.f;
 	Body.SetArmor(Stats.Get(TEXT("armor")));
 	if (bCloseGuard) { Emit(EBSBrecheEvent::GuardClose).Dir = FacingDir; }
 	if (bCloseCharge) { Emit(EBSBrecheEvent::ChargeCancel); }
 	if (bCloseAttack) { Emit(EBSBrecheEvent::AttackCancelled); }
 	if (bCloseRam) { Emit(EBSBrecheEvent::RamEnd).Dir = RamDir; }
+	if (bClosePlunge) { Emit(EBSBrecheEvent::PlungeCancel); }
+	if (bCloseUlt) { Emit(EBSBrecheEvent::UltCancel); }
 	if (bCloseBastion) { Emit(EBSBrecheEvent::BastionFall); }
 }
 
@@ -350,6 +355,7 @@ FVector FBSBrecheKit::AimFlat(const FBSBrecheTickInput& In) const
 void FBSBrecheKit::Tick(const FBSBrecheTickInput& In)
 {
 	TickInner(In);
+	TickHeldWalls(BrecheFlat(In.Velocity).Size());
 	bInTick = false;
 	if (bResetPending)
 	{
@@ -598,6 +604,7 @@ void FBSBrecheKit::RequestAttack(const FBSBrecheTickInput& In, FVector& V)
 		if (!bRamArmed)
 		{
 			bRamArmed = true;
+			WallSwing = 1.f;
 			Cue(TEXT("ram_armed"));
 		}
 		return;
@@ -638,6 +645,7 @@ void FBSBrecheKit::StartSwing(const FBSBrecheTickInput& In)
 	StrikeDirection = AttackDirection * FMath::Cos(Pitch) + FVector(0, 0, FMath::Sin(Pitch));
 	FacingDir = AttackDirection;
 	BodyDir = AttackDirection; // le corps se tourne net : les remparts partent de sa nouvelle pose
+	WallSwing = 1.f;
 	FBSBrecheEventData& D = Emit(EBSBrecheEvent::SwingStart);
 	D.Step = Step;
 	D.Dir = AttackDirection;
@@ -667,7 +675,7 @@ void FBSBrecheKit::ProcessSwing(const FBSBrecheTickInput& In, FVector& V)
 			Impact.ConvergenceDistance = Config.Convergence * RangeMult;
 			Impact.Radius = Config.ShockRadius;
 		}
-		LaunchRemparts(StrikeDirection, Config.Range * RangeMult, Sides, Impact, GuardLeft > 0.f);
+		LaunchRemparts(StrikeDirection, Config.Range * RangeMult, Sides, Impact);
 		if (Step == 2)
 		{
 			EmitSound(TEXT("finisher"), TEXT("breche_lance"), Position);
@@ -713,7 +721,7 @@ void FBSBrecheKit::CancelAttack()
 	Runner.Cancel(bKeepCombo);
 }
 
-void FBSBrecheKit::LaunchRemparts(const FVector& Dir, float Reach, int32 SideMask, const FImpact& Impact, bool bFromGuard)
+void FBSBrecheKit::LaunchRemparts(const FVector& Dir, float Reach, int32 SideMask, const FImpact& Impact)
 {
 	const FVector D = Dir.SizeSquared() > 1e-4 ? Dir.GetSafeNormal() : FacingDir;
 	const FVector Up(0, 0, LaunchHeight);
@@ -729,7 +737,7 @@ void FBSBrecheKit::LaunchRemparts(const FVector& Dir, float Reach, int32 SideMas
 		}
 		FPath Path;
 		Path.Side = Side;
-		Path.Start = RestPose(Side, Position, BodyDir, bFromGuard ? 1.f : 0.f);
+		Path.Start = HeldPose(Side, Position, BodyDir, 1.f); // là où est le bouclier, élan du bras compris
 		// En compétence, le rempart gauche dévie vers la droite et le droit vers la gauche (±0,21 rad)
 		const FVector Edge = Impact.bSkill ? BSHitGeometry::RotateYaw(D, Side == 0 ? SkillEdgeDeg : -SkillEdgeDeg) : D;
 		Path.End = World->ClipPath(Path.Start, Impact.bConvergence ? Volley.Center : Path.Start + Edge * Reach);
@@ -943,19 +951,30 @@ void FBSBrecheKit::ImpactFeel(EFeel Kind, uint64 Id)
 	}
 }
 
-FVector FBSBrecheKit::RestPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward, float GuardBlend) const
+void FBSBrecheKit::TickHeldWalls(float FlatSpeed)
 {
-	// Repos (`roster_animator.gd`) : à l'épaule, un peu en arrière ; en garde, devant et serrés
-	const FVector F = BrecheFlatDir(BodyForward, FVector(1, 0, 0));
-	const float SideSign = Side == 0 ? -1.f : 1.f;
-	return HeroFeet + (BrecheRight(F) * (SideSign * BrecheLerp(WallRestSide, WallGuardSide, GuardBlend))
-		+ F * BrecheLerp(-WallRestBack, WallGuardFront, GuardBlend) + FVector(0, 0, WallHeight)) * Config.StatureScale;
+	// `roster_animator.gd > _process`, au pas fixe : élan du coup, garde, flottement, puis suivi lissé dans le repère du corps
+	WallClock += TickSeconds * BrecheLerp(WallClockIdle, WallClockRun, FMath::Clamp(FlatSpeed / WallClockSpeed, 0.f, 1.f));
+	WallSwing = FMath::Max(WallSwing - TickSeconds * WallSwingDecay, 0.f);
+	const float Swing = FMath::Sin(WallSwing * PI);
+	const float Up = WallHeight + FMath::Sin(static_cast<float>(WallClock) * WallBobSpeed) * WallBobHeight;
+	const FVector Wanted = HoldsGuardPose() ? FVector(WallGuardSide, WallGuardFront, Up)
+		: FVector(WallRestSide + Swing * WallSwingSide, -WallRestBack + Swing * WallSwingFront, Up);
+	HeldWallBefore = HeldWall;
+	HeldWall = BrecheLerpV(HeldWall, Wanted, 1.f - FMath::Exp(-WallFollow * TickSeconds));
 }
 
-FBSRempartPose FBSBrecheKit::RempartPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward, float GuardBlend) const
+FVector FBSBrecheKit::HeldPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward, float Alpha) const
 {
-	FVector Rest = RestPose(Side, HeroFeet, BodyForward, GuardBlend);
-	Rest.Z += FMath::Sin(static_cast<float>(ClockSeconds) * WallBobSpeed) * WallBobHeight * Config.StatureScale;
+	const FVector F = BrecheFlatDir(BodyForward, FVector(1, 0, 0));
+	const FVector Held = BrecheLerpV(HeldWallBefore, HeldWall, Alpha);
+	const float SideSign = Side == 0 ? -1.f : 1.f;
+	return HeroFeet + (BrecheRight(F) * (SideSign * Held.X) + F * Held.Y + FVector(0, 0, Held.Z)) * Config.StatureScale;
+}
+
+FBSRempartPose FBSBrecheKit::RempartPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward, float Alpha) const
+{
+	const FVector Rest = HeldPose(Side, HeroFeet, BodyForward, Alpha);
 	FBSRempartPose Pose;
 	Pose.Position = Rest;
 	// Boucliers en main légèrement ouverts, davantage en garde (lacet Unreal inversé)
@@ -968,8 +987,9 @@ FBSRempartPose FBSBrecheKit::RempartPose(int32 Side, const FVector& HeroFeet, co
 			{
 				continue;
 			}
-			const float Progress = FMath::Clamp(Volley.Elapsed / RempartOutboundS, 0.f, 1.f);
-			const float Back = FMath::Clamp((Volley.Elapsed - RempartOutboundS) / (RempartVolleyS - RempartOutboundS), 0.f, 1.f);
+			const float Elapsed = FMath::Max(Volley.Elapsed - (1.f - Alpha) * TickSeconds, 0.f);
+			const float Progress = FMath::Clamp(Elapsed / RempartOutboundS, 0.f, 1.f);
+			const float Back = FMath::Clamp((Elapsed - RempartOutboundS) / (RempartVolleyS - RempartOutboundS), 0.f, 1.f);
 			Pose.Position = BrecheLerpV(BrecheLerpV(Path.Start, Path.End, Progress), Rest, Back);
 			Pose.bInFlight = true;
 			Pose.SpinDeg = FMath::RadiansToDegrees(FMath::Sin(Progress * PI) * RempartSpinRad) * (Side == 0 ? -1.f : 1.f); // lacet Unreal inversé
@@ -997,11 +1017,13 @@ void FBSBrecheKit::TrySkill(const FBSBrecheTickInput& In)
 	if (bRecast)
 	{
 		ThrowGuard(AimFlat(In));
+		WallSwing = 1.f;
 		return;
 	}
 	Stock = 0.f;
 	bGuardBurstUsed = false;
 	OpenGuard(Config.GuardTime);
+	WallSwing = 0.f;
 	EmitSound(TEXT("guard"), TEXT("breche_garde"), Position);
 	Body.StartSkillCooldown(FMath::Max(Config.SkillCooldown * StatOr(TEXT("skill_cooldown_mult"), 1.f), 0.f));
 }
@@ -1041,7 +1063,7 @@ void FBSBrecheKit::ThrowGuard(const FVector& Dir)
 	E.bFlag = bRiposte;
 	E.Ratio = Stock;
 	E.Dir = ThrowDir;
-	LaunchRemparts(ThrowDir, Config.SkillRange, 3, Impact, true); // ils partent de la pose de garde
+	LaunchRemparts(ThrowDir, Config.SkillRange, 3, Impact);
 	Stock = 0.f;
 	EmitSound(TEXT("skill_throw"), TEXT("breche_lance"), Position);
 	EmitSound(TEXT("skill_layer"), TEXT("breche_skill_layer"), Position);
@@ -1136,7 +1158,11 @@ void FBSBrecheKit::StartRam(const FBSBrecheTickInput& In)
 	}
 	CancelCharge();
 	bComboHitLive = false;
-	bPlunging = false;
+	if (bPlunging)
+	{
+		bPlunging = false;
+		Emit(EBSBrecheEvent::PlungeCancel);
+	}
 	RamDir = Dir;
 	FacingDir = Dir;
 	RamPrevious = In.Position;
@@ -1208,6 +1234,7 @@ void FBSBrecheKit::EndRam(const FBSBrecheTickInput& In, FVector& V)
 		return;
 	}
 	bRamArmed = false;
+	WallSwing = 1.f;
 	V = FVector(0, 0, V.Z);
 	PlungeRecover = Config.RamWaveRecoverTicks;
 	if (Config.bRamCooldownAfterRecover)
@@ -1348,6 +1375,8 @@ void FBSBrecheKit::ReleasePush(float Ratio, const FBSBrecheTickInput& In)
 	FBSBrecheEventData& E = Emit(EBSBrecheEvent::Push);
 	E.Dir = Forward;
 	E.Radius = Reach;
+	E.HalfAngleDeg = Config.PushHalfAngleDeg;
+	WallSwing = 1.f;
 	E.Ratio = Ratio;
 	E.Step = Hits;
 	EmitSound(TEXT("thrust"), TEXT("breche_coup"), Position);
@@ -1398,6 +1427,7 @@ void FBSBrecheKit::DoJump(const FBSBrecheTickInput& In, FVector& V)
 	{
 		V.X = Dir.X * Config.LeapSpeed;
 		V.Y = Dir.Y * Config.LeapSpeed;
+		WallSwing = 1.f;
 		Emit(EBSBrecheEvent::Leap).Dir = Dir;
 	}
 }
@@ -1414,6 +1444,7 @@ void FBSBrecheKit::StartPlunge(const FBSBrecheTickInput& In, FVector& V)
 	// Une seule fois au départ : ensuite, le héros dirige sa chute comme en l'air
 	V.X *= PlungeKeepHorizontal;
 	V.Y *= PlungeKeepHorizontal;
+	WallSwing = 1.f;
 	Emit(EBSBrecheEvent::PlungeStart).Dir = PlungeDir;
 }
 
@@ -1444,6 +1475,7 @@ void FBSBrecheKit::LandPlunge(const FBSBrecheTickInput& In, FVector& V)
 	FBSBrecheEventData& Land = Emit(EBSBrecheEvent::PlungeLand);
 	Land.From = Feet;
 	Land.Radius = Config.PlungeRadius;
+	WallSwing = 1.f;
 
 	// Faille en ligne : depuis l'ancre de rempart (×2, à moins de max_distance) ou depuis le bord du cercle
 	FImpact Line;
@@ -1489,6 +1521,7 @@ void FBSBrecheKit::LandPlunge(const FBSBrecheTickInput& In, FVector& V)
 	L.From = LineFrom + Dir * StartDist;
 	L.Dir = Dir;
 	L.Radius = Config.LineLength;
+	L.Width = Config.LineHalfWidth * 2.f;
 	L.bFlag = bAnchored;
 	FeelTarget().Trauma += ShakePlungeLand;
 	EmitSound(TEXT("plunge"), Hits > 0 ? TEXT("finisher") : TEXT("boss_slam"), Feet);
@@ -1523,6 +1556,7 @@ void FBSBrecheKit::TryUltimate(const FBSBrecheTickInput& In, FVector& V)
 	V.Y = 0.0;
 	FBSBrecheEventData& E = Emit(EBSBrecheEvent::UltWindup);
 	E.Duration = Config.UltWindup;
+	E.Radius = Config.UltDistance * StatOr(TEXT("seisme_radius_mult"), 1.f);
 	E.Dir = AimFlat(In);
 	EmitSound(TEXT("ult_windup"), TEXT("ultimate"), Position);
 }
@@ -1559,7 +1593,7 @@ void FBSBrecheKit::ReleaseUltimate(const FBSBrecheTickInput& In)
 		CitadelDamage = Damage;
 		FBSBrecheEventData& P = Emit(EBSBrecheEvent::CitadelPull);
 		P.From = Center;
-		P.Radius = Radius;
+		P.Radius = Radius * Config.GravityPullRadiusMult;
 		P.Duration = Config.GravityDelayS;
 	}
 	else
@@ -1587,6 +1621,7 @@ void FBSBrecheKit::ReleaseUltimate(const FBSBrecheTickInput& In)
 			B.From = W.Center;
 			B.Dir = W.Dir;
 			B.Radius = Config.BastionWidth;
+			B.Width = Config.BastionThickness;
 			B.Duration = Config.BastionDurationS;
 		}
 		BastionLeft = Config.BastionDurationS;
@@ -1600,6 +1635,7 @@ void FBSBrecheKit::ReleaseUltimate(const FBSBrecheTickInput& In)
 	FBSBrecheEventData& R = Emit(EBSBrecheEvent::UltRelease);
 	R.From = Center;
 	R.Radius = Radius;
+	WallSwing = 1.f;
 	R.Ratio = Damage;
 	R.Dir = AimFlat(In);
 	EmitSound(TEXT("ult_release"), TEXT("boss_slam"), Center);
@@ -1694,6 +1730,14 @@ void FBSBrecheKit::Die()
 		CloseGuard();
 	}
 	Stock = 0.f;
+	if (bPlunging)
+	{
+		Emit(EBSBrecheEvent::PlungeCancel);
+	}
+	if (UltWindupLeft >= 0 || bCitadelPending)
+	{
+		Emit(EBSBrecheEvent::UltCancel);
+	}
 	bPlunging = false;
 	PlungeRecover = 0;
 	UltWindupLeft = -1;

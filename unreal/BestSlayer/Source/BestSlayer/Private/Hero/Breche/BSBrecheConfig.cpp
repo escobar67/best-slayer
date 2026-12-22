@@ -172,14 +172,11 @@ bool FBSBrecheConfig::Parse(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 
 	Out.HitstopHitMs = F.Int(TEXT("hitstop_ms.hit"));
 	Out.HitstopHeavyMs = F.Int(TEXT("hitstop_ms.heavy"));
-	Out.HitstopCritMs = F.Int(TEXT("hitstop_ms.crit"));
 	Out.HitstopUltimateMs = F.Int(TEXT("hitstop_ms.ultimate"));
 	Out.ShakeHit = F.Num(TEXT("shake.hit"));
-	Out.ShakeCrit = F.Num(TEXT("shake.crit"));
 	Out.ShakeFinisher = F.Num(TEXT("shake.finisher"));
 	Out.ShakeUltimate = F.Num(TEXT("shake.ultimate"));
 	Out.KickLightM = F.Num(TEXT("shake.kick.light_m"));
-	Out.KickCritM = F.Num(TEXT("shake.kick.crit_m"));
 	Out.KickFinisherM = F.Num(TEXT("shake.kick.finisher_m"));
 
 	Out.HitstopReturnS = F.Num(TEXT("hitstop_return.s"));

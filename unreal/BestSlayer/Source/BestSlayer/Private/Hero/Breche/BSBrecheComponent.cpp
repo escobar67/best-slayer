@@ -1,10 +1,12 @@
 #include "Hero/Breche/BSBrecheComponent.h"
 
 #include "BestSlayer.h"
+#include "Bosses/BSRecycleurProps.h"
 #include "Combat/BSCombatMath.h"
 #include "Combat/BSHitGeometry.h"
 #include "Combat/BSHittable.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
@@ -34,13 +36,63 @@ namespace
 	constexpr float BrecheFloorDown = 6.f;
 	/** `enemy_base.gd > _knockback.move_toward` : freinage du recul et de l'attraction (m/s²). */
 	constexpr float BrechePullDecay = 30.f;
-	/** `roster_animator.gd` : les remparts en main rejoignent leur pose (1/s). */
-	constexpr float BrecheWallFollow = 16.f;
 	/** Bélier contre un mur : marche franchissable ignorée (cm), pente encore marchable. */
 	constexpr float BrecheRamStep = 45.f;
 	constexpr float BrecheWalkableZ = 0.7f;
 	/** Appui vers le bas du kick (`camera_kick_model.gd > screen_dir`). */
 	constexpr float BrecheKickDepth = 0.5f;
+
+	FString BrecheCopySource(const FString& Id, int32 Copy)
+	{
+		return Id + TEXT("#") + FString::FromInt(Copy);
+	}
+
+	/** Types où chercher le décor : les cubes du Grand Recycleur sont mobiles mais font mur (`boss_egg.gd`, couche du décor). */
+	FCollisionObjectQueryParams BrecheDecorTypes()
+	{
+		FCollisionObjectQueryParams Types;
+		Types.AddObjectTypesToQuery(ECC_WorldStatic);
+		Types.AddObjectTypesToQuery(ECC_WorldDynamic);
+		return Types;
+	}
+
+	/** Ennemis et boss (capsules) ; orbes, œufs et cubes. */
+	FCollisionObjectQueryParams BrecheTargetTypes()
+	{
+		FCollisionObjectQueryParams Types;
+		Types.AddObjectTypesToQuery(ECC_Pawn);
+		Types.AddObjectTypesToQuery(ECC_WorldDynamic);
+		return Types;
+	}
+
+	/** Décor fixe qui bloque les corps, ou cube ; ni œuf, ni orbe, ni volume de déclenchement. */
+	bool BrecheIsDecor(const FHitResult& Hit)
+	{
+		if (Cast<ABSRecycleurCube>(Hit.GetActor()))
+		{
+			return true;
+		}
+		const UPrimitiveComponent* Part = Hit.GetComponent();
+		return Part && Part->GetCollisionObjectType() == ECC_WorldStatic && Part->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block;
+	}
+
+	/** Premier mur entre deux points (cm). Un rayon parti de l'intérieur d'un mur l'ignore, comme Godot (hit_from_inside). */
+	bool BrecheFirstWall(const UWorld& World, const FVector& From, const FVector& To, const AActor* Ignored, FVector& OutPoint)
+	{
+		TArray<FHitResult> Hits;
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSBrecheClip), false, Ignored);
+		World.LineTraceMultiByObjectType(Hits, From, To, BrecheDecorTypes(), Params);
+		float Nearest = 2.f;
+		for (const FHitResult& Hit : Hits)
+		{
+			if (!Hit.bStartPenetrating && Hit.Time < Nearest && BrecheIsDecor(Hit))
+			{
+				Nearest = Hit.Time;
+				OutPoint = Hit.ImpactPoint;
+			}
+		}
+		return Nearest <= 1.f;
+	}
 
 	FBSBrecheEventInfo BrecheToInfo(const FBSBrecheEventData& E)
 	{
@@ -54,6 +106,8 @@ namespace
 		I.RadiusCm = E.Radius * BrecheCm;
 		I.DurationS = E.Duration;
 		I.Ratio = E.Ratio;
+		I.WidthCm = E.Width * BrecheCm;
+		I.HalfAngleDeg = E.HalfAngleDeg;
 		I.bFlag = E.bFlag;
 		I.Name = FName(*E.Name);
 		return I;
@@ -201,7 +255,12 @@ void UBSBrecheComponent::ResetBreche()
 	Kick.InS = KickIn;
 	Kick.OutS = KickOut;
 	DashFov = 0.f;
-	GuardBlend = 0.f;
+	FrameMove = FVector::ZeroVector;
+	bMeanApplied = false;
+	if (Character.IsValid() && Character->GetCharacterMovement())
+	{
+		Character->GetCharacterMovement()->StopMovementImmediately();
+	}
 	UpdateBlink();
 }
 
@@ -216,6 +275,14 @@ bool UBSBrecheComponent::ApplyLootItem(FName ItemId)
 		{
 			continue;
 		}
+		const FString Owner = LootJson.TextOr(FBSFlatJson::Key(Prefix, TEXT("hero")), FString());
+		const int32 MaxStacks = LootJson.IntOr(FBSFlatJson::Key(Prefix, TEXT("max_stacks")), 0);
+		const int32 Owned = LootOwned.FindRef(Id);
+		if ((!Owner.IsEmpty() && Owner != TEXT("breche")) || (MaxStacks > 0 && Owned >= MaxStacks))
+		{
+			return false;
+		}
+		LootOwned.Add(Id, Owned + 1);
 		const FString StatsPrefix = FBSFlatJson::Key(Prefix, TEXT("stats")) + TEXT(".");
 		TArray<FString> Keys;
 		TArray<float> Values;
@@ -227,7 +294,7 @@ bool UBSBrecheComponent::ApplyLootItem(FName ItemId)
 				Values.Add(Entry.Number);
 			}
 		}
-		Kit.ApplyItemStats(StatsJson, Keys, Values, Id);
+		Kit.ApplyItemStats(StatsJson, Keys, Values, BrecheCopySource(Id, Owned + 1)); // une source par exemplaire
 		const FString Special = LootJson.TextOr(FBSFlatJson::Key(Prefix, TEXT("special")), FString());
 		if (!Special.IsEmpty())
 		{
@@ -242,7 +309,13 @@ bool UBSBrecheComponent::ApplyLootItem(FName ItemId)
 void UBSBrecheComponent::RemoveLootItem(FName ItemId)
 {
 	const FString Id = ItemId.ToString();
-	Kit.RemoveItem(Id);
+	const int32 Owned = LootOwned.FindRef(Id);
+	if (Owned <= 0)
+	{
+		return;
+	}
+	Kit.RemoveItem(BrecheCopySource(Id, Owned));
+	LootOwned.Add(Id, Owned - 1);
 	const int32 Count = LootJson.ArrayNum(TEXT("items"));
 	for (int32 I = 0; I < Count; ++I)
 	{
@@ -271,17 +344,30 @@ void UBSBrecheComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	}
 	Accumulator = FMath::Min(Accumulator + DeltaTime, BrecheMaxCatchUp);
 	SubTickOffset = FVector::ZeroVector;
+	FrameMove = FVector::ZeroVector;
+	int32 Steps = 0;
 	while (Accumulator >= BrecheSimStep)
 	{
 		Accumulator -= BrecheSimStep;
 		StepSimulation();
+		++Steps;
 	}
 	SubTickOffset = FVector::ZeroVector;
+	UCharacterMovementComponent* Mover = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
+	if (Steps > 1 && Mover)
+	{
+		// Plusieurs ticks dans l'image : le moteur ne connaît qu'une vitesse, on lui donne celle qui mène au bout de tous les
+		// pas (un bélier entier tient dans un à-coup de 100 ms) ; le kit reprend la sienne au tick suivant
+		KitVelocity = FVector(Mover->Velocity.X, Mover->Velocity.Y, 0.f);
+		const FVector Mean = FrameMove * (BrecheCm / FMath::Max(Steps * BrecheSimStep, static_cast<double>(DeltaTime)));
+		AppliedMean = FVector(Mean.X, Mean.Y, 0.f);
+		Mover->Velocity = FVector(Mean.X, Mean.Y, Mover->Velocity.Z);
+		bMeanApplied = true;
+	}
 	Shake.Step(DeltaTime);
 	UpdateFacing(DeltaTime);
 	UpdateBlink();
 	const float FovTarget = Kit.IsRamming() ? Config.DashFovKickDeg * FMath::Clamp(ScreenShakeSetting, 0.f, 1.f) : 0.f;
-	GuardBlend += ((Kit.HoldsGuardPose() ? 1.f : 0.f) - GuardBlend) * (1.f - FMath::Exp(-BrecheWallFollow * DeltaTime));
 	DashFov += (FovTarget - DashFov) * (1.f - FMath::Exp(-Config.DashFovLerpK * DeltaTime));
 }
 
@@ -341,6 +427,15 @@ void UBSBrecheComponent::StepSimulation()
 	In.Position = FeetMeters() + SubTickOffset;
 	In.bGrounded = Cmc ? Cmc->IsMovingOnGround() : true;
 	In.Velocity = Cmc ? Cmc->Velocity / BrecheCm : FVector::ZeroVector;
+	if (bMeanApplied)
+	{
+		// Rien n'a bloqué le corps depuis la vitesse moyenne : le kit repart de sa propre vitesse
+		bMeanApplied = false;
+		if (Cmc && FVector(Cmc->Velocity.X, Cmc->Velocity.Y, 0.f).Equals(AppliedMean, 1.f))
+		{
+			In.Velocity = FVector(KitVelocity.X / BrecheCm, KitVelocity.Y / BrecheCm, In.Velocity.Z);
+		}
+	}
 	// Le bélier s'arrête net contre un mur : le mouvement a été bloqué au tick précédent
 	In.bOnWall = bWasBlocked;
 
@@ -374,7 +469,10 @@ void UBSBrecheComponent::StepSimulation()
 	}
 
 	// Deux ticks dans la même image : le second part de là où le premier a mené le héros
-	SubTickOffset += FVector(Kit.GetMove().Velocity.X, Kit.GetMove().Velocity.Y, 0.f) * BrecheSimStep;
+	// (jamais au-delà d'un mur : ses coups et son onde naîtraient derrière)
+	const FVector StepMove = FVector(Kit.GetMove().Velocity.X, Kit.GetMove().Velocity.Y, 0.f) * BrecheSimStep;
+	FrameMove += StepMove;
+	SubTickOffset += StepMove * DecorFraction(StepMove * BrecheCm);
 
 	// Copies : un abonné peut réinitialiser le héros (mort, réapparition) pendant l'annonce
 	const TArray<FBSBrecheEventData> TickEvents = Kit.GetEvents();
@@ -408,24 +506,40 @@ void UBSBrecheComponent::FlushHits()
 	}
 }
 
-bool UBSBrecheComponent::RamWallAhead(const FVector& VelocityCm) const
+float UBSBrecheComponent::DecorFraction(const FVector& DeltaCm) const
 {
 	const UCapsuleComponent* Capsule = Character.IsValid() ? Character->GetCapsuleComponent() : nullptr;
-	const FVector Flat(VelocityCm.X, VelocityCm.Y, 0.f);
+	const FVector Flat(DeltaCm.X, DeltaCm.Y, 0.f);
 	if (!Capsule || !GetWorld() || Flat.IsNearlyZero())
 	{
-		return false;
+		return 1.f;
 	}
 	// Corps sans la marche franchissable : une bordure basse ne coupe pas le bélier, une caisse si
 	const float Radius = Capsule->GetScaledCapsuleRadius() * 0.95f;
 	const float Half = FMath::Max(Capsule->GetScaledCapsuleHalfHeight() - BrecheRamStep * 0.5f, Radius);
 	const FVector Start = GetOwner()->GetActorLocation() + SubTickOffset * BrecheCm + FVector(0.f, 0.f, BrecheRamStep * 0.5f);
-	const FVector End = Start + Flat * BrecheSimStep + Flat.GetSafeNormal() * 4.f;
-	FHitResult Hit;
+	TArray<FHitResult> Hits;
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSBrecheWall), false, GetOwner());
-	return GetWorld()->SweepSingleByObjectType(Hit, Start, End, FQuat::Identity, FCollisionObjectQueryParams(WallChannel.GetValue()),
-		FCollisionShape::MakeCapsule(Radius, Half), Params) && FMath::Abs(Hit.ImpactNormal.Z) < BrecheWalkableZ
-		&& FVector::DotProduct(Hit.ImpactNormal, Flat) < 0.0;
+	GetWorld()->SweepMultiByObjectType(Hits, Start, Start + Flat, FQuat::Identity, BrecheDecorTypes(),
+		FCollisionShape::MakeCapsule(Radius, Half), Params);
+	float Free = 1.f;
+	for (const FHitResult& Hit : Hits)
+	{
+		// Un cube encore traversable (il vient de tomber sur le héros) n'arrête pas le corps
+		const bool bSolid = Hit.GetComponent() && Hit.GetComponent()->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block;
+		if (bSolid && BrecheIsDecor(Hit) && FMath::Abs(Hit.ImpactNormal.Z) < BrecheWalkableZ
+			&& FVector::DotProduct(Hit.ImpactNormal, Flat) < 0.0)
+		{
+			Free = FMath::Min(Free, Hit.Time);
+		}
+	}
+	return Free;
+}
+
+bool UBSBrecheComponent::RamWallAhead(const FVector& VelocityCm) const
+{
+	const FVector Flat(VelocityCm.X, VelocityCm.Y, 0.f);
+	return DecorFraction(Flat * BrecheSimStep + Flat.GetSafeNormal() * 4.f) < 1.f;
 }
 
 void UBSBrecheComponent::Broadcast(const FBSBrecheEventData& E)
@@ -434,6 +548,7 @@ void UBSBrecheComponent::Broadcast(const FBSBrecheEventData& E)
 	if (E.Type == EBSBrecheEvent::SwingStart || E.Type == EBSBrecheEvent::Push)
 	{
 		bSnapFacing = true;
+		SnapDir = E.Dir; // la face du kit suit déjà le déplacement au tick d'une Poussée
 	}
 	const FBSBrecheEventInfo Info = BrecheToInfo(E);
 	OnBrecheEvent.Broadcast(Info);
@@ -472,7 +587,7 @@ void UBSBrecheComponent::UpdateFacing(float DeltaTime)
 	if (bSnapFacing)
 	{
 		bSnapFacing = false;
-		Rot.Yaw = TargetYaw;
+		Rot.Yaw = BSHitGeometry::YawFromDir(SnapDir);
 	}
 	else
 	{
@@ -693,7 +808,8 @@ FVector UBSBrecheComponent::GetRempartPose(int32 Side, float& OutSpinDeg, bool& 
 			Forward = F.OwnerForward;
 		}
 	}
-	const FBSRempartPose Pose = Kit.RempartPose(Side, Feet, Forward, GuardBlend);
+	const FBSRempartPose Pose = Kit.RempartPose(Side, Feet, Forward,
+		static_cast<float>(FMath::Clamp(Accumulator / BrecheSimStep, 0.0, 1.0)));
 	OutSpinDeg = Pose.SpinDeg;
 	bOutInFlight = Pose.bInFlight;
 	return Pose.Position * BrecheCm;
@@ -767,8 +883,7 @@ float UBSBrecheComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.Source = Packet.Source.Get();
 		OnHeroHurtBP.Broadcast(Info);
 	}
-	// Encaissé en garde sans perte de PV : l'orbe doit quand même éclater sur le rempart (elle n'éclate que si > 0)
-	return R.bAbsorbed && R.Taken <= 0 ? KINDA_SMALL_NUMBER : static_cast<float>(R.Taken);
+	return static_cast<float>(R.Taken);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -781,13 +896,12 @@ FVector UBSBrecheComponent::ClipPath(const FVector& From, const FVector& To) con
 	{
 		return To;
 	}
-	FHitResult Hit;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSBrecheClip), false, GetOwner());
-	if (!W->LineTraceSingleByObjectType(Hit, From * BrecheCm, To * BrecheCm, FCollisionObjectQueryParams(WallChannel.GetValue()), Params))
+	FVector Point;
+	if (!BrecheFirstWall(*W, From * BrecheCm, To * BrecheCm, GetOwner(), Point))
 	{
 		return To;
 	}
-	return Hit.ImpactPoint / BrecheCm - (To - From).GetSafeNormal() * BrecheClipBackoff;
+	return Point / BrecheCm - (To - From).GetSafeNormal() * BrecheClipBackoff;
 }
 
 FVector UBSBrecheComponent::FloorPoint(const FVector& P) const
@@ -797,11 +911,10 @@ FVector UBSBrecheComponent::FloorPoint(const FVector& P) const
 	{
 		return P;
 	}
-	FHitResult Hit;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSBrecheFloor), false, GetOwner());
 	const FVector Start = (P + FVector(0, 0, BrecheFloorUp)) * BrecheCm;
 	const FVector End = (P - FVector(0, 0, BrecheFloorDown)) * BrecheCm;
-	return W->LineTraceSingleByObjectType(Hit, Start, End, FCollisionObjectQueryParams(WallChannel.GetValue()), Params) ? Hit.ImpactPoint / BrecheCm : P;
+	FVector Point;
+	return BrecheFirstWall(*W, Start, End, GetOwner(), Point) ? Point / BrecheCm : P;
 }
 
 void UBSBrecheComponent::Gather(const FVector& CenterMeters, float RadiusMeters, TArray<FCandidate>& Out) const
@@ -815,7 +928,7 @@ void UBSBrecheComponent::Gather(const FVector& CenterMeters, float RadiusMeters,
 	// Ramassage large (+2 m), la forme exacte est jugée ensuite par BSHitGeometry
 	TArray<FOverlapResult> Overlaps;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSBrecheTargets), false, Owner);
-	W->OverlapMultiByChannel(Overlaps, CenterMeters * BrecheCm, FQuat::Identity, TargetChannel,
+	W->OverlapMultiByObjectType(Overlaps, CenterMeters * BrecheCm, FQuat::Identity, BrecheTargetTypes(),
 		FCollisionShape::MakeSphere((RadiusMeters + 2.f) * BrecheCm), Params);
 	TSet<AActor*> Seen;
 	for (const FOverlapResult& O : Overlaps)
@@ -1101,7 +1214,7 @@ int32 UBSBrecheComponent::BlockProjectilesInBox(const FVector& OriginFeet, const
 	const FQuat Rot = FRotator(0.f, BSHitGeometry::YawFromDir(F), 0.f).Quaternion();
 	TArray<FOverlapResult> Overlaps;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSBrecheBastion), false, GetOwner());
-	W->OverlapMultiByChannel(Overlaps, Center, Rot, TargetChannel, FCollisionShape::MakeBox(Extent), Params);
+	W->OverlapMultiByObjectType(Overlaps, Center, Rot, BrecheTargetTypes(), FCollisionShape::MakeBox(Extent), Params);
 	int32 Count = 0;
 	for (const FOverlapResult& O : Overlaps)
 	{

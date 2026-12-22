@@ -824,15 +824,74 @@ BS_TEST(FBSBrecheFreezeTest, "BestSlayer.Breche.Feel.OnlyTheRightBodiesFreeze")
 	BS_PASS;
 }
 
-BS_TEST(FBSBrecheWallPoseTest, "BestSlayer.Breche.Feel.HeldRempartsSlideToGuard")
+BS_TEST(FBSBrecheWallPoseTest, "BestSlayer.Breche.Feel.HeldRempartsSwingAndGuard")
 {
 	FSim S;
-	const FBSRempartPose Rest = S.Kit.RempartPose(1, FVector(0, 0, 0), FVector(1, 0, 0), 0.f);
-	const FBSRempartPose Mid = S.Kit.RempartPose(1, FVector(0, 0, 0), FVector(1, 0, 0), 0.5f);
-	const FBSRempartPose Guard = S.Kit.RempartPose(1, FVector(0, 0, 0), FVector(1, 0, 0), 1.f);
-	BS_TRUE("La garde amène le bouclier devant", Guard.Position.X > 0.0 && Rest.Position.X < 0.0);
-	BS_NEAR("À mi-chemin entre les deux", Mid.Position.X, (Guard.Position.X + Rest.Position.X) * 0.5, 1e-4);
-	BS_TRUE("Bouclier droit à droite", Rest.Position.Y > 0.0);
+	const FVector Ahead(1, 0, 0);
+	const FVector Rest = S.Kit.RempartPose(1, S.In.Position, Ahead, 1.f).Position;
+	BS_TRUE("Au repos : à droite, un peu en arrière", Rest.Y > 0.6 && Rest.X < 0.0);
+
+	// Coup 1 : le bras porte le bouclier vers l'avant, le rempart part de là
+	S.Click();
+	S.Run(S.Config.Phases[0] + 2);
+	const FBSBrecheEventData* L = S.Last(EBSBrecheEvent::RempartLaunch);
+	BS_TRUE("Rempart lancé", L != nullptr);
+	if (L)
+	{
+		BS_TRUE("Il part de devant l'épaule", L->From.X - S.In.Position.X > 0.3);
+		BS_TRUE("Et plus écarté qu'au repos", L->From.Y > Rest.Y + 0.05);
+	}
+	S.Run(90);
+	BS_NEAR("Le bouclier revient à l'épaule", S.Kit.RempartPose(1, S.In.Position, Ahead, 1.f).Position.X - S.In.Position.X, Rest.X, 0.02);
+
+	// Garde : il glisse devant sans saut
+	S.In.bSkillPressed = true;
+	double Before = S.Kit.RempartPose(1, S.In.Position, Ahead, 1.f).Position.X;
+	double Largest = 0.0;
+	for (int32 I = 0; I < 30; ++I)
+	{
+		S.Step();
+		const double Now = S.Kit.RempartPose(1, S.In.Position, Ahead, 1.f).Position.X;
+		Largest = FMath::Max(Largest, FMath::Abs(Now - Before));
+		Before = Now;
+	}
+	BS_TRUE("Devant en garde", Before - S.In.Position.X > 0.4);
+	BS_TRUE("Aucun saut de plus de 20 cm par tick", Largest < 0.2);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheCancelTest, "BestSlayer.Breche.Hurt.EveryStateIsClosed")
+{
+	// Chute coupée par la relance
+	FSim S;
+	S.In.Position = FVector(0, 0, 12.0);
+	S.In.bGrounded = false;
+	S.Run(6);
+	S.Click();
+	BS_TRUE("En chute", S.Kit.IsPlunging());
+	S.Kit.Reset();
+	S.Step();
+	BS_EQ("Chute refermée", S.Count(EBSBrecheEvent::PlungeCancel), 1);
+
+	// Ultime coupé pendant sa préparation ; la zone annoncée est la vraie
+	FSim U;
+	U.Kit.GetGauge().SetCharge(U.Kit.GetGauge().MaxCharge);
+	U.In.bUltimatePressed = true;
+	U.Step();
+	BS_NEAR("Rayon annoncé", U.Last(EBSBrecheEvent::UltWindup)->Radius, U.Config.UltDistance, 1e-4);
+	U.Kit.Reset();
+	U.Step();
+	BS_EQ("Ultime refermé", U.Count(EBSBrecheEvent::UltCancel), 1);
+
+	// Poussée : le cône annoncé porte son angle
+	FSim P;
+	P.In.bAttackHeld = true;
+	P.Click();
+	P.Run(P.Config.ChargeHoldTicks + P.Config.ChargeFullTicks + 20);
+	P.In.bAttackHeld = false;
+	P.Run(2);
+	const FBSBrecheEventData* Push = P.Last(EBSBrecheEvent::Push);
+	BS_TRUE("Demi-angle de la Poussée", Push && Push->HalfAngleDeg == P.Config.PushHalfAngleDeg);
 	BS_PASS;
 }
 

@@ -156,9 +156,9 @@ struct BESTSLAYER_API FBSBrecheConfig
 	TArray<FString> SuperArmorInterrupters;
 
 	// --- feedback.json ---
-	int32 HitstopHitMs = 0, HitstopHeavyMs = 0, HitstopCritMs = 0, HitstopUltimateMs = 0;
-	float ShakeHit = 0.f, ShakeCrit = 0.f, ShakeFinisher = 0.f, ShakeUltimate = 0.f;
-	float KickLightM = 0.f, KickCritM = 0.f, KickFinisherM = 0.f;
+	int32 HitstopHitMs = 0, HitstopHeavyMs = 0, HitstopUltimateMs = 0;
+	float ShakeHit = 0.f, ShakeFinisher = 0.f, ShakeUltimate = 0.f;
+	float KickLightM = 0.f, KickFinisherM = 0.f;
 	/** Corps figé rendu en douceur (s, m) et tremblement des cibles pendant le gel (m, Hz). */
 	float HitstopReturnS = 0.f, HitstopReturnMaxM = 0.f;
 	float FreezeShakeM = 0.f, FreezeShakeHz = 0.f;
