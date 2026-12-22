@@ -1730,17 +1730,23 @@ FBSHeroHurtResult FBSBrecheKit::ReceiveHit(const FBSHeroIncomingHit& Incoming)
 	Ctx.bAbsorbNoReaction = bGuarding || Front < 1.f;
 
 	FBSHeroHurtResult R = Body.ReceiveHit(Hit, Ctx);
-	if (R.bEvaded || R.Taken <= 0)
+	if (!R.bLanded)
 	{
 		return R;
 	}
-	Gauge.TakeDamage(static_cast<float>(R.Taken));
-	if (bGuarding)
+	// Seuls les dégâts passés chargent la jauge : un bouclier (Égide, carte) la prive de ce qu'il prend. Un coup mortel annulé compte (Godot)
+	Gauge.TakeDamage(R.Damage);
+	if (R.bDeathPrevented || (Body.IsDead() && !R.bDied))
 	{
-		// `store_impact(max(base, dégâts))` : le stock part du coup brut, avant la garde et l'armure
-		StoreImpact(FMath::Max(Hit.Damage, static_cast<float>(R.Taken)), Hit.bSoft, Hit.SourceId);
+		return R; // le coup s'arrête là (`second_wind`), ou un coup imbriqué a déjà tué
 	}
-	else if (Front < 1.f)
+	if (bGuarding && (R.bAbsorbed || R.bSoft))
+	{
+		// `store_impact(max(base, dégâts))` : le stock part du coup brut, avant la garde, l'armure et les boucliers : un coup
+		// entièrement absorbé remplit quand même le rempart
+		StoreImpact(FMath::Max(Hit.Damage, R.Damage), Hit.bSoft, Hit.SourceId);
+	}
+	else if (Front < 1.f && R.bAbsorbed)
 	{
 		// Mur d'acier : encaissé sans réaction, la charge continue
 		Emit(EBSBrecheEvent::FrontBlock).Dir = BrecheFlatDir(Hit.From - Hit.HeroPosition, FacingDir);
@@ -1757,6 +1763,14 @@ FBSHeroHurtResult FBSBrecheKit::ReceiveHit(const FBSHeroIncomingHit& Incoming)
 	}
 	// Arrêt et secousse du coup reçu : dans R (le composant les joue tout de suite, comme le Fantassin)
 	return R;
+}
+
+void FBSBrecheKit::TakePending(TArray<FBSBrecheEventData>& OutEvents, FBSHitFeedback& OutFeedback)
+{
+	OutEvents = PendingEvents;
+	OutFeedback = PendingFeedback;
+	PendingEvents.Reset();
+	PendingFeedback = FBSHitFeedback();
 }
 
 void FBSBrecheKit::Die()
