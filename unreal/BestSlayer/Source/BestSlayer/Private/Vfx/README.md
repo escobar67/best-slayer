@@ -36,8 +36,10 @@ Reprendre dans chaque ligne les mêmes valeurs que l'appel `BP_*` voisin. Un imp
 `GroundImpact`, par exemple « furnace », « pilon_stomp » ou « ram_crash ») demande sa propre ligne `BossImpact`, sauf
 « ram_crash » : `RamCrash` le montre déjà.
 
-Zones des Élites (`ABSEliteZone::OnAnyZone`), à placer dans l'abonné : `ZoneWarn` sur `Warned`, `ZoneStrike` sur `Struck`
-(`bLasting = !Spec.IsBurst()`), `ZoneEnd` sur `Ended`, avec la zone comme `Source`.
+Zones des Élites : rien à poser, l'acteur s'abonne seul à `ABSEliteZone::OnAnyZone`.
+
+Options : `ABSVfxWorld::SetPhotosensitive(this, bOn)` quand le réglage change. `FBSVfxHaptics` (vibrations) n'est encore
+branché nulle part : il attend l'entrée manette du joueur.
 
 ## À ne pas doubler
 

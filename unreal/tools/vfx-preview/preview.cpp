@@ -286,6 +286,8 @@ int main(int Argc, char** Argv)
 			SevereBolt(S, C, 24, FVector(60 + T * 1100, 0, 100), F); }},
 		{"severe_comet", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { SevereComet(S, C, Z0, FVector(.5, 1, 0), 450.f); }, {}},
 		{"breche_swing", {.03f, .08f, .15f, .25f}, [&](FBSVfxSim& S) { BrecheSwing(S, C, Z0, F, 2); }, {}},
+		{"breche_disc", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BrecheDisc(S, C, Z0, F, 400.f, .3f, 1.f); }, {}},
+		{"breche_pull", {.1f, .25f, .4f, .55f}, [&](FBSVfxSim& S) { BrechePull(S, C, Z0, 600.f, .5f); }, {}},
 		{"breche_wave", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BrecheWave(S, C, Z0, F, 500.f, .35f, 1.f); }, {}},
 		{"breche_line", {.08f, .2f, .35f, .6f}, [&](FBSVfxSim& S) { BrecheLine(S, C, Z0, F, 900.f, 200.f); }, {}},
 		{"breche_guard", {.1f, .52f, .58f, .7f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {

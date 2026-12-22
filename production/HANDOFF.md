@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-22 (Claude, fil « Porter les effets visuels et paramètres vers Unreal ») : **effets visuels portés en C++ Unreal**
+  (`src/vfx`, `src/core/feedback` de Godot), dans `Vfx/` seulement : ondes, impacts, crochets et fournaise des boss,
+  Pétard, Tank, orbe du Tireur, zones de sol des Élites, Fantassin, Sévère, Demain-9, Brèche ; réglages lus dans
+  `assets/data/` et `unreal/BestSlayer/Data/vfx.json`. 12 tests `BestSlayer.Vfx`, 386/386 au cloud, `check-engine.sh`
+  sans erreur. **Jamais compilé avec MSVC ni vu dans le moteur.** Aperçus : `/mnt/project-files/unreal/vfx-apercus/`.
+  Branché sur les boss, le Pétard, le Tank et le mode de jeu par la mini-version (`bs.Vfx.World 0` pour couper) ; héros,
+  orbes et zones d'Élite s'abonnent seuls. Reste : option photosensible et vibrations de manette.
+  **Attend le PC** : compilation, `unreal/tools/setup_vfx_materials.py` (rapport `Saved/vfx_materials.json`), force de
+  la lueur (gain, bloom) et des lumières, coût par image, lecture à plusieurs ennemis.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier>`.
 - 2026-12-22 (Claude, fil « Porter le boss Astrarique vers Unreal ») : **boss Astrarique porté en C++ Unreal**
   (`design/gdd/boss-scriptes.md`), dans `Bosses/Astrarique/` seulement : garde ×0,1, Orbites, Pendule, Alignement (son
   laser), Cadran, coque, effets et sons. 14 tests `BestSlayer.Bosses.Astrarique`, 173/173 au cloud. **Jamais compilé

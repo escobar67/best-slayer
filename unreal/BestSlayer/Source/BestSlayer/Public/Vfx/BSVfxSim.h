@@ -177,6 +177,8 @@ struct BESTSLAYER_API FBSVfxWave
 	float Retired = -1.f;
 	float DebrisDebt = 0.f, DustDebt = 0.f, SparkDebt = 0.f;
 	int32 Emitted = 0;
+	/** Densité au départ de l'onde : un effet lointain qui suit ne la change pas. */
+	float Density = 1.f;
 
 	float Radius() const;
 	/** Opacité et hauteur : naissance en 4 % de la course, retombée en FadeOutS. */
@@ -241,6 +243,7 @@ struct BESTSLAYER_API FBSVfxZone
 	float Intensity = 1.f;
 	float Age = 0.f;
 	float Kick = 0.f;
+	float Density = 1.f;
 	TArray<float> Debt;
 
 	/** Présence 0 à 1 : naissance puis extinction (`fx_ground_zone.gd > envelope`). */
@@ -303,6 +306,8 @@ public:
 	FBSVfxBudget Budget;
 	/** Part des particules gardée (budget de lisibilité, distance) ; éclats, lames et zones ne sont jamais coupés. */
 	float Density = 1.f;
+	/** Force des éclats et des lumières brèves de l'effet en cours (mode photosensible : FBSVfxFlashGate). */
+	float FlashScale = 1.f;
 	/** Sol sous l'effet en cours (cm) : les débris y rebondissent. */
 	float FloorZ = -1.0e6f;
 

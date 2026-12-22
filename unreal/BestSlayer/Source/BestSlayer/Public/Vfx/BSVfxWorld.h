@@ -5,6 +5,9 @@
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "GameFramework/Actor.h"
+#include "Hero/Breche/BSBrecheComponent.h"
+#include "Hero/Demain9/BSDemain9KitComponent.h"
+#include "Hero/Severe/BSSevereKitComponent.h"
 #include "Vfx/BSVfxConfig.h"
 #include "Vfx/BSVfxFeedback.h"
 #include "BSVfxWorld.generated.h"
@@ -19,7 +22,7 @@ class UDecalComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class UProceduralMeshComponent;
-struct FBSBrecheEventInfo;
+
 struct FBSCombatEventData;
 
 /** Secousse ressentie par le héros local : trauma 0..1, direction du recul (à plat, unitaire), recul de caméra (m). */
@@ -66,6 +69,9 @@ public:
 	static void ZoneStrike(const AActor* Source, FName DamageType, const FVector& Center, float RadiusCm, bool bLasting);
 	static void ZoneEnd(const AActor* Source);
 
+	/** Option « photosensible » : éclats et lumières brèves adoucis, 3 par seconde au plus (feedback.json > flash). */
+	static void SetPhotosensitive(const UObject* Context, bool bOn);
+
 	/**
 	 * Secousse des gros impacts ennemis, atténuée par la distance (feedback.json). Non reliée par défaut : ABSBossBase
 	 * diffuse déjà OnShake ; ne relier que l'un des deux.
@@ -100,6 +106,7 @@ private:
 	FBSVfxConfig Config;
 	FBSVfxSim Sim;
 	FBSVfxReadability Readability;
+	FBSVfxFlashGate FlashGate;
 	FBSVfxMesh GlowBuffer, DustBuffer, SolidBuffer;
 	TArray<FOrb> Orbs;
 	/** Id du cratère montré par chaque décalque (0 = libre). */
@@ -114,7 +121,7 @@ private:
 	TWeakObjectPtr<UBSSevereKitComponent> Severe;
 	TWeakObjectPtr<UBSDemain9KitComponent> Demain;
 	TWeakObjectPtr<UBSBrecheComponent> Breche;
-	FDelegateHandle SpawnHandle, FantassinHandle, BrecheHandle;
+	FDelegateHandle SpawnHandle, FantassinHandle, BrecheHandle, EliteZoneHandle;
 
 	void BindHero();
 	void UnbindHero();
