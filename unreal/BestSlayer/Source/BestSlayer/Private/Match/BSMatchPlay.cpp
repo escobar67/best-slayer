@@ -125,9 +125,107 @@ FBSMatchStatPlan BSMatchPlay::PlanStats(const TArray<FBSMatchStatMod>& Applied, 
 	return Plan;
 }
 
+void BSMatchPlay::SeatFantassin(FBSHeroStats& Stats, const FBSCombatConfig& Base)
+{
+	const auto Seat = [&Stats](const TCHAR* Name, float Value)
+	{
+		if (FBSStatValue* Stat = Stats.Find(Name)) { Stat->Def.Base = Value; }
+	};
+	Seat(TEXT("max_health"), Base.MaxHealth);
+	Seat(TEXT("armor"), Base.Armor);
+	Seat(TEXT("damage_mult"), Base.DamageMult);
+	Seat(TEXT("crit_chance"), Base.CritChance);
+	Seat(TEXT("crit_damage"), Base.CritDamage);
+	Seat(TEXT("attack_speed_mult"), Base.AttackSpeed);
+	Seat(TEXT("sword_reach_mult"), Base.SwordReachMult);
+	Seat(TEXT("knockback_resist"), Base.KnockbackResist);
+}
+
+FBSCombatConfig BSMatchPlay::TuneFantassin(const FBSCombatConfig& Base, const FBSHeroStats& Stats)
+{
+	FBSCombatConfig Out = Base;
+	Out.MaxHealth = Stats.GetOr(TEXT("max_health"), Base.MaxHealth);
+	Out.Armor = Stats.GetOr(TEXT("armor"), Base.Armor);
+	Out.DamageMult = Stats.GetOr(TEXT("damage_mult"), Base.DamageMult);
+	Out.CritChance = Stats.GetOr(TEXT("crit_chance"), Base.CritChance);
+	Out.CritDamage = Stats.GetOr(TEXT("crit_damage"), Base.CritDamage);
+	Out.AttackSpeed = Stats.GetOr(TEXT("attack_speed_mult"), Base.AttackSpeed);
+	Out.SwordReachMult = Stats.GetOr(TEXT("sword_reach_mult"), Base.SwordReachMult);
+	Out.KnockbackResist = Stats.GetOr(TEXT("knockback_resist"), Base.KnockbackResist);
+	Out.MoveSpeed = Base.MoveSpeed * Stats.GetOr(TEXT("move_speed_mult"), 1.f);
+	Out.DashCooldown = Base.DashCooldown * FMath::Max(Stats.GetOr(TEXT("dash_cooldown_mult"), 1.f), Base.DashCooldownMultFloor);
+	Out.DashSpeed = Base.DashSpeed * Stats.GetOr(TEXT("dash_speed_mult"), 1.f);
+	Out.JumpVelocity = Base.JumpVelocity * Stats.GetOr(TEXT("jump_velocity_mult"), 1.f);
+	Out.GravityMultiplier = Base.GravityMultiplier * Stats.GetOr(TEXT("gravity_mult"), 1.f);
+	const float Plunge = Stats.GetOr(TEXT("plunge_damage_mult"), 1.f);
+	Out.PlungeDamage = Base.PlungeDamage * Plunge;
+	Out.PlungeStabDamage = Base.PlungeStabDamage * Plunge;
+	return Out;
+}
+
 int32 BSMatchPlay::KillXp(double TypeXp, int32 XpMult, double XpScale)
 {
 	return FMath::Max(FMath::RoundToInt(static_cast<float>(TypeXp * FMath::Max(XpMult, 1) * XpScale)), 1);
+}
+
+FVector2D BSMatchPlay::EdgeWay(const FVector& Local, float TanHalfWidth, float Aspect, float Safe)
+{
+	const double Wide = static_cast<double>(FMath::Max(TanHalfWidth, 0.01f));
+	const double High = Wide / static_cast<double>(FMath::Max(Aspect, 0.1f));
+	if (Local.X > 1.0)
+	{
+		const double Limit = static_cast<double>(Safe) * Local.X;
+		if (FMath::Abs(Local.Y) <= Limit * Wide && FMath::Abs(Local.Z) <= Limit * High)
+		{
+			return FVector2D(0.0, 0.0);
+		}
+	}
+	// Derrière le joueur, la flèche glisse vers le bas de l'image : « retourne-toi »
+	const FVector2D Way = FVector2D(Local.Y, Local.X > 0.0 ? -Local.Z : -Local.X).GetSafeNormal();
+	return Way.SizeSquared() > 0.5 ? Way : FVector2D(0.0, 1.0);
+}
+
+void BSMatchPlay::PickThreats(TArray<FBSMatchThreat>& Threats, int32 Max)
+{
+	Threats.Sort([](const FBSMatchThreat& A, const FBSMatchThreat& B)
+	{
+		return A.Kind != B.Kind ? static_cast<uint8>(A.Kind) < static_cast<uint8>(B.Kind) : A.DistM < B.DistM;
+	});
+	constexpr double SameWay = 0.97;
+	TArray<FBSMatchThreat> Kept;
+	for (const FBSMatchThreat& T : Threats)
+	{
+		bool bHidden = Kept.Num() >= Max;
+		for (const FBSMatchThreat& K : Kept) { bHidden |= FVector2D::DotProduct(T.Way, K.Way) > SameWay; }
+		if (!bHidden) { Kept.Add(T); }
+	}
+	Threats = Kept;
+}
+
+float BSMatchPlay::ThreatAlpha(float DistM)
+{
+	return FMath::Clamp(1.f - (DistM - ThreatNearM) / (ThreatFarM - ThreatNearM), 0.25f, 1.f);
+}
+
+void FBSMatchCooldown::Update(float Ratio, float Dt)
+{
+	if (Ratio > Last + 0.05f)
+	{
+		From = Ratio;
+		Elapsed = 0.f;
+	}
+	else if (Ratio > 0.f)
+	{
+		Elapsed += Dt;
+	}
+	const float Spent = From - Ratio;
+	LeftS = Ratio > 0.f && Spent > 0.02f && Elapsed > 0.05f ? Ratio * Elapsed / Spent : 0.f;
+	Last = Ratio;
+}
+
+double BSMatchPlay::AnnounceAt(double Now, double LastAt, double LifeS)
+{
+	return FMath::Clamp(LastAt + LifeS, Now, Now + 2.0 * LifeS);
 }
 
 FString BSMatchPlay::ClockText(double Seconds)
@@ -154,7 +252,44 @@ TArray<FString> BSMatchPlay::Heroes()
 
 TArray<FString> BSMatchPlay::Bosses()
 {
-	return {TEXT(""), TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("grand_recycleur")};
+	return {TEXT(""), TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("grand_recycleur"), TEXT("astrarique")};
+}
+
+FString BSMatchPlay::LaunchOptions(const FBSMatchLaunch& Launch)
+{
+	FString Out = FString(TEXT("game=/Script/BestSlayer.BSMatchGameMode"));
+	const auto Add = [&Out](const TCHAR* Key, const FString& Value)
+	{
+		if (!Value.IsEmpty()) { Out = Out + FString(TEXT("?")) + FString(Key) + FString(TEXT("=")) + Value; }
+	};
+	Add(TEXT("BSHero"), Launch.Hero);
+	Add(TEXT("BSBoss"), Launch.Boss);
+	Add(TEXT("BSMode"), Launch.Mode);
+	Add(TEXT("BSMap"), Launch.Map);
+	Add(TEXT("BSDifficulty"), Launch.Difficulty);
+	if (Launch.Seed != 0) { Add(TEXT("BSSeed"), FString::FromInt(Launch.Seed)); }
+	if (Launch.bMenu) { Add(TEXT("BSMenu"), FString(TEXT("1"))); }
+	return Out;
+}
+
+FString BSMatchPlay::HitTag(EBSHitTag Tag)
+{
+	switch (Tag)
+	{
+	case EBSHitTag::Finisher: return FString(TEXT("finisher"));
+	case EBSHitTag::Moulinet: return FString(TEXT("moulinet"));
+	case EBSHitTag::DashAttack: return FString(TEXT("dash_attack"));
+	case EBSHitTag::PlungeStab:
+	case EBSHitTag::PlungeWave: return FString(TEXT("plunge"));
+	default: return FString(TEXT("combo"));
+	}
+}
+
+FString BSMatchPlay::ArenaName(const FString& Id)
+{
+	if (Id == TEXT("fonderie")) { return TEXT("La Fonderie"); }
+	if (Id == TEXT("radome")) { return TEXT("Le Radôme 12"); }
+	return Id;
 }
 
 FString BSMatchPlay::Cycle(const TArray<FString>& List, const FString& Id, int32 Step)
@@ -185,7 +320,26 @@ FString BSMatchPlay::BossLabel(const FString& Id)
 	if (Id == TEXT("contremaitre")) { return TEXT("Le Contremaître"); }
 	if (Id == TEXT("mere_crachat")) { return TEXT("La Mère-Crachat"); }
 	if (Id == TEXT("grand_recycleur")) { return TEXT("Le Grand Recycleur"); }
+	if (Id == TEXT("astrarique")) { return TEXT("L'Astrarique"); }
 	return Id;
+}
+
+FString BSMatchPlay::EventLine(const FString& Label, float SecondsLeft)
+{
+	return Label + TEXT("  ·  ") + FString::FromInt(FMath::Max(FMath::CeilToInt(SecondsLeft), 0)) + TEXT(" s");
+}
+
+FString BSMatchPlay::EventEndText(EBSMatchEventType Type, const FString& Why)
+{
+	if (Why == TEXT("closed")) { return TEXT("Refermée : les coffres restants sont perdus"); }
+	if (Why != TEXT("expired")) { return FString(); }
+	switch (Type)
+	{
+	case EBSMatchEventType::Anomaly: return TEXT("Tout redevient normal");
+	case EBSMatchEventType::Merchant: return TEXT("Il est parti avec sa marchandise");
+	case EBSMatchEventType::Convoy: return TEXT("Il n'en reste rien");
+	default: return TEXT("Trop tard");
+	}
 }
 
 FString BSMatchPlay::RefusalText(const FString& Code)

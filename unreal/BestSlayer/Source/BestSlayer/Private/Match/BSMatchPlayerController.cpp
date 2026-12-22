@@ -1,5 +1,6 @@
 #include "Match/BSMatchPlayerController.h"
 
+#include "Arena/BSArenaStage.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
@@ -76,6 +77,7 @@ void ABSMatchPlayerController::BuildInput()
 	BuyThirdAction = MatchAction(this, TEXT("IA_MatchBuyThird"));
 	RestartAction = MatchAction(this, TEXT("IA_MatchRestart"));
 	BossBackAction = MatchAction(this, TEXT("IA_MatchBossBack"));
+	ArenaAction = MatchAction(this, TEXT("IA_MatchArena"));
 	PauseAction = MatchAction(this, TEXT("IA_MatchPause"));
 	StartAction = MatchAction(this, TEXT("IA_MatchStart"));
 	QuitAction = MatchAction(this, TEXT("IA_MatchQuit"));
@@ -114,12 +116,14 @@ void ABSMatchPlayerController::BuildInput()
 	Mapping->MapKey(BuyThirdAction, EKeys::Right);
 	Mapping->MapKey(BossBackAction, EKeys::Down);
 	Mapping->MapKey(BossBackAction, EKeys::Gamepad_DPad_Down);
+	Mapping->MapKey(ArenaAction, EKeys::Tab);
+	Mapping->MapKey(ArenaAction, EKeys::Gamepad_LeftShoulder);
 	Mapping->MapKey(PauseAction, EKeys::Escape);
 	Mapping->MapKey(PauseAction, EKeys::P);
 	Mapping->MapKey(StartAction, EKeys::Gamepad_Special_Right);
 	Mapping->MapKey(QuitAction, EKeys::BackSpace);
 	Mapping->MapKey(QuitAction, EKeys::Gamepad_Special_Left);
-	for (const TObjectPtr<UInputAction>& Action : {BuyFirstAction, BuySecondAction, BuyThirdAction, BossBackAction, PauseAction, StartAction, QuitAction, RestartAction})
+	for (const TObjectPtr<UInputAction>& Action : {BuyFirstAction, BuySecondAction, BuyThirdAction, BossBackAction, ArenaAction, PauseAction, StartAction, QuitAction, RestartAction})
 	{
 		Action->bTriggerWhenPaused = true;
 	}
@@ -152,6 +156,7 @@ void ABSMatchPlayerController::SetupInputComponent()
 	Input->BindAction(BuyThirdAction, ETriggerEvent::Started, this, &ABSMatchPlayerController::OnBuyThird);
 	Input->BindAction(RestartAction, ETriggerEvent::Started, this, &ABSMatchPlayerController::OnRestart);
 	Input->BindAction(BossBackAction, ETriggerEvent::Started, this, &ABSMatchPlayerController::OnBossBack);
+	Input->BindAction(ArenaAction, ETriggerEvent::Started, this, &ABSMatchPlayerController::OnArena);
 	Input->BindAction(PauseAction, ETriggerEvent::Started, this, &ABSMatchPlayerController::OnPause);
 	Input->BindAction(StartAction, ETriggerEvent::Started, this, &ABSMatchPlayerController::OnStart);
 	Input->BindAction(QuitAction, ETriggerEvent::Started, this, &ABSMatchPlayerController::OnQuit);
@@ -183,6 +188,13 @@ ABSMatchDirector* ABSMatchPlayerController::FindDirector() const
 	return Mode ? Mode->GetDirector() : nullptr;
 }
 
+void ABSMatchPlayerController::SetLookOptions(float Mouse, float Pad, bool bInvertY)
+{
+	MouseScale = Mouse;
+	PadScale = Pad;
+	LookUpSign = bInvertY ? -1.f : 1.f;
+}
+
 void ABSMatchPlayerController::AddLook(float YawDeg, float PitchDeg)
 {
 	const FBSPresentationData& P = FBSPresentationData::Get();
@@ -200,9 +212,9 @@ void ABSMatchPlayerController::OnLookMouse(const FInputActionValue& Value)
 {
 	const FVector2D D = Value.Get<FVector2D>();
 	if (bStartMenu) { return; }
-	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx);
+	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx) * MouseScale;
 	if (D.SizeSquared() > 9.0) { bGamepad = false; } // un choc sur la souris ne compte pas
-	AddLook(D.X * DegPerPx, D.Y * DegPerPx);
+	AddLook(D.X * DegPerPx, D.Y * DegPerPx * LookUpSign);
 }
 
 void ABSMatchPlayerController::OnLookStick(const FInputActionValue& Value)
@@ -295,10 +307,19 @@ void ABSMatchPlayerController::OnBossBack(const FInputActionValue& Value)
 	}
 }
 
+void ABSMatchPlayerController::OnArena(const FInputActionValue& Value)
+{
+	if (!bHalted && IsChoosing())
+	{
+		PlayTick();
+		ChosenArena = BSMatchPlay::Cycle(BSArenaStage::Known(), GetChosenArena(), 1);
+	}
+}
+
 void ABSMatchPlayerController::OnPause(const FInputActionValue& Value)
 {
 	const ABSMatchDirector* D = FindDirector();
-	if (!bStartMenu && D && !D->IsOver()) { SetHalted(!bHalted); }
+	if (!bStartMenu && !ABSMatchGameMode::MenusInCharge(this) && D && !D->IsOver()) { SetHalted(!bHalted); }
 }
 
 void ABSMatchPlayerController::OnStart(const FInputActionValue& Value)
@@ -312,9 +333,20 @@ void ABSMatchPlayerController::OnQuit(const FInputActionValue& Value)
 	if ((bHalted || IsChoosing()) && Confirm(EConfirm::Quit)) { ConsoleCommand(TEXT("quit")); }
 }
 
+FString ABSMatchPlayerController::GetChosenArena() const
+{
+	// Lue à la demande : l'arène n'est posée qu'après le BeginPlay de ce contrôleur
+	const ABSMatchGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ABSMatchGameMode>() : nullptr;
+	return ChosenArena.IsEmpty() && Mode ? Mode->GetArenaId() : ChosenArena;
+}
+
 bool ABSMatchPlayerController::IsChoosing() const
 {
 	const ABSMatchDirector* D = FindDirector();
+	if (ABSMatchGameMode::MenusInCharge(this))
+	{
+		return false; // l'accueil et l'écran de fin du jeu s'en chargent
+	}
 	return bStartMenu || (D && (D->IsOver() || !D->GetFailure().IsEmpty()));
 }
 
@@ -405,16 +437,17 @@ void ABSMatchPlayerController::Launch()
 	{
 		return;
 	}
-	if (bStartMenu && ChosenHero == Mode->GetHeroId() && D->GetFailure().IsEmpty())
+	const bool bSameArena = ChosenArena.IsEmpty() || ChosenArena == Mode->GetArenaId();
+	if (bStartMenu && bSameArena && ChosenHero == Mode->GetHeroId() && D->GetFailure().IsEmpty())
 	{
 		// Bon héros déjà en place : la partie démarre sans recharger la carte
 		bStartMenu = false;
-		Mode->Choose(ChosenHero, ChosenBoss);
+		Mode->Choose(ChosenHero, ChosenBoss, ChosenArena);
 		D->FinalBoss = ChosenBoss;
 		D->bHold = false;
 		return;
 	}
-	Mode->Choose(ChosenHero, ChosenBoss);
+	Mode->Choose(ChosenHero, ChosenBoss, ChosenArena);
 	Mode->BSMatchRestart();
 }
 
@@ -430,6 +463,11 @@ void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 	WatchDevice();
+	if (WasInputKeyJustPressed(EKeys::Escape) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Right))
+	{
+		// Avant que les menus lisent la touche (ils passent après les acteurs) : la partie est déjà gagnée, pas de pause
+		if (ABSMatchDirector* D = FindDirector()) { D->SkipBossFall(); }
+	}
 	if (!bOfferBound)
 	{
 		const ABSMatchHud* Hud = GetHUD<ABSMatchHud>();
@@ -445,11 +483,11 @@ void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 	}
 	if (!StickLook.IsNearlyZero())
 	{
-		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS);
-		AddLook(StickLook.X * DegS * DeltaTime, StickLook.Y * DegS * DeltaTime);
+		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * PadScale;
+		AddLook(StickLook.X * DegS * DeltaTime, StickLook.Y * DegS * DeltaTime * LookUpSign);
 	}
 	UBSMatchHeroRig* R = Rig();
-	if (!R)
+	if (!R || bPiloted)
 	{
 		return;
 	}

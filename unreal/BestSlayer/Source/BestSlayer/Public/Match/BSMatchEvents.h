@@ -267,6 +267,8 @@ public:
 	TArray<FBSResourceAmount> OpenChest(int32 ChestId, const FBSEventHero& Hero);
 	/** Invite au contact, sans la touche (« −10 % PV max : objet épique ») ; vide si rien à faire. */
 	FString Prompt(const FBSEventHero& Hero) const;
+	/** L'invite propose une action : faux pour une simple information (PV max trop bas, coffres restants). */
+	bool PromptActs(const FBSEventHero& Hero) const;
 
 	bool IsActive() const { return Def.Type != EBSMatchEventType::None; }
 	const FBSEventDef& Active() const { return Def; }
@@ -274,6 +276,10 @@ public:
 	FVector2D PoiPos() const { return Poi; }
 	/** Destination du convoi. */
 	FVector2D ConvoyTarget() const { return ConvoyTo; }
+	/** Part du trajet du convoi déjà faite ; −1 sans convoi. */
+	float EscortShare() const { return Def.Type == EBSMatchEventType::Convoy ? FMath::Clamp(ConvoyProgress / FMath::Max(Def.EscortDistance, 0.001f), 0.f, 1.f) : -1.f; }
+	/** Le convoi avance : quelqu'un reste assez près. */
+	bool IsEscorted() const { return bEscortNear; }
 	float TimeLeft() const { return Left; }
 	bool IsBreachOpen() const { return bBreachOpen; }
 	const TArray<FBSBreachChest>& Chests() const { return BreachChests; }
@@ -309,6 +315,7 @@ private:
 	FVector2D ConvoyFrom = FVector2D(0.0, 0.0);
 	FVector2D ConvoyTo = FVector2D(0.0, 0.0);
 	float ConvoyProgress = 0.f;
+	bool bEscortNear = false;
 	bool bBreachOpen = false;
 	int32 NextChestId = 1;
 	TArray<FBSBreachChest> BreachChests;

@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "Match/BSMatchRun.h"
 #include "Templates/UniquePtr.h"
+#include "Waves/BSMatchFeed.h"
 #include "Waves/BSWaveWorld.h"
 #include "BSMatchDirector.generated.h"
 
@@ -22,8 +23,20 @@ struct BESTSLAYER_API FBSMatchToast
 	FLinearColor Color = FLinearColor::White;
 	/** Grande annonce au centre haut, sinon ligne discrète au-dessus de la vie. */
 	bool bBig = false;
+	/** Durée d'une grande annonce (s) : la suivante attend son tour. */
+	static constexpr double BigLifeS = 3.6;
 	/** Horloge du monde à l'affichage (s). */
 	double At = 0.0;
+};
+
+/** Lieu à retrouver quand il sort de l'image : événement, coffre le plus proche, portail de la Faille. */
+struct BESTSLAYER_API FBSMatchGuide
+{
+	/** À hauteur de poitrine. */
+	FVector At = FVector::ZeroVector;
+	/** Nom affiché au-dessus du lieu quand il est dans l'image ; vide : aucun. */
+	FString Title;
+	FLinearColor Color = FLinearColor::White;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchBossSpawned, ABSBossBase* /*Boss*/);
@@ -48,6 +61,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Mode;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString FinalBoss;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Map = TEXT("fonderie");
+	/** Vide : `arena_waves.json > default_difficulty`. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Difficulty;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") int32 Seed = 1;
 	/** Porte d'entrée du Contremaître. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") TObjectPtr<AActor> BossDoor;
@@ -76,7 +91,23 @@ public:
 	const TArray<FBSMatchToast>& GetToasts() const { return Toasts; }
 	/** Invite [Interagir], et étal du Marchand s'il est ouvert et au contact ; vides hors de portée. */
 	FString GetPrompt() const;
+	/** L'invite attend une touche ; faux si elle ne fait qu'informer. */
+	bool DoesPromptAct() const { return IsRunning() && Run->PromptActs(1); }
 	const FBSMerchantStall* GetStall() const;
+	/** Lieux de la partie à montrer au bord de l'écran. */
+	TArray<FBSMatchGuide> GetGuides() const;
+	/** Événement en cours et secondes restantes ; vide sans événement. */
+	FString GetEventLine(bool& bOutUrgent) const;
+	/** Le boss se dévoile : gel court, et secousse si son arrivée n'est pas déjà mise en scène. Appelé par le HUD avec sa carte-titre. */
+	void PunchBossReveal(bool bStaged);
+	/** Le boss vaincu tombe encore (chocs, carillon) : l'écran de victoire attend, 6 s au plus. */
+	bool IsBossFalling() const { return IsVictory() && DeathAge >= 0.f && (CorpseHits.Num() > 0 || ChimeAt >= 0.f) && DeathAge < 6.f; }
+	/** Passe la fin de la chute : la victoire est annoncée tout de suite (Échap ou Start), donc jamais comptée comme un abandon. */
+	void SkipBossFall();
+	/** Convoi : part du trajet faite, et s'il avance (le joueur est assez près) ; faux sans convoi. */
+	bool GetEscort(float& OutShare, bool& bOutNear) const;
+	/** Ennemis vivants de la partie. */
+	const TArray<TWeakObjectPtr<ABSEnemyBase>>& GetEnemies() const { return Enemies; }
 	bool IsHeroDown() const { return bHeroDown; }
 	/** Niveau, or et part d'XP du joueur ; faux si la progression n'est pas lancée. */
 	bool GetProgress(int32& OutLevel, int32& OutGold, float& OutXpShare) const;
@@ -115,18 +146,33 @@ private:
 	void PlayWaveEvents();
 	void PlayWaveEvent(const FBSWaveEvent& E);
 	void PlayNotices();
-	/** Moment, vague et ennemis vers UBSMatchFeed : musique, gong et sons de partie. */
-	void PublishState() const;
+	/** Moment, vague, ennemis et faits de la partie vers UBSMatchFeed : musique, sons, menus et pilote. */
+	void PublishState();
+	/** Niveau, cartes et objets pris, vers les menus, seulement quand ils changent. */
+	void PublishBuild();
 	void SpawnBoss(const FBSMatchBossOrder& Order);
 	void ReturnHero(const FVector2D& Point, float HealthRatio, float InvulnerabilityS);
 	void WatchBoss();
 	void Finish();
+	/** Dépouille d'un boss (feedback.json > boss_death) : chocs au sol, carillon, puis l'offre épique d'un mi-parcours. */
+	void TickBossDeath(float Dt);
+	/** Arrêt sur image de StopMs ms réelles ; ne raccourcit jamais un ralenti en cours. */
+	void Freeze(float StopMs);
+	/** Ponctue le coup qui vide une vague (feedback.json > last_kill) : arrêt sur image, secousse, gerbe d'éclats. */
+	void PlayFinale();
 	void RefreshMarks();
 	/** Pose, garde ou retire un repère unique (Group 0). */
-	void KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point);
+	ABSMatchMarker* KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward);
 	void DropMarks(int32 Group, float FadeS);
 	FVector FloorAt(const FVector2D& Point) const;
 	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig);
+	/** Son d'interface de la partie, sans place dans l'arène. */
+	void Chime(const TCHAR* EventId) const;
+	void Refuse(const FString& Code);
+	/** Son d'un événement qui commence, propre à son type. */
+	void SoundEventStart(EBSMatchEventType Type) const;
+	/** Dépouille d'un boss de mi-parcours : elle s'enfonce dans le sol avant de disparaître. */
+	void SinkCorpse(float Dt);
 	void Sound(const TCHAR* Name, const FVector& At, const FString& Who = FString(), bool bBoss = false) const;
 	void SyncStats();
 
@@ -143,12 +189,52 @@ private:
 	/** Attente du héros au lancement ; au-delà de 8 s, l'écran d'échec s'affiche. */
 	float WaitS = 0.f;
 	bool bFinished = false;
+	/** Dernier événement posé : son type ne se lit plus une fois retiré. */
+	EBSMatchEventType LastEvent = EBSMatchEventType::None;
+	struct FFinale
+	{
+		bool bOn = true;
+		float WindowS = 0.35f, StopMs = 150.f, Trauma = 0.75f, BurstS = 0.5f;
+	};
+	FFinale Finale;
+	/** Un temps fort de boss (feedback.json > boss_show) : gel (ms) et secousse. */
+	struct FBossBeat
+	{
+		float StopMs = 0.f, Shake = 1.f;
+	};
+	FBossBeat RevealBeat = {90.f, 1.f};
+	FBossBeat PhaseBeat = {180.f, 0.9f};
+	FBossBeat DeathBeat = {260.f, 1.f};
+	struct FCorpseHit
+	{
+		float At = 0.f, Power = 1.f;
+	};
+	/** Chocs de la dépouille au sol qui restent à jouer, dans l'ordre. */
+	TArray<FCorpseHit> CorpseHits;
+	FVector CorpseAt = FVector::ZeroVector;
+	/** Temps de jeu depuis la mort du boss ; négatif : rien à jouer. */
+	float DeathAge = -1.f;
+	/** Instant du carillon de victoire ; négatif : déjà joué. */
+	float ChimeAt = -1.f;
+	float CorpseShake = 0.9f, ChimeDelayS = 0.45f, OfferDelayS = 3.6f;
+	/** Offres retenues le temps de voir tomber le boss. */
+	bool bHoldOffers = false;
+	int32 HeldOffers = 0;
+	double LastKillAt = -1.0;
+	FVector LastKillFeet = FVector::ZeroVector;
+	bool bEnraged = false;
+	/** Heure réelle (s) de la fin du ralenti qui suit le dernier coup d'une vague ou de la partie. */
+	double SlowUntil = -1.0;
 
 	TWeakObjectPtr<UBSMatchHeroRig> Rig;
 	TWeakObjectPtr<UBSProgressionSubsystem> Progress;
 	FDelegateHandle ItemHandle;
 	/** Au moins une image du héros écoulée : ses PV de départ sont connus. */
 	float BaseMaxHealth = 0.f;
+	/** Dernier relevé envoyé aux menus : niveau et or restent lisibles une fois la progression fermée. */
+	FBSMatchFeedRun Facts;
+	int32 ShownLevel = 0;
+	int32 ShownCards = -1;
 	bool bHeroDown = false;
 
 	TArray<TWeakObjectPtr<ABSEnemyBase>> Enemies;
@@ -157,6 +243,12 @@ private:
 	/** Un boss vivant est attendu : s'il disparaît ou tombe, la partie ne doit pas rester bloquée. */
 	bool bBossUp = false;
 	float BossOrderDamage = 1.f;
+	TWeakObjectPtr<ABSBossBase> Corpse;
+	float CorpseAge = 0.f;
+	/** Portail de la Faille à l'écran, et accepté : ignoré, il se referme avec un son et un mot. */
+	bool bPortalUp = false;
+	bool bPortalTaken = false;
+	FVector PortalFeet = FVector::ZeroVector;
 
 	double Accumulator = 0.0;
 	int32 Steps = 0;

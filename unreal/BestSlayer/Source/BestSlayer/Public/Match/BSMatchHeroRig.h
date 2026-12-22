@@ -1,11 +1,14 @@
 #pragma once
 
+#include "Combat/BSCombatConfig.h"
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Data/BSGameDataTypes.h"
+#include "Hero/Common/BSFlatJson.h"
 #include "Hero/Common/BSHeroStats.h"
 #include "Match/BSMatchPlay.h"
 #include "Presentation/BSBossCamera.h"
+#include "Vfx/BSVfxFeedback.h"
 #include "BSMatchHeroRig.generated.h"
 
 class ACharacter;
@@ -86,11 +89,25 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool IsDead() const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetHealth() const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetMaxHealth() const;
+	/** Multiplicateur des dégâts reçus par le Fantassin (son combat ne porte pas cette stat). */
+	float GetFantassinTakenMult() const { return FantassinStats.GetOr(TEXT("damage_taken_mult"), 1.f); }
 	/** Part de recharge restante (1 = vient de partir, 0 = prêt) ; −1 : ce héros n'a pas la capacité. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetDashCooldown() const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetSkillCooldown() const;
 	/** Jauge d'ultime (0 à 1) ; −1 : pas d'ultime. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetUltimate() const;
+	/** Portée du coup de base (m) : le viseur dit quand un ennemi est assez près. */
+	float GetReachM() const;
+	/** Temps écoulé depuis la dernière attaque (s) : le viseur s'écarte. */
+	float SinceAttack() const;
+	/** Options du joueur : mouvements réduits, donc secousses très adoucies et caméra calme quand le héros tombe. */
+	void SetReduceMotion(bool bOn);
+	/** Secousse d'un boss (ABSBossBase::OnShake) dans la manette ; UBSBossStage la donne à la caméra. */
+	UFUNCTION() void HandleBossShake(float Trauma);
+	/** Vibration dosée comme une secousse (0 à 1), à la manette seulement. */
+	void RumbleBy(float Trauma);
+	/** Plan de fin de partie : la caméra tourne lentement autour du héros, tournée d'abord vers Focus s'il existe. */
+	void StartEndShot(AActor* Focus);
 	/** Tangage de départ de la caméra (degrés). */
 	float GetStartPitchDeg() const { return CameraData.PitchDeg; }
 
@@ -107,8 +124,6 @@ public:
 	/** Remet le héros en jeu, centre de capsule en Location : protection (s) et part des PV max. */
 	void Respawn(const FVector& Location, float InvulnerabilityS, float HealthRatio);
 
-	/** Vrai si ce kit accepte des modificateurs de stat par nom (Sévère, Demain-9). */
-	bool AcceptsStats() const;
 	/** Reporte dans le kit ce que Progression a posé (niveaux, objets, mutateurs). */
 	void SyncStats(const FBSHeroStats& Wanted);
 	/** Modificateur posé par la partie (série, pacte, anomalie) ; faux si le kit ne sait pas le porter. */
@@ -128,6 +143,10 @@ private:
 	float DashFovKick() const;
 	void TickCamera(float Dt);
 	void HideNearCamera();
+	void TickEndShot();
+	void TickDownShot(float Dt);
+	void SeatFantassinStats();
+	void ApplyFantassinStats();
 	void HandleBrecheEvent(const FBSBrecheEventInfo& Info);
 	UFUNCTION() void HandleSevereEvent(const FBSSevereEventInfo& Info);
 	UFUNCTION() void HandleDemain9Event(const FBSDemain9EventInfo& Info);
@@ -136,6 +155,16 @@ private:
 	/** Son du kit : tout nom d'événement d'audio.json se joue tel quel. */
 	void PlaySound(FName Event, const FVector& At) const;
 	void NoteHurt(bool bLanded, bool bReadDodge, const AActor* Source, const FVector& From);
+	/** Compte un coup : total de la partie, et étiquette pour l'écran de fin. */
+	void NoteDealt(const FString& Tag, int32 Damage);
+	/** Matière de la cible touchée (claque et masse d'un ennemi, métal d'un boss), critique compris. */
+	void PlayImpact(const FBSMatchHit& Hit);
+	/** Vibration d'un coup porté : feedback.json > shake (hit, crit, finisher). */
+	void RumbleHit(FName Tag, bool bCrit);
+	/** Vibration d'un moment (clé de feedback.json > shake), à la manette seulement. */
+	void Rumble(const TCHAR* ShakeKey);
+	void NoteAttack();
+	void WatchUltimate();
 	void HandleBrecheHit(const FBSBrecheHitInfo& Hit);
 	void HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage);
 	UFUNCTION() void HandleRosterHit(const FBSRosterHitInfo& Hit);
@@ -151,14 +180,38 @@ private:
 	UPROPERTY() bool bOwnsCamera = false;
 
 	FBSCameraData CameraData;
-	/** Recul du combat de boss et cadrage rapproché : parts 0 à 1, lissées. */
 	/** Recul du combat de boss et boss entier dans le cadre. */
 	FBSBossCamera BossCamera;
 	bool bHidden = false;
 	bool bInputLocked = false;
 
+	bool bEndShot = false;
+	float EndShotS = 0.f;
+	double EndShotAt = 0.0;
+	TWeakObjectPtr<AActor> EndFocus;
+
+	/** Réglages lus au lancement et stats en cours du Fantassin, dont le combat ne prend que des réglages entiers. */
+	FBSCombatConfig FantassinBase;
+	FBSHeroStats FantassinStats;
+	bool bFantassinDirty = false;
+
+	/** Vibrations de la manette (feedback.json > haptics) et secousses qui les règlent. */
+	FBSVfxHaptics Haptics;
+	FBSFlatJson FeedbackJson;
+	bool bHaptics = false;
+	float SeenUltimate = -1.f;
+	bool bCalm = false;
+	/** Temps passé à terre (s), pour le plan de caméra. */
+	float DownS = 0.f;
+	double LastAttackAt = -100.0;
+	/** Impacts sonores de l'image en cours : un balayage dans la foule reste lisible. */
+	uint64 ImpactFrame = 0;
+	int32 ImpactCount = 0;
+	TArray<FString> ImpactLayers;
+
 	int32 DamageDealt = 0;
 	float LastHealth = -1.f;
+	float LastMaxHealth = 0.f;
 	float HealthLost = 0.f;
 	/** Ce que SyncStats a déjà posé. */
 	TArray<FBSMatchStatMod> Synced;

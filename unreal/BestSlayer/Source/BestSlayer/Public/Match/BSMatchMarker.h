@@ -11,8 +11,14 @@ class UStaticMeshComponent;
 /** Repère de la partie dans l'arène. */
 enum class EBSMatchMark : uint8
 {
-	/** Point d'intérêt d'un événement : obélisque et colonne de lumière. */
-	Poi,
+	/** Autel du Pacte : marches, dalle, deux cornes et l'offrande qui flotte. */
+	Altar,
+	/** Marchand Louche : comptoir, auvent et lanternes. */
+	Merchant,
+	/** Convoi Écrasé : chariot penché, tourné vers sa destination. */
+	Convoy,
+	/** Faille Instable encore fermée : roche fendue d'où perce la lueur. */
+	Breach,
 	/** Portail de la Faille. */
 	Rift,
 	/** Coffre de la Faille Instable. */
@@ -20,7 +26,11 @@ enum class EBSMatchMark : uint8
 	/** Ennemi annoncé : éclats qui sortent du sol. */
 	Spawn,
 	/** Porte de la vague : deux montants, dont la lumière monte à l'ouverture. */
-	Gate
+	Gate,
+	/** Retour du héros : trait de lumière, puis éclats qui tournent autour de lui tant qu'il est protégé. */
+	Return,
+	/** Dernier ennemi d'une vague : gerbe brève d'éclats dressés. */
+	Finale
 };
 
 /**
@@ -35,10 +45,9 @@ class BESTSLAYER_API ABSMatchMarker : public AActor
 public:
 	ABSMatchMarker();
 
-	/** Pose un repère, pieds en Feet. Life > 0 : durée de l'annonce (s), qui règle la montée des éclats. */
-	static ABSMatchMarker* Drop(UWorld& World, EBSMatchMark Kind, const FVector& Feet, float YawDeg, float Life = 0.f, bool bRift = false);
-
-	/** Porte : ouverte, en violet pour une vague de Faille. */
+	/** Pose un repère, pieds en Feet. Life > 0 : durée de l'annonce (s), qui règle la montée des éclats. Scale : gabarit (Élite, boss). */
+	static ABSMatchMarker* Drop(UWorld& World, EBSMatchMark Kind, const FVector& Feet, float YawDeg, float Life = 0.f, bool bRift = false, float Scale = 1.f);
+	/** Porte : ouverte, en violet pour une vague de Faille. Faille Instable : ouverte, sa cassure s'embrase. */
 	void SetOpen(bool bInOpen, bool bRift);
 	/** Le repère s'efface en FadeS puis se détruit. */
 	void Leave(float FadeS = 0.25f);
@@ -48,15 +57,34 @@ public:
 
 private:
 	void Build();
+	/** Trait vers le ciel d'un événement, au-dessus de FromZ (cm) : colonne douce et cœur fin, visibles par-dessus la mêlée. */
+	void PutBeam(float FromZ = 400.f);
+	/** Porte : écarte les lames de lumière du rideau selon Opening. */
+	void SpreadCurtain();
 	UStaticMeshComponent* Put(int32 Form, const FVector& At, const FVector& Size, const FRotator& Turn, const FLinearColor& Color, float Glow);
-	void Tint(const FLinearColor& Color, float Glow);
+	/** Règle l'éclat de pièces lumineuses, chacune gardant sa couleur et sa force propres ; Count < 0 : jusqu'à la dernière. */
+	void Shine(float K, int32 First = 0, int32 Count = -1);
 
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Partie") TObjectPtr<USceneComponent> Base;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Partie") TObjectPtr<UPointLightComponent> Light;
 	/** Parties lumineuses, animées ensemble. */
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Glowing;
+	/** Couleur et force de départ de chaque partie lumineuse, dans l'ordre de Glowing. */
+	struct FShade
+	{
+		FLinearColor Color;
+		float Glow;
+	};
+	TArray<FShade> Shades;
+	/** Pièce qui flotte et tourne (offrande de l'autel). */
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Floating;
+	float FloatZ = 0.f;
+	/** Lames de lumière de la porte : jointes, une fente ; écartées, un passage ouvert. */
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Curtain;
+	/** Gabarit demandé. */
+	float SizeK = 1.f;
 
-	EBSMatchMark Kind = EBSMatchMark::Poi;
+	EBSMatchMark Kind = EBSMatchMark::Altar;
 	FLinearColor Color = FLinearColor::White;
 	float Life = 0.f;
 	float Age = 0.f;

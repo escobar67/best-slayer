@@ -1,7 +1,10 @@
 #pragma once
 
+#include "Combat/BSCombatConfig.h"
+#include "Combat/BSHeroCombat.h"
 #include "CoreMinimal.h"
 #include "Hero/Common/BSHeroStats.h"
+#include "Match/BSMatchEvents.h"
 
 /**
  * Petites règles de la partie jouable, sans moteur (testées dans le cloud) : noms acceptés en ligne de commande, report
@@ -27,8 +30,60 @@ struct BESTSLAYER_API FBSMatchStatPlan
 	bool IsEmpty() const { return Remove.Num() == 0 && Add.Num() == 0; }
 };
 
+/** Choix d'une partie, portés par l'adresse de la carte d'une relance à l'autre. */
+struct BESTSLAYER_API FBSMatchLaunch
+{
+	FString Hero;
+	/** Vide : boss du mode. */
+	FString Boss;
+	FString Mode;
+	FString Map;
+	FString Difficulty;
+	/** 0 : au hasard. */
+	int32 Seed = 0;
+	/** Ouvre le menu de départ au lieu de lancer la partie. */
+	bool bMenu = false;
+};
+
+/** Danger hors de l'image : boss, ennemi qui prépare son coup, tir qui arrive, ennemi proche. */
+struct BESTSLAYER_API FBSMatchThreat
+{
+	enum class EKind : uint8 { Boss, Windup, Shot, Foe };
+	EKind Kind = EKind::Foe;
+	/** Direction au bord de l'image (EdgeWay) et distance au héros (m). */
+	FVector2D Way = FVector2D(0.0, 0.0);
+	float DistM = 0.f;
+};
+
+/** Secondes restantes d'une recharge dont le kit ne donne que la part (1 = vient de partir, 0 = prête). */
+struct BESTSLAYER_API FBSMatchCooldown
+{
+	void Update(float Ratio, float Dt);
+	/** 0 tant que la vitesse de recharge n'est pas connue, et une fois prête. */
+	float Left() const { return LeftS; }
+
+private:
+	float Last = 0.f;
+	float From = 0.f;
+	float Elapsed = 0.f;
+	float LeftS = 0.f;
+};
+
 namespace BSMatchPlay
 {
+	/** Portée des flèches de danger (m) : pleines en deçà de Near, éteintes au-delà de Far (hud_danger.gd). */
+	constexpr float ThreatNearM = 6.f;
+	constexpr float ThreatFarM = 26.f;
+	/** Garde les Max dangers les plus pressants (boss, coup préparé, tir, proche), sans deux flèches superposées. */
+	BESTSLAYER_API void PickThreats(TArray<FBSMatchThreat>& Threats, int32 Max);
+	/** Opacité d'une flèche de danger selon la distance, jamais sous 0,25. */
+	BESTSLAYER_API float ThreatAlpha(float DistM);
+
+	/** Options d'adresse d'une partie complète ; un choix vide n'est pas écrit (« game=…?BSHero=severe?BSMap=radome »). */
+	BESTSLAYER_API FString LaunchOptions(const FBSMatchLaunch& Launch);
+	/** Étiquette Godot d'un coup du Fantassin (hud.json > end_recap). */
+	BESTSLAYER_API FString HitTag(EBSHitTag Tag);
+
 	/** Identifiant du jeu d'un héros (« Sévère », « demain9 », « DEMAIN-9 » → severe, demain_9) ; vide si inconnu. */
 	BESTSLAYER_API FString HeroIdOf(const FString& Text);
 	/** Identifiant du jeu d'un boss (« crapaud » → mere_crachat, « recycleur » → grand_recycleur) ; vide si inconnu. */
@@ -37,6 +92,8 @@ namespace BSMatchPlay
 	/** Héros et boss finaux au choix, dans l'ordre du menu (boss vide : celui du mode). */
 	BESTSLAYER_API TArray<FString> Heroes();
 	BESTSLAYER_API TArray<FString> Bosses();
+	/** Nom affiché d'une arène ; son identifiant si elle n'a pas de nom. */
+	BESTSLAYER_API FString ArenaName(const FString& Id);
 	/** Voisin de Id dans List, en boucle ; le premier si Id n'y est pas. */
 	BESTSLAYER_API FString Cycle(const TArray<FString>& List, const FString& Id, int32 Step);
 	/** Noms affichés ; boss vide : « Boss du mode ». */
@@ -53,8 +110,25 @@ namespace BSMatchPlay
 	 */
 	BESTSLAYER_API FBSMatchStatPlan PlanStats(const TArray<FBSMatchStatMod>& Applied, const TArray<FBSMatchStatMod>& Wanted);
 
+	/** Fait partir les stats du catalogue des valeurs du Fantassin (PV, armure, critique, portée…), avant tout bonus. */
+	BESTSLAYER_API void SeatFantassin(FBSHeroStats& Stats, const FBSCombatConfig& Base);
+	/** Réglages de combat du Fantassin avec ses stats (player.gd > stat). Stats doit être passé par SeatFantassin. */
+	BESTSLAYER_API FBSCombatConfig TuneFantassin(const FBSCombatConfig& Base, const FBSHeroStats& Stats);
+
 	/** XP d'un ennemi : valeur du type × Élite × palier de temps, au moins 1. Exemple : 2 × 8 × 1,5 → 24. */
 	BESTSLAYER_API int32 KillXp(double TypeXp, int32 XpMult, double XpScale);
+	/** Événement en cours et temps qui lui reste, sous la ligne de vague : « Convoi Écrasé  ·  24 s ». */
+	BESTSLAYER_API FString EventLine(const FString& Label, float SecondsLeft);
+	/** Phrase de fin d'un événement que personne n'a conclu, d'après son type et le motif ; vide : rien à dire. */
+	BESTSLAYER_API FString EventEndText(EBSMatchEventType Type, const FString& Why);
+	/**
+	 * Repère hors de l'image : direction de la flèche au bord, X vers la droite et Y vers le bas, longueur 1 ; nulle si le
+	 * point est déjà visible. Local : point dans le repère de la caméra (X devant, Y à droite, Z en haut). Safe : part de
+	 * l'image qui compte comme visible (0 à 1).
+	 */
+	BESTSLAYER_API FVector2D EdgeWay(const FVector& Local, float TanHalfWidth, float Aspect, float Safe);
+	/** Heure d'une grande annonce : tout de suite, ou à la fin de la précédente (LastAt), sans attendre plus de deux annonces. */
+	BESTSLAYER_API double AnnounceAt(double Now, double LastAt, double LifeS);
 	/** Temps de partie : 754 → « 12:34 ». */
 	BESTSLAYER_API FString ClockText(double Seconds);
 	/** Motif d'une défaite, pour le joueur (`no_lives`, `team_wiped`, `time`, `abandoned`, `boss_missing`). */

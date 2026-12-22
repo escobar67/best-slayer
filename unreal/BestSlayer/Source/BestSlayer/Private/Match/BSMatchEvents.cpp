@@ -691,6 +691,7 @@ FString FBSEventDirector::Buy(const FBSEventHero& Hero, int32 Index)
 	FBSEventNotice& N = Notify(TEXT("bought"));
 	N.Slot = Hero.Slot;
 	N.Gold = Entry.Price;
+	N.Sub = Entry.Item.Name;
 	return FString();
 }
 
@@ -703,6 +704,7 @@ bool FBSEventDirector::AdvanceConvoy(float Dt, const TArray<FBSEventHero>& Heroe
 	{
 		bEscorted |= H.bAlive && (H.Pos - Poi).Size() <= static_cast<double>(Def.EscortRadius);
 	}
+	bEscortNear = bEscorted;
 	if (bEscorted)
 	{
 		ConvoyProgress = FMath::Min(ConvoyProgress + Def.EscortSpeed * FMath::Max(Dt, 0.f), Def.EscortDistance);
@@ -891,6 +893,18 @@ FString FBSEventDirector::Prompt(const FBSEventHero& Hero) const
 	default:
 		return FString();
 	}
+}
+
+bool FBSEventDirector::PromptActs(const FBSEventHero& Hero) const
+{
+	if (Def.Type == EBSMatchEventType::Breach)
+	{
+		return !bBreachOpen;
+	}
+	float Current = 0.f;
+	float Base = 0.f;
+	return Def.Type != EBSMatchEventType::Altar || (Ports && Ports->MaxHealthOf(Hero.Slot, Current, Base)
+		&& BSEventRules::PactAllowed(Current, Base, BSEventRules::PactCost(PactsOf(Hero.Slot), Def), Def));
 }
 
 // --- La Faille --------------------------------------------------------------------------------------------------------

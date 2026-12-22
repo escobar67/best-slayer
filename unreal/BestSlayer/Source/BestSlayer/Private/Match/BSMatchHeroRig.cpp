@@ -1,5 +1,6 @@
 #include "Match/BSMatchHeroRig.h"
 
+#include "Audio/BSAudioRules.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
@@ -8,21 +9,31 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Enemies/BSEnemyBase.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "EngineGlobals.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Hero/Breche/BSBrecheComponent.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
-#include "Match/BSMatchHeroes.h"
+#include "Match/BSMatchPlayerController.h"
 #include "Presentation/BSPresentationData.h"
 #include "Progression/BSItemCatalog.h"
+#include "Waves/BSMatchFeed.h"
+
+namespace
+{
+	/** Plan du héros à terre (s). */
+	constexpr float MatchDownShotS = 2.6f;
+}
 
 UBSMatchHeroRig::UBSMatchHeroRig()
 {
@@ -101,12 +112,15 @@ void UBSMatchHeroRig::BeginPlay()
 	{
 		CameraData = Data->GetData().Camera;
 	}
+	TArray<FString> Errors;
+	bHaptics = BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), FeedbackJson, Errors) && Haptics.Load(FeedbackJson, Errors);
+	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("Vibrations : %s"), *Error); }
+	Eye = Hero->FindComponentByClass<UCameraComponent>();
 	if (!bOwnsCamera)
 	{
 		return;
 	}
 	Arm = Hero->FindComponentByClass<USpringArmComponent>();
-	Eye = Hero->FindComponentByClass<UCameraComponent>();
 	if (USpringArmComponent* A = Arm.Get())
 	{
 		const float HalfHeight = Hero->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
@@ -142,7 +156,11 @@ void UBSMatchHeroRig::WithKit(TFn&& Fn) const
 
 void UBSMatchHeroRig::PressAttack()
 {
-	if (!bInputLocked) { WithKit([](auto& K) { K.PressAttack(); }); }
+	if (!bInputLocked)
+	{
+		NoteAttack();
+		WithKit([](auto& K) { K.PressAttack(); });
+	}
 }
 
 void UBSMatchHeroRig::PressDash()
@@ -258,6 +276,22 @@ float UBSMatchHeroRig::GetUltimate() const
 	return -1.f;
 }
 
+float UBSMatchHeroRig::GetReachM() const
+{
+	if (const UBSSevereKitComponent* S = Severe.Get()) { return S->GetKit().GetConfig().Range; }
+	if (const UBSDemain9KitComponent* D = Demain9.Get()) { return D->GetKit().GetConfig().Range; }
+	if (const UBSBrecheComponent* B = Breche.Get()) { return B->GetKit().GetConfig().Range; }
+	if (const UBSHeroCombatComponent* F = Fantassin.Get()) { return F->GetCombat().SwordReach(); }
+	return 0.f;
+}
+
+void UBSMatchHeroRig::NoteAttack() { LastAttackAt = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0; }
+
+float UBSMatchHeroRig::SinceAttack() const
+{
+	return GetWorld() ? static_cast<float>(GetWorld()->GetTimeSeconds() - LastAttackAt) : 100.f;
+}
+
 int32 UBSMatchHeroRig::TakeDamageDealt()
 {
 	const int32 Out = DamageDealt;
@@ -289,25 +323,134 @@ namespace
 	}
 }
 
+void UBSMatchHeroRig::NoteDealt(const FString& Tag, int32 Damage)
+{
+	DamageDealt += Damage;
+	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NoteDealt(Tag, Damage); }
+}
+
+void UBSMatchHeroRig::PlayImpact(const FBSMatchHit& Hit)
+{
+	AActor* Target = Hit.Target.Get();
+	UBSAudioSubsystem* Audio = GetWorld() ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	if (Hit.Damage <= 0 || !Target || !Audio)
+	{
+		return;
+	}
+	constexpr int32 LoudPerFrame = 3;
+	if (ImpactFrame != GFrameCounter)
+	{
+		ImpactFrame = GFrameCounter;
+		ImpactCount = 0;
+	}
+	if (++ImpactCount > LoudPerFrame)
+	{
+		return;
+	}
+	const FVector At = Target->GetActorLocation();
+	if (Hit.bCrit) { PlaySound(TEXT("hero.crit"), At); }
+	if (const ABSBossBase* Struck = Cast<ABSBossBase>(Target))
+	{
+		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Boss, Struck->BossId.ToString(), false, true, Hit.Damage, ImpactLayers);
+	}
+	else if (const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Target))
+	{
+		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Enemy, Foe->EnemyId.ToString(), false, true, Hit.Damage, ImpactLayers);
+	}
+	else
+	{
+		return;
+	}
+	for (const FString& Layer : ImpactLayers) { Audio->PlayEvent(Layer, At); }
+}
+
+void UBSMatchHeroRig::Rumble(const TCHAR* ShakeKey)
+{
+	RumbleBy(FeedbackJson.NumberOr(FString(TEXT("shake.")) + ShakeKey, 0.f));
+}
+
+void UBSMatchHeroRig::RumbleBy(float Trauma)
+{
+	ABSMatchPlayerController* PC = Body.IsValid() ? Cast<ABSMatchPlayerController>(Body->GetController()) : nullptr;
+	if (!bHaptics || !PC || !PC->IsOnGamepad())
+	{
+		return;
+	}
+	const FBSVfxHaptics::FPulse Pulse = Haptics.Request(GetWorld()->GetRealTimeSeconds(), Trauma, 1.f);
+	if (!Pulse.IsPlayed())
+	{
+		return;
+	}
+	// Moteur lourd à gauche, léger à droite
+	if (Pulse.Strong > 0.f) { PC->PlayDynamicForceFeedback(Pulse.Strong, Pulse.DurationS, true, false, false, false); }
+	if (Pulse.Weak > 0.f) { PC->PlayDynamicForceFeedback(Pulse.Weak, Pulse.DurationS, false, false, false, true); }
+}
+
+void UBSMatchHeroRig::RumbleHit(FName Tag, bool bCrit)
+{
+	Rumble(Tag == TEXT("finisher") ? TEXT("finisher") : (bCrit ? TEXT("crit") : TEXT("hit")));
+}
+
+void UBSMatchHeroRig::SetReduceMotion(bool bOn)
+{
+	// Un seul réglage par kit, lu aussi par UBSBossStage pour les secousses des boss
+	bCalm = bOn;
+	WithKit([bOn](auto& K) { K.ScreenShakeSetting = bOn ? 0.2f : 1.f; });
+}
+
+void UBSMatchHeroRig::HandleBossShake(float Trauma)
+{
+	RumbleBy(Trauma);
+}
+
+void UBSMatchHeroRig::WatchUltimate()
+{
+	// Jauge pleine puis vidée : l'ultime vient de partir, quel que soit le kit
+	const float Now = GetUltimate();
+	if (SeenUltimate >= 0.f && SeenUltimate < 1.f && Now >= 1.f)
+	{
+		// Pleine : la manette et l'oreille le disent, l'œil reste au combat
+		Rumble(TEXT("crit"));
+		if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayEvent(TEXT("rarity_flash"), FVector::ZeroVector, false); }
+	}
+	if (SeenUltimate >= 1.f && Now >= 0.f && Now < 0.5f && !IsDead()) { Rumble(TEXT("ultimate")); }
+	SeenUltimate = Now;
+}
+
 void UBSMatchHeroRig::HandleRosterHit(const FBSRosterHitInfo& Hit)
 {
-	DamageDealt += Hit.FinalDamage;
-	OnHit.Broadcast(MatchHitOf(Hit));
+	const FBSMatchHit Landed = MatchHitOf(Hit);
+	NoteDealt(Hit.Tag.ToString(), Hit.FinalDamage);
+	PlayImpact(Landed);
+	if (Hit.FinalDamage > 0) { RumbleHit(Hit.Tag, Hit.bCrit); }
+	OnHit.Broadcast(Landed);
 }
 
 void UBSMatchHeroRig::HandleDemain9Hit(const FBSDemain9HitInfo& Hit)
 {
-	DamageDealt += Hit.FinalDamage;
-	OnHit.Broadcast(MatchHitOf(Hit));
+	const FBSMatchHit Landed = MatchHitOf(Hit);
+	NoteDealt(Hit.Tag.ToString(), Hit.FinalDamage);
+	PlayImpact(Landed);
+	if (Hit.FinalDamage > 0) { RumbleHit(Hit.Tag, Hit.bCrit); }
+	OnHit.Broadcast(Landed);
 }
 
 void UBSMatchHeroRig::HandleBrecheHit(const FBSBrecheHitInfo& Hit)
 {
-	DamageDealt += Hit.FinalDamage;
-	OnHit.Broadcast(MatchHitOf(Hit));
+	const FBSMatchHit Landed = MatchHitOf(Hit);
+	NoteDealt(Hit.Tag.ToString(), Hit.FinalDamage);
+	PlayImpact(Landed);
+	if (Hit.FinalDamage > 0) { RumbleHit(Hit.Tag, Hit.bCrit); }
+	OnHit.Broadcast(Landed);
 }
 
-void UBSMatchHeroRig::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage) { DamageDealt += FinalDamage; }
+void UBSMatchHeroRig::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage)
+{
+	// Ses sons d'impact viennent déjà de UBSAudioSubsystem
+	const FString Tag = BSMatchPlay::HitTag(Packet.Tag);
+	NoteDealt(Tag, FinalDamage);
+	if (FinalDamage > 0) { RumbleHit(FName(*Tag), Packet.bCrit); }
+}
 
 void UBSMatchHeroRig::PlaySound(FName Event, const FVector& At) const
 {
@@ -319,7 +462,11 @@ void UBSMatchHeroRig::PlaySound(FName Event, const FVector& At) const
 
 void UBSMatchHeroRig::HandleSevereEvent(const FBSSevereEventInfo& Info)
 {
-	if (Info.Kind == EBSSevereEventKind::Sound) { PlaySound(Info.Name, Info.Location); }
+	if (Info.Kind == EBSSevereEventKind::Sound)
+	{
+		if (Info.Name.ToString().Contains(TEXT("swing"))) { NoteAttack(); }
+		PlaySound(Info.Name, Info.Location);
+	}
 }
 
 void UBSMatchHeroRig::HandleDemain9Event(const FBSDemain9EventInfo& Info)
@@ -327,13 +474,18 @@ void UBSMatchHeroRig::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 	PlaySound(Info.SoundEvent, GetOwner()->GetActorLocation());
 	if (Info.Kind == EBSDemain9EventKind::SwingActive && Info.ActiveIndex == 0 && !Info.bDisc)
 	{
+		NoteAttack();
 		OnSwing.Broadcast(Info.Direction, Info.ReachCm, Info.HalfAngleDeg, Info.Step);
 	}
 }
 
 void UBSMatchHeroRig::HandleBrecheEvent(const FBSBrecheEventInfo& Info)
 {
-	if (Info.Kind == EBSBrecheEventKind::Sound) { PlaySound(Info.Name, Info.From); }
+	if (Info.Kind == EBSBrecheEventKind::Sound)
+	{
+		if (Info.Name.ToString().Contains(TEXT("swing"))) { NoteAttack(); }
+		PlaySound(Info.Name, Info.From);
+	}
 }
 
 void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Source, const FVector& From)
@@ -346,6 +498,7 @@ void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Sour
 		return;
 	}
 	if (bSounds) { PlaySound(TEXT("hero.hurt"), GetOwner()->GetActorLocation()); }
+	Rumble(TEXT("hurt"));
 	OnHurt.Broadcast(Source ? Source->GetActorLocation() : From);
 }
 
@@ -380,14 +533,43 @@ void UBSMatchHeroRig::Respawn(const FVector& Location, float InvulnerabilityS, f
 		else if (UBSBrecheComponent* B = Breche.Get()) { B->ResetBreche(InvulnerabilityS, HealthRatio); }
 		else if (UBSHeroCombatComponent* F = Fantassin.Get()) 
 		{
-			F->ResetCombat(); // PV pleins : son combat n'accepte pas encore de part des PV
-			if (ABSMatchFantassin* Self = Cast<ABSMatchFantassin>(Hero)) { Self->Protect(InvulnerabilityS); }
+			F->ResetCombat(HealthRatio, InvulnerabilityS);
 		}
 	}
 	LastHealth = -1.f;
 }
 
-bool UBSMatchHeroRig::AcceptsStats() const { return Severe.IsValid() || Demain9.IsValid(); }
+void UBSMatchHeroRig::SeatFantassinStats()
+{
+	const UBSHeroCombatComponent* F = Fantassin.Get();
+	if (!F || FantassinStats.All().Num() > 0 || !F->IsConfigured())
+	{
+		return;
+	}
+	FBSFlatJson Json;
+	TArray<FString> Errors;
+	if (!BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), Json, Errors))
+	{
+		for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("Stats du Fantassin : %s"), *Error); }
+	}
+	FantassinBase = F->GetCombat().GetConfig();
+	FantassinStats.LoadCatalog(Json);
+	BSMatchPlay::SeatFantassin(FantassinStats, FantassinBase);
+}
+
+void UBSMatchHeroRig::ApplyFantassinStats()
+{
+	// Une fois par image au plus : retirer puis reposer un bonus de PV max ne doit rien coûter
+	UBSHeroCombatComponent* F = Fantassin.Get();
+	if (!F || !bFantassinDirty)
+	{
+		return;
+	}
+	bFantassinDirty = false;
+	const FBSCombatConfig Tuned = BSMatchPlay::TuneFantassin(FantassinBase, FantassinStats);
+	F->RetuneConfig(Tuned);
+	if (Body.IsValid()) { Body->GetCharacterMovement()->GravityScale = Tuned.GravityMultiplier; }
+}
 
 bool UBSMatchHeroRig::AddModifier(const FString& Stat, EBSStatLayer Layer, float Value, const FString& Source)
 {
@@ -399,22 +581,40 @@ bool UBSMatchHeroRig::AddModifier(const FString& Stat, EBSStatLayer Layer, float
 	{
 		return D->AddStatModifier(FName(*Stat), static_cast<EBSDemain9StatLayer>(static_cast<uint8>(Layer)), Value, FName(*Source));
 	}
-	return false;
+	if (UBSBrecheComponent* B = Breche.Get())
+	{
+		return B->AddStatModifier(Stat, Layer, Value, Source);
+	}
+	SeatFantassinStats();
+	const bool bKnown = FantassinStats.AddModifier(Stat, Layer, Value, Source);
+	bFantassinDirty |= bKnown;
+	return bKnown;
 }
 
 void UBSMatchHeroRig::RemoveModifiers(const FString& Source)
 {
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->RemoveStatSource(Source); }
 	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->RemoveAugmentSource(FName(*Source)); }
+	if (UBSBrecheComponent* B = Breche.Get()) { B->RemoveStatSource(Source); }
+	if (Fantassin.IsValid())
+	{
+		FantassinStats.RemoveSource(Source);
+		bFantassinDirty = true;
+	}
 }
 
 void UBSMatchHeroRig::SyncStats(const FBSHeroStats& Wanted)
 {
-	if (!AcceptsStats() || !IsReady())
+	if (!IsReady())
 	{
 		return;
 	}
-	const TArray<FBSMatchStatMod> Mods = BSMatchPlay::ModsOf(Wanted);
+	TArray<FBSMatchStatMod> Mods = BSMatchPlay::ModsOf(Wanted);
+	if (Breche.IsValid())
+	{
+		// Son kit lit lui-même les objets (TakeItem) : ne pas compter leurs stats deux fois
+		Mods.RemoveAll([](const FBSMatchStatMod& M) { return M.Source.StartsWith(TEXT("item:")); });
+	}
 	const FBSMatchStatPlan Plan = BSMatchPlay::PlanStats(Synced, Mods);
 	if (Plan.IsEmpty())
 	{
@@ -504,7 +704,9 @@ void UBSMatchHeroRig::TickCamera(float Dt)
 	const FVector At = Body->GetActorLocation();
 	const float FeetZ = static_cast<float>(At.Z) - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	BossCamera.Update(GetWorld(), At, FeetZ, Cam, Body->GetControlRotation().GetNormalized().Pitch, VerticalDeg, CameraData, Dt);
-	Boom->TargetArmLength = BossCamera.ArmLengthCm(CameraData) + CastArmCm;
+	const float EndPull = bEndShot && !bCalm ? 1.f + 0.45f * FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(EndShotS / 3.f, 0.f, 1.f), 2.f) : 1.f;
+	const float DownPull = 1.f + 0.6f * FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(DownS / MatchDownShotS, 0.f, 1.f), 2.f);
+	Boom->TargetArmLength = (BossCamera.ArmLengthCm(CameraData) + CastArmCm) * EndPull * DownPull;
 	// Secousse et coup de caméra : cm dans le repère de l'image et roulis ; jamais figés par le gel d'image
 	const FVector Feedback = CameraFeedback(Cam->GetComponentRotation());
 	Cam->SetRelativeLocationAndRotation(FVector(0.f, Feedback.X, Feedback.Y), FRotator(BossCamera.GetTiltDeg(), 0.f, Feedback.Z));
@@ -525,15 +727,72 @@ void UBSMatchHeroRig::TickCamera(float Dt)
 	Cam->SetFieldOfView(FMath::RadiansToDegrees(2.f * FMath::Atan(FMath::Tan(Vertical * 0.5f) * Aspect)));
 }
 
+void UBSMatchHeroRig::StartEndShot(AActor* Focus)
+{
+	bEndShot = true;
+	EndShotS = 0.f;
+	EndShotAt = GetWorld()->GetRealTimeSeconds();
+	EndFocus = Focus;
+}
+
+void UBSMatchHeroRig::TickDownShot(float Dt)
+{
+	// Héros à terre : la caméra recule et plonge sur lui, le temps du compte à rebours
+	const bool bDown = IsDead() && !bEndShot && !bCalm;
+	DownS = bDown ? DownS + Dt : 0.f;
+	AController* C = bDown && Body.IsValid() ? Body->GetController() : nullptr;
+	if (C && DownS < MatchDownShotS)
+	{
+		FRotator View = C->GetControlRotation();
+		View.Pitch = FMath::FInterpTo(FRotator::NormalizeAxis(View.Pitch), -38.f, Dt, 1.6f);
+		C->SetControlRotation(View);
+	}
+}
+
+void UBSMatchHeroRig::TickEndShot()
+{
+	// Mouvements réduits : le plan de fin reste celui du dernier coup
+	AController* C = bEndShot && !bCalm && Body.IsValid() ? Body->GetController() : nullptr;
+	if (!C)
+	{
+		return;
+	}
+	// Temps réel : le ralenti de la fin ne ralentit pas la caméra
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	const float Real = FMath::Clamp(static_cast<float>(Now - EndShotAt), 0.f, 0.1f);
+	EndShotAt = Now;
+	EndShotS += Real;
+	FRotator View = C->GetControlRotation();
+	const AActor* Focus = EndFocus.Get();
+	if (Focus && EndShotS < 1.6f)
+	{
+		const float Yaw = (Focus->GetActorLocation() - Body->GetActorLocation()).Rotation().Yaw;
+		View.Yaw = FMath::RInterpTo(FRotator(0.f, View.Yaw, 0.f), FRotator(0.f, Yaw, 0.f), Real, 3.f).Yaw;
+	}
+	else
+	{
+		View.Yaw = FRotator::NormalizeAxis(View.Yaw + 5.f * Real);
+	}
+	View.Pitch = FMath::FInterpTo(FRotator::NormalizeAxis(View.Pitch), -14.f, Real, 1.2f);
+	C->SetControlRotation(View);
+}
+
 void UBSMatchHeroRig::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	const float Health = GetHealth();
+	const float MaxHealth = GetMaxHealth();
 	if (LastHealth >= 0.f && Health < LastHealth)
 	{
-		HealthLost += LastHealth - Health;
+		// Un pacte qui baisse les PV max ne compte pas comme un coup reçu
+		HealthLost += FMath::Max(LastHealth - Health - FMath::Max(LastMaxHealth - MaxHealth, 0.f), 0.f);
 	}
 	LastHealth = Health;
+	LastMaxHealth = MaxHealth;
+	ApplyFantassinStats();
+	WatchUltimate();
+	TickEndShot();
+	TickDownShot(DeltaTime);
 	if (bOwnsCamera)
 	{
 		TickCamera(DeltaTime);

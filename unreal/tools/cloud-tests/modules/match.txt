@@ -11,3 +11,5 @@ Private/Tests/BSMatchTest.cpp
 Private/Hero/Common/BSHeroStats.cpp
 Private/Match/BSMatchPlay.cpp
 Private/Tests/BSMatchPlayTest.cpp
+Private/Match/BSMatchPilotBrain.cpp
+Private/Tests/BSMatchPilotTest.cpp

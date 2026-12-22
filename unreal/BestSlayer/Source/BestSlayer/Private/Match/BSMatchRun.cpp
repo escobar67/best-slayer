@@ -356,6 +356,12 @@ FString FBSMatchRun::Prompt(int32 Slot) const
 	return Rift.IsPortalOpen() && Touches(Hero->Pos, Rift.PortalPos(), PoiRadius) ? Rift.Prompt() : FString();
 }
 
+bool FBSMatchRun::PromptActs(int32 Slot) const
+{
+	const FBSEventHero* Hero = FindHero(Slot);
+	return Hero && (!Events.HasPoi() || !Touches(Hero->Pos, Events.PoiPos(), PoiRadius) || Events.PromptActs(*Hero));
+}
+
 FString FBSMatchRun::BuyFromMerchant(int32 Slot, int32 Index)
 {
 	const FBSEventHero* Hero = FindHero(Slot);

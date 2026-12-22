@@ -14,6 +14,7 @@
 #include "Presentation/BSCombatFx.h"
 #include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSVfxWorld.h"
 
 namespace
 {
@@ -152,9 +153,9 @@ void ABSMatchFx::ShowHit(const FBSMatchHit& Hit)
 
 void ABSMatchFx::ShowSwing(const FVector& Dir, float ReachCm, float HalfAngleDeg, int32 Step)
 {
-	if (!Rig.IsValid())
+	if (!Rig.IsValid() || ABSVfxWorld::Find(this))
 	{
-		return;
+		return; // ABSVfxWorld trace déjà la lame des kits
 	}
 	const bool bFinisher = Step >= 2;
 	const bool bEven = Step % 2 == 0;

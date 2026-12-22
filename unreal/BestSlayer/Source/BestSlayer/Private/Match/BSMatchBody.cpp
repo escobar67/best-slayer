@@ -57,6 +57,11 @@ void UBSMatchBody::BeginPlay()
 	}
 }
 
+void UBSMatchBody::Vanish()
+{
+	if (Pivot) { Pivot->SetVisibility(false, true); }
+}
+
 void UBSMatchBody::BuildSilhouette()
 {
 	ACharacter* Body = Cast<ACharacter>(GetOwner());
@@ -135,6 +140,22 @@ void UBSMatchBody::BuildSilhouette()
 			Put(EForm::Cylinder, FVector(-10, 210 * Side, 470), FVector(230, 230, 16), MatchSteel, 0.f, FRotator(0, 0, 90));
 			Put(EForm::Cube, FVector(60, 222 * Side, 260), FVector(110, 84, 240), MatchDark, 0.f, FRotator(-16, 0, 0));
 		}
+	}
+	else if (BodyId == TEXT("astrarique"))
+	{
+		// Longue robe qui flotte, bras ouverts, couronne d'aiguilles et cœur d'astre éteint
+		const FLinearColor Night(0.035f, 0.03f, 0.075f);
+		const FLinearColor Astral(0.42f, 0.13f, 1.f);
+		Put(EForm::Cone, FVector(0, 0, 200), FVector(250, 250, 360), Night);
+		Put(EForm::Cylinder, FVector(0, 0, 390), FVector(90, 130, 130), Night);
+		Put(EForm::Sphere, FVector(44, 0, 400), FVector(44, 44, 60), Astral, 12.f);
+		Put(EForm::Sphere, FVector(6, 0, 494), FVector(58, 54, 74), MatchPale);
+		for (const float Side : {-1.f, 1.f})
+		{
+			Put(EForm::Cube, FVector(16, 130 * Side, 400), FVector(26, 190, 30), Night, 0.f, FRotator(0, 0, 18 * Side));
+			Put(EForm::Cone, FVector(-8, 46 * Side, 560), FVector(12, 12, 110), MatchSteel, 0.f, FRotator(0, 0, -24 * Side));
+		}
+		Put(EForm::Cone, FVector(-8, 0, 580), FVector(14, 14, 140), MatchSteel);
 	}
 }
 

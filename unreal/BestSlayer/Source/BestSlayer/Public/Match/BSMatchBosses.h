@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Bosses/Astrarique/BSPlayAstrarique.h"
 #include "Bosses/BSCrapaud.h"
 #include "Bosses/BSCrapaudEgg.h"
 #include "Bosses/BSRecycleur.h"
@@ -57,6 +58,19 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+};
+
+UCLASS()
+class BESTSLAYER_API ABSMatchAstrarique : public ABSPlayAstrarique
+{
+	GENERATED_BODY()
+public:
+	ABSMatchAstrarique();
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSMatchBody> Stand;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void OnShattered() override;
 };
 
 /** Œuf de la Couvée visible : coque vert acide qui gigote de plus en plus avant d'éclore. */

@@ -11,8 +11,21 @@ namespace
 	using MatchForm = BSMatchShapes::EForm;
 	const FLinearColor MatchRift = FLinearColor(FColor(164, 92, 255));  // #a45cff, la Faille
 	const FLinearColor MatchGold = FLinearColor(FColor(255, 201, 60));  // #ffc93c, les récompenses
+	const FLinearColor MatchLast = FLinearColor(FColor(255, 233, 196)); // #ffe9c4, dernier ennemi d'une vague (feedback.json)
 	const FLinearColor MatchCold = FLinearColor(FColor(158, 198, 206)); // acier froid du HUD
 	const FLinearColor MatchStone(0.03f, 0.032f, 0.038f);
+	const FLinearColor MatchWood(0.055f, 0.036f, 0.022f);
+	const FLinearColor MatchIron(0.045f, 0.043f, 0.042f);
+	const FLinearColor MatchCloth(0.10f, 0.052f, 0.028f);
+	/** Retour du héros : durée du trait de lumière (s). */
+	constexpr float MatchReturnBeamS = 0.9f;
+	/** Lames de lumière du rideau d'une porte. */
+	constexpr int32 MatchCurtainBlades = 9;
+	/** Intensités des repères ramenées sous le blanc : le code couleur doit survivre au bloom. */
+	constexpr float MatchGlowK = 0.42f;
+	/** Pièces de la cassure de la Faille Instable, posées avant son trait vers le ciel. */
+	constexpr int32 MatchBreachSlit = 3;
+	const FLinearColor MatchRiftCore(0.92f, 0.84f, 1.f);
 }
 
 ABSMatchMarker::ABSMatchMarker()
@@ -28,7 +41,7 @@ ABSMatchMarker::ABSMatchMarker()
 	Light->SetCastShadows(false);
 }
 
-ABSMatchMarker* ABSMatchMarker::Drop(UWorld& World, EBSMatchMark InKind, const FVector& Feet, float YawDeg, float InLife, bool bRift)
+ABSMatchMarker* ABSMatchMarker::Drop(UWorld& World, EBSMatchMark InKind, const FVector& Feet, float YawDeg, float InLife, bool bRift, float Scale)
 {
 	const FTransform Xf(FRotator(0.f, YawDeg, 0.f), Feet);
 	ABSMatchMarker* Mark = World.SpawnActorDeferred<ABSMatchMarker>(ABSMatchMarker::StaticClass(), Xf, nullptr, nullptr,
@@ -39,6 +52,7 @@ ABSMatchMarker* ABSMatchMarker::Drop(UWorld& World, EBSMatchMark InKind, const F
 	}
 	Mark->Kind = InKind;
 	Mark->Life = InLife;
+	Mark->SizeK = FMath::Max(Scale, 0.1f);
 	Mark->FinishSpawning(Xf);
 	Mark->Color = bRift ? MatchRift : MatchCold;
 	Mark->Build();
@@ -47,12 +61,37 @@ ABSMatchMarker* ABSMatchMarker::Drop(UWorld& World, EBSMatchMark InKind, const F
 
 UStaticMeshComponent* ABSMatchMarker::Put(int32 Form, const FVector& At, const FVector& Size, const FRotator& Turn, const FLinearColor& InColor, float Glow)
 {
-	UStaticMeshComponent* Mesh = BSMatchShapes::Add(*this, Base, static_cast<MatchForm>(Form), At, Size, Turn, InColor, Glow);
+	UStaticMeshComponent* Mesh = BSMatchShapes::Add(*this, Base, static_cast<MatchForm>(Form), At, Size, Turn, InColor, Glow * MatchGlowK);
 	if (Glow > 0.f)
 	{
 		Glowing.Add(Mesh);
+		Shades.Add({InColor, Glow});
 	}
 	return Mesh;
+}
+
+void ABSMatchMarker::PutBeam(float FromZ)
+{
+	constexpr float HighCm = 1500.f;
+	const FVector Middle(0.f, 0.f, FromZ + HighCm * 0.5f);
+	Put(static_cast<int32>(MatchForm::Cylinder), Middle, FVector(46, 46, HighCm), FRotator::ZeroRotator, Color, 1.6f);
+	Put(static_cast<int32>(MatchForm::Cylinder), Middle, FVector(10, 10, HighCm), FRotator::ZeroRotator, FMath::Lerp(Color, FLinearColor::White, 0.35f), 7.f);
+}
+
+void ABSMatchMarker::SpreadCurtain()
+{
+	const float K = FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(Opening, 0.f, 1.f), 2.f);
+	for (int32 i = 0; i < Curtain.Num(); ++i)
+	{
+		// De −1 à 1 ; les lames du bord restent les plus hautes, comme un rideau tiré
+		const float Way = static_cast<float>(i) / static_cast<float>(MatchCurtainBlades - 1) * 2.f - 1.f;
+		const float Side = Way < 0.f ? -1.f : 1.f;
+		const float Y = Way * 7.f + Side * FMath::Pow(FMath::Abs(Way), 0.55f) * 132.f * K;
+		const float Sway = FMath::Sin(Age * (1.3f + 0.21f * i) + 1.9f * i);
+		const float High = FMath::Lerp(150.f + 14.f * Sway, 190.f + 90.f * FMath::Abs(Way) + 12.f * Sway, K);
+		Curtain[i]->SetRelativeLocation(FVector(0.f, Y + 3.f * Sway * K, High * 0.5f + 6.f));
+		BSMatchShapes::Resize(Curtain[i], FVector(3.f, FMath::Lerp(4.f, 9.f, K), High));
+	}
 }
 
 void ABSMatchMarker::Build()
@@ -64,13 +103,14 @@ void ABSMatchMarker::Build()
 		Color = MatchRift;
 		// Fente dressée et penchée, encadrée d'éclats de pierre arrachés
 		Put(Form(MatchForm::Sphere), FVector(0, 0, 190), FVector(26, 96, 330), FRotator(0, 0, 7), Color, 9.f);
-		Put(Form(MatchForm::Sphere), FVector(2, 0, 190), FVector(28, 40, 270), FRotator(0, 0, 7), FLinearColor(0.92f, 0.84f, 1.f), 22.f);
+		Put(Form(MatchForm::Sphere), FVector(2, 0, 190), FVector(28, 40, 270), FRotator(0, 0, 7), MatchRiftCore, 18.f);
 		for (int32 i = 0; i < 6; ++i)
 		{
 			const float Side = i % 2 == 0 ? 1.f : -1.f;
 			const float High = 50.f + 62.f * static_cast<float>(i / 2);
 			Put(Form(MatchForm::Cone), FVector(-10.f, Side * (92.f + 9.f * i), High), FVector(38, 38, 96), FRotator(0, 0, Side * (150.f - 22.f * i)), MatchStone, 0.f);
 		}
+		PutBeam(470.f);
 		Light->SetRelativeLocation(FVector(60, 0, 190));
 		break;
 	case EBSMatchMark::Chest:
@@ -84,41 +124,168 @@ void ABSMatchMarker::Build()
 	case EBSMatchMark::Spawn:
 		// Acier froid ; violet pour une vague de Faille seulement (couleur posée par Drop)
 		// Trois éclats inégaux : hauteur réglée par Tick selon le temps qui reste
-		Put(Form(MatchForm::Cone), FVector(0, 0, 0), FVector(26, 26, 150), FRotator(4, 0, -5), Color, 9.f);
-		Put(Form(MatchForm::Cone), FVector(24, 26, 0), FVector(17, 17, 92), FRotator(-9, 0, 11), Color, 7.f);
-		Put(Form(MatchForm::Cone), FVector(-22, -24, 0), FVector(15, 15, 70), FRotator(10, 0, -14), Color, 7.f);
+		Put(Form(MatchForm::Cone), FVector(0, 0, 75), FVector(26, 26, 150), FRotator(4, 0, -5), Color, 9.f);
+		Put(Form(MatchForm::Cone), FVector(24, 26, 46), FVector(17, 17, 92), FRotator(-9, 0, 11), Color, 7.f);
+		Put(Form(MatchForm::Cone), FVector(-22, -24, 35), FVector(15, 15, 70), FRotator(10, 0, -14), Color, 7.f);
 		Light->SetRelativeLocation(FVector(0, 0, 70));
 		break;
 	case EBSMatchMark::Gate:
 		Color = MatchCold;
 		for (const float Side : {-1.f, 1.f})
 		{
-			Put(Form(MatchForm::Cube), FVector(0, 170 * Side, 150), FVector(46, 46, 300), FRotator::ZeroRotator, MatchStone, 0.f);
-			Put(Form(MatchForm::Cube), FVector(24, 170 * Side, 150), FVector(5, 12, 250), FRotator::ZeroRotator, Color, 6.f);
+			// Montants à redans, trait de lumière sur les deux faces : la porte se lit de l'arène comme de l'extérieur
+			Put(Form(MatchForm::Cube), FVector(0, 176 * Side, 20), FVector(86, 78, 40), FRotator::ZeroRotator, MatchStone, 0.f);
+			Put(Form(MatchForm::Cube), FVector(0, 176 * Side, 160), FVector(50, 48, 320), FRotator::ZeroRotator, MatchStone, 0.f);
+			Put(Form(MatchForm::Cone), FVector(0, 192 * Side, 392), FVector(40, 40, 120), FRotator(0, 0, 9 * Side), MatchStone, 0.f);
+			for (const float Face : {-1.f, 1.f})
+			{
+				Put(Form(MatchForm::Cube), FVector(26 * Face, 172 * Side, 168), FVector(5, 11, 236), FRotator::ZeroRotator, Color, 6.f);
+			}
 		}
+		// Linteau brisé au milieu, sa clé descend dans l'ouverture
+		for (const float Side : {-1.f, 1.f})
+		{
+			Put(Form(MatchForm::Cube), FVector(0, 88 * Side, 338), FVector(58, 190, 34), FRotator(0, 0, 5 * Side), MatchStone, 0.f);
+		}
+		Put(Form(MatchForm::Cube), FVector(0, 0, 334), FVector(66, 46, 62), FRotator(0, 0, 45), MatchIron, 0.f);
+		for (int32 i = 0; i < MatchCurtainBlades; ++i)
+		{
+			Curtain.Add(Put(Form(MatchForm::Cube), FVector::ZeroVector, FVector(3, 5, 200), FRotator::ZeroRotator, Color, 6.f));
+		}
+		SpreadCurtain();
 		Light->SetRelativeLocation(FVector(110, 0, 170));
 		break;
-	default:
+	case EBSMatchMark::Altar:
 		Color = MatchCold;
-		// Obélisque sombre veiné de lumière, et son trait vers le ciel : visible par-dessus la mêlée
-		Put(Form(MatchForm::Cube), FVector(0, 0, 14), FVector(104, 104, 28), FRotator(0, 45, 0), MatchStone, 0.f);
-		Put(Form(MatchForm::Cube), FVector(0, 0, 120), FVector(46, 46, 190), FRotator(0, 0, 0), MatchStone, 0.f);
-		Put(Form(MatchForm::Cone), FVector(0, 0, 236), FVector(60, 60, 44), FRotator(0, 45, 0), MatchStone, 0.f);
-		Put(Form(MatchForm::Cube), FVector(0, 0, 124), FVector(49, 5, 150), FRotator::ZeroRotator, Color, 12.f);
-		Put(Form(MatchForm::Cube), FVector(0, 0, 124), FVector(5, 49, 150), FRotator::ZeroRotator, Color, 12.f);
-		Put(Form(MatchForm::Cylinder), FVector(0, 0, 900), FVector(7, 7, 1280), FRotator::ZeroRotator, Color, 3.f);
-		Light->SetRelativeLocation(FVector(0, 0, 200));
+		Put(Form(MatchForm::Cube), FVector(0, 0, 9), FVector(190, 250, 18), FRotator::ZeroRotator, MatchStone, 0.f);
+		Put(Form(MatchForm::Cube), FVector(0, 0, 26), FVector(140, 200, 18), FRotator::ZeroRotator, MatchStone, 0.f);
+		Put(Form(MatchForm::Cube), FVector(0, 0, 68), FVector(62, 110, 72), FRotator::ZeroRotator, MatchStone, 0.f);
+		Put(Form(MatchForm::Cube), FVector(0, 0, 110), FVector(88, 150, 14), FRotator::ZeroRotator, MatchStone, 0.f);
+		Put(Form(MatchForm::Cube), FVector(45, 0, 110), FVector(3, 134, 4), FRotator::ZeroRotator, Color, 12.f);
+		for (const float Side : {-1.f, 1.f})
+		{
+			// Cornes : deux tronçons qui se referment au-dessus de la dalle
+			Put(Form(MatchForm::Cube), FVector(-22, 104 * Side, 110), FVector(30, 30, 200), FRotator(0, 0, 6 * Side), MatchStone, 0.f);
+			Put(Form(MatchForm::Cone), FVector(-22, 82 * Side, 262), FVector(30, 30, 130), FRotator(0, 0, -26 * Side), MatchStone, 0.f);
+			Put(Form(MatchForm::Cube), FVector(-5, 104 * Side, 110), FVector(4, 6, 150), FRotator(0, 0, 6 * Side), Color, 9.f);
+		}
+		FloatZ = 176.f;
+		Floating = Put(Form(MatchForm::Cube), FVector(0, 0, FloatZ), FVector(26, 26, 26), FRotator(45, 0, 35), Color, 18.f);
+		PutBeam();
+		Light->SetRelativeLocation(FVector(50, 0, 180));
+		break;
+	case EBSMatchMark::Merchant:
+	{
+		Color = MatchGold;
+		Put(Form(MatchForm::Cube), FVector(20, 0, 44), FVector(66, 220, 88), FRotator::ZeroRotator, MatchWood, 0.f);
+		Put(Form(MatchForm::Cube), FVector(22, 0, 92), FVector(84, 244, 8), FRotator::ZeroRotator, MatchIron, 0.f);
+		for (const float Side : {-1.f, 1.f})
+		{
+			Put(Form(MatchForm::Cylinder), FVector(-60, 112 * Side, 140), FVector(9, 9, 280), FRotator::ZeroRotator, MatchIron, 0.f);
+			Put(Form(MatchForm::Cylinder), FVector(66, 112 * Side, 118), FVector(9, 9, 236), FRotator::ZeroRotator, MatchIron, 0.f);
+			// Lanternes pendues sous l'auvent
+			Put(Form(MatchForm::Cube), FVector(74, 92 * Side, 208), FVector(16, 16, 24), FRotator::ZeroRotator, Color, 16.f);
+		}
+		// Auvent en pans inégaux, qui descend vers le client
+		for (int32 i = 0; i < 5; ++i)
+		{
+			Put(Form(MatchForm::Cube), FVector(4, -104.f + 52.f * i, 262.f - (i % 2) * 4.f), FVector(164, 50, 5), FRotator(-17, 0, 0), i % 2 == 0 ? MatchCloth : MatchIron, 0.f);
+		}
+		// Le Marchand, tassé derrière son comptoir : manteau, tête basse et large chapeau, deux yeux qui luisent
+		Put(Form(MatchForm::Cone), FVector(-44, 6, 92), FVector(92, 104, 184), FRotator(4, 0, -3), MatchStone, 0.f);
+		Put(Form(MatchForm::Sphere), FVector(-36, 4, 160), FVector(38, 36, 42), FRotator::ZeroRotator, MatchIron, 0.f);
+		Put(Form(MatchForm::Cylinder), FVector(-34, 4, 178), FVector(84, 84, 5), FRotator(-9, 0, 5), MatchCloth, 0.f);
+		Put(Form(MatchForm::Cone), FVector(-39, 1, 203), FVector(44, 44, 52), FRotator(-9, 0, 12), MatchCloth, 0.f);
+		for (const float Side : {-1.f, 1.f})
+		{
+			Put(Form(MatchForm::Sphere), FVector(-18, 4 + 8 * Side, 163), FVector(4, 6, 4), FRotator::ZeroRotator, Color, 14.f);
+		}
+		Put(Form(MatchForm::Cube), FVector(20, -66, 106), FVector(26, 30, 20), FRotator(0, 18, 0), MatchIron, 0.f);
+		Put(Form(MatchForm::Cube), FVector(24, 4, 110), FVector(20, 20, 28), FRotator(0, -24, 0), MatchStone, 0.f);
+		Put(Form(MatchForm::Sphere), FVector(20, 68, 108), FVector(26, 26, 26), FRotator::ZeroRotator, MatchIron, 0.f);
+		Put(Form(MatchForm::Cube), FVector(-20, 166, 28), FVector(56, 60, 56), FRotator(0, 14, 0), MatchWood, 0.f);
+		Put(Form(MatchForm::Cube), FVector(-26, 162, 74), FVector(40, 42, 36), FRotator(0, -20, 0), MatchWood, 0.f);
+		PutBeam();
+		Light->SetRelativeLocation(FVector(110, 0, 190));
+		break;
+	}
+	case EBSMatchMark::Convoy:
+	{
+		Color = MatchGold;
+		// Avant vers +X ; une roue avant cassée fait piquer le plateau
+		const FRotator Lean(-5, 0, 7);
+		Put(Form(MatchForm::Cube), FVector(0, 0, 80), FVector(300, 170, 22), Lean, MatchWood, 0.f);
+		for (const float Side : {-1.f, 1.f})
+		{
+			Put(Form(MatchForm::Cube), FVector(0, 82 * Side, 112 - 10 * Side), FVector(296, 9, 44), Lean, MatchIron, 0.f);
+			for (const float End : {-1.f, 1.f})
+			{
+				const bool bBroken = Side > 0.f && End > 0.f;
+				Put(Form(MatchForm::Cylinder), FVector(102 * End, (bBroken ? 134.f : 104.f) * Side, bBroken ? 42.f : 45.f), FVector(90, 90, 16),
+					bBroken ? FRotator(0, 24, -62) : FRotator(0, 0, 90), MatchIron, 0.f);
+			}
+		}
+		Put(Form(MatchForm::Cylinder), FVector(204, 22, 58), FVector(12, 12, 130), FRotator(68, 0, 0), MatchWood, 0.f);
+		Put(Form(MatchForm::Cube), FVector(-74, -22, 136), FVector(84, 84, 74), FRotator(-5, 9, 7), MatchWood, 0.f);
+		Put(Form(MatchForm::Cube), FVector(-74, -22, 138), FVector(87, 87, 6), FRotator(-5, 9, 7), Color, 9.f);
+		Put(Form(MatchForm::Cube), FVector(24, 24, 118), FVector(72, 66, 54), FRotator(-5, -16, 7), MatchWood, 0.f);
+		Put(Form(MatchForm::Cube), FVector(24, 24, 120), FVector(75, 69, 5), FRotator(-5, -16, 7), Color, 9.f);
+		Put(Form(MatchForm::Cylinder), FVector(-140, 74, 178), FVector(7, 7, 170), FRotator(-5, 0, 7), MatchIron, 0.f);
+		Put(Form(MatchForm::Cube), FVector(-131, 86, 264), FVector(18, 18, 28), FRotator::ZeroRotator, Color, 16.f);
+		PutBeam();
+		Light->SetRelativeLocation(FVector(-100, 60, 240));
+		break;
+	}
+	case EBSMatchMark::Breach:
+		Color = MatchRift;
+		// Rocher fendu en deux, la lueur dans la cassure : pas encore ouvert, donc plus bas et plus massif que le portail
+		for (const float Side : {-1.f, 1.f})
+		{
+			Put(Form(MatchForm::Cone), FVector(0, 62 * Side, 92), FVector(118, 92, 210), FRotator(0, 0, 13 * Side), MatchStone, 0.f);
+			Put(Form(MatchForm::Cone), FVector(26, 118 * Side, 44), FVector(72, 66, 104), FRotator(-14, 0, 30 * Side), MatchStone, 0.f);
+			Put(Form(MatchForm::Cube), FVector(-34, 96 * Side, 26), FVector(74, 70, 58), FRotator(12, 30 * Side, 10 * Side), MatchStone, 0.f);
+		}
+		Put(Form(MatchForm::Cube), FVector(0, -5, 40), FVector(16, 13, 84), FRotator(0, 0, 14), Color, 14.f);
+		Put(Form(MatchForm::Cube), FVector(0, 4, 106), FVector(16, 10, 72), FRotator(0, 0, -17), Color, 14.f);
+		Put(Form(MatchForm::Cube), FVector(0, -3, 168), FVector(14, 7, 66), FRotator(0, 0, 11), Color, 14.f);
+		PutBeam();
+		Light->SetRelativeLocation(FVector(70, 0, 110));
+		break;
+	case EBSMatchMark::Finale:
+		Color = MatchLast;
+		// Gerbe d'éclats dressés, projetés vers l'extérieur
+		for (int32 i = 0; i < 9; ++i)
+		{
+			const float Turn = 40.f * static_cast<float>(i) + (i % 2) * 11.f;
+			const FVector Out = FRotator(0.f, Turn, 0.f).Vector() * (i % 3 == 0 ? 34.f : 58.f);
+			const float High = 120.f + 34.f * static_cast<float>((i * 5) % 4);
+			Put(Form(MatchForm::Cone), FVector(Out.X, Out.Y, 40.f + High * 0.4f), FVector(9, 9, High), FRotator(-34.f, Turn, 0), Color, 11.f);
+		}
+		Light->SetRelativeLocation(FVector(0, 0, 110));
+		break;
+	case EBSMatchMark::Return:
+		Color = MatchCold;
+		Put(Form(MatchForm::Cylinder), FVector(0, 0, 700), FVector(46, 46, 1400), FRotator::ZeroRotator, Color, 14.f);
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const float Turn = 90.f * static_cast<float>(i);
+			const FVector Out = FRotator(0.f, Turn, 0.f).Vector() * 74.f;
+			Put(Form(MatchForm::Cone), FVector(Out.X, Out.Y, i % 2 == 0 ? 70.f : 118.f), FVector(9, 9, 54), FRotator(0, Turn, 0), Color, 12.f);
+		}
+		Light->SetRelativeLocation(FVector(0, 0, 150));
 		break;
 	}
 	Light->SetLightColor(Color);
 	Tick(0.f);
 }
 
-void ABSMatchMarker::Tint(const FLinearColor& InColor, float Glow)
+void ABSMatchMarker::Shine(float K, int32 First, int32 Count)
 {
-	for (UStaticMeshComponent* Mesh : Glowing)
+	const int32 End = Count < 0 ? Glowing.Num() : FMath::Min(First + Count, Glowing.Num());
+	for (int32 i = First; i < End; ++i)
 	{
-		BSMatchShapes::Paint(Mesh, InColor, Glow);
+		// Jamais zéro : Paint garde alors l'ancienne intensité
+		BSMatchShapes::Paint(Glowing[i], Shades[i].Color, FMath::Max(Shades[i].Glow * MatchGlowK * K, 0.001f));
 	}
 }
 
@@ -127,6 +294,10 @@ void ABSMatchMarker::SetOpen(bool bInOpen, bool bRift)
 	bOpen = bInOpen;
 	Color = bRift ? MatchRift : MatchCold;
 	Light->SetLightColor(Color);
+	if (Kind == EBSMatchMark::Gate)
+	{
+		for (FShade& Shade : Shades) { Shade.Color = Color; }
+	}
 }
 
 void ABSMatchMarker::Leave(float FadeS)
@@ -162,24 +333,63 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 	{
 		// Montée continue jusqu'à la sortie, puis ils se dissipent en grandissant
 		const float K = Life > 0.f ? FMath::Clamp(Age / Life, 0.f, 1.f) : 1.f;
-		SetActorScale3D(FVector(FMath::Lerp(1.35f, 1.f, Fade), FMath::Lerp(1.35f, 1.f, Fade), FMath::Max((0.12f + 0.88f * K) * Fade, 0.01f)));
-		Tint(Color, (4.f + 16.f * K * K) * Fade);
+		SetActorScale3D(FVector(FMath::Lerp(1.35f, 1.f, Fade), FMath::Lerp(1.35f, 1.f, Fade), FMath::Max((0.12f + 0.88f * K) * Fade, 0.01f)) * SizeK);
+		Shine((0.45f + 1.8f * K * K) * Fade);
 		Candela = (2.f + 12.f * K) * Fade;
 		break;
 	}
 	case EBSMatchMark::Gate:
 		Opening = FMath::FInterpTo(Opening, bOpen ? 1.f : 0.f, DeltaSeconds, 5.f);
 		SetActorScale3D(FVector(1.f, 1.f, FMath::Max(Rise * Fade, 0.01f)));
-		Tint(Color, (2.f + 3.f * Pulse + 14.f * Opening) * Fade);
+		Shine((0.35f + 0.5f * Pulse + 2.3f * Opening) * Fade);
+		SpreadCurtain();
 		Candela = (4.f + 24.f * Opening) * Fade;
 		break;
+	case EBSMatchMark::Finale:
+	{
+		const float K = FMath::Clamp(Age / FMath::Max(Life, 0.1f), 0.f, 1.f);
+		if (K >= 1.f)
+		{
+			Destroy();
+			return;
+		}
+		SetActorScale3D(FVector(FMath::InterpEaseOut(0.4f, 1.9f, K, 3.f)) * SizeK);
+		Shine(FMath::Square(1.f - K));
+		Candela = 70.f * FMath::Square(1.f - K);
+		break;
+	}
+	case EBSMatchMark::Return:
+	{
+		// Le trait s'éteint vite ; les éclats tournent jusqu'à la fin de la protection, puis s'écartent
+		if (FadeLeft < 0.f && Age >= Life) { Leave(0.35f); }
+		const float Beam = FMath::Square(1.f - FMath::Clamp(Age / MatchReturnBeamS, 0.f, 1.f));
+		if (Glowing.Num() > 0) { BSMatchShapes::Resize(Glowing[0], FVector(FMath::Max(46.f * Beam, 0.1f), FMath::Max(46.f * Beam, 0.1f), 1400.f)); }
+		SetActorScale3D(FVector(FMath::Lerp(1.6f, 1.f, Fade), FMath::Lerp(1.6f, 1.f, Fade), 1.f));
+		SetActorRotation(FRotator(0.f, Age * 210.f, 0.f));
+		Shine(Fade);
+		Candela = (6.f + 60.f * Beam) * Fade;
+		break;
+	}
 	case EBSMatchMark::Rift:
+		if (Fade < 1.f) { Shine(Fade); }
 		SetActorScale3D(FVector(1.f, FMath::Max(Rise * Fade * (0.92f + 0.08f * Pulse), 0.01f), FMath::Max(Rise, 0.01f)));
 		Candela = (24.f + 14.f * Pulse) * Fade;
 		break;
 	default:
+		if (Kind == EBSMatchMark::Breach)
+		{
+			// Ouverte, la cassure s'embrase : le rocher reste le centre des coffres
+			Opening = FMath::FInterpTo(Opening, bOpen ? 1.f : 0.f, DeltaSeconds, 4.f);
+			// La fente seule : le trait vers le ciel garde sa douceur au-dessus du combat
+			if (Opening > 0.01f && Fade >= 1.f) { Shine(1.f + (0.3f + 0.35f * Pulse) * Opening, 0, MatchBreachSlit); }
+		}
+		if (Fade < 1.f) { Shine(Fade); }
+		if (Floating)
+		{
+			Floating->SetRelativeLocationAndRotation(FVector(0.f, 0.f, FloatZ + 7.f * FMath::Sin(Age * 1.7f)), FRotator(45.f, Age * 40.f, 35.f));
+		}
 		SetActorScale3D(FVector(FMath::Max(Rise * Fade, 0.01f)));
-		Candela = (8.f + 6.f * Pulse) * Fade;
+		Candela = (8.f + 6.f * Pulse + 26.f * Opening) * Fade;
 		break;
 	}
 	Light->SetIntensity(Candela);
