@@ -29,6 +29,28 @@ BS_TEST(FBSMatchPlayNamesTest, "BestSlayer.Match.PlayNames")
 	BS_PASS;
 }
 
+BS_TEST(FBSMatchPlayChoiceTest, "BestSlayer.Match.PlayChoice")
+{
+	const TArray<FString> All = BSMatchPlay::Heroes();
+	BS_EQ("quatre héros", All.Num(), 4);
+	BS_TRUE("boucle après le dernier", BSMatchPlay::Cycle(All, All[3], 1) == All[0]);
+	BS_TRUE("boucle avant le premier", BSMatchPlay::Cycle(All, All[0], -1) == All[3]);
+	BS_TRUE("inconnu : le premier", BSMatchPlay::Cycle(All, TEXT("autre"), 1) == All[0]);
+	for (const FString& Id : All)
+	{
+		BS_TRUE("héros accepté en ligne de commande", BSMatchPlay::HeroIdOf(Id) == Id);
+		BS_FALSE("nom affichable", BSMatchPlay::HeroName(Id) == Id);
+	}
+	for (const FString& Id : BSMatchPlay::Bosses())
+	{
+		BS_TRUE("boss accepté en ligne de commande", BSMatchPlay::BossIdOf(Id) == Id);
+		BS_FALSE("nom affichable", BSMatchPlay::BossLabel(Id) == Id);
+	}
+	BS_TRUE("refus traduit", BSMatchPlay::RefusalText(TEXT("already_open")) == FString(TEXT("Déjà ouverte")));
+	BS_TRUE("phrase gardée", BSMatchPlay::RefusalText(TEXT("Déjà vendu")) == FString(TEXT("Déjà vendu")));
+	BS_PASS;
+}
+
 BS_TEST(FBSMatchPlayStatsTest, "BestSlayer.Match.PlayStatPlan")
 {
 	TArray<FBSMatchStatMod> Before;

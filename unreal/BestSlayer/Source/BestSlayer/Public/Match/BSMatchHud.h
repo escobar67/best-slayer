@@ -67,6 +67,14 @@ private:
 	int32 PaintGains(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const;
 	int32 PaintPrompt(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const;
 	int32 PaintEnd(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const;
+	/** Choix du héros et du boss, avec les touches (départ, pause, fin). */
+	int32 PaintChoice(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top, float A) const;
+	int32 PaintDown(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const;
+	int32 PaintHurt(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
+	int32 PaintStagger(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top) const;
+	UFUNCTION() void HandleStagger(float Value, float Maximum);
+	UFUNCTION() void HandleStaggered();
+	void HandleHurt(const FVector& From);
 	int32 PaintEdges(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const;
 	/** Bandeau centré, qui s'efface sur les côtés : titre et sous-titre. */
 	void Band(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top, const FString& Title,
@@ -82,6 +90,11 @@ private:
 	FBSHudFadeModel Fade;
 	TWeakObjectPtr<ABSBossBase> Boss;
 	TWeakObjectPtr<UBSOfferScreenWidget> Offer;
+	TWeakObjectPtr<UBSMatchHeroRig> HurtRig;
+	FVector HurtFrom = FVector::ZeroVector;
+	float HurtAge = 100.f;
+	float BossDeadAge = 0.f;
+	bool bBarClosed = false;
 	int32 SeenPhase = 1;
 	FString BossName;
 	FString BossEpithet;

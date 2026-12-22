@@ -9,6 +9,7 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/BSMatchDirector.h"
+#include "Match/BSMatchFx.h"
 #include "Match/BSMatchHeroes.h"
 #include "Match/BSMatchHud.h"
 #include "Match/BSMatchPlay.h"
@@ -21,7 +22,7 @@
 
 ABSMatchGameMode::ABSMatchGameMode()
 {
-	DefaultPawnClass = ABSMatchFantassin::StaticClass();
+	DefaultPawnClass = ABSMatchSevere::StaticClass();
 	PlayerControllerClass = ABSMatchPlayerController::StaticClass();
 	HUDClass = ABSMatchHud::StaticClass();
 }
@@ -43,10 +44,12 @@ void ABSMatchGameMode::InitGame(const FString& MapName, const FString& Options, 
 	if (!Hero.IsEmpty())
 	{
 		const FString Id = BSMatchPlay::HeroIdOf(Hero);
-		if (Id.IsEmpty()) { UE_LOG(LogBestSlayer, Warning, TEXT("Héros « %s » inconnu : Fantassin"), *Hero); }
+		if (Id.IsEmpty()) { UE_LOG(LogBestSlayer, Warning, TEXT("Héros « %s » inconnu : Sévère"), *Hero); }
 		else { HeroId = Id; }
+		bMenu = false;
 	}
-	const FString Boss = ReadChoice(Options, TEXT("BSBoss"));
+	// Une relance porte toujours le héros : le boss vide veut alors dire « celui du mode », pas la ligne de commande
+	const FString Boss = UGameplayStatics::HasOption(Options, TEXT("BSHero")) ? UGameplayStatics::ParseOption(Options, TEXT("BSBoss")) : ReadChoice(Options, TEXT("BSBoss"));
 	if (!Boss.IsEmpty())
 	{
 		BossId = BSMatchPlay::BossIdOf(Boss);
@@ -155,16 +158,25 @@ void ABSMatchGameMode::StartPlay()
 	Spawned->Mode = MatchMode;
 	Spawned->FinalBoss = BossId;
 	Spawned->Seed = MatchSeed;
+	Spawned->bHold = bMenu;
 	Spawned->BossDoor = FindOrSpawnBossDoor(Arena);
 	Spawned->FinishSpawning(FTransform(Center));
 	Director = Spawned;
+	// Morts d'ennemis et coups du Fantassin, puis coups des trois autres héros
 	World->SpawnActor<ABSCombatFx>(ABSCombatFx::StaticClass(), FTransform::Identity);
+	World->SpawnActor<ABSMatchFx>(ABSMatchFx::StaticClass(), FTransform::Identity);
 }
 
 void ABSMatchGameMode::BSMatchRestart()
 {
-	if (UWorld* World = GetWorld())
-	{
-		World->ServerTravel(TEXT("?Restart"), false);
-	}
+	FString Options = FString(TEXT("game=/Script/BestSlayer.BSMatchGameMode?BSHero=")) + HeroId;
+	if (!BossId.IsEmpty()) { Options += FString(TEXT("?BSBoss=")) + BossId; }
+	if (!MatchMode.IsEmpty()) { Options += FString(TEXT("?BSMode=")) + MatchMode; }
+	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)), true, Options);
+}
+
+void ABSMatchGameMode::Choose(const FString& Hero, const FString& Boss)
+{
+	HeroId = Hero;
+	BossId = Boss;
 }

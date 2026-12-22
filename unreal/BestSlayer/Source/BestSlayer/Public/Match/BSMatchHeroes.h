@@ -22,7 +22,13 @@ class BESTSLAYER_API ABSMatchFantassin : public ABSPlayableHero
 	GENERATED_BODY()
 public:
 	ABSMatchFantassin();
+	/** Protection après une réapparition (s) : aucun coup ne porte. */
+	void Protect(float Seconds);
+	virtual float ReceiveEnemyHit(const FBSEnemyHitPacket& Packet) override;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Partie") TObjectPtr<UBSMatchHeroRig> Rig;
+
+private:
+	double ProtectedUntil = -1.0;
 };
 
 UCLASS()

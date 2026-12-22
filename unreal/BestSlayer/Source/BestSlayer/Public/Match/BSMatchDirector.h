@@ -52,6 +52,9 @@ public:
 	/** Porte d'entrée du Contremaître. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") TObjectPtr<AActor> BossDoor;
 
+	/** Menu de départ ouvert : la partie attend. */
+	bool bHold = false;
+
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -74,6 +77,9 @@ public:
 	/** Invite [Interagir], et étal du Marchand s'il est ouvert et au contact ; vides hors de portée. */
 	FString GetPrompt() const;
 	const FBSMerchantStall* GetStall() const;
+	bool IsHeroDown() const { return bHeroDown; }
+	/** Niveau, or et part d'XP du joueur ; faux si la progression n'est pas lancée. */
+	bool GetProgress(int32& OutLevel, int32& OutGold, float& OutXpShare) const;
 	UBSMatchHeroRig* GetRig() const { return Rig.Get(); }
 
 	FBSOnMatchBossSpawned OnBossSpawned;
@@ -111,6 +117,7 @@ private:
 	void PlayNotices();
 	void SpawnBoss(const FBSMatchBossOrder& Order);
 	void ReturnHero(const FVector2D& Point, float HealthRatio, float InvulnerabilityS);
+	void WatchBoss();
 	void Finish();
 	void RefreshMarks();
 	/** Pose, garde ou retire un repère unique (Group 0). */
@@ -143,6 +150,8 @@ private:
 	TArray<TWeakObjectPtr<ABSEnemyBase>> Enemies;
 	TWeakObjectPtr<ABSBossBase> Boss;
 	FString BossId;
+	/** Un boss vivant est attendu : s'il disparaît ou tombe, la partie ne doit pas rester bloquée. */
+	bool bBossUp = false;
 	float BossOrderDamage = 1.f;
 
 	double Accumulator = 0.0;

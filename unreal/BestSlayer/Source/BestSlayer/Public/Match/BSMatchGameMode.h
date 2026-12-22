@@ -12,6 +12,7 @@ class ABSMatchDirector;
  * ABSGameMode (mini-version), qui ne change pas. Pour le lancer sur une carte :
  *   L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode -BSHero=severe -BSBoss=crapaud -BSMode=complete -BSSeed=12
  * Héros : fantassin, severe, demain_9, breche. Boss final : contremaitre, crapaud, recycleur (sinon celui du mode).
+ * Sans -BSHero, le menu de départ propose les héros et les boss.
  * Mode : tranche ou complete. Options acceptées aussi dans l'adresse de la carte (?BSHero=severe).
  */
 UCLASS()
@@ -27,7 +28,13 @@ public:
 	virtual void StartPlay() override;
 
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") ABSMatchDirector* GetDirector() const { return Director; }
-	/** Rejoue avec les mêmes choix. */
+	const FString& GetHeroId() const { return HeroId; }
+	const FString& GetBossId() const { return BossId; }
+	/** Aucun héros demandé en ligne de commande ni dans l'adresse : le menu de départ s'ouvre. */
+	bool WantsMenu() const { return bMenu; }
+	/** Choix du menu, pour la prochaine relance. */
+	void Choose(const FString& Hero, const FString& Boss);
+	/** Recharge la carte avec les choix en cours. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Partie") void BSMatchRestart();
 
 private:
@@ -39,7 +46,9 @@ private:
 	void SpawnFill(const ABSArenaActor* Arena);
 
 	UPROPERTY(Transient) TObjectPtr<ABSMatchDirector> Director;
-	FString HeroId = TEXT("fantassin");
+	bool bMenu = true;
+	/** Sévère par défaut : le Fantassin ne porte pas encore les stats des cartes. */
+	FString HeroId = TEXT("severe");
 	FString BossId;
 	FString MatchMode;
 	int32 MatchSeed = 0;
