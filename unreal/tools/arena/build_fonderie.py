@@ -584,7 +584,16 @@ def build_instances(arena, render, pbr, emissive, floor_mat, molten, noise):
     # Sol : le sol de pierre du jeu (pbr_floor.gdshader), réglé par arena_fonderie.json > floor, valeur pour valeur :
     # double lecture tournée + bruit à grande échelle (plus de répétition), contraste bas au centre, joints, usure,
     # suie au pied des murs, humidité et flaques en bordure seulement (centre mat)
-    f = floor
+    # Corrections propres à Unreal (arena_render.json > floor_*) : sous Lumen et l'exposition fixe, le sol de Godot
+    # ressortait gris clair, bruité et brillant ; la cour doit rester sombre et mate (art bible, relecture du 2026-12-22).
+    f = dict(floor)
+    f["value"] = floor["value"] * render.get("floor_value_scale", 1.0)
+    f["stone_normal_strength"] = floor["stone_normal_strength"] * render.get("floor_normal_scale", 1.0)
+    f["rough_min"] = max(floor["rough_min"], render.get("floor_rough_min", 0.0))
+    f["rough_max"] = max(floor["rough_max"], f["rough_min"])
+    f["wear_polish"] = floor["wear_polish"] * render.get("floor_polish_scale", 1.0)
+    f["stain_dark"] = floor["stain_dark"] * render.get("floor_stain_scale", 1.0)
+    f["macro_variation"] = floor["macro_variation"] * render.get("floor_macro_scale", 1.0)
     L = unreal.LinearColor
     instance("MI_Fonderie_Sol", floor_mat, {"TailleDalle": f["stone_m"]},
              {"Teinte": srgb_to_linear(f["tint"]), "TeinteJoints": srgb_to_linear(f["crevice_tint"]),
@@ -644,7 +653,10 @@ def build_instances(arena, render, pbr, emissive, floor_mat, molten, noise):
                                        ("MI_Fonderie_Coulee", 1.0, fur["run_energy"], fur["molten_scroll"] * 0.6)):
         vec = dict(colors)
         vec["Animation"] = unreal.LinearColor(scroll, fur["breathe"], mode, 0.0)
-        instance(name, molten, {"Intensite": energy * nits, "Croute": fur["crust"]}, vec)
+        # la gueule a sa propre atténuation (arena_render.json > furnace_mouth_scale) : à pleine valeur, le four brûlait au
+        # blanc depuis la caméra de jeu et perdait ses langues de chaleur (relecture du 2026-12-22)
+        scale = render.get("furnace_mouth_scale", 1.0) if mode == 0.0 else 1.0
+        instance(name, molten, {"Intensite": energy * nits * scale, "Croute": fur["crust"]}, vec)
 
 
 # --------------------------------------------------------------------------------------------------------------------
