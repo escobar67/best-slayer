@@ -1,0 +1,133 @@
+#include "Presentation/BSDissolveSkin.h"
+
+#include "BestSlayer.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/Paths.h"
+
+namespace BSDissolveSkinDetail
+{
+	struct FShared
+	{
+		FBSDissolveLook Look;
+		FString Material;
+		float EdgeGain = 1.f;
+
+		FShared()
+		{
+			TArray<FString> Errors;
+			FBSFlatJson Feedback, Scene;
+			BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feedback, Errors);
+			BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/presentation.json"), Scene, Errors);
+			for (const FString& Error : Errors)
+			{
+				UE_LOG(LogBestSlayer, Warning, TEXT("Dissolution : %s"), *Error);
+			}
+			Look.Load(Feedback, Scene);
+			Material = Scene.TextOr(TEXT("dissolve.material"), FString());
+			EdgeGain = Scene.NumberOr(TEXT("dissolve.edge_gain"), 1.f);
+		}
+	};
+
+	const FShared& DissolveSettings()
+	{
+		static const FShared Settings;
+		return Settings;
+	}
+}
+
+const FBSDissolveLook& FBSDissolveSkin::SharedLook()
+{
+	return BSDissolveSkinDetail::DissolveSettings().Look;
+}
+
+void FBSDissolveSkin::Measure(const USkeletalMeshComponent& Mesh)
+{
+	double Top = -1.0e12;
+	for (int32 I = 0; I < Mesh.GetNumBones(); ++I)
+	{
+		const FName Bone = Mesh.GetBoneName(I);
+		const double Height = Mesh.GetBoneLocation(Bone).Z;
+		if (Height > Top)
+		{
+			Top = Height;
+			TopBone = Bone;
+		}
+	}
+}
+
+bool FBSDissolveSkin::Wear(USkeletalMeshComponent& Mesh, const FBSDissolveLook& Look, const FLinearColor& Tint)
+{
+	const BSDissolveSkinDetail::FShared& Shared = BSDissolveSkinDetail::DissolveSettings();
+	if (IsWorn())
+	{
+		return true;
+	}
+	if (!Look.bEnabled || !Mesh.GetSkeletalMeshAsset() || Shared.Material.IsEmpty())
+	{
+		return false;
+	}
+	UMaterialInterface* Master = LoadObject<UMaterialInterface>(nullptr, *Shared.Material, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Master)
+	{
+		return false;
+	}
+	if (TopBone.IsNone())
+	{
+		Measure(Mesh);
+	}
+	FallbackHeightM = Look.HeightM;
+	const float Seed = static_cast<float>(Mesh.GetUniqueID() % 997) * 0.731f;
+	for (int32 Slot = 0; Slot < Mesh.GetNumMaterials(); ++Slot)
+	{
+		UMaterialInterface* Worn = Mesh.GetMaterial(Slot);
+		UMaterialInstanceDynamic* Skin = UMaterialInstanceDynamic::Create(Master, &Mesh);
+		if (!Skin)
+		{
+			continue;
+		}
+		if (Worn)
+		{
+			// Mêmes noms de réglages que les autres maîtres : à 0, le corps ne change pas d'aspect
+			Skin->K2_CopyMaterialInstanceParameters(Worn);
+		}
+		Skin->SetVectorParameterValue(TEXT("DissolveEdge"), Tint);
+		Skin->SetVectorParameterValue(TEXT("DissolveHot"), Look.Hot);
+		Skin->SetVectorParameterValue(TEXT("DissolveChar"), Look.Char);
+		Skin->SetScalarParameterValue(TEXT("DissolveEnergy"), Look.EdgeEnergy * Shared.EdgeGain);
+		Skin->SetScalarParameterValue(TEXT("DissolveEdgeWidth"), Look.EdgeWidth);
+		Skin->SetScalarParameterValue(TEXT("DissolveCharWidth"), Look.CharWidth);
+		Skin->SetScalarParameterValue(TEXT("DissolveCharStrength"), Look.CharStrength);
+		Skin->SetScalarParameterValue(TEXT("DissolveNoise"), Look.NoiseScale);
+		Skin->SetScalarParameterValue(TEXT("DissolveHeightBias"), Look.HeightBias);
+		Skin->SetScalarParameterValue(TEXT("DissolveInside"), Look.InsideDim);
+		Skin->SetScalarParameterValue(TEXT("DissolveSeed"), Seed);
+		Mesh.SetMaterial(Slot, Skin);
+		Skins.Add(Skin);
+	}
+	// La surbrillance de préparation montrerait encore les morceaux partis
+	Mesh.SetOverlayMaterial(nullptr);
+	Set(Mesh, 0.f);
+	return IsWorn();
+}
+
+void FBSDissolveSkin::Set(const USkeletalMeshComponent& Mesh, float Progress)
+{
+	const FVector Feet = Mesh.GetComponentLocation();
+	FVector Axis = TopBone.IsNone() ? FVector::ZeroVector : Mesh.GetBoneLocation(TopBone) - Feet;
+	const double Reach = Axis.Size();
+	const float HeightM = Reach > 5.0 ? static_cast<float>(Reach / 100.0) : FallbackHeightM;
+	Axis = Reach > 5.0 ? Axis / Reach : FVector(0, 0, 1);
+	for (const TWeakObjectPtr<UMaterialInstanceDynamic>& Worn : Skins)
+	{
+		if (UMaterialInstanceDynamic* Skin = Worn.Get())
+		{
+			Skin->SetScalarParameterValue(TEXT("DissolveProgress"), FMath::Clamp(Progress, 0.f, 1.f));
+			Skin->SetVectorParameterValue(TEXT("DissolveOrigin"), FLinearColor(static_cast<float>(Feet.X), static_cast<float>(Feet.Y), static_cast<float>(Feet.Z), 0.f));
+			Skin->SetVectorParameterValue(TEXT("DissolveUp"), FLinearColor(static_cast<float>(Axis.X), static_cast<float>(Axis.Y), static_cast<float>(Axis.Z), 0.f));
+			Skin->SetScalarParameterValue(TEXT("DissolveHeight"), HeightM);
+		}
+	}
+}

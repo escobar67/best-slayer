@@ -1,4 +1,4 @@
-﻿# Prépare les GLB de la mini-version pour Unreal (sorties : unreal\BestSlayer\SourceArt\, hors Git).
+﻿# Prépare les GLB du jeu pour Unreal (sorties : unreal\BestSlayer\SourceArt\, hors Git).
 # - Modèles « godot_export » (Fantassin, Sévère, Demain-9, Brèche tels qu'en jeu) : exportés depuis Godot par
 #   export_fantassin_glb.gd ou le godot_script du modèle (export_roster_glb.gd), avec leur fichier .clips.json.
 # - Les autres : textures WebP du jeu Godot → PNG/JPEG embarqués (glb_webp_to_png.py).
@@ -51,10 +51,20 @@ foreach ($m in $Models) {
     # Pose de liaison = pose de repos : sinon Interchange pose le Fantassin enfoncé de 86 cm (sans effet sur les autres).
     & $Python (Join-Path $PSScriptRoot "glb_rest_pose.py") $dst $dst
     if ($LASTEXITCODE -ne 0) { throw "Correction de la pose en échec : $dst" }
+    # Accessoires des boss : squelette d'un seul os retiré, le jeu les pose en StaticMesh.
+    if ($m.kind -eq "static") {
+        & $Python (Join-Path $PSScriptRoot "glb_unskin.py") $dst
+        if ($LASTEXITCODE -ne 0) { throw "Squelette non retiré : $dst" }
+    }
     # Sens : l'avant d'un personnage doit être en +Z glTF, comme le Fantassin (sinon il court à reculons dans Unreal).
     if (-not $m.kind) {
         & $Python (Join-Path $PSScriptRoot "check_models.py") "--sens" $dst
         if ($LASTEXITCODE -ne 0) { throw "Modèle tourné à l'envers : $dst" }
+    }
+    # Corps découpé en pièces (Grand Recycleur) : son arrivée le montre morceau par morceau.
+    if ($m.split_parts) {
+        & $Python (Join-Path $PSScriptRoot "glb_split_parts.py") $m.id $dst
+        if ($LASTEXITCODE -ne 0) { throw "Découpe en pièces en échec : $dst" }
     }
     # Relief cuit (bake_relief.py, cartes commitées dans tools\relief\) pour les ennemis qui n'ont qu'une couleur.
     if ($m.relief) {

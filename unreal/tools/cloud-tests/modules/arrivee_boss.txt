@@ -6,6 +6,10 @@ Private/Vfx/BSVfxSim.cpp
 Private/Vfx/BSVfxConfig.cpp
 Private/Vfx/BSVfxRecipes.cpp
 Private/Vfx/BSVfxFeedback.cpp
+Private/Progression/BSGameRng.cpp
+Private/Bosses/BSRecycleurLogic.cpp
+Private/Presentation/BSScrapPlan.cpp
+Private/Presentation/BSAssembleModel.cpp
 Private/Presentation/BSBossArrival.cpp
 Private/Presentation/BSForgeDoorModel.cpp
 Private/Presentation/BSArrivalFx.cpp

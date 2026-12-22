@@ -4,6 +4,7 @@
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
+#include "Bosses/BSRecycleur.h"
 #include "Camera/CameraComponent.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -23,7 +24,9 @@
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Common/BSRosterKitComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
+#include "Match/BSMatchDirector.h"
 #include "Presentation/BSModelPresenter.h"
+#include "Presentation/BSRecyclerScraps.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace BSBossStageDetail
@@ -34,6 +37,9 @@ namespace BSBossStageDetail
 	const TCHAR* const RiftKey = TEXT("faille");
 	const TCHAR* const ForgeKey = TEXT("forge");
 	constexpr double StageCm = 100.0;
+	/** Entrée sans mise en scène du Grand Recycleur, et répit rendu au héros qui revient après l'arrivée (s). */
+	constexpr float PlainIntroS = 2.5f;
+	constexpr float ReturnIntroS = 1.2f;
 	/** Énergie de lumière Godot → candelas : même rapport que les lumières de la porte (BSArenaActor). */
 	constexpr float CandelaPerEnergy = 30.f;
 
@@ -124,6 +130,7 @@ void UBSBossStage::Tick(float DeltaTime)
 	{
 		return;
 	}
+	PlaceScraps();
 	for (TActorIterator<ABSBossBase> It(W); It; ++It)
 	{
 		ABSBossBase* Actor = *It;
@@ -135,9 +142,20 @@ void UBSBossStage::Tick(float DeltaTime)
 	const FShow* Rift = nullptr;
 	for (int32 I = Shows.Num() - 1; I >= 0; --I)
 	{
-		if (!Shows[I].Actor.IsValid())
+		FShow& Past = Shows[I];
+		const bool bGone = !Past.Actor.IsValid();
+		if (bGone && Past.Recycler.IsValid())
+		{
+			Past.Recycler->EndBuild(nullptr);
+			Past.Recycler->Silence(this);
+		}
+		if (bGone && (!Past.Recycler.IsValid() || Past.Recycler->TickDeath(Past.LastAt, DeltaTime)))
 		{
 			Shows.RemoveAt(I);
+			continue;
+		}
+		if (bGone)
+		{
 			continue;
 		}
 		TickShow(Shows[I], *Shows[I].Actor, DeltaTime);
@@ -173,6 +191,16 @@ void UBSBossStage::Watch(ABSBossBase& Actor)
 	Actor.OnShake.AddUniqueDynamic(this, &UBSBossStage::HandleBossShake);
 	FShow Show;
 	Show.Actor = &Actor;
+	Show.LastAt = Actor.GetActorLocation();
+	ABSRecyclerScraps* Scraps = nullptr;
+	if (ABSGrandRecycleur* Recycleur = Cast<ABSGrandRecycleur>(&Actor))
+	{
+		// Boss tiré en cours de partie ou scène d'essai : ses morceaux n'étaient pas encore posés
+		FVector Center = FVector(Actor.ArenaCenter.X, Actor.ArenaCenter.Y, FeetOf(Actor).Z);
+		Scraps = ABSRecyclerScraps::Ensure(*GetWorld(), 1, Center, Actor.ArenaHalfSizeM - 3.f);
+		Show.Recycler = MakeShared<FBSRecyclerShow>();
+		Show.Recycler->Begin(*Recycleur, Scraps, BossJson);
+	}
 	if (Actor.GetBossState() == EBSBossState::Intro)
 	{
 		Show.bFocus = Tuning.bEnabled;
@@ -181,7 +209,38 @@ void UBSBossStage::Watch(ABSBossBase& Actor)
 			BeginStage(Show, Actor);
 		}
 	}
+	if (Show.Recycler.IsValid() && !Show.bStaged && Actor.GetBossState() == EBSBossState::Intro)
+	{
+		// Entrée simple : le corps est déjà complet, l'attente de l'assemblage n'aurait plus rien à montrer
+		Actor.IntroTimeOverride = BSBossStageDetail::PlainIntroS;
+	}
+	if (Scraps && !Show.bStaged)
+	{
+		Scraps->Swallow();
+	}
 	Shows.Add(Show);
+}
+
+void UBSBossStage::PlaceScraps()
+{
+	if (bScrapsPlaced)
+	{
+		return;
+	}
+	for (TActorIterator<ABSMatchDirector> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsRunning())
+		{
+			continue;
+		}
+		bScrapsPlaced = true;
+		const FBSMatchRun& Run = It->GetRun();
+		if (Run.GetFinalBoss() == TEXT("grand_recycleur"))
+		{
+			ABSRecyclerScraps::Ensure(*GetWorld(), static_cast<uint64>(It->Seed), It->GetActorLocation(), Run.GetState().GetConfig().ArenaHalfSize);
+		}
+		return;
+	}
 }
 
 void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
@@ -192,7 +251,7 @@ void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
 	const bool bWantsDoor = Sheet.Json.TextOr(TEXT("style"), FString()) == TEXT("door");
 	const bool bDoor = bWantsDoor && FindDoor();
 	const EBSArrivalStyle Style = BSBossArrival::StyleOf(Sheet, bDoor);
-	if (Style == EBSArrivalStyle::None || Style == EBSArrivalStyle::Assemble)
+	if (Style == EBSArrivalStyle::None)
 	{
 		return;
 	}
@@ -226,9 +285,29 @@ void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
 		Actor.SetActorLocation(Place.Spot + FVector(0, 0, Actor.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0), false, nullptr,
 			ETeleportType::TeleportPhysics);
 	}
+	if (Style == EBSArrivalStyle::Assemble)
+	{
+		const ABSRecyclerScraps* Scraps = ABSRecyclerScraps::Find(*GetWorld());
+		if (!Scraps || !Show.Recycler.IsValid())
+		{
+			return;
+		}
+		Place.Scraps = Scraps->GetHomes();
+		Place.Facing = Actor.GetActorForwardVector();
+	}
 	// L'entrée imposée par la partie est trop courte pour cette arrivée : retour à la durée du boss
 	Actor.IntroTimeOverride = FMath::Max(Actor.IntroTimeOverride, IntroS);
 	Show.Arrival.Setup(Sheet, Actor.IntroTimeOverride, Place, BSBossStageDetail::RoarsAlone(Actor.BossId));
+	if (Show.Arrival.GetStyle() == EBSArrivalStyle::None)
+	{
+		return; // rien à mettre en scène (aucun morceau)
+	}
+	if (ABSGrandRecycleur* Recycleur = Cast<ABSGrandRecycleur>(&Actor))
+	{
+		// Le boss tient les mêmes instants que l'arrivée : montée en régime des scies, pièces
+		Recycleur->AssemblePieces = Show.Arrival.GetBuild().PieceNum();
+		Show.Recycler->BeginBuild(*Recycleur);
+	}
 	Show.RevealS = Show.Arrival.RevealS();
 	Show.MeshRest = Actor.GetMesh()->GetRelativeTransform();
 	Show.bStaged = true;
@@ -239,6 +318,16 @@ void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
 void UBSBossStage::TickShow(FShow& Show, ABSBossBase& Actor, float Dt)
 {
 	Show.Age += Dt;
+	ABSGrandRecycleur* Recycleur = Show.Recycler.IsValid() ? Cast<ABSGrandRecycleur>(&Actor) : nullptr;
+	if (Recycleur)
+	{
+		Show.LastAt = FeetOf(Actor);
+		Show.Recycler->TickSaws(*Recycleur, Dt);
+		if (Recycleur->IsDead())
+		{
+			Show.Recycler->TickDeath(Show.LastAt, Dt);
+		}
+	}
 	const bool bIntro = Actor.GetBossState() == EBSBossState::Intro;
 	if (Show.bFocus)
 	{
@@ -257,10 +346,20 @@ void UBSBossStage::TickShow(FShow& Show, ABSBossBase& Actor, float Dt)
 	}
 	if (!bIntro || Show.Arrival.IsDone())
 	{
+		if (bIntro)
+		{
+			// Héros à terre pendant l'entrée (l'horloge du boss repart de zéro) : à son retour, le boss n'attend pas une seconde fois toute sa durée
+			Actor.IntroTimeOverride = BSBossStageDetail::ReturnIntroS;
+		}
 		EndStage(Show);
 		return;
 	}
 	ApplyPose(Show, Actor);
+	if (Recycleur)
+	{
+		APlayerController* PC = LocalPlayer();
+		Show.Recycler->TickBuild(*Recycleur, Show.Arrival, PC, Dt, PC ? ShakeNow(PC->GetPawn()) : FVector::ZeroVector);
+	}
 	if (UBSModelPresenter* Presenter = Actor.FindComponentByClass<UBSModelPresenter>())
 	{
 		const FBSArrivalClip Clip = Show.Arrival.Clip();
@@ -295,6 +394,10 @@ void UBSBossStage::EndStage(FShow& Show)
 {
 	Show.bStaged = false;
 	ABSBossBase* Actor = Show.Actor.Get();
+	if (Show.Recycler.IsValid())
+	{
+		Show.Recycler->EndBuild(Cast<ABSGrandRecycleur>(Actor));
+	}
 	if (!Actor)
 	{
 		return;
@@ -360,6 +463,13 @@ void UBSBossStage::PlayEvent(const FShow& Show, const FBSArrivalEvent& Event)
 		case EBSArrivalBeat::Impact: BSArrivalFx::LeapImpact(Sim, Fx, Cfg, Event.At); break;
 		case EBSArrivalBeat::Tremor: BSArrivalFx::RiftTremor(Sim, Fx, Cfg, Event.At, FVector(-Toward.Y, Toward.X, 0.0), Event.Amount); break;
 		case EBSArrivalBeat::Emerge: BSArrivalFx::RiftEmerge(Sim, Fx, Cfg, Event.At, Toward); break;
+		case EBSArrivalBeat::ScrapWait: BSArrivalFx::ScrapWait(Sim, Fx, Cfg, Event.At); break;
+		case EBSArrivalBeat::ScrapLift: BSArrivalFx::ScrapLift(Sim, Fx, Cfg, Event.At, Show.Arrival.GetBuild().HomeOf(Event.Index).bBig); break;
+		case EBSArrivalBeat::ScrapSnap:
+			BSArrivalFx::ScrapSnap(Sim, Fx, Cfg, Event.At, Show.Arrival.GetBuild().DirOf(Event.Index), Show.Arrival.GetBuild().HomeOf(Event.Index).bBig);
+			break;
+		case EBSArrivalBeat::PartSet: BSArrivalFx::PartSet(Sim, Fx, Cfg, Event.At); break;
+		case EBSArrivalBeat::Join: BSArrivalFx::Join(Sim, Fx, Cfg, Event.At); break;
 		default: break;
 		}
 	});
@@ -611,6 +721,15 @@ float UBSBossStage::AspectOf(const APlayerController& PC) const
 	return 16.f / 9.f;
 }
 
+FVector UBSBossStage::ShakeNow(const APawn* Pawn) const
+{
+	const float Now = static_cast<float>(GetWorld()->GetRealTimeSeconds());
+	const float Setting = Pawn ? ShakeSetting(Pawn) : 1.f;
+	const FVector S = Shake.Offset(Now, Setting);
+	const FVector2D K = Kick.Offset(Now, Setting);
+	return FVector((S.X + K.X) * BSBossStageDetail::StageCm, (S.Y + K.Y) * BSBossStageDetail::StageCm, S.Z);
+}
+
 void UBSBossStage::TickCamera(float Dt)
 {
 	// Temps réel : l'arrêt sur image d'un coup ne fige pas la secousse
@@ -687,16 +806,14 @@ void UBSBossStage::TickCamera(float Dt)
 	ZoomDeg += (FMath::Max(BaseVertical - WantedVertical, 0.f) - ZoomDeg) * (1.f - FMath::Exp(-Tuning.ZoomK * Dt));
 
 	const float Now = static_cast<float>(GetWorld()->GetRealTimeSeconds());
-	const float Setting = ShakeSetting(Pawn);
 	const bool bShaking = Shake.Trauma > 0.f || Kick.IsActive(Now);
 	LensLeft = LensBase;
 	LensLeftRot = LensBaseRot;
 	LensLeftFov = LensBaseFov;
 	if (bShaking)
 	{
-		const FVector S = Shake.Offset(Now, Setting);
-		const FVector2D K = Kick.Offset(Now, Setting);
-		LensLeft = LensBase + FVector(0.0, (S.X + K.X) * BSBossStageDetail::StageCm, (S.Y + K.Y) * BSBossStageDetail::StageCm);
+		const FVector S = ShakeNow(Pawn);
+		LensLeft = LensBase + FVector(0.0, S.X, S.Y);
 		LensLeftRot = LensBaseRot + FRotator(0.0, 0.0, S.Z);
 	}
 	if (ZoomDeg > 0.01f)

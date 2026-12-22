@@ -124,6 +124,10 @@ bool FBSAssetPathsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Modèle de boss"),
 		BSAssetPaths::GodotToUnreal(TEXT("res://assets/models/bosses/bos_contremaitre_robot.glb")),
 		FString(TEXT("/Game/BestSlayer/Models/bosses/bos_contremaitre_robot.bos_contremaitre_robot")));
+	TestEqual(TEXT("Accessoire de boss"),
+		BSAssetPaths::PropMesh(TEXT("res://assets/models/bosses/props/bos_prop_cube.glb")),
+		FString(TEXT("/Game/BestSlayer/Models/bosses/props/bos_prop_cube/SM_bos_prop_cube.SM_bos_prop_cube")));
+	TestEqual(TEXT("Accessoire vide"), BSAssetPaths::PropMesh(TEXT("")), FString());
 	TestEqual(TEXT("Hors de res://assets/"), BSAssetPaths::GodotToUnreal(TEXT("res://src/x.gd")), FString());
 	TestEqual(TEXT("Chemin vide"), BSAssetPaths::GodotToUnreal(TEXT("")), FString());
 	return true;

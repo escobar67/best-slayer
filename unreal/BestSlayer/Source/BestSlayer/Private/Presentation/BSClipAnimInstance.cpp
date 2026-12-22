@@ -17,6 +17,7 @@ void FBSClipAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSecon
 		Alpha = Clips->GetAlpha();
 		FlinchAxis = Clips->GetFlinchAxis();
 		FlinchAngle = Clips->GetFlinchAngle();
+		Spins = Clips->GetSpins();
 		if (FlinchBones.Num() != Clips->GetFlinchBones().Num())
 		{
 			FlinchBones = Clips->GetFlinchBones();
@@ -69,6 +70,29 @@ namespace
 	}
 }
 
+namespace
+{
+	/** Tourne chaque os sur lui-même, autour de son axe et de son centre propres. */
+	void SpinBones(FCompactPose& Pose, const TArray<FBSBoneSpin>& Spins)
+	{
+		const FBoneContainer& Bones = Pose.GetBoneContainer();
+		for (const FBSBoneSpin& Spin : Spins)
+		{
+			const int32 PoseIndex = Bones.GetPoseBoneIndexForBoneName(Spin.Bone);
+			if (PoseIndex == INDEX_NONE)
+			{
+				continue;
+			}
+			const FCompactPoseBoneIndex Bone = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(PoseIndex));
+			if (Bone.IsValid())
+			{
+				const FTransform Turn = FTransform(Spin.Center * -1.0) * FTransform(FQuat(Spin.Axis, static_cast<double>(Spin.Angle))) * FTransform(Spin.Center);
+				Pose[Bone] = Turn * Pose[Bone];
+			}
+		}
+	}
+}
+
 bool FBSClipAnimProxy::Evaluate(FPoseContext& Output)
 {
 	if (!ExtractPose(To, Output))
@@ -93,6 +117,10 @@ bool FBSClipAnimProxy::Evaluate(FPoseContext& Output)
 	if (FlinchAngle > KINDA_SMALL_NUMBER && FlinchBones.Num() > 0)
 	{
 		TiltBones(Output.Pose, FlinchBones, FlinchAxis, FlinchAngle);
+	}
+	if (Spins.Num() > 0)
+	{
+		SpinBones(Output.Pose, Spins);
 	}
 	return true;
 }

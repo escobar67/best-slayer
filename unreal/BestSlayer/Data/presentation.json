@@ -367,5 +367,26 @@
 		"zone_material": "/Game/BestSlayer/Materials/Play/M_DangerZone.M_DangerZone",
 		"telegraph_overlay": "/Game/BestSlayer/Materials/Play/M_TelegraphOverlay.M_TelegraphOverlay",
 		"depth_m": 1.4
+	},
+	"dissolve": {
+		"_doc": "Dissolution des corps (BSDissolve) : durées, liseré et braises viennent de feedback.json > enemy_dissolve ; ici, couleur du corps par ennemi (enemy_base.gd > BODY_COLORS), matériau (setup_materials.py) et gain du liseré à l'écran dans Unreal.",
+		"material": "/Game/BestSlayer/Materials/M_BS_Personnage_Dissolution.M_BS_Personnage_Dissolution",
+		"edge_gain": 6.0,
+		"_doc_forme": "Ces quatre valeurs passent devant celles de feedback.json : avec le bruit 3D d'Unreal, celles de Godot faisaient un simple trait qui descend.",
+		"noise_scale": 4.0,
+		"height_bias": 0.5,
+		"edge_width": 0.025,
+		"char_width": 0.16,
+		"body_colors": {"faucheur": "#66211A", "tireur": "#386126", "petard": "#8C4714", "tank": "#333B4A", "fissureur": "#332E2B", "soigneur": "#363B45", "volant": "#2B2426"}
+	},
+	"end_stage": {
+		"_doc": "Fin de partie mise en scène (BSEndStage) : le plan, les lumières et les braises viennent de feedback.json > victory_stage / defeat_stage ; ici, candelas par unité d'énergie Godot, vignette d'Unreal (base + gain x valeur Godot), part de teinte posée dans les ombres, éclat des braises, opacité des cendres et ouverture de l'objectif (0 : tout net).",
+		"light_candela": 30.0,
+		"vignette_base": 0.4,
+		"vignette_gain": 0.8,
+		"tint_lift": 1.0,
+		"ember_energy": 3.0,
+		"ash_alpha": 0.85,
+		"focus_fstop": 2.0
 	}
 }

@@ -6,6 +6,7 @@
 #include "Presentation/BSArrivalFx.h"
 #include "Presentation/BSBossArrival.h"
 #include "Presentation/BSForgeDoorModel.h"
+#include "Presentation/BSScrapPlan.h"
 
 namespace BSBossArrivalTestKit
 {
@@ -32,6 +33,22 @@ namespace BSBossArrivalTestKit
 		P.bDoor = true;
 		P.Sill = FVector(0, 0, 0);
 		P.Out = FVector(0, 1, 0);
+		return P;
+	}
+
+	/** Vingt et un morceaux tout autour du boss, dont trois épaves. */
+	FBSArrivalPlace ScrapPlace()
+	{
+		FBSArrivalPlace P = Place();
+		P.Spot = FVector(0, 0, 0);
+		for (int32 I = 0; I < 21; ++I)
+		{
+			const double A = static_cast<double>(I) * 2.4;
+			FBSScrapHome H;
+			H.At = FVector(FMath::Cos(A), FMath::Sin(A), 0.0) * (600.0 + 70.0 * static_cast<double>(I));
+			H.bBig = I % 7 == 0;
+			P.Scraps.Add(H);
+		}
 		return P;
 	}
 
@@ -181,6 +198,96 @@ BS_TEST(FBSBossArrivalRiftTest, "BestSlayer.Presentation.BossArrival.Rift")
 	BS_PASS;
 }
 
+BS_TEST(FBSBossArrivalAssembleTest, "BestSlayer.Presentation.BossArrival.Assemble")
+{
+	using namespace BSBossArrivalTestKit;
+	FBSVfxSheet Cfg;
+	float Intro = 0.f;
+	BS_TRUE("données", Sheet(TEXT("grand_recycleur"), Cfg, Intro));
+	FBSBossArrival A;
+	A.Setup(Cfg, Intro, ScrapPlace(), false);
+	BS_TRUE("style", A.GetStyle() == EBSArrivalStyle::Assemble);
+	const FBSAssembleModel& B = A.GetBuild();
+	BS_EQ("seize pièces", B.PartNum(), 16);
+	BS_FALSE("corps absent au départ", A.Pose(90.f).bVisible);
+	BS_TRUE("le premier morceau vient de face", FVector::DotProduct(B.DirOf(0), FVector(1, 0, 0)) > 0.8);
+	double Jump = 0.0, Top = 0.0;
+	int32 Before = 0;
+	bool bGrows = true;
+	for (int32 I = 0; I < B.PieceNum(); ++I)
+	{
+		FVector Last = B.Pose(I, 0.f).At;
+		for (float T = 0.f; T < B.JoinTime(); T += ArrivalFrame)
+		{
+			const FBSScrapPose P = B.Pose(I, T);
+			Jump = FMath::Max(Jump, (P.At - Last).Size());
+			Top = FMath::Max(Top, P.At.Z);
+			Last = P.At;
+		}
+		BS_FALSE("fondu dans le corps complet", B.Pose(I, B.JoinTime() + 1.f).bVisible);
+	}
+	for (float T = 0.f; T < B.JoinTime(); T += ArrivalFrame)
+	{
+		bGrows = bGrows && B.Built(T) >= Before;
+		Before = B.Built(T);
+	}
+	BS_TRUE("vol continu", Jump < 120.0);
+	BS_TRUE("vol haut", Top > 500.0);
+	BS_TRUE("le corps ne perd jamais de pièce", bGrows);
+	BS_EQ("complet à la jonction", B.Built(B.JoinTime()), 16);
+	BS_NEAR("pièce posée", B.Part(0, B.JoinTime() + 1.f).Drop, 0.f, 0.001f);
+	BS_NEAR("pièce refroidie", B.Part(0, B.JoinTime() + 1.f).Heat, 0.f, 0.001f);
+	FVector Eye(0, 0, 0);
+	BS_FALSE("pas de gros plan avant la jonction", B.SawShot(B.JoinTime() - 0.1f, FVector(0, 0, 350), Eye));
+	BS_TRUE("gros plan devant", B.SawShot(B.JoinTime() + 0.1f, FVector(0, 0, 350), Eye) && Eye.X > 300.0);
+	const FRun R = Play(A);
+	BS_EQ("chaque morceau s'envole", R.Count(EBSArrivalBeat::ScrapLift), 21);
+	BS_EQ("chaque morceau se pose", R.Count(EBSArrivalBeat::ScrapSnap), 21);
+	BS_EQ("chaque pièce apparaît", R.Count(EBSArrivalBeat::PartSet), 16);
+	BS_EQ("une jonction", R.Count(EBSArrivalBeat::Join), 1);
+	BS_EQ("un départ des scies", R.Count(EBSArrivalBeat::SawStart), 1);
+	BS_EQ("un cri", R.Sounds(TEXT("bos_grand_recycleur_intro")), 1);
+	BS_TRUE("jonction avant les scies", R.First(EBSArrivalBeat::Join) < R.First(EBSArrivalBeat::SawStart));
+	BS_TRUE("carte avant la fin", A.RevealS() < Intro);
+	BS_TRUE("valeurs saines", R.bFinite);
+	BS_NEAR("tourné vers le héros à la fin", A.Pose(90.f).YawDeg, 90.f, 0.01f);
+	BS_EQ("aucun réglage absent", A.GetConfig().Missing.Num(), 0);
+	FBSArrivalPlace Bare = Place();
+	A.Setup(Cfg, Intro, Bare, false);
+	BS_TRUE("sans morceau : entrée simple", A.GetStyle() == EBSArrivalStyle::None);
+	BS_PASS;
+}
+
+BS_TEST(FBSScrapPlanTest, "BestSlayer.Presentation.BossArrival.ScrapPlan")
+{
+	FBSFlatJson Json;
+	BS_TRUE("données", BSVfxTestData::Load(TEXT("bosses.json"), Json));
+	FBSVfxSheet Cfg;
+	Cfg.Take(Json, TEXT("grand_recycleur.scraps"), TEXT("grand_recycleur.scraps"));
+	const uint64 Seed = BSScrapPlan::SeedOf(1234);
+	const auto Free = [](const FVector2D&, const FVector&, float) { return true; };
+	const auto Top = [](const FVector2D&, float& Z) { Z = 1.f; return true; };
+	const BSScrapPlan::FAround Around;
+	const TArray<FBSScrapSpot> Big = BSScrapPlan::PlanBig(Seed, Cfg, Around, Free);
+	const TArray<FBSScrapSpot> Same = BSScrapPlan::PlanBig(Seed, Cfg, Around, Free);
+	BS_EQ("trois épaves", Big.Num(), 3);
+	TArray<FVector2D> Avoid;
+	for (int32 I = 0; I < Big.Num(); ++I)
+	{
+		BS_TRUE("même graine, même place", (Big[I].AtM - Same[I].AtM).Size() < 1.0e-6);
+		BS_TRUE("solide", Big[I].bBig && Big[I].SizeM.Z > 0.1);
+		Avoid.Add(FVector2D(Big[I].AtM.X, Big[I].AtM.Y));
+	}
+	BS_TRUE("autre graine, autre place", (Big[0].AtM - BSScrapPlan::PlanBig(BSScrapPlan::SeedOf(99), Cfg, Around, Free)[0].AtM).Size() > 0.01);
+	const TArray<FBSScrapSpot> Floor = BSScrapPlan::PlanFloor(Seed, Cfg, Avoid, Free);
+	const TArray<FBSScrapSpot> Decor = BSScrapPlan::PlanDecor(Seed, Cfg, 20.f, Top);
+	BS_TRUE("débris au sol", Floor.Num() >= 5 && Floor.Num() <= 10);
+	BS_TRUE("morceaux perchés", Decor.Num() >= 8 && Decor.Num() <= 14);
+	BS_EQ("arène pleine : aucune épave", BSScrapPlan::PlanBig(Seed, Cfg, Around, [](const FVector2D&, const FVector&, float) { return false; }).Num(), 0);
+	BS_EQ("aucun réglage absent", Cfg.Missing.Num(), 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSForgeDoorMotionTest, "BestSlayer.Presentation.BossArrival.DoorMotion")
 {
 	using namespace BSBossArrivalTestKit;
@@ -257,6 +364,32 @@ BS_TEST(FBSArrivalFxTest, "BestSlayer.Presentation.BossArrival.Fx")
 	BS_TRUE("coup", Runs([&](FBSVfxSim& S) { BSArrivalFx::DoorStrike(S, C, Look, At, 1); }));
 	BS_TRUE("arrachement", Runs([&](FBSVfxSim& S) { BSArrivalFx::DoorBurst(S, C, Look, At); }));
 	BS_TRUE("chute", Runs([&](FBSVfxSim& S) { BSArrivalFx::DoorLand(S, C, Look, At.At(-3.f, 2.f, 0.f), At.At(-3.f, 12.f, 0.f)); }));
+	FBSVfxSheet Build, Scraps, Saw;
+	BS_TRUE("données", Sheet(TEXT("grand_recycleur"), Build, Intro));
+	FBSFlatJson Json;
+	BS_TRUE("données", BSVfxTestData::Load(TEXT("bosses.json"), Json));
+	Scraps.Take(Json, TEXT("grand_recycleur.scraps"), TEXT("grand_recycleur.scraps"));
+	Saw.Take(Json, TEXT("grand_recycleur.model.rouages_vivants"), TEXT("grand_recycleur.model.rouages_vivants"));
+	const FVector Side(1, 0, 0);
+	BS_TRUE("morceau qui attend", Runs([&](FBSVfxSim& S) { BSArrivalFx::ScrapWait(S, C, Build, FVector(0, 0, 0)); }));
+	BS_TRUE("envol", Runs([&](FBSVfxSim& S) { BSArrivalFx::ScrapLift(S, C, Build, FVector(0, 0, 0), true); }));
+	BS_TRUE("traînée", Runs([&](FBSVfxSim& S) { BSArrivalFx::ScrapTrail(S, C, Build, FVector(0, 0, 400)); }));
+	BS_TRUE("accroche", Runs([&](FBSVfxSim& S) { BSArrivalFx::ScrapSnap(S, C, Build, FVector(0, 0, 200), Side, true); }));
+	BS_TRUE("pièce soudée", Runs([&](FBSVfxSim& S) { BSArrivalFx::PartSet(S, C, Build, FVector(0, 0, 200)); }));
+	BS_TRUE("jonction", Runs([&](FBSVfxSim& S) { BSArrivalFx::Join(S, C, Build, FVector(0, 0, 0)); }));
+	BS_TRUE("retombée", Runs([&](FBSVfxSim& S) { BSArrivalFx::ScrapLand(S, C, Scraps, FVector(0, 0, 0)); }));
+	BS_TRUE("scie", Runs([&](FBSVfxSim& S) { BSArrivalFx::SawSparks(S, C, Saw, FVector(0, 0, 300), Side, 10, true); }));
+	{
+		FBSVfxMesh BlurGlow, BlurDust;
+		BSArrivalFx::FSawDisc Disc;
+		BSArrivalFx::DrawSawBlur(BlurGlow, BlurDust, Saw, Disc, C.Budget.EnergyRef);
+		BS_EQ("scie lente : aucun flou", BlurGlow.Vertices.Num() + BlurDust.Vertices.Num(), 0);
+		Disc.Share = 1.f;
+		Disc.Center = FVector(0, 0, 300);
+		BSArrivalFx::DrawSawBlur(BlurGlow, BlurDust, Saw, Disc, C.Budget.EnergyRef);
+		BS_TRUE("scie rapide : flou sain et borné", BlurGlow.Vertices.Num() > 100 && BlurDust.Vertices.Num() < 2000 && Finite(BlurGlow) && Finite(BlurDust));
+	}
+	BS_EQ("assemblage : aucun réglage absent", Build.Missing.Num() + Scraps.Missing.Num() + Saw.Missing.Num(), 0);
 	BS_TRUE("souffle", Runs([&](FBSVfxSim& S) { BSArrivalFx::LeapGust(S, C, Leap, FVector(0, 0, 0)); }));
 	BS_TRUE("impact", Runs([&](FBSVfxSim& S) { BSArrivalFx::LeapImpact(S, C, Leap, FVector(0, 0, 0)); }));
 	BS_TRUE("tremblement", Runs([&](FBSVfxSim& S) { BSArrivalFx::RiftTremor(S, C, Rift, FVector(0, 0, 0), FVector(0, 1, 0), 0.5f); }));

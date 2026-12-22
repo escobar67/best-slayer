@@ -6,6 +6,7 @@
 #include "Presentation/BSArrivalFx.h"
 #include "Presentation/BSBossArrival.h"
 #include "Presentation/BSForgeDoorModel.h"
+#include "Presentation/BSRecyclerShow.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "BSBossStage.generated.h"
 
@@ -20,7 +21,7 @@ class USpotLightComponent;
 
 /**
  * Entrée en scène des boss, dans le moteur : trouve seul chaque boss qui apparaît, quel que soit le mode de jeu, et joue
- * son arrivée (FBSBossArrival : porte de forge enfoncée, saut géant, très grande Faille), verrouille la caméra du joueur
+ * son arrivée (FBSBossArrival : porte de forge enfoncée, saut géant, très grande Faille, Grand Recycleur assemblé), verrouille la caméra du joueur
  * local sur lui (`feedback.json > boss_focus`) et applique à cette caméra les secousses des boss (ABSBossBase::OnShake et
  * ABSVfxWorld::OnFeltShake), dont le réglage « secousses » du héros.
  *
@@ -60,6 +61,9 @@ private:
 		bool bStaged = false;
 		bool bFocus = false;
 		bool bHidden = false;
+		/** Grand Recycleur seulement : corps en pièces, scies, morceaux. */
+		TSharedPtr<FBSRecyclerShow> Recycler;
+		FVector LastAt = FVector::ZeroVector;
 	};
 	TArray<FShow> Shows;
 
@@ -87,6 +91,7 @@ private:
 	/** bosses.json et réglages du verrou. */
 	FBSFlatJson BossJson;
 	bool bLoaded = false;
+	bool bScrapsPlaced = false;
 	struct FFocusTuning { float TurnK = 6.f, AimUpM = 1.6f, PitchBiasDeg = -6.f, MaxExtraS = 0.5f, FrameShare = 0.42f, MinFovDeg = 34.f, ZoomK = 2.5f; bool bEnabled = true; };
 	FFocusTuning Tuning;
 
@@ -117,6 +122,10 @@ private:
 	void BeginStage(FShow& Show, ABSBossBase& Actor);
 	void TickShow(FShow& Show, ABSBossBase& Actor, float Dt);
 	void EndStage(FShow& Show);
+	/** Pose les morceaux du Grand Recycleur dès que la partie complète a tiré son boss final. */
+	void PlaceScraps();
+	/** Secousse de la caméra à cet instant (cm à droite, cm en haut, roulis en degrés). */
+	FVector ShakeNow(const APawn* Pawn) const;
 	void PlayEvent(const FShow& Show, const FBSArrivalEvent& Event);
 	void ApplyPose(FShow& Show, ABSBossBase& Actor) const;
 
