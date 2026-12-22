@@ -471,6 +471,7 @@ BS_TEST(FBSBrecheUltimateTest, "BestSlayer.Breche.Ultimate.CitadelAndBastion")
 	BS_EQ("Bastion levé (garde + stock)", S.Kit.BastionWalls(), S.Config.BastionWalls);
 	S.Run(40);
 	BS_NEAR("90 + stock × stock_ratio", S.World.Get(Enemy).Total(), 90.0 + Stock * S.Config.UltStockRatio, 1e-2);
+	BS_EQ("Un événement par mur, à son pied", S.Count(EBSBrecheEvent::BastionRaise), S.Config.BastionWalls);
 	BS_TRUE("Les murs bloquent les orbes", S.World.BoxCalls > 0);
 	BS_NEAR("La jauge ne se remplit pas sur l'ultime", S.Kit.GetGauge().Charge, 0.0, 1e-4);
 	S.Run(FMath::CeilToInt(S.Config.BastionDurationS * 60.f));
@@ -760,6 +761,93 @@ BS_TEST(FBSBrecheItemBodyTest, "BestSlayer.Breche.Augments.BodyFollowsStats")
 	BS_NEAR("Objet retiré : PV max rendus", S.Kit.GetBody().GetMaxHealth(), 165.0, 1e-3);
 	BS_NEAR("PV bornés", S.Kit.GetBody().GetHealth(), 165.0, 1e-3);
 	BS_NEAR("Armure rendue", S.Kit.GetBody().GetArmor(), 32.0, 1e-3);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheResetTest, "BestSlayer.Breche.Hurt.ResetClosesWhatIsVisible")
+{
+	FSim S;
+	S.In.bSkillPressed = true;
+	S.Step();
+	S.Kit.Reset();
+	S.All.Reset();
+	S.Step();
+	BS_EQ("Relance en garde : bouclier refermé", S.Count(EBSBrecheEvent::GuardClose), 1);
+	S.In.bAttackHeld = true;
+	S.Click();
+	S.Run(S.Config.ChargeHoldTicks + 5);
+	BS_TRUE("En charge", S.Kit.IsCharging());
+	S.In.bAttackHeld = false;
+	S.Kit.Reset();
+	S.All.Reset();
+	S.Step();
+	BS_EQ("Charge refermée", S.Count(EBSBrecheEvent::ChargeCancel), 1);
+	S.All.Reset();
+	S.Run(5);
+	BS_EQ("Une seule fois", S.Count(EBSBrecheEvent::ChargeCancel) + S.Count(EBSBrecheEvent::GuardClose), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheFreezeTest, "BestSlayer.Breche.Feel.OnlyTheRightBodiesFreeze")
+{
+	// Chute dans une meute : seul le héros se fige
+	FSim S;
+	S.World.Add(FVector(2.0, 0, 0));
+	S.World.Add(FVector(-2.0, 0, 0));
+	S.In.Position = FVector(0, 0, 3.0);
+	S.In.bGrounded = false;
+	S.Run(6);
+	S.Click();
+	int32 Frozen = 0;
+	int32 Ms = 0;
+	for (int32 I = 0; I < 20; ++I)
+	{
+		S.Step();
+		Ms = FMath::Max(Ms, S.Kit.GetFeedback().HitstopMs);
+		Frozen += S.Kit.GetFreezeTargets().Num();
+	}
+	BS_EQ("Arrêt lourd", Ms, S.Config.HitstopHeavyMs);
+	BS_EQ("Aucune cible figée", Frozen, 0);
+
+	// Citadelle : la première cible de l'onde seulement
+	FSim U;
+	U.World.Add(FVector(3.0, 0, 0), 5000.f);
+	U.World.Add(FVector(0, 5.0, 0), 5000.f);
+	U.Kit.GetGauge().SetCharge(U.Kit.GetGauge().MaxCharge);
+	U.In.bUltimatePressed = true;
+	U.Step();
+	BS_NEAR("Télégraphe vers le viseur", U.Last(EBSBrecheEvent::UltWindup)->Dir.X, 1.0, 1e-4);
+	int32 WaveFrozen = 0;
+	for (int32 I = 0; I < 70; ++I) { U.Step(); WaveFrozen += U.Kit.GetFreezeTargets().Num(); }
+	BS_EQ("Une cible figée", WaveFrozen, 1);
+	BS_EQ("Les deux touchées", U.World.Get(2).Damages.Num(), 1);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheWallPoseTest, "BestSlayer.Breche.Feel.HeldRempartsSlideToGuard")
+{
+	FSim S;
+	const FBSRempartPose Rest = S.Kit.RempartPose(1, FVector(0, 0, 0), FVector(1, 0, 0), 0.f);
+	const FBSRempartPose Mid = S.Kit.RempartPose(1, FVector(0, 0, 0), FVector(1, 0, 0), 0.5f);
+	const FBSRempartPose Guard = S.Kit.RempartPose(1, FVector(0, 0, 0), FVector(1, 0, 0), 1.f);
+	BS_TRUE("La garde amène le bouclier devant", Guard.Position.X > 0.0 && Rest.Position.X < 0.0);
+	BS_NEAR("À mi-chemin entre les deux", Mid.Position.X, (Guard.Position.X + Rest.Position.X) * 0.5, 1e-4);
+	BS_TRUE("Bouclier droit à droite", Rest.Position.Y > 0.0);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrechePierceTest, "BestSlayer.Breche.Guard.ThrowHitsEveryBodyInLine")
+{
+	// Mêmes distances que le test en vrai monde (BSBrecheWorldTest)
+	FSim S;
+	const uint64 Near = S.World.Add(FVector(3.0, 0, 0), 5000.f);
+	const uint64 Far = S.World.Add(FVector(4.5, 0, 0), 5000.f);
+	S.In.bSkillPressed = true;
+	S.Run(2);
+	S.In.bSkillPressed = true;
+	S.Run(40);
+	BS_EQ("Devant : une fois par lancer (registre commun hors riposte)", S.World.Get(Near).Damages.Num(), 1);
+	BS_EQ("Derrière : touché aussi", S.World.Get(Far).Damages.Num(), 1);
 	BS_PASS;
 }
 

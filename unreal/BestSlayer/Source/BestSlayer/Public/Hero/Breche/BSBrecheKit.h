@@ -81,6 +81,11 @@ namespace BSBrecheConst
 	constexpr float WallGuardSide = 0.37f;
 	constexpr float WallGuardFront = 0.42f;
 	constexpr float WallHeight = 1.31f;
+	/** Flottement (m, rad/s) et ouverture des boucliers en main (rad : repos, garde). */
+	constexpr float WallBobHeight = 0.04f;
+	constexpr float WallBobSpeed = 1.7f;
+	constexpr float WallRestOpenRad = 0.08f;
+	constexpr float WallGuardOpenRad = 0.38f;
 }
 
 /** Entrées d'un tick (mètres, m/s, Z en haut, lacet Unreal en degrés). */
@@ -151,7 +156,10 @@ enum class EBSBrecheEvent : uint8
 	PlungeStart,
 	PlungeLand,
 	PlungeLine,
-	/** Ultime : préparation, Citadelle (From, Radius), attraction (légendaire), Bastion levé / tombé. */
+	/**
+	 * Ultime : préparation (From, Dir), Citadelle (From, Radius, Dir), attraction (légendaire), Bastion : un BastionRaise par
+	 * mur (Step = rang, From = pied du mur au sol, Dir = sa face, Radius = largeur, Duration), puis un seul BastionFall.
+	 */
 	UltWindup,
 	UltRelease,
 	CitadelPull,
@@ -187,7 +195,7 @@ struct BESTSLAYER_API FBSRempartPose
 {
 	FVector Position = FVector(0, 0, 0);
 	bool bInFlight = false;
-	/** Rotation en vol (degrés de lacet ajoutés, `sin(progress × π) × ±0,28 rad`). */
+	/** Degrés de lacet ajoutés à celui du corps : en vol `sin(progress × π) × ±0,28 rad` ; en main, ouverture du bouclier. */
 	float SpinDeg = 0.f;
 };
 
@@ -199,7 +207,10 @@ public:
 	/** Réglages, catalogue de stats (`stats.json` aplati) et monde. Remet tout à zéro. */
 	void Configure(const FBSBrecheConfig& InConfig, const FBSFlatJson& StatsJson, IBSHeroWorld* InWorld);
 	const FBSBrecheConfig& GetConfig() const { return Config; }
-	/** Réapparition : PV pleins, garde, volées, ondes et Bastion effacés ; la jauge et les objets sont gardés. */
+	/**
+	 * Réapparition : PV pleins, garde, volées, ondes et Bastion effacés ; la jauge et les objets sont gardés. Les états
+	 * ouverts sont refermés par leurs événements de fin (au tick suivant). Demandée pendant un tick, elle attend sa fin.
+	 */
 	void Reset();
 
 	void Tick(const FBSBrecheTickInput& In);
@@ -209,6 +220,8 @@ public:
 	const FBSHitFeedback& GetFeedback() const { return Feedback; }
 	/** Sens du kick de caméra du dernier coup porté : du héros vers la cible. */
 	FVector GetKickDir() const { return KickDir; }
+	/** Cibles que l'arrêt sur image du tick fige avec le héros (`impact_feel`) ; la Poussée et la chute ne figent que lui. */
+	const TArray<uint64>& GetFreezeTargets() const { return FreezeTargets; }
 
 	/**
 	 * Coup d'un ennemi (`hero_hurt.gd > on_damage`) : garde (× guard_damage_mult, stock, parade, armure gagnée, sans
@@ -268,9 +281,17 @@ public:
 	float ArmorPowerBonus() const;
 	/** Facteur de dégâts des coups du héros (`_hero_opts > damage_stat`) : damage_mult × (1 + passif) × esquive lue. */
 	float DamageStat() const;
-	/** Pose d'un rempart (Side 0 ou 1) pour le rendu, depuis la position et la face du héros. */
-	FBSRempartPose RempartPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward) const;
-	FBSRempartPose RempartPose(int32 Side, const FVector& HeroFeet) const { return RempartPose(Side, HeroFeet, FacingDir); }
+	/** Remparts devant (garde ou Mur d'acier) plutôt qu'aux épaules. */
+	bool HoldsGuardPose() const { return GuardLeft > 0.f || bCharging; }
+	/**
+	 * Pose d'un rempart (Side 0 ou 1) pour le rendu, depuis la position et la face du héros. GuardBlend : 0 = épaules,
+	 * 1 = garde ; le composant le lisse (`roster_animator.gd`, 16/s).
+	 */
+	FBSRempartPose RempartPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward, float GuardBlend) const;
+	FBSRempartPose RempartPose(int32 Side, const FVector& HeroFeet) const
+	{
+		return RempartPose(Side, HeroFeet, FacingDir, HoldsGuardPose() ? 1.f : 0.f);
+	}
 	FVector Facing() const { return FacingDir; }
 	FVector AttackDir() const { return AttackDirection; }
 	double Clock() const { return ClockSeconds; }
@@ -351,7 +372,7 @@ private:
 	void ProcessSwing(const FBSBrecheTickInput& In, FVector& V);
 	void CancelAttack();
 	void LaunchRemparts(const FVector& Dir, float Reach, int32 SideMask, const FImpact& Impact, bool bFromGuard);
-	FVector RestPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward, bool bGuard) const;
+	FVector RestPose(int32 Side, const FVector& HeroFeet, const FVector& BodyForward, float GuardBlend) const;
 	void TickVolleys();
 	void StartWave(const FVector& Center, float Radius, float Duration, const FImpact& Impact, float Fractures, int32 Registry);
 	void TickWaves();
@@ -410,6 +431,8 @@ private:
 	TArray<FBSBrecheEventData> PendingEvents;
 	FBSHitFeedback PendingFeedback;
 	bool bInTick = false;
+	bool bResetPending = false;
+	TArray<uint64> FreezeTargets;
 	bool bClearEffects = false;
 	FVector KickDir = FVector(1, 0, 0);
 
