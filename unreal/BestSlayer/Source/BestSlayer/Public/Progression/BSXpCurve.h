@@ -16,7 +16,7 @@ struct BESTSLAYER_API FBSXpGain
 struct BESTSLAYER_API FBSXpReceiver
 {
 	/** Position en centimètres Unreal (la hauteur est ignorée). */
-	FVector At;
+	FVector At = FVector::ZeroVector;
 	bool bAlive = true;
 };
 
