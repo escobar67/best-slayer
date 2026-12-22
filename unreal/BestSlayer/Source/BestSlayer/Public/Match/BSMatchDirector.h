@@ -102,6 +102,8 @@ public:
 	void PunchBossReveal(bool bStaged);
 	/** Le boss vaincu tombe encore (chocs, carillon) : l'écran de victoire attend, 6 s au plus. */
 	bool IsBossFalling() const { return IsVictory() && DeathAge >= 0.f && (CorpseHits.Num() > 0 || ChimeAt >= 0.f) && DeathAge < 6.f; }
+	/** Passe la fin de la chute : la victoire est annoncée tout de suite (Échap ou Start), donc jamais comptée comme un abandon. */
+	void SkipBossFall();
 	/** Convoi : part du trajet faite, et s'il avance (le joueur est assez près) ; faux sans convoi. */
 	bool GetEscort(float& OutShare, bool& bOutNear) const;
 	/** Ennemis vivants de la partie. */

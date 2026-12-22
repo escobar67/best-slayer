@@ -463,6 +463,11 @@ void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 	WatchDevice();
+	if (WasInputKeyJustPressed(EKeys::Escape) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Right))
+	{
+		// Avant que les menus lisent la touche (ils passent après les acteurs) : la partie est déjà gagnée, pas de pause
+		if (ABSMatchDirector* D = FindDirector()) { D->SkipBossFall(); }
+	}
 	if (!bOfferBound)
 	{
 		const ABSMatchHud* Hud = GetHUD<ABSMatchHud>();

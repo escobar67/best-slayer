@@ -4868,14 +4868,17 @@
 - **Vérifié au cloud** : `bash unreal/tools/cloud-tests/run.sh` 171/171 ; `check-engine.sh` 0 erreur sur l'arbre du lot du matin. Aperçus : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus` puis `python3 unreal/tools/menu_previews.py <dossier> <sortie>`.
 - **Attend le PC** : JAMAIS compilé avec MSVC ni vu en jeu. À regarder : `bs.Menu accueil`, `bs.Menu pause`, `bs.Menu victoire`, `bs.Menu hub` (éclairage et matières du parvis, caméra devant le héros à la victoire).
 - **À brancher (autres dossiers)** : `ABSGameMode::PickSeed` ne lit pas encore la graine et la difficulté choisies (`UBSMenuSubsystem::GetLaunch()`, `BSMenuSeed::ToRunSeed`) ; niveau et cartes de la partie par `UBSMenuSubsystem::SetBuild` (Progression) ; maîtrise (PM) ; sensibilité de caméra (lignes cachées tant qu'elle n'est pas réglable).
-## 2026-12-22 — Unreal : déroulé de partie (PR 481 → claude/project-thread-4xk2a2)
+## 2026-12-22 — Unreal : déroulé de partie (PR 481 → claude/project-thread-4xk2a2-cloud)
 
-- Fait, tout dans `unreal/BestSlayer/Source/BestSlayer/{Public,Private}/Match/` : règles, vagues, événements, étal, cartes, victoire et défaite en logique pure (`BSMatchRules`, `State`, `Events`, `Run`, `Play`) ; partie jouable (`ABSMatchGameMode`, `Director`, `PlayerController`, `Hud`, `Fx`, `Marker`) ; quatre héros (Fantassin, Sévère, Demain-9, Brèche) et trois boss (Contremaître, Mère-Crachat, Grand Recycleur) au choix. Menu de départ, pause (Échap, P ou Start), quitter, rejouer.
-- Lancer : `L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode -BSHero=severe -BSBoss=crapaud -BSMode=tranche -BSSeed=12`. Sans `-BSHero`, le menu de départ attend un choix : une partie automatique doit toujours donner `-BSHero`.
-- Tests : `bash unreal/tools/cloud-tests/run.sh match match_deroule`, puis tout : 378/378. Contrôle moteur : 174 fichiers, 0 erreur, 0 alerte. Mesures faites sur `claude/project-thread-4xk2a2-matin` plus les PR 480 et 482 ; seule, cette branche ne passe ni l'un ni l'autre. NON compilé par MSVC, jamais vu en jeu.
-- Écarts : le directeur est autonome (`BSWaveDirector` intact ; l'intégrer ou non revient au fil mini-version) ; les cartes de stats n'agissent pas encore sur le Fantassin, Brèche ne reçoit que les objets de stats (pas d'API commune) ; le Fantassin revient avec toute sa vie ; la récompense « rare » de la Faille ouvre une offre épique.
-- Relecture AAA (agent neuf) : 4,8/10, puis 6/10 après corrections ; pause, manette, confirmation et écran d'échec corrigés ensuite, sans nouvelle note. Reste sous AAA : musique du menu pendant toute la partie (`BSAudioSubsystem` n'écoute que `ABSWaveDirector`), traînées de coup de Sévère et Brèche, effets d'ultime.
-- Reste : musique et pilote automatique liés à `ABSWaveDirector`, entrées de `presentation.json` pour Sévère, Demain-9, Brèche, Mère-Crachat et Grand Recycleur, réglage à l'œil sur PC.
+- Fait, tout dans `Match/` : règles, vagues, événements, étal, victoire et défaite en logique pure ; partie jouable avec quatre héros (Fantassin, Sévère, Demain-9, Brèche), quatre boss (Contremaître, Mère-Crachat, Grand Recycleur, Astrarique) et deux arènes (Fonderie, Radôme). Les menus du jeu tiennent accueil, pause et fin par `UBSMatchFeed::bMenusInCharge` ; `ABSAutoPilot` joue aussi cette partie.
+- HUD (`UBSMatchHudWidget`) : cases de capacité forgées avec icônes et secondes, viseur, dangers hors de l'image, repères d'événement, escorte, série, barre et carte-titre du boss. Tout se fige avec la pause et l'écran des cartes.
+- Boss : gel, secousse et éclat à l'arrivée, aux phases et à la mort (`feedback.json > boss_show`, `boss_death`) ; les cartes attendent `offer_delay_s`, l'écran de victoire attend la fin de la chute.
+- Lancer : `UnrealEditor.exe "<abs>/BestSlayer.uproject" "L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode" -game -BSHero=severe -BSBoss=crapaud -BSMode=tranche -BSSeed=12 -BSNoMenu` ; plus `-BSMap=radome`, `-BSDifficulty=normal`. Partie automatique : `-BSAutoPlay -BSAutoPlayKeepAlive -BSAutoPlayTimeout=300`, rapport dans `Saved/PlayReport`.
+- Contrôles : `bash unreal/tools/cloud-tests/run.sh` 451/451 ; `check-engine.sh` 230 fichiers, 0 erreur, 0 alerte. JAMAIS compilé par MSVC ni vu en jeu depuis la fusion avec -cloud.
+- Relecture AAA (agent neuf) : 4,8 au départ, 7,8/10 au dernier passage ; la seule régression qu'il bloquait (pause pendant la chute comptée comme un abandon) est corrigée ensuite, sans nouvelle note. Sous AAA : rien n'est jugé en jeu, valeurs de ressenti encore en dur, pas de test sur l'enchaînement chute, victoire, menus.
+- Reste, hors de `Match/` : `UBSMenuSubsystem` crée l'écran des options avec `bAimWired=false` alors que `Match/` lit la sensibilité et l'inversion ; les menus n'envoient pas `BSBoss` ; leur chrono et leur `victory_beat_s` courent aussi pendant la chute du boss (environ 3 s de trop). Compétence boomerang du Fantassin non portée. Repères sans collision.
+- À voir sur PC : compilation MSVC, exposition des repères, lisibilité à 60 ennemis, durée des chocs de la dépouille du Contremaître (donnés en part du clip, 2,4 s retenues).
+- Plus de cartes de récompense « rare » : comme dans Godot, Faille, autel, convoi et boss ouvrent une offre épique.
 ## 2026-12-22 (nuit) — Unreal : règles pures du PvP Débordement (claude/nuit-1222-pvp-unreal → claude/project-thread-4xk2a2, PR 483)
 - [Fait, PR 483 non fusionnée, JAMAIS compilé sur PC] Claude (tâche de nuit). Portage C++ de la logique pure du
   Débordement, dossier neuf `PvP/` : `BSDebordementRules` (zones, pli, Brèches, F-P9/F-P10, coque d'ouverture, verdicts,
@@ -4890,9 +4893,6 @@
 - Piège : le budget des vagues est gardé en double (1,3 en float fait tomber 15 × s(5) = 21,5 à 21 au lieu de 22).
 - ATTEND LE PC : compilation MSVC de `PvP/` (dont `BSPvpJsonNumbers.cpp`, seul fichier moteur) et
   `Automation RunTests BestSlayer.PvP`. Rien n'est branché dans Game/ : ni arène ni acteur PvP (étape suivante).
-- Relecture AAA (agent neuf) : 4,8/10, puis 6/10 après corrections ; pause, manette, confirmation et écran d'échec corrigés ensuite, sans nouvelle note. Reste sous AAA : traînées de coup de Sévère et Brèche, effets d'ultime.
-- Musique : `ABSMatchDirector` publie phase, vague, ennemis, boss, vie, chute et retour du héros dans `UBSMatchFeed` (branche `claude/project-thread-4xk2a2-cloud`, 43c3380c, nécessaire à la compilation). La musique suit la vie et le K.O. des quatre héros.
-- Reste : pilote automatique lié à `ABSWaveDirector`, entrées de `presentation.json` pour Sévère, Demain-9, Brèche, Mère-Crachat et Grand Recycleur, réglage à l'œil sur PC.
 
 ## 2026-12-22 — Unreal : Brèche accepte les modificateurs de coup reçu (branche claude/project-thread-r54s04 → claude/project-thread-4xk2a2, PR brouillon)
 

@@ -340,6 +340,17 @@ void ABSMatchDirector::PunchBossReveal(bool bStaged)
 	if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(RevealBeat.Shake); }
 }
 
+void ABSMatchDirector::SkipBossFall()
+{
+	if (bFinished && IsBossFalling())
+	{
+		CorpseHits.Reset();
+		ChimeAt = -1.f;
+		DeathAge = -1.f;
+		PublishState();
+	}
+}
+
 void ABSMatchDirector::TickBossDeath(float Dt)
 {
 	if (DeathAge < 0.f)
