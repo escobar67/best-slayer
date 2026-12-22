@@ -1,0 +1,456 @@
+#include "Items/BSWeaponForge.h"
+
+#include "BSItemsJson.h"
+
+#include <cmath>
+
+namespace BSForgeRules
+{
+	/** Comparaison de Godot (`is_equal_approx`) : écart relatif d'un cent-millième. */
+	bool NearlySame(float A, float B)
+	{
+		const float Tolerance = FMath::Max(0.00001f * FMath::Abs(A), 0.00001f);
+		return A == B || FMath::Abs(A - B) < Tolerance;
+	}
+
+	FBSResourceAmount Price(const TCHAR* Id, int32 Amount)
+	{
+		FBSResourceAmount P;
+		P.Id = Id;
+		P.Amount = Amount;
+		return P;
+	}
+}
+
+bool FBSForgeConfig::Load(const FBSFlatJson& ForgeJson, TArray<FString>& OutErrors)
+{
+	const int32 Before = OutErrors.Num();
+	const FString File = TEXT("forge.json");
+	MaxRank = BSItemsJson::Int(ForgeJson, File, TEXT("max_rank"), OutErrors);
+	GoldBase = BSItemsJson::Num(ForgeJson, File, TEXT("cost.gold_base"), OutErrors);
+	GoldGrowth = BSItemsJson::Num(ForgeJson, File, TEXT("cost.gold_growth"), OutErrors);
+	MutationGold = BSItemsJson::Int(ForgeJson, File, TEXT("mutations.gold"), OutErrors);
+	MutationBones = BSItemsJson::Int(ForgeJson, File, TEXT("mutations.bones"), OutErrors);
+	MutationRanks.Reset();
+	for (const float R : ForgeJson.Numbers(TEXT("mutations.ranks")))
+	{
+		MutationRanks.Add(BSProgressionNum::Round(R));
+	}
+	if (MutationRanks.IsEmpty()) { OutErrors.Add(TEXT("forge.json > mutations.ranks : liste vide ou absente")); }
+	Mutations.Reset();
+	for (const FString& Id : BSItemsJson::Children(ForgeJson, TEXT("mutations.list")))
+	{
+		const FString Root = FString(TEXT("mutations.list.")) + Id;
+		FBSForgeMutation M;
+		M.Id = Id;
+		M.Label = ForgeJson.TextOr(Root + TEXT(".label"), Id);
+		M.Stats = BSItemsJson::Numbers(ForgeJson, Root + TEXT(".stats"));
+		Mutations.Add(M);
+	}
+	Heroes.Reset();
+	for (const FString& HeroId : BSItemsJson::Children(ForgeJson, TEXT("heroes")))
+	{
+		const FString Root = FString(TEXT("heroes.")) + HeroId;
+		FBSForgeHero H;
+		H.HeroId = HeroId;
+		H.Weapon = ForgeJson.TextOr(Root + TEXT(".weapon"), HeroId);
+		const int32 Count = ForgeJson.ArrayNum(Root + TEXT(".tracks"));
+		for (int32 i = 0; i < Count; ++i)
+		{
+			const FString TrackRoot = FBSFlatJson::Key(Root + TEXT(".tracks"), i);
+			FBSForgeTrack T;
+			T.Id = ForgeJson.TextOr(TrackRoot + TEXT(".id"), FString());
+			T.Label = ForgeJson.TextOr(TrackRoot + TEXT(".label"), T.Id);
+			T.Desc = ForgeJson.TextOr(TrackRoot + TEXT(".desc"), FString());
+			T.Stats = BSItemsJson::Numbers(ForgeJson, TrackRoot + TEXT(".stats"));
+			T.MaxRank = BSItemsJson::Int(ForgeJson, File, TrackRoot + TEXT(".max"), OutErrors);
+			if (T.Id.IsEmpty()) { OutErrors.Add(File + TEXT(" > ") + TrackRoot + TEXT(".id : texte manquant")); }
+			H.Tracks.Add(T);
+		}
+		Heroes.Add(H);
+	}
+	if (Heroes.IsEmpty()) { OutErrors.Add(TEXT("forge.json > heroes : section absente")); }
+	Enchants.Load(ForgeJson, OutErrors);
+	return OutErrors.Num() == Before;
+}
+
+const FBSForgeHero* FBSForgeConfig::FindHero(const FString& HeroId) const
+{
+	for (const FBSForgeHero& H : Heroes)
+	{
+		if (H.HeroId == HeroId) { return &H; }
+	}
+	return nullptr;
+}
+
+const FBSForgeTrack* FBSForgeConfig::FindTrack(const FString& HeroId, const FString& TrackId) const
+{
+	if (const FBSForgeHero* H = FindHero(HeroId))
+	{
+		for (const FBSForgeTrack& T : H->Tracks)
+		{
+			if (T.Id == TrackId) { return &T; }
+		}
+	}
+	return nullptr;
+}
+
+const FBSForgeMutation* FBSForgeConfig::FindMutation(const FString& Id) const
+{
+	for (const FBSForgeMutation& M : Mutations)
+	{
+		if (M.Id == Id) { return &M; }
+	}
+	return nullptr;
+}
+
+TArray<FBSResourceAmount> FBSForgeConfig::RankCost(int32 Rank) const
+{
+	TArray<FBSResourceAmount> Out;
+	Out.Add(BSForgeRules::Price(TEXT("gold"), BSProgressionNum::Ceil(GoldBase * std::pow(GoldGrowth, Rank))));
+	Out.Add(BSForgeRules::Price(TEXT("ferrite"), Rank + 1));
+	return Out;
+}
+
+int32 FBSForgeConfig::MutationRankFor(int32 OwnedMutations) const
+{
+	return MutationRanks.IsEmpty() ? 0 : MutationRanks[FMath::Min(OwnedMutations, MutationRanks.Num() - 1)];
+}
+
+// --- Arme ------------------------------------------------------------------------------------------------------------
+
+bool FBSWeaponForge::IsTrack(const FString& Action, FString& OutTrackId)
+{
+	const FString Prefix = TEXT("track:");
+	if (!Action.StartsWith(Prefix))
+	{
+		return false;
+	}
+	OutTrackId = Action.Mid(Prefix.Len(), Action.Len() - Prefix.Len());
+	return true;
+}
+
+int32 FBSWeaponForge::WeaponRank() const
+{
+	int32 Total = 0;
+	for (const FBSForgeSnapshot::FTrack& T : State.Tracks) { Total += T.Rank; }
+	return Total;
+}
+
+int32 FBSWeaponForge::TrackRank(const FString& TrackId) const
+{
+	for (const FBSForgeSnapshot::FTrack& T : State.Tracks)
+	{
+		if (T.Id == TrackId) { return T.Rank; }
+	}
+	return 0;
+}
+
+TArray<FBSResourceAmount> FBSWeaponForge::CostOf(const FString& Action) const
+{
+	FString TrackId;
+	if (IsTrack(Action, TrackId))
+	{
+		return Config->RankCost(WeaponRank());
+	}
+	TArray<FBSResourceAmount> Out;
+	Out.Add(BSForgeRules::Price(TEXT("gold"), Config->MutationGold));
+	Out.Add(BSForgeRules::Price(TEXT("bones"), Config->MutationBones));
+	return Out;
+}
+
+EBSForgeRefusal FBSWeaponForge::Refusal(const FString& Action, const FString& HeroId) const
+{
+	FString TrackId;
+	if (IsTrack(Action, TrackId))
+	{
+		const FBSForgeTrack* Track = Config->FindTrack(HeroId, TrackId);
+		if (Track == nullptr) { return EBSForgeRefusal::Unknown; }
+		if (WeaponRank() >= Config->MaxRank) { return EBSForgeRefusal::MaxRank; }
+		if (TrackRank(TrackId) >= Track->MaxRank) { return EBSForgeRefusal::TrackMax; }
+	}
+	else
+	{
+		if (Config->FindMutation(Action) == nullptr) { return EBSForgeRefusal::Unknown; }
+		if (State.Mutations.Contains(Action)) { return EBSForgeRefusal::MutationActive; }
+		if (WeaponRank() < Config->MutationRankFor(State.Mutations.Num())) { return EBSForgeRefusal::RankRequired; }
+	}
+	return Wallet->CanAfford(CostOf(Action)) ? EBSForgeRefusal::None : EBSForgeRefusal::Cost;
+}
+
+const TArray<FBSItemStat>* FBSWeaponForge::StatsOf(const FString& Action, const FString& HeroId) const
+{
+	FString TrackId;
+	if (IsTrack(Action, TrackId))
+	{
+		const FBSForgeTrack* Track = Config->FindTrack(HeroId, TrackId);
+		return Track ? &Track->Stats : nullptr;
+	}
+	const FBSForgeMutation* Mutation = Config->FindMutation(Action);
+	return Mutation ? &Mutation->Stats : nullptr;
+}
+
+bool FBSWeaponForge::ChangesSomething(const FString& Action, const FString& HeroId, const FBSHeroStats& Stats) const
+{
+	const TArray<FBSItemStat>* ItemStats = StatsOf(Action, HeroId);
+	if (ItemStats == nullptr || ItemStats->IsEmpty())
+	{
+		return true;
+	}
+	FBSHeroStats Preview = Stats;
+	StatMap->Apply(Preview, *ItemStats, TEXT("item:forge_preview"));
+	for (const FBSItemStat& S : *ItemStats)
+	{
+		const FBSItemStatTarget* T = StatMap->Find(S.Key);
+		if (T == nullptr || !BSForgeRules::NearlySame(Stats.Get(T->Stat), Preview.Get(T->Stat)))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+EBSForgeRefusal FBSWeaponForge::BuyRefusal(const FString& Action, const FBSForgeAccess& Access, const FString& HeroId,
+	const FBSHeroStats& Stats) const
+{
+	if (!Access.IsOpen())
+	{
+		return EBSForgeRefusal::Unavailable;
+	}
+	const EBSForgeRefusal Reason = Refusal(Action, HeroId);
+	return Reason == EBSForgeRefusal::None && !ChangesSomething(Action, HeroId, Stats) ? EBSForgeRefusal::NoEffect : Reason;
+}
+
+EBSForgeRefusal FBSWeaponForge::Buy(const FString& Action, const FBSForgeAccess& Access, const FString& HeroId, FBSHeroStats& Stats)
+{
+	const EBSForgeRefusal Reason = BuyRefusal(Action, Access, HeroId, Stats);
+	if (Reason != EBSForgeRefusal::None)
+	{
+		return Reason;
+	}
+	if (!Wallet->Spend(CostOf(Action)))
+	{
+		return EBSForgeRefusal::Cost;
+	}
+	FString TrackId;
+	if (IsTrack(Action, TrackId))
+	{
+		bool bFound = false;
+		for (FBSForgeSnapshot::FTrack& T : State.Tracks)
+		{
+			if (T.Id == TrackId)
+			{
+				++T.Rank;
+				bFound = true;
+			}
+		}
+		if (!bFound)
+		{
+			FBSForgeSnapshot::FTrack T;
+			T.Id = TrackId;
+			T.Rank = 1;
+			State.Tracks.Add(T);
+		}
+	}
+	else
+	{
+		State.Mutations.Add(Action);
+	}
+	Apply(Stats, HeroId);
+	return EBSForgeRefusal::None;
+}
+
+// --- Renfort d'un pouvoir ----------------------------------------------------------------------------------------------
+
+const FBSForgeSnapshot::FEnchant* FBSWeaponForge::FindEnchant(const FString& ItemId) const
+{
+	for (const FBSForgeSnapshot::FEnchant& E : State.Enchants)
+	{
+		if (E.ItemId == ItemId) { return &E; }
+	}
+	return nullptr;
+}
+
+const FBSForgeSnapshot::FOffer* FBSWeaponForge::FindOffer(const FString& ItemId) const
+{
+	for (const FBSForgeSnapshot::FOffer& O : State.Offers)
+	{
+		if (O.ItemId == ItemId) { return &O; }
+	}
+	return nullptr;
+}
+
+TArray<FBSForgeItemRow> FBSWeaponForge::EnchantRows(const FBSHeroInventory& Items) const
+{
+	TArray<FBSForgeItemRow> Out;
+	for (const FBSInventory::FEntry& Entry : Items.Counts().Entries)
+	{
+		// Le nom et la rareté du premier exemplaire pris, comme Godot
+		const FBSItemDef* First = nullptr;
+		for (const FBSItemDef& Item : Items.Picked())
+		{
+			if (Item.Id == Entry.Id) { First = &Item; break; }
+		}
+		if (First == nullptr || Entry.Count <= 0) { continue; }
+		FBSForgeItemRow Row;
+		Row.Id = Entry.Id;
+		Row.Name = First->Name;
+		Row.Rarity = First->Rarity;
+		Row.Count = Entry.Count;
+		if (const FBSForgeSnapshot::FEnchant* E = FindEnchant(Entry.Id))
+		{
+			const FBSEnchantDef* Def = Config->Enchants.Find(E->EnchantId);
+			Row.EnchantId = E->EnchantId;
+			Row.EnchantLabel = Def ? Def->Label : FString();
+		}
+		Out.Add(Row);
+	}
+	return Out;
+}
+
+TArray<FString> FBSWeaponForge::EnchantChoices(const FString& ItemId, const FBSHeroInventory& Items, FBSGameRng* Rng)
+{
+	const FBSItemDef* Item = Items.Owned(ItemId);
+	if (Item == nullptr || FindEnchant(ItemId) != nullptr)
+	{
+		return TArray<FString>();
+	}
+	if (const FBSForgeSnapshot::FOffer* Kept = FindOffer(ItemId))
+	{
+		return Kept->Choices;
+	}
+	if (Rng == nullptr)
+	{
+		return TArray<FString>();
+	}
+	FBSForgeSnapshot::FOffer Offer;
+	Offer.ItemId = ItemId;
+	Offer.Choices = Config->Enchants.Draw(*Rng, Item->Family);
+	State.Offers.Add(Offer);
+	return Offer.Choices;
+}
+
+EBSForgeRefusal FBSWeaponForge::EnchantRefusal(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access,
+	const FBSHeroInventory& Items) const
+{
+	if (!Access.IsOpen()) { return EBSForgeRefusal::Unavailable; }
+	if (Items.Counts().Count(ItemId) <= 0) { return EBSForgeRefusal::EnchantNotOwned; }
+	if (FindEnchant(ItemId) != nullptr) { return EBSForgeRefusal::Enchanted; }
+	const FBSForgeSnapshot::FOffer* Offer = FindOffer(ItemId);
+	if (Offer == nullptr || !Offer->Choices.Contains(EnchantId)) { return EBSForgeRefusal::EnchantNotOffered; }
+	return Wallet->CanAfford(Config->Enchants.Cost) ? EBSForgeRefusal::None : EBSForgeRefusal::Cost;
+}
+
+EBSForgeRefusal FBSWeaponForge::BuyEnchant(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access,
+	const FBSHeroInventory& Items, FBSHeroStats& Stats)
+{
+	const EBSForgeRefusal Reason = EnchantRefusal(ItemId, EnchantId, Access, Items);
+	if (Reason != EBSForgeRefusal::None)
+	{
+		return Reason;
+	}
+	if (!Wallet->Spend(Config->Enchants.Cost))
+	{
+		return EBSForgeRefusal::Cost;
+	}
+	const FBSItemDef* Item = Items.Owned(ItemId);
+	FBSForgeSnapshot::FEnchant E;
+	E.ItemId = ItemId;
+	E.EnchantId = EnchantId;
+	E.Rarity = Item ? Item->Rarity : FString(TEXT("commun"));
+	State.Enchants.Add(E);
+	State.Offers.RemoveAll([Sold = E.ItemId](const FBSForgeSnapshot::FOffer& O) { return O.ItemId == Sold; });
+	Apply(Stats, Items.HeroId());
+	return EBSForgeRefusal::None;
+}
+
+// --- Commun ------------------------------------------------------------------------------------------------------------
+
+void FBSWeaponForge::Apply(FBSHeroStats& Stats, const FString& HeroId) const
+{
+	Stats.RemoveSource(Source());
+	if (const FBSForgeHero* Hero = Config->FindHero(HeroId))
+	{
+		for (const FBSForgeTrack& Track : Hero->Tracks)
+		{
+			const int32 Ranks = TrackRank(Track.Id);
+			if (Ranks > 0) { StatMap->Apply(Stats, Track.Stats, Source(), Ranks); }
+		}
+	}
+	for (const FString& Id : State.Mutations)
+	{
+		if (const FBSForgeMutation* M = Config->FindMutation(Id)) { StatMap->Apply(Stats, M->Stats, Source()); }
+	}
+	for (const FBSForgeSnapshot::FEnchant& E : State.Enchants)
+	{
+		const TArray<FBSItemStat> Bonus = Config->Enchants.StatsFor(E.EnchantId, E.Rarity);
+		const FString BonusSource = FBSEnchantments::Source(E.ItemId);
+		if (!StatMap->HasSource(Stats, Bonus, BonusSource)) { StatMap->Apply(Stats, Bonus, BonusSource); }
+	}
+}
+
+FString FBSWeaponForge::RefusalText(EBSForgeRefusal Reason, const TArray<FBSResourceAmount>& Cost) const
+{
+	// Mêmes phrases que assets/i18n/fr.po (forge.*)
+	switch (Reason)
+	{
+	case EBSForgeRefusal::None: return FString();
+	case EBSForgeRefusal::Unavailable: break;
+	case EBSForgeRefusal::Unknown: return TEXT("Service inconnu");
+	case EBSForgeRefusal::MaxRank: return TEXT("Arme au rang maximal");
+	case EBSForgeRefusal::TrackMax: return TEXT("Voie au maximum");
+	case EBSForgeRefusal::MutationActive: return TEXT("Mutation active");
+	case EBSForgeRefusal::RankRequired:
+		return FString(TEXT("Arme +")) + FString::FromInt(Config->MutationRankFor(State.Mutations.Num())) + TEXT(" requise");
+	case EBSForgeRefusal::Cost:
+	{
+		// Vide si le joueur a gagné de quoi payer depuis le refus : la phrase générale sert alors
+		const FString Missing = Wallet->Refusal(Cost);
+		if (!Missing.IsEmpty()) { return Missing; }
+		break;
+	}
+	case EBSForgeRefusal::NoEffect: return TEXT("Sans effet : déjà au maximum");
+	case EBSForgeRefusal::EnchantNotOwned: return TEXT("Objet absent");
+	case EBSForgeRefusal::Enchanted: return TEXT("Déjà enchanté");
+	case EBSForgeRefusal::EnchantNotOffered: return TEXT("Proposition expirée");
+	}
+	return TEXT("Le forgeron est disponible entre les vagues");
+}
+
+void FBSWeaponForge::Restore(const FBSForgeSnapshot& Data)
+{
+	// Copie : Data peut être l'instantané de cette forge
+	const FBSForgeSnapshot Saved = Data;
+	State = FBSForgeSnapshot();
+	TArray<FBSForgeSnapshot::FTrack> Sorted = Saved.Tracks;
+	Sorted.Sort([](const FBSForgeSnapshot::FTrack& A, const FBSForgeSnapshot::FTrack& B) { return BSProgressionNum::Less(A.Id, B.Id); });
+	int32 RanksLeft = Config->MaxRank;
+	for (FBSForgeSnapshot::FTrack T : Sorted)
+	{
+		T.Rank = FMath::Clamp(T.Rank, 0, RanksLeft);
+		RanksLeft -= T.Rank;
+		if (T.Rank > 0) { State.Tracks.Add(T); }
+	}
+	for (const FString& Id : Saved.Mutations)
+	{
+		if (Config->FindMutation(Id) && !State.Mutations.Contains(Id) && WeaponRank() >= Config->MutationRankFor(State.Mutations.Num()))
+		{
+			State.Mutations.Add(Id);
+		}
+	}
+	for (const FBSForgeSnapshot::FEnchant& E : Saved.Enchants)
+	{
+		if (Config->Enchants.Find(E.EnchantId) && FindEnchant(E.ItemId) == nullptr) { State.Enchants.Add(E); }
+	}
+	for (const FBSForgeSnapshot::FOffer& O : Saved.Offers)
+	{
+		if (FindEnchant(O.ItemId) != nullptr || FindOffer(O.ItemId) != nullptr) { continue; }
+		FBSForgeSnapshot::FOffer Kept;
+		Kept.ItemId = O.ItemId;
+		for (const FString& Id : O.Choices)
+		{
+			if (Config->Enchants.Find(Id)) { Kept.Choices.Add(Id); }
+		}
+		State.Offers.Add(Kept);
+	}
+}

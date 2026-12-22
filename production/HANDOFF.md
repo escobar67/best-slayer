@@ -4766,3 +4766,13 @@
 - Bug Godot reproduit : les remparts n'abîment pas les cubes du Grand Recycleur (`_clear_to_enemy` bute sur le cube visé). À trancher.
 - Non porté : PvP, réseau, objets génériques à effet (Dague Phase, Second souffle, Gant de Surcharge, Finisher Explosif, `bulwark_pulse`), pose des boucliers à l'entrée et à la mort.
 - Reste : choix du héros, entrées, caméra, modèle, animations, VFX et sons à brancher sur les événements.
+
+## 2026-12-22 — Unreal : objets et forge (branche claude/project-thread-g8knib → claude/project-thread-4xk2a2)
+
+- Fait, logique pure sans moteur (`unreal/.../Items/`, design : `design/gdd/`, référence `src/gameplay/items/` et `run_forge.gd`) : table des stats, budget, Uniques (`FBSUniqueGenerator`), transformations et Éveils, renforts, inventaire du héros, forge d'arme (voies, mutations, renforts, suspension), 24 effets de comportement (`FBSItemEffects`). Tout se charge par `FBSItemsData::Load`.
+- S'appuie sur `Progression/` (branche 69o28a) : à fusionner AVANT cette branche.
+- Tests : `bash unreal/tools/cloud-tests/run.sh items`. Références produites par le vrai Godot 4.7.2 (`modules/items.golden.gd`) : 166 Uniques, 90 budgets, renforts, prix, forge des 4 héros.
+- Attend le PC : aucune compilation MSVC. Rien n'est branché : il manque un point d'entrée dans `FBSHeroBody::ReceiveHit` (Absorb → TrySecondWind → PV → OnDamageTaken) et les appels OnAttackHits, OnFinisher, OnSkillUsed, OnDashStart/End, OnKill, OnHitDealt.
+- Écart voulu : une carte de kit déjà possédée ne promet plus l'Éveil (Godot l'annonce à tort).
+- Relecture par un agent neuf : 8,3/10 avant corrections (reprise de partie, contrat du Gant, repères visuels et secousses, retours de prise : corrigés). Reste : 4 reculs, anneaux, secousses et 5 couleurs repris de constantes Godot, à déplacer dans `special_params` (clés `knockback`, `ring`, `shake`, `color` déjà lues).
+- PvP et réseau exclus.
