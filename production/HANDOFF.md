@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-22 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **premier tour du contrôle AAA de la version Unreal** à
+  `c84fbae5` : 8 relecteurs neufs, 149 écarts numérotés avec fil propriétaire, notes de 3 à 6,5/10, rien compilé ni lancé.
+  Liste : `production/qa/ecarts-aaa-unreal.md` ; preuves : `production/qa/unreal-aaa-2026-12-22/`. Citer le numéro (ex. B10) dans le commit
+  qui corrige. Prochaine étape : revérifier chaque bloc corrigé, puis nouveau tour sur images au retour du PC.
 - 2026-12-22 (Claude, fil « Porter les effets visuels et paramètres vers Unreal ») : **effets visuels portés en C++ Unreal**
   (`src/vfx`, `src/core/feedback` de Godot), dans `Vfx/` seulement : ondes, impacts, crochets et fournaise des boss,
   Pétard, Tank, orbe du Tireur, zones de sol des Élites, Fantassin, Sévère, Demain-9, Brèche ; réglages lus dans
