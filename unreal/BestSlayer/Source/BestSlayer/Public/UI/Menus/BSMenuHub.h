@@ -1,0 +1,161 @@
+#pragma once
+
+// Hub « Parvis des Astres », SANS moteur : stations, étiquettes à l'écran, mannequin, atelier de combos, panneaux
+// (hub.gd, hub_station.gd, training_dummy.gd). Positions du plan de Godot (x à droite, z vers le sud), en mètres.
+
+#include "CoreMinimal.h"
+#include "UI/Menus/BSMenuHome.h"
+
+struct FBSMenuStation
+{
+	/** « arena_door », « wardrobe », « records », « options », « combos ». */
+	FString Id;
+	FString Title;
+	float X = 0.f;
+	float Z = 0.f;
+	/** Lumière douce de la station. */
+	FBSMenuColor Color;
+};
+
+/** Étiquette projetée à l'écran (pixels de la base 1080p). */
+struct FBSMenuHubLabel
+{
+	FString Text;
+	/** Seconde ligne (mannequin : dernier coup, DPS). */
+	FString Sub;
+	FBSMenuPoint Anchor;
+	/** Faux : derrière la caméra. */
+	bool bInFront = false;
+	/** Station à portée : la touche s'affiche devant le nom. */
+	bool bInside = false;
+	/** Éloignement du héros (m) : une station lointaine s'efface un peu. */
+	float Distance = 0.f;
+	FBSMenuColor Tint;
+};
+
+/** Mannequin : dernier coup et dégâts par seconde sur une fenêtre glissante. */
+class BESTSLAYER_API FBSMenuDummyMeter
+{
+public:
+	static constexpr float WindowS = 5.f;
+	void Hit(float Now, int32 Damage, const FString& MoveName);
+	/** Oublie les coups sortis de la fenêtre. */
+	void Tick(float Now);
+	float Dps(float Now) const;
+	int32 GetLast() const { return Last; }
+	const FString& GetLastMove() const { return LastMove; }
+	/** « Dernier coup : 42  ·  Finisher  ·  DPS 118 ». */
+	FString Line(float Now) const;
+
+private:
+	struct FHit
+	{
+		float At = 0.f;
+		int32 Damage = 0;
+	};
+	TArray<FHit> Hits;
+	int32 Last = 0;
+	FString LastMove;
+};
+
+/** Atelier de combos : les enchaînements du héros à réussir une fois sur le mannequin. */
+class BESTSLAYER_API FBSMenuWorkshop
+{
+public:
+	struct FGoal
+	{
+		/** Étiquettes de coup qui valident l'objectif, séparées par « | ». */
+		FString Tags;
+		FString TextKey;
+		bool bDone = false;
+		/** Moment de la réussite, pour l'éclat de la ligne. */
+		float DoneAt = -10.f;
+	};
+	bool IsOpen() const { return bOpen; }
+	/** Known non vide : seuls les objectifs dont le jeu sait reconnaître le coup sont proposés. */
+	void Start(const FString& HeroId, const TArray<FString>& Known = TArray<FString>());
+	void Stop() { bOpen = false; }
+	/** Vrai si ce coup vient de valider un objectif. */
+	bool Hit(const FString& Tag, float Now);
+	int32 NumDone() const;
+	bool IsComplete() const { return Goals.Num() > 0 && NumDone() == Goals.Num(); }
+	const TArray<FGoal>& GetGoals() const { return Goals; }
+
+private:
+	bool bOpen = false;
+	TArray<FGoal> Goals;
+};
+
+namespace BSMenuHub
+{
+	/** Rayon d'interaction des stations et hauteur de leur nom (m). */
+	inline constexpr float Radius = 2.2f;
+	inline constexpr float LabelHeight = 2.2f;
+	inline constexpr float DummyLabelHeight = 2.6f;
+	inline constexpr float LabelGapPx = 10.f;
+	inline constexpr float DummyX = -9.f;
+	inline constexpr float DummyZ = -5.f;
+	inline constexpr float SpawnX = 0.f;
+	inline constexpr float SpawnZ = 6.f;
+
+	BESTSLAYER_API TArray<FBSMenuStation> Stations(const FBSMenuCatalog& Catalog, const FString& HeroId);
+	/** Station la plus proche à portée, −1 sinon. */
+	BESTSLAYER_API int32 Nearest(const TArray<FBSMenuStation>& List, float X, float Z);
+	/** Centre ramené dans l'écran, à Margin px des bords ; plus large que la zone utile : centré. */
+	BESTSLAYER_API FBSMenuPoint ClampCenter(const FBSMenuPoint& Center, const FBSMenuPoint& Half, float ScreenW, float ScreenH, float Margin);
+	/** De combien monter R pour qu'il ne touche aucun des autres rectangles (écart Gap). */
+	BESTSLAYER_API float LiftToClear(const FBSMenuRect& R, const TArray<FBSMenuRect>& Others, float Gap);
+	/** Nom français d'un coup d'après son étiquette (training_dummy.gd > _move_name) ; vide si inconnu. */
+	BESTSLAYER_API FString MoveName(const FBSMenuTexts& Texts, const FString& Tag);
+}
+
+/** Affichage du hub par-dessus le jeu : noms des stations, mannequin, aide de départ, atelier. Aucun focus. */
+class BESTSLAYER_API FBSMenuHubOverlay
+{
+public:
+	explicit FBSMenuHubOverlay(const FBSMenuCatalog& InCatalog) : Catalog(InCatalog) {}
+	/** Stations d'abord, mannequin en dernier (il s'écarte des noms déjà posés). */
+	TArray<FBSMenuHubLabel> Labels;
+	FBSMenuWorkshop Workshop;
+	FBSMenuEnv Env;
+	float Time = 0.f;
+	void Paint(IBSMenuCanvas& C) const;
+
+private:
+	const FBSMenuCatalog& Catalog;
+	void PaintWorkshop(IBSMenuCanvas& C) const;
+};
+
+/** Tableau des records : maîtrise, totaux, objectifs, dernières parties. Événement : « close ». */
+class BESTSLAYER_API FBSMenuRecords : public FBSMenuScreen
+{
+public:
+	FBSMenuRecords(const FBSMenuCatalog& InCatalog, const FBSMenuProfile& InProfile) : FBSMenuScreen(InCatalog.Texts), Catalog(InCatalog), Profile(InProfile) {}
+
+protected:
+	virtual void Rebuild() override;
+	virtual void OnAccept(const FBSMenuItem&) override { OnBack(); }
+	virtual void OnBack() override { Sound(EBSMenuSound::Back); Emit(TEXT("close")); }
+	virtual void OnPaint(IBSMenuCanvas& C) const override;
+
+private:
+	const FBSMenuCatalog& Catalog;
+	FBSMenuProfile Profile;
+};
+
+/** Guide de combat du héros. Événements : « workshop » (atelier sur le mannequin), « close ». */
+class BESTSLAYER_API FBSMenuGuide : public FBSMenuScreen
+{
+public:
+	FBSMenuGuide(const FBSMenuCatalog& InCatalog, const FString& InHero) : FBSMenuScreen(InCatalog.Texts), Catalog(InCatalog), Hero(InHero) {}
+
+protected:
+	virtual void Rebuild() override;
+	virtual void OnAccept(const FBSMenuItem& Item) override;
+	virtual void OnBack() override { Sound(EBSMenuSound::Back); Emit(TEXT("close")); }
+	virtual void OnPaint(IBSMenuCanvas& C) const override;
+
+private:
+	const FBSMenuCatalog& Catalog;
+	FString Hero;
+};

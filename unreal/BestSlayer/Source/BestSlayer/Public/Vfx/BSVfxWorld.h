@@ -19,7 +19,6 @@ class UDecalComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class UProceduralMeshComponent;
-
 struct FBSCombatEventData;
 
 /** Secousse ressentie par le héros local : trauma 0..1, direction du recul (à plat, unitaire), recul de caméra (m). */

@@ -156,6 +156,10 @@ void ABSEliteZone::StepZone(float Dt)
 		{
 			UBSAudioSubsystem::Cue(this, TEXT("explosion"), GetActorLocation());
 		}
+		if (OnAnyZone().IsBound())
+		{
+			Decal->SetVisibility(false); // les effets en volume prennent le relais : pas de disque plat sous eux (hazard.gd)
+		}
 		OnAnyZone().Broadcast(this, EBSEliteZoneMoment::Struck);
 	}
 	if (Hurt > 0.0)

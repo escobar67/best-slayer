@@ -24,14 +24,14 @@ struct BESTSLAYER_API FBSMagnet
 /** Un héros vu par le butin. */
 struct BESTSLAYER_API FBSPickupHero
 {
-	FVector At;
+	FVector At = FVector::ZeroVector;
 	bool bAlive = true;
 };
 
 /** Un lot déjà au sol, candidat au regroupement. */
 struct BESTSLAYER_API FBSGroundLot
 {
-	FVector At;
+	FVector At = FVector::ZeroVector;
 	/** Même ressource, même joueur, pas encore attiré. */
 	bool bCompatible = false;
 };

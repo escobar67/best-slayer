@@ -137,6 +137,7 @@ struct FVector2D
 	double X = 0, Y = 0;
 	FVector2D() = default;
 	FVector2D(double InX, double InY) : X(InX), Y(InY) {}
+	static const FVector2D ZeroVector;
 	FVector2D operator*(double S) const { return {X * S, Y * S}; }
 	double Size() const { return std::sqrt(X * X + Y * Y); }
 	double SizeSquared() const { return X * X + Y * Y; }
@@ -144,6 +145,7 @@ struct FVector2D
 	FVector2D operator-(const FVector2D& O) const { return {X - O.X, Y - O.Y}; }
 	static double DotProduct(const FVector2D& A, const FVector2D& B) { return A.X * B.X + A.Y * B.Y; }
 };
+inline const FVector2D FVector2D::ZeroVector = FVector2D();
 
 template <typename T>
 class TArray

@@ -756,18 +756,18 @@ BS_TEST(FBSProgressionPickupTest, "BestSlayer.Progression.PickupMotion")
 
 	TArray<FBSPickupHero> H;
 	for (const double X : {100.0, 500.0}) { FBSPickupHero P; P.At = FVector(X, 0, 0); H.Add(P); }
-	BSP_EQ(BSPickupMath::NearestHero(FVector(), H), 0);
+	BSP_EQ(BSPickupMath::NearestHero(FVector::ZeroVector, H), 0);
 	H[0].bAlive = false;
-	BSP_EQ(BSPickupMath::NearestHero(FVector(), H), 1);
+	BSP_EQ(BSPickupMath::NearestHero(FVector::ZeroVector, H), 1);
 	H[1].bAlive = false;
-	BSP_EQ(BSPickupMath::NearestHero(FVector(), H), 0);
-	BSP_EQ(BSPickupMath::NearestHero(FVector(), {}), -1);
+	BSP_EQ(BSPickupMath::NearestHero(FVector::ZeroVector, H), 0);
+	BSP_EQ(BSPickupMath::NearestHero(FVector::ZeroVector, {}), -1);
 
 	TArray<FBSGroundLot> Lots;
 	for (const double X : {200.0, 900.0, 600.0}) { FBSGroundLot L; L.At = FVector(X, 0, 0); L.bCompatible = X > 300.0; Lots.Add(L); }
-	BSP_EQ(BSPickupMath::MergeTarget(FVector(), Lots, 250.f, 60), -1);
-	BSP_EQ(BSPickupMath::MergeTarget(FVector(), Lots, 700.f, 60), 2);
-	BSP_EQ(BSPickupMath::MergeTarget(FVector(), Lots, 250.f, 3), 2);     // sol saturé : le plus proche
+	BSP_EQ(BSPickupMath::MergeTarget(FVector::ZeroVector, Lots, 250.f, 60), -1);
+	BSP_EQ(BSPickupMath::MergeTarget(FVector::ZeroVector, Lots, 700.f, 60), 2);
+	BSP_EQ(BSPickupMath::MergeTarget(FVector::ZeroVector, Lots, 250.f, 3), 2);     // sol saturé : le plus proche
 	BSP_NEAR((BSPickupMath::Scatter(FVector(10, 20, 5), 1, 90.f) - FVector(10, 20, 5)).Size(), 90.0, 0.01);
 	BS_PASS;
 }

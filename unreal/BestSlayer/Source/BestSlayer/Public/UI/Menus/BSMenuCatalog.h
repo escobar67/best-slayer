@@ -1,0 +1,200 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Hero/Common/BSFlatJson.h"
+#include "UI/Menus/BSMenuCanvas.h"
+#include "UI/Menus/BSMenuTexts.h"
+
+/** Pièce du kit d'un héros (attaque, compétence, passif, ultime). */
+struct FBSMenuKitPiece
+{
+	FString Piece;
+	FString Label;
+	FString Name;
+	FString Text;
+};
+
+struct FBSMenuStatBar
+{
+	FString Label;
+	FString Value;
+	/** Part du meilleur héros du roster (0..1). */
+	float Ratio = 0.f;
+};
+
+struct FBSMenuCombo
+{
+	FString Name;
+	FString Input;
+	FString Effect;
+};
+
+struct FBSMenuHero
+{
+	FString Id;
+	FString Name;
+	FString Role;
+	/** « Bretteur polyvalent · mêlée et lancer ». */
+	FString Style;
+	/** Prise en main : 1 accessible, 2 intermédiaire, 3 exigeante. */
+	int32 Difficulty = 1;
+	FString DifficultyText;
+	TArray<FBSMenuStatBar> Stats;
+	TArray<FBSMenuKitPiece> Kit;
+	TArray<FBSMenuCombo> Combos;
+	FBSMenuColor Color;
+	/** Illustration en pied (assets/ui) : zone de l'image en fractions, fond de studio du peintre, visage. */
+	FString Art;
+	FBSMenuRect ArtUv;
+	FBSMenuRect FaceUv;
+	FBSMenuColor Ground;
+	bool bLocked = false;
+	/** Défi à réussir, ou « Bientôt disponible ». */
+	FString LockText;
+};
+
+struct FBSMenuChoice
+{
+	FString Id;
+	FString Label;
+	FString Sub;
+	/** Vignette (cartes seulement). */
+	FString Art;
+	FString Tag;
+	bool bLocked = false;
+};
+
+struct FBSMenuCreditEntry
+{
+	FString Title;
+	TArray<FString> Lines;
+};
+
+struct FBSMenuCreditSection
+{
+	FString Title;
+	TArray<FBSMenuCreditEntry> Entries;
+};
+
+/** Minutage de l'écran de fin (hud.json > end_screen_anim, end_screen_lock*, victory_beat_s). */
+struct FBSMenuEndTuning
+{
+	float LockS = 0.8f;
+	float QuietS = 0.35f;
+	float LockMaxS = 2.5f;
+	float BeatS = 0.9f;
+	float TitleS = 0.45f;
+	float TitleFrom = 1.6f;
+	float FlashAt = 0.12f;
+	float FlashS = 0.7f;
+	float FlashAlpha = 0.45f;
+	float HeadAt = 0.35f;
+	float HeadS = 0.4f;
+	float LeftAt = 0.6f;
+	float RightAt = 0.75f;
+	float ColS = 0.45f;
+	float SlidePx = 60.f;
+	float CountAt = 0.75f;
+	float CountS = 1.1f;
+	float PmAt = 1.2f;
+	float PmS = 0.7f;
+	float ObjectivesAt = 1.4f;
+	float ObjectiveGap = 0.28f;
+	float ObjectiveS = 0.3f;
+	float RankDelay = 0.1f;
+	float RankS = 0.7f;
+	float ItemsAt = 0.9f;
+	float ItemsGap = 0.14f;
+	float ItemsS = 0.4f;
+	float BarsAt = 1.3f;
+	float BarsS = 0.8f;
+	float ButtonsAt = 0.6f;
+	float ButtonsS = 0.4f;
+	int32 SourceKeep = 3;
+	int32 MaxSources = 6;
+	int32 MaxItems = 3;
+	float MinItemShare = 0.05f;
+};
+
+/** Étiquette de coup → pièce du kit ou effet d'objet (hud.json > end_recap). */
+struct FBSMenuTagRule
+{
+	FString Tag;
+	/** « attack », « combos », « skill », « ultimate », « passive », « reflect » ou « item:<effet> ». */
+	FString Piece;
+};
+
+struct FBSMenuObjective
+{
+	FString Id;
+	FString Label;
+	int32 Pm = 0;
+};
+
+/** Fichiers du jeu dont les menus ont besoin (lus par le moteur ou par les tests cloud). */
+struct FBSMenuFiles
+{
+	FString Po;
+	FBSFlatJson Hud;
+	FBSFlatJson Maps;
+	FBSFlatJson MapArt;
+	FBSFlatJson Waves;
+	FBSFlatJson Meta;
+	FBSFlatJson Credits;
+	/** Dans l'ordre de BSMenuCatalog::HeroIds. */
+	TArray<FBSFlatJson> Heroes;
+};
+
+/** Contenu réellement jouable : ce qui n'est pas dans une liste non vide s'affiche verrouillé, « Bientôt disponible ». */
+struct FBSMenuAvailability
+{
+	TArray<FString> Heroes;
+	TArray<FString> Maps;
+	TArray<FString> Modes;
+	/** Mode propre au jeu Unreal (ex. la mini-version), en tête de liste. */
+	TArray<FBSMenuChoice> ExtraModes;
+	/** Entrées de l'accueil sans destination pour l'instant (« tutorial », « practice »…) : cachées. */
+	TArray<FString> HiddenEntries;
+};
+
+/** Tout ce que les menus affichent et qui vient des données : héros, cartes, modes, difficultés, crédits, textes. */
+struct BESTSLAYER_API FBSMenuCatalog
+{
+	FBSMenuTexts Texts;
+	TArray<FBSMenuHero> Heroes;
+	TArray<FBSMenuChoice> Maps;
+	TArray<FBSMenuChoice> Modes;
+	TArray<FBSMenuChoice> Difficulties;
+	FString DefaultMap;
+	FString DefaultMode;
+	FString DefaultDifficulty;
+	TArray<FBSMenuCreditSection> Credits;
+	FBSMenuEndTuning End;
+	TArray<FBSMenuTagRule> TagRules;
+	TArray<FBSMenuObjective> Objectives;
+	int32 RankMax = 50;
+	float RankBase = 100.f;
+	float RankExponent = 1.5f;
+	float StationMarginPx = 24.f;
+	TArray<FString> HiddenEntries;
+
+	FString T(const FString& Key) const { return Texts.Get(Key); }
+	const FBSMenuHero* Hero(const FString& Id) const;
+	const FBSMenuChoice* Map(const FString& Id) const;
+	int32 HeroIndex(const FString& Id) const;
+	/** Points cumulés pour atteindre un rang : base × rang^exposant (meta_model.gd > rank_threshold). */
+	int32 RankThreshold(int32 Rank) const;
+	int32 RankFor(int32 Pm) const;
+};
+
+namespace BSMenuCatalog
+{
+	/** Ordre du roster (hero_roster.gd > IDS). */
+	BESTSLAYER_API const TArray<FString>& HeroIds();
+	/** Construit le catalogue ; Errors nomme ce qui manque. Faux si aucun héros ou aucun texte. */
+	BESTSLAYER_API bool Build(const FBSMenuFiles& Files, const FBSMenuAvailability& Available, FBSMenuCatalog& Out, TArray<FString>& Errors);
+	/** Contenu réellement jouable dans Unreal aujourd'hui : le Fantassin sur La Fonderie, FinalWave vagues puis le boss. */
+	BESTSLAYER_API FBSMenuAvailability MiniVersion(int32 FinalWave = 3);
+	/** Indice d'un choix (0 s'il manque). */
+	BESTSLAYER_API int32 IndexOf(const TArray<FBSMenuChoice>& Choices, const FString& Id);
+}

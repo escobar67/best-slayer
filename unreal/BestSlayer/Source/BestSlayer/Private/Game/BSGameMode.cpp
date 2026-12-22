@@ -88,7 +88,8 @@ void ABSGameMode::SpawnCharacterFill(const ABSArenaActor* Arena)
 		return;
 	}
 	// Une seule lumière directionnelle sert au brouillard et aux translucides : la lune (sinon message du moteur à l'écran)
-	Moon->SetForwardShadingPriority(1);
+	Moon->ForwardShadingPriority = 1;
+	Moon->MarkRenderStateDirty();
 	const FRotator Rot(P.CharacterFillPitchDeg, Moon->GetComponentRotation().Yaw + 180.f, 0.f);
 	ADirectionalLight* Fill = GetWorld()->SpawnActorDeferred<ADirectionalLight>(ADirectionalLight::StaticClass(), FTransform(Rot));
 	if (!Fill)

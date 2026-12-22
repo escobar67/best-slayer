@@ -72,7 +72,7 @@ struct BESTSLAYER_API FBSWaveOrder
 {
 	FBSWaveEntry Entry;
 	/** Point au sol (repère Godot, m). */
-	FVector2D At;
+	FVector2D At = FVector2D::ZeroVector;
 	/** Vague en cours à la sortie (statistiques). */
 	int32 Wave = 0;
 	/** Vague que cet ennemi retient ; 0 pour un renfort de boss. */
@@ -154,7 +154,7 @@ struct BESTSLAYER_API FBSWaveTracked
 {
 	/** Identifiant stable de l'ennemi (choisi par l'appelant). */
 	int32 Id = 0;
-	FVector2D At;
+	FVector2D At = FVector2D::ZeroVector;
 };
 
 class BESTSLAYER_API FBSWaveFlow
