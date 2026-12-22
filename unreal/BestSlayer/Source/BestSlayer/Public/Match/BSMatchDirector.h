@@ -115,6 +115,8 @@ private:
 	void PlayWaveEvents();
 	void PlayWaveEvent(const FBSWaveEvent& E);
 	void PlayNotices();
+	/** Moment, vague et ennemis vers UBSMatchFeed : musique, gong et sons de partie. */
+	void PublishState() const;
 	void SpawnBoss(const FBSMatchBossOrder& Order);
 	void ReturnHero(const FVector2D& Point, float HealthRatio, float InvulnerabilityS);
 	void WatchBoss();

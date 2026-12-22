@@ -4882,3 +4882,6 @@
 - Piège : le budget des vagues est gardé en double (1,3 en float fait tomber 15 × s(5) = 21,5 à 21 au lieu de 22).
 - ATTEND LE PC : compilation MSVC de `PvP/` (dont `BSPvpJsonNumbers.cpp`, seul fichier moteur) et
   `Automation RunTests BestSlayer.PvP`. Rien n'est branché dans Game/ : ni arène ni acteur PvP (étape suivante).
+- Relecture AAA (agent neuf) : 4,8/10, puis 6/10 après corrections ; pause, manette, confirmation et écran d'échec corrigés ensuite, sans nouvelle note. Reste sous AAA : traînées de coup de Sévère et Brèche, effets d'ultime.
+- Musique : `ABSMatchDirector` publie phase, vague, ennemis, boss et retour du héros dans `UBSMatchFeed` (branche `claude/project-thread-4xk2a2-cloud`, 40f122c4, nécessaire à la compilation). `BSAudioSubsystem` n'écoute la vie et la mort que du Fantassin : avec les trois autres héros, la musique ne réagit pas à une vie basse ni à un K.O.
+- Reste : pilote automatique lié à `ABSWaveDirector`, entrées de `presentation.json` pour Sévère, Demain-9, Brèche, Mère-Crachat et Grand Recycleur, réglage à l'œil sur PC.
