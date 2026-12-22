@@ -4868,3 +4868,17 @@
 - Écarts : le directeur est autonome (`BSWaveDirector` intact ; l'intégrer ou non revient au fil mini-version) ; les cartes de stats n'agissent pas encore sur le Fantassin, Brèche ne reçoit que les objets de stats (pas d'API commune) ; le Fantassin revient avec toute sa vie ; la récompense « rare » de la Faille ouvre une offre épique.
 - Relecture AAA (agent neuf) : 4,8/10, puis 6/10 après corrections ; pause, manette, confirmation et écran d'échec corrigés ensuite, sans nouvelle note. Reste sous AAA : musique du menu pendant toute la partie (`BSAudioSubsystem` n'écoute que `ABSWaveDirector`), traînées de coup de Sévère et Brèche, effets d'ultime.
 - Reste : musique et pilote automatique liés à `ABSWaveDirector`, entrées de `presentation.json` pour Sévère, Demain-9, Brèche, Mère-Crachat et Grand Recycleur, réglage à l'œil sur PC.
+## 2026-12-22 (nuit) — Unreal : règles pures du PvP Débordement (claude/nuit-1222-pvp-unreal → claude/project-thread-4xk2a2, PR 483)
+- [Fait, PR 483 non fusionnée, JAMAIS compilé sur PC] Claude (tâche de nuit). Portage C++ de la logique pure du
+  Débordement, dossier neuf `PvP/` : `BSDebordementRules` (zones, pli, Brèches, F-P9/F-P10, coque d'ouverture, verdicts,
+  crans de pression, boss commun), `BSDebordementSends` (contenu des envois, recharges, accord d'un allié, cadeau, point
+  d'arrivée, plafond de coups du Fanal), `BSPvpEconomy` (Rancune, prix et taille des envois, rattrapage),
+  `BSPvpCombatRules` (dégâts entre héros, amorti par action, plafond par seconde, Ténacité, invulnérabilités).
+  Réglages lus dans pvp.json, arena_debordement.json, arena_waves.json (`BSPvpConfig`, `FBSPvpJsonNumbers` côté moteur).
+- Preuve : `unreal/tools/pvp_golden.gd` fait tourner les règles GODOT sur les vrais JSON et écrit 715 cas
+  (`Private/PvP/Tests/BSPvpGodotGolden.h`) ; `BestSlayer.PvP.GodotGolden` les rejoue en C++ : 0 écart. Cloud : module
+  `pvp` 8/8, tous modules 167/167 ; `check-engine.sh` (branche msfbyd) : 0 erreur sur PvP/. À relancer après tout
+  changement de ces règles ou de ces JSON : `godot --headless --path . -s unreal/tools/pvp_golden.gd`.
+- Piège : le budget des vagues est gardé en double (1,3 en float fait tomber 15 × s(5) = 21,5 à 21 au lieu de 22).
+- ATTEND LE PC : compilation MSVC de `PvP/` (dont `BSPvpJsonNumbers.cpp`, seul fichier moteur) et
+  `Automation RunTests BestSlayer.PvP`. Rien n'est branché dans Game/ : ni arène ni acteur PvP (étape suivante).

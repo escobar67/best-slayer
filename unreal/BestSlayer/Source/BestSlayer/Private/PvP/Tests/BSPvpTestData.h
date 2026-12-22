@@ -1,0 +1,98 @@
+#pragma once
+
+// Réglages du Débordement pour les tests : les scénarios tournent sur les VRAIES données du jeu.
+//  - Unreal (PC) : lus par FBSPvpJsonNumbers dans assets/data (UBSGameDataSubsystem::ResolveDataDirectory).
+//  - Cloud (g++) : BSPvpJsonFixture.h, généré par modules/pvp.fixture.sh avec les mêmes règles de clés.
+
+#include "CoreMinimal.h"
+#include "PvP/BSPvpConfig.h"
+
+#ifdef BS_CLOUD_TESTS
+
+#include "BSPvpJsonFixture.h"
+
+namespace BSPvpTestData
+{
+	/** Source de nombres sur un fichier aplati de la fixture. */
+	class FFixtureNumbers : public IBSPvpNumbers
+	{
+	public:
+		explicit FFixtureNumbers(const char* File) : Entries(BSPvpJsonFixture::Files().at(File)) {}
+
+		virtual bool Number(const FString& Key, double& Out) const override
+		{
+			for (const BSPvpJsonFixture::FEntry& E : Entries)
+			{
+				if (!E.Text && Key == FString(E.Key)) { Out = E.Number; return true; }
+			}
+			return false;
+		}
+		virtual bool Text(const FString& Key, FString& Out) const override
+		{
+			for (const BSPvpJsonFixture::FEntry& E : Entries)
+			{
+				if (E.Text && Key == FString(E.Key)) { Out = FString(E.Text); return true; }
+			}
+			return false;
+		}
+		virtual TArray<FString> Children(const FString& Prefix) const override
+		{
+			TArray<FString> Out;
+			const std::string P = std::string(*Prefix) + ".";
+			for (const BSPvpJsonFixture::FEntry& E : Entries)
+			{
+				const std::string K = E.Key;
+				if (K.compare(0, P.size(), P) != 0) { continue; }
+				const std::string Rest = K.substr(P.size());
+				const FString Child(Rest.substr(0, Rest.find('.')).c_str());
+				if (!Out.Contains(Child)) { Out.Add(Child); }
+			}
+			return Out;
+		}
+
+	private:
+		const std::vector<BSPvpJsonFixture::FEntry>& Entries;
+	};
+
+	inline const IBSPvpNumbers& Pvp() { static const FFixtureNumbers N("pvp.json"); return N; }
+	inline const IBSPvpNumbers& Arena() { static const FFixtureNumbers N("arena_debordement.json"); return N; }
+	inline const IBSPvpNumbers& Waves() { static const FFixtureNumbers N("arena_waves.json"); return N; }
+}
+
+#else
+
+#include "Data/BSGameDataSubsystem.h"
+#include "PvP/BSPvpJsonNumbers.h"
+
+namespace BSPvpTestData
+{
+	inline const IBSPvpNumbers& File(const TCHAR* Name)
+	{
+		static TMap<FString, TSharedPtr<FBSPvpJsonNumbers>> Cache;
+		TSharedPtr<FBSPvpJsonNumbers>& Slot = Cache.FindOrAdd(Name);
+		if (!Slot.IsValid())
+		{
+			TArray<FString> Errors;
+			Slot = MakeShared<FBSPvpJsonNumbers>(FBSPvpJsonNumbers::FromFile(UBSGameDataSubsystem::ResolveDataDirectory() / Name, Errors));
+		}
+		return *Slot;
+	}
+	inline const IBSPvpNumbers& Pvp() { return File(TEXT("pvp.json")); }
+	inline const IBSPvpNumbers& Arena() { return File(TEXT("arena_debordement.json")); }
+	inline const IBSPvpNumbers& Waves() { return File(TEXT("arena_waves.json")); }
+}
+
+#endif
+
+namespace BSPvpTestData
+{
+	inline FBSDebordementConfig Debordement() { return BSPvpConfig::LoadDebordement(Pvp(), Arena()); }
+	inline FBSPvpEconomyConfig Economy() { return BSPvpConfig::LoadEconomy(Pvp(), Waves()); }
+	inline FBSPvpCombatConfig Combat() { return BSPvpConfig::LoadCombat(Pvp()); }
+	inline float Half()
+	{
+		double H = 40.0;
+		Arena().Number(TEXT("half"), H);
+		return static_cast<float>(H);
+	}
+}

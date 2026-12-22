@@ -1,0 +1,10 @@
+# Module pvp (BestSlayer.PvP.*) : règles pures du mode Débordement (PvP/), portées de src/gameplay/pvp/*.gd par la tâche
+# de nuit du 22/12. Fixture : pvp.fixture.sh (pvp.json, arena_debordement.json, arena_waves.json aplatis).
+# Références Godot : Private/PvP/Tests/BSPvpGodotGolden.h, généré par unreal/tools/pvp_golden.gd.
+Private/PvP/BSPvpConfig.cpp
+Private/PvP/BSDebordementRules.cpp
+Private/PvP/BSDebordementSends.cpp
+Private/PvP/BSPvpEconomy.cpp
+Private/PvP/BSPvpCombatRules.cpp
+Private/PvP/Tests/BSPvpGoldenTest.cpp
+Private/PvP/Tests/BSPvpRulesTest.cpp
