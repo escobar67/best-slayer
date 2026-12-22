@@ -24,6 +24,13 @@ namespace
 		return F.SizeSquared() > 1e-4 ? F.GetSafeNormal() : Fallback;
 	}
 
+	bool BrecheIsClosing(EBSBrecheEvent Type)
+	{
+		return Type == EBSBrecheEvent::GuardClose || Type == EBSBrecheEvent::ChargeCancel || Type == EBSBrecheEvent::AttackCancelled
+			|| Type == EBSBrecheEvent::RamEnd || Type == EBSBrecheEvent::PlungeCancel || Type == EBSBrecheEvent::UltCancel
+			|| Type == EBSBrecheEvent::BastionFall;
+	}
+
 	float BrecheLerp(float A, float B, float T)
 	{
 		return A + (B - A) * T;
@@ -123,14 +130,35 @@ void FBSBrecheKit::Configure(const FBSBrecheConfig& InConfig, const FBSFlatJson&
 	Reset();
 }
 
-void FBSBrecheKit::Reset()
+void FBSBrecheKit::SetFacing(const FVector& Dir)
 {
+	FacingDir = BrecheFlatDir(Dir, FacingDir);
+	AttackDirection = FacingDir;
+	BodyDir = FacingDir;
+}
+
+void FBSBrecheKit::Reset(float InvulnerabilityS, float HealthRatio)
+{
+	ResetInvulnerabilityS = InvulnerabilityS;
+	ResetHealthRatio = HealthRatio;
 	if (bInTick)
 	{
 		bResetPending = true; // les boucles du tick lisent encore volées, ondes et registres
 		return;
 	}
+	ResetNow(false);
+}
+
+void FBSBrecheKit::ResetNow(bool bKeepTickEvents)
+{
 	bResetPending = false;
+	// Fins déjà émises mais pas encore annoncées (mort, puis relance dans le même appel) : elles doivent sortir quand même
+	TArray<FBSBrecheEventData> Closings;
+	if (bKeepTickEvents)
+	{
+		for (const FBSBrecheEventData& E : Events) { if (BrecheIsClosing(E.Type)) { Closings.Add(E); } }
+	}
+	for (const FBSBrecheEventData& E : PendingEvents) { if (BrecheIsClosing(E.Type)) { Closings.Add(E); } }
 	// Ce qui se voit doit être refermé : garde, charge, coup, bélier, Bastion (`roster_kit.gd > reset`)
 	const bool bCloseGuard = GuardLeft > 0.f;
 	const bool bCloseCharge = bCharging;
@@ -144,7 +172,7 @@ void FBSBrecheKit::Reset()
 	Events.Reset();
 	Move = FBSCombatMoveOutput();
 	Feedback = FBSHitFeedback();
-	PendingEvents.Reset();
+	PendingEvents = Closings;
 	PendingFeedback = FBSHitFeedback();
 	bClearEffects = false;
 	Step = 0;
@@ -180,6 +208,17 @@ void FBSBrecheKit::Reset()
 	FreezeTargets.Reset();
 	WallSwing = 0.f;
 	Body.SetArmor(Stats.Get(TEXT("armor")));
+	if (ResetHealthRatio < 1.f)
+	{
+		// Le corps ne fait que borner ses PV à une baisse du plafond : on le baisse, puis on le rend
+		const float Full = Body.GetMaxHealth();
+		Body.SetMaxHealth(Full * FMath::Clamp(ResetHealthRatio, 0.01f, 1.f), false);
+		Body.SetMaxHealth(Full, false);
+	}
+	if (ResetInvulnerabilityS > 0.f)
+	{
+		Body.GrantIframes(BrecheTicks(ResetInvulnerabilityS));
+	}
 	if (bCloseGuard) { Emit(EBSBrecheEvent::GuardClose).Dir = FacingDir; }
 	if (bCloseCharge) { Emit(EBSBrecheEvent::ChargeCancel); }
 	if (bCloseAttack) { Emit(EBSBrecheEvent::AttackCancelled); }
@@ -359,7 +398,7 @@ void FBSBrecheKit::Tick(const FBSBrecheTickInput& In)
 	bInTick = false;
 	if (bResetPending)
 	{
-		Reset();
+		ResetNow(true);
 		return;
 	}
 	if (bClearEffects)
@@ -992,7 +1031,7 @@ FBSRempartPose FBSBrecheKit::RempartPose(int32 Side, const FVector& HeroFeet, co
 			const float Back = FMath::Clamp((Elapsed - RempartOutboundS) / (RempartVolleyS - RempartOutboundS), 0.f, 1.f);
 			Pose.Position = BrecheLerpV(BrecheLerpV(Path.Start, Path.End, Progress), Rest, Back);
 			Pose.bInFlight = true;
-			Pose.SpinDeg = FMath::RadiansToDegrees(FMath::Sin(Progress * PI) * RempartSpinRad) * (Side == 0 ? -1.f : 1.f); // lacet Unreal inversé
+			Pose.SpinDeg += FMath::RadiansToDegrees(FMath::Sin(Progress * PI) * RempartSpinRad) * (Side == 0 ? -1.f : 1.f); // lacet Unreal inversé
 		}
 	}
 	return Pose;
@@ -1148,7 +1187,7 @@ bool FBSBrecheKit::RamReady(bool bGrounded) const
 
 void FBSBrecheKit::StartRam(const FBSBrecheTickInput& In)
 {
-	const FVector Dir = BrecheFlatDir(In.MoveDir, BrecheFlatDir(FacingDir, FVector(1, 0, 0)));
+	const FVector Dir = BrecheFlatDir(In.MoveDir, BodyDir); // sans direction : devant le corps
 	FBSDashModel& Dash = Body.GetDash();
 	Dash.Speed = Config.RamSpeed * StatOr(TEXT("dash_speed_mult"), 1.f);
 	Dash.DurationTicks = Config.RamTicks;

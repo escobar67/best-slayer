@@ -92,6 +92,9 @@ struct BESTSLAYER_API FBSBrecheHurtInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bStaggered = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bDied = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bSoft = false;
+	/** Origine du coup (cm) et recul (cm/s) : indicateur de direction et sursaut, même sans Source (piège, orbe orpheline). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") FVector From = FVector::ZeroVector;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") float KnockbackCm = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") FName Tag;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") float Health = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") float MaxHealth = 0.f;
@@ -222,7 +225,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Brèche") bool IsHitstopFrozen() const;
 	/** Degrés à ajouter au champ de vision (bélier), lissés et multipliés par le réglage de secousse. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Brèche") float GetDashFovKick() const { return DashFov; }
-	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void ResetBreche();
+	/** Réapparition, une fois l'acteur placé : face de l'acteur, protection (s), part des PV max. */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Brèche") void ResetBreche(float InvulnerabilityS = 0.f, float HealthRatio = 1.f);
 
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheEventBP OnBrecheEventBP;
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Brèche") FBSOnBrecheHitBP OnHitLandedBP;
@@ -377,6 +381,8 @@ private:
 	bool bInStep = false;
 	bool bEmpoweredShown = false;
 	bool bResetPending = false;
+	float PendingInvulnerabilityS = 0.f;
+	float PendingHealthRatio = 1.f;
 	/** Sens du kick à l'écran fixé au moment du coup, depuis le lacet du dernier GetCameraFeedback. */
 	mutable float LastCameraYaw = 0.f;
 	mutable bool bHasCameraYaw = false;

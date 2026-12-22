@@ -226,8 +226,11 @@ public:
 	/**
 	 * Réapparition : PV pleins, garde, volées, ondes et Bastion effacés ; la jauge et les objets sont gardés. Les états
 	 * ouverts sont refermés par leurs événements de fin (au tick suivant). Demandée pendant un tick, elle attend sa fin.
+	 * InvulnerabilityS : protection à l'arrivée ; HealthRatio : part des PV max (`hero_life.gd > respawn`).
 	 */
-	void Reset();
+	void Reset(float InvulnerabilityS = 0.f, float HealthRatio = 1.f);
+	/** Face de départ (apparition, réapparition) : sans elle, le corps pivoterait vers +X. */
+	void SetFacing(const FVector& Dir);
 
 	void Tick(const FBSBrecheTickInput& In);
 	const TArray<FBSBrecheEventData>& GetEvents() const { return Events; }
@@ -368,6 +371,7 @@ private:
 	};
 	enum class EFeel : uint8 { Hit, Heavy, Ultimate };
 
+	void ResetNow(bool bKeepTickEvents);
 	void TickInner(const FBSBrecheTickInput& In);
 	void UpdateFacing(const FBSBrecheTickInput& In);
 	/** Volées, ondes et Bastion effacés (mort) ; attend la fin du tick si un tick est en cours. */
@@ -450,6 +454,8 @@ private:
 	FBSHitFeedback PendingFeedback;
 	bool bInTick = false;
 	bool bResetPending = false;
+	float ResetInvulnerabilityS = 0.f;
+	float ResetHealthRatio = 1.f;
 	TArray<uint64> FreezeTargets;
 	bool bClearEffects = false;
 	FVector KickDir = FVector(1, 0, 0);

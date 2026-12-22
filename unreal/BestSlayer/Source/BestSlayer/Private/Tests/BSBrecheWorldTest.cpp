@@ -12,6 +12,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Hero/Breche/BSBrecheCharacter.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 
@@ -32,6 +33,12 @@ namespace BSBrecheWorldTest
 			World->BeginPlay();
 			World->SetBegunPlay(true);
 			Hero = World->SpawnActor<ABSBrecheCharacter>(FVector(0, 0, 100), FRotator::ZeroRotator, BrecheSpawnParams());
+			if (Hero)
+			{
+				// Personne ne possède le héros dans ce monde : sans ce réglage, le mouvement ne tournerait pas
+				Hero->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+				Hero->GetCharacterMovement()->SetDefaultMovementMode();
+			}
 		}
 
 		~FBrecheScopedWorld()

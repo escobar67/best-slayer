@@ -187,6 +187,8 @@ void UBSBrecheComponent::BeginPlay()
 		return;
 	}
 	Kit.Configure(Config, StatsJson, this);
+	Kit.SetFacing(GetOwner()->GetActorForwardVector());
+	AimYaw = static_cast<float>(GetOwner()->GetActorRotation().Yaw);
 	Hitstop = FBSHitstopModel(FeedbackJson.IntOr(TEXT("hitstop_budget_ms_per_s"), 160));
 	Shake.MaxOffset = FeedbackJson.NumberOr(TEXT("shake_max_offset"), Shake.MaxOffset);
 	Shake.MaxRollDeg = FeedbackJson.NumberOr(TEXT("shake_max_roll_deg"), Shake.MaxRollDeg);
@@ -227,17 +229,23 @@ void UBSBrecheComponent::BeginPlay()
 	}
 }
 
-void UBSBrecheComponent::ResetBreche()
+void UBSBrecheComponent::ResetBreche(float InvulnerabilityS, float HealthRatio)
 {
 	if (bInStep)
 	{
+		PendingInvulnerabilityS = InvulnerabilityS;
+		PendingHealthRatio = HealthRatio;
 		bResetPending = true; // demandée par un abonné pendant la simulation : faite à la fin du tick
 		return;
 	}
 	bResetPending = false;
 	// Réapparition : corps figés rendus, appuis et effets d'image effacés ; jauge et objets gardés par le kit
 	ReleaseFrozen();
-	Kit.Reset();
+	Kit.Reset(InvulnerabilityS, HealthRatio);
+	if (GetOwner())
+	{
+		Kit.SetFacing(GetOwner()->GetActorForwardVector());
+	}
 	Accumulator = 0.0;
 	SubTickOffset = FVector::ZeroVector;
 	bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false;
@@ -442,11 +450,6 @@ void UBSBrecheComponent::StepSimulation()
 	bInStep = true;
 	Kit.Tick(In);
 	bInStep = false;
-	if (bResetPending)
-	{
-		ResetBreche();
-		return;
-	}
 
 	if (Cmc)
 	{
@@ -492,6 +495,11 @@ void UBSBrecheComponent::StepSimulation()
 	{
 		bDeathAnnounced = true;
 		OnHeroDiedBP.Broadcast();
+	}
+	if (bResetPending)
+	{
+		// Demandée pendant la simulation : tout ce que ce tick a produit est annoncé d'abord
+		ResetBreche(PendingInvulnerabilityS, PendingHealthRatio);
 	}
 }
 
@@ -568,9 +576,13 @@ float UBSBrecheComponent::AssistedAimYaw() const
 	for (const FCandidate& C : Found)
 	{
 		const AActor* A = C.Actor.Get();
+		if (!A || !A->ActorHasTag(EnemyTag))
+		{
+			continue; // un cube ou un œuf ne détourne pas le coup destiné au boss (groupe « enemy » de Godot)
+		}
 		BSHitGeometry::FAimCandidate& Aim = Candidates.AddDefaulted_GetRef();
 		Aim.Feet = C.Feet;
-		Aim.bEnemyProjectile = A && A->ActorHasTag(EnemyProjectileTag);
+		Aim.bEnemyProjectile = A->ActorHasTag(EnemyProjectileTag);
 	}
 	return BSHitGeometry::MeleeSnapYaw(Feet, AimYaw, BSHitGeometry::AimAssistPoints(Candidates), MeleeSnapDeg, MeleeSnapRangeM);
 }
@@ -877,6 +889,8 @@ float UBSBrecheComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.bStaggered = R.bStaggered;
 		Info.bDied = R.bDied;
 		Info.bSoft = R.bSoft;
+		Info.From = Packet.From;
+		Info.KnockbackCm = Packet.Knockback;
 		Info.Tag = Packet.Tag;
 		Info.Health = Kit.GetBody().GetHealth();
 		Info.MaxHealth = Kit.GetBody().GetMaxHealth();

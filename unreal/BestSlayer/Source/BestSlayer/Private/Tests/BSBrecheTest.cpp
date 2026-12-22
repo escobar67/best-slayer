@@ -910,4 +910,30 @@ BS_TEST(FBSBrechePierceTest, "BestSlayer.Breche.Guard.ThrowHitsEveryBodyInLine")
 	BS_PASS;
 }
 
+BS_TEST(FBSBrecheRespawnTest, "BestSlayer.Breche.Hurt.RespawnKeepsEndingsAndProtects")
+{
+	// Mort en garde, puis relance dans l'annonce de la mort : la garde est quand même refermée
+	FSim S;
+	S.Kit.SetFacing(FVector(0, 1, 0));
+	S.In.bSkillPressed = true;
+	S.Step();
+	const FBSHeroHurtResult R = S.EnemyHit(100000.f, 7);
+	BS_TRUE("Mort", R.bDied);
+	S.Kit.Reset(1.f, 0.5f);
+	S.All.Reset();
+	S.Step();
+	BS_EQ("Garde refermée une fois", S.Count(EBSBrecheEvent::GuardClose), 1);
+	BS_NEAR("Relevé à moitié", S.Kit.GetBody().GetHealth(), S.Kit.GetBody().GetMaxHealth() * 0.5f, 1e-3);
+	BS_TRUE("Protégé à l'arrivée", S.EnemyHit(20.f, 7).Taken <= 0);
+	S.Run(61);
+	BS_TRUE("Puis vulnérable", S.EnemyHit(20.f, 7).Taken > 0);
+	BS_NEAR("Face d'apparition gardée", S.Kit.Facing().Y, 1.0, 1e-4);
+
+	// Bélier sans direction : devant le corps
+	S.Run(60);
+	S.Dash(FVector(0, 0, 0));
+	BS_TRUE("Bélier devant le corps", S.Last(EBSBrecheEvent::RamStart) && S.Last(EBSBrecheEvent::RamStart)->Dir.Y > 0.99);
+	BS_PASS;
+}
+
 #endif
