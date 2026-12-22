@@ -3,6 +3,8 @@
 #include "Blueprint/UserWidget.h"
 #include "CoreMinimal.h"
 #include "Fonts/SlateFontInfo.h"
+#include "Hero/Common/BSFlatJson.h"
+#include "Match/BSMatchPlay.h"
 #include "UI/BSCombatHud.h"
 #include "UI/BSHudModels.h"
 #include "BSMatchHud.generated.h"
@@ -12,6 +14,7 @@ class ABSMatchDirector;
 class UBSMatchHeroRig;
 struct FBSMerchantStall;
 class UBSMatchHudWidget;
+class UTexture2D;
 
 /**
  * HUD d'une partie complète : garde l'écran des cartes de ABSCombatHud et remplace son HUD de combat, écrit pour le
@@ -56,6 +59,21 @@ private:
 		bool bShown = false;
 		bool bGauge = false;
 		float SinceReady = 100.f;
+		FBSMatchCooldown Clock;
+	};
+
+	/** Entrée des boss (feedback.json > boss_show) : bandes noires, HUD effacé, puis éclat et carte-titre à l'impact. */
+	struct FBossShow
+	{
+		float CardS = 3.f, BandPx = 64.f, BandS = 0.35f, NamePx = 64.f, EpithetPx = 20.f;
+		float IntroShake = 1.f, IntroFlash = 0.5f, PhaseFlash = 0.55f;
+		/** Part des bandes noires à l'écran, temps depuis l'apparition et instant de la carte (s). */
+		float Bands = 0.f, Age = 0.f, RevealS = 0.f;
+		bool bRevealed = false;
+		/** UBSBossStage joue l'arrivée, secousse comprise. */
+		bool bStaged = false;
+		float CardAge = 100.f, FlashAge = 100.f, FlashAlpha = 0.f;
+		FLinearColor Accent = FLinearColor::Red;
 	};
 
 	/** Viseur au centre (hud.json > aim_cursor), mêmes réglages que le jeu Godot ; px à 1080p. */
@@ -70,17 +88,28 @@ private:
 	};
 
 	void ReadAim();
+	void ReadShow();
+	/** Icônes des capacités du héros (hud.json > forged_hud), lues dans assets/ui/v3. */
+	void ReadIcons(const FString& Hero);
 	/** Viseur : apparition, écart à l'attaque, et coins quand un ennemi est visé à portée. */
 	void WatchAim(const ABSMatchDirector& D, const UBSMatchHeroRig* Rig, float Dt);
 	bool IsFoeAimed(const UBSMatchHeroRig& Rig) const;
 	int32 PaintAim(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
 	/** Flèches au bord de l'image vers les événements et la Faille hors du cadre. */
 	int32 PaintGuides(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const;
+	/** Dangers hors de l'image : boss, coup qui se prépare, tir qui arrive, ennemi proche (hud_danger.gd). */
+	void WatchThreats(const ABSMatchDirector& D);
+	int32 PaintThreats(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
+	/** Bandes noires, éclat et carte-titre du boss. */
+	int32 PaintBossShow(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
+	void TickBossShow(const ABSBossBase* Now, float Dt);
+	/** Direction au bord de l'image d'un point du monde (nulle s'il est visible), et sa place dans l'image (0 à 1). */
+	bool AimAt(const FVector& World, float Aspect, float Safe, FVector2D& OutWay, FVector2f* OutSpot = nullptr) const;
 	ABSMatchDirector* Director() const;
 	/** HUD demandé par les menus du jeu : caché derrière un écran, options relues à sa fermeture. */
 	void WatchMenus();
-	/** Opacité du HUD de combat : écran des cartes, puis réglage du joueur. */
-	float HudAlpha() const { return Fade.Alpha() * HudOpacity; }
+	/** Opacité du HUD de combat : écran des cartes, réglage du joueur, puis entrée d'un boss. */
+	float HudAlpha() const { return Fade.Alpha() * HudOpacity * (1.f - Show.Bands); }
 	/** Rouge de danger, adapté au mode daltonien. */
 	FLinearColor Danger(const FLinearColor& C) const;
 	int32 PaintStall(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D, const FBSMerchantStall& Stall) const;
@@ -130,6 +159,15 @@ private:
 	float Clock = 0.f;
 	float HudScale = 1.f;
 	float HudOpacity = 1.f;
+	FBossShow Show;
+	FBSFlatJson BossJson;
+	TArray<FBSMatchThreat> Threats;
+	/** Case de fer, biseau, puis icônes des capacités (dash, compétence, ultime) ; textures gardées en vie. */
+	TSharedPtr<FSlateBrush> CellBack;
+	TSharedPtr<FSlateBrush> CellRim;
+	TSharedPtr<FSlateBrush> SlotIcons[SlotCount];
+	UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> IconTextures;
+	FString IconHero;
 	FAim Aim;
 	float AimShown = 0.f;
 	float AimSpread = 0.f;
@@ -137,6 +175,7 @@ private:
 	/** Options poussées au héros, à la caméra et aux effets, posés après ce HUD. */
 	bool bOptionsPushed = false;
 	bool bReduceMotion = false;
+	bool bPhotosensitive = false;
 	bool bMenuOver = false;
 	EBSColorblindMode ColorMode = EBSColorblindMode::None;
 	FBSDangerPalette DangerPalette;

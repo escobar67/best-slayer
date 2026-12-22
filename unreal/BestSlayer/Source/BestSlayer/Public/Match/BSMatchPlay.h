@@ -45,8 +45,40 @@ struct BESTSLAYER_API FBSMatchLaunch
 	bool bMenu = false;
 };
 
+/** Danger hors de l'image : boss, ennemi qui prépare son coup, tir qui arrive, ennemi proche. */
+struct BESTSLAYER_API FBSMatchThreat
+{
+	enum class EKind : uint8 { Boss, Windup, Shot, Foe };
+	EKind Kind = EKind::Foe;
+	/** Direction au bord de l'image (EdgeWay) et distance au héros (m). */
+	FVector2D Way = FVector2D(0.0, 0.0);
+	float DistM = 0.f;
+};
+
+/** Secondes restantes d'une recharge dont le kit ne donne que la part (1 = vient de partir, 0 = prête). */
+struct BESTSLAYER_API FBSMatchCooldown
+{
+	void Update(float Ratio, float Dt);
+	/** 0 tant que la vitesse de recharge n'est pas connue, et une fois prête. */
+	float Left() const { return LeftS; }
+
+private:
+	float Last = 0.f;
+	float From = 0.f;
+	float Elapsed = 0.f;
+	float LeftS = 0.f;
+};
+
 namespace BSMatchPlay
 {
+	/** Portée des flèches de danger (m) : pleines en deçà de Near, éteintes au-delà de Far (hud_danger.gd). */
+	constexpr float ThreatNearM = 6.f;
+	constexpr float ThreatFarM = 26.f;
+	/** Garde les Max dangers les plus pressants (boss, coup préparé, tir, proche), sans deux flèches superposées. */
+	BESTSLAYER_API void PickThreats(TArray<FBSMatchThreat>& Threats, int32 Max);
+	/** Opacité d'une flèche de danger selon la distance, jamais sous 0,25. */
+	BESTSLAYER_API float ThreatAlpha(float DistM);
+
 	/** Options d'adresse d'une partie complète ; un choix vide n'est pas écrit (« game=…?BSHero=severe?BSMap=radome »). */
 	BESTSLAYER_API FString LaunchOptions(const FBSMatchLaunch& Launch);
 	/** Étiquette Godot d'un coup du Fantassin (hud.json > end_recap). */

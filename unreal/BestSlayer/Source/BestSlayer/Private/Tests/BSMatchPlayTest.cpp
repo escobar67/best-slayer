@@ -115,6 +115,38 @@ BS_TEST(FBSMatchPlayGuideTest, "BestSlayer.Match.PlayGuides")
 	BS_PASS;
 }
 
+BS_TEST(FBSMatchPlayThreatTest, "BestSlayer.Match.PlayThreats")
+{
+	const auto Threat = [](FBSMatchThreat::EKind Kind, double X, double Y, float Far)
+	{
+		FBSMatchThreat T;
+		T.Kind = Kind;
+		T.Way = FVector2D(X, Y);
+		T.DistM = Far;
+		return T;
+	};
+	using EKind = FBSMatchThreat::EKind;
+	TArray<FBSMatchThreat> List = {Threat(EKind::Foe, 1.0, 0.0, 3.f), Threat(EKind::Windup, 0.0, 1.0, 9.f), Threat(EKind::Foe, 0.0, 1.0, 2.f),
+		Threat(EKind::Boss, -1.0, 0.0, 20.f), Threat(EKind::Foe, 0.0, -1.0, 5.f)};
+	BSMatchPlay::PickThreats(List, 3);
+	BS_EQ("trois flèches au plus", List.Num(), 3);
+	BS_TRUE("le boss d'abord", List[0].Kind == EKind::Boss);
+	BS_TRUE("puis le coup qui se prépare", List[1].Kind == EKind::Windup);
+	BS_NEAR("le proche derrière lui ne double pas sa flèche", List[2].DistM, 3.f, 1e-6);
+	BS_NEAR("pleine de près", BSMatchPlay::ThreatAlpha(2.f), 1.f, 1e-6);
+	BS_NEAR("mi-portée", BSMatchPlay::ThreatAlpha(16.f), 0.5f, 1e-5);
+	BS_NEAR("jamais invisible", BSMatchPlay::ThreatAlpha(26.f), 0.25f, 1e-6);
+
+	FBSMatchCooldown Dash;
+	Dash.Update(1.f, 0.1f);
+	BS_NEAR("vitesse inconnue : rien", Dash.Left(), 0.f, 1e-6);
+	for (int32 i = 1; i <= 10; ++i) { Dash.Update(1.f - 0.025f * static_cast<float>(i), 0.1f); }
+	BS_NEAR("recharge de 4 s, une passée", Dash.Left(), 3.f, 0.02f);
+	Dash.Update(0.f, 0.1f);
+	BS_NEAR("prête", Dash.Left(), 0.f, 1e-6);
+	BS_PASS;
+}
+
 BS_TEST(FBSMatchPlayFantassinTest, "BestSlayer.Match.PlayFantassinStats")
 {
 	FBSCombatConfig Base;

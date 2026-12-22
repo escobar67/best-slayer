@@ -4,14 +4,20 @@
 #include "Camera/PlayerCameraManager.h"
 #include "CollisionQueryParams.h"
 #include "Enemies/BSEnemyBase.h"
+#include "Enemies/BSEnemyProjectile.h"
 #include "Engine/HitResult.h"
+#include "Engine/Texture2D.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "ImageUtils.h"
+#include "Misc/Paths.h"
+#include "Styling/SlateBrush.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Bosses/Astrarique/BSAstrarique.h"
 #include "Bosses/BSBossBase.h"
 #include "Components/SlateWrapperTypes.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Match/BSMatchDirector.h"
@@ -19,6 +25,7 @@
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchPlay.h"
 #include "Match/BSMatchPlayerController.h"
+#include "Presentation/BSBossStage.h"
 #include "Rendering/DrawElements.h"
 #include "UI/BSCombatHudWidget.h"
 #include "UI/BSHudDataLoader.h"
@@ -54,6 +61,23 @@ namespace
 		case EBSRarity::Unique: return FLinearColor(FColor(244, 238, 255));
 		default: return BSHudPaint::Palette::Ivory;
 		}
+	}
+
+	/** Image du HUD forgé, lue sur le disque comme par le HUD de combat ; nulle si elle manque. */
+	TSharedPtr<FSlateBrush> MatchBrush(const FString& File, TArray<TObjectPtr<UTexture2D>>& Kept)
+	{
+		const FString Path = FPaths::ConvertRelativePathToFull(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), TEXT("v3")) / File);
+		UTexture2D* Image = !File.IsEmpty() && FPaths::FileExists(Path) ? FImageUtils::ImportFileAsTexture2D(Path) : nullptr;
+		if (!Image)
+		{
+			return nullptr;
+		}
+		Kept.Add(Image);
+		TSharedPtr<FSlateBrush> Brush = MakeShared<FSlateBrush>();
+		Brush->SetResourceObject(Image);
+		Brush->ImageSize = FVector2D(128.0, 128.0);
+		Brush->DrawAs = ESlateBrushDrawType::Image;
+		return Brush;
 	}
 
 	FText MatchText(const FString& Text) { return FText::FromString(Text); }
@@ -99,6 +123,7 @@ void UBSMatchHudWidget::Setup(UBSOfferScreenWidget* InOffer)
 	Fade.Configure(Tuning);
 	FBSHudDataLoader::LoadPalette(UBSGameDataSubsystem::ResolveDataDirectory(), DangerPalette, Errors);
 	ReadAim();
+	ReadShow();
 	ReadOptions();
 }
 
@@ -134,6 +159,44 @@ void UBSMatchHudWidget::ReadAim()
 	Num(TEXT("crosshair.target_fade_s"), Aim.TargetFadeS);
 }
 
+void UBSMatchHudWidget::ReadShow()
+{
+	FBSFlatJson Json;
+	TArray<FString> Errors;
+	BSFlatJsonLoader::LoadDataFile(TEXT("bosses.json"), BossJson, Errors);
+	if (!BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Json, Errors))
+	{
+		return; // déjà signalé par le volant du héros
+	}
+	const auto Num = [&Json](const TCHAR* Key, float& Value) { Value = Json.NumberOr(FString(TEXT("boss_show.")) + Key, Value); };
+	Num(TEXT("card_seconds"), Show.CardS);
+	Num(TEXT("letterbox_px"), Show.BandPx);
+	Num(TEXT("letterbox_in_s"), Show.BandS);
+	Num(TEXT("name_font_px"), Show.NamePx);
+	Num(TEXT("epithet_font_px"), Show.EpithetPx);
+	Num(TEXT("intro.shake"), Show.IntroShake);
+	Num(TEXT("intro.flash_alpha"), Show.IntroFlash);
+	Num(TEXT("phase.flash_alpha"), Show.PhaseFlash);
+}
+
+void UBSMatchHudWidget::ReadIcons(const FString& Hero)
+{
+	IconHero = Hero;
+	IconTextures.Reset();
+	FBSFlatJson Json;
+	TArray<FString> Errors;
+	BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Json, Errors);
+	const auto Icon = [this, &Json](const FString& Key)
+	{
+		return MatchBrush(FPaths::GetCleanFilename(Json.TextOr(TEXT("forged_hud.icons.") + Key, FString())), IconTextures);
+	};
+	CellBack = MatchBrush(TEXT("slot.png"), IconTextures);
+	CellRim = MatchBrush(TEXT("bezel.png"), IconTextures);
+	SlotIcons[0] = Icon(TEXT("dash"));
+	SlotIcons[1] = Icon(Hero + TEXT(".skill"));
+	SlotIcons[2] = Icon(Hero + TEXT(".ult"));
+}
+
 void UBSMatchHudWidget::ReadOptions()
 {
 	const FBSMenuSettings Options = BSMenuDataLoader::LoadSettings();
@@ -141,6 +204,7 @@ void UBSMatchHudWidget::ReadOptions()
 	HudOpacity = BSHudMath::ClampSetting(Options.HudOpacity, Tuning.HudOpacityMin, Tuning.HudOpacityMax);
 	ColorMode = static_cast<EBSColorblindMode>(FMath::Clamp(Options.Colorblind, 0, 3));
 	bReduceMotion = Options.bReduceMotion;
+	bPhotosensitive = Options.bPhotosensitive;
 	Health.SetReduceMotion(bReduceMotion);
 	if (ABSMatchPlayerController* PC = Cast<ABSMatchPlayerController>(GetOwningPlayer()))
 	{
@@ -253,9 +317,15 @@ void UBSMatchHudWidget::WatchBoss(float Dt)
 			const float Intro = Now->IntroTimeOverride >= 0.f ? Now->IntroTimeOverride : Data.IntroTime;
 			Now->OnStaggerChanged.AddUniqueDynamic(this, &UBSMatchHudWidget::HandleStagger);
 			Now->OnStaggered.AddUniqueDynamic(this, &UBSMatchHudWidget::HandleStaggered);
-			BossBar.Start(Data.PhaseThresholds, Intro, Intro * FMath::Clamp(Tuning.BossRevealShare, 0.f, 1.f));
+			Show.bStaged = UBSBossStage::RevealOf(Now, -1.f) >= 0.f;
+			Show.RevealS = UBSBossStage::RevealOf(Now, Intro * FMath::Clamp(Tuning.BossRevealShare, 0.f, 1.f));
+			Show.Age = 0.f;
+			Show.bRevealed = false;
+			Show.Accent = FLinearColor(FColor::FromHex(BossJson.TextOr(Now->BossId.ToString() + TEXT(".model.telegraph"), TEXT("#E0331F"))));
+			BossBar.Start(Data.PhaseThresholds, Intro, Show.RevealS);
 		}
 	}
+	TickBossShow(Now, Dt);
 	if (!Now || bBarClosed)
 	{
 		return;
@@ -272,8 +342,97 @@ void UBSMatchHudWidget::WatchBoss(float Dt)
 	if (Now->GetBossPhase() > SeenPhase)
 	{
 		SeenPhase = Now->GetBossPhase();
-		if (!Now->IsDead()) { Wave.ShowBossPhase(SeenPhase); }
+		if (!Now->IsDead())
+		{
+			Wave.ShowBossPhase(SeenPhase);
+			Show.FlashAge = 0.f;
+			Show.FlashAlpha = Show.PhaseFlash;
+		}
 	}
+}
+
+void UBSMatchHudWidget::TickBossShow(const ABSBossBase* Now, float Dt)
+{
+	const bool bIntro = Now && Now->GetBossState() == EBSBossState::Intro;
+	Show.Bands = FMath::FInterpConstantTo(Show.Bands, bIntro ? 1.f : 0.f, Dt, 1.f / FMath::Max(Show.BandS, 0.05f));
+	Show.CardAge += Dt;
+	Show.FlashAge += Dt;
+	if (!Now || Show.bRevealed)
+	{
+		return;
+	}
+	Show.Age += Dt;
+	if (Show.Age < Show.RevealS && bIntro)
+	{
+		return;
+	}
+	Show.bRevealed = true;
+	Show.CardAge = 0.f;
+	Show.FlashAge = 0.f;
+	Show.FlashAlpha = Show.IntroFlash;
+	if (!Show.bStaged)
+	{
+		if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(Show.IntroShake); }
+	}
+}
+
+bool UBSMatchHudWidget::AimAt(const FVector& World, float Aspect, float Safe, FVector2D& OutWay, FVector2f* OutSpot) const
+{
+	const APlayerController* PC = GetOwningPlayer();
+	OutWay = FVector2D(0.0, 0.0);
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return false;
+	}
+	const FVector Local = PC->PlayerCameraManager->GetCameraRotation().UnrotateVector(World - PC->PlayerCameraManager->GetCameraLocation());
+	const float TanHalf = FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * 0.5f));
+	OutWay = BSMatchPlay::EdgeWay(Local, TanHalf, Aspect, Safe);
+	if (OutWay.SizeSquared() > 0.5)
+	{
+		return true;
+	}
+	if (OutSpot)
+	{
+		const float Deep = static_cast<float>(FMath::Max(Local.X, 1.0)) * TanHalf;
+		*OutSpot = FVector2f(0.5f + 0.5f * static_cast<float>(Local.Y) / Deep, 0.5f - 0.5f * static_cast<float>(Local.Z) * Aspect / Deep);
+	}
+	return false;
+}
+
+void UBSMatchHudWidget::WatchThreats(const ABSMatchDirector& D)
+{
+	Threats.Reset();
+	const AActor* Hero = D.GetRig() ? D.GetRig()->GetOwner() : nullptr;
+	if (!Hero || D.IsOver() || D.IsHeroDown())
+	{
+		return;
+	}
+	const FVector2D Size(GetCachedGeometry().GetLocalSize());
+	const float Aspect = Size.Y > 1.0 ? static_cast<float>(Size.X / Size.Y) : 16.f / 9.f;
+	const FVector Here = Hero->GetActorLocation();
+	const auto Look = [&](const FVector& At, FBSMatchThreat::EKind Kind)
+	{
+		FBSMatchThreat T;
+		T.Kind = Kind;
+		T.DistM = static_cast<float>(FVector::Dist(Here, At)) / 100.f;
+		if (T.DistM <= BSMatchPlay::ThreatFarM && AimAt(At, Aspect, 0.95f, T.Way)) { Threats.Add(T); }
+	};
+	if (const ABSBossBase* Big = D.GetBoss(); Big && !Big->IsDead()) { Look(Big->GetActorLocation(), FBSMatchThreat::EKind::Boss); }
+	for (const TWeakObjectPtr<ABSEnemyBase>& Weak : D.GetEnemies())
+	{
+		if (const ABSEnemyBase* Foe = Weak.Get(); Foe && !Foe->IsDead())
+		{
+			Look(Foe->GetActorLocation(), Foe->IsWindingUp() ? FBSMatchThreat::EKind::Windup : FBSMatchThreat::EKind::Foe);
+		}
+	}
+	for (TActorIterator<ABSEnemyProjectile> It(GetWorld()); It; ++It)
+	{
+		// Seulement les tirs qui viennent vers le héros
+		const FVector At = It->GetActorLocation();
+		if (!It->IsReflected() && FVector::DotProduct(It->GetDirection(), Here - At) > 0.0) { Look(At, FBSMatchThreat::EKind::Shot); }
+	}
+	constexpr int32 MaxArrows = 4;
+	BSMatchPlay::PickThreats(Threats, MaxArrows);
 }
 
 void UBSMatchHudWidget::HandleStagger(float Value, float Maximum) { BossBar.SetStagger(Value, Maximum); }
@@ -295,6 +454,7 @@ void UBSMatchHudWidget::FeedSlot(int32 Index, const TCHAR* Name, const TCHAR* Ke
 	const float Now = FMath::Clamp(ReadyShare, 0.f, 1.f);
 	Cell.SinceReady = Now >= 1.f && Cell.Ready < 1.f ? 0.f : Cell.SinceReady + Dt;
 	Cell.Ready = Now;
+	if (!bGauge) { Cell.Clock.Update(1.f - Now, Dt); }
 }
 
 void UBSMatchHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -319,6 +479,7 @@ void UBSMatchHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 		ReadOptions();
 	}
 	WatchAim(*D, D->GetRig(), InDeltaTime);
+	WatchThreats(*D);
 	if (UBSMatchHeroRig* Rig = D->GetRig())
 	{
 		if (HurtRig.Get() != Rig)
@@ -326,6 +487,7 @@ void UBSMatchHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 			HurtRig = Rig;
 			Rig->OnHurt.AddUObject(this, &UBSMatchHudWidget::HandleHurt);
 		}
+		if (IconHero != Rig->HeroId.ToString()) { ReadIcons(Rig->HeroId.ToString()); }
 		Health.Update(Rig->GetHealth(), Rig->GetMaxHealth(), InDeltaTime);
 		const auto Ready = [](float Cooldown) { return Cooldown < 0.f ? -1.f : 1.f - Cooldown; };
 		FeedSlot(0, TEXT("Dash"), TEXT("MAJ"), TEXT("RB"), Ready(Rig->GetDashCooldown()), false, InDeltaTime);
@@ -339,7 +501,7 @@ void UBSMatchHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 int32 UBSMatchHudWidget::PaintEdges(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const
 {
 	using namespace BSHudPaint;
-	const float A = FMath::Max(Health.LowPulse(), 0.5f * Health.HitFlash());
+	const float A = FMath::Max(Health.LowPulse(), (bPhotosensitive ? 0.15f : 0.5f) * Health.HitFlash());
 	if (A <= 0.01f)
 	{
 		return Layer;
@@ -414,16 +576,22 @@ int32 UBSMatchHudWidget::PaintGuides(const FGeometry& Geo, FSlateWindowElementLi
 	}
 	const FVector2f Screen(Geo.GetLocalSize());
 	const FVector From = PC->PlayerCameraManager->GetCameraLocation();
-	const FRotator View = PC->PlayerCameraManager->GetCameraRotation();
-	const float TanHalf = FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * 0.5f));
+	const float Aspect = Screen.X / FMath::Max(Screen.Y, 1.f);
 	const FSlateFontInfo F = Readable(NumberFont, 18.f, S, BasePx);
+	const FSlateFontInfo TitleF = Readable(TitleFont, 26.f, S, BasePx);
 	constexpr float Safe = 0.86f;
 	for (const FBSMatchGuide& G : D.GetGuides())
 	{
-		const FVector Local = View.UnrotateVector(G.At - From);
-		const FVector2D Way = BSMatchPlay::EdgeWay(Local, TanHalf, Screen.X / FMath::Max(Screen.Y, 1.f), Safe);
-		if (Way.SizeSquared() < 0.5)
+		FVector2D Way;
+		if (!AimAt(G.At, Aspect, Safe, Way))
 		{
+			// À l'écran : son nom au-dessus de lui, jamais caché par le décor
+			FVector2f Spot;
+			FVector2D Unused;
+			if (!G.Title.IsEmpty() && !AimAt(G.At + FVector(0.f, 0.f, 250.f), Aspect, 1.f, Unused, &Spot))
+			{
+				TextCentered(Out, Layer + 1, Geo, Spot.X * Screen.X, FMath::Max(Spot.Y * Screen.Y, 150.f * S), MatchText(G.Title), TitleF, WithAlpha(G.Color, A), 2.f * S);
+			}
 			continue;
 		}
 		const FVector2f Dir(static_cast<float>(Way.X), static_cast<float>(Way.Y));
@@ -449,6 +617,78 @@ int32 UBSMatchHudWidget::PaintGuides(const FGeometry& Geo, FSlateWindowElementLi
 		TextCentered(Out, Layer + 1, Geo, Spot.X, Spot.Y - Size.Y * 0.5f, Far, F, WithAlpha(Palette::Ivory, A));
 	}
 	return Layer + 2;
+}
+
+int32 UBSMatchHudWidget::PaintThreats(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const
+{
+	using namespace BSHudPaint;
+	const float Shown = HudAlpha();
+	const FVector2f Screen(Geo.GetLocalSize());
+	const FLinearColor Shot = FLinearColor(FColor(155, 255, 60)); // vert acide des tirs
+	for (const FBSMatchThreat& T : Threats)
+	{
+		// Pointe pleine, plus près du centre que les repères creux des événements
+		const bool bNow = T.Kind != FBSMatchThreat::EKind::Foe;
+		const float A = Shown * (bNow ? FMath::Max(BSMatchPlay::ThreatAlpha(T.DistM), 0.6f) : 0.6f * BSMatchPlay::ThreatAlpha(T.DistM));
+		const FVector2f Dir(static_cast<float>(T.Way.X), static_cast<float>(T.Way.Y));
+		const FVector2f Side(-Dir.Y, Dir.X);
+		const float Reach = FMath::Min(Screen.X * 0.35f / FMath::Max(FMath::Abs(Dir.X), 0.001f), Screen.Y * 0.36f / FMath::Max(FMath::Abs(Dir.Y), 0.001f));
+		const bool bWindup = T.Kind == FBSMatchThreat::EKind::Windup;
+		const float Beat = bWindup && !bReduceMotion ? 1.f + 0.18f * FMath::Abs(FMath::Sin(Clock * 9.f)) : 1.f;
+		const float K = S * Beat * (T.Kind == FBSMatchThreat::EKind::Boss ? 1.5f : (bNow ? 1.2f : 0.85f));
+		const FVector2f At = Screen * 0.5f + Dir * Reach;
+		const TArray<FVector2f> Head = {At + Dir * 16.f * K, At - Dir * 9.f * K + Side * 13.f * K, At - Dir * 9.f * K - Side * 13.f * K};
+		TArray<FVector2f> Rim = Head;
+		Rim.Add(Head[0]);
+		Lines(Out, Layer, Geo, Rim, 5.f * S, WithAlpha(Palette::Ink, 0.75f * A));
+		const FLinearColor Tone = WithAlpha(T.Kind == FBSMatchThreat::EKind::Shot ? Danger(Shot) : Danger(Palette::HpLow), A);
+		ConvexFill(Out, Layer + 1, Geo, Head, {Tone, Tone, Tone});
+		if (bWindup)
+		{
+			// Coup imminent : barre blanche derrière la pointe, lisible sans la couleur
+			Lines(Out, Layer + 1, Geo, {At - Dir * 16.f * K + Side * 13.f * K, At - Dir * 16.f * K - Side * 13.f * K}, 3.f * S, WithAlpha(FLinearColor::White, A));
+		}
+	}
+	return Layer + 2;
+}
+
+int32 UBSMatchHudWidget::PaintBossShow(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const
+{
+	using namespace BSHudPaint;
+	const FVector2f Screen(Geo.GetLocalSize());
+	if (Show.Bands > 0.001f)
+	{
+		const float Tall = Show.BandPx * S * (bReduceMotion ? 1.f : BSHudMath::EaseOut(Show.Bands));
+		const FLinearColor Black(0.f, 0.f, 0.f, 0.92f * (bReduceMotion ? Show.Bands : 1.f));
+		Box(Out, Layer, Geo, FVector2f(0.f, 0.f), FVector2f(Screen.X, Tall), Black);
+		Box(Out, Layer, Geo, FVector2f(0.f, Screen.Y - Tall), FVector2f(Screen.X, Tall), Black);
+	}
+	constexpr float FlashS = 0.45f;
+	const float Flash = Show.FlashAlpha * FMath::Square(FMath::Clamp(1.f - Show.FlashAge / FlashS, 0.f, 1.f)) * (bPhotosensitive ? 0.2f : 1.f);
+	if (Flash > 0.005f)
+	{
+		Box(Out, Layer + 1, Geo, FVector2f(0.f, 0.f), Screen, WithAlpha(FMath::Lerp(Show.Accent, FLinearColor::White, 0.55f), Flash));
+	}
+	if (Show.CardAge < Show.CardS && Boss.IsValid() && !Boss->IsDead())
+	{
+		// Épithète, nom, filet à la couleur du boss ; sous la barre de vie, pour garder le boss visible
+		const float A = MatchToastAlpha(Show.CardAge, Show.CardS) * HudOpacity * Fade.Alpha();
+		const float In = BSHudMath::EaseOut(FMath::Clamp(Show.CardAge / 0.35f, 0.f, 1.f));
+		const float Cx = Screen.X * 0.5f;
+		const FSlateFontInfo SmallF = Readable(BodyFont, Show.EpithetPx, S, BasePx);
+		const FSlateFontInfo BigF = Readable(TitleFont, Show.NamePx, S, BasePx);
+		const FVector2f Small = Measure(MatchText(BossEpithet), SmallF);
+		const FVector2f Big = Measure(MatchText(BossName), BigF);
+		const float Top = Tuning.BannerBossTopPx * S;
+		const float Wide = FMath::Max(Big.X, Small.X) + 420.f * S;
+		const FLinearColor Ink = WithAlpha(Palette::Ink, 0.72f * A);
+		const FLinearColor Clear = WithAlpha(Palette::Ink, 0.f);
+		Gradient(Out, Layer + 2, Geo, FVector2f(Cx - Wide * 0.5f, Top - 12.f * S), FVector2f(Wide, Small.Y + Big.Y + 34.f * S), true, {{0.f, Clear}, {0.25f, Ink}, {0.75f, Ink}, {1.f, Clear}});
+		TextCentered(Out, Layer + 3, Geo, Cx, Top, MatchText(BossEpithet), SmallF, WithAlpha(Palette::Copper, A), 2.f * S);
+		TextCenteredScaled(Out, Layer + 3, Geo, Cx, Top + Small.Y, MatchText(BossName), BigF, WithAlpha(Palette::Ivory, A), bReduceMotion ? 1.f : FMath::Lerp(1.18f, 1.f, In), 4.f * S);
+		FadedRule(Out, Layer + 3, Geo, FVector2f(Cx, Top + Small.Y + Big.Y + 10.f * S), (bReduceMotion ? 1.f : In) * Wide * 0.8f, FMath::Max(2.f * S, 1.f), WithAlpha(Show.Accent, A));
+	}
+	return Layer + 5;
 }
 
 int32 UBSMatchHudWidget::PaintVitals(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const
@@ -491,7 +731,7 @@ int32 UBSMatchHudWidget::PaintVitals(const FGeometry& Geo, FSlateWindowElementLi
 		Box(Out, Layer + 1, Geo, FVector2f(Pos.X, Pos.Y + Size.Y + 7.f * S), FVector2f(Size.X * XpShare, 4.f * S), WithAlpha(Palette::Steel, A));
 	}
 
-	// Vies de réserve : losanges pleins au-dessus de la barre
+	// Vies de réserve : traits droits au-dessus de la barre, pleins tant qu'il en reste
 	const ABSMatchDirector* D = Director();
 	const FBSMatchState* State = D && D->IsRunning() ? &D->GetRun().GetState() : nullptr;
 	if (State && State->GetConfig().SoloRespawns > 0)
@@ -504,8 +744,12 @@ int32 UBSMatchHudWidget::PaintVitals(const FGeometry& Geo, FSlateWindowElementLi
 		for (int32 i = 0; i < State->GetConfig().SoloRespawns; ++i)
 		{
 			const bool bLeft = i < State->RespawnsLeft();
-			Diamond(Out, Layer + 4, Geo, FVector2f(X, At.Y + 13.f * S), 8.f * S, bLeft ? 0.f : 1.5f * S, WithAlpha(bLeft ? Palette::Ivory : Palette::TextDim, A));
-			X += 24.f * S;
+			const FVector2f Tick(X, At.Y + 4.f * S);
+			const FVector2f Tall(7.f * S, 19.f * S);
+			Box(Out, Layer + 3, Geo, Tick - FVector2f(2.f * S, 2.f * S), Tall + FVector2f(4.f * S, 4.f * S), WithAlpha(Palette::Ink, 0.78f * A));
+			if (bLeft) { Box(Out, Layer + 4, Geo, Tick, Tall, WithAlpha(Palette::Ivory, A)); }
+			else { Frame(Out, Layer + 4, Geo, Tick, Tall, FMath::Max(1.f, S), WithAlpha(Palette::TextDim, A)); }
+			X += 16.f * S;
 		}
 	}
 	return Layer + 5;
@@ -532,41 +776,54 @@ int32 UBSMatchHudWidget::PaintSlots(const FGeometry& Geo, FSlateWindowElementLis
 		const bool bReady = Cell.Ready >= 1.f;
 		const FLinearColor Tone = Cell.bGauge ? Palette::Ivory : Palette::Steel;
 		const FVector2f Pos(X, Y);
-		const FVector2f Mid(X + Px * 0.5f, Y + Px * 0.5f);
-		const float Flash = BSHudMath::FlashAlpha(Cell.SinceReady, Tuning.ReadyFlash);
-		// Losange de verre qui se remplit de bas en haut ; plein et cerclé de lumière quand la capacité est prête
-		const TArray<FVector2f> Shape = {FVector2f(Mid.X, Y), FVector2f(X + Px, Mid.Y), FVector2f(Mid.X, Y + Px), FVector2f(X, Mid.Y)};
-		TArray<FLinearColor> Back;
-		Back.Init(WithAlpha(Palette::Ink, 0.8f * A), Shape.Num());
-		ConvexFill(Out, Layer, Geo, Shape, Back);
-		const float Half = Px * 0.5f - 5.f * S;
-		const float Fill = FMath::Clamp(Cell.Ready, 0.f, 1.f) * 2.f * Half;
-		if (Fill > 1.f)
+		const FVector2f Size(Px, Px);
+		const float Mid = X + Px * 0.5f;
+		const auto Picture = [&](const TSharedPtr<FSlateBrush>& Brush, int32 Over, float Inset, const FLinearColor& Tint)
 		{
-			const float Low = Mid.Y + Half;
-			const float High = Low - Fill;
-			const auto WidthAt = [&Mid, Half](float At) { return FMath::Max(Half - FMath::Abs(At - Mid.Y), 0.f); };
-			TArray<FVector2f> Level;
-			Level.Add(FVector2f(Mid.X, Low));
-			if (High < Mid.Y) { Level.Add(FVector2f(Mid.X - Half, Mid.Y)); }
-			Level.Add(FVector2f(Mid.X - WidthAt(High), High));
-			Level.Add(FVector2f(Mid.X + WidthAt(High), High));
-			if (High < Mid.Y) { Level.Add(FVector2f(Mid.X + Half, Mid.Y)); }
-			TArray<FLinearColor> Tint;
-			Tint.Init(WithAlpha(Tone, (bReady ? 0.55f : 0.22f) * A), Level.Num());
-			ConvexFill(Out, Layer + 1, Geo, Level, Tint);
+			FSlateDrawElement::MakeBox(Out, Layer + Over, Geo.ToPaintGeometry(Size - FVector2f(2.f * Inset, 2.f * Inset), FSlateLayoutTransform(1.f, Pos + FVector2f(Inset, Inset))),
+				Brush.Get(), ESlateDrawEffect::None, WithAlpha(Tint, A));
+		};
+		// Même case de fer que le HUD forgé du jeu : icône, voile qui descend avec la recharge, biseau
+		if (CellBack.IsValid()) { Picture(CellBack, 0, 0.f, FLinearColor::White); }
+		else { Box(Out, Layer, Geo, Pos, Size, WithAlpha(Palette::Ink, 0.82f * A)); }
+		const bool bIcon = SlotIcons[i].IsValid();
+		if (bIcon) { Picture(SlotIcons[i], 1, Px * 0.16f, bReady ? FLinearColor::White : FLinearColor(0.55f, 0.57f, 0.6f, 1.f)); }
+		if (!bReady)
+		{
+			const float VeilH = Px * (1.f - Cell.Ready);
+			const float Edge = FMath::Max(2.f * S, 1.f);
+			Box(Out, Layer + 2, Geo, Pos, FVector2f(Px, VeilH), FLinearColor(0.f, 0.f, 0.f, 0.55f * A));
+			Box(Out, Layer + 3, Geo, FVector2f(X, Y + FMath::Max(VeilH - Edge, 0.f)), FVector2f(Px, Edge), WithAlpha(Tone, 0.85f * A));
 		}
-		Diamond(Out, Layer + 2, Geo, Mid, Px * 0.5f, FMath::Max(1.5f * S, 1.f), WithAlpha(bReady ? Tone : Palette::TextDim, (bReady ? 1.f : 0.5f) * A));
+		if (CellRim.IsValid()) { Picture(CellRim, 4, -0.06f * Px, FLinearColor::White); }
+		else { Frame(Out, Layer + 4, Geo, Pos, Size, FMath::Max(1.5f * S, 1.f), WithAlpha(bReady ? Tone : Palette::TextDim, 0.8f * A)); }
+		if (bReady) { Box(Out, Layer + 5, Geo, FVector2f(X, Y - 3.f * S), FVector2f(Px, FMath::Max(3.f * S, 2.f)), WithAlpha(Tone, A)); }
+		const float Flash = BSHudMath::FlashAlpha(Cell.SinceReady, Tuning.ReadyFlash);
 		if (Flash > 0.f)
 		{
-			Diamond(Out, Layer + 3, Geo, Mid, Px * (0.5f + 0.16f * (1.f - Flash)), 2.5f * S, WithAlpha(FLinearColor::White, Flash * A));
+			Box(Out, Layer + 5, Geo, Pos, Size, FLinearColor(1.f, 1.f, 1.f, 0.4f * Flash * A));
+			const float Grow = bReduceMotion ? 0.f : 10.f * S * (1.f - Flash);
+			Frame(Out, Layer + 5, Geo, Pos - FVector2f(Grow, Grow), Size + FVector2f(2.f * Grow, 2.f * Grow), 2.f * S, WithAlpha(Tone, Flash * A));
 		}
-		const FText Key = MatchText(Cell.Key);
-		TextCentered(Out, Layer + 3, Geo, Mid.X, Mid.Y - Measure(Key, KeyF).Y * 0.5f, Key, KeyF, WithAlpha(bReady ? Palette::Ivory : Palette::TextDim, A));
-		TextCentered(Out, Layer + 3, Geo, Mid.X, Y + Px + 4.f * S, MatchText(Cell.Name), NameF, WithAlpha(Palette::Ivory, 0.85f * A));
-		X -= Px + 30.f * S;
+		// Au centre : secondes de recharge ou charge de l'ultime ; le nom si l'icône manque
+		FString Inside;
+		if (!bReady && Cell.bGauge) { Inside = FString::FromInt(FMath::FloorToInt(Cell.Ready * 100.f)) + TEXT(" %"); }
+		else if (!bReady && Cell.Clock.Left() > Tuning.AbilitySecondsMin) { Inside = FString::FromInt(FMath::CeilToInt(Cell.Clock.Left())); }
+		if (!Inside.IsEmpty())
+		{
+			const FText Shown = MatchText(Inside);
+			const FSlateFontInfo SecF = Readable(NumberFont, Cell.bGauge ? Tuning.AbilitySecondsPx : Tuning.AbilitySecondsPx * 1.3f, S, BasePx);
+			TextCentered(Out, Layer + 5, Geo, Mid, Y + (Px - Measure(Shown, SecF).Y) * 0.5f, Shown, SecF, WithAlpha(Palette::Ivory, A), 2.f * S);
+		}
+		else if (!bIcon)
+		{
+			const FText Name = MatchText(Cell.Name);
+			TextCentered(Out, Layer + 5, Geo, Mid, Y + (Px - Measure(Name, NameF).Y) * 0.5f, Name, NameF, WithAlpha(bReady ? Palette::Ivory : Palette::TextDim, A));
+		}
+		TextCentered(Out, Layer + 5, Geo, Mid, Y + Px + 6.f * S, MatchText(Cell.Key), KeyF, WithAlpha(bReady ? Palette::Ivory : Palette::TextDim, 0.95f * A));
+		X -= Px + 26.f * S;
 	}
-	return Layer + 4;
+	return Layer + 6;
 }
 
 int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const
@@ -584,15 +841,28 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 	Text(Out, Layer, Geo, FVector2f(Right - Measure(Time, ClockF).X, 28.f * S), Time, ClockF, WithAlpha(Palette::Ivory, 0.9f * A));
 	if (State.GetStreak() >= 5 && !D.GetStall()) // l'étal prend la place de la série
 	{
+		// Ivoire : l'or reste aux récompenses. Dessous, le bonus et le temps qui reste pour la prolonger
 		const FText Streak = MatchText(FString::Printf(TEXT("Série %d"), State.GetStreak()));
 		const FSlateFontInfo StreakF = Readable(TitleFont, 28.f, S, BasePx);
-		Text(Out, Layer, Geo, FVector2f(Right - Measure(Streak, StreakF).X, 60.f * S), Streak, StreakF, WithAlpha(Palette::Gold, A));
+		Text(Out, Layer, Geo, FVector2f(Right - Measure(Streak, StreakF).X, 60.f * S), Streak, StreakF, WithAlpha(Palette::Ivory, A));
+		const float Wide = 130.f * S;
+		Box(Out, Layer, Geo, FVector2f(Right - Wide, 100.f * S), FVector2f(Wide, 4.f * S), WithAlpha(Palette::Ink, 0.78f * A));
+		Box(Out, Layer + 1, Geo, FVector2f(Right - Wide * State.StreakLeft(), 100.f * S), FVector2f(Wide * State.StreakLeft(), 4.f * S), WithAlpha(Palette::Ivory, A));
+		const int32 Bonus = FMath::RoundToInt(BSMatchRules::StreakDamageBonus(State.GetStreak()) * 100.f);
+		if (Bonus > 0)
+		{
+			const FText More = MatchText(FString::Printf(TEXT("+%d %% de dégâts"), Bonus));
+			const FSlateFontInfo MoreF = Readable(BodyFont, 18.f, S, BasePx);
+			Text(Out, Layer, Geo, FVector2f(Right - Measure(More, MoreF).X, 108.f * S), More, MoreF, WithAlpha(Palette::Steel, A));
+		}
 	}
 
 	if (BossBar.IsRevealed() && Boss.IsValid())
 	{
+		// Se remplit sous les yeux du joueur, pendant que le reste du HUD est encore effacé
+		const float BarA = Fade.Alpha() * HudOpacity;
 		const FSlateFontInfo NameF = Readable(TitleFont, 30.f, S, BasePx);
-		const FVector2f NameSize = TextCentered(Out, Layer, Geo, Cx, 6.f * S, MatchText(BossName), NameF, WithAlpha(FLinearColor(FColor(255, 217, 153)), A), 2.f * S);
+		const FVector2f NameSize = TextCentered(Out, Layer, Geo, Cx, 6.f * S, MatchText(BossName), NameF, WithAlpha(FLinearColor(FColor(255, 217, 153)), BarA), 2.f * S);
 		const float W = Tuning.BossBarWidthPx * S;
 		const float H = Tuning.BossBarHeightPx * S;
 		const float X0 = Cx - W * 0.5f;
@@ -607,11 +877,11 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 		};
 		const TArray<FVector2f> Outer = BossShape(X0, Y0, W, H, 0.f);
 		const TArray<FVector2f> Inner = BossShape(X0, Y0, W, H, Inset);
-		ConvexFill(Out, Layer, Geo, Outer, Flat(Outer, WithAlpha(Palette::BossBack, A)));
+		ConvexFill(Out, Layer, Geo, Outer, Flat(Outer, WithAlpha(Palette::BossBack, BarA)));
 		if (BossBar.TrailRatio() > BossBar.Shown() + 0.0005f)
 		{
 			const TArray<FVector2f> Trail = ClipX(Inner, X0 + Inset + InnerW * BossBar.Shown(), X0 + Inset + InnerW * BossBar.TrailRatio());
-			ConvexFill(Out, Layer + 1, Geo, Trail, Flat(Trail, WithAlpha(Palette::BossTrail, 0.9f * A)));
+			ConvexFill(Out, Layer + 1, Geo, Trail, Flat(Trail, WithAlpha(Palette::BossTrail, 0.9f * BarA)));
 		}
 		if (InnerW * BossBar.Shown() > 0.5f)
 		{
@@ -619,22 +889,25 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 			TArray<FLinearColor> Cols;
 			for (const FVector2f& P : Life)
 			{
-				Cols.Add(WithAlpha(FMath::Lerp(Palette::BossFillTop, Palette::BossFill, FMath::Clamp((P.Y - Y0) / H * 1.6f, 0.f, 1.f)), A));
+				Cols.Add(WithAlpha(FMath::Lerp(Palette::BossFillTop, Palette::BossFill, FMath::Clamp((P.Y - Y0) / H * 1.6f, 0.f, 1.f)), BarA));
 			}
 			ConvexFill(Out, Layer + 2, Geo, Life, Cols);
-			if (BossBar.HitFlash() > 0.f) { ConvexFill(Out, Layer + 3, Geo, Life, Flat(Life, FLinearColor(1.f, 1.f, 1.f, 0.35f * BossBar.HitFlash() * A))); }
+			if (BossBar.HitFlash() > 0.f) { ConvexFill(Out, Layer + 3, Geo, Life, Flat(Life, FLinearColor(1.f, 1.f, 1.f, 0.35f * BossBar.HitFlash() * BarA))); }
 		}
 		TArray<FVector2f> Rim = Outer;
 		Rim.Add(Outer[0]);
-		Lines(Out, Layer + 4, Geo, Rim, FMath::Max(1.5f * S, 1.f), WithAlpha(Palette::BossFrame, A));
+		Lines(Out, Layer + 4, Geo, Rim, FMath::Max(1.5f * S, 1.f), WithAlpha(Palette::BossFrame, BarA));
 		for (int32 i = 0; i < BossBar.Anchors().Num(); ++i)
 		{
 			const FVector2f At(X0 + Inset + InnerW * BossBar.Anchors()[i], Y0 + H * 0.5f);
 			const bool bCrossed = i < BossBar.Phase() - 1;
-			Diamond(Out, Layer + 5, Geo, At, 7.f * S, 0.f, WithAlpha(bCrossed ? Palette::BossBack : Palette::BossTrail, A));
+			const FVector2f Notch(3.f * S, H + 8.f * S);
+			Box(Out, Layer + 5, Geo, At - Notch * 0.5f, Notch, WithAlpha(bCrossed ? Palette::BossBack : Palette::BossTrail, BarA));
 			if (BossBar.MarkerBurst(i) > 0.f)
 			{
-				Diamond(Out, Layer + 6, Geo, At, FMath::Lerp(40.f, 7.f, BossBar.MarkerBurst(i)) * S, 2.f * S, WithAlpha(Palette::BossTrail, BossBar.MarkerBurst(i) * A));
+				const float Burst = BossBar.MarkerBurst(i);
+				const FVector2f Wide(FMath::Lerp(10.f, 3.f, Burst) * S, H + FMath::Lerp(46.f, 8.f, Burst) * S);
+				Box(Out, Layer + 6, Geo, At - Wide * 0.5f, Wide, WithAlpha(Palette::BossTrail, Burst * BarA));
 			}
 		}
 		return Boss->IsDead() ? Layer + 7 : PaintStagger(Geo, Out, Layer + 7, S, Y0 + H + 10.f * S);
@@ -670,8 +943,21 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 		const float Beat = bUrgent && !bReduceMotion ? 0.65f + 0.35f * FMath::Abs(FMath::Sin(Clock * PI)) : 1.f;
 		TextCentered(Out, Layer, Geo, Cx, Under, MatchText(Event), Readable(BodyFont, 21.f, S, BasePx),
 			WithAlpha(bUrgent ? FLinearColor::White : Palette::Steel, Beat * A), 2.f * S);
+		Under += 32.f * S;
 	}
-	return Layer + 1;
+	float Share = 0.f;
+	bool bNear = false;
+	if (D.GetEscort(Share, bNear))
+	{
+		// Trajet du convoi : la jauge monte tant que le joueur reste près, sinon le HUD le rappelle
+		const float Wide = 260.f * S;
+		const FLinearColor Tone = bNear ? Palette::Gold : Palette::TextDim;
+		Box(Out, Layer, Geo, FVector2f(Cx - Wide * 0.5f - 2.f * S, Under - 2.f * S), FVector2f(Wide + 4.f * S, 10.f * S), WithAlpha(Palette::Ink, 0.78f * A));
+		Box(Out, Layer + 1, Geo, FVector2f(Cx - Wide * 0.5f, Under), FVector2f(Wide * Share, 6.f * S), WithAlpha(Tone, A));
+		const FString Words = bNear ? FString::Printf(TEXT("Escorte : %d %%"), FMath::FloorToInt(Share * 100.f)) : FString(TEXT("Convoi arrêté : reste près de lui pour l'escorter"));
+		TextCentered(Out, Layer + 1, Geo, Cx, Under + 12.f * S, MatchText(Words), Readable(BodyFont, 18.f, S, BasePx), WithAlpha(bNear ? Palette::Ivory : Palette::TextDim, A), 2.f * S);
+	}
+	return Layer + 2;
 }
 
 void UBSMatchHudWidget::Band(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top, const FString& Title,
@@ -718,7 +1004,7 @@ int32 UBSMatchHudWidget::PaintBanner(const FGeometry& Geo, FSlateWindowElementLi
 			Title = FString::Printf(TEXT("VAGUE %d"), B.Wave);
 			Sub = TEXT("Dernière vague avant le boss !");
 			break;
-		case EBSBannerKind::BossIncoming: Title = BossName; Sub = BossEpithet; Color = Palette::Copper; break;
+		case EBSBannerKind::BossIncoming: return Layer; // sa carte-titre arrive avec lui (PaintBossShow)
 		case EBSBannerKind::BossPhase:
 			Title = FString::Printf(TEXT("PHASE %s"), FBSBossBarModel::Roman(B.Wave));
 			Sub = BossName;
@@ -890,7 +1176,7 @@ int32 UBSMatchHudWidget::PaintEnd(const FGeometry& Geo, FSlateWindowElementList&
 	const FText Word = MatchText(bWon ? TEXT("VICTOIRE") : TEXT("DÉFAITE"));
 	const FSlateFontInfo WordF = Readable(TitleFont, 96.f, S, BasePx);
 	const FVector2f Title = Measure(Word, WordF);
-	TextCenteredScaled(Out, Layer + 1, Geo, Cx, Y, Word, WordF, WithAlpha(Tone, A), FMath::Lerp(1.35f, 1.f, A), 4.f * S);
+	TextCenteredScaled(Out, Layer + 1, Geo, Cx, Y, Word, WordF, WithAlpha(Tone, A), bReduceMotion ? 1.f : FMath::Lerp(1.35f, 1.f, A), 4.f * S);
 	Y += Title.Y;
 	if (!bWon)
 	{
@@ -917,7 +1203,7 @@ int32 UBSMatchHudWidget::PaintEnd(const FGeometry& Geo, FSlateWindowElementList&
 		// Les lignes arrivent l'une après l'autre
 		const float In = BSHudMath::EaseOut(FMath::Clamp((EndAge - MatchEndDelayS - 0.35f - 0.12f * i) / 0.35f, 0.f, 1.f));
 		const FText Value = MatchText(Rows[i].Value);
-		Text(Out, Layer + 1, Geo, FVector2f(Cx - HalfW - 18.f * S * (1.f - In), Y), MatchText(Rows[i].Name), NameF, WithAlpha(Palette::TextDim, In));
+		Text(Out, Layer + 1, Geo, FVector2f(Cx - HalfW - (bReduceMotion ? 0.f : 18.f * S * (1.f - In)), Y), MatchText(Rows[i].Name), NameF, WithAlpha(Palette::TextDim, In));
 		Text(Out, Layer + 1, Geo, FVector2f(Cx + HalfW - Measure(Value, ValueF).X, Y), Value, ValueF, WithAlpha(Palette::Ivory, In));
 		Y += 46.f * S;
 	}
@@ -1048,7 +1334,7 @@ int32 UBSMatchHudWidget::PaintChoice(const FGeometry& Geo, FSlateWindowElementLi
 	case ABSMatchPlayerController::EConfirm::NewGame: Keys = bPad ? TEXT("Encore Croix haut pour abandonner cette partie") : TEXT("Encore Entrée pour abandonner cette partie"); break;
 	default: break;
 	}
-	const float Pulse = 0.75f + 0.25f * FMath::Sin(Clock * 3.f);
+	const float Pulse = bReduceMotion ? 1.f : 0.75f + 0.25f * FMath::Sin(Clock * 3.f);
 	TextCentered(Out, Layer, Geo, Cx, Y + 14.f * S, MatchText(Keys), Readable(NumberFont, 22.f, S, BasePx), WithAlpha(Palette::Ivory, A * Pulse));
 	return Layer + 1;
 }
@@ -1108,7 +1394,9 @@ int32 UBSMatchHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 	}
 	Layer = PaintEdges(AllottedGeometry, OutDrawElements, Layer);
 	const float Px = S * HudScale;
+	Layer = PaintBossShow(AllottedGeometry, OutDrawElements, Layer, S);
 	Layer = PaintAim(AllottedGeometry, OutDrawElements, Layer, Px);
+	Layer = PaintThreats(AllottedGeometry, OutDrawElements, Layer, Px);
 	Layer = PaintGuides(AllottedGeometry, OutDrawElements, Layer, Px, *D);
 	Layer = PaintVitals(AllottedGeometry, OutDrawElements, Layer, Px);
 	Layer = PaintSlots(AllottedGeometry, OutDrawElements, Layer, Px);

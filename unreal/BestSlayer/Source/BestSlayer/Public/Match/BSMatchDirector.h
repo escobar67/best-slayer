@@ -32,7 +32,10 @@ struct BESTSLAYER_API FBSMatchToast
 /** Lieu à retrouver quand il sort de l'image : événement, coffre le plus proche, portail de la Faille. */
 struct BESTSLAYER_API FBSMatchGuide
 {
+	/** À hauteur de poitrine. */
 	FVector At = FVector::ZeroVector;
+	/** Nom affiché au-dessus du lieu quand il est dans l'image ; vide : aucun. */
+	FString Title;
 	FLinearColor Color = FLinearColor::White;
 };
 
@@ -95,6 +98,10 @@ public:
 	TArray<FBSMatchGuide> GetGuides() const;
 	/** Événement en cours et secondes restantes ; vide sans événement. */
 	FString GetEventLine(bool& bOutUrgent) const;
+	/** Convoi : part du trajet faite, et s'il avance (le joueur est assez près) ; faux sans convoi. */
+	bool GetEscort(float& OutShare, bool& bOutNear) const;
+	/** Ennemis vivants de la partie. */
+	const TArray<TWeakObjectPtr<ABSEnemyBase>>& GetEnemies() const { return Enemies; }
 	bool IsHeroDown() const { return bHeroDown; }
 	/** Niveau, or et part d'XP du joueur ; faux si la progression n'est pas lancée. */
 	bool GetProgress(int32& OutLevel, int32& OutGold, float& OutXpShare) const;
@@ -141,9 +148,11 @@ private:
 	void ReturnHero(const FVector2D& Point, float HealthRatio, float InvulnerabilityS);
 	void WatchBoss();
 	void Finish();
+	/** Ponctue le coup qui vide une vague (feedback.json > last_kill) : arrêt sur image, secousse, gerbe d'éclats. */
+	void PlayFinale();
 	void RefreshMarks();
 	/** Pose, garde ou retire un repère unique (Group 0). */
-	ABSMatchMarker* KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward, const FString& Title = FString());
+	ABSMatchMarker* KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward);
 	void DropMarks(int32 Group, float FadeS);
 	FVector FloorAt(const FVector2D& Point) const;
 	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig);
@@ -172,7 +181,16 @@ private:
 	bool bFinished = false;
 	/** Dernier événement posé : son type ne se lit plus une fois retiré. */
 	EBSMatchEventType LastEvent = EBSMatchEventType::None;
-	/** Heure réelle (s) de la fin du ralenti qui suit le dernier coup. */
+	struct FFinale
+	{
+		bool bOn = true;
+		float WindowS = 0.35f, StopMs = 150.f, Trauma = 0.75f, BurstS = 0.5f;
+	};
+	FFinale Finale;
+	double LastKillAt = -1.0;
+	FVector LastKillFeet = FVector::ZeroVector;
+	bool bEnraged = false;
+	/** Heure réelle (s) de la fin du ralenti qui suit le dernier coup d'une vague ou de la partie. */
 	double SlowUntil = -1.0;
 
 	TWeakObjectPtr<UBSMatchHeroRig> Rig;

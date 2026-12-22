@@ -185,6 +185,44 @@ FVector2D BSMatchPlay::EdgeWay(const FVector& Local, float TanHalfWidth, float A
 	return Way.SizeSquared() > 0.5 ? Way : FVector2D(0.0, 1.0);
 }
 
+void BSMatchPlay::PickThreats(TArray<FBSMatchThreat>& Threats, int32 Max)
+{
+	Threats.Sort([](const FBSMatchThreat& A, const FBSMatchThreat& B)
+	{
+		return A.Kind != B.Kind ? static_cast<uint8>(A.Kind) < static_cast<uint8>(B.Kind) : A.DistM < B.DistM;
+	});
+	constexpr double SameWay = 0.97;
+	TArray<FBSMatchThreat> Kept;
+	for (const FBSMatchThreat& T : Threats)
+	{
+		bool bHidden = Kept.Num() >= Max;
+		for (const FBSMatchThreat& K : Kept) { bHidden |= FVector2D::DotProduct(T.Way, K.Way) > SameWay; }
+		if (!bHidden) { Kept.Add(T); }
+	}
+	Threats = Kept;
+}
+
+float BSMatchPlay::ThreatAlpha(float DistM)
+{
+	return FMath::Clamp(1.f - (DistM - ThreatNearM) / (ThreatFarM - ThreatNearM), 0.25f, 1.f);
+}
+
+void FBSMatchCooldown::Update(float Ratio, float Dt)
+{
+	if (Ratio > Last + 0.05f)
+	{
+		From = Ratio;
+		Elapsed = 0.f;
+	}
+	else if (Ratio > 0.f)
+	{
+		Elapsed += Dt;
+	}
+	const float Spent = From - Ratio;
+	LeftS = Ratio > 0.f && Spent > 0.02f && Elapsed > 0.05f ? Ratio * Elapsed / Spent : 0.f;
+	Last = Ratio;
+}
+
 double BSMatchPlay::AnnounceAt(double Now, double LastAt, double LifeS)
 {
 	return FMath::Clamp(LastAt + LifeS, Now, Now + 2.0 * LifeS);

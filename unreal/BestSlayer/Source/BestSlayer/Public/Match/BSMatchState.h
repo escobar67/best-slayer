@@ -177,6 +177,8 @@ public:
 	int32 GetKills() const { return Kills; }
 	int32 GetDamageDealt() const { return DamageDealt; }
 	int32 GetStreak() const { return Streak; }
+	/** Part du temps qui reste pour prolonger la série (1 = élimination à l'instant). */
+	float StreakLeft() const { return Streak > 0 ? FMath::Clamp(1.f - static_cast<float>(Clock() - LastKillClock) / BSMatchRules::StreakGap, 0.f, 1.f) : 0.f; }
 	int32 RespawnsLeft() const { return FMath::Max(Config.SoloRespawns - RespawnsUsed, 0); }
 	int32 GetRespawnsUsed() const { return RespawnsUsed; }
 	bool IsDown(int32 Slot) const;

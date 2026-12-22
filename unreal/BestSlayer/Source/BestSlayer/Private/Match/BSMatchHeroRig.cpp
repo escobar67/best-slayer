@@ -29,6 +29,12 @@
 #include "Progression/BSItemCatalog.h"
 #include "Waves/BSMatchFeed.h"
 
+namespace
+{
+	/** Plan du héros à terre (s). */
+	constexpr float MatchDownShotS = 2.6f;
+}
+
 UBSMatchHeroRig::UBSMatchHeroRig()
 {
 	PrimaryComponentTick.bCanEverTick = true;
@@ -109,9 +115,6 @@ void UBSMatchHeroRig::BeginPlay()
 	TArray<FString> Errors;
 	bHaptics = BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), FeedbackJson, Errors) && Haptics.Load(FeedbackJson, Errors);
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("Vibrations : %s"), *Error); }
-	BossShake.MaxOffset = FeedbackJson.NumberOr(TEXT("shake_max_offset"), BossShake.MaxOffset);
-	BossShake.MaxRollDeg = FeedbackJson.NumberOr(TEXT("shake_max_roll_deg"), BossShake.MaxRollDeg);
-	BossShake.Decay = FeedbackJson.NumberOr(TEXT("shake_decay_per_s"), BossShake.Decay);
 	Eye = Hero->FindComponentByClass<UCameraComponent>();
 	if (!bOwnsCamera)
 	{
@@ -388,29 +391,28 @@ void UBSMatchHeroRig::RumbleHit(FName Tag, bool bCrit)
 	Rumble(Tag == TEXT("finisher") ? TEXT("finisher") : (bCrit ? TEXT("crit") : TEXT("hit")));
 }
 
-void UBSMatchHeroRig::HandleBossShake(float Trauma)
+void UBSMatchHeroRig::SetReduceMotion(bool bOn)
 {
-	BossShake.Add(Trauma);
-	RumbleBy(Trauma);
+	// Un seul réglage par kit, lu aussi par UBSBossStage pour les secousses des boss
+	bCalm = bOn;
+	WithKit([bOn](auto& K) { K.ScreenShakeSetting = bOn ? 0.2f : 1.f; });
 }
 
-void UBSMatchHeroRig::TickBossShake(float Dt)
+void UBSMatchHeroRig::HandleBossShake(float Trauma)
 {
-	// Posée après la caméra du héros, qui repart de zéro à chaque image : elle s'ajoute, quel que soit le kit
-	UCameraComponent* Cam = Eye.Get();
-	const FVector Off = BossShake.Offset(static_cast<float>(FMath::Fmod(GetWorld()->GetTimeSeconds(), 1000.0)), ShakeSetting);
-	BossShake.Step(Dt);
-	if (Cam && !Off.IsNearlyZero())
-	{
-		const FRotator Turn = Cam->GetRelativeRotation();
-		Cam->SetRelativeLocationAndRotation(Cam->GetRelativeLocation() + FVector(0.f, Off.X * 100.f, Off.Y * 100.f), FRotator(Turn.Pitch, Turn.Yaw, Turn.Roll + Off.Z));
-	}
+	RumbleBy(Trauma);
 }
 
 void UBSMatchHeroRig::WatchUltimate()
 {
 	// Jauge pleine puis vidée : l'ultime vient de partir, quel que soit le kit
 	const float Now = GetUltimate();
+	if (SeenUltimate >= 0.f && SeenUltimate < 1.f && Now >= 1.f)
+	{
+		// Pleine : la manette et l'oreille le disent, l'œil reste au combat
+		Rumble(TEXT("crit"));
+		if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayEvent(TEXT("rarity_flash"), FVector::ZeroVector, false); }
+	}
 	if (SeenUltimate >= 1.f && Now >= 0.f && Now < 0.5f && !IsDead()) { Rumble(TEXT("ultimate")); }
 	SeenUltimate = Now;
 }
@@ -703,7 +705,8 @@ void UBSMatchHeroRig::TickCamera(float Dt)
 	const float FeetZ = static_cast<float>(At.Z) - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	BossCamera.Update(GetWorld(), At, FeetZ, Cam, Body->GetControlRotation().GetNormalized().Pitch, VerticalDeg, CameraData, Dt);
 	const float EndPull = bEndShot ? 1.f + 0.45f * FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(EndShotS / 3.f, 0.f, 1.f), 2.f) : 1.f;
-	Boom->TargetArmLength = (BossCamera.ArmLengthCm(CameraData) + CastArmCm) * EndPull;
+	const float DownPull = 1.f + 0.6f * FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(DownS / MatchDownShotS, 0.f, 1.f), 2.f);
+	Boom->TargetArmLength = (BossCamera.ArmLengthCm(CameraData) + CastArmCm) * EndPull * DownPull;
 	// Secousse et coup de caméra : cm dans le repère de l'image et roulis ; jamais figés par le gel d'image
 	const FVector Feedback = CameraFeedback(Cam->GetComponentRotation());
 	Cam->SetRelativeLocationAndRotation(FVector(0.f, Feedback.X, Feedback.Y), FRotator(BossCamera.GetTiltDeg(), 0.f, Feedback.Z));
@@ -730,6 +733,20 @@ void UBSMatchHeroRig::StartEndShot(AActor* Focus)
 	EndShotS = 0.f;
 	EndShotAt = GetWorld()->GetRealTimeSeconds();
 	EndFocus = Focus;
+}
+
+void UBSMatchHeroRig::TickDownShot(float Dt)
+{
+	// Héros à terre : la caméra recule et plonge sur lui, le temps du compte à rebours
+	const bool bDown = IsDead() && !bEndShot && !bCalm;
+	DownS = bDown ? DownS + Dt : 0.f;
+	AController* C = bDown && Body.IsValid() ? Body->GetController() : nullptr;
+	if (C && DownS < MatchDownShotS)
+	{
+		FRotator View = C->GetControlRotation();
+		View.Pitch = FMath::FInterpTo(FRotator::NormalizeAxis(View.Pitch), -38.f, Dt, 1.6f);
+		C->SetControlRotation(View);
+	}
 }
 
 void UBSMatchHeroRig::TickEndShot()
@@ -771,9 +788,9 @@ void UBSMatchHeroRig::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	ApplyFantassinStats();
 	WatchUltimate();
 	TickEndShot();
+	TickDownShot(DeltaTime);
 	if (bOwnsCamera)
 	{
 		TickCamera(DeltaTime);
 	}
-	TickBossShake(DeltaTime);
 }
