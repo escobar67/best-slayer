@@ -566,6 +566,7 @@ BS_TEST(FBSHeroCommonHurtHookModifyTest, "BestSlayer.HeroCommon.HurtHooks.Shield
 	// Tout absorbé : aucun PV perdu, mais le coup réagit quand même, comme dans Godot
 	const FBSHeroHurtResult Full = B.ReceiveHit(Hit(20.f), FBSHeroHitContext());
 	BS_EQ("Rien de retiré", Full.Taken, 0);
+	BS_EQ("L'ennemi voit un coup qui touche", Full.AfterArmor, 20);
 	BS_TRUE("Le coup a porté", Full.bLanded && Full.bStaggered);
 	BS_NEAR("PV intacts", B.GetHealth(), 100.0, 0.0);
 	BS_TRUE("Invulnérabilité courte donnée", B.IsInvulnerable());
@@ -727,11 +728,33 @@ BS_TEST(FBSHeroCommonHurtHookNestedTest, "BestSlayer.HeroCommon.HurtHooks.Nested
 	BS_TRUE("Mort par la riposte", Thorns.Nested.bDied && B.IsDead());
 	BS_FALSE("Pas de seconde mort ni de réaction sur le premier coup", Outer.bDied || Outer.bStaggered);
 
+	// Second modificateur : pas appelé après une mort imbriquée, et la vue suit les PV réels
+	FTestHurtHook Next;
+	Next.Body = &B;
+	B.AddHurtHook(&Next, 10);
+	B.Reset();
+	Thorns.NestedDamage = 500.f;
+	B.ReceiveHit(Hit(10.f), FBSHeroHitContext());
+	BS_EQ("Appelé par la riposte mortelle seulement, pas par le premier coup", Next.Hurts, 1);
+	BS_NEAR("Vue de la riposte : mort", Next.Last.HealthAfter, 0.0, 0.0);
+
+	// Riposte mortelle évitée : le premier coup ne raccourcit pas la protection et n'étourdit pas
+	B.Reset();
+	Thorns.NestedDamage = 500.f;
+	Next.bSave = true;
+	const FBSHeroHurtResult Saved = B.ReceiveHit(Hit(10.f), FBSHeroHitContext());
+	BS_TRUE("Riposte : mort annulée", Thorns.Nested.bDeathPrevented && !B.IsDead());
+	BS_NEAR("Un PV", B.GetHealth(), 1.0, 0.0);
+	BS_EQ("1,5 s gardées", B.HurtIframesLeft(), 90);
+	BS_FALSE("Pas étourdi", Saved.bStaggered || B.IsStaggered());
+	BS_EQ("Dégâts vus par l'ennemi", Saved.AfterArmor, 10);
+
 	// Onde vitale : le soin de l'étape d'après coup s'ajoute aux PV restants
 	B.Reset();
 	Thorns.HealOnHurt = 25.f;
 	B.ReceiveHit(Hit(70.f), FBSHeroHitContext());
 	BS_NEAR("100 − 70 + 25", B.GetHealth(), 55.0, 1e-5);
+	BS_NEAR("Le suivant lit les PV du moment", Next.Last.HealthAfter, 55.0, 1e-5);
 	BS_PASS;
 }
 

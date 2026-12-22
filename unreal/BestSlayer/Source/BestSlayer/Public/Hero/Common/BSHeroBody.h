@@ -93,6 +93,8 @@ struct BESTSLAYER_API FBSHeroHurtResult : public FBSHurtResult
 	bool bLanded = false;
 	/** Un modificateur a annulé la mort (PreventHeroDeath) : le coup s'arrête là, sans réaction. */
 	bool bDeathPrevented = false;
+	/** Dégâts entiers après l'armure, avant les modificateurs (`final` de Combat.apply) : ce que voit l'ennemi. */
+	int32 AfterArmor = 0;
 	/** Dégâts après armure et modificateurs, avant d'être bornés par les PV ; sans modificateur, égal à Taken (qui est son
 	 *  arrondi au supérieur). C'est la valeur qui charge la jauge d'ultime. */
 	float Damage = 0.f;
@@ -222,8 +224,6 @@ private:
 	FBSHeroHurtHooks HurtHooks;
 	float Health = 0.f;
 	bool bDead = false;
-	/** SurviveLethalHit appelé pendant le coup mortel en cours. */
-	bool bSurvivedLethal = false;
 	int32 HurtTicks = 0;
 	int32 StaggerTicks = 0;
 	bool bKnockPending = false;

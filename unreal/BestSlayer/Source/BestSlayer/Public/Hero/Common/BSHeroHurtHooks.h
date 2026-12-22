@@ -8,7 +8,10 @@
  */
 struct FBSHeroHurtView
 {
-	/** Ennemi qui frappe ; 0 = inconnu (piège, zone, tireur déjà mort). */
+	/**
+	 * Ennemi qui frappe ; 0 = inconnu (piège, zone, tireur déjà mort). Pour un tir, c'est le tireur (Godot n'en donne
+	 * pas) : un effet réservé au corps à corps doit aussi vérifier bFromProjectile.
+	 */
 	uint64 SourceId = 0;
 	/** Coup d'un projectile, pas d'un corps à corps. */
 	bool bFromProjectile = false;
@@ -27,7 +30,7 @@ struct FBSHeroHurtView
 	float Damage = 0.f;
 	/** PV avant le coup. */
 	float HealthBefore = 0.f;
-	/** PV après le coup ; égal à HealthBefore tant que la perte n'est pas appliquée. */
+	/** PV après le coup, relus avant chaque OnHeroHurt ; égal à HealthBefore tant que la perte n'est pas appliquée. */
 	float HealthAfter = 0.f;
 };
 
@@ -39,7 +42,8 @@ struct FBSHeroHurtView
  *   armure → ModifyHeroHurt → (coup mortel) PreventHeroDeath → perte de PV → OnHeroHurt → réactions → mort
  *
  * Une étape peut frapper des ennemis : si l'un d'eux riposte tout de suite, le coup imbriqué est résolu en entier avant la
- * suite (UBSRosterKitComponent, lui, le garde pour la fin du tick).
+ * suite, et s'il tue ou sauve le héros, le premier coup s'arrête là (UBSRosterKitComponent, lui, garde la riposte pour la
+ * fin du tick).
  */
 class IBSHeroHurtHook
 {
@@ -51,7 +55,7 @@ public:
 
 	/**
 	 * Le coup viderait les PV. Vrai = mort annulée et coup terminé : ni perte de PV, ni OnHeroHurt, ni recul, ni
-	 * interruption. Appeler d'abord FBSHeroBody::SurviveLethalHit (PV laissés, invulnérabilité), puis seulement les effets
+	 * interruption. Appeler d'abord SurviveLethalHit du héros (PV laissés, invulnérabilité), puis seulement les effets
 	 * qui frappent ; sans cet appel, le héros reste à 1 PV sans invulnérabilité. Le premier modificateur qui répond vrai
 	 * arrête la recherche.
 	 */
@@ -63,6 +67,17 @@ public:
 	 * comme dans Godot : vérifier HealthAfter > 0 avant de soigner si ce n'est pas voulu.
 	 */
 	virtual void OnHeroHurt(const FBSHeroHurtView& Hurt) {}
+};
+
+/** Suite à donner au coup après FBSHeroHurtHooks::Resolve. */
+enum class EBSHeroHurtOutcome : uint8
+{
+	/** PV retirés : le combat joue ses réactions, puis la mort si les PV sont à 0. */
+	Landed,
+	/** Mort annulée par un modificateur : ni réaction, ni mort. */
+	DeathPrevented,
+	/** Un coup imbriqué a tué ou sauvé le héros, son résultat est déjà rendu : ni réaction, ni mort. */
+	Interrupted
 };
 
 /**
@@ -77,13 +92,20 @@ public:
 	void Remove(IBSHeroHurtHook* Hook);
 	bool IsEmpty() const { return Entries.IsEmpty(); }
 
+	/**
+	 * Déroule tout le coup après l'armure et retire les PV. Hurt arrive avec AfterArmor et la description du coup ; il
+	 * repart avec les dégâts passés et les PV. Health et bDead sont les champs du combat, relus à chaque étape.
+	 */
+	EBSHeroHurtOutcome Resolve(FBSHeroHurtView& Hurt, float& Health, const bool& bDead);
+	/** Partie commune de SurviveLethalHit : PV laissés, bornés de 1 au maximum. L'invulnérabilité reste au combat. */
+	void Survive(float& Health, float HealthLeft, float MaxHealth);
+
+private:
 	/** Fait passer Hurt.Damage par chaque modificateur ; jamais négatif. */
 	void RunModify(FBSHeroHurtView& Hurt) const;
 	/** Vrai si un modificateur annule la mort. */
 	bool RunPreventDeath(const FBSHeroHurtView& Hurt) const;
-	void RunHurt(const FBSHeroHurtView& Hurt) const;
 
-private:
 	struct FEntry
 	{
 		IBSHeroHurtHook* Hook = nullptr;
@@ -92,6 +114,8 @@ private:
 	bool Has(const IBSHeroHurtHook* Hook) const;
 
 	TArray<FEntry> Entries;
+	/** Nombre de morts évitées : change si un coup imbriqué a sauvé le héros. */
+	int32 Survivals = 0;
 };
 
 inline bool FBSHeroHurtHooks::Has(const IBSHeroHurtHook* Hook) const
@@ -162,14 +186,61 @@ inline bool FBSHeroHurtHooks::RunPreventDeath(const FBSHeroHurtView& Hurt) const
 	return false;
 }
 
-inline void FBSHeroHurtHooks::RunHurt(const FBSHeroHurtView& Hurt) const
+inline void FBSHeroHurtHooks::Survive(float& Health, float HealthLeft, float MaxHealth)
 {
+	Health = FMath::Clamp(HealthLeft, 1.f, FMath::Max(MaxHealth, 1.f));
+	++Survivals;
+}
+
+inline EBSHeroHurtOutcome FBSHeroHurtHooks::Resolve(FBSHeroHurtView& Hurt, float& Health, const bool& bDead)
+{
+	const int32 SurvivalsBefore = Survivals;
+	Hurt.Damage = static_cast<float>(Hurt.AfterArmor);
+	Hurt.HealthBefore = Health;
+	Hurt.HealthAfter = Health;
+	RunModify(Hurt);
+	if (bDead || Survivals != SurvivalsBefore)
+	{
+		return EBSHeroHurtOutcome::Interrupted;
+	}
+	// Relus : un modificateur a pu soigner
+	Hurt.HealthBefore = Health;
+	Hurt.HealthAfter = Health;
+	if (Health - Hurt.Damage <= 0.f)
+	{
+		const bool bPrevented = RunPreventDeath(Hurt);
+		if (bDead)
+		{
+			return EBSHeroHurtOutcome::Interrupted;
+		}
+		if (bPrevented)
+		{
+			if (Survivals == SurvivalsBefore)
+			{
+				Survive(Health, 1.f, 1.f);
+			}
+			Hurt.HealthAfter = Health;
+			return EBSHeroHurtOutcome::DeathPrevented;
+		}
+		if (Survivals != SurvivalsBefore)
+		{
+			return EBSHeroHurtOutcome::Interrupted;
+		}
+	}
+	Health = FMath::Max(Health - Hurt.Damage, 0.f);
 	const TArray<FEntry> Snapshot = Entries;
 	for (const FEntry& Entry : Snapshot)
 	{
 		if (Has(Entry.Hook))
 		{
+			Hurt.HealthAfter = Health;
 			Entry.Hook->OnHeroHurt(Hurt);
+			if (bDead || Survivals != SurvivalsBefore)
+			{
+				return EBSHeroHurtOutcome::Interrupted;
+			}
 		}
 	}
+	Hurt.HealthAfter = Health;
+	return EBSHeroHurtOutcome::Landed;
 }
