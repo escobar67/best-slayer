@@ -486,14 +486,14 @@ void FBSMenuHome::PaintMain(IBSMenuCanvas& C) const
 {
 	using namespace BSMenuHomeDetail;
 	const float W = C.Width();
-	C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, Ground);
+	C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, InkGround);
 	// Très lent recul de la peinture : l'écran respire sans rien faire bouger sous le texte
 	const float Breath = Env.bReduceMotion ? 0.f : 0.5f - 0.5f * FMath::Cos(Time * 0.09f);
 	const float Over = 26.f * Breath;
 	C.ImageCover(TEXT("astral/bg_accueil.jpg"), {-Over, -Over * 0.6f, W + 2.f * Over, IBSMenuCanvas::Height + 1.2f * Over}, {0.62f, 0.5f}, FBSMenuColor{});
 	C.Gradient({0.f, 0.f, W * 0.52f, IBSMenuCanvas::Height}, true,
-		{{0.f, Ground.WithA(0.9f)}, {0.5f, Ground.WithA(0.66f)}, {1.f, Ground.WithA(0.f)}});
-	C.Gradient({0.f, 820.f, W, 260.f}, false, {{0.f, Ground.WithA(0.f)}, {1.f, Ground.WithA(0.82f)}});
+		{{0.f, InkGround.WithA(0.9f)}, {0.5f, InkGround.WithA(0.66f)}, {1.f, InkGround.WithA(0.f)}});
+	C.Gradient({0.f, 820.f, W, 260.f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.82f)}});
 	const float Logo = bIntroSkipped || Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(PhaseT, 0.f, 0.35f);
 	{
 		const FBSMenuLayer Layer(C, Logo);
@@ -557,21 +557,21 @@ void FBSMenuHome::PaintArt(IBSMenuCanvas& C) const
 	}
 	Backdrop(CurrentHero(), BSMenuDraw::Ease(HeroT, 0.f, 1.f));
 	// Vignette : les bords portent le texte, le héros reste en pleine lumière
-	C.Gradient({0.f, 0.f, W * 0.34f, IBSMenuCanvas::Height}, true, {{0.f, Ground.WithA(0.72f * (1.f - 0.5f * SlideK))}, {1.f, Ground.WithA(0.f)}});
-	C.Gradient({W * 0.52f, 0.f, W * 0.48f, IBSMenuCanvas::Height}, true, {{0.f, Ground.WithA(0.f)}, {0.5f, Ground.WithA(0.72f)}, {1.f, Ground.WithA(0.86f)}});
+	C.Gradient({0.f, 0.f, W * 0.34f, IBSMenuCanvas::Height}, true, {{0.f, InkGround.WithA(0.72f * (1.f - 0.5f * SlideK))}, {1.f, InkGround.WithA(0.f)}});
+	C.Gradient({W * 0.52f, 0.f, W * 0.48f, IBSMenuCanvas::Height}, true, {{0.f, InkGround.WithA(0.f)}, {0.5f, InkGround.WithA(0.72f)}, {1.f, InkGround.WithA(0.86f)}});
 	// Écran étroit (4:3) : la fiche passe devant le tableau, sur son propre voile
 	const float Veil = FMath::Clamp((1800.f - W) / 200.f, 0.f, 1.f) * (1.f - SlideK);
 	if (Veil > 0.f)
 	{
 		const float SheetX = SheetRect().X;
-		C.Gradient({SheetX - 90.f, 0.f, 110.f, IBSMenuCanvas::Height}, true, {{0.f, Ground.WithA(0.f)}, {1.f, Ground.WithA(0.86f * Veil)}});
-		C.Box({SheetX + 20.f, 0.f, W - SheetX - 20.f, IBSMenuCanvas::Height}, Ground.WithA(0.86f * Veil));
+		C.Gradient({SheetX - 90.f, 0.f, 110.f, IBSMenuCanvas::Height}, true, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.86f * Veil)}});
+		C.Box({SheetX + 20.f, 0.f, W - SheetX - 20.f, IBSMenuCanvas::Height}, InkGround.WithA(0.86f * Veil));
 	}
-	C.Gradient({0.f, 800.f, W, 280.f}, false, {{0.f, Ground.WithA(0.f)}, {1.f, Ground.WithA(0.78f)}});
+	C.Gradient({0.f, 800.f, W, 280.f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.78f)}});
 	const float In = BSMenuDraw::Ease(PhaseT, 0.f, 0.3f);
 	if (FirstPhase == EBSMenuHomePhase::Main && Phase == EBSMenuHomePhase::Hero && In < 1.f)
 	{
-		C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, Ground.WithA(1.f - In));
+		C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, InkGround.WithA(1.f - In));
 	}
 }
 
@@ -592,7 +592,7 @@ void FBSMenuHome::PaintHero(IBSMenuCanvas& C) const
 			const FBSMenuRect& R = It.Rect;
 			const float On = It.bOn ? 1.f : 0.f;
 			const float G = FMath::Max(It.Glow, On);
-			C.Box(R, Ground.WithA(0.42f + 0.2f * G));
+			C.Box(R, InkGround.WithA(0.42f + 0.2f * G));
 			C.Gradient(R, true, {{0.f, H.Color.WithA(0.16f * G)}, {1.f, H.Color.WithA(0.f)}});
 			C.Frame(R, 1.f, Steel.WithA(0.12f + 0.3f * G));
 			C.Box({R.X, R.Y, 3.f, R.H}, H.Color.WithA(0.3f + 0.65f * G));
@@ -713,10 +713,10 @@ void FBSMenuHome::PaintSetup(IBSMenuCanvas& C) const
 		}
 		const FBSMenuRect& R = It.Rect;
 		const float G = It.Glow;
-		C.Box(R, Ground);
+		C.Box(R, InkGround);
 		const float Lit = !It.bEnabled ? 0.3f : (It.bOn ? 1.f : 0.6f + 0.25f * G);
 		C.ImageCover(M->Art, R, {0.5f, 0.5f}, FBSMenuColor{Lit, Lit, Lit, 1.f});
-		C.Gradient({R.X, R.Y + R.H * 0.35f, R.W, R.H * 0.65f}, false, {{0.f, Ground.WithA(0.f)}, {1.f, Ground.WithA(0.92f)}});
+		C.Gradient({R.X, R.Y + R.H * 0.35f, R.W, R.H * 0.65f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.92f)}});
 		const FString Line = It.bEnabled ? M->Sub : It.Note;
 		const FBSMenuTextStyle Small = BSMenuDraw::Body(18.f, It.bEnabled ? Soft : Copper);
 		const int32 Rows = FMath::Min(C.Wrap(Line, Small, R.W - 36.f).Num(), 3);
@@ -797,9 +797,9 @@ void FBSMenuCredits::OnPaint(IBSMenuCanvas& C) const
 {
 	using namespace BSMenuTint;
 	const float W = C.Width();
-	C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, Ground);
+	C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, InkGround);
 	C.ImageCover(TEXT("astral/bg_accueil.jpg"), {0.f, 0.f, W, IBSMenuCanvas::Height}, {0.62f, 0.5f}, FBSMenuColor{1.f, 1.f, 1.f, 0.35f});
-	C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, Ground.WithA(0.45f));
+	C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, InkGround.WithA(0.45f));
 	const float X = 132.f;
 	const float ColW = FMath::Min(W - 264.f, 1200.f);
 	const float Top = 190.f;

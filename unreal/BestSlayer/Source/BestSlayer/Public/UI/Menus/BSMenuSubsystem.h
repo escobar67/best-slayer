@@ -1,0 +1,124 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "UI/Menus/BSMenuEnd.h"
+#include "UI/Menus/BSMenuHome.h"
+#include "UI/Menus/BSMenuHub.h"
+#include "UI/Menus/BSMenuOptions.h"
+#include "UI/Menus/BSMenuPause.h"
+#include "Waves/BSWaveDirector.h"
+#include "BSMenuSubsystem.generated.h"
+
+class ABSEnemyBase;
+class ABSMenuHubActor;
+class APlayerController;
+class UBSHeroCombatComponent;
+class UBSMenuTextures;
+class UBSMenuWidget;
+struct FBSHitLandedInfo;
+
+/** Écran ouvert, du plus ancien au plus récent : les options et les crédits se posent par-dessus et rendent la main. */
+enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Records, Guide };
+
+/**
+ * Menus de la partie : accueil, pause, victoire, défaite, options, hub. Ouvre et ferme les écrans, met la partie en pause,
+ * prend puis rend la souris et le clavier, compte ce que l'écran de fin affiche.
+ *
+ * Éteint par défaut : rien ne change dans le jeu tant que `bs.Menu.Auto` vaut 0. À 1 : accueil au lancement, Échap / Start
+ * pour la pause, écran de fin après la victoire ou la défaite.
+ * Console : bs.Menu accueil | heros | pause | victoire | defaite | options | credits | records | guide | hub | fermer.
+ */
+UCLASS()
+class BESTSLAYER_API UBSMenuSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+	virtual bool IsTickableWhenPaused() const override { return true; }
+
+	void OpenHome(EBSMenuHomePhase Phase = EBSMenuHomePhase::Main);
+	void OpenPause();
+	void OpenEnd(bool bWon, const FString& Cause = FString());
+	void Open(EBSMenuScreenKind Kind);
+	void CloseAll();
+	bool IsMenuOpen() const { return Stack.Num() > 0; }
+	void RunCommand(const FString& Name);
+
+	/** Partie choisie à l'accueil (héros, carte, mode, difficulté, graine) ; survit au rechargement de la carte. */
+	static const FBSMenuLaunch& GetLaunch();
+	/** Cartes et niveau de la partie, donnés par la progression ; sans appel, la pause et la fin n'en montrent aucun. */
+	void SetBuild(int32 Level, const TArray<FBSMenuPicked>& Picked, float DamageMult = 1.f, float SpeedMult = 1.f, float CooldownMult = 1.f);
+
+protected:
+	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+
+private:
+	struct FEntry
+	{
+		EBSMenuScreenKind Kind = EBSMenuScreenKind::Home;
+		TSharedPtr<FBSMenuScreen> Screen;
+	};
+
+	UPROPERTY(Transient) TObjectPtr<UBSMenuWidget> Widget;
+	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
+	FBSMenuCatalog Catalog;
+	bool bCatalogTried = false;
+	bool bCatalogOk = false;
+	FBSMenuSettings Settings;
+	FBSMenuProfile Profile;
+	TArray<FEntry> Stack;
+
+	// Ce que le menu a pris au jeu et doit rendre
+	bool bCursorBefore = false;
+	bool bPausedByMenu = false;
+
+	// Partie en cours
+	TWeakObjectPtr<ABSWaveDirector> Director;
+	TWeakObjectPtr<UBSHeroCombatComponent> HeroCombat;
+	FDelegateHandle SpawnHandle;
+	FBSMenuRun Run;
+	TArray<FBSMenuTagDamage> ByTag;
+	int64 Dealt = 0;
+	int32 KillCount = 0;
+	float RunTime = 0.f;
+	/** ≥ 0 : temps restant avant l'écran de fin (la chute du boss se regarde). */
+	float EndWait = -1.f;
+	bool bEndWon = false;
+	bool bRecorded = false;
+	bool bHomeWanted = false;
+
+	// Hub
+	TWeakObjectPtr<ABSMenuHubActor> Hub;
+	TSharedPtr<FBSMenuHubOverlay> Overlay;
+	FBSMenuDummyMeter Meter;
+
+	bool EnsureReady();
+	APlayerController* Player() const;
+	void Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScreen>& Screen);
+	void Pop();
+	void TakeInput();
+	void GiveInputBack();
+	void ShowHud(bool bShow);
+	void Dispatch();
+	void OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& Event);
+	void PlaySound(EBSMenuSound Sound);
+	void ApplySettings(bool bVideo);
+	void Record(bool bWon, bool bAbandon);
+	void Restart(bool bToHome);
+	void GoToHub();
+	void StageVictory();
+	void TickHub();
+	void BindWorld();
+	void HandleActorSpawned(AActor* Actor);
+	FString HeroId() const;
+
+	UFUNCTION() void HandlePhase(EBSMatchPhase NewPhase, int32 WaveNumber);
+	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
+	UFUNCTION() void HandleHit(const FBSHitLandedInfo& Hit);
+	void HandleDummyHit(int32 Damage, const FString& Tag);
+};

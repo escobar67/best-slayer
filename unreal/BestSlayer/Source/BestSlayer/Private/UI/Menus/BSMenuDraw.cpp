@@ -61,7 +61,7 @@ namespace BSMenuDrawDetail
 		const bool bPrimary = It.Kind == EBSMenuItemKind::Primary;
 		const float G = It.Glow;
 		const float On = It.bEnabled ? 1.f : 0.4f;
-		C.Box(R, Ground.WithA(0.72f));
+		C.Box(R, InkGround.WithA(0.72f));
 		if (bPrimary && It.bEnabled)
 		{
 			C.Gradient(R, false, {{0.f, Copper.WithA(0.52f + 0.3f * G)}, {1.f, CopperDeep.WithA(0.8f + 0.15f * G)}});
@@ -132,7 +132,7 @@ namespace BSMenuDrawDetail
 	{
 		const FBSMenuRect& R = It.Rect;
 		const float On = It.bEnabled ? 1.f : 0.42f;
-		C.Box(R, Ground.WithA(0.66f));
+		C.Box(R, InkGround.WithA(0.66f));
 		if (It.bOn)
 		{
 			C.Gradient(R, false, {{0.f, Steel.WithA(0.12f)}, {1.f, Steel.WithA(0.26f)}});
@@ -207,7 +207,7 @@ FBSMenuTextStyle BSMenuDraw::Number(float Px, const FBSMenuColor& C)
 
 void BSMenuDraw::Panel(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuColor& Accent, float Alpha)
 {
-	C.Box(R, BSMenuTint::Ground.WithA(Alpha));
+	C.Box(R, BSMenuTint::InkGround.WithA(Alpha));
 	C.Gradient(R, false, {{0.f, FBSMenuColor{1.f, 1.f, 1.f, 0.035f}}, {0.4f, FBSMenuColor{1.f, 1.f, 1.f, 0.f}}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.14f}}});
 	C.Frame(R, 1.f, BSMenuTint::Steel.WithA(0.17f));
 	if (Accent.A > 0.f)

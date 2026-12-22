@@ -7,7 +7,7 @@
 /** Couleurs des menus (ui_theme.gd, design/ux/style-interface.md). L'or est réservé aux récompenses. */
 namespace BSMenuTint
 {
-	inline constexpr FBSMenuColor Ground{0.031f, 0.036f, 0.046f, 1.f};
+	inline constexpr FBSMenuColor InkGround{0.031f, 0.036f, 0.046f, 1.f};
 	inline constexpr FBSMenuColor Ink{0.929f, 0.902f, 0.839f, 1.f};
 	inline constexpr FBSMenuColor Soft{0.776f, 0.757f, 0.706f, 1.f};
 	inline constexpr FBSMenuColor Dim{0.682f, 0.659f, 0.608f, 1.f};

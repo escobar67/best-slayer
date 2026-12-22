@@ -72,7 +72,8 @@ public:
 		float DoneAt = -10.f;
 	};
 	bool IsOpen() const { return bOpen; }
-	void Start(const FString& HeroId);
+	/** Known non vide : seuls les objectifs dont le jeu sait reconnaître le coup sont proposés. */
+	void Start(const FString& HeroId, const TArray<FString>& Known = TArray<FString>());
 	void Stop() { bOpen = false; }
 	/** Vrai si ce coup vient de valider un objectif. */
 	bool Hit(const FString& Tag, float Now);

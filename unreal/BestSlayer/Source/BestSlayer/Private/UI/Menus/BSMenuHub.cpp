@@ -72,7 +72,7 @@ namespace BSMenuHubDetail
 
 	void PaintShell(IBSMenuCanvas& C, const FBSMenuRect& R, float K, const FString& Title, const FBSMenuColor& Accent)
 	{
-		C.Box({0.f, 0.f, C.Width(), IBSMenuCanvas::Height}, Ground.WithA(0.55f * K));
+		C.Box({0.f, 0.f, C.Width(), IBSMenuCanvas::Height}, InkGround.WithA(0.55f * K));
 		BSMenuDraw::Panel(C, R, Accent, 0.92f);
 		C.TextFit(R.X + 56.f, R.Y + 78.f, R.W - 112.f, Title, BSMenuDraw::Title(56.f), 36.f);
 		BSMenuDraw::Rule(C, R.X + 56.f, R.Y + 104.f, R.W - 112.f, Steel.WithA(0.45f));
@@ -117,12 +117,12 @@ FString FBSMenuDummyMeter::Line(float Now) const
 
 // ------------------------------------------------------------------------------------------------ Atelier
 
-void FBSMenuWorkshop::Start(const FString& HeroId)
+void FBSMenuWorkshop::Start(const FString& HeroId, const TArray<FString>& Known)
 {
 	Goals.Reset();
 	for (const BSMenuHubDetail::FGoalRow& Row : BSMenuHubDetail::GoalRows)
 	{
-		if (HeroId == FString(Row.Hero))
+		if (HeroId == FString(Row.Hero) && (Known.Num() == 0 || Known.Contains(FString(Row.Tags))))
 		{
 			FGoal G;
 			G.Tags = Row.Tags;
@@ -241,7 +241,7 @@ FString BSMenuHub::MoveName(const FBSMenuTexts& Texts, const FString& Tag)
 void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 {
 	using namespace BSMenuHubDetail;
-	const FString KeyName(Env.bPad ? TEXT("X") : TEXT("F"));
+	const FString KeyName(Env.bPad ? TEXT("Y") : TEXT("F"));
 	TArray<FBSMenuRect> Placed;
 	for (const FBSMenuHubLabel& L : Labels)
 	{
@@ -263,7 +263,7 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 		Placed.Add(R);
 		const float Far = FMath::Clamp(1.25f - L.Distance * 0.045f, 0.62f, 1.f);
 		const FBSMenuLayer Layer(C, L.bInside ? 1.f : Far);
-		C.Box(R, Ground.WithA(L.bInside ? 0.86f : 0.6f));
+		C.Box(R, InkGround.WithA(L.bInside ? 0.86f : 0.6f));
 		C.Box({R.X, R.Bottom() - 2.f, R.W, 2.f}, L.Tint.WithA(L.bInside ? 1.f : 0.55f));
 		const float X = R.X + (W - KeyW - NameW) * 0.5f;
 		if (L.bInside)
@@ -284,7 +284,7 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 		const FString Line(TEXT("Entraîne-toi sur le mannequin, puis franchis la Porte de l'Arène"));
 		const FBSMenuTextStyle St = BSMenuDraw::Body(22.f, Ink).Aligned(EBSMenuAlign::Center);
 		const float W = C.TextWidth(Line, St) + 64.f;
-		C.Box({C.Width() * 0.5f - W * 0.5f, 978.f, W, 52.f}, Ground.WithA(0.72f));
+		C.Box({C.Width() * 0.5f - W * 0.5f, 978.f, W, 52.f}, InkGround.WithA(0.72f));
 		C.Text(C.Width() * 0.5f, 1012.f, Line, St);
 	}
 	if (Workshop.IsOpen())
