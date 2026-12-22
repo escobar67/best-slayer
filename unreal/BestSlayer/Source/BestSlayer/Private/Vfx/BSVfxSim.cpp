@@ -181,7 +181,7 @@ void FBSVfxSim::Burst(const FBSVfxBurst& Preset, const FBSVfxEmit& Emit, const F
 		P.Damp = Preset.Damp;
 		P.Grow0 = Preset.Grow0;
 		P.Grow1 = Preset.Grow1;
-		P.Alpha = Preset.Alpha * Emit.Alpha;
+		P.Alpha = Preset.Alpha * Emit.Alpha * (Preset.Kind == EBSVfxPart::Flare ? FlashScale : 1.f);
 		P.Floor = FloorZ;
 		P.Spin = 2.f * PI * Hash(Id, 5);
 		P.SpinRate = (Preset.Kind == EBSVfxPart::Chunk ? 14.f : 0.8f) * (Hash(Id, 8) * 2.f - 1.f);
@@ -248,6 +248,7 @@ void FBSVfxSim::Add(const FBSVfxLight& L)
 {
 	FBSVfxLight N = L;
 	N.Age = -L.DelayS;
+	N.Energy *= FlashScale;
 	BSVfxSimDetail::AddCapped(Lights, N, Budget.Lights * 3); // l'acteur n'allume que les plus fortes
 }
 
@@ -267,7 +268,9 @@ void FBSVfxSim::Add(const FBSVfxClock& C)
 void FBSVfxSim::StartWave(const FBSVfxWave& W)
 {
 	EndWave(W.Id);
-	BSVfxSimDetail::AddCapped(Waves, W, 8);
+	FBSVfxWave N = W;
+	N.Density = Density;
+	BSVfxSimDetail::AddCapped(Waves, N, 8);
 }
 
 void FBSVfxSim::EndWave(int32 Id)
@@ -285,6 +288,7 @@ void FBSVfxSim::StartZone(const FBSVfxZone& Z)
 {
 	StopZone(Z.Id);
 	FBSVfxZone N = Z;
+	N.Density = Density;
 	N.Debt.Reset();
 	for (int32 I = 0; I < N.Kind.Layers.Num(); ++I)
 	{
@@ -527,9 +531,9 @@ void FBSVfxSim::EmitWave(FBSVfxWave& W, float Dt)
 	const float Grow = FMath::Clamp(R / FMath::Max(W.R1, 1.f), 0.25f, 1.f); // la gerbe suit la longueur du front
 	const bool bEmbers = W.Look.Debris == TEXT("embers");
 	const bool bSmokeOnly = W.Look.Debris == TEXT("smoke");
-	W.DebrisDebt += bSmokeOnly ? 0.f : W.DebrisPerS * Grow * Density * Dt;
-	W.DustDebt += W.DustPerS * Grow * Density * Dt;
-	W.SparkDebt += W.SparksPerS * Grow * Density * Dt;
+	W.DebrisDebt += bSmokeOnly ? 0.f : W.DebrisPerS * Grow * W.Density * Dt;
+	W.DustDebt += W.DustPerS * Grow * W.Density * Dt;
+	W.SparkDebt += W.SparksPerS * Grow * W.Density * Dt;
 	const float Floor = static_cast<float>(W.Center.Z);
 	for (; W.DebrisDebt >= 1.f; W.DebrisDebt -= 1.f)
 	{
@@ -618,7 +622,7 @@ void FBSVfxSim::EmitZone(FBSVfxZone& Z, float Dt)
 		// Couloirs : la densité suit la surface sans le plafond pensé pour un disque
 		const float Want = bLane ? L.PerM2 * Z.AreaM2() : static_cast<float>(L.Amount(Z.AreaM2()));
 		const bool bFlame = L.Mode == TEXT("flame");
-		const float Keep = bFlame ? 1.f : Density;
+		const float Keep = bFlame ? 1.f : Z.Density;
 		int32 Count = 0;
 		if (L.bOnBurst)
 		{

@@ -33,6 +33,6 @@
 	"wall_crash": {"_doc": "Choc contre un mur (fx_boss_impact.gd > wall).", "chunk_color": "#6B625A", "chunks": 12, "smoke": 4, "sparks": 24, "light_radius": 4.0},
 	"budget": {
 		"_doc": "Plafonds d'une image : particules, langues, lames, lumières simultanées. candela_per_energy = conversion d'une énergie de lumière Godot ; gain = force du matériau additif ; energy_ref = énergie qui donne l'opacité pleine ; far_m = au-delà, la moitié des particules.",
-		"particles": 900, "tongues": 72, "blades": 28, "spears": 28, "spikes": 48, "lights": 6, "craters": 6, "candela_per_energy": 12, "gain": 8, "energy_ref": 4.0, "far_m": 45
+		"particles": 900, "tongues": 72, "blades": 28, "spears": 28, "spikes": 80, "lights": 6, "craters": 6, "candela_per_energy": 12, "gain": 8, "energy_ref": 4.0, "far_m": 45
 	}
 }

@@ -39,6 +39,9 @@ Reprendre dans chaque ligne les mêmes valeurs que l'appel `BP_*` voisin. Un imp
 Zones des Élites (`ABSEliteZone::OnAnyZone`), à placer dans l'abonné : `ZoneWarn` sur `Warned`, `ZoneStrike` sur `Struck`
 (`bLasting = !Spec.IsBurst()`), `ZoneEnd` sur `Ended`, avec la zone comme `Source`.
 
+Options : `ABSVfxWorld::SetPhotosensitive(this, bOn)` quand le réglage change. `FBSVfxHaptics` (vibrations) n'est encore
+branché nulle part : il attend l'entrée manette du joueur.
+
 ## À ne pas doubler
 
 - `ABSCombatFx` dessine déjà l'arc de lame, l'éclat de coup, les chiffres et les morts : ce module ne les refait pas.

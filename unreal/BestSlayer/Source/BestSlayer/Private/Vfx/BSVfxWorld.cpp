@@ -129,6 +129,7 @@ void ABSVfxWorld::BeginPlay()
 	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/vfx.json"), Src.Vfx, LoadErrors);
 	Config.Load(Src, LoadErrors);
 	Readability.Load(Src.Feedback, LoadErrors);
+	FlashGate.Load(Src.Feedback, LoadErrors);
 	for (const FString& Error : LoadErrors)
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Effets : %s"), *Error);
@@ -316,6 +317,7 @@ bool ABSVfxWorld::Begin(const FVector& At, float GroundZ, int32 Priority, float 
 	Eye(Camera);
 	const bool bFar = FVector::Dist(Camera, At) > static_cast<double>(Config.FarM) * BSVfxActor::CmPerMeter;
 	Sim.Density = Scale * (bFar ? 0.5f : 1.f);
+	Sim.FlashScale = FlashGate.Request(GetWorld()->GetTimeSeconds());
 	Sim.FloorZ = GroundZ;
 	return true;
 }
@@ -488,6 +490,14 @@ void ABSVfxWorld::ZoneStrike(const AActor* Source, FName DamageType, const FVect
 		{
 			W->Sim.StartZone(BSVfxRecipes::MakeZone(Kind, BSVfxActor::ActorZone(Source), Ground, RadiusCm, -1.f));
 		}
+	}
+}
+
+void ABSVfxWorld::SetPhotosensitive(const UObject* Context, bool bOn)
+{
+	if (ABSVfxWorld* W = Find(Context))
+	{
+		W->FlashGate.bPhotosensitive = bOn;
 	}
 }
 
@@ -672,8 +682,10 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		}
 		break;
 	case EBSDemain9EventKind::Step:
-	case EBSDemain9EventKind::Return:
 		BSVfxRecipes::DemainStep(Sim, Config, Event.From, Event.To);
+		break;
+	case EBSDemain9EventKind::Return: // le déplacement a déjà été montré par Step
+		Sim.TimeShards(Event.To + FVector(0, 0, 90), 8, 4.f, 0.18f, Config.DemainRamp.Body);
 		if (Event.RadiusCm > 0.f)
 		{
 			BSVfxRecipes::DemainDive(Sim, Config, Ground, Event.RadiusCm, true);
@@ -724,7 +736,8 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 		BSVfxRecipes::BrecheHit(Sim, Config, Feet, Dir, Event.bFlag || Event.Kind == EBSBrecheEventKind::RamHit);
 		break;
 	case EBSBrecheEventKind::Wave:
-		BSVfxRecipes::BrecheWave(Sim, Config, Ground, Feet - HeroFeet(), Event.RadiusCm, Event.DurationS, FMath::Clamp(Event.RadiusCm / 500.f, 0.3f, 1.f));
+		BSVfxRecipes::BrecheDisc(Sim, Config, Ground, FVector::DistSquared2D(Feet, HeroFeet()) > 2500.0 ? Feet - HeroFeet() : HeroFacing(), Event.RadiusCm, Event.DurationS,
+			Event.Name == TEXT("citadelle") ? 1.f : FMath::Clamp(Event.RadiusCm / 500.f, 0.3f, 0.9f));
 		break;
 	case EBSBrecheEventKind::GuardHit:
 		BSVfxRecipes::BrecheGuardHit(Sim, Config, HeroFeet(), HeroFacing(), Event.bFlag);
@@ -733,7 +746,7 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 		BSVfxRecipes::BrecheGuardHit(Sim, Config, HeroFeet(), Dir, false);
 		break;
 	case EBSBrecheEventKind::GuardBurst:
-		BSVfxRecipes::BrecheWave(Sim, Config, Ground, HeroFacing(), Event.RadiusCm, 0.3f, 0.7f);
+		BSVfxRecipes::BrecheDisc(Sim, Config, Ground, HeroFacing(), Event.RadiusCm, 0.3f, 0.7f);
 		break;
 	case EBSBrecheEventKind::RamStart:
 		BSVfxRecipes::BrecheRam(Sim, Config, Feet, Dir);
@@ -748,7 +761,7 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 		BSVfxRecipes::BrechePush(Sim, Config, Feet, Dir, Event.RadiusCm, Event.HalfAngleDeg);
 		break;
 	case EBSBrecheEventKind::PlungeLand:
-		BSVfxRecipes::BrecheWave(Sim, Config, Ground, HeroFacing(), Event.RadiusCm, 0.28f, 0.8f);
+		BSVfxRecipes::BrecheDisc(Sim, Config, Ground, HeroFacing(), Event.RadiusCm, 0.28f, 0.8f);
 		break;
 	case EBSBrecheEventKind::PlungeLine:
 		BSVfxRecipes::BrecheLine(Sim, Config, Ground, Dir, Event.RadiusCm, Event.WidthCm);
@@ -756,9 +769,9 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 	case EBSBrecheEventKind::UltWindup:
 		BSVfxRecipes::BrecheCitadelRise(Sim, Config, Feet, Dir, Event.DurationS);
 		break;
-	case EBSBrecheEventKind::UltRelease:
-		BSVfxRecipes::BrecheWave(Sim, Config, Ground, Dir, Event.RadiusCm, 0.45f, 1.f, 85.f);
-		BSVfxRecipes::BrecheWave(Sim, Config, Ground, Dir * -1.0, Event.RadiusCm, 0.45f, 1.f, 85.f);
+	case EBSBrecheEventKind::CitadelPull:
+		// L'onde de la Citadelle passe par Wave (« citadelle »), au moment où elle frappe : rien sur UltRelease
+		BSVfxRecipes::BrechePull(Sim, Config, Ground, Event.RadiusCm, Event.DurationS);
 		break;
 	case EBSBrecheEventKind::BastionRaise:
 		BSVfxRecipes::BrecheLine(Sim, Config, Ground - BSVfxMath::Yaw(Dir, 90.f) * (Event.RadiusCm * 0.5f), BSVfxMath::Yaw(Dir, 90.f), Event.RadiusCm, Event.WidthCm);
@@ -857,6 +870,8 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	BindHero();
 	Readability.Update(GetWorld()->GetTimeSeconds());
 	Sim.BeginFrame();
+	Sim.Density = 1.f;
+	Sim.FlashScale = 1.f;
 	FeedOrbs(DeltaSeconds);
 	FeedHero();
 	Sim.Step(DeltaSeconds);

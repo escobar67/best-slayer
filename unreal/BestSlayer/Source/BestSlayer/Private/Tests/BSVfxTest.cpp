@@ -106,11 +106,13 @@ namespace BSVfxTestKit
 		case 48: ZoneOmen(S, C, ZoneKindOf(C, TEXT("feu")), Zero, 260.f, 0.6f); return true;
 		case 49: ZoneOmen(S, C, ZoneKindOf(C, TEXT("foudre")), Zero, 260.f, 0.6f); return true;
 		case 50: ZoneStrike(S, C, ZoneKindOf(C, TEXT("feu")), Zero, 260.f); S.StartZone(MakeZone(ZoneKindOf(C, TEXT("feu")), 7, Zero, 260.f, -1.f)); return true;
+		case 52: BrecheDisc(S, C, Zero, Fwd, 400.f, 0.3f, 1.f); return true;
+		case 53: BrechePull(S, C, Zero, 600.f, 0.5f); return true;
 		case 51: ZoneStrike(S, C, ZoneKindOf(C, TEXT("foudre")), Zero, 260.f); return true;
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 52;
+	const int32 RecipeCount = 54;
 }
 
 BS_TEST(FBSVfxConfigTest, "BestSlayer.Vfx.Config.RealData")
