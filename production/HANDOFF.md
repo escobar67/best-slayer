@@ -4743,7 +4743,9 @@
 - ÉTEINT par défaut. Essai : console `bs.Progression 1` avant ou pendant la partie ; branchement définitif en un appel, `StartSlice(Graine, Héros, « fantassin »)`.
 - À fusionner AVANT les objets et la forge (g8knib), qui s'appuient dessus.
 - Tests : `bash unreal/tools/cloud-tests/run.sh progression`. Références produites par le vrai Godot 4.7.2 (`modules/progression.golden.gd`) : 16 parties de 24 offres, butin, mutateurs, hasard.
-- Attend le PC : aucune compilation MSVC, rien n'a été vu en jeu (force lumineuse des gemmes à régler avec M_Orb).
+- Attend le PC : aucune compilation MSVC, rien n'a été vu en jeu (butin : corps opaque BasicShapeMaterial + facettes M_Orb, à juger sur capture).
 - Manque chez les voisins : le combat du Fantassin ne lit pas de stats par nom, donc les cartes n'y changent encore rien (`StatsOf(1)` les donne) ; le HUD n'affiche ni niveau, ni XP, ni or ; l'écran des cartes n'a ni bouton de relance (`RerollShownOffer`) ni « avant → après » (`PreviewShownCard`) ; les Uniques attendent `Run->MakeUnique` branché sur Items/.
-- Écart voulu : sans héros debout, une gemme attend au lieu d'être ramassée et perdue par un héros mort.
+- Écarts voulus : sans héros debout, une gemme attend au lieu d'être perdue ; grosses gemmes d'XP cyan pâle et non roses (confusion avec l'épique) ; `StartSlice` tire le mutateur mais ne l'applique pas (ni effet sur les ennemis ni bannière dans la mini-version).
+- « Niveaux en réserve » écrit mais éteint (`bHoldLevelOffers`, `OpenPending`, `PendingCount`) : il faut une touche et un repère au HUD. D'ici là, chaque niveau met en pause.
+- Relecture par un agent neuf : 5,5/10 avant corrections (règles ≈ 8,5, expérience jouable ≈ 4). Corrigés : bonus restant après une relance, butin figé en fin de partie, silhouette et couleurs du butin, son de prise d'une carte, vagues écoutables hors mini-version. Reste : effets visuels de niveau et de prise de carte (Vfx/), plus les manques ci-dessus.
 - PvP et réseau exclus.
