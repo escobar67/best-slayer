@@ -13,7 +13,7 @@ public:
 	/** Sol plat, au niveau de l'arène, avec la place d'un ennemi debout. */
 	virtual bool IsFree(const FVector2D& Point) const = 0;
 	/** Rien du décor entre From et To à hauteur de vue (arrivée d'un boss devant le héros). */
-	virtual bool SeesPoint(const FVector2D& From, const FVector2D& To) const { return true; }
+	virtual bool SeesPoint(const FVector2D& /*From*/, const FVector2D& /*To*/) const { return true; }
 };
 
 /** Points d'apparition (spawn_placer.gd ; GDD Vagues & apparitions F6, R7, R9). Tous les tirages dans « spawns ». */
