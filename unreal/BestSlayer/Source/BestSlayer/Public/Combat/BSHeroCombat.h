@@ -160,6 +160,8 @@ struct BESTSLAYER_API FBSHurtResult
 	bool bSoft = false;
 	int32 HitstopMs = 0;
 	float Trauma = 0.f;
+	/** Recul du coup (m/s, avant résistance, comme le signal « hurt » de Godot) ; 0 si le coup n'a pas repoussé le héros. */
+	float Knockback = 0.f;
 };
 
 /** Origine d'une série de touches, pour choisir le palier de ressenti. */

@@ -322,6 +322,7 @@ FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const F
 		R.bStaggered = true;
 		R.Trauma = Config.ShakeHurt;
 		R.HitstopMs = Config.HitstopHurtMs;
+		R.Knockback = Hit.Knockback;
 	}
 	if (Health <= 0.f)
 	{

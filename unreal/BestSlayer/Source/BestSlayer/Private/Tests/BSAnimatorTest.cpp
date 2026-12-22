@@ -452,8 +452,75 @@ BS_TEST(FBSAnimEnemyHitTest, "BestSlayer.Animation.EnemyHitKeepsTelegraphReadabl
 	A.Tick(In, Out);
 	const TArray<FBSClipCommand> C = A.ConsumeCommands();
 	BS_TRUE("En marche : « hit »", C.Num() == 1 && C[0].Clip == FString("hit"));
-	BS_TRUE("Allure propre de l'instance", C[0].Rate != 1.f);
+	const float Own = BSCrowdVariety::RateMult(AnimTestEnemyConfig().Variety, 5, FString("hit"));
+	BS_TRUE("Allure propre de l'instance", Own != 1.f);
+	BS_NEAR("Appliquée au clip", C[0].Rate, Own, 1e-6);
 	BS_NEAR("Tenu le clip entier", A.GetLock(), 0.4f, 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSAnimEnemySameTickPhasesTest, "BestSlayer.Animation.EnemyShotPlaysWhenActiveLastsNoFrame")
+{
+	// Tireur : Active puis Recover dans le même tick, avant que l'image ne lise la phase
+	FBSEnemyAnimator A(AnimTestEnemyConfig(), 5, 50.f);
+	A.OnPhaseChanged(BSClipRules::EnemyActive, 0.5f);
+	A.OnPhaseChanged(BSClipRules::EnemyRecover, 0.5f);
+	const TArray<FBSClipCommand> C = A.ConsumeCommands();
+	BS_TRUE("Le tir est joué", C.Num() == 1 && C[0].Clip == FString("attack"));
+	FBSEnemyAnimInput In;
+	In.Dt = 1.f / 60.f;
+	In.Phase = BSClipRules::EnemyRecover;
+	In.Health = 50.f;
+	FBSClipCommand Out;
+	BS_FALSE("Et tenu : pas de retour à l'attente", A.Tick(In, Out));
+	BS_PASS;
+}
+
+BS_TEST(FBSAnimEnemyNoCorpseTest, "BestSlayer.Animation.EnemyWithoutCorpseStaysSilent")
+{
+	FBSEnemyAnimator A(AnimTestEnemyConfig(), 5, 50.f);
+	A.OnDeath(false);
+	FBSEnemyAnimInput In;
+	In.Dt = 1.f / 60.f;
+	In.Phase = BSClipRules::EnemyDead;
+	FBSClipCommand Out;
+	BS_FALSE("Aucun clip demandé", A.Tick(In, Out));
+	BS_EQ("Rien en file", A.ConsumeCommands().Num(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSAnimEnemyHoldLoopTest, "BestSlayer.Animation.EnemyHeldWalkKeepsLooping")
+{
+	FBSEnemyAnimator A(AnimTestEnemyConfig(), 5, 50.f);
+	FBSEnemyAnimInput In;
+	In.Dt = 1.f / 60.f;
+	In.Phase = BSClipRules::EnemyMove;
+	In.GroundSpeedMS = 3.f;
+	In.Health = 50.f;
+	FBSClipCommand Out;
+	BS_TRUE("Marche", A.Tick(In, Out) && Out.Clip == FString("move") && Out.bLoop);
+	A.OnDealtHit();
+	BS_TRUE("Figée, elle boucle toujours", A.Tick(In, Out) && Out.Rate == 0.f && Out.bLoop);
+	BS_PASS;
+}
+
+BS_TEST(FBSAnimHeroCadenceTest, "BestSlayer.Animation.HeroGestureLastsTheSameAtAnyFrameRate")
+{
+	for (const float Fps : {30.f, 60.f, 144.f})
+	{
+		FBSHeroAnimator A(AnimTestHeroConfig());
+		A.OnSwing(0, false, 3.f / 60.f, 14.f / 60.f);
+		FBSHeroAnimInput In = AnimTestGround(6.f);
+		In.Dt = 1.f / Fps;
+		FBSClipCommand Out;
+		float Elapsed = 0.f;
+		while (Elapsed < 1.f && !A.Tick(In, Out))
+		{
+			Elapsed += In.Dt;
+		}
+		BS_TRUE("La course reprend", Out.Clip == FString("ual__Jog_Fwd_Loop"));
+		BS_NEAR("Après la durée du coup, à une image près", Elapsed, 14.f / 60.f, In.Dt + 1e-4f);
+	}
 	BS_PASS;
 }
 

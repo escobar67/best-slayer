@@ -847,6 +847,7 @@ float UBSRosterKitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.bStaggered = R.bStaggered;
 		Info.bDied = R.bDied;
 		Info.bSoft = R.bSoft;
+		Info.Knockback = R.Knockback;
 		Info.Tag = Packet.Tag;
 		Info.Health = GetHealth();
 		Info.MaxHealth = GetMaxHealth();

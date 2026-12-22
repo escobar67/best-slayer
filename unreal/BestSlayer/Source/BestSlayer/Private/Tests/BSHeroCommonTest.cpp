@@ -268,6 +268,7 @@ BS_TEST(FBSHeroCommonBodyMatchesFantassinTest, "BestSlayer.HeroCommon.Body.Match
 				BS_EXPECT_SAME(A, B, T.Fantassin.Combat, T.Body);
 				// Recul du tick suivant : même vitesse horizontale et même bond
 				T.Step();
+				BS_NEAR("Recul transmis", B.Knockback, A.Knockback, 1e-5);
 				if (A.bStaggered)
 				{
 					BS_TRUE("Z imposée au tick du recul", T.bBodyOverrideZ);

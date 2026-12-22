@@ -700,6 +700,25 @@ BS_TEST(FBSCombatHurtTest, "BestSlayer.Combat.Hurt.ArmorKnockbackStaggerIframes"
 	BS_PASS;
 }
 
+BS_TEST(FBSCombatHurtKnockbackTest, "BestSlayer.Combat.Hurt.ReportsKnockbackOnlyWhenPushed")
+{
+	FBody Pushed;
+	BS_NEAR("Recul du coup transmis (m/s)", Pushed.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(20.f)).Knockback, 8.0, 1e-5);
+	BS_NEAR("Coup ignoré (invulnérable) : aucun recul", Pushed.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(20.f)).Knockback, 0.0, 1e-6);
+	FBody Armored;
+	Armored.Attack();
+	const FBSHurtResult Kept = Armored.Combat.ReceiveHit(BSCombatTestUtil::EnemyHit(20.f, false));
+	BS_TRUE("Super-armure : l'attaque continue", Kept.bKeptAttack);
+	BS_NEAR("Et aucun recul", Kept.Knockback, 0.0, 1e-6);
+	FBody Burned;
+	FBSIncomingHit Burn = BSCombatTestUtil::EnemyHit(20.f);
+	Burn.bSoft = true;
+	const FBSHurtResult Soft = Burned.Combat.ReceiveHit(Burn);
+	BS_TRUE("Brûlure encaissée", Soft.Taken > 0 && Soft.bSoft);
+	BS_NEAR("Sans recul", Soft.Knockback, 0.0, 1e-6);
+	BS_PASS;
+}
+
 BS_TEST(FBSCombatHurtDodgeTest, "BestSlayer.Combat.Hurt.DashDodgesAndDeathStopsAll")
 {
 	FBody B;
