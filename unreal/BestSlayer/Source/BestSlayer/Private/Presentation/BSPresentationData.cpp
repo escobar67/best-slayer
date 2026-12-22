@@ -121,7 +121,11 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 	if (const TSharedPtr<FJsonObject> B = Child(Root, TEXT("boss_close")))
 	{
 		Num(B, TEXT("extra_distance_m"), Out.BossCloseExtraDistanceM);
-		Num(B, TEXT("pitch_up_deg"), Out.BossClosePitchUpDeg);
+		Num(B, TEXT("top_screen"), Out.BossFraming.TopScreen);
+		Num(B, TEXT("hero_screen"), Out.BossFraming.HeroScreen);
+		Num(B, TEXT("hero_keep_m"), Out.BossFraming.HeroKeepM);
+		Num(B, TEXT("max_tilt_deg"), Out.BossFraming.MaxTiltDeg);
+		Num(B, TEXT("tilt_k"), Out.BossTiltK);
 		Num(B, TEXT("near_m"), Out.BossCloseNearM);
 		Num(B, TEXT("far_m"), Out.BossCloseFarM);
 	}

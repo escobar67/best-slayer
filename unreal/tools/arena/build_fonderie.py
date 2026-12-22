@@ -525,6 +525,10 @@ def build_triplanar_master(defaults):
     mel.connect_material_property(mask(mat, misc, "r", -500, 400), "", unreal.MaterialProperty.MP_ROUGHNESS)
     mel.connect_material_property(mask(mat, misc, "g", -500, 500), "", unreal.MaterialProperty.MP_METALLIC)
     mel.connect_material_property(mask(mat, misc, "b", -500, 600), "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    # Battants de la porte importés en SkeletalMesh, cadre en Nanite : sans ces drapeaux, le jeu lancé hors de l'éditeur
+    # les montre avec le matériau par défaut (partie du 2026-12-22 : porte grise et lisse).
+    for usage in (unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH, unreal.MaterialUsage.MATUSAGE_NANITE):
+        mel.set_material_usage(mat, usage)
     mel.recompile_material(mat)
     eal.save_loaded_asset(mat)
     report["materials"].append(mat.get_path_name())
@@ -724,6 +728,7 @@ def build_door(tri):
                 slot_name = str(slot.get_editor_property("material_slot_name"))
                 names.append(slot_name)
                 slot.set_editor_property("material_interface", pick(slot_name))
+            a.modify()
             a.set_editor_property("materials", slots)
             box = a.get_bounds()
             o, e = box.origin, box.box_extent
@@ -735,7 +740,7 @@ def build_door(tri):
                 a.set_material(i, pick(slot_name))
             bb = a.get_bounding_box()
             lo, hi = (bb.min.x, bb.min.y, bb.min.z), (bb.max.x, bb.max.y, bb.max.z)
-        eal.save_loaded_asset(a)
+        eal.save_loaded_asset(a, only_if_is_dirty=False)
         door_report[piece] = {"asset": target, "slots": names,
                               "min_cm": [round(v, 1) for v in lo], "max_cm": [round(v, 1) for v in hi]}
     report["door"] = door_report

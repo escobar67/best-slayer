@@ -5,6 +5,7 @@
 #include "Data/BSGameDataTypes.h"
 #include "Hero/Common/BSHeroStats.h"
 #include "Match/BSMatchPlay.h"
+#include "Presentation/BSBossCamera.h"
 #include "BSMatchHeroRig.generated.h"
 
 class ACharacter;
@@ -126,7 +127,6 @@ private:
 	FVector CameraFeedback(const FRotator& View) const;
 	float DashFovKick() const;
 	void TickCamera(float Dt);
-	void UpdateBossFight(float Dt);
 	void HideNearCamera();
 	void HandleBrecheEvent(const FBSBrecheEventInfo& Info);
 	UFUNCTION() void HandleSevereEvent(const FBSSevereEventInfo& Info);
@@ -152,8 +152,8 @@ private:
 
 	FBSCameraData CameraData;
 	/** Recul du combat de boss et cadrage rapproché : parts 0 à 1, lissées. */
-	float BossShare = 0.f;
-	float CloseShare = 0.f;
+	/** Recul du combat de boss et boss entier dans le cadre. */
+	FBSBossCamera BossCamera;
 	bool bHidden = false;
 	bool bInputLocked = false;
 

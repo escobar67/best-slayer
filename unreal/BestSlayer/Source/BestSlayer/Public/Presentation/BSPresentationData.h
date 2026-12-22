@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Presentation/BSBossFraming.h"
 
 class UCapsuleComponent;
 
@@ -58,7 +59,9 @@ struct BESTSLAYER_API FBSPresentationData
 
 	/** Boss au corps à corps : recul et relevé de caméra en plus (`boss_close`). */
 	float BossCloseExtraDistanceM = 0.f;
-	float BossClosePitchUpDeg = 0.f;
+	/** Boss entier dans le cadre, sous la barre de vie ; BossTiltK : vitesse du relevé (1/s). */
+	FBSBossFraming BossFraming;
+	float BossTiltK = 3.f;
 	float BossCloseNearM = 4.5f;
 	float BossCloseFarM = 10.f;
 	/** Part 0 à 1 du cadrage rapproché selon la distance au boss (m). */

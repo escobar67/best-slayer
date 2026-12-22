@@ -142,7 +142,8 @@ return saturate(0.10 * inside + 0.12 * fill + 0.4 * edgeFront + 0.6 * rim);
 
 def glow_surface(name, default_color, default_intensity, gain, core):
     """Surface additive non éclairée : Color × Intensity × Gain, renforcée sur les contours (Fresnel). Le gameplay
-    pose Intensity (0 → 1 pour un télégraphe) ; Gain règle la force à l'écran."""
+    pose Intensity (0 → 1 pour un télégraphe) ; Gain règle la force à l'écran. Sans core, le corps ne prend presque
+    rien : la forme et les textures restent lisibles, seul le contour s'allume (captures du 2026-12-22 : aplat uni)."""
     mat = fresh_material(name)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
@@ -150,10 +151,10 @@ def glow_surface(name, default_color, default_intensity, gain, core):
     intensity = scalar(mat, "Intensity", default_intensity, -900, 200)
     gain_p = scalar(mat, "Gain", gain, -900, 280)
     fresnel = expr(mat, unreal.MaterialExpressionFresnel, -900, 350)
-    fresnel.set_editor_property("exponent", 2.5)
+    fresnel.set_editor_property("exponent", 3.2)
     em = custom(mat, name + " : lumière", r"""
 return Color.rgb * Intensity * Gain * (%s + Rim);
-""" % ("0.9" if core else "0.25"), [("Color", color, ""), ("Intensity", intensity, ""), ("Gain", gain_p, ""),
+""" % ("0.9" if core else "0.04"), [("Color", color, ""), ("Intensity", intensity, ""), ("Gain", gain_p, ""),
                                     ("Rim", fresnel, "")], F3, -500, 100)
     mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     finish(mat)

@@ -471,30 +471,6 @@ float UBSMatchHeroRig::DashFovKick() const
 	return Out;
 }
 
-void UBSMatchHeroRig::UpdateBossFight(float Dt)
-{
-	const FBSPresentationData& P = FBSPresentationData::Get();
-	float Want = 0.f;
-	float WantClose = 0.f;
-	if (CameraData.bBossFight && Body.IsValid())
-	{
-		const FVector At = Body->GetActorLocation();
-		for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
-		{
-			if (!It->IsDead() && It->GetBossState() != EBSBossState::Intro
-				&& FVector::Dist(It->GetActorLocation(), At) <= CameraData.BossFightRangeM * 100.f)
-			{
-				Want = 1.f;
-				WantClose = P.BossCloseShare(FVector::Dist2D(It->GetActorLocation(), At) / 100.f);
-				break;
-			}
-		}
-	}
-	const float K = 1.f - FMath::Exp(-CameraData.BossFightK * Dt);
-	BossShare = FMath::Lerp(BossShare, Want, K);
-	CloseShare = FMath::Lerp(CloseShare, WantClose, K);
-}
-
 void UBSMatchHeroRig::HideNearCamera()
 {
 	const float LimitM = FBSPresentationData::Get().HeroHideDistanceM;
@@ -517,7 +493,6 @@ void UBSMatchHeroRig::TickCamera(float Dt)
 	{
 		return;
 	}
-	UpdateBossFight(Dt);
 	const FBSPresentationData& P = FBSPresentationData::Get();
 	float CastFovDeg = 0.f;
 	float CastArmCm = 0.f;
@@ -525,10 +500,14 @@ void UBSMatchHeroRig::TickCamera(float Dt)
 	{
 		CastFovDeg = CastArmCm = 0.f;
 	}
-	Boom->TargetArmLength = (CameraData.Distance + CameraData.BossFightExtraDistance * BossShare + P.BossCloseExtraDistanceM * CloseShare) * 100.f + CastArmCm;
+	const float VerticalDeg = P.VerticalFovDeg + DashFovKick() + CameraData.BossFightFovAddDeg * BossCamera.GetFightShare() + CastFovDeg;
+	const FVector At = Body->GetActorLocation();
+	const float FeetZ = static_cast<float>(At.Z) - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	BossCamera.Update(GetWorld(), At, FeetZ, Cam, Body->GetControlRotation().GetNormalized().Pitch, VerticalDeg, CameraData, Dt);
+	Boom->TargetArmLength = BossCamera.ArmLengthCm(CameraData) + CastArmCm;
 	// Secousse et coup de caméra : cm dans le repère de l'image et roulis ; jamais figés par le gel d'image
 	const FVector Feedback = CameraFeedback(Cam->GetComponentRotation());
-	Cam->SetRelativeLocationAndRotation(FVector(0.f, Feedback.X, Feedback.Y), FRotator(P.BossClosePitchUpDeg * CloseShare, 0.f, Feedback.Z));
+	Cam->SetRelativeLocationAndRotation(FVector(0.f, Feedback.X, Feedback.Y), FRotator(BossCamera.GetTiltDeg(), 0.f, Feedback.Z));
 	HideNearCamera();
 
 	// Champ vertical des réglages du jeu Godot, converti en horizontal pour cet écran
@@ -542,7 +521,7 @@ void UBSMatchHeroRig::TickCamera(float Dt)
 			if (Size.Y > 1.0) { Aspect = static_cast<float>(Size.X / Size.Y); }
 		}
 	}
-	const float Vertical = FMath::DegreesToRadians(P.VerticalFovDeg + DashFovKick() + CameraData.BossFightFovAddDeg * BossShare + CastFovDeg);
+	const float Vertical = FMath::DegreesToRadians(VerticalDeg);
 	Cam->SetFieldOfView(FMath::RadiansToDegrees(2.f * FMath::Atan(FMath::Tan(Vertical * 0.5f) * Aspect)));
 }
 

@@ -3,3 +3,5 @@ Private/Presentation/BSClipRules.cpp
 Private/Tests/BSClipRulesTest.cpp
 Private/Presentation/BSCombatFxSim.cpp
 Private/Tests/BSCombatFxTest.cpp
+Private/Presentation/BSBossFraming.cpp
+Private/Tests/BSBossFramingTest.cpp

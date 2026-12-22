@@ -75,6 +75,7 @@ struct FMath
 	static float Sin(float V) { return std::sin(V); }
 	static float Cos(float V) { return std::cos(V); }
 	static float Atan2(float Y, float X) { return std::atan2(Y, X); }
+	static float Atan(float V) { return std::atan(V); }
 	static float Acos(float V) { return std::acos(V); }
 	static float Asin(float V) { return std::asin(V); }
 	static float Sqrt(float V) { return std::sqrt(V); }
