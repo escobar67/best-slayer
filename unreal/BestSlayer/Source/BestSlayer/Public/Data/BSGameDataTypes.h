@@ -94,6 +94,8 @@ struct BESTSLAYER_API FBSHeroData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSDashAttackData DashAttack;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSPlungeData Plunge;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FBSSkillData Skill;
+	/** Échelle du modèle visible (stature > scale ; hero_roster.gd > model_scale). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float StatureScale = 1.f;
 };
 
 /**
@@ -171,6 +173,11 @@ struct BESTSLAYER_API FBSBossAttackData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Numbers;
 	/** Couleurs de l'attaque (valeurs « #RRGGBB » du JSON, ex. molten_color), en linéaire. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FLinearColor> Colors;
+	/** Textes de l'attaque hors couleurs (ex. hatch_type = « tireur »), sous leur nom JSON. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FString> Strings;
+	// Objets imbriqués d'une attaque (ex. jet > beam, jet > reticle) aplatis en « <objet>.<clé> » : nombres à tous les
+	// niveaux dans Numbers, couleurs et textes sur un niveau (« beam.wall_ray_height », « beam.color »). Listes de
+	// nombres aplaties en « <clé>_<i> » (meltdown > waves → waves_0, waves_1, waves_2).
 
 	float GetNumber(FName Key, float Default = 0.f) const
 	{
@@ -249,6 +256,20 @@ struct BESTSLAYER_API FBSBossData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString GodotModelPath;
 	/** Le même modèle une fois importé dans Unreal (`/Game/…`), voir BSAssetPaths. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString UnrealModelPath;
+	/**
+	 * Valeurs numériques du boss hors attaques, sous leur nom JSON ; objets imbriqués aplatis à tous les niveaux en clés
+	 * pointées (keep_min, hop_time, arrival.land_t, model.shatter.vanish.after_s). Listes de nombres en « <clé>_<i> »
+	 * (model.rouages_vivants.spark_every_s_0).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, float> Numbers;
+	/** Accessoires du boss (props > cube, saw), chemins Unreal des modèles importés (`/Game/…`). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TMap<FName, FString> Props;
+
+	float GetNumber(FName Key, float Default = 0.f) const
+	{
+		const float* Found = Numbers.Find(Key);
+		return Found ? *Found : Default;
+	}
 };
 
 /** Caméra à l'épaule (`hero_controller.json > camera`). */
@@ -263,6 +284,17 @@ struct BESTSLAYER_API FBSCameraData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PitchDeg = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ShoulderOffset = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ProbeRadius = 0.f;
+
+	/** Combat de boss (`feedback.json > boss_fight_camera`) : la caméra recule et s'ouvre pour garder le boss dans le cadre. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bBossFight = false;
+	/** Recul du bras (m). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BossFightExtraDistance = 0.f;
+	/** Ouverture du champ vertical (degrés). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BossFightFovAddDeg = 0.f;
+	/** Distance héros-boss maximale (m). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BossFightRangeM = 45.f;
+	/** Vitesse du lissage (/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BossFightK = 1.2f;
 };
 
 /** Ressenti des coups (`feedback.json`). */

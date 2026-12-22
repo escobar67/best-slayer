@@ -182,6 +182,8 @@ protected:
 
 	// --- Crochets des boss ---------------------------------------------------------------------------------------
 	virtual void OnBossSetup() {}
+	/** Peut-on lancer cette attaque maintenant (boss_base.gd > _can_use) ? Filtre le tirage ; vrai par défaut. */
+	virtual bool CanUseAttack(FName AttackId, float DistM) const { return true; }
 	virtual void OnWindupStart(FName AttackId) {}
 	/** Préparation : T de 0 à 1. */
 	virtual void WindupTick(float T, float Dt, const FVector& ToTarget) { Face(ToTarget, Dt); }
@@ -197,6 +199,8 @@ protected:
 	virtual void OnPhaseEntered(int32 NewPhase) {}
 	/** Dégâts subis × Étourdi × armure du boss final (boss_base.gd > incoming_multiplier). */
 	virtual float IncomingMultiplier() const { return Stagger.TakenMult() * Armor.DamageMult(); }
+	/** Déséquilibre hors coup direct (boss_base.gd > add_stagger : œuf brisé…). Jauge pleine : Étourdi. */
+	void AddStaggerAmount(float Amount);
 
 	// --- Outils pour les boss ------------------------------------------------------------------------------------
 	/** Termine la phase active ; RecoverOverrideS ≥ 0 remplace la récupération de l'attaque. */

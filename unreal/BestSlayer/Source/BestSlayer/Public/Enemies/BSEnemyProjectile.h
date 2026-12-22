@@ -56,6 +56,13 @@ public:
 	/** Éclate (bHit : sur une cible ; sinon décor ou fin de vie) ; l'acteur disparaît PopLingerSeconds plus tard. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Best Slayer|Orbe") void BP_OnPop(FVector At, bool bHit);
 
+	/**
+	 * Recul infligé au héros touché (m/s ; projectile.gd > knockback_on_player). Par défaut celui de l'orbe du Tireur ;
+	 * les orbes de la Gorgée de la Mère-Crachat le règlent avant FinishSpawning (bosses.json > gulp > knockback).
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Best Slayer|Orbe")
+	float HeroKnockbackMS = FBSOrbState::HeroKnockback;
+
 	/** Temps laissé au Blueprint pour l'éclat avant la destruction (s ; projectile.gd : 0,16 s). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Orbe")
 	float PopLingerSeconds = 0.16f;

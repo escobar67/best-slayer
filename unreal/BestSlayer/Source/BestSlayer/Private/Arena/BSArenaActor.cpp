@@ -1,0 +1,798 @@
+#include "Arena/BSArenaActor.h"
+
+#include "Arena/BSArenaMeshBuilder.h"
+#include "BestSlayer.h"
+#include "Components/ArrowComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Data/BSGameDataSubsystem.h"
+#include "Dom/JsonObject.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/CollisionProfile.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "NavigationInvokerComponent.h"
+#include "ProceduralMeshComponent.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+
+using namespace BSArenaDecor;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Calibration du rendu
+// ---------------------------------------------------------------------------------------------------------------------
+
+FString FBSArenaRenderCalibration::DefaultPath()
+{
+	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data/arena_render.json"));
+}
+
+bool FBSArenaRenderCalibration::Load(const FString& Path, FBSArenaRenderCalibration& Out, TArray<FString>& OutErrors)
+{
+	FString Text;
+	TSharedPtr<FJsonObject> Root;
+	if (!FFileHelper::LoadFileToString(Text, *Path)
+		|| !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root.IsValid())
+	{
+		OutErrors.Add(FString::Printf(TEXT("Calibration du rendu illisible : %s (valeurs par défaut)"), *Path));
+		return false;
+	}
+	auto Read = [&Root](const TCHAR* Key, float& Value)
+	{
+		double D = 0.0;
+		if (Root->TryGetNumberField(Key, D))
+		{
+			Value = static_cast<float>(D);
+		}
+	};
+	Read(TEXT("exposure_ev100"), Out.ExposureEV100);
+	Read(TEXT("moon_lux_per_energy"), Out.MoonLuxPerEnergy);
+	Read(TEXT("brazier_cd_per_energy"), Out.BrazierCdPerEnergy);
+	Read(TEXT("focal_cd_per_energy"), Out.FocalCdPerEnergy);
+	Read(TEXT("alcove_cd_per_energy"), Out.AlcoveCdPerEnergy);
+	Read(TEXT("door_cd_per_energy"), Out.DoorCdPerEnergy);
+	Read(TEXT("sky_light_per_energy"), Out.SkyLightPerEnergy);
+	Read(TEXT("fog_density_scale"), Out.FogDensityScale);
+	Read(TEXT("fog_height_falloff"), Out.FogHeightFalloff);
+	Read(TEXT("volumetric_extinction_scale"), Out.VolumetricExtinctionScale);
+	Read(TEXT("ember_emissive"), Out.EmberEmissive);
+	Read(TEXT("molten_emissive"), Out.MoltenEmissive);
+	Read(TEXT("fire_source_radius_cm"), Out.FireSourceRadiusCm);
+	Read(TEXT("door_mesh_yaw_deg"), Out.DoorMeshYawDeg);
+	Read(TEXT("door_sill_energy"), Out.DoorSillEnergy);
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Acteur
+// ---------------------------------------------------------------------------------------------------------------------
+
+namespace
+{
+	/** Sections du décor : une par matière. */
+	enum EDecorSection : int32
+	{
+		Sol, Pierre, PierreSombre, Rouille, Acier, Braise, Gueule, Coulee, Count
+	};
+
+	const TCHAR* const SectionMaterials[EDecorSection::Count] = {
+		TEXT("MI_Fonderie_Sol"), TEXT("MI_Fonderie_Pierre"), TEXT("MI_Fonderie_PierreSombre"), TEXT("MI_Fonderie_Rouille"),
+		TEXT("MI_Fonderie_Acier"), TEXT("MI_Fonderie_Braise"), TEXT("MI_Fonderie_Gueule"), TEXT("MI_Fonderie_Coulee")};
+
+	/** Hauteur sous clé d'une ogive de portée Span (m), comme `fonderie_decor.gd > _arch_height`. */
+	float ArchHeight(float Span)
+	{
+		const float R = Span * 0.85f, W = Span * 0.5f;
+		return FMath::Sqrt(R * R - (R - W) * (R - W));
+	}
+}
+
+FString ABSArenaActor::MaterialPath(const TCHAR* Name)
+{
+	return FString::Printf(TEXT("/Game/BestSlayer/Arena/Fonderie/%s.%s"), Name, Name);
+}
+
+ABSArenaActor::ABSArenaActor()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Racine"));
+	RootComponent = Root;
+
+	Decor = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Decor"));
+	Decor->SetupAttachment(Root);
+	Decor->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Decor->SetCanEverAffectNavigation(false);
+	Decor->bUseAsyncCooking = true;
+
+	PlinthCollision = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("CollisionSocles"));
+	PlinthCollision->SetupAttachment(Root);
+	PlinthCollision->bUseComplexAsSimpleCollision = false;
+	PlinthCollision->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+	PlinthCollision->SetVisibility(false);
+
+	Moon = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Lune"));
+	Moon->SetupAttachment(Root);
+	Moon->SetMobility(EComponentMobility::Movable);
+
+	SkyAtmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere"));
+	SkyAtmosphere->SetupAttachment(Root);
+
+	SkyLight = CreateDefaultSubobject<USkyLightComponent>(TEXT("LumiereDuCiel"));
+	SkyLight->SetupAttachment(Root);
+	SkyLight->SetMobility(EComponentMobility::Movable);
+	SkyLight->bRealTimeCapture = true;
+
+	Fog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Brouillard"));
+	Fog->SetupAttachment(Root);
+
+	PostProcess = CreateDefaultSubobject<UPostProcessComponent>(TEXT("PostTraitement"));
+	PostProcess->SetupAttachment(Root);
+	PostProcess->bUnbound = true;
+
+	NavInvoker = CreateDefaultSubobject<UNavigationInvokerComponent>(TEXT("Navigation"));
+}
+
+void ABSArenaActor::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	Rebuild();
+}
+
+void ABSArenaActor::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!bBuilt)
+	{
+		Rebuild();
+	}
+	for (const FString& Error : BuildErrors)
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("Arène %s : %s"), *MapId.ToString(), *Error);
+	}
+}
+
+void ABSArenaActor::Rebuild()
+{
+	BuildErrors.Reset();
+	FBSArenaLayout Loaded;
+	if (!FBSArenaLayoutLoader::Load(UBSGameDataSubsystem::ResolveDataDirectory(), MapId, Loaded, BuildErrors))
+	{
+		ClearBuilt();
+		bBuilt = false;
+		return;
+	}
+	FBSArenaRenderCalibration Calibration;
+	FBSArenaRenderCalibration::Load(FBSArenaRenderCalibration::DefaultPath(), Calibration, BuildErrors);
+	BuildFrom(Loaded, &Calibration);
+}
+
+void ABSArenaActor::BuildFrom(const FBSArenaLayout& InLayout, const FBSArenaRenderCalibration* Calibration)
+{
+	Layout = InLayout;
+	Calib = Calibration ? *Calibration : FBSArenaRenderCalibration();
+	ClearBuilt();
+	BuildCollisions();
+	BuildDecor();
+	BuildLighting();
+	BuildMarkers();
+	bBuilt = true;
+}
+
+void ABSArenaActor::ClearBuilt()
+{
+	for (USceneComponent* C : Built)
+	{
+		if (IsValid(C))
+		{
+			C->DestroyComponent();
+		}
+	}
+	Built.Reset();
+	Decor->ClearAllMeshSections();
+	PlinthCollision->ClearAllMeshSections();
+	PlinthCollision->ClearCollisionConvexMeshes();
+}
+
+UBoxComponent* ABSArenaActor::AddCollisionBox(const FName& Name, const FVector& Center, const FVector& HalfExtent, float YawDeg)
+{
+	UBoxComponent* Box = NewObject<UBoxComponent>(this, MakeUniqueObjectName(this, UBoxComponent::StaticClass(), Name));
+	Box->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+	Box->SetupAttachment(Root);
+	Box->SetBoxExtent(HalfExtent, false);
+	Box->SetRelativeLocationAndRotation(Center, FRotator(0.f, YawDeg, 0.f));
+	Box->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+	Box->SetCanEverAffectNavigation(true);
+	Box->SetHiddenInGame(true);
+	Box->RegisterComponent();
+	Built.Add(Box);
+	return Box;
+}
+
+void ABSArenaActor::BuildCollisions()
+{
+	const float H = Layout.Half * 100.f;
+	const float T = Layout.WallThickness * 100.f;
+	const float Wh = Layout.WallHeight * 100.f;
+
+	// Sol : dalle de 1 m sous la cour, prolongée sous les alcôves (comme `fonderie_terrain.gd > _build_floor`)
+	const float FloorHalf = H + 800.f;
+	AddCollisionBox(TEXT("Sol"), FVector(0, 0, -50.f), FVector(FloorHalf, FloorHalf, 50.f), 0.f);
+
+	// Muret invisible : face intérieure à `half`, épaisseur et hauteur de `wall`
+	const float Along = H + T;
+	AddCollisionBox(TEXT("MuretNord"), FVector(H + T * 0.5f, 0, Wh * 0.5f), FVector(T * 0.5f, Along, Wh * 0.5f), 0.f);
+	AddCollisionBox(TEXT("MuretSud"), FVector(-H - T * 0.5f, 0, Wh * 0.5f), FVector(T * 0.5f, Along, Wh * 0.5f), 0.f);
+	AddCollisionBox(TEXT("MuretEst"), FVector(0, H + T * 0.5f, Wh * 0.5f), FVector(Along, T * 0.5f, Wh * 0.5f), 0.f);
+	AddCollisionBox(TEXT("MuretOuest"), FVector(0, -H - T * 0.5f, Wh * 0.5f), FVector(Along, T * 0.5f, Wh * 0.5f), 0.f);
+
+	// Îlots : boîte de collision de `islands.items[].size`, posée au sol
+	for (int32 i = 0; i < Layout.Islands.Num(); ++i)
+	{
+		const FBSArenaIsland& I = Layout.Islands[i];
+		AddCollisionBox(*FString::Printf(TEXT("Ilot_%s"), *I.Kind),
+			BSArenaSpace::GroundToUnreal(I.Pos, I.Size.Y * 0.5f),
+			FVector(I.Size.Z, I.Size.X, I.Size.Y) * 50.f, BSArenaSpace::YawToUnreal(I.RotDeg));
+	}
+
+	// Socles : cylindre de Godot → prisme convexe à 16 côtés, circonscrit comme FBSArenaNavigation
+	// (inscrit, il serait jusqu'à 5 cm plus étroit que le cylindre de Godot entre deux sommets)
+	const float Circumscribe = 1.f / FMath::Cos(PI / 16.f);
+	for (const FBSArenaPlinth& P : Layout.Plinths)
+	{
+		TArray<FVector> Hull;
+		const FVector Base = BSArenaSpace::GroundToUnreal(P.Pos);
+		const float Rc = P.Radius * 100.f * Circumscribe;
+		for (int32 k = 0; k < 16; ++k)
+		{
+			const float A = 2.f * PI * k / 16.f;
+			const FVector D(FMath::Cos(A) * Rc, FMath::Sin(A) * Rc, 0.f);
+			Hull.Add(Base + D);
+			Hull.Add(Base + D + FVector(0, 0, P.Height * 100.f));
+		}
+		PlinthCollision->AddCollisionConvexMesh(Hull);
+	}
+}
+
+void ABSArenaActor::BuildDecor()
+{
+	FBSArenaMeshBuilder M[EDecorSection::Count];
+	const float Half = Layout.Half;
+	const int32 Bays = Layout.BayCount();
+	const float Bay = Layout.BayWidth();
+	const float Span = Bay - Pier;
+	const float Key = ArchHeight(Span);
+	const float BandY0 = Spring + Key;
+	const float Length = Half * 2.f;
+
+	// --- Sol visible (dalle fine posée sur la collision ; elle couvre aussi les alcôves)
+	M[Sol].AddBox(FVector(0, 0, -10.f), FVector((Half + 8.f) * 100.f, (Half + 8.f) * 100.f, 10.f));
+
+	// --- Socles octogonaux (CylinderMesh de Godot à 8 segments, base un peu plus large)
+	for (const FBSArenaPlinth& P : Layout.Plinths)
+	{
+		const FVector Base = BSArenaSpace::GroundToUnreal(P.Pos);
+		M[Pierre].AddPrism(Base, (P.Radius + 0.1f) * 100.f, P.Radius * 100.f, P.Height * 100.f, 8, 90.f + 22.5f);
+		// équerres de fer rouillé aux angles, comme l'habillage de Godot
+		for (int32 k = 0; k < 8; ++k)
+		{
+			const float A = FMath::DegreesToRadians(90.f + 45.f * k);
+			const FVector C = Base + FVector(FMath::Cos(A), FMath::Sin(A), 0) * (P.Radius + 0.02f) * 100.f;
+			// arrêtées 4 cm sous le dessus : plus de pointes qui dépassent du plateau (relecture du 2026-12-21)
+			M[Rouille].AddBox(C + FVector(0, 0, P.Height * 50.f - 2.f), FVector(4.f, 7.f, P.Height * 50.f - 2.f), FMath::RadiansToDegrees(A));
+		}
+	}
+
+	// --- Îlots (silhouettes basses par sorte, dans leur boîte de collision)
+	for (const FBSArenaIsland& I : Layout.Islands)
+	{
+		const FVector S = I.Size;
+		auto Local = [&I](const FVector& L) -> FVector   // repère de l'îlot (Godot, m) → monde (cm)
+		{
+			const double A = FMath::DegreesToRadians(I.RotDeg);
+			const double C = FMath::Cos(A), Sn = FMath::Sin(A);
+			return BSArenaSpace::ToUnreal(FVector(I.Pos.X + L.X * C + L.Z * Sn, L.Y, I.Pos.Y - L.X * Sn + L.Z * C));
+		};
+		const float Yaw = BSArenaSpace::YawToUnreal(I.RotDeg);
+		auto Box = [&](EDecorSection Sec, const FVector& C, const FVector& Sz, float ExtraYaw = 0.f)
+		{
+			M[Sec].AddBox(Local(C), FVector(Sz.Z, Sz.X, Sz.Y) * 50.f, Yaw + ExtraYaw);
+		};
+		if (I.Kind == TEXT("lingots"))
+		{
+			// trois lits de lingots croisés, du plus large au plus étroit
+			const int32 NumLayers = 3;
+			const float LayerH = S.Y / NumLayers;
+			for (int32 l = 0; l < NumLayers; ++l)
+			{
+				const bool bAlongX = l % 2 == 0;
+				const float Spread = (bAlongX ? S.Z : S.X) * (1.f - 0.18f * l);
+				const int32 Count = 4 - l;
+				for (int32 k = 0; k < Count; ++k)
+				{
+					const float O = (static_cast<float>(k) + 0.5f) / Count - 0.5f;
+					const FVector C = bAlongX ? FVector(0, LayerH * (l + 0.5f), O * Spread) : FVector(O * Spread, LayerH * (l + 0.5f), 0);
+					const FVector Sz = bAlongX ? FVector(S.X * (0.92f - 0.15f * l), LayerH * 0.9f, Spread / Count * 0.8f)
+					                           : FVector(Spread / Count * 0.8f, LayerH * 0.9f, S.Z * (0.9f - 0.15f * l));
+					Box(l % 2 == 0 ? Acier : Rouille, C, Sz);   // lits alternés : les gradins se lisent
+				}
+			}
+		}
+		else if (I.Kind == TEXT("creuset"))
+		{
+			const FVector Base = Local(FVector(-S.X * 0.12f, 0, 0));
+			const float R = FMath::Min(S.X, S.Z) * 0.42f * 100.f;
+			M[Rouille].AddPrism(Base, R * 0.82f, R, S.Y * 80.f, 12, Yaw);
+			M[Acier].AddPrism(Base + FVector(0, 0, S.Y * 80.f), R * 1.04f, R * 1.06f, S.Y * 12.f, 12, Yaw);
+			M[Coulee].AddPrism(Base + FVector(0, 0, S.Y * 80.f), R * 0.9f, R * 0.9f, S.Y * 8.f, 12, Yaw);
+			Box(Acier, FVector(S.X * 0.32f, S.Y * 0.3f, 0), FVector(S.X * 0.3f, S.Y * 0.6f, S.Z * 0.25f));   // berceau
+			Box(Rouille, FVector(S.X * 0.12f, S.Y * 0.06f, S.Z * 0.35f), FVector(S.X * 0.5f, S.Y * 0.12f, S.Z * 0.12f), 18.f);
+		}
+		else if (I.Kind == TEXT("poutrelles"))
+		{
+			// poutrelles en I, deux lits croisés
+			for (int32 l = 0; l < 2; ++l)
+			{
+				const float Y0 = S.Y * 0.5f * l;
+				const float Hh = S.Y * 0.48f;
+				for (int32 k = 0; k < 3; ++k)
+				{
+					const float O = (k - 1) * S.Z * 0.3f;
+					const float Lx = S.X * (l == 0 ? 0.95f : 0.7f);
+					const FVector C(l == 0 ? 0.f : O * 0.6f, Y0, l == 0 ? O : 0.f);
+					const FVector Web = l == 0 ? FVector(Lx, Hh, 0.05f) : FVector(0.05f, Hh, Lx * S.Z / S.X);
+					const FVector Fl = l == 0 ? FVector(Lx, 0.05f, 0.3f) : FVector(0.3f, 0.05f, Lx * S.Z / S.X);
+					Box(Rouille, C + FVector(0, Hh * 0.5f, 0), Web);
+					Box(Rouille, C + FVector(0, 0.025f, 0), Fl);
+					Box(Rouille, C + FVector(0, Hh - 0.025f, 0), Fl);
+				}
+			}
+		}
+		else
+		{
+			// caisses de fer cerclées : quatre au sol, plus basses que la hauteur de l'îlot
+			for (int32 k = 0; k < 4; ++k)
+			{
+				const float Sx = (k % 2 == 0 ? -0.25f : 0.25f) * S.X, Sz = (k < 2 ? -0.25f : 0.25f) * S.Z;
+				const float Hh = S.Y * (k == 1 ? 0.7f : 0.95f);
+				Box(Acier, FVector(Sx, Hh * 0.5f, Sz), FVector(S.X * 0.46f, Hh, S.Z * 0.46f), k * 4.f - 6.f);
+				Box(Rouille, FVector(Sx, Hh * 0.82f, Sz), FVector(S.X * 0.48f, 0.06f, S.Z * 0.48f), k * 4.f - 6.f);
+				Box(Rouille, FVector(Sx, Hh * 0.2f, Sz), FVector(S.X * 0.48f, 0.06f, S.Z * 0.48f), k * 4.f - 6.f);
+			}
+		}
+	}
+
+	// --- Les quatre côtés : muret, piliers, ogives, bandeau, créneaux, alcôves, machines (`fonderie_decor.gd > _side`)
+	for (int32 Side = 0; Side < 4; ++Side)
+	{
+		const float SideYaw = BSArenaSpace::YawToUnreal(BSArenaSpace::SideYawGodotDeg(Side));
+		auto W = [&](const FVector& L) { return BSArenaSpace::ToUnreal(BSArenaSpace::SidePointGodot(Side, Half, L)); };
+		// boîte dans le repère du côté : centre et taille (x le long du mur, y, z vers l'extérieur), m
+		auto Box = [&](EDecorSection Sec, const FVector& C, const FVector& Sz, float Roll = 0.f)
+		{
+			M[Sec].AddBox(W(C), FVector(Sz.Z, Sz.X, Sz.Y) * 50.f, SideYaw, Roll);
+		};
+		const bool bDoorSide = Layout.BossDoorSide == Side;
+		const float DoorX = bDoorSide ? -Half + Bay * (Layout.BossDoorBay + 0.5f) : TNumericLimits<float>::Max();
+		const float DoorGap = Span * 0.5f;
+
+		// muret bas et garde-corps (coupés devant la porte du boss)
+		TArray<FVector2D> Runs;
+		if (bDoorSide)
+		{
+			Runs = {FVector2D(-Half - 1.5f, DoorX - DoorGap), FVector2D(DoorX + DoorGap, Half + 1.5f)};
+		}
+		else
+		{
+			Runs = {FVector2D(-Half - 1.5f, Half + 1.5f)};
+		}
+		for (const FVector2D& R : Runs)
+		{
+			const float Mid = (R.X + R.Y) * 0.5f, Len = R.Y - R.X;
+			Box(Pierre, FVector(Mid, 0.275f, 0.35f), FVector(Len, 0.55f, 0.7f));
+			Box(Rouille, FVector(Mid, 1.2f, 0.2f), FVector(Len, 0.08f, 0.08f));
+			Box(Rouille, FVector(Mid, 0.85f, 0.2f), FVector(Len, 0.06f, 0.06f));
+		}
+		const int32 Posts = FMath::FloorToInt(Length / 1.6f);
+		for (int32 i = 0; i <= Posts; ++i)
+		{
+			const float Px = -Half + i * (Length / Posts);
+			if (FMath::Abs(Px - DoorX) < DoorGap)
+			{
+				continue;
+			}
+			Box(Rouille, FVector(Px, 0.9f, 0.2f), FVector(0.08f, 0.7f, 0.08f));
+		}
+
+		// piliers : fût, socle, imposte, montants d'acier
+		for (int32 i = 0; i <= Bays; ++i)
+		{
+			const float X = -Half + i * Bay;
+			Box(Pierre, FVector(X, WallTop * 0.5f, PierZ), FVector(Pier, WallTop, PierDepth));
+			Box(Pierre, FVector(X, 0.5f, PierZ), FVector(Pier + 0.35f, 1.f, PierDepth + 0.3f));
+			Box(Pierre, FVector(X, Spring, PierZ), FVector(Pier + 0.25f, 0.3f, PierDepth + 0.2f));
+			const float Z = PierZ - PierDepth * 0.5f - 0.08f;
+			const float Top = Spring + 2.4f;
+			for (const float S : {-1.f, 1.f})
+			{
+				Box(Rouille, FVector(X + 0.58f * S, 1.f + (Top - 1.f) * 0.5f, Z), FVector(0.14f, Top - 1.f, 0.14f));
+			}
+			for (float Y = 1.2f; Y <= Top + 0.01f; Y += 2.f)
+			{
+				Box(Rouille, FVector(X, Y, Z), FVector(1.3f, 0.12f, 0.14f));
+			}
+		}
+
+		// ogives à écoinçons, bandeau, corniche, créneaux et chaperons
+		for (int32 i = 0; i < Bays; ++i)
+		{
+			const float X = -Half + Bay * (i + 0.5f);
+			M[Pierre].AddOgive(W, X, Spring, Span, PierZ - PierDepth * 0.5f, PierZ + PierDepth * 0.5f);
+		}
+		Box(Pierre, FVector(0, (WallTop + BandY0) * 0.5f, PierZ), FVector(Length + 4.f, WallTop - BandY0, PierDepth));
+		Box(Pierre, FVector(0, WallTop - 0.2f, PierZ - 0.1f), FVector(Length + 4.f, 0.35f, PierDepth + 0.4f));
+		Box(Pierre, FVector(0, BandY0 + 0.1f, PierZ - 0.05f), FVector(Length + 4.f, 0.2f, PierDepth + 0.25f));   // cordon
+		const int32 Merlons = FMath::FloorToInt(Length / 3.2f);
+		for (int32 i = 0; i <= Merlons; ++i)
+		{
+			const float Mx = -Half + i * (Length / Merlons);
+			Box(Pierre, FVector(Mx, WallTop + 0.5f, PierZ), FVector(1.4f, 1.f, PierDepth));
+			Box(Pierre, FVector(Mx, WallTop + 1.08f, PierZ), FVector(1.62f, 0.16f, PierDepth + 0.22f));
+		}
+		const float Face = PierZ - PierDepth * 0.5f;
+		for (float X = -Half - 2.f; X <= Half + 2.f; X += 1.05f)   // corbeaux sous la corniche (`wall_details`)
+		{
+			Box(Pierre, FVector(X, WallTop - 0.56f, Face - 0.18f), FVector(0.34f, 0.32f, 0.36f));
+			Box(Pierre, FVector(X, WallTop - 0.87f, Face - 0.1f), FVector(0.3f, 0.3f, 0.2f));
+		}
+
+		// alcôves : fond, voûte, joues, collecteurs de vapeur
+		const float RoofD = Alcove - (PierZ + PierDepth * 0.5f);
+		Box(PierreSombre, FVector(0, WallTop * 0.5f, Alcove), FVector(Length + 4.f, WallTop, 0.6f));
+		Box(PierreSombre, FVector(0, WallTop - 0.3f, Alcove - RoofD * 0.5f), FVector(Length + 4.f, 0.6f, RoofD));
+		for (const float Sx : {-1.f, 1.f})
+		{
+			Box(PierreSombre, FVector(Sx * (Half + 2.f), WallTop * 0.5f, Alcove - RoofD * 0.5f), FVector(0.6f, WallTop, RoofD + 0.6f));
+		}
+		M[Rouille].AddTube(W(FVector(-Half - 1.5f, 2.8f, Alcove - 0.7f)), W(FVector(Half + 1.5f, 2.8f, Alcove - 0.7f)), 34.f, 14);
+		M[Acier].AddTube(W(FVector(-Half - 1.5f, 4.1f, Alcove - 0.6f)), W(FVector(Half + 1.5f, 4.1f, Alcove - 0.6f)), 18.f, 10);
+
+		// contenu des alcôves : porte du boss, haut-fourneau, ou machine (presse, chaudière, cuve)
+		for (int32 i = 0; i < Bays; ++i)
+		{
+			const float X = -Half + Bay * (i + 0.5f);
+			if (bDoorSide && i == Layout.BossDoorBay)
+			{
+				// porte de forge en fer, au fond de l'arcade (le Contremaître l'enfonce) : le modèle du jeu
+				// (env_porte_forge.glb, importé par build_fonderie.py) ; à défaut, un vantail de blocage
+				const FVector Sill = W(FVector(X, 0.f, Layout.BossDoorDepth));
+				if (!BuildForgeDoor(Sill, (W(FVector(X, 0.f, Layout.BossDoorDepth - 1.f)) - Sill).GetSafeNormal()))
+				{
+					const float DoorH = Spring + Key * 0.85f;
+					Box(Acier, FVector(X, DoorH * 0.5f, Layout.BossDoorDepth), FVector(Span - 0.3f, DoorH, 0.35f));
+					for (int32 k = 1; k <= 4; ++k)
+					{
+						Box(Rouille, FVector(X, DoorH * k / 5.f, Layout.BossDoorDepth - 0.2f), FVector(Span - 0.4f, 0.16f, 0.1f));
+					}
+				}
+				continue;
+			}
+			if (Layout.FurnaceSide == Side && i == Layout.FurnaceBay)
+			{
+				const float Z = Alcove - 1.7f;
+				const float Rb = Layout.FurnaceWidth * 0.5f;
+				Box(Pierre, FVector(X, 0.3f, Z), FVector(Layout.FurnaceWidth + 0.4f, 0.6f, 3.f));
+				M[Pierre].AddPrism(W(FVector(X, 0.6f, Z)), Rb * 100.f, Rb * 70.f, (Layout.FurnaceHeight - 0.6f) * 100.f, 8, SideYaw + 22.5f);
+				for (const float Fy : {1.6f, 3.2f, 4.6f})
+				{
+					const float Rr = FMath::Lerp(Rb, Rb * 0.7f, (Fy - 0.6f) / (Layout.FurnaceHeight - 0.6f)) * 100.f + 6.f;
+					M[Acier].AddPrism(W(FVector(X, Fy, Z)), Rr, Rr, 22.f, 8, SideYaw + 22.5f);
+				}
+				M[Rouille].AddPrism(W(FVector(X, Layout.FurnaceHeight, Z)), Rb * 50.f, Rb * 38.f, (WallTop - Layout.FurnaceHeight) * 100.f, 12, SideYaw);
+				// gueule en métal en fusion (fonderie_molten : langues de chaleur, bords dans l'ombre), linteau et
+				// jambages de fonte boulonnés, coulée qui avance vers la cour sous sa croûte (`_furnace` de Godot)
+				const float W2 = Layout.FurnaceWidth;
+				const float Mh = Layout.FurnaceMouthHeight;
+				const float Front = Z - Rb * FMath::Cos(PI / 8.f);
+				Box(Acier, FVector(X, 0.4f + Mh + 0.15f, Front - 0.05f), FVector(W2 * 0.62f, 0.3f, 0.3f));
+				for (const float S : {-1.f, 1.f})
+				{
+					Box(Acier, FVector(X + S * W2 * 0.28f, 0.4f + Mh * 0.5f, Front - 0.05f), FVector(0.24f, Mh + 0.3f, 0.3f));
+					for (int32 k = 0; k < 3; ++k)
+					{
+						Box(Rouille, FVector(X + S * W2 * 0.28f, 0.7f + k * Mh * 0.35f, Front - 0.22f), FVector(0.08f, 0.08f, 0.06f));
+					}
+				}
+				// repère de la boîte (X = profondeur, Y = le long du mur, Z = haut) → uv de la face avant (0 en bas)
+				const FVector MouthSz(W2 * 0.5f, Mh, 0.1f);
+				M[Gueule].AddBoxUV(W(FVector(X, 0.4f + Mh * 0.5f, Front - 0.02f)), FVector(MouthSz.Z, MouthSz.X, MouthSz.Y) * 50.f, SideYaw,
+					[](const FVector& L) { return FVector2D(L.Y, L.Z); });
+				const float RunFrom = Front - 0.07f, RunTo = Layout.FurnaceRunTo, RunW = Layout.FurnaceRunWidth;
+				const float RunLen = FMath::Max(RunFrom - RunTo, 0.1f);
+				const float Aspect = RunLen / FMath::Max(RunW, 0.01f);
+				// uv.x = travers de la rigole, uv.y = long de la rigole (en largeurs de rigole), vers la cour
+				M[Coulee].AddBoxUV(W(FVector(X, 0.02f, (RunFrom + RunTo) * 0.5f)), FVector(RunLen, RunW, 0.03f) * 50.f, SideYaw,
+					[Aspect](const FVector& L) { return FVector2D(L.Y, (1.0 - L.X) * Aspect); });
+				Box(Acier, FVector(X, 0.f, (RunFrom + RunTo) * 0.5f), FVector(RunW + 0.3f, 0.06f, RunLen));
+				continue;
+			}
+			switch ((i + Side * 2) % 3)
+			{
+			case 0:   // presse : deux colonnes, traverse, mouton
+				for (const float S : {-1.f, 1.f})
+				{
+					Box(Acier, FVector(X + S * 1.6f, 2.6f, Alcove - 2.3f), FVector(0.45f, 5.2f, 0.6f));
+				}
+				Box(Rouille, FVector(X, 5.0f, Alcove - 2.3f), FVector(3.9f, 0.9f, 1.1f));
+				Box(Acier, FVector(X, 3.3f, Alcove - 2.3f), FVector(2.2f, 1.6f, 0.9f));
+				Box(Rouille, FVector(X, 0.45f, Alcove - 2.3f), FVector(3.6f, 0.9f, 1.6f));
+				break;
+			case 1:   // chaudière couchée sur berceaux
+				M[Rouille].AddTube(W(FVector(X - 2.6f, 2.0f, Alcove - 2.0f)), W(FVector(X + 2.6f, 2.0f, Alcove - 2.0f)), 130.f, 18);
+				for (const float S : {-1.f, 1.f})
+				{
+					Box(Acier, FVector(X + S * 1.9f, 0.5f, Alcove - 2.0f), FVector(0.4f, 1.0f, 2.2f));
+					M[Acier].AddTube(W(FVector(X + S * 1.2f, 2.0f, Alcove - 2.0f)), W(FVector(X + S * 1.35f, 2.0f, Alcove - 2.0f)), 137.f, 18);
+				}
+				break;
+			default:  // cuve debout cerclée
+				M[Rouille].AddPrism(W(FVector(X, 0.f, Alcove - 2.2f)), 150.f, 150.f, 520.f, 16, 0.f);
+				for (const float Fy : {0.8f, 2.6f, 4.4f})
+				{
+					M[Acier].AddPrism(W(FVector(X, Fy, Alcove - 2.2f)), 156.f, 156.f, 18.f, 16, 0.f);
+				}
+				break;
+			}
+		}
+
+		// feux de forge : socle, vasque de fonte, braises (`forges`)
+		for (const float Fx : Layout.ForgeX)
+		{
+			const float Bh = Layout.ForgeBaseHeight;
+			const float Z = Layout.ForgeZ;
+			Box(Pierre, FVector(Fx, Bh * 0.5f, Z), FVector(1.3f, Bh, 1.1f));
+			Box(Pierre, FVector(Fx, Bh - 0.07f, Z), FVector(1.5f, 0.14f, 1.3f));
+			Box(Pierre, FVector(Fx, 0.1f, Z), FVector(1.5f, 0.2f, 1.3f));
+			M[Acier].AddPrism(W(FVector(Fx, Bh, Z)), 22.f, 62.f, 55.f, 12, 0.f);
+			M[Braise].AddPrism(W(FVector(Fx, Bh + 0.38f, Z)), 44.f, 50.f, 18.f, 7, 13.f * Fx);
+		}
+	}
+
+	// --- Tours d'angle (ferment les angles des arcades)
+	for (const FVector2D C : {FVector2D(-1, -1), FVector2D(1, -1), FVector2D(-1, 1), FVector2D(1, 1)})
+	{
+		const FVector2D G = C * (Half + PierZ);
+		M[Pierre].AddBox(BSArenaSpace::GroundToUnreal(G, (WallTop + 1.5f) * 0.5f),
+			FVector(PierDepth + 1.2f, PierDepth + 1.2f, WallTop + 1.5f) * 50.f);
+	}
+
+	for (int32 s = 0; s < EDecorSection::Count; ++s)
+	{
+		UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, *MaterialPath(SectionMaterials[s]), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Mat && !M[s].IsEmpty())
+		{
+			BuildErrors.Add(FString::Printf(TEXT("matériau %s absent (lancer unreal/tools/arena/build_fonderie.py)"), SectionMaterials[s]));
+		}
+		M[s].Commit(Decor, s, Mat);
+	}
+	Decor->SetCastShadow(true);
+}
+
+UPointLightComponent* ABSArenaActor::AddPointLight(const FName& Name, const FVector& Location, const FBSArenaLightSpec& Spec,
+	float CdPerEnergy, bool bShadows)
+{
+	UPointLightComponent* L = NewObject<UPointLightComponent>(this, MakeUniqueObjectName(this, UPointLightComponent::StaticClass(), Name));
+	L->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+	L->SetupAttachment(Root);
+	L->SetMobility(EComponentMobility::Movable);
+	L->SetRelativeLocation(Location);
+	L->SetIntensityUnits(ELightUnits::Candelas);
+	L->SetIntensity(Spec.Energy * CdPerEnergy);
+	L->SetLightColor(Spec.Color, true);
+	L->SetAttenuationRadius(Spec.RangeM * 100.f);
+	L->SetCastShadows(bShadows);
+	L->SetSourceRadius(bShadows ? Calib.FireSourceRadiusCm : 0.f);
+	L->RegisterComponent();
+	Built.Add(L);
+	return L;
+}
+
+bool ABSArenaActor::BuildForgeDoor(const FVector& Sill, const FVector& Court)
+{
+	// pièces du modèle (nœuds de env_porte_forge.glb) et abscisse attendue de leur centre (m, repère de la porte)
+	struct FPiece { const TCHAR* Name; float CenterXM; };
+	static const FPiece Pieces[] = {
+		{TEXT("Cadre"), 0.f}, {TEXT("BattantG"), -1.619f}, {TEXT("BattantD"), 1.619f}, {TEXT("BarreG"), -1.165f}, {TEXT("BarreD"), 1.165f}};
+	// Les battants portent les clés de forme « bombe1 » / « bombe2 » du jeu : l'import glTF en fait des maillages
+	// squelettiques (SK_Porte_*, PC du 2026-12-21 : SM_Porte_BattantG absent), les autres pièces restent statiques.
+	TArray<UStaticMesh*> Statics;
+	TArray<USkeletalMesh*> Skeletals;
+	for (const FPiece& P : Pieces)
+	{
+		const FString DoorDir = TEXT("/Game/BestSlayer/Arena/Fonderie/Porte/");
+		const FString SmPath = FString::Printf(TEXT("%sSM_Porte_%s.SM_Porte_%s"), *DoorDir, P.Name, P.Name);
+		const FString SkPath = FString::Printf(TEXT("%sSK_Porte_%s.SK_Porte_%s"), *DoorDir, P.Name, P.Name);
+		UStaticMesh* Sm = LoadObject<UStaticMesh>(nullptr, *SmPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		USkeletalMesh* Sk = Sm ? nullptr : LoadObject<USkeletalMesh>(nullptr, *SkPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Sm && !Sk)
+		{
+			BuildErrors.Add(FString::Printf(TEXT("porte de forge : %s (ou SK_) absent (lancer build_fonderie.py) ; vantail de blocage à la place"), *SmPath));
+			return false;
+		}
+		Statics.Add(Sm);
+		Skeletals.Add(Sk);
+	}
+	// Repère du modèle importé (glTF → Unreal) : X = travers, Y = côté cour, Z = haut ; `door_mesh_yaw_deg` corrige
+	// un import qui l'aurait tourné. La porte regarde la cour.
+	const FRotator Rot = (FRotationMatrix::MakeFromYZ(Court, FVector::UpVector).Rotator() + FRotator(0.f, Calib.DoorMeshYawDeg, 0.f));
+	for (int32 k = 0; k < UE_ARRAY_COUNT(Pieces); ++k)
+	{
+		const FBox B = Statics[k] ? Statics[k]->GetBoundingBox() : Skeletals[k]->GetBounds().GetBox();
+		// l'import peut garder ou non le décalage des charnières (nœuds à ±3,25 m) et l'échelle : on recale sur le centre
+		// attendu de chaque pièce, en mètres du modèle (12,4 m de haut pour le cadre)
+		const double Scale = B.GetSize().Z < 100.0 ? 100.0 : 1.0;
+		const FVector Offset((Pieces[k].CenterXM * 100.0) - B.GetCenter().X * Scale, 0.0, 0.0);
+		const FName CompName = *FString::Printf(TEXT("Porte%s"), Pieces[k].Name);
+		UMeshComponent* C = nullptr;
+		if (Statics[k])
+		{
+			UStaticMeshComponent* S = NewObject<UStaticMeshComponent>(this, MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(), CompName));
+			S->SetStaticMesh(Statics[k]);
+			C = S;
+		}
+		else
+		{
+			USkeletalMeshComponent* S = NewObject<USkeletalMeshComponent>(this, MakeUniqueObjectName(this, USkeletalMeshComponent::StaticClass(), CompName));
+			S->SetSkeletalMesh(Skeletals[k]);
+			C = S;
+		}
+		C->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+		C->SetupAttachment(Root);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // présentation seulement (ADR-0005), comme Godot
+		C->SetCanEverAffectNavigation(false);
+		C->SetRelativeTransform(FTransform(Rot, Sill + Rot.RotateVector(Offset), FVector(Scale)));
+		C->ComponentTags.Add(TEXT("PorteForge"));
+		C->RegisterComponent();
+		Built.Add(C);
+	}
+	return true;
+}
+
+void ABSArenaActor::BuildLighting()
+{
+	const FBSArenaLighting& Li = Layout.Lighting;
+
+	// Lune de ciel couvert : direction de Godot, ombre adoucie selon la couverture (`moon_shadow_for_cover`)
+	Moon->SetWorldRotation(BSArenaSpace::GodotLightDirectionToUnreal(Li.MoonRotationDeg).Rotation());
+	Moon->SetIntensity(Li.MoonEnergy * Calib.MoonLuxPerEnergy);
+	Moon->SetLightColor(Li.MoonColor, true);
+	Moon->LightSourceAngle = BSArenaSpace::MoonShadowAngleForCover(Li.SkyCover);
+	Moon->SetAtmosphereSunLight(true);
+	Moon->SetCastShadows(true);
+	Moon->MarkRenderStateDirty();
+
+	// Ciel : lumière capturée en temps réel (Lumen la fait rebondir), sol bas de ciel de Godot
+	SkyLight->SetIntensity(Li.SkyEnergy * Calib.SkyLightPerEnergy);
+	SkyLight->SetLowerHemisphereColor(Li.SkyGround);
+	SkyLight->bLowerHemisphereIsBlack = false;
+
+	// Brume grise de ciel couvert : brouillard bas (`fog_height`) et volumétrique (`vol_fog_*`)
+	Fog->SetFogDensity(Li.FogDensity * Calib.FogDensityScale);
+	Fog->SetFogHeightFalloff(Calib.FogHeightFalloff);
+	Fog->SetVolumetricFog(true);
+	Fog->SetVolumetricFogAlbedo(Li.VolFogAlbedo.ToFColor(true));
+	Fog->SetVolumetricFogScatteringDistribution(FMath::Clamp(Li.VolFogAnisotropy, -0.9f, 0.9f));
+	Fog->SetVolumetricFogExtinctionScale(Calib.VolumetricExtinctionScale);
+
+	// Exposition fixe (comme Godot), vignette, halo
+	FPostProcessSettings& S = PostProcess->Settings;
+	S.bOverride_AutoExposureMethod = true;
+	S.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+	S.bOverride_AutoExposureBias = true;
+	S.AutoExposureBias = Calib.ExposureEV100;
+	S.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+	S.AutoExposureApplyPhysicalCameraExposure = false;
+	S.bOverride_VignetteIntensity = true;
+	S.VignetteIntensity = Li.VignetteAlpha * 1.25f;
+	S.bOverride_BloomIntensity = true;
+	S.BloomIntensity = Li.GlowIntensity;
+
+	const float Half = Layout.Half;
+	const int32 Bays = Layout.BayCount();
+	const float Bay = Layout.BayWidth();
+	for (int32 Side = 0; Side < 4; ++Side)
+	{
+		auto W = [&](const FVector& L) { return BSArenaSpace::ToUnreal(BSArenaSpace::SidePointGodot(Side, Half, L)); };
+		// 8 feux de forge : ombres portées (énergie ≥ `physique.min_energy`)
+		for (const float Fx : Layout.ForgeX)
+		{
+			const bool bShadow = Li.bLocalShadows && Li.Brazier.Energy >= Li.LocalShadowMinEnergy;
+			AddPointLight(*FString::Printf(TEXT("Brasero_%d"), Side), W(FVector(Fx, Layout.ForgeLightHeight, Layout.ForgeZ - Layout.ForgeLightForward)),
+				Li.Brazier, Calib.BrazierCdPerEnergy, bShadow);
+		}
+		// lampes d'alcôve (sans ombre, comme Godot) ; la porte du boss rougeoie à la place de sa lampe
+		for (int32 i = 0; i < Bays; ++i)
+		{
+			const float X = -Half + Bay * (i + 0.5f);
+			const FVector P = W(FVector(X, Spring + 0.4f - Layout.AlcoveLightDrop, Layout.AlcoveLightZ));
+			const bool bDoor = Layout.BossDoorSide == Side && Layout.BossDoorBay == i;
+			AddPointLight(bDoor ? FName(TEXT("PorteAlcove")) : FName(TEXT("Alcove")), P, bDoor ? Li.Door : Li.Alcove,
+				bDoor ? Calib.DoorCdPerEnergy : Calib.AlcoveCdPerEnergy, false);
+			if (bDoor)
+			{
+				// lueur de la forge qui passe sous les battants et lèche le seuil (`forge_door.gd > _sill`, au repos)
+				FBSArenaLightSpec SillSpec = Li.Door;
+				SillSpec.Energy = Calib.DoorSillEnergy;
+				SillSpec.RangeM = 5.f;
+				AddPointLight(TEXT("PorteSeuil"), W(FVector(X, 0.35f, Layout.BossDoorDepth - 0.7f)), SillSpec, Calib.DoorCdPerEnergy, false);
+			}
+			if (Layout.FurnaceSide == Side && Layout.FurnaceBay == i)
+			{
+				const bool bShadow = Li.bLocalShadows && Li.Focal.Energy >= Li.LocalShadowMinEnergy;
+				AddPointLight(TEXT("LueurFocale"), W(FVector(X, Layout.FurnaceLightHeight, Layout.FurnaceLightZ)), Li.Focal,
+					Calib.FocalCdPerEnergy, bShadow);
+			}
+		}
+	}
+
+	NavInvoker->SetGenerationRadii((Half + 10.f) * 150.f, (Half + 10.f) * 200.f);
+}
+
+void ABSArenaActor::BuildMarkers()
+{
+	auto Arrow = [this](const FName& Name, const FTransform& Xf, const FColor& Color)
+	{
+		UArrowComponent* A = NewObject<UArrowComponent>(this, MakeUniqueObjectName(this, UArrowComponent::StaticClass(), Name));
+		A->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+		A->SetupAttachment(Root);
+		A->SetRelativeTransform(Xf);
+		A->SetArrowColor(Color);
+		A->ArrowSize = 2.f;
+		A->SetHiddenInGame(true);
+		A->RegisterComponent();
+		Built.Add(A);
+	};
+	for (const FVector& G : GetGatePoints())
+	{
+		// flèche tournée vers le centre de la cour
+		Arrow(TEXT("Apparition"), FTransform((-G).GetSafeNormal2D().Rotation(), G + FVector(0, 0, 20.f)), FColor(170, 90, 255));
+	}
+	Arrow(TEXT("DepartHeros"), GetHeroStart(), FColor(80, 200, 255));
+	Arrow(TEXT("PorteBoss"), GetBossDoor(), FColor(255, 110, 30));
+}
+
+TArray<FVector> ABSArenaActor::GetGatePoints() const
+{
+	TArray<FVector> Out;
+	for (const FVector2D& G : Layout.GatePoints)
+	{
+		Out.Add(GetActorTransform().TransformPosition(BSArenaSpace::GroundToUnreal(G)));
+	}
+	return Out;
+}
+
+FTransform ABSArenaActor::GetHeroStart() const
+{
+	// face au nord (+X) : le haut-fourneau et la porte de forge sont devant le héros
+	return FTransform(FRotator::ZeroRotator, BSArenaSpace::GroundToUnreal(Layout.HeroStart)) * GetActorTransform();
+}
+
+FTransform ABSArenaActor::GetBossDoor() const
+{
+	if (Layout.BossDoorSide < 0)
+	{
+		return GetActorTransform();
+	}
+	const float X = -Layout.Half + Layout.BayWidth() * (Layout.BossDoorBay + 0.5f);
+	const FVector Sill = BSArenaSpace::ToUnreal(BSArenaSpace::SidePointGodot(Layout.BossDoorSide, Layout.Half, FVector(X, 0.f, 0.f)));
+	return FTransform((-Sill).GetSafeNormal2D().Rotation(), Sill) * GetActorTransform();
+}

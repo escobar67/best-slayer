@@ -2,6 +2,7 @@
 // Positions en cm (Unreal), valeurs des JSON en m, m/s et s : converties avec BSUnits::Meters.
 
 #include "Bosses/BSContremaitre.h"
+#include "Audio/BSAudioSubsystem.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Enemies/BSEnemyBase.h"
@@ -320,6 +321,7 @@ void ABSContremaitre::SetHookStep(EBSHookStep Step)
 	HookStep = Step;
 	StepTime = 0.f;
 	BP_OnHook(Step, HookPoint);
+	if (Step == EBSHookStep::Anchored) { UBSAudioSubsystem::Cue(this, TEXT("contremaitre.hook_planted"), HookPoint, TEXT("contremaitre"), true); }
 }
 
 void ABSContremaitre::TickHook(float Dt)
@@ -603,6 +605,7 @@ void ABSContremaitre::StartRamRun()
 	}
 	SetZonesProgress(1.f);
 	BP_OnRamStart(RamDir);
+	UBSAudioSubsystem::Cue(this, TEXT("contremaitre.ram_start"), GetActorLocation(), TEXT("contremaitre"), true);
 }
 
 void ABSContremaitre::RestoreCollision()
@@ -730,6 +733,7 @@ void ABSContremaitre::TickLeap(float Dt)
 	{
 		bLeapWhistled = true;
 		BP_OnLeapWhistle(LeapTo);
+		UBSAudioSubsystem::Cue(this, TEXT("contremaitre.leap_whistle"), LeapTo + FVector(0.f, 0.f, 600.f), TEXT("contremaitre"), true);
 	}
 	if (K < 1.f)
 	{

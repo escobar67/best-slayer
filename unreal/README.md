@@ -41,6 +41,23 @@ powershell -ExecutionPolicy Bypass -File unreal\tools\build-and-test.ps1
 
 Puis ouvrir `unreal\BestSlayer\BestSlayer.uproject`.
 
+## La Fonderie (arène)
+
+Construite en C++ depuis `assets/data/arena_fonderie.json` et `arena_maps.json` (aucune valeur recopiée) :
+`Source/BestSlayer/*/Arena/` (`ABSArenaActor`). Collisions identiques à Godot (sol, muret invisible à `half`,
+2 socles sautables, 4 îlots), 13 points d'apparition, départ du héros, porte du boss, arcades et alcôves,
+haut-fourneau, 8 feux de forge, éclairage de base. Repère : nord = +X, est = +Y (`BSArenaSpace`).
+
+| Fichier | Rôle |
+|---|---|
+| `Data/arena_render.json` | Calibration propre à Unreal (énergies de Godot → lux / candelas, exposition, brouillard) |
+| `tools/arena/build_fonderie.py` | Importe les textures CC0, crée les matériaux `MI_Fonderie_*` et la carte `L_Fonderie` |
+| `tools/arena/validate-fonderie.ps1` | Compile, construit, lance `BestSlayer.Arena.*`, puis la validation en jeu |
+
+Validation en jeu (`ABSArenaProbeGameMode`) : le héros (capsule et vitesse du Fantassin) court contre le muret, bute
+sur un socle, saute dessus, glisse le long d'un îlot ; un ennemi part de chaque point d'apparition et contourne les
+obstacles jusqu'au centre ; captures depuis la caméra de jeu. Résultats : `BestSlayer/Saved/ArenaProbe/`.
+
 ## Modèles 3D (étape 2)
 
 Les 6 modèles de la tranche (`tools/models.json`) : le **Fantassin du jeu** (modèle Tripo, épée, lames et 53 clips,
@@ -82,3 +99,17 @@ Règles :
 - Non porté (à refaire côté Unreal) : chaîne vivante du Contremaître (`chaine_vivante.gd`, SpringBone),
   bras sous la cape et réaction au coup du Fantassin (modificateurs d'os Godot), variété de foule
   (`feedback.json > crowd_variety`).
+
+## Scène jouable (mini-version)
+
+Lancer : ouvrir le projet (carte par défaut `L_Fonderie`, mode `BSGameMode`) et jouer, ou
+`UnrealEditor.exe <uproject> /Game/BestSlayer/Maps/L_Fonderie -game -NoLiveCoding`. Prérequis : modèles importés
+(ci-dessus), carte construite (`build_fonderie.py`), puis matériaux de la scène :
+`UnrealEditor-Cmd.exe <uproject> -run=pythonscript -script=<abs>\unreal\tools\setup_play_materials.py -unattended -stdout`.
+
+Commandes : ZQSD/WASD, souris, clic gauche (attaque), espace (saut), Maj gauche (dash) ; manette : sticks, X, A, B.
+Entrée / Start relance en fin de partie. Réglages : `BestSlayer/Data/presentation.json` (modèles, corps de collision
+des scènes Godot, clips, caméra). Partie de contrôle sans joueur (captures + mesure des images) :
+`UnrealEditor.exe <uproject> /Game/BestSlayer/Maps/L_Fonderie -game -NoLiveCoding -BSAutoPlay -BSAutoPlayKeepAlive -BSSeed=7`
+→ `BestSlayer/Saved/PlayReport/` (`play_report.json` + captures).
+

@@ -204,7 +204,7 @@ bool FBSWaveMatchLoopTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	Director->EnemyClasses = {{TEXT("faucheur"), ABSFaucheur::StaticClass()}, {TEXT("petard"), ABSPetard::StaticClass()},
-		{TEXT("tank"), ABSTank::StaticClass()}};
+		{TEXT("tank"), ABSTank::StaticClass()}, {TEXT("tireur"), ABSTireur::StaticClass()}};
 	Director->BossClass = ABSContremaitre::StaticClass();
 	Director->Seed = 3;
 	Director->FinishSpawning(Center);

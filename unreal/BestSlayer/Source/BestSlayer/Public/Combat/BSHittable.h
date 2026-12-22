@@ -27,6 +27,16 @@ struct BESTSLAYER_API FBSHitPacket
 	bool bArea = false;
 	/** Dégât physique (l'armure compte). */
 	bool bPhysical = true;
+	/**
+	 * Étiquette libre du coup, propre au héros (Godot `damage_packet.gd > tag` : « couronne », « braise », « retour »,
+	 * « pique », « echo »…). Vide par défaut : le Fantassin s'en tient à Tag.
+	 */
+	FName TagName;
+	/**
+	 * Type de dégâts comme dans les JSON du jeu (Godot `damage_packet.gd > type` : « physique », « feu », « foudre »,
+	 * « faille »…), pour le code couleur de la présentation. Vide = non précisé (physique, comme avant).
+	 */
+	FName DamageType;
 	TWeakObjectPtr<AActor> Source;
 };
 

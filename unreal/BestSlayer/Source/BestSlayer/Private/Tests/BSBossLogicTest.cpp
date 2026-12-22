@@ -256,4 +256,133 @@ bool FBSContremaitreMathTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSBossStaggerAddAmountTest, "BestSlayer.Bosses.StaggerAddAmount", BSBossTest::Flags)
+bool FBSBossStaggerAddAmountTest::RunTest(const FString& Parameters)
+{
+	// GDD Boss scriptés F2 / CA-06 : 3 œufs brisés (+20 chacun) + 5 finishers (+8) = 100 → étourdi (solo, seuil 100).
+	FBSBossCommonData Common;
+	Common.Stagger = {{TEXT("threshold"), 100.f}, {TEXT("gain_finisher"), 8.f}, {TEXT("stun_time"), 3.f}};
+	FBSBossStagger S(Common, 1, 0.f);
+	TestFalse(TEXT("Gain nul : rien"), S.AddAmount(0.f));
+	TestEqual(TEXT("Gain nul : jauge intacte"), S.GetValue(), 0.f);
+	for (int32 i = 0; i < 3; ++i)
+	{
+		TestFalse(TEXT("Œuf brisé : pas encore plein"), S.AddAmount(20.f));
+	}
+	TestEqual(TEXT("3 œufs = 60"), S.GetValue(), 60.f);
+	bool bStunned = false;
+	for (int32 i = 0; i < 5; ++i)
+	{
+		bStunned = S.AddHit(TEXT("finisher"));
+	}
+	TestTrue(TEXT("60 + 5 × 8 = 100 → Étourdi"), bStunned && S.IsStunned());
+	TestFalse(TEXT("Pas de gain direct pendant l'Étourdi"), S.AddAmount(20.f));
+	TestEqual(TEXT("Jauge plafonnée au seuil"), S.GetValue(), 100.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSBossNestedDataTest, "BestSlayer.Bosses.NestedAttackData", BSBossTest::Flags)
+bool FBSBossNestedDataTest::RunTest(const FString& Parameters)
+{
+	// Objets imbriqués d'une attaque aplatis en « <objet>.<clé> », textes et nombres à la racine du boss (bosses.json).
+	TArray<FString> Errors;
+	const TSharedPtr<FJsonObject> Json = FBSGameDataLoader::ReadJsonFile(UBSGameDataSubsystem::ResolveDataDirectory() / TEXT("bosses.json"), Errors);
+	const TSharedPtr<FJsonObject>* Obj = nullptr;
+	if (!TestTrue(TEXT("bosses.json > mere_crachat"), Json.IsValid() && Json->TryGetObjectField(TEXT("mere_crachat"), Obj) && Obj))
+	{
+		return false;
+	}
+	FBSBossData Boss;
+	FBSGameDataLoader::ParseBoss(TEXT("mere_crachat"), *Obj, Boss, Errors);
+	for (const FString& Error : Errors)
+	{
+		AddError(Error);
+	}
+	const FBSBossAttackData* Jet = Boss.Attacks.Find(TEXT("jet"));
+	const FBSBossAttackData* Brood = Boss.Attacks.Find(TEXT("brood"));
+	if (!TestNotNull(TEXT("jet"), Jet) || !TestNotNull(TEXT("brood"), Brood))
+	{
+		return false;
+	}
+	const TSharedPtr<FJsonObject> JetJson = (*Obj)->GetObjectField(TEXT("attacks"))->GetObjectField(TEXT("jet"));
+	TestEqual(TEXT("beam.wall_ray_height"), Jet->GetNumber(TEXT("beam.wall_ray_height"), -1.f),
+		static_cast<float>(JetJson->GetObjectField(TEXT("beam"))->GetNumberField(TEXT("wall_ray_height"))));
+	TestEqual(TEXT("reticle.radius_lock"), Jet->GetNumber(TEXT("reticle.radius_lock"), -1.f),
+		static_cast<float>(JetJson->GetObjectField(TEXT("reticle"))->GetNumberField(TEXT("radius_lock"))));
+	TestTrue(TEXT("beam.color (couleur imbriquée)"), Jet->Colors.Contains(TEXT("beam.color")));
+	TestFalse(TEXT("_doc ignoré"), Jet->Strings.Contains(TEXT("beam._doc")) || Jet->Strings.Contains(TEXT("_doc")));
+	TestEqual(TEXT("hatch_type (texte)"), Brood->Strings.FindRef(TEXT("hatch_type")),
+		(*Obj)->GetObjectField(TEXT("attacks"))->GetObjectField(TEXT("brood"))->GetStringField(TEXT("hatch_type")));
+	TestEqual(TEXT("keep_min (racine du boss)"), Boss.GetNumber(TEXT("keep_min"), -1.f), static_cast<float>((*Obj)->GetNumberField(TEXT("keep_min"))));
+	TestEqual(TEXT("arrival.land_t (objet de la racine)"), Boss.GetNumber(TEXT("arrival.land_t"), -1.f),
+		static_cast<float>((*Obj)->GetObjectField(TEXT("arrival"))->GetNumberField(TEXT("land_t"))));
+	TestEqual(TEXT("model.shatter.vanish.after_s (3 niveaux)"), Boss.GetNumber(TEXT("model.shatter.vanish.after_s"), -1.f),
+		static_cast<float>((*Obj)->GetObjectField(TEXT("model"))->GetObjectField(TEXT("shatter"))->GetObjectField(TEXT("vanish"))->GetNumberField(TEXT("after_s"))));
+	TestFalse(TEXT("Attaques hors de Numbers du boss"), Boss.Numbers.Contains(TEXT("attacks.jet.windup")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSBossContremaitreDataUnchangedTest, "BestSlayer.Bosses.ContremaitreDataUnchanged", BSBossTest::Flags)
+bool FBSBossContremaitreDataUnchangedTest::RunTest(const FString& Parameters)
+{
+	// Non-régression de la lecture des attaques (ajout des objets imbriqués, 2026-12-21) : pour le Contremaître, qui n'a
+	// aucun objet imbriqué, Numbers = exactement les nombres de chaque attaque, Colors = exactement ses « #RRGGBB »
+	// (furnace > molten_color), aucun texte. Mêmes clés et mêmes valeurs qu'avant.
+	TArray<FString> Errors;
+	const TSharedPtr<FJsonObject> Json = FBSGameDataLoader::ReadJsonFile(UBSGameDataSubsystem::ResolveDataDirectory() / TEXT("bosses.json"), Errors);
+	const TSharedPtr<FJsonObject>* Obj = nullptr;
+	if (!TestTrue(TEXT("bosses.json > contremaitre"), Json.IsValid() && Json->TryGetObjectField(TEXT("contremaitre"), Obj) && Obj))
+	{
+		return false;
+	}
+	FBSBossData Boss;
+	FBSGameDataLoader::ParseBoss(TEXT("contremaitre"), *Obj, Boss, Errors);
+	for (const FString& Error : Errors)
+	{
+		AddError(Error);
+	}
+	const TSharedPtr<FJsonObject> Attacks = (*Obj)->GetObjectField(TEXT("attacks"));
+	int32 Checked = 0;
+	for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Attacks->Values)
+	{
+		const TSharedPtr<FJsonObject>* AttackJson = nullptr;
+		if (Pair.Key.StartsWith(TEXT("_")) || !Pair.Value->TryGetObject(AttackJson) || !AttackJson)
+		{
+			continue;
+		}
+		const FBSBossAttackData* A = Boss.Attacks.Find(FName(*Pair.Key));
+		if (!TestNotNull(*Pair.Key, A))
+		{
+			continue;
+		}
+		int32 Numbers = 0;
+		int32 Colors = 0;
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Field : (*AttackJson)->Values)
+		{
+			FString Text;
+			if (Field.Key.StartsWith(TEXT("_")))
+			{
+				continue;
+			}
+			if (Field.Value->Type == EJson::Number)
+			{
+				++Numbers;
+				TestEqual(*(Pair.Key + TEXT(" > ") + Field.Key), A->GetNumber(FName(*Field.Key), -12345.f), static_cast<float>(Field.Value->AsNumber()));
+			}
+			else if (Field.Value->Type == EJson::String && Field.Value->TryGetString(Text) && Text.StartsWith(TEXT("#")))
+			{
+				++Colors;
+				TestTrue(*(Pair.Key + TEXT(" > couleur ") + Field.Key), A->Colors.Contains(FName(*Field.Key)));
+			}
+		}
+		TestEqual(*(Pair.Key + TEXT(" : autant de nombres que dans le JSON")), A->Numbers.Num(), Numbers);
+		TestEqual(*(Pair.Key + TEXT(" : autant de couleurs que dans le JSON")), A->Colors.Num(), Colors);
+		TestEqual(*(Pair.Key + TEXT(" : aucun texte")), A->Strings.Num(), 0);
+		++Checked;
+	}
+	TestEqual(TEXT("6 attaques du Contremaître"), Checked, 6);
+	TestTrue(TEXT("furnace > molten_color"), Boss.Attacks.FindChecked(TEXT("furnace")).Colors.Contains(TEXT("molten_color")));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

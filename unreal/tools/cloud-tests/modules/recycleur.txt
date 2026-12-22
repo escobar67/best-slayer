@@ -1,0 +1,5 @@
+# Grand Recycleur : logique pure (griffes, cubes, scies, aimant, broyeurs, fonte, apparition « assemble », rouages).
+# Fixture : celle du module boss (BSBossJsonFixture.h, bosses.json), via recycleur.fixture.sh.
+Private/Bosses/BSBossLogic.cpp
+Private/Bosses/BSRecycleurLogic.cpp
+Private/Tests/BSRecycleurLogicTest.cpp

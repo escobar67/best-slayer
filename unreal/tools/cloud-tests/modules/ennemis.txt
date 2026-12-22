@@ -1,0 +1,8 @@
+# Module ennemis (BestSlayer.Enemies.*). Fixture : ennemis.fixture.sh.
+# Dépendance : calculs de combat (dédoublonné si le module combat est aussi compilé).
+Private/Combat/BSCombatMath.cpp
+Private/Enemies/BSEnemyRules.cpp
+Private/Enemies/BSEnemyBrains.cpp
+Private/Tests/BSEnemyRulesTest.cpp
+Private/Tests/BSEnemyBrainsTest.cpp
+Private/Tests/BSEnemyWindupTest.cpp

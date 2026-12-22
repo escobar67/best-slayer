@@ -1,0 +1,175 @@
+# -*- coding: utf-8 -*-
+"""Matériaux de la scène jouable de la mini-version (lancé dans l'éditeur Unreal, sans fenêtre) :
+
+  UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/setup_play_materials.py"
+
+Crée sous /Game/BestSlayer/Materials/Play/ (chemins lus par Data/presentation.json et BSPlayActors.cpp) :
+  - M_DangerZone : décalque des zones de danger du boss (UBSDangerZoneDecals). Bord organique cassé par plaques,
+    jamais un cercle ou un anneau net (règle « sol sans cercles », 2026-12-10) ; remplissage du centre vers le bord
+    avec Progress ; liseré lumineux. Paramètres : Color, Progress, Seed, Shape (0 disque, 1 couloir, 2 couronne), Inner.
+  - M_TelegraphOverlay : surbrillance par-dessus le modèle pendant les préparations des ennemis et du boss
+    (ABSEnemyBase / ABSBossBase > TelegraphOverlay ; paramètres Color, Intensity), plus forte sur les contours.
+  - M_Orb : orbe du Tireur (ABSPlayOrb ; paramètres Color, Intensity), énergie additive au cœur clair.
+Rapport : unreal/BestSlayer/Saved/play_materials.json.
+"""
+import json
+import os
+
+import unreal
+
+ROOT = "/Game/BestSlayer/Materials/Play"
+PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+REPORT = os.path.join(PROJECT, "Saved", "play_materials.json")
+
+mel = unreal.MaterialEditingLibrary
+eal = unreal.EditorAssetLibrary
+tools = unreal.AssetToolsHelpers.get_asset_tools()
+report = {"materials": [], "errors": []}
+
+
+def fresh_material(name):
+    path = "{}/{}".format(ROOT, name)
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    return tools.create_asset(name, ROOT, unreal.Material, unreal.MaterialFactoryNew())
+
+
+def expr(mat, cls, x, y):
+    return mel.create_material_expression(mat, cls, x, y)
+
+
+def scalar(mat, name, value, x, y):
+    e = expr(mat, unreal.MaterialExpressionScalarParameter, x, y)
+    e.set_editor_property("parameter_name", name)
+    e.set_editor_property("default_value", value)
+    return e
+
+
+def vector(mat, name, color, x, y):
+    e = expr(mat, unreal.MaterialExpressionVectorParameter, x, y)
+    e.set_editor_property("parameter_name", name)
+    e.set_editor_property("default_value", color)
+    return e
+
+
+def custom(mat, desc, code, inputs, output_type, x, y):
+    """Nœud HLSL : inputs = [(nom, expression, sortie)]."""
+    e = expr(mat, unreal.MaterialExpressionCustom, x, y)
+    e.set_editor_property("description", desc)
+    e.set_editor_property("code", code)
+    e.set_editor_property("output_type", output_type)
+    pins = []
+    for name, _, _ in inputs:
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", name)
+        pins.append(ci)
+    e.set_editor_property("inputs", pins)
+    for name, src, out in inputs:
+        if not mel.connect_material_expressions(src, out, e, name):
+            report["errors"].append("{} : entrée {} non branchée".format(desc, name))
+    return e
+
+
+def finish(mat):
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat)
+    report["materials"].append(mat.get_path_name())
+
+
+F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
+F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+
+# Forme commune des zones (HLSL) : p dans [-1, 1]², bord cassé par plaques (bruit de valeur + secteurs angulaires
+# décalés), couronne optionnelle, remplissage depuis le centre. Renvoie (dedans, liseré, rempli).
+ZONE_SHAPE = r"""
+float2 p = UV * 2.0 - 1.0;
+float s = Seed * 97.0;
+float2 q = p * 3.2 + s;
+float2 i = floor(q);
+float2 f = frac(q);
+float2 u = f * f * (3.0 - 2.0 * f);
+float a = frac(sin(dot(i, float2(12.9898, 78.233))) * 43758.5453);
+float b = frac(sin(dot(i + float2(1, 0), float2(12.9898, 78.233))) * 43758.5453);
+float c = frac(sin(dot(i + float2(0, 1), float2(12.9898, 78.233))) * 43758.5453);
+float d = frac(sin(dot(i + float2(1, 1), float2(12.9898, 78.233))) * 43758.5453);
+float n = lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+float ang = atan2(p.y, p.x) + 3.14159265;
+float sector = floor(ang * 7.0 / 3.14159265 + s);
+float plate = frac(sin(sector * 91.7 + s) * 4375.85);
+float dist = (Shape > 0.5 && Shape < 1.5) ? max(abs(p.x) * 0.92, abs(p.y)) : length(p);
+float edge = 1.0 - 0.07 * n - 0.07 * plate;
+float outer = 1.0 - smoothstep(edge - 0.035, edge, dist);
+float inner = 1.0;
+if (Shape > 1.5)
+{
+    float ie = Inner * (1.0 + 0.06 * n + 0.05 * plate);
+    inner = smoothstep(ie - 0.035, ie, dist);
+}
+float inside = outer * inner;
+float rim = inside * (1.0 - smoothstep(0.0, 0.07, edge - dist));
+float front = Progress * (1.0 + 0.08 * (n - 0.5));
+float fill = inside * (1.0 - smoothstep(front - 0.05, front, dist / max(edge, 0.01)));
+"""
+
+
+def danger_zone():
+    mat = fresh_material("M_DangerZone")
+    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    uv = expr(mat, unreal.MaterialExpressionTextureCoordinate, -1200, 0)
+    color = vector(mat, "Color", unreal.LinearColor(1.0, 0.12, 0.08, 1.0), -1200, 150)
+    progress = scalar(mat, "Progress", 0.0, -1200, 300)
+    seed = scalar(mat, "Seed", 0.0, -1200, 400)
+    shape = scalar(mat, "Shape", 0.0, -1200, 500)
+    inner = scalar(mat, "Inner", 0.0, -1200, 600)
+    glow = scalar(mat, "Glow", 6.0, -1200, 700)
+    ins = [("UV", uv, ""), ("Progress", progress, ""), ("Seed", seed, ""), ("Shape", shape, ""), ("Inner", inner, "")]
+    em = custom(mat, "Zone : lumière", ZONE_SHAPE + r"""
+return Color.rgb * Glow * (0.10 * inside + 0.55 * fill + 1.6 * rim);
+""", ins + [("Color", color, ""), ("Glow", glow, "")], F3, -700, 100)
+    op = custom(mat, "Zone : opacité", ZONE_SHAPE + r"""
+return saturate(0.22 * inside + 0.45 * fill + 0.6 * rim);
+""", ins, F1, -700, 400)
+    base = custom(mat, "Zone : sol assombri", "return Color.rgb * 0.05;", [("Color", color, "")], F3, -700, -100)
+    mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    mel.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    finish(mat)
+
+
+def glow_surface(name, default_color, default_intensity, gain, core):
+    """Surface additive non éclairée : Color × Intensity × Gain, renforcée sur les contours (Fresnel). Le gameplay
+    pose Intensity (0 → 1 pour un télégraphe) ; Gain règle la force à l'écran."""
+    mat = fresh_material(name)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    color = vector(mat, "Color", default_color, -900, 0)
+    intensity = scalar(mat, "Intensity", default_intensity, -900, 200)
+    gain_p = scalar(mat, "Gain", gain, -900, 280)
+    fresnel = expr(mat, unreal.MaterialExpressionFresnel, -900, 350)
+    fresnel.set_editor_property("exponent", 2.5)
+    em = custom(mat, name + " : lumière", r"""
+return Color.rgb * Intensity * Gain * (%s + Rim);
+""" % ("0.9" if core else "0.25"), [("Color", color, ""), ("Intensity", intensity, ""), ("Gain", gain_p, ""),
+                                    ("Rim", fresnel, "")], F3, -500, 100)
+    mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    finish(mat)
+
+
+def main():
+    if not eal.does_directory_exist(ROOT):
+        eal.make_directory(ROOT)
+    for step in (danger_zone,
+                 lambda: glow_surface("M_TelegraphOverlay", unreal.LinearColor(1.0, 0.1, 0.05, 1.0), 0.0, 4.0, False),
+                 lambda: glow_surface("M_Orb", unreal.LinearColor(0.06, 0.87, 0.02, 1.0), 8.0, 1.0, True)):
+        try:
+            step()
+        except Exception as exc:  # le rapport garde l'erreur, les autres matériaux se font quand même
+            report["errors"].append(repr(exc))
+    os.makedirs(os.path.dirname(REPORT), exist_ok=True)
+    with open(REPORT, "w", encoding="utf-8") as f:
+        json.dump(report, f, ensure_ascii=False, indent=2)
+    unreal.log("Best Slayer : matériaux de la scène jouable -> " + REPORT)
+
+
+main()
