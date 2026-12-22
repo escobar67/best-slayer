@@ -383,7 +383,10 @@ void ABSArenaActor::BuildDecor()
 				// cornières aux quatre arêtes et couvercle : plus de boîtes nues (relecture du 2026-12-22)
 				for (int32 e = 0; e < 4; ++e)
 				{
-					const float Ex = (e % 2 == 0 ? -0.23f : 0.23f) * S.X, Ez = (e < 2 ? -0.23f : 0.23f) * S.Z;
+					// coin de la caisse tourné avec elle (lacet k * 4 − 6°, sens de Godot autour de Y)
+					const float E0 = (e % 2 == 0 ? -0.23f : 0.23f) * S.X, E1 = (e < 2 ? -0.23f : 0.23f) * S.Z;
+					const float Ra = FMath::DegreesToRadians(k * 4.f - 6.f);
+					const float Ex = E0 * FMath::Cos(Ra) + E1 * FMath::Sin(Ra), Ez = -E0 * FMath::Sin(Ra) + E1 * FMath::Cos(Ra);
 					Box(Rouille, FVector(Sx + Ex, Hh * 0.5f, Sz + Ez), FVector(0.07f, Hh + 0.01f, 0.07f), k * 4.f - 6.f);
 				}
 				Box(Rouille, FVector(Sx, Hh + 0.02f, Sz), FVector(S.X * 0.4f, 0.04f, S.Z * 0.4f), k * 4.f - 6.f);
@@ -570,7 +573,7 @@ void ABSArenaActor::BuildDecor()
 				Box(Rouille, FVector(X, 0.45f, Alcove - 2.3f), FVector(3.6f, 0.9f, 1.6f));
 				// volant sur le côté : disque épais et moyeu, lisible en silhouette depuis la cour
 				M[Acier].AddTube(W(FVector(X - 2.55f, 2.9f, Alcove - 2.1f)), W(FVector(X - 2.25f, 2.9f, Alcove - 2.1f)), 105.f, 20);
-				M[Rouille].AddTube(W(FVector(X - 2.65f, 2.9f, Alcove - 2.1f)), W(FVector(X - 1.9f, 2.9f, Alcove - 2.1f)), 18.f, 10);
+				M[Rouille].AddTube(W(FVector(X - 2.65f, 2.9f, Alcove - 2.1f)), W(FVector(X - 1.8f, 2.9f, Alcove - 2.1f)), 18.f, 10);
 				break;
 			case 1:   // chaudière couchée sur berceaux, trou d'homme, manomètre et cheminée
 				M[Rouille].AddTube(W(FVector(X - 2.6f, 2.0f, Alcove - 2.0f)), W(FVector(X + 2.6f, 2.0f, Alcove - 2.0f)), 130.f, 18);
@@ -581,7 +584,7 @@ void ABSArenaActor::BuildDecor()
 					M[Acier].AddTube(W(FVector(X + S * 2.6f, 2.0f, Alcove - 2.0f)), W(FVector(X + S * 2.72f, 2.0f, Alcove - 2.0f)), 118.f, 18);
 				}
 				M[Acier].AddTube(W(FVector(X, 2.0f, Alcove - 3.25f)), W(FVector(X, 2.0f, Alcove - 3.4f)), 38.f, 14);
-				M[Acier].AddTube(W(FVector(X + 0.9f, 3.2f, Alcove - 2.0f)), W(FVector(X + 0.9f, 3.6f, Alcove - 2.0f)), 7.f, 8);
+				M[Acier].AddTube(W(FVector(X + 0.9f, 2.9f, Alcove - 2.0f)), W(FVector(X + 0.9f, 3.6f, Alcove - 2.0f)), 7.f, 8);
 				M[Acier].AddTube(W(FVector(X + 0.9f, 3.65f, Alcove - 2.1f)), W(FVector(X + 0.9f, 3.65f, Alcove - 2.3f)), 20.f, 12);
 				M[Rouille].AddPrism(W(FVector(X - 1.6f, 3.2f, Alcove - 1.6f)), 34.f, 30.f, (WallTop - 3.6f) * 100.f, 12, 0.f);
 				break;
@@ -594,11 +597,11 @@ void ABSArenaActor::BuildDecor()
 				}
 				for (const float S : {-1.f, 1.f})
 				{
-					Box(Acier, FVector(X + 1.1f + S * 0.22f, 2.6f, Alcove - 3.75f), FVector(0.05f, 5.2f, 0.05f));
+					Box(Acier, FVector(X + 1.1f + S * 0.22f, 2.6f, Alcove - 3.15f), FVector(0.05f, 5.2f, 0.05f));
 				}
 				for (float Ry = 0.3f; Ry < 5.2f; Ry += 0.35f)
 				{
-					Box(Acier, FVector(X + 1.1f, Ry, Alcove - 3.75f), FVector(0.44f, 0.04f, 0.04f));
+					Box(Acier, FVector(X + 1.1f, Ry, Alcove - 3.15f), FVector(0.44f, 0.04f, 0.04f));
 				}
 				M[Acier].AddTube(W(FVector(X - 0.9f, 0.6f, Alcove - 3.45f)), W(FVector(X - 0.9f, 0.6f, Alcove - 3.75f)), 12.f, 8);
 				M[Rouille].AddTube(W(FVector(X - 0.9f, 0.6f, Alcove - 3.78f)), W(FVector(X - 0.9f, 0.6f, Alcove - 3.86f)), 26.f, 12);
@@ -620,15 +623,17 @@ void ABSArenaActor::BuildDecor()
 	}
 
 	// --- Forteresse au loin (propre à Unreal) : sans elle, le ciel restait vide au-dessus des créneaux (relecture du
-	// 2026-12-22, référence moodboard/arene-industrielle.png). Tours, flèches et cheminées en silhouettes sombres, hors de
+	// 2026-12-22, référence moodboard/arene-industrielle.png). Tours, flèches et cheminées en silhouettes sombres (seule la gueule des cheminées rougeoie : orange = feu), hors de
 	// la navigation et sans collision ; le brouillard de hauteur les fond dans la nuit.
 	for (int32 k = 0; k < Calib.BackdropTowers; ++k)
 	{
 		auto Hash = [k](float Salt) { return FMath::Frac(FMath::Sin((k + 1) * 12.9898f + Salt * 78.233f) * 43758.5453f); };
 		const float A = 2.f * PI * (k + 0.35f * Hash(1.f)) / Calib.BackdropTowers;
-		const float Dist = Half + 14.f + 16.f * Hash(2.f);
-		const FVector2D P(FMath::Cos(A) * Dist, FMath::Sin(A) * Dist);
 		const float Wd = 4.f + 4.f * Hash(3.f);
+		// sur un carré, pas un cercle : l'enceinte (alcôves comprises) est carrée, une tour ne tombe jamais dans un angle
+		const float Ring = Half + Alcove + 8.f + Wd * 0.71f + 14.f * Hash(2.f);
+		const float Dist = Ring / FMath::Max(FMath::Abs(FMath::Cos(A)), FMath::Abs(FMath::Sin(A)));
+		const FVector2D P(FMath::Cos(A) * Dist, FMath::Sin(A) * Dist);
 		const float H = 17.f + 16.f * Hash(4.f);
 		const float Yaw = 45.f * Hash(5.f);
 		const FVector Base = BSArenaSpace::GroundToUnreal(P);
@@ -648,13 +653,6 @@ void ABSArenaActor::BuildDecor()
 		// mâchicoulis en surplomb et flèche aiguë
 		M[PierreSombre].AddBox(Base + FVector(0, 0, H * 100.f + 40.f), FVector(Wd + 0.8f, Wd + 0.8f, 0.8f) * 50.f, Yaw);
 		M[PierreSombre].AddPrism(Base + FVector(0, 0, H * 100.f + 80.f), (Wd + 0.4f) * 71.f, 4.f, (6.f + 8.f * Hash(6.f)) * 100.f, 4, Yaw + 45.f);
-		// meurtrières éclairées de loin en loin : la forteresse est habitée
-		if (Hash(7.f) > 0.5f)
-		{
-			const FVector Out = FVector(Base.X, Base.Y, 0).GetSafeNormal();
-			M[Braise].AddBox(Base - Out * (Wd * 50.f + 2.f) + FVector(0, 0, H * 70.f), FVector(4.f, 18.f, 55.f),
-				FMath::RadiansToDegrees(FMath::Atan2(Out.Y, Out.X)));
-		}
 	}
 
 	// --- Tours d'angle (ferment les angles des arcades)
@@ -833,7 +831,7 @@ void ABSArenaActor::BuildLighting()
 				Fill.Color = Calib.BayFillColor;
 				Fill.Energy = 1.f;
 				Fill.RangeM = Calib.BayFillRangeM;
-				AddPointLight(TEXT("AppointArcade"), W(FVector(X, 2.2f, Alcove - 4.2f)), Fill, Calib.BayFillCd, false);
+				AddPointLight(TEXT("AppointArcade"), W(FVector(X, 2.4f, Alcove - 1.2f)), Fill, Calib.BayFillCd, false);
 			}
 			if (bFurnace)
 			{

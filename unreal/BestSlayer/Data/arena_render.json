@@ -38,7 +38,7 @@
 	"furnace_mouth_scale": 0.45,
 	"_bay_fill": "Appoint froid sans ombre devant chaque machine (arcades sans feu) : bay_fill_cd candelas (0 = aucun), portée, teinte. Débouche les noirs des fonds d'arcade et des flancs des socles ; teinte froide pour ne pas étendre l'orange hors du feu.",
 	"bay_fill_cd": 45.0,
-	"bay_fill_range_m": 10.0,
+	"bay_fill_range_m": 6.0,
 	"bay_fill_color": "#8CA0C4",
 	"_backdrop": "Silhouettes de la forteresse derrière les murs (tours à flèche, cheminées d'usine) : nombre (0 = aucune).",
 	"backdrop_towers": 14,
