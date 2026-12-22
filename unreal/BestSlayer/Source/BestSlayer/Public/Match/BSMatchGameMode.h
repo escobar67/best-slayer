@@ -32,6 +32,8 @@ public:
 	const FString& GetBossId() const { return BossId; }
 	/** Aucun héros demandé en ligne de commande ni dans l'adresse : le menu de départ s'ouvre. */
 	bool WantsMenu() const { return bMenu; }
+	/** Recharge la carte sur le menu de départ, avec le héros et le boss en cours présélectionnés. */
+	void BackToMenu();
 	/** Choix du menu, pour la prochaine relance. */
 	void Choose(const FString& Hero, const FString& Boss);
 	/** Recharge la carte avec les choix en cours. */
@@ -46,6 +48,7 @@ private:
 	void SpawnFill(const ABSArenaActor* Arena);
 
 	UPROPERTY(Transient) TObjectPtr<ABSMatchDirector> Director;
+	void Reload(bool bToMenu);
 	bool bMenu = true;
 	/** Sévère par défaut : le Fantassin ne porte pas encore les stats des cartes. */
 	FString HeroId = TEXT("severe");

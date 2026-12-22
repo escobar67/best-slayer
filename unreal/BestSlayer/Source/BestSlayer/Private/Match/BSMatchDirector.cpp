@@ -221,6 +221,12 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (!IsRunning() && (bHold || bFailed || !TryStart()))
 	{
+		if (!bHold && !bFailed && (WaitS += DeltaSeconds) > 8.f)
+		{
+			bFailed = true;
+			Failure = TEXT("le héros n'est pas prêt");
+			UE_LOG(LogBestSlayer, Error, TEXT("Partie : héros jamais prêt, voir les erreurs de lecture de son kit"));
+		}
 		return;
 	}
 	if (bFinished)

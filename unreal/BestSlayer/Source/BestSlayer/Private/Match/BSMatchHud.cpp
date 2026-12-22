@@ -361,7 +361,7 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 	{
 		const FText Streak = MatchText(FString::Printf(TEXT("Série %d"), State.GetStreak()));
 		const FSlateFontInfo StreakF = Readable(TitleFont, 28.f, S, S);
-		Text(Out, Layer, Geo, FVector2f(Right - Measure(Streak, StreakF).X, 60.f * S), Streak, StreakF, WithAlpha(Palette::Copper, A));
+		Text(Out, Layer, Geo, FVector2f(Right - Measure(Streak, StreakF).X, 60.f * S), Streak, StreakF, WithAlpha(Palette::Gold, A));
 	}
 
 	if (BossBar.IsRevealed() && Boss.IsValid())
@@ -732,13 +732,27 @@ int32 UBSMatchHudWidget::PaintChoice(const FGeometry& Geo, FSlateWindowElementLi
 		}
 		Y += Size.Y + 14.f * S;
 	};
-	Row(TEXT("Héros"), BSMatchPlay::HeroName(PC->GetChosenHero()), HeroF, false);
-	Row(TEXT("Boss final"), BSMatchPlay::BossLabel(PC->GetChosenBoss()), BossF, true);
+	if (!PC->IsHalted())
+	{
+		Row(TEXT("Héros"), BSMatchPlay::HeroName(PC->GetChosenHero()), HeroF, false);
+		if (PC->GetChosenHero() == TEXT("fantassin"))
+		{
+			TextCentered(Out, Layer, Geo, Cx, Y - 10.f * S, MatchText(TEXT("Les cartes de stats n'agissent pas encore sur lui")), LabelF, WithAlpha(Palette::TextDim, A));
+			Y += 24.f * S;
+		}
+		Row(TEXT("Boss final"), BSMatchPlay::BossLabel(PC->GetChosenBoss()), BossF, true);
+	}
 	const bool bPad = OnPad();
 	FString Keys;
 	if (PC->IsAtStart()) { Keys = bPad ? TEXT("Start : jouer      Select : quitter") : TEXT("Entrée : jouer      Retour arrière : quitter"); }
-	else if (PC->IsHalted()) { Keys = bPad ? TEXT("Start : reprendre      Select : quitter") : TEXT("Échap : reprendre      Entrée : nouvelle partie      Retour arrière : quitter"); }
+	else if (PC->IsHalted()) { Keys = bPad ? TEXT("Start : reprendre      Croix haut : nouvelle partie      Select : quitter") : TEXT("Échap : reprendre      Entrée : nouvelle partie      Retour arrière : quitter"); }
 	else { Keys = bPad ? TEXT("Start : rejouer      Select : quitter") : TEXT("Entrée : rejouer      Retour arrière : quitter"); }
+	switch (PC->GetPendingConfirm())
+	{
+	case ABSMatchPlayerController::EConfirm::Quit: Keys = bPad ? TEXT("Encore Select pour quitter le jeu") : TEXT("Encore Retour arrière pour quitter le jeu"); break;
+	case ABSMatchPlayerController::EConfirm::NewGame: Keys = bPad ? TEXT("Encore Croix haut pour abandonner cette partie") : TEXT("Encore Entrée pour abandonner cette partie"); break;
+	default: break;
+	}
 	const float Pulse = 0.75f + 0.25f * FMath::Sin(Clock * 3.f);
 	TextCentered(Out, Layer, Geo, Cx, Y + 14.f * S, MatchText(Keys), Readable(NumberFont, 22.f, S, S), WithAlpha(Palette::Ivory, A * Pulse));
 	return Layer + 1;
@@ -753,8 +767,8 @@ int32 UBSMatchHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 	if (D && !D->GetFailure().IsEmpty())
 	{
 		TextCentered(OutDrawElements, Layer, AllottedGeometry, AllottedGeometry.GetLocalSize().X * 0.5f, 200.f * S,
-			MatchText(TEXT("La partie n'a pas pu démarrer : ") + D->GetFailure()), Readable(BodyFont, 24.f, S, S), Palette::HpLow);
-		return Layer + 1;
+			MatchText(FString(TEXT("La partie n'a pas pu démarrer : ")) + D->GetFailure()), Readable(BodyFont, 24.f, S, S), Palette::HpLow);
+		return PaintChoice(AllottedGeometry, OutDrawElements, Layer + 1, S, 300.f * S, 1.f);
 	}
 	const ABSMatchPlayerController* PC = Cast<ABSMatchPlayerController>(GetOwningPlayer());
 	if (PC && (PC->IsAtStart() || PC->IsHalted()))
