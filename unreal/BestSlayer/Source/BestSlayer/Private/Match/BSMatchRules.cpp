@@ -1,0 +1,272 @@
+// Règles pures d'une partie : portage de src/gameplay/match/match_math.gd, boss_rules.gd et wave_manager.gd (boss).
+
+#include "Match/BSMatchRules.h"
+
+#include "Hero/Common/BSFlatJson.h"
+#include "Progression/BSGameRng.h"
+#include "Progression/BSProgressionNum.h"
+
+#include <limits>
+
+namespace
+{
+	constexpr double MatchFar = std::numeric_limits<double>::max();
+
+	double MatchMinDist(const FVector2D& P, const TArray<FVector2D>& Points)
+	{
+		double Best = MatchFar;
+		for (const FVector2D& Q : Points)
+		{
+			Best = FMath::Min(Best, (P - Q).Size());
+		}
+		return Best;
+	}
+
+	/** Égalité à une marge relative près (is_equal_approx de Godot). */
+	bool MatchSame(double A, double B)
+	{
+		return A == B || FMath::Abs(A - B) < FMath::Max(1.0e-5 * FMath::Abs(A), 1.0e-5);
+	}
+
+	/** Lit un texte obligatoire. */
+	FString MatchText(const FBSFlatJson& Json, const FString& Key, TArray<FString>& Errors)
+	{
+		FString Out;
+		if (!Json.Text(Key, Out))
+		{
+			Errors.Add(FString(TEXT("arena_waves.json > ")) + Key);
+		}
+		return Out;
+	}
+}
+
+bool FBSMatchConfig::Load(const FBSFlatJson& ArenaWaves, const FString& ModeId, const FString& DifficultyId, TArray<FString>& OutErrors)
+{
+	const int32 ErrorsBefore = OutErrors.Num();
+	*this = FBSMatchConfig();
+	const FBSFlatReader R(ArenaWaves, TEXT("arena_waves.json"), OutErrors);
+
+	Mode.Id = ModeId.IsEmpty() ? MatchText(ArenaWaves, TEXT("default_mode"), OutErrors) : ModeId;
+	Difficulty = DifficultyId.IsEmpty() ? MatchText(ArenaWaves, TEXT("default_difficulty"), OutErrors) : DifficultyId;
+	const FString ModeKey = FString(TEXT("modes.")) + Mode.Id;
+	const FString DiffKey = FString(TEXT("difficulties.")) + Difficulty;
+	if (!ArenaWaves.HasObject(ModeKey))
+	{
+		OutErrors.Add(FString(TEXT("arena_waves.json > ")) + ModeKey);
+	}
+	if (!ArenaWaves.HasObject(DiffKey))
+	{
+		OutErrors.Add(FString(TEXT("arena_waves.json > ")) + DiffKey);
+	}
+	if (OutErrors.Num() > ErrorsBefore)
+	{
+		return false;
+	}
+	auto M = [&ModeKey](const TCHAR* Field) { return FBSFlatJson::Key(ModeKey, FString(Field)); };
+	Mode.Label = ArenaWaves.TextOr(M(TEXT("label")), Mode.Id);
+	Mode.FinalWave = R.Int(M(TEXT("final_wave")));
+	Mode.FinalBoss = MatchText(ArenaWaves, M(TEXT("final_boss")), OutErrors);
+	Mode.MidBossTimes = ArenaWaves.Numbers(M(TEXT("mid_boss_times")));
+	Mode.MidBossPool = ArenaWaves.Texts(M(TEXT("mid_boss_pool")));
+	Mode.MidBossHealth = ArenaWaves.Numbers(M(TEXT("mid_boss_health")));
+	Mode.MidBossDamageMult = ArenaWaves.Numbers(M(TEXT("mid_boss_damage_mult")));
+	for (const float W : ArenaWaves.Numbers(M(TEXT("mid_boss_after_waves"))))
+	{
+		Mode.MidBossAfterWaves.Add(FMath::RoundToInt(W));
+	}
+	Mode.FinalBossDeadline = R.Opt(M(TEXT("final_boss_deadline")), 0.f);
+	Mode.EnrageStart = R.Opt(M(TEXT("enrage_start")), 0.f);
+	// Un mode qui a une rage doit en donner la pente et le plafond
+	Mode.EnragePerMinute = Mode.EnrageStart > 0.f ? R.Num(M(TEXT("enrage_per_minute"))) : 0.f;
+	Mode.EnrageMax = Mode.EnrageStart > 0.f ? R.Num(M(TEXT("enrage_max"))) : 1.f;
+	Mode.HardCap = R.Opt(M(TEXT("hard_cap")), 0.f);
+
+	SoloRespawns = R.Int(DiffKey + TEXT(".respawns"));
+	RespawnDelay = R.Num(TEXT("respawn_delay"));
+	RespawnInvulnerability = R.Num(TEXT("respawn_invulnerability"));
+	CoopBase = R.Num(TEXT("coop_respawn.base"));
+	CoopPerMinute = R.Num(TEXT("coop_respawn.per_minute"));
+	CoopMax = R.Num(TEXT("coop_respawn.max"));
+	CoopDifficultyMult = R.Opt(FString(TEXT("coop_respawn.difficulty_mult.")) + Difficulty, 1.f);
+	bCoopAutoRespawn = R.OptBool(FString(TEXT("coop_respawn.auto_respawn.")) + Difficulty, true);
+	Revive.Time = R.Num(TEXT("revive.time"));
+	Revive.TimeGrowth = R.Num(TEXT("revive.time_growth"));
+	Revive.TimeMax = R.Num(TEXT("revive.time_max"));
+	Revive.Radius = R.Num(TEXT("revive.radius"));
+	Revive.Health = R.Num(TEXT("revive.health"));
+	Revive.Invuln = R.Num(TEXT("revive.invuln"));
+	Revive.HitPause = R.Num(TEXT("revive.hit_pause"));
+	Revive.PhaseLock = R.Num(TEXT("revive.phase_lock"));
+	ArenaHalfSize = R.Num(TEXT("arena_half_size"));
+	ArenaRadius = R.Opt(TEXT("arena_radius"), 0.f);
+	return OutErrors.Num() == ErrorsBefore;
+}
+
+namespace BSMatchRules
+{
+	int32 ToTicks(float Seconds)
+	{
+		return FMath::Max(FMath::RoundToInt(Seconds * static_cast<float>(TicksPerSecond)), 0);
+	}
+
+	int32 AdvanceRespawn(int32 RemainingTicks, bool bOfferOpen)
+	{
+		return bOfferOpen ? RemainingTicks : FMath::Max(RemainingTicks - 1, 0);
+	}
+
+	float CoopRespawnSeconds(float TMinutes, const FBSMatchConfig& Cfg)
+	{
+		if (!Cfg.bCoopAutoRespawn)
+		{
+			return -1.f;
+		}
+		return FMath::Min(Cfg.CoopBase + Cfg.CoopPerMinute * FMath::Max(TMinutes, 0.f), Cfg.CoopMax) * Cfg.CoopDifficultyMult;
+	}
+
+	int32 NextStreak(int32 Streak, double LastKill, double Now)
+	{
+		return Streak > 0 && !StreakExpired(LastKill, Now) ? Streak + 1 : 1;
+	}
+
+	bool StreakExpired(double LastKill, double Now)
+	{
+		return Now - LastKill > static_cast<double>(StreakGap);
+	}
+
+	float StreakDamageBonus(int32 Streak)
+	{
+		return FMath::Min(static_cast<float>(FMath::Max(Streak, 0) / 10) * 0.01f, 0.1f);
+	}
+
+	float EnrageMultiplier(double PaceClock, const FBSMatchModeRules& Mode)
+	{
+		if (Mode.EnrageStart <= 0.f || PaceClock < static_cast<double>(Mode.EnrageStart))
+		{
+			return 1.f;
+		}
+		const float Minutes = static_cast<float>((PaceClock - static_cast<double>(Mode.EnrageStart)) / 60.0);
+		return FMath::Min(1.f + Mode.EnragePerMinute * Minutes, Mode.EnrageMax);
+	}
+
+	EBSMatchOutcome ResolveTick(bool bFinalBossDead, bool bDefeatCondition)
+	{
+		if (bFinalBossDead)
+		{
+			return EBSMatchOutcome::Victory;
+		}
+		return bDefeatCondition ? EBSMatchOutcome::Defeat : EBSMatchOutcome::None;
+	}
+
+	TArray<FVector2D> RespawnCandidates(const FBSMatchConfig& Cfg)
+	{
+		// Marge de 3 m au bord : même grille que match_server.gd > safe_point
+		constexpr double Margin = 3.0;
+		const double H = static_cast<double>(Cfg.ArenaHalfSize) - Margin;
+		const double Steps[] = {-H, -H / 2.0, 0.0, H / 2.0, H};
+		TArray<FVector2D> Out;
+		for (const double X : Steps)
+		{
+			for (const double Z : Steps)
+			{
+				const FVector2D P(X, Z);
+				if (Cfg.ArenaRadius <= 0.f || P.Size() <= static_cast<double>(Cfg.ArenaRadius) - Margin)
+				{
+					Out.Add(P);
+				}
+			}
+		}
+		return Out;
+	}
+
+	int32 ChooseSafePoint(const TArray<FVector2D>& Candidates, const TArray<FVector2D>& Enemies,
+		const TArray<FVector2D>& Hazards, const TArray<FVector2D>& Allies)
+	{
+		int32 Best = -1;
+		double BestScore = MatchFar;
+		for (int32 i = 0; i < Candidates.Num(); ++i)
+		{
+			const FVector2D& P = Candidates[i];
+			if (MatchMinDist(P, Enemies) < static_cast<double>(SafeEnemyDist) || MatchMinDist(P, Hazards) < static_cast<double>(SafeHazardDist))
+			{
+				continue;
+			}
+			// Les candidats sont lus dans l'ordre : à égalité, le premier reste
+			const double Score = Allies.IsEmpty() ? P.Size() : MatchMinDist(P, Allies);
+			if (Best < 0 || (Score < BestScore && !MatchSame(Score, BestScore)))
+			{
+				BestScore = Score;
+				Best = i;
+			}
+		}
+		if (Best >= 0)
+		{
+			return Best;
+		}
+		double Farthest = -1.0;
+		for (int32 i = 0; i < Candidates.Num(); ++i)
+		{
+			const double D = MatchMinDist(Candidates[i], Enemies);
+			if (Best < 0 || (D > Farthest && !MatchSame(D, Farthest)))
+			{
+				Farthest = D;
+				Best = i;
+			}
+		}
+		return Best;
+	}
+
+	bool BossAfterWave(int32 Wave, int32 MidBossesDone, const FBSMatchModeRules& Mode)
+	{
+		return Wave >= Mode.FinalWave
+			|| (Mode.MidBossAfterWaves.IsValidIndex(MidBossesDone) && Wave >= Mode.MidBossAfterWaves[MidBossesDone]);
+	}
+
+	FString PickMidBoss(const TArray<FString>& Pool, const TArray<FString>& Used, FBSGameRng& Rng)
+	{
+		TArray<FString> Fresh;
+		for (const FString& Id : Pool)
+		{
+			if (!Used.Contains(Id))
+			{
+				Fresh.Add(Id);
+			}
+		}
+		if (Fresh.IsEmpty())
+		{
+			Fresh = Pool;
+		}
+		if (Fresh.IsEmpty())
+		{
+			return FString();
+		}
+		// L'ordre des données ne change pas le tirage
+		Fresh.Sort([](const FString& A, const FString& B) { return BSProgressionNum::Less(A, B); });
+		return Fresh[Rng.PickIndex(Fresh.Num())];
+	}
+
+	FBSMidBossPick MidBossSlot(int32 Index, const FBSMatchModeRules& Mode, const TArray<FString>& Used, FBSGameRng& Rng)
+	{
+		FBSMidBossPick Out;
+		Out.Id = PickMidBoss(Mode.MidBossPool, Used, Rng);
+		if (Mode.MidBossHealth.IsValidIndex(Index))
+		{
+			Out.Health = Mode.MidBossHealth[Index];
+		}
+		if (Mode.MidBossDamageMult.IsValidIndex(Index))
+		{
+			Out.DamageMult = Mode.MidBossDamageMult[Index];
+		}
+		return Out;
+	}
+
+	FString FinalBossFor(const FBSMatchModeRules& Mode, const TArray<FString>& FinalPool, uint64 MasterSeed)
+	{
+		if (Mode.FinalBoss != TEXT("random"))
+		{
+			return Mode.FinalBoss;
+		}
+		FBSGameRng Rng(FBSRngStreams::DeriveSeed(MasterSeed, TEXT("final_boss")));
+		const int32 Index = Rng.PickIndex(FinalPool.Num());
+		return FinalPool.IsValidIndex(Index) ? FinalPool[Index] : FString();
+	}
+}
