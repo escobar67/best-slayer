@@ -53,6 +53,14 @@ def vector(mat, name, color, x, y):
     return e
 
 
+def optional(target, prop, value):
+    """Réglage de confort : son absence dans une version du moteur ne doit pas coûter le matériau."""
+    try:
+        target.set_editor_property(prop, value())
+    except Exception as exc:  # noqa: BLE001
+        report["errors"].append("{} (facultatif) : {}".format(prop, exc))
+
+
 def custom(mat, desc, code, inputs, output_type, x, y):
     """Nœud HLSL : inputs = [(nom, expression, sortie)]."""
     e = expr(mat, unreal.MaterialExpressionCustom, x, y)
@@ -112,6 +120,8 @@ float reach = dist / max(edge, 0.01);
 float fill = inside * (1.0 - smoothstep(front - 0.05, front, reach));
 // Liseré qui avance avec le remplissage : il dit QUAND le coup tombe, sans noyer le sol sous un aplat
 float edgeFront = inside * step(0.01, Progress) * smoothstep(front - 0.07, front - 0.02, reach) * (1.0 - smoothstep(front - 0.02, front, reach));
+float3 facing = cross(ddx(Where), ddy(Where));
+float ground = smoothstep(0.5, 0.8, abs(facing.z) / max(length(facing), 0.000001));
 """
 
 
@@ -126,12 +136,15 @@ def danger_zone():
     shape = scalar(mat, "Shape", 0.0, -1200, 500)
     inner = scalar(mat, "Inner", 0.0, -1200, 600)
     glow = scalar(mat, "Glow", 6.0, -1200, 700)
-    ins = [("UV", uv, ""), ("Progress", progress, ""), ("Seed", seed, ""), ("Shape", shape, ""), ("Inner", inner, "")]
+    # Relief de la surface qui reçoit la zone : elle marque le sol et les dessus, jamais les flancs des murets et rambardes
+    where = expr(mat, unreal.MaterialExpressionWorldPosition, -1200, 800)
+    optional(where, "world_position_shader_offset", lambda: unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
+    ins = [("Where", where, ""), ("UV", uv, ""), ("Progress", progress, ""), ("Seed", seed, ""), ("Shape", shape, ""), ("Inner", inner, "")]
     em = custom(mat, "Zone : lumière", ZONE_SHAPE + r"""
-return Color.rgb * Glow * (0.03 * inside + 0.10 * fill + 0.7 * edgeFront + 1.4 * rim);
+return Color.rgb * Glow * ground * (0.03 * inside + 0.10 * fill + 0.7 * edgeFront + 1.4 * rim);
 """, ins + [("Color", color, ""), ("Glow", glow, "")], F3, -700, 100)
     op = custom(mat, "Zone : opacité", ZONE_SHAPE + r"""
-return saturate(0.10 * inside + 0.12 * fill + 0.4 * edgeFront + 0.6 * rim);
+return ground * saturate(0.10 * inside + 0.12 * fill + 0.4 * edgeFront + 0.6 * rim);
 """, ins, F1, -700, 400)
     base = custom(mat, "Zone : sol assombri", "return Color.rgb * 0.05;", [("Color", color, "")], F3, -700, -100)
     mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)

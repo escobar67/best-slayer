@@ -747,8 +747,7 @@ int32 UBSCombatHudWidget::PaintBossBar(const FGeometry& Geo, FSlateWindowElement
 	const float W = Tuning.BossBarWidthPx * S;
 	const float H = Tuning.BossBarHeightPx * S;
 	const float X0 = Cx - W * 0.5f;
-	const float StripTop = Top + NameSize.Y + 2.f * S;
-	const float Y0 = StripTop + 22.f * S;
+	const float StripTop = Top + NameSize.Y + 5.f * S;
 	const float Inset = 3.f * S;
 	const float InnerW = W - 2.f * Inset;
 	const FLinearColor Ivory = Palette::BossTrail;
@@ -764,6 +763,8 @@ int32 UBSCombatHudWidget::PaintBossBar(const FGeometry& Geo, FSlateWindowElement
 		Text(Out, Layer, Geo, FVector2f(X0 + H * 0.5f, StripTop), Phase, Strip, WithAlpha(Ivory, A), 1.5f * S);
 	}
 	const FText Pct = FText::FromString(FString::Printf(TEXT("%d %%"), BossBar.Percent()));
+	// Hauteur mesurée du texte : les losanges des marques de phase ne mordent plus dedans, quelle que soit la taille choisie
+	const float Y0 = StripTop + Measure(Pct, Strip).Y + 7.f * S;
 	Text(Out, Layer, Geo, FVector2f(X0 + W - H * 0.5f - Measure(Pct, Strip).X, StripTop), Pct, Strip, WithAlpha(Ivory, A), 1.5f * S);
 	Layer += 2;
 
@@ -872,7 +873,7 @@ int32 UBSCombatHudWidget::PaintBossBar(const FGeometry& Geo, FSlateWindowElement
 				WithAlpha(FMath::Lerp(Palette::BossFill, FLinearColor::White, 0.4f), Burst * A));
 		}
 	}
-	return PaintStagger(Geo, Out, Layer + 10, S, Base, A, Y0 + H + 10.f * S);
+	return PaintStagger(Geo, Out, Layer + 10, S, Base, A, Y0 + H + 14.f * S);
 }
 
 int32 UBSCombatHudWidget::PaintStagger(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A, float Top) const
