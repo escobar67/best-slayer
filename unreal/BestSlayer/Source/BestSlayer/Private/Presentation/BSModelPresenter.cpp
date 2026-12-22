@@ -21,6 +21,7 @@
 #include "Presentation/BSClipAnimInstance.h"
 #include "Presentation/BSClipRules.h"
 #include "Presentation/BSPresentationData.h"
+#include "Presentation/BSRosterPresenter.h"
 
 static_assert(static_cast<int32>(EBSEnemyPhase::Dead) == BSClipRules::EnemyDead, "BSClipRules::EEnemyPhase doit suivre EBSEnemyPhase");
 static_assert(static_cast<int32>(EBSBossState::Dead) == BSClipRules::BossDead, "BSClipRules::EBossState doit suivre EBSBossState");
@@ -131,6 +132,7 @@ void UBSModelPresenter::InitializeComponent()
 	}
 
 	Impacts = BSPresentation::LoadClipImpacts(Model->ClipsSidecar);
+	Loops = BSPresentation::LoadClipLoops(Model->ClipsSidecar);
 	ProbeClips(*Model);
 }
 
@@ -188,6 +190,33 @@ UAnimSequence* UBSModelPresenter::Clip(const FString& Name)
 	return Sequence;
 }
 
+FBSAnimClip UBSModelPresenter::ResolveClip(const FString& Asset)
+{
+	FBSAnimClip Found;
+	if (const UAnimSequence* Sequence = Clip(Asset))
+	{
+		Found.Clip = Asset;
+		Found.Length = Sequence->GetPlayLength();
+		Found.Impact = Impacts.FindRef(Asset);
+		Found.bLoop = Loops.Contains(Asset);
+	}
+	return Found;
+}
+
+void UBSModelPresenter::SetBodyLift(float LiftCm)
+{
+	const ACharacter* Character = Cast<ACharacter>(GetOwner());
+	if (USkeletalMeshComponent* SkMesh = Character ? Character->GetMesh() : nullptr)
+	{
+		SkMesh->SetRelativeLocation(MeshBaseLocation + FVector(0.f, 0.f, LiftCm));
+	}
+}
+
+bool UBSModelPresenter::ShowsKitProps() const
+{
+	return Roster && Roster->ShowsProps();
+}
+
 float UBSModelPresenter::ClipLength(const FString& Name)
 {
 	const UAnimSequence* Sequence = Clip(Name);
@@ -219,6 +248,12 @@ void UBSModelPresenter::BeginPlay()
 		SetComponentTickEnabled(false);
 		return;
 	}
+	if (UBSRosterPresenter::Drives(GetOwner()))
+	{
+		Roster = NewObject<UBSRosterPresenter>(this);
+		Roster->Start(*this);
+		return;
+	}
 	if ((bUseAnimators || CVarBSAnimators.GetValueOnGameThread() > 0) && CreateAnimators() && HeroAnimator)
 	{
 		if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()); Hero && Hero->Combat)
@@ -231,6 +266,11 @@ void UBSModelPresenter::BeginPlay()
 
 void UBSModelPresenter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (Roster)
+	{
+		Roster->Stop();
+		Roster = nullptr;
+	}
 	if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()); Hero && Hero->Combat && CombatHandle.IsValid())
 	{
 		Hero->Combat->OnCombatEvent.Remove(CombatHandle);
@@ -254,7 +294,11 @@ void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	{
 		return;
 	}
-	if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()))
+	if (Roster)
+	{
+		Roster->Advance(DeltaTime);
+	}
+	else if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()))
 	{
 		if (HeroAnimator)
 		{
@@ -569,17 +613,7 @@ namespace
 
 bool UBSModelPresenter::CreateAnimators()
 {
-	const BSAnimationData::FClipResolver Resolver = [this](const FString& Asset)
-	{
-		FBSAnimClip Found;
-		if (const UAnimSequence* Sequence = Clip(Asset))
-		{
-			Found.Clip = Asset;
-			Found.Length = Sequence->GetPlayLength();
-			Found.Impact = Impacts.FindRef(Asset);
-		}
-		return Found;
-	};
+	const BSAnimationData::FClipResolver Resolver = [this](const FString& Asset) { return ResolveClip(Asset); };
 	// Réglages relus à chaque nouvelle partie (JSON modifiés entre deux lancements dans l'éditeur)
 	static TWeakObjectPtr<const UWorld> CachedWorld;
 	if (CachedWorld.Get() != GetWorld())

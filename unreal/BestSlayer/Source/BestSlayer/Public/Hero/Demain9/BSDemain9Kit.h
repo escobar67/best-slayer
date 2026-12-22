@@ -316,6 +316,8 @@ public:
 
 	// --- Lecture (HUD, animation, tests) ---
 	const FBSHeroBody& GetBody() const { return Body; }
+	/** Coup en cours : ses phases (ticks) calent l'animation. */
+	const FBSAttackRunner& GetRunner() const { return Runner; }
 	FBSHeroBody& GetBody() { return Body; }
 	const FBSUltimateGauge& GetGauge() const { return Gauge; }
 	FBSUltimateGauge& GetGauge() { return Gauge; }

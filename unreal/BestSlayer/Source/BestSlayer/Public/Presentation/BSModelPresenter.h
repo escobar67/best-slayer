@@ -14,6 +14,7 @@ class ABSBossBase;
 class ABSHeroCharacter;
 class UAnimSequence;
 class UBSClipAnimInstance;
+class UBSRosterPresenter;
 struct FBSCombatEventData;
 struct FBSModelEntry;
 
@@ -57,6 +58,15 @@ public:
 	/** Cet ennemi vient d'être touché : sens du coup (monde, à plat) et coup lourd (critique ou renforcé). */
 	void NotifyStruck(const FVector& PushWorld, bool bHeavy);
 
+	/** Clip du modèle par son nom d'asset : durée, impact et boucle ; invalide s'il manque. */
+	FBSAnimClip ResolveClip(const FString& Asset);
+	void ApplyClipCommand(const FBSClipCommand& Command);
+	UBSClipAnimInstance* Anim() const;
+	/** Hauteur du corps au-dessus du sol (cm) : lévitation, sauts de l'ultime. */
+	void SetBodyLift(float LiftCm);
+	/** Vrai si les accessoires du kit (remparts, éclats) sont montrés par leurs vrais modèles. */
+	bool ShowsKitProps() const;
+
 	virtual void InitializeComponent() override;
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -71,6 +81,10 @@ private:
 	TSet<FString> Available;
 	/** Méta « impact » des coups du héros (fichier exporté avec le GLB). */
 	TMap<FString, float> Impacts;
+	TSet<FString> Loops;
+	/** Sévère, Demain-9 et Brèche : leur kit n'est pas celui du Fantassin, leurs clips non plus. */
+	UPROPERTY(Transient)
+	TObjectPtr<UBSRosterPresenter> Roster;
 
 	bool bHasModel = false;
 	FString Playing;
@@ -82,7 +96,6 @@ private:
 	bool bDeathPlayed = false;
 	FDelegateHandle CombatHandle;
 
-	UBSClipAnimInstance* Anim() const;
 	UAnimSequence* Clip(const FString& Name);
 	/** Joue Name (nom du jeu) ; faux s'il manque. */
 	bool Play(const FString& Name, bool bLoop, float Rate = 1.f, float StartTime = 0.f, bool bRestart = false, float BlendS = -1.f);
@@ -111,7 +124,6 @@ private:
 	float SpinElapsed = -1.f;
 
 	bool CreateAnimators();
-	void ApplyClipCommand(const FBSClipCommand& Command);
 	void HandleCombatEventAnimator(const FBSCombatEventData& Event);
 	void TickHeroAnimator(ABSHeroCharacter* Hero, float Dt);
 	void TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt);

@@ -4,6 +4,8 @@ Private/Presentation/BSClipRules.cpp
 Private/Animation/BSAnimTypes.cpp
 Private/Animation/BSCrowdVariety.cpp
 Private/Animation/BSHeroAnimator.cpp
+Private/Animation/BSRosterAnimator.cpp
 Private/Animation/BSEnemyAnimator.cpp
 Private/Animation/BSBossAnimator.cpp
 Private/Tests/BSAnimatorTest.cpp
+Private/Tests/BSRosterAnimatorTest.cpp

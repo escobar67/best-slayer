@@ -4,6 +4,7 @@
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Misc/Paths.h"
+#include "Presentation/BSPresentationData.h"
 
 namespace
 {
@@ -270,6 +271,77 @@ TArray<TPair<FName, float>> BSAnimationData::LoadHeroFlinchBones(const FString& 
 		}
 	}
 	return Bones;
+}
+
+bool BSAnimationData::LoadRoster(const FBSRosterClipTable& Table, const FString& DataDir, FName HeroId, const FClipResolver& Resolver,
+	FBSRosterAnimConfig& Out, FBSRosterCastLift& OutLift, TArray<FString>& OutErrors)
+{
+	const int32 ErrorsBefore = OutErrors.Num();
+	for (int32 I = 0; I < static_cast<int32>(EBSRosterAnim::Count); ++I)
+	{
+		const EBSRosterAnim Anim = static_cast<EBSRosterAnim>(I);
+		const FString Key(ANSI_TO_TCHAR(BSRosterAnim::Key(Anim)));
+		if (const FString* Asset = Table.Clips.Find(Key))
+		{
+			// La boucle vient du fichier exporté avec le modèle (Resolver)
+			Out.Clips[I] = Resolver ? Resolver(*Asset) : FBSAnimClip();
+			if (!Out.Clips[I].IsValid())
+			{
+				OutErrors.Add(FString::Printf(TEXT("%s : clip « %s » (%s) introuvable dans le modèle"), *HeroId.ToString(), **Asset, *Key));
+			}
+		}
+		if (const float* Seconds = Table.Holds.Find(Key))
+		{
+			Out.SetHold(Anim, *Seconds);
+		}
+	}
+	Out.RunSpeedRefMS = Table.RunSpeedRefMS;
+
+	const TSharedPtr<FJsonObject> Hero = FBSGameDataLoader::ReadJsonFile(DataDir / TEXT("heroes") / (HeroId.ToString() + TEXT(".json")), OutErrors);
+	const auto ReadHold = [&Out](const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, EBSRosterAnim Anim)
+	{
+		float Seconds = Out.Hold(Anim);
+		AnimJsonNum(Obj, Key, Seconds);
+		Out.SetHold(Anim, Seconds);
+	};
+	if (const TSharedPtr<FJsonObject> Kit = AnimJsonChild(AnimJsonChild(Hero, TEXT("poses")), TEXT("kit")))
+	{
+		ReadHold(Kit, TEXT("skill_hold_s"), EBSRosterAnim::Skill);
+		ReadHold(Kit, TEXT("skill_hold_s"), EBSRosterAnim::SkillAlt);
+		ReadHold(Kit, TEXT("ultimate_hold_s"), EBSRosterAnim::Ultimate);
+		ReadHold(Kit, TEXT("hit_hold_s"), EBSRosterAnim::Hit);
+		ReadHold(Kit, TEXT("hit_heavy_hold_s"), EBSRosterAnim::HitHeavy);
+		AnimJsonNum(Kit, TEXT("lead_s"), Out.LeadS);
+		AnimJsonNum(Kit, TEXT("heavy_knockback"), Out.HeavyKnockback);
+		AnimJsonNum(Kit, TEXT("land_min_fall_speed"), Out.LandMinFallSpeed);
+		AnimJsonNum(Kit, TEXT("land_lock_moving_s"), Out.LandLockMovingS);
+		AnimJsonBool(Kit, TEXT("tail_cancel"), Out.bTailCancel);
+		AnimJsonNum(Kit, TEXT("flinch_deg"), Out.FlinchDeg);
+		AnimJsonNum(Kit, TEXT("flinch_rise_s"), Out.FlinchRiseS);
+		AnimJsonNum(Kit, TEXT("flinch_decay_s"), Out.FlinchDecayS);
+		AnimJsonNum(Kit, TEXT("side_share"), Out.SideShare);
+	}
+	if (const TSharedPtr<FJsonObject> Ultimate = AnimJsonChild(Hero, TEXT("ultimate")))
+	{
+		ReadHold(Ultimate, TEXT("windup"), EBSRosterAnim::UltWindup);
+		ReadHold(Ultimate, TEXT("step_interval"), EBSRosterAnim::UltStep);
+		AnimJsonNum(Ultimate, TEXT("hover_height"), OutLift.HeightM);
+		AnimJsonNum(Ultimate, TEXT("landing_time"), OutLift.LandingS);
+	}
+	if (const TSharedPtr<FJsonObject> AirCast = AnimJsonChild(AnimJsonChild(Hero, TEXT("levitation")), TEXT("air_cast")))
+	{
+		// Sévère : sort aérien tenu le temps du vol, impact au tick d'impact du jeu (60 Hz)
+		float HoverTicks = 0.f;
+		float ImpactTick = -1.f;
+		AnimJsonNum(AirCast, TEXT("hover_ticks"), HoverTicks);
+		AnimJsonNum(AirCast, TEXT("impact_tick"), ImpactTick);
+		if (HoverTicks > 0.f)
+		{
+			Out.SetHold(EBSRosterAnim::Plunge, HoverTicks / 60.f);
+		}
+		Out.PlungeLeadS = ImpactTick / 60.f;
+	}
+	return OutErrors.Num() == ErrorsBefore;
 }
 
 bool BSAnimationData::LoadEnemy(const FString& AnimPath, const FString& DataDir, FName EnemyId, const FClipResolver& Resolver,

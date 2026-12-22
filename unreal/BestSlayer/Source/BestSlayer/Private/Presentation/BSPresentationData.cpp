@@ -18,6 +18,11 @@ FString FBSModelEntry::ClipObjectPath(const FString& Clip) const
 	return FString::Printf(TEXT("/Game/BestSlayer/Models/%s/Animations/%s.%s"), *Path, *Clip, *Clip);
 }
 
+FString FBSModelEntry::PartObjectPath(const FString& Part) const
+{
+	return FString::Printf(TEXT("/Game/BestSlayer/Models/%s/SM_%s.SM_%s"), *Path, *Part, *Part);
+}
+
 FString FBSPresentationData::DefaultPath()
 {
 	return FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/presentation.json"));
@@ -46,6 +51,53 @@ namespace
 	{
 		const TSharedPtr<FJsonObject>* Found = nullptr;
 		return (Obj.IsValid() && Obj->TryGetObjectField(Key, Found) && Found) ? *Found : nullptr;
+	}
+
+	void Strings(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, TArray<FString>& Out)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+		if (Obj.IsValid() && Obj->TryGetArrayField(Key, List) && List)
+		{
+			for (const TSharedPtr<FJsonValue>& V : *List)
+			{
+				FString S;
+				if (V.IsValid() && V->TryGetString(S))
+				{
+					Out.Add(S);
+				}
+			}
+		}
+	}
+
+	void ReadRosterClips(const TSharedPtr<FJsonObject>& Json, FBSRosterClipTable& Out)
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Json->Values)
+		{
+			FString Clip;
+			if (!Pair.Key.StartsWith(TEXT("_")) && !Pair.Key.EndsWith(TEXT("_from")) && Pair.Value.IsValid()
+				&& Pair.Value->Type == EJson::String && Pair.Value->TryGetString(Clip) && !Clip.IsEmpty())
+			{
+				Out.Clips.Add(Pair.Key, Clip);
+			}
+		}
+		TArray<FString> Combo;
+		Strings(Json, TEXT("combo"), Combo);
+		for (int32 I = 0; I < Combo.Num(); ++I)
+		{
+			Out.Clips.Add(FString::Printf(TEXT("attack_%d"), I + 1), Combo[I]);
+		}
+		Num(Json, TEXT("run_speed_ref_ms"), Out.RunSpeedRefMS);
+		if (const TSharedPtr<FJsonObject> Hold = Child(Json, TEXT("hold_s")))
+		{
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Hold->Values)
+			{
+				double Seconds = 0.0;
+				if (!Pair.Key.StartsWith(TEXT("_")) && Pair.Value.IsValid() && Pair.Value->TryGetNumber(Seconds))
+				{
+					Out.Holds.Add(Pair.Key, static_cast<float>(Seconds));
+				}
+			}
+		}
 	}
 
 	TSharedPtr<FJsonObject> ReadJson(const FString& Path)
@@ -97,6 +149,22 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 			{
 				Num(Body, TEXT("radius"), E.RadiusM);
 				Num(Body, TEXT("height"), E.HeightM);
+			}
+			Strings(*Obj, TEXT("parts"), E.Parts);
+			if (const TSharedPtr<FJsonObject> Roster = Child(*Obj, TEXT("hero_clips")))
+			{
+				ReadRosterClips(Roster, E.Roster);
+			}
+			if (const TSharedPtr<FJsonObject> PropsJson = Child(*Obj, TEXT("props")))
+			{
+				for (const TPair<FString, TSharedPtr<FJsonValue>>& P : PropsJson->Values)
+				{
+					FString Id;
+					if (!P.Key.StartsWith(TEXT("_")) && P.Value.IsValid() && P.Value->TryGetString(Id))
+					{
+						E.Props.Add(P.Key, FName(*Id));
+					}
+				}
 			}
 			if (const TSharedPtr<FJsonObject> Alias = Child(*Obj, TEXT("clip_alias")))
 			{
@@ -157,18 +225,7 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 		Str(H, TEXT("plunge_land"), C.PlungeLand);
 		Str(H, TEXT("hit"), C.Hit);
 		Str(H, TEXT("death"), C.Death);
-		const TArray<TSharedPtr<FJsonValue>>* Combo = nullptr;
-		if (H->TryGetArrayField(TEXT("combo"), Combo) && Combo)
-		{
-			for (const TSharedPtr<FJsonValue>& V : *Combo)
-			{
-				FString S;
-				if (V.IsValid() && V->TryGetString(S))
-				{
-					C.Combo.Add(S);
-				}
-			}
-		}
+		Strings(H, TEXT("combo"), C.Combo);
 		if (const TSharedPtr<FJsonObject> Hold = Child(H, TEXT("hold_s")))
 		{
 			Num(Hold, TEXT("dash"), C.HoldDash);
@@ -249,4 +306,27 @@ TMap<FString, float> BSPresentation::LoadClipImpacts(const FString& SidecarRelat
 		}
 	}
 	return Impacts;
+}
+
+TSet<FString> BSPresentation::LoadClipLoops(const FString& SidecarRelativePath)
+{
+	TSet<FString> Loops;
+	if (SidecarRelativePath.IsEmpty())
+	{
+		return Loops;
+	}
+	const TSharedPtr<FJsonObject> Root = ReadJson(FPaths::Combine(FPaths::ProjectDir(), SidecarRelativePath));
+	if (const TSharedPtr<FJsonObject> Clips = Child(Root, TEXT("clips")))
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Clips->Values)
+		{
+			const TSharedPtr<FJsonObject>* Clip = nullptr;
+			bool bLoop = false;
+			if (Pair.Value.IsValid() && Pair.Value->TryGetObject(Clip) && Clip && (*Clip)->TryGetBoolField(TEXT("loop"), bLoop) && bLoop)
+			{
+				Loops.Add(Pair.Key);
+			}
+		}
+	}
+	return Loops;
 }

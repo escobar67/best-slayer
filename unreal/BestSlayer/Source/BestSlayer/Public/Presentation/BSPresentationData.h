@@ -5,6 +5,15 @@
 
 class UCapsuleComponent;
 
+/** Clips d'un héros du roster (`models > <id> > hero_clips`) : clé de EBSRosterAnim → clip, durées tenues (s). */
+struct BESTSLAYER_API FBSRosterClipTable
+{
+	/** « combo » y devient attack_1 à attack_3 ; une pièce vide n'y est pas. */
+	TMap<FString, FString> Clips;
+	TMap<FString, float> Holds;
+	float RunSpeedRefMS = 6.5f;
+};
+
 /** Un modèle de la scène jouable (`Data/presentation.json > models > <id>`). */
 struct BESTSLAYER_API FBSModelEntry
 {
@@ -22,10 +31,17 @@ struct BESTSLAYER_API FBSModelEntry
 	FString ClipsSidecar;
 	/** Clips prêtés : nom voulu → clip existant. */
 	TMap<FString, FString> ClipAlias;
+	/** Héros du roster seulement (vide pour le Fantassin, qui a `hero_clips` à la racine). */
+	FBSRosterClipTable Roster;
+	/** Accessoires du modèle : rôle → id dans models. */
+	TMap<FString, FName> Props;
+	/** Accessoire fixe : noms de ses pièces (un StaticMesh chacune). */
+	TArray<FString> Parts;
 
 	/** Chemin d'objet du maillage, et d'un clip. */
 	FString MeshObjectPath() const;
 	FString ClipObjectPath(const FString& Clip) const;
+	FString PartObjectPath(const FString& Part) const;
 };
 
 /** Clips du héros (`presentation.json > hero_clips`). */
@@ -104,4 +120,6 @@ namespace BSPresentation
 
 	/** Méta « impact » (s) de chaque clip du fichier exporté avec le GLB ; vide s'il n'est pas là. */
 	BESTSLAYER_API TMap<FString, float> LoadClipImpacts(const FString& SidecarRelativePath);
+	/** Clips que le jeu Godot joue en boucle, d'après le même fichier. */
+	BESTSLAYER_API TSet<FString> LoadClipLoops(const FString& SidecarRelativePath);
 }

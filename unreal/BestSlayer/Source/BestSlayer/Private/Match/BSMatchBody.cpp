@@ -183,6 +183,8 @@ void UBSMatchBody::EndPool()
 void UBSMatchBody::DrawKit()
 {
 	const AActor* Body = GetOwner();
+	const UBSModelPresenter* Model = Body->FindComponentByClass<UBSModelPresenter>();
+	const bool bRealProps = Model && Model->ShowsKitProps();
 	if (const UBSSevereKitComponent* Severe = Body->FindComponentByClass<UBSSevereKitComponent>())
 	{
 		TArray<FBSSevereCrescentView> Crescents;
@@ -191,6 +193,15 @@ void UBSMatchBody::DrawKit()
 		{
 			// Lame en amande : de profil en vol, dressée autour d'elle à l'arrêt
 			const FVector Dir = C.Heading.IsNearlyZero() ? FVector::UpVector : C.Heading;
+			if (bRealProps)
+			{
+				// Le vrai éclat est montré par UBSRosterPresenter ; enflammé, il garde un cœur de braise
+				if (C.bBurning)
+				{
+					Next(static_cast<int32>(EForm::Sphere), C.Location, Dir.Rotation(), FVector(44.f, 5.f, 12.f) * C.Size, MatchEmber, 20.f);
+				}
+				continue;
+			}
 			Next(static_cast<int32>(EForm::Sphere), C.Location, Dir.Rotation(), FVector(58.f, 7.f, 20.f) * C.Size,
 				C.bBurning ? MatchEmber : FLinearColor(1.f, 0.55f, 0.22f), C.bBurning ? 20.f : 8.f);
 		}
@@ -231,7 +242,7 @@ void UBSMatchBody::DrawKit()
 	}
 	else if (const UBSBrecheComponent* Breche = Body->FindComponentByClass<UBSBrecheComponent>())
 	{
-		for (int32 Side = 0; Side < 2; ++Side)
+		for (int32 Side = 0; Side < 2 && !bRealProps; ++Side)
 		{
 			float Spin = 0.f;
 			bool bFlying = false;

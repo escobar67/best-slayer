@@ -4,6 +4,9 @@
 #include "Animation/BSBossAnimator.h"
 #include "Animation/BSEnemyAnimator.h"
 #include "Animation/BSHeroAnimator.h"
+#include "Animation/BSRosterAnimator.h"
+
+struct FBSRosterClipTable;
 
 /**
  * Lecture des réglages des animateurs (moteur seulement ; la logique, elle, est testée dans le cloud) :
@@ -24,6 +27,10 @@ namespace BSAnimationData
 		FBSHeroAnimConfig& Out, TArray<FString>& OutErrors);
 	/** Os du buste penchés par la réaction au coup, et part de l'angle de chacun (animation.json > flinch_bones). */
 	BESTSLAYER_API TArray<TPair<FName, float>> LoadHeroFlinchBones(const FString& AnimPath, FName HeroId);
+
+	/** Sévère, Demain-9, Brèche : clips de presentation.json, réglages de heroes/<id>.json (poses > kit, levitation, ultimate). */
+	BESTSLAYER_API bool LoadRoster(const FBSRosterClipTable& Table, const FString& DataDir, FName HeroId, const FClipResolver& Resolver,
+		FBSRosterAnimConfig& Out, FBSRosterCastLift& OutLift, TArray<FString>& OutErrors);
 
 	BESTSLAYER_API bool LoadEnemy(const FString& AnimPath, const FString& DataDir, FName EnemyId, const FClipResolver& Resolver,
 		FBSEnemyAnimConfig& Out, TArray<FString>& OutErrors);
