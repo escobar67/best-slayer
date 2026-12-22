@@ -14,6 +14,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Kismet/GameplayStatics.h"
 #include "Match/BSMatchBody.h"
 #include "Match/BSMatchBosses.h"
 #include "Match/BSMatchHeroRig.h"
@@ -32,6 +33,9 @@ namespace
 	constexpr int32 MatchPoiMark = -1;
 	constexpr int32 MatchRiftMark = -2;
 	constexpr int32 MatchStatEvery = 10;
+	/** Dernier coup de la partie au ralenti : vitesse du monde et durée réelle (s). */
+	constexpr float MatchEndSlow = 0.3f;
+	constexpr double MatchEndSlowS = 1.5;
 
 	const FLinearColor MatchSayGold = FLinearColor(FColor(255, 201, 60));
 	const FLinearColor MatchSayRift = FLinearColor(FColor(190, 140, 255));
@@ -232,6 +236,11 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	}
 	if (bFinished)
 	{
+		if (SlowUntil >= 0.0 && GetWorld()->GetRealTimeSeconds() >= SlowUntil)
+		{
+			SlowUntil = -1.0;
+			UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+		}
 		return;
 	}
 	FBSMatchWorldInput World;
@@ -670,7 +679,13 @@ void ABSMatchDirector::Finish()
 		Boss->CustomTimeDilation = 0.f;
 	}
 	BSWaveWorld::ClearHazards(GetWorld());
-	if (UBSMatchHeroRig* R = Rig.Get()) { R->SetInputLocked(true); }
+	if (UBSMatchHeroRig* R = Rig.Get())
+	{
+		R->SetInputLocked(true);
+		R->StartEndShot(Boss.Get());
+	}
+	UGameplayStatics::SetGlobalTimeDilation(this, MatchEndSlow);
+	SlowUntil = GetWorld()->GetRealTimeSeconds() + MatchEndSlowS;
 	if (UBSProgressionSubsystem* P = Progress.Get()) { P->EndRun(); }
 	for (const FMarkEntry& M : Marks)
 	{
@@ -807,7 +822,7 @@ bool ABSMatchDirector::Spend(int32 Slot, const TArray<FBSResourceAmount>& Costs)
 bool ABSMatchDirector::MaxHealthOf(int32 Slot, float& OutCurrent, float& OutBase) const
 {
 	const UBSMatchHeroRig* R = Rig.Get();
-	if (!R || !R->AcceptsStats() || BaseMaxHealth <= 0.f)
+	if (!R || !R->IsReady() || BaseMaxHealth <= 0.f)
 	{
 		return false;
 	}

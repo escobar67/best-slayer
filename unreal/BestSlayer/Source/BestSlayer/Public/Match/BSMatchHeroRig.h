@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Combat/BSCombatConfig.h"
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Data/BSGameDataTypes.h"
@@ -86,11 +87,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool IsDead() const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetHealth() const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetMaxHealth() const;
+	/** Multiplicateur des dégâts reçus par le Fantassin (son combat ne porte pas cette stat). */
+	float GetFantassinTakenMult() const { return FantassinStats.GetOr(TEXT("damage_taken_mult"), 1.f); }
 	/** Part de recharge restante (1 = vient de partir, 0 = prêt) ; −1 : ce héros n'a pas la capacité. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetDashCooldown() const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetSkillCooldown() const;
 	/** Jauge d'ultime (0 à 1) ; −1 : pas d'ultime. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetUltimate() const;
+	/** Plan de fin de partie : la caméra tourne lentement autour du héros, tournée d'abord vers Focus s'il existe. */
+	void StartEndShot(AActor* Focus);
 	/** Tangage de départ de la caméra (degrés). */
 	float GetStartPitchDeg() const { return CameraData.PitchDeg; }
 
@@ -107,8 +112,6 @@ public:
 	/** Remet le héros en jeu, centre de capsule en Location : protection (s) et part des PV max. */
 	void Respawn(const FVector& Location, float InvulnerabilityS, float HealthRatio);
 
-	/** Vrai si ce kit accepte des modificateurs de stat par nom (Sévère, Demain-9). */
-	bool AcceptsStats() const;
 	/** Reporte dans le kit ce que Progression a posé (niveaux, objets, mutateurs). */
 	void SyncStats(const FBSHeroStats& Wanted);
 	/** Modificateur posé par la partie (série, pacte, anomalie) ; faux si le kit ne sait pas le porter. */
@@ -128,6 +131,9 @@ private:
 	float DashFovKick() const;
 	void TickCamera(float Dt);
 	void HideNearCamera();
+	void TickEndShot();
+	void SeatFantassinStats();
+	void ApplyFantassinStats();
 	void HandleBrecheEvent(const FBSBrecheEventInfo& Info);
 	UFUNCTION() void HandleSevereEvent(const FBSSevereEventInfo& Info);
 	UFUNCTION() void HandleDemain9Event(const FBSDemain9EventInfo& Info);
@@ -151,11 +157,20 @@ private:
 	UPROPERTY() bool bOwnsCamera = false;
 
 	FBSCameraData CameraData;
-	/** Recul du combat de boss et cadrage rapproché : parts 0 à 1, lissées. */
 	/** Recul du combat de boss et boss entier dans le cadre. */
 	FBSBossCamera BossCamera;
 	bool bHidden = false;
 	bool bInputLocked = false;
+
+	bool bEndShot = false;
+	float EndShotS = 0.f;
+	double EndShotAt = 0.0;
+	TWeakObjectPtr<AActor> EndFocus;
+
+	/** Réglages lus au lancement et stats en cours du Fantassin, dont le combat ne prend que des réglages entiers. */
+	FBSCombatConfig FantassinBase;
+	FBSHeroStats FantassinStats;
+	bool bFantassinDirty = false;
 
 	int32 DamageDealt = 0;
 	float LastHealth = -1.f;

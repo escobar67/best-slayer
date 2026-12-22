@@ -18,9 +18,9 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Hero/Breche/BSBrecheComponent.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
-#include "Match/BSMatchHeroes.h"
 #include "Presentation/BSPresentationData.h"
 #include "Progression/BSItemCatalog.h"
 
@@ -380,14 +380,43 @@ void UBSMatchHeroRig::Respawn(const FVector& Location, float InvulnerabilityS, f
 		else if (UBSBrecheComponent* B = Breche.Get()) { B->ResetBreche(InvulnerabilityS, HealthRatio); }
 		else if (UBSHeroCombatComponent* F = Fantassin.Get()) 
 		{
-			F->ResetCombat(); // PV pleins : son combat n'accepte pas encore de part des PV
-			if (ABSMatchFantassin* Self = Cast<ABSMatchFantassin>(Hero)) { Self->Protect(InvulnerabilityS); }
+			F->ResetCombat(HealthRatio, InvulnerabilityS);
 		}
 	}
 	LastHealth = -1.f;
 }
 
-bool UBSMatchHeroRig::AcceptsStats() const { return Severe.IsValid() || Demain9.IsValid(); }
+void UBSMatchHeroRig::SeatFantassinStats()
+{
+	const UBSHeroCombatComponent* F = Fantassin.Get();
+	if (!F || FantassinStats.All().Num() > 0 || !F->IsConfigured())
+	{
+		return;
+	}
+	FBSFlatJson Json;
+	TArray<FString> Errors;
+	if (!BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), Json, Errors))
+	{
+		for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("Stats du Fantassin : %s"), *Error); }
+	}
+	FantassinBase = F->GetCombat().GetConfig();
+	FantassinStats.LoadCatalog(Json);
+	BSMatchPlay::SeatFantassin(FantassinStats, FantassinBase);
+}
+
+void UBSMatchHeroRig::ApplyFantassinStats()
+{
+	// Une fois par image au plus : retirer puis reposer un bonus de PV max ne doit rien coûter
+	UBSHeroCombatComponent* F = Fantassin.Get();
+	if (!F || !bFantassinDirty)
+	{
+		return;
+	}
+	bFantassinDirty = false;
+	const FBSCombatConfig Tuned = BSMatchPlay::TuneFantassin(FantassinBase, FantassinStats);
+	F->RetuneConfig(Tuned);
+	if (Body.IsValid()) { Body->GetCharacterMovement()->GravityScale = Tuned.GravityMultiplier; }
+}
 
 bool UBSMatchHeroRig::AddModifier(const FString& Stat, EBSStatLayer Layer, float Value, const FString& Source)
 {
@@ -399,22 +428,40 @@ bool UBSMatchHeroRig::AddModifier(const FString& Stat, EBSStatLayer Layer, float
 	{
 		return D->AddStatModifier(FName(*Stat), static_cast<EBSDemain9StatLayer>(static_cast<uint8>(Layer)), Value, FName(*Source));
 	}
-	return false;
+	if (UBSBrecheComponent* B = Breche.Get())
+	{
+		return B->AddStatModifier(Stat, Layer, Value, Source);
+	}
+	SeatFantassinStats();
+	const bool bKnown = FantassinStats.AddModifier(Stat, Layer, Value, Source);
+	bFantassinDirty |= bKnown;
+	return bKnown;
 }
 
 void UBSMatchHeroRig::RemoveModifiers(const FString& Source)
 {
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->RemoveStatSource(Source); }
 	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->RemoveAugmentSource(FName(*Source)); }
+	if (UBSBrecheComponent* B = Breche.Get()) { B->RemoveStatSource(Source); }
+	if (Fantassin.IsValid())
+	{
+		FantassinStats.RemoveSource(Source);
+		bFantassinDirty = true;
+	}
 }
 
 void UBSMatchHeroRig::SyncStats(const FBSHeroStats& Wanted)
 {
-	if (!AcceptsStats() || !IsReady())
+	if (!IsReady())
 	{
 		return;
 	}
-	const TArray<FBSMatchStatMod> Mods = BSMatchPlay::ModsOf(Wanted);
+	TArray<FBSMatchStatMod> Mods = BSMatchPlay::ModsOf(Wanted);
+	if (Breche.IsValid())
+	{
+		// Son kit lit lui-même les objets (TakeItem) : ne pas compter leurs stats deux fois
+		Mods.RemoveAll([](const FBSMatchStatMod& M) { return M.Source.StartsWith(TEXT("item:")); });
+	}
 	const FBSMatchStatPlan Plan = BSMatchPlay::PlanStats(Synced, Mods);
 	if (Plan.IsEmpty())
 	{
@@ -504,7 +551,8 @@ void UBSMatchHeroRig::TickCamera(float Dt)
 	const FVector At = Body->GetActorLocation();
 	const float FeetZ = static_cast<float>(At.Z) - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	BossCamera.Update(GetWorld(), At, FeetZ, Cam, Body->GetControlRotation().GetNormalized().Pitch, VerticalDeg, CameraData, Dt);
-	Boom->TargetArmLength = BossCamera.ArmLengthCm(CameraData) + CastArmCm;
+	const float EndPull = bEndShot ? 1.f + 0.45f * FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(EndShotS / 3.f, 0.f, 1.f), 2.f) : 1.f;
+	Boom->TargetArmLength = (BossCamera.ArmLengthCm(CameraData) + CastArmCm) * EndPull;
 	// Secousse et coup de caméra : cm dans le repère de l'image et roulis ; jamais figés par le gel d'image
 	const FVector Feedback = CameraFeedback(Cam->GetComponentRotation());
 	Cam->SetRelativeLocationAndRotation(FVector(0.f, Feedback.X, Feedback.Y), FRotator(BossCamera.GetTiltDeg(), 0.f, Feedback.Z));
@@ -525,6 +573,41 @@ void UBSMatchHeroRig::TickCamera(float Dt)
 	Cam->SetFieldOfView(FMath::RadiansToDegrees(2.f * FMath::Atan(FMath::Tan(Vertical * 0.5f) * Aspect)));
 }
 
+void UBSMatchHeroRig::StartEndShot(AActor* Focus)
+{
+	bEndShot = true;
+	EndShotS = 0.f;
+	EndShotAt = GetWorld()->GetRealTimeSeconds();
+	EndFocus = Focus;
+}
+
+void UBSMatchHeroRig::TickEndShot()
+{
+	AController* C = bEndShot && Body.IsValid() ? Body->GetController() : nullptr;
+	if (!C)
+	{
+		return;
+	}
+	// Temps réel : le ralenti de la fin ne ralentit pas la caméra
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	const float Real = FMath::Clamp(static_cast<float>(Now - EndShotAt), 0.f, 0.1f);
+	EndShotAt = Now;
+	EndShotS += Real;
+	FRotator View = C->GetControlRotation();
+	const AActor* Focus = EndFocus.Get();
+	if (Focus && EndShotS < 1.6f)
+	{
+		const float Yaw = (Focus->GetActorLocation() - Body->GetActorLocation()).Rotation().Yaw;
+		View.Yaw = FMath::RInterpTo(FRotator(0.f, View.Yaw, 0.f), FRotator(0.f, Yaw, 0.f), Real, 3.f).Yaw;
+	}
+	else
+	{
+		View.Yaw = FRotator::NormalizeAxis(View.Yaw + 5.f * Real);
+	}
+	View.Pitch = FMath::FInterpTo(FRotator::NormalizeAxis(View.Pitch), -14.f, Real, 1.2f);
+	C->SetControlRotation(View);
+}
+
 void UBSMatchHeroRig::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
@@ -534,6 +617,8 @@ void UBSMatchHeroRig::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 		HealthLost += LastHealth - Health;
 	}
 	LastHealth = Health;
+	ApplyFantassinStats();
+	TickEndShot();
 	if (bOwnsCamera)
 	{
 		TickCamera(DeltaTime);

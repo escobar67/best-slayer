@@ -16,7 +16,7 @@ class UInputMappingContext;
  * RB ou B dash, RT attaque, LT compétence, Y ultime, X interagir, croix pour l'étal, Start pour la pause.
  *
  * Pause : Échap ou P. Menu de départ et fin de partie partagent le même choix : gauche et droite pour le héros, haut et bas
- * pour le boss, Entrée (ou Start) pour jouer, Retour arrière deux fois pour quitter. En pause, Entrée
+ * pour le boss, Tab (ou LB) pour l'arène, Entrée (ou Start) pour jouer, Retour arrière deux fois pour quitter. En pause, Entrée
  * ou croix haut, deux fois, revient au menu de départ.
  */
 UCLASS()
@@ -40,6 +40,11 @@ public:
 	EConfirm GetPendingConfirm() const;
 	const FString& GetChosenHero() const { return ChosenHero; }
 	const FString& GetChosenBoss() const { return ChosenBoss; }
+	/** Arène choisie ; vide s'il n'y en a qu'une. */
+	const FString& GetChosenArena() const { return ChosenArena; }
+
+	/** Le pilote de contrôle tient le héros et la caméra : les commandes du joueur ne les touchent plus. */
+	void SetPiloted(bool bOn) { bPiloted = bOn; }
 
 	/** Relance la partie (console). */
 	UFUNCTION(Exec) void BSMatchRestart();
@@ -66,6 +71,7 @@ private:
 	/** Écran des cartes ouvert ou fermé : aucune touche tenue ne doit survivre au changement. */
 	UFUNCTION() void HandleOfferOpen(bool bOpen);
 	void OnBossBack(const FInputActionValue& Value);
+	void OnArena(const FInputActionValue& Value);
 	void OnPause(const FInputActionValue& Value);
 	void OnStart(const FInputActionValue& Value);
 	void OnQuit(const FInputActionValue& Value);
@@ -103,6 +109,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> RestartAction;
 
 	UPROPERTY(Transient) TObjectPtr<UInputAction> BossBackAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> ArenaAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> PauseAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> StartAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> QuitAction;
@@ -114,6 +121,8 @@ private:
 	bool bOfferBound = false;
 	FString ChosenHero;
 	FString ChosenBoss;
+	FString ChosenArena;
+	bool bPiloted = false;
 	FVector2D MoveValue = FVector2D::ZeroVector;
 	FVector2D StickLook = FVector2D::ZeroVector;
 	bool bGamepad = false;

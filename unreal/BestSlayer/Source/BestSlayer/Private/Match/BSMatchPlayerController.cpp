@@ -76,6 +76,7 @@ void ABSMatchPlayerController::BuildInput()
 	BuyThirdAction = MatchAction(this, TEXT("IA_MatchBuyThird"));
 	RestartAction = MatchAction(this, TEXT("IA_MatchRestart"));
 	BossBackAction = MatchAction(this, TEXT("IA_MatchBossBack"));
+	ArenaAction = MatchAction(this, TEXT("IA_MatchArena"));
 	PauseAction = MatchAction(this, TEXT("IA_MatchPause"));
 	StartAction = MatchAction(this, TEXT("IA_MatchStart"));
 	QuitAction = MatchAction(this, TEXT("IA_MatchQuit"));
@@ -114,12 +115,14 @@ void ABSMatchPlayerController::BuildInput()
 	Mapping->MapKey(BuyThirdAction, EKeys::Right);
 	Mapping->MapKey(BossBackAction, EKeys::Down);
 	Mapping->MapKey(BossBackAction, EKeys::Gamepad_DPad_Down);
+	Mapping->MapKey(ArenaAction, EKeys::Tab);
+	Mapping->MapKey(ArenaAction, EKeys::Gamepad_LeftShoulder);
 	Mapping->MapKey(PauseAction, EKeys::Escape);
 	Mapping->MapKey(PauseAction, EKeys::P);
 	Mapping->MapKey(StartAction, EKeys::Gamepad_Special_Right);
 	Mapping->MapKey(QuitAction, EKeys::BackSpace);
 	Mapping->MapKey(QuitAction, EKeys::Gamepad_Special_Left);
-	for (const TObjectPtr<UInputAction>& Action : {BuyFirstAction, BuySecondAction, BuyThirdAction, BossBackAction, PauseAction, StartAction, QuitAction, RestartAction})
+	for (const TObjectPtr<UInputAction>& Action : {BuyFirstAction, BuySecondAction, BuyThirdAction, BossBackAction, ArenaAction, PauseAction, StartAction, QuitAction, RestartAction})
 	{
 		Action->bTriggerWhenPaused = true;
 	}
@@ -152,6 +155,7 @@ void ABSMatchPlayerController::SetupInputComponent()
 	Input->BindAction(BuyThirdAction, ETriggerEvent::Started, this, &ABSMatchPlayerController::OnBuyThird);
 	Input->BindAction(RestartAction, ETriggerEvent::Started, this, &ABSMatchPlayerController::OnRestart);
 	Input->BindAction(BossBackAction, ETriggerEvent::Started, this, &ABSMatchPlayerController::OnBossBack);
+	Input->BindAction(ArenaAction, ETriggerEvent::Started, this, &ABSMatchPlayerController::OnArena);
 	Input->BindAction(PauseAction, ETriggerEvent::Started, this, &ABSMatchPlayerController::OnPause);
 	Input->BindAction(StartAction, ETriggerEvent::Started, this, &ABSMatchPlayerController::OnStart);
 	Input->BindAction(QuitAction, ETriggerEvent::Started, this, &ABSMatchPlayerController::OnQuit);
@@ -170,6 +174,7 @@ void ABSMatchPlayerController::BeginPlay()
 		ChosenHero = Mode->GetHeroId();
 		ChosenBoss = Mode->GetBossId();
 		bStartMenu = Mode->WantsMenu();
+		if (Mode->GetArenas().Num() > 1) { ChosenArena = Mode->GetArenaId(); }
 	}
 	bShowMouseCursor = false;
 	SetInputMode(FInputModeGameOnly());
@@ -295,6 +300,16 @@ void ABSMatchPlayerController::OnBossBack(const FInputActionValue& Value)
 	}
 }
 
+void ABSMatchPlayerController::OnArena(const FInputActionValue& Value)
+{
+	const ABSMatchGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ABSMatchGameMode>() : nullptr;
+	if (!bHalted && IsChoosing() && Mode && !ChosenArena.IsEmpty())
+	{
+		PlayTick();
+		ChosenArena = BSMatchPlay::Cycle(Mode->GetArenas(), ChosenArena, 1);
+	}
+}
+
 void ABSMatchPlayerController::OnPause(const FInputActionValue& Value)
 {
 	const ABSMatchDirector* D = FindDirector();
@@ -405,16 +420,17 @@ void ABSMatchPlayerController::Launch()
 	{
 		return;
 	}
-	if (bStartMenu && ChosenHero == Mode->GetHeroId() && D->GetFailure().IsEmpty())
+	const bool bSameArena = ChosenArena.IsEmpty() || ChosenArena == Mode->GetArenaId();
+	if (bStartMenu && bSameArena && ChosenHero == Mode->GetHeroId() && D->GetFailure().IsEmpty())
 	{
 		// Bon héros déjà en place : la partie démarre sans recharger la carte
 		bStartMenu = false;
-		Mode->Choose(ChosenHero, ChosenBoss);
+		Mode->Choose(ChosenHero, ChosenBoss, ChosenArena);
 		D->FinalBoss = ChosenBoss;
 		D->bHold = false;
 		return;
 	}
-	Mode->Choose(ChosenHero, ChosenBoss);
+	Mode->Choose(ChosenHero, ChosenBoss, ChosenArena);
 	Mode->BSMatchRestart();
 }
 
@@ -449,7 +465,7 @@ void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 		AddLook(StickLook.X * DegS * DeltaTime, StickLook.Y * DegS * DeltaTime);
 	}
 	UBSMatchHeroRig* R = Rig();
-	if (!R)
+	if (!R || bPiloted)
 	{
 		return;
 	}

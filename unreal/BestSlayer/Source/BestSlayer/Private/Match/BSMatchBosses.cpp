@@ -90,6 +90,20 @@ void ABSMatchRecycleur::BeginPlay()
 	OnBossHealthChanged.Broadcast(Health, MaxHealth);
 }
 
+ABSMatchAstrarique::ABSMatchAstrarique()
+{
+	Model = MatchBossModel(*this, TEXT("astrarique"));
+	ZoneDecals = CreateDefaultSubobject<UBSDangerZoneDecals>(TEXT("ZoneDecals"));
+	Stand = MatchBossStand(*this, TEXT("astrarique"));
+}
+
+void ABSMatchAstrarique::BeginPlay()
+{
+	Super::BeginPlay();
+	Health = MaxHealth = MatchSlotHealth(Stand, MaxHealth);
+	OnBossHealthChanged.Broadcast(Health, MaxHealth);
+}
+
 void ABSMatchEgg::BeginPlay()
 {
 	Super::BeginPlay();
@@ -122,10 +136,6 @@ UClass* BSMatchBosses::ClassFor(const FString& BossId)
 	if (BossId == TEXT("contremaitre")) { return ABSMatchContremaitre::StaticClass(); }
 	if (BossId == TEXT("mere_crachat")) { return ABSMatchCrapaud::StaticClass(); }
 	if (BossId == TEXT("grand_recycleur")) { return ABSMatchRecycleur::StaticClass(); }
-	if (BossId == TEXT("astrarique"))
-	{
-		// Boss d'une autre PR : présent dès qu'elle est fusionnée, sans dépendance à la compilation
-		return FindObject<UClass>(nullptr, TEXT("/Script/BestSlayer.BSAstrarique"));
-	}
+	if (BossId == TEXT("astrarique")) { return ABSMatchAstrarique::StaticClass(); }
 	return nullptr;
 }

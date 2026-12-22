@@ -125,6 +125,44 @@ FBSMatchStatPlan BSMatchPlay::PlanStats(const TArray<FBSMatchStatMod>& Applied, 
 	return Plan;
 }
 
+void BSMatchPlay::SeatFantassin(FBSHeroStats& Stats, const FBSCombatConfig& Base)
+{
+	const auto Seat = [&Stats](const TCHAR* Name, float Value)
+	{
+		if (FBSStatValue* Stat = Stats.Find(Name)) { Stat->Def.Base = Value; }
+	};
+	Seat(TEXT("max_health"), Base.MaxHealth);
+	Seat(TEXT("armor"), Base.Armor);
+	Seat(TEXT("damage_mult"), Base.DamageMult);
+	Seat(TEXT("crit_chance"), Base.CritChance);
+	Seat(TEXT("crit_damage"), Base.CritDamage);
+	Seat(TEXT("attack_speed_mult"), Base.AttackSpeed);
+	Seat(TEXT("sword_reach_mult"), Base.SwordReachMult);
+	Seat(TEXT("knockback_resist"), Base.KnockbackResist);
+}
+
+FBSCombatConfig BSMatchPlay::TuneFantassin(const FBSCombatConfig& Base, const FBSHeroStats& Stats)
+{
+	FBSCombatConfig Out = Base;
+	Out.MaxHealth = Stats.GetOr(TEXT("max_health"), Base.MaxHealth);
+	Out.Armor = Stats.GetOr(TEXT("armor"), Base.Armor);
+	Out.DamageMult = Stats.GetOr(TEXT("damage_mult"), Base.DamageMult);
+	Out.CritChance = Stats.GetOr(TEXT("crit_chance"), Base.CritChance);
+	Out.CritDamage = Stats.GetOr(TEXT("crit_damage"), Base.CritDamage);
+	Out.AttackSpeed = Stats.GetOr(TEXT("attack_speed_mult"), Base.AttackSpeed);
+	Out.SwordReachMult = Stats.GetOr(TEXT("sword_reach_mult"), Base.SwordReachMult);
+	Out.KnockbackResist = Stats.GetOr(TEXT("knockback_resist"), Base.KnockbackResist);
+	Out.MoveSpeed = Base.MoveSpeed * Stats.GetOr(TEXT("move_speed_mult"), 1.f);
+	Out.DashCooldown = Base.DashCooldown * FMath::Max(Stats.GetOr(TEXT("dash_cooldown_mult"), 1.f), Base.DashCooldownMultFloor);
+	Out.DashSpeed = Base.DashSpeed * Stats.GetOr(TEXT("dash_speed_mult"), 1.f);
+	Out.JumpVelocity = Base.JumpVelocity * Stats.GetOr(TEXT("jump_velocity_mult"), 1.f);
+	Out.GravityMultiplier = Base.GravityMultiplier * Stats.GetOr(TEXT("gravity_mult"), 1.f);
+	const float Plunge = Stats.GetOr(TEXT("plunge_damage_mult"), 1.f);
+	Out.PlungeDamage = Base.PlungeDamage * Plunge;
+	Out.PlungeStabDamage = Base.PlungeStabDamage * Plunge;
+	return Out;
+}
+
 int32 BSMatchPlay::KillXp(double TypeXp, int32 XpMult, double XpScale)
 {
 	return FMath::Max(FMath::RoundToInt(static_cast<float>(TypeXp * FMath::Max(XpMult, 1) * XpScale)), 1);
@@ -154,7 +192,26 @@ TArray<FString> BSMatchPlay::Heroes()
 
 TArray<FString> BSMatchPlay::Bosses()
 {
-	return {TEXT(""), TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("grand_recycleur")};
+	return {TEXT(""), TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("grand_recycleur"), TEXT("astrarique")};
+}
+
+TArray<FString> BSMatchPlay::Arenas()
+{
+	return {TEXT("fonderie"), TEXT("radome")};
+}
+
+FString BSMatchPlay::ArenaMap(const FString& Id)
+{
+	if (Id == TEXT("fonderie")) { return TEXT("/Game/BestSlayer/Maps/L_Fonderie"); }
+	if (Id == TEXT("radome")) { return TEXT("/Game/BestSlayer/Maps/L_Radome"); }
+	return FString();
+}
+
+FString BSMatchPlay::ArenaName(const FString& Id)
+{
+	if (Id == TEXT("fonderie")) { return TEXT("La Fonderie"); }
+	if (Id == TEXT("radome")) { return TEXT("Le Radôme 12"); }
+	return Id;
 }
 
 FString BSMatchPlay::Cycle(const TArray<FString>& List, const FString& Id, int32 Step)
@@ -185,6 +242,7 @@ FString BSMatchPlay::BossLabel(const FString& Id)
 	if (Id == TEXT("contremaitre")) { return TEXT("Le Contremaître"); }
 	if (Id == TEXT("mere_crachat")) { return TEXT("La Mère-Crachat"); }
 	if (Id == TEXT("grand_recycleur")) { return TEXT("Le Grand Recycleur"); }
+	if (Id == TEXT("astrarique")) { return TEXT("L'Astrarique"); }
 	return Id;
 }
 

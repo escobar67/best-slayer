@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Bosses/Astrarique/BSAstrarique.h"
 #include "Bosses/BSCrapaud.h"
 #include "Bosses/BSCrapaudEgg.h"
 #include "Bosses/BSRecycleur.h"
@@ -51,6 +52,20 @@ class BESTSLAYER_API ABSMatchRecycleur : public ABSGrandRecycleur
 	GENERATED_BODY()
 public:
 	ABSMatchRecycleur();
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSModelPresenter> Model;
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSDangerZoneDecals> ZoneDecals;
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSMatchBody> Stand;
+
+protected:
+	virtual void BeginPlay() override;
+};
+
+UCLASS()
+class BESTSLAYER_API ABSMatchAstrarique : public ABSAstrarique
+{
+	GENERATED_BODY()
+public:
+	ABSMatchAstrarique();
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSModelPresenter> Model;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSDangerZoneDecals> ZoneDecals;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSMatchBody> Stand;

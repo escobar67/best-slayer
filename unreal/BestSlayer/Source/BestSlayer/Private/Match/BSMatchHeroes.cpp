@@ -30,11 +30,11 @@ ABSMatchFantassin::ABSMatchFantassin()
 	Rig = UBSMatchHeroRig::Build(*this, TEXT("fantassin"), false);
 }
 
-void ABSMatchFantassin::Protect(float Seconds) { ProtectedUntil = GetWorld()->GetTimeSeconds() + Seconds; }
-
 float ABSMatchFantassin::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 {
-	return GetWorld()->GetTimeSeconds() < ProtectedUntil ? 0.f : Super::ReceiveEnemyHit(Packet);
+	FBSEnemyHitPacket Scaled = Packet;
+	Scaled.Damage *= Rig ? Rig->GetFantassinTakenMult() : 1.f;
+	return Super::ReceiveEnemyHit(Scaled);
 }
 
 ABSMatchSevere::ABSMatchSevere()

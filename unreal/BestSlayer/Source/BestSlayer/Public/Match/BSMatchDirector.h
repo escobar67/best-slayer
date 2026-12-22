@@ -143,6 +143,8 @@ private:
 	/** Attente du héros au lancement ; au-delà de 8 s, l'écran d'échec s'affiche. */
 	float WaitS = 0.f;
 	bool bFinished = false;
+	/** Heure réelle (s) de la fin du ralenti qui suit le dernier coup. */
+	double SlowUntil = -1.0;
 
 	TWeakObjectPtr<UBSMatchHeroRig> Rig;
 	TWeakObjectPtr<UBSProgressionSubsystem> Progress;

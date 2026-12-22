@@ -94,3 +94,64 @@ BS_TEST(FBSMatchPlayTextsTest, "BestSlayer.Match.PlayTexts")
 	BS_TRUE("motif lisible", BSMatchPlay::ReasonText(TEXT("no_lives")) == FString(TEXT("Plus aucune vie")));
 	BS_PASS;
 }
+
+BS_TEST(FBSMatchPlayFantassinTest, "BestSlayer.Match.PlayFantassinStats")
+{
+	FBSCombatConfig Base;
+	Base.MaxHealth = 120.f;
+	Base.Armor = 10.f;
+	Base.MoveSpeed = 6.f;
+	Base.DashCooldown = 1.f;
+	Base.DashCooldownMultFloor = 0.4f;
+	Base.GravityMultiplier = 2.f;
+	Base.PlungeDamage = 20.f;
+	Base.PlungeStabDamage = 8.f;
+	FBSHeroStats Stats;
+	const auto Define = [&Stats](const TCHAR* Name, float Value, float Max, const TCHAR* Kind)
+	{
+		FBSStatDef Def;
+		Def.Name = Name;
+		Def.Base = Value;
+		Def.Min = 0.f;
+		Def.Max = Max;
+		Def.Kind = Kind;
+		Stats.Define(Def);
+	};
+	Define(TEXT("max_health"), 100.f, 1000.f, TEXT("normal"));
+	Define(TEXT("move_speed_mult"), 1.f, 2.5f, TEXT("normal"));
+	Define(TEXT("dash_cooldown_mult"), 1.f, 1e30f, TEXT("haste"));
+	Define(TEXT("plunge_damage_mult"), 1.f, 2.f, TEXT("normal"));
+	BSMatchPlay::SeatFantassin(Stats, Base);
+
+	const FBSCombatConfig Plain = BSMatchPlay::TuneFantassin(Base, Stats);
+	BS_NEAR("sans bonus : ses PV, pas ceux du catalogue", Plain.MaxHealth, 120.f, 1e-3f);
+	BS_NEAR("sans bonus : armure gardée même hors du catalogue", Plain.Armor, 10.f, 1e-4f);
+	BS_NEAR("sans bonus : vitesse", Plain.MoveSpeed, 6.f, 1e-4f);
+
+	Stats.AddModifier(TEXT("max_health"), EBSStatLayer::Flat, 30.f, TEXT("item:a"));
+	Stats.AddModifier(TEXT("move_speed_mult"), EBSStatLayer::Add, 0.1f, TEXT("item:a"));
+	Stats.AddModifier(TEXT("plunge_damage_mult"), EBSStatLayer::Add, 0.5f, TEXT("item:a"));
+	Stats.AddModifier(TEXT("dash_cooldown_mult"), EBSStatLayer::Mult, 0.35f, TEXT("item:b"));
+	const FBSCombatConfig Rich = BSMatchPlay::TuneFantassin(Base, Stats);
+	BS_NEAR("PV max", Rich.MaxHealth, 150.f, 1e-3f);
+	BS_NEAR("vitesse", Rich.MoveSpeed, 6.6f, 1e-3f);
+	BS_NEAR("estoc", Rich.PlungeDamage, 30.f, 1e-3f);
+	BS_NEAR("pointe de l'estoc", Rich.PlungeStabDamage, 12.f, 1e-3f);
+	BS_NEAR("recharge du dash au plancher", Rich.DashCooldown, 0.4f, 1e-3f);
+	BS_NEAR("gravité inchangée", Rich.GravityMultiplier, 2.f, 1e-4f);
+
+	Stats.RemoveSource(TEXT("item:a"));
+	BS_NEAR("objet retiré", BSMatchPlay::TuneFantassin(Base, Stats).MaxHealth, 120.f, 1e-3f);
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchPlayArenaTest, "BestSlayer.Match.PlayArenas")
+{
+	for (const FString& Id : BSMatchPlay::Arenas())
+	{
+		BS_FALSE("carte connue", BSMatchPlay::ArenaMap(Id).IsEmpty());
+		BS_FALSE("nom affichable", BSMatchPlay::ArenaName(Id) == Id);
+	}
+	BS_TRUE("arène inconnue : pas de carte", BSMatchPlay::ArenaMap(TEXT("autre")).IsEmpty());
+	BS_PASS;
+}

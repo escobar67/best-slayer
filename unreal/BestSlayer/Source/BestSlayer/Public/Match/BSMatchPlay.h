@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Combat/BSCombatConfig.h"
 #include "CoreMinimal.h"
 #include "Hero/Common/BSHeroStats.h"
 
@@ -37,6 +38,10 @@ namespace BSMatchPlay
 	/** Héros et boss finaux au choix, dans l'ordre du menu (boss vide : celui du mode). */
 	BESTSLAYER_API TArray<FString> Heroes();
 	BESTSLAYER_API TArray<FString> Bosses();
+	/** Arènes d'une partie complète, dans l'ordre du menu (identifiants d'arena_maps.json), et leur carte Unreal. */
+	BESTSLAYER_API TArray<FString> Arenas();
+	BESTSLAYER_API FString ArenaMap(const FString& Id);
+	BESTSLAYER_API FString ArenaName(const FString& Id);
 	/** Voisin de Id dans List, en boucle ; le premier si Id n'y est pas. */
 	BESTSLAYER_API FString Cycle(const TArray<FString>& List, const FString& Id, int32 Step);
 	/** Noms affichés ; boss vide : « Boss du mode ». */
@@ -52,6 +57,11 @@ namespace BSMatchPlay
 	 * retirée : retirer puis reposer un bonus de PV max ferait perdre des PV au passage.
 	 */
 	BESTSLAYER_API FBSMatchStatPlan PlanStats(const TArray<FBSMatchStatMod>& Applied, const TArray<FBSMatchStatMod>& Wanted);
+
+	/** Fait partir les stats du catalogue des valeurs du Fantassin (PV, armure, critique, portée…), avant tout bonus. */
+	BESTSLAYER_API void SeatFantassin(FBSHeroStats& Stats, const FBSCombatConfig& Base);
+	/** Réglages de combat du Fantassin avec ses stats (player.gd > stat). Stats doit être passé par SeatFantassin. */
+	BESTSLAYER_API FBSCombatConfig TuneFantassin(const FBSCombatConfig& Base, const FBSHeroStats& Stats);
 
 	/** XP d'un ennemi : valeur du type × Élite × palier de temps, au moins 1. Exemple : 2 × 8 × 1,5 → 24. */
 	BESTSLAYER_API int32 KillXp(double TypeXp, int32 XpMult, double XpScale);
