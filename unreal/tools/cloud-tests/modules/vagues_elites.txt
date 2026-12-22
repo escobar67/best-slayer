@@ -1,0 +1,14 @@
+# Module vagues_elites (BestSlayer.WavesFull.*, BestSlayer.Elites.*) : vagues complètes, portes et Élites en logique pure.
+# Références du vrai jeu Godot : Private/Tests/BSWaveGolden.h, régénéré par modules/vagues_elites.golden.gd.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Progression/BSGameRng.cpp
+Private/Waves/BSWaveTables.cpp
+Private/Waves/BSWaveCompose.cpp
+Private/Waves/BSWaveSchedule.cpp
+Private/Waves/BSWavePlacer.cpp
+Private/Waves/BSWavePortals.cpp
+Private/Waves/BSWaveFlow.cpp
+Private/Enemies/Elites/BSEliteRules.cpp
+Private/Tests/BSWaveGoldenTest.cpp
+Private/Tests/BSWaveFlowTest.cpp
+Private/Tests/BSEliteRulesTest.cpp
