@@ -83,7 +83,7 @@ function Run-Limited([string]$Exe, [string]$ArgLine, [double]$Seconds) {
 $Src = Join-Path $Root "unreal\BestSlayer\Source\BestSlayer"
 $Aside = Join-Path $Saved "ecartes"
 $Groupes = [ordered]@{
-    "partie complete (Match, moteur)" = @{ motif = "BSMatch(Body|Bosses|Director|GameMode|HeroRig|Heroes|Hud|Marker|Play|Shapes)"; fichiers = @("*\Match\BSMatch*", "*\Tests\BSMatchPlayTest.cpp"); garder = "^BSMatch(Run|State|Rules|Events)\." }
+    "partie complete (Match, moteur)" = @{ motif = "BSMatch(?!Run|State|Rules|Events|Test|Phase)[A-Z]"; fichiers = @("*\Match\BSMatch*", "*\Tests\BSMatchPlayTest.cpp"); garder = "^BSMatch(Run|State|Rules|Events)\." }
     "menus"      = @{ motif = "BSMenu"; fichiers = @("*\UI\Menus\*", "*\Tests\BSMenusTest.cpp"); garder = "" }
     "Radome"     = @{ motif = "BSRadome"; fichiers = @("*\Arena\Radome\*"); garder = "" }
     "Astrarique" = @{ motif = "BSAstrarique"; fichiers = @("*\Bosses\Astrarique\*", "*\Tests\BSAstrarique*"); garder = "" }
