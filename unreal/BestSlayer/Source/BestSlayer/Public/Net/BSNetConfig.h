@@ -1,0 +1,76 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class FBSFlatJson;
+
+/** Réglages du réseau, lus dans assets/data/net.json (seule source, partagée avec le jeu Godot). Unités : celles du JSON. */
+struct BESTSLAYER_API FBSNetConfig
+{
+	// Connexion
+	int32 Port = 0;
+	int32 MaxPlayers = 0;
+	float AuthTimeoutS = 0.f;
+	int32 AuthMessagesMax = 0;
+	int32 RefusalLingerMs = 0;
+	float ConnectTimeoutS = 0.f;
+	float ReadyTimeoutS = 0.f;
+	int32 LoadingTimeoutMs = 0;
+	int32 TimeoutMaxMs = 0;
+	// Reprise
+	float ReconnectGraceS = 0.f;
+	float RejoinTicketPeriodS = 0.f;
+	float ReconnectRetryS = 0.f;
+	// Instantanés
+	int32 SnapshotHz = 0;
+	int32 SnapshotHzFallback = 0;
+	float FallbackLoss = 0.f;
+	int32 FallbackRttMs = 0;
+	float FallbackAfterS = 0.f;
+	float FallbackHoldS = 0.f;
+	int32 HitsPerBatchMax = 0;
+	int32 HashResyncAfter = 0;
+	float ImageRequestCooldownS = 0.f;
+	int32 InterpDelayMs = 0;
+	float ReplicaSnapM = 0.f;
+	int32 RewindMaxMs = 0;
+	/** Bornes de quantification des positions (m, repère du protocole). */
+	FVector BoundsMin = FVector(-64.0, -16.0, -64.0);
+	FVector BoundsMax = FVector(64.0, 48.0, 64.0);
+	// Entrées
+	int32 InputFramesPerPacket = 0;
+	int32 InputPacketsPerSMax = 0;
+	int32 ReliablePerSMax = 0;
+	int32 InputStepBudgetMargin = 0;
+	int32 InputMaxLeadTicks = 0;
+	int32 JitterBufferTicks = 0;
+	// PvP
+	int32 PvpInterpDelayMs = 0;
+	int32 PvpRewindMaxMs = 0;
+	int32 PvpStateHz = 0;
+	int32 PvpPingMs = 0;
+	int32 PvpBreachNoticeTicks = 0;
+	TArray<FString> PvpBotHeroes;
+	// Prédiction
+	TArray<FString> PredictionHeroes;
+	float DeadzoneM = 0.f;
+	float SmoothMaxM = 0.f;
+	float KnockbackSmoothMaxM = 0.f;
+	float SmoothKeep = 0.f;
+	float BufferTarget = 0.f;
+	int32 PredictionJitterTicks = 0;
+	int32 HoldMaxTicks = 0;
+	int32 CatchupAbove = 0;
+	int32 UltGraceTicks = 0;
+	float DilationGain = 0.f;
+	float DilationMax = 0.f;
+
+	/** Ticks par seconde de la simulation de l'hôte (ADR-0015). */
+	static constexpr int32 TickHz = 60;
+	static constexpr float TickMs = 1000.f / 60.f;
+
+	/** Lit net.json aplati ; chaque clé absente ou valeur impossible est nommée dans Errors. Vrai si rien ne manque. */
+	bool Load(const FBSFlatJson& Json, TArray<FString>& Errors);
+	/** Secondes en ticks de l'hôte (arrondi au plus proche). */
+	static int32 Ticks(float Seconds);
+};
