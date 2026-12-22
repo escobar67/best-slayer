@@ -126,7 +126,6 @@ private:
 	void TickAgents(float Dt, bool bCrossings);
 	void TickShots(float Dt);
 	void StartAgents(bool bCrossings);
-	void FinishAgents();
 	void PlaceCamera(const FShot& Shot);
 	void Finish();
 };
