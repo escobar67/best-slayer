@@ -25,7 +25,8 @@ public:
 		Out.Lost = Hurt.Damage;
 		Out.Base = Hurt.RawDamage;
 		Out.HealthBefore = Hurt.HealthBefore;
-		Out.AttackerId = Hurt.SourceId;
+		// Un tir ennemi n'a pas d'auteur dans Godot (`projectile.gd`) : la carapace ne pique que la mêlée
+		Out.AttackerId = Hurt.bFromProjectile ? 0 : Hurt.SourceId;
 		Out.bSoft = Hurt.bSoft;
 		Effects->OnDamageTaken(Out);
 	}
