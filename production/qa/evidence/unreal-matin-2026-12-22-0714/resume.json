@@ -3,8 +3,9 @@
     "debut":  "2026-12-22-0714",
     "compilation":  "verte",
     "tests":  "450 verts, 14 avec avertissement, 0 en echec",
-    "materiaux":  "pas lances",
-    "partie":  "pas lancee",
+    "materiaux":  "setup_play_materials.py : code 0 ; setup_materials.py : code 0 ; setup_vfx_materials.py : code 0",
+    "partie":  "finie, code 0",
     "sonde":  "pas lancee",
-    "secondes":  77
+    "secondes":  446,
+    "effets":  "effets et animateurs actifs"
 }
