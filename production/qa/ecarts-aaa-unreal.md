@@ -58,7 +58,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
-| [B10](unreal-aaa-2026-12-22/4-boss.md) | Couloir du laser trois fois trop étroit | Crapaud | certain | oui | ouvert |
+| [B10](unreal-aaa-2026-12-22/4-boss.md) | Couloir du laser trois fois trop étroit | Effets | certain | oui | ouvert |
 | [B15](unreal-aaa-2026-12-22/4-boss.md) | Broyeurs du bord invisibles | Effets | certain | oui | ouvert |
 | [C02](unreal-aaa-2026-12-22/2-combat.md) | Ultime « Tempête dévorante » absent | Intégration | certain | oui | ouvert |
 | [C01](unreal-aaa-2026-12-22/2-combat.md) | Estoc chargé absent | Intégration | certain | oui | ouvert |
