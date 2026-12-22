@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Vfx/BSVfxTypes.h"
 
+class FBSVfxFlashGate;
+
 /** Nature d'une particule. Spark, Ember, Flare et Shard : lumière additive ; Dust : bouffée ; Chunk : débris solide. */
 enum class EBSVfxPart : uint8 { Spark, Ember, Flare, Dust, Chunk, Shard };
 
@@ -47,6 +49,8 @@ struct BESTSLAYER_API FBSVfxTongue
 	float Energy = 2.f;
 	float DelayS = 0.f;
 	FBSVfxRamp Ramp;
+	/** Marque d'une alerte (identifiant de sa zone) ; 0 = effet ordinaire. Une alerte n'est jamais évincée par un effet ordinaire. */
+	int32 Omen = 0;
 	float Age = 0.f;
 	int32 Seed = 0;
 };
@@ -108,6 +112,8 @@ struct BESTSLAYER_API FBSVfxSpike
 	/** Pierre éclairée par la scène au lieu d'une lumière. */
 	bool bSolid = false;
 	FLinearColor Color = FLinearColor(1.f, 1.f, 1.f);
+	/** Marque d'une alerte (identifiant de sa zone) ; 0 = effet ordinaire. Une alerte n'est jamais évincée par un effet ordinaire. */
+	int32 Omen = 0;
 	float Age = 0.f;
 	int32 Seed = 0;
 };
@@ -306,8 +312,10 @@ public:
 	FBSVfxBudget Budget;
 	/** Part des particules gardée (budget de lisibilité, distance) ; éclats, lames et zones ne sont jamais coupés. */
 	float Density = 1.f;
-	/** Force des éclats et des lumières brèves de l'effet en cours (mode photosensible : FBSVfxFlashGate). */
-	float FlashScale = 1.f;
+	/** Limite de flashs (mode photosensible), demandée au premier éclat de l'effet et gardée jusqu'à sa fin ; nul = aucune. */
+	FBSVfxFlashGate* FlashGate = nullptr;
+	/** Ouvre un nouvel effet : le prochain éclat demandera son accord à NowS. */
+	void OpenFlash(double NowS) { FlashNowS = NowS; bFlashAsked = false; }
 	/** Sol sous l'effet en cours (cm) : les débris y rebondissent. */
 	float FloorZ = -1.0e6f;
 
@@ -329,6 +337,8 @@ public:
 	/** Pulsation : gerbe des couches « on_burst » et sursaut de lumière. */
 	void KickZone(int32 Id);
 	void StopZone(int32 Id);
+	/** Éteint en 0,1 s les marques d'alerte de cette zone. */
+	void EndOmen(int32 Id);
 	void SetAnchor(int32 Id, const FVector& At, const FLinearColor& Color);
 	bool ClearAnchor(int32 Id, FVector& OutAt);
 	/** Avance la traîne Key jusqu'à At ; à appeler à chaque image tant que l'objet vole. */
@@ -361,6 +371,11 @@ public:
 	const TArray<FBSVfxAnchor>& GetAnchors() const { return Anchors; }
 
 private:
+	float TakeFlash();
+	double FlashNowS = 0.0;
+	float FlashScale = 1.f;
+	bool bFlashAsked = false;
+
 	struct FParticle
 	{
 		EBSVfxPart Kind = EBSVfxPart::Spark;

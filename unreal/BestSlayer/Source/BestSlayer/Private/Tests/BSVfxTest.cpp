@@ -217,6 +217,67 @@ BS_TEST(FBSVfxBudgetTest, "BestSlayer.Vfx.Sim.BudgetHolds")
 	BS_PASS;
 }
 
+BS_TEST(FBSVfxOmenTest, "BestSlayer.Vfx.Zone.WarningsSurviveBrawl")
+{
+	using namespace BSVfxRecipes;
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	for (const TCHAR* Damage : {TEXT("feu"), TEXT("foudre")})
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		auto Marks = [&S](int32 Id)
+		{
+			int32 N = 0;
+			for (const FBSVfxTongue& T : S.GetTongues()) { N += T.Omen == Id ? 1 : 0; }
+			for (const FBSVfxSpike& K : S.GetSpikes()) { N += K.Omen == Id ? 1 : 0; }
+			return N;
+		};
+		for (int32 Id = 1; Id <= 3; ++Id)
+		{
+			ZoneOmen(S, C, ZoneKindOf(C, Damage), FVector(500.0 * Id, 0, 0), 260.f, 0.6f, Id);
+		}
+		const int32 Before = Marks(1) + Marks(2) + Marks(3);
+		BS_TRUE("Bord dense", Marks(1) >= 12);
+		for (int32 N = 0; N < BSVfxTestKit::RecipeCount; ++N)
+		{
+			if (N != 48 && N != 49)
+			{
+				BSVfxTestKit::Play(N, S, C);
+			}
+		}
+		BS_EQ("Aucune marque évincée par la mêlée", Marks(1) + Marks(2) + Marks(3), Before);
+		S.EndOmen(2);
+		for (int32 I = 0; I < 12; ++I) { S.Step(1.f / 60.f); }
+		BS_EQ("La zone éteinte perd ses marques", Marks(2), 0);
+		BS_TRUE("Les autres restent", Marks(1) > 0 && Marks(3) > 0);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxFlashAskTest, "BestSlayer.Vfx.Sim.FlashAskedOncePerEffect")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSVfxSim S = BSVfxTestKit::Sim(C);
+	FBSVfxFlashGate G;
+	G.bPhotosensitive = true;
+	S.FlashGate = &G;
+	for (int32 I = 0; I < 20; ++I) { S.OpenFlash(0.01 * I); } // des événements sans éclat ne coûtent rien
+	FBSVfxLight L;
+	L.Energy = 1.f;
+	for (int32 I = 0; I < G.MaxPerS; ++I)
+	{
+		S.OpenFlash(0.3);
+		S.Add(L);
+		S.Add(L); // même effet : une seule demande
+	}
+	BS_TRUE("Les flashs du quota sont adoucis, pas perdus", S.GetLights().Last().Energy > 0.f && S.GetLights().Last().Energy < 1.f);
+	S.OpenFlash(0.35);
+	S.Add(L);
+	BS_NEAR("Le suivant est refusé", S.GetLights().Last().Energy, 0.f, 1e-6);
+	BS_PASS;
+}
+
 BS_TEST(FBSVfxWaveTest, "BestSlayer.Vfx.Wave.ShowsExactHitBand")
 {
 	FBSVfxConfig C;

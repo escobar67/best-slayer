@@ -136,6 +136,7 @@ void ABSVfxWorld::BeginPlay()
 		UE_LOG(LogBestSlayer, Warning, TEXT("Effets : %s"), *Error);
 	}
 	Sim.Budget = Config.Budget;
+	Sim.FlashGate = &FlashGate;
 
 	Dress(GlowMesh, BSVfxActor::GlowPath, BSVfxActor::GlowFallback);
 	Dress(DustMesh, BSVfxActor::DustPath, nullptr);
@@ -341,7 +342,7 @@ bool ABSVfxWorld::Begin(const FVector& At, float GroundZ, int32 Priority, float 
 	Eye(Camera);
 	const bool bFar = FVector::Dist(Camera, At) > static_cast<double>(Config.FarM) * BSVfxActor::CmPerMeter;
 	Sim.Density = Scale * (bFar ? 0.5f : 1.f);
-	Sim.FlashScale = FlashGate.Request(GetWorld()->GetTimeSeconds());
+	Sim.OpenFlash(GetWorld()->GetTimeSeconds());
 	Sim.FloorZ = GroundZ;
 	return true;
 }
@@ -498,7 +499,7 @@ void ABSVfxWorld::ZoneWarn(const AActor* Source, FName DamageType, const FVector
 	{
 		const FVector Ground = W->FloorUnder(Center);
 		W->Begin(Ground, static_cast<float>(Ground.Z), 1, WarnS); // un danger annoncé ne se coupe jamais
-		BSVfxRecipes::ZoneOmen(W->Sim, W->Config, BSVfxRecipes::ZoneKindOf(W->Config, DamageType.ToString()), Ground, RadiusCm, WarnS);
+		BSVfxRecipes::ZoneOmen(W->Sim, W->Config, BSVfxRecipes::ZoneKindOf(W->Config, DamageType.ToString()), Ground, RadiusCm, WarnS, BSVfxActor::ActorZone(Source));
 	}
 }
 
@@ -529,6 +530,7 @@ void ABSVfxWorld::ZoneEnd(const AActor* Source)
 {
 	if (ABSVfxWorld* W = Find(Source))
 	{
+		W->Sim.EndOmen(BSVfxActor::ActorZone(Source));
 		W->Sim.StopZone(BSVfxActor::ActorZone(Source));
 	}
 }
@@ -895,7 +897,7 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	Readability.Update(GetWorld()->GetTimeSeconds());
 	Sim.BeginFrame();
 	Sim.Density = 1.f;
-	Sim.FlashScale = 1.f;
+	Sim.OpenFlash(GetWorld()->GetTimeSeconds());
 	FeedOrbs(DeltaSeconds);
 	FeedHero();
 	Sim.Step(DeltaSeconds);

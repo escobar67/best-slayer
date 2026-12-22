@@ -1,5 +1,7 @@
 #include "Vfx/BSVfxSim.h"
 
+#include "Vfx/BSVfxFeedback.h"
+
 namespace BSVfxSimDetail
 {
 	using namespace BSVfxMath;
@@ -61,6 +63,78 @@ namespace BSVfxSimDetail
 			Items.RemoveAt(0); // le plus ancien, déjà presque éteint, laisse sa place
 		}
 		Items.Add(Item);
+	}
+
+	/** Comme AddCapped, mais une marque d'alerte ne laisse sa place qu'à une autre alerte : un danger annoncé reste lisible. */
+	template <typename T>
+	void AddKeepingOmens(TArray<T>& Items, const T& Item, int32 Cap)
+	{
+		if (Cap <= 0)
+		{
+			return;
+		}
+		if (Items.Num() >= Cap)
+		{
+			int32 Out = 0;
+			while (Out < Items.Num() && Items[Out].Omen != 0)
+			{
+				++Out;
+			}
+			if (Out == Items.Num())
+			{
+				if (Item.Omen == 0)
+				{
+					return;
+				}
+				Out = 0;
+			}
+			Items.RemoveAt(Out);
+		}
+		Items.Add(Item);
+	}
+}
+
+float FBSVfxSim::TakeFlash()
+{
+	if (!FlashGate)
+	{
+		return 1.f;
+	}
+	if (!bFlashAsked)
+	{
+		FlashScale = FlashGate->Request(FlashNowS);
+		bFlashAsked = true;
+	}
+	return FlashScale;
+}
+
+void FBSVfxSim::EndOmen(int32 Id)
+{
+	if (Id == 0)
+	{
+		return;
+	}
+	for (FBSVfxTongue& T : Tongues)
+	{
+		if (T.Omen == Id)
+		{
+			T.Life = T.Age < 0.f ? 0.f : FMath::Min(T.Life, T.Age + 0.1f);
+			T.Age = FMath::Max(T.Age, 0.f);
+		}
+	}
+	for (FBSVfxSpike& S : Spikes)
+	{
+		if (S.Omen == Id)
+		{
+			if (S.Age < 0.f)
+			{
+				S.Age = S.Rise + S.Hold + S.Fall; // pas encore sortie : elle ne sortira pas
+			}
+			else
+			{
+				S.Hold = FMath::Clamp(S.Age - S.Rise, 0.f, S.Hold);
+			}
+		}
 	}
 }
 
@@ -181,7 +255,7 @@ void FBSVfxSim::Burst(const FBSVfxBurst& Preset, const FBSVfxEmit& Emit, const F
 		P.Damp = Preset.Damp;
 		P.Grow0 = Preset.Grow0;
 		P.Grow1 = Preset.Grow1;
-		P.Alpha = Preset.Alpha * Emit.Alpha * (Preset.Kind == EBSVfxPart::Flare ? FlashScale : 1.f);
+		P.Alpha = Preset.Alpha * Emit.Alpha * (Preset.Kind == EBSVfxPart::Flare ? TakeFlash() : 1.f);
 		P.Floor = FloorZ;
 		P.Spin = 2.f * PI * Hash(Id, 5);
 		P.SpinRate = (Preset.Kind == EBSVfxPart::Chunk ? 14.f : 0.8f) * (Hash(Id, 8) * 2.f - 1.f);
@@ -217,7 +291,7 @@ void FBSVfxSim::Add(const FBSVfxTongue& T)
 	FBSVfxTongue N = T;
 	N.Age = -T.DelayS;
 	N.Seed = ++Serial;
-	BSVfxSimDetail::AddCapped(Tongues, N, Budget.Tongues);
+	BSVfxSimDetail::AddKeepingOmens(Tongues, N, Budget.Tongues);
 }
 
 void FBSVfxSim::Add(const FBSVfxBlade& B)
@@ -241,14 +315,17 @@ void FBSVfxSim::Add(const FBSVfxSpike& S)
 	FBSVfxSpike N = S;
 	N.Age = -S.DelayS;
 	N.Seed = ++Serial;
-	BSVfxSimDetail::AddCapped(Spikes, N, Budget.Spikes);
+	BSVfxSimDetail::AddKeepingOmens(Spikes, N, Budget.Spikes);
 }
 
 void FBSVfxSim::Add(const FBSVfxLight& L)
 {
 	FBSVfxLight N = L;
 	N.Age = -L.DelayS;
-	N.Energy *= FlashScale;
+	if (L.Rise < 0.15f && L.Life < 0.7f)
+	{
+		N.Energy *= TakeFlash(); // une montée lente n'est pas un flash
+	}
 	BSVfxSimDetail::AddCapped(Lights, N, Budget.Lights * 3); // l'acteur n'allume que les plus fortes
 }
 
@@ -613,7 +690,9 @@ void FBSVfxSim::EmitZone(FBSVfxZone& Z, float Dt)
 		{
 			return Z.At + Z.Dir * (Z.A * Flow * Hash(Id, 21)) + Side * (Z.B * 0.5f * (Hash(Id, 22) * 2.f - 1.f) * L.Ring1);
 		}
-		const float R = Z.A * FMath::Lerp(L.Ring0, L.Ring1, FMath::Sqrt(Hash(Id, 21)));
+		// Des flammes tiennent toujours le bord : la zone qui blesse ne paraît pas plus petite que son alerte
+		const bool bEdge = L.Mode == TEXT("flame") && Hash(Id, 27) < 0.65f;
+		const float R = Z.A * (bEdge ? FMath::Lerp(0.85f, 0.98f, Hash(Id, 21)) : FMath::Lerp(L.Ring0, L.Ring1, FMath::Sqrt(Hash(Id, 21))));
 		return Z.At + Yaw(FVector(1, 0, 0), 360.f * Hash(Id, 22)) * R;
 	};
 	for (int32 I = 0; I < Z.Kind.Layers.Num(); ++I)

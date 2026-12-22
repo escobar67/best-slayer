@@ -38,7 +38,8 @@ Reprendre dans chaque ligne les mêmes valeurs que l'appel `BP_*` voisin. Un imp
 
 Zones des Élites : rien à poser, l'acteur s'abonne seul à `ABSEliteZone::OnAnyZone`.
 
-Options : `ABSVfxWorld::SetPhotosensitive(this, bOn)` quand le réglage change. `FBSVfxHaptics` (vibrations) n'est encore
+Options : `ABSVfxWorld::SetPhotosensitive(this, bOn)` quand le réglage change et au début de la partie
+(aucun menu Unreal ne l'enregistre encore : le mode reste éteint d'ici là). `FBSVfxHaptics` (vibrations) n'est encore
 branché nulle part : il attend l'entrée manette du joueur.
 
 ## À ne pas doubler
