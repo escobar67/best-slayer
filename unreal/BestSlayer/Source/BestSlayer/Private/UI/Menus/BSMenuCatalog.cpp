@@ -157,7 +157,13 @@ namespace BSMenuCatalogDetail
 			C.Tag = Out.T(Files.Maps.TextOr(Path(Key, TEXT("time_key")), Id));
 			C.Art = MapArtPath(Files.MapArt, Id);
 			C.bLocked = !Allowed(Available.Maps, Id);
-			Out.Maps.Add(C);
+			// Les cartes jouables d'abord
+			int32 At = Out.Maps.Num();
+			while (!C.bLocked && At > 0 && Out.Maps[At - 1].bLocked)
+			{
+				--At;
+			}
+			Out.Maps.Insert(C, At);
 		}
 		if (Out.Maps.Num() == 0)
 		{
@@ -270,7 +276,7 @@ namespace BSMenuCatalogDetail
 		}
 	}
 
-	void BuildMeta(const FBSFlatJson& Meta, const FBSMenuFiles&, FBSMenuCatalog& Out)
+	void BuildMeta(const FBSFlatJson& Meta, const FBSMenuAvailability& Available, FBSMenuCatalog& Out)
 	{
 		Out.RankBase = Meta.NumberOr(TEXT("rank.base"), Out.RankBase);
 		Out.RankExponent = Meta.NumberOr(TEXT("rank.exponent"), Out.RankExponent);
@@ -279,6 +285,14 @@ namespace BSMenuCatalogDetail
 		for (int32 I = 0; I < N; ++I)
 		{
 			const FString Row = FBSFlatJson::Key(TEXT("objectives"), I);
+			// Un objectif impossible dans le contenu ouvert (vague trop lointaine, héros verrouillé) ne s'affiche pas
+			const FString Who = Meta.TextOr(Path(Row, TEXT("hero")), FString());
+			const bool bFar = Available.MaxWave > 0 && Meta.TextOr(Path(Row, TEXT("metric")), FString()) == FString(TEXT("wave"))
+				&& Meta.IntOr(Path(Row, TEXT("value")), 0) > Available.MaxWave;
+			if (bFar || (!Who.IsEmpty() && Available.Heroes.Num() > 0 && !Available.Heroes.Contains(Who)))
+			{
+				continue;
+			}
 			Out.Objectives.Add(FBSMenuObjective{Meta.TextOr(Path(Row, TEXT("id")), FString()), Meta.TextOr(Path(Row, TEXT("label")), FString()),
 				Meta.IntOr(Path(Row, TEXT("pm")), 0)});
 		}
@@ -402,6 +416,7 @@ FBSMenuAvailability BSMenuCatalog::MiniVersion(int32 FinalWave)
 	Mini.Label = TEXT("Mini-version");
 	Mini.Sub = FString::FromInt(FinalWave) + FString(TEXT(" vagues, 1 boss"));
 	A.ExtraModes.Add(Mini);
+	A.MaxWave = FinalWave;
 	// Pas encore réécrits : tutoriel, entraînement, parties en ligne
 	A.HiddenEntries.Add(TEXT("tutorial"));
 	A.HiddenEntries.Add(TEXT("practice"));
@@ -421,7 +436,7 @@ bool BSMenuCatalog::Build(const FBSMenuFiles& Files, const FBSMenuAvailability& 
 	BuildHeroes(Files, Available, Out, Errors);
 	BuildChoices(Files, Available, Out, Errors);
 	BuildEnd(Files.Hud, Out);
-	BuildMeta(Files.Meta, Files, Out);
+	BuildMeta(Files.Meta, Available, Out);
 	BuildCredits(Files.Credits, Out);
 	return Out.Heroes.Num() > 0 && Out.Texts.Num() > 0;
 }

@@ -153,6 +153,10 @@ ABSMenuHubActor::ABSMenuHubActor()
 	Decor = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Decor"));
 	Decor->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	SetRootComponent(Decor);
+	Veil = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Voile"));
+	Veil->SetupAttachment(Decor);
+	Veil->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Veil->SetCastShadow(false);
 }
 
 void ABSMenuHubActor::BuildMesh(UProceduralMeshComponent* Mesh, const TArray<FBSMenuHubFace>& Faces)
@@ -189,6 +193,23 @@ void ABSMenuHubActor::BeginPlay()
 	Super::BeginPlay();
 	const FBSMenuHubDecor Plan = BSMenuHubLayout::Build();
 	BuildMesh(Decor, Plan.Faces);
+	// Voile : disque vertical face au parvis. Sans la matière lumineuse du jeu, un disque opaque boucherait la porte
+	VeilGlow = Cast<UMaterialInstanceDynamic>(BSMenuHubActorDetail::Material(Veil, EBSMenuHubMat::Cold));
+	if (VeilGlow != nullptr && Plan.PortalRadius > 0.f)
+	{
+		constexpr int32 Sides = 48;
+		FBSArenaMeshBuilder Disc;
+		auto Rim = [&Plan](int32 I)
+		{
+			const double A = UE_DOUBLE_TWO_PI * static_cast<double>(I) / static_cast<double>(Sides);
+			return BSArenaSpace::ToUnreal(Plan.PortalCenter + FVector(FMath::Cos(A), FMath::Sin(A), 0.0) * Plan.PortalRadius);
+		};
+		for (int32 I = 0; I < Sides; ++I)
+		{
+			Disc.AddTri(BSArenaSpace::ToUnreal(Plan.PortalCenter), Rim(I + 1), Rim(I));
+		}
+		Disc.Commit(Veil, 0, VeilGlow);
+	}
 	auto AddBlock = [this](const FVector& Center, const FVector& Size, bool bWall)
 	{
 		UBoxComponent* Box = NewObject<UBoxComponent>(this);
@@ -243,6 +264,10 @@ void ABSMenuHubActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Clock += DeltaSeconds;
+	if (VeilGlow != nullptr)
+	{
+		VeilGlow->SetScalarParameterValue(TEXT("Intensity"), 0.32f + 0.08f * FMath::Sin(Clock * 0.9f));
+	}
 	for (const FFlame& Flame : Flames)
 	{
 		if (UPointLightComponent* Lamp = Flame.Light.Get())

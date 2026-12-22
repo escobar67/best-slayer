@@ -69,6 +69,9 @@ private:
 		float Phase = 0.f;
 	};
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> Decor;
+	/** Voile de la Porte de l'Arène, qui respire lentement. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> Veil;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> VeilGlow;
 	UPROPERTY(Transient) TObjectPtr<ABSMenuHubDummy> Dummy;
 	TArray<FFlame> Flames;
 	float Clock = 0.f;
