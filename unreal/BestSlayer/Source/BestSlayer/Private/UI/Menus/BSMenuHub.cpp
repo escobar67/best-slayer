@@ -300,9 +300,16 @@ void FBSMenuHubOverlay::PaintWorkshop(IBSMenuCanvas& C) const
 	const float W = 560.f;
 	const float H = 92.f + 40.f * static_cast<float>(Goals.Num()) + 14.f;
 	const FBSMenuRect R{C.Width() - W - 48.f, 48.f, W, H};
+	// « Toucher avec » dit une fois dans le titre plutôt qu'à chaque ligne
+	const FString Lead(TEXT("Toucher avec "));
+	bool bSameLead = true;
+	for (const FBSMenuWorkshop::FGoal& G : Goals)
+	{
+		bSameLead = bSameLead && Catalog.T(G.TextKey).StartsWith(Lead);
+	}
 	const bool bAll = Workshop.IsComplete();
 	BSMenuDraw::Panel(C, R, bAll ? Gold : Steel, 0.82f);
-	C.Text(R.X + 30.f, R.Y + 48.f, FString(bAll ? TEXT("Atelier terminé") : TEXT("Atelier de combos")), BSMenuDraw::Title(34.f, bAll ? GoldLight : Ink));
+	C.Text(R.X + 30.f, R.Y + 48.f, FString(bAll ? TEXT("Atelier terminé") : (bSameLead ? TEXT("Touche le mannequin avec") : TEXT("Atelier de combos"))), BSMenuDraw::Title(34.f, bAll ? GoldLight : Ink));
 	C.Text(R.Right() - 26.f, R.Y + 48.f, FString::FromInt(Workshop.NumDone()) + FString(TEXT(" / ")) + FString::FromInt(Goals.Num()),
 		BSMenuDraw::Number(26.f, Soft).Aligned(EBSMenuAlign::Right));
 	BSMenuDraw::Bar(C, {R.X + 30.f, R.Y + 64.f, W - 56.f, 4.f}, static_cast<float>(Workshop.NumDone()) / static_cast<float>(FMath::Max(Goals.Num(), 1)), bAll ? Gold : Steel);
@@ -316,7 +323,8 @@ void FBSMenuHubOverlay::PaintWorkshop(IBSMenuCanvas& C) const
 			C.Gradient({R.X + 3.f, Y, W - 3.f, 38.f}, true, {{0.f, SteelLight.WithA(0.4f * Flash)}, {1.f, SteelLight.WithA(0.f)}});
 		}
 		C.Text(R.X + 30.f, Y + 27.f, FString(G.bDone ? TEXT("✓") : TEXT("○")), BSMenuDraw::Body(20.f, G.bDone ? SteelLight : Dim));
-		C.TextFit(R.X + 62.f, Y + 27.f, W - 88.f, Catalog.T(G.TextKey), BSMenuDraw::Body(20.f, G.bDone ? Dim : Ink), 18.f);
+		const FString Goal = Catalog.T(G.TextKey);
+		C.TextFit(R.X + 62.f, Y + 27.f, W - 88.f, bSameLead ? Goal.Mid(Lead.Len(), Goal.Len() - Lead.Len()) : Goal, BSMenuDraw::Body(20.f, G.bDone ? Dim : Ink), 18.f);
 	}
 }
 
@@ -329,6 +337,7 @@ void FBSMenuRecords::Rebuild()
 	It.Id = TEXT("close");
 	It.Label = T(TEXT("meta.close"));
 	It.Kind = EBSMenuItemKind::Button;
+	It.Tag = Env.bPad ? TEXT("B") : TEXT("Échap");
 	It.Rect = {R.Right() - 56.f - 220.f, R.Bottom() - 82.f, 220.f, 52.f};
 	Page.Set({It}, TEXT("close"));
 }
@@ -380,10 +389,10 @@ void FBSMenuRecords::OnPaint(IBSMenuCanvas& C) const
 	for (int32 I = 0; I < MaxGoals; ++I)
 	{
 		const FBSMenuObjective& O = Catalog.Objectives[I];
-		const float Y = R.Y + 380.f + 112.f * static_cast<float>(I);
-		BSMenuDraw::Panel(C, {X, Y, ColW, 100.f}, Gold.WithA(0.7f), 0.55f);
-		C.Paragraph(X + 28.f, Y + 38.f, ColW - 52.f, O.Label, BSMenuDraw::Body(20.f, Ink), 26.f, 2);
-		C.Text(X + ColW - 24.f, Y + 82.f, FString(TEXT("+")) + FString::FromInt(O.Pm) + FString(TEXT(" PM")), BSMenuDraw::Strong(20.f, GoldLight).Aligned(EBSMenuAlign::Right));
+		const float Y = R.Y + 380.f + 80.f * static_cast<float>(I);
+		BSMenuDraw::Panel(C, {X, Y, ColW, 68.f}, Gold.WithA(0.7f), 0.55f);
+		C.TextFit(X + 24.f, Y + 41.f, ColW - 150.f, O.Label, BSMenuDraw::Body(20.f, Ink), 18.f);
+		C.Text(X + ColW - 24.f, Y + 41.f, FString(TEXT("+")) + FString::FromInt(O.Pm) + FString(TEXT(" PM")), BSMenuDraw::Strong(20.f, GoldLight).Aligned(EBSMenuAlign::Right));
 	}
 	const float RX = X + ColW + 48.f;
 	BSMenuDraw::Section(C, RX, R.Y + 358.f, ColW, FString(TEXT("Dernières parties")));
@@ -400,7 +409,6 @@ void FBSMenuRecords::OnPaint(IBSMenuCanvas& C) const
 		C.TextFit(RX + 18.f, Y + 32.f, ColW - 18.f, Profile.Recent[I], BSMenuDraw::Body(20.f, bWon ? Ink : Soft), 18.f);
 	}
 	DrawItems(C);
-	BSMenuDraw::KeyHintRight(C, R.X + 56.f + 170.f, R.Bottom() - 48.f, FString(Env.bPad ? TEXT("B") : TEXT("Échap")), T(TEXT("menu.back")));
 }
 
 // ------------------------------------------------------------------------------------------------ Guide

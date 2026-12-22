@@ -71,6 +71,8 @@ struct BESTSLAYER_API FBSMatchConfig
 	float ArenaHalfSize = 0.f;
 	/** Rayon d'une arène ronde ; 0 = carrée. */
 	float ArenaRadius = 0.f;
+	/** Demi-côté du carré des boss (`boss_arena_edge` de la carte, sinon ArenaHalfSize + 3 ; wave_manager.gd). */
+	float BossArenaEdge = 0.f;
 
 	/**
 	 * Lit `arena_waves.json` aplati. ModeId ou DifficultyId vides : `default_mode`, `default_difficulty`.

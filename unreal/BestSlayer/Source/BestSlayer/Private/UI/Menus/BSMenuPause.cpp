@@ -98,6 +98,8 @@ void FBSMenuPause::Rebuild()
 	{
 		Entry(TEXT("suspend"), T(TEXT("pause.suspend")), Run.bSuspendNow ? FString() : FString(TEXT("Disponible à la fin de la vague")), Run.bSuspendNow);
 	}
+	// Un écart sépare ce qui garde la partie de ce qui la quitte
+	Y += 22.f;
 	if (!Run.bTraining)
 	{
 		Entry(TEXT("abandon"), T(TEXT("pause.abandon")));
@@ -192,6 +194,12 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 		}
 		C.Text(Left, 184.f, Sub + BSMenuFormat::Clock(Run.Time), BSMenuDraw::Body(22.f));
 		BSMenuDraw::Rule(C, Left, 208.f, MenuW, Steel.WithA(0.45f));
+		if (const FBSMenuItem* Combos = bCombos ? Page.Find(TEXT("combos")) : nullptr)
+		{
+			// Fiche des combos ouverte : son entrée reste marquée même quand le focus est ailleurs
+			C.Gradient(Combos->Rect, true, {{0.f, Steel.WithA(0.22f)}, {1.f, Steel.WithA(0.f)}});
+			C.Box({Combos->Rect.X, Combos->Rect.Y, 3.f, Combos->Rect.H}, SteelLight);
+		}
 		DrawItems(C);
 		PaintRun(C);
 	}

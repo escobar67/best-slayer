@@ -92,6 +92,7 @@ bool FBSMatchConfig::Load(const FBSFlatJson& ArenaWaves, const FString& ModeId, 
 	Revive.HitPause = R.Num(TEXT("revive.hit_pause"));
 	Revive.PhaseLock = R.Num(TEXT("revive.phase_lock"));
 	ArenaHalfSize = R.Num(TEXT("arena_half_size"));
+	BossArenaEdge = ArenaHalfSize + 3.f;
 	ArenaRadius = R.Opt(TEXT("arena_radius"), 0.f);
 	return OutErrors.Num() == ErrorsBefore;
 }

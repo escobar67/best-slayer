@@ -153,6 +153,8 @@ struct FBSMenuAvailability
 	TArray<FString> Modes;
 	/** Mode propre au jeu Unreal (ex. la mini-version), en tête de liste. */
 	TArray<FBSMenuChoice> ExtraModes;
+	/** Dernière vague de la partie : un objectif de vague plus lointain est écarté (0 : aucun filtre). */
+	int32 MaxWave = 0;
 	/** Entrées de l'accueil sans destination pour l'instant (« tutorial », « practice »…) : cachées. */
 	TArray<FString> HiddenEntries;
 };

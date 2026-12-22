@@ -137,6 +137,11 @@ public:
 	void AddBossAdd(const FString& TypeId, const FVector2D& Point);
 	void SetOfferOpen(bool bOpen) { State.SetOfferOpen(bOpen); }
 	void Abandon();
+	/**
+	 * Ennemis sortis de l'arène depuis trop longtemps : ceux à replacer, avec leur nouveau point (FBSWaveFlow). À appeler
+	 * avant Tick, une fois par pas, avec tous les ennemis vivants hors boss.
+	 */
+	TArray<FBSWaveTracked> RecoverEscaped(double Dt, const TArray<FBSWaveTracked>& Enemies) { return Flow.RecoverEscaped(Dt, Enemies, Input); }
 
 	// --- Interactions -----------------------------------------------------------------------------------------------
 	/** [Interagir] : point d'intérêt ou portail au contact du héros. Motif d'un refus, vide si c'est fait. */

@@ -8,3 +8,6 @@ Private/Match/BSMatchRules.cpp
 Private/Match/BSMatchState.cpp
 Private/Match/BSMatchEvents.cpp
 Private/Tests/BSMatchTest.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Match/BSMatchPlay.cpp
+Private/Tests/BSMatchPlayTest.cpp
