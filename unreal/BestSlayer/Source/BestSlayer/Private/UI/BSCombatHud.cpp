@@ -61,6 +61,11 @@ void ABSCombatHud::BeginPlay()
 	OfferScreen->OnCardsNeeded.AddUObject(this, &ABSCombatHud::HandleCardsNeeded);
 }
 
+void ABSCombatHud::SetCombatHudVisible(bool bShow)
+{
+	if (CombatHud) { CombatHud->SetVisibility(bShow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed); }
+}
+
 void ABSCombatHud::EndPlay(const EEndPlayReason::Type Reason)
 {
 	if (OfferScreen != nullptr && OfferScreen->IsOfferOpen())
