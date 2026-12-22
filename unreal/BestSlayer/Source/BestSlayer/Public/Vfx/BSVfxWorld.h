@@ -44,6 +44,16 @@ public:
 
 	/** L'acteur du monde de Context ; nul s'il n'y en a pas (serveur, tests, aperçu). */
 	static ABSVfxWorld* Find(const UObject* Context);
+	/** Comme Find, mais le crée s'il manque (Match/, scènes d'essai) ; nul sur un serveur sans affichage. */
+	static ABSVfxWorld* Ensure(UWorld& InWorld);
+
+	// --- Mise en scène (Presentation/) ---
+	/** Joue une recette à At : Emit reçoit la simulation et ses réglages. Priorité d'un effet de boss. */
+	void Play(const FVector& At, float DurationS, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit);
+	/** Décor de lumière redessiné à chaque image (Faille, fond de forge) dans les couches Glow et Dust. Draw vide : retiré. */
+	using FOverlay = TFunction<void(const FVector& /*Camera*/, FBSVfxMesh& /*Glow*/, FBSVfxMesh& /*Dust*/)>;
+	void SetOverlay(FName Key, FOverlay Draw);
+	float GetEnergyRef() const { return Config.Budget.EnergyRef; }
 
 	// --- Boss : à appeler à côté des événements BP_* du même nom (positions et longueurs en cm) ---
 	static void BossImpact(const ABSBossBase* Boss, FName Feel, const FVector& Center, float RadiusCm);
@@ -69,8 +79,8 @@ public:
 	static void SetPhotosensitive(const UObject* Context, bool bOn);
 
 	/**
-	 * Secousse des gros impacts ennemis, atténuée par la distance (feedback.json). Non reliée par défaut : ABSBossBase
-	 * diffuse déjà OnShake ; ne relier que l'un des deux.
+	 * Secousse des gros impacts ennemis, atténuée par la distance (feedback.json). UBSBossStage l'applique à la caméra
+	 * avec ABSBossBase::OnShake, sans les additionner dans une même image.
 	 */
 	FBSOnFeltShake OnFeltShake;
 
@@ -105,6 +115,7 @@ private:
 	FBSVfxFlashGate FlashGate;
 	FBSVfxMesh GlowBuffer, DustBuffer, SolidBuffer;
 	TArray<FOrb> Orbs;
+	TMap<FName, FOverlay> Overlays;
 	/** Id du cratère montré par chaque décalque (0 = libre). */
 	TArray<int32> CraterIds;
 	int32 GlowTier = 0, DustTier = 0, SolidTier = 0;

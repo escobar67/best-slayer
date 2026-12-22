@@ -17,7 +17,9 @@
 #include "Hero/BSHeroCharacter.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/CommandLine.h"
 #include "Misc/PackageName.h"
+#include "Misc/Parse.h"
 #include "Stats/Stats.h"
 #include "UI/BSCombatHud.h"
 #include "UI/BSCombatHudWidget.h"
@@ -31,6 +33,13 @@ namespace BSMenuSubsystemDetail
 {
 	TAutoConsoleVariable<int32> CVarAuto(TEXT("bs.Menu.Auto"), 0,
 		TEXT("1 : accueil au lancement, pause sur Échap / Start, écran de fin après la partie. 0 : aucun menu automatique."));
+
+	/** Menus automatiques, sauf partie directe demandée au lancement (-BSNoMenu, ou pilote automatique -BSAutoPlay). */
+	bool AutoMenus()
+	{
+		static const bool bDirect = FParse::Param(FCommandLine::Get(), TEXT("BSNoMenu")) || FParse::Param(FCommandLine::Get(), TEXT("BSAutoPlay"));
+		return !bDirect && CVarAuto.GetValueOnGameThread() != 0;
+	}
 
 	/** Ce qui survit au rechargement de la carte. */
 	struct FSession
@@ -114,11 +123,11 @@ void UBSMenuSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	Settings = BSMenuDataLoader::LoadSettings();
 	Profile = BSMenuDataLoader::LoadProfile();
 	BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
-	bHomeWanted = Session.bOpenHome || (BSMenuSubsystemDetail::CVarAuto.GetValueOnGameThread() != 0 && !Session.bSkipHome);
+	bHomeWanted = Session.bOpenHome || (BSMenuSubsystemDetail::AutoMenus() && !Session.bSkipHome);
 	Session.bOpenHome = false;
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this))
 	{
-		Feed->bMenusInCharge = bHomeWanted || BSMenuSubsystemDetail::CVarAuto.GetValueOnGameThread() != 0;
+		Feed->bMenusInCharge = bHomeWanted || BSMenuSubsystemDetail::AutoMenus();
 	}
 	SpawnHandle = InWorld.AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &UBSMenuSubsystem::HandleActorSpawned));
 }
@@ -313,7 +322,7 @@ void UBSMenuSubsystem::HandlePhase(EBSMatchPhase NewPhase, int32 WaveNumber)
 	}
 	bEndWon = NewPhase == EBSMatchPhase::Victory;
 	Record(bEndWon, false);
-	if (BSMenuSubsystemDetail::CVarAuto.GetValueOnGameThread() != 0 && EnsureReady())
+	if (BSMenuSubsystemDetail::AutoMenus() && EnsureReady())
 	{
 		EndWait = FMath::Max(Catalog.End.BeatS, 0.f);
 		if (bEndWon)
@@ -983,7 +992,7 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 		}
 	}
 	TickHub();
-	const bool bAuto = BSMenuSubsystemDetail::CVarAuto.GetValueOnGameThread() != 0;
+	const bool bAuto = BSMenuSubsystemDetail::AutoMenus();
 	// La partie complète attend le choix du joueur : rien n'y est encore publié
 	if (bHomeWanted && (Feed != nullptr || IsFullGame()))
 	{

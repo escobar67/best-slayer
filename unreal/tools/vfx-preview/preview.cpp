@@ -9,6 +9,9 @@
 #include <string>
 #include <vector>
 #include "BSVfxTestData.h"
+#include "Presentation/BSArrivalFx.h"
+#include "Presentation/BSBossArrival.h"
+#include "Presentation/BSForgeDoorModel.h"
 #include "Vfx/BSVfxRecipes.h"
 
 using namespace BSVfxRecipes;
@@ -178,7 +181,7 @@ namespace
 		}
 	}
 
-	void Render(const FBSVfxSim& S, const char* Path)
+	void Render(const FBSVfxSim& S, const char* Path, const std::function<void(FBSVfxMesh&, FBSVfxMesh&)>& Draw)
 	{
 		Img.assign(W * H, Px{0.02f, 0.022f, 0.03f});
 		Depth.assign(W * H, 1.0e9f);
@@ -217,6 +220,7 @@ namespace
 		Box(FVector(0, 0, 0), 12, 12, 152, 180, Body);
 		FBSVfxMesh G, D, So;
 		S.Build(Cam, G, D, So);
+		if (Draw) { Draw(G, D); }
 		DrawMesh(So, Solid);
 		DrawMesh(D, Dust);
 		DrawMesh(G, Glow);
@@ -250,7 +254,22 @@ int main(int Argc, char** Argv)
 		std::vector<float> Times;
 		std::function<void(FBSVfxSim&)> Go;
 		std::function<void(FBSVfxSim&, float)> Each;
+		/** Décor de lumière redessiné à chaque image. */
+		std::function<void(FBSVfxMesh&, FBSVfxMesh&)> Draw = {};
+		/** Caméra propre à la planche. */
+		bool bFar = false;
+		FVector From = FVector(0, 0, 0), To = FVector(0, 0, 0);
 	};
+	FBSFlatJson Bosses;
+	BSVfxTestData::Load(TEXT("bosses.json"), Bosses);
+	FBSVfxSheet RiftCfg, LeapCfg, DoorCfg;
+	RiftCfg.Take(Bosses, TEXT("astrarique.arrival"), TEXT("faille"));
+	LeapCfg.Take(Bosses, TEXT("mere_crachat.arrival"), TEXT("saut"));
+	DoorCfg.Take(Bosses, TEXT("contremaitre.arrival.door"), TEXT("porte"));
+	const FVector RiftAt(1500, 0, 0);
+	const FBSDoorFrame DoorAt{FVector(1300, 0, 0), FVector(-1, 0, 0)};
+	FBSForgeDoorModel DoorModel;
+	DoorModel.Setup(DoorCfg);
 	const std::vector<Shot> Shots = {
 		{"boss_disc", {.03f, .12f, .3f, .7f}, [&](FBSVfxSim& S) { BossDisc(S, C, L, Boss, 350.f, true); }, {}},
 		{"boss_sector", {.03f, .12f, .3f, .6f}, [&](FBSVfxSim& S) { BossSector(S, C, L, Boss, FVector(-1, 0, 0), 450.f, 100.f); }, {}},
@@ -305,6 +324,21 @@ int main(int Argc, char** Argv)
 		{"demain_dive", {.05f, .12f, .25f, .35f}, [&](FBSVfxSim& S) { DemainDive(S, C, FVector(250, 0, 0), 300.f, true); }, {}},
 		{"demain_ult", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { DemainUltimate(S, C, FVector(300, 0, 0), 500.f); }, {}},
 		{"demain_step", {.04f, .1f, .16f, .3f}, [&](FBSVfxSim& S) { DemainStep(S, C, FVector(0, -250, 0), FVector(100, 200, 0)); }, {}},
+		{"arrivee_faille", {.4f, 1.1f, 2.3f, 3.f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			const int32 Beat = static_cast<int32>(T / .32f);
+			if (T > .6f && T < 2.2f && Beat != static_cast<int32>((T - 1.f / 60.f) / .32f)) { BSArrivalFx::RiftTremor(S, C, RiftCfg, RiftAt, FVector(0, 1, 0), (T - .6f) / 1.6f); }
+			if (T >= 2.2f && T < 2.217f) { BSArrivalFx::RiftEmerge(S, C, RiftCfg, RiftAt, FVector(-1, 0, 0)); } },
+			[&](FBSVfxMesh& G, FBSVfxMesh& D) {
+				BSArrivalFx::FRift R;
+				R.Foot = RiftAt; R.Toward = FVector(-1, 0, 0); R.TimeS = TimeS; R.Open = BSBossArrival::Opening(TimeS, RiftCfg); R.EnergyRef = C.Budget.EnergyRef;
+				BSArrivalFx::DrawRift(G, D, RiftCfg, R, Cam); }, true, FVector(-620, 90, 260), FVector(1500, 0, 620)},
+		{"arrivee_saut", {.24f, .4f, .8f, 1.4f}, [&](FBSVfxSim& S) { BSArrivalFx::LeapGust(S, C, LeapCfg, FVector(1000, 0, 0)); }, [&](FBSVfxSim& S, float T) {
+			if (T >= .18f && T < .196f) { BSArrivalFx::LeapImpact(S, C, LeapCfg, FVector(1000, 0, 0)); } }, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
+		{"arrivee_porte", {.05f, 1.05f, 1.3f, 1.95f}, [&](FBSVfxSim& S) { DoorModel.Strike(.35f, 0, .8f, 4.f); BSArrivalFx::DoorStrike(S, C, DoorCfg, DoorAt, 0); }, [&](FBSVfxSim& S, float T) {
+			DoorModel.Step(1.f / 60.f);
+			if (T >= 1.f && T < 1.017f) { DoorModel.Burst(.7f); BSArrivalFx::DoorBurst(S, C, DoorCfg, DoorAt); }
+			if (T >= 1.7f && T < 1.717f) { BSArrivalFx::DoorLand(S, C, DoorCfg, DoorAt.At(-3.f, 2.f, 0.f), DoorAt.At(-3.f, 12.f, 0.f)); } },
+			[&](FBSVfxMesh& G, FBSVfxMesh&) { BSArrivalFx::DrawForgeGlow(G, DoorCfg, DoorAt, DoorModel.GetBack(), C.Budget.EnergyRef); }, true, FVector(-620, 90, 260), FVector(1300, 0, 420)},
 	};
 	Look(FVector(250, 0, 90));
 	const int Shard = Argc > 3 ? std::atoi(Argv[3]) : 0, ShardCount = Argc > 4 ? std::atoi(Argv[4]) : 1;
@@ -315,6 +349,8 @@ int main(int Argc, char** Argv)
 		const std::string File = Out + "/" + (Index < 10 ? "0" : "") + std::to_string(Index) + "_" + Sh.Name + "_";
 		FBSVfxSim S;
 		S.Budget = C.Budget;
+		Cam = Sh.bFar ? Sh.From : FVector(-560, 60, 330);
+		Look(Sh.bFar ? Sh.To : FVector(250, 0, 90));
 		Sh.Go(S);
 		size_t Next = 0;
 		for (int I = 1; Next < Sh.Times.size(); ++I)
@@ -325,7 +361,7 @@ int main(int Argc, char** Argv)
 			S.Step(1.f / 60.f);
 			if (TimeS + 0.001f >= Sh.Times[Next])
 			{
-				Render(S, (File + std::to_string(Next) + ".raw").c_str());
+				Render(S, (File + std::to_string(Next) + ".raw").c_str(), Sh.Draw);
 				++Next;
 			}
 		}

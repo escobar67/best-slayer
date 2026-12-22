@@ -91,6 +91,41 @@ ABSVfxWorld* ABSVfxWorld::Find(const UObject* Context)
 	return nullptr;
 }
 
+ABSVfxWorld* ABSVfxWorld::Ensure(UWorld& InWorld)
+{
+	if (InWorld.GetNetMode() == NM_DedicatedServer)
+	{
+		return nullptr;
+	}
+	for (TActorIterator<ABSVfxWorld> It(&InWorld); It; ++It)
+	{
+		return It->bReady ? *It : nullptr; // il existe : jamais deux
+	}
+	InWorld.SpawnActor<ABSVfxWorld>();
+	return Find(&InWorld);
+}
+
+void ABSVfxWorld::Play(const FVector& At, float DurationS, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit)
+{
+	const FVector Ground = FloorUnder(At);
+	if (Begin(At, static_cast<float>(Ground.Z), 1, DurationS))
+	{
+		Emit(Sim, Config);
+	}
+}
+
+void ABSVfxWorld::SetOverlay(FName Key, FOverlay Draw)
+{
+	if (Draw)
+	{
+		Overlays.Add(Key, MoveTemp(Draw));
+	}
+	else
+	{
+		Overlays.Remove(Key);
+	}
+}
+
 UMaterialInstanceDynamic* ABSVfxWorld::Dress(UProceduralMeshComponent* Mesh, const TCHAR* Path, const TCHAR* Fallback)
 {
 	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, Path);
@@ -217,6 +252,7 @@ void ABSVfxWorld::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	Sim.Clear();
 	Orbs.Reset();
+	Overlays.Reset();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -905,6 +941,10 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	FVector Camera;
 	Eye(Camera);
 	Sim.Build(Camera, GlowBuffer, DustBuffer, SolidBuffer);
+	for (const TPair<FName, FOverlay>& Overlay : Overlays)
+	{
+		Overlay.Value(Camera, GlowBuffer, DustBuffer);
+	}
 	PushMesh(GlowMesh, GlowBuffer, GlowTier);
 	PushMesh(DustMesh, DustBuffer, DustTier);
 	PushMesh(SolidMesh, SolidBuffer, SolidTier);

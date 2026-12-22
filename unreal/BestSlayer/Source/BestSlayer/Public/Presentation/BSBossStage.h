@@ -1,0 +1,134 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Combat/BSFeedbackModels.h"
+#include "Hero/Common/BSFlatJson.h"
+#include "Presentation/BSArrivalFx.h"
+#include "Presentation/BSBossArrival.h"
+#include "Presentation/BSForgeDoorModel.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "BSBossStage.generated.h"
+
+class ABSBossBase;
+class ABSVfxWorld;
+class APawn;
+class APlayerController;
+class UCameraComponent;
+class UMeshComponent;
+class UPointLightComponent;
+class USpotLightComponent;
+
+/**
+ * Entrée en scène des boss, dans le moteur : trouve seul chaque boss qui apparaît, quel que soit le mode de jeu, et joue
+ * son arrivée (FBSBossArrival : porte de forge enfoncée, saut géant, très grande Faille), verrouille la caméra du joueur
+ * local sur lui (`feedback.json > boss_focus`) et applique à cette caméra les secousses des boss (ABSBossBase::OnShake et
+ * ABSVfxWorld::OnFeltShake), dont le réglage « secousses » du héros.
+ *
+ * Présentation (ADR-0005) : le boss est invulnérable pendant toute son entrée ; ses règles, ses attaques et ses dégâts ne
+ * changent pas. « bs.Boss.Staging 0 » rend l'entrée simple (les secousses restent).
+ */
+UCLASS()
+class BESTSLAYER_API UBSBossStage : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+	virtual void Deinitialize() override;
+
+	/** Instant de la carte-titre et de la barre du boss (s depuis son apparition) ; Fallback sans mise en scène. */
+	static float RevealOf(const ABSBossBase* InBoss, float Fallback);
+	/** Secousse 0..1 de la caméra du joueur local ; deux demandes d'une même image ne s'additionnent pas. */
+	void AddShake(float Trauma);
+	/** Coup de caméra de AmountM mètres depuis From. */
+	void AddKick(float AmountM, const FVector& From);
+
+protected:
+	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+
+private:
+	/** Un boss suivi. */
+	struct FShow
+	{
+		TWeakObjectPtr<ABSBossBase> Actor;
+		FBSBossArrival Arrival;
+		/** Pose du maillage au repos, relative à la capsule. */
+		FTransform MeshRest = FTransform::Identity;
+		float RevealS = -1.f;
+		float Age = 0.f;
+		bool bStaged = false;
+		bool bFocus = false;
+		bool bHidden = false;
+	};
+	TArray<FShow> Shows;
+
+	/** Porte de forge de l'arène. */
+	struct FDoorPiece
+	{
+		TWeakObjectPtr<UMeshComponent> Mesh;
+		EBSDoorPart Part = EBSDoorPart::LeafLeft;
+		FTransform Rest = FTransform::Identity;
+	};
+	TArray<FDoorPiece> DoorPieces;
+	FBSDoorFrame DoorAt;
+	FBSForgeDoorModel Door;
+	FBSVfxSheet DoorLook;
+	bool bDoorFound = false;
+	bool bDoorMoving = false;
+	/** L'arène dont la porte est décrite ci-dessus. */
+	TWeakObjectPtr<AActor> DoorOwner;
+
+	UPROPERTY(Transient) TObjectPtr<AActor> LampActor;
+	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> ForgeLamp;
+	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> RiftLamp;
+	UPROPERTY(Transient) TObjectPtr<USpotLightComponent> ShaftLamp;
+
+	/** bosses.json et réglages du verrou. */
+	FBSFlatJson BossJson;
+	bool bLoaded = false;
+	struct FFocusTuning { float TurnK = 6.f, AimUpM = 1.6f, PitchBiasDeg = -6.f, MaxExtraS = 0.5f, FrameShare = 0.42f, MinFovDeg = 34.f, ZoomK = 2.5f; bool bEnabled = true; };
+	FFocusTuning Tuning;
+
+	// --- Caméra du joueur local ---
+	FBSShakeModel Shake;
+	FBSCameraKickModel Kick;
+	float FrameTrauma = 0.f;
+	double LastRealS = 0.0;
+	bool bHolding = false;
+	float HeldYaw = 0.f;
+	float HeldPitch = 0.f;
+	/** Champ retiré par le cadrage (degrés, vertical). */
+	float ZoomDeg = 0.f;
+	TWeakObjectPtr<UCameraComponent> Lens;
+	FVector LensBase = FVector::ZeroVector, LensLeft = FVector::ZeroVector;
+	FRotator LensBaseRot = FRotator::ZeroRotator, LensLeftRot = FRotator::ZeroRotator;
+	float LensBaseFov = 0.f, LensLeftFov = 0.f;
+	bool bLensTouched = false;
+
+	TWeakObjectPtr<ABSVfxWorld> BoundVfx;
+	FDelegateHandle FeltHandle;
+
+	UFUNCTION() void HandleBossShake(float Amount);
+	void HandleFelt(float Trauma, const FVector& Direction, float KickM);
+
+	void LoadTuning();
+	void Watch(ABSBossBase& Actor);
+	void BeginStage(FShow& Show, ABSBossBase& Actor);
+	void TickShow(FShow& Show, ABSBossBase& Actor, float Dt);
+	void EndStage(FShow& Show);
+	void PlayEvent(const FShow& Show, const FBSArrivalEvent& Event);
+	void ApplyPose(FShow& Show, ABSBossBase& Actor) const;
+
+	bool FindDoor();
+	void TickDoor(float Dt);
+	void EnsureLamps();
+	void TickRift(const FShow* Rift);
+
+	APlayerController* LocalPlayer() const;
+	/** Rend la caméra telle que le héros l'a posée, puis y ajoute verrou, cadrage et secousses. */
+	void TickCamera(float Dt);
+	static float ShakeSetting(const APawn* Pawn);
+	float AspectOf(const APlayerController& PC) const;
+	FVector FeetOf(const ABSBossBase& Actor) const;
+};

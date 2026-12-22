@@ -1,0 +1,161 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Vfx/BSVfxTypes.h"
+
+/**
+ * Mise en scène de l'arrivée d'un boss, sans moteur (portée de `boss_door_arrival.gd`, `boss_leap_arrival.gd`,
+ * `boss_rift_arrival.gd` et `boss_focus.gd`). Présentation seulement (ADR-0005) : le corps du boss est à sa place dès
+ * l'apparition, invulnérable ; seul son modèle se déplace. Réglages : `bosses.json > <boss> > arrival` (m, s, degrés).
+ * Positions en cm, Z vers le haut.
+ */
+enum class EBSArrivalStyle : uint8 { None, Door, Leap, Rift, Assemble };
+
+/** Ce qui se produit à un instant de l'arrivée ; l'acteur de scène le joue (son, secousse, porte, gerbes). */
+enum class EBSArrivalBeat : uint8
+{
+	/** Son Sound à At. */
+	Sound,
+	/** Secousse Trauma, et coup de caméra de KickM (m) depuis At. */
+	Shake,
+	/** Coup n° Index sur la porte : Bomb1, Bomb2, ouverture OpenDeg, lueur Glow. */
+	DoorStrike,
+	/** La porte est arrachée, puis son battant touche le sol, puis sa lumière retombe en Amount secondes. */
+	DoorBurst,
+	DoorLand,
+	DoorSettle,
+	/** Souffle au sol juste avant l'impact du saut, puis impact. */
+	Gust,
+	Impact,
+	/** Le sol tremble au pied de la Faille (Amount 0..1), puis le boss la franchit. */
+	Tremor,
+	Emerge
+};
+
+struct BESTSLAYER_API FBSArrivalEvent
+{
+	EBSArrivalBeat Kind = EBSArrivalBeat::Sound;
+	FString Sound;
+	FVector At = FVector::ZeroVector;
+	int32 Index = 0;
+	float Trauma = 0.f;
+	float KickM = 0.f;
+	float Amount = 0.f;
+	float Bomb1 = 0.f;
+	float Bomb2 = 0.f;
+	float OpenDeg = 0.f;
+	float Glow = 0.f;
+};
+
+/** Lieu de l'arrivée. */
+struct BESTSLAYER_API FBSArrivalPlace
+{
+	/** Pieds du boss à sa place de combat. */
+	FVector Spot = FVector::ZeroVector;
+	/** Héros local ; bHero faux : direction de repli du boss. */
+	FVector Hero = FVector::ZeroVector;
+	bool bHero = false;
+	/** Porte de forge : milieu du seuil au sol, et sens de la sortie (à plat, unitaire). */
+	bool bDoor = false;
+	bool bDoorBroken = false;
+	FVector Sill = FVector::ZeroVector;
+	FVector Out = FVector(1, 0, 0);
+};
+
+/** Place du modèle à cet instant. */
+struct BESTSLAYER_API FBSArrivalPose
+{
+	FVector Feet = FVector::ZeroVector;
+	float YawDeg = 0.f;
+	/** Écrasement : échelle à plat, et en hauteur. */
+	float ScaleFlat = 1.f;
+	float ScaleUp = 1.f;
+	bool bVisible = true;
+};
+
+/** Clip voulu : joué une fois en DurationS, relancé quand Key change ; Name vide = laisser faire. */
+struct BESTSLAYER_API FBSArrivalClip
+{
+	FString Name;
+	float DurationS = 0.f;
+	FString Key;
+	bool bLoop = false;
+};
+
+namespace BSBossArrival
+{
+	/** Style de `arrival > style` ; la porte demande une arène qui en a une. */
+	BESTSLAYER_API EBSArrivalStyle StyleOf(const FBSVfxSheet& Arrival, bool bHasDoor);
+	/** Part 0 à 1 de la sortie à la marche : démarrage lourd, vitesse tenue, arrêt planté. */
+	BESTSLAYER_API float WalkEase(float U);
+	/** Élan du dernier coup : immobile jusqu'à BurstT, puis vers la brèche, atteinte à WalkT. */
+	BESTSLAYER_API float LungeEase(float T, float BurstT, float WalkT);
+	/** Point du saut à la part U : avance régulière, hauteur en parabole qui culmine à ApexCm au-dessus de la droite. */
+	BESTSLAYER_API FVector Arc(const FVector& From, const FVector& To, float ApexCm, float U);
+	/** Écrasement S secondes après le contact : 1 au choc, rebond amorti, 0 à Dur. */
+	BESTSLAYER_API float Squash(float S, float Dur);
+	/** Ouverture de la Faille : fente fine, puis grande ouverture, puis fermeture. */
+	BESTSLAYER_API float Opening(float T, const FBSVfxSheet& Arrival);
+	/** Champ vertical (degrés) pour qu'un sujet de SizeM vu à DistM fasse Share de la hauteur d'image. */
+	BESTSLAYER_API float ZoomFov(float SizeM, float DistM, float Share, float MinDeg, float MaxDeg);
+	/** Lacet et tangage (degrés, repère Unreal) de From vers To ; faux si To est à la verticale. */
+	BESTSLAYER_API bool LookAngles(const FVector& From, const FVector& To, float& OutYaw, float& OutPitch);
+	/** Current vers Target par le plus court chemin, amorti exponentiel de vitesse K (/s). */
+	BESTSLAYER_API float ApproachDeg(float Current, float Target, float K, float Dt);
+	/** Lacet (degrés) d'une direction à plat. */
+	BESTSLAYER_API float YawOf(const FVector& Dir);
+}
+
+/** Le déroulé d'une arrivée. */
+class BESTSLAYER_API FBSBossArrival
+{
+public:
+	/** Arrival : sous-arbre `<boss>.arrival` ; IntroS : durée de l'entrée ; bOwnRoar : le boss joue lui-même son cri. */
+	void Setup(const FBSVfxSheet& Arrival, float IntroS, const FBSArrivalPlace& InPlace, bool bOwnRoar);
+	/** Avance de Dt et ajoute à Out ce qui se produit. */
+	void Step(float Dt, TArray<FBSArrivalEvent>& Out);
+
+	EBSArrivalStyle GetStyle() const { return Style; }
+	float GetTime() const { return T; }
+	bool IsDone() const { return Style == EBSArrivalStyle::None || T >= Intro; }
+	/** Place du modèle ; RestYaw : lacet du corps, qui suit le héros. */
+	FBSArrivalPose Pose(float RestYaw) const;
+	/** Point visé par la caméra ; faux : le boss lui-même. */
+	bool Focus(FVector& Out) const;
+	/** Hauteur (m) du sujet à cadrer ; négatif : champ normal. */
+	float FrameM() const;
+	FBSArrivalClip Clip() const;
+	/** Instant de la carte-titre et de la barre (s). */
+	float RevealS() const;
+	/** Côté d'où il vient (saut, Faille) : à l'opposé du héros. */
+	const FVector& GetAway() const { return Away; }
+	/** Pied de la Faille et son ouverture (0 à 1). */
+	FVector RiftFoot() const;
+	float RiftOpening() const { return Style == EBSArrivalStyle::Rift ? BSBossArrival::Opening(T, Cfg) : 0.f; }
+	const FBSVfxSheet& GetConfig() const { return Cfg; }
+
+private:
+	FBSVfxSheet Cfg;
+	EBSArrivalStyle Style = EBSArrivalStyle::None;
+	FBSArrivalPlace Place;
+	FVector Away = FVector(1, 0, 0);
+	float Intro = 0.f;
+	float T = 0.f;
+	bool bSelfRoar = false;
+
+	int32 HitIndex = 0;
+	int32 StepIndex = 0;
+	int32 ShockIndex = 0;
+	float TremorLeft = 0.f;
+	/** Faits déjà joués, un bit par instant unique. */
+	uint32 Played = 0;
+
+	bool Once(int32 Bit, float At);
+	void StepDoor(TArray<FBSArrivalEvent>& Out);
+	void StepLeap(TArray<FBSArrivalEvent>& Out);
+	void StepRift(float Dt, TArray<FBSArrivalEvent>& Out);
+	void WalkWindow(float& OutFrom, float& OutTo) const;
+	float BurstT() const;
+	int32 HitCount() const;
+	float Hit(int32 Index, int32 Field) const;
+};

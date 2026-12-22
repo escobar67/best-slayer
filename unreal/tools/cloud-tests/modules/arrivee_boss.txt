@@ -1,0 +1,12 @@
+# Module arrivee_boss (BestSlayer.Presentation.BossArrival.*) : mise en scène de l'arrivée des boss, sur bosses.json.
+Private/Hero/Common/BSFlatJson.cpp
+Private/UI/BSHudModels.cpp
+Private/Vfx/BSVfxTypes.cpp
+Private/Vfx/BSVfxSim.cpp
+Private/Vfx/BSVfxConfig.cpp
+Private/Vfx/BSVfxRecipes.cpp
+Private/Vfx/BSVfxFeedback.cpp
+Private/Presentation/BSBossArrival.cpp
+Private/Presentation/BSForgeDoorModel.cpp
+Private/Presentation/BSArrivalFx.cpp
+Private/Tests/BSBossArrivalTest.cpp
