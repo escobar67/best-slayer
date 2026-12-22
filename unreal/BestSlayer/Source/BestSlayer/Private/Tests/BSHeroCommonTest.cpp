@@ -714,6 +714,64 @@ BS_TEST(FBSHeroCommonHurtHookOrderTest, "BestSlayer.HeroCommon.HurtHooks.OrderRe
 	BS_PASS;
 }
 
+BS_TEST(FBSHeroCommonHurtHookFantassinTest, "BestSlayer.HeroCommon.HurtHooks.FantassinFollowsTheSameRules")
+{
+	using namespace BSHeroCommonTestUtil;
+	FBSCombatConfig C = BSCombatTestUtil::FantassinConfig();
+	C.Armor = 0.f;
+	FBSHeroCombat Combat;
+	Combat.Configure(C);
+	// Bouclier puis cape, comme les objets : la cape passe par SurviveLethalHit du combat, pas du corps
+	struct FGuard : public IBSHeroHurtHook
+	{
+		FBSHeroCombat* Owned = nullptr;
+		float Shield = 0.f;
+		bool bCape = false;
+		FBSHeroHurtView Seen;
+		virtual float ModifyHeroHurt(const FBSHeroHurtView& Hurt) override
+		{
+			const float Absorbed = FMath::Min(Shield, Hurt.Damage);
+			Shield -= Absorbed;
+			return Hurt.Damage - Absorbed;
+		}
+		virtual bool PreventHeroDeath(const FBSHeroHurtView&) override
+		{
+			if (!bCape) { return false; }
+			bCape = false;
+			Owned->SurviveLethalHit(1.f, 1.5f);
+			return true;
+		}
+		virtual void OnHeroHurt(const FBSHeroHurtView& Hurt) override { Seen = Hurt; }
+	};
+	FGuard Guard;
+	Guard.Owned = &Combat;
+	Guard.Shield = 50.f;
+	Combat.AddHurtHook(&Guard);
+	const float Full = Combat.GetMaxHealth();
+	FBSHookedHit Hooked;
+	const FBSHurtResult A = Combat.ReceiveHitFrom(AsFantassin(Hit(20.f)), 7, true, &Hooked);
+	BS_TRUE("Tout absorbé : le coup porte et réagit", A.Taken == 0 && Hooked.bLanded && A.bStaggered && A.HitstopMs > 0);
+	BS_EQ("L'ennemi voit les dégâts après l'armure", Hooked.AfterArmor, 20);
+	BS_NEAR("PV intacts", Combat.GetHealth(), Full, 0.0);
+	BS_TRUE("Source transmise", Guard.Seen.SourceId == 7 && Guard.Seen.bFromProjectile);
+
+	Combat.Reset();
+	Guard.Shield = 0.f;
+	Guard.bCape = true;
+	const FBSHurtResult B = Combat.ReceiveHitFrom(AsFantassin(Hit(Full + 100.f)), 7, false, &Hooked);
+	BS_TRUE("Mort annulée, modificateur gardé après Reset", Hooked.bDeathPrevented && !B.bDied && !B.bStaggered && !Combat.IsDead());
+	BS_NEAR("Un PV", Combat.GetHealth(), 1.0, 0.0);
+	BS_EQ("1,5 s d'invulnérabilité", Combat.HurtIframesLeft(), 90);
+
+	Combat.Reset();
+	BS_TRUE("Cape usée : le coup tue", Combat.ReceiveHitFrom(AsFantassin(Hit(Full + 100.f)), 7, false, &Hooked).bDied && Combat.IsDead());
+	Combat.RemoveHurtHook(&Guard);
+	Combat.Reset();
+	const FBSHurtResult D = Combat.ReceiveHit(AsFantassin(Hit(20.f)));
+	BS_EQ("Retiré : coup normal", D.Taken, 20);
+	BS_PASS;
+}
+
 BS_TEST(FBSHeroCommonHurtHookNestedTest, "BestSlayer.HeroCommon.HurtHooks.NestedHitAndHealAreSafe")
 {
 	using namespace BSHeroCommonTestUtil;

@@ -753,9 +753,22 @@ bool FBSHeroCombat::Interrupts(const FBSCombatConfig& InConfig, const FString& E
 	return EnemyId.IsEmpty() || InConfig.SuperArmorInterrupters.Contains(EnemyId);
 }
 
-FBSHurtResult FBSHeroCombat::ReceiveHit(const FBSIncomingHit& Hit)
+void FBSHeroCombat::SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds)
+{
+	if (bDead)
+	{
+		return;
+	}
+	HurtHooks.Survive(Health, HealthLeft, Config.MaxHealth);
+	HurtTicks = FMath::Max(HurtTicks, FMath::CeilToInt(InvulnerabilitySeconds * 60.f - 1e-4f));
+}
+
+FBSHurtResult FBSHeroCombat::ReceiveHitFrom(const FBSIncomingHit& Hit, uint64 SourceId, bool bFromProjectile, FBSHookedHit* OutHook)
 {
 	FBSHurtResult R;
+	FBSHookedHit Unused;
+	FBSHookedHit& Hook = OutHook ? *OutHook : Unused;
+	Hook = FBSHookedHit();
 	if (bDead || Hit.Damage <= 0.f)
 	{
 		return R;
@@ -786,7 +799,31 @@ FBSHurtResult FBSHeroCombat::ReceiveHit(const FBSIncomingHit& Hit)
 	}
 	R.Taken = Final;
 	R.bSoft = Hit.bSoft;
-	Health = FMath::Max(Health - static_cast<float>(Final), 0.f);
+	Hook.bLanded = true;
+	Hook.AfterArmor = Final;
+	if (HurtHooks.IsEmpty())
+	{
+		Health = FMath::Max(Health - static_cast<float>(Final), 0.f);
+	}
+	else
+	{
+		FBSHeroHurtView View;
+		View.SourceId = SourceId;
+		View.bFromProjectile = bFromProjectile;
+		View.bSoft = Hit.bSoft;
+		View.bPhysical = Hit.bPhysical;
+		View.From = Hit.From;
+		View.HeroPosition = Hit.HeroPosition;
+		View.RawDamage = Hit.Damage;
+		View.AfterArmor = Final;
+		const EBSHeroHurtOutcome Outcome = HurtHooks.Resolve(View, Health, bDead);
+		R.Taken = FMath::CeilToInt(View.Damage);
+		Hook.bDeathPrevented = Outcome == EBSHeroHurtOutcome::DeathPrevented;
+		if (Outcome != EBSHeroHurtOutcome::Landed)
+		{
+			return R;
+		}
+	}
 
 	if (Hit.bSoft)
 	{
@@ -795,7 +832,7 @@ FBSHurtResult FBSHeroCombat::ReceiveHit(const FBSIncomingHit& Hit)
 	else if (bAttacking && !Hit.bInterrupts)
 	{
 		// Super-armure du combo : le coup blesse sans couper l'enchaînement
-		HurtTicks = Config.HurtIframesTicks;
+		HurtTicks = FMath::Max(HurtTicks, Config.HurtIframesTicks);
 		R.bKeptAttack = true;
 		R.Trauma = Config.ShakeHurt * SuperArmorTraumaFactor;
 	}
@@ -808,7 +845,7 @@ FBSHurtResult FBSHeroCombat::ReceiveHit(const FBSIncomingHit& Hit)
 		const FVector Dir = bKnockHasDir ? Flat.GetSafeNormal() : FVector(0, 0, 0);
 		KnockVelocity = FVector(Dir.X * Speed, Dir.Y * Speed, HurtHopSpeed);
 		bKnockPending = true;
-		HurtTicks = Config.HurtIframesTicks;
+		HurtTicks = FMath::Max(HurtTicks, Config.HurtIframesTicks);
 		StaggerTicks = FMath::Max(StaggerTicks, Config.HurtStaggerTicks);
 		R.bCancelledAttack = bAttacking;
 		CancelAttack();

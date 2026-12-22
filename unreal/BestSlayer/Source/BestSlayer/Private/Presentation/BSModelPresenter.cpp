@@ -755,7 +755,7 @@ void UBSModelPresenter::FlushHeroAnimator()
 
 void UBSModelPresenter::HandleHeroHurt(const FBSHeroHurtInfo& HurtInfo)
 {
-	if (HurtInfo.Taken > 0 && !HurtInfo.bEvaded && HurtInfo.Source)
+	if (HurtInfo.bLanded && !HurtInfo.bEvaded && HurtInfo.Source)
 	{
 		// L'attaquant se fige un instant quand son coup touche (enemy_animator.gd > _on_damage_taken)
 		if (UBSModelPresenter* Attacker = HurtInfo.Source->FindComponentByClass<UBSModelPresenter>())
@@ -764,7 +764,7 @@ void UBSModelPresenter::HandleHeroHurt(const FBSHeroHurtInfo& HurtInfo)
 		}
 	}
 	// Esquive, brûlure continue et coup encaissé sous super-armure : le geste en cours reste à l'écran
-	if (!HeroAnimator || HurtInfo.bDied || HurtInfo.bEvaded || HurtInfo.bSoft || HurtInfo.bKeptAttack || HurtInfo.Taken <= 0)
+	if (!HeroAnimator || HurtInfo.bDied || HurtInfo.bEvaded || HurtInfo.bSoft || HurtInfo.bKeptAttack || !HurtInfo.bLanded)
 	{
 		return;
 	}

@@ -293,7 +293,7 @@ void ABSCombatFx::HandleHitLanded(AActor* Target, const FBSHitPacket& Packet, in
 void ABSCombatFx::HandleHeroHurt(const FBSHeroHurtInfo& Hurt)
 {
 	const ABSHeroCharacter* H = Hero.Get();
-	if (!H || Hurt.Taken <= 0 || Hurt.bSoft)
+	if (!H || !Hurt.bLanded || Hurt.bSoft)
 	{
 		return;
 	}

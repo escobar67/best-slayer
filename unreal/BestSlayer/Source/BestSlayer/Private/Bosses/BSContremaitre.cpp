@@ -6,6 +6,7 @@
 
 #include "Components/CapsuleComponent.h"
 #include "Enemies/BSEnemyBase.h"
+#include "CoreGlobals.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
