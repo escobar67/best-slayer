@@ -326,10 +326,12 @@ def main():
             mesh = unreal.load_asset(str(path))
             if not isinstance(mesh, unreal.SkeletalMesh):
                 continue
-            slots = mesh.get_editor_property("materials")
+            slots = list(mesh.get_editor_property("materials"))
             names = [str(s.get_editor_property("material_slot_name")) for s in slots]
+            fresh = []  # liste neuve : modifier la vue sur place ne marque pas le mesh modifié, il n'était pas sauvé
+            wanted = []
             for index in range(len(slots)):
-                slot = slots[index]  # copie : remise à son index après modification
+                slot = slots[index].copy()
                 source = slot.get_editor_property("material_interface")
                 slot_name = str(slot.get_editor_property("material_slot_name"))
                 glb = glb_materials.material_for_slot(glb_mats, slot_name, names)
@@ -340,10 +342,18 @@ def main():
                     report["errors"].append("{} / {} : pas de texture de couleur (gris argile)".format(model["id"], slot_name))
                 info["double_face"] = two_sided
                 slot.set_editor_property("material_interface", mi)
-                slots[index] = slot
+                fresh.append(slot)
+                wanted.append(mi.get_path_name())
                 entry["slots"][slot_name] = info
-            mesh.set_editor_property("materials", slots)
-            unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+            mesh.modify()
+            mesh.set_editor_property("materials", fresh)
+            if not unreal.EditorAssetLibrary.save_loaded_asset(mesh, only_if_is_dirty=False):
+                report["errors"].append("{} : {} non sauvegardé".format(model["id"], mesh.get_path_name()))
+            posed = [s.get_editor_property("material_interface") for s in mesh.get_editor_property("materials")]
+            for slot_name, want, got in zip(names, wanted, posed):
+                if not got or got.get_path_name() != want:
+                    report["errors"].append("{} / {} : l'emplacement pointe sur {} au lieu de {}".format(
+                        model["id"], slot_name, got.get_path_name() if got else None, want))
         report["models"].append(entry)
         unreal.log("Best Slayer : matériaux de {} posés ({} emplacements)".format(model["id"], len(entry["slots"])))
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)
