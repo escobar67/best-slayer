@@ -36,12 +36,14 @@ namespace BSBrecheTestUtil
 	};
 
 	/** Faux monde : sol plat en Z = 0, un mur facultatif (plan X = WallX), cibles cylindriques. */
-	class FFakeWorld : public IBSHeroWorld
+	class FFakeWorld : public IBSBrecheWorld
 	{
 	public:
 		TArray<FTarget> Targets;
 		bool bHasWall = false;
 		float WallX = 0.f;
+		/** Cible dont le mur est la face (cube) ; 0 = mur du décor. */
+		uint64 WallOwner = 0;
 		int32 BlockedShots = 0;
 		int32 BoxCalls = 0;
 		/** Contre-coup d'une cible touchée (explosion) : frappe le héros pendant son propre tick. */
@@ -68,6 +70,10 @@ namespace BSBrecheTestUtil
 				return Hit - (To - From).GetSafeNormal() * 0.08f;
 			}
 			return To;
+		}
+		virtual bool HasClearLineTo(const FVector& A, const FVector& B, uint64 TargetId) const override
+		{
+			return (WallOwner != 0 && WallOwner == TargetId) || HasClearLine(A, B);
 		}
 		virtual FVector FloorPoint(const FVector& P) const override { return FVector(P.X, P.Y, 0.0); }
 		template <typename F> void Collect(TArray<uint64>& Out, F&& Test) const
@@ -935,6 +941,21 @@ BS_TEST(FBSBrecheRespawnTest, "BestSlayer.Breche.Hurt.RespawnKeepsEndingsAndProt
 	S.Run(60);
 	S.Dash(FVector(0, 0, 0));
 	BS_TRUE("Bélier devant le corps", S.Last(EBSBrecheEvent::RamStart) && S.Last(EBSBrecheEvent::RamStart)->Dir.Y > 0.99);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheCubeTest, "BestSlayer.Breche.Combo.RempartDamagesTheCubeItHits")
+{
+	FSim S;
+	const uint64 Cube = S.World.Add(FVector(2.4, 0, 0), 5000.f);
+	const uint64 Behind = S.World.Add(FVector(4.0, 0, 0), 5000.f);
+	S.World.bHasWall = true;
+	S.World.WallX = 2.f;
+	S.World.WallOwner = Cube;
+	S.Click();
+	S.Run(40);
+	BS_EQ("Le cube visé est abîmé", S.World.Get(Cube).Damages.Num(), 1);
+	BS_EQ("Il protège ce qui est derrière", S.World.Get(Behind).Damages.Num(), 0);
 	BS_PASS;
 }
 

@@ -215,13 +215,24 @@ struct BESTSLAYER_API FBSRempartPose
 	float SpinDeg = 0.f;
 };
 
+/** Monde de Brèche : une cible qui est aussi un mur (cube du Grand Recycleur) ne se cache pas elle-même. */
+class BESTSLAYER_API IBSBrecheWorld : public IBSHeroWorld
+{
+public:
+	/**
+	 * Vrai si rien, à part la cible, ne coupe la ligne de A à B. Écart voulu avec Godot (choix de Juan David, 2026-12-22) :
+	 * `_clear_to_enemy` y butait sur le cube visé, que les remparts n'abîmaient jamais.
+	 */
+	virtual bool HasClearLineTo(const FVector& A, const FVector& B, uint64 /*TargetId*/) const { return HasClearLine(A, B); }
+};
+
 class BESTSLAYER_API FBSBrecheKit
 {
 public:
 	static constexpr float TickSeconds = 1.f / 60.f;
 
 	/** Réglages, catalogue de stats (`stats.json` aplati) et monde. Remet tout à zéro. */
-	void Configure(const FBSBrecheConfig& InConfig, const FBSFlatJson& StatsJson, IBSHeroWorld* InWorld);
+	void Configure(const FBSBrecheConfig& InConfig, const FBSFlatJson& StatsJson, IBSBrecheWorld* InWorld);
 	const FBSBrecheConfig& GetConfig() const { return Config; }
 	/**
 	 * Réapparition : PV pleins, garde, volées, ondes et Bastion effacés ; la jauge et les objets sont gardés. Les états
@@ -440,7 +451,7 @@ private:
 	FVector AimFlat(const FBSBrecheTickInput& In) const;
 
 	FBSBrecheConfig Config;
-	IBSHeroWorld* World = nullptr;
+	IBSBrecheWorld* World = nullptr;
 	FBSHeroBody Body;
 	FBSHeroStats Stats;
 	FBSUltimateGauge Gauge;
