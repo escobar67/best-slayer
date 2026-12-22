@@ -94,6 +94,20 @@ void ABSPlayableHero::UpdateBossFight(float DeltaSeconds)
 		+ P.BossCloseExtraDistanceM * BossCloseShare) * 100.f;
 }
 
+void ABSPlayableHero::UpdateNearCamera(float HideDistanceM)
+{
+	const float DistanceM = FVector::Dist(Camera->GetComponentLocation(), CameraArm->GetComponentLocation()) / 100.f;
+	// Retour un peu plus loin que le départ : pas de scintillement à la limite
+	const bool bHide = DistanceM < HideDistanceM * (bHiddenNearCamera ? 1.15f : 1.f);
+	if (bHide == bHiddenNearCamera)
+	{
+		return;
+	}
+	bHiddenNearCamera = bHide;
+	// « Owner no see » et pas « hidden in game », qui appartient au clignotement après un coup
+	ForEachComponent<UPrimitiveComponent>(false, [bHide](UPrimitiveComponent* C) { C->SetOwnerNoSee(bHide); });
+}
+
 void ABSPlayableHero::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -108,6 +122,7 @@ void ABSPlayableHero::Tick(float DeltaSeconds)
 	const FBSPresentationData& P = FBSPresentationData::Get();
 	Camera->SetRelativeLocationAndRotation(FVector(0.f, Feedback.X, Feedback.Y),
 		FRotator(P.BossClosePitchUpDeg * BossCloseShare, 0.f, Feedback.Z));
+	UpdateNearCamera(P.HeroHideDistanceM);
 
 	// Champ de vision : fov vertical des réglages du jeu Godot, converti en horizontal pour l'écran, + kick du dash
 	float Aspect = 16.f / 9.f;

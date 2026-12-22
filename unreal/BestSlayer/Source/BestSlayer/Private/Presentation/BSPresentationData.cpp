@@ -76,6 +76,7 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 	Num(Root, TEXT("hero_move_threshold_ms"), Out.HeroMoveThresholdMS);
 	Num(Root, TEXT("boss_hit_cooldown_s"), Out.BossHitCooldownS);
 	Num(Root, TEXT("run_speed_ref_ms"), Out.RunSpeedRefMS);
+	Num(Root, TEXT("hero_hide_distance_m"), Out.HeroHideDistanceM);
 
 	if (const TSharedPtr<FJsonObject> ModelsJson = Child(Root, TEXT("models")))
 	{

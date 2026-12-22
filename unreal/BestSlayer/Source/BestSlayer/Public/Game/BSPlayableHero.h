@@ -41,6 +41,10 @@ private:
 	/** Recul du combat de boss : part 0 à 1, lissée (hero_camera.gd > update_boss_fight). */
 	void UpdateBossFight(float DeltaSeconds);
 
+	/** Caméra collée au héros par un mur : il n'est plus dessiné pour son joueur (presentation.json > hero_hide_distance_m). */
+	void UpdateNearCamera(float HideDistanceM);
+	bool bHiddenNearCamera = false;
+
 	float StartPitchDeg = -10.f;
 	float BossFightShare = 0.f;
 	/** Cadrage rapproché : part 0 à 1, lissée (presentation.json > boss_close). */

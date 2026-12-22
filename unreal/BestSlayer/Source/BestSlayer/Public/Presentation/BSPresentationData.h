@@ -68,6 +68,8 @@ struct BESTSLAYER_API FBSPresentationData
 		return FMath::Clamp((BossCloseFarM - DistanceM) / Span, 0.f, 1.f);
 	}
 
+	/** Distance caméra → pivot (m) sous laquelle le héros n'est plus dessiné pour son joueur ; 0 = jamais. */
+	float HeroHideDistanceM = 0.f;
 	/** Contre-lumière des personnages (`character_fill`) ; 0 lux = coupée. */
 	float CharacterFillLux = 0.f;
 	float CharacterFillPitchDeg = -20.f;
