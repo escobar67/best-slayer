@@ -16,19 +16,19 @@ namespace
 		return Late * Late;
 	}
 
-	void AddWaveSpent(TArray<FBSWaveValue>& Spent, const FString& Id, double Points)
+	void AddWaveSpent(TArray<FBSWaveValue>& Spent, const FString& Id, double Cost)
 	{
 		for (FBSWaveValue& V : Spent)
 		{
 			if (V.Id == Id)
 			{
-				V.Value += Points;
+				V.Value += Cost;
 				return;
 			}
 		}
 		FBSWaveValue New;
 		New.Id = Id;
-		New.Value = Points;
+		New.Value = Cost;
 		Spent.Add(New);
 	}
 

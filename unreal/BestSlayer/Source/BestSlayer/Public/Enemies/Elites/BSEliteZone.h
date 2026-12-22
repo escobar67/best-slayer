@@ -49,6 +49,9 @@ public:
 	/** Toutes les zones de tous les mondes : filtrer par GetWorld(). */
 	static FOnAnyZone& OnAnyZone();
 
+	/** Éteint la zone sans blesser (fin de partie). */
+	void Extinguish();
+
 	/** Un pas fixe ; public pour les tests. */
 	void StepZone(float Dt);
 

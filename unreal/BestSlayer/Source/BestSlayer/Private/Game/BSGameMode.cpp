@@ -18,6 +18,14 @@
 #include "Presentation/BSPresentationData.h"
 #include "UI/BSCombatHud.h"
 #include "Waves/BSWaveDirector.h"
+#include "HAL/IConsoleManager.h"
+#include "Vfx/BSVfxWorld.h"
+
+namespace
+{
+	TAutoConsoleVariable<int32> CVarBSVfxWorld(TEXT("bs.Vfx.World"), 1,
+		TEXT("1 : effets de Vfx/ (ondes, impacts des boss, orbes, héros). 0 : effets de coup seuls."), ECVF_Default);
+}
 
 ABSGameMode::ABSGameMode()
 {
@@ -142,6 +150,10 @@ void ABSGameMode::StartPlay()
 	Spawned->FinishSpawning(FTransform(Center));
 	Director = Spawned;
 	World->SpawnActor<ABSCombatFx>(ABSCombatFx::StaticClass(), FTransform::Identity);
+	if (CVarBSVfxWorld.GetValueOnGameThread() != 0)
+	{
+		World->SpawnActor<ABSVfxWorld>(ABSVfxWorld::StaticClass(), FTransform::Identity);
+	}
 	UE_LOG(LogBestSlayer, Log, TEXT("Partie lancée (graine %d)"), Spawned->Seed);
 	if (ABSAutoPilot::Requested())
 	{

@@ -9,6 +9,7 @@
 #include "CoreGlobals.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Vfx/BSVfxWorld.h"
 
 namespace
 {
@@ -179,6 +180,9 @@ bool ABSContremaitre::OnRelease(FName AttackId)
 		BP_OnFurnace(Lanes, CtmM(N(TEXT("start"), 1.7f)), CtmM(N(TEXT("length"), 12.f)), CtmM(N(TEXT("width"), 1.8f)), MoltenOf(Boss),
 			N(TEXT("flow_time"), 0.18f));
 		BP_OnImpact(TEXT("furnace"), FeetLocation(), CtmM(N(TEXT("start"), 1.7f)));
+		ABSVfxWorld::BossImpact(this, TEXT("furnace"), FeetLocation(), CtmM(N(TEXT("start"), 1.7f)));
+		ABSVfxWorld::Furnace(this, Lanes, CtmM(N(TEXT("start"), 1.7f)), CtmM(N(TEXT("length"), 12.f)), CtmM(N(TEXT("width"), 1.8f)),
+			N(TEXT("flow_time"), 0.18f));
 	}
 	return true;
 }
@@ -222,6 +226,7 @@ FVector ABSContremaitre::ActiveTick(float Dt)
 			ForcedClip = CtmSpent;
 			ForcedClipTime = SpentLeft;
 			BP_OnFurnaceEnd();
+			ABSVfxWorld::FurnaceEnd(this);
 			FinishActive(SpentLeft);
 		}
 	}
@@ -293,6 +298,7 @@ void ABSContremaitre::CleanupEffects()
 	if (BurnLeft > 0.f)
 	{
 		BP_OnFurnaceEnd();
+		ABSVfxWorld::FurnaceEnd(this);
 	}
 	ForcedClip = NAME_None;
 	if (HookStep != EBSHookStep::None)
@@ -450,6 +456,7 @@ void ABSContremaitre::PilonStrike()
 		// L'onde naît sous le boss : un coup de talon visible à son pied la fait partir.
 		const float RingStart = AttackNumber(CtmPilon, TEXT("ring_start"), 2.f);
 		BP_OnImpact(TEXT("pilon_stomp"), FeetLocation(), CtmM(RingStart));
+		ABSVfxWorld::BossImpact(this, TEXT("pilon_stomp"), FeetLocation(), CtmM(RingStart));
 		SpawnShockwave(FeetLocation(), RingStart, AttackNumber(CtmPilon, TEXT("ring_end"), 11.f), AttackNumber(CtmPilon, TEXT("ring_time"), 0.9f),
 			AttackNumber(CtmPilon, TEXT("ring_width"), 1.f), BossDamage(AttackNumber(CtmPilon, TEXT("ring_damage"), 24.f)),
 			AttackNumber(CtmPilon, TEXT("jump_height"), 0.6f), TEXT("pilon_ring"));
@@ -606,6 +613,7 @@ void ABSContremaitre::StartRamRun()
 	}
 	SetZonesProgress(1.f);
 	BP_OnRamStart(RamDir);
+	ABSVfxWorld::RamStart(this, RamDir);
 	UBSAudioSubsystem::Cue(this, TEXT("contremaitre.ram_start"), GetActorLocation(), TEXT("contremaitre"), true);
 }
 
@@ -683,6 +691,7 @@ void ABSContremaitre::RamCrash()
 	const float Width = CtmM(AttackNumber(CtmRam, TEXT("width"), 4.f));
 	// Le mur encaisse : éclats de pierre, poussière qui retombe, étincelles sur l'avant du robot.
 	BP_OnRamCrash(GetActorLocation() + RamDir * Width * 0.5f, -RamDir);
+	ABSVfxWorld::RamCrash(this, GetActorLocation() + RamDir * Width * 0.5f, -RamDir);
 	BP_OnImpact(TEXT("ram_crash"), FeetLocation(), CtmM(1.5f));
 	Shake(AttackNumber(CtmRam, TEXT("crash_shake"), 0.7f));
 	SpawnShockwave(FeetLocation(), 1.5f, AttackNumber(CtmRam, TEXT("crash_ring_end"), 8.f), AttackNumber(CtmRam, TEXT("crash_ring_time"), 0.6f),

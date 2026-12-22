@@ -18,8 +18,10 @@
 
 namespace
 {
-	/** Le rayon cherche le sol de l'arène entre ces hauteurs autour d'Origin (cm). */
-	constexpr float WaveFloorProbeCm = 500.f;
+	/** Le rayon cherche le sol de FreeProbeHeight au-dessus d'Origin jusqu'à cette profondeur (cm), comme Godot. */
+	constexpr float WaveFloorDepthCm = 300.f;
+	/** Jeu sous la capsule de place libre (cm). */
+	constexpr float WaveFreeLiftCm = 5.f;
 
 	float WaveCapsuleHalf(const ACharacter* Body)
 	{
@@ -38,18 +40,27 @@ const UBSWaveSpawnInfo* UBSWaveSpawnInfo::Of(const AActor* Actor)
 	return Actor ? Actor->FindComponentByClass<UBSWaveSpawnInfo>() : nullptr;
 }
 
-bool FBSWaveWorldGround::FindFloor(const FVector2D& Point, FVector& OutFeet) const
+bool FBSWaveWorldGround::FindFloor(const FVector2D& Point, FVector& OutFeet, bool* bOutNothing) const
 {
+	if (bOutNothing)
+	{
+		*bOutNothing = false;
+	}
 	if (!World)
 	{
 		return false;
 	}
 	const FVector At = BSWaveWorld::ToWorld(Point, Origin);
-	const FVector Reach(0.f, 0.f, WaveFloorProbeCm);
+	const FVector Above(0.f, 0.f, static_cast<float>(Tables.FreeProbeHeight * 100.0));
+	const FVector Below(0.f, 0.f, WaveFloorDepthCm);
 	FHitResult Hit;
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSWaveWorldFloor), false);
-	if (!World->LineTraceSingleByObjectType(Hit, At + Reach, At - Reach, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+	if (!World->LineTraceSingleByObjectType(Hit, At + Above, At - Below, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
 	{
+		if (bOutNothing)
+		{
+			*bOutNothing = true;
+		}
 		return false;
 	}
 	// Ni pente, ni dessus plat d'une caisse : le sol de l'arène seulement
@@ -63,16 +74,24 @@ bool FBSWaveWorldGround::FindFloor(const FVector2D& Point, FVector& OutFeet) con
 
 bool FBSWaveWorldGround::IsFree(const FVector2D& Point) const
 {
-	FVector Feet;
-	if (!FindFloor(Point, Feet))
+	if (!World)
 	{
 		return false;
 	}
+	bool bNoFloor = false;
+	FVector Feet;
+	if (!FindFloor(Point, Feet, &bNoFloor))
+	{
+		if (!bNoFloor)
+		{
+			return false; // pente, estrade ou bassin
+		}
+		Feet = BSWaveWorld::ToWorld(Point, Origin); // aucun sol sous le point : accepté, comme Godot
+	}
 	const float Radius = static_cast<float>(Tables.ClearanceRadius * 100.0);
 	const float HalfHeight = FMath::Max(static_cast<float>(Tables.ClearanceHeight * 50.0), Radius);
-	const float Lift = static_cast<float>(Tables.FreeProbeHeight * 100.0);
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSWaveWorldFree), false);
-	return !World->OverlapAnyTestByObjectType(Feet + FVector(0.f, 0.f, Lift + HalfHeight), FQuat::Identity,
+	return !World->OverlapAnyTestByObjectType(Feet + FVector(0.f, 0.f, WaveFreeLiftCm + HalfHeight), FQuat::Identity,
 		FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeCapsule(Radius, HalfHeight), Params);
 }
 
@@ -177,7 +196,9 @@ TArray<FVector2D> BSWaveWorld::LivingHeroes(const UWorld* World, const FVector& 
 		Out.Add(ToArena(Pawn->GetActorLocation(), Origin));
 		if (OutFacings)
 		{
-			OutFacings->Add(ToArena(Pawn->GetActorForwardVector(), FVector::ZeroVector));
+			// Le regard de la caméra, pas le corps : le boss final arrive à l'écran
+			const FRotator View(0.f, Player->GetControlRotation().Yaw, 0.f);
+			OutFacings->Add(ToArena(View.Vector(), FVector::ZeroVector));
 		}
 	}
 	return Out;
@@ -198,6 +219,18 @@ TArray<FVector2D> BSWaveWorld::CollectHazards(const UWorld* World, const FVector
 		}
 	}
 	return Out;
+}
+
+void BSWaveWorld::ClearHazards(const UWorld* World)
+{
+	if (!World)
+	{
+		return;
+	}
+	for (TActorIterator<ABSEliteZone> It(World); It; ++It)
+	{
+		It->Extinguish();
+	}
 }
 
 ABSEnemyBase* BSWaveWorld::SpawnOrder(UWorld* World, const FBSWaveOrder& Order, const FVector& Origin, const FBSWaveWorldGround& Ground,
@@ -239,23 +272,30 @@ ABSEnemyBase* BSWaveWorld::SpawnOrder(UWorld* World, const FBSWaveOrder& Order, 
 		Elite->Affix = Order.Entry.Affix;
 		Elite->Affix2 = Order.Entry.Affix2;
 	}
-	Enemy->FinishSpawning(Xf);
-
+	// Créée avant FinishSpawning : qui réagit à l'apparition la trouve déjà
 	UBSWaveSpawnInfo* Info = NewObject<UBSWaveSpawnInfo>(Enemy);
 	Info->Wave = Order.Wave;
 	Info->HoldsWave = Order.HoldsWave;
 	Info->bAmbush = Order.bAmbush;
 	Info->bBossAdd = Order.bBossAdd;
 	Info->XpScale = static_cast<float>(Order.XpScale);
+	Info->bElite = Elite != nullptr;
+	Info->Affix = Order.Entry.Affix;
+	Info->Affix2 = Order.Entry.Affix2;
+
+	Enemy->FinishSpawning(Xf);
 	if (Elite)
 	{
-		// Après FinishSpawning : affixes vérifiés par l'Élite
-		Info->bElite = true;
+		// Affixes vérifiés par l'Élite ; sans enemies.json, il reste un ennemi normal
+		Info->bElite = Elite->IsPromoted();
 		Info->Affix = Elite->Affix;
 		Info->Affix2 = Elite->Affix2;
 		Info->XpMult = Elite->GetXpMult();
 	}
-	Info->RegisterComponent();
+	if (!Info->IsRegistered())
+	{
+		Info->RegisterComponent();
+	}
 	return Enemy;
 }
 

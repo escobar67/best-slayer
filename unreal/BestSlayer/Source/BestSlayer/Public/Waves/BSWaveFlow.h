@@ -75,7 +75,7 @@ struct BESTSLAYER_API FBSWaveOrder
 	FVector2D At;
 	/** Vague en cours à la sortie (statistiques). */
 	int32 Wave = 0;
-	/** Vague que cet ennemi retient ; 0 pour une embuscade ou un renfort de boss. */
+	/** Vague que cet ennemi retient ; 0 pour un renfort de boss. */
 	int32 HoldsWave = 0;
 	bool bAmbush = false;
 	bool bBossAdd = false;
@@ -174,7 +174,8 @@ public:
 	/** Partie finie (défaite, abandon, temps écoulé) : annule tout ce qui était annoncé. */
 	void NotifyMatchOver(TArray<FBSWaveEvent>& Out);
 
-	/** Embuscade : annoncée tout de suite, sort quelle que soit la phase, ne retient pas la vague. Points = un par ennemi. */
+	/** Embuscade : annoncée tout de suite, sort quelle que soit la phase. Elle retient la vague en cours, et la fin de
+	 * cette vague l'annule si elle n'est pas encore sortie. Points = un par ennemi. */
 	void AddAmbush(const TArray<FBSWaveEntry>& Entries, const TArray<FVector2D>& Points, const FBSWaveInput& In, TArray<FBSWaveEvent>& Out);
 	/** Renfort appelé par le boss, écarté des héros ; ignoré hors du combat de boss. */
 	void AddBossAdd(const FString& TypeId, const FVector2D& Point, const FBSWaveInput& In, TArray<FBSWaveEvent>& Out);
@@ -231,7 +232,7 @@ private:
 	void StartWave(const FBSWaveInput& In, TArray<FBSWaveEvent>& Out);
 	void EndWave(TArray<FBSWaveEvent>& Out);
 	void StartBoss(bool bFinalBoss, TArray<FBSWaveEvent>& Out);
-	void CancelSpawns(bool bKeepAmbushes, TArray<FBSWaveEvent>& Out);
+	void CancelSpawns(TArray<FBSWaveEvent>& Out);
 	void PrepareGates(const FBSWaveInput& In, bool bWithSound, TArray<FBSWaveEvent>& Out);
 	void OpenGates(const FBSWaveInput& In, TArray<FBSWaveEvent>& Out);
 	void CloseGates(TArray<FBSWaveEvent>& Out);

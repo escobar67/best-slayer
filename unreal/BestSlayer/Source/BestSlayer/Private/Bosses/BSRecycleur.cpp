@@ -12,6 +12,7 @@
 #include "Enemies/BSEnemyBase.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Vfx/BSVfxWorld.h"
 
 namespace
 {
@@ -430,6 +431,7 @@ void ABSGrandRecycleur::ClawHit(const FVector& Spot, float RadiusCm, FName Feel)
 	}
 	// Impact à la taille EXACTE de la zone qui frappe (audit des ondes 2026-12-13 P0-1).
 	BP_OnImpact(Feel, Spot, RadiusCm);
+	ABSVfxWorld::BossImpact(this, Feel, Spot, RadiusCm);
 }
 
 // --- Presse ---------------------------------------------------------------------------------------------------------
@@ -453,6 +455,7 @@ void ABSGrandRecycleur::PressSlam()
 	}
 	// La plaque s'abat sur le rectangle EXACT qui frappe (audit des ondes 2026-12-13 P0-3).
 	BP_OnPressSlam(From, Dir, Length, Width);
+	ABSVfxWorld::PressSlam(this, From, Dir, Length, Width);
 }
 
 // --- Compactage : cubes de ferraille --------------------------------------------------------------------------------
@@ -514,6 +517,7 @@ void ABSGrandRecycleur::DropCube(const FVector& Spot)
 	}
 	// Le cube s'écrase sur sa zone exacte (rayon des dégâts : 0,75 × côté ; audit des ondes 2026-12-13 P0-1).
 	BP_OnImpact(CubesAttack, Spot, HitRadius);
+	ABSVfxWorld::BossImpact(this, CubesAttack, Spot, HitRadius);
 }
 
 // --- Scies ----------------------------------------------------------------------------------------------------------
@@ -651,6 +655,7 @@ void ABSGrandRecycleur::TickPulled(float Dt)
 		{
 			// Avalé contre lui : choc sans dégâts, à 0,4 × arrive (grand_recycleur.gd > _tick_pulled).
 			BP_OnImpact(Magnet, Ground(At), Arrive * 0.4f);
+			ABSVfxWorld::BossImpact(this, Magnet, Ground(At), Arrive * 0.4f);
 			Cube->Break(false);
 			Pulled.RemoveAt(i);
 			continue;

@@ -108,6 +108,10 @@ void UBSEliteComponent::BuildLabel(float HeadCm)
 	{
 		LabelComponent->SetTextMaterial(Unlit);
 	}
+	else
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Élites : matériau UnlitText introuvable, étiquette éclairée par la scène"));
+	}
 	LabelComponent->SetTextRenderColor(GetAffixColor().ToFColorSRGB());
 	LabelComponent->SetText(FText::FromString(LabelText));
 	LabelComponent->SetCastShadow(false);

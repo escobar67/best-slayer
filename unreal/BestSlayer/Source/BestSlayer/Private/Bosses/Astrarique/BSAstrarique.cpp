@@ -8,6 +8,7 @@
 #include "Bosses/Astrarique/BSAstrariqueVisuals.h"
 #include "Components/CapsuleComponent.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Vfx/BSVfxWorld.h"
 
 namespace
 {
@@ -104,6 +105,7 @@ void ABSAstrarique::AstralCue(const FString& EventName, const FVector& At) const
 void ABSAstrarique::StrikeFeel(FName Attack, const FVector& At, float RadiusCm)
 {
 	BP_OnImpact(Attack, At, RadiusCm);
+	ABSVfxWorld::BossImpact(this, Attack, At, RadiusCm);
 	const FBSAstrariqueImpact* Impact = AstralData.Impacts.Find(Attack);
 	if (!Impact)
 	{
