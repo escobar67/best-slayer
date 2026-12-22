@@ -798,6 +798,40 @@ BS_TEST(FBSCombatHurtSuperArmorTest, "BestSlayer.Combat.Hurt.SuperArmorKeepsComb
 	BS_PASS;
 }
 
+BS_TEST(FBSCombatRetuneTest, "BestSlayer.Combat.RetuneKeepsTheFight")
+{
+	FBody H;
+	FBSIncomingHit Hit;
+	Hit.Damage = 40.f;
+	Hit.bSoft = true;
+	H.Combat.ReceiveHit(Hit);
+	const float Hurt = H.Combat.GetHealth();
+	BS_TRUE("Blessé", Hurt < 100.f);
+	H.Next.bAttackPressed = true;
+	H.Step();
+	BS_TRUE("Coup lancé", H.Combat.IsAttacking());
+
+	FBSCombatConfig C = H.Combat.GetConfig();
+	C.MaxHealth = 130.f;
+	C.DashCooldown = C.DashCooldown * 0.5f;
+	H.Combat.Retune(C);
+	BS_TRUE("Le coup continue", H.Combat.IsAttacking());
+	BS_NEAR("La hausse donne ses PV", H.Combat.GetHealth(), Hurt + 30.f, 1e-3);
+	BS_NEAR("Recharge du dash suivie", H.Combat.GetDash().CooldownSeconds, C.DashCooldown, 1e-5);
+	C.MaxHealth = 50.f;
+	H.Combat.Retune(C);
+	BS_NEAR("La baisse borne", H.Combat.GetHealth(), FMath::Min(Hurt + 30.f, 50.f), 1e-3);
+
+	H.Combat.Reset(0.5f, 2.f);
+	BS_NEAR("Relevé à la moitié", H.Combat.GetHealth(), 25.f, 1e-3);
+	BS_EQ("Protégé 2 s", H.Combat.HurtIframesLeft(), 120);
+	BS_TRUE("Intouchable", H.Combat.IsInvulnerable());
+	H.Combat.Reset();
+	BS_NEAR("Par défaut : PV pleins", H.Combat.GetHealth(), 50.f, 1e-3);
+	BS_FALSE("Sans protection", H.Combat.IsInvulnerable());
+	BS_PASS;
+}
+
 BS_TEST(FBSCombatHurtSoftTest, "BestSlayer.Combat.Hurt.SoftBurnHurtsWithoutReaction")
 {
 	// Brûlure continue (Coulée du Contremaître) : `hero_hurt.gd > on_damage`, branche `soft`
