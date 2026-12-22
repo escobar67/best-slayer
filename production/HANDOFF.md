@@ -4734,7 +4734,7 @@
 
 - `bash unreal/tools/cloud-tests/check-engine.sh [Source/BestSlayer]` relit tous les .cpp moteur avec clang et g++ contre de
   faux en-têtes Unreal : syntaxe, types, masquages (C4456 à C4459, membres hérités compris), règles d'UHT, `AddDynamic`,
-  noms en double entre .cpp. `--selftest` : 18 fautes connues, toutes attrapées.
-- Étalonné sur `65860962` (dernier vert PC) : 0 erreur. Lot du matin à `0e5d9afd` : 111 .cpp, 0 erreur, 23 alertes.
+  fonctions sans corps, modules de Build.cs, noms en double entre .cpp. `--selftest` : 33 fautes connues, toutes attrapées.
+- Étalonné sur `65860962` (dernier vert PC) : 0 erreur. Lot du matin à `9087cacc` : 204 .cpp, 0 erreur, 0 alerte.
 - Ne prouve ni les vraies signatures d'Unreal, ni l'édition de liens, ni l'exécution : `engine-shim/README.md` et
   `engine-shim/API-SUPPOSEES.md` (première section = noms jamais confirmés par MSVC, à regarder d'abord si le PC est rouge).

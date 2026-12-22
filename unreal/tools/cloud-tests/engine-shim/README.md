@@ -6,10 +6,10 @@ mémoire, aucune ligne d'Epic) qui permettent à clang et g++ de relire tout `So
 ```bash
 bash unreal/tools/cloud-tests/check-engine.sh                      # ce clone, environ 15 s
 bash unreal/tools/cloud-tests/check-engine.sh <…/Source/BestSlayer>  # un autre clone
-bash unreal/tools/cloud-tests/check-engine.sh --selftest           # le filet attrape-t-il toujours les 18 fautes connues ?
+bash unreal/tools/cloud-tests/check-engine.sh --selftest           # le filet attrape-t-il toujours les fautes connues ?
 ```
 
-Code de retour : 0 sans erreur, 1 s'il reste une ERREUR, 2 si l'outil lui-même a échoué.
+Code de retour : 0 sans erreur, 1 s'il reste une ERREUR, 2 si l'outil lui-même a échoué (compilateur absent ou tué, aucun .cpp).
 
 ## Ce qu'il attrape
 
@@ -21,7 +21,11 @@ Code de retour : 0 sans erreur, 1 s'il reste une ERREUR, 2 si l'outil lui-même 
 | Masquage d'un membre dans une fonction statique | C4458 |
 | Paramètre d'UFUNCTION ou d'événement Blueprint du nom d'un membre | C4458 dans le .gen.cpp |
 | Format de `Printf` et `UE_LOG` (`%s` sans `*`, `%d` avec un réel) | erreur de compilation |
-| Règles d'UHT : types refusés, conteneurs imbriqués, membre privé exposé, .generated.h mal placé, noms en double | échec d'UHT |
+| Règles d'UHT : spécificateur inconnu, types refusés, conteneurs imbriqués, membre privé exposé, RPC sans Reliable, .generated.h mal placé, noms en double | échec d'UHT |
+| Rétrécissement dans `{}`, adresse d'un temporaire, tableau de taille variable | C2397, C2102, C2131 |
+| Classe UCLASS restée abstraite | C2259 dans le .gen.cpp |
+| Fonction ou catégorie de log déclarée, citée, mais sans corps nulle part | LNK2019 |
+| En-tête d'un module absent de `BestSlayer.Build.cs` (modules courants, liste dans `mini_uht.py`) | C1083 ou LNK2019 |
 | `AddDynamic` vers une fonction qui n'est pas une UFUNCTION | échec à l'exécution |
 | Noms en double entre .cpp | compilation unity |
 
@@ -36,8 +40,10 @@ Code de retour : 0 sans erreur, 1 s'il reste une ERREUR, 2 si l'outil lui-même 
 
 - Les vraies signatures d'Unreal 5.9. Voir [API-SUPPOSEES.md](API-SUPPOSEES.md) : la première section liste les noms qu'aucune
   compilation MSVC n'a confirmés. Une API absente des faux en-têtes sort en erreur : vérifier d'abord si elle existe vraiment.
-- Les particularités de MSVC et d'UHT non listées plus haut, l'édition de liens (fonction déclarée sans corps, module absent de
-  `BestSlayer.Build.cs`), le cuisinage, et tout ce qui se passe à l'exécution.
+- Le masquage d'un membre du moteur absent des faux en-têtes : seuls les plus courants y sont.
+- Une UFUNCTION qui redéclare celle d'une classe du moteur, une UPROPERTY sous un `#if` refusé, les macros propres à Linux.
+- Les particularités de MSVC et d'UHT non listées plus haut, le reste de l'édition de liens, le cuisinage, et tout ce qui se
+  passe à l'exécution.
 
 ## Étalonnage
 
