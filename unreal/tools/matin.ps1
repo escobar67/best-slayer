@@ -188,7 +188,7 @@ if ((Left) -gt 60) {
     $PlayLog = Join-Path $Saved "partie-matin.log"
     foreach ($vfx in 1, 0) {
         $limit = [int]([math]::Min((Left) - 25, 300))
-        $done = Run-Limited $Editor "`"$Project`" /Game/BestSlayer/Maps/L_Fonderie -game -windowed -ResX=1920 -ResY=1080 -NoLiveCoding -BSAutoPlay -BSAutoPlayKeepAlive -BSSeed=7 -BSAutoPlayTimeout=$limit `"-dpcvars=bs.Anim.Animators=$vfx,bs.Vfx.World=$vfx`" `"-abslog=$PlayLog`"" ($limit + 60)
+        $done = Run-Limited $Editor "`"$Project`" `"/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSGameMode`" -game -windowed -ResX=1920 -ResY=1080 -NoLiveCoding -BSAutoPlay -BSAutoPlayKeepAlive -BSSeed=7 -BSAutoPlayTimeout=$limit `"-dpcvars=bs.Anim.Animators=$vfx,bs.Vfx.World=$vfx`" `"-abslog=$PlayLog`"" ($limit + 60)
         $Resume["effets"] = if ($vfx) { "effets et animateurs actifs" } else { "sans effets ni animateurs (premiere partie plantee)" }
         # Plantage (fini seul, code d'erreur, aucune mesure) : le journal est garde, puis une partie sans les nouveautes jamais vues
         $mesure = @(Get-ChildItem $PlayDir -Recurse -Include *.json -ErrorAction SilentlyContinue).Count
@@ -231,7 +231,7 @@ if ((Left) -gt 60) {
     $ProbeDir = Join-Path $Saved "ArenaProbe"
     Remove-Item -Recurse -Force $ProbeDir -ErrorAction SilentlyContinue
     $ProbeLog = Join-Path $Saved "sonde-matin.log"
-    $done = Run-Limited $Editor "`"$Project`" `"/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSArenaProbeGameMode`" -game -windowed -ResX=1280 -ResY=720 -NoSound -NoLiveCoding `"-abslog=$ProbeLog`"" ([math]::Max((Left), 60))
+    $done = Run-Limited $Editor "`"$Project`" `"/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSArenaProbeGameMode`" -game -BSNoMenu -windowed -ResX=1280 -ResY=720 -NoSound -NoLiveCoding `"-abslog=$ProbeLog`"" ([math]::Max((Left), 60))
     if (Test-Path $ProbeLog) {
         $lines = Select-String -Path $ProbeLog -Pattern "BS_ARENA_PROBE|Validation|du d.part" | ForEach-Object { $_.Line }
         $lines | Set-Content -Encoding UTF8 (Join-Path $Out "sonde.txt")

@@ -1,8 +1,8 @@
-# Best Slayer sur Unreal Engine : mini-version
+# Best Slayer sur Unreal Engine
 
-Réécriture de Best Slayer sur **Unreal Engine 5.9**, étape 1 : une tranche courte du jeu
-(le Fantassin, La Fonderie, Faucheur / Tank / Pétard, le Contremaître). Le jeu Godot (racine du dépôt) reste la
-référence et n'est pas modifié. Plan : `/mnt/project-files/unreal/plan-mini-version.md` (dossier du projet Claude).
+**Unreal Engine 5.9 est le moteur du jeu complet** (décision du créateur, 2026-12-22). Tout le jeu y est réécrit :
+héros, ennemis, boss, arènes, vagues, objets, cartes, menus, sons, effets, réseau. Le jeu Godot (racine du dépôt) sert de
+référence de comportement et n'est pas modifié.
 
 ## Dossier
 
@@ -108,9 +108,9 @@ Règles :
   bras sous la cape et réaction au coup du Fantassin (modificateurs d'os Godot), variété de foule
   (`feedback.json > crowd_variety`).
 
-## Scène jouable (mini-version)
+## Lancer le jeu
 
-Lancer : ouvrir le projet (carte par défaut `L_Fonderie`, mode `BSGameMode`) et jouer, ou
+Lancer : ouvrir le projet (carte par défaut `L_Fonderie`, accueil puis partie complète, `BSMatchGameMode`) et jouer, ou
 `UnrealEditor.exe <uproject> /Game/BestSlayer/Maps/L_Fonderie -game -NoLiveCoding`. Prérequis : modèles importés
 (ci-dessus), carte construite (`build_fonderie.py`), puis matériaux de la scène :
 `UnrealEditor-Cmd.exe <uproject> -run=pythonscript -script=<abs>\unreal\tools\setup_play_materials.py -unattended -stdout`.
@@ -118,6 +118,6 @@ Lancer : ouvrir le projet (carte par défaut `L_Fonderie`, mode `BSGameMode`) et
 Commandes : ZQSD/WASD, souris, clic gauche (attaque), espace (saut), Maj gauche (dash) ; manette : sticks, X, A, B.
 Entrée / Start relance en fin de partie. Réglages : `BestSlayer/Data/presentation.json` (modèles, corps de collision
 des scènes Godot, clips, caméra). Partie de contrôle sans joueur (captures + mesure des images) :
-`UnrealEditor.exe <uproject> /Game/BestSlayer/Maps/L_Fonderie -game -NoLiveCoding -BSAutoPlay -BSAutoPlayKeepAlive -BSSeed=7`
+`UnrealEditor.exe <uproject> "/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSGameMode" -game -NoLiveCoding -BSAutoPlay -BSAutoPlayKeepAlive -BSSeed=7`
 → `BestSlayer/Saved/PlayReport/` (`play_report.json` + captures).
 

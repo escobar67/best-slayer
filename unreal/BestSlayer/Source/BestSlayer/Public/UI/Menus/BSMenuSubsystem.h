@@ -29,7 +29,7 @@ enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Recor
  * Sert la mini-version (ABSGameMode) et la partie complète (ABSMatchGameMode) : l'état vient d'UBSMatchFeed, publié par les
  * deux directeurs.
  *
- * Éteint par défaut : rien ne change dans le jeu tant que `bs.Menu.Auto` vaut 0. À 1 : accueil au lancement, Échap / Start
+ * `bs.Menu.Auto` vaut 1 dans le jeu (DefaultEngine.ini), sauf avec -BSNoMenu ou -BSAutoPlay : accueil au lancement, Échap / Start
  * pour la pause, écran de fin après la victoire ou la défaite.
  * Console : bs.Menu accueil | heros | pause | victoire | defaite | options | credits | records | guide | hub | fermer.
  */
