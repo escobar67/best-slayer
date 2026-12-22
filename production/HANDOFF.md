@@ -4913,3 +4913,6 @@
 - À savoir : une riposte différée est jugée avec l'état de fin de tick (bélier déjà fini = plus d'esquive), comme chez Sévère. Aucun ennemi C++ ne riposte dans le tick aujourd'hui.
 - Relecture par un agent neuf : 7,5/10 avant corrections. Tous les défauts signalés sont corrigés sauf la ligne précédente ; pas renotée.
 - Ajout pour le déroulé de partie : `AddStatModifier` et `RemoveStatSource` sur `UBSBrecheComponent` (cartes, niveaux, série, pactes ; pas les objets, déjà posés par `ApplyLootItem`). Test PC : `BestSlayer.Breche.World.StatModifiersReachTheBody`.
+
+## 2026-12-22 — Unreal : hub, forge en jeu et enchantement (branche claude/project-thread-m6mdkg → claude/project-thread-4xk2a2-cloud, PR brouillon)
+- **[En cours]** Dossier `Hub/` : écran du forgeron (arme, mutations, enchantement), avis « Forge ouverte » entre les vagues, panneaux du hub (porte, vestiaire, maîtrise, records) et entraînement de Brèche.
