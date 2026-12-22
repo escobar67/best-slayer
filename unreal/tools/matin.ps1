@@ -114,6 +114,11 @@ foreach ($script in @("setup_play_materials.py", "setup_materials.py")) {
     $ok += "$script : $(if ($done) { "code $LastCode" } else { 'coupe' })"
 }
 $Resume["materiaux"] = $ok -join " ; "
+$matReport = Join-Path $Saved "materiaux-modeles.json"
+if (Test-Path $matReport) {
+    $gris = @((Get-Content $matReport -Raw -Encoding UTF8 | ConvertFrom-Json).errors)
+    if ($gris.Count) { $Resume["materiaux"] += " ; SANS TEXTURE : " + ($gris -join " | ") }
+}
 Get-ChildItem $Saved -Include "materiaux-modeles.json", "play_materials.json" -Recurse -Depth 0 -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
 
 # --- 4. Partie de contrôle : captures, mesures, animateurs actifs -------------------------------------------------------
