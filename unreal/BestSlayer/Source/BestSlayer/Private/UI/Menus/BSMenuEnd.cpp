@@ -412,7 +412,10 @@ void FBSMenuEnd::OnTick(float)
 	if (!bChimed)
 	{
 		bChimed = true;
-		Sound(Run.bWon ? EBSMenuSound::Victory : EBSMenuSound::Open);
+		if (!Run.bWon || !Run.bChimed)
+		{
+			Sound(Run.bWon ? EBSMenuSound::Victory : EBSMenuSound::Open);
+		}
 	}
 	// Verrou : au moins LockS, puis QuietS sans aucun appui, jamais plus de LockMaxS
 	if (!bReady && Time >= E.LockS && (Time >= E.LockMaxS || LastPress < 0.f || Time - LastPress >= E.QuietS))

@@ -51,6 +51,7 @@ namespace BSMenuDataDetail
 		Store.Key(TEXT("HudScale"), V.HudScale);
 		Store.Key(TEXT("HudOpacity"), V.HudOpacity);
 		Store.Key(TEXT("Colorblind"), V.Colorblind);
+		Store.Key(TEXT("CinematicCamera"), V.Cinematic);
 		Store.Key(TEXT("ReduceMotion"), V.bReduceMotion);
 		Store.Key(TEXT("Photosensitive"), V.bPhotosensitive);
 		Store.Key(TEXT("MouseSensitivity"), V.MouseSensitivity);

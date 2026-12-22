@@ -108,6 +108,7 @@ private:
 	float CorpseAge = -1.f, CorpseStart = 0.f, CorpseEnd = -1.f;
 	int32 LastLivePhase = 0;
 	FBSDissolveSkin CorpseSkin;
+	FBSDissolveBreath CorpseBreath;
 	FDelegateHandle CombatHandle;
 
 	UAnimSequence* Clip(const FString& Name);

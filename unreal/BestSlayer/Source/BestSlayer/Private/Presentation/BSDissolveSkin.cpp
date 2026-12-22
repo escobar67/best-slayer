@@ -1,11 +1,13 @@
 #include "Presentation/BSDissolveSkin.h"
 
+#include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/Paths.h"
+#include "Vfx/BSVfxWorld.h"
 
 namespace BSDissolveSkinDetail
 {
@@ -43,13 +45,55 @@ const FBSDissolveLook& FBSDissolveSkin::SharedLook()
 	return BSDissolveSkinDetail::DissolveSettings().Look;
 }
 
+UMaterialInterface* FBSDissolveSkin::SharedMaterial()
+{
+	const FString& Path = BSDissolveSkinDetail::DissolveSettings().Material;
+	return Path.IsEmpty() ? nullptr : LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+}
+
+FVector FBSDissolveSkin::FrontOf(const USkeletalMeshComponent& Mesh, float Progress) const
+{
+	const FVector Feet = Mesh.GetComponentLocation();
+	const FVector Top = TopBone.IsNone() ? Feet + FVector(0, 0, 100.0 * FallbackHeightM) : Mesh.GetBoneLocation(TopBone);
+	return Feet + (Top - Feet) * static_cast<double>(SharedLook().FrontAt(Progress));
+}
+
+void FBSDissolveBreath::Tick(AActor& Owner, const USkeletalMeshComponent& Body, const FBSDissolveLook& Look, const FLinearColor& Tint, float Progress, const FBSDissolveSkin* Skin)
+{
+	constexpr int32 Puffs = 5;
+	if (Sent >= Puffs || Progress * static_cast<float>(Puffs) < static_cast<float>(Sent))
+	{
+		return;
+	}
+	const FVector At = Skin ? Skin->FrontOf(Body, Progress) : Body.Bounds.Origin;
+	if (Sent == 0 && !Look.Sound.IsEmpty())
+	{
+		UBSAudioSubsystem::Cue(&Owner, Look.Sound, At);
+	}
+	++Sent;
+	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(&Owner))
+	{
+		const float SizeCm = static_cast<float>(Body.Bounds.BoxExtent.X + Body.Bounds.BoxExtent.Y) * 0.4f;
+		Vfx->Play(At, Look.DurationS, [&](FBSVfxSim& Sim, const FBSVfxConfig& Fx) { BSDissolve::Ash(Sim, Fx, Look, At, SizeCm, Tint, 2.f / static_cast<float>(Puffs)); });
+	}
+}
+
 void FBSDissolveSkin::Measure(const USkeletalMeshComponent& Mesh)
 {
 	double Top = -1.0e12;
-	for (int32 I = 0; I < Mesh.GetNumBones(); ++I)
+	const USkeletalMesh* Asset = Mesh.GetSkeletalMeshAsset();
+	if (!Asset)
 	{
-		const FName Bone = Mesh.GetBoneName(I);
-		const double Height = Mesh.GetBoneLocation(Bone).Z;
+		return;
+	}
+	const FReferenceSkeleton& Rest = Asset->GetRefSkeleton();
+	TArray<FTransform> Pose;
+	for (int32 I = 0; I < Rest.GetNum(); ++I)
+	{
+		const int32 Parent = Rest.GetParentIndex(I);
+		Pose.Add(Parent >= 0 ? Rest.GetRefBonePose()[I] * Pose[Parent] : Rest.GetRefBonePose()[I]);
+		const FName Bone = Rest.GetBoneName(I);
+		const double Height = Pose[I].GetLocation().Z;
 		if (Height > Top)
 		{
 			Top = Height;
@@ -69,7 +113,7 @@ bool FBSDissolveSkin::Wear(USkeletalMeshComponent& Mesh, const FBSDissolveLook& 
 	{
 		return false;
 	}
-	UMaterialInterface* Master = LoadObject<UMaterialInterface>(nullptr, *Shared.Material, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UMaterialInterface* Master = SharedMaterial();
 	if (!Master)
 	{
 		return false;

@@ -28,6 +28,8 @@ struct FBSMenuMasteryReport
 struct FBSMenuEndRun
 {
 	bool bWon = false;
+	/** La mise en scène a déjà joué le motif de victoire. */
+	bool bChimed = false;
 	FString Boss;
 	/** Cause de la défaite : « Plus de réapparition », « Temps écoulé »… */
 	FString Cause;

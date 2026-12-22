@@ -17,8 +17,10 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Presentation/BSArrivalFx.h"
 #include "Presentation/BSBossArrival.h"
+#include "Presentation/BSEndStage.h"
 #include "Presentation/BSRecyclerScraps.h"
 #include "Sound/SoundBase.h"
+#include "UI/Menus/BSMenuDataLoader.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace BSRecyclerShowDetail
@@ -215,7 +217,13 @@ void FBSRecyclerShow::TickShot(ABSGrandRecycleur& Boss, const FBSAssembleModel& 
 {
 	const FVector Saws3 = SawsMiddle(Boss);
 	FVector Eye;
-	if (!Viewer || Saws.Num() == 0 || !Build.SawShot(T, Saws3, Eye))
+	// Réglage « Plans cinématiques » lu une fois par arrivée ; une fin de partie garde sa caméra
+	if (!CloseUpWanted.IsSet())
+	{
+		CloseUpWanted = BSMenuOptions::CinematicOf(BSMenuDataLoader::LoadSettings()) == 0;
+	}
+	const UBSEndStage* End = Boss.GetWorld()->GetSubsystem<UBSEndStage>();
+	if (!Viewer || !CloseUpWanted.GetValue() || (End && End->IsActive()) || Saws.Num() == 0 || !Build.SawShot(T, Saws3, Eye))
 	{
 		if (bShot)
 		{

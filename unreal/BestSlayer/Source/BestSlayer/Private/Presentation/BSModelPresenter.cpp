@@ -316,7 +316,14 @@ void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	}
 	if (Roster)
 	{
-		Roster->Advance(DeltaTime);
+		if (StagedKey.IsEmpty())
+		{
+			Roster->Advance(DeltaTime);
+		}
+		else
+		{
+			Roster->TickProps(); // fin de partie : la mise en scène tient le corps, l'arme suit
+		}
 	}
 	else if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()))
 	{
@@ -540,14 +547,11 @@ void UBSModelPresenter::TickCorpse(ABSEnemyBase* Enemy, float Dt)
 			CorpseEnd = -1.f; // matériau absent : le corps reste entier jusqu'à son retrait
 			return;
 		}
-		if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(Enemy))
-		{
-			const FVector Middle = Body->Bounds.Origin;
-			const float SizeCm = static_cast<float>(Body->Bounds.BoxExtent.X + Body->Bounds.BoxExtent.Y) * 0.5f;
-			Vfx->Play(Middle, Look.DurationS, [&](FBSVfxSim& Sim, const FBSVfxConfig& Fx) { BSDissolve::Ash(Sim, Fx, Look, Middle, SizeCm, Tint); });
-		}
 	}
-	CorpseSkin.Set(*Body, (CorpseAge - CorpseStart) / FMath::Max(CorpseEnd - CorpseStart, 0.05f));
+	const float K = (CorpseAge - CorpseStart) / FMath::Max(CorpseEnd - CorpseStart, 0.05f);
+	CorpseBreath.Tick(*Enemy, *Body, Look, Look.TintOf(Enemy->EnemyId.ToString()), K, &CorpseSkin);
+	SetBodyLift(-100.f * Look.SinkM * FMath::Clamp(K, 0.f, 1.f));
+	CorpseSkin.Set(*Body, K);
 }
 
 // --- Ennemis (enemy_animator.gd) -----------------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Misc/Optional.h"
 #include "Presentation/BSClipAnimInstance.h"
 #include "Vfx/BSVfxTypes.h"
 
@@ -63,6 +64,8 @@ private:
 	TWeakObjectPtr<APlayerController> Watcher;
 	/** Une seconde prise : la caméra du joueur reprend son sujet quand le gros plan finit. */
 	bool bShot = false;
+	/** Gros plan voulu par le joueur ; vide : pas encore lu. */
+	TOptional<bool> CloseUpWanted;
 	bool bBuilding = false;
 	bool bScattered = false;
 	/** Régime des scies, 0 à 1 : l'horloge de l'arrivée le tient, puis plein régime. */

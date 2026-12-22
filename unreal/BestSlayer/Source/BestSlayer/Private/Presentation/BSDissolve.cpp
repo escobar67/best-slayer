@@ -31,6 +31,8 @@ void FBSDissolveLook::Load(const FBSFlatJson& Feedback, const FBSFlatJson& Prese
 	Embers = FMath::RoundToInt(Num(TEXT("embers"), static_cast<float>(Embers)));
 	Smoke = FMath::RoundToInt(Num(TEXT("smoke"), static_cast<float>(Smoke)));
 	EmberSize = Num(TEXT("ember_size"), EmberSize);
+	SinkM = Num(TEXT("sink_m"), SinkM);
+	Sound = Presentation.TextOr(TEXT("dissolve.sound"), FString());
 	SmokeAlpha = Num(TEXT("smoke_alpha"), SmokeAlpha);
 	Tints.Reset();
 	const FString Prefix(TEXT("dissolve.body_colors."));
@@ -58,23 +60,24 @@ FLinearColor FBSDissolveLook::TintOf(const FString& EnemyId) const
 	return Edge;
 }
 
-void BSDissolve::Ash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSDissolveLook& Look, const FVector& Middle, float SizeCm, const FLinearColor& Tint)
+void BSDissolve::Ash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSDissolveLook& Look, const FVector& Middle, float SizeCm, const FLinearColor& Tint, float Share)
 {
 	const FVector Up(0, 0, 1);
-	if (Look.Embers > 0)
+	const auto Part = [Share](int32 Whole) { return Whole > 0 && Share > 0.f ? FMath::Max(FMath::RoundToInt(static_cast<float>(Whole) * Share), 1) : 0; };
+	if (Part(Look.Embers) > 0)
 	{
 		FBSVfxEmit E;
-		E.Count = Look.Embers;
+		E.Count = Part(Look.Embers);
 		E.Size = Look.EmberSize;
 		E.Speed = 0.6f;
 		E.Life = 1.4f;
 		E.Radius = SizeCm * 0.5f;
 		Sim.Burst(Cfg.Bursts.Embers, E, Middle, Up, BSVfxMath::Mix(Tint, Look.Hot, 0.5f));
 	}
-	if (Look.Smoke > 0)
+	if (Part(Look.Smoke) > 0)
 	{
 		FBSVfxEmit E;
-		E.Count = Look.Smoke;
+		E.Count = Part(Look.Smoke);
 		E.Speed = 0.35f;
 		E.Life = 1.6f;
 		E.Alpha = Look.SmokeAlpha;

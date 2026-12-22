@@ -132,6 +132,8 @@ private:
 	bool FindDoor();
 	void TickDoor(float Dt);
 	void EnsureLamps();
+	/** Feu et faisceau posés sur la porte trouvée, à ses couleurs. */
+	void PlaceDoorLamps();
 	void TickRift(const FShow* Rift);
 
 	APlayerController* LocalPlayer() const;

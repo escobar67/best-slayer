@@ -51,6 +51,12 @@ namespace BSMenuOptionsDetail
 	};
 }
 
+int32 BSMenuOptions::CinematicOf(const FBSMenuSettings& S)
+{
+	const int32 Wanted = FMath::Clamp(S.Cinematic, 0, 2);
+	return S.bReduceMotion ? FMath::Max(Wanted, 1) : Wanted;
+}
+
 FBSMenuSettings BSMenuOptions::Clamp(const FBSMenuSettings& In)
 {
 	FBSMenuSettings S = In;
@@ -65,6 +71,7 @@ FBSMenuSettings BSMenuOptions::Clamp(const FBSMenuSettings& In)
 	S.HudScale = FMath::Clamp(S.HudScale, 0.8f, 1.3f);
 	S.HudOpacity = FMath::Clamp(S.HudOpacity, 0.4f, 1.f);
 	S.Colorblind = FMath::Clamp(S.Colorblind, 0, 3);
+	S.Cinematic = FMath::Clamp(S.Cinematic, 0, 2);
 	S.MouseSensitivity = FMath::Clamp(S.MouseSensitivity, 0.1f, 3.f);
 	S.PadSensitivity = FMath::Clamp(S.PadSensitivity, 0.1f, 3.f);
 	return S;
@@ -169,6 +176,8 @@ void FBSMenuOptionsScreen::Rebuild()
 		Slide(TEXT("hud_scale"), T(TEXT("options.hud_scale")));
 		Slide(TEXT("hud_opacity"), T(TEXT("options.hud_opacity")));
 		Pick(TEXT("colorblind"), T(TEXT("options.colorblind_mode")), T(Blind[Settings.Colorblind]));
+		const TCHAR* Shots[] = {TEXT("options.cinematic_camera.full"), TEXT("options.cinematic_camera.reduced"), TEXT("options.cinematic_camera.off")};
+		Pick(TEXT("cinematic"), T(TEXT("options.cinematic_camera")), T(Shots[Settings.Cinematic]));
 		Switch(TEXT("motion"), FString(TEXT("Réduire les animations")), Settings.bReduceMotion);
 		Switch(TEXT("flash"), T(TEXT("options.attenuer_les_flashs")), Settings.bPhotosensitive);
 	}
@@ -279,6 +288,7 @@ void FBSMenuOptionsScreen::OnAdjust(const FBSMenuItem& Item, int32 Step)
 	else if (Is(TEXT("fps"))) { Settings.FpsLimit = FpsSteps[Cycle(FpsIndex(Settings.FpsLimit), Step, FpsCount)]; }
 	else if (Is(TEXT("quality"))) { Settings.Quality = Cycle(Settings.Quality, Step, 4); }
 	else if (Is(TEXT("colorblind"))) { Settings.Colorblind = Cycle(Settings.Colorblind, Step, 4); }
+	else if (Is(TEXT("cinematic"))) { Settings.Cinematic = Cycle(Settings.Cinematic, Step, 3); }
 	else if (Is(TEXT("motion"))) { Settings.bReduceMotion = !Settings.bReduceMotion; }
 	else if (Is(TEXT("flash"))) { Settings.bPhotosensitive = !Settings.bPhotosensitive; }
 	else if (Is(TEXT("invert"))) { Settings.bInvertY = !Settings.bInvertY; }

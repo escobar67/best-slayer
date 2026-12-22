@@ -15,6 +15,10 @@ struct BESTSLAYER_API FBSDissolveLook
 	FLinearColor Edge, Hot, Char, SmokeColor;
 	int32 Embers = 6, Smoke = 4;
 	float EmberSize = 0.9f, SmokeAlpha = 0.35f;
+	/** Le corps s'enfonce de cette hauteur pendant qu'il part (m). */
+	float SinkM = 0.12f;
+	/** Son du départ (audio.json) ; vide : aucun. */
+	FString Sound;
 
 	void Load(const FBSFlatJson& Feedback, const FBSFlatJson& Presentation);
 	/** Début de la dissolution (s) pour un clip de mort de cette durée. */
@@ -23,6 +27,8 @@ struct BESTSLAYER_API FBSDissolveLook
 	float EndAt(float DeathClipS) const { return StartAt(DeathClipS) + FMath::Max(DurationS, 0.05f); }
 	/** Seuil du matériau (même règle que setup_materials.py) : un point de valeur plus basse a disparu. */
 	float Threshold(float Progress) const { return FMath::Lerp(-(EdgeWidth + CharWidth), 1.f, FMath::Clamp(Progress, 0.f, 1.f)); }
+	/** Part de la hauteur du corps où se trouve le front de matière qui part : 1 à la tête, 0 aux pieds. */
+	float FrontAt(float Progress) const { return FMath::Clamp(1.f - FMath::Clamp(Progress, 0.f, 1.f), 0.f, 1.f); }
 	/** Liseré d'un ennemi : braise pâle teintée de la couleur de son corps. */
 	FLinearColor TintOf(const FString& EnemyId) const;
 
@@ -33,6 +39,6 @@ private:
 
 namespace BSDissolve
 {
-	/** Souffle de braises et de suie quand un corps commence à se défaire. */
-	BESTSLAYER_API void Ash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSDissolveLook& Look, const FVector& Middle, float SizeCm, const FLinearColor& Tint);
+	/** Braises et suie arrachées au front de matière : Share est la part du souffle entier à lâcher ici. */
+	BESTSLAYER_API void Ash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSDissolveLook& Look, const FVector& Middle, float SizeCm, const FLinearColor& Tint, float Share = 1.f);
 }

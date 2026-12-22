@@ -74,6 +74,54 @@ BS_TEST(FBSEndStageShotTest, "BestSlayer.Presentation.EndStage.Shot")
 	BS_PASS;
 }
 
+BS_TEST(FBSEndStageRoomTest, "BestSlayer.Presentation.EndStage.Room")
+{
+	using namespace BSEndStageTestKit;
+	const FVector BoxMin(100, -50, 0), BoxMax(200, 50, 300);
+	BS_NEAR("boss devant l'œil : le trajet s'arrête à son corps", FBSEndShot::FreeShare(FVector(0, 0, 100), FVector(400, 0, 100), BoxMin, BoxMax), 0.25f, 0.001f);
+	BS_NEAR("à côté : rien ne gêne", FBSEndShot::FreeShare(FVector(0, 0, 100), FVector(0, 400, 100), BoxMin, BoxMax), 1.f, 0.001f);
+	BS_NEAR("boss au-delà de l'œil : rien ne gêne", FBSEndShot::FreeShare(FVector(0, 0, 100), FVector(90, 0, 100), BoxMin, BoxMax), 1.f, 0.001f);
+
+	FBSVfxSheet Look;
+	BS_TRUE("réglages lus", Sheet(TEXT("victory_stage"), Look));
+	FVector Eye(0, 0, 0), Dir(0, 0, 0);
+	const FBSEndShot Plain = From(Look, 0.f, Eye, Dir);
+	FBSEndShot Turned = From(Look, 0.f, Eye, Dir);
+	Turned.SetSwing(65.f);
+	BS_TRUE("le contournement garde le raccord", (Turned.At(0.f).Eye - Eye).Size() < 0.5);
+	const float Last = Plain.GetLastKey();
+	BS_TRUE("et arrive ailleurs", (Turned.At(Last).Eye - Plain.At(Last).Eye).Size() > 150.0);
+	BS_NEAR("à la même hauteur", static_cast<float>(Turned.At(Last).Eye.Z), static_cast<float>(Plain.At(Last).Eye.Z), 1.f);
+
+	FBSEndShot Close = From(Look, 0.f, Eye, Dir);
+	Close.SetReach(0.5f);
+	const FBSEndShot::FPose Near = Close.At(Last), Far = Plain.At(Last);
+	BS_NEAR("plan serré : moitié de la distance", static_cast<float>((Near.Eye - Near.Aim).Size() / (Far.Eye - Far.Aim).Size()), 0.5f, 0.02f);
+
+	FBSEndShot Still = From(Look, 0.f, Eye, Dir);
+	Still.SetStill(true);
+	BS_TRUE("plan fixe : aucun mouvement", (Still.At(0.f).Eye - Still.At(6.f).Eye).Size() < 0.01);
+	BS_PASS;
+}
+
+BS_TEST(FBSEndStageFollowTest, "BestSlayer.Presentation.EndStage.Follow")
+{
+	using namespace BSEndStageTestKit;
+	FBSVfxSheet Look;
+	BS_TRUE("réglages lus", Sheet(TEXT("victory_stage"), Look));
+	FVector Eye(0, 0, 0), Dir(0, 0, 0);
+	FBSEndShot Shot = From(Look, 0.f, Eye, Dir);
+	const FVector Landed = Feet + FVector(120, 40, -60);
+	Shot.Follow(Landed, 0.016f);
+	BS_TRUE("sans à-coup", (Shot.GetFeet() - Feet).Size() < 40.0);
+	for (int32 I = 0; I < 180; ++I)
+	{
+		Shot.Follow(Landed, 1.f / 60.f);
+	}
+	BS_TRUE("le plan rejoint le héros", (Shot.GetFeet() - Landed).Size() < 2.0);
+	BS_PASS;
+}
+
 BS_TEST(FBSEndStageLampTest, "BestSlayer.Presentation.EndStage.Lamps")
 {
 	using namespace BSEndStageTestKit;
@@ -100,15 +148,17 @@ BS_TEST(FBSEndStageMotesTest, "BestSlayer.Presentation.EndStage.Motes")
 		const bool bWon = FString(Block) == TEXT("victory_stage");
 		FBSVfxSheet Look;
 		BS_TRUE("réglages lus", Sheet(Block, Look));
+		FBSEndMotes Air;
+		Air.Load(Look);
 		FBSVfxMesh First, FirstDust;
-		BSEndFx::DrawMotes(First, FirstDust, Look, Feet, 0.f, 3.f, Eye, 10.f);
+		BSEndFx::DrawMotes(First, FirstDust, Air, Feet, 0.f, 3.f, Eye, 10.f);
 		BS_TRUE("déjà vivant à la première image", (bWon ? First : FirstDust).Vertices.Num() > 60);
 		BS_EQ("une seule couche", (bWon ? FirstDust : First).Vertices.Num(), 0);
 		bool bSane = true;
 		for (int32 I = 0; I < 300; ++I)
 		{
 			FBSVfxMesh Glow, Dust;
-			BSEndFx::DrawMotes(Glow, Dust, Look, Feet, static_cast<float>(I) / 20.f, 3.f, Eye, 10.f);
+			BSEndFx::DrawMotes(Glow, Dust, Air, Feet, static_cast<float>(I) / 20.f, 3.f, Eye, 10.f);
 			const FBSVfxMesh& Used = bWon ? Glow : Dust;
 			bSane = bSane && Used.Vertices.Num() > 60 && Used.Vertices.Num() < 3000;
 			for (const FVector& V : Used.Vertices)
@@ -118,7 +168,7 @@ BS_TEST(FBSEndStageMotesTest, "BestSlayer.Presentation.EndStage.Motes")
 		}
 		BS_TRUE("nuage sain et borné", bSane);
 		FBSVfxMesh Again, AgainDust;
-		BSEndFx::DrawMotes(Again, AgainDust, Look, Feet, 0.f, 3.f, Eye, 10.f);
+		BSEndFx::DrawMotes(Again, AgainDust, Air, Feet, 0.f, 3.f, Eye, 10.f);
 		BS_EQ("même image pour le même temps", Again.Vertices.Num() + AgainDust.Vertices.Num(), First.Vertices.Num() + FirstDust.Vertices.Num());
 		BS_EQ("aucun réglage absent", Look.Missing.Num(), 0);
 	}

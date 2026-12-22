@@ -277,6 +277,7 @@ int main(int Argc, char** Argv)
 	DoorModel.Setup(DoorCfg);
 	// Assemblage du Grand Recycleur : le vrai déroulé, morceaux et pièces du corps en boîtes
 	FBSVfxSheet EndCfg;
+	FBSEndMotes EndAir;
 	FBSEndShot EndShot;
 	const auto EndLook = [&](float T)
 	{
@@ -291,7 +292,10 @@ int main(int Argc, char** Argv)
 		BSVfxTestData::Load(TEXT("feedback.json"), Feedback);
 		EndCfg = FBSVfxSheet();
 		EndCfg.Take(Feedback, FString(Block), FString(Block));
+		EndAir = FBSEndMotes();
+		EndAir.Load(EndCfg);
 		const FVector Eye(-430, -160, 260);
+		EndShot.SetReach(FString(Block) == TEXT("defeat_stage") ? 0.62f : 1.f);
 		EndShot.Begin(EndCfg, FVector(0, 0, 0), FVector(1, 0, 0), Eye, (FVector(0, 0, 150) - Eye).GetSafeNormal(), 54.f);
 		// Héros nu : jambes, buste, tête, et un nez clair vers l'avant pour lire l'orientation
 		const bool bDown = FString(Block) == TEXT("defeat_stage");
@@ -415,9 +419,9 @@ int main(int Argc, char** Argv)
 			{}, true, FVector(-620, 90, 260), FVector(1100, 0, 330)},
 		// Fin de partie : la vraie caméra du plan tourne autour du héros (volume nu)
 		{"fin_victoire", {.05f, .8f, 1.9f, 4.4f}, [&](FBSVfxSim&) { EndBegin(TEXT("victory_stage")); }, [&](FBSVfxSim&, float T) { EndLook(T); },
-			[&](FBSVfxMesh& G, FBSVfxMesh& D) { BSEndFx::DrawMotes(G, D, EndCfg, FVector(0, 0, 0), TimeS, 3.f, Cam, C.Budget.EnergyRef); }, true, FVector(-430, -160, 260), FVector(0, 0, 150)},
+			[&](FBSVfxMesh& G, FBSVfxMesh& D) { BSEndFx::DrawMotes(G, D, EndAir, FVector(0, 0, 0), TimeS, 3.f, Cam, C.Budget.EnergyRef); }, true, FVector(-430, -160, 260), FVector(0, 0, 150)},
 		{"fin_defaite", {.05f, .8f, 1.9f, 4.4f}, [&](FBSVfxSim&) { EndBegin(TEXT("defeat_stage")); }, [&](FBSVfxSim&, float T) { EndLook(T); },
-			[&](FBSVfxMesh& G, FBSVfxMesh& D) { BSEndFx::DrawMotes(G, D, EndCfg, FVector(0, 0, 0), TimeS, .55f, Cam, C.Budget.EnergyRef); }, true, FVector(-430, -160, 260), FVector(0, 0, 150)},
+			[&](FBSVfxMesh& G, FBSVfxMesh& D) { BSEndFx::DrawMotes(G, D, EndAir, FVector(0, 0, 0), TimeS, .55f, Cam, C.Budget.EnergyRef); }, true, FVector(-430, -160, 260), FVector(0, 0, 150)},
 	};
 	Look(FVector(250, 0, 90));
 	const int Shard = Argc > 3 ? std::atoi(Argv[3]) : 0, ShardCount = Argc > 4 ? std::atoi(Argv[4]) : 1;

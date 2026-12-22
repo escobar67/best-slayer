@@ -527,6 +527,7 @@ bool UBSBossStage::FindDoor()
 		bDoorFound = true;
 		bDoorMoving = true;
 		EnsureLamps();
+		PlaceDoorLamps(); // la Faille a pu créer les lampes avant que la porte soit connue
 		return true;
 	}
 	return false;
@@ -605,19 +606,31 @@ void UBSBossStage::EnsureLamps()
 	const FLinearColor Forge = BSVfxMath::HexToLinear(TEXT("#FF6A1A"), FLinearColor(1.f, 0.15f, 0.01f));
 	ForgeLamp = NewObject<UPointLightComponent>(LampActor);
 	ForgeLamp->SetCastShadows(false);
-	Ready(ForgeLamp, bDoorFound ? DoorLook.Color(TEXT("glow_color"), Forge) : Forge, DoorLook.Json.NumberOr(TEXT("glow_range_m"), 14.f) * 100.f);
-	ForgeLamp->SetWorldLocation(DoorAt.At(0.f, 1.6f, 3.f));
+	Ready(ForgeLamp, Forge, 1400.f);
 	ShaftLamp = NewObject<USpotLightComponent>(LampActor);
 	ShaftLamp->SetInnerConeAngle(16.f);
 	ShaftLamp->SetOuterConeAngle(34.f);
 	ShaftLamp->SetCastShadows(true); // la silhouette du boss se découpe dans le faisceau
-	Ready(ShaftLamp, bDoorFound ? DoorLook.Color(TEXT("glow_color"), Forge) : Forge, 2600.f);
-	ShaftLamp->SetVolumetricScatteringIntensity(DoorLook.Json.NumberOr(TEXT("shaft_fog"), 0.8f));
-	const FVector From = DoorAt.At(0.f, -5.f, 6.5f);
-	ShaftLamp->SetWorldLocationAndRotation(From, (DoorAt.At(0.f, 9.f, 0.f) - From).Rotation());
+	Ready(ShaftLamp, Forge, 2600.f);
 	RiftLamp = NewObject<UPointLightComponent>(LampActor);
 	RiftLamp->SetCastShadows(false);
 	Ready(RiftLamp, FLinearColor(0.37f, 0.11f, 1.f), 1800.f);
+}
+
+void UBSBossStage::PlaceDoorLamps()
+{
+	if (!ForgeLamp || !ShaftLamp)
+	{
+		return;
+	}
+	const FLinearColor Forge = DoorLook.Color(TEXT("glow_color"), BSVfxMath::HexToLinear(TEXT("#FF6A1A"), FLinearColor(1.f, 0.15f, 0.01f)));
+	ForgeLamp->SetLightColor(Forge, true);
+	ForgeLamp->SetAttenuationRadius(DoorLook.Json.NumberOr(TEXT("glow_range_m"), 14.f) * 100.f);
+	ForgeLamp->SetWorldLocation(DoorAt.At(0.f, 1.6f, 3.f));
+	ShaftLamp->SetLightColor(Forge, true);
+	ShaftLamp->SetVolumetricScatteringIntensity(DoorLook.Json.NumberOr(TEXT("shaft_fog"), 0.8f));
+	const FVector From = DoorAt.At(0.f, -5.f, 6.5f);
+	ShaftLamp->SetWorldLocationAndRotation(From, (DoorAt.At(0.f, 9.f, 0.f) - From).Rotation());
 }
 
 // --- Très grande Faille -----------------------------------------------------------------------------------------------

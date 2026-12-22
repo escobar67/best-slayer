@@ -37,6 +37,19 @@ public:
 	/** Position d'une lumière [côté, hauteur, vers la caméra] (m) autour du héros. */
 	FVector LampAt(const FVector& OffsetM, const FVector& Eye) const;
 	const FVector& GetFeet() const { return Anchor; }
+	/** Le héros a bougé (il retombe, il finit une ruée) : tout le plan le rejoint en douceur. */
+	void Follow(const FVector& Feet, float Dt);
+	/** Lacet ajouté au plan (degrés) pour contourner un boss ou un mur ; il s'installe avec le raccord. */
+	void SetSwing(float Deg) { SwingDeg = Deg; }
+	float GetSwing() const { return SwingDeg; }
+	/** Part de la distance écrite (cadrage plus serré que Godot si < 1). */
+	void SetReach(float Share) { ReachShare = FMath::Clamp(Share, 0.2f, 2.f); }
+	/** Plan fixe : coupe franche vers la dernière clé, sans orbite ni dérive (option « Plans cinématiques : réduits »). */
+	void SetStill(bool bOn) { bStill = bOn; }
+	/** Instant de la dernière clé (s). */
+	float GetLastKey() const { return Keys.Num() > 0 ? Keys.Last() : 0.f; }
+	/** Part du trajet Origin → Goal libre avant la boîte ; 1 sans obstacle, ou si Origin est déjà dedans et Goal dehors. */
+	static float FreeShare(const FVector& Origin, const FVector& Goal, const FVector& BoxMin, const FVector& BoxMax);
 	/** Vrai si une caméra de cinéma est décrite (sinon la caméra de jeu reste). */
 	bool HasShot() const { return Keys.Num() > 0; }
 
@@ -54,6 +67,9 @@ private:
 	/** Sens de l'orbite : +1 comme écrit, −1 en miroir, pour ne jamais faire le grand tour. */
 	float Side = 1.f;
 	float RefYaw = 0.f;
+	float SwingDeg = 0.f;
+	float ReachShare = 1.f;
+	bool bStill = false;
 	FVector Anchor = FVector::ZeroVector;
 	FPose From;
 	float FromYaw = 0.f, FromElev = 0.f, FromDist = 400.f;
@@ -61,12 +77,27 @@ private:
 	static FVector Orbit(const FVector& Aim, float RefRad, float YawDeg, float ElevDeg, float DistCm);
 };
 
+/** Réglages de l'air (bloc « embers »), lus une fois : le nuage est redessiné à chaque image. */
+struct BESTSLAYER_API FBSEndMotes
+{
+	int32 Count = 0;
+	float LifeS = 3.5f;
+	float RadiusCm = 250.f, HeightCm = 100.f, RiseCm = 50.f;
+	float SpeedMin = 20.f, SpeedMax = 70.f;
+	float SizeCm = 2.5f, ScaleMin = 0.5f, ScaleMax = 1.f;
+	FLinearColor Tint;
+	bool bAsh = false;
+
+	/** Look : bloc victory_stage ou defeat_stage. */
+	void Load(const FBSVfxSheet& Look);
+};
+
 /** Air de la fin de partie, redessiné à chaque image : braises qui montent (victoire), cendres qui tombent (défaite). */
 namespace BSEndFx
 {
 	/**
-	 * Look : bloc victory_stage ou defeat_stage. TimeS : temps réel depuis le début ; le nuage est déjà vivant à 0. Power :
+	 * TimeS : temps réel depuis le début ; le nuage est déjà vivant à 0. Power :
 	 * éclat (braises) ou opacité (cendres). Sans hasard : la même image pour le même temps.
 	 */
-	BESTSLAYER_API void DrawMotes(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FBSVfxSheet& Look, const FVector& Feet, float TimeS, float Power, const FVector& Eye, float EnergyRef);
+	BESTSLAYER_API void DrawMotes(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FBSEndMotes& Air, const FVector& Feet, float TimeS, float Power, const FVector& Eye, float EnergyRef);
 }

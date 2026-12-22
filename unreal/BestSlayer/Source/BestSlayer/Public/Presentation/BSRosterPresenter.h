@@ -32,6 +32,8 @@ public:
 	void Stop();
 	/** Une image, après le gameplay. */
 	void Advance(float Dt);
+	/** Accessoires seuls (l'arme suit la main) : le corps est tenu par une mise en scène. */
+	void TickProps();
 	/** Vrai si les vrais modèles des accessoires sont à l'écran (sinon : formes simples d'UBSMatchBody). */
 	bool ShowsProps() const { return Props.Num() > 0; }
 
@@ -60,7 +62,6 @@ private:
 	void LoadProps(FName ModelId);
 	UStaticMeshComponent* AddProp(const FString& Path);
 	void PlaceProp(int32 Index, const FVector& Center, const FRotator& Facing, float Scale);
-	void TickProps();
 
 	UFUNCTION()
 	void HandleSevere(const FBSSevereEventInfo& SevereEvent);

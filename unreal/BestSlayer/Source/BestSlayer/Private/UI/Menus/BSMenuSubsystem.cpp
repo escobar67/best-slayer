@@ -383,7 +383,12 @@ float UBSMenuSubsystem::StageEnd()
 {
 	UWorld* World = GetWorld();
 	UBSEndStage* Stage = World != nullptr ? World->GetSubsystem<UBSEndStage>() : nullptr;
-	return FMath::Max(Stage != nullptr && Stage->Begin(bEndWon) ? Stage->GetBeatS() : Catalog.End.BeatS, 0.f);
+	if (Stage == nullptr || !Stage->Begin(bEndWon))
+	{
+		return FMath::Max(Catalog.End.BeatS, 0.f);
+	}
+	ShowHud(false); // un plan de cinéma se regarde sans interface
+	return FMath::Max(Stage->GetBeatS(), 0.f);
 }
 
 // --- Écrans --------------------------------------------------------------------------------------------------------
@@ -441,6 +446,8 @@ void UBSMenuSubsystem::OpenEnd(bool bWon, const FString& Cause)
 	}
 	FBSMenuEndRun End;
 	End.bWon = bWon;
+	const UBSEndStage* Stage = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSEndStage>() : nullptr;
+	End.bChimed = Stage != nullptr && Stage->IsActive();
 	End.Cause = Cause;
 	End.Boss = TEXT("Le Contremaître");
 	End.Hero = HeroId();
@@ -954,6 +961,12 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 	if (EndWait >= 0.f && !bPaused)
 	{
 		EndWait -= DeltaTime;
+		const UBSEndStage* Stage = World->GetSubsystem<UBSEndStage>();
+		if (Stage != nullptr && Stage->CanSkip()
+			&& (BSMenuSubsystemDetail::JustPressed(PC, EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom) || BSMenuSubsystemDetail::JustPressed(PC, EKeys::Escape, EKeys::Gamepad_Special_Right)))
+		{
+			EndWait = -1.f;
+		}
 		if (EndWait < 0.f)
 		{
 			OpenEnd(bEndWon);
@@ -980,6 +993,11 @@ void UBSMenuSubsystem::RunCommand(const FString& Name)
 	BindWorld();
 	CloseAll();
 	EndWait = -1.f;
+	if (UBSEndStage* Stage = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSEndStage>() : nullptr; Stage != nullptr && Stage->IsActive())
+	{
+		Stage->Stop(); // revoir l'autre fin, ou rendre la caméra de jeu
+		ShowHud(true);
+	}
 	if (Name == TEXT("accueil"))
 	{
 		OpenHome();
@@ -995,10 +1013,6 @@ void UBSMenuSubsystem::RunCommand(const FString& Name)
 	else if (Name == TEXT("victoire") || Name == TEXT("defaite"))
 	{
 		bEndWon = Name == TEXT("victoire");
-		if (UBSEndStage* Stage = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSEndStage>() : nullptr)
-		{
-			Stage->Stop(); // revoir l'autre fin
-		}
 		EndWait = StageEnd();
 	}
 	else if (Name == TEXT("options"))

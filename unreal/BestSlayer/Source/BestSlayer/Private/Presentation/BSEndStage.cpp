@@ -1,10 +1,12 @@
 #include "Presentation/BSEndStage.h"
 
+#include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Combat/BSEnemyHit.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Components/PointLightComponent.h"
@@ -15,12 +17,16 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/Paths.h"
 #include "Presentation/BSModelPresenter.h"
+#include "Stats/Stats.h"
+#include "UI/Menus/BSMenuDataLoader.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSMatchFeed.h"
 
@@ -34,6 +40,10 @@ namespace BSEndStageDetail
 	const TCHAR* const LampBlocks[] = {TEXT("rim_light"), TEXT("fill_light")};
 	/** L'œil s'arrête à cette distance d'un mur (cm). */
 	constexpr float EyeRadiusCm = 22.f;
+	/** Marge gardée autour du corps d'un boss (cm). */
+	constexpr double BulkMarginCm = 40.0;
+	/** Lacets essayés, du plus proche du plan écrit au plus éloigné. */
+	constexpr float Swings[] = {0.f, -35.f, 35.f, -65.f, 65.f, -95.f, 95.f, -125.f, 125.f};
 
 	float EndAspect(const APlayerController& PC)
 	{
@@ -118,7 +128,8 @@ bool UBSEndStage::Begin(bool bWon)
 	UWorld* W = GetWorld();
 	APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
 	APawn* Hero = PC && PC->IsLocalController() ? PC->GetPawn() : nullptr;
-	if (!Hero || !PC->PlayerCameraManager || CVarEndStaging.GetValueOnGameThread() <= 0)
+	const int32 Cinematic = BSMenuOptions::CinematicOf(BSMenuDataLoader::LoadSettings());
+	if (!Hero || Cinematic >= 2 || !PC->PlayerCameraManager || CVarEndStaging.GetValueOnGameThread() <= 0)
 	{
 		return false;
 	}
@@ -132,6 +143,9 @@ bool UBSEndStage::Begin(bool bWon)
 		UE_LOG(LogBestSlayer, Warning, TEXT("Fin de partie : %s"), *Error);
 	}
 	const FString Block = bWon ? FString(TEXT("victory_stage")) : FString(TEXT("defeat_stage"));
+	// Victoire héros à terre : lumière de victoire, mais le plan large de la défaite et aucun geste
+	const IBSHeroDamageable* Alive = Cast<IBSHeroDamageable>(Hero);
+	bHeroDown = !bWon || (Alive && !Alive->IsTargetable());
 	Look = FBSVfxSheet();
 	Look.Take(Feedback, Block, Block);
 	FBSVfxSheet Own;
@@ -142,6 +156,18 @@ bool UBSEndStage::Begin(bool bWon)
 		return false;
 	}
 	bWonStage = bWon;
+	Air = FBSEndMotes();
+	Air.Load(Look);
+	LoadGrade();
+	Shot = FBSEndShot();
+	Shot.SetStill(Cinematic == 1);
+	Shot.SetReach(bHeroDown ? Scene.NumberOr(TEXT("down_reach"), 1.f) : 1.f);
+	ShotLook = Look;
+	if (bWon && bHeroDown)
+	{
+		ShotLook = FBSVfxSheet();
+		ShotLook.Take(Feedback, FString(TEXT("defeat_stage")), FString(TEXT("defeat_stage")));
+	}
 	HeroPawn = Hero;
 	Watcher = PC;
 	Age = 0.f;
@@ -152,17 +178,27 @@ bool UBSEndStage::Begin(bool bWon)
 		return false;
 	}
 	bActive = true;
-	BeatS = Hud.NumberOr(bWon ? TEXT("victory_stage_beat_s") : TEXT("defeat_stage_beat_s"), 1.9f);
+	BeatS = Scene.NumberOr(bWon ? TEXT("victory_beat_s") : TEXT("defeat_beat_s"),
+		Hud.NumberOr(bWon ? TEXT("victory_stage_beat_s") : TEXT("defeat_stage_beat_s"), 1.9f));
+	SkipAfterS = Scene.NumberOr(TEXT("skip_after_s"), 0.8f);
+	if (bWon)
+	{
+		UBSAudioSubsystem::Cue(this, TEXT("victory"), FVector::ZeroVector, FString(), false, false);
+	}
 	bVariantPlayed = false;
 	VariantEnd = -1.f;
 	VariantClip.Reset();
-	if (const UBSModelPresenter* Model = Hero->FindComponentByClass<UBSModelPresenter>(); Model && bWon && Look.Json.BoolOr(TEXT("play_variant"), true))
+	if (const UBSModelPresenter* Model = Hero->FindComponentByClass<UBSModelPresenter>(); Model && !bHeroDown && Look.Json.BoolOr(TEXT("play_variant"), true))
 	{
 		FBSFlatJson Kit;
 		TArray<FString> Ignored;
 		if (BSFlatJsonLoader::LoadDataFile(FString::Printf(TEXT("heroes/%s.json"), *Model->ModelId.ToString()), Kit, Ignored))
 		{
 			VariantClip = Kit.TextOr(TEXT("poses.victory_variant"), FString());
+		}
+		if (VariantClip.IsEmpty())
+		{
+			VariantClip = Scene.TextOr(FBSFlatJson::Key(FString(TEXT("victory_clips")), Model->ModelId.ToString()), FString());
 		}
 	}
 	// Seule la partie finie efface les ennemis : un essai par la console les laisse en vie
@@ -216,7 +252,12 @@ bool UBSEndStage::PlaceCamera(APlayerController& PC, const APawn& Hero)
 	const APlayerCameraManager& Lens = *PC.PlayerCameraManager;
 	const FVector Eye = Lens.GetCameraLocation();
 	const FRotator Turn = Lens.GetCameraRotation();
-	Shot.Begin(Look, FeetOfPawn(Hero), Hero.GetActorForwardVector(), Eye, Turn.Vector(), ToVertical(Lens.GetFOVAngle(), EndAspect(PC)));
+	Bulky.Reset();
+	for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
+	{
+		Bulky.Add(*It);
+	}
+	Shot.Begin(ShotLook, GroundedFeet(), Hero.GetActorForwardVector(), Eye, Turn.Vector(), ToVertical(Lens.GetFOVAngle(), EndAspect(PC)));
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	ACameraActor* View = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform(Turn, Eye), Params);
@@ -227,35 +268,114 @@ bool UBSEndStage::PlaceCamera(APlayerController& PC, const APawn& Hero)
 	Camera = View;
 	View->GetCameraComponent()->SetFieldOfView(Lens.GetFOVAngle());
 	View->GetCameraComponent()->bConstrainAspectRatio = false;
-	GradeCamera(*View);
+	ChooseSide();
+	GradeCamera(*View, 0.f, static_cast<float>(FVector::Dist(Eye, Shot.At(0.f).Aim)));
 	PlaceLamps(*View);
 	PC.SetViewTargetWithBlend(View, 0.f);
 	return true;
 }
 
+void UBSEndStage::LoadGrade()
+{
+	Grade = FGrade();
+	Grade.Saturation = Look.N(TEXT("grade.saturation"), 0.8f);
+	Grade.Mix = Look.N(TEXT("grade.tint_mix"), 0.2f);
+	const FLinearColor Tint = Look.Color(TEXT("grade.tint"));
+	const float Lift = Grade.Mix * Scene.NumberOr(TEXT("tint_lift"), 1.f);
+	Grade.Lift = FLinearColor(Tint.R * Lift, Tint.G * Lift, Tint.B * Lift);
+	Grade.VignetteBase = Scene.NumberOr(TEXT("vignette_base"), 0.4f);
+	Grade.Vignette = Grade.VignetteBase + Look.N(TEXT("grade.vignette"), 0.6f) * Scene.NumberOr(TEXT("vignette_gain"), 0.8f);
+	Grade.Fstop = Scene.NumberOr(TEXT("focus_fstop"), 0.f);
+	Grade.InS = FMath::Max(Look.N(TEXT("grade.fade_in_s"), 1.f), 0.01f);
+}
+
 /** Étalonnage de `fx_death_grade.gdshader` : couleurs retenues, ombres teintées, coins assombris ; plus la netteté sur le héros. */
-void UBSEndStage::GradeCamera(ACameraActor& View) const
+void UBSEndStage::GradeCamera(ACameraActor& View, float K, float FocusCm) const
 {
 	UCameraComponent* Lens = View.GetCameraComponent();
 	FPostProcessSettings& P = Lens->PostProcessSettings;
-	const float Mix = Look.N(TEXT("grade.tint_mix"), 0.2f);
-	const FLinearColor Tint = Look.Color(TEXT("grade.tint"));
-	const float Lift = Mix * Scene.NumberOr(TEXT("tint_lift"), 1.f);
 	P.bOverride_ColorSaturation = true;
-	P.ColorSaturation = FVector4(1.0, 1.0, 1.0, Look.N(TEXT("grade.saturation"), 0.8f));
+	P.ColorSaturation = FVector4(1.0, 1.0, 1.0, FMath::Lerp(1.f, Grade.Saturation, K));
 	P.bOverride_ColorGainShadows = true;
-	P.ColorGainShadows = FVector4(1.0, 1.0, 1.0, 1.f - Mix);
+	P.ColorGainShadows = FVector4(1.0, 1.0, 1.0, 1.f - Grade.Mix * K);
 	P.bOverride_ColorOffsetShadows = true;
-	P.ColorOffsetShadows = FVector4(Tint.R * Lift, Tint.G * Lift, Tint.B * Lift, 0.0);
+	P.ColorOffsetShadows = FVector4(Grade.Lift.R * K, Grade.Lift.G * K, Grade.Lift.B * K, 0.0);
 	P.bOverride_VignetteIntensity = true;
-	P.VignetteIntensity = Scene.NumberOr(TEXT("vignette_base"), 0.4f) + Look.N(TEXT("grade.vignette"), 0.6f) * Scene.NumberOr(TEXT("vignette_gain"), 0.8f);
-	if (const float Fstop = Scene.NumberOr(TEXT("focus_fstop"), 0.f); Fstop > 0.f)
+	P.VignetteIntensity = FMath::Lerp(Grade.VignetteBase, Grade.Vignette, K);
+	if (Grade.Fstop > 0.f)
 	{
+		// Diaphragme fermé (tout est net) au raccord, puis il s'ouvre en divisions égales
+		constexpr float ClosedStop = 22.f;
 		P.bOverride_DepthOfFieldFstop = true;
-		P.DepthOfFieldFstop = Fstop;
+		P.DepthOfFieldFstop = ClosedStop * FMath::Pow(Grade.Fstop / ClosedStop, K);
 		P.bOverride_DepthOfFieldFocalDistance = true;
+		P.DepthOfFieldFocalDistance = FMath::Max(FocusCm, 50.f);
 	}
-	Lens->SetPostProcessBlendWeight(0.f);
+	Lens->SetPostProcessBlendWeight(1.f);
+}
+
+FVector UBSEndStage::GroundedFeet() const
+{
+	const APawn* Hero = HeroPawn.Get();
+	if (!Hero)
+	{
+		return Shot.GetFeet();
+	}
+	const FVector Feet = BSEndStageDetail::FeetOfPawn(*Hero);
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(BSEndStageGround), false, Hero);
+	FHitResult Ground;
+	const bool bGround = GetWorld()->LineTraceSingleByObjectType(Ground, Feet + FVector(0, 0, 60.0), Feet - FVector(0, 0, 1500.0), FCollisionObjectQueryParams(ECC_WorldStatic), Query);
+	return bGround && !Ground.bStartPenetrating ? FVector(Feet.X, Feet.Y, Ground.ImpactPoint.Z) : Feet;
+}
+
+float UBSEndStage::FreeView(const FVector& Aim, const FVector& Eye) const
+{
+	using namespace BSEndStageDetail;
+	float Free = 1.f;
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(BSEndStageEye), false, Camera.Get());
+	Query.AddIgnoredActor(HeroPawn.Get());
+	FHitResult Wall;
+	if (GetWorld()->SweepSingleByObjectType(Wall, Aim, Eye, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(EyeRadiusCm), Query)
+		&& !Wall.bStartPenetrating)
+	{
+		Free = Wall.Time;
+	}
+	for (const TWeakObjectPtr<AActor>& One : Bulky)
+	{
+		const ACharacter* Boss = Cast<ACharacter>(One.Get());
+		if (!Boss || Boss->IsHidden() || !Boss->GetMesh())
+		{
+			continue;
+		}
+		const FBox Body = Boss->GetMesh()->Bounds.GetBox();
+		const FVector Margin(BulkMarginCm, BulkMarginCm, BulkMarginCm);
+		Free = FMath::Min(Free, FBSEndShot::FreeShare(Aim, Eye, Body.Min - Margin, Body.Max + Margin));
+	}
+	return Free;
+}
+
+void UBSEndStage::ChooseSide()
+{
+	float Best = -1.f;
+	float Chosen = 0.f;
+	for (const float Swing : BSEndStageDetail::Swings)
+	{
+		Shot.SetSwing(Swing);
+		// Milieu et fin du plan : le trajet compte autant que l'arrivée
+		const FBSEndShot::FPose Mid = Shot.At(Shot.GetLastKey() * 0.45f);
+		const FBSEndShot::FPose End = Shot.At(Shot.GetLastKey());
+		const float Score = FMath::Min(FreeView(Mid.Aim, Mid.Eye), FreeView(End.Aim, End.Eye));
+		if (Score > Best + 0.02f)
+		{
+			Best = Score;
+			Chosen = Swing;
+		}
+		if (Score >= 0.98f)
+		{
+			break;
+		}
+	}
+	Shot.SetSwing(Chosen);
 }
 
 void UBSEndStage::PlaceLamps(AActor& Holder)
@@ -330,6 +450,10 @@ void UBSEndStage::Tick(float DeltaTime)
 			}
 		}
 	}
+	if (!DissolveMaster)
+	{
+		DissolveMaster = FBSDissolveSkin::SharedMaterial();
+	}
 	if (!bActive)
 	{
 		return;
@@ -375,14 +499,9 @@ void UBSEndStage::TickDissolve()
 			const FBSDissolveLook& Skin = FBSDissolveSkin::SharedLook();
 			One.Skin.Measure(*Body);
 			One.Skin.Wear(*Body, Skin, Tint);
-			if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
-			{
-				const FVector Middle = Body->Bounds.Origin;
-				const float SizeCm = static_cast<float>(Body->Bounds.BoxExtent.X + Body->Bounds.BoxExtent.Y) * 0.5f;
-				Vfx->Play(Middle, Duration, [&](FBSVfxSim& Sim, const FBSVfxConfig& Fx) { BSDissolve::Ash(Sim, Fx, Skin, Middle, SizeCm, Tint); });
-			}
 		}
 		const float K = (Age - One.At) / Duration;
+		One.Breath.Tick(*Enemy, *Body, FBSDissolveSkin::SharedLook(), Tint, K, &One.Skin);
 		One.Skin.Set(*Body, K);
 		if (K >= 1.f)
 		{
@@ -429,23 +548,15 @@ void UBSEndStage::TickCamera(float Dt)
 	{
 		return;
 	}
+	Shot.Follow(GroundedFeet(), Dt);
 	const FBSEndShot::FPose Pose = Shot.At(Age);
-	FCollisionQueryParams Query(SCENE_QUERY_STAT(BSEndStageEye), false, View);
-	Query.AddIgnoredActor(HeroPawn.Get());
-	FHitResult Wall;
-	float Wanted = 1.f;
-	if (GetWorld()->SweepSingleByObjectType(Wall, Pose.Aim, Pose.Eye, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(EyeRadiusCm), Query)
-		&& !Wall.bStartPenetrating)
-	{
-		Wanted = FMath::Clamp(Wall.Time, 0.15f, 1.f);
-	}
+	const float Wanted = FMath::Clamp(FreeView(Pose.Aim, Pose.Eye), 0.15f, 1.f);
 	Room = Dt > 0.f ? FBSEndShot::EaseRoom(Room, Wanted, Dt) : 1.f;
 	const FVector Eye = Pose.Aim + (Pose.Eye - Pose.Aim) * static_cast<double>(Room);
 	View->SetActorLocationAndRotation(Eye, (Pose.Aim - Eye).Rotation());
 	UCameraComponent* Lens = View->GetCameraComponent();
 	Lens->SetFieldOfView(ToHorizontal(Pose.FovDeg, EndAspect(*PC)));
-	Lens->PostProcessSettings.DepthOfFieldFocalDistance = static_cast<float>(FVector::Dist(Eye, Pose.Aim));
-	Lens->SetPostProcessBlendWeight(FMath::Clamp(Age / FMath::Max(Look.N(TEXT("grade.fade_in_s"), 1.f), 0.01f), 0.f, 1.f));
+	GradeCamera(*View, FMath::Clamp(Age / Grade.InS, 0.f, 1.f), static_cast<float>(FVector::Dist(Eye, Pose.Aim)));
 }
 
 void UBSEndStage::TickLight() const
@@ -467,7 +578,7 @@ void UBSEndStage::TickLight() const
 	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
 	{
 		const float Power = Scene.NumberOr(bWonStage ? TEXT("ember_energy") : TEXT("ash_alpha"), 0.6f) * In;
-		Vfx->SetOverlay(BSEndStageDetail::MotesKey, [Sheet = Look, Feet = Shot.GetFeet(), Time = Age, Power, Ref = Vfx->GetEnergyRef()](const FVector& Eye, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
+		Vfx->SetOverlay(BSEndStageDetail::MotesKey, [Sheet = Air, Feet = Shot.GetFeet(), Time = Age, Power, Ref = Vfx->GetEnergyRef()](const FVector& Eye, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
 		{
 			BSEndFx::DrawMotes(Glow, Dust, Sheet, Feet, Time, Power, Eye, Ref);
 		});

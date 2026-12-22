@@ -378,6 +378,7 @@
 		"_doc": "Dissolution des corps (BSDissolve) : durées, liseré et braises viennent de feedback.json > enemy_dissolve ; ici, couleur du corps par ennemi (enemy_base.gd > BODY_COLORS), matériau (setup_materials.py) et gain du liseré à l'écran dans Unreal.",
 		"material": "/Game/BestSlayer/Materials/M_BS_Personnage_Dissolution.M_BS_Personnage_Dissolution",
 		"edge_gain": 6.0,
+		"sound": "impact_feu",
 		"_doc_forme": "Ces quatre valeurs passent devant celles de feedback.json : avec le bruit 3D d'Unreal, celles de Godot faisaient un simple trait qui descend.",
 		"noise_scale": 4.0,
 		"height_bias": 0.5,
@@ -393,6 +394,12 @@
 		"tint_lift": 1.0,
 		"ember_energy": 3.0,
 		"ash_alpha": 0.85,
-		"focus_fstop": 2.0
+		"focus_fstop": 2.0,
+		"_doc_plan": "Durée du plan avant l'écran de fin (s), instant où le joueur peut le passer, distance du plan quand le héros est à terre (part de celle de Godot), geste de victoire des héros qui n'en ont pas dans heroes/*.json (poses.victory_variant).",
+		"victory_beat_s": 4.4,
+		"defeat_beat_s": 4.2,
+		"skip_after_s": 1.2,
+		"down_reach": 0.62,
+		"victory_clips": {"severe": "Crown", "demain_9": "flip_jump", "breche": "Shield_OneShot"}
 	}
 }

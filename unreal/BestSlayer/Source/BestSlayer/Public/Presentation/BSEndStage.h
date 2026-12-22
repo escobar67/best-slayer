@@ -11,6 +11,7 @@ class ABSEnemyBase;
 class ACameraActor;
 class APawn;
 class APlayerController;
+class UMaterialInterface;
 class UPointLightComponent;
 
 /**
@@ -39,6 +40,8 @@ public:
 	bool IsActive() const { return bActive; }
 	/** Attente avant l'écran de fin (s, temps réel) : le moment se regarde d'abord. Négatif : pas de mise en scène. */
 	float GetBeatS() const { return bActive ? BeatS : -1.f; }
+	/** Vrai si le joueur peut déjà passer la scène (réglage end_stage > skip_after_s). */
+	bool CanSkip() const { return bActive && Age >= SkipAfterS; }
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -48,11 +51,25 @@ private:
 	{
 		TWeakObjectPtr<ABSEnemyBase> Enemy;
 		FBSDissolveSkin Skin;
+		FBSDissolveBreath Breath;
 		float At = 0.f;
 		bool bStarted = false;
 	};
 	TArray<FFading> Fading;
 	FBSVfxSheet Look;
+	/** Plan suivi : celui de Look, ou le plan large quand le héros est à terre. */
+	FBSVfxSheet ShotLook;
+	FBSEndMotes Air;
+	/** Réglages de l'image, interpolés à la main : le poids du post-traitement reste à 1, sinon la netteté passerait par zéro. */
+	struct FGrade
+	{
+		float Saturation = 1.f, Mix = 0.f, Vignette = 0.4f, VignetteBase = 0.4f, Fstop = 0.f, InS = 1.f;
+		FLinearColor Lift;
+	};
+	FGrade Grade;
+	/** Gardé en mémoire dès le début de la partie : la première mort ne charge rien. */
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> DissolveMaster;
+	TArray<TWeakObjectPtr<AActor>> Bulky;
 	FBSEndShot Shot;
 	TWeakObjectPtr<ACameraActor> Camera;
 	TWeakObjectPtr<APlayerController> Watcher;
@@ -62,11 +79,13 @@ private:
 
 	bool bActive = false;
 	bool bWonStage = false;
+	bool bHeroDown = false;
 	bool bFeedBound = false;
 	bool bVariantPlayed = false;
 	float Age = 0.f;
 	double LastRealS = 0.0;
 	float BeatS = 0.f;
+	float SkipAfterS = 0.8f;
 	float Room = 1.f;
 	/** Réglages propres à Unreal (presentation.json > end_stage). */
 	FBSFlatJson Scene;
@@ -78,7 +97,15 @@ private:
 	void HandlePhase(EBSMatchPhase NewPhase, int32 Wave);
 	bool PlaceCamera(APlayerController& PC, const APawn& Hero);
 	void PlaceLamps(AActor& Holder);
-	void GradeCamera(ACameraActor& View) const;
+	void LoadGrade();
+	/** K : 0 image de jeu, 1 étalonnage complet. */
+	void GradeCamera(ACameraActor& View, float K, float FocusCm) const;
+	/** Part du plan libre entre la visée et l'œil : décor, puis corps des boss. */
+	float FreeView(const FVector& Aim, const FVector& Eye) const;
+	/** Contourne le boss vaincu ou une machine : premier lacet dégagé. */
+	void ChooseSide();
+	/** Pieds du héros, ramenés au sol s'il est en l'air. */
+	FVector GroundedFeet() const;
 	void Dissolve(const FVector& Feet);
 	void TickDissolve();
 	void TickCamera(float Dt);

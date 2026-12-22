@@ -25,6 +25,8 @@ struct FBSMenuSettings
 	float HudOpacity = 1.f;
 	/** 0 aucun, 1 protanopie, 2 deutéranopie, 3 tritanopie. */
 	int32 Colorblind = 0;
+	/** Plans cinématiques (arrivée, mort, fin) : 0 complets, 1 réduits (plan fixe), 2 désactivés. */
+	int32 Cinematic = 0;
 	bool bReduceMotion = false;
 	bool bPhotosensitive = false;
 	float MouseSensitivity = 1.f;
@@ -34,6 +36,8 @@ struct FBSMenuSettings
 
 namespace BSMenuOptions
 {
+	/** Plans cinématiques à appliquer : « réduire les animations » impose au moins le plan fixe. */
+	BESTSLAYER_API int32 CinematicOf(const FBSMenuSettings& S);
 	/** Ramène chaque réglage dans ses bornes (fichier de réglages abîmé ou d'une autre version). */
 	BESTSLAYER_API FBSMenuSettings Clamp(const FBSMenuSettings& In);
 	/** Volume effectif d'un bus : général × bus. */
