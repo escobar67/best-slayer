@@ -9,7 +9,7 @@
 #include "UI/Menus/BSMenuHub.h"
 #include "UI/Menus/BSMenuOptions.h"
 #include "UI/Menus/BSMenuPause.h"
-#include "Waves/BSWaveDirector.h"
+#include "Waves/BSMatchFeed.h"
 #include "BSMenuSubsystem.generated.h"
 
 class ABSEnemyBase;
@@ -25,6 +25,9 @@ enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Recor
 /**
  * Menus de la partie : accueil, pause, victoire, défaite, options, hub. Ouvre et ferme les écrans, met la partie en pause,
  * prend puis rend la souris et le clavier, compte ce que l'écran de fin affiche.
+ *
+ * Sert la mini-version (ABSGameMode) et la partie complète (ABSMatchGameMode) : l'état vient d'UBSMatchFeed, publié par les
+ * deux directeurs.
  *
  * Éteint par défaut : rien ne change dans le jeu tant que `bs.Menu.Auto` vaut 0. À 1 : accueil au lancement, Échap / Start
  * pour la pause, écran de fin après la victoire ou la défaite.
@@ -79,7 +82,9 @@ private:
 	bool bPausedByMenu = false;
 
 	// Partie en cours
-	TWeakObjectPtr<ABSWaveDirector> Director;
+	bool bFeedBound = false;
+	/** Les réglages gardés ont été rendus au HUD du joueur. */
+	bool bHudReady = false;
 	TWeakObjectPtr<UBSHeroCombatComponent> HeroCombat;
 	FDelegateHandle SpawnHandle;
 	FBSMenuRun Run;
@@ -117,8 +122,15 @@ private:
 	void BindWorld();
 	void HandleActorSpawned(AActor* Actor);
 	FString HeroId() const;
+	/** État de la partie en cours ; nul hors d'une partie. */
+	const UBSMatchFeed* LiveFeed() const;
+	/** Ce monde joue la partie complète (BSMatchGameMode), ou le parvis ouvert depuis elle. */
+	bool IsFullGame() const;
+	/** Charge la carte de la partie choisie. */
+	void Travel(const FBSMenuLaunch& Launch);
+	void TakeFeedDamage();
+	void HandlePhase(EBSMatchPhase NewPhase, int32 WaveNumber);
 
-	UFUNCTION() void HandlePhase(EBSMatchPhase NewPhase, int32 WaveNumber);
 	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
 	UFUNCTION() void HandleHit(const FBSHitLandedInfo& Hit);
 	void HandleDummyHit(int32 Damage, const FString& Tag);

@@ -14,4 +14,5 @@ Private/UI/Menus/BSMenuPage.cpp
 Private/UI/Menus/BSMenuPause.cpp
 Private/UI/Menus/BSMenuSeed.cpp
 Private/UI/Menus/BSMenuTexts.cpp
+Private/UI/Menus/BSMenuTravel.cpp
 Private/Tests/BSMenusTest.cpp

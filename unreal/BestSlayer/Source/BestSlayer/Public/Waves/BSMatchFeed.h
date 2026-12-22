@@ -7,6 +7,21 @@
 
 class ABSBossBase;
 
+/** Faits de la partie pour la pause et l'écran de fin, quel que soit le héros. Négatif : inconnu, rien ne s'affiche. */
+struct BESTSLAYER_API FBSMatchFeedRun
+{
+	FString HeroId;
+	/** Nom affiché du boss final, et motif d'une défaite déjà écrit pour le joueur. */
+	FString BossName;
+	FString Cause;
+	FString MapId;
+	float Health = 0.f;
+	float MaxHealth = 0.f;
+	int32 Level = 0;
+	int64 Gold = -1;
+	int64 Taken = -1;
+};
+
 DECLARE_MULTICAST_DELEGATE_TwoParams(FBSMatchFeedPhase, EBSMatchPhase /*Phase*/, int32 /*Vague*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSMatchFeedBoss, ABSBossBase* /*Boss*/);
 DECLARE_MULTICAST_DELEGATE(FBSMatchFeedHero);
@@ -35,6 +50,10 @@ public:
 	/** Part de vie du héros local (0 à 1) et à terre ou non, à chaque pas ; quel que soit le héros joué. */
 	void SetHero(float NewLife, bool bNewDown);
 	void NotifyHeroReturn();
+	/** Faits de la partie, quand le directeur les connaît (la partie complète). */
+	void SetRun(const FBSMatchFeedRun& NewRun) { Run = NewRun; bHasRun = true; }
+	/** Dégâts infligés par le joueur, par étiquette de coup (hud.json > end_recap). */
+	void NoteDealt(const FString& Tag, int32 Damage);
 
 	/** Faux tant qu'aucun directeur n'a publié (accueil, hub). */
 	bool IsLive() const { return bLive; }
@@ -47,6 +66,16 @@ public:
 	/** Faux tant que le directeur ne publie pas le héros : la vie se lit alors sur le combat du Fantassin. */
 	bool HasHero() const { return bHasHero; }
 	float GetHeroLife() const { return HeroLife; }
+
+	bool HasRun() const { return bHasRun; }
+	const FBSMatchFeedRun& GetRun() const { return Run; }
+	const TMap<FString, int64>& GetDealt() const { return Dealt; }
+
+	/**
+	 * Les menus du jeu (accueil, pause, écran de fin) tiennent la partie : le mode de jeu ne montre pas les siens. Posé par
+	 * UBSMenuSubsystem avant le lancement du mode de jeu ; faux tant que les menus sont éteints.
+	 */
+	bool bMenusInCharge = false;
 
 	FBSMatchFeedPhase OnPhase;
 	FBSMatchFeedBoss OnBoss;
@@ -64,4 +93,7 @@ private:
 	bool bHasHero = false;
 	bool bHeroDown = false;
 	float HeroLife = 1.f;
+	bool bHasRun = false;
+	FBSMatchFeedRun Run;
+	TMap<FString, int64> Dealt;
 };

@@ -14,6 +14,7 @@
 #include "UI/Menus/BSMenuOptions.h"
 #include "UI/Menus/BSMenuPause.h"
 #include "UI/Menus/BSMenuSeed.h"
+#include "UI/Menus/BSMenuTravel.h"
 
 #if defined(BS_CLOUD_TESTS)
 #include "BSMenuFixture.h"
@@ -438,6 +439,44 @@ BS_TEST(FBSMenusCatalogTest, "BestSlayer.Menus.Catalogue")
 	BS_TRUE("Sévère verrouillée", S.Hero(TEXT("severe"))->bLocked);
 	BS_FALSE("motif du verrou", S.Hero(TEXT("severe"))->LockText.IsEmpty());
 	BS_FALSE("La Fonderie ouverte", S.Map(TEXT("fonderie"))->bLocked);
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusTravelTest, "BestSlayer.Menus.Lancement")
+{
+	using namespace BSMenusTestUtil;
+	// Partie complète : quatre héros, deux modes, les arènes construites dans Unreal
+	FBSMenuCatalog Full;
+	TArray<FString> Errors;
+	const TArray<FString> Maps = {FString(TEXT("fonderie")), FString(TEXT("radome"))};
+	BS_TRUE("catalogue complet", BSMenuCatalog::Build(LoadFiles(), BSMenuCatalog::FullGame(Maps), Full, Errors));
+	for (const FBSMenuHero& H : Full.Heroes)
+	{
+		BS_FALSE("héros ouvert", H.bLocked);
+	}
+	BS_FALSE("Radôme ouvert", Full.Map(TEXT("radome"))->bLocked);
+	BS_TRUE("Cour verrouillée", Full.Map(TEXT("cour"))->bLocked);
+	// L'accueil retombe sur une arène ouverte et un mode de la partie complète, même après une mini-version
+	FBSMenuProfile Last;
+	Last.Last.Hero = TEXT("severe");
+	Last.Last.Mode = TEXT("mini");
+	Last.Last.Map = TEXT("cour");
+	const FBSMenuHome Home(Full, Last);
+	BS_TRUE("dernier héros gardé", Home.GetLaunch().Hero == FString(TEXT("severe")));
+	BS_TRUE("arène ouverte", Maps.Contains(Home.GetLaunch().Map));
+	BS_TRUE("mode du jeu", Home.GetLaunch().Mode == FString(TEXT("complete")));
+
+	FBSMenuLaunch L;
+	L.Hero = TEXT("severe");
+	L.Map = TEXT("radome");
+	L.Mode = TEXT("tranche");
+	L.Difficulty = TEXT("normal");
+	BS_TRUE("adresse de la partie", BSMenuTravel::Options(L)
+		== FString(TEXT("game=/Script/BestSlayer.BSMatchGameMode?BSHero=severe?BSMode=tranche?BSMap=radome?BSDifficulty=normal")));
+	L.Seed = 42;
+	BS_TRUE("graine écrite", BSMenuTravel::Options(L).EndsWith(FString(TEXT("?BSSeed=")) + FString::FromInt(BSMenuSeed::ToRunSeed(42))));
+	L.Mode = TEXT("mini");
+	BS_TRUE("mini-version : son mode de jeu, sans option", BSMenuTravel::Options(L) == FString(TEXT("game=/Script/BestSlayer.BSGameMode")));
 	BS_PASS;
 }
 
