@@ -193,7 +193,7 @@ BS_TEST(FBSMatchConfigTest, "BestSlayer.Match.Config")
 	BS_EQ("aucune erreur", Errors.Num(), 0);
 	BS_TRUE("mode par défaut", Cfg.Mode.Id == TEXT("complete"));
 	BS_EQ("20 vagues", Cfg.Mode.FinalWave, 20);
-	BS_EQ("deux boss de mi-parcours", Cfg.Mode.MidBossTimes.Num(), 2);
+	BS_EQ("deux boss de mi-parcours", Cfg.Mode.MidBossHealth.Num(), 2);
 	BS_EQ("deux vies", Cfg.SoloRespawns, 2);
 	BS_EQ("cauchemar : aucune vie", MatchTestConfig(TEXT("complete"), TEXT("cauchemar")).SoloRespawns, 0);
 	BS_FALSE("cauchemar coop : relève seulement", MatchTestConfig(TEXT("complete"), TEXT("cauchemar")).bCoopAutoRespawn);
@@ -240,12 +240,6 @@ BS_TEST(FBSMatchSafePointTest, "BestSlayer.Match.SafePoint")
 BS_TEST(FBSMatchBossPickTest, "BestSlayer.Match.BossPick")
 {
 	const FBSMatchConfig Cfg = MatchTestConfig();
-	BS_FALSE("vague 7", BSMatchRules::BossAfterWave(7, 0, Cfg.Mode));
-	BS_TRUE("vague 8, premier boss", BSMatchRules::BossAfterWave(8, 0, Cfg.Mode));
-	BS_FALSE("vague 8, déjà venu à l'heure", BSMatchRules::BossAfterWave(8, 1, Cfg.Mode));
-	BS_TRUE("vague 16", BSMatchRules::BossAfterWave(16, 1, Cfg.Mode));
-	BS_TRUE("dernière vague", BSMatchRules::BossAfterWave(20, 2, Cfg.Mode));
-
 	FBSGameRng Rng(7);
 	TArray<FString> Used;
 	const FBSMidBossPick First = BSMatchRules::MidBossSlot(0, Cfg.Mode, Used, Rng);

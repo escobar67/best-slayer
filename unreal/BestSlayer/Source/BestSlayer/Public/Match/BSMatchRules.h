@@ -20,7 +20,10 @@ enum class EBSMatchOutcome : uint8
 	Defeat
 };
 
-/** Règles d'un mode (`arena_waves.json > modes.<id>`). Une durée à 0 est désactivée. */
+/**
+ * Règles d'un mode (`arena_waves.json > modes.<id>`). Une durée à 0 est désactivée. Le MOMENT des boss est dans
+ * FBSWaveTables (Waves/) ; ici, leur identité, leurs PV et la fin de partie.
+ */
 struct BESTSLAYER_API FBSMatchModeRules
 {
 	FString Id;
@@ -28,13 +31,9 @@ struct BESTSLAYER_API FBSMatchModeRules
 	int32 FinalWave = 0;
 	/** Identifiant du boss final, ou « random » (tiré dans bosses.json > final_boss_pool). */
 	FString FinalBoss;
-	TArray<float> MidBossTimes;
 	TArray<FString> MidBossPool;
 	TArray<float> MidBossHealth;
 	TArray<float> MidBossDamageMult;
-	/** Vagues dont la pause débouche sur un boss de mi-parcours. */
-	TArray<int32> MidBossAfterWaves;
-	float FinalBossDeadline = 0.f;
 	float EnrageStart = 0.f;
 	float EnragePerMinute = 0.f;
 	float EnrageMax = 1.f;
@@ -123,11 +122,6 @@ namespace BSMatchRules
 	BESTSLAYER_API int32 ChooseSafePoint(const TArray<FVector2D>& Candidates, const TArray<FVector2D>& Enemies,
 		const TArray<FVector2D>& Hazards, const TArray<FVector2D>& Allies);
 
-	/**
-	 * Vrai si la pause qui suit la vague Wave débouche sur un boss (mi-parcours ou final). MidBossesDone = boss de
-	 * mi-parcours déjà apparus : un boss venu à l'heure n'est pas rejoué après « sa » vague.
-	 */
-	BESTSLAYER_API bool BossAfterWave(int32 Wave, int32 MidBossesDone, const FBSMatchModeRules& Mode);
 	/** R1 : boss de mi-parcours sans répétition (liste triée, flux « boss ») ; tous déjà vus : liste complète. */
 	BESTSLAYER_API FString PickMidBoss(const TArray<FString>& Pool, const TArray<FString>& Used, FBSGameRng& Rng);
 	/** Créneau Index (0 = premier) d'un boss de mi-parcours : identité, PV et dégâts. */

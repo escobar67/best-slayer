@@ -1,0 +1,448 @@
+// Partie complète en logique pure : enchaînement de match_server.gd et wave_manager.gd autour de FBSWaveFlow.
+
+#include "Match/BSMatchRun.h"
+
+namespace
+{
+	/** Ennemis d'une Faille Instable : budget de vague × danger_budget_mult (event_rules.gd > breach_danger). */
+	const TCHAR* const MatchBreachSpecial = TEXT("faille_instable");
+
+	/** Seul mode qui verse la prime des vagues courtes (match_server.gd > reward_short_wave). */
+	const TCHAR* const MatchShortMode = TEXT("tranche");
+
+	EBSMatchStage MatchStageOf(EBSWaveStage Stage)
+	{
+		switch (Stage)
+		{
+		case EBSWaveStage::Prep: return EBSMatchStage::Prep;
+		case EBSWaveStage::Wave: return EBSMatchStage::Wave;
+		case EBSWaveStage::Break: return EBSMatchStage::Break;
+		case EBSWaveStage::Boss: return EBSMatchStage::Boss;
+		case EBSWaveStage::Over: break;
+		}
+		return EBSMatchStage::Over;
+	}
+}
+
+bool FBSMatchRun::Begin(const FBSMatchFiles& Files, const FBSMatchChoice& InChoice, IBSMatchHost& InHost, TArray<FString>& OutErrors)
+{
+	Host = nullptr;
+	const int32 ErrorsBefore = OutErrors.Num();
+	Choice = InChoice;
+
+	FBSMatchConfig MatchConfig;
+	MatchConfig.Load(Files.ArenaWaves, Choice.Mode, Choice.Difficulty, OutErrors);
+	FBSWaveSelection Selection;
+	Selection.Mode = MatchConfig.Mode.Id;
+	Selection.Difficulty = MatchConfig.Difficulty;
+	Selection.Map = Choice.Map;
+	Selection.AvailableTypes = Choice.EnemyTypes;
+	FBSWaveTables Tables;
+	FBSWaveTables::Build(Files.ArenaWaves, Files.Enemies, Files.ArenaMaps, Selection, Tables, OutErrors);
+	FBSEventsConfig EventsConfig;
+	EventsConfig.Load(Files.Events, OutErrors);
+	FBSRiftConfig RiftConfig;
+	RiftConfig.Load(Files.ArenaWaves, OutErrors);
+	if (OutErrors.Num() > ErrorsBefore)
+	{
+		return false;
+	}
+	// La carte peut changer la taille de l'arène : les points de réapparition la suivent
+	MatchConfig.ArenaHalfSize = static_cast<float>(Tables.ArenaHalfSize);
+	MatchConfig.ArenaRadius = static_cast<float>(Tables.ArenaRadius);
+	Choice.Mode = MatchConfig.Mode.Id;
+	Choice.Difficulty = MatchConfig.Difficulty;
+
+	Host = &InHost;
+	Rng.BeginMatch(Choice.Seed);
+	State.Start(MatchConfig, Choice.Team);
+	Flow.Begin(Tables);
+	Events.Setup(EventsConfig, Choice.Mode, State.IsSolo(), &Rng, this);
+	Rift.Setup(RiftConfig, EventsConfig.Placement, Choice.Mode, &Rng, this);
+	FinalBoss = !Choice.FinalBoss.IsEmpty() ? Choice.FinalBoss
+		: BSMatchRules::FinalBossFor(MatchConfig.Mode, Files.Bosses.Texts(TEXT("final_boss_pool")), Choice.Seed);
+	UsedMidBosses.Reset();
+	bFinalBossUp = false;
+	bFinished = false;
+	Input = FBSWaveInput();
+	Heroes.Reset();
+	WaveEvents.Reset();
+	BossOrders.Reset();
+	Notices.Reset();
+	return true;
+}
+
+void FBSMatchRun::FillWaveInput(const FBSMatchWorldInput& World)
+{
+	Input.PaceSeconds = State.PaceClock();
+	Input.LivingHeroes.Reset();
+	Input.HeroFacings.Reset();
+	Input.HeroCount = 0;
+	Heroes.Reset();
+	for (int32 i = 0; i < World.Heroes.Num(); ++i)
+	{
+		const FBSMatchHero& H = World.Heroes[i];
+		if (!H.bConnected)
+		{
+			continue;
+		}
+		++Input.HeroCount;
+		FBSEventHero E;
+		E.Slot = H.Slot;
+		E.bAlive = H.bAlive;
+		E.Pos = H.Pos;
+		Heroes.Add(E);
+		if (H.bAlive)
+		{
+			Input.LivingHeroes.Add(H.Pos);
+			Input.HeroFacings.Add(World.Facings.IsValidIndex(i) ? World.Facings[i] : FVector2D(0.0, 0.0));
+		}
+	}
+	Input.HeroCount = FMath::Max(Input.HeroCount, 1);
+	Input.bCoop = !State.IsSolo();
+	Input.bPlayersBusy = World.bPlayersBusy;
+	Input.AliveTotal = World.AliveTotal;
+	Input.AliveInWave = World.AliveInWave;
+	Input.Hazards = World.Hazards;
+	Input.MinBreakSeconds = static_cast<double>(Rift.BreakTime(0.f));
+	Input.bRiftAccepted = Rift.IsAccepted();
+	Input.XpTier = World.XpTier;
+	Input.Ground = World.Ground;
+	Input.WavesRng = Rng.Stream(TEXT("waves"));
+	Input.SpawnsRng = Rng.Stream(TEXT("spawns"));
+}
+
+void FBSMatchRun::Tick(const FBSMatchWorldInput& World)
+{
+	if (!Host || bFinished)
+	{
+		return;
+	}
+	State.Tick(World.Heroes);
+	FillWaveInput(World);
+	if (State.IsOver())
+	{
+		Finish();
+		return;
+	}
+	const int32 From = WaveEvents.Num();
+	const bool bEventRunning = Events.IsActive();
+	Flow.Step(StepSeconds, Input, WaveEvents);
+	if (Flow.HoldsPaceClock())
+	{
+		State.NoteBreakBonusTick();
+	}
+	FollowWaves(From);
+	// Un événement ouvert à ce pas commence à compter au suivant : durée pleine
+	if (bEventRunning)
+	{
+		Events.Tick(static_cast<float>(StepSeconds), Heroes);
+	}
+	for (int32 i = Events.Chests().Num() - 1; i >= 0; --i)
+	{
+		const FBSBreachChest Chest = Events.Chests().IsValidIndex(i) ? Events.Chests()[i] : FBSBreachChest();
+		for (const FBSEventHero& H : Heroes)
+		{
+			if (Chest.Id > 0 && H.bAlive && Touches(H.Pos, Chest.Pos, ChestRadius))
+			{
+				Events.OpenChest(Chest.Id, H);
+				break;
+			}
+		}
+	}
+	if (State.IsOver())
+	{
+		Finish();
+	}
+}
+
+void FBSMatchRun::FollowWaves(int32 From)
+{
+	// La liste grandit pendant la boucle (embuscade, fin de partie) : bornes relues, copies plutôt que références
+	for (int32 i = From; i < WaveEvents.Num(); ++i)
+	{
+		const EBSWaveEventType Type = WaveEvents[i].Type;
+		const EBSWaveStage Stage = WaveEvents[i].Stage;
+		const int32 Wave = WaveEvents[i].Wave;
+		const int32 BossIndex = WaveEvents[i].BossIndex;
+		const bool bBossNext = WaveEvents[i].bBossNext;
+		switch (Type)
+		{
+		case EBSWaveEventType::StageChanged:
+			State.SetStage(MatchStageOf(Stage)); // même phase (départ, reprise) : refusé sans effet
+			break;
+		case EBSWaveEventType::WaveStarted:
+			State.NoteWaveStarted(Wave);
+			Rift.OnWaveStarting();
+			break;
+		case EBSWaveEventType::WaveEnded:
+			if (Choice.Mode == MatchShortMode)
+			{
+				Host->RewardWave(Wave);
+			}
+			Host->CollectLoot();
+			Rift.OnWaveCleared(Heroes);
+			Events.OnWaveCleared(Wave, bBossNext, Heroes);
+			Rift.OnBreakStarted(Wave, bBossNext, Events.HasPoi(), Heroes);
+			break;
+		case EBSWaveEventType::StartMidBoss:
+			OrderBoss(false, BossIndex);
+			break;
+		case EBSWaveEventType::StartFinalBoss:
+			OrderBoss(true, BossIndex);
+			break;
+		default:
+			break;
+		}
+	}
+}
+
+void FBSMatchRun::OrderBoss(bool bFinal, int32 MidIndex)
+{
+	FBSGameRng* BossRng = Rng.Stream(TEXT("boss"));
+	FBSGameRng* SpawnsRng = Rng.Stream(TEXT("spawns"));
+	if (!BossRng || !SpawnsRng)
+	{
+		return;
+	}
+	FBSMatchBossOrder Order;
+	Order.bFinal = bFinal;
+	if (bFinal)
+	{
+		Order.Id = FinalBoss;
+	}
+	else
+	{
+		const FBSMidBossPick Pick = BSMatchRules::MidBossSlot(MidIndex, State.GetConfig().Mode, UsedMidBosses, *BossRng);
+		UsedMidBosses.Add(Pick.Id);
+		Order.Id = Pick.Id;
+		Order.Health = Pick.Health;
+		Order.DamageMult = Pick.DamageMult;
+	}
+	// Jamais d'événement ni de Faille pendant un boss (GDD Événements R4)
+	Events.Clear(TEXT("boss"));
+	Rift.Clear();
+	// Tiré même si le boss a sa porte : le flux de hasard reste le même
+	Order.At = Flow.PickBossPoint(bFinal, Input);
+	// Graine du boss dérivée de la partie : ne décale aucun flux
+	Order.AISeed = static_cast<int32>(FBSRngStreams::DeriveSeed(Choice.Seed, FString(TEXT("boss_ai")) + FString::FromInt(bFinal ? 99 : MidIndex)) & 0x7fffffffULL);
+	bFinalBossUp = bFinal;
+	State.NoteBossSpawned();
+	BossOrders.Add(Order);
+}
+
+void FBSMatchRun::NoteBossKilled(int32 Slot)
+{
+	if (!Host || State.IsOver() || Flow.GetStage() != EBSWaveStage::Boss)
+	{
+		return;
+	}
+	State.NoteBossKilled(Slot, bFinalBossUp);
+	const int32 From = WaveEvents.Num();
+	Flow.NotifyBossDefeated(WaveEvents);
+	FollowWaves(From);
+	if (State.IsOver())
+	{
+		Finish();
+		return;
+	}
+	Host->RewardMidBoss(Flow.GetWave());
+	Host->CollectLoot();
+	for (const FBSEventHero& H : Heroes)
+	{
+		Host->OpenRewardOffer(H.Slot, TEXT("epique")); // chacun la sienne, à terre ou debout
+	}
+}
+
+void FBSMatchRun::NoteBossMissing()
+{
+	if (!Host || State.IsOver() || Flow.GetStage() != EBSWaveStage::Boss)
+	{
+		return;
+	}
+	if (bFinalBossUp)
+	{
+		State.Lose(TEXT("boss_missing"));
+		Finish();
+		return;
+	}
+	const int32 From = WaveEvents.Num();
+	Flow.NotifyBossDefeated(WaveEvents);
+	FollowWaves(From);
+}
+
+void FBSMatchRun::NoteHeroDied(int32 Slot, const FVector2D& Pos)
+{
+	State.NoteHeroDied(Slot, Pos);
+	if (State.IsOver())
+	{
+		Finish();
+	}
+}
+
+void FBSMatchRun::Abandon()
+{
+	State.Abandon();
+	Finish();
+}
+
+void FBSMatchRun::Finish()
+{
+	if (bFinished || !Host)
+	{
+		return;
+	}
+	bFinished = true;
+	Events.Clear(TEXT("match_over"));
+	Rift.Clear();
+	Flow.NotifyMatchOver(WaveEvents);
+}
+
+void FBSMatchRun::AddBossAdd(const FString& TypeId, const FVector2D& Point)
+{
+	if (Host && !State.IsOver())
+	{
+		Flow.AddBossAdd(TypeId, Point, Input, WaveEvents);
+	}
+}
+
+// --- Interactions -----------------------------------------------------------------------------------------------------
+
+const FBSEventHero* FBSMatchRun::FindHero(int32 Slot) const
+{
+	for (const FBSEventHero& H : Heroes)
+	{
+		if (H.Slot == Slot)
+		{
+			return &H;
+		}
+	}
+	return nullptr;
+}
+
+FString FBSMatchRun::Interact(int32 Slot)
+{
+	const FBSEventHero* Found = FindHero(Slot);
+	if (!Found || State.IsOver())
+	{
+		return TEXT("not_in_match");
+	}
+	const FBSEventHero Hero = *Found;
+	if (Events.HasPoi() && Touches(Hero.Pos, Events.PoiPos(), PoiRadius))
+	{
+		return Events.Interact(Hero);
+	}
+	if (Rift.IsPortalOpen() && Touches(Hero.Pos, Rift.PortalPos(), PoiRadius))
+	{
+		return Rift.Interact(Hero);
+	}
+	return TEXT("out_of_reach");
+}
+
+FString FBSMatchRun::Prompt(int32 Slot) const
+{
+	const FBSEventHero* Hero = FindHero(Slot);
+	if (!Hero || !Hero->bAlive || State.IsOver())
+	{
+		return FString();
+	}
+	if (Events.HasPoi() && Touches(Hero->Pos, Events.PoiPos(), PoiRadius))
+	{
+		return Events.Prompt(*Hero);
+	}
+	return Rift.IsPortalOpen() && Touches(Hero->Pos, Rift.PortalPos(), PoiRadius) ? Rift.Prompt() : FString();
+}
+
+FString FBSMatchRun::BuyFromMerchant(int32 Slot, int32 Index)
+{
+	const FBSEventHero* Hero = FindHero(Slot);
+	return Hero && !State.IsOver() ? Events.Buy(*Hero, Index) : FString(TEXT("Acheteur absent de la partie"));
+}
+
+FVector2D FBSMatchRun::SafePoint(int32 Slot, const TArray<FVector2D>& Enemies, const TArray<FVector2D>& Hazards, const IBSWaveGround* Ground) const
+{
+	TArray<FVector2D> Candidates;
+	for (const FVector2D& P : BSMatchRules::RespawnCandidates(State.GetConfig()))
+	{
+		if (!Ground || Ground->IsFree(P))
+		{
+			Candidates.Add(P);
+		}
+	}
+	TArray<FVector2D> Allies;
+	for (const FBSEventHero& H : Heroes)
+	{
+		if (H.bAlive && H.Slot != Slot)
+		{
+			Allies.Add(H.Pos);
+		}
+	}
+	const int32 Best = BSMatchRules::ChooseSafePoint(Candidates, Enemies, Hazards, Allies);
+	return Candidates.IsValidIndex(Best) ? Candidates[Best] : FVector2D(0.0, 0.0);
+}
+
+// --- Sorties ----------------------------------------------------------------------------------------------------------
+
+TArray<FBSWaveEvent> FBSMatchRun::TakeWaveEvents()
+{
+	TArray<FBSWaveEvent> Out = WaveEvents;
+	WaveEvents.Reset();
+	return Out;
+}
+
+TArray<FBSMatchBossOrder> FBSMatchRun::TakeBossOrders()
+{
+	TArray<FBSMatchBossOrder> Out = BossOrders;
+	BossOrders.Reset();
+	return Out;
+}
+
+TArray<FBSEventNotice> FBSMatchRun::TakeNotices()
+{
+	TArray<FBSEventNotice> Out = Events.TakeNotices();
+	for (const FBSEventNotice& N : Rift.TakeNotices())
+	{
+		Out.Add(N);
+	}
+	return Out;
+}
+
+// --- Relais des événements --------------------------------------------------------------------------------------------
+
+bool FBSMatchRun::IsFree(const FVector2D& Pos) const
+{
+	return !Input.Ground || Input.Ground->IsFree(Pos);
+}
+
+TArray<FBSAmbushEntry> FBSMatchRun::ComposeDanger(int32 Wave, float BudgetMult, FBSGameRng& InRng)
+{
+	FBSWaveTables Tables = Flow.GetTables();
+	FBSWaveSpecial Special;
+	Special.Id = MatchBreachSpecial;
+	Special.BudgetMult = static_cast<double>(BudgetMult);
+	Tables.Specials.Add(Special);
+	TArray<FBSAmbushEntry> Out;
+	for (const FBSWaveEntry& E : BSWaveCompose::Compose(FMath::Max(Wave, 1), Special.Id, 1, Tables, InRng, InRng))
+	{
+		FBSAmbushEntry A;
+		A.Type = E.TypeId;
+		A.bElite = E.bElite;
+		A.Affix = E.Affix;
+		Out.Add(A);
+	}
+	return Out;
+}
+
+void FBSMatchRun::SpawnAmbush(const TArray<FBSAmbushEntry>& Entries, const TArray<FVector2D>& Positions)
+{
+	TArray<FBSWaveEntry> Wanted;
+	for (const FBSAmbushEntry& A : Entries)
+	{
+		FBSWaveEntry E;
+		E.TypeId = A.Type;
+		E.bElite = A.bElite;
+		E.Affix = A.Affix;
+		Wanted.Add(E);
+	}
+	Flow.AddAmbush(Wanted, Positions, Input, WaveEvents);
+}

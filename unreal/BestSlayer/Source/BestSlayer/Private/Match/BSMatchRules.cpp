@@ -66,15 +66,9 @@ bool FBSMatchConfig::Load(const FBSFlatJson& ArenaWaves, const FString& ModeId, 
 	Mode.Label = ArenaWaves.TextOr(M(TEXT("label")), Mode.Id);
 	Mode.FinalWave = R.Int(M(TEXT("final_wave")));
 	Mode.FinalBoss = MatchText(ArenaWaves, M(TEXT("final_boss")), OutErrors);
-	Mode.MidBossTimes = ArenaWaves.Numbers(M(TEXT("mid_boss_times")));
 	Mode.MidBossPool = ArenaWaves.Texts(M(TEXT("mid_boss_pool")));
 	Mode.MidBossHealth = ArenaWaves.Numbers(M(TEXT("mid_boss_health")));
 	Mode.MidBossDamageMult = ArenaWaves.Numbers(M(TEXT("mid_boss_damage_mult")));
-	for (const float W : ArenaWaves.Numbers(M(TEXT("mid_boss_after_waves"))))
-	{
-		Mode.MidBossAfterWaves.Add(FMath::RoundToInt(W));
-	}
-	Mode.FinalBossDeadline = R.Opt(M(TEXT("final_boss_deadline")), 0.f);
 	Mode.EnrageStart = R.Opt(M(TEXT("enrage_start")), 0.f);
 	// Un mode qui a une rage doit en donner la pente et le plafond
 	Mode.EnragePerMinute = Mode.EnrageStart > 0.f ? R.Num(M(TEXT("enrage_per_minute"))) : 0.f;
@@ -213,12 +207,6 @@ namespace BSMatchRules
 			}
 		}
 		return Best;
-	}
-
-	bool BossAfterWave(int32 Wave, int32 MidBossesDone, const FBSMatchModeRules& Mode)
-	{
-		return Wave >= Mode.FinalWave
-			|| (Mode.MidBossAfterWaves.IsValidIndex(MidBossesDone) && Wave >= Mode.MidBossAfterWaves[MidBossesDone]);
 	}
 
 	FString PickMidBoss(const TArray<FString>& Pool, const TArray<FString>& Used, FBSGameRng& Rng)

@@ -6,7 +6,8 @@ set -euo pipefail
 python3 - "$BS_REPO/assets/data" "$BS_OUT/BSMatchJsonFixture.h" <<'PY'
 import json, os, sys
 root, dst = sys.argv[1], sys.argv[2]
-files = ["arena_waves.json", "events.json", "bosses.json", "currencies.json", "loot_items.json"]
+files = ["arena_waves.json", "arena_maps.json", "enemies.json", "events.json", "bosses.json", "currencies.json", "loot_items.json", "progression.json",
+         "mutators.json", "stats.json"]
 def flat(prefix, v, out):
     if isinstance(v, dict):
         for k, x in v.items():
