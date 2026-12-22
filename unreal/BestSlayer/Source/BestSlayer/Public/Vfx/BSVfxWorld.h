@@ -118,7 +118,7 @@ private:
 	TWeakObjectPtr<UBSSevereKitComponent> Severe;
 	TWeakObjectPtr<UBSDemain9KitComponent> Demain;
 	TWeakObjectPtr<UBSBrecheComponent> Breche;
-	FDelegateHandle SpawnHandle, FantassinHandle, BrecheHandle;
+	FDelegateHandle SpawnHandle, FantassinHandle, BrecheHandle, EliteZoneHandle;
 
 	void BindHero();
 	void UnbindHero();

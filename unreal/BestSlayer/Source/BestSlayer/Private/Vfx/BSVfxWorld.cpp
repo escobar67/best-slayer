@@ -8,6 +8,7 @@
 #include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Enemies/BSEnemyProjectile.h"
+#include "Enemies/Elites/BSEliteZone.h"
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -178,6 +179,28 @@ void ABSVfxWorld::BeginPlay()
 	{
 		WatchSpawn(*It);
 	}
+	// Zones au sol des Élites : le délégué couvre tous les mondes, Find() ne répond que pour celui de la zone
+	EliteZoneHandle = ABSEliteZone::OnAnyZone().AddWeakLambda(this, [this](ABSEliteZone* Zone, EBSEliteZoneMoment Moment)
+	{
+		if (!IsValid(Zone) || Zone->GetWorld() != GetWorld())
+		{
+			return;
+		}
+		const FBSEliteZoneSpec& Spec = Zone->GetSpec();
+		const FName Damage(*Spec.DamageType);
+		switch (Moment)
+		{
+		case EBSEliteZoneMoment::Warned:
+			ZoneWarn(Zone, Damage, Zone->GetActorLocation(), Zone->GetRadiusCm(), static_cast<float>(Spec.Warn));
+			break;
+		case EBSEliteZoneMoment::Struck:
+			ZoneStrike(Zone, Damage, Zone->GetActorLocation(), Zone->GetRadiusCm(), !Spec.IsBurst());
+			break;
+		case EBSEliteZoneMoment::Ended:
+			ZoneEnd(Zone);
+			break;
+		}
+	});
 	bReady = true;
 	BindHero();
 }
@@ -186,6 +209,7 @@ void ABSVfxWorld::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	bReady = false;
 	UnbindHero();
+	ABSEliteZone::OnAnyZone().Remove(EliteZoneHandle);
 	if (GetWorld())
 	{
 		GetWorld()->RemoveOnActorSpawnedHandler(SpawnHandle);

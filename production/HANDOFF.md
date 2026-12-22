@@ -16,7 +16,8 @@
   Pétard, Tank, orbe du Tireur, zones de sol des Élites, Fantassin, Sévère, Demain-9, Brèche ; réglages lus dans
   `assets/data/` et `unreal/BestSlayer/Data/vfx.json`. 12 tests `BestSlayer.Vfx`, 386/386 au cloud, `check-engine.sh`
   sans erreur. **Jamais compilé avec MSVC ni vu dans le moteur.** Aperçus : `/mnt/project-files/unreal/vfx-apercus/`.
-  Rien n'est branché : lignes exactes dans `Private/Vfx/README.md`.
+  Branché sur les boss, le Pétard, le Tank et le mode de jeu par la mini-version (`bs.Vfx.World 0` pour couper) ; héros,
+  orbes et zones d'Élite s'abonnent seuls. Reste : option photosensible et vibrations de manette.
   **Attend le PC** : compilation, `unreal/tools/setup_vfx_materials.py` (rapport `Saved/vfx_materials.json`), force de
   la lueur (gain, bloom) et des lumières, coût par image, lecture à plusieurs ennemis.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier>`.
