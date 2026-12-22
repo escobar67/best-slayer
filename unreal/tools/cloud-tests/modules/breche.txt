@@ -1,0 +1,16 @@
+# Module breche (BestSlayer.Breche.*) : kit de Brèche (Hero/Breche/), sur les vrais JSON du jeu.
+# Fixture : breche.fixture.sh (reprend celle de heros_commun : JSON aplatis).
+# Dépendances : base commune des héros (Hero/Common/) et briques de combat.
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSAttackRunner.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSFeedbackModels.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Combat/BSHeroCombat.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Hero/Common/BSHeroBody.cpp
+Private/Hero/Common/BSUltimateGauge.cpp
+Private/Hero/Breche/BSBrecheConfig.cpp
+Private/Hero/Breche/BSBrecheKit.cpp
+Private/Tests/BSBrecheTest.cpp
