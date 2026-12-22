@@ -1,5 +1,5 @@
 {
-	"_doc": "Modèles de la mini-version (import_models.py, prepare-models.ps1). source = fichier de assets/models/ (sans .glb) préparé tel quel, ou « godot_export » : scène Godot exportée en GLB par export_fantassin_glb.gd (le Fantassin du jeu = modèle Tripo + épée + lames + clips des bibliothèques Godot). native_height_m = hauteur du GLB à l'échelle 1 (mesurée dans le glTF), contrôlée à l'import à ±5 %. game_scale = où le jeu lit l'échelle appliquée au modèle (une seule source : les JSON ; Unreal l'applique au composant, jamais dans l'asset). required_clips = clips que le jeu joue (enemy_animator.gd, boss_model.gd, hero_animator.gd > KIT_CLIPS) : un clip absent à l'import est une erreur. look = bloc JSON des réglages de rendu repris par setup_materials.py. relief = réglages de bake_relief.py (cartes de normales et de rugosité cuites dans tools/relief/ pour les ennemis Tripo qui n'ont qu'une texture de couleur, ajoutées au GLB par glb_add_relief.py).",
+	"_doc": "Modèles de la mini-version (import_models.py, prepare-models.ps1). source = fichier de assets/models/ (sans .glb) préparé tel quel, ou « godot_export » : scène Godot exportée en GLB par export_fantassin_glb.gd (le Fantassin du jeu = modèle Tripo + épée + lames + clips des bibliothèques Godot). native_height_m = hauteur du GLB à l'échelle 1 (mesurée dans le glTF), contrôlée à l'import à ±5 %. game_scale = où le jeu lit l'échelle appliquée au modèle (une seule source : les JSON ; Unreal l'applique au composant, jamais dans l'asset). required_clips = clips que le jeu joue (enemy_animator.gd, boss_model.gd, hero_animator.gd > KIT_CLIPS) : un clip absent à l'import est une erreur. look = bloc JSON des réglages de rendu repris par setup_materials.py. relief = réglages de bake_relief.py (cartes de normales et de rugosité cuites dans tools/relief/ pour les ennemis Tripo qui n'ont qu'une texture de couleur, ajoutées au GLB par glb_add_relief.py). Héros du roster (Sévère, Demain-9, Brèche) : godot_export par godot_script (export_roster_glb.gd, godot_args = id du héros) ; leurs armes (croissant, remparts) sont des pièces StaticMesh à part (kind « static », parts = nœuds du GLB) que le jeu place lui-même. Boss Tripo (Mère-Crachat, Grand Recycleur, Astrarique) : GLB du jeu (bosses.json > <boss> > model > scene). Accessoires de boss (bosses.json > <boss> > props : poids, œuf, cube, scie) : kind « prop », un os, sans clip ; pivot_bottom_m = bas du maillage quand le pivot est au centre. look.file « aucun » = matériaux du GLB tels quels. tag = nom des assets (SK_<tag>, = presentation.json > models > tag ; par défaut l'id avec une majuscule).",
 	"models": [
 		{
 			"id": "fantassin",
@@ -243,6 +243,394 @@
 				"file": "bosses.json",
 				"key": "contremaitre.model (tint, saturation, glow, glow_tint, brightness, materials)"
 			}
+		},
+		{
+			"id": "severe",
+			"path": "characters/chr_severe_tripo_jeu",
+			"source": "godot_export",
+			"godot_scene": "res://assets/models/characters/chr_severe_tripo.tscn",
+			"godot_script": "unreal/tools/export_roster_glb.gd",
+			"godot_args": [
+				"severe"
+			],
+			"native_height_m": 1.98,
+			"game_scale": {
+				"file": "heroes/severe.json",
+				"key": "stature.scale",
+				"value_at_export": 1.0
+			},
+			"game_height_m": 1.98,
+			"required_clips": [
+				"Hover",
+				"kit__combo_1",
+				"kit__combo_2",
+				"kit__combo_3",
+				"banque__Incantation",
+				"kit__charge_release",
+				"kit__dash",
+				"kit__dash_attack",
+				"kit__hit_front",
+				"kit__hit_heavy",
+				"kit__jump_start",
+				"kit__ember_rise",
+				"kit__land",
+				"kit__plunge",
+				"kit__run_start",
+				"kit__run_stop",
+				"kit__skill",
+				"kit__ult_windup",
+				"kit__ultimate",
+				"banque__Spell_Simple_Enter",
+				"banque__Punch_Cross_Gauche",
+				"banque__Punch_Cross",
+				"banque__Explosion",
+				"Dash",
+				"banque__Death01",
+				"banque__Hit_Chest",
+				"banque__Spell_Simple_Idle_Loop",
+				"Rise",
+				"Land",
+				"Air_Cast",
+				"Float",
+				"banque__Interact",
+				"Crown"
+			],
+			"look": {
+				"file": "heroes/severe.json",
+				"key": "look"
+			},
+			"tag": "Severe"
+		},
+		{
+			"id": "demain_9",
+			"path": "characters/chr_demain_9_tripo_jeu",
+			"source": "godot_export",
+			"godot_scene": "res://assets/models/characters/chr_demain_9_tripo.tscn",
+			"godot_script": "unreal/tools/export_roster_glb.gd",
+			"godot_args": [
+				"demain_9"
+			],
+			"native_height_m": 1.969,
+			"game_scale": {
+				"file": "heroes/demain_9.json",
+				"key": "stature.scale",
+				"value_at_export": 0.893
+			},
+			"game_height_m": 1.76,
+			"required_clips": [
+				"Jump_Loop",
+				"kit__combo_1",
+				"kit__combo_2",
+				"kit__combo_3",
+				"Crouch_Idle_Loop",
+				"kit__charge_release",
+				"kit__dash",
+				"kit__dash_attack",
+				"kit__dive",
+				"kit__dive_bounce",
+				"kit__dive_land",
+				"kit__hit_front",
+				"kit__hit_heavy",
+				"kit__jump_start",
+				"kit__land",
+				"kit__heel_echo",
+				"kit__run_start",
+				"kit__run_stop",
+				"kit__skill_out",
+				"kit__skill_return",
+				"kit__ult_step",
+				"temps__incantation",
+				"kick_jab",
+				"kick_hook",
+				"kick_heel",
+				"Slide_Start",
+				"Idle_Loop",
+				"flip_jump",
+				"kick_drop",
+				"Sprint_Loop",
+				"kick_skate",
+				"Death01"
+			],
+			"look": {
+				"file": "heroes/demain_9.json",
+				"key": "look"
+			},
+			"tag": "Demain9"
+		},
+		{
+			"id": "breche",
+			"path": "characters/chr_breche_tripo_jeu",
+			"source": "godot_export",
+			"godot_scene": "res://assets/models/characters/chr_breche_tripo.tscn",
+			"godot_script": "unreal/tools/export_roster_glb.gd",
+			"godot_args": [
+				"breche"
+			],
+			"native_height_m": 1.915,
+			"game_scale": {
+				"file": "heroes/breche.json",
+				"key": "stature.scale",
+				"value_at_export": 1.075
+			},
+			"game_height_m": 2.06,
+			"required_clips": [
+				"Jump_Loop",
+				"kit__combo_1",
+				"kit__combo_2",
+				"kit__combo_3",
+				"kit__charge_hold",
+				"kit__charge_release",
+				"kit__dash",
+				"kit__dash_attack",
+				"kit__hit_front",
+				"kit__hit_heavy",
+				"kit__jump_start",
+				"kit__leap",
+				"kit__land",
+				"kit__plunge",
+				"kit__plunge_land",
+				"kit__run_start",
+				"kit__run_stop",
+				"kit__guard_up",
+				"kit__skill_throw",
+				"kit__ult_windup",
+				"kit__ultimate",
+				"Idle_Shield_Loop",
+				"Punch_Cross",
+				"Punch_Jab",
+				"Shield_OneShot",
+				"Shield_Dash",
+				"Jump_Start",
+				"Walk_Loop",
+				"OverhandThrow",
+				"Walk_Carry_Loop",
+				"Death01"
+			],
+			"look": {
+				"file": "heroes/breche.json",
+				"key": "look"
+			},
+			"tag": "Breche"
+		},
+		{
+			"id": "severe_arme",
+			"path": "weapons/wpn_croissant_severe",
+			"kind": "static",
+			"parts": [
+				"Croissant",
+				"Fragment",
+				"Fragment2"
+			],
+			"owner": "severe",
+			"game_scale": {
+				"file": "code (roster_animator.gd, posé à l'échelle 1)",
+				"key": "",
+				"value_at_export": 1.0
+			},
+			"look": {
+				"file": "aucun",
+				"key": "matériaux du GLB tels quels (le jeu ne les retouche pas)"
+			}
+		},
+		{
+			"id": "breche_arme",
+			"path": "weapons/wpn_remparts_breche",
+			"kind": "static",
+			"parts": [
+				"RempartL",
+				"RempartR"
+			],
+			"owner": "breche",
+			"game_scale": {
+				"file": "code (roster_animator.gd, posé à l'échelle 1)",
+				"key": "",
+				"value_at_export": 1.0
+			},
+			"look": {
+				"file": "aucun",
+				"key": "matériaux du GLB tels quels (le jeu ne les retouche pas)"
+			}
+		},
+		{
+			"id": "mere_crachat",
+			"path": "bosses/bos_mere_crachat_tripo",
+			"native_height_m": 2.74,
+			"game_scale": {
+				"file": "bosses.json",
+				"key": "mere_crachat.model.scale",
+				"value_at_export": 1.75
+			},
+			"game_height_m": 4.79,
+			"required_clips": [
+				"idle",
+				"move",
+				"intro",
+				"phase",
+				"hit",
+				"stunned",
+				"death",
+				"hop",
+				"windup_mortar",
+				"attack_mortar",
+				"windup_jet",
+				"attack_jet",
+				"windup_brood",
+				"attack_brood",
+				"windup_gulp",
+				"attack_gulp"
+			],
+			"look": {
+				"file": "bosses.json",
+				"key": "mere_crachat.model (tint, saturation, glow, glow_tint, brightness, materials)"
+			},
+			"tag": "MereCrachat"
+		},
+		{
+			"id": "grand_recycleur",
+			"path": "bosses/bos_grand_recycleur_tripo",
+			"native_height_m": 3.32,
+			"game_scale": {
+				"file": "bosses.json",
+				"key": "grand_recycleur.model.scale",
+				"value_at_export": 2.1
+			},
+			"game_height_m": 6.97,
+			"required_clips": [
+				"idle",
+				"move",
+				"intro",
+				"phase",
+				"hit",
+				"stunned",
+				"death",
+				"windup_claws",
+				"attack_claws",
+				"windup_press",
+				"attack_press",
+				"windup_cubes",
+				"attack_cubes",
+				"windup_saws",
+				"attack_saws",
+				"windup_magnet",
+				"attack_magnet",
+				"windup_meltdown",
+				"attack_meltdown"
+			],
+			"look": {
+				"file": "bosses.json",
+				"key": "grand_recycleur.model (tint, saturation, glow, glow_tint, brightness, materials)"
+			},
+			"tag": "GrandRecycleur"
+		},
+		{
+			"id": "astrarique",
+			"path": "bosses/bos_astrarique_tripo",
+			"native_height_m": 2.78,
+			"game_scale": {
+				"file": "bosses.json",
+				"key": "astrarique.model.scale",
+				"value_at_export": 2.4
+			},
+			"game_height_m": 6.67,
+			"required_clips": [
+				"idle",
+				"move",
+				"intro",
+				"phase",
+				"hit",
+				"stunned",
+				"death",
+				"recover",
+				"windup_orbits",
+				"attack_orbits",
+				"windup_pendulum",
+				"attack_pendulum",
+				"windup_alignment",
+				"attack_alignment",
+				"windup_dial",
+				"attack_dial"
+			],
+			"look": {
+				"file": "bosses.json",
+				"key": "astrarique.model (tint, saturation, glow, glow_tint, brightness, materials)"
+			},
+			"tag": "Astrarique"
+		},
+		{
+			"id": "prop_weight",
+			"path": "bosses/props/bos_prop_weight",
+			"kind": "prop",
+			"owner": "astrarique",
+			"native_height_m": 2.572,
+			"pivot_bottom_m": -1.068,
+			"game_scale": {
+				"file": "bosses.json",
+				"key": "astrarique.props.weight (BossZones.prop : échelle 1)",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "matériaux du GLB tels quels (BossZones.prop)"
+			},
+			"tag": "PropWeight"
+		},
+		{
+			"id": "prop_egg",
+			"path": "bosses/props/bos_prop_egg",
+			"kind": "prop",
+			"owner": "mere_crachat",
+			"native_height_m": 1.329,
+			"pivot_bottom_m": -0.029,
+			"game_scale": {
+				"file": "bosses.json",
+				"key": "mere_crachat.props.egg (BossZones.prop : échelle 1)",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "matériaux du GLB tels quels (BossZones.prop)"
+			},
+			"tag": "PropEgg"
+		},
+		{
+			"id": "prop_cube",
+			"path": "bosses/props/bos_prop_cube",
+			"kind": "prop",
+			"owner": "grand_recycleur",
+			"native_height_m": 2.361,
+			"pivot_bottom_m": -0.03,
+			"game_scale": {
+				"file": "bosses.json",
+				"key": "grand_recycleur.props.cube (BossZones.prop : échelle 1)",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "matériaux du GLB tels quels (BossZones.prop)"
+			},
+			"tag": "PropCube"
+		},
+		{
+			"id": "prop_saw",
+			"path": "bosses/props/bos_prop_saw",
+			"kind": "prop",
+			"owner": "grand_recycleur",
+			"native_height_m": 2.396,
+			"pivot_bottom_m": -1.198,
+			"game_scale": {
+				"file": "bosses.json",
+				"key": "grand_recycleur.props.saw (BossZones.prop : échelle 1)",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "matériaux du GLB tels quels (BossZones.prop)"
+			},
+			"tag": "PropSaw"
 		}
 	]
 }

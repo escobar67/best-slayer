@@ -1,0 +1,2 @@
+# Module modeles : aucun .cpp. Sa fixture (modeles.fixture.sh) lance unreal/tools/check_models.py, qui contrôle
+# models.json ↔ presentation.json ↔ JSON du jeu ↔ GLB du dépôt (fil « Porter les modèles 3D vers Unreal »).

@@ -12,6 +12,8 @@ Contrôles (verdict « ok » / « a_verifier » par point, le jugement final res
 - clips : tous les required_clips présents (nom d'asset = nom du clip, préfixe éventuel retiré) ;
 - textures : cartes de normales et de rugosité/métal en linéaire (sRGB coupé), couleur en sRGB ;
 - materiaux : nombre de matériaux du maillage.
+Accessoires : kind « prop » (SkeletalMesh d'un os, sans clip, pivot_bottom_m si le pivot est au centre) ;
+kind « static » (pièces en StaticMesh placées par le jeu : présence, triangles, textures seulement).
 L'échelle du jeu (models.json > game_scale) n'est PAS appliquée à l'asset : le code l'applique au composant.
 """
 import json
@@ -60,6 +62,11 @@ def describe(asset):
             info["materials"] = [str(m.get_editor_property("material_slot_name")) for m in asset.get_editor_property("materials")]
             physics = asset.get_editor_property("physics_asset")
             info["physics_asset"] = physics.get_path_name() if physics else None
+        elif isinstance(asset, unreal.StaticMesh):
+            bounds = asset.get_bounds()
+            ext, org = bounds.box_extent, bounds.origin
+            info["size_cm"] = [round(ext.x * 2, 1), round(ext.y * 2, 1), round(ext.z * 2, 1)]
+            info["min_z_cm"] = round(org.z - ext.z, 1)
         elif isinstance(asset, unreal.AnimSequence):
             info["length_s"] = round(asset.get_play_length(), 3)
         elif isinstance(asset, unreal.Texture2D):
@@ -228,7 +235,41 @@ def glb_triangles(source):
     return total
 
 
+def bottom_m(model):
+    """Bas du maillage attendu (m) : 0 pour un modèle posé au sol, négatif pour un accessoire centré."""
+    return float(model.get("pivot_bottom_m", 0.0))
+
+
+def check_static(model, entry):
+    """Accessoire fixe (kind « static » : croissant de Sévère, remparts de Brèche) : un ou plusieurs StaticMesh, que
+    le jeu place et anime lui-même pièce par pièce (aucun os, aucun clip). Contrôle : présence, aucun SkeletalMesh,
+    triangles, textures. Pas de pivot au sol : chaque pièce tourne autour de son centre dans le jeu Godot."""
+    checks = {}
+    statics = [a for a in entry["assets"] if a["class"] == "StaticMesh"]
+    skeletal = [a["name"] for a in entry["assets"] if a["class"] == "SkeletalMesh"]
+    entry["static_meshes"] = [m["name"] for m in statics]
+    checks["maillage"] = {"verdict": "ok" if statics and not skeletal else "a_verifier", "static_meshes": len(statics),
+                          "skeletal_meshes": skeletal, "attendus": model.get("parts")}
+    if model.get("parts"):
+        checks["pieces"] = {"verdict": "ok" if len(statics) >= len(model["parts"]) else "a_verifier",
+                            "importees": len(statics), "attendues": len(model["parts"])}
+    max_tris, max_px = budget(model)
+    try:
+        tris = glb_triangles(entry["source"])
+    except Exception as error:
+        tris, entry["triangles_erreur"] = None, str(error)
+    checks["triangles"] = {"verdict": "ok" if tris is not None and (max_tris is None or tris <= max_tris) else "a_verifier",
+                           "nombre": tris, "budget": max_tris}
+    textures = [a for a in entry["assets"] if a["class"] == "Texture2D"]
+    wrong = [t["name"] for t in textures if is_linear(t["name"]) and t.get("srgb")]
+    checks["textures"] = {"verdict": "ok" if textures and not wrong else "a_verifier", "nombre": len(textures),
+                          "srgb_a_tort": wrong, "cote_max_px": max_px}
+    return checks
+
+
 def check(model, entry):
+    if model.get("kind") == "static":
+        return check_static(model, entry)
     checks = {}
     meshes = [a for a in entry["assets"] if a["class"] == "SkeletalMesh"]
     entry["skeletal_meshes"] = [m["name"] for m in meshes]
@@ -245,7 +286,7 @@ def check(model, entry):
         body = body_bounds(entry["source"])
     except Exception as error:
         body, entry["corps_erreur"] = None, str(error)
-    expected = model["native_height_m"] * 100
+    expected = model["native_height_m"] * 100 + bottom_m(model) * 100
     checks["echelle"] = {
         "verdict": "ok" if abs(box_top - expected) <= expected * HEIGHT_TOLERANCE else "a_verifier",
         "haut_unreal_cm": box_top, "attendu_cm": round(expected, 1),
@@ -253,8 +294,12 @@ def check(model, entry):
         "methode": "haut de la boîte du SkeletalMesh Unreal (pied au sol)",
         "corps_glb_cm": {"bas": body[0], "haut": body[1]} if body else None,
     }
-    checks["pivot"] = {"verdict": "ok" if abs(box_min) <= PIVOT_TOLERANCE_CM else "a_verifier",
-                       "bas_unreal_cm": box_min, "methode": "bas de la boîte du SkeletalMesh Unreal"}
+    # Pivot : pieds au sol (personnages) ; un accessoire de boss peut avoir son pivot au centre (pivot_bottom_m < 0,
+    # le jeu Godot le place par son centre : poids de l'Astrarique).
+    bottom = bottom_m(model) * 100
+    checks["pivot"] = {"verdict": "ok" if abs(box_min - bottom) <= PIVOT_TOLERANCE_CM else "a_verifier",
+                       "bas_unreal_cm": box_min, "attendu_cm": round(bottom, 1),
+                       "methode": "bas de la boîte du SkeletalMesh Unreal"}
     statics = [a["name"] for a in entry["assets"] if a["class"] == "StaticMesh"]
     checks["un_seul_maillage"] = {"verdict": "ok" if len(meshes) == 1 and not statics else "a_verifier",
                                   "skeletal_meshes": len(meshes), "static_meshes": statics,
@@ -289,9 +334,10 @@ def tidy_names(model, destination):
     """Noms stables et lisibles pour le code de jeu (sinon Interchange nomme le maillage fusionné d'après son
     premier morceau, « Epee », et les clips « <fichier><clip> ») :
       SK_<id> (maillage), SKEL_<id> (squelette), PA_<id> (physique), Animations/<clip> (nom du clip du jeu),
+      SM_<pièce> (accessoire fixe, kind « static »),
       emplacements de matériau « corps » quand Tripo les a nommés par un UUID. Renvoie les renommages faits."""
     file_name = os.path.basename(model["path"])
-    tag = model["id"].capitalize()
+    tag = model.get("tag") or model["id"].capitalize()  # = presentation.json > models > tag
     renames = {}
     assets = [unreal.load_asset(str(p)) for p in unreal.EditorAssetLibrary.list_assets(destination, recursive=True, include_folder=False)]
     mesh_name = next((a.get_name() for a in assets if isinstance(a, unreal.SkeletalMesh)), "")
@@ -307,6 +353,9 @@ def tidy_names(model, destination):
             new = "{}/PA_{}".format(destination, tag)
         elif isinstance(asset, unreal.AnimSequence):
             new = "{}/Animations/{}".format(destination, clip_name(asset.get_name(), mesh_name, file_name))
+        elif isinstance(asset, unreal.StaticMesh) and model.get("kind") == "static":
+            # Pièces d'un accessoire : SM_<nœud du GLB> (RempartL, Croissant…), le nom que le jeu Godot leur donne.
+            new = "{}/SM_{}".format(destination, re.sub(r"^(SM_)+", "", asset.get_name()))
         else:
             continue
         if old != new and unreal.EditorAssetLibrary.rename_asset(old, new):

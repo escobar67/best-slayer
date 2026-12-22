@@ -14,7 +14,9 @@ BestSlayer/Saved/Captures/modeles/ :
 - alignement.png : les 5 côte à côte, de face, à hauteur d'homme (échelle relative, pivots au sol) ;
 - camera-jeu.png : Fantassin au centre, Faucheur / Tank / Pétard autour, vue de la caméra à l'épaule (hero_controller.json) ;
 - boss.png : Fantassin face au Contremaître, même caméra reculée ;
-- profil.png : les 5 de profil (sens de marche, pivot).
+- profil.png : les 5 de profil (sens de marche, pivot) ;
+- heros.png : les 4 héros à leur taille de jeu (Demain-9, Fantassin, Sévère, Brèche) ;
+- boss-tous.png : le Fantassin et les 4 boss à leur taille de jeu.
 Rien n'est enregistré : la scène est jetée à la fermeture.
 Sens d'import : les GLB arrivent face avant vers +Y d'Unreal (yaw 0), les 5 dans le même sens (profil.png). Le code
 de jeu doit tourner le maillage de -90° (MESH_YAW_OFFSET) pour qu'un acteur regardant +X (avant Unreal) montre sa face.
@@ -32,7 +34,13 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.normpath(os.path.join(TOOLS, "..", "BestSlayer"))
 DATA = os.path.normpath(os.path.join(TOOLS, "..", "..", "assets", "data"))
 OUT = os.path.join(PROJECT, "Saved", "Captures", "modeles")
-IDLE = {"fantassin": "ual__Sword_Idle", "contremaitre": "idle"}
+# Repos de chaque héros = profil exporté (export_roster_glb.gd > .clips.json > profile.idle).
+IDLE = {"fantassin": "ual__Sword_Idle", "contremaitre": "idle", "severe": "banque__Spell_Simple_Idle_Loop",
+        "demain_9": "Idle_Loop", "breche": "Idle_Shield_Loop"}
+ENEMY_ORDER = ["petard", "tireur", "fantassin", "faucheur", "tank", "contremaitre"]
+# Gamme voulue (heroes/<id>.json > stature > _doc) : Brèche 2,06 > Sévère 1,98 > Fantassin 1,86 > Demain-9 1,76 m.
+HERO_ORDER = ["demain_9", "fantassin", "severe", "breche"]
+BOSS_ORDER = ["fantassin", "mere_crachat", "astrarique", "grand_recycleur", "contremaitre"]
 # Taille des captures ; BS_CAPTURE_SIZE=1280x720 pour une machine chargée (GPU partagé, rendu allégé).
 WIDTH, HEIGHT = (int(v) for v in os.environ.get("BS_CAPTURE_SIZE", "1920x1080").split("x"))
 # Attente avant chaque capture : images ET secondes (Lumen, streaming des textures, et surtout la compilation des
@@ -183,11 +191,11 @@ def main():
     def width(mid):
         return 120.0 * game_scale(models[mid]) + 60.0
 
-    def lineup(heading, side):
+    def lineup(heading, side, roster=None):
         """Les 5 en rang à leur échelle de jeu, cap `heading`. side=False : rang selon Y, caméra en -X (de face) ;
         side=True : rang selon X, caméra en -Y (de profil, cap 0 = vers +X = gauche de l'image)."""
         clear()
-        order = [m for m in ["petard", "tireur", "fantassin", "faucheur", "tank", "contremaitre"] if m in models]
+        order = [m for m in (roster or ENEMY_ORDER) if m in models]
         total = sum(width(m) for m in order)
         pos = -total / 2
         for mid in order:
@@ -223,7 +231,8 @@ def main():
     # 1. Alignement : tous face caméra. 2. Profil : tous cap +X ; un modèle tourné autrement trahit un sens d'import
     #    différent. 3. Groupe vu de la caméra de jeu (héros de dos). 4. Boss face au Fantassin.
     shots = [("alignement.png", lambda: lineup(180, False)), ("profil.png", lambda: lineup(0, True)),
-             ("camera-jeu.png", group), ("boss.png", boss)]
+             ("camera-jeu.png", group), ("boss.png", boss),
+             ("heros.png", lambda: lineup(180, False, HERO_ORDER)), ("boss-tous.png", lambda: lineup(180, False, BOSS_ORDER))]
 
     state = {"frame": 0, "index": 0, "since": time.time(), "pending": None}
 

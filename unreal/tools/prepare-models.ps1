@@ -1,5 +1,6 @@
 ﻿# Prépare les GLB de la mini-version pour Unreal (sorties : unreal\BestSlayer\SourceArt\, hors Git).
-# - Modèles « godot_export » (le Fantassin du jeu) : exportés depuis Godot par export_fantassin_glb.gd.
+# - Modèles « godot_export » (Fantassin, Sévère, Demain-9, Brèche tels qu'en jeu) : exportés depuis Godot par
+#   export_fantassin_glb.gd ou le godot_script du modèle (export_roster_glb.gd), avec leur fichier .clips.json.
 # - Les autres : textures WebP du jeu Godot → PNG/JPEG embarqués (glb_webp_to_png.py).
 # - Tous : pose de liaison ramenée à la pose de repos (glb_rest_pose.py).
 # - Tank, Pétard, Tireur (bloc « relief ») : normales et rugosité cuites ajoutées (glb_add_relief.py).
@@ -36,7 +37,11 @@ foreach ($m in $Models) {
             & $godot --headless --path $Root --import | Out-Null
         }
         Remove-Item $dst -ErrorAction SilentlyContinue
-        & $godot --headless --path $Root -s "unreal/tools/export_fantassin_glb.gd" "--" $dst
+        # Fantassin : export_fantassin_glb.gd ; héros du roster : godot_script (export_roster_glb.gd) + godot_args (id).
+        $script = if ($m.godot_script) { $m.godot_script } else { "unreal/tools/export_fantassin_glb.gd" }
+        $scriptArgs = @()
+        if ($m.godot_args) { $scriptArgs += $m.godot_args }
+        & $godot --headless --path $Root -s $script "--" @scriptArgs $dst
         if (-not (Test-Path $dst)) { throw "Export Godot en échec : $($m.id)" }
     } else {
         $src = Join-Path $Root ("assets\models\" + $m.path + ".glb")

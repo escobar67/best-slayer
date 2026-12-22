@@ -173,21 +173,45 @@ def _rim(look):
     return float(look.get("rim", 0.0)) * (1.0 - float(look.get("rim_tint", 0.0))) * RIM_TO_UNREAL
 
 
-def look_for(model_id):
-    """Réglages de rendu du modèle dans les JSON du jeu (mêmes règles que painted_look.gd / enemy_shapes.gd)."""
+def _hero_look(hero_id):
+    look = _load("heroes/{}.json".format(hero_id)).get("look", {})
+    return {"saturation": look.get("saturation", 1.0), "tint": look.get("tint"), "brightness": look.get("brightness", 1.0),
+            "glow": look.get("glow", 1.0), "rim": _rim(look), "rim_color": None,
+            "metallic_scale": look.get("metallic_scale", 1.0), "roughness_scale": look.get("roughness_scale", 1.0)}
+
+
+def _boss_look(boss_id):
+    bosses = _load("bosses.json")
+    cfg = (bosses.get(boss_id) or bosses.get("bosses", {}).get(boss_id, {})).get("model", {})
+    materials = cfg.get("materials", {}) or {}
+    surfaces = materials.get("surfaces", {})
+    surface = next(iter(surfaces.values()), {}) if surfaces else {}
+    # Grand Recycleur : model > materials > roughness (fer mat et sali, retour de Juan David du 2026-12-10)
+    return {"saturation": cfg.get("saturation", 1.0), "tint": cfg.get("tint"), "brightness": cfg.get("brightness", 1.0),
+            "glow": cfg.get("glow", 1.0), "rim": 0.0, "rim_color": None,
+            "roughness_scale": cfg.get("roughness_scale", 1.0), "metallic": surface.get("metallic"),
+            "roughness": surface.get("roughness", materials.get("roughness"))}
+
+
+NEUTRAL_LOOK = {"saturation": 1.0, "tint": None, "brightness": 1.0, "glow": 1.0, "rim": 0.0, "rim_color": None}
+
+
+def look_for(model_id, look_ref=None):
+    """Réglages de rendu du modèle dans les JSON du jeu (mêmes règles que painted_look.gd / boss_model.gd /
+    enemy_shapes.gd). look_ref = bloc « look » de models.json : file heroes/<id>.json → look du héros ; bosses.json →
+    model du boss (premier mot de key) ; « aucun » → accessoire montré tel quel par le jeu (BossZones.prop, armes)."""
+    ref = look_ref or {}
+    source = ref.get("file", "")
+    if source == "aucun":
+        return dict(NEUTRAL_LOOK)
+    if source.startswith("heroes/"):
+        return _hero_look(os.path.splitext(os.path.basename(source))[0])
+    if source == "bosses.json":
+        return _boss_look(ref.get("key", model_id).split(".")[0].split(" ")[0])
     if model_id == "fantassin":
-        look = _load("heroes/fantassin.json").get("look", {})
-        return {"saturation": look.get("saturation", 1.0), "tint": look.get("tint"), "brightness": look.get("brightness", 1.0),
-                "glow": look.get("glow", 1.0), "rim": _rim(look), "rim_color": None,
-                "metallic_scale": look.get("metallic_scale", 1.0), "roughness_scale": look.get("roughness_scale", 1.0)}
+        return _hero_look("fantassin")
     if model_id == "contremaitre":
-        bosses = _load("bosses.json")
-        cfg = (bosses.get("contremaitre") or bosses.get("bosses", {}).get("contremaitre", {})).get("model", {})
-        surfaces = (cfg.get("materials", {}) or {}).get("surfaces", {})
-        surface = next(iter(surfaces.values()), {}) if surfaces else {}
-        return {"saturation": cfg.get("saturation", 1.0), "tint": cfg.get("tint"), "brightness": cfg.get("brightness", 1.0),
-                "glow": cfg.get("glow", 1.0), "rim": 0.0, "rim_color": None,
-                "roughness_scale": cfg.get("roughness_scale", 1.0), "metallic": surface.get("metallic"), "roughness": surface.get("roughness")}
+        return _boss_look("contremaitre")
     enemies = _load("enemies.json")
     look = {}
     block = enemies.get("look", {})
@@ -198,7 +222,6 @@ def look_for(model_id):
     return {"saturation": look.get("saturation", 1.0), "tint": look.get("tint"), "brightness": look.get("brightness", 1.0),
             "glow": 1.0, "rim": _rim(look), "rim_color": None,
             "metallic": mats.get("metallic"), "roughness": mats.get("roughness")}
-
 
 # --- Instances par modèle ----------------------------------------------------------------------------------------
 
@@ -313,7 +336,7 @@ def main():
     for model in config["models"]:
         folder, name = os.path.split(model["path"])
         root = "/Game/BestSlayer/Models/{}/{}".format(folder, name)
-        look = look_for(model["id"])
+        look = look_for(model["id"], model.get("look"))
         entry = {"id": model["id"], "look": look, "slots": {}}
         glb_path = os.path.join(PROJECT, "SourceArt", *model["path"].split("/")) + ".glb"
         try:
@@ -324,9 +347,14 @@ def main():
         textures = _textures_in(root)
         for path in unreal.EditorAssetLibrary.list_assets(root, recursive=True, include_folder=False):
             mesh = unreal.load_asset(str(path))
-            if not isinstance(mesh, unreal.SkeletalMesh):
+            # SkeletalMesh (personnages, accessoires de boss) ou pièces StaticMesh (armes des héros, kind « static »)
+            if isinstance(mesh, unreal.SkeletalMesh):
+                slot_property = "materials"
+            elif isinstance(mesh, unreal.StaticMesh) and model.get("kind") == "static":
+                slot_property = "static_materials"
+            else:
                 continue
-            slots = list(mesh.get_editor_property("materials"))
+            slots = list(mesh.get_editor_property(slot_property))
             names = [str(s.get_editor_property("material_slot_name")) for s in slots]
             fresh = []  # liste neuve : modifier la vue sur place ne marque pas le mesh modifié, il n'était pas sauvé
             wanted = []
@@ -346,10 +374,10 @@ def main():
                 wanted.append(mi.get_path_name())
                 entry["slots"][slot_name] = info
             mesh.modify()
-            mesh.set_editor_property("materials", fresh)
+            mesh.set_editor_property(slot_property, fresh)
             if not unreal.EditorAssetLibrary.save_loaded_asset(mesh, only_if_is_dirty=False):
                 report["errors"].append("{} : {} non sauvegardé".format(model["id"], mesh.get_path_name()))
-            posed = [s.get_editor_property("material_interface") for s in mesh.get_editor_property("materials")]
+            posed = [s.get_editor_property("material_interface") for s in mesh.get_editor_property(slot_property)]
             for slot_name, want, got in zip(names, wanted, posed):
                 if not got or got.get_path_name() != want:
                     report["errors"].append("{} / {} : l'emplacement pointe sur {} au lieu de {}".format(
