@@ -52,7 +52,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
-| [E13](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Un ennemi passé sous le sol peut bloquer la dernière vague | Déroulé de partie | probable | oui | ouvert |
+| [E13](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Un ennemi passé sous le sol peut bloquer la dernière vague | Élites et vagues | probable | oui | ouvert |
 
 ### P1 : nettement sous AAA
 
@@ -91,7 +91,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V03](unreal-aaa-2026-12-22/6-effets.md) | La lumière turquoise du coup noie le sol et les corps | Effets | certain |  | ouvert |
 | [C09](unreal-aaa-2026-12-22/2-combat.md) | Aucune aide à la visée à la manette | Héros (caméra, entrées) | certain |  | ouvert |
 | [C17](unreal-aaa-2026-12-22/2-combat.md) | Cape rigide | Héros (caméra, entrées) | certain |  | ouvert |
-| [E04](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Projection contre le décor absente | Effets | certain |  | ouvert |
+| [E04](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Projection contre le décor absente | Vagues (règle), Effets (rendu) | certain |  | ouvert |
 | [E10](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Une Élite n'a pas de barre de vie | Interface | certain |  | ouvert |
 | [E11](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Pas de liseré d'Élite | Effets | certain |  | ouvert |
 | [E16](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Pas de forge d'arme en partie | Hub et forge | certain | oui | ouvert |
