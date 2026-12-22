@@ -1,0 +1,6 @@
+// Faux en-tête Unreal (vérification au cloud) : voir README.md
+#pragma once
+#include "CoreMinimal.h"
+class FPaths { public: static FString ProjectDir(); static FString ProjectContentDir(); static FString ProjectSavedDir(); static FString ProjectConfigDir(); static FString ProjectLogDir(); static FString EngineDir(); static FString RootDir(); static FString ScreenShotDir(); static FString EngineContentDir();
+	static FString ConvertRelativePathToFull(const FString&); static FString ConvertRelativePathToFull(const FString&, const FString&); static bool FileExists(const FString&); static bool DirectoryExists(const FString&); static FString GetPath(const FString&); static FString GetCleanFilename(const FString&); static FString GetBaseFilename(const FString&, bool = true); static FString GetExtension(const FString&, bool = false); static void NormalizeDirectoryName(FString&); static void NormalizeFilename(FString&); static bool CollapseRelativeDirectories(FString&); static bool IsRelative(const FString&); static FString ChangeExtension(const FString&, const FString&); static bool MakePathRelativeTo(FString&, const TCHAR*);
+	template <typename... Ts> requires (std::is_convertible_v<Ts, FString> && ...) static FString Combine(Ts&&...); };

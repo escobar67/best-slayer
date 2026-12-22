@@ -4777,3 +4777,11 @@
 - Écart voulu : une carte de kit déjà possédée ne promet plus l'Éveil (Godot l'annonce à tort).
 - Relecture par un agent neuf : 8,3/10 avant corrections (reprise de partie, contrat du Gant, repères visuels et secousses, retours de prise : corrigés). Reste : 4 reculs, anneaux, secousses et 5 couleurs repris de constantes Godot, à déplacer dans `special_params` (clés `knockback`, `ring`, `shake`, `color` déjà lues).
 - PvP et réseau exclus.
+## 2026-12-22 — Unreal : contrôle du code moteur sans le PC (branche claude/project-thread-msfbyd, PR 474)
+
+- `bash unreal/tools/cloud-tests/check-engine.sh [Source/BestSlayer]` relit tous les .cpp moteur avec clang et g++ contre de
+  faux en-têtes Unreal : syntaxe, types, masquages (C4456 à C4459, membres hérités compris), règles d'UHT, `AddDynamic`,
+  noms en double entre .cpp. `--selftest` : 18 fautes connues, toutes attrapées.
+- Étalonné sur `65860962` (dernier vert PC) : 0 erreur. Lot du matin à `0e5d9afd` : 111 .cpp, 0 erreur, 23 alertes.
+- Ne prouve ni les vraies signatures d'Unreal, ni l'édition de liens, ni l'exécution : `engine-shim/README.md` et
+  `engine-shim/API-SUPPOSEES.md` (première section = noms jamais confirmés par MSVC, à regarder d'abord si le PC est rouge).

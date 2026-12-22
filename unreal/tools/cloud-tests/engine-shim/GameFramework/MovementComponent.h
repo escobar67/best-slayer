@@ -1,0 +1,5 @@
+// Faux en-tête Unreal (vérification au cloud) : voir README.md
+#pragma once
+#include "Components/ActorComponent.h"
+class USceneComponent; class UPrimitiveComponent;
+class UMovementComponent : public UActorComponent { public: static UClass* StaticClass(); TObjectPtr<USceneComponent> UpdatedComponent; TObjectPtr<UPrimitiveComponent> UpdatedPrimitive; FVector Velocity; bool SafeMoveUpdatedComponent(const FVector&, const FQuat&, bool, FHitResult&, ETeleportType = ETeleportType::None); bool SafeMoveUpdatedComponent(const FVector&, const FRotator&, bool, FHitResult&, ETeleportType = ETeleportType::None); bool MoveUpdatedComponent(const FVector&, const FQuat&, bool, FHitResult* = nullptr, ETeleportType = ETeleportType::None); virtual void StopMovementImmediately(); virtual bool IsFalling() const; virtual bool IsMovingOnGround() const; virtual bool IsFlying() const; virtual float GetMaxSpeed() const; virtual float SlideAlongSurface(const FVector&, float, const FVector&, FHitResult&, bool = false); virtual void SetUpdatedComponent(USceneComponent*); };

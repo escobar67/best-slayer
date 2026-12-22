@@ -36,6 +36,30 @@ namespace
 	constexpr double D9FloorDown = 6.0;
 	/** Un ennemi qui colle le héros ne le laisse pas traversable plus longtemps que ça (ticks). */
 	constexpr int32 D9PassThroughMaxWait = 30;
+
+	/**
+	 * Premier décor touché (m). Comme Godot, ignore la forme qui contient déjà le départ : sinon un héros collé à un
+	 * mur ne toucherait plus rien.
+	 */
+	bool D9FirstWall(const UWorld& World, const FVector& From, const FVector& To, const FCollisionQueryParams& Params, FVector& OutPoint)
+	{
+		TArray<FHitResult> Hits;
+		World.LineTraceMultiByObjectType(Hits, From * D9Cm, To * D9Cm, FCollisionObjectQueryParams(ECC_WorldStatic), Params);
+		const FHitResult* First = nullptr;
+		for (const FHitResult& Hit : Hits)
+		{
+			if (!Hit.bStartPenetrating && (!First || Hit.Time < First->Time))
+			{
+				First = &Hit;
+			}
+		}
+		if (!First)
+		{
+			return false;
+		}
+		OutPoint = First->ImpactPoint / D9Cm;
+		return true;
+	}
 }
 
 void FBSDemain9PresentationTick::ExecuteTick(float DeltaTime, ELevelTick TickType, ENamedThreads::Type CurrentThread,
@@ -624,13 +648,13 @@ FVector UBSDemain9KitComponent::ClipPath(const FVector& From, const FVector& To)
 	{
 		return To;
 	}
-	FHitResult Wall;
+	FVector Wall;
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSDemain9Clip), false, GetOwner());
-	if (!World->LineTraceSingleByObjectType(Wall, From * D9Cm, To * D9Cm, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+	if (!D9FirstWall(*World, From, To, Params, Wall))
 	{
 		return To;
 	}
-	return Wall.ImpactPoint / D9Cm - (To - From).GetSafeNormal() * D9WallGap;
+	return Wall - (To - From).GetSafeNormal() * D9WallGap;
 }
 
 FVector UBSDemain9KitComponent::FloorPoint(const FVector& P) const
@@ -640,11 +664,10 @@ FVector UBSDemain9KitComponent::FloorPoint(const FVector& P) const
 	{
 		return P;
 	}
-	FHitResult Floor;
+	FVector Floor;
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSDemain9Floor), false, GetOwner());
-	const bool bFound = World->LineTraceSingleByObjectType(Floor, (P + FVector(0.0, 0.0, D9FloorUp)) * D9Cm,
-		(P - FVector(0.0, 0.0, D9FloorDown)) * D9Cm, FCollisionObjectQueryParams(ECC_WorldStatic), Params);
-	return bFound ? Floor.ImpactPoint / D9Cm : P;
+	const bool bFound = D9FirstWall(*World, P + FVector(0.0, 0.0, D9FloorUp), P - FVector(0.0, 0.0, D9FloorDown), Params, Floor);
+	return bFound ? Floor : P;
 }
 
 void UBSDemain9KitComponent::QueryDisc(const FVector& CenterFeet, float Radius, TArray<uint64>& Out) const
