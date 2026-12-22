@@ -479,6 +479,7 @@ void UBSMatchHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 	const FBSWaveFlow& Flow = D->GetRun().GetFlow();
 	Wave.Update(PhaseOf(*D), Flow.GetWave(), Flow.GetFinalWave(), static_cast<float>(Flow.GetCountdown()), GameDt);
 	EndAge = D->IsOver() ? EndAge + InDeltaTime : 0.f;
+	if (D->IsBossFalling()) { EndAge = FMath::Min(EndAge, MatchEndDelayS); } // bilan après la chute du boss
 	if (!bOptionsPushed)
 	{
 		bOptionsPushed = true;
@@ -596,7 +597,7 @@ int32 UBSMatchHudWidget::PaintGuides(const FGeometry& Geo, FSlateWindowElementLi
 			FVector2D Unused;
 			if (!G.Title.IsEmpty() && !AimAt(G.At + FVector(0.f, 0.f, 250.f), Aspect, 1.f, Unused, &Spot))
 			{
-				TextCentered(Out, Layer + 1, Geo, Spot.X * Screen.X, FMath::Max(Spot.Y * Screen.Y, 230.f * S), MatchText(G.Title), TitleF, WithAlpha(G.Color, A), 2.f * S);
+				TextCentered(Out, Layer + 1, Geo, Spot.X * Screen.X, FMath::Max(Spot.Y * Screen.Y, 285.f * S), MatchText(G.Title), TitleF, WithAlpha(G.Color, A), 2.f * S);
 			}
 			continue;
 		}
@@ -638,7 +639,7 @@ int32 UBSMatchHudWidget::PaintThreats(const FGeometry& Geo, FSlateWindowElementL
 		const float A = Shown * (bNow ? FMath::Max(BSMatchPlay::ThreatAlpha(T.DistM), 0.6f) : 0.6f * BSMatchPlay::ThreatAlpha(T.DistM));
 		const FVector2f Dir(static_cast<float>(T.Way.X), static_cast<float>(T.Way.Y));
 		const FVector2f Side(-Dir.Y, Dir.X);
-		const float Reach = FMath::Min(Screen.X * 0.33f / FMath::Max(FMath::Abs(Dir.X), 0.001f), Screen.Y * 0.27f / FMath::Max(FMath::Abs(Dir.Y), 0.001f));
+		const float Reach = FMath::Min(Screen.X * 0.32f / FMath::Max(FMath::Abs(Dir.X), 0.001f), Screen.Y * 0.22f / FMath::Max(FMath::Abs(Dir.Y), 0.001f));
 		const bool bWindup = T.Kind == FBSMatchThreat::EKind::Windup;
 		const float Beat = bWindup && !bReduceMotion ? 1.f + 0.18f * FMath::Abs(FMath::Sin(Clock * 9.f)) : 1.f;
 		const float K = S * Beat * (T.Kind == FBSMatchThreat::EKind::Boss ? 1.5f : (bNow ? 1.2f : 0.85f));

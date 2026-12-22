@@ -398,7 +398,9 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		}
 		return;
 	}
+	const bool bWasFalling = IsBossFalling();
 	TickBossDeath(DeltaSeconds);
+	if (bFinished && bWasFalling && !IsBossFalling()) { PublishState(); } // la victoire s'annonce une fois le boss à terre
 	if (bFinished)
 	{
 		return;
@@ -487,7 +489,7 @@ void ABSMatchDirector::PublishState()
 	case EBSMatchStage::Wave: Moment = EBSMatchPhase::Wave; break;
 	case EBSMatchStage::Break: Moment = EBSMatchPhase::Break; break;
 	case EBSMatchStage::Boss: Moment = EBSMatchPhase::Boss; break;
-	case EBSMatchStage::Over: Moment = IsVictory() ? EBSMatchPhase::Victory : EBSMatchPhase::Defeat; break;
+	case EBSMatchStage::Over: Moment = IsBossFalling() ? EBSMatchPhase::Boss : (IsVictory() ? EBSMatchPhase::Victory : EBSMatchPhase::Defeat); break;
 	}
 	// Faits publiés avant le moment : l'écran de fin les lit dès l'annonce de la défaite
 	float XpShare = 0.f;
@@ -998,8 +1000,8 @@ void ABSMatchDirector::Finish()
 	if (UBSMatchHeroRig* R = Rig.Get())
 	{
 		R->SetInputLocked(true);
-		// Victoire : les menus du jeu posent leur propre plan devant le héros
-		if (!IsVictory() || !ABSMatchGameMode::MenusInCharge(this)) { R->StartEndShot(Boss.Get()); }
+		// Tourné vers le boss qui tombe ; en victoire, les menus du jeu posent ensuite leur propre plan devant le héros
+		R->StartEndShot(Boss.Get());
 	}
 	UGameplayStatics::SetGlobalTimeDilation(this, MatchEndSlow);
 	SlowUntil = GetWorld()->GetRealTimeSeconds() + MatchEndSlowS;

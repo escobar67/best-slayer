@@ -98,9 +98,11 @@ public:
 	TArray<FBSMatchGuide> GetGuides() const;
 	/** Événement en cours et secondes restantes ; vide sans événement. */
 	FString GetEventLine(bool& bOutUrgent) const;
-	/** Convoi : part du trajet faite, et s'il avance (le joueur est assez près) ; faux sans convoi. */
 	/** Le boss se dévoile : gel court, et secousse si son arrivée n'est pas déjà mise en scène. Appelé par le HUD avec sa carte-titre. */
 	void PunchBossReveal(bool bStaged);
+	/** Le boss vaincu tombe encore (chocs, carillon) : l'écran de victoire attend, 6 s au plus. */
+	bool IsBossFalling() const { return IsVictory() && DeathAge >= 0.f && (CorpseHits.Num() > 0 || ChimeAt >= 0.f) && DeathAge < 6.f; }
+	/** Convoi : part du trajet faite, et s'il avance (le joueur est assez près) ; faux sans convoi. */
 	bool GetEscort(float& OutShare, bool& bOutNear) const;
 	/** Ennemis vivants de la partie. */
 	const TArray<TWeakObjectPtr<ABSEnemyBase>>& GetEnemies() const { return Enemies; }
