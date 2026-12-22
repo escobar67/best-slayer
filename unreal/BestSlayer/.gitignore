@@ -1,0 +1,16 @@
+# Fichiers qu'Unreal recrée tout seul : jamais dans le dépôt
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+*.sln
+*.VC.db
+*.opensdf
+*.sdf
+*.suo
+*.xcworkspace
+.idea/
+*.code-workspace
+# GLB convertis (textures WebP → PNG/JPEG) : recréés par unreal/tools/prepare-models.ps1, jamais dans le dépôt
+SourceArt/

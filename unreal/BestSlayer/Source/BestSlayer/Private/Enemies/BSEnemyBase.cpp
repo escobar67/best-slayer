@@ -1,0 +1,598 @@
+#include "Enemies/BSEnemyBase.h"
+
+#include "BestSlayer.h"
+#include "Combat/BSCombatMath.h"
+#include "Combat/BSEnemyHit.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Data/BSGameDataSubsystem.h"
+#include "Engine/GameInstance.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+namespace
+{
+	constexpr float EnemyBaseStepSeconds = 1.f / BSEnemyRules::TicksPerSecond;
+	/** Hauteur du buste pour les balayages (enemy_base.gd > sweep_heroes : 0,9 m). */
+	constexpr float ChestLiftCm = 90.f;
+	/** Pas d'IA rattrapés au plus par image (évite la spirale après un gel de l'image). */
+	constexpr int32 EnemyBaseMaxStepsPerFrame = 8;
+
+	FVector EnemyBaseFlat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
+}
+
+ABSEnemyBase::ABSEnemyBase()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	AutoPossessAI = EAutoPossessAI::Disabled;
+	Tags.Add(TEXT("Enemy"));
+
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	Move->bOrientRotationToMovement = false;
+	Move->bRequestedMoveUseAcceleration = false;
+	// Pas d'AIController (60 ennemis) : le composant simule quand même le déplacement demandé par RequestDirectMove.
+	Move->bRunPhysicsWithNoController = true;
+	Move->bEnablePhysicsInteraction = false;
+	Move->bUseRVOAvoidance = false;
+	Move->MaxWalkSpeed = 5000.f; // la vitesse vient de l'IA (RequestDirectMove) : pas de bridage ici
+	bUseControllerRotationYaw = false;
+}
+
+void ABSEnemyBase::BeginPlay()
+{
+	Super::BeginPlay();
+	Rng.Initialize(AISeed);
+	PrevLocation = GetActorLocation();
+
+	const UBSGameDataSubsystem* GameData = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
+	const FBSEnemyData* Found = GameData ? GameData->FindEnemy(EnemyId) : nullptr;
+	if (!Found)
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("%s : type d'ennemi « %s » absent de enemies.json"), *GetName(), *EnemyId.ToString());
+		SetActorTickEnabled(false);
+		return;
+	}
+	Data = *Found;
+	AI = GameData->GetData().EnemyAI;
+	if (const FLinearColor* Color = GameData->GetData().Feedback.TelegraphColors.Find(EnemyId))
+	{
+		TelegraphColor = *Color;
+	}
+	Data.Damage *= DamageScale;
+	MaxHealth = Health = Data.Health * HealthScale;
+	MoveSpeedCm = BSUnits::Meters(Data.Speed);
+	GetCharacterMovement()->GravityScale = AI.GravityMultiplier;
+	SetupFromData(Data);
+	if (GetMesh())
+	{
+		BaseMeshScale = GetMesh()->GetRelativeScale3D();
+	}
+
+	if (TelegraphOverlay && GetMesh())
+	{
+		OverlayInstance = UMaterialInstanceDynamic::Create(TelegraphOverlay, this);
+		OverlayInstance->SetVectorParameterValue(TEXT("Color"), TelegraphColor);
+		OverlayInstance->SetScalarParameterValue(TEXT("Intensity"), 0.f);
+		GetMesh()->SetOverlayMaterial(OverlayInstance);
+	}
+}
+
+void ABSEnemyBase::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (IsDead())
+	{
+		return;
+	}
+	StepAccumulator += DeltaSeconds;
+	int32 Steps = 0;
+	while (StepAccumulator >= EnemyBaseStepSeconds && Steps < EnemyBaseMaxStepsPerFrame)
+	{
+		StepAccumulator -= EnemyBaseStepSeconds;
+		StepAI(EnemyBaseStepSeconds);
+		++Steps;
+	}
+	if (Steps == EnemyBaseMaxStepsPerFrame)
+	{
+		StepAccumulator = 0.f;
+	}
+	if (!IsDead())
+	{
+		GetCharacterMovement()->RequestDirectMove(DesiredVelocity + KnockbackVelocity, false);
+	}
+}
+
+void ABSEnemyBase::StepAI(float Dt)
+{
+	++TicksAlive;
+	PhaseTime += Dt;
+	if (IsDecisionTick() || !HasTarget())
+	{
+		AcquireTarget();
+	}
+	KnockbackVelocity = FMath::VInterpConstantTo(KnockbackVelocity, FVector::ZeroVector, Dt, BSUnits::Meters(KnockbackDecayMS2));
+
+	FVector Desired = FVector::ZeroVector;
+	switch (Phase)
+	{
+	case EBSEnemyPhase::Spawn:
+		if (BSEnemyRules::Reached(PhaseTime, AI.SpawnTime))
+		{
+			SetPhase(EBSEnemyPhase::Move);
+		}
+		break;
+	case EBSEnemyPhase::Stunned:
+		StunLeft -= Dt;
+		if (StunLeft <= 0.f)
+		{
+			SetPhase(EBSEnemyPhase::Move);
+		}
+		break;
+	case EBSEnemyPhase::Dead:
+		return;
+	default:
+		Desired = Think(Dt);
+		break;
+	}
+	if (Phase == EBSEnemyPhase::Move)
+	{
+		Desired += Separation();
+	}
+	ApplyDesiredVelocity(Desired, Dt);
+	PrevLocation = GetActorLocation();
+}
+
+bool ABSEnemyBase::SetPhase(EBSEnemyPhase NewPhase)
+{
+	if (!BSEnemyRules::CanTransition(Phase, NewPhase))
+	{
+		return false;
+	}
+	Phase = NewPhase;
+	PhaseTime = 0.f;
+	if (NewPhase != EBSEnemyPhase::Windup && NewPhase != EBSEnemyPhase::Active)
+	{
+		SetTelegraph(0.f);
+	}
+	ApplySwell();
+	OnPhaseEntered(NewPhase);
+	OnPhaseChanged.Broadcast(this, NewPhase);
+	return true;
+}
+
+FVector ABSEnemyBase::RunBrain(FBSEnemyBrain& Brain, float Dt)
+{
+	Brain.AI.PrepJitter = AI.PrepJitter;
+	Brain.AI.MinTelegraph = AI.MinTelegraph;
+
+	FBSEnemySense Sense;
+	Sense.Phase = Phase;
+	Sense.PhaseTime = PhaseTime;
+	Sense.bHasTarget = HasTarget();
+	Sense.ToTarget = TargetOffset();
+	Sense.Forward = Forward();
+	Sense.bDecisionTick = IsDecisionTick();
+	Sense.bLineOfSight = Sense.bHasTarget ? SenseLineOfSight(Sense.bDecisionTick) : true;
+	Sense.MoveSpeed = MoveSpeedCm;
+	Sense.Recover = Data.Recover;
+
+	FBSStreamDice Dice(Rng);
+	const FBSEnemyIntent Intent = Brain.Step(Sense, Dt, Dice);
+
+	if (!Intent.FaceDir.IsNearlyZero())
+	{
+		Face(Intent.FaceDir, Dt * Intent.FaceRate);
+	}
+	if (Intent.bSetTelegraph)
+	{
+		SetTelegraph(Intent.Telegraph);
+	}
+	// Ordre du jeu Godot : première phase, action, phases suivantes (Tireur : Active → tir → Récupération).
+	bool bActed = Intent.Action == EBSEnemyAction::None;
+	for (int32 i = 0; i < Intent.NumPhases && !IsDead(); ++i)
+	{
+		SetPhase(Intent.Phases[i]);
+		if (!bActed)
+		{
+			bActed = true;
+			PerformAction(Intent);
+		}
+	}
+	if (!bActed && !IsDead())
+	{
+		PerformAction(Intent);
+	}
+	if (Intent.Enters(EBSEnemyPhase::Windup))
+	{
+		WindupDuration = Intent.WindupDuration;
+		BP_OnWindupStart(WindupDuration, TelegraphColor);
+	}
+	OnIntent(Intent);
+	if (Intent.bDie)
+	{
+		Die(false, false);
+	}
+	ApplySwell();
+	return Intent.Velocity;
+}
+
+void ABSEnemyBase::ApplySwell()
+{
+	if (WindupSwell <= 0.f || !GetMesh())
+	{
+		return;
+	}
+	const float Progress = Phase == EBSEnemyPhase::Windup && WindupDuration > 0.f ? FMath::Clamp(PhaseTime / WindupDuration, 0.f, 1.f) : 0.f;
+	GetMesh()->SetRelativeScale3D(BaseMeshScale * (1.f + WindupSwell * Progress));
+}
+
+bool ABSEnemyBase::IsHero(const AActor* Actor)
+{
+	return Actor && Actor->GetClass()->ImplementsInterface(UBSHeroDamageable::StaticClass());
+}
+
+bool BSEnemyWorld::DecorBlocks(const UWorld* World, const FVector& From, const FVector& To, const AActor* Ignore, FHitResult* OutHit,
+	ECollisionChannel Channel)
+{
+	if (!World)
+	{
+		return false;
+	}
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSDecorTrace), false, Ignore);
+	// Premier blocage du canal ; un personnage qui bloque est écarté et le rayon repart (quelques passes au plus)
+	for (int32 Pass = 0; Pass < 6; ++Pass)
+	{
+		FHitResult Hit;
+		if (!World->LineTraceSingleByChannel(Hit, From, To, Channel, Params))
+		{
+			return false;
+		}
+		AActor* Actor = Hit.GetActor();
+		if (Actor && (Actor->ActorHasTag(TEXT("Enemy")) || Actor->ActorHasTag(TEXT("EnemyProjectile")) || ABSEnemyBase::IsHero(Actor) || Actor->IsA<APawn>()))
+		{
+			Params.AddIgnoredActor(Actor);
+			continue;
+		}
+		if (OutHit)
+		{
+			*OutHit = Hit;
+		}
+		return true;
+	}
+	return false;
+}
+
+float ABSEnemyBase::PrepTime(float Base)
+{
+	const float U = Rng.FRandRange(-AI.PrepJitter, AI.PrepJitter);
+	return BSEnemyRules::PrepDuration(Base, 1.f, U, AI.MinTelegraph);
+}
+
+void ABSEnemyBase::Face(const FVector& Dir, float Dt)
+{
+	const FVector D = EnemyBaseFlat(Dir);
+	if (D.SizeSquared() < 1.f)
+	{
+		return;
+	}
+	const float TargetYaw = D.Rotation().Yaw;
+	const float Alpha = 1.f - FMath::Exp(-TurnSpeed * Dt);
+	FRotator R = GetActorRotation();
+	R.Yaw = R.Yaw + FMath::FindDeltaAngleDegrees(R.Yaw, TargetYaw) * Alpha;
+	SetActorRotation(R);
+}
+
+FVector ABSEnemyBase::Forward() const
+{
+	return EnemyBaseFlat(GetActorForwardVector()).GetSafeNormal();
+}
+
+FVector ABSEnemyBase::TargetOffset() const
+{
+	return HasTarget() ? EnemyBaseFlat(Target->GetActorLocation() - GetActorLocation()) : FVector::ZeroVector;
+}
+
+bool ABSEnemyBase::HasTarget() const
+{
+	if (!Target.IsValid())
+	{
+		return false;
+	}
+	const IBSHeroDamageable* Hero = Cast<IBSHeroDamageable>(Target.Get());
+	return !Hero || Hero->IsTargetable();
+}
+
+bool ABSEnemyBase::IsDecisionTick() const
+{
+	return BSEnemyRules::IsDecisionTick(TicksAlive, AI.DecisionInterval);
+}
+
+void ABSEnemyBase::AcquireTarget()
+{
+	// Mini-version : le héros le plus proche parmi les joueurs (le ciblage par menace F1 viendra avec la coop).
+	AActor* Best = nullptr;
+	float BestDist = TNumericLimits<float>::Max();
+	const int32 Players = UGameplayStatics::GetNumPlayerControllers(this);
+	for (int32 i = 0; i < Players; ++i)
+	{
+		APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, i);
+		if (!Pawn)
+		{
+			continue;
+		}
+		if (const IBSHeroDamageable* Hero = Cast<IBSHeroDamageable>(Pawn); Hero && !Hero->IsTargetable())
+		{
+			continue;
+		}
+		const float Dist = FVector::DistSquared(Pawn->GetActorLocation(), GetActorLocation());
+		if (Dist < BestDist)
+		{
+			BestDist = Dist;
+			Best = Pawn;
+		}
+	}
+	Target = Best;
+}
+
+FVector ABSEnemyBase::Separation() const
+{
+	// Ressort entre ennemis trop proches (enemies.json > ai > separation_distance, separation_gain).
+	const float MinDist = BSUnits::Meters(AI.SeparationDistance);
+	if (MinDist <= 0.f)
+	{
+		return FVector::ZeroVector;
+	}
+	FVector Push = FVector::ZeroVector;
+	const FVector Here = GetActorLocation();
+	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
+	{
+		const ABSEnemyBase* Other = *It;
+		if (Other == this || Other->IsDead())
+		{
+			continue;
+		}
+		const FVector Away = EnemyBaseFlat(Here - Other->GetActorLocation());
+		const float Dist = Away.Size();
+		if (Dist < MinDist && Dist > KINDA_SMALL_NUMBER)
+		{
+			Push += Away / Dist * (MinDist - Dist) / MinDist;
+		}
+	}
+	// Gain en 1/s × distance de séparation : même ordre de grandeur que separate.gd.
+	return Push * AI.SeparationGain * MinDist / 10.f;
+}
+
+void ABSEnemyBase::ApplyDesiredVelocity(const FVector& Desired, float Dt)
+{
+	DesiredVelocity = EnemyBaseFlat(Desired);
+}
+
+void ABSEnemyBase::SetTelegraph(float Amount)
+{
+	const float New = FMath::Clamp(Amount, 0.f, 1.f);
+	// 60 ennemis à 60 Hz : on ne réveille le matériau et le Blueprint que si la valeur bouge vraiment (ou s'éteint).
+	const bool bChanged = FMath::Abs(New - TelegraphAmount) >= 0.01f || (New != TelegraphAmount && (New == 0.f || New == 1.f));
+	TelegraphAmount = New;
+	if (!bChanged)
+	{
+		return;
+	}
+	if (OverlayInstance)
+	{
+		OverlayInstance->SetScalarParameterValue(TEXT("Intensity"), TelegraphAmount);
+	}
+	BP_OnTelegraph(TelegraphAmount, TelegraphColor);
+}
+
+float ABSEnemyBase::HitHero(AActor* Hero, float Damage, float KnockbackMS, const FVector& From, bool bArea)
+{
+	if (!Hero)
+	{
+		return 0.f;
+	}
+	if (IBSHeroDamageable* Damageable = Cast<IBSHeroDamageable>(Hero))
+	{
+		FBSEnemyHitPacket Packet;
+		Packet.Damage = Damage;
+		Packet.Knockback = BSUnits::Meters(KnockbackMS);
+		Packet.From = From;
+		Packet.DamageType = Data.DamageType;
+		Packet.bArea = bArea;
+		Packet.Source = this;
+		return Damageable->ReceiveEnemyHit(Packet);
+	}
+	// Le héros doit implémenter IBSHeroDamageable en C++ (ABSHeroCharacter, branche du combat) : pas de repli
+	// silencieux par ApplyDamage (ni recul, ni esquive, ni mort propre). Signalé une fois par partie.
+	static TWeakObjectPtr<UWorld> ReportedWorld;
+	if (ReportedWorld.Get() != GetWorld())
+	{
+		ReportedWorld = GetWorld();
+		UE_LOG(LogBestSlayer, Error, TEXT("%s : %s n'implémente pas IBSHeroDamageable, coups ignorés"), *GetName(), *GetNameSafe(Hero));
+	}
+	return 0.f;
+}
+
+int32 ABSEnemyBase::SweepHeroes(const FVector& From, const FVector& To, float RadiusCm, float Damage, float KnockbackMS)
+{
+	TArray<FHitResult> Hits;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSEnemySweep), false, this);
+	const FVector Lift(0.f, 0.f, ChestLiftCm - GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	GetWorld()->SweepMultiByObjectType(Hits, From + Lift, To + Lift, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+		FCollisionShape::MakeSphere(RadiusCm), Params);
+	TSet<AActor*> Done;
+	int32 Count = 0;
+	for (const FHitResult& Hit : Hits)
+	{
+		AActor* Actor = Hit.GetActor();
+		// Ni les autres ennemis ni le boss (étiquette « Enemy ») : les ennemis ne frappent que les héros.
+		if (Actor && !Done.Contains(Actor) && !Actor->ActorHasTag(TEXT("Enemy")))
+		{
+			Done.Add(Actor);
+			if (HitHero(Actor, Damage, KnockbackMS, GetActorLocation(), false) > 0.f)
+			{
+				++Count;
+			}
+		}
+	}
+	return Count;
+}
+
+int32 ABSEnemyBase::WedgeHeroes(float ReachCm, float HalfAngleDeg, float Damage, float KnockbackMS)
+{
+	TArray<FOverlapResult> Overlaps;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSEnemyWedge), false, this);
+	const FVector Center = GetActorLocation();
+	GetWorld()->OverlapMultiByObjectType(Overlaps, Center, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+		FCollisionShape::MakeSphere(ReachCm), Params);
+	const FVector Fwd = Forward();
+	TSet<AActor*> Done;
+	int32 Count = 0;
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AActor* Actor = Overlap.GetActor();
+		if (!Actor || Done.Contains(Actor) || Actor->ActorHasTag(TEXT("Enemy")))
+		{
+			continue;
+		}
+		Done.Add(Actor);
+		if (BSEnemyRules::InWedge(Fwd, Actor->GetActorLocation() - Center, ReachCm, HalfAngleDeg))
+		{
+			Count += HitHero(Actor, Damage, KnockbackMS, Center, false) > 0.f ? 1 : 0;
+		}
+	}
+	return Count;
+}
+
+void ABSEnemyBase::Blast(const FVector& Center, float RadiusCm, float Damage, bool bHurtEnemies, float KnockbackMS, AActor* Credit)
+{
+	TArray<FOverlapResult> Overlaps;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSEnemyBlast), false, this);
+	GetWorld()->OverlapMultiByObjectType(Overlaps, Center, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+		FCollisionShape::MakeSphere(RadiusCm), Params);
+	TSet<AActor*> Done;
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AActor* Actor = Overlap.GetActor();
+		if (!Actor || Done.Contains(Actor))
+		{
+			continue;
+		}
+		Done.Add(Actor);
+		if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Actor))
+		{
+			if (bHurtEnemies && !Enemy->IsDead())
+			{
+				// Godot passe par Combat.hit : l'armure de la victime compte (F1)
+				const float Resolved = static_cast<float>(BSCombatMath::ResolveDamage(Damage, 1.f, false, 2.f, 0.f, Enemy->Data.Armor, true));
+				Enemy->ApplyResolvedHit(Resolved, KnockbackMS, Center, true, Credit ? Credit : this);
+			}
+		}
+		else if (!Actor->ActorHasTag(TEXT("Enemy"))) // le boss n'est pas touché par les explosions des siens
+		{
+			HitHero(Actor, Damage, KnockbackMS, Center, true);
+		}
+	}
+}
+
+int32 ABSEnemyBase::ReceiveHeroHit(const FBSHitPacket& Packet)
+{
+	if (!CanReceiveHeroHit())
+	{
+		return 0;
+	}
+	// F1 (combat_math.gd) : armure de l'ennemi, critique tiré par le héros. From est en m dans le monde Unreal.
+	const int32 Final = BSCombatMath::ResolveDamage(Packet.BaseDamage, Packet.DamageStat, Packet.bCrit, Packet.CritDamage, 0.f, Data.Armor, Packet.bPhysical);
+	const float Applied = ApplyResolvedHit(static_cast<float>(Final), Packet.Knockback, Packet.From * BSUnits::CmPerMeter, Packet.bArea,
+		Packet.Source.Get());
+	return FMath::RoundToInt(Applied);
+}
+
+float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVector& From, bool bArea, AActor* Source)
+{
+	if (IsDead() || Phase == EBSEnemyPhase::Spawn)
+	{
+		return 0.f;
+	}
+	const float Applied = FMath::Min(Damage * IncomingMultiplier(From, bArea), Health);
+	Health -= Applied;
+
+	const float KR = Data.KnockbackResist;
+	const FVector Away = EnemyBaseFlat(GetActorLocation() - From).GetSafeNormal();
+	KnockbackVelocity = Away * BSUnits::Meters(KnockbackMS * (1.f - KR));
+
+	if (IsHero(Source) && KnockbackMS > 0.f)
+	{
+		LastPusher = Source;
+		LastPushAt = AIClock();
+	}
+	const bool bKilled = Health <= 0.f;
+	BP_OnDamaged(Applied, From, IncomingMultiplier(From, bArea) < 1.f, bKilled);
+	if (bKilled)
+	{
+		Killer = Source;
+		// Mort par dégâts (Godot : _take_damage → _die(true)), créditée au héros seulement s'il en est la source
+		// (coup, orbe renvoyé, explosion qu'il a provoquée).
+		Die(true, IsHero(Source));
+		return Applied;
+	}
+	if (BSEnemyRules::Interrupts(Phase == EBSEnemyPhase::Windup, KnockbackMS, KR, false, IsWindupInterruptible(), AI.InterruptThreshold))
+	{
+		if (SetPhase(EBSEnemyPhase::Recover))
+		{
+			BP_OnInterrupted();
+		}
+	}
+	return Applied;
+}
+
+bool ABSEnemyBase::InterruptWindup(AActor* Source)
+{
+	if (!BSEnemyRules::CanInterruptWindup(IsWindingUp(), false, ActorHasTag(TEXT("Boss")), IsWindupInterruptible()))
+	{
+		return false;
+	}
+	if (!SetPhase(EBSEnemyPhase::Recover))
+	{
+		return false;
+	}
+	BP_OnInterrupted();
+	return true;
+}
+
+void ABSEnemyBase::Stun(float Seconds)
+{
+	if (!CanBeStunned())
+	{
+		return;
+	}
+	if (IsDead() || Seconds <= 0.f)
+	{
+		return;
+	}
+	if (SetPhase(EBSEnemyPhase::Stunned))
+	{
+		StunLeft = Seconds;
+	}
+}
+
+void ABSEnemyBase::Die(bool bByDamage, bool bCreditHero)
+{
+	if (IsDead())
+	{
+		return;
+	}
+	SetPhase(EBSEnemyPhase::Dead);
+	DesiredVelocity = FVector::ZeroVector;
+	KnockbackVelocity = FVector::ZeroVector;
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	OnDeath(bByDamage);
+	OnDied.Broadcast(this, bCreditHero);
+	// Le corps disparaît peu après (enemy_base.gd > _die) ; il n'entre plus dans la séparation ni les requêtes
+	SetLifeSpan(FMath::Max(DeathLingerSeconds, 0.05f));
+}

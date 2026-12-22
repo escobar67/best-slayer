@@ -1,0 +1,198 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Data/BSGameDataTypes.h"
+
+/**
+ * Logique pure des boss (GDD design/gdd/boss-scriptes.md), reprise du jeu Godot :
+ * boss_rules.gd, boss_phases.gd, boss_attack_selector.gd, boss_stagger.gd. En ticks de 60 Hz (ADR-0006).
+ */
+namespace BSBossRules
+{
+	constexpr int32 TicksPerSecond = 60;
+
+	/** Durée (s) → ticks entiers, jamais négatif. */
+	BESTSLAYER_API int32 ToTicks(float Seconds);
+	/** R3 : préparation en ticks, jamais sous le télégraphe minimal. */
+	BESTSLAYER_API int32 TelegraphTicks(float WindupS, float MinTelegraphS);
+	/** R5 : récupération plus courte à chaque phase (× mult^(phase − 1)). */
+	BESTSLAYER_API int32 RecoverTicks(float RecoverS, int32 Phase, float PhaseRecoverMult);
+	/** Dégâts d'une attaque : base × boss × créneau × rage. */
+	BESTSLAYER_API float ScaledDamage(float Base, float BossMult, float SlotMult, float Rage);
+	/** Onde de choc à sauter : touche un héros au sol dans la bande [rayon ± demi-largeur]. */
+	BESTSLAYER_API bool RingHits(float FlatDist, float Radius, float HalfWidth, float HeroHeight, float JumpHeight);
+}
+
+/**
+ * Phases par seuils de PV (R5). Pas de saut de phase : un coup s'arrête au prochain seuil.
+ * Seuil atteint pendant l'Étourdi : changement différé (Pending) ; les dégâts passent alors jusqu'au seuil suivant,
+ * ou s'arrêtent à 1 PV avant la dernière phase (le boss ne meurt pas sans avoir joué sa phase).
+ */
+struct BESTSLAYER_API FBSBossPhases
+{
+	TArray<float> Thresholds;
+	int32 Phase = 1;
+	bool bPending = false;
+	static constexpr float MinPendingHP = 1.f;
+
+	FBSBossPhases() = default;
+	explicit FBSBossPhases(const TArray<float>& InThresholds) : Thresholds(InThresholds) {}
+
+	int32 PhaseCount() const { return Thresholds.Num() + 1; }
+	/** PV du prochain seuil, ou −1 en dernière phase. */
+	float NextThresholdHP(float MaxHealth) const;
+	/** Dégâts réellement retirés (plafonnés au prochain seuil). */
+	float ClampDamage(float Health, float MaxHealth, float Damage) const;
+	/** Vrai si les PV sont au prochain seuil ou dessous. */
+	bool Reached(float Health, float MaxHealth) const;
+	/** Passe à la phase suivante ; renvoie son numéro. */
+	int32 Advance();
+	/**
+	 * Minuteur de phase du boss final (boss_phases.gd > time_due) : vrai quand FightTicks de combat actif atteint
+	 * IntervalTicks × phase actuelle, hors dernière phase. Ex. TimeDue(4500, 1, 4500, 2) = vrai ; (4499, …) = faux.
+	 */
+	static bool TimeDue(int32 FightTicks, int32 CurrentPhase, int32 IntervalTicks, int32 PhaseCount)
+	{
+		return IntervalTicks > 0 && CurrentPhase < PhaseCount && FightTicks >= IntervalTicks * CurrentPhase;
+	}
+};
+
+/**
+ * Armure à paliers du boss final (boss_armor.gd ; bosses.json > <boss> > armor). Les dégâts reçus sont cumulés sur
+ * WindowTicks glissants ; au-delà de ThresholdShare des PV max, un palier monte (jusqu'à MaxTier, −ReductionPerTier
+ * de dégâts chacun) et la fenêtre repart de zéro. Après CalmTicks sans dégât, un palier retombe. Aucun hasard.
+ */
+struct BESTSLAYER_API FBSBossArmor
+{
+	bool bEnabled = false;
+	int32 WindowTicks = 300;
+	float ThresholdShare = 0.12f;
+	int32 MaxTier = 3;
+	float ReductionPerTier = 0.15f;
+	int32 CalmTicks = 180;
+	int32 Tier = 0;
+
+	/** Avance d'un pas : purge la fenêtre, fait retomber un palier après le calme. */
+	void Tick();
+	/** Multiplicateur de dégâts du palier courant (1 = aucune armure). */
+	float DamageMult() const { return bEnabled ? FMath::Max(1.f - ReductionPerTier * static_cast<float>(Tier), 0.f) : 1.f; }
+	/** Enregistre des dégâts réellement infligés ; vrai si un palier vient de monter. */
+	bool Record(float Damage, float MaxHealth);
+
+private:
+	struct FEntry { int32 Tick; float Damage; };
+	TArray<FEntry> Window;
+	int32 Now = 0;
+	int32 LastHitTick = 0;
+};
+
+/**
+ * Sélection pondérée des attaques (R4, F3). Prête si : phase dans [min, max], recharge écoulée, distance dans
+ * [min_range, max_range], pas MaxRepeats fois de suite. Poids × RepeatWeightMult si c'était la dernière.
+ * Ids triés : l'ordre des données ne change pas le tirage.
+ */
+class BESTSLAYER_API FBSBossAttackSelector
+{
+public:
+	FBSBossAttackSelector() = default;
+	FBSBossAttackSelector(const TMap<FName, FBSBossAttackData>& InAttacks, float InRepeatWeightMult, int32 InMaxRepeats);
+
+	/** Avance les recharges d'un tick. */
+	void Tick();
+	/** Attaques prêtes (triées) pour cette phase et cette distance (m). */
+	TArray<FName> ReadyAttacks(int32 Phase, float DistM) const;
+	float WeightOf(FName Id) const;
+	/** Tire une attaque prête et l'enregistre ; NAME_None si aucune n'est prête (pas de tirage consommé). */
+	FName Choose(FRandomStream& Rng, int32 Phase, float DistM);
+	/**
+	 * Même tirage, parmi les attaques prêtes que CanUse accepte (boss_base.gd > _choose_attack filtre ready_attacks par
+	 * _can_use : l'Aimant du Recycleur exige des cubes). Filtre toujours vrai = Choose ci-dessus, tirage identique.
+	 */
+	FName Choose(FRandomStream& Rng, int32 Phase, float DistM, TFunctionRef<bool(FName)> CanUse);
+	/** Enregistre une attaque lancée hors tirage (enchaînement scripté). */
+	void Record(FName Id);
+
+	const TArray<FName>& GetHistory() const { return History; }
+	int32 GetCooldownTicks(FName Id) const { const int32* C = Cooldowns.Find(Id); return C ? *C : 0; }
+
+private:
+	bool WouldExceedRepeats(FName Id) const;
+
+	TMap<FName, FBSBossAttackData> Attacks;
+	float RepeatWeightMult = 0.5f;
+	int32 MaxRepeats = 2;
+	TArray<FName> History;
+	TMap<FName, int32> Cooldowns;
+};
+
+/**
+ * Jauge de déséquilibre (R6, F2). Gains : normal, finisher, lame (dos), renvoi ; par étiquette des autres kits.
+ * Pleine → Étourdi StunTicks, dégâts × DamageTakenMult, puis jauge à 0. Hors attaque (DecayDelay), elle baisse.
+ */
+class BESTSLAYER_API FBSBossStagger
+{
+public:
+	FBSBossStagger() = default;
+	FBSBossStagger(const FBSBossCommonData& Common, int32 Heroes, float PerExtraHero);
+
+	static float ThresholdFor(float Base, float PerExtraHero, int32 Heroes);
+	/** Vrai si l'impact vient du dos du boss (angle > AngleDeg avec son avant, au sol). */
+	static bool IsBackHit(const FVector& BossForward, const FVector& BossPos, const FVector& Origin, float AngleDeg);
+
+	float GainFor(FName Tag, bool bFromBack) const;
+	bool IsStunned() const { return StunLeft > 0; }
+	float TakenMult() const { return IsStunned() ? DamageTakenMult : 1.f; }
+	/** Ajoute un coup ; vrai si la jauge vient de se remplir (début de l'Étourdi). */
+	bool AddHit(FName Tag, bool bFromBack = false);
+	/**
+	 * Gain direct hors coup (œuf brisé de la Mère-Crachat, boss_stagger.gd > add_amount) ; compte comme un coup pour
+	 * le délai de décroissance. Rien si étourdi ou Amount ≤ 0. Vrai si la jauge vient de se remplir.
+	 */
+	bool AddAmount(float Amount);
+	/** Avance d'un tick ; vrai au tick où l'Étourdi se termine. */
+	bool Tick(bool bAllowDecay = true);
+
+	float GetValue() const { return Value; }
+	float GetThreshold() const { return Threshold; }
+	float GetBackAngleDeg() const { return BackAngleDeg; }
+
+private:
+	float Threshold = 100.f;
+	float Value = 0.f;
+	float DecayPerTick = 5.f / 60.f;
+	int32 DecayDelayTicks = 60;
+	int32 TicksSinceHit = 1 << 30;
+	int32 StunTicks = 180;
+	int32 StunLeft = 0;
+	float DamageTakenMult = 1.25f;
+	float BackAngleDeg = 120.f;
+	TMap<FName, float> Gains;
+	TMap<FName, float> TagGains;
+};
+
+/**
+ * Géométrie pure du Contremaître (contremaitre.gd, boss_zones.gd). Positions au sol (X, Y d'Unreal), unités au choix
+ * de l'appelant tant qu'elles sont cohérentes (le jeu passe des mètres, comme les JSON).
+ */
+namespace BSContremaitreMath
+{
+	/** Vrai si P est dans la couronne [Inner, Outer] autour de Center. */
+	BESTSLAYER_API bool InAnnulus(const FVector& P, const FVector& Center, float Inner, float Outer);
+	/** Vrai si P est dans le couloir qui part de Origin vers Dir (longueur, demi-largeur). */
+	BESTSLAYER_API bool InCorridor(const FVector& P, const FVector& Origin, const FVector& Dir, float Length, float HalfWidth);
+	/** Count directions en étoile, régulièrement espacées à partir de l'angle Start (radians). */
+	BESTSLAYER_API TArray<FVector> StarDirs(float Start, int32 Count);
+	/**
+	 * Longueur de la charge du Bélier depuis From (relatif au centre de l'arène) dans Dir : jusqu'au mur (Wall, < 0 = aucun)
+	 * ou au bord du carré de demi-côté Edge, moins WallMargin, bornée à [MinLength, MaxLength].
+	 * Exemple : depuis le centre vers +X, Edge 30, sans mur, marge 2,5 → 27,5.
+	 */
+	BESTSLAYER_API float RamLength(const FVector& From, const FVector& Dir, float Wall, float Edge,
+		float MaxLength, float MinLength, float WallMargin);
+	/** Hauteur de la Chute de la presse à la part K (0..1) du vol : montée qui ralentit, sommet tenu, chute qui accélère. */
+	BESTSLAYER_API float LeapHeight(float K, float Height, float Rise = 0.4f, float Hold = 0.2f);
+	/** Part horizontale du trajet du saut à la part K du vol : au-dessus de la zone au sommet, puis chute droite. */
+	BESTSLAYER_API float LeapGlide(float K, float Rise = 0.4f, float Hold = 0.2f);
+	/** Moulinet : la chaîne passée de Before à After (radians, After ≥ Before) a-t-elle balayé l'angle Angle ? */
+	BESTSLAYER_API bool ChainCrossed(float Angle, float Before, float After);
+}

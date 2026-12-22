@@ -1,0 +1,333 @@
+#include "UI/Menus/BSMenuHubActor.h"
+
+#include "Arena/BSArenaLayout.h"
+#include "Arena/BSArenaMeshBuilder.h"
+#include "BestSlayer.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/World.h"
+#include "Game/BSPlayableHero.h"
+#include "Game/BSPlayerController.h"
+#include "GameFramework/HUD.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
+#include "UI/Menus/BSMenuHub.h"
+
+namespace BSMenuHubActorDetail
+{
+	/** Loin de l'arène de la carte courante (cm) : ni ses murs ni ses lumières ne s'y voient. */
+	const FVector HubOrigin(0.0, 200000.0, 0.0);
+	/** Candelas par unité d'énergie de Godot (ordre de grandeur des lampes de la Fonderie). */
+	constexpr float CdPerEnergy = 14.f;
+
+	struct FLook
+	{
+		/** Matière du jeu, si elle est importée. */
+		const TCHAR* Asset;
+		/** Teinte de repli (sRGB). */
+		FColor Color;
+		/** Matière lumineuse : force de M_Orb ; 0 sinon. */
+		float Glow;
+	};
+
+	const FLook& Look(EBSMenuHubMat Mat)
+	{
+		static const FLook Looks[] = {
+			{TEXT("MI_Fonderie_Sol"), FColor(70, 76, 86), 0.f},          // Floor
+			{TEXT("MI_Fonderie_Pierre"), FColor(150, 152, 156), 0.f},    // Pale
+			{TEXT("MI_Fonderie_Pierre"), FColor(104, 108, 116), 0.f},    // Mid
+			{TEXT("MI_Fonderie_PierreSombre"), FColor(58, 62, 70), 0.f}, // Dark
+			{nullptr, FColor(92, 26, 30), 0.f},                          // Cloth
+			{TEXT("MI_Fonderie_Acier"), FColor(48, 50, 54), 0.f},        // Iron
+			{nullptr, FColor(128, 98, 62), 0.f},                         // Bronze
+			{nullptr, FColor(74, 54, 40), 0.f},                          // Wood
+			{nullptr, FColor(168, 140, 92), 0.f},                        // Straw
+			{nullptr, FColor(38, 46, 60), 0.f},                          // Slate
+			{nullptr, FColor(255, 170, 84), 2.2f},                       // Flame
+			{nullptr, FColor(126, 206, 220), 1.4f},                      // Cold
+			{nullptr, FColor(44, 54, 70), 0.f}};                         // Far
+		static_assert(UE_ARRAY_COUNT(Looks) == static_cast<int32>(EBSMenuHubMat::Count), "Une apparence par matière du hub");
+		return Looks[static_cast<int32>(Mat)];
+	}
+
+	UMaterialInterface* Material(UObject* Outer, EBSMenuHubMat Mat)
+	{
+		const FLook& L = Look(Mat);
+		if (L.Asset != nullptr)
+		{
+			const FString Path = FString::Printf(TEXT("/Game/BestSlayer/Arena/Fonderie/%s.%s"), L.Asset, L.Asset);
+			if (UMaterialInterface* Found = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+			{
+				return Found;
+			}
+		}
+		const TCHAR* ParentPath = L.Glow > 0.f ? TEXT("/Game/BestSlayer/Materials/Play/M_Orb.M_Orb") : TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
+		UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, ParentPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (Parent == nullptr)
+		{
+			return nullptr;
+		}
+		UMaterialInstanceDynamic* Instance = UMaterialInstanceDynamic::Create(Parent, Outer);
+		if (Instance != nullptr)
+		{
+			Instance->SetVectorParameterValue(TEXT("Color"), FLinearColor(L.Color));
+			if (L.Glow > 0.f)
+			{
+				Instance->SetScalarParameterValue(TEXT("Intensity"), L.Glow);
+			}
+		}
+		return Instance;
+	}
+}
+
+// --- Mannequin -----------------------------------------------------------------------------------------------------
+
+ABSMenuHubDummy::ABSMenuHubDummy()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	Capsule = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule"));
+	Capsule->InitCapsuleSize(45.f, 95.f);
+	Capsule->SetCollisionProfileName(TEXT("Pawn"));
+	Capsule->SetCanEverAffectNavigation(false);
+	SetRootComponent(Capsule);
+	Body = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Mannequin"));
+	Body->SetupAttachment(Capsule);
+	Body->SetRelativeLocation(FVector(0.0, 0.0, -95.0));
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+}
+
+void ABSMenuHubDummy::BeginPlay()
+{
+	Super::BeginPlay();
+	TArray<FBSMenuHubFace> Faces;
+	TArray<FBSMenuHubFace> Target;
+	BSMenuHubLayout::BuildDummy(Faces, Target);
+	Faces.Append(Target);
+	ABSMenuHubActor::BuildMesh(Body, Faces);
+}
+
+int32 ABSMenuHubDummy::ReceiveHeroHit(const FBSHitPacket& Packet)
+{
+	const int32 Damage = FMath::RoundToInt(Packet.BaseDamage * Packet.DamageStat * (Packet.bCrit ? Packet.CritDamage : 1.f));
+	SwingAge = 0.f;
+	Swing = FMath::Clamp(4.f + static_cast<float>(Damage) * 0.12f, 4.f, 14.f);
+	// Penche dans la direction du coup : axe de rotation perpendiculaire, à plat
+	const FVector Push = FVector(Packet.Direction.X, Packet.Direction.Y, 0.0).GetSafeNormal();
+	SwingAxis = Push.IsNearlyZero() ? FVector::RightVector : FVector::CrossProduct(FVector::UpVector, Push);
+	FString Label = Packet.TagName.IsNone() ? FString() : Packet.TagName.ToString();
+	if (Label.IsEmpty())
+	{
+		switch (Packet.Tag)
+		{
+		case EBSHitTag::Finisher: Label = TEXT("finisher"); break;
+		case EBSHitTag::Moulinet: Label = TEXT("moulinet"); break;
+		case EBSHitTag::DashAttack: Label = TEXT("dash_attack"); break;
+		case EBSHitTag::PlungeStab:
+		case EBSHitTag::PlungeWave: Label = TEXT("plunge"); break;
+		default: Label = TEXT("combo"); break;
+		}
+	}
+	OnDummyHit.Broadcast(Damage, Label);
+	return Damage;
+}
+
+void ABSMenuHubDummy::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (SwingAge > 1.2f)
+	{
+		return;
+	}
+	SwingAge += DeltaSeconds;
+	// Ressort amorti sur son pied : penche sous le coup, revient, dépasse un peu
+	const float Angle = SwingAge > 1.2f ? 0.f : Swing * FMath::Exp(-4.5f * SwingAge) * FMath::Sin(SwingAge * 16.f);
+	Body->SetWorldRotation(FQuat(SwingAxis, FMath::DegreesToRadians(Angle)) * GetActorQuat());
+}
+
+// --- Parvis --------------------------------------------------------------------------------------------------------
+
+ABSMenuHubActor::ABSMenuHubActor()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	Decor = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Decor"));
+	Decor->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SetRootComponent(Decor);
+	Veil = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Voile"));
+	Veil->SetupAttachment(Decor);
+	Veil->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Veil->SetCastShadow(false);
+}
+
+void ABSMenuHubActor::BuildMesh(UProceduralMeshComponent* Mesh, const TArray<FBSMenuHubFace>& Faces)
+{
+	TArray<FBSArenaMeshBuilder> Builders;
+	Builders.SetNum(static_cast<int32>(EBSMenuHubMat::Count));
+	for (const FBSMenuHubFace& F : Faces)
+	{
+		FBSArenaMeshBuilder& B = Builders[static_cast<int32>(F.Mat)];
+		const FVector PA = BSArenaSpace::ToUnreal(F.A);
+		const FVector PB = BSArenaSpace::ToUnreal(F.B);
+		const FVector PC = BSArenaSpace::ToUnreal(F.C);
+		// Le passage de Godot à Unreal est un miroir : l'ordre des sommets s'inverse pour garder les faces dehors
+		if (F.C.Equals(F.D))
+		{
+			B.AddTri(PA, PC, PB);
+		}
+		else
+		{
+			B.AddQuad(PA, BSArenaSpace::ToUnreal(F.D), PC, PB);
+		}
+	}
+	for (int32 I = 0; I < Builders.Num(); ++I)
+	{
+		if (!Builders[I].IsEmpty())
+		{
+			Builders[I].Commit(Mesh, I, BSMenuHubActorDetail::Material(Mesh, static_cast<EBSMenuHubMat>(I)));
+		}
+	}
+}
+
+void ABSMenuHubActor::BeginPlay()
+{
+	Super::BeginPlay();
+	const FBSMenuHubDecor Plan = BSMenuHubLayout::Build();
+	BuildMesh(Decor, Plan.Faces);
+	// Voile : disque vertical face au parvis. Sans la matière lumineuse du jeu, un disque opaque boucherait la porte
+	VeilGlow = Cast<UMaterialInstanceDynamic>(BSMenuHubActorDetail::Material(Veil, EBSMenuHubMat::Cold));
+	if (VeilGlow != nullptr && Plan.PortalRadius > 0.f)
+	{
+		constexpr int32 Sides = 48;
+		FBSArenaMeshBuilder Disc;
+		auto Rim = [&Plan](int32 I)
+		{
+			const double A = UE_DOUBLE_TWO_PI * static_cast<double>(I) / static_cast<double>(Sides);
+			return BSArenaSpace::ToUnreal(Plan.PortalCenter + FVector(FMath::Cos(A), FMath::Sin(A), 0.0) * Plan.PortalRadius);
+		};
+		for (int32 I = 0; I < Sides; ++I)
+		{
+			Disc.AddTri(BSArenaSpace::ToUnreal(Plan.PortalCenter), Rim(I + 1), Rim(I));
+		}
+		Disc.Commit(Veil, 0, VeilGlow);
+	}
+	auto AddBlock = [this](const FVector& Center, const FVector& Size, bool bWall)
+	{
+		UBoxComponent* Box = NewObject<UBoxComponent>(this);
+		Box->SetupAttachment(Decor);
+		Box->SetRelativeLocation(BSArenaSpace::ToUnreal(Center));
+		// Axes : x de Godot → Y d'Unreal, z → X, y → Z
+		Box->SetBoxExtent(FVector(Size.Z, Size.X, Size.Y) * 50.0);
+		Box->SetCollisionProfileName(TEXT("BlockAll"));
+		if (!bWall)
+		{
+			// Un meuble n'avance pas la caméra
+			Box->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+		}
+		Box->RegisterComponent();
+	};
+	AddBlock(FVector(0.0, -0.5, 0.0), FVector(BSMenuHubLayout::HalfX * 2.0 + 4.0, 1.0, BSMenuHubLayout::HalfZ * 2.0 + 4.0), true);
+	for (const FBSMenuHubBlock& Block : Plan.Blocks)
+	{
+		AddBlock(Block.Center, Block.Size, Block.bWall);
+	}
+	for (int32 I = 0; I < Plan.Lights.Num(); ++I)
+	{
+		const FBSMenuHubLight& Spec = Plan.Lights[I];
+		UPointLightComponent* Lamp = NewObject<UPointLightComponent>(this);
+		Lamp->SetupAttachment(Decor);
+		Lamp->SetMobility(EComponentMobility::Movable);
+		Lamp->SetRelativeLocation(BSArenaSpace::ToUnreal(Spec.At));
+		Lamp->SetIntensityUnits(ELightUnits::Candelas);
+		Lamp->SetIntensity(Spec.Energy * BSMenuHubActorDetail::CdPerEnergy);
+		Lamp->SetLightColor(FLinearColor(FColor(static_cast<uint8>(Spec.R * 255.f), static_cast<uint8>(Spec.G * 255.f), static_cast<uint8>(Spec.B * 255.f))), true);
+		Lamp->SetAttenuationRadius(Spec.Range * 100.f);
+		Lamp->SetCastShadows(false);
+		Lamp->RegisterComponent();
+		if (Spec.bFlicker)
+		{
+			FFlame Flame;
+			Flame.Light = Lamp;
+			Flame.Base = Spec.Energy * BSMenuHubActorDetail::CdPerEnergy;
+			Flame.Phase = static_cast<float>(I) * 1.7f;
+			Flames.Add(Flame);
+		}
+	}
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	// Le mannequin est modelé face au sud (+z de Godot), soit −X d'Unreal : c'est déjà le repère du décor
+	Dummy = GetWorld()->SpawnActor<ABSMenuHubDummy>(ABSMenuHubDummy::StaticClass(),
+		FTransform(PointToWorld(BSMenuHub::DummyX, 0.95f, BSMenuHub::DummyZ)), Params);
+}
+
+void ABSMenuHubActor::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	Clock += DeltaSeconds;
+	if (VeilGlow != nullptr)
+	{
+		VeilGlow->SetScalarParameterValue(TEXT("Intensity"), 0.32f + 0.08f * FMath::Sin(Clock * 0.9f));
+	}
+	for (const FFlame& Flame : Flames)
+	{
+		if (UPointLightComponent* Lamp = Flame.Light.Get())
+		{
+			// Deux sinus sans rapport simple : une flamme qui respire, jamais un clignotement
+			const float K = 1.f + 0.07f * FMath::Sin(Clock * 7.3f + Flame.Phase) + 0.05f * FMath::Sin(Clock * 12.9f + Flame.Phase * 2.1f);
+			Lamp->SetIntensity(Flame.Base * K);
+		}
+	}
+}
+
+FVector ABSMenuHubActor::PointToWorld(float X, float Y, float Z) const
+{
+	return GetActorLocation() + BSArenaSpace::ToUnreal(FVector(X, Y, Z));
+}
+
+FVector2D ABSMenuHubActor::WorldToPlan(const FVector& World) const
+{
+	const FVector Local = (World - GetActorLocation()) * 0.01;
+	return FVector2D(Local.Y, -Local.X);
+}
+
+FTransform ABSMenuHubActor::GetHeroStart() const
+{
+	// Vers le nord (−z de Godot) = +X d'Unreal : lacet 0
+	return FTransform(PointToWorld(BSMenuHub::SpawnX, 1.05f, BSMenuHub::SpawnZ));
+}
+
+// --- Mode de jeu ---------------------------------------------------------------------------------------------------
+
+ABSMenuHubGameMode::ABSMenuHubGameMode()
+{
+	DefaultPawnClass = ABSPlayableHero::StaticClass();
+	PlayerControllerClass = ABSPlayerController::StaticClass();
+	HUDClass = AHUD::StaticClass();
+}
+
+ABSMenuHubActor* ABSMenuHubGameMode::EnsureHub()
+{
+	if (HubActor == nullptr && GetWorld() != nullptr)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		HubActor = GetWorld()->SpawnActor<ABSMenuHubActor>(ABSMenuHubActor::StaticClass(), FTransform(BSMenuHubActorDetail::HubOrigin), Params);
+	}
+	return HubActor;
+}
+
+void ABSMenuHubGameMode::RestartPlayer(AController* NewPlayer)
+{
+	if (const ABSMenuHubActor* Place = EnsureHub())
+	{
+		RestartPlayerAtTransform(NewPlayer, Place->GetHeroStart());
+		return;
+	}
+	Super::RestartPlayer(NewPlayer);
+}
+
+void ABSMenuHubGameMode::StartPlay()
+{
+	EnsureHub();
+	Super::StartPlay();
+}

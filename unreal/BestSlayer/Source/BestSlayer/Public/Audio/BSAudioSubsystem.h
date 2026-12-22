@@ -1,0 +1,184 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Audio/BSAudioRules.h"
+#include "Audio/BSAudioTypes.h"
+#include "Audio/BSMusicMixer.h"
+#include "Audio/BSVoiceModel.h"
+#include "Combat/BSHeroCombatComponent.h"
+#include "Enemies/BSEnemyRules.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "Waves/BSWaveDirector.h"
+#include "BSAudioSubsystem.generated.h"
+
+class ABSBossBase;
+class ABSEnemyBase;
+class UAudioComponent;
+class USoundAttenuation;
+class USoundBase;
+
+/**
+ * Sons et musique de Best Slayer sous Unreal (GDD Sons & musique, ADR-0013) : portage de l'autoload « Audio »
+ * (`audio_service.gd`) et de « Music » (`music_service.gd`). Purement présentation : il écoute les événements déjà
+ * exposés par le combat, les ennemis, les boss et les vagues, sans rien écrire dans le jeu.
+ *
+ * - Sons : événements nommés d'`audio.json`, une variante jamais répétée d'affilée, variations de hauteur et de volume
+ *   (hasard cosmétique, aucun flux de gameplay), voix limitées (48, 4 par son, P1 jamais coupé : FBSVoiceModel),
+ *   atténuation F2 calculée au départ (le moteur garde la direction), ducking des P4 et de la musique sur un
+ *   télégraphe de boss, coupes courtes (length_s, fade_s), sons d'interface qui jouent pendant la pause.
+ * - Déclencheurs : `unreal/BestSlayer/Data/audio_cues.json` relie un déclencheur (« enemy.windup », « hero.dash »…)
+ *   aux sons ; tout autre système joue un son en une ligne : `UBSAudioSubsystem::Cue(this, TEXT("petard.explode"), At)`.
+ * - Musique : 3 couches par thème ou piste unique, intensité F1 lissée, thème de la carte à tour de rôle, thème du boss
+ *   qui monte de phase en phase, fondus calés sur la mesure, piste de fin de partie, passe-bas pendant la pause.
+ * - Bus : un volume par bus (réglages du joueur, 1 par défaut) multiplié par la compensation d'`audio.json > buses`.
+ *
+ * Assets : `res://assets/audio/<dossier>/<nom>.<ext>` → `/Game/BestSlayer/Audio/<dossier>/<nom>`, importés par
+ * `unreal/tools/import_audio.py`. Un son absent est ignoré (une ligne au journal), jamais une erreur.
+ */
+UCLASS()
+class BESTSLAYER_API UBSAudioSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+	virtual bool IsTickableWhenPaused() const override { return true; }
+
+	/**
+	 * Joue le déclencheur CueName (audio_cues.json) à At (bHasPosition faux : son non spatialisé). Who : type d'ennemi,
+	 * id du boss ou du héros. Exemple : `UBSAudioSubsystem::Cue(this, TEXT("tank.shield_block"), GetActorLocation(), TEXT("tank"))`.
+	 */
+	static void Cue(const UObject* WorldContext, const FString& CueName, const FVector& At, const FString& Who = FString(),
+		bool bBoss = false, bool bHasPosition = true);
+
+	/** Joue l'événement d'audio.json EventId (Blueprint : « Play Sound Event »). */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son", meta = (DisplayName = "Play Sound Event"))
+	void PlayEvent(const FString& EventId, FVector Location, bool bSpatial = true);
+
+	/** Déclencheur depuis un Blueprint (« Play Sound Cue »). */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son", meta = (DisplayName = "Play Sound Cue"))
+	void PlayCue(const FString& CueName, FVector Location, const FString& Who, bool bBoss, bool bSpatial = true);
+
+	/** Volume d'un bus voulu par le joueur (0..1 ; Musique, Effets, Ambiance, Voix, Interface). */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son")
+	void SetBusVolume(const FString& Bus, float Linear);
+
+	/** Boucle d'ambiance de l'arène (`amb_<arène>`, bus Ambiance), en fondu ; "" coupe. */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son")
+	void PlayAmbience(const FString& EventId);
+
+	/** Voix actives (débogage, tests). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Son")
+	int32 GetVoiceCount() const { return Voices.Count(); }
+
+	/** Thème de musique entendu (débogage). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Son")
+	FString GetMusicTheme() const { return Mixer.AppliedTheme(); }
+
+	/** Intensité F1 lissée (débogage). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Son")
+	float GetMusicIntensity() const { return Intensity; }
+
+	const FBSAudioConfig& GetConfig() const { return Config; }
+
+protected:
+	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+
+private:
+	// Écoute des acteurs du jeu
+	void BindActor(AActor* Actor);
+	void HandleActorSpawned(AActor* Actor);
+	UFUNCTION() void HandleCombatEvent(const FBSCombatEventInfo& Info);
+	UFUNCTION() void HandleHitLanded(const FBSHitLandedInfo& Hit);
+	UFUNCTION() void HandleHeroHurt(const FBSHeroHurtInfo& Hurt);
+	UFUNCTION() void HandleHeroDied();
+	UFUNCTION() void HandleOrbsReflected(int32 Count, FName SoundEvent);
+	UFUNCTION() void HandleEnemyPhase(ABSEnemyBase* Enemy, EBSEnemyPhase NewPhase);
+	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
+	UFUNCTION() void HandleMatchPhase(EBSMatchPhase NewPhase, int32 WaveNumber);
+	UFUNCTION() void HandleBossSpawned(ABSBossBase* SpawnedBoss);
+
+	// Lecture
+	void PlayResolved(const FString& EventId, bool bHasPos, const FVector& At);
+	void PlayCueInternal(const FString& CueName, bool bHasPos, const FVector& At, const FString& Who, bool bBoss);
+	USoundBase* SoundFor(const FString& File, const FString& Folder);
+	FVector HeroLocation() const;
+	FVector ListenerLocation(bool& bOutValid) const;
+	float BusLinear(const FString& Bus) const;
+	int64 NowMs() const;
+	float CosmeticU();
+	void TickVoices(float Dt);
+	void StopVoice(int32 Index);
+
+	// Musique
+	void TickMusic(float Dt);
+	void EnsureTheme(const FString& Theme, bool bLoop = true);
+	void ApplyMusicCommands();
+	void PollBosses();
+
+	FBSAudioConfig Config;
+	FBSCueTable Cues;
+	FBSStringTable HeroSfx;
+	FString HeroId = TEXT("fantassin");
+	FString ReadDodgeSound = TEXT("esquive_lue");
+	FBSVoiceModel Voices;
+	FBSMusicMixer Mixer;
+	FRandomStream Cosmetic;
+	TArray<FString> ResolvedScratch;
+	TArray<FString> LayerScratch;
+
+	/** Fichier → son chargé (nullptr mémorisé : absent, signalé une fois). */
+	UPROPERTY() TMap<FString, TObjectPtr<USoundBase>> Sounds;
+	TSet<FString> MissingLogged;
+	TMap<FString, int32> LastVariant;
+	/** Événement → index des fichiers réellement importés ({INDEX_NONE} : aucun). */
+	TMap<FString, TArray<int32>> LoadedVariants;
+	TMap<FString, float> BusVolumes;
+	UPROPERTY() TObjectPtr<USoundAttenuation> PanOnly;
+
+	struct FActiveVoice
+	{
+		int32 Id = 0;
+		TWeakObjectPtr<UAudioComponent> Comp;
+		float BaseLinear = 1.f;
+		float Elapsed = 0.f;
+		float LengthS = 0.f;
+		float FadeS = 0.f;
+		bool bP4 = false;
+	};
+	TArray<FActiveVoice> Active;
+	int64 LastVoiceMs = -1;
+	int64 LastP1Ms = -1;
+
+	UPROPERTY() TObjectPtr<UAudioComponent> Ambience;
+	FString AmbienceEvent;
+	/** Fondus d'ambiance en dB (comme le tween de volume_db de Godot) : de −60 vers la cible, et vers −60 en sortie. */
+	float AmbienceTargetDb = 0.f;
+	float AmbienceDb = -60.f;
+	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> FadingOut;
+	TArray<float> FadingOutDb;
+
+	/** Couches de musique par thème (index du mixeur → 3 composants, ou 1 pour une piste unique). */
+	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> MusicComps;
+	TArray<int32> MusicCompTheme;
+	TArray<int32> MusicCompLayer;
+	bool bMusicPaused = false;
+
+	TWeakObjectPtr<AActor> Hero;
+	TWeakObjectPtr<ABSWaveDirector> Director;
+	TArray<TWeakObjectPtr<ABSBossBase>> Bosses;
+	TArray<uint8> BossLastState;
+	TWeakObjectPtr<ABSBossBase> CurrentBoss;
+	double BossSeenAt = 0.0;
+	float HeroHpRatio = 1.f;
+	bool bHeroDead = false;
+	float Intensity = 0.f;
+	int32 Outcome = 0;
+	FString MapId = TEXT("fonderie");
+	FDelegateHandle SpawnHandle;
+	double Clock = 0.0;
+};

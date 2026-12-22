@@ -1,0 +1,392 @@
+// Parties complètes simulées (BestSlayer.MatchRun.*) : vagues, événements, Faille, boss et économie ensemble, sur les
+// vraies données du jeu. Le monde est remplacé par un héros qui bouge et des ennemis qui meurent au bout d'un temps fixe.
+
+#include "BSMatchTestData.h"
+#include "BSTestMacros.h"
+
+#include "Match/BSMatchRun.h"
+#include "Progression/BSRunProgression.h"
+
+#include <memory>
+
+#include <cmath>
+
+namespace
+{
+	class FMatchRunGround : public IBSWaveGround
+	{
+	public:
+		virtual bool IsFree(const FVector2D& P) const override { return std::fabs(P.X) < 29.0 && std::fabs(P.Y) < 29.0; }
+	};
+
+	/** Économie du fil Progression derrière l'interface de la partie, comme ABSMatchDirector avec UBSProgressionSubsystem. */
+	class FMatchRunEconomy : public IBSMatchHost
+	{
+	public:
+		FBSProgressionData Data;
+		std::unique_ptr<FBSRunProgression> Progress;
+		FBSHeroStats Stats[4];
+		int32 Rewards = 0;
+
+		bool Setup(uint64 Seed, const FString& Mode, int32 Players)
+		{
+			FBSFlatJson Items;
+			FBSFlatJson Progression;
+			FBSFlatJson Currencies;
+			FBSFlatJson Mutators;
+			FBSFlatJson StatsJson;
+			TArray<FString> Errors;
+			BSMatchTestData::Load(TEXT("loot_items.json"), Items);
+			BSMatchTestData::Load(TEXT("progression.json"), Progression);
+			BSMatchTestData::Load(TEXT("currencies.json"), Currencies);
+			BSMatchTestData::Load(TEXT("mutators.json"), Mutators);
+			BSMatchTestData::Load(TEXT("stats.json"), StatsJson);
+			if (!Data.Load(Items, Progression, Currencies, Mutators, StatsJson, Errors)) { return false; }
+			Progress = std::make_unique<FBSRunProgression>(Data);
+			Progress->Begin(Seed, Mode);
+			for (int32 i = 0; i < Players; ++i)
+			{
+				Stats[i].LoadCatalog(StatsJson);
+				Progress->AddPlayer(i + 1, TEXT("severe"));
+				Progress->AttachStats(i + 1, &Stats[i]);
+			}
+			return true;
+		}
+
+		virtual void Grant(int32 Slot, const TArray<FBSResourceAmount>& Gains) override { Progress->Grant(Slot, Gains); }
+		virtual FString SpendRefusal(int32 Slot, const TArray<FBSResourceAmount>& Costs) const override { return Progress->Player(Slot)->Wallet.Refusal(Costs); }
+		virtual bool Spend(int32 Slot, const TArray<FBSResourceAmount>& Costs) override { return Progress->Spend(Slot, Costs); }
+		virtual bool MaxHealthOf(int32 Slot, float& OutCurrent, float& OutBase) const override
+		{
+			OutCurrent = Stats[Slot - 1].Get(TEXT("max_health"));
+			OutBase = Stats[Slot - 1].Find(TEXT("max_health"))->Def.Base;
+			return true;
+		}
+		virtual bool AddModifier(int32 Slot, const FString& Stat, const FString& Layer, float Value, const FString& Source) override
+		{
+			return Stats[Slot - 1].AddModifier(Stat, Layer == TEXT("mult") ? EBSStatLayer::Mult : EBSStatLayer::Add, Value, Source);
+		}
+		virtual void RemoveModifiers(int32 Slot, const FString& Source) override { Stats[Slot - 1].RemoveSource(Source); }
+		virtual void OpenRewardOffer(int32 Slot, const FString& MinRarity) override
+		{
+			++Rewards;
+			const int32 Offer = Progress->OpenOffer(Slot, true);
+			Progress->Choose(Slot, Offer, 0);
+		}
+		virtual TArray<FBSItemDef> DrawMerchantItems(int32 Slot, const FString& MinRarity, int32 Count, FBSGameRng& Rng) override
+		{
+			return Progress->RollStock(Slot, Rng, Count, MinRarity);
+		}
+		virtual void GiveItem(int32 Slot, const FBSItemDef& Item) override { Progress->GiveItem(Slot, Item); }
+		virtual TArray<FBSResourceAmount> RollChest(int32 Wave, int32 Slot) override { return Progress->RollDrops(Slot, TEXT("chest"), Wave); }
+		virtual void RewardWave(int32 Wave) override
+		{
+			if (!Data.Drops.IsShortWaveRewarded(Wave)) { return; }
+			for (int32 Slot = 1; Slot <= Progress->PlayerCount(); ++Slot) { Progress->Grant(Slot, Progress->RollDrops(Slot, TEXT("short_wave"), Wave)); }
+		}
+		virtual void RewardMidBoss(int32 Wave) override
+		{
+			for (int32 Slot = 1; Slot <= Progress->PlayerCount(); ++Slot) { Progress->Grant(Slot, Progress->RollDrops(Slot, TEXT("boss"), Wave)); }
+		}
+		virtual void CollectLoot() override {}
+
+		int32 Amount(int32 Slot, const TCHAR* Id) const { return BSResources::Get(Progress->Player(Slot)->Wallet.All(), Id); }
+	};
+
+	FBSMatchFiles MatchRunFiles()
+	{
+		FBSMatchFiles F;
+		BSMatchTestData::Load(TEXT("arena_waves.json"), F.ArenaWaves);
+		BSMatchTestData::Load(TEXT("arena_maps.json"), F.ArenaMaps);
+		BSMatchTestData::Load(TEXT("enemies.json"), F.Enemies);
+		BSMatchTestData::Load(TEXT("events.json"), F.Events);
+		BSMatchTestData::Load(TEXT("bosses.json"), F.Bosses);
+		return F;
+	}
+
+	FBSMatchChoice MatchRunChoice(uint64 Seed, const TCHAR* Mode = TEXT("complete"))
+	{
+		FBSMatchChoice C;
+		C.Seed = Seed;
+		C.Mode = Mode;
+		C.Map = TEXT("fonderie");
+		C.EnemyTypes = {TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard")};
+		return C;
+	}
+
+	/** Une partie et son monde de remplacement. */
+	struct FMatchRunSim
+	{
+		FBSMatchRun Run;
+		FMatchRunEconomy Economy;
+		FMatchRunGround Ground;
+		struct FEnemy { int32 HoldsWave = 0; int32 Ticks = 0; };
+		TArray<FEnemy> Enemies;
+		int32 EnemyTicks = 240;
+		int32 BossTicks = 3600;
+		int32 BossLeft = -1;
+		bool bInteract = true;
+		int32 Players = 1;
+		// Relevés
+		TArray<FString> Bosses;
+		TArray<float> BossHealth;
+		int32 Waves = 0;
+		int32 Spawned = 0;
+		int32 Elites = 0;
+		int32 Ambushed = 0;
+		int32 MaxAlive = 0;
+		int32 EventsStarted = 0;
+		int32 RiftWaves = 0;
+		int32 PoiDuringBoss = 0;
+		int32 StageJumps = 0;
+		uint64 Trace = 1469598103934665603ULL;
+
+		void Note(uint64 V) { Trace = (Trace ^ V) * 1099511628211ULL; }
+		void Note(const FString& S)
+		{
+			const TCHAR* P = *S;
+			for (int32 i = 0; i < S.Len(); ++i) { Note(static_cast<uint64>(P[i])); }
+		}
+
+		bool Begin(const FBSMatchChoice& Choice)
+		{
+			TArray<FString> Errors;
+			return Economy.Setup(Choice.Seed, Choice.Mode, Players) && Run.Begin(MatchRunFiles(), Choice, Economy, Errors);
+		}
+
+		FBSMatchWorldInput World() const
+		{
+			FBSMatchWorldInput W;
+			W.Ground = &Ground;
+			const double T = Run.GetState().Clock();
+			for (int32 i = 0; i < Players; ++i)
+			{
+				FBSMatchHero H;
+				H.Slot = i + 1;
+				H.bAlive = !Run.GetState().IsDown(i + 1);
+				H.Pos = FVector2D(9.0 * std::cos(T * 0.35 + i), 9.0 * std::sin(T * 0.35 + i));
+				// Va au point d'intérêt ou au portail quand il y en a un
+				if (bInteract && Run.GetEvents().HasPoi()) { H.Pos = Run.GetEvents().PoiPos(); }
+				else if (bInteract && Run.GetRift().IsPortalOpen()) { H.Pos = Run.GetRift().PortalPos(); }
+				if (bInteract && Run.GetEvents().Chests().Num() > 0) { H.Pos = Run.GetEvents().Chests()[0].Pos; }
+				W.Heroes.Add(H);
+				W.Facings.Add(FVector2D(0.0, -1.0));
+			}
+			const int32 Wave = Run.GetFlow().GetWave();
+			W.AliveTotal = Enemies.Num() + (BossLeft > 0 ? 1 : 0);
+			for (const FEnemy& E : Enemies) { W.AliveInWave += E.HoldsWave == Wave && Wave > 0 ? 1 : 0; }
+			return W;
+		}
+
+		void Step()
+		{
+			Run.Tick(World());
+			for (const FBSWaveEvent& E : Run.TakeWaveEvents())
+			{
+				Note(static_cast<uint64>(E.Type));
+				Waves += E.Type == EBSWaveEventType::WaveStarted ? 1 : 0;
+				RiftWaves += E.Type == EBSWaveEventType::WaveStarted && E.bRift ? 1 : 0;
+				if (E.Type == EBSWaveEventType::GroupArrived)
+				{
+					for (const FBSWaveOrder& O : E.Orders)
+					{
+						FEnemy N;
+						N.HoldsWave = O.HoldsWave;
+						N.Ticks = EnemyTicks;
+						Enemies.Add(N);
+						++Spawned;
+						Elites += O.Entry.bElite ? 1 : 0;
+						Ambushed += O.bAmbush ? 1 : 0;
+						Note(O.Entry.TypeId);
+						Note(static_cast<uint64>(static_cast<int64>(O.At.X * 1000.0)));
+						Note(static_cast<uint64>(O.AISeed));
+					}
+				}
+			}
+			for (const FBSMatchBossOrder& B : Run.TakeBossOrders())
+			{
+				Bosses.Add(B.Id);
+				BossHealth.Add(B.Health);
+				Note(B.Id);
+				BossLeft = BossTicks;
+			}
+			for (const FBSEventNotice& N : Run.TakeNotices())
+			{
+				Note(N.What);
+				EventsStarted += N.What == TEXT("started") ? 1 : 0;
+			}
+			for (const FBSMatchEvent& E : Run.TakeMatchEvents()) { Note(static_cast<uint64>(E.Kind)); }
+			MaxAlive = FMath::Max(MaxAlive, Enemies.Num());
+			if (Run.GetState().GetStage() == EBSMatchStage::Boss)
+			{
+				PoiDuringBoss += Run.GetEvents().IsActive() || Run.GetRift().IsPortalOpen() ? 1 : 0;
+			}
+			for (int32 i = Enemies.Num() - 1; i >= 0; --i)
+			{
+				if (--Enemies[i].Ticks <= 0)
+				{
+					Enemies.RemoveAt(i);
+					Run.NoteEnemyKilled(1);
+					Economy.Grant(1, Economy.Progress->RollDrops(1, TEXT("normal"), Run.GetFlow().GetWave()));
+				}
+			}
+			if (BossLeft > 0 && --BossLeft == 0)
+			{
+				BossLeft = -1;
+				Run.NoteBossKilled(1);
+			}
+			if (bInteract)
+			{
+				for (int32 Slot = 1; Slot <= Players; ++Slot)
+				{
+					if (!Run.Prompt(Slot).IsEmpty() && Run.Interact(Slot).IsEmpty()) { Note(TEXT("interact")); }
+				}
+			}
+		}
+
+		void Play(int32 MaxMinutes = 60)
+		{
+			for (int32 i = 0; i < MaxMinutes * 3600 && !Run.GetState().IsOver(); ++i) { Step(); }
+		}
+	};
+}
+
+BS_TEST(FBSMatchRunComplete, "BestSlayer.MatchRun.Complete")
+{
+	FMatchRunSim S;
+	BS_TRUE("la partie démarre", S.Begin(MatchRunChoice(20261222)));
+	S.Play();
+	BS_TRUE("victoire", S.Run.GetState().GetOutcome() == EBSMatchOutcome::Victory);
+	BS_EQ("20 vagues", S.Waves, 20);
+	BS_EQ("deux boss de mi-parcours et le final", S.Bosses.Num(), 3);
+	if (S.Bosses.Num() == 3)
+	{
+		BS_TRUE("mi-parcours différents", !(S.Bosses[0] == S.Bosses[1]));
+		BS_TRUE("final : Grand Recycleur", S.Bosses[2] == TEXT("grand_recycleur"));
+		BS_NEAR("PV du créneau 1", S.BossHealth[0], 11500.f, 0.5f);
+		BS_NEAR("PV du créneau 2", S.BossHealth[1], 30500.f, 0.5f);
+		BS_NEAR("PV propres du final", S.BossHealth[2], 0.f, 0.f);
+	}
+	BS_TRUE("des événements ont eu lieu", S.EventsStarted >= 2);
+	BS_EQ("ni événement ni portail pendant un boss", S.PoiDuringBoss, 0);
+	BS_TRUE("au moins une vague de Faille", S.RiftWaves >= 1);
+	BS_TRUE("des Élites", S.Elites > 5);
+	BS_TRUE("plafond de vivants tenu (60, embuscades en plus)", S.MaxAlive <= 60 + S.Ambushed);
+	BS_TRUE("objets reçus et posés", S.Economy.Rewards >= 2 && S.Economy.Progress->Player(1)->Picked.Num() >= 2);
+	BS_TRUE("or gagné", S.Economy.Amount(1, TEXT("gold")) > 40);
+	BS_EQ("bilan : 3 boss", S.Run.GetState().GetRunStats().BossesKilled, 3);
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchRunSeeds, "BestSlayer.MatchRun.Seeds")
+{
+	FMatchRunSim A;
+	FMatchRunSim B;
+	FMatchRunSim C;
+	A.Begin(MatchRunChoice(7));
+	B.Begin(MatchRunChoice(7));
+	C.Begin(MatchRunChoice(8));
+	A.Play();
+	B.Play();
+	C.Play();
+	BS_TRUE("même graine, même partie", A.Trace == B.Trace && A.Spawned == B.Spawned);
+	BS_TRUE("autre graine, autre partie", !(A.Trace == C.Trace));
+	// Aucune graine ne bloque une partie
+	for (uint64 Seed = 100; Seed < 112; ++Seed)
+	{
+		FMatchRunSim S;
+		S.bInteract = Seed % 2 == 0;
+		S.Begin(MatchRunChoice(Seed));
+		S.Play();
+		BS_TRUE("chaque graine se termine", S.Run.GetState().GetOutcome() == EBSMatchOutcome::Victory && S.Bosses.Num() == 3);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchRunShort, "BestSlayer.MatchRun.Tranche")
+{
+	FMatchRunSim S;
+	S.bInteract = false;
+	S.Begin(MatchRunChoice(3, TEXT("tranche")));
+	S.Play();
+	BS_TRUE("victoire", S.Run.GetState().GetOutcome() == EBSMatchOutcome::Victory);
+	BS_EQ("8 vagues", S.Waves, 8);
+	BS_EQ("un seul boss", S.Bosses.Num(), 1);
+	BS_TRUE("ferrite des vagues courtes", S.Economy.Amount(1, TEXT("ferrite")) >= 1 + 4 * 2);
+	BS_EQ("os de rouille des vagues 4 et 6", S.Economy.Amount(1, TEXT("bones")), 2);
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchRunFinalBoss, "BestSlayer.MatchRun.BossChoisi")
+{
+	FMatchRunSim S;
+	S.bInteract = false;
+	FBSMatchChoice Choice = MatchRunChoice(3, TEXT("tranche"));
+	Choice.FinalBoss = TEXT("mere_crachat");
+	S.Begin(Choice);
+	S.Play();
+	BS_TRUE("boss choisi au lancement", S.Bosses.Num() == 1 && S.Bosses[0] == TEXT("mere_crachat"));
+
+	// Boss final introuvable : défaite nommée ; à mi-parcours : la partie continue
+	FMatchRunSim M;
+	M.bInteract = false;
+	M.BossTicks = 1000000;
+	M.Begin(MatchRunChoice(3));
+	int32 Missing = 0;
+	for (int32 i = 0; i < 60 * 3600 && !M.Run.GetState().IsOver(); ++i)
+	{
+		M.Step();
+		if (M.BossLeft > 0)
+		{
+			M.BossLeft = -1;
+			++Missing;
+			M.Run.NoteBossMissing();
+		}
+	}
+	BS_EQ("trois boss demandés", Missing, 3);
+	BS_TRUE("défaite boss_missing", M.Run.GetState().GetReason() == TEXT("boss_missing"));
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchRunDefeat, "BestSlayer.MatchRun.Defaite")
+{
+	FMatchRunSim S;
+	S.bInteract = false;
+	S.Begin(MatchRunChoice(5));
+	for (int32 i = 0; i < 40 * 60; ++i) { S.Step(); }
+	int32 Deaths = 0;
+	for (int32 i = 0; i < 5 * 3600 && !S.Run.GetState().IsOver(); ++i)
+	{
+		if (!S.Run.GetState().IsDown(1))
+		{
+			S.Run.NoteHeroDied(1, FVector2D(0.0, 0.0));
+			++Deaths;
+		}
+		S.Step();
+	}
+	BS_EQ("une mort de plus que les réapparitions", Deaths, S.Run.GetState().GetConfig().SoloRespawns + 1);
+	BS_TRUE("défaite", S.Run.GetState().GetOutcome() == EBSMatchOutcome::Defeat);
+	BS_TRUE("les vagues s'arrêtent", S.Run.GetFlow().GetStage() == EBSWaveStage::Over);
+	const int32 Before = S.Spawned;
+	for (int32 i = 0; i < 600; ++i) { S.Step(); }
+	BS_EQ("plus rien ne sort", S.Spawned, Before);
+	BS_TRUE("plus d'interaction", !S.Run.Interact(1).IsEmpty());
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchRunCoop, "BestSlayer.MatchRun.Coop")
+{
+	FMatchRunSim S;
+	S.Players = 3;
+	FBSMatchChoice Choice = MatchRunChoice(11);
+	Choice.Team = EBSTeamMode::Coop;
+	S.Begin(Choice);
+	S.Play();
+	BS_TRUE("victoire à trois", S.Run.GetState().GetOutcome() == EBSMatchOutcome::Victory);
+	BS_TRUE("chacun a ses objets", S.Economy.Progress->Player(1)->Picked.Num() > 0 && S.Economy.Progress->Player(3)->Picked.Num() > 0);
+	FMatchRunSim Solo;
+	Solo.Begin(MatchRunChoice(11));
+	Solo.Play();
+	BS_TRUE("plus d'ennemis à trois", S.Spawned > Solo.Spawned);
+	BS_PASS;
+}

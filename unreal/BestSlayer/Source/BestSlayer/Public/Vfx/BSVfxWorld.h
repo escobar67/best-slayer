@@ -1,0 +1,144 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Hero/Breche/BSBrecheComponent.h"
+#include "Hero/Demain9/BSDemain9KitComponent.h"
+#include "Hero/Severe/BSSevereKitComponent.h"
+#include "Vfx/BSVfxConfig.h"
+#include "Vfx/BSVfxFeedback.h"
+#include "BSVfxWorld.generated.h"
+
+class ABSBossBase;
+class ABSEnemyProjectile;
+class UBSBrecheComponent;
+class UBSDemain9KitComponent;
+class UBSHeroCombatComponent;
+class UBSSevereKitComponent;
+class UDecalComponent;
+class UMaterialInstanceDynamic;
+class UPointLightComponent;
+class UProceduralMeshComponent;
+struct FBSCombatEventData;
+
+/** Secousse ressentie par le héros local : trauma 0..1, direction du recul (à plat, unitaire), recul de caméra (m). */
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FBSOnFeltShake, float /*Trauma*/, const FVector& /*Direction*/, float /*KickM*/);
+
+/**
+ * Affiche les effets du module Vfx/ : ondes et impacts des boss, explosions, orbe, dash et percée du Fantassin, effets
+ * de Sévère, de Demain-9 et de Brèche. Ne change rien au jeu. Un seul acteur par monde, créé par le mode de jeu
+ * (ligne à brancher : Private/Vfx/README.md) ; il s'abonne seul au héros du premier joueur et aux orbes. Les boss et les
+ * ennemis l'appellent par les fonctions statiques, sans effet s'il n'existe pas.
+ *
+ * Toute la logique est dans FBSVfxSim et BSVfxRecipes (testées dans le cloud). Matériaux : setup_vfx_materials.py.
+ */
+UCLASS()
+class BESTSLAYER_API ABSVfxWorld : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ABSVfxWorld();
+
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** L'acteur du monde de Context ; nul s'il n'y en a pas (serveur, tests, aperçu). */
+	static ABSVfxWorld* Find(const UObject* Context);
+
+	// --- Boss : à appeler à côté des événements BP_* du même nom (positions et longueurs en cm) ---
+	static void BossImpact(const ABSBossBase* Boss, FName Feel, const FVector& Center, float RadiusCm);
+	static void Shockwave(const ABSBossBase* Boss, int32 WaveId, const FVector& Center, float R0Cm, float R1Cm, float DurS, float WidthCm, float CrestCm);
+	static void ShockwaveEnd(const ABSBossBase* Boss, int32 WaveId);
+	static void Furnace(const ABSBossBase* Boss, const TArray<FVector>& LaneDirs, float StartCm, float LengthCm, float WidthCm, float FlowS);
+	static void FurnaceEnd(const ABSBossBase* Boss);
+	static void RamStart(const ABSBossBase* Boss, const FVector& Direction);
+	static void RamCrash(const ABSBossBase* Boss, const FVector& WallPoint, const FVector& Normal);
+	static void PressSlam(const ABSBossBase* Boss, const FVector& From, const FVector& Direction, float LengthCm, float WidthCm);
+
+	// --- Ennemis ---
+	static void PetardExplode(const AActor* Petard, const FVector& At, float RadiusCm);
+	static void TankSlam(const AActor* Tank, float ReachCm, float HalfAngleDeg);
+
+	// --- Zones au sol (Élites, pièges) : Source identifie la zone, une seule par acteur ; DamageType « feu », « foudre », « poison » ---
+	static void ZoneWarn(const AActor* Source, FName DamageType, const FVector& Center, float RadiusCm, float WarnS);
+	/** bLasting : flaque qui brûle jusqu'à ZoneEnd ; faux : éclat unique. */
+	static void ZoneStrike(const AActor* Source, FName DamageType, const FVector& Center, float RadiusCm, bool bLasting);
+	static void ZoneEnd(const AActor* Source);
+
+	/** Option « photosensible » : éclats et lumières brèves adoucis, 3 par seconde au plus (feedback.json > flash). */
+	static void SetPhotosensitive(const UObject* Context, bool bOn);
+
+	/**
+	 * Secousse des gros impacts ennemis, atténuée par la distance (feedback.json). Non reliée par défaut : ABSBossBase
+	 * diffuse déjà OnShake ; ne relier que l'un des deux.
+	 */
+	FBSOnFeltShake OnFeltShake;
+
+	const FBSVfxSim& GetSim() const { return Sim; }
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+private:
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> GlowMesh;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> DustMesh;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> SolidMesh;
+	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps;
+	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> CraterDecals;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> CraterMaterials;
+
+	struct FOrb
+	{
+		TWeakObjectPtr<ABSEnemyProjectile> Actor;
+		FVector At = FVector::ZeroVector;
+		FVector Dir = FVector::ForwardVector;
+		float DripCm = 0.f;
+		int32 Key = 0;
+		bool bReflected = false;
+		bool bPopped = false;
+	};
+
+	FBSVfxConfig Config;
+	FBSVfxSim Sim;
+	FBSVfxReadability Readability;
+	FBSVfxFlashGate FlashGate;
+	FBSVfxMesh GlowBuffer, DustBuffer, SolidBuffer;
+	TArray<FOrb> Orbs;
+	/** Id du cratère montré par chaque décalque (0 = libre). */
+	TArray<int32> CraterIds;
+	int32 GlowTier = 0, DustTier = 0, SolidTier = 0;
+	int32 NextOrbKey = 100000;
+	int32 FurnaceLanes = 0;
+	bool bReady = false;
+
+	TWeakObjectPtr<APawn> HeroPawn;
+	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
+	TWeakObjectPtr<UBSSevereKitComponent> Severe;
+	TWeakObjectPtr<UBSDemain9KitComponent> Demain;
+	TWeakObjectPtr<UBSBrecheComponent> Breche;
+	FDelegateHandle SpawnHandle, FantassinHandle, BrecheHandle, EliteZoneHandle;
+
+	void BindHero();
+	void UnbindHero();
+	void WatchSpawn(AActor* Spawned);
+	void OnFantassin(const FBSCombatEventData& Event);
+	void OnBreche(const FBSBrecheEventInfo& Event);
+	UFUNCTION() void OnSevere(const FBSSevereEventInfo& Event);
+	UFUNCTION() void OnDemain(const FBSDemain9EventInfo& Event);
+
+	/** Prépare la simulation pour un effet : sol, densité (budget de lisibilité, distance). Faux = ne rien montrer. */
+	bool Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS);
+	void Felt(const FVector& At, float Trauma, float KickM);
+	FVector FloorUnder(const FVector& At) const;
+	FVector HeroFeet() const;
+	FVector HeroFacing() const;
+	void Eye(FVector& OutAt) const;
+
+	void FeedOrbs(float Dt);
+	void FeedHero();
+	void PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, int32& Tier) const;
+	void PushLights();
+	void PushCraters();
+	UMaterialInstanceDynamic* Dress(UProceduralMeshComponent* Mesh, const TCHAR* Path, const TCHAR* Fallback);
+};

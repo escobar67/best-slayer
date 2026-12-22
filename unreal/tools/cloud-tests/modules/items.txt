@@ -1,0 +1,23 @@
+# Module items (BestSlayer.Items.*) : budget, Uniques, transformations, renforts, forge, inventaire et effets d'objets.
+# Fixture : items.fixture.sh (JSON aplatis). Dépendances : Hero/Common (JSON aplati, stats), Progression (hasard, catalogue,
+# portefeuille). Références BSItemsGodotGolden.h : sorties du vrai Godot 4.7.2, script items.golden.gd.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Hero/Common/BSHeroBody.cpp
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSDashModel.cpp
+Private/Progression/BSGameRng.cpp
+Private/Progression/BSItemCatalog.cpp
+Private/Progression/BSWallet.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Items/BSItemStatMap.cpp
+Private/Items/BSItemBudget.cpp
+Private/Items/BSUniqueGenerator.cpp
+Private/Items/BSTransformations.cpp
+Private/Items/BSEnchantments.cpp
+Private/Items/BSHeroInventory.cpp
+Private/Items/BSWeaponForge.cpp
+Private/Items/BSItemEffects.cpp
+Private/Items/BSItemsData.cpp
+Private/Items/Tests/BSItemsTest.cpp
+Private/Items/Tests/BSItemEffectsTest.cpp

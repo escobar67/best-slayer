@@ -1,0 +1,74 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "Styling/SlateBrush.h"
+#include "UI/Menus/BSMenuPage.h"
+#include "BSMenuWidget.generated.h"
+
+class FBSMenuHubOverlay;
+class UTexture2D;
+
+/** Images d'assets/ui lues une fois sur le disque et gardées tant que le monde vit. */
+UCLASS()
+class BESTSLAYER_API UBSMenuTextures : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	/** Pinceau d'une image (chemin relatif à assets/ui) ; nullptr si elle manque (signalé une fois au journal). */
+	const FSlateBrush* Find(const FString& Path);
+
+private:
+	UPROPERTY(Transient) TMap<FString, TObjectPtr<UTexture2D>> Loaded;
+	TMap<FString, TSharedPtr<FSlateBrush>> Brushes;
+};
+
+/** Répétition d'une direction tenue (croix, stick, flèches du clavier passent par la répétition du système). */
+struct FBSMenuStickRepeat
+{
+	float X = 0.f;
+	float Y = 0.f;
+	int32 Held = -1;
+	float Wait = 0.f;
+};
+
+/**
+ * Affiche un écran de menu sans moteur (FBSMenuScreen) et lui traduit clavier, manette et souris. Plein écran, dessiné en
+ * C++, sans .uasset. L'écran appartient à UBSMenuSubsystem, qui lit ses événements et ses sons.
+ */
+UCLASS()
+class BESTSLAYER_API UBSMenuWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	void Setup(UBSMenuTextures* InTextures) { Textures = InTextures; }
+	void SetScreen(const TSharedPtr<FBSMenuScreen>& InScreen);
+	/** Étiquettes du hub, sous l'écran ouvert ; sans écran, le widget laisse passer la souris. */
+	void SetOverlay(const TSharedPtr<FBSMenuHubOverlay>& InOverlay) { Overlay = InOverlay; }
+	/** Largeur de l'écran dans la base 1080p. */
+	float GetBaseWidth() const { return BaseWidth; }
+
+protected:
+	virtual void NativeOnInitialized() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+	virtual FReply NativeOnAnalogValueChanged(const FGeometry& InGeometry, const FAnalogInputEvent& InAnalogEvent) override;
+	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseWheel(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+
+private:
+	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
+	TSharedPtr<FBSMenuScreen> Screen;
+	TSharedPtr<FBSMenuHubOverlay> Overlay;
+	FBSMenuStickRepeat Stick;
+	float BaseWidth = 1920.f;
+
+	FBSMenuPoint ToBase(const FGeometry& Geo, const FPointerEvent& Event) const;
+	void TickStick(float Dt);
+};

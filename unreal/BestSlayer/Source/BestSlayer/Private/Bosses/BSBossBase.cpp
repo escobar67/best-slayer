@@ -1,0 +1,812 @@
+// Base des boss : reprise de src/gameplay/bosses/boss_base.gd (GDD design/gdd/boss-scriptes.md).
+
+#include "Bosses/BSBossBase.h"
+
+#include "BestSlayer.h"
+#include "Combat/BSCombatMath.h"
+#include "Combat/BSEnemyHit.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Data/BSGameDataSubsystem.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Vfx/BSVfxWorld.h"
+
+namespace
+{
+	constexpr float BossBaseStepSeconds = 1.f / BSBossRules::TicksPerSecond;
+	constexpr int32 BossBaseMaxStepsPerFrame = 8;
+	/** La surbrillance est pleine dès le quart de la préparation (set_glow(t × 4) de boss_base.gd) : lecture précoce. */
+	constexpr float GlowRamp = 4.f;
+	/**
+	 * Recul de l'onde de choc (m/s) : valeur de boss_base.gd (Combat.hit(…, 9.0, …)), absente de bosses.json.
+	 * À déplacer dans les données le jour où bosses.json la porte (les JSON du jeu Godot ne sont pas modifiés ici).
+	 */
+	constexpr float ShockwaveKnockbackMS = 9.f;
+
+	FVector BossBaseFlat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
+}
+
+ABSBossBase::ABSBossBase()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	AutoPossessAI = EAutoPossessAI::Disabled;
+	Tags.Add(TEXT("Enemy"));
+	Tags.Add(TEXT("Boss"));
+
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	Move->bOrientRotationToMovement = false;
+	Move->bRequestedMoveUseAcceleration = false;
+	// Pas d'AIController (60 ennemis) : le composant simule quand même le déplacement demandé par RequestDirectMove.
+	Move->bRunPhysicsWithNoController = true;
+	Move->bEnablePhysicsInteraction = false;
+	Move->bUseRVOAvoidance = false;
+	Move->MaxWalkSpeed = 5000.f; // la vitesse vient de l'IA (RequestDirectMove)
+	bUseControllerRotationYaw = false;
+}
+
+void ABSBossBase::BeginPlay()
+{
+	Super::BeginPlay();
+	Rng.Initialize(AISeed);
+
+	const UBSGameDataSubsystem* GameData = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
+	const FBSBossData* Found = GameData ? GameData->FindBoss(BossId) : nullptr;
+	if (!Found)
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("%s : boss « %s » absent de bosses.json"), *GetName(), *BossId.ToString());
+		SetActorTickEnabled(false);
+		return;
+	}
+	Boss = *Found;
+	Common = GameData->GetData().BossCommon;
+	TelegraphColor = Boss.TelegraphColor;
+	Selector = FBSBossAttackSelector(Boss.Attacks, Common.RepeatWeightMult, Common.MaxRepeats);
+	Phases = FBSBossPhases(Boss.PhaseThresholds);
+	// Mini-version solo : la jauge et les PV ne montent pas encore avec le nombre de héros (coop plus tard).
+	Stagger = FBSBossStagger(Common, 1, 0.f);
+	MaxHealth = Health = Boss.Health;
+	// Armure à paliers : boss final seulement (final_only), réglages de bosses.json.
+	Armor.bEnabled = bFinalBoss && Boss.bArmor;
+	Armor.WindowTicks = Boss.ArmorWindowTicks;
+	Armor.ThresholdShare = Boss.ArmorThresholdShare;
+	Armor.MaxTier = Boss.ArmorMaxTier;
+	Armor.ReductionPerTier = Boss.ArmorReductionPerTier;
+	Armor.CalmTicks = Boss.ArmorCalmTicks;
+	MoveSpeedCm = BSUnits::Meters(Boss.Speed);
+
+	if (TelegraphOverlay && GetMesh())
+	{
+		OverlayInstance = UMaterialInstanceDynamic::Create(TelegraphOverlay, this);
+		OverlayInstance->SetVectorParameterValue(TEXT("Color"), TelegraphColor);
+		OverlayInstance->SetScalarParameterValue(TEXT("Intensity"), 0.f);
+		GetMesh()->SetOverlayMaterial(OverlayInstance);
+	}
+	OnBossSetup();
+	Enter(EBSBossState::Intro);
+	OnBossHealthChanged.Broadcast(Health, MaxHealth);
+}
+
+void ABSBossBase::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (IsDead())
+	{
+		return;
+	}
+	StepAccumulator += DeltaSeconds;
+	int32 Steps = 0;
+	while (StepAccumulator >= BossBaseStepSeconds && Steps < BossBaseMaxStepsPerFrame)
+	{
+		StepAccumulator -= BossBaseStepSeconds;
+		StepBoss(BossBaseStepSeconds);
+		++Steps;
+	}
+	if (Steps == BossBaseMaxStepsPerFrame)
+	{
+		StepAccumulator = 0.f;
+	}
+	if (!IsDead() && GetCharacterMovement()->MovementMode != MOVE_Flying)
+	{
+		GetCharacterMovement()->RequestDirectMove(DesiredVelocity, false);
+	}
+}
+
+// --- Boucle ---------------------------------------------------------------------------------------------------------
+
+void ABSBossBase::AddStaggerAmount(float Amount)
+{
+	if (IsDead() || Amount <= 0.f || Stagger.IsStunned() || IsInvulnerableNow())
+	{
+		return;
+	}
+	if (Stagger.AddAmount(Amount))
+	{
+		CleanupEffects();
+		ClearZones();
+		Enter(EBSBossState::Stunned);
+		OnStaggered.Broadcast();
+	}
+	EmitStagger();
+}
+
+void ABSBossBase::StepBoss(float Dt)
+{
+	if (IsDead())
+	{
+		return;
+	}
+	bStepHeroesValid = false;
+	++StateTicks;
+	Selector.Tick();
+	if (!HasTarget())
+	{
+		AcquireTarget();
+	}
+	const bool bStunOver = Stagger.Tick(State != EBSBossState::Windup && State != EBSBossState::Active);
+	EmitStagger();
+	const int32 TierBefore = Armor.Tier;
+	Armor.Tick();
+	if (Armor.bEnabled && Armor.Tier != TierBefore)
+	{
+		BP_OnArmorTier(Armor.Tier);
+	}
+	TickPhaseTimer();
+	BossTick(Dt);
+	UpdateShockwaves(Dt);
+	UpdatePhasePush(Dt);
+
+	const FVector ToTarget = TargetOffset();
+	const float Dist = ToTarget.Size();
+	FVector Desired = FVector::ZeroVector;
+	switch (State)
+	{
+	case EBSBossState::Intro:
+		// Héros tous morts ou en réapparition : l'entrée attend le retour d'un héros.
+		if (!HasTarget())
+		{
+			StateTicks = 0;
+		}
+		else
+		{
+			Face(ToTarget, Dt);
+		}
+		if (StateTicks >= BSBossRules::ToTicks(IntroSeconds()))
+		{
+			Enter(EBSBossState::Choose);
+			OnBossHealthChanged.Broadcast(Health, MaxHealth); // le HUD s'abonne après l'apparition
+		}
+		break;
+	case EBSBossState::Transition:
+		if (StateTicks >= BSBossRules::ToTicks(Boss.PhaseTransition))
+		{
+			Enter(EBSBossState::Choose);
+		}
+		break;
+	case EBSBossState::Stunned:
+		if (bStunOver || !Stagger.IsStunned())
+		{
+			BP_OnStunEnded();
+			// Seuil atteint pendant l'Étourdi : l'Étourdi se termine d'abord, puis la phase change.
+			if (Phases.bPending)
+			{
+				StartPhaseChange();
+			}
+			else
+			{
+				Enter(EBSBossState::Choose);
+			}
+		}
+		break;
+	case EBSBossState::Choose:
+		if (!HasTarget())
+		{
+			break;
+		}
+		Face(ToTarget, Dt);
+		ChooseAttack(Dist / BSUnits::CmPerMeter);
+		if (CurrentAttack.IsNone())
+		{
+			Enter(EBSBossState::Reposition);
+			Desired = IdleMove(ToTarget, Dist);
+		}
+		break;
+	case EBSBossState::Reposition:
+		if (StateTicks >= BSBossRules::ToTicks(Common.RepositionTime))
+		{
+			Enter(EBSBossState::Choose);
+		}
+		if (HasTarget())
+		{
+			Face(ToTarget, Dt);
+			Desired = IdleMove(ToTarget, Dist);
+		}
+		break;
+	case EBSBossState::Windup:
+	{
+		const float T = FMath::Clamp(static_cast<float>(StateTicks) / static_cast<float>(FMath::Max(WindupTicks, 1)), 0.f, 1.f);
+		WindupAmount = T;
+		SetGlow(FMath::Min(T * GlowRamp, 1.f));
+		WindupTick(T, Dt, ToTarget);
+		SetZonesProgress(T);
+		if (StateTicks >= WindupTicks)
+		{
+			SetGlow(0.f);
+			RecoverOverrideTicks = -1;
+			BP_OnRelease(CurrentAttack);
+			if (OnRelease(CurrentAttack))
+			{
+				Enter(EBSBossState::Active);
+			}
+			else if (State == EBSBossState::Windup)
+			{
+				EndAttack();
+			}
+		}
+		break;
+	}
+	case EBSBossState::Active:
+		Desired = ActiveTick(Dt);
+		break;
+	case EBSBossState::Recover:
+	{
+		int32 Rec = RecoverOverrideTicks;
+		if (Rec < 0)
+		{
+			Rec = BSBossRules::RecoverTicks(AttackCfg.Recover, Phases.Phase, Common.PhaseRecoverMult);
+		}
+		if (StateTicks >= Rec)
+		{
+			Enter(EBSBossState::Choose);
+		}
+		break;
+	}
+	case EBSBossState::Dead:
+		return;
+	}
+	DesiredVelocity = BossBaseFlat(Desired);
+	bStepHeroesValid = false;
+}
+
+FVector ABSBossBase::IdleMove(const FVector& ToTarget, float DistCm)
+{
+	return ToTarget / FMath::Max(DistCm, 1.f) * MoveSpeedCm;
+}
+
+void ABSBossBase::ChooseAttack(float DistM)
+{
+	const FName Id = Selector.Choose(Rng, Phases.Phase, DistM, [this, DistM](FName Attack) { return CanUseAttack(Attack, DistM); });
+	CurrentAttack = NAME_None;
+	if (Id.IsNone())
+	{
+		return;
+	}
+	// Choose a déjà enregistré l'attaque dans l'historique du sélecteur.
+	CurrentAttack = Id;
+	AttackCfg = Boss.Attacks.FindChecked(Id);
+	WindupTicks = BSBossRules::TelegraphTicks(AttackCfg.Windup, Common.MinTelegraph);
+	OnWindupStart(Id);
+	BP_OnWindup(Id, BSUnits::Ticks(WindupTicks));
+	Enter(EBSBossState::Windup);
+}
+
+void ABSBossBase::BeginAttack(FName Id)
+{
+	const FBSBossAttackData* Cfg = Boss.Attacks.Find(Id);
+	if (!Cfg)
+	{
+		FinishActive();
+		return;
+	}
+	Selector.Record(Id);
+	CurrentAttack = Id;
+	AttackCfg = *Cfg;
+	WindupTicks = BSBossRules::TelegraphTicks(AttackCfg.Windup, Common.MinTelegraph);
+	OnWindupStart(Id);
+	BP_OnWindup(Id, BSUnits::Ticks(WindupTicks));
+	Enter(EBSBossState::Windup);
+}
+
+void ABSBossBase::FinishActive(float RecoverOverrideS)
+{
+	RecoverOverrideTicks = RecoverOverrideS >= 0.f ? BSBossRules::ToTicks(RecoverOverrideS) : -1;
+	EndAttack();
+}
+
+void ABSBossBase::EndAttack()
+{
+	Enter(EBSBossState::Recover);
+}
+
+void ABSBossBase::Enter(EBSBossState NewState)
+{
+	State = NewState;
+	StateTicks = 0;
+	if (NewState != EBSBossState::Windup)
+	{
+		SetGlow(0.f);
+		WindupAmount = 0.f;
+	}
+	if (NewState == EBSBossState::Choose || NewState == EBSBossState::Reposition)
+	{
+		CurrentAttack = NAME_None;
+	}
+	BP_OnStateChanged(NewState);
+	if (NewState == EBSBossState::Intro)
+	{
+		BP_OnIntro(IntroSeconds());
+	}
+}
+
+float ABSBossBase::AttackNumber(FName Attack, FName Key, float Default) const
+{
+	const FBSBossAttackData* Cfg = Boss.Attacks.Find(Attack);
+	const float* Found = Cfg ? Cfg->Numbers.Find(Key) : nullptr;
+	if (Found)
+	{
+		return *Found;
+	}
+	// Clé absente (faute de frappe, ou valeur à ajouter dans bosses.json) : signalée une fois, jamais en silence.
+	const FString Where = FString::Printf(TEXT("%s > attacks > %s > %s"), *Boss.Id.ToString(), *Attack.ToString(), *Key.ToString());
+	if (!ReportedKeys.Contains(Where))
+	{
+		ReportedKeys.Add(Where);
+		UE_LOG(LogBestSlayer, Warning, TEXT("bosses.json : %s absent, repli sur %g"), *Where, Default);
+	}
+	return Default;
+}
+
+float ABSBossBase::BossDamage(float Base) const
+{
+	return BSBossRules::ScaledDamage(Base, Boss.DamageMult, DamageScale, 1.f);
+}
+
+// --- Dégâts reçus, phases, déséquilibre ----------------------------------------------------------------------------
+
+FName ABSBossBase::StaggerTagOf(EBSHitTag Tag)
+{
+	switch (Tag)
+	{
+	case EBSHitTag::Finisher: return TEXT("finisher");
+	case EBSHitTag::Moulinet: return TEXT("moulinet");
+	case EBSHitTag::DashAttack: return TEXT("estoc_charge"); // hero_moves.gd
+	case EBSHitTag::PlungeStab: return TEXT("plunge");
+	case EBSHitTag::PlungeWave: return TEXT("plunge"); // hero_plunge.gd : même étiquette
+	default: return TEXT("combo");
+	}
+}
+
+int32 ABSBossBase::ReceiveHeroHit(const FBSHitPacket& Packet)
+{
+	if (!CanReceiveHeroHit())
+	{
+		return 0;
+	}
+	// F1 (combat_math.gd) ; recul ignoré : knockback_resist 1 pour les boss (boss_base.gd). From est en m.
+	const int32 Final = BSCombatMath::ResolveDamage(Packet.BaseDamage, Packet.DamageStat, Packet.bCrit, Packet.CritDamage, 0.f, 0.f, Packet.bPhysical);
+	return FMath::RoundToInt(ApplyResolvedHit(static_cast<float>(Final), Packet.From * BSUnits::CmPerMeter, StaggerTagOf(Packet.Tag), Packet.Source.Get()));
+}
+
+float ABSBossBase::ApplyResolvedHit(float Damage, const FVector& From, FName Tag, AActor* Source)
+{
+	if (IsInvulnerableNow() || Damage <= 0.f)
+	{
+		return 0.f;
+	}
+	Damage *= IncomingMultiplier();
+	// Déséquilibre d'abord : un coup qui remplit la jauge ET atteint un seuil étourdit, puis la phase change après.
+	const bool bBack = FBSBossStagger::IsBackHit(Forward(), GetActorLocation(), From, Stagger.GetBackAngleDeg());
+	if (Stagger.AddHit(Tag.IsNone() ? FName(TEXT("normal")) : Tag, bBack))
+	{
+		CleanupEffects();
+		ClearZones();
+		Enter(EBSBossState::Stunned);
+		OnStaggered.Broadcast();
+	}
+	EmitStagger();
+
+	// Pas de saut de phase : les PV s'arrêtent au seuil, le reste du coup est perdu.
+	const float NextT = Phases.NextThresholdHP(MaxHealth);
+	const float Applied = Phases.ClampDamage(Health, MaxHealth, Damage);
+	Health -= Applied;
+	if (Armor.Record(Applied, MaxHealth))
+	{
+		BP_OnArmorTier(Armor.Tier);
+	}
+	BP_OnDamaged(Applied, From, Tag, bBack, Applied + KINDA_SMALL_NUMBER < Damage);
+	if (Health <= 0.f)
+	{
+		Health = 0.f;
+		OnBossHealthChanged.Broadcast(0.f, MaxHealth);
+		Die(Source);
+		return Applied;
+	}
+	// Pendant l'Étourdi, un changement en attente reste unique, joué à la fin de l'Étourdi.
+	if (Phases.Reached(Health, MaxHealth))
+	{
+		Health = NextT;
+		if (State == EBSBossState::Stunned)
+		{
+			Phases.bPending = true;
+		}
+		else if (State != EBSBossState::Transition)
+		{
+			StartPhaseChange();
+		}
+	}
+	OnBossHealthChanged.Broadcast(Health, MaxHealth);
+	return Applied;
+}
+
+void ABSBossBase::StartPhaseChange()
+{
+	Phases.Advance();
+	CleanupEffects();
+	ClearZones();
+	Enter(EBSBossState::Transition);
+	Shake(0.8f);
+	PushTicksLeft = BSBossRules::ToTicks(Common.PhaseChange.FindRef(TEXT("push_time")));
+	BP_OnPhasePush(BSUnits::Meters(Common.PhaseChange.FindRef(TEXT("push_radius"))));
+	OnPhaseEntered(Phases.Phase);
+	OnBossPhaseChanged.Broadcast(Phases.Phase);
+}
+
+void ABSBossBase::TickPhaseTimer()
+{
+	// Boss final (bosses.json > <boss> > phase_timer, final_only) : après PhaseTimerSeconds de combat actif par phase,
+	// la phase suivante démarre même si les PV n'ont pas atteint le seuil. Le changement attend un état sûr.
+	if (!bFinalBoss || !bAllowPhaseTimer || !Boss.bPhaseTimer || IsDead())
+	{
+		return;
+	}
+	if (State == EBSBossState::Intro || State == EBSBossState::Transition || State == EBSBossState::Stunned)
+	{
+		return;
+	}
+	++FightTicks;
+	if (State != EBSBossState::Choose && State != EBSBossState::Reposition && State != EBSBossState::Recover)
+	{
+		return;
+	}
+	if (FBSBossPhases::TimeDue(FightTicks, Phases.Phase, BSBossRules::ToTicks(Boss.PhaseTimerSeconds), Phases.PhaseCount()))
+	{
+		BP_OnPhaseTimer();
+		StartPhaseChange();
+	}
+}
+
+void ABSBossBase::UpdatePhasePush(float Dt)
+{
+	if (PushTicksLeft <= 0)
+	{
+		return;
+	}
+	--PushTicksLeft;
+	// Onde du changement de phase : les héros proches sont repoussés (phase_change > push_radius, push_speed).
+	const float Radius = BSUnits::Meters(Common.PhaseChange.FindRef(TEXT("push_radius")));
+	const float Speed = BSUnits::Meters(Common.PhaseChange.FindRef(TEXT("push_speed")));
+	for (AActor* Hero : LivingHeroes())
+	{
+		const FVector Away = BossBaseFlat(Hero->GetActorLocation() - GetActorLocation());
+		const float D = Away.Size();
+		if (D <= Radius && D > 1.f)
+		{
+			Hero->AddActorWorldOffset(Away / D * Speed * Dt, true);
+		}
+	}
+}
+
+void ABSBossBase::EmitStagger()
+{
+	const float V = Stagger.GetValue();
+	if (!FMath::IsNearlyEqual(V, LastStaggerSent))
+	{
+		LastStaggerSent = V;
+		OnStaggerChanged.Broadcast(V, Stagger.GetThreshold());
+	}
+}
+
+void ABSBossBase::Die(AActor* Killer)
+{
+	CleanupEffects();
+	ClearZones();
+	for (const FShockwave& W : Waves)
+	{
+		if (W.bStarted)
+		{
+			BP_OnShockwaveEnd(W.Id); // l'onde retombe en poussière avec le boss
+			ABSVfxWorld::ShockwaveEnd(this, W.Id);
+		}
+	}
+	Waves.Reset();
+	State = EBSBossState::Dead;
+	DesiredVelocity = FVector::ZeroVector;
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	SetGlow(0.f);
+	BP_OnStateChanged(State);
+	BP_OnDeath();
+	OnBossDied.Broadcast();
+}
+
+// --- Cible et déplacements ------------------------------------------------------------------------------------------
+
+void ABSBossBase::AcquireTarget()
+{
+	AActor* Best = nullptr;
+	float BestDist = TNumericLimits<float>::Max();
+	for (AActor* Hero : LivingHeroes())
+	{
+		const float D = FVector::DistSquared(Hero->GetActorLocation(), GetActorLocation());
+		if (D < BestDist)
+		{
+			BestDist = D;
+			Best = Hero;
+		}
+	}
+	Target = Best;
+}
+
+TArray<AActor*> ABSBossBase::LivingHeroes() const
+{
+	if (bStepHeroesValid)
+	{
+		return StepHeroes;
+	}
+	TArray<AActor*>& Out = StepHeroes;
+	Out.Reset();
+	bStepHeroesValid = State != EBSBossState::Dead;
+	const int32 Players = UGameplayStatics::GetNumPlayerControllers(this);
+	for (int32 i = 0; i < Players; ++i)
+	{
+		APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, i);
+		if (!Pawn)
+		{
+			continue;
+		}
+		if (const IBSHeroDamageable* Hero = Cast<IBSHeroDamageable>(Pawn); Hero && !Hero->IsTargetable())
+		{
+			continue;
+		}
+		Out.Add(Pawn);
+	}
+	return Out;
+}
+
+bool ABSBossBase::HasTarget() const
+{
+	if (!Target.IsValid())
+	{
+		return false;
+	}
+	const IBSHeroDamageable* Hero = Cast<IBSHeroDamageable>(Target.Get());
+	return !Hero || Hero->IsTargetable();
+}
+
+FVector ABSBossBase::TargetOffset() const
+{
+	return HasTarget() ? BossBaseFlat(Target->GetActorLocation() - GetActorLocation()) : FVector::ZeroVector;
+}
+
+void ABSBossBase::Face(const FVector& Dir, float Dt)
+{
+	const FVector D = BossBaseFlat(Dir);
+	if (D.SizeSquared() < 1.f)
+	{
+		return;
+	}
+	const float Alpha = 1.f - FMath::Exp(-TurnSpeed * Dt);
+	FRotator R = GetActorRotation();
+	R.Yaw += FMath::FindDeltaAngleDegrees(R.Yaw, D.Rotation().Yaw) * Alpha;
+	SetActorRotation(R);
+}
+
+FVector ABSBossBase::Forward() const
+{
+	return BossBaseFlat(GetActorForwardVector()).GetSafeNormal();
+}
+
+FVector ABSBossBase::FeetLocation() const
+{
+	return GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+}
+
+FVector ABSBossBase::HeroFeet(const AActor* Hero)
+{
+	if (const ACharacter* C = Cast<ACharacter>(Hero))
+	{
+		return C->GetActorLocation() - FVector(0.f, 0.f, C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	}
+	return Hero ? Hero->GetActorLocation() : FVector::ZeroVector;
+}
+
+float ABSBossBase::HeroRadius(const AActor* Hero)
+{
+	if (const ACharacter* C = Cast<ACharacter>(Hero))
+	{
+		return C->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	}
+	return 40.f;
+}
+
+// --- Coups sur les héros --------------------------------------------------------------------------------------------
+
+float ABSBossBase::HitHero(AActor* Hero, float Damage, float KnockbackMS, const FVector& From, bool bArea, FName Tag, FName DamageType, bool bSoft)
+{
+	if (!Hero || Damage <= 0.f)
+	{
+		return 0.f;
+	}
+	if (IBSHeroDamageable* Damageable = Cast<IBSHeroDamageable>(Hero))
+	{
+		FBSEnemyHitPacket Packet;
+		Packet.Damage = Damage;
+		Packet.Knockback = BSUnits::Meters(KnockbackMS);
+		Packet.From = From;
+		Packet.DamageType = DamageType;
+		Packet.bArea = bArea;
+		Packet.bSoft = bSoft;
+		Packet.Tag = Tag;
+		Packet.Source = this;
+		return Damageable->ReceiveEnemyHit(Packet);
+	}
+	// Le héros doit implémenter IBSHeroDamageable en C++ (ABSHeroCharacter, branche du combat) : pas de repli silencieux.
+	// Signalé une fois par boss, pas à chaque pas.
+	if (!ReportedKeys.Contains(TEXT("#IBSHeroDamageable")))
+	{
+		ReportedKeys.Add(TEXT("#IBSHeroDamageable"));
+		UE_LOG(LogBestSlayer, Error, TEXT("%s : %s n'implémente pas IBSHeroDamageable, coups ignorés"), *GetName(), *GetNameSafe(Hero));
+	}
+	return 0.f;
+}
+
+TArray<AActor*> ABSBossBase::HeroesInDisc(const FVector& Center, float RadiusCm) const
+{
+	TArray<AActor*> Out;
+	for (AActor* Hero : LivingHeroes())
+	{
+		if (FVector::Dist2D(Hero->GetActorLocation(), Center) <= RadiusCm + HeroRadius(Hero))
+		{
+			Out.Add(Hero);
+		}
+	}
+	return Out;
+}
+
+void ABSBossBase::GroundImpact(const FVector& Center, float RadiusCm, float Damage, float KnockbackMS, FName Feel)
+{
+	for (AActor* Hero : HeroesInDisc(Center, RadiusCm))
+	{
+		HitHero(Hero, Damage, KnockbackMS, Center, true, Feel);
+	}
+	// Impact à la taille EXACTE de la zone qui frappe (audit des ondes 2026-12-13 P0-1).
+	BP_OnImpact(Feel, Center, RadiusCm);
+	ABSVfxWorld::BossImpact(this, Feel, Center, RadiusCm);
+}
+
+void ABSBossBase::SpawnShockwave(const FVector& Center, float R0M, float R1M, float DurS, float WidthM, float Damage, float JumpM, FName Feel, float DelayS)
+{
+	FShockwave& W = Waves.AddDefaulted_GetRef();
+	W.Center = FVector(Center.X, Center.Y, FeetLocation().Z);
+	W.T = -DelayS;
+	W.R0 = R0M;
+	W.R1 = R1M;
+	W.Dur = FMath::Max(DurS, 0.01f);
+	W.Width = WidthM;
+	W.Damage = Damage;
+	W.Jump = JumpM;
+	W.Feel = Feel;
+	W.Id = NextWaveId++;
+}
+
+void ABSBossBase::UpdateShockwaves(float Dt)
+{
+	for (int32 i = Waves.Num() - 1; i >= 0; --i)
+	{
+		FShockwave& W = Waves[i];
+		W.T += Dt;
+		if (W.T < 0.f)
+		{
+			continue;
+		}
+		if (!W.bStarted)
+		{
+			W.bStarted = true;
+			// Crête un peu sous la hauteur de saut qui l'évite (boss_base.gd : jump × 0,9).
+			BP_OnShockwave(W.Id, W.Feel, W.Center, BSUnits::Meters(W.R0), BSUnits::Meters(W.R1), W.Dur, BSUnits::Meters(W.Width),
+				BSUnits::Meters(W.Jump * 0.9f));
+			ABSVfxWorld::Shockwave(this, W.Id, W.Center, BSUnits::Meters(W.R0), BSUnits::Meters(W.R1), W.Dur, BSUnits::Meters(W.Width),
+				BSUnits::Meters(W.Jump * 0.9f));
+		}
+		const float K = FMath::Clamp(W.T / W.Dur, 0.f, 1.f);
+		const float Radius = FMath::Lerp(W.R0, W.R1, K);
+		for (AActor* Hero : LivingHeroes())
+		{
+			if (W.Hit.Contains(Hero))
+			{
+				continue;
+			}
+			const float FlatM = (FVector::Dist2D(Hero->GetActorLocation(), W.Center)) / BSUnits::CmPerMeter;
+			const float HeightM = (HeroFeet(Hero).Z - W.Center.Z) / BSUnits::CmPerMeter;
+			// Centre du héros contre la bande montrée (boss_base.gd) : on n'est jamais touché par une vague déjà passée.
+			const float HalfW = W.Width * 0.5f;
+			if (BSBossRules::RingHits(FlatM, Radius, HalfW, HeightM, W.Jump))
+			{
+				const bool bLanded = HitHero(Hero, W.Damage, ShockwaveKnockbackMS, W.Center, true, TEXT("shockwave")) > 0.f;
+				// Une riposte peut tuer le boss dans ce coup : Die() vide Waves, W ne vaut plus rien
+				if (State == EBSBossState::Dead || !Waves.IsValidIndex(i))
+				{
+					return;
+				}
+				if (bLanded)
+				{
+					Waves[i].Hit.Add(Hero);
+				}
+			}
+		}
+		if (W.T >= W.Dur)
+		{
+			BP_OnShockwaveEnd(W.Id);
+			ABSVfxWorld::ShockwaveEnd(this, W.Id);
+			Waves.RemoveAt(i);
+		}
+	}
+}
+
+// --- Zones au sol ---------------------------------------------------------------------------------------------------
+
+int32 ABSBossBase::AddZone(EBSBossZoneShape Shape, const FVector& Center, const FVector& Dir, float SizeA, float SizeB, const FLinearColor& Color, FName AttackTag)
+{
+	FBSBossZone& Z = Zones.AddDefaulted_GetRef();
+	Z.Id = NextZoneId++;
+	Z.Attack = AttackTag.IsNone() ? CurrentAttack : AttackTag;
+	Z.EdgeSeed = static_cast<int32>(HashCombine(GetTypeHash(Z.Id), GetTypeHash(AISeed))); // hors du flux de jeu
+	Z.Shape = Shape;
+	Z.Center = FVector(Center.X, Center.Y, FeetLocation().Z);
+	Z.Direction = BossBaseFlat(Dir).GetSafeNormal();
+	Z.SizeA = SizeA;
+	Z.SizeB = SizeB;
+	Z.Color = Color;
+	BP_OnZoneAdded(Z);
+	return Z.Id;
+}
+
+void ABSBossBase::MoveZone(int32 Id, const FVector& Center)
+{
+	for (FBSBossZone& Z : Zones)
+	{
+		if (Z.Id == Id)
+		{
+			Z.Center = FVector(Center.X, Center.Y, Z.Center.Z);
+			BP_OnZoneMoved(Id, Z.Center);
+		}
+	}
+}
+
+void ABSBossBase::SetZonesProgress(float Progress)
+{
+	for (FBSBossZone& Z : Zones)
+	{
+		Z.Progress = FMath::Clamp(Progress, 0.f, 1.f);
+	}
+}
+
+void ABSBossBase::ClearZones()
+{
+	if (!Zones.IsEmpty())
+	{
+		Zones.Reset();
+		BP_OnZonesCleared();
+	}
+}
+
+void ABSBossBase::SetGlow(float Amount)
+{
+	if (OverlayInstance)
+	{
+		OverlayInstance->SetScalarParameterValue(TEXT("Intensity"), Amount);
+	}
+}

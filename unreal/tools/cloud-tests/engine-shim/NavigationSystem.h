@@ -1,0 +1,5 @@
+// Faux en-tête Unreal (vérification au cloud) : voir README.md
+#pragma once
+#include "AI/NavigationSystemBase.h"
+#include "NavigationData.h"
+struct FNavAgentProperties {}; class UNavigationPath; class UNavigationSystemV1 : public UNavigationSystemBase { public: static UClass* StaticClass(); static UNavigationSystemV1* GetCurrent(UWorld*); static UNavigationSystemV1* GetCurrent(const UObject*); static UNavigationSystemV1* GetNavigationSystem(UObject*); static UNavigationPath* FindPathToLocationSynchronously(UObject*, const FVector&, const FVector&, AActor* = nullptr, TSubclassOf<UNavigationQueryFilter> = nullptr); ANavigationData* GetDefaultNavDataInstance() const; ANavigationData* GetDefaultNavDataInstance(int); bool ProjectPointToNavigation(const FVector&, FNavLocation&, const FVector& = FVector(-1, -1, -1), const ANavigationData* = nullptr) const; bool GetRandomReachablePointInRadius(const FVector&, float, FNavLocation&, ANavigationData* = nullptr) const; static bool IsNavigationBeingBuilt(UObject*); bool IsNavigationBuildInProgress(); virtual void Build(); };

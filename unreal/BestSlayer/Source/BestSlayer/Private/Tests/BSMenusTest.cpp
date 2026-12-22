@@ -1,0 +1,795 @@
+// Tests des menus (UI/Menus/) : textes, catalogue, graine, navigation, accueil, pause, fin de partie, options, hub.
+// Unreal : UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -ExecCmds="Automation RunTests BestSlayer.Menus; Quit" -unattended -nullrhi
+// Cloud : bash unreal/tools/cloud-tests/run.sh menus
+// Aperçus : BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus ; python3 unreal/tools/menu_previews.py <dossier>
+
+#include "BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
+
+#include "UI/Menus/BSMenuEnd.h"
+#include "UI/Menus/BSMenuHome.h"
+#include "UI/Menus/BSMenuHub.h"
+#include "UI/Menus/BSMenuHubLayout.h"
+#include "UI/Menus/BSMenuOptions.h"
+#include "UI/Menus/BSMenuPause.h"
+#include "UI/Menus/BSMenuSeed.h"
+
+#if defined(BS_CLOUD_TESTS)
+#include "BSMenuFixture.h"
+#include <cstdio>
+#include <cstdlib>
+#else
+#include "UI/Menus/BSMenuDataLoader.h"
+#endif
+
+namespace BSMenusTestUtil
+{
+	/** Surface qui mesure avec les vraies largeurs de police (cloud) et note tout ce qui est dessiné. */
+	class FRecorder : public IBSMenuCanvas
+	{
+	public:
+		explicit FRecorder(float InWidth = 1920.f) : ScreenW(InWidth) {}
+		struct FLine
+		{
+			FString Text;
+			float X = 0.f;
+			float Y = 0.f;
+			float W = 0.f;
+			float Px = 0.f;
+		};
+		mutable int32 Calls = 0;
+		TArray<FLine> Lines;
+		TArray<FString> MissingImages;
+
+		virtual float Width() const override { return ScreenW; }
+		virtual float TextWidth(const FString& Text, const FBSMenuTextStyle& Style) const override
+		{
+#if defined(BS_CLOUD_TESTS)
+			const auto& Table = BSMenuFixture::Advances(static_cast<int>(Style.Font));
+			float Sum = 0.f;
+			const char* P = *Text;
+			while (*P != 0)
+			{
+				unsigned Ch = static_cast<unsigned char>(*P++);
+				const int Extra = Ch >= 0xF0 ? 3 : (Ch >= 0xE0 ? 2 : (Ch >= 0xC0 ? 1 : 0));
+				Ch = Extra == 3 ? (Ch & 7u) : (Extra == 2 ? (Ch & 15u) : (Extra == 1 ? (Ch & 31u) : Ch));
+				for (int I = 0; I < Extra && *P != 0; ++I)
+				{
+					Ch = (Ch << 6) | (static_cast<unsigned char>(*P++) & 63u);
+				}
+				const auto It = Table.find(Ch);
+				Sum += (It != Table.end() ? static_cast<float>(It->second) : 600.f) + Style.Tracking;
+			}
+			return Sum * Style.Px / 1000.f;
+#else
+			return static_cast<float>(Text.Len()) * Style.Px * 0.45f;
+#endif
+		}
+		virtual FBSMenuPoint ImageSize(const FString& Path) const override
+		{
+#if defined(BS_CLOUD_TESTS)
+			const auto It = BSMenuFixture::Images().find(*Path);
+			return It != BSMenuFixture::Images().end() ? FBSMenuPoint{static_cast<float>(It->second.W), static_cast<float>(It->second.H)} : FBSMenuPoint{};
+#else
+			return FBSMenuPoint{384.f, 384.f};
+#endif
+		}
+		bool HasText(const FString& Part) const
+		{
+			for (const FLine& L : Lines)
+			{
+				if (L.Text.Contains(Part))
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+#if defined(BS_CLOUD_TESTS)
+		std::string Dump;
+		void Save(const char* Name) const
+		{
+			const char* Dir = std::getenv("BS_MENU_DUMP");
+			if (Dir == nullptr)
+			{
+				return;
+			}
+			if (FILE* F = std::fopen((std::string(Dir) + "/" + Name + ".jsonl").c_str(), "w"))
+			{
+				std::fprintf(F, "{\"w\":%.1f}\n%s", static_cast<double>(ScreenW), Dump.c_str());
+				std::fclose(F);
+			}
+		}
+#else
+		void Save(const char*) const {}
+#endif
+
+	protected:
+#if defined(BS_CLOUD_TESTS)
+		static std::string N(float V) { char B[32]; std::snprintf(B, sizeof(B), "%.3f", static_cast<double>(V)); return B; }
+		static std::string R4(const FBSMenuRect& R) { return "[" + N(R.X) + "," + N(R.Y) + "," + N(R.W) + "," + N(R.H) + "]"; }
+		static std::string C4(const FBSMenuColor& C) { return "[" + N(C.R) + "," + N(C.G) + "," + N(C.B) + "," + N(C.A) + "]"; }
+		static std::string Q(const FString& S)
+		{
+			std::string O = "\"";
+			for (const char* P = *S; *P != 0; ++P)
+			{
+				if (*P == '"' || *P == '\\')
+				{
+					O += '\\';
+				}
+				O += *P;
+			}
+			return O + "\"";
+		}
+		void Put(const std::string& S) { Dump += "{" + S + "}\n"; ++Calls; }
+#else
+		void Put(const FString&) { ++Calls; }
+#endif
+		virtual void DrawBox(const FBSMenuRect& R, const FBSMenuColor& C) override
+		{
+#if defined(BS_CLOUD_TESTS)
+			Put("\"k\":\"box\",\"r\":" + R4(R) + ",\"c\":" + C4(C));
+#else
+			Put(FString());
+#endif
+		}
+		virtual void DrawGradient(const FBSMenuRect& R, bool bAlongX, const TArray<FBSMenuStop>& Stops) override
+		{
+#if defined(BS_CLOUD_TESTS)
+			std::string S;
+			for (const FBSMenuStop& St : Stops)
+			{
+				S += (S.empty() ? "" : ",") + ("[" + N(St.At) + "," + C4(St.Color) + "]");
+			}
+			Put("\"k\":\"grad\",\"r\":" + R4(R) + ",\"x\":" + (bAlongX ? "true" : "false") + ",\"s\":[" + S + "]");
+#else
+			Put(FString());
+#endif
+		}
+		virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override
+		{
+			if (ImageSize(Path).X <= 0.f)
+			{
+				MissingImages.Add(Path);
+			}
+#if defined(BS_CLOUD_TESTS)
+			Put("\"k\":\"img\",\"p\":" + Q(Path) + ",\"r\":" + R4(R) + ",\"uv\":" + R4(Uv) + ",\"c\":" + C4(Tint));
+#else
+			Put(FString());
+#endif
+		}
+		virtual void DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float Scale) override
+		{
+			FLine L;
+			L.Text = Text;
+			L.W = TextWidth(Text, Style);
+			L.X = Style.Align == EBSMenuAlign::Center ? X - L.W * 0.5f : (Style.Align == EBSMenuAlign::Right ? X - L.W : X);
+			L.Y = BaselineY;
+			L.Px = Style.Px;
+			Lines.Add(L);
+#if defined(BS_CLOUD_TESTS)
+			Put("\"k\":\"text\",\"x\":" + N(X) + ",\"y\":" + N(BaselineY) + ",\"t\":" + Q(Text) + ",\"f\":" + std::to_string(static_cast<int>(Style.Font)) + ",\"px\":" + N(Style.Px)
+				+ ",\"c\":" + C4(Style.Color) + ",\"a\":" + std::to_string(static_cast<int>(Style.Align)) + ",\"tr\":" + N(Style.Tracking) + ",\"sh\":" + N(Style.Shadow) + ",\"sc\":" + N(Scale));
+#else
+			Put(FString());
+#endif
+		}
+		virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override
+		{
+#if defined(BS_CLOUD_TESTS)
+			Put("\"k\":\"glow\",\"r\":" + R4(R) + ",\"d\":" + N(Spread) + ",\"c\":" + C4(C));
+#else
+			Put(FString());
+#endif
+		}
+
+	private:
+		float ScreenW;
+	};
+
+	inline FBSMenuFiles LoadFiles()
+	{
+		FBSMenuFiles F;
+#if defined(BS_CLOUD_TESTS)
+		F.Po = FString(BSMenuFixture::Po());
+		auto Fill = [](FBSFlatJson& Out, const std::string& Name)
+		{
+			const auto It = BSMenuFixture::Files().find(Name);
+			if (It == BSMenuFixture::Files().end())
+			{
+				return;
+			}
+			for (const BSMenuFixture::FEntry& E : It->second)
+			{
+				if (E.Text != nullptr)
+				{
+					Out.AddText(FString(E.Key), FString(E.Text));
+				}
+				else
+				{
+					Out.AddNumber(FString(E.Key), E.Number);
+				}
+			}
+		};
+		Fill(F.Hud, "hud.json");
+		Fill(F.Maps, "arena_maps.json");
+		Fill(F.MapArt, "map_art.json");
+		Fill(F.Waves, "arena_waves.json");
+		Fill(F.Meta, "meta.json");
+		Fill(F.Credits, "credits.json");
+		for (const FString& Id : BSMenuCatalog::HeroIds())
+		{
+			FBSFlatJson J;
+			Fill(J, "heroes/" + std::string(*Id) + ".json");
+			F.Heroes.Add(J);
+		}
+#else
+		TArray<FString> LoadErrors;
+		BSMenuDataLoader::LoadFiles(F, LoadErrors);
+#endif
+		return F;
+	}
+
+	/** Catalogue du jeu Unreal : la mini-version (Fantassin, La Fonderie), le reste « bientôt ». */
+	inline const FBSMenuCatalog& Slice()
+	{
+		static FBSMenuCatalog Catalog;
+		static bool bBuilt = false;
+		if (!bBuilt)
+		{
+			bBuilt = true;
+			TArray<FString> Errors;
+			BSMenuCatalog::Build(LoadFiles(), BSMenuCatalog::MiniVersion(), Catalog, Errors);
+		}
+		return Catalog;
+	}
+	/** Catalogue complet : tout est jouable. */
+	inline const FBSMenuCatalog& Full()
+	{
+		static FBSMenuCatalog Catalog;
+		static bool bBuilt = false;
+		if (!bBuilt)
+		{
+			bBuilt = true;
+			TArray<FString> Errors;
+			BSMenuCatalog::Build(LoadFiles(), FBSMenuAvailability(), Catalog, Errors);
+		}
+		return Catalog;
+	}
+
+	inline FBSMenuProfile Profile()
+	{
+		FBSMenuProfile P;
+		P.Games = 23;
+		P.Victories = 9;
+		P.Defeats = 12;
+		P.Abandons = 2;
+		P.Kills = 4218;
+		P.BestLevel = 14;
+		P.BestTime = 724.f;
+		P.Pm = 610;
+		P.Recent = {TEXT("Victoire  ·  Le Fantassin  ·  12:04"), TEXT("Défaite  ·  Le Fantassin  ·  08:41"), TEXT("Victoire  ·  Le Fantassin  ·  13:20")};
+		P.Last.Hero = TEXT("fantassin");
+		P.Last.Map = TEXT("fonderie");
+		P.Version = TEXT("Alpha 0.3");
+		return P;
+	}
+
+	inline FBSMenuPicked Pick(const TCHAR* Id, const TCHAR* Name, const TCHAR* Rarity, const TCHAR* Text, const TCHAR* Emblem, bool bAugment = false, const TCHAR* Special = TEXT(""))
+	{
+		FBSMenuPicked P;
+		P.Id = Id;
+		P.Name = Name;
+		P.Rarity = Rarity;
+		P.Description = Text;
+		P.Emblem = Emblem;
+		P.bAugment = bAugment;
+		P.Special = Special;
+		return P;
+	}
+	inline TArray<FBSMenuPicked> Loot()
+	{
+		return {Pick(TEXT("lame"), TEXT("Lame affûtée"), TEXT("commun"), TEXT("+12 % de dégâts"), TEXT("cards/emblem_cadence.png")),
+			Pick(TEXT("aimant"), TEXT("Aimant de récolte"), TEXT("rare"), TEXT("Ramasse l'or de plus loin"), TEXT("cards/emblem_aimant.png")),
+			Pick(TEXT("arc"), TEXT("Arc de foudre"), TEXT("legendaire"), TEXT("Le finisher frappe trois ennemis proches"), TEXT("cards/emblem_armure.png"), false, TEXT("chain_lightning")),
+			Pick(TEXT("moulinet"), TEXT("Moulinet élargi"), TEXT("epique"), TEXT("Le Moulinet touche 25 % plus loin."), TEXT("cards/emblem_fantassin_attack.png"), true),
+			Pick(TEXT("rappel"), TEXT("Rappel vif"), TEXT("rare"), TEXT("La lame revient plus vite et recharge la percée."), TEXT("cards/emblem_fantassin_skill.png"), true)};
+	}
+	inline FBSMenuRun Run()
+	{
+		FBSMenuRun R;
+		R.Hero = TEXT("fantassin");
+		R.Level = 7;
+		R.Wave = 2;
+		R.FinalWave = 3;
+		R.Time = 312.f;
+		R.Health = 84.f;
+		R.MaxHealth = 120.f;
+		R.DamageMult = 1.24f;
+		R.SpeedMult = 1.f;
+		R.CooldownMult = 0.88f;
+		R.Kills = 96;
+		R.Dealt = 18432;
+		R.Picked = Loot();
+		return R;
+	}
+	inline FBSMenuEndRun End(bool bWon)
+	{
+		FBSMenuEndRun E;
+		E.bWon = bWon;
+		E.Boss = TEXT("Le Contremaître");
+		E.Cause = bWon ? FString() : FString(TEXT("Tombé face au Contremaître"));
+		E.Hero = TEXT("fantassin");
+		E.Map = TEXT("fonderie");
+		E.Wave = 3;
+		E.FinalWave = 3;
+		E.Level = 9;
+		E.Time = 642.f;
+		E.Kills = 143;
+		E.Damage = 48210;
+		E.ByTag = {{TEXT("attack_1"), 14000}, {TEXT("finisher"), 11800}, {TEXT("dash_attack"), 9200}, {TEXT("plunge"), 6100}, {TEXT("moulinet"), 5110}, {TEXT("chain_lightning"), 2000}};
+		E.Picked = Loot();
+		E.Mastery.bKnown = true;
+		E.Mastery.Gained = bWon ? 70 : 40;
+		E.Mastery.PmBefore = 610;
+		if (bWon && Slice().Objectives.Num() > 0)
+		{
+			E.Mastery.Done.Add(Slice().Objectives[0]);
+		}
+		return E;
+	}
+
+	/** Fait passer le temps à 60 images par seconde. */
+	inline void Wait(FBSMenuScreen& S, float Seconds)
+	{
+		for (int32 I = 0; I < FMath::CeilToInt(Seconds * 60.f); ++I)
+		{
+			S.Tick(1.f / 60.f);
+		}
+	}
+
+	/** Défauts de mise en page de l'écran posé : texte trop petit, hors de l'écran ou coupé par « … », image absente. */
+	inline FString Flaws(const FRecorder& R)
+	{
+		for (const FRecorder::FLine& L : R.Lines)
+		{
+			if (L.Px < 17.99f)
+			{
+				return FString(TEXT("trop petit : ")) + L.Text;
+			}
+			if (L.X < 0.f || L.X + L.W > R.Width() + 0.5f)
+			{
+				return FString(TEXT("hors écran : ")) + L.Text;
+			}
+#if defined(BS_CLOUD_TESTS)
+			if (L.Text.EndsWith(TEXT("…")))
+			{
+				return FString(TEXT("coupé : ")) + L.Text;
+			}
+#endif
+			// Une clé brute (« pause.resume ») à l'écran : texte manquant dans fr.po
+			if (L.Text.Contains(TEXT(".")) && !L.Text.Contains(TEXT(" ")) && !L.Text.EndsWith(TEXT(".")) && L.Text.Len() > 8)
+			{
+				return FString(TEXT("clé sans texte : ")) + L.Text;
+			}
+		}
+		return R.MissingImages.Num() > 0 ? FString(TEXT("image absente : ")) + R.MissingImages[0] : FString();
+	}
+
+	inline FString PaintFlaws(const FBSMenuScreen& S, const char* Name, float Width = 1920.f)
+	{
+		FRecorder R(Width);
+		S.Paint(R);
+		R.Save(Name);
+		const FString Flaw = Flaws(R);
+#if defined(BS_CLOUD_TESTS)
+		if (!Flaw.IsEmpty())
+		{
+			std::printf("  %s : %s\n", Name, *Flaw);
+		}
+#endif
+		return Flaw;
+	}
+}
+
+BS_TEST(FBSMenusTextsTest, "BestSlayer.Menus.Textes")
+{
+	FBSMenuTexts T;
+	T.ParsePo(FString(TEXT("msgid \"\"\nmsgstr \"entête\"\n\nmsgid \"a.b\"\nmsgstr \"Vague %d sur %d\"\n\nmsgid \"a.long\"\nmsgstr \"\"\n\"Une \"\n\"suite\"\n\nmsgid \"Mot simple\"\nmsgstr \"x\"\n")));
+	BS_EQ("entrées à points", T.Num(), 2);
+	BS_TRUE("arguments", T.Format(TEXT("a.b"), {TEXT("2"), TEXT("3")}) == FString(TEXT("Vague 2 sur 3")));
+	BS_TRUE("msgstr sur plusieurs lignes", T.Get(TEXT("a.long")) == FString(TEXT("Une suite")));
+	BS_TRUE("clé absente rendue telle quelle", T.Get(TEXT("z.z")) == FString(TEXT("z.z")));
+	BS_TRUE("milliers", BSMenuFormat::GroupDigits(294271) == FString(TEXT("294\u00A0271")));
+	BS_TRUE("horloge", BSMenuFormat::Clock(754.f) == FString(TEXT("12:34")));
+	BS_TRUE("horloge avec heures", BSMenuFormat::Clock(3723.f) == FString(TEXT("1:02:03")));
+	BS_TRUE("part minuscule", BSMenuFormat::Share(0.002f).StartsWith(TEXT("<")));
+	BS_TRUE("majuscules accentuées", BSMenuFormat::Upper(TEXT("Le Contremaître")) == FString(TEXT("LE CONTREMAÎTRE")));
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusCatalogTest, "BestSlayer.Menus.Catalogue")
+{
+	using namespace BSMenusTestUtil;
+	FBSMenuCatalog C;
+	TArray<FString> Errors;
+	BS_TRUE("catalogue construit", BSMenuCatalog::Build(LoadFiles(), FBSMenuAvailability(), C, Errors));
+	BS_EQ("aucune erreur", Errors.Num(), 0);
+	BS_EQ("quatre héros", C.Heroes.Num(), 4);
+	for (const FBSMenuHero& H : C.Heroes)
+	{
+		BS_FALSE("nom", H.Name.IsEmpty());
+		BS_FALSE("rôle", H.Role.IsEmpty());
+		BS_TRUE("illustration", H.Art.Len() > 0);
+		BS_TRUE("kit", H.Kit.Num() >= 4);
+		BS_TRUE("combos", H.Combos.Num() > 0);
+		BS_FALSE("jouable", H.bLocked);
+	}
+	BS_TRUE("cartes", C.Maps.Num() >= 2);
+	BS_TRUE("difficultés", C.Difficulties.Num() >= 3);
+	BS_TRUE("crédits", C.Credits.Num() > 0);
+	BS_TRUE("rang 0", C.RankFor(0) == 0);
+	BS_TRUE("rang 1 à 100 PM", C.RankFor(100) == 1 && C.RankFor(99) == 0);
+	// Mini-version : seul ce qui existe dans Unreal est ouvert
+	const FBSMenuCatalog& S = Slice();
+	BS_FALSE("Fantassin jouable", S.Hero(TEXT("fantassin"))->bLocked);
+	BS_TRUE("Sévère verrouillée", S.Hero(TEXT("severe"))->bLocked);
+	BS_FALSE("motif du verrou", S.Hero(TEXT("severe"))->LockText.IsEmpty());
+	BS_FALSE("La Fonderie ouverte", S.Map(TEXT("fonderie"))->bLocked);
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusSeedTest, "BestSlayer.Menus.Graine")
+{
+	BS_TRUE("vide = au hasard", BSMenuSeed::Parse(TEXT("  ")).bOk && BSMenuSeed::Parse(TEXT("")).Master == 0);
+	const int64 Values[] = {1, 42, 20261108, 1234567890123LL, -7};
+	for (const int64 V : Values)
+	{
+		const FBSMenuSeedResult R = BSMenuSeed::Parse(BSMenuSeed::Encode(V));
+		BS_TRUE("aller-retour", R.bOk && R.Master == V);
+	}
+	// Mêmes codes que le jeu Godot (tests/unit/rng/fixtures/seed_codes.json)
+	BS_TRUE("code de 0", BSMenuSeed::Encode(0) == FString(TEXT("BS-00000-00000-000N")));
+	BS_TRUE("code de 1", BSMenuSeed::Encode(1) == FString(TEXT("BS-00000-00000-001F")));
+	BS_TRUE("code de -1", BSMenuSeed::Encode(-1) == FString(TEXT("BS-FZZZZ-ZZZZZ-ZZZ2")));
+	BS_TRUE("code de 0x0123456789ABCDEF", BSMenuSeed::Encode(0x0123456789ABCDEFLL) == FString(TEXT("BS-028T5-CY4TQ-KFFN")));
+	// Un caractère changé : refusé, jamais une autre partie en silence
+	const FString Code = BSMenuSeed::Encode(20261108);
+	const FString Bad = Code.Mid(0, 3) + FString(Code.Mid(3, 1) == FString(TEXT("7")) ? TEXT("8") : TEXT("7")) + Code.Mid(4, 64);
+	BS_FALSE("code abîmé refusé", BSMenuSeed::Parse(Bad).bOk);
+	BS_TRUE("mot libre : même mot, même graine", BSMenuSeed::Parse(TEXT("volcan")).Master == BSMenuSeed::Parse(TEXT("volcan")).Master && BSMenuSeed::Parse(TEXT("volcan")).Master != 0);
+	BS_TRUE("graine de partie jamais nulle", BSMenuSeed::ToRunSeed(0) != 0 && BSMenuSeed::ToRunSeed(int64(1) << 32) != 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusNavigationTest, "BestSlayer.Menus.Navigation")
+{
+	auto Make = [](const TCHAR* Id, float X, float Y)
+	{
+		FBSMenuItem I;
+		I.Id = Id;
+		I.Rect = {X, Y, 100.f, 40.f};
+		return I;
+	};
+	FBSMenuPage P;
+	P.Set({Make(TEXT("a"), 0.f, 0.f), Make(TEXT("b"), 0.f, 60.f), Make(TEXT("c"), 200.f, 60.f)}, TEXT("a"));
+	BS_TRUE("bas", P.Move(EBSMenuInput::Down) && P.FocusId() == FString(TEXT("b")));
+	BS_TRUE("droite", P.Move(EBSMenuInput::Right) && P.FocusId() == FString(TEXT("c")));
+	BS_FALSE("rien plus à droite", P.Move(EBSMenuInput::Right));
+	BS_TRUE("gauche", P.Move(EBSMenuInput::Left) && P.FocusId() == FString(TEXT("b")));
+	BS_TRUE("reboucle en bas", P.Move(EBSMenuInput::Down) && P.FocusId() == FString(TEXT("a")));
+	P.SetFocus(TEXT("c"));
+	P.Set({Make(TEXT("a"), 0.f, 0.f), Make(TEXT("c"), 0.f, 60.f)}, TEXT("a"));
+	BS_TRUE("focus gardé après reconstruction", P.FocusId() == FString(TEXT("c")));
+	BS_EQ("sous le pointeur", P.At({50.f, 80.f}), 1);
+	BS_EQ("dans le vide", P.At({500.f, 80.f}), -1);
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusHomeTest, "BestSlayer.Menus.Accueil")
+{
+	using namespace BSMenusTestUtil;
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		FBSMenuHome Home(Slice(), Profile());
+		Home.Resize(W);
+		Wait(Home, 2.f);
+		BS_TRUE("accueil lisible", PaintFlaws(Home, W < 1500.f ? "accueil_4_3" : (W > 2000.f ? "accueil_21_9" : "accueil"), W).IsEmpty());
+		Home.Input(EBSMenuInput::Accept);
+		BS_TRUE("Jouer ouvre le choix du héros", Home.GetPhase() == EBSMenuHomePhase::Hero);
+		Wait(Home, 1.f);
+		BS_TRUE("choix du héros lisible", PaintFlaws(Home, W < 1500.f ? "heros_4_3" : (W > 2000.f ? "heros_21_9" : "heros"), W).IsEmpty());
+		Home.Input(EBSMenuInput::Accept);
+		BS_TRUE("puis les réglages", Home.GetPhase() == EBSMenuHomePhase::Setup);
+		Wait(Home, 1.f);
+		BS_TRUE("réglages lisibles", PaintFlaws(Home, W < 1500.f ? "reglages_4_3" : (W > 2000.f ? "reglages_21_9" : "reglages"), W).IsEmpty());
+		BS_TRUE("le focus attend sur Lancer", Home.GetPage().FocusId() == FString(TEXT("launch")));
+		Home.Input(EBSMenuInput::Accept);
+		BS_FALSE("fondu avant le lancement", Home.HasEvent(TEXT("launch")));
+		Wait(Home, 1.f);
+		BS_TRUE("partie lancée", Home.HasEvent(TEXT("launch")));
+		BS_TRUE("avec le Fantassin sur La Fonderie", Home.GetLaunch().Hero == FString(TEXT("fantassin")) && Home.GetLaunch().Map == FString(TEXT("fonderie")));
+	}
+	// Une partie suspendue n'est jamais écrasée d'un appui distrait
+	FBSMenuProfile Kept = Profile();
+	Kept.Suspended = TEXT("Vague 2");
+	FBSMenuHome Warn(Slice(), Kept, EBSMenuHomePhase::Hero);
+	Warn.Resize(1920.f);
+	Wait(Warn, 0.5f);
+	Warn.Input(EBSMenuInput::Accept);
+	Wait(Warn, 0.8f);
+	Warn.Input(EBSMenuInput::Accept);
+	BS_TRUE("confirmation ouverte", Warn.GetConfirm().bOpen);
+	Wait(Warn, 0.5f);
+	BS_TRUE("confirmation lisible", PaintFlaws(Warn, "confirmation").IsEmpty());
+	Warn.Input(EBSMenuInput::Accept);
+	Wait(Warn, 1.f);
+	BS_FALSE("un appui distrait ne lance rien", Warn.HasEvent(TEXT("launch")));
+	// Retour à l'accueil : le focus revient sur Jouer, un Retour de plus ne quitte pas le jeu
+	FBSMenuHome Main(Slice(), Profile());
+	Main.Resize(1920.f);
+	Main.Input(EBSMenuInput::Accept);
+	Main.Input(EBSMenuInput::Back);
+	BS_TRUE("retour sur Jouer", Main.GetPhase() == EBSMenuHomePhase::Main && Main.GetPage().FocusId() == FString(TEXT("play")));
+	Main.Input(EBSMenuInput::Back);
+	BS_FALSE("ne quitte pas", Main.HasEvent(TEXT("quit")));
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusHeroesTest, "BestSlayer.Menus.Roster")
+{
+	using namespace BSMenusTestUtil;
+	const char* Names[] = {"roster_1", "roster_2", "roster_3", "roster_4"};
+	FBSMenuHome Home(Full(), Profile(), EBSMenuHomePhase::Hero);
+	Home.Resize(1920.f);
+	for (int32 I = 0; I < Full().Heroes.Num(); ++I)
+	{
+		Wait(Home, 1.f);
+		BS_TRUE("fiche du héros entière", PaintFlaws(Home, Names[I]).IsEmpty());
+		Home.Input(EBSMenuInput::Down);
+	}
+	Home.Input(EBSMenuInput::Back);
+	BS_TRUE("ouvert depuis le hub : Retour ferme", Home.HasEvent(TEXT("close")));
+	// Un héros verrouillé se regarde mais ne se choisit pas
+	FBSMenuHome Locked(Slice(), Profile(), EBSMenuHomePhase::Hero);
+	Locked.Resize(1920.f);
+	Wait(Locked, 0.5f);
+	Locked.Input(EBSMenuInput::Down);
+	Wait(Locked, 0.6f);
+	BS_TRUE("verrou lisible", PaintFlaws(Locked, "heros_verrouille").IsEmpty());
+	Locked.Input(EBSMenuInput::Accept);
+	BS_TRUE("choix refusé", Locked.GetPhase() == EBSMenuHomePhase::Hero);
+	BS_TRUE("son de refus", Locked.Sounds.Contains(EBSMenuSound::Refuse));
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
+{
+	using namespace BSMenusTestUtil;
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		FBSMenuPause Pause(Slice(), Run());
+		Pause.Resize(W);
+		Wait(Pause, 1.f);
+		BS_TRUE("pause lisible", PaintFlaws(Pause, W < 1500.f ? "pause_4_3" : (W > 2000.f ? "pause_21_9" : "pause"), W).IsEmpty());
+		Pause.Input(EBSMenuInput::Details);
+		Wait(Pause, 0.5f);
+		BS_TRUE("combos lisibles", PaintFlaws(Pause, W < 1500.f ? "pause_combos_4_3" : (W > 2000.f ? "pause_combos_21_9" : "pause_combos"), W).IsEmpty());
+		Pause.Input(EBSMenuInput::Back);
+		BS_FALSE("Retour ferme d'abord les combos", Pause.HasEvent(TEXT("resume")));
+		Pause.Input(EBSMenuInput::Back);
+		BS_TRUE("puis reprend la partie", Pause.HasEvent(TEXT("resume")));
+	}
+	FBSMenuPause P(Slice(), Run());
+	P.Resize(1920.f);
+	while (P.GetPage().FocusId() != FString(TEXT("abandon")))
+	{
+		P.Input(EBSMenuInput::Down);
+	}
+	P.Input(EBSMenuInput::Accept);
+	BS_TRUE("abandonner se confirme", P.GetConfirm().bOpen);
+	P.Input(EBSMenuInput::Accept);
+	BS_FALSE("Non par défaut", P.HasEvent(TEXT("abandon")));
+	P.Input(EBSMenuInput::Accept);
+	P.Input(EBSMenuInput::Left);
+	const bool bYes = P.GetConfirm().Page.FocusId() != FString(TEXT("no"));
+	if (!bYes)
+	{
+		P.Input(EBSMenuInput::Right);
+	}
+	P.Input(EBSMenuInput::Accept);
+	BS_TRUE("oui abandonne", P.HasEvent(TEXT("abandon")));
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusEndTest, "BestSlayer.Menus.FinDePartie")
+{
+	using namespace BSMenusTestUtil;
+	for (const bool bWon : {true, false})
+	{
+		for (const float W : {1440.f, 1920.f, 2520.f})
+		{
+			FBSMenuEnd EndScreen(Slice(), End(bWon));
+			EndScreen.Resize(W);
+			// Le joueur martèle encore l'attaque : rien ne part avant le calme
+			EndScreen.Tick(1.f / 60.f);
+			EndScreen.Input(EBSMenuInput::Accept);
+			BS_FALSE("verrou de départ", EndScreen.IsReady() || EndScreen.HasEvent(TEXT("replay")));
+			Wait(EndScreen, 5.f);
+			BS_TRUE("prêt", EndScreen.IsReady());
+			const char* Name = bWon ? (W < 1500.f ? "victoire_4_3" : (W > 2000.f ? "victoire_21_9" : "victoire")) : (W < 1500.f ? "defaite_4_3" : (W > 2000.f ? "defaite_21_9" : "defaite"));
+			BS_TRUE("écran de fin lisible", PaintFlaws(EndScreen, Name, W).IsEmpty());
+			EndScreen.Input(EBSMenuInput::Accept);
+			BS_TRUE("Rejouer", EndScreen.HasEvent(TEXT("replay")));
+		}
+	}
+	// Dégâts : les coups inconnus du kit finissent dans « autres », la somme des parts fait 1
+	const TArray<FBSMenuSource> Rows = BSMenuEndModel::Sources(Slice(), End(true));
+	float Sum = 0.f;
+	for (const FBSMenuSource& S : Rows)
+	{
+		Sum += S.Share;
+	}
+	BS_NEAR("parts", Sum, 1.f, 0.01);
+	BS_TRUE("du plus fort au plus faible", Rows.Num() > 1 && Rows[0].Damage >= Rows[1].Damage);
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusOptionsTest, "BestSlayer.Menus.Options")
+{
+	using namespace BSMenusTestUtil;
+	FBSMenuSettings Broken;
+	Broken.Master = 9.f;
+	Broken.HudScale = -2.f;
+	Broken.Colorblind = 12;
+	const FBSMenuSettings Fixed = BSMenuOptions::Clamp(Broken);
+	BS_NEAR("volume borné", Fixed.Master, 1.f, 1e-4);
+	BS_TRUE("HUD borné", Fixed.HudScale > 0.4f);
+	BS_TRUE("daltonien borné", Fixed.Colorblind >= 0 && Fixed.Colorblind <= 3);
+	FBSMenuOptionsScreen S(Slice().Texts, FBSMenuSettings(), false, false);
+	S.Resize(1920.f);
+	const char* Names[] = {"options_audio", "options_video", "options_jeu", "options_commandes"};
+	for (int32 I = 0; I < 4; ++I)
+	{
+		Wait(S, 0.5f);
+		BS_EQ("onglet", S.GetTab(), I);
+		BS_TRUE("onglet lisible", PaintFlaws(S, Names[I]).IsEmpty());
+		S.Input(EBSMenuInput::NextTab);
+	}
+	S.Input(EBSMenuInput::Back);
+	BS_TRUE("fermer", S.HasEvent(TEXT("close")));
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusCreditsTest, "BestSlayer.Menus.Credits")
+{
+	using namespace BSMenusTestUtil;
+	FBSMenuCredits S(Slice());
+	S.Resize(1920.f);
+	Wait(S, 0.5f);
+	BS_TRUE("crédits lisibles", PaintFlaws(S, "credits").IsEmpty());
+	S.Input(EBSMenuInput::Down);
+	Wait(S, 0.5f);
+	BS_TRUE("défile", S.GetScroll() > 0.f);
+	S.Input(EBSMenuInput::Back);
+	BS_TRUE("fermer", S.HasEvent(TEXT("close")));
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
+{
+	using namespace BSMenusTestUtil;
+	const TArray<FBSMenuStation> List = BSMenuHub::Stations(Slice(), TEXT("fantassin"));
+	BS_EQ("cinq stations", List.Num(), 5);
+	BS_EQ("départ : aucune à portée", BSMenuHub::Nearest(List, BSMenuHub::SpawnX, BSMenuHub::SpawnZ), -1);
+	BS_EQ("porte de l'arène", BSMenuHub::Nearest(List, 0.5f, -7.f), 0);
+	// Étiquettes : ramenées dans l'écran, jamais l'une sur l'autre
+	const FBSMenuPoint P = BSMenuHub::ClampCenter({5.f, 500.f}, {100.f, 20.f}, 1920.f, 1080.f, 24.f);
+	BS_NEAR("ramenée à la marge", P.X, 124.f, 1e-3);
+	BS_NEAR("montée au-dessus du nom", BSMenuHub::LiftToClear({0.f, 100.f, 50.f, 20.f}, {{0.f, 110.f, 50.f, 20.f}}, 10.f), 20.f, 1e-3);
+	BS_NEAR("rien à éviter", BSMenuHub::LiftToClear({0.f, 100.f, 50.f, 20.f}, {{300.f, 110.f, 50.f, 20.f}}, 10.f), 0.f, 1e-3);
+	// Mannequin : fenêtre glissante de 5 s
+	FBSMenuDummyMeter M;
+	M.Hit(0.f, 50, TEXT("Finisher"));
+	M.Hit(1.f, 100, TEXT("Percée"));
+	BS_NEAR("DPS", M.Dps(1.f), 30.f, 1e-3);
+	M.Tick(5.5f);
+	BS_NEAR("premier coup oublié", M.Dps(5.5f), 20.f, 1e-3);
+	BS_EQ("dernier coup gardé", M.GetLast(), 100);
+	// Atelier
+	for (const FString& Id : BSMenuCatalog::HeroIds())
+	{
+		FBSMenuWorkshop W;
+		W.Start(Id);
+		BS_TRUE("objectifs du héros", W.IsOpen() && W.GetGoals().Num() >= 5);
+		for (const FBSMenuWorkshop::FGoal& G : W.GetGoals())
+		{
+			BS_TRUE("texte de l'objectif", Slice().Texts.Has(G.TextKey));
+		}
+	}
+	FBSMenuWorkshop W;
+	W.Start(TEXT("fantassin"));
+	BS_TRUE("finisher validé", W.Hit(TEXT("finisher"), 1.f));
+	BS_FALSE("une seule fois", W.Hit(TEXT("finisher"), 2.f));
+	BS_FALSE("coup sans objectif", W.Hit(TEXT("combo"), 2.f));
+	BS_FALSE("nom traduit", BSMenuHub::MoveName(Slice().Texts, TEXT("moulinet")).StartsWith(TEXT("move.")));
+	// Écrans
+	FBSMenuRecords Records(Slice(), Profile());
+	Records.Resize(1920.f);
+	Wait(Records, 1.5f);
+	BS_TRUE("records lisibles", PaintFlaws(Records, "hub_records").IsEmpty());
+	for (const FString& Id : BSMenuCatalog::HeroIds())
+	{
+		FBSMenuGuide Guide(Slice(), Id);
+		Guide.Resize(1920.f);
+		Wait(Guide, 0.5f);
+		BS_TRUE("guide lisible", PaintFlaws(Guide, (Id == FString(TEXT("fantassin")) ? "hub_guide" : "hub_guide_autre")).IsEmpty());
+		Guide.Input(EBSMenuInput::Accept);
+		BS_TRUE("atelier lancé", Guide.HasEvent(TEXT("workshop")));
+	}
+	FBSMenuHubOverlay O(Slice());
+	O.Time = 3.f;
+	for (int32 I = 0; I < List.Num(); ++I)
+	{
+		FBSMenuHubLabel L;
+		L.Text = List[I].Title;
+		L.Tint = List[I].Color;
+		L.bInFront = true;
+		L.bInside = I == 0;
+		L.Distance = 8.f;
+		L.Anchor = {960.f + List[I].X * 60.f, 560.f + List[I].Z * 8.f};
+		O.Labels.Add(L);
+	}
+	FRecorder R;
+	O.Paint(R);
+	R.Save("hub_etiquettes");
+	BS_TRUE("étiquettes lisibles", Flaws(R).IsEmpty());
+	O.Workshop.Start(TEXT("fantassin"));
+	O.Workshop.Hit(TEXT("finisher"), 1.f);
+	O.Workshop.Hit(TEXT("dash"), 2.9f);
+	FRecorder R2;
+	O.Paint(R2);
+	R2.Save("hub_atelier");
+	BS_TRUE("atelier lisible", Flaws(R2).IsEmpty());
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusHubLayoutTest, "BestSlayer.Menus.Parvis")
+{
+	const FBSMenuHubDecor D = BSMenuHubLayout::Build();
+	BS_TRUE("décor construit", D.Faces.Num() > 5000);
+	BS_TRUE("lumières comptées", D.Lights.Num() >= 8 && D.Lights.Num() <= 16);
+	// Aucune face dégénérée (rouge à la construction du maillage) et rien d'invisible
+	int32 Flat = 0;
+	for (const FBSMenuHubFace& F : D.Faces)
+	{
+		const FVector U = F.B - F.A;
+		const FVector V = F.C - F.A;
+		const FVector N(U.Y * V.Z - U.Z * V.Y, U.Z * V.X - U.X * V.Z, U.X * V.Y - U.Y * V.X);
+		const FVector V2 = F.D - F.A;
+		const FVector N2(V.Y * V2.Z - V.Z * V2.Y, V.Z * V2.X - V.X * V2.Z, V.X * V2.Y - V.Y * V2.X);
+		Flat += FVector::DotProduct(N, N) < 1e-14 && FVector::DotProduct(N2, N2) < 1e-14 ? 1 : 0;
+	}
+	BS_EQ("faces plates", Flat, 0);
+	// Le départ, le mannequin et l'approche de chaque station restent libres de toute collision
+	const TArray<FBSMenuStation> List = BSMenuHub::Stations(BSMenusTestUtil::Slice(), TEXT("fantassin"));
+	for (const FBSMenuHubBlock& B : D.Blocks)
+	{
+		auto Inside = [&B](float X, float Z, float Margin)
+		{
+			return FMath::Abs(X - static_cast<float>(B.Center.X)) < static_cast<float>(B.Size.X) * 0.5f + Margin
+				&& FMath::Abs(Z - static_cast<float>(B.Center.Z)) < static_cast<float>(B.Size.Z) * 0.5f + Margin;
+		};
+		BS_FALSE("départ libre", Inside(BSMenuHub::SpawnX, BSMenuHub::SpawnZ, 1.f));
+		BS_FALSE("mannequin libre", Inside(BSMenuHub::DummyX, BSMenuHub::DummyZ, 1.2f));
+		for (const FBSMenuStation& S : List)
+		{
+			BS_FALSE("station accessible", Inside(S.X, S.Z, 0.45f));
+		}
+	}
+	BS_PASS;
+}
+
+#endif

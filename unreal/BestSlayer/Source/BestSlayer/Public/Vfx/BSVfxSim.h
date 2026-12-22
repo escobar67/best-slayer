@@ -1,0 +1,419 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Vfx/BSVfxTypes.h"
+
+class FBSVfxFlashGate;
+
+/** Nature d'une particule. Spark, Ember, Flare et Shard : lumière additive ; Dust : bouffée ; Chunk : débris solide. */
+enum class EBSVfxPart : uint8 { Spark, Ember, Flare, Dust, Chunk, Shard };
+
+/** Gerbe type (vfx.json > bursts, portée de `fx_bursts.gd`). Tailles et vitesses en cm. */
+struct BESTSLAYER_API FBSVfxBurst
+{
+	EBSVfxPart Kind = EBSVfxPart::Spark;
+	int32 Amount = 10;
+	float Life = 0.5f;
+	float Speed0 = 0.f, Speed1 = 0.f;
+	float Gravity = 0.f;
+	float SpreadDeg = 40.f;
+	float Size0 = 5.f, Size1 = 5.f;
+	float Damp = 0.f;
+	float Grow0 = 1.f, Grow1 = 1.f;
+	float Alpha = 1.f;
+};
+
+/** Variantes d'une gerbe au moment de l'émettre. */
+struct BESTSLAYER_API FBSVfxEmit
+{
+	int32 Count = 0;
+	float Speed = 1.f;
+	float Size = 1.f;
+	float Life = 1.f;
+	/** Opacité (bouffées) ou intensité (lumières). */
+	float Alpha = 1.f;
+	/** Naissance dispersée dans un disque de ce rayon (cm). */
+	float Radius = 0.f;
+	float DelayS = 0.f;
+};
+
+/** Langue de flamme en volume : base au sol, elle jaillit, culmine et se déchire. */
+struct BESTSLAYER_API FBSVfxTongue
+{
+	FVector Base = FVector::ZeroVector;
+	float HeightCm = 100.f;
+	float RadiusCm = 20.f;
+	/** Penchant du sommet, en part de la hauteur. */
+	FVector Lean = FVector::ZeroVector;
+	float Life = 0.5f;
+	float Energy = 2.f;
+	float DelayS = 0.f;
+	FBSVfxRamp Ramp;
+	/** Marque d'une alerte (identifiant de sa zone) ; 0 = effet ordinaire. Une alerte n'est jamais évincée par un effet ordinaire. */
+	int32 Omen = 0;
+	float Age = 0.f;
+	int32 Seed = 0;
+};
+
+/** Croissant d'énergie en volume (`fx_meshes.gd > crescent_volume`), balayé d'un bout à l'autre puis dissous par la queue. */
+struct BESTSLAYER_API FBSVfxBlade
+{
+	FVector Center = FVector::ZeroVector;
+	FVector Dir = FVector(1, 0, 0);
+	/** Rayon de départ et d'arrivée (front d'onde qui grandit) ; égaux = lame fixe. */
+	float R0 = 100.f, R1 = 100.f;
+	float HalfDeg = 50.f;
+	float WidthCm = 30.f;
+	float ThickCm = 15.f;
+	/** Sens du balayage ; 0 = les deux bouts en même temps (front). */
+	float Side = 1.f;
+	/** Roulis autour de Dir. */
+	float TiltDeg = 0.f;
+	float Life = 0.25f;
+	float Sweep = 0.3f;
+	float Energy = 2.f;
+	/** Course du centre vers Dir, atteinte en TravelS. */
+	float TravelCm = 0.f;
+	float TravelS = 0.2f;
+	float DelayS = 0.f;
+	FBSVfxRamp Ramp;
+	float Age = 0.f;
+	int32 Seed = 0;
+};
+
+/** Lance d'énergie dans un axe : la pointe court jusqu'au bout, la queue s'efface. */
+struct BESTSLAYER_API FBSVfxSpear
+{
+	FVector From = FVector::ZeroVector;
+	FVector Dir = FVector(1, 0, 0);
+	float LengthCm = 200.f;
+	float WidthCm = 30.f;
+	float Life = 0.3f;
+	float Sweep = 0.25f;
+	float Energy = 2.f;
+	float DelayS = 0.f;
+	FBSVfxRamp Ramp;
+	float Age = 0.f;
+	int32 Seed = 0;
+};
+
+/** Pointe qui jaillit du sol, tient, puis se rétracte (éclats de temps du Talon, améthystes de Brèche). */
+struct BESTSLAYER_API FBSVfxSpike
+{
+	FVector Base = FVector::ZeroVector;
+	FVector Dir = FVector(0, 0, 1);
+	float HeightCm = 100.f;
+	float WidthCm = 15.f;
+	float Rise = 0.08f;
+	float Hold = 0.15f;
+	float Fall = 0.13f;
+	float DelayS = 0.f;
+	float Energy = 2.f;
+	/** Pierre éclairée par la scène au lieu d'une lumière. */
+	bool bSolid = false;
+	FLinearColor Color = FLinearColor(1.f, 1.f, 1.f);
+	/** Marque d'une alerte (identifiant de sa zone) ; 0 = effet ordinaire. Une alerte n'est jamais évincée par un effet ordinaire. */
+	int32 Omen = 0;
+	float Age = 0.f;
+	int32 Seed = 0;
+};
+
+/** Lumière brève (énergie Godot ; l'acteur la convertit en candelas). */
+struct BESTSLAYER_API FBSVfxLight
+{
+	FVector At = FVector::ZeroVector;
+	FLinearColor Color = FLinearColor(1.f, 1.f, 1.f);
+	float Energy = 1.f;
+	float RangeCm = 400.f;
+	float Rise = 0.f;
+	float Life = 0.2f;
+	float DelayS = 0.f;
+	float Age = 0.f;
+	/** Énergie à cet instant : montée brève, puis chute douce. */
+	float Now() const;
+};
+
+/** Marque d'impact au sol : tache sombre irrégulière qui tient puis s'efface. */
+struct BESTSLAYER_API FBSVfxCrater
+{
+	int32 Id = 0;
+	FVector At = FVector::ZeroVector;
+	float RadiusCm = 100.f;
+	float YawDeg = 0.f;
+	float Life = 8.f;
+	float Alpha = 0.75f;
+	FLinearColor Color = FLinearColor(0.02f, 0.02f, 0.02f);
+	/** Chaleur qui rougeoie au cœur, puis s'éteint (0 = pierre froide). */
+	float Heat = 0.f;
+	float Age = 0.f;
+	/** Tient 60 % de sa vie, puis s'efface. */
+	float Opacity() const;
+};
+
+/** Matière d'une onde ou d'un impact de boss (feedback.json > boss_impacts > signatures). */
+struct BESTSLAYER_API FBSVfxSignature
+{
+	FLinearColor Stone, Rim, Ember, DebrisColor, Dust, Flash, Light;
+	float EmberEnergy = 3.5f;
+	float LightEnergy = 3.f;
+	float HeightMult = 1.f;
+	float Sparks = 0.f;
+	float Molten = 0.f;
+	/** Débris : debris, scrap, embers ou smoke. */
+	FString Debris = TEXT("debris");
+	FString Sound;
+};
+
+/** Onde de choc d'un boss : vague de dalles soulevées dont la largeur est EXACTEMENT la bande qui touche. */
+struct BESTSLAYER_API FBSVfxWave
+{
+	int32 Id = 0;
+	FVector Center = FVector::ZeroVector;
+	float R0 = 100.f, R1 = 1000.f;
+	float Dur = 1.f;
+	float WidthCm = 100.f;
+	float CrestCm = 50.f;
+	FBSVfxSignature Look;
+	float DebrisPerS = 60.f;
+	float DustPerS = 28.f;
+	float SparksPerS = 0.f;
+	float FadeOutS = 0.15f;
+	float Age = 0.f;
+	/** Temps depuis la retombée ; < 0 tant que l'onde court. */
+	float Retired = -1.f;
+	float DebrisDebt = 0.f, DustDebt = 0.f, SparkDebt = 0.f;
+	int32 Emitted = 0;
+	/** Densité au départ de l'onde : un effet lointain qui suit ne la change pas. */
+	float Density = 1.f;
+
+	float Radius() const;
+	/** Opacité et hauteur : naissance en 4 % de la course, retombée en FadeOutS. */
+	float Strength() const;
+	/** Hauteur relative du profil en travers (−1 = bord intérieur, 1 = front). */
+	static float Profile(float Across);
+};
+
+/** Couche d'une zone au sol (feedback.json > zones > kinds > <nature> > layers). */
+struct BESTSLAYER_API FBSVfxZoneLayer
+{
+	/** flame, ember, smoke, arc ou bubble. */
+	FString Mode;
+	float PerM2 = 1.f;
+	int32 Min = 1, Max = 8;
+	float Life0 = 1.f, Life1 = 1.f;
+	float Size0 = 1.f, Size1 = 1.f;
+	float Ring0 = 0.f, Ring1 = 1.f;
+	float Speed0 = 0.f, Speed1 = 0.f;
+	float SpreadDeg = 10.f;
+	float Gravity = 0.f;
+	float Damp = 0.f;
+	float Grow0 = 1.f, Grow1 = 1.f;
+	float Energy = 1.f;
+	float Alpha = 1.f;
+	float Tall = 1.5f;
+	float Up = 0.f;
+	bool bOnBurst = false;
+	FLinearColor Hot, Edge;
+
+	/** Nombre visé pour cette surface (m²), borné par Min et Max. */
+	int32 Amount(float AreaM2) const;
+};
+
+/** Nature d'une zone : feu, foudre ou acide. */
+struct BESTSLAYER_API FBSVfxZoneKind
+{
+	FLinearColor Color = FLinearColor(1.f, 0.4f, 0.05f);
+	FLinearColor Hot = FLinearColor(1.f, 0.8f, 0.3f);
+	float BirthS = 0.3f;
+	float DeathS = 0.8f;
+	float LightEnergy = 2.f;
+	float LightRangeMult = 2.f;
+	float LightHeightM = 0.7f;
+	float Flicker = 0.3f;
+	float FlickerHz = 9.f;
+	TArray<FBSVfxZoneLayer> Layers;
+};
+
+/** Zone vivante : disque (B = 0, rayon A) ou couloir (longueur A, largeur B, à partir de At vers Dir). */
+struct BESTSLAYER_API FBSVfxZone
+{
+	int32 Id = 0;
+	FBSVfxZoneKind Kind;
+	FVector At = FVector::ZeroVector;
+	FVector Dir = FVector(1, 0, 0);
+	float A = 100.f, B = 0.f;
+	/** Durée (s) ; < 0 = jusqu'à StopZone. */
+	float Duration = -1.f;
+	/** Temps que met la coulée pour gagner le bout du couloir. */
+	float FlowS = 0.f;
+	float Intensity = 1.f;
+	float Age = 0.f;
+	float Kick = 0.f;
+	float Density = 1.f;
+	TArray<float> Debt;
+
+	/** Présence 0 à 1 : naissance puis extinction (`fx_ground_zone.gd > envelope`). */
+	static float Envelope(float InAge, float InDuration, float Birth, float Death);
+	static float FlickerAt(float T);
+	float AreaM2() const;
+};
+
+/** Traîne lumineuse qui suit un point (clé stable). Non nourrie, elle finit sa course seule. */
+struct BESTSLAYER_API FBSVfxTrail
+{
+	struct FPoint { FVector At = FVector::ZeroVector; float Age = 0.f; };
+	int32 Key = 0;
+	TArray<FPoint> Points;
+	float RadiusCm = 15.f;
+	float Life = 0.25f;
+	float Energy = 1.f;
+	FBSVfxRamp Ramp;
+	bool bFed = false;
+};
+
+/** Éclats de temps en orbite autour de l'ancre de Demain-9. */
+struct BESTSLAYER_API FBSVfxAnchor
+{
+	int32 Id = 0;
+	FVector At = FVector::ZeroVector;
+	float Age = 0.f;
+	FLinearColor Color;
+};
+
+/** Deux aiguilles d'horloge au-dessus d'une cible marquée. */
+struct BESTSLAYER_API FBSVfxClock
+{
+	FVector At = FVector::ZeroVector;
+	float Life = 0.7f;
+	float Age = 0.f;
+	FLinearColor Color;
+};
+
+/** Plafonds et échelles (vfx.json > budget). */
+struct BESTSLAYER_API FBSVfxBudget
+{
+	int32 Particles = 900;
+	int32 Tongues = 72;
+	int32 Blades = 28;
+	int32 Spears = 28;
+	int32 Spikes = 48;
+	int32 Craters = 6;
+	int32 Lights = 6;
+	float EnergyRef = 4.f;
+};
+
+/**
+ * Simulation de tous les effets du module Vfx/, sans moteur : les recettes (BSVfxRecipes) y ajoutent des pièces,
+ * ABSVfxWorld l'avance et affiche les trois couches. Rien ici ne touche au jeu ni à son hasard.
+ */
+class BESTSLAYER_API FBSVfxSim
+{
+public:
+	FBSVfxBudget Budget;
+	/** Part des particules gardée (budget de lisibilité, distance) ; éclats, lames et zones ne sont jamais coupés. */
+	float Density = 1.f;
+	/** Limite de flashs (mode photosensible), demandée au premier éclat de l'effet et gardée jusqu'à sa fin ; nul = aucune. */
+	FBSVfxFlashGate* FlashGate = nullptr;
+	/** Ouvre un nouvel effet : le prochain éclat demandera son accord à NowS. */
+	void OpenFlash(double NowS) { FlashNowS = NowS; bFlashAsked = false; }
+	/** Sol sous l'effet en cours (cm) : les débris y rebondissent. */
+	float FloorZ = -1.0e6f;
+
+	void Burst(const FBSVfxBurst& Preset, const FBSVfxEmit& Emit, const FVector& At, const FVector& Dir, const FLinearColor& Color);
+	/** Éclats de temps : ils jaillissent en 0,07 s, se figent HangS, puis se rétractent. */
+	void TimeShards(const FVector& At, int32 Count, float SpeedM, float HangS, const FLinearColor& Color);
+	void Add(const FBSVfxTongue& T);
+	void Add(const FBSVfxBlade& B);
+	void Add(const FBSVfxSpear& S);
+	void Add(const FBSVfxSpike& S);
+	void Add(const FBSVfxLight& L);
+	void Add(const FBSVfxCrater& C);
+	void Add(const FBSVfxClock& C);
+	void StartWave(const FBSVfxWave& W);
+	/** L'onde s'arrête : elle retombe en poussière. */
+	void EndWave(int32 Id);
+	void StartZone(const FBSVfxZone& Z);
+	void MoveZone(int32 Id, const FVector& At, float RadiusCm);
+	/** Pulsation : gerbe des couches « on_burst » et sursaut de lumière. */
+	void KickZone(int32 Id);
+	void StopZone(int32 Id);
+	/** Éteint en 0,1 s les marques d'alerte de cette zone. */
+	void EndOmen(int32 Id);
+	void SetAnchor(int32 Id, const FVector& At, const FLinearColor& Color);
+	bool ClearAnchor(int32 Id, FVector& OutAt);
+	/** Avance la traîne Key jusqu'à At ; à appeler à chaque image tant que l'objet vole. */
+	void FeedTrail(int32 Key, const FVector& At, float RadiusCm, float LifeS, float Energy, const FBSVfxRamp& Ramp);
+	/** Lame tenue une seule image (croissants de Sévère, bouclier de Brèche) : dessinée telle quelle, sans vie propre. */
+	void Hold(const FBSVfxBlade& B);
+
+	/** Vide les pièces tenues : à appeler avant de nourrir l'image. */
+	void BeginFrame() { Held.Reset(); }
+	void Step(float Dt);
+	/** Tout s'arrête (changement de partie). */
+	void Clear();
+
+	/** Glow : additif ; Dust : bouffées triées de loin en près ; Solid : pierre et métal éclairés. */
+	void Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const;
+
+	bool IsEmpty() const;
+	int32 Count(EBSVfxPart Kind) const;
+	const TArray<FBSVfxLight>& GetLights() const { return Lights; }
+	/** Lumières continues des zones de cette image, à la suite des lumières brèves. */
+	void ZoneLights(TArray<FBSVfxLight>& Out) const;
+	const TArray<FBSVfxCrater>& GetCraters() const { return Craters; }
+	const TArray<FBSVfxWave>& GetWaves() const { return Waves; }
+	const TArray<FBSVfxZone>& GetZones() const { return Zones; }
+	const TArray<FBSVfxTongue>& GetTongues() const { return Tongues; }
+	const TArray<FBSVfxBlade>& GetBlades() const { return Blades; }
+	const TArray<FBSVfxSpear>& GetSpears() const { return Spears; }
+	const TArray<FBSVfxSpike>& GetSpikes() const { return Spikes; }
+	const TArray<FBSVfxTrail>& GetTrails() const { return Trails; }
+	const TArray<FBSVfxAnchor>& GetAnchors() const { return Anchors; }
+
+private:
+	float TakeFlash();
+	double FlashNowS = 0.0;
+	float FlashScale = 1.f;
+	bool bFlashAsked = false;
+
+	struct FParticle
+	{
+		EBSVfxPart Kind = EBSVfxPart::Spark;
+		FVector Pos = FVector::ZeroVector;
+		FVector Vel = FVector::ZeroVector;
+		float Age = 0.f, Life = 1.f, Size = 5.f, Gravity = 0.f, Damp = 0.f, Grow0 = 1.f, Grow1 = 1.f, Alpha = 1.f, Floor = -1.0e6f;
+		float Spin = 0.f, SpinRate = 0.f;
+		/** Shard : durée de l'élan avant l'arrêt net. */
+		float Dash = 0.f;
+		int32 Seed = 0;
+		FLinearColor Color;
+	};
+
+	void EmitWave(FBSVfxWave& W, float Dt);
+	void EmitZone(FBSVfxZone& Z, float Dt);
+	void AddParticle(const FParticle& P);
+	float Alpha(float Energy, float Fade) const;
+
+	void BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const;
+	void BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfxMesh& Glow) const;
+	void BuildBlade(const FBSVfxBlade& B, bool bHeld, FBSVfxMesh& Glow) const;
+	void BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMesh& Glow) const;
+	void BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
+	void BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
+	void BuildTrail(const FBSVfxTrail& T, const FVector& Camera, FBSVfxMesh& Glow) const;
+
+	TArray<FParticle> Particles;
+	TArray<FBSVfxTongue> Tongues;
+	TArray<FBSVfxBlade> Blades;
+	TArray<FBSVfxBlade> Held;
+	TArray<FBSVfxSpear> Spears;
+	TArray<FBSVfxSpike> Spikes;
+	TArray<FBSVfxLight> Lights;
+	TArray<FBSVfxCrater> Craters;
+	TArray<FBSVfxWave> Waves;
+	TArray<FBSVfxZone> Zones;
+	TArray<FBSVfxTrail> Trails;
+	TArray<FBSVfxAnchor> Anchors;
+	TArray<FBSVfxClock> Clocks;
+	int32 Serial = 0;
+};

@@ -1,0 +1,4 @@
+// Faux en-tête Unreal (vérification au cloud) : voir README.md
+#pragma once
+#include "Components/LightComponentBase.h"
+class ULightComponent : public ULightComponentBase { public: static UClass* StaticClass(); float Temperature; uint8 bUseTemperature : 1; float MaxDrawDistance, MaxDistanceFadeRange, ContactShadowLength, SpecularScale, ShadowBias; uint8 CastTranslucentShadows : 1; uint8 bEnableLightShaftBloom : 1; FLightingChannels LightingChannels; void SetIntensity(float); void SetLightColor(FLinearColor, bool = true); void SetLightFColor(FColor); void SetTemperature(float); void SetUseTemperature(bool); void SetIndirectLightingIntensity(float); void SetVolumetricScatteringIntensity(float); void SetSpecularScale(float); void SetLightingChannels(bool, bool, bool); void SetShadowBias(float); void SetAffectTranslucentLighting(bool); void SetBloomScale(float); };

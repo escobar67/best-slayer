@@ -1,0 +1,322 @@
+#include "Presentation/BSCombatFxSim.h"
+
+namespace BSCombatFxDetail
+{
+	FLinearColor Fade(const FLinearColor& C, float A)
+	{
+		return FLinearColor(C.R, C.G, C.B, FMath::Clamp(A, 0.f, 1.f));
+	}
+
+	FLinearColor Hot(const FLinearColor& C, float White)
+	{
+		return FLinearColor(FMath::Lerp(C.R, 1.f, White), FMath::Lerp(C.G, 1.f, White), FMath::Lerp(C.B, 1.f, White), C.A);
+	}
+}
+
+void FBSFxMesh::Reset()
+{
+	Vertices.Reset();
+	Triangles.Reset();
+	Colors.Reset();
+}
+
+void FBSFxMesh::Tri(const FVector& A, const FVector& B, const FVector& C, const FLinearColor& Ca, const FLinearColor& Cb, const FLinearColor& Cc)
+{
+	const int32 I = Vertices.Num();
+	Vertices.Add(A);
+	Vertices.Add(B);
+	Vertices.Add(C);
+	Triangles.Add(I);
+	Triangles.Add(I + 1);
+	Triangles.Add(I + 2);
+	Colors.Add(Ca);
+	Colors.Add(Cb);
+	Colors.Add(Cc);
+}
+
+float FBSCombatFxSim::Hash(int32 I, int32 K) const
+{
+	const float V = FMath::Sin(static_cast<float>((Burst % 512) * 131 + I * 17 + K * 7)) * 4375.5453f;
+	return V - static_cast<float>(FMath::FloorToInt(V));
+}
+
+void FBSCombatFxSim::AddSparks(const FVector& At, const FVector& Dir, float SpreadDeg, int32 Count, float SpeedCmS, float LifeS, const FLinearColor& Color)
+{
+	++Burst;
+	const FVector Axis = Dir.IsNearlyZero() ? FVector(0, 0, 1) : Dir.GetSafeNormal();
+	const FVector Ref = FMath::Abs(Axis.Z) > 0.9 ? FVector(1, 0, 0) : FVector(0, 0, 1);
+	const FVector U = FVector::CrossProduct(Axis, Ref).GetSafeNormal();
+	const FVector V = FVector::CrossProduct(Axis, U);
+	const float MinCos = FMath::Cos(FMath::DegreesToRadians(FMath::Clamp(SpreadDeg, 0.f, 180.f)));
+	for (int32 I = 0; I < Count && Sparks.Num() < MaxSparks; ++I)
+	{
+		const float C = FMath::Lerp(MinCos, 1.f, Hash(I, 0));
+		const float S = FMath::Sqrt(FMath::Max(1.f - C * C, 0.f));
+		const float Phi = 2.f * PI * Hash(I, 1);
+		const FVector D = Axis * C + (U * FMath::Cos(Phi) + V * FMath::Sin(Phi)) * S;
+		FSpark Spark;
+		Spark.Pos = At;
+		Spark.Vel = D * (SpeedCmS * FMath::Lerp(0.45f, 1.f, Hash(I, 2)));
+		Spark.Age = 0.f;
+		Spark.Life = LifeS * FMath::Lerp(0.6f, 1.f, Hash(I, 3));
+		Spark.Color = Color;
+		Sparks.Add(Spark);
+	}
+}
+
+void FBSCombatFxSim::AddImpact(const FBSCombatFxConfig& Cfg, const FBSImpactTier& Tier, bool bHeavy, const FVector& At, const FVector& Dir, const FLinearColor& Color)
+{
+	const FVector Flat = FVector(Dir.X, Dir.Y, 0.0).GetSafeNormal();
+	AddSparks(At, Flat + FVector(0, 0, 0.45), bHeavy ? Cfg.SpreadHeavyDeg : Cfg.SpreadLightDeg, Tier.Sparks,
+		Cfg.SparkSpeedMS * Tier.SparkSpeed * 100.f, Cfg.SparkLifeS, Color);
+	FFlash F;
+	F.Pos = At;
+	F.Dir = Flat;
+	F.Age = 0.f;
+	F.Life = FMath::Max(Cfg.FlareLifeS, 0.02f);
+	F.Color = BSCombatFxDetail::Hot(Color, Cfg.FlareWhite);
+	if (Flashes.Num() < MaxFlashes)
+	{
+		F.SizeCm = Tier.FlareM * 50.f;
+		F.Spin = Hash(0, 5) * PI;
+		F.bCut = false;
+		Flashes.Add(F);
+	}
+	if (Tier.Cut > 0.f && Flashes.Num() < MaxFlashes)
+	{
+		F.SizeCm = Cfg.CutSizeM * Tier.Cut * 100.f;
+		F.Spin = Burst % 2 == 0 ? 0.35f : -0.35f;
+		F.Life *= 1.7f;
+		F.bCut = true;
+		Flashes.Add(F);
+	}
+}
+
+void FBSCombatFxSim::AddArc(const FVector& Center, const FVector& Dir, float RadiusCm, float HalfAngleDeg, float Side, float TiltDeg, float WidthCm, float LifeS, const FLinearColor& Color)
+{
+	if (RadiusCm <= 0.f || LifeS <= 0.f)
+	{
+		return;
+	}
+	if (Arcs.Num() >= MaxArcs)
+	{
+		Arcs.RemoveAt(0);
+	}
+	FArc A;
+	A.Center = Center;
+	A.Dir = FVector(Dir.X, Dir.Y, 0.0).GetSafeNormal();
+	A.Radius = RadiusCm;
+	A.HalfDeg = HalfAngleDeg;
+	A.Side = Side >= 0.f ? 1.f : -1.f;
+	A.TiltDeg = TiltDeg;
+	A.Width = WidthCm;
+	A.Age = 0.f;
+	A.Life = LifeS;
+	A.Color = Color;
+	Arcs.Add(A);
+}
+
+void FBSCombatFxSim::Step(float Dt)
+{
+	// Constantes de `impact_sparks.gd` : gravité 16 m/s², traînée 3,5 /s
+	const float Damp = FMath::Exp(-3.5f * Dt);
+	for (int32 I = Sparks.Num() - 1; I >= 0; --I)
+	{
+		FSpark& S = Sparks[I];
+		S.Age += Dt;
+		if (S.Age >= S.Life)
+		{
+			Sparks.RemoveAtSwap(I);
+			continue;
+		}
+		S.Vel = S.Vel * Damp;
+		S.Vel.Z -= 1600.f * Dt;
+		S.Pos += S.Vel * Dt;
+	}
+	for (int32 I = Flashes.Num() - 1; I >= 0; --I)
+	{
+		Flashes[I].Age += Dt;
+		if (Flashes[I].Age >= Flashes[I].Life)
+		{
+			Flashes.RemoveAt(I);
+		}
+	}
+	for (int32 I = Arcs.Num() - 1; I >= 0; --I)
+	{
+		Arcs[I].Age += Dt;
+		if (Arcs[I].Age >= Arcs[I].Life)
+		{
+			Arcs.RemoveAt(I);
+		}
+	}
+}
+
+void FBSCombatFxSim::Build(const FVector& CameraLocation, FBSFxMesh& Out) const
+{
+	using namespace BSCombatFxDetail;
+	Out.Reset();
+	for (const FSpark& S : Sparks)
+	{
+		const float Speed = static_cast<float>(S.Vel.Size());
+		if (Speed < 1.f)
+		{
+			continue;
+		}
+		const float T = S.Age / S.Life;
+		const FVector Along = S.Vel / Speed;
+		const FVector View = (S.Pos - CameraLocation).GetSafeNormal();
+		const FVector Side = FVector::CrossProduct(Along, View).GetSafeNormal() * (3.f * (1.f - T * 0.6f));
+		const FVector Tail = S.Pos - Along * FMath::Clamp(Speed * 0.05f, 10.f, 70.f);
+		const FLinearColor Head = Fade(Hot(S.Color, FMath::Clamp(1.f - T * 1.6f, 0.f, 1.f)), 1.f - T);
+		Out.Tri(S.Pos - Side, S.Pos + Side, Tail, Head, Head, Fade(S.Color, 0.f));
+	}
+	for (const FFlash& F : Flashes)
+	{
+		const float T = F.Age / F.Life;
+		const FVector View = (F.Pos - CameraLocation).GetSafeNormal();
+		const FVector Right = FVector::CrossProduct(FVector(0, 0, 1), View).GetSafeNormal();
+		const FVector Up = FVector::CrossProduct(View, Right);
+		const float A = FMath::Square(1.f - T);
+		const FLinearColor Core = Fade(Hot(F.Color, 0.6f), A);
+		const FLinearColor Edge = Fade(F.Color, 0.f);
+		const int32 Rays = F.bCut ? 2 : 8;
+		for (int32 R = 0; R < Rays; ++R)
+		{
+			// Étoile : huit rayons pointus, longs et courts en alternance ; entaille : un trait en diagonale
+			const float Angle = F.Spin + 2.f * PI * R / Rays;
+			const float Long = F.bCut ? 0.5f : (R % 2 == 0 ? 1.f : 0.45f);
+			const FVector D = Right * FMath::Cos(Angle) + Up * FMath::Sin(Angle);
+			const FVector P = Up * FMath::Cos(Angle) - Right * FMath::Sin(Angle);
+			const float Half = F.SizeCm * (F.bCut ? 0.05f : 0.09f) * (1.f - T * 0.7f);
+			Out.Tri(F.Pos - P * Half, F.Pos + P * Half, F.Pos + D * (F.SizeCm * Long * (0.6f + 0.4f * FMath::Sqrt(T))), Core, Core, Edge);
+		}
+	}
+	for (const FArc& Arc : Arcs)
+	{
+		// Croissant de `sword_arc.gd` : bord d'attaque épais et clair, queue qui s'efface en premier
+		const float L = Arc.Age / Arc.Life;
+		constexpr int32 N = ArcSegments;
+		constexpr int32 Rows = ArcRows;
+		static const float RowAt[Rows] = {0.f, 0.08f, 0.2f, 0.45f, 1.f};
+		static const float RowAlpha[Rows] = {0.f, 1.f, 0.85f, 0.45f, 0.f};
+		const FVector Fwd = Arc.Dir;
+		const FVector RightFlat(-Fwd.Y, Fwd.X, 0.0);
+		const float Tilt = FMath::DegreesToRadians(Arc.TiltDeg);
+		const FVector Lat = RightFlat * FMath::Cos(Tilt) + FVector(0, 0, 1) * FMath::Sin(Tilt);
+		const FVector Normal = FVector::CrossProduct(Fwd, Lat).GetSafeNormal();
+		const float Radius = Arc.Radius * (1.f + 0.12f * L);
+		auto Point = [&](int32 I, int32 R, FVector& P, FLinearColor& C)
+		{
+			const float T = static_cast<float>(I) / N;
+			const float A = FMath::DegreesToRadians(FMath::Lerp(Arc.HalfDeg, -Arc.HalfDeg, T)) * Arc.Side;
+			const FVector D = Fwd * FMath::Cos(A) + Lat * FMath::Sin(A);
+			const float W = Arc.Width * (0.3f + 0.7f * T);
+			P = Arc.Center + D * FMath::Max(Radius - W * RowAt[R], 10.f);
+			const float Dissolve = FMath::Clamp((T - L * 1.1f) / 0.3f + 1.f - L, 0.f, 1.f);
+			C = Fade(R == 1 ? Hot(Arc.Color, 0.7f) : Arc.Color, RowAlpha[R] * (0.2f + 0.8f * T * T) * Dissolve);
+		};
+		for (int32 I = 0; I < N; ++I)
+		{
+			for (int32 R = 0; R + 1 < Rows; ++R)
+			{
+				FVector P[4];
+				FLinearColor C[4];
+				Point(I, R, P[0], C[0]);
+				Point(I + 1, R, P[1], C[1]);
+				Point(I + 1, R + 1, P[2], C[2]);
+				Point(I, R + 1, P[3], C[3]);
+				Out.Tri(P[0], P[1], P[2], C[0], C[1], C[2]);
+				Out.Tri(P[0], P[2], P[3], C[0], C[2], C[3]);
+			}
+			// Voile dressé sur le fil : vue de dos, la trace à plat seule se réduirait à un trait
+			FVector A0, A1;
+			FLinearColor C0, C1;
+			Point(I, 1, A0, C0);
+			Point(I + 1, 1, A1, C1);
+			C0.A *= 0.35f;
+			C1.A *= 0.35f;
+			const FVector Rise = Normal * (Arc.Width * 0.62f);
+			const FLinearColor Zero = Fade(Arc.Color, 0.f);
+			Out.Tri(A0, A1, A1 + Rise, C0, C1, Zero);
+			Out.Tri(A0, A1 + Rise, A0 + Rise, C0, Zero, Zero);
+		}
+	}
+}
+
+void FBSFxMesh::Pad(int32 Capacity, const FVector& At)
+{
+	const FVector P = Vertices.Num() > 0 ? Vertices.Last() : At;
+	while (Vertices.Num() < Capacity)
+	{
+		Triangles.Add(Vertices.Num());
+		Vertices.Add(P);
+		Colors.Add(FLinearColor(0.f, 0.f, 0.f, 0.f));
+	}
+}
+
+int32 FBSDamageNumbers::Add(int32 TargetId, float NowS, float Amount, bool bCrit, const FVector& At)
+{
+	for (FBSDamageNumber& N : Items)
+	{
+		const bool bOpen = NowS - N.LastS < Cfg.MergeWindowS || NowS - N.FirstS < Cfg.StackMergeS;
+		if (N.TargetId == TargetId && bOpen && (Cfg.MergeMaxS <= 0.f || NowS - N.FirstS < Cfg.MergeMaxS))
+		{
+			N.Total += Amount;
+			++N.Hits;
+			N.LastS = NowS;
+			N.bCrit = N.bCrit || bCrit;
+			N.At = At;
+			return FMath::RoundToInt(N.Total);
+		}
+	}
+	if (Cfg.MaxOnScreen > 0 && Items.Num() >= Cfg.MaxOnScreen)
+	{
+		int32 Smallest = 0;
+		for (int32 I = 1; I < Items.Num(); ++I)
+		{
+			if (Items[I].Total < Items[Smallest].Total)
+			{
+				Smallest = I;
+			}
+		}
+		if (Amount <= Items[Smallest].Total)
+		{
+			return 0; // à égalité, l'ancien reste (`damage_number_model.gd > cap_slot`)
+		}
+		Items.RemoveAt(Smallest);
+	}
+	FBSDamageNumber N;
+	N.TargetId = TargetId;
+	N.Total = Amount;
+	N.Hits = 1;
+	N.FirstS = N.LastS = NowS;
+	N.bCrit = bCrit;
+	N.At = At;
+	// Un chiffre sur deux de chaque côté : deux cibles voisines ne se recouvrent pas
+	N.Side = Born++ % 2 == 0 ? 1.f : -1.f;
+	Items.Add(N);
+	return FMath::RoundToInt(Amount);
+}
+
+void FBSDamageNumbers::Prune(float NowS)
+{
+	const FBSDamageNumberConfig C = Cfg;
+	Items.RemoveAll([&C, NowS](const FBSDamageNumber& N) { return NowS - N.LastS >= (N.bCrit ? C.CritLifeS : C.LifeS); });
+}
+
+FBSDamageNumberLook FBSDamageNumbers::Look(const FBSDamageNumber& N, float NowS) const
+{
+	FBSDamageNumberLook L;
+	const float Life = FMath::Max(N.bCrit ? Cfg.CritLifeS : Cfg.LifeS, 0.01f);
+	const float T = FMath::Clamp((NowS - N.LastS) / Life, 0.f, 1.f);
+	const float Grow = FMath::Min(1.f + Cfg.GrowPerHit * static_cast<float>(N.Hits - 1), Cfg.GrowMax);
+	const float Want = (N.bCrit ? Cfg.CritFontPx : Cfg.FontPx) * Grow;
+	L.SizePx = Cfg.MaxHeightPx > 0.f ? FMath::Min(Want, Cfg.MaxHeightPx) : Want;
+	// Le chiffre claque à chaque coup ajouté, puis se pose
+	const float From = N.bCrit ? Cfg.CritPopFrom : 1.f + (Cfg.CritPopFrom - 1.f) * 0.4f;
+	const float P = Cfg.CritPopS > 0.f ? FMath::Clamp((NowS - N.LastS) / Cfg.CritPopS, 0.f, 1.f) : 1.f;
+	L.Pop = 1.f + (From - 1.f) * FMath::Square(1.f - P);
+	L.RiseCm = Cfg.RiseM * 100.f * (1.f - FMath::Square(1.f - T));
+	L.Alpha = FMath::Clamp((1.f - T) / 0.35f, 0.f, 1.f);
+	return L;
+}

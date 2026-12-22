@@ -1,0 +1,15 @@
+# Module heros_commun (BestSlayer.HeroCommon.*) : base commune des héros du roster (Hero/Common/), écrite par le fil
+# Sévère, reprise par Demain-9 et Brèche. Fixture : heros_commun.fixture.sh (JSON des héros aplatis).
+# Dépendances : combat du Fantassin (non-régression croisée de FBSHeroBody::ReceiveHit).
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSAttackRunner.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSFeedbackModels.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Combat/BSHeroCombat.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Hero/Common/BSHeroBody.cpp
+Private/Hero/Common/BSUltimateGauge.cpp
+Private/Hero/Common/BSKitBolts.cpp
+Private/Tests/BSHeroCommonTest.cpp

@@ -1,0 +1,562 @@
+#include "Match/BSMatchHeroRig.h"
+
+#include "Audio/BSAudioSubsystem.h"
+#include "BestSlayer.h"
+#include "Bosses/BSBossBase.h"
+#include "Camera/CameraComponent.h"
+#include "Combat/BSHeroCombatComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/PrimitiveComponent.h"
+#include "Data/BSGameDataSubsystem.h"
+#include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Hero/Breche/BSBrecheComponent.h"
+#include "Hero/Demain9/BSDemain9KitComponent.h"
+#include "Hero/Severe/BSSevereKitComponent.h"
+#include "Match/BSMatchHeroes.h"
+#include "Presentation/BSPresentationData.h"
+#include "Progression/BSItemCatalog.h"
+
+UBSMatchHeroRig::UBSMatchHeroRig()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	// Après le kit (secousse et coup de caméra de l'image) et le mouvement
+	PrimaryComponentTick.TickGroup = TG_PostPhysics;
+}
+
+UBSMatchHeroRig* UBSMatchHeroRig::Build(ACharacter& Hero, FName InHeroId, bool bWithCamera)
+{
+	UBSMatchHeroRig* Rig = Hero.CreateDefaultSubobject<UBSMatchHeroRig>(TEXT("MatchRig"));
+	Rig->HeroId = InHeroId;
+	Rig->bOwnsCamera = bWithCamera;
+	if (bWithCamera)
+	{
+		USpringArmComponent* NewArm = Hero.CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
+		NewArm->SetupAttachment(Hero.GetRootComponent());
+		NewArm->bUsePawnControlRotation = true;
+		NewArm->bDoCollisionTest = true;
+		NewArm->bEnableCameraLag = false;
+		NewArm->ProbeChannel = ECC_Camera;
+		UCameraComponent* NewEye = Hero.CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+		NewEye->SetupAttachment(NewArm, USpringArmComponent::SocketName);
+		NewEye->bUsePawnControlRotation = false;
+		Hero.bUseControllerRotationYaw = false;
+		Hero.bUseControllerRotationPitch = false;
+		Hero.bUseControllerRotationRoll = false;
+	}
+	return Rig;
+}
+
+UBSMatchHeroRig* UBSMatchHeroRig::Of(const AActor* Actor)
+{
+	return Actor ? Actor->FindComponentByClass<UBSMatchHeroRig>() : nullptr;
+}
+
+void UBSMatchHeroRig::BeginPlay()
+{
+	Super::BeginPlay();
+	ACharacter* Hero = Cast<ACharacter>(GetOwner());
+	Body = Hero;
+	if (!Hero)
+	{
+		return;
+	}
+	Severe = Hero->FindComponentByClass<UBSSevereKitComponent>();
+	Demain9 = Hero->FindComponentByClass<UBSDemain9KitComponent>();
+	Breche = Hero->FindComponentByClass<UBSBrecheComponent>();
+	Fantassin = Hero->FindComponentByClass<UBSHeroCombatComponent>();
+	if (UBSSevereKitComponent* K = Severe.Get()) 
+	{
+		K->OnRosterHitBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleRosterHit);
+		K->OnSevereEventBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleSevereEvent);
+		K->OnHeroHurtBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleHurt);
+	}
+	if (UBSDemain9KitComponent* K = Demain9.Get()) 
+	{
+		K->OnDemain9HitBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleDemain9Hit);
+		K->OnDemain9EventBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleDemain9Event);
+		K->OnHeroHurtBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleHurt);
+	}
+	if (UBSBrecheComponent* K = Breche.Get()) 
+	{
+		K->OnHitLanded.AddUObject(this, &UBSMatchHeroRig::HandleBrecheHit);
+		K->OnBrecheEvent.AddUObject(this, &UBSMatchHeroRig::HandleBrecheEvent);
+		K->OnHeroHurtBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleBrecheHurt);
+	}
+	if (UBSHeroCombatComponent* K = Fantassin.Get()) 
+	{
+		K->OnHitLanded.AddUObject(this, &UBSMatchHeroRig::HandleFantassinHit);
+		K->OnHeroHurtBP.AddUniqueDynamic(this, &UBSMatchHeroRig::HandleHurt);
+	}
+
+	const UGameInstance* Game = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	if (const UBSGameDataSubsystem* Data = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr)
+	{
+		CameraData = Data->GetData().Camera;
+	}
+	if (!bOwnsCamera)
+	{
+		return;
+	}
+	Arm = Hero->FindComponentByClass<USpringArmComponent>();
+	Eye = Hero->FindComponentByClass<UCameraComponent>();
+	if (USpringArmComponent* A = Arm.Get())
+	{
+		const float HalfHeight = Hero->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+		A->SetRelativeLocation(FVector(0.f, 0.f, CameraData.PivotHeight * 100.f - HalfHeight));
+		A->TargetArmLength = CameraData.Distance * 100.f;
+		A->SocketOffset = FVector(0.f, CameraData.ShoulderOffset * 100.f, 0.f);
+		A->ProbeSize = FMath::Max(CameraData.ProbeRadius * 100.f, 5.f);
+	}
+	// Le pion est possédé avant BeginPlay : caméra dans son dos, au tangage des données
+	if (AController* C = Hero->GetController())
+	{
+		C->SetControlRotation(FRotator(CameraData.PitchDeg, Hero->GetActorRotation().Yaw, 0.f));
+	}
+}
+
+void UBSMatchHeroRig::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UBSBrecheComponent* K = Breche.Get()) { K->OnHitLanded.RemoveAll(this); K->OnBrecheEvent.RemoveAll(this); }
+	if (UBSHeroCombatComponent* K = Fantassin.Get()) { K->OnHitLanded.RemoveAll(this); }
+	Super::EndPlay(EndPlayReason);
+}
+
+template <typename TFn>
+void UBSMatchHeroRig::WithKit(TFn&& Fn) const
+{
+	if (UBSSevereKitComponent* S = Severe.Get()) { Fn(*S); }
+	else if (UBSDemain9KitComponent* D = Demain9.Get()) { Fn(*D); }
+	else if (UBSBrecheComponent* B = Breche.Get()) { Fn(*B); }
+	else if (UBSHeroCombatComponent* F = Fantassin.Get()) { Fn(*F); }
+}
+
+// --- Entrées --------------------------------------------------------------------------------------------------------
+
+void UBSMatchHeroRig::PressAttack()
+{
+	if (!bInputLocked) { WithKit([](auto& K) { K.PressAttack(); }); }
+}
+
+void UBSMatchHeroRig::PressDash()
+{
+	if (!bInputLocked) { WithKit([](auto& K) { K.PressDash(); }); }
+}
+
+void UBSMatchHeroRig::PressJump()
+{
+	if (!bInputLocked) { WithKit([](auto& K) { K.PressJump(); }); }
+}
+
+void UBSMatchHeroRig::SetAttackHeld(bool bHeld)
+{
+	const bool bOn = bHeld && !bInputLocked;
+	if (UBSSevereKitComponent* S = Severe.Get()) { S->SetAttackHeld(bOn); }
+	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->SetAttackHeld(bOn); }
+	if (UBSBrecheComponent* B = Breche.Get()) { B->SetAttackHeld(bOn); }
+}
+
+void UBSMatchHeroRig::PressSkill()
+{
+	if (bInputLocked) { return; }
+	if (UBSSevereKitComponent* S = Severe.Get()) { S->PressSkill(); }
+	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->PressSkill(); }
+	if (UBSBrecheComponent* B = Breche.Get()) { B->PressSkill(); }
+}
+
+void UBSMatchHeroRig::PressUltimate()
+{
+	if (bInputLocked) { return; }
+	if (UBSSevereKitComponent* S = Severe.Get()) { S->PressUltimate(); }
+	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->PressUltimate(); }
+	if (UBSBrecheComponent* B = Breche.Get()) { B->PressUltimate(); }
+}
+
+void UBSMatchHeroRig::SetMove(const FVector& WorldDir)
+{
+	const FVector Dir = bInputLocked ? FVector::ZeroVector : WorldDir;
+	WithKit([&Dir](auto& K) { K.SetMoveInput(Dir); });
+}
+
+void UBSMatchHeroRig::SetAim(float YawDeg, float PitchDeg)
+{
+	if (!bInputLocked)
+	{
+		WithKit([YawDeg, PitchDeg](auto& K) { K.SetAimYaw(YawDeg); K.SetAimPitch(PitchDeg); });
+	}
+}
+
+void UBSMatchHeroRig::SetInputLocked(bool bLocked)
+{
+	bInputLocked = bLocked;
+	if (bLocked)
+	{
+		SetMove(FVector::ZeroVector);
+		SetAttackHeld(false);
+	}
+}
+
+// --- Lecture --------------------------------------------------------------------------------------------------------
+
+bool UBSMatchHeroRig::IsReady() const
+{
+	bool bOut = false;
+	WithKit([&bOut](const auto& K) { bOut = K.IsConfigured(); });
+	return bOut;
+}
+
+bool UBSMatchHeroRig::IsDead() const
+{
+	bool bOut = false;
+	WithKit([&bOut](const auto& K) { bOut = K.IsConfigured() && K.IsDead(); });
+	return bOut;
+}
+
+float UBSMatchHeroRig::GetHealth() const
+{
+	float Out = 0.f;
+	WithKit([&Out](const auto& K) { Out = K.GetHealth(); });
+	return Out;
+}
+
+float UBSMatchHeroRig::GetMaxHealth() const
+{
+	float Out = 0.f;
+	WithKit([&Out](const auto& K) { Out = K.GetMaxHealth(); });
+	return Out;
+}
+
+float UBSMatchHeroRig::GetDashCooldown() const
+{
+	if (const UBSSevereKitComponent* S = Severe.Get()) { return S->GetKit().GetBody().GetDash().CooldownRatio(); }
+	if (const UBSDemain9KitComponent* D = Demain9.Get()) { return D->GetDashCooldownRatio(); }
+	if (const UBSBrecheComponent* B = Breche.Get()) { return B->GetDashCooldownRatio(); }
+	if (const UBSHeroCombatComponent* F = Fantassin.Get()) { return F->GetDashCooldownRatio(); }
+	return -1.f;
+}
+
+float UBSMatchHeroRig::GetSkillCooldown() const
+{
+	if (const UBSSevereKitComponent* S = Severe.Get()) { return S->GetSkillCooldownRatio(); }
+	if (const UBSDemain9KitComponent* D = Demain9.Get()) { return D->GetSkillCooldownRatio(); }
+	if (const UBSBrecheComponent* B = Breche.Get()) { return B->GetSkillCooldownRatio(); }
+	return -1.f;
+}
+
+float UBSMatchHeroRig::GetUltimate() const
+{
+	if (const UBSSevereKitComponent* S = Severe.Get()) { return S->GetUltimateRatio(); }
+	if (const UBSDemain9KitComponent* D = Demain9.Get()) { return D->GetUltimateRatio(); }
+	if (const UBSBrecheComponent* B = Breche.Get()) { return B->GetUltimateRatio(); }
+	return -1.f;
+}
+
+int32 UBSMatchHeroRig::TakeDamageDealt()
+{
+	const int32 Out = DamageDealt;
+	DamageDealt = 0;
+	return Out;
+}
+
+int32 UBSMatchHeroRig::TakeHealthLost()
+{
+	const int32 Out = FMath::FloorToInt(HealthLost);
+	HealthLost -= static_cast<float>(Out);
+	return Out;
+}
+
+namespace
+{
+	template <typename THit>
+	FBSMatchHit MatchHitOf(const THit& Hit)
+	{
+		FBSMatchHit Out;
+		Out.Target = Hit.Target.Get();
+		Out.Damage = Hit.FinalDamage;
+		Out.bCrit = Hit.bCrit;
+		Out.bArea = Hit.bArea;
+		Out.Tag = Hit.Tag;
+		Out.DamageType = Hit.DamageType;
+		Out.Direction = Hit.Direction;
+		return Out;
+	}
+}
+
+void UBSMatchHeroRig::HandleRosterHit(const FBSRosterHitInfo& Hit)
+{
+	DamageDealt += Hit.FinalDamage;
+	OnHit.Broadcast(MatchHitOf(Hit));
+}
+
+void UBSMatchHeroRig::HandleDemain9Hit(const FBSDemain9HitInfo& Hit)
+{
+	DamageDealt += Hit.FinalDamage;
+	OnHit.Broadcast(MatchHitOf(Hit));
+}
+
+void UBSMatchHeroRig::HandleBrecheHit(const FBSBrecheHitInfo& Hit)
+{
+	DamageDealt += Hit.FinalDamage;
+	OnHit.Broadcast(MatchHitOf(Hit));
+}
+
+void UBSMatchHeroRig::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage) { DamageDealt += FinalDamage; }
+
+void UBSMatchHeroRig::PlaySound(FName Event, const FVector& At) const
+{
+	if (!Event.IsNone())
+	{
+		UBSAudioSubsystem::Cue(this, Event.ToString(), At, HeroId.ToString());
+	}
+}
+
+void UBSMatchHeroRig::HandleSevereEvent(const FBSSevereEventInfo& Info)
+{
+	if (Info.Kind == EBSSevereEventKind::Sound) { PlaySound(Info.Name, Info.Location); }
+}
+
+void UBSMatchHeroRig::HandleDemain9Event(const FBSDemain9EventInfo& Info)
+{
+	PlaySound(Info.SoundEvent, GetOwner()->GetActorLocation());
+	if (Info.Kind == EBSDemain9EventKind::SwingActive && Info.ActiveIndex == 0 && !Info.bDisc)
+	{
+		OnSwing.Broadcast(Info.Direction, Info.ReachCm, Info.HalfAngleDeg, Info.Step);
+	}
+}
+
+void UBSMatchHeroRig::HandleBrecheEvent(const FBSBrecheEventInfo& Info)
+{
+	if (Info.Kind == EBSBrecheEventKind::Sound) { PlaySound(Info.Name, Info.From); }
+}
+
+void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Source, const FVector& From)
+{
+	// Le Fantassin a déjà ses sons (UBSAudioSubsystem écoute son combat)
+	const bool bSounds = !Fantassin.IsValid();
+	if (bReadDodge && bSounds) { PlaySound(TEXT("hero.read_dodge"), GetOwner()->GetActorLocation()); }
+	if (!bLanded)
+	{
+		return;
+	}
+	if (bSounds) { PlaySound(TEXT("hero.hurt"), GetOwner()->GetActorLocation()); }
+	OnHurt.Broadcast(Source ? Source->GetActorLocation() : From);
+}
+
+void UBSMatchHeroRig::HandleHurt(const FBSHeroHurtInfo& Hurt)
+{
+	NoteHurt(Hurt.bLanded && !Hurt.bSoft && !Hurt.bEvaded, Hurt.bReadDodge, Hurt.Source.Get(), GetOwner()->GetActorLocation());
+}
+
+void UBSMatchHeroRig::HandleBrecheHurt(const FBSBrecheHurtInfo& Hurt)
+{
+	NoteHurt(Hurt.Taken > 0 && !Hurt.bSoft && !Hurt.bAbsorbed && !Hurt.bEvaded, Hurt.bReadDodge, Hurt.Source.Get(), Hurt.From);
+}
+
+// --- Partie ---------------------------------------------------------------------------------------------------------
+
+void UBSMatchHeroRig::Respawn(const FVector& Location, float InvulnerabilityS, float HealthRatio)
+{
+	ACharacter* Hero = Body.Get();
+	if (!Hero)
+	{
+		return;
+	}
+	if (UBSSevereKitComponent* S = Severe.Get())
+	{
+		S->RespawnHero(Location, InvulnerabilityS, HealthRatio);
+	}
+	else
+	{
+		Hero->GetCharacterMovement()->StopMovementImmediately();
+		Hero->SetActorLocation(Location, false, nullptr, ETeleportType::TeleportPhysics);
+		if (UBSDemain9KitComponent* D = Demain9.Get()) { D->RespawnKit(InvulnerabilityS, HealthRatio); }
+		else if (UBSBrecheComponent* B = Breche.Get()) { B->ResetBreche(InvulnerabilityS, HealthRatio); }
+		else if (UBSHeroCombatComponent* F = Fantassin.Get()) 
+		{
+			F->ResetCombat(); // PV pleins : son combat n'accepte pas encore de part des PV
+			if (ABSMatchFantassin* Self = Cast<ABSMatchFantassin>(Hero)) { Self->Protect(InvulnerabilityS); }
+		}
+	}
+	LastHealth = -1.f;
+}
+
+bool UBSMatchHeroRig::AcceptsStats() const { return Severe.IsValid() || Demain9.IsValid(); }
+
+bool UBSMatchHeroRig::AddModifier(const FString& Stat, EBSStatLayer Layer, float Value, const FString& Source)
+{
+	if (UBSSevereKitComponent* S = Severe.Get())
+	{
+		return S->AddStatModifier(Stat, Layer, Value, Source);
+	}
+	if (UBSDemain9KitComponent* D = Demain9.Get())
+	{
+		return D->AddStatModifier(FName(*Stat), static_cast<EBSDemain9StatLayer>(static_cast<uint8>(Layer)), Value, FName(*Source));
+	}
+	return false;
+}
+
+void UBSMatchHeroRig::RemoveModifiers(const FString& Source)
+{
+	if (UBSSevereKitComponent* S = Severe.Get()) { S->RemoveStatSource(Source); }
+	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->RemoveAugmentSource(FName(*Source)); }
+}
+
+void UBSMatchHeroRig::SyncStats(const FBSHeroStats& Wanted)
+{
+	if (!AcceptsStats() || !IsReady())
+	{
+		return;
+	}
+	const TArray<FBSMatchStatMod> Mods = BSMatchPlay::ModsOf(Wanted);
+	const FBSMatchStatPlan Plan = BSMatchPlay::PlanStats(Synced, Mods);
+	if (Plan.IsEmpty())
+	{
+		return;
+	}
+	for (const FString& Source : Plan.Remove)
+	{
+		RemoveModifiers(Source);
+	}
+	for (const FBSMatchStatMod& M : Plan.Add)
+	{
+		if (!AddModifier(M.Stat, M.Layer, M.Value, M.Source))
+		{
+			UE_LOG(LogBestSlayer, Verbose, TEXT("%s : stat « %s » ignorée par le kit"), *HeroId.ToString(), *M.Stat);
+		}
+	}
+	Synced = Mods;
+}
+
+void UBSMatchHeroRig::TakeItem(const FBSItemDef& Item)
+{
+	if (UBSBrecheComponent* B = Breche.Get())
+	{
+		B->ApplyLootItem(FName(*Item.Id));
+		return;
+	}
+	if (Item.Special.IsEmpty())
+	{
+		return;
+	}
+	int32& Count = Specials.FindOrAdd(Item.Special);
+	++Count;
+	if (UBSSevereKitComponent* S = Severe.Get()) { S->SetSpecialCount(Item.Special, Count); }
+	// Source à part : RemoveAugmentSource des stats de l'objet ne doit pas emporter son effet
+	if (UBSDemain9KitComponent* D = Demain9.Get())
+	{
+		D->AddSpecialEffect(FName(*Item.Special), FName(*FString::Printf(TEXT("special:%s:%d"), *Item.Id, Count)));
+	}
+}
+
+// --- Caméra ---------------------------------------------------------------------------------------------------------
+
+FVector UBSMatchHeroRig::CameraFeedback(const FRotator& View) const
+{
+	FVector Out = FVector::ZeroVector;
+	WithKit([&Out, &View](const auto& K) { Out = K.GetCameraFeedback(View); });
+	return Out;
+}
+
+float UBSMatchHeroRig::DashFovKick() const
+{
+	float Out = 0.f;
+	WithKit([&Out](const auto& K) { Out = K.GetDashFovKick(); });
+	return Out;
+}
+
+void UBSMatchHeroRig::UpdateBossFight(float Dt)
+{
+	const FBSPresentationData& P = FBSPresentationData::Get();
+	float Want = 0.f;
+	float WantClose = 0.f;
+	if (CameraData.bBossFight && Body.IsValid())
+	{
+		const FVector At = Body->GetActorLocation();
+		for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
+		{
+			if (!It->IsDead() && It->GetBossState() != EBSBossState::Intro
+				&& FVector::Dist(It->GetActorLocation(), At) <= CameraData.BossFightRangeM * 100.f)
+			{
+				Want = 1.f;
+				WantClose = P.BossCloseShare(FVector::Dist2D(It->GetActorLocation(), At) / 100.f);
+				break;
+			}
+		}
+	}
+	const float K = 1.f - FMath::Exp(-CameraData.BossFightK * Dt);
+	BossShare = FMath::Lerp(BossShare, Want, K);
+	CloseShare = FMath::Lerp(CloseShare, WantClose, K);
+}
+
+void UBSMatchHeroRig::HideNearCamera()
+{
+	const float LimitM = FBSPresentationData::Get().HeroHideDistanceM;
+	const float DistanceM = FVector::Dist(Eye->GetComponentLocation(), Arm->GetComponentLocation()) / 100.f;
+	// Retour un peu plus loin que le départ : pas de scintillement à la limite
+	const bool bHide = DistanceM < LimitM * (bHidden ? 1.15f : 1.f);
+	if (bHide == bHidden)
+	{
+		return;
+	}
+	bHidden = bHide;
+	Body->ForEachComponent<UPrimitiveComponent>(false, [bHide](UPrimitiveComponent* C) { C->SetOwnerNoSee(bHide); });
+}
+
+void UBSMatchHeroRig::TickCamera(float Dt)
+{
+	UCameraComponent* Cam = Eye.Get();
+	USpringArmComponent* Boom = Arm.Get();
+	if (!Cam || !Boom || !Body.IsValid())
+	{
+		return;
+	}
+	UpdateBossFight(Dt);
+	const FBSPresentationData& P = FBSPresentationData::Get();
+	float CastFovDeg = 0.f;
+	float CastArmCm = 0.f;
+	if (const UBSDemain9KitComponent* D = Demain9.Get(); D && !D->GetUltimateCamera(CastFovDeg, CastArmCm))
+	{
+		CastFovDeg = CastArmCm = 0.f;
+	}
+	Boom->TargetArmLength = (CameraData.Distance + CameraData.BossFightExtraDistance * BossShare + P.BossCloseExtraDistanceM * CloseShare) * 100.f + CastArmCm;
+	// Secousse et coup de caméra : cm dans le repère de l'image et roulis ; jamais figés par le gel d'image
+	const FVector Feedback = CameraFeedback(Cam->GetComponentRotation());
+	Cam->SetRelativeLocationAndRotation(FVector(0.f, Feedback.X, Feedback.Y), FRotator(P.BossClosePitchUpDeg * CloseShare, 0.f, Feedback.Z));
+	HideNearCamera();
+
+	// Champ vertical des réglages du jeu Godot, converti en horizontal pour cet écran
+	float Aspect = 16.f / 9.f;
+	if (const APlayerController* PC = Cast<APlayerController>(Body->GetController()))
+	{
+		if (const ULocalPlayer* Local = PC->GetLocalPlayer(); Local && Local->ViewportClient)
+		{
+			FVector2D Size;
+			Local->ViewportClient->GetViewportSize(Size);
+			if (Size.Y > 1.0) { Aspect = static_cast<float>(Size.X / Size.Y); }
+		}
+	}
+	const float Vertical = FMath::DegreesToRadians(P.VerticalFovDeg + DashFovKick() + CameraData.BossFightFovAddDeg * BossShare + CastFovDeg);
+	Cam->SetFieldOfView(FMath::RadiansToDegrees(2.f * FMath::Atan(FMath::Tan(Vertical * 0.5f) * Aspect)));
+}
+
+void UBSMatchHeroRig::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	const float Health = GetHealth();
+	if (LastHealth >= 0.f && Health < LastHealth)
+	{
+		HealthLost += LastHealth - Health;
+	}
+	LastHealth = Health;
+	if (bOwnsCamera)
+	{
+		TickCamera(DeltaTime);
+	}
+}

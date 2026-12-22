@@ -1,0 +1,5 @@
+// Faux en-tête Unreal (vérification au cloud) : voir README.md
+#pragma once
+#include "Components/MeshComponent.h"
+enum class EVisibilityBasedAnimTickOption : uint8 { AlwaysTickPoseAndRefreshBones, AlwaysTickPose, OnlyTickMontagesWhenNotRendered, OnlyTickPoseWhenRendered, OnlyTickMontagesAndRefreshBonesWhenPlayingMontages }; namespace EBoneSpaces { enum Type : int { WorldSpace, ComponentSpace }; } class USkinnedAsset;
+class USkinnedMeshComponent : public UMeshComponent { public: static UClass* StaticClass(); EVisibilityBasedAnimTickOption VisibilityBasedAnimTickOption; uint8 bEnableUpdateRateOptimizations : 1; float MinDrawScreenSizeShim; FVector GetBoneLocation(FName, EBoneSpaces::Type = EBoneSpaces::WorldSpace) const; int32 GetBoneIndex(FName) const; FName GetBoneName(int32) const; int32 GetNumBones() const; FTransform GetBoneTransform(int32) const; FTransform GetBoneTransform(FName) const; void HideBoneByName(FName, int); void SetForcedLOD(int32); void SetLeaderPoseComponent(USkinnedMeshComponent*, bool = false); USkinnedAsset* GetSkinnedAsset() const; };

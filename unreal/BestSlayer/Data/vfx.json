@@ -1,0 +1,38 @@
+{
+	"_doc": "Effets visuels Unreal (module Vfx/, ABSVfxWorld) : ce que Godot gardait en constantes de code. Tailles en m, vitesses en m/s, durées en s, couleurs sRGB. Les réglages propres aux boss et aux héros restent dans assets/data (feedback.json > boss_impacts, zones, enemy_orb ; heroes/*.json > vfx) : rien n'est recopié ici.",
+	"_bursts": "Portée de src/vfx/fx_bursts.gd : amount = quantité de référence, speed et size [min, max], spread demi-angle en degrés, grow = échelle [naissance, fin], alpha = opacité au départ.",
+	"bursts": {
+		"sparks": {"kind": "spark", "amount": 28, "life": 0.42, "speed": [6, 15], "gravity": -16, "spread": 38, "size": [0.03, 0.05], "damp": 6, "grow": [1, 0.3], "alpha": 1},
+		"embers": {"kind": "ember", "amount": 20, "life": 0.9, "speed": [0.8, 3.2], "gravity": 1.2, "spread": 180, "size": [0.05, 0.09], "damp": 2.5, "grow": [1, 0.2], "alpha": 1},
+		"smoke": {"kind": "dust", "amount": 10, "life": 1.0, "speed": [0.8, 2.6], "gravity": 0.6, "spread": 70, "size": [1.0, 2.0], "damp": 3, "grow": [0.5, 1.6], "alpha": 0.55},
+		"flare": {"kind": "flare", "amount": 1, "life": 0.16, "speed": [0, 0], "gravity": 0, "spread": 0, "size": [1, 1], "damp": 0, "grow": [0.5, 1], "alpha": 1},
+		"debris": {"kind": "chunk", "amount": 14, "life": 0.75, "speed": [4, 9], "gravity": -20, "spread": 55, "size": [0.06, 0.16], "damp": 0.5, "grow": [1, 1], "alpha": 1},
+		"rock": {"kind": "chunk", "amount": 10, "life": 0.95, "speed": [3, 7], "gravity": -18, "spread": 40, "size": [0.12, 0.26], "damp": 0.3, "grow": [1, 1], "alpha": 1},
+		"scrap": {"kind": "chunk", "amount": 14, "life": 0.7, "speed": [5, 11], "gravity": -20, "spread": 50, "size": [0.04, 0.1], "damp": 0.5, "grow": [1, 1], "alpha": 1}
+	},
+	"colors": {
+		"_doc": "Teintes des fichiers src/vfx/*_fx.gd. fantassin = turquoise, severe = feu, breche = ivoire et améthyste, demain_9 = argent.",
+		"fantassin": {"core": "#D9FFFF", "body": "#40F2D9", "deep": "#054D8C", "dust": "#7C8394"},
+		"severe": {"core": "#FFDB73", "body": "#FF6B1A", "deep": "#730A05", "dust": "#29211F", "soot": "#57453D"},
+		"breche": {"core": "#FFFAF0", "body": "#EDE3CF", "deep": "#3D2B5C", "dust": "#9E9180", "gem": "#B873FF"},
+		"demain_9": {"core": "#FFFFFF", "body": "#DBE6F7", "deep": "#9EB8F2", "dust": "#8E99B0"},
+		"stone": "#5E564F",
+		"metal": "#8A7F74"
+	},
+	"petard": {
+		"_doc": "Explosion du Pétard : orange du feu et des explosions, fer-blanc projeté, fumée sombre. ref_radius = rayon de dégâts pour lequel les tailles sont données ; échelle bornée par scale.",
+		"ref_radius": 3.0, "scale": [0.4, 2.5], "color": "#FF8A1F", "core": "#FFE3A8", "deep": "#6E1503", "smoke_color": "#2A2422",
+		"flare": 3.4, "billows": 9, "billow_height": 1.7, "billow_radius": 0.55, "billow_life": 0.42, "stagger": 0.06, "sparks": 26, "embers": 18, "scrap": 14, "smoke": 9, "light_energy": 5.0, "light_range": 9.0, "light_life": 0.32, "scorch": 0.7
+	},
+	"tank_slam": {"_doc": "Frappe au sol du Tank : fer lourd, pierre et poussière, dans le secteur exact qui frappe.", "signature": "poussiere", "rock": 8, "sparks": 10, "spark_color": "#FFE2B8", "light_color": "#E0331F", "light_energy": 3.0, "flare": 0.9, "dust": 5},
+	"orb": {
+		"_doc": "Orbe du Tireur : traîne et éclat (le corps et sa lumière sont ceux de ABSPlayOrb). Couleurs : feedback.json > enemy_orb.",
+		"trail_radius": 0.16, "trail_life": 0.22, "drip_every_m": 0.9, "pop_drops": 12, "pop_flare": 0.9, "pop_light": 1.2, "hit_mult": 1.5, "reflect_flare": 1.2, "reflect_sparks": 10
+	},
+	"ram_start": {"_doc": "Bélier : jets de vapeur et poussière arrachée au départ.", "smoke": 7, "rock": 8, "sparks": 14},
+	"wall_crash": {"_doc": "Choc contre un mur (fx_boss_impact.gd > wall).", "chunk_color": "#6B625A", "chunks": 12, "smoke": 4, "sparks": 24, "light_radius": 4.0},
+	"budget": {
+		"_doc": "Plafonds d'une image : particules, langues, lames, lumières simultanées. candela_per_energy = conversion d'une énergie de lumière Godot ; gain = force du matériau additif ; energy_ref = énergie qui donne l'opacité pleine ; far_m = au-delà, la moitié des particules.",
+		"particles": 900, "tongues": 128, "blades": 28, "spears": 28, "spikes": 112, "lights": 6, "craters": 6, "candela_per_energy": 12, "gain": 8, "energy_ref": 4.0, "far_m": 45
+	}
+}

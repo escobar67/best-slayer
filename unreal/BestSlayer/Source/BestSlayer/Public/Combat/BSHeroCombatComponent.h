@@ -1,0 +1,402 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Combat/BSCombatConfig.h"
+#include "Combat/BSFeedbackModels.h"
+#include "Combat/BSEnemyHit.h"
+#include "Combat/BSHeroCombat.h"
+#include "Components/ActorComponent.h"
+#include "Engine/EngineTypes.h"
+#include "Math/RandomStream.h"
+#include "BSHeroCombatComponent.generated.h"
+
+class ACharacter;
+class USkeletalMeshComponent;
+struct FBSHitPacket;
+
+class UBSHeroCombatComponent;
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnCombatEvent, const FBSCombatEventData& /*Event*/);
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FBSOnHeroHitLanded, AActor* /*Target*/, const FBSHitPacket& /*Packet*/, int32 /*FinalDamage*/);
+DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnHitFeedback, const FBSHitFeedback& /*Feedback*/);
+
+/** Événement du combat (miroir Blueprint de EBSCombatEvent, même ordre). */
+UENUM(BlueprintType)
+enum class EBSCombatEventKind : uint8
+{
+	SwingStart, SwingActive, SwingEnd, DashStart, DashEnd, LungeStart, LungeSweep, LungeEnd,
+	PlungeStart, PlungeDive, PlungeLand, Jump, FollowUpOpened, AttackCancelled
+};
+static_assert(static_cast<uint8>(EBSCombatEventKind::AttackCancelled) == static_cast<uint8>(EBSCombatEvent::AttackCancelled),
+	"EBSCombatEventKind doit suivre l'ordre de EBSCombatEvent");
+
+/** Nature d'un coup (miroir Blueprint de EBSHitTag, même ordre). */
+UENUM(BlueprintType)
+enum class EBSHitKind : uint8 { Combo, Finisher, Moulinet, DashAttack, PlungeStab, PlungeWave };
+static_assert(static_cast<uint8>(EBSHitKind::PlungeWave) == static_cast<uint8>(EBSHitTag::PlungeWave),
+	"EBSHitKind doit suivre l'ordre de EBSHitTag");
+
+/** Événement du combat pour l'animation, les sons et les VFX (positions en cm). */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSCombatEventInfo
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") EBSCombatEventKind Kind = EBSCombatEventKind::SwingStart;
+	/** Coup du combo (0, 1, 2 = finisher) ; −1 pour la percée. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") int32 Step = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bFinisher = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bMoulinet = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") int32 ActiveIndex = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") int32 ActiveCount = 0;
+	/** Axe du coup à plat (unitaire). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") FVector Direction = FVector::ForwardVector;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") FVector From = FVector::ZeroVector;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") FVector To = FVector::ZeroVector;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float ReachCm = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float HalfAngleDeg = 0.f;
+	/** Inclinaison du coup vers le viseur (degrés, positif = vers le haut) : traînée de lame inclinée. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float PitchDeg = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bDisc = false;
+};
+
+/** Coup du héros qui a porté. */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSHitLandedInfo
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") TObjectPtr<AActor> Target = nullptr;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") int32 FinalDamage = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bCrit = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") EBSHitKind Kind = EBSHitKind::Combo;
+	/** Direction du recul à plat (unitaire). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") FVector Direction = FVector::ForwardVector;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bArea = false;
+	/** Coup renforcé par une esquive lue : étincelles or, rendu de coup lourd (read_dodge.hit_sparks). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bEmpowered = false;
+};
+
+/** Ressenti d'une série de touches (feedback.json). */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSHitFeedbackInfo
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") int32 HitstopMs = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float Trauma = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float KickCm = 0.f;
+};
+
+/** Coup reçu par le héros (éclair rouge, son « hurt », barre de vie). */
+USTRUCT(BlueprintType)
+struct BESTSLAYER_API FBSHeroHurtInfo
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") int32 Taken = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bEvaded = false;
+	/** Esquive lue (coup traversé en dash) : éclat or, son « esquive_lue », dash rechargé, prochain coup renforcé. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bReadDodge = false;
+	/** Encaissé sous super-armure : dégâts sans recul ni interruption. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bKeptAttack = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bStaggered = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bDied = false;
+	/** Brûlure continue (Coulée) : lueur orange seulement, pas d'éclair rouge ni de son « hurt ». */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bSoft = false;
+	/** Étiquette de l'attaque reçue (hook, pilon, shockwave, furnace…) : son et réaction. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") FName Tag;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float Health = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float MaxHealth = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") TObjectPtr<AActor> Source = nullptr;
+	/** Recul du coup (m/s, avant résistance) ; 0 si le héros n'est pas repoussé (super-armure, brûlure). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float Knockback = 0.f;
+	/** Le coup a porté, même si un bouclier a tout absorbé (Taken = 0) : éclair et son « hurt » jouent quand même. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bLanded = false;
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnCombatEventBP, const FBSCombatEventInfo&, Event);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnHitLandedBP, const FBSHitLandedInfo&, Hit);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnHitFeedbackBP, const FBSHitFeedbackInfo&, Feedback);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnHeroHurtBP, const FBSHeroHurtInfo&, Hurt);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FBSOnHeroDiedBP);
+/** Orbes renvoyées par le coup du tick ; SoundEvent = « reflect » (`hero_attack.gd > deal_hits`, Audio.play). */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSOnOrbsReflectedBP, int32, Count, FName, SoundEvent);
+
+/**
+ * Seconde fonction de tick du composant, en fin d'image (TG_PostUpdateWork) : pose les corps figés par le hit-stop
+ * APRÈS le déplacement des capsules, pour qu'ils ne glissent pas avec elles pendant le gel.
+ */
+USTRUCT()
+struct FBSHitstopPresentationTick : public FTickFunction
+{
+	GENERATED_BODY()
+
+	UBSHeroCombatComponent* Target = nullptr;
+
+	virtual void ExecuteTick(float DeltaTime, ELevelTick TickType, ENamedThreads::Type CurrentThread,
+		const FGraphEventRef& MyCompletionGraphEvent) override;
+	virtual FString DiagnosticMessage() override { return TEXT("UBSHeroCombatComponent::UpdateFrozen"); }
+};
+
+template <>
+struct TStructOpsTypeTraits<FBSHitstopPresentationTick> : public TStructOpsTypeTraitsBase2<FBSHitstopPresentationTick>
+{
+	enum { WithCopy = false };
+};
+
+/**
+ * Combat du héros dans Unreal : fait tourner FBSHeroCombat à 60 Hz fixes, cherche les cibles à chaque tick actif,
+ * applique les coups (IBSHittable), le gel d'image (hit-stop) et prépare secousse et kick de caméra.
+ * À poser sur le personnage du héros (ACharacter). Les réglages viennent des JSON (FBSCombatDataLoader).
+ *
+ * Entrées : PressAttack / PressDash / PressJump (gardés jusqu'au prochain tick), SetMoveInput, SetAimYaw.
+ * Animation, VFX et sons s'abonnent à OnCombatEvent (départ de coup, tick actif, dash, percée, plongée…).
+ * La caméra lit GetCameraFeedback (secousse + kick, en cm et degrés) : elle n'est jamais figée par le hit-stop
+ * (le jeu Godot a retiré ce gel : audit du 2026-12-04, point 33, `feedback_service.gd`, plus récent que l'ADR-0005).
+ * Coups reçus : ReceiveEnemyHit (le personnage du héros le relaie depuis IBSHeroDamageable).
+ */
+UCLASS(ClassGroup = (BestSlayer), meta = (BlueprintSpawnableComponent))
+class BESTSLAYER_API UBSHeroCombatComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UBSHeroCombatComponent();
+
+	/** Fiche du héros (`assets/data/heroes/<id>.json`). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Combat")
+	FName HeroId = TEXT("fantassin");
+
+	/** Étiquette des acteurs frappables sans IBSHittable (repli). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Combat")
+	FName EnemyTag = TEXT("Enemy");
+
+	/** Étiquette des orbes ennemies : renvoyées d'un coup d'épée, ignorées par l'aide à la visée. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Combat")
+	FName EnemyProjectileTag = TEXT("EnemyProjectile");
+
+	/** Option « Aide à la visée » : la frappe s'aimante vers l'ennemi proche de l'axe visé. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Combat")
+	bool bMeleeAimAssist = true;
+
+	/** Réglage joueur Options > Secousse de l'écran (0..1). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Combat")
+	float ScreenShakeSetting = 1.f;
+
+	/** Graine du tirage des critiques (déterminisme des parties). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Combat")
+	int32 CritSeed = 1;
+
+	/** Règle le personnage (gravité, freinage) pour que la vitesse imposée par le combat soit tenue. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Combat")
+	bool bConfigureCharacterMovement = true;
+
+	// --- Entrées ---
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
+	void PressAttack() { bPendingAttack = true; }
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
+	void PressDash() { bPendingDash = true; }
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
+	void PressJump() { bPendingJump = true; }
+	/** Direction voulue dans le monde (à plat, longueur ≤ 1), déjà relative à la caméra. */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
+	void SetMoveInput(FVector WorldDir) { MoveInput = WorldDir; }
+	/** Lacet visé (degrés), celui de la caméra. */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
+	void SetAimYaw(float YawDeg) { AimYaw = YawDeg; }
+	/** Tangage visé (degrés, positif = vers le haut), celui de la caméra : les coups s'inclinent vers le viseur. */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
+	void SetAimPitch(float PitchDeg) { AimPitch = PitchDeg; }
+
+	/**
+	 * Coup d'un ennemi (IBSHeroDamageable du personnage) : esquive pendant l'invulnérabilité, armure, PV,
+	 * super-armure ou recul et étourdissement, gel d'image et secousse. Renvoie les PV retirés.
+	 * Contrat : un boss porte l'étiquette d'acteur « Boss » (il coupe toujours le combo) ; un ennemi ordinaire est un
+	 * ABSEnemyBase dont EnemyId est comparé à hero_controller.json > super_armor > interrupters.
+	 */
+	float ReceiveEnemyHit(const FBSEnemyHitPacket& Packet);
+
+	// --- Lecture (animation, HUD) ---
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	bool IsAttacking() const { return Combat.IsAttacking(); }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	bool IsDashing() const { return Combat.IsDashing(); }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	bool IsLunging() const { return Combat.IsLunging(); }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	bool IsPlunging() const { return Combat.IsPlunging(); }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	bool IsInvulnerable() const { return Combat.IsInvulnerable(); }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	bool IsDead() const { return Combat.IsDead(); }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	bool IsStaggered() const { return Combat.IsStaggered(); }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	float GetHealth() const { return Combat.GetHealth(); }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	float GetMaxHealth() const { return Combat.GetMaxHealth(); }
+	/** Réapparition : PV pleins, combo et recharges remis à zéro, gel et secousse effacés. */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
+	void ResetCombat();
+	/** Ticks d'invulnérabilité restants après un coup reçu (le corps clignote). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	int32 GetHurtIframesLeft() const { return Combat.HurtIframesLeft(); }
+	/** Coup renforcé par une esquive lue en cours (lueur or de la lame, par exemple). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	bool IsEmpowered() const { return Combat.IsEmpowered(); }
+
+	/** Le corps du héros clignote pendant l'invulnérabilité après un coup (`hero_tick.gd`). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Combat")
+	bool bBlinkOnHurt = true;
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	int32 GetComboStep() const { return Combat.ComboStep(); }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	int32 GetNextComboStep() const { return Combat.NextStepPreview(); }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	float GetDashCooldownRatio() const { return Combat.DashCooldownRatio(); }
+	/** Vrai pendant le gel d'image : l'animation du héros est arrêtée. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	bool IsHitstopFrozen() const;
+	/** Faux si un JSON manquait (voir le journal LogBestSlayer). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	bool IsConfigured() const { return bConfigured; }
+
+	/**
+	 * Décalage de caméra du ressenti des coups pour une caméra orientée CameraRotation :
+	 * X = à droite (cm), Y = en haut (cm), Z = roulis (degrés). Secousse × réglage joueur + kick directionnel.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	FVector GetCameraFeedback(FRotator CameraRotation) const;
+
+	/** Supplément de champ de vision pendant le dash (degrés, `feedback.json > dash_fov_kick`). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	float GetDashFovKick() const { return DashFov; }
+
+	/** Branchements C++ (tests). Les Blueprints et l'AnimBP utilisent les versions *Event ci-dessous. */
+	FBSOnCombatEvent OnCombatEvent;
+	FBSOnHeroHitLanded OnHitLanded;
+	FBSOnHitFeedback OnHitFeedback;
+
+	/** Départ de coup, tick actif, dash, percée, plongée… : animation, sons, traînées. */
+	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Combat")
+	FBSOnCombatEventBP OnCombatEventBP;
+	/** Un coup a porté : étincelles, chiffres de dégâts, son d'impact. */
+	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Combat")
+	FBSOnHitLandedBP OnHitLandedBP;
+	/** Ressenti d'une série de touches (gel, secousse, kick). */
+	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Combat")
+	FBSOnHitFeedbackBP OnHitFeedbackBP;
+	/** Le héros a reçu un coup (ou l'a esquivé). */
+	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Combat")
+	FBSOnHeroHurtBP OnHeroHurtBP;
+	/** Le héros vient de mourir (une seule fois jusqu'à ResetCombat). */
+	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Combat")
+	FBSOnHeroDiedBP OnHeroDiedBP;
+	/** Le coup a renvoyé une ou plusieurs orbes : son « reflect ». Le gel et la secousse passent par OnHitFeedbackBP. */
+	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Combat")
+	FBSOnOrbsReflectedBP OnOrbsReflectedBP;
+
+	/** Logique de combat (tests, débogage). */
+	const FBSHeroCombat& GetCombat() const { return Combat; }
+
+	/** Remplace les réglages lus au lancement (tests, réglage en direct). */
+	void ApplyConfig(const FBSCombatConfig& InConfig);
+
+	/** Avance d'un tick de simulation (1/60 s) : public pour les tests. */
+	void StepSimulation();
+
+	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+	virtual void RegisterComponentTickFunctions(bool bRegister) override;
+
+	/** Pose des corps figés (seconde fonction de tick, fin d'image). */
+	void UpdateFrozen();
+
+private:
+	/** Une cible candidate : centre des pieds, rayon et hauteur (m). */
+	struct FCandidate
+	{
+		TWeakObjectPtr<AActor> Actor;
+		FVector Feet = FVector::ZeroVector;
+		float Radius = 0.f;
+		float Height = 0.f;
+	};
+
+	/** Corps figé par le gel d'image, puis rendu en douceur à sa place. */
+	struct FFrozenMesh
+	{
+		TWeakObjectPtr<USkeletalMeshComponent> Mesh;
+		FVector FrozenWorld = FVector::ZeroVector;
+		FQuat FrozenRotation = FQuat::Identity;
+		FVector RelativeLocation = FVector::ZeroVector;
+		FRotator RelativeRotation = FRotator::ZeroRotator;
+		FVector ShakeDir = FVector::ZeroVector;
+		bool bShake = false;
+		bool bReleased = false;
+		FVector GapAtRelease = FVector::ZeroVector;
+		double ReleasedAt = 0.0;
+	};
+
+	FVector FeetMeters() const;
+	TArray<FCandidate> GatherCandidates(const FVector& CenterMeters, float RadiusMeters) const;
+	float AssistedAimYaw() const;
+	void HandleCombatEvent(const FBSCombatEventData& Event);
+	int32 ApplyHit(const FCandidate& Target, const FBSHitSpec& Spec, const FVector& FromMeters, bool& bOutCrit);
+	void Feedback(EBSHitSource Source, int32 Count, bool bAnyCrit, const TArray<AActor*>& HitActors);
+	void ApplyFeedback(const FBSHitFeedback& Fb, const TArray<AActor*>& HitActors);
+	void FreezeActor(AActor* Actor, bool bShake, const FVector& ShakeDir);
+	void StartHitstop(int32 Ms, const TArray<AActor*>& Targets);
+	void UpdateBlink();
+
+	/** Touches d'un tick, rendues en une fois. */
+	struct FPendingHits
+	{
+		struct FGroup
+		{
+			int32 Count = 0;
+			/** Orbes renvoyées (pas des touches : ni combo, ni enchaînement). */
+			int32 Reflected = 0;
+			bool bAnyCrit = false;
+			TArray<AActor*> Actors;
+		};
+		FGroup Swing;
+		FGroup Lunge;
+		FGroup Plunge;
+		bool bPlungeLanded = false;
+	};
+	FPendingHits Pending;
+	FVector TickFeet = FVector::ZeroVector;
+	bool bSnapFacing = false;
+	bool bDeathAnnounced = false;
+	/** Supplément de champ de vision du dash, lissé (`hero_camera.gd`, dash.fov_lerp_k). */
+	float DashFov = 0.f;
+	/** Mesh caché par le clignotement : la visibilité n'est rendue qu'à la fin, sans écraser un autre masquage. */
+	bool bBlinkHidden = false;
+
+	FVector2D KickScreenDir(const FVector& WorldDir) const;
+	void UpdateFacing(float DeltaTime);
+	double NowSeconds() const;
+
+	FBSCombatConfig Config;
+	FBSHeroCombat Combat;
+	FBSHitstopModel Hitstop;
+	FBSShakeModel Shake;
+	FBSCameraKickModel Kick;
+	FVector KickWorldDir = FVector::ZeroVector;
+	/** Lacet de la caméra au dernier GetCameraFeedback : le sens du kick à l'écran est fixé au moment du coup. */
+	mutable float LastCameraYaw = 0.f;
+	mutable bool bHasCameraYaw = false;
+	FBSHitstopPresentationTick PresentationTick;
+	/** Avance de la simulation (m) entre deux sous-ticks d'une même image : le moteur n'a pas encore bougé la capsule. */
+	FVector SubTickOffset = FVector::ZeroVector;
+	FRandomStream CritStream;
+	TArray<FFrozenMesh> Frozen;
+
+	TWeakObjectPtr<ACharacter> Character;
+	bool bConfigured = false;
+	double Accumulator = 0.0;
+
+	bool bPendingAttack = false;
+	bool bPendingDash = false;
+	bool bPendingJump = false;
+	FVector MoveInput = FVector::ZeroVector;
+	float AimYaw = 0.f;
+	float AimPitch = 0.f;
+};

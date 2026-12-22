@@ -1,0 +1,4 @@
+// Faux en-tête Unreal (vérification au cloud) : voir README.md
+#pragma once
+#include "CoreMinimal.h"
+class FConfigCacheIni { public: bool GetString(const TCHAR*, const TCHAR*, FString&, const FString&); bool GetBool(const TCHAR*, const TCHAR*, bool&, const FString&); bool GetFloat(const TCHAR*, const TCHAR*, float&, const FString&); bool GetInt(const TCHAR*, const TCHAR*, int32&, const FString&); int32 GetArray(const TCHAR*, const TCHAR*, TArray<FString>&, const FString&); void SetString(const TCHAR*, const TCHAR*, const TCHAR*, const FString&); void SetFloat(const TCHAR*, const TCHAR*, float, const FString&); void SetInt(const TCHAR*, const TCHAR*, int32, const FString&); void SetBool(const TCHAR*, const TCHAR*, bool, const FString&); void Flush(bool, const FString& = FString()); }; extern FConfigCacheIni* GConfig; extern FString GEngineIni, GGameIni, GInputIni, GGameUserSettingsIni;

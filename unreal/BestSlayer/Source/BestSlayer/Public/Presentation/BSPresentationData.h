@@ -1,0 +1,104 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class UCapsuleComponent;
+
+/** Un modèle de la scène jouable (`Data/presentation.json > models > <id>`). */
+struct BESTSLAYER_API FBSModelEntry
+{
+	/** Dossier sous /Game/BestSlayer/Models/ (ex. enemies/enm_faucheur_tripo_rig). */
+	FString Path;
+	/** Suffixe des assets importés : SK_<Tag>. */
+	FString Tag;
+	/** Échelle fixe, ou lue dans les JSON du jeu (ScaleFrom : hero_stature, boss_model). */
+	float Scale = 1.f;
+	FString ScaleFrom;
+	/** Corps de collision du jeu Godot (m) : rayon et hauteur totale de la capsule. */
+	float RadiusM = 0.4f;
+	float HeightM = 1.8f;
+	/** Fichier des clips exporté avec le GLB (relatif au dossier du projet) : méta « impact » des coups. */
+	FString ClipsSidecar;
+	/** Clips prêtés : nom voulu → clip existant. */
+	TMap<FString, FString> ClipAlias;
+
+	/** Chemin d'objet du maillage, et d'un clip. */
+	FString MeshObjectPath() const;
+	FString ClipObjectPath(const FString& Clip) const;
+};
+
+/** Clips du héros (`presentation.json > hero_clips`). */
+struct BESTSLAYER_API FBSHeroClips
+{
+	FString Idle, Run, Air, Jump, Land, Dash, DashAttack, Plunge, PlungeLand, Hit, Death;
+	TArray<FString> Combo;
+	float HoldDash = 0.22f;
+	float HoldHit = 0.3f;
+	float HoldLand = 0.18f;
+};
+
+/** Présentation de la scène jouable (`unreal/BestSlayer/Data/presentation.json`). */
+struct BESTSLAYER_API FBSPresentationData
+{
+	float MeshYawDeg = -90.f;
+	float BlendS = 0.1f;
+	float EnemyMoveThresholdMS = 0.35f;
+	float BossMoveThresholdMS = 0.4f;
+	float HeroMoveThresholdMS = 0.5f;
+	float BossHitCooldownS = 0.6f;
+	float RunSpeedRefMS = 7.f;
+	TMap<FName, FBSModelEntry> Models;
+	FBSHeroClips Hero;
+
+	float VerticalFovDeg = 70.f;
+	float MouseRadPerPx = 0.0025f;
+	float GamepadRadS = 2.6f;
+	float PitchMinDeg = -60.f;
+	float PitchMaxDeg = 35.f;
+
+	/** Boss au corps à corps : recul et relevé de caméra en plus (`boss_close`). */
+	float BossCloseExtraDistanceM = 0.f;
+	float BossClosePitchUpDeg = 0.f;
+	float BossCloseNearM = 4.5f;
+	float BossCloseFarM = 10.f;
+	/** Part 0 à 1 du cadrage rapproché selon la distance au boss (m). */
+	float BossCloseShare(float DistanceM) const
+	{
+		const float Span = FMath::Max(BossCloseFarM - BossCloseNearM, 0.01f);
+		return FMath::Clamp((BossCloseFarM - DistanceM) / Span, 0.f, 1.f);
+	}
+
+	/** Distance caméra → pivot (m) sous laquelle le héros n'est plus dessiné pour son joueur ; 0 = jamais. */
+	float HeroHideDistanceM = 0.f;
+	/** Contre-lumière des personnages (`character_fill`) ; 0 lux = coupée. */
+	float CharacterFillLux = 0.f;
+	float CharacterFillPitchDeg = -20.f;
+	FString CharacterFillColor = TEXT("#A9BCD6");
+
+	FString ZoneMaterial;
+	FString TelegraphOverlay;
+	float DecalDepthM = 3.f;
+
+	/** Effets de coup (`combat_fx`) : matériau additif, gain de lumière, candelas par unité d'énergie de feedback.json. */
+	FString FxMaterial;
+	float FxGain = 8.f;
+	float FxLightCandela = 12.f;
+
+	bool bLoaded = false;
+
+	/** Lu une fois (fichier du projet), puis gardé. */
+	static const FBSPresentationData& Get();
+	static bool Load(const FString& Path, FBSPresentationData& Out, TArray<FString>& OutErrors);
+	static FString DefaultPath();
+
+	const FBSModelEntry* FindModel(FName Id) const { return Models.Find(Id); }
+};
+
+namespace BSPresentation
+{
+	/** Capsule du corps de collision du jeu Godot pour ce modèle (à appeler dans le constructeur de l'acteur). */
+	BESTSLAYER_API void ApplyBody(UCapsuleComponent* Capsule, FName ModelId);
+
+	/** Méta « impact » (s) de chaque clip du fichier exporté avec le GLB ; vide s'il n'est pas là. */
+	BESTSLAYER_API TMap<FString, float> LoadClipImpacts(const FString& SidecarRelativePath);
+}
