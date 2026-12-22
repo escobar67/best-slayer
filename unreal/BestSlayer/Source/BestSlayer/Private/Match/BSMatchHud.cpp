@@ -102,6 +102,11 @@ void ABSMatchHud::BeginPlay()
 	}
 }
 
+void ABSMatchHud::SetCombatHudVisible(bool bShow)
+{
+	if (MatchHud) { MatchHud->SetShown(bShow); }
+}
+
 // --- État -----------------------------------------------------------------------------------------------------------
 
 void UBSMatchHudWidget::NativeOnInitialized()
@@ -126,6 +131,12 @@ void UBSMatchHudWidget::Setup(UBSOfferScreenWidget* InOffer)
 	ReadAim();
 	ReadShow();
 	ReadOptions();
+}
+
+void UBSMatchHudWidget::SetShown(bool bShow)
+{
+	if (bShow && !bShown) { ReadOptions(); } // un menu se ferme : ses réglages ont pu changer
+	bShown = bShow;
 }
 
 void UBSMatchHudWidget::ReadAim()
@@ -476,6 +487,10 @@ void UBSMatchHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 		return;
 	}
 	WatchBoss(GameDt, LiveDt);
+	// Les menus du jeu tiennent la fin : le HUD laisse la place à la mise en scène dès le dernier coup
+	constexpr float ShownFadeS = 0.25f;
+	const bool bWanted = bShown && !(D->IsOver() && ABSMatchGameMode::MenusInCharge(this));
+	ShownK = FMath::FInterpConstantTo(ShownK, bWanted ? 1.f : 0.f, InDeltaTime, 1.f / ShownFadeS);
 	const FBSWaveFlow& Flow = D->GetRun().GetFlow();
 	Wave.Update(PhaseOf(*D), Flow.GetWave(), Flow.GetFinalWave(), static_cast<float>(Flow.GetCountdown()), GameDt);
 	EndAge = D->IsOver() ? EndAge + InDeltaTime : 0.f;
@@ -508,7 +523,7 @@ void UBSMatchHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 int32 UBSMatchHudWidget::PaintEdges(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const
 {
 	using namespace BSHudPaint;
-	const float A = FMath::Max(Health.LowPulse(), (bPhotosensitive ? 0.15f : 0.5f) * Health.HitFlash());
+	const float A = FMath::Max(Health.LowPulse(), (bPhotosensitive ? 0.15f : 0.5f) * Health.HitFlash()) * ShownK;
 	if (A <= 0.01f)
 	{
 		return Layer;
@@ -679,7 +694,7 @@ int32 UBSMatchHudWidget::PaintBossShow(const FGeometry& Geo, FSlateWindowElement
 	if (Show.CardAge < Show.CardS && Boss.IsValid() && !Boss->IsDead())
 	{
 		// Épithète, nom, filet à la couleur du boss ; sous la barre de vie, pour garder le boss visible
-		const float A = MatchToastAlpha(Show.CardAge, Show.CardS) * HudOpacity * Fade.Alpha();
+		const float A = MatchToastAlpha(Show.CardAge, Show.CardS) * HudOpacity * Fade.Alpha() * ShownK;
 		const float In = BSHudMath::EaseOut(FMath::Clamp(Show.CardAge / 0.35f, 0.f, 1.f));
 		const float Cx = Screen.X * 0.5f;
 		const FSlateFontInfo SmallF = Readable(BodyFont, Show.EpithetPx, S, BasePx);
@@ -867,7 +882,7 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 	if (BossBar.IsRevealed() && Boss.IsValid())
 	{
 		// Se remplit sous les yeux du joueur, pendant que le reste du HUD est encore effacé
-		const float BarA = Fade.Alpha() * HudOpacity;
+		const float BarA = Fade.Alpha() * HudOpacity * ShownK;
 		const FSlateFontInfo NameF = Readable(TitleFont, 30.f, S, BasePx);
 		const FVector2f NameSize = TextCentered(Out, Layer, Geo, Cx, 6.f * S, MatchText(BossName), NameF, WithAlpha(FLinearColor(FColor(255, 217, 153)), BarA), 2.f * S);
 		const float W = Tuning.BossBarWidthPx * S;
@@ -1388,11 +1403,12 @@ int32 UBSMatchHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 	{
 		return Layer;
 	}
-	if (D->IsOver() && ABSMatchGameMode::MenusInCharge(this))
+	const bool bStagedEnd = D->IsOver() && ABSMatchGameMode::MenusInCharge(this);
+	if (ShownK <= 0.001f && (bStagedEnd || !D->IsOver()))
 	{
 		return PaintBossShow(AllottedGeometry, OutDrawElements, Layer, S); // éclat du coup de grâce seul : l'écran de fin du jeu prend la suite
 	}
-	if (D->IsOver())
+	if (D->IsOver() && !bStagedEnd)
 	{
 		// Bandes noires pendant le dernier coup, puis le bilan
 		const FVector2f Screen(AllottedGeometry.GetLocalSize());

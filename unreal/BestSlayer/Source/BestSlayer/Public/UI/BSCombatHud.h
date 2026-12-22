@@ -31,6 +31,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|HUD") UBSCombatHudWidget* GetCombatHud() const { return CombatHud; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|HUD") UBSOfferScreenWidget* GetOfferScreen() const { return OfferScreen; }
 
+	/** Montre ou cache le HUD de combat (menus, fin de partie mise en scène) ; l'écran des cartes n'est pas touché. */
+	virtual void SetCombatHudVisible(bool bShow);
+
 	/**
 	 * Aperçu de l'écran des cartes (console : BSHudPreviewOffer 2) : trois cartes de loot_items.json tirées d'une
 	 * graine fixe. Ce n'est PAS le tirage du jeu (rareté, chance, kit) : il reste à porter avec la progression.

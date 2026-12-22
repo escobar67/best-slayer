@@ -25,6 +25,10 @@ class BESTSLAYER_API ABSMatchHud : public ABSCombatHud
 {
 	GENERATED_BODY()
 
+public:
+	/** Le HUD de la partie s'efface ou revient en fondu (0,25 s). */
+	virtual void SetCombatHudVisible(bool bShow) override;
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -40,6 +44,8 @@ class BESTSLAYER_API UBSMatchHudWidget : public UUserWidget
 
 public:
 	void Setup(UBSOfferScreenWidget* InOffer);
+	/** Efface ou rend le HUD de combat, en fondu ; sans effet sur le bilan de fin ni sur les menus. */
+	void SetShown(bool bShow);
 	/** Relit les options du joueur : HUD, daltonisme, mouvements et flashs réduits, sensibilité du regard. */
 	void ReadOptions();
 
@@ -109,7 +115,7 @@ private:
 	/** HUD demandé par les menus du jeu : caché derrière un écran, options relues à sa fermeture. */
 	void WatchMenus();
 	/** Opacité du HUD de combat : écran des cartes, réglage du joueur, puis entrée d'un boss. */
-	float HudAlpha() const { return Fade.Alpha() * HudOpacity * (1.f - Show.Bands); }
+	float HudAlpha() const { return Fade.Alpha() * HudOpacity * ShownK * (1.f - Show.Bands); }
 	/** Rouge de danger, adapté au mode daltonien. */
 	FLinearColor Danger(const FLinearColor& C) const;
 	int32 PaintStall(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D, const FBSMerchantStall& Stall) const;
@@ -147,6 +153,9 @@ private:
 	FBSWaveHudModel Wave;
 	FBSBossBarModel BossBar;
 	FBSHudFadeModel Fade;
+	/** Demandé par les menus ou la mise en scène de fin, et part encore visible (0 à 1). */
+	bool bShown = true;
+	float ShownK = 1.f;
 	TWeakObjectPtr<ABSBossBase> Boss;
 	TWeakObjectPtr<UBSOfferScreenWidget> Offer;
 	TWeakObjectPtr<UBSMatchHeroRig> HurtRig;
