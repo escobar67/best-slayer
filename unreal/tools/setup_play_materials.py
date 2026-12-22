@@ -9,6 +9,7 @@ Crée sous /Game/BestSlayer/Materials/Play/ (chemins lus par Data/presentation.j
     avec Progress ; liseré lumineux. Paramètres : Color, Progress, Seed, Shape (0 disque, 1 couloir, 2 couronne), Inner.
   - M_TelegraphOverlay : surbrillance par-dessus le modèle pendant les préparations des ennemis et du boss
     (ABSEnemyBase / ABSBossBase > TelegraphOverlay ; paramètres Color, Intensity), plus forte sur les contours.
+  - M_CombatFx : effets de coup (ABSCombatFx ; paramètre Gain, couleur et opacité par sommet).
   - M_Orb : orbe du Tireur (ABSPlayOrb ; paramètres Color, Intensity), énergie additive au cœur clair.
 Rapport : unreal/BestSlayer/Saved/play_materials.json.
 """
@@ -93,16 +94,13 @@ float b = frac(sin(dot(i + float2(1, 0), float2(12.9898, 78.233))) * 43758.5453)
 float c = frac(sin(dot(i + float2(0, 1), float2(12.9898, 78.233))) * 43758.5453);
 float d = frac(sin(dot(i + float2(1, 1), float2(12.9898, 78.233))) * 43758.5453);
 float n = lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
-float ang = atan2(p.y, p.x) + 3.14159265;
-float sector = floor(ang * 7.0 / 3.14159265 + s);
-float plate = frac(sin(sector * 91.7 + s) * 4375.85);
 float dist = (Shape > 0.5 && Shape < 1.5) ? max(abs(p.x) * 0.92, abs(p.y)) : length(p);
-float edge = 1.0 - 0.07 * n - 0.07 * plate;
+float edge = 1.0 - 0.10 * n;
 float outer = 1.0 - smoothstep(edge - 0.035, edge, dist);
 float inner = 1.0;
 if (Shape > 1.5)
 {
-    float ie = Inner * (1.0 + 0.06 * n + 0.05 * plate);
+    float ie = Inner * (1.0 + 0.08 * n);
     inner = smoothstep(ie - 0.035, ie, dist);
 }
 float inside = outer * inner;
@@ -131,7 +129,7 @@ def danger_zone():
 return Color.rgb * Glow * (0.03 * inside + 0.10 * fill + 0.7 * edgeFront + 1.4 * rim);
 """, ins + [("Color", color, ""), ("Glow", glow, "")], F3, -700, 100)
     op = custom(mat, "Zone : opacité", ZONE_SHAPE + r"""
-return saturate(0.14 * inside + 0.16 * fill + 0.4 * edgeFront + 0.6 * rim);
+return saturate(0.10 * inside + 0.12 * fill + 0.4 * edgeFront + 0.6 * rim);
 """, ins, F1, -700, 400)
     base = custom(mat, "Zone : sol assombri", "return Color.rgb * 0.05;", [("Color", color, "")], F3, -700, -100)
     mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
@@ -159,10 +157,25 @@ return Color.rgb * Intensity * Gain * (%s + Rim);
     finish(mat)
 
 
+def combat_fx():
+    """Effets de coup (ABSCombatFx) : additif non éclairé, couleur et opacité portées par les sommets."""
+    mat = fresh_material("M_CombatFx")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    vc = expr(mat, unreal.MaterialExpressionVertexColor, -900, 0)
+    gain = scalar(mat, "Gain", 8.0, -900, 250)
+    em = custom(mat, "M_CombatFx : lumière", "return Tint * Alpha * Gain;",
+                [("Tint", vc, ""), ("Alpha", vc, "A"), ("Gain", gain, "")], F3, -500, 100)
+    mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    finish(mat)
+
+
 def main():
     if not eal.does_directory_exist(ROOT):
         eal.make_directory(ROOT)
     for step in (danger_zone,
+                 combat_fx,
                  lambda: glow_surface("M_TelegraphOverlay", unreal.LinearColor(1.0, 0.1, 0.05, 1.0), 0.0, 4.0, False),
                  lambda: glow_surface("M_Orb", unreal.LinearColor(0.06, 0.87, 0.02, 1.0), 8.0, 1.0, True)):
         try:

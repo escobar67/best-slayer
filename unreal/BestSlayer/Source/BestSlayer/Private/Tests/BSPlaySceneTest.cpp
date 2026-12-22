@@ -11,6 +11,8 @@
 #include "Game/BSPlayActors.h"
 #include "Game/BSPlayableHero.h"
 #include "Game/BSPlayerController.h"
+#include "Data/BSGameDataSubsystem.h"
+#include "Presentation/BSCombatFxSim.h"
 #include "Presentation/BSDangerZoneDecals.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSPresentationData.h"
@@ -48,6 +50,19 @@ bool FBSPlayPresentationDataTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Cadrage rapproché : plein au contact du boss"), Data.BossCloseShare(Data.BossCloseNearM - 1.f), 1.f);
 	TestEqual(TEXT("Cadrage rapproché : nul de loin"), Data.BossCloseShare(Data.BossCloseFarM + 1.f), 0.f);
 	TestTrue(TEXT("Contre-lumière des personnages réglée"), Data.CharacterFillLux > 0.f && Data.CharacterFillPitchDeg < 0.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSPlayCombatFxDataTest, "BestSlayer.Play.CombatFxDataLoads", PlayFlags)
+bool FBSPlayCombatFxDataTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("Matériau des effets de coup"), !FBSPresentationData::Get().FxMaterial.IsEmpty());
+	FBSCombatFxConfig Fx;
+	TestTrue(TEXT("feedback.json et heroes/fantassin.json se lisent"), FBSCombatFxConfig::Load(UBSGameDataSubsystem::ResolveDataDirectory(), Fx));
+	TestTrue(TEXT("Le finisher jette plus d'étincelles que le coup léger"), Fx.Finisher.Sparks > Fx.Light.Sparks);
+	TestTrue(TEXT("Entaille réservée aux coups lourds"), Fx.Light.Cut <= 0.f && Fx.Area.Cut <= 0.f && Fx.Finisher.Cut > 0.f);
+	TestTrue(TEXT("Lumière brève des coups"), Fx.LightsMax > 0 && Fx.Heavy.LightEnergy > Fx.Light.LightEnergy);
+	TestTrue(TEXT("Chiffres plafonnés"), Fx.Numbers.MaxOnScreen > 0 && Fx.Numbers.CritFontPx > Fx.Numbers.FontPx);
 	return true;
 }
 

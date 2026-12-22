@@ -87,6 +87,12 @@
 		"pitch_deg": -20.0,
 		"color": "#A9BCD6"
 	},
+	"combat_fx": {
+		"_doc": "Effets des coups (BSCombatFx) : traînée de lame, éclat, étincelles, lumière brève. Formes, durées et couleurs viennent de feedback.json et heroes/fantassin.json ; ici, seulement la force à l'écran dans Unreal : gain du matériau additif, candelas par unité d'énergie de lumière Godot.",
+		"material": "/Game/BestSlayer/Materials/Play/M_CombatFx.M_CombatFx",
+		"gain": 8.0,
+		"light_candela": 12.0
+	},
 	"decals": {
 		"_doc": "Matériaux créés par unreal/tools/setup_play_materials.py. Zones du boss : décalque au bord organique (règle « sol sans cercles », 2026-12-10). depth_m = épaisseur projetée, centrée sur le sol : assez pour les socles (0,6 m), trop peu pour monter sur les murs.",
 		"zone_material": "/Game/BestSlayer/Materials/Play/M_DangerZone.M_DangerZone",

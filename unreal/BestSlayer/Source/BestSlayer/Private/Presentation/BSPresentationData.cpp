@@ -132,6 +132,13 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 		Str(F, TEXT("color"), Out.CharacterFillColor);
 	}
 
+	if (const TSharedPtr<FJsonObject> X = Child(Root, TEXT("combat_fx")))
+	{
+		Str(X, TEXT("material"), Out.FxMaterial);
+		Num(X, TEXT("gain"), Out.FxGain);
+		Num(X, TEXT("light_candela"), Out.FxLightCandela);
+	}
+
 	if (const TSharedPtr<FJsonObject> H = Child(Root, TEXT("hero_clips")))
 	{
 		FBSHeroClips& C = Out.Hero;

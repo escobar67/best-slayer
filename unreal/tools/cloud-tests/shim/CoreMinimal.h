@@ -86,6 +86,7 @@ struct FMath
 	static int32 FloorToInt(float V) { return static_cast<int32>(std::floor(V)); }
 	static float DegreesToRadians(float D) { return D * PI / 180.f; }
 	static float RadiansToDegrees(float R) { return R * 180.f / PI; }
+	static float Lerp(float A, float B, float T) { return A + (B - A) * T; }
 	static float UnwindDegrees(float A)
 	{
 		while (A > 180.f) A -= 360.f;
@@ -111,6 +112,7 @@ struct FVector
 	FVector GetSafeNormal() const { const double S = Size(); return S < 1e-8 ? FVector() : *this / S; }
 	FVector GetSafeNormal2D() const { return FVector(X, Y, 0).GetSafeNormal(); }
 	FVector GetClampedToMaxSize(double M) const { const double S = Size(); return S > M && S > 0 ? *this * (M / S) : *this; }
+	static FVector CrossProduct(const FVector& A, const FVector& B) { return {A.Y * B.Z - A.Z * B.Y, A.Z * B.X - A.X * B.Z, A.X * B.Y - A.Y * B.X}; }
 	static double DotProduct(const FVector& A, const FVector& B) { return A.X * B.X + A.Y * B.Y + A.Z * B.Z; }
 	bool IsNearlyZero(double Tol = 1e-4) const { return std::fabs(X) <= Tol && std::fabs(Y) <= Tol && std::fabs(Z) <= Tol; }
 	double& operator[](int32 I) { return I == 0 ? X : (I == 1 ? Y : Z); }
@@ -118,6 +120,17 @@ struct FVector
 };
 inline const FVector FVector::ZeroVector = FVector();
 inline FVector operator*(double S, const FVector& V) { return V * S; }
+
+struct FLinearColor
+{
+	float R = 0.f, G = 0.f, B = 0.f, A = 1.f;
+	FLinearColor() = default;
+	FLinearColor(float InR, float InG, float InB, float InA = 1.f) : R(InR), G(InG), B(InB), A(InA) {}
+	static const FLinearColor Red;
+	static const FLinearColor White;
+};
+inline const FLinearColor FLinearColor::Red = FLinearColor(1.f, 0.f, 0.f, 1.f);
+inline const FLinearColor FLinearColor::White = FLinearColor(1.f, 1.f, 1.f, 1.f);
 
 struct FVector2D
 {
@@ -145,6 +158,7 @@ public:
 	void Empty() { V.clear(); }
 	void Insert(const T& X, int32 I) { V.insert(V.begin() + I, X); }
 	void RemoveAt(int32 I, int32 Count = 1) { V.erase(V.begin() + I, V.begin() + I + Count); }
+	void RemoveAtSwap(int32 I) { V[I] = V.back(); V.pop_back(); }
 	template <typename P> void Sort(P Less) { std::sort(V.begin(), V.end(), Less); }
 	T& Last() { return V.back(); }
 	const T& Last() const { return V.back(); }

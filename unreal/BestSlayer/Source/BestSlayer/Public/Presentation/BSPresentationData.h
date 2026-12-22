@@ -79,6 +79,11 @@ struct BESTSLAYER_API FBSPresentationData
 	FString TelegraphOverlay;
 	float DecalDepthM = 3.f;
 
+	/** Effets de coup (`combat_fx`) : matériau additif, gain de lumière, candelas par unité d'énergie de feedback.json. */
+	FString FxMaterial;
+	float FxGain = 8.f;
+	float FxLightCandela = 12.f;
+
 	bool bLoaded = false;
 
 	/** Lu une fois (fichier du projet), puis gardé. */

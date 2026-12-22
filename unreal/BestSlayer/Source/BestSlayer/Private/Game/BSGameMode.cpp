@@ -14,6 +14,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/DateTime.h"
 #include "Misc/Parse.h"
+#include "Presentation/BSCombatFx.h"
 #include "Presentation/BSPresentationData.h"
 #include "UI/BSCombatHud.h"
 #include "Waves/BSWaveDirector.h"
@@ -140,6 +141,7 @@ void ABSGameMode::StartPlay()
 	Spawned->Seed = PickSeed();
 	Spawned->FinishSpawning(FTransform(Center));
 	Director = Spawned;
+	World->SpawnActor<ABSCombatFx>(ABSCombatFx::StaticClass(), FTransform::Identity);
 	UE_LOG(LogBestSlayer, Log, TEXT("Partie lancée (graine %d)"), Spawned->Seed);
 	if (ABSAutoPilot::Requested())
 	{

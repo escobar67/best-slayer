@@ -84,16 +84,7 @@ private:
 	std::vector<TPair<K, V>> Pairs;
 };
 
-struct FLinearColor
-{
-	float R = 0.f, G = 0.f, B = 0.f, A = 1.f;
-	FLinearColor() = default;
-	FLinearColor(float InR, float InG, float InB, float InA = 1.f) : R(InR), G(InG), B(InB), A(InA) {}
-	static const FLinearColor Red;
-	static const FLinearColor White;
-};
-inline const FLinearColor FLinearColor::Red = FLinearColor(1.f, 0.f, 0.f, 1.f);
-inline const FLinearColor FLinearColor::White = FLinearColor(1.f, 1.f, 1.f, 1.f);
+// FLinearColor : voir CoreMinimal.h du shim.
 
 /** Flux pseudo-aléatoire d'Unreal (Math/RandomStream.h) : même suite pour une même graine. */
 class FRandomStream
