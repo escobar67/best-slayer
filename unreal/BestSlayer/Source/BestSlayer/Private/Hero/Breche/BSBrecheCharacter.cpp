@@ -27,7 +27,7 @@ float ABSBrecheCharacter::TakeDamage(float DamageAmount, const FDamageEvent& Dam
 	const float Taken = ReceiveEnemyHit(Packet);
 	if (Taken >= 1.f)
 	{
-		// Garde les abonnés génériques du moteur (OnTakeAnyDamage) informés des PV réellement retirés
+		// Garde les abonnés génériques du moteur (OnTakeAnyDamage) informés du coup (dégâts après l'armure, même pris par un bouclier)
 		Super::TakeDamage(Taken, DamageEvent, EventInstigator, DamageCauser);
 	}
 	return Taken;

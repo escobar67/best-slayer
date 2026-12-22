@@ -4887,3 +4887,14 @@
 - Relecture AAA (agent neuf) : 4,8/10, puis 6/10 après corrections ; pause, manette, confirmation et écran d'échec corrigés ensuite, sans nouvelle note. Reste sous AAA : traînées de coup de Sévère et Brèche, effets d'ultime.
 - Musique : `ABSMatchDirector` publie phase, vague, ennemis, boss, vie, chute et retour du héros dans `UBSMatchFeed` (branche `claude/project-thread-4xk2a2-cloud`, 43c3380c, nécessaire à la compilation). La musique suit la vie et le K.O. des quatre héros.
 - Reste : pilote automatique lié à `ABSWaveDirector`, entrées de `presentation.json` pour Sévère, Demain-9, Brèche, Mère-Crachat et Grand Recycleur, réglage à l'œil sur PC.
+
+## 2026-12-22 — Unreal : Brèche accepte les modificateurs de coup reçu (branche claude/project-thread-r54s04 → claude/project-thread-4xk2a2, PR brouillon)
+
+- Fait (`Hero/Breche/` seulement) : `AddHurtHook`, `RemoveHurtHook`, `SurviveLethalHit` sur `UBSBrecheComponent`, même contrat que `UBSRosterKitComponent` (objets, cartes : Égide, Second souffle, épines). Signaux `OnHeroHitAbsorbedBP` et `OnHeroDeathPreventedBP`, sans abonné pour l'instant.
+- Règles de Godot (`hero_hurt.gd > on_damage`) : la jauge compte les dégâts passés ; en garde, un coup tout absorbé remplit quand même le stock ; une mort annulée ne donne ni stock ni douleur.
+- Change même sans objet : une riposte reçue pendant le tick du kit attend la fin de ce tick, et `ReceiveEnemyHit` renvoie les dégâts après l'armure (0 pour une riposte en attente).
+- Tests : `bash unreal/tools/cloud-tests/run.sh breche`. ATTEND LE PC : compilation MSVC et `BestSlayer.Breche.World.HurtHooksReachTheKit`.
+- Reste : brancher les vrais objets et cartes sur Brèche (Match/ ou Items/).
+- Hors de `Hero/Breche/`, une ligne : `BSMatchHeroRig::HandleBrecheHurt` filtre sur `bLanded` (coup tout absorbé hors garde : son et indicateur gardés, comme Godot).
+- À savoir : une riposte différée est jugée avec l'état de fin de tick (bélier déjà fini = plus d'esquive), comme chez Sévère. Aucun ennemi C++ ne riposte dans le tick aujourd'hui.
+- Relecture par un agent neuf : 7,5/10 avant corrections. Tous les défauts signalés sont corrigés sauf la ligne précédente ; pas renotée.

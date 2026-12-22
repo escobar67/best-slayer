@@ -47,6 +47,13 @@ struct BESTSLAYER_API FBSArenaRenderCalibration
 	float DoorMeshYawDeg = 0.f;
 	/** Énergie (unités de Godot) de la lueur du seuil de la porte au repos (`bosses.json > … > door > sill_rest`). */
 	float DoorSillEnergy = 1.6f;
+	/** Lampe froide d'appoint au fond de chaque arcade sans feu (machines) : candelas (0 = aucune), portée (m), teinte.
+	 *  Propre à Unreal : sous Lumen, ces fonds et le flanc des socles tombaient au noir pur (relecture du 2026-12-22). */
+	float BayFillCd = 0.f;
+	float BayFillRangeM = 9.f;
+	FLinearColor BayFillColor = FLinearColor(0.55f, 0.64f, 0.8f);
+	/** Silhouettes de la forteresse derrière les murs (tours, flèches, cheminées) : 0 = aucune. */
+	int32 BackdropTowers = 0;
 
 	/** Lit le fichier ; garde les valeurs par défaut pour une clé absente. Faux si le fichier ne se lit pas. */
 	static bool Load(const FString& Path, FBSArenaRenderCalibration& Out, TArray<FString>& OutErrors);

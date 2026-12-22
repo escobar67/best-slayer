@@ -961,4 +961,111 @@ BS_TEST(FBSBrecheCubeTest, "BestSlayer.Breche.Combo.RempartDamagesTheCubeItHits"
 	BS_PASS;
 }
 
+BS_TEST(FBSBrecheHurtHookTest, "BestSlayer.Breche.Hurt.HooksShieldGuardAndPreventDeath")
+{
+	/** Bouclier réglable, puis mort annulée si demandé. */
+	struct FBrecheTestWard : public IBSHeroHurtHook
+	{
+		FBSBrecheKit* Kit = nullptr;
+		float Left = 0.f;
+		bool bSaves = false;
+		int32 Hurts = 0;
+		virtual float ModifyHeroHurt(const FBSHeroHurtView& Hurt) override
+		{
+			const float Passed = FMath::Max(Hurt.Damage - Left, 0.f);
+			Left = FMath::Max(Left - Hurt.Damage, 0.f);
+			return Passed;
+		}
+		virtual bool PreventHeroDeath(const FBSHeroHurtView&) override
+		{
+			if (bSaves) { Kit->GetBody().SurviveLethalHit(1.f, 1.f); }
+			return bSaves;
+		}
+		virtual void OnHeroHurt(const FBSHeroHurtView&) override { ++Hurts; }
+	};
+
+	// Garde sous bouclier : PV et jauge intacts, le rempart se remplit quand même du coup brut
+	FBrecheTestWard Ward;
+	Ward.Left = 1000.f;
+	FSim S;
+	S.Kit.GetBody().AddHurtHook(&Ward);
+	S.In.bSkillPressed = true;
+	S.Step();
+	S.Run(20);
+	const float Full = S.Kit.GetBody().GetHealth();
+	const float Charge = S.Kit.GetGauge().Charge;
+	const FBSHeroHurtResult Shielded = S.EnemyHit(50.f, 0);
+	BS_TRUE("Tout absorbé, mais le coup touche", Shielded.bLanded && Shielded.AfterArmor > 0 && Shielded.Taken == 0);
+	BS_NEAR("PV intacts", S.Kit.GetBody().GetHealth(), Full, 0.0);
+	BS_NEAR("Jauge inchangée", S.Kit.GetGauge().Charge, Charge, 0.0);
+	BS_NEAR("Stock du coup brut 50 × 0,6", S.Kit.StoredImpact(), 30.0, 1e-3);
+
+	// Mur d'acier sous bouclier : le blocage s'annonce, la charge continue
+	FSim M;
+	M.Kit.GetBody().AddHurtHook(&Ward);
+	M.In.bAttackPressed = true;
+	M.In.bAttackHeld = true;
+	M.Run(60);
+	BS_TRUE("Mur d'acier tenu", M.Kit.IsCharging());
+	M.EnemyHit(30.f, 7);
+	M.Step();
+	BS_EQ("Blocage annoncé", M.Count(EBSBrecheEvent::FrontBlock), 1);
+	BS_TRUE("Charge gardée", M.Kit.IsCharging());
+
+	// Coup mortel annulé en garde : 1 PV, protégé, ni stock ni fermeture de garde
+	FBrecheTestWard Cape;
+	Cape.bSaves = true;
+	FSim D;
+	Cape.Kit = &D.Kit;
+	D.Kit.GetBody().AddHurtHook(&Cape);
+	D.In.bSkillPressed = true;
+	D.Step();
+	D.Run(20);
+	const FBSHeroHurtResult Saved = D.EnemyHit(5000.f, 0);
+	BS_TRUE("Mort annulée", Saved.bDeathPrevented && !Saved.bDied && !D.Kit.GetBody().IsDead());
+	BS_NEAR("1 PV", D.Kit.GetBody().GetHealth(), 1.0, 1e-4);
+	BS_NEAR("Aucun stock sur ce coup", D.Kit.StoredImpact(), 0.0, 1e-6);
+	BS_TRUE("Garde toujours ouverte", D.Kit.IsGuarding());
+	BS_TRUE("La jauge compte le coup, comme Godot", D.Kit.GetGauge().Charge > 0.f);
+	BS_EQ("Aucune étape après la mort annulée", Cape.Hurts, 0);
+	BS_TRUE("Protégée ensuite", D.EnemyHit(5000.f, 0).bEvaded);
+
+	// Le modificateur reste après une réapparition, et part quand on le retire
+	Cape.bSaves = false;
+	D.Kit.Reset(0.f, 1.f);
+	D.EnemyHit(10.f, 0);
+	BS_EQ("Gardé après la réapparition", Cape.Hurts, 1);
+	D.Kit.GetBody().RemoveHurtHook(&Cape);
+	D.Kit.Reset(0.f, 1.f);
+	D.EnemyHit(10.f, 0);
+	BS_EQ("Retiré", Cape.Hurts, 1);
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheNestedDeathTest, "BestSlayer.Breche.Hurt.NestedLethalHitStopsTheFirst")
+{
+	// Épines : l'ennemi frappé répond par un coup mortel avant la fin du premier. Une seule mort, garde vidée, aucun stock
+	struct FBrecheTestThorns : public IBSHeroHurtHook
+	{
+		FSim* Sim = nullptr;
+		virtual void OnHeroHurt(const FBSHeroHurtView& Hurt) override
+		{
+			if (Hurt.RawDamage < 1000.f) { Sim->EnemyHit(9000.f, 0); }
+		}
+	};
+	FBrecheTestThorns Thorns;
+	FSim S;
+	Thorns.Sim = &S;
+	S.Kit.GetBody().AddHurtHook(&Thorns);
+	S.In.bSkillPressed = true;
+	S.Step();
+	S.Run(20);
+	const FBSHeroHurtResult First = S.EnemyHit(20.f, 0);
+	BS_TRUE("Morte par la riposte", S.Kit.GetBody().IsDead() && !First.bDied);
+	BS_NEAR("Aucun stock après la mort", S.Kit.StoredImpact(), 0.0, 1e-6);
+	S.Run(2);
+	BS_EQ("Garde refermée une fois", S.Count(EBSBrecheEvent::GuardClose), 1);
+	BS_PASS;
+}
+
 #endif
