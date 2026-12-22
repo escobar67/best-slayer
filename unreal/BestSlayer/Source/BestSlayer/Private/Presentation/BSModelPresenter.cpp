@@ -109,6 +109,8 @@ void UBSModelPresenter::InitializeComponent()
 	SkMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	// Les zones de danger marquent le sol, jamais les personnages (la cape et l'ombre du héros viraient au rouge)
 	SkMesh->SetReceivesDecals(false);
+	// Canal 1 : contre-lumière réservée aux personnages (ABSGameMode, presentation.json > character_fill)
+	SkMesh->SetLightingChannels(true, true, false);
 	SkMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
 	SkMesh->SetAnimInstanceClass(UBSClipAnimInstance::StaticClass());
 	// Les ennemis loin de la caméra gardent leur pose sans rien calculer en trop
