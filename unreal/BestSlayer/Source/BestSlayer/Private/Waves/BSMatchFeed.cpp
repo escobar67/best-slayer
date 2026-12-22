@@ -32,7 +32,20 @@ void UBSMatchFeed::NotifyBoss(ABSBossBase* Boss)
 	OnBoss.Broadcast(Boss);
 }
 
+void UBSMatchFeed::SetHero(float NewLife, bool bNewDown)
+{
+	bHasHero = true;
+	HeroLife = FMath::Clamp(NewLife, 0.f, 1.f);
+	const bool bFalls = bNewDown && !bHeroDown;
+	bHeroDown = bNewDown;
+	if (bFalls)
+	{
+		OnHeroDown.Broadcast();
+	}
+}
+
 void UBSMatchFeed::NotifyHeroReturn()
 {
+	bHeroDown = false;
 	OnHeroReturn.Broadcast();
 }

@@ -101,6 +101,7 @@ void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		Feed = NewFeed;
 		NewFeed->OnPhase.AddUObject(this, &UBSAudioSubsystem::HandleMatchPhase);
 		NewFeed->OnBoss.AddUObject(this, &UBSAudioSubsystem::HandleBossSpawned);
+		NewFeed->OnHeroDown.AddUObject(this, &UBSAudioSubsystem::HandleHeroDied);
 		NewFeed->OnHeroReturn.AddUObject(this, &UBSAudioSubsystem::HandleHeroReturn);
 	}
 	// Tous les sons déclarés sont chargés d'avance (comme `audio_service.gd > _ready`) : pas d'à-coup au premier coup.
@@ -815,6 +816,10 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 		else
 		{
 			const int32 Wave = F->GetWave();
+			if (F->HasHero())
+			{
+				HeroHpRatio = F->GetHeroLife();
+			}
 			const float Raw = FBSMusicModel::Intensity(M, F->GetAlive(), DefaultMaxAlive, HeroHpRatio, Wave);
 			Intensity = FBSMusicModel::Smooth(M, Intensity, Raw, Dt);
 			ABSBossBase* Boss = nullptr;
