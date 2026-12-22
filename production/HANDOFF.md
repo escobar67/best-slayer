@@ -4736,3 +4736,11 @@
 - Tests : `bash unreal/tools/cloud-tests/run.sh animation`, puis `run.sh` complet.
 - Garde brisée du héros (`hit_heavy`, recul ≥ 12 m/s) : `Knockback` ajouté à `FBSHurtResult` et `FBSHeroHurtInfo` (combat, ajout pur accordé par le fil d'orchestration).
 - Reste (sous AAA) : signaux sonores des boss calculés, non joués ; charge, lame montante, compétence, ultime (pas d'événement côté combat Unreal) ; pose des ennemis écrasée pendant le retour après gel (`UpdateFrozen`) ; armement de la percée = celui du combo (à vérifier) ; arrivée et lueur des boss, agonie des ennemis.
+
+## 2026-12-22 — Unreal : arène du Radôme (claude/project-thread-enp2qg → claude/project-thread-4xk2a2, PR brouillon)
+
+- Fait : `Arena/Radome/` = `ABSRadomeArenaActor` (mêmes points de jeu que `ABSArenaActor`), disposition et géométrie en logique pure lues dans `arena_radome.json`, `arena_maps.json`, `arena_grade.json` ; réglages de rendu `unreal/BestSlayer/Data/arena_render_radome.json` ; `unreal/tools/arena/radome/build_radome.py` (textures, matières portées des shaders Godot, modules GLB, carte `L_Radome`).
+- Vérifié au cloud : `bash unreal/tools/cloud-tests/run.sh radome` (15/15) ; `python3 unreal/tools/arena/radome/check_radome.py` (matières, modules et 37 nœuds HLSL compilés par Slang avec `pip install slangpy`) ; `check-engine.sh` de la branche du matin : 0 erreur une fois 7 déclarations ajoutées aux faux en-têtes (corps absents, API réelles).
+- ATTEND LE PC : compilation, `BestSlayer.Arena.Radome.*` (2 tests de moteur en plus), puis `UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/arena/radome/build_radome.py" -unattended -stdout` (rapport `Saved/radome-build.json`) et réglage de l'exposition sur captures. Rendu Unreal jamais vu.
+- PAS ENCORE JOUABLE : `BSGameMode` et `BSAudioSubsystem` ne cherchent que `ABSArenaActor` ; lancé sur `L_Radome`, le jeu poserait la Fonderie par-dessus. À brancher par le fil mini-version (interface commune ou second `Cast`).
+- Écarts avec Godot : le boss entre par la porte (11,4 ; −12,0) car les boss avancent tout droit et le passage plein nord (3,6 m) coince un corps de 5,1 m ; poussière en particules et découpe de la caméra non portées ; décor enrichi (fûts réels, muret, dôme). Au packaging : cuire `/Game/BestSlayer/Arena/Radome` (chargement par chemin).
