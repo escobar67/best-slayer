@@ -1,9 +1,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-// Types complets exigés par le code généré (paramètres d'UFUNCTION)
-#include "Hero/Demain9/BSDemain9KitComponent.h"
-#include "Hero/Severe/BSSevereKitComponent.h"
 #include "GameFramework/Actor.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
@@ -22,7 +19,6 @@ class UDecalComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class UProceduralMeshComponent;
-
 struct FBSCombatEventData;
 
 /** Secousse ressentie par le héros local : trauma 0..1, direction du recul (à plat, unitaire), recul de caméra (m). */
