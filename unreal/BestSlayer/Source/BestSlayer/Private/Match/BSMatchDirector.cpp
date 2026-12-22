@@ -87,6 +87,20 @@ void ABSMatchDirector::Sound(const TCHAR* Name, const FVector& At, const FString
 	UBSAudioSubsystem::Cue(this, Name, At, Who, bBoss, true);
 }
 
+void ABSMatchDirector::Chime(const TCHAR* EventId) const
+{
+	if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>())
+	{
+		Audio->PlayEvent(EventId, FVector::ZeroVector, false);
+	}
+}
+
+void ABSMatchDirector::Refuse(const FString& Code)
+{
+	Say(BSMatchPlay::RefusalText(Code), FString(), MatchSayIvory, false);
+	Chime(TEXT("skill_hover"));
+}
+
 // --- Lancement ------------------------------------------------------------------------------------------------------
 
 bool ABSMatchDirector::TryStart()
@@ -441,6 +455,18 @@ void ABSMatchDirector::ReturnHero(const FVector2D& Point, float HealthRatio, flo
 	R->Respawn(Feet + FVector(0.f, 0.f, Hero->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.f), InvulnerabilityS, HealthRatio);
 	bHeroDown = false;
 	if (FBSRunProgression* P = Progress.IsValid() ? Progress->GetRun() : nullptr) { P->SetAlive(MatchSlot, true); }
+	// Retour mis en scène : trait de lumière, éclats autour du héros tant qu'il est protégé, regard vers le combat
+	const FVector Watch = Boss.IsValid() && !Boss->IsDead() ? Boss->GetActorLocation() : GetActorLocation();
+	const FVector Look = Watch - Feet;
+	AController* Holder = Hero->GetController();
+	if (Holder && Look.Size2D() > 100.0)
+	{
+		Holder->SetControlRotation(FRotator(R->GetStartPitchDeg(), Look.Rotation().Yaw, 0.f));
+	}
+	if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Return, Feet, 0.f, FMath::Max(InvulnerabilityS, 1.f)))
+	{
+		Mark->AttachToActor(R->GetOwner(), FAttachmentTransformRules::KeepWorldTransform);
+	}
 	Sound(TEXT("hero.arrival"), Feet, R->HeroId.ToString());
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NotifyHeroReturn(); }
 }
@@ -580,26 +606,49 @@ void ABSMatchDirector::PlayNotices()
 {
 	for (const FBSEventNotice& N : Run->TakeNotices())
 	{
+		if (N.What == TEXT("started")) { LastEvent = Run->GetEvents().Active().Type; }
 		const FString Gold = N.Gold > 0 ? FString::Printf(TEXT("+%d or"), N.Gold) : FString();
 		if (N.What == TEXT("started"))
 		{
 			Say(N.Label, N.Sub, MatchSaySteel, true);
 			Sound(TEXT("match.stage_start"), GetActorLocation());
 		}
-		else if (N.What == TEXT("rift_open") || N.What == TEXT("rift_wave"))
+		else if (N.What == TEXT("rift_open"))
 		{
 			Say(N.Label, N.Sub, MatchSayRift, true);
-			Sound(TEXT("match.stage_start"), GetActorLocation());
+			Sound(TEXT("rift_open"), FloorAt(Run->GetRift().PortalPos()));
 		}
-		else if (N.What == TEXT("rift_accepted")) { Say(TEXT("Faille acceptée"), TEXT("La vague suivante sera plus dure"), MatchSayRift, false); }
-		else if (N.What == TEXT("rift_reward")) { Say(TEXT("Faille refermée"), TEXT("Récompense gagnée"), MatchSayRift, false); }
-		else if (N.What == TEXT("ended") && N.Why == TEXT("expired")) { Say(N.Label, TEXT("Trop tard"), MatchSayIvory, false); }
-		else if (N.What == TEXT("pact")) { Say(TEXT("Pacte conclu"), FString(), MatchSayRift, false); }
-		else if (N.What == TEXT("opened")) { Say(TEXT("Les coffres sont ouverts"), TEXT("Prends-les avant la fin du temps"), MatchSayGold, false); }
-		else if (N.What == TEXT("bought")) { Say(TEXT("Objet acheté"), FString::Printf(TEXT("%d or dépensés"), N.Gold), MatchSayGold, false); }
-		else if (N.What == TEXT("looted")) { Say(TEXT("Convoi pillé"), Gold, MatchSayGold, false); }
-		else if (N.What == TEXT("escorted")) { Say(TEXT("Convoi arrivé"), Gold, MatchSayGold, false); }
-		else if (N.What == TEXT("chest")) { Say(TEXT("Coffre"), Gold, MatchSayGold, false); }
+		else if (N.What == TEXT("rift_wave"))
+		{
+			Say(N.Label, N.Sub, MatchSayRift, true);
+			Chime(TEXT("faille_dechirure"));
+		}
+		else if (N.What == TEXT("rift_accepted"))
+		{
+			Say(TEXT("Faille acceptée"), TEXT("La vague suivante sera plus dure"), MatchSayRift, false);
+			Sound(TEXT("rift_enter"), FloorAt(Run->GetRift().PortalPos()));
+		}
+		else if (N.What == TEXT("rift_reward"))
+		{
+			Say(TEXT("Faille refermée"), Gold.IsEmpty() ? FString(TEXT("Récompense gagnée")) : Gold, MatchSayGold, false);
+			Chime(TEXT("rift_close"));
+		}
+		else if (N.What == TEXT("ended"))
+		{
+			const FString Words = BSMatchPlay::EventEndText(LastEvent, N.Why);
+			if (!Words.IsEmpty()) { Say(N.Label, Words, MatchSayIvory, false); }
+			if (N.Why == TEXT("closed")) { Chime(TEXT("rift_close")); }
+		}
+		else if (N.What == TEXT("pact")) { Say(TEXT("Pacte conclu"), FString(), MatchSaySteel, false); Chime(TEXT("transformation")); }
+		else if (N.What == TEXT("opened"))
+		{
+			Say(TEXT("Les coffres sont ouverts"), TEXT("Prends-les avant la fin du temps"), MatchSayGold, false);
+			Sound(TEXT("rift_open"), FloorAt(Run->GetEvents().PoiPos()));
+		}
+		else if (N.What == TEXT("bought")) { Say(TEXT("Objet acheté"), FString::Printf(TEXT("%d or dépensés"), N.Gold), MatchSayGold, false); Chime(TEXT("item_gain")); }
+		else if (N.What == TEXT("looted")) { Say(TEXT("Convoi pillé"), Gold, MatchSayGold, false); Chime(TEXT("item_gain")); }
+		else if (N.What == TEXT("escorted")) { Say(TEXT("Convoi arrivé"), Gold, MatchSayGold, false); Chime(TEXT("item_gain_high")); }
+		else if (N.What == TEXT("chest")) { Say(TEXT("Coffre"), Gold, MatchSayGold, false); Chime(TEXT("item_gain")); }
 	}
 }
 
@@ -769,7 +818,7 @@ void ABSMatchDirector::DropMarks(int32 Group, float FadeS)
 	}
 }
 
-void ABSMatchDirector::KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point)
+void ABSMatchDirector::KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward, const FString& Title)
 {
 	const int32 At = Marks.IndexOfByPredicate([Id](const FMarkEntry& M) { return M.Group == MatchEventGroup && M.Id == Id; });
 	if (!bWanted)
@@ -787,7 +836,8 @@ void ABSMatchDirector::KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const
 		FMarkEntry Entry;
 		Entry.Group = MatchEventGroup;
 		Entry.Id = Id;
-		Entry.Mark = ABSMatchMarker::Drop(*GetWorld(), Kind, Feet, (GetActorLocation() - Feet).Rotation().Yaw);
+		Entry.Mark = ABSMatchMarker::Drop(*GetWorld(), Kind, Feet, (BSWaveWorld::ToWorld(Toward, GetActorLocation()) - Feet).Rotation().Yaw);
+		if (ABSMatchMarker* Mark = Entry.Mark.Get()) { Mark->SetTitle(Title); }
 		Marks.Add(Entry);
 	}
 	else if (ABSMatchMarker* Mark = Marks[At].Mark.Get())
@@ -804,11 +854,21 @@ void ABSMatchDirector::RefreshMarks()
 	}
 	const FBSEventDirector& Events = Run->GetEvents();
 	const FBSRiftDirector& Rift = Run->GetRift();
-	KeepMark(MatchPoiMark, EBSMatchMark::Poi, Events.HasPoi() && !Events.IsBreachOpen(), Events.PoiPos());
-	KeepMark(MatchRiftMark, EBSMatchMark::Rift, Rift.IsPortalOpen(), Rift.PortalPos());
+	EBSMatchMark Shape = EBSMatchMark::Altar;
+	switch (Events.Active().Type)
+	{
+	case EBSMatchEventType::Merchant: Shape = EBSMatchMark::Merchant; break;
+	case EBSMatchEventType::Convoy: Shape = EBSMatchMark::Convoy; break;
+	case EBSMatchEventType::Breach: Shape = EBSMatchMark::Breach; break;
+	default: break;
+	}
+	const FVector2D Middle = FVector2D::ZeroVector;
+	KeepMark(MatchPoiMark, Shape, Events.HasPoi() && !Events.IsBreachOpen(), Events.PoiPos(),
+		Shape == EBSMatchMark::Convoy ? Events.ConvoyTarget() : Middle, Events.Active().Label);
+	KeepMark(MatchRiftMark, EBSMatchMark::Rift, Rift.IsPortalOpen(), Rift.PortalPos(), Middle, Rift.GetConfig().Label);
 	for (const FBSBreachChest& Chest : Events.Chests())
 	{
-		KeepMark(Chest.Id, EBSMatchMark::Chest, true, Chest.Pos);
+		KeepMark(Chest.Id, EBSMatchMark::Chest, true, Chest.Pos, Middle);
 	}
 	for (int32 i = Marks.Num() - 1; i >= 0; --i)
 	{
@@ -819,6 +879,19 @@ void ABSMatchDirector::RefreshMarks()
 			Marks.RemoveAt(i);
 		}
 	}
+}
+
+FString ABSMatchDirector::GetEventLine(bool& bOutUrgent) const
+{
+	bOutUrgent = false;
+	if (!IsRunning() || bFinished || !Run->GetEvents().IsActive())
+	{
+		return FString();
+	}
+	constexpr float UrgentS = 10.f;
+	const float Left = Run->GetEvents().TimeLeft();
+	bOutUrgent = Left <= UrgentS;
+	return BSMatchPlay::EventLine(Run->GetEvents().Active().Label, Left);
 }
 
 FString ABSMatchDirector::GetPrompt() const
@@ -844,7 +917,7 @@ void ABSMatchDirector::PressInteract()
 		return;
 	}
 	const FString Refusal = Run->Interact(MatchSlot);
-	if (!Refusal.IsEmpty()) { Say(BSMatchPlay::RefusalText(Refusal), FString(), MatchSayIvory, false); }
+	if (!Refusal.IsEmpty()) { Refuse(Refusal); }
 }
 
 void ABSMatchDirector::PressBuy(int32 Index)
@@ -854,7 +927,7 @@ void ABSMatchDirector::PressBuy(int32 Index)
 		return;
 	}
 	const FString Refusal = Run->BuyFromMerchant(MatchSlot, Index);
-	if (!Refusal.IsEmpty()) { Say(BSMatchPlay::RefusalText(Refusal), FString(), MatchSayIvory, false); }
+	if (!Refusal.IsEmpty()) { Refuse(Refusal); }
 }
 
 // --- Économie et héros vus par la partie ----------------------------------------------------------------------------

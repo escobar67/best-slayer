@@ -264,6 +264,24 @@ FString BSMatchPlay::BossLabel(const FString& Id)
 	return Id;
 }
 
+FString BSMatchPlay::EventLine(const FString& Label, float SecondsLeft)
+{
+	return Label + TEXT("  ·  ") + FString::FromInt(FMath::Max(FMath::CeilToInt(SecondsLeft), 0)) + TEXT(" s");
+}
+
+FString BSMatchPlay::EventEndText(EBSMatchEventType Type, const FString& Why)
+{
+	if (Why == TEXT("closed")) { return TEXT("Refermée : les coffres restants sont perdus"); }
+	if (Why != TEXT("expired")) { return FString(); }
+	switch (Type)
+	{
+	case EBSMatchEventType::Anomaly: return TEXT("Tout redevient normal");
+	case EBSMatchEventType::Merchant: return TEXT("Il est parti avec sa marchandise");
+	case EBSMatchEventType::Convoy: return TEXT("Il n'en reste rien");
+	default: return TEXT("Trop tard");
+	}
+}
+
 FString BSMatchPlay::RefusalText(const FString& Code)
 {
 	if (Code == TEXT("already_open")) { return TEXT("Déjà ouverte"); }

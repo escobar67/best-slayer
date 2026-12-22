@@ -4,9 +4,11 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Data/BSGameDataTypes.h"
+#include "Hero/Common/BSFlatJson.h"
 #include "Hero/Common/BSHeroStats.h"
 #include "Match/BSMatchPlay.h"
 #include "Presentation/BSBossCamera.h"
+#include "Vfx/BSVfxFeedback.h"
 #include "BSMatchHeroRig.generated.h"
 
 class ACharacter;
@@ -144,6 +146,13 @@ private:
 	void NoteHurt(bool bLanded, bool bReadDodge, const AActor* Source, const FVector& From);
 	/** Compte un coup : total de la partie, et étiquette pour l'écran de fin. */
 	void NoteDealt(const FString& Tag, int32 Damage);
+	/** Matière de la cible touchée (claque et masse d'un ennemi, métal d'un boss), critique compris. */
+	void PlayImpact(const FBSMatchHit& Hit);
+	/** Vibration d'un coup porté : feedback.json > shake (hit, crit, finisher). */
+	void RumbleHit(FName Tag, bool bCrit);
+	/** Vibration d'un moment (clé de feedback.json > shake), à la manette seulement. */
+	void Rumble(const TCHAR* ShakeKey);
+	void WatchUltimate();
 	void HandleBrecheHit(const FBSBrecheHitInfo& Hit);
 	void HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage);
 	UFUNCTION() void HandleRosterHit(const FBSRosterHitInfo& Hit);
@@ -173,6 +182,16 @@ private:
 	FBSCombatConfig FantassinBase;
 	FBSHeroStats FantassinStats;
 	bool bFantassinDirty = false;
+
+	/** Vibrations de la manette (feedback.json > haptics) et secousses qui les règlent. */
+	FBSVfxHaptics Haptics;
+	FBSFlatJson FeedbackJson;
+	bool bHaptics = false;
+	float SeenUltimate = -1.f;
+	/** Impacts sonores de l'image en cours : un balayage dans la foule reste lisible. */
+	uint64 ImpactFrame = 0;
+	int32 ImpactCount = 0;
+	TArray<FString> ImpactLayers;
 
 	int32 DamageDealt = 0;
 	float LastHealth = -1.f;

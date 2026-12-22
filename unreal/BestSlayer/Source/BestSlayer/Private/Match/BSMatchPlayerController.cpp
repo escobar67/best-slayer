@@ -175,7 +175,6 @@ void ABSMatchPlayerController::BeginPlay()
 		ChosenHero = Mode->GetHeroId();
 		ChosenBoss = Mode->GetBossId();
 		bStartMenu = Mode->WantsMenu();
-		ChosenArena = Mode->GetArenaId();
 	}
 	bShowMouseCursor = false;
 	SetInputMode(FInputModeGameOnly());
@@ -306,7 +305,7 @@ void ABSMatchPlayerController::OnArena(const FInputActionValue& Value)
 	if (!bHalted && IsChoosing())
 	{
 		PlayTick();
-		ChosenArena = BSMatchPlay::Cycle(BSArenaStage::Known(), ChosenArena, 1);
+		ChosenArena = BSMatchPlay::Cycle(BSArenaStage::Known(), GetChosenArena(), 1);
 	}
 }
 
@@ -325,6 +324,13 @@ void ABSMatchPlayerController::OnStart(const FInputActionValue& Value)
 void ABSMatchPlayerController::OnQuit(const FInputActionValue& Value)
 {
 	if ((bHalted || IsChoosing()) && Confirm(EConfirm::Quit)) { ConsoleCommand(TEXT("quit")); }
+}
+
+FString ABSMatchPlayerController::GetChosenArena() const
+{
+	// Lue à la demande : l'arène n'est posée qu'après le BeginPlay de ce contrôleur
+	const ABSMatchGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ABSMatchGameMode>() : nullptr;
+	return ChosenArena.IsEmpty() && Mode ? Mode->GetArenaId() : ChosenArena;
 }
 
 bool ABSMatchPlayerController::IsChoosing() const

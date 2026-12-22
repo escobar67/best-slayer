@@ -80,6 +80,8 @@ public:
 	/** Invite [Interagir], et étal du Marchand s'il est ouvert et au contact ; vides hors de portée. */
 	FString GetPrompt() const;
 	const FBSMerchantStall* GetStall() const;
+	/** Événement en cours et secondes restantes ; vide sans événement. */
+	FString GetEventLine(bool& bOutUrgent) const;
 	bool IsHeroDown() const { return bHeroDown; }
 	/** Niveau, or et part d'XP du joueur ; faux si la progression n'est pas lancée. */
 	bool GetProgress(int32& OutLevel, int32& OutGold, float& OutXpShare) const;
@@ -128,10 +130,13 @@ private:
 	void Finish();
 	void RefreshMarks();
 	/** Pose, garde ou retire un repère unique (Group 0). */
-	void KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point);
+	void KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward, const FString& Title = FString());
 	void DropMarks(int32 Group, float FadeS);
 	FVector FloorAt(const FVector2D& Point) const;
 	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig);
+	/** Son d'interface de la partie, sans place dans l'arène. */
+	void Chime(const TCHAR* EventId) const;
+	void Refuse(const FString& Code);
 	void Sound(const TCHAR* Name, const FVector& At, const FString& Who = FString(), bool bBoss = false) const;
 	void SyncStats();
 
@@ -148,6 +153,8 @@ private:
 	/** Attente du héros au lancement ; au-delà de 8 s, l'écran d'échec s'affiche. */
 	float WaitS = 0.f;
 	bool bFinished = false;
+	/** Dernier événement posé : son type ne se lit plus une fois retiré. */
+	EBSMatchEventType LastEvent = EBSMatchEventType::None;
 	/** Heure réelle (s) de la fin du ralenti qui suit le dernier coup. */
 	double SlowUntil = -1.0;
 

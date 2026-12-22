@@ -4,6 +4,7 @@
 #include "Combat/BSHeroCombat.h"
 #include "CoreMinimal.h"
 #include "Hero/Common/BSHeroStats.h"
+#include "Match/BSMatchEvents.h"
 
 /**
  * Petites règles de la partie jouable, sans moteur (testées dans le cloud) : noms acceptés en ligne de commande, report
@@ -84,6 +85,10 @@ namespace BSMatchPlay
 
 	/** XP d'un ennemi : valeur du type × Élite × palier de temps, au moins 1. Exemple : 2 × 8 × 1,5 → 24. */
 	BESTSLAYER_API int32 KillXp(double TypeXp, int32 XpMult, double XpScale);
+	/** Événement en cours et temps qui lui reste, sous la ligne de vague : « Convoi Écrasé  ·  24 s ». */
+	BESTSLAYER_API FString EventLine(const FString& Label, float SecondsLeft);
+	/** Phrase de fin d'un événement que personne n'a conclu, d'après son type et le motif ; vide : rien à dire. */
+	BESTSLAYER_API FString EventEndText(EBSMatchEventType Type, const FString& Why);
 	/** Temps de partie : 754 → « 12:34 ». */
 	BESTSLAYER_API FString ClockText(double Seconds);
 	/** Motif d'une défaite, pour le joueur (`no_lives`, `team_wiped`, `time`, `abandoned`, `boss_missing`). */

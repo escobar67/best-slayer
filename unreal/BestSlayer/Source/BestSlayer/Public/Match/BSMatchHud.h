@@ -10,6 +10,7 @@
 class ABSBossBase;
 class ABSMatchDirector;
 class UBSMatchHeroRig;
+struct FBSMerchantStall;
 class UBSMatchHudWidget;
 
 /**
@@ -36,6 +37,8 @@ class BESTSLAYER_API UBSMatchHudWidget : public UUserWidget
 
 public:
 	void Setup(UBSOfferScreenWidget* InOffer);
+	/** Relit les options du joueur (taille et opacité du HUD, mode daltonien, mouvements réduits). */
+	void ReadOptions();
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -56,6 +59,13 @@ private:
 	};
 
 	ABSMatchDirector* Director() const;
+	/** HUD demandé par les menus du jeu : caché derrière un écran, options relues à sa fermeture. */
+	void WatchMenus();
+	/** Opacité du HUD de combat : écran des cartes, puis réglage du joueur. */
+	float HudAlpha() const { return Fade.Alpha() * HudOpacity; }
+	/** Rouge de danger, adapté au mode daltonien. */
+	FLinearColor Danger(const FLinearColor& C) const;
+	int32 PaintStall(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D, const FBSMerchantStall& Stall) const;
 	void WatchBoss(float Dt);
 	static EBSHudPhase PhaseOf(const ABSMatchDirector& D);
 	void FeedSlot(int32 Index, const TCHAR* Name, const TCHAR* Key, const TCHAR* Pad, float ReadyShare, bool bGauge, float Dt);
@@ -100,6 +110,14 @@ private:
 	FString BossEpithet;
 	float EndAge = 0.f;
 	float Clock = 0.f;
+	float HudScale = 1.f;
+	float HudOpacity = 1.f;
+	bool bReduceMotion = false;
+	bool bMenuOver = false;
+	EBSColorblindMode ColorMode = EBSColorblindMode::None;
+	FBSDangerPalette DangerPalette;
+	/** Échelle de l'écran seule : plancher de taille des textes, posé à chaque dessin. */
+	mutable float BasePx = 1.f;
 	FSlateFontInfo TitleFont;
 	FSlateFontInfo BodyFont;
 	FSlateFontInfo NumberFont;

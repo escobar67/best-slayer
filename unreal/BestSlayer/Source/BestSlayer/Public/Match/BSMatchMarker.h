@@ -7,12 +7,19 @@
 class UPointLightComponent;
 class USceneComponent;
 class UStaticMeshComponent;
+class UTextRenderComponent;
 
 /** Repère de la partie dans l'arène. */
 enum class EBSMatchMark : uint8
 {
-	/** Point d'intérêt d'un événement : obélisque et colonne de lumière. */
-	Poi,
+	/** Autel du Pacte : marches, dalle, deux cornes et l'offrande qui flotte. */
+	Altar,
+	/** Marchand Louche : comptoir, auvent et lanternes. */
+	Merchant,
+	/** Convoi Écrasé : chariot penché, tourné vers sa destination. */
+	Convoy,
+	/** Faille Instable encore fermée : roche fendue d'où perce la lueur. */
+	Breach,
 	/** Portail de la Faille. */
 	Rift,
 	/** Coffre de la Faille Instable. */
@@ -20,7 +27,9 @@ enum class EBSMatchMark : uint8
 	/** Ennemi annoncé : éclats qui sortent du sol. */
 	Spawn,
 	/** Porte de la vague : deux montants, dont la lumière monte à l'ouverture. */
-	Gate
+	Gate,
+	/** Retour du héros : trait de lumière, puis éclats qui tournent autour de lui tant qu'il est protégé. */
+	Return
 };
 
 /**
@@ -37,6 +46,8 @@ public:
 
 	/** Pose un repère, pieds en Feet. Life > 0 : durée de l'annonce (s), qui règle la montée des éclats. */
 	static ABSMatchMarker* Drop(UWorld& World, EBSMatchMark Kind, const FVector& Feet, float YawDeg, float Life = 0.f, bool bRift = false);
+	/** Nom affiché au-dessus du repère, tourné vers la caméra. */
+	void SetTitle(const FString& Words);
 
 	/** Porte : ouverte, en violet pour une vague de Faille. */
 	void SetOpen(bool bInOpen, bool bRift);
@@ -48,6 +59,8 @@ public:
 
 private:
 	void Build();
+	/** Trait vers le ciel d'un événement : visible par-dessus la mêlée. */
+	void PutBeam();
 	UStaticMeshComponent* Put(int32 Form, const FVector& At, const FVector& Size, const FRotator& Turn, const FLinearColor& Color, float Glow);
 	void Tint(const FLinearColor& Color, float Glow);
 
@@ -56,7 +69,12 @@ private:
 	/** Parties lumineuses, animées ensemble. */
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Glowing;
 
-	EBSMatchMark Kind = EBSMatchMark::Poi;
+	UPROPERTY(Transient) TObjectPtr<UTextRenderComponent> Title;
+	/** Pièce qui flotte et tourne (offrande de l'autel). */
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Floating;
+	float FloatZ = 0.f;
+
+	EBSMatchMark Kind = EBSMatchMark::Altar;
 	FLinearColor Color = FLinearColor::White;
 	float Life = 0.f;
 	float Age = 0.f;

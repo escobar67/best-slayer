@@ -40,8 +40,8 @@ public:
 	EConfirm GetPendingConfirm() const;
 	const FString& GetChosenHero() const { return ChosenHero; }
 	const FString& GetChosenBoss() const { return ChosenBoss; }
-	/** Arène choisie ; vide s'il n'y en a qu'une. */
-	const FString& GetChosenArena() const { return ChosenArena; }
+	/** Arène choisie, sinon celle où la partie est posée. */
+	FString GetChosenArena() const;
 
 	/** Le pilote de contrôle tient le héros et la caméra : les commandes du joueur ne les touchent plus. */
 	void SetPiloted(bool bOn) { bPiloted = bOn; }

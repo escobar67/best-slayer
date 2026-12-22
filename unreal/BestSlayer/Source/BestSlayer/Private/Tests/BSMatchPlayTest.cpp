@@ -89,6 +89,10 @@ BS_TEST(FBSMatchPlayTextsTest, "BestSlayer.Match.PlayTexts")
 	BS_EQ("XP d'une Élite tardive", BSMatchPlay::KillXp(2.0, 8, 1.5), 24);
 	BS_EQ("jamais zéro", BSMatchPlay::KillXp(0.0, 1, 1.0), 1);
 	BS_TRUE("temps", BSMatchPlay::ClockText(754.9) == FString(TEXT("12:34")));
+	BS_TRUE("secondes entamées comptées", BSMatchPlay::EventLine(TEXT("Convoi"), 23.2f) == FString(TEXT("Convoi  ·  24 s")));
+	BS_TRUE("jamais sous zéro", BSMatchPlay::EventLine(TEXT("Convoi"), -1.f) == FString(TEXT("Convoi  ·  0 s")));
+	BS_FALSE("une anomalie finie n'est pas une occasion ratée", BSMatchPlay::EventEndText(EBSMatchEventType::Anomaly, TEXT("expired")) == BSMatchPlay::EventEndText(EBSMatchEventType::Altar, TEXT("expired")));
+	BS_TRUE("retiré par un boss : silence", BSMatchPlay::EventEndText(EBSMatchEventType::Altar, TEXT("boss")).IsEmpty());
 	BS_TRUE("zéro devant", BSMatchPlay::ClockText(65.0) == FString(TEXT("1:05")));
 	BS_TRUE("jamais négatif", BSMatchPlay::ClockText(-3.0) == FString(TEXT("0:00")));
 	BS_TRUE("motif lisible", BSMatchPlay::ReasonText(TEXT("no_lives")) == FString(TEXT("Plus aucune vie")));

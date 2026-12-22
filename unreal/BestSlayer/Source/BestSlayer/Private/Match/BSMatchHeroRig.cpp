@@ -1,5 +1,6 @@
 #include "Match/BSMatchHeroRig.h"
 
+#include "Audio/BSAudioRules.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
@@ -8,10 +9,12 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Enemies/BSEnemyBase.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "EngineGlobals.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -21,6 +24,7 @@
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
+#include "Match/BSMatchPlayerController.h"
 #include "Presentation/BSPresentationData.h"
 #include "Progression/BSItemCatalog.h"
 #include "Waves/BSMatchFeed.h"
@@ -102,6 +106,9 @@ void UBSMatchHeroRig::BeginPlay()
 	{
 		CameraData = Data->GetData().Camera;
 	}
+	TArray<FString> Errors;
+	bHaptics = BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), FeedbackJson, Errors) && Haptics.Load(FeedbackJson, Errors);
+	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("Vibrations : %s"), *Error); }
 	if (!bOwnsCamera)
 	{
 		return;
@@ -296,27 +303,105 @@ void UBSMatchHeroRig::NoteDealt(const FString& Tag, int32 Damage)
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NoteDealt(Tag, Damage); }
 }
 
+void UBSMatchHeroRig::PlayImpact(const FBSMatchHit& Hit)
+{
+	AActor* Target = Hit.Target.Get();
+	UBSAudioSubsystem* Audio = GetWorld() ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	if (Hit.Damage <= 0 || !Target || !Audio)
+	{
+		return;
+	}
+	constexpr int32 LoudPerFrame = 3;
+	if (ImpactFrame != GFrameCounter)
+	{
+		ImpactFrame = GFrameCounter;
+		ImpactCount = 0;
+	}
+	if (++ImpactCount > LoudPerFrame)
+	{
+		return;
+	}
+	const FVector At = Target->GetActorLocation();
+	if (Hit.bCrit) { PlaySound(TEXT("hero.crit"), At); }
+	if (const ABSBossBase* Struck = Cast<ABSBossBase>(Target))
+	{
+		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Boss, Struck->BossId.ToString(), false, true, Hit.Damage, ImpactLayers);
+	}
+	else if (const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Target))
+	{
+		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Enemy, Foe->EnemyId.ToString(), false, true, Hit.Damage, ImpactLayers);
+	}
+	else
+	{
+		return;
+	}
+	for (const FString& Layer : ImpactLayers) { Audio->PlayEvent(Layer, At); }
+}
+
+void UBSMatchHeroRig::Rumble(const TCHAR* ShakeKey)
+{
+	ABSMatchPlayerController* PC = Body.IsValid() ? Cast<ABSMatchPlayerController>(Body->GetController()) : nullptr;
+	if (!bHaptics || !PC || !PC->IsOnGamepad())
+	{
+		return;
+	}
+	const float Trauma = FeedbackJson.NumberOr(FString(TEXT("shake.")) + ShakeKey, 0.f);
+	const FBSVfxHaptics::FPulse Pulse = Haptics.Request(GetWorld()->GetRealTimeSeconds(), Trauma, 1.f);
+	if (!Pulse.IsPlayed())
+	{
+		return;
+	}
+	// Moteur lourd à gauche, léger à droite
+	if (Pulse.Strong > 0.f) { PC->PlayDynamicForceFeedback(Pulse.Strong, Pulse.DurationS, true, false, false, false); }
+	if (Pulse.Weak > 0.f) { PC->PlayDynamicForceFeedback(Pulse.Weak, Pulse.DurationS, false, false, false, true); }
+}
+
+void UBSMatchHeroRig::RumbleHit(FName Tag, bool bCrit)
+{
+	Rumble(Tag == TEXT("finisher") ? TEXT("finisher") : (bCrit ? TEXT("crit") : TEXT("hit")));
+}
+
+void UBSMatchHeroRig::WatchUltimate()
+{
+	// Jauge pleine puis vidée : l'ultime vient de partir, quel que soit le kit
+	const float Now = GetUltimate();
+	if (SeenUltimate >= 1.f && Now >= 0.f && Now < 0.5f && !IsDead()) { Rumble(TEXT("ultimate")); }
+	SeenUltimate = Now;
+}
+
 void UBSMatchHeroRig::HandleRosterHit(const FBSRosterHitInfo& Hit)
 {
+	const FBSMatchHit Landed = MatchHitOf(Hit);
 	NoteDealt(Hit.Tag.ToString(), Hit.FinalDamage);
-	OnHit.Broadcast(MatchHitOf(Hit));
+	PlayImpact(Landed);
+	if (Hit.FinalDamage > 0) { RumbleHit(Hit.Tag, Hit.bCrit); }
+	OnHit.Broadcast(Landed);
 }
 
 void UBSMatchHeroRig::HandleDemain9Hit(const FBSDemain9HitInfo& Hit)
 {
+	const FBSMatchHit Landed = MatchHitOf(Hit);
 	NoteDealt(Hit.Tag.ToString(), Hit.FinalDamage);
-	OnHit.Broadcast(MatchHitOf(Hit));
+	PlayImpact(Landed);
+	if (Hit.FinalDamage > 0) { RumbleHit(Hit.Tag, Hit.bCrit); }
+	OnHit.Broadcast(Landed);
 }
 
 void UBSMatchHeroRig::HandleBrecheHit(const FBSBrecheHitInfo& Hit)
 {
+	const FBSMatchHit Landed = MatchHitOf(Hit);
 	NoteDealt(Hit.Tag.ToString(), Hit.FinalDamage);
-	OnHit.Broadcast(MatchHitOf(Hit));
+	PlayImpact(Landed);
+	if (Hit.FinalDamage > 0) { RumbleHit(Hit.Tag, Hit.bCrit); }
+	OnHit.Broadcast(Landed);
 }
 
 void UBSMatchHeroRig::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage)
 {
-	NoteDealt(BSMatchPlay::HitTag(Packet.Tag), FinalDamage);
+	// Ses sons d'impact viennent déjà de UBSAudioSubsystem
+	const FString Tag = BSMatchPlay::HitTag(Packet.Tag);
+	NoteDealt(Tag, FinalDamage);
+	if (FinalDamage > 0) { RumbleHit(FName(*Tag), Packet.bCrit); }
 }
 
 void UBSMatchHeroRig::PlaySound(FName Event, const FVector& At) const
@@ -356,6 +441,7 @@ void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Sour
 		return;
 	}
 	if (bSounds) { PlaySound(TEXT("hero.hurt"), GetOwner()->GetActorLocation()); }
+	Rumble(TEXT("hurt"));
 	OnHurt.Broadcast(Source ? Source->GetActorLocation() : From);
 }
 
@@ -628,6 +714,7 @@ void UBSMatchHeroRig::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	}
 	LastHealth = Health;
 	ApplyFantassinStats();
+	WatchUltimate();
 	TickEndShot();
 	if (bOwnsCamera)
 	{
