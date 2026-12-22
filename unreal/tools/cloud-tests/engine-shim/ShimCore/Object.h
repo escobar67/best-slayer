@@ -89,3 +89,5 @@ struct TStatId {}; class FArchive { public: bool IsSaving() const; bool IsLoadin
 #define TRACE_CPUPROFILER_EVENT_SCOPE(...)
 #define DECLARE_STATS_GROUP(...)
 #define QUICK_SCOPE_CYCLE_COUNTER(...)
+// Noms globaux d'Unreal visibles partout : un type du jeu du même nom, atteint par « using namespace », devient ambigu (C2872)
+class FField; class FProperty; class FOutputDevice; class FArchive; struct FFrame; class FScene; class FSceneView; class FMaterial; class FViewport; class FCanvas; struct FSphere; struct FCapsuleShape; struct FPlane; struct FTableRowBase; class FEvent; class FRunnable; class FConfigFile; class FModuleManager; class FSceneInterface;
