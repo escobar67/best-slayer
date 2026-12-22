@@ -697,6 +697,7 @@ namespace BSMenuHubLayoutDetail
 FBSMenuHubDecor BSMenuHubLayout::Build()
 {
 	using namespace BSMenuHubLayoutDetail;
+	using BSMenuHubLayoutDetail::FFrame; // le FFrame global d'UE (UObject/Stack.h) rend le nom ambigu
 	FBSMenuHubDecor Out;
 	FKit K(Out.Faces);
 	const FFrame W;
@@ -731,6 +732,7 @@ FBSMenuHubDecor BSMenuHubLayout::Build()
 void BSMenuHubLayout::BuildDummy(TArray<FBSMenuHubFace>& Body, TArray<FBSMenuHubFace>& Target)
 {
 	using namespace BSMenuHubLayoutDetail;
+	using BSMenuHubLayoutDetail::FFrame; // le FFrame global d'UE (UObject/Stack.h) rend le nom ambigu
 	const FFrame W;
 	FKit B(Body);
 	FKit T(Target);
