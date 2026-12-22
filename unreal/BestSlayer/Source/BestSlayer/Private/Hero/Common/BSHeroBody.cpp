@@ -92,6 +92,16 @@ void FBSHeroBody::Reset()
 	SkillBuffer = FBSInputBuffer();
 }
 
+void FBSHeroBody::Revive(float InvulnerabilitySeconds, float HealthRatio)
+{
+	Reset();
+	if (HealthRatio < 1.f)
+	{
+		Health = Config.MaxHealth * FMath::Max(HealthRatio, 0.01f);
+	}
+	GrantIframes(SecondsToCooldownTicks(InvulnerabilitySeconds));
+}
+
 FVector FBSHeroBody::BeginTick(const FVector& Velocity, bool bGrounded, bool& bOutOverrideZ)
 {
 	FVector V = Velocity;

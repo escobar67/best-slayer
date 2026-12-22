@@ -96,7 +96,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnSevereEventBP, const FBSSevereE
  *
  * Contrat d'animation (ClipKey, clés de `roster_animator.gd > KIT_CLIPS`) : attack_1 à attack_3, dash, dash_attack,
  * charge, charge_release, jump_cancel, plunge, skill, ult_windup, ultimate, jump, land, plus death ; « hit » se joue sur
- * OnHeroHurtBP (bStaggered) ; idle, run et air se déduisent de l'état (vitesse, IsDashing, IsAirCasting…).
+ * OnHeroHurtBP (bStaggered), l'arrivée sur OnHeroRespawnedBP ; idle, run et air se déduisent de l'état (vitesse, IsDashing, IsAirCasting…).
  */
 UCLASS(ClassGroup = (BestSlayer), meta = (BlueprintSpawnableComponent))
 class BESTSLAYER_API UBSSevereKitComponent : public UBSRosterKitComponent
@@ -126,6 +126,8 @@ public:
 	bool GetSeal(FVector& OutCenterCm, float& OutRadiusCm, int32& OutPulsesLeft) const;
 	/** Braises posées sur une cible (0 si aucune). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Severe") int32 GetBraiseCount(const AActor* Target) const;
+	/** Hauteur du modèle flottant au-dessus du sol (cm) : à appliquer au maillage, les croissants la suivent déjà. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Severe") float GetHoverHeightCm() const { return Kit.HoverLift() * 100.f; }
 	/** Croissants à afficher cette image. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Severe") void GetCrescents(TArray<FBSSevereCrescentView>& OutViews) const;
 	/** Projectiles à afficher cette image. */
@@ -136,7 +138,7 @@ public:
 	bool AddStatModifier(const FString& Stat, EBSStatLayer Layer, float Value, const FString& SourceName);
 	void RemoveStatSource(const FString& SourceName);
 	/** Effet spécial porté (crown_pyres, unique_seal_burst). */
-	void SetSpecialCount(const FString& Special, int32 Count) { Kit.SetSpecialCount(Special, Count); }
+	void SetSpecialCount(const FString& Special, int32 Count);
 
 	/** Logique pure (tests, débogage). */
 	const FBSSevereKit& GetKit() const { return Kit; }
@@ -147,7 +149,7 @@ protected:
 	virtual FVector KitTick(const FTickInput& In) override;
 	virtual void KitFlushEvents() override;
 	virtual FBSHeroHurtResult KitReceiveHit(const FBSHeroIncomingHit& Hit) override { return Kit.ReceiveHit(Hit); }
-	virtual void KitRespawn() override;
+	virtual void KitRespawn(float InvulnerabilitySeconds, float HealthRatio) override;
 	virtual const FBSHeroBody& KitBody() const override { return Kit.GetBody(); }
 	virtual float KitBodyYaw() const override { return Kit.BodyYawDeg(); }
 	virtual float KitDamageStat() const override { return Kit.DamageStat(); }
@@ -160,6 +162,8 @@ private:
 	FBSSevereEventInfo ToInfo(const FBSSevereEventData& E) const;
 	FName ClipKeyFor(const FBSSevereEventData& E) const;
 	void RememberPositions();
+	void PlaceKit();
+	void SyncKitStats();
 
 	FBSSevereKit Kit;
 	/** `animation_bank.clips` : clé → clip (« combo.0 », « skill »…). */

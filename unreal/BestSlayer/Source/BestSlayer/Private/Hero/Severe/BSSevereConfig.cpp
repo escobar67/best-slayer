@@ -136,6 +136,8 @@ bool FBSSevereConfig::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controlle
 	Out.RiseVelocity = H.Num(TEXT("levitation.rise_velocity"));
 	Out.LevitationGravityMultiplier = H.Num(TEXT("levitation.gravity_multiplier"));
 	Out.FallSpeedMax = H.Num(TEXT("levitation.fall_speed_max"));
+	Out.HoverHeight = H.Num(TEXT("levitation.hover_height"));
+	Out.HoverBob = H.Num(TEXT("levitation.bob_height"));
 	Out.AirCastHoverTicks = H.Int(TEXT("levitation.air_cast.hover_ticks"));
 	Out.AirCastImpactTick = H.Int(TEXT("levitation.air_cast.impact_tick"));
 	Out.AirCastDamage = H.Opt(TEXT("levitation.air_cast.damage"), 28.f);

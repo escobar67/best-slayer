@@ -658,6 +658,79 @@ BS_TEST(FBSSevereDeathTest, "BestSlayer.Severe.Hurt.DeathClearsKitAndRespawnRest
 	BS_PASS;
 }
 
+BS_TEST(FBSSevereRespawnTest, "BestSlayer.Severe.Hurt.RespawnIsPlacedAndInvulnerable")
+{
+	FRig R;
+	R.Wait(30);
+	FBSHeroIncomingHit H;
+	H.Damage = 9999.f;
+	H.From = FVector(1, 0, 0);
+	R.Kit.ReceiveHit(H);
+	const FVector At(50, 20, 0);
+	R.Kit.Respawn(2.f, 0.5f);
+	R.Kit.PlaceAt(At, 90.f);
+	BS_NEAR("Relevée à la moitié des PV", R.Kit.GetBody().GetHealth(), 41.5, 1e-4);
+	BS_EQ("2 s d'invulnérabilité", R.Kit.GetBody().HurtIframesLeft(), 120);
+	for (const FBSSevereCrescents::FFragment& F : R.Kit.GetCrescents().GetFragments())
+	{
+		BS_TRUE("Croissants déjà autour d'elle", (F.Pos - At).Size() < 3.0 && (F.LastPos - F.Pos).Size() < 1e-6);
+	}
+	H.Damage = 10.f;
+	BS_EQ("Touchée juste après : rien", R.Kit.ReceiveHit(H).Taken, 0);
+	R.Pos = At;
+	R.Wait(121);
+	BS_TRUE("Protection finie : le coup porte", R.Kit.ReceiveHit(H).Taken > 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSSevereStatInFlightTest, "BestSlayer.Severe.Crescents.StatChangeKeepsFlight")
+{
+	FRig R;
+	R.Click();
+	R.Wait(12);
+	const TArray<FBSSevereCrescents::FFragment> Before = R.Kit.GetCrescents().GetFragments();
+	int32 Flying = 0;
+	for (const FBSSevereCrescents::FFragment& F : Before) { Flying += F.Phase != FBSSevereCrescents::EPhase::Orbit ? 1 : 0; }
+	BS_TRUE("Un croissant est parti", Flying > 0);
+	R.AddStat(TEXT("damage_mult"), 0.2f, EBSStatLayer::Add);
+	for (int32 I = 0; I < Before.Num(); ++I)
+	{
+		BS_NEAR("Course gardée", (R.Kit.GetCrescents().GetFragments()[I].Pos - Before[I].Pos).Size(), 0.0, 1e-9);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSSevereHoverTest, "BestSlayer.Severe.Crescents.FollowFloatingModel")
+{
+	FRig R;
+	double Low = 10.0;
+	double High = -10.0;
+	for (int32 T = 0; T < 600; ++T)
+	{
+		R.Step();
+		Low = FMath::Min(Low, static_cast<double>(R.Kit.HoverLift()));
+		High = FMath::Max(High, static_cast<double>(R.Kit.HoverLift()));
+	}
+	BS_TRUE("Flotte autour de 0,22 m", Low > 0.18 && Low < 0.21 && High > 0.23 && High < 0.26);
+	FBSHeroIncomingHit H;
+	H.Damage = 9999.f;
+	R.Kit.ReceiveHit(H);
+	R.Wait(90);
+	BS_NEAR("Morte : posée au sol", R.Kit.HoverLift(), 0.0, 1e-3);
+	BS_PASS;
+}
+
+BS_TEST(FBSSevereHighAimTest, "BestSlayer.Severe.Seal.AimFromHighLedge")
+{
+	FRig R;
+	R.Pos = FVector(0, 0, 10);
+	R.Next.AimPitchDeg = -70.f;
+	R.Step();
+	// Hauteur réelle 11,2 m : 11,2 / tan 70° = 4,08 m, et non 1,5 m comme avec un sol introuvable
+	BS_NEAR("Point sous le viseur", R.Kit.AimGroundDistance(6.f, R.World), 4.08, 0.05);
+	BS_PASS;
+}
+
 BS_TEST(FBSSevereStatsSyncTest, "BestSlayer.Severe.Stats.HealthFollowsMax")
 {
 	FRig R;

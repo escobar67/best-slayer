@@ -110,6 +110,8 @@ public:
 	const FBSHeroBodyConfig& GetConfig() const { return Config; }
 	/** Réapparition : PV pleins, timers à zéro. */
 	void Reset();
+	/** Réapparition (`hero_life.gd > respawn`) : Reset, part de PV (≥ 1 = pleins, sinon 0,01 au moins), invulnérabilité. */
+	void Revive(float InvulnerabilitySeconds, float HealthRatio = 1.f);
 
 	/**
 	 * Début du tick (`hero_tick.gd`) : recul en attente, contact au sol, compteurs (recharge du dash, invulnérabilité,

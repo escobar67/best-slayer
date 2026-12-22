@@ -148,6 +148,9 @@ struct BESTSLAYER_API FBSSevereConfig
 	float RiseVelocity = 5.4f;
 	float LevitationGravityMultiplier = 1.f;
 	float FallSpeedMax = 3.4f;
+	/** Modèle flottant (`levitation.hover_height`, `bob_height`, m) : les croissants partent de lui. */
+	float HoverHeight = 0.22f;
+	float HoverBob = 0.035f;
 	int32 AirCastHoverTicks = 26;
 	int32 AirCastImpactTick = 13;
 	float AirCastDamage = 28.f;
@@ -307,4 +310,7 @@ namespace FBSSevereConstants
 	constexpr float EchoWaveShake = 0.35f;
 	/** Hauteur maximale du rayon vers le sol sous la poitrine (`player.gd > aim_ground_distance`, 50 m). */
 	constexpr float AimFloorProbe = 50.f;
+	/** `roster_animator.gd` : balancement du modèle flottant (rad/s) et vitesse à laquelle il rejoint sa hauteur. */
+	constexpr float HoverBobSpeed = 2.4f;
+	constexpr float HoverFollow = 8.f;
 }

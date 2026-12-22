@@ -88,6 +88,12 @@ public:
 
 	/** Nombre = 2 + Extra (sans plafond). Un changement de nombre les rappelle tous en orbite. */
 	void SetExtraFragments(int32 Extra);
+	/** Replace les croissants sur la chaîne, autour du corps actuel. */
+	void SnapToOrbit();
+	/** Fait flotter le modèle (appelé par Tick) ; morte, il se pose au sol. */
+	void UpdateLift(float Dt, bool bDead);
+	/** Hauteur du modèle flottant au-dessus des pieds (m). */
+	float GetLift() const { return Lift; }
 	int32 Count() const { return Fragments.Num(); }
 	float FinisherBonus() const;
 
@@ -127,6 +133,7 @@ public:
 	static FVector ClampAboveFloor(const FVector& Origin, const FVector& Dir, float Reach, float FloorZ, float Clearance);
 
 private:
+	FVector ModelFeet() const { return BodyFeet + FVector(0, 0, Lift); }
 	FVector OrbitPosition(const FFragment& F, float Ahead = 0.f) const;
 	void Trajectory(FFragment& F, EPhase Phase, const FVector& Start, const FVector& Control, const FVector& Finish);
 	void BeginReturn(FFragment& F);
@@ -141,6 +148,7 @@ private:
 	TArray<uint64> SplitHits;
 	FVector BodyFeet = FVector(0, 0, 0);
 	float BodyYawDeg = 0.f;
+	float Lift = 0.f;
 	float ClockTime = 0.f;
 	bool bSplitPending = false;
 	float SlamTime = 0.2f;

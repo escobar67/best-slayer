@@ -29,7 +29,7 @@ bool UBSSevereKitComponent::KitLoad(const FData& Data, TArray<FString>& OutError
 			BankClips.Add(Entry.Key.RightChop(Prefix.Len()), FName(*Entry.Text));
 		}
 	}
-	RememberPositions();
+	PlaceKit();
 	return true;
 }
 
@@ -61,9 +61,16 @@ FVector UBSSevereKitComponent::KitTick(const FTickInput& In)
 	return Kit.GetMove().Velocity;
 }
 
-void UBSSevereKitComponent::KitRespawn()
+void UBSSevereKitComponent::KitRespawn(float InvulnerabilitySeconds, float HealthRatio)
 {
-	Kit.Respawn();
+	Kit.Respawn(InvulnerabilitySeconds, HealthRatio);
+	PlaceKit();
+}
+
+void UBSSevereKitComponent::PlaceKit()
+{
+	// Sans cela, l'affichage lissé tracerait un trait depuis l'origine du monde ou le lieu de la mort
+	Kit.PlaceAt(FeetMeters(), GetOwner() ? static_cast<float>(GetOwner()->GetActorRotation().Yaw) : 0.f);
 	RememberPositions();
 }
 
@@ -86,8 +93,13 @@ void UBSSevereKitComponent::KitFlushEvents()
 	// Copie vidée avant diffusion : un abonné peut provoquer un coup reçu, qui ajoute ses propres événements
 	const TArray<FBSSevereEventData> Events = Kit.GetEvents();
 	Kit.ClearEvents();
+	const int32 ResetBefore = GetResetCount();
 	for (const FBSSevereEventData& E : Events)
 	{
+		if (GetResetCount() != ResetBefore)
+		{
+			return; // un abonné a fait réapparaître le héros : la suite est périmée
+		}
 		if (E.Type == EBSSevereEvent::Shake)
 		{
 			AddShake(E.Value);
@@ -264,15 +276,35 @@ void UBSSevereKitComponent::GetBolts(TArray<FBSSevereBoltView>& OutViews) const
 
 bool UBSSevereKitComponent::AddStatModifier(const FString& Stat, EBSStatLayer Layer, float Value, const FString& SourceName)
 {
-	const bool bKnown = Kit.GetStats().AddModifier(Stat, Layer, Value, SourceName);
-	Kit.SyncStats();
-	RememberPositions();
+	const bool bKnown = Kit.GetStats().Has(Stat);
+	RunOrDefer([this, Stat, Layer, Value, SourceName]()
+	{
+		Kit.GetStats().AddModifier(Stat, Layer, Value, SourceName);
+		SyncKitStats();
+	});
 	return bKnown;
 }
 
 void UBSSevereKitComponent::RemoveStatSource(const FString& SourceName)
 {
-	Kit.GetStats().RemoveSource(SourceName);
+	RunOrDefer([this, SourceName]()
+	{
+		Kit.GetStats().RemoveSource(SourceName);
+		SyncKitStats();
+	});
+}
+
+void UBSSevereKitComponent::SetSpecialCount(const FString& Special, int32 Count)
+{
+	RunOrDefer([this, Special, Count]() { Kit.SetSpecialCount(Special, Count); });
+}
+
+void UBSSevereKitComponent::SyncKitStats()
+{
+	const int32 Before = Kit.GetCrescents().Count();
 	Kit.SyncStats();
-	RememberPositions();
+	if (Kit.GetCrescents().Count() != Before)
+	{
+		RememberPositions(); // les croissants viennent d'être rappelés : pas de traîne depuis leur ancienne place
+	}
 }

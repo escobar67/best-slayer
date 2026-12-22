@@ -162,8 +162,12 @@ public:
 
 	/** Coup d'un ennemi (`hero_hurt.gd > on_damage`, hors objets et PvP). */
 	FBSHeroHurtResult ReceiveHit(const FBSHeroIncomingHit& Hit);
-	/** Réapparition : PV pleins, kit remis à zéro, jauge gardée. */
-	void Respawn();
+	/** Réapparition : kit remis à zéro, jauge gardée ; invulnérabilité et part de PV données par la partie. */
+	void Respawn(float InvulnerabilitySeconds = 0.f, float HealthRatio = 1.f);
+	/** Pose le corps et ses croissants d'un coup (apparition, réapparition) : rien ne vient de l'ancienne place. */
+	void PlaceAt(const FVector& NewFeet, float YawDeg);
+	/** Hauteur du modèle flottant au-dessus des pieds (m) : à donner au maillage, les croissants la suivent déjà. */
+	float HoverLift() const { return Crescents.GetLift(); }
 
 	// --- Stats et objets ---
 	FBSHeroStats& GetStats() { return Stats; }

@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/Controller.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Common/BSKitHitPacket.h"
 
@@ -33,6 +34,52 @@ namespace
 	constexpr double RosterWallGap = 0.08;
 	constexpr double RosterFloorUp = 0.5;
 	constexpr double RosterFloorDown = 6.0;
+	/** Hauteur du rayon qui suit l'avance des ticks groupés dans une même image (m, à mi-corps). */
+	constexpr double RosterStepProbe = 0.9;
+
+	/**
+	 * Premier mur (ou sol) d'un segment en mètres. Comme le rayon de Godot, ignore la forme qui contient le départ : un
+	 * croissant déjà dans un pilier repart, il ne se pose pas sur place.
+	 */
+	bool RosterFirstWall(const UWorld& World, const FVector& From, const FVector& To, const FCollisionQueryParams& Params, FVector& OutPoint)
+	{
+		TArray<FHitResult> Hits;
+		World.LineTraceMultiByObjectType(Hits, From * RosterCm, To * RosterCm, FCollisionObjectQueryParams(ECC_WorldStatic), Params);
+		const FHitResult* First = nullptr;
+		for (const FHitResult& Hit : Hits)
+		{
+			if (!Hit.bStartPenetrating && (First == nullptr || Hit.Time < First->Time))
+			{
+				First = &Hit;
+			}
+		}
+		if (First == nullptr)
+		{
+			return false;
+		}
+		OutPoint = First->ImpactPoint / RosterCm;
+		return true;
+	}
+
+	/** Pieds, rayon et hauteur d'une cible (m) : sa capsule, sinon ses bornes (œuf, objet cassable). */
+	void RosterTargetShape(const AActor& Target, FVector& OutFeet, float& OutRadius, float& OutHeight)
+	{
+		const ACharacter* TargetCharacter = Cast<ACharacter>(&Target);
+		if (const UCapsuleComponent* Capsule = TargetCharacter ? TargetCharacter->GetCapsuleComponent() : nullptr)
+		{
+			const double Half = Capsule->GetScaledCapsuleHalfHeight();
+			OutFeet = (Target.GetActorLocation() - FVector(0.0, 0.0, Half)) / RosterCm;
+			OutRadius = Capsule->GetScaledCapsuleRadius() / static_cast<float>(RosterCm);
+			OutHeight = static_cast<float>(2.0 * Half / RosterCm);
+			return;
+		}
+		FVector Origin;
+		FVector Extent;
+		Target.GetActorBounds(true, Origin, Extent);
+		OutFeet = (Origin - FVector(0.0, 0.0, Extent.Z)) / RosterCm;
+		OutRadius = static_cast<float>(FMath::Max(Extent.X, Extent.Y) / RosterCm);
+		OutHeight = static_cast<float>(2.0 * Extent.Z / RosterCm);
+	}
 }
 
 void FBSRosterPresentationTick::ExecuteTick(float DeltaTime, ELevelTick TickType, ENamedThreads::Type CurrentThread,
@@ -90,6 +137,19 @@ bool UBSRosterKitComponent::LoadData(TArray<FString>& OutErrors)
 	const FBSFlatReader S(Data.Stats, TEXT("stats.json"), OutErrors);
 	ChainFree = S.Num(TEXT("damage_chain.free_until"));
 	ChainSoftCap = S.Num(TEXT("damage_chain.soft_cap"));
+
+	FBSFlatJson EnemiesJson;
+	if (!BSFlatJsonLoader::LoadDataFile(TEXT("enemies.json"), EnemiesJson, OutErrors))
+	{
+		return false;
+	}
+	const FBSFlatReader E(EnemiesJson, TEXT("enemies.json"), OutErrors);
+	AreaCover.bEnabled = E.OptBool(TEXT("ai.area_cover.enabled"), true);
+	AreaCover.OriginLift = E.Opt(TEXT("ai.area_cover.origin_lift_m"), 0.6f);
+	AreaCover.TargetLift = E.Opt(TEXT("ai.area_cover.target_lift_m"), 0.9f);
+	AreaCover.BossTargetLift = E.Opt(TEXT("ai.area_cover.boss_target_lift_m"), 2.f);
+	AreaCover.MinDistance = E.Opt(TEXT("ai.area_cover.min_distance_m"), 0.5f);
+	AreaCover.ExemptTags = EnemiesJson.Texts(TEXT("ai.area_cover.exempt_tags"));
 
 	const FBSFlatReader F(Data.Feedback, TEXT("feedback.json"), OutErrors);
 	Presentation.HitstopBudgetMs = F.Int(TEXT("hitstop_budget_ms_per_s"));
@@ -219,9 +279,12 @@ void UBSRosterKitComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	{
 		return;
 	}
+	FollowController();
 	// Simulation à pas fixe de 60 Hz, comme le jeu Godot (les durées des JSON sont en ticks)
 	Accumulator = FMath::Min(Accumulator + DeltaTime, RosterMaxCatchUp);
 	SubTickOffset = FVector::ZeroVector;
+	FrameVelocitySum = FVector::ZeroVector;
+	FrameTicks = 0;
 	while (Accumulator >= RosterSimStep)
 	{
 		PreviousYaw = KitBodyYaw();
@@ -229,6 +292,15 @@ void UBSRosterKitComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 		Accumulator -= RosterSimStep;
 	}
 	SubTickOffset = FVector::ZeroVector;
+	UCharacterMovementComponent* Cmc = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
+	if (Cmc && FrameTicks > 1)
+	{
+		// Sous 60 images/s, le déplacement de l'image est celui de tous ses ticks, pas du dernier seulement
+		LastTickVelocity = Cmc->Velocity;
+		SentVelocity = FrameVelocitySum / static_cast<double>(FrameTicks);
+		Cmc->Velocity = SentVelocity;
+		bSentAverage = true;
+	}
 	Shake.Step(DeltaTime);
 	if (AActor* Owner = GetOwner())
 	{
@@ -270,6 +342,14 @@ void UBSRosterKitComponent::StepSimulation()
 	In.Position = FeetMeters() + SubTickOffset;
 	In.bGrounded = Cmc ? Cmc->IsMovingOnGround() : true;
 	In.Velocity = Cmc ? Cmc->Velocity / RosterCm : FVector::ZeroVector;
+	if (bSentAverage)
+	{
+		bSentAverage = false;
+		if (Cmc && (Cmc->Velocity - SentVelocity).SizeSquared() < 1.0)
+		{
+			In.Velocity = LastTickVelocity / RosterCm; // rien n'a freiné le héros : le kit repart de sa propre vitesse
+		}
+	}
 
 	bInKitTick = true;
 	const FVector Velocity = KitTick(In);
@@ -279,6 +359,8 @@ void UBSRosterKitComponent::StepSimulation()
 	if (Cmc)
 	{
 		Cmc->Velocity = Velocity * RosterCm;
+		FrameVelocitySum += Cmc->Velocity;
+		++FrameTicks;
 		if (Velocity.Z > 0.0 && Cmc->IsMovingOnGround())
 		{
 			Cmc->SetMovementMode(MOVE_Falling); // envol, recul : le personnage quitte le sol
@@ -286,7 +368,11 @@ void UBSRosterKitComponent::StepSimulation()
 	}
 	// Deux ticks dans la même image : le second part de là où le premier a mené le héros
 	const bool bAirborne = Cmc && !Cmc->IsMovingOnGround();
-	SubTickOffset += FVector(Velocity.X, Velocity.Y, bAirborne ? Velocity.Z : 0.0) * RosterSimStep;
+	// et jamais à travers un mur (ruée pendant une image longue)
+	const FVector Step = FVector(Velocity.X, Velocity.Y, bAirborne ? Velocity.Z : 0.0) * RosterSimStep;
+	const FVector Chest = FeetMeters() + SubTickOffset + FVector(0.0, 0.0, RosterStepProbe);
+	const FVector Reached = ClipPath(Chest, Chest + Step) - Chest;
+	SubTickOffset += FVector::DotProduct(Reached, Step) > 0.0 ? Reached : FVector::ZeroVector;
 	FlushAfterTick();
 }
 
@@ -297,14 +383,31 @@ void UBSRosterKitComponent::FlushAfterTick()
 	PendingHits.Reset();
 	const TArray<FBSEnemyHitPacket> Received = MoveTemp(DeferredHits);
 	DeferredHits.Reset();
+	// Un abonné qui fait réapparaître le héros périme le reste du lot (ResetCount)
+	const int32 ResetBefore = ResetCount;
 	for (const FBSRosterHitInfo& Info : Hits)
 	{
-		OnRosterHitBP.Broadcast(Info);
+		if (ResetCount == ResetBefore)
+		{
+			OnRosterHitBP.Broadcast(Info);
+		}
 	}
-	KitFlushEvents();
+	if (ResetCount == ResetBefore)
+	{
+		KitFlushEvents();
+	}
 	for (const FBSEnemyHitPacket& Packet : Received)
 	{
-		ReceiveEnemyHit(Packet);
+		if (ResetCount == ResetBefore)
+		{
+			ReceiveEnemyHit(Packet);
+		}
+	}
+	const TArray<TFunction<void()>> Changes = MoveTemp(DeferredChanges);
+	DeferredChanges.Reset();
+	for (const TFunction<void()>& Change : Changes)
+	{
+		Change();
 	}
 	if (IsDead() && !bDeathAnnounced)
 	{
@@ -353,7 +456,10 @@ void UBSRosterKitComponent::Gather(const FVector& CenterMeters, float RadiusMete
 	// On ramasse large, la forme exacte du coup est jugée ensuite (BSHitGeometry)
 	TArray<FOverlapResult> Overlaps;
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSRosterKit), false, Owner);
-	World->OverlapMultiByChannel(Overlaps, CenterMeters * RosterCm, FQuat::Identity, TargetChannel,
+	// Par type d'objet et non par canal : un boss qui charge ignore le canal Pawn, il doit rester touchable
+	FCollisionObjectQueryParams Types(ECC_Pawn);
+	Types.AddObjectTypesToQuery(ECC_WorldDynamic);
+	World->OverlapMultiByObjectType(Overlaps, CenterMeters * RosterCm, FQuat::Identity, Types,
 		FCollisionShape::MakeSphere((RadiusMeters + RosterGatherMargin) * static_cast<float>(RosterCm)), Params);
 	TSet<const AActor*> Seen;
 	for (const FOverlapResult& Overlap : Overlaps)
@@ -373,23 +479,7 @@ void UBSRosterKitComponent::Gather(const FVector& CenterMeters, float RadiusMete
 		KnownTargets.Add(Key, A);
 		FCandidate& Candidate = OutCandidates.AddDefaulted_GetRef();
 		Candidate.Key = Key;
-		const ACharacter* TargetCharacter = Cast<ACharacter>(A);
-		if (const UCapsuleComponent* Capsule = TargetCharacter ? TargetCharacter->GetCapsuleComponent() : nullptr)
-		{
-			const double Half = Capsule->GetScaledCapsuleHalfHeight();
-			Candidate.Feet = (A->GetActorLocation() - FVector(0.0, 0.0, Half)) / RosterCm;
-			Candidate.Radius = Capsule->GetScaledCapsuleRadius() / static_cast<float>(RosterCm);
-			Candidate.Height = static_cast<float>(2.0 * Half / RosterCm);
-		}
-		else
-		{
-			FVector Origin;
-			FVector Extent;
-			A->GetActorBounds(true, Origin, Extent);
-			Candidate.Feet = (Origin - FVector(0.0, 0.0, Extent.Z)) / RosterCm;
-			Candidate.Radius = static_cast<float>(FMath::Max(Extent.X, Extent.Y) / RosterCm);
-			Candidate.Height = static_cast<float>(2.0 * Extent.Z / RosterCm);
-		}
+		RosterTargetShape(*A, Candidate.Feet, Candidate.Radius, Candidate.Height);
 	}
 }
 
@@ -422,27 +512,31 @@ FVector UBSRosterKitComponent::ClipPath(const FVector& From, const FVector& To) 
 	{
 		return To;
 	}
-	FHitResult Wall;
+	FVector Wall;
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSRosterClip), false, GetOwner());
-	if (!World->LineTraceSingleByObjectType(Wall, From * RosterCm, To * RosterCm, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+	if (!RosterFirstWall(*World, From, To, Params, Wall))
 	{
 		return To;
 	}
-	return Wall.ImpactPoint / RosterCm - (To - From).GetSafeNormal() * RosterWallGap;
+	return Wall - (To - From).GetSafeNormal() * RosterWallGap;
 }
 
 FVector UBSRosterKitComponent::FloorPoint(const FVector& P) const
+{
+	return FloorPointWithin(P, static_cast<float>(RosterFloorDown));
+}
+
+FVector UBSRosterKitComponent::FloorPointWithin(const FVector& P, float Depth) const
 {
 	const UWorld* World = GetWorld();
 	if (!World)
 	{
 		return P;
 	}
-	FHitResult Floor;
+	FVector Floor;
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSRosterFloor), false, GetOwner());
-	const bool bFound = World->LineTraceSingleByObjectType(Floor, (P + FVector(0.0, 0.0, RosterFloorUp)) * RosterCm,
-		(P - FVector(0.0, 0.0, RosterFloorDown)) * RosterCm, FCollisionObjectQueryParams(ECC_WorldStatic), Params);
-	return bFound ? Floor.ImpactPoint / RosterCm : P;
+	const bool bFound = RosterFirstWall(*World, P + FVector(0.0, 0.0, RosterFloorUp), P - FVector(0.0, 0.0, Depth), Params, Floor);
+	return bFound ? Floor : P;
 }
 
 void UBSRosterKitComponent::QueryDisc(const FVector& CenterFeet, float Radius, TArray<uint64>& Out) const
@@ -501,12 +595,9 @@ bool UBSRosterKitComponent::TargetFeet(uint64 Id, FVector& OutFeet) const
 	{
 		return false;
 	}
-	double Half = 0.0;
-	if (const ACharacter* TargetCharacter = Cast<ACharacter>(A); TargetCharacter && TargetCharacter->GetCapsuleComponent())
-	{
-		Half = TargetCharacter->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-	}
-	OutFeet = (A->GetActorLocation() - FVector(0.0, 0.0, Half)) / RosterCm;
+	float Radius = 0.f;
+	float Height = 0.f;
+	RosterTargetShape(*A, OutFeet, Radius, Height);
 	return true;
 }
 
@@ -517,7 +608,10 @@ bool UBSRosterKitComponent::TargetCenter(uint64 Id, FVector& OutCenter) const
 	{
 		return false;
 	}
-	OutCenter = A->GetActorLocation() / RosterCm;
+	float Radius = 0.f;
+	float Height = 0.f;
+	RosterTargetShape(*A, OutCenter, Radius, Height);
+	OutCenter.Z += 0.5 * Height;
 	return true;
 }
 
@@ -562,6 +656,10 @@ FBSKitHitResult UBSRosterKitComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit)
 	{
 		return Result;
 	}
+	if (Hit.bArea && IsBehindCover(*A, Feet, Hit))
+	{
+		return Result;
+	}
 	// Tiré à chaque coup critiquable, même sans chance de critique : la suite des tirages ne dépend pas des objets portés
 	const bool bCrit = Hit.bCanCrit && CritStream.FRand() < KitCritChance();
 	const FBSHitPacket Packet = BSKitHitPacket::Make(Hit, Feet, bCrit, KitCritDamage(), KitDamageStat(), ChainFree, ChainSoftCap,
@@ -589,6 +687,35 @@ FBSKitHitResult UBSRosterKitComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit)
 		Info.Direction = Packet.Direction;
 	}
 	return Result;
+}
+
+bool UBSRosterKitComponent::IsBehindCover(const AActor& TargetActor, const FVector& TargetFeetMeters, const FBSKitHit& Hit) const
+{
+	if (!AreaCover.bEnabled || AreaCover.ExemptTags.Contains(Hit.Tag)
+		|| (TargetFeetMeters - Hit.From).SizeSquared2D() < static_cast<double>(AreaCover.MinDistance) * AreaCover.MinDistance)
+	{
+		return false;
+	}
+	const float TopLift = TargetActor.ActorHasTag(TEXT("Boss")) ? AreaCover.BossTargetLift : AreaCover.TargetLift;
+	return !HasClearLine(Hit.From + FVector(0.0, 0.0, AreaCover.OriginLift), TargetFeetMeters + FVector(0.0, 0.0, TopLift));
+}
+
+void UBSRosterKitComponent::FollowController()
+{
+	AController* Current = Character.IsValid() ? Character->GetController() : nullptr;
+	if (Current == FollowedController.Get())
+	{
+		return;
+	}
+	if (AController* Old = FollowedController.Get())
+	{
+		RemoveTickPrerequisiteActor(Old);
+	}
+	if (Current)
+	{
+		AddTickPrerequisiteActor(Current);
+	}
+	FollowedController = Current;
 }
 
 void UBSRosterKitComponent::Stun(uint64 Id, float Seconds)
@@ -727,9 +854,43 @@ float UBSRosterKitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	return static_cast<float>(R.Taken);
 }
 
-void UBSRosterKitComponent::RespawnHero()
+void UBSRosterKitComponent::RunOrDefer(TFunction<void()> Change)
 {
+	if (bInKitTick)
+	{
+		DeferredChanges.Add(MoveTemp(Change));
+		return;
+	}
+	Change();
+}
+
+void UBSRosterKitComponent::RespawnHero(FVector ActorLocationCm, float InvulnerabilitySeconds, float HealthRatio)
+{
+	if (!bConfigured)
+	{
+		return;
+	}
+	RunOrDefer([this, ActorLocationCm, InvulnerabilitySeconds, HealthRatio]()
+	{
+		ApplyRespawn(ActorLocationCm, InvulnerabilitySeconds, HealthRatio);
+	});
+}
+
+void UBSRosterKitComponent::ApplyRespawn(const FVector& ActorLocationCm, float InvulnerabilitySeconds, float HealthRatio)
+{
+	++ResetCount;
+	bSentAverage = false;
+	FrameVelocitySum = FVector::ZeroVector;
+	FrameTicks = 0;
 	ReleaseFrozen();
+	if (AActor* Owner = GetOwner())
+	{
+		Owner->SetActorLocation(ActorLocationCm, false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	if (UCharacterMovementComponent* Cmc = Character.IsValid() ? Character->GetCharacterMovement() : nullptr)
+	{
+		Cmc->StopMovementImmediately(); // une chute en cours à la mort ne continue pas
+	}
 	Accumulator = 0.0;
 	SubTickOffset = FVector::ZeroVector;
 	bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false;
@@ -738,11 +899,13 @@ void UBSRosterKitComponent::RespawnHero()
 	PendingHits.Reset();
 	DeferredHits.Reset();
 	SetPassThrough(false);
-	KitRespawn();
+	KitRespawn(InvulnerabilitySeconds, HealthRatio);
+	PreviousYaw = KitBodyYaw();
 	KitFlushEvents();
 	KnownTargets.Reset();
 	ResetFeedback();
 	UpdateBlink();
+	OnHeroRespawnedBP.Broadcast();
 }
 
 // ---------------------------------------------------------------- Ressenti (gel, secousse, kick)

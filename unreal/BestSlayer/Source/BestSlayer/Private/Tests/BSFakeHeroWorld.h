@@ -87,6 +87,10 @@ public:
 	{
 		return P.Z > -0.5 && P.Z < 6.0 ? FVector(P.X, P.Y, 0.0) : P;
 	}
+	virtual FVector FloorPointWithin(const FVector& P, float Depth) const override
+	{
+		return P.Z > -0.5 && P.Z < Depth ? FVector(P.X, P.Y, 0.0) : P;
+	}
 	virtual void QueryDisc(const FVector& CenterFeet, float Radius, TArray<uint64>& Out) const override
 	{
 		Collect(CenterFeet, Out, [&](const FTarget& T) { return BSHitGeometry::DiscHits(CenterFeet, Radius, 2.4f, T.Feet, T.Radius, T.Height); });

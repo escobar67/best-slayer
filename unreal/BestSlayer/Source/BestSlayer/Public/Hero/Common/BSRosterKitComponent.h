@@ -10,9 +10,11 @@
 #include "Hero/Common/BSHeroBody.h"
 #include "Hero/Common/BSHeroWorld.h"
 #include "Math/RandomStream.h"
+#include "Templates/Function.h"
 #include "BSRosterKitComponent.generated.h"
 
 class ACharacter;
+class AController;
 class USkeletalMeshComponent;
 class UBSRosterKitComponent;
 
@@ -38,6 +40,7 @@ struct BESTSLAYER_API FBSRosterHitInfo
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnRosterHitBP, const FBSRosterHitInfo&, Hit);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FBSOnRosterRespawnedBP);
 
 /** Seconde fonction de tick, en fin d'image : pose les corps figés par le gel après le déplacement des capsules. */
 USTRUCT()
@@ -74,10 +77,6 @@ class BESTSLAYER_API UBSRosterKitComponent : public UActorComponent, public IBSH
 
 public:
 	UBSRosterKitComponent();
-
-	/** Canal du recouvrement qui ramasse les cibles (ennemis, boss, orbes). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Roster")
-	TEnumAsByte<ECollisionChannel> TargetChannel = ECC_Pawn;
 
 	/** Étiquette des orbes ennemies : renvoyées, ignorées par l'aide à la visée. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Roster")
@@ -121,9 +120,14 @@ public:
 	/** Coup d'un ennemi (IBSHeroDamageable du personnage) ; renvoie les PV retirés. */
 	float ReceiveEnemyHit(const FBSEnemyHitPacket& Packet);
 
-	/** Réapparition : PV pleins, kit remis à zéro (jauge d'ultime gardée, comme Godot), gel et secousse effacés. */
+	/**
+	 * Réapparition (`hero_life.gd > respawn`) : le héros est posé en ActorLocationCm (centre de la capsule), à l'arrêt, kit
+	 * remis à zéro (jauge d'ultime gardée), gel et secousse effacés. InvulnerabilitySeconds vient de la partie
+	 * (`arena_waves.json > respawn_invulnerability`, `revive.invuln`) ; HealthRatio < 1 = relevé par un allié en coop.
+	 * Appelée pendant un coup, elle attend la fin du tick.
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Roster")
-	void RespawnHero();
+	void RespawnHero(FVector ActorLocationCm, float InvulnerabilitySeconds, float HealthRatio = 1.f);
 
 	// --- Lecture ---
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Roster") bool IsConfigured() const { return bConfigured; }
@@ -141,8 +145,11 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnRosterHitBP OnRosterHitBP;
 	/** Ressenti d'un impact (gel, secousse, kick) : même structure que le Fantassin. */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnHitFeedbackBP OnHitFeedbackBP;
+	/** Coup reçu ou esquive lue : porte aussi les sons « hurt » et « esquive_lue », absents des événements du kit. */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnHeroHurtBP OnHeroHurtBP;
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnHeroDiedBP OnHeroDiedBP;
+	/** De retour en jeu, déjà placé (animation d'arrivée, caméra, traînes à couper). */
+	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnRosterRespawnedBP OnHeroRespawnedBP;
 
 	/** Avance d'un tick de simulation (1/60 s) : public pour les tests. */
 	void StepSimulation();
@@ -157,6 +164,7 @@ public:
 	// --- IBSHeroWorld (mètres, pieds) ---
 	virtual FVector ClipPath(const FVector& From, const FVector& To) const override;
 	virtual FVector FloorPoint(const FVector& P) const override;
+	virtual FVector FloorPointWithin(const FVector& P, float Depth) const override;
 	virtual void QueryDisc(const FVector& CenterFeet, float Radius, TArray<uint64>& Out) const override;
 	virtual void QuerySweep(const FVector& From, const FVector& To, float Radius, TArray<uint64>& Out) const override;
 	virtual void QueryWedge(const FVector& OriginFeet, const FVector& Dir, float Reach, float HalfAngleDeg, TArray<uint64>& Out) const override;
@@ -220,7 +228,8 @@ protected:
 	/** Joue les événements du kit depuis le dernier appel (tick ou coup reçu). */
 	virtual void KitFlushEvents() {}
 	virtual FBSHeroHurtResult KitReceiveHit(const FBSHeroIncomingHit& Hit) { return FBSHeroHurtResult(); }
-	virtual void KitRespawn() {}
+	/** Kit remis à zéro ; le corps du personnage est déjà à sa nouvelle place (FeetMeters). */
+	virtual void KitRespawn(float InvulnerabilitySeconds, float HealthRatio) {}
 	/** Corps du héros (PV, dash, étourdissement). */
 	virtual const FBSHeroBody& KitBody() const;
 	virtual float KitBodyYaw() const { return 0.f; }
@@ -233,6 +242,13 @@ protected:
 	virtual float KitFastestSpeed() const { return 30.f; }
 
 	// --- Aides pour le héros ---
+	/**
+	 * Lance un changement du kit (stats, effets d'objet) tout de suite, ou juste après le tick s'il est demandé pendant un
+	 * coup : un ennemi tué peut donner un objet au milieu du parcours des croissants.
+	 */
+	void RunOrDefer(TFunction<void()> Change);
+	/** Change à chaque réapparition : un lot d'événements en cours de diffusion s'arrête là. */
+	int32 GetResetCount() const { return ResetCount; }
 	/** Ressenti par clés de `feedback.json` : gel (`hitstop_ms`), secousse (`shake`), kick (`shake.kick`, sans « _m »). */
 	void PlayFeel(const FString& HitstopKey, const FString& ShakeKey, const FString& KickKey, uint64 TargetId, const FVector& Dir);
 	void AddShake(float Trauma) { Shake.Add(Trauma); }
@@ -273,6 +289,17 @@ private:
 		TArray<FString> Interrupters;
 	};
 
+	/** Couvert contre les zones (`enemies.json > ai > area_cover`, `area_cover.gd`), en mètres. */
+	struct FAreaCover
+	{
+		bool bEnabled = true;
+		float OriginLift = 0.6f;
+		float TargetLift = 0.9f;
+		float BossTargetLift = 2.f;
+		float MinDistance = 0.5f;
+		TArray<FString> ExemptTags;
+	};
+
 	/** Corps figé par l'arrêt sur image, puis rendu en douceur à sa place (même rendu que le Fantassin). */
 	struct FFrozenMesh
 	{
@@ -296,6 +323,11 @@ private:
 	void Collect(const FVector& Ref, float RadiusMeters, bool bProjectiles, TTest Test, TArray<uint64>& Out) const;
 	float AssistedAimYaw() const;
 	void FlushAfterTick();
+	void ApplyRespawn(const FVector& ActorLocationCm, float InvulnerabilitySeconds, float HealthRatio);
+	/** Une zone ne traverse pas le décor : vrai si un mur coupe la ligne du centre du coup au buste de la cible. */
+	bool IsBehindCover(const AActor& TargetActor, const FVector& TargetFeetMeters, const FBSKitHit& Hit) const;
+	/** Le kit passe après le contrôleur du joueur : les entrées de l'image servent dans la même image. */
+	void FollowController();
 	void StartHitstop(int32 Ms, AActor* TargetActor);
 	void FreezeActor(AActor* Actor, bool bShakeTarget, const FVector& ShakeDir);
 	/** Rend tous les corps figés à leur place (réapparition, fin de partie). */
@@ -306,6 +338,8 @@ private:
 	double NowSeconds() const;
 
 	FPresentation Presentation;
+	FAreaCover AreaCover;
+	TWeakObjectPtr<AController> FollowedController;
 	/** `feedback.json` : hitstop_ms.* (ms), shake.* (trauma), shake.kick.* (m). */
 	TMap<FString, float> FeelValues;
 	float ChainFree = 4.f;
@@ -325,6 +359,8 @@ private:
 	TArray<FBSRosterHitInfo> PendingHits;
 	/** Coups reçus pendant le tick (riposte immédiate d'une cible), résolus après lui. */
 	TArray<FBSEnemyHitPacket> DeferredHits;
+	/** Changements de stats, d'effets ou réapparition demandés pendant le tick, faits après lui. */
+	TArray<TFunction<void()>> DeferredChanges;
 	bool bInKitTick = false;
 
 	FRandomStream CritStream;
@@ -340,6 +376,13 @@ private:
 	float PreviousYaw = 0.f;
 	/** Chemin des ticks déjà simulés dans l'image, pas encore fait par CharacterMovement (m). */
 	FVector SubTickOffset = FVector::ZeroVector;
+	/** Images de plusieurs ticks : vitesse moyenne donnée au personnage, vitesse du dernier tick rendue au kit (cm/s). */
+	FVector FrameVelocitySum = FVector::ZeroVector;
+	int32 FrameTicks = 0;
+	FVector LastTickVelocity = FVector::ZeroVector;
+	FVector SentVelocity = FVector::ZeroVector;
+	bool bSentAverage = false;
+	int32 ResetCount = 0;
 
 	bool bPendingAttack = false;
 	bool bAttackHeldInput = false;
