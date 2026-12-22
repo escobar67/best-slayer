@@ -733,10 +733,18 @@ void ABSBossBase::UpdateShockwaves(float Dt)
 			const float HeightM = (HeroFeet(Hero).Z - W.Center.Z) / BSUnits::CmPerMeter;
 			// Centre du héros contre la bande montrée (boss_base.gd) : on n'est jamais touché par une vague déjà passée.
 			const float HalfW = W.Width * 0.5f;
-			if (BSBossRules::RingHits(FlatM, Radius, HalfW, HeightM, W.Jump)
-				&& HitHero(Hero, W.Damage, ShockwaveKnockbackMS, W.Center, true, TEXT("shockwave")) > 0.f)
+			if (BSBossRules::RingHits(FlatM, Radius, HalfW, HeightM, W.Jump))
 			{
-				W.Hit.Add(Hero);
+				const bool bLanded = HitHero(Hero, W.Damage, ShockwaveKnockbackMS, W.Center, true, TEXT("shockwave")) > 0.f;
+				// Une riposte peut tuer le boss dans ce coup : Die() vide Waves, W ne vaut plus rien
+				if (State == EBSBossState::Dead || !Waves.IsValidIndex(i))
+				{
+					return;
+				}
+				if (bLanded)
+				{
+					Waves[i].Hit.Add(Hero);
+				}
 			}
 		}
 		if (W.T >= W.Dur)

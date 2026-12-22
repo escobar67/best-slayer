@@ -1,6 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+// Types complets exigés par le code généré (paramètres d'UFUNCTION)
+#include "Combat/BSHeroCombatComponent.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "UI/Menus/BSMenuEnd.h"
 #include "UI/Menus/BSMenuHome.h"
@@ -16,7 +18,6 @@ class APlayerController;
 class UBSHeroCombatComponent;
 class UBSMenuTextures;
 class UBSMenuWidget;
-struct FBSHitLandedInfo;
 
 /** Écran ouvert, du plus ancien au plus récent : les options et les crédits se posent par-dessus et rendent la main. */
 enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Records, Guide };
