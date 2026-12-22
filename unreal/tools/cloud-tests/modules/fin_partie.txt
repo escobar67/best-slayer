@@ -1,0 +1,11 @@
+# Module fin_partie (BestSlayer.Presentation.EndStage.*) : plan de caméra, braises et dissolution de fin de partie.
+Private/Hero/Common/BSFlatJson.cpp
+Private/UI/BSHudModels.cpp
+Private/Vfx/BSVfxTypes.cpp
+Private/Vfx/BSVfxSim.cpp
+Private/Vfx/BSVfxConfig.cpp
+Private/Vfx/BSVfxRecipes.cpp
+Private/Vfx/BSVfxFeedback.cpp
+Private/Presentation/BSEndShot.cpp
+Private/Presentation/BSDissolve.cpp
+Private/Tests/BSEndStageTest.cpp

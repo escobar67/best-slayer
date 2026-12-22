@@ -76,7 +76,7 @@ contrôle sans Unreal que `models.json`, `presentation.json`, les JSON du jeu et
 |---|---|---|
 | 1. Préparer | `powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1` | `BestSlayer\SourceArt\` (hors Git) |
 | 2. Importer + contrôler | `UnrealEditor-Cmd.exe <uproject> -run=pythonscript -script=<abs>\unreal\tools\import_models.py -unattended -stdout` | `/Game/BestSlayer/Models/…`, `Saved\import-modeles.json` |
-| 3. Matériaux | même commande avec `setup_materials.py`, plus `-AllowCommandletRendering` (obligatoire en 5.9) | `M_BS_Personnage`, `MI_<modèle>_<slot>`, `Saved\materiaux-modeles.json` |
+| 3. Matériaux | même commande avec `setup_materials.py`, plus `-AllowCommandletRendering` (obligatoire en 5.9) | `M_BS_Personnage`, `M_BS_Personnage_Pieces` (boss qui s'assemble), `M_BS_Personnage_Dissolution` (corps vaincus), `MI_<modèle>_<slot>`, `Saved\materiaux-modeles.json` |
 | 4. Captures | `UnrealEditor.exe <uproject> -NoLiveCoding -ExecCmds="py <abs>/unreal/tools/capture_models.py"` (l'éditeur s'ouvre puis se ferme seul ; GPU partagé : voir l'en-tête du script pour les `-dpcvars` sans ray tracing) | `Saved\Captures\modeles\*.png` |
 
 Règles :

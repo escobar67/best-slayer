@@ -13,4 +13,6 @@ namespace BSAssetPaths
 {
 	/** Chemin d'objet Unreal pour un chemin `res://` ; chaîne vide si le chemin n'est pas sous `res://assets/`. */
 	BESTSLAYER_API FString GodotToUnreal(const FString& GodotPath);
+	/** Accessoire en StaticMesh (models.json, kind « static ») : import_models.py le range dans un dossier à son nom, SM_<nom>. */
+	BESTSLAYER_API FString PropMesh(const FString& GodotPath);
 }

@@ -1,4 +1,4 @@
-"""Matériaux des modèles de la mini-version (Python de l'éditeur Unreal), à lancer après import_models.py.
+"""Matériaux des modèles du jeu (Python de l'éditeur Unreal), à lancer après import_models.py.
 
   UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/setup_materials.py" -unattended -stdout -AllowCommandletRendering
 (-AllowCommandletRendering est obligatoire en 5.9 : sans renderer, recompile_material lève une erreur.)
@@ -30,6 +30,12 @@ REPORT = os.path.join(PROJECT, "Saved", "materiaux-modeles.json")
 MAT_DIR = "/Game/BestSlayer/Materials"
 MASTER = "M_BS_Personnage"
 MASTER_TWO_SIDED = "M_BS_Personnage_DoubleFace"
+# Modèle découpé en pièces (models.json > split_parts) : le même, avec chute (BuildOffset, cm) et rougeoiement de soudure
+# (BuildHeat × BuildHeatColor) réglés par le jeu, un matériau dynamique par pièce (BSRecyclerShow.cpp).
+MASTER_BUILD = "M_BS_Personnage_Pieces"
+# Corps qui se défait (enemy_dissolve.gdshader) : double face, découpé par un bruit de la tête aux pieds, liseré ardent et
+# matière brûlée. Porté seulement pendant la dissolution, réglé par BSDissolveSkin.cpp.
+MASTER_DISSOLVE = "M_BS_Personnage_Dissolution"
 MEL = unreal.MaterialEditingLibrary
 WHITE = "/Engine/EngineResources/WhiteSquareTexture"
 BLACK = "/Engine/EngineResources/Black"
@@ -78,7 +84,89 @@ def white_masks():
     return WHITE_MASKS
 
 
-def build_master(name, two_sided):
+# Un nœud Custom ne peut pas déclarer de fonction, seulement une struct. Même règle que FBSDissolveLook::Threshold.
+DISSOLVE_MASK = r"""
+struct FBodyNoise
+{
+    float Hash(float3 p)
+    {
+        p = frac(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+    float Value(float3 p)
+    {
+        float3 i = floor(p);
+        float3 f = p - i;
+        float3 u = f * f * (3.0 - 2.0 * f);
+        float low = lerp(lerp(Hash(i), Hash(i + float3(1, 0, 0)), u.x), lerp(Hash(i + float3(0, 1, 0)), Hash(i + float3(1, 1, 0)), u.x), u.y);
+        float high = lerp(lerp(Hash(i + float3(0, 0, 1)), Hash(i + float3(1, 0, 1)), u.x), lerp(Hash(i + float3(0, 1, 1)), Hash(i + float3(1, 1, 1)), u.x), u.y);
+        return lerp(low, high, u.z);
+    }
+};
+FBodyNoise N;
+float3 rel = (Pos - Origin) / 100.0;
+float3 p = rel * Noise + float3(Seed, Seed * 0.37, -Seed * 0.61);
+float n = saturate((0.65 * N.Value(p) + 0.35 * N.Value(p * 2.3 + 7.1) - 0.22) / 0.56);
+float h = saturate(dot(rel, Up) / max(Height, 0.05));
+float v = lerp(n, 1.0 - h, HeightBias);
+float cut = lerp(-(EdgeWidth + CharWidth), 1.0, Progress);
+float edge = 1.0 - smoothstep(cut, cut + max(EdgeWidth, 0.0001), v);
+float charred = 1.0 - smoothstep(cut + EdgeWidth, cut + EdgeWidth + max(CharWidth, 0.0001), v);
+float on = step(0.0001, Progress);
+return float4(Progress >= 1.0 ? 0.0 : step(cut, v), edge * on, charred * on, 1.0);
+"""
+DISSOLVE_COLOR = "return lerp(Base, Char, saturate(State.z * Strength)) * (Side < 0.0 ? Inside : 1.0);"
+DISSOLVE_GLOW = "return Emission * (1.0 - State.z) + lerp(Edge, Hot, State.y * State.y) * (Energy * State.y);"
+
+
+def _custom(mat, title, code, inputs, output_type, x, y):
+    """Nœud HLSL ; inputs = [(nom, expression)]. Une entrée non branchée est une erreur."""
+    e = _expr(mat, unreal.MaterialExpressionCustom, x, y, description=title, code=code, output_type=output_type)
+    pins = []
+    for pin, _ in inputs:
+        entry = unreal.CustomInput()
+        entry.set_editor_property("input_name", pin)
+        pins.append(entry)
+    e.set_editor_property("inputs", pins)
+    for pin, source in inputs:
+        if not MEL.connect_material_expressions(source, "", e, pin):
+            raise RuntimeError("{} : entrée {} non branchée".format(title, pin))
+    return e
+
+
+def _dissolve(mat, base, emission):
+    """Branche couleur, émission et découpe de la dissolution sur base et emission."""
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    mat.set_editor_property("opacity_mask_clip_value", 0.5)
+    # Les deux positions en espace relatif à la caméra : un nœud Custom ne reçoit pas les grandes coordonnées du monde
+    pos = _expr(mat, unreal.MaterialExpressionWorldPosition, 0, 1900,
+                world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
+    origin = _expr(mat, unreal.MaterialExpressionTransformPosition, 200, 2050,
+                   transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD,
+                   transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_TRANSLATED_WORLD)
+    MEL.connect_material_expressions(_vector(mat, "DissolveOrigin", unreal.LinearColor(0, 0, 0, 0), 0, 2050), "", origin, "")
+    dials = [("Noise", 1.6), ("Seed", 0.0), ("Height", 2.0), ("HeightBias", 0.75), ("EdgeWidth", 0.015), ("CharWidth", 0.14), ("Progress", 0.0)]
+    inputs = [("Pos", pos), ("Origin", origin), ("Up", _vector(mat, "DissolveUp", unreal.LinearColor(0, 0, 1, 0), 0, 2250))]
+    inputs += [(pin, _scalar(mat, "Dissolve" + pin, value, 0, 2450 + 100 * i)) for i, (pin, value) in enumerate(dials)]
+    state = _custom(mat, "Dissolution", DISSOLVE_MASK, inputs, unreal.CustomMaterialOutputType.CMOT_FLOAT4, 500, 1900)
+    float3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    color = _custom(mat, "Matiere brulee", DISSOLVE_COLOR, [
+        ("Base", base), ("State", state), ("Char", _vector(mat, "DissolveChar", unreal.LinearColor(0.01, 0.008, 0.007, 1), 500, 2300)),
+        ("Strength", _scalar(mat, "DissolveCharStrength", 0.7, 500, 2500)), ("Inside", _scalar(mat, "DissolveInside", 0.3, 500, 2600)),
+        ("Side", _expr(mat, unreal.MaterialExpressionTwoSidedSign, 500, 2700))], float3, 800, -300)
+    glow = _custom(mat, "Lisere ardent", DISSOLVE_GLOW, [
+        ("Emission", emission), ("State", state), ("Edge", _vector(mat, "DissolveEdge", unreal.LinearColor(1, 0.8, 0.5, 1), 500, 2800)),
+        ("Hot", _vector(mat, "DissolveHot", unreal.LinearColor(1, 0.95, 0.8, 1), 500, 3000)),
+        ("Energy", _scalar(mat, "DissolveEnergy", 1.0, 500, 3200))], float3, 800, 1300)
+    mask = _expr(mat, unreal.MaterialExpressionComponentMask, 800, 1900, r=True, g=False, b=False, a=False)
+    MEL.connect_material_expressions(state, "", mask, "")
+    MEL.connect_material_property(color, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.connect_material_property(mask, "", unreal.MaterialProperty.MP_OPACITY_MASK)
+
+
+def build_master(name, two_sided, pieces=False, dissolve=False):
     path = "{}/{}".format(MAT_DIR, name)
     # Refait sur place : supprimer le maître laisserait sans parent les instances des modèles déjà posées.
     mat = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
@@ -136,7 +224,18 @@ def build_master(name, two_sided):
     add = _expr(mat, unreal.MaterialExpressionAdd, -300, 1150)
     MEL.connect_material_expressions(emission, "", add, "A")
     MEL.connect_material_expressions(rim_light, "", add, "B")
-    MEL.connect_material_property(add, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    if pieces:
+        heat = _mul(mat, _vector(mat, "BuildHeatColor", unreal.LinearColor(0, 0, 0, 1), -500, 1900), _scalar(mat, "BuildHeat", 0.0, -500, 2050), -300, 1900)
+        hot = _expr(mat, unreal.MaterialExpressionAdd, -100, 1300)
+        MEL.connect_material_expressions(add, "", hot, "A")
+        MEL.connect_material_expressions(heat, "", hot, "B")
+        MEL.connect_material_property(hot, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        offset = _vector(mat, "BuildOffset", unreal.LinearColor(0, 0, 0, 0), -500, 2200)
+        MEL.connect_material_property(offset, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    elif dissolve:
+        _dissolve(mat, final_color, add)
+    else:
+        MEL.connect_material_property(add, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
     # Usage enregistré avec l'asset : en jeu, le moteur ne l'ajoute pas et montrerait le matériau par défaut.
     try:
@@ -340,8 +439,13 @@ def make_instance(model_id, slot_name, source, master, look, folder, glb, textur
 
 def main():
     masters = {False: build_master(MASTER, False), True: build_master(MASTER_TWO_SIDED, True)}
+    pieces_master = build_master(MASTER_BUILD, True, True)
     config = json.load(open(os.path.join(TOOLS, "models.json"), encoding="utf-8"))
-    report = {"masters": [m.get_path_name() for m in masters.values()], "models": [], "errors": []}
+    report = {"masters": [m.get_path_name() for m in list(masters.values()) + [pieces_master]], "models": [], "errors": []}
+    try:
+        report["masters"].append(build_master(MASTER_DISSOLVE, True, dissolve=True).get_path_name())
+    except Exception as error:  # noqa: BLE001 — sans lui le corps reste entier jusqu'à son retrait ; les modèles passent d'abord
+        report["errors"].append("{} : {}".format(MASTER_DISSOLVE, error))
     for model in config["models"]:
         folder, name = os.path.split(model["path"])
         root = "/Game/BestSlayer/Models/{}/{}".format(folder, name)
@@ -374,7 +478,7 @@ def main():
                 glb = glb_materials.material_for_slot(glb_mats, slot_name, names)
                 base = source.get_base_material() if source else None
                 two_sided = glb["double_sided"] if glb else bool(base and base.get_editor_property("two_sided"))
-                mi, info = make_instance(model["id"], slot_name, source, masters[two_sided], look, root + "/Materiaux", glb, textures)
+                mi, info = make_instance(model["id"], slot_name, source, pieces_master if model.get("split_parts") else masters[two_sided], look, root + "/Materiaux", glb, textures)
                 if "BaseColor" not in info["textures"]:
                     report["errors"].append("{} / {} : pas de texture de couleur (gris argile)".format(model["id"], slot_name))
                 info["double_face"] = two_sided

@@ -11,6 +11,7 @@
 #include "BSVfxTestData.h"
 #include "Presentation/BSArrivalFx.h"
 #include "Presentation/BSBossArrival.h"
+#include "Presentation/BSEndShot.h"
 #include "Presentation/BSForgeDoorModel.h"
 #include "Vfx/BSVfxRecipes.h"
 
@@ -181,6 +182,9 @@ namespace
 		}
 	}
 
+	/** Boîtes ajoutées par la planche en cours (morceaux, corps d'un boss). */
+	std::function<void()> Props;
+
 	void Render(const FBSVfxSim& S, const char* Path, const std::function<void(FBSVfxMesh&, FBSVfxMesh&)>& Draw)
 	{
 		Img.assign(W * H, Px{0.02f, 0.022f, 0.03f});
@@ -218,6 +222,7 @@ namespace
 		Box(FVector(0, 0, 0), 14, 22, 0, 90, Body);
 		Box(FVector(0, 0, 0), 16, 28, 90, 150, Body);
 		Box(FVector(0, 0, 0), 12, 12, 152, 180, Body);
+		if (Props) { Props(); }
 		FBSVfxMesh G, D, So;
 		S.Build(Cam, G, D, So);
 		if (Draw) { Draw(G, D); }
@@ -270,6 +275,52 @@ int main(int Argc, char** Argv)
 	const FBSDoorFrame DoorAt{FVector(1300, 0, 0), FVector(-1, 0, 0)};
 	FBSForgeDoorModel DoorModel;
 	DoorModel.Setup(DoorCfg);
+	// Assemblage du Grand Recycleur : le vrai déroulé, morceaux et pièces du corps en boîtes
+	FBSVfxSheet EndCfg;
+	FBSEndShot EndShot;
+	const auto EndLook = [&](float T)
+	{
+		const FBSEndShot::FPose P = EndShot.At(T);
+		Cam = P.Eye;
+		Look(P.Aim);
+		Focal = (H * 0.5f) / std::tan(P.FovDeg * 0.5f * 3.14159f / 180.f);
+	};
+	const auto EndBegin = [&](const TCHAR* Block)
+	{
+		FBSFlatJson Feedback;
+		BSVfxTestData::Load(TEXT("feedback.json"), Feedback);
+		EndCfg = FBSVfxSheet();
+		EndCfg.Take(Feedback, FString(Block), FString(Block));
+		const FVector Eye(-430, -160, 260);
+		EndShot.Begin(EndCfg, FVector(0, 0, 0), FVector(1, 0, 0), Eye, (FVector(0, 0, 150) - Eye).GetSafeNormal(), 54.f);
+		// Héros nu : jambes, buste, tête, et un nez clair vers l'avant pour lire l'orientation
+		const bool bDown = FString(Block) == TEXT("defeat_stage");
+		Props = [bDown] {
+			const FLinearColor Cloth(.10f, .09f, .10f), Skin(.45f, .33f, .26f);
+			if (bDown) { Box(FVector(0, 0, 15), 90.f, 24.f, -15.f, 15.f, Cloth); Box(FVector(105, 0, 15), 14.f, 13.f, -13.f, 13.f, Skin); return; }
+			Box(FVector(0, 0, 0), 16.f, 24.f, 0.f, 90.f, Cloth); Box(FVector(0, 0, 0), 18.f, 32.f, 90.f, 155.f, FLinearColor(.2f, .05f, .05f));
+			Box(FVector(0, 0, 0), 12.f, 11.f, 157.f, 185.f, Skin); Box(FVector(15, 0, 0), 5.f, 4.f, 166.f, 174.f, FLinearColor(.9f, .8f, .7f)); };
+	};
+	FBSVfxSheet BuildCfg, SawCfg;
+	BuildCfg.Take(Bosses, TEXT("grand_recycleur.arrival"), TEXT("assemblage"));
+	SawCfg.Take(Bosses, TEXT("grand_recycleur.model.rouages_vivants"), TEXT("scies"));
+	const FVector BuildAt(1100, 0, 0);
+	FBSArrivalPlace BuildPlace;
+	BuildPlace.Spot = BuildAt; BuildPlace.Hero = FVector(-400, 0, 0); BuildPlace.bHero = true; BuildPlace.Facing = FVector(-1, 0, 0);
+	for (int I = 0; I < 21; ++I)
+	{
+		FBSScrapHome H;
+		const double A = I * 2.4 + .4;
+		H.At = BuildAt + FVector(std::cos(A), std::sin(A), 0) * (650. + 45. * I) + FVector(0, 0, I > 10 ? 250. : 0.);
+		H.bBig = I < 3;
+		BuildPlace.Scraps.Add(H);
+	}
+	const double PartAt[16][3] = {{-10, -90, 45}, {-10, 90, 45}, {0, -80, 130}, {0, 80, 130}, {0, 0, 200}, {0, 0, 320}, {-90, 0, 260}, {0, 0, 440},
+		{0, -190, 400}, {0, 190, 400}, {-40, -250, 290}, {-40, 250, 290}, {-90, -270, 170}, {-90, 270, 170}, {-20, -200, 480}, {-20, 200, 480}};
+	TArray<FVector> PartMid;
+	for (const auto& P : PartAt) { PartMid.Add(BuildAt + FVector(P[0], P[1], P[2])); }
+	FBSBossArrival Assembly;
+	Assembly.Setup(BuildCfg, 10.8f, BuildPlace, false);
 	const std::vector<Shot> Shots = {
 		{"boss_disc", {.03f, .12f, .3f, .7f}, [&](FBSVfxSim& S) { BossDisc(S, C, L, Boss, 350.f, true); }, {}},
 		{"boss_sector", {.03f, .12f, .3f, .6f}, [&](FBSVfxSim& S) { BossSector(S, C, L, Boss, FVector(-1, 0, 0), 450.f, 100.f); }, {}},
@@ -339,6 +390,34 @@ int main(int Argc, char** Argv)
 			if (T >= 1.f && T < 1.017f) { DoorModel.Burst(.7f); BSArrivalFx::DoorBurst(S, C, DoorCfg, DoorAt); }
 			if (T >= 1.7f && T < 1.717f) { BSArrivalFx::DoorLand(S, C, DoorCfg, DoorAt.At(-3.f, 2.f, 0.f), DoorAt.At(-3.f, 12.f, 0.f)); } },
 			[&](FBSVfxMesh& G, FBSVfxMesh&) { BSArrivalFx::DrawForgeGlow(G, DoorCfg, DoorAt, DoorModel.GetBack(), C.Budget.EnergyRef); }, true, FVector(-620, 90, 260), FVector(1300, 0, 420)},
+		{"arrivee_assemblage", {.7f, 2.6f, 5.f, 7.f}, [&](FBSVfxSim&) {
+			Assembly.GetBuild().SetPartCenters(PartMid);
+			Props = [&] {
+				const FBSAssembleModel& B = Assembly.GetBuild();
+				const auto Cube = [](const FVector& At, float Half, const FLinearColor& Tone) { Box(At, Half, Half, -Half * .8f, Half * .8f, Tone); };
+				for (int I = 0; I < 16; ++I) { const FBSBuildPart P = B.Part(I, TimeS); if (P.bOn) { Cube(PartMid[I] + FVector(0, 0, P.Drop * 70.), I == 5 ? 95.f : 52.f, FLinearColor(.09f + P.Heat * .8f, .085f + P.Heat * .25f, .08f)); } }
+				for (int I = 0; I < B.PieceNum(); ++I) { const FBSScrapPose P = B.Pose(I, TimeS); if (P.bVisible) { Cube(P.At + FVector(0, 0, 30), (B.HomeOf(I).bBig ? 90.f : 45.f) * P.Scale, FLinearColor(.13f, .115f, .1f)); } }
+			}; }, [&](FBSVfxSim& S, float) {
+			TArray<FBSArrivalEvent> Ev;
+			Assembly.Step(1.f / 60.f, Ev);
+			const FBSAssembleModel& B = Assembly.GetBuild();
+			for (const FBSArrivalEvent& V : Ev)
+			{
+				if (V.Kind == EBSArrivalBeat::ScrapWait) { BSArrivalFx::ScrapWait(S, C, BuildCfg, V.At); }
+				if (V.Kind == EBSArrivalBeat::ScrapLift) { BSArrivalFx::ScrapLift(S, C, BuildCfg, V.At, B.HomeOf(V.Index).bBig); }
+				if (V.Kind == EBSArrivalBeat::ScrapSnap) { BSArrivalFx::ScrapSnap(S, C, BuildCfg, V.At, B.DirOf(V.Index), B.HomeOf(V.Index).bBig); }
+				if (V.Kind == EBSArrivalBeat::PartSet) { BSArrivalFx::PartSet(S, C, BuildCfg, V.At); }
+				if (V.Kind == EBSArrivalBeat::Join) { BSArrivalFx::Join(S, C, BuildCfg, V.At); }
+			}
+			if (static_cast<int>(TimeS * 60.f) % 3 == 0) { for (int I = 0; I < B.PieceNum(); ++I) { const FBSScrapPose P = B.Pose(I, TimeS); if (P.bFlying) { BSArrivalFx::ScrapTrail(S, C, BuildCfg, P.At); } } }
+			const float Power = B.GetTiming().SpinPower(TimeS, B.PieceNum());
+			if (Power > .2f && static_cast<int>(TimeS * 60.f) % 4 == 0) { for (int K = -1; K <= 1; K += 2) { BSArrivalFx::SawSparks(S, C, SawCfg, PartMid[K < 0 ? 14 : 15] + FVector(-20, 80 * K, -30), FVector(-.2, .35 * K, 1), 4, static_cast<int>(TimeS * 60.f) % 60 == 0); } } },
+			{}, true, FVector(-620, 90, 260), FVector(1100, 0, 330)},
+		// Fin de partie : la vraie caméra du plan tourne autour du héros (volume nu)
+		{"fin_victoire", {.05f, .8f, 1.9f, 4.4f}, [&](FBSVfxSim&) { EndBegin(TEXT("victory_stage")); }, [&](FBSVfxSim&, float T) { EndLook(T); },
+			[&](FBSVfxMesh& G, FBSVfxMesh& D) { BSEndFx::DrawMotes(G, D, EndCfg, FVector(0, 0, 0), TimeS, 3.f, Cam, C.Budget.EnergyRef); }, true, FVector(-430, -160, 260), FVector(0, 0, 150)},
+		{"fin_defaite", {.05f, .8f, 1.9f, 4.4f}, [&](FBSVfxSim&) { EndBegin(TEXT("defeat_stage")); }, [&](FBSVfxSim&, float T) { EndLook(T); },
+			[&](FBSVfxMesh& G, FBSVfxMesh& D) { BSEndFx::DrawMotes(G, D, EndCfg, FVector(0, 0, 0), TimeS, .55f, Cam, C.Budget.EnergyRef); }, true, FVector(-430, -160, 260), FVector(0, 0, 150)},
 	};
 	Look(FVector(250, 0, 90));
 	const int Shard = Argc > 3 ? std::atoi(Argv[3]) : 0, ShardCount = Argc > 4 ? std::atoi(Argv[4]) : 1;
@@ -351,6 +430,7 @@ int main(int Argc, char** Argv)
 		S.Budget = C.Budget;
 		Cam = Sh.bFar ? Sh.From : FVector(-560, 60, 330);
 		Look(Sh.bFar ? Sh.To : FVector(250, 0, 90));
+		Props = nullptr;
 		Sh.Go(S);
 		size_t Next = 0;
 		for (int I = 1; Next < Sh.Times.size(); ++I)

@@ -13,6 +13,11 @@
 #include <string>
 #include <vector>
 
+/** Référence de fonction d'Unreal (Templates/Function.h) : ici une std::function, le comportement est le même. */
+template <typename Sig>
+using TFunctionRef = std::function<Sig>;
+
+
 #define BESTSLAYER_API
 #define TEXT(x) x
 using TCHAR = char;

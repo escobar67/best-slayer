@@ -1,6 +1,6 @@
 // Remplace, pour g++ dans le cloud, l'en-tête généré par Unreal (UHT) de Data/BSGameDataTypes.h. Il apporte aussi le
 // strict nécessaire pour compiler BSGameDataTypes.h et la logique pure des boss (Bosses/BSBossLogic.*) : macros de
-// réflexion vides, FName, TMap, TPair, FLinearColor, FRandomStream, TFunctionRef. Ce n'est PAS une référence de
+// réflexion vides, FName, TMap, TPair, FLinearColor, FRandomStream (TFunctionRef vient de CoreMinimal.h). Ce n'est PAS une référence de
 // l'API Unreal : la vraie compilation se fait sur le PC (unreal/tools/build-and-test.ps1).
 #pragma once
 #include <cctype>
@@ -112,6 +112,3 @@ private:
 	mutable uint32 Seed = 0;
 };
 
-/** Référence de fonction d'Unreal (Templates/Function.h) : ici une std::function, le comportement est le même. */
-template <typename Sig>
-using TFunctionRef = std::function<Sig>;

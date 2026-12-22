@@ -7,6 +7,7 @@
 #include "Animation/BSHeroAnimator.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Enemies/BSEnemyBase.h"
+#include "Presentation/BSDissolveSkin.h"
 #include "Templates/UniquePtr.h"
 #include "BSModelPresenter.generated.h"
 
@@ -103,6 +104,10 @@ private:
 	float HitCooldown = 0.f;
 	bool bWasFalling = false;
 	bool bDeathPlayed = false;
+	/** Temps depuis la mort (s) ; négatif : en vie. Fin : corps disparu, négatif : pas de dépouille. */
+	float CorpseAge = -1.f, CorpseStart = 0.f, CorpseEnd = -1.f;
+	int32 LastLivePhase = 0;
+	FBSDissolveSkin CorpseSkin;
 	FDelegateHandle CombatHandle;
 
 	UAnimSequence* Clip(const FString& Name);
@@ -114,6 +119,8 @@ private:
 	void TickHero(ABSHeroCharacter* Hero, float Dt);
 	void TickEnemy(ABSEnemyBase* Enemy, float Dt);
 	void TickBoss(ABSBossBase* Boss, float Dt);
+	/** Dépouille d'un ennemi : le clip de mort se joue, puis le corps se défait en braises (feedback.json > enemy_dissolve). */
+	void TickCorpse(ABSEnemyBase* Enemy, float Dt);
 	void HandleCombatEvent(const FBSCombatEventData& Event);
 
 	// --- Animateurs portés de Godot (Animation/), actifs si bUseAnimators ou bs.Anim.Animators -------------------

@@ -186,7 +186,141 @@ namespace BSArrivalFx
 		Flash(Sim, Heart + Toward * 200.0, Violet, Arrival.N(TEXT("portal.light_energy"), 6.f) * 1.6f, 1800.f, 0.4f);
 	}
 
+	// --- Assemblage du Grand Recycleur ------------------------------------------------------------------------------
+
+	void ScrapWait(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& At)
+	{
+		Sim.Burst(Cfg.Bursts.Sparks, Make(2.f, 0.5f, 0.8f, 0.7f, 50.f), At + UpAxis * 25.0, UpAxis, Arrival.Color(TEXT("spark_color")));
+		Sim.Burst(Cfg.Bursts.Smoke, Make(1.f, 0.4f, 0.6f, 0.8f, 60.f, 0.5f), At + UpAxis * 8.0, UpAxis, Cfg.Stone);
+	}
+
+	void ScrapLift(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& At, bool bBig)
+	{
+		const float K = bBig ? 1.8f : 1.f;
+		Sim.Burst(Spread(Cfg.Bursts.Smoke, 75.f), Make(4.f * K, 1.4f, 0.9f * K, 1.2f, 70.f * K, 0.8f), At + UpAxis * 10.0, UpAxis, Cfg.Stone);
+		Sim.Burst(Cfg.Bursts.Debris, Make(5.f * K, 0.9f, K, 1.f, 60.f * K), At + UpAxis * 15.0, UpAxis, Cfg.Stone);
+		Sim.Burst(Cfg.Bursts.Sparks, Make(6.f * K, 0.8f, 1.1f, 1.f, 40.f), At + UpAxis * 40.0, UpAxis, Arrival.Color(TEXT("spark_color")));
+	}
+
+	void ScrapTrail(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& At)
+	{
+		Sim.Burst(Spread(Cfg.Bursts.Embers, 80.f), Make(1.f, 0.4f, 1.1f, 0.8f, 30.f), At, UpAxis * -1.0, Arrival.Color(TEXT("glow_color")));
+	}
+
+	void ScrapSnap(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& At, const FVector& Out, bool bBig)
+	{
+		const float K = bBig ? 2.f : 1.f;
+		const FLinearColor Hot = Arrival.Color(TEXT("spark_color"));
+		Sim.Burst(Cfg.Bursts.Sparks, Make(Arrival.N(TEXT("snap_sparks"), 14.f) * K, 1.f, 1.2f, 1.f, 20.f), At, Out + UpAxis * 0.4, Hot);
+		Sim.Burst(Cfg.Bursts.Scrap, Make(2.f * K, 0.7f, 0.9f), At, Out + UpAxis * 0.3, Cfg.Metal);
+		Sim.Burst(Cfg.Bursts.Flare, Make(1.f, 1.f, Arrival.N(TEXT("snap_flare_m"), 1.6f) * (bBig ? 1.4f : 1.f), 0.5f), At, Out, Hot);
+	}
+
+	void PartSet(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& At)
+	{
+		const FLinearColor Glow = Arrival.Color(TEXT("glow_color"));
+		Sim.Burst(Spread(Cfg.Bursts.Sparks, 85.f), Make(10.f, 0.8f, 1.f, 0.8f, 60.f), At, UpAxis, Arrival.Color(TEXT("spark_color")));
+		Sim.Burst(Spread(Cfg.Bursts.Smoke, 85.f), Make(2.f, 0.7f, 0.8f, 1.f, 60.f, 0.35f), At, UpAxis, Arrival.Color(TEXT("steam_color")));
+		Flash(Sim, At, Glow, Arrival.N(TEXT("flash_energy"), 3.f) * 0.6f, 600.f, 0.25f);
+	}
+
+	void Join(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& Feet)
+	{
+		const FLinearColor Steam = Arrival.Color(TEXT("steam_color"));
+		const FLinearColor Glow = Arrival.Color(TEXT("glow_color"));
+		const double Tall = static_cast<double>(Arrival.N(TEXT("body_height_m"), 4.6f)) * MeterCm;
+		const float Puffs = Arrival.N(TEXT("steam_count"), 26.f) / 6.f;
+		for (int32 J = 0; J < 6; ++J)
+		{
+			// Jets rasants par les jointures, à des hauteurs différentes : la pression s'échappe, pas une couronne
+			const float A = static_cast<float>(J) * Golden;
+			const FVector D(FMath::Cos(A), FMath::Sin(A), 0.0);
+			const FVector From = Feet + D * 90.0 + UpAxis * (Tall * (0.2 + 0.12 * static_cast<double>(J)));
+			Sim.Burst(Spread(Cfg.Bursts.Smoke, 16.f), Make(Puffs, 3.2f, 1.1f, 1.3f, 20.f, 0.75f), From, D + UpAxis * 0.15, Steam);
+			Sim.Burst(Cfg.Bursts.Sparks, Make(5.f, 1.1f, 1.2f, 1.f, 20.f), From, D + UpAxis * 0.4, Arrival.Color(TEXT("spark_color")));
+			Sim.Burst(Cfg.Bursts.Smoke, Make(3.f, 2.f, 1.6f, 1.4f, 80.f, 0.7f), Feet + D * 160.0 + UpAxis * 12.0, D + UpAxis * 0.15, Cfg.Stone);
+		}
+		const FVector Heart = Feet + UpAxis * (Tall * 0.6);
+		Sim.Burst(Cfg.Bursts.Flare, Make(1.f, 1.f, 3.2f, 1.f), Heart, UpAxis, Glow);
+		Flash(Sim, Heart, Glow, Arrival.N(TEXT("flash_energy"), 3.f), Arrival.N(TEXT("flash_range"), 10.f) * 100.f, 0.5f);
+	}
+
+	void ScrapLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Scraps, const FVector& At)
+	{
+		Sim.Burst(Spread(Cfg.Bursts.Smoke, 80.f), Make(Scraps.N(TEXT("land_dust"), 8.f), 1.6f, 1.2f, 1.4f, 90.f), At + UpAxis * 15.0, UpAxis, Scraps.Color(TEXT("dust_color")));
+		Sim.Burst(Cfg.Bursts.Sparks, Make(Scraps.N(TEXT("land_sparks"), 10.f), 0.9f, 1.1f, 1.f, 50.f), At + UpAxis * 40.0, UpAxis, Scraps.Color(TEXT("spark_color")));
+		Sim.Burst(Cfg.Bursts.Debris, Make(8.f, 1.f, 1.3f, 1.f, 80.f), At + UpAxis * 15.0, UpAxis, Cfg.Stone);
+	}
+
+	void SawSparks(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Saw, const FVector& At, const FVector& Along, int32 Count, bool bBurst)
+	{
+		const FLinearColor Hot = Saw.Color(TEXT("spark_color"));
+		Sim.Burst(Spread(Cfg.Bursts.Sparks, Saw.N(TEXT("stream.spread_deg"), 24.f)), Make(static_cast<float>(Count), bBurst ? 1.3f : 0.9f, bBurst ? 1.3f : 0.9f, 0.8f, 10.f), At, Along, Hot);
+		if (bBurst)
+		{
+			Flash(Sim, At, Saw.Color(TEXT("stream.light_color")), Saw.N(TEXT("stream.light_energy"), 1.6f), Saw.N(TEXT("stream.light_range_m"), 2.6f) * 100.f, 0.18f);
+		}
+	}
+
 	// --- Décors de lumière ------------------------------------------------------------------------------------------
+
+	void DrawSawBlur(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FBSVfxSheet& Saw, const FSawDisc& Disc, float EnergyRef)
+	{
+		if (Disc.Share <= 0.01f || !Saw.Json.BoolOr(TEXT("blur.enabled"), true))
+		{
+			return;
+		}
+		constexpr int32 Slices = 28;
+		constexpr int32 Trails = 7;
+		const float Alpha = Saw.N(TEXT("blur.alpha"), 0.7f) * Disc.Share;
+		const FLinearColor Metal = Saw.Color(TEXT("blur.metal"));
+		const FLinearColor Shine = Saw.Color(TEXT("blur.shine"));
+		const float HotRim = Saw.N(TEXT("blur.hot_rim"), 0.45f);
+		const FVector Axis = Disc.Axis.GetSafeNormal();
+		const FVector U = FVector::CrossProduct(Axis, FMath::Abs(Axis.Z) < 0.9 ? UpAxis : FVector(1, 0, 0)).GetSafeNormal();
+		const FVector V = FVector::CrossProduct(Axis, U);
+		const FVector2D Middle(0.5, 0.5);
+		for (int32 Face = 0; Face < 2; ++Face)
+		{
+			const FVector Hub = Disc.Center + Axis * static_cast<double>(Face == 0 ? Disc.FaceA : Disc.FaceB);
+			const auto Rim = [&](float Angle, float Radius) { return Hub + (U * FMath::Cos(Angle) + V * FMath::Sin(Angle)) * static_cast<double>(Radius * Disc.RadiusCm); };
+			// Voile de métal : moyeu net, dents fondues en une couronne plus dense
+			const float Radii[] = {0.2f, 0.42f, 0.8f, 1.f};
+			const float Veil[] = {0.f, 0.55f, 0.9f, 0.f};
+			for (int32 I = 0; I < Slices; ++I)
+			{
+				const float A0 = TwoPi * static_cast<float>(I) / static_cast<float>(Slices);
+				const float A1 = TwoPi * static_cast<float>(I + 1) / static_cast<float>(Slices);
+				for (int32 B = 0; B < 3; ++B)
+				{
+					const FLinearColor In = BSVfxMath::WithAlpha(Metal, Alpha * Veil[B]);
+					const FLinearColor Out = BSVfxMath::WithAlpha(Metal, Alpha * Veil[B + 1]);
+					Dust.Quad(Rim(A0, Radii[B]), Rim(A1, Radii[B]), Rim(A1, Radii[B + 1]), Rim(A0, Radii[B + 1]), In, In, Out, Out, Middle, Middle, Middle, Middle);
+				}
+			}
+			// Traînées qui filent dans le sens de rotation : tête vive, queue qui s'efface ; la dernière est le bord chauffé
+			for (int32 K = 0; K < Trails; ++K)
+			{
+				const bool bRim = K == Trails - 1;
+				const float R0 = bRim ? 0.86f : 0.3f + 0.085f * static_cast<float>(K) + 0.03f * BSVfxMath::Hash(K, 61);
+				const float R1 = bRim ? 0.97f : R0 + 0.035f + 0.03f * BSVfxMath::Hash(K, 62);
+				const float Long = bRim ? 3.6f : FMath::Lerp(1.1f, 2.6f, BSVfxMath::Hash(K, 63));
+				const float Head = Disc.AngleRad + TwoPi * BSVfxMath::Hash(K, 64) + (Face == 0 ? 0.f : 1.7f);
+				const float Power = Alpha * (bRim ? HotRim * 2.2f : FMath::Lerp(0.5f, 1.1f, BSVfxMath::Hash(K, 65)));
+				constexpr int32 Steps = 9;
+				for (int32 I = 0; I < Steps; ++I)
+				{
+					const float S0 = static_cast<float>(I) / static_cast<float>(Steps);
+					const float S1 = static_cast<float>(I + 1) / static_cast<float>(Steps);
+					const float A0 = Head - Disc.Dir * Long * S0;
+					const float A1 = Head - Disc.Dir * Long * S1;
+					const FLinearColor Near = Lum(Shine, Power * (1.f - S0) * (1.f - S0), EnergyRef);
+					const FLinearColor Far = Lum(Shine, Power * (1.f - S1) * (1.f - S1), EnergyRef);
+					Glow.Quad(Rim(A0, R0), Rim(A0, R1), Rim(A1, R1), Rim(A1, R0), Near, Near, Far, Far, Crisp, Crisp, Crisp, Crisp);
+				}
+			}
+		}
+	}
 
 	void DrawForgeGlow(FBSVfxMesh& Glow, const FBSVfxSheet& Look, const FBSDoorFrame& Door, float Energy, float EnergyRef)
 	{

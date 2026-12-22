@@ -39,6 +39,38 @@ namespace BSArrivalFx
 	/** Le boss franchit la Faille : éclat et gerbe vers le héros. */
 	BESTSLAYER_API void RiftEmerge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& Foot, const FVector& Toward);
 
+	/** Un morceau de ferraille qui attend son envol frémit : étincelles et poussière à son pied. */
+	BESTSLAYER_API void ScrapWait(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& At);
+	/** Il s'arrache du sol. */
+	BESTSLAYER_API void ScrapLift(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& At, bool bBig);
+	/** Braises semées pendant son vol. */
+	BESTSLAYER_API void ScrapTrail(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& At);
+	/** Il s'accroche au corps : gerbe vers l'extérieur (Out), éclat bref. */
+	BESTSLAYER_API void ScrapSnap(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& At, const FVector& Out, bool bBig);
+	/** Une pièce du corps se soude : lueur chaude et copeaux. */
+	BESTSLAYER_API void PartSet(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& At);
+	/** Corps complet : vapeur sous pression par les jointures, éclair du four, poussière au sol. */
+	BESTSLAYER_API void Join(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& Feet);
+	/** Un morceau retombe dans l'arène. Scraps : bloc `scraps` du boss. */
+	BESTSLAYER_API void ScrapLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Scraps, const FVector& At);
+	/** Jet d'étincelles d'une scie : Count traits du bord At, dans le sens de rotation Along. bBurst : grosse gerbe. Saw : bloc `rouages_vivants`. */
+	BESTSLAYER_API void SawSparks(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Saw, const FVector& At, const FVector& Along, int32 Count, bool bBurst);
+
+	/** Une scie d'épaule qui tourne : centre, axe unitaire, rayon (cm), écart de chaque face au centre (cm), angle et sens. */
+	struct BESTSLAYER_API FSawDisc
+	{
+		FVector Center = FVector::ZeroVector;
+		FVector Axis = FVector(1, 0, 0);
+		float RadiusCm = 44.f;
+		float FaceA = 3.f, FaceB = -9.f;
+		float AngleRad = 0.f;
+		float Dir = 1.f;
+		/** Part du flou : 0 lame nette, 1 pleine vitesse. */
+		float Share = 0.f;
+	};
+	/** Flou de vitesse (`scie_flou.gdshader`) : sans lui, des dents qui tournent vite paraissent arrêtées. Blur : bloc `rouages_vivants`. */
+	BESTSLAYER_API void DrawSawBlur(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FBSVfxSheet& Saw, const FSawDisc& Disc, float EnergyRef);
+
 	/** Fond incandescent derrière la porte : blanc-jaune au ras du sol, rouge sombre sous la voûte. */
 	BESTSLAYER_API void DrawForgeGlow(FBSVfxMesh& Glow, const FBSVfxSheet& Look, const FBSDoorFrame& Door, float Energy, float EnergyRef);
 

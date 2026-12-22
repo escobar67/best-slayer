@@ -16,6 +16,15 @@ struct FBSClipPlayback
 	bool bLoop = false;
 };
 
+/** Pièce qui tourne sur elle-même par-dessus le clip (scie d'épaule) : axe unitaire et centre dans le repère de l'os. */
+struct FBSBoneSpin
+{
+	FName Bone;
+	FVector Axis = FVector(0, 0, 1);
+	FVector Center = FVector::ZeroVector;
+	float Angle = 0.f;
+};
+
 /** Côté évaluation (fils de travail) : copie de l'état du jeu à chaque image, deux clips et le poids du second. */
 struct FBSClipAnimProxy : public FAnimInstanceProxy
 {
@@ -29,6 +38,7 @@ struct FBSClipAnimProxy : public FAnimInstanceProxy
 	FVector FlinchAxis = FVector::ZeroVector;
 	float FlinchAngle = 0.f;
 	TArray<TPair<FName, float>> FlinchBones;
+	TArray<FBSBoneSpin> Spins;
 
 protected:
 	virtual void PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds) override;
@@ -71,6 +81,10 @@ public:
 	const FVector& GetFlinchAxis() const { return FlinchAxis; }
 	float GetFlinchAngle() const { return FlinchAngle; }
 
+	/** Os qui tournent sur eux-mêmes par-dessus le clip ; liste vide : aucun. */
+	void SetSpins(const TArray<FBSBoneSpin>& InSpins) { Spins = InSpins; }
+	const TArray<FBSBoneSpin>& GetSpins() const { return Spins; }
+
 	/** État lu par le proxy (fil du jeu). */
 	const FBSClipPlayback& GetFrom() const { return From; }
 	const FBSClipPlayback& GetTo() const { return To; }
@@ -96,6 +110,7 @@ private:
 	TArray<TPair<FName, float>> FlinchBones;
 	FVector FlinchAxis = FVector::ZeroVector;
 	float FlinchAngle = 0.f;
+	TArray<FBSBoneSpin> Spins;
 
 	static void Advance(FBSClipPlayback& Clip, float Dt);
 };

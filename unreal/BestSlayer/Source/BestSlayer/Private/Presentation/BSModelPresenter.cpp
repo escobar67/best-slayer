@@ -22,6 +22,7 @@
 #include "Presentation/BSClipRules.h"
 #include "Presentation/BSPresentationData.h"
 #include "Presentation/BSRosterPresenter.h"
+#include "Vfx/BSVfxWorld.h"
 
 static_assert(static_cast<int32>(EBSEnemyPhase::Dead) == BSClipRules::EnemyDead, "BSClipRules::EEnemyPhase doit suivre EBSEnemyPhase");
 static_assert(static_cast<int32>(EBSBossState::Dead) == BSClipRules::BossDead, "BSClipRules::EBossState doit suivre EBSBossState");
@@ -319,6 +320,10 @@ void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	}
 	else if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()))
 	{
+		if (!StagedKey.IsEmpty())
+		{
+			return; // fin de partie : la mise en scène tient le modèle
+		}
 		if (HeroAnimator)
 		{
 			TickHeroAnimator(Hero, DeltaTime);
@@ -338,6 +343,7 @@ void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		{
 			TickEnemy(Enemy, DeltaTime);
 		}
+		TickCorpse(Enemy, DeltaTime);
 	}
 	else if (ABSBossBase* Boss = Cast<ABSBossBase>(GetOwner()))
 	{
@@ -491,6 +497,57 @@ void UBSModelPresenter::TickHero(ABSHeroCharacter* Hero, float Dt)
 		Play(C.Idle, true);
 	}
 	bWasFalling = bFalling;
+}
+
+void UBSModelPresenter::TickCorpse(ABSEnemyBase* Enemy, float Dt)
+{
+	const int32 Phase = static_cast<int32>(Enemy->GetPhase());
+	USkeletalMeshComponent* Body = Enemy->GetMesh();
+	if (Phase != BSClipRules::EnemyDead)
+	{
+		LastLivePhase = Phase;
+		return;
+	}
+	const FBSDissolveLook& Look = FBSDissolveSkin::SharedLook();
+	if (CorpseAge < 0.f)
+	{
+		CorpseAge = 0.f;
+		if (!Look.bEnabled || !FBSEnemyAnimator::LeavesCorpse(Enemy->EnemyId.ToString(), LastLivePhase))
+		{
+			return;
+		}
+		const float Fall = ClipLength(TEXT("death"));
+		CorpseSkin.Measure(*Body);
+		CorpseStart = Look.StartAt(Fall);
+		CorpseEnd = Look.EndAt(Fall);
+		// Le jeu l'a déjà retiré des règles et des collisions : seul le corps reste, le temps de se défaire
+		Enemy->SetLifeSpan(CorpseEnd + 0.05f);
+	}
+	if (CorpseEnd < 0.f)
+	{
+		return;
+	}
+	CorpseAge += Dt;
+	if (CorpseAge < CorpseStart)
+	{
+		return;
+	}
+	if (!CorpseSkin.IsWorn())
+	{
+		const FLinearColor Tint = Look.TintOf(Enemy->EnemyId.ToString());
+		if (!CorpseSkin.Wear(*Body, Look, Tint))
+		{
+			CorpseEnd = -1.f; // matériau absent : le corps reste entier jusqu'à son retrait
+			return;
+		}
+		if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(Enemy))
+		{
+			const FVector Middle = Body->Bounds.Origin;
+			const float SizeCm = static_cast<float>(Body->Bounds.BoxExtent.X + Body->Bounds.BoxExtent.Y) * 0.5f;
+			Vfx->Play(Middle, Look.DurationS, [&](FBSVfxSim& Sim, const FBSVfxConfig& Fx) { BSDissolve::Ash(Sim, Fx, Look, Middle, SizeCm, Tint); });
+		}
+	}
+	CorpseSkin.Set(*Body, (CorpseAge - CorpseStart) / FMath::Max(CorpseEnd - CorpseStart, 0.05f));
 }
 
 // --- Ennemis (enemy_animator.gd) -----------------------------------------------------------------------------------

@@ -154,6 +154,18 @@ void FBSBossArrival::Setup(const FBSVfxSheet& Arrival, float IntroS, const FBSAr
 	HitIndex = StepIndex = ShockIndex = 0;
 	TremorLeft = 0.f;
 	Played = 0;
+	LiftIndex = SnapIndex = WaitTurn = 0;
+	if (Style == EBSArrivalStyle::Assemble)
+	{
+		if (Place.Scraps.Num() == 0)
+		{
+			Style = EBSArrivalStyle::None; // rien à assembler : entrée simple
+		}
+		else
+		{
+			Build.Setup(Arrival, Place.Scraps, Place.Spot, Place.Facing);
+		}
+	}
 	FVector D = Place.bHero ? Place.Spot - Place.Hero : FVector(0, 0, 0);
 	D.Z = 0.0;
 	if (D.Size() < 50.0)
@@ -187,6 +199,7 @@ void FBSBossArrival::Step(float Dt, TArray<FBSArrivalEvent>& Out)
 	case EBSArrivalStyle::Door: StepDoor(Out); break;
 	case EBSArrivalStyle::Leap: StepLeap(Out); break;
 	case EBSArrivalStyle::Rift: StepRift(Dt, Out); break;
+	case EBSArrivalStyle::Assemble: StepAssemble(Dt, Out); break;
 	default: break;
 	}
 }
@@ -374,6 +387,78 @@ void FBSBossArrival::StepRift(float Dt, TArray<FBSArrivalEvent>& Out)
 	}
 }
 
+// --- Assemblage -------------------------------------------------------------------------------------------------------
+
+void FBSBossArrival::StepAssemble(float Dt, TArray<FBSArrivalEvent>& Out)
+{
+	using namespace BSBossArrivalDetail;
+	const int32 Count = Build.PieceNum();
+	const auto Mark = [](EBSArrivalBeat Kind, const FVector& At, int32 Index)
+	{
+		FBSArrivalEvent E = Fact(Kind, At);
+		E.Index = Index;
+		return E;
+	};
+	if (Once(0, 0.f))
+	{
+		Out.Add(SoundAt(TEXT("porte_grincement"), Place.Spot));
+	}
+	TremorLeft -= Dt;
+	if (TremorLeft <= 0.f && LiftIndex < Count)
+	{
+		// Un morceau sur trois à la fois : l'arène entière frémit
+		TremorLeft = Cfg.N(TEXT("spark_every_s"), 0.18f);
+		++WaitTurn;
+		for (int32 I = LiftIndex; I < Count; ++I)
+		{
+			if ((I + WaitTurn) % 3 == 0) { Out.Add(Mark(EBSArrivalBeat::ScrapWait, Build.HomeOf(I).At, I)); }
+		}
+	}
+	if (Once(1, Cfg.N(TEXT("lift_t"), 0.8f)))
+	{
+		Out.Add(SoundAt(TEXT("recycleur_envol"), Place.Spot));
+		Out.Add(ShakeAt(Cfg.N(TEXT("lift_shake"), 0.2f), Place.Spot, 0.f));
+	}
+	while (LiftIndex < Count && T >= Build.LiftTime(LiftIndex))
+	{
+		Out.Add(Mark(EBSArrivalBeat::ScrapLift, Build.HomeOf(LiftIndex).At, LiftIndex));
+		++LiftIndex;
+	}
+	while (SnapIndex < Count && T >= Build.LandTime(SnapIndex))
+	{
+		const FVector At = Build.Slot(SnapIndex);
+		const bool bBig = Build.HomeOf(SnapIndex).bBig;
+		Out.Add(SoundAt(TEXT("recycleur_emboite"), At));
+		Out.Add(Mark(EBSArrivalBeat::ScrapSnap, At, SnapIndex));
+		Out.Add(ShakeAt(Cfg.N(bBig ? TEXT("snap_shake_big") : TEXT("snap_shake"), 0.16f), At, Cfg.N(TEXT("snap_kick_m"), 0.06f)));
+		int32 P0 = 0, P1 = 0;
+		Build.PartsLandingWith(SnapIndex, P0, P1);
+		for (int32 P = P0; P < P1; ++P)
+		{
+			Out.Add(Mark(EBSArrivalBeat::PartSet, Build.PartCenter(P), P));
+		}
+		++SnapIndex;
+	}
+	if (Once(2, Build.JoinTime()))
+	{
+		Out.Add(SoundAt(TEXT("recycleur_vapeur"), Place.Spot));
+		Out.Add(Fact(EBSArrivalBeat::Join, Place.Spot));
+		Out.Add(ShakeAt(Cfg.N(TEXT("join_shake"), 0.45f), Place.Spot, Cfg.N(TEXT("join_kick_m"), 0.25f)));
+	}
+	if (Once(3, Build.SpinStart()))
+	{
+		Out.Add(Fact(EBSArrivalBeat::SawStart, Place.Spot));
+	}
+	if (Once(4, Build.RoarTime()))
+	{
+		if (!bSelfRoar)
+		{
+			Out.Add(SoundAt(TEXT("bos_grand_recycleur_intro"), Place.Spot));
+		}
+		Out.Add(ShakeAt(Cfg.N(TEXT("roar_shake"), 0.6f), Place.Spot, Cfg.N(TEXT("roar_kick_m"), 0.3f)));
+	}
+}
+
 // --- Place, caméra, clips ---------------------------------------------------------------------------------------------
 
 FBSArrivalPose FBSBossArrival::Pose(float RestYaw) const
@@ -427,6 +512,12 @@ FBSArrivalPose FBSBossArrival::Pose(float RestYaw) const
 		P.Feet = Start + (Place.Spot - Start) * Smooth01((T - From) / FMath::Max(To - From, 0.01f));
 		P.YawDeg = YawLerp(BSBossArrival::YawOf(Away * -1.0), RestYaw, FMath::Clamp((T - To) / FMath::Max(Cfg.N(TEXT("turn_s"), 0.4f), 0.01f), 0.f, 1.f));
 	}
+	else if (Style == EBSArrivalStyle::Assemble)
+	{
+		// Le corps se forme sans pivoter sous ses morceaux, puis se tourne vers le héros au cri
+		P.YawDeg = YawLerp(BSBossArrival::YawOf(Place.Facing), RestYaw, Smooth01((T - Build.SpinEnd()) / FMath::Max(Build.RoarTime() - Build.SpinEnd(), 0.05f)));
+		P.bVisible = Build.Built(T) > 0;
+	}
 	return P;
 }
 
@@ -475,6 +566,11 @@ bool FBSBossArrival::Focus(FVector& Out) const
 		Out = T < Cfg.N(TEXT("emerge.0"), 2.2f) ? RiftFoot() + Up(TEXT("rift_aim_up_m"), 5.f) : Pose(0.f).Feet + Up(TEXT("emerge_aim_up_m"), 3.5f);
 		return true;
 	}
+	if (Style == EBSArrivalStyle::Assemble && T < Build.RoarTime())
+	{
+		Out = Place.Spot + Up(TEXT("aim_up_m"), 2.4f);
+		return true;
+	}
 	return false;
 }
 
@@ -501,6 +597,10 @@ float FBSBossArrival::FrameM() const
 	{
 		if (T < Cfg.N(TEXT("emerge.0"), 2.2f)) { return Cfg.N(TEXT("frame_rift_m"), 16.f); }
 		return T < Cfg.N(TEXT("roar_t"), 3.5f) ? Cfg.N(TEXT("frame_emerge_m"), 11.f) : -1.f;
+	}
+	if (Style == EBSArrivalStyle::Assemble && T < Build.RoarTime())
+	{
+		return Build.FrameM(T);
 	}
 	return -1.f;
 }
@@ -556,6 +656,11 @@ FBSArrivalClip FBSBossArrival::Clip() const
 		if (T >= From) { return Make(TEXT("move"), FMath::Max(Cfg.N(TEXT("emerge.1"), 3.4f) - From, 0.4f), TEXT("sortie"), true); }
 		return Make(TEXT("idle"), 2.4f, TEXT("attente"), true);
 	}
+	if (Style == EBSArrivalStyle::Assemble)
+	{
+		if (T >= Build.RoarTime()) { return Make(TEXT("intro"), FMath::Max(Intro - Build.RoarTime(), 0.6f), TEXT("cri"), false); }
+		return Make(TEXT("idle"), 2.4f, TEXT("assemblage"), true);
+	}
 	return FBSArrivalClip();
 }
 
@@ -566,6 +671,7 @@ float FBSBossArrival::RevealS() const
 	case EBSArrivalStyle::Door: return Place.bDoorBroken ? Cfg.N(TEXT("broken.reveal_t"), 3.6f) : Cfg.N(TEXT("reveal_t"), 5.4f);
 	case EBSArrivalStyle::Leap: return Cfg.N(TEXT("reveal_t"), 2.9f);
 	case EBSArrivalStyle::Rift: return Cfg.N(TEXT("reveal_t"), 3.7f);
+	case EBSArrivalStyle::Assemble: return Build.RevealTime();
 	default: return -1.f;
 	}
 }

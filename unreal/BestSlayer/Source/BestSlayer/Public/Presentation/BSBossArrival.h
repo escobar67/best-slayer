@@ -1,11 +1,12 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Presentation/BSAssembleModel.h"
 #include "Vfx/BSVfxTypes.h"
 
 /**
  * Mise en scène de l'arrivée d'un boss, sans moteur (portée de `boss_door_arrival.gd`, `boss_leap_arrival.gd`,
- * `boss_rift_arrival.gd` et `boss_focus.gd`). Présentation seulement (ADR-0005) : le corps du boss est à sa place dès
+ * `boss_rift_arrival.gd`, `boss_assemble_arrival.gd` et `boss_focus.gd`). Présentation seulement (ADR-0005) : le corps du boss est à sa place dès
  * l'apparition, invulnérable ; seul son modèle se déplace. Réglages : `bosses.json > <boss> > arrival` (m, s, degrés).
  * Positions en cm, Z vers le haut.
  */
@@ -29,7 +30,15 @@ enum class EBSArrivalBeat : uint8
 	Impact,
 	/** Le sol tremble au pied de la Faille (Amount 0..1), puis le boss la franchit. */
 	Tremor,
-	Emerge
+	Emerge,
+	/** Assemblage : étincelles sous un morceau qui attend, envol du morceau Index, sa pose, pose de la pièce Index du corps. */
+	ScrapWait,
+	ScrapLift,
+	ScrapSnap,
+	PartSet,
+	/** Le corps est complet (vapeur, éclair), puis les scies partent. */
+	Join,
+	SawStart
 };
 
 struct BESTSLAYER_API FBSArrivalEvent
@@ -60,6 +69,9 @@ struct BESTSLAYER_API FBSArrivalPlace
 	bool bDoorBroken = false;
 	FVector Sill = FVector::ZeroVector;
 	FVector Out = FVector(1, 0, 0);
+	/** Morceaux du boss dans l'arène, et sens de son regard (assemblage). */
+	TArray<FBSScrapHome> Scraps;
+	FVector Facing = FVector(1, 0, 0);
 };
 
 /** Place du modèle à cet instant. */
@@ -133,6 +145,9 @@ public:
 	FVector RiftFoot() const;
 	float RiftOpening() const { return Style == EBSArrivalStyle::Rift ? BSBossArrival::Opening(T, Cfg) : 0.f; }
 	const FBSVfxSheet& GetConfig() const { return Cfg; }
+	/** L'assemblage (style Assemble) : place des morceaux, pièces du corps, gros plan. */
+	const FBSAssembleModel& GetBuild() const { return Build; }
+	FBSAssembleModel& GetBuild() { return Build; }
 
 private:
 	FBSVfxSheet Cfg;
@@ -142,6 +157,11 @@ private:
 	float Intro = 0.f;
 	float T = 0.f;
 	bool bSelfRoar = false;
+
+	FBSAssembleModel Build;
+	int32 LiftIndex = 0;
+	int32 SnapIndex = 0;
+	int32 WaitTurn = 0;
 
 	int32 HitIndex = 0;
 	int32 StepIndex = 0;
@@ -154,6 +174,7 @@ private:
 	void StepDoor(TArray<FBSArrivalEvent>& Out);
 	void StepLeap(TArray<FBSArrivalEvent>& Out);
 	void StepRift(float Dt, TArray<FBSArrivalEvent>& Out);
+	void StepAssemble(float Dt, TArray<FBSArrivalEvent>& Out);
 	void WalkWindow(float& OutFrom, float& OutTo) const;
 	float BurstT() const;
 	int32 HitCount() const;

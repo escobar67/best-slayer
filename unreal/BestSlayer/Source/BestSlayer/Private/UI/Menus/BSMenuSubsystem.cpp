@@ -20,6 +20,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
+#include "Presentation/BSEndStage.h"
 #include "Stats/Stats.h"
 #include "UI/BSCombatHud.h"
 #include "UI/BSCombatHudWidget.h"
@@ -324,11 +325,7 @@ void UBSMenuSubsystem::HandlePhase(EBSMatchPhase NewPhase, int32 WaveNumber)
 	Record(bEndWon, false);
 	if (BSMenuSubsystemDetail::AutoMenus() && EnsureReady())
 	{
-		EndWait = FMath::Max(Catalog.End.BeatS, 0.f);
-		if (bEndWon)
-		{
-			StageVictory();
-		}
+		EndWait = StageEnd();
 	}
 }
 
@@ -381,41 +378,12 @@ void UBSMenuSubsystem::Record(bool bWon, bool bAbandon)
 	BSMenuDataLoader::SaveProfile(Profile);
 }
 
-/** Victoire : la caméra passe devant le héros, à hauteur de poitrine, un peu en contre-plongée. */
-void UBSMenuSubsystem::StageVictory()
+/** Fin mise en scène (UBSEndStage) ; renvoie l'attente avant l'écran de fin : le moment se regarde d'abord. */
+float UBSMenuSubsystem::StageEnd()
 {
 	UWorld* World = GetWorld();
-	APlayerController* PC = Player();
-	const APawn* Pawn = PC != nullptr ? PC->GetPawn() : nullptr;
-	if (Pawn == nullptr)
-	{
-		return;
-	}
-	const FVector Chest = Pawn->GetActorLocation() + FVector(0.0, 0.0, 25.0);
-	const FVector Front = FRotator(0.0, Pawn->GetActorRotation().Yaw, 0.0).Vector();
-	FVector Eye = Chest + Front * 430.0 + FVector(0.0, 0.0, -45.0);
-	FHitResult Block;
-	FCollisionQueryParams Query;
-	Query.AddIgnoredActor(Pawn);
-	if (World->LineTraceSingleByChannel(Block, Chest, Eye, ECC_Camera, Query))
-	{
-		const double Room = FVector::Dist(Chest, Block.ImpactPoint);
-		if (Room < 220.0)
-		{
-			// Collé à un mur : la caméra de jeu reste, plutôt qu'un gros plan coupé
-			return;
-		}
-		Eye = Chest + (Eye - Chest).GetSafeNormal() * (Room - 25.0);
-	}
-	FActorSpawnParameters Params;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	if (ACameraActor* Shot = World->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform((Chest - Eye).Rotation(), Eye), Params))
-	{
-		// Portrait en pied : focale plus longue que la caméra de jeu, plein cadre quel que soit l'écran
-		Shot->GetCameraComponent()->SetFieldOfView(50.f);
-		Shot->GetCameraComponent()->bConstrainAspectRatio = false;
-		PC->SetViewTargetWithBlend(Shot, 1.1f, VTBlend_EaseInOut, 2.f);
-	}
+	UBSEndStage* Stage = World != nullptr ? World->GetSubsystem<UBSEndStage>() : nullptr;
+	return FMath::Max(Stage != nullptr && Stage->Begin(bEndWon) ? Stage->GetBeatS() : Catalog.End.BeatS, 0.f);
 }
 
 // --- Écrans --------------------------------------------------------------------------------------------------------
@@ -1027,11 +995,11 @@ void UBSMenuSubsystem::RunCommand(const FString& Name)
 	else if (Name == TEXT("victoire") || Name == TEXT("defaite"))
 	{
 		bEndWon = Name == TEXT("victoire");
-		if (bEndWon)
+		if (UBSEndStage* Stage = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSEndStage>() : nullptr)
 		{
-			StageVictory();
+			Stage->Stop(); // revoir l'autre fin
 		}
-		OpenEnd(bEndWon);
+		EndWait = StageEnd();
 	}
 	else if (Name == TEXT("options"))
 	{

@@ -68,6 +68,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son")
 	void SetBusVolume(const FString& Bus, float Linear);
 
+	/** Volume d'un bus pour un son tenu hors de ce sous-système (boucle d'une mise en scène). */
+	float GetBusLinear(const FString& Bus) const { return BusLinear(Bus); }
+
 	/** Boucle d'ambiance de l'arène (`amb_<arène>`, bus Ambiance), en fondu ; "" coupe. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son")
 	void PlayAmbience(const FString& EventId);

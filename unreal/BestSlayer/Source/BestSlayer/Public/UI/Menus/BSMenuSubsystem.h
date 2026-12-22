@@ -117,7 +117,7 @@ private:
 	void Record(bool bWon, bool bAbandon);
 	void Restart(bool bToHome);
 	void GoToHub();
-	void StageVictory();
+	float StageEnd();
 	void TickHub();
 	void BindWorld();
 	void HandleActorSpawned(AActor* Actor);

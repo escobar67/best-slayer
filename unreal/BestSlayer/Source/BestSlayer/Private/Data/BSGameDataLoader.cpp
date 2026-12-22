@@ -487,7 +487,7 @@ bool FBSGameDataLoader::ParseBoss(FName Id, const TSharedPtr<FJsonObject>& Json,
 			FString Path;
 			if (!Prop.Key.StartsWith(TEXT("_")) && Prop.Value.IsValid() && Prop.Value->TryGetString(Path))
 			{
-				Out.Props.Add(FName(*Prop.Key), BSAssetPaths::GodotToUnreal(Path));
+				Out.Props.Add(FName(*Prop.Key), BSAssetPaths::PropMesh(Path));
 			}
 		}
 	}
