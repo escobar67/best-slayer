@@ -232,9 +232,9 @@ public:
 	float GetHealth() const { return Combat.GetHealth(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
 	float GetMaxHealth() const { return Combat.GetMaxHealth(); }
-	/** Réapparition : PV pleins, combo et recharges remis à zéro, gel et secousse effacés. */
+	/** Réapparition : combo et recharges remis à zéro, gel et secousse effacés ; part des PV max et protection (s). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
-	void ResetCombat();
+	void ResetCombat(float HealthRatio = 1.f, float InvulnerabilitySeconds = 0.f);
 	/** Ticks d'invulnérabilité restants après un coup reçu (le corps clignote). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
 	int32 GetHurtIframesLeft() const { return Combat.HurtIframesLeft(); }
@@ -298,6 +298,8 @@ public:
 
 	/** Remplace les réglages lus au lancement (tests, réglage en direct). */
 	void ApplyConfig(const FBSCombatConfig& InConfig);
+	/** Réglages changés par une carte ou un objet : le coup en cours, les recharges et les PV restent (FBSHeroCombat::Retune). */
+	void RetuneConfig(const FBSCombatConfig& InConfig);
 
 	/** Avance d'un tick de simulation (1/60 s) : public pour les tests. */
 	void StepSimulation();

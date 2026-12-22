@@ -213,6 +213,11 @@ public:
 	static constexpr float DeathDecel = 20.f;
 
 	void Configure(const FBSCombatConfig& InConfig);
+	/**
+	 * Change les réglages en pleine partie (cartes, objets) sans rien remettre à zéro : le coup en cours et les recharges
+	 * restent. Une hausse des PV max ajoute les PV gagnés, une baisse les borne ; un mort le reste.
+	 */
+	void Retune(const FBSCombatConfig& InConfig);
 	const FBSCombatConfig& GetConfig() const { return Config; }
 
 	/** Avance d'un tick (1/60 s) ; remplit les événements et la sortie de mouvement. */
@@ -304,12 +309,13 @@ public:
 	/** Prochain coup du combo si le joueur clique maintenant (curseur de visée). */
 	int32 NextStepPreview() const;
 
-	/** Réapparition : tout est remis à zéro, PV pleins. */
-	void Reset();
+	/** Réapparition : tout est remis à zéro ; HealthRatio = part des PV max (1 PV au moins), protection en secondes. */
+	void Reset(float HealthRatio = 1.f, float InvulnerabilitySeconds = 0.f);
 
 private:
 	enum class ESpecial : uint8 { None, Dash };
 
+	void ApplyTuning(const FBSCombatConfig& InConfig);
 	void Emit(EBSCombatEvent Type);
 	FBSCombatEventData& EmitData(EBSCombatEvent Type);
 

@@ -136,6 +136,17 @@ void UBSHeroCombatComponent::ApplyConfig(const FBSCombatConfig& InConfig)
 	}
 }
 
+void UBSHeroCombatComponent::RetuneConfig(const FBSCombatConfig& InConfig)
+{
+	if (!bConfigured)
+	{
+		ApplyConfig(InConfig);
+		return;
+	}
+	Config = InConfig;
+	Combat.Retune(Config);
+}
+
 double UBSHeroCombatComponent::NowSeconds() const
 {
 	const UWorld* World = GetWorld();
@@ -773,7 +784,7 @@ void UBSHeroCombatComponent::UpdateBlink()
 	}
 }
 
-void UBSHeroCombatComponent::ResetCombat()
+void UBSHeroCombatComponent::ResetCombat(float HealthRatio, float InvulnerabilitySeconds)
 {
 	// Réapparition : rend les corps figés, efface gel, secousse et kick, puis remet le combat à zéro (PV pleins)
 	for (const FFrozenMesh& F : Frozen)
@@ -796,9 +807,6 @@ void UBSHeroCombatComponent::ResetCombat()
 	{
 		ApplyConfig(Config); // nouveaux modèles de gel, secousse et kick ; Combat.Configure remet tout à zéro
 	}
-	else
-	{
-		Combat.Reset();
-	}
+	Combat.Reset(HealthRatio, InvulnerabilitySeconds);
 	UpdateBlink();
 }

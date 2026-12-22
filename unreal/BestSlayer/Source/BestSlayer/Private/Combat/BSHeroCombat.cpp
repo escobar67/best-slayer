@@ -20,7 +20,7 @@ namespace
 	}
 }
 
-void FBSHeroCombat::Configure(const FBSCombatConfig& InConfig)
+void FBSHeroCombat::ApplyTuning(const FBSCombatConfig& InConfig)
 {
 	Config = InConfig;
 	Runner.ComboWindowTicks = Config.ComboWindowTicks;
@@ -30,10 +30,25 @@ void FBSHeroCombat::Configure(const FBSCombatConfig& InConfig)
 	Dash.CooldownMultFloor = Config.DashCooldownMultFloor;
 	Dash.CooldownMinExtraSeconds = Config.DashCooldownMinExtraSeconds;
 	Dash.AirDashes = Config.AirDashes;
+}
+
+void FBSHeroCombat::Configure(const FBSCombatConfig& InConfig)
+{
+	ApplyTuning(InConfig);
 	Reset();
 }
 
-void FBSHeroCombat::Reset()
+void FBSHeroCombat::Retune(const FBSCombatConfig& InConfig)
+{
+	const float OldMax = Config.MaxHealth;
+	ApplyTuning(InConfig);
+	if (!bDead)
+	{
+		Health = FMath::Min(Health + FMath::Max(Config.MaxHealth - OldMax, 0.f), Config.MaxHealth);
+	}
+}
+
+void FBSHeroCombat::Reset(float HealthRatio, float InvulnerabilitySeconds)
 {
 	Runner.Cancel(false);
 	Dash.Reset();
@@ -59,9 +74,9 @@ void FBSHeroCombat::Reset()
 	PlungeRecover = 0;
 	TicksSinceFloor = 0;
 	bJumpedSinceFloor = false;
-	Health = Config.MaxHealth;
+	Health = FMath::Clamp(Config.MaxHealth * HealthRatio, FMath::Min(1.f, Config.MaxHealth), Config.MaxHealth);
 	bDead = false;
-	HurtTicks = 0;
+	HurtTicks = FMath::Max(FMath::CeilToInt(InvulnerabilitySeconds * 60.f - 1e-4f), 0);
 	StaggerTicks = 0;
 	bKnockPending = false;
 	bKnockHasDir = false;
