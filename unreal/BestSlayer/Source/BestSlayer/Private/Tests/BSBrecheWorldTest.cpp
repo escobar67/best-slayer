@@ -456,4 +456,47 @@ bool FBSBrecheWorldHurtOrderTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSBrecheWorldStatTest, "BestSlayer.Breche.World.StatModifiersReachTheBody",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FBSBrecheWorldStatTest::RunTest(const FString& Parameters)
+{
+	/** Carte posée au milieu d'un coup reçu. */
+	struct FBrecheWorldCard : public IBSHeroHurtHook
+	{
+		UBSBrecheComponent* Component = nullptr;
+		float MaxDuringHit = 0.f;
+		virtual void OnHeroHurt(const FBSHeroHurtView& Hurt) override
+		{
+			Component->AddStatModifier(TEXT("max_health"), EBSStatLayer::Flat, 20.f, TEXT("niveau"));
+			MaxDuringHit = Component->GetMaxHealth();
+		}
+	};
+	BSBrecheWorldTest::FBrecheScopedWorld W;
+	if (!W.IsReady())
+	{
+		AddError(TEXT("Brèche non configurée"));
+		return false;
+	}
+	UBSBrecheComponent* Breche = W.Hero->Breche;
+	const float Base = Breche->GetMaxHealth();
+	TestFalse(TEXT("Stat inconnue refusée"), Breche->AddStatModifier(TEXT("stat_inconnue"), EBSStatLayer::Flat, 1.f, TEXT("carte")));
+	TestTrue(TEXT("Stat connue"), Breche->AddStatModifier(TEXT("max_health"), EBSStatLayer::Flat, 30.f, TEXT("carte")));
+	TestEqual(TEXT("PV max relevés"), Breche->GetMaxHealth(), Base + 30.f);
+	TestEqual(TEXT("Les PV suivent la hausse"), Breche->GetHealth(), Base + 30.f);
+	Breche->RemoveStatSource(TEXT("carte"));
+	TestEqual(TEXT("PV max rendus"), Breche->GetMaxHealth(), Base);
+
+	FBrecheWorldCard Card;
+	Card.Component = Breche;
+	Breche->AddHurtHook(&Card);
+	FBSEnemyHitPacket Packet;
+	Packet.Damage = 40.f;
+	Breche->ReceiveEnemyHit(Packet);
+	TestEqual(TEXT("Rien ne change au milieu du coup"), Card.MaxDuringHit, Base);
+	TestEqual(TEXT("Appliqué dès que le coup est rendu"), Breche->GetMaxHealth(), Base + 20.f);
+	Breche->RemoveHurtHook(&Card);
+	return true;
+}
+
 #endif

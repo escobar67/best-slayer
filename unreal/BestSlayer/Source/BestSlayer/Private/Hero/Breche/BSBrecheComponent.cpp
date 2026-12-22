@@ -509,6 +509,7 @@ void UBSBrecheComponent::StepSimulation()
 			ReceiveEnemyHit(Packet);
 		}
 	}
+	ApplyDeferredChanges();
 	AnnounceDeath();
 	if (bResetPending)
 	{
@@ -530,6 +531,38 @@ void UBSBrecheComponent::FlushHits()
 			OnHitLandedBP.Broadcast(Info);
 		}
 	}
+}
+
+void UBSBrecheComponent::RunOrDefer(TFunction<void()> Change)
+{
+	if (bInStep)
+	{
+		DeferredChanges.Add(MoveTemp(Change));
+		return;
+	}
+	Change();
+}
+
+void UBSBrecheComponent::ApplyDeferredChanges()
+{
+	const TArray<TFunction<void()>> Changes = MoveTemp(DeferredChanges);
+	DeferredChanges.Reset();
+	for (const TFunction<void()>& Change : Changes)
+	{
+		Change();
+	}
+}
+
+bool UBSBrecheComponent::AddStatModifier(const FString& Stat, EBSStatLayer Layer, float Value, const FString& SourceName)
+{
+	const bool bKnown = Kit.GetStats().CanModify(Stat, SourceName);
+	RunOrDefer([this, Stat, Layer, Value, SourceName]() { Kit.AddStatModifier(Stat, Layer, Value, SourceName); });
+	return bKnown;
+}
+
+void UBSBrecheComponent::RemoveStatSource(const FString& SourceName)
+{
+	RunOrDefer([this, SourceName]() { Kit.RemoveItem(SourceName); });
 }
 
 void UBSBrecheComponent::AnnounceDeath()
@@ -949,6 +982,7 @@ float UBSBrecheComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.Source = Packet.Source.Get();
 		OnHeroHurtBP.Broadcast(Info);
 	}
+	ApplyDeferredChanges();
 	if (bResetPending)
 	{
 		// Demandée au milieu du coup (modificateur) : faite dès qu'il est rendu

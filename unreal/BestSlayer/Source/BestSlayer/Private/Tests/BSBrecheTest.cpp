@@ -762,6 +762,11 @@ BS_TEST(FBSBrecheItemBodyTest, "BestSlayer.Breche.Augments.BodyFollowsStats")
 	Values.Add(0.2f);
 	Keys.Add(TEXT("armor"));
 	Values.Add(8.f);
+	BS_FALSE("Carte : stat inconnue refusée", S.Kit.AddStatModifier(TEXT("stat_inconnue"), EBSStatLayer::Flat, 1.f, TEXT("carte")));
+	BS_TRUE("Carte : stat connue", S.Kit.AddStatModifier(TEXT("armor"), EBSStatLayer::Flat, 5.f, TEXT("carte")));
+	BS_NEAR("Carte : armure 37 sur le corps", S.Kit.GetBody().GetArmor(), 37.0, 1e-3);
+	S.Kit.RemoveItem(TEXT("carte"));
+	BS_NEAR("Carte retirée : armure 32", S.Kit.GetBody().GetArmor(), 32.0, 1e-3);
 	S.Kit.ApplyItemStats(S.Stats, Keys, Values, TEXT("test"));
 	BS_NEAR("PV max 165 + 20", S.Kit.GetBody().GetMaxHealth(), 185.0, 1e-3);
 	BS_NEAR("Les PV suivent la hausse", S.Kit.GetBody().GetHealth(), 185.0, 1e-3);
