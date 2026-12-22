@@ -21,6 +21,8 @@ class UObject; class UClass; class UPackage; class UWorld; class UScriptStruct; 
 enum EObjectFlags { RF_NoFlags = 0, RF_Public = 1, RF_Standalone = 2, RF_Transactional = 8, RF_Transient = 0x40 }; inline EObjectFlags operator|(EObjectFlags A, EObjectFlags B) { return (EObjectFlags)((int)A | (int)B); } inline EObjectFlags& operator|=(EObjectFlags& A, EObjectFlags B) { return A = A | B; } inline EObjectFlags operator&(EObjectFlags A, EObjectFlags B) { return (EObjectFlags)((int)A & (int)B); }
 enum ELoadFlags { LOAD_None = 0, LOAD_NoWarn = 2, LOAD_Quiet = 0x2000 };
 class UObjectBase { public: uint32 GetUniqueID() const; UClass* GetClass() const; UObject* GetOuter() const; FName GetFName() const; private: EObjectFlags ObjectFlags; int32 InternalIndex; UClass* ClassPrivate; FName NamePrivate; UObject* OuterPrivate; };
+// UObject/Stack.h : FFrame est global dans Unreal, un type local du même nom devient ambigu (vu sur PC le 22/12)
+struct FOutputDevice; struct FFrame { class UObject* Object; unsigned char* Locals; };
 class UObject : public UObjectBase
 {
 public:

@@ -155,7 +155,8 @@ public:
 	TArray(std::initializer_list<T> L) : V(L) {}
 	int32 Num() const { return static_cast<int32>(V.size()); }
 	void Add(const T& X) { V.push_back(X); }
-	T& AddDefaulted_GetRef() { V.emplace_back(); return V.back(); }
+	void AddDefaulted(int32 N = 1) { V.resize(V.size() + N); }
+	[[nodiscard]] T& AddDefaulted_GetRef() { V.emplace_back(); return V.back(); }
 	void Reset() { V.clear(); }
 	void Empty() { V.clear(); }
 	void Insert(const T& X, int32 I) { V.insert(V.begin() + I, X); }

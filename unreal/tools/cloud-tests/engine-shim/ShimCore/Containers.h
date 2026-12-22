@@ -28,7 +28,7 @@ public:
 	T& operator[](int32); const T& operator[](int32) const;
 	T& Last(int32 FromEnd = 0); const T& Last(int32 FromEnd = 0) const; T& Top(); const T& Top() const;
 	int32 Add(const T&); int32 Add(T&&); int32 AddUnique(const T&); int32 AddUnique(T&&); int32 AddZeroed(int32 = 1); int32 AddDefaulted(int32 = 1); int32 AddUninitialized(int32 = 1);
-	T& AddDefaulted_GetRef(); T& AddZeroed_GetRef(); T& Add_GetRef(const T&); T& Add_GetRef(T&&);
+	[[nodiscard]] T& AddDefaulted_GetRef(); T& AddZeroed_GetRef(); T& Add_GetRef(const T&); T& Add_GetRef(T&&);
 	template <typename... As> requires std::is_constructible_v<T, As...> int32 Emplace(As&&...);
 	template <typename... As> requires std::is_constructible_v<T, As...> T& Emplace_GetRef(As&&...);
 	int32 Insert(const T&, int32); int32 Insert(T&&, int32); int32 Insert(std::initializer_list<T>, int32); int32 Insert(const TArray&, int32); T& Insert_GetRef(const T&, int32); int32 InsertDefaulted(int32, int32 = 1);
