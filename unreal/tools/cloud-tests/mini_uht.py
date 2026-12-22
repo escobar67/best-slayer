@@ -8,6 +8,7 @@ Les constats sortent en « ERREUR chemin:ligne: message ». Ne remplace pas UHT 
 """
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 src, out = Path(sys.argv[1]).resolve(), Path(sys.argv[2])
@@ -59,7 +60,7 @@ class Type:
 		self.super, self.bases, self.props, self.funcs, self.body, self.gen_line = None, [], {}, {}, "", 0
 
 
-types, headers = {}, {}
+types, headers, extra = {}, {}, {}
 raw = {}
 for path in sorted(src.rglob("*.h")):
 	text = path.read_text(encoding="utf-8-sig")
@@ -145,6 +146,7 @@ for path in sorted(src.rglob("*.h")):
 				ret = re.sub(r"\b(virtual|static|inline|FORCEINLINE|explicit|[A-Z_]+_API)\b", "", p.group(1)).strip()
 				if p.group(2) in t.funcs:
 					err(path, line, f"{t.name}::{p.group(2)} : UHT refuse deux UFUNCTION du même nom")
+				extra[(t.name, p.group(2))] = ("virtual" in p.group(1), access)
 				t.funcs[p.group(2)] = (ret, split_args(decl[p.end():a - 1]), spec, line, "const" in decl[a:])
 delegates = {}
 for path, text in raw.items():
@@ -206,8 +208,30 @@ def check_type(where, ty, blueprint, param=False):
 	return f"type {ty} inconnu d'UHT (USTRUCT / UENUM / délégué dynamique attendu)"
 
 
+# Spécificateurs : une faute de frappe est refusée par UHT
+SPECS = {
+	"UPROPERTY": "EditAnywhere EditDefaultsOnly EditInstanceOnly VisibleAnywhere VisibleDefaultsOnly VisibleInstanceOnly EditFixedSize BlueprintReadOnly BlueprintReadWrite BlueprintGetter BlueprintSetter Getter Setter BlueprintAssignable BlueprintCallable BlueprintAuthorityOnly Category Config GlobalConfig Transient DuplicateTransient NonPIEDuplicateTransient TextExportTransient SkipSerialization SaveGame Replicated ReplicatedUsing NotReplicated Instanced Export NoClear Interp NonTransactional Localized AssetRegistrySearchable SimpleDisplay AdvancedDisplay Native FieldNotify meta DisplayName Const Ref Experimental",
+	"UFUNCTION": "BlueprintCallable BlueprintPure BlueprintImplementableEvent BlueprintNativeEvent BlueprintAuthorityOnly BlueprintCosmetic BlueprintInternalUseOnly BlueprintGetter BlueprintSetter CallInEditor Category Exec Server Client NetMulticast Reliable Unreliable WithValidation ServiceRequest ServiceResponse SealedEvent CustomThunk Variadic FieldNotify meta DisplayName",
+	"UCLASS": "Abstract AdvancedClassDisplay AutoCollapseCategories AutoExpandCategories Blueprintable BlueprintType Category ClassGroup CollapseCategories Config ConfigDoNotCheckDefaults Const ConversionRoot CustomConstructor CustomFieldNotify DefaultConfig DefaultToInstanced DependsOn Deprecated DontAutoCollapseCategories DontCollapseCategories EarlyAccessPreview EditInlineNew EditorConfig Experimental GlobalUserConfig HideCategories HideDropdown HideFunctions HideCategories Interface Intrinsic MinimalAPI NeedsDeferredDependencyLoading NoExport NotBlueprintable NotBlueprintType NotEditInlineNew NotPlaceable Optional PerObjectConfig PerPlatformConfig Placeable ProjectUserConfig ShowCategories ShowFunctions SparseClassDataType Transient NonTransient Within meta DisplayName",
+	"USTRUCT": "Atomic BlueprintType NotBlueprintType HasDefaults HasNoOpConstructor Immutable IsAlwaysAccessible IsCoreType NoExport meta DisplayName",
+	"UENUM": "BlueprintType NotBlueprintType Flags meta DisplayName",
+	"UINTERFACE": "Blueprintable NotBlueprintable BlueprintType MinimalAPI ConversionRoot DependsOn meta DisplayName",
+}
+SPECS = {k: {w.lower() for w in v.split()} for k, v in SPECS.items()}
+
+
+def specs(kind, spec, path, line, who):
+	"""Noms des spécificateurs, contrôlés contre la liste d'UHT."""
+	got = {re.match(r"\w*", p).group(0).lower() for p in split_args(spec)} - {""}
+	for w in sorted(got - SPECS[kind]):
+		err(path, line, f"{who} : spécificateur {kind} inconnu « {w} »")
+	return got
+
+
 check_cpp = ["// Écrit par mini_uht.py : rejoue les signatures comme le .gen.cpp d'UHT."]
 for t in types.values():
+	if t.kind in SPECS:
+		specs(t.kind, t.spec, t.path, t.line, t.name)
 	if t.kind == "UENUM":
 		continue
 	if t.kind in ("UCLASS", "UINTERFACE") and t.name[0] not in "UA" or t.kind == "USTRUCT" and t.name[0] != "F":
@@ -217,6 +241,16 @@ for t in types.values():
 	supers = list(chain(t))[1:]
 	for name, (ty, spec, line, access, suffix) in t.props.items():
 		bp = bool(re.search(r"\bBlueprint(ReadOnly|ReadWrite|Assignable|Callable)\b", spec))
+		got = specs("UPROPERTY", spec, t.path, line, f"{t.name}::{name}")
+		if {"blueprintreadonly", "blueprintreadwrite"} <= got:
+			err(t.path, line, f"{t.name}::{name} : BlueprintReadOnly et BlueprintReadWrite ensemble")
+		if len(got & {"editanywhere", "editdefaultsonly", "editinstanceonly", "visibleanywhere", "visibledefaultsonly", "visibleinstanceonly"}) > 1:
+			err(t.path, line, f"{t.name}::{name} : deux spécificateurs Edit/Visible")
+		rep = re.search(r"\bReplicatedUsing\s*=\s*(\w+)", spec, flags=re.I)
+		if rep and not any(rep.group(1) in c.funcs for c in chain(t)):
+			err(t.path, line, f"{t.name}::{name} : ReplicatedUsing vers {rep.group(1)}, qui n'est pas une UFUNCTION")
+		if re.match(r"const\b(?!.*\*)", ty):
+			err(t.path, line, f"{t.name}::{name} : UPROPERTY const refusée")
 		if suffix.startswith("["):
 			if bp:
 				err(t.path, line, f"{t.name}::{name} : tableau C exposé à Blueprint")
@@ -232,6 +266,17 @@ for t in types.values():
 				err(t.path, line, f"{t.name}::{name} : UPROPERTY déjà déclarée dans {s.name}")
 	for name, (ret, params, spec, line, const) in t.funcs.items():
 		bp = bool(re.search(r"\bBlueprint(Callable|Pure|ImplementableEvent|NativeEvent)\b", spec))
+		got = specs("UFUNCTION", spec, t.path, line, f"{t.name}::{name}")
+		if t.kind == "USTRUCT":
+			err(t.path, line, f"{t.name}::{name} : UFUNCTION interdite dans un USTRUCT")
+		if got & {"server", "client", "netmulticast"} and not got & {"reliable", "unreliable"}:
+			err(t.path, line, f"{t.name}::{name} : RPC sans Reliable ni Unreliable")
+		if any(re.match(r"(const\s+)?T(Array|Map|Set)\b.*=", p) for p in params):
+			err(t.path, line, f"{t.name}::{name} : valeur par défaut de conteneur refusée")
+		if got & {"blueprintimplementableevent", "blueprintnativeevent"} and extra[(t.name, name)][0] and t.kind != "INTERFACE":
+			err(t.path, line, f"{t.name}::{name} : un événement Blueprint ne peut pas être virtual")
+		if got & {"blueprintimplementableevent", "blueprintnativeevent"} and extra[(t.name, name)][1] == "private":
+			err(t.path, line, f"{t.name}::{name} : un événement Blueprint ne peut pas être privé")
 		if ret and check_type(t, ret, bp):
 			err(t.path, line, f"{t.name}::{name} : retour, {check_type(t, ret, bp)}")
 		if "BlueprintPure" in spec and ret == "void" and not any("&" in p and "const" not in p for p in params):
@@ -257,6 +302,8 @@ for t in types.values():
 				err(t.path, line, f"{t.name}::{name} : redéclare l'UFUNCTION de {s.name} (override sans UFUNCTION())")
 		t.funcs[name] += (names,)
 for name, (path, line, args) in delegates.items():
+	if name[:1] != "F":
+		err(path, line, f"{name} : un délégué dynamique commence par F")
 	for ty in args[0::2]:
 		bad = check_type(None, ty, True)
 		if bad:
@@ -291,7 +338,7 @@ for path in sorted(list(src.rglob("*.cpp")) + list(src.rglob("*.h"))):
 					err(path, line_of(m.start()), f"{t.name}::{m.group(2)} : écrire {m.group(2)}_Implementation (BlueprintNativeEvent)")
 
 # Masquages dans les fonctions statiques : MSVC les refuse (C4458), clang et g++ n'en disent rien.
-members, statics, bases_of = {}, {}, {}
+members, statics, bases_of, declared = {}, {}, {}, []
 for path in list(raw) + sorted(src.rglob("*.cpp")):
 	text = strip(raw.get(path) or path.read_text(encoding="utf-8-sig"))
 	for m in re.finditer(r"\b(?:class|struct)\s+(?:[A-Z_]+_API\s+)?(\w+)\s*(?:final\s*)?(?::\s*([^;{(]*))?\{", text):
@@ -303,19 +350,23 @@ for path in list(raw) + sorted(src.rglob("*.cpp")):
 			if ch == "}":
 				depth -= 1
 				if depth == 0:
-					ch = ";" if not re.search(r"=\s*[^;]*$|\w\s*$", flat) or flat.rstrip().endswith((")", "const", "override")) else " "
+					head = flat.rstrip("{ \t\n")
+					ch = ";" if not re.search(r"=\s*[^;]*$|\w$", head) or head.endswith((")", "const", "override", "final", "noexcept")) else " "
 			if depth == 0:
-				flat += ch if ch != "{" else " "
+				flat += ch
 			if ch == "{":
 				depth += 1
 		for st in re.split(r";|\b(?:public|protected|private)\s*:(?!:)", flat):
 			st = " ".join(re.sub(r"\b(UPROPERTY|UFUNCTION|GENERATED_BODY)\s*\((?:[^()]|\([^()]*\))*\)", "", st).split())
+			g = re.match(r"(?!using|typedef|friend|template|class|enum|struct|return|DECLARE|UE_)[^=({]*?(~?\w+|\boperator\W+)\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*(const|noexcept|override|final|\s)*$", st)
+			if g and path.suffix == ".h" and not st.startswith("SLATE") and "FORCEINLINE" not in st:
+				declared.append((path, m.group(1), g.group(1).strip()))
 			f = re.match(r"static\b(?!\s+constexpr\s+\w+\s+\w+\s*=)[^=(]*?\b(\w+)\s*\(", st)
 			if f:
 				statics.setdefault(m.group(1), set()).add(f.group(1))
 			elif "(" not in st.split("=")[0] and not re.match(r"(using|typedef|friend|enum|class|struct|template)\b", st):
 				for d in split_args(st):
-					d = re.sub(r"\s*(=.*|\[.*|:\s*\d+.*)", "", d)
+					d = re.sub(r"\s*(\{.*|=.*|\[.*|:\s*\d+.*)", "", d)
 					n = re.search(r"(\w+)$", d)
 					if n:
 						members.setdefault(m.group(1), set()).add(n.group(1))
@@ -343,6 +394,51 @@ for path in sorted(list(src.rglob("*.cpp"))):
 			if v.group(2) in all_members(m.group(1)) and v.group(1) not in ("return", "else", "case", "goto", "new", "delete", "&", "*"):
 				err(path, text.count("\n", 0, m.end() - 1 + v.start(2)) + 1, f"{m.group(1)}::{m.group(2)} (statique) : la variable {v.group(2)} porte le nom d'un membre (C4458)")
 
+# Fonctions déclarées sans corps nulle part (LNK2019), classes restées abstraites, modules absents de Build.cs
+sources = {p: strip(raw.get(p) or p.read_text(encoding="utf-8-sig")) for p in list(raw) + sorted(src.rglob("*.cpp"))}
+bodies = set()
+for text in sources.values():
+	bodies |= {(a, re.sub(r"\s+", "", b)) for a, b in re.findall(r"\b(\w+)(?:<[^<>()]*>)?::(~?\w+|operator\s*\W+?)\s*\(", text)}
+everything = "\n".join(sources.values())
+cited_count = Counter(re.findall(r"\w+", everything))
+for path, cls, fn in sorted(set(declared), key=str):
+	t = types.get(cls)
+	spec = t.funcs.get(fn, ("", (), ""))[2] if t and t.kind != "UENUM" else ""
+	want = re.sub(r"\s+", "", fn)
+	if "BlueprintImplementableEvent" in spec or want.isupper() or fn in ("GENERATED_BODY", "alignas", "static_assert"):
+		continue
+	if re.search(r"\b(BlueprintNativeEvent|Server|Client|NetMulticast)\b", spec):
+		want += "_Implementation"
+	# Jamais citée ailleurs : l'édition de liens ne la cherche pas (sauf UFUNCTION, appelée par le .gen.cpp)
+	if not spec and cited_count[fn.lstrip("~")] < 2:
+		continue
+	if (cls, want) not in bodies:
+		at = re.search(r"\b" + re.escape(cls) + r"\b[^;{]*\{[\s\S]*?(" + re.escape(fn) + r")\s*\(", sources[path])
+		err(path, sources[path].count("\n", 0, at.start(1)) + 1 if at else 1, f"{cls}::{want} déclarée mais sans corps nulle part (édition de liens)")
+for path, text in sources.items():
+	for m in re.finditer(r"\bDECLARE_LOG_CATEGORY_EXTERN\s*\(\s*(\w+)", text):
+		if not re.search(r"\bDEFINE_LOG_CATEGORY\s*\(\s*" + m.group(1), everything):
+			err(path, text.count("\n", 0, m.start()) + 1, f"catégorie {m.group(1)} sans DEFINE_LOG_CATEGORY")
+MODULES = {
+	"UMG": r"Blueprint/|Components/(Widget|Panel|Canvas|Text(?!Render)|Image|Button|Border|Overlay|Vertical|Horizontal|Progress|SizeBox|Slider|Scroll|Named)",
+	"AIModule": r"AIController\.h|AITypes\.h|Navigation/PathFollowing|BehaviorTree/|Perception/", "NavigationSystem": r"Navigation(System|Path|Data|InvokerComponent)\.h|NavMesh/|NavModifier",
+	"ProceduralMeshComponent": r"ProceduralMeshComponent\.h", "EnhancedInput": r"EnhancedInput|Input(Action|ActionValue|MappingContext|Modifiers|Triggers)\.h",
+	"InputCore": r"InputCoreTypes\.h", "Json": r"Dom/Json|Serialization/Json", "JsonUtilities": r"JsonObjectConverter\.h", "Slate": r"Framework/Application/|Widgets/",
+	"SlateCore": r"Fonts/|Styling/|Rendering/(DrawElements|RenderingCommon|SlateRenderer)|SlateCore\.h|Textures/Slate", "Niagara": r"Niagara(Component|System|FunctionLibrary)\.h",
+	"GameplayTags": r"GameplayTag", "Landscape": r"Landscape", "CinematicCamera": r"CineCamera", "MediaAssets": r"Media(Player|Source|Texture)\.h",
+}
+build = next(iter(src.glob("*.Build.cs")), None)
+if build:
+	have = set(re.findall(r'"(\w+)"', re.sub(r"//[^\n]*", "", build.read_text(encoding="utf-8-sig"))))
+	for path in sources:
+		text = raw.get(path) or path.read_text(encoding="utf-8-sig")
+		for m in re.finditer(r'^\s*#\s*include\s+"([^"]+)"', text, flags=re.M):
+			for mod, pat in MODULES.items():
+				if mod not in have and re.match(pat, m.group(1)):
+					err(path, text.count("\n", 0, m.start(1)) + 1, f"{m.group(1)} vient du module {mod}, absent de {build.name}")
+for t in types.values():
+	if t.kind == "UCLASS" and "abstract" not in t.spec.lower().replace(",", " ").split():
+		check_cpp += [f'#line {t.line} "{t.path}"', f'static_assert(!std::is_abstract_v<{t.name}>, "{t.name} : méthode virtuelle pure non implémentée");']
 for name, path in headers.items():
 	fid = "FID_" + re.sub(r"\W", "_", str(path.relative_to(src))) + "_"
 	lines = ["#undef CURRENT_FILE_ID", f"#define CURRENT_FILE_ID {fid}"]
@@ -368,7 +464,7 @@ for name, path in headers.items():
 				body.append(f"{t.name}(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());")
 		for f, d in t.funcs.items():
 			ps = ", ".join(p for _, p in d[5])
-			if "BlueprintNativeEvent" in d[2]:
+			if re.search(r"\b(BlueprintNativeEvent|Server|Client|NetMulticast)\b", d[2]):
 				body.append(f"virtual {d[0]} {f}_Implementation({ps}){' const' if d[4] else ''}{' {}' if t.kind == 'INTERFACE' and d[0] == 'void' else ''};".replace("{};", "{}"))
 			if t.kind == "INTERFACE" and re.search("Event", d[2]):
 				body.append(f"static {d[0]} Execute_{f}({'const ' if d[4] else ''}UObject* O{', ' + ps if ps else ''});")

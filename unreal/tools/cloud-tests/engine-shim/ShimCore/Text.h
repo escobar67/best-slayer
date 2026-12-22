@@ -63,7 +63,6 @@ class FString
 public:
 	FString(); FString(const FString&); FString(FString&&); FString(const TCHAR*); FString(int32 Len, const TCHAR*); explicit FString(const ANSICHAR*); explicit FString(FStringView);
 	FString& operator=(const FString&); FString& operator=(FString&&); FString& operator=(const TCHAR*);
-	TArray<TCHAR>& GetCharArray(); const TArray<TCHAR>& GetCharArray() const;
 	const TCHAR* operator*() const; TCHAR& operator[](int32); const TCHAR& operator[](int32) const; int32 Len() const; bool IsEmpty() const; bool IsValidIndex(int32) const; void Empty(int32 = 0); void Reset(int32 = 0); void Reserve(int32);
 	FString& Append(const FString&); FString& AppendChar(TCHAR); void AppendInt(int32); void InsertAt(int32, const FString&); void RemoveAt(int32, int32 = 1, EAllowShrinking = EAllowShrinking::Default);
 	FString& operator+=(const FString&); FString& operator+=(const TCHAR*); FString& operator+=(TCHAR); FString& operator/=(const FString&);

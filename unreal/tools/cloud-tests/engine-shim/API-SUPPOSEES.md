@@ -4,259 +4,367 @@
 
 ## À surveiller d'abord : utilisées pour la première fois depuis le dernier vert du PC
 
-Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC, commencer ici.
+Liste établie sur le lot du matin du 22/12 (9087cacc) comparé à 65860962. Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC, commencer ici.
 
-- `Blueprint/UserWidget.h` : RemoveFromParent (BSCombatFx.cpp)
+- `AI/NavigationSystemBase.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `AIController.h` : SetFocus (BSMenuHome.cpp, BSMenuOptions.cpp, BSMenuPage.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Animation/AnimInstance.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Animation/AnimMontage.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Animation/AnimSequence.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Animation/AnimSequenceBase.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Animation/AnimationAsset.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Animation/Skeleton.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Blueprint/UserWidget.h` : NativeOnMouseButtonUp (BSMenuWidget.cpp, BSMenuWidget.h), NativeOnMouseWheel (BSMenuWidget.cpp, BSMenuWidget.h), RemoveFromParent (BSCombatFx.cpp, BSMatchFx.cpp, BSMatchHud.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), Widget (BSMenuSubsystem.cpp, BSMenuSubsystem.h)
 - `Blueprint/WidgetLayoutLibrary.h` : ProjectWorldLocationToWidgetPosition (BSCombatFx.cpp), UWidgetLayoutLibrary (BSCombatFx.cpp)
-- `CollisionQueryParams.h` : UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSPlayableHero.cpp)
-- `Components/ActorComponent.h` : AddTickPrerequisiteActor (BSDemain9KitComponent.cpp, BSRosterKitComponent.cpp), IsRegistered (BSArenaProbe.cpp), RemoveTickPrerequisiteActor (BSDemain9KitComponent.cpp, BSRosterKitComponent.cpp)
-- `Components/ArrowComponent.h` : UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSPlayableHero.cpp)
-- `Components/DirectionalLightComponent.h` : SetForwardShadingPriority (BSGameMode.cpp)
-- `Components/MeshComponent.h` : EmptyOverrideMaterials (BSAstrariqueVisuals.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSPlayableHero.cpp)
-- `Components/PrimitiveComponent.h` : CanEverAffectNavigation (BSArenaProbe.cpp), GetCollisionEnabled (BSArenaProbe.cpp), GetCollisionObjectType (BSBrecheComponent.cpp), GetMaterial (BSAstrariqueVisuals.cpp), SetOwnerNoSee (BSPlayableHero.cpp), SetTranslucentSortPriority (BSCombatFx.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSPlayableHero.cpp)
-- `Components/SceneComponent.h` : Bounds (BSArenaProbe.cpp), ETeleportType (BSDemain9KitComponent.cpp, BSEliteComponent.cpp, BSRosterKitComponent.cpp), GetChildrenComponents (BSAstrariqueVisuals.cpp), IsVisible (BSAstrariqueLogic.h, BSAstrariqueLogicTest.cpp, BSAstrariqueVisuals.cpp), SetWorldScale3D (BSAstrariqueVisuals.cpp), SetWorldTransform (BSAstrariqueVisuals.cpp)
-- `Components/ShapeComponent.h` : UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSPlayableHero.cpp)
-- `Components/TextRenderComponent.h` : EHTA_Center (BSEliteComponent.cpp), EVRTA_TextCenter (BSEliteComponent.cpp), SetHorizontalAlignment (BSEliteComponent.cpp), SetText (BSEliteComponent.cpp), SetTextMaterial (BSEliteComponent.cpp), SetTextRenderColor (BSEliteComponent.cpp), SetVerticalAlignment (BSEliteComponent.cpp), SetWorldSize (BSEliteComponent.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSPlayableHero.cpp)
-- `Components/Widget.h` : IsVisible (BSAstrariqueLogic.h, BSAstrariqueLogicTest.cpp, BSAstrariqueVisuals.cpp), RemoveFromParent (BSCombatFx.cpp), Slot (BSAstrariqueLogicTest.cpp, BSAstrariqueVisuals.cpp, BSGameRng.cpp)
-- `Engine/Attenuation.h` : Cone (BSSevereKit.cpp)
-- `Engine/Engine.h` : extern (BSEliteRules.h)
-- `Engine/EngineBaseTypes.h` : Host (BSItemEffects.cpp, BSItemEffects.h)
-- `Engine/EngineTypes.h` : ETeleportType (BSDemain9KitComponent.cpp, BSEliteComponent.cpp, BSRosterKitComponent.cpp), HitResult (BSBrecheComponent.cpp), TeleportPhysics (BSDemain9KitComponent.cpp, BSEliteComponent.cpp, BSRosterKitComponent.cpp)
-- `Engine/HitResult.h` : GetComponent (BSBrecheComponent.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSPlayableHero.cpp), bBlockingHit (BSBrecheWorldTest.cpp), bStartPenetrating (BSBrecheComponent.cpp, BSRosterKitComponent.cpp)
-- `Engine/LocalPlayer.h` : Player (BSEliteComponent.cpp, BSProgressionSubsystem.cpp, BSProgressionTest.cpp)
-- `Engine/OverlapResult.h` : GetComponent (BSBrecheComponent.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSPlayableHero.cpp), bBlockingHit (BSBrecheWorldTest.cpp)
-- `Engine/StaticMesh.h` : GetMaterial (BSAstrariqueVisuals.cpp)
-- `Engine/World.h` : FConstPlayerControllerIterator (BSWaveWorld.cpp), GetPlayerControllerIterator (BSWaveWorld.cpp), GetTimeSeconds (BSCombatFx.cpp), LineTraceMultiByObjectType (BSBrecheComponent.cpp, BSRosterKitComponent.cpp), ObjectFlags (BSProgressionSubsystem.cpp), extern (BSEliteRules.h)
+- `Blueprint/WidgetTree.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), Widget (BSMenuSubsystem.cpp, BSMenuSubsystem.h)
+- `Camera/CameraActor.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Camera/CameraComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), bConstrainAspectRatio (BSMenuSubsystem.cpp)
+- `Camera/CameraShakeBase.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Camera/PlayerCameraManager.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `CollisionQueryParams.h` : UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSMatchHeroRig.cpp)
+- `Components/ActorComponent.h` : Activate (BSMenuPage.cpp, BSMenuPage.h), AddTickPrerequisiteActor (BSDemain9KitComponent.cpp, BSRosterKitComponent.cpp), IsRegistered (BSArenaProbe.cpp, BSWaveWorld.cpp), RemoveTickPrerequisiteActor (BSDemain9KitComponent.cpp, BSRosterKitComponent.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/ArrowComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSMatchHeroRig.cpp)
+- `Components/AudioComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/BoxComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/CapsuleComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/DecalComponent.h` : GetDecalMaterial (BSMatchBody.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/DirectionalLightComponent.h` : DynamicShadowCascades (BSRadomeArenaActor.cpp), DynamicShadowDistanceMovableLight (BSRadomeArenaActor.cpp), ForwardShadingPriority (BSGameMode.cpp, BSRadomeArenaActor.cpp), SetForwardShadingPriority (BSMatchGameMode.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/ExponentialHeightFogComponent.h` : SetFogCutoffDistance (BSRadomeArenaActor.cpp), SetFogInscatteringColor (BSRadomeArenaActor.cpp), SetFogMaxOpacity (BSRadomeArenaActor.cpp), SetVolumetricFogDistance (BSRadomeArenaActor.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/HierarchicalInstancedStaticMeshComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), UHierarchicalInstancedStaticMeshComponent (BSRadomeArenaActor.cpp)
+- `Components/InputComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/InstancedStaticMeshComponent.h` : AddInstances (BSRadomeArenaActor.cpp), SetCullDistances (BSRadomeArenaActor.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/LightComponent.h` : SpecularScale (BSRadomeArenaActor.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/LightComponentBase.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/LocalLightComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/MeshComponent.h` : EmptyOverrideMaterials (BSAstrariqueVisuals.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSMatchHeroRig.cpp)
+- `Components/PanelWidget.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), Widget (BSMenuSubsystem.cpp, BSMenuSubsystem.h)
+- `Components/PointLightComponent.h` : SourceRadius (BSRadomeArenaActor.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/PostProcessComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/PrimitiveComponent.h` : CanEverAffectNavigation (BSArenaProbe.cpp), GetCollisionEnabled (BSArenaProbe.cpp), GetCollisionObjectType (BSBrecheComponent.cpp), GetMaterial (BSAstrariqueVisuals.cpp, BSMatchShapes.cpp), SetOwnerNoSee (BSMatchHeroRig.cpp, BSPlayableHero.cpp), SetTranslucentSortPriority (BSCombatFx.cpp, BSMatchFx.cpp, BSVfxWorld.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSMatchHeroRig.cpp), bAffectDistanceFieldLighting (BSRadomeArenaActor.cpp), bAffectDynamicIndirectLighting (BSRadomeArenaActor.cpp)
+- `Components/RectLightComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/SceneComponent.h` : Bounds (BSArenaProbe.cpp), ETeleportType (BSDemain9KitComponent.cpp, BSEliteComponent.cpp, BSMatchDirector.cpp), GetChildrenComponents (BSAstrariqueVisuals.cpp), IsVisible (BSAstrariqueLogic.h, BSAstrariqueLogicTest.cpp, BSAstrariqueVisuals.cpp), SetWorldScale3D (BSAstrariqueVisuals.cpp), SetWorldTransform (BSAstrariqueVisuals.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), bHiddenInGame (BSVfxWorld.cpp)
+- `Components/ShapeComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSMatchHeroRig.cpp)
+- `Components/SkeletalMeshComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/SkinnedMeshComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/SkyAtmosphereComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/SkyLightComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/SphereComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/SpotLightComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/StaticMeshComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Components/TextRenderComponent.h` : EHTA_Center (BSEliteComponent.cpp), EVRTA_TextCenter (BSEliteComponent.cpp), SetHorizontalAlignment (BSEliteComponent.cpp), SetText (BSEliteComponent.cpp), SetTextMaterial (BSEliteComponent.cpp), SetTextRenderColor (BSEliteComponent.cpp), SetVerticalAlignment (BSEliteComponent.cpp), SetWorldSize (BSEliteComponent.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSMatchHeroRig.cpp)
+- `Components/Widget.h` : IsVisible (BSAstrariqueLogic.h, BSAstrariqueLogicTest.cpp, BSAstrariqueVisuals.cpp), RemoveFromParent (BSCombatFx.cpp, BSMatchFx.cpp, BSMatchHud.cpp), SetFocus (BSMenuHome.cpp, BSMenuOptions.cpp, BSMenuPage.cpp), Slot (BSAstrariqueLogicTest.cpp, BSAstrariqueVisuals.cpp, BSGameRng.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Curves/CurveFloat.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/Attenuation.h` : Cone (BSMatchBody.cpp, BSMatchMarker.cpp, BSMatchShapes.cpp), Custom (BSMenuDraw.cpp, BSMenuHome.cpp, BSMenuPage.h)
+- `Engine/Blueprint.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/Canvas.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/DataAsset.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/DeveloperSettings.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/DirectionalLight.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/Engine.h` : GetGameUserSettings (BSMenuSubsystem.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), UGameUserSettings (BSMenuSubsystem.cpp), extern (BSEliteRules.h)
+- `Engine/EngineBaseTypes.h` : HasOption (BSMatchGameMode.cpp), Host (BSItemEffects.cpp, BSItemEffects.h, BSMatchRun.cpp)
+- `Engine/EngineTypes.h` : ETeleportType (BSDemain9KitComponent.cpp, BSEliteComponent.cpp, BSMatchDirector.cpp), HitResult (BSBrecheComponent.cpp), TeleportPhysics (BSDemain9KitComponent.cpp, BSEliteComponent.cpp, BSMatchDirector.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/Font.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/GameInstance.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/GameViewportClient.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/HitResult.h` : GetComponent (BSBrecheComponent.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSMatchHeroRig.cpp), bBlockingHit (BSBrecheWorldTest.cpp), bStartPenetrating (BSBrecheComponent.cpp, BSDemain9KitComponent.cpp, BSEliteZone.cpp)
+- `Engine/Light.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/LocalPlayer.h` : Player (BSEliteComponent.cpp, BSMatchDirector.cpp, BSMatchFx.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/OverlapResult.h` : GetComponent (BSBrecheComponent.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSMatchHeroRig.cpp), bBlockingHit (BSBrecheWorldTest.cpp)
+- `Engine/Player.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/PointLight.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/PostProcessVolume.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/Scene.h` : AddBlendable (BSRadomeArenaActor.cpp), AmbientOcclusionIntensity (BSRadomeArenaActor.cpp), AmbientOcclusionRadius (BSRadomeArenaActor.cpp), BloomThreshold (BSRadomeArenaActor.cpp), ColorContrast (BSRadomeArenaActor.cpp), ColorSaturation (BSRadomeArenaActor.cpp), FVector4 (BSRadomeArenaActor.cpp)
+- `Engine/SkeletalMesh.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/SkinnedAsset.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/StaticMesh.h` : GetMaterial (BSAstrariqueVisuals.cpp, BSMatchShapes.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/StaticMeshActor.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/StreamableRenderAsset.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/TargetPoint.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/Texture.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/Texture2D.h` : GetSizeX (BSMenuWidget.cpp), GetSizeY (BSMenuWidget.cpp), Texture (BSMenuWidget.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Engine/World.h` : FConstPlayerControllerIterator (BSWaveWorld.cpp), GetPlayerControllerIterator (BSWaveWorld.cpp), GetTimeSeconds (BSCombatFx.cpp, BSMatchDirector.cpp, BSMatchFx.cpp), LineTraceMultiByObjectType (BSBrecheComponent.cpp, BSDemain9KitComponent.cpp, BSRosterKitComponent.cpp), ObjectFlags (BSProgressionSubsystem.cpp), OverlapBlockingTestByChannel (BSRadomeEngineTest.cpp), Template (BSMenuTexts.cpp, BSMenuTexts.h), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), extern (BSEliteRules.h)
 - `EngineGlobals.h` : extern (BSEliteRules.h)
-- `GameFramework/Actor.h` : AddTickPrerequisiteActor (BSDemain9KitComponent.cpp, BSRosterKitComponent.cpp), Children (BSAstrariqueVisuals.cpp, BSEnchantments.cpp, BSItemEffects.cpp), ETeleportType (BSDemain9KitComponent.cpp, BSEliteComponent.cpp, BSRosterKitComponent.cpp), ForEachComponent (BSArenaProbe.cpp, BSPlayableHero.cpp), GetActorScale3D (BSEliteComponent.cpp), GetGameTimeSinceCreation (BSEliteZone.cpp), GetRootComponent (BSEliteComponent.cpp), GetSimpleCollisionRadius (BSEliteZone.cpp), OnEndPlay (BSProgressionSubsystem.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSPlayableHero.cpp)
-- `GameFramework/CharacterMovementComponent.h` : FindFloor (BSWaveWorld.cpp, BSWaveWorld.h), HitResult (BSBrecheComponent.cpp), SetDefaultMovementMode (BSBrecheWorldTest.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSPlayableHero.cpp), bBlockingHit (BSBrecheWorldTest.cpp)
-- `GameFramework/Controller.h` : GetPlayerViewPoint (BSCombatFx.cpp), IsLocalController (BSCombatFx.cpp)
-- `GameFramework/GameModeBase.h` : Player (BSEliteComponent.cpp, BSProgressionSubsystem.cpp, BSProgressionTest.cpp)
-- `GameFramework/MovementComponent.h` : ETeleportType (BSDemain9KitComponent.cpp, BSEliteComponent.cpp, BSRosterKitComponent.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSPlayableHero.cpp)
-- `GameFramework/PlayerController.h` : GetHUD (BSProgressionSubsystem.cpp), Player (BSEliteComponent.cpp, BSProgressionSubsystem.cpp, BSProgressionTest.cpp)
-- `GameFramework/ProjectileMovementComponent.h` : MaxSpeed (BSProgressionSubsystem.cpp, BSWallet.cpp, BSWallet.h)
-- `HAL/FileManager.h` : Copy (BSBrecheComponent.cpp, BSStatTools.cpp)
-- `InputCoreTypes.h` : Zero (BSCombatFxSim.cpp)
-- `Materials/MaterialInterface.h` : GetMaterial (BSAstrariqueVisuals.cpp)
-- `Misc/AutomationTest.h` : Exact (BSDropTables.cpp, BSEliteRules.cpp, BSItemCatalog.cpp)
-- `Misc/ConfigCacheIni.h` : extern (BSEliteRules.h)
-- `Navigation/PathFollowingComponent.h` : Blocked (BSBrecheWorldTest.cpp, BSItemsTest.cpp, BSWavePortals.cpp), Waiting (BSWaveFlow.cpp)
-- `NavigationSystem.h` : Build (BSCombatFx.cpp, BSCombatFxSim.cpp, BSCombatFxSim.h)
+- `EnhancedInputComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `EnhancedInputSubsystems.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Fonts/FontMeasure.h` : GetBaseline (BSMenuSlateCanvas.cpp), GetMaxCharacterHeight (BSMenuSlateCanvas.cpp)
+- `Fonts/SlateFontInfo.h` : LetterSpacing (BSMenuSlateCanvas.cpp)
+- `Framework/Application/SlateApplication.h` : FVector4 (BSRadomeArenaActor.cpp)
+- `GameFramework/Actor.h` : AddTickPrerequisiteActor (BSDemain9KitComponent.cpp, BSRosterKitComponent.cpp), Children (BSAstrariqueVisuals.cpp, BSEnchantments.cpp, BSItemEffects.cpp), CustomTimeDilation (BSMatchDirector.cpp), ETeleportType (BSDemain9KitComponent.cpp, BSEliteComponent.cpp, BSMatchDirector.cpp), ForEachComponent (BSArenaProbe.cpp, BSMatchHeroRig.cpp, BSPlayableHero.cpp), GetActorQuat (BSMenuHubActor.cpp), GetActorScale3D (BSEliteComponent.cpp), GetGameTimeSinceCreation (BSEliteZone.cpp), GetRootComponent (BSEliteComponent.cpp, BSMatchBody.cpp, BSMatchHeroRig.cpp), GetSimpleCollisionRadius (BSEliteZone.cpp), IsActorBeingDestroyed (BSVfxWorld.cpp), OnEndPlay (BSProgressionSubsystem.cpp), SetActorTransform (BSVfxWorld.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSMatchHeroRig.cpp), bHidden (BSMatchHeroRig.cpp, BSMatchHeroRig.h)
+- `GameFramework/Character.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/CharacterMovementComponent.h` : FindFloor (BSMatchDirector.cpp, BSWaveWorld.cpp, BSWaveWorld.h), HitResult (BSBrecheComponent.cpp), SetDefaultMovementMode (BSBrecheWorldTest.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSMatchHeroRig.cpp), bBlockingHit (BSBrecheWorldTest.cpp)
+- `GameFramework/Controller.h` : GetCharacter (BSMenuWidget.cpp), GetPlayerViewPoint (BSCombatFx.cpp, BSMatchFx.cpp, BSVfxWorld.cpp), IsLocalController (BSCombatFx.cpp, BSMatchFx.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/DefaultPawn.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/GameMode.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/GameModeBase.h` : ErrorMessage (BSMatchGameMode.cpp, BSMatchGameMode.h), GetDefaultPawnClassForController_Implementation (BSMatchGameMode.cpp, BSMatchGameMode.h), InController (BSMatchGameMode.cpp, BSMatchGameMode.h), InitGame (BSMatchGameMode.cpp, BSMatchGameMode.h), MapName (BSMatchGameMode.cpp, BSMatchGameMode.h), NewPlayer (BSMenuHubActor.cpp, BSMenuHubActor.h), Player (BSEliteComponent.cpp, BSMatchDirector.cpp, BSMatchFx.cpp), RestartPlayer (BSMenuHubActor.cpp, BSMenuHubActor.h), RestartPlayerAtTransform (BSMenuHubActor.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/GameStateBase.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/GameUserSettings.h` : ApplySettings (BSMenuSubsystem.cpp, BSMenuSubsystem.h), EWindowMode (BSMenuSubsystem.cpp), Fullscreen (BSMenuSubsystem.cpp), GetGameUserSettings (BSMenuSubsystem.cpp), LoadSettings (BSMenuDataLoader.cpp, BSMenuDataLoader.h, BSMenuSubsystem.cpp), SaveSettings (BSMenuDataLoader.cpp, BSMenuDataLoader.h, BSMenuSubsystem.cpp), SetFrameRateLimit (BSMenuSubsystem.cpp), SetFullscreenMode (BSMenuSubsystem.cpp), SetOverallScalabilityLevel (BSMenuSubsystem.cpp), SetResolutionScaleValueEx (BSMenuSubsystem.cpp), SetVSyncEnabled (BSMenuSubsystem.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), UGameUserSettings (BSMenuSubsystem.cpp), Windowed (BSMenuSubsystem.cpp), WindowedFullscreen (BSMenuSubsystem.cpp)
+- `GameFramework/HUD.h` : Canvas (BSMenuCanvas.cpp, BSMenuCanvas.h, BSMenuPage.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/Info.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/MovementComponent.h` : ETeleportType (BSDemain9KitComponent.cpp, BSEliteComponent.cpp, BSMatchDirector.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), UPrimitiveComponent (BSArenaProbe.cpp, BSBrecheComponent.cpp, BSMatchHeroRig.cpp)
+- `GameFramework/Pawn.h` : Restart (BSMenuSubsystem.cpp, BSMenuSubsystem.h), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/PawnMovementComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/PlayerController.h` : ConsoleCommand (BSMatchPlayerController.cpp), FlushPressedKeys (BSMatchPlayerController.cpp, BSMenuSubsystem.cpp), GetHUD (BSMatchPlayerController.cpp, BSMenuSubsystem.cpp, BSProgressionSubsystem.cpp), Player (BSEliteComponent.cpp, BSMatchDirector.cpp, BSMatchFx.cpp), ProjectWorldLocationToScreen (BSMenuSubsystem.cpp), SetPause (BSMatchPlayerController.cpp), SetViewTargetWithBlend (BSMenuSubsystem.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), VTBlend_EaseInOut (BSMenuSubsystem.cpp), WasInputKeyJustPressed (BSMenuSubsystem.cpp)
+- `GameFramework/PlayerStart.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/PlayerState.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/ProjectileMovementComponent.h` : MaxSpeed (BSProgressionSubsystem.cpp, BSWallet.cpp, BSWallet.h), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/SaveGame.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/SpectatorPawn.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/SpringArmComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/Volume.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `GameFramework/WorldSettings.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `HAL/FileManager.h` : Copy (BSBrecheComponent.cpp, BSMenuDataLoader.cpp, BSMenuPage.cpp)
+- `HAL/IConsoleManager.h` : FAutoConsoleCommandWithWorldAndArgs (BSMenuSubsystem.cpp), FConsoleCommandWithWorldAndArgsDelegate (BSMenuSubsystem.cpp), GetBool (BSMenuDataLoader.cpp), GetFloat (BSMenuDataLoader.cpp)
+- `HAL/PlatformMisc.h` : Force (BSVfxRecipes.cpp)
+- `InputAction.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), bTriggerWhenPaused (BSMatchPlayerController.cpp)
+- `InputCoreTypes.h` : BackSpace (BSMatchPlayerController.cpp, BSMenuWidget.cpp), Down (BSMatchPlayerController.cpp, BSMatchState.cpp, BSMatchState.h), Escape (BSMatchPlayerController.cpp, BSMenuSubsystem.cpp, BSMenuWidget.cpp), Gamepad_DPad_Down (BSMatchPlayerController.cpp, BSMenuWidget.cpp), Gamepad_DPad_Up (BSMatchPlayerController.cpp, BSMenuWidget.cpp), Gamepad_Special_Left (BSMatchPlayerController.cpp), Home (BSMenuSubsystem.cpp, BSMenuSubsystem.h, BSMenusTest.cpp), Zero (BSCombatFxSim.cpp, BSRadomeDecor.cpp, BSVfxTest.cpp)
+- `InputMappingContext.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `InputModifiers.h` : EDeadZoneType (BSMatchPlayerController.cpp), LowerThreshold (BSMatchPlayerController.cpp), Radial (BSMatchPlayerController.cpp, BSVfxSim.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), UInputModifierDeadZone (BSMatchPlayerController.cpp), UpperThreshold (BSMatchPlayerController.cpp)
+- `InputTriggers.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Kismet/BlueprintFunctionLibrary.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Kismet/GameplayStatics.h` : GetCurrentLevelName (BSMatchGameMode.cpp, BSMenuSubsystem.cpp), HasOption (BSMatchGameMode.cpp), OpenLevel (BSMatchGameMode.cpp, BSMenuSubsystem.cpp), ParseOption (BSMatchGameMode.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Kismet/KismetMathLibrary.h` : Ease (BSMenuDraw.cpp, BSMenuDraw.h, BSMenuEnd.cpp)
+- `Materials/Material.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Materials/MaterialInstance.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Materials/MaterialInstanceDynamic.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Materials/MaterialInterface.h` : GetMaterial (BSAstrariqueVisuals.cpp, BSMatchShapes.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Misc/AutomationTest.h` : Exact (BSDropTables.cpp, BSEliteRules.cpp, BSItemCatalog.cpp), InName (BSVfxTypes.cpp, BSVfxTypes.h)
+- `Misc/ConfigCacheIni.h` : Flush (BSMenuDataLoader.cpp, BSMenuTexts.cpp), GGameUserSettingsIni (BSMenuDataLoader.cpp), GetBool (BSMenuDataLoader.cpp), GetFloat (BSMenuDataLoader.cpp), SetBool (BSMenuDataLoader.cpp), SetFloat (BSMenuDataLoader.cpp), SetInt (BSMenuDataLoader.cpp), SetString (BSMenuDataLoader.cpp), extern (BSEliteRules.h)
+- `NavMesh/NavMeshBoundsVolume.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `NavMesh/RecastNavMesh.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `NavModifierComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Navigation/PathFollowingComponent.h` : Blocked (BSBrecheWorldTest.cpp, BSItemsTest.cpp, BSWavePortals.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), Waiting (BSWaveFlow.cpp)
+- `NavigationData.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `NavigationInvokerComponent.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `NavigationPath.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `NavigationSystem.h` : Build (BSCombatFx.cpp, BSCombatFxSim.cpp, BSCombatFxSim.h), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
 - `NiagaraComponent.h` : Build (BSCombatFx.cpp, BSCombatFxSim.cpp, BSCombatFxSim.h)
 - `NiagaraFunctionLibrary.h` : Build (BSCombatFx.cpp, BSCombatFxSim.cpp, BSCombatFxSim.h)
-- `ProceduralMeshComponent.h` : GetNumSections (BSAstrariqueVisuals.cpp, BSCombatFx.cpp), GetProcMeshSection (BSAstrariqueVisuals.cpp), ProcVertexBuffer (BSAstrariqueVisuals.cpp), Tangent (BSAstrariqueLogic.cpp, BSAstrariqueLogic.h, BSAstrariqueLogicTest.cpp), UpdateMeshSection (BSAstrariqueVisuals.cpp, BSCombatFx.cpp)
-- `ShimCore/Containers.h` : AddUnique (BSLootOffer.cpp), Emplace (BSDemain9KitComponent.cpp), Emplace_GetRef (BSProgressionSubsystem.cpp), IndexOfByPredicate (BSProgressionSubsystem.cpp), Intersect (BSArenaProbe.cpp), IsUnique (BSItemBudget.cpp, BSItemCatalog.h, BSProgressionTest.cpp), RemoveAndCopyValue (BSProgressionSubsystem.cpp), RemoveAtSwap (BSCombatFxSim.cpp, BSProgressionSubsystem.cpp), size_t (BSGameRng.cpp)
+- `ProceduralMeshComponent.h` : CreateMeshSection_LinearColor (BSRadomeArenaActor.cpp), GetNumSections (BSAstrariqueVisuals.cpp, BSCombatFx.cpp, BSMatchFx.cpp), GetProcMeshSection (BSAstrariqueVisuals.cpp), ProcVertexBuffer (BSAstrariqueVisuals.cpp), Tangent (BSAstrariqueLogic.cpp, BSAstrariqueLogic.h, BSAstrariqueLogicTest.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp), UpdateMeshSection (BSAstrariqueVisuals.cpp, BSCombatFx.cpp, BSMatchFx.cpp)
+- `ShimCore/Containers.h` : AddUnique (BSLootOffer.cpp, BSRadomeArenaActor.cpp), Align (BSMenuCanvas.h, BSMenuSlateCanvas.cpp, BSMenusTest.cpp), Emplace (BSDemain9KitComponent.cpp, BSRadomeArenaActor.cpp), Emplace_GetRef (BSProgressionSubsystem.cpp), IndexOfByKey (BSVfxWorld.cpp), IndexOfByPredicate (BSMatchDirector.cpp, BSProgressionSubsystem.cpp), Intersect (BSArenaProbe.cpp), IsUnique (BSItemBudget.cpp, BSItemCatalog.h, BSProgressionTest.cpp), RemoveAndCopyValue (BSProgressionSubsystem.cpp), RemoveAtSwap (BSCombatFxSim.cpp, BSProgressionSubsystem.cpp, BSVfxSim.cpp), Shrink (BSGroundPickup.cpp, BSGroundPickup.h), size_t (BSGameRng.cpp, BSRadomeDecor.cpp, BSRadomeLayout.cpp)
+- `ShimCore/Delegates.h` : AddWeakLambda (BSMatchDirector.cpp, BSVfxWorld.cpp), CreateStatic (BSMenuSubsystem.cpp), DECLARE_MULTICAST_DELEGATE_FourParams (BSMatchHeroRig.h)
 - `ShimCore/Log.h` : extern (BSEliteRules.h)
-- `ShimCore/Math.h` : BuildAABB (BSArenaProbe.cpp), FindBetweenNormals (BSGroundPickup.cpp), GetMin (BSAstrariqueVisuals.cpp), Intersect (BSArenaProbe.cpp), MakeFromZ (BSAstrariqueVisuals.cpp), Max3 (BSBrecheComponent.cpp), SizeSquared2D (BSDemain9KitComponent.cpp, BSRosterKitComponent.cpp), ToFColorSRGB (BSEliteComponent.cpp, BSProgressionSubsystem.cpp), ToHex (BSProgressionSubsystem.cpp), UE_DOUBLE_PI (BSBrecheComponent.cpp, BSDemain9KitComponent.cpp, BSGroundPickup.cpp), UE_PI (BSAstrariqueVisuals.cpp, BSGroundPickup.cpp), Zero (BSCombatFxSim.cpp)
-- `ShimCore/Object.h` : LoadConfig (BSSevereTest.cpp), ObjectFlags (BSProgressionSubsystem.cpp), RF_Transient (BSProgressionSubsystem.cpp)
-- `ShimCore/Text.h` : size_t (BSGameRng.cpp)
-- `ShimCore/Types.h` : Lowest (BSAstrariqueLogicTest.cpp, BSSevereCrescents.cpp), cstddef (BSGameRng.cpp), size_t (BSGameRng.cpp)
+- `ShimCore/Math.h` : BuildAABB (BSArenaProbe.cpp), FInterpConstantTo (BSMatchBody.cpp), FInterpTo (BSMatchMarker.cpp), FVector4 (BSRadomeArenaActor.cpp), FindBetweenNormals (BSGroundPickup.cpp), FloorToDouble (BSVfxWorld.cpp), GetMin (BSAstrariqueVisuals.cpp), InterpEaseOut (BSMatchMarker.cpp), Intersect (BSArenaProbe.cpp), Log2 (BSRadomeArenaActor.cpp), MakeFromZ (BSAstrariqueVisuals.cpp, BSMatchBody.cpp), Max3 (BSBrecheComponent.cpp), RightVector (BSMenuHubActor.cpp, BSMenuHubActor.h), SizeSquared2D (BSDemain9KitComponent.cpp, BSRosterKitComponent.cpp), SmoothStep (BSVfxSim.cpp, BSVfxTypes.cpp, BSVfxTypes.h), ToFColorSRGB (BSEliteComponent.cpp, BSProgressionSubsystem.cpp), ToHex (BSProgressionSubsystem.cpp), UE_DOUBLE_PI (BSBrecheComponent.cpp, BSDemain9KitComponent.cpp, BSGroundPickup.cpp), UE_DOUBLE_TWO_PI (BSMenuHubActor.cpp), UE_PI (BSAstrariqueVisuals.cpp, BSGroundPickup.cpp), Zero (BSCombatFxSim.cpp, BSRadomeDecor.cpp, BSVfxTest.cpp)
+- `ShimCore/Object.h` : CastChecked (BSMatchDirector.cpp), FindObject (BSMatchBosses.cpp), IsChildOf (BSMatchDirector.cpp), LoadConfig (BSSevereTest.cpp), ObjectFlags (BSProgressionSubsystem.cpp), RF_Transient (BSProgressionSubsystem.cpp), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `ShimCore/Text.h` : AppendChar (BSMenuTexts.cpp, BSMenuWidget.cpp), Atoi (BSMatchGameMode.cpp), FCString (BSMatchGameMode.cpp), size_t (BSGameRng.cpp, BSRadomeDecor.cpp, BSRadomeLayout.cpp)
+- `ShimCore/Types.h` : Lowest (BSAstrariqueLogicTest.cpp, BSSevereCrescents.cpp), cstddef (BSGameRng.cpp), long (BSRadomeDecor.cpp, BSRadomeLogicTest.cpp), size_t (BSGameRng.cpp, BSRadomeDecor.cpp, BSRadomeLayout.cpp), unsigned (BSMenuTexts.cpp, BSMenusTest.cpp), utility (BSRadomeDecor.cpp, BSRadomeLogicTest.cpp)
 - `ShimPCH.h` : Paths (BSBrecheKit.cpp, BSBrecheKit.h)
-- `SlateCore.h` : Both (BSEliteRulesTest.cpp)
+- `SlateCore.h` : Both (BSEliteRulesTest.cpp), GetCharacter (BSMenuWidget.cpp), GetWheelDelta (BSMenuWidget.cpp), IsRepeat (BSMenuWidget.cpp), Vertical (BSMatchHeroRig.cpp)
+- `Sound/SoundAttenuation.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Sound/SoundBase.h` : Restart (BSMenuSubsystem.cpp, BSMenuSubsystem.h), UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Sound/SoundClass.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Sound/SoundConcurrency.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Sound/SoundCue.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Sound/SoundMix.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Sound/SoundWave.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Subsystems/EngineSubsystem.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Subsystems/GameInstanceSubsystem.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Subsystems/LocalPlayerSubsystem.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Subsystems/Subsystem.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
+- `Subsystems/WorldSubsystem.h` : UClass (BSMatchBosses.cpp, BSMatchBosses.h, BSMatchDirector.cpp)
 - `Textures/SlateShaderResource.h` : Resource (BSDropTables.cpp, BSGroundPickup.h, BSProgressionSubsystem.cpp)
 
 ## Toutes les API utilisées, par en-tête (les autres sont passées sur le PC au moins une fois)
 
-- `AI/NavigationSystemBase.h` : FNavigationSystem, GetCurrent, StaticClass, UObject, UWorld
-- `AIController.h` : AAIController, AActor, Controller, EPathFollowingRequestResult, FVector, GetPathFollowingComponent, MoveToLocation, StaticClass, TObjectPtr, TSubclassOf, Type, UPathFollowingComponent
-- `AITypes.h` : AActor, FString, FVector, ToString
+- `AI/NavigationSystemBase.h` : FNavigationSystem, GetCurrent, StaticClass, UClass, UObject, UWorld
+- `AIController.h` : AAIController, Controller, EPathFollowingRequestResult, FVector, GetPathFollowingComponent, MoveToLocation, SetFocus, StaticClass, TObjectPtr, TSubclassOf, Type, UClass, UPathFollowingComponent
+- `AITypes.h` : FString, FVector, ToString
 - `Animation/AnimCurveTypes.h` : Empty, FBoneContainer
-- `Animation/AnimInstance.h` : AActor, APawn, CreateAnimInstanceProxy, DeltaSeconds, DestroyAnimInstanceProxy, FAnimInstanceProxy, InProxy, NativeUpdateAnimation, StaticClass, UAnimInstance, UObject
+- `Animation/AnimInstance.h` : APawn, CreateAnimInstanceProxy, DeltaSeconds, DestroyAnimInstanceProxy, FAnimInstanceProxy, InProxy, NativeUpdateAnimation, StaticClass, UAnimInstance, UClass, UObject
 - `Animation/AnimInstanceProxy.h` : DeltaSeconds, Evaluate, FAnimInstanceProxy, FBoneContainer, FPoseContext, InAnimInstance, Initialize, Output, PreUpdate, UAnimInstance, UObject, Update
-- `Animation/AnimMontage.h` : StaticClass
+- `Animation/AnimMontage.h` : StaticClass, UClass
 - `Animation/AnimNodeBase.h` : Anim, Curve, FAnimInstanceProxy, FCompactPose, FPoseContext, Pose, ResetToRefPose
-- `Animation/AnimSequence.h` : CurrentTime, FAnimExtractContext, FAnimationPoseData, GetAnimationPose, StaticClass, bExtractRootMotion, bLooping
-- `Animation/AnimSequenceBase.h` : FAnimExtractContext, FAnimationPoseData, GetAnimationPose, StaticClass
+- `Animation/AnimSequence.h` : CurrentTime, FAnimExtractContext, FAnimationPoseData, GetAnimationPose, StaticClass, UClass, bExtractRootMotion, bLooping
+- `Animation/AnimSequenceBase.h` : FAnimExtractContext, FAnimationPoseData, GetAnimationPose, StaticClass, UClass
 - `Animation/AnimTypes.h` : Linear, Step
-- `Animation/AnimationAsset.h` : GetPlayLength, StaticClass, UObject
+- `Animation/AnimationAsset.h` : GetPlayLength, StaticClass, UClass, UObject
 - `Animation/AnimationPoseData.h` : Anim, FAnimationPoseData, FCompactPose, FPoseContext, GetPose
 - `Animation/AttributesRuntime.h` : Anim, Empty
-- `Animation/Skeleton.h` : StaticClass, UObject
+- `Animation/Skeleton.h` : StaticClass, UClass, UObject
 - `AnimationRuntime.h` : FAnimationPoseData, FCompactPose
-- `Blueprint/UserWidget.h` : APawn, APlayerController, AddToViewport, AllottedGeometry, Args, Cast, CreateWidget, FAnalogInputEvent, FGeometry, FKeyEvent, FLinearColor, FName, FPaintArgs, FPointerEvent, FReply, FSlateRect, FSlateWindowElementList, FVector2D, FWidgetStyle, GetOwningPlayer, GetOwningPlayerPawn, GetWorld, InAnalogEvent, InDeltaTime, InGeometry, InKeyEvent, InMouseEvent, InWidgetStyle, Initialize, LayerId, MyCullingRect, MyGeometry, NAME_None, NativeDestruct, NativeOnAnalogValueChanged, NativeOnInitialized, NativeOnKeyDown, NativeOnMouseButtonDown, NativeOnMouseMove, NativePaint, NativeTick, OutDrawElements, Priority, RemoveFromParent, SetIsFocusable, StaticClass, TObjectPtr, TSubclassOf, ULocalPlayer, UUserWidget, UWorld, bParentEnabled
-- `Blueprint/WidgetLayoutLibrary.h` : APlayerController, FVector, FVector2D, GetViewportSize, ProjectWorldLocationToWidgetPosition, UObject, UWidgetLayoutLibrary
-- `Blueprint/WidgetTree.h` : FName, NAME_None, StaticClass, TObjectPtr, TSubclassOf, UObject
+- `Blueprint/UserWidget.h` : APawn, AddToViewport, AllottedGeometry, Args, Cast, CreateWidget, FAnalogInputEvent, FGeometry, FKeyEvent, FLinearColor, FName, FPaintArgs, FPointerEvent, FReply, FSlateRect, FSlateWindowElementList, FVector2D, FWidgetStyle, GetOwningPlayer, GetOwningPlayerPawn, GetWorld, InAnalogEvent, InDeltaTime, InGeometry, InKeyEvent, InMouseEvent, InWidgetStyle, Initialize, LayerId, MyCullingRect, MyGeometry, NAME_None, NativeDestruct, NativeOnAnalogValueChanged, NativeOnInitialized, NativeOnKeyDown, NativeOnMouseButtonDown, NativeOnMouseButtonUp, NativeOnMouseMove, NativeOnMouseWheel, NativePaint, NativeTick, OutDrawElements, Priority, RemoveFromParent, SetIsFocusable, StaticClass, TObjectPtr, TSubclassOf, UClass, ULocalPlayer, UUserWidget, UWorld, Widget, bParentEnabled
+- `Blueprint/WidgetLayoutLibrary.h` : FVector, FVector2D, GetViewportSize, ProjectWorldLocationToWidgetPosition, UObject, UWidgetLayoutLibrary
+- `Blueprint/WidgetTree.h` : FName, NAME_None, StaticClass, TObjectPtr, TSubclassOf, UClass, UObject, Widget
 - `BoneContainer.h` : FBoneContainer, FCompactPoseBoneIndex, FMeshPoseBoneIndex, FName, FTransform, GetParentBoneIndex, GetPoseBoneIndexForBoneName, IsValid, MakeCompactPoseIndex
 - `BoneIndices.h` : FCompactPoseBoneIndex, FMeshPoseBoneIndex, GetInt, GetTypeHash, Index, IsRootBone, IsValid
 - `BonePose.h` : FBoneContainer, FCSPose, FCompactPose, FCompactPoseBoneIndex, FTransform, ForEachBoneIndex, GetBoneContainer, GetComponentSpaceTransform, GetParentBoneIndex, GetPose, InitPose, IsValid, IsValidIndex, ResetToRefPose, begin
-- `Camera/CameraActor.h` : AActor, Actor, GetCameraComponent, StaticClass
-- `Camera/CameraComponent.h` : Camera, FPostProcessSettings, SetConstraintAspectRatio, SetFieldOfView, StaticClass, bUsePawnControlRotation
-- `Camera/CameraShakeBase.h` : StaticClass, UObject
+- `Camera/CameraActor.h` : Actor, GetCameraComponent, StaticClass, UClass
+- `Camera/CameraComponent.h` : Camera, FPostProcessSettings, SetConstraintAspectRatio, SetFieldOfView, StaticClass, UClass, bConstrainAspectRatio, bUsePawnControlRotation
+- `Camera/CameraShakeBase.h` : StaticClass, UClass, UObject
 - `Camera/CameraTypes.h` : FPostProcessSettings, FRotator, FVector, Location, Rotation
-- `Camera/PlayerCameraManager.h` : AActor, APlayerCameraManager, Actor, Camera, FLinearColor, FRotator, FVector, GetCameraLocation, GetCameraRotation, StaticClass
-- `CollisionQueryParams.h` : AActor, AddIgnoredActor, AddObjectTypesToQuery, ECR_Block, ECollisionChannel, ECollisionResponse, FCollisionObjectQueryParams, FCollisionQueryParams, FName, IsValid, SCENE_QUERY_STAT, TArray, UPrimitiveComponent
+- `Camera/PlayerCameraManager.h` : APlayerCameraManager, Actor, Camera, FLinearColor, FRotator, FVector, GetCameraLocation, GetCameraRotation, StaticClass, UClass
+- `CollisionQueryParams.h` : AddIgnoredActor, AddObjectTypesToQuery, ECR_Block, ECollisionChannel, ECollisionResponse, FCollisionObjectQueryParams, FCollisionQueryParams, FName, IsValid, SCENE_QUERY_STAT, TArray, UPrimitiveComponent
 - `CollisionShape.h` : FCollisionShape, FVector, IsNearlyZero, MakeBox, MakeCapsule, MakeSphere
-- `Components/ActorComponent.h` : AActor, AddTickPrerequisiteActor, BeginPlay, Cast, ComponentTags, CreationMethod, DeltaTime, DestroyComponent, EComponentCreationMethod, EEndPlayReason, ELevelTick, EndPlay, EndPlayReason, FActorComponentTickFunction, FName, FTickFunction, GetNetMode, GetOwner, GetWorld, InitializeComponent, IsActive, IsRegistered, MarkRenderStateDirty, PrimaryComponentTick, RegisterComponent, RegisterComponentTickFunctions, RemoveTickPrerequisiteActor, SetComponentTickEnabled, SetupActorComponentTickFunction, StaticClass, TArray, ThisTickFunction, TickComponent, TickType, Type, UActorComponent, UObject, UWorld, bRegister, bWantsInitializeComponent
-- `Components/ArrowComponent.h` : ArrowSize, FColor, FLinearColor, SetArrowColor, StaticClass, UArrowComponent, UPrimitiveComponent
-- `Components/AudioComponent.h` : DECLARE_DYNAMIC_MULTICAST_DELEGATE, DECLARE_MULTICAST_DELEGATE_OneParam, IsPlaying, Play, Playing, SetLowPassFilterEnabled, SetLowPassFilterFrequency, SetVolumeMultiplier, Sound, StaticClass, Stop, TObjectPtr, bAlwaysPlay, bIsUISound
-- `Components/BoxComponent.h` : FVector, SetBoxExtent, StaticClass
-- `Components/CapsuleComponent.h` : GetScaledCapsuleHalfHeight, GetScaledCapsuleRadius, GetUnscaledCapsuleHalfHeight, GetUnscaledCapsuleRadius, InitCapsuleSize, SetCapsuleSize, StaticClass
-- `Components/DecalComponent.h` : DecalSize, FLinearColor, FVector, SetDecalMaterial, SetFadeScreenSize, StaticClass
-- `Components/DirectionalLightComponent.h` : LightSourceAngle, SetAtmosphereSunLight, SetForwardShadingPriority, StaticClass
-- `Components/ExponentialHeightFogComponent.h` : FColor, FLinearColor, FogDensity, FogHeightFalloff, SetFogDensity, SetFogHeightFalloff, SetVolumetricFog, SetVolumetricFogAlbedo, SetVolumetricFogExtinctionScale, SetVolumetricFogScatteringDistribution, StaticClass
-- `Components/HierarchicalInstancedStaticMeshComponent.h` : StaticClass
-- `Components/InputComponent.h` : FKey, Priority, StaticClass, UActorComponent
-- `Components/InstancedStaticMeshComponent.h` : FTransform, StaticClass
-- `Components/LightComponent.h` : FColor, FLinearColor, SetIndirectLightingIntensity, SetIntensity, SetLightColor, SetLightingChannels, SetVolumetricScatteringIntensity, StaticClass
-- `Components/LightComponentBase.h` : FColor, FLinearColor, Intensity, SetCastShadows, StaticClass
-- `Components/LocalLightComponent.h` : ELightUnits, SetAttenuationRadius, SetIntensityUnits, StaticClass
-- `Components/MeshComponent.h` : EmptyOverrideMaterials, FName, FVector, SetOverlayMaterial, StaticClass, TArray, TObjectPtr, UMeshComponent, UPrimitiveComponent
-- `Components/PanelWidget.h` : StaticClass
-- `Components/PointLightComponent.h` : SetSourceRadius, StaticClass
-- `Components/PostProcessComponent.h` : FPostProcessSettings, Priority, Settings, StaticClass, bEnabled, bUnbound
-- `Components/PrimitiveComponent.h` : AActor, CanEverAffectNavigation, CreateAndSetMaterialInstanceDynamic, ECollisionChannel, ECollisionEnabled, ECollisionResponse, FCollisionShape, FHitResult, FName, FVector, GetCollisionEnabled, GetCollisionObjectType, GetCollisionResponseToChannel, GetMaterial, GetOverlappingActors, IgnoreActorWhenMoving, NAME_None, SetCanEverAffectNavigation, SetCastShadow, SetCollisionEnabled, SetCollisionObjectType, SetCollisionProfileName, SetCollisionResponseToAllChannels, SetCollisionResponseToChannel, SetGenerateOverlapEvents, SetLightingChannels, SetMaterial, SetOwnerNoSee, SetReceivesDecals, SetTranslucentSortPriority, StaticClass, TArray, TEnumAsByte, TObjectPtr, TSubclassOf, Type, UPrimitiveComponent
-- `Components/RectLightComponent.h` : StaticClass
-- `Components/SceneComponent.h` : Bounds, EComponentMobility, ETeleportType, FHitResult, FName, FQuat, FRotator, FTransform, FVector, GetAttachParent, GetChildrenComponents, GetComponentLocation, GetComponentQuat, GetComponentRotation, GetComponentTransform, GetRelativeLocation, GetRelativeRotation, GetRelativeScale3D, IsVisible, Mobility, NAME_None, None, RelativeLocation, RelativeRotation, SetHiddenInGame, SetMobility, SetRelativeLocation, SetRelativeLocationAndRotation, SetRelativeRotation, SetRelativeScale3D, SetRelativeTransform, SetUsingAbsoluteLocation, SetUsingAbsoluteRotation, SetUsingAbsoluteScale, SetVisibility, SetWorldLocation, SetWorldLocationAndRotation, SetWorldRotation, SetWorldScale3D, SetWorldTransform, SetupAttachment, StaticClass, TArray, TEnumAsByte, TObjectPtr, Type, UActorComponent, bVisible
-- `Components/ShapeComponent.h` : FColor, StaticClass, UPrimitiveComponent
-- `Components/SkeletalMeshComponent.h` : AnimationBlueprint, EAnimationMode, FActorComponentTickFunction, GetAnimInstance, IsPlaying, Play, SetAnimInstanceClass, SetAnimationMode, SetSkeletalMesh, SetSkeletalMeshAsset, StaticClass, Stop, TSubclassOf, Type, UAnimInstance, USkeletalMesh, bPauseAnims
-- `Components/SkinnedMeshComponent.h` : EVisibilityBasedAnimTickOption, FName, FTransform, FVector, OnlyTickPoseWhenRendered, StaticClass, Type, UMeshComponent, VisibilityBasedAnimTickOption
-- `Components/SkyAtmosphereComponent.h` : FLinearColor, StaticClass
-- `Components/SkyLightComponent.h` : FLinearColor, SetIndirectLightingIntensity, SetIntensity, SetLightColor, SetLowerHemisphereColor, SetVolumetricScatteringIntensity, StaticClass, TEnumAsByte, bLowerHemisphereIsBlack, bRealTimeCapture
+- `Components/ActorComponent.h` : Activate, AddTickPrerequisiteActor, BeginPlay, Cast, ComponentTags, CreationMethod, DeltaTime, DestroyComponent, EComponentCreationMethod, EEndPlayReason, ELevelTick, EndPlay, EndPlayReason, FActorComponentTickFunction, FName, FTickFunction, GetNetMode, GetOwner, GetWorld, InitializeComponent, IsActive, IsRegistered, MarkRenderStateDirty, PrimaryComponentTick, RegisterComponent, RegisterComponentTickFunctions, RemoveTickPrerequisiteActor, SetComponentTickEnabled, SetupActorComponentTickFunction, StaticClass, TArray, ThisTickFunction, TickComponent, TickType, Type, UActorComponent, UClass, UObject, UWorld, bRegister, bWantsInitializeComponent
+- `Components/ArrowComponent.h` : ArrowSize, FColor, FLinearColor, SetArrowColor, StaticClass, UArrowComponent, UClass, UPrimitiveComponent
+- `Components/AudioComponent.h` : DECLARE_DYNAMIC_MULTICAST_DELEGATE, DECLARE_MULTICAST_DELEGATE_OneParam, IsPlaying, Play, Playing, SetLowPassFilterEnabled, SetLowPassFilterFrequency, SetVolumeMultiplier, Sound, StaticClass, Stop, TObjectPtr, UClass, bAlwaysPlay, bIsUISound
+- `Components/BoxComponent.h` : FVector, SetBoxExtent, StaticClass, UClass
+- `Components/CapsuleComponent.h` : GetScaledCapsuleHalfHeight, GetScaledCapsuleRadius, GetUnscaledCapsuleHalfHeight, GetUnscaledCapsuleRadius, InitCapsuleSize, SetCapsuleSize, StaticClass, UClass
+- `Components/DecalComponent.h` : DecalSize, FLinearColor, FVector, GetDecalMaterial, SetDecalMaterial, SetFadeScreenSize, StaticClass, UClass
+- `Components/DirectionalLightComponent.h` : DynamicShadowCascades, DynamicShadowDistanceMovableLight, ForwardShadingPriority, LightSourceAngle, SetAtmosphereSunLight, SetForwardShadingPriority, StaticClass, UClass
+- `Components/ExponentialHeightFogComponent.h` : FColor, FLinearColor, FogDensity, FogHeightFalloff, SetFogCutoffDistance, SetFogDensity, SetFogHeightFalloff, SetFogInscatteringColor, SetFogMaxOpacity, SetVolumetricFog, SetVolumetricFogAlbedo, SetVolumetricFogDistance, SetVolumetricFogExtinctionScale, SetVolumetricFogScatteringDistribution, StaticClass, UClass
+- `Components/HierarchicalInstancedStaticMeshComponent.h` : StaticClass, UClass, UHierarchicalInstancedStaticMeshComponent
+- `Components/InputComponent.h` : FKey, Priority, StaticClass, UActorComponent, UClass
+- `Components/InstancedStaticMeshComponent.h` : AddInstances, FTransform, SetCullDistances, StaticClass, TArray, UClass
+- `Components/LightComponent.h` : FColor, FLinearColor, SetIndirectLightingIntensity, SetIntensity, SetLightColor, SetLightingChannels, SetVolumetricScatteringIntensity, SpecularScale, StaticClass, UClass
+- `Components/LightComponentBase.h` : FColor, FLinearColor, Intensity, SetCastShadows, StaticClass, UClass
+- `Components/LocalLightComponent.h` : ELightUnits, SetAttenuationRadius, SetIntensityUnits, StaticClass, UClass
+- `Components/MeshComponent.h` : EmptyOverrideMaterials, FName, FVector, SetOverlayMaterial, StaticClass, TArray, TObjectPtr, UClass, UMeshComponent, UPrimitiveComponent
+- `Components/PanelWidget.h` : StaticClass, UClass, Widget
+- `Components/PointLightComponent.h` : SetSourceRadius, SourceRadius, StaticClass, UClass
+- `Components/PostProcessComponent.h` : FPostProcessSettings, Priority, Settings, StaticClass, UClass, bEnabled, bUnbound
+- `Components/PrimitiveComponent.h` : CanEverAffectNavigation, CreateAndSetMaterialInstanceDynamic, ECollisionChannel, ECollisionEnabled, ECollisionResponse, FCollisionShape, FHitResult, FName, FVector, GetCollisionEnabled, GetCollisionObjectType, GetCollisionResponseToChannel, GetMaterial, GetOverlappingActors, IgnoreActorWhenMoving, NAME_None, SetCanEverAffectNavigation, SetCastShadow, SetCollisionEnabled, SetCollisionObjectType, SetCollisionProfileName, SetCollisionResponseToAllChannels, SetCollisionResponseToChannel, SetGenerateOverlapEvents, SetLightingChannels, SetMaterial, SetOwnerNoSee, SetReceivesDecals, SetTranslucentSortPriority, StaticClass, TArray, TEnumAsByte, TObjectPtr, TSubclassOf, Type, UClass, UPrimitiveComponent, bAffectDistanceFieldLighting, bAffectDynamicIndirectLighting
+- `Components/RectLightComponent.h` : StaticClass, UClass
+- `Components/SceneComponent.h` : Bounds, EComponentMobility, ETeleportType, FHitResult, FName, FQuat, FRotator, FTransform, FVector, GetAttachParent, GetChildrenComponents, GetComponentLocation, GetComponentQuat, GetComponentRotation, GetComponentTransform, GetRelativeLocation, GetRelativeRotation, GetRelativeScale3D, IsVisible, Mobility, NAME_None, None, RelativeLocation, RelativeRotation, SetHiddenInGame, SetMobility, SetRelativeLocation, SetRelativeLocationAndRotation, SetRelativeRotation, SetRelativeScale3D, SetRelativeTransform, SetUsingAbsoluteLocation, SetUsingAbsoluteRotation, SetUsingAbsoluteScale, SetVisibility, SetWorldLocation, SetWorldLocationAndRotation, SetWorldRotation, SetWorldScale3D, SetWorldTransform, SetupAttachment, StaticClass, TArray, TEnumAsByte, TObjectPtr, Type, UActorComponent, UClass, bHiddenInGame, bVisible
+- `Components/ShapeComponent.h` : FColor, StaticClass, UClass, UPrimitiveComponent
+- `Components/SkeletalMeshComponent.h` : AnimationBlueprint, EAnimationMode, FActorComponentTickFunction, GetAnimInstance, IsPlaying, Play, SetAnimInstanceClass, SetAnimationMode, SetSkeletalMesh, SetSkeletalMeshAsset, StaticClass, Stop, TSubclassOf, Type, UAnimInstance, UClass, USkeletalMesh, bPauseAnims
+- `Components/SkinnedMeshComponent.h` : EVisibilityBasedAnimTickOption, FName, FTransform, FVector, OnlyTickPoseWhenRendered, StaticClass, Type, UClass, UMeshComponent, VisibilityBasedAnimTickOption
+- `Components/SkyAtmosphereComponent.h` : FLinearColor, StaticClass, UClass
+- `Components/SkyLightComponent.h` : FLinearColor, SetIndirectLightingIntensity, SetIntensity, SetLightColor, SetLowerHemisphereColor, SetVolumetricScatteringIntensity, StaticClass, TEnumAsByte, UClass, bLowerHemisphereIsBlack, bRealTimeCapture
 - `Components/SlateWrapperTypes.h` : Collapsed, ESlateVisibility, Hidden, HitTestInvisible, Visible
-- `Components/SphereComponent.h` : InitSphereRadius, SetSphereRadius, StaticClass
-- `Components/SpotLightComponent.h` : StaticClass
-- `Components/StaticMeshComponent.h` : FVector, SetStaticMesh, StaticClass, UMeshComponent
-- `Components/TextRenderComponent.h` : EHTA_Center, EVRTA_TextCenter, FColor, FText, FVector, Font, SetHorizontalAlignment, SetText, SetTextMaterial, SetTextRenderColor, SetVerticalAlignment, SetWorldSize, StaticClass, TEnumAsByte, TObjectPtr, Text, UPrimitiveComponent
-- `Components/Widget.h` : APlayerController, ESlateVisibility, FGeometry, FText, FVector2D, GetOwningPlayer, IsVisible, RemoveFromParent, SetKeyboardFocus, SetVisibility, Slot, StaticClass, TObjectPtr, TSharedRef, TakeWidget, ULocalPlayer, UObject
+- `Components/SphereComponent.h` : InitSphereRadius, SetSphereRadius, StaticClass, UClass
+- `Components/SpotLightComponent.h` : StaticClass, UClass
+- `Components/StaticMeshComponent.h` : FVector, SetStaticMesh, StaticClass, UClass, UMeshComponent
+- `Components/TextRenderComponent.h` : EHTA_Center, EVRTA_TextCenter, FColor, FText, FVector, Font, SetHorizontalAlignment, SetText, SetTextMaterial, SetTextRenderColor, SetVerticalAlignment, SetWorldSize, StaticClass, TEnumAsByte, TObjectPtr, Text, UClass, UPrimitiveComponent
+- `Components/Widget.h` : ESlateVisibility, FGeometry, FText, FVector2D, GetOwningPlayer, IsVisible, RemoveFromParent, SetFocus, SetKeyboardFocus, SetVisibility, Slot, StaticClass, TObjectPtr, TSharedRef, TakeWidget, UClass, ULocalPlayer, UObject
 - `CoreMinimal.h` : Object, Text, Types
-- `Curves/CurveFloat.h` : Reset, StaticClass, TObjectPtr, UObject
+- `Curves/CurveFloat.h` : Reset, StaticClass, TObjectPtr, UClass, UObject
 - `Dom/JsonObject.h` : EJson, FString, GetArrayField, GetBoolField, GetNumberField, GetObjectField, GetStringField, GetTypeHash, HasField, SetArrayField, SetBoolField, SetField, SetNumberField, SetObjectField, SetStringField, TArray, TMap, TSharedPtr, TryGetArrayField, TryGetBoolField, TryGetField, TryGetNumberField, TryGetObjectField, TryGetStringField, Values
 - `Dom/JsonValue.h` : Array, AsArray, AsBool, AsNumber, AsObject, AsString, Boolean, EJson, FJsonValueArray, FJsonValueNumber, FJsonValueObject, FJsonValueString, FString, None, Number, Object, String, TArray, TSharedPtr, TryGetArray, TryGetNumber, TryGetObject, TryGetString, Type
-- `DrawDebugHelpers.h` : AActor, FColor, FString, FVector, UWorld, White
-- `Engine/Attenuation.h` : Capsule, Cone, FVector, Inverse, Linear, Sphere, TEnumAsByte, Type
-- `Engine/Blueprint.h` : StaticClass, TSubclassOf, UObject
-- `Engine/Canvas.h` : ClipX, StaticClass, UObject
+- `DrawDebugHelpers.h` : FColor, FString, FVector, UWorld, White
+- `Engine/Attenuation.h` : Capsule, Cone, Custom, FVector, Inverse, Linear, Sphere, TEnumAsByte, Type
+- `Engine/Blueprint.h` : StaticClass, TSubclassOf, UClass, UObject
+- `Engine/Canvas.h` : ClipX, StaticClass, UClass, UObject
 - `Engine/CollisionProfile.h` : BlockAllDynamic_ProfileName, BlockAll_ProfileName, FName, UCollisionProfile, UObject
-- `Engine/DamageEvents.h` : AActor, Damage, FDamageEvent, FHitResult, FPointDamageEvent, FVector, HitInfo, TSubclassOf
-- `Engine/DataAsset.h` : StaticClass, UObject
-- `Engine/DeveloperSettings.h` : StaticClass, UObject
-- `Engine/DirectionalLight.h` : ADirectionalLight, Light, StaticClass
-- `Engine/Engine.h` : CreateNewWorldContext, DestroyWorldContext, EGetWorldErrorMode, EWorldType, Exec, FColor, FString, FURL, FVector2D, FWorldContext, GEngine, GFrameCounter, GetWorldFromContextObject, ReturnNull, SetCurrentWorld, StaticClass, TArray, TEnumAsByte, TObjectPtr, Type, UGameInstance, UObject, UWorld, World, WorldType, extern
-- `Engine/EngineBaseTypes.h` : AActor, AddPrerequisite, CurrentThread, DeltaTime, DiagnosticMessage, ELevelTick, ENamedThreads, EWorldType, ExecuteTick, FActorComponentTickFunction, FGraphEventRef, FName, FString, FTickFunction, FURL, Game, Host, IsTickFunctionRegistered, LEVELTICK_All, MyCompletionGraphEvent, NM_DedicatedServer, None, TArray, TG_PostPhysics, TG_PostUpdateWork, TG_PrePhysics, TSharedPtr, Target, TickGroup, TickInterval, TickType, Type, UActorComponent, UObject, UnRegisterTickFunction, bCanEverTick, bStartWithTickEnabled
-- `Engine/EngineTypes.h` : AdjustIfPossibleButAlwaysSpawn, AlwaysSpawn, Candelas, Destroyed, Disabled, EAutoPossessAI, ECC_Camera, ECC_Pawn, ECC_Visibility, ECC_WorldDynamic, ECC_WorldStatic, ECR_Block, ECR_Ignore, ECR_Overlap, ECollisionChannel, ECollisionEnabled, ECollisionResponse, EComponentCreationMethod, EComponentMobility, EEndPlayReason, ELightUnits, ESpawnActorCollisionHandlingMethod, ETeleportType, FDamageEvent, FOverlapResult, HitResult, Instance, MOVE_Falling, MOVE_Flying, MOVE_Walking, Movable, NoCollision, None, QueryAndPhysics, QueryOnly, Quit, Spawned, StaticClass, TeleportPhysics, Type, UObject, UserConstructionScript
-- `Engine/Font.h` : StaticClass, UObject
-- `Engine/GameInstance.h` : APlayerController, FName, FWorldContext, GetSubsystem, Init, InitializeStandalone, NAME_None, Shutdown, StaticClass, TArray, UGameInstance, ULocalPlayer, UObject, UWorld
-- `Engine/GameViewportClient.h` : FVector2D, GetViewportSize, GetWorld, StaticClass, TSharedRef, UObject, UWorld
-- `Engine/HitResult.h` : AActor, Distance, FHitResult, FName, FVector, GetActor, GetComponent, ImpactNormal, ImpactPoint, Item, Location, Normal, Reset, TWeakObjectPtr, Time, UPrimitiveComponent, bBlockingHit, bStartPenetrating
-- `Engine/Light.h` : AActor, Actor, GetLightComponent, StaticClass
-- `Engine/LocalPlayer.h` : GetSubsystem, Player, StaticClass, TObjectPtr, ULocalPlayer, ViewportClient
-- `Engine/OverlapResult.h` : AActor, FOverlapResult, GetActor, GetComponent, UPrimitiveComponent, bBlockingHit
-- `Engine/Player.h` : APlayerController, StaticClass, TObjectPtr, UObject
-- `Engine/PointLight.h` : Light, StaticClass
-- `Engine/PostProcessVolume.h` : FPostProcessSettings, Priority, Settings, StaticClass, bUnbound
-- `Engine/Scene.h` : AEM_Manual, AutoExposureApplyPhysicalCameraExposure, AutoExposureBias, AutoExposureMethod, BloomIntensity, EAutoExposureMethod, FLinearColor, FPostProcessSettings, TEnumAsByte, VignetteIntensity, bOverride_AutoExposureApplyPhysicalCameraExposure
-- `Engine/SkeletalMesh.h` : FName, GetBounds, StaticClass, TArray, TObjectPtr, USkeletalMesh
-- `Engine/SkinnedAsset.h` : FName, FTransform, StaticClass, TArray
-- `Engine/StaticMesh.h` : FBox, FName, GetBoundingBox, GetBounds, GetMaterial, SetMaterial, StaticClass, TArray, TObjectPtr
-- `Engine/StaticMeshActor.h` : AActor, Actor, EComponentMobility, GetStaticMeshComponent, SetMobility, StaticClass, Type
-- `Engine/StreamableRenderAsset.h` : StaticClass, UObject
-- `Engine/TargetPoint.h` : AActor, ATargetPoint, Actor, StaticClass
-- `Engine/Texture.h` : StaticClass, TEnumAsByte
-- `Engine/Texture2D.h` : FName, NAME_None, StaticClass, TEnumAsByte
+- `Engine/DamageEvents.h` : Damage, FDamageEvent, FHitResult, FPointDamageEvent, FVector, HitInfo, TSubclassOf
+- `Engine/DataAsset.h` : StaticClass, UClass, UObject
+- `Engine/DeveloperSettings.h` : StaticClass, UClass, UObject
+- `Engine/DirectionalLight.h` : ADirectionalLight, Light, StaticClass, UClass
+- `Engine/Engine.h` : CreateNewWorldContext, DestroyWorldContext, EGetWorldErrorMode, EWorldType, Exec, FColor, FString, FURL, FVector2D, FWorldContext, GEngine, GFrameCounter, GetGameUserSettings, GetWorldFromContextObject, ReturnNull, SetCurrentWorld, StaticClass, TArray, TEnumAsByte, TObjectPtr, Type, UClass, UGameInstance, UGameUserSettings, UObject, UWorld, World, WorldType, extern
+- `Engine/EngineBaseTypes.h` : AddPrerequisite, CurrentThread, DeltaTime, DiagnosticMessage, ELevelTick, ENamedThreads, EWorldType, ExecuteTick, FActorComponentTickFunction, FGraphEventRef, FName, FString, FTickFunction, FURL, Game, HasOption, Host, IsTickFunctionRegistered, LEVELTICK_All, MyCompletionGraphEvent, NM_DedicatedServer, None, TArray, TG_PostPhysics, TG_PostUpdateWork, TG_PrePhysics, TSharedPtr, Target, TickGroup, TickInterval, TickType, Type, UActorComponent, UObject, UnRegisterTickFunction, bCanEverTick, bStartWithTickEnabled
+- `Engine/EngineTypes.h` : AdjustIfPossibleButAlwaysSpawn, AlwaysSpawn, Candelas, Destroyed, Disabled, EAutoPossessAI, ECC_Camera, ECC_Pawn, ECC_Visibility, ECC_WorldDynamic, ECC_WorldStatic, ECR_Block, ECR_Ignore, ECR_Overlap, ECollisionChannel, ECollisionEnabled, ECollisionResponse, EComponentCreationMethod, EComponentMobility, EEndPlayReason, ELightUnits, ESpawnActorCollisionHandlingMethod, ETeleportType, FDamageEvent, FOverlapResult, HitResult, Instance, MOVE_Falling, MOVE_Flying, MOVE_Walking, Movable, NoCollision, None, QueryAndPhysics, QueryOnly, Quit, Spawned, StaticClass, TeleportPhysics, Type, UClass, UObject, UserConstructionScript
+- `Engine/Font.h` : StaticClass, UClass, UObject
+- `Engine/GameInstance.h` : FName, FWorldContext, GetSubsystem, Init, InitializeStandalone, NAME_None, Shutdown, StaticClass, TArray, UClass, UGameInstance, ULocalPlayer, UObject, UWorld
+- `Engine/GameViewportClient.h` : FVector2D, GetViewportSize, GetWorld, StaticClass, TSharedRef, UClass, UObject, UWorld
+- `Engine/HitResult.h` : Distance, FHitResult, FName, FVector, GetActor, GetComponent, ImpactNormal, ImpactPoint, Item, Location, Normal, Reset, TWeakObjectPtr, Time, UPrimitiveComponent, bBlockingHit, bStartPenetrating
+- `Engine/Light.h` : Actor, GetLightComponent, StaticClass, UClass
+- `Engine/LocalPlayer.h` : GetSubsystem, Player, StaticClass, TObjectPtr, UClass, ULocalPlayer, ViewportClient
+- `Engine/OverlapResult.h` : FOverlapResult, GetActor, GetComponent, UPrimitiveComponent, bBlockingHit
+- `Engine/Player.h` : StaticClass, TObjectPtr, UClass, UObject
+- `Engine/PointLight.h` : Light, StaticClass, UClass
+- `Engine/PostProcessVolume.h` : FPostProcessSettings, Priority, Settings, StaticClass, UClass, bUnbound
+- `Engine/Scene.h` : AEM_Manual, AddBlendable, AmbientOcclusionIntensity, AmbientOcclusionRadius, AutoExposureApplyPhysicalCameraExposure, AutoExposureBias, AutoExposureMethod, BloomIntensity, BloomThreshold, ColorContrast, ColorSaturation, EAutoExposureMethod, FLinearColor, FPostProcessSettings, FVector4, TEnumAsByte, VignetteIntensity, bOverride_AutoExposureApplyPhysicalCameraExposure
+- `Engine/SkeletalMesh.h` : FName, GetBounds, StaticClass, TArray, TObjectPtr, UClass, USkeletalMesh
+- `Engine/SkinnedAsset.h` : FName, FTransform, StaticClass, TArray, UClass
+- `Engine/StaticMesh.h` : FBox, FName, GetBoundingBox, GetBounds, GetMaterial, SetMaterial, StaticClass, TArray, TObjectPtr, UClass
+- `Engine/StaticMeshActor.h` : Actor, EComponentMobility, GetStaticMeshComponent, SetMobility, StaticClass, Type, UClass
+- `Engine/StreamableRenderAsset.h` : StaticClass, UClass, UObject
+- `Engine/TargetPoint.h` : ATargetPoint, Actor, StaticClass, UClass
+- `Engine/Texture.h` : StaticClass, TEnumAsByte, UClass
+- `Engine/Texture2D.h` : FName, GetSizeX, GetSizeY, NAME_None, StaticClass, TEnumAsByte, Texture, UClass
 - `Engine/TimerHandle.h` : FTimerHandle, IsValid
-- `Engine/World.h` : AActor, AGameModeBase, APawn, APlayerCameraManager, APlayerController, Actors, AddOnActorSpawnedHandler, BeginPlay, Cast, CreateWorld, DECLARE_MULTICAST_DELEGATE_OneParam, DestroyWorld, ECollisionChannel, ELevelTick, ESpawnActorCollisionHandlingMethod, EWorldType, FActorSpawnParameters, FCollisionObjectQueryParams, FCollisionQueryParams, FCollisionShape, FConstPlayerControllerIterator, FDelegate, FDelegateHandle, FHitResult, FName, FOnActorSpawned, FOverlapResult, FQuat, FRotator, FString, FTransform, FURL, FVector, GetAuthGameMode, GetFirstPlayerController, GetGameInstance, GetNetMode, GetNumPlayerControllers, GetPlayerControllerIterator, GetRealTimeSeconds, GetSubsystem, GetTimeSeconds, InitializeActorsForPlay, Instigator, IsPaused, LineTraceMultiByObjectType, LineTraceSingleByChannel, LineTraceSingleByObjectType, NAME_None, Name, ObjectFlags, OnWorldBeginPlay, OverlapAnyTestByObjectType, OverlapMultiByObjectType, Owner, RemoveOnActorSpawnedHandler, ServerTravel, SetBegunPlay, SpawnActor, SpawnActorDeferred, SpawnCollisionHandlingOverride, StaticClass, SweepMultiByObjectType, SweepSingleByChannel, TArray, TEnumAsByte, TObjectPtr, TWeakObjectPtr, Tick, Type, UGameInstance, ULocalPlayer, UObject, UWorld, WorldType, extern
+- `Engine/World.h` : AGameModeBase, APawn, APlayerCameraManager, Actors, AddOnActorSpawnedHandler, BeginPlay, Cast, CreateWorld, DECLARE_MULTICAST_DELEGATE_OneParam, DestroyWorld, ECollisionChannel, ELevelTick, ESpawnActorCollisionHandlingMethod, EWorldType, FActorSpawnParameters, FCollisionObjectQueryParams, FCollisionQueryParams, FCollisionShape, FConstPlayerControllerIterator, FDelegate, FDelegateHandle, FHitResult, FName, FOnActorSpawned, FOverlapResult, FQuat, FRotator, FString, FTransform, FURL, FVector, GetAuthGameMode, GetFirstPlayerController, GetGameInstance, GetNetMode, GetNumPlayerControllers, GetPlayerControllerIterator, GetRealTimeSeconds, GetSubsystem, GetTimeSeconds, InitializeActorsForPlay, Instigator, IsPaused, LineTraceMultiByObjectType, LineTraceSingleByChannel, LineTraceSingleByObjectType, NAME_None, Name, ObjectFlags, OnWorldBeginPlay, OverlapAnyTestByObjectType, OverlapBlockingTestByChannel, OverlapMultiByObjectType, Owner, RemoveOnActorSpawnedHandler, ServerTravel, SetBegunPlay, SpawnActor, SpawnActorDeferred, SpawnCollisionHandlingOverride, StaticClass, SweepMultiByObjectType, SweepSingleByChannel, TArray, TEnumAsByte, TObjectPtr, TWeakObjectPtr, Template, Tick, Type, UClass, UGameInstance, ULocalPlayer, UObject, UWorld, WorldType, extern
 - `EngineGlobals.h` : GEngine, GFrameCounter, extern
-- `EngineUtils.h` : AActor, Actor, TActorIterator, TSubclassOf, UWorld, World, begin
+- `EngineUtils.h` : Actor, TActorIterator, TSubclassOf, UWorld, World, begin
 - `EnhancedActionKeyMapping.h` : Action, FEnhancedActionKeyMapping, FKey, Modifiers, TArray, TObjectPtr
-- `EnhancedInputComponent.h` : BindAction, ETriggerEvent, FInputActionValue, InputComponent, StaticClass, UEnhancedInputComponent
+- `EnhancedInputComponent.h` : BindAction, ETriggerEvent, FInputActionValue, InputComponent, StaticClass, UClass, UEnhancedInputComponent
 - `EnhancedInputSubsystemInterface.h` : AddMappingContext
-- `EnhancedInputSubsystems.h` : StaticClass, UEnhancedInputLocalPlayerSubsystem
+- `EnhancedInputSubsystems.h` : StaticClass, UClass, UEnhancedInputLocalPlayerSubsystem
 - `Fonts/CompositeFont.h` : Default, EFontHinting, EFontLoadingPolicy, FCompositeFont, FName, FStandaloneCompositeFont, FString, Font, LazyLoad, Name, None, Stream, TArray
-- `Fonts/FontMeasure.h` : FSlateFontInfo, FSlateFontMeasure, FString, FText, FVector2f, Measure
-- `Fonts/SlateFontInfo.h` : Black, FCompositeFont, FLinearColor, FName, FSlateFontInfo, FString, HasValidFont, NAME_None, OutlineColor, OutlineSettings, OutlineSize, Size, TObjectPtr, TSharedPtr, UObject
-- `Framework/Application/SlateApplication.h` : FDisplayMetrics, FSlateApplication, FVector2D, GetCachedDisplayMetrics, GetCurrentTime, GetRenderer, IsActive, IsInitialized, Layout, SetKeyboardFocus, TSharedPtr, TitleSafePaddingSize
-- `GameFramework/Actor.h` : AActor, APawn, APlayerController, Actor, ActorHasTag, AddActorWorldOffset, AddTickPrerequisiteActor, BeginPlay, Cast, Children, DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam, DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams, DamageAmount, DamageCauser, DamageEvent, DeltaSeconds, Destroy, Destroyed, EEndPlayReason, ESpawnActorCollisionHandlingMethod, ETeleportType, EndPlay, EndPlayReason, EventInstigator, FBox, FDamageEvent, FHitResult, FName, FQuat, FRotator, FString, FTransform, FVector, FindComponentByClass, FinishSpawning, ForEachComponent, GetActorBounds, GetActorForwardVector, GetActorLocation, GetActorRightVector, GetActorRotation, GetActorScale3D, GetActorTransform, GetComponents, GetGameInstance, GetGameTimeSinceCreation, GetNetMode, GetOverlappingActors, GetOwner, GetRootComponent, GetSimpleCollisionHalfHeight, GetSimpleCollisionRadius, GetVelocity, GetWorld, GetWorldTimerManager, InputComponent, Instigator, IsActorTickEnabled, Layers, NAME_None, None, OnConstruction, OnEndPlay, Owner, PrimaryActorTick, Role, RootComponent, SetActorEnableCollision, SetActorLocation, SetActorLocationAndRotation, SetActorRotation, SetActorScale3D, SetActorTickEnabled, SetLifeSpan, SetRootComponent, StaticClass, TArray, TEnumAsByte, TObjectPtr, TSet, TSubclassOf, Tags, TakeDamage, TeleportTo, Tick, Transform, Type, UActorComponent, UGameInstance, UObject, UPrimitiveComponent, UWorld
-- `GameFramework/Character.h` : APawn, CanJump, Cast, Character, Crouch, DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam, DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams, FHitResult, FName, FVector, GetCapsuleComponent, GetCharacterMovement, GetMesh, Jump, Landed, LaunchCharacter, Mesh, NAME_None, Pawn, StaticClass, StopJumping, TObjectPtr, UCharacterMovementComponent
-- `GameFramework/CharacterMovementComponent.h` : Acceleration, AirControl, BrakingDecelerationFalling, BrakingDecelerationWalking, BrakingFrictionFactor, DisableMovement, FHitResult, FName, FRotator, FVector, FallingLateralFriction, FindFloor, GravityScale, GroundFriction, HitResult, JumpZVelocity, Launch, MaxAcceleration, MaxWalkSpeed, MovementMode, NAME_None, RequestDirectMove, SetDefaultMovementMode, SetMovementMode, StaticClass, TEnumAsByte, TObjectPtr, UCharacterMovementComponent, UPrimitiveComponent, bBlockingHit, bEnablePhysicsInteraction, bOrientRotationToMovement, bRequestedMoveUseAcceleration, bRunPhysicsWithNoController, bUseRVOAvoidance
-- `GameFramework/Controller.h` : AActor, APawn, Actor, Cast, Character, FName, FRotator, FVector, GetControlRotation, GetPawn, GetPlayerViewPoint, InPawn, IsLocalController, OnPossess, Pawn, Possess, SetControlRotation, StaticClass, TObjectPtr, TWeakObjectPtr
-- `GameFramework/DefaultPawn.h` : APawn, Pawn, StaticClass
-- `GameFramework/GameMode.h` : AGameModeBase, StaticClass
-- `GameFramework/GameModeBase.h` : AActor, AGameModeBase, AHUD, APawn, APlayerController, ASpectatorPawn, DefaultPawnClass, FString, FText, FTransform, HUDClass, Info, Options, Player, PlayerControllerClass, StartPlay, StaticClass, TObjectPtr, TSubclassOf
-- `GameFramework/GameStateBase.h` : Info, StaticClass
-- `GameFramework/GameUserSettings.h` : StaticClass, Type, UObject
-- `GameFramework/HUD.h` : AActor, AHUD, APawn, APlayerController, Actor, GetOwningPlayerController, StaticClass, TObjectPtr
-- `GameFramework/Info.h` : AActor, Actor, StaticClass
-- `GameFramework/MovementComponent.h` : ETeleportType, FHitResult, FQuat, FRotator, FVector, IsFalling, IsMovingOnGround, None, SafeMoveUpdatedComponent, StaticClass, StopMovementImmediately, TObjectPtr, UActorComponent, UPrimitiveComponent, UpdatedComponent, Velocity
-- `GameFramework/Pawn.h` : AActor, APawn, Actor, AddMovementInput, AutoPossessAI, Cast, Controller, EAutoPossessAI, FRotator, FVector, GetControlRotation, GetController, StaticClass, TEnumAsByte, TObjectPtr, TSubclassOf, Type, bUseControllerRotationPitch, bUseControllerRotationRoll, bUseControllerRotationYaw
-- `GameFramework/PawnMovementComponent.h` : APawn, FVector, RequestDirectMove, StaticClass
-- `GameFramework/PlayerController.h` : AActor, AHUD, APawn, APlayerCameraManager, APlayerController, BlendTime, Camera, Controller, DeltaTime, EMouseLockMode, FInputModeGameAndUI, FInputModeGameOnly, FInputModeUIOnly, FKey, FRotator, FString, FVector, FVector2D, GetHUD, GetInputAnalogKeyState, GetInputMouseDelta, GetLocalPlayer, GetViewportSize, InputComponent, IsInputKeyDown, IsPaused, LockAlways, Player, PlayerCameraManager, PlayerTick, SetInputMode, SetLockMouseToViewportBehavior, SetViewTarget, SetWidgetToFocus, SetupInputComponent, StaticClass, TObjectPtr, TSharedPtr, TSubclassOf, ULocalPlayer, bShowMouseCursor
-- `GameFramework/PlayerStart.h` : AActor, Actor, FName, StaticClass
-- `GameFramework/PlayerState.h` : FString, Info, StaticClass
-- `GameFramework/ProjectileMovementComponent.h` : MaxSpeed, StaticClass
-- `GameFramework/SaveGame.h` : StaticClass, UObject
-- `GameFramework/SpectatorPawn.h` : ASpectatorPawn, StaticClass
-- `GameFramework/SpringArmComponent.h` : ECollisionChannel, FName, FRotator, FVector, ProbeChannel, ProbeSize, SocketName, SocketOffset, StaticClass, TEnumAsByte, TargetArmLength, TargetOffset, bDoCollisionTest, bEnableCameraLag, bUsePawnControlRotation
-- `GameFramework/Volume.h` : AActor, Actor, StaticClass
-- `GameFramework/WorldSettings.h` : AGameModeBase, Info, StaticClass, TSubclassOf
+- `Fonts/FontMeasure.h` : FSlateFontInfo, FSlateFontMeasure, FString, FText, FVector2f, GetBaseline, GetMaxCharacterHeight, Measure
+- `Fonts/SlateFontInfo.h` : Black, FCompositeFont, FLinearColor, FName, FSlateFontInfo, FString, HasValidFont, LetterSpacing, NAME_None, OutlineColor, OutlineSettings, OutlineSize, Size, TObjectPtr, TSharedPtr, UObject
+- `Framework/Application/SlateApplication.h` : FDisplayMetrics, FSlateApplication, FVector2D, FVector4, GetCachedDisplayMetrics, GetCurrentTime, GetRenderer, IsActive, IsInitialized, Layout, SetKeyboardFocus, TSharedPtr, TitleSafePaddingSize
+- `GameFramework/Actor.h` : APawn, Actor, ActorHasTag, AddActorWorldOffset, AddTickPrerequisiteActor, BeginPlay, Cast, Children, CustomTimeDilation, DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam, DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams, DamageAmount, DamageCauser, DamageEvent, DeltaSeconds, Destroy, Destroyed, EEndPlayReason, ESpawnActorCollisionHandlingMethod, ETeleportType, EndPlay, EndPlayReason, EventInstigator, FBox, FDamageEvent, FHitResult, FName, FQuat, FRotator, FString, FTransform, FVector, FindComponentByClass, FinishSpawning, ForEachComponent, GetActorBounds, GetActorForwardVector, GetActorLocation, GetActorQuat, GetActorRightVector, GetActorRotation, GetActorScale3D, GetActorTransform, GetComponents, GetGameInstance, GetGameTimeSinceCreation, GetNetMode, GetOverlappingActors, GetOwner, GetRootComponent, GetSimpleCollisionHalfHeight, GetSimpleCollisionRadius, GetVelocity, GetWorld, GetWorldTimerManager, InputComponent, Instigator, IsActorBeingDestroyed, IsActorTickEnabled, Layers, NAME_None, None, OnConstruction, OnEndPlay, Owner, PrimaryActorTick, Role, RootComponent, SetActorEnableCollision, SetActorLocation, SetActorLocationAndRotation, SetActorRotation, SetActorScale3D, SetActorTickEnabled, SetActorTransform, SetLifeSpan, SetRootComponent, StaticClass, TArray, TEnumAsByte, TObjectPtr, TSet, TSubclassOf, Tags, TakeDamage, TeleportTo, Tick, Transform, Type, UActorComponent, UClass, UGameInstance, UObject, UPrimitiveComponent, UWorld, bHidden
+- `GameFramework/Character.h` : APawn, CanJump, Cast, Character, Crouch, DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam, DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams, FHitResult, FName, FVector, GetCapsuleComponent, GetCharacterMovement, GetMesh, Jump, Landed, LaunchCharacter, Mesh, NAME_None, Pawn, StaticClass, StopJumping, TObjectPtr, UCharacterMovementComponent, UClass
+- `GameFramework/CharacterMovementComponent.h` : Acceleration, AirControl, BrakingDecelerationFalling, BrakingDecelerationWalking, BrakingFrictionFactor, DisableMovement, FHitResult, FName, FRotator, FVector, FallingLateralFriction, FindFloor, GravityScale, GroundFriction, HitResult, JumpZVelocity, Launch, MaxAcceleration, MaxWalkSpeed, MovementMode, NAME_None, RequestDirectMove, SetDefaultMovementMode, SetMovementMode, StaticClass, TEnumAsByte, TObjectPtr, UCharacterMovementComponent, UClass, UPrimitiveComponent, bBlockingHit, bEnablePhysicsInteraction, bOrientRotationToMovement, bRequestedMoveUseAcceleration, bRunPhysicsWithNoController, bUseRVOAvoidance
+- `GameFramework/Controller.h` : APawn, Actor, Cast, Character, FName, FRotator, FVector, GetCharacter, GetControlRotation, GetPawn, GetPlayerViewPoint, InPawn, IsLocalController, OnPossess, Pawn, Possess, SetControlRotation, StaticClass, TObjectPtr, TWeakObjectPtr, UClass
+- `GameFramework/DefaultPawn.h` : APawn, Pawn, StaticClass, UClass
+- `GameFramework/GameMode.h` : AGameModeBase, StaticClass, UClass
+- `GameFramework/GameModeBase.h` : AGameModeBase, AHUD, APawn, ASpectatorPawn, DefaultPawnClass, ErrorMessage, FString, FText, FTransform, GetDefaultPawnClassForController_Implementation, HUDClass, InController, Info, InitGame, MapName, NewPlayer, Options, Player, PlayerControllerClass, RestartPlayer, RestartPlayerAtTransform, StartPlay, StaticClass, TObjectPtr, TSubclassOf, UClass
+- `GameFramework/GameStateBase.h` : Info, StaticClass, UClass
+- `GameFramework/GameUserSettings.h` : ApplySettings, EWindowMode, Fullscreen, GetGameUserSettings, LoadSettings, SaveSettings, SetFrameRateLimit, SetFullscreenMode, SetOverallScalabilityLevel, SetResolutionScaleValueEx, SetVSyncEnabled, StaticClass, Type, UClass, UGameUserSettings, UObject, Windowed, WindowedFullscreen
+- `GameFramework/HUD.h` : AHUD, APawn, Actor, Canvas, GetOwningPlayerController, StaticClass, TObjectPtr, UClass
+- `GameFramework/Info.h` : Actor, StaticClass, UClass
+- `GameFramework/MovementComponent.h` : ETeleportType, FHitResult, FQuat, FRotator, FVector, IsFalling, IsMovingOnGround, None, SafeMoveUpdatedComponent, StaticClass, StopMovementImmediately, TObjectPtr, UActorComponent, UClass, UPrimitiveComponent, UpdatedComponent, Velocity
+- `GameFramework/Pawn.h` : APawn, Actor, AddMovementInput, AutoPossessAI, Cast, Controller, EAutoPossessAI, FRotator, FVector, GetControlRotation, GetController, Restart, StaticClass, TEnumAsByte, TObjectPtr, TSubclassOf, Type, UClass, bUseControllerRotationPitch, bUseControllerRotationRoll, bUseControllerRotationYaw
+- `GameFramework/PawnMovementComponent.h` : APawn, FVector, RequestDirectMove, StaticClass, UClass
+- `GameFramework/PlayerController.h` : AHUD, APawn, APlayerCameraManager, BlendTime, Camera, ConsoleCommand, Controller, DeltaTime, EMouseLockMode, FInputModeGameAndUI, FInputModeGameOnly, FInputModeUIOnly, FKey, FRotator, FString, FVector, FVector2D, FlushPressedKeys, GetHUD, GetInputAnalogKeyState, GetInputMouseDelta, GetLocalPlayer, GetViewportSize, InputComponent, IsInputKeyDown, IsPaused, LockAlways, Player, PlayerCameraManager, PlayerTick, ProjectWorldLocationToScreen, SetInputMode, SetLockMouseToViewportBehavior, SetPause, SetViewTarget, SetViewTargetWithBlend, SetWidgetToFocus, SetupInputComponent, StaticClass, TObjectPtr, TSharedPtr, TSubclassOf, UClass, ULocalPlayer, VTBlend_EaseInOut, WasInputKeyJustPressed, bShowMouseCursor
+- `GameFramework/PlayerStart.h` : Actor, FName, StaticClass, UClass
+- `GameFramework/PlayerState.h` : FString, Info, StaticClass, UClass
+- `GameFramework/ProjectileMovementComponent.h` : MaxSpeed, StaticClass, UClass
+- `GameFramework/SaveGame.h` : StaticClass, UClass, UObject
+- `GameFramework/SpectatorPawn.h` : ASpectatorPawn, StaticClass, UClass
+- `GameFramework/SpringArmComponent.h` : ECollisionChannel, FName, FRotator, FVector, ProbeChannel, ProbeSize, SocketName, SocketOffset, StaticClass, TEnumAsByte, TargetArmLength, TargetOffset, UClass, bDoCollisionTest, bEnableCameraLag, bUsePawnControlRotation
+- `GameFramework/Volume.h` : Actor, StaticClass, UClass
+- `GameFramework/WorldSettings.h` : AGameModeBase, Info, StaticClass, TSubclassOf, UClass
 - `HAL/FileManager.h` : Copy, FString, FileExists, IFileManager, MakeDirectory, Move, TArray
-- `HAL/IConsoleManager.h` : ECVF_Default, FString, GetInt, GetString, GetValueOnGameThread, TArray, TAutoConsoleVariable, UWorld
+- `HAL/IConsoleManager.h` : ECVF_Default, FAutoConsoleCommandWithWorldAndArgs, FConsoleCommandWithWorldAndArgsDelegate, FString, GetBool, GetFloat, GetInt, GetString, GetValueOnGameThread, TArray, TAutoConsoleVariable, UWorld
 - `HAL/PlatformFileManager.h` : FileExists
-- `HAL/PlatformMisc.h` : FPlatformMisc, FString, RequestExit
+- `HAL/PlatformMisc.h` : FPlatformMisc, FString, Force, RequestExit
 - `HAL/PlatformTime.h` : FPlatformTime, Seconds
 - `ImageUtils.h` : FImageUtils, FString, ImportFileAsTexture2D
-- `InputAction.h` : EInputActionValueType, FInputActionValue, GetValue, Modifiers, StaticClass, TArray, TObjectPtr, ValueType
+- `InputAction.h` : EInputActionValueType, FInputActionValue, GetValue, Modifiers, StaticClass, TArray, TObjectPtr, UClass, ValueType, bTriggerWhenPaused
 - `InputActionValue.h` : Axis2D, Boolean, EInputActionValueType, FInputActionValue, FVector, FVector2D, KINDA_SMALL_NUMBER
-- `InputCoreTypes.h` : EKeys, Enter, FKey, FName, FString, FText, Gamepad_DPad_Left, Gamepad_DPad_Right, Gamepad_FaceButton_Bottom, Gamepad_FaceButton_Left, Gamepad_FaceButton_Right, Gamepad_FaceButton_Top, Gamepad_Left2D, Gamepad_LeftShoulder, Gamepad_LeftTrigger, Gamepad_LeftX, Gamepad_LeftY, Gamepad_Right2D, Gamepad_RightShoulder, Gamepad_RightTrigger, Gamepad_RightX, Gamepad_Special_Right, GetTypeHash, Insert, IsGamepadKey, IsValid, Left, LeftMouseButton, LeftShift, Mouse2D, NumPadOne, NumPadThree, NumPadTwo, Pause, Right, RightMouseButton, SpaceBar, Three, ToString, Type, Zero
-- `InputMappingContext.h` : FEnhancedActionKeyMapping, FKey, MapKey, StaticClass, TArray
-- `InputModifiers.h` : EInputAxisSwizzle, FVector, Order, StaticClass, Type, UInputModifierNegate, UInputModifierSwizzleAxis, UObject
-- `InputTriggers.h` : Completed, ETriggerEvent, None, Started, StaticClass, Triggered, UObject
-- `Kismet/BlueprintFunctionLibrary.h` : StaticClass, UObject
-- `Kismet/GameplayStatics.h` : AActor, AGameModeBase, APawn, APlayerCameraManager, APlayerController, ApplyDamage, CreateSound2D, ESpawnActorCollisionHandlingMethod, FName, FRotator, FString, FTransform, FVector, FVector2D, GetGameInstance, GetNumPlayerControllers, GetPlayerCameraManager, GetPlayerController, GetPlayerPawn, IsGamePaused, NAME_None, SetGamePaused, SpawnSoundAtLocation, StaticClass, TArray, TSubclassOf, UGameInstance, UGameplayStatics, UInterface, UObject, ZeroRotator
-- `Kismet/KismetMathLibrary.h` : FRotator, FVector
-- `Kismet/KismetSystemLibrary.h` : APlayerController, EQuitPreference, FString, Quit, QuitGame, Type, UKismetSystemLibrary, UObject
-- `Materials/Material.h` : StaticClass
-- `Materials/MaterialInstance.h` : Parent, StaticClass, TObjectPtr
-- `Materials/MaterialInstanceDynamic.h` : Create, FLinearColor, FName, SetScalarParameterValue, SetVectorParameterValue, StaticClass, UObject
-- `Materials/MaterialInterface.h` : GetMaterial, StaticClass, UObject
+- `InputCoreTypes.h` : BackSpace, Down, EKeys, Enter, Escape, FKey, FName, FString, FText, Gamepad_DPad_Down, Gamepad_DPad_Left, Gamepad_DPad_Right, Gamepad_DPad_Up, Gamepad_FaceButton_Bottom, Gamepad_FaceButton_Left, Gamepad_FaceButton_Right, Gamepad_FaceButton_Top, Gamepad_Left2D, Gamepad_LeftShoulder, Gamepad_LeftTrigger, Gamepad_LeftX, Gamepad_LeftY, Gamepad_Right2D, Gamepad_RightShoulder, Gamepad_RightTrigger, Gamepad_RightX, Gamepad_Special_Left, Gamepad_Special_Right, GetTypeHash, Home, Insert, IsGamepadKey, IsValid, Left, LeftMouseButton, LeftShift, Mouse2D, NumPadOne, NumPadThree, NumPadTwo, Pause, Right, RightMouseButton, SpaceBar, Three, ToString, Type, Zero
+- `InputMappingContext.h` : FEnhancedActionKeyMapping, FKey, MapKey, StaticClass, TArray, UClass
+- `InputModifiers.h` : EDeadZoneType, EInputAxisSwizzle, FVector, LowerThreshold, Order, Radial, StaticClass, Type, UClass, UInputModifierDeadZone, UInputModifierNegate, UInputModifierSwizzleAxis, UObject, UpperThreshold
+- `InputTriggers.h` : Completed, ETriggerEvent, None, Started, StaticClass, Triggered, UClass, UObject
+- `Kismet/BlueprintFunctionLibrary.h` : StaticClass, UClass, UObject
+- `Kismet/GameplayStatics.h` : AGameModeBase, APawn, APlayerCameraManager, ApplyDamage, CreateSound2D, ESpawnActorCollisionHandlingMethod, FName, FRotator, FString, FTransform, FVector, FVector2D, GetCurrentLevelName, GetGameInstance, GetNumPlayerControllers, GetPlayerCameraManager, GetPlayerController, GetPlayerPawn, HasOption, IsGamePaused, NAME_None, OpenLevel, ParseOption, SetGamePaused, SpawnSoundAtLocation, StaticClass, TArray, TSubclassOf, UClass, UGameInstance, UGameplayStatics, UInterface, UObject, ZeroRotator
+- `Kismet/KismetMathLibrary.h` : Ease, FRotator, FVector
+- `Kismet/KismetSystemLibrary.h` : EQuitPreference, FString, Quit, QuitGame, Type, UKismetSystemLibrary, UObject
+- `Materials/Material.h` : StaticClass, UClass
+- `Materials/MaterialInstance.h` : Parent, StaticClass, TObjectPtr, UClass
+- `Materials/MaterialInstanceDynamic.h` : Create, FLinearColor, FName, SetScalarParameterValue, SetVectorParameterValue, StaticClass, UClass, UObject
+- `Materials/MaterialInterface.h` : GetMaterial, StaticClass, UClass, UObject
 - `Misc/App.h` : GetCurrentTime
-- `Misc/AutomationTest.h` : AddError, AddInfo, Contains, Disabled, EAutomationTestFlags, EditorContext, Exact, FAutomationTestBase, FColor, FLinearColor, FRotator, FString, FTransform, FVector, IMPLEMENT_SIMPLE_AUTOMATION_TEST, None, Parameters, ProductFilter, RunTest, TArray, TEXT, TObjectPtr, TSharedPtr, TestEqual, TestFalse, TestNotNull, TestTrue, UE_KINDA_SMALL_NUMBER
+- `Misc/AutomationTest.h` : AddError, AddInfo, Contains, Disabled, EAutomationTestFlags, EditorContext, Exact, FAutomationTestBase, FColor, FLinearColor, FRotator, FString, FTransform, FVector, IMPLEMENT_SIMPLE_AUTOMATION_TEST, InName, None, Parameters, ProductFilter, RunTest, TArray, TEXT, TObjectPtr, TSharedPtr, TestEqual, TestFalse, TestNotNull, TestTrue, UE_KINDA_SMALL_NUMBER
 - `Misc/CommandLine.h` : FCommandLine, IsInitialized
-- `Misc/ConfigCacheIni.h` : FString, GConfig, GEngineIni, GetInt, GetString, TArray, extern
+- `Misc/ConfigCacheIni.h` : FString, Flush, GConfig, GEngineIni, GGameUserSettingsIni, GetBool, GetFloat, GetInt, GetString, SetBool, SetFloat, SetInt, SetString, TArray, extern
 - `Misc/DateTime.h` : FDateTime, FString, GetTicks, ToString
 - `Misc/FileHelper.h` : EEncodingOptions, FFileHelper, FString, ForceUTF8WithoutBOM, IFileManager, LoadFileToString, None, SaveStringToFile, TArray
 - `Misc/PackageName.h` : DoesPackageExist, FPackageName, FString, ObjectPathToPackageName
 - `Misc/Parse.h` : Bool, FName, FParse, FString, Param, Value
 - `Misc/Paths.h` : Combine, ConvertRelativePathToFull, FPaths, FString, FileExists, GetBaseFilename, GetCleanFilename, GetPath, NormalizeDirectoryName, ProjectDir, ProjectSavedDir
 - `Modules/ModuleManager.h` : FDefaultGameModuleImpl, FName, IMPLEMENT_PRIMARY_GAME_MODULE
-- `NavMesh/NavMeshBoundsVolume.h` : StaticClass
-- `NavMesh/RecastNavMesh.h` : StaticClass
-- `NavModifierComponent.h` : StaticClass, UActorComponent
-- `Navigation/PathFollowingComponent.h` : Blocked, EPathFollowingRequestResult, Failed, GetPath, Idle, Moving, StaticClass, Type, UActorComponent, UPathFollowingComponent, Waiting
-- `NavigationData.h` : AActor, Actor, FVector, GetLength, IsPartial, IsValid, Location, StaticClass, TArray, TSharedPtr
-- `NavigationInvokerComponent.h` : SetGenerationRadii, StaticClass, UActorComponent
-- `NavigationPath.h` : FVector, IsPartial, IsValid, StaticClass, TArray, UNavigationPath, UObject
-- `NavigationSystem.h` : AActor, Build, FVector, FindPathToLocationSynchronously, GetCurrent, GetDefaultNavDataInstance, IsNavigationBuildInProgress, StaticClass, TSubclassOf, UNavigationPath, UNavigationSystemV1, UObject, UWorld
+- `NavMesh/NavMeshBoundsVolume.h` : StaticClass, UClass
+- `NavMesh/RecastNavMesh.h` : StaticClass, UClass
+- `NavModifierComponent.h` : StaticClass, UActorComponent, UClass
+- `Navigation/PathFollowingComponent.h` : Blocked, EPathFollowingRequestResult, Failed, GetPath, Idle, Moving, StaticClass, Type, UActorComponent, UClass, UPathFollowingComponent, Waiting
+- `NavigationData.h` : Actor, FVector, GetLength, IsPartial, IsValid, Location, StaticClass, TArray, TSharedPtr, UClass
+- `NavigationInvokerComponent.h` : SetGenerationRadii, StaticClass, UActorComponent, UClass
+- `NavigationPath.h` : FVector, IsPartial, IsValid, StaticClass, TArray, UClass, UNavigationPath, UObject
+- `NavigationSystem.h` : Build, FVector, FindPathToLocationSynchronously, GetCurrent, GetDefaultNavDataInstance, IsNavigationBuildInProgress, StaticClass, TSubclassOf, UClass, UNavigationPath, UNavigationSystemV1, UObject, UWorld
 - `NiagaraComponent.h` : BestSlayer, Build
 - `NiagaraFunctionLibrary.h` : BestSlayer, Build
-- `ProceduralMeshComponent.h` : AddCollisionConvexMesh, ClearAllMeshSections, ClearCollisionConvexMeshes, Color, CreateMeshSection, FBox, FColor, FLinearColor, FProcMeshTangent, FVector, FVector2D, GetNumSections, GetProcMeshSection, Normal, Position, ProcVertexBuffer, StaticClass, TArray, Tangent, UMeshComponent, UpdateMeshSection, bUseAsyncCooking, bUseComplexAsSimpleCollision
+- `ProceduralMeshComponent.h` : AddCollisionConvexMesh, ClearAllMeshSections, ClearCollisionConvexMeshes, Color, CreateMeshSection, CreateMeshSection_LinearColor, FBox, FColor, FLinearColor, FProcMeshTangent, FVector, FVector2D, GetNumSections, GetProcMeshSection, Normal, Position, ProcVertexBuffer, StaticClass, TArray, Tangent, UClass, UMeshComponent, UpdateMeshSection, bUseAsyncCooking, bUseComplexAsSimpleCollision
 - `Rendering/DrawElements.h` : Color, ESlateDrawEffect, FLinearColor, FPaintGeometry, FSlateBrush, FSlateDrawElement, FSlateFontInfo, FSlateGradientStop, FSlateResourceHandle, FSlateVertex, FSlateWindowElementList, FString, FText, FVector2D, FVector2f, FVector4f, MakeBox, MakeCustomVerts, MakeGradient, MakeLines, MakeText, None, Position, SlateIndex, TArray, White
 - `Rendering/SlateRenderer.h` : FSlateBrush, FSlateFontMeasure, FSlateResourceHandle, FVector2f, GetFontMeasureService, GetResourceHandle, TSharedRef
 - `Serialization/JsonReader.h` : Create, FString, GetErrorMessage, TJsonReader, TJsonReaderFactory, TSharedRef
 - `Serialization/JsonSerializer.h` : Deserialize, FJsonSerializer, Serialize, TArray, TJsonReader, TJsonWriter, TSharedPtr, TSharedRef
 - `Serialization/JsonWriter.h` : Close, Create, FString, TJsonWriter, TJsonWriterFactory, TSharedRef
-- `ShimCore/Containers.h` : AddDefaulted_GetRef, AddUnique, Append, Array, Contains, ContainsByPredicate, Count, CreateIterator, Default, EAllowShrinking, Emplace, Emplace_GetRef, Empty, FilterByPredicate, Find, FindByPredicate, FindChecked, FindOrAdd, FindRef, From, GetData, GetKeys, GetTypeHash, GetValue, HeapPop, HeapPush, Index, IndexOfByPredicate, Init, Insert, Intersect, IsEmpty, IsUnique, IsValid, IsValidIndex, Last, MakeShared, MakeUnique, Object, Push, Release, Remove, RemoveAll, RemoveAndCopyValue, RemoveAt, RemoveAtSwap, RemoveCurrent, Reserve, Reset, SetNum, SetNumZeroed, Slice, Sort, Swap, TArray, TFunction, TFunctionRef, TMap, TPair, TSet, TSharedPtr, TSharedRef, TUniquePtr, ToSharedRef, Type, Types, Value, begin, initializer_list, size_t
-- `ShimCore/Delegates.h` : AddDynamic, AddLambda, AddUObject, AddUniqueDynamic, Broadcast, Clear, CreateUObject, DECLARE_DYNAMIC_MULTICAST_DELEGATE, DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam, DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams, DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams, DECLARE_MULTICAST_DELEGATE_OneParam, DECLARE_MULTICAST_DELEGATE_ThreeParams, DECLARE_MULTICAST_DELEGATE_TwoParams, FDelegate, FDelegateHandle, FName, GetTypeHash, IsBound, IsValid, Remove, RemoveAll, RemoveDynamic, Reset, Text, UObject
+- `ShimCore/Containers.h` : AddDefaulted_GetRef, AddUnique, Align, Append, Array, Contains, ContainsByPredicate, Count, CreateIterator, Default, EAllowShrinking, Emplace, Emplace_GetRef, Empty, FilterByPredicate, Find, FindByPredicate, FindChecked, FindOrAdd, FindRef, From, GetData, GetKeys, GetTypeHash, GetValue, HeapPop, HeapPush, Index, IndexOfByKey, IndexOfByPredicate, Init, Insert, Intersect, IsEmpty, IsUnique, IsValid, IsValidIndex, Last, MakeShared, MakeUnique, Object, Push, Release, Remove, RemoveAll, RemoveAndCopyValue, RemoveAt, RemoveAtSwap, RemoveCurrent, Reserve, Reset, SetNum, SetNumZeroed, Shrink, Slice, Sort, Swap, TArray, TFunction, TFunctionRef, TMap, TPair, TSet, TSharedPtr, TSharedRef, TUniquePtr, ToSharedRef, Type, Types, Value, begin, initializer_list, size_t
+- `ShimCore/Delegates.h` : AddDynamic, AddLambda, AddUObject, AddUniqueDynamic, AddWeakLambda, Broadcast, Clear, CreateStatic, CreateUObject, DECLARE_DYNAMIC_MULTICAST_DELEGATE, DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam, DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams, DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams, DECLARE_MULTICAST_DELEGATE_FourParams, DECLARE_MULTICAST_DELEGATE_OneParam, DECLARE_MULTICAST_DELEGATE_ThreeParams, DECLARE_MULTICAST_DELEGATE_TwoParams, FDelegate, FDelegateHandle, FName, GetTypeHash, IsBound, IsValid, Remove, RemoveAll, RemoveDynamic, Reset, Text, UObject
 - `ShimCore/Log.h` : DECLARE_LOG_CATEGORY_EXTERN, DEFINE_LOG_CATEGORY, Display, Error, FName, FString, Printf, Text, Type, UE_LOG, Verbose, Warning, extern
-- `ShimCore/Math.h` : Acos, AngleRad, Asin, Atan, Atan2, Axis, Black, Blend, BlendWith, BuildAABB, CeilToInt, Center, Clamp, ComponentMax, Cross, CrossProduct, Cube, DegreesToRadians, Dist, Dist2D, DistSquared, DistSquared2D, Distance, DotProduct, DownVector, EAxis, Equals, FBox, FBox2f, FColor, FLinearColor, FMath, FName, FQuat, FRand, FRandRange, FRandomStream, FRotationMatrix, FRotator, FString, FTransform, FVector, FVector2D, FVector2f, FVector4f, FindBestAxisVectors, FindBetweenNormals, FindDeltaAngleDegrees, FloorToInt, Fmod, ForwardVector, Frac, FromHex, FromSRGBColor, GetAbs, GetBox, GetCenter, GetClampedToMaxSize, GetCurrentSeed, GetLocation, GetMin, GetNormalized, GetRotation, GetSafeNormal, GetSafeNormal2D, GetScaledAxis, GetSize, GetTypeHash, GetUnitAxis, Identity, Initialize, Intersect, Inverse, InverseTransformPosition, InverseTransformVectorNoScale, IsInsideOrOn, IsNearlyEqual, IsNearlyZero, IsValid, KINDA_SMALL_NUMBER, Length, Lerp, LerpUsingHSV, Make, MakeFromHSV8, MakeFromYZ, MakeFromZ, Max3, Min3, None, Normalize, NormalizeAxis, OneVector, Origin, Pitch, PointDistToSegment, Quaternion, RInterpTo, RadiansToDegrees, RandHelper, RandRange, Reset, Roll, RotateVector, Rotation, Rotator, RoundToDouble, RoundToFloat, RoundToInt, SetRotation, Sign, Size, Size2D, SizeSquared, SizeSquared2D, Sqrt, Square, TArray, Text, ToFColor, ToFColorSRGB, ToHex, ToString, TransformPosition, TransformVectorNoScale, Type, UE_DOUBLE_PI, UE_HALF_PI, UE_KINDA_SMALL_NUMBER, UE_PI, UE_SMALL_NUMBER, UE_SQRT_2, UE_TWO_PI, UnwindDegrees, UpVector, VInterpConstantTo, Vector, White, WithAlpha, Wrap, Zero, ZeroRotator, ZeroVector, is_integral_v
-- `ShimCore/Object.h` : AddToRoot, Cast, CreateDefaultSubobject, FName, FString, FText, From, GENERATED_BODY, GetClass, GetDefault, GetDefaultObject, GetName, GetNameSafe, GetTypeHash, GetUniqueID, GetWorld, ImplementsInterface, IsValid, LOAD_NoWarn, LOAD_Quiet, LoadConfig, LoadObject, MakeUniqueObjectName, NAME_None, NewObject, ObjectFlags, RETURN_QUICK_DECLARE_CYCLE_STAT, RF_Transient, RemoveFromRoot, Reset, STATGROUP_Tickables, Serialize, StaticClass, TArray, TObjectPtr, TStatId, TStructOpsTypeTraitsBase2, TSubclassOf, TWeakObjectPtr, ToString, UCLASS, UENUM, UFUNCTION, UINTERFACE, UInterface, UObject, UPROPERTY, USTRUCT, UWorld, WithCopy
-- `ShimCore/Text.h` : ANSI_TO_TCHAR, Append, AsNumber, CaseSensitive, Contains, Count, Default, EAllowShrinking, ESearchCase, Empty, EndsWith, Equals, FChar, FName, FString, FText, Find, Format, FromInt, FromString, GetData, GetNumber, GetTypeHash, INDEX_NONE, IsEmpty, IsHexDigit, IsNone, IsValid, IsValidIndex, Join, Kind, Kinds, LOCTEXT, Left, Length, LexicalLess, MAX_int32, NAME_None, ParseIntoArray, ParseIntoArrayLines, ParseIntoArrayWS, Printf, RemoveAt, Replace, Reserve, Reset, Right, RightChop, RightChopInline, Split, StartsWith, TArray, TMap, TSharedPtr, ToLower, ToString, ToUpper, TrimStartAndEnd, TrimStartAndEndInline, Type, begin, is_integral_v, size_t
-- `ShimCore/Types.h` : BESTSLAYER_API, Forward, GetTypeHash, GetValue, HashCombine, INDEX_NONE, IsValid, Lowest, MAX_int32, MoveTemp, Swap, TEXT, TEnumAsByte, TNumericLimits, UE_ARRAY_COUNT, Value, WITH_DEV_AUTOMATION_TESTS, cmath, cstddef, initializer_list, size_t, static_cast, type_traits
+- `ShimCore/Math.h` : Acos, AngleRad, Asin, Atan, Atan2, Axis, Black, Blend, BlendWith, BuildAABB, CeilToInt, Center, Clamp, ComponentMax, Cross, CrossProduct, Cube, DegreesToRadians, Dist, Dist2D, DistSquared, DistSquared2D, Distance, DotProduct, DownVector, EAxis, Equals, FBox, FBox2f, FColor, FInterpConstantTo, FInterpTo, FLinearColor, FMath, FName, FQuat, FRand, FRandRange, FRandomStream, FRotationMatrix, FRotator, FString, FTransform, FVector, FVector2D, FVector2f, FVector4, FVector4f, FindBestAxisVectors, FindBetweenNormals, FindDeltaAngleDegrees, FloorToDouble, FloorToInt, Fmod, ForwardVector, Frac, FromHex, FromSRGBColor, GetAbs, GetBox, GetCenter, GetClampedToMaxSize, GetCurrentSeed, GetLocation, GetMin, GetNormalized, GetRotation, GetSafeNormal, GetSafeNormal2D, GetScaledAxis, GetSize, GetTypeHash, GetUnitAxis, Identity, Initialize, InterpEaseOut, Intersect, Inverse, InverseTransformPosition, InverseTransformVectorNoScale, IsInsideOrOn, IsNearlyEqual, IsNearlyZero, IsValid, KINDA_SMALL_NUMBER, Length, Lerp, LerpUsingHSV, Log2, Make, MakeFromHSV8, MakeFromYZ, MakeFromZ, Max3, Min3, None, Normalize, NormalizeAxis, OneVector, Origin, Pitch, PointDistToSegment, Quaternion, RInterpTo, RadiansToDegrees, RandHelper, RandRange, Reset, RightVector, Roll, RotateVector, Rotation, Rotator, RoundToDouble, RoundToFloat, RoundToInt, SetRotation, Sign, Size, Size2D, SizeSquared, SizeSquared2D, SmoothStep, Sqrt, Square, TArray, Text, ToFColor, ToFColorSRGB, ToHex, ToString, TransformPosition, TransformVectorNoScale, Type, UE_DOUBLE_PI, UE_DOUBLE_TWO_PI, UE_HALF_PI, UE_KINDA_SMALL_NUMBER, UE_PI, UE_SMALL_NUMBER, UE_SQRT_2, UE_TWO_PI, UnwindDegrees, UpVector, VInterpConstantTo, Vector, White, WithAlpha, Wrap, Zero, ZeroRotator, ZeroVector, is_integral_v
+- `ShimCore/Object.h` : AddToRoot, Cast, CastChecked, CreateDefaultSubobject, FName, FString, FText, FindObject, From, GENERATED_BODY, GetClass, GetDefault, GetDefaultObject, GetName, GetNameSafe, GetTypeHash, GetUniqueID, GetWorld, ImplementsInterface, IsChildOf, IsValid, LOAD_NoWarn, LOAD_Quiet, LoadConfig, LoadObject, MakeUniqueObjectName, NAME_None, NewObject, ObjectFlags, RETURN_QUICK_DECLARE_CYCLE_STAT, RF_Transient, RemoveFromRoot, Reset, STATGROUP_Tickables, Serialize, StaticClass, TArray, TObjectPtr, TStatId, TStructOpsTypeTraitsBase2, TSubclassOf, TWeakObjectPtr, ToString, UCLASS, UClass, UENUM, UFUNCTION, UINTERFACE, UInterface, UObject, UPROPERTY, USTRUCT, UWorld, WithCopy
+- `ShimCore/Text.h` : ANSI_TO_TCHAR, Append, AppendChar, AsNumber, Atoi, CaseSensitive, Contains, Count, Default, EAllowShrinking, ESearchCase, Empty, EndsWith, Equals, FCString, FChar, FName, FString, FText, Find, Format, FromInt, FromString, GetData, GetNumber, GetTypeHash, INDEX_NONE, IsEmpty, IsHexDigit, IsNone, IsValid, IsValidIndex, Join, Kind, Kinds, LOCTEXT, Left, Length, LexicalLess, MAX_int32, NAME_None, ParseIntoArray, ParseIntoArrayLines, ParseIntoArrayWS, Printf, RemoveAt, Replace, Reserve, Reset, Right, RightChop, RightChopInline, Split, StartsWith, TArray, TMap, TSharedPtr, ToLower, ToString, ToUpper, TrimStartAndEnd, TrimStartAndEndInline, Type, begin, is_integral_v, size_t
+- `ShimCore/Types.h` : BESTSLAYER_API, Forward, GetTypeHash, GetValue, HashCombine, INDEX_NONE, IsValid, Lowest, MAX_int32, MoveTemp, Swap, TEXT, TEnumAsByte, TNumericLimits, UE_ARRAY_COUNT, Value, WITH_DEV_AUTOMATION_TESTS, cmath, cstddef, initializer_list, long, size_t, static_cast, type_traits, unsigned, utility
 - `ShimPCH.h` : Actor, Paths, World
-- `SlateCore.h` : AbsoluteToLocal, Both, Bottom, Color, Disabled, DrawAs, ESlateBrushDrawType, ESlateDrawEffect, ESlateVertexRounding, FAnalogInputEvent, FColor, FGeometry, FKey, FKeyEvent, FLinearColor, FPaintArgs, FPaintGeometry, FPointerEvent, FReply, FSlateBrush, FSlateLayoutTransform, FSlateRect, FSlateRenderTransform, FSlateResourceHandle, FSlateShaderResourceProxy, FSlateVertex, FSlateWindowElementList, FVector2D, FVector2f, FVector4f, FWidgetStyle, GetAccumulatedLayoutTransform, GetAccumulatedRenderTransform, GetAnalogValue, GetColorAndOpacityTint, GetCurrentTime, GetCursorDelta, GetEffectingButton, GetKey, GetLocalSize, GetResourceProxy, GetScale, GetScreenSpacePosition, GetSize, Handled, Image, ImageSize, IsValid, Left, Make, Margin, None, Orient_Horizontal, Orient_Vertical, Position, Right, Scale, SetResourceObject, Size, SlateIndex, TEnumAsByte, TSharedRef, ToPaintGeometry, Type, UObject, Unhandled
-- `Sound/SoundAttenuation.h` : Attenuation, StaticClass, UObject, bAttenuate, bSpatialize
-- `Sound/SoundBase.h` : Disabled, Duration, EVirtualizationMode, GetDuration, PlayWhenSilent, Priority, StaticClass, TObjectPtr, UObject, VirtualizationMode
-- `Sound/SoundClass.h` : StaticClass, UObject
-- `Sound/SoundConcurrency.h` : StaticClass, UObject
-- `Sound/SoundCue.h` : Sound, StaticClass
-- `Sound/SoundMix.h` : StaticClass, UObject
-- `Sound/SoundWave.h` : Sound, StaticClass, USoundWave, bLooping
+- `SlateCore.h` : AbsoluteToLocal, Both, Bottom, Color, Disabled, DrawAs, ESlateBrushDrawType, ESlateDrawEffect, ESlateVertexRounding, FAnalogInputEvent, FColor, FGeometry, FKey, FKeyEvent, FLinearColor, FPaintArgs, FPaintGeometry, FPointerEvent, FReply, FSlateBrush, FSlateLayoutTransform, FSlateRect, FSlateRenderTransform, FSlateResourceHandle, FSlateShaderResourceProxy, FSlateVertex, FSlateWindowElementList, FVector2D, FVector2f, FVector4f, FWidgetStyle, GetAccumulatedLayoutTransform, GetAccumulatedRenderTransform, GetAnalogValue, GetCharacter, GetColorAndOpacityTint, GetCurrentTime, GetCursorDelta, GetEffectingButton, GetKey, GetLocalSize, GetResourceProxy, GetScale, GetScreenSpacePosition, GetSize, GetWheelDelta, Handled, Image, ImageSize, IsRepeat, IsValid, Left, Make, Margin, None, Orient_Horizontal, Orient_Vertical, Position, Right, Scale, SetResourceObject, Size, SlateIndex, TEnumAsByte, TSharedRef, ToPaintGeometry, Type, UObject, Unhandled, Vertical
+- `Sound/SoundAttenuation.h` : Attenuation, StaticClass, UClass, UObject, bAttenuate, bSpatialize
+- `Sound/SoundBase.h` : Disabled, Duration, EVirtualizationMode, GetDuration, PlayWhenSilent, Priority, Restart, StaticClass, TObjectPtr, UClass, UObject, VirtualizationMode
+- `Sound/SoundClass.h` : StaticClass, UClass, UObject
+- `Sound/SoundConcurrency.h` : StaticClass, UClass, UObject
+- `Sound/SoundCue.h` : Sound, StaticClass, UClass
+- `Sound/SoundMix.h` : StaticClass, UClass, UObject
+- `Sound/SoundWave.h` : Sound, StaticClass, UClass, USoundWave, bLooping
 - `Styling/AppStyle.h` : FName, FSlateBrush, GetBrush
 - `Styling/CoreStyle.h` : FCoreStyle, FName, FSlateBrush, FSlateFontInfo, GetBrush, GetDefaultFontStyle
-- `Subsystems/EngineSubsystem.h` : StaticClass
-- `Subsystems/GameInstanceSubsystem.h` : GetGameInstance, StaticClass, UGameInstance, UGameInstanceSubsystem
-- `Subsystems/LocalPlayerSubsystem.h` : StaticClass
-- `Subsystems/Subsystem.h` : Collection, Deinitialize, FSubsystemCollectionBase, Initialize, Outer, StaticClass, TSubclassOf, UObject
-- `Subsystems/WorldSubsystem.h` : Collection, Deinitialize, DeltaTime, DoesSupportWorldType, EWorldType, FSubsystemCollectionBase, GetStatId, GetWorld, InWorld, Initialize, IsInitialized, OnWorldBeginPlay, StaticClass, TStatId, Tick, Type, UTickableWorldSubsystem, UWorld, WorldType
+- `Subsystems/EngineSubsystem.h` : StaticClass, UClass
+- `Subsystems/GameInstanceSubsystem.h` : GetGameInstance, StaticClass, UClass, UGameInstance, UGameInstanceSubsystem
+- `Subsystems/LocalPlayerSubsystem.h` : StaticClass, UClass
+- `Subsystems/Subsystem.h` : Collection, Deinitialize, FSubsystemCollectionBase, Initialize, Outer, StaticClass, TSubclassOf, UClass, UObject
+- `Subsystems/WorldSubsystem.h` : Collection, Deinitialize, DeltaTime, DoesSupportWorldType, EWorldType, FSubsystemCollectionBase, GetStatId, GetWorld, InWorld, Initialize, IsInitialized, OnWorldBeginPlay, StaticClass, TStatId, Tick, Type, UClass, UTickableWorldSubsystem, UWorld, WorldType
 - `Textures/SlateShaderResource.h` : FSlateShaderResourceProxy, FVector2f, Resource, SizeUV, StartUV
 - `Tickable.h` : Always, DeltaTime, GetStatId, IsTickableWhenPaused, TStatId, Tick, UWorld
 - `TimerManager.h` : ClearTimer, FTimerHandle, SetTimer, SetTimerForNextTick, TFunction

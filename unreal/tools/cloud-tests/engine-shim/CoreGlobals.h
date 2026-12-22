@@ -1,4 +1,4 @@
 // Faux en-tête Unreal (vérification au cloud) : voir README.md
 #pragma once
 #include "CoreMinimal.h"
-extern uint64 GFrameCounter;
+#include "EngineGlobals.h"
