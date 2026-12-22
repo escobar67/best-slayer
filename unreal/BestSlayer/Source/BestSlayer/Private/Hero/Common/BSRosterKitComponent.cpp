@@ -834,8 +834,10 @@ float UBSRosterKitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 			Shake.Add(R.Trauma);
 		}
 	}
+	const int32 ResetBefore = ResetCount;
 	KitFlushEvents();
-	if (R.Taken > 0 || R.bReadDodge)
+	// Réapparue pendant la diffusion (mort suivie d'un retour immédiat) : ce coup appartient à la vie d'avant
+	if (ResetCount == ResetBefore && (R.Taken > 0 || R.bReadDodge))
 	{
 		FBSHeroHurtInfo Info;
 		Info.Taken = R.Taken;

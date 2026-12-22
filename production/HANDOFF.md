@@ -4720,3 +4720,13 @@
 - Sons : `UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/import_audio.py" -unattended -stdout` (→ `/Game/BestSlayer/Audio/{sfx,music}`, boucles et lecture silencieuse réglées à l'import, rapport `Saved/import-audio.json`).
 - Tests : cloud 96/96 (module `audio`, 17 tests `BestSlayer.Audio.*`). Moteur (`BSAudioSubsystem`, `BSAudioDataLoader`) NON compilé : compilation PC par le fil mini-version.
 - Reste : écoute en jeu sur le PC, `Data/` à embarquer au packaging, réglages de volume du joueur (CA-01), réverbération d'arène, compresseur, boucles de présence des boss, musique privée (`_local`). Écarts GDD ↔ code listés dans le README d'Audio/.
+
+## 2026-12-22 — Unreal : Sévère et socle commun des héros (branche claude/project-thread-kamcbt → claude/project-thread-4xk2a2, PR brouillon)
+
+- Fait : kit complet de Sévère en logique pure 60 Hz (`Hero/Severe/BSSevereConfig`, `BSSevereCrescents`, `BSSevereKit`), composant moteur `UBSSevereKitComponent` et personnage `ABSSevereCharacter`. Valeurs lues dans `assets/data/*.json`. Clips et événements déclarés (`OnSevereEvent`), rien dans Presentation/ ni Animation/.
+- Socle `Hero/Common/` : `BSHeroBody`, `BSHeroWorld`, `BSKitBolts`, et `UBSRosterKitComponent` (monde réel, 60 Hz, impacts, gel, secousse) réutilisable par Demain-9 et Brèche.
+- Tests : `bash unreal/tools/cloud-tests/run.sh severe` (32), tout : 187/187. Code moteur vérifié en syntaxe avec des en-têtes factices, NON compilé par UHT/MSVC : compilation PC à faire.
+- Écart à connaître (identique dans Godot) : les croissants ratent une cible immobile droit devant entre 2,4 et 5,2 m environ. Choix de design à trancher par Juan David.
+- Reste : caméra, entrées et modèle 3D, choix du héros, VFX et sons, objets génériques, PvP et réseau.
+- Relecture AAA (agent neuf) : 7,5/10, puis 8,7/10 après corrections. Reste sous AAA : aucune preuve en moteur (jouer contre un mur, à 30, 60 et 144 images/s) ; tests Unreal écrits mais pas lancés (`BestSlayer.Severe.World.*`).
+- Pour qui branche la suite : `RespawnHero(position, invulnérabilité, part de PV)`, `GetHoverHeightCm()` à appliquer au maillage, `OnHeroHurtBP` porte aussi les sons « hurt » et « esquive_lue ».

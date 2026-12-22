@@ -63,6 +63,7 @@ FVector UBSSevereKitComponent::KitTick(const FTickInput& In)
 
 void UBSSevereKitComponent::KitRespawn(float InvulnerabilitySeconds, float HealthRatio)
 {
+	Kit.ClearEvents(); // les sons et gestes d'avant la réapparition ne se jouent pas à la nouvelle place
 	Kit.Respawn(InvulnerabilitySeconds, HealthRatio);
 	PlaceKit();
 }
@@ -276,7 +277,7 @@ void UBSSevereKitComponent::GetBolts(TArray<FBSSevereBoltView>& OutViews) const
 
 bool UBSSevereKitComponent::AddStatModifier(const FString& Stat, EBSStatLayer Layer, float Value, const FString& SourceName)
 {
-	const bool bKnown = Kit.GetStats().Has(Stat);
+	const bool bKnown = Kit.GetStats().CanModify(Stat, SourceName);
 	RunOrDefer([this, Stat, Layer, Value, SourceName]()
 	{
 		Kit.GetStats().AddModifier(Stat, Layer, Value, SourceName);
