@@ -1390,7 +1390,7 @@ int32 UBSMatchHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 	}
 	if (D->IsOver() && ABSMatchGameMode::MenusInCharge(this))
 	{
-		return Layer; // l'écran de fin du jeu prend la suite
+		return PaintBossShow(AllottedGeometry, OutDrawElements, Layer, S); // éclat du coup de grâce seul : l'écran de fin du jeu prend la suite
 	}
 	if (D->IsOver())
 	{
