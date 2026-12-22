@@ -825,6 +825,10 @@ float UBSRosterKitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	Incoming.bSoft = Packet.bSoft;
 	Incoming.SourceId = Source ? static_cast<uint64>(Source->GetUniqueID()) : 0;
 	Incoming.bFromProjectile = Packet.Tag == FName(TEXT("projectile"));
+	if (Source)
+	{
+		KnownTargets.Add(Incoming.SourceId, Source); // les épines visent cet ennemi, même si aucune requête ne l'a encore vu
+	}
 	// Un modificateur (épines, onde) peut frapper ici : la riposte ou la réapparition qu'il provoque attend la fin du tick
 	bInKitTick = true;
 	const FBSHeroHurtResult R = KitReceiveHit(Incoming);
@@ -839,8 +843,16 @@ float UBSRosterKitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	}
 	const int32 ResetBefore = ResetCount;
 	KitFlushEvents();
+	if (ResetCount == ResetBefore && R.bDeathPrevented)
+	{
+		OnHeroDeathPreventedBP.Broadcast();
+	}
+	else if (ResetCount == ResetBefore && R.bLanded && R.Damage < static_cast<float>(R.AfterArmor))
+	{
+		OnHeroHitAbsorbedBP.Broadcast(static_cast<float>(R.AfterArmor) - R.Damage, R.Damage);
+	}
 	// Réapparue pendant la diffusion (mort suivie d'un retour immédiat) : ce coup appartient à la vie d'avant
-	if (ResetCount == ResetBefore && (R.bLanded || R.bReadDodge))
+	if (ResetCount == ResetBefore && !R.bDeathPrevented && (R.bLanded || R.bReadDodge))
 	{
 		FBSHeroHurtInfo Info;
 		Info.Taken = R.Taken;
@@ -857,13 +869,13 @@ float UBSRosterKitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.Source = Source;
 		OnHeroHurtBP.Broadcast(Info);
 	}
-	return R.Damage;
+	return static_cast<float>(R.AfterArmor);
 }
 
 bool UBSRosterKitComponent::AddHurtHook(IBSHeroHurtHook* Hook, int32 Order)
 {
 	FBSHeroBody* Body = KitMutableBody();
-	if (!Body)
+	if (!Body || !Hook)
 	{
 		return false;
 	}

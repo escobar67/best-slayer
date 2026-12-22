@@ -41,6 +41,9 @@ struct BESTSLAYER_API FBSRosterHitInfo
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnRosterHitBP, const FBSRosterHitInfo&, Hit);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FBSOnRosterRespawnedBP);
+/** Absorbed = dégâts pris par un bouclier ou une réduction ; Passed = dégâts qui ont atteint les PV. */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSOnRosterHitAbsorbedBP, float, Absorbed, float, Passed);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FBSOnRosterDeathPreventedBP);
 
 /** Seconde fonction de tick, en fin d'image : pose les corps figés par le gel après le déplacement des capsules. */
 USTRUCT()
@@ -117,12 +120,13 @@ public:
 	/** Tangage visé (degrés, positif = vers le haut). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Roster") void SetAimPitch(float PitchDeg) { AimPitch = PitchDeg; }
 
-	/** Coup d'un ennemi (IBSHeroDamageable du personnage) ; renvoie les dégâts passés (0 si un bouclier a tout pris). */
+	/** Coup d'un ennemi (IBSHeroDamageable du personnage) ; renvoie les dégâts après l'armure, bouclier ou
+	 *  non (`Combat.apply` de Godot) : un coup tout absorbé reste un coup qui touche (orbe, bond, crochet). 0 = esquivé. */
 	float ReceiveEnemyHit(const FBSEnemyHitPacket& Packet);
 
 	/**
 	 * Modificateur de coup reçu (objet, carte, augment : IBSHeroHurtHook), gardé après une réapparition. À retirer avant sa
-	 * destruction. Pendant une étape, un coup d'ennemi ou une réapparition attend la fin du tick. Faux si le héros n'en
+	 * destruction, et le composant doit encore exister à ce moment-là. Pendant une étape, un coup d'ennemi ou une réapparition attend la fin du tick. Faux si le héros n'en
 	 * accepte pas.
 	 */
 	bool AddHurtHook(IBSHeroHurtHook* Hook, int32 Order = 0);
@@ -158,6 +162,11 @@ public:
 	/** Coup reçu ou esquive lue : porte aussi les sons « hurt » et « esquive_lue », absents des événements du kit. */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnHeroHurtBP OnHeroHurtBP;
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnHeroDiedBP OnHeroDiedBP;
+	/** Un modificateur a pris une part du coup. OnHeroHurtBP suit, avec Taken = 0 si tout est absorbé : éclair et son « hurt »
+	 *  restent dus, comme dans Godot. */
+	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnRosterHitAbsorbedBP OnHeroHitAbsorbedBP;
+	/** Mort annulée (Second souffle…), à la place de OnHeroHurtBP : Godot ne joue pas la douleur sur ce coup. */
+	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnRosterDeathPreventedBP OnHeroDeathPreventedBP;
 	/** De retour en jeu, déjà placé (animation d'arrivée, caméra, traînes à couper). */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnRosterRespawnedBP OnHeroRespawnedBP;
 
