@@ -270,6 +270,20 @@ void ABSArenaProbeRunner::TickWaitNav(float Dt)
 		{
 			bAllOk = false;   // la navigation n'a jamais couvert toute la cour : échec, même si la suite passe
 			UE_LOG(LogBestSlayer, Error, TEXT("Validation : navigation incomplète après 60 s (%d / %d trajets)"), LastNavReady, LastNavTotal);
+			// Qui troue la navigation au départ du héros (tous les trajets refusés y mènent) : composants proches qui comptent
+			const FBox Near = FBox::BuildAABB(BSArenaSpace::GroundToUnreal(Arena->GetLayout().HeroStart), FVector(200.f, 200.f, 250.f));
+			for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+			{
+				It->ForEachComponent<UPrimitiveComponent>(false, [&Near, &It](const UPrimitiveComponent* C)
+				{
+					if (C->IsRegistered() && C->CanEverAffectNavigation() && C->Bounds.GetBox().Intersect(Near))
+					{
+						UE_LOG(LogBestSlayer, Warning, TEXT("Validation : près du départ, %s.%s (%s) compte pour la navigation, collision %d, boîte %s"),
+							*It->GetName(), *C->GetName(), *C->GetClass()->GetName(), static_cast<int32>(C->GetCollisionEnabled()),
+							*C->Bounds.GetBox().ToString());
+					}
+				});
+			}
 		}
 		StartPhase(EPhase::PlayerRuns);
 	}
