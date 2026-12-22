@@ -1,0 +1,177 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Hero/Common/BSFlatJson.h"
+#include "Progression/BSDropTables.h"
+#include "Progression/BSGameRng.h"
+#include "Progression/BSItemCatalog.h"
+#include "Progression/BSLootOffer.h"
+#include "Progression/BSMutators.h"
+#include "Progression/BSOfferLedger.h"
+#include "Progression/BSStatTools.h"
+#include "Progression/BSWallet.h"
+#include "Progression/BSXpCurve.h"
+#include "UI/BSOfferModels.h"
+
+#include <functional>
+
+/** Toutes les données de la progression, lues une fois dans `assets/data/`. */
+struct BESTSLAYER_API FBSProgressionData
+{
+	FBSItemCatalog Items;
+	FBSOfferTuning Offers;
+	FBSXpCurve Xp;
+	FBSWalletConfig Wallet;
+	FBSDropTables Drops;
+	FBSMutatorCatalog Mutators;
+	/** `stats.json` aplati : catalogue des stats et `item_stat_map`. */
+	FBSFlatJson Stats;
+	/** `arena_waves.json > coop_scale_per_player`. */
+	double CoopScalePerPlayer = 0.6;
+
+	/** Faux (erreurs nommées) si un fichier est incomplet. */
+	bool Load(const FBSFlatJson& LootItems, const FBSFlatJson& Progression, const FBSFlatJson& Currencies,
+		const FBSFlatJson& MutatorsJson, const FBSFlatJson& StatsJson, TArray<FString>& OutErrors);
+};
+
+/** Progression d'un joueur dans la partie. */
+struct BESTSLAYER_API FBSPlayerProgress
+{
+	int32 Slot = 1;
+	FString HeroId;
+	int32 Level = 1;
+	int32 Xp = 0;
+	bool bAlive = true;
+	FBSInventory Inventory;
+	/** Objets pris, dans l'ordre (transformations, reprise). */
+	TArray<FBSItemDef> Picked;
+	/** Effets spéciaux et leur nombre d'exemplaires. */
+	FBSInventory Specials;
+	FBSWallet Wallet;
+	/** Offres complètes de suite sans carte rare. */
+	int32 PityMisses = 0;
+	/** Stats du héros, tenues par son kit ; nullptr tant qu'il n'est pas branché (AttachStats). */
+	FBSHeroStats* Stats = nullptr;
+};
+
+/** Résultat d'un gain de ressources. */
+struct BESTSLAYER_API FBSGrantResult
+{
+	bool bOk = false;
+	TArray<FBSResourceAmount> Surplus;
+	/** XP rendue pour le surplus au plafond. */
+	int32 Xp = 0;
+};
+
+/** Ce que la partie écoute (HUD, sons, objets, réseau). Tous facultatifs. */
+struct BESTSLAYER_API FBSProgressionEvents
+{
+	std::function<void(int32 Slot, int32 Level)> LeveledUp;
+	std::function<void(int32 Slot)> XpChanged;
+	/** Objet pris, ses stats déjà posées : à Items/ d'ajouter effets et transformations. */
+	std::function<void(int32 Slot, const FBSItemDef& Item)> ItemTaken;
+	std::function<void(int32 Slot, const TArray<FBSResourceAmount>& Gains, int32 OverflowXp)> ResourceGained;
+	std::function<void(int32 Slot)> WalletChanged;
+};
+
+/**
+ * Progression d'une partie, côté autorité : XP et niveaux, offres, relances, objets, portefeuille, butin, mutateurs.
+ * Portée des parties « offres » et « économie » de `match_server.gd`, de `hero_progress.gd` et de `hero_items.gd`.
+ * Logique pure : le moteur (UBSProgressionSubsystem) et le déroulé de la partie (Match/) l'appellent.
+ *
+ * Exemple :
+ *   FBSRunProgression Run(Data);
+ *   Run.Begin(Seed, TEXT("tranche"));
+ *   Run.AddPlayer(1, TEXT("severe"));
+ *   Run.AddXp(1, 4);                          // niveau 2 → Events.LeveledUp
+ *   const int32 Offer = Run.OpenOffer(1, false, 2);
+ *   Run.Choose(1, Offer, 0);
+ */
+class BESTSLAYER_API FBSRunProgression
+{
+public:
+	explicit FBSRunProgression(const FBSProgressionData& InData) : Data(&InData) {}
+	/** Les données doivent vivre plus longtemps que la partie. */
+	explicit FBSRunProgression(FBSProgressionData&&) = delete;
+
+	/** Nouvelle partie : tout est remis à zéro. Mode : clé de `count_by_mode` (« complete », « tranche »…) pour les mutateurs. */
+	void Begin(uint64 Seed, const FString& Mode);
+	/** Fin de partie : offres annulées, ressources expirées ; plus aucune demande n'est acceptée. */
+	void End();
+	bool IsRunning() const { return bRunning; }
+
+	FBSProgressionEvents Events;
+	/** Fabrique d'Uniques (Items/). Vide : aucun Unique n'est proposé. */
+	FBSUniqueMaker MakeUnique;
+	FBSRngStreams Rng;
+
+	const FBSProgressionData& GetData() const { return *Data; }
+	const FBSMutatorSet& Mutators() const { return ActiveMutators; }
+	/** Remplace les mutateurs tirés (reprise, essai) et les repose sur les héros branchés. */
+	void SetMutators(const TArray<FString>& Ids);
+
+	/** Inscrit un joueur (emplacement 1 à 10) ; faux si l'emplacement est pris ou invalide. */
+	bool AddPlayer(int32 Slot, const FString& HeroId);
+	/** Le joueur quitte : ses offres sont annulées. */
+	void RemovePlayer(int32 Slot);
+	const FBSPlayerProgress* Player(int32 Slot) const;
+	int32 PlayerCount() const { return Players.Num(); }
+	void SetAlive(int32 Slot, bool bAlive);
+	/**
+	 * Branche les stats du héros et y repose tout ce que le joueur a gagné (mutateurs, niveaux, objets) : à rappeler
+	 * après une réapparition qui recrée le héros. nullptr débranche (à faire avant de détruire le héros).
+	 */
+	void AttachStats(int32 Slot, FBSHeroStats* Stats);
+
+	/** XP pour ce joueur (rien s'il est mort) ; renvoie les niveaux gagnés. */
+	int32 AddXp(int32 Slot, int32 Amount);
+	int32 XpNeeded(int32 Slot) const;
+	/** Rayon de ramassage du joueur en mètres (réglage + stat « pickup_radius_add »). */
+	float PickupRadiusM(int32 Slot) const;
+
+	/**
+	 * Tire une offre et l'enregistre ; renvoie son identifiant, −1 si refus. Solo : à l'ouverture de l'écran. Coop : tout
+	 * de suite au niveau gagné, pour que les cartes ne dépendent pas du moment où le joueur les regarde.
+	 */
+	int32 OpenOffer(int32 Slot, bool bBoss, int32 Level = 0);
+	/** Avant l'affichage d'une offre en réserve : remplace les cartes devenues invalides (objet au maximum). */
+	void RefreshOffer(int32 Slot, int32 OfferId);
+	/** Le joueur prend la carte Index : stats posées, inventaire à jour, Events.ItemTaken. */
+	FBSOfferAnswer Choose(int32 Slot, int32 OfferId, int32 Index);
+	/** Relance : nouvelles cartes, une relance en moins. */
+	EBSOfferRefusal Reroll(int32 Slot, int32 OfferId);
+	int32 RerollsLeft(int32 Slot, bool bLevelOffer = true) const { return Rerolls.Remaining(Slot, bLevelOffer); }
+	FBSRerollState& RerollState() { return Rerolls; }
+	const FBSOfferLedger& Offers() const { return Ledger; }
+	/** Cartes prêtes pour l'écran d'amélioration. */
+	TArray<FBSOfferCard> Cards(int32 OfferId) const;
+	/** « avant → après » de chaque stat qu'une carte change. */
+	TArray<FBSStatDelta> PreviewCard(int32 Slot, const FBSItemDef& Item) const;
+	/**
+	 * Étal d'un marchand : Count objets proposables à ce joueur, de rareté MinRarity au moins, sans Unique
+	 * (`event_director.gd > _roll_stock`). Stream : flux « events » en solo, « merchant:<emplacement> » en coop.
+	 */
+	TArray<FBSItemDef> RollStock(int32 Slot, FBSGameRng& Stream, int32 Count, const FString& MinRarity) const;
+	/** Donne un objet sans offre (Marchand, coffre). */
+	bool GiveItem(int32 Slot, const FBSItemDef& Item);
+
+	/** Crédite ; le surplus au plafond devient de l'XP. */
+	FBSGrantResult Grant(int32 Slot, const TArray<FBSResourceAmount>& Gains);
+	bool Spend(int32 Slot, const TArray<FBSResourceAmount>& Costs, FString* OutReason = nullptr);
+	/** Butin d'une source pour ce joueur, sans le créditer (flux « drops » du joueur). */
+	TArray<FBSResourceAmount> RollDrops(int32 Slot, const FString& Source, int32 Wave, const FString& Affix = FString());
+
+private:
+	FBSPlayerProgress* FindPlayer(int32 Slot);
+	EBSOfferRefusal OfferRefusal(int32 Slot, int32 OfferId) const;
+	TArray<FBSItemDef> Roll(FBSPlayerProgress& P, bool bBoss, bool bReroll, int32 Count);
+	void Take(FBSPlayerProgress& P, const FBSItemDef& Item);
+	void ApplyLevelBonus(FBSPlayerProgress& P, int32 Level) const;
+
+	const FBSProgressionData* Data;
+	TArray<FBSPlayerProgress> Players;
+	FBSOfferLedger Ledger;
+	FBSRerollState Rerolls;
+	FBSMutatorSet ActiveMutators;
+	bool bRunning = false;
+};

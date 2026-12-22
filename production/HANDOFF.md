@@ -4745,4 +4745,14 @@
 - Attend le PC : aucune compilation MSVC. Rien n'est branché : il manque un point d'entrée dans `FBSHeroBody::ReceiveHit` (Absorb → TrySecondWind → PV → OnDamageTaken) et les appels OnAttackHits, OnFinisher, OnSkillUsed, OnDashStart/End, OnKill, OnHitDealt.
 - Écart voulu : une carte de kit déjà possédée ne promet plus l'Éveil (Godot l'annonce à tort).
 - Relecture par un agent neuf : 8,3/10 avant corrections (reprise de partie, contrat du Gant, repères visuels et secousses, retours de prise : corrigés). Reste : 4 reculs, anneaux, secousses et 5 couleurs repris de constantes Godot, à déplacer dans `special_params` (clés `knockback`, `ring`, `shake`, `color` déjà lues).
+
+## 2026-12-22 — Unreal : cartes, stats, butin et mutateurs (branche claude/project-thread-69o28a → claude/project-thread-4xk2a2)
+
+- Fait (`unreal/.../Progression/`, référence `src/gameplay/{progression,economy,items,stats,mutators}` et `match_server.gd`) : hasard à graine identique à Godot, catalogue, offres (affinités, augments de kit, malchance, relances), XP et partage, portefeuille, tables de butin, mutateurs, progression par joueur (`FBSRunProgression`), étal du marchand. Moteur : `UBSProgressionSubsystem` (partie, offres vers l'écran des cartes) et `ABSGroundPickup` (gemmes, or, matériaux).
+- ÉTEINT par défaut. Essai : console `bs.Progression 1` avant ou pendant la partie ; branchement définitif en un appel, `StartSlice(Graine, Héros, « fantassin »)`.
+- À fusionner AVANT les objets et la forge (g8knib), qui s'appuient dessus.
+- Tests : `bash unreal/tools/cloud-tests/run.sh progression`. Références produites par le vrai Godot 4.7.2 (`modules/progression.golden.gd`) : 16 parties de 24 offres, butin, mutateurs, hasard.
+- Attend le PC : aucune compilation MSVC, rien n'a été vu en jeu (force lumineuse des gemmes à régler avec M_Orb).
+- Manque chez les voisins : le combat du Fantassin ne lit pas de stats par nom, donc les cartes n'y changent encore rien (`StatsOf(1)` les donne) ; le HUD n'affiche ni niveau, ni XP, ni or ; l'écran des cartes n'a ni bouton de relance (`RerollShownOffer`) ni « avant → après » (`PreviewShownCard`) ; les Uniques attendent `Run->MakeUnique` branché sur Items/.
+- Écart voulu : sans héros debout, une gemme attend au lieu d'être ramassée et perdue par un héros mort.
 - PvP et réseau exclus.
