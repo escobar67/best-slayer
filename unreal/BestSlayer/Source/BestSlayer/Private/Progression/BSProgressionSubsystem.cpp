@@ -1,0 +1,776 @@
+#include "Progression/BSProgressionSubsystem.h"
+
+#include "Audio/BSAudioSubsystem.h"
+#include "BestSlayer.h"
+#include "Combat/BSEnemyHit.h"
+#include "Components/CapsuleComponent.h"
+#include "Data/BSGameDataSubsystem.h"
+#include "Enemies/BSEnemyBase.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Game/BSAutoPilot.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Progression/BSGroundPickup.h"
+#include "Progression/BSProgressionNum.h"
+#include "UI/BSCombatHud.h"
+#include "UI/BSOfferScreenWidget.h"
+
+namespace BSProgressionSubsystemDetail
+{
+	TAutoConsoleVariable<int32> CVarProgression(TEXT("bs.Progression"),
+		0,
+		TEXT("1 : la partie en cours reçoit l'expérience, les cartes, l'or et les matériaux portés de Godot (Progression/). 0 : éteint."),
+		ECVF_Default);
+
+	const TCHAR* GlowPath = TEXT("/Game/BestSlayer/Materials/Play/M_Orb.M_Orb");
+	/** Force lumineuse des facettes claires et sombres (M_Orb > Intensity). */
+	constexpr float BrightGlow = 7.f;
+	constexpr float DarkGlow = 1.8f;
+	/** Hauteur d'apparition d'une gemme au-dessus du sol, et du point visé sur le héros (cm). */
+	constexpr double GemHeightCm = 60.0;
+	constexpr double ChestCm = 90.0;
+	/** Une image très longue ne fait pas traverser l'arène au butin. */
+	constexpr float MaxStepS = 0.1f;
+	/** À partir de cette valeur une gemme est « grosse » (xp_gem.gd). */
+	constexpr int32 BigGem = 5;
+
+	FVector Feet(const AActor& Who)
+	{
+		FVector At = Who.GetActorLocation();
+		if (const ACharacter* Character = Cast<ACharacter>(&Who))
+		{
+			At.Z -= static_cast<double>(Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		}
+		return At;
+	}
+
+	const TCHAR* RefusalText(EBSOfferRefusal Why)
+	{
+		switch (Why)
+		{
+		case EBSOfferRefusal::Maxed: return TEXT("objet au maximum");
+		case EBSOfferRefusal::MatchOver: return TEXT("partie finie");
+		case EBSOfferRefusal::AlreadyResolved: return TEXT("offre déjà prise");
+		default: return TEXT("demande invalide");
+		}
+	}
+}
+
+void UBSProgressionSubsystem::Deinitialize()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->RemoveOnActorSpawnedHandler(SpawnHandle);
+	}
+	if (UBSOfferScreenWidget* S = Screen.Get())
+	{
+		S->OnCardsNeeded.Remove(CardsNeededHandle);
+		S->OnCardChosen.RemoveDynamic(this, &UBSProgressionSubsystem::HandleCardChosen);
+	}
+	Pickups.Reset();
+	Glows.Reset();
+	Run.Reset();
+	Heroes.Reset();
+	Super::Deinitialize();
+}
+
+bool UBSProgressionSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+TStatId UBSProgressionSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UBSProgressionSubsystem, STATGROUP_Tickables);
+}
+
+void UBSProgressionSubsystem::Tick(float DeltaTime)
+{
+	if (!IsRunning())
+	{
+		TryConsoleStart();
+		return;
+	}
+	PlayedS += static_cast<double>(DeltaTime);
+	for (const FHeroEntry& H : Heroes)
+	{
+		Run->SetAlive(H.Slot, IsAlive(H.Actor.Get()));
+	}
+	if (!bAutoPick && !Screen.IsValid())
+	{
+		FindScreen();
+	}
+	TickPickups(FMath::Min(DeltaTime, BSProgressionSubsystemDetail::MaxStepS));
+}
+
+// --- Partie ---------------------------------------------------------------------------------------------------------
+
+bool UBSProgressionSubsystem::LoadData()
+{
+	if (bDataLoaded)
+	{
+		return true;
+	}
+	TArray<FString> Errors;
+	FBSFlatJson Items;
+	FBSFlatJson Progression;
+	FBSFlatJson Currencies;
+	FBSFlatJson MutatorsJson;
+	FBSFlatJson StatsJson;
+	FBSFlatJson Waves;
+	bool bOk = BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Items, Errors);
+	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("progression.json"), Progression, Errors);
+	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("currencies.json"), Currencies, Errors);
+	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("mutators.json"), MutatorsJson, Errors);
+	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), StatsJson, Errors);
+	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("arena_waves.json"), Waves, Errors);
+	bOk = bOk && Data.Load(Items, Progression, Currencies, MutatorsJson, StatsJson, Errors);
+	Data.CoopScalePerPlayer = BSProgressionNum::Exact(Waves.NumberOr(TEXT("coop_scale_per_player"), 0.6f));
+	for (const FString& E : Errors)
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("Progression : %s"), *E);
+	}
+	bDataLoaded = bOk;
+	return bOk;
+}
+
+bool UBSProgressionSubsystem::BeginRun(int64 Seed, const FString& Mode)
+{
+	if (!LoadData())
+	{
+		return false;
+	}
+	EndRun();
+	for (ABSGroundPickup* P : Pickups)
+	{
+		if (IsValid(P)) { P->Destroy(); }
+	}
+	Pickups.Reset();
+	for (const FHeroEntry& H : Heroes)
+	{
+		if (AActor* Old = H.Actor.Get()) { Old->OnEndPlay.RemoveDynamic(this, &UBSProgressionSubsystem::HandleHeroEndPlay); }
+	}
+	Heroes.Reset();
+	EnemyLoot.Reset();
+	PlayedS = 0.0;
+	LastPhase = EBSMatchPhase::Prep;
+	Run = MakeUnique<FBSRunProgression>(Data);
+	Run->Begin(static_cast<uint64>(Seed), Mode);
+	BindRunEvents();
+	return true;
+}
+
+void UBSProgressionSubsystem::EndRun()
+{
+	if (!IsRunning())
+	{
+		return;
+	}
+	Run->End();
+	Queued.Reset();
+	ShownOffer = -1;
+	if (UBSOfferScreenWidget* S = Screen.Get()) { S->ClearOffers(); }
+}
+
+void UBSProgressionSubsystem::BindRunEvents()
+{
+	Run->Events.LeveledUp = [this](int32 Slot, int32 Level)
+	{
+		if (Slot == LocalSlot) { UBSAudioSubsystem::Cue(this, TEXT("hero.level_up"), FVector::ZeroVector, FString(), false, false); }
+		OnLeveledUp.Broadcast(Slot, Level);
+		QueueOffer(Slot, EBSOfferKind::Level, Level);
+	};
+	Run->Events.XpChanged = [this](int32 Slot) { OnXpChanged.Broadcast(Slot); };
+	Run->Events.WalletChanged = [this](int32 Slot) { OnWalletChanged.Broadcast(Slot); };
+	Run->Events.ItemTaken = [this](int32 Slot, const FBSItemDef& Item) { OnItemTaken.Broadcast(Slot, Item); };
+	Run->Events.ResourceGained = [this](int32 Slot, const TArray<FBSResourceAmount>& Gains, int32 OverflowXp)
+	{
+		OnResourceGained.Broadcast(Slot, Gains, OverflowXp);
+	};
+}
+
+bool UBSProgressionSubsystem::StartSlice(int64 Seed, AActor* Hero, const FString& HeroId, FBSHeroStats* KitStats)
+{
+	ABSWaveDirector* Found = FindDirector();
+	if (!IsValid(Hero) || !Found || !BeginRun(Seed, TEXT("tranche")) || !RegisterHero(1, Hero, HeroId, KitStats))
+	{
+		return false;
+	}
+	LocalSlot = 1;
+	bAutoPick = ABSAutoPilot::Requested();
+	WatchDirector(Found);
+	UE_LOG(LogBestSlayer, Log, TEXT("Progression lancée (graine %lld, héros %s, %d mutateurs)"), Seed, *HeroId, Run->Mutators().Active().Num());
+	return true;
+}
+
+ABSWaveDirector* UBSProgressionSubsystem::FindDirector() const
+{
+	for (TActorIterator<ABSWaveDirector> It(GetWorld()); It; ++It)
+	{
+		return *It;
+	}
+	return nullptr;
+}
+
+void UBSProgressionSubsystem::TryConsoleStart()
+{
+	if (bConsoleTried || BSProgressionSubsystemDetail::CVarProgression.GetValueOnGameThread() == 0)
+	{
+		return;
+	}
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	const ABSWaveDirector* Found = FindDirector();
+	if (!Pawn || !Found)
+	{
+		return;
+	}
+	bConsoleTried = true;
+	StartSlice(Found->Seed, Pawn, TEXT("fantassin"));
+}
+
+// --- Héros ----------------------------------------------------------------------------------------------------------
+
+UBSProgressionSubsystem::FHeroEntry* UBSProgressionSubsystem::FindHero(int32 Slot)
+{
+	return Heroes.FindByPredicate([Slot](const FHeroEntry& H) { return H.Slot == Slot; });
+}
+
+bool UBSProgressionSubsystem::RegisterHero(int32 Slot, AActor* Hero, const FString& HeroId, FBSHeroStats* KitStats)
+{
+	if (!IsRunning() || !IsValid(Hero) || (!Run->Player(Slot) && !Run->AddPlayer(Slot, HeroId)))
+	{
+		return false;
+	}
+	FHeroEntry* Entry = FindHero(Slot);
+	if (!Entry)
+	{
+		Entry = &Heroes.Emplace_GetRef();
+		Entry->Slot = Slot;
+	}
+	if (AActor* Old = Entry->Actor.Get(); Old && Old != Hero)
+	{
+		Old->OnEndPlay.RemoveDynamic(this, &UBSProgressionSubsystem::HandleHeroEndPlay);
+	}
+	Entry->Actor = Hero;
+	Entry->OwnStats.Reset();
+	if (!KitStats)
+	{
+		Entry->OwnStats = MakeUnique<FBSHeroStats>();
+		Entry->OwnStats->LoadCatalog(Data.Stats);
+	}
+	Run->AttachStats(Slot, KitStats ? KitStats : Entry->OwnStats.Get());
+	Run->SetAlive(Slot, IsAlive(Hero));
+	Hero->OnEndPlay.AddUniqueDynamic(this, &UBSProgressionSubsystem::HandleHeroEndPlay);
+	OnXpChanged.Broadcast(Slot);
+	OnWalletChanged.Broadcast(Slot);
+	return true;
+}
+
+void UBSProgressionSubsystem::UnregisterHero(int32 Slot)
+{
+	if (FHeroEntry* Entry = FindHero(Slot))
+	{
+		if (AActor* Old = Entry->Actor.Get()) { Old->OnEndPlay.RemoveDynamic(this, &UBSProgressionSubsystem::HandleHeroEndPlay); }
+	}
+	if (Run.IsValid()) { Run->RemovePlayer(Slot); }
+	Heroes.RemoveAll([Slot](const FHeroEntry& H) { return H.Slot == Slot; });
+	for (int32 i = Pickups.Num() - 1; i >= 0; --i)
+	{
+		if (IsValid(Pickups[i]) && Pickups[i]->OwnerSlot == Slot)
+		{
+			Pickups[i]->Destroy();
+			Pickups.RemoveAt(i);
+		}
+	}
+	if (Slot == LocalSlot)
+	{
+		Queued.Reset();
+		ShownOffer = -1;
+		if (UBSOfferScreenWidget* S = Screen.Get()) { S->ClearOffers(); }
+	}
+}
+
+const FBSHeroStats* UBSProgressionSubsystem::StatsOf(int32 Slot) const
+{
+	const FBSPlayerProgress* P = Run.IsValid() ? Run->Player(Slot) : nullptr;
+	return P ? P->Stats : nullptr;
+}
+
+void UBSProgressionSubsystem::HandleHeroEndPlay(AActor* Actor, EEndPlayReason::Type Reason)
+{
+	for (FHeroEntry& H : Heroes)
+	{
+		if (H.Actor.Get(/*bEvenIfPendingKill*/ true) == Actor)
+		{
+			// Les stats du kit meurent avec l'acteur ; RegisterHero rendra tout au héros suivant
+			if (Run.IsValid()) { Run->AttachStats(H.Slot, nullptr); }
+			H.Actor.Reset();
+		}
+	}
+}
+
+bool UBSProgressionSubsystem::IsAlive(const AActor* Hero)
+{
+	if (!IsValid(Hero))
+	{
+		return false;
+	}
+	const IBSHeroDamageable* Target = Cast<IBSHeroDamageable>(Hero);
+	return !Target || Target->IsTargetable();
+}
+
+FVector UBSProgressionSubsystem::ChestOf(const AActor* Hero)
+{
+	return BSProgressionSubsystemDetail::Feet(*Hero) + FVector(0.0, 0.0, BSProgressionSubsystemDetail::ChestCm);
+}
+
+// --- Vagues et ennemis ----------------------------------------------------------------------------------------------
+
+void UBSProgressionSubsystem::WatchDirector(ABSWaveDirector* InDirector)
+{
+	Director = InDirector;
+	InDirector->OnMatchPhaseChanged.AddUniqueDynamic(this, &UBSProgressionSubsystem::HandleMatchPhase);
+	LastPhase = InDirector->GetMatchPhase();
+	UWorld* World = GetWorld();
+	for (TActorIterator<ABSEnemyBase> It(World); It; ++It)
+	{
+		WatchEnemy(*It);
+	}
+	if (!SpawnHandle.IsValid())
+	{
+		SpawnHandle = World->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &UBSProgressionSubsystem::HandleActorSpawned));
+	}
+}
+
+void UBSProgressionSubsystem::HandleActorSpawned(AActor* Actor)
+{
+	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Actor); Enemy && IsRunning())
+	{
+		WatchEnemy(Enemy);
+	}
+}
+
+void UBSProgressionSubsystem::WatchEnemy(ABSEnemyBase* Enemy)
+{
+	Enemy->OnDied.AddUniqueDynamic(this, &UBSProgressionSubsystem::HandleEnemyDied);
+	if (EnemyLoot.Contains(Enemy))
+	{
+		return;
+	}
+	const UGameInstance* Game = GetWorld()->GetGameInstance();
+	const UBSGameDataSubsystem* GameData = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
+	const FBSEnemyData* Type = GameData ? GameData->FindEnemy(Enemy->EnemyId) : nullptr;
+	const double Base = Type ? static_cast<double>(Type->GetNumber(TEXT("xp"), 1.f)) : 1.0;
+	const double Tier = static_cast<double>(Data.Xp.ValueTier(static_cast<float>(PlayedS / 60.0)));
+	const double Team = 1.0 + Data.CoopScalePerPlayer * static_cast<double>(FMath::Max(Run->PlayerCount(), 1) - 1);
+	FBSKillLoot Loot;
+	Loot.Xp = BSProgressionNum::Round(Base * Tier / Team);
+	EnemyLoot.Add(Enemy, Loot);
+}
+
+void UBSProgressionSubsystem::SetEnemyLoot(ABSEnemyBase* Enemy, const FBSKillLoot& Loot)
+{
+	if (IsRunning() && IsValid(Enemy))
+	{
+		EnemyLoot.Add(Enemy, Loot);
+		WatchEnemy(Enemy);
+	}
+}
+
+void UBSProgressionSubsystem::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
+{
+	FBSKillLoot Loot;
+	const bool bKnown = Enemy && EnemyLoot.RemoveAndCopyValue(Enemy, Loot);
+	// Une chute hors de l'arène n'est pas une victoire : PV restants, rien au sol
+	if (!bKnown || !IsRunning() || Enemy->GetHealth() > 0.f)
+	{
+		return;
+	}
+	DropForKill(BSProgressionSubsystemDetail::Feet(*Enemy), Loot, Director.IsValid() ? Director->GetCurrentWave() : 0);
+}
+
+void UBSProgressionSubsystem::HandleMatchPhase(EBSMatchPhase NewPhase, int32 WaveNumber)
+{
+	const EBSMatchPhase From = LastPhase;
+	LastPhase = NewPhase;
+	if (NewPhase == EBSMatchPhase::Victory || NewPhase == EBSMatchPhase::Defeat)
+	{
+		EndRun();
+	}
+	else if (From == EBSMatchPhase::Wave && NewPhase != EBSMatchPhase::Wave)
+	{
+		FinishWave(WaveNumber, true);
+	}
+}
+
+void UBSProgressionSubsystem::FinishWave(int32 Wave, bool bPayPrime)
+{
+	if (!IsRunning())
+	{
+		return;
+	}
+	if (bPayPrime && Data.Drops.IsShortWaveRewarded(Wave))
+	{
+		for (const FHeroEntry& H : Heroes) { Run->Grant(H.Slot, Run->RollDrops(H.Slot, TEXT("short_wave"), Wave)); }
+	}
+	for (ABSGroundPickup* P : Pickups)
+	{
+		if (IsValid(P)) { P->Magnet.bPulled = true; }
+	}
+}
+
+// --- Butin au sol ---------------------------------------------------------------------------------------------------
+
+void UBSProgressionSubsystem::DropForKill(const FVector& Feet, const FBSKillLoot& Loot, int32 Wave)
+{
+	if (!IsRunning())
+	{
+		return;
+	}
+	SpawnGem(Feet, Loot.Xp, false);
+	for (const FHeroEntry& H : Heroes)
+	{
+		SpawnLoot(Feet, H.Slot, Run->RollDrops(H.Slot, Loot.bElite ? TEXT("elite") : TEXT("normal"), Wave, Loot.Affix), false);
+	}
+}
+
+void UBSProgressionSubsystem::DropForBoss(const FVector& Feet, int32 Xp, int32 Wave)
+{
+	if (!IsRunning())
+	{
+		return;
+	}
+	SpawnGem(Feet, Xp, true);
+	for (const FHeroEntry& H : Heroes)
+	{
+		SpawnLoot(Feet, H.Slot, Run->RollDrops(H.Slot, TEXT("boss"), Wave), true);
+	}
+}
+
+ABSGroundPickup* UBSProgressionSubsystem::SpawnPickup(const FVector& At)
+{
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Params.ObjectFlags |= RF_Transient;
+	ABSGroundPickup* P = GetWorld()->SpawnActor<ABSGroundPickup>(ABSGroundPickup::StaticClass(), FTransform(At), Params);
+	if (P) { Pickups.Add(P); }
+	return P;
+}
+
+void UBSProgressionSubsystem::SpawnGem(const FVector& Feet, int32 Xp, bool bPull)
+{
+	ABSGroundPickup* P = Xp > 0 ? SpawnPickup(Feet + FVector(0.0, 0.0, BSProgressionSubsystemDetail::GemHeightCm)) : nullptr;
+	if (!P)
+	{
+		return;
+	}
+	P->Value = Xp;
+	P->Magnet.AccelCm = Data.Xp.GemMagnetAccel * 100.f;
+	P->Magnet.MaxSpeedCm = Data.Xp.GemMagnetMaxSpeed * 100.f;
+	P->Magnet.bPulled = bPull;
+	const FLinearColor Color = FLinearColor::FromSRGBColor(Xp >= BSProgressionSubsystemDetail::BigGem ? FColor(255, 115, 230) : FColor(77, 230, 255));
+	P->Build(EBSPickupShape::Gem, 16.f + 3.f * static_cast<float>(FMath::Min(Xp, 8)), Glow(Color, true), Glow(Color, false));
+}
+
+void UBSProgressionSubsystem::SpawnLoot(const FVector& Feet, int32 Slot, const TArray<FBSResourceAmount>& Gains, bool bPull)
+{
+	const FBSPickupTuning& Tuning = Data.Wallet.Pickup;
+	int32 Placed = 0;
+	for (const FBSResourceDef& Def : Data.Wallet.Resources)
+	{
+		const int32 Amount = BSResources::Get(Gains, Def.Id);
+		if (Amount <= 0)
+		{
+			continue;
+		}
+		if (!bPull)
+		{
+			// Seuls les lots de ressources comptent dans la limite au sol, pas les gemmes
+			TArray<FBSGroundLot> Lots;
+			TArray<ABSGroundPickup*> Owners;
+			for (ABSGroundPickup* Other : Pickups)
+			{
+				if (!IsValid(Other) || Other->Resource.IsEmpty()) { continue; }
+				FBSGroundLot Lot;
+				Lot.At = Other->GetActorLocation();
+				Lot.bCompatible = Other->Resource == Def.Id && Other->OwnerSlot == Slot && !Other->Magnet.bPulled;
+				Lots.Add(Lot);
+				Owners.Add(Other);
+			}
+			const int32 Into = BSPickupMath::MergeTarget(Feet, Lots, Tuning.MergeRadius * 100.f, Tuning.MaxOnGround);
+			if (Into >= 0)
+			{
+				ABSGroundPickup* Lot = Owners[Into];
+				Lot->Grow(Amount, Tuning.DisplaySize(Def.Id, Def.bRare, Lot->Value + Amount) * 100.f);
+				continue;
+			}
+		}
+		FVector At = Placed > 0 || Gains.Num() > 1 ? BSPickupMath::Scatter(Feet, Placed, Tuning.Scatter * 100.f) : Feet;
+		At.Z += static_cast<double>(Tuning.Height * 100.f);
+		++Placed;
+		ABSGroundPickup* P = SpawnPickup(At);
+		if (!P)
+		{
+			// Rien ne doit se perdre faute d'objet à l'écran
+			Run->Grant(Slot, {{Def.Id, Amount}});
+			continue;
+		}
+		P->OwnerSlot = Slot;
+		P->Resource = Def.Id;
+		P->Value = Amount;
+		P->Magnet.AccelCm = Tuning.MagnetAccel * 100.f;
+		P->Magnet.MaxSpeedCm = Tuning.MaxSpeed * 100.f;
+		P->Magnet.CollectCm = Tuning.CollectDistance * 100.f;
+		P->Magnet.bPulled = bPull;
+		const FLinearColor Color = FLinearColor::FromSRGBColor(FColor::FromHex(Def.Color));
+		P->Build(Def.Id == TEXT("gold") ? EBSPickupShape::Coin : EBSPickupShape::Shard,
+			Tuning.DisplaySize(Def.Id, Def.bRare, Amount) * 100.f, Glow(Color, true), Glow(Color, false));
+	}
+}
+
+UMaterialInstanceDynamic* UBSProgressionSubsystem::Glow(const FLinearColor& Color, bool bBright)
+{
+	const FString Key = Color.ToFColorSRGB().ToHex() + (bBright ? TEXT("+") : TEXT("-"));
+	if (const TObjectPtr<UMaterialInstanceDynamic>* Known = Glows.Find(Key))
+	{
+		return *Known;
+	}
+	UMaterialInstanceDynamic* Made = nullptr;
+	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, BSProgressionSubsystemDetail::GlowPath))
+	{
+		Made = UMaterialInstanceDynamic::Create(Base, this);
+		Made->SetVectorParameterValue(TEXT("Color"), Color);
+		Made->SetScalarParameterValue(TEXT("Intensity"), bBright ? BSProgressionSubsystemDetail::BrightGlow : BSProgressionSubsystemDetail::DarkGlow);
+	}
+	Glows.Add(Key, Made);
+	return Made;
+}
+
+void UBSProgressionSubsystem::TickPickups(float Dt)
+{
+	// Héros lus une fois pour tous les objets
+	TArray<FBSPickupHero> Seen;
+	TArray<int32> Slots;
+	TArray<FVector> Chests;
+	TArray<float> Radii;
+	for (const FHeroEntry& H : Heroes)
+	{
+		const AActor* Hero = H.Actor.Get();
+		if (!Hero) { continue; }
+		FBSPickupHero View;
+		View.At = Hero->GetActorLocation();
+		View.bAlive = IsAlive(Hero);
+		Seen.Add(View);
+		Slots.Add(H.Slot);
+		Chests.Add(ChestOf(Hero));
+		Radii.Add(Run->PickupRadiusM(H.Slot) * 100.f);
+	}
+	TArray<ABSGroundPickup*> Taken;
+	for (int32 i = Pickups.Num() - 1; i >= 0; --i)
+	{
+		ABSGroundPickup* P = Pickups[i];
+		if (!IsValid(P))
+		{
+			Pickups.RemoveAtSwap(i);
+			continue;
+		}
+		int32 Who = P->OwnerSlot > 0 ? Slots.Find(P->OwnerSlot) : INDEX_NONE;
+		if (P->OwnerSlot == 0)
+		{
+			// Une gemme attirée garde son héros, sauf s'il tombe
+			Who = P->Magnet.bPulled && P->PulledBy > 0 ? Slots.Find(P->PulledBy) : INDEX_NONE;
+			if (!Seen.IsValidIndex(Who) || !Seen[Who].bAlive) { Who = BSPickupMath::NearestHero(P->GetActorLocation(), Seen); }
+		}
+		// Sans héros debout, l'objet attend : rien ne se perd pendant une réapparition
+		if (Seen.IsValidIndex(Who) && Seen[Who].bAlive)
+		{
+			FVector At = P->GetActorLocation();
+			const bool bTaken = P->Magnet.Step(At, Chests[Who], Radii[Who], Dt);
+			if (P->Magnet.bPulled)
+			{
+				P->PulledBy = Slots[Who];
+				P->SetActorLocation(At);
+			}
+			if (bTaken)
+			{
+				Taken.Add(P);
+				Pickups.RemoveAtSwap(i);
+				continue;
+			}
+		}
+		P->Animate(Dt);
+	}
+	// Après la boucle : un gain peut faire monter de niveau, ouvrir l'écran ou finir la partie
+	for (ABSGroundPickup* P : Taken)
+	{
+		Collect(P);
+		P->Destroy();
+	}
+}
+
+void UBSProgressionSubsystem::Collect(ABSGroundPickup* Pickup)
+{
+	if (Pickup->PulledBy == LocalSlot) { PlayCollectSound(*Pickup); }
+	if (!Pickup->Resource.IsEmpty())
+	{
+		Run->Grant(Pickup->OwnerSlot, {{Pickup->Resource, Pickup->Value}});
+		return;
+	}
+	TArray<FBSXpReceiver> Near;
+	TArray<int32> Slots;
+	for (const FHeroEntry& H : Heroes)
+	{
+		FBSXpReceiver R;
+		R.bAlive = IsAlive(H.Actor.Get());
+		if (const AActor* Hero = H.Actor.Get()) { R.At = Hero->GetActorLocation(); }
+		Near.Add(R);
+		Slots.Add(H.Slot);
+	}
+	const TArray<int32> Shares = Data.Xp.Shares(Slots.Find(Pickup->PulledBy), Near, Pickup->Value);
+	for (int32 i = 0; i < Shares.Num(); ++i) { Run->AddXp(Slots[i], Shares[i]); }
+}
+
+void UBSProgressionSubsystem::PlayCollectSound(const ABSGroundPickup& Pickup) const
+{
+	FString Sound = TEXT("pickup.gem");
+	if (!Pickup.Resource.IsEmpty())
+	{
+		const FBSResourceDef* Def = Data.Wallet.Find(Pickup.Resource);
+		const FBSPickupTuning& Tuning = Data.Wallet.Pickup;
+		Sound = Pickup.Resource == TEXT("gold") ? Tuning.SoundGold : (Def && Def->bRare ? Tuning.SoundRare : Tuning.SoundMaterial);
+	}
+	if (!Sound.IsEmpty()) { UBSAudioSubsystem::Cue(this, Sound, FVector::ZeroVector, FString(), false, false); }
+}
+
+// --- Cartes ---------------------------------------------------------------------------------------------------------
+
+void UBSProgressionSubsystem::OpenReward(int32 Slot)
+{
+	if (IsRunning()) { QueueOffer(Slot, EBSOfferKind::Boss, 0); }
+}
+
+void UBSProgressionSubsystem::QueueOffer(int32 Slot, EBSOfferKind Kind, int32 Level)
+{
+	const bool bBoss = Kind == EBSOfferKind::Boss;
+	// Coop : tirée tout de suite, les cartes ne dépendent pas du moment où le joueur les regarde. Solo : à l'ouverture
+	const bool bNow = bAutoPick || Slot != LocalSlot || Run->PlayerCount() > 1;
+	FQueuedOffer Offer;
+	Offer.Kind = Kind;
+	Offer.Level = Level;
+	Offer.OfferId = bNow ? Run->OpenOffer(Slot, bBoss, Level) : -1;
+	if (bAutoPick)
+	{
+		if (Offer.OfferId > 0) { Run->Choose(Slot, Offer.OfferId, 0); }
+		return;
+	}
+	if (Slot == LocalSlot && (!bNow || Offer.OfferId > 0))
+	{
+		Queued.Add(Offer);
+		SendQueued();
+	}
+}
+
+void UBSProgressionSubsystem::FindScreen()
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const ABSCombatHud* Hud = PC ? Cast<ABSCombatHud>(PC->GetHUD()) : nullptr;
+	if (Hud && Hud->GetOfferScreen()) { BindOfferScreen(Hud->GetOfferScreen()); }
+}
+
+void UBSProgressionSubsystem::BindOfferScreen(UBSOfferScreenWidget* InScreen)
+{
+	if (UBSOfferScreenWidget* Old = Screen.Get())
+	{
+		Old->OnCardsNeeded.Remove(CardsNeededHandle);
+		Old->OnCardChosen.RemoveDynamic(this, &UBSProgressionSubsystem::HandleCardChosen);
+	}
+	Screen = InScreen;
+	if (!InScreen)
+	{
+		return;
+	}
+	CardsNeededHandle = InScreen->OnCardsNeeded.AddUObject(this, &UBSProgressionSubsystem::HandleCardsNeeded);
+	InScreen->OnCardChosen.AddUniqueDynamic(this, &UBSProgressionSubsystem::HandleCardChosen);
+	for (FQueuedOffer& O : Queued) { O.bSent = false; }
+	SendQueued();
+}
+
+void UBSProgressionSubsystem::SendQueued()
+{
+	UBSOfferScreenWidget* S = Screen.Get();
+	// L'écran répond pendant l'appel (HandleCardsNeeded retire l'offre de la liste) : on repart du début à chaque fois
+	while (S)
+	{
+		FQueuedOffer* Next = Queued.FindByPredicate([](const FQueuedOffer& O) { return !O.bSent; });
+		if (!Next)
+		{
+			return;
+		}
+		Next->bSent = true;
+		const EBSOfferKind Kind = Next->Kind;
+		const int32 Level = Next->Level;
+		if (Kind == EBSOfferKind::Boss) { S->EnqueueBossOffer(); }
+		else { S->EnqueueLevelOffer(Level); }
+	}
+}
+
+void UBSProgressionSubsystem::HandleCardsNeeded(EBSOfferKind Kind, int32 Level)
+{
+	// Une offre d'aperçu du HUD n'est pas dans la liste : elle ne nous concerne pas
+	const int32 At = Queued.IndexOfByPredicate([Kind, Level](const FQueuedOffer& O) { return O.bSent && O.Kind == Kind && O.Level == Level; });
+	if (At == INDEX_NONE || !IsRunning())
+	{
+		return;
+	}
+	const FQueuedOffer Offer = Queued[At];
+	Queued.RemoveAt(At);
+	if (Offer.OfferId > 0)
+	{
+		Run->RefreshOffer(LocalSlot, Offer.OfferId);
+		ShownOffer = Offer.OfferId;
+	}
+	else
+	{
+		ShownOffer = Run->OpenOffer(LocalSlot, Kind == EBSOfferKind::Boss, Level);
+	}
+	if (UBSOfferScreenWidget* S = Screen.Get(); S && ShownOffer > 0) { S->SetCards(Run->Cards(ShownOffer)); }
+}
+
+void UBSProgressionSubsystem::HandleCardChosen(const FString& CardId, int32 Index)
+{
+	if (!IsRunning() || ShownOffer < 0)
+	{
+		return;
+	}
+	const int32 Offer = ShownOffer;
+	ShownOffer = -1;
+	const FBSOfferAnswer Answer = Run->Choose(LocalSlot, Offer, Index);
+	if (!Answer.IsOk())
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Progression : carte %s refusée (%s)"), *CardId, BSProgressionSubsystemDetail::RefusalText(Answer.Refusal));
+	}
+}
+
+bool UBSProgressionSubsystem::RerollShownOffer()
+{
+	UBSOfferScreenWidget* S = Screen.Get();
+	if (!S || !IsRunning() || ShownOffer < 0 || Run->Reroll(LocalSlot, ShownOffer) != EBSOfferRefusal::None)
+	{
+		return false;
+	}
+	S->SetCards(Run->Cards(ShownOffer));
+	return true;
+}
+
+TArray<FBSStatDelta> UBSProgressionSubsystem::PreviewShownCard(int32 Index) const
+{
+	const FBSLootOffer* Offer = IsRunning() && ShownOffer > 0 ? Run->Offers().Find(ShownOffer) : nullptr;
+	return Offer && Offer->Cards.IsValidIndex(Index) ? Run->PreviewCard(LocalSlot, Offer->Cards[Index]) : TArray<FBSStatDelta>();
+}

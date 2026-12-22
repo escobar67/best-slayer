@@ -1,0 +1,176 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Progression/BSRunProgression.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "UI/BSOfferModels.h"
+#include "Waves/BSWaveDirector.h"
+#include "BSProgressionSubsystem.generated.h"
+
+class ABSEnemyBase;
+class ABSGroundPickup;
+class UBSOfferScreenWidget;
+class UMaterialInstanceDynamic;
+
+DECLARE_MULTICAST_DELEGATE_TwoParams(FBSOnHeroLeveledUp, int32 /*Slot*/, int32 /*Level*/);
+DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnProgressChanged, int32 /*Slot*/);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FBSOnItemTaken, int32 /*Slot*/, const FBSItemDef& /*Item*/);
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FBSOnResourceGained, int32 /*Slot*/, const TArray<FBSResourceAmount>& /*Gains*/, int32 /*OverflowXp*/);
+
+/** Ce qu'un ennemi lâche en mourant. */
+struct BESTSLAYER_API FBSKillLoot
+{
+	/** Valeur de la gemme, palier de temps et part de coop compris ; 0 = pas de gemme. */
+	int32 Xp = 0;
+	bool bElite = false;
+	/** Affixe de l'Élite (`currencies.json > sources.elite.by_affix`). */
+	FString Affix;
+};
+
+/**
+ * Progression dans le moteur : tient la partie (FBSRunProgression), le butin au sol et l'écran des cartes.
+ * Inactif tant que personne n'appelle StartSlice ou BeginRun (ou que la console ne passe pas `bs.Progression 1`) :
+ * sa présence ne change rien au jeu.
+ *
+ * Mini-version, un seul appel : `World->GetSubsystem<UBSProgressionSubsystem>()->StartSlice(Seed, Hero, TEXT("fantassin"));`
+ * Partie complète (Match/) : BeginRun, RegisterHero pour chaque joueur, SetEnemyLoot à l'apparition des Élites,
+ * DropForBoss, FinishWave, OpenReward, EndRun.
+ *
+ * Le héros sans stats par nom (Fantassin) en reçoit ici : StatsOf(Slot). Les cartes y posent leurs effets ; à son
+ * combat de les lire.
+ */
+UCLASS()
+class BESTSLAYER_API UBSProgressionSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+	/** Solo de la mini-version : partie, héros au premier emplacement, vagues du directeur écoutées. Faux si refus. */
+	bool StartSlice(int64 Seed, AActor* Hero, const FString& HeroId, FBSHeroStats* KitStats = nullptr);
+
+	/** Nouvelle partie ; faux si les données manquent. Mode : « tranche », « complete »… (mutateurs). */
+	bool BeginRun(int64 Seed, const FString& Mode);
+	/** Fin de partie : offres fermées, plus rien n'est crédité. */
+	void EndRun();
+	bool IsRunning() const { return Run.IsValid() && Run->IsRunning(); }
+	/** Règles de la partie ; nullptr avant BeginRun. */
+	FBSRunProgression* GetRun() const { return Run.Get(); }
+	const FBSProgressionData& GetData() const { return Data; }
+
+	/**
+	 * Inscrit un héros, ou rebranche un joueur dont le héros vient d'être recréé (il retrouve tout). KitStats : stats de
+	 * son kit, qui doivent vivre autant que l'acteur ; nullptr : le sous-système lui en prépare.
+	 */
+	bool RegisterHero(int32 Slot, AActor* Hero, const FString& HeroId, FBSHeroStats* KitStats = nullptr);
+	void UnregisterHero(int32 Slot);
+	/** Stats du joueur ; nullptr s'il n'est pas inscrit ou si son héros a disparu. */
+	const FBSHeroStats* StatsOf(int32 Slot) const;
+	/** Emplacement du joueur de ce poste : c'est lui qui voit l'écran et entend les ramassages. */
+	int32 LocalSlot = 1;
+
+	/** Butin d'un ennemi déjà apparu (Élite, partage de coop). Sans appel : `enemies.json > xp` × palier de temps. */
+	void SetEnemyLoot(ABSEnemyBase* Enemy, const FBSKillLoot& Loot);
+	/** Lâche gemme et butin individuel au sol. Feet : pieds de la victime (cm). */
+	void DropForKill(const FVector& Feet, const FBSKillLoot& Loot, int32 Wave);
+	/** Récompense d'un boss : part aussitôt vers les joueurs. */
+	void DropForBoss(const FVector& Feet, int32 Xp, int32 Wave);
+	/** Fin de vague : prime éventuelle (bPayPrime), et tout ce qui est au sol vient aux joueurs. */
+	void FinishWave(int32 Wave, bool bPayPrime);
+
+	/** Ouvre une récompense épique (boss, Faille, Autel) pour ce joueur. */
+	void OpenReward(int32 Slot);
+	/** Relance l'offre affichée ; faux si refus (plus de relance). */
+	bool RerollShownOffer();
+	/** « avant → après » de la carte Index de l'offre affichée. */
+	TArray<FBSStatDelta> PreviewShownCard(int32 Index) const;
+	/** Écran à utiliser ; sinon celui du HUD de combat est trouvé tout seul. */
+	void BindOfferScreen(UBSOfferScreenWidget* InScreen);
+	/** Sans écran : la première carte est prise aussitôt (partie de contrôle, serveur sans affichage). */
+	bool bAutoPick = false;
+
+	FBSOnHeroLeveledUp OnLeveledUp;
+	/** XP ou niveau changés. */
+	FBSOnProgressChanged OnXpChanged;
+	FBSOnProgressChanged OnWalletChanged;
+	FBSOnItemTaken OnItemTaken;
+	FBSOnResourceGained OnResourceGained;
+
+protected:
+	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+
+private:
+	struct FHeroEntry
+	{
+		int32 Slot = 0;
+		TWeakObjectPtr<AActor> Actor;
+		/** Stats préparées ici quand le kit n'en a pas. */
+		TUniquePtr<FBSHeroStats> OwnStats;
+	};
+	/** Offre annoncée à l'écran et pas encore prise. */
+	struct FQueuedOffer
+	{
+		EBSOfferKind Kind = EBSOfferKind::Level;
+		int32 Level = 0;
+		/** Tirée d'avance (coop) ; −1 : tirée à l'ouverture (solo). */
+		int32 OfferId = -1;
+		/** Déjà annoncée à l'écran actuel. */
+		bool bSent = false;
+	};
+
+	bool LoadData();
+	void BindRunEvents();
+	void TryConsoleStart();
+	void WatchDirector(ABSWaveDirector* InDirector);
+	ABSWaveDirector* FindDirector() const;
+	void WatchEnemy(ABSEnemyBase* Enemy);
+	void HandleActorSpawned(AActor* Actor);
+	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
+	UFUNCTION() void HandleMatchPhase(EBSMatchPhase NewPhase, int32 WaveNumber);
+	UFUNCTION() void HandleHeroEndPlay(AActor* Actor, EEndPlayReason::Type Reason);
+
+	FHeroEntry* FindHero(int32 Slot);
+	static bool IsAlive(const AActor* Hero);
+	/** Point visé par le butin : 90 cm au-dessus des pieds. */
+	static FVector ChestOf(const AActor* Hero);
+	void TickPickups(float Dt);
+	void SpawnGem(const FVector& Feet, int32 Xp, bool bPull);
+	void SpawnLoot(const FVector& Feet, int32 Slot, const TArray<FBSResourceAmount>& Gains, bool bPull);
+	ABSGroundPickup* SpawnPickup(const FVector& At);
+	void Collect(ABSGroundPickup* Pickup);
+	void PlayCollectSound(const ABSGroundPickup& Pickup) const;
+	/** Matériau lumineux partagé par couleur et par teinte de facette. */
+	UMaterialInstanceDynamic* Glow(const FLinearColor& Color, bool bBright);
+
+	void QueueOffer(int32 Slot, EBSOfferKind Kind, int32 Level);
+	void FindScreen();
+	void SendQueued();
+	void HandleCardsNeeded(EBSOfferKind Kind, int32 Level);
+	UFUNCTION() void HandleCardChosen(const FString& CardId, int32 Index);
+
+	FBSProgressionData Data;
+	bool bDataLoaded = false;
+	TUniquePtr<FBSRunProgression> Run;
+	TArray<FHeroEntry> Heroes;
+	TMap<TWeakObjectPtr<ABSEnemyBase>, FBSKillLoot> EnemyLoot;
+	/** Vagues écoutées (mini-version) : ennemis et phases branchés tout seuls. */
+	TWeakObjectPtr<ABSWaveDirector> Director;
+	EBSMatchPhase LastPhase = EBSMatchPhase::Prep;
+	/** La console n'ouvre qu'une partie par carte chargée. */
+	bool bConsoleTried = false;
+	FDelegateHandle SpawnHandle;
+	/** Durée de la partie, pauses exclues (paliers de valeur des gemmes). */
+	double PlayedS = 0.0;
+
+	UPROPERTY(Transient) TArray<TObjectPtr<ABSGroundPickup>> Pickups;
+	UPROPERTY(Transient) TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> Glows;
+
+	TWeakObjectPtr<UBSOfferScreenWidget> Screen;
+	FDelegateHandle CardsNeededHandle;
+	TArray<FQueuedOffer> Queued;
+	/** Offre affichée ; −1 sans offre. */
+	int32 ShownOffer = -1;
+};
