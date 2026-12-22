@@ -4791,3 +4791,13 @@
 - Étalonné sur `65860962` (dernier vert PC) : 0 erreur. Lot du matin à `0e5d9afd` : 111 .cpp, 0 erreur, 23 alertes.
 - Ne prouve ni les vraies signatures d'Unreal, ni l'édition de liens, ni l'exécution : `engine-shim/README.md` et
   `engine-shim/API-SUPPOSEES.md` (première section = noms jamais confirmés par MSVC, à regarder d'abord si le PC est rouge).
+## 2026-12-22 — Unreal : cartes, stats, butin et mutateurs (branche claude/project-thread-69o28a → claude/project-thread-4xk2a2)
+
+- Fait (`unreal/.../Progression/`, référence `src/gameplay/{progression,economy,items,stats,mutators}` et `match_server.gd`) : hasard à graine identique à Godot, catalogue, offres (affinités, augments de kit, malchance, relances), XP et partage, portefeuille, tables de butin, mutateurs, progression par joueur (`FBSRunProgression`), étal du marchand. Moteur : `UBSProgressionSubsystem` (partie, offres vers l'écran des cartes) et `ABSGroundPickup` (gemmes, or, matériaux).
+- ÉTEINT par défaut. Essai : console `bs.Progression 1` avant ou pendant la partie ; branchement définitif en un appel, `StartSlice(Graine, Héros, « fantassin »)`.
+- À fusionner AVANT les objets et la forge (g8knib), qui s'appuient dessus.
+- Tests : `bash unreal/tools/cloud-tests/run.sh progression`. Références produites par le vrai Godot 4.7.2 (`modules/progression.golden.gd`) : 16 parties de 24 offres, butin, mutateurs, hasard.
+- Attend le PC : aucune compilation MSVC, rien n'a été vu en jeu (force lumineuse des gemmes à régler avec M_Orb).
+- Manque chez les voisins : le combat du Fantassin ne lit pas de stats par nom, donc les cartes n'y changent encore rien (`StatsOf(1)` les donne) ; le HUD n'affiche ni niveau, ni XP, ni or ; l'écran des cartes n'a ni bouton de relance (`RerollShownOffer`) ni « avant → après » (`PreviewShownCard`) ; les Uniques attendent `Run->MakeUnique` branché sur Items/.
+- Écart voulu : sans héros debout, une gemme attend au lieu d'être ramassée et perdue par un héros mort.
+- PvP et réseau exclus.

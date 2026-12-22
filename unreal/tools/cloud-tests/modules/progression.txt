@@ -5,3 +5,12 @@ Private/Hero/Common/BSHeroStats.cpp
 Private/Progression/BSGameRng.cpp
 Private/Progression/BSItemCatalog.cpp
 Private/Progression/BSWallet.cpp
+Private/Progression/BSStatTools.cpp
+Private/Progression/BSLootOffer.cpp
+Private/Progression/BSOfferLedger.cpp
+Private/Progression/BSXpCurve.cpp
+Private/Progression/BSDropTables.cpp
+Private/Progression/BSMutators.cpp
+Private/Progression/BSPickupMath.cpp
+Private/Progression/BSRunProgression.cpp
+Private/Tests/BSProgressionTest.cpp
