@@ -72,8 +72,10 @@ def custom(mat, desc, code, inputs, output_type, x, y):
 
 
 def finish(mat):
+    if mat.get_name() == "M_TelegraphOverlay":  # surcouche posée sur les SkeletalMesh des ennemis et du boss
+        mel.set_material_usage(mat, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH)
     mel.recompile_material(mat)
-    eal.save_loaded_asset(mat)
+    eal.save_loaded_asset(mat, only_if_is_dirty=False)
     report["materials"].append(mat.get_path_name())
 
 
