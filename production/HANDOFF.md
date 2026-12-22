@@ -4762,3 +4762,11 @@
 - Bug Godot reproduit : les remparts n'abîment pas les cubes du Grand Recycleur (`_clear_to_enemy` bute sur le cube visé). À trancher.
 - Non porté : PvP, réseau, objets génériques à effet (Dague Phase, Second souffle, Gant de Surcharge, Finisher Explosif, `bulwark_pulse`), pose des boucliers à l'entrée et à la mort.
 - Reste : choix du héros, entrées, caméra, modèle, animations, VFX et sons à brancher sur les événements.
+
+## 2026-12-22 — Unreal : déroulé de partie (PR 481 → claude/project-thread-4xk2a2)
+
+- Fait, tout dans `unreal/BestSlayer/Source/BestSlayer/{Public,Private}/Match/` : règles, vagues, événements, étal, cartes, victoire et défaite en logique pure (`BSMatchRules`, `State`, `Events`, `Run`, `Play`) ; partie jouable (`ABSMatchGameMode`, `Director`, `PlayerController`, `Hud`, `Fx`, `Marker`) ; quatre héros (Fantassin, Sévère, Demain-9, Brèche) et trois boss (Contremaître, Mère-Crachat, Grand Recycleur) au choix. Menu de départ, pause (Échap, P ou Start), quitter, rejouer.
+- Lancer : `L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode -BSHero=severe -BSBoss=crapaud -BSMode=tranche -BSSeed=12`. Sans `-BSHero`, le menu de départ attend un choix : une partie automatique doit toujours donner `-BSHero`.
+- Tests : `bash unreal/tools/cloud-tests/run.sh match match_deroule`, puis tout : 378/378. Contrôle moteur : 174 fichiers, 0 erreur, 0 alerte. Mesures faites avec les branches des PR 480, 476, 474, 477, 478 et 482 réunies ; seule, cette branche ne passe ni l'un ni l'autre. NON compilé par MSVC, jamais vu en jeu.
+- Écarts : le directeur est autonome (`BSWaveDirector` intact, décision du fil mini-version) ; les cartes de stats n'agissent pas encore sur le Fantassin, Brèche ne reçoit que les objets de stats (pas d'API commune) ; le Fantassin revient avec toute sa vie ; la récompense « rare » de la Faille ouvre une offre épique.
+- Reste : musique et pilote automatique liés à `ABSWaveDirector`, entrées de `presentation.json` pour Sévère, Demain-9, Brèche, Mère-Crachat et Grand Recycleur, réglage à l'œil sur PC.

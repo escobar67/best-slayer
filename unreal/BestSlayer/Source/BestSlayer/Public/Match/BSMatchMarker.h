@@ -36,7 +36,7 @@ public:
 	ABSMatchMarker();
 
 	/** Pose un repère, pieds en Feet. Life > 0 : durée de l'annonce (s), qui règle la montée des éclats. */
-	static ABSMatchMarker* Drop(UWorld& World, EBSMatchMark Kind, const FVector& Feet, float YawDeg, float Life = 0.f);
+	static ABSMatchMarker* Drop(UWorld& World, EBSMatchMark Kind, const FVector& Feet, float YawDeg, float Life = 0.f, bool bRift = false);
 
 	/** Porte : ouverte, en violet pour une vague de Faille. */
 	void SetOpen(bool bInOpen, bool bRift);

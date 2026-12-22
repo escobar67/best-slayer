@@ -146,3 +146,56 @@ FString BSMatchPlay::ReasonText(const FString& Reason)
 	if (Reason == TEXT("boss_missing")) { return TEXT("Le boss n'est jamais venu"); }
 	return Reason;
 }
+
+TArray<FString> BSMatchPlay::Heroes()
+{
+	return {TEXT("severe"), TEXT("demain_9"), TEXT("breche"), TEXT("fantassin")};
+}
+
+TArray<FString> BSMatchPlay::Bosses()
+{
+	return {TEXT(""), TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("grand_recycleur")};
+}
+
+FString BSMatchPlay::Cycle(const TArray<FString>& List, const FString& Id, int32 Step)
+{
+	const int32 N = List.Num();
+	for (int32 i = 0; i < N; ++i)
+	{
+		if (List[i] == Id)
+		{
+			return List[((i + Step) % N + N) % N];
+		}
+	}
+	return N > 0 ? List[0] : FString();
+}
+
+FString BSMatchPlay::HeroName(const FString& Id)
+{
+	if (Id == TEXT("severe")) { return TEXT("Sévère"); }
+	if (Id == TEXT("demain_9")) { return TEXT("Demain-9"); }
+	if (Id == TEXT("breche")) { return TEXT("Brèche"); }
+	if (Id == TEXT("fantassin")) { return TEXT("Le Fantassin"); }
+	return Id;
+}
+
+FString BSMatchPlay::BossLabel(const FString& Id)
+{
+	if (Id.IsEmpty()) { return TEXT("Boss du mode"); }
+	if (Id == TEXT("contremaitre")) { return TEXT("Le Contremaître"); }
+	if (Id == TEXT("mere_crachat")) { return TEXT("La Mère-Crachat"); }
+	if (Id == TEXT("grand_recycleur")) { return TEXT("Le Grand Recycleur"); }
+	return Id;
+}
+
+FString BSMatchPlay::RefusalText(const FString& Code)
+{
+	if (Code == TEXT("already_open")) { return TEXT("Déjà ouverte"); }
+	if (Code == TEXT("floor")) { return TEXT("Pas assez de PV max pour ce pacte"); }
+	if (Code == TEXT("no_stats")) { return TEXT("Ce héros ne peut pas conclure de pacte"); }
+	if (Code == TEXT("no_event") || Code == TEXT("no_portal")) { return TEXT("Trop tard"); }
+	if (Code == TEXT("dead")) { return TEXT("Impossible pendant un K.O."); }
+	if (Code == TEXT("out_of_reach")) { return TEXT("Trop loin"); }
+	if (Code == TEXT("not_in_match") || Code == TEXT("not_authority")) { return TEXT("Indisponible"); }
+	return Code;
+}

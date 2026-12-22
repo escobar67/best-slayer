@@ -28,7 +28,7 @@ ABSMatchMarker::ABSMatchMarker()
 	Light->SetCastShadows(false);
 }
 
-ABSMatchMarker* ABSMatchMarker::Drop(UWorld& World, EBSMatchMark InKind, const FVector& Feet, float YawDeg, float InLife)
+ABSMatchMarker* ABSMatchMarker::Drop(UWorld& World, EBSMatchMark InKind, const FVector& Feet, float YawDeg, float InLife, bool bRift)
 {
 	const FTransform Xf(FRotator(0.f, YawDeg, 0.f), Feet);
 	ABSMatchMarker* Mark = World.SpawnActorDeferred<ABSMatchMarker>(ABSMatchMarker::StaticClass(), Xf, nullptr, nullptr,
@@ -40,6 +40,7 @@ ABSMatchMarker* ABSMatchMarker::Drop(UWorld& World, EBSMatchMark InKind, const F
 	Mark->Kind = InKind;
 	Mark->Life = InLife;
 	Mark->FinishSpawning(Xf);
+	Mark->Color = bRift ? MatchRift : MatchCold;
 	Mark->Build();
 	return Mark;
 }
@@ -81,7 +82,7 @@ void ABSMatchMarker::Build()
 		Light->SetRelativeLocation(FVector(20, 0, 90));
 		break;
 	case EBSMatchMark::Spawn:
-		Color = MatchRift;
+		// Acier froid ; violet pour une vague de Faille seulement (couleur posée par Drop)
 		// Trois éclats inégaux : hauteur réglée par Tick selon le temps qui reste
 		Put(Form(MatchForm::Cone), FVector(0, 0, 0), FVector(26, 26, 150), FRotator(4, 0, -5), Color, 9.f);
 		Put(Form(MatchForm::Cone), FVector(24, 26, 0), FVector(17, 17, 92), FRotator(-9, 0, 11), Color, 7.f);

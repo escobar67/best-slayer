@@ -1,6 +1,7 @@
 #include "Match/BSMatchHeroes.h"
 
 #include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
 #include "Match/BSMatchBody.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Presentation/BSModelPresenter.h"
@@ -27,6 +28,13 @@ namespace
 ABSMatchFantassin::ABSMatchFantassin()
 {
 	Rig = UBSMatchHeroRig::Build(*this, TEXT("fantassin"), false);
+}
+
+void ABSMatchFantassin::Protect(float Seconds) { ProtectedUntil = GetWorld()->GetTimeSeconds() + Seconds; }
+
+float ABSMatchFantassin::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
+{
+	return GetWorld()->GetTimeSeconds() < ProtectedUntil ? 0.f : Super::ReceiveEnemyHit(Packet);
 }
 
 ABSMatchSevere::ABSMatchSevere()

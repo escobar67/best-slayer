@@ -34,6 +34,17 @@ namespace BSMatchPlay
 	/** Identifiant du jeu d'un boss (« crapaud » → mere_crachat, « recycleur » → grand_recycleur) ; vide si inconnu. */
 	BESTSLAYER_API FString BossIdOf(const FString& Text);
 
+	/** Héros et boss finaux au choix, dans l'ordre du menu (boss vide : celui du mode). */
+	BESTSLAYER_API TArray<FString> Heroes();
+	BESTSLAYER_API TArray<FString> Bosses();
+	/** Voisin de Id dans List, en boucle ; le premier si Id n'y est pas. */
+	BESTSLAYER_API FString Cycle(const TArray<FString>& List, const FString& Id, int32 Step);
+	/** Noms affichés ; boss vide : « Boss du mode ». */
+	BESTSLAYER_API FString HeroName(const FString& Id);
+	BESTSLAYER_API FString BossLabel(const FString& Id);
+	/** Refus d'une interaction, pour le joueur (codes `already_open`, `floor`…) ; une phrase déjà lisible reste telle quelle. */
+	BESTSLAYER_API FString RefusalText(const FString& Code);
+
 	/** Tous les modificateurs posés, stat par stat. */
 	BESTSLAYER_API TArray<FBSMatchStatMod> ModsOf(const FBSHeroStats& Stats);
 	/**

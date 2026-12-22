@@ -19,6 +19,28 @@ struct FBSDemain9HitInfo;
 struct FBSHitPacket;
 struct FBSItemDef;
 struct FBSRosterHitInfo;
+struct FBSBrecheEventInfo;
+struct FBSBrecheHurtInfo;
+struct FBSDemain9EventInfo;
+struct FBSHeroHurtInfo;
+struct FBSSevereEventInfo;
+
+/** Coup porté par le héros de la partie, quel que soit son kit. */
+struct BESTSLAYER_API FBSMatchHit
+{
+	TWeakObjectPtr<AActor> Target;
+	int32 Damage = 0;
+	bool bCrit = false;
+	bool bArea = false;
+	/** Étiquette Godot du coup (finisher, dash_attack…) et type de dégâts (physique, feu, foudre, faille). */
+	FName Tag;
+	FName DamageType;
+	FVector Direction = FVector::ForwardVector;
+};
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchHit, const FBSMatchHit&);
+DECLARE_MULTICAST_DELEGATE_FourParams(FBSOnMatchSwing, const FVector& /*Dir*/, float /*ReachCm*/, float /*HalfAngleDeg*/, int32 /*Step*/);
+DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchHurt, const FVector& /*From*/);
 
 /**
  * Un même volant pour les quatre héros : entrées, jauges, réapparition, stats de Progression et caméra à l'épaule. Le
@@ -71,6 +93,11 @@ public:
 	/** Tangage de départ de la caméra (degrés). */
 	float GetStartPitchDeg() const { return CameraData.PitchDeg; }
 
+	/** Coups portés, coups de pied de Demain-9 et coups reçus : pour les effets et le HUD (jamais pour les règles). */
+	FBSOnMatchHit OnHit;
+	FBSOnMatchSwing OnSwing;
+	FBSOnMatchHurt OnHurt;
+
 	/** Dégâts infligés, et PV perdus, depuis le dernier appel. */
 	int32 TakeDamageDealt();
 	int32 TakeHealthLost();
@@ -101,6 +128,14 @@ private:
 	void TickCamera(float Dt);
 	void UpdateBossFight(float Dt);
 	void HideNearCamera();
+	void HandleBrecheEvent(const FBSBrecheEventInfo& Info);
+	UFUNCTION() void HandleSevereEvent(const FBSSevereEventInfo& Info);
+	UFUNCTION() void HandleDemain9Event(const FBSDemain9EventInfo& Info);
+	UFUNCTION() void HandleHurt(const FBSHeroHurtInfo& Hurt);
+	UFUNCTION() void HandleBrecheHurt(const FBSBrecheHurtInfo& Hurt);
+	/** Son du kit : tout nom d'événement d'audio.json se joue tel quel. */
+	void PlaySound(FName Event, const FVector& At) const;
+	void NoteHurt(bool bLanded, bool bReadDodge, const AActor* Source, const FVector& From);
 	void HandleBrecheHit(const FBSBrecheHitInfo& Hit);
 	void HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage);
 	UFUNCTION() void HandleRosterHit(const FBSRosterHitInfo& Hit);

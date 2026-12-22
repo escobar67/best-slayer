@@ -219,7 +219,7 @@ void ABSMatchDirector::ReadEnemies(FBSMatchWorldInput& World)
 void ABSMatchDirector::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (!IsRunning() && (bFailed || !TryStart()))
+	if (!IsRunning() && (bHold || bFailed || !TryStart()))
 	{
 		return;
 	}
@@ -278,7 +278,45 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	{
 		B->DamageScale = BossOrderDamage * Run->GetState().EnrageMult();
 	}
+	WatchBoss();
 	RefreshMarks();
+}
+
+void ABSMatchDirector::WatchBoss()
+{
+	if (!bBossUp || bFinished)
+	{
+		return;
+	}
+	ABSBossBase* B = Boss.Get();
+	if (!B)
+	{
+		bBossUp = false;
+		UE_LOG(LogBestSlayer, Error, TEXT("Partie : le boss a disparu sans être vaincu"));
+		Run->NoteBossMissing();
+		return;
+	}
+	const FVector Gap = B->GetActorLocation() - GetActorLocation();
+	const float Far = (Run->GetState().GetConfig().BossArenaEdge + 15.f) * 100.f * 1.5f;
+	if (!B->IsDead() && (Gap.Z < -800.f || Gap.Size2D() > Far))
+	{
+		const FVector Feet = FloorAt(FVector2D::ZeroVector);
+		B->SetActorLocation(Feet + FVector(0.f, 0.f, B->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.f), false, nullptr, ETeleportType::TeleportPhysics);
+	}
+}
+
+bool ABSMatchDirector::GetProgress(int32& OutLevel, int32& OutGold, float& OutXpShare) const
+{
+	const FBSRunProgression* P = Progress.IsValid() ? Progress->GetRun() : nullptr;
+	const FBSPlayerProgress* Player = P ? P->Player(MatchSlot) : nullptr;
+	if (!Player)
+	{
+		return false;
+	}
+	OutLevel = Player->Level;
+	OutGold = Player->Wallet.Amount(TEXT("gold"));
+	OutXpShare = FMath::Clamp(static_cast<float>(Player->Xp) / static_cast<float>(FMath::Max(P->XpNeeded(MatchSlot), 1)), 0.f, 1.f);
+	return true;
 }
 
 void ABSMatchDirector::SyncStats()
@@ -411,7 +449,7 @@ void ABSMatchDirector::PlayWaveEvent(const FBSWaveEvent& E)
 		{
 			FMarkEntry Entry;
 			Entry.Group = E.GroupId;
-			Entry.Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, FloorAt(Order.At), static_cast<float>(Order.AISeed % 360), static_cast<float>(E.MarkerSeconds));
+			Entry.Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, FloorAt(Order.At), static_cast<float>(Order.AISeed % 360), static_cast<float>(E.MarkerSeconds), Run->GetFlow().IsRiftWave());
 			Marks.Add(Entry);
 		}
 		if (E.bWithSound && E.Points.Num() > 0) { Sound(TEXT("match.group_spawn"), FloorAt(E.Points[0])); }
@@ -514,6 +552,7 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	Spawned->OnBossPhaseChanged.AddUniqueDynamic(this, &ABSMatchDirector::HandleBossPhase);
 	Spawned->OnRequestAdds.AddUniqueDynamic(this, &ABSMatchDirector::HandleBossAdds);
 	Boss = Spawned;
+	bBossUp = true;
 	BossId = Order.Id;
 	Spawned->FinishSpawning(Xf);
 	Sound(TEXT("boss.spawn"), Feet, Order.Id, true);
@@ -524,7 +563,10 @@ void ABSMatchDirector::HandleBossDied()
 {
 	if (IsRunning() && !bFinished)
 	{
+		bBossUp = false;
 		Run->NoteBossKilled(MatchSlot);
+		// La dépouille d'un boss de mi-parcours libère l'arène une fois tombée ; celle du boss final reste
+		if (Boss.IsValid() && !Boss->bFinalBoss) { Boss->SetLifeSpan(6.f); }
 	}
 }
 
@@ -695,7 +737,7 @@ void ABSMatchDirector::PressInteract()
 		return;
 	}
 	const FString Refusal = Run->Interact(MatchSlot);
-	if (!Refusal.IsEmpty()) { Say(Refusal, FString(), MatchSayIvory, false); }
+	if (!Refusal.IsEmpty()) { Say(BSMatchPlay::RefusalText(Refusal), FString(), MatchSayIvory, false); }
 }
 
 void ABSMatchDirector::PressBuy(int32 Index)
@@ -705,7 +747,7 @@ void ABSMatchDirector::PressBuy(int32 Index)
 		return;
 	}
 	const FString Refusal = Run->BuyFromMerchant(MatchSlot, Index);
-	if (!Refusal.IsEmpty()) { Say(Refusal, FString(), MatchSayIvory, false); }
+	if (!Refusal.IsEmpty()) { Say(BSMatchPlay::RefusalText(Refusal), FString(), MatchSayIvory, false); }
 }
 
 // --- Économie et héros vus par la partie ----------------------------------------------------------------------------

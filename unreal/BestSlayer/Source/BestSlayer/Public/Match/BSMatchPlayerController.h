@@ -13,7 +13,10 @@ class UInputMappingContext;
 /**
  * Commandes d'une partie, pour les quatre héros (touches de settings_model.gd). Clavier : ZQSD, souris, Espace, Maj, clic
  * gauche, clic droit (compétence), E (ultime), F (interagir), 1 à 3 (étal), Entrée (rejouer). Manette : sticks, A saut,
- * RB ou B dash, RT attaque, LT compétence, Y ultime, X interagir, croix pour l'étal, Start pour rejouer.
+ * RB ou B dash, RT attaque, LT compétence, Y ultime, X interagir, croix pour l'étal, Start pour la pause.
+ *
+ * Menu de départ, pause (Échap ou P) et fin de partie partagent le même choix : gauche et droite pour le héros, haut et bas
+ * pour le boss, Entrée (ou Start) pour jouer, Retour arrière pour quitter.
  */
 UCLASS()
 class BESTSLAYER_API ABSMatchPlayerController : public APlayerController
@@ -25,6 +28,14 @@ public:
 	/** Dernière entrée venue d'une manette : le HUD montre ses boutons. */
 	bool IsOnGamepad() const { return bGamepad; }
 	ABSMatchDirector* FindDirector() const;
+
+	/** Choix du héros et du boss affiché : au départ, en pause ou en fin de partie. */
+	bool IsChoosing() const;
+	/** Menu de départ : la partie n'a pas commencé. */
+	bool IsAtStart() const { return bStartMenu; }
+	bool IsHalted() const { return bHalted; }
+	const FString& GetChosenHero() const { return ChosenHero; }
+	const FString& GetChosenBoss() const { return ChosenBoss; }
 
 	/** Relance la partie (console). */
 	UFUNCTION(Exec) void BSMatchRestart();
@@ -38,6 +49,15 @@ private:
 	void AddLook(float YawDeg, float PitchDeg);
 	UBSMatchHeroRig* Rig() const;
 	void Buy(int32 Index);
+	void SetHalted(bool bOn);
+	void Launch();
+	void ReleaseHero();
+	/** Écran des cartes ouvert ou fermé : aucune touche tenue ne doit survivre au changement. */
+	UFUNCTION() void HandleOfferOpen(bool bOpen);
+	void OnBossBack(const FInputActionValue& Value);
+	void OnPause(const FInputActionValue& Value);
+	void OnStart(const FInputActionValue& Value);
+	void OnQuit(const FInputActionValue& Value);
 
 	void OnMove(const FInputActionValue& Value);
 	void OnMoveStop(const FInputActionValue& Value);
@@ -71,6 +91,16 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> BuyThirdAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> RestartAction;
 
+	UPROPERTY(Transient) TObjectPtr<UInputAction> BossBackAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> PauseAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> StartAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> QuitAction;
+
+	bool bStartMenu = false;
+	bool bHalted = false;
+	bool bOfferBound = false;
+	FString ChosenHero;
+	FString ChosenBoss;
 	FVector2D MoveValue = FVector2D::ZeroVector;
 	FVector2D StickLook = FVector2D::ZeroVector;
 	bool bGamepad = false;
