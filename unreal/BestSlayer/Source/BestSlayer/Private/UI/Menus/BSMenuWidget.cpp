@@ -1,0 +1,264 @@
+#include "UI/Menus/BSMenuWidget.h"
+
+#include "BSMenuSlateCanvas.h"
+#include "BestSlayer.h"
+#include "Data/BSGameDataSubsystem.h"
+#include "Engine/Texture2D.h"
+#include "ImageUtils.h"
+#include "InputCoreTypes.h"
+#include "Misc/Paths.h"
+#include "UI/Menus/BSMenuHub.h"
+
+namespace BSMenuWidgetDetail
+{
+	constexpr float StickOn = 0.55f;
+	constexpr float StickOff = 0.35f;
+	constexpr float FirstRepeatS = 0.38f;
+	constexpr float NextRepeatS = 0.12f;
+
+	/** Commande de menu d'une touche ; faux si la touche n'en est pas une. */
+	bool Translate(const FKey& Key, bool bTyping, EBSMenuInput& OutInput)
+	{
+		struct FBinding
+		{
+			FKey Key;
+			EBSMenuInput Input;
+			/** Lettre ou espace : va au champ pendant une saisie. */
+			bool bLetter;
+		};
+		static const TArray<FBinding> Bindings = {
+			{EKeys::Up, EBSMenuInput::Up, false}, {EKeys::Down, EBSMenuInput::Down, false}, {EKeys::Left, EBSMenuInput::Left, false},
+			{EKeys::Right, EBSMenuInput::Right, false}, {EKeys::Enter, EBSMenuInput::Accept, false}, {EKeys::SpaceBar, EBSMenuInput::Accept, true},
+			{EKeys::Escape, EBSMenuInput::Back, false}, {EKeys::Tab, EBSMenuInput::Details, false}, {EKeys::BackSpace, EBSMenuInput::Erase, false},
+			{EKeys::Q, EBSMenuInput::PrevTab, true}, {EKeys::E, EBSMenuInput::NextTab, true},
+			{EKeys::Gamepad_DPad_Up, EBSMenuInput::Up, false}, {EKeys::Gamepad_DPad_Down, EBSMenuInput::Down, false},
+			{EKeys::Gamepad_DPad_Left, EBSMenuInput::Left, false}, {EKeys::Gamepad_DPad_Right, EBSMenuInput::Right, false},
+			{EKeys::Gamepad_FaceButton_Bottom, EBSMenuInput::Accept, false}, {EKeys::Gamepad_FaceButton_Right, EBSMenuInput::Back, false},
+			{EKeys::Gamepad_FaceButton_Top, EBSMenuInput::Details, false}, {EKeys::Gamepad_LeftShoulder, EBSMenuInput::PrevTab, false},
+			{EKeys::Gamepad_RightShoulder, EBSMenuInput::NextTab, false}, {EKeys::Gamepad_Special_Right, EBSMenuInput::Start, false}};
+		for (const FBinding& B : Bindings)
+		{
+			if (B.Key == Key && !(bTyping && B.bLetter))
+			{
+				OutInput = B.Input;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Une touche tenue se répète pour naviguer et effacer, jamais pour valider ou fermer. */
+	bool Repeats(EBSMenuInput In)
+	{
+		return In == EBSMenuInput::Up || In == EBSMenuInput::Down || In == EBSMenuInput::Left || In == EBSMenuInput::Right || In == EBSMenuInput::Erase;
+	}
+}
+
+const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
+{
+	if (const TSharedPtr<FSlateBrush>* Known = Brushes.Find(Path))
+	{
+		return Known->Get();
+	}
+	TSharedPtr<FSlateBrush> Brush;
+	const FString Full = FPaths::ConvertRelativePathToFull(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), Path));
+	UTexture2D* Texture = !Path.IsEmpty() && FPaths::FileExists(Full) ? FImageUtils::ImportFileAsTexture2D(Full) : nullptr;
+	if (Texture != nullptr)
+	{
+		Loaded.Add(Path, Texture);
+		Brush = MakeShared<FSlateBrush>();
+		Brush->SetResourceObject(Texture);
+		Brush->ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
+		Brush->DrawAs = ESlateBrushDrawType::Image;
+	}
+	else
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Menus : image absente : %s"), *Full);
+	}
+	Brushes.Add(Path, Brush);
+	return Brush.Get();
+}
+
+void UBSMenuWidget::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	SetIsFocusable(true);
+}
+
+void UBSMenuWidget::SetScreen(const TSharedPtr<FBSMenuScreen>& InScreen)
+{
+	Screen = InScreen;
+	Stick = FBSMenuStickRepeat();
+	SetVisibility(Screen.IsValid() ? ESlateVisibility::Visible : ESlateVisibility::HitTestInvisible);
+	if (Screen.IsValid())
+	{
+		Screen->Resize(BaseWidth);
+	}
+}
+
+void UBSMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	const FVector2f Size = MyGeometry.GetLocalSize();
+	if (Size.Y > 1.f)
+	{
+		BaseWidth = static_cast<float>(Size.X / Size.Y) * IBSMenuCanvas::Height;
+	}
+	// Une image longue (chargement) ne fait pas sauter une animation d'entrée
+	const float Dt = FMath::Min(InDeltaTime, 0.05f);
+	if (Overlay.IsValid())
+	{
+		Overlay->Time += Dt;
+	}
+	if (!Screen.IsValid())
+	{
+		return;
+	}
+	Screen->Resize(BaseWidth);
+	TickStick(Dt);
+	Screen->Tick(Dt);
+}
+
+int32 UBSMenuWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const int32 Base = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
+	FBSMenuSlateCanvas Canvas(OutDrawElements, Base, AllottedGeometry, Textures);
+	if (Overlay.IsValid() && !Screen.IsValid())
+	{
+		Overlay->Paint(Canvas);
+	}
+	if (Screen.IsValid())
+	{
+		Screen->Paint(Canvas);
+	}
+	return Canvas.LastLayer();
+}
+
+FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (!Screen.IsValid())
+	{
+		return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+	}
+	const FKey Key = InKeyEvent.GetKey();
+	Screen->Env.bPad = Key.IsGamepadKey();
+	EBSMenuInput Command = EBSMenuInput::Accept;
+	if (BSMenuWidgetDetail::Translate(Key, Screen->IsTyping(), Command))
+	{
+		if (!InKeyEvent.IsRepeat() || BSMenuWidgetDetail::Repeats(Command))
+		{
+			Screen->Input(Command);
+		}
+		return FReply::Handled();
+	}
+	if (Screen->IsTyping())
+	{
+		const uint32 Code = InKeyEvent.GetCharacter();
+		if (Code >= 32 && Code < 0xFFFF)
+		{
+			FString Typed;
+			Typed.AppendChar(static_cast<TCHAR>(Code));
+			Screen->Typed(Typed);
+		}
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
+FReply UBSMenuWidget::NativeOnAnalogValueChanged(const FGeometry& InGeometry, const FAnalogInputEvent& InAnalogEvent)
+{
+	const FKey Key = InAnalogEvent.GetKey();
+	if (Screen.IsValid() && (Key == EKeys::Gamepad_LeftX || Key == EKeys::Gamepad_LeftY))
+	{
+		(Key == EKeys::Gamepad_LeftX ? Stick.X : Stick.Y) = InAnalogEvent.GetAnalogValue();
+		return FReply::Handled();
+	}
+	return Super::NativeOnAnalogValueChanged(InGeometry, InAnalogEvent);
+}
+
+void UBSMenuWidget::TickStick(float Dt)
+{
+	using namespace BSMenuWidgetDetail;
+	const float Threshold = Stick.Held >= 0 ? StickOff : StickOn;
+	int32 Dir = -1;
+	if (FMath::Max(FMath::Abs(Stick.X), FMath::Abs(Stick.Y)) > Threshold)
+	{
+		const bool bVertical = FMath::Abs(Stick.Y) >= FMath::Abs(Stick.X);
+		// Vers le haut : Y positif
+		Dir = static_cast<int32>(bVertical ? (Stick.Y > 0.f ? EBSMenuInput::Up : EBSMenuInput::Down) : (Stick.X > 0.f ? EBSMenuInput::Right : EBSMenuInput::Left));
+	}
+	if (Dir < 0)
+	{
+		Stick.Held = -1;
+		return;
+	}
+	Stick.Wait -= Dt;
+	if (Dir != Stick.Held || Stick.Wait <= 0.f)
+	{
+		Stick.Wait = Dir != Stick.Held ? FirstRepeatS : NextRepeatS;
+		Stick.Held = Dir;
+		Screen->Env.bPad = true;
+		Screen->Input(static_cast<EBSMenuInput>(Dir));
+	}
+}
+
+FBSMenuPoint UBSMenuWidget::ToBase(const FGeometry& Geo, const FPointerEvent& Event) const
+{
+	const FVector2f Local = Geo.AbsoluteToLocal(Event.GetScreenSpacePosition());
+	const double K = IBSMenuCanvas::Height / FMath::Max(static_cast<double>(Geo.GetLocalSize().Y), 1.0);
+	return FBSMenuPoint{static_cast<float>(Local.X * K), static_cast<float>(Local.Y * K)};
+}
+
+FReply UBSMenuWidget::NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (!Screen.IsValid())
+	{
+		return Super::NativeOnMouseMove(InGeometry, InMouseEvent);
+	}
+	if (!InMouseEvent.GetCursorDelta().IsNearlyZero())
+	{
+		Screen->Env.bPad = false;
+	}
+	Screen->PointerMove(ToBase(InGeometry, InMouseEvent));
+	return FReply::Handled();
+}
+
+FReply UBSMenuWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (!Screen.IsValid())
+	{
+		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+	}
+	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+	{
+		Screen->PointerDown(ToBase(InGeometry, InMouseEvent));
+	}
+	else if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
+	{
+		Screen->Input(EBSMenuInput::Back);
+	}
+	// Un clic dans le vide ne fait pas perdre le clavier au menu
+	SetKeyboardFocus();
+	return FReply::Handled();
+}
+
+FReply UBSMenuWidget::NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (!Screen.IsValid())
+	{
+		return Super::NativeOnMouseButtonUp(InGeometry, InMouseEvent);
+	}
+	Screen->PointerUp();
+	return FReply::Handled();
+}
+
+FReply UBSMenuWidget::NativeOnMouseWheel(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (!Screen.IsValid())
+	{
+		return Super::NativeOnMouseWheel(InGeometry, InMouseEvent);
+	}
+	Screen->Wheel(InMouseEvent.GetWheelDelta());
+	return FReply::Handled();
+}

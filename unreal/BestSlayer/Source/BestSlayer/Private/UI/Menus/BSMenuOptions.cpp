@@ -321,13 +321,13 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 	const float K = Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(Time, 0.f, 0.18f);
 	if (bOverGame)
 	{
-		C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, Ground.WithA(0.72f * K));
+		C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, InkGround.WithA(0.72f * K));
 	}
 	else
 	{
-		C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, Ground);
+		C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, InkGround);
 		C.ImageCover(TEXT("astral/bg_accueil.jpg"), {0.f, 0.f, W, IBSMenuCanvas::Height}, {0.62f, 0.5f}, FBSMenuColor{0.5f, 0.5f, 0.5f, 1.f});
-		C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, Ground.WithA(0.4f));
+		C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, InkGround.WithA(0.4f));
 	}
 	const FBSMenuLayer Layer(C, K, 0.f, 14.f * (1.f - K));
 	const FBSMenuRect F = Frame();

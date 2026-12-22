@@ -458,7 +458,7 @@ void FBSMenuEnd::OnPaint(IBSMenuCanvas& C) const
 	const float W = C.Width();
 	const float Veil = Step(0.f, 0.5f);
 	// La scène reste visible au centre : voiles latéraux sous les textes, tranche sombre sous les boutons
-	const FBSMenuColor Side = Run.bWon ? Ground : FBSMenuColor{0.045f, 0.026f, 0.028f, 1.f};
+	const FBSMenuColor Side = Run.bWon ? InkGround : FBSMenuColor{0.045f, 0.026f, 0.028f, 1.f};
 	if (!Run.bWon)
 	{
 		C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, Side.WithA(0.34f * Veil));

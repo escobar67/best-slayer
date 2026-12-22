@@ -1,0 +1,925 @@
+#include "UI/Menus/BSMenuSubsystem.h"
+
+#include "Audio/BSAudioSubsystem.h"
+#include "BestSlayer.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Combat/BSHeroCombatComponent.h"
+#include "Enemies/BSEnemyBase.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Game/BSGameMode.h"
+#include "GameFramework/GameUserSettings.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Hero/BSHeroCharacter.h"
+#include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Stats/Stats.h"
+#include "UI/BSCombatHud.h"
+#include "UI/BSCombatHudWidget.h"
+#include "UI/BSOfferScreenWidget.h"
+#include "UI/Menus/BSMenuDataLoader.h"
+#include "UI/Menus/BSMenuHubActor.h"
+#include "UI/Menus/BSMenuWidget.h"
+
+namespace BSMenuSubsystemDetail
+{
+	TAutoConsoleVariable<int32> CVarAuto(TEXT("bs.Menu.Auto"), 0,
+		TEXT("1 : accueil au lancement, pause sur Échap / Start, écran de fin après la partie. 0 : aucun menu automatique."));
+
+	/** Ce qui survit au rechargement de la carte. */
+	struct FSession
+	{
+		FBSMenuLaunch Launch;
+		/** L'accueil a déjà été passé : « Rejouer » relance directement la partie. */
+		bool bSkipHome = false;
+		/** « Accueil » demandé depuis la pause ou la fin : s'ouvre même sans bs.Menu.Auto. */
+		bool bOpenHome = false;
+	};
+	FSession& Session()
+	{
+		static FSession Instance;
+		return Instance;
+	}
+
+	/** Ordre d'affichage : au-dessus du HUD (10) et de l'écran des cartes (20). */
+	constexpr int32 WidgetZ = 50;
+	/** Coups que le combat Unreal sait nommer aujourd'hui (EBSHitTag). */
+	const TArray<FString>& KnownTags()
+	{
+		static const TArray<FString> Tags = {FString(TEXT("finisher")), FString(TEXT("moulinet"))};
+		return Tags;
+	}
+
+	FString TagOf(EBSHitKind Kind)
+	{
+		switch (Kind)
+		{
+		case EBSHitKind::Finisher: return FString(TEXT("finisher"));
+		case EBSHitKind::Moulinet: return FString(TEXT("moulinet"));
+		case EBSHitKind::DashAttack: return FString(TEXT("dash_attack"));
+		case EBSHitKind::PlungeStab:
+		case EBSHitKind::PlungeWave: return FString(TEXT("plunge"));
+		default: return FString(TEXT("combo"));
+		}
+	}
+
+	bool JustPressed(const APlayerController* PC, const FKey& Keyboard, const FKey& Pad)
+	{
+		return PC->WasInputKeyJustPressed(Keyboard) || PC->WasInputKeyJustPressed(Pad);
+	}
+
+	void MenuCommand(const TArray<FString>& Args, UWorld* World)
+	{
+		UBSMenuSubsystem* Menus = World != nullptr ? World->GetSubsystem<UBSMenuSubsystem>() : nullptr;
+		if (Menus == nullptr || Args.Num() == 0)
+		{
+			UE_LOG(LogBestSlayer, Display, TEXT("bs.Menu accueil | heros | pause | victoire | defaite | options | credits | records | guide | hub | fermer"));
+			return;
+		}
+		Menus->RunCommand(Args[0]);
+	}
+	FAutoConsoleCommandWithWorldAndArgs GMenuCommand(TEXT("bs.Menu"),
+		TEXT("Ouvre un menu : accueil, heros, pause, victoire, defaite, options, credits, records, guide, hub, fermer."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&MenuCommand));
+}
+
+// --- Vie du sous-système -------------------------------------------------------------------------------------------
+
+bool UBSMenuSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+TStatId UBSMenuSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UBSMenuSubsystem, STATGROUP_Tickables);
+}
+
+const FBSMenuLaunch& UBSMenuSubsystem::GetLaunch()
+{
+	return BSMenuSubsystemDetail::Session().Launch;
+}
+
+void UBSMenuSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	Settings = BSMenuDataLoader::LoadSettings();
+	Profile = BSMenuDataLoader::LoadProfile();
+	BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
+	bHomeWanted = Session.bOpenHome || (BSMenuSubsystemDetail::CVarAuto.GetValueOnGameThread() != 0 && !Session.bSkipHome);
+	Session.bOpenHome = false;
+	SpawnHandle = InWorld.AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &UBSMenuSubsystem::HandleActorSpawned));
+}
+
+void UBSMenuSubsystem::Deinitialize()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->RemoveOnActorSpawnedHandler(SpawnHandle);
+	}
+	Stack.Reset();
+	Overlay.Reset();
+	if (Widget != nullptr)
+	{
+		Widget->SetScreen(nullptr);
+		Widget->SetOverlay(nullptr);
+		Widget->RemoveFromParent();
+		Widget = nullptr;
+	}
+	Super::Deinitialize();
+}
+
+APlayerController* UBSMenuSubsystem::Player() const
+{
+	return GetWorld() != nullptr ? GetWorld()->GetFirstPlayerController() : nullptr;
+}
+
+FString UBSMenuSubsystem::HeroId() const
+{
+	return HeroCombat.IsValid() ? HeroCombat->HeroId.ToString() : FString(TEXT("fantassin"));
+}
+
+bool UBSMenuSubsystem::EnsureReady()
+{
+	if (!bCatalogTried)
+	{
+		bCatalogTried = true;
+		FBSMenuFiles Files;
+		TArray<FString> Errors;
+		const bool bFiles = BSMenuDataLoader::LoadFiles(Files, Errors);
+		const int32 FinalWave = Director.IsValid() ? Director->GetFinalWave() : 3;
+		bCatalogOk = bFiles && BSMenuCatalog::Build(Files, BSMenuCatalog::MiniVersion(FinalWave), Catalog, Errors);
+		for (const FString& Error : Errors)
+		{
+			UE_LOG(LogBestSlayer, Error, TEXT("Menus : %s"), *Error);
+		}
+	}
+	APlayerController* PC = Player();
+	if (!bCatalogOk || PC == nullptr)
+	{
+		return false;
+	}
+	if (Widget == nullptr)
+	{
+		Textures = NewObject<UBSMenuTextures>(this);
+		Widget = CreateWidget<UBSMenuWidget>(PC, UBSMenuWidget::StaticClass());
+		if (Widget == nullptr)
+		{
+			return false;
+		}
+		Widget->Setup(Textures);
+		Widget->SetScreen(nullptr);
+		Widget->AddToViewport(BSMenuSubsystemDetail::WidgetZ);
+	}
+	return true;
+}
+
+// --- Suivi de la partie --------------------------------------------------------------------------------------------
+
+void UBSMenuSubsystem::BindWorld()
+{
+	UWorld* World = GetWorld();
+	if (!Director.IsValid())
+	{
+		if (const ABSGameMode* Mode = World->GetAuthGameMode<ABSGameMode>())
+		{
+			if (ABSWaveDirector* Found = Mode->GetDirector())
+			{
+				Director = Found;
+				Found->OnMatchPhaseChanged.AddUniqueDynamic(this, &UBSMenuSubsystem::HandlePhase);
+			}
+		}
+	}
+	if (!HeroCombat.IsValid())
+	{
+		const APlayerController* PC = Player();
+		if (const ABSHeroCharacter* Hero = PC != nullptr ? Cast<ABSHeroCharacter>(PC->GetPawn()) : nullptr)
+		{
+			if (Hero->Combat != nullptr)
+			{
+				HeroCombat = Hero->Combat;
+				Hero->Combat->OnHitLandedBP.AddUniqueDynamic(this, &UBSMenuSubsystem::HandleHit);
+				// Premier instant où le HUD et le joueur existent : les réglages gardés s'appliquent
+				ApplySettings(false);
+			}
+		}
+	}
+	if (!Hub.IsValid() && World->GetAuthGameMode<ABSMenuHubGameMode>() != nullptr)
+	{
+		for (TActorIterator<ABSMenuHubActor> It(World); It; ++It)
+		{
+			ABSMenuHubDummy* Dummy = It->GetDummy();
+			if (Dummy != nullptr && EnsureReady())
+			{
+				Hub = *It;
+				Dummy->OnDummyHit.AddUObject(this, &UBSMenuSubsystem::HandleDummyHit);
+				Overlay = MakeShared<FBSMenuHubOverlay>(Catalog);
+				Widget->SetOverlay(Overlay);
+			}
+			break;
+		}
+	}
+}
+
+void UBSMenuSubsystem::HandleActorSpawned(AActor* Actor)
+{
+	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Actor))
+	{
+		Enemy->OnDied.AddUniqueDynamic(this, &UBSMenuSubsystem::HandleEnemyDied);
+	}
+}
+
+void UBSMenuSubsystem::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
+{
+	if (Enemy != nullptr && bKilledByHero)
+	{
+		++KillCount;
+	}
+}
+
+void UBSMenuSubsystem::HandleHit(const FBSHitLandedInfo& Hit)
+{
+	if (Hit.FinalDamage <= 0 || Hub.IsValid())
+	{
+		return;
+	}
+	Dealt += Hit.FinalDamage;
+	const FString Tag = BSMenuSubsystemDetail::TagOf(Hit.Kind);
+	for (FBSMenuTagDamage& Row : ByTag)
+	{
+		if (Row.Tag == Tag)
+		{
+			Row.Damage += Hit.FinalDamage;
+			return;
+		}
+	}
+	FBSMenuTagDamage Row;
+	Row.Tag = Tag;
+	Row.Damage = Hit.FinalDamage;
+	ByTag.Add(Row);
+}
+
+void UBSMenuSubsystem::HandlePhase(EBSMatchPhase NewPhase, int32 WaveNumber)
+{
+	Run.Wave = WaveNumber;
+	if (NewPhase != EBSMatchPhase::Victory && NewPhase != EBSMatchPhase::Defeat)
+	{
+		return;
+	}
+	bEndWon = NewPhase == EBSMatchPhase::Victory;
+	Record(bEndWon, false);
+	if (BSMenuSubsystemDetail::CVarAuto.GetValueOnGameThread() != 0 && EnsureReady())
+	{
+		EndWait = FMath::Max(Catalog.End.BeatS, 0.f);
+		if (bEndWon)
+		{
+			StageVictory();
+		}
+	}
+}
+
+void UBSMenuSubsystem::SetBuild(int32 Level, const TArray<FBSMenuPicked>& Picked, float DamageMult, float SpeedMult, float CooldownMult)
+{
+	Run.Level = Level;
+	Run.Picked = Picked;
+	Run.DamageMult = DamageMult;
+	Run.SpeedMult = SpeedMult;
+	Run.CooldownMult = CooldownMult;
+}
+
+void UBSMenuSubsystem::Record(bool bWon, bool bAbandon)
+{
+	// Une partie ne se compte qu'une fois ; le hub et l'accueil n'en sont pas une
+	if (bRecorded || !Director.IsValid() || Run.Wave <= 0)
+	{
+		return;
+	}
+	bRecorded = true;
+	++Profile.Games;
+	Profile.Kills += KillCount;
+	Profile.BestLevel = FMath::Max(Profile.BestLevel, Run.Level);
+	if (bWon)
+	{
+		++Profile.Victories;
+		Profile.BestTime = Profile.BestTime > 0.f ? FMath::Min(Profile.BestTime, RunTime) : RunTime;
+	}
+	else if (bAbandon)
+	{
+		++Profile.Abandons;
+	}
+	else
+	{
+		++Profile.Defeats;
+	}
+	const int32 Seconds = FMath::FloorToInt(RunTime);
+	const FBSMenuHero* Hero = EnsureReady() ? Catalog.Hero(HeroId()) : nullptr;
+	const TCHAR* Outcome = bWon ? TEXT("Victoire") : (bAbandon ? TEXT("Abandon") : TEXT("Défaite"));
+	Profile.Recent.Insert(FString::Printf(TEXT("%s  ·  %s  ·  %02d:%02d"), Outcome,
+		Hero != nullptr ? *Hero->Name : *HeroId(), Seconds / 60, Seconds % 60), 0);
+	if (Profile.Recent.Num() > 5)
+	{
+		Profile.Recent.SetNum(5);
+	}
+	BSMenuDataLoader::SaveProfile(Profile);
+}
+
+/** Victoire : la caméra passe devant le héros, à hauteur de poitrine, un peu en contre-plongée. */
+void UBSMenuSubsystem::StageVictory()
+{
+	UWorld* World = GetWorld();
+	APlayerController* PC = Player();
+	const APawn* Pawn = PC != nullptr ? PC->GetPawn() : nullptr;
+	if (Pawn == nullptr)
+	{
+		return;
+	}
+	const FVector Chest = Pawn->GetActorLocation() + FVector(0.0, 0.0, 25.0);
+	const FVector Front = FRotator(0.0, Pawn->GetActorRotation().Yaw, 0.0).Vector();
+	FVector Eye = Chest + Front * 430.0 + FVector(0.0, 0.0, -45.0);
+	FHitResult Block;
+	FCollisionQueryParams Query;
+	Query.AddIgnoredActor(Pawn);
+	if (World->LineTraceSingleByChannel(Block, Chest, Eye, ECC_Camera, Query))
+	{
+		const double Room = FVector::Dist(Chest, Block.ImpactPoint);
+		if (Room < 220.0)
+		{
+			// Collé à un mur : la caméra de jeu reste, plutôt qu'un gros plan coupé
+			return;
+		}
+		Eye = Chest + (Eye - Chest).GetSafeNormal() * (Room - 25.0);
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (ACameraActor* Shot = World->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform((Chest - Eye).Rotation(), Eye), Params))
+	{
+		// Portrait en pied : focale plus longue que la caméra de jeu, plein cadre quel que soit l'écran
+		Shot->GetCameraComponent()->SetFieldOfView(50.f);
+		Shot->GetCameraComponent()->bConstrainAspectRatio = false;
+		PC->SetViewTargetWithBlend(Shot, 1.1f, VTBlend_EaseInOut, 2.f);
+	}
+}
+
+// --- Écrans --------------------------------------------------------------------------------------------------------
+
+void UBSMenuSubsystem::OpenHome(EBSMenuHomePhase Phase)
+{
+	if (!EnsureReady())
+	{
+		return;
+	}
+	Push(EBSMenuScreenKind::Home, MakeShared<FBSMenuHome>(Catalog, Profile, Phase));
+}
+
+void UBSMenuSubsystem::OpenPause()
+{
+	if (!EnsureReady())
+	{
+		return;
+	}
+	FBSMenuRun Now = Run;
+	Now.Hero = HeroId();
+	Now.Time = RunTime;
+	Now.bHub = !Hub.IsValid();
+	Now.bTraining = Hub.IsValid();
+	if (HeroCombat.IsValid())
+	{
+		Now.Health = HeroCombat->GetHealth();
+		Now.MaxHealth = HeroCombat->GetMaxHealth();
+	}
+	if (Director.IsValid())
+	{
+		Now.Wave = Director->GetCurrentWave();
+		Now.FinalWave = Director->GetFinalWave();
+		Now.Kills = KillCount;
+		Now.Dealt = Dealt;
+	}
+	Push(EBSMenuScreenKind::Pause, MakeShared<FBSMenuPause>(Catalog, Now));
+}
+
+void UBSMenuSubsystem::OpenEnd(bool bWon, const FString& Cause)
+{
+	if (!EnsureReady())
+	{
+		return;
+	}
+	FBSMenuEndRun End;
+	End.bWon = bWon;
+	End.Cause = Cause;
+	End.Boss = TEXT("Le Contremaître");
+	End.Hero = HeroId();
+	End.Map = GetLaunch().Map.IsEmpty() ? Catalog.DefaultMap : GetLaunch().Map;
+	End.Wave = Director.IsValid() ? Director->GetCurrentWave() : 0;
+	End.FinalWave = Director.IsValid() ? Director->GetFinalWave() : 0;
+	End.Level = Run.Level;
+	End.Time = RunTime;
+	End.Kills = KillCount;
+	End.Damage = Dealt;
+	End.ByTag = ByTag;
+	End.Picked = Run.Picked;
+	Push(EBSMenuScreenKind::End, MakeShared<FBSMenuEnd>(Catalog, End));
+}
+
+void UBSMenuSubsystem::Open(EBSMenuScreenKind Kind)
+{
+	if (!EnsureReady())
+	{
+		return;
+	}
+	switch (Kind)
+	{
+	case EBSMenuScreenKind::Home: OpenHome(); break;
+	case EBSMenuScreenKind::Pause: OpenPause(); break;
+	case EBSMenuScreenKind::End: OpenEnd(bEndWon); break;
+	case EBSMenuScreenKind::Options:
+		Push(Kind, MakeShared<FBSMenuOptionsScreen>(Catalog.Texts, Settings, false, Stack.Num() == 0 || Stack[0].Kind != EBSMenuScreenKind::Home));
+		break;
+	case EBSMenuScreenKind::Credits: Push(Kind, MakeShared<FBSMenuCredits>(Catalog)); break;
+	case EBSMenuScreenKind::Records: Push(Kind, MakeShared<FBSMenuRecords>(Catalog, Profile)); break;
+	case EBSMenuScreenKind::Guide: Push(Kind, MakeShared<FBSMenuGuide>(Catalog, HeroId())); break;
+	}
+}
+
+void UBSMenuSubsystem::Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScreen>& Screen)
+{
+	if (Stack.Num() == 0)
+	{
+		TakeInput();
+	}
+	else
+	{
+		Screen->Env.bPad = Stack.Last().Screen->Env.bPad;
+	}
+	Screen->Env.bReduceMotion = Settings.bReduceMotion;
+	Screen->Env.bPhotosensitive = Settings.bPhotosensitive;
+	FEntry Entry;
+	Entry.Kind = Kind;
+	Entry.Screen = Screen;
+	Stack.Add(Entry);
+	// L'écran de fin laisse vivre le décor ; les autres figent la partie
+	if (Kind != EBSMenuScreenKind::End && !bPausedByMenu && !UGameplayStatics::IsGamePaused(this))
+	{
+		bPausedByMenu = UGameplayStatics::SetGamePaused(this, true);
+	}
+	Widget->SetScreen(Screen);
+	if (Stack.Num() == 1)
+	{
+		if (APlayerController* PC = Player())
+		{
+			FInputModeUIOnly Mode;
+			Mode.SetWidgetToFocus(Widget->TakeWidget());
+			Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
+			PC->SetInputMode(Mode);
+		}
+		PlaySound(EBSMenuSound::Open);
+	}
+}
+
+void UBSMenuSubsystem::Pop()
+{
+	if (Stack.Num() <= 1)
+	{
+		CloseAll();
+		return;
+	}
+	Stack.Pop();
+	Widget->SetScreen(Stack.Last().Screen);
+}
+
+void UBSMenuSubsystem::CloseAll()
+{
+	if (Stack.Num() == 0)
+	{
+		return;
+	}
+	Stack.Reset();
+	if (Widget != nullptr)
+	{
+		Widget->SetScreen(nullptr);
+	}
+	GiveInputBack();
+}
+
+void UBSMenuSubsystem::TakeInput()
+{
+	if (APlayerController* PC = Player())
+	{
+		bCursorBefore = PC->bShowMouseCursor;
+		PC->bShowMouseCursor = true;
+		// Une direction tenue à l'ouverture ne doit pas rester enfoncée pour le héros
+		PC->FlushPressedKeys();
+	}
+	ShowHud(false);
+}
+
+void UBSMenuSubsystem::GiveInputBack()
+{
+	if (APlayerController* PC = Player())
+	{
+		// Même règle que l'écran des cartes (ABSCombatHud) : rendre exactement ce qu'on a pris
+		PC->bShowMouseCursor = bCursorBefore;
+		if (bCursorBefore)
+		{
+			PC->SetInputMode(FInputModeGameAndUI());
+		}
+		else
+		{
+			PC->SetInputMode(FInputModeGameOnly());
+		}
+	}
+	if (bPausedByMenu)
+	{
+		UGameplayStatics::SetGamePaused(this, false);
+		bPausedByMenu = false;
+	}
+	ShowHud(true);
+}
+
+void UBSMenuSubsystem::ShowHud(bool bShow)
+{
+	const APlayerController* PC = Player();
+	const ABSCombatHud* Hud = PC != nullptr ? Cast<ABSCombatHud>(PC->GetHUD()) : nullptr;
+	if (Hud != nullptr && Hud->GetCombatHud() != nullptr)
+	{
+		Hud->GetCombatHud()->SetVisibility(bShow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+}
+
+// --- Demandes des écrans -------------------------------------------------------------------------------------------
+
+void UBSMenuSubsystem::Dispatch()
+{
+	if (Stack.Num() == 0)
+	{
+		return;
+	}
+	// Copie : une demande peut fermer ou remplacer l'écran qui l'a émise
+	const TSharedPtr<FBSMenuScreen> Screen = Stack.Last().Screen;
+	const EBSMenuScreenKind Kind = Stack.Last().Kind;
+	const TArray<EBSMenuSound> Sounds = Screen->Sounds;
+	const TArray<FBSMenuEvent> Events = Screen->Events;
+	Screen->Sounds.Reset();
+	Screen->Events.Reset();
+	for (const EBSMenuSound Sound : Sounds)
+	{
+		PlaySound(Sound);
+	}
+	for (const FBSMenuEvent& Event : Events)
+	{
+		OnMenuEvent(Kind, Event);
+	}
+}
+
+void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& Event)
+{
+	const FString& Id = Event.Id;
+	if (Id == TEXT("settings"))
+	{
+		if (Stack.Num() > 0 && Stack.Last().Kind == EBSMenuScreenKind::Options)
+		{
+			Settings = static_cast<const FBSMenuOptionsScreen&>(*Stack.Last().Screen).GetSettings();
+			for (FEntry& Entry : Stack)
+			{
+				Entry.Screen->Env.bReduceMotion = Settings.bReduceMotion;
+				Entry.Screen->Env.bPhotosensitive = Settings.bPhotosensitive;
+			}
+			ApplySettings(true);
+			BSMenuDataLoader::SaveSettings(Settings);
+		}
+	}
+	else if (Id == TEXT("launch"))
+	{
+		if (Kind != EBSMenuScreenKind::Home || Stack.Num() == 0)
+		{
+			return;
+		}
+		BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
+		Session.Launch = static_cast<const FBSMenuHome&>(*Stack.Last().Screen).GetLaunch();
+		Profile.Last = Session.Launch;
+		BSMenuDataLoader::SaveProfile(Profile);
+		// Accueil ouvert au lancement, avant la première vague : la partie attend déjà derrière, il suffit de la libérer
+		const bool bFresh = Director.IsValid() && Director->GetMatchPhase() == EBSMatchPhase::Prep && RunTime < 0.5f && !Hub.IsValid();
+		if (bFresh)
+		{
+			Session.bSkipHome = true;
+			CloseAll();
+		}
+		else
+		{
+			Restart(false);
+		}
+	}
+	else if (Id == TEXT("resume") || Id == TEXT("close"))
+	{
+		Pop();
+	}
+	else if (Id == TEXT("options"))
+	{
+		Open(EBSMenuScreenKind::Options);
+	}
+	else if (Id == TEXT("credits"))
+	{
+		Open(EBSMenuScreenKind::Credits);
+	}
+	else if (Id == TEXT("workshop"))
+	{
+		CloseAll();
+		if (Overlay.IsValid())
+		{
+			Overlay->Workshop.Start(HeroId(), BSMenuSubsystemDetail::KnownTags());
+		}
+	}
+	else if (Id == TEXT("replay"))
+	{
+		Restart(false);
+	}
+	else if (Id == TEXT("abandon") || Id == TEXT("home"))
+	{
+		Record(false, true);
+		Restart(true);
+	}
+	else if (Id == TEXT("hub"))
+	{
+		Record(false, true);
+		GoToHub();
+	}
+	else if (Id == TEXT("quit"))
+	{
+		if (Kind == EBSMenuScreenKind::Pause)
+		{
+			Record(false, true);
+		}
+		UKismetSystemLibrary::QuitGame(this, Player(), EQuitPreference::Quit, false);
+	}
+	else
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Menus : demande « %s » sans destination dans la version Unreal."), *Id);
+	}
+}
+
+void UBSMenuSubsystem::Restart(bool bToHome)
+{
+	BSMenuSubsystemDetail::Session().bSkipHome = !bToHome;
+	BSMenuSubsystemDetail::Session().bOpenHome = bToHome;
+	UWorld* World = GetWorld();
+	if (ABSGameMode* Mode = World->GetAuthGameMode<ABSGameMode>())
+	{
+		UGameplayStatics::SetGamePaused(this, false);
+		Mode->BSRestart();
+		return;
+	}
+	// Depuis le hub : la carte se recharge avec son mode de jeu d'origine
+	UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World, true)), true, FString(TEXT("game=/Script/BestSlayer.BSGameMode")));
+}
+
+void UBSMenuSubsystem::GoToHub()
+{
+	UWorld* World = GetWorld();
+	BSMenuSubsystemDetail::Session().bSkipHome = true;
+	UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World, true)), true, FString(TEXT("game=/Script/BestSlayer.BSMenuHubGameMode")));
+}
+
+void UBSMenuSubsystem::PlaySound(EBSMenuSound Sound)
+{
+	const TCHAR* Name = TEXT("ui.card_hover");
+	switch (Sound)
+	{
+	case EBSMenuSound::Focus: break;
+	case EBSMenuSound::Accept: Name = TEXT("ui.card_pick"); break;
+	case EBSMenuSound::Back: Name = TEXT("skill_hover"); break;
+	case EBSMenuSound::Refuse: Name = TEXT("skill_hover"); break;
+	case EBSMenuSound::Open: Name = TEXT("ui.offer_open"); break;
+	case EBSMenuSound::HeroFocus: Name = TEXT("hero_hover"); break;
+	case EBSMenuSound::HeroLock: Name = TEXT("hero_lock"); break;
+	case EBSMenuSound::Mode: Name = TEXT("menu_mode_pick"); break;
+	case EBSMenuSound::Victory: Name = TEXT("victory"); break;
+	}
+	UBSAudioSubsystem::Cue(this, FString(Name), FVector::ZeroVector, FString(), false, false);
+}
+
+void UBSMenuSubsystem::ApplySettings(bool bVideo)
+{
+	if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>())
+	{
+		Audio->SetBusVolume(TEXT("Musique"), BSMenuOptions::BusVolume(Settings, Settings.Music));
+		Audio->SetBusVolume(TEXT("Effets"), BSMenuOptions::BusVolume(Settings, Settings.Effects));
+		Audio->SetBusVolume(TEXT("Ambiance"), BSMenuOptions::BusVolume(Settings, Settings.Ambience));
+		Audio->SetBusVolume(TEXT("Voix"), BSMenuOptions::BusVolume(Settings, Settings.Voices));
+		Audio->SetBusVolume(TEXT("Interface"), BSMenuOptions::BusVolume(Settings, Settings.Interface));
+	}
+	const APlayerController* PC = Player();
+	if (const ABSCombatHud* Hud = PC != nullptr ? Cast<ABSCombatHud>(PC->GetHUD()) : nullptr)
+	{
+		if (UBSCombatHudWidget* Combat = Hud->GetCombatHud())
+		{
+			Combat->SetHudScale(Settings.HudScale);
+			Combat->SetHudOpacity(Settings.HudOpacity);
+			Combat->SetColorblindMode(Settings.Colorblind);
+			Combat->SetReduceMotion(Settings.bReduceMotion);
+		}
+		if (UBSOfferScreenWidget* Offers = Hud->GetOfferScreen())
+		{
+			Offers->bReduceMotion = Settings.bReduceMotion;
+		}
+	}
+	// L'image (fenêtre, qualité) est déjà gardée par Unreal : elle ne se réapplique que lorsque le joueur la change
+	UGameUserSettings* Video = bVideo ? UGameUserSettings::GetGameUserSettings() : nullptr;
+	if (Video == nullptr)
+	{
+		return;
+	}
+	const EWindowMode::Type Mode = Settings.WindowMode == 0 ? EWindowMode::Fullscreen
+		: (Settings.WindowMode == 1 ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
+	Video->SetFullscreenMode(Mode);
+	Video->SetVSyncEnabled(Settings.bVSync);
+	Video->SetFrameRateLimit(static_cast<float>(Settings.FpsLimit));
+	// La qualité d'ensemble règle aussi l'échelle de rendu : la nôtre passe après
+	Video->SetOverallScalabilityLevel(Settings.Quality);
+	Video->SetResolutionScaleValueEx(Settings.RenderScale * 100.f);
+	Video->ApplySettings(false);
+}
+
+// --- Hub -----------------------------------------------------------------------------------------------------------
+
+void UBSMenuSubsystem::HandleDummyHit(int32 Damage, const FString& Tag)
+{
+	if (!Overlay.IsValid())
+	{
+		return;
+	}
+	Meter.Hit(Overlay->Time, Damage, BSMenuHub::MoveName(Catalog.Texts, Tag));
+	if (Overlay->Workshop.Hit(Tag, Overlay->Time))
+	{
+		PlaySound(Overlay->Workshop.IsComplete() ? EBSMenuSound::Victory : EBSMenuSound::Mode);
+	}
+}
+
+void UBSMenuSubsystem::TickHub()
+{
+	APlayerController* PC = Player();
+	const APawn* Pawn = PC != nullptr ? PC->GetPawn() : nullptr;
+	if (!Hub.IsValid() || !Overlay.IsValid() || Pawn == nullptr || Widget == nullptr)
+	{
+		return;
+	}
+	Meter.Tick(Overlay->Time);
+	Overlay->Env.bReduceMotion = Settings.bReduceMotion;
+	if (PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Left)
+		|| PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Top) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right))
+	{
+		Overlay->Env.bPad = true;
+	}
+	else if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) || PC->WasInputKeyJustPressed(EKeys::F))
+	{
+		Overlay->Env.bPad = false;
+	}
+
+	const TArray<FBSMenuStation> Stations = BSMenuHub::Stations(Catalog, HeroId());
+	const FVector2D At = Hub->WorldToPlan(Pawn->GetActorLocation());
+	const int32 Near = Stack.Num() == 0 ? BSMenuHub::Nearest(Stations, static_cast<float>(At.X), static_cast<float>(At.Y)) : -1;
+	int32 ViewW = 0;
+	int32 ViewH = 0;
+	PC->GetViewportSize(ViewW, ViewH);
+	const double ToBase = ViewH > 0 ? 1080.0 / static_cast<double>(ViewH) : 1.0;
+	auto Project = [this, PC, ToBase, &At](FBSMenuHubLabel& Label, float X, float Y, float Z)
+	{
+		FVector2D Screen;
+		Label.bInFront = PC->ProjectWorldLocationToScreen(Hub->PointToWorld(X, Y, Z), Screen, true);
+		Label.Anchor = FBSMenuPoint{static_cast<float>(Screen.X * ToBase), static_cast<float>(Screen.Y * ToBase)};
+		Label.Distance = static_cast<float>(FVector2D::Distance(At, FVector2D(X, Z)));
+	};
+	Overlay->Labels.Reset();
+	for (int32 I = 0; I < Stations.Num(); ++I)
+	{
+		FBSMenuHubLabel Label;
+		Label.Text = Stations[I].Title;
+		Label.Tint = Stations[I].Color;
+		Label.bInside = I == Near;
+		Project(Label, Stations[I].X, BSMenuHub::LabelHeight, Stations[I].Z);
+		Overlay->Labels.Add(Label);
+	}
+	FBSMenuHubLabel Target;
+	Target.Text = TEXT("Mannequin");
+	Target.Sub = Meter.Line(Overlay->Time);
+	Project(Target, BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ);
+	Overlay->Labels.Add(Target);
+
+	if (Near < 0 || !BSMenuSubsystemDetail::JustPressed(PC, EKeys::F, EKeys::Gamepad_FaceButton_Top))
+	{
+		return;
+	}
+	const FString& Id = Stations[Near].Id;
+	if (Id == TEXT("arena_door"))
+	{
+		OpenHome(EBSMenuHomePhase::Setup);
+	}
+	else if (Id == TEXT("wardrobe"))
+	{
+		OpenHome(EBSMenuHomePhase::Hero);
+	}
+	else if (Id == TEXT("records"))
+	{
+		Open(EBSMenuScreenKind::Records);
+	}
+	else if (Id == TEXT("options"))
+	{
+		Open(EBSMenuScreenKind::Options);
+	}
+	else if (Id == TEXT("combos"))
+	{
+		Open(EBSMenuScreenKind::Guide);
+	}
+}
+
+// --- Boucle et console ---------------------------------------------------------------------------------------------
+
+void UBSMenuSubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	UWorld* World = GetWorld();
+	APlayerController* PC = Player();
+	if (World == nullptr || PC == nullptr || PC->GetPawn() == nullptr)
+	{
+		return;
+	}
+	BindWorld();
+	Dispatch();
+	const bool bPaused = UGameplayStatics::IsGamePaused(this);
+	const bool bOver = Director.IsValid() && (Director->GetMatchPhase() == EBSMatchPhase::Victory || Director->GetMatchPhase() == EBSMatchPhase::Defeat);
+	if (!bPaused && !bOver && Director.IsValid())
+	{
+		RunTime += DeltaTime;
+	}
+	if (EndWait >= 0.f && !bPaused)
+	{
+		EndWait -= DeltaTime;
+		if (EndWait < 0.f)
+		{
+			OpenEnd(bEndWon);
+		}
+	}
+	TickHub();
+	const bool bAuto = BSMenuSubsystemDetail::CVarAuto.GetValueOnGameThread() != 0;
+	if (bHomeWanted && Director.IsValid())
+	{
+		bHomeWanted = false;
+		OpenHome();
+		return;
+	}
+	if ((bAuto || Hub.IsValid()) && Stack.Num() == 0 && !bPaused && !bOver
+		&& BSMenuSubsystemDetail::JustPressed(PC, EKeys::Escape, EKeys::Gamepad_Special_Right))
+	{
+		OpenPause();
+	}
+}
+
+void UBSMenuSubsystem::RunCommand(const FString& Name)
+{
+	BindWorld();
+	CloseAll();
+	EndWait = -1.f;
+	if (Name == TEXT("accueil"))
+	{
+		OpenHome();
+	}
+	else if (Name == TEXT("heros"))
+	{
+		OpenHome(EBSMenuHomePhase::Hero);
+	}
+	else if (Name == TEXT("pause"))
+	{
+		OpenPause();
+	}
+	else if (Name == TEXT("victoire") || Name == TEXT("defaite"))
+	{
+		bEndWon = Name == TEXT("victoire");
+		if (bEndWon)
+		{
+			StageVictory();
+		}
+		OpenEnd(bEndWon);
+	}
+	else if (Name == TEXT("options"))
+	{
+		Open(EBSMenuScreenKind::Options);
+	}
+	else if (Name == TEXT("credits"))
+	{
+		Open(EBSMenuScreenKind::Credits);
+	}
+	else if (Name == TEXT("records"))
+	{
+		Open(EBSMenuScreenKind::Records);
+	}
+	else if (Name == TEXT("guide"))
+	{
+		Open(EBSMenuScreenKind::Guide);
+	}
+	else if (Name == TEXT("hub"))
+	{
+		GoToHub();
+	}
+}

@@ -178,7 +178,7 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 	const float K = Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(Time, 0.f, 0.18f);
 	// Le jeu reste visible : voile plus dense sous les textes, plus léger entre les deux colonnes
 	C.Gradient({0.f, 0.f, W, IBSMenuCanvas::Height}, true,
-		{{0.f, Ground.WithA(0.93f * K)}, {0.26f, Ground.WithA(0.84f * K)}, {0.37f, Ground.WithA(0.62f * K)}, {1.f, Ground.WithA(0.7f * K)}});
+		{{0.f, InkGround.WithA(0.93f * K)}, {0.26f, InkGround.WithA(0.84f * K)}, {0.37f, InkGround.WithA(0.62f * K)}, {1.f, InkGround.WithA(0.7f * K)}});
 	const FBSMenuHero* H = Catalog.Hero(Run.Hero);
 	{
 		const FBSMenuLayer Layer(C, K, -18.f * (1.f - K));
@@ -310,7 +310,7 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 		const FBSMenuPicked& P = *Objects[I];
 		const FBSMenuRect R{X + (Slot + 12.f) * static_cast<float>(I), 414.f, Slot, Slot};
 		const FBSMenuColor Tint = BSMenuRarity::Color(P.Rarity);
-		C.Box(R, Ground.WithA(0.8f));
+		C.Box(R, InkGround.WithA(0.8f));
 		if (I == PerRow - 1 && Objects.Num() > PerRow)
 		{
 			C.Frame(R, 1.f, Steel.WithA(0.4f));

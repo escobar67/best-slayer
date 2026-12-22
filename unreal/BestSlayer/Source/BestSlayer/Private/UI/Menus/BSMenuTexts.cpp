@@ -279,17 +279,13 @@ FString BSMenuFormat::Upper(const FString& Text)
 	return Out;
 #else
 	// FString::ToUpper ne change que les lettres sans accent sur certaines plateformes : les accents français à la main
-	FString Out = Text.ToUpper();
-	for (TCHAR& C : Out.GetCharArray())
+	const FString Upper = Text.ToUpper();
+	FString Out;
+	for (int32 I = 0; I < Upper.Len(); ++I)
 	{
-		if (C >= 0x00E0 && C <= 0x00FE && C != 0x00F7)
-		{
-			C = static_cast<TCHAR>(C - 0x20);
-		}
-		else if (C == 0x0153)
-		{
-			C = 0x0152;
-		}
+		const int32 C = static_cast<int32>(Upper[I]);
+		const bool bLower = C >= 0x00E0 && C <= 0x00FE && C != 0x00F7;
+		Out.AppendChar(static_cast<TCHAR>(bLower ? C - 0x20 : (C == 0x0153 ? 0x0152 : C)));
 	}
 	return Out;
 #endif

@@ -5,7 +5,7 @@
 
 #include "BSTestMacros.h"
 
-#if defined(BS_CLOUD_TESTS)
+#if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "UI/Menus/BSMenuEnd.h"
 #include "UI/Menus/BSMenuHome.h"
