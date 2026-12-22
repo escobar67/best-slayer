@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Combat/BSHeroCombatComponent.h"
 #include "Fonts/SlateFontInfo.h"
 #include "GameFramework/Actor.h"
 #include "Presentation/BSCombatFxSim.h"
@@ -13,8 +14,6 @@ class ABSHeroCharacter;
 class UDecalComponent;
 class UPointLightComponent;
 class UProceduralMeshComponent;
-struct FBSCombatEventData;
-struct FBSHeroHurtInfo;
 struct FBSHitPacket;
 
 /** Chiffres de dégâts au-dessus des cibles, dessinés sous le HUD de combat. */
