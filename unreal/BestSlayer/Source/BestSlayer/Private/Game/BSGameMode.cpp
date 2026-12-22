@@ -3,6 +3,8 @@
 #include "Arena/BSArenaActor.h"
 #include "Game/BSAutoPilot.h"
 #include "BestSlayer.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -12,6 +14,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/DateTime.h"
 #include "Misc/Parse.h"
+#include "Presentation/BSPresentationData.h"
 #include "UI/BSCombatHud.h"
 #include "Waves/BSWaveDirector.h"
 
@@ -67,6 +70,34 @@ int32 ABSGameMode::PickSeed() const
 	return static_cast<int32>(GetTypeHash(FDateTime::Now().GetTicks()) & 0x7fffffff) | 1;
 }
 
+void ABSGameMode::SpawnCharacterFill(const ABSArenaActor* Arena)
+{
+	const FBSPresentationData& P = FBSPresentationData::Get();
+	const UDirectionalLightComponent* Moon = Arena ? Arena->FindComponentByClass<UDirectionalLightComponent>() : nullptr;
+	if (!Moon || P.CharacterFillLux <= 0.f)
+	{
+		return;
+	}
+	const FRotator Rot(P.CharacterFillPitchDeg, Moon->GetComponentRotation().Yaw + 180.f, 0.f);
+	ADirectionalLight* Fill = GetWorld()->SpawnActorDeferred<ADirectionalLight>(ADirectionalLight::StaticClass(), FTransform(Rot));
+	if (!Fill)
+	{
+		return;
+	}
+	if (UDirectionalLightComponent* L = Cast<UDirectionalLightComponent>(Fill->GetLightComponent()))
+	{
+		L->SetMobility(EComponentMobility::Movable);
+		L->SetAtmosphereSunLight(false); // la lune reste le seul astre du ciel
+		L->SetCastShadows(false);
+		L->SetVolumetricScatteringIntensity(0.f);
+		L->SetIndirectLightingIntensity(0.f);
+		L->SetLightingChannels(false, true, false);
+		L->SetIntensity(P.CharacterFillLux);
+		L->SetLightColor(FLinearColor(FColor::FromHex(P.CharacterFillColor)), true);
+	}
+	Fill->FinishSpawning(FTransform(Rot));
+}
+
 void ABSGameMode::StartPlay()
 {
 	Super::StartPlay();
@@ -82,6 +113,7 @@ void ABSGameMode::StartPlay()
 		return;
 	}
 	ABSArenaActor* Arena = FindOrSpawnArena();
+	SpawnCharacterFill(Arena);
 	// Au centre de l'arène, au sol : portes, bornes et tolérance de sol des apparitions sont relatives au directeur
 	FVector Center = Arena ? Arena->GetActorLocation() : FVector::ZeroVector;
 	if (Arena)

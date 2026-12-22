@@ -6,11 +6,11 @@
 #include "Animation/BSEnemyAnimator.h"
 #include "Animation/BSHeroAnimator.h"
 #include "Combat/BSHeroCombatComponent.h"
+#include "Enemies/BSEnemyBase.h"
 #include "Templates/UniquePtr.h"
 #include "BSModelPresenter.generated.h"
 
 class ABSBossBase;
-class ABSEnemyBase;
 class ABSHeroCharacter;
 class UAnimSequence;
 class UBSClipAnimInstance;
@@ -51,6 +51,11 @@ public:
 	/** Clip joué en ce moment (nom du jeu), vide sans modèle. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Présentation")
 	FString GetPlayingClip() const { return Playing; }
+
+	/** Le coup de cet ennemi a touché le héros : son geste se fige un instant (enemy_weight > hit_hold_s). */
+	void NotifyDealtHit();
+	/** Cet ennemi vient d'être touché : sens du coup (monde, à plat) et coup lourd (critique ou renforcé). */
+	void NotifyStruck(const FVector& PushWorld, bool bHeavy);
 
 	virtual void InitializeComponent() override;
 	virtual void BeginPlay() override;
@@ -93,8 +98,9 @@ private:
 	TUniquePtr<FBSHeroAnimator> HeroAnimator;
 	TUniquePtr<FBSEnemyAnimator> EnemyAnimator;
 	TUniquePtr<FBSBossAnimator> BossAnimator;
-	/** Phase d'IA vue à l'image précédente et temps passé dedans (s). */
-	int32 LastAnimPhase = -1;
+	/** Phases d'IA reçues depuis la dernière image, dans l'ordre (Tireur : Active puis Recover dans le même tick). */
+	TArray<int32> PhaseQueue;
+	/** Temps passé dans la phase en cours (s). */
 	float AnimPhaseClock = 0.f;
 	/** Pose du maillage posée à l'initialisation (pieds au bas de la capsule, lacet d'import). */
 	FVector MeshBaseLocation = FVector::ZeroVector;
@@ -115,4 +121,12 @@ private:
 	/** Coup reçu (OnHeroHurtBP) : réaction du héros, sauf esquive, brûlure et super-armure. */
 	UFUNCTION()
 	void HandleHeroHurt(const FBSHeroHurtInfo& HurtInfo);
+	/** Coup du héros qui porte (OnHitLandedBP) : l'ennemi touché apprend d'où il vient et s'il est lourd. */
+	UFUNCTION()
+	void HandleHitLanded(const FBSHitLandedInfo& HitInfo);
+	UFUNCTION()
+	void HandleEnemyPhase(ABSEnemyBase* PhaseOwner, EBSEnemyPhase EnteredPhase);
+	/** Sens et force du dernier coup reçu par l'ennemi, lus au prochain Tick. */
+	FVector StruckPushWorld = FVector::ZeroVector;
+	bool bStruckHeavy = false;
 };

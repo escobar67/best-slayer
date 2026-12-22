@@ -3,6 +3,8 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimationPoseData.h"
 #include "Animation/AnimNodeBase.h"
+#include "BoneContainer.h"
+#include "BonePose.h"
 #include "Presentation/BSClipRules.h"
 
 void FBSClipAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
@@ -13,6 +15,12 @@ void FBSClipAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSecon
 		From = Clips->GetFrom();
 		To = Clips->GetTo();
 		Alpha = Clips->GetAlpha();
+		FlinchAxis = Clips->GetFlinchAxis();
+		FlinchAngle = Clips->GetFlinchAngle();
+		if (FlinchBones.Num() != Clips->GetFlinchBones().Num())
+		{
+			FlinchBones = Clips->GetFlinchBones();
+		}
 	}
 }
 
@@ -33,6 +41,31 @@ namespace
 		FAnimationPoseData PoseData(Output);
 		Sequence->GetAnimationPose(PoseData, Context);
 		return true;
+	}
+
+	/** Penche chaque os de sa part d'Angle autour d'Axis (repère du maillage) ; les parts s'ajoutent le long du buste. */
+	void TiltBones(FCompactPose& Pose, const TArray<TPair<FName, float>>& Shares, const FVector& Axis, float Angle)
+	{
+		FCSPose<FCompactPose> Original;
+		Original.InitPose(Pose);
+		const FBoneContainer& Bones = Pose.GetBoneContainer();
+		for (const TPair<FName, float>& Share : Shares)
+		{
+			const int32 PoseIndex = Bones.GetPoseBoneIndexForBoneName(Share.Key);
+			if (PoseIndex == INDEX_NONE)
+			{
+				continue;
+			}
+			const FCompactPoseBoneIndex Bone = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(PoseIndex));
+			if (!Bone.IsValid() || Bone.IsRootBone())
+			{
+				continue;
+			}
+			// Rotation du maillage ramenée dans le repère du parent : Pg⁻¹ · Tilt · Pg · Local
+			const FQuat Parent = Original.GetComponentSpaceTransform(Bones.GetParentBoneIndex(Bone)).GetRotation();
+			const FQuat Tilt(Axis, static_cast<double>(Angle * Share.Value));
+			Pose[Bone].SetRotation((Parent.Inverse() * Tilt * Parent * Pose[Bone].GetRotation()).GetNormalized());
+		}
 	}
 }
 
@@ -56,6 +89,10 @@ bool FBSClipAnimProxy::Evaluate(FPoseContext& Output)
 				Output.Pose[Bone] = Blended;
 			}
 		}
+	}
+	if (FlinchAngle > KINDA_SMALL_NUMBER && FlinchBones.Num() > 0)
+	{
+		TiltBones(Output.Pose, FlinchBones, FlinchAxis, FlinchAngle);
 	}
 	return true;
 }

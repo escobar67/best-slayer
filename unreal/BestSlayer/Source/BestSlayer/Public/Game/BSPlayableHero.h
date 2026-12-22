@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Data/BSGameDataTypes.h"
 #include "Hero/BSHeroCharacter.h"
 #include "BSPlayableHero.generated.h"
 
@@ -37,5 +38,12 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
+	/** Recul du combat de boss : part 0 à 1, lissée (hero_camera.gd > update_boss_fight). */
+	void UpdateBossFight(float DeltaSeconds);
+
 	float StartPitchDeg = -10.f;
+	float BossFightShare = 0.f;
+	/** Cadrage rapproché : part 0 à 1, lissée (presentation.json > boss_close). */
+	float BossCloseShare = 0.f;
+	FBSCameraData CameraData;
 };

@@ -284,6 +284,17 @@ struct BESTSLAYER_API FBSCameraData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PitchDeg = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ShoulderOffset = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ProbeRadius = 0.f;
+
+	/** Combat de boss (`feedback.json > boss_fight_camera`) : la caméra recule et s'ouvre pour garder le boss dans le cadre. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bBossFight = false;
+	/** Recul du bras (m). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BossFightExtraDistance = 0.f;
+	/** Ouverture du champ vertical (degrés). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BossFightFovAddDeg = 0.f;
+	/** Distance héros-boss maximale (m). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BossFightRangeM = 45.f;
+	/** Vitesse du lissage (/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BossFightK = 1.2f;
 };
 
 /** Ressenti des coups (`feedback.json`). */

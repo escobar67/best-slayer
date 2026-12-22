@@ -45,6 +45,9 @@ bool FBSPlayPresentationDataTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("3 coups du combo"), Data.Hero.Combo.Num(), 3);
 	TestTrue(TEXT("Matériau des zones"), !Data.ZoneMaterial.IsEmpty());
 	TestTrue(TEXT("Tangage borné"), Data.PitchMinDeg < 0.f && Data.PitchMaxDeg > 0.f);
+	TestEqual(TEXT("Cadrage rapproché : plein au contact du boss"), Data.BossCloseShare(Data.BossCloseNearM - 1.f), 1.f);
+	TestEqual(TEXT("Cadrage rapproché : nul de loin"), Data.BossCloseShare(Data.BossCloseFarM + 1.f), 0.f);
+	TestTrue(TEXT("Contre-lumière des personnages réglée"), Data.CharacterFillLux > 0.f && Data.CharacterFillPitchDeg < 0.f);
 	return true;
 }
 

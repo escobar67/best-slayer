@@ -47,6 +47,11 @@ private:
 	float LastHealth = -1.f;
 	float EndAt = -1.f;
 	int32 Revives = 0;
+	/** Coups qui ont blessé le boss pendant une charge (il ignore alors le canal Pawn) : 0 = boss intouchable en charge. */
+	int32 HitsDuringCharge = 0;
+	/** Images passées en charge avec le héros à portée de lame. */
+	int32 ChargeFramesInReach = 0;
+	float LastBossHealth = -1.f;
 	bool bKeepAlive = false;
 	bool bReported = false;
 	EBSMatchPhase LastPhase = EBSMatchPhase::Prep;
