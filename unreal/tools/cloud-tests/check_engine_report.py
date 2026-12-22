@@ -10,13 +10,21 @@ FATAL = re.compile(r"\[-W(shadow[\w-]*|return-type|delete-incomplete|inconsisten
 LINE = re.compile(r"^(.*?):(\d+):(\d+): (fatal error|error|warning): (.*)$")
 
 
+def named(path, line, col, text):
+	"""clang tait le nom masqué : on le relit dans le source, à la colonne donnée (en octets)."""
+	if not text.startswith("declaration shadows"):
+		return text
+	row = Path(path).read_bytes().splitlines()[line - 1][col - 1:].decode("utf-8", "replace")
+	return text.replace("declaration shadows", f"declaration of '{re.match(r'[A-Za-z_0-9]*', row).group(0)}' shadows", 1)
+
+
 def read(path):
 	seen = []
 	for l in path.read_text(encoding="utf-8", errors="replace").splitlines():
 		m = LINE.match(l)
 		# Déclarations sans corps des faux en-têtes : pas une faute du code
-		if m and "declaration of 'struct" not in m.group(5) and "declaration of 'class" not in m.group(5) and "is used but not defined in this translation unit" not in m.group(5):
-			seen.append((m.group(1).replace(str(src) + "/", ""), int(m.group(2)), "ERREUR" if "error" in m.group(4) or FATAL.search(m.group(5)) else "ALERTE", m.group(5)))
+		if m and not re.match(r"declaration of '(struct|class|enum) ", m.group(5)) and "is used but not defined in this translation unit" not in m.group(5):
+			seen.append((m.group(1).replace(str(src) + "/", ""), int(m.group(2)), "ERREUR" if "error" in m.group(4) or FATAL.search(m.group(5)) else "ALERTE", named(m.group(1), int(m.group(2)), int(m.group(3)), m.group(5))))
 	return seen
 
 
