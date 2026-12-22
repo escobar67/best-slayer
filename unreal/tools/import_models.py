@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shutil
+import sys
 
 import unreal
 
@@ -87,6 +88,12 @@ def gltf_pipelines():
         "combine_skeletal_meshes_behavior", unreal.InterchangeCombineSkeletalMeshesBehavior.BY_SKELETON)
     assets.get_editor_property("common_meshes_properties").set_editor_property(
         "convert_statics_in_bone_hierarchy_to_skeletals", True)
+    # Accessoires en pièces (kind « static » : éclats de Sévère, remparts de Brèche) : une pièce = un StaticMesh, que
+    # le jeu place séparément. Fixé ici plutôt que laissé au réglage par défaut du moteur.
+    try:
+        assets.get_editor_property("mesh_pipeline").set_editor_property("combine_static_meshes", False)
+    except Exception as error:  # noqa: BLE001 — propriété renommée : le contrôle « pieces » le verra
+        unreal.log_warning("Best Slayer : combine_static_meshes non réglé ({})".format(error))
     pipelines = []
     for path in ("/Interchange/Pipelines/DefaultGLTFAssetsPipeline.DefaultGLTFAssetsPipeline",
                  "/Interchange/Pipelines/DefaultGLTFPipeline.DefaultGLTFPipeline"):
@@ -221,6 +228,25 @@ def body_bounds(source):
     return (round(min(ys) * 100, 1), round(max(ys) * 100, 1)) if ys else None
 
 
+def glb_part_names(source):
+    """Nom du maillage glTF → nom du nœud qui le porte (pièces d'un accessoire). Vide si le GLB est illisible."""
+    try:
+        if TOOLS not in sys.path:
+            sys.path.insert(0, TOOLS)
+        from glb_webp_to_png import read_glb
+        gltf, _ = read_glb(source)
+    except Exception:  # noqa: BLE001 — les noms d'Interchange restent, le contrôle « pieces » le signale
+        return {}
+    meshes = gltf.get("meshes", [])
+    out = {}
+    for n in gltf.get("nodes", []):
+        if "mesh" in n and n["mesh"] < len(meshes) and n.get("name"):
+            mesh_name = meshes[n["mesh"]].get("name", "")
+            # Unreal remplace les caractères interdits des noms d'asset (« geometry_0.004 » → « geometry_0_004 »)
+            out[mesh_name] = out[re.sub(r"[^0-9A-Za-z_]", "_", mesh_name)] = n["name"]
+    return out
+
+
 def glb_triangles(source):
     """Triangles de tous les maillages du GLB (budget de l'art-bible § 8)."""
     import struct
@@ -251,8 +277,10 @@ def check_static(model, entry):
     checks["maillage"] = {"verdict": "ok" if statics and not skeletal else "a_verifier", "static_meshes": len(statics),
                           "skeletal_meshes": skeletal, "attendus": model.get("parts")}
     if model.get("parts"):
-        checks["pieces"] = {"verdict": "ok" if len(statics) >= len(model["parts"]) else "a_verifier",
-                            "importees": len(statics), "attendues": len(model["parts"])}
+        names = {m["name"] for m in statics}
+        missing = [p for p in model["parts"] if "SM_" + p not in names]
+        checks["pieces"] = {"verdict": "ok" if not missing else "a_verifier", "importees": sorted(names),
+                            "manquantes": missing, "methode": "SM_<nœud> pour chaque models.json > parts"}
     max_tris, max_px = budget(model)
     try:
         tris = glb_triangles(entry["source"])
@@ -341,6 +369,7 @@ def tidy_names(model, destination):
     renames = {}
     assets = [unreal.load_asset(str(p)) for p in unreal.EditorAssetLibrary.list_assets(destination, recursive=True, include_folder=False)]
     mesh_name = next((a.get_name() for a in assets if isinstance(a, unreal.SkeletalMesh)), "")
+    part_names = glb_part_names(os.path.join(SOURCE_ART, model["path"] + ".glb")) if model.get("kind") == "static" else {}
     for asset in assets:
         if asset is None:
             continue
@@ -354,8 +383,10 @@ def tidy_names(model, destination):
         elif isinstance(asset, unreal.AnimSequence):
             new = "{}/Animations/{}".format(destination, clip_name(asset.get_name(), mesh_name, file_name))
         elif isinstance(asset, unreal.StaticMesh) and model.get("kind") == "static":
-            # Pièces d'un accessoire : SM_<nœud du GLB> (RempartL, Croissant…), le nom que le jeu Godot leur donne.
-            new = "{}/SM_{}".format(destination, re.sub(r"^(SM_)+", "", asset.get_name()))
+            # Pièces d'un accessoire : SM_<nœud du GLB> (RempartL, Fragment…), le nom que le jeu Godot leur donne.
+            # Interchange nomme le StaticMesh d'après le maillage glTF (geometry_0_004…) : on remonte au nœud.
+            bare = re.sub(r"^(SM_)+", "", asset.get_name())
+            new = "{}/SM_{}".format(destination, part_names.get(bare, bare))
         else:
             continue
         if old != new and unreal.EditorAssetLibrary.rename_asset(old, new):

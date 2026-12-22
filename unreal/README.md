@@ -66,9 +66,10 @@ exporté depuis la scène Godot `chr_fantassin_tripo.tscn` par `tools/export_fan
 
 Ajoutés pour la partie complète (Match) : **Sévère, Demain-9, Brèche** tels qu'en jeu (scènes `chr_<id>_tripo.tscn`
 exportées par `tools/export_roster_glb.gd <id>` : banque reciblée, kit, incantation de Demain-9 ; clips et accessoires
-listés dans `<nom>.clips.json`), leurs armes en pièces StaticMesh à part (croissant de Sévère, remparts de Brèche,
-`kind: static`), **Mère-Crachat, Grand Recycleur, Astrarique** (GLB Tripo de `bosses.json > <boss> > model > scene`)
-et les accessoires de boss (poids, œuf, cube, scie : `kind: prop`). `tools/check_models.py` (module cloud `modeles`)
+listés dans `<nom>.clips.json`), leurs armes en pièces StaticMesh à part (`kind: static`) : éclats d'obsidienne de
+Sévère tels qu'en jeu (`tools/export_severe_shards.gd`, le croissant du GLB est caché par le jeu), remparts de Brèche
+(look de Brèche, ivoire forcé) ; **Mère-Crachat, Grand Recycleur, Astrarique** (GLB Tripo de
+`bosses.json > <boss> > model > scene`) et les accessoires de boss (poids, œuf, cube, scie, crochet : `kind: prop`). `tools/check_models.py` (module cloud `modeles`)
 contrôle sans Unreal que `models.json`, `presentation.json`, les JSON du jeu et les GLB s'accordent.
 
 | Étape | Commande (racine du clone, éditeur Unreal fermé) | Sortie |

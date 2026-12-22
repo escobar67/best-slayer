@@ -205,7 +205,11 @@ def look_for(model_id, look_ref=None):
     if source == "aucun":
         return dict(NEUTRAL_LOOK)
     if source.startswith("heroes/"):
-        return _hero_look(os.path.splitext(os.path.basename(source))[0])
+        look = _hero_look(os.path.splitext(os.path.basename(source))[0])
+        # Couleur d'albédo imposée par le jeu à un accessoire (ivoire des remparts de Brèche, hero_hit_present.gd)
+        if ref.get("albedo"):
+            look["albedo"] = ref["albedo"]
+        return look
     if source == "bosses.json":
         return _boss_look(ref.get("key", model_id).split(".")[0].split(" ")[0])
     if model_id == "fantassin":
@@ -303,6 +307,10 @@ def make_instance(model_id, slot_name, source, master, look, folder, glb, textur
     for target, texture in src["textures"].items():
         MEL.set_material_instance_texture_parameter_value(mi, target, texture)
     base_factor = _find(src["vectors"], "base", "color") or _find(src["vectors"], "diffuse")
+    if look.get("albedo"):
+        # Valeurs Godot (Color, espace sRGB) → linéaire, comme _color()
+        lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in look["albedo"][:3]]
+        base_factor = unreal.LinearColor(lin[0], lin[1], lin[2], 1)
     if base_factor:
         MEL.set_material_instance_vector_parameter_value(mi, "BaseColorFactor", base_factor)
     emissive_factor = _find(src["vectors"], "emissive")
@@ -375,6 +383,8 @@ def main():
                 entry["slots"][slot_name] = info
             mesh.modify()
             mesh.set_editor_property(slot_property, fresh)
+            if slot_property == "static_materials":
+                mesh.post_edit_change()  # sinon l'éditeur garde l'ancien rendu jusqu'au rechargement
             if not unreal.EditorAssetLibrary.save_loaded_asset(mesh, only_if_is_dirty=False):
                 report["errors"].append("{} : {} non sauvegardé".format(model["id"], mesh.get_path_name()))
             posed = [s.get_editor_property("material_interface") for s in mesh.get_editor_property(slot_property)]

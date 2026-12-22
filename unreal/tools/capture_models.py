@@ -16,7 +16,8 @@ BestSlayer/Saved/Captures/modeles/ :
 - boss.png : Fantassin face au Contremaître, même caméra reculée ;
 - profil.png : les 5 de profil (sens de marche, pivot) ;
 - heros.png : les 4 héros à leur taille de jeu (Demain-9, Fantassin, Sévère, Brèche) ;
-- boss-tous.png : le Fantassin et les 4 boss à leur taille de jeu.
+- boss-tous.png : le Fantassin et les 4 boss à leur taille de jeu ;
+- heros-profil.png, boss-profil.png : les mêmes de profil (sens d'import : le Rig des .tscn est tourné de 180°).
 Rien n'est enregistré : la scène est jetée à la fermeture.
 Sens d'import : les GLB arrivent face avant vers +Y d'Unreal (yaw 0), les 5 dans le même sens (profil.png). Le code
 de jeu doit tourner le maillage de -90° (MESH_YAW_OFFSET) pour qu'un acteur regardant +X (avant Unreal) montre sa face.
@@ -124,7 +125,9 @@ def place(model, location, heading):
     comp.set_skeletal_mesh_asset(mesh) if hasattr(comp, "set_skeletal_mesh_asset") else comp.set_skeletal_mesh(mesh)
     actor.set_actor_scale3d(unreal.Vector(1, 1, 1) * game_scale(model))
     wanted = IDLE.get(model["id"], "idle")
-    anim = next((m for m in meshes if isinstance(m, unreal.AnimSequence) and m.get_name().endswith(wanted)), None)
+    # Égalité exacte (Animations/<clip> posé par import_models.py) : « Idle_Loop » ne doit pas prendre « Crouch_Idle_Loop »
+    anim = next((m for m in meshes if isinstance(m, unreal.AnimSequence) and m.get_name() == wanted), None) or \
+        next((m for m in meshes if isinstance(m, unreal.AnimSequence) and m.get_name().endswith("_" + wanted)), None)
     comp.set_update_animation_in_editor(True)  # sans ça l'idle ne joue pas dans l'éditeur (pose de liaison)
     if anim:
         # override_animation_data seul laissait la pose de liaison (T-pose, épée sous les pieds) le 21/12 :
@@ -188,8 +191,15 @@ def main():
                 actor.destroy_actor()
                 actors.remove(actor)
 
+    bodies = json.load(open(os.path.join(PROJECT, "Data", "presentation.json"), encoding="utf-8"))["models"]
+
     def width(mid):
-        return 120.0 * game_scale(models[mid]) + 60.0
+        """Place au sol : corps du jeu (presentation.json > body, forme exacte si connue) à l'échelle, + 60 cm."""
+        body = bodies.get(mid, {}).get("body", {})
+        shape = body.get("shape", {})
+        size = max(shape.get("size", [0, 0, 0])[0::2]) if shape.get("type") == "box" else 2 * shape.get("radius", 0)
+        size = max(size, 2 * body.get("radius", 0)) * 100.0
+        return max(size, 120.0 * game_scale(models[mid])) + 60.0
 
     def lineup(heading, side, roster=None):
         """Les 5 en rang à leur échelle de jeu, cap `heading`. side=False : rang selon Y, caméra en -X (de face) ;
@@ -232,7 +242,8 @@ def main():
     #    différent. 3. Groupe vu de la caméra de jeu (héros de dos). 4. Boss face au Fantassin.
     shots = [("alignement.png", lambda: lineup(180, False)), ("profil.png", lambda: lineup(0, True)),
              ("camera-jeu.png", group), ("boss.png", boss),
-             ("heros.png", lambda: lineup(180, False, HERO_ORDER)), ("boss-tous.png", lambda: lineup(180, False, BOSS_ORDER))]
+             ("heros.png", lambda: lineup(180, False, HERO_ORDER)), ("heros-profil.png", lambda: lineup(0, True, HERO_ORDER)),
+             ("boss-tous.png", lambda: lineup(180, False, BOSS_ORDER)), ("boss-profil.png", lambda: lineup(0, True, BOSS_ORDER))]
 
     state = {"frame": 0, "index": 0, "since": time.time(), "pending": None}
 

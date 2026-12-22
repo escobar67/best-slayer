@@ -1,5 +1,5 @@
 {
-	"_doc": "Présentation de la scène jouable de la mini-version (UBSModelPresenter, ABSPlayableHero). Modèles importés par unreal/tools/import_models.py sous /Game/BestSlayer/Models/<path>/ (SK_<tag>, Animations/<clip>). Les GLB regardent +Y d'Unreal : lacet du maillage = mesh_yaw_deg (capture_models.py > MESH_YAW_OFFSET). body = corps de collision du jeu Godot (scènes .tscn : player.tscn cylindre, enemy.tscn, enemy_ranged.tscn, tank.tscn boîte, petard.tscn sphère, contremaitre.tscn), en m, ramené à une capsule (rayon, hauteur totale). scale : échelle de jeu du modèle ; scale_from = où la lire dans les JSON du jeu (hero_stature : heroes/<id>.json > stature > scale ; boss_model : bosses.json > <boss> > model > scale). blend_s = fondu entre deux clips (hero_animator.gd > BLEND). Héros du roster (Sévère, Demain-9, Brèche) : scale = échelle de repli tant que heroes/<id>.json n'est pas chargé par la partie (FBSGameDataLoader::SliceHeroes = fantassin seul) ; scale_from reste la source. Corps : player.tscn (cylindre r 0,38, h 1,8), le même pour tous les héros (la stature ne change que le modèle). Boss Tripo : corps de leur .tscn (mere_crachat.tscn cylindre r 2,2 h 3,4 ; grand_recycleur.tscn boîte 5,2 × 5,6 × 5,4 ; astrarique.tscn boîte 4,6 × 6,0 × 4,4, centrée à 2,75 m), boîte → capsule de rayon la demi-largeur la plus grande. hero_clips d'un modèle (PROPOSITION, pas encore lu par Presentation/) : clips par action du héros (roster_animator.gd > KIT_CLIPS et PROFILES), mêmes clés que hero_clips global, plus les gestes du kit ; hold_from = où lire les durées tenues ; run_speed_ref_ms = PROFILES > stride. props = accessoires importés à part (models.json, kind static ou prop) que le jeu place lui-même.",
+	"_doc": "Présentation de la scène jouable de la mini-version (UBSModelPresenter, ABSPlayableHero). Modèles importés par unreal/tools/import_models.py sous /Game/BestSlayer/Models/<path>/ (SK_<tag>, Animations/<clip>). Les GLB regardent +Y d'Unreal : lacet du maillage = mesh_yaw_deg (capture_models.py > MESH_YAW_OFFSET). body = corps de collision du jeu Godot (scènes .tscn : player.tscn cylindre, enemy.tscn, enemy_ranged.tscn, tank.tscn boîte, petard.tscn sphère, contremaitre.tscn), en m, ramené à une capsule (rayon, hauteur totale). scale : échelle de jeu du modèle ; scale_from = où la lire dans les JSON du jeu (hero_stature : heroes/<id>.json > stature > scale ; boss_model : bosses.json > <boss> > model > scale). blend_s = fondu entre deux clips (hero_animator.gd > BLEND). Héros du roster (Sévère, Demain-9, Brèche) : scale = échelle de repli tant que heroes/<id>.json n'est pas chargé par la partie (FBSGameDataLoader::SliceHeroes = fantassin seul) ; scale_from reste la source. Corps : player.tscn (cylindre r 0,38, h 1,8), le même pour tous les héros (la stature ne change que le modèle). Boss Tripo : corps de leur .tscn (mere_crachat.tscn cylindre r 2,2 h 3,4 ; grand_recycleur.tscn boîte 5,2 × 5,6 × 5,4 ; astrarique.tscn boîte 4,6 × 6,0 × 4,4, centrée à 2,75 m), body.radius/height = capsule de déplacement (rayon ≤ demi-hauteur, sinon ApplyBody en fait une sphère plus haute que le corps du jeu) ; body.shape = corps exact du jeu (type, taille, centre en hauteur), PROPOSITION : forme bloquante à ajouter pour les coups et l'emprise au sol, la capsule seule laisse entrer les héros d'environ 0,5 m dans le boss. hero_clips d'un modèle (PROPOSITION, pas encore lu par Presentation/) : clips par action du héros (roster_animator.gd > KIT_CLIPS et PROFILES), mêmes clés que hero_clips global, plus les gestes du kit ; hold_from = où lire les durées tenues ; run_speed_ref_ms = PROFILES > stride. props = { rôle : id de models.json } des accessoires importés à part (kind static ou prop), que le jeu place lui-même.",
 	"mesh_yaw_deg": -90.0,
 	"blend_s": 0.1,
 	"_doc_rythme": "Seuils des animateurs du jeu Godot : enemy_animator.gd > MOVE_THRESHOLD (0,35 m/s), boss_model.gd > MOVE_THRESHOLD (0,4) et HIT_COOLDOWN (0,6 s), hero_animator.gd > RUN_SPEED_REF (7 m/s : cycle de course à vitesse 1).",
@@ -45,7 +45,8 @@
 			"tag": "Contremaitre",
 			"scale_from": "boss_model",
 			"body": { "radius": 2.55, "height": 7.8 },
-			"clip_alias": { "windup_leap": "windup_furnace", "attack_leap": "attack_pilon" }
+			"clip_alias": { "windup_leap": "windup_furnace", "attack_leap": "attack_pilon" },
+			"props": { "hook": "prop_hook" }
 		},
 		"severe": {
 			"path": "characters/chr_severe_tripo_jeu",
@@ -84,16 +85,19 @@
 				"ult_windup": "kit__ult_windup",
 				"ultimate": "kit__ultimate",
 				"run_speed_ref_ms": 6.5,
-				"hold_from": "heroes/severe.json > poses > kit (hit_hold_s, hit_heavy_hold_s, skill_hold_s, ultimate_hold_s, land_lock_moving_s)"
+				"hold_from": "heroes/severe.json > poses > kit (hit_hold_s, hit_heavy_hold_s, skill_hold_s, ultimate_hold_s, land_lock_moving_s)",
+				"hold_s": {
+					"jump": 0.45,
+					"dash_attack": 0.42,
+					"charge_release": 0.4,
+					"plunge": 0.42,
+					"plunge_land": 0.28
+				},
+				"_doc_hold_s": "Durées tenues écrites dans roster_animator.gd (_kit_special, RELEASE_CLIPS, PROFILES > jump_time) ; les autres dans hold_from.",
+				"hover_from": "heroes/severe.json > levitation (hover_height 0,22 m, bob_height ; plunge tenu air_cast.hover_ticks, impact à impact_tick)"
 			},
 			"props": {
-				"model": "severe_arme",
-				"from": "export_roster_glb.gd > .clips.json > props (nœud Outils)",
-				"parts": [
-					"Croissant",
-					"Fragment",
-					"Fragment2"
-				]
+				"eclats": "severe_eclats"
 			}
 		},
 		"demain_9": {
@@ -119,7 +123,7 @@
 				],
 				"dash": "kit__dash",
 				"dash_attack": "kit__dash_attack",
-				"plunge": "kick_drop",
+				"plunge": "",
 				"plunge_land": "",
 				"hit": "kit__hit_front",
 				"hit_heavy": "kit__hit_heavy",
@@ -137,7 +141,19 @@
 				"dive_bounce": "kit__dive_bounce",
 				"dive_land": "kit__dive_land",
 				"run_speed_ref_ms": 8.0,
-				"hold_from": "heroes/demain_9.json > poses > kit (hit_hold_s, hit_heavy_hold_s, skill_hold_s, ultimate_hold_s, land_lock_moving_s)"
+				"hold_from": "heroes/demain_9.json > poses > kit (hit_hold_s, hit_heavy_hold_s, skill_hold_s, ultimate_hold_s, land_lock_moving_s)",
+				"hold_s": {
+					"jump": 0.35,
+					"dash_attack": 0.26,
+					"charge_release": 0.32,
+					"plunge": 0.42,
+					"plunge_land": 0.28,
+					"dive": 0.5,
+					"dive_bounce": 0.4,
+					"dive_land": 0.2
+				},
+				"_doc_hold_s": "Durées tenues écrites dans roster_animator.gd (_kit_special, RELEASE_CLIPS, PROFILES > jump_time) ; les autres dans hold_from.",
+				"hover_from": "roster_animator.gd > _update_demain_hover (sauts de jambe en l'air)"
 			}
 		},
 		"breche": {
@@ -180,15 +196,18 @@
 				"guard_idle": "Idle_Shield_Loop",
 				"guard_run": "Walk_Carry_Loop",
 				"run_speed_ref_ms": 3.5,
-				"hold_from": "heroes/breche.json > poses > kit (hit_hold_s, hit_heavy_hold_s, skill_hold_s, ultimate_hold_s, land_lock_moving_s)"
+				"hold_from": "heroes/breche.json > poses > kit (hit_hold_s, hit_heavy_hold_s, skill_hold_s, ultimate_hold_s, land_lock_moving_s)",
+				"hold_s": {
+					"jump": 0.35,
+					"dash_attack": 0.42,
+					"charge_release": 0.4,
+					"plunge": 0.42,
+					"plunge_land": 0.28
+				},
+				"_doc_hold_s": "Durées tenues écrites dans roster_animator.gd (_kit_special, RELEASE_CLIPS, PROFILES > jump_time) ; les autres dans hold_from."
 			},
 			"props": {
-				"model": "breche_arme",
-				"from": "export_roster_glb.gd > .clips.json > props (nœud Remparts, placés chaque image par roster_animator.gd)",
-				"parts": [
-					"RempartL",
-					"RempartR"
-				]
+				"remparts": "breche_arme"
 			}
 		},
 		"mere_crachat": {
@@ -197,8 +216,15 @@
 			"scale_from": "boss_model",
 			"scale": 1.75,
 			"body": {
-				"radius": 2.2,
-				"height": 3.4
+				"radius": 1.7,
+				"height": 3.4,
+				"shape": {
+					"type": "cylinder",
+					"radius": 2.2,
+					"height": 3.4,
+					"center_y": 1.7,
+					"from": "src/gameplay/bosses/mere_crachat.tscn"
+				}
 			},
 			"props": {
 				"egg": "prop_egg"
@@ -210,8 +236,18 @@
 			"scale_from": "boss_model",
 			"scale": 2.1,
 			"body": {
-				"radius": 2.7,
-				"height": 5.6
+				"radius": 2.6,
+				"height": 5.6,
+				"shape": {
+					"type": "box",
+					"size": [
+						5.2,
+						5.6,
+						5.4
+					],
+					"center_y": 2.8,
+					"from": "src/gameplay/bosses/grand_recycleur.tscn"
+				}
 			},
 			"props": {
 				"cube": "prop_cube",
@@ -224,8 +260,18 @@
 			"scale_from": "boss_model",
 			"scale": 2.4,
 			"body": {
-				"radius": 2.3,
-				"height": 6.0
+				"radius": 2.2,
+				"height": 6.0,
+				"shape": {
+					"type": "box",
+					"size": [
+						4.6,
+						6.0,
+						4.4
+					],
+					"center_y": 2.75,
+					"from": "src/gameplay/bosses/astrarique.tscn"
+				}
 			},
 			"props": {
 				"weight": "prop_weight"
@@ -249,6 +295,11 @@
 		"prop_saw": {
 			"path": "bosses/props/bos_prop_saw",
 			"tag": "PropSaw",
+			"scale": 1.0
+		},
+		"prop_hook": {
+			"path": "bosses/props/bos_prop_hook",
+			"tag": "PropHook",
 			"scale": 1.0
 		}
 	},
