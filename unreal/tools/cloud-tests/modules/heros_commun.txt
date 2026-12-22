@@ -11,4 +11,5 @@ Private/Hero/Common/BSFlatJson.cpp
 Private/Hero/Common/BSHeroStats.cpp
 Private/Hero/Common/BSHeroBody.cpp
 Private/Hero/Common/BSUltimateGauge.cpp
+Private/Hero/Common/BSKitBolts.cpp
 Private/Tests/BSHeroCommonTest.cpp

@@ -43,11 +43,16 @@ public:
 	/** Les réglages doivent vivre plus longtemps que l'inventaire (données de la partie, FBSItemsData). */
 	void Configure(const FBSItemStatMap& InStatMap, const FBSTransformations& InTransformations, const FString& InHeroId);
 
-	/** Prend un objet : stats, effet spécial, puis transformations atteintes. */
-	FBSItemPickup Add(const FBSItemDef& Item, FBSHeroStats& Stats);
+	/**
+	 * Prend un objet : stats, effet spécial, puis transformations atteintes. bItemStatsApplied : les stats de l'objet sont
+	 * déjà posées sous « item:<id> » (FBSRunProgression le fait avant Events.ItemTaken) ; seules celles des
+	 * transformations sont alors ajoutées.
+	 */
+	FBSItemPickup Add(const FBSItemDef& Item, FBSHeroStats& Stats, bool bItemStatsApplied = false);
 	/** Retire tout ce que cet inventaire a posé sur Stats et le vide (nouvelle partie). */
 	void Clear(FBSHeroStats& Stats);
-	/** Reprise d'une partie suspendue : repart de zéro et reprend les objets dans l'ordre. */
+	/** Reprise d'une partie suspendue : repart de zéro et reprend les objets dans l'ordre. Repose aussi les stats
+	 * « item: » : à appeler après la reprise de Progression/, jamais avant. */
 	void Restore(const TArray<FBSItemDef>& Items, FBSHeroStats& Stats);
 
 	const TArray<FBSItemDef>& Picked() const { return PickedItems; }

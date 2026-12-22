@@ -37,6 +37,12 @@ struct BESTSLAYER_API FBSKitHit
 	bool bCadenced = false;
 	/** Étourdissement infligé (s), 0 = aucun (Godot `stun` des impacts de Brèche). */
 	float StunSeconds = 0.f;
+	/**
+	 * Part « compétence » de la chaîne des multiplicateurs (Godot `chain_extra` : skill_damage_mult pour une compétence,
+	 * 1 sinon). Le composant compresse dégâts × critique × ChainExtra au-dessus de `stats.json > damage_chain`
+	 * (FBSStatValue::ChainFactor) avant de passer le paquet à la cible.
+	 */
+	float ChainExtra = 1.f;
 };
 
 /** Ce que le coup a produit chez la cible (dégâts finaux, critique pour le palier d'impact, mort pour gain_kill). */
@@ -47,6 +53,8 @@ struct BESTSLAYER_API FBSKitHitResult
 	bool bCrit = false;
 	/** La cible est morte de ce coup. */
 	bool bKilled = false;
+	/** Le coup a interrompu une préparation de la cible (gain « interrupt » de la jauge, Combat.events().interrupted). */
+	bool bInterrupted = false;
 };
 
 class BESTSLAYER_API IBSHeroWorld
@@ -58,6 +66,8 @@ public:
 	virtual FVector ClipPath(const FVector& From, const FVector& To) const = 0;
 	/** Point du sol sous P (P si aucun sol trouvé). */
 	virtual FVector FloorPoint(const FVector& P) const = 0;
+	/** Même chose jusqu'à Depth mètres plus bas (visée au sol depuis une hauteur). Par défaut : FloorPoint. */
+	virtual FVector FloorPointWithin(const FVector& P, float Depth) const { return FloorPoint(P); }
 
 	/** Ennemis dans le cylindre de rayon Radius posé sur CenterFeet (hauteur de `hit_query.gd > disc`, 2,4 m). */
 	virtual void QueryDisc(const FVector& CenterFeet, float Radius, TArray<uint64>& Out) const = 0;

@@ -17,7 +17,7 @@ void FBSHeroInventory::Configure(const FBSItemStatMap& InStatMap, const FBSTrans
 	Hero = InHeroId;
 }
 
-FBSItemPickup FBSHeroInventory::Add(const FBSItemDef& Item, FBSHeroStats& Stats)
+FBSItemPickup FBSHeroInventory::Add(const FBSItemDef& Item, FBSHeroStats& Stats, bool bItemStatsApplied)
 {
 	FBSItemPickup Out;
 	if (StatMap == nullptr || Rules == nullptr || !Item.IsValid())
@@ -26,7 +26,7 @@ FBSItemPickup FBSHeroInventory::Add(const FBSItemDef& Item, FBSHeroStats& Stats)
 	}
 	PickedItems.Add(Item);
 	Inventory.Add(Item.Id);
-	Out.AppliedModifiers = StatMap->Apply(Stats, Item.Stats, Source(Item.Id), 1, &Out.UnknownStats);
+	if (!bItemStatsApplied) { Out.AppliedModifiers = StatMap->Apply(Stats, Item.Stats, Source(Item.Id), 1, &Out.UnknownStats); }
 	Effects.Add(Item.Special);
 	Out.Gained = Rules->NewlyReached(PickedItems, Hero, Gained);
 	for (const FBSTransformationDef& T : Out.Gained)

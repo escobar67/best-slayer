@@ -92,6 +92,16 @@ void FBSHeroBody::Reset()
 	SkillBuffer = FBSInputBuffer();
 }
 
+void FBSHeroBody::Revive(float InvulnerabilitySeconds, float HealthRatio)
+{
+	Reset();
+	if (HealthRatio < 1.f)
+	{
+		Health = Config.MaxHealth * FMath::Max(HealthRatio, 0.01f);
+	}
+	GrantIframes(SecondsToCooldownTicks(InvulnerabilitySeconds));
+}
+
 FVector FBSHeroBody::BeginTick(const FVector& Velocity, bool bGrounded, bool& bOutOverrideZ)
 {
 	FVector V = Velocity;
@@ -201,19 +211,25 @@ FVector FBSHeroBody::Steer(const FVector& Velocity, const FVector& MoveDir, floa
 
 void FBSHeroBody::StartSkillCooldown(float Seconds)
 {
-	SkillTicksTotal = FMath::Max(0, FMath::RoundToInt(Seconds * 60.f));
+	// `player.gd > _cooldown_ticks` : arrondi au tick supérieur (0,7 s = 42 ticks, jamais 43)
+	SkillTicksTotal = SecondsToCooldownTicks(Seconds);
 	SkillTicksLeft = SkillTicksTotal;
 }
 
 float FBSHeroBody::CooldownAfterCut(float Left, float Cut, float Floor)
 {
-	return FMath::Max(Left - Cut, FMath::Min(Left, Floor));
+	// HeroKit.cooldown_after_cut : une coupe nulle ou négative ne change rien, plancher jamais négatif.
+	if (Cut <= 0.f)
+	{
+		return Left;
+	}
+	return FMath::Max(Left - Cut, FMath::Min(Left, FMath::Max(Floor, 0.f)));
 }
 
 void FBSHeroBody::CutSkillCooldown(float CutSeconds, float FloorSeconds)
 {
 	const float Left = CooldownAfterCut(SkillCooldownLeft(), CutSeconds, FloorSeconds);
-	SkillTicksLeft = FMath::Max(0, FMath::RoundToInt(Left * 60.f));
+	SkillTicksLeft = SecondsToCooldownTicks(Left);
 }
 
 float FBSHeroBody::Heal(float Amount)
@@ -225,6 +241,76 @@ float FBSHeroBody::Heal(float Amount)
 	const float Before = Health;
 	Health = FMath::Min(Health + Amount, Config.MaxHealth);
 	return Health - Before;
+}
+
+void FBSHeroBody::SetMaxHealth(float Value, bool bKeepRatio)
+{
+	const float NewMax = FMath::Max(Value, 1.f);
+	const float Ratio = Config.MaxHealth > 0.f ? Health / Config.MaxHealth : 1.f;
+	Config.MaxHealth = NewMax;
+	if (!bDead)
+	{
+		Health = bKeepRatio ? FMath::Max(NewMax * Ratio, 1.f) : FMath::Min(Health, NewMax);
+	}
+}
+
+void FBSHeroBody::SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds)
+{
+	if (bDead)
+	{
+		return;
+	}
+	Health = FMath::Clamp(HealthLeft, 1.f, FMath::Max(Config.MaxHealth, 1.f));
+	GrantIframes(SecondsToCooldownTicks(InvulnerabilitySeconds));
+	bSurvivedLethal = true;
+}
+
+bool FBSHeroBody::ApplyHookedDamage(const FBSHeroIncomingHit& Hit, int32 AfterArmor, FBSHeroHurtResult& R)
+{
+	FBSHeroHurtView View;
+	View.SourceId = Hit.SourceId;
+	View.bFromProjectile = Hit.bFromProjectile;
+	View.bSoft = Hit.bSoft;
+	View.bPhysical = Hit.bPhysical;
+	View.From = Hit.From;
+	View.HeroPosition = Hit.HeroPosition;
+	View.RawDamage = Hit.Damage;
+	View.AfterArmor = AfterArmor;
+	View.Damage = static_cast<float>(AfterArmor);
+	View.HealthBefore = Health;
+	View.HealthAfter = Health;
+	HurtHooks.RunModify(View);
+	R.Damage = View.Damage;
+	R.Taken = FMath::CeilToInt(View.Damage);
+	// Après chaque étape : un coup imbriqué (riposte à un renvoi) a pu tuer le héros, sa mort est déjà rendue
+	if (bDead)
+	{
+		return false;
+	}
+	// Relu : un modificateur a pu soigner
+	View.HealthBefore = Health;
+	View.HealthAfter = Health;
+	if (Health - View.Damage <= 0.f)
+	{
+		bSurvivedLethal = false;
+		if (HurtHooks.RunPreventDeath(View))
+		{
+			if (!bSurvivedLethal && !bDead)
+			{
+				SurviveLethalHit(1.f, 0.f);
+			}
+			R.bDeathPrevented = true;
+			return false;
+		}
+		if (bDead)
+		{
+			return false;
+		}
+	}
+	Health = FMath::Max(Health - View.Damage, 0.f);
+	View.HealthAfter = Health;
+	HurtHooks.RunHurt(View);
+	return !bDead;
 }
 
 FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const FBSHeroHitContext& Ctx)
@@ -260,9 +346,18 @@ FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const F
 	{
 		return R;
 	}
-	R.Taken = Final;
+	R.bLanded = true;
 	R.bSoft = Hit.bSoft;
-	Health = FMath::Max(Health - static_cast<float>(Final), 0.f);
+	R.Damage = static_cast<float>(Final);
+	R.Taken = Final;
+	if (HurtHooks.IsEmpty())
+	{
+		Health = FMath::Max(Health - R.Damage, 0.f);
+	}
+	else if (!ApplyHookedDamage(Hit, Final, R))
+	{
+		return R;
+	}
 
 	if (Hit.bSoft)
 	{
@@ -270,8 +365,8 @@ FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const F
 	}
 	else if (Ctx.bAbsorbNoReaction)
 	{
-		// Encaissé sans réaction (garde de Brèche) : ni recul, ni interruption, ni gel ; l'invulnérabilité courte reste
-		HurtTicks = Config.HurtIframesTicks;
+		// Encaissé sans réaction (garde de Brèche) : ni recul, ni interruption, ni gel, ni invulnérabilité courte
+		// (`hero_hurt.gd > on_damage` sort avant `_hurt_ticks`) : chaque coup d'une rafale compte
 		R.bAbsorbed = true;
 		R.bKeptAttack = Ctx.bAttacking;
 	}
@@ -295,6 +390,7 @@ FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const F
 		R.bStaggered = true;
 		R.Trauma = Config.ShakeHurt;
 		R.HitstopMs = Config.HitstopHurtMs;
+		R.Knockback = Hit.Knockback;
 	}
 	if (Health <= 0.f)
 	{

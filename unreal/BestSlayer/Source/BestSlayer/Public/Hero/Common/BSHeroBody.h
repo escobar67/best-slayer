@@ -4,6 +4,7 @@
 #include "Combat/BSCombatConfig.h"
 #include "Combat/BSDashModel.h"
 #include "Combat/BSHeroCombat.h"
+#include "Hero/Common/BSHeroHurtHooks.h"
 
 class FBSFlatJson;
 
@@ -75,7 +76,7 @@ struct BESTSLAYER_API FBSHeroHitContext
 	bool bKitDodging = false;
 	/** Multiplicateur des dégâts subis (posture, bouclier…), appliqué avant l'armure. 1 = aucun effet. */
 	float IncomingMult = 1.f;
-	/** Coup encaissé sans réaction : PV seulement, ni recul, ni interruption, ni gel (garde de Brèche). */
+	/** Coup encaissé sans réaction : PV seulement, ni recul, ni interruption, ni gel, ni invulnérabilité courte (garde de Brèche). */
 	bool bAbsorbNoReaction = false;
 };
 
@@ -88,6 +89,13 @@ struct BESTSLAYER_API FBSHeroHurtResult : public FBSHurtResult
 	bool bFromProjectile = false;
 	/** Encaissé sans réaction (bAbsorbNoReaction). */
 	bool bAbsorbed = false;
+	/** Le coup a porté (ni esquivé, ni annulé par l'armure), même si un bouclier a tout absorbé (Taken = 0). */
+	bool bLanded = false;
+	/** Un modificateur a annulé la mort (PreventHeroDeath) : le coup s'arrête là, sans réaction. */
+	bool bDeathPrevented = false;
+	/** Dégâts après armure et modificateurs, avant d'être bornés par les PV ; sans modificateur, égal à Taken (qui est son
+	 *  arrondi au supérieur). C'est la valeur qui charge la jauge d'ultime. */
+	float Damage = 0.f;
 };
 
 /** Mémoire d'une touche (F7) : un appui reste valable N ticks. */
@@ -110,6 +118,8 @@ public:
 	const FBSHeroBodyConfig& GetConfig() const { return Config; }
 	/** Réapparition : PV pleins, timers à zéro. */
 	void Reset();
+	/** Réapparition (`hero_life.gd > respawn`) : Reset, part de PV (≥ 1 = pleins, sinon 0,01 au moins), invulnérabilité. */
+	void Revive(float InvulnerabilitySeconds, float HealthRatio = 1.f);
 
 	/**
 	 * Début du tick (`hero_tick.gd`) : recul en attente, contact au sol, compteurs (recharge du dash, invulnérabilité,
@@ -149,21 +159,48 @@ public:
 	bool SkillReady() const { return SkillTicksLeft <= 0; }
 	float SkillCooldownLeft() const { return SkillTicksLeft * TickSeconds; }
 	float SkillCooldownRatio() const { return SkillTicksTotal > 0 ? static_cast<float>(SkillTicksLeft) / SkillTicksTotal : 0.f; }
-	/** `HeroKit.cooldown_after_cut` en secondes (pur). */
+	/** `HeroKit.cooldown_after_cut` en secondes (pur) : coupe ≤ 0 sans effet, plancher borné à 0. */
 	static float CooldownAfterCut(float Left, float Cut, float Floor);
+	/** `player.gd > _cooldown_ticks` : secondes → ticks, arrondi au supérieur avec une marge (0,7 s = 42 ticks). */
+	static int32 SecondsToCooldownTicks(float Seconds)
+	{
+		return FMath::Max(0, FMath::CeilToInt(Seconds * 60.f - 1e-4f));
+	}
 
 	// --- Coups reçus ---
 	/** `hero_hurt.gd > on_damage` : mêmes règles et mêmes nombres que FBSHeroCombat::ReceiveHit. */
 	FBSHeroHurtResult ReceiveHit(const FBSHeroIncomingHit& Hit, const FBSHeroHitContext& Ctx);
+	/**
+	 * Branche un modificateur de coup reçu (objet, carte, augment : IBSHeroHurtHook). Sans modificateur, ReceiveHit ne
+	 * change en rien. Il reste branché après une réapparition ; à retirer avant sa destruction.
+	 */
+	void AddHurtHook(IBSHeroHurtHook* Hook, int32 Order = 0) { HurtHooks.Add(Hook, Order); }
+	void RemoveHurtHook(IBSHeroHurtHook* Hook) { HurtHooks.Remove(Hook); }
+	/**
+	 * À appeler depuis PreventHeroDeath : HealthLeft PV (1 au moins, sans dépasser le maximum) et une invulnérabilité de
+	 * InvulnerabilitySeconds, qui ne raccourcit jamais celle en cours.
+	 */
+	void SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds);
 	/** Invulnérable par le corps seul : dash, juste après un coup reçu, mort. */
 	bool IsInvulnerable() const { return Dash.IsDashing() || HurtTicks > 0 || bDead; }
 	bool IsDead() const { return bDead; }
 	bool IsStaggered() const { return StaggerTicks > 0; }
 	int32 HurtIframesLeft() const { return HurtTicks; }
+	/** Invulnérabilité d'au moins Ticks (fin d'un ultime) ; ne raccourcit jamais celle en cours. */
+	void GrantIframes(int32 Ticks) { HurtTicks = FMath::Max(HurtTicks, Ticks); }
 	float GetHealth() const { return Health; }
 	float GetMaxHealth() const { return Config.MaxHealth; }
 	/** Soin borné au maximum ; renvoie le soin réel. */
 	float Heal(float Amount);
+	/** Armure du moment (garde de Brèche, objets « armor ») : lue par le prochain ReceiveHit, sans remise à zéro. */
+	void SetArmor(float Value) { Config.Armor = FMath::Max(Value, 0.f); }
+	float GetArmor() const { return Config.Armor; }
+	/** PV max du moment (objets) ; bKeepRatio garde la part de PV, sinon les PV sont seulement bornés au maximum. */
+	void SetMaxHealth(float Value, bool bKeepRatio);
+	/** Résistance au recul du moment (objets), bornée au moment du coup. */
+	void SetKnockbackResist(float Value) { Config.KnockbackResist = Value; }
+	/** Vitesse de course du moment (move_speed × move_speed_mult). */
+	void SetMoveSpeed(float Value) { Config.MoveSpeed = FMath::Max(Value, 0.f); }
 
 	// --- Esquive lue ---
 	bool IsEmpowered() const { return ReadTicks > 0; }
@@ -177,10 +214,16 @@ public:
 	void MarkJumped() { bJumpedSinceFloor = true; }
 
 private:
+	/** Coup porté avec au moins un modificateur branché ; faux si le coup s'arrête là (mort annulée ou déjà rendue). */
+	bool ApplyHookedDamage(const FBSHeroIncomingHit& Hit, int32 AfterArmor, FBSHeroHurtResult& R);
+
 	FBSHeroBodyConfig Config;
 	FBSDashModel Dash;
+	FBSHeroHurtHooks HurtHooks;
 	float Health = 0.f;
 	bool bDead = false;
+	/** SurviveLethalHit appelé pendant le coup mortel en cours. */
+	bool bSurvivedLethal = false;
 	int32 HurtTicks = 0;
 	int32 StaggerTicks = 0;
 	bool bKnockPending = false;
