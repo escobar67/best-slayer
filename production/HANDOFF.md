@@ -4736,3 +4736,9 @@
 - Tests : `bash unreal/tools/cloud-tests/run.sh animation`, puis `run.sh` complet.
 - Garde brisée du héros (`hit_heavy`, recul ≥ 12 m/s) : `Knockback` ajouté à `FBSHurtResult` et `FBSHeroHurtInfo` (combat, ajout pur accordé par le fil d'orchestration).
 - Reste (sous AAA) : signaux sonores des boss calculés, non joués ; charge, lame montante, compétence, ultime (pas d'événement côté combat Unreal) ; pose des ennemis écrasée pendant le retour après gel (`UpdateFrozen`) ; armement de la percée = celui du combo (à vérifier) ; arrivée et lueur des boss, agonie des ennemis.
+
+## 2026-12-22 (nuit) — Unreal : règles pures du PvP Débordement (claude/nuit-1222-pvp-unreal → claude/project-thread-4xk2a2, PR brouillon)
+- [En cours] Claude (tâche de nuit). Portage en C++ de la logique pure du Débordement : `debordement_rules.gd` (zones,
+  pli, Brèches, perte du Fanal F-P9/F-P10, coque d'ouverture), `pvp_economy.gd` (Rancune, prix et taille des envois,
+  rattrapage) et `pvp_combat_rules.gd` (dégâts entre héros, amorti, plafond par seconde, Ténacité). Dossier neuf
+  `PvP/` seulement + module cloud `modules/pvp.txt` ; valeurs de référence calculées par Godot. Rien ailleurs.
