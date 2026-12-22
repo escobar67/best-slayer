@@ -106,7 +106,7 @@ Push-Proofs "tests $($Resume['tests'])"
 
 # --- 3. Matériaux (personnages, zones, orbe, effets de coup) ------------------------------------------------------------
 $ok = @()
-foreach ($script in @("setup_play_materials.py", "setup_materials.py")) {
+foreach ($script in @("setup_play_materials.py", "setup_materials.py", "setup_vfx_materials.py")) {
     if ((Left) -lt 90) { break }
     $py = Join-Path $PSScriptRoot $script
     $pyLog = Join-Path $Saved ($script + ".log")
@@ -119,15 +119,22 @@ if (Test-Path $matReport) {
     $gris = @((Get-Content $matReport -Raw -Encoding UTF8 | ConvertFrom-Json).errors)
     if ($gris.Count) { $Resume["materiaux"] += " ; SANS TEXTURE : " + ($gris -join " | ") }
 }
-Get-ChildItem $Saved -Include "materiaux-modeles.json", "play_materials.json" -Recurse -Depth 0 -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
+Get-ChildItem $Saved -Include "materiaux-modeles.json", "play_materials.json", "vfx_materials.json" -Recurse -Depth 0 -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
 
 # --- 4. Partie de contrôle : captures, mesures, animateurs actifs -------------------------------------------------------
 if ((Left) -gt 60) {
     $PlayDir = Join-Path $Saved "PlayReport"
     Remove-Item -Recurse -Force $PlayDir -ErrorAction SilentlyContinue
     $PlayLog = Join-Path $Saved "partie-matin.log"
-    $limit = [int]([math]::Min((Left) - 25, 300))
-    $done = Run-Limited $Editor "`"$Project`" /Game/BestSlayer/Maps/L_Fonderie -game -windowed -ResX=1920 -ResY=1080 -NoLiveCoding -BSAutoPlay -BSAutoPlayKeepAlive -BSSeed=7 -BSAutoPlayTimeout=$limit -dpcvars=bs.Anim.Animators=1 `"-abslog=$PlayLog`"" ($limit + 60)
+    foreach ($vfx in 1, 0) {
+        $limit = [int]([math]::Min((Left) - 25, 300))
+        $done = Run-Limited $Editor "`"$Project`" /Game/BestSlayer/Maps/L_Fonderie -game -windowed -ResX=1920 -ResY=1080 -NoLiveCoding -BSAutoPlay -BSAutoPlayKeepAlive -BSSeed=7 -BSAutoPlayTimeout=$limit `"-dpcvars=bs.Anim.Animators=$vfx,bs.Vfx.World=$vfx`" `"-abslog=$PlayLog`"" ($limit + 60)
+        $Resume["effets"] = if ($vfx) { "effets et animateurs actifs" } else { "sans effets ni animateurs (premiere partie plantee)" }
+        # Plantage (fini seul, code d'erreur, aucune mesure) : le journal est garde, puis une partie sans les nouveautes jamais vues
+        $mesure = @(Get-ChildItem $PlayDir -Recurse -Include *.json -ErrorAction SilentlyContinue).Count
+        if (-not $done -or $LastCode -eq 0 -or $mesure -or -not $vfx -or (Left) -lt 90) { break }
+        if (Test-Path $PlayLog) { Get-Content $PlayLog -Tail 300 -Encoding UTF8 | Set-Content -Encoding UTF8 (Join-Path $Out "partie-plantage.txt") }
+    }
     Get-ChildItem $PlayDir -Recurse -Include *.png, *.json -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
     if (Test-Path $PlayLog) {
         Select-String -Path $PlayLog -Pattern "Error:|Ensure condition|Fatal|Partie de contr|absent" | Select-Object -First 80 | ForEach-Object { $_.Line } | Set-Content -Encoding UTF8 (Join-Path $Out "partie-erreurs.txt")

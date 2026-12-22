@@ -13,6 +13,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Vfx/BSVfxWorld.h"
 
 namespace
 {
@@ -517,6 +518,7 @@ void ABSBossBase::Die(AActor* Killer)
 		if (W.bStarted)
 		{
 			BP_OnShockwaveEnd(W.Id); // l'onde retombe en poussière avec le boss
+			ABSVfxWorld::ShockwaveEnd(this, W.Id);
 		}
 	}
 	Waves.Reset();
@@ -682,6 +684,7 @@ void ABSBossBase::GroundImpact(const FVector& Center, float RadiusCm, float Dama
 	}
 	// Impact à la taille EXACTE de la zone qui frappe (audit des ondes 2026-12-13 P0-1).
 	BP_OnImpact(Feel, Center, RadiusCm);
+	ABSVfxWorld::BossImpact(this, Feel, Center, RadiusCm);
 }
 
 void ABSBossBase::SpawnShockwave(const FVector& Center, float R0M, float R1M, float DurS, float WidthM, float Damage, float JumpM, FName Feel, float DelayS)
@@ -715,6 +718,8 @@ void ABSBossBase::UpdateShockwaves(float Dt)
 			// Crête un peu sous la hauteur de saut qui l'évite (boss_base.gd : jump × 0,9).
 			BP_OnShockwave(W.Id, W.Feel, W.Center, BSUnits::Meters(W.R0), BSUnits::Meters(W.R1), W.Dur, BSUnits::Meters(W.Width),
 				BSUnits::Meters(W.Jump * 0.9f));
+			ABSVfxWorld::Shockwave(this, W.Id, W.Center, BSUnits::Meters(W.R0), BSUnits::Meters(W.R1), W.Dur, BSUnits::Meters(W.Width),
+				BSUnits::Meters(W.Jump * 0.9f));
 		}
 		const float K = FMath::Clamp(W.T / W.Dur, 0.f, 1.f);
 		const float Radius = FMath::Lerp(W.R0, W.R1, K);
@@ -737,6 +742,7 @@ void ABSBossBase::UpdateShockwaves(float Dt)
 		if (W.T >= W.Dur)
 		{
 			BP_OnShockwaveEnd(W.Id);
+			ABSVfxWorld::ShockwaveEnd(this, W.Id);
 			Waves.RemoveAt(i);
 		}
 	}
