@@ -15,7 +15,7 @@
 
 namespace
 {
-	/** Les accessoires des GLB regardent −Z de Godot, soit −Y d'Unreal une fois importés : lacet pour regarder +X. */
+	/** Remparts et éclats regardent −Z (glTF), à l'inverse des personnages (+Z, lacet mesh_yaw_deg) : lacet pour regarder +X. */
 	constexpr float RosterPropYawDeg = 90.f;
 
 	/** Clé de presentation.json (ClipKey de Sévère) → pièce ; Count si inconnue. */

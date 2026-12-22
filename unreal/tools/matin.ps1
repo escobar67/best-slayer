@@ -2,6 +2,8 @@
 # chaque étape pousse ses preuves avant la suivante (le PC peut s'éteindre à tout moment).
 #   1. compilation  2. tests BestSlayer.*  3. matériaux  4. partie de contrôle jusqu'au boss  5. sonde de l'arène
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\matin.ps1 [-BudgetMinutes 10] [-ProofsDir <dossier>]
+# Retour du PC après une longue absence : ajouter -Retour (sans contrainte de temps). En plus : modèles 3D préparés et
+# réimportés, sons, cartes de la Fonderie et du Radôme refaites, puis une partie complète par héros et par boss.
 # À lancer dans le worktree du fil mini-version, sur le commit à vérifier, sans éditeur Unreal ouvert.
 # Compilation rouge : le journal et la liste des erreurs sont poussés ; les dossiers isolés en faute (partie complète, menus,
 # Radôme, Astrarique, objets) sont écartés et la compilation repart ; sinon le script s'arrête (code 1). Le repli est la
@@ -11,8 +13,10 @@ param(
     [double]$BudgetMinutes = 10,
     [string]$ProofsBranch = "claude/project-thread-4xk2a2-preuves",
     [string]$ProofsDir = "",
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [switch]$Retour
 )
+if ($Retour -and -not $PSBoundParameters.ContainsKey("BudgetMinutes")) { $BudgetMinutes = 600 }
 $ErrorActionPreference = "Continue"
 $Clock = [System.Diagnostics.Stopwatch]::StartNew()
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -153,11 +157,20 @@ Push-Proofs "tests $($Resume['tests'])"
 
 # --- 3. Matériaux (personnages, zones, orbe, effets de coup) ------------------------------------------------------------
 $ok = @()
-foreach ($script in @("setup_play_materials.py", "setup_materials.py", "setup_vfx_materials.py")) {
+$Scripts = @("setup_play_materials.py", "setup_materials.py", "setup_vfx_materials.py")
+$ScriptLimit = 150
+if ($Retour) {
+    # Tout ce que le cloud a changé sans le PC : modèles d'abord, matériaux ensuite (un réimport les remet à zéro)
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "prepare-models.ps1") 2>&1 | Tee-Object -FilePath (Join-Path $Saved "prepare-models.log")
+    $ok += "prepare-models.ps1 : code $LASTEXITCODE"
+    $Scripts = @("import_models.py") + $Scripts + @("import_audio.py", "arena\build_fonderie.py", "arena\radome\build_radome.py")
+    $ScriptLimit = 3600
+}
+foreach ($script in $Scripts) {
     if ((Left) -lt 90) { break }
     $py = Join-Path $PSScriptRoot $script
-    $pyLog = Join-Path $Saved ($script + ".log")
-    $done = Run-Limited $EditorCmd "`"$Project`" -run=pythonscript `"-script=$py`" -AllowCommandletRendering -unattended -NoLiveCoding `"-abslog=$pyLog`"" 150
+    $pyLog = Join-Path $Saved ((Split-Path $script -Leaf) + ".log")
+    $done = Run-Limited $EditorCmd "`"$Project`" -run=pythonscript `"-script=$py`" -AllowCommandletRendering -unattended -NoLiveCoding `"-abslog=$pyLog`"" $ScriptLimit
     $ok += "$script : $(if ($done) { "code $LastCode" } else { 'coupe' })"
 }
 $Resume["materiaux"] = $ok -join " ; "
@@ -166,7 +179,7 @@ if (Test-Path $matReport) {
     $gris = @((Get-Content $matReport -Raw -Encoding UTF8 | ConvertFrom-Json).errors)
     if ($gris.Count) { $Resume["materiaux"] += " ; SANS TEXTURE : " + ($gris -join " | ") }
 }
-Get-ChildItem $Saved -Include "materiaux-modeles.json", "play_materials.json", "vfx_materials.json" -Recurse -Depth 0 -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
+Get-ChildItem $Saved -Include "materiaux-modeles.json", "play_materials.json", "vfx_materials.json", "import-modeles.json", "import-audio.json", "arena-build.json", "radome-build.json" -Recurse -Depth 0 -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
 
 # --- 4. Partie de contrôle : captures, mesures, animateurs actifs -------------------------------------------------------
 if ((Left) -gt 60) {
@@ -188,6 +201,29 @@ if ((Left) -gt 60) {
     }
     $Resume["partie"] = if ($done) { "finie, code $LastCode" } else { "coupee" }
     Push-Proofs "partie $($Resume['partie'])"
+}
+
+# --- 4 bis. Retour : partie complète, chaque héros puis chaque boss ------------------------------------------------------
+if ($Retour) {
+    $Matchs = @(@("severe", "contremaitre"), @("demain_9", "crapaud"), @("breche", "grand_recycleur"), @("fantassin", "crapaud"))
+    $bilan = @()
+    foreach ($m in $Matchs) {
+        if ((Left) -lt 120) { break }
+        $nom = "match-$($m[0])-$($m[1])"
+        $PlayDir = Join-Path $Saved "PlayReport"
+        Remove-Item -Recurse -Force $PlayDir -ErrorAction SilentlyContinue
+        $PlayLog = Join-Path $Saved "$nom.log"
+        $done = Run-Limited $Editor "`"$Project`" `"/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode`" -game -windowed -ResX=1920 -ResY=1080 -NoLiveCoding -BSHero=$($m[0]) -BSBoss=$($m[1]) -BSMode=tranche -BSSeed=12 -BSAutoPlay -BSAutoPlayKeepAlive -BSAutoPlayTimeout=300 `"-dpcvars=bs.Anim.Animators=1`" `"-abslog=$PlayLog`"" 360
+        $To = Join-Path $Out $nom
+        New-Item -ItemType Directory -Force -Path $To | Out-Null
+        Get-ChildItem $PlayDir -Recurse -Include *.png, *.json -ErrorAction SilentlyContinue | Copy-Item -Destination $To
+        if (Test-Path $PlayLog) {
+            Select-String -Path $PlayLog -Pattern "Error:|Ensure condition|Fatal|absent|non import|introuvable" | Select-Object -First 80 | ForEach-Object { $_.Line } | Set-Content -Encoding UTF8 (Join-Path $To "erreurs.txt")
+        }
+        $bilan += "$nom : $(if ($done) { "code $LastCode" } else { 'coupee a la limite' })"
+        $Resume["parties completes"] = $bilan -join " ; "
+        Push-Proofs $nom
+    }
 }
 
 # --- 5. Sonde de l'arène ------------------------------------------------------------------------------------------------
