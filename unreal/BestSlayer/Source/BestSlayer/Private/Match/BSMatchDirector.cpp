@@ -20,6 +20,7 @@
 #include "Match/BSMatchMarker.h"
 #include "Match/BSMatchPlay.h"
 #include "Progression/BSProgressionSubsystem.h"
+#include "Waves/BSMatchFeed.h"
 
 namespace
 {
@@ -268,6 +269,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		PlayMatchEvents();
 		PlayWaveEvents();
 		PlayNotices();
+		PublishState();
 		if (++Steps % MatchStatEvery == 0)
 		{
 			SyncStats();
@@ -286,6 +288,31 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	}
 	WatchBoss();
 	RefreshMarks();
+}
+
+void ABSMatchDirector::PublishState() const
+{
+	UBSMatchFeed* Feed = UBSMatchFeed::Of(this);
+	if (!Feed)
+	{
+		return;
+	}
+	if (const UBSMatchHeroRig* R = Rig.Get())
+	{
+		Feed->SetHero(R->IsDead() ? 0.f : R->GetHealth() / FMath::Max(R->GetMaxHealth(), 1.f), R->IsDead());
+	}
+	const FBSWaveFlow& Flow = Run->GetFlow();
+	Feed->SetCounts(Enemies.Num(), Flow.GetFinalWave(), static_cast<float>(Flow.GetCountdown()));
+	EBSMatchPhase Moment = EBSMatchPhase::Prep;
+	switch (Run->GetState().GetStage())
+	{
+	case EBSMatchStage::Prep: break;
+	case EBSMatchStage::Wave: Moment = EBSMatchPhase::Wave; break;
+	case EBSMatchStage::Break: Moment = EBSMatchPhase::Break; break;
+	case EBSMatchStage::Boss: Moment = EBSMatchPhase::Boss; break;
+	case EBSMatchStage::Over: Moment = IsVictory() ? EBSMatchPhase::Victory : EBSMatchPhase::Defeat; break;
+	}
+	Feed->SetPhase(Moment, Flow.GetWave());
 }
 
 void ABSMatchDirector::WatchBoss()
@@ -349,6 +376,7 @@ void ABSMatchDirector::ReturnHero(const FVector2D& Point, float HealthRatio, flo
 	bHeroDown = false;
 	if (FBSRunProgression* P = Progress.IsValid() ? Progress->GetRun() : nullptr) { P->SetAlive(MatchSlot, true); }
 	Sound(TEXT("hero.arrival"), Feet, R->HeroId.ToString());
+	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NotifyHeroReturn(); }
 }
 
 void ABSMatchDirector::PlayMatchEvents()
@@ -406,7 +434,7 @@ void ABSMatchDirector::PlayWaveEvent(const FBSWaveEvent& E)
 	switch (E.Type)
 	{
 	case EBSWaveEventType::WaveStarted:
-		Sound(TEXT("match.wave_start"), Center);
+		// Le gong de vague part de UBSMatchFeed (PublishState)
 		if (const FBSWaveSpecial* Special = E.Special.IsEmpty() || E.bRift ? nullptr : Run->GetFlow().GetTables().FindSpecial(E.Special))
 		{
 			Say(Special->Label, Special->Sub, MatchSaySteel, true);
@@ -561,8 +589,8 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	bBossUp = true;
 	BossId = Order.Id;
 	Spawned->FinishSpawning(Xf);
-	Sound(TEXT("boss.spawn"), Feet, Order.Id, true);
 	OnBossSpawned.Broadcast(Spawned);
+	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NotifyBoss(Spawned); } // cri d'arrivée compris
 }
 
 void ABSMatchDirector::HandleBossDied()

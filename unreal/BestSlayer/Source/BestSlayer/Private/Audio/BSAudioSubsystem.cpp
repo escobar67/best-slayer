@@ -20,6 +20,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWave.h"
+#include "Waves/BSMatchFeed.h"
 
 namespace
 {
@@ -94,6 +95,15 @@ TStatId UBSAudioSubsystem::GetStatId() const
 void UBSAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
+	// Avant le BeginPlay des acteurs : la première annonce du directeur est entendue
+	if (UBSMatchFeed* NewFeed = InWorld.GetSubsystem<UBSMatchFeed>())
+	{
+		Feed = NewFeed;
+		NewFeed->OnPhase.AddUObject(this, &UBSAudioSubsystem::HandleMatchPhase);
+		NewFeed->OnBoss.AddUObject(this, &UBSAudioSubsystem::HandleBossSpawned);
+		NewFeed->OnHeroDown.AddUObject(this, &UBSAudioSubsystem::HandleHeroDied);
+		NewFeed->OnHeroReturn.AddUObject(this, &UBSAudioSubsystem::HandleHeroReturn);
+	}
 	// Tous les sons déclarés sont chargés d'avance (comme `audio_service.gd > _ready`) : pas d'à-coup au premier coup.
 	for (const FBSSoundEventDef& Ev : Config.Events)
 	{
@@ -191,12 +201,6 @@ void UBSAudioSubsystem::BindActor(AActor* Actor)
 			Bosses.Add(NewBoss);
 			BossLastState.Add(static_cast<uint8>(NewBoss->GetBossState()));
 		}
-	}
-	if (ABSWaveDirector* NewDirector = Cast<ABSWaveDirector>(Actor))
-	{
-		Director = NewDirector;
-		NewDirector->OnMatchPhaseChanged.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleMatchPhase);
-		NewDirector->OnBossSpawned.AddUniqueDynamic(this, &UBSAudioSubsystem::HandleBossSpawned);
 	}
 }
 
@@ -355,6 +359,13 @@ void UBSAudioSubsystem::HandleBossSpawned(ABSBossBase* SpawnedBoss)
 	}
 	BindActor(SpawnedBoss);
 	PlayCueInternal(TEXT("boss.spawn"), true, SpawnedBoss->GetActorLocation(), SpawnedBoss->BossId.ToString(), true);
+}
+
+void UBSAudioSubsystem::HandleHeroReturn()
+{
+	// Vie de réserve : la musique et la réplique de mort repartent comme pour un héros debout
+	bHeroDead = false;
+	HeroHpRatio = 1.f;
 }
 
 void UBSAudioSubsystem::PollBosses()
@@ -777,10 +788,10 @@ void UBSAudioSubsystem::EnsureTheme(const FString& Theme, bool bLoop)
 void UBSAudioSubsystem::TickMusic(float Dt)
 {
 	const FBSMusicConfig& M = Config.Music;
-	const ABSWaveDirector* D = Director.Get();
+	const UBSMatchFeed* F = Feed.Get();
 	FString Theme;
 	float Layers[3] = {0.f, 0.f, 0.f};
-	if (D == nullptr)
+	if (F == nullptr || !F->IsLive())
 	{
 		const FBSMusicTarget T = FBSMusicModel::Targets(M, EBSMusicPhase::Menu, 0.f, FString(), false, MapId, 0);
 		Theme = T.Theme;
@@ -790,7 +801,7 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 	}
 	else
 	{
-		const EBSMusicPhase Phase = MusicPhaseOf(D->GetMatchPhase());
+		const EBSMusicPhase Phase = MusicPhaseOf(F->GetPhase());
 		if (Phase == EBSMusicPhase::Over)
 		{
 			// Fin de partie : la piste de victoire ou de défaite, une fois, sans boucle ; sinon le silence
@@ -804,8 +815,12 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 		}
 		else
 		{
-			const int32 Wave = D->GetCurrentWave();
-			const float Raw = FBSMusicModel::Intensity(M, D->GetAliveCount(), DefaultMaxAlive, HeroHpRatio, Wave);
+			const int32 Wave = F->GetWave();
+			if (F->HasHero())
+			{
+				HeroHpRatio = F->GetHeroLife();
+			}
+			const float Raw = FBSMusicModel::Intensity(M, F->GetAlive(), DefaultMaxAlive, HeroHpRatio, Wave);
 			Intensity = FBSMusicModel::Smooth(M, Intensity, Raw, Dt);
 			ABSBossBase* Boss = nullptr;
 			for (const TWeakObjectPtr<ABSBossBase>& B : Bosses)
