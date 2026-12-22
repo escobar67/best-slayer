@@ -3,7 +3,8 @@
 #   1. compilation  2. tests BestSlayer.*  3. matériaux  4. partie de contrôle jusqu'au boss  5. sonde de l'arène
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\matin.ps1 [-BudgetMinutes 10] [-ProofsDir <dossier>]
 # À lancer dans le worktree du fil mini-version, sur le commit à vérifier, sans éditeur Unreal ouvert.
-# Compilation rouge : le journal et la liste des erreurs sont poussés, puis le script s'arrête (code 1). Le repli est la
+# Compilation rouge : le journal et la liste des erreurs sont poussés ; les dossiers isolés en faute (partie complète, menus,
+# Radôme, Astrarique, objets) sont écartés et la compilation repart ; sinon le script s'arrête (code 1). Le repli est la
 # branche claude/project-thread-4xk2a2, déjà verte. Corriger les erreurs puis relancer : la compilation est incrémentale.
 param(
     [string]$EngineDir = "",
@@ -77,15 +78,61 @@ function Run-Limited([string]$Exe, [string]$ArgLine, [double]$Seconds) {
 }
 
 # --- 1. Compilation ---------------------------------------------------------------------------------------------------
+# Dossiers dont rien d'autre ne dépend (ni la partie de contrôle) : s'ils ne compilent pas, ils sont écartés du disque et la
+# compilation repart sans eux ; le reste du lot est ainsi vérifié quand même. Remis en place à la fin du script.
+$Src = Join-Path $Root "unreal\BestSlayer\Source\BestSlayer"
+$Aside = Join-Path $Saved "ecartes"
+$Groupes = [ordered]@{
+    "partie complete (Match, moteur)" = @{ motif = "BSMatch(Body|Bosses|Director|GameMode|HeroRig|Heroes|Hud|Marker|Play|Shapes)"; fichiers = @("*\Match\BSMatch*", "*\Tests\BSMatchPlayTest.cpp"); garder = "^BSMatch(Run|State|Rules|Events)\." }
+    "menus"      = @{ motif = "BSMenu"; fichiers = @("*\UI\Menus\*", "*\Tests\BSMenusTest.cpp"); garder = "" }
+    "Radome"     = @{ motif = "BSRadome"; fichiers = @("*\Arena\Radome\*"); garder = "" }
+    "Astrarique" = @{ motif = "BSAstrarique"; fichiers = @("*\Bosses\Astrarique\*", "*\Tests\BSAstrarique*"); garder = "" }
+    "objets"     = @{ motif = "\\Items\\"; fichiers = @("*\Items\*"); garder = "" }
+}
+$Ecartes = @()
+
+function Set-Aside([string]$Nom) {
+    $g = $Groupes[$Nom]
+    $list = Get-ChildItem $Src -Recurse -File | Where-Object {
+        $f = $_
+        ($g.fichiers | Where-Object { $f.FullName -like $_ }) -and -not ($g.garder -and $f.Name -match $g.garder)
+    }
+    foreach ($f in $list) {
+        $to = Join-Path $Aside $f.FullName.Substring($Src.Length + 1)
+        New-Item -ItemType Directory -Force -Path (Split-Path $to) | Out-Null
+        Move-Item -Force $f.FullName $to
+    }
+    $script:Ecartes += $Nom
+}
+
+function Restore-Aside {
+    if (-not (Test-Path $Aside)) { return }
+    foreach ($f in @(Get-ChildItem $Aside -Recurse -File)) {
+        $to = Join-Path $Src $f.FullName.Substring($Aside.Length + 1)
+        New-Item -ItemType Directory -Force -Path (Split-Path $to) | Out-Null
+        Move-Item -Force $f.FullName $to
+    }
+}
+
+Restore-Aside # reste d'un cycle interrompu
 if (-not $SkipBuild) {
-    $BuildLog = Join-Path $Out "compilation.log"
-    & $Build BestSlayerEditor Win64 Development "-Project=$Project" -WaitMutex 2>&1 | Tee-Object -FilePath $BuildLog
-    $code = $LASTEXITCODE
-    $errs = Select-String -Path $BuildLog -Pattern "error [A-Z]*\d+|: error|Error:|unresolved external" | ForEach-Object { $_.Line.Trim() } | Select-Object -Unique
-    $errs | Set-Content -Encoding UTF8 (Join-Path $Out "compilation-erreurs.txt")
-    $Resume["compilation"] = if ($code -eq 0) { "verte" } else { "ROUGE ($(@($errs).Count) lignes d'erreur)" }
-    Push-Proofs "compilation $($Resume['compilation'])"
-    if ($code -ne 0) { $errs | Select-Object -First 60; exit 1 }
+    for ($essai = 1; $essai -le 4; $essai++) {
+        $suffixe = if ($essai -gt 1) { "-$essai" } else { "" }
+        $BuildLog = Join-Path $Out "compilation$suffixe.log"
+        & $Build BestSlayerEditor Win64 Development "-Project=$Project" -WaitMutex 2>&1 | Tee-Object -FilePath $BuildLog
+        $code = $LASTEXITCODE
+        # cl.exe parle parfois français : « erreur C2065 »
+        $errs = Select-String -Path $BuildLog -Pattern "(error|erreur) [A-Z]*\d+|: (fatal )?error|: erreur|Error:|unresolved external|externe non r" | ForEach-Object { $_.Line.Trim() } | Select-Object -Unique
+        $errs | Set-Content -Encoding UTF8 (Join-Path $Out "compilation-erreurs$suffixe.txt")
+        $sans = if ($Ecartes.Count) { " sans : " + ($Ecartes -join ", ") } else { "" }
+        $Resume["compilation"] = $(if ($code -eq 0) { "verte" } else { "ROUGE ($(@($errs).Count) lignes d'erreur)" }) + $sans
+        Push-Proofs "compilation $($Resume['compilation'])"
+        if ($code -eq 0) { break }
+        $errs | Select-Object -First 60
+        $fautifs = @($Groupes.Keys | Where-Object { $Ecartes -notcontains $_ -and ($errs -match $Groupes[$_].motif) })
+        if (-not $fautifs.Count -or $essai -eq 4) { Restore-Aside; exit 1 }
+        foreach ($nom in $fautifs) { Set-Aside $nom }
+    }
 }
 
 # --- 2. Tests ---------------------------------------------------------------------------------------------------------
@@ -156,5 +203,6 @@ if ((Left) -gt 60) {
     }
     Get-ChildItem $ProbeDir -Filter *.json -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
 }
+Restore-Aside
 Push-Proofs "fin du cycle"
 Get-Content (Join-Path $Out "resume.json")
