@@ -14,7 +14,7 @@
 - 2026-12-22 (Claude, fil « Porter les effets visuels et paramètres vers Unreal ») : **effets visuels portés en C++ Unreal**
   (`src/vfx`, `src/core/feedback` de Godot), dans `Vfx/` seulement : ondes, impacts, crochets et fournaise des boss,
   Pétard, Tank, orbe du Tireur, zones de sol des Élites, Fantassin, Sévère, Demain-9, Brèche ; réglages lus dans
-  `assets/data/` et `unreal/BestSlayer/Data/vfx.json`. 14 tests `BestSlayer.Vfx`, 403/403 au cloud, `check-engine.sh`
+  `assets/data/` et `unreal/BestSlayer/Data/vfx.json`. 14 tests `BestSlayer.Vfx`, 415/415 au cloud, `check-engine.sh`
   sans erreur. **Jamais compilé avec MSVC ni vu dans le moteur.** Aperçus : `/mnt/project-files/unreal/vfx-apercus/`.
   Branché sur les boss, le Pétard, le Tank et le mode de jeu par la mini-version (`bs.Vfx.World 0` pour couper) ; héros,
   orbes et zones d'Élite s'abonnent seuls. Reste : option photosensible et vibrations de manette.
