@@ -73,6 +73,8 @@ protected:
 	virtual void CleanupEffects() override;
 	virtual void OnPhaseEntered(int32 NewPhase) override;
 	virtual float IncomingMultiplier() const override;
+	/** Mort : l'instant où elle se brise (model > shatter > at_s). Pour la présentation. */
+	virtual void OnShattered() {}
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Best Slayer|Présentation")
 	TObjectPtr<UBSAstrariqueVisuals> AstralVisuals;
