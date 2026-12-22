@@ -77,7 +77,8 @@ namespace
 	}
 
 	/** Premier mur entre deux points (cm). Un rayon parti de l'intérieur d'un mur l'ignore, comme Godot (hit_from_inside). */
-	bool BrecheFirstWall(const UWorld& World, const FVector& From, const FVector& To, const AActor* Ignored, FVector& OutPoint)
+	bool BrecheFirstWall(const UWorld& World, const FVector& From, const FVector& To, const AActor* Ignored, FVector& OutPoint,
+		const AActor* Target = nullptr)
 	{
 		TArray<FHitResult> Hits;
 		const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSBrecheClip), false, Ignored);
@@ -85,7 +86,7 @@ namespace
 		float Nearest = 2.f;
 		for (const FHitResult& Hit : Hits)
 		{
-			if (!Hit.bStartPenetrating && Hit.Time < Nearest && BrecheIsDecor(Hit))
+			if (!Hit.bStartPenetrating && Hit.Time < Nearest && (!Target || Hit.GetActor() != Target) && BrecheIsDecor(Hit))
 			{
 				Nearest = Hit.Time;
 				OutPoint = Hit.ImpactPoint;
@@ -916,6 +917,13 @@ FVector UBSBrecheComponent::ClipPath(const FVector& From, const FVector& To) con
 		return To;
 	}
 	return Point / BrecheCm - (To - From).GetSafeNormal() * BrecheClipBackoff;
+}
+
+bool UBSBrecheComponent::HasClearLineTo(const FVector& A, const FVector& B, uint64 TargetId) const
+{
+	const UWorld* W = GetWorld();
+	FVector Point;
+	return !W || !BrecheFirstWall(*W, A * BrecheCm, B * BrecheCm, GetOwner(), Point, ActorOf(TargetId));
 }
 
 FVector UBSBrecheComponent::FloorPoint(const FVector& P) const

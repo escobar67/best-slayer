@@ -6,6 +6,8 @@
 
 #include "BSItemsTestData.h"
 #include "Combat/BSHitGeometry.h"
+#include "Hero/Common/BSHeroBody.h"
+#include "Items/BSItemHurtHook.h"
 
 namespace BSItemEffectsTestUtil
 {
@@ -27,6 +29,8 @@ namespace BSItemEffectsTestUtil
 		/** Vrai : les morts attendent FlushDeaths, comme UBSRosterKitComponent. */
 		bool bDeferDeaths = false;
 		int32 Tick = 0;
+		/** Vrai corps du héros ; nul : PV du faux héros. */
+		FBSHeroBody* Body = nullptr;
 		FVector Feet = FVector(0, 0, 0);
 		FVector Aim = FVector(1, 0, 0);
 		float Health = 100.f;
@@ -96,17 +100,23 @@ namespace BSItemEffectsTestUtil
 		virtual int32 ItemTick() const override { return Tick; }
 		virtual FVector HeroFeet() const override { return Feet; }
 		virtual FVector HeroAimDir() const override { return Aim; }
-		virtual float HeroHealth() const override { return Health; }
-		virtual float HeroMaxHealth() const override { return MaxHealth; }
+		virtual float HeroHealth() const override { return Body ? Body->GetHealth() : Health; }
+		virtual float HeroMaxHealth() const override { return Body ? Body->GetMaxHealth() : MaxHealth; }
 		virtual float HeroArmor() const override { return Armor; }
 		virtual float HealHero(float Amount) override
 		{
+			if (Body) { return Body->Heal(Amount); }
 			const float Before = Health;
 			Health = FMath::Min(Health + Amount, MaxHealth);
 			Healed += Health - Before;
 			return Health - Before;
 		}
-		virtual void SurviveAtOneHealth(float InvulnSeconds) override { Health = 1.f; Invulnerable = InvulnSeconds; }
+		virtual void SurviveAtOneHealth(float InvulnSeconds) override
+		{
+			if (Body) { Body->SurviveLethalHit(1.f, InvulnSeconds); }
+			Health = 1.f;
+			Invulnerable = InvulnSeconds;
+		}
 		virtual void CutSkillCooldown(float Seconds) override { SkillCut += Seconds; }
 		virtual void CutDashCooldown(float Seconds) override { DashCut += Seconds; }
 		virtual void ResetDashCooldown() override { ++DashResets; }
@@ -401,6 +411,49 @@ BS_TEST(FBSItemFxSecondWind, "BestSlayer.Items.Effects.SecondWind")
 	for (int32 i = 0; i < 30; ++i) { A.Effects.OnKill(99, FVector(9, 0, 0), TEXT("combo")); }
 	BS_EQ("réarmée après 30 éliminations", A.CuesOf(TEXT("last_breath"), EBSItemCue::Ready), 1);
 	BS_FALSE("elle sauve de nouveau", A.Hurt(50.f));
+	BS_PASS;
+}
+
+BS_TEST(FBSItemFxRealBody, "BestSlayer.Items.Effects.HookedOnRealHeroBody")
+{
+	BSItemEffectsTestUtil::FArenaDouble A;
+	for (const TCHAR* S : {TEXT("skill_ward"), TEXT("thorns"), TEXT("last_breath")}) { A.Wear(S); }
+	FBSHeroBodyConfig C;
+	C.MaxHealth = 100.f;
+	C.Armor = 0.f;
+	FBSHeroBody Body;
+	Body.Configure(C);
+	Body.Reset();
+	A.Body = &Body;
+	FBSItemHurtHook Hook(A.Effects);
+	Body.AddHurtHook(&Hook);
+	const uint64 Close = A.AddFoe(2.0, 0.0);
+	const auto Blow = [&](float Damage, bool bShot = false)
+	{
+		FBSHeroIncomingHit H;
+		H.Damage = Damage;
+		H.SourceId = Close;
+		H.bFromProjectile = bShot;
+		for (int32 i = 0; i < 180; ++i)   // fin de l'invulnérabilité du coup précédent
+		{
+			bool bZ = false;
+			Body.BeginTick(FVector(0, 0, 0), true, bZ);
+		}
+		return Body.ReceiveHit(H, FBSHeroHitContext());
+	};
+	A.Effects.OnSkillUsed();
+	Blow(30.f);
+	BS_NEAR("l'Égide prend 20 sur 30", Body.GetHealth(), 90.0, 1e-4);
+	BS_NEAR("épines sur le coup brut : 0,6 × 30 + 6", A.DamageOf(TEXT("thorns")), 24.0, 1e-4);
+	Blow(5.f, true);
+	BS_EQ("un tir, même de près, ne pique pas son auteur", A.Hits(TEXT("thorns")), 1);
+	BS_TRUE("Second souffle", Blow(500.f).bDeathPrevented);
+	BS_NEAR("1 PV", Body.GetHealth(), 1.0, 1e-5);
+	BS_TRUE("vivant et invulnérable", !Body.IsDead() && Body.IsInvulnerable());
+	BS_EQ("une seule réponse aux épines", A.Hits(TEXT("thorns")), 1);
+	Blow(500.f);
+	BS_TRUE("cape vide : mort", Body.IsDead());
+	Body.RemoveHurtHook(&Hook);
 	BS_PASS;
 }
 

@@ -16,7 +16,7 @@
 
 namespace
 {
-	float M(float Meters) { return BSUnits::Meters(Meters); }
+	float WaveDirM(float Meters) { return BSUnits::Meters(Meters); }
 
 	float HalfHeightOf(TSubclassOf<ACharacter> Class)
 	{
@@ -223,7 +223,7 @@ void ABSWaveDirector::OpenGates()
 	}
 	// Une porte ne s'annonce pas sous les pieds d'un héros (pick_hero_clearance).
 	const TArray<FVector> Heroes = HeroLocations();
-	const float Clearance = M(Waves.GetGate(TEXT("pick_hero_clearance"), 0.f));
+	const float Clearance = WaveDirM(Waves.GetGate(TEXT("pick_hero_clearance"), 0.f));
 	TArray<int32> Usable;
 	for (int32 i = 0; i < Waves.GatePoints.Num(); ++i)
 	{
@@ -283,7 +283,7 @@ void ABSWaveDirector::ProcessSpawning(float Dt)
 	FPendingGroup Group;
 	Group.Wave = CurrentWave;
 	Group.TimeLeft = Num(TEXT("marker_time"), 0.6f);
-	const float GroupRadius = M(Num(TEXT("group_radius"), 1.4f));
+	const float GroupRadius = WaveDirM(Num(TEXT("group_radius"), 1.4f));
 	const int32 Attempts = FMath::Max(FMath::RoundToInt(Num(TEXT("group_attempts"), 6.f)), 1);
 	for (int32 i = 0; i < Size; ++i)
 	{
@@ -432,7 +432,7 @@ void ABSWaveDirector::StartBoss()
 
 bool ABSWaveDirector::PickSpawnPoint(FVector& OutFeet)
 {
-	const float Spread = M(Waves.GetGate(TEXT("spread"), 3.f));
+	const float Spread = WaveDirM(Waves.GetGate(TEXT("spread"), 3.f));
 	const int32 Attempts = FMath::Max(FMath::RoundToInt(Waves.GetGate(TEXT("attempts"), 10.f)), 1);
 	// Aux portes de la vague, chacune son tour ; une porte où campe un héros passe la main à la suivante.
 	for (int32 g = 0; g < GateIds.Num(); ++g)
@@ -462,7 +462,7 @@ bool ABSWaveDirector::PickSpawnPoint(FVector& OutFeet)
 	for (int32 A = 0; A < RingAttempts; ++A)
 	{
 		const float Angle = SpawnRng.FRandRange(0.f, UE_TWO_PI);
-		const float R = M(SpawnRng.FRandRange(Num(TEXT("spawn_ring_min"), 9.f), Num(TEXT("spawn_ring_max"), 22.f)));
+		const float R = WaveDirM(SpawnRng.FRandRange(Num(TEXT("spawn_ring_min"), 9.f), Num(TEXT("spawn_ring_max"), 22.f)));
 		FVector Feet;
 		if (GroundAt(Anchor + FVector(FMath::Cos(Angle) * R, FMath::Sin(Angle) * R, 0.f), Feet) && IsValidSpawn(Feet))
 		{
@@ -476,13 +476,13 @@ bool ABSWaveDirector::PickSpawnPoint(FVector& OutFeet)
 bool ABSWaveDirector::IsValidSpawn(const FVector& FeetCm) const
 {
 	// R9 : dans l'arène, à spawn_min_distance m au moins de chaque héros.
-	const float Half = M(Num(TEXT("arena_half_size"), 27.f));
+	const float Half = WaveDirM(Num(TEXT("arena_half_size"), 27.f));
 	const FVector Rel = FeetCm - GetActorLocation();
 	if (FMath::Abs(Rel.X) > Half || FMath::Abs(Rel.Y) > Half)
 	{
 		return false;
 	}
-	const float MinD = M(Num(TEXT("spawn_min_distance"), 8.f));
+	const float MinD = WaveDirM(Num(TEXT("spawn_min_distance"), 8.f));
 	for (const FVector& H : HeroLocations())
 	{
 		if (FVector::Dist2D(H, FeetCm) < MinD)
@@ -496,9 +496,9 @@ bool ABSWaveDirector::IsValidSpawn(const FVector& FeetCm) const
 bool ABSWaveDirector::HasClearance(const FVector& FeetCm) const
 {
 	// spawn_clearance_radius × spawn_clearance_height, soulevée de spawn_free_probe_height : rien du décor dedans.
-	const float Radius = M(Num(TEXT("spawn_clearance_radius"), 0.5f));
-	const float Height = M(Num(TEXT("spawn_clearance_height"), 1.8f));
-	const float Lift = M(Num(TEXT("spawn_free_probe_height"), 0.5f));
+	const float Radius = WaveDirM(Num(TEXT("spawn_clearance_radius"), 0.5f));
+	const float Height = WaveDirM(Num(TEXT("spawn_clearance_height"), 1.8f));
+	const float Lift = WaveDirM(Num(TEXT("spawn_free_probe_height"), 0.5f));
 	const float HalfHeight = FMath::Max(Height * 0.5f, Radius);
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSWaveClearance), false, this);
 	return GetWorld() && !GetWorld()->OverlapAnyTestByObjectType(FeetCm + FVector(0.f, 0.f, Lift + HalfHeight), FQuat::Identity,
@@ -544,8 +544,8 @@ void ABSWaveDirector::FreezeCombat()
 bool ABSWaveDirector::GroundAt(const FVector& XY, FVector& OutFeet) const
 {
 	// Sol libre : un rayon vers le bas trouve le sol (décor statique) près de la hauteur de l'arène.
-	const FVector Top(XY.X, XY.Y, GetActorLocation().Z + M(5.f));
-	const FVector Bottom(XY.X, XY.Y, GetActorLocation().Z - M(5.f));
+	const FVector Top(XY.X, XY.Y, GetActorLocation().Z + WaveDirM(5.f));
+	const FVector Bottom(XY.X, XY.Y, GetActorLocation().Z - WaveDirM(5.f));
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSWaveGround), false, this);
 	if (!GetWorld() || !GetWorld()->LineTraceSingleByObjectType(Hit, Top, Bottom, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
@@ -556,7 +556,7 @@ bool ABSWaveDirector::GroundAt(const FVector& XY, FVector& OutFeet) const
 	{
 		return false; // pente ou marche
 	}
-	if (FMath::Abs(Hit.ImpactPoint.Z - GetActorLocation().Z) > M(Num(TEXT("spawn_ground_tolerance"), 0.15f)))
+	if (FMath::Abs(Hit.ImpactPoint.Z - GetActorLocation().Z) > WaveDirM(Num(TEXT("spawn_ground_tolerance"), 0.15f)))
 	{
 		return false; // dessus plat d'une caisse ou d'un obstacle : pas le sol de l'arène
 	}
@@ -606,8 +606,8 @@ bool ABSWaveDirector::AnyHeroAlive() const
 void ABSWaveDirector::HandleBossAdds(ABSBossBase* InBoss, FName Type, const TArray<FVector>& Points)
 {
 	// Comme spawn_boss_add (wave_manager.gd) : dans l'arène, au sol, à boss_add_min_distance des héros, annoncés.
-	const float Half = M(Num(TEXT("arena_half_size"), 27.f) - 1.f);
-	const float MinD = M(Num(TEXT("boss_add_min_distance"), 4.f));
+	const float Half = WaveDirM(Num(TEXT("arena_half_size"), 27.f) - 1.f);
+	const float MinD = WaveDirM(Num(TEXT("boss_add_min_distance"), 4.f));
 	FPendingGroup Group;
 	Group.Wave = FMath::Max(CurrentWave, 1);
 	Group.bBossAdd = true;
@@ -622,7 +622,7 @@ void ABSWaveDirector::HandleBossAdds(ABSBossBase* InBoss, FName Type, const TArr
 		{
 			// Premier essai au point voulu, puis autour, de plus en plus loin.
 			const float Angle = SpawnRng.FRandRange(0.f, UE_TWO_PI);
-			const float R = A == 0 ? 0.f : M(1.f) * A;
+			const float R = A == 0 ? 0.f : WaveDirM(1.f) * A;
 			if (GroundAt(Clamped + FVector(FMath::Cos(Angle) * R, FMath::Sin(Angle) * R, 0.f), Feet) && HasClearance(Feet))
 			{
 				bFound = !HeroLocations().ContainsByPredicate([&](const FVector& H) { return FVector::Dist2D(H, Feet) < MinD; });
@@ -642,8 +642,8 @@ void ABSWaveDirector::HandleBossAdds(ABSBossBase* InBoss, FName Type, const TArr
 
 void ABSWaveDirector::RecoverEscaped(float Dt)
 {
-	const float Limit = M(Num(TEXT("arena_half_size"), 27.f) + Num(TEXT("escape_margin"), 4.f));
-	const float Floor = GetActorLocation().Z - M(5.f);
+	const float Limit = WaveDirM(Num(TEXT("arena_half_size"), 27.f) + Num(TEXT("escape_margin"), 4.f));
+	const float Floor = GetActorLocation().Z - WaveDirM(5.f);
 	const float Delay = Num(TEXT("escape_delay"), 2.f);
 	for (FTracked& T : Alive)
 	{

@@ -825,8 +825,15 @@ float UBSRosterKitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	Incoming.bSoft = Packet.bSoft;
 	Incoming.SourceId = Source ? static_cast<uint64>(Source->GetUniqueID()) : 0;
 	Incoming.bFromProjectile = Packet.Tag == FName(TEXT("projectile"));
+	if (Source)
+	{
+		KnownTargets.Add(Incoming.SourceId, Source); // les épines visent cet ennemi, même si aucune requête ne l'a encore vu
+	}
+	// Un modificateur (épines, onde) peut frapper ici : la riposte ou la réapparition qu'il provoque attend la fin du tick
+	bInKitTick = true;
 	const FBSHeroHurtResult R = KitReceiveHit(Incoming);
-	if (R.Taken > 0)
+	bInKitTick = false;
+	if (R.bLanded)
 	{
 		StartHitstop(R.HitstopMs, nullptr);
 		if (R.Trauma > 0.f)
@@ -836,24 +843,61 @@ float UBSRosterKitComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	}
 	const int32 ResetBefore = ResetCount;
 	KitFlushEvents();
+	if (ResetCount == ResetBefore && R.bDeathPrevented)
+	{
+		OnHeroDeathPreventedBP.Broadcast(GetHealth(), GetMaxHealth(), Source);
+	}
+	else if (ResetCount == ResetBefore && R.bLanded && R.Damage < static_cast<float>(R.AfterArmor))
+	{
+		OnHeroHitAbsorbedBP.Broadcast(static_cast<float>(R.AfterArmor) - R.Damage, R.Damage);
+	}
 	// Réapparue pendant la diffusion (mort suivie d'un retour immédiat) : ce coup appartient à la vie d'avant
-	if (ResetCount == ResetBefore && (R.Taken > 0 || R.bReadDodge))
+	if (ResetCount == ResetBefore && !R.bDeathPrevented && (R.bLanded || R.bReadDodge))
 	{
 		FBSHeroHurtInfo Info;
 		Info.Taken = R.Taken;
+		Info.bLanded = R.bLanded;
 		Info.bEvaded = R.bEvaded;
 		Info.bReadDodge = R.bReadDodge;
 		Info.bKeptAttack = R.bKeptAttack;
 		Info.bStaggered = R.bStaggered;
 		Info.bDied = R.bDied;
 		Info.bSoft = R.bSoft;
+		Info.Knockback = R.Knockback;
 		Info.Tag = Packet.Tag;
 		Info.Health = GetHealth();
 		Info.MaxHealth = GetMaxHealth();
 		Info.Source = Source;
 		OnHeroHurtBP.Broadcast(Info);
 	}
-	return static_cast<float>(R.Taken);
+	return static_cast<float>(R.AfterArmor);
+}
+
+bool UBSRosterKitComponent::AddHurtHook(IBSHeroHurtHook* Hook, int32 Order)
+{
+	FBSHeroBody* Body = KitMutableBody();
+	if (!Body || !Hook)
+	{
+		return false;
+	}
+	Body->AddHurtHook(Hook, Order);
+	return true;
+}
+
+void UBSRosterKitComponent::RemoveHurtHook(IBSHeroHurtHook* Hook)
+{
+	if (FBSHeroBody* Body = KitMutableBody())
+	{
+		Body->RemoveHurtHook(Hook);
+	}
+}
+
+void UBSRosterKitComponent::SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds)
+{
+	if (FBSHeroBody* Body = KitMutableBody())
+	{
+		Body->SurviveLethalHit(HealthLeft, InvulnerabilitySeconds);
+	}
 }
 
 void UBSRosterKitComponent::RunOrDefer(TFunction<void()> Change)

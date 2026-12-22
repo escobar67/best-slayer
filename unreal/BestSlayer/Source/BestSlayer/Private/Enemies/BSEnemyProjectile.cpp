@@ -8,8 +8,8 @@
 
 namespace
 {
-	constexpr float StepSeconds = 1.f / BSEnemyRules::TicksPerSecond;
-	constexpr int32 MaxStepsPerFrame = 8;
+	constexpr float ProjectileStepSeconds = 1.f / BSEnemyRules::TicksPerSecond;
+	constexpr int32 ProjectileMaxStepsPerFrame = 8;
 }
 
 ABSEnemyProjectile::ABSEnemyProjectile()
@@ -59,13 +59,13 @@ void ABSEnemyProjectile::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	StepAccumulator += DeltaSeconds;
 	int32 Steps = 0;
-	while (!bPopped && StepAccumulator >= StepSeconds && Steps < MaxStepsPerFrame)
+	while (!bPopped && StepAccumulator >= ProjectileStepSeconds && Steps < ProjectileMaxStepsPerFrame)
 	{
-		StepAccumulator -= StepSeconds;
-		StepOrb(StepSeconds);
+		StepAccumulator -= ProjectileStepSeconds;
+		StepOrb(ProjectileStepSeconds);
 		++Steps;
 	}
-	if (Steps == MaxStepsPerFrame)
+	if (Steps == ProjectileMaxStepsPerFrame)
 	{
 		StepAccumulator = 0.f;
 	}

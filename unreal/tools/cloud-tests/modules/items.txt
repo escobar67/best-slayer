@@ -3,6 +3,9 @@
 # portefeuille). Références BSItemsGodotGolden.h : sorties du vrai Godot 4.7.2, script items.golden.gd.
 Private/Hero/Common/BSFlatJson.cpp
 Private/Hero/Common/BSHeroStats.cpp
+Private/Hero/Common/BSHeroBody.cpp
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSDashModel.cpp
 Private/Progression/BSGameRng.cpp
 Private/Progression/BSItemCatalog.cpp
 Private/Progression/BSWallet.cpp

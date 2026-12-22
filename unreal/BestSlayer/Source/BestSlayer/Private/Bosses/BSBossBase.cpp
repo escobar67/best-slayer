@@ -16,8 +16,8 @@
 
 namespace
 {
-	constexpr float StepSeconds = 1.f / BSBossRules::TicksPerSecond;
-	constexpr int32 MaxStepsPerFrame = 8;
+	constexpr float BossBaseStepSeconds = 1.f / BSBossRules::TicksPerSecond;
+	constexpr int32 BossBaseMaxStepsPerFrame = 8;
 	/** La surbrillance est pleine dès le quart de la préparation (set_glow(t × 4) de boss_base.gd) : lecture précoce. */
 	constexpr float GlowRamp = 4.f;
 	/**
@@ -26,7 +26,7 @@ namespace
 	 */
 	constexpr float ShockwaveKnockbackMS = 9.f;
 
-	FVector Flat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
+	FVector BossBaseFlat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
 }
 
 ABSBossBase::ABSBossBase()
@@ -98,13 +98,13 @@ void ABSBossBase::Tick(float DeltaSeconds)
 	}
 	StepAccumulator += DeltaSeconds;
 	int32 Steps = 0;
-	while (StepAccumulator >= StepSeconds && Steps < MaxStepsPerFrame)
+	while (StepAccumulator >= BossBaseStepSeconds && Steps < BossBaseMaxStepsPerFrame)
 	{
-		StepAccumulator -= StepSeconds;
-		StepBoss(StepSeconds);
+		StepAccumulator -= BossBaseStepSeconds;
+		StepBoss(BossBaseStepSeconds);
 		++Steps;
 	}
-	if (Steps == MaxStepsPerFrame)
+	if (Steps == BossBaseMaxStepsPerFrame)
 	{
 		StepAccumulator = 0.f;
 	}
@@ -266,7 +266,7 @@ void ABSBossBase::StepBoss(float Dt)
 	case EBSBossState::Dead:
 		return;
 	}
-	DesiredVelocity = Flat(Desired);
+	DesiredVelocity = BossBaseFlat(Desired);
 	bStepHeroesValid = false;
 }
 
@@ -489,7 +489,7 @@ void ABSBossBase::UpdatePhasePush(float Dt)
 	const float Speed = BSUnits::Meters(Common.PhaseChange.FindRef(TEXT("push_speed")));
 	for (AActor* Hero : LivingHeroes())
 	{
-		const FVector Away = Flat(Hero->GetActorLocation() - GetActorLocation());
+		const FVector Away = BossBaseFlat(Hero->GetActorLocation() - GetActorLocation());
 		const float D = Away.Size();
 		if (D <= Radius && D > 1.f)
 		{
@@ -586,12 +586,12 @@ bool ABSBossBase::HasTarget() const
 
 FVector ABSBossBase::TargetOffset() const
 {
-	return HasTarget() ? Flat(Target->GetActorLocation() - GetActorLocation()) : FVector::ZeroVector;
+	return HasTarget() ? BossBaseFlat(Target->GetActorLocation() - GetActorLocation()) : FVector::ZeroVector;
 }
 
 void ABSBossBase::Face(const FVector& Dir, float Dt)
 {
-	const FVector D = Flat(Dir);
+	const FVector D = BossBaseFlat(Dir);
 	if (D.SizeSquared() < 1.f)
 	{
 		return;
@@ -604,7 +604,7 @@ void ABSBossBase::Face(const FVector& Dir, float Dt)
 
 FVector ABSBossBase::Forward() const
 {
-	return Flat(GetActorForwardVector()).GetSafeNormal();
+	return BossBaseFlat(GetActorForwardVector()).GetSafeNormal();
 }
 
 FVector ABSBossBase::FeetLocation() const
@@ -752,7 +752,7 @@ int32 ABSBossBase::AddZone(EBSBossZoneShape Shape, const FVector& Center, const 
 	Z.EdgeSeed = static_cast<int32>(HashCombine(GetTypeHash(Z.Id), GetTypeHash(AISeed))); // hors du flux de jeu
 	Z.Shape = Shape;
 	Z.Center = FVector(Center.X, Center.Y, FeetLocation().Z);
-	Z.Direction = Flat(Dir).GetSafeNormal();
+	Z.Direction = BossBaseFlat(Dir).GetSafeNormal();
 	Z.SizeA = SizeA;
 	Z.SizeB = SizeB;
 	Z.Color = Color;

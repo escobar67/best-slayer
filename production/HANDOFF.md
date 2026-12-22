@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-22 (Claude, fil « Porter le boss Astrarique vers Unreal ») : **boss Astrarique porté en C++ Unreal**
+  (`design/gdd/boss-scriptes.md`), dans `Bosses/Astrarique/` seulement : garde ×0,1, Orbites, Pendule, Alignement (son
+  laser), Cadran, coque, effets et sons. 14 tests `BestSlayer.Bosses.Astrarique`, 173/173 au cloud. **Jamais compilé
+  sur PC ni vu à l'écran.** À brancher hors du dossier : `astrarique` dans `FBSGameDataLoader::SliceBosses()`, modèle
+  dans `presentation.json`, `UBSDangerZoneDecals`, choix du boss dans `BSGameMode`, secousses (`OnShake`), HUD de garde.
+  L'œuf et `laser_lock.gd` sont au Crapaud, déjà portés. Reproduire : `bash unreal/tools/cloud-tests/run.sh astrarique`.
+- 2026-12-22 (Claude, fil « Porter les élites et vagues complètes vers Unreal ») : **vagues complètes et Élites en C++
+  Unreal** (branche `claude/project-thread-bawizb`, PR brouillon vers `claude/project-thread-4xk2a2`). `Waves/BSWave{Tables,
+  Compose,Schedule,Placer,Portals,Flow}` = logique pure (difficultés, vagues spéciales, portes, portails, Faille, embuscades,
+  boss, coop, reprise) ; `Waves/BSWaveWorld` = apparition dans le monde ; `Enemies/Elites/` = 4 Élites, affixes et zones.
+  Consommé par le directeur du fil Match (`FBSWaveFlow::Step` → événements), pas de second directeur. Tests :
+  `bash unreal/tools/cloud-tests/run.sh vagues_elites` (24, dont 7 comparés à des sorties du vrai jeu Godot, régénérables par
+  `modules/vagues_elites.golden.gd`). Code moteur contrôlé avec les faux en-têtes du fil Demain-9 seulement : **attend le PC**
+  (compilation MSVC, taille et étiquette des Élites, zones au sol). Reste : fissureur, soigneur, volant ; liseré d'Élite ;
+  ciblage par menace en coop.
 - 2026-12-20 (Claude, même fil, 2e retour) : **portes aussi à l'intérieur de l'arène** (« un peu partout », pas
   seulement au bord). 5 à 8 points de porte intérieurs par carte (Cour 8, Radôme 6, Fonderie 5), choisis par
   `tools/qa/probe_gate_points.gd` (sol libre, hors îlots, socles et départ du héros). Tirage (`WaveGates.pick`) : pas à
@@ -4740,11 +4755,12 @@
 - Tests : `bash unreal/tools/cloud-tests/run.sh animation`, puis `run.sh` complet.
 - Garde brisée du héros (`hit_heavy`, recul ≥ 12 m/s) : `Knockback` ajouté à `FBSHurtResult` et `FBSHeroHurtInfo` (combat, ajout pur accordé par le fil d'orchestration).
 - Reste (sous AAA) : signaux sonores des boss calculés, non joués ; charge, lame montante, compétence, ultime (pas d'événement côté combat Unreal) ; pose des ennemis écrasée pendant le retour après gel (`UpdateFrozen`) ; armement de la percée = celui du combo (à vérifier) ; arrivée et lueur des boss, agonie des ennemis.
+
 ## 2026-12-22 — Unreal : Sévère et socle commun des héros (branche claude/project-thread-kamcbt → claude/project-thread-4xk2a2, PR brouillon)
 
 - Fait : kit complet de Sévère en logique pure 60 Hz (`Hero/Severe/BSSevereConfig`, `BSSevereCrescents`, `BSSevereKit`), composant moteur `UBSSevereKitComponent` et personnage `ABSSevereCharacter`. Valeurs lues dans `assets/data/*.json`. Clips et événements déclarés (`OnSevereEvent`), rien dans Presentation/ ni Animation/.
 - Socle `Hero/Common/` : `BSHeroBody`, `BSHeroWorld`, `BSKitBolts`, et `UBSRosterKitComponent` (monde réel, 60 Hz, impacts, gel, secousse) réutilisable par Demain-9 et Brèche.
-- Tests : `bash unreal/tools/cloud-tests/run.sh severe` (32), tout : 187/187. Code moteur vérifié en syntaxe avec des en-têtes factices, NON compilé par UHT/MSVC : compilation PC à faire.
+- Tests : `bash unreal/tools/cloud-tests/run.sh severe` (32), tout : 192/192. Code moteur vérifié en syntaxe avec des en-têtes factices, NON compilé par UHT/MSVC : compilation PC à faire.
 - Écart à connaître (identique dans Godot) : les croissants ratent une cible immobile droit devant entre 2,4 et 5,2 m environ. Choix de design à trancher par Juan David.
 - Reste : caméra, entrées et modèle 3D, choix du héros, VFX et sons, objets génériques, PvP et réseau.
 - Relecture AAA (agent neuf) : 7,5/10, puis 8,7/10 après corrections. Reste sous AAA : aucune preuve en moteur (jouer contre un mur, à 30, 60 et 144 images/s) ; tests Unreal écrits mais pas lancés (`BestSlayer.Severe.World.*`).
@@ -4761,9 +4777,9 @@
 ## 2026-12-22 — Unreal : Brèche (branche claude/project-thread-r54s04 → claude/project-thread-4xk2a2, PR brouillon)
 
 - Fait : kit complet en logique pure (`unreal/.../Hero/Breche/BSBrecheKit.*`, `BSBrecheConfig.*`) : combo des remparts et convergence, garde / parade / riposte, bélier et onde, Mur d'acier et Poussée, bond, chute et faille en ligne, Citadelle, Bastion, augments et objets de stats. Moteur : `UBSBrecheComponent` (60 Hz fixes, collisions, gel, secousse, événements Blueprint) et `ABSBrecheCharacter`. Valeurs lues dans `assets/data/`.
-- Tests : `bash unreal/tools/cloud-tests/run.sh breche` → 30/30. Six tests en vrai monde (`BestSlayer.Breche.World.*`) à lancer sur PC. Code moteur jamais compilé avec UHT / MSVC.
+- Tests : `bash unreal/tools/cloud-tests/run.sh breche` → 31/31. Six tests en vrai monde (`BestSlayer.Breche.World.*`) à lancer sur PC. Code moteur jamais compilé avec UHT / MSVC.
 - Écarts avec Godot : critique tiré par le composant ; le Bastion détruit l'orbe (`Destroy` + événement) faute de fonction publique ; les œufs du Crapaud bloquent le corps du héros (réglage de l'œuf). Constantes codées en dur dans le GDScript gardées dans `BSBrecheConst`.
-- Bug Godot reproduit : les remparts n'abîment pas les cubes du Grand Recycleur (`_clear_to_enemy` bute sur le cube visé). À trancher.
+- Écart voulu (choix de Juan David, 2026-12-22) : les remparts abîment les cubes du Grand Recycleur. Dans Godot, `_clear_to_enemy` bute sur le cube visé ; non corrigé côté Godot.
 - Non porté : PvP, réseau, objets génériques à effet (Dague Phase, Second souffle, Gant de Surcharge, Finisher Explosif, `bulwark_pulse`), pose des boucliers à l'entrée et à la mort.
 - Reste : choix du héros, entrées, caméra, modèle, animations, VFX et sons à brancher sur les événements.
 
@@ -4776,3 +4792,45 @@
 - Écart voulu : une carte de kit déjà possédée ne promet plus l'Éveil (Godot l'annonce à tort).
 - Relecture par un agent neuf : 8,3/10 avant corrections (reprise de partie, contrat du Gant, repères visuels et secousses, retours de prise : corrigés). Reste : 4 reculs, anneaux, secousses et 5 couleurs repris de constantes Godot, à déplacer dans `special_params` (clés `knockback`, `ring`, `shake`, `color` déjà lues).
 - PvP et réseau exclus.
+## 2026-12-22 — Unreal : contrôle du code moteur sans le PC (branche claude/project-thread-msfbyd, PR 474)
+
+- `bash unreal/tools/cloud-tests/check-engine.sh [Source/BestSlayer]` relit tous les .cpp moteur avec clang et g++ contre de
+  faux en-têtes Unreal : syntaxe, types, masquages (C4456 à C4459, membres hérités compris), règles d'UHT, `AddDynamic`,
+  noms en double entre .cpp. `--selftest` : 18 fautes connues, toutes attrapées.
+- Étalonné sur `65860962` (dernier vert PC) : 0 erreur. Lot du matin à `0e5d9afd` : 111 .cpp, 0 erreur, 23 alertes.
+- Ne prouve ni les vraies signatures d'Unreal, ni l'édition de liens, ni l'exécution : `engine-shim/README.md` et
+  `engine-shim/API-SUPPOSEES.md` (première section = noms jamais confirmés par MSVC, à regarder d'abord si le PC est rouge).
+## 2026-12-22 — Unreal : objets et forge (branche claude/project-thread-g8knib → claude/project-thread-4xk2a2)
+
+- Fait, logique pure sans moteur (`unreal/.../Items/`, design : `design/gdd/`, référence `src/gameplay/items/` et `run_forge.gd`) : table des stats, budget, Uniques (`FBSUniqueGenerator`), transformations et Éveils, renforts, inventaire du héros, forge d'arme (voies, mutations, renforts, suspension), 24 effets de comportement (`FBSItemEffects`). Tout se charge par `FBSItemsData::Load`.
+- S'appuie sur `Progression/` (branche 69o28a) : à fusionner AVANT cette branche.
+- Tests : `bash unreal/tools/cloud-tests/run.sh items`. Références produites par le vrai Godot 4.7.2 (`modules/items.golden.gd`) : 166 Uniques, 90 budgets, renforts, prix, forge des 4 héros.
+- Coup reçu : `FBSItemHurtHook` (Items/) se branche par `AddHurtHook` (PR 476, à fusionner avant), testé avec le vrai `FBSHeroBody`.
+- Avec `Progression/` : à `OnItemTaken`, appeler `FBSHeroInventory::Add(Item, Stats, true)`, car les stats de l'objet sont déjà posées.
+- Attend le PC : aucune compilation MSVC. Restent à brancher : OnAttackHits, OnFinisher, OnSkillUsed, OnDashStart/End, OnKill, OnHitDealt.
+- Écart voulu : une carte de kit déjà possédée ne promet plus l'Éveil (Godot l'annonce à tort).
+- Relecture par un agent neuf : 8,3/10 avant corrections (reprise de partie, contrat du Gant, repères visuels et secousses, retours de prise : corrigés). Reste : 4 reculs, anneaux, secousses et 5 couleurs repris de constantes Godot, à déplacer dans `special_params` (clés `knockback`, `ring`, `shake`, `color` déjà lues).
+
+## 2026-12-22 — Unreal : cartes, stats, butin et mutateurs (branche claude/project-thread-69o28a → claude/project-thread-4xk2a2)
+
+- Fait (`unreal/.../Progression/`, référence `src/gameplay/{progression,economy,items,stats,mutators}` et `match_server.gd`) : hasard à graine identique à Godot, catalogue, offres (affinités, augments de kit, malchance, relances), XP et partage, portefeuille, tables de butin, mutateurs, progression par joueur (`FBSRunProgression`), étal du marchand. Moteur : `UBSProgressionSubsystem` (partie, offres vers l'écran des cartes) et `ABSGroundPickup` (gemmes, or, matériaux).
+- ÉTEINT par défaut. Essai : console `bs.Progression 1` avant ou pendant la partie ; branchement définitif en un appel, `StartSlice(Graine, Héros, « fantassin »)`.
+- À fusionner AVANT les objets et la forge (g8knib), qui s'appuient dessus.
+- Tests : `bash unreal/tools/cloud-tests/run.sh progression`. Références produites par le vrai Godot 4.7.2 (`modules/progression.golden.gd`) : 16 parties de 24 offres, butin, mutateurs, hasard.
+- Attend le PC : aucune compilation MSVC, rien n'a été vu en jeu (butin : corps opaque BasicShapeMaterial + facettes M_Orb, à juger sur capture).
+- Manque chez les voisins : le combat du Fantassin ne lit pas de stats par nom, donc les cartes n'y changent encore rien (`StatsOf(1)` les donne) ; le HUD n'affiche ni niveau, ni XP, ni or ; l'écran des cartes n'a ni bouton de relance (`RerollShownOffer`) ni « avant → après » (`PreviewShownCard`) ; les Uniques attendent `Run->MakeUnique` branché sur Items/.
+- Écarts voulus : sans héros debout, une gemme attend au lieu d'être perdue ; grosses gemmes d'XP cyan pâle et non roses (confusion avec l'épique) ; `StartSlice` tire le mutateur mais ne l'applique pas (ni effet sur les ennemis ni bannière dans la mini-version).
+- « Niveaux en réserve » écrit mais éteint (`bHoldLevelOffers`, `OpenPending`, `PendingCount`) : il faut une touche et un repère au HUD. D'ici là, chaque niveau met en pause.
+- Relecture par un agent neuf : 5,5/10 avant corrections (règles ≈ 8,5, expérience jouable ≈ 4). Corrigés : bonus restant après une relance, butin figé en fin de partie, silhouette et couleurs du butin, son de prise d'une carte, vagues écoutables hors mini-version. Reste : effets visuels de niveau et de prise de carte (Vfx/), plus les manques ci-dessus.
+- PvP et réseau exclus.
+
+## 2026-12-22 — Unreal : Sévère et socle commun des héros (branche claude/project-thread-kamcbt → claude/project-thread-4xk2a2, PR brouillon)
+
+- Fait : kit complet de Sévère en logique pure 60 Hz (`Hero/Severe/BSSevereConfig`, `BSSevereCrescents`, `BSSevereKit`), composant moteur `UBSSevereKitComponent` et personnage `ABSSevereCharacter`. Valeurs lues dans `assets/data/*.json`. Clips et événements déclarés (`OnSevereEvent`), rien dans Presentation/ ni Animation/.
+- Socle `Hero/Common/` : `BSHeroBody`, `BSHeroWorld`, `BSKitBolts`, et `UBSRosterKitComponent` (monde réel, 60 Hz, impacts, gel, secousse) réutilisable par Demain-9 et Brèche.
+- Tests : `bash unreal/tools/cloud-tests/run.sh severe` (32), tout : 192/192. Code moteur vérifié en syntaxe avec des en-têtes factices, NON compilé par UHT/MSVC : compilation PC à faire.
+- Écart à connaître (identique dans Godot) : les croissants ratent une cible immobile droit devant entre 2,4 et 5,2 m environ. Choix de design à trancher par Juan David.
+- Reste : caméra, entrées et modèle 3D, choix du héros, VFX et sons, objets génériques, PvP et réseau.
+- Relecture AAA (agent neuf) : 7,5/10, puis 8,7/10 après corrections. Reste sous AAA : aucune preuve en moteur (jouer contre un mur, à 30, 60 et 144 images/s) ; tests Unreal écrits mais pas lancés (`BestSlayer.Severe.World.*`).
+- Pour qui branche la suite : `RespawnHero(position, invulnérabilité, part de PV)`, `GetHoverHeightCm()` à appliquer au maillage, `OnHeroHurtBP` porte aussi les sons « hurt » et « esquive_lue ».
+- Coups reçus, point d'accroche générique (`Hero/Common/BSHeroHurtHooks.h`, `IBSHeroHurtHook`) pour objets, cartes et augments : `ModifyHeroHurt`, `PreventHeroDeath`, `OnHeroHurt`, branché par `AddHurtHook`. Sans effet quand rien n'est branché. Le Fantassin peut réutiliser `FBSHeroHurtHooks::Resolve`. Signaux `OnHeroHitAbsorbedBP` et `OnHeroDeathPreventedBP` : aucun abonné pour l'instant (son et HUD filtrent `Taken > 0`). Relecture : 6,5 puis 8/10. Non compilé avec MSVC.

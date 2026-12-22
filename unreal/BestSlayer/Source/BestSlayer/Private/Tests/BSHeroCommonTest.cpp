@@ -42,6 +42,90 @@ namespace BSHeroCommonTestUtil
 		return F;
 	}
 
+	/** Modificateur de coup reçu réglable, qui note l'ordre des appels. */
+	struct FTestHurtHook : public IBSHeroHurtHook
+	{
+		FBSHeroBody* Body = nullptr;
+		TArray<int32>* Calls = nullptr;
+		int32 Id = 0;
+		float Shield = 0.f;
+		float Mult = 1.f;
+		bool bSave = false;
+		bool bSkipSurviveCall = false;
+		float HealOnHurt = 0.f;
+		/** Retiré du héros dès le premier appel. */
+		IBSHeroHurtHook* RemoveOnModify = nullptr;
+		/** Riposte immédiate d'un ennemi à un renvoi de dégâts. */
+		float NestedDamage = 0.f;
+		/** Même riposte, mais dès ModifyHeroHurt. */
+		float NestedOnModify = 0.f;
+		int32 Modified = 0;
+		int32 Saves = 0;
+		int32 Hurts = 0;
+		FBSHeroHurtView Last;
+		FBSHeroHurtResult Nested;
+
+		virtual float ModifyHeroHurt(const FBSHeroHurtView& Hurt) override
+		{
+			++Modified;
+			if (Calls)
+			{
+				Calls->Add(Id);
+			}
+			if (RemoveOnModify)
+			{
+				Body->RemoveHurtHook(RemoveOnModify);
+			}
+			if (NestedOnModify > 0.f)
+			{
+				const float Damage = NestedOnModify;
+				NestedOnModify = 0.f;
+				Nested = Body->ReceiveHit(Hit(Damage), FBSHeroHitContext());
+			}
+			const float Absorbed = FMath::Min(Shield, Hurt.Damage);
+			Shield -= Absorbed;
+			return (Hurt.Damage - Absorbed) * Mult;
+		}
+		virtual bool PreventHeroDeath(const FBSHeroHurtView& Hurt) override
+		{
+			Last = Hurt;
+			if (!bSave)
+			{
+				return false;
+			}
+			++Saves;
+			bSave = false;
+			if (!bSkipSurviveCall)
+			{
+				Body->SurviveLethalHit(1.f, 1.5f);
+			}
+			return true;
+		}
+		virtual void OnHeroHurt(const FBSHeroHurtView& Hurt) override
+		{
+			++Hurts;
+			Last = Hurt;
+			if (HealOnHurt > 0.f)
+			{
+				Body->Heal(HealOnHurt);
+			}
+			if (NestedDamage > 0.f)
+			{
+				const float Damage = NestedDamage;
+				NestedDamage = 0.f;
+				Nested = Body->ReceiveHit(Hit(Damage), FBSHeroHitContext());
+			}
+		}
+	};
+
+	/** Corps sans armure, 100 PV : un coup de N retire N. */
+	inline void SetupBare(FBSHeroBody& B)
+	{
+		B.Configure(FBSHeroBodyConfig::FromCombatConfig(BSCombatTestUtil::FantassinConfig()));
+		B.SetArmor(0.f);
+		B.SetMaxHealth(100.f, true);
+	}
+
 	/** Un corps de héros commun qui suit pas à pas le Fantassin de test (mêmes réglages, mêmes ticks). */
 	struct FTwin
 	{
@@ -268,6 +352,7 @@ BS_TEST(FBSHeroCommonBodyMatchesFantassinTest, "BestSlayer.HeroCommon.Body.Match
 				BS_EXPECT_SAME(A, B, T.Fantassin.Combat, T.Body);
 				// Recul du tick suivant : même vitesse horizontale et même bond
 				T.Step();
+				BS_NEAR("Recul transmis", B.Knockback, A.Knockback, 1e-5);
 				if (A.bStaggered)
 				{
 					BS_TRUE("Z imposée au tick du recul", T.bBodyOverrideZ);
@@ -431,6 +516,318 @@ BS_TEST(FBSHeroCommonChainAndSettersTest, "BestSlayer.HeroCommon.Body.ArmorHealt
 	BS_NEAR("PV gardés en proportion (80 % de 160)", B.GetHealth(), 128.0, 1e-4);
 	B.SetMaxHealth(100.f, false);
 	BS_NEAR("PV bornés au nouveau maximum", B.GetHealth(), 100.0, 1e-4);
+	BS_PASS;
+}
+
+// --- Modificateurs de coup reçu (IBSHeroHurtHook) -------------------------------------------------------------------
+
+BS_TEST(FBSHeroCommonHurtHookNeutralTest, "BestSlayer.HeroCommon.HurtHooks.NeutralHookChangesNothing")
+{
+	using namespace BSHeroCommonTestUtil;
+	// Les mêmes coups sur un corps nu et sur un corps avec un modificateur neutre : mêmes résultats, armure comprise
+	FBSHeroBody Plain;
+	FBSHeroBody Hooked;
+	Plain.Configure(FBSHeroBodyConfig::FromCombatConfig(BSCombatTestUtil::FantassinConfig()));
+	Hooked.Configure(Plain.GetConfig());
+	FTestHurtHook Neutral;
+	Neutral.Body = &Hooked;
+	Hooked.AddHurtHook(&Neutral);
+	int32 Landed = 0;
+	for (int32 i = 0; i < 12; ++i)
+	{
+		FBSHeroHitContext Ctx;
+		Ctx.bAttacking = i % 3 == 0;
+		Ctx.bAbsorbNoReaction = i % 4 == 1;
+		const FBSHeroIncomingHit H = Hit(9.f + 3.f * i, i % 2 == 0, true, i % 5 == 4);
+		const FBSHeroHurtResult A = Plain.ReceiveHit(H, Ctx);
+		const FBSHeroHurtResult B = Hooked.ReceiveHit(H, Ctx);
+		Landed += A.bLanded ? 1 : 0;
+		BS_EQ("Taken", B.Taken, A.Taken);
+		BS_NEAR("Damage", B.Damage, A.Damage, 0.0);
+		BS_NEAR("Damage = Taken sans modificateur", A.Damage, A.Taken, 0.0);
+		BS_TRUE("Réaction", B.bLanded == A.bLanded && B.bStaggered == A.bStaggered && B.bKeptAttack == A.bKeptAttack
+			&& B.bAbsorbed == A.bAbsorbed && B.bSoft == A.bSoft && B.bDied == A.bDied && B.bEvaded == A.bEvaded);
+		BS_TRUE("Ressenti", B.HitstopMs == A.HitstopMs && B.Trauma == A.Trauma && B.Knockback == A.Knockback);
+		BS_NEAR("PV", Hooked.GetHealth(), Plain.GetHealth(), 0.0);
+		BS_EQ("Invulnérabilité", Hooked.HurtIframesLeft(), Plain.HurtIframesLeft());
+		bool bZ = false;
+		for (int32 t = 0; t < 40; ++t)
+		{
+			Plain.BeginTick(FVector(0, 0, 0), true, bZ);
+			Hooked.BeginTick(FVector(0, 0, 0), true, bZ);
+		}
+	}
+	BS_TRUE("La série va jusqu'à la mort", Plain.IsDead() && Hooked.IsDead());
+	BS_EQ("Un appel par coup porté, aucun après la mort", Neutral.Modified, Landed);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroCommonHurtHookModifyTest, "BestSlayer.HeroCommon.HurtHooks.ShieldAndFractionBeforeHealth")
+{
+	using namespace BSHeroCommonTestUtil;
+	FBSHeroBody B;
+	SetupBare(B);
+	FTestHurtHook Ward;
+	Ward.Body = &B;
+	Ward.Shield = 30.f;
+	B.AddHurtHook(&Ward);
+	// Tout absorbé : aucun PV perdu, mais le coup réagit quand même, comme dans Godot
+	const FBSHeroHurtResult Full = B.ReceiveHit(Hit(20.f), FBSHeroHitContext());
+	BS_EQ("Rien de retiré", Full.Taken, 0);
+	BS_EQ("L'ennemi voit un coup qui touche", Full.AfterArmor, 20);
+	BS_TRUE("Le coup a porté", Full.bLanded && Full.bStaggered);
+	BS_NEAR("PV intacts", B.GetHealth(), 100.0, 0.0);
+	BS_TRUE("Invulnérabilité courte donnée", B.IsInvulnerable());
+	BS_EQ("Après coup appelé même à 0", Ward.Hurts, 1);
+
+	B.Reset();
+	// Reste 10 de bouclier, puis un quart du reste : (20 − 10) × 0,25 = 2,5
+	Ward.Mult = 0.25f;
+	FBSHeroIncomingHit H = Hit(20.f);
+	H.SourceId = 7;
+	H.bFromProjectile = true;
+	FBSHeroHitContext Ctx;
+	Ctx.IncomingMult = 1.f;
+	const FBSHeroHurtResult Part = B.ReceiveHit(H, Ctx);
+	BS_NEAR("Dégâts fractionnaires", Part.Damage, 2.5, 1e-5);
+	BS_EQ("Affiché arrondi au supérieur", Part.Taken, 3);
+	BS_NEAR("PV", B.GetHealth(), 97.5, 1e-5);
+	BS_TRUE("Source transmise", Ward.Last.SourceId == 7 && Ward.Last.bFromProjectile && !Ward.Last.bSoft);
+	BS_NEAR("PV avant", Ward.Last.HealthBefore, 100.0, 1e-5);
+	BS_NEAR("PV après", Ward.Last.HealthAfter, 97.5, 1e-5);
+	BS_EQ("Entier après armure", Ward.Last.AfterArmor, 20);
+
+	// Base brute : avant le multiplicateur et l'armure (épines, garde de Brèche)
+	B.Reset();
+	B.SetArmor(50.f);
+	Ctx.IncomingMult = 0.5f;
+	B.ReceiveHit(Hit(40.f), Ctx);
+	BS_NEAR("Dégâts bruts", Ward.Last.RawDamage, 40.0, 1e-5);
+	BS_TRUE("Armure et multiplicateur comptés avant", Ward.Last.AfterArmor < 20);
+
+	// Jamais négatif : un modificateur ne soigne pas par ce chemin
+	B.Reset();
+	Ward.Mult = -3.f;
+	BS_NEAR("Borné à 0", B.ReceiveHit(Hit(40.f), FBSHeroHitContext()).Damage, 0.0, 0.0);
+	BS_NEAR("PV inchangés", B.GetHealth(), 100.0, 0.0);
+
+	// Esquivé : aucune étape
+	const int32 Before = Ward.Modified;
+	BS_TRUE("Esquivé", B.ReceiveHit(Hit(40.f), FBSHeroHitContext()).bEvaded);
+	BS_EQ("Aucun appel sur une esquive", Ward.Modified, Before);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroCommonHurtHookSaveTest, "BestSlayer.HeroCommon.HurtHooks.LethalHitCanBePrevented")
+{
+	using namespace BSHeroCommonTestUtil;
+	FBSHeroBody B;
+	SetupBare(B);
+	FTestHurtHook Cape;
+	Cape.Body = &B;
+	Cape.bSave = true;
+	B.AddHurtHook(&Cape);
+	B.ReceiveHit(Hit(99.f, true, true, true), FBSHeroHitContext());
+	BS_EQ("Pas mortel : pas consulté", Cape.Saves, 0);
+	BS_NEAR("Reste 1 PV", B.GetHealth(), 1.0, 0.0);
+	B.Reset();
+	Cape.Hurts = 0;
+	FBSHeroHitContext Ctx;
+	Ctx.bAttacking = true;
+	const FBSHeroHurtResult R = B.ReceiveHit(Hit(100.f), Ctx);
+	BS_TRUE("Mort annulée", R.bDeathPrevented && !R.bDied && !B.IsDead());
+	BS_NEAR("Un PV", B.GetHealth(), 1.0, 0.0);
+	BS_EQ("1,5 s d'invulnérabilité", B.HurtIframesLeft(), 90);
+	BS_FALSE("Aucune réaction", R.bStaggered || R.bCancelledAttack || B.IsStaggered() || R.HitstopMs > 0);
+	BS_EQ("Pas d'épines sur le coup annulé", Cape.Hurts, 0);
+	BS_NEAR("La jauge compte le coup entier", R.Damage, 100.0, 0.0);
+	bool bZ = false;
+	B.BeginTick(FVector(0, 0, 0), true, bZ);
+	BS_FALSE("Aucun recul au tick suivant", bZ);
+
+	// La cape a servi : le coup suivant tue, et l'étape d'après coup le voit
+	B.Reset();
+	const FBSHeroHurtResult Dead = B.ReceiveHit(Hit(150.f), Ctx);
+	BS_TRUE("Mort", Dead.bDied && Dead.bLanded && !Dead.bDeathPrevented && B.IsDead());
+	BS_EQ("Après coup appelé sur un coup mortel", Cape.Hurts, 1);
+	BS_NEAR("PV après", Cape.Last.HealthAfter, 0.0, 0.0);
+	BS_FALSE("Mort : plus aucun appel", B.ReceiveHit(Hit(10.f), Ctx).bLanded);
+	B.SurviveLethalHit(50.f, 1.f);
+	BS_TRUE("Survivre ne relève pas un mort", B.IsDead());
+
+	// Oubli de SurviveLethalHit : 1 PV quand même
+	B.Reset();
+	Cape.bSave = true;
+	Cape.bSkipSurviveCall = true;
+	BS_TRUE("Mort annulée sans l'appel", B.ReceiveHit(Hit(100.f), Ctx).bDeathPrevented);
+	BS_NEAR("Un PV par défaut", B.GetHealth(), 1.0, 0.0);
+
+	// Bouclier avant la cape : le coup absorbé n'est plus mortel, la cape reste prête
+	B.Reset();
+	Cape.bSave = true;
+	Cape.Saves = 0;
+	Cape.Shield = 10.f;
+	BS_FALSE("Coup absorbé en partie", B.ReceiveHit(Hit(105.f), Ctx).bDeathPrevented);
+	BS_EQ("Cape gardée", Cape.Saves, 0);
+	BS_NEAR("Reste 5 PV", B.GetHealth(), 5.0, 1e-5);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroCommonHurtHookOrderTest, "BestSlayer.HeroCommon.HurtHooks.OrderRemovalAndRespawn")
+{
+	using namespace BSHeroCommonTestUtil;
+	FBSHeroBody B;
+	SetupBare(B);
+	TArray<int32> Calls;
+	FTestHurtHook A;
+	FTestHurtHook C;
+	FTestHurtHook D;
+	A.Id = 1;
+	C.Id = 2;
+	D.Id = 3;
+	for (FTestHurtHook* Hook : {&A, &C, &D})
+	{
+		Hook->Body = &B;
+		Hook->Calls = &Calls;
+	}
+	B.AddHurtHook(&A, 10);
+	B.AddHurtHook(&C, 0);
+	B.AddHurtHook(&D, 10);
+	B.AddHurtHook(&D, -5);      // doublon ignoré
+	B.AddHurtHook(nullptr);     // ignoré
+	B.ReceiveHit(Hit(10.f), FBSHeroHitContext());
+	BS_EQ("Trois appels", Calls.Num(), 3);
+	BS_TRUE("Ordre croissant, puis ordre d'ajout", Calls[0] == 2 && Calls[1] == 1 && Calls[2] == 3);
+
+	// Retiré par un autre pendant le coup : plus jamais appelé (il peut être détruit)
+	B.Reset();
+	Calls.Reset();
+	C.RemoveOnModify = &A;
+	const int32 HurtsBefore = A.Hurts;
+	B.ReceiveHit(Hit(10.f), FBSHeroHitContext());
+	BS_TRUE("A sauté dès cette étape", Calls.Num() == 2 && Calls[0] == 2 && Calls[1] == 3);
+	BS_EQ("Et aux étapes suivantes", A.Hurts, HurtsBefore);
+
+	// Une réapparition garde les modificateurs
+	B.Revive(0.f);
+	Calls.Reset();
+	B.ReceiveHit(Hit(10.f), FBSHeroHitContext());
+	BS_EQ("Toujours branchés", Calls.Num(), 2);
+	B.RemoveHurtHook(&C);
+	B.RemoveHurtHook(&D);
+	B.Reset();
+	Calls.Reset();
+	BS_EQ("Tous retirés : coup normal", B.ReceiveHit(Hit(10.f), FBSHeroHitContext()).Taken, 10);
+	BS_EQ("Aucun appel", Calls.Num(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroCommonHurtHookFantassinTest, "BestSlayer.HeroCommon.HurtHooks.FantassinFollowsTheSameRules")
+{
+	using namespace BSHeroCommonTestUtil;
+	FBSCombatConfig C = BSCombatTestUtil::FantassinConfig();
+	C.Armor = 0.f;
+	FBSHeroCombat Combat;
+	Combat.Configure(C);
+	// Bouclier puis cape, comme les objets : la cape passe par SurviveLethalHit du combat, pas du corps
+	struct FGuard : public IBSHeroHurtHook
+	{
+		FBSHeroCombat* Owned = nullptr;
+		float Shield = 0.f;
+		bool bCape = false;
+		FBSHeroHurtView Seen;
+		virtual float ModifyHeroHurt(const FBSHeroHurtView& Hurt) override
+		{
+			const float Absorbed = FMath::Min(Shield, Hurt.Damage);
+			Shield -= Absorbed;
+			return Hurt.Damage - Absorbed;
+		}
+		virtual bool PreventHeroDeath(const FBSHeroHurtView&) override
+		{
+			if (!bCape) { return false; }
+			bCape = false;
+			Owned->SurviveLethalHit(1.f, 1.5f);
+			return true;
+		}
+		virtual void OnHeroHurt(const FBSHeroHurtView& Hurt) override { Seen = Hurt; }
+	};
+	FGuard Guard;
+	Guard.Owned = &Combat;
+	Guard.Shield = 50.f;
+	Combat.AddHurtHook(&Guard);
+	const float Full = Combat.GetMaxHealth();
+	FBSHookedHit Hooked;
+	const FBSHurtResult A = Combat.ReceiveHitFrom(AsFantassin(Hit(20.f)), 7, true, &Hooked);
+	BS_TRUE("Tout absorbé : le coup porte et réagit", A.Taken == 0 && Hooked.bLanded && A.bStaggered && A.HitstopMs > 0);
+	BS_EQ("L'ennemi voit les dégâts après l'armure", Hooked.AfterArmor, 20);
+	BS_NEAR("PV intacts", Combat.GetHealth(), Full, 0.0);
+	BS_TRUE("Source transmise", Guard.Seen.SourceId == 7 && Guard.Seen.bFromProjectile);
+
+	Combat.Reset();
+	Guard.Shield = 0.f;
+	Guard.bCape = true;
+	const FBSHurtResult B = Combat.ReceiveHitFrom(AsFantassin(Hit(Full + 100.f)), 7, false, &Hooked);
+	BS_TRUE("Mort annulée, modificateur gardé après Reset", Hooked.bDeathPrevented && !B.bDied && !B.bStaggered && !Combat.IsDead());
+	BS_NEAR("Un PV", Combat.GetHealth(), 1.0, 0.0);
+	BS_EQ("1,5 s d'invulnérabilité", Combat.HurtIframesLeft(), 90);
+
+	Combat.Reset();
+	BS_TRUE("Cape usée : le coup tue", Combat.ReceiveHitFrom(AsFantassin(Hit(Full + 100.f)), 7, false, &Hooked).bDied && Combat.IsDead());
+	Combat.RemoveHurtHook(&Guard);
+	Combat.Reset();
+	const FBSHurtResult D = Combat.ReceiveHit(AsFantassin(Hit(20.f)));
+	BS_EQ("Retiré : coup normal", D.Taken, 20);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroCommonHurtHookNestedTest, "BestSlayer.HeroCommon.HurtHooks.NestedHitAndHealAreSafe")
+{
+	using namespace BSHeroCommonTestUtil;
+	FBSHeroBody B;
+	SetupBare(B);
+	FTestHurtHook Thorns;
+	Thorns.Body = &B;
+	Thorns.NestedDamage = 500.f;
+	B.AddHurtHook(&Thorns);
+	// L'ennemi piqué riposte aussitôt et tue : une seule mort est rendue, par le coup imbriqué
+	const FBSHeroHurtResult Outer = B.ReceiveHit(Hit(10.f), FBSHeroHitContext());
+	BS_TRUE("Mort par la riposte", Thorns.Nested.bDied && B.IsDead());
+	BS_FALSE("Pas de seconde mort ni de réaction sur le premier coup", Outer.bDied || Outer.bStaggered);
+
+	// Second modificateur : pas appelé après une mort imbriquée, et la vue suit les PV réels
+	FTestHurtHook Next;
+	Next.Body = &B;
+	B.AddHurtHook(&Next, 10);
+	B.Reset();
+	Thorns.NestedDamage = 500.f;
+	B.ReceiveHit(Hit(10.f), FBSHeroHitContext());
+	BS_EQ("Appelé par la riposte mortelle seulement, pas par le premier coup", Next.Hurts, 1);
+	BS_NEAR("Vue de la riposte : mort", Next.Last.HealthAfter, 0.0, 0.0);
+
+	// Riposte mortelle évitée : le premier coup ne raccourcit pas la protection et n'étourdit pas
+	B.Reset();
+	Thorns.NestedDamage = 500.f;
+	Next.bSave = true;
+	const FBSHeroHurtResult Saved = B.ReceiveHit(Hit(10.f), FBSHeroHitContext());
+	BS_TRUE("Riposte : mort annulée", Thorns.Nested.bDeathPrevented && !B.IsDead());
+	BS_NEAR("Un PV", B.GetHealth(), 1.0, 0.0);
+	BS_EQ("1,5 s gardées", B.HurtIframesLeft(), 90);
+	BS_FALSE("Pas étourdi", Saved.bStaggered || B.IsStaggered());
+	BS_EQ("Dégâts vus par l'ennemi", Saved.AfterArmor, 10);
+
+	// Riposte mortelle avant même la perte de PV : le premier coup ne compte plus (jauge d'ultime)
+	B.Reset();
+	Thorns.NestedOnModify = 500.f;
+	const FBSHeroHurtResult Cut = B.ReceiveHit(Hit(10.f), FBSHeroHitContext());
+	BS_TRUE("Une seule mort, rendue par la riposte", Thorns.Nested.bDied && !Cut.bDied);
+	BS_NEAR("Aucun dégât compté", Cut.Damage, 0.0, 0.0);
+
+	// Onde vitale : le soin de l'étape d'après coup s'ajoute aux PV restants
+	B.Reset();
+	Thorns.HealOnHurt = 25.f;
+	B.ReceiveHit(Hit(70.f), FBSHeroHitContext());
+	BS_NEAR("100 − 70 + 25", B.GetHealth(), 55.0, 1e-5);
+	BS_NEAR("Le suivant lit les PV du moment", Next.Last.HealthAfter, 55.0, 1e-5);
 	BS_PASS;
 }
 

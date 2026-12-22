@@ -151,6 +151,7 @@ protected:
 	virtual FBSHeroHurtResult KitReceiveHit(const FBSHeroIncomingHit& Hit) override { return Kit.ReceiveHit(Hit); }
 	virtual void KitRespawn(float InvulnerabilitySeconds, float HealthRatio) override;
 	virtual const FBSHeroBody& KitBody() const override { return Kit.GetBody(); }
+	virtual FBSHeroBody* KitMutableBody() override { return &Kit.GetBody(); }
 	virtual float KitBodyYaw() const override { return Kit.BodyYawDeg(); }
 	virtual float KitDamageStat() const override { return Kit.DamageStat(); }
 	virtual float KitCritChance() const override { return Kit.CritChance(); }

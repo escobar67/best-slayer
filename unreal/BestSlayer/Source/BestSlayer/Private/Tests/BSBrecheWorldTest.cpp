@@ -285,6 +285,7 @@ bool FBSBrecheWorldCoverTest::RunTest(const FString& Parameters)
 		W.Hero->Breche->PressSkill();
 		W.Run(40);
 		TestEqual(TEXT("Rien derrière le cube"), W.HitsOn(Hidden), 0);
+		TestEqual(TEXT("Le cube visé est abîmé une fois"), W.HitsOn(Cube), 1);
 	}
 
 	// Épaule droite dans un muret longé : le rempart droit part quand même

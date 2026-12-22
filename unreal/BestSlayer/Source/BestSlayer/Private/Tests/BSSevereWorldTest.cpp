@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Hero/Common/BSHeroHurtHooks.h"
 #include "Hero/Severe/BSSevereCharacter.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Misc/AutomationTest.h"
@@ -113,6 +114,54 @@ bool FBSSevereWorldRespawnTest::RunTest(const FString& Parameters)
 	}
 	Packet.Damage = 10.f;
 	TestEqual(TEXT("Protégée juste après"), Hero->ReceiveEnemyHit(Packet), 0.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSSevereWorldHurtHookTest, "BestSlayer.Severe.World.HurtHooksReachTheKit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FBSSevereWorldHurtHookTest::RunTest(const FString& Parameters)
+{
+	/** Bouclier de 30 ; en option, riposte demandée au milieu du coup. */
+	struct FSevereWorldWard : public IBSHeroHurtHook
+	{
+		UBSSevereKitComponent* Kit = nullptr;
+		bool bCallBack = false;
+		float NestedResult = -1.f;
+		virtual float ModifyHeroHurt(const FBSHeroHurtView& Hurt) override { return FMath::Max(Hurt.Damage - 30.f, 0.f); }
+		virtual void OnHeroHurt(const FBSHeroHurtView& Hurt) override
+		{
+			if (bCallBack)
+			{
+				bCallBack = false;
+				FBSEnemyHitPacket Riposte;
+				Riposte.Damage = 9999.f;
+				NestedResult = Kit->ReceiveEnemyHit(Riposte);
+			}
+		}
+	};
+	BSSevereWorldTest::FScopedWorld Scoped;
+	UBSSevereKitComponent* Kit = BSSevereWorldTest::SpawnKit(*Scoped.World, FVector(0.0, 0.0, 100.0));
+	if (!TestNotNull(TEXT("Kit créé"), Kit) || !TestTrue(TEXT("Données lues"), Kit->IsConfigured()))
+	{
+		return false;
+	}
+	FSevereWorldWard Ward;
+	Ward.Kit = Kit;
+	Ward.bCallBack = true;
+	TestFalse(TEXT("Modificateur nul refusé"), Kit->AddHurtHook(nullptr));
+	TestTrue(TEXT("Modificateur accepté"), Kit->AddHurtHook(&Ward));
+	const float Full = Kit->GetHealth();
+	FBSEnemyHitPacket Packet;
+	Packet.Damage = 10.f;
+	Packet.bSoft = true; // sans invulnérabilité courte : la riposte en attente doit porter
+	TestTrue(TEXT("Tout absorbé : l'ennemi voit quand même un coup qui touche"), Kit->ReceiveEnemyHit(Packet) > 0.f);
+	TestEqual(TEXT("PV intacts"), Kit->GetHealth(), Full);
+	TestEqual(TEXT("Riposte mise en attente"), Ward.NestedResult, 0.f);
+	TestFalse(TEXT("Toujours vivante"), Kit->IsDead());
+	Kit->StepSimulation();
+	TestTrue(TEXT("Riposte résolue au tick suivant"), Kit->IsDead());
+	Kit->RemoveHurtHook(&Ward);
 	return true;
 }
 

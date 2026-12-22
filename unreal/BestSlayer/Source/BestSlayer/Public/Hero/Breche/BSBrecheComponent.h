@@ -145,7 +145,7 @@ struct TStructOpsTypeTraits<FBSBrechePresentationTick> : public TStructOpsTypeTr
  * Présentation : OnBrecheEventBP, OnHitLandedBP, OnHeroHurtBP, GetRempartPose, GetCameraFeedback, GetDashFovKick.
  */
 UCLASS(ClassGroup = (BestSlayer), meta = (BlueprintSpawnableComponent))
-class BESTSLAYER_API UBSBrecheComponent : public UActorComponent, public IBSHeroWorld
+class BESTSLAYER_API UBSBrecheComponent : public UActorComponent, public IBSBrecheWorld
 {
 	GENERATED_BODY()
 
@@ -246,6 +246,7 @@ public:
 
 	// --- IBSHeroWorld (mètres) ---
 	virtual FVector ClipPath(const FVector& From, const FVector& To) const override;
+	virtual bool HasClearLineTo(const FVector& A, const FVector& B, uint64 TargetId) const override;
 	virtual FVector FloorPoint(const FVector& P) const override;
 	virtual void QueryDisc(const FVector& CenterFeet, float Radius, TArray<uint64>& Out) const override;
 	virtual void QuerySweep(const FVector& From, const FVector& To, float Radius, TArray<uint64>& Out) const override;

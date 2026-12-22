@@ -5,6 +5,8 @@
 #include "UObject/Interface.h"
 #include "BSHittable.generated.h"
 
+class AActor;
+
 /**
  * Paquet d'un coup du héros (GDD Combat F1), porté de `damage_packet.gd`. La cible le résout elle-même
  * (armure, résistance, recul, interruption) avec BSCombatMath : c'est elle qui a l'autorité sur ses PV.
