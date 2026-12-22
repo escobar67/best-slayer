@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Combat/BSHittable.h"
+#include "Hero/Common/BSHeroStats.h"
 #include "Hero/Common/BSHeroWorld.h"
 
 /**
@@ -12,11 +13,16 @@
  */
 namespace BSKitHitPacket
 {
+	/**
+	 * ChainFree / ChainSoftCap : `stats.json > damage_chain` (free_until, soft_cap). La chaîne dégâts × critique ×
+	 * Hit.ChainExtra est compressée au-dessus de free_until, comme `combat.gd > hit` (hors duel PvP).
+	 */
 	inline FBSHitPacket Make(const FBSKitHit& Hit, const FVector& TargetFeet, bool bCrit, float CritDamage, float DamageStat,
-		AActor* Source)
+		float ChainFree, float ChainSoftCap, AActor* Source)
 	{
 		FBSHitPacket P;
-		P.BaseDamage = Hit.Damage;
+		const float Chain = DamageStat * (bCrit ? CritDamage : 1.f) * FMath::Max(Hit.ChainExtra, 0.f);
+		P.BaseDamage = Hit.Damage * FBSStatValue::ChainFactor(Chain, ChainFree, ChainSoftCap);
 		P.Knockback = Hit.Knockback;
 		P.From = Hit.From;
 		const FVector Flat(TargetFeet.X - Hit.From.X, TargetFeet.Y - Hit.From.Y, 0.0);

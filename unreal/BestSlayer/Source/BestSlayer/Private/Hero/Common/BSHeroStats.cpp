@@ -45,6 +45,16 @@ float FBSStatValue::HasteFactor(float SumAdd)
 	return SumAdd < 0.f ? 1.f / (1.f - SumAdd) : 1.f + SumAdd;
 }
 
+float FBSStatValue::ChainFactor(float Chain, float Free, float K)
+{
+	if (Chain <= Free || K <= 0.f || Free <= 0.f)
+	{
+		return 1.f;
+	}
+	const float Extra = Chain - Free;
+	return (Free + Extra / (1.f + Extra / K)) / Chain;
+}
+
 float FBSStatValue::Raw() const
 {
 	TArray<float> Flats;
@@ -174,9 +184,8 @@ float FBSHeroStats::GetOr(const FString& Name, float Default) const
 bool FBSHeroStats::AddModifier(const FString& Name, EBSStatLayer Layer, float Value, const FString& Source)
 {
 	FBSStatValue* S = Find(Name);
-	if (!S || Source.StartsWith(TEXT("meta:")))
+	if (!S || !CanModify(Name, Source))
 	{
-		// La méta-progression ne fournit jamais de modificateur (stat_block.gd)
 		return false;
 	}
 	FBSStatValue::FMod M;

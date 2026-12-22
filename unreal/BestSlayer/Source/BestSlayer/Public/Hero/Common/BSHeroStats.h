@@ -53,6 +53,11 @@ struct BESTSLAYER_API FBSStatValue
 	static float MultCompressed(float Prod, float K, float Free);
 	/** Hâte : 1 / (1 − S) si S < 0, sinon 1 + S. */
 	static float HasteFactor(float SumAdd);
+	/**
+	 * F1 bis (`combat_math.gd > chain_factor`) : facteur appliqué aux dégâts quand la chaîne dégâts × critique × compétence
+	 * dépasse `damage_chain.free_until` : (free + e / (1 + e / K)) / chaîne, 1 en dessous.
+	 */
+	static float ChainFactor(float Chain, float Free, float K);
 };
 
 /** Stats d'un héros, par nom. */
@@ -75,6 +80,8 @@ public:
 	/** Entier arrondi (stats de compte : crescent_count_add, ember_count_add…). */
 	int32 GetInt(const FString& Name) const { return FMath::RoundToInt(Get(Name)); }
 
+	/** AddModifier accepterait-il ce modificateur ? La méta-progression (« meta: ») n'en fournit jamais (stat_block.gd). */
+	bool CanModify(const FString& Name, const FString& Source) const { return Has(Name) && !Source.StartsWith(TEXT("meta:")); }
 	/** Ajoute un modificateur ; faux si la stat est inconnue. */
 	bool AddModifier(const FString& Name, EBSStatLayer Layer, float Value, const FString& Source);
 	/** Retire tous les modificateurs d'une source (objet retiré, effet fini). */

@@ -345,6 +345,8 @@ BS_TEST(FBSHeroCommonBodyHooksTest, "BestSlayer.HeroCommon.Body.KitHooksForRoste
 	BS_FALSE("Attaque gardée", G.bCancelledAttack);
 	BS_EQ("Pas de gel", G.HitstopMs, 0);
 	BS_TRUE("Blessé", G.Taken > 0);
+	BS_FALSE("Aucune invulnérabilité courte (comme Godot)", A.IsInvulnerable());
+	BS_TRUE("Rafale : le coup suivant du même tick compte aussi", A.ReceiveHit(Hit(20.f), Guard).Taken > 0);
 	bool bZ = false;
 	const FVector V = A.BeginTick(FVector(0, 0, 0), true, bZ);
 	BS_FALSE("Aucun recul au tick suivant", bZ || V.X != 0.0);
@@ -411,6 +413,24 @@ BS_TEST(FBSHeroCommonBodySkillTest, "BestSlayer.HeroCommon.Body.SkillCooldownCut
 	BS_TRUE("Encore en mémoire au 7e tick", B.AttackBuffer.IsPending());
 	B.BeginTick(FVector(0, 0, 0), true, bZ);
 	BS_FALSE("Oublié au 8e", B.AttackBuffer.IsPending());
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroCommonChainAndSettersTest, "BestSlayer.HeroCommon.Body.ArmorHealthAndDamageChain")
+{
+	using namespace BSHeroCommonTestUtil;
+	// F1 bis (combat_math.gd) : free 4, K 3 → chaîne ×8 ramenée à 4 + 4 / (1 + 4 / 3) = 5,714 ; ×3 intacte
+	BS_NEAR("Chaîne ×8 → ×5,71", 8.0 * FBSStatValue::ChainFactor(8.f, 4.f, 3.f), 4.0 + 4.0 / (1.0 + 4.0 / 3.0), 1e-4);
+	BS_NEAR("Chaîne ×3 intacte", FBSStatValue::ChainFactor(3.f, 4.f, 3.f), 1.0, 1e-6);
+
+	FBSHeroBody B;
+	B.Configure(FBSHeroBodyConfig::FromCombatConfig(BSCombatTestUtil::FantassinConfig()));
+	B.SetArmor(0.f);
+	BS_EQ("Sans armure : 20 pleins", B.ReceiveHit(Hit(20.f), FBSHeroHitContext()).Taken, 20);
+	B.SetMaxHealth(160.f, true);
+	BS_NEAR("PV gardés en proportion (80 % de 160)", B.GetHealth(), 128.0, 1e-4);
+	B.SetMaxHealth(100.f, false);
+	BS_NEAR("PV bornés au nouveau maximum", B.GetHealth(), 100.0, 1e-4);
 	BS_PASS;
 }
 
