@@ -297,6 +297,10 @@ void ABSMatchDirector::PublishState() const
 	{
 		return;
 	}
+	if (const UBSMatchHeroRig* R = Rig.Get())
+	{
+		Feed->SetHero(R->IsDead() ? 0.f : R->GetHealth() / FMath::Max(R->GetMaxHealth(), 1.f), R->IsDead());
+	}
 	const FBSWaveFlow& Flow = Run->GetFlow();
 	Feed->SetCounts(Enemies.Num(), Flow.GetFinalWave(), static_cast<float>(Flow.GetCountdown()));
 	EBSMatchPhase Moment = EBSMatchPhase::Prep;
