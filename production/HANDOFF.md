@@ -4736,3 +4736,12 @@
 - Tests : `bash unreal/tools/cloud-tests/run.sh animation`, puis `run.sh` complet.
 - Garde brisée du héros (`hit_heavy`, recul ≥ 12 m/s) : `Knockback` ajouté à `FBSHurtResult` et `FBSHeroHurtInfo` (combat, ajout pur accordé par le fil d'orchestration).
 - Reste (sous AAA) : signaux sonores des boss calculés, non joués ; charge, lame montante, compétence, ultime (pas d'événement côté combat Unreal) ; pose des ennemis écrasée pendant le retour après gel (`UpdateFrozen`) ; armement de la percée = celui du combo (à vérifier) ; arrivée et lueur des boss, agonie des ennemis.
+
+## 2026-12-22 — Unreal : Brèche (branche claude/project-thread-r54s04 → claude/project-thread-4xk2a2, PR brouillon)
+
+- Fait : kit complet en logique pure (`unreal/.../Hero/Breche/BSBrecheKit.*`, `BSBrecheConfig.*`) : combo des remparts et convergence, garde / parade / riposte, bélier et onde, Mur d'acier et Poussée, bond, chute et faille en ligne, Citadelle, Bastion, augments et objets de stats. Moteur : `UBSBrecheComponent` (60 Hz fixes, collisions, gel, secousse, événements Blueprint) et `ABSBrecheCharacter`. Valeurs lues dans `assets/data/`.
+- Tests : `bash unreal/tools/cloud-tests/run.sh breche` → 29/29. Six tests en vrai monde (`BestSlayer.Breche.World.*`) à lancer sur PC. Code moteur jamais compilé avec UHT / MSVC.
+- Écarts avec Godot : critique tiré par le composant ; le Bastion détruit l'orbe (`Destroy` + événement) faute de fonction publique ; les œufs du Crapaud bloquent le corps du héros (réglage de l'œuf). Constantes codées en dur dans le GDScript gardées dans `BSBrecheConst`.
+- Bug Godot reproduit : les remparts n'abîment pas les cubes du Grand Recycleur (`_clear_to_enemy` bute sur le cube visé). À trancher.
+- Non porté : PvP, réseau, objets génériques à effet (Dague Phase, Second souffle, Gant de Surcharge, Finisher Explosif, `bulwark_pulse`), pose des boucliers à l'entrée et à la mort.
+- Reste : choix du héros, entrées, caméra, modèle, animations, VFX et sons à brancher sur les événements.
