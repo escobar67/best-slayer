@@ -1557,9 +1557,9 @@ FBSHeroHurtResult FBSSevereKit::ReceiveHit(const FBSHeroIncomingHit& Hit)
 	Ctx.bKitDodging = StrikeTicksLeft > 0;
 	Ctx.IncomingMult = Stats.GetOr(TEXT("damage_taken_mult"), 1.f);
 	const FBSHeroHurtResult R = Body.ReceiveHit(Hit, Ctx);
-	if (R.Taken > 0)
+	if (R.Damage > 0.f)
 	{
-		Gauge.TakeDamage(static_cast<float>(R.Taken));
+		Gauge.TakeDamage(R.Damage);
 	}
 	if (R.bStaggered)
 	{

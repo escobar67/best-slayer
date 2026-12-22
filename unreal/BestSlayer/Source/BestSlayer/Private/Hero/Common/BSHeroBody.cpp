@@ -254,6 +254,65 @@ void FBSHeroBody::SetMaxHealth(float Value, bool bKeepRatio)
 	}
 }
 
+void FBSHeroBody::SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds)
+{
+	if (bDead)
+	{
+		return;
+	}
+	Health = FMath::Clamp(HealthLeft, 1.f, FMath::Max(Config.MaxHealth, 1.f));
+	GrantIframes(SecondsToCooldownTicks(InvulnerabilitySeconds));
+	bSurvivedLethal = true;
+}
+
+bool FBSHeroBody::ApplyHookedDamage(const FBSHeroIncomingHit& Hit, int32 AfterArmor, FBSHeroHurtResult& R)
+{
+	FBSHeroHurtView View;
+	View.SourceId = Hit.SourceId;
+	View.bFromProjectile = Hit.bFromProjectile;
+	View.bSoft = Hit.bSoft;
+	View.bPhysical = Hit.bPhysical;
+	View.From = Hit.From;
+	View.HeroPosition = Hit.HeroPosition;
+	View.RawDamage = Hit.Damage;
+	View.AfterArmor = AfterArmor;
+	View.Damage = static_cast<float>(AfterArmor);
+	View.HealthBefore = Health;
+	View.HealthAfter = Health;
+	HurtHooks.RunModify(View);
+	R.Damage = View.Damage;
+	R.Taken = FMath::CeilToInt(View.Damage);
+	// Après chaque étape : un coup imbriqué (riposte à un renvoi) a pu tuer le héros, sa mort est déjà rendue
+	if (bDead)
+	{
+		return false;
+	}
+	// Relu : un modificateur a pu soigner
+	View.HealthBefore = Health;
+	View.HealthAfter = Health;
+	if (Health - View.Damage <= 0.f)
+	{
+		bSurvivedLethal = false;
+		if (HurtHooks.RunPreventDeath(View))
+		{
+			if (!bSurvivedLethal && !bDead)
+			{
+				SurviveLethalHit(1.f, 0.f);
+			}
+			R.bDeathPrevented = true;
+			return false;
+		}
+		if (bDead)
+		{
+			return false;
+		}
+	}
+	Health = FMath::Max(Health - View.Damage, 0.f);
+	View.HealthAfter = Health;
+	HurtHooks.RunHurt(View);
+	return !bDead;
+}
+
 FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const FBSHeroHitContext& Ctx)
 {
 	FBSHeroHurtResult R;
@@ -287,9 +346,18 @@ FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const F
 	{
 		return R;
 	}
-	R.Taken = Final;
+	R.bLanded = true;
 	R.bSoft = Hit.bSoft;
-	Health = FMath::Max(Health - static_cast<float>(Final), 0.f);
+	R.Damage = static_cast<float>(Final);
+	R.Taken = Final;
+	if (HurtHooks.IsEmpty())
+	{
+		Health = FMath::Max(Health - R.Damage, 0.f);
+	}
+	else if (!ApplyHookedDamage(Hit, Final, R))
+	{
+		return R;
+	}
 
 	if (Hit.bSoft)
 	{
