@@ -16,6 +16,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroEntranceComponent.h"
+#include "Hero/Control/BSHeroLensComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/BSMatchBody.h"
 #include "Match/BSMatchBosses.h"
@@ -471,6 +473,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	{
 		// Au lever du voile : dessous, tous les volumes sont à zéro
 		bArrivalDue = false;
+		if (UBSHeroEntranceComponent* Show = Rig.IsValid() ? Rig->GetOwner()->FindComponentByClass<UBSHeroEntranceComponent>() : nullptr) { Show->BeginEntrance(); }
 		if (const UBSMatchHeroRig* R = Rig.Get()) { Sound(TEXT("hero.arrival"), R->GetOwner()->GetActorLocation(), R->HeroId.ToString()); }
 	}
 	const bool bWasFalling = IsBossFalling();
@@ -1129,6 +1132,9 @@ void ABSMatchDirector::Finish()
 	BSWaveWorld::ClearHazards(GetWorld());
 	if (UBSMatchHeroRig* R = Rig.Get())
 	{
+		// Une arrivée ou une relève en cours rend le corps et l'image avant le plan de fin ; un héros à terre y reste
+		if (UBSHeroEntranceComponent* Show = R->GetOwner()->FindComponentByClass<UBSHeroEntranceComponent>(); Show && !R->IsDead()) { Show->StopSequence(); }
+		if (UBSHeroLensComponent* Lens = R->GetOwner()->FindComponentByClass<UBSHeroLensComponent>()) { Lens->CancelShot(); }
 		R->SetInputLocked(true);
 		// Tourné vers le boss qui tombe ; en victoire, les menus du jeu posent ensuite leur propre plan devant le héros
 		R->StartEndShot(Boss.Get());

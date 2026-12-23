@@ -166,6 +166,11 @@ private:
 
 	void BindHero();
 	void UnbindHero();
+	/** Écoute les arrivées, morts et relèves du héros. */
+	void BindStaging();
+	void OnHeroStage(const struct FBSHeroStageFx& Fx);
+	TWeakObjectPtr<class UBSHeroEntranceComponent> Staging;
+	FDelegateHandle StagingHandle;
 	void WatchSpawn(AActor* Spawned);
 	void OnFantassin(const FBSCombatEventData& Event);
 	/** Lame boomerang, Emprise et ultime du Fantassin. */

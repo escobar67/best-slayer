@@ -220,6 +220,9 @@ namespace BSVfxRecipes
 	/** Riposte du Second souffle : flammes d'or dans le dos. */
 	BESTSLAYER_API void ItemHeldRiposte(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, const FLinearColor& Color);
 
+	/** Temps fort d'une arrivée, d'une mort ou d'une relève (slam, embers, rift, echo, rise, fall, dust) ; bFull faux : allié, version allégée. */
+	BESTSLAYER_API void HeroStage(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Kind, const FVector& Feet, const FVector& Dir, const FLinearColor& Color, bool bFull);
+
 	/** Traîne qui suit le corps pendant un déplacement rapide (dash, bélier, comète). */
 	BESTSLAYER_API void BodyTrail(FBSVfxSim& Sim, const FBSVfxRamp& Ramp, int32 Key, const FVector& Chest, float RadiusM, float LifeS, float Energy);
 }

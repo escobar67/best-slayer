@@ -8,6 +8,7 @@
 #include "Engine/HitResult.h"
 #include "Engine/Texture2D.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroLensComponent.h"
 #include "ImageUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Paths.h"
@@ -221,6 +222,10 @@ void UBSMatchHudWidget::ReadOptions()
 	{
 		PC->SetLookOptions(Options.MouseSensitivity, Options.PadSensitivity, Options.bInvertY);
 		if (UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(PC->GetPawn())) { Rig->SetReduceMotion(bReduceMotion); }
+		if (UBSHeroLensComponent* Lens = PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<UBSHeroLensComponent>() : nullptr)
+		{
+			Lens->Shots = static_cast<EBSHeroShotChoice>(FMath::Clamp(Options.Cinematic, 0, 2));
+		}
 	}
 	ABSVfxWorld::SetPhotosensitive(this, Options.bPhotosensitive);
 }

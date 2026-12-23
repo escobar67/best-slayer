@@ -23,6 +23,8 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroEntranceComponent.h"
+#include "Hero/Control/BSHeroLensComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Items/BSHeroItemsComponent.h"
@@ -596,6 +598,8 @@ void UBSMatchHeroRig::Respawn(const FVector& Location, float InvulnerabilityS, f
 		}
 	}
 	LastHealth = -1.f;
+	// Dans la même image : sinon le corps se montre debout un instant avant sa mise en scène
+	if (UBSHeroEntranceComponent* Show = Hero->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->SyncLife(); }
 }
 
 void UBSMatchHeroRig::SeatFantassinStats()
@@ -826,7 +830,8 @@ void UBSMatchHeroRig::StartEndShot(AActor* Focus)
 void UBSMatchHeroRig::TickDownShot(float Dt)
 {
 	// Héros à terre : la caméra recule et plonge sur lui, le temps du compte à rebours
-	const bool bDown = IsDead() && !bEndShot && !bCalm;
+	const UBSHeroLensComponent* Lens = Body.IsValid() ? Body->FindComponentByClass<UBSHeroLensComponent>() : nullptr;
+	const bool bDown = IsDead() && !bEndShot && !bCalm && !(Lens && Lens->IsShotActive()); // un plan de mort tient déjà l'image
 	DownS = bDown ? DownS + Dt : 0.f;
 	AController* C = bDown && Body.IsValid() ? Body->GetController() : nullptr;
 	if (C && DownS < MatchDownShotS)

@@ -145,10 +145,11 @@ namespace BSVfxTestKit
 		case 84: BrecheLeap(S, C, Zero, Fwd); BrecheChargeReady(S, C, P); BrecheChargeEdge(S, C, P, Fwd, 1, -20.f, 0.5f, 1.f); return true;
 		case 85: FantassinReturnSpin(S, C, P, Fwd, 280.f); FantassinStormCaught(S, C, P); return true;
 		case 86: FantassinMarkSet(S, C, Zero, P, 3); FantassinCracks(S, C, P, 40.f, 180.f, FVector(-400, 100, 200), 3, 3, 7); return true;
+		case 87: { const FLinearColor Teal(0.2f, 1.f, 0.8f); for (const TCHAR* Kind : {TEXT("slam"), TEXT("rift"), TEXT("echo"), TEXT("rise"), TEXT("embers"), TEXT("fall"), TEXT("dust")}) { HeroStage(S, C, Kind, Zero, Fwd, Teal, true); } return true; }
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 87;
+	const int32 RecipeCount = 88;
 }
 
 BS_TEST(FBSVfxMarksLayerTest, "BestSlayer.Vfx.Fantassin.MarksHaveTheirOwnLayer")

@@ -9,6 +9,7 @@
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Presentation/BSClipAnimInstance.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSPresentationData.h"
@@ -460,12 +461,32 @@ void UBSRosterPresenter::TickProps()
 	if (const UBSBrecheComponent* B = Breche.Get())
 	{
 		const float Stature = Body->GetMesh() ? static_cast<float>(Body->GetMesh()->GetRelativeScale3D().X) : 1.f;
+		float Spread = 1.f;
+		float Drop = 0.f;
+		if (const UBSHeroEntranceComponent* Show = Body->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->GetWalls(Spread, Drop); }
+		const double Feet = Body->GetActorLocation().Z - Body->GetSimpleCollisionHalfHeight();
+		const FVector Ahead = Body->GetActorForwardVector().GetSafeNormal2D();
+		const FVector Right(-Ahead.Y, Ahead.X, 0.0);
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			float Spin = 0.f;
 			bool bFlying = false;
-			const FVector At = B->GetRempartPose(Side, Spin, bFlying);
-			PlaceProp(Side, At, FRotator(0.f, static_cast<float>(Body->GetActorRotation().Yaw) + Spin, 0.f), Stature);
+			FVector At = B->GetRempartPose(Side, Spin, bFlying);
+			float Roll = 0.f;
+			if (!bFlying && (Spread < 1.f || Drop > 0.f))
+			{
+				// Mises en scène : repliés en coquille devant elle, puis déployés ; à sa mort, couchés de part et d'autre
+				const FVector Root(Body->GetActorLocation().X, Body->GetActorLocation().Y, Feet);
+				const FVector Out = Right * (FVector::DotProduct(At - Root, Right) < 0.0 ? -1.0 : 1.0);
+				FVector Shell = Root + Out * 30.0 + Ahead * 50.0;
+				Shell.Z = At.Z;
+				At = FMath::Lerp(Shell, At, static_cast<double>(Spread));
+				At = FMath::Lerp(At, Root + Out * 105.0 - Ahead * 10.0 + FVector(0.0, 0.0, 32.0), static_cast<double>(Drop));
+				const float Hand = FVector::DotProduct(Out, Right) < 0.0 ? -1.f : 1.f;
+				Spin += Hand * 27.f * (1.f - Spread);
+				Roll = Hand * 77.f * Drop;
+			}
+			PlaceProp(Side, At, FRotator(0.f, static_cast<float>(Body->GetActorRotation().Yaw) + Spin, Roll), Stature);
 		}
 		return;
 	}

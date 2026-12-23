@@ -19,6 +19,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -273,10 +274,12 @@ void ABSVfxWorld::BindHero()
 	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 	if (!Pawn || HeroPawn.Get() == Pawn)
 	{
+		BindStaging();
 		return;
 	}
 	UnbindHero();
 	HeroPawn = Pawn;
+	BindStaging();
 	if (UBSHeroCombatComponent* Combat = Pawn->FindComponentByClass<UBSHeroCombatComponent>())
 	{
 		Fantassin = Combat;
@@ -302,8 +305,26 @@ void ABSVfxWorld::BindHero()
 	}
 }
 
+void ABSVfxWorld::BindStaging()
+{
+	// Posé sur le héros après son apparition : cherché tant qu'il manque
+	UBSHeroEntranceComponent* Show = !Staging.IsValid() && HeroPawn.IsValid() ? HeroPawn->FindComponentByClass<UBSHeroEntranceComponent>() : nullptr;
+	if (Show)
+	{
+		Staging = Show;
+		StagingHandle = Show->OnFx.AddUObject(this, &ABSVfxWorld::OnHeroStage);
+	}
+}
+
+void ABSVfxWorld::OnHeroStage(const FBSHeroStageFx& Fx)
+{
+	BSVfxRecipes::HeroStage(Sim, Config, Fx.Kind.ToString(), FloorUnder(Fx.Location + FVector(0, 0, 50)), Fx.Forward, Fx.Color, Fx.bFull);
+}
+
 void ABSVfxWorld::UnbindHero()
 {
+	if (UBSHeroEntranceComponent* Show = Staging.Get()) { Show->OnFx.Remove(StagingHandle); }
+	Staging.Reset();
 	if (UBSHeroCombatComponent* Combat = Fantassin.Get())
 	{
 		Combat->OnCombatEvent.Remove(FantassinHandle);

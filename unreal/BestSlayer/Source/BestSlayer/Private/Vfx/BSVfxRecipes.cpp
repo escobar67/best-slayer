@@ -2593,6 +2593,81 @@ namespace BSVfxRecipes
 		ItemPulse(Sim, Cfg, Center, Color);
 	}
 
+	void HeroStage(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Kind, const FVector& Feet, const FVector& Dir, const FLinearColor& Color, bool bFull)
+	{
+		const FBSVfxRamp R = ItemRamp(Cfg.Items, Color);
+		const FVector F = Flat(Dir);
+		const FLinearColor Dust = Cfg.Fantassin.Color(TEXT("dust.tint"));
+		Sim.FloorZ = static_cast<float>(Feet.Z);
+		const auto Ground = [&](float Puffs, float SpreadCm, float Bits)
+		{
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(Puffs, 1.1f, 0.8f, 0.9f, 0.8f, SpreadCm), Feet + UpZ * 12.0, UpZ * 0.4, Dust);
+			if (Bits > 0.f) { Sim.Burst(Cfg.Bursts.Debris, Emit(Bits, 0.9f, 1.f, 1.f, 1.f, SpreadCm * 0.5f), Feet + UpZ * 8.0, UpZ, Cfg.Stone); }
+		};
+		if (Kind == TEXT("slam"))
+		{
+			// Le sol encaisse : pierre qui se soulève autour de lui, énergie qui monte ; ni anneau ni fissure
+			Ground(10.f, 90.f, 14.f);
+			const int32 Slabs = bFull ? 6 : 3;
+			for (int32 I = 0; I < Slabs; ++I)
+			{
+				const FVector D = Yaw(F, 360.f / static_cast<float>(Slabs) * (static_cast<float>(I) + 0.6f * Hash(I, 131)));
+				FBSVfxSpike P;
+				P.Base = Feet + D * FMath::Lerp(60.f, 130.f, Hash(I, 132));
+				P.Dir = (D * 0.8 + UpZ).GetSafeNormal();
+				P.HeightCm = FMath::Lerp(20.f, 48.f, Hash(I, 133));
+				P.WidthCm = P.HeightCm * 0.9f;
+				P.Rise = 0.05f;
+				P.Hold = 0.35f;
+				P.Fall = 0.45f;
+				P.bSolid = true;
+				P.Color = Cfg.Stone;
+				Sim.Add(P);
+				if (bFull) { Spear(Sim, R, Feet + D * 40.0 + UpZ * 15.0, (D + UpZ * 0.9).GetSafeNormal(), FMath::Lerp(110.f, 190.f, Hash(I, 134)), 0.13f, 0.28f, 1.8f, 0.22f, 0.f, 260.f); }
+			}
+			Sim.Burst(Cfg.Bursts.Sparks, Emit(bFull ? 18.f : 8.f, 1.1f), Feet + UpZ * 20.0, UpZ, R.Core);
+			Light(Sim, Feet + UpZ * 90.0, R.Body, bFull ? 3.f : 1.5f, 600.f, 0.3f);
+		}
+		else if (Kind == TEXT("rift"))
+		{
+			// Elle sort de la pierre : pointes de lumière inégales et serrées, jamais une colonne pleine
+			Ground(8.f, 70.f, 12.f);
+			const int32 Shafts = bFull ? 5 : 2;
+			for (int32 I = 0; I < Shafts; ++I)
+			{
+				const FVector D = Yaw(F, 72.f * static_cast<float>(I) + 40.f * Hash(I, 135));
+				Spear(Sim, R, Feet + D * FMath::Lerp(35.f, 80.f, Hash(I, 136)), (UpZ + D * 0.12).GetSafeNormal(), FMath::Lerp(180.f, 340.f, Hash(I, 137)), 0.2f, 0.45f, 2.f, 0.3f, 0.04f * static_cast<float>(I), 260.f);
+			}
+			Sim.Burst(Cfg.Bursts.Embers, Emit(12.f, 1.6f), Feet + UpZ * 30.0, UpZ, R.Body);
+			Light(Sim, Feet + UpZ * 120.0, R.Body, bFull ? 3.f : 1.5f, 600.f, 0.45f);
+		}
+		else if (Kind == TEXT("echo"))
+		{
+			// L'air fendu derrière lui, à trois hauteurs
+			for (int32 I = 0; I < 3; ++I)
+			{
+				const FVector At = Feet + UpZ * (55.0 + 45.0 * static_cast<double>(I)) + Yaw(F, 90.f) * (static_cast<double>(I - 1) * 14.0);
+				Spear(Sim, R, At, -F, I == 1 ? 480.f : 330.f, 0.09f, 0.28f, 1.6f, 0.25f, 0.03f * static_cast<float>(I), 260.f);
+			}
+			Sim.Burst(Cfg.Bursts.Sparks, Emit(8.f, 0.9f), Feet + UpZ * 100.0, -F, R.Core);
+		}
+		else if (Kind == TEXT("embers") || Kind == TEXT("rise"))
+		{
+			const bool bRise = Kind == TEXT("rise");
+			if (bRise) { Ground(4.f, 60.f, 0.f); }
+			Sim.Burst(Cfg.Bursts.Embers, Emit(bFull ? 18.f : 8.f, 1.5f, 1.2f, 1.f, 1.f, 45.f), Feet + UpZ * (bRise ? 30.0 : 90.0), UpZ, R.Body);
+			Light(Sim, Feet + UpZ * 90.0, R.Body, bFull ? 1.6f : 0.8f, 400.f, bRise ? 0.6f : 0.4f);
+		}
+		else if (Kind == TEXT("fall"))
+		{
+			Ground(6.f, 60.f, 3.f); // le corps touche terre : poussière seule, aucune lumière
+		}
+		else if (Kind == TEXT("dust"))
+		{
+			Ground(4.f, 45.f, 0.f);
+		}
+	}
+
 	void ItemPulse(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color)
 	{
 		const FBSVfxSheet& S = Cfg.Items;
