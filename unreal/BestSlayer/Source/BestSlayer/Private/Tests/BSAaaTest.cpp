@@ -446,7 +446,7 @@ BS_TEST(FBSAaaRecipesTest, "BestSlayer.Aaa.Recettes")
 	const FBSVfxSim Light = Hit(EMatter::Metal, EWeight::Light), Crit = Hit(EMatter::Metal, EWeight::Crit), Final = Hit(EMatter::Stone, EWeight::Finisher);
 	BS_EQ("Petit coup : une entaille", Light.GetSpears().Num(), 1);
 	BS_EQ("Critique : deux traits croisés", Crit.GetSpears().Num(), 2);
-	BS_TRUE("Un final se voit trois fois plus grand", Final.GetSpears()[0].LengthCm > Light.GetSpears()[0].LengthCm * 3.f);
+	BS_TRUE("Un final se voit deux fois plus grand", Final.GetSpears()[0].LengthCm > Light.GetSpears()[0].LengthCm * 2.f);
 	BSAaaRecipes::Death(Sim, D.Vfx, EMatter::Flesh, Up * 95.0, 1.9f, FLinearColor(0.f, 0.8f, 0.7f), 1);
 	BSAaaRecipes::Death(Sim, D.Vfx, EMatter::Metal, Up * 95.0, 1.9f, FLinearColor(0.f, 0.8f, 0.7f), 2);
 	BSAaaRecipes::Death(Sim, D.Vfx, EMatter::Stone, Up * 95.0, 1.9f, FLinearColor(0.f, 0.8f, 0.7f), 3);

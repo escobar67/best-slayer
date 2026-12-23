@@ -284,7 +284,7 @@ void FBSAaaLaser::Lights(TArray<FBSVfxLight>& Out) const
 		for (int32 I = 0; I < Config.GroundLights; ++I)
 		{
 			const FVector P = Pose.Mouth + Pose.Dir * (Pose.LengthCm * (static_cast<float>(I) + 0.7f) / (static_cast<float>(Config.GroundLights) + 0.4f));
-			Hold(FVector(P.X, P.Y, Pose.FloorZ + 130.0), Config.Color, Config.GroundLight * Pose.Fire * 0.5f, Config.GroundRangeCm);
+			Hold(FVector(P.X, P.Y, Pose.FloorZ + 130.0), Config.Color, Config.GroundLight * Pose.Fire * 0.25f, Config.GroundRangeCm);
 		}
 	}
 }

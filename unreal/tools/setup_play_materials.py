@@ -155,14 +155,17 @@ if (Shape > 1.5)
 {
     edge = min(edge, r - Size.z + wob);
 }
-float inside = smoothstep(0.0, 0.05, edge);
+// Échancrures : sur un tiers du tour, la matière recule et le bord se fond ; ailleurs, la limite exacte est vive
+float notch = smoothstep(0.47, 0.60, N.Fbm(p * 0.75 + s * 2.9));
+float inside = smoothstep(0.0, lerp(0.05, 0.42, notch), edge);
 // Plaques qui allument et éteignent le bord : jamais un cercle tracé
-float crackle = smoothstep(0.50, 0.66, N.Fbm(p * 0.95 + s * 1.7 + float2(-T * 0.10, T * 0.13)));
+float crackle = smoothstep(0.53, 0.68, N.Fbm(p * 0.8 + s * 1.7 + float2(-T * 0.10, T * 0.13)));
+crackle *= 1.0 - 0.85 * notch;
 float torn = N.Fbm(p * 4.3 + s * 0.7 + float2(T * 0.3, 0.0));
 float rim = inside * (1.0 - smoothstep(0.02, 0.05 + 0.16 * torn, edge)) * crackle;
-float halo = inside * (1.0 - smoothstep(0.0, 0.7, edge)) * (0.06 + 0.94 * crackle) * (0.4 + 0.9 * torn);
+float halo = inside * (1.0 - smoothstep(0.0, 0.7, edge)) * (0.06 + 0.94 * crackle) * (0.4 + 0.9 * torn) * (1.0 - 0.7 * notch);
 // Le bord de la matière est rongé : elle prend dès la limite ici, 60 cm plus loin là. Aucune découpe nette au compas
-float gnaw = smoothstep(0.0, 1.0, (edge - 0.75 * smoothstep(0.35, 0.65, torn)) / 0.22) * inside;
+float gnaw = smoothstep(0.0, 1.0, (edge - 0.75 * smoothstep(0.35, 0.65, torn) - 0.8 * notch * smoothstep(0.25, 0.6, torn)) / 0.22) * inside;
 float scorch = inside * (1.0 - smoothstep(0.05, 0.35 + 0.7 * torn, edge)) * smoothstep(0.30, 0.60, torn);
 float live = step(0.999, Progress);
 float grain = smoothstep(0.24, 0.76, N.Fbm(p * 0.9 + s * 2.3));

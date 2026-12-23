@@ -496,7 +496,11 @@ void UBSMatchCrapaudFx::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		Lane.HalfAcross = Toad->GetJetWidthCm() * 0.5f;
 		Lane.HalfAlong = (Length - Front) * 0.5f;
 		Lane.Color = MatchAcid;
-		Lane.Progress = Step == EBSCrapaudJetStep::Fire ? 1.f : Toad->GetCorridorProgress();
+		// L'éclat tombe quand le tir part ; pendant le tir, le couloir est un danger installé et se retire sans éclat
+		const bool bFire = Step == EBSCrapaudJetStep::Fire;
+		Lane.Progress = bFire ? 1.f : Toad->GetCorridorProgress();
+		Lane.bPersistent = bFire;
+		if (bFire) { Lane.Flash = 0.f; }
 		Place(MarkOf(JetKey), Lane);
 	}
 	Beam->SetVisibility(bLine && !bRichBeam);

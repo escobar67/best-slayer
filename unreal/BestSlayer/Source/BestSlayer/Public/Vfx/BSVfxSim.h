@@ -486,6 +486,8 @@ private:
 	void BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
+	/** Nappe d'une coulée (zone en couloir avec FlowS) : fond sombre et fonte vive. */
+	void BuildMelt(const FBSVfxZone& Z, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
 	void BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
 	void BuildTrail(const FBSVfxTrail& T, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildWisp(const FBSVfxWisp& W, const FVector& Camera, FBSVfxMesh& Glow) const;

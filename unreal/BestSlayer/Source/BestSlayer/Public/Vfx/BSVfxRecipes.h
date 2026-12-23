@@ -205,6 +205,8 @@ namespace BSVfxRecipes
 	/** Lame qui file de From à To (cm, à hauteur de corps), demi-largeur HalfCm ; les bords du couloir restent visibles. */
 	BESTSLAYER_API void ItemSlash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, float HalfCm, const FLinearColor& Color);
 	/** Foudre tendue d'un corps à l'autre, en l'air, hauteurs comprises. */
+	/** Volée de fers fins le long d'un couloir (éventail de lames) : HalfCm = demi-largeur qui touche. */
+	BESTSLAYER_API void ItemDart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, float HalfCm, const FLinearColor& Color);
 	BESTSLAYER_API void ItemArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color);
 	/** Pas de foudre : l'arc et des colonnes électriques le long du passage. */
 	BESTSLAYER_API void ItemRail(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color);

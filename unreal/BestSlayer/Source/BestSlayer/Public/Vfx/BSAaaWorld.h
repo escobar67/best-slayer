@@ -168,7 +168,7 @@ private:
 	TWeakObjectPtr<ABSGrandRecycleur> Recycler;
 	struct FPool { int32 Id = 0; float Debt = 0.f; int32 Serial = 0; bool bSeen = false; };
 	/** Crachat en vol : part de la jauge à son départ. */
-	struct FSpit { int32 Id = 0; float From = 0.f; bool bSeen = false; };
+	struct FSpit { int32 Id = 0; float From = 0.f, Debt = 0.f; bool bSeen = false; };
 	struct FLateSound { FString Event; FVector At = FVector::ZeroVector; float Left = 0.f; };
 	TArray<FPool> Pools;
 	TArray<FSpit> Spits;
@@ -202,6 +202,7 @@ private:
 		FBSAaaSquash Squash;
 		FVector BaseScale = FVector::OneVector, SetScale = FVector::ZeroVector;
 		FBSVfxFlashGate::FShow Show;
+		double SoftAt = -1.0;
 		bool bRigid = false, bWearing = false, bScaled = false;
 	};
 	TArray<FBody> Bodies;

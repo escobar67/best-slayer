@@ -241,14 +241,19 @@ void ABSEliteZone::Paint()
 		Mark.Color = ZoneColor;
 		// Éteinte avant de frapper, elle se retire par plaques sans éclat ; après l'explosion, elle se consume
 		Mark.Release = 1.f - Fade;
-		Mark.Flash = bStruck && GetSpec().IsBurst() ? Mark.Flash : 0.f;
+		Mark.Flash = bStruck && !GetSpec().IsBurst() ? 0.f : Mark.Flash;
 		Mark.bPersistent = bStruck;
 		Mark.Progress = Progress;
 		Mark.Seed = static_cast<int32>(GetUniqueID() % 1000);
 		BSAaaZoneDecal::Apply(*Decal, ZoneInstance, Mark, FBSPresentationData::Get().DecalDepthM * 50.f, GetWorld()->GetTimeSeconds());
-		if (!bStruck && FadeClock < 0.f)
+		// ABSAaaWorld joue seul la fin de la zone (éclat du coup ou retrait) : le décalque d'ici se tait alors
+		if (FadeClock >= 0.f && ABSAaaWorld::Find(this))
 		{
-			ABSAaaWorld::FeedZone(this, 0, Mark); // après la frappe, les effets en volume ont le relais
+			Decal->SetVisibility(false);
+		}
+		else if (FadeClock < 0.f && !(bStruck && GetSpec().IsBurst()))
+		{
+			ABSAaaWorld::FeedZone(this, 0, Mark);
 		}
 	}
 	// Alerte : la lumière monte avec la jauge ; éclat : flash, puis extinction ; flaque : léger vacillement

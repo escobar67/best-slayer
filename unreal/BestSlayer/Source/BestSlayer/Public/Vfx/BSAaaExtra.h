@@ -15,7 +15,7 @@ namespace BSAaaRecipes
 
 	// --- Mère-Crachat ---
 	/** Crachat en vol : goutte lourde, traîne courte et chapelet de gouttes qui décroche. */
-	BESTSLAYER_API void AcidFlight(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At);
+	BESTSLAYER_API void AcidFlight(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, bool bDrip = true);
 	/** Impact d'un crachat : couronne de liquide jusqu'au bord exact, lambeaux qui retombent, gouttes et vapeur. bFirst : le premier de la salve éclaire. */
 	BESTSLAYER_API void AcidSplash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, bool bFirst);
 	/** Flaque : bulles et vapeur ; Age01 → 1, elle sèche. À appeler à chaque image. */
@@ -47,7 +47,7 @@ namespace BSAaaRecipes
 	/** Évacuation après la Fonte : jets de vapeur sur les côtés, braises au cœur ouvert (fenêtre de punition). */
 	BESTSLAYER_API void VentSteam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Core, const FVector& Facing, float BodyCm);
 	/** Cœur à nu : lueur qui bat, dressée face à la caméra (couche Glow). K : force 0 à 1. */
-	BESTSLAYER_API void OpenCore(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Core, float TimeS, float K);
+	BESTSLAYER_API void OpenCore(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Core, float ClockS, float K, bool bCalm = false);
 
 	// --- Lame du héros ---
 	/** Coup d'épée : lame de lumière à tête nette et queue déchirée, au rayon exact qui touche. Side +1 / -1 : sens du coup ; Weight : ampleur (largeur et durée). */

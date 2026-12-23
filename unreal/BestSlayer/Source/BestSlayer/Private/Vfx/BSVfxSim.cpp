@@ -773,7 +773,7 @@ void FBSVfxSim::EmitWave(FBSVfxWave& W, float Dt)
 	const bool bEmbers = W.Look.Debris == TEXT("embers");
 	const bool bSmokeOnly = W.Look.Debris == TEXT("smoke");
 	W.DebrisDebt += bSmokeOnly ? 0.f : W.DebrisPerS * Grow * W.Density * Dt;
-	W.DustDebt += 1.8f * W.DustPerS * Grow * W.Density * Dt;
+	W.DustDebt += 3.2f * W.DustPerS * Grow * W.Density * Dt;
 	W.SparkDebt += W.SparksPerS * Grow * W.Density * Dt;
 	const float Floor = static_cast<float>(W.Center.Z);
 	for (; W.DebrisDebt >= 1.f; W.DebrisDebt -= 1.f)
@@ -797,17 +797,20 @@ void FBSVfxSim::EmitWave(FBSVfxWave& W, float Dt)
 	}
 	for (; W.DustDebt >= 1.f; W.DustDebt -= 1.f)
 	{
+		// Un rouleau de poussière basse sur tout le tour : entre les dalles aussi, la bande frappe
 		FVector At, D;
 		Front(At, D);
+		D = Yaw(FVector(1, 0, 0), 137.508f * static_cast<float>(W.Emitted) + 9.f * Hash(W.Emitted, 18));
+		At = W.Center + D * static_cast<double>(R + 0.2f * W.WidthCm * (Hash(W.Emitted, 12) - 0.3f)) + FVector(0, 0, 8);
 		FParticle P;
 		P.Kind = EBSVfxPart::Dust;
 		P.Pos = At + FVector(0, 0, 15);
-		P.Vel = D * (Speed * 0.95f) + FVector(0, 0, FMath::Lerp(60.f, 200.f, Hash(W.Emitted, 13))); // chassée devant le front
+		P.Vel = D * (Speed * 0.95f) + FVector(0, 0, FMath::Lerp(20.f, 110.f, Hash(W.Emitted, 13))); // chassée devant le front
 		P.Life = FMath::Lerp(0.8f, 1.1f, Hash(W.Emitted, 14));
 		P.Size = FMath::Lerp(70.f, 130.f, Hash(W.Emitted, 15));
-		P.Damp = 1.5f;
+		P.Damp = 0.7f;
 		P.Gravity = 20.f;
-		P.Grow0 = 0.5f;
+		P.Grow0 = 0.7f;
 		P.Grow1 = 1.7f;
 		P.Alpha = 0.5f;
 		P.Spin = 6.f * Hash(W.Emitted, 16);
@@ -1028,6 +1031,7 @@ void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust,
 	for (const FBSVfxSpike& S : Spikes) { BuildSpike(S, Glow, Solid); }
 	for (const FBSVfxWave& W : Waves) { BuildWave(W, Glow, Solid); }
 	for (const FBSVfxTrail& T : Trails) { BuildTrail(T, Camera, Glow); }
+	for (const FBSVfxZone& Z : Zones) { BuildMelt(Z, Glow, Solid); }
 	for (const FBSVfxWisp& W : Wisps) { BuildWisp(W, Camera, Glow); }
 	for (const FBSVfxPips& P : Pips) { BuildPips(P, Camera, Marks ? *Marks : Glow); }
 	for (const FBSVfxAnchor& A : Anchors)
@@ -1423,13 +1427,13 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 			const float Deg = Step * (static_cast<float>(I) + 0.6f * (Hash(Id, 83) - 0.5f));
 			const float Lane = W.Lane(Deg);
 			const bool bRubble = Lane < 0.22f;
-			if (Hash(Id, 81) < (bRubble ? 0.45f : Row == 0 ? 0.08f : 0.35f))
+			if (Hash(Id, 81) < (bRubble ? 0.15f : Row == 0 ? 0.08f : 0.35f))
 			{
 				continue;
 			}
 			const float Bump = FMath::Sin(PI * FMath::Clamp(Frac, 0.f, 1.f));
 			const float Noise = Hash(Id, 82);
-			const float Height = W.CrestCm * W.Look.HeightMult * Power * (bRubble ? 0.22f + 0.12f * Noise : Lane * (0.4f + 0.95f * Noise)) * (0.2f + 0.8f * Bump)
+			const float Height = W.CrestCm * W.Look.HeightMult * Power * (bRubble ? 0.3f + 0.2f * Noise : Lane * (0.4f + 0.95f * Noise)) * (0.2f + 0.8f * Bump)
 				* FMath::Max(FBSVfxWave::Profile(Row == 0 ? 0.1f : -0.5f), 0.25f);
 			const FVector D = Yaw(FVector(1, 0, 0), Deg);
 			const FVector Side = Yaw(D, 90.f + 12.f * (Hash(Id, 84) - 0.5f));
@@ -1447,9 +1451,9 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 			const FLinearColor Cap = Mix(W.Look.Stone, W.Look.Rim, 0.35f + 0.4f * Hash(Id, 88));
 			Block(Solid, Base, Side * HalfSide, Radial * Reach, Top, FMath::Lerp(0.3f, 0.7f, Hash(Id, 89)), Stone, Cap);
 			// Braise dans les joints : un segment court au pied de la dalle, côté front, une sur deux
-			if (W.Look.EmberEnergy > 0.f && !bRubble && Hash(Id, 90) < (W.Look.Molten > 0.f ? 0.95f : 0.62f))
+			if (W.Look.EmberEnergy > 0.f && Hash(Id, 90) < (bRubble ? 0.5f : W.Look.Molten > 0.f ? 0.95f : 0.62f))
 			{
-				const float Heat = Row == 0 ? 1.f : 0.4f;
+				const float Heat = (Row == 0 ? 1.f : 0.4f) * (bRubble ? 0.5f : 1.f);
 				const FVector Foot = W.Center + D * (At + Reach * 0.9f) + FVector(0, 0, 3);
 				const FVector Lip = Foot + FVector(0, 0, Height * FMath::Lerp(0.35f, 0.75f, Hash(Id, 91)) + 6.f) + Radial * (Reach * 0.1f);
 				const FVector S0 = Side * (HalfSide * FMath::Lerp(0.4f, 0.9f, Hash(Id, 92)));
@@ -1458,6 +1462,58 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 				Glow.Quad(Foot - S0, Foot + S0, Lip + S0 * 0.5, Lip - S0 * 0.5, Hot, Hot, Cool, Cool,
 					Tag(-1.f, 0.f, Id), Tag(1.f, 0.f, Id), Tag(1.f, 0.9f, Id), Tag(-1.f, 0.9f, Id));
 			}
+		}
+	}
+}
+
+void FBSVfxSim::BuildMelt(const FBSVfxZone& Z, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const
+{
+	using namespace BSVfxSimDetail;
+	if (Z.FlowS <= 0.f || Z.B <= 0.f)
+	{
+		return;
+	}
+	const float Left = Z.Duration >= 0.f ? FMath::Clamp((Z.Duration + 0.5f - Z.Age) / 0.5f, 0.f, 1.f) : 1.f;
+	const float Head = FMath::Clamp(Z.Age / Z.FlowS, 0.f, 1.f);
+	if (Left <= 0.f || Head <= 0.f)
+	{
+		return;
+	}
+	// Coulée : une nappe d'un seul tenant, vive au milieu, qui se perd en croûte sombre sur ses rives déchirées
+	const FVector F = Flat(Z.Dir), Side(-F.Y, F.X, 0.0);
+	const int32 Rows = FMath::Clamp(FMath::RoundToInt(Z.A / 28.f), 8, 60);
+	constexpr int32 Cols = 6;
+	const int32 Seed = Z.Id * 13;
+	const auto Noise = [Seed](float X, int32 Salt)
+	{
+		const int32 I = FMath::FloorToInt(X);
+		const float T = X - static_cast<float>(I);
+		return FMath::Lerp(Hash(I + Seed, Salt), Hash(I + 1 + Seed, Salt), T * T * (3.f - 2.f * T));
+	};
+	struct FPoint { FVector At; FLinearColor Hot; };
+	const auto Spot = [&](int32 R, int32 C)
+	{
+		const float Along = Z.A * Head * static_cast<float>(R) / static_cast<float>(Rows);
+		const float U = 2.f * static_cast<float>(C) / static_cast<float>(Cols) - 1.f;
+		const float Bank = 0.86f + 0.14f * Noise(Along / 55.f, U < 0.f ? 101 : 102);
+		const float End = FMath::Min(static_cast<float>(FMath::Min(R, Rows - R)) / 3.f, 1.f); // les deux bouts s'arrondissent
+		FPoint P;
+		const float Swell = Noise(Along / 40.f - Z.Age * 1.1f, 103 + C);
+		P.At = Z.At + F * static_cast<double>(Along) + Side * static_cast<double>(U * Z.B * 0.5f * Bank * FMath::Lerp(0.55f, 1.f, End)) + FVector(0, 0, static_cast<double>(4.f + (6.f + 7.f * Swell) * (1.f - U * U)));
+		const float Crust = SmoothStep(0.36f, 0.62f, 0.7f * Noise(Along / 62.f - Z.Age * 0.45f, 111 + C) + 0.3f * Noise(Along / 23.f - Z.Age * 0.6f, 131 + C));
+		const float Heat = (1.f - U * U * U * U) * FMath::Lerp(1.f, 0.05f, Crust) * Left * End;
+		P.Hot = BSVfxMath::WithAlpha(Mix(Z.Kind.Color, Z.Kind.Hot, 0.55f * Heat), Alpha(1.35f * Heat, 1.f));
+		return P;
+	};
+	const FLinearColor Dark(0.03f, 0.022f, 0.02f);
+	for (int32 R = 0; R < Rows; ++R)
+	{
+		for (int32 C = 0; C < Cols; ++C)
+		{
+			const FPoint A = Spot(R, C), B = Spot(R + 1, C), D = Spot(R + 1, C + 1), E = Spot(R, C + 1);
+			const FVector Low(0, 0, -2.5);
+			if (Left > 0.35f) { Solid.Quad(A.At + Low, B.At + Low, D.At + Low, E.At + Low, Dark, Dark, Dark, Dark, Sharp, Sharp, Sharp, Sharp); }
+			Glow.Quad(A.At, B.At, D.At, E.At, A.Hot, B.Hot, D.Hot, E.Hot, Sharp, Sharp, Sharp, Sharp);
 		}
 	}
 }

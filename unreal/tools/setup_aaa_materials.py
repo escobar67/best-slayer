@@ -118,13 +118,15 @@ float along = UV.y * Length;
 float u = abs(UV.x * 2.0 - 1.0); // replié : aucune couture le long du tube
 // Une gaine rongée n'a pas de contour : elle se fond bien avant sa silhouette, sinon le laser se lit comme un tube
 float body = pow(max(Facing, 0.0001), EdgePower + (Erosion > 0.0 ? 1.4 : 0.6));
+// Les paquets sont penchés et inégaux autour du tube : jamais une coupe droite en travers
+float skew = 1.6 * sin(UV.x * 6.2831853 + along * 0.7) + 0.9 * sin(UV.x * 18.849556 - along * 0.4);
 // Le cœur respire : paquets d'énergie serrés puis creux, jamais une barre blanche unie
-float surge = (Erosion > 0.0 ? 1.0 : 0.55) * (0.22 + 1.1 * smoothstep(0.2, 0.8, N.Value(float2(along * 0.55 - 9.0 * T, 3.1))));
+float surge = (Erosion > 0.0 ? 1.0 : 0.55) * (0.22 + 1.1 * smoothstep(0.2, 0.8, N.Value(float2(along * 0.55 - 9.0 * T + skew, 3.1 + 2.0 * UV.x))));
 // Stries fines qui filent le long du faisceau
 float s = 0.6 * N.Value(float2(u * 5.0, along * 0.35 - 10.5 * T)) + 0.4 * N.Value(float2(u * 12.0, along * 0.945 - 16.8 * T));
 float k = lerp(1.0, 0.25 + 1.6 * smoothstep(0.35, 0.85, s), Streaks);
 // Renflements d'énergie, un tous les six mètres, qui courent vers l'impact
-float ring = 1.0 + Rings * 2.0 * pow(0.5 + 0.5 * cos((along - 40.0 * T) / 6.0 * 6.2831853), 24.0);
+float ring = 1.0 + Rings * 2.0 * pow(0.5 + 0.5 * cos((along - 40.0 * T + 1.6 * skew) / 6.0 * 6.2831853), 24.0);
 float wisp = 1.0;
 if (Erosion > 0.0)
 {
@@ -132,9 +134,17 @@ if (Erosion > 0.0)
     float wn = 0.65 * N.Value(float2(u * 4.0 + N.Value(float2(wq * 0.5, u * 2.0)) * 1.5, wq)) + 0.35 * N.Value(float2(u * 9.0, wq * 2.3 + 5.0));
     wisp = smoothstep(Erosion, Erosion + 0.18, wn) * 1.8;
 }
-float caps = smoothstep(0.0, 0.25, along) * smoothstep(0.0, 1.0, Length - along);
+float caps = smoothstep(0.0, 0.25, along) * smoothstep(0.0, EdgePower > 1.0 ? 3.0 : 1.0, Length - along);
+float close = smoothstep(2.5, 9.0, Near * 0.01);
+if (Erosion > 0.0)
+{
+    // La gaine naît et meurt en lambeaux de longueurs inégales, jamais coupée droit ; près du héros, elle s'ouvre
+    float fray = 0.6 + 2.6 * N.Value(float2(u * 6.0 + 3.0, T * 2.0));
+    caps = smoothstep(0.0, fray, along) * smoothstep(0.3, 0.3 + fray, Length - along);
+    close = 0.75 * smoothstep(4.0, 14.0, Near * 0.01);
+}
 // Tiré droit vers la caméra, il s'efface au lieu de blanchir l'écran
-return Tint * (Intensity * Gain * body * surge * k * ring * wisp * caps * smoothstep(2.5, 9.0, Near * 0.01));
+return Tint * (Intensity * Gain * body * surge * k * ring * wisp * caps * close);
 """
 
 PUNCH_UV = r"""

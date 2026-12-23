@@ -243,6 +243,10 @@ void ABSAaaWorld::EnemyHit(ABSEnemyBase* Enemy, const FVector&, float Applied, b
 	ABSAaaWorld* W = Find(Enemy);
 	if (W && Applied > 0.f && !bReduced && !Enemy->IsDead())
 	{
+		// Brûlure, flaque, broyeur : des dégâts en continu ne font pas clignoter le corps à chaque battement
+		FBody* Body = W->BodyOf(Enemy);
+		if (Body && W->Clock - Body->SoftAt < 0.22) { return; }
+		if (Body) { Body->SoftAt = W->Clock; }
 		W->Strike(Enemy, W->HeroColor, false, false);
 	}
 }

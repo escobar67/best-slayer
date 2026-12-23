@@ -67,11 +67,12 @@ FBSVfxRamp BSAaaRecipes::AcidRamp(const FBSVfxConfig& Cfg)
 	return R;
 }
 
-void BSAaaRecipes::AcidFlight(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At)
+void BSAaaRecipes::AcidFlight(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, bool bDrip)
 {
 	using namespace BSAaaExtraDetail;
 	const FBSVfxRamp Ramp = AcidRamp(Cfg);
 	Sim.FeedTrail(Key, At, 26.f, 0.09f, 1.5f, Ramp);
+	if (!bDrip) { return; }
 	Sim.Burst(Cfg.Bursts.Embers, Some(1, 0.5f, 1.5f, 0.8f, 14.f), At, Up, Ramp.Body);
 	Sim.Burst(Cfg.Bursts.Debris, Some(1, 0.4f, 0.6f, 0.7f, 10.f), At, Up, Ramp.Body);
 }
@@ -416,13 +417,14 @@ void BSAaaRecipes::VentSteam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVec
 	Sim.Burst(Cfg.Bursts.Embers, Some(2, 0.7f, 0.9f), Core + Facing * (BodyCm * 0.6f), (Facing + Up).GetSafeNormal(), Cfg.Fire.Color);
 }
 
-void BSAaaRecipes::OpenCore(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Core, float TimeS, float K)
+void BSAaaRecipes::OpenCore(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBSAaaView& View, const FVector& Core, float ClockS, float K, bool bCalm)
 {
 	if (K <= 0.01f)
 	{
 		return;
 	}
 	const FVector2D Sharp(0.0, -1.0);
+	const float TimeS = bCalm ? ClockS * 0.4f : ClockS; // photosensible : moins d'un battement par seconde
 	const float Beat = (0.7f + 0.3f * FMath::Sin(TimeS * 8.f)) * K;
 	const FVector C = Core - View.Fwd * 30.0;
 	// Volets ouverts sur le four : des fentes de fonte superposées, inégales, qui vacillent chacune à son rythme
@@ -459,7 +461,10 @@ void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVect
 	B.Ramp.Deep = BSVfxMath::Mix(Color, Black, 0.6f);
 	B.Sweep = 0.38f;
 	// Le tranchant d'abord ; puis des filets de plus en plus maigres et tardifs : la queue se déchire au lieu de pâlir d'un bloc
-	constexpr int32 Strands = 4;
+	// Un tour complet reste ouvert et n'a qu'un tranchant : ses filets courts suivent la pointe, jamais des cercles emboîtés
+	const bool bTurn = HalfDeg > 120.f;
+	const int32 Strands = bTurn ? 3 : 4;
+	const float Wide = bTurn ? 140.f : HalfDeg;
 	for (int32 I = 0; I < Strands; ++I)
 	{
 		const float K = static_cast<float>(I) / static_cast<float>(Strands - 1);
@@ -469,7 +474,12 @@ void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVect
 		B.Life = ((bFinisher ? 0.34f : 0.25f) + 0.05f * K) * Weight;
 		B.DelayS = 0.016f * static_cast<float>(I);
 		B.Energy = FMath::Lerp(bFinisher ? 3.2f : 2.6f, 0.9f, K);
-		B.HalfDeg = HalfDeg * (1.f - 0.18f * K);
+		B.HalfDeg = Wide * (bTurn ? (I == 0 ? 1.f : 0.34f - 0.1f * K) : 1.f - 0.18f * K);
+		if (bTurn && I > 0)
+		{
+			B.Dir = BSVfxMath::Yaw(Dir, (I == 1 ? 55.f : -70.f) * Side);
+			B.DelayS += I == 1 ? 0.07f : 0.03f;
+		}
 		B.Seed = I + 1;
 		Sim.Add(B);
 	}
@@ -492,7 +502,7 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 	R.Deep = BSVfxMath::Mix(Color, FLinearColor(0.f, 0.f, 0.f), 0.7f);
 	R.Dust = R.Deep;
 	// L'entaille dit le poids : 80 cm pour un petit coup, deux traits croisés pour un critique, 2,6 m pour un final
-	const float Lengths[4] = {80.f, 145.f, 185.f, 260.f};
+	const float Lengths[4] = {105.f, 155.f, 190.f, 260.f};
 	const float Tilt = FMath::DegreesToRadians(18.f + 34.f * BSVfxMath::Hash(Serial, 90));
 	for (int32 I = 0; I < (Weight == EWeight::Crit ? 2 : 1); ++I)
 	{
@@ -501,8 +511,8 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 		S.Dir = (Side * (Way * FMath::Cos(Tilt)) + Up * static_cast<double>(FMath::Sin(Tilt))).GetSafeNormal();
 		S.LengthCm = Lengths[W];
 		S.From = At - S.Dir * static_cast<double>(S.LengthCm * 0.5f) - F * 12.0;
-		S.WidthCm = 5.f + 3.f * static_cast<float>(W);
-		S.Life = 0.13f + 0.035f * static_cast<float>(W);
+		S.WidthCm = 7.f + 2.6f * static_cast<float>(W);
+		S.Life = 0.17f + 0.025f * static_cast<float>(W);
 		S.Sweep = 0.3f;
 		S.Energy = 2.2f;
 		S.DelayS = 0.03f * static_cast<float>(I);
@@ -517,7 +527,7 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 	{
 		// La lame ripe : limaille brûlante qui revient vers le héros en éventail serré, et des copeaux sur un gros coup
 		const FVector Back = (Up * 0.8 - F).GetSafeNormal();
-		Sim.Burst(Cfg.Bursts.Sparks, Some(bBig ? 26 : 9, Push * 1.1f, bBig ? 0.75f : 0.55f, 0.8f), At, Back, Cfg.Fire.Hot);
+		Sim.Burst(Cfg.Bursts.Sparks, Some(bBig ? 26 : 14, Push * 1.1f, bBig ? 0.75f : 0.55f, 0.8f), At, Back, Cfg.Fire.Hot);
 		if (bBig) { Sim.Burst(Cfg.Bursts.Scrap, Some(3 + W, 0.7f, 0.5f, 0.7f), At, Spray, Cfg.Metal); }
 		break;
 	}

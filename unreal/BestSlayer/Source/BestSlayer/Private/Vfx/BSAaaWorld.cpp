@@ -600,6 +600,13 @@ void ABSAaaWorld::FeedZone(const UObject* Host, int32 ZoneId, const FBSAaaZoneMa
 	{
 		if (Zone.Key == Key)
 		{
+			if (Mark.bPersistent && !Zone.Mark.bPersistent)
+			{
+				// L'annonce devient un danger qui dure : l'éclat du coup part maintenant, pas à la fin
+				FBurn& Burn = W->Burns.AddDefaulted_GetRef();
+				Burn.Mark = Zone.Mark;
+				Burn.Mark.Progress = 1.f;
+			}
 			Zone.LastStep = FMath::Max(Mark.Progress - Zone.Mark.Progress, 0.f);
 			Zone.Mark = Mark;
 			Zone.bFed = true;
@@ -711,7 +718,7 @@ void ABSAaaWorld::DrawGlow(FBSVfxMesh& Glow)
 		{
 			if (const AActor* Cube = Scrap.Get()) { BSAaaRecipes::MagnetLines(Glow, View, Core, Cube->GetActorLocation(), Clock, EnergyRef); }
 		}
-		BSAaaRecipes::OpenCore(Glow, Vfx->GetConfig(), View, Core, Clock, OpenK);
+		BSAaaRecipes::OpenCore(Glow, Vfx->GetConfig(), View, Core, Clock, OpenK, Gate.bPhotosensitive);
 	}
 	const float Above = Aaa.NumberOr(TEXT("heat_stars.above_m"), 0.25f) * BSVfxMath::CmPerM;
 	const float StarEnergy = Aaa.NumberOr(TEXT("heat_stars.energy"), 1.3f);

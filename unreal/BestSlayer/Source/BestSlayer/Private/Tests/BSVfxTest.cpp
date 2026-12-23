@@ -267,8 +267,8 @@ BS_TEST(FBSVfxItemLookTest, "BestSlayer.Vfx.Items.LookAndCrowd")
 		Full += Density >= 1.f ? 1 : 0;
 		Shown += Density > 0.f ? 1 : 0;
 	}
-	BS_EQ("mort de masse : trois explosions entières au plus", Full, 2);
-	BS_EQ("neuf dessinées au plus", Shown, 8);
+	BS_EQ("mort de masse : deux explosions entières au plus", Full, 1);
+	BS_EQ("six dessinées au plus", Shown, 5);
 	BS_NEAR("tout redevient entier ensuite", Gate.Ask(Death, 2.0).Density, 1.0, 1e-6);
 	// En pleine foule, les états du héros passent toujours ; un soin répété à chaque coup ne s'empile pas
 	for (int32 I = 1; I <= 20; ++I)

@@ -144,7 +144,11 @@ void ABSAaaWorld::StepToad(float Dt)
 			Mine->bSeen = true;
 			const double T = FMath::Clamp((Mark.Progress - Mine->From) / FMath::Max(1.f - Mine->From, 0.01f), 0.f, 1.f);
 			const FVector Flight = Pose.Mouth + (Mark.Center - Pose.Mouth) * T + FVector(0, 0, 4.0 * BSAaaBossDetail::SpitApexCm * T * (1.0 - T));
-			BSAaaRecipes::AcidFlight(Sim, Cfg, BSAaaBossDetail::SpitTrail + Mark.Id % 1000, Flight);
+			// Trente gouttes par seconde au plus, quelle que soit la cadence d'images
+			Mine->Debt += Dt * 30.f;
+			const bool bDrip = Mine->Debt >= 1.f;
+			if (bDrip) { Mine->Debt = FMath::Min(Mine->Debt - 1.f, 1.f); }
+			BSAaaRecipes::AcidFlight(Sim, Cfg, BSAaaBossDetail::SpitTrail + Mark.Id % 1000, Flight, bDrip);
 		}
 		for (const FBSCrapaudGroundMark& Puddle : Boss->GetPuddles())
 		{

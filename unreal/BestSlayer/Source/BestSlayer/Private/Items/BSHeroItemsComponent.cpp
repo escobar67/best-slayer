@@ -516,7 +516,7 @@ void UBSHeroItemsComponent::ShowItemCue(const FBSItemCue& Cue)
 	if (Shown.Density > 0.f)
 	{
 		constexpr float CueSeconds = 0.5f;
-		Vfx->Play(At, CueSeconds, [&](FBSVfxSim& Sim, const FBSVfxConfig& Config) { BSItemCueFx::Play(Sim, Config, Cue, Shown.Density); }, 3);
+		Vfx->Play(At, CueSeconds, [&](FBSVfxSim& Sim, const FBSVfxConfig& Config) { BSItemCueFx::Play(Sim, Config, Cue, Shown.Density); }, BSItemCueFx::IsVital(Cue) ? 1 : 3);
 	}
 }
 
@@ -540,7 +540,7 @@ void UBSHeroItemsComponent::ShowHeldEffects()
 		if (State.EmpowerCharges > 0) { BSVfxRecipes::ItemHeldCharges(Sim, Config, Feet, Phase, State.EmpowerCharges, BSItemCueFx::ColorOf(Config, TEXT("skill_empower"), FString())); }
 		if (State.bStrikeArmed) { BSVfxRecipes::ItemHeldCharges(Sim, Config, Feet, Phase + 0.5f, 1, BSItemCueFx::ColorOf(Config, TEXT("dash_strike"), FString())); }
 		if (Now < State.RiposteEndTick) { BSVfxRecipes::ItemHeldRiposte(Sim, Config, Feet, Phase, BSItemCueFx::ColorOf(Config, TEXT("last_breath"), FString())); }
-	}, 3);
+	}, 1); // l'état du héros ne cède jamais à la foule
 }
 
 // --- Le monde (IBSHeroWorld) ---------------------------------------------------------------------------------------------
