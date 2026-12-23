@@ -664,10 +664,6 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 		return;
 	}
 	const FBSVoiceRequest Request = Voices.Request(EventId, Ev->Priority, Now);
-	if (Request.bOk && Ev->MinIntervalS > 0.f)
-	{
-		LastPlayMs.Add(EventId, Now);
-	}
 	if (!Request.bOk)
 	{
 		return;
@@ -743,6 +739,10 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 		Voices.Release(Request.Id);
 		return;
 	}
+	if (Ev->MinIntervalS > 0.f)
+	{
+		LastPlayMs.Add(EventId, Now);   // horodaté une fois le son réellement lancé
+	}
 	FActiveVoice& V = Active.AddDefaulted_GetRef();
 	V.Id = Request.Id;
 	V.Comp = Comp;
@@ -817,7 +817,7 @@ void UBSAudioSubsystem::StopVoice(int32 Index)
 	FActiveVoice& V = Active[Index];
 	if (UAudioComponent* Comp = V.Comp.Get())
 	{
-		Comp->Stop();
+		Comp->FadeOut(0.025f, 0.f);   // voix volée : fondu de 25 ms, jamais de coupure franche (clic)
 	}
 	Voices.Release(V.Id);
 	Active.RemoveAt(Index);

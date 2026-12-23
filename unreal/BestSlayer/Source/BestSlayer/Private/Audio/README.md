@@ -109,9 +109,12 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
   (`ABSMatchDirector::Refuse`), cartes verrouillées et relance refusée (`BSOfferScreenWidget.cpp`), entraînement
   (`BSTrainingController.cpp`). Si `BP_OnChoiceRefused` joue déjà un son dans le Blueprint, le retirer.
 - Fichiers de `derive_sounds.sh` : attaque des annonces < 30 ms, fins à zéro, crête réglée en deux passes.
-- E27 : Soigneur (annonce, soin organique, voix, coups, mort) et Volant (cri de piqué, voix, coups, mort) ont leurs sons.
+- E27 : Soigneur (annonce aspirée, soin = double battement sous une expiration, voix, coups, mort ; matières propres,
+  ni Tireur ni gargouillis du boss) et Volant (cri de rapace synthétique sur souffle d'air, voix, coups, mort) ont leurs
+  sons. Annonces à 2 variantes, au niveau des autres annonces (sonie réglée), avec atténuation du mix en combat de boss.
+- Voix volée par le plafond de voix : fondu de 25 ms (`StopVoice`), plus de coupure franche.
 - S23 : Mère-Crachat : départ et chutes des obus du mortier (décalées comme les impacts), verrouillage du laser,
-  crachat de la gorgée (`mere_crachat.*`). Obus suivants de la salve : `mortar_land_quiet` (−15 dB, sans compression). `UBSAudioSubsystem::CueAfter` joue un repère après un délai.
+  crachat de la gorgée (`mere_crachat.*`). Obus suivants de la salve : `mortar_land_quiet` (−18 dB, sans compression). `UBSAudioSubsystem::CueAfter` joue un repère après un délai.
 - S24 : 2e charge du Contremaître → `boss.windup`. S19 : les scies du Recycleur se taisent à la fin de la partie.
 - S25 : les secousses des boss prennent le maximum de l'image (plus d'addition). S22 : la mort du boss en mode
   « son seul » a son propre verrou (`bSoundDeathPlayed`).
