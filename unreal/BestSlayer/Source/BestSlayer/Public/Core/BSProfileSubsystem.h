@@ -2,6 +2,7 @@
 
 #include "Containers/Ticker.h"
 #include "Core/BSProfileStore.h"
+#include "Core/BSRunSave.h"
 #include "Core/BSSaveDiskEngine.h"
 #include "Core/BSSaveNotice.h"
 #include "Subsystems/GameInstanceSubsystem.h"
@@ -39,6 +40,22 @@ public:
 	/** Partie finie : compte, puis prévient l'écran de fin (OnMatchRecorded). */
 	void RecordMatch(EBSMatchResult Result, const FBSMatchMeasures& Measures);
 
+	/**
+	 * Suspend la partie : vrai si le fichier est écrit. Save.Mode : « tranche », « complete »…, sans le préfixe du profil.
+	 */
+	bool SuspendRun(const FBSRunSave& Save);
+	/**
+	 * Accueil, « Reprendre la partie » : retire la partie du disque et la tient prête pour la carte qui s'ouvre. Faux si elle
+	 * ne peut pas être reprise ; le joueur en a été prévenu.
+	 */
+	bool PrepareResume();
+	/** La partie tenue prête, sans la prendre ; nulle s'il n'y en a pas. */
+	const FBSRunSave* GetPrepared() const { return Prepared.Get(); }
+	/** Le directeur la prend une fois le héros prêt. */
+	TUniquePtr<FBSRunSave> TakePrepared() { return MoveTemp(Prepared); }
+	/** La carte n'a pas pu la jouer : elle retourne sur le disque, rien n'est perdu. */
+	void GiveBackPrepared();
+
 	/** Icône de sauvegarde et messages au joueur, profil et options confondus ; affichés par UBSSaveNoticeWidget. */
 	FBSSaveNotice& GetNotice() { return Notice; }
 	const FBSSaveNotice& GetNotice() const { return Notice; }
@@ -55,6 +72,7 @@ private:
 	TUniquePtr<FBSEngineDisk> Disk;
 	TUniquePtr<FBSProfileStore> Store;
 	FBSSaveNotice Notice;
+	TUniquePtr<FBSRunSave> Prepared;
 	FTSTicker::FDelegateHandle Heartbeat;
 	FDelegateHandle SettingsFailedHandle;
 

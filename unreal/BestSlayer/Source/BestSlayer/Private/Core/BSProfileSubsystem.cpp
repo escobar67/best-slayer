@@ -12,6 +12,8 @@
 namespace BSProfileSubsystemDetail
 {
 	TWeakObjectPtr<UBSProfileSubsystem> ActiveProfile;
+	/** Le profil range les parties complètes en solo sous « arena_solo_<mode> » ; la partie ne connaît que son mode. */
+	const char* const SoloPrefix = "arena_solo_";
 
 	bool ReadGameData(const std::string& Name, std::string& Out)
 	{
@@ -134,6 +136,7 @@ void UBSProfileSubsystem::Deinitialize()
 	}
 	FTSTicker::GetCoreTicker().RemoveTicker(Heartbeat);
 	OnClosing.Broadcast();
+	if (Store.IsValid()) { GiveBackPrepared(); }
 	if (Store.IsValid())
 	{
 		Store->Close();
@@ -162,4 +165,50 @@ void UBSProfileSubsystem::RecordMatch(EBSMatchResult Result, const FBSMatchMeasu
 	}
 	Store->RecordMatch(Result, Measures);
 	OnMatchRecorded.Broadcast(Store->GetLastReport());
+}
+
+// --- Partie suspendue -----------------------------------------------------------------------------------------------------
+
+bool UBSProfileSubsystem::SuspendRun(const FBSRunSave& Save)
+{
+	FBSRunSave Kept = Save;
+	Kept.Mode = BSProfileSubsystemDetail::SoloPrefix + Kept.Mode;
+	return Store->SaveSuspend(BSRunSave::Encode(Kept));
+}
+
+bool UBSProfileSubsystem::PrepareResume()
+{
+	if (Prepared.IsValid())
+	{
+		return true;
+	}
+	const FBSSaveValue Data = Store->TakeSuspend();
+	if (!Data.IsObject())
+	{
+		return false; // le profil l'a dit au joueur
+	}
+	TUniquePtr<FBSRunSave> Read = MakeUnique<FBSRunSave>();
+	if (!BSRunSave::Decode(Data, *Read))
+	{
+		Say(TEXT("La partie suspendue est illisible : elle compte comme un abandon."));
+		FBSMatchMeasures Nothing;
+		Nothing.Hero = Data["hero"].AsText();
+		Nothing.Seed = Data["seed"].AsInt();
+		RecordMatch(EBSMatchResult::Abandoned, Nothing);
+		return false;
+	}
+	if (Read->Mode.rfind(BSProfileSubsystemDetail::SoloPrefix, 0) == 0)
+	{
+		Read->Mode.erase(0, std::string(BSProfileSubsystemDetail::SoloPrefix).size());
+	}
+	Prepared = MoveTemp(Read);
+	return true;
+}
+
+void UBSProfileSubsystem::GiveBackPrepared()
+{
+	if (const TUniquePtr<FBSRunSave> Kept = MoveTemp(Prepared))
+	{
+		SuspendRun(*Kept);
+	}
 }

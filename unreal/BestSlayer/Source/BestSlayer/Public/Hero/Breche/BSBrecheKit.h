@@ -303,6 +303,8 @@ public:
 	float StoredImpact() const { return Stock; }
 	float StockCap() const;
 	float GuardArmor() const { return GuardArmorValue; }
+	/** Partie reprise : armure gagnée en garde. */
+	void RestoreGuardArmor(float Value) { SetGuardArmor(Value); }
 	bool IsCharging() const { return bCharging; }
 	/** Fin de partie, cartes ouvertes : la charge tombe sans Poussée des remparts. */
 	void AbandonCharge() { CancelCharge(); }

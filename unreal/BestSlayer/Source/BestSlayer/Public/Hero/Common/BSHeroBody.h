@@ -194,6 +194,8 @@ public:
 	float GetMaxHealth() const { return Config.MaxHealth; }
 	/** Soin borné au maximum ; renvoie le soin réel. */
 	float Heal(float Amount);
+	/** Partie reprise : PV exacts d'avant (1 au moins, sans dépasser le maximum) ; sans effet sur un mort. */
+	void RestoreHealth(float Value) { if (!bDead) { Health = FMath::Clamp(Value, 1.f, FMath::Max(Config.MaxHealth, 1.f)); } }
 	/** Armure du moment (garde de Brèche, objets « armor ») : lue par le prochain ReceiveHit, sans remise à zéro. */
 	void SetArmor(float Value) { Config.Armor = FMath::Max(Value, 0.f); }
 	float GetArmor() const { return Config.Armor; }

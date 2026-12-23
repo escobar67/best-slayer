@@ -214,6 +214,7 @@ void ABSMatchDirector::TakeItem(const FBSItemDef& Item)
 	for (const FBSTransformationDef& T : Gained)
 	{
 		R->TakeSpecial(T.Special, T.Source());
+		if (bReplaying) { continue; } // déjà fêtée avant la suspension
 		const FLinearColor Color = BSVfxMath::HexToLinear(T.Color, FLinearColor(0.7f, 0.8f, 0.9f));
 		if (Hero) { UBSMatchAuraComponent::Gain(*Hero, Color, T.Scale); }
 		const FString Kind = T.bAwakening ? FString(TEXT("ÉVEIL : ")) : FString(TEXT("TRANSFORMATION : "));

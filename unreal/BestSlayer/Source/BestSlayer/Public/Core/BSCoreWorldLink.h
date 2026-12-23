@@ -24,6 +24,8 @@ class BESTSLAYER_API UBSCoreWorldLink : public UWorldSubsystem
 public:
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Deinitialize() override;
+	/** La partie vient d'être suspendue : quitter ce monde ne la compte pas comme un abandon. */
+	void LetGo();
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;

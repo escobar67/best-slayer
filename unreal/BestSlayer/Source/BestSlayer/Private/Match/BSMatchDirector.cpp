@@ -6,6 +6,7 @@
 #include "Bosses/BSBossObserver.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
+#include "Core/BSProfileSubsystem.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
@@ -166,6 +167,12 @@ bool ABSMatchDirector::TryStart()
 	{
 		return false;
 	}
+	if (bResume && !Suspended.IsValid() && !ReadSuspended())
+	{
+		bFailed = true;
+		Failure = TEXT("la partie suspendue n'est plus là");
+		return false;
+	}
 	TArray<FString> Errors;
 	FBSMatchFiles Files;
 	const bool bRead = BSFlatJsonLoader::LoadDataFile(TEXT("arena_waves.json"), Files.ArenaWaves, Errors)
@@ -239,6 +246,7 @@ bool ABSMatchDirector::TryStart()
 				&& BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), Stats, LootErrors) && Loot.Load(LootItems, Forge, Stats, LootErrors);
 			if (bLoot) { Loot.Begin(*P->GetRun(), Found->HeroId.ToString()); }
 			for (const FString& Error : LootErrors) { UE_LOG(LogBestSlayer, Error, TEXT("Partie, objets : %s"), *Error); }
+			ResumeProgress();
 			StartMutators();
 		}
 		else
@@ -254,6 +262,7 @@ bool ABSMatchDirector::TryStart()
 	SyncStats();
 	Found->TakeDamageDealt();
 	Found->TakeHealthLost();
+	ResumeMatch();
 	bArrivalDue = true;
 	UE_LOG(LogBestSlayer, Log, TEXT("Partie lancée : héros %s, mode %s, boss final %s, graine %d"), *Found->HeroId.ToString(),
 		*Run->GetChoice().Mode, *Run->GetFinalBoss(), Seed);
@@ -288,6 +297,8 @@ void ABSMatchDirector::WatchHabits(UBSMatchHeroRig& Hero)
 
 void ABSMatchDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	// Carte quittée avant que la partie reprise ait commencé : elle retourne sur le disque
+	if (UBSProfileSubsystem* Profile = bResume && !IsRunning() ? UBSProfileSubsystem::Get() : nullptr) { Profile->GiveBackPrepared(); }
 	if (SpawnHandle.IsValid() && GetWorld()) { GetWorld()->RemoveOnActorSpawnedHandler(SpawnHandle); }
 	if (UBSBossObserver* Observer = UBSBossObserver::Of(this)) { Observer->OnHabitAnnounced.Remove(HabitHandle); }
 	if (UBSMatchHeroRig* R = Rig.Get()) { R->OnDodge.Remove(DodgeHandle); }
@@ -547,6 +558,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		}
 	}
 	TickMutators(DeltaSeconds);
+	TickResume(DeltaSeconds);
 	TickTwins(DeltaSeconds);
 	WatchBoss();
 	FollowBoss();

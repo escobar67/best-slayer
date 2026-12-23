@@ -2,6 +2,8 @@
 
 #include "Core/BSCoreMenuBridge.h"
 #include "Core/BSInputBinder.h"
+#include "Core/BSProfileSubsystem.h"
+#include "Core/BSRunSave.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "Arena/BSArenaStage.h"
 #include "Audio/BSAudioSubsystem.h"
@@ -18,6 +20,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Hero/BSHeroCharacter.h"
+#include "Hero/Control/BSHeroKeyWatch.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Match/BSMatchDirector.h"
@@ -443,6 +446,11 @@ void UBSMenuSubsystem::OpenPause()
 			Now.Taken = Facts.Taken;
 		}
 	}
+	if (const ABSMatchDirector* Match = MatchDirector())
+	{
+		Now.bSuspendExists = Match->IsSuspendable();
+		Now.bSuspendNow = Match->CanSuspend();
+	}
 	if (DescribeBuild) { DescribeBuild(Now); }
 	Push(EBSMenuScreenKind::Pause, MakeShared<FBSMenuPause>(Catalog, Now));
 }
@@ -538,6 +546,7 @@ void UBSMenuSubsystem::Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScre
 	if (Stack.Num() == 0)
 	{
 		TakeInput();
+		Screen->Env.bPad = FBSHeroKeyWatch::IsOnPad(); // premier écran : le dernier appareil touché en jeu
 	}
 	else
 	{
@@ -698,6 +707,8 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		Session.Launch = static_cast<const FBSMenuHome&>(*Stack.Last().Screen).GetLaunch();
 		Profile.Last = Session.Launch;
 		BSMenuDataLoader::SaveProfile(Profile);
+		// L'accueil a prévenu le joueur : une nouvelle partie met fin à celle qui attendait
+		if (UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get()) { Kept->GetStore().AbandonSuspend(); }
 		// Accueil ouvert au lancement, avant la première vague : la partie attend déjà derrière, il suffit de la libérer
 		// (la partie courte seulement : la partie complète se recharge avec le héros et la carte choisis)
 		const UBSMatchFeed* Feed = LiveFeed();
@@ -717,6 +728,14 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 	else if (Id == TEXT("tutorial") || Id == TEXT("practice"))
 	{
 		OpenTraining(Id == TEXT("practice"));
+	}
+	else if (Id == TEXT("resume") && Kind == EBSMenuScreenKind::Home)
+	{
+		ResumeSuspended();
+	}
+	else if (Id == TEXT("suspend"))
+	{
+		SuspendMatch();
 	}
 	else if (Id == TEXT("resume") || Id == TEXT("close"))
 	{
@@ -832,7 +851,57 @@ void UBSMenuSubsystem::LeaveMatch(const FBSMenuLaunch& Launch, bool bToHome, con
 	Leave(bToHome ? BSMenuLoading::ForPlace(TEXT("Best Slayer")) : BSMenuLoading::ForLaunch(Catalog, Launch, Launch.Hero), Level, Options);
 }
 
-void UBSMenuSubsystem::Travel(const FBSMenuLaunch& Launch)
+ABSMatchDirector* UBSMenuSubsystem::MatchDirector() const
+{
+	const ABSMatchGameMode* Mode = IsFullGame() ? GetWorld()->GetAuthGameMode<ABSMatchGameMode>() : nullptr;
+	return Mode != nullptr ? Mode->GetDirector() : nullptr;
+}
+
+void UBSMenuSubsystem::SuspendMatch()
+{
+	ABSMatchDirector* Match = MatchDirector();
+	if (Match == nullptr || !Match->Suspend())
+	{
+		PlaySound(EBSMenuSound::Refuse); // la partie continue ; le profil affiche la raison
+		return;
+	}
+	bRecorded = true; // ni abandon ni défaite : elle se comptera une fois finie
+	Restart(true);
+}
+
+void UBSMenuSubsystem::ResumeSuspended()
+{
+	UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+	if (Kept == nullptr || !Kept->PrepareResume())
+	{
+		// Injouable : l'accueil se redessine sans elle, le profil a dit pourquoi
+		PlaySound(EBSMenuSound::Refuse);
+		Profile = BSMenuDataLoader::LoadProfile();
+		if (Stack.Num() > 0 && Widget != nullptr)
+		{
+			const TSharedPtr<FBSMenuScreen> Fresh = MakeShared<FBSMenuHome>(Catalog, Profile, EBSMenuHomePhase::Main);
+			Fresh->Env = Stack.Last().Screen->Env;
+			Stack.Last().Screen = Fresh;
+			Widget->SetScreen(Fresh);
+		}
+		return;
+	}
+	const FBSRunSave& Save = *Kept->GetPrepared();
+	FBSMenuLaunch Launch;
+	Launch.Hero = BSSaveJson::FromUtf8(Save.Hero);
+	Launch.Map = BSSaveJson::FromUtf8(Save.Map);
+	Launch.Mode = BSSaveJson::FromUtf8(Save.Mode);
+	Launch.Difficulty = BSSaveJson::FromUtf8(Save.Difficulty);
+	BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
+	Session.Launch = Launch; // « Rejouer » relance les mêmes choix, avec une nouvelle graine
+	Session.bSkipHome = true;
+	Session.bOpenHome = false;
+	bShowLoading = true;
+	Travel(Launch, true);
+	bShowLoading = false;
+}
+
+void UBSMenuSubsystem::Travel(const FBSMenuLaunch& Launch, bool bResume)
 {
 	UWorld* World = GetWorld();
 	BSMenuSubsystemDetail::Session().bFullGame = BSMenuTravel::IsFullGame(Launch);
@@ -840,7 +909,8 @@ void UBSMenuSubsystem::Travel(const FBSMenuLaunch& Launch)
 	const FString Level = BSArenaStage::LevelOf(Launch.Map);
 	const bool bBuilt = !Level.IsEmpty() && FPackageName::DoesPackageExist(Level);
 	const FString Target = bBuilt ? Level : UGameplayStatics::GetCurrentLevelName(World, true);
-	Leave(BSMenuLoading::ForLaunch(Catalog, Launch, Launch.Hero), Target, BSMenuTravel::Options(Launch));
+	Leave(BSMenuLoading::ForLaunch(Catalog, Launch, Launch.Hero), Target,
+		bResume ? BSMenuTravel::ResumeOptions(Launch) : BSMenuTravel::Options(Launch));
 }
 
 void UBSMenuSubsystem::GoToHub()
@@ -955,17 +1025,7 @@ void UBSMenuSubsystem::TickHub()
 	}
 	Meter.Tick(Overlay->Time);
 	Overlay->Env.bReduceMotion = Settings.bReduceMotion;
-	if (PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Left)
-		|| PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Top) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right)
-		|| FMath::Abs(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX)) > 0.4f || FMath::Abs(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY)) > 0.4f)
-	{
-		Overlay->Env.bPad = true;
-	}
-	else if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) || UBSInputBinder::WasJustPressed(*PC, TEXT("interact"), true)
-		|| UBSInputBinder::WasJustPressed(*PC, TEXT("move"), true))
-	{
-		Overlay->Env.bPad = false;
-	}
+	Overlay->Env.bPad = FBSHeroKeyWatch::IsOnPad();
 	if (const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get())
 	{
 		Overlay->InteractKey = Mine->KeyLabel(TEXT("interact"), Overlay->Env.bPad);
