@@ -123,6 +123,8 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-31. Une carte montre le gain réel, une seule fois.** Quand chaque bonus chiffré du texte a sa ligne « avant → après », les phrases qui ne font que l'annoncer se taisent : « +30 % » à côté d'un gain réel de 27 % avait l'air faux. Un effet spécial garde toujours son texte.
 - **D-32. En combat, la rangée d'objets portés s'efface.** Elle revient 4 s à chaque gain et reste affichée au calme. La fiche montre tout, à tout moment. Godot l'affiche en permanence.
 - **D-33. Vie des héros et des coéquipiers : vert au-dessus de 60 %, ivoire au milieu, rouge sous 30 %** (seuils de `hud.json`), sur le HUD, la pause et la fiche.
+- **D-34. Pause d'une longue partie : une liste à parcourir.** Tant que tous les effets tiennent en clair, rien ne change ; sinon objets, augments, transformations et mutateurs deviennent des cases nommées, et l'effet entier de la case choisie s'écrit dessous (souris, molette, clavier, manette). Godot coupe la liste.
+- **D-35. La pause écrit les stats comme la fiche du héros** : mêmes libellés, mêmes valeurs, prises au même endroit. Les pourcentages de Godot (« +24 % ») disparaissent de la pause.
 
 ### Partie, son et PvP
 

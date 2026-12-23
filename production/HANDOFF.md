@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **reprise du contrôle AAA de l'interface** (U21, U22,
+  U24 à U27), après la PR 507. « Rappeler la lame » du Fantassin s'affiche au-dessus de la case ; la pause montre transformations et
+  mutateurs, écrit les stats comme la fiche, et devient une liste à parcourir en longue partie (D-34, D-35) ; la rangée d'objets
+  s'arrête avant les capacités à toute largeur et toute taille de HUD. **Reste** : U23, emblèmes partagés par plusieurs objets
+  (il faut des images peintes dans `assets/ui`, communes avec Godot). **Attend le PC** : compilation MSVC, écrans vus en jeu.
 - 2026-12-23 (Claude, fil « Finir le héros vers Unreal ») : **reste du héros porté en C++ Unreal** (`src/gameplay/player`,
   `camera`), dans `Hero/Control/` : regard et épaule, recul dans la foule, visée corrigée de la parallaxe, aide au stick,
   commandes en trames (joueur, bot, réseau), arrivées, morts, réapparitions et relèves des 4 héros avec leurs plans de

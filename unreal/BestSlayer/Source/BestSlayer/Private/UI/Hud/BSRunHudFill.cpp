@@ -127,6 +127,29 @@ TArray<FBSRunHudMutator> BSRunHudFill::Gained(const FBSHeroStats& Stats, const F
 	return Out;
 }
 
+TArray<FBSRunHudMutator> BSRunHudFill::Active(const FBSMutatorSet& Mutators)
+{
+	TArray<FBSRunHudMutator> Out;
+	for (const FBSMutatorDef& M : Mutators.Active()) { Out.Add(FBSRunHudMutator{M.Label, M.Description}); }
+	return Out;
+}
+
+void BSRunHudFill::Pause(FBSMenuRun& Out, const TArray<FBSRunHudStatRow>& Rows, const TArray<FBSRunHudMutator>& Forms, const TArray<FBSRunHudMutator>& Mutators)
+{
+	Out.Headline.Reset();
+	for (const TCHAR* Key : {TEXT("damage_mult"), TEXT("move_speed_mult"), TEXT("skill_cooldown_mult")})
+	{
+		for (const FBSRunHudStatRow& R : Rows)
+		{
+			if (R.Key == FString(Key)) { Out.Headline.Add(FBSMenuStat{R.Label, R.Value, !R.bChanged ? 0 : (R.bBetter ? 1 : -1)}); }
+		}
+	}
+	Out.Forms.Reset();
+	Out.Mutators.Reset();
+	for (const FBSRunHudMutator& M : Forms) { Out.Forms.Add(FBSMenuNote{M.Name, M.Effect, M.Color}); }
+	for (const FBSRunHudMutator& M : Mutators) { Out.Mutators.Add(FBSMenuNote{M.Name, M.Effect, M.Color}); }
+}
+
 FBSRunOfferExtra BSRunHudFill::Extra(const FBSPlayerProgress& Player, const FBSItemDef& Def, const FBSFlatJson& CardArt, const FBSRunHudStatBook& Book,
 	const FBSFlatJson& StatsJson, const FBSTransformations& Forms, const FBSHeroStats* Stats)
 {

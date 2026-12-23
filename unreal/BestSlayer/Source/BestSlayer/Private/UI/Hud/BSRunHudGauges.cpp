@@ -160,9 +160,12 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		{
 			// Case allumée, ce que fera le second appui juste au-dessus, et le temps qui fond sous la case
 			Octagon(C, R.Grow(Px * 0.06f + 3.f), Px * 0.16f, 3.f, OpenWindow);
-			const FBSMenuRect Melt{X, Y + Px + 11.f, Px, 6.f};
-			C.Box(Melt.Grow(1.f), Ink.WithA(0.9f));
-			C.Box({Melt.X, Melt.Y, Px * FMath::Clamp(S.AgainShare, 0.f, 1.f), Melt.H}, OpenWindow);
+			if (S.AgainShare >= 0.f)
+			{
+				const FBSMenuRect Melt{X, Y + Px + 11.f, Px, 6.f};
+				C.Box(Melt.Grow(1.f), Ink.WithA(0.9f));
+				C.Box({Melt.X, Melt.Y, Px * FMath::Clamp(S.AgainShare, 0.f, 1.f), Melt.H}, OpenWindow);
+			}
 			const FBSMenuTextStyle Word = BSMenuDraw::Strong(22.f, GaugeWhite).Aligned(EBSMenuAlign::Center);
 			const float W = C.TextWidth(S.Again, Word);
 			const float At = FMath::Min(Mid, C.Width() - 24.f - W * 0.5f);

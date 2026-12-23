@@ -308,7 +308,13 @@ float UBSMatchHeroRig::GetSkillCooldown() const
 bool UBSMatchHeroRig::CanRecallBlade() const
 {
 	const UBSHeroCombatComponent* F = Fantassin.Get();
-	return F && F->CanRecallBlade();
+	if (!F || !F->CanRecallBlade()) { return false; }
+	// Une lame qui revient déjà ne se rappelle plus : la case s'éteint avec elle
+	for (const FBSBlade& B : F->GetKit().GetBlades())
+	{
+		if (!B.bFromUlt && !B.bReturning) { return true; }
+	}
+	return false;
 }
 
 float UBSMatchHeroRig::GetUltimate() const
@@ -334,6 +340,14 @@ bool UBSMatchHeroRig::GetSkillAgain(FString& OutWord, float& OutSeconds, float& 
 		OutWord = TEXT("Lancer les remparts");
 		OutSeconds = B->GetKit().GuardLeftSeconds();
 		OutShare = FMath::Clamp(OutSeconds / FMath::Max(B->GetKit().GetConfig().GuardTime, 0.01f), 0.f, 1.f);
+		return true;
+	}
+	if (CanRecallBlade())
+	{
+		// Pas de compte à rebours : le rappel reste possible tant que la lame est dehors
+		OutWord = TEXT("Rappeler la lame");
+		OutSeconds = 0.f;
+		OutShare = -1.f;
 		return true;
 	}
 	return false;

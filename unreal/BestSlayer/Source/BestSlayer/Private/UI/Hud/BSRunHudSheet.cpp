@@ -158,7 +158,7 @@ namespace BSRunHudSheetDetail
 		if (Kinds > Shown)
 		{
 			const float Px = X + (Cell + 16.f) * static_cast<float>(At % Columns);
-			C.Text(Px, Y + Step * static_cast<float>(At / Columns) + 26.f, FString(TEXT("+")) + FString::FromInt(Kinds - Shown) + FString(TEXT(" autres")), BSMenuDraw::Body(19.f, BSMenuTint::Dim));
+			C.Text(Px, Y + Step * static_cast<float>(At / Columns) + 26.f, FString(TEXT("+")) + FString::FromInt(Kinds - Shown) + FString(TEXT(" autres, à lire en pause")), BSMenuDraw::Body(19.f, BSMenuTint::Dim));
 			++At;
 		}
 		if (bBig) { return Down + 30.f; }
