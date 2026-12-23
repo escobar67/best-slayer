@@ -7,6 +7,7 @@
 #include "UI/Menus/BSMenuEnd.h"
 #include "UI/Menus/BSMenuHome.h"
 #include "UI/Menus/BSMenuHub.h"
+#include "UI/Menus/BSMenuOnline.h"
 #include "UI/Menus/BSMenuOptions.h"
 #include "UI/Menus/BSMenuPause.h"
 #include "Waves/BSMatchFeed.h"
@@ -22,7 +23,7 @@ class UBSMenuWidget;
 struct FBSMenuLoadCard;
 
 /** Écran ouvert, du plus ancien au plus récent : les options et les crédits se posent par-dessus et rendent la main. */
-enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Records, Guide };
+enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Records, Guide, Online, Reconnect };
 
 /**
  * Menus de la partie : accueil, pause, victoire, défaite, options, hub. Ouvre et ferme les écrans, met la partie en pause,
@@ -33,7 +34,7 @@ enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Recor
  *
  * `bs.Menu.Auto` vaut 1 dans le jeu (DefaultEngine.ini), sauf avec -BSNoMenu ou -BSAutoPlay : accueil au lancement, Échap / Start
  * pour la pause, écran de fin après la victoire ou la défaite.
- * Console : bs.Menu accueil | heros | pause | victoire | defaite | options | credits | records | guide | hub | fermer.
+ * Console : bs.Menu accueil | heros | pause | victoire | defaite | options | credits | records | guide | hub | coop | reconnexion | fermer.
  */
 UCLASS()
 class BESTSLAYER_API UBSMenuSubsystem : public UTickableWorldSubsystem
@@ -65,6 +66,20 @@ public:
 	void ResumeRun(int32 Kills, float Seconds) { KillCount = Kills; RunTime = Seconds; }
 	/** Complète la pause à son ouverture (stats, transformations, mutateurs) ; posé par le HUD de la partie. */
 	TFunction<void(FBSMenuRun&)> DescribeBuild;
+
+	// --- Coop en ligne (UI/Menus/BSMenuOnline) : l'écran ne connaît pas le réseau, le réseau ne dessine rien ---
+	/**
+	 * Demande d'un joueur : host, join (adresse), leave, hero (id), ready (0 ou 1), mode, difficulty, map (id), start,
+	 * give_up. Commun à tous les mondes : à lier une fois. Sans abonné, l'accueil ne propose pas la coop en ligne.
+	 */
+	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnOnlineRequest, const FString& /*Id*/, const FString& /*Arg*/);
+	static FOnOnlineRequest& OnOnlineRequest();
+	/** État de la session, à donner à chaque changement ; gardé d'une carte à l'autre. Playing ferme l'écran. */
+	void SetOnlineView(const FBSMenuOnlineView& View);
+	/** Montre la porte ou le salon (retour de partie, avis à lire). Un salon ouvert revient seul avec l'accueil. */
+	void OpenOnline();
+	/** Invité dont la liaison est coupée : secondes avant l'abandon, à redonner aussi souvent que voulu ; faux : revenue. */
+	void SetReconnect(bool bLost, float Seconds = 0.f);
 
 	/** Retour à l'accueil sans compter la partie : elle attend sur le disque. */
 	void LeaveUnplayed();
@@ -133,6 +148,10 @@ private:
 	APlayerController* Player() const;
 	void Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScreen>& Screen);
 	void Pop();
+	/** Écran ouvert de ce genre ; nul sinon. */
+	FBSMenuScreen* Shown(EBSMenuScreenKind Kind) const;
+	/** Ferme un écran où qu'il soit dans la pile. */
+	void Remove(EBSMenuScreenKind Kind);
 	void TakeInput();
 	void GiveInputBack();
 	void ShowHud(bool bShow);

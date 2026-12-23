@@ -10,11 +10,13 @@ Private/UI/Menus/BSMenuCanvas.cpp
 Private/UI/Menus/BSMenuCatalog.cpp
 Private/UI/Menus/BSMenuDraw.cpp
 Private/UI/Menus/BSMenuEnd.cpp
+Private/UI/Menus/BSMenuHeroStage.cpp
 Private/UI/Menus/BSMenuHome.cpp
 Private/UI/Menus/BSMenuHub.cpp
 Private/UI/Menus/BSMenuHubLayout.cpp
 Private/UI/Menus/BSMenuKeys.cpp
 Private/UI/Menus/BSMenuLoading.cpp
+Private/UI/Menus/BSMenuOnline.cpp
 Private/UI/Menus/BSMenuOptions.cpp
 Private/UI/Menus/BSMenuPage.cpp
 Private/UI/Menus/BSMenuPause.cpp

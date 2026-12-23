@@ -500,6 +500,13 @@ bool FBSMenuOptionsScreen::OnInput(EBSMenuInput In)
 		else { Sound(EBSMenuSound::Refuse); }
 		return true;
 	}
+	if (In == EBSMenuInput::Erase && Keys != nullptr && Cell != nullptr && Cell->Kind == EBSMenuItemKind::Custom)
+	{
+		const bool bDone = Keys->Clear(Cell->Id.Mid(4, 64), Cell->Id.StartsWith(TEXT("pad:")));
+		Sound(bDone ? EBSMenuSound::Accept : EBSMenuSound::Refuse);
+		if (bDone) { Rebuild(); }
+		return true;
+	}
 	if (In == EBSMenuInput::PrevTab || In == EBSMenuInput::NextTab)
 	{
 		SetTab(Tab + (In == EBSMenuInput::NextTab ? 1 : -1));
@@ -635,7 +642,7 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 					Also = L.Row.Also[Slot01];
 				}
 			}
-			const FString How = FString(Env.bPad ? TEXT("A : changer. Y : touche d'origine.") : TEXT("Entrée ou clic : changer. Tab : touche d'origine."));
+			const FString How = FString(Env.bPad ? TEXT("A : changer. Y : origine. X : vider.") : TEXT("Entrée ou clic : changer. Tab : origine. Retour arrière : vider."));
 			if (bLost) { Help = FString(TEXT("Cette action ne répond plus ici. ")) + How; }
 			else if (!Also.IsEmpty()) { Help = FString(TEXT("Répond aussi à ")) + Also + FString(TEXT(". ")) + How; }
 			else { Help = How + FString(TEXT(" Échap, F11 et ")) + Keys->PadCancelLabel() + FString(TEXT(" restent fixes.")); }

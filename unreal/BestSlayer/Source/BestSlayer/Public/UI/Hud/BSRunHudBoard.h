@@ -29,8 +29,16 @@ protected:
 		Inner.Text(X0 + X * K, Y0 + BaselineY * K, InText, Scaled(Style), Grow);
 	}
 	virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override { Inner.Glow(Placed(R), Spread * K, C); }
+	virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override { Inner.Poly(Placed(Points), C); }
+	virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override { Inner.Stroke(Placed(Points), T * K, C); }
 
 private:
+	TArray<FBSMenuPoint> Placed(const TArray<FBSMenuPoint>& Points) const
+	{
+		TArray<FBSMenuPoint> Out;
+		for (const FBSMenuPoint& P : Points) { Out.Add(FBSMenuPoint{X0 + P.X * K, Y0 + P.Y * K}); }
+		return Out;
+	}
 	FBSMenuRect Placed(const FBSMenuRect& R) const { return FBSMenuRect{X0 + R.X * K, Y0 + R.Y * K, R.W * K, R.H * K}; }
 	FBSMenuTextStyle Scaled(const FBSMenuTextStyle& Style) const
 	{

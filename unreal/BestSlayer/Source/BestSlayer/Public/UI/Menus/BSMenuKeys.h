@@ -31,6 +31,8 @@ public:
 	void Begin(const FString& Id, bool bPad);
 	/** Propose la touche d'origine d'une case ; faux si elle l'a déjà ou n'en avait pas. */
 	bool Restore(const FString& Id, bool bPad);
+	/** Laisse une case sans touche ; faux si elle l'est déjà. */
+	bool Clear(const FString& Id, bool bPad);
 	/** Touche enfoncée, en nom de FKey. */
 	void Press(const FString& KeyName);
 	void Answer(bool bSwap) { Session.Answer(bSwap); }

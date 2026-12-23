@@ -21,6 +21,12 @@
   `python3 unreal/tools/arena/fonderie/preview.py <dossier>`.
   **Attend le PC** : `powershell -ExecutionPolicy Bypass -File unreal\tools\arena\validate-fonderie.ps1` (compilation, import,
   carte, sonde, captures), puis luminance, grain MegaLights, images par seconde avec une vague.
+- 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne, côté écran** : porte (ouvrir, rejoindre), salon
+  (héros, puis équipe, réglages et adresses), reconnexion (`UI/Menus/BSMenuOnline`), dessin des signaux (`UI/Hud/BSRunHudSignals`), entrée
+  « Coop en ligne » à l'accueil (cachée tant que le réseau n'est pas lié). Décisions D-37 à D-41. Tests `BestSlayer.Menus.Salon*`,
+  `BestSlayer.Interface.TeamSignals`. **Reste au fil réseau** : se lier à `UBSMenuSubsystem::OnOnlineRequest()`, appeler `SetOnlineView` et
+  `SetReconnect`, peindre `BSRunHudSignals::Paint` dans son widget. **ATTEND LE PC** : compilation MSVC (module ApplicationCore), saisie et
+  collage de l'adresse sur AZERTY, pavé à la manette, deux vraies machines.
 - 2026-12-23 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **retouches de la reprise** (U32, U33, E40, E41, C47), après la PR 525.
   La pause dit que la partie est gardée et sépare les sorties qui la perdent ; événement, portail ou Faille en cours annoncés avant de suspendre ;
   partie d'une ancienne version ou fichier abîmé expliqués dès l'accueil ; souris bousculée sans effet dans les menus ; niveau, arène et difficulté

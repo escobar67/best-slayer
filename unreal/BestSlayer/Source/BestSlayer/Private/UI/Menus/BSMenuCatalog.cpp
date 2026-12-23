@@ -147,6 +147,19 @@ namespace BSMenuCatalogDetail
 		}
 	}
 
+	/** « #9fd8bf » ; un caractère inattendu compte pour 0. */
+	FBSMenuColor ParseColor(const FString& Text)
+	{
+		uint32 Rgb = 0;
+		for (int32 I = Text.StartsWith(TEXT("#")) ? 1 : 0; I < Text.Len(); ++I)
+		{
+			const TCHAR C = (*Text)[I];
+			const uint32 Digit = C >= '0' && C <= '9' ? static_cast<uint32>(C - '0') : (C >= 'a' && C <= 'f' ? static_cast<uint32>(C - 'a' + 10) : (C >= 'A' && C <= 'F' ? static_cast<uint32>(C - 'A' + 10) : 0u));
+			Rgb = Rgb * 16u + Digit;
+		}
+		return FBSMenuColor::Hex(Rgb);
+	}
+
 	void BuildChoices(const FBSMenuFiles& Files, const FBSMenuAvailability& Available, FBSMenuCatalog& Out, TArray<FString>& Errors)
 	{
 		Out.DefaultMap = Files.Maps.TextOr(TEXT("default"), FString());
@@ -200,6 +213,10 @@ namespace BSMenuCatalogDetail
 			Errors.Add(TEXT("arena_waves.json > difficulties vide"));
 		}
 
+		for (int32 I = 0; I < Files.Waves.ArrayNum(TEXT("revive.marker_colors")); ++I)
+		{
+			Out.PlayerColors.Add(ParseColor(Files.Waves.TextOr(FString(TEXT("revive.marker_colors.")) + FString::FromInt(I), FString(TEXT("#eeeae0")))));
+		}
 		Out.DefaultMode = Files.Waves.TextOr(TEXT("default_mode"), TEXT("complete"));
 		for (const FBSMenuChoice& Extra : Available.ExtraModes)
 		{
@@ -424,6 +441,7 @@ FBSMenuAvailability BSMenuCatalog::ShortRun(int32 FinalWave)
 	A.HiddenEntries.Add(TEXT("tutorial"));
 	A.HiddenEntries.Add(TEXT("practice"));
 	A.HiddenEntries.Add(TEXT("court"));
+	A.HiddenEntries.Add(TEXT("online"));
 	return A;
 }
 
