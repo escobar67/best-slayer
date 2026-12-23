@@ -24,7 +24,7 @@
   Écrans du salon, de la reconnexion et signaux d'équipe reliés (`BSNetMenuView`, `HandleOnlineRequest`, `PublishView`), **entrée ouverte à l'accueil**.
   Noms, retrait d'un invité, « Rejouer ensemble », protection au retour d'une coupure et **forge des invités** reliés.
   **ATTEND LE PC** : compilation MSVC, puis une partie à deux machines : `-BSNet=host -BSNetExpect=1` et `-BSNet=join:<adresse>`.
-  Reste : forge en partie pour les invités (PR 492), Débordement en ligne (PR 497).
+  Reste : Débordement en ligne (le miroir de `ABSPvpDirector`), dans une PR à part.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh net match match_deroule boss` et `bash unreal/tools/cloud-tests/check-engine.sh`.
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne corrigée avant son ouverture** (U34 à U44, E42 à E44,
   C48, C49 du contrôle AAA). Adresse publique masquée, adresse tirée d'un texte collé (`UI/Menus/BSMenuAddress`), noms, retrait d'un joueur,
