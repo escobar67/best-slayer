@@ -51,11 +51,36 @@ namespace BSVfxRecipes
 	// --- Fantassin (`fantassin_fx.gd`) : ce que ABSCombatFx ne montre pas déjà ---
 
 	BESTSLAYER_API void FantassinDash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float DistanceCm);
-	BESTSLAYER_API void FantassinThrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm);
+	BESTSLAYER_API void FantassinThrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm, float Charge = 0.f);
 	BESTSLAYER_API void FantassinFinisher(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm);
 	BESTSLAYER_API void FantassinMoulinet(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm);
 	BESTSLAYER_API void FantassinPlungeDive(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir);
 	BESTSLAYER_API void FantassinPlungeLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Tip, float RadiusCm);
+	/** Battement de l'Estoc chargé, à la garde : Ratio = charge (0 à 1) ; bFull = elle vient de se remplir. */
+	BESTSLAYER_API void FantassinCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float Ratio, bool bFull);
+	BESTSLAYER_API void FantassinRising(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, bool bFinisher);
+	/** Lame boomerang : départ (At = main), demi-tour, rattrapage (bCut = Tranche de retour prête). */
+	BESTSLAYER_API void FantassinBladeThrow(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, bool bCircle);
+	BESTSLAYER_API void FantassinBladeTurn(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir);
+	BESTSLAYER_API void FantassinBladeCatch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, bool bCut);
+	/** Tour de la lame en vol (rad), partagé avec son modèle 3D. */
+	BESTSLAYER_API float FantassinBladeSpin(int32 Key, float TimeS);
+	/** Axe de rotation de la lame : la verticale, penchée de bank_deg autour de la course. */
+	BESTSLAYER_API FVector FantassinBladeAxis(const FBSVfxConfig& Cfg, const FVector& Dir);
+	/** Croix d'énergie, une image : lame de l'ultime, ou repli quand le modèle 3D manque. */
+	BESTSLAYER_API void FantassinBladeCross(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Axis, float SpinRad, float Scale, float Power);
+	/** Braises semées par une lame de la compétence. */
+	BESTSLAYER_API void FantassinBladeEmbers(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At);
+	/** Emprise arrachée : elle sort du corps en filaments que le héros boit (FBSVfxSim::AimWisps). */
+	BESTSLAYER_API void FantassinEmpriseRip(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& TargetFeet, const FVector& HeroChest, int32 Marks);
+	BESTSLAYER_API void FantassinEmpriseBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& TargetFeet, float RadiusCm);
+	/** Corps marqué, à appeler toutes les 0,2 s : l'énergie turquoise suinte, plus fort avec les marques. */
+	BESTSLAYER_API void FantassinEmpriseSeep(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& TargetFeet, float BodyRadiusCm, float BodyHeightCm, int32 Marks);
+	/** Marques au-dessus de la tête, une image ; HalfScreenPerCm = demi-hauteur d'écran vue à 1 cm (tan du demi-champ vertical). */
+	BESTSLAYER_API void FantassinMarks(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& HeadTop, const FVector& Camera, int32 Marks, int32 MaxMarks, int32 BurstAt, float HalfScreenPerCm);
+	/** Tempête dévorante : lames qui se lèvent autour du héros (une image, K = part de la préparation), puis départ. */
+	BESTSLAYER_API void FantassinStormGather(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, int32 Count, float K);
+	BESTSLAYER_API void FantassinStormRelease(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, int32 Count);
 
 	// --- Sévère (`severe_fx.gd`) ---
 

@@ -285,6 +285,7 @@ bool FBSVfxConfig::Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, co
 	PetardShake.RadiusM = F.Num(TEXT("shake_near.petard_explosion.radius_m"));
 	TankShake.Trauma = F.Num(TEXT("shake_near.tank_slam.trauma"));
 	TankShake.RadiusM = F.Num(TEXT("shake_near.tank_slam.radius_m"));
+	MarksMaxPx = F.Num(TEXT("hero_readability.marks_max_height_px"));
 
 	Orb.Enemy.Body = F.Danger(TEXT("enemy_orb.body_color"), Palette, Mode);
 	Orb.Enemy.Core = F.Danger(TEXT("enemy_orb.core_color"), Palette, Mode);

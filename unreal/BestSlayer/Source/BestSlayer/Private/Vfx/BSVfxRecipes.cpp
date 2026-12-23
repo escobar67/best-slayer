@@ -124,6 +124,55 @@ namespace BSVfxRecipesDetail
 		Sim.Add(S);
 	}
 
+	/** Éclats d'énergie penchés vers l'extérieur, à la distance qui touche : irréguliers, jamais un anneau. */
+	void OutwardShards(FBSVfxSim& Sim, const FBSVfxRamp& R, const FVector& Center, float RadiusCm, int32 Count, float Low, float High, float Energy)
+	{
+		for (int32 I = 0; I < Count; ++I)
+		{
+			const FVector D = Yaw(FVector(1, 0, 0), 360.f * (static_cast<float>(I) + 0.6f * Hash(I, 51)) / static_cast<float>(FMath::Max(Count, 1)));
+			FBSVfxSpike P;
+			P.Base = Center + D * (RadiusCm * FMath::Lerp(0.86f, 0.98f, Hash(I, 52)));
+			P.Dir = (UpZ + D * 0.7).GetSafeNormal();
+			P.HeightCm = FMath::Lerp(Low, High, Hash(I, 53));
+			P.WidthCm = 13.f;
+			P.Rise = 0.05f;
+			P.Hold = 0.08f;
+			P.Fall = 0.14f;
+			P.DelayS = 0.04f;
+			P.Energy = Energy;
+			P.Color = Mix(R.Body, R.Core, 0.2f);
+			Sim.Add(P);
+		}
+	}
+
+	/** Roulis (°) qui met la normale d'un croissant d'axe Dir sur Axis (repère de FBSVfxSim::BuildBlade). */
+	float RollOnto(const FVector& Dir, const FVector& Axis)
+	{
+		const FVector Ref = FMath::Abs(Dir.Z) > 0.95 ? FVector(1, 0, 0) : UpZ;
+		const FVector Lat = FVector::CrossProduct(Ref, Dir).GetSafeNormal();
+		const FVector Up = FVector::CrossProduct(Dir, Lat);
+		return FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(-FVector::DotProduct(Axis, Lat)), static_cast<float>(FVector::DotProduct(Axis, Up))));
+	}
+
+	/** Sabre d'énergie courbé, centré sur At, couché dans le plan d'axe Axis et tourné de AngleRad. */
+	FBSVfxBlade Sabre(const FBSVfxRamp& Ramp, const FVector& At, const FVector& Axis, float AngleRad, float HalfLengthCm, float WidthCm, float ThickCm, float Energy)
+	{
+		FVector U;
+		FVector V;
+		Basis(Axis, U, V);
+		FBSVfxBlade B;
+		B.Ramp = Ramp;
+		B.HalfDeg = 34.f;
+		B.R0 = B.R1 = HalfLengthCm / FMath::Sin(FMath::DegreesToRadians(B.HalfDeg));
+		B.Dir = (U * FMath::Cos(AngleRad) + V * FMath::Sin(AngleRad)).GetSafeNormal();
+		B.Center = At - B.Dir * (B.R0 * 0.93f);
+		B.TiltDeg = RollOnto(B.Dir, Axis);
+		B.WidthCm = WidthCm;
+		B.ThickCm = ThickCm;
+		B.Energy = Energy;
+		return B;
+	}
+
 	/** Bits : débris selon la matière du boss. */
 	const FBSVfxBurst& Bits(const FBSVfxConfig& Cfg, const FBSVfxSignature& Look)
 	{
@@ -485,30 +534,49 @@ namespace BSVfxRecipes
 		Light(Sim, Feet + UpZ * 90.0 + F * (DistanceCm * 0.4f), R.Body, 1.2f, 350.f, 0.18f);
 	}
 
-	void FantassinThrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm)
+	void FantassinThrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm, float Charge)
 	{
+		const float Grow = 1.f + 0.4f * FMath::Clamp(Charge, 0.f, 1.f); // « grossit de 40 % à pleine charge »
 		const FBSVfxSheet& S = Cfg.Fantassin;
 		const FBSVfxRamp& R = Cfg.FantassinRamp;
 		const FVector F = Flat(Dir);
 		const FVector A = Feet + UpZ * 128.0 + F * 50.0 + Yaw(F, 90.f) * 42.0; // côté lame : le corps ne cache pas la lance
 		Sim.FloorZ = static_cast<float>(Feet.Z);
-		Spear(Sim, R, A, F, LengthCm + 60.f, S.N(TEXT("thrust_aaa.width")), S.N(TEXT("thrust_aaa.life_s")), S.N(TEXT("thrust_aaa.energy")), S.N(TEXT("thrust_aaa.sweep_part")));
+		Spear(Sim, R, A, F, LengthCm + 60.f, S.N(TEXT("thrust_aaa.width")) * Grow, S.N(TEXT("thrust_aaa.life_s")), S.N(TEXT("thrust_aaa.energy")), S.N(TEXT("thrust_aaa.sweep_part")));
 		for (int32 J = -1; J <= 1; J += 2)
 		{
 			// Sillages évasés de part et d'autre du héros : la percée se lit de dos
 			Spear(Sim, R, Feet + UpZ * (J > 0 ? 95.0 : 75.0) + Yaw(F, 90.f * static_cast<float>(J)) * 48.0, Yaw(F, 9.f * static_cast<float>(J)), LengthCm * 0.8f,
-				S.N(TEXT("thrust_aaa.width")) * 0.4f, S.N(TEXT("thrust_aaa.life_s")), S.N(TEXT("thrust_aaa.energy")) * 0.55f, S.N(TEXT("thrust_aaa.sweep_part")), 0.02f);
+				S.N(TEXT("thrust_aaa.width")) * Grow * 0.4f, S.N(TEXT("thrust_aaa.life_s")), S.N(TEXT("thrust_aaa.energy")) * 0.55f, S.N(TEXT("thrust_aaa.sweep_part")), 0.02f);
 		}
 		for (int32 J = 0; J < 3; ++J)
 		{
 			const float K = static_cast<float>(J + 1) / 3.f;
 			// Les étincelles naissent quand la pointe passe, pas toutes au départ
 			const float Delay = S.N(TEXT("thrust_aaa.life_s")) * S.N(TEXT("thrust_aaa.sweep_part")) * K;
-			Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("thrust_aaa.sparks")) / 3.f, 1.2f, 1.f, 1.f, 1.f, 0.f, Delay), A + F * (LengthCm * K), F + UpZ * 0.5, Mix(R.Core, R.Body, 0.3f));
+			Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("thrust_aaa.sparks")) * Grow / 3.f, 1.2f, 1.f, 1.f, 1.f, 0.f, Delay), A + F * (LengthCm * K), F + UpZ * 0.5, Mix(R.Core, R.Body, 0.3f));
 		}
 		Sim.Burst(Cfg.Bursts.Embers, Emit(S.N(TEXT("thrust_aaa.embers"))), A + F * (LengthCm * 0.5f), UpZ, R.Body);
 		Sim.Burst(Cfg.Bursts.Smoke, Emit(3.f, 1.f, 0.6f, 0.8f, 0.8f, 40.f), Feet + UpZ * 15.0, UpZ * 0.5 - F, S.Color(TEXT("dust.tint")));
-		Light(Sim, Feet + F * (LengthCm * 0.5f) + UpZ * 100.0, R.Body, 2.5f, FMath::Max(LengthCm, 300.f), 0.2f);
+		Light(Sim, Feet + F * (LengthCm * 0.5f) + UpZ * 100.0, R.Body, 2.5f * Grow, FMath::Max(LengthCm, 300.f), 0.2f);
+		if (Charge > 0.f)
+		{
+			// Les deux lames de la charge partent avec la pointe et s'ouvrent en croix, face à la course
+			for (int32 I = 0; I < 4; ++I)
+			{
+				const float Far = I < 2 ? 0.3f : 0.85f; // deux croix sur la course, la seconde plus grande
+				FBSVfxBlade B = Sabre(R, A + F * (LengthCm * Far), (F + UpZ * 0.25).GetSafeNormal(), PI * (0.25f + 0.5f * static_cast<float>(I % 2)),
+					110.f * (0.4f + 0.6f * Charge) * (0.6f + Far), 28.f, 10.f, 2.4f);
+				B.DelayS = 0.09f * Far;
+				B.Life = 0.26f;
+				B.Sweep = 0.3f;
+				B.Side = I % 2 == 0 ? 1.f : -1.f;
+				Sim.Add(B);
+			}
+			// Le sol se soulève derrière lui : un coup chargé part d'un appui, pas d'une glissade
+			Flare(Sim, Cfg, A + F * 60.0, R.Core, 1.f + Charge);
+			Sim.Burst(Cfg.Bursts.Debris, Emit(4.f + 6.f * Charge, 0.8f), Feet + UpZ * 10.0, UpZ - F * 0.8, Cfg.Stone);
+		}
 	}
 
 	void FantassinFinisher(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm)
@@ -561,28 +629,306 @@ namespace BSVfxRecipes
 		Sim.FloorZ = static_cast<float>(Feet.Z);
 		Sim.Burst(Cfg.Bursts.Smoke, Emit(6.f, 1.2f, 0.7f, 0.9f, 0.9f, RadiusCm * 0.6f), Tip + UpZ * 15.0, UpZ, S.Color(TEXT("dust.tint")));
 		Sim.Burst(Cfg.Bursts.Debris, Emit(8.f), Tip + UpZ * 10.0, UpZ, Cfg.Stone);
-		// Le rayon qui touche, en éclats inclinés vers l'extérieur : irréguliers, jamais un anneau
-		for (int32 I = 0; I < 10; ++I)
-		{
-			const FVector D = Yaw(FVector(1, 0, 0), 36.f * (static_cast<float>(I) + 0.6f * Hash(I, 51)));
-			FBSVfxSpike P;
-			P.Base = Feet + D * (RadiusCm * FMath::Lerp(0.86f, 0.98f, Hash(I, 52)));
-			P.Dir = (UpZ + D * 0.7).GetSafeNormal();
-			P.HeightCm = FMath::Lerp(45.f, 95.f, Hash(I, 53));
-			P.WidthCm = 13.f;
-			P.Rise = 0.05f;
-			P.Hold = 0.08f;
-			P.Fall = 0.14f;
-			P.DelayS = 0.04f;
-			P.Energy = 2.2f;
-			P.Color = Mix(R.Body, R.Core, 0.2f);
-			Sim.Add(P);
-		}
+		OutwardShards(Sim, R, Feet, RadiusCm, 10, 45.f, 95.f, 2.2f); // le rayon qui touche
 		// L'énergie de la lame plantée remonte en geyser le long de l'acier
 		Spear(Sim, R, Tip + UpZ * 5.0, UpZ, S.N(TEXT("plunge_aaa.geyser_height")) * CmPerM * 1.5f, S.N(TEXT("plunge_aaa.width")) * 1.1f, S.N(TEXT("plunge_aaa.life_s")), S.N(TEXT("plunge_aaa.energy")) * 1.6f,
 			S.N(TEXT("plunge_aaa.sweep_part")));
 		Sim.Burst(Cfg.Bursts.Embers, Emit(S.N(TEXT("plunge_aaa.embers")), 1.6f), Tip + UpZ * 40.0, UpZ, R.Body);
 		Flare(Sim, Cfg, Tip + UpZ * 25.0, R.Core, S.N(TEXT("plunge_aaa.flare")));
+	}
+
+	void FantassinCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float Ratio, bool bFull)
+	{
+		const FBSVfxRamp& R = Cfg.FantassinRamp;
+		const FVector F = Flat(Dir);
+		const float K = FMath::Clamp(Ratio, 0.f, 1.f);
+		const FVector Guard = Feet + UpZ * 115.0 + Yaw(F, 90.f) * 48.0 - F * 10.0; // lame armée, côté droit
+		// Deux lames croisées qui se resserrent sur la garde et grossissent avec la charge
+		for (int32 I = 0; I < 2; ++I)
+		{
+			FBSVfxBlade B = Sabre(R, Guard, (F + UpZ * 0.35).GetSafeNormal(), PI * (0.5f * static_cast<float>(I) + 1.3f * K), 60.f * FMath::Lerp(0.45f, 0.9f, K), 20.f * (0.6f + 0.6f * K), 7.f, 1.1f + 1.3f * K);
+			B.Life = 0.28f;
+			B.Sweep = 0.45f;
+			B.Side = I == 0 ? 1.f : -1.f;
+			Sim.Add(B);
+		}
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(3.f + 6.f * K, 0.35f, 0.7f, 0.8f), Guard, UpZ, Mix(R.Body, R.Core, 0.3f));
+		if (bFull)
+		{
+			// Charge pleine : un éclat net, une fois. La lumière attend le coup (retour du 2026-12-08)
+			Flare(Sim, Cfg, Guard, R.Core, 1.5f);
+			Sim.Burst(Cfg.Bursts.Sparks, Emit(12.f, 0.6f), Guard, UpZ, R.Core);
+			Spear(Sim, R, Guard - UpZ * 30.0, UpZ, 170.f, 0.16f, 0.3f, 2.4f);
+		}
+	}
+
+	void FantassinRising(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, bool bFinisher)
+	{
+		const FBSVfxSheet& S = Cfg.Fantassin;
+		const FBSVfxRamp& R = Cfg.FantassinRamp;
+		const FVector F = Flat(Dir);
+		const float K = bFinisher ? 1.25f : 1.f;
+		Sim.FloorZ = static_cast<float>(Feet.Z);
+		// Le croissant part bas côté lame, passe au-dessus et finit à gauche : ouvert vers la caméra, il se lit de dos
+		const FVector Right = Yaw(F, 90.f);
+		FBSVfxBlade B = BladeFrom(S, TEXT("slash_aaa.finisher"), R, Feet + UpZ * 95.0 + F * (ReachCm * 0.3f), F, ReachCm * 0.6f / CmPerM * K, 82.f);
+		B.Dir = (UpZ * 0.75 + Right * 0.55 + F * 0.35).GetSafeNormal();
+		const FVector Face = F * 0.9 - Right * 0.35; // vers où regarde le plan du croissant
+		B.TiltDeg = RollOnto(B.Dir, (Face - B.Dir * FVector::DotProduct(Face, B.Dir)).GetSafeNormal());
+		B.WidthCm *= 0.7f;
+		B.Side = 1.f;
+		Sim.Add(B);
+		// Le sillage de la lame monte avec lui
+		Spear(Sim, R, Feet + F * 80.0 + UpZ * 30.0, (UpZ + F * 0.17).GetSafeNormal(), 270.f * K, 0.24f, 0.3f, 2.2f);
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(14.f * K, 0.9f), Feet + F * 90.0 + UpZ * 60.0, UpZ + F * 0.2, Mix(R.Core, R.Body, 0.3f));
+		Sim.Burst(Cfg.Bursts.Embers, Emit(10.f * K, 1.6f), Feet + F * 80.0 + UpZ * 120.0, UpZ, R.Body);
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(4.f, 1.f, 0.6f, 0.8f, 0.8f, 50.f), Feet + UpZ * 12.0, UpZ * 0.3 - F, S.Color(TEXT("dust.tint")));
+		Sim.Burst(Cfg.Bursts.Debris, Emit(5.f * K, 0.8f), Feet + F * 60.0 + UpZ * 8.0, UpZ + F * 0.3, Cfg.Stone);
+		Light(Sim, Feet + F * 90.0 + UpZ * 140.0, R.Body, S.N(TEXT("slash_aaa.finisher.light_energy")) * K, 450.f, 0.18f);
+	}
+
+	void FantassinBladeThrow(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, bool bCircle)
+	{
+		const FBSVfxSheet& S = Cfg.Fantassin;
+		const FBSVfxRamp& R = Cfg.FantassinRamp;
+		const FVector F = Flat(Dir);
+		// Le geste du lancer : une taille large et basse qui ouvre la route à la lame
+		FBSVfxBlade B = BladeFrom(S, TEXT("slash_aaa.combo"), R, At - F * 20.0, F, S.N(TEXT("boomerang.throw_radius")), bCircle ? 175.f : S.N(TEXT("boomerang.throw_half_deg")));
+		B.WidthCm = S.N(TEXT("boomerang.width")) * CmPerM * 1.2f;
+		B.ThickCm = S.N(TEXT("boomerang.thickness")) * CmPerM * 0.8f;
+		B.Energy = S.N(TEXT("boomerang.energy"));
+		B.TiltDeg = S.N(TEXT("boomerang.throw_tilt_deg"));
+		Sim.Add(B);
+		const FVector Out = At + F * (S.N(TEXT("boomerang.throw_radius")) * CmPerM);
+		Flare(Sim, Cfg, Out, R.Core, S.N(TEXT("boomerang.throw_flare")));
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(8.f, 1.f, 0.9f), Out, Dir, Mix(R.Core, R.Body, 0.4f));
+		if (!bCircle)
+		{
+			Spear(Sim, R, At + F * 40.0 + UpZ * 10.0, Dir, 300.f, 0.16f, 0.22f, 1.8f); // l'air fendu derrière elle
+		}
+		Light(Sim, Out, R.Body, 1.6f, 350.f, 0.16f);
+	}
+
+	void FantassinBladeTurn(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir)
+	{
+		const FBSVfxSheet& S = Cfg.Fantassin;
+		const FBSVfxRamp& R = Cfg.FantassinRamp;
+		const FVector F = Flat(Dir);
+		Flare(Sim, Cfg, At, R.Core, S.N(TEXT("boomerang.turn_flare")));
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("boomerang.turn_sparks"))), At, F, Mix(R.Core, R.Body, 0.4f));
+		// Le virage : un croissant ouvert vers l'avant, que la lame quitte en revenant
+		FBSVfxBlade B = BladeFrom(S, TEXT("slash_aaa.combo"), R, At - F * 60.0, F, S.N(TEXT("boomerang.radius")), S.N(TEXT("boomerang.half_deg")));
+		B.WidthCm = S.N(TEXT("boomerang.width")) * CmPerM;
+		B.ThickCm = S.N(TEXT("boomerang.thickness")) * CmPerM * 0.7f;
+		B.TiltDeg = S.N(TEXT("boomerang.bank_deg"));
+		Sim.Add(B);
+		Light(Sim, At, R.Body, 1.4f, 320.f, 0.15f);
+	}
+
+	void FantassinBladeCatch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, bool bCut)
+	{
+		const FBSVfxSheet& S = Cfg.Fantassin;
+		const FBSVfxRamp& R = Cfg.FantassinRamp;
+		Flare(Sim, Cfg, At, R.Core, S.N(TEXT("boomerang.catch_flare")) * (bCut ? 1.25f : 1.f));
+		Sim.Burst(Cfg.Bursts.Embers, Emit(S.N(TEXT("boomerang.catch_embers")), 1.2f), At, UpZ, R.Body);
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(6.f, 0.6f, 0.8f), At, UpZ, R.Core);
+		Light(Sim, At, R.Body, S.N(TEXT("boomerang.catch_light")), 350.f, 0.18f);
+		if (bCut)
+		{
+			// Tranche de retour prête : l'énergie file le long de l'épée, deux traits qui se croisent
+			Spear(Sim, R, At - UpZ * 70.0, (UpZ + FVector(0.35, 0.35, 0)).GetSafeNormal(), 190.f, 0.2f, 0.32f, 2.8f);
+			Spear(Sim, R, At - UpZ * 70.0, (UpZ - FVector(0.35, 0.35, 0)).GetSafeNormal(), 190.f, 0.2f, 0.32f, 2.8f, 0.22f, 0.03f);
+		}
+	}
+
+	float FantassinBladeSpin(int32 Key, float TimeS)
+	{
+		constexpr float TurnRate = 28.f; // rad/s (`boomerang.gd`)
+		return Wrap(TimeS * TurnRate + static_cast<float>(Key % 7), 2.f * PI);
+	}
+
+	FVector FantassinBladeAxis(const FBSVfxConfig& Cfg, const FVector& Dir)
+	{
+		const float Bank = FMath::DegreesToRadians(Cfg.Fantassin.N(TEXT("boomerang.bank_deg")));
+		return (UpZ * FMath::Cos(Bank) + Yaw(Flat(Dir), 90.f) * FMath::Sin(Bank)).GetSafeNormal();
+	}
+
+	void FantassinBladeCross(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Axis, float SpinRad, float Scale, float Power)
+	{
+		// Même envergure que la croix de lames du dos (1,2 m)
+		for (int32 I = 0; I < 2; ++I)
+		{
+			FBSVfxBlade B = Sabre(Cfg.FantassinRamp, At, Axis, SpinRad + 0.5f * PI * static_cast<float>(I), 62.f * Scale, 24.f * Scale, 9.f * Scale, Cfg.Fantassin.N(TEXT("boomerang.energy")) * Power);
+			B.Seed = I;
+			Sim.Hold(B);
+		}
+	}
+
+	void FantassinBladeEmbers(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At)
+	{
+		Sim.Burst(Cfg.Bursts.Embers, Emit(Cfg.Fantassin.N(TEXT("boomerang.embers")), 0.6f, 0.9f, 0.6f, 1.f, 30.f), At, UpZ, Cfg.FantassinRamp.Body);
+	}
+
+	void FantassinEmpriseRip(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& TargetFeet, const FVector& HeroChest, int32 Marks)
+	{
+		const FBSVfxSheet& S = Cfg.Fantassin;
+		const FBSVfxRamp& R = Cfg.FantassinRamp;
+		const float M = static_cast<float>(FMath::Max(Marks, 1));
+		const FVector Chest = TargetFeet + UpZ * (S.N(TEXT("emprise.chest_height")) * CmPerM);
+		const FVector Away = Flat(Chest - HeroChest);
+		Sim.FloorZ = static_cast<float>(TargetFeet.Z);
+		Flare(Sim, Cfg, Chest, R.Core, S.N(TEXT("emprise.rip_flare")) * (0.8f + 0.2f * M));
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("emprise.sparks_per_mark")) * M, 0.8f), Chest, UpZ * 0.5 - Away, Mix(R.Core, R.Body, 0.4f));
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("emprise.smoke_per_mark")) * M, 0.8f, 0.5f, 0.7f, 0.7f), Chest, UpZ, R.Deep);
+		const int32 N = FMath::Clamp(FMath::RoundToInt(S.N(TEXT("emprise.wisps_per_mark")) * M), 1, S.I(TEXT("emprise.wisps_max_per_rip")));
+		for (int32 I = 0; I < N; ++I)
+		{
+			// Chaque filament part d'un autre point du corps et prend son propre détour
+			const float H0 = Hash(I, 61);
+			const FVector D = Yaw(Away, 300.f * (static_cast<float>(I) + 0.5f) / static_cast<float>(N) - 150.f);
+			FBSVfxWisp W;
+			W.From = Chest + D * 28.0 + UpZ * FMath::Lerp(-35.f, 45.f, H0);
+			W.To = HeroChest;
+			W.Lift = UpZ * (S.N(TEXT("emprise.wisp_lift")) * CmPerM * FMath::Lerp(0.7f, 1.2f, H0)) + D * FMath::Lerp(50.f, 120.f, Hash(I, 62));
+			W.Life = S.N(TEXT("emprise.wisp_life_s")) * FMath::Lerp(0.9f, 1.15f, Hash(I, 63));
+			W.DelayS = S.N(TEXT("emprise.wisp_stagger_s")) * static_cast<float>(I);
+			W.RadiusCm = S.N(TEXT("emprise.wisp_size")) * CmPerM * 0.45f;
+			W.Energy = 1.8f;
+			W.EndFlareM = S.N(TEXT("emprise.absorb_flare")) * 0.6f;
+			W.Ramp = R;
+			Sim.Add(W);
+		}
+	}
+
+	void FantassinEmpriseBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& TargetFeet, float RadiusCm)
+	{
+		const FBSVfxSheet& S = Cfg.Fantassin;
+		const FBSVfxRamp& R = Cfg.FantassinRamp;
+		const FVector Chest = TargetFeet + UpZ * (S.N(TEXT("emprise.chest_height")) * CmPerM);
+		Sim.FloorZ = static_cast<float>(TargetFeet.Z);
+		Flare(Sim, Cfg, Chest, R.Core, S.N(TEXT("emprise.burst_flare")));
+		// Les fissures du corps cèdent : des lames d'énergie sortent dans tous les sens, inégales
+		const int32 N = 9;
+		for (int32 I = 0; I < N; ++I)
+		{
+			const FVector D = Yaw(FVector(1, 0, 0), 360.f * (static_cast<float>(I) + 0.7f * Hash(I, 71)) / static_cast<float>(N));
+			const FVector Out = (D + UpZ * FMath::Lerp(-0.1f, 0.9f, Hash(I, 72))).GetSafeNormal();
+			Spear(Sim, R, Chest + Out * 25.0, Out, RadiusCm * FMath::Lerp(0.55f, 0.95f, Hash(I, 73)), FMath::Lerp(0.16f, 0.3f, Hash(I, 74)), FMath::Lerp(0.26f, 0.36f, Hash(I, 75)), 2.4f, 0.24f, 0.02f * Hash(I, 76));
+		}
+		OutwardShards(Sim, R, TargetFeet, RadiusCm, 9, 30.f, 70.f, 1.8f); // le rayon qui touche
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("emprise.burst_sparks")), 1.2f), Chest, UpZ, Mix(R.Core, R.Body, 0.3f));
+		Sim.Burst(Cfg.Bursts.Embers, Emit(S.N(TEXT("emprise.burst_embers")), 1.8f, 1.f, 1.f, 1.f, 40.f), Chest, UpZ, R.Body);
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("emprise.burst_smoke")), 1.2f, 0.7f, 0.9f, 0.8f, RadiusCm * 0.3f), TargetFeet + UpZ * 40.0, UpZ, R.Dust);
+		Sim.Burst(Cfg.Bursts.Debris, Emit(6.f, 0.9f), TargetFeet + UpZ * 10.0, UpZ, Cfg.Stone);
+		Light(Sim, Chest, R.Body, S.N(TEXT("emprise.burst_light")), RadiusCm * 2.f, 0.22f);
+	}
+
+	void FantassinEmpriseSeep(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& TargetFeet, float BodyRadiusCm, float BodyHeightCm, int32 Marks)
+	{
+		const FBSVfxRamp& R = Cfg.FantassinRamp;
+		Sim.FloorZ = static_cast<float>(TargetFeet.Z);
+		Sim.Burst(Cfg.Bursts.Embers, Emit(static_cast<float>(FMath::Clamp(Marks, 1, 4)), 0.5f, 0.9f, 0.55f, 1.f, BodyRadiusCm), TargetFeet + UpZ * (BodyHeightCm * 0.55f), UpZ, R.Body);
+	}
+
+	void FantassinMarks(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& HeadTop, const FVector& Camera, int32 Marks, int32 MaxMarks, int32 BurstAt, float HalfScreenPerCm)
+	{
+		if (Marks <= 0)
+		{
+			return;
+		}
+		FBSVfxPips P;
+		P.At = HeadTop + UpZ * 26.0;
+		P.Count = Marks;
+		P.Max = MaxMarks;
+		P.SizeCm = 12.f;
+		if (Cfg.MarksMaxPx > 0.f)
+		{
+			// 1080 px couvrent 2 × HalfScreenPerCm × distance ; un losange fait 2 × SizeCm de haut
+			const float Dist = static_cast<float>((P.At - Camera).Size());
+			P.SizeCm = FMath::Min(P.SizeCm, Cfg.MarksMaxPx / 1080.f * HalfScreenPerCm * Dist);
+		}
+		// Turquoise de l'Emprise ; blanc froid quand la prochaine lame la fera éclater
+		const bool bReady = Marks >= BurstAt;
+		P.Color = bReady ? Cfg.FantassinRamp.Core : Cfg.FantassinRamp.Body;
+		P.Energy = bReady ? 3.6f : 2.4f;
+		Sim.Hold(P);
+	}
+
+	void FantassinStormGather(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, int32 Count, float K)
+	{
+		const float Radius = Cfg.Fantassin.N(TEXT("ultimate.windup_radius")) * CmPerM;
+		const float T = FMath::Clamp(K, 0.f, 1.f);
+		const float Turn = 216.f * T * T; // elles s'élancent : 0,6 tour en accélérant
+		for (int32 I = 0; I < Count; ++I)
+		{
+			const float Born = FMath::Clamp((T - 0.05f * static_cast<float>(I % 4)) / 0.6f, 0.f, 1.f);
+			if (Born <= 0.f)
+			{
+				continue;
+			}
+			// Dépasse un peu sa taille, puis se pose (TRANS_BACK)
+			const float Size = 1.f + 2.70158f * FMath::Pow(Born - 1.f, 3.f) + 1.70158f * FMath::Pow(Born - 1.f, 2.f);
+			const FVector D = Yaw(FVector(1, 0, 0), 360.f * static_cast<float>(I) / static_cast<float>(FMath::Max(Count, 1)) + Turn);
+			// Dressées face au dehors, comme des lames au râtelier : on les compte de dos
+			FantassinBladeCross(Sim, Cfg, Feet + UpZ * 110.0 + D * Radius, D, PI * 0.25f + 5.f * T * T, 0.72f * Size, 0.55f + 0.35f * T);
+		}
+	}
+
+	void FantassinStormRelease(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, int32 Count)
+	{
+		const FBSVfxSheet& S = Cfg.Fantassin;
+		const FBSVfxRamp& R = Cfg.FantassinRamp;
+		const FVector Chest = Feet + UpZ * 110.0;
+		const float Star = S.N(TEXT("ultimate.star_radius")) * CmPerM;
+		Sim.FloorZ = static_cast<float>(Feet.Z);
+		Flare(Sim, Cfg, Chest, R.Core, S.N(TEXT("ultimate.flare_size")));
+		// Une lance dans l'axe de quelques lames : la Tempête a du corps en hauteur, pas seulement au sol
+		const int32 Lances = FMath::Min(Count, S.I(TEXT("ultimate.lances_max")));
+		for (int32 I = 0; I < Lances; ++I)
+		{
+			const FVector D = Yaw(FVector(1, 0, 0), 360.f * static_cast<float>(FMath::RoundToInt(static_cast<float>(I * Count) / static_cast<float>(Lances))) / static_cast<float>(FMath::Max(Count, 1)));
+			Spear(Sim, R, Feet + UpZ * 100.0 + D * 80.0, D, S.N(TEXT("ultimate.lance_length")) * CmPerM, 0.4f, 0.4f, 2.f);
+		}
+		// Le souffle : lames d'air courtes et inégales qui s'écartent à trois hauteurs, jamais un anneau
+		for (int32 I = 0; I < 3; ++I)
+		{
+			FBSVfxBlade B;
+			B.Ramp = R;
+			B.Center = Feet + UpZ * (60.0 + 45.0 * static_cast<double>(I));
+			B.Dir = Yaw(FVector(1, 0, 0), 120.f * static_cast<float>(I) + 25.f);
+			B.R0 = 90.f;
+			B.R1 = S.N(TEXT("ultimate.shock_radius")) * CmPerM * (0.62f + 0.14f * static_cast<float>(I));
+			B.HalfDeg = 34.f - 5.f * static_cast<float>(I);
+			B.WidthCm = 55.f;
+			B.ThickCm = 18.f;
+			B.Side = 0.f;
+			B.TiltDeg = 22.f - 21.f * static_cast<float>(I);
+			B.Life = 0.38f;
+			B.Energy = 1.f;
+			B.DelayS = 0.03f * static_cast<float>(I);
+			Sim.Add(B);
+		}
+		// La pierre se fend sous lui : dalles relevées vers l'extérieur
+		for (int32 I = 0; I < 8; ++I)
+		{
+			const FVector D = Yaw(FVector(1, 0, 0), 45.f * (static_cast<float>(I) + 0.7f * Hash(I, 81)));
+			FBSVfxSpike P;
+			P.Base = Feet + D * (Star * FMath::Lerp(0.35f, 0.9f, Hash(I, 82)));
+			P.Dir = (D * 0.8 + UpZ).GetSafeNormal();
+			P.HeightCm = FMath::Lerp(28.f, 60.f, Hash(I, 83));
+			P.WidthCm = P.HeightCm * 0.9f;
+			P.Rise = 0.05f;
+			P.Hold = 0.3f;
+			P.Fall = 0.4f;
+			P.bSolid = true;
+			P.Color = Cfg.Stone;
+			Sim.Add(P);
+		}
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("ultimate.dust")), 1.3f, 0.9f, 0.9f, 0.9f, S.N(TEXT("ultimate.dust_radius")) * CmPerM), Feet + UpZ * 15.0, UpZ, S.Color(TEXT("dust.tint")));
+		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("ultimate.debris")), 1.f, 1.f, 1.f, 1.f, Star * 0.4f), Feet + UpZ * 10.0, UpZ, Cfg.Stone);
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("ultimate.sparks")), 1.3f), Chest, UpZ, Mix(R.Core, R.Body, 0.3f));
+		Sim.Burst(Cfg.Bursts.Embers, Emit(20.f, 2.f, 1.3f, 1.f, 1.f, 60.f), Chest, UpZ, R.Body);
+		Light(Sim, Feet + UpZ * 150.0, R.Body, S.N(TEXT("ultimate.light_energy")), 900.f, 0.35f);
 	}
 
 	// --- Sévère -----------------------------------------------------------------------------------------------------
