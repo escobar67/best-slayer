@@ -301,6 +301,39 @@ float UBSMatchHeroRig::GetUltimate() const
 	return -1.f;
 }
 
+bool UBSMatchHeroRig::GetSkillAgain(FString& OutWord, float& OutSeconds, float& OutShare) const
+{
+	if (const UBSDemain9KitComponent* D = Demain9.Get(); D && D->HasSkillRecast())
+	{
+		OutWord = TEXT("Retour");
+		OutShare = FMath::Max(D->GetKit().AnchorRatio(), 0.f);
+		OutSeconds = D->GetKit().RecastSeconds();
+		return true;
+	}
+	if (const UBSBrecheComponent* B = Breche.Get(); B && B->IsGuarding())
+	{
+		OutWord = TEXT("Lancer les remparts");
+		OutSeconds = B->GetKit().GuardLeftSeconds();
+		OutShare = FMath::Clamp(OutSeconds / FMath::Max(B->GetKit().GetConfig().GuardTime, 0.01f), 0.f, 1.f);
+		return true;
+	}
+	return false;
+}
+
+bool UBSMatchHeroRig::GetCrescents(int32& OutTotal, int32& OutReady, int32& OutNext) const
+{
+	const UBSSevereKitComponent* S = Severe.Get();
+	if (!S)
+	{
+		return false;
+	}
+	const FBSSevereCrescents& Moons = S->GetKit().GetCrescents();
+	OutTotal = Moons.Count();
+	OutReady = Moons.ReadyCount();
+	OutNext = Moons.NextStep();
+	return true;
+}
+
 float UBSMatchHeroRig::GetReachM() const
 {
 	if (const UBSSevereKitComponent* S = Severe.Get()) { return S->GetKit().GetConfig().Range; }

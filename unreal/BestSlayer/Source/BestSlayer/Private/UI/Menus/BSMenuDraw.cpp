@@ -122,7 +122,7 @@ namespace BSMenuDrawDetail
 		{
 			const float Mid = Track.X + Track.W * 0.5f;
 			C.Text(Mid, Base, It.Value, Value);
-			const FBSMenuTextStyle Arrow = BSMenuDraw::Strong(26.f, (G > 0.5f ? SteelLight : Dim).WithA((0.45f + 0.55f * G) * On)).Aligned(EBSMenuAlign::Center);
+			const FBSMenuTextStyle Arrow = BSMenuDraw::Strong(26.f, (G > 0.5f ? SteelLight : Soft).WithA((0.8f + 0.2f * G) * On)).Aligned(EBSMenuAlign::Center);
 			C.Text(Track.X + 10.f, Base + 1.f, FString(TEXT("‹")), Arrow);
 			C.Text(Track.Right() - 10.f, Base + 1.f, FString(TEXT("›")), Arrow);
 		}

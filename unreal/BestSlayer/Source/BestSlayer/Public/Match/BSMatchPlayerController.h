@@ -48,6 +48,7 @@ public:
 
 	/** Le pilote de contrôle tient le héros et la caméra : les commandes du joueur ne les touchent plus. */
 	void SetPiloted(bool bOn) { bPiloted = bOn; }
+	bool IsPiloted() const { return bPiloted; }
 
 	/** Relance la partie (console). */
 	UFUNCTION(Exec) void BSMatchRestart();

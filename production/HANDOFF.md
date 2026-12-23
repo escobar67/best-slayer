@@ -19,6 +19,14 @@
   **Pas encore branché** : un appel `BSHeroControl::Seat(*Hero)` pose tout ; le reste du branchement est dans la PR.
   **Attend le PC** : compilation MSVC, plans de caméra dans les vraies arènes, poses sur les vrais squelettes, manette.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh heros_controle` et `bash unreal/tools/cloud-tests/check-engine.sh`.
+- 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **HUD de partie, cartes et fiche du héros portés**
+  (`UI/Hud/`) : niveau, XP, ressources, objets, coéquipiers, barres d'ennemis, cartes avec relance (R / Y) et gain réel avant → après,
+  fiche tenue (Tab / Vue), offres en réserve (D-06 : C, Souris 4, LB). Écarts AAA codés : E01, E10, E12, U01 à U09, U14, U19, U20, H05,
+  H09, H14 ; U21 pour la fiche seulement. Relecteurs neufs successifs : 7, 7, 7,6, 7,5, 7,7, 7,6, 7,5 et 7,7/10 (sous le seuil de 8) hors illustrations d'objets.
+  544/544 tests au cloud, `check-engine.sh` 267 .cpp à 0 erreur. **Jamais compilé avec MSVC ni vu en jeu.**
+  **Attend le PC** : compilation (nouveau module `ImageCore` dans `BestSlayer.Build.cs`), place des barres d'ennemis à l'écran, clavier AZERTY.
+  Reste : réaffectation des touches et résolution, U12, illustrations d'objets schématiques ou en double.
+  Reproduire : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus interface hud`, puis `unreal/tools/menu_previews.py <dossier> <sortie>`.
 - 2026-12-23 (Claude, fil « Porter Demain-9 vers Unreal ») : **percée et Élan de Demain-9, second tour AAA (H28 à H32)** : la lance
   part de côté et finit au bout du pied, dans l'axe du coup ; l'étoile éclate sur la cible au contact (`OnDemain9HitBP`), rien
   si le coup rate ; deux lances de bord au rayon frappé, lu dans le kit ; l'écho de l'Élan rejoue la même lance, plus pâle ;

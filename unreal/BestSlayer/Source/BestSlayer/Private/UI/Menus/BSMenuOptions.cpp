@@ -43,11 +43,15 @@ namespace BSMenuOptionsDetail
 	const FCommand Commands[] = {
 		{TEXT("Se déplacer"), TEXT("Z Q S D"), TEXT("Stick gauche")},
 		{TEXT("Viser"), TEXT("Souris"), TEXT("Stick droit")},
-		{TEXT("Attaque"), TEXT("Clic gauche"), TEXT("X")},
+		{TEXT("Attaque"), TEXT("Clic gauche"), TEXT("RT")},
+		{TEXT("Compétence"), TEXT("Clic droit"), TEXT("LT")},
+		{TEXT("Ultime"), TEXT("E"), TEXT("Y")},
 		{TEXT("Saut"), TEXT("Espace"), TEXT("A")},
-		{TEXT("Dash"), TEXT("Maj gauche"), TEXT("B")},
+		{TEXT("Dash"), TEXT("Maj gauche"), TEXT("RB")},
+		{TEXT("Interagir"), TEXT("F"), TEXT("X")},
+		{TEXT("Ouvrir les cartes en réserve"), TEXT("C"), TEXT("LB")},
+		{TEXT("Fiche du héros (tenir)"), TEXT("Tab"), TEXT("Vue")},
 		{TEXT("Pause"), TEXT("Échap"), TEXT("Start")},
-		{TEXT("Interagir"), TEXT("F"), TEXT("Y")},
 	};
 }
 
@@ -68,13 +72,72 @@ FBSMenuSettings BSMenuOptions::Clamp(const FBSMenuSettings& In)
 	S.FpsLimit = BSMenuOptionsDetail::FpsSteps[BSMenuOptionsDetail::FpsIndex(S.FpsLimit)];
 	S.RenderScale = FMath::Clamp(S.RenderScale, 0.5f, 1.f);
 	S.Quality = FMath::Clamp(S.Quality, 0, 3);
-	S.HudScale = FMath::Clamp(S.HudScale, 0.8f, 1.3f);
-	S.HudOpacity = FMath::Clamp(S.HudOpacity, 0.4f, 1.f);
+	const FBSMenuHudBounds& Hud = HudBounds();
+	S.HudScale = FMath::Clamp(S.HudScale, Hud.ScaleMin, Hud.ScaleMax);
+	S.HudOpacity = FMath::Clamp(S.HudOpacity, Hud.OpacityMin, Hud.OpacityMax);
 	S.Colorblind = FMath::Clamp(S.Colorblind, 0, 3);
 	S.Cinematic = FMath::Clamp(S.Cinematic, 0, 2);
 	S.MouseSensitivity = FMath::Clamp(S.MouseSensitivity, 0.1f, 3.f);
 	S.PadSensitivity = FMath::Clamp(S.PadSensitivity, 0.1f, 3.f);
 	return S;
+}
+
+namespace BSMenuOptionsDetail
+{
+	FBSMenuHudBounds& Bounds()
+	{
+		static FBSMenuHudBounds Now;
+		return Now;
+	}
+}
+
+const FBSMenuHudBounds& BSMenuOptions::HudBounds() { return BSMenuOptionsDetail::Bounds(); }
+
+void BSMenuOptions::SetHudBounds(const FBSFlatJson& Hud)
+{
+	const FBSMenuHudBounds Base;
+	FBSMenuHudBounds& Now = BSMenuOptionsDetail::Bounds();
+	Now.ScaleMin = Hud.NumberOr(TEXT("hud_scale_min"), Base.ScaleMin);
+	Now.ScaleMax = Hud.NumberOr(TEXT("hud_scale_max"), Base.ScaleMax);
+	Now.OpacityMin = Hud.NumberOr(TEXT("hud_opacity_min"), Base.OpacityMin);
+	Now.OpacityMax = Hud.NumberOr(TEXT("hud_opacity_max"), Base.OpacityMax);
+}
+
+FString BSMenuOptions::HelpOf(const FString& Id)
+{
+	struct FHelp
+	{
+		const TCHAR* Id;
+		const TCHAR* Text;
+	};
+	static const FHelp Rows[] = {
+		{TEXT("master"), TEXT("Règle tous les sons du jeu d'un coup.")},
+		{TEXT("music"), TEXT("Musique des menus, des vagues et des boss.")},
+		{TEXT("effects"), TEXT("Coups, explosions, ennemis et héros.")},
+		{TEXT("ambience"), TEXT("Bruits de fond de l'arène : machines, vent, foule.")},
+		{TEXT("voices"), TEXT("Cris des boss et répliques des personnages.")},
+		{TEXT("interface"), TEXT("Sons des menus, des cartes et des ramassages.")},
+		{TEXT("window"), TEXT("Le plein écran fenêtré laisse passer d'un programme à l'autre sans coupure.")},
+		{TEXT("vsync"), TEXT("Évite que l'image se déchire, au prix d'un léger retard des commandes.")},
+		{TEXT("fps"), TEXT("Plafonne les images par seconde : moins de bruit et de chaleur.")},
+		{TEXT("quality"), TEXT("Lumières, ombres, reflets et effets. À baisser si le jeu saccade.")},
+		{TEXT("render_scale"), TEXT("Baisse la finesse de l'image 3D pour gagner en fluidité ; les textes restent nets.")},
+		{TEXT("mouse"), TEXT("Vitesse de la caméra à la souris.")},
+		{TEXT("pad"), TEXT("Vitesse de la caméra au stick droit.")},
+		{TEXT("invert"), TEXT("Pousser vers le haut fait regarder vers le bas.")},
+		{TEXT("hud_scale"), TEXT("Taille de la vie, des capacités, de l'or et des objets pendant la partie.")},
+		{TEXT("hud_opacity"), TEXT("Rend l'affichage de la partie plus discret.")},
+		{TEXT("colorblind"), TEXT("Change les couleurs de danger pour qu'elles restent faciles à distinguer.")},
+		{TEXT("cinematic"), TEXT("Arrivée et mort des boss : complets, plan fixe, ou sans coupure.")},
+		{TEXT("reserve"), TEXT("Les cartes attendent ta touche (C, ou LB) au lieu de couper le combat.")},
+		{TEXT("motion"), TEXT("Moins de secousses et de mouvements de caméra ; menus sans animation.")},
+		{TEXT("flash"), TEXT("Adoucit les éclairs blancs et les lumières qui clignotent.")},
+	};
+	for (const FHelp& Row : Rows)
+	{
+		if (Id == FString(Row.Id)) { return FString(Row.Text); }
+	}
+	return FString();
 }
 
 float BSMenuOptions::BusVolume(const FBSMenuSettings& S, float Bus)
@@ -95,8 +158,8 @@ float* FBSMenuOptionsScreen::SliderOf(const FString& Id, float& Lo, float& Hi, f
 	if (Is(TEXT("voices"))) { return &Settings.Voices; }
 	if (Is(TEXT("interface"))) { return &Settings.Interface; }
 	if (Is(TEXT("render_scale"))) { Lo = 0.5f; return &Settings.RenderScale; }
-	if (Is(TEXT("hud_scale"))) { Lo = 0.8f; Hi = 1.3f; return &Settings.HudScale; }
-	if (Is(TEXT("hud_opacity"))) { Lo = 0.4f; return &Settings.HudOpacity; }
+	if (Is(TEXT("hud_scale"))) { Lo = BSMenuOptions::HudBounds().ScaleMin; Hi = BSMenuOptions::HudBounds().ScaleMax; return &Settings.HudScale; }
+	if (Is(TEXT("hud_opacity"))) { Lo = BSMenuOptions::HudBounds().OpacityMin; Hi = BSMenuOptions::HudBounds().OpacityMax; return &Settings.HudOpacity; }
 	if (Is(TEXT("mouse"))) { Lo = 0.1f; Hi = 3.f; Step = 0.1f; return &Settings.MouseSensitivity; }
 	if (Is(TEXT("pad"))) { Lo = 0.1f; Hi = 3.f; Step = 0.1f; return &Settings.PadSensitivity; }
 	return nullptr;
@@ -130,8 +193,10 @@ void FBSMenuOptionsScreen::Rebuild()
 		It.Kind = Kind;
 		It.Value = Value;
 		It.Ratio = Ratio;
-		It.Rect = {X, Y, W, 64.f};
-		Y += 68.f;
+		// Onglet Jeu : dix lignes, un peu plus serrées pour garder l'explication dessous
+		const float Pitch = Tab == 2 ? 62.f : 68.f;
+		It.Rect = {X, Y, W, Pitch - 4.f};
+		Y += Pitch;
 		Out.Add(It);
 	};
 	auto Slide = [&](const TCHAR* Id, const FString& Label)
@@ -176,6 +241,7 @@ void FBSMenuOptionsScreen::Rebuild()
 		Slide(TEXT("hud_scale"), T(TEXT("options.hud_scale")));
 		Slide(TEXT("hud_opacity"), T(TEXT("options.hud_opacity")));
 		Pick(TEXT("colorblind"), T(TEXT("options.colorblind_mode")), T(Blind[Settings.Colorblind]));
+		Switch(TEXT("reserve"), T(TEXT("options.offer_reserve")), Settings.bOfferReserve);
 		const TCHAR* Shots[] = {TEXT("options.cinematic_camera.full"), TEXT("options.cinematic_camera.reduced"), TEXT("options.cinematic_camera.off")};
 		Pick(TEXT("cinematic"), T(TEXT("options.cinematic_camera")), T(Shots[Settings.Cinematic]));
 		Switch(TEXT("motion"), FString(TEXT("Réduire les animations")), Settings.bReduceMotion);
@@ -193,7 +259,7 @@ void FBSMenuOptionsScreen::Rebuild()
 	Reset.Label = TEXT("Valeurs par défaut");
 	Reset.Tag = FString();
 	Reset.Rect = {X, F.Bottom() - 88.f, 300.f, 56.f};
-	Out.Add(Reset);
+	if (Tab != 3) { Out.Add(Reset); } // la page des commandes ne règle rien
 	Page.Set(Out, FString(TEXT("tab:")) + FString::FromInt(Tab));
 }
 
@@ -291,6 +357,7 @@ void FBSMenuOptionsScreen::OnAdjust(const FBSMenuItem& Item, int32 Step)
 	else if (Is(TEXT("cinematic"))) { Settings.Cinematic = Cycle(Settings.Cinematic, Step, 3); }
 	else if (Is(TEXT("motion"))) { Settings.bReduceMotion = !Settings.bReduceMotion; }
 	else if (Is(TEXT("flash"))) { Settings.bPhotosensitive = !Settings.bPhotosensitive; }
+	else if (Is(TEXT("reserve"))) { Settings.bOfferReserve = !Settings.bOfferReserve; }
 	else if (Is(TEXT("invert"))) { Settings.bInvertY = !Settings.bInvertY; }
 	else { return; }
 	Changed(true);
@@ -354,12 +421,16 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 		float Y = F.Y + 254.f;
 		for (const FCommand& Cmd : Commands)
 		{
-			C.Box({X, Y + 59.f, RowW, 1.f}, Steel.WithA(0.12f));
-			C.Text(X + 24.f, Y + 38.f, FString(Cmd.Action), BSMenuDraw::Body(21.f));
-			BSMenuDraw::Key(C, X + RowW * 0.42f, Y + 38.f, FString(Cmd.Keys));
-			BSMenuDraw::Key(C, X + RowW * 0.74f, Y + 38.f, FString(Cmd.Pad));
-			Y += 60.f;
+			C.Box({X, Y + 53.f, RowW, 1.f}, Steel.WithA(0.12f));
+			C.Text(X + 24.f, Y + 35.f, FString(Cmd.Action), BSMenuDraw::Body(21.f));
+			BSMenuDraw::Key(C, X + RowW * 0.42f, Y + 35.f, FString(Cmd.Keys));
+			BSMenuDraw::Key(C, X + RowW * 0.74f, Y + 35.f, FString(Cmd.Pad));
+			Y += 54.f;
 		}
 	}
 	DrawItems(C);
+	if (const FBSMenuItem* Now = Page.Focused())
+	{
+		C.TextFit(F.X + 72.f, F.Bottom() - 112.f, F.W - 144.f, BSMenuOptions::HelpOf(Now->Id), BSMenuDraw::Body(20.f, Soft), 18.f);
+	}
 }
