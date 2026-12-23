@@ -127,6 +127,8 @@ enum class EBSSevereEvent : uint8
 	/** Orbe ennemie renvoyée par un croissant (Target = orbe). */
 	ProjectileReflected,
 	Died,
+	/** Fin de partie pendant la préparation de l'ultime : aucune vague. */
+	UltimateCancel,
 };
 
 struct BESTSLAYER_API FBSSevereEventData
@@ -198,6 +200,8 @@ public:
 	bool IsCharging() const { return bCharging; }
 	/** Perd la charge sans rien lancer ; il faut relâcher puis rappuyer pour recharger. */
 	void AbandonCharge() { CancelCharge(); }
+	/** Fin de partie : coup, charge, Frappe céleste et ultime s'arrêtent sans porter. */
+	void StandDown();
 	/** Part de charge (0..1), −1 sous le seuil (`current_ratio`). */
 	float ChargeRatio() const;
 	bool IsLunging() const { return StrikeTicksLeft > 0; }

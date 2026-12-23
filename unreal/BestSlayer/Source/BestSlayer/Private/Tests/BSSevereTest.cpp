@@ -360,20 +360,67 @@ BS_TEST(FBSSevereSealAugmentsTest, "BestSlayer.Severe.Augments.EmbersContainedAn
 
 // --- Éventail d'éclats --------------------------------------------------------------------------------------------
 
+namespace
+{
+	/** Garde le clic jusqu'à la charge pleine de l'Éventail ; vrai si elle y arrive. */
+	bool SevereChargeFully(FRig& R)
+	{
+		R.Next.bAttackPressed = true;
+		R.Next.bAttackHeld = true;
+		for (int32 I = 0; I < 300 && !(R.Kit.IsCharging() && R.Kit.ChargeRatio() >= 1.f); ++I) { R.Step(); }
+		return R.Kit.IsCharging() && R.Kit.ChargeRatio() >= 1.f;
+	}
+}
+
+// Le jeu relâche le clic à la place du joueur : cartes, pause, fin de partie
 BS_TEST(FBSSevereAbandonTest, "BestSlayer.Severe.Charge.AbandonThrowsNothing")
 {
+	for (const bool bStillHeld : {false, true})
+	{
+		FRig R;
+		BS_TRUE("Charge pleine", SevereChargeFully(R));
+		R.Kit.AbandonCharge();
+		R.Next.bAttackHeld = bStillHeld; // clic lâché par le jeu, ou encore tenu au retour du menu
+		R.Wait(90);
+		BS_FALSE("Charge perdue, et le clic tenu ne la relance pas", R.Kit.IsCharging());
+		BS_EQ("Annulation annoncée", R.Count(EBSSevereEvent::Special, TEXT("charge_cancel")), 1);
+		R.Next.bAttackHeld = false;
+		R.Step();
+		BS_EQ("Aucun éclat", R.Kit.GetBolts().Num(), 0);
+		BS_TRUE("La charge suivante se remplit", SevereChargeFully(R));
+		R.Next.bAttackHeld = false;
+		R.Step();
+		BS_TRUE("Et part", R.Kit.GetBolts().Num() > 0);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSSevereStandDownTest, "BestSlayer.Severe.MatchEnd.NothingFires")
+{
 	FRig R;
-	R.Next.bAttackHeld = true;
-	R.Next.bAttackPressed = true;
+	const uint64 Front = R.World.AddTarget(FVector(8, 0, 0));
+	R.FillUltimate();
+	R.Next.bUltimatePressed = true;
 	R.Step();
-	for (int32 I = 0; I < 200 && R.Kit.ChargeRatio() < 1.f; ++I) { R.Step(); }
-	BS_TRUE("Charge pleine", R.Kit.IsCharging());
-	R.Kit.AbandonCharge();
-	R.Next.bAttackHeld = false;
+	R.Wait(5);
+	BS_TRUE("Ultime en préparation", R.Kit.IsUltimateWindup());
+	R.Kit.StandDown();
+	R.Wait(180);
+	BS_FALSE("Plus de préparation", R.Kit.IsUltimateWindup());
+	BS_EQ("Annulation annoncée une fois", R.Count(EBSSevereEvent::UltimateCancel), 1);
+	BS_EQ("La Couronne ne part pas", R.World.CountTag(TEXT("couronne"), Front), 0);
+	BS_EQ("Croissants revenus", R.Kit.GetCrescents().ReadyCount(), 2);
+	R.FillUltimate();
+	R.Next.bUltimatePressed = true;
 	R.Step();
-	BS_FALSE("Charge perdue", R.Kit.IsCharging());
-	BS_EQ("Aucun éclat", R.Kit.GetBolts().Num(), 0);
-	BS_EQ("Annulation annoncée", R.Count(EBSSevereEvent::Special, TEXT("charge_cancel")), 1);
+	R.Wait(110);
+	BS_EQ("Partie suivante : l'ultime marche", R.World.CountTag(TEXT("couronne"), Front), 1);
+	FRig L;
+	BS_TRUE("Charge pleine", SevereChargeFully(L));
+	L.Next.bAttackHeld = false;
+	L.Kit.StandDown();
+	L.Wait(30);
+	BS_EQ("L'Éventail ne part pas", L.Kit.GetBolts().Num(), 0);
 	BS_PASS;
 }
 

@@ -389,4 +389,82 @@ BS_TEST(FBSFantassinKitDeathTest, "BestSlayer.Fantassin.MortEtReset")
 	BS_PASS;
 }
 
+// --- Le jeu relâche le clic à la place du joueur : cartes, pause, fin de partie --------------------------------------
+
+namespace BSFantassinKitTestUtil
+{
+	/** Garde le clic jusqu'à la charge pleine ; vrai si elle y arrive. */
+	inline bool ChargeFully(FFantassinRig& R)
+	{
+		R.Next.bAttackPressed = true;
+		R.Next.bAttackHeld = true;
+		for (int32 I = 0; I < 300 && !(R.Combat.IsCharging() && R.Combat.ChargeRatio() >= 1.f); ++I) { R.Step(); }
+		return R.Combat.IsCharging() && R.Combat.ChargeRatio() >= 1.f;
+	}
+}
+
+BS_TEST(FBSFantassinAbandonTest, "BestSlayer.Fantassin.Charge.AbandonThrowsNothing")
+{
+	for (const bool bStillHeld : {false, true})
+	{
+		FFantassinRig R;
+		BS_TRUE("charge pleine", ChargeFully(R));
+		R.Combat.AbandonCharge();
+		R.Next.bAttackHeld = bStillHeld; // clic lâché par le jeu, ou encore tenu au retour du menu
+		R.Run(90);
+		BS_FALSE("charge perdue, et le clic tenu ne la relance pas", R.Combat.IsCharging());
+		BS_EQ("annulation annoncée", R.CountCombat(EBSCombatEvent::ChargeCancel), 1);
+		R.Next.bAttackHeld = false;
+		R.Run(30);
+		BS_EQ("aucune ruée", R.CountCombat(EBSCombatEvent::LungeStart), 0);
+		BS_TRUE("la charge suivante se remplit", ChargeFully(R));
+		R.Next.bAttackHeld = false;
+		R.Step();
+		BS_EQ("et part", R.CountCombat(EBSCombatEvent::LungeStart), 1);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSFantassinStandDownTest, "BestSlayer.Fantassin.FinDePartie.RienNePart")
+{
+	FFantassinRig R;
+	R.World.AddTarget(FVector(4, 0, 0));
+	R.Kit.GetGauge().SetCharge(R.C().ChargeMax);
+	R.Ultimate();
+	R.Run(5);
+	BS_TRUE("ultime en préparation", R.Kit.IsUltimateWindingUp());
+	const int32 Hits = R.World.Log.Num();
+	R.Combat.StandDown();
+	R.Kit.StandDown();
+	R.Run(180);
+	BS_EQ("la Tempête ne part pas", R.Count(EBSFantassinEvent::UltRelease), 0);
+	BS_EQ("annulation annoncée une fois (pose et lames)", R.Count(EBSFantassinEvent::UltCancel), 1);
+	BS_EQ("aucune lame", R.Kit.GetBlades().Num(), 0);
+	BS_EQ("aucune touche", R.World.Log.Num(), Hits);
+	R.Kit.GetGauge().SetCharge(R.C().ChargeMax);
+	R.Ultimate();
+	R.Run(Ticks60(R.C().UltWindup) + 1);
+	BS_EQ("partie suivante : l'ultime marche", R.Count(EBSFantassinEvent::UltRelease), 1);
+	FFantassinRig L;
+	BS_TRUE("charge pleine", ChargeFully(L));
+	L.Next.bAttackHeld = false;
+	L.Combat.StandDown();
+	L.Run(60);
+	BS_EQ("l'Estoc chargé ne part pas", L.CountCombat(EBSCombatEvent::LungeStart), 0);
+	// Plongée coupée au tick même où elle touche le sol : aucun coup, et la pose tenue est relâchée
+	FFantassinRig P;
+	P.Next.bGrounded = false;
+	P.Pos = FVector(0, 0, 4);
+	P.Run(8);
+	P.Next.bAttackPressed = true;
+	P.Run(30);
+	BS_EQ("plongée", P.CountCombat(EBSCombatEvent::PlungeStart), 1);
+	P.Combat.StandDown();
+	P.Next.bGrounded = true;
+	P.Run(30);
+	BS_EQ("aucune réception", P.CountCombat(EBSCombatEvent::PlungeLand), 0);
+	BS_EQ("pose relâchée", P.CountCombat(EBSCombatEvent::AttackCancelled), 1);
+	BS_PASS;
+}
+
 #endif

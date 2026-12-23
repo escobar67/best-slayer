@@ -87,6 +87,11 @@
 				"run_start": "kit__run_start",
 				"run_stop": "kit__run_stop",
 				"charge": "banque__Incantation",
+				"charge_pose": {
+					"_doc": "Godot lève le bras droit et tend la main gauche ; Unreal échange les deux bras : la main qui porte le feu est du côté opposé au viseur (caméra à droite). hand : os où naît la charge.",
+					"mirror_arms": true,
+					"hand": "mixamorig_LeftHandMiddle1"
+				},
 				"charge_release": "kit__charge_release",
 				"skill": "kit__skill",
 				"jump_cancel": "kit__ember_rise",

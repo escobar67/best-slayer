@@ -162,6 +162,8 @@ enum class EBSFantassinEvent : uint8
 	UltRelease,
 	/** Dernière lame de la Tempête revenue au héros (At = main). */
 	UltCaught,
+	/** Fin de partie pendant la préparation : rien ne part. */
+	UltCancel,
 };
 
 struct BESTSLAYER_API FBSFantassinEventData
@@ -232,6 +234,8 @@ public:
 
 	const TArray<FBSFantassinEventData>& GetEvents() const { return Events; }
 	void ClearEvents() { Events.Reset(); }
+	/** Fin de partie : l'ultime en préparation ne part pas. */
+	void StandDown();
 
 	// --- Lecture (HUD, effets) ---
 	const TArray<FBSBlade>& GetBlades() const { return Blades; }

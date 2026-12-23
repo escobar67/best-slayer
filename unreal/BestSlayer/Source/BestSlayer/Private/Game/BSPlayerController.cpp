@@ -220,7 +220,7 @@ void ABSPlayerController::OnRestart(const FInputActionValue& Value)
 		// Même départ que « Rejouer » dans les menus : derrière le voile de chargement
 		if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>())
 		{
-			Menus->Restart(false);
+			Menus->Replay();
 			return;
 		}
 		BSRestart();

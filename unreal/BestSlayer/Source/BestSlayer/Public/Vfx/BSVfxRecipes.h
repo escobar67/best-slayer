@@ -116,7 +116,7 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void SevereLift(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, bool bLanding);
 	BESTSLAYER_API void SevereBoltHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet);
 	BESTSLAYER_API void SevereHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, bool bFinisher);
-	/** Éventail : Origin à hauteur de main. */
+	/** Éventail : lame et langues à la taille ; l'éclat du départ est dans la main (SevereChargeLaunch). */
 	BESTSLAYER_API void SevereFan(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Origin, const FVector& Dir, float Ratio, int32 Count);
 	/** Main qui charge l'Éventail, depuis les pieds et le regard. */
 	BESTSLAYER_API FVector SevereChargeHand(const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing);
@@ -126,10 +126,14 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void SevereChargeHold(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Facing, float Ratio, int32 Shards, float TimeS, float FullAgeS);
 	/** Instant où la charge devient prête (bFull faux) ou pleine. */
 	BESTSLAYER_API void SevereChargeMark(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, bool bFull);
-	/** Départ de l'Éventail : les éclats quittent la main (To = devant elle, d'où partent les projectiles). */
-	BESTSLAYER_API void SevereChargeLaunch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Facing, float Ratio, int32 Shards, const FVector& To);
+	/** Départ de l'Éventail : la main se vide d'un coup vers l'avant. */
+	BESTSLAYER_API void SevereChargeLaunch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Dir);
+	/** Place montrée d'un éclat de l'Éventail : il sort de la main et rejoint sa vraie trajectoire (At, partie de From) en launch_join mètres. */
+	BESTSLAYER_API FVector SevereFanPath(const FBSVfxConfig& Cfg, const FVector& At, const FVector& From, const FVector& Hand);
 	/** Charge abandonnée : les éclats retombent en braises. */
 	BESTSLAYER_API void SevereChargeCancel(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand);
+	/** Marque des flammes de la couronne : FBSVfxSim::EndOmen(SevereCrownMark) les éteint si l'ultime est annulé. */
+	inline constexpr int32 SevereCrownMark = 5001;
 	BESTSLAYER_API void SevereCrown(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing, float Seconds);
 	/** Sortie de l'ultime : croissants de feu, puis front de flammes qui avance jusqu'à ReachCm (WaveS secondes). */
 	BESTSLAYER_API void SevereWave(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, const FVector& Dir, float ReachCm, float HalfAngleDeg, float WaveS, bool bEcho);
