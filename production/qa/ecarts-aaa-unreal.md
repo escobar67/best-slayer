@@ -47,7 +47,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 
 | Lot | Note | Résultat |
 |---|---|---|
-| Radôme, `8829cbf3` (PR 508) | **6,5** | R14, R15, R16 tenus, relus par ce fil |
+| Radôme, `8829cbf3` (PR 508) | **6,5** | R14, R15, R16 tenus, relus par ce fil ; R34 repris en `102db378` (PR 513) |
 | Demain-9, `39f5b1b3` | **7** | H41 à H45 tenus, relus par ce fil ; maximum sans Unreal |
 | Caméra et commandes, `bfc5dc1a` (PR 506) | **6** | 8 corrections prêtes à brancher ; C14, H39 rouverts, liste de branchement dangereuse (C26) |
 | Caméra et commandes, reprise `a3a6774f` | **6,5** | C14, C26, C29 tenus, relus par ce fil ; rien n'est encore branché en jeu |
@@ -318,7 +318,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E30](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Coût des annonces en foule non mesuré | Élites et vagues | probable |  | ouvert |
 | [R12](unreal-aaa-2026-12-22/1-rendu.md) | Lointain et piliers simplifiés | Fonderie | certain |  | ouvert |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
-| [R34](unreal-aaa-2026-12-23-tour5/1-radome.md) | Traînée blanc-violet de la flaque du Radôme | Radôme | probable |  | ouvert |
 | [S11](unreal-aaa-2026-12-22/7-sons.md) | Portail de Faille sans bourdonnement | Son | certain |  | ouvert |
 | [S18](unreal-aaa-2026-12-23/3-sons.md) | La présence des boss monte trop peu quand ils marchent | Son | certain |  | ouvert |
 | [S19](unreal-aaa-2026-12-23/3-sons.md) | Le boss gronde et crie encore sur l'écran de défaite | Son | probable |  | ouvert |
@@ -345,6 +344,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R21](unreal-aaa-2026-12-22/1-rendu.md) | Facettes visibles de près sur Tireur et Tank | Modèles | certain |  | revérifié dans le code, à voir en jeu (d8d5c918) |
 | [R32](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Contrôle automatique du liseré trop optimiste | Modèles | certain |  | revérifié, contrôle relancé (0e09c2ef) |
 | [R33](unreal-aaa-2026-12-23-tour3/2-fantassin.md) | Clip de course non contrôlé à l'import | Modèles | certain |  | revérifié dans le code, à voir en jeu (0e09c2ef) |
+| [R34](unreal-aaa-2026-12-23-tour5/1-radome.md) | Traînée blanc-violet de la flaque du Radôme | Radôme | probable |  | revérifié sur l'aperçu, reste une lueur pâle à voir en jeu (102db378) |
 | [U03](unreal-aaa-2026-12-22/8-interface.md) | Derniers crans de réglage du HUD sans effet | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [U07](unreal-aaa-2026-12-22/8-interface.md) | Aide clavier au premier affichage à la manette | Interface | probable |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [U14](unreal-aaa-2026-12-22/8-interface.md) | Options peu engageantes | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
