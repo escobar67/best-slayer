@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 2, trois lots relus avant fusion** : Sévère 6/10
+  (PR 495), matières 5/10 (PR 499), sons 5 à 6/10 (PR 496). 8 corrections tenues dans le code, 11 rouvertes, 15 nouveaux écarts.
+  À savoir au retour du PC : `matin.ps1` allume les animateurs, le jeu normal les éteint (C16), donc il masque les sons de boss muets (S01).
+  Liste à jour : `production/qa/ecarts-aaa-unreal.md` ; preuves : `production/qa/unreal-aaa-2026-12-23/`.
 - 2026-12-22 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **premier tour du contrôle AAA de la version Unreal** à
   `c84fbae5` : 8 relecteurs neufs, 149 écarts numérotés avec fil propriétaire, notes de 3 à 6,5/10, rien compilé ni lancé.
   Liste : `production/qa/ecarts-aaa-unreal.md` ; preuves : `production/qa/unreal-aaa-2026-12-22/`. Citer le numéro (ex. B10) dans le commit

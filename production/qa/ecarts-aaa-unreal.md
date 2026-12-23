@@ -10,6 +10,18 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 
 ## Notes
 
+**Tour 2, 2026-12-23** (`unreal-aaa-2026-12-23/`), relectures neuves sur la branche de chaque fil, avant fusion :
+
+| Lot | Note | Résultat |
+|---|---|---|
+| Sévère, `656150b4` (PR 495) | **6** | H02 et H04 tenus, H03 rouvert |
+| Matières des personnages, `76c2380d` (PR 499) | **5** | R17, R18, R19, R21 rouverts |
+| Sons de combat, `c41ffce8` (PR 496) | **5** | S03, S04 tenus ; S01, S02, S05 rouverts |
+| Musique et ambiances, `c41ffce8` | **6** | S06, S09, S10 tenus |
+| Interface sonore et mixage, `c41ffce8` | **6** | S12 tenu ; S13, S15, S17 rouverts |
+
+Tour 1 :
+
 | Bloc | Note | Base |
 |---|---|---|
 | Image d'ensemble et lumière en jeu | **5** | vu en jeu |
@@ -75,9 +87,9 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U01](unreal-aaa-2026-12-22/8-interface.md) | Chiffre de vie ivoire sur barre ivoire | Interface | certain | oui | ouvert |
 | [U15](unreal-aaa-2026-12-22/8-interface.md) | La manette change de sens entre le hub et la partie | Hub et forge | certain | oui | ouvert |
 | [U08](unreal-aaa-2026-12-22/8-interface.md) | Page Commandes fausse en partie complète | Sauvegarde et réglages | certain | oui | ouvert |
-| [B01](unreal-aaa-2026-12-22/4-boss.md) (= S01) | Les sons propres à chaque attaque ne sont jamais joués (Contremaître, Crapaud, Recycleur) | Son | certain | oui | ouvert |
-| [B02](unreal-aaa-2026-12-22/4-boss.md) (= S02) | Les coups au sol sont muets (Contremaître, Crapaud, Recycleur) | Son | certain | oui | ouvert |
-| [R17](unreal-aaa-2026-12-22/1-rendu.md) | Ennemis gris plâtre | Modèles | certain |  | ouvert |
+| [B01](unreal-aaa-2026-12-22/4-boss.md) (= S01) | Les sons propres à chaque attaque ne sont jamais joués (Contremaître, Crapaud, Recycleur) | Son | certain | oui | **rouvert** (c41ffce8) |
+| [B02](unreal-aaa-2026-12-22/4-boss.md) (= S02) | Les coups au sol sont muets (Contremaître, Crapaud, Recycleur) | Son | certain | oui | **rouvert** (c41ffce8) |
+| [R17](unreal-aaa-2026-12-22/1-rendu.md) | Ennemis gris plâtre | Modèles | certain |  | **rouvert** (76c2380d) |
 | [R01](unreal-aaa-2026-12-22/1-rendu.md) | Ciel bleu saturé et vide | Fonderie | certain |  | ouvert |
 | [R02](unreal-aaa-2026-12-22/1-rendu.md) | Air immobile | Fonderie | certain |  | ouvert |
 | [R08](unreal-aaa-2026-12-22/1-rendu.md) | Vasques sans flamme | Fonderie | certain |  | ouvert |
@@ -95,20 +107,21 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E10](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Une Élite n'a pas de barre de vie | Interface | certain |  | ouvert |
 | [E11](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Pas de liseré d'Élite | Effets | certain |  | ouvert |
 | [E16](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Pas de forge d'arme en partie | Hub et forge | certain | oui | ouvert |
-| [H02](unreal-aaa-2026-12-22/3-heros.md) | Le Sceau est entouré de 9 cônes orange qui tournent | Sévère | certain |  | ouvert |
-| [H03](unreal-aaa-2026-12-22/3-heros.md) | Charge de l'Éventail sans signal visuel | Sévère | certain |  | ouvert |
+| [H03](unreal-aaa-2026-12-22/3-heros.md) | Charge de l'Éventail sans signal visuel | Sévère | certain |  | **rouvert** (656150b4) |
 | [H08](unreal-aaa-2026-12-22/3-heros.md) | Dash sans aucun effet propre | Demain-9 | certain |  | ouvert |
 | [H09](unreal-aaa-2026-12-22/3-heros.md) | « Retour » non signalé | Interface | certain |  | ouvert |
 | [H10](unreal-aaa-2026-12-22/3-heros.md) | Ancre affichée en sablier de deux cônes | Demain-9 | certain |  | ouvert |
 | [H14](unreal-aaa-2026-12-22/3-heros.md) | « Lancer les remparts » non signalé | Interface | certain |  | ouvert |
+| [H18](unreal-aaa-2026-12-23/1-severe.md) | Les croissants en feu au repos noient le signal « prête » de la charge de Sévère | Sévère | certain | oui | ouvert |
 | [R04](unreal-aaa-2026-12-22/1-rendu.md) | Pas de lumière rebondie par le décor | Fonderie | probable |  | ouvert |
 | [R05](unreal-aaa-2026-12-22/1-rendu.md) | Matériau par défaut à la première attaque du boss | Fonderie | certain |  | ouvert |
 | [R13](unreal-aaa-2026-12-22/1-rendu.md) | Aucune capture prévue | Intégration | certain |  | ouvert |
 | [R14](unreal-aaa-2026-12-22/1-rendu.md) | Piste trop sombre | Radôme | probable |  | ouvert |
-| [R18](unreal-aaa-2026-12-22/1-rendu.md) | Lueurs de rôle absentes | Modèles | certain |  | ouvert |
+| [R18](unreal-aaa-2026-12-22/1-rendu.md) | Lueurs de rôle absentes | Modèles | certain |  | **rouvert** (76c2380d) |
+| [R22](unreal-aaa-2026-12-23/2-matieres.md) | Le liseré repeint Tireur, Tank et Pétard en bleu-gris | Modèles | certain | oui | ouvert |
+| [R23](unreal-aaa-2026-12-23/2-matieres.md) | Ennemis affichés en maillage réduit à distance de combat | Modèles | probable | oui | ouvert |
+| [R25](unreal-aaa-2026-12-23/2-matieres.md) | Le passage court du PC laisse les lueurs et soudures non faites, sans alerte | Modèles | certain | oui | ouvert |
 | [S08](unreal-aaa-2026-12-22/7-sons.md) | La musique ne monte jamais en intensité | Son | certain |  | ouvert |
-| [S09](unreal-aaa-2026-12-22/7-sons.md) | Le thème de vague repart quand le boss final tombe | Son | certain |  | ouvert |
-| [S12](unreal-aaa-2026-12-22/7-sons.md) | Aucun compresseur ni limiteur du projet sur la sortie | Son | certain | oui | ouvert |
 | [U04](unreal-aaa-2026-12-22/8-interface.md) | Losanges à la place des illustrations | Interface | certain |  | ouvert |
 | [U05](unreal-aaa-2026-12-22/8-interface.md) | Pas de « avant → après » | Interface | certain |  | ouvert |
 | [U09](unreal-aaa-2026-12-22/8-interface.md) | Tous les objets ont la même icône en pause et en fin de partie | Interface | certain | oui | ouvert |
@@ -121,13 +134,15 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [B20](unreal-aaa-2026-12-22/4-boss.md) | Fin de victoire mal cadrée | Intégration | certain |  | à revoir en jeu |
 | [C10](unreal-aaa-2026-12-22/2-combat.md) (= B08) | Tête du boss hors cadre ou cachée par sa barre de vie au corps à corps | Intégration | certain |  | à revoir en jeu |
 | [H01](unreal-aaa-2026-12-22/3-heros.md) | Modèle absent sur la seule capture | Sévère | certain |  | à revoir en jeu |
+| [H02](unreal-aaa-2026-12-22/3-heros.md) | Le Sceau est entouré de 9 cônes orange qui tournent | Sévère | certain |  | revérifié dans le code, à voir en jeu (656150b4) |
+| [S09](unreal-aaa-2026-12-22/7-sons.md) | Le thème de vague repart quand le boss final tombe | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
+| [S12](unreal-aaa-2026-12-22/7-sons.md) | Aucun compresseur ni limiteur du projet sur la sortie | Son | certain | oui | revérifié dans le code, à voir en jeu (c41ffce8) |
 
 ### P2 : finition visible
 
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
 | [B04](unreal-aaa-2026-12-22/4-boss.md) | La zone dessinée est plus petite que la zone qui frappe | Effets | certain |  | ouvert |
-| [B05](unreal-aaa-2026-12-22/4-boss.md) (= S03) | Pas de présence sonore continue | Son | certain |  | ouvert |
 | [B06](unreal-aaa-2026-12-22/4-boss.md) | Les boss ne s'adaptent pas au joueur | Intégration | certain |  | ouvert |
 | [B14](unreal-aaa-2026-12-22/4-boss.md) | Œufs, crachats et rayon en formes simples | Effets | certain |  | ouvert |
 | [B16](unreal-aaa-2026-12-22/4-boss.md) | Ferraille fantôme | Effets | certain |  | ouvert |
@@ -152,7 +167,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E12](unreal-aaa-2026-12-22/5-ennemis-partie.md) | L'étiquette d'affixe passe derrière le décor et les autres ennemis | Interface | certain |  | ouvert |
 | [E18](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Aucun objet Unique dans les offres | Déroulé de partie | certain |  | ouvert |
 | [E19](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Autel, Marchand, convoi, Faille Instable et coffres faits de cubes, cônes et sphères | Effets | certain |  | ouvert |
-| [H04](unreal-aaa-2026-12-22/3-heros.md) | Projectiles doublés par une sphère étirée | Sévère | certain |  | ouvert |
 | [H05](unreal-aaa-2026-12-22/3-heros.md) | État des croissants absent du HUD | Interface | certain |  | ouvert |
 | [H06](unreal-aaa-2026-12-22/3-heros.md) | Impact de croissant générique | Effets | certain |  | ouvert |
 | [H07](unreal-aaa-2026-12-22/3-heros.md) | Arrivée, mort et relève non mises en scène | Héros (caméra, entrées) | certain |  | ouvert |
@@ -160,24 +174,26 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [H12](unreal-aaa-2026-12-22/3-heros.md) | Arrivée, mort et relève non mises en scène | Héros (caméra, entrées) | certain |  | ouvert |
 | [H15](unreal-aaa-2026-12-22/3-heros.md) | Bond du bélier sans effet | Brèche | certain |  | ouvert |
 | [H16](unreal-aaa-2026-12-22/3-heros.md) | Arrivée, mort et relève non mises en scène | Héros (caméra, entrées) | certain |  | ouvert |
+| [H19](unreal-aaa-2026-12-23/1-severe.md) | À pleine charge, l'éclat de droite couvre la tête de la cible à 6 m | Sévère | probable |  | ouvert |
+| [H20](unreal-aaa-2026-12-23/1-severe.md) | La planche de preuve de la charge n'est pas prise depuis la caméra de jeu | Sévère | certain |  | ouvert |
 | [R06](unreal-aaa-2026-12-22/1-rendu.md) | Grain en blocs | Fonderie | certain |  | ouvert |
 | [R09](unreal-aaa-2026-12-22/1-rendu.md) | Cylindres creux et à facettes | Fonderie | certain |  | ouvert |
 | [R10](unreal-aaa-2026-12-22/1-rendu.md) | Sol uniforme | Fonderie | certain |  | ouvert |
 | [R11](unreal-aaa-2026-12-22/1-rendu.md) | Alcôves éclairées sans source visible | Fonderie | certain |  | ouvert |
 | [R15](unreal-aaa-2026-12-22/1-rendu.md) | Poussière dorée absente | Radôme | certain |  | ouvert |
 | [R16](unreal-aaa-2026-12-22/1-rendu.md) | Ciel et piste pauvres en détail | Radôme | probable |  | ouvert |
-| [R19](unreal-aaa-2026-12-22/1-rendu.md) | Contremaître trop brillant | Modèles | certain |  | ouvert |
+| [R19](unreal-aaa-2026-12-22/1-rendu.md) | Contremaître trop brillant | Modèles | certain |  | **rouvert** (76c2380d) |
 | [R20](unreal-aaa-2026-12-22/1-rendu.md) | Jambes du héros perdues dans le sol | Fonderie | probable |  | ouvert |
-| [S04](unreal-aaa-2026-12-22/7-sons.md) | Pas de couche élémentaire | Son | certain |  | ouvert |
-| [S05](unreal-aaa-2026-12-22/7-sons.md) | La Sévère renvoie une orbe en silence | Son | certain |  | ouvert |
-| [S06](unreal-aaa-2026-12-22/7-sons.md) | Scie du Recycleur importée sans boucle | Son | certain |  | ouvert |
+| [R24](unreal-aaa-2026-12-23/2-matieres.md) | Reflet recopié de Godot sans conversion : matières trop brillantes | Modèles | probable |  | ouvert |
+| [R26](unreal-aaa-2026-12-23/2-matieres.md) | Un échec de préparation d'un modèle n'arrête pas `-Retour` et garde les anciens fichiers | Intégration | certain |  | ouvert |
+| [R27](unreal-aaa-2026-12-23/2-matieres.md) | Luminosité multipliée en linéaire : Fantassin plus sombre que dans Godot | Modèles | probable |  | ouvert |
+| [S05](unreal-aaa-2026-12-22/7-sons.md) | La Sévère renvoie une orbe en silence | Son | certain |  | **rouvert** (c41ffce8) |
 | [S07](unreal-aaa-2026-12-22/7-sons.md) | Compétence, ultime et Emprise du Fantassin sans son | Intégration | certain |  | ouvert |
-| [S10](unreal-aaa-2026-12-22/7-sons.md) | Pas de réverbération d'arène | Son | certain |  | ouvert |
-| [S13](unreal-aaa-2026-12-22/7-sons.md) | Le moteur peut couper des sons que le jeu croit protégés | Son | probable |  | ouvert |
+| [S13](unreal-aaa-2026-12-22/7-sons.md) | Le moteur peut couper des sons que le jeu croit protégés | Son | probable |  | **rouvert** (c41ffce8) |
 | [S14](unreal-aaa-2026-12-22/7-sons.md) | Survoler, choisir et ouvrir les cartes utilisent le même fichier | Son | certain |  | ouvert |
-| [S15](unreal-aaa-2026-12-22/7-sons.md) | Refus et retour identiques et presque inaudibles dans les menus | Son | certain |  | ouvert |
+| [S15](unreal-aaa-2026-12-22/7-sons.md) | Refus et retour identiques et presque inaudibles dans les menus | Son | certain | oui | **rouvert** (c41ffce8) |
 | [S16](unreal-aaa-2026-12-22/7-sons.md) | Aucune alerte sonore de vie basse | Son | certain |  | ouvert |
-| [S17](unreal-aaa-2026-12-22/7-sons.md) | Un import sonore oublié passe inaperçu | Son | certain |  | ouvert |
+| [S17](unreal-aaa-2026-12-22/7-sons.md) | Un import sonore oublié passe inaperçu | Son | certain | oui | **rouvert** (c41ffce8) |
 | [U02](unreal-aaa-2026-12-22/8-interface.md) | Bannières d'événement trop petites | Interface | certain |  | ouvert |
 | [U06](unreal-aaa-2026-12-22/8-interface.md) | Détail redondant et écran déséquilibré | Interface | certain |  | ouvert |
 | [U11](unreal-aaa-2026-12-22/8-interface.md) | Curseur « Voix » sans effet | Sauvegarde et réglages | certain |  | ouvert |
@@ -198,6 +214,11 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V22](unreal-aaa-2026-12-22/6-effets.md) | Mort de groupe : écran orange | Effets | certain |  | ouvert |
 | [V23](unreal-aaa-2026-12-22/6-effets.md) | Second souffle démesuré et doré | Effets | certain |  | ouvert |
 | [E09](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Corps en aplat uni et ennemis noyés dans l'ombre | Effets | certain |  | à revoir en jeu |
+| [B05](unreal-aaa-2026-12-22/4-boss.md) (= S03) | Pas de présence sonore continue | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
+| [H04](unreal-aaa-2026-12-22/3-heros.md) | Projectiles doublés par une sphère étirée | Sévère | certain |  | revérifié dans le code, à voir en jeu (656150b4) |
+| [S04](unreal-aaa-2026-12-22/7-sons.md) | Pas de couche élémentaire | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
+| [S06](unreal-aaa-2026-12-22/7-sons.md) | Scie du Recycleur importée sans boucle | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
+| [S10](unreal-aaa-2026-12-22/7-sons.md) | Pas de réverbération d'arène | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
 
 ### P3 : détail
 
@@ -208,9 +229,15 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C15](unreal-aaa-2026-12-22/2-combat.md) | Saut de caméra à la relève | Héros (caméra, entrées) | probable |  | ouvert |
 | [H13](unreal-aaa-2026-12-22/3-heros.md) | Charge peu entretenue | Demain-9 | certain |  | ouvert |
 | [H17](unreal-aaa-2026-12-22/3-heros.md) | Charge du Mur d'acier sans pulsation régulière | Brèche | certain |  | ouvert |
+| [H21](unreal-aaa-2026-12-23/1-severe.md) | Partie finie clic tenu : l'Éventail part tout seul | Sévère | certain |  | ouvert |
+| [H22](unreal-aaa-2026-12-23/1-severe.md) | Sans matériau lumineux, Sceau et éclats deviennent invisibles | Sévère | probable |  | ouvert |
 | [R12](unreal-aaa-2026-12-22/1-rendu.md) | Lointain et piliers simplifiés | Fonderie | certain |  | ouvert |
-| [R21](unreal-aaa-2026-12-22/1-rendu.md) | Facettes visibles de près sur Tireur et Tank | Modèles | certain |  | ouvert |
+| [R21](unreal-aaa-2026-12-22/1-rendu.md) | Facettes visibles de près sur Tireur et Tank | Modèles | certain |  | **rouvert** (76c2380d) |
 | [S11](unreal-aaa-2026-12-22/7-sons.md) | Portail de Faille sans bourdonnement | Son | certain |  | ouvert |
+| [S18](unreal-aaa-2026-12-23/3-sons.md) | La présence des boss monte trop peu quand ils marchent | Son | certain |  | ouvert |
+| [S19](unreal-aaa-2026-12-23/3-sons.md) | Le boss gronde et crie encore sur l'écran de défaite | Son | probable |  | ouvert |
+| [S20](unreal-aaa-2026-12-23/3-sons.md) | Pas d'écho si la Fonderie est posée dans une carte sans arène | Son | certain |  | ouvert |
+| [S21](unreal-aaa-2026-12-23/3-sons.md) | Genou du limiteur de sortie laissé à sa valeur par défaut | Son | probable |  | ouvert |
 | [U03](unreal-aaa-2026-12-22/8-interface.md) | Derniers crans de réglage du HUD sans effet | Interface | certain |  | ouvert |
 | [U07](unreal-aaa-2026-12-22/8-interface.md) | Aide clavier au premier affichage à la manette | Interface | probable |  | ouvert |
 | [U14](unreal-aaa-2026-12-22/8-interface.md) | Options peu engageantes | Interface | certain |  | ouvert |
