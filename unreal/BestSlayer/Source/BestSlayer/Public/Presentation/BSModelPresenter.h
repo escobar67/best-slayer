@@ -14,9 +14,11 @@
 class ABSBossBase;
 class ABSHeroCharacter;
 class UAnimSequence;
+class UBSBladePresenter;
 class UBSClipAnimInstance;
 class UBSRosterPresenter;
 struct FBSCombatEventData;
+struct FBSFantassinEventData;
 struct FBSModelEntry;
 
 /**
@@ -40,8 +42,8 @@ public:
 
 	/**
 	 * Vrai : les clips sont choisis par les animateurs portés de Godot (Animation/, réglages animation.json),
-	 * sinon par les règles simples de la scène jouable. Aussi activable pour tous par « bs.Anim.Animators 1 »
-	 * (console, avant l'apparition des personnages). Faux par défaut : comportement de la scène inchangé.
+	 * sinon par les règles simples de la scène jouable. « bs.Anim.Animators » (1 par défaut) le demande pour tous ;
+	 * à 0 avant l'apparition des personnages, seuls ceux qui cochent cette case les gardent.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Présentation")
 	bool bUseAnimators = false;
@@ -72,8 +74,10 @@ public:
 	UBSClipAnimInstance* Anim() const;
 	/** Hauteur du corps au-dessus du sol (cm) : lévitation, sauts de l'ultime. */
 	void SetBodyLift(float LiftCm);
-	/** Vrai si les accessoires du kit (remparts, éclats) sont montrés par leurs vrais modèles. */
+	/** Vrai si les accessoires du kit (remparts, éclats, lames) sont montrés par leurs vrais modèles. */
 	bool ShowsKitProps() const;
+	/** Garde et pointe de l'arme tenue, dans le monde (presentation.json > weapon) ; faux et sorties intactes sans arme. */
+	bool WeaponLine(FVector& OutGuard, FVector& OutTip) const;
 
 	virtual void InitializeComponent() override;
 	virtual void BeginPlay() override;
@@ -93,6 +97,9 @@ private:
 	/** Sévère, Demain-9 et Brèche : leur kit n'est pas celui du Fantassin, leurs clips non plus. */
 	UPROPERTY(Transient)
 	TObjectPtr<UBSRosterPresenter> Roster;
+	/** Croix de lames du Fantassin, lancée et rattrapée. */
+	UPROPERTY(Transient)
+	TObjectPtr<UBSBladePresenter> BladeProps;
 
 	bool bHasModel = false;
 	/** Clé du clip de mise en scène en cours ; vide : aucun. */
@@ -109,7 +116,7 @@ private:
 	int32 LastLivePhase = 0;
 	FBSDissolveSkin CorpseSkin;
 	FBSDissolveBreath CorpseBreath;
-	FDelegateHandle CombatHandle;
+	FDelegateHandle CombatHandle, KitHandle;
 
 	UAnimSequence* Clip(const FString& Name);
 	/** Joue Name (nom du jeu) ; faux s'il manque. */
@@ -141,6 +148,7 @@ private:
 	float SpinElapsed = -1.f;
 
 	bool CreateAnimators();
+	void HandleFantassinEvent(const FBSFantassinEventData& Event);
 	void HandleCombatEventAnimator(const FBSCombatEventData& Event);
 	void TickHeroAnimator(ABSHeroCharacter* Hero, float Dt);
 	void TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt);

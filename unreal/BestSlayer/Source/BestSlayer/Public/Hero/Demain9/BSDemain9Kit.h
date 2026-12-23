@@ -194,6 +194,9 @@ struct BESTSLAYER_API FBSDemain9EventData
 	/** Numéro de l'écho : relie EchoScheduled à son EchoFired (0 = sans objet). */
 	int32 EchoId = 0;
 	FString Tag;
+
+	/** Premier tick actif du coup : ActiveIndex compte à partir de 1. À tester pour ce qui part une fois par coup (traînée, son). */
+	bool IsFirstActive() const { return ActiveIndex == 1; }
 };
 
 /** Un coup qui a porté (chiffres de dégâts, étincelles, son d'impact). */
@@ -329,6 +332,10 @@ public:
 	bool IsCharging() const { return bCharging; }
 	bool IsDiving() const { return bDiving; }
 	bool IsUltimateWindup() const { return UltWindupTicks >= 0; }
+	/** Perd la charge de l'Élan au prochain tick, sans ruée ; il faut rappuyer pour recharger. */
+	void AbandonCharge() { bAbandonAsked = true; }
+	/** Fin de partie : au prochain tick, tout coup, charge, écho ou ultime s'arrête sans porter. */
+	void StandDown() { bStandDownAsked = true; }
 	bool IsUltimateTravelling() const { return bUltReturn; }
 	/** Ultime en cours (préparation ou voyage) : ni compétence, ni dash, ni déplacement (`_demain_casting`). */
 	bool IsCasting() const { return UltWindupTicks >= 0 || bUltReturn; }
@@ -468,6 +475,8 @@ private:
 	/** Retire la marque I et le signale. */
 	void ClearMark(int32 I, bool bConsumed);
 	FBSKitHitResult KitHit(IBSHeroWorld& World, uint64 Id, float Damage, const FVector& Origin, const FString& Tag);
+	/** Ressenti d'un appui ou d'un écho de l'ultime : petite secousse sans gel, ou palier « ultimate » pour le coup final. */
+	void UltimateFeel(bool bFinal, const TArray<uint64>& Touched);
 	TArray<uint64> KitArea(IBSHeroWorld& World, const FVector& Center, float Radius, float Damage, const FString& Tag);
 	void OnMeleeHit(uint64 Id, bool bFinisher, IBSHeroWorld& World);
 	void OnDashHit(uint64 Id, IBSHeroWorld& World);
@@ -565,12 +574,16 @@ private:
 
 	// Ultime
 	int32 UltWindupTicks = -1;
+	bool bAbandonAsked = false;
+	bool bStandDownAsked = false;
 	/** Invulnérabilité après le départ de l'ultime (`hurt_ticks` = invulnerability − windup), tenue par le kit. */
 	int32 PostUltIframes = 0;
 	bool bUltReturn = false;
 	FVector UltOrigin = FVector(0, 0, 0);
 	TArray<uint64> UltTargets;
 	TArray<FVector> UltEchoes;
+	/** Le coup final de l'ultime a eu son ressenti (dernier appui porté) ; sinon le dernier écho le prend. */
+	bool bUltFinalFelt = false;
 	double UltStepIn = 0.0;
 	double UltEchoLeft = 0.0;
 	float UltEchoDamage = 0.f;

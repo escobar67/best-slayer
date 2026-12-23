@@ -450,6 +450,10 @@ BS_TEST(FBSDemain9MarkedReturnTest, "BestSlayer.Demain9.Skill.MarkedReturnRefund
 	R.Step();
 	const FD9FakeHit* Ret = R.World.LastTag(TEXT("retour_marque"));
 	BS_TRUE("Retour marqué", Ret != nullptr);
+	const FBSDemain9Feedback& Fb = R.Kit.GetFeedback();
+	BS_EQ("Le retour marqué gèle comme un coup lourd", Fb.HitstopMs, R.Kit.GetConfig().HitstopHeavyMs);
+	BS_NEAR("Et secoue", Fb.Trauma, R.Kit.GetConfig().ShakeFinisher, 1e-4);
+	BS_TRUE("La cible marquée est figée avec le héros", Fb.FrozenTargets.Contains(Enemy) && Fb.KickM > 0.f);
 	if (Ret != nullptr)
 	{
 		BS_NEAR("38 + 34 de bonus", Ret->Hit.Damage, 72.0, 1e-3);
@@ -911,6 +915,86 @@ BS_TEST(FBSDemain9ImpactTest, "BestSlayer.Demain9.Feedback.OneImpactPerSwingAndT
 	BS_PASS;
 }
 
+BS_TEST(FBSDemain9PlainReturnTest, "BestSlayer.Demain9.Feedback.PlainReturnStaysLight")
+{
+	FD9Rig R;
+	R.World.AddEnemy(FVector(1.6, 0, 0));
+	R.Skill();
+	R.In.MoveDir = FVector(1, 0, 0);
+	R.In.bDashPressed = true;
+	R.Step(12);
+	R.In.MoveDir = FVector(0, 0, 0);
+	R.Skill();
+	BS_EQ("Retour sans marque", R.World.CountTag(TEXT("retour")), 1);
+	BS_EQ("Pas de gel", R.Kit.GetFeedback().HitstopMs, 0);
+	BS_NEAR("Pas de secousse", R.Kit.GetFeedback().Trauma, 0.0, 1e-6);
+	BS_PASS;
+}
+
+namespace BSDemain9TestUtil
+{
+	/** Ressenti relevé tick par tick pendant tout l'ultime. */
+	struct FD9UltFeel
+	{
+		int32 Freezes = 0, FrozenMs = 0, FinalOnStrike = 0, FinalOnEcho = 0, Light = 0, LightHits = 0;
+	};
+	/** Joue l'ultime ; KillAfter : tue la cible Victim après ce nombre d'appuis (0 = personne). */
+	inline FD9UltFeel D9PlayUltimate(FD9Rig& R, int32 KillAfter, uint64 Victim)
+	{
+		FD9UltFeel Out;
+		R.Kit.GetGauge().SetCharge(R.Kit.GetGauge().MaxCharge);
+		R.In.bUltimatePressed = true;
+		for (int32 I = 0; I < 400; ++I)
+		{
+			R.Step();
+			bool bStrike = false, bEcho = false;
+			for (const FBSDemain9EventData& E : R.Kit.GetEvents())
+			{
+				bStrike = bStrike || E.Type == EBSDemain9Event::UltimateStrike;
+				bEcho = bEcho || (E.Type == EBSDemain9Event::UltimateEcho && E.Count > 0);
+			}
+			const FBSDemain9Feedback& Fb = R.Kit.GetFeedback();
+			if (Fb.HitstopMs > 0)
+			{
+				++Out.Freezes;
+				Out.FrozenMs = Fb.HitstopMs;
+				Out.FinalOnStrike += bStrike ? 1 : 0;
+				Out.FinalOnEcho += bEcho ? 1 : 0;
+			}
+			else if (bStrike || bEcho)
+			{
+				++Out.LightHits;
+				Out.Light += FMath::Abs(Fb.Trauma - R.Kit.GetConfig().ShakeProjectile) < 1e-4f ? 1 : 0;
+			}
+			if (KillAfter > 0 && R.CountEvents(EBSDemain9Event::UltimateStrike) == KillAfter) { R.World.Find(Victim)->bAlive = false; }
+			if (I > 60 && !R.Kit.IsUltimateTravelling() && R.Kit.PendingUltEchoes() == 0) { break; }
+		}
+		return Out;
+	}
+}
+
+BS_TEST(FBSDemain9UltimateFeelTest, "BestSlayer.Demain9.Feedback.UltimateFreezesOnceOnItsLastBlow")
+{
+	FD9Rig R;
+	R.World.AddEnemy(FVector(3.0, 0, 0));
+	R.World.AddEnemy(FVector(0, 4.0, 0));
+	const FD9UltFeel Full = D9PlayUltimate(R, 0, 0);
+	BS_EQ("Un seul gel", Full.Freezes, 1);
+	BS_EQ("Palier de l'ultime", Full.FrozenMs, R.Kit.GetConfig().HitstopUltimateMs);
+	BS_EQ("Sur le dernier appui", Full.FinalOnStrike, 1);
+	BS_TRUE("Tous les autres coups secouent un peu, sans gel", Full.LightHits > 3 && Full.Light == Full.LightHits);
+
+	// La cible du dernier appui prévu tombe avant lui : le coup final passe au dernier écho
+	FD9Rig Skipped;
+	Skipped.World.AddEnemy(FVector(3.0, 0, 0));
+	const uint64 Far = Skipped.World.AddEnemy(FVector(0, 4.0, 0));
+	const FD9UltFeel Late = D9PlayUltimate(Skipped, 3, Far);
+	BS_EQ("Un seul gel aussi", Late.Freezes, 1);
+	BS_EQ("Sur un écho", Late.FinalOnEcho, 1);
+	BS_EQ("Pas sur un appui", Late.FinalOnStrike, 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSDemain9CastCameraTest, "BestSlayer.Demain9.Ultimate.CastCameraZoomsSnapsAndReturns")
 {
 	FD9Rig R;
@@ -991,6 +1075,81 @@ BS_TEST(FBSDemain9SignalsTest, "BestSlayer.Demain9.Events.EchoIdsAndUltimateRead
 	BS_TRUE("Écho numéroté", R.Last(EBSDemain9Event::EchoScheduled).EchoId > 0);
 	BS_EQ("Même numéro à la frappe", R.Last(EBSDemain9Event::EchoFired).EchoId, R.Last(EBSDemain9Event::EchoScheduled).EchoId);
 	BS_EQ("Ultime prêt signalé une fois", R.CountEvents(EBSDemain9Event::UltimateReady), 1);
+	BS_PASS;
+}
+
+// --- Le jeu relâche le clic à la place du joueur : cartes, pause, fin de partie --------------------------------------
+
+namespace
+{
+	/** Garde le clic jusqu'à la charge pleine de l'Élan ; vrai si elle y arrive. */
+	bool D9ChargeFully(FD9Rig& R)
+	{
+		R.In.bAttackPressed = true;
+		R.In.bAttackHeld = true;
+		for (int32 I = 0; I < 300 && !(R.Kit.IsCharging() && R.Kit.ChargeRatio() >= 1.f); ++I) { R.Step(); }
+		return R.Kit.IsCharging() && R.Kit.ChargeRatio() >= 1.f;
+	}
+}
+
+BS_TEST(FBSDemain9AbandonTest, "BestSlayer.Demain9.Charge.AbandonThrowsNothing")
+{
+	for (const bool bStillHeld : {false, true})
+	{
+		FD9Rig R;
+		R.World.AddEnemy(FVector(3.0, 0, 0));
+		BS_TRUE("Charge pleine", D9ChargeFully(R));
+		R.Kit.AbandonCharge();
+		R.In.bAttackHeld = bStillHeld; // clic lâché par le jeu, ou encore tenu au retour du menu
+		R.Step(90);
+		BS_FALSE("Charge perdue, et le clic tenu ne la relance pas", R.Kit.IsCharging());
+		BS_EQ("Annulation annoncée", R.CountEvents(EBSDemain9Event::ChargeCancel), 1);
+		R.In.bAttackHeld = false;
+		R.Step(60);
+		BS_EQ("Aucun Élan", R.World.CountTag(TEXT("elan")), 0);
+		BS_TRUE("La charge suivante se remplit", D9ChargeFully(R));
+		R.In.bAttackHeld = false;
+		R.Step();
+		BS_TRUE("Et part", R.Kit.IsLunging());
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSDemain9StandDownTest, "BestSlayer.Demain9.MatchEnd.NothingFires")
+{
+	FD9Rig R;
+	R.World.AddEnemy(FVector(3.0, 0, 0));
+	R.Kit.GetGauge().SetCharge(R.Kit.GetGauge().MaxCharge);
+	R.In.bUltimatePressed = true;
+	R.Step(5);
+	BS_TRUE("Ultime en préparation", R.Kit.IsUltimateWindup());
+	R.Kit.StandDown();
+	R.Step(240);
+	BS_FALSE("Plus d'ultime", R.Kit.IsCasting());
+	BS_EQ("Aucun appui", R.World.CountTag(TEXT("appui")), 0);
+	BS_EQ("Aucun écho", R.World.CountTag(TEXT("echo")), 0);
+	R.Kit.GetGauge().SetCharge(R.Kit.GetGauge().MaxCharge);
+	R.In.bUltimatePressed = true;
+	R.Step(120);
+	BS_TRUE("Partie suivante : l'ultime marche", R.World.CountTag(TEXT("appui")) > 0);
+	FD9Rig L;
+	L.World.AddEnemy(FVector(3.0, 0, 0));
+	BS_TRUE("Charge pleine", D9ChargeFully(L));
+	L.In.bAttackHeld = false;
+	L.Kit.StandDown();
+	L.Step(90);
+	BS_EQ("L'Élan ne part pas", L.World.CountTag(TEXT("elan")), 0);
+	// Piqué coupé au tick même où il touche le sol
+	FD9Rig P;
+	P.World.HeroPos = FVector(0, 0, 3.0);
+	P.Step(3);
+	P.Click();
+	for (int32 I = 0; I < 120 && !(P.Kit.IsDiving() && P.Grounded()); ++I) { P.Step(); }
+	BS_TRUE("Piqué au ras du sol", P.Kit.IsDiving());
+	P.Kit.StandDown();
+	P.Step(30);
+	BS_EQ("Aucune réception", P.CountEvents(EBSDemain9Event::DiveLand), 0);
+	BS_FALSE("Plus de Piqué", P.Kit.IsDiving());
 	BS_PASS;
 }
 

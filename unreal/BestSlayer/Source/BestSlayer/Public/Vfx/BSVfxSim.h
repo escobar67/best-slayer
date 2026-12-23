@@ -71,6 +71,8 @@ struct BESTSLAYER_API FBSVfxBlade
 	float TiltDeg = 0.f;
 	float Life = 0.25f;
 	float Sweep = 0.3f;
+	/** Atténuée en deçà de cette distance de l'œil (cm) ; 0 = jamais. */
+	float NearCm = 0.f;
 	float Energy = 2.f;
 	/** Course du centre vers Dir, atteinte en TravelS. */
 	float TravelCm = 0.f;
@@ -95,6 +97,8 @@ struct BESTSLAYER_API FBSVfxSpear
 	FBSVfxRamp Ramp;
 	float Age = 0.f;
 	int32 Seed = 0;
+	/** Plus près de l'œil que ceci (cm), elle s'affine et s'efface ; 0 : jamais. */
+	float NearCm = 0.f;
 };
 
 /** Pointe qui jaillit du sol, tient, puis se rétracte (éclats de temps du Talon, améthystes de Brèche). */
@@ -266,9 +270,49 @@ struct BESTSLAYER_API FBSVfxTrail
 	TArray<FPoint> Points;
 	float RadiusCm = 15.f;
 	float Life = 0.25f;
+	/** Part de la longueur où la tête s'effile en pointe ; 0 = tête franche. */
+	float HeadTaper = 0.f;
 	float Energy = 1.f;
 	FBSVfxRamp Ramp;
 	bool bFed = false;
+	/** Plus près de l'œil que ceci (cm), elle s'affine et s'efface ; 0 : jamais. */
+	float NearCm = 0.f;
+};
+
+/** Filament qui s'arrache d'un corps, monte, puis plonge vers un point qui bouge (Emprise bue par le héros). */
+struct BESTSLAYER_API FBSVfxWisp
+{
+	FVector From = FVector::ZeroVector;
+	/** Arrivée ; suit le héros par FBSVfxSim::AimWisps. */
+	FVector To = FVector::ZeroVector;
+	/** Sommet de la courbe, à partir de From (cm). */
+	FVector Lift = FVector(0, 0, 100);
+	float Life = 0.42f;
+	/** Longueur de la queue, en part de la course. */
+	float Tail = 0.3f;
+	float RadiusCm = 10.f;
+	float Energy = 2.f;
+	/** Taille de l'éclat à l'arrivée (m) ; 0 = aucun. */
+	float EndFlareM = 0.f;
+	float DelayS = 0.f;
+	FBSVfxRamp Ramp;
+	float Age = 0.f;
+	int32 Seed = 0;
+
+	/** Place sur la courbe (0 = corps, 1 = arrivée). */
+	FVector Path(float T) const;
+};
+
+/** Losanges au-dessus d'une cible, tenus une image : Count pleins, les autres vides. */
+struct BESTSLAYER_API FBSVfxPips
+{
+	FVector At = FVector::ZeroVector;
+	int32 Count = 0;
+	int32 Max = 3;
+	/** Demi-hauteur d'un losange (cm). */
+	float SizeCm = 9.f;
+	float Energy = 2.f;
+	FLinearColor Color = FLinearColor(1.f, 1.f, 1.f);
 };
 
 /** Éclats de temps en orbite autour de l'ancre de Demain-9. */
@@ -278,6 +322,8 @@ struct BESTSLAYER_API FBSVfxAnchor
 	FVector At = FVector::ZeroVector;
 	float Age = 0.f;
 	FLinearColor Color;
+	/** Part du temps qui reste, 0 à 1 : les éclats s'éteignent un à un. */
+	float Left = 1.f;
 };
 
 /** Deux aiguilles d'horloge au-dessus d'une cible marquée. */
@@ -329,6 +375,9 @@ public:
 	void Add(const FBSVfxLight& L);
 	void Add(const FBSVfxCrater& C);
 	void Add(const FBSVfxClock& C);
+	void Add(const FBSVfxWisp& W);
+	/** Arrivée des filaments en vol : la poitrine du héros, à chaque image. */
+	void AimWisps(const FVector& To);
 	void StartWave(const FBSVfxWave& W);
 	/** L'onde s'arrête : elle retombe en poussière. */
 	void EndWave(int32 Id);
@@ -340,35 +389,62 @@ public:
 	/** Éteint en 0,1 s les marques d'alerte de cette zone. */
 	void EndOmen(int32 Id);
 	void SetAnchor(int32 Id, const FVector& At, const FLinearColor& Color);
+	bool HasAnchor(int32 Id) const;
 	bool ClearAnchor(int32 Id, FVector& OutAt);
+	/** Temps restant de l'ancre, 0 à 1 : montré par le nombre d'éclats encore allumés. */
+	void SetAnchorLeft(int32 Id, float Left);
 	/** Avance la traîne Key jusqu'à At ; à appeler à chaque image tant que l'objet vole. */
-	void FeedTrail(int32 Key, const FVector& At, float RadiusCm, float LifeS, float Energy, const FBSVfxRamp& Ramp);
+	void FeedTrail(int32 Key, const FVector& At, float RadiusCm, float LifeS, float Energy, const FBSVfxRamp& Ramp, float BornS = 0.f, float NearCm = 0.f);
 	/** Lame tenue une seule image (croissants de Sévère, bouclier de Brèche) : dessinée telle quelle, sans vie propre. */
 	void Hold(const FBSVfxBlade& B);
+	/** Flamme tenue une seule image, à l'âge donné : elle suit la main qui la porte au lieu de rester sur place. */
+	void Hold(const FBSVfxTongue& T);
+	void Hold(const FBSVfxPips& P);
+	/** Lance tenue une seule image (ruée de Demain-9) : Age et Seed donnés sont gardés. */
+	void Hold(const FBSVfxSpear& S);
+	/** Lueur tenue une seule image : une lampe continue, hors du compte des flashs. */
+	void Hold(const FBSVfxLight& L);
 
 	/** Vide les pièces tenues : à appeler avant de nourrir l'image. */
-	void BeginFrame() { Held.Reset(); }
+	void BeginFrame()
+	{
+		Held.Reset();
+		HeldSpears.Reset();
+		HeldLights.Reset();
+		HeldTongues.Reset();
+		Pips.Reset();
+	}
 	void Step(float Dt);
 	/** Tout s'arrête (changement de partie). */
 	void Clear();
 
 	/** Glow : additif ; Dust : bouffées triées de loin en près ; Solid : pierre et métal éclairés. */
-	void Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const;
+	void Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const { Build(Camera, Glow, Dust, Solid, nullptr); }
+	/** Marks, s'il est donné, reçoit les marques d'Emprise à part : leur matière passe devant les corps. */
+	void Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid, FBSVfxMesh* Marks) const;
 
 	bool IsEmpty() const;
 	int32 Count(EBSVfxPart Kind) const;
 	const TArray<FBSVfxLight>& GetLights() const { return Lights; }
-	/** Lumières continues des zones de cette image, à la suite des lumières brèves. */
+	/** Lumières continues de cette image (zones, lumières tenues), à la suite des lumières brèves. */
 	void ZoneLights(TArray<FBSVfxLight>& Out) const;
 	const TArray<FBSVfxCrater>& GetCraters() const { return Craters; }
 	const TArray<FBSVfxWave>& GetWaves() const { return Waves; }
 	const TArray<FBSVfxZone>& GetZones() const { return Zones; }
 	const TArray<FBSVfxTongue>& GetTongues() const { return Tongues; }
+	const TArray<FBSVfxBlade>& GetHeld() const { return Held; }
+	const TArray<FBSVfxTongue>& GetHeldTongues() const { return HeldTongues; }
 	const TArray<FBSVfxBlade>& GetBlades() const { return Blades; }
 	const TArray<FBSVfxSpear>& GetSpears() const { return Spears; }
+	const TArray<FBSVfxSpear>& GetHeldSpears() const { return HeldSpears; }
 	const TArray<FBSVfxSpike>& GetSpikes() const { return Spikes; }
 	const TArray<FBSVfxTrail>& GetTrails() const { return Trails; }
 	const TArray<FBSVfxAnchor>& GetAnchors() const { return Anchors; }
+	const TArray<FBSVfxWisp>& GetWisps() const { return Wisps; }
+	const TArray<FBSVfxPips>& GetPips() const { return Pips; }
+
+	/** Part d'éclat permise à cette image (quota photosensible) : à demander avant un sursaut tenu, qui n'y passe pas seul. */
+	float RequestFlash() { return TakeFlash(); }
 
 private:
 	float TakeFlash();
@@ -396,17 +472,22 @@ private:
 
 	void BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const;
 	void BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfxMesh& Glow) const;
-	void BuildBlade(const FBSVfxBlade& B, bool bHeld, FBSVfxMesh& Glow) const;
+	void BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
 	void BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
 	void BuildTrail(const FBSVfxTrail& T, const FVector& Camera, FBSVfxMesh& Glow) const;
+	void BuildWisp(const FBSVfxWisp& W, const FVector& Camera, FBSVfxMesh& Glow) const;
+	void BuildPips(const FBSVfxPips& P, const FVector& Camera, FBSVfxMesh& Glow) const;
 
 	TArray<FParticle> Particles;
 	TArray<FBSVfxTongue> Tongues;
 	TArray<FBSVfxBlade> Blades;
 	TArray<FBSVfxBlade> Held;
+	TArray<FBSVfxTongue> HeldTongues;
 	TArray<FBSVfxSpear> Spears;
+	TArray<FBSVfxSpear> HeldSpears;
+	TArray<FBSVfxLight> HeldLights;
 	TArray<FBSVfxSpike> Spikes;
 	TArray<FBSVfxLight> Lights;
 	TArray<FBSVfxCrater> Craters;
@@ -415,5 +496,7 @@ private:
 	TArray<FBSVfxTrail> Trails;
 	TArray<FBSVfxAnchor> Anchors;
 	TArray<FBSVfxClock> Clocks;
+	TArray<FBSVfxWisp> Wisps;
+	TArray<FBSVfxPips> Pips;
 	int32 Serial = 0;
 };

@@ -217,7 +217,7 @@ void ABSCombatFx::WatchActor(AActor* Actor)
 	}
 	else if (ABSBossBase* NewBoss = Cast<ABSBossBase>(Actor))
 	{
-		Boss = NewBoss;
+		Bosses.Add(NewBoss);
 		NewBoss->OnBossDied.AddUniqueDynamic(this, &ABSCombatFx::HandleBossDied);
 	}
 }
@@ -230,8 +230,11 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 		return;
 	}
 	const FVector Chest = H->GetActorLocation() + FVector(0, 0, 25);
-	if (Event.Type == EBSCombatEvent::SwingActive && Event.ActiveIndex == 0)
+	if (Event.Type == EBSCombatEvent::SwingActive && Event.IsFirstActive())
 	{
+		// L'axe et l'ouverture du coup entier : l'événement ne porte que la première tranche balayée
+		const FVector Axis = H->Combat ? H->Combat->GetCombat().AttackDir() : Event.Dir;
+		const float HalfDeg = H->Combat ? H->Combat->GetCombat().GetConfig().HalfAngleDeg : Event.HalfAngleDeg;
 		const float Reach = Event.Reach * 100.f;
 		if (Event.bMoulinet)
 		{
@@ -243,8 +246,10 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 			const float Side = Event.bFinisher || bEven ? 1.f : -1.f;
 			const FBSSlashLook& Look = Event.bFinisher ? Config.SlashFinisher : Config.SlashCombo;
 			const float Tilt = Event.bFinisher ? Config.TiltDeg[2] : Config.TiltDeg[bEven ? 0 : 1] * Side;
-			Sim.AddArc(Chest, Event.Dir, Reach, FMath::Max(Event.HalfAngleDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt,
-				Look.WidthM * 100.f, Look.LifeS, Config.HeroColor);
+			// Tranche de retour : entaille plus large et plus longue (`hero_hit_present.gd` : 1,14 contre 0,9 et 0,32 s contre 0,27)
+			const bool bReturnCut = H->Combat && H->Combat->GetCombat().IsReturnCutActive();
+			Sim.AddArc(Chest, Axis, Reach, FMath::Max(HalfDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt,
+				Look.WidthM * 100.f * (bReturnCut ? 1.27f : 1.f), Look.LifeS * (bReturnCut ? 1.19f : 1.f), Config.HeroColor);
 		}
 	}
 	else if (Event.Type == EBSCombatEvent::LungeStart)
@@ -277,7 +282,9 @@ void ABSCombatFx::HandleHitLanded(AActor* Target, const FBSHitPacket& Packet, in
 	At.Z = FMath::Clamp(H->GetActorLocation().Z + 25.0, Center.Z - Half * 0.6, Center.Z + Half * 0.8);
 
 	const bool bFinisher = Packet.Tag == EBSHitTag::Finisher;
-	const bool bHeavy = bFinisher || Packet.bCrit || Packet.Tag == EBSHitTag::DashAttack || Packet.Tag == EBSHitTag::PlungeStab;
+	const bool bHeavy = bFinisher || Packet.bCrit || Packet.Tag == EBSHitTag::DashAttack || Packet.Tag == EBSHitTag::PlungeStab
+		|| Packet.Tag == EBSHitTag::ChargeThrust || Packet.Tag == EBSHitTag::RisingSlash || Packet.Tag == EBSHitTag::Devour
+		|| Packet.Tag == EBSHitTag::RustBurst;
 	const FBSImpactTier& Tier = Packet.bArea ? Config.Area
 		: (Packet.bCrit ? Config.Crit : (bFinisher ? Config.Finisher : (bHeavy ? Config.Heavy : Config.Light)));
 	Sim.AddImpact(Config, Tier, bHeavy && !Packet.bArea, At, Packet.Direction, Config.HeroColor);
@@ -320,9 +327,19 @@ void ABSCombatFx::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 
 void ABSCombatFx::HandleBossDied()
 {
-	if (const ABSBossBase* B = Boss.Get())
+	// L'événement ne dit pas lequel : on éclate ceux qui viennent de tomber (deux boss possibles)
+	for (int32 I = Bosses.Num() - 1; I >= 0; --I)
 	{
-		DeathBurst(B->GetActorLocation(), 2.2f);
+		const ABSBossBase* Fallen = Bosses[I].Get();
+		if (Fallen && !Fallen->IsDead())
+		{
+			continue;
+		}
+		if (Fallen)
+		{
+			DeathBurst(Fallen->GetActorLocation(), 2.2f);
+		}
+		Bosses.RemoveAt(I);
 	}
 }
 

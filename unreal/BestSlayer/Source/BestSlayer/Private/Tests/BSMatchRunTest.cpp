@@ -70,7 +70,7 @@ namespace
 		virtual void OpenRewardOffer(int32 Slot, const FString& MinRarity) override
 		{
 			++Rewards;
-			const int32 Offer = Progress->OpenOffer(Slot, true);
+			const int32 Offer = Progress->OpenOffer(Slot, true, 0, MinRarity);
 			Progress->Choose(Slot, Offer, 0);
 		}
 		virtual TArray<FBSItemDef> DrawMerchantItems(int32 Slot, const FString& MinRarity, int32 Count, FBSGameRng& Rng) override
@@ -125,6 +125,9 @@ namespace
 		int32 EnemyTicks = 240;
 		int32 BossTicks = 3600;
 		int32 BossLeft = -1;
+		/** Mutateur Double Boss ; les ordres reçus, jumeaux compris. */
+		int32 BossCount = 1;
+		TArray<FBSMatchBossOrder> Orders;
 		bool bInteract = true;
 		int32 Players = 1;
 		// Relevés
@@ -151,7 +154,9 @@ namespace
 		bool Begin(const FBSMatchChoice& Choice)
 		{
 			TArray<FString> Errors;
-			return Economy.Setup(Choice.Seed, Choice.Mode, Players) && Run.Begin(MatchRunFiles(), Choice, Economy, Errors);
+			const bool bOk = Economy.Setup(Choice.Seed, Choice.Mode, Players) && Run.Begin(MatchRunFiles(), Choice, Economy, Errors);
+			Run.SetBossRules(BossCount, 0.6f);
+			return bOk;
 		}
 
 		FBSMatchWorldInput World() const
@@ -205,6 +210,8 @@ namespace
 			}
 			for (const FBSMatchBossOrder& B : Run.TakeBossOrders())
 			{
+				Orders.Add(B);
+				if (B.bTwin) { continue; }
 				Bosses.Add(B.Id);
 				BossHealth.Add(B.Health);
 				Note(B.Id);
@@ -232,8 +239,9 @@ namespace
 			}
 			if (BossLeft > 0 && --BossLeft == 0)
 			{
-				BossLeft = -1;
 				Run.NoteBossKilled(1);
+				// Chaque jumeau tient aussi longtemps que le premier
+				BossLeft = Run.GetBossesUp() > 0 && Run.GetState().GetStage() == EBSMatchStage::Boss ? BossTicks : -1;
 			}
 			if (bInteract)
 			{
@@ -275,6 +283,52 @@ BS_TEST(FBSMatchRunComplete, "BestSlayer.MatchRun.Complete")
 	BS_TRUE("objets reçus et posés", S.Economy.Rewards >= 2 && S.Economy.Progress->Player(1)->Picked.Num() >= 2);
 	BS_TRUE("or gagné", S.Economy.Amount(1, TEXT("gold")) > 40);
 	BS_EQ("bilan : 3 boss", S.Run.GetState().GetRunStats().BossesKilled, 3);
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchRunTwins, "BestSlayer.MatchRun.DoubleBoss")
+{
+	FMatchRunSim S;
+	S.bInteract = false;
+	S.BossCount = 2;
+	S.Begin(MatchRunChoice(5));
+	S.Play();
+	BS_TRUE("victoire une fois les deux derniers tombés", S.Run.GetState().GetOutcome() == EBSMatchOutcome::Victory);
+	BS_EQ("trois combats", S.Bosses.Num(), 3);
+	BS_EQ("deux boss par combat", S.Orders.Num(), 6);
+	for (int32 i = 0; i + 1 < S.Orders.Num(); i += 2)
+	{
+		const FBSMatchBossOrder& First = S.Orders[i];
+		const FBSMatchBossOrder& Twin = S.Orders[i + 1];
+		BS_TRUE("le jumeau suit le premier", !First.bTwin && Twin.bTwin && First.Id == Twin.Id && First.bFinal == Twin.bFinal);
+		BS_NEAR("PV réduits du premier", First.HealthMult, 0.6f, 0.0001f);
+		BS_NEAR("mêmes réglages", Twin.Health * Twin.HealthMult, First.Health * First.HealthMult, 0.001f);
+		BS_TRUE("ils ne pensent pas pareil", First.AISeed != Twin.AISeed);
+		BS_TRUE("ils ne naissent pas au même endroit", (First.At - Twin.At).Size() > 0.5);
+	}
+	BS_EQ("un combat compte un boss vaincu", S.Run.GetState().GetRunStats().BossesKilled, 3);
+	BS_EQ("une seule récompense par combat de mi-parcours", S.Economy.Rewards, 2);
+
+	// Le premier seul est tombé : rien n'est encore gagné. Un jumeau introuvable ne perd pas la partie
+	FMatchRunSim M;
+	M.bInteract = false;
+	M.BossCount = 2;
+	M.BossTicks = 1000000;
+	M.Begin(MatchRunChoice(3, TEXT("tranche")));
+	for (int32 i = 0; i < 60 * 3600 && M.BossLeft < 0; ++i) { M.Step(); }
+	M.Run.NoteBossKilled(1);
+	BS_FALSE("un boss tombé, la partie continue", M.Run.GetState().IsOver());
+	BS_EQ("il en reste un", M.Run.GetBossesUp(), 1);
+	M.Run.NoteBossKilled(1);
+	BS_TRUE("les deux tombés : victoire", M.Run.GetState().GetOutcome() == EBSMatchOutcome::Victory);
+	FMatchRunSim T;
+	T.bInteract = false;
+	T.BossCount = 2;
+	T.BossTicks = 1000000;
+	T.Begin(MatchRunChoice(3, TEXT("tranche")));
+	for (int32 i = 0; i < 60 * 3600 && T.BossLeft < 0; ++i) { T.Step(); }
+	T.Run.NoteBossMissing();
+	BS_FALSE("jumeau introuvable : le combat continue", T.Run.GetState().IsOver());
 	BS_PASS;
 }
 

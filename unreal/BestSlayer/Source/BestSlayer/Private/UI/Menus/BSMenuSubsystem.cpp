@@ -19,6 +19,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchGameMode.h"
+#include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchPlayerController.h"
 #include "Misc/CommandLine.h"
 #include "Misc/PackageName.h"
@@ -30,6 +31,7 @@
 #include "UI/BSOfferScreenWidget.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuHubActor.h"
+#include "UI/Menus/BSMenuTransit.h"
 #include "UI/Menus/BSMenuTravel.h"
 #include "UI/Menus/BSMenuWidget.h"
 
@@ -67,21 +69,21 @@ namespace BSMenuSubsystemDetail
 	/** Coups que le combat Unreal sait nommer aujourd'hui (EBSHitTag). */
 	const TArray<FString>& KnownTags()
 	{
-		static const TArray<FString> Tags = {FString(TEXT("finisher")), FString(TEXT("moulinet"))};
+		static const TArray<FString> Tags = []
+		{
+			TArray<FString> Names;
+			for (uint8 I = 0; I <= static_cast<uint8>(EBSHitTag::RustBurst); ++I)
+			{
+				Names.AddUnique(FString(BSHeroTags::Name(static_cast<EBSHitTag>(I))));
+			}
+			return Names;
+		}();
 		return Tags;
 	}
 
 	FString TagOf(EBSHitKind Kind)
 	{
-		switch (Kind)
-		{
-		case EBSHitKind::Finisher: return FString(TEXT("finisher"));
-		case EBSHitKind::Moulinet: return FString(TEXT("moulinet"));
-		case EBSHitKind::DashAttack: return FString(TEXT("dash_attack"));
-		case EBSHitKind::PlungeStab:
-		case EBSHitKind::PlungeWave: return FString(TEXT("plunge"));
-		default: return FString(TEXT("combo"));
-		}
+		return FString(BSHeroTags::Name(static_cast<EBSHitTag>(Kind))); // même ordre, vérifié dans BSHeroCombatComponent.h
 	}
 
 	bool JustPressed(const APlayerController* PC, const FKey& Keyboard, const FKey& Pad)
@@ -586,6 +588,12 @@ void UBSMenuSubsystem::TakeInput()
 		PC->bShowMouseCursor = true;
 		// Une direction tenue à l'ouverture ne doit pas rester enfoncée pour le héros
 		PC->FlushPressedKeys();
+		// Ni une charge partir toute seule à la reprise
+		if (UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(PC->GetPawn()))
+		{
+			Rig->AbandonCharge();
+			Rig->SetAttackHeld(false);
+		}
 	}
 	ShowHud(false);
 }
@@ -637,6 +645,10 @@ void UBSMenuSubsystem::Dispatch()
 	const TArray<FBSMenuEvent> Events = Screen->Events;
 	Screen->Sounds.Reset();
 	Screen->Events.Reset();
+	if (UBSMenuTransit::IsLeaving(GetWorld()) || UBSMenuTransit::IsHiding(GetWorld()))
+	{
+		return; // l'écran s'éteint déjà : une seconde demande ne compte pas deux fois
+	}
 	for (const EBSMenuSound Sound : Sounds)
 	{
 		PlaySound(Sound);
@@ -685,7 +697,9 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		}
 		else
 		{
+			bShowLoading = true;
 			Restart(false);
+			bShowLoading = false;
 		}
 	}
 	else if (Id == TEXT("resume") || Id == TEXT("close"))
@@ -746,7 +760,7 @@ void UBSMenuSubsystem::Restart(bool bToHome)
 		if (bToHome)
 		{
 			BSMenuSubsystemDetail::Session().bFullGame = true;
-			UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World, true)), true, BSMenuTravel::WaitingOptions());
+			Leave(BSMenuLoading::ForPlace(TEXT("Best Slayer")), UGameplayStatics::GetCurrentLevelName(World, true), BSMenuTravel::WaitingOptions());
 			return;
 		}
 		FBSMenuLaunch Launch = GetLaunch();
@@ -761,12 +775,45 @@ void UBSMenuSubsystem::Restart(bool bToHome)
 	}
 	if (ABSGameMode* Mode = World->GetAuthGameMode<ABSGameMode>())
 	{
-		UGameplayStatics::SetGamePaused(this, false);
-		Mode->BSRestart();
+		const TWeakObjectPtr<ABSGameMode> Weak = Mode;
+		const FBSMenuLoadCard Card = bToHome ? BSMenuLoading::ForPlace(TEXT("Best Slayer")) : BSMenuLoading::ForLaunch(Catalog, GetLaunch(), HeroId());
+		GoBehind(Card, [Weak]()
+		{
+			if (Weak.IsValid())
+			{
+				UGameplayStatics::SetGamePaused(Weak.Get(), false);
+				Weak->BSRestart();
+			}
+		});
 		return;
 	}
 	// Depuis le hub : la carte se recharge avec son mode de jeu d'origine
-	UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World, true)), true, FString(TEXT("game=/Script/BestSlayer.BSGameMode")));
+	Leave(bToHome ? BSMenuLoading::ForPlace(TEXT("Best Slayer")) : BSMenuLoading::ForLaunch(Catalog, GetLaunch(), GetLaunch().Hero),
+		UGameplayStatics::GetCurrentLevelName(World, true), FString(TEXT("game=/Script/BestSlayer.BSGameMode")));
+}
+
+void UBSMenuSubsystem::Leave(const FBSMenuLoadCard& Card, const FString& Level, const FString& Options)
+{
+	const TWeakObjectPtr<UWorld> From = GetWorld();
+	GoBehind(Card, [From, Level, Options]()
+	{
+		if (From.IsValid()) { UGameplayStatics::OpenLevel(From.Get(), FName(*Level), true, Options); }
+	});
+}
+
+void UBSMenuSubsystem::GoBehind(const FBSMenuLoadCard& Card, TFunction<void()> OpenMap)
+{
+	EnsureReady(); // les textes de l'écran de chargement
+	FBSMenuLoadCard Shown = Card;
+	Shown.bShowNow = bShowLoading;
+	Shown.bReduceMotion = Settings.bReduceMotion;
+	UBSMenuTransit::Go(GetWorld(), Shown, Catalog.Texts, MoveTemp(OpenMap));
+}
+
+void UBSMenuSubsystem::LeaveMatch(const FBSMenuLaunch& Launch, bool bToHome, const FString& Level, const FString& Options)
+{
+	EnsureReady();
+	Leave(bToHome ? BSMenuLoading::ForPlace(TEXT("Best Slayer")) : BSMenuLoading::ForLaunch(Catalog, Launch, Launch.Hero), Level, Options);
 }
 
 void UBSMenuSubsystem::Travel(const FBSMenuLaunch& Launch)
@@ -777,7 +824,7 @@ void UBSMenuSubsystem::Travel(const FBSMenuLaunch& Launch)
 	const FString Level = BSArenaStage::LevelOf(Launch.Map);
 	const bool bBuilt = !Level.IsEmpty() && FPackageName::DoesPackageExist(Level);
 	const FString Target = bBuilt ? Level : UGameplayStatics::GetCurrentLevelName(World, true);
-	UGameplayStatics::OpenLevel(World, FName(*Target), true, BSMenuTravel::Options(Launch));
+	Leave(BSMenuLoading::ForLaunch(Catalog, Launch, Launch.Hero), Target, BSMenuTravel::Options(Launch));
 }
 
 void UBSMenuSubsystem::GoToHub()
@@ -785,7 +832,7 @@ void UBSMenuSubsystem::GoToHub()
 	UWorld* World = GetWorld();
 	BSMenuSubsystemDetail::Session().bFullGame = IsFullGame();
 	BSMenuSubsystemDetail::Session().bSkipHome = true;
-	UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World, true)), true, FString(TEXT("game=/Script/BestSlayer.BSMenuHubGameMode")));
+	Leave(BSMenuLoading::ForPlace(Catalog.Texts.Get(TEXT("menu.hub"))), UGameplayStatics::GetCurrentLevelName(World, true), FString(TEXT("game=/Script/BestSlayer.BSMenuHubGameMode")));
 }
 
 void UBSMenuSubsystem::PlaySound(EBSMenuSound Sound)
@@ -796,7 +843,7 @@ void UBSMenuSubsystem::PlaySound(EBSMenuSound Sound)
 	case EBSMenuSound::Focus: break;
 	case EBSMenuSound::Accept: Name = TEXT("ui.card_pick"); break;
 	case EBSMenuSound::Back: Name = TEXT("skill_hover"); break;
-	case EBSMenuSound::Refuse: Name = TEXT("skill_hover"); break;
+	case EBSMenuSound::Refuse: Name = TEXT("hero_lock"); break;   // un « non » audible, comme un refus en partie
 	case EBSMenuSound::Open: Name = TEXT("ui.offer_open"); break;
 	case EBSMenuSound::HeroFocus: Name = TEXT("hero_hover"); break;
 	case EBSMenuSound::HeroLock: Name = TEXT("hero_lock"); break;
@@ -806,16 +853,24 @@ void UBSMenuSubsystem::PlaySound(EBSMenuSound Sound)
 	UBSAudioSubsystem::Cue(this, FString(Name), FVector::ZeroVector, FString(), false, false);
 }
 
+void UBSMenuSubsystem::ApplyVolumes(float Share)
+{
+	UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>();
+	if (Audio == nullptr)
+	{
+		return;
+	}
+	VolumeShare = Share;
+	Audio->SetBusVolume(TEXT("Musique"), Share * BSMenuOptions::BusVolume(Settings, Settings.Music));
+	Audio->SetBusVolume(TEXT("Effets"), Share * BSMenuOptions::BusVolume(Settings, Settings.Effects));
+	Audio->SetBusVolume(TEXT("Ambiance"), Share * BSMenuOptions::BusVolume(Settings, Settings.Ambience));
+	Audio->SetBusVolume(TEXT("Voix"), Share * BSMenuOptions::BusVolume(Settings, Settings.Voices));
+	Audio->SetBusVolume(TEXT("Interface"), Share * BSMenuOptions::BusVolume(Settings, Settings.Interface));
+}
+
 void UBSMenuSubsystem::ApplySettings(bool bVideo)
 {
-	if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>())
-	{
-		Audio->SetBusVolume(TEXT("Musique"), BSMenuOptions::BusVolume(Settings, Settings.Music));
-		Audio->SetBusVolume(TEXT("Effets"), BSMenuOptions::BusVolume(Settings, Settings.Effects));
-		Audio->SetBusVolume(TEXT("Ambiance"), BSMenuOptions::BusVolume(Settings, Settings.Ambience));
-		Audio->SetBusVolume(TEXT("Voix"), BSMenuOptions::BusVolume(Settings, Settings.Voices));
-		Audio->SetBusVolume(TEXT("Interface"), BSMenuOptions::BusVolume(Settings, Settings.Interface));
-	}
+	ApplyVolumes(1.f - UBSMenuTransit::Cover(GetWorld()));
 	const APlayerController* PC = Player();
 	if (const ABSCombatHud* Hud = PC != nullptr ? Cast<ABSCombatHud>(PC->GetHUD()) : nullptr)
 	{
@@ -913,7 +968,7 @@ void UBSMenuSubsystem::TickHub()
 	Project(Target, BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ);
 	Overlay->Labels.Add(Target);
 
-	if (Near < 0 || !BSMenuSubsystemDetail::JustPressed(PC, EKeys::F, EKeys::Gamepad_FaceButton_Top))
+	if (Near < 0 || bVeiled || !BSMenuSubsystemDetail::JustPressed(PC, EKeys::F, EKeys::Gamepad_FaceButton_Top))
 	{
 		return;
 	}
@@ -947,12 +1002,37 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	UWorld* World = GetWorld();
 	APlayerController* PC = Player();
+	// Le son s'éteint et revient avec l'image
+	const float Heard = 1.f - UBSMenuTransit::Cover(World);
+	if (World != nullptr && !FMath::IsNearlyEqual(Heard, VolumeShare, 0.001f))
+	{
+		ApplyVolumes(Heard);
+	}
 	if (World == nullptr || PC == nullptr || PC->GetPawn() == nullptr)
 	{
 		return;
 	}
 	BindWorld();
 	Dispatch();
+	const bool bHidden = UBSMenuTransit::IsHiding(World) || UBSMenuTransit::IsLeaving(World);
+	if (bHidden != bVeiled)
+	{
+		bVeiled = bHidden;
+		// Rien ne se joue sans être vu : le héros n'obéit qu'une fois l'image revenue
+		if (bHidden)
+		{
+			// Une touche tenue à cet instant ne doit pas continuer sous le voile
+			PC->FlushPressedKeys();
+			if (ABSMatchPlayerController* MatchPC = Cast<ABSMatchPlayerController>(PC)) { MatchPC->ReleaseHero(); }
+			PC->DisableInput(PC);
+		}
+		else
+		{
+			PC->EnableInput(PC);
+			// Un clic sur le voile a pu prendre le clavier et la manette au menu
+			if (Stack.Num() > 0 && Widget != nullptr) { Widget->SetKeyboardFocus(); }
+		}
+	}
 	const bool bPaused = UGameplayStatics::IsGamePaused(this);
 	const UBSMatchFeed* Feed = LiveFeed();
 	const bool bOver = Feed != nullptr && Feed->IsOver();
@@ -986,7 +1066,7 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 		OpenHome();
 		return;
 	}
-	if ((bAuto || Hub.IsValid()) && Stack.Num() == 0 && !bPaused && !bOver
+	if ((bAuto || Hub.IsValid()) && Stack.Num() == 0 && !bPaused && !bOver && !bHidden
 		&& BSMenuSubsystemDetail::JustPressed(PC, EKeys::Escape, EKeys::Gamepad_Special_Right))
 	{
 		OpenPause();

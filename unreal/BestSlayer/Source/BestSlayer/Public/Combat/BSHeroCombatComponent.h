@@ -4,7 +4,9 @@
 #include "Combat/BSCombatConfig.h"
 #include "Combat/BSFeedbackModels.h"
 #include "Combat/BSEnemyHit.h"
+#include "Combat/BSFantassinKit.h"
 #include "Combat/BSHeroCombat.h"
+#include "Combat/BSHittable.h"
 #include "Components/ActorComponent.h"
 #include "Engine/EngineTypes.h"
 #include "Math/RandomStream.h"
@@ -12,12 +14,13 @@
 
 class ACharacter;
 class USkeletalMeshComponent;
-struct FBSHitPacket;
-
 class UBSHeroCombatComponent;
+
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnCombatEvent, const FBSCombatEventData& /*Event*/);
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FBSOnHeroHitLanded, AActor* /*Target*/, const FBSHitPacket& /*Packet*/, int32 /*FinalDamage*/);
+/** Lame boomerang, Emprise, ultime (positions en m, comme FBSCombatEventData). */
+DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnFantassinEvent, const FBSFantassinEventData& /*Event*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnHitFeedback, const FBSHitFeedback& /*Feedback*/);
 
 /** Événement du combat (miroir Blueprint de EBSCombatEvent, même ordre). */
@@ -25,15 +28,17 @@ UENUM(BlueprintType)
 enum class EBSCombatEventKind : uint8
 {
 	SwingStart, SwingActive, SwingEnd, DashStart, DashEnd, LungeStart, LungeSweep, LungeEnd,
-	PlungeStart, PlungeDive, PlungeLand, Jump, FollowUpOpened, AttackCancelled
+	PlungeStart, PlungeDive, PlungeLand, Jump, FollowUpOpened, AttackCancelled,
+	ChargeStart, ChargeReady, ChargeFull, ChargeCancel, RisingSlash, DashCatch, ReturnCutReady, ReturnCutSpent
 };
-static_assert(static_cast<uint8>(EBSCombatEventKind::AttackCancelled) == static_cast<uint8>(EBSCombatEvent::AttackCancelled),
+static_assert(static_cast<uint8>(EBSCombatEventKind::ReturnCutSpent) == static_cast<uint8>(EBSCombatEvent::ReturnCutSpent),
 	"EBSCombatEventKind doit suivre l'ordre de EBSCombatEvent");
 
 /** Nature d'un coup (miroir Blueprint de EBSHitTag, même ordre). */
 UENUM(BlueprintType)
-enum class EBSHitKind : uint8 { Combo, Finisher, Moulinet, DashAttack, PlungeStab, PlungeWave };
-static_assert(static_cast<uint8>(EBSHitKind::PlungeWave) == static_cast<uint8>(EBSHitTag::PlungeWave),
+enum class EBSHitKind : uint8 { Combo, Finisher, Moulinet, DashAttack, PlungeStab, PlungeWave,
+	ChargeThrust, RisingSlash, Devour, Blade, BladeUlt, RustBurst };
+static_assert(static_cast<uint8>(EBSHitKind::RustBurst) == static_cast<uint8>(EBSHitTag::RustBurst),
 	"EBSHitKind doit suivre l'ordre de EBSHitTag");
 
 /** Événement du combat pour l'animation, les sons et les VFX (positions en cm). */
@@ -57,6 +62,12 @@ struct BESTSLAYER_API FBSCombatEventInfo
 	/** Inclinaison du coup vers le viseur (degrés, positif = vers le haut) : traînée de lame inclinée. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float PitchDeg = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bDisc = false;
+	/** Ruée de l'Estoc chargé, et sa part de charge (0 à 1). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bCharge = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float Ratio = 0.f;
+
+	/** Premier tick actif du coup : ActiveIndex compte à partir de 1. À tester pour ce qui part une fois par coup (traînée, son). */
+	bool IsFirstActive() const { return ActiveIndex == 1; }
 };
 
 /** Coup du héros qui a porté. */
@@ -111,6 +122,19 @@ struct BESTSLAYER_API FBSHeroHurtInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") bool bLanded = false;
 };
 
+/** Lame en vol, pour l'affichage (cm, monde). */
+struct BESTSLAYER_API FBSBladeView
+{
+	int32 Id = 0;
+	FVector Location = FVector::ZeroVector;
+	/** Sens du mouvement, unitaire. */
+	FVector Heading = FVector::ForwardVector;
+	/** Sens du lancer, à plat : le plan de la lame se penche autour de lui et ne bascule pas au retour. */
+	FVector Course = FVector::ForwardVector;
+	/** Lame de l'ultime : pure énergie, sans modèle 3D. */
+	bool bEnergy = false;
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnCombatEventBP, const FBSCombatEventInfo&, Event);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnHitLandedBP, const FBSHitLandedInfo&, Hit);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnHitFeedbackBP, const FBSHitFeedbackInfo&, Feedback);
@@ -153,7 +177,7 @@ struct TStructOpsTypeTraits<FBSHitstopPresentationTick> : public TStructOpsTypeT
  * Coups reçus : ReceiveEnemyHit (le personnage du héros le relaie depuis IBSHeroDamageable).
  */
 UCLASS(ClassGroup = (BestSlayer), meta = (BlueprintSpawnableComponent))
-class BESTSLAYER_API UBSHeroCombatComponent : public UActorComponent
+class BESTSLAYER_API UBSHeroCombatComponent : public UActorComponent, public IBSHeroWorld
 {
 	GENERATED_BODY()
 
@@ -195,6 +219,24 @@ public:
 	void PressDash() { bPendingDash = true; }
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
 	void PressJump() { bPendingJump = true; }
+	/** Clic gardé enfoncé : Estoc chargé. */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
+	void SetAttackHeld(bool bHeld) { bAttackHeld = bHeld; }
+	/** Perd l'Estoc en charge sans rien lancer. */
+	void AbandonCharge() { Combat.AbandonCharge(); }
+	/** Fin de partie : plus rien ne part, ni appui en attente, ni coup, ni ultime en préparation. */
+	void StandDown()
+	{
+		bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false;
+		Combat.StandDown();
+		Kit.StandDown();
+	}
+	/** Compétence : lance la lame, ou la rappelle si elle vole. */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
+	void PressSkill() { bPendingSkill = true; }
+	/** Tempête dévorante, si la jauge est pleine. */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
+	void PressUltimate() { bPendingUltimate = true; }
 	/** Direction voulue dans le monde (à plat, longueur ≤ 1), déjà relative à la caméra. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Combat")
 	void SetMoveInput(FVector WorldDir) { MoveInput = WorldDir; }
@@ -251,6 +293,15 @@ public:
 	int32 GetNextComboStep() const { return Combat.NextStepPreview(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
 	float GetDashCooldownRatio() const { return Combat.DashCooldownRatio(); }
+	/** Part de recharge restante de la compétence (0 = prête, 1 tant que la lame vole) ; −1 si ce héros n'a pas ce kit. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	float GetSkillCooldownRatio() const { return bKitReady ? Kit.CooldownRatio() : -1.f; }
+	/** Jauge d'ultime (0 à 1) ; −1 si ce héros n'a pas ce kit. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	float GetUltimateRatio() const { return bKitReady ? Kit.GetGauge().Ratio() : -1.f; }
+	/** La compétence rappellerait la lame (invite « Rappeler la lame »). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
+	bool CanRecallBlade() const { return bKitReady && Kit.HasBladeOut(); }
 	/** Vrai pendant le gel d'image : l'animation du héros est arrêtée. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Combat")
 	bool IsHitstopFrozen() const;
@@ -273,6 +324,8 @@ public:
 	FBSOnCombatEvent OnCombatEvent;
 	FBSOnHeroHitLanded OnHitLanded;
 	FBSOnHitFeedback OnHitFeedback;
+	/** Lame, Emprise et ultime du Fantassin, après le tick. */
+	FBSOnFantassinEvent OnFantassinEvent;
 
 	/** Départ de coup, tick actif, dash, percée, plongée… : animation, sons, traînées. */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Combat")
@@ -298,6 +351,18 @@ public:
 	/** Logique modifiable, pour les objets (Items/) : à toucher hors du tick de combat seulement. */
 	FBSHeroCombat& MutableCombat() { return Combat; }
 
+	/** Compétence, Emprise et ultime du Fantassin ; à modifier hors du tick de combat seulement. */
+	const FBSFantassinKit& GetKit() const { return Kit; }
+	FBSFantassinKit& MutableKit() { return Kit; }
+	bool HasKit() const { return bKitReady; }
+	/** Coup porté par un objet : il remplit la jauge comme les coups du héros. */
+	void CreditItemHit(const FString& Tag, bool bKilled);
+	/** Pieds (m) des cibles marquées par l'Emprise, avec leur nombre de marques (effets, HUD). */
+	void GetMarkedTargets(TArray<AActor*>& OutTargets, TArray<int32>& OutMarks) const;
+
+	/** Lames en vol, à leur place de cette image (entre deux ticks de simulation). */
+	void GetBladeViews(TArray<FBSBladeView>& Out) const;
+
 	/** Remplace les réglages lus au lancement (tests, réglage en direct). */
 	void ApplyConfig(const FBSCombatConfig& InConfig);
 	/** Réglages changés par une carte ou un objet : le coup en cours, les recharges et les PV restent (FBSHeroCombat::Retune). */
@@ -312,6 +377,27 @@ public:
 
 	/** Pose des corps figés (seconde fonction de tick, fin d'image). */
 	void UpdateFrozen();
+
+	// --- Le monde du kit (IBSHeroWorld, mètres) : BSHeroCombatWorld.cpp ---
+	virtual FVector ClipPath(const FVector& From, const FVector& To) const override;
+	virtual FVector FloorPoint(const FVector& P) const override;
+	virtual void QueryDisc(const FVector& CenterFeet, float Radius, TArray<uint64>& Out) const override;
+	virtual void QuerySweep(const FVector& From, const FVector& To, float Radius, TArray<uint64>& Out) const override;
+	virtual void QueryWedge(const FVector& OriginFeet, const FVector& Dir, float Reach, float HalfAngleDeg, TArray<uint64>& Out) const override;
+	virtual void QueryBox(const FVector& OriginFeet, const FVector& Dir, float Length, float HalfWidth, TArray<uint64>& Out) const override;
+	virtual bool TargetFeet(uint64 Id, FVector& OutFeet) const override;
+	virtual bool TargetCenter(uint64 Id, FVector& OutCenter) const override;
+	virtual bool IsAlive(uint64 Id) const override;
+	virtual bool IsWindingUp(uint64 Id) const override;
+	virtual bool InterruptWindup(uint64 Id) override;
+	virtual FBSKitHitResult ApplyHit(uint64 Id, const FBSKitHit& Hit) override;
+	virtual void Stun(uint64 Id, float Seconds) override;
+	virtual void PullToward(uint64 Id, const FVector& Center, float Strength) override;
+	virtual void QueryProjectiles(const FVector& From, const FVector& To, float Radius, TArray<uint64>& Out) const override;
+	virtual bool ReflectProjectile(uint64 Id, const FVector& Dir) override;
+	virtual int32 BlockProjectilesInBox(const FVector& OriginFeet, const FVector& Dir, float Width, float HalfThickness) override;
+	virtual FVector MoveHero(const FVector& Delta) override;
+	virtual float RandomUnit() override;
 
 private:
 	/** Une cible candidate : centre des pieds, rayon et hauteur (m). */
@@ -342,7 +428,18 @@ private:
 	TArray<FCandidate> GatherCandidates(const FVector& CenterMeters, float RadiusMeters) const;
 	float AssistedAimYaw() const;
 	void HandleCombatEvent(const FBSCombatEventData& Event);
-	int32 ApplyHit(const FCandidate& Target, const FBSHitSpec& Spec, const FVector& FromMeters, bool& bOutCrit);
+	FBSKitHitResult ApplyMelee(const FCandidate& Target, const FBSHitSpec& Spec, const FVector& FromMeters);
+	/** Annonce un coup qui a porté (effets, sons, objets, relevé). */
+	void AnnounceHit(AActor* Target, const FBSHitPacket& Packet, int32 Final, bool bFirstEmpowered);
+	void LoadKit();
+	void StepKitPulls();
+	/** Événements, touches et ressenti de la lame et de l'Emprise, une fois le tick fini. */
+	void FlushKit();
+	void BroadcastCombatEvent(const FBSCombatEventData& Event);
+	AActor* KnownActor(uint64 Id) const;
+	bool HasClearShot(const AActor& Target, const FVector& TargetFeetMeters, const FBSKitHit& Hit) const;
+	template <typename TTest>
+	void CollectTargets(const FVector& Ref, float RadiusMeters, bool bProjectiles, TTest Test, TArray<uint64>& Out) const;
 	void Feedback(EBSHitSource Source, int32 Count, bool bAnyCrit, const TArray<AActor*>& HitActors);
 	void ApplyFeedback(const FBSHitFeedback& Fb, const TArray<AActor*>& HitActors);
 	void FreezeActor(AActor* Actor, bool bShake, const FVector& ShakeDir);
@@ -363,6 +460,7 @@ private:
 		FGroup Swing;
 		FGroup Lunge;
 		FGroup Plunge;
+		FGroup Rising;
 		bool bPlungeLanded = false;
 	};
 	FPendingHits Pending;
@@ -380,6 +478,41 @@ private:
 
 	FBSCombatConfig Config;
 	FBSHeroCombat Combat;
+	FBSFantassinKit Kit;
+	bool bKitReady = false;
+	/** Coup de lame ou d'éclat qui a porté pendant le tick : annoncé une fois le tick fini. */
+	struct FKitLanded
+	{
+		TWeakObjectPtr<AActor> Target;
+		FBSHitPacket Packet;
+		int32 Final = 0;
+		bool bFirstEmpowered = false;
+	};
+	TArray<FKitLanded> KitLanded;
+	/** Ennemi tiré vers le héros (Ressac de la Tempête) ; l'élan s'use. */
+	struct FKitPull
+	{
+		uint64 Id = 0;
+		FVector Direction = FVector::ZeroVector;
+		float Speed = 0.f;
+	};
+	TArray<FKitPull> KitPulls;
+	/** Cibles vues par les requêtes, par identifiant (IBSHeroWorld). */
+	mutable TMap<uint64, TWeakObjectPtr<AActor>> KnownTargets;
+	/** `enemies.json > ai.area_cover` : un éclat ne traverse pas les murs. */
+	struct FCover
+	{
+		bool bEnabled = true;
+		float OriginLift = 0.6f;
+		float TargetLift = 0.9f;
+		float BossTargetLift = 2.f;
+		float MinDistance = 0.5f;
+		TArray<FString> ExemptTags;
+	};
+	FCover Cover;
+	/** `stats.json > damage_chain`. */
+	float ChainFree = 4.f;
+	float ChainSoftCap = 3.f;
 	FBSHitstopModel Hitstop;
 	FBSShakeModel Shake;
 	FBSCameraKickModel Kick;
@@ -400,6 +533,9 @@ private:
 	bool bPendingAttack = false;
 	bool bPendingDash = false;
 	bool bPendingJump = false;
+	bool bPendingSkill = false;
+	bool bPendingUltimate = false;
+	bool bAttackHeld = false;
 	FVector MoveInput = FVector::ZeroVector;
 	float AimYaw = 0.f;
 	float AimPitch = 0.f;

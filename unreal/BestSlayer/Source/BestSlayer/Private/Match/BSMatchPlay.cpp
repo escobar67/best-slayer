@@ -163,6 +163,20 @@ FBSCombatConfig BSMatchPlay::TuneFantassin(const FBSCombatConfig& Base, const FB
 	return Out;
 }
 
+FBSFantassinStats BSMatchPlay::FantassinKitStats(const FBSHeroStats& Stats)
+{
+	FBSFantassinStats Out;
+	Out.SkillDamageMult = Stats.GetOr(TEXT("skill_damage_mult"), Out.SkillDamageMult);
+	Out.SkillCooldownMult = Stats.GetOr(TEXT("skill_cooldown_mult"), Out.SkillCooldownMult);
+	Out.BladeCountAdd = Stats.GetOr(TEXT("blade_count_add"), 0.f);
+	Out.BladeRangeMult = Stats.GetOr(TEXT("blade_range_mult"), Out.BladeRangeMult);
+	Out.BladeReturnMult = Stats.GetOr(TEXT("blade_return_mult"), Out.BladeReturnMult);
+	Out.RustMarksAdd = Stats.GetOr(TEXT("rust_marks_add"), 0.f);
+	Out.RecallCutMult = Stats.GetOr(TEXT("recall_cut_mult"), Out.RecallCutMult);
+	Out.RecallRustMarks = Stats.GetOr(TEXT("recall_rust_marks"), 0.f);
+	return Out;
+}
+
 int32 BSMatchPlay::KillXp(double TypeXp, int32 XpMult, double XpScale)
 {
 	return FMath::Max(FMath::RoundToInt(static_cast<float>(TypeXp * FMath::Max(XpMult, 1) * XpScale)), 1);
@@ -274,15 +288,7 @@ FString BSMatchPlay::LaunchOptions(const FBSMatchLaunch& Launch)
 
 FString BSMatchPlay::HitTag(EBSHitTag Tag)
 {
-	switch (Tag)
-	{
-	case EBSHitTag::Finisher: return FString(TEXT("finisher"));
-	case EBSHitTag::Moulinet: return FString(TEXT("moulinet"));
-	case EBSHitTag::DashAttack: return FString(TEXT("dash_attack"));
-	case EBSHitTag::PlungeStab:
-	case EBSHitTag::PlungeWave: return FString(TEXT("plunge"));
-	default: return FString(TEXT("combo"));
-	}
+	return FString(BSHeroTags::Name(Tag));
 }
 
 FString BSMatchPlay::ArenaName(const FString& Id)

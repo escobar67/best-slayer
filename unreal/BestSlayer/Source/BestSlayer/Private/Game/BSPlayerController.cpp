@@ -12,6 +12,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Presentation/BSPresentationData.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "Waves/BSWaveDirector.h"
 
 ABSPlayerController::ABSPlayerController()
@@ -59,6 +60,8 @@ void ABSPlayerController::BuildInput()
 	AttackAction = MakeAction(this, TEXT("IA_Attack"), EInputActionValueType::Boolean);
 	JumpAction = MakeAction(this, TEXT("IA_Jump"), EInputActionValueType::Boolean);
 	DashAction = MakeAction(this, TEXT("IA_Dash"), EInputActionValueType::Boolean);
+	SkillAction = MakeAction(this, TEXT("IA_Skill"), EInputActionValueType::Boolean);
+	UltimateAction = MakeAction(this, TEXT("IA_Ultimate"), EInputActionValueType::Boolean);
 	RestartAction = MakeAction(this, TEXT("IA_Restart"), EInputActionValueType::Boolean);
 
 	// Positions physiques des touches : W/A/S/D d'Unreal = Z/Q/S/D sur un clavier AZERTY
@@ -77,6 +80,10 @@ void ABSPlayerController::BuildInput()
 	Mapping->MapKey(JumpAction, EKeys::Gamepad_FaceButton_Bottom);
 	Mapping->MapKey(DashAction, EKeys::LeftShift);
 	Mapping->MapKey(DashAction, EKeys::Gamepad_FaceButton_Right);
+	Mapping->MapKey(SkillAction, EKeys::RightMouseButton);
+	Mapping->MapKey(SkillAction, EKeys::Gamepad_LeftTrigger);
+	Mapping->MapKey(UltimateAction, EKeys::E);
+	Mapping->MapKey(UltimateAction, EKeys::Gamepad_FaceButton_Top);
 	Mapping->MapKey(RestartAction, EKeys::Enter);
 	Mapping->MapKey(RestartAction, EKeys::Gamepad_Special_Right);
 }
@@ -96,6 +103,10 @@ void ABSPlayerController::SetupInputComponent()
 	Input->BindAction(LookStickAction, ETriggerEvent::Triggered, this, &ABSPlayerController::OnLookStick);
 	Input->BindAction(LookStickAction, ETriggerEvent::Completed, this, &ABSPlayerController::OnLookStickStop);
 	Input->BindAction(AttackAction, ETriggerEvent::Started, this, &ABSPlayerController::OnAttack);
+	Input->BindAction(AttackAction, ETriggerEvent::Completed, this, &ABSPlayerController::OnAttackStop);
+	Input->BindAction(AttackAction, ETriggerEvent::Canceled, this, &ABSPlayerController::OnAttackStop);
+	Input->BindAction(SkillAction, ETriggerEvent::Started, this, &ABSPlayerController::OnSkill);
+	Input->BindAction(UltimateAction, ETriggerEvent::Started, this, &ABSPlayerController::OnUltimate);
 	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ABSPlayerController::OnJump);
 	Input->BindAction(DashAction, ETriggerEvent::Started, this, &ABSPlayerController::OnDash);
 	Input->BindAction(RestartAction, ETriggerEvent::Started, this, &ABSPlayerController::OnRestart);
@@ -156,6 +167,31 @@ void ABSPlayerController::OnAttack(const FInputActionValue& Value)
 	if (ABSPlayableHero* H = Hero(); H && H->Combat)
 	{
 		H->Combat->PressAttack();
+		H->Combat->SetAttackHeld(true);
+	}
+}
+
+void ABSPlayerController::OnAttackStop(const FInputActionValue& Value)
+{
+	if (ABSPlayableHero* H = Hero(); H && H->Combat)
+	{
+		H->Combat->SetAttackHeld(false);
+	}
+}
+
+void ABSPlayerController::OnSkill(const FInputActionValue& Value)
+{
+	if (ABSPlayableHero* H = Hero(); H && H->Combat)
+	{
+		H->Combat->PressSkill();
+	}
+}
+
+void ABSPlayerController::OnUltimate(const FInputActionValue& Value)
+{
+	if (ABSPlayableHero* H = Hero(); H && H->Combat)
+	{
+		H->Combat->PressUltimate();
 	}
 }
 
@@ -181,6 +217,12 @@ void ABSPlayerController::OnRestart(const FInputActionValue& Value)
 	const ABSWaveDirector* Director = Mode ? Mode->GetDirector() : nullptr;
 	if (Director && (Director->GetMatchPhase() == EBSMatchPhase::Victory || Director->GetMatchPhase() == EBSMatchPhase::Defeat))
 	{
+		// Même départ que « Rejouer » dans les menus : derrière le voile de chargement
+		if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>())
+		{
+			Menus->Replay();
+			return;
+		}
 		BSRestart();
 	}
 }

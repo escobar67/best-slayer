@@ -27,6 +27,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Présentation") FName BodyId;
 	/** Boss de mi-parcours : PV voulus par la partie, lus par le boss à son apparition ; 0 = PV propres. */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Partie") float WantedHealth = 0.f;
+	/** Part des PV (mutateur Double Boss), sur ceux de la partie comme sur les siens. */
+	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Partie") float HealthMult = 1.f;
 
 	/** Le corps vole en éclats : la silhouette disparaît d'un coup au lieu de tomber. */
 	void Vanish();

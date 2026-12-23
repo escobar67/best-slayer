@@ -54,6 +54,14 @@ struct BESTSLAYER_API FBSCueTable
 {
 	TArray<FString> Cues;
 	TArray<TArray<FBSCueTerm>> Terms;
+	/** Boss dont le code joue lui-même ses sons d'animation et de choc (sinon doublon) : `boss_own_sounds`. */
+	TArray<FString> BossOwnSounds;
+	/** Clips d'animation de boss joués ailleurs (l'arrivée mise en scène joue l'intro) : `boss_clips_played_elsewhere`. */
+	TArray<FString> BossClipsElsewhere;
+	/** Clips sonorisés ici même pour un boss de `BossOwnSounds` (son code ne les joue pas) : `boss_clips_always_here`. */
+	TArray<FString> BossClipsAlwaysHere;
+	/** Boucles de présence déjà jouées par une mise en scène (scies du Recycleur) : `presence_loops_played_elsewhere`. */
+	TArray<FString> PresenceLoopsElsewhere;
 
 	/** Termes du déclencheur ; nullptr s'il n'est pas dans la table. */
 	const TArray<FBSCueTerm>* Find(const FString& Cue) const;
@@ -131,4 +139,44 @@ struct BESTSLAYER_API FBSAudioRules
 	static float FinalVolumeDb(const FBSAudioConfig& Cfg, const FBSSoundEventDef& Ev, float VariationDb, float DistanceDb,
 		float DuckDbNow);
 	static float FinalPitch(const FBSSoundEventDef& Ev, float VariationPitch);
+
+	// --- Boss ---------------------------------------------------------------------------------------------------
+	/** Le code du boss joue-t-il lui-même ses sons d'animation et de choc (`boss_own_sounds`) ? */
+	static bool BossOwnsSounds(const FBSCueTable& Cues, const FString& BossId);
+	/**
+	 * Son d'un signal de l'animateur de boss (`boss_model.gd > _play`, `_steps`) à jouer ici : non si le boss joue
+	 * ses propres sons ou si le clip est joué ailleurs (intro, par l'arrivée mise en scène).
+	 */
+	static bool BossAnimSoundHere(const FBSCueTable& Cues, const FString& BossId, const FString& Clip);
+	/** Niveau d'une boucle de présence (dB) : repos + MovingDb × part de vitesse (0..1) (`boss_soundscape.gd > loop_db`). */
+	static float PresenceLoopDb(const FBSPresenceLoop& Loop, float MoveShare);
+	/** Hauteur d'une boucle qui suit les rouages : |rpm| / RpmRef, bornée ; 1 sinon (`loop_pitch`). */
+	static float PresenceLoopPitch(const FBSPresenceLoop& Loop, float Rpm);
+	/** Attente avant la voix au repos n° N : hachage déterministe dans [MinS, MaxS] (`vocal_delay`, pas de hasard de jeu). */
+	static float PresenceVocalDelay(int32 N, float MinS, float MaxS);
+
+	// --- Moteur -------------------------------------------------------------------------------------------------
+	/** Priorité moteur d'un son (plus haut = gardé) : P1 → 4 … P4 → 1, pour que le moteur coupe d'abord les P4. */
+	static float EnginePriority(int32 Priority);
+};
+
+/** Réverbération Unreal (UReverbEffect) équivalente à l'AudioEffectReverb d'une carte (`arena_maps.json`). */
+struct BESTSLAYER_API FBSReverbParams
+{
+	float DecayTime = 1.49f;
+	float DecayHFRatio = 0.83f;
+	float Diffusion = 1.f;
+	float Density = 1.f;
+	float GainHF = 0.89f;
+	float ReflectionsDelay = 0.007f;
+	float LateDelay = 0.011f;
+	/** Volume de la réverbération (0..1, ActivateReverbEffect). */
+	float Volume = 0.f;
+
+	/**
+	 * Correspondance approchée (Freeverb de Godot → réverbération du moteur) : room_size règle la durée (0,3 à 3 s),
+	 * damping l'amortissement des aigus, spread la diffusion (hipass ignoré : pas de passe-haut), predelay la première
+	 * réflexion, wet le volume (wet 0,2 = plein ; le doc d'arena_maps.json plafonne wet à 0,2).
+	 */
+	static FBSReverbParams From(const FBSArenaReverb& R);
 };

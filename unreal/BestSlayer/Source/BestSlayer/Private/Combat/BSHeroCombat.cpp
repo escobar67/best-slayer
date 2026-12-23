@@ -20,6 +20,38 @@ namespace
 	}
 }
 
+const TCHAR* BSHeroTags::Name(EBSHitTag Tag)
+{
+	switch (Tag)
+	{
+	case EBSHitTag::Finisher: return TEXT("finisher");
+	case EBSHitTag::Moulinet: return TEXT("moulinet");
+	case EBSHitTag::DashAttack: return TEXT("dash_attack");
+	case EBSHitTag::PlungeStab:
+	case EBSHitTag::PlungeWave: return TEXT("plunge");
+	case EBSHitTag::ChargeThrust: return TEXT("estoc_charge");
+	case EBSHitTag::RisingSlash: return TEXT("lame_montante");
+	case EBSHitTag::Devour: return TEXT("estoc_devorant");
+	case EBSHitTag::Blade: return TEXT("blade");
+	case EBSHitTag::BladeUlt: return TEXT("blade_ult");
+	case EBSHitTag::RustBurst: return TEXT("rust_burst");
+	default: return TEXT("combo");
+	}
+}
+
+EBSHitTag BSHeroTags::FromName(const FString& Name)
+{
+	for (uint8 I = 0; I <= static_cast<uint8>(EBSHitTag::RustBurst); ++I)
+	{
+		const EBSHitTag Tag = static_cast<EBSHitTag>(I);
+		if (Name == BSHeroTags::Name(Tag))
+		{
+			return Tag;
+		}
+	}
+	return EBSHitTag::Combo;
+}
+
 void FBSHeroCombat::ApplyTuning(const FBSCombatConfig& InConfig)
 {
 	Config = InConfig;
@@ -69,6 +101,21 @@ void FBSHeroCombat::Reset(float HealthRatio, float InvulnerabilitySeconds)
 	StrikeTicksLeft = 0;
 	StrikeRecover = 0;
 	bStrikeConnected = false;
+	LungeInvulnAbove = -1;
+	bCharging = false;
+	ChargeTicks = 0;
+	HoldTicks = 0;
+	bHoldEligible = false;
+	bSwingLanded = false;
+	bPendingLink = false;
+	RisingMult = 1.f;
+	ReturnCutTicks = 0;
+	ReturnCutMult = 1.f;
+	bReturnCut = false;
+	DashCatchTicks = 0;
+	bUltWindup = false;
+	bAbandonAsked = false;
+	bStandDownAsked = false;
 	bPlunging = false;
 	PlungeWindup = 0;
 	PlungeRecover = 0;
@@ -112,6 +159,12 @@ bool FBSHeroCombat::IsFinisher() const
 
 void FBSHeroCombat::Tick(const FBSCombatTickInput& In)
 {
+	BeginTick(In);
+	EndTick(In);
+}
+
+void FBSHeroCombat::BeginTick(const FBSCombatTickInput& In)
+{
 	Events.Reset();
 	Move = FBSCombatMoveOutput();
 	Move.Velocity = In.Velocity;
@@ -129,6 +182,26 @@ void FBSHeroCombat::Tick(const FBSCombatTickInput& In)
 		Move.bOverrideZ = true;
 	}
 
+	if (bStandDownAsked)
+	{
+		bStandDownAsked = false;
+		if (!bDead)
+		{
+			if (bPlunging)
+			{
+				Emit(EBSCombatEvent::AttackCancelled); // la pose de plongée est tenue jusqu'à la réception
+			}
+			CancelCharge();
+			CancelAttack();
+			ClearComboFlags();
+			StrikeTicksLeft = 0;
+			bUltWindup = false;
+			bPlunging = false;
+			PlungeWindup = 0;
+			DashBuffer = 0;
+			JumpBuffer = 0;
+		}
+	}
 	// Fin du tick précédent côté Godot (après le déplacement) : réception de la plongée, contact avec le sol
 	if (bPlunging && In.bGrounded && PlungeWindup <= 0)
 	{
@@ -167,13 +240,17 @@ void FBSHeroCombat::Tick(const FBSCombatTickInput& In)
 		ReadTicks = FMath::Max(ReadTicks - 1, 0);
 	}
 	StaggerTicks = FMath::Max(StaggerTicks - 1, 0);
+	ReturnCutTicks = FMath::Max(ReturnCutTicks - 1, 0);
+	DashCatchTicks = FMath::Max(DashCatchTicks - 1, 0);
 
+	bTickSkipped = bDead;
 	if (bDead)
 	{
 		// Mort : plus aucune action, l'élan retombe
 		ProcessMovement(In, false);
 		return;
 	}
+	TickCharge(In);
 
 	// Mémoire d'entrée (F7) : un appui recharge sa mémoire, qui s'use d'un tick à chaque tick sans appui
 	const int32 Keep = Config.InputBufferTicks() + 1;
@@ -184,10 +261,26 @@ void FBSHeroCombat::Tick(const FBSCombatTickInput& In)
 	{
 		RequestAttack(In);
 	}
+}
+
+void FBSHeroCombat::EndTick(const FBSCombatTickInput& In)
+{
+	if (bTickSkipped)
+	{
+		return;
+	}
 	const bool bDashPressed = DashBuffer > 0;
 	const bool bJumpPressed = JumpBuffer > 0;
 
-	if (StrikeTicksLeft > 0)
+	if (StrikeTicksLeft > 0 && Special == ESpecial::Charge && bDashPressed && DashReady(In.bGrounded))
+	{
+		// Le dash annule aussi la ruée de l'Estoc chargé, pas seulement sa charge
+		StrikeTicksLeft = 0;
+		CancelAttack();
+		DashBuffer = 0;
+		StartDash(In);
+	}
+	else if (StrikeTicksLeft > 0)
 	{
 		ProcessStrike(In);
 	}
@@ -245,8 +338,23 @@ void FBSHeroCombat::Tick(const FBSCombatTickInput& In)
 
 void FBSHeroCombat::RequestAttack(const FBSCombatTickInput& In)
 {
-	if (bPlunging || PlungeRecover > 0 || StaggerTicks > 0 || bDead)
+	if (bPlunging || PlungeRecover > 0 || StaggerTicks > 0 || bDead || bCharging)
 	{
+		return;
+	}
+	// Rattrapage en dash : le clic qui suit est le finisher (pendant le dash ou juste après), pas la percée
+	if (DashCatchTicks > 0 && In.bGrounded && !bAttacking)
+	{
+		DashCatchTicks = 0;
+		if (Dash.IsDashing())
+		{
+			EndDash();
+		}
+		TicksSinceDash = 999;
+		ComboStepIndex = Config.ComboSize() - 2;
+		Runner.ComboWindowLeft = FMath::Max(Runner.ComboWindowLeft, 1);
+		bPauseReady = false;
+		StartSwing(In);
 		return;
 	}
 	// Attaque en dash : pendant le dash, ou juste après (fenêtre courte) sans coup en cours
@@ -293,6 +401,9 @@ void FBSHeroCombat::StartSwing(const FBSCombatTickInput& In)
 		return;
 	}
 	bAttackBuffered = false;
+	ConsumeReturnCut();
+	bPendingLink = false;
+	bSwingLanded = false;
 	bMoulinet = false;
 	if (bPauseReady && PauseFinisherReady())
 	{
@@ -408,6 +519,10 @@ void FBSHeroCombat::CancelAttack()
 	}
 	bMoulinet = false;
 	StrikeRecover = 0;
+	bReturnCut = false;
+	ReturnCutMult = 1.f;
+	LungeInvulnAbove = -1;
+	bPendingLink = false;
 	Runner.Cancel(bAttacking && !IsFinisher() && Special == ESpecial::None);
 	bAttacking = false;
 	Special = ESpecial::None;
@@ -445,11 +560,11 @@ bool FBSHeroCombat::RegisterTarget(uint64 TargetId)
 FBSHitSpec FBSHeroCombat::CurrentHit() const
 {
 	FBSHitSpec Hit;
-	if (Special == ESpecial::Dash)
+	if (Special != ESpecial::None)
 	{
-		Hit.Damage = Config.DashAttackDamage;
-		Hit.Knockback = Config.DashAttackKnockback;
-		Hit.Tag = EBSHitTag::DashAttack;
+		Hit.Damage = Lunge.Damage + ReturnCutDamage();
+		Hit.Knockback = Lunge.Knockback;
+		Hit.Tag = Special == ESpecial::Charge ? EBSHitTag::ChargeThrust : EBSHitTag::DashAttack;
 		return Hit;
 	}
 	if (!Config.ComboDamage.IsValidIndex(ComboStepIndex))
@@ -458,12 +573,12 @@ FBSHitSpec FBSHeroCombat::CurrentHit() const
 	}
 	if (bMoulinet)
 	{
-		Hit.Damage = Config.ComboDamage[ComboStepIndex] * Config.PauseDamageMult;
+		Hit.Damage = Config.ComboDamage[ComboStepIndex] * Config.PauseDamageMult + ReturnCutDamage();
 		Hit.Knockback = Config.PauseKnockback;
 		Hit.Tag = EBSHitTag::Moulinet;
 		return Hit;
 	}
-	Hit.Damage = Config.ComboDamage[ComboStepIndex];
+	Hit.Damage = Config.ComboDamage[ComboStepIndex] + ReturnCutDamage();
 	Hit.Knockback = Config.ComboKnockback.IsValidIndex(ComboStepIndex) ? Config.ComboKnockback[ComboStepIndex] : 0.f;
 	Hit.Tag = IsFinisher() ? EBSHitTag::Finisher : EBSHitTag::Combo;
 	return Hit;
@@ -490,9 +605,24 @@ FBSHitSpec FBSHeroCombat::PlungeWaveHit() const
 	return Hit;
 }
 
+FBSHitSpec FBSHeroCombat::RisingHit() const
+{
+	FBSHitSpec Hit;
+	Hit.Damage = Config.RisingDamage * RisingMult;
+	Hit.Knockback = Config.RisingKnockback;
+	Hit.Tag = EBSHitTag::RisingSlash;
+	Hit.bCanCrit = false;
+	return Hit;
+}
+
 FBSHitFeedback FBSHeroCombat::ReportHits(EBSHitSource Source, int32 Count, bool bAnyCrit)
 {
 	FBSHitFeedback Fb;
+	if (Source == EBSHitSource::Rising)
+	{
+		Fb.HitstopMs = Count > 0 ? Config.HitstopHitMs : 0;
+		return Fb;
+	}
 	if (Source == EBSHitSource::Plunge)
 	{
 		Fb.Trauma = PlungeLandTrauma; // la réception secoue toujours
@@ -503,6 +633,7 @@ FBSHitFeedback FBSHeroCombat::ReportHits(EBSHitSource Source, int32 Count, bool 
 			Runner.Cancel(true);
 			Runner.ComboWindowLeft = FMath::Max(Runner.ComboWindowLeft, Config.PlungeRecoverTicks + PlungeFollowUpExtraTicks);
 			Fb.HitstopMs = Config.HitstopHeavyMs;
+			bPendingLink = true;
 			Emit(EBSCombatEvent::FollowUpOpened);
 		}
 		return Fb;
@@ -521,6 +652,7 @@ FBSHitFeedback FBSHeroCombat::ReportHits(EBSHitSource Source, int32 Count, bool 
 		return Fb;
 	}
 	// Coup du combo : finisher > critique > coup
+	bSwingLanded = true;
 	if (IsFinisher())
 	{
 		Fb.HitstopMs = Config.HitstopFinisherMs;
@@ -561,6 +693,8 @@ bool FBSHeroCombat::DashReady(bool bGrounded) const
 
 void FBSHeroCombat::StartDash(const FBSCombatTickInput& In)
 {
+	CancelCharge();
+	HoldTicks = 0;
 	ClearComboFlags();
 	const FVector Wanted = In.MoveDir.Size() > 0.1f ? In.MoveDir : FacingDir;
 	if (!Dash.TryStart(Wanted, In.bGrounded, false, 1.f))
@@ -603,26 +737,55 @@ void FBSHeroCombat::StartDashAttack(const FBSCombatTickInput& In)
 	const FVector Dir = bFromDash ? Dash.Direction : BSHitGeometry::DirFromYaw(In.AimYawDeg);
 	Dash.Stop();
 	TicksSinceDash = 999; // une seule percée par dash
+	ConsumeReturnCut();
+	FLunge Spec;
+	Spec.Damage = Config.DashAttackDamage;
+	Spec.Knockback = Config.DashAttackKnockback;
+	Spec.Speed = Config.DashAttackStrikeSpeed;
+	Spec.HitRadius = Config.DashAttackHitRadius;
+	Spec.RecoverTicks = Config.DashAttackRecoverTicks;
+	StartLunge(Dir, ESpecial::Dash, Spec, Config.DashAttackStrikeTicks, 0.f);
+}
+
+void FBSHeroCombat::StartLunge(const FVector& Dir, ESpecial Kind, const FLunge& Spec, int32 Ticks, float Ratio)
+{
 	ClearComboFlags();
 	bAttackBuffered = false;
-	Special = ESpecial::Dash;
+	Special = Kind;
+	Lunge = Spec;
 	bStrikeConnected = false;
+	bPendingLink = false;
 	ComboStepIndex = -1;
 	Runner.CloseCombo();
 	bAttacking = true;
 	bMoulinet = false;
 	AttackDirection = FVector(Dir.X, Dir.Y, 0.f).GetSafeNormal();
 	FacingDir = AttackDirection;
-	StrikeTicksLeft = Config.DashAttackStrikeTicks;
+	StrikeTicksLeft = Ticks;
+	LungeInvulnAbove = -1;
 	StrikeRecover = 0;
 	SwingHits.Reset();
-	Emit(EBSCombatEvent::LungeStart);
+	FBSCombatEventData& E = EmitData(EBSCombatEvent::LungeStart);
+	E.Reach = Spec.Speed * static_cast<float>(Ticks) * TickSeconds;
+	E.bCharge = Kind == ESpecial::Charge;
+	E.Ratio = Ratio;
+}
+
+void FBSHeroCombat::ConsumeReturnCut()
+{
+	ReturnCutMult = 1.f;
+	bReturnCut = ReturnCutTicks > 0;
+	ReturnCutTicks = 0;
+	if (bReturnCut)
+	{
+		Emit(EBSCombatEvent::ReturnCutSpent);
+	}
 }
 
 void FBSHeroCombat::ProcessStrike(const FBSCombatTickInput& In)
 {
 	--StrikeTicksLeft;
-	const float Speed = Config.DashAttackStrikeSpeed;
+	const float Speed = Lunge.Speed;
 	Move.Velocity.X = AttackDirection.X * Speed;
 	Move.Velocity.Y = AttackDirection.Y * Speed;
 	if (!In.bGrounded)
@@ -634,13 +797,14 @@ void FBSHeroCombat::ProcessStrike(const FBSCombatTickInput& In)
 	FBSCombatEventData& E = EmitData(EBSCombatEvent::LungeSweep);
 	E.From = In.Position + FVector(0.f, 0.f, LungeChestHeight);
 	E.To = E.From + FVector(Move.Velocity.X, Move.Velocity.Y, 0.f) * TickSeconds;
-	E.Reach = Config.DashAttackHitRadius;
+	E.Reach = Lunge.HitRadius;
+	E.bCharge = Special == ESpecial::Charge;
 	if (StrikeTicksLeft <= 0)
 	{
-		StrikeRecover = Config.DashAttackRecoverTicks;
+		StrikeRecover = Lunge.RecoverTicks;
 		Move.Velocity.X = AttackDirection.X * Config.MoveSpeed * LungeExitSpeedFactor;
 		Move.Velocity.Y = AttackDirection.Y * Config.MoveSpeed * LungeExitSpeedFactor;
-		Emit(EBSCombatEvent::LungeEnd);
+		EmitData(EBSCombatEvent::LungeEnd).bCharge = Special == ESpecial::Charge;
 	}
 }
 
@@ -650,17 +814,20 @@ void FBSHeroCombat::ProcessStrikeRecover(const FBSCombatTickInput& In)
 	{
 		return;
 	}
-	if (--StrikeRecover > 0 || Special != ESpecial::Dash)
+	if (--StrikeRecover > 0 || Special == ESpecial::None)
 	{
 		return;
 	}
+	const bool bWasCharge = Special == ESpecial::Charge;
 	bAttacking = false;
 	Special = ESpecial::None;
+	bReturnCut = false;
 	if (bStrikeConnected)
 	{
-		// Percée qui touche : le clic suivant est le coup 2 du combo
-		ComboStepIndex = 0;
+		// Percée qui touche : le clic suivant est le coup 2 du combo ; Estoc chargé qui touche : le finisher
+		ComboStepIndex = bWasCharge ? Config.ComboSize() - 2 : 0;
 		Runner.Cancel(true);
+		bPendingLink = true;
 		Emit(EBSCombatEvent::FollowUpOpened);
 	}
 	if (bAttackBuffered)
@@ -709,6 +876,227 @@ void FBSHeroCombat::LandPlunge(const FBSCombatTickInput& In)
 	E.Reach = Config.PlungeRadius;
 }
 
+// --- Estoc chargé, Lame montante, liens avec la lame -------------------------------------------------------------
+
+float FBSHeroCombat::ChargeRatio() const
+{
+	if (!bCharging || ChargeTicks < Config.ChargeMinTicks)
+	{
+		return -1.f;
+	}
+	if (Config.ChargeFullTicks <= Config.ChargeMinTicks)
+	{
+		return 1.f;
+	}
+	return FMath::Clamp(static_cast<float>(ChargeTicks - Config.ChargeMinTicks) / static_cast<float>(Config.ChargeFullTicks - Config.ChargeMinTicks), 0.f, 1.f);
+}
+
+bool FBSHeroCombat::CanStartCharge(bool bGrounded) const
+{
+	return bGrounded && !bDead && !Dash.IsDashing() && StrikeTicksLeft <= 0 && StrikeRecover <= 0 && !bPlunging && PlungeRecover <= 0
+		&& StaggerTicks <= 0 && !bUltWindup;
+}
+
+void FBSHeroCombat::TickCharge(const FBSCombatTickInput& In)
+{
+	if (bAbandonAsked)
+	{
+		bAbandonAsked = false; // ici et pas à la demande : les événements d'avant le tick seraient effacés
+		CancelCharge();
+	}
+	if (bCharging)
+	{
+		if (StaggerTicks > 0 || Dash.IsDashing() || bUltWindup)
+		{
+			CancelCharge();
+		}
+		else if (In.bAttackHeld)
+		{
+			++ChargeTicks;
+			if (ChargeTicks == Config.ChargeMinTicks)
+			{
+				Emit(EBSCombatEvent::ChargeReady);
+			}
+			if (ChargeTicks == Config.ChargeFullTicks)
+			{
+				Emit(EBSCombatEvent::ChargeFull);
+			}
+		}
+		else
+		{
+			ReleaseCharge(In);
+		}
+		return;
+	}
+	if (!In.bAttackHeld)
+	{
+		HoldTicks = 0;
+		bHoldEligible = false;
+		return;
+	}
+	if (In.bAttackPressed)
+	{
+		HoldTicks = 0; // nouvel appui : le compte repart
+		bHoldEligible = true;
+	}
+	// Un appui consommé par un coup spécial (plongée, percée) ne devient jamais une charge
+	if (Special != ESpecial::None || bPlunging || Dash.IsDashing() || !In.bGrounded)
+	{
+		bHoldEligible = false;
+	}
+	if (!bHoldEligible || Config.ChargeHoldTicks <= 0)
+	{
+		return;
+	}
+	++HoldTicks;
+	// La charge attend que le coup en cours ait frappé (jamais pendant sa préparation ni sa phase active)
+	if (HoldTicks >= Config.ChargeHoldTicks && CanStartCharge(In.bGrounded)
+		&& Runner.Phase != FBSAttackRunner::EPhase::Windup && Runner.Phase != FBSAttackRunner::EPhase::Active)
+	{
+		CancelAttack();
+		ClearComboFlags();
+		Runner.CloseCombo();
+		bCharging = true;
+		ChargeTicks = 0;
+		FBSCombatEventData& E = EmitData(EBSCombatEvent::ChargeStart);
+		E.Dir = BSHitGeometry::DirFromYaw(In.AimYawDeg);
+	}
+}
+
+void FBSHeroCombat::CancelCharge()
+{
+	bHoldEligible = false;
+	if (!bCharging)
+	{
+		return;
+	}
+	bCharging = false;
+	ChargeTicks = 0;
+	HoldTicks = 0;
+	Emit(EBSCombatEvent::ChargeCancel);
+}
+
+void FBSHeroCombat::ReleaseCharge(const FBSCombatTickInput& In)
+{
+	const float Ratio = ChargeRatio();
+	if (Ratio < 0.f)
+	{
+		CancelCharge();
+		return;
+	}
+	bCharging = false;
+	ChargeTicks = 0;
+	HoldTicks = 0;
+	bHoldEligible = false;
+	// Relâché dans la fenêtre de rappel : bonus multiplié et début de ruée invulnérable
+	const bool bArmed = Config.ArmedThrustBonusMult > 0.f && ReturnCutTicks > 0;
+	bReturnCut = false;
+	if (bArmed)
+	{
+		ConsumeReturnCut();
+		ReturnCutMult = Config.ArmedThrustBonusMult;
+	}
+	FLunge Spec;
+	Spec.Damage = FMath::Lerp(Config.ChargeDamageMin, Config.ChargeDamageMax, Ratio);
+	Spec.Knockback = FMath::Lerp(Config.ChargeKnockbackMin, Config.ChargeKnockbackMax, Ratio);
+	Spec.Speed = Config.ChargeStrikeSpeed;
+	Spec.HitRadius = Config.ChargeHitRadius;
+	Spec.RecoverTicks = Config.ChargeRecoverTicks;
+	StartLunge(BSHitGeometry::DirFromYaw(In.AimYawDeg), ESpecial::Charge, Spec,
+		FMath::RoundToInt(FMath::Lerp(Config.ChargeStrikeTicksMin, Config.ChargeStrikeTicksMax, Ratio)), Ratio);
+	if (bArmed)
+	{
+		LungeInvulnAbove = FMath::Max(StrikeTicksLeft - Config.ArmedThrustInvulnerableTicks, 0);
+	}
+}
+
+void FBSHeroCombat::TryRisingSlash(const FBSCombatTickInput& In)
+{
+	if (bCharging)
+	{
+		CancelCharge(); // la charge se perd, le saut reste un saut
+		return;
+	}
+	const bool bWasAttacking = bAttacking && Special == ESpecial::None && bComboHitLive;
+	const bool bWindowOpen = Runner.ComboWindowLeft > 0 && bComboHitLive && !bPendingLink && !Dash.IsDashing();
+	if (Config.RisingDamage <= 0.f || !In.bGrounded || !(bWasAttacking || bWindowOpen))
+	{
+		return;
+	}
+	// Finisher qui a touché, en récupération : Lame montante renforcée ; sinon seulement dans la fenêtre d'enchaînement
+	const bool bFromFinisher = Config.RisingFinisherMult > 0.f && bWasAttacking && IsFinisher() && bSwingLanded
+		&& Runner.Phase == FBSAttackRunner::EPhase::Recovery;
+	if (!bFromFinisher && Config.bRisingWindowOnly && (bWasAttacking || !bWindowOpen))
+	{
+		return;
+	}
+	CancelAttack();
+	RisingMult = bFromFinisher ? Config.RisingFinisherMult : 1.f;
+	AttackDirection = BSHitGeometry::DirFromYaw(In.AimYawDeg);
+	FacingDir = AttackDirection;
+	Move.Velocity.Z *= Config.RisingJumpMult;
+	SwingHits.Reset();
+	FBSCombatEventData& E = EmitData(EBSCombatEvent::RisingSlash);
+	E.bFinisher = bFromFinisher;
+	E.Reach = SwordReach();
+	E.HalfAngleDeg = Config.RisingHalfAngleDeg;
+}
+
+void FBSHeroCombat::OpenReturnCut(int32 Ticks, float Bonus)
+{
+	if (bDead || Ticks <= 0)
+	{
+		return;
+	}
+	ReturnCutTicks = Ticks;
+	ReturnCutBonus = Bonus;
+	Emit(EBSCombatEvent::ReturnCutReady);
+}
+
+void FBSHeroCombat::OpenDashCatch(int32 Ticks)
+{
+	DashCatchTicks = Ticks;
+	ComboStepIndex = Config.ComboSize() - 2;
+	Emit(EBSCombatEvent::DashCatch);
+}
+
+bool FBSHeroCombat::IsSpinThrowOpen(int32 LateTicks) const
+{
+	if (!bAttacking || !bMoulinet)
+	{
+		return false;
+	}
+	return Runner.Phase == FBSAttackRunner::EPhase::Active
+		|| (Runner.Phase == FBSAttackRunner::EPhase::Recovery && Runner.Phases[2] - Runner.TicksLeft() < LateTicks);
+}
+
+void FBSHeroCombat::BeginUltimateWindup(float HopSpeed)
+{
+	CancelCharge();
+	HoldTicks = 0;
+	StrikeTicksLeft = 0;
+	CancelAttack();
+	bUltWindup = true;
+	Move.Velocity.Z = HopSpeed;
+	Move.bOverrideZ = true;
+}
+
+void FBSHeroCombat::EndUltimateWindup(int32 InvulnerableTicks)
+{
+	bUltWindup = false;
+	HurtTicks = FMath::Max(HurtTicks, InvulnerableTicks);
+}
+
+void FBSHeroCombat::FaceTowards(const FVector& Dir)
+{
+	const FVector Flat(Dir.X, Dir.Y, 0.f);
+	if (Flat.SizeSquared() > 1e-6f)
+	{
+		FacingDir = Flat.GetSafeNormal();
+		bFacingSet = true;
+	}
+}
+
 // --- Déplacement ---------------------------------------------------------------------------------------------------
 
 bool FBSHeroCombat::CanJump(bool bGrounded) const
@@ -726,8 +1114,9 @@ void FBSHeroCombat::ProcessMovement(const FBSCombatTickInput& In, bool bJumpPres
 		Move.bOverrideZ = true;
 		Move.bJumped = true;
 		Emit(EBSCombatEvent::Jump);
+		TryRisingSlash(In);
 	}
-	float Speed = Config.MoveSpeed * (bAttacking ? Config.MoveFactor : 1.f);
+	float Speed = Config.MoveSpeed * (bAttacking ? Config.MoveFactor : 1.f) * (bCharging ? Config.ChargeMoveFactor : 1.f);
 	if (PlungeRecover > 0 || StrikeRecover > 0)
 	{
 		Speed = 0.f;
@@ -746,10 +1135,15 @@ void FBSHeroCombat::ProcessMovement(const FBSCombatTickInput& In, bool bJumpPres
 	}
 	Move.Velocity = MoveTowardFlat(Move.Velocity, Target, Accel * TickSeconds);
 	// Le corps se tourne vers l'entrée, aussi pendant l'étourdissement (`hero_tick.gd > update_body_rotation`)
-	if (!bAttacking && !bPlunging && !bDead && In.MoveDir.Size() > 0.1f)
+	if (bCharging)
+	{
+		FacingDir = BSHitGeometry::DirFromYaw(In.AimYawDeg); // il arme face au viseur
+	}
+	else if (!bFacingSet && !bAttacking && !bPlunging && !bDead && In.MoveDir.Size() > 0.1f)
 	{
 		FacingDir = FVector(In.MoveDir.X, In.MoveDir.Y, 0.f).GetSafeNormal();
 	}
+	bFacingSet = false;
 }
 
 // --- Coups reçus ---------------------------------------------------------------------------------------------------
@@ -873,7 +1267,11 @@ FBSHurtResult FBSHeroCombat::ReceiveHitFrom(const FBSIncomingHit& Hit, uint64 So
 		bKnockPending = true;
 		HurtTicks = FMath::Max(HurtTicks, Config.HurtIframesTicks);
 		StaggerTicks = FMath::Max(StaggerTicks, Config.HurtStaggerTicks);
-		R.bCancelledAttack = bAttacking;
+		R.bCancelledAttack = bAttacking || bCharging;
+		StrikeTicksLeft = 0;
+		bCharging = false;
+		HoldTicks = 0;
+		bHoldEligible = false;
 		CancelAttack();
 		R.bStaggered = true;
 		R.Trauma = Config.ShakeHurt;
@@ -886,6 +1284,11 @@ FBSHurtResult FBSHeroCombat::ReceiveHitFrom(const FBSIncomingHit& Hit, uint64 So
 		R.bCancelledAttack |= bAttacking;
 		R.bCancelledDash = Dash.IsDashing();
 		CancelAttack();
+		StrikeTicksLeft = 0;
+		bCharging = false;
+		bUltWindup = false;
+		ReturnCutTicks = 0;
+		DashCatchTicks = 0;
 		Dash.Stop();
 		bPlunging = false;
 		PlungeWindup = 0;

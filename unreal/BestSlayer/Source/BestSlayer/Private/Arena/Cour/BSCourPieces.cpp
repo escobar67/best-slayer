@@ -441,7 +441,7 @@ namespace BSCourPieces
 		std::vector<std::pair<double, double>> Rock;
 		for (size_t k = 0; k + 1 < Keys.size(); ++k)
 		{
-			const int32 Cut = k + 2 < Keys.size() ? 5 : 1;
+			const int32 Cut = k + 2 < Keys.size() ? 4 : 1;
 			for (int32 q = 0; q < Cut; ++q)
 			{
 				const double T = static_cast<double>(q) / Cut, Ledge = 0.1 * CourHash(Index * 5.7 + static_cast<double>(k) * 2.9 + q * 1.3) - 0.05;
@@ -450,7 +450,7 @@ namespace BSCourPieces
 		}
 		Rock.push_back({R * 0.86, 0.14});
 		Rock.push_back({0.0, 0.3});
-		M.Lathe(Far, F, Rock, 34, true, 0.35, 0.07, Index * 0.3);
+		M.Lathe(Far, F, Rock, 26, true, 0.35, 0.07, Index * 0.3);
 		for (int32 k = 0; k < 4; ++k)   // stalactites de roche
 		{
 			const double A = CourTau * (k + CourHash(Index * 2.0 + k)) / 4.0, D = R * 0.5;

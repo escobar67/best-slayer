@@ -2,6 +2,7 @@
 
 #include "Animation/AnimSequence.h"
 #include "Animation/BSAnimationData.h"
+#include "Audio/BSAudioSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
@@ -18,6 +19,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Hero/BSHeroCharacter.h"
 #include "Materials/MaterialInterface.h"
+#include "Presentation/BSBladePresenter.h"
 #include "Presentation/BSClipAnimInstance.h"
 #include "Presentation/BSClipRules.h"
 #include "Presentation/BSPresentationData.h"
@@ -31,8 +33,8 @@ static_assert(static_cast<int32>(EBSBossState::Reposition) == BSClipRules::BossR
 namespace
 {
 	TAutoConsoleVariable<int32> CVarBSAnimators(TEXT("bs.Anim.Animators"),
-		0,
-		TEXT("1 : les personnages qui apparaissent ensuite choisissent leurs clips par les animateurs portés de Godot (Animation/). 0 : règles simples de la scène."),
+		1,
+		TEXT("1 (défaut) : les personnages qui apparaissent ensuite choisissent leurs clips par les animateurs portés de Godot (Animation/). 0 : règles simples de la scène."),
 		ECVF_Default);
 
 	const UBSGameDataSubsystem* PresenterGameData(const UObject* Context)
@@ -215,7 +217,31 @@ void UBSModelPresenter::SetBodyLift(float LiftCm)
 
 bool UBSModelPresenter::ShowsKitProps() const
 {
-	return Roster && Roster->ShowsProps();
+	return (Roster && Roster->ShowsProps()) || (BladeProps && BladeProps->ShowsProps());
+}
+
+bool UBSModelPresenter::WeaponLine(FVector& OutGuard, FVector& OutTip) const
+{
+	const FBSModelEntry* Model = FBSPresentationData::Get().FindModel(ModelId);
+	const ACharacter* Body = Cast<ACharacter>(GetOwner());
+	const USkeletalMeshComponent* Mesh = Body ? Body->GetMesh() : nullptr;
+	if (!Model || Model->WeaponBone.IsEmpty() || !Mesh)
+	{
+		return false;
+	}
+	for (int32 I = 0; I < Mesh->GetNumBones(); ++I)
+	{
+		const FName Bone = Mesh->GetBoneName(I);
+		if (Bone.ToString().EndsWith(Model->WeaponBone))
+		{
+			const FTransform Hand = Mesh->GetBoneTransform(I);
+			const double PerMeter = 100.0 * Mesh->GetComponentScale().Z;
+			OutGuard = Hand.GetLocation() + Hand.TransformVectorNoScale(Model->WeaponGuardM * PerMeter);
+			OutTip = Hand.GetLocation() + Hand.TransformVectorNoScale(Model->WeaponTipM * PerMeter);
+			return true;
+		}
+	}
+	return false;
 }
 
 float UBSModelPresenter::ClipLength(const FString& Name)
@@ -253,6 +279,10 @@ void UBSModelPresenter::SetStagedClip(const FString& Name, float DurationS, cons
 
 void UBSModelPresenter::ClearStagedClip()
 {
+	if (!StagedKey.IsEmpty() && BossAnimator)
+	{
+		BossAnimator->OnStagingEnded();
+	}
 	StagedKey.Reset();
 }
 
@@ -262,6 +292,7 @@ void UBSModelPresenter::BeginPlay()
 	if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()); Hero && Hero->Combat)
 	{
 		CombatHandle = Hero->Combat->OnCombatEvent.AddUObject(this, &UBSModelPresenter::HandleCombatEvent);
+		KitHandle = Hero->Combat->OnFantassinEvent.AddUObject(this, &UBSModelPresenter::HandleFantassinEvent);
 	}
 	if (!bHasModel)
 	{
@@ -273,6 +304,11 @@ void UBSModelPresenter::BeginPlay()
 		Roster = NewObject<UBSRosterPresenter>(this);
 		Roster->Start(*this);
 		return;
+	}
+	if (const ABSHeroCharacter* BladeHero = Cast<ABSHeroCharacter>(GetOwner()); BladeHero && BladeHero->Combat)
+	{
+		BladeProps = NewObject<UBSBladePresenter>(this);
+		BladeProps->Start(*this);
 	}
 	if ((bUseAnimators || CVarBSAnimators.GetValueOnGameThread() > 0) && CreateAnimators() && HeroAnimator)
 	{
@@ -291,9 +327,15 @@ void UBSModelPresenter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		Roster->Stop();
 		Roster = nullptr;
 	}
+	if (BladeProps)
+	{
+		BladeProps->Stop();
+		BladeProps = nullptr;
+	}
 	if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()); Hero && Hero->Combat && CombatHandle.IsValid())
 	{
 		Hero->Combat->OnCombatEvent.Remove(CombatHandle);
+		Hero->Combat->OnFantassinEvent.Remove(KitHandle);
 	}
 	if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()); Hero && Hero->Combat)
 	{
@@ -327,6 +369,10 @@ void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	}
 	else if (ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(GetOwner()))
 	{
+		if (BladeProps)
+		{
+			BladeProps->Advance();
+		}
 		if (!StagedKey.IsEmpty())
 		{
 			return; // fin de partie : la mise en scène tient le modèle
@@ -796,7 +842,42 @@ void UBSModelPresenter::ApplyClipCommand(const FBSClipCommand& Command)
 		return;
 	}
 	Instance->PlayClip(Sequence, Command.bLoop, Command.Blend, Command.Rate, Command.Start, Command.bRestart);
+	const FBSModelEntry* Entry = FBSPresentationData::Get().FindModel(ModelId);
+	Instance->SetMirrorArms(Entry && !Command.Clip.IsEmpty() && Command.Clip == Entry->Roster.MirrorArmsClip);
 	Playing = Command.Clip;
+}
+
+void UBSModelPresenter::HandleFantassinEvent(const FBSFantassinEventData& Event)
+{
+	if (!HeroAnimator)
+	{
+		return; // règles simples : aucun geste de compétence
+	}
+	if (Event.Type == EBSFantassinEvent::BladeThrow || Event.Type == EBSFantassinEvent::SpinThrow)
+	{
+		HeroAnimator->OnSkill();
+	}
+	else if (Event.Type == EBSFantassinEvent::UltWindup)
+	{
+		HeroAnimator->OnUltimate();
+	}
+	else if (Event.Type == EBSFantassinEvent::BladeRecall)
+	{
+		HeroAnimator->OnRecall();
+	}
+	else if (Event.Type == EBSFantassinEvent::BladeCatch || Event.Type == EBSFantassinEvent::UltCaught)
+	{
+		HeroAnimator->OnCatch(GetOwner()->GetActorForwardVector() * -1.0);
+	}
+	else if (Event.Type == EBSFantassinEvent::UltCancel)
+	{
+		HeroAnimator->OnAttackCancelled(); // la pose tenue se relâche
+	}
+	else
+	{
+		return;
+	}
+	FlushHeroAnimator();
 }
 
 void UBSModelPresenter::HandleCombatEventAnimator(const FBSCombatEventData& Event)
@@ -825,12 +906,33 @@ void UBSModelPresenter::HandleCombatEventAnimator(const FBSCombatEventData& Even
 		float WindupS = 0.f;
 		float TotalS = 0.f;
 		PresenterSwingTiming(*Hero->Combat, false, WindupS, TotalS);
-		HeroAnimator->OnDashAttack(WindupS, BSAnimMath::Forever);
+		if (Event.bCharge)
+		{
+			HeroAnimator->OnChargeRelease(WindupS, TotalS);
+		}
+		else
+		{
+			HeroAnimator->OnDashAttack(WindupS, BSAnimMath::Forever);
+		}
 		break;
 	}
 	case EBSCombatEvent::LungeEnd:
 		HeroAnimator->OnDashAttackEnd();
 		break;
+	case EBSCombatEvent::ChargeStart:
+		HeroAnimator->OnChargeStart();
+		break;
+	case EBSCombatEvent::ChargeCancel:
+		HeroAnimator->OnChargeCancel();
+		break;
+	case EBSCombatEvent::RisingSlash:
+	{
+		float WindupS = 0.f;
+		float TotalS = 0.f;
+		PresenterSwingTiming(*Hero->Combat, false, WindupS, TotalS);
+		HeroAnimator->OnRising(WindupS, TotalS);
+		break;
+	}
 	case EBSCombatEvent::PlungeStart:
 		HeroAnimator->OnPlungeStart();
 		break;
@@ -1108,6 +1210,9 @@ void UBSModelPresenter::TickBossAnimator(ABSBossBase* Boss, float Dt)
 	{
 		ApplyClipCommand(Queued);
 	}
-	// Signaux pour le son (bos_<id>_<clip>, pas) : pas encore de système sonore branché ici, on les vide
-	BossAnimator->ConsumeCues();
+	// Signaux pour le son (bos_<id>_<clip>, pas ; `boss_model.gd > _play`, `_steps`), joués à la position du boss
+	for (const FBSBossAnimCue& Cue : BossAnimator->ConsumeCues())
+	{
+		UBSAudioSubsystem::BossAnimCue(this, Boss->BossId.ToString(), Cue.Clip, Cue.SoundEvent, Cue.bVoice, Boss->GetActorLocation());
+	}
 }

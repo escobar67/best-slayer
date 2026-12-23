@@ -9,7 +9,16 @@
 		"hero.plunge_land": "@sfx:plunge|finisher",
 		"hero.impact": "@sfx:impact|hit",
 		"hero.blade_throw": "@sfx:blade_throw|blade_throw",
+		"hero.blade_recall": "blade_throw",
+		"hero.return_ready": "fantassin_blade_catch+blade_catch",
+		"hero.return_cut": "fantassin_thrust+fantassin_emprise_rip",
+		"hero.dash_catch": "fantassin_spin",
 		"hero.blade_catch": "@sfx:blade_catch|blade_catch",
+		"hero.emprise_rip": "@sfx:emprise_rip",
+		"hero.emprise_burst": "@sfx:emprise_burst",
+		"hero.charge_ready": "gem",
+		"hero.charge_full": "fantassin_blade_catch",
+		"hero.ult_caught": "fantassin_blade_catch+fantassin_emprise_rip",
 		"hero.parry": "@sfx:parry|shield_block",
 		"hero.ult_windup": "@sfx:ult_windup",
 		"hero.ult_release": "@sfx:ult_release",
@@ -46,5 +55,13 @@
 		"ui.rarity_flash": "rarity_flash",
 		"ui.rarity_flash_high": "rarity_flash_high",
 		"pickup.gem": "gem"
-	}
+	},
+	"_doc_boss_own_sounds": "Boss dont le code C++ joue lui-même les sons de son animation (bos_<id>_<clip>, pas) et de ses chocs au sol : l'animateur et ABSVfxWorld::BossImpact ne les rejouent pas (sinon doublon). L'Astrarique appelle AstralCue (BSAstrarique.cpp).",
+	"boss_own_sounds": ["astrarique"],
+	"_doc_boss_clips_played_elsewhere": "Clips des boss dont le son est joué par une autre mise en scène : l'intro par l'arrivée (BSBossArrival).",
+	"boss_clips_played_elsewhere": ["intro"],
+	"_doc_boss_clips_always_here": "Clips sonorisés par l'animateur même pour un boss de boss_own_sounds : la réaction au coup (bos_astrarique_hit), qu'AstralCue ne joue jamais.",
+	"boss_clips_always_here": ["hit"],
+	"_doc_presence_loops_played_elsewhere": "Boucles de présence (audio.json > boss_soundscape) déjà jouées par une mise en scène : les scies du Recycleur (BSRecyclerShow, bosses.json > grand_recycleur > arrival > spin.sound).",
+	"presence_loops_played_elsewhere": ["rec_scies_loop"]
 }

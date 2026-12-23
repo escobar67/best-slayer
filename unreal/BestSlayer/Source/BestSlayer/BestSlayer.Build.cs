@@ -14,7 +14,13 @@ public class BestSlayer : ModuleRules
 			"UMG", "Slate", "SlateCore"
 		});
 
+		// Écran de chargement animé pendant l'ouverture d'une carte (UI/Menus/BSMenuTransit)
+		PrivateDependencyModuleNames.Add("MoviePlayer");
+
 		// Arène (La Fonderie) : maillages procéduraux, navigation, IA de la scène de validation
 		PublicDependencyModuleNames.AddRange(new string[] { "ProceduralMeshComponent", "NavigationSystem", "AIModule" });
+
+		// Son : compresseur et limiteur de sortie (Audio/BSAudioSubsystem, submix maître)
+		PrivateDependencyModuleNames.AddRange(new string[] { "AudioMixer" });
 	}
 }

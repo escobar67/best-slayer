@@ -16,6 +16,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSPresentationData.h"
+#include "Vfx/BSVfxWorld.h"
 
 namespace
 {
@@ -208,16 +209,19 @@ void UBSMatchBody::DrawKit()
 	const bool bRealProps = Model && Model->ShowsKitProps();
 	if (const UBSSevereKitComponent* Severe = Body->FindComponentByClass<UBSSevereKitComponent>())
 	{
+		// Le monde d'effets montre déjà les flammes du Sceau, des éclats et des croissants : ces formes ne servent qu'en son absence
+		const ABSVfxWorld* Effects = ABSVfxWorld::Find(this);
+		const bool bRealFire = Effects && Effects->ShowsFire();
 		TArray<FBSSevereCrescentView> Crescents;
 		Severe->GetCrescents(Crescents);
 		for (const FBSSevereCrescentView& C : Crescents)
 		{
 			// Lame en amande : de profil en vol, dressée autour d'elle à l'arrêt
 			const FVector Dir = C.Heading.IsNearlyZero() ? FVector::UpVector : C.Heading;
-			if (bRealProps)
+			if (bRealProps || bRealFire)
 			{
-				// Le vrai éclat est montré par UBSRosterPresenter ; enflammé, il garde un cœur de braise
-				if (C.bBurning)
+				// Le vrai éclat est montré par UBSRosterPresenter, sa flamme par le monde d'effets ; sans lui, il garde un cœur de braise
+				if (C.bBurning && !bRealFire)
 				{
 					Next(static_cast<int32>(EForm::Sphere), C.Location, Dir.Rotation(), FVector(44.f, 5.f, 12.f) * C.Size, MatchEmber, 20.f);
 				}
@@ -227,7 +231,10 @@ void UBSMatchBody::DrawKit()
 				C.bBurning ? MatchEmber : FLinearColor(1.f, 0.55f, 0.22f), C.bBurning ? 20.f : 8.f);
 		}
 		TArray<FBSSevereBoltView> Bolts;
-		Severe->GetBolts(Bolts);
+		if (!bRealFire)
+		{
+			Severe->GetBolts(Bolts);
+		}
 		for (const FBSSevereBoltView& B : Bolts)
 		{
 			Next(static_cast<int32>(EForm::Sphere), B.Location, B.Heading.Rotation(), FVector(44.f, 7.f, 10.f), MatchEmber, B.bIgnited ? 22.f : 10.f);
@@ -235,7 +242,7 @@ void UBSMatchBody::DrawKit()
 		FVector Center;
 		float Radius = 0.f;
 		int32 Pulses = 0;
-		if (Severe->GetSeal(Center, Radius, Pulses))
+		if (!bRealFire && Severe->GetSeal(Center, Radius, Pulses))
 		{
 			// Le Sceau se lit à ses éclats dressés, jamais par un cercle au sol
 			constexpr int32 Shards = 9;
@@ -252,7 +259,9 @@ void UBSMatchBody::DrawKit()
 	{
 		FVector At;
 		float Left = 0.f;
-		if (Demain->GetAnchor(At, Left))
+		// ABSVfxWorld montre l'ancre et son temps restant pour le héros qu'il suit ; le sablier ne sert qu'aux autres, ou sans matériau
+		const ABSVfxWorld* Fx = ABSVfxWorld::Find(Body);
+		if (!(Fx && Fx->ShowsFire() && Fx->Follows(Body)) && Demain->GetAnchor(At, Left))
 		{
 			// Sablier dressé : la moitié haute se vide avec le temps qui reste
 			const float K = FMath::Clamp(Left, 0.05f, 1.f);

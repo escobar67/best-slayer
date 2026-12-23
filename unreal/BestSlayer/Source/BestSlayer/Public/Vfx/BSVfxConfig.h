@@ -79,6 +79,8 @@ struct BESTSLAYER_API FBSVfxConfig
 	FBSVfxNearShake PetardShake, TankShake;
 	FBSVfxOrbLook Orb;
 	FBSVfxZoneKind Fire, Lightning, Acid;
+	/** feedback.json > hero_readability > marks_max_height_px : hauteur des losanges d'Emprise pour 1080 px (0 = sans plafond). */
+	float MarksMaxPx = 0.f;
 	FBSVfxRamp FantassinRamp, SevereRamp, BrecheRamp, DemainRamp;
 	FLinearColor Soot, Gem, Stone, Metal;
 	FBSVfxBudget Budget;
@@ -87,7 +89,11 @@ struct BESTSLAYER_API FBSVfxConfig
 	float FarM = 45.f;
 
 	/** heroes/<id>.json > vfx, et vfx.json > petard, orb, tank_slam, ram_start, wall_crash, items. */
-	FBSVfxSheet Fantassin, Severe, Demain9, Breche, Petard, OrbSheet, TankSlam, RamStart, WallCrash, Items;
+	FBSVfxSheet Fantassin, Severe, Demain9, Breche, Petard, OrbSheet, TankSlam, RamStart, WallCrash, Items, SevereCharge;
+	/** vfx.json > breche_moves : appui du Bond du bélier, bord des remparts en charge. */
+	FBSVfxSheet BrecheMoves;
+	/** vfx.json > demain_9 : effets tenus de Demain-9 (BSDemainFx). */
+	FBSVfxSheet DemainHeld;
 
 	/**
 	 * Lit tout. Palette et Mode : couleurs de danger adaptées au daltonisme (orbe, Pétard, zones), comme

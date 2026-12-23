@@ -94,16 +94,28 @@ Règles :
   les lames en StaticMesh à part, absentes du héros. Le contrôle `un_seul_maillage` échoue s'il reste un StaticMesh.
 - **Contrôles** (`Saved\import-modeles.json`) : échelle et pivot jugés sur la boîte du SkeletalMesh **Unreal**,
   triangles et côté de texture contre l'art-bible § 8 (héros 25 k / 2048 px, ennemi 10 k / 1024 px, boss 50 k),
-  3 LOD générés par Unreal.
+  3 LOD générés par Unreal (`models.json > lods` : 1 pour les ennemis Tripo et les héros, que la réduction dégradait
+  de près ; coût de 60 ennemis en maillage plein à mesurer sur PC). Un modèle en échec est nommé dans le rapport,
+  l'import continue.
 - **Relief** (Tank, Pétard, Tireur : couleur seule dans le jeu) : normales et rugosité cuites une fois par
   `tools/bake_relief.py` (Blender/bpy, réglages `models.json > relief`) dans `tools/relief/`, ajoutées au GLB par
   `prepare-models.ps1` (`glb_add_relief.py`). Recuire après un changement de réglage ou de texture.
+  Détails chauds (`enemies.json > materials > <id> > warm_glow`, laiton du Tank, lave du Fissureur) : masque cuit par
+  `tools/bake_warm_glow.py` (`tools/relief/<id>_warm.png`, même règle que `painted_look.gd > warm_mask`), ajouté en
+  émission par `glb_add_relief.py` (`--warm-only` pour un modèle qui a déjà ses cartes) ; `setup_materials.py` signale
+  un warm_glow sans émission. Tank et Tireur (`models.json > smooth_normals`) : normales soudées aux coutures
+  d'UV par `glb_smooth_normals.py` (plis des îlots Tripo, vus comme des facettes).
 - **Clips** : `required_clips` = ceux que le jeu joue ; noms du Fantassin `<bibliothèque>__<clip>` et
   correspondance pièce du kit → clip dans `SourceArt\characters\chr_fantassin_tripo_jeu.clips.json`
   (durées, boucles, instant d'impact).
-- **Matériaux** : `M_BS_Personnage` (PBR glTF + réglages du rendu Godot : saturation, teinte, luminosité,
-  lueur, liseré, échelles rugosité/métal). Les valeurs viennent des blocs `look` des JSON : relancer
-  `setup_materials.py` après un changement.
+- **Matériaux** : `M_BS_Personnage` (PBR glTF + réglages du rendu Godot : saturation sur les valeurs sRGB comme
+  `Image.adjust_bcs`, teinte, luminosité, lueur, liseré, rugosité/métal/reflet par matériau). Les valeurs viennent des
+  blocs `look` et `materials` des JSON, règles de `painted_look.gd` dans `tools/material_look.py` (matière cuite :
+  la carte ; matière peinte : rugosité ≥ 0,75, métal ≤ 0,15, reflet 0,3). Conversions : reflet Unreal = 2 × s²
+  (même F0 que Godot), luminosité appliquée à la teinte avant le passage en linéaire. Propre à Unreal :
+  `models.json > look > roughness_min` (Contremaître, Grand Recycleur, Fissureur : carte cuite remappée
+  lerp(min, 1, r), le facteur reste 1) et le liseré `presentation.json > readability` (remplace celui
+  du jeu ; `albedo` = part de la teinte de la matière). Relancer `setup_materials.py` après un changement. Contrôle sans Unreal : `tools/check_materials.py` (module cloud `modeles`).
 - Non porté (à refaire côté Unreal) : chaîne vivante du Contremaître (`chaine_vivante.gd`, SpringBone),
   bras sous la cape et réaction au coup du Fantassin (modificateurs d'os Godot), variété de foule
   (`feedback.json > crowd_variety`).

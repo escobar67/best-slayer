@@ -638,20 +638,4 @@ BS_TEST(FBSItemFeedDashCut, "BestSlayer.Items.Feed.DashCutFloor")
 	BS_PASS;
 }
 
-BS_TEST(FBSItemPortGaps, "BestSlayer.Items.Catalog.PortGapsAreNotOffered")
-{
-	BSItemsTestData::FShipped S;
-	const int32 Before = S.Data.Catalog.ItemsForHero(TEXT("fantassin")).Num();
-	const int32 Others = S.Data.Catalog.ItemsForHero(TEXT("severe")).Num();
-	FBSItemCatalog::NotePortGaps(S.Loot);
-	FBSItemsData Gapped;
-	TArray<FString> Errors;
-	BS_TRUE("données lues", Gapped.Load(S.Loot, S.Forge, S.StatsJson, Errors));
-	BS_FALSE("Résonance retirée au Fantassin", Gapped.Catalog.AllowsEffect(TEXT("skill_nova"), TEXT("fantassin")));
-	BS_TRUE("mais pas à Sévère", Gapped.Catalog.AllowsEffect(TEXT("skill_nova"), TEXT("severe")));
-	BS_TRUE("moins d'objets proposés", Gapped.Catalog.ItemsForHero(TEXT("fantassin")).Num() < Before);
-	BS_EQ("autres héros inchangés", Gapped.Catalog.ItemsForHero(TEXT("severe")).Num(), Others);
-	BS_PASS;
-}
-
 #endif

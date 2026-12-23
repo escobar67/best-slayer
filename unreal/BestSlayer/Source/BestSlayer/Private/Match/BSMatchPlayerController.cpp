@@ -425,6 +425,7 @@ void ABSMatchPlayerController::ReleaseHero()
 	if (UBSMatchHeroRig* R = Rig())
 	{
 		R->SetMove(FVector::ZeroVector);
+		R->AbandonCharge(); // clic relâché par le jeu, pas par le joueur : le coup chargé ne part pas à la reprise
 		R->SetAttackHeld(false);
 	}
 }
