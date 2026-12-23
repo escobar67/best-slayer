@@ -277,16 +277,20 @@ FReply UBSOfferScreenWidget::NativeOnKeyDown(const FGeometry& InGeometry, const 
 	const FKey K = InKeyEvent.GetKey();
 	bGamepadLast = K.IsGamepadKey();
 	// Une touche tenue (saut, attaque) ne choisit jamais : elle prolonge le verrou, comme dans levelup_ui.gd
-	const bool bPicks = K == EKeys::One || K == EKeys::NumPadOne || K == EKeys::Two || K == EKeys::NumPadTwo || K == EKeys::Three || K == EKeys::NumPadThree
+	// Clavier AZERTY : sans Maj, la rangée des chiffres donne « & », « é » et « " »
+	const bool bFirst = K == EKeys::One || K == EKeys::NumPadOne || K == EKeys::Ampersand;
+	const bool bSecond = K == EKeys::Two || K == EKeys::NumPadTwo || K == EKeys::E_AccentAigu;
+	const bool bThird = K == EKeys::Three || K == EKeys::NumPadThree || K == EKeys::Quote;
+	const bool bPicks = bFirst || bSecond || bThird
 		|| K == EKeys::Enter || K == EKeys::SpaceBar || K == EKeys::Gamepad_FaceButton_Bottom;
 	if (bPicks && InKeyEvent.IsRepeat())
 	{
 		Queue.NotePress();
 		return FReply::Handled();
 	}
-	if (K == EKeys::One || K == EKeys::NumPadOne) { TryChoose(0); return FReply::Handled(); }
-	if (K == EKeys::Two || K == EKeys::NumPadTwo) { TryChoose(1); return FReply::Handled(); }
-	if (K == EKeys::Three || K == EKeys::NumPadThree) { TryChoose(2); return FReply::Handled(); }
+	if (bFirst) { TryChoose(0); return FReply::Handled(); }
+	if (bSecond) { TryChoose(1); return FReply::Handled(); }
+	if (bThird) { TryChoose(2); return FReply::Handled(); }
 	if (K == EKeys::R || K == EKeys::Gamepad_FaceButton_Top)
 	{
 		if (!InKeyEvent.IsRepeat()) { TryReroll(); }
