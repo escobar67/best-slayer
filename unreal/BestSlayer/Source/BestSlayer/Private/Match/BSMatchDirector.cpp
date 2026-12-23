@@ -700,6 +700,9 @@ void ABSMatchDirector::ReturnHero(const FVector2D& Point, float HealthRatio, flo
 	if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Return, Feet, 0.f, FMath::Max(InvulnerabilityS, 1.f)))
 	{
 		Mark->AttachToActor(R->GetOwner(), FAttachmentTransformRules::KeepWorldTransform);
+		// Le héros a sa propre séquence de retour : le trait commun la cacherait
+		const UBSHeroEntranceComponent* Show = Hero->FindComponentByClass<UBSHeroEntranceComponent>();
+		if (Show && Show->GetShow().IsPlaying()) { Mark->HideBeam(); }
 	}
 	Sound(TEXT("hero.arrival"), Feet, R->HeroId.ToString());
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NotifyHeroReturn(); }

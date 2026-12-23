@@ -140,7 +140,7 @@ FString BSMenuOptions::HelpOf(const FString& Id)
 		{TEXT("hud_scale"), TEXT("Taille de la vie, des capacités, de l'or et des objets pendant la partie.")},
 		{TEXT("hud_opacity"), TEXT("Rend l'affichage de la partie plus discret.")},
 		{TEXT("colorblind"), TEXT("Change les couleurs de danger pour qu'elles restent faciles à distinguer.")},
-		{TEXT("cinematic"), TEXT("Arrivée et mort des boss : complets, plan fixe, ou sans coupure.")},
+		{TEXT("cinematic"), TEXT("Arrivée et mort des boss et du héros : complets, plan fixe, ou sans coupure.")},
 		{TEXT("reserve"), TEXT("Les cartes attendent ta touche au lieu de couper le combat.")},
 		{TEXT("motion"), TEXT("Moins de secousses et de mouvements de caméra ; menus sans animation.")},
 		{TEXT("flash"), TEXT("Adoucit les éclairs blancs et les lumières qui clignotent.")},

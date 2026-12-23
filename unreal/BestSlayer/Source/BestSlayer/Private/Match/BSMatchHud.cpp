@@ -259,7 +259,7 @@ void UBSMatchHudWidget::ReadOptions()
 		if (UBSHeroViewComponent* Look = PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<UBSHeroViewComponent>() : nullptr) { Look->bAimAssist = Options.bAimAssist; }
 		if (UBSHeroLensComponent* Lens = PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<UBSHeroLensComponent>() : nullptr)
 		{
-			Lens->Shots = static_cast<EBSHeroShotChoice>(FMath::Clamp(Options.Cinematic, 0, 2));
+			Lens->Shots = static_cast<EBSHeroShotChoice>(BSMenuOptions::CinematicOf(Options));
 		}
 	}
 	ABSVfxWorld::SetPhotosensitive(this, Options.bPhotosensitive);

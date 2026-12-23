@@ -34,6 +34,8 @@
 #include "Progression/BSProgressionSubsystem.h"
 #include "Tutorial/BSTrainingController.h"
 #include "Tutorial/BSTrainingHeroes.h"
+#include "UI/Hud/BSRunHudStats.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuTravel.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSMatchFeed.h"
@@ -330,6 +332,8 @@ void ABSPracticeStage::Summon(const FString& InBossId)
 		return;
 	}
 	Dismiss();
+	// La porte défoncée par le Contremaître précédent se referme : son entrée se rejoue en entier
+	if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->RepairDoor(); }
 	const bool bDoor = InBossId == TEXT("contremaitre") && Door.IsValid();
 	const FVector Feet = bDoor ? FloorAt(BSWaveWorld::ToArena(Door->GetActorLocation(), GetActorLocation())) : FreePoint(BossFarM, {BSWaveWorld::ToArena(HeroFeet(), GetActorLocation())}, 6.f);
 	const FVector Look = (HeroFeet() - Feet).GetSafeNormal2D();
@@ -533,6 +537,7 @@ void ABSPracticeStage::SinkCorpse(float Dt)
 	{
 		return;
 	}
+	if (UBSBossStage::HoldsBody(Body)) { return; } // ses morceaux projetés s'effacent d'eux-mêmes
 	CorpseAge += Dt;
 	if (CorpseAge < SinkFromS)
 	{
@@ -584,16 +589,24 @@ void ABSPracticeStage::FillPause(FBSMenuRun& Run) const
 	const FBSPlayerProgress* Mine = Progression != nullptr ? Progression->Player(BSPracticeStageDetail::HeroSlot) : nullptr;
 	const FBSHeroStats* Stats = Progress.IsValid() ? Progress->StatsOf(BSPracticeStageDetail::HeroSlot) : nullptr;
 	const auto Mult = [Stats](const TCHAR* Name) { return Stats != nullptr ? Stats->GetOr(Name, 1.f) : 1.f; };
-	Run.DamageMult = Mult(TEXT("damage_mult"));
-	Run.SpeedMult = Mult(TEXT("move_speed_mult"));
-	Run.CooldownMult = Mult(TEXT("skill_cooldown_mult"));
+	float DamageMult = Mult(TEXT("damage_mult"));
+	const float SpeedMult = Mult(TEXT("move_speed_mult"));
+	float CooldownMult = Mult(TEXT("skill_cooldown_mult"));
 	for (const FBSPracticeMod& Mod : BSPractice::Modifiers(Cheats))
 	{
 		// Les réglages du panneau comptent aussi : la pause dit ce que le héros vaut en ce moment
 		const FString Stat = FString(Mod.Stat);
-		if (Stat == TEXT("damage_mult")) { Run.DamageMult *= Mod.Value; }
-		else if (Stat == TEXT("skill_cooldown_mult")) { Run.CooldownMult *= Mod.Value; }
+		if (Stat == TEXT("damage_mult")) { DamageMult *= Mod.Value; }
+		else if (Stat == TEXT("skill_cooldown_mult")) { CooldownMult *= Mod.Value; }
 	}
+	const auto Head = [&Run](const TCHAR* Label, float Value, bool bLessIsBetter)
+	{
+		const int32 Way = FMath::IsNearlyEqual(Value, 1.f, 0.005f) ? 0 : ((Value > 1.f) != bLessIsBetter ? 1 : -1);
+		Run.Headline.Add(FBSMenuStat{FString(Label), BSRunHudFormat::Stat(FString(TEXT("mult")), Value), Way});
+	};
+	Head(TEXT("Dégâts"), DamageMult, false);
+	Head(TEXT("Vitesse de déplacement"), SpeedMult, false);
+	Head(TEXT("Recharge de compétence"), CooldownMult, true);
 	if (Mine == nullptr)
 	{
 		return;
@@ -920,6 +933,7 @@ void ABSPracticeGameMode::StartPlay()
 	if (!BSPractice::Available(UE_BUILD_SHIPPING != 0))
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Entraînement : absent de la version publiée"));
+		UBSMenuSubsystem::WantHome();
 		UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World, true)), true, BSMenuTravel::WaitingOptions());
 		return;
 	}
@@ -958,6 +972,7 @@ void ABSPracticeGameMode::StartPlay()
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Entraînement : données illisibles, voir les erreurs au-dessus"));
 		Floor->Destroy();
+		UBSMenuSubsystem::WantHome();
 		UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World, true)), true, BSMenuTravel::WaitingOptions());
 		return;
 	}

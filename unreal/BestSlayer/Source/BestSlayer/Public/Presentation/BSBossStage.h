@@ -43,6 +43,10 @@ public:
 	static float RevealOf(const ABSBossBase* InBoss, float Fallback);
 	/** Le corps de ce boss mort est tenu par sa mise en scène (morceaux projetés) : ne pas le cacher. */
 	static bool HoldsBody(const ABSBossBase* InBoss);
+	/** Une entrée de boss tient la caméra du joueur local. */
+	static bool HoldsView(const UWorld* World);
+	/** Remet la porte de forge en état (entraînement : le même boss peut entrer plusieurs fois). */
+	void RepairDoor();
 	/** Secousse 0..1 de la caméra du joueur local ; deux demandes d'une même image ne s'additionnent pas. */
 	void AddShake(float Trauma);
 	/** Coup de caméra de AmountM mètres depuis From. */

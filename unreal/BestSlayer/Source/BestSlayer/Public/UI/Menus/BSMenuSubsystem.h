@@ -64,6 +64,10 @@ public:
 	TFunction<void(FBSMenuRun&)> DescribeBuild;
 
 	/** Quitte la partie complète pour une autre (ou pour l'accueil) derrière le fondu commun. */
+	/** Quitte le tutoriel ou l'entraînement pour l'accueil. */
+	void ReturnHome();
+	/** La prochaine carte ouverte montre l'accueil. */
+	static void WantHome();
 	void LeaveMatch(const FBSMenuLaunch& Launch, bool bToHome, const FString& Level, const FString& Options);
 
 protected:
@@ -138,6 +142,7 @@ private:
 	void Record(bool bWon, bool bAbandon);
 	void Restart(bool bToHome);
 	void GoToHub();
+	void OpenTraining(bool bPractice);
 	float StageEnd();
 	void TickHub();
 	void BindWorld();

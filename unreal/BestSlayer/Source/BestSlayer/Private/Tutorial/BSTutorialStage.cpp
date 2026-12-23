@@ -33,6 +33,7 @@
 #include "Tutorial/BSTrainingController.h"
 #include "Tutorial/BSTrainingHeroes.h"
 #include "UI/Menus/BSMenuHubActor.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuTravel.h"
 #include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxWorld.h"
@@ -855,6 +856,7 @@ void ABSTutorialGameMode::StartPlay()
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Tutoriel : données illisibles, voir les erreurs au-dessus"));
 		Lesson->Destroy();
+		UBSMenuSubsystem::WantHome();
 		UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World, true)), true, BSMenuTravel::WaitingOptions());
 	}
 }

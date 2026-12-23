@@ -535,9 +535,9 @@ int main(int Argc, char** Argv)
 		{"fantassin_tempete", {.15f, .28f, .36f, .6f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			if (T < .3f) { FantassinStormGather(S, C, Z0, 8, T / .3f); }
 			else if (T < .317f) { FantassinStormRelease(S, C, FVector(0, 0, 50), Z0, 8); }
-			if (T >= .3f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + (T - .3f) * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .8f); } } }},
+			if (T >= .3f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + (T - .3f) * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .4f); } } }},
 		{"fantassin_moulinet_lame", {.04f, .1f, .16f, .24f}, [&](FBSVfxSim& S) { FantassinSpinThrow(S, C, FVector(0, 0, 90), F, 8, 500.f); }, [&](FBSVfxSim& S, float T) {
-			for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + T * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .8f); } }},
+			for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + T * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .4f); } }},
 		{"fantassin_tempete_fin", {.05f, .1f, .16f, .25f}, [&](FBSVfxSim& S) { FantassinStormCaught(S, C, FVector(0, 0, 110)); }, {}},
 		{"fantassin_tranche_moulinet", {.05f, .1f, .16f, .25f}, [&](FBSVfxSim& S) { FantassinMoulinet(S, C, Z0, 300.f); FantassinReturnSpin(S, C, FVector(0, 0, 115), F, 300.f); }, {}},
 		{"fantassin_tranche_prete", {.05f, .15f, .25f, .3f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { FantassinSwordLit(S, C, FVector(20, 45, 95), FVector(60, 60, 190), 1.f - T, T); }},

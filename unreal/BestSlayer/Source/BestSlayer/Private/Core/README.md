@@ -23,7 +23,7 @@ Fichiers du joueur : `Saved/Profil/` (`profile.json` et ses secours, `settings.j
 Les volumes, les messages de sauvegarde et le comptage des parties marchent sans rien brancher. Le reste touche des fichiers d'autres dossiers :
 
 ```bash
-git apply unreal/BestSlayer/Source/BestSlayer/Private/Core/branchement.patch
+# déjà appliqué dans la branche cloud le 2026-12-23 ; le fichier a été retiré
 ```
 
 | Fichier | Ce qui change |

@@ -11,6 +11,20 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Réécrire Best Slayer sous Unreal », intégration) : **lots 498 à 516 réunis et branchés** sur
+  `claude/project-thread-4xk2a2-cloud` : caméra, visée, arrivées et plans des héros, clavier du joueur, interface de partie, sept ennemis,
+  Radôme, sons, sauvegarde et réglages, tutoriel et entraînement (ouverts depuis l'accueil, retour à l'accueil, porte réparée à chaque appel).
+  Boss : ceux que rien n'amène percent le sol (B18, B22), dalles au lieu de fissures en zigzag, vraies pièces projetées à la mort
+  (B19, B21 ; `Data/depouilles.json`, produit par `unreal/tools/glb_piece_boxes.py`). Reprises du contrôle AAA C35 à C42 : remparts de Brèche
+  collés au corps, retour du héros sans trait superposé, corps face au coup même à 30 images par seconde, « mouvements réduits » suivi par
+  les plans du héros, entrée de boss prioritaire, pilote, partie courte, effets du Fantassin moins blancs.
+  661/661 tests au cloud, 333 .cpp à 0 erreur. **Rien compilé avec MSVC depuis 657336bf, rien vu en jeu.**
+  **ATTEND LE PC**, dans l'ordre : (1) compilation, nouveaux modules `MoviePlayer` et `ImageCore` ; (2) `prepare-models.ps1`, import des modèles (dont
+  `fantassin_lames`), `setup_vfx_materials.py`, `setup_play_materials.py`, `setup_materials.py`, `build_radome.py`, `import_audio.py` ; (3) tests, dont
+  la pause (`BestSlayer.Menus.World`) ; (4) à regarder : pièces de boss sur les vrais squelettes (avertissement « boîte » du journal, chaîne au
+  sol, dissolution), boss qui percent le sol, plans et poses des quatre héros, Sévère au repos, lames du dos (attache `lames`), touches AZERTY, zone rouge
+  du tutoriel, cartes et pause pendant une charge ou un ultime ; plus les listes « Attend le PC » de chaque fil ci-dessous.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh` et `bash unreal/tools/cloud-tests/check-engine.sh`.
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **reprise du contrôle AAA de l'interface** (U21, U22,
   U24 à U27), après la PR 507. « Rappeler la lame » du Fantassin s'affiche au-dessus de la case ; la pause montre transformations et
   mutateurs, écrit les stats comme la fiche, et devient une liste à parcourir en longue partie (D-34, D-35) ; la rangée d'objets
@@ -22,17 +36,14 @@
   alertes de danger, entrée et mort des boss. 592/592 au cloud (9 tests `BestSlayer.Tutorial` et `BestSlayer.Practice`),
   `check-engine.sh` sans erreur. **Jamais compilé avec MSVC ni vu dans le moteur.** Choix : `unreal/DECISIONS.md` § 6.
   Aperçus : `/mnt/project-files/unreal/tutoriel-apercus/`.
-  **À brancher hors du dossier** : (1) `BSMenuCatalog.cpp`, retirer `tutorial` et `practice` de `HiddenEntries` ; (2)
-  `UBSMenuSubsystem::OnMenuEvent`, ouvrir `ABSTutorialGameMode::Address` et l'adresse de `ABSPracticeGameMode`, et demander
-  l'accueil au retour (`bSkipHome`) ; (3) `UBSBossStage::RepairDoor()` public, appelé par `ABSPracticeStage::Summon`, sinon
-  la porte reste défoncée au deuxième Contremaître ; (4) texte « Quitter » de la pause quand `bTraining` ; (5) textes de T-21 dans `fr.po`.
+  Branché le même jour par l'intégration ; restent les textes de T-21 à ajouter à `fr.po`.
   **Attend le PC** : compilation, contraste de la zone rouge au sol, mort face à chaque boss, tutoriel avec les quatre héros.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh tutoriel` ; en jeu, `open
   L_Fonderie?game=/Script/BestSlayer.BSTutorialGameMode?BSHero=severe` et
   `open L_Fonderie?game=/Script/BestSlayer.BSPracticeGameMode?BSHero=severe?BSBoss=crapaud`.
 - 2026-12-23 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **`src/core` porté en C++ Unreal** dans `Core/` : profil,
-  secours, verrou, maîtrise, réglages, remappage, import du profil Godot, indicateur de sauvegarde. Branchement livré à part, à appliquer par le fil
-  d'intégration : `git apply --3way unreal/BestSlayer/Source/BestSlayer/Private/Core/branchement.patch` (options en cinq onglets, touches du joueur
+  secours, verrou, maîtrise, réglages, remappage, import du profil Godot, indicateur de sauvegarde. Branché le même jour
+  (options en cinq onglets, touches du joueur
   au hub, en partie et dans le HUD). Décisions S-01 à S-20 dans `unreal/DECISIONS.md`. **Jamais compilé avec MSVC ni lancé.** Reste : écran de
   remappage, partie suspendue côté `Match/`. **Attend le PC** : liste en bas de `Private/Core/README.md`.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh core` (66 tests) et `bash unreal/tools/cloud-tests/check-engine.sh`.

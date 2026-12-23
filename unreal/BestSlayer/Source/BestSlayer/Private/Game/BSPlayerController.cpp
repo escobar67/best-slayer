@@ -9,6 +9,8 @@
 #include "Engine/World.h"
 #include "Game/BSGameMode.h"
 #include "Game/BSPlayableHero.h"
+#include "Hero/Control/BSHeroInput.h"
+#include "Hero/Control/BSHeroKeyWatch.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
@@ -119,6 +121,7 @@ void ABSPlayerController::SetupInputComponent()
 void ABSPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+	Keys = FBSHeroKeyWatch::Start();
 	BuildInput();
 	if (UEnhancedInputLocalPlayerSubsystem* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
@@ -157,6 +160,22 @@ void ABSPlayerController::AddLook(float YawDeg, float PitchDeg)
 	SetControlRotation(R);
 }
 
+void ABSPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	FBSHeroKeyWatch::Stop(Keys);
+	Super::EndPlay(EndPlayReason);
+}
+
+void ABSPlayerController::ResumeKeys()
+{
+	if (Keys.IsValid()) { Keys->Gate.Resume(); }
+}
+
+bool ABSPlayerController::AllowsKey(uint32 Button) const
+{
+	return !Keys.IsValid() || Keys->Gate.Allows(Button);
+}
+
 void ABSPlayerController::OnMove(const FInputActionValue& Value) { MoveValue = Value.Get<FVector2D>(); }
 void ABSPlayerController::OnMoveStop(const FInputActionValue& Value) { MoveValue = FVector2D::ZeroVector; }
 
@@ -174,7 +193,7 @@ void ABSPlayerController::OnLookStickStop(const FInputActionValue& Value) { Stic
 
 void ABSPlayerController::OnAttack(const FInputActionValue& Value)
 {
-	if (ABSPlayableHero* H = Hero(); H && H->Combat)
+	if (ABSPlayableHero* H = Hero(); H && H->Combat && AllowsKey(BSHeroButton::Attack))
 	{
 		H->Combat->PressAttack();
 		H->Combat->SetAttackHeld(true);
@@ -191,7 +210,7 @@ void ABSPlayerController::OnAttackStop(const FInputActionValue& Value)
 
 void ABSPlayerController::OnSkill(const FInputActionValue& Value)
 {
-	if (ABSPlayableHero* H = Hero(); H && H->Combat)
+	if (ABSPlayableHero* H = Hero(); H && H->Combat && AllowsKey(BSHeroButton::Skill))
 	{
 		H->Combat->PressSkill();
 	}
@@ -199,7 +218,7 @@ void ABSPlayerController::OnSkill(const FInputActionValue& Value)
 
 void ABSPlayerController::OnUltimate(const FInputActionValue& Value)
 {
-	if (ABSPlayableHero* H = Hero(); H && H->Combat)
+	if (ABSPlayableHero* H = Hero(); H && H->Combat && AllowsKey(BSHeroButton::Ultimate))
 	{
 		H->Combat->PressUltimate();
 	}
@@ -207,7 +226,7 @@ void ABSPlayerController::OnUltimate(const FInputActionValue& Value)
 
 void ABSPlayerController::OnJump(const FInputActionValue& Value)
 {
-	if (ABSPlayableHero* H = Hero(); H && H->Combat)
+	if (ABSPlayableHero* H = Hero(); H && H->Combat && AllowsKey(BSHeroButton::Jump))
 	{
 		H->Combat->PressJump();
 	}
@@ -215,7 +234,7 @@ void ABSPlayerController::OnJump(const FInputActionValue& Value)
 
 void ABSPlayerController::OnDash(const FInputActionValue& Value)
 {
-	if (ABSPlayableHero* H = Hero(); H && H->Combat)
+	if (ABSPlayableHero* H = Hero(); H && H->Combat && AllowsKey(BSHeroButton::Dash))
 	{
 		H->Combat->PressDash();
 	}

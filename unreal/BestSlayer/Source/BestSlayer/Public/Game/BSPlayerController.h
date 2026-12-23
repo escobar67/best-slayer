@@ -6,6 +6,7 @@
 #include "BSPlayerController.generated.h"
 
 class ABSPlayableHero;
+class FBSHeroKeyWatch;
 class UBSInputBinder;
 class UInputAction;
 class UInputMappingContext;
@@ -30,12 +31,16 @@ public:
 	/** Partie de contrôle (ABSAutoPilot) : les commandes ne pilotent plus le héros. */
 	void SetAutoPiloted(bool bOn) { bAutoPiloted = bOn; }
 
+	/** Le jeu reprend la main après un menu : une touche encore tenue ne frappe pas. */
+	void ResumeKeys();
+
 	/** Relance la partie (console). */
 	UFUNCTION(Exec)
 	void BSRestart();
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
 	virtual void OnPossess(APawn* InPawn) override;
 
@@ -54,6 +59,9 @@ private:
 
 	FVector2D MoveValue = FVector2D::ZeroVector;
 	bool bAutoPiloted = false;
+	/** Touches réellement tenues, sous les menus comprises. */
+	TSharedPtr<FBSHeroKeyWatch> Keys;
+	bool AllowsKey(uint32 Button) const;
 	FVector2D StickLook = FVector2D::ZeroVector;
 
 	void BuildInput();

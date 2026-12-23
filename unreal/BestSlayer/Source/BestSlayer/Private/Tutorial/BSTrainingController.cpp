@@ -229,7 +229,7 @@ void ABSTrainingController::WatchOffers()
 
 void ABSTrainingController::GoHome()
 {
-	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)), true, BSMenuTravel::WaitingOptions());
+	if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>()) { Menus->ReturnHome(); }
 }
 
 void ABSTrainingController::LockHero(bool bLocked) const

@@ -118,6 +118,19 @@ bool UBSBossStage::HoldsBody(const ABSBossBase* InBoss)
 	return Show && Show->Remains.IsValid() && Show->Remains->ThrowsPieces();
 }
 
+bool UBSBossStage::HoldsView(const UWorld* World)
+{
+	const UBSBossStage* Stage = World ? World->GetSubsystem<UBSBossStage>() : nullptr;
+	return Stage && Stage->bHolding;
+}
+
+void UBSBossStage::RepairDoor()
+{
+	if (!FindDoor()) { return; }
+	Door.Repair();
+	bDoorMoving = true; // les battants reprennent leur place à la prochaine image
+}
+
 float UBSBossStage::RevealOf(const ABSBossBase* InBoss, float Fallback)
 {
 	const UWorld* W = InBoss ? InBoss->GetWorld() : nullptr;

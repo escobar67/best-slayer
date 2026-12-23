@@ -887,7 +887,7 @@ void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS
 	for (const FBSBladeView& View : Views)
 	{
 		// Voile d'énergie léger sur la vraie lame : l'acier seul se perd dans le décor sombre
-		const float Power = View.bEnergy ? 0.8f : (bRealBlade ? 0.35f : 1.f);
+		const float Power = View.bEnergy ? 0.4f : (bRealBlade ? 0.35f : 1.f);
 		BSVfxRecipes::FantassinBladeCross(Sim, Config, View.Location, BSVfxRecipes::FantassinBladeAxis(Config, View.Course),
 			BSVfxRecipes::FantassinBladeSpin(View.Id, NowS), 1.f, Power);
 		if (!View.bEnergy && Lit++ < 2) // le Moulinet-Lame en lance huit : deux suffisent à éclairer

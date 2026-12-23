@@ -467,7 +467,7 @@ void FBSMenuPause::OnAccept(const FBSMenuItem& Item)
 	}
 	else if (Is(TEXT("quit")))
 	{
-		Ask(FString(TEXT("Quitter le jeu ?")), FString(TEXT("La partie en cours sera perdue.")), T(TEXT("pause.quit_yes")), T(TEXT("pause.abandon_no")), {TEXT("quit"), FString()});
+		Ask(FString(TEXT("Quitter le jeu ?")), FString(Run.bTraining ? TEXT("L'entraînement s'arrête ici.") : TEXT("La partie en cours sera perdue.")), T(TEXT("pause.quit_yes")), T(TEXT("pause.abandon_no")), {TEXT("quit"), FString()});
 	}
 	else
 	{

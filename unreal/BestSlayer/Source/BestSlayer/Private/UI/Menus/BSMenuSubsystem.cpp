@@ -14,6 +14,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/BSGameMode.h"
+#include "Game/BSPlayerController.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Hero/BSHeroCharacter.h"
@@ -28,6 +29,8 @@
 #include "Misc/Parse.h"
 #include "Presentation/BSEndStage.h"
 #include "Stats/Stats.h"
+#include "Tutorial/BSPracticeRules.h"
+#include "Tutorial/BSTutorialStage.h"
 #include "UI/BSCombatHud.h"
 #include "UI/BSCombatHudWidget.h"
 #include "UI/BSOfferScreenWidget.h"
@@ -200,7 +203,8 @@ bool UBSMenuSubsystem::EnsureReady()
 		const bool bFiles = BSMenuDataLoader::LoadFiles(Files, Errors);
 		const UBSMatchFeed* Feed = LiveFeed();
 		const int32 FinalWave = Feed != nullptr && Feed->GetFinalWave() > 0 ? Feed->GetFinalWave() : 3;
-		const FBSMenuAvailability Open = IsFullGame() ? BSMenuCatalog::FullGame(BSArenaStage::Known()) : BSMenuCatalog::ShortRun(FinalWave);
+		FBSMenuAvailability Open = IsFullGame() ? BSMenuCatalog::FullGame(BSArenaStage::Known()) : BSMenuCatalog::ShortRun(FinalWave);
+		if (!BSPractice::Available(UE_BUILD_SHIPPING != 0)) { Open.HiddenEntries.AddUnique(TEXT("practice")); }
 		bCatalogOk = bFiles && BSMenuCatalog::Build(Files, Open, Catalog, Errors);
 		for (const FString& Error : Errors)
 		{
@@ -618,6 +622,7 @@ void UBSMenuSubsystem::GiveInputBack()
 			PC->SetInputMode(FInputModeGameOnly());
 		}
 		if (ABSMatchPlayerController* MatchPC = Cast<ABSMatchPlayerController>(PC)) { MatchPC->ResumeKeys(); }
+		else if (ABSPlayerController* ShortPC = Cast<ABSPlayerController>(PC)) { ShortPC->ResumeKeys(); }
 	}
 	if (bPausedByMenu)
 	{
@@ -708,6 +713,10 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 			Restart(false);
 			bShowLoading = false;
 		}
+	}
+	else if (Id == TEXT("tutorial") || Id == TEXT("practice"))
+	{
+		OpenTraining(Id == TEXT("practice"));
 	}
 	else if (Id == TEXT("resume") || Id == TEXT("close"))
 	{
@@ -840,6 +849,37 @@ void UBSMenuSubsystem::GoToHub()
 	BSMenuSubsystemDetail::Session().bFullGame = IsFullGame();
 	BSMenuSubsystemDetail::Session().bSkipHome = true;
 	Leave(BSMenuLoading::ForPlace(Catalog.Texts.Get(TEXT("menu.hub"))), UGameplayStatics::GetCurrentLevelName(World, true), FString(TEXT("game=/Script/BestSlayer.BSMenuHubGameMode")));
+}
+
+void UBSMenuSubsystem::OpenTraining(bool bPractice)
+{
+	BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
+	Session.bFullGame = true;
+	Session.bSkipHome = true; // ces modes portent leurs propres écrans : l'accueil ne s'ouvre pas par-dessus
+	const FString& Hero = Profile.Last.Hero;
+	FString Options = ABSTutorialGameMode::Address(Hero);
+	if (bPractice)
+	{
+		Options = FString(TEXT("game=/Script/BestSlayer.BSPracticeGameMode"));
+		if (!Hero.IsEmpty()) { Options += FString(TEXT("?BSHero=")) + Hero; }
+		if (!Profile.Last.Map.IsEmpty()) { Options += FString(TEXT("?BSMap=")) + Profile.Last.Map; }
+	}
+	Leave(BSMenuLoading::ForPlace(Catalog.Texts.Get(bPractice ? TEXT("menu.practice") : TEXT("menu.tutorial"))),
+		UGameplayStatics::GetCurrentLevelName(GetWorld(), true), Options);
+}
+
+void UBSMenuSubsystem::WantHome()
+{
+	BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
+	Session.bFullGame = true;
+	Session.bSkipHome = false;
+	Session.bOpenHome = true;
+}
+
+void UBSMenuSubsystem::ReturnHome()
+{
+	WantHome();
+	Leave(BSMenuLoading::ForPlace(TEXT("Best Slayer")), UGameplayStatics::GetCurrentLevelName(GetWorld(), true), BSMenuTravel::WaitingOptions());
 }
 
 void UBSMenuSubsystem::PlaySound(EBSMenuSound Sound)
@@ -1023,6 +1063,7 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 		{
 			PC->EnableInput(PC);
 			if (ABSMatchPlayerController* MatchPC = Cast<ABSMatchPlayerController>(PC)) { MatchPC->ResumeKeys(); }
+			else if (ABSPlayerController* ShortPC = Cast<ABSPlayerController>(PC)) { ShortPC->ResumeKeys(); }
 			// Un clic sur le voile a pu prendre le clavier et la manette au menu
 			if (Stack.Num() > 0 && Widget != nullptr) { Widget->SetKeyboardFocus(); }
 		}
