@@ -162,6 +162,23 @@ struct BESTSLAYER_API FBSNetBatch
  *   c couleur, x octets, p paramètre libre, P liste de paramètres libres (12 au plus), ( ) groupe répété (8 au plus).
  * Rien de ce qui arrive du réseau n'est un chemin d'asset : seulement des indices ou des noms de listes blanches.
  */
+/**
+ * À qui s'adresse une annonce « announced », sa taille et son son : quatrième texte de l'événement.
+ * « big » : tout le monde, en grand ; « small:3:item_gain » : le joueur 3 seulement, en petit, avec ce son.
+ */
+struct BESTSLAYER_API FBSNetWhisper
+{
+	/** 0 : toute l'équipe. */
+	int32 Slot = 0;
+	bool bBig = true;
+	/** Événement d'audio.json ; vide : aucun. */
+	FString Cue;
+	bool IsFor(int32 MySlot) const { return Slot == 0 || Slot == MySlot; }
+	FString ToText() const;
+	/** Texte inconnu : une grande annonce pour tous, sans son. */
+	static FBSNetWhisper From(const FString& Text);
+};
+
 namespace BSNetEvents
 {
 	constexpr int32 TextMax = 64;

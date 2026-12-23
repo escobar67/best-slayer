@@ -181,4 +181,26 @@ BS_TEST(FBSNetCardsTest, "BestSlayer.Net.CardsAndShop")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetResumeWhisperTest, "BestSlayer.Net.Resume.Whisper")
+{
+	const FBSNetWhisper All = FBSNetWhisper::From(FBSNetWhisper().ToText());
+	BS_TRUE("grande annonce pour tous", All.bBig && All.Slot == 0 && All.IsFor(1) && All.IsFor(4) && All.Cue.IsEmpty());
+	FBSNetWhisper One;
+	One.Slot = 3;
+	One.bBig = false;
+	One.Cue = FString(TEXT("item_gain"));
+	const FBSNetWhisper Back = FBSNetWhisper::From(One.ToText());
+	BS_TRUE("achat : au joueur 3, en petit, avec son son", !Back.bBig && Back.Slot == 3 && Back.Cue == One.Cue);
+	BS_TRUE("les autres ne le voient pas", Back.IsFor(3) && !Back.IsFor(2) && !Back.IsFor(1));
+	One.bBig = true;
+	One.Cue = FString();
+	BS_TRUE("réplique de boss à un seul", FBSNetWhisper::From(One.ToText()).bBig && !FBSNetWhisper::From(One.ToText()).IsFor(2));
+	// Texte abîmé : jamais de perte d'une annonce de partie
+	for (const TCHAR* Bad : { TEXT(""), TEXT("small"), TEXT("small:"), TEXT("small:x:"), TEXT("big:3"), TEXT("other") })
+	{
+		BS_TRUE("texte inconnu : pour tous", FBSNetWhisper::From(FString(Bad)).IsFor(2) && FBSNetWhisper::From(FString(Bad)).bBig);
+	}
+	BS_PASS;
+}
+
 #endif

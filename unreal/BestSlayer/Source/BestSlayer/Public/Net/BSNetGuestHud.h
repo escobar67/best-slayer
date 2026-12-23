@@ -121,6 +121,11 @@ private:
 	int32 PaintBossBar(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float& OutBottom) const;
 	int32 PaintStagger(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top) const;
 	int32 PaintBanners(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World, float Above) const;
+	/** Étal du Marchand Louche, ou invite d'interaction : ce que ce joueur a au contact. */
+	int32 PaintStall(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World) const;
+	int32 PaintPrompt(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World) const;
+	/** Petites nouvelles (achat, coffre, Faille), empilées au-dessus de la vie. */
+	int32 PaintNotes(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World) const;
 	int32 PaintHurt(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World) const;
 	int32 PaintDown(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World) const;
 	/** Bandeau centré qui s'efface sur les côtés. */

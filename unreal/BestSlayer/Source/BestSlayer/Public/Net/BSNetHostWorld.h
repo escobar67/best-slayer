@@ -96,12 +96,12 @@ public:
 	virtual FString ChooseOffer(int32 Slot, int32 OfferId, int32 Index) override;
 	virtual FString Reroll(int32 Slot, int32 OfferId) override;
 	virtual void RefreshOffer(int32 Slot, int32 OfferId) override;
-	virtual FBSNetShop ReadShop(int32 Slot) override { return FBSNetShop(); }
-	// Marchand, forge et [Interagir] : le directeur ne connaît encore qu'un joueur, les invités reçoivent ce motif
-	virtual FString BuyAtMerchant(int32 Slot, int32 Index) override { return FString(TEXT("host_only")); }
+	virtual FBSNetShop ReadShop(int32 Slot) override;
+	virtual FString BuyAtMerchant(int32 Slot, int32 Index) override;
+	/** La forge en partie n'a pas encore d'entrée pour un autre joueur que celui de ce poste : refus en clair. */
 	virtual FString BuyAtForge(int32 Slot, const FString& Action) override { return FString(TEXT("host_only")); }
-	virtual void SetScreenOpen(int32 Slot, bool bForge, bool bOpen) override {}
-	virtual FString PressInteract(int32 Slot) override { return FString(TEXT("host_only")); }
+	virtual void SetScreenOpen(int32 Slot, bool bForge, bool bOpen) override;
+	virtual FString PressInteract(int32 Slot) override;
 	virtual FString SendPvp(int32 Slot, const FString& Kind, const FString& Affix) override { return FString(TEXT("unknown")); }
 	virtual void ShowSignal(const FBSNetSignal& Signal) override;
 
@@ -133,9 +133,17 @@ private:
 		TArray<FString> Forms;
 		/** Un objet vient d'entrer : sa liste part au prochain relevé, après la réponse à son choix. */
 		bool bItemsDue = false;
+		/** Écrans ouverts chez lui : la pause d'équipe l'attend. */
+		bool bChoosing = false;
+		bool bAtForge = false;
+		/** Ce qu'il a au contact, tel qu'envoyé la dernière fois. */
+		FBSNetShop Shop;
+		/** Ses PV max de départ sont donnés au directeur (plancher des pactes). */
+		bool bSeated = false;
 		FDelegateHandle HitHandle;
 		FDelegateHandle FantassinHandle;
 		FDelegateHandle HurtHandle;
+		FDelegateHandle DodgeHandle;
 		// Gestes de l'hôte, reconnus à leurs effets
 		float SeenAttackAge = 1000.f;
 		float SeenSkillCd = 0.f;
@@ -208,6 +216,12 @@ private:
 	void HandleAlly(const FBSMatchEvent& Event);
 	void ReturnGuest(FSeat& Seat, const FVector& FeetCm, float ProtectionS, float HealthRatio);
 	void ScanOffers();
+	/** Étal et invite de chaque invité : renvoyés quand ils changent. */
+	void ScanShops(int64 Tick);
+	/** Emplacement du héros que cet acteur incarne, lui ou son tir ; 0 si ce n'en est pas un. */
+	int32 SlotOf(const AActor* Actor) const;
+	/** Annonce destinée aux invités : à un seul (To.Slot), ou à tous. */
+	void Whisper(const FBSNetWhisper& To, const FString& Title, const FString& Sub, const FLinearColor& Color, float LifeS);
 	void PublishMatch(int64 Tick);
 	/** Événement de création d'un objet ; faux s'il ne se réplique pas, ou pas encore (bLater). */
 	bool Describe(const FThing& Thing, int64 Tick, FBSNetEvent& Out, bool& bLater) const;
@@ -243,7 +257,10 @@ private:
 	FBSTransformations Forms;
 	/** Alliés relevés ou revenus, décidés par la partie. */
 	FDelegateHandle AllyHandle;
-	/** Dernière offre de boss du joueur 1 déjà donnée aux invités. */
+	FDelegateHandle SayHandle;
+	/** Répliques des boss sur les habitudes d'esquive des invités. */
+	FDelegateHandle HabitHandle;
+	/** Dernière offre de boss du joueur 1 vérifiée chez les invités. */
 	int32 SeenBossOffer = 0;
 	double SeenToastAt = -1.0;
 };

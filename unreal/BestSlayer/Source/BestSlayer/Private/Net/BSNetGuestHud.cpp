@@ -23,6 +23,7 @@
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchPlayerController.h"
 #include "Misc/Paths.h"
+#include "Net/BSNetGuestGameMode.h"
 #include "Net/BSNetGuestRunWidget.h"
 #include "Net/BSNetGuestWorld.h"
 #include "Net/BSNetReplicaActors.h"
@@ -70,14 +71,32 @@ namespace BSNetGuestHudImpl
 		}
 	}
 
+	/** Violet de la Faille, malédictions de l'étal : le rouge reste aux coups. */
+	const FLinearColor Curse = FLinearColor(FColor(190, 140, 255));
+
+	FLinearColor RarityColor(EBSRarity Rarity)
+	{
+		switch (Rarity)
+		{
+		case EBSRarity::Rare: return FLinearColor(FColor(61, 123, 255));
+		case EBSRarity::SuperRare: return FLinearColor(FColor(163, 91, 255));
+		case EBSRarity::Epique: return FLinearColor(FColor(255, 63, 164));
+		case EBSRarity::Legendaire: return FLinearColor(FColor(255, 201, 60));
+		case EBSRarity::Unique: return FLinearColor(FColor(244, 238, 255));
+		default: return BSHudPaint::Palette::Ivory;
+		}
+	}
+
 	/** Refus de l'hôte, en clair ; vide : rien à dire au joueur. */
 	FString RefusalText(const FString& Code)
 	{
 		if (Code == TEXT("maxed")) { return FString(TEXT("Tu en as déjà le maximum : choisis une autre carte")); }
 		if (Code == TEXT("no_rerolls")) { return FString(TEXT("Plus de relance")); }
 		if (Code == TEXT("stale")) { return FString(TEXT("Les cartes viennent de changer : choisis de nouveau")); }
+		if (Code == TEXT("stale_stall")) { return FString(TEXT("L'étal vient de changer")); }
+		if (Code == TEXT("match_over") || Code == TEXT("no_hero") || Code == TEXT("unknown_offer")) { return FString(); }
 		if (Code == TEXT("host_only")) { return FString(TEXT("Réservé à l'hôte pour l'instant")); }
-		return FString();
+		return BSMatchPlay::RefusalText(Code); // marchand, autel et portail : les mots de la partie seule
 	}
 }
 
@@ -914,10 +933,12 @@ int32 UBSNetGuestHudWidget::PaintBanners(const FGeometry& Geo, FSlateWindowEleme
 			Next = Top + (Under.IsEmpty() ? 128.f : 160.f) * S;
 		}
 	}
-	if (Now.Toasts.Num() > 0)
+	for (int32 I = Now.Toasts.Num() - 1; I >= 0; --I)
 	{
-		const FBSNetToast& T = Now.Toasts.Last();
+		const FBSNetToast& T = Now.Toasts[I];
+		if (T.bSmall) { continue; }
 		Ribbon(Geo, Out, Layer + 3, S, Next, T.Title, T.Sub, T.Color, ToastAlpha(T.AgeS, T.LifeS) * A, 1.f);
+		break; // une grande annonce à la fois, la plus récente
 	}
 	constexpr float RefusalS = 2.5f;
 	if (const FString Why = RefusalText(Now.Refusal); !Why.IsEmpty() && Now.RefusalAgeS < RefusalS)
@@ -926,6 +947,130 @@ int32 UBSNetGuestHudWidget::PaintBanners(const FGeometry& Geo, FSlateWindowEleme
 			WithAlpha(Palette::Ivory, ToastAlpha(Now.RefusalAgeS, RefusalS) * HudOpacity), 2.f * S);
 	}
 	return Layer + 6;
+}
+
+int32 UBSNetGuestHudWidget::PaintNotes(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World) const
+{
+	using namespace BSHudPaint;
+	using namespace BSNetGuestHudImpl;
+	const FSlateFontInfo F = Readable(BodyFont, 20.f, S, BasePx);
+	const TArray<FBSNetToast>& Toasts = World.GetBoard().Toasts;
+	const float X = Tuning.VitalsLeftPx * S;
+	float Y = Geo.GetLocalSize().Y + (Tuning.VitalsTopPx - 84.f) * S;
+	int32 Lines = 0;
+	for (int32 I = Toasts.Num() - 1; I >= 0 && Lines < 4; --I)
+	{
+		const FBSNetToast& T = Toasts[I];
+		if (!T.bSmall) { continue; }
+		const float A = ToastAlpha(T.AgeS, T.LifeS) * HudAlpha();
+		const FText Title = Say(T.Title);
+		Text(Out, Layer, Geo, FVector2f(X, Y), Title, F, WithAlpha(T.Color, A));
+		if (!T.Sub.IsEmpty())
+		{
+			Text(Out, Layer, Geo, FVector2f(X + Measure(Title, F).X + 14.f * S, Y), Say(T.Sub), F, WithAlpha(Palette::Ivory, 0.85f * A));
+		}
+		Y -= 30.f * S;
+		++Lines;
+	}
+	return Layer + 1;
+}
+
+int32 UBSNetGuestHudWidget::PaintStall(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World) const
+{
+	using namespace BSHudPaint;
+	using namespace BSNetGuestHudImpl;
+	// Même étal que la partie seule : une ligne par article, à droite, pour garder le héros et l'arène dégagés
+	const TArray<FBSNetShop::FItem>& Stock = World.GetBoard().Shop.Stock;
+	const float A = HudAlpha();
+	const FVector2f Screen(Geo.GetLocalSize());
+	const float W = 420.f * S;
+	const float Gap = 12.f * S;
+	const float H = 176.f * S;
+	const float X = Screen.X - W - 40.f * S;
+	const float HeadH = 98.f * S;
+	const float Total = HeadH + static_cast<float>(Stock.Num()) * (H + Gap);
+	float Y = FMath::Clamp(Screen.Y * 0.8f - Total, 72.f * S, FMath::Max(Screen.Y * 0.2f, 72.f * S));
+	const FSlateFontInfo LineF = Readable(BodyFont, 18.f, S, BasePx);
+	const FSlateFontInfo KeyF = Readable(NumberFont, 20.f, S, BasePx);
+	Gradient(Out, Layer, Geo, FVector2f(X - 40.f * S, Y - 10.f * S), FVector2f(W + 80.f * S, HeadH), true,
+		{{0.f, WithAlpha(Palette::Ink, 0.f)}, {0.15f, WithAlpha(Palette::Ink, 0.7f * A)}, {0.85f, WithAlpha(Palette::Ink, 0.7f * A)}, {1.f, WithAlpha(Palette::Ink, 0.f)}});
+	Text(Out, Layer + 2, Geo, FVector2f(X, Y - 6.f * S), Say(TEXT("Marchand Louche")), Readable(TitleFont, 30.f, S, BasePx), WithAlpha(Palette::Ivory, A));
+	const FBSNetShop::FItem* Front = Stock.FindByPredicate([](const FBSNetShop::FItem& E) { return !E.bSold; });
+	const FString Patter = Front ? FString(TEXT("« ")) + Front->Pitch + TEXT(" »") : FString(TEXT("« Plus rien à vendre. »"));
+	WrappedCentered(Out, Layer + 2, Geo, X + W * 0.5f, Y + 34.f * S, W, Patter, LineF, WithAlpha(Palette::TextDim, A), 1.1f, 2);
+	Y += HeadH;
+	const ABSNetGuestController* Buyer = Cast<ABSNetGuestController>(GetOwningPlayer());
+	const int32 Gold = World.GetMine().Wallet.Amount(TEXT("gold"));
+	for (int32 I = 0; I < Stock.Num(); ++I)
+	{
+		const FBSNetShop::FItem& E = Stock[I];
+		if (!World.GetBoard().ShopItems.IsValidIndex(I)) { break; }
+		const FBSItemDef& Item = World.GetBoard().ShopItems[I];
+		const int32 Short = E.Price - Gold;
+		const bool bCan = !E.bSold && Short <= 0;
+		const float Dim = E.bSold ? 0.4f : 1.f;
+		const FLinearColor Tone = WithAlpha(RarityColor(BSOfferMath::RarityFromId(Item.Rarity)), Dim * A);
+		Box(Out, Layer, Geo, FVector2f(X, Y), FVector2f(W, H), WithAlpha(Palette::Ink, 0.86f * A));
+		Box(Out, Layer + 1, Geo, FVector2f(X, Y), FVector2f(4.f * S, H), Tone);
+		Frame(Out, Layer + 1, Geo, FVector2f(X, Y), FVector2f(W, H), FMath::Max(1.f, S), WithAlpha(Palette::Steel, 0.3f * A));
+		const float Mid = X + W * 0.5f;
+		const float Room = W - 28.f * S;
+		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 8.f * S, Room, Item.Name, Readable(TitleFont, 25.f, S, BasePx), Tone, 1.1f, 1);
+		const bool bCursed = !E.Curse.IsEmpty();
+		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 42.f * S, Room, Item.Description, LineF, WithAlpha(Palette::Ivory, 0.9f * Dim * A), 1.1f, bCursed ? 2 : 3);
+		if (bCursed) { WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 96.f * S, Room, E.Curse, LineF, WithAlpha(Curse, Dim * A), 1.1f, 1); }
+		FString Price = TEXT("Vendu");
+		if (!E.bSold)
+		{
+			Price = FString::FromInt(E.Price) + TEXT(" or");
+			if (!bCan) { Price += FString(TEXT("  ·  il manque ")) + FString::FromInt(Short); }
+		}
+		Text(Out, Layer + 2, Geo, FVector2f(X + 16.f * S, Y + H - 34.f * S), Say(Price), KeyF, WithAlpha(bCan ? Palette::Gold : Palette::TextDim, Dim * A));
+		if (bCan)
+		{
+			const FText Key = Say(Buyer ? Buyer->KeyOfGuestBuy(I) : FString());
+			Text(Out, Layer + 2, Geo, FVector2f(X + W - 16.f * S - Measure(Key, KeyF).X, Y + H - 34.f * S), Key, KeyF, WithAlpha(Palette::Ivory, A));
+		}
+		Y += H + Gap;
+	}
+	return Layer + 3;
+}
+
+int32 UBSNetGuestHudWidget::PaintPrompt(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World) const
+{
+	using namespace BSHudPaint;
+	using namespace BSNetGuestHudImpl;
+	const FBSNetShop& Shop = World.GetBoard().Shop;
+	const UBSMatchHeroRig* Held = World.GetRig();
+	if (World.GetBoard().bEnded || (Held && Held->IsDead())) { return Layer; }
+	if (Shop.bOpen) { return PaintStall(Geo, Out, Layer, S, World); }
+	if (Shop.Prompt.IsEmpty()) { return Layer; }
+	const float A = HudAlpha();
+	const FVector2f Screen(Geo.GetLocalSize());
+	const float Cx = Screen.X * 0.5f;
+	const float Y = Screen.Y * 0.68f;
+	const FSlateFontInfo F = Readable(BodyFont, 22.f, S, BasePx);
+	const FText Words = Say(Shop.Prompt);
+	if (!Shop.bPromptActs)
+	{
+		TextCentered(Out, Layer, Geo, Cx, Y, Words, F, WithAlpha(Palette::TextDim, A), 2.f * S); // rien à presser : l'information seule
+		return Layer + 1;
+	}
+	const FSlateFontInfo KeyF = Readable(NumberFont, 20.f, S, BasePx);
+	const ABSNetGuestController* Player = Cast<ABSNetGuestController>(GetOwningPlayer());
+	const FText Key = Say(Player ? Player->KeyOfGuestInteract() : FString());
+	const FVector2f KeySize = Measure(Key, KeyF);
+	const FVector2f WordSize = Measure(Words, F);
+	const float Cap = KeySize.Y + 14.f * S;
+	const float CapW = FMath::Max(KeySize.X + 14.f * S, Cap);
+	const float Wide = CapW + 14.f * S + WordSize.X;
+	const float X = Cx - Wide * 0.5f;
+	Gradient(Out, Layer, Geo, FVector2f(X - 90.f * S, Y - 10.f * S), FVector2f(Wide + 180.f * S, Cap + 20.f * S), true,
+		{{0.f, WithAlpha(Palette::Ink, 0.f)}, {0.25f, WithAlpha(Palette::Ink, 0.75f * A)}, {0.75f, WithAlpha(Palette::Ink, 0.75f * A)}, {1.f, WithAlpha(Palette::Ink, 0.f)}});
+	Frame(Out, Layer + 1, Geo, FVector2f(X, Y), FVector2f(CapW, Cap), FMath::Max(1.5f * S, 1.f), WithAlpha(Palette::Ivory, A));
+	TextCentered(Out, Layer + 1, Geo, X + CapW * 0.5f, Y + (Cap - KeySize.Y) * 0.5f, Key, KeyF, WithAlpha(Palette::Ivory, A));
+	Text(Out, Layer + 1, Geo, FVector2f(X + CapW + 14.f * S, Y + (Cap - WordSize.Y) * 0.5f), Words, F, WithAlpha(Palette::Ivory, A));
+	return Layer + 2;
 }
 
 int32 UBSNetGuestHudWidget::PaintDown(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World) const
@@ -971,6 +1116,8 @@ int32 UBSNetGuestHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry&
 	Layer = PaintGauges(AllottedGeometry, OutDrawElements, Layer, Held && Held->IsDead());
 	float TopEnd = 0.f;
 	Layer = PaintTop(AllottedGeometry, OutDrawElements, Layer, Px, *World, TopEnd);
+	Layer = PaintNotes(AllottedGeometry, OutDrawElements, Layer, Px, *World);
+	Layer = PaintPrompt(AllottedGeometry, OutDrawElements, Layer, Px, *World);
 	Layer = PaintBanners(AllottedGeometry, OutDrawElements, Layer, Px, *World, TopEnd);
 	Layer = PaintHurt(AllottedGeometry, OutDrawElements, Layer, Px, *World);
 	return PaintDown(AllottedGeometry, OutDrawElements, Layer, Px, *World);

@@ -712,6 +712,13 @@ void FBSNetGuestWorld::TellOfferShown(bool bShown)
 	Session->Request(Tell);
 }
 
+void FBSNetGuestWorld::OnShop(const FBSNetShop& Shop)
+{
+	Board.Shop = Shop;
+	Board.ShopItems.Reset();
+	for (const FBSNetShop::FItem& Item : Shop.Stock) { Board.ShopItems.Add(ItemOf(Item.Card)); }
+}
+
 void FBSNetGuestWorld::AskBuy(int32 Index)
 {
 	if (!Session || !Board.Shop.bOpen || !Board.Shop.Stock.IsValidIndex(Index) || Board.Shop.Stock[Index].bSold)
@@ -756,8 +763,11 @@ void FBSNetGuestWorld::OnAnswer(const FBSNetAnswer& Answer)
 {
 	if (!Answer.IsOk())
 	{
-		Board.Refusal = Answer.Reason;
+		// « stale » au marchand : c'est l'étal qui a changé, pas ses cartes
+		const bool bStall = Answer.Kind == FBSNetRequest::EKind::MerchantBuy && Answer.Reason == TEXT("stale");
+		Board.Refusal = bStall ? FString(TEXT("stale_stall")) : Answer.Reason;
 		Board.RefusalAgeS = 0.f;
+		UBSAudioSubsystem::Cue(World.Get(), TEXT("ui.refuse"), FVector::ZeroVector, FString(), false, false);
 	}
 	if (Answer.Kind != FBSNetRequest::EKind::OfferChoice)
 	{
@@ -778,6 +788,23 @@ void FBSNetGuestWorld::AddToast(const FBSNetToast& Toast)
 {
 	Board.Toasts.Add(Toast);
 	if (Board.Toasts.Num() > BSNetGuestWorldImpl::MaxToasts) { Board.Toasts.RemoveAt(0); }
+}
+
+void FBSNetGuestWorld::PlayWhisper(const FString& Cue) const
+{
+	UWorld* W = World.Get();
+	if (!W || Cue.IsEmpty()) { return; }
+	if (Cue == TEXT("boss.vocal"))
+	{
+		// La voix du boss accompagne sa réplique
+		for (const FCopy& Copy : Copies)
+		{
+			const ABSBossBase* Boss = Cast<ABSBossBase>(Copy.Actor.Get());
+			if (Boss && !Boss->IsDead()) { UBSAudioSubsystem::Cue(W, Cue, Boss->GetActorLocation(), Boss->BossId.ToString(), true); return; }
+		}
+		return;
+	}
+	if (UBSAudioSubsystem* Audio = W->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayEvent(Cue, FVector::ZeroVector, false); }
 }
 
 void FBSNetGuestWorld::TakeCard(const FBSNetCard& Card, bool bQuiet)
@@ -840,7 +867,7 @@ void FBSNetGuestWorld::ShowEnd(bool bWon, const FString& Cause)
 	Board.bEnded = true;
 	Board.bWon = bWon;
 	Board.EndAgeS = 0.f;
-	Board.Shop = FBSNetShop();
+	OnShop(FBSNetShop());
 	Board.Offers.Reset();
 	++Board.OffersStamp;
 	Zones.Reset();
@@ -1421,6 +1448,13 @@ void FBSNetGuestWorld::MatchEvent(const FBSNetEvent& Event, bool bLive)
 		Toast.Sub = Event.TextAt(2);
 		if (Kind == TEXT("announced"))
 		{
+			const FBSNetWhisper To = FBSNetWhisper::From(Event.TextAt(4));
+			if (!To.IsFor(Setup.MySlot))
+			{
+				return;
+			}
+			Toast.bSmall = !To.bBig;
+			PlayWhisper(To.Cue);
 			Toast.Color = FLinearColor::FromSRGBColor(FColor::FromHex(Event.TextAt(3)));
 			Toast.LifeS = FMath::Clamp(Event.NumAt(5), 0.5f, 10.f);
 		}

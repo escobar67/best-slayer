@@ -38,6 +38,9 @@ public:
 	virtual void PlayerTick(float DeltaTime) override;
 	/** Le menu de cartes vient de rendre le jeu : une touche restée enfoncée attend son relâchement. */
 	void ResumeGuestKeys();
+	/** Touches affichées à l'étal (0, 1, 2) et sur l'invite, celles que le joueur a choisies. */
+	FString KeyOfGuestBuy(int32 Index) const;
+	FString KeyOfGuestInteract() const;
 
 protected:
 	virtual void BeginPlay() override;
@@ -67,6 +70,10 @@ private:
 	void OnGuestSkill(const FInputActionValue& Value);
 	void OnGuestUltimate(const FInputActionValue& Value);
 	void OnGuestInteract(const FInputActionValue& Value);
+	void OnGuestBuyFirst(const FInputActionValue& Value) { Buy(0); }
+	void OnGuestBuySecond(const FInputActionValue& Value) { Buy(1); }
+	void OnGuestBuyThird(const FInputActionValue& Value) { Buy(2); }
+	void Buy(int32 Index);
 
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> GuestMapping;
 	UPROPERTY(Transient) TObjectPtr<UBSInputBinder> GuestBinder;
@@ -79,6 +86,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> GuestSkill;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> GuestUltimate;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> GuestInteract;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> GuestBuyFirst;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> GuestBuySecond;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> GuestBuyThird;
 
 	TSharedPtr<FBSHeroKeyWatch> GuestKeys;
 	/** Appuis lus depuis la dernière trame. */

@@ -9,6 +9,26 @@ FBSNetValue FBSNetValue::Text(const FString& Value) { FBSNetValue O; O.Kind = TE
 FBSNetValue FBSNetValue::Color(const FLinearColor& Value) { FBSNetValue O; O.Kind = TEXT('c'); O.C = Value; return O; }
 FBSNetValue FBSNetValue::Data(const TArray<uint8>& Value) { FBSNetValue O; O.Kind = TEXT('x'); O.X = Value; return O; }
 
+FString FBSNetWhisper::ToText() const
+{
+	if (bBig && Slot == 0 && Cue.IsEmpty()) { return FString(TEXT("big")); }
+	return FString(bBig ? TEXT("big:") : TEXT("small:")) + FString::FromInt(FMath::Clamp(Slot, 0, 9)) + FString(TEXT(":")) + Cue;
+}
+
+FBSNetWhisper FBSNetWhisper::From(const FString& Text)
+{
+	FBSNetWhisper Out;
+	const bool bSmall = Text.StartsWith(FString(TEXT("small:")));
+	if (!bSmall && !Text.StartsWith(FString(TEXT("big:")))) { return Out; }
+	const int32 At = bSmall ? 6 : 4;
+	const TCHAR* Chars = *Text;
+	if (Text.Len() < At + 2 || Chars[At] < TEXT('0') || Chars[At] > TEXT('9') || Chars[At + 1] != TEXT(':')) { return Out; }
+	Out.bBig = !bSmall;
+	Out.Slot = static_cast<int32>(Chars[At] - TEXT('0'));
+	Out.Cue = Text.Mid(At + 2, Text.Len() - At - 2);
+	return Out;
+}
+
 namespace BSNetEvents
 {
 	const TArray<FString>& EntityKinds()

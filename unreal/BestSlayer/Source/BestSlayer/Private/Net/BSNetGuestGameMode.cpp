@@ -120,6 +120,9 @@ void ABSNetGuestController::BuildGuestInput()
 	GuestSkill = Action(this, TEXT("IA_GuestSkill"));
 	GuestUltimate = Action(this, TEXT("IA_GuestUltimate"));
 	GuestInteract = Action(this, TEXT("IA_GuestInteract"));
+	GuestBuyFirst = Action(this, TEXT("IA_GuestBuyFirst"));
+	GuestBuySecond = Action(this, TEXT("IA_GuestBuySecond"));
+	GuestBuyThird = Action(this, TEXT("IA_GuestBuyThird"));
 	Direction(GuestMapping, GuestMove, EKeys::W, true, false);
 	Direction(GuestMapping, GuestMove, EKeys::S, true, true);
 	Direction(GuestMapping, GuestMove, EKeys::D, false, false);
@@ -142,6 +145,19 @@ void ABSNetGuestController::BuildGuestInput()
 	GuestMapping->MapKey(GuestUltimate, EKeys::Gamepad_FaceButton_Top);
 	GuestMapping->MapKey(GuestInteract, EKeys::F);
 	GuestMapping->MapKey(GuestInteract, EKeys::Gamepad_FaceButton_Left);
+	// Étal : mêmes touches que la partie seule. En AZERTY, la rangée des chiffres écrit & é " et porte ces noms-là
+	GuestMapping->MapKey(GuestBuyFirst, EKeys::Ampersand);
+	GuestMapping->MapKey(GuestBuyFirst, EKeys::NumPadOne);
+	GuestMapping->MapKey(GuestBuyFirst, EKeys::One);
+	GuestMapping->MapKey(GuestBuyFirst, EKeys::Gamepad_DPad_Left);
+	GuestMapping->MapKey(GuestBuySecond, EKeys::E_AccentAigu);
+	GuestMapping->MapKey(GuestBuySecond, EKeys::NumPadTwo);
+	GuestMapping->MapKey(GuestBuySecond, EKeys::Two);
+	GuestMapping->MapKey(GuestBuySecond, EKeys::Gamepad_DPad_Up);
+	GuestMapping->MapKey(GuestBuyThird, EKeys::Quote);
+	GuestMapping->MapKey(GuestBuyThird, EKeys::NumPadThree);
+	GuestMapping->MapKey(GuestBuyThird, EKeys::Three);
+	GuestMapping->MapKey(GuestBuyThird, EKeys::Gamepad_DPad_Right);
 }
 
 void ABSNetGuestController::SetupInputComponent()
@@ -164,6 +180,9 @@ void ABSNetGuestController::SetupInputComponent()
 	Input->BindAction(GuestSkill, ETriggerEvent::Started, this, &ABSNetGuestController::OnGuestSkill);
 	Input->BindAction(GuestUltimate, ETriggerEvent::Started, this, &ABSNetGuestController::OnGuestUltimate);
 	Input->BindAction(GuestInteract, ETriggerEvent::Started, this, &ABSNetGuestController::OnGuestInteract);
+	Input->BindAction(GuestBuyFirst, ETriggerEvent::Started, this, &ABSNetGuestController::OnGuestBuyFirst);
+	Input->BindAction(GuestBuySecond, ETriggerEvent::Started, this, &ABSNetGuestController::OnGuestBuySecond);
+	Input->BindAction(GuestBuyThird, ETriggerEvent::Started, this, &ABSNetGuestController::OnGuestBuyThird);
 }
 
 void ABSNetGuestController::BeginPlay()
@@ -178,7 +197,7 @@ void ABSNetGuestController::BeginPlay()
 	GuestBinder = NewObject<UBSInputBinder>(this);
 	GuestBinder->Setup(this, GuestMapping, {{TEXT("move"), GuestMove}, {TEXT("look"), GuestStick}, {TEXT("jump"), GuestJump},
 		{TEXT("dash"), GuestDash}, {TEXT("attack"), GuestAttack}, {TEXT("skill"), GuestSkill},
-		{TEXT("ultimate"), GuestUltimate}, {TEXT("interact"), GuestInteract}}, {});
+		{TEXT("ultimate"), GuestUltimate}, {TEXT("interact"), GuestInteract}}, {GuestBuyFirst, GuestBuySecond, GuestBuyThird});
 	GuestKeys = FBSHeroKeyWatch::Start();
 	ReadLookOptions();
 }
@@ -333,5 +352,26 @@ void ABSNetGuestController::OnGuestUltimate(const FInputActionValue& Value) { Pr
 
 void ABSNetGuestController::OnGuestInteract(const FInputActionValue& Value)
 {
-	if (MayPlay()) { Pressed |= FBSNetInputFrame::Interact; }
+	if (!MayPlay()) { return; }
+	Pressed |= FBSNetInputFrame::Interact;
+	UBSNetSubsystem* Net = UBSNetSubsystem::Of(this);
+	if (FBSNetGuestWorld* Guest = Net ? Net->GetGuestWorld() : nullptr) { Guest->AskInteract(); } // autel, coffres et portail : l'hôte décide
+}
+
+void ABSNetGuestController::Buy(int32 Index)
+{
+	UBSNetSubsystem* Net = UBSNetSubsystem::Of(this);
+	FBSNetGuestWorld* Guest = Net ? Net->GetGuestWorld() : nullptr;
+	if (Guest && MayPlay()) { Guest->AskBuy(Index); }
+}
+
+FString ABSNetGuestController::KeyOfGuestBuy(int32 Index) const
+{
+	const UInputAction* const Buys[] = {GuestBuyFirst, GuestBuySecond, GuestBuyThird};
+	return GuestBinder && Index >= 0 && Index < 3 ? GuestBinder->LabelOf(Buys[Index], IsOnGamepad()) : FString();
+}
+
+FString ABSNetGuestController::KeyOfGuestInteract() const
+{
+	return GuestBinder ? GuestBinder->LabelOf(GuestInteract, IsOnGamepad()) : FString();
 }

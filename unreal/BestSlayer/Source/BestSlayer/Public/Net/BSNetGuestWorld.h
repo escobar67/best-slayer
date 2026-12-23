@@ -58,6 +58,8 @@ struct BESTSLAYER_API FBSNetToast
 	FLinearColor Color = FLinearColor::White;
 	float LifeS = 3.f;
 	float AgeS = 0.f;
+	/** Ligne discrète au-dessus de la vie (achat, coffre), sinon grande annonce au centre haut. */
+	bool bSmall = false;
 };
 
 /** État de partie à afficher chez l'invité ; tenu par FBSNetGuestWorld, lu par UBSNetGuestHudWidget. */
@@ -82,6 +84,8 @@ struct BESTSLAYER_API FBSNetGuestBoard
 	int32 OffersStamp = 0;
 	/** À portée de main : invite d'interaction et étal du Marchand. */
 	FBSNetShop Shop;
+	/** Objets de l'étal, noms et textes en clair, dans son ordre. */
+	TArray<FBSItemDef> ShopItems;
 	/** Dernier refus de l'hôte, à dire au joueur (code de FBSNetAnswer) ; vide sans refus. */
 	FString Refusal;
 	float RefusalAgeS = 1000.f;
@@ -175,7 +179,7 @@ public:
 	virtual void RestartPrediction() override;
 	virtual void OnSlotState(const FBSNetSlotState& State, int32 Groups) override;
 	virtual void OnOffer(const FBSNetOffer& Offer) override;
-	virtual void OnShop(const FBSNetShop& Shop) override { Board.Shop = Shop; }
+	virtual void OnShop(const FBSNetShop& Shop) override;
 	virtual void OnItems(const TArray<FBSNetCard>& Items, bool bFresh) override;
 	virtual void OnAnswer(const FBSNetAnswer& Answer) override;
 	virtual void OnMarks(const TArray<FBSNetMark>& Marks) override {}
@@ -246,6 +250,7 @@ private:
 	/** Pose l'objet sur les stats affichées ; renvoie les transformations qu'il achève, posées elles aussi. */
 	TArray<FBSTransformationDef> NoteItem(const FBSItemDef& Item);
 	void AddToast(const FBSNetToast& Toast);
+	void PlayWhisper(const FString& Cue) const;
 	void SyncMine();
 	void ResetMine();
 	void FollowReturn(ACharacter& Body);

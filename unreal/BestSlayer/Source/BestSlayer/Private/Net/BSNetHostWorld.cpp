@@ -3,6 +3,7 @@
 #include "Arena/BSArenaStage.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
+#include "Bosses/BSBossObserver.h"
 #include "Bosses/BSCrapaudEgg.h"
 #include "Bosses/BSRecycleurProps.h"
 #include "Combat/BSHittable.h"
@@ -17,6 +18,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Match/BSMatchAura.h"
 #include "Match/BSMatchDirector.h"
@@ -30,6 +32,8 @@
 #include "Net/BSNetTomb.h"
 #include "Progression/BSGroundPickup.h"
 #include "Progression/BSProgressionSubsystem.h"
+#include "UI/BSCombatHud.h"
+#include "UI/BSOfferScreenWidget.h"
 #include "Vfx/BSVfxTypes.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSWaveWorld.h"
@@ -49,6 +53,13 @@ namespace BSNetHostWorldImpl
 	/** Durée annoncée d'une orbe : l'hôte dit lui-même quand elle disparaît. */
 	constexpr double ShotLifeS = 30.0;
 	constexpr double WindupReadShare = 0.05;
+	/** Un étal ou une invite ne se relit que dix fois par seconde. */
+	constexpr int64 ShopEvery = 6;
+	/** Durées des petits messages et des répliques de boss, celles de l'écran de l'hôte (s). */
+	constexpr float SmallSayS = 2.8f;
+	constexpr float HabitSayS = 3.f;
+	/** Cuivre des répliques de boss (BSMatchDirector). */
+	const FLinearColor HabitColor = FLinearColor(FColor(200, 145, 90));
 
 	FBSNetEvent Create(EBSNetEvent Type) { return FBSNetEvent(Type).Int(0); }
 
@@ -172,6 +183,31 @@ bool FBSNetHostWorld::Attach(UWorld& InWorld, const FBSNetSetup& InSetup)
 	}
 	Found->ReadAllies = [this](FBSMatchWorldInput& Out) { ListGuests(Out); };
 	AllyHandle = Found->OnAllyEvent.AddLambda([this](const FBSMatchEvent& Event) { HandleAlly(Event); });
+	Found->RigOfAlly = [this](int32 Slot) -> UBSMatchHeroRig*
+	{
+		const FSeat* S = Slot != LocalSlot ? FindSeat(Slot) : nullptr;
+		return S ? S->Driver.GetRig() : nullptr;
+	};
+	Found->SlotOfAlly = [this](const AActor* Actor) { return SlotOf(Actor); };
+	SayHandle = Found->OnAllySay.AddLambda([this](int32 Slot, const FString& Title, const FString& Sub, const FLinearColor& Color, const FString& Cue)
+	{
+		FBSNetWhisper To;
+		To.Slot = Slot;
+		To.bBig = false;
+		To.Cue = Cue;
+		Whisper(To, Title, Sub, Color, BSNetHostWorldImpl::SmallSayS);
+	});
+	if (UBSBossObserver* Habits = UBSBossObserver::Of(Found))
+	{
+		HabitHandle = Habits->OnHabitAnnounced.AddLambda([this](int32 Slot, const FString& BossName, const FString& Line)
+		{
+			if (Slot == LocalSlot) { return; } // le directeur le dit lui-même
+			FBSNetWhisper To;
+			To.Slot = Slot;
+			To.Cue = FString(TEXT("boss.vocal"));
+			Whisper(To, BossName, Line, BSNetHostWorldImpl::HabitColor, BSNetHostWorldImpl::HabitSayS);
+		});
+	}
 
 	for (TActorIterator<AActor> It(&InWorld); It; ++It)
 	{
@@ -265,6 +301,16 @@ void FBSNetHostWorld::Subscribe(FSeat& Seat)
 	{
 		if (FSeat* S = FindSeat(Slot)) { S->HurtFrom = From; }
 	});
+	if (Slot != LocalSlot)
+	{
+		// Les boss apprennent aussi de ses esquives, comme de celles de l'hôte
+		if (UBSBossObserver* Habits = UBSBossObserver::Of(Seat.Body.Get())) { Habits->RegisterHero(Slot, Seat.Body.Get()); }
+		Seat.DodgeHandle = Rig->OnDodge.AddLambda([this, Slot](const FVector2D& Move)
+		{
+			UBSBossObserver* Habits = World.IsValid() ? World->GetSubsystem<UBSBossObserver>() : nullptr;
+			if (Habits && Director.IsValid() && !Director->IsOver()) { Habits->RecordDodge(Slot, Move); }
+		});
+	}
 	// Le volant ne relaie pas les coups du Fantassin : ils viennent de son combat
 	if (UBSHeroCombatComponent* Combat = Seat.Body.IsValid() ? Seat.Body->FindComponentByClass<UBSHeroCombatComponent>() : nullptr)
 	{
@@ -281,6 +327,7 @@ void FBSNetHostWorld::Unsubscribe(FSeat& Seat)
 	{
 		Rig->OnHit.Remove(Seat.HitHandle);
 		Rig->OnHurt.Remove(Seat.HurtHandle);
+		Rig->OnDodge.Remove(Seat.DodgeHandle);
 	}
 	if (UBSHeroCombatComponent* Combat = Seat.Body.IsValid() ? Seat.Body->FindComponentByClass<UBSHeroCombatComponent>() : nullptr)
 	{
@@ -300,10 +347,14 @@ void FBSNetHostWorld::Detach()
 	{
 		D->ReadAllies = nullptr;
 		D->OnAllyEvent.Remove(AllyHandle);
+		D->OnAllySay.Remove(SayHandle);
+		D->RigOfAlly = nullptr;
+		D->SlotOfAlly = nullptr;
 	}
 	UWorld* W = World.Get();
 	if (W)
 	{
+		if (UBSBossObserver* Habits = W->GetSubsystem<UBSBossObserver>()) { Habits->OnHabitAnnounced.Remove(HabitHandle); }
 		W->RemoveOnActorSpawnedHandler(SpawnHandle);
 		if (UBSProgressionSubsystem* P = W->GetSubsystem<UBSProgressionSubsystem>()) { P->OnItemTaken.Remove(ItemHandle); }
 	}
@@ -378,6 +429,7 @@ bool FBSNetHostWorld::Scan(int64 Tick)
 	ScanHeroes(Tick);
 	StepRescue();
 	ScanOffers();
+	ScanShops(Tick);
 	PublishMatch(Tick);
 	if (D->IsOver() && !D->IsBossFalling())
 	{
@@ -418,6 +470,20 @@ TArray<AActor*> FBSNetHostWorld::SignalObjects() const
 		if (T.Stone.IsValid()) { Out.Add(T.Stone.Get()); }
 	}
 	return Out;
+}
+
+int32 FBSNetHostWorld::SlotOf(const AActor* Actor) const
+{
+	if (!Actor) { return 0; }
+	const AActor* const Faces[] = {Actor, Actor->GetOwner(), Actor->GetInstigator()};
+	for (const AActor* Face : Faces)
+	{
+		for (const TUniquePtr<FSeat>& S : Seats)
+		{
+			if (Face && S->Body.Get() == Face) { return S->Slot; }
+		}
+	}
+	return 0;
 }
 
 ACharacter* FBSNetHostWorld::GetHeroOf(int32 Slot) const
@@ -860,6 +926,11 @@ void FBSNetHostWorld::ScanHeroes(int64 Tick)
 			const UBSProgressionSubsystem* P = Progress();
 			const FBSHeroStats* Stats = P && Tick % BSNetHostWorldImpl::RefreshEvery == 0 ? P->StatsOf(S->Slot) : nullptr;
 			if (Stats) { Mine->SyncStats(*Stats); }
+			if (!S->bSeated)
+			{
+				S->bSeated = true;
+				Director->NoteAllySeated(S->Slot, Mine->GetMaxHealth());
+			}
 		}
 	}
 }
@@ -948,7 +1019,13 @@ void FBSNetHostWorld::ListGuests(FBSMatchWorldInput& Out) const
 		H.Pos = BSWaveWorld::ToArena(Body->GetActorLocation(), D->GetActorLocation());
 		Out.Heroes.Add(H);
 		Out.Facings.Add(BSWaveWorld::ToArena(Body->GetActorForwardVector(), FVector::ZeroVector));
+		// La pause attend ceux qui choisissent ; un absent ou un héros à terre ne retient personne
+		if (H.bConnected && H.bAlive && (S->bChoosing || S->bAtForge)) { Out.bPlayersBusy = true; }
 	}
+	const APlayerController* Mine = World.IsValid() ? World->GetFirstPlayerController() : nullptr;
+	const ABSCombatHud* Screen = Mine ? Mine->GetHUD<ABSCombatHud>() : nullptr;
+	const UBSOfferScreenWidget* Cards = Screen ? Screen->GetOfferScreen() : nullptr;
+	if (Cards && Cards->IsOfferOpen()) { Out.bPlayersBusy = true; }
 }
 
 void FBSNetHostWorld::HandleAlly(const FBSMatchEvent& Event)
@@ -1037,7 +1114,8 @@ void FBSNetHostWorld::ScanOffers()
 	{
 		return;
 	}
-	// Récompenses de boss : le directeur ne les ouvre qu'au joueur 1, chaque invité reçoit la même
+	// Récompenses de boss : la partie en ouvre une à chaque joueur présent. Un joueur coupé à cet instant a contribué au
+	// combat : la sienne l'attend à son retour
 	for (const int32 Id : Run->Offers().Queue(LocalSlot))
 	{
 		const FBSLootOffer* Offer = Run->Offers().Find(Id);
@@ -1049,7 +1127,14 @@ void FBSNetHostWorld::ScanOffers()
 		const FString Rarity = Offer->MinRarity;
 		for (const TUniquePtr<FSeat>& S : Seats)
 		{
-			if (S->Slot != LocalSlot) { P->OpenReward(S->Slot, Rarity); }
+			if (S->Slot == LocalSlot) { continue; }
+			bool bServed = false;
+			for (const int32 Theirs : Run->Offers().Queue(S->Slot))
+			{
+				const FBSLootOffer* Held = Run->Offers().Find(Theirs);
+				bServed |= Held && Held->bBoss && !S->KnownOffers.Contains(Theirs);
+			}
+			if (!bServed) { P->OpenReward(S->Slot, Rarity); }
 		}
 	}
 	for (const TUniquePtr<FSeat>& S : Seats)
@@ -1064,12 +1149,76 @@ void FBSNetHostWorld::ScanOffers()
 			if (!S->KnownOffers.Contains(Id)) { Session->OfferChanged(S->Slot, Id); }
 		}
 		S->KnownOffers = Open;
+		if (Open.Num() == 0) { S->bChoosing = false; } // sa dernière carte est prise : son écran se ferme
 		if (S->bItemsDue)
 		{
 			S->bItemsDue = false;
 			Session->ItemsChanged(S->Slot);
 		}
 	}
+}
+
+void FBSNetHostWorld::ScanShops(int64 Tick)
+{
+	if (Tick % BSNetHostWorldImpl::ShopEvery != 0) { return; }
+	for (const TUniquePtr<FSeat>& S : Seats)
+	{
+		if (S->Slot == LocalSlot || S->bAbsent) { continue; }
+		FBSNetShop Now = ReadShop(S->Slot);
+		if (Now == S->Shop) { continue; }
+		S->Shop = MoveTemp(Now);
+		Session->ShopChanged(S->Slot);
+	}
+}
+
+FBSNetShop FBSNetHostWorld::ReadShop(int32 Slot)
+{
+	FBSNetShop Out;
+	const ABSMatchDirector* D = Director.Get();
+	if (!bAttached || !D) { return Out; }
+	Out.Prompt = D->PromptOf(Slot, Out.bPromptActs);
+	const FBSMerchantStall* Stall = D->StallOf(Slot);
+	if (!Stall) { return Out; }
+	Out.bOpen = true;
+	for (const FBSMerchantEntry& Entry : Stall->Entries)
+	{
+		if (Out.Stock.Num() >= FBSNetShop::StockMax) { break; }
+		FBSNetShop::FItem Item;
+		Item.Card = CardOf(Entry.Item);
+		Item.Price = Entry.Price;
+		Item.bSold = Entry.bSold;
+		Item.Curse = Entry.Curse;
+		Item.Pitch = Entry.Pitch;
+		Out.Stock.Add(Item);
+	}
+	return Out;
+}
+
+FString FBSNetHostWorld::BuyAtMerchant(int32 Slot, int32 Index)
+{
+	ABSMatchDirector* D = Director.Get();
+	return bAttached && D ? D->BuyAs(Slot, Index).Left(BSNetEvents::TextMax) : FString(TEXT("match_over"));
+}
+
+FString FBSNetHostWorld::PressInteract(int32 Slot)
+{
+	ABSMatchDirector* D = Director.Get();
+	return bAttached && D ? D->InteractAs(Slot).Left(BSNetEvents::TextMax) : FString(TEXT("match_over"));
+}
+
+void FBSNetHostWorld::SetScreenOpen(int32 Slot, bool bForge, bool bOpen)
+{
+	FSeat* S = Slot != LocalSlot ? FindSeat(Slot) : nullptr;
+	if (!S) { return; }
+	(bForge ? S->bAtForge : S->bChoosing) = bOpen;
+}
+
+void FBSNetHostWorld::Whisper(const FBSNetWhisper& To, const FString& Title, const FString& Sub, const FLinearColor& Color, float LifeS)
+{
+	FBSNetReplicator* R = bAttached && Session ? Session->World() : nullptr;
+	if (!R || Title.IsEmpty()) { return; }
+	R->Push(FBSNetEvent(EBSNetEvent::Match).Text(TEXT("announced")).Text(Title.Left(BSNetEvents::TextMax)).Text(Sub.Left(BSNetEvents::TextMax))
+		.Text(Color.ToFColorSRGB().ToHex()).Text(To.ToText()).Num(LifeS));
 }
 
 void FBSNetHostWorld::HandleItem(int32 Slot, const FBSItemDef& Item)
@@ -1153,10 +1302,9 @@ void FBSNetHostWorld::PublishMatch(int64 Tick)
 			continue;
 		}
 		Newest = FMath::Max(Newest, Toast.At);
-		if (Toast.bBig)
+		if (Toast.bBig && !Toast.bPersonal)
 		{
-			R.Push(FBSNetEvent(EBSNetEvent::Match).Text(TEXT("announced")).Text(Toast.Title.Left(BSNetEvents::TextMax)).Text(Toast.Sub.Left(BSNetEvents::TextMax))
-				.Text(Toast.Color.ToFColorSRGB().ToHex()).Text(TEXT("big")).Num(Toast.LifeS));
+			Whisper(FBSNetWhisper(), Toast.Title, Toast.Sub, Toast.Color, static_cast<float>(Toast.LifeS));
 		}
 	}
 	SeenToastAt = Newest;
@@ -1231,6 +1379,7 @@ void FBSNetHostWorld::SetAbsent(int32 Slot, bool bAbsent)
 		return;
 	}
 	S->bAbsent = bAbsent;
+	S->bChoosing = S->bAtForge = false; // il redira ce qu'il a d'ouvert en revenant
 	S->Last.Move = FVector2D(0.0, 0.0);
 	S->Last.Buttons = S->Last.Held = 0;
 	ACharacter* Body = S->Body.Get();
