@@ -26,10 +26,18 @@ namespace BSNetBossFxImpl
 	float Clamp01(float V) { return FMath::Clamp(V, 0.f, 1.f); }
 }
 
+FVector FBSNetZone::DirAfter(double Seconds) const
+{
+	const double A = static_cast<double>(Spin) * Seconds;
+	const double C = FMath::Cos(A);
+	const double S = FMath::Sin(A);
+	return FVector(Dir.X * C - Dir.Z * S, Dir.Y, Dir.X * S + Dir.Z * C);
+}
+
 FBSNetEvent FBSNetZone::ToEvent() const
 {
 	return FBSNetEvent(EBSNetEvent::Fx).Text(TEXT("disc")).Int(Boss).Int(Id).Int(Shape).Int(Seed).Vec(Center).Vec(Dir)
-		.Vec(FVector(SizeA, SizeB, 0.0)).Color(Color).Text(Attack).Num(Progress).Num(Rate);
+		.Vec(FVector(SizeA, SizeB, Spin)).Color(Color).Text(Attack).Num(Progress).Num(Rate);
 }
 
 bool FBSNetZone::FromEvent(const FBSNetEvent& Event, FBSNetZone& Out)
@@ -47,6 +55,7 @@ bool FBSNetZone::FromEvent(const FBSNetEvent& Event, FBSNetZone& Out)
 	const FVector Size = Event.VecAt(7);
 	Out.SizeA = static_cast<float>(Size.X);
 	Out.SizeB = static_cast<float>(Size.Y);
+	Out.Spin = FMath::Clamp(static_cast<float>(Size.Z), -20.f, 20.f);
 	Out.Color = Event.ColorAt(8);
 	Out.Attack = Event.TextAt(9);
 	Out.Progress = BSNetBossFxImpl::Clamp01(Event.NumAt(10));
@@ -123,7 +132,8 @@ void FBSNetZoneFeed::Scan(int64 Tick, const TArray<FBSNetZone>& Present, TArray<
 			? FMath::Max(Z.Progress - K->FirstProgress, 0.f) * 60.f / static_cast<float>(Tick - K->FirstTick) : 0.f;
 		const float Expected = BSNetBossFxImpl::Clamp01(K->Sent.Progress + K->Sent.Rate * static_cast<float>(Tick - K->SentTick) / 60.f);
 		const bool bFirstRate = !K->bRated && Rate > 0.f && Tick - K->FirstTick >= RateTicks;
-		const bool bMoved = (Z.Center - K->Sent.Center).Size() > MoveM || (Z.Dir - K->Sent.Dir).Size() > 0.03
+		const bool bMoved = (Z.Center - K->Sent.Center).Size() > MoveM || (Z.Dir - K->Sent.DirAfter(static_cast<double>(Tick - K->SentTick) / 60.0)).Size() > 0.03
+			|| FMath::Abs(Z.Spin - K->Sent.Spin) > 0.01f
 			|| FMath::Abs(Z.SizeA - K->Sent.SizeA) > 0.05f || FMath::Abs(Z.SizeB - K->Sent.SizeB) > 0.05f;
 		const bool bDrifts = K->bRated && FMath::Abs(Z.Progress - Expected) > ProgressSlack;
 		if ((!bFirstRate && !bMoved && !bDrifts) || Tick - K->SentTick < SendEvery)
@@ -167,8 +177,7 @@ bool FBSNetZoneBoard::Apply(const FBSNetEvent& Event)
 			return true;
 		}
 	}
-	// Un hôte sain n'en montre qu'une poignée : au-delà, l'invité se protège
-	if (Z.Shape != FBSNetZone::Removed && Zones.Num() < 64)
+	if (Z.Shape != FBSNetZone::Removed && Zones.Num() < Max)
 	{
 		Zones.Add(Z);
 	}
@@ -180,6 +189,7 @@ void FBSNetZoneBoard::Advance(float DeltaSeconds)
 	for (FBSNetZone& Z : Zones)
 	{
 		Z.Progress = BSNetBossFxImpl::Clamp01(Z.Progress + Z.Rate * DeltaSeconds);
+		Z.Dir = Z.DirAfter(DeltaSeconds);
 	}
 }
 

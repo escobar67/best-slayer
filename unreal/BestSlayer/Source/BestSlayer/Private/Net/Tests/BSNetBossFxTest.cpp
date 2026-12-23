@@ -137,7 +137,38 @@ BS_TEST(FBSNetBossFxGuardTest, "BestSlayer.Net.BossFxGuards")
 	{
 		Board.Apply(MakeZone(I, 0.f).ToEvent());
 	}
-	BS_EQ("nombre borné", Board.All().Num(), 64);
+	BS_EQ("nombre borné", Board.All().Num(), FBSNetZoneBoard::Max);
+	BS_PASS;
+}
+
+/** Une lune en orbite ne part qu'une fois : l'invité la fait tourner seul et reste d'accord avec l'hôte. */
+BS_TEST(FBSNetSpinTest, "BestSlayer.Net.BossSpin")
+{
+	using namespace BSNetBossFxTests;
+	FBSNetZoneFeed Feed;
+	FBSNetZoneBoard Board;
+	FBSNetZone Moon = MakeZone(7, 0.f);
+	Moon.Dir = FVector(0.0, 0.0, -1.0);
+	Moon.Spin = 1.2f;
+	const FVector Start = Moon.Dir;
+	int32 Sent = 0;
+	for (int64 Tick = 1; Tick <= 300; ++Tick)
+	{
+		FBSNetZone Now = Moon;
+		Now.Dir = Start;
+		Now.Dir = Now.DirAfter(static_cast<double>(Tick - 1) / 60.0);
+		TArray<FBSNetZone> Present;
+		Present.Add(Now);
+		TArray<FBSNetEvent> Events;
+		Feed.Scan(Tick, Present, Events);
+		TArray<FBSNetEvent> Got;
+		BS_TRUE("lune lisible", Travel(Events, Got));
+		if (Tick > 1) { Board.Advance(1.f / 60.f); }
+		for (const FBSNetEvent& E : Got) { Board.Apply(E); }
+		Sent += Got.Num();
+		BS_NEAR("même place", (Board.All()[0].Dir - Now.Dir).Size(), 0.0, 0.05);
+	}
+	BS_EQ("un seul envoi", Sent, 1);
 	BS_PASS;
 }
 

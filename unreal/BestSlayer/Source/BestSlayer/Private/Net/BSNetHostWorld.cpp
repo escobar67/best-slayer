@@ -21,6 +21,7 @@
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchMarker.h"
 #include "Match/BSMatchRun.h"
+#include "Net/BSNetBossDangers.h"
 #include "Net/BSNetReplicator.h"
 #include "Net/BSNetSpace.h"
 #include "Progression/BSGroundPickup.h"
@@ -509,22 +510,7 @@ void FBSNetHostWorld::ScanBosses(int64 Tick)
 			B.WindupS = FMath::Clamp(static_cast<float>(Tick - B.StateTick + 1) / 60.f / Boss->GetWindupAmount(), 0.f, 20.f);
 		}
 		R.SetBoss(B.Id, State, B.Attack.IsNone() ? FString() : B.Attack.ToString(), B.WindupS);
-		for (const FBSBossZone& Z : Boss->Zones)
-		{
-			FBSNetZone Out;
-			Out.Boss = B.Id;
-			Out.Id = Z.Id;
-			Out.Shape = static_cast<int32>(Z.Shape);
-			Out.Seed = Z.EdgeSeed;
-			Out.Center = BSNetSpace::ToNet(Z.Center);
-			Out.Dir = BSNetSpace::DirToNet(Z.Direction);
-			Out.SizeA = static_cast<float>(Z.SizeA / BSNetSpace::CmPerM);
-			Out.SizeB = static_cast<float>(Z.SizeB / BSNetSpace::CmPerM);
-			Out.Color = Z.Color;
-			Out.Attack = Z.Attack.IsNone() ? FString() : Z.Attack.ToString();
-			Out.Progress = Z.Progress;
-			Present.Add(Out);
-		}
+		BSNetBossDangers::Gather(*Boss, B.Id, Present);
 	}
 	TArray<FBSNetEvent> Changes;
 	Zones.Scan(Tick, Present, Changes);
@@ -1068,6 +1054,12 @@ void FBSNetHostWorld::SetAbsent(int32 Slot, bool bAbsent)
 		return;
 	}
 	S->bAbsent = bAbsent;
+	if (!bAbsent)
+	{
+		// De retour, il reçoit une image du monde : elle ne porte ni les zones ni les ondes en cours, qui repartent
+		Zones.Reset();
+		ShownWaves.Reset();
+	}
 	S->Last.Move = FVector2D(0.0, 0.0);
 	S->Last.Buttons = S->Last.Held = 0;
 	ACharacter* Body = S->Body.Get();

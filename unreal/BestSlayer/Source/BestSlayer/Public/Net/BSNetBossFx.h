@@ -25,7 +25,11 @@ struct BESTSLAYER_API FBSNetZone
 	/** Remplissage (0 à 1) et sa vitesse (par seconde) : l'invité le fait avancer seul entre deux envois. */
 	float Progress = 0.f;
 	float Rate = 0.f;
+	/** Dir tourne autour de la verticale (rad/s, sens du lacet d'Unreal) : les lunes de l'Astrarique, sans rien renvoyer. */
+	float Spin = 0.f;
 
+	/** Dir après Seconds de rotation. */
+	FVector DirAfter(double Seconds) const;
 	FBSNetEvent ToEvent() const;
 	/** Faux si l'événement n'est pas une zone de boss bien formée. */
 	static bool FromEvent(const FBSNetEvent& Event, FBSNetZone& Out);
@@ -89,6 +93,8 @@ public:
 	/** Le boss a disparu : ses zones aussi. */
 	void Forget(int32 Boss);
 	void Reset() { Zones.Reset(); }
+	/** Au-delà, un hôte malveillant ne remplit plus l'écran ni la mémoire. */
+	static constexpr int32 Max = 96;
 	const TArray<FBSNetZone>& All() const { return Zones; }
 
 private:
