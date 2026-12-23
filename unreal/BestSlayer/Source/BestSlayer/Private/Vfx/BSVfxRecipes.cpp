@@ -1006,6 +1006,21 @@ namespace BSVfxRecipes
 		Light(Sim, Hand, R.Body, S.N(bFull ? TEXT("full_light") : TEXT("ready_light")), S.N(TEXT("light_range")) * CmPerM, S.N(TEXT("light_life_s")));
 	}
 
+	void SevereChargeLaunch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Facing, float Ratio, int32 Shards, const FVector& To)
+	{
+		const FBSVfxSheet& S = Cfg.SevereCharge;
+		const float K = FMath::Clamp(Ratio, 0.f, 1.f);
+		const FVector F = Flat(Facing);
+		const FVector Side(-F.Y, F.X, 0.0);
+		const int32 N = FMath::Clamp(Shards, 1, 9);
+		for (int32 I = 0; I < N; ++I)
+		{
+			const float A = ChargeAngle(S, K, I, N);
+			const FVector From = Hand + (UpZ * FMath::Cos(A) + Side * FMath::Sin(A)) * (ChargePart(S, TEXT("shard_reach"), K) * CmPerM);
+			Spear(Sim, Cfg.SevereRamp, From, (To - From).GetSafeNormal(), static_cast<float>((To - From).Size()), S.N(TEXT("launch_width")), S.N(TEXT("launch_life_s")), S.N(TEXT("launch_energy")));
+		}
+	}
+
 	void SevereChargeCancel(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand)
 	{
 		const FBSVfxSheet& S = Cfg.SevereCharge;

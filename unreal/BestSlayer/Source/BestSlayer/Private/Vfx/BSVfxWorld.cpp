@@ -20,6 +20,7 @@
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Presentation/BSModelPresenter.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
 #include "Vfx/BSVfxRecipes.h"
@@ -173,7 +174,7 @@ void ABSVfxWorld::BeginPlay()
 	Sim.Budget = Config.Budget;
 	Sim.FlashGate = &FlashGate;
 
-	Dress(GlowMesh, BSVfxActor::GlowPath, BSVfxActor::GlowFallback);
+	bFireShown = Dress(GlowMesh, BSVfxActor::GlowPath, BSVfxActor::GlowFallback) != nullptr;
 	Dress(DustMesh, BSVfxActor::DustPath, nullptr);
 	Dress(SolidMesh, BSVfxActor::SolidPath, nullptr);
 
@@ -681,6 +682,8 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 		BSVfxRecipes::SevereBoltHit(Sim, Config, At);
 		break;
 	case EBSSevereEventKind::FanRelease:
+		BSVfxRecipes::SevereChargeLaunch(Sim, Config, SevereHand(), HeroFacing(), Event.Strength, Event.Count,
+			HeroFeet() + FVector(0, 0, 105) + BSVfxMath::Flat(Event.Direction) * (Config.SevereCharge.N(TEXT("launch_ahead")) * BSVfxActor::CmPerMeter));
 		BSVfxRecipes::SevereFan(Sim, Config, HeroFeet() + FVector(0, 0, 105), Event.Direction, Event.Strength, Event.Count);
 		break;
 	case EBSSevereEventKind::DashStart:
@@ -905,10 +908,16 @@ void ABSVfxWorld::FeedHero(float Dt)
 	{
 		TArray<FBSSevereCrescentView> Views;
 		Kit->GetCrescents(Views);
+		const UBSModelPresenter* Model = Kit->GetOwner()->FindComponentByClass<UBSModelPresenter>();
+		const bool bRealShards = Model && Model->ShowsKitProps();
 		for (int32 I = 0; I < Views.Num(); ++I)
 		{
 			const FBSSevereCrescentView& V = Views[I];
 			const bool bFlying = V.Phase != EBSSevereCrescentPhase::Orbit && V.Phase != EBSSevereCrescentPhase::Charging;
+			if (V.Phase == EBSSevereCrescentPhase::Orbit && bRealShards)
+			{
+				continue; // au repos, l'obsidienne est nue (severe_crescents.gd) : son feu se confondrait avec la charge
+			}
 			const FVector Heading = V.Heading.IsNearlyZero() ? HeroFacing() : V.Heading;
 			BSVfxRecipes::SevereCrescent(Sim, Config, BSVfxActor::CrescentKey + I, V.Location, Heading, V.Size, bFlying, V.bBurning, NowS);
 		}

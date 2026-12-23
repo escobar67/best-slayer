@@ -81,6 +81,8 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void SevereChargeHold(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Facing, float Ratio, int32 Shards, float TimeS, float FullAgeS);
 	/** Instant où la charge devient prête (bFull faux) ou pleine. */
 	BESTSLAYER_API void SevereChargeMark(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, bool bFull);
+	/** Départ de l'Éventail : les éclats quittent la main (To = devant elle, d'où partent les projectiles). */
+	BESTSLAYER_API void SevereChargeLaunch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Facing, float Ratio, int32 Shards, const FVector& To);
 	/** Charge abandonnée : les éclats retombent en braises. */
 	BESTSLAYER_API void SevereChargeCancel(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand);
 	BESTSLAYER_API void SevereCrown(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing, float Seconds);

@@ -4918,8 +4918,10 @@
 
 - H02, H04 : `UBSMatchBody::DrawKit` (partie Sévère seulement) ne dessine plus les cônes du Sceau, les sphères des éclats ni celles des croissants quand le monde d'effets est là. Sans lui, ces formes reviennent.
 - H03 : charge de l'Éventail visible. Début : braises dans la main (cadence et nombre de Godot). Prête : autant d'éclats de feu que l'Éventail en lancera (`FanShards`), serrés au-dessus de la main. Pleine : éventail ouvert qui bat, grande flamme, éclat. Annulée : retombée de braises. Réglages : `Data/vfx.json > severe_charge`.
-- Écart avec Godot : l'éventail d'éclats est un ajout (Godot n'a que braises et flamme) ; la grande flamme part de la main, pas de 60 cm plus bas ; la main est à droite du corps, sinon il la cache.
+- Écart avec Godot : l'éventail d'éclats est un ajout (Godot n'a que braises et flamme) ; la grande flamme part de la main, pas de 60 cm plus bas ; la main est à gauche du corps, côté opposé au viseur (caméra décalée à droite).
 - Commun : `FBSVfxSim::Hold(FBSVfxTongue)`, flamme tenue une image, qui suit un point mobile.
-- Preuve : `production/qa/evidence/unreal-severe-charge-2026-12-22/` (aperçu logiciel, PAS une capture Unreal ; colonnes : début, prête, vient d'être pleine, pleine tenue ; lignes : 2 et 5 éclats). Refaire : `bash unreal/tools/vfx-preview/preview.sh <dossier> severe_charge 2`.
+- Preuve : `production/qa/evidence/unreal-severe-charge-2026-12-22/` (aperçu logiciel, PAS une capture Unreal ; colonnes : début, prête, vient d'être pleine, pleine tenue ; lignes : 2 éclats, départ de la salve, 5 éclats ; caméra de jeu, ennemi à 6 m). Refaire : `bash unreal/tools/vfx-preview/preview.sh <dossier> severe_charge 3`.
 - Relecture par un agent neuf : 8/10 (H02 9,5 ; H03 7,5 ; H04 8,5). Ses défauts moyens sont corrigés ensuite, pas renotés.
 - ATTEND LE PC : compilation MSVC ; place réelle de la main dans la pose d'incantation ; bloom, viseur et foule ; captures des trois critères.
+- Suite du 23/12 (H18 à H22) : croissants au repos sans feu quand le vrai éclat est affiché ; éventail loin du viseur ; au départ, les éclats filent de la main vers l'avant ; formes provisoires gardées si le matériau lumineux manque (`ABSVfxWorld::ShowsFire`) ; charge perdue sans salve quand la partie finit ou que les cartes s'ouvrent (`UBSMatchHeroRig::AbandonCharge`). Relecture neuve : 7,5/10, remarques sur Sévère corrigées ensuite sauf une : le feu d'un croissant s'éteint net à son retour en orbite.
+- Même défaut, PAS corrigé ici : clic tenu en fin de partie, Demain-9 et Brèche lancent encore leur coup chargé.
