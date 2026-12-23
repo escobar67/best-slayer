@@ -49,7 +49,9 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 |---|---|---|
 | Radôme, `8829cbf3` (PR 508) | **6,5** | R14, R15, R16 tenus, relus par ce fil |
 | Demain-9, `39f5b1b3` | **7** | H41 à H45 tenus, relus par ce fil ; maximum sans Unreal |
-| Caméra et commandes, `bfc5dc1a` (PR 506) | **6** | 8 corrections prêtes à brancher ; C14, H39 rouverts ; ne pas suivre la liste de branchement de la PR telle quelle (C26) |
+| Caméra et commandes, `bfc5dc1a` (PR 506) | **6** | 8 corrections prêtes à brancher ; C14, H39 rouverts, liste de branchement dangereuse (C26) |
+| Caméra et commandes, reprise `a3a6774f` | **6,5** | C14, C26, C29 tenus, relus par ce fil ; rien n'est encore branché en jeu |
+| Sévère, `dede0d77` (PR 511) | **7** | H37, H38, H40 tenus, relus par ce fil ; maximum sans Unreal |
 | HUD de combat et de partie, `27d5b90f` (PR 507) | **6,5** | E01, E10, E12, H05, H09, H14 tenus |
 | Écran des cartes, `27d5b90f` | **7** | U05, U06, U07, U19 tenus ; maximum sans Unreal |
 | Pause et fiche, `27d5b90f` | **6** | U09, U20 tenus ; U21 rouvert |
@@ -128,7 +130,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V03](unreal-aaa-2026-12-22/6-effets.md) | La lumière turquoise du coup noie le sol et les corps | Effets | certain |  | ouvert |
 | [C09](unreal-aaa-2026-12-22/2-combat.md) | Aucune aide à la visée à la manette | Héros (caméra, entrées) | certain |  | prêt dans le code, attend le branchement (bfc5dc1a) |
 | [C17](unreal-aaa-2026-12-22/2-combat.md) | Cape rigide | Héros (caméra, entrées) | certain |  | partiel, cape rigide (bfc5dc1a) |
-| [C26](unreal-aaa-2026-12-23-tour5/2-camera.md) | Héros immobile si la liste de branchement est suivie à la lettre | Héros (caméra, entrées) | certain |  | ouvert |
+| [C26](unreal-aaa-2026-12-23-tour5/2-camera.md) | Héros immobile si la liste de branchement est suivie à la lettre | Héros (caméra, entrées) | certain |  | prêt dans le code, attend le branchement (a3a6774f) |
 | [E04](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Projection contre le décor absente | Vagues (règle), Effets (rendu) | certain |  | ouvert |
 | [E11](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Pas de liseré d'Élite | Effets | certain |  | ouvert |
 | [E16](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Pas de forge d'arme en partie | Hub et forge | certain | oui | ouvert |
@@ -204,9 +206,9 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C21](unreal-aaa-2026-12-23-tour3/2-fantassin.md) | Lancer la lame en courant ne tourne pas le corps vers le viseur | Intégration | certain |  | ouvert |
 | [C22](unreal-aaa-2026-12-23-tour3/2-fantassin.md) | Fumée d'Emprise bleu foudre au lieu de bleu-vert | Intégration | certain |  | ouvert |
 | [C24](unreal-aaa-2026-12-23-tour3/2-fantassin.md) | Geste de douleur coupé quand le héros est touché en chargeant | Intégration | certain |  | ouvert |
-| [C27](unreal-aaa-2026-12-23-tour5/2-camera.md) | La touche tenue sur « Reprendre » agit en jeu | Héros (caméra, entrées) | certain |  | ouvert |
-| [C28](unreal-aaa-2026-12-23-tour5/2-camera.md) | Ruée, compétence et ultime hors du verrou de touche | Héros (caméra, entrées) | certain |  | ouvert |
-| [C29](unreal-aaa-2026-12-23-tour5/2-camera.md) | Attaque bloquée après une perte de focus | Héros (caméra, entrées) | certain |  | ouvert |
+| [C27](unreal-aaa-2026-12-23-tour5/2-camera.md) | La touche tenue sur « Reprendre » agit en jeu | Intégration | certain |  | règle prête, à poser au branchement (a3a6774f) |
+| [C28](unreal-aaa-2026-12-23-tour5/2-camera.md) | Ruée, compétence et ultime hors du verrou de touche | Intégration | certain |  | règle prête, à poser au branchement (a3a6774f) |
+| [C29](unreal-aaa-2026-12-23-tour5/2-camera.md) | Attaque bloquée après une perte de focus | Héros (caméra, entrées) | certain |  | prêt dans le code, attend le branchement (a3a6774f) |
 | [C30](unreal-aaa-2026-12-23-tour5/2-camera.md) | Aucun réglage d'aide à la visée | Sauvegarde et réglages | certain |  | ouvert |
 | [C31](unreal-aaa-2026-12-23-tour5/2-camera.md) | Arrivées des héros sans effets | Effets | certain |  | ouvert |
 | [C32](unreal-aaa-2026-12-23-tour5/2-camera.md) | Croissants de Sévère détachés du corps pendant sa descente | Intégration | probable |  | ouvert |
@@ -218,9 +220,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [H07](unreal-aaa-2026-12-22/3-heros.md) | Arrivée, mort et relève non mises en scène | Héros (caméra, entrées) | certain |  | prêt dans le code, attend le branchement (bfc5dc1a) |
 | [H12](unreal-aaa-2026-12-22/3-heros.md) | Arrivée, mort et relève non mises en scène | Héros (caméra, entrées) | certain |  | prêt dans le code, attend le branchement (bfc5dc1a) |
 | [H16](unreal-aaa-2026-12-22/3-heros.md) | Arrivée, mort et relève non mises en scène | Héros (caméra, entrées) | certain |  | prêt dans le code, attend le branchement (bfc5dc1a) |
-| [H37](unreal-aaa-2026-12-23-tour4/1-severe.md) | À la victoire, lames, Éventail et Sceau déjà partis touchent encore les ennemis figés | Sévère | certain |  | ouvert |
-| [H38](unreal-aaa-2026-12-23-tour4/1-severe.md) | À l'entraînement, l'Estoc part encore après la pause | Sévère | certain |  | ouvert |
-| [H39](unreal-aaa-2026-12-23-tour4/1-severe.md) | Manette : attaque gardée pendant la pause, un coup part à la reprise | Héros (caméra, entrées) | probable |  | **rouvert** (bfc5dc1a) |
+| [H39](unreal-aaa-2026-12-23-tour4/1-severe.md) | Manette : attaque gardée pendant la pause, un coup part à la reprise | Intégration | probable |  | règle prête, à poser au branchement (a3a6774f) |
 | [R06](unreal-aaa-2026-12-22/1-rendu.md) | Grain en blocs | Fonderie | certain |  | ouvert |
 | [R09](unreal-aaa-2026-12-22/1-rendu.md) | Cylindres creux et à facettes | Fonderie | certain |  | ouvert |
 | [R10](unreal-aaa-2026-12-22/1-rendu.md) | Sol uniforme | Fonderie | certain |  | ouvert |
@@ -272,6 +272,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [H29](unreal-aaa-2026-12-23-tour3/3-demain9.md) | Percée ratée et percée réussie finissent par la même étoile | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (300ccf4a) |
 | [H30](unreal-aaa-2026-12-23-tour3/3-demain9.md) | Lance et étoile de la percée loin de l'axe du coup de pied | Demain-9 | certain | oui | revérifié dans le code, à voir en jeu (300ccf4a) |
 | [H33](unreal-aaa-2026-12-23-tour3/6-breche.md) | L'onde du Bond, sans dégâts, se voit plus qu'un vrai coup | Brèche | certain | oui | revérifié dans le code, à voir en jeu (64ae101c) |
+| [H37](unreal-aaa-2026-12-23-tour4/1-severe.md) | À la victoire, lames, Éventail et Sceau déjà partis touchent encore les ennemis figés | Sévère | certain |  | revérifié dans le code, à voir en jeu (dede0d77) |
+| [H38](unreal-aaa-2026-12-23-tour4/1-severe.md) | À l'entraînement, l'Estoc part encore après la pause | Sévère | certain |  | revérifié dans le code, à voir en jeu (dede0d77) |
 | [H41](unreal-aaa-2026-12-23-tour4/2-demain9.md) | Sur les grands boss, l'étoile éclate loin au-dessus du pied qui frappe | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (39f5b1b3) |
 | [H42](unreal-aaa-2026-12-23-tour4/2-demain9.md) | L'impact commun s'ajoute à l'étoile de la percée : trop de blanc | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (39f5b1b3) |
 | [H43](unreal-aaa-2026-12-23-tour4/2-demain9.md) | Vue de dos, l'héroïne cache l'étoile qui dit « touché » | Demain-9 | probable |  | revérifié dans le code, à voir en jeu (39f5b1b3) |
@@ -296,14 +298,13 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
 | [C08](unreal-aaa-2026-12-22/2-combat.md) | Renvoi d'orbe plus exigeant | Intégration | certain |  | ouvert |
-| [C14](unreal-aaa-2026-12-22/2-combat.md) | L'image peut entrer dans un mur pendant une secousse | Héros (caméra, entrées) | probable |  | **rouvert** (bfc5dc1a) |
+| [C14](unreal-aaa-2026-12-22/2-combat.md) | L'image peut entrer dans un mur pendant une secousse | Héros (caméra, entrées) | probable |  | prêt dans le code, attend le branchement (a3a6774f) |
 | [C15](unreal-aaa-2026-12-22/2-combat.md) | Saut de caméra à la relève | Héros (caméra, entrées) | probable |  | prêt dans le code, attend le branchement (bfc5dc1a) |
 | [C23](unreal-aaa-2026-12-23-tour3/2-fantassin.md) | La charge de l'Estoc ne se voit pas pendant 0,3 s | Intégration | certain |  | ouvert |
 | [C25](unreal-aaa-2026-12-23-tour3/2-fantassin.md) | Boss figé sur la fin de son cri d'entrée | Intégration | probable |  | ouvert |
-| [C33](unreal-aaa-2026-12-23-tour5/2-camera.md) | Victoire pendant une relève : poses superposées | Héros (caméra, entrées) | certain |  | ouvert |
-| [C34](unreal-aaa-2026-12-23-tour5/2-camera.md) | Le boss lit mal le sens des esquives | Héros (caméra, entrées) | certain |  | ouvert |
+| [C33](unreal-aaa-2026-12-23-tour5/2-camera.md) | Victoire pendant une relève : poses superposées | Intégration | certain |  | ouvert |
+| [C34](unreal-aaa-2026-12-23-tour5/2-camera.md) | Le boss lit mal le sens des esquives | Intégration | certain |  | ouvert |
 | [E23](unreal-aaa-2026-12-23-tour3/5-partie.md) | Partie courte : Rejouer sans voile | Intégration | certain |  | ouvert |
-| [H40](unreal-aaa-2026-12-23-tour4/1-severe.md) | Aucun geste de la main ne lance l'Éventail | Sévère | certain |  | ouvert |
 | [R12](unreal-aaa-2026-12-22/1-rendu.md) | Lointain et piliers simplifiés | Fonderie | certain |  | ouvert |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
 | [R34](unreal-aaa-2026-12-23-tour5/1-radome.md) | Traînée blanc-violet de la flaque du Radôme | Radôme | probable |  | ouvert |
@@ -327,6 +328,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [H32](unreal-aaa-2026-12-23-tour3/3-demain9.md) | L'écho de l'Élan ne suit pas la nouvelle lance | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (300ccf4a) |
 | [H34](unreal-aaa-2026-12-23-tour3/6-breche.md) | Rien ne montre que la charge de Brèche est prête | Brèche | certain |  | revérifié dans le code, à voir en jeu (64ae101c) |
 | [H36](unreal-aaa-2026-12-23-tour3/6-breche.md) | Planches de Brèche non prises depuis la caméra de jeu | Brèche | certain |  | revérifié, planches regardées (64ae101c) |
+| [H40](unreal-aaa-2026-12-23-tour4/1-severe.md) | Aucun geste de la main ne lance l'Éventail | Sévère | certain |  | revérifié dans le code, à voir en jeu (dede0d77) |
 | [H44](unreal-aaa-2026-12-23-tour4/2-demain9.md) | Éclats de l'écho au bout du trajet, pas sur la cible | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (39f5b1b3) |
 | [H45](unreal-aaa-2026-12-23-tour4/2-demain9.md) | La lance de l'Élan couvre l'ennemi au contact | Demain-9 | probable |  | revérifié dans le code, à voir en jeu (39f5b1b3) |
 | [R21](unreal-aaa-2026-12-22/1-rendu.md) | Facettes visibles de près sur Tireur et Tank | Modèles | certain |  | revérifié dans le code, à voir en jeu (d8d5c918) |
