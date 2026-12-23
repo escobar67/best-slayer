@@ -1279,11 +1279,20 @@ int32 UBSMatchHudWidget::PaintDown(const FGeometry& Geo, FSlateWindowElementList
 		return Layer;
 	}
 	const FBSMatchState& State = D.GetRun().GetState();
-	const float Left = State.SecondsToRespawn(1);
-	const int32 Lives = State.RespawnsLeft();
-	const FString Wait = Left >= 0.f ? FString::Printf(TEXT("Retour dans %d s"), FMath::CeilToInt(Left)) : FString();
-	const FString Rest = !State.IsSolo() ? FString(TEXT("Un allié peut te relever")) : Lives == 0 ? FString(TEXT("Dernière vie")) : FString(TEXT("Encore ")) + FString::FromInt(Lives) + FString(Lives == 1 ? TEXT(" vie") : TEXT(" vies"));
-	Band(Geo, Out, Layer, S, Geo.GetLocalSize().Y * 0.42f, TEXT("K.O."), Wait.IsEmpty() ? Rest : Wait + TEXT("  ·  ") + Rest, Danger(Palette::HpLow), HudAlpha(), 1.f);
+	const bool bSolo = State.IsSolo();
+	const float Revive = bSolo ? 0.f : State.ReviveRatio(1);
+	const float Top = Geo.GetLocalSize().Y * 0.42f;
+	Band(Geo, Out, Layer, S, Top, TEXT("K.O."), BSMatchPlay::DownText(State.SecondsToRespawn(1), bSolo, State.RespawnsLeft(), D.TeamSize() - 1, Revive),
+		Revive > 0.f ? Palette::HpHigh : Danger(Palette::HpLow), HudAlpha(), 1.f);
+	if (Revive > 0.f)
+	{
+		// Relève en cours : la jauge se lit plus vite que le chiffre (même dessin que chez un invité)
+		const float W = 360.f * S;
+		const FVector2f At(Geo.GetLocalSize().X * 0.5f - W * 0.5f, Top + 176.f * S);
+		Box(Out, Layer + 3, Geo, At, FVector2f(W, 8.f * S), WithAlpha(Palette::Ink, 0.85f * HudAlpha()));
+		Box(Out, Layer + 4, Geo, At, FVector2f(W * FMath::Clamp(Revive, 0.f, 1.f), 8.f * S), WithAlpha(Palette::HpHigh, HudAlpha()));
+		return Layer + 5;
+	}
 	return Layer + 3;
 }
 

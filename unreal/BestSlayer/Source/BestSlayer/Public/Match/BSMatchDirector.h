@@ -169,6 +169,8 @@ public:
 	/** Ennemis vivants de la partie. */
 	const TArray<TWeakObjectPtr<ABSEnemyBase>>& GetEnemies() const { return Enemies; }
 	bool IsHeroDown() const { return bHeroDown; }
+	/** Joueurs connectés de la partie, au moins 1 (PV et déséquilibre des boss). */
+	int32 TeamSize() const;
 	/** Niveau, or et part d'XP du joueur ; faux si la progression n'est pas lancée. */
 	bool GetProgress(int32& OutLevel, int32& OutGold, float& OutXpShare) const;
 	UBSMatchHeroRig* GetRig() const { return Rig.Get(); }
@@ -212,8 +214,6 @@ private:
 	/** Lance la partie dès que le héros est prêt ; faux tant qu'il faut attendre. */
 	bool TryStart();
 	void ReadHero(FBSMatchWorldInput& World);
-	/** Joueurs connectés de la partie, au moins 1 (PV et déséquilibre des boss). */
-	int32 TeamSize() const;
 	void ReadEnemies(FBSMatchWorldInput& World);
 	void PlayMatchEvents();
 	void PlayWaveEvents();

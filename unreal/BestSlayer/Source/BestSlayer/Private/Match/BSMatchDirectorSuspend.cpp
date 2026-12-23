@@ -23,8 +23,8 @@ namespace
 bool ABSMatchDirector::IsSuspendable() const
 {
 	const UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get();
-	// En réseau, la partie appartient à plusieurs joueurs
-	return IsRunning() && !bFinished && GetWorld()->GetNetMode() == NM_Standalone && Profile;
+	// En réseau, la partie appartient à plusieurs joueurs ; Net/ a sa propre liaison, le moteur se croit donc seul
+	return IsRunning() && !bFinished && !bTeamPlay && GetWorld()->GetNetMode() == NM_Standalone && Profile;
 }
 
 EBSSuspendBar ABSMatchDirector::SuspendBar() const

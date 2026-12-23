@@ -353,6 +353,20 @@ bool BSMatchPlay::IsPersonalNotice(const FString& What)
 	return What == TEXT("bought") || What == TEXT("chest") || What == TEXT("pact") || What == TEXT("looted") || What == TEXT("escorted");
 }
 
+FString BSMatchPlay::DownText(float WaitS, bool bSolo, int32 Lives, int32 Allies, float Revive)
+{
+	if (!bSolo && Revive > 0.f)
+	{
+		return FString(TEXT("Un allié te relève : ")) + FString::FromInt(FMath::FloorToInt(FMath::Min(Revive, 1.f) * 100.f)) + FString(TEXT(" %"));
+	}
+	const FString Wait = WaitS >= 0.f ? FString(TEXT("Retour dans ")) + FString::FromInt(FMath::CeilToInt(WaitS)) + FString(TEXT(" s")) : FString();
+	FString Rest;
+	if (!bSolo) { Rest = FString(Allies > 0 ? TEXT("Un allié peut te relever") : TEXT("")); }
+	else if (Lives <= 0) { Rest = FString(TEXT("Dernière vie")); }
+	else { Rest = FString(TEXT("Encore ")) + FString::FromInt(Lives) + FString(Lives == 1 ? TEXT(" vie") : TEXT(" vies")); }
+	return Wait.IsEmpty() ? Rest : Rest.IsEmpty() ? Wait : Wait + FString(TEXT("  ·  ")) + Rest;
+}
+
 FString BSMatchPlay::SuspendText(EBSSuspendBar Bar)
 {
 	switch (Bar)
