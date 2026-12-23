@@ -943,6 +943,131 @@ BS_TEST(FBSMenusOptionsTest, "BestSlayer.Menus.Options")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenusKeysTest, "BestSlayer.Menus.Touches")
+{
+	using namespace BSMenusTestUtil;
+	FBSMemoryDisk Disk;
+	FBSSettingsStore Store(Disk);
+	Store.Load();
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		Store.Reset(EBSSettingsPart::Bindings);
+		const bool bMain = W > 1900.f && W < 2000.f;
+		FBSMenuOptionsScreen S(Slice().Texts, FBSMenuSettings(), true, bMain);
+		S.Keys = std::make_unique<FBSMenuKeyEditor>(Store, []() { return FBSKeyLayout::Azerty(); });
+		S.Resize(W);
+		S.Input(EBSMenuInput::PrevTab);
+		BS_EQ("page des commandes", S.GetTab(), 4);
+		Wait(S, 0.6f);
+		const auto Label = [&S](const TCHAR* Id) { const FBSMenuItem* It = S.GetPage().Find(Id); return It != nullptr ? It->Label : FString(); };
+		BS_TRUE("clavier AZERTY", Label(TEXT("key:move_forward")) == FString(TEXT("Z")));
+		// Rien ne se chevauche, tout tient au-dessus de l'aide
+		for (const FBSMenuItem& A : S.GetPage().Items)
+		{
+			if (A.Kind == EBSMenuItemKind::Custom) { BS_TRUE("dans le cadre", A.Rect.Bottom() < 900.f && A.Rect.Y > 250.f && A.Rect.X > 0.f && A.Rect.Right() < W); }
+			for (const FBSMenuItem& B : S.GetPage().Items)
+			{
+				if (!(A.Id == B.Id)) { BS_FALSE("deux éléments séparés", A.Rect.X < B.Rect.Right() && B.Rect.X < A.Rect.Right() && A.Rect.Y < B.Rect.Bottom() && B.Rect.Y < A.Rect.Bottom()); }
+			}
+		}
+		// Toutes les cases s'atteignent à la manette
+		const int32 Total = S.GetPage().Items.Num();
+		TArray<FString> Seen;
+		Seen.Add(S.GetPage().FocusId());
+		const EBSMenuInput Ways[] = {EBSMenuInput::Up, EBSMenuInput::Down, EBSMenuInput::Left, EBSMenuInput::Right};
+		for (int32 At = 0; At < Seen.Num(); ++At)
+		{
+			for (const EBSMenuInput Way : Ways)
+			{
+				FBSMenuPage Try = S.GetPage();
+				Try.Focus = Try.IndexOf(Seen[At]);
+				if (Try.Move(Way) && !Seen.Contains(Try.FocusId())) { Seen.Add(Try.FocusId()); }
+			}
+		}
+		BS_EQ("tout s'atteint", Seen.Num(), Total);
+		const auto Click = [&S](const TCHAR* Id)
+		{
+			const FBSMenuRect R = S.GetPage().Find(Id)->Rect;
+			S.PointerDown({R.X + 10.f, R.Y + 10.f});
+			S.PointerUp();
+		};
+		Click(TEXT("key:jump"));
+		BS_TRUE("attend une touche", S.WantsKey());
+		Wait(S, 0.5f);
+		BS_TRUE("fenêtre de choix propre", PaintFlaws(S, W < 1500.f ? "options_touche_4_3" : (bMain ? "options_touche" : "options_touche_21_9"), W).IsEmpty());
+		S.Input(EBSMenuInput::Back);
+		BS_TRUE("les commandes du menu se taisent", S.WantsKey() && !S.HasEvent(TEXT("close")));
+		S.KeyPressed(TEXT("Escape"));
+		BS_TRUE("Échap annule", !S.WantsKey() && Label(TEXT("key:jump")) == FString(TEXT("Espace")));
+		Click(TEXT("key:jump"));
+		S.KeyPressed(TEXT("J"));
+		BS_TRUE("touche libre posée", !S.WantsKey() && Label(TEXT("key:jump")) == FString(TEXT("J")));
+		// Touche prise : rien ne change sans réponse, puis l'échange se voit des deux côtés
+		Click(TEXT("key:jump"));
+		S.KeyPressed(TEXT("E"));
+		BS_TRUE("question d'échange", S.GetConfirm().bOpen && !S.WantsKey());
+		Wait(S, 0.4f);
+		BS_TRUE("question propre", PaintFlaws(S, bMain ? "options_echange" : "options_echange_autre", W).IsEmpty());
+		S.Input(EBSMenuInput::Back);
+		Wait(S, 0.1f);
+		BS_TRUE("refus sans effet", Label(TEXT("key:jump")) == FString(TEXT("J")) && Label(TEXT("key:ultimate")) == FString(TEXT("E")));
+		Click(TEXT("key:jump"));
+		BS_TRUE("une nouvelle capture repart après un refus", S.WantsKey());
+		S.KeyPressed(TEXT("E"));
+		S.Input(EBSMenuInput::Left);
+		S.Input(EBSMenuInput::Accept);
+		BS_TRUE("échange", Label(TEXT("key:jump")) == FString(TEXT("E")) && Label(TEXT("key:ultimate")) == FString(TEXT("J")));
+		// Une action peut finir sans touche : la case le dit
+		Click(TEXT("key:look_left"));
+		S.KeyPressed(TEXT("F11"));
+		BS_TRUE("touche réservée refusée", S.WantsKey());
+		S.KeyPressed(TEXT("F"));
+		BS_TRUE("la perte se dit", S.GetConfirm().Page.Items[0].Label == FString(TEXT("Remplacer")));
+		Wait(S, 0.4f);
+		BS_TRUE("longue question propre", PaintFlaws(S, bMain ? "options_perte" : "options_perte_autre", W).IsEmpty());
+		S.Input(EBSMenuInput::Left);
+		S.Input(EBSMenuInput::Accept);
+		BS_TRUE("plus rien pour Interagir", Label(TEXT("key:interact")) == FString(TEXT("—")));
+		// Mauvais appareil : expliqué, et le temps repart
+		Click(TEXT("key:jump"));
+		Wait(S, 6.f);
+		S.KeyPressed(TEXT("Gamepad_FaceButton_Bottom"));
+		Wait(S, 3.f);
+		BS_TRUE("attend toujours le clavier", S.WantsKey() && S.Keys->Message().Contains(TEXT("clavier")));
+		S.KeyPressed(TEXT("Gamepad_FaceButton_Right"));
+		BS_TRUE("B annule une case du clavier", !S.WantsKey() && Label(TEXT("key:jump")) == FString(TEXT("E")));
+		// Double-clic sur la case : le second clic ne choisit rien
+		Click(TEXT("key:jump"));
+		S.KeyPressed(TEXT("LeftMouseButton"));
+		BS_TRUE("double-clic ignoré", S.WantsKey() && !S.GetConfirm().bOpen);
+		Wait(S, 0.4f);
+		S.KeyPressed(TEXT("LeftMouseButton"));
+		BS_TRUE("clic posé accepté", S.GetConfirm().bOpen);
+		S.Input(EBSMenuInput::Back);
+		Wait(S, 0.1f);
+		// Une case reprend sa touche d'origine, une autre qui l'a déjà refuse
+		Click(TEXT("key:jump"));
+		S.KeyPressed(TEXT("Escape"));
+		S.Input(EBSMenuInput::Details);
+		BS_TRUE("touche d'origine de la case", Label(TEXT("key:jump")) == FString(TEXT("Espace")));
+		S.Input(EBSMenuInput::Details);
+		BS_TRUE("déjà d'origine", Label(TEXT("key:jump")) == FString(TEXT("Espace")) && !S.WantsKey());
+		Click(TEXT("pad:jump"));
+		S.KeyPressed(TEXT("Gamepad_LeftThumbstick"));
+		BS_TRUE("bouton de manette posé", !S.WantsKey() && Label(TEXT("pad:jump")) == FString(TEXT("L3")));
+		Click(TEXT("pad:dash"));
+		Wait(S, 8.2f);
+		BS_FALSE("sans appui, la capture s'arrête", S.WantsKey());
+		Wait(S, 0.4f);
+		BS_TRUE("page des commandes propre", PaintFlaws(S, W < 1500.f ? "options_commandes_4_3" : (bMain ? "options_commandes_partie" : "options_commandes_21_9"), W).IsEmpty());
+		Click(TEXT("default_keys"));
+		S.Input(EBSMenuInput::Left);
+		S.Input(EBSMenuInput::Accept);
+		BS_TRUE("touches d'origine", Label(TEXT("key:interact")) == FString(TEXT("F")) && Label(TEXT("key:jump")) == FString(TEXT("Espace")));
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSMenusCreditsTest, "BestSlayer.Menus.Credits")
 {
 	using namespace BSMenusTestUtil;
