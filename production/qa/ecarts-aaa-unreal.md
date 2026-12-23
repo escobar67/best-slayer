@@ -70,6 +70,8 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Sons de combat, `33417912` (PR 512) | **6** | S01, S05 tenus ; S02 partiel ; S23, S24 nouveaux |
 | Musique et ambiances, `33417912` | **6** | S18, S20 tenus ; S19 partiel ; S08 ouvert |
 | Interface sonore et mixage, `33417912` | **7** | S13, S15, S17, S21 tenus ; maximum sans Unreal |
+| Réglages et commandes, `0daced1b` + patch (PR 516) | **6** | U08, U16, C12 tenus ; U12, C13 partiels ; ne pas appliquer le patch avant C43 et U28 |
+| Sauvegarde, `0daced1b` + patch | **6,5** | aucune perte sur 12 000 pannes simulées ; E33 (reprise de partie) à brancher |
 
 Tour 1 :
 
@@ -127,6 +129,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V11](unreal-aaa-2026-12-22/6-effets.md) | L'annonce ne dit ni « maintenant » ni « c'est fini » | Effets | certain | oui | ouvert |
 | [E02](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Aucun éclat ni écrasement sur l'ennemi touché | Effets | certain |  | ouvert |
 | [U15](unreal-aaa-2026-12-22/8-interface.md) | La manette change de sens entre le hub et la partie | Hub et forge | certain | oui | ouvert |
+| [U08](unreal-aaa-2026-12-22/8-interface.md) | Page Commandes fausse en partie complète | Sauvegarde et réglages | certain | oui | prêt dans le code, attend le branchement (0daced1b) |
 | [B02](unreal-aaa-2026-12-22/4-boss.md) (= S02) | Les coups au sol sont muets (Contremaître, Crapaud, Recycleur) | Son | certain | oui | partiel, voir S23 (33417912) |
 | [R01](unreal-aaa-2026-12-22/1-rendu.md) | Ciel bleu saturé et vide | Fonderie | certain |  | ouvert |
 | [R02](unreal-aaa-2026-12-22/1-rendu.md) | Air immobile | Fonderie | certain |  | ouvert |
@@ -140,14 +143,16 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [V01](unreal-aaa-2026-12-22/6-effets.md) | Impact de base pauvre et toujours identique | Effets | certain |  | ouvert |
 | [V03](unreal-aaa-2026-12-22/6-effets.md) | La lumière turquoise du coup noie le sol et les corps | Effets | certain |  | ouvert |
 | [C17](unreal-aaa-2026-12-22/2-combat.md) | Cape rigide | Héros (caméra, entrées) | certain |  | partiel, cape rigide (bfc5dc1a) |
+| [C43](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | L'étal du marchand affiche « & É " » au lieu de 1 2 3 | Sauvegarde et réglages | certain |  | ouvert |
 | [E11](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Pas de liseré d'Élite | Effets | certain |  | ouvert |
 | [E16](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Pas de forge d'arme en partie | Hub et forge | certain | oui | ouvert |
+| [E33](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Pas de reprise d'une partie en cours | Sauvegarde et réglages | certain |  | ouvert |
 | [R04](unreal-aaa-2026-12-22/1-rendu.md) | Pas de lumière rebondie par le décor | Fonderie | probable |  | ouvert |
 | [R05](unreal-aaa-2026-12-22/1-rendu.md) | Matériau par défaut à la première attaque du boss | Fonderie | certain |  | ouvert |
 | [R13](unreal-aaa-2026-12-22/1-rendu.md) | Aucune capture prévue | Intégration | certain |  | ouvert |
 | [R18](unreal-aaa-2026-12-22/1-rendu.md) | Lueurs de rôle absentes | Modèles | certain |  | modèle prêt, attend E20 (d8d5c918) |
 | [S08](unreal-aaa-2026-12-22/7-sons.md) | La musique ne monte jamais en intensité | Son | certain |  | ouvert |
-| [U16](unreal-aaa-2026-12-22/8-interface.md) | Les volumes choisis ne sont pas appliqués au hub | Sauvegarde et réglages | certain | oui | ouvert |
+| [U16](unreal-aaa-2026-12-22/8-interface.md) | Les volumes choisis ne sont pas appliqués au hub | Sauvegarde et réglages | certain | oui | prêt dans le code, attend le branchement (0daced1b) |
 | [V02](unreal-aaa-2026-12-22/6-effets.md) | Traînée d'épée illisible | Effets | probable |  | ouvert |
 | [V19](unreal-aaa-2026-12-22/6-effets.md) | Objets indiscernables | Effets | certain |  | ouvert |
 | [V20](unreal-aaa-2026-12-22/6-effets.md) | Couleurs de danger portées par le joueur | Effets | certain |  | ouvert |
@@ -165,7 +170,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E01](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Aucune barre de vie au-dessus des ennemis | Interface | certain | oui | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [E03](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Le Tank frappe sans zone au sol | Élites et vagues | certain | oui | revérifié dans le code, à voir en jeu (c14a2fef) |
 | [U01](unreal-aaa-2026-12-22/8-interface.md) | Chiffre de vie ivoire sur barre ivoire | Interface | certain | oui | revérifié dans le code, à voir en jeu (27d5b90f) |
-| [U08](unreal-aaa-2026-12-22/8-interface.md) | Page Commandes fausse en partie complète | Sauvegarde et réglages | certain | oui | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [B01](unreal-aaa-2026-12-22/4-boss.md) (= S01) | Les sons propres à chaque attaque ne sont jamais joués (Contremaître, Crapaud, Recycleur) | Son | certain | oui | revérifié dans le code, à voir en jeu (33417912) |
 | [R17](unreal-aaa-2026-12-22/1-rendu.md) | Ennemis gris plâtre | Modèles | certain |  | revérifié dans le code, à voir en jeu (061ccdac + 0e09c2ef) |
 | [C09](unreal-aaa-2026-12-22/2-combat.md) | Aucune aide à la visée à la manette | Héros (caméra, entrées) | certain |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
@@ -211,8 +215,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C05](unreal-aaa-2026-12-22/2-combat.md) | Esquive au dernier moment sans image | Effets | certain |  | ouvert |
 | [C06](unreal-aaa-2026-12-22/2-combat.md) | Les effets continuent pendant le gel d'image | Effets | certain |  | ouvert |
 | [C07](unreal-aaa-2026-12-22/2-combat.md) | Corps rigide à la ruée, au saut et à l'atterrissage | Effets | certain |  | ouvert |
-| [C12](unreal-aaa-2026-12-22/2-combat.md) | Réglages de confort absents | Sauvegarde et réglages | certain |  | ouvert |
-| [C13](unreal-aaa-2026-12-22/2-combat.md) | Touches non modifiables | Sauvegarde et réglages | certain |  | ouvert |
+| [C12](unreal-aaa-2026-12-22/2-combat.md) | Réglages de confort absents | Sauvegarde et réglages | certain |  | prêt dans le code, attend le branchement (0daced1b) |
+| [C13](unreal-aaa-2026-12-22/2-combat.md) | Touches non modifiables | Sauvegarde et réglages | certain |  | partiel : moteur prêt, aucun écran (0daced1b) |
 | [C21](unreal-aaa-2026-12-23-tour3/2-fantassin.md) | Lancer la lame en courant ne tourne pas le corps vers le viseur | Intégration | certain |  | partiel, voir C37 (0ea4a6a3) |
 | [C35](unreal-aaa-2026-12-23-tour6/1-integration.md) | Remparts de Brèche suspendus au-dessus du sol à l'arrivée et à la réapparition | Intégration | certain |  | ouvert |
 | [C36](unreal-aaa-2026-12-23-tour6/1-integration.md) | Deux mises en scène superposées à la réapparition | Intégration | certain |  | ouvert |
@@ -225,6 +229,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E25](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Fissure à rameaux lumineux, proche du motif « en racine » interdit | Élites et vagues | certain |  | ouvert |
 | [E26](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Cône du Tank et fissure en partie cachés sur sol inégal | Élites et vagues | probable |  | ouvert |
 | [E27](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Le soin du Soigneur sonne comme une récompense | Son | certain |  | ouvert |
+| [E31](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Statistiques déjà acquises sous Unreal perdues | Sauvegarde et réglages | certain |  | ouvert |
+| [E32](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Maîtrise gagnée jamais montrée | Sauvegarde et réglages | certain |  | ouvert |
 | [H06](unreal-aaa-2026-12-22/3-heros.md) | Impact de croissant générique | Effets | certain |  | ouvert |
 | [H16](unreal-aaa-2026-12-22/3-heros.md) | Arrivée, mort et relève non mises en scène | Héros (caméra, entrées) | certain |  | partiel, voir C35 (0ea4a6a3) |
 | [R06](unreal-aaa-2026-12-22/1-rendu.md) | Grain en blocs | Fonderie | certain |  | ouvert |
@@ -240,10 +246,12 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S24](unreal-aaa-2026-12-23-tour6/2-sons.md) | Seconde charge du Contremaître sans annonce sonore | Son | certain |  | ouvert |
 | [S25](unreal-aaa-2026-12-23-tour6/2-sons.md) | Les secousses de boss s'additionnent | Son | certain |  | ouvert |
 | [U11](unreal-aaa-2026-12-22/8-interface.md) | Curseur « Voix » sans effet | Sauvegarde et réglages | certain |  | ouvert |
-| [U12](unreal-aaa-2026-12-22/8-interface.md) | Aides clavier quand on ouvre un menu à la manette | Sauvegarde et réglages | certain |  | ouvert |
+| [U12](unreal-aaa-2026-12-22/8-interface.md) | Aides clavier quand on ouvre un menu à la manette | Sauvegarde et réglages | certain |  | partiel : ouverture par Start (0daced1b) |
 | [U17](unreal-aaa-2026-12-22/8-interface.md) | Le héros choisi n'apparaît pas | Hub et forge | certain |  | ouvert |
 | [U18](unreal-aaa-2026-12-22/8-interface.md) | Matières unies | Hub et forge | certain |  | ouvert |
 | [U23](unreal-aaa-2026-12-23-tour5/3-interface.md) | Des objets différents partagent le même emblème, dont tous les Uniques | Interface | certain |  | ouvert, attend des images peintes (be1c2425) |
+| [U28](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Aide à la visée et réserve d'offres coupées par le joueur : réactivées une fois | Sauvegarde et réglages | certain |  | ouvert |
+| [U30](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Options de Godot absentes | Sauvegarde et réglages | certain |  | ouvert |
 | [V04](unreal-aaa-2026-12-22/6-effets.md) | Brèche : grands croissants blancs lisses en anneaux concentriques | Effets | certain |  | ouvert |
 | [V05](unreal-aaa-2026-12-22/6-effets.md) | Le mode « atténuer les flashs » ne calme pas les coups | Effets | certain |  | ouvert |
 | [V06](unreal-aaa-2026-12-22/6-effets.md) | Budget de surcharge aveugle aux héros, au boss et aux objets | Effets | certain |  | ouvert |
@@ -329,9 +337,12 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C40](unreal-aaa-2026-12-23-tour6/1-integration.md) | Pilote de contrôle : maintien perdu au départ | Intégration | certain |  | ouvert |
 | [C41](unreal-aaa-2026-12-23-tour6/1-integration.md) | Partie courte sans verrou de touche ni réglage d'aide | Intégration | certain |  | ouvert |
 | [C42](unreal-aaa-2026-12-23-tour6/1-integration.md) | Effets du Fantassin trop blancs, ruban à facettes | Intégration | probable |  | ouvert |
+| [C44](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Certaines touches ne changent pas l'affichage clavier ou manette | Sauvegarde et réglages | certain |  | ouvert |
 | [E28](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Nom de l'Élite Volant caché par ses ailes | Élites et vagues | probable |  | ouvert |
 | [E29](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Les aperçus des annonces n'ont pas les valeurs du jeu | Élites et vagues | certain |  | ouvert |
 | [E30](unreal-aaa-2026-12-23-tour5/4-ennemis.md) | Coût des annonces en foule non mesuré | Élites et vagues | probable |  | ouvert |
+| [E34](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Profil en lecture seule : l'alerte n'est dite qu'une fois | Sauvegarde et réglages | certain |  | ouvert |
+| [E35](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Réglages perdus après deux pannes de suite | Sauvegarde et réglages | certain |  | ouvert |
 | [R12](unreal-aaa-2026-12-22/1-rendu.md) | Lointain et piliers simplifiés | Fonderie | certain |  | ouvert |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
 | [S11](unreal-aaa-2026-12-22/7-sons.md) | Portail de Faille sans bourdonnement | Son | certain |  | ouvert |
@@ -340,6 +351,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [S27](unreal-aaa-2026-12-23-tour6/2-sons.md) | Le hub garde l'ambiance et l'écho de la Fonderie | Son | probable |  | ouvert |
 | [S28](unreal-aaa-2026-12-23-tour6/2-sons.md) | Orbes renvoyées par Fantassin ou Demain-9 : un seul son, aux pieds du héros | Son | certain |  | ouvert |
 | [S29](unreal-aaa-2026-12-23-tour6/2-sons.md) | La notice du son contredit le code | Son | certain |  | ouvert |
+| [U29](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Boutons « View » et « Menu » en anglais | Sauvegarde et réglages | certain |  | ouvert |
+| [U31](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Page Commandes incomplète | Sauvegarde et réglages | certain |  | ouvert |
 | [V08](unreal-aaa-2026-12-22/6-effets.md) | Critique non adouci | Effets | certain |  | ouvert |
 | [V24](unreal-aaa-2026-12-22/6-effets.md) | États tenus qui battent | Effets | probable |  | ouvert |
 | [C14](unreal-aaa-2026-12-22/2-combat.md) | L'image peut entrer dans un mur pendant une secousse | Héros (caméra, entrées) | probable |  | revérifié dans le code, à voir en jeu (0ea4a6a3) |
