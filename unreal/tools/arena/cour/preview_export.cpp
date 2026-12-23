@@ -1,4 +1,4 @@
-// Écrit le décor et les collisions d'une carte en binaire pour l'aperçu Blender du cloud (preview_cour.sh).
+// Écrit le décor et les collisions d'une carte en binaire pour l'aperçu du cloud (preview_hlsl.py).
 // Usage : preview_export <nuit|jour|obs> <graine de partie> <fichier de sortie>
 #include "Arena/Cour/BSCourDecor.h"
 #include "Arena/Cour/BSCourTestData.h"
