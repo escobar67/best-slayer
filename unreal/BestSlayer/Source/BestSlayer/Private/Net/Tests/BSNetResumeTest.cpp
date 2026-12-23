@@ -1,0 +1,184 @@
+// Départs, coupures et retours : ce que chacun garde, ce qui lui est redit, et ce qui ne doit pas se rejouer.
+
+#include "../../Tests/BSTestMacros.h"
+#include "BSNetTestKit.h"
+#include "Net/BSNetBossFx.h"
+#include "Net/BSNetWire.h"
+
+#if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
+
+namespace BSNetResumeTestImpl
+{
+	FBSNetCard Card(const TCHAR* Id)
+	{
+		FBSNetCard C;
+		C.Id = FString(Id);
+		return C;
+	}
+}
+
+BS_TEST(FBSNetStatusTripTest, "BestSlayer.Net.StatusTrip")
+{
+	// Chaque champ a une valeur à lui : un décalage d'un rang se verrait
+	BSNetTestKit::FTable T;
+	BS_TRUE("partie", T.Play(1));
+	FBSNetStatus S;
+	S.Phase = 2;
+	S.Wave = 7;
+	S.FinalWave = 21;
+	S.Kills = 143;
+	S.Streak = 5;
+	S.Countdown = 11;
+	S.bFinalBoss = true;
+	S.Alive = 38;
+	T.Host.Session.World()->SetStatus(S.Values());
+	T.Run(0.5);
+	const FBSNetStatus& G = T.A.Game.Status;
+	BS_TRUE("en direct", G.Phase == 2 && G.Wave == 7 && G.FinalWave == 21 && G.Kills == 143 && G.Streak == 5 && G.Countdown == 11 && G.bFinalBoss && G.Alive == 38);
+	T.A.Game.Status = FBSNetStatus();
+	T.A.Session.SimulateCut();
+	BS_TRUE("reprise", T.Until([&T]() { return !T.A.Session.IsReconnecting(); }, 30.0));
+	BS_TRUE("dans l'image", G.Phase == 2 && G.Wave == 7 && G.Kills == 143 && G.Alive == 38);
+	FBSNetStatus Bad;
+	BS_FALSE("incomplet refusé", FBSNetStatus::FromEvent(FBSNetEvent(EBSNetEvent::Status).Int(1).Int(2), Bad));
+	BS_PASS;
+}
+
+BS_TEST(FBSNetGhostTest, "BestSlayer.Net.LeaveWhileHostLoads")
+{
+	BSNetTestKit::FTable T;
+	BS_TRUE("salon", T.Gather(2));
+	T.bHostLoads = false;
+	T.Host.Session.Start(9);
+	BS_TRUE("arène de l'hôte en cours", T.Until([&T]() { return T.Host.Game.Loads > 0; }, 20.0));
+	BS_EQ("trois héros assis", T.Host.Game.Heroes.Num(), 3);
+	T.B.Session.Leave();
+	T.Run(0.5);
+	T.bHostLoads = true;
+	BS_TRUE("A joue", T.Until([&T]() { return T.A.Session.GetState() == EBSNetState::Running; }, 20.0));
+	BS_EQ("le héros sans joueur est retiré", T.Host.Game.Left, 1);
+	BS_EQ("deux héros en jeu", T.Host.Game.Heroes.Num(), 2);
+	BS_EQ("et annoncés", T.A.Game.LastGo.Slots.Num(), 2);
+	BS_PASS;
+}
+
+BS_TEST(FBSNetLeaveTest, "BestSlayer.Net.LeaveOrCut")
+{
+	BSNetTestKit::FTable T;
+	BS_TRUE("partie", T.Play(2));
+	T.A.Session.SimulateCut();
+	T.Run(0.1);
+	BS_EQ("coupure : la place attend", T.Host.Game.Left, 0);
+	BS_TRUE("absent", T.Host.Game.Hero(2)->bAbsent);
+	BS_TRUE("reprise", T.Until([&T]() { return !T.A.Session.IsReconnecting(); }, 30.0));
+	T.A.Session.Leave();
+	T.Run(0.3);
+	BS_EQ("départ voulu : place rendue tout de suite", T.Host.Game.Left, 1);
+	BS_TRUE("dit à l'hôte", BSNetTestKit::HasNotice(T.Host.Session.TakeNotices(), FBSNetNotice::EKind::PlayerLeft, TEXT("left")));
+	BS_FALSE("plus de billet", T.A.Game.bTicket);
+
+	// Le jeu de l'hôte se ferme sans avoir pu prévenir la session : seul l'adieu de la liaison arrive
+	T.Host.Link.Close();
+	T.Run(0.3);
+	BS_TRUE("B n'attend pas une minute", T.B.Session.GetState() == EBSNetState::Offline);
+	BS_EQ("ses gains sont soldés une fois", T.B.Game.Settled, 1);
+	BS_TRUE("motif", BSNetTestKit::HasNotice(T.B.Session.TakeNotices(), FBSNetNotice::EKind::Closed, TEXT("host_left")));
+	BS_PASS;
+}
+
+BS_TEST(FBSNetResumeStateTest, "BestSlayer.Net.ResumeState")
+{
+	BSNetTestKit::FTable T;
+	BS_TRUE("partie", T.Play(2));
+	const int32 Kept = T.Spawn();
+	const int32 Lost = T.Spawn();
+	T.Run(1.0);
+	T.Host.Game.Shop.Prompt = FString(TEXT("Parler au Marchand"));
+	T.Host.Game.Shop.bPromptActs = true;
+	BSNetTestKit::FHostGame::FHeroNow* Hero = T.Host.Game.Hero(2);
+	Hero->Offer = BSNetTestKit::FHostGame::MakeOffer(7, TEXT("alpha"));
+	Hero->bOffer = true;
+
+	// Il a choisi, mais la réponse est restée sur l'ancienne liaison
+	T.A.Session.SimulateCut();
+	T.Run(0.1);
+	T.Host.Game.Taken.Add(FString(TEXT("alpha")));
+	Hero->Offer = BSNetTestKit::FHostGame::MakeOffer(8, TEXT("beta"));
+	T.Host.Game.Enemies.RemoveAll([Lost](int32 Id) { return Id == Lost; });
+	T.Host.Session.World()->Kill(Lost, -1, EBSNetKill::Hit);
+	T.Host.Session.World()->Remove(Lost);
+	FBSNetZone Zone;
+	Zone.Boss = Kept;
+	Zone.Id = 3;
+	T.Host.Session.World()->SetLasting({ Zone.ToEvent() });
+	const int32 Quiet = T.A.Game.QuietSpawns;
+	const int32 Live = T.A.Game.LiveSpawns;
+	BS_TRUE("reprise", T.Until([&T]() { return !T.A.Session.IsReconnecting(); }, 30.0));
+	T.Run(0.5);
+	BS_TRUE("objet manqué redonné", T.A.Game.FreshLists == 1 && T.A.Game.Items.Num() == 1 && T.A.Game.Items[0].Id == FString(TEXT("alpha")));
+	BS_EQ("offre encore ouverte", T.A.Game.Offer.Id, 8);
+	BS_TRUE("ce qu'il a à portée", T.A.Game.Shops > 0 && T.A.Game.Shop.bPromptActs);
+	BS_TRUE("l'ennemi connu n'est ni refait ni oublié", T.A.Game.Alive.Num() == 1 && T.A.Game.Alive[0] == Kept
+		&& T.A.Game.QuietSpawns == Quiet && T.A.Game.LiveSpawns == Live);
+	BS_EQ("celui mort pendant l'absence s'efface sans mourir à l'écran", T.A.Game.Forgotten, 1);
+	BS_EQ("aucune mort jouée", T.A.Game.Kills, 0);
+	BS_EQ("zone en cours dans l'image", T.A.Game.QuietFx, 1);
+	BS_EQ("aucune image de secours", T.A.World.Counters.HashDiff, 0);
+	T.Host.Session.ItemsChanged(2);
+	T.Run(0.3);
+	BS_TRUE("liste courante : les offres restent", T.A.Game.ItemLists == 2 && T.A.Game.FreshLists == 1);
+	BS_EQ("rien pour B", T.B.Game.ItemLists, 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSNetWindupTest, "BestSlayer.Net.BossWindup")
+{
+	BSNetTestKit::FTable T;
+	BS_TRUE("partie", T.Play(1));
+	const int32 Boss = T.Spawn();
+	FBSNetReplicator* R = T.Host.Session.World();
+	R->SetBoss(Boss, 1, FString(TEXT("slam")), 0.f);
+	T.Run(0.3);
+	BS_TRUE("annoncée sans durée", T.A.Game.BossAttack == FString(TEXT("slam")) && T.A.Game.BossWindup == 0.f);
+	R->SetBoss(Boss, 1, FString(TEXT("slam")), 1.25f);
+	T.Run(0.3);
+	BS_NEAR("puis sa durée, une fois connue", T.A.Game.BossWindup, 1.25, 0.01);
+	BS_PASS;
+}
+
+BS_TEST(FBSNetCardsTest, "BestSlayer.Net.CardsAndShop")
+{
+	using BSNetResumeTestImpl::Card;
+	const TArray<FBSNetCard> Items = { Card(TEXT("a")), Card(TEXT("a")), Card(TEXT("b")), Card(TEXT("c")) };
+	const TArray<FBSNetCard> Missing = BSNetCards::Missing({ FString(TEXT("c")), FString(TEXT("a")) }, Items);
+	BS_TRUE("exemplaire par exemplaire", Missing.Num() == 2 && Missing[0].Id == FString(TEXT("a")) && Missing[1].Id == FString(TEXT("b")));
+	BS_EQ("rien ne manque", BSNetCards::Missing({ FString(TEXT("a")), FString(TEXT("a")), FString(TEXT("b")), FString(TEXT("c")) }, Items).Num(), 0);
+
+	FBSNetShop Shop;
+	Shop.Prompt = FString(TEXT("Acheter"));
+	Shop.bPromptActs = true;
+	Shop.bOpen = true;
+	FBSNetShop::FItem Item;
+	Item.Card = Card(TEXT("blade"));
+	Item.Card.bAltered = true;
+	Item.Card.Name = FString(TEXT("Lame"));
+	FBSNetCard::FStat Line;
+	Line.Key = FString(TEXT("hp_pct"));
+	Line.Value = -0.12f;
+	Item.Card.Stats.Add(Line);
+	Item.Price = 45;
+	Item.Curse = FString(TEXT("Fragile"));
+	Item.Pitch = FString(TEXT("Une affaire."));
+	Shop.Stock.Add(Item);
+	FBSNetWriter W;
+	Shop.Write(W);
+	FBSNetReader Reader(W.Bytes);
+	FBSNetShop Back;
+	BS_TRUE("étal relu", Back.Read(Reader) && Reader.Done() && Back == Shop);
+	BS_TRUE("carte changée relue en entier", Back.Stock[0].Card.bAltered && Back.Stock[0].Card.Stats.Num() == 1 && Back.Stock[0].Card.Stats[0].Value < -0.11f);
+	Back.Stock[0].bSold = true;
+	BS_FALSE("une vente change l'étal", Back == Shop);
+	BS_PASS;
+}
+
+#endif

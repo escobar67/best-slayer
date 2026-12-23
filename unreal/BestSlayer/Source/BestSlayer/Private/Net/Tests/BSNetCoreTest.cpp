@@ -411,7 +411,7 @@ namespace BSNetCoreTestTools
 		bool bIntact = true;
 		int32 Loose = 0;
 		virtual void OnPeerConnected(int32 Peer) override { ++Up; LastPeer = Peer; }
-		virtual void OnPeerDisconnected(int32 Peer) override { ++Down; }
+		virtual void OnPeerDisconnected(int32 Peer, EBSNetBye Why) override { ++Down; }
 		virtual void OnPeerMessage(int32 Peer, EBSNetChannel Channel, const TArray<uint8>& Message) override
 		{
 			if (Channel != EBSNetChannel::Reliable)
@@ -538,7 +538,7 @@ BS_TEST(FBSNetLinkTest, "BestSlayer.Net.UdpLink")
 	Guest.Connect(FString(TEXT("h:1")));
 	Run(60);
 	BS_EQ("on se reconnecte", HostEar.Up, 2);
-	Guest.Disconnect(1);
+	Guest.Disconnect(1, EBSNetBye::Left);
 	Run(60);
 	BS_EQ("départ annoncé tout de suite", HostEar.Down, 2);
 	BS_PASS;

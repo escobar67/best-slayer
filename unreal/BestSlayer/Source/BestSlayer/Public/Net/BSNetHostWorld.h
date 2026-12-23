@@ -1,6 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Items/BSTransformations.h"
+#include "Match/BSMatchLoot.h"
 #include "Match/BSMatchState.h"
 #include "Net/BSNetBossFx.h"
 #include "Net/BSNetConfig.h"
@@ -51,6 +53,8 @@ public:
 
 	explicit FBSNetHostWorld(IBSNetHostHooks& InHooks);
 	virtual ~FBSNetHostWorld() override;
+	FBSNetHostWorld(const FBSNetHostWorld&) = delete;
+	FBSNetHostWorld& operator=(const FBSNetHostWorld&) = delete;
 
 	void Bind(FBSNetHostSession* InSession) { Session = InSession; }
 	/** S'attache à la partie de ce monde dès que son directeur l'a lancée ; faux tant qu'il faut attendre. */
@@ -97,12 +101,12 @@ public:
 	virtual FString BuyAtMerchant(int32 Slot, int32 Index) override { return FString(TEXT("host_only")); }
 	virtual FString BuyAtForge(int32 Slot, const FString& Action) override { return FString(TEXT("host_only")); }
 	virtual void SetScreenOpen(int32 Slot, bool bForge, bool bOpen) override {}
-	virtual void PressInteract(int32 Slot) override {}
+	virtual FString PressInteract(int32 Slot) override { return FString(TEXT("host_only")); }
 	virtual FString SendPvp(int32 Slot, const FString& Kind, const FString& Affix) override { return FString(TEXT("unknown")); }
 	virtual void ShowSignal(const FBSNetSignal& Signal) override;
 
 	/** Carte envoyée à un invité d'après l'objet du jeu. */
-	static FBSNetCard CardOf(const FBSItemDef& Item);
+	FBSNetCard CardOf(const FBSItemDef& Item) const;
 
 private:
 	/** Un joueur assis dans la partie. */
@@ -123,6 +127,12 @@ private:
 		int32 Damage = 0;
 		int32 Returns = 0;
 		TArray<int32> KnownOffers;
+		/** Objets d'un invité vus par la partie : ils déclenchent ses transformations, comme celles de l'hôte. */
+		FBSMatchLoot Loot;
+		/** Transformations gagnées (identifiants), à redire à un joueur qui revient. */
+		TArray<FString> Forms;
+		/** Un objet vient d'entrer : sa liste part au prochain relevé, après la réponse à son choix. */
+		bool bItemsDue = false;
 		FDelegateHandle HitHandle;
 		FDelegateHandle FantassinHandle;
 		FDelegateHandle HurtHandle;
@@ -172,6 +182,7 @@ private:
 	FSeat* FindSeat(int32 Slot);
 	const FSeat* FindSeat(int32 Slot) const;
 	UBSProgressionSubsystem* Progress() const;
+	void LoadLoot();
 	bool SeatGuest(UWorld& InWorld, const FBSNetPlayer& Player);
 	void Subscribe(FSeat& Seat);
 	void Unsubscribe(FSeat& Seat);
@@ -179,6 +190,10 @@ private:
 	void HandleCue(const FBSEnemyCue& Cue);
 	void NoteHit(int32 Slot, AActor* Struck, int32 Amount, bool bCrit, bool bArea, const FString& DamageType);
 	void HandleItem(int32 Slot, const FBSItemDef& Item);
+	/** Un joueur s'est transformé : les autres voient son aura. */
+	void ShowForm(FSeat& Seat, const FBSTransformationDef& Form);
+	/** Ce qui dure et doit figurer dans l'image d'un joueur qui revient : zones, ondes, transformations. */
+	void PublishLasting(int64 Tick);
 
 	void ScanNewActors(int64 Tick);
 	void ScanFoes();
@@ -220,6 +235,12 @@ private:
 	FDelegateHandle CueHandle;
 	FBSNetZoneFeed Zones;
 	TArray<int32> ShownWaves;
+	/** Ondes en cours à ce tick, avec leur âge. */
+	TArray<FBSNetEvent> RunningWaves;
+	/** Modèle chargé une fois : chaque invité en reçoit une copie. */
+	FBSMatchLoot LootModel;
+	bool bLootReady = false;
+	FBSTransformations Forms;
 	/** Alliés relevés ou revenus, décidés par la partie. */
 	FDelegateHandle AllyHandle;
 	/** Dernière offre de boss du joueur 1 déjà donnée aux invités. */

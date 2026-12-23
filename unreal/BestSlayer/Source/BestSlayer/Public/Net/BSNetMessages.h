@@ -15,7 +15,7 @@ enum class EBSNetMsg : uint8
 	Hello = 1, Choice = 2, Loading = 3, Ready = 4, ImageRequest = 5, Request = 6,
 	// Hôte vers invité, fiable
 	Accept = 20, Refuse = 21, Lobby = 22, Setup = 23, Go = 24, Batch = 25, Image = 26, SlotState = 27, Offer = 28, Shop = 29,
-	Answer = 30, Marks = 31, Signal = 32, Ended = 33, Closed = 34,
+	Answer = 30, Marks = 31, Signal = 32, Ended = 33, Closed = 34, Items = 35,
 	// Non fiable : monde (hôte vers invité), entrées (invité vers hôte)
 	Snapshot = 40, Ack = 41, Ping = 42, Input = 50, Pong = 51
 };
@@ -91,7 +91,10 @@ struct BESTSLAYER_API FBSNetSetup
 	bool Read(FBSNetReader& R, const FBSNetCatalog& Catalog, int32 ExpectedSlot, int32 MaxAllowed);
 };
 
-/** Carte d'objet. Un objet du catalogue ne voyage que par son identifiant ; un Unique, généré en partie, en entier. */
+/**
+ * Carte d'objet. Un objet du catalogue ne voyage que par son identifiant ; un Unique, généré en partie, ou un objet dont
+ * les stats ont changé (malédiction du Marchand Louche) voyage en entier.
+ */
 struct BESTSLAYER_API FBSNetCard
 {
 	struct FStat
@@ -100,7 +103,9 @@ struct BESTSLAYER_API FBSNetCard
 		float Value = 0.f;
 	};
 	FString Id;
-	/** Uniques seulement. */
+	/** Objet du catalogue aux stats changées : les siennes suivent. */
+	bool bAltered = false;
+	/** Uniques et objets changés seulement. */
 	FString Name;
 	FString Special;
 	FString Family;
@@ -108,9 +113,21 @@ struct BESTSLAYER_API FBSNetCard
 	TArray<FStat> Stats;
 
 	bool IsUnique() const { return Id.StartsWith(TEXT("unique:")); }
+	/** Décrite en entier dans le message. */
+	bool IsWhole() const { return bAltered || IsUnique(); }
 	void Write(FBSNetWriter& W) const;
 	void Read(FBSNetReader& R);
 };
+
+/** Objets d'un joueur, dans l'ordre où il les a pris. */
+namespace BSNetCards
+{
+	BESTSLAYER_API void Write(FBSNetWriter& W, const TArray<FBSNetCard>& Items);
+	/** Faux si la liste est trop longue ou illisible. */
+	BESTSLAYER_API bool Read(FBSNetReader& R, TArray<FBSNetCard>& Out);
+	/** Cartes de Items absentes de HaveIds, exemplaire par exemplaire : ce que l'invité a manqué. */
+	BESTSLAYER_API TArray<FBSNetCard> Missing(const TArray<FString>& HaveIds, const TArray<FBSNetCard>& Items);
+}
 
 /** Mesures d'un joueur, pour ses gains de méta et l'écran de fin. */
 struct BESTSLAYER_API FBSNetRun
@@ -216,7 +233,7 @@ struct BESTSLAYER_API FBSNetOffer
 	bool Read(FBSNetReader& R);
 };
 
-/** Étal du Marchand, propre à chaque joueur. */
+/** Ce qu'un joueur a à portée de main : invite d'interaction, et étal du Marchand s'il est au contact. Propre à chacun. */
 struct BESTSLAYER_API FBSNetShop
 {
 	struct FItem
@@ -224,9 +241,19 @@ struct BESTSLAYER_API FBSNetShop
 		FBSNetCard Card;
 		int32 Price = 0;
 		bool bSold = false;
+		/** Malédiction (Marchand Louche) et boniment ; vides sans. */
+		FString Curse;
+		FString Pitch;
 	};
+	static constexpr int32 StockMax = 8;
+	/** Au contact d'un étal ouvert. */
 	bool bOpen = false;
 	TArray<FItem> Stock;
+	/** « −12 % PV max : objet épique » ; vide : rien à portée. */
+	FString Prompt;
+	/** La touche d'interaction agit (sinon l'invite n'est qu'une information). */
+	bool bPromptActs = false;
+	bool operator==(const FBSNetShop& O) const;
 	void Write(FBSNetWriter& W) const;
 	bool Read(FBSNetReader& R);
 };

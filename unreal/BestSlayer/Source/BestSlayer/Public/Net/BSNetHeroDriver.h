@@ -33,6 +33,13 @@ public:
 	ABSNetPuppetController();
 	/** Pas de caméra : l'écran reste celui du joueur de ce poste. */
 	virtual void SpawnPlayerCameraManager() override {}
+	/**
+	 * Sans joueur, un contrôleur du serveur se croit local : vibrations, menus et sons iraient au joueur de ce poste. Il ne
+	 * l'est que le temps d'un pas de mouvement : UCharacterMovementComponent ne déplace qu'un pion « contrôlé localement ».
+	 */
+	virtual bool IsLocalController() const override { return bMoving; }
+	/** Vrai pendant le pas de mouvement que joue le pilote. */
+	bool bMoving = false;
 };
 
 /**

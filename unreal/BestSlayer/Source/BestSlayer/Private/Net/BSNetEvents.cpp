@@ -523,3 +523,37 @@ namespace BSNetEvents
 		return true;
 	}
 }
+
+// --- État de partie ----------------------------------------------------------------------------------------------------
+
+TArray<int32> FBSNetStatus::Values() const
+{
+	TArray<int32> Out;
+	Out.Add(Phase);
+	Out.Add(Wave);
+	Out.Add(FinalWave);
+	Out.Add(Kills);
+	Out.Add(Streak);
+	Out.Add(Countdown);
+	Out.Add(bFinalBoss ? BSNetEvents::StatusFinalBoss : 0);
+	Out.Add(Alive);
+	return Out;
+}
+
+bool FBSNetStatus::FromEvent(const FBSNetEvent& Event, FBSNetStatus& Out)
+{
+	if (Event.Type != EBSNetEvent::Status || Event.Fields.Num() < 9)
+	{
+		return false;
+	}
+	// Le champ 0 est le tick
+	Out.Phase = Event.IntAt(1);
+	Out.Wave = Event.IntAt(2);
+	Out.FinalWave = Event.IntAt(3);
+	Out.Kills = Event.IntAt(4);
+	Out.Streak = Event.IntAt(5);
+	Out.Countdown = Event.IntAt(6);
+	Out.bFinalBoss = (Event.IntAt(7) & BSNetEvents::StatusFinalBoss) != 0;
+	Out.Alive = Event.IntAt(8);
+	return true;
+}

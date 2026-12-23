@@ -108,6 +108,26 @@ struct BESTSLAYER_API FBSNetEvent
 	FLinearColor ColorAt(int32 I) const { return Fields.IsValidIndex(I) ? Fields[I].C : FLinearColor(0.f, 0.f, 0.f, 0.f); }
 };
 
+/** État de la partie tel qu'il voyage (EBSNetEvent::Status) : ces huit valeurs, après le tick. */
+struct BESTSLAYER_API FBSNetStatus
+{
+	/** EBSMatchPhase. */
+	int32 Phase = 0;
+	int32 Wave = 0;
+	int32 FinalWave = 0;
+	int32 Kills = 0;
+	int32 Streak = 0;
+	/** Secondes avant la suite, arrondies au-dessus ; 0 sans compte à rebours. */
+	int32 Countdown = 0;
+	bool bFinalBoss = false;
+	int32 Alive = 0;
+
+	/** Valeurs à donner à FBSNetReplicator::SetStatus. */
+	TArray<int32> Values() const;
+	/** Faux si l'événement n'est pas un état de partie complet. */
+	static bool FromEvent(const FBSNetEvent& Event, FBSNetStatus& Out);
+};
+
 /** Coup montré par les invités (12 octets sur le réseau). */
 struct BESTSLAYER_API FBSNetHit
 {

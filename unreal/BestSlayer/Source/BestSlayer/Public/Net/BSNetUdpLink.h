@@ -57,7 +57,7 @@ public:
 	void Tick(int64 NowMs);
 
 	virtual void Send(int32 Peer, EBSNetChannel Channel, const TArray<uint8>& Bytes) override;
-	virtual void Disconnect(int32 Peer) override;
+	virtual void Disconnect(int32 Peer, EBSNetBye Why) override;
 	virtual void SetLoading(int32 Peer, bool bLoading) override;
 	virtual bool Quality(int32 Peer, double& OutLoss, double& OutRttMs) const override;
 	virtual void Connect(const FString& Address) override;
@@ -128,7 +128,7 @@ private:
 	void OnData(int32 PeerId, const TArray<uint8>& Bytes, bool bHasAck);
 	void OnAck(FPeer& P, int32 Ack, uint32 Bits);
 	bool TakeChunk(FPeer& P, const FChunk& Chunk);
-	void Farewell(const FPeer& P);
+	void Farewell(const FPeer& P, EBSNetBye Why);
 
 	IBSNetDatagrams& Out;
 	IBSNetRandom& Random;

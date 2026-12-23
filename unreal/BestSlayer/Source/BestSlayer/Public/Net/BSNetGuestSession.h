@@ -20,6 +20,8 @@ public:
 	virtual void OnAck(const FBSNetAck& Ack) = 0;
 	/** Reprise après une coupure : le héros prédit repart du premier accusé. */
 	virtual void RestartPrediction() = 0;
+	/** Reprise à chaud : tous les objets pris, dans l'ordre. Une réponse perdue pendant la coupure se rattrape ici. */
+	virtual void OnItems(const TArray<FBSNetCard>& Items, bool bFresh) = 0;
 	/** État privé : Groups nomme les groupes qui viennent de changer. */
 	virtual void OnSlotState(const FBSNetSlotState& State, int32 Groups) = 0;
 	virtual void OnOffer(const FBSNetOffer& Offer) = 0;
@@ -87,7 +89,7 @@ public:
 	FCounters Counters;
 
 	virtual void OnPeerConnected(int32 Peer) override;
-	virtual void OnPeerDisconnected(int32 Peer) override;
+	virtual void OnPeerDisconnected(int32 Peer, EBSNetBye Why) override;
 	virtual void OnPeerMessage(int32 Peer, EBSNetChannel Channel, const TArray<uint8>& Bytes) override;
 	virtual void OnConnectFailed() override;
 
@@ -102,6 +104,10 @@ private:
 	void GiveUp(const TCHAR* Code);
 	/** Fin de session vers le menu. */
 	void Drop(const FString& Code, const FString& Guest = FString(), const FString& Host = FString());
+	/** Partie finie sans bilan (hôte parti, renvoi) : gains notés gardés, puis menu. */
+	void LoseMatch(const FString& Code);
+	/** Dernier instantané arrivé trop tôt (avant « go » ou avant l'image). */
+	void PlayPending();
 	void ToLobby();
 	void ClearMatch();
 	void SaveTicket(int64 NowUnix);

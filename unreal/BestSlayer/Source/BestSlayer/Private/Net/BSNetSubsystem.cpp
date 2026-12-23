@@ -170,6 +170,7 @@ FString UBSNetSubsystem::Host(int32 Port, const FString& HeroId)
 	OpenPort = Port > 0 ? Port : Config.Port;
 	FString Error;
 	if (!OpenSocket(OpenPort, Error)) { return Status = Error; }
+	DropWorlds();
 	HostWorld = MakeUnique<FBSNetHostWorld>(*this);
 	HostSession = MakeUnique<FBSNetHostSession>(*Link, *HostWorld, Random, Config, Catalog, Build);
 	HostWorld->Bind(HostSession.Get());

@@ -90,7 +90,7 @@ void FBSNetUdpLink::Close()
 {
 	for (const FPeer& P : Peers)
 	{
-		Farewell(P);
+		Farewell(P, EBSNetBye::Left);   // jeu quitté ou nouvelle session : personne à rappeler
 	}
 	Peers.Reset();
 	Dial = EDial::Idle;
@@ -101,7 +101,7 @@ void FBSNetUdpLink::Connect(const FString& Address)
 {
 	for (const FPeer& P : Peers)
 	{
-		Farewell(P);
+		Farewell(P, EBSNetBye::Cut);
 	}
 	Peers.Reset();
 	bHost = false;
@@ -176,25 +176,26 @@ void FBSNetUdpLink::SendHandshake(const FString& Address, int32 Kind, uint32 A, 
 	Out.SendTo(Address, W.Bytes);
 }
 
-void FBSNetUdpLink::Farewell(const FPeer& P)
+void FBSNetUdpLink::Farewell(const FPeer& P, EBSNetBye Why)
 {
 	FBSNetWriter W;
 	W.U8(BSNetUdp::Magic | BSNetUdp::KindBye);
 	W.U32(P.TokenA);
 	W.U32(P.TokenB);
+	W.U8(static_cast<int32>(Why));
 	for (int32 I = 0; I < 3; ++I)   // non fiable : trois copies, sinon l'autre attend le délai de coupure
 	{
 		Out.SendTo(P.Address, W.Bytes);
 	}
 }
 
-void FBSNetUdpLink::Disconnect(int32 Peer)
+void FBSNetUdpLink::Disconnect(int32 Peer, EBSNetBye Why)
 {
 	for (int32 I = 0; I < Peers.Num(); ++I)
 	{
 		if (Peers[I].Id == Peer)
 		{
-			Farewell(Peers[I]);
+			Farewell(Peers[I], Why);
 			Peers.RemoveAt(I);
 			return;
 		}
@@ -405,10 +406,10 @@ void FBSNetUdpLink::Tick(int64 NowMs)
 	}
 	for (const int32 Id : Gone)
 	{
-		Disconnect(Id);
+		Disconnect(Id, EBSNetBye::Cut);
 		if (Events != nullptr)
 		{
-			Events->OnPeerDisconnected(Id);
+			Events->OnPeerDisconnected(Id, EBSNetBye::Cut);
 		}
 	}
 }
@@ -448,6 +449,7 @@ void FBSNetUdpLink::Receive(const FString& Address, const TArray<uint8>& Bytes, 
 	}
 	if (Kind == BSNetUdp::KindBye)
 	{
+		const EBSNetBye Why = R.Left() > 0 && R.U8() == static_cast<int32>(EBSNetBye::Left) ? EBSNetBye::Left : EBSNetBye::Cut;
 		for (int32 I = 0; I < Peers.Num(); ++I)
 		{
 			if (Peers[I].Id == Id)
@@ -458,7 +460,7 @@ void FBSNetUdpLink::Receive(const FString& Address, const TArray<uint8>& Bytes, 
 		}
 		if (Events != nullptr)
 		{
-			Events->OnPeerDisconnected(Id);
+			Events->OnPeerDisconnected(Id, Why);
 		}
 		return;
 	}
@@ -517,10 +519,10 @@ void FBSNetUdpLink::OnHandshake(const FString& Address, int32 Kind, const TArray
 		if (Old != 0)
 		{
 			// Même adresse, nouvelle connexion : le jeu de l'invité a été relancé, l'ancienne liaison est morte
-			Disconnect(Old);
+			Disconnect(Old, EBSNetBye::Cut);
 			if (Events != nullptr)
 			{
-				Events->OnPeerDisconnected(Old);
+				Events->OnPeerDisconnected(Old, EBSNetBye::Cut);
 			}
 		}
 		if (Peers.Num() >= Config.MaxPlayers - 1 + Config.SpareConnections)

@@ -211,7 +211,8 @@ void FBSNetReplicator::Kill(int32 Id, int32 Killer, EBSNetKill How)
 void FBSNetReplicator::SetBoss(int32 Id, int32 State, const FString& Attack, float Windup)
 {
 	FEntry* E = Find(Id);
-	if (!E || (E->bHasBoss && E->Boss.IntAt(1) == State && E->Boss.TextAt(2) == Attack))
+	// La durée de préparation se mesure en cours de route : elle repart une fois connue, sans changer d'état
+	if (!E || (E->bHasBoss && E->Boss.IntAt(1) == State && E->Boss.TextAt(2) == Attack && FMath::Abs(E->Boss.NumAt(3) - Windup) < 0.001f))
 	{
 		return;
 	}
@@ -496,6 +497,10 @@ FBSNetBatch FBSNetReplicator::FullImage(uint32 Tick) const
 			BSNetProps::Pack(Bytes, E.Prop, Lo, Hi);
 			Out.Events.Add(FBSNetEvent(EBSNetEvent::DecoMoves).Data(Bytes));
 		}
+	}
+	for (const FBSNetEvent& E : Lasting)
+	{
+		Out.Events.Add(E);
 	}
 	if (StatusValues.Num() == 8)
 	{

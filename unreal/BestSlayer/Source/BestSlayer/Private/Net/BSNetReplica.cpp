@@ -3,6 +3,23 @@
 #include "Net/BSNetPvp.h"
 #include "Net/BSNetWire.h"
 
+namespace BSNetReplicaSort
+{
+	/** Même entité ? Un identifiant peut resservir après 65 535 créations. */
+	bool Same(const FBSNetEvent& Known, const FBSNetEvent& Sent)
+	{
+		if (Known.Type != Sent.Type)
+		{
+			return false;
+		}
+		if (Known.Type == EBSNetEvent::Enemy)
+		{
+			return Known.IntAt(1) == Sent.IntAt(1) && Known.IntAt(4) == Sent.IntAt(4) && Known.TextAt(5) == Sent.TextAt(5) && Known.TextAt(6) == Sent.TextAt(6);
+		}
+		return Known.Type != EBSNetEvent::Shot || Known.IntAt(7) == Sent.IntAt(7);   // orbe renvoyée pendant la coupure
+	}
+}
+
 FBSNetReplica::FBSNetReplica(const FBSNetConfig& InConfig, IBSNetReplicaView& InView, bool bInPvp)
 	: Config(InConfig)
 	, View(InView)
@@ -204,11 +221,8 @@ bool FBSNetReplica::OnBatch(const TArray<uint8>& Bytes)
 	{
 		++Counters.Images;
 		DiffStreak = 0;
-		for (const FEntity& E : Entities)
-		{
-			View.RemoveReplica(E.Id, false);
-		}
-		Entities.Reset();
+		View.ImageStarts();
+		SortOut(Batch.Events);
 	}
 	for (const FBSNetEvent& E : Batch.Events)
 	{
@@ -221,6 +235,31 @@ bool FBSNetReplica::OnBatch(const TArray<uint8>& Bytes)
 	EventTick = static_cast<int64>(Batch.Tick) > EventTick ? static_cast<int64>(Batch.Tick) : EventTick;
 	CompareHash();
 	return true;
+}
+
+void FBSNetReplica::SortOut(const TArray<FBSNetEvent>& Events)
+{
+	for (int32 I = Entities.Num() - 1; I >= 0; --I)
+	{
+		const FEntity& E = Entities[I];
+		const int32 Id = E.Id;
+		if (E.bDead)
+		{
+			Entities.RemoveAt(I);
+			View.RemoveReplica(Id, true);   // sa mort finit de se jouer
+			continue;
+		}
+		bool bStays = false;
+		for (const FBSNetEvent& Sent : Events)
+		{
+			bStays = bStays || (Sent.Fields.Num() > 0 && Sent.IntAt(0) == Id && BSNetReplicaSort::Same(E.Create, Sent));
+		}
+		if (!bStays)
+		{
+			Entities.RemoveAt(I);
+			View.ForgetReplica(Id);
+		}
+	}
 }
 
 void FBSNetReplica::Apply(const FBSNetEvent& E, uint32 Tick, bool bLive)
@@ -238,17 +277,23 @@ void FBSNetReplica::Apply(const FBSNetEvent& E, uint32 Tick, bool bLive)
 	case EBSNetEvent::Deco:
 	{
 		const int32 Id = E.IntAt(0);
-		if (!Find(Id))
+		FEntity* Known = Find(Id);
+		if (!Known)
 		{
 			FEntity N;
 			N.Id = Id;
 			N.bEnemy = E.Type == EBSNetEvent::Enemy;
 			N.bProp = E.Type == EBSNetEvent::Deco;
+			N.Create = E;
 			Entities.Add(N);
 		}
-		else if (E.Type != EBSNetEvent::Shot && E.Type != EBSNetEvent::Marker)
+		else if (E.Type != EBSNetEvent::Marker && (E.Type != EBSNetEvent::Shot || !bLive))
 		{
-			return;   // seuls une orbe renvoyée et une stèle qui progresse se renvoient
+			return;   // seuls une orbe renvoyée et une stèle qui progresse se renvoient ; l'orbe d'une image est déjà la bonne
+		}
+		else
+		{
+			Known->Create = E;
 		}
 		View.SpawnReplica(Id, E, bLive);
 		return;

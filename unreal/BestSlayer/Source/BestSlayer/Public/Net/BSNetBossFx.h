@@ -87,6 +87,8 @@ public:
 
 	/** Zones présentes à ce tick ; ajoute à Out les événements à envoyer. */
 	void Scan(int64 Tick, const TArray<FBSNetZone>& Present, TArray<FBSNetEvent>& Out);
+	/** Zones en cours telles que l'invité les verrait à ce tick : pour l'image d'un joueur qui revient. */
+	TArray<FBSNetEvent> Present(int64 Tick) const;
 	void Reset() { Known.Reset(); }
 	int32 Num() const { return Known.Num(); }
 

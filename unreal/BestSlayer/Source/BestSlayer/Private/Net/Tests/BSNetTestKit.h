@@ -317,6 +317,12 @@ namespace BSNetTestKit
 		{
 			FBSNetHeroSave S;
 			S.Health = 64.f;
+			for (const FString& Id : Taken)
+			{
+				FBSNetCard Card;
+				Card.Id = Id;
+				S.Items.Add(Card);
+			}
 			return S;
 		}
 		virtual TArray<FBSNetOffer> OpenOffers(int32 Slot) override
@@ -350,11 +356,14 @@ namespace BSNetTestKit
 			return FString();
 		}
 		virtual void RefreshOffer(int32 Slot, int32 OfferId) override { Hero(Slot)->Offer.Cards[2].Id = FString(TEXT("epsilon")); }
-		virtual FBSNetShop ReadShop(int32 Slot) override { return FBSNetShop(); }
+		/** Objets de chaque invité, et ce qu'ils ont à portée. */
+		TArray<FString> Taken;
+		FBSNetShop Shop;
+		virtual FBSNetShop ReadShop(int32 Slot) override { return Shop; }
 		virtual FString BuyAtMerchant(int32 Slot, int32 Index) override { return FString(); }
 		virtual FString BuyAtForge(int32 Slot, const FString& Action) override { Hero(Slot)->Gold -= 10; return FString(); }
 		virtual void SetScreenOpen(int32 Slot, bool bForge, bool bOpen) override { if (FHeroNow* H = Hero(Slot)) { H->bScreen = bOpen; } }
-		virtual void PressInteract(int32 Slot) override { ++Hero(Slot)->Interacts; }
+		virtual FString PressInteract(int32 Slot) override { ++Hero(Slot)->Interacts; return FString(); }
 		virtual FString SendPvp(int32 Slot, const FString& Kind, const FString& Affix) override { LastSend = Kind; return FString(); }
 		virtual void ShowSignal(const FBSNetSignal& Signal) override { Signals.Add(Signal); }
 	};
@@ -398,7 +407,24 @@ namespace BSNetTestKit
 		virtual void RestartPrediction() override { ++Restarts; }
 		virtual void OnSlotState(const FBSNetSlotState& State, int32 Groups) override { Slot = State; }
 		virtual void OnOffer(const FBSNetOffer& InOffer) override { ++Offers; Offer = InOffer; }
-		virtual void OnShop(const FBSNetShop& Shop) override {}
+		TArray<FBSNetCard> Items;
+		int32 ItemLists = 0;
+		int32 FreshLists = 0;
+		FBSNetShop Shop;
+		int32 Shops = 0;
+		int32 Forgotten = 0;
+		virtual void OnItems(const TArray<FBSNetCard>& InItems, bool bFresh) override
+		{
+			++ItemLists;
+			FreshLists += bFresh ? 1 : 0;
+			Items = InItems;
+		}
+		virtual void OnShop(const FBSNetShop& InShop) override { ++Shops; Shop = InShop; }
+		virtual void ForgetReplica(int32 Id) override
+		{
+			++Forgotten;
+			Alive.RemoveAll([Id](int32 X) { return X == Id; });
+		}
 		virtual void OnAnswer(const FBSNetAnswer& Answer) override { Answers.Add(Answer); }
 		virtual void OnMarks(const TArray<FBSNetMark>& Marks) override {}
 		virtual void OnSignal(const FBSNetSignal& Signal) override { Signals.Add(Signal); }
@@ -438,7 +464,24 @@ namespace BSNetTestKit
 		virtual void HeroAct(int32 HeroSlot, EBSNetHeroAct Act, const FBSNetValue& Arg) override {}
 		virtual void HeroLeft(int32 HeroSlot) override {}
 		virtual void ShowHit(const FBSNetHit& Hit) override {}
-		virtual void MatchEvent(const FBSNetEvent& Event, bool bLive) override {}
+		FBSNetStatus Status;
+		/** Attaque de boss annoncée, et sa durée. */
+		FString BossAttack;
+		float BossWindup = 0.f;
+		/** Zones et ondes reçues avec une image du monde. */
+		int32 QuietFx = 0;
+		int32 Images = 0;
+		virtual void ImageStarts() override { ++Images; }
+		virtual void MatchEvent(const FBSNetEvent& Event, bool bLive) override
+		{
+			if (Event.Type == EBSNetEvent::Status) { FBSNetStatus::FromEvent(Event, Status); }
+			if (Event.Type == EBSNetEvent::Fx && !bLive) { ++QuietFx; }
+			if (Event.Type == EBSNetEvent::Boss)
+			{
+				BossAttack = Event.TextAt(2);
+				BossWindup = Event.NumAt(3);
+			}
+		}
 	};
 
 	struct FHostPost

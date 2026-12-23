@@ -118,7 +118,7 @@ void FBSNetGuestSession::Leave()
 	{
 		Game.StoreTicket(nullptr);
 	}
-	Link.Disconnect(IBSNetTransport::HostPeer);
+	Link.Disconnect(IBSNetTransport::HostPeer, EBSNetBye::Left);
 	bLinked = false;
 	State = EBSNetState::Offline;
 	ClearMatch();
@@ -128,6 +128,15 @@ void FBSNetGuestSession::Leave()
 	Secret.Reset();
 	bCold = false;
 	Game.ShowMenu();
+}
+
+void FBSNetGuestSession::LoseMatch(const FString& Code)
+{
+	if (State == EBSNetState::Running && Phase == EPhase::None)
+	{
+		Game.SettleLost(Mine.RunStats);   // en reprise, c'est Leave qui solde
+	}
+	Drop(Code);
 }
 
 void FBSNetGuestSession::Drop(const FString& Code, const FString& Guest, const FString& Host)
@@ -177,9 +186,14 @@ void FBSNetGuestSession::OnConnectFailed()
 	}
 }
 
-void FBSNetGuestSession::OnPeerDisconnected(int32 Peer)
+void FBSNetGuestSession::OnPeerDisconnected(int32 Peer, EBSNetBye Why)
 {
 	bLinked = false;
+	if (Why == EBSNetBye::Left && State != EBSNetState::Offline)
+	{
+		LoseMatch(FString(TEXT("host_left")));   // l'hôte a fermé : le rappeler une minute ne servirait à rien
+		return;
+	}
 	if (State == EBSNetState::Running)
 	{
 		if (Phase == EPhase::None)
@@ -213,8 +227,8 @@ void FBSNetGuestSession::SimulateCut()
 {
 	if (State == EBSNetState::Running && Phase == EPhase::None)
 	{
-		Link.Disconnect(IBSNetTransport::HostPeer);
-		OnPeerDisconnected(IBSNetTransport::HostPeer);
+		Link.Disconnect(IBSNetTransport::HostPeer, EBSNetBye::Cut);
+		OnPeerDisconnected(IBSNetTransport::HostPeer, EBSNetBye::Cut);
 	}
 }
 
@@ -291,7 +305,7 @@ void FBSNetGuestSession::OnRefuse(FBSNetReader& R)
 		{
 			// L'hôte n'a pas encore vu la coupure : la place est à nous, on rappelle
 			Phase = EPhase::Calling;
-			Link.Disconnect(IBSNetTransport::HostPeer);
+			Link.Disconnect(IBSNetTransport::HostPeer, EBSNetBye::Cut);
 			bLinked = false;
 			RetryMs = Now + static_cast<int64>(Config.ReconnectRetryS * 1000.f);
 			return;
@@ -386,11 +400,19 @@ void FBSNetGuestSession::OnGo(FBSNetReader& R)
 		Phase = EPhase::WaitingImage;
 		DeadlineMs = Now + static_cast<int64>(2.f * Config.ReadyTimeoutS * 1000.f);
 	}
-	if (PendingSnapshot.Num() > 0)
+	if (!Go.bResume)
+	{
+		PlayPending();   // en reprise, il attend l'image : sans elle, ses ennemis n'existent pas encore
+	}
+}
+
+void FBSNetGuestSession::PlayPending()
+{
+	if (PendingSnapshot.Num() > 0 && World != nullptr)
 	{
 		World->OnSnapshot(PendingSnapshot, Now);
-		PendingSnapshot.Reset();
 	}
+	PendingSnapshot.Reset();
 }
 
 void FBSNetGuestSession::OnImage(const TArray<uint8>& Batch)
@@ -407,6 +429,7 @@ void FBSNetGuestSession::OnImage(const TArray<uint8>& Batch)
 		return;
 	}
 	bAwaitingImage = false;
+	PlayPending();
 	if (bResuming)
 	{
 		Phase = EPhase::None;
@@ -606,6 +629,16 @@ void FBSNetGuestSession::OnPeerMessage(int32 Peer, EBSNetChannel Channel, const 
 		}
 		break;
 	}
+	case EBSNetMsg::Items:
+	{
+		const bool bFresh = R.Bool();
+		TArray<FBSNetCard> Items;
+		if (bRunning && BSNetCards::Read(R, Items) && R.Done())
+		{
+			Game.OnItems(Items, bFresh);
+		}
+		break;
+	}
 	case EBSNetMsg::Shop:
 	{
 		FBSNetShop Shop;
@@ -664,11 +697,7 @@ void FBSNetGuestSession::OnPeerMessage(int32 Peer, EBSNetChannel Channel, const 
 	case EBSNetMsg::Closed:
 	{
 		const FString Code = R.Text(32);
-		if (State == EBSNetState::Running)
-		{
-			Game.SettleLost(Mine.RunStats);
-		}
-		Drop(R.Done() ? Code : FString(TEXT("host_left")));
+		LoseMatch(R.Done() ? Code : FString(TEXT("host_left")));
 		break;
 	}
 	default:

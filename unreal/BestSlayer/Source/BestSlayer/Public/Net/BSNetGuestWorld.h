@@ -80,6 +80,8 @@ struct BESTSLAYER_API FBSNetGuestBoard
 	TArray<FBSNetOffer> Offers;
 	/** Change à chaque offre reçue, retirée ou relancée. */
 	int32 OffersStamp = 0;
+	/** À portée de main : invite d'interaction et étal du Marchand. */
+	FBSNetShop Shop;
 	/** Dernier refus de l'hôte, à dire au joueur (code de FBSNetAnswer) ; vide sans refus. */
 	FString Refusal;
 	float RefusalAgeS = 1000.f;
@@ -108,6 +110,8 @@ class BESTSLAYER_API FBSNetGuestWorld : public IBSNetGuestGame, public IBSNetRep
 public:
 	FBSNetGuestWorld(IBSNetGuestHooks& InHooks, const FBSNetConfig& InConfig);
 	virtual ~FBSNetGuestWorld() override;
+	FBSNetGuestWorld(const FBSNetGuestWorld&) = delete;
+	FBSNetGuestWorld& operator=(const FBSNetGuestWorld&) = delete;
 
 	void Bind(FBSNetGuestSession* InSession) { Session = InSession; }
 
@@ -157,6 +161,10 @@ public:
 	void ChooseCard(int32 Index);
 	void AskReroll();
 	void TellOfferShown(bool bShown);
+	/** Achète la carte Index de l'étal ouvert ; l'objet arrive quand l'hôte l'a donné. */
+	void AskBuy(int32 Index);
+	/** [Interagir] avec ce que montre l'invite. Faux si rien n'est à portée. */
+	bool AskInteract();
 
 	// --- IBSNetGuestGame ---
 	virtual void LoadArena(const FBSNetSetup& Setup) override;
@@ -167,7 +175,8 @@ public:
 	virtual void RestartPrediction() override;
 	virtual void OnSlotState(const FBSNetSlotState& State, int32 Groups) override;
 	virtual void OnOffer(const FBSNetOffer& Offer) override;
-	virtual void OnShop(const FBSNetShop& Shop) override {}
+	virtual void OnShop(const FBSNetShop& Shop) override { Board.Shop = Shop; }
+	virtual void OnItems(const TArray<FBSNetCard>& Items, bool bFresh) override;
 	virtual void OnAnswer(const FBSNetAnswer& Answer) override;
 	virtual void OnMarks(const TArray<FBSNetMark>& Marks) override {}
 	virtual void OnSignal(const FBSNetSignal& Signal) override;
@@ -176,6 +185,8 @@ public:
 	virtual void SettleLost(const FBSNetRun& Run) override;
 
 	// --- IBSNetReplicaView ---
+	virtual void ImageStarts() override { Zones.Reset(); }
+	virtual void ForgetReplica(int32 Id) override;
 	virtual void SpawnReplica(int32 Id, const FBSNetEvent& Create, bool bLive) override;
 	virtual void RemoveReplica(int32 Id, bool bDying) override;
 	virtual void KillReplica(int32 Id, int32 Killer, EBSNetKill How) override;
@@ -204,6 +215,8 @@ private:
 		bool bPlaced = false;
 		/** Gestes reçus de l'hôte, joués au prochain tick. */
 		int32 Buttons = 0;
+		/** Transformations déjà montrées sur lui : une image du monde les répète. */
+		TArray<FString> Forms;
 	};
 	struct FCopy
 	{
@@ -228,9 +241,11 @@ private:
 	void ApplyFx(const FBSNetEvent& E);
 	void ApplyDowns(const FBSNetEvent& E);
 	void PlayOwnHit(AActor& Target, const FBSNetHit& Hit);
-	void TakeCard(const FBSNetCard& Card);
-	/** Pose l'objet, puis les transformations qu'il achève, sur les stats affichées. */
-	void NoteItem(const FBSItemDef& Item);
+	/** bQuiet : objet repris au retour, déjà fêté. */
+	void TakeCard(const FBSNetCard& Card, bool bQuiet = false);
+	/** Pose l'objet sur les stats affichées ; renvoie les transformations qu'il achève, posées elles aussi. */
+	TArray<FBSTransformationDef> NoteItem(const FBSItemDef& Item);
+	void AddToast(const FBSNetToast& Toast);
 	void SyncMine();
 	void ResetMine();
 	void FollowReturn(ACharacter& Body);

@@ -517,7 +517,13 @@ struct FBSNetBossRun
 	template <typename TActor>
 	static void FollowState(TActor& Actor, EBSBossState Wanted, FName Attack, float WindupS)
 	{
-		if (Actor.IsDead() || Wanted == EBSBossState::Dead || (Wanted == Actor.State && Attack == Actor.CurrentAttack)) { return; }
+		if (Actor.IsDead() || Wanted == EBSBossState::Dead) { return; }
+		if (Wanted == Actor.State && Attack == Actor.CurrentAttack)
+		{
+			// Même annonce, durée enfin connue de l'hôte (contre, phase) : la jauge en cours change seulement de vitesse
+			if (Wanted == EBSBossState::Windup && WindupS > 0.f) { Actor.WindupLength = WindupS; }
+			return;
+		}
 		const EBSBossState Before = Actor.State;
 		Actor.State = Wanted;
 		Actor.StateS = 0.f;

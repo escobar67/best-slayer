@@ -258,7 +258,10 @@ void FBSNetHeroDriver::Play(const FBSNetInputFrame& Frame, FBSNetPredictedStep* 
 	const FVector FeetKit = FeetCm();
 	FVector Wanted = Cmc->Velocity;
 	const bool bFalling = !Cmc->IsMovingOnGround();
+	ABSNetPuppetController* Puppet = Cast<ABSNetPuppetController>(Body->GetController());
+	if (Puppet) { Puppet->bMoving = true; }
 	static_cast<UActorComponent*>(Cmc)->TickComponent(BSNetDriverImpl::TickS, LEVELTICK_All, &Cmc->PrimaryComponentTick);
+	if (Puppet) { Puppet->bMoving = false; }
 	ExactCm = Body->GetActorLocation();
 
 	bool bStaggered = false;

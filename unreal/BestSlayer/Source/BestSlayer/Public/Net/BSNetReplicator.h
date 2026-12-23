@@ -65,12 +65,14 @@ public:
 	void Remove(int32 Id);
 	/** Mort d'un ennemi, annoncée une seule fois. Killer : référence (−emplacement d'un héros, 0 personne). */
 	void Kill(int32 Id, int32 Killer, EBSNetKill How);
-	/** État d'attaque d'un boss, envoyé seulement s'il change. */
+	/** État d'attaque d'un boss, envoyé seulement s'il change ou si la durée de préparation vient d'être mesurée. */
 	void SetBoss(int32 Id, int32 State, const FString& Attack, float Windup);
 	/** Décor de boss qui bouge. */
 	void MoveProp(const FBSNetPropState& State);
 	/** Geste d'un héros, effet de boss, événement de partie : envoyés tels quels au prochain lot. */
 	void Push(const FBSNetEvent& Event);
+	/** Effets en cours qui durent (dangers au sol) : joints aux images de reprise, jamais aux lots. */
+	void SetLasting(const TArray<FBSNetEvent>& Events) { Lasting = Events; }
 	void AddHit(const FBSNetHit& Hit);
 	/** Trame qu'un héros vient d'appliquer : les autres invités rejoueront ses gestes. */
 	void NoteFrame(int32 Slot, const FBSNetInputFrame& Frame);
@@ -122,6 +124,7 @@ private:
 	FBSNetIds Ids;
 	TArray<FEntry> Entries;
 	TArray<FBSNetEvent> Pending;
+	TArray<FBSNetEvent> Lasting;
 	TArray<uint8> PropMoves;
 	/** Coups en attente par frappeur (0 à 7). */
 	TArray<FBSNetHit> Hits[8];

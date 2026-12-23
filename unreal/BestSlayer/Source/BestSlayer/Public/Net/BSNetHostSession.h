@@ -78,7 +78,7 @@ public:
 	virtual FString BuyAtForge(int32 Slot, const FString& Action) = 0;
 	/** L'écran d'offre ou de forge d'un invité est ouvert : la pause entre deux vagues l'attend. */
 	virtual void SetScreenOpen(int32 Slot, bool bForge, bool bOpen) = 0;
-	virtual void PressInteract(int32 Slot) = 0;
+	virtual FString PressInteract(int32 Slot) = 0;
 	virtual FString SendPvp(int32 Slot, const FString& Kind, const FString& Affix) = 0;
 	virtual void ShowSignal(const FBSNetSignal& Signal) = 0;
 };
@@ -131,6 +131,8 @@ public:
 	/** Une offre s'ouvre ou change pour ce joueur ; l'étal du Marchand s'ouvre ou change. */
 	void OfferChanged(int32 Slot, int32 OfferId);
 	void ShopChanged(int32 Slot);
+	/** Un objet est entré dans l'inventaire d'un invité : sa liste complète lui repart, il pose ce qui lui manque. */
+	void ItemsChanged(int32 Slot);
 	/** Signal d'équipe de l'hôte. */
 	void SendSignal(const FBSNetSignal& Signal);
 	/** Entités, coups et événements passent par lui ; nul hors partie. */
@@ -151,7 +153,7 @@ public:
 	FCounters Counters;
 
 	virtual void OnPeerConnected(int32 Peer) override;
-	virtual void OnPeerDisconnected(int32 Peer) override;
+	virtual void OnPeerDisconnected(int32 Peer, EBSNetBye Why) override;
 	virtual void OnPeerMessage(int32 Peer, EBSNetChannel Channel, const TArray<uint8>& Bytes) override;
 	virtual void OnConnectFailed() override {}
 
@@ -207,6 +209,8 @@ private:
 
 	void SendTo(int32 Slot, const FBSNetWriter& W);
 	void SendAll(const FBSNetWriter& W);
+	/** bFresh : reprise, les offres connues de l'invité n'ont plus cours. */
+	void SendItems(int32 Slot, bool bFresh);
 	void SendOffer(int32 Slot, const FBSNetOffer& Offer);
 	void SendAnswer(int32 Slot, const FBSNetRequest& R, const FString& Reason);
 	void BroadcastLobby();
@@ -221,7 +225,11 @@ private:
 	void OnOfferChoice(int32 Slot, const FBSNetRequest& R);
 	void OnPong(FGuest& G, int32 Seq);
 	void CheckAllReady();
-	void ResumeGuest(int32 Slot);
+	void ResumeGuest(int32 Slot, bool bCold);
+	/** Retire de Setup les joueurs dont la place n'est plus tenue, et les nomme. */
+	TArray<int32> DropGhosts();
+	/** En partie : place rendue tout de suite, héros retiré. */
+	void ReleaseSeat(int32 Slot, const TCHAR* Code);
 	void BeginCold(int32 Slot);
 	void FinishCold(int32 Slot);
 	FBSNetGo GoInfo() const;

@@ -178,6 +178,20 @@ void FBSNetZoneFeed::Scan(int64 Tick, const TArray<FBSNetZone>& Present, TArray<
 	}
 }
 
+TArray<FBSNetEvent> FBSNetZoneFeed::Present(int64 Tick) const
+{
+	TArray<FBSNetEvent> Out;
+	for (const FKnown& K : Known)
+	{
+		const double Seconds = static_cast<double>(Tick - K.SentTick) / 60.0;
+		FBSNetZone Now = K.Sent;
+		Now.Progress = BSNetBossFxImpl::Clamp01(Now.Progress + Now.Rate * static_cast<float>(Seconds));
+		Now.Dir = Now.DirAfter(Seconds);
+		Out.Add(Now.ToEvent());
+	}
+	return Out;
+}
+
 bool FBSNetZoneBoard::Apply(const FBSNetEvent& Event)
 {
 	FBSNetZone Z;

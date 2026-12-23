@@ -252,6 +252,10 @@ void FBSNetCard::Write(FBSNetWriter& W) const
 	W.Text(Id);
 	if (!IsUnique())
 	{
+		W.Bool(bAltered);
+	}
+	if (!IsWhole())
+	{
 		return;
 	}
 	W.Text(Name);
@@ -275,7 +279,8 @@ void FBSNetCard::Read(FBSNetReader& R)
 		R.Fail();
 		return;
 	}
-	if (!IsUnique())
+	bAltered = !IsUnique() && R.Bool();
+	if (!IsWhole())
 	{
 		return;
 	}
@@ -296,6 +301,49 @@ void FBSNetCard::Read(FBSNetReader& R)
 		S.Value = R.F32();
 		Stats.Add(S);
 	}
+}
+
+void BSNetCards::Write(FBSNetWriter& W, const TArray<FBSNetCard>& Items)
+{
+	const int32 Num = FMath::Min(Items.Num(), FBSNetHeroSave::ItemsMax);
+	W.U16(Num);
+	for (int32 I = 0; I < Num; ++I)
+	{
+		Items[I].Write(W);
+	}
+}
+
+bool BSNetCards::Read(FBSNetReader& R, TArray<FBSNetCard>& Out)
+{
+	Out.Reset();
+	const int32 Num = BSNetMessagesImpl::Count(R, FBSNetHeroSave::ItemsMax);
+	for (int32 I = 0; I < Num && R.Ok(); ++I)
+	{
+		FBSNetCard Card;
+		Card.Read(R);
+		Out.Add(Card);
+	}
+	return R.Ok();
+}
+
+TArray<FBSNetCard> BSNetCards::Missing(const TArray<FString>& HaveIds, const TArray<FBSNetCard>& Items)
+{
+	TArray<FString> Left = HaveIds;
+	TArray<FBSNetCard> Out;
+	for (const FBSNetCard& Card : Items)
+	{
+		int32 At = Left.Num() - 1;
+		while (At >= 0 && Left[At] != Card.Id) { --At; }
+		if (At < 0)
+		{
+			Out.Add(Card);
+		}
+		else
+		{
+			Left.RemoveAt(At);
+		}
+	}
+	return Out;
 }
 
 void FBSNetRun::Write(FBSNetWriter& W) const
@@ -331,12 +379,7 @@ void FBSNetHeroSave::Write(FBSNetWriter& W) const
 	W.F32(SkillCd);
 	W.F32(GuardArmor);
 	W.I32(BreathKills);
-	const int32 Num = FMath::Min(Items.Num(), ItemsMax);
-	W.U16(Num);
-	for (int32 I = 0; I < Num; ++I)
-	{
-		Items[I].Write(W);
-	}
+	BSNetCards::Write(W, Items);
 }
 
 void FBSNetHeroSave::Read(FBSNetReader& R)
@@ -347,13 +390,7 @@ void FBSNetHeroSave::Read(FBSNetReader& R)
 	SkillCd = BSNetMessagesImpl::Positive(R);
 	GuardArmor = BSNetMessagesImpl::Positive(R);
 	BreathKills = FMath::Clamp(R.I32(), 0, 10000);
-	const int32 Num = BSNetMessagesImpl::Count(R, ItemsMax);
-	for (int32 I = 0; I < Num && R.Ok(); ++I)
-	{
-		FBSNetCard Card;
-		Card.Read(R);
-		Items.Add(Card);
-	}
+	BSNetCards::Read(R, Items);
 }
 
 void FBSNetGo::Write(FBSNetWriter& W) const
@@ -579,27 +616,58 @@ bool FBSNetOffer::Read(FBSNetReader& R)
 
 void FBSNetShop::Write(FBSNetWriter& W) const
 {
+	W.Text(Prompt);
+	W.Bool(bPromptActs);
 	W.Bool(bOpen);
-	W.U8(Stock.Num());
-	for (const FItem& I : Stock)
+	const int32 Num = FMath::Min(Stock.Num(), StockMax);
+	W.U8(Num);
+	for (int32 I = 0; I < Num; ++I)
 	{
-		I.Card.Write(W);
-		W.I32(I.Price);
-		W.Bool(I.bSold);
+		Stock[I].Card.Write(W);
+		W.I32(Stock[I].Price);
+		W.Bool(Stock[I].bSold);
+		W.Text(Stock[I].Curse);
+		W.Text(Stock[I].Pitch);
 	}
+}
+
+bool FBSNetShop::operator==(const FBSNetShop& O) const
+{
+	if (bOpen != O.bOpen || Prompt != O.Prompt || bPromptActs != O.bPromptActs || Stock.Num() != O.Stock.Num())
+	{
+		return false;
+	}
+	for (int32 I = 0; I < Stock.Num(); ++I)
+	{
+		const FItem& A = Stock[I];
+		const FItem& B = O.Stock[I];
+		if (A.Card.Id != B.Card.Id || A.Price != B.Price || A.bSold != B.bSold || A.Curse != B.Curse || A.Pitch != B.Pitch)
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 bool FBSNetShop::Read(FBSNetReader& R)
 {
 	*this = FBSNetShop();
+	Prompt = R.Text(255);
+	bPromptActs = R.Bool();
 	bOpen = R.Bool();
 	const int32 Num = R.U8();
-	for (int32 I = 0; I < Num && I < 16 && R.Ok(); ++I)
+	if (Num > StockMax)
+	{
+		R.Fail();
+	}
+	for (int32 I = 0; I < Num && R.Ok(); ++I)
 	{
 		FItem Item;
 		Item.Card.Read(R);
 		Item.Price = FMath::Max(R.I32(), 0);
 		Item.bSold = R.Bool();
+		Item.Curse = R.Text(255);
+		Item.Pitch = R.Text(255);
 		Stock.Add(Item);
 	}
 	return R.Done();

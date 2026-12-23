@@ -17,6 +17,10 @@ public:
 	virtual void SpawnReplica(int32 Id, const FBSNetEvent& Create, bool bLive) = 0;
 	/** Entité à retirer (une victime en pleine animation de mort finit la sienne : bDying). */
 	virtual void RemoveReplica(int32 Id, bool bDying) = 0;
+	/** Une image complète arrive : ce qui durait (dangers au sol) est renvoyé par elle. */
+	virtual void ImageStarts() {}
+	/** Entité que l'image ne connaît plus : effacée sans effet de disparition, elle est partie pendant la coupure. */
+	virtual void ForgetReplica(int32 Id) = 0;
 	virtual void KillReplica(int32 Id, int32 Killer, EBSNetKill How) = 0;
 	/** Position et cap au tick d'affichage ; Vel nulle après un saut (pas de course d'animation). */
 	virtual void PlaceReplica(int32 Id, const FVector& Pos, double Yaw, const FVector& Vel) = 0;
@@ -67,7 +71,7 @@ public:
 	void SetHeroes(const TArray<int32>& Slots, int32 Predicted);
 	/** Instantané reçu ; vrai s'il est appliqué. */
 	bool OnSnapshot(const TArray<uint8>& Bytes, int64 NowMs);
-	/** Lot fiable reçu ; faux s'il est illisible. Une image complète remplace tout. */
+	/** Lot fiable reçu ; faux s'il est illisible. Une image complète garde ce qu'elle confirme et remplace le reste. */
 	bool OnBatch(const TArray<uint8>& Bytes);
 	/** À chaque tick : place les répliques au tick d'affichage. */
 	void Advance(float DeltaSeconds, int64 NowMs);
@@ -92,6 +96,8 @@ private:
 		bool bDead = false;
 		int32 HpQ = 65535;
 		int32 State = -1;
+		/** Événement de création (ou dernière version d'une orbe renvoyée) : dit si une image parle de la même entité. */
+		FBSNetEvent Create;
 		bool bPlaced = false;
 		FVector Shown = FVector::ZeroVector;
 		FBSNetInterpolation Buffer;
@@ -116,6 +122,8 @@ private:
 	FEntity* Find(int32 Id);
 	FHero* FindHero(int32 Slot);
 	void Apply(const FBSNetEvent& E, uint32 Tick, bool bLive);
+	/** Image complète : retire ce qu'elle ne confirme pas. */
+	void SortOut(const TArray<FBSNetEvent>& Events);
 	void QueueFrames(const FBSNetEvent& E);
 	void CompareHash();
 	void NotePeriod(int64 Gap);

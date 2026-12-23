@@ -20,6 +20,7 @@
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Match/BSMatchAura.h"
 #include "Match/BSMatchHeroes.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchMarker.h"
@@ -27,8 +28,10 @@
 #include "Net/BSNetReplicaActors.h"
 #include "Net/BSNetSpace.h"
 #include "Net/BSNetTomb.h"
+#include "Presentation/BSBossStage.h"
 #include "Progression/BSGroundPickup.h"
 #include "Progression/BSStatTools.h"
+#include "Vfx/BSVfxTypes.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSMatchFeed.h"
 
@@ -41,6 +44,9 @@ namespace BSNetGuestWorldImpl
 	/** Dernier coup reçu : au-delà, l'arc de l'écran est éteint. */
 	constexpr float ForgetHurtS = 60.f;
 	constexpr int32 LoudPerFrame = 3;
+	/** Transformation gagnée : mêmes secousse et durée de bannière que dans la partie de l'hôte. */
+	constexpr float FormShake = 0.5f;
+	constexpr float FormToastS = 3.f;
 	constexpr int32 GemBig = 5;
 	/** Vitesse (m/s) sous laquelle l'hôte est à l'arrêt, et celle d'une course pleine. */
 	constexpr double StillSpeed = 0.3;
@@ -57,6 +63,19 @@ namespace BSNetGuestWorldImpl
 	void Finish(AActor& Actor, const FVector& At, float YawDeg)
 	{
 		Actor.FinishSpawning(FTransform(FRotator(0.f, YawDeg, 0.f), At));
+	}
+
+	TArray<FBSItemStat> StatsOf(const FBSNetCard& Card)
+	{
+		TArray<FBSItemStat> Out;
+		for (const FBSNetCard::FStat& Line : Card.Stats)
+		{
+			FBSItemStat Stat;
+			Stat.Key = Line.Key;
+			Stat.Value = Line.Value;
+			Out.Add(Stat);
+		}
+		return Out;
 	}
 
 	double HalfHeight(const ACharacter& Body) { return Body.GetCapsuleComponent()->GetScaledCapsuleHalfHeight(); }
@@ -533,7 +552,7 @@ void FBSNetGuestWorld::BeginMatch(const FBSNetGo& Go)
 	if (Go.bResume)
 	{
 		// Retour à froid : le kit retrouve ses cartes, puis sa vie et ses jauges
-		for (const FBSNetCard& Card : Go.Hero.Items) { TakeCard(Card); }
+		for (const FBSNetCard& Card : Go.Hero.Items) { TakeCard(Card, true); }
 		Local.Restore(Go.Hero);
 	}
 	if (Predictor) { Predictor->Restart(); }
@@ -548,7 +567,6 @@ void FBSNetGuestWorld::OnAck(const FBSNetAck& Ack)
 void FBSNetGuestWorld::RestartPrediction()
 {
 	if (Predictor) { Predictor->Restart(); }
-	Zones.Reset(); // l'hôte renvoie celles qui sont encore là
 }
 
 void FBSNetGuestWorld::OnSlotState(const FBSNetSlotState& State, int32 Groups)
@@ -588,15 +606,17 @@ void FBSNetGuestWorld::SyncMine()
 	}
 }
 
-void FBSNetGuestWorld::NoteItem(const FBSItemDef& Item)
+TArray<FBSTransformationDef> FBSNetGuestWorld::NoteItem(const FBSItemDef& Item)
 {
+	TArray<FBSTransformationDef> Reached;
 	Mine.Picked.Add(Item);
 	Mine.Inventory.Add(Item.Id);
 	if (!Item.Special.IsEmpty()) { Mine.Specials.Add(Item.Special); }
 	const FBSProgressionData* Data = GetProgression();
-	if (!Data) { return; }
+	if (!Data) { return Reached; }
 	BSStatTools::ApplyItem(ShownStats, Data->Stats, Item, FString(TEXT("item:")) + Item.Id);
-	for (const FBSTransformationDef& Form : Forms.NewlyReached(Mine.Picked, HeroId, FormsGained))
+	Reached = Forms.NewlyReached(Mine.Picked, HeroId, FormsGained);
+	for (const FBSTransformationDef& Form : Reached)
 	{
 		FormsGained.Add(Form.Id);
 		FBSItemDef Gift;
@@ -604,12 +624,23 @@ void FBSNetGuestWorld::NoteItem(const FBSItemDef& Item)
 		Gift.Stats = Form.Stats;
 		BSStatTools::ApplyItem(ShownStats, Data->Stats, Gift, Form.Source());
 	}
+	return Reached;
 }
 
 FBSItemDef FBSNetGuestWorld::ItemOf(const FBSNetCard& Card)
 {
 	const FBSProgressionData* Data = GetProgression();
-	if (const FBSItemDef* Known = Data ? Data->Items.Find(Card.Id) : nullptr) { return *Known; }
+	if (const FBSItemDef* Known = Data ? Data->Items.Find(Card.Id) : nullptr)
+	{
+		FBSItemDef Item = *Known;
+		if (Card.bAltered)
+		{
+			// Malédiction du Marchand : mêmes nom et effet, d'autres chiffres
+			Item.Stats = BSNetGuestWorldImpl::StatsOf(Card);
+			Item.Description = Data->Items.Describe(Item.Stats, Item.Special);
+		}
+		return Item;
+	}
 	// Unique : tiré par l'hôte, décrit en entier par la carte
 	FBSItemDef Drawn;
 	Drawn.Id = Card.Id;
@@ -618,13 +649,7 @@ FBSItemDef FBSNetGuestWorld::ItemOf(const FBSNetCard& Card)
 	Drawn.Family = Card.Family;
 	Drawn.Special = Card.Special;
 	Drawn.Budget = Card.Budget;
-	for (const FBSNetCard::FStat& Line : Card.Stats)
-	{
-		FBSItemStat Stat;
-		Stat.Key = Line.Key;
-		Stat.Value = Line.Value;
-		Drawn.Stats.Add(Stat);
-	}
+	Drawn.Stats = BSNetGuestWorldImpl::StatsOf(Card);
 	if (Data) { Drawn.Description = Data->Items.Describe(Drawn.Stats, Drawn.Special); }
 	return Drawn;
 }
@@ -687,6 +712,46 @@ void FBSNetGuestWorld::TellOfferShown(bool bShown)
 	Session->Request(Tell);
 }
 
+void FBSNetGuestWorld::AskBuy(int32 Index)
+{
+	if (!Session || !Board.Shop.bOpen || !Board.Shop.Stock.IsValidIndex(Index) || Board.Shop.Stock[Index].bSold)
+	{
+		return;
+	}
+	FBSNetRequest Ask;
+	Ask.Kind = FBSNetRequest::EKind::MerchantBuy;
+	Ask.Index = Index;
+	Ask.Text = Board.Shop.Stock[Index].Card.Id;
+	Session->Request(Ask);
+}
+
+bool FBSNetGuestWorld::AskInteract()
+{
+	if (!Session || !Board.Shop.bPromptActs || Board.bEnded)
+	{
+		return false;
+	}
+	FBSNetRequest Ask;
+	Ask.Kind = FBSNetRequest::EKind::Interact;
+	Session->Request(Ask);
+	return true;
+}
+
+void FBSNetGuestWorld::OnItems(const TArray<FBSNetCard>& Items, bool bFresh)
+{
+	TArray<FString> Have;
+	for (const FBSItemDef& Item : Mine.Picked) { Have.Add(Item.Id); }
+	for (const FBSNetCard& Card : BSNetCards::Missing(Have, Items)) { TakeCard(Card); }
+	if (bFresh)
+	{
+		// Retour : la réponse à un choix a pu se perdre, les offres encore ouvertes suivent cette liste
+		Board.Offers.Reset();
+		++Board.OffersStamp;
+		AskedOffer = 0;
+		Board.Refusal.Reset();
+	}
+}
+
 void FBSNetGuestWorld::OnAnswer(const FBSNetAnswer& Answer)
 {
 	if (!Answer.IsOk())
@@ -709,13 +774,37 @@ void FBSNetGuestWorld::OnAnswer(const FBSNetAnswer& Answer)
 	++Board.OffersStamp;
 }
 
-void FBSNetGuestWorld::TakeCard(const FBSNetCard& Card)
+void FBSNetGuestWorld::AddToast(const FBSNetToast& Toast)
+{
+	Board.Toasts.Add(Toast);
+	if (Board.Toasts.Num() > BSNetGuestWorldImpl::MaxToasts) { Board.Toasts.RemoveAt(0); }
+}
+
+void FBSNetGuestWorld::TakeCard(const FBSNetCard& Card, bool bQuiet)
 {
 	UBSMatchHeroRig* Rig = Local.GetRig();
 	if (!Rig) { return; }
 	const FBSItemDef Item = ItemOf(Card);
 	Rig->TakeItem(Item);
-	NoteItem(Item);
+	for (const FBSTransformationDef& Form : NoteItem(Item))
+	{
+		Rig->TakeSpecial(Form.Special, Form.Source());
+		const FLinearColor Color = BSVfxMath::HexToLinear(Form.Color, FLinearColor(0.7f, 0.8f, 0.9f));
+		if (ACharacter* Hero = Local.GetHero()) { UBSMatchAuraComponent::Gain(*Hero, Color, Form.Scale); }
+		if (bQuiet)
+		{
+			continue;
+		}
+		FBSNetToast Toast;
+		Toast.Title = (Form.bAwakening ? FString(TEXT("ÉVEIL : ")) : FString(TEXT("TRANSFORMATION : "))) + Form.Name.ToUpper();
+		Toast.Sub = Form.Sub;
+		Toast.Color = Color;
+		Toast.LifeS = BSNetGuestWorldImpl::FormToastS;
+		AddToast(Toast);
+		if (UBSAudioSubsystem* Audio = World.IsValid() ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr) { Audio->PlayEvent(TEXT("transformation"), FVector::ZeroVector, false); }
+		if (UBSBossStage* Stage = World.IsValid() ? World->GetSubsystem<UBSBossStage>() : nullptr) { Stage->AddShake(BSNetGuestWorldImpl::FormShake); }
+		Rig->RumbleBy(BSNetGuestWorldImpl::FormShake);
+	}
 }
 
 void FBSNetGuestWorld::OnSignal(const FBSNetSignal& Signal)
@@ -751,6 +840,7 @@ void FBSNetGuestWorld::ShowEnd(bool bWon, const FString& Cause)
 	Board.bEnded = true;
 	Board.bWon = bWon;
 	Board.EndAgeS = 0.f;
+	Board.Shop = FBSNetShop();
 	Board.Offers.Reset();
 	++Board.OffersStamp;
 	Zones.Reset();
@@ -1028,6 +1118,23 @@ void FBSNetGuestWorld::RemoveReplica(int32 Id, bool bDying)
 	}
 }
 
+void FBSNetGuestWorld::ForgetReplica(int32 Id)
+{
+	for (int32 I = 0; I < Copies.Num(); ++I)
+	{
+		if (Copies[I].Id != Id)
+		{
+			continue;
+		}
+		// Parti pendant l'absence du joueur : il disparaît sans mort, ni éclat, ni ramassage
+		AActor* Actor = Copies[I].Actor.Get();
+		Copies.RemoveAt(I);
+		Zones.Forget(Id);
+		if (Actor) { Actor->Destroy(); }
+		return;
+	}
+}
+
 void FBSNetGuestWorld::KillReplica(int32 Id, int32 Killer, EBSNetKill How)
 {
 	const FCopy* Copy = FindCopy(Id);
@@ -1130,10 +1237,19 @@ void FBSNetGuestWorld::HeroAct(int32 Slot, EBSNetHeroAct Act, const FBSNetValue&
 	FPuppet* Mate = FindMate(Slot);
 	if (!Mate)
 	{
-		return;
+		return; // les siennes viennent de ses objets (TakeCard)
 	}
 	switch (Act)
 	{
+	case EBSNetHeroAct::Transform:
+	{
+		const FBSTransformationDef* Form = GetProgression() ? Forms.Find(Arg.T) : nullptr;
+		ACharacter* Body = Mate->Body.Get();
+		if (!Form || !Body || Mate->Forms.Contains(Arg.T)) { return; }
+		Mate->Forms.Add(Arg.T);
+		UBSMatchAuraComponent::Gain(*Body, BSVfxMath::HexToLinear(Form->Color, FLinearColor(0.7f, 0.8f, 0.9f)), Form->Scale);
+		return;
+	}
 	case EBSNetHeroAct::Attack: Mate->Buttons |= FBSNetInputFrame::Attack; return;
 	case EBSNetHeroAct::Dash: Mate->Buttons |= FBSNetInputFrame::Dash; return;
 	case EBSNetHeroAct::Jump: Mate->Buttons |= FBSNetInputFrame::Jump; return;
@@ -1312,8 +1428,7 @@ void FBSNetGuestWorld::MatchEvent(const FBSNetEvent& Event, bool bLive)
 		{
 			Toast.Color = FLinearColor(0.42f, 0.13f, 1.f);
 		}
-		Board.Toasts.Add(Toast);
-		if (Board.Toasts.Num() > BSNetGuestWorldImpl::MaxToasts) { Board.Toasts.RemoveAt(0); }
+		AddToast(Toast);
 		return;
 	}
 	default:
@@ -1323,21 +1438,21 @@ void FBSNetGuestWorld::MatchEvent(const FBSNetEvent& Event, bool bLive)
 
 void FBSNetGuestWorld::ApplyStatus(const FBSNetEvent& E)
 {
-	const int32 Coded = E.IntAt(0);
-	if (Board.bEnded || Coded < 0 || Coded > static_cast<int32>(EBSMatchPhase::Defeat))
+	FBSNetStatus S;
+	if (Board.bEnded || !FBSNetStatus::FromEvent(E, S) || S.Phase < 0 || S.Phase > static_cast<int32>(EBSMatchPhase::Defeat))
 	{
 		return;
 	}
-	const EBSMatchPhase Next = static_cast<EBSMatchPhase>(Coded);
-	const bool bMoved = Next != Board.Phase || E.IntAt(1) != Board.Wave;
+	const EBSMatchPhase Next = static_cast<EBSMatchPhase>(S.Phase);
+	const bool bMoved = Next != Board.Phase || S.Wave != Board.Wave;
 	Board.Phase = Next;
-	Board.Wave = E.IntAt(1);
-	Board.FinalWave = E.IntAt(2);
-	Board.Kills = E.IntAt(3);
-	Board.Streak = E.IntAt(4);
-	Board.Countdown = E.IntAt(5) > 0 ? static_cast<float>(E.IntAt(5)) : -1.f;
-	Board.bFinalBoss = (E.IntAt(6) & BSNetEvents::StatusFinalBoss) != 0;
-	Board.Alive = E.IntAt(7);
+	Board.Wave = S.Wave;
+	Board.FinalWave = S.FinalWave;
+	Board.Kills = S.Kills;
+	Board.Streak = S.Streak;
+	Board.Countdown = S.Countdown > 0 ? static_cast<float>(S.Countdown) : -1.f;
+	Board.bFinalBoss = S.bFinalBoss;
+	Board.Alive = S.Alive;
 	// La fin de partie arrive avec son bilan (OnEnded) : c'est lui qui l'annonce
 	if (bMoved && Next != EBSMatchPhase::Victory && Next != EBSMatchPhase::Defeat)
 	{

@@ -270,9 +270,32 @@ void FBSNetHostSession::CheckAllReady()
 		}
 	}
 	bLaunched = true;
-	const FBSNetSlots& Held = Slots;
-	Setup.Players.RemoveAll([&Held](const FBSNetPlayer& P) { return !P.bBot && !Held.Has(P.Slot); });
+	DropGhosts();
 	Game.LoadArena(Setup);
+}
+
+TArray<int32> FBSNetHostSession::DropGhosts()
+{
+	TArray<int32> Gone;
+	for (int32 I = Setup.Players.Num() - 1; I >= 0; --I)
+	{
+		if (!Setup.Players[I].bBot && !Slots.Has(Setup.Players[I].Slot))
+		{
+			Gone.Add(Setup.Players[I].Slot);
+			Setup.Players.RemoveAt(I);
+		}
+	}
+	return Gone;
+}
+
+void FBSNetHostSession::ReleaseSeat(int32 Slot, const TCHAR* Code)
+{
+	Slots.Release(Slot);
+	DropGuest(Slot);
+	Lobby.Players.RemoveAll([Slot](const FBSNetPlayer& P) { return P.Slot == Slot; });
+	PvpRewind.Forget(Slot);
+	Game.LeaveMatch(Slot);
+	Note(FBSNetNotice::EKind::PlayerLeft, Slot, FString(Code));
 }
 
 // --- Entrée des invités ----------------------------------------------------------------------------------------------
@@ -286,12 +309,17 @@ void FBSNetHostSession::OnPeerConnected(int32 Peer)
 	Peers.Add(P);
 }
 
-void FBSNetHostSession::OnPeerDisconnected(int32 Peer)
+void FBSNetHostSession::OnPeerDisconnected(int32 Peer, EBSNetBye Why)
 {
 	Peers.RemoveAll([Peer](const FLinkPeer& P) { return P.Id == Peer; });
 	const int32 Slot = Slots.SlotOf(Peer);
 	if (Slot < 1)
 	{
+		return;
+	}
+	if (State == EBSNetState::Running && Why == EBSNetBye::Left)
+	{
+		ReleaseSeat(Slot, TEXT("left"));   // parti exprès : ni minute d'attente, ni place gardée
 		return;
 	}
 	if (State == EBSNetState::Running)
@@ -315,7 +343,7 @@ void FBSNetHostSession::OnPeerDisconnected(int32 Peer)
 	Slots.Release(Slot);
 	DropGuest(Slot);
 	Lobby.Players.RemoveAll([Slot](const FBSNetPlayer& P) { return P.Slot == Slot; });
-	Note(FBSNetNotice::EKind::PlayerLeft, Slot, FString(TEXT("disconnected")));
+	Note(FBSNetNotice::EKind::PlayerLeft, Slot, FString(Why == EBSNetBye::Left ? TEXT("left") : TEXT("disconnected")));
 	BroadcastLobby();
 	CheckAllReady();
 }
@@ -388,7 +416,7 @@ void FBSNetHostSession::OnHello(int32 Peer, FBSNetReader& R)
 	}
 	else
 	{
-		ResumeGuest(Slot);
+		ResumeGuest(Slot, false);
 	}
 }
 
@@ -402,7 +430,7 @@ void FBSNetHostSession::SendImage(int32 Slot)
 	++Counters.ImagesSent;
 }
 
-void FBSNetHostSession::ResumeGuest(int32 Slot)
+void FBSNetHostSession::ResumeGuest(int32 Slot, bool bCold)
 {
 	NewGuest(Slot).bReady = true;
 	if (!Setup.Options.IsPvp())
@@ -411,15 +439,16 @@ void FBSNetHostSession::ResumeGuest(int32 Slot)
 	}
 	Link.SetLoading(Slots.PeerOf(Slot), false);
 	SendImage(Slot);
+	if (!bCold)
+	{
+		// La réponse à un choix a pu se perdre avec l'ancienne liaison : la liste complète, avant les offres encore ouvertes
+		SendItems(Slot, true);
+	}
 	for (const FBSNetOffer& Offer : Game.OpenOffers(Slot))
 	{
 		SendOffer(Slot, Offer);
 	}
-	const FBSNetShop Shop = Game.ReadShop(Slot);
-	if (Shop.bOpen)
-	{
-		ShopChanged(Slot);
-	}
+	ShopChanged(Slot);   // même fermé : celui d'avant la coupure n'a plus cours
 	Note(FBSNetNotice::EKind::PlayerBack, Slot);
 }
 
@@ -450,7 +479,7 @@ void FBSNetHostSession::FinishCold(int32 Slot)
 	FBSNetWriter W = BSNetHostImpl::Head(EBSNetMsg::Go);
 	Go.Write(W);
 	SendTo(Slot, W);
-	ResumeGuest(Slot);
+	ResumeGuest(Slot, true);   // ses objets sont déjà dans « go »
 }
 
 // --- Partie ----------------------------------------------------------------------------------------------------------
@@ -469,6 +498,10 @@ void FBSNetHostSession::ArenaReady(int64 Tick)
 	RateNextMs = Now + 1000;
 	bWorld = true;
 	State = EBSNetState::Running;
+	for (const int32 Slot : DropGhosts())
+	{
+		Game.LeaveMatch(Slot);   // parti pendant que l'hôte chargeait : son héros est déjà assis, personne ne le jouera
+	}
 	FBSNetWriter W = BSNetHostImpl::Head(EBSNetMsg::Go);
 	GoInfo().Write(W);
 	for (const int32 Slot : Slots.Guests())
@@ -519,10 +552,7 @@ void FBSNetHostSession::BeginTick(int64 Tick)
 	}
 	for (const int32 Slot : Slots.Expire(Tick))
 	{
-		DropGuest(Slot);
-		Lobby.Players.RemoveAll([Slot](const FBSNetPlayer& P) { return P.Slot == Slot; });
-		Game.LeaveMatch(Slot);
-		Note(FBSNetNotice::EKind::PlayerLeft, Slot, FString(TEXT("timeout")));
+		ReleaseSeat(Slot, TEXT("timeout"));
 	}
 }
 
@@ -709,6 +739,22 @@ void FBSNetHostSession::OfferChanged(int32 Slot, int32 OfferId)
 	}
 }
 
+void FBSNetHostSession::ItemsChanged(int32 Slot)
+{
+	if (State == EBSNetState::Running && Slots.PeerOf(Slot) > 0)
+	{
+		SendItems(Slot, false);
+	}
+}
+
+void FBSNetHostSession::SendItems(int32 Slot, bool bFresh)
+{
+	FBSNetWriter W = BSNetHostImpl::Head(EBSNetMsg::Items);
+	W.Bool(bFresh);
+	BSNetCards::Write(W, Game.SaveHero(Slot).Items);
+	SendTo(Slot, W);
+}
+
 void FBSNetHostSession::ShopChanged(int32 Slot)
 {
 	if (State != EBSNetState::Running || Slots.PeerOf(Slot) <= 0)
@@ -847,7 +893,7 @@ void FBSNetHostSession::OnRequest(int32 Slot, const FBSNetRequest& R)
 		SendAnswer(Slot, R, Setup.Options.IsPvp() ? Game.SendPvp(Slot, R.Text, R.Extra) : FString(TEXT("unknown")));
 		break;
 	case FBSNetRequest::EKind::Interact:
-		Game.PressInteract(Slot);
+		SendAnswer(Slot, R, Game.PressInteract(Slot));
 		break;
 	default:
 		break;
@@ -1019,7 +1065,7 @@ void FBSNetHostSession::Tick(int64 NowMs)
 	}
 	for (const int32 Peer : Cut)
 	{
-		Link.Disconnect(Peer);
+		Link.Disconnect(Peer, EBSNetBye::Left);
 		Peers.RemoveAll([Peer](const FLinkPeer& P) { return P.Id == Peer; });
 	}
 	if (State == EBSNetState::Loading && !bLaunched)
