@@ -1263,8 +1263,7 @@ namespace BSVfxRecipes
 			const FVector D = Yaw(F, N > 1 ? FMath::Lerp(-Half + 8.f, Half - 8.f, static_cast<float>(I) / static_cast<float>(N - 1)) : 0.f);
 			Tongue(Sim, R, Origin - UpZ * 35.0, FMath::Lerp(0.6f, 0.9f, Ratio), 0.13f, 0.28f, 2.3f, D * 1.1);
 		}
-		Flare(Sim, Cfg, Origin, R.Core, FMath::Lerp(1.4f, 2.2f, Ratio));
-		Sim.Burst(Cfg.Bursts.Sparks, Emit(8.f + static_cast<float>(N)), Origin, F, Mix(R.Core, R.Body, 0.3f));
+		// L'éclat et les étincelles du départ sont dans la main (SevereChargeLaunch)
 		Light(Sim, Origin + F * 150.0 - UpZ * 40.0, R.Body, 1.8f + Ratio, 400.f, 0.14f);
 	}
 
@@ -1352,19 +1351,19 @@ namespace BSVfxRecipes
 		Light(Sim, Hand, R.Body, S.N(bFull ? TEXT("full_light") : TEXT("ready_light")), S.N(TEXT("light_range")) * CmPerM, S.N(TEXT("light_life_s")));
 	}
 
-	void SevereChargeLaunch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Facing, float Ratio, int32 Shards, const FVector& To)
+	void SevereChargeLaunch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Dir)
 	{
 		const FBSVfxSheet& S = Cfg.SevereCharge;
-		const float K = FMath::Clamp(Ratio, 0.f, 1.f);
-		const FVector F = Flat(Facing);
-		const FVector Side(-F.Y, F.X, 0.0);
-		const int32 N = FMath::Clamp(Shards, 1, 9);
-		for (int32 I = 0; I < N; ++I)
-		{
-			const float A = ChargeAngle(S, K, I, N);
-			const FVector From = Hand + (UpZ * FMath::Cos(A) + Side * FMath::Sin(A)) * (ChargePart(S, TEXT("shard_reach"), K) * CmPerM);
-			Spear(Sim, Cfg.SevereRamp, From, (To - From).GetSafeNormal(), static_cast<float>((To - From).Size()), S.N(TEXT("launch_width")), S.N(TEXT("launch_life_s")), S.N(TEXT("launch_energy")));
-		}
+		const FVector F = Flat(Dir);
+		Flare(Sim, Cfg, Hand, Cfg.SevereRamp.Core, S.N(TEXT("launch_flare")));
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("launch_sparks")), S.N(TEXT("launch_speed"))), Hand, F, Cfg.SevereRamp.Core);
+	}
+
+	FVector SevereFanPath(const FBSVfxConfig& Cfg, const FVector& At, const FVector& From, const FVector& Hand)
+	{
+		const float Join = FMath::Max(Cfg.SevereCharge.N(TEXT("launch_join")) * CmPerM, 1.f);
+		const float Left = 1.f - FMath::Clamp(static_cast<float>((At - From).Size()) / Join, 0.f, 1.f);
+		return At + (Hand - From) * static_cast<double>(Left * Left * (3.f - 2.f * Left));
 	}
 
 	void SevereChargeCancel(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand)
@@ -1390,7 +1389,8 @@ namespace BSVfxRecipes
 			const FVector D = Yaw(F, 360.f * static_cast<float>(I) / static_cast<float>(FMath::Max(N, 1)));
 			const double Ahead = FVector::DotProduct(D, F);
 			const float H = S.N(TEXT("aaa.crown.spike_height")) * FMath::Lerp(0.7f, 1.35f, Hash(I + 5, 7)) * (I % 2 == 0 ? 1.15f : 0.85f);
-			Tongue(Sim, R, Top + D * R0 + UpZ * (Ahead * R0 * Slope), H, H * 0.17f, Life, 2.6f, D * 0.25, Seconds * 0.05f * static_cast<float>(I % 3));
+			Tongue(Sim, R, Top + D * R0 + UpZ * (Ahead * R0 * Slope), H, H * 0.17f, Life, 2.6f, D * 0.25, Seconds * 0.05f * static_cast<float>(I % 3),
+				SevereCrownMark);
 		}
 		const int32 Pyre = S.I(TEXT("aaa.crown.pyre_flames"));
 		for (int32 I = 0; I < Pyre; ++I)
@@ -1398,7 +1398,7 @@ namespace BSVfxRecipes
 			const FVector D = Yaw(F, 360.f * (static_cast<float>(I) + 0.5f * Hash(I + 9, 0)) / static_cast<float>(FMath::Max(Pyre, 1)) + 45.f);
 			const float H = S.N(TEXT("aaa.crown.pyre_height")) * FMath::Lerp(0.8f, 1.2f, Hash(I + 9, 2));
 			Tongue(Sim, R, Feet + D * (S.N(TEXT("aaa.crown.pyre_radius")) * CmPerM), H, H * 0.18f, FMath::Max(Seconds * 0.9f, 0.3f), 2.2f, D * -0.35,
-				Seconds * 0.6f * static_cast<float>(I) / static_cast<float>(FMath::Max(Pyre, 1)));
+				Seconds * 0.6f * static_cast<float>(I) / static_cast<float>(FMath::Max(Pyre, 1)), SevereCrownMark);
 		}
 		Sim.Burst(Cfg.Bursts.Embers, Emit(20.f, 1.4f, 1.f, 1.2f, 1.f, 90.f), Feet + UpZ * 60.0, UpZ, Mix(R.Body, R.Core, 0.3f));
 		Flare(Sim, Cfg, Top, R.Core, S.N(TEXT("aaa.crown.flare_size")));

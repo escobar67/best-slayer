@@ -1073,4 +1073,65 @@ BS_TEST(FBSBrecheNestedDeathTest, "BestSlayer.Breche.Hurt.NestedLethalHitStopsTh
 	BS_PASS;
 }
 
+// --- Le jeu relâche le clic à la place du joueur : cartes, pause, fin de partie --------------------------------------
+
+BS_TEST(FBSBrecheAbandonTest, "BestSlayer.Breche.Charge.AbandonThrowsNothing")
+{
+	for (const bool bStillHeld : {false, true})
+	{
+		FSim S;
+		S.World.Add(FVector(3.0, 0, 0), 5000.f);
+		S.In.bAttackHeld = true;
+		S.Click();
+		S.Run(S.Config.ChargeHoldTicks + S.Config.ChargeFullTicks + 20);
+		BS_TRUE("Charge pleine", S.Kit.IsCharging() && S.Count(EBSBrecheEvent::ChargeFull) == 1);
+		S.Kit.AbandonCharge();
+		S.In.bAttackHeld = bStillHeld; // clic lâché par le jeu, ou encore tenu au retour du menu
+		S.Run(90);
+		BS_FALSE("Charge perdue, et le clic tenu ne la relance pas", S.Kit.IsCharging());
+		BS_EQ("Annulation annoncée", S.Count(EBSBrecheEvent::ChargeCancel), 1);
+		S.In.bAttackHeld = false;
+		S.Run(30);
+		BS_EQ("Aucune Poussée", S.Count(EBSBrecheEvent::Push), 0);
+		S.In.bAttackHeld = true;
+		S.Click();
+		S.Run(S.Config.ChargeHoldTicks + S.Config.ChargeFullTicks + 20);
+		BS_TRUE("La charge suivante se remplit", S.Kit.IsCharging());
+		S.In.bAttackHeld = false;
+		S.Step();
+		BS_EQ("Et part", S.Count(EBSBrecheEvent::Push), 1);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBrecheStandDownTest, "BestSlayer.Breche.MatchEnd.NothingFires")
+{
+	FSim S;
+	const uint64 Enemy = S.World.Add(FVector(5.0, 0, 0), 5000.f);
+	S.Kit.GetGauge().SetCharge(S.Kit.GetGauge().MaxCharge);
+	S.In.bUltimatePressed = true;
+	S.Run(5);
+	BS_TRUE("Ultime en préparation", S.Kit.IsCastingUltimate());
+	S.Kit.StandDown();
+	S.Run(180);
+	BS_EQ("La Citadelle ne part pas", S.Count(EBSBrecheEvent::UltRelease), 0);
+	BS_NEAR("Aucun dégât", S.World.Get(Enemy).Total(), 0.0, 1e-6);
+	S.Kit.GetGauge().SetCharge(S.Kit.GetGauge().MaxCharge);
+	S.In.bUltimatePressed = true;
+	S.Run(static_cast<int32>(S.Config.UltWindup * 60.f) + 2);
+	BS_EQ("Partie suivante : l'ultime marche", S.Count(EBSBrecheEvent::UltRelease), 1);
+	FSim L;
+	const uint64 Near = L.World.Add(FVector(3.0, 0, 0), 5000.f);
+	L.In.bAttackHeld = true;
+	L.Click();
+	L.Run(L.Config.ChargeHoldTicks + L.Config.ChargeFullTicks + 20);
+	const float Before = L.World.Get(Near).Total();
+	L.In.bAttackHeld = false;
+	L.Kit.StandDown();
+	L.Run(60);
+	BS_EQ("La Poussée ne part pas", L.Count(EBSBrecheEvent::Push), 0);
+	BS_NEAR("Aucun dégât de plus", L.World.Get(Near).Total(), Before, 1e-6);
+	BS_PASS;
+}
+
 #endif

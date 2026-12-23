@@ -14,6 +14,8 @@ struct FBSClipPlayback
 	float Time = 0.f;
 	float Rate = 1.f;
 	bool bLoop = false;
+	/** Bras gauche et droit échangés. */
+	bool bMirrorArms = false;
 };
 
 /** Pièce qui tourne sur elle-même par-dessus le clip (scie d'épaule) : axe unitaire et centre dans le repère de l'os. */
@@ -39,6 +41,8 @@ struct FBSClipAnimProxy : public FAnimInstanceProxy
 	float FlinchAngle = 0.f;
 	TArray<TPair<FName, float>> FlinchBones;
 	TArray<FBSBoneSpin> Spins;
+	/** Os de bras → os d'en face, parents d'abord. */
+	TArray<TPair<FName, FName>> ArmPairs;
 
 protected:
 	virtual void PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds) override;
@@ -61,6 +65,10 @@ public:
 	 * Relancer le même clip sans bRestart ne fait que changer sa vitesse.
 	 */
 	void PlayClip(UAnimSequence* Sequence, bool bLoop, float BlendS, float Rate = 1.f, float StartTime = 0.f, bool bRestart = false);
+
+	/** Joue le clip en cours bras gauche et droit échangés (l'incantation de Sévère). */
+	void SetMirrorArms(bool bOn);
+	const TArray<TPair<FName, FName>>& GetArmPairs() const { return ArmPairs; }
 
 	/** Vitesse du clip en cours (cycle de course réglé sur la vitesse au sol). */
 	void SetRate(float Rate) { To.Rate = Rate; }
@@ -111,6 +119,7 @@ private:
 	FVector FlinchAxis = FVector::ZeroVector;
 	float FlinchAngle = 0.f;
 	TArray<FBSBoneSpin> Spins;
+	TArray<TPair<FName, FName>> ArmPairs;
 
 	static void Advance(FBSClipPlayback& Clip, float Dt);
 };

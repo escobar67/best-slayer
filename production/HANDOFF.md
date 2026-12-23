@@ -4955,3 +4955,16 @@
 - ATTEND LE PC : compilation MSVC ; place réelle de la main dans la pose d'incantation ; bloom, viseur et foule ; captures des trois critères.
 - Suite du 23/12 (H18 à H22) : croissants au repos sans feu quand le vrai éclat est affiché ; éventail loin du viseur ; au départ, les éclats filent de la main vers l'avant ; formes provisoires gardées si le matériau lumineux manque (`ABSVfxWorld::ShowsFire`) ; charge perdue sans salve quand la partie finit ou que les cartes s'ouvrent (`UBSMatchHeroRig::AbandonCharge`). Relecture neuve : 7,5/10, remarques sur Sévère corrigées ensuite sauf une : le feu d'un croissant s'éteint net à son retour en orbite.
 - Même défaut, PAS corrigé ici : clic tenu en fin de partie, Demain-9 et Brèche lancent encore leur coup chargé.
+## 2026-12-23 — Unreal : plus aucun coup qui part tout seul, main de Sévère, contrôle AAA H23 à H27 (claude/project-thread-kamcbt → claude/project-thread-4xk2a2-cloud, PR brouillon)
+
+- H23, H24 (les quatre héros) : quand le jeu relâche le clic à la place du joueur (cartes, menu pause, fin de partie), la charge se perd sans coup : `UBSMatchHeroRig::AbandonCharge`, appelé par `ABSMatchPlayerController::ReleaseHero` et `UBSMenuSubsystem::TakeInput`. Il faut rappuyer pour recharger. Remplace la note « PAS corrigé ici » de l'entrée précédente.
+- H27 : en fin de partie, `StandDown` (chaque kit) arrête coup, plongée, charge et ultime en préparation, et oublie les appuis en attente.
+- Fantassin et Demain-9 traitent ces demandes au tick suivant (leurs événements d'avant le tick seraient effacés) ; Sévère et Brèche tout de suite.
+- H25 : dans le clip de charge de Sévère, les deux bras sont échangés (`presentation.json > charge_pose`, `UBSClipAnimInstance::SetMirrorArms`), et le feu naît sur le vrai os de la main gauche (`ABSVfxWorld::SevereHand`, repli : `vfx.json > severe_charge > hand_*`).
+- H26 : au départ, éclat dans la main, puis chaque éclat part de la main et rejoint sa vraie trajectoire en 1,5 m (`launch_join`). Seule l'image change, pas la zone qui touche.
+- Écarts avec Godot : une charge tenue ne continue pas à travers la pause ; bras échangés dans le clip de charge.
+- Tests : `*.Charge.AbandonThrowsNothing` et fin de partie pour les quatre héros. Cloud 511/511, check-engine 250 fichiers à 0 erreur.
+- Preuve : `production/qa/evidence/unreal-severe-charge-2026-12-22/` (aperçu logiciel et modèle rendu dans Godot, PAS une capture Unreal).
+- ATTEND LE PC : compilation MSVC ; pose de référence du squelette importé en T (le miroir en dépend) ; cartes, pause et fin de partie en pleine charge et en plein ultime, pour les quatre héros.
+- Ultime annulé : nouveaux événements `UltCancel` (Fantassin) et `UltimateCancel` (Sévère), pour relâcher la pose et éteindre la couronne ou les lames.
+- Relecture par un agent neuf : 7,5/10 (H23 9 ; H24 8,5 ; H25 8 ; H26 6,5 ; H27 6). Ses défauts de code sont corrigés ensuite, pas renotés. Restent : aucun geste où la main gauche s'abat vers l'avant (le clip de lancer part de la poitrine) ; menu pause et `BSMatchHeroRig` sans test automatique (acteurs Unreal).

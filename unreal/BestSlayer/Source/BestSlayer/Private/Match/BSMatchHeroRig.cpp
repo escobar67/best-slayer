@@ -221,7 +221,7 @@ void UBSMatchHeroRig::SetAim(float YawDeg, float PitchDeg)
 
 void UBSMatchHeroRig::AbandonCharge()
 {
-	if (UBSSevereKitComponent* S = Severe.Get()) { S->AbandonCharge(); }
+	WithKit([](auto& K) { K.AbandonCharge(); });
 }
 
 void UBSMatchHeroRig::SetInputLocked(bool bLocked)
@@ -230,8 +230,8 @@ void UBSMatchHeroRig::SetInputLocked(bool bLocked)
 	if (bLocked)
 	{
 		SetMove(FVector::ZeroVector);
-		AbandonCharge();
 		SetAttackHeld(false);
+		WithKit([](auto& K) { K.StandDown(); });
 	}
 }
 

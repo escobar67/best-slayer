@@ -154,6 +154,15 @@ FBSFantassinEventData& FBSFantassinKit::Emit(EBSFantassinEvent Type, const FVect
 	return E;
 }
 
+void FBSFantassinKit::StandDown()
+{
+	if (UltWindupTicks >= 0)
+	{
+		UltWindupTicks = -1;
+		Emit(EBSFantassinEvent::UltCancel, FVector(0, 0, 0));
+	}
+}
+
 float FBSFantassinKit::CooldownRatio() const
 {
 	if (HasBladeOut())

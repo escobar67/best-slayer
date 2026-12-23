@@ -1787,6 +1787,22 @@ void FBSBrecheKit::TakePending(TArray<FBSBrecheEventData>& OutEvents, FBSHitFeed
 	PendingFeedback = FBSHitFeedback();
 }
 
+void FBSBrecheKit::StandDown()
+{
+	if (Body.IsDead())
+	{
+		return;
+	}
+	Die(); // même nettoyage que la mort, le héros reste debout
+	if (Body.IsDashing())
+	{
+		Body.GetDash().Stop();
+		Emit(EBSBrecheEvent::RamEnd).Dir = RamDir;
+	}
+	Body.DashBuffer.Consume();
+	Body.JumpBuffer.Consume();
+}
+
 void FBSBrecheKit::Die()
 {
 	CancelAttack();

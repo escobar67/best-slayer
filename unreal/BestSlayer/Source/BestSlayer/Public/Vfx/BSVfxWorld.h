@@ -140,6 +140,11 @@ private:
 	float SevereBeatS = 0.f;
 	/** Temps depuis la pleine charge ; négatif avant. */
 	float SevereFullS = -1.f;
+	/** Dernier Éventail : main et point de départ de ses projectiles. */
+	FVector FanHand = FVector::ZeroVector;
+	FVector FanFrom = FVector::ZeroVector;
+	/** Os de la main qui porte la charge (presentation.json) ; lu une fois. */
+	mutable FName SevereHandBone;
 
 	TWeakObjectPtr<APawn> HeroPawn;
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;

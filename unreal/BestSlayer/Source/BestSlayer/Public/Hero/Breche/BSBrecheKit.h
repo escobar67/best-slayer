@@ -309,6 +309,10 @@ public:
 	bool IsPlunging() const { return bPlunging; }
 	int32 RecoverLeft() const { return PlungeRecover; }
 	bool IsCastingUltimate() const { return UltWindupLeft >= 0; }
+	/** Perd la charge du Mur d'acier sans Poussée ; il faut rappuyer pour recharger. */
+	void AbandonCharge() { CancelCharge(); }
+	/** Fin de partie : coup, garde, bélier, charge et ultime s'arrêtent sans porter. */
+	void StandDown();
 	int32 BastionWalls() const { return Bastion.Num(); }
 	int32 ActiveVolleys() const { return Volleys.Num(); }
 	int32 ActiveWaves() const { return Waves.Num(); }

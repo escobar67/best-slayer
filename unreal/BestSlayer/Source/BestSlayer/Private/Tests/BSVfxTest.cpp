@@ -133,7 +133,7 @@ namespace BSVfxTestKit
 		case 74: FantassinEmpriseRip(S, C, FVector(500, 0, 0), P, 3); FantassinEmpriseSeep(S, C, Zero, 40.f, 180.f, 2); return true;
 		case 75: FantassinEmpriseBurst(S, C, Zero, 300.f); return true;
 		case 76: FantassinStormGather(S, C, Zero, 8, 0.7f); FantassinStormRelease(S, C, Zero, 8); FantassinMarks(S, C, FVector(400, 0, 190), FVector(-600, 0, 300), 2, 3, 3, 0.5f); return true;
-		case 77: SevereChargeBeat(S, C, P, -1.f); SevereChargeBeat(S, C, P, 1.f); SevereChargeCancel(S, C, P); SevereChargeLaunch(S, C, P, Fwd, 1.f, 5, P + Fwd * 140.0); SevereChargeMark(S, C, P, false); SevereChargeMark(S, C, P, true);
+		case 77: SevereChargeBeat(S, C, P, -1.f); SevereChargeBeat(S, C, P, 1.f); SevereChargeCancel(S, C, P); SevereChargeLaunch(S, C, P, Fwd); SevereChargeMark(S, C, P, false); SevereChargeMark(S, C, P, true);
 			SevereChargeHold(S, C, P, Fwd, 1.f, 5, 0.3f, 0.1f); return true;
 		default: return false;
 		}
@@ -301,15 +301,30 @@ BS_TEST(FBSVfxSevereChargeTest, "BestSlayer.Vfx.Severe.ChargeReadsInThreeSteps")
 	BS_TRUE("Les flammes suivent la main", Behind > 400.0);
 	BS_TRUE("Éclats à plat face à la caméra de dos", Full.Deep < Full.Width * 0.15f);
 	const FVector Hand = SevereChargeHand(C, FVector(100, 0, 0), FVector(1, 0, 0));
-	BS_TRUE("Main à 1,30 m", FMath::Abs(Hand.Z - 130.0) < 0.01);
-	// Caméra de jeu : 1,10 m à droite du héros. L'éventail plein reste à plus de 60 cm de la ligne de visée
+	BS_TRUE("Main levée, à gauche, devant", Hand.Z > 180.0 && Hand.Y < 0.0 && Hand.X > 100.0);
+	// Caméra de jeu : 1,10 m à droite du héros. Il reste plus de 25 cm entre l'éventail plein et la ligne de visée
 	FBSVfxSim Open = BSVfxTestKit::Sim(C);
 	SevereChargeHold(Open, C, SevereChargeHand(C, BSVfxTestKit::Zero, FVector(1, 0, 0)), FVector(1, 0, 0), 1.f, 5, 0.08f, 0.1f);
 	FBSVfxMesh OpenGlow, OpenDust, OpenSolid;
 	Open.Build(FVector(-384, 110, 228), OpenGlow, OpenDust, OpenSolid);
 	double Rightmost = -1.0e9;
 	for (const FVector& V : OpenGlow.Vertices) { Rightmost = FMath::Max(Rightmost, V.Y); }
-	BS_TRUE("Viseur dégagé", Rightmost < 50.0);
+	BS_TRUE("Viseur dégagé", Rightmost < 85.0);
+	// Départ : l'éclat sort de la main, puis suit exactement sa trajectoire
+	const FVector From(60, 0, 120);
+	BS_TRUE("Départ de la main", (SevereFanPath(C, From, From, Hand) - Hand).Size() < 0.01);
+	const FVector Far = From + FVector(1, 0, 0) * (C.SevereCharge.N(TEXT("launch_join")) * 100.0 + 1.0);
+	BS_TRUE("Trajectoire rejointe", (SevereFanPath(C, Far, From, Hand) - Far).Size() < 0.01);
+	const FVector Near = From + FVector(1, 0, 0) * 100.0;
+	BS_TRUE("Cible à 1 m du départ : l'éclat montré passe par elle", (SevereFanPath(C, Near, From, Hand) - Near).Size() < 40.0);
+	// Ultime annulé : la couronne s'éteint
+	FBSVfxSim Crown = BSVfxTestKit::Sim(C);
+	SevereCrown(Crown, C, BSVfxTestKit::Zero, FVector(1, 0, 0), 0.7f);
+	Crown.Step(0.1f);
+	BS_TRUE("Couronne allumée", Crown.GetTongues().Num() > 0);
+	Crown.EndOmen(SevereCrownMark);
+	for (int32 I = 0; I < 10; ++I) { Crown.Step(1.f / 60.f); }
+	BS_EQ("Couronne éteinte", Crown.GetTongues().Num(), 0);
 	BS_PASS;
 }
 

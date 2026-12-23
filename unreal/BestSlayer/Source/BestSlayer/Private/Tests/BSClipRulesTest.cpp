@@ -76,4 +76,22 @@ BS_TEST(FBSClipRulesBlendTest, "BestSlayer.Presentation.RunRateAndBlend")
 	BS_PASS;
 }
 
+BS_TEST(FBSClipRulesMirrorTest, "BestSlayer.Presentation.MirroredArmsSwapSides")
+{
+	using namespace BSClipRules;
+	BS_TRUE("Main", OtherArmBone(FString("mixamorig_LeftHandMiddle1")) == FString("mixamorig_RightHandMiddle1"));
+	BS_TRUE("Avant-bras", OtherArmBone(FString("mixamorig_RightForeArm")) == FString("mixamorig_LeftForeArm"));
+	BS_TRUE("Épaule", OtherArmBone(FString("mixamorig_LeftShoulder")) == FString("mixamorig_RightShoulder"));
+	BS_TRUE("Une jambe ne bouge pas", OtherArmBone(FString("mixamorig_LeftUpLeg")).IsEmpty());
+	BS_TRUE("Ni la colonne", OtherArmBone(FString("mixamorig_Spine")).IsEmpty());
+	const FVector Side(0, 1, 0);
+	const FVector Forward = MirrorAxis(FVector(0, 1, 0), Side);  // lever le bras devant : même sens des deux côtés
+	const FVector Out = MirrorAxis(FVector(1, 0, 0), Side);      // l'écarter du corps : sens opposé
+	BS_NEAR("Vers l'avant : gardé", Forward.Y, 1.0, 1e-6);
+	BS_NEAR("Vers le côté : retourné", Out.X, -1.0, 1e-6);
+	const FVector Once(0.3, -0.5, 0.8);
+	BS_NEAR("Deux miroirs = rien", (MirrorAxis(MirrorAxis(Once, Side), Side) - Once).Size(), 0.0, 1e-6);
+	BS_PASS;
+}
+
 #endif

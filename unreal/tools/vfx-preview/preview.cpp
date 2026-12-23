@@ -348,6 +348,7 @@ int main(int Argc, char** Argv)
 				const float A = TimeS * 2.6f + I * 0.62f;
 				Box(FVector(std::cos(A) * 85, std::sin(A) * 95, 167 + 22 * std::sin(A)), 4.f, 4.f, -28.f, 28.f, FLinearColor(.045f, .035f, .055f));
 			}
+			for (int I = 0; I <= 8; ++I) { const double K = I / 8.; Box(FVector(53 * K, -26 + 17 * K, BodyLift + 142 + 58 * K), 5.f, 5.f, -6.f, 6.f, FLinearColor(0.12f, 0.14f, 0.17f)); } // bras gauche levé, mesuré sur le modèle
 			Box(FVector(600, 110, 0), 20.f, 28.f, 0.f, 150.f, FLinearColor(.16f, .05f, .05f));
 			Box(FVector(600, 110, 0), 12.f, 12.f, 152.f, 180.f, FLinearColor(.16f, .05f, .05f));
 		};
@@ -443,8 +444,9 @@ int main(int Argc, char** Argv)
 		{"severe_charge_depart", {.9f, 1.13f, 1.18f, 1.28f}, [&](FBSVfxSim&) { ChargeBegin(6); }, [&](FBSVfxSim& S, float T) {
 			const int Tick = static_cast<int>(T * 60.f + .5f);
 			if (Tick < 66) { ChargeStep(S, T, 5); }
-			if (Tick == 66) { SevereChargeLaunch(S, C, SevereChargeHand(C, FVector(0, 0, BodyLift), F), F, 1.f, 5, FVector(140, 0, 105)); SevereFan(S, C, FVector(0, 0, 105), F, 1.f, 5); }
-			if (Tick >= 66 && Tick < 88) { for (int I = -2; I <= 2; ++I) { const FVector D(std::cos(I * .14f), std::sin(I * .14f), 0); SevereBolt(S, C, 40 + I, FVector(0, 0, 105) + D * (60. + (Tick - 66) * 40.), D); } } }, {}, true},
+			const FVector Palm = SevereChargeHand(C, FVector(0, 0, BodyLift), F), Muzzle(60, 0, 120);
+			if (Tick == 66) { SevereChargeLaunch(S, C, Palm, F); SevereFan(S, C, FVector(0, 0, 105), F, 1.f, 5); }
+			if (Tick >= 66 && Tick < 88) { for (int I = -2; I <= 2; ++I) { const FVector D(std::cos(I * .14f), std::sin(I * .14f), 0); SevereBolt(S, C, 40 + I, SevereFanPath(C, Muzzle + D * ((Tick - 66) * 40.), Muzzle, Palm), D); } } }, {}, true},
 		{"severe_charge_5", {.25f, .4f, 1.1f, 1.9f}, [&](FBSVfxSim&) { ChargeBegin(6); }, [&](FBSVfxSim& S, float T) { ChargeStep(S, T, 5); }, {}, true},
 		{"severe_crescents", {.1f, .3f, .5f, .7f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			SevereCrescent(S, C, 21, FVector(80 + T * 900, 120, 110), F, 1.f, true, false, T);

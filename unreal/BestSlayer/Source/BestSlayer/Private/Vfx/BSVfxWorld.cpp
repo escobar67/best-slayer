@@ -9,6 +9,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Enemies/Elites/BSEliteZone.h"
 #include "Engine/HitResult.h"
@@ -24,7 +25,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Misc/Paths.h"
-#include "Presentation/BSModelPresenter.h"
+#include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
 #include "Vfx/BSVfxRecipes.h"
 
@@ -378,6 +379,20 @@ FVector ABSVfxWorld::HeroFacing() const
 FVector ABSVfxWorld::SevereHand() const
 {
 	const UBSSevereKitComponent* Kit = Severe.Get();
+	const ACharacter* Body = Cast<ACharacter>(HeroPawn.Get());
+	const USkeletalMeshComponent* Skin = Body ? Body->GetMesh() : nullptr;
+	if (Skin && Skin->GetSkeletalMeshAsset())
+	{
+		if (SevereHandBone.IsNone())
+		{
+			const FBSModelEntry* Entry = FBSPresentationData::Get().FindModel(TEXT("severe"));
+			SevereHandBone = Entry && !Entry->Roster.ChargeHand.IsEmpty() ? FName(*Entry->Roster.ChargeHand) : FName(TEXT("-"));
+		}
+		if (Skin->GetBoneIndex(SevereHandBone) != INDEX_NONE)
+		{
+			return Skin->GetBoneLocation(SevereHandBone); // la main levée, où que la pose la mène
+		}
+	}
 	return BSVfxRecipes::SevereChargeHand(Config, HeroFeet() + FVector(0, 0, Kit ? Kit->GetHoverHeightCm() : 0.f), HeroFacing());
 }
 
@@ -675,6 +690,9 @@ void ABSVfxWorld::OnFantassinKit(const FBSFantassinEventData& Event)
 		StormS = Event.Radius; // durée de la préparation (s)
 		StormBlades = Event.Count;
 		break;
+	case EBSFantassinEvent::UltCancel:
+		StormBlades = 0;
+		break;
 	case EBSFantassinEvent::UltRelease:
 		StormBlades = 0;
 		BSVfxRecipes::FantassinStormRelease(Sim, Config, HeroFeet(), Event.Count);
@@ -835,8 +853,9 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 		BSVfxRecipes::SevereBoltHit(Sim, Config, At);
 		break;
 	case EBSSevereEventKind::FanRelease:
-		BSVfxRecipes::SevereChargeLaunch(Sim, Config, SevereHand(), HeroFacing(), Event.Strength, Event.Count,
-			HeroFeet() + FVector(0, 0, 105) + BSVfxMath::Flat(Event.Direction) * (Config.SevereCharge.N(TEXT("launch_ahead")) * BSVfxActor::CmPerMeter));
+		FanHand = SevereHand();
+		FanFrom = Event.Location;
+		BSVfxRecipes::SevereChargeLaunch(Sim, Config, FanHand, Event.Direction);
 		BSVfxRecipes::SevereFan(Sim, Config, HeroFeet() + FVector(0, 0, 105), Event.Direction, Event.Strength, Event.Count);
 		break;
 	case EBSSevereEventKind::DashStart:
@@ -850,6 +869,9 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 		break;
 	case EBSSevereEventKind::UltimateWindup:
 		BSVfxRecipes::SevereCrown(Sim, Config, HeroFeet(), Event.Direction, Event.Seconds);
+		break;
+	case EBSSevereEventKind::UltimateCancel:
+		Sim.EndOmen(BSVfxRecipes::SevereCrownMark);
 		break;
 	case EBSSevereEventKind::UltimateWave:
 		BSVfxRecipes::SevereWave(Sim, Config, Ground, Event.Direction, Event.RadiusCm, Event.HalfAngleDeg, C.UltTravelTime, Event.Name == TEXT("echo"));
@@ -1084,7 +1106,8 @@ void ABSVfxWorld::FeedHero(float Dt)
 		Kit->GetBolts(Bolts);
 		for (const FBSSevereBoltView& B : Bolts)
 		{
-			BSVfxRecipes::SevereBolt(Sim, Config, BSVfxActor::BoltKey + B.Id % 80000, B.Location, B.Heading);
+			BSVfxRecipes::SevereBolt(Sim, Config, BSVfxActor::BoltKey + B.Id % 80000,
+				B.Tag == TEXT("eventail") ? BSVfxRecipes::SevereFanPath(Config, B.Location, FanFrom, FanHand) : B.Location, B.Heading);
 		}
 		if (Kit->IsCharging())
 		{
