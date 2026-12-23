@@ -1069,10 +1069,28 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 		BSVfxRecipes::BrecheRam(Sim, Config, Feet, Dir);
 		break;
 	case EBSBrecheEventKind::ChargePulse:
-		// Rien sur ChargeReady, comme Godot : un éclat hors cadence casserait la montée
 		BSVfxRecipes::BrecheCharge(Sim, Config, HeroFeet(), Event.Ratio, false);
 		break;
+	case EBSBrecheEventKind::ChargeReady:
+		BrecheEdgeS = 0.f;
+		BrecheEdgeFlash = Sim.RequestFlash();
+		if (const UBSBrecheComponent* Kit = Breche.Get())
+		{
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				float SpinDeg = 0.f;
+				bool bInFlight = false;
+				const FVector Wall = Kit->GetRempartPose(Side, SpinDeg, bInFlight);
+				if (!bInFlight)
+				{
+					BSVfxRecipes::BrecheChargeReady(Sim, Config, Wall);
+				}
+			}
+		}
+		break;
 	case EBSBrecheEventKind::ChargeFull:
+		BrecheEdgeS = 0.f;
+		BrecheEdgeFlash = Sim.RequestFlash();
 		BSVfxRecipes::BrecheCharge(Sim, Config, HeroFeet(), 1.f, true);
 		break;
 	case EBSBrecheEventKind::Push:
@@ -1215,6 +1233,8 @@ void ABSVfxWorld::FeedHero(float Dt)
 		{
 			BSVfxRecipes::BrecheGuard(Sim, Config, HeroFeet(), HeroFacing(), Kit->GetStockRatio());
 		}
+		BrecheEdgeS += Dt;
+		const float EdgePop = FMath::Square(1.f - FMath::Clamp(BrecheEdgeS / FMath::Max(Config.BrecheMoves.N(TEXT("edge_pop_s")), 0.01f), 0.f, 1.f));
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			float SpinDeg = 0.f;
@@ -1223,6 +1243,10 @@ void ABSVfxWorld::FeedHero(float Dt)
 			if (bInFlight)
 			{
 				BSVfxRecipes::BrecheRempart(Sim, Config, BSVfxActor::RempartKey + Side, At);
+			}
+			else if (Kit->IsCharging())
+			{
+				BSVfxRecipes::BrecheChargeEdge(Sim, Config, At, HeroFacing(), Side == 0 ? -1 : 1, SpinDeg, Kit->GetChargeRatio(), BrecheEdgeFlash * EdgePop);
 			}
 		}
 	}

@@ -441,6 +441,9 @@ public:
 	const TArray<FBSVfxWisp>& GetWisps() const { return Wisps; }
 	const TArray<FBSVfxPips>& GetPips() const { return Pips; }
 
+	/** Part d'éclat permise à cette image (quota photosensible) : à demander avant un sursaut tenu, qui n'y passe pas seul. */
+	float RequestFlash() { return TakeFlash(); }
+
 private:
 	float TakeFlash();
 	double FlashNowS = 0.0;

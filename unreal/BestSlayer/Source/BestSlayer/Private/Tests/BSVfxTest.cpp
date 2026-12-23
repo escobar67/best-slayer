@@ -142,7 +142,7 @@ namespace BSVfxTestKit
 		case 80: FantassinReturnSlash(S, C, P, Fwd, 280.f, 50.f, 1.f, 20.f); return true;
 		case 81: FantassinDashCatch(S, C, P, Fwd); return true;
 		case 82: FantassinSwordLit(S, C, P, P + FVector(70, 0, 60), 1.f, 0.3f); FantassinBladeLight(S, C, P); return true;
-		case 84: BrecheLeap(S, C, Zero, Fwd); return true;
+		case 84: BrecheLeap(S, C, Zero, Fwd); BrecheChargeReady(S, C, P); BrecheChargeEdge(S, C, P, Fwd, 1, -20.f, 0.5f, 1.f); return true;
 		default: return false;
 		}
 	}
@@ -319,7 +319,7 @@ BS_TEST(FBSVfxAllTest, "BestSlayer.Vfx.Recipes.AllLiveAndDie")
 		BS_TRUE("L'effet finit et rend la place", S.IsEmpty());
 	}
 	BS_EQ("Toutes les recettes jouées", Played, BSVfxTestKit::RecipeCount);
-	for (const FBSVfxSheet* Sheet : {&C.Fantassin, &C.Severe, &C.Demain9, &C.Breche, &C.Petard, &C.OrbSheet, &C.TankSlam, &C.RamStart, &C.WallCrash, &C.Items, &C.DemainHeld})
+	for (const FBSVfxSheet* Sheet : {&C.Fantassin, &C.Severe, &C.Demain9, &C.Breche, &C.Petard, &C.OrbSheet, &C.TankSlam, &C.RamStart, &C.WallCrash, &C.Items, &C.DemainHeld, &C.BrecheMoves})
 	{
 		BS_EQ("Aucune clé absente des données", Sheet->Missing.Num(), 0);
 #ifdef BS_CLOUD_TESTS
@@ -846,6 +846,44 @@ BS_TEST(FBSVfxBrecheMovesTest, "BestSlayer.Vfx.Recipes.BrecheLeapAndCharge")
 	BS_NEAR("Au point de départ, Y", Front.Center.Y, From.Y, 0.01);
 	BS_NEAR("Ouvert dans le sens du saut", Front.Dir.Y, 1.0, 1e-3);
 	BS_TRUE("Jamais un cercle fermé", Front.HalfDeg < 180.f);
+	BS_EQ("Un seul front, sans écho", Leap.GetBlades().Num(), 1);
+	BS_EQ("Sans lumière : ce n'est pas un coup", Leap.GetLights().Num(), 0);
+	// Le vrai coup porté, à la même échelle (RempartHit, émis au sol)
+	FBSVfxSim Blow = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::BrecheHit(Blow, C, From, FVector(0, 1, 0), false);
+	BS_EQ("Un coup porté montre sa vague", Blow.GetBlades().Num(), 1);
+	if (Blow.GetBlades().Num() == 0)
+	{
+		BS_PASS;
+	}
+	const FBSVfxBlade& Hit = Blow.GetBlades()[0];
+	BS_TRUE("Deux fois moins voyant qu'un coup porté", Front.Energy * Front.WidthCm * Front.Life < Hit.Energy * Hit.WidthCm * Hit.Life * 0.5f);
+	BS_TRUE("Au ras du sol, sous le coup", Front.Center.Z < 20.0 && Front.Center.Z < Hit.Center.Z);
+
+	FBSVfxSim Edge = BSVfxTestKit::Sim(C);
+	Edge.BeginFrame();
+	const FVector Wall(42, 37, 131);
+	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, 0.f, -1.f, 1.f);
+	BS_EQ("Pas prête : les remparts restent éteints", Edge.GetHeld().Num(), 0);
+	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, 0.f, 0.f, 0.f);
+	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, 0.f, 0.f, 1.f);
+	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, 0.f, 1.f, 0.f);
+	BSVfxRecipes::BrecheChargeEdge(Edge, C, Wall, FVector(1, 0, 0), 1, -20.f, 0.f, 0.f);
+	BS_EQ("Prête : ils s'allument", Edge.GetHeld().Num(), 4);
+	if (Edge.GetHeld().Num() != 4)
+	{
+		BS_PASS;
+	}
+	const FBSVfxBlade& Ready = Edge.GetHeld()[0];
+	const FBSVfxBlade& Pop = Edge.GetHeld()[1];
+	const FBSVfxBlade& Full = Edge.GetHeld()[2];
+	const FBSVfxBlade& Open = Edge.GetHeld()[3];
+	BS_TRUE("Sursaut au moment où elle est prête", Pop.Energy > Ready.Energy * 1.3f && Pop.WidthCm > Ready.WidthCm * 1.3f);
+	BS_TRUE("Pleine : plus vif et plus large", Full.Energy > Ready.Energy * 1.3f && Full.WidthCm > Ready.WidthCm * 1.3f);
+	const FVector Rim = Ready.Center + Ready.Dir * static_cast<double>(Ready.R1);
+	BS_TRUE("Le fil est au bord extérieur du rempart", Rim.Y > Wall.Y + 20.0 && Rim.Y < Wall.Y + 45.0);
+	const FVector Turned = BSVfxMath::Yaw(FVector(0, 1, 0), -20.f);
+	BS_NEAR("Il tourne avec le rempart ouvert", FVector::DotProduct(Open.Dir, Turned), 1.0, 1e-3);
 
 	int32 Last = 0;
 	for (int32 I = 0; I < 3; ++I)

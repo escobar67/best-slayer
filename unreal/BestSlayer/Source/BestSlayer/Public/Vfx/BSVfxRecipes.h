@@ -145,6 +145,13 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void BrecheRam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir);
 	/** Bond du bélier : courte onde d'appui là où il quitte le sol (`leap`). */
 	BESTSLAYER_API void BrecheLeap(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, const FVector& Dir);
+	/**
+	 * Charge prête : fil de lumière tenu sur le bord extérieur d'un rempart (Side −1 gauche, 1 droit). SpinDeg : ouverture du rempart. PopK = sursaut
+	 * restant (0..1), déjà passé par le quota de flashs.
+	 */
+	BESTSLAYER_API void BrecheChargeEdge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Wall, const FVector& Facing, int32 Side, float SpinDeg, float Ratio, float PopK);
+	/** La charge vient d'être prête : quelques éclats d'améthyste au bord d'un rempart. */
+	BESTSLAYER_API void BrecheChargeReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Wall);
 	BESTSLAYER_API void BrecheCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float Ratio, bool bFull);
 	BESTSLAYER_API void BrechePush(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, float HalfAngleDeg);
 	BESTSLAYER_API void BrecheLine(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Start, const FVector& Dir, float LengthCm, float WidthCm);

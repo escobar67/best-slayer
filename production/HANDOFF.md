@@ -4982,9 +4982,10 @@
 
 ## 2026-12-23 — Unreal : deux écarts du contrôle AAA de Brèche, H15 et H17 (branche claude/project-thread-r54s04 → claude/project-thread-4xk2a2-cloud, PR brouillon)
 
-- H15 : le Bond du bélier joue une onde courte au point de départ (`BSVfxRecipes::BrecheLeap`, rayon `leap_radius`), ouverte dans le sens du saut (Godot : à l'opposé de la caméra).
-- H17 : la charge du Mur d'acier bat tous les 12 ticks, comme Godot (nouvel événement `ChargePulse`, ratio 0 à 1). Plus que Godot : les éclats grossissent, montent et s'écartent avec la charge. Aucune lumière par battement (quota photosensible).
-- Preuves (rendu approché, pas une capture Unreal) : `production/qa/evidence/unreal-breche-aaa-2026-12-23/`. À refaire : `bash unreal/tools/vfx-preview/preview.sh <dossier> breche_ 3`.
+- H15, H33 : le Bond du bélier laisse un appui au point de départ (`BSVfxRecipes::BrecheLeap`) : un front bas et mince ouvert dans le sens du saut, pierre et poussière derrière, sans écho, éclat ni lumière. Écart voulu avec Godot, qui joue l'onde des coups.
+- H17 : la charge du Mur d'acier bat tous les 12 ticks, comme Godot (`ChargePulse`, ratio 0 à 1). Les éclats grossissent, montent et s'écartent avec la charge. Aucune lumière par battement (quota photosensible).
+- H34 : ajout par rapport à Godot, le bord des remparts s'allume dès que la charge est prête, sursaute à « prête » et à « pleine », en améthyste puis blanc à pleine charge (`BrecheChargeEdge`, sursauts comptés dans le quota photosensible). Réglages : `unreal/BestSlayer/Data/vfx.json > breche_moves`.
+- H36, preuves (rendu approché, pas une capture Unreal ; caméra de jeu, héros en mouvement, ennemi à 2,5 m) : `production/qa/evidence/unreal-breche-aaa-2026-12-23/`. À refaire : `bash unreal/tools/vfx-preview/preview.sh <dossier> breche_leap 2` et `breche_charge 1`.
 - Aussi : charge perdue sans coup quand la partie finit ou que les cartes s'ouvrent (`AbandonCharge`, une ligne dans `BSMatchHeroRig`), comme Sévère. Reste Demain-9.
 - Tests : `bash unreal/tools/cloud-tests/run.sh breche vfx`. ATTEND LE PC : compilation MSVC et regard en jeu (Bond à 11 m/s à travers son onde, charge en mêlée).
-- Relecture par un agent neuf : 7/10 avant corrections, pas renotée.
+- Relectures par des agents neufs : 7/10 (H15, H17), 6,5/10 au contrôle AAA, puis 6,5/10 sur H33, H34 et H36 ; ses remarques sont corrigées ensuite, pas renotées. Le branchement dans `ABSVfxWorld` n'a pas de test hors moteur.
