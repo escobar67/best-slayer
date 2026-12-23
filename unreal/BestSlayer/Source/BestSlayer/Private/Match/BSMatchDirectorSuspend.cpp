@@ -62,10 +62,10 @@ bool ABSMatchDirector::Suspend()
 	P->CollectAll();
 	FBSRunSave Save;
 	Run->FillSave(Save);
-	for (const FString& MinRarity : HeldOffers)
+	for (const FBSMatchHeldOffer& Held : HeldOffers)
 	{
 		FBSRunOfferSave Offer;
-		Offer.MinRarity = MinRarity;
+		Offer.MinRarity = Held.MinRarity; // suspendre n'existe qu'en solo : un seul joueur
 		Save.Offers.Add(Offer);
 	}
 	Save.Offers.Append(KeptOffers);
