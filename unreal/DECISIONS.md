@@ -12,19 +12,25 @@ Juan David peut renverser n'importe quelle ligne : on barre l'ancienne et on ajo
 
 ## 1. À appliquer dans le code
 
-Les seules lignes qui demandent du travail, par ordre de priorité.
+D-01, D-02, D-03, D-05 et D-07 sont codés (2026-12-22, PR 494), testés au cloud, **jamais compilés par MSVC ni vus en jeu**. Restent D-04 et D-06.
+La colonne « Où » décrit le code d'avant correction.
 
 | N° | Correction | Où | Preuve attendue |
 |---|---|---|---|
-| D-01 | Éteindre le minuteur de phase en partie complète : `Spawned->bAllowPhaseTimer = false;` | `Private/Match/BSMatchDirector.cpp:882` (aujourd'hui `= Order.bFinal`) | Test : Contremaître final créé par `ABSMatchDirector`, `bAllowPhaseTimer` faux et armure active |
-| D-02 | La Faille ouvre une offre « rare ou mieux », les autres récompenses restent épiques | Voir le détail en section 3 : la rareté se perd à quatre endroits | Tests : Faille = « rare », y compris après une relance et une offre retenue ; boss, autel et convoi = « épique » |
-| D-03 | Les deux premiers croissants de Sévère touchent une cible droit devant : `CastControlLateral` 3,05 → 1,0 | `Public/Hero/Severe/BSSevereConfig.h:258` | Test : cible immobile dans l'axe, de 1 à 6,5 m, les deux croissants de base la touchent (2 sur 2) |
+| D-01 | **Codé, sans test du directeur.** Éteindre le minuteur de phase en partie complète : `Spawned->bAllowPhaseTimer = false;` | `Private/Match/BSMatchDirector.cpp:882` (aujourd'hui `= Order.bFinal`) | Test : Contremaître final créé par `ABSMatchDirector`, `bAllowPhaseTimer` faux et armure active |
+| D-02 | **Codé.** La Faille ouvre une offre « rare ou mieux », les autres récompenses restent épiques | Voir le détail en section 3 : la rareté se perd à quatre endroits | Tests : Faille = « rare », y compris après une relance et une offre retenue ; boss, autel et convoi = « épique » |
+| D-03 | **Codé.** Les deux premiers croissants de Sévère touchent une cible droit devant : `CastControlLateral` 3,05 → 1,0 | `Public/Hero/Severe/BSSevereConfig.h:258` | Test : cible immobile dans l'axe, de 1 à 6,5 m, les deux croissants de base la touchent (2 sur 2) |
 | D-04 | Porter Fissureur, Soigneur et Volant, puis les remettre dans le tirage des vagues | `Enemies/`, puis `BSWaveWorld.cpp:122` (`SpawnableTypes`, `ClassFor`), versions Élite comprises | Tests du tirage comparés à Godot, puis chaque ennemi vu en jeu |
-| D-05 | Porter les contres adaptatifs du Contremaître, le seul boss qui en a | `BSBossBase.h:79` (noté « pas encore repris ») | Test : 12 esquives observées, une habitude au-dessus de 55 % change le poids de l'attaque-contre et le boss dit sa réplique |
+| D-05 | **Codé.** Porter les contres adaptatifs du Contremaître, le seul boss qui en a | `BSBossBase.h:79` (noté « pas encore repris ») | Test : 12 esquives observées, une habitude au-dessus de 55 % change le poids de l'attaque-contre et le boss dit sa réplique |
 | D-06 | Allumer les « Niveaux en réserve » : touche `open_offer` (C, Souris 4, LB) et repère à l'écran | `BSProgressionSubsystem`, `BSMatchDirector.cpp:384, 389, 926, 930`, HUD, entrées | Un niveau gagné en plein combat n'ouvre rien sans la touche, y compris après la mort d'un premier boss |
-| D-07 | Demain-9 : gel et secousse sur le retour marqué, les appuis et les échos de l'ultime | `Hero/Demain9/` | Coups visibles et lisibles depuis la caméra de jeu, gel plafonné à 160 ms par seconde |
+| D-07 | **Codé.** Demain-9 : gel et secousse sur le retour marqué, les appuis et les échos de l'ultime | `Hero/Demain9/` | Coups visibles et lisibles depuis la caméra de jeu, gel plafonné à 160 ms par seconde |
 
-D-01, D-02 : fil d'intégration (Match). D-03 : fil Sévère. D-04 : ennemis et vagues. D-05 : boss. D-06 : interface. D-07 : Demain-9.
+D-04 : fil « Porter les élites et vagues ». D-06 : fil de l'interface.
+
+À vérifier au retour du PC : contre du Contremaître qui sort plus souvent après 12 esquives du même côté, sa réplique affichée tout de suite avec sa voix, minuteur éteint en partie complète, cartes de la Faille « rare ou mieux », croissants de Sévère à 1 m, secousse de l'ultime de Demain-9.
+
+**D-05, limites** : seul le Contremaître a des contres. La partie courte garde un boss scripté pur. La mémoire des esquives n'est pas encore gardée quand on suspend une partie. Avec le seuil de 55 %, deux habitudes ne peuvent pas être actives ensemble (pareil dans Godot).
+Écart voulu avec Godot : la voix du boss accompagne sa réplique, comme le GDD le demande.
 
 ## 2. Choix de Juan David (à ne pas rouvrir)
 
