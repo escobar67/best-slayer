@@ -19,6 +19,7 @@ class UBSSevereKitComponent;
 class UCameraComponent;
 class USpringArmComponent;
 struct FBSBrecheHitInfo;
+struct FBSCombatEventData;
 struct FBSDemain9HitInfo;
 struct FBSHitPacket;
 struct FBSItemDef;
@@ -46,6 +47,7 @@ struct BESTSLAYER_API FBSMatchHit
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchHit, const FBSMatchHit&);
 DECLARE_MULTICAST_DELEGATE_FourParams(FBSOnMatchSwing, const FVector& /*Dir*/, float /*ReachCm*/, float /*HalfAngleDeg*/, int32 /*Step*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchHurt, const FVector& /*From*/);
+DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnMatchDodge, const FVector2D& /*Move*/);
 
 /**
  * Un même volant pour les quatre héros : entrées, jauges, réapparition, stats de Progression et caméra à l'épaule. Le
@@ -82,6 +84,8 @@ public:
 	void SetMove(const FVector& WorldDir);
 	/** Regard de la caméra (degrés). */
 	void SetAim(float YawDeg, float PitchDeg);
+	/** Perd la charge en cours sans rien lancer (Sévère) : le jeu relâche le clic à la place du joueur. */
+	void AbandonCharge();
 	/** Fin de partie : plus aucune entrée n'arrive au kit. */
 	void SetInputLocked(bool bLocked);
 
@@ -95,6 +99,8 @@ public:
 	/** Part de recharge restante (1 = vient de partir, 0 = prêt) ; −1 : ce héros n'a pas la capacité. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetDashCooldown() const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetSkillCooldown() const;
+	/** Fantassin : la compétence rappellerait la lame en vol. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool CanRecallBlade() const;
 	/** Jauge d'ultime (0 à 1) ; −1 : pas d'ultime. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") float GetUltimate() const;
 	/** Portée du coup de base (m) : le viseur dit quand un ennemi est assez près. */
@@ -116,6 +122,8 @@ public:
 	FBSOnMatchHit OnHit;
 	FBSOnMatchSwing OnSwing;
 	FBSOnMatchHurt OnHurt;
+	/** Dash qui part : direction tenue, vue depuis la caméra (X = droite, Y = arrière), nulle si rien n'est tenu. */
+	FBSOnMatchDodge OnDodge;
 
 	/** Dégâts infligés, et PV perdus, depuis le dernier appel. */
 	int32 TakeDamageDealt();
@@ -176,6 +184,8 @@ private:
 	void HandleBrecheHit(const FBSBrecheHitInfo& Hit);
 	/** Coup d'un effet d'objet : compté et montré comme ceux du kit. */
 	void HandleItemHit(const FBSItemHitInfo& Hit);
+	void HandleFantassinEvent(const FBSCombatEventData& Event);
+	void NoteDodge();
 	void HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage);
 	UFUNCTION() void HandleRosterHit(const FBSRosterHitInfo& Hit);
 	UFUNCTION() void HandleDemain9Hit(const FBSDemain9HitInfo& Hit);
@@ -194,6 +204,9 @@ private:
 	FBSBossCamera BossCamera;
 	bool bHidden = false;
 	bool bInputLocked = false;
+	/** Direction voulue dans le monde et regard de la caméra, tels que reçus. */
+	FVector HeldMove = FVector::ZeroVector;
+	float LookYaw = 0.f;
 
 	bool bEndShot = false;
 	float EndShotS = 0.f;

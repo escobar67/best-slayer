@@ -11,6 +11,21 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 2, trois lots relus avant fusion** : Sévère 6/10
+  (PR 495), matières 5/10 (PR 499), sons 5 à 6/10 (PR 496). 8 corrections tenues dans le code, 11 rouvertes, 15 nouveaux écarts.
+  À savoir au retour du PC : `matin.ps1` allume les animateurs, le jeu normal les éteint (C16), donc il masque les sons de boss muets (S01).
+  Liste à jour : `production/qa/ecarts-aaa-unreal.md` ; preuves : `production/qa/unreal-aaa-2026-12-23/`.
+- 2026-12-22 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **premier tour du contrôle AAA de la version Unreal** à
+  `c84fbae5` : 8 relecteurs neufs, 149 écarts numérotés avec fil propriétaire, notes de 3 à 6,5/10, rien compilé ni lancé.
+  Liste : `production/qa/ecarts-aaa-unreal.md` ; preuves : `production/qa/unreal-aaa-2026-12-22/`. Citer le numéro (ex. B10) dans le commit
+  qui corrige. Prochaine étape : revérifier chaque bloc corrigé, puis nouveau tour sur images au retour du PC.
+- 2026-12-22 (Claude, fil « Porter le son vers Unreal », contrôle AAA n° 1) : **sons corrigés après le contrôle AAA**
+  (`design/gdd/sons-et-musique.md`, `production/qa/unreal-aaa-2026-12-22/7-sons.md`) : S01 sons d'animation des boss,
+  S02 chocs des boss, S03 boucles de présence, S04, S05, S06, S09, S10, S12 compresseur et limiteur de sortie, S13,
+  S15, S17, réverbération d'arène. Lignes minimales hors `Audio/` : `BSModelPresenter.cpp`, `BSVfxWorld.cpp`,
+  `BSMatchHeroRig.cpp`, `BSMenuSubsystem.cpp`, `Build.cs` (AudioMixer), `DefaultEngine.ini`. 467/467 au cloud,
+  `check-engine.sh` sans erreur (faux en-têtes audio ajoutés). **Jamais compilé avec MSVC ni écouté.** Reste : S07, S08,
+  S11, S14, S16 (voir `Private/Audio/README.md`). Reproduire : `bash unreal/tools/cloud-tests/run.sh audio`.
 - 2026-12-22 (Claude, fil « Porter les effets visuels et paramètres vers Unreal ») : **effets visuels portés en C++ Unreal**
   (`src/vfx`, `src/core/feedback` de Godot), dans `Vfx/` seulement : ondes, impacts, crochets et fournaise des boss,
   Pétard, Tank, orbe du Tireur, zones de sol des Élites, Fantassin, Sévère, Demain-9, Brèche ; réglages lus dans
@@ -4883,7 +4898,7 @@
 - U10 : `UBSMenuTransit` (GameInstance) tient le voile de Lancer, Rejouer, Hub et Accueil ; écran de chargement au bout d'une seconde, tout de suite pour Lancer. Un double Slate est donné à MoviePlayer pour rester animé pendant `LoadMap`. Pour ouvrir une carte depuis le jeu, passer par `UBSMenuSubsystem::LeaveMatch`, pas par `OpenLevel`. Nouveau module dans `BestSlayer.Build.cs` : `MoviePlayer`.
 - U13 : sous 1600 de large (base 1080), les héros deviennent des vignettes et le portrait tient entre la liste et la fiche ; test géométrique à 1440, 1600, 1728 et 1920.
 - `ABSEnemyBase::AttackCooldownScale` (1 par défaut) : récupération et intervalle de tir ; accord du chef d'orchestre le 23/12, test `BestSlayer.Enemies.AttackCooldownScale`.
-- Contrôles : `bash unreal/tools/cloud-tests/run.sh` 473/473 ; `check-engine.sh` 250 fichiers, 0 erreur. JAMAIS compilé par MSVC ni vu en jeu.
+- Contrôles : `bash unreal/tools/cloud-tests/run.sh` 511/511 (branche cloud fusionnée) ; `check-engine.sh` 258 fichiers, 0 erreur. JAMAIS compilé par MSVC ni vu en jeu.
 - Reste, dans `Presentation/` (signalé au fil d'intégration) : avec deux boss, la gerbe de mort (`BSCombatFx`) et la caméra de combat (`BSBossCamera`) suivent un seul boss. `reveal_after_s` à ajouter à `hud.json > loading_screen` (1 s par défaut dans le code).
 - À voir sur PC : signatures de `MoviePlayer.h`, `Containers/Ticker.h`, `SLeafWidget` ; fluidité des quatre trajets en jeu lancé (dans l'éditeur, MoviePlayer est coupé) ; focus clavier et manette après un clic sur le voile ; lisibilité de Nuit Néon et coût de ses lampes.
 
@@ -4924,3 +4939,30 @@
 - À savoir : une riposte différée est jugée avec l'état de fin de tick (bélier déjà fini = plus d'esquive), comme chez Sévère. Aucun ennemi C++ ne riposte dans le tick aujourd'hui.
 - Relecture par un agent neuf : 7,5/10 avant corrections. Tous les défauts signalés sont corrigés sauf la ligne précédente ; pas renotée.
 - Ajout pour le déroulé de partie : `AddStatModifier` et `RemoveStatSource` sur `UBSBrecheComponent` (cartes, niveaux, série, pactes ; pas les objets, déjà posés par `ApplyLootItem`). Test PC : `BestSlayer.Breche.World.StatModifiersReachTheBody`.
+
+## 2026-12-22 — Unreal : journal des décisions de game design (branche claude/project-thread-v0j5bp → claude/project-thread-4xk2a2-cloud)
+
+- `unreal/DECISIONS.md` fait foi quand Godot et le GDD divergent. Section 1 = corrections à coder (D-01 à D-07), dont le minuteur du Contremaître, rallumé par erreur en partie complète.
+- CODÉ (D-01, D-02, D-03, D-05, D-07) : minuteur du Contremaître, rareté des offres de la Faille et du Convoi, croissants de Sévère, gel et secousse de Demain-9, contres adaptatifs du Contremaître (`Bosses/BSBossAdaptive`, `BSBossObserver`, module cloud `boss_adaptatif`). Restent D-04 (ennemis) et D-06 (niveaux en réserve).
+- Hors dossiers neufs : `BSBossBase` (poids du tirage, commit isolé), `BSMatchHeroRig` (OnDodge), `BSMatchDirector` (SayNow, offres retenues), `BSProgressionSubsystem`.
+- Cloud : 474/474, 245 fichiers moteur à 0 erreur. ATTEND LE PC : compilation MSVC et vérification en jeu (liste en section 1 du journal). Aucun test ne crée `ABSMatchDirector`.
+- Relecture par un agent neuf : 7,5/10 avant corrections, pas renotée. Reste : Faille, Autel et Convoi s'ouvrent sous « RÉCOMPENSE DU BOSS ! », comme dans Godot.
+- Mesure des croissants de Sévère : sonde temporaire sur le kit C++ au cloud, non conservée. Rien vu en jeu.
+## 2026-12-23 (nuit) — Unreal : boss comparés au jeu Godot (claude/nuit-1223-boss-golden → claude/project-thread-4xk2a2-cloud, PR 498) [Fait, non fusionnée, JAMAIS compilée sur PC]
+
+- Fait : 1 312 cas calculés par le VRAI jeu Godot sur les vrais bosses.json, refaits en C++ : préparation et récupération de chaque attaque des 4 boss (phases 1 à 3), dégâts, onde à sauter, seuil de déséquilibre en coop, minuteur de phase, coups dans le dos, phases des 4 boss (dégâts plafonnés aux seuils), jauge de déséquilibre (toutes les étiquettes, Étourdi, décroissance), attaques prêtes et poids des 4 boss sur 420 pas (portées, recharges, répétitions), armure à paliers du Contremaître, charge et saut du Contremaître, laser verrouillé de la Mère-Crachat, rouages du Grand Recycleur. Résultat : 0 écart.
+- Fichiers neufs seulement : Private/Tests/Golden/BSBossGolden.h (généré), BSBossGoldenTest.cpp (BestSlayer.BossGolden.*), module cloud boss_golden, générateur unreal/tools/cloud-tests/modules/boss_golden.golden.gd + .tscn (scène et non « -s » : contremaitre.gd a besoin de l'autoload Audio). Régénérer : `godot --headless --path . unreal/tools/cloud-tests/modules/boss_golden.tscn`.
+- Vérifié : `run.sh boss_golden` 5/5, tous les modules 470/470, check-engine 243 .cpp à 0 erreur ; le test a été vu échouer sur 3 valeurs faussées exprès (puis remises).
+- Écarts relevés en lisant le code (non corrigés, hors de ce dossier) : (1) en coop, le boss Unreal garde les PV et le seuil de déséquilibre d'un seul héros (BSBossBase : FBSBossStagger(Common, 1, 0), pas de coop_health_mult ; Godot : × (1 + 1,0 × (N − 1)) pour les deux, bosses.json > coop) → pour le fil réseau et coop ; (2) le tirage des attaques passe par FRandomStream et non par le flux « boss » du GameRng porté : même loi de tirage, mais pas la même suite qu'en Godot pour une graine donnée.
+- ATTEND LE PC : compiler, puis `Automation RunTests BestSlayer.BossGolden` (le PC lit bosses.json par le vrai lecteur Unreal, ce qui contrôle aussi le lecteur).
+## 2026-12-23 — Unreal : Sévère, contrôle AAA tour 1, H02, H03, H04 (claude/project-thread-kamcbt → claude/project-thread-4xk2a2-cloud, PR brouillon)
+
+- H02, H04 : `UBSMatchBody::DrawKit` (partie Sévère seulement) ne dessine plus les cônes du Sceau, les sphères des éclats ni celles des croissants quand le monde d'effets est là. Sans lui, ces formes reviennent.
+- H03 : charge de l'Éventail visible. Début : braises dans la main (cadence et nombre de Godot). Prête : autant d'éclats de feu que l'Éventail en lancera (`FanShards`), serrés au-dessus de la main. Pleine : éventail ouvert qui bat, grande flamme, éclat. Annulée : retombée de braises. Réglages : `Data/vfx.json > severe_charge`.
+- Écart avec Godot : l'éventail d'éclats est un ajout (Godot n'a que braises et flamme) ; la grande flamme part de la main, pas de 60 cm plus bas ; la main est à gauche du corps, côté opposé au viseur (caméra décalée à droite).
+- Commun : `FBSVfxSim::Hold(FBSVfxTongue)`, flamme tenue une image, qui suit un point mobile.
+- Preuve : `production/qa/evidence/unreal-severe-charge-2026-12-22/` (aperçu logiciel, PAS une capture Unreal ; colonnes : début, prête, vient d'être pleine, pleine tenue ; lignes : 2 éclats, départ de la salve, 5 éclats ; caméra de jeu, ennemi à 6 m). Refaire : `bash unreal/tools/vfx-preview/preview.sh <dossier> severe_charge 3`.
+- Relecture par un agent neuf : 8/10 (H02 9,5 ; H03 7,5 ; H04 8,5). Ses défauts moyens sont corrigés ensuite, pas renotés.
+- ATTEND LE PC : compilation MSVC ; place réelle de la main dans la pose d'incantation ; bloom, viseur et foule ; captures des trois critères.
+- Suite du 23/12 (H18 à H22) : croissants au repos sans feu quand le vrai éclat est affiché ; éventail loin du viseur ; au départ, les éclats filent de la main vers l'avant ; formes provisoires gardées si le matériau lumineux manque (`ABSVfxWorld::ShowsFire`) ; charge perdue sans salve quand la partie finit ou que les cartes s'ouvrent (`UBSMatchHeroRig::AbandonCharge`). Relecture neuve : 7,5/10, remarques sur Sévère corrigées ensuite sauf une : le feu d'un croissant s'éteint net à son retour en orbite.
+- Même défaut, PAS corrigé ici : clic tenu en fin de partie, Demain-9 et Brèche lancent encore leur coup chargé.

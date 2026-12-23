@@ -285,6 +285,7 @@ bool FBSVfxConfig::Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, co
 	PetardShake.RadiusM = F.Num(TEXT("shake_near.petard_explosion.radius_m"));
 	TankShake.Trauma = F.Num(TEXT("shake_near.tank_slam.trauma"));
 	TankShake.RadiusM = F.Num(TEXT("shake_near.tank_slam.radius_m"));
+	MarksMaxPx = F.Num(TEXT("hero_readability.marks_max_height_px"));
 
 	Orb.Enemy.Body = F.Danger(TEXT("enemy_orb.body_color"), Palette, Mode);
 	Orb.Enemy.Core = F.Danger(TEXT("enemy_orb.core_color"), Palette, Mode);
@@ -306,8 +307,9 @@ bool FBSVfxConfig::Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, co
 	TankSlam.Take(Src.Vfx, TEXT("tank_slam"), TEXT("vfx.json > tank_slam"));
 	RamStart.Take(Src.Vfx, TEXT("ram_start"), TEXT("vfx.json > ram_start"));
 	WallCrash.Take(Src.Vfx, TEXT("wall_crash"), TEXT("vfx.json > wall_crash"));
+	SevereCharge.Take(Src.Vfx, TEXT("severe_charge"), TEXT("vfx.json > severe_charge"));
 	Items.Take(Src.Vfx, TEXT("items"), TEXT("vfx.json > items"));
-	for (const FBSVfxSheet* S : {&Fantassin, &Severe, &Demain9, &Breche, &Petard, &OrbSheet, &TankSlam, &RamStart, &WallCrash, &Items})
+	for (const FBSVfxSheet* S : {&Fantassin, &Severe, &Demain9, &Breche, &Petard, &OrbSheet, &TankSlam, &RamStart, &WallCrash, &Items, &SevereCharge})
 	{
 		if (S->Json.Entries.Num() == 0)
 		{

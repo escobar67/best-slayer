@@ -70,7 +70,7 @@ namespace
 		virtual void OpenRewardOffer(int32 Slot, const FString& MinRarity) override
 		{
 			++Rewards;
-			const int32 Offer = Progress->OpenOffer(Slot, true);
+			const int32 Offer = Progress->OpenOffer(Slot, true, 0, MinRarity);
 			Progress->Choose(Slot, Offer, 0);
 		}
 		virtual TArray<FBSItemDef> DrawMerchantItems(int32 Slot, const FString& MinRarity, int32 Count, FBSGameRng& Rng) override

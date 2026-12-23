@@ -60,19 +60,6 @@ namespace BSHeroItemsDetail
 		const IBSHittable* Hittable = Cast<IBSHittable>(Struck);
 		return Hittable && Hittable->CanReceiveHeroHit();
 	}
-
-	FString FantassinTag(EBSHitTag Tag)
-	{
-		switch (Tag)
-		{
-		case EBSHitTag::Finisher: return FString(TEXT("finisher"));
-		case EBSHitTag::Moulinet: return FString(TEXT("moulinet"));
-		case EBSHitTag::DashAttack: return FString(TEXT("dash_attack"));
-		case EBSHitTag::PlungeStab:
-		case EBSHitTag::PlungeWave: return FString(TEXT("plunge"));
-		default: return FString(TEXT("combo"));
-		}
-	}
 }
 
 float FBSDeferredItemHurtHook::ModifyHeroHurt(const FBSHeroHurtView& Hurt)
@@ -126,7 +113,6 @@ bool UBSHeroItemsComponent::LoadData(TArray<FString>& OutErrors)
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), StatsJson, OutErrors);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("enemies.json"), EnemiesJson, OutErrors);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("hero_controller.json"), Controller, OutErrors);
-	FBSItemCatalog::NotePortGaps(Loot);
 	if (!bOk || !Data.Load(Loot, Forge, StatsJson, OutErrors))
 	{
 		return false;
@@ -280,6 +266,7 @@ FBSItemFeedFrame UBSHeroItemsComponent::ReadFrame() const
 	{
 		F.bDashing = H->GetCombat().IsDashing();
 		F.bLunging = H->GetCombat().IsLunging();
+		F.SkillLeft = H->GetKit().CooldownLeft();
 	}
 	return F;
 }
@@ -353,7 +340,7 @@ void UBSHeroItemsComponent::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 	{
 		return;
 	}
-	if (Info.Kind == EBSDemain9EventKind::SwingActive && Info.bFinisher && Info.ActiveIndex == 0) { NoteFinisherAhead(true); }
+	if (Info.Kind == EBSDemain9EventKind::SwingActive && Info.bFinisher && Info.IsFirstActive() && !Info.bDisc) { NoteFinisherAhead(true); }
 	else if (Info.Kind == EBSDemain9EventKind::Return) { Feed->NoteSkillRecast(); }
 }
 
@@ -381,12 +368,12 @@ void UBSHeroItemsComponent::HandleBrecheEvent(const FBSBrecheEventInfo& Info)
 
 void UBSHeroItemsComponent::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage)
 {
-	NoteHit(Struck, BSHeroItemsDetail::FantassinTag(Packet.Tag), FinalDamage, !BSHeroItemsDetail::IsStanding(Struck));
+	NoteHit(Struck, BSHeroTags::Name(Packet.Tag), FinalDamage, !BSHeroItemsDetail::IsStanding(Struck));
 }
 
 void UBSHeroItemsComponent::HandleFantassinEvent(const FBSCombatEventData& Event)
 {
-	if (Event.Type == EBSCombatEvent::SwingActive && Event.bFinisher && Event.ActiveIndex == 0) { NoteFinisherAhead(true); }
+	if (Event.Type == EBSCombatEvent::SwingActive && Event.bFinisher && Event.IsFirstActive() && (Event.bMoulinet || !Event.bDisc)) { NoteFinisherAhead(true); }
 }
 
 // --- Le héros (IBSItemEffectHost) ----------------------------------------------------------------------------------------
@@ -483,6 +470,7 @@ void UBSHeroItemsComponent::CutSkillCooldown(float Seconds)
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->MutableKit().GetBody().CutSkillCooldown(Seconds, S->GetKit().GetConfig().CooldownCutFloor); }
 	else if (UBSDemain9KitComponent* N = Demain9.Get()) { N->MutableKit().GetBody().CutSkillCooldown(Seconds, N->GetKit().GetConfig().CooldownCutFloor); }
 	else if (UBSBrecheComponent* B = Breche.Get()) { B->MutableKit().GetBody().CutSkillCooldown(Seconds); }
+	else if (UBSHeroCombatComponent* F = Fantassin.Get()) { F->MutableKit().CutCooldown(Seconds); }
 }
 
 FBSDashModel* UBSHeroItemsComponent::DashOfHero() const
@@ -751,6 +739,7 @@ FBSKitHitResult UBSHeroItemsComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit)
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->MutableKit().CreditItemHit(Hit.Tag, Result.bKilled); }
 	else if (UBSDemain9KitComponent* N = Demain9.Get()) { N->MutableKit().CreditItemHit(Hit, Result, Id, *this); }
 	else if (UBSBrecheComponent* K = Breche.Get()) { K->MutableKit().CreditItemHit(Hit.Tag, Result.bKilled); }
+	else if (UBSHeroCombatComponent* F = Fantassin.Get()) { F->CreditItemHit(Hit.Tag, Result.bKilled); }
 	FBSItemHitInfo Info;
 	Info.Target = A;
 	Info.Damage = Result.Final;
