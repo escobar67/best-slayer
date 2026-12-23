@@ -425,7 +425,7 @@ MODULES = {
 	"ProceduralMeshComponent": r"ProceduralMeshComponent\.h", "EnhancedInput": r"EnhancedInput|Input(Action|ActionValue|MappingContext|Modifiers|Triggers)\.h",
 	"InputCore": r"InputCoreTypes\.h", "Json": r"Dom/Json|Serialization/Json", "JsonUtilities": r"JsonObjectConverter\.h", "Slate": r"Framework/Application/|Widgets/",
 	"SlateCore": r"Fonts/|Styling/|Rendering/(DrawElements|RenderingCommon|SlateRenderer)|SlateCore\.h|Textures/Slate", "Niagara": r"Niagara(Component|System|FunctionLibrary)\.h",
-	"GameplayTags": r"GameplayTag", "Landscape": r"Landscape", "CinematicCamera": r"CineCamera", "MediaAssets": r"Media(Player|Source|Texture)\.h",
+	"MoviePlayer": r"MoviePlayer\.h", "GameplayTags": r"GameplayTag", "Landscape": r"Landscape", "CinematicCamera": r"CineCamera", "MediaAssets": r"Media(Player|Source|Texture)\.h",
 }
 build = next(iter(src.glob("*.Build.cs")), None)
 if build:

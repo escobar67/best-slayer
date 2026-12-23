@@ -13,15 +13,17 @@ namespace BSMenuCatalogDetail
 		FBSMenuRect Face;
 		uint32 Ground;
 		uint32 Accent;
+		/** Morceau d'un voisin de la planche commune, à fondre dans le fond. */
+		FBSMenuRect Hide;
 	};
 
 	const FArt* FindArt(const FString& Id)
 	{
 		static const FArt Arts[] = {
-			{TEXT("fantassin"), TEXT("roster/fantassin_splash.png"), 1024.f, 1536.f, {0.f, 0.f, 1024.f, 1536.f}, {415.f, 5.f, 250.f, 250.f}, 0x26262Cu, 0x40F2D9u},
-			{TEXT("breche"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {0.f, 65.f, 506.f, 903.f}, {212.f, 150.f, 140.f, 140.f}, 0x413B3Au, 0xB363FFu},
-			{TEXT("severe"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {506.f, 10.f, 526.f, 965.f}, {660.f, 50.f, 140.f, 140.f}, 0x423D3Cu, 0xFF5C26u},
-			{TEXT("demain_9"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {1034.f, 103.f, 502.f, 872.f}, {1270.f, 115.f, 140.f, 140.f}, 0x403A39u, 0xDBE6F7u},
+			{TEXT("fantassin"), TEXT("roster/fantassin_splash.png"), 1024.f, 1536.f, {0.f, 0.f, 1024.f, 1536.f}, {415.f, 5.f, 250.f, 250.f}, 0x26262Cu, 0x40F2D9u, {}},
+			{TEXT("breche"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {0.f, 65.f, 506.f, 903.f}, {212.f, 150.f, 140.f, 140.f}, 0x413B3Au, 0xB363FFu, {}},
+			{TEXT("severe"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {506.f, 10.f, 526.f, 965.f}, {660.f, 50.f, 140.f, 140.f}, 0x423D3Cu, 0xFF5C26u, {945.f, 480.f, 90.f, 310.f}},
+			{TEXT("demain_9"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {1034.f, 103.f, 502.f, 872.f}, {1270.f, 115.f, 140.f, 140.f}, 0x403A39u, 0xDBE6F7u, {}},
 		};
 		for (const FArt& A : Arts)
 		{
@@ -135,6 +137,7 @@ namespace BSMenuCatalogDetail
 			{
 				H.Art = A->Path;
 				H.ArtUv = ToUv(A->Body, *A);
+				H.HideUv = ToUv(A->Hide, *A);
 				H.FaceUv = ToUv(A->Face, *A);
 				H.Ground = FBSMenuColor::Hex(A->Ground);
 				H.Color = FBSMenuColor::Hex(A->Accent);

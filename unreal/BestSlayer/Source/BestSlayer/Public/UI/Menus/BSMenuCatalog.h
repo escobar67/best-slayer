@@ -46,6 +46,8 @@ struct FBSMenuHero
 	/** Illustration en pied (assets/ui) : zone de l'image en fractions, fond de studio du peintre, visage. */
 	FString Art;
 	FBSMenuRect ArtUv;
+	/** Zone de l'image à fondre dans le fond (débris d'un voisin de la planche) ; vide : aucune. */
+	FBSMenuRect HideUv;
 	FBSMenuRect FaceUv;
 	FBSMenuColor Ground;
 	bool bLocked = false;
