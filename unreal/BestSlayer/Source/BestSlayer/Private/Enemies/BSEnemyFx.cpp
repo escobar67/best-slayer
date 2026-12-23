@@ -90,7 +90,84 @@ namespace BSEnemyFxDetail
 	}
 
 	/** Écart latéral de la crevasse (−1 à 1) au point I de son tracé : brisée, jamais une ligne droite. */
-	float Jag(int32 Seed, int32 I) { return (BSVfxMath::Hash(Seed * 31 + I, 5) - 0.5f) * 1.1f * ((I % 2) == 0 ? 1.f : -0.7f) + 0.25f * FMath::Sin(static_cast<float>(I + Seed) * 1.7f); }
+	float Jag(int32 Seed, int32 I)
+	{
+		return FMath::Clamp((BSVfxMath::Hash(Seed * 31 + I, 5) - 0.5f) * 1.4f * ((I % 2) == 0 ? 1.f : -0.7f) + 0.3f * FMath::Sin(static_cast<float>(I + Seed) * 1.7f), -1.f, 1.f);
+	}
+
+	/** Axe de la crevasse à T (0 à 1) de sa longueur, en travers (cm) ; les bouts restent au milieu du couloir. */
+	float AxisAt(const FBSFissure& Zone, int32 Seed, float T, float Amp)
+	{
+		constexpr float Points = 11.f;
+		const float F = FMath::Clamp(T, 0.f, 1.f) * Points;
+		const int32 I = FMath::Min(FMath::FloorToInt(F), 10);
+		const float K = F - static_cast<float>(I);
+		const float Pinch = FMath::Min(1.f, 5.f * FMath::Min(T, 1.f - T) + 0.1f);
+		return 2.f * Zone.HalfWidthCm * Amp * Pinch * FMath::Lerp(Jag(Seed, I), Jag(Seed, I + 1), K);
+	}
+
+	/** Chaleur : 1 jusqu'au bout du front, puis elle tombe avec la brûlure. */
+	float HeatOf(const FBSFissure& Zone)
+	{
+		const float Since = Zone.Age - Zone.Telegraph;
+		return Since <= Zone.Rush ? 1.f : FMath::Clamp(1.f - (Since - Zone.Rush) / FMath::Max(Zone.BurnTime, 0.01f), 0.f, 1.f);
+	}
+
+	/** Part de l'annonce déjà passée. */
+	float WarnOf(const FBSFissure& Zone) { return FMath::Clamp(Zone.Age / FMath::Max(Zone.Telegraph, 0.01f), 0.f, 1.f); }
+}
+
+void FBSFloorPatch::Open(const FVector& Centre, float ReachCm, const FProbe& InProbe)
+{
+	Middle = Centre;
+	Probe = InProbe;
+	const int32 Half = FMath::CeilToInt(ReachCm / CellCm) + 1;
+	Side = 2 * Half + 1;
+	Corner = Centre - FVector(1.0, 1.0, 0.0) * static_cast<double>(static_cast<float>(Half) * CellCm);
+	Heights.Reset();
+	Known.Reset();
+	for (int32 I = 0; I < Side * Side; ++I)
+	{
+		Heights.Add(0.f);
+		Known.Add(0);
+	}
+}
+
+bool FBSFloorPatch::IsAround(const FVector& Centre) const
+{
+	return Side > 0 && (Centre - Middle).Size() < static_cast<double>(CellCm * 0.5f);
+}
+
+float FBSFloorPatch::Node(int32 X, int32 Y) const
+{
+	const int32 I = Y * Side + X;
+	if (!Known[I])
+	{
+		Known[I] = 1;
+		float Found = 0.f;
+		const FVector At = Corner + FVector(static_cast<double>(X), static_cast<double>(Y), 0.0) * static_cast<double>(CellCm);
+		Heights[I] = Probe && Probe(At, Found) ? Found : static_cast<float>(Middle.Z);
+	}
+	return Heights[I];
+}
+
+float FBSFloorPatch::Z(const FVector& At) const
+{
+	if (Side < 2)
+	{
+		return static_cast<float>(At.Z);
+	}
+	const float Fx = FMath::Clamp(static_cast<float>(At.X - Corner.X) / CellCm, 0.f, static_cast<float>(Side - 1));
+	const float Fy = FMath::Clamp(static_cast<float>(At.Y - Corner.Y) / CellCm, 0.f, static_cast<float>(Side - 1));
+	const int32 X = FMath::Min(FMath::FloorToInt(Fx), Side - 2), Y = FMath::Min(FMath::FloorToInt(Fy), Side - 2);
+	const float A = Node(X, Y), B = Node(X + 1, Y), C = Node(X, Y + 1), D = Node(X + 1, Y + 1);
+	const float Top = FMath::Max(FMath::Max(A, B), FMath::Max(C, D)), Low = FMath::Min(FMath::Min(A, B), FMath::Min(C, D));
+	if (Top - Low > StepCm)
+	{
+		return Top;
+	}
+	const float Kx = Fx - static_cast<float>(X), Ky = Fy - static_cast<float>(Y);
+	return FMath::Lerp(FMath::Lerp(A, B, Kx), FMath::Lerp(C, D, Kx), Ky);
 }
 
 namespace BSEnemyFx
@@ -99,12 +176,12 @@ namespace BSEnemyFx
 
 	// --- Tank --------------------------------------------------------------------------------------------------------
 
-	void SlamCone(FBSVfxMesh& Glow, const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, float Progress, float TimeS,
+	void SlamCone(FBSVfxMesh& Glow, const FBSFloorPatch& Floor, const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, float Progress, float TimeS,
 		const FLinearColor& Color, float Ref)
 	{
 		const float K = FMath::Clamp(Progress, 0.f, 1.f);
 		const float Beat = 0.85f + 0.15f * FMath::Sin(TimeS * (10.f + 16.f * K));
-		const FVector Floor = Feet + UpAxis * 3.0;
+		auto On = [&](const FVector& Dir, float R) { return Floor.On(Feet + Dir * R, 3.f); };
 		const FLinearColor Hot = BSVfxMath::Mix(Color, FLinearColor(1.f, 0.55f, 0.3f), 0.35f);
 		constexpr int32 Slices = 14;
 		constexpr int32 Rings = 6;
@@ -127,7 +204,7 @@ namespace BSEnemyFx
 					// Plus dense vers le bord : le pied du Tank reste lisible
 					const FLinearColor Ca = Lit(Color, Energy * (0.35f + 0.65f * A / ReachCm), Ref);
 					const FLinearColor Cb = Lit(Color, Energy * (0.35f + 0.65f * B / ReachCm), Ref);
-					Glow.Quad(Floor + D0 * A, Floor + D1 * A, Floor + D1 * B, Floor + D0 * B, Ca, Ca, Cb, Cb,
+					Glow.Quad(On(D0, A), On(D1, A), On(D1, B), On(D0, B), Ca, Ca, Cb, Cb,
 						Uv(0.25f, A / ReachCm, I), Uv(0.25f, A / ReachCm, I + 1), Uv(0.25f, B / ReachCm, I + 1), Uv(0.25f, B / ReachCm, I));
 				};
 				Fill(R0, R1, 0.045f);
@@ -138,108 +215,194 @@ namespace BSEnemyFx
 			{
 				const FLinearColor C = Lit(Hot, (0.55f + 0.9f * K) * Beat, Ref);
 				const float V0 = static_cast<float>(I) / Slices, V1 = static_cast<float>(I + 1) / Slices;
-				Curtain(Glow, Floor + D0 * Front, Floor + D1 * Front, 14.f + 26.f * K, 14.f + 26.f * K, C, C, 3, V0, V1);
-				GroundLine(Glow, Floor + D0 * Front, Floor + D1 * Front, 5.f, 5.f, C, C);
+				Curtain(Glow, On(D0, Front), On(D1, Front), 14.f + 26.f * K, 14.f + 26.f * K, C, C, 3, V0, V1);
+				GroundLine(Glow, On(D0, Front), On(D1, Front), 5.f, 5.f, C, C);
 			}
 			// Limite exacte de la portée
 			const FLinearColor Edge = Lit(Color, 0.55f + 0.5f * K, Ref);
-			GroundLine(Glow, Floor + D0 * ReachCm, Floor + D1 * ReachCm, 3.5f, 3.5f, Edge, Edge);
+			GroundLine(Glow, On(D0, ReachCm), On(D1, ReachCm), 3.5f, 3.5f, Edge, Edge);
 		}
 		for (int32 S = -1; S <= 1; S += 2)
 		{
 			const FVector D = BSVfxMath::Yaw(Fwd, HalfDeg * static_cast<float>(S));
-			const FVector A = Floor + D * 25.0, B = Floor + D * ReachCm;
-			GroundLine(Glow, A, B, 2.f, 4.f, Lit(Color, 0.25f, Ref), Lit(Color, 0.8f + 0.5f * K, Ref));
-			Curtain(Glow, A, B, 3.f, 16.f + 14.f * K, Lit(Color, 0.2f, Ref), Lit(Hot, 0.5f + 0.5f * K, Ref), S + 5, 0.f, 0.99f);
+			constexpr int32 Bits = 6;
+			for (int32 I = 0; I < Bits; ++I)
+			{
+				const float T0 = static_cast<float>(I) / Bits, T1 = static_cast<float>(I + 1) / Bits;
+				const FVector A = On(D, FMath::Lerp(25.f, ReachCm, T0)), B = On(D, FMath::Lerp(25.f, ReachCm, T1));
+				auto Line = [&](float T) { return Lit(Color, FMath::Lerp(0.25f, 0.8f + 0.5f * K, T), Ref); };
+				auto Flame = [&](float T) { return BSVfxMath::Mix(Lit(Color, 0.2f, Ref), Lit(Hot, 0.5f + 0.5f * K, Ref), T); };
+				GroundLine(Glow, A, B, FMath::Lerp(2.f, 4.f, T0), FMath::Lerp(2.f, 4.f, T1), Line(T0), Line(T1));
+				Curtain(Glow, A, B, FMath::Lerp(3.f, 16.f + 14.f * K, T0), FMath::Lerp(3.f, 16.f + 14.f * K, T1), Flame(T0), Flame(T1), S + 5, T0, T1);
+			}
 		}
 	}
 
 	// --- Fissureur ---------------------------------------------------------------------------------------------------
 
-	void Fissure(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FBSFissure& Zone, int32 Seed, const FView& View, const FFissureLook& Look)
+	float SlabUp(const FBSFissure& Zone, float Along, const FFissureLook& Look)
+	{
+		// Annonce : le sol se soulève en vague depuis le Fissureur et tremble, sans jamais se dresser
+		const float Warn = WarnOf(Zone);
+		const float Swell = 0.8f * BSVfxMath::SmoothStep(0.f, 1.f, FMath::Clamp(Warn * 1.7f - Along * 0.7f, 0.f, 1.f));
+		const float Since = Zone.Age - Zone.Telegraph - Zone.Rush * Along;
+		if (Since <= 0.f)
+		{
+			return Swell * (0.93f + 0.07f * FMath::Sin(Zone.Age * 46.f + Along * 23.f));
+		}
+		const float K = FMath::Clamp(Since / Look.RiseTime, 0.f, 1.f);
+		const float Up = 1.f - FMath::Pow(1.f - K, 3.f) + 0.12f * FMath::Sin(K * PI);
+		return FMath::Max(Up, Swell * (1.f - K)) * FMath::Clamp(HeatOf(Zone) / Look.SinkFrom, 0.f, 1.f);
+	}
+
+	void FissureSlabs(FBSVfxMesh* Rock, FBSVfxMesh* Glow, const FBSFissure& Zone, const FBSFloorPatch& Floor, int32 Seed, float Ref, const FFissureLook& Look)
+	{
+		const FVector Side(-Zone.Dir.Y, Zone.Dir.X, 0.0);
+		const float Warn = WarnOf(Zone), Heat = HeatOf(Zone);
+		const bool bErupting = Zone.Age > Zone.Telegraph;
+		const int32 Rows = FMath::Max(FMath::FloorToInt((Zone.LengthCm - 50.f) / FMath::Max(Look.SlabStep, 1.f)), 1);
+		for (int32 I = 0; I < Rows * 2; ++I)
+		{
+			auto H = [&](int32 K) { return BSVfxMath::Hash(Seed * 17 + I, K); };
+			const float S = (I % 2) == 0 ? -1.f : 1.f;
+			const float Along = (25.f + (static_cast<float>(I / 2) + 0.5f) * (Zone.LengthCm - 50.f) / static_cast<float>(Rows) + (H(31) - 0.5f) * Look.SlabStep * 0.5f) / Zone.LengthCm;
+			const float Scale = 0.75f + 0.5f * H(34);
+			const float Up = SlabUp(Zone, Along, Look);
+			const FVector Half = Look.SlabSize * (0.5f * Scale);
+			// Du bord de la crevasse au bord du couloir : la dalle couvre la largeur dangereuse, jamais au-delà
+			const float Inner = Zone.HalfWidthCm * 0.36f + S * AxisAt(Zone, Seed, Along, Look.AxisAmp);
+			const float Room = FMath::Max((Zone.HalfWidthCm - Inner) * 0.5f, 8.f);
+			const float Wide = FMath::Clamp(static_cast<float>(Half.Y), Room * 0.85f, Room);
+			const FVector Mid = Zone.Origin + Zone.Dir * (Zone.LengthCm * Along) + Side * (S * (Inner + Wide));
+			const float Tilt = FMath::DegreesToRadians(FMath::Lerp(Look.TiltMin, Look.TiltMax, H(32))) * Up;
+			const float Turn = (H(33) - 0.5f) * 40.f;
+			const FVector Long = BSVfxMath::Yaw(Zone.Dir, Turn);
+			const FVector Out = BSVfxMath::Yaw(Side * S, Turn);
+			// Le front la soulève par son bord intérieur ; le bord extérieur reste pris dans le sol
+			const FVector Across = Out * FMath::Cos(Tilt) - UpAxis * FMath::Sin(Tilt);
+			const FVector Top = UpAxis * FMath::Cos(Tilt) + Out * FMath::Sin(Tilt);
+			const FVector Centre = Floor.On(Mid, static_cast<float>(-1.6 * Half.Z) + Look.SlabRise * Up * Scale);
+			// Coins cassés : aucune dalle n'est un cube
+			FVector P[8];
+			for (int32 K = 0; K < 8; ++K)
+			{
+				auto Chip = [&](int32 Axis) { return 1.f - 0.34f * H(40 + K * 3 + Axis); };
+				P[K] = Centre + Long * (Half.X * ((K & 1) ? 1.0 : -1.0) * Chip(0)) + Across * (static_cast<double>(Wide) * ((K & 2) ? 1.0 : -1.0) * Chip(1))
+					+ Top * (Half.Z * ((K & 4) ? 1.0 : -1.0) * ((K & 4) ? 1.0 - 0.12 * H(70 + K) : 1.0));
+			}
+			if (Rock)
+			{
+				static constexpr int32 Faces[6][4] = {{4, 5, 7, 6}, {0, 2, 3, 1}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 4, 6, 2}, {1, 3, 7, 5}};
+				const FVector Heart = (P[0] + P[1] + P[2] + P[3] + P[4] + P[5] + P[6] + P[7]) * 0.125;
+				for (int32 F = 0; F < 6; ++F)
+				{
+					const FLinearColor C = BSVfxMath::Mix(Look.Rock, FLinearColor(0.f, 0.f, 0.f), F == 0 ? 0.55f + 0.2f * H(80) : 0.82f);
+					const FVector2D T(0.0, Crisp);
+					auto Face = [&](const FVector& A, const FVector& B, const FVector& D)
+					{
+						const bool bOut = FVector::DotProduct(FVector::CrossProduct(B - A, D - A), (A + B + D) / 3.0 - Heart) >= 0.0;
+						Rock->Tri(A, bOut ? B : D, bOut ? D : B, C, C, C, T, T, T);
+					};
+					Face(P[Faces[F][0]], P[Faces[F][1]], P[Faces[F][2]]);
+					Face(P[Faces[F][0]], P[Faces[F][2]], P[Faces[F][3]]);
+				}
+			}
+			// Tranche côté lave : la chaleur monte du bas de la dalle
+			const float Energy = bErupting ? 1.5f * Heat * Up : 0.75f * Warn * Up;
+			if (Glow)
+			{
+				const FVector Off = Across * -0.8;
+				const FLinearColor Low = Lit(Look.Hot, Energy, Ref), High = Lit(Look.Molten, Energy * 0.3f, Ref);
+				const FVector2D T(0.0, Crisp);
+				Glow->Quad(P[0] + Off, P[1] + Off, P[5] + Off, P[4] + Off, Low, Low, High, High, T, T, T, T);
+			}
+		}
+	}
+
+	void Fissure(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FBSFissure& Zone, const FBSFloorPatch& Floor, int32 Seed, const FView& View, const FFissureLook& Look)
 	{
 		const float Since = Zone.Age - Zone.Telegraph;
-		const float Warn = FMath::Clamp(Zone.Age / FMath::Max(Zone.Telegraph, 0.01f), 0.f, 1.f);
-		const float Heat = Since <= Zone.Rush ? 1.f : FMath::Clamp(1.f - (Since - Zone.Rush) / FMath::Max(Zone.BurnTime, 0.01f), 0.f, 1.f);
+		const float Warn = WarnOf(Zone), Heat = HeatOf(Zone);
 		const float Reach = Since < 0.f ? 0.f : FBSFissure::Reach(Since, Zone.Rush, Zone.LengthCm);
 		const FVector Side(-Zone.Dir.Y, Zone.Dir.X, 0.0);
-		const FVector Floor = Zone.Origin + UpAxis * 3.0;
-		const int32 Steps = FMath::Clamp(FMath::RoundToInt(Zone.LengthCm / 40.f), 6, 20);
-		auto Spine = [&](int32 I, float Lift)
-		{
-			const float T = static_cast<float>(I) / static_cast<float>(Steps);
-			const float Pinch = FMath::Min(1.f, 5.f * FMath::Min(T, 1.f - T) + 0.15f);
-			return Floor + Zone.Dir * (Zone.LengthCm * T) + Side * (Zone.HalfWidthCm * 0.34f * Jag(Seed, I) * Pinch) + UpAxis * Lift;
-		};
+		/** Point du couloir : T le long (0 à 1), X en travers (cm). */
+		auto At = [&](float T, float X, float Lift) { return Floor.On(Zone.Origin + Zone.Dir * (Zone.LengthCm * T) + Side * X, Lift); };
+		const int32 Steps = FMath::Clamp(FMath::RoundToInt(Zone.LengthCm / 36.f), 6, 24);
 
 		// Terre noircie : bouffées sombres couchées, en chapelet sur tout le couloir
 		const float Scorch = 0.62f * (Since < 0.f ? Warn : FMath::Min(1.f, 0.35f + Heat));
 		const int32 Blots = FMath::Max(FMath::RoundToInt(Zone.LengthCm / (Zone.HalfWidthCm * 0.9f)), 3);
+		const FLinearColor Soot(0.012f, 0.009f, 0.008f, Scorch);
 		for (int32 I = 0; I < Blots; ++I)
 		{
-			const FVector C = Zone.Origin + UpAxis * 1.5 + Zone.Dir * (Zone.LengthCm * (static_cast<float>(I) + 0.5f) / static_cast<float>(Blots));
-			const FVector X = Zone.Dir * (Zone.HalfWidthCm * 1.15f), Y = Side * (Zone.HalfWidthCm * 1.12f);
-			const FLinearColor Soot(0.012f, 0.009f, 0.008f, Scorch);
+			const float Mid = (static_cast<float>(I) + 0.5f) / static_cast<float>(Blots);
 			const float Cell = 10.f * static_cast<float>(1 + (Seed + I * 3) % 8);
-			Dust.Quad(C - X - Y, C + X - Y, C + X + Y, C - X + Y, Soot, Soot, Soot, Soot,
-				FVector2D(0, Cell), FVector2D(0.999, Cell), FVector2D(0.999, Cell + 0.999f), FVector2D(0, Cell + 0.999f));
+			for (int32 Q = 0; Q < 4; ++Q)
+			{
+				// En quatre morceaux : elle épouse la pente
+				const float U0 = 0.5f * static_cast<float>(Q % 2), V0 = 0.5f * static_cast<float>(Q / 2);
+				auto P = [&](float U, float V) { return At(Mid + (2.f * U - 1.f) * Zone.HalfWidthCm * 1.15f / Zone.LengthCm, (2.f * V - 1.f) * Zone.HalfWidthCm * 1.12f, 1.5f); };
+				auto T = [&](float U, float V) { return FVector2D(U * 0.999f, Cell + V * 0.999f); };
+				const float U1 = U0 + 0.5f, V1 = V0 + 0.5f;
+				Dust.Quad(P(U0, V0), P(U1, V0), P(U1, V1), P(U0, V1), Soot, Soot, Soot, Soot, T(U0, V0), T(U1, V0), T(U1, V1), T(U0, V1));
+			}
 		}
 
 		// Bords exacts du couloir : deux liserés de braise, plus vifs à l'approche de l'éruption
 		if (Since < 0.f)
 		{
 			const FLinearColor C = Lit(Look.Omen, 0.18f + 0.55f * Warn * Warn, View.Ref);
-			const FVector End = Floor + Zone.Dir * Zone.LengthCm;
-			for (int32 S = -1; S <= 1; S += 2)
+			const float High = 5.f + 9.f * Warn;
+			for (int32 I = 0; I < Steps; ++I)
 			{
-				const FVector Off = Side * (Zone.HalfWidthCm * static_cast<float>(S));
-				GroundLine(Glow, Floor + Off, End + Off, 2.5f, 2.5f, C, C);
-				Curtain(Glow, Floor + Off, End + Off, 5.f + 9.f * Warn, 5.f + 9.f * Warn, C, C, Seed + S + 2, 0.f, 0.99f);
+				const float T0 = static_cast<float>(I) / static_cast<float>(Steps), T1 = static_cast<float>(I + 1) / static_cast<float>(Steps);
+				for (int32 S = -1; S <= 1; S += 2)
+				{
+					const float X = Zone.HalfWidthCm * static_cast<float>(S);
+					GroundLine(Glow, At(T0, X, 3.f), At(T1, X, 3.f), 2.5f, 2.5f, C, C);
+					Curtain(Glow, At(T0, X, 3.f), At(T1, X, 3.f), High, High, C, C, Seed + S + 2, T0, T1);
+				}
 			}
-			GroundLine(Glow, Floor - Side * Zone.HalfWidthCm, Floor + Side * Zone.HalfWidthCm, 2.f, 2.f, C, C);
-			GroundLine(Glow, End - Side * Zone.HalfWidthCm, End + Side * Zone.HalfWidthCm, 2.f, 2.f, C, C);
+			for (int32 I = 0; I < 4; ++I)
+			{
+				const float X0 = Zone.HalfWidthCm * (0.5f * static_cast<float>(I) - 1.f), X1 = X0 + Zone.HalfWidthCm * 0.5f;
+				GroundLine(Glow, At(0.f, X0, 3.f), At(0.f, X1, 3.f), 2.f, 2.f, C, C);
+				GroundLine(Glow, At(1.f, X0, 3.f), At(1.f, X1, 3.f), 2.f, 2.f, C, C);
+			}
 		}
 
-		// Fêlure : elle court et se ramifie pendant l'annonce ; elle s'ouvre avec le front, puis refroidit
 		const float Flick = 0.88f + 0.12f * FMath::Sin(View.TimeS * 17.f + static_cast<float>(Seed));
 		for (int32 I = 0; I < Steps; ++I)
 		{
-			const float T0 = static_cast<float>(I) / static_cast<float>(Steps);
-			const FVector A = Spine(I, 1.f), B = Spine(I + 1, 1.f);
-			const bool bOpened = Reach > T0 * Zone.LengthCm;
-			if (!bOpened)
+			const float T0 = static_cast<float>(I) / static_cast<float>(Steps), T1 = static_cast<float>(I + 1) / static_cast<float>(Steps);
+			const float X0 = AxisAt(Zone, Seed, T0, Look.AxisAmp), X1 = AxisAt(Zone, Seed, T1, Look.AxisAmp);
+			/** Bande de demi-largeur H autour de l'axe. */
+			auto Band = [&](float H, float U, int32 Cell, const FLinearColor& C)
 			{
-				const float Grown = FMath::Clamp(Warn * 1.6f - T0 * 0.6f, 0.f, 1.f);
-				if (Grown <= 0.f)
+				// Éteinte aux deux bouts : elle meurt dans la terre au lieu d'être coupée net
+				auto End = [&C](float T) { return BSVfxMath::WithAlpha(C, C.A * FMath::Clamp(7.f * FMath::Min(T, 1.f - T), 0.f, 1.f)); };
+				Glow.Quad(At(T0, X0 - H, 4.f), At(T0, X0 + H, 4.f), At(T1, X1 + H, 4.f), At(T1, X1 - H, 4.f), End(T0), End(T0), End(T1), End(T1),
+					Uv(-U, T0, Cell), Uv(U, T0, Cell), Uv(U, T1, Cell), Uv(-U, T1, Cell));
+			};
+			if (Reach <= T0 * Zone.LengthCm)
+			{
+				// Annonce : la lave éclaire l'interstice entre les dalles, large et sourde ; ni trait net, ni branche
+				const float Grown = FMath::Clamp(Warn * 1.7f - T0 * 0.7f, 0.f, 1.f);
+				if (Grown > 0.f)
 				{
-					continue;
+					Band(Zone.HalfWidthCm * (0.1f + 0.12f * Grown), 0.95f, Seed, Lit(Look.Molten, (0.15f + 0.55f * Warn) * Grown * Flick, View.Ref));
 				}
-				const FLinearColor C = Lit(Look.Hot, (0.35f + 1.5f * Warn) * Grown * Flick, View.Ref);
-				GroundLine(Glow, A, B, 2.f + 4.f * Warn, 2.f + 4.f * Warn, C, C);
-				// Rameaux vers les bords : la largeur du couloir se lit dans la terre elle-même
-				const float S = (I % 2) == 0 ? 1.f : -1.f;
-				const float Out = Zone.HalfWidthCm * (0.5f + 0.4f * BSVfxMath::Hash(Seed + I, 9)) * Grown;
-				const FVector Mid = B + Side * (S * Out * 0.5f) + Zone.Dir * (14.f * Jag(Seed + 3, I));
-				const FVector Tip = B + Side * (S * Out) + Zone.Dir * (30.f * Jag(Seed + 7, I));
-				GroundLine(Glow, B, Mid, 2.5f, 1.8f, C, BSVfxMath::WithAlpha(C, C.A * 0.7f));
-				GroundLine(Glow, Mid, Tip, 1.8f, 0.6f, BSVfxMath::WithAlpha(C, C.A * 0.7f), BSVfxMath::WithAlpha(C, C.A * 0.15f));
 				continue;
 			}
 			// Lave : lèvres sombres et rouges, veine claire au fond ; elle se referme en refroidissant
 			const float Fresh = FMath::Clamp(1.f - (Reach - T0 * Zone.LengthCm) / 160.f, 0.f, 1.f) * (Since <= Zone.Rush + 0.15f ? 1.f : 0.f);
-			const float Half = Zone.HalfWidthCm * (0.34f + 0.12f * Jag(Seed + 11, I)) * (0.45f + 0.55f * Heat);
-			const float V0 = T0, V1 = static_cast<float>(I + 1) / static_cast<float>(Steps);
-			const FLinearColor Lava = Lit(Look.Molten, (1.1f * Heat + 0.8f * Fresh) * Flick, View.Ref);
-			const FVector Oa = Side * Half;
-			Glow.Quad(A - Oa, A + Oa, B + Oa, B - Oa, Lava, Lava, Lava, Lava,
-				Uv(-0.95f, V0, Seed), Uv(0.95f, V0, Seed), Uv(0.95f, V1, Seed), Uv(-0.95f, V1, Seed));
-			const FLinearColor Core = Lit(Look.Hot, (1.7f * Heat * Heat + 2.2f * Fresh) * Flick, View.Ref);
-			Glow.Quad(A - Oa * 0.4, A + Oa * 0.4, B + Oa * 0.4, B - Oa * 0.4, Core, Core, Core, Core,
-				Uv(-0.8f, V0, Seed + 2), Uv(0.8f, V0, Seed + 2), Uv(0.8f, V1, Seed + 2), Uv(-0.8f, V1, Seed + 2));
+			const float Half = Zone.HalfWidthCm * (0.36f + 0.06f * Jag(Seed + 11, I)) * (0.45f + 0.55f * Heat);
+			Band(Half, 0.95f, Seed, Lit(Look.Molten, (1.1f * Heat + 0.8f * Fresh) * Flick, View.Ref));
+			Band(Half * 0.4f, 0.8f, Seed + 2, Lit(Look.Hot, (1.7f * Heat * Heat + 2.2f * Fresh) * Flick, View.Ref));
 			// Chaleur debout : flammes basses au passage du front, puis simple air brûlant
 			const float High = 26.f * Heat + 120.f * Fresh;
 			const FLinearColor Flame = Lit(BSVfxMath::Mix(Look.Molten, Look.Hot, 0.6f), 0.45f * Heat + 1.3f * Fresh, View.Ref);
-			Curtain(Glow, A, B, High, High * (0.8f + 0.4f * BSVfxMath::Hash(Seed + I, 13)), Flame, Flame, Seed + I, V0, V1);
+			Curtain(Glow, At(T0, X0, 4.f), At(T1, X1, 4.f), High, T1 * Zone.LengthCm >= Reach ? 4.f : High * (0.8f + 0.4f * BSVfxMath::Hash(Seed + I, 13)), Flame, Flame, Seed + I, T0, T1);
 		}
 	}
 
@@ -267,13 +430,19 @@ namespace BSEnemyFx
 		Sim.Burst(Cfg.Bursts.Embers, Emit(4.f, 0.7f, 1.f, 0.8f, 35.f), P, UpAxis, Hot);
 	}
 
-	void FissureCrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSFissure& Zone, float Along)
+	void FissureCrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSFissure& Zone, const FBSFloorPatch& Floor, float Along)
 	{
-		Sim.Burst(Open(Cfg.Bursts.Debris, 30.f), Emit(3.f, 0.5f, 0.7f, 0.7f, Zone.HalfWidthCm * 0.5f),
-			Zone.Origin + Zone.Dir * (Zone.LengthCm * Along) + UpAxis * 8.0, UpAxis, FLinearColor(0.055f, 0.04f, 0.03f));
+		// Aux deux bords du couloir : la poussière dit la largeur, les dalles la montrent
+		const FVector Side(-Zone.Dir.Y, Zone.Dir.X, 0.0);
+		for (int32 S = -1; S <= 1; S += 2)
+		{
+			const FVector P = Floor.On(Zone.Origin + Zone.Dir * (Zone.LengthCm * Along) + Side * (Zone.HalfWidthCm * 0.8f * static_cast<float>(S)), 6.f);
+			Sim.Burst(Open(Cfg.Bursts.Debris, 30.f), Emit(2.f, 0.5f, 0.7f, 0.7f, Zone.HalfWidthCm * 0.2f), P, UpAxis, FLinearColor(0.055f, 0.04f, 0.03f));
+			Sim.Burst(Open(Cfg.Bursts.Smoke, 50.f), Emit(1.f, 0.35f, 0.7f, 0.7f, Zone.HalfWidthCm * 0.2f, 0.5f), P + UpAxis * 6.0, UpAxis, FLinearColor(0.07f, 0.06f, 0.052f));
+		}
 	}
 
-	void FissureErupt(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSFissure& Zone, const FFissureLook& Look)
+	void FissureErupt(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSFissure& Zone, const FBSFloorPatch& Floor, const FFissureLook& Look)
 	{
 		const int32 Vents = FMath::Clamp(FMath::RoundToInt(Zone.LengthCm / 65.f), 4, 10);
 		const FVector Side(-Zone.Dir.Y, Zone.Dir.X, 0.0);
@@ -282,7 +451,7 @@ namespace BSEnemyFx
 			const float T = (static_cast<float>(I) + 0.5f) / static_cast<float>(Vents);
 			const float Delay = Zone.Rush * T;
 			const float Sway = BSVfxMath::Hash(I, 21) - 0.5f;
-			const FVector P = Zone.Origin + Zone.Dir * (Zone.LengthCm * T) + Side * (Zone.HalfWidthCm * 0.6f * Sway) + UpAxis * 5.0;
+			const FVector P = Floor.On(Zone.Origin + Zone.Dir * (Zone.LengthCm * T) + Side * (Zone.HalfWidthCm * 0.6f * Sway), 5.f);
 			FBSVfxTongue Jet;
 			Jet.Base = P;
 			Jet.HeightCm = 120.f + 80.f * BSVfxMath::Hash(I, 22);
@@ -301,8 +470,8 @@ namespace BSEnemyFx
 			Sim.Burst(Cfg.Bursts.Embers, Emit(3.f, 0.9f, 1.f, 1.2f, 30.f, 1.f, Delay), P, UpAxis, Look.Hot);
 			Sim.Burst(Open(Cfg.Bursts.Smoke, 40.f), Emit(1.f, 0.9f, 1.f, 1.3f, 20.f, 0.6f, Delay), P + UpAxis * 30.0, UpAxis, FLinearColor(0.045f, 0.036f, 0.032f));
 		}
-		Lamp(Sim, Zone.Origin + Zone.Dir * (Zone.LengthCm * 0.3f) + UpAxis * 60.0, Look.Hot, 3.2f, 620.f, 0.4f);
-		Lamp(Sim, Zone.Origin + Zone.Dir * (Zone.LengthCm * 0.8f) + UpAxis * 60.0, Look.Hot, 3.2f, 620.f, 0.45f, Zone.Rush * 0.7f);
+		Lamp(Sim, Floor.On(Zone.Origin + Zone.Dir * (Zone.LengthCm * 0.3f), 60.f), Look.Hot, 3.2f, 620.f, 0.4f);
+		Lamp(Sim, Floor.On(Zone.Origin + Zone.Dir * (Zone.LengthCm * 0.8f), 60.f), Look.Hot, 3.2f, 620.f, 0.45f, Zone.Rush * 0.7f);
 	}
 
 	// --- Soigneur ----------------------------------------------------------------------------------------------------

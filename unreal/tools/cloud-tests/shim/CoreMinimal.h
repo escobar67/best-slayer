@@ -16,6 +16,9 @@
 /** Référence de fonction d'Unreal (Templates/Function.h) : ici une std::function, le comportement est le même. */
 template <typename Sig>
 using TFunctionRef = std::function<Sig>;
+/** Fonction possédée : même std::function (vide au départ, testable comme un booléen). */
+template <typename Sig>
+using TFunction = std::function<Sig>;
 
 
 #define BESTSLAYER_API

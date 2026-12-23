@@ -9,6 +9,7 @@
 #include "BSEnemySpecialsGolden.h"
 #include "BSEnemyTestData.h"
 #include "Combat/BSCombatMath.h"
+#include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemyRules.h"
 #include "Enemies/BSEnemySpecialBrains.h"
 
@@ -412,6 +413,126 @@ BS_TEST(FBSFlyerBodyClipTest, "BestSlayer.Enemies.Specials.FlyerLiesOnTheGround"
 	BS_TRUE("il remonte", Is(S::Climb, true, false, false, TEXT("climb")) && Is(S::Climb, false, true, false, TEXT("")) && Body.bHold);
 	BS_TRUE("puis rend la main en vol", Is(S::Orbit, false, false, false, TEXT("idle")) && !Body.bHold);
 	BS_TRUE("une seule fois", Is(S::Orbit, false, false, false, TEXT("")));
+	BS_PASS;
+}
+
+BS_TEST(FBSFissureurCorpseTest, "BestSlayer.Enemies.Specials.BurrowerDiesAboveGround")
+{
+	FBSFissureurBody Body;
+	Body.Enter();
+	Body.Step(EBSEnemyPhase::Windup, 0.4f, 0.8f, 0.45f);
+	BS_NEAR("à mi-préparation, il est à moitié enfoui", Body.Depth, 0.5, 1e-4);
+	Body.Enter();
+	Body.StepCorpse(0.f);
+	BS_NEAR("tué là, il ne bouge pas pendant l'arrêt sur image", Body.Depth, 0.5, 1e-4);
+	for (int32 I = 0; I < 6; ++I) { Body.StepCorpse(BSEnemySpecialsTest::Dt); }
+	BS_NEAR("un dixième de seconde plus tard, il est posé au sol", Body.Depth, 0.0, 1e-4);
+	Body.Step(EBSEnemyPhase::Active, 0.1f, 0.8f, 0.45f);
+	Body.Enter();
+	Body.Step(EBSEnemyPhase::Recover, 0.225f, 0.8f, 0.45f);
+	BS_NEAR("vivant, il ressort au rythme de la fiche", Body.Depth, 0.5, 1e-4);
+	BS_PASS;
+}
+
+BS_TEST(FBSReflectedOrbTypeTest, "BestSlayer.Enemies.Rules.ReflectedOrbIgnoresPhysicalResist")
+{
+	// Orbe « faille » du Tireur renvoyé (ABSEnemyProjectile::ReflectedHit donne ce type) : ni armure, ni résistance physique du Tank
+	auto Hit = [](const TCHAR* Type, const TCHAR* Key)
+	{
+		return BSCombatMath::ResolveDamage(100.f, 1.f, false, 2.f, BSEnemyTestData::Number(Type, Key, 0.f), BSEnemyTestData::Number(Type, TEXT("armor"), 0.f), false);
+	};
+	BS_EQ("Tank : dégâts entiers", Hit(TEXT("tank"), TEXT("resist.faille")), 100);
+	BS_EQ("Soigneur : 20 % de plus", Hit(TEXT("soigneur"), TEXT("resist.faille")), 120);
+	BS_PASS;
+}
+
+BS_TEST(FBSFloorPatchTest, "BestSlayer.Enemies.Fx.OmensFollowTheGround")
+{
+	int32 Probes = 0;
+	// Rampe de 20 % vers +X, estrade de 60 cm au-delà de Y = 100, vide au-delà de X = 200
+	const FBSFloorPatch::FProbe Probe = [&Probes](const FVector& P, float& OutZ)
+	{
+		++Probes;
+		OutZ = P.Y > 100.0 ? 60.f : static_cast<float>(P.X) * 0.2f;
+		return P.X <= 200.0;
+	};
+	FBSFloorPatch Floor;
+	BS_NEAR("fermé : la hauteur du point", Floor.Z(FVector(5, 5, 7)), 7.0, 1e-4);
+	Floor.Open(FVector::ZeroVector, 270.f, Probe);
+	BS_NEAR("rampe suivie", Floor.Z(FVector(90, -60, 0)), 18.0, 0.01);
+	BS_NEAR("posé trois centimètres au-dessus", Floor.On(FVector(-50, 0, 0), 3.f).Z, -7.0, 0.01);
+	BS_NEAR("estrade", Floor.Z(FVector(0, 170, 0)), 60.0, 0.01);
+	bool bBuried = false;
+	for (int32 Y = -200; Y <= 200; Y += 5) { bBuried |= Floor.Z(FVector(0, Y, 0)) < (Y > 100 ? 59.9f : -0.1f); }
+	BS_FALSE("jamais sous le sol au bord d'une marche", bBuried);
+	BS_NEAR("au-dessus du vide, la hauteur des pieds", Floor.Z(FVector(255, -60, 0)), 0.0, 0.01);
+	const int32 Before = Probes;
+	Floor.Z(FVector(90, -60, 0));
+	BS_EQ("aucun point sondé deux fois", Probes, Before);
+	BS_TRUE("relu s'il est poussé d'un pas", Floor.IsAround(FVector(10, 0, 0)) && !Floor.IsAround(FVector(30, 0, 0)));
+	BS_PASS;
+}
+
+BS_TEST(FBSFissureSlabsTest, "BestSlayer.Enemies.Fx.FissureLiftsSlabsWithoutBranches")
+{
+	auto Get = [](const TCHAR* Key, float Default) { return BSEnemyTestData::Number(TEXT("fissureur"), Key, Default); };
+	BSEnemyFx::FFissureLook Look;
+	Look.Read(Get);
+	BS_NEAR("réglages lus dans la fiche", Look.SlabSize.X, BSEnemyTestData::Number(TEXT("fissureur"), TEXT("fissure_look.slab_size_0"), -1.f) * 100.f, 1e-3);
+	FBSFissure Zone = FBSFissure::Make(FBSFissureurTuning::FromData(Get), FVector::ZeroVector, FVector(1, 0, 0));
+	FBSFloorPatch Floor;
+	BS_NEAR("rien avant l'annonce", BSEnemyFx::SlabUp(Zone, 0.5f, Look), 0.0, 1e-4);
+	Zone.Age = Zone.Telegraph * 0.99f;
+	const float Warned = BSEnemyFx::SlabUp(Zone, 0.5f, Look);
+	BS_TRUE("soulevées à la fin de l'annonce, pas dressées", Warned > 0.5f && Warned < 0.9f);
+	int32 Count = 0;
+	float Low = 0.f, High = 0.f, Top = 0.f;
+	bool bInward = false;
+	auto Look3 = [&]()
+	{
+		FBSVfxMesh Rock;
+		BSEnemyFx::FissureSlabs(&Rock, nullptr, Zone, Floor, 5, 1.f, Look);
+		Count = Rock.Vertices.Num();
+		Low = High = Top = 0.f;
+		for (const FVector& V : Rock.Vertices)
+		{
+			Low = FMath::Min(Low, static_cast<float>(V.Y));
+			High = FMath::Max(High, static_cast<float>(V.Y));
+			Top = FMath::Max(Top, static_cast<float>(V.Z));
+		}
+		for (int32 S = 0; S + 35 < Count; S += 36)
+		{
+			FVector Heart = FVector::ZeroVector;
+			for (int32 I = 0; I < 36; ++I) { Heart += Rock.Vertices[S + I] / 36.0; }
+			for (int32 I = S; I < S + 36; I += 3)
+			{
+				const FVector A = Rock.Vertices[I], B = Rock.Vertices[I + 1], C = Rock.Vertices[I + 2];
+				bInward |= FVector::DotProduct(FVector::CrossProduct(B - A, C - A), (A + B + C) / 3.0 - Heart) < -1.0;
+			}
+		}
+	};
+	Look3();
+	const int32 First = Count;
+	BS_TRUE("elles montrent la largeur du couloir", Low < -0.7f * Zone.HalfWidthCm && High > 0.7f * Zone.HalfWidthCm);
+	BS_TRUE("sans déborder d'une main", Low > -1.2f * Zone.HalfWidthCm && High < 1.2f * Zone.HalfWidthCm);
+	BS_TRUE("elles sortent du sol", Top > 5.f);
+	BS_FALSE("faces tournées vers l'extérieur", bInward);
+	// Aucune branche : pendant l'annonce, rien ne brille entre l'axe et les bords au ras du sol
+	FBSVfxMesh Glow, Dust;
+	BSEnemyFx::Fissure(Glow, Dust, Zone, Floor, 5, BSEnemyFx::FView(), Look);
+	bool bBranch = false;
+	for (const FVector& V : Glow.Vertices)
+	{
+		const double Off = FMath::Abs(V.Y) / Zone.HalfWidthCm;
+		bBranch |= Off > 0.5 && Off < 0.9 && V.X > Zone.Origin.X + 10.0 && V.X < Zone.Origin.X + Zone.LengthCm - 10.0;
+	}
+	BS_FALSE("aucun rameau lumineux au sol", bBranch);
+	Zone.Age = Zone.Telegraph + Zone.Rush + 0.1f;
+	BS_TRUE("dressées après le front", BSEnemyFx::SlabUp(Zone, 0.5f, Look) > 0.95f);
+	Look3();
+	BS_EQ("toujours le même nombre de sommets", Count, First);
+	Zone.Age = Zone.Telegraph + Zone.Rush + Zone.BurnTime;
+	BS_NEAR("retombées à la fin de la brûlure", BSEnemyFx::SlabUp(Zone, 0.5f, Look), 0.0, 1e-4);
 	BS_PASS;
 }
 

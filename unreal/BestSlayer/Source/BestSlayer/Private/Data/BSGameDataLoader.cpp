@@ -353,10 +353,21 @@ bool FBSGameDataLoader::ParseEnemy(FName Id, const TSharedPtr<FJsonObject>& Json
 	Out.DamageType = FName(*DamageType);
 	ReadNumberMap(Json, Out.Numbers);
 	ReadFlatNumberArrays(Json, Out.Numbers);
-	const TSharedPtr<FJsonObject>* Look = nullptr;
-	if (Json->TryGetObjectField(TEXT("look"), Look) && Look) // réglages d'apparence du type (Volant) : « look.<clé> »
+	// Réglages d'apparence du type (Volant, Fissureur) : « look.<clé> », « fissure_look.<clé> »
+	for (const TCHAR* Group : {TEXT("look"), TEXT("fissure_look")})
 	{
-		ReadNumbersDeep(*Look, TEXT("look."), Out.Numbers);
+		const TSharedPtr<FJsonObject>* Look = nullptr;
+		if (!Json->TryGetObjectField(Group, Look) || !Look)
+		{
+			continue;
+		}
+		const FString Prefix = FString(Group) + TEXT(".");
+		ReadNumbersDeep(*Look, Prefix, Out.Numbers);
+		FString Rock;
+		if ((*Look)->TryGetStringField(TEXT("rock_tint"), Rock) && Rock.StartsWith(TEXT("#")))
+		{
+			Out.Colors.Add(FName(*(Prefix + TEXT("rock_tint"))), FLinearColor::FromSRGBColor(FColor::FromHex(Rock)));
+		}
 	}
 	const TSharedPtr<FJsonObject>* Resist = nullptr;
 	if (Json->TryGetObjectField(TEXT("resist"), Resist) && Resist)

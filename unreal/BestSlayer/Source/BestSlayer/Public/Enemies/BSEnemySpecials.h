@@ -9,6 +9,7 @@
 #include "BSEnemySpecials.generated.h"
 
 class UPointLightComponent;
+class UProceduralMeshComponent;
 
 /*
  * Fissureur, Soigneur et Volant : les trois ennemis des étapes 2 à 4 (GDD IA ennemie, § Les types). Les décisions sont dans
@@ -29,9 +30,9 @@ public:
 
 	/** Sous terre : ni touchable, ni visible, ni ciblable. */
 	virtual bool IsInvulnerableNow() const override { return Phase == EBSEnemyPhase::Active; }
-	virtual float StepBodyLift(float Dt) override { return -Brain.T.DigDepth * Depth; }
+	virtual float StepBodyLift(float Dt) override;
 	/** Enfoncement du corps : 0 à la surface, 1 sous terre. */
-	UFUNCTION(BlueprintPure, Category = "Best Slayer|Fissureur") float GetDepth() const { return Depth; }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Fissureur") float GetDepth() const { return Ground.Depth; }
 	/** Fissures ouvertes ou annoncées. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Fissureur") int32 GetFissureCount() const { return Fissures.Num(); }
 
@@ -54,6 +55,8 @@ private:
 	struct FOpenFissure
 	{
 		FBSFissure Zone;
+		/** Relief sous le couloir, lu une fois à l'annonce. */
+		FBSFloorPatch Floor;
 		int32 Seed = 0;
 		float CrustLeft = 0.f;
 		/** Déjà frappés par le front : une fois par héros et par fissure. */
@@ -62,9 +65,11 @@ private:
 	TArray<FOpenFissure> Fissures;
 	BSEnemyFx::FFissureLook Look;
 	int32 FissuresMade = 0;
-	float Depth = 0.f;
-	/** Profondeur au moment où il commence à remonter. */
-	float RiseFrom = 0.f;
+	/** Dalles du sol que ses fissures soulèvent, dans la matière du sol lui-même. */
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Fissureur")
+	TObjectPtr<UProceduralMeshComponent> Slabs;
+	int32 SlabVertices = 0;
+	FBSFissureurBody Ground;
 	float TrailLeft = 0.f;
 	bool bBuriedNow = false;
 	/** Ressorti dans quelqu'un : il le traverse encore, le temps qu'ils se séparent. */
@@ -74,6 +79,9 @@ private:
 	void SlipOut();
 	void StepFissures(float Dt);
 	void Dig(EBSEnemyCue Kind, float Strength);
+	/** Repère et matière du sol visible sous lui (dalles). */
+	void DressSlabs();
+	void DrawSlabs();
 };
 
 /**
@@ -137,6 +145,7 @@ public:
 	ABSVolant();
 
 	virtual bool IsFlying() const override { return true; }
+	virtual float GetModelTopCm() const override { return WingTopCm; }
 	/** Abattu en l'air, son corps tombe. */
 	virtual float StepBodyLift(float Dt) override;
 	virtual FString StepBodyClip(bool bFinished, bool& bOutHold, bool& bOutLoop) override;
@@ -156,6 +165,10 @@ protected:
 	virtual float VerticalSpeedCm() const override;
 	virtual float IncomingMultiplier(const FVector& From, bool bArea) const override;
 	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
+
+	/** Pointe des ailes relevées en vol, au-dessus des pieds (cm) ; cabré, il monte à 251, dans la marge de l'étiquette. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Best Slayer|Volant")
+	float WingTopCm = 225.f;
 
 	/** Il touche le sol au bout d'un piqué (flaque de l'Élite incendiaire). */
 	virtual void OnDiveLanded() {}
