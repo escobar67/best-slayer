@@ -43,6 +43,31 @@ BS_TEST(FBSCoreMenuSettingsTest, "BestSlayer.Core.Menus.Reglages")
 	BS_TRUE("axe vertical", Store.Get().bInvertY);
 	BS_NEAR("champ de vision gardé", Store.Get().Fov, 95.0, 1e-9);
 	BS_NEAR("vibrations gardées", Store.Get().Vibration, 0.3, 1e-9);
+	Screen.bAimCursor = false;
+	Screen.bHitstop = false;
+	Screen.NumberSize = 1.5f;
+	Store.Change(BSCoreMenuBridge::FromMenu(Screen, Store.Get()));
+	BS_TRUE("viseur et arrêt sur image", !Store.Get().bAimCursor && !Store.Get().bHitstop);
+	BS_NEAR("chiffres", Store.Get().NumberSize, 1.5, 1e-9);
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreMenuMasteryTest, "BestSlayer.Core.Menus.MaitriseDeFin")
+{
+	BS_FALSE("rien de compté, rien à montrer", BSCoreMenuBridge::ToMenu(FBSMetaReport()).bKnown);
+	FBSMetaReport Report;
+	Report.bValid = true;
+	Report.Pm.Gained = 70;
+	Report.Pm.bCapped = true;
+	Report.PmTotal = 680;
+	Report.Accomplished.push_back(FBSMetaObjective{"kills_100", "Vaincs 100 ennemis à l'épée", 20});
+	Report.Unlocked.push_back(FBSMetaUnlock{"breche", "hero", "Brèche"});
+	const FBSMenuMasteryReport Out = BSCoreMenuBridge::ToMenu(Report);
+	BS_TRUE("connu, plafonné", Out.bKnown && Out.bCapped);
+	BS_EQ("gagné", Out.Gained, 70);
+	BS_EQ("la barre part d'avant la partie", Out.PmBefore, 610);
+	BS_TRUE("objectif", Out.Done.Num() == 1 && Out.Done[0].Pm == 20 && Out.Done[0].Label == FString(TEXT("Vaincs 100 ennemis à l'épée")));
+	BS_TRUE("déblocage", Out.Unlocked.Num() == 1 && Out.Unlocked[0] == FString(TEXT("Brèche")));
 	BS_PASS;
 }
 

@@ -5,6 +5,7 @@
 #include "Bosses/BSBossBase.h"
 #include "Bosses/BSCrapaudEgg.h"
 #include "Bosses/BSRecycleurProps.h"
+#include "Combat/BSFeedbackModels.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "Data/BSGameDataSubsystem.h"
@@ -303,7 +304,7 @@ void ABSPracticeStage::Publish() const
 void ABSPracticeStage::Hold(const FBeat& Beat, bool bShake)
 {
 	const double Until = GetWorld()->GetRealTimeSeconds() + static_cast<double>(Beat.StopMs) / 1000.0;
-	if (Beat.StopMs > 0.f && Until > SlowUntil)
+	if (Beat.StopMs > 0.f && FBSHitstopModel::bAllowed && Until > SlowUntil)
 	{
 		UGameplayStatics::SetGlobalTimeDilation(this, BSPracticeStageDetail::SlowRate);
 		SlowUntil = Until;

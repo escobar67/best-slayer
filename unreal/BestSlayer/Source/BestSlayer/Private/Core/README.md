@@ -18,35 +18,24 @@ cloud contre des sorties du vrai Godot 4.7.2 ; le moteur n'est touché que par n
 Fichiers du joueur : `Saved/Profil/` (`profile.json` et ses secours, `settings.json`, `suspend.json`, `match_in_progress.json`,
 `profile.lock`). `-BSProfil=essai` ouvre un autre dossier.
 
-## Brancher : un seul patch
+## Qui lit quoi
 
-Les volumes, les messages de sauvegarde et le comptage des parties marchent sans rien brancher. Le reste touche des fichiers d'autres dossiers :
-
-```bash
-# déjà appliqué dans la branche cloud le 2026-12-23 ; le fichier a été retiré
-```
-
-| Fichier | Ce qui change |
+| Fichier | Ce qu'il prend ici |
 |---|---|
-| `UI/Menus/BSMenuDataLoader.cpp` | les quatre lectures et écritures passent par `BSCoreMenuBridge` ; l'ancien `GameUserSettings.ini` est repris une fois |
-| `UI/Menus/BSMenuSubsystem` | n'applique plus le son ni l'image ; relit les options à chaque ouverture ; stations du hub sur la touche « Interagir » du joueur |
-| `UI/Menus/BSMenuOptions`, `Tests/BSMenusTest.cpp` | cinq onglets ; dix lignes de plus : champ de vision, résolution native, lissage, occlusion, halo, ombres, effets, secousses, vibrations, aide à la visée ; vraies touches du joueur dans « Commandes » ; mêmes valeurs de départ que le jeu |
-| `UI/Menus/BSMenuHub` | invites du hub : touche du joueur |
-| `Game/BSPlayerController`, `BSPlayableHero.cpp` | hub et partie courte : touches, sensibilité, axe inversé, champ de vision, secousses et aide à la visée du joueur. À la manette, l'attaque passe de X à RT, comme dans la partie complète |
-| `Match/BSMatchPlayerController` | touches du joueur (`UBSInputBinder`) ; P et les touches 1, 2, 3 de l'étal cèdent la leur si le joueur la prend (les flèches restent) |
-| `Match/BSMatchHud`, `UI/BSCombatHudWidget` | touches affichées sous les compétences, dans les invites et à l'étal |
-| `Hero/Control/BSHeroKeyWatch.cpp`, `UI/Hud/BSRunHudWidget.cpp` | touches tenues, cartes en réserve et fiche du héros : celles du joueur |
-| `Match/BSMatchHeroRig.cpp` | champ de vision, force des secousses et des vibrations, aide à la visée |
+| `UI/Menus/BSMenuDataLoader.cpp`, `BSMenuSubsystem` | réglages, profil, dernière partie choisie, reprise, bilan de maîtrise, par `BSCoreMenuBridge` |
+| `UI/Menus/BSMenuKeys` | capture, échange et cases vidées, par `FBSRebindSession` et `FBSSettingsStore::Clear` |
+| `Game/BSPlayerController`, `Match/BSMatchPlayerController` | touches du joueur (`UBSInputBinder`), sensibilité, axe inversé |
+| `Match/BSMatchHud`, `UI/BSCombatHudWidget`, `UI/Hud/BSRunHudWidget` | touches affichées, viseur, taille et opacité du HUD |
+| `Match/BSMatchHeroRig.cpp` | champ de vision, secousses, vibrations, aide à la visée |
+| `Presentation/BSCombatFx.cpp` | taille des chiffres de dégâts |
+| `Combat/BSFeedbackModels` | arrêt sur image : `FBSHitstopModel::bAllowed`, pour tous les héros, le directeur et l'Entraînement |
+
+Un seul sens de stick mis sur un bouton : les autres passent par `UBSStickSideModifier`, posé après la zone morte ; ils restent progressifs.
 
 Libellés sans clé de traduction (« Confort », « Selon la qualité », « Échelle de rendu 3D… ») : à ajouter à `assets/i18n` avec les autres textes en
 dur des menus.
 
-Le patch chevauche la PR 500 (`BSMatchHud.cpp`, `BSMatchHeroRig.cpp`, `BSMenuSubsystem.cpp`) : `git apply --3way` si elle passe avant.
-
-Tant qu'il n'est pas appliqué, l'écran des options écrit encore dans l'ancien fichier et les volumes du hub suivent `settings.json`.
-
-Écran de fin : `UBSProfileSubsystem::OnMatchRecorded` donne le bilan de maîtrise (points, rang, objectifs) juste après l'annonce de la
-fin ; `GetStore().GetLastReport()` le garde jusqu'à la partie suivante.
+Écran de fin : `GetStore().GetLastReport()` garde le bilan de maîtrise jusqu'à la partie suivante ; `BSCoreMenuBridge::ToMenu` le met en forme.
 `GetStore().HasUnkeptMatches()` : la partie finie attend encore d'être écrite (l'indicateur le dit déjà au joueur).
 
 ## Pour l'écran des options et la page des commandes
@@ -68,10 +57,9 @@ Une action pas encore portée (tableau de bord, offres en réserve, signal, envo
 
 Les menus eux-mêmes gardent des touches fixes : un joueur ne peut pas s'enfermer dehors. Échap, F11 et Start ne se remappent pas.
 
-## Réglages gardés, sans effet pour l'instant (et donc sans ligne à l'écran)
+## Réglages gardés, sans ligne ni effet
 
-`UBSSettingsSubsystem::Current()` et `OnChanged(Part)`. À lire par leur propriétaire : `bHitstop` (aucun kit n'a d'interrupteur),
-`NumberSize`, `UiScale`, `bAimCursor`, `bDamageCap`, `Language`.
+`UiScale`, `bDamageCap` et `Language` : abandonnés sous Unreal, raisons dans `unreal/DECISIONS.md` (S-27).
 
 ## Écritures et à-coups
 
@@ -86,17 +74,22 @@ Dans l'éditeur, deux joueurs PIE partagent `Get()` (le dernier ouvert) et le m�
 
 ## Partie suspendue
 
-`BSRunSave::Encode` et `Decode` couvrent hasard, vagues, objets, forge, bourse, pactes et Faille. Il manque dans `Match/` de quoi
-relever et reposer cet état (`ABSMatchDirector`) : tant qu'il manque, aucune partie n'est suspendue et « Reprendre » reste caché.
+1. Pause, « Suspendre et quitter » (solo, entre deux vagues) : `ABSMatchDirector::Suspend` relève l'état (`FBSRunSave`), `UBSProfileSubsystem::SuspendRun`
+   l'écrit, `UBSCoreWorldLink::LetGo` évite de compter un abandon.
+2. Accueil, « Reprendre la partie » : `PrepareResume` prend le fichier, la carte s'ouvre avec `?BSResume=1`, le directeur (`BSMatchDirectorSuspend.cpp`)
+   repose tout avant le premier pas. Monde fermé avant : `GiveBackPrepared` rend le fichier.
+3. Test de fond : une partie coupée à chaque pause et reprise finit exactement comme la même partie d'un trait (`run.sh match_deroule`).
+
+`FBSRunSave::Forge` est prêt mais vide : la forge en partie (PR 492) doit le remplir et le relire dans `BSMatchDirectorSuspend.cpp`.
 
 ## Vérifier
 
 ```bash
-bash unreal/tools/cloud-tests/run.sh core          # 66 tests
+bash unreal/tools/cloud-tests/run.sh core match_deroule menus
 bash unreal/tools/cloud-tests/check-engine.sh
 ```
 
 Références Godot : `modules/core.golden.gd`, à relancer si `meta.json` ou `progression.json` change.
 
-**Attend le PC** : compilation MSVC ; effet de « Occlusion ambiante » avec Lumen ; Alt+Entrée gardé au lancement suivant ; touches sur un clavier AZERTY, chiffres 1 à 3 de l'étal et des cartes compris (`bs.Core.KeyLayout` 0 QWERTY, 1 Windows, 2 AZERTY) ; coupure du jeu
+**Attend le PC** : compilation MSVC ; suspendre puis reprendre avec chaque héros (vie, ultime, recharges, objets, vague) ; un sens de stick sur la croix, marche lente dans les trois autres ; effet de « Occlusion ambiante » avec Lumen ; Alt+Entrée gardé au lancement suivant ; touches sur un clavier AZERTY, chiffres 1 à 3 de l'étal et des cartes compris (`bs.Core.KeyLayout` 0 QWERTY, 1 Windows, 2 AZERTY) ; coupure du jeu
 en pleine partie puis relance (une défaite de plus) ; deux jeux ouverts à la fois ; premier lancement en 4K ; Alt+Entrée puis options ; place et lisibilité de l'indicateur de sauvegarde ; Maj+Alt (changement de clavier) en jeu.

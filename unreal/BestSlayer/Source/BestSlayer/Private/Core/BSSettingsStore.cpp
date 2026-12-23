@@ -256,6 +256,17 @@ std::vector<std::string> FBSSettingsStore::Rebind(const std::string& Action, con
 	return Swapped;
 }
 
+bool FBSSettingsStore::Clear(const std::string& Action, EBSBindSlot Slot)
+{
+	if (BSSettingsModel::FindAction(Action) == nullptr || Bindings.Get(Action, Slot).empty())
+	{
+		return false;
+	}
+	Bindings.Keys[Action].Of(Slot).clear();
+	Changed(EBSSettingsPart::Bindings);
+	return true;
+}
+
 // --- Capture -----------------------------------------------------------------------------------------------------------
 
 bool FBSRebindSession::Begin(const std::string& InAction, EBSBindSlot InSlot)
@@ -297,6 +308,11 @@ bool FBSRebindSession::Press(const std::string& ShownKey, const FBSKeyLayout& La
 	if (!BSSettingsModel::IsBindable(Key))
 	{
 		Message = TEXT("Cette touche ne peut pas être choisie. Essaie-en une autre.");
+		return true;
+	}
+	if (!BSSettingsModel::CanServe(Action, Key))
+	{
+		Message = TEXT("La molette ne se maintient pas. Choisis une autre touche.");
 		return true;
 	}
 	Pending = Key;

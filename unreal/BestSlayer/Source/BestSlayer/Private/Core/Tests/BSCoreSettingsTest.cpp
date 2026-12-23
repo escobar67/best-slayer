@@ -235,6 +235,60 @@ BS_TEST(FBSCoreResolve, "BestSlayer.Core.Touches.LignesDEntree")
 	BS_PASS;
 }
 
+BS_TEST(FBSCoreStickSide, "BestSlayer.Core.Touches.SensDeStickProgressif")
+{
+	std::string Stick;
+	EBSMapKind Side = EBSMapKind::Button;
+	BS_TRUE("sens de stick", BSSettingsModel::StickSideOf("Gamepad_RightStick_Left", Stick, Side));
+	BS_TRUE("stick et sens", Stick == "Gamepad_Right2D" && Side == EBSMapKind::Left);
+	BS_FALSE("bouton", BSSettingsModel::StickSideOf("Gamepad_LeftThumbstick", Stick, Side));
+	float X = -0.4f;
+	float Y = 0.3f;
+	BSSettingsModel::StickSide(EBSMapKind::Left, EBSMapKind::Left, X, Y);
+	BS_NEAR("à mi-course, à mi-vitesse", X, -0.4f, 1e-6);
+	BS_NEAR("autre axe laissé", Y, 0.f, 1e-6);
+	X = 0.f;
+	Y = 0.7f;
+	BSSettingsModel::StickSide(EBSMapKind::Down, EBSMapKind::Down, X, Y);
+	BS_NEAR("le sens déplacé ne répond plus au stick", Y, 0.f, 1e-6);
+	// Haut et bas échangés
+	Y = 0.7f;
+	BSSettingsModel::StickSide(EBSMapKind::Up, EBSMapKind::Down, X, Y);
+	BS_NEAR("inversé, toujours progressif", Y, -0.7f, 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreClearAndWheel, "BestSlayer.Core.Touches.ViderEtMolette")
+{
+	FBSMemoryDisk Disk;
+	FBSSettingsStore Store(Disk);
+	Store.Load();
+	Store.Rebind("look_up", "I");
+	BS_TRUE("vidé", Store.Clear("look_up", EBSBindSlot::Keyboard));
+	BS_FALSE("déjà vide", Store.Clear("look_up", EBSBindSlot::Keyboard));
+	BS_FALSE("action inconnue", Store.Clear("voler", EBSBindSlot::Keyboard));
+	BS_TRUE("manette gardée", Store.GetBindings().Get("look_up", EBSBindSlot::Gamepad) == "Gamepad_RightStick_Up");
+	Store.Clear("jump", EBSBindSlot::Keyboard);
+	FBSSettingsStore Again(Disk);
+	Again.Load();
+	BS_TRUE("vide au lancement suivant", Again.GetBindings().Get("jump", EBSBindSlot::Keyboard).empty());
+	// Molette : impossible à maintenir
+	FBSRebindSession Session(Store);
+	Session.Begin("sheet", EBSBindSlot::Keyboard);
+	Session.Press("MouseScrollUp", FBSKeyLayout());
+	BS_TRUE("refusée, en attente d'une autre", Session.GetState() == FBSRebindSession::EState::Waiting && !Session.GetMessage().IsEmpty());
+	BS_TRUE("fiche inchangée", Store.GetBindings().Get("sheet", EBSBindSlot::Keyboard) == "Tab");
+	Session.Cancel();
+	Session.Begin("attack", EBSBindSlot::Keyboard);
+	Session.Press("MouseScrollUp", FBSKeyLayout());
+	BS_TRUE("acceptée pour un coup", Store.GetBindings().Get("attack", EBSBindSlot::Keyboard) == "MouseScrollUp");
+	// L'échange ne la glisse pas non plus sous une action à tenir
+	BS_EQ("annoncé", static_cast<int32>(BSSettingsModel::LeftWithout(Store.GetBindings(), "attack", "Tab").size()), 1);
+	Store.Rebind("attack", "Tab");
+	BS_TRUE("fiche sans touche plutôt que sur la molette", Store.GetBindings().Get("sheet", EBSBindSlot::Keyboard).empty());
+	BS_PASS;
+}
+
 BS_TEST(FBSCoreSettingsStore, "BestSlayer.Core.Reglages.Fichier")
 {
 	FBSMemoryDisk Disk;

@@ -296,7 +296,7 @@ bool UBSMatchHudWidget::IsFoeAimed(const UBSMatchHeroRig& Rig) const
 
 void UBSMatchHudWidget::WatchAim(const ABSMatchDirector& D, const UBSMatchHeroRig* Rig, float Dt)
 {
-	const bool bShow = Aim.bOn && Rig && !D.IsOver() && !D.IsHeroDown() && !D.GetStall();
+	const bool bShow = Aim.bOn && UBSSettingsSubsystem::Current().bAimCursor && Rig && !D.IsOver() && !D.IsHeroDown() && !D.GetStall();
 	AimShown = FMath::FInterpConstantTo(AimShown, bShow ? 1.f : 0.f, Dt, 1.f / FMath::Max(Aim.FadeS, 0.01f));
 	if (!Rig)
 	{

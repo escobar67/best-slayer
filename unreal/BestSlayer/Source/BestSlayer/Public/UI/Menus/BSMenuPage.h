@@ -169,6 +169,10 @@ public:
 	const FBSMenuConfirm& GetConfirm() const { return Confirm; }
 	bool HasEvent(const FString& Id) const;
 
+private:
+	/** Appareil des pastilles affichées (A ou Entrée). */
+	bool bTagsForPad = false;
+
 protected:
 	/** Dernière position du pointeur : un menu qui s'ouvre sous une souris immobile ne vole pas le focus. */
 	FBSMenuPoint LastPointer{-1.f, -1.f};

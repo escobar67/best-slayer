@@ -489,6 +489,8 @@ void UBSMenuSubsystem::OpenEnd(bool bWon, const FString& Cause)
 	End.Damage = Dealt;
 	End.ByTag = ByTag;
 	End.Picked = Run.Picked;
+	// La partie vient d'être comptée, à l'annonce de sa fin ; la partie courte, elle, ne compte pas
+	if (const UBSProfileSubsystem* Mine = UBSProfileSubsystem::Get(); Mine != nullptr && IsFullGame()) { End.Mastery = BSCoreMenuBridge::ToMenu(Mine->GetStore().GetLastReport()); }
 	Push(EBSMenuScreenKind::End, MakeShared<FBSMenuEnd>(Catalog, End));
 }
 

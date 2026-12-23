@@ -381,6 +381,43 @@ bool BSSettingsModel::IsBindable(const std::string& Key)
 	return !Holds(Reserved, Key) && (IsLetter(Key) || IsFunction(Key) || NameOf(Key) != nullptr);
 }
 
+bool BSSettingsModel::CanServe(const std::string& Action, const std::string& Key)
+{
+	if (Key != "MouseScrollUp" && Key != "MouseScrollDown")
+	{
+		return true;
+	}
+	std::string Axis;
+	EBSMapKind Kind = EBSMapKind::Button;
+	return Action != "sheet" && Action != "offer_reroll" && !BSSettingsModelDetail::AxisOf(Action, Axis, Kind);
+}
+
+bool BSSettingsModel::StickSideOf(const std::string& Key, std::string& Stick, EBSMapKind& Side)
+{
+	static const std::pair<const char*, EBSMapKind> Ways[] = {
+		{"Up", EBSMapKind::Up}, {"Down", EBSMapKind::Down}, {"Left", EBSMapKind::Left}, {"Right", EBSMapKind::Right}};
+	for (const char* Hand : {"Left", "Right"})
+	{
+		for (const std::pair<const char*, EBSMapKind>& Way : Ways)
+		{
+			if (Key == std::string("Gamepad_") + Hand + "Stick_" + Way.first)
+			{
+				Stick = std::string("Gamepad_") + Hand + "2D";
+				Side = Way.second;
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+void BSSettingsModel::StickSide(EBSMapKind From, EBSMapKind To, float& X, float& Y)
+{
+	const float Pushed = std::max(0.f, From == EBSMapKind::Right ? X : From == EBSMapKind::Left ? -X : From == EBSMapKind::Up ? Y : -Y);
+	X = To == EBSMapKind::Right ? Pushed : To == EBSMapKind::Left ? -Pushed : 0.f;
+	Y = To == EBSMapKind::Up ? Pushed : To == EBSMapKind::Down ? -Pushed : 0.f;
+}
+
 FString BSSettingsModel::LabelOf(const std::string& Key, const FBSKeyLayout& Layout)
 {
 	if (Key.empty())
@@ -419,7 +456,7 @@ std::vector<std::string> BSSettingsModel::Assign(FBSBindings& B, const std::stri
 {
 	std::vector<std::string> Swapped;
 	const std::string Wanted = Canonical(Key);
-	if (FindAction(Action) == nullptr || !IsBindable(Wanted))
+	if (FindAction(Action) == nullptr || !IsBindable(Wanted) || !CanServe(Action, Wanted))
 	{
 		return Swapped;
 	}
@@ -434,7 +471,7 @@ std::vector<std::string> BSSettingsModel::Assign(FBSBindings& B, const std::stri
 	for (std::string Other = FindConflict(B, Action, Wanted); !Other.empty(); Other = FindConflict(B, Action, Wanted))
 	{
 		B.Keys[Other].Of(Slot).clear();
-		if (FindConflict(B, Other, Previous).empty())
+		if (CanServe(Other, Previous) && FindConflict(B, Other, Previous).empty())
 		{
 			B.Keys[Other].Of(Slot) = Previous;
 		}
@@ -502,7 +539,7 @@ FBSBindings BSSettingsModel::ReadBindings(const FBSSaveValue& Saved)
 			const FBSSaveValue& V = Saved[A.Id][Name];
 			const std::string Key = Canonical(V.AsText());
 			// Un texte vide est un choix (touche cédée à une autre action) ; une touche absente reprend son défaut
-			if (V.IsText() && (Key.empty() || (IsBindable(Key) && SlotOf(Key) == Slot)))
+			if (V.IsText() && (Key.empty() || (IsBindable(Key) && CanServe(A.Id, Key) && SlotOf(Key) == Slot)))
 			{
 				Out.Keys[A.Id].Of(Slot) = Key;
 				Chosen.push_back(A.Id);

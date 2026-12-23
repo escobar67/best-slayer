@@ -4,6 +4,7 @@
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
 #include "Bosses/BSBossObserver.h"
+#include "Combat/BSFeedbackModels.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "Core/BSProfileSubsystem.h"
@@ -390,7 +391,7 @@ void ABSMatchDirector::PlayFinale()
 void ABSMatchDirector::Freeze(float StopMs)
 {
 	const double Until = GetWorld()->GetRealTimeSeconds() + static_cast<double>(StopMs) / 1000.0;
-	if (StopMs > 0.f && !bFinished && Until > SlowUntil)
+	if (StopMs > 0.f && FBSHitstopModel::bAllowed && !bFinished && Until > SlowUntil)
 	{
 		UGameplayStatics::SetGlobalTimeDilation(this, MatchFinaleSlow);
 		SlowUntil = Until;

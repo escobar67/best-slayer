@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **reprise du contrôle AAA de la sauvegarde et des réglages**
+  (C43, C44, C45, U12, U28 à U31, E31 à E35), après la PR 516. Suspendre une partie entre deux vagues et la reprendre depuis l'accueil
+  (`Match/BSMatchDirectorSuspend.cpp`) ; maîtrise gagnée sur l'écran de fin ; viseur, arrêt sur image et taille des chiffres réglables ; stick
+  progressif même remappé en partie ; case de touche à vider ; boutons A ou Entrée justes dès l'ouverture d'un menu. Décisions S-21 à S-29.
+  **Attend le PC** : compilation MSVC ; suspendre puis reprendre avec chaque héros ; stick partiellement remappé.
+  Reste : la forge en partie doit remplir `FBSRunSave::Forge` quand la PR 492 arrive.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh` et `bash unreal/tools/cloud-tests/check-engine.sh`.
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **écran de réaffectation des touches** dans l'onglet Commandes des options
   (`UI/Menus/BSMenuKeys`, `BSMenuOptions`, `BSMenuWidget`), au-dessus de `FBSRebindSession`. Capture, échange annoncé, touche perdue en rouge, remise
   d'une case ou de toutes (D-36). Test `BestSlayer.Menus.Touches` sur trois largeurs. Relecteurs neufs : 7,5/10 deux fois, remarques corrigées depuis, pas renoté.

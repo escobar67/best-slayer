@@ -34,19 +34,18 @@ namespace BSCoreMenuBridgeDetail
 		Link(M.bInvertY, G.bInvertY);
 		Link(M.bAimAssist, G.bAimAssist);
 		Link(M.bOfferReserve, G.bOfferReserve);
-		// Lignes que branchement.patch ajoute à l'écran des options ; sans lui, elles n'existent pas encore
-		if constexpr (requires { M.Fov; })
-		{
-			Link(M.Fov, G.Fov);
-			Link(M.bNativeResolution, G.bNativeResolution);
-			Link(M.bTemporalAA, G.bTemporalAA);
-			Link(M.bGlow, G.bGlow);
-			Link(M.bAmbientOcclusion, G.bAmbientOcclusion);
-			Link(M.Shadows, G.Shadows);
-			Link(M.EffectsQuality, G.Effects);
-			Link(M.ScreenShake, G.ScreenShake);
-			Link(M.Vibration, G.Vibration);
-		}
+		Link(M.bAimCursor, G.bAimCursor);
+		Link(M.bHitstop, G.bHitstop);
+		Link(M.NumberSize, G.NumberSize);
+		Link(M.Fov, G.Fov);
+		Link(M.bNativeResolution, G.bNativeResolution);
+		Link(M.bTemporalAA, G.bTemporalAA);
+		Link(M.bGlow, G.bGlow);
+		Link(M.bAmbientOcclusion, G.bAmbientOcclusion);
+		Link(M.Shadows, G.Shadows);
+		Link(M.EffectsQuality, G.Effects);
+		Link(M.ScreenShake, G.ScreenShake);
+		Link(M.Vibration, G.Vibration);
 	}
 
 	struct FToMenu
@@ -220,6 +219,24 @@ FBSMenuProfile BSCoreMenuBridge::ToMenu(const FBSProfileStore& Store, const std:
 			: FString(TEXT("Partie illisible"));
 	}
 	Out.Last = LaunchFromSave(Store.Get()["last_launch"]);
+	return Out;
+}
+
+FBSMenuMasteryReport BSCoreMenuBridge::ToMenu(const FBSMetaReport& Report)
+{
+	FBSMenuMasteryReport Out;
+	Out.bKnown = Report.bValid;
+	Out.Gained = Report.Pm.Gained;
+	Out.bCapped = Report.Pm.bCapped;
+	Out.PmBefore = Report.PmTotal - Report.Pm.Gained;
+	for (const FBSMetaObjective& Goal : Report.Accomplished)
+	{
+		Out.Done.Add(FBSMenuObjective{BSSaveJson::FromUtf8(Goal.Id), BSSaveJson::FromUtf8(Goal.Label), Goal.Pm});
+	}
+	for (const FBSMetaUnlock& Won : Report.Unlocked)
+	{
+		Out.Unlocked.Add(BSSaveJson::FromUtf8(Won.Name));
+	}
 	return Out;
 }
 

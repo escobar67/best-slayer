@@ -1,6 +1,7 @@
 #include "Core/BSInputBinder.h"
 
 #include "Core/BSSettingsSubsystem.h"
+#include "Core/BSStickSideModifier.h"
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/PlayerController.h"
@@ -152,14 +153,25 @@ UInputAction* UBSInputBinder::Find(const FString& Id) const
 
 void UBSInputBinder::Map(UInputAction* Action, const FKey& Key, EBSMapKind Kind)
 {
-	FEnhancedActionKeyMapping& Line = Context->MapKey(Action, Key);
-	if (Kind == EBSMapKind::Stick)
+	std::string Stick;
+	EBSMapKind Side = EBSMapKind::Button;
+	// Un seul sens du stick sert à cet axe : lu sur le stick entier, il reste progressif, avec la même zone morte ronde
+	const bool bSide = Kind != EBSMapKind::Button && Kind != EBSMapKind::Stick && BSSettingsModel::StickSideOf(NameOf(Key), Stick, Side);
+	FEnhancedActionKeyMapping& Line = Context->MapKey(Action, bSide ? FKey(FName(*BSSaveJson::FromUtf8(Stick))) : Key);
+	if (Kind == EBSMapKind::Stick || bSide)
 	{
 		UInputModifierDeadZone* Dead = NewObject<UInputModifierDeadZone>(Context);
 		Dead->LowerThreshold = BSInputBinderDetail::StickDeadZone;
 		Dead->UpperThreshold = 1.f;
 		Dead->Type = EDeadZoneType::Radial;
 		Line.Modifiers.Add(Dead);
+		if (bSide)
+		{
+			UBSStickSideModifier* Only = NewObject<UBSStickSideModifier>(Context);
+			Only->From = Side;
+			Only->To = Kind;
+			Line.Modifiers.Add(Only);
+		}
 		return;
 	}
 	if (Kind == EBSMapKind::Up || Kind == EBSMapKind::Down)

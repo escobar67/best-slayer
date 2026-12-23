@@ -355,6 +355,10 @@ BS_TEST(FBSCoreMigrations, "BestSlayer.Core.Profil.Migrations")
 	Game.Store.RecordMatch(EBSMatchResult::Won, Measures());
 	BS_TRUE("lecture seule", Game.Store.IsReadOnly());
 	BS_TRUE("fichier intact", Disk.Files["profile.json"] == Text);
+	BS_EQ("dit au lancement et à la fin de la partie", static_cast<int32>(Game.Said.size()), 2);
+	Game.Store.BeginMatch(2, "arena_solo", "severe");
+	Game.Store.RecordMatch(EBSMatchResult::Lost, Measures());
+	BS_EQ("redit à chaque partie", static_cast<int32>(Game.Said.size()), 3);
 	BS_PASS;
 }
 
@@ -756,9 +760,14 @@ BS_TEST(FBSCoreMissingMeta, "BestSlayer.Core.Profil.DonneesDuJeuManquantes")
 	}
 	const std::string Good = Disk.Files["profile.json"];
 	FBSProfileStore Bare(Disk, FBSProfileConfig());
+	std::vector<FString> Told;
+	Bare.OnNotice = [&Told](const FString& Line) { Told.push_back(Line); };
 	Bare.Load();
 	Bare.SelectHero("severe");
 	Bare.TouchLock();
+	Bare.BeginMatch(1, "arena_solo", "severe");
+	Bare.RecordMatch(EBSMatchResult::Won, Measures("severe"));
+	BS_TRUE("dit au lancement et en fin de partie", Told.size() == 2 && Told.back().Contains(TEXT("non enregistrée")));
 	BS_TRUE("objectifs du joueur protégés", Bare.IsReadOnly() && Disk.Files["profile.json"] == Good);
 	BS_PASS;
 }
