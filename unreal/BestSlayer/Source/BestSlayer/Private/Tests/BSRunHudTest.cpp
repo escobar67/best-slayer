@@ -8,6 +8,7 @@
 #include "UI/Hud/BSRunHudFill.h"
 #include "UI/Hud/BSRunHudGauges.h"
 #include "UI/Hud/BSRunHudSheet.h"
+#include "UI/Hud/BSRunHudSignals.h"
 #include "UI/Hud/BSRunOfferReserve.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuDraw.h"
@@ -186,8 +187,20 @@ namespace BSRunHudTestUtil
 			Put(FString());
 #endif
 		}
+		virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override { Shape("poly", Points, 0.f, C); }
+		virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override { Shape("stroke", Points, T, C); }
 
 	private:
+#if defined(BS_CLOUD_TESTS)
+		void Shape(const char* Kind, const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C)
+		{
+			std::string S;
+			for (const FBSMenuPoint& P : Points) { S += (S.empty() ? "[" : ",[") + N(P.X) + "," + N(P.Y) + "]"; }
+			Put(std::string("\"k\":\"") + Kind + "\",\"p\":[" + S + "],\"w\":" + N(T) + ",\"c\":" + C4(C));
+		}
+#else
+		void Shape(const char*, const TArray<FBSMenuPoint>&, float, const FBSMenuColor&) { Put(FString()); }
+#endif
 		float ScreenW;
 	};
 
@@ -603,6 +616,144 @@ BS_TEST(FBSRunOfferReserveTest, "BestSlayer.Interface.OffersWaitForTheKey")
 	BS_TRUE("sauf pendant la chute d'un boss", Reserve.Holds(true, false));
 	BS_FALSE("la récompense du boss, elle, s'ouvre", Reserve.Holds(true, true));
 	BS_TRUE("et la partie rend ce qu'elle retenait", Reserve.OpensAfterFall());
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudSignalsTest, "BestSlayer.Interface.TeamSignals")
+{
+	using namespace BSRunHudTestUtil;
+	FBSRunHudSignalTuning T;
+	T.Load(World().Files.Hud);
+	BS_NEAR("durée lue dans hud.json", T.LifetimeS, World().Files.Hud.NumberOr(TEXT("team_signal.lifetime_s"), 0.f), 0.001f);
+	BS_NEAR("plein au départ", T.AlphaAt(0.f), 1.f, 0.001f);
+	BS_NEAR("éteint à la fin", T.AlphaAt(T.LifetimeS), 0.f, 0.001f);
+	FBSRunHudSignalEye Eye;
+	Eye.TanHalf = 1.f;
+	FBSRunHudSignalMark M;
+	M.Slot = 2;
+	M.DistM = 7.4f;
+	BS_TRUE("tout près : le joueur seul", BSRunHudSignals::Caption(M, T) == FString(TEXT("J2")));
+	M.DistM = 14.2f;
+	BS_TRUE("plus loin : la distance", BSRunHudSignals::Caption(M, T) == FString(TEXT("J2 · 14 m")));
+
+	M.bMine = true;
+	BS_TRUE("le mien", BSRunHudSignals::Caption(M, T) == FString(TEXT("Toi · 14 m")));
+	M.bMine = false;
+
+	// Devant, à droite de l'axe : même projection que les barres des ennemis
+	M.Anchor = FVector(1000.0, 500.0, 0.0);
+	M.Feet = FVector(1000.0, 500.0, -300.0);
+	TArray<FBSRunHudSignalSpot> S = BSRunHudSignals::Place({M}, T, Eye, 1920.f);
+	BS_TRUE("à l'écran", S.Num() == 1 && !S[0].bOff && S[0].bFeet);
+	BS_NEAR("X projeté", S[0].At.X, 1440.f, 0.5f);
+	BS_NEAR("Y projeté", S[0].At.Y, 540.f, 0.5f);
+	BS_NEAR("pied dessous", S[0].Feet.Y, 828.f, 0.5f);
+	// Éteint : plus rien
+	M.AgeS = T.LifetimeS;
+	BS_TRUE("signal fini retiré", BSRunHudSignals::Place({M}, T, Eye, 1920.f).Num() == 0);
+	M.AgeS = 1.f;
+	// À gauche, hors de l'image : pastille à gauche, chevron vers la gauche
+	M.Anchor = FVector(100.0, -2000.0, 0.0);
+	M.Feet = M.Anchor - FVector(0.0, 0.0, 300.0);
+	S = BSRunHudSignals::Place({M}, T, Eye, 1920.f);
+	BS_TRUE("pastille à gauche", S[0].bOff && S[0].At.X < 400.f && S[0].Way.X < -0.9f);
+	// Derrière : coin bas, au-dessus des compétences ; pile derrière, à droite
+	M.Anchor = FVector(-1500.0, 0.0, 0.0);
+	M.Feet = M.Anchor - FVector(0.0, 0.0, 300.0);
+	S = BSRunHudSignals::Place({M}, T, Eye, 1920.f);
+	BS_TRUE("derrière : coin bas droit", S[0].bOff && S[0].At.X > 1500.f && S[0].At.Y > 600.f && S[0].At.Y < 800.f && S[0].Way.Y > 0.9f);
+	// Le tangage ne compte pas : caméra penchée vers le bas, cible au sol loin devant et trop haute pour l'image
+	Eye.PitchDeg = -60.f;
+	M.Anchor = FVector(500.0, 0.0, 1500.0);
+	M.Feet = M.Anchor - FVector(0.0, 0.0, 300.0);
+	S = BSRunHudSignals::Place({M}, T, Eye, 1920.f);
+	BS_TRUE("devant reste en haut", S[0].bOff && S[0].Way.Y < -0.9f && S[0].At.Y < 400.f);
+	Eye.PitchDeg = 0.f;
+	// Quatre joueurs sur la même cible, puis quatre derrière : aucune marque sur une autre
+	for (const bool bAway : {false, true})
+	{
+		TArray<FBSRunHudSignalMark> Four;
+		for (int32 I = 0; I < 4; ++I)
+		{
+			M.Slot = I + 1;
+			M.Anchor = bAway ? FVector(-1500.0, 200.0, 0.0) : FVector(1000.0, 0.0, -100.0);
+			M.Feet = M.Anchor - FVector(0.0, 0.0, 300.0);
+			Four.Add(M);
+		}
+		S = BSRunHudSignals::Place(Four, T, Eye, 1920.f);
+		bool bClear = S.Num() == 4;
+		for (int32 I = 0; I < S.Num(); ++I)
+		{
+			bClear = bClear && S[I].At.Y > 60.f && S[I].At.Y < 1020.f;
+			for (int32 J = 0; J < I; ++J) { bClear = bClear && (FMath::Abs(S[I].At.Y - S[J].At.Y) > T.GlyphPx * 1.5f * 2.5f || FMath::Abs(S[I].At.X - S[J].At.X) > 100.f); }
+		}
+		BS_TRUE("marques et pastilles jamais l'une sur l'autre", bClear);
+	}
+
+	// Boss tout près : tête hors de l'image, corps visible
+	M.Anchor = FVector(400.0, 0.0, 400.0);
+	M.Feet = FVector(400.0, 0.0, -100.0);
+	S = BSRunHudSignals::Place({M}, T, Eye, 1920.f);
+	BS_TRUE("marque au bord, pas de pastille", !S[0].bOff && S[0].bFeet && S[0].At.Y > 0.f && S[0].At.Y < 80.f);
+	M.Feet = FVector(1000.0, 500.0, -300.0);
+	// Tout en haut de l'image : la pile descend au lieu de sortir
+	{
+		TArray<FBSRunHudSignalMark> Top;
+		M.Anchor = FVector(1000.0, 0.0, 520.0);
+		for (int32 I = 0; I < 4; ++I) { Top.Add(M); }
+		bool bInside = true;
+		for (const FBSRunHudSignalSpot& X : BSRunHudSignals::Place(Top, T, Eye, 1920.f)) { bInside = bInside && X.At.Y > 0.f; }
+		BS_TRUE("pile dans l'image", bInside);
+	}
+
+	// Huit signaux derrière le héros : tous dans l'image, au-dessus des compétences, sans recouvrement
+	{
+		TArray<FBSRunHudSignalMark> Crowd;
+		M.Anchor = FVector(-1500.0, 200.0, 0.0);
+		M.Feet = M.Anchor - FVector(0.0, 0.0, 300.0);
+		for (int32 I = 0; I < 8; ++I) { Crowd.Add(M); }
+		const TArray<FBSRunHudSignalSpot> Spots = BSRunHudSignals::Place(Crowd, T, Eye, 1440.f);
+		bool bFine = Spots.Num() == 8;
+		for (int32 I = 0; I < Spots.Num(); ++I)
+		{
+			bFine = bFine && Spots[I].At.Y > 100.f && Spots[I].At.Y < 800.f && Spots[I].At.X > 60.f && Spots[I].At.X < 1380.f;
+			for (int32 J = 0; J < I; ++J) { bFine = bFine && (FMath::Abs(Spots[I].At.X - Spots[J].At.X) > 70.f || FMath::Abs(Spots[I].At.Y - Spots[J].At.Y) > 70.f); }
+		}
+		BS_TRUE("foule de signaux rangée", bFine);
+	}
+
+	// Image : les trois genres, deux joueurs sur la même cible, deux pastilles
+	const TArray<FBSMenuColor>& Colors = World().Menu.PlayerColors;
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		TArray<FBSRunHudSignalMark> All;
+		const auto Add = [&All](int32 Player, EBSRunHudSignal Kind, const FVector& Top, float Down, float Dist)
+		{
+			FBSRunHudSignalMark X;
+			X.Slot = Player;
+			X.Kind = Kind;
+			X.AgeS = 1.f;
+			X.DistM = Dist;
+			X.Anchor = Top;
+			X.Feet = Top - FVector(0.0, 0.0, static_cast<double>(Down));
+			All.Add(X);
+		};
+		Add(1, EBSRunHudSignal::Enemy, FVector(1200.0, -300.0, 60.0), 300.f, 14.f);
+		Add(2, EBSRunHudSignal::Object, FVector(1500.0, 500.0, -20.0), 220.f, 17.f);
+		Add(3, EBSRunHudSignal::Rally, FVector(1700.0, 60.0, 0.0), 240.f, 19.f);
+		Add(4, EBSRunHudSignal::Enemy, FVector(1200.0, -300.0, 60.0), 300.f, 14.f);
+		Add(1, EBSRunHudSignal::Rally, FVector(-900.0, 700.0, 0.0), 240.f, 12.f);
+		Add(2, EBSRunHudSignal::Object, FVector(100.0, -1800.0, 0.0), 220.f, 18.f);
+		Add(4, EBSRunHudSignal::Enemy, FVector(100.0, 1800.0, 0.0), 220.f, 18.f);
+		FRecorder C(W);
+		BSRunHudSignals::Paint(C, All, T, Colors, Eye, 1.f, false);
+		C.Save(W < 1500.f ? "hud_signaux_4_3" : (W > 2000.f ? "hud_signaux_21_9" : "hud_signaux"));
+		for (const FRecorder::FLine& L : C.Lines)
+		{
+			BS_TRUE("légende dans l'image et lisible", L.X >= 0.f && L.X + L.W <= W && L.Px >= 18.f);
+		}
+		BS_TRUE("chacun signé", C.HasText(TEXT("J1")) && C.HasText(TEXT("J2")) && C.HasText(TEXT("J3")) && C.HasText(TEXT("J4")));
+	}
 	BS_PASS;
 }
 
