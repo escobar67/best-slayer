@@ -11,9 +11,9 @@ enum class EBSSevereEventKind : uint8
 {
 	Sound, Shake, Feel, Special, ComboCue, Attacked, CrescentThrown, CrescentSplit, AirCastTelegraph, Eruption,
 	SealPlaced, SealMoved, SealPulse, SealCleared, BoltHit, FanRelease, DashStart, Rise, Landed, UltimateWindup,
-	UltimateWave, PyrePlanted, ProjectileReflected, Died
+	UltimateWave, PyrePlanted, ProjectileReflected, Died, UltimateCancel
 };
-static_assert(static_cast<uint8>(EBSSevereEventKind::Died) == static_cast<uint8>(EBSSevereEvent::Died),
+static_assert(static_cast<uint8>(EBSSevereEventKind::UltimateCancel) == static_cast<uint8>(EBSSevereEvent::UltimateCancel),
 	"EBSSevereEventKind doit suivre l'ordre de EBSSevereEvent");
 
 /** Phase d'un croissant (miroir de FBSSevereCrescents::EPhase, même ordre). */
@@ -111,6 +111,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Severe") bool IsCharging() const { return Kit.IsCharging(); }
 	/** Perd la charge de l'Éventail sans rien lancer (commandes verrouillées). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Severe") void AbandonCharge() { Kit.AbandonCharge(); }
+	/** Fin de partie : plus rien ne part, ni appui en attente, ni coup, ni ultime. */
+	void StandDown()
+	{
+		DropPresses();
+		Kit.StandDown();
+	}
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Severe") bool IsLunging() const { return Kit.IsLunging(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Severe") bool IsAirCasting() const { return Kit.IsAirCasting(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Severe") bool IsUltimateWindup() const { return Kit.IsUltimateWindup(); }

@@ -21,6 +21,7 @@
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
 #include "Presentation/BSCombatFx.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSMatchFeed.h"
 
@@ -64,6 +65,7 @@ void ABSMatchGameMode::InitGame(const FString& MapName, const FString& Options, 
 	bSeedAsked = MatchSeed != 0;
 	WantedArena = ReadChoice(Options, TEXT("BSMap"));
 	Difficulty = ReadChoice(Options, TEXT("BSDifficulty"));
+	Mutators = ReadChoice(Options, TEXT("BSMutators"));
 	bHeroInAddress = UGameplayStatics::HasOption(Options, TEXT("BSHero"));
 	bMenu = bMenu && !ABSAutoPilot::Requested(); // le pilote de contrôle n'a personne pour choisir
 	if (!bSeedAsked)
@@ -125,6 +127,7 @@ void ABSMatchGameMode::StartPlay()
 	if (Stage.IsValid()) { Spawned->Map = Stage.MapId; }
 	Spawned->Difficulty = Difficulty;
 	Spawned->Seed = MatchSeed;
+	Spawned->Mutators = Mutators;
 	// Accueil du jeu ouvert : la partie attend ; il recharge la carte avec les choix
 	Spawned->bHold = MenusInCharge(this) ? !bHeroInAddress && !ABSAutoPilot::Requested() : bMenu;
 	Spawned->BossDoor = BSArenaStage::FindOrSpawnBossDoor(*World, Stage);
@@ -161,7 +164,17 @@ void ABSMatchGameMode::Reload(bool bToMenu)
 	// Une arène dont la carte n'est pas encore construite se pose dans celle qui est ouverte
 	const FString Wanted = BSArenaStage::LevelOf(Next.Map);
 	const FString Level = !Wanted.IsEmpty() && FPackageName::DoesPackageExist(Wanted) ? Wanted : UGameplayStatics::GetCurrentLevelName(this, true);
-	UGameplayStatics::OpenLevel(this, FName(*Level), true, BSMatchPlay::LaunchOptions(Next));
+	const FString Options = BSMatchPlay::LaunchOptions(Next);
+	if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>())
+	{
+		FBSMenuLaunch Shown;
+		Shown.Hero = HeroId;
+		Shown.Map = Next.Map;
+		Shown.Difficulty = Difficulty;
+		Menus->LeaveMatch(Shown, bToMenu, Level, Options);
+		return;
+	}
+	UGameplayStatics::OpenLevel(this, FName(*Level), true, Options);
 }
 
 void ABSMatchGameMode::Choose(const FString& Hero, const FString& Boss, const FString& Arena)
