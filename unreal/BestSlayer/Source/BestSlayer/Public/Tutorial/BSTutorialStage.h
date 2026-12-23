@@ -105,6 +105,8 @@ private:
 	float LastUltimate = 0.f;
 
 	void Record(const FString& EventId, float Amount = 1.f);
+	/** Un coup du combo part : le dernier, vers un mannequin proche, valide l'étape du combo quand elle est demandée. */
+	void NoteSwing(int32 Step, bool bFinisher);
 	void HandleStruck(int32 Damage, const FString& Tag, int32 Index);
 	void WatchHero(float Dt);
 	void BindCombos();

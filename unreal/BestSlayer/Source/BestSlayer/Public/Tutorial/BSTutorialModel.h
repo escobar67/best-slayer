@@ -113,8 +113,9 @@ namespace BSTutorial
 	BESTSLAYER_API bool Dodged(const FVector2D& Center, const FVector2D& Hero, float RadiusM);
 	/** Touches d'une action (« move_left » → « Q », manette « LB ») ; vide si inconnue. */
 	BESTSLAYER_API FString KeyName(const FString& Action, bool bPad);
-	/** Clavier affiché : ZQSD (défaut) ou WASD. */
-	BESTSLAYER_API void SetAzerty(bool bOn);
+	using FKeySource = FString (*)(const FString& Action, bool bPad);
+	/** Touches réglées par le joueur (action, manette) ; vide ou non posée : touches de départ en AZERTY. */
+	BESTSLAYER_API void SetKeySource(FKeySource InSource);
 	/** Touches d'une liste d'actions, sans doublon : ZQSD tient en une pastille, le stick aussi. */
 	BESTSLAYER_API TArray<FString> KeyNames(const TArray<FString>& Actions, bool bPad);
 	BESTSLAYER_API EBSTutorialLesson LessonOf(const FString& GoalId);
@@ -122,6 +123,25 @@ namespace BSTutorial
 	BESTSLAYER_API FBSMenuColor LessonColor(EBSTutorialLesson Lesson);
 	/** Événements qu'un coup porté par le joueur sur un mannequin valide. */
 	BESTSLAYER_API TArray<FString> EventsOfHit(const FString& Tag);
+	/** Distance (m) à laquelle un combo lancé compte pour un mannequin : les croissants de Sévère portent jusque-là. */
+	inline constexpr float ComboNearM = 8.f;
+	/** Écart (degrés) toléré entre la visée et le mannequin : l'épaule de la caméra décale la visée de près. */
+	inline constexpr float ComboAimDeg = 60.f;
+	/**
+	 * Le coup lancé finit un combo vers un mannequin proche. Le finisher de Sévère s'écarte et rate la cible de près (choix D-03) :
+	 * attendre qu'il touche bloquait la leçon.
+	 */
+	BESTSLAYER_API bool ClosesCombo(int32 Step, bool bFinisher, double DistanceM, float AimOffDeg);
+	/** Ce nom de touche dit que l'action n'en a pas (« à régler »). */
+	BESTSLAYER_API bool IsUnset(const FString& KeyLabel);
+	/** Bandeau « TOUCHÉ » : la touche du dash, ou le seul conseil s'il n'en a pas. */
+	BESTSLAYER_API FString MissedPhrase(const FBSMenuTexts& Texts, bool bPad);
+	/**
+	 * Texte de la leçon. Quelques clés ont ici une phrase propre à Unreal, sans toucher à fr.po, commun avec le jeu Godot.
+	 */
+	BESTSLAYER_API FString Phrase(const FBSMenuTexts& Texts, const FString& Key);
+	/** Ligne de l'autel : niveaux gardés en réserve (touche à presser) ou partie mise en pause, selon le réglage. */
+	BESTSLAYER_API FString CardPhrase(const FBSMenuTexts& Texts, const FString& Key, bool bReserve, bool bPad);
 
 	/** Nom d'une technique réussie (`combo_cue` du héros : « charge_ready », « dash_followup »…) ; vide si Godot n'en dit rien. */
 	BESTSLAYER_API FString ComboText(const FBSMenuTexts& Texts, const FString& Kind, bool bPad);

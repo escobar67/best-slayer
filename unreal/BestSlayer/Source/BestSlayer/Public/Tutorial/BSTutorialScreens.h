@@ -119,8 +119,8 @@ class BESTSLAYER_API FBSTutorialCards : public FBSMenuScreen
 public:
 	/** Temps laissé à la carte prise avant de refermer (s). */
 	static constexpr float LeaveS = 0.7f;
-	FBSTutorialCards(const FBSMenuCatalog& InCatalog, const TArray<FString>& InLines, const TArray<FBSMenuPicked>& InCards)
-		: FBSMenuScreen(InCatalog.Texts), Lines(InLines), Cards(InCards) {}
+	FBSTutorialCards(const FBSMenuCatalog& InCatalog, const TArray<FString>& InLines, const TArray<FBSMenuPicked>& InCards, bool bInReserve = true)
+		: FBSMenuScreen(InCatalog.Texts), Lines(InLines), Cards(InCards), bReserve(bInReserve) {}
 	const FString& GetChosen() const { return Chosen; }
 
 protected:
@@ -134,6 +134,8 @@ protected:
 private:
 	TArray<FString> Lines;
 	TArray<FBSMenuPicked> Cards;
+	/** Réglage du joueur : les niveaux attendent sa touche au lieu de couper le combat. */
+	bool bReserve = true;
 	FString Chosen;
 	float ChosenAge = 0.f;
 	bool bClosed = false;
