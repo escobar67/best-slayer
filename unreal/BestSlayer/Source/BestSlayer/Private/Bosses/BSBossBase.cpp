@@ -3,6 +3,7 @@
 #include "Bosses/BSBossBase.h"
 
 #include "BestSlayer.h"
+#include "Bosses/BSBossObserver.h"
 #include "Combat/BSCombatMath.h"
 #include "Combat/BSEnemyHit.h"
 #include "Components/CapsuleComponent.h"
@@ -85,6 +86,7 @@ void ABSBossBase::BeginPlay()
 		OverlayInstance->SetScalarParameterValue(TEXT("Intensity"), 0.f);
 		GetMesh()->SetOverlayMaterial(OverlayInstance);
 	}
+	FreezeHabits();
 	OnBossSetup();
 	Enter(EBSBossState::Intro);
 	OnBossHealthChanged.Broadcast(Health, MaxHealth);
@@ -278,11 +280,21 @@ FVector ABSBossBase::IdleMove(const FVector& ToTarget, float DistCm)
 
 void ABSBossBase::ChooseAttack(float DistM)
 {
-	const FName Id = Selector.Choose(Rng, Phases.Phase, DistM, [this, DistM](FName Attack) { return CanUseAttack(Attack, DistM); });
+	const TArray<FBSBossHabit>* Known = TargetHabits();
+	const FName Id = Selector.Choose(Rng, Phases.Phase, DistM, [this, DistM](FName Attack) { return CanUseAttack(Attack, DistM); },
+		[this, Known](FName Attack) { return Known ? static_cast<float>(FBSBossAdaptive::WeightMult(*Known, Counters, Attack)) : 1.f; });
 	CurrentAttack = NAME_None;
 	if (Id.IsNone())
 	{
 		return;
+	}
+	if (UBSBossObserver* Observer = Known ? UBSBossObserver::Of(this) : nullptr)
+	{
+		// Le contre d'une habitude sort : le boss le dit, une seule fois par habitude
+		for (const FBSBossHabit& H : *Known)
+		{
+			if (H.Force > 0.0 && Counters.Of(H.Habit) == Id) { Observer->Announce(Observer->SlotOf(GetTarget()), H.Habit, Boss.Id, Boss.Name); }
+		}
 	}
 	// Choose a déjà enregistré l'attaque dans l'historique du sélecteur.
 	CurrentAttack = Id;
@@ -291,6 +303,20 @@ void ABSBossBase::ChooseAttack(float DistM)
 	OnWindupStart(Id);
 	BP_OnWindup(Id, BSUnits::Ticks(WindupTicks));
 	Enter(EBSBossState::Windup);
+}
+
+void ABSBossBase::FreezeHabits()
+{
+	const UBSBossObserver* Observer = UBSBossObserver::Of(this);
+	Counters = Observer ? Observer->CountersOf(Boss.Id) : FBSBossCounters();
+	Habits.Reset();
+	if (Observer && Counters.HasAny()) { Habits = Observer->Profiles(); }
+}
+
+const TArray<FBSBossHabit>* ABSBossBase::TargetHabits() const
+{
+	const UBSBossObserver* Observer = Habits.Num() > 0 ? UBSBossObserver::Of(this) : nullptr;
+	return Observer ? Habits.Find(Observer->SlotOf(GetTarget())) : nullptr;
 }
 
 void ABSBossBase::BeginAttack(FName Id)
@@ -450,6 +476,7 @@ void ABSBossBase::StartPhaseChange()
 	Shake(0.8f);
 	PushTicksLeft = BSBossRules::ToTicks(Common.PhaseChange.FindRef(TEXT("push_time")));
 	BP_OnPhasePush(BSUnits::Meters(Common.PhaseChange.FindRef(TEXT("push_radius"))));
+	FreezeHabits(); // le boss relit le joueur à chaque phase : changer de jeu le déjoue
 	OnPhaseEntered(Phases.Phase);
 	OnBossPhaseChanged.Broadcast(Phases.Phase);
 }
