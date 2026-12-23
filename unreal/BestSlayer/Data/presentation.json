@@ -391,7 +391,7 @@
 		"_doc": "Liseré des silhouettes (setup_materials.py > readable, à relancer après un changement) : captures du 2026-12-22, ennemis noirs sur arcades noires. rim = éclat ajouté sur les contours, power = finesse (4 : trait mince, 2 : large, visible de loin), couleur froide et neutre pour ne pas dire une famille d'attaque.",
 		"enemies": {"rim": 0.08, "power": 4.0, "color": "#B9CCE8", "albedo": 1.0},
 		"bosses": {"rim": 0.06, "power": 4.0, "color": "#B9CCE8", "albedo": 1.0},
-		"heroes": {"rim": 0.1, "power": 4.0, "color": "#C4D4EA", "albedo": 0.5}
+		"heroes": {"rim": 0.1, "power": 4.0, "color": "#C4D4EA", "albedo": 1.0}
 	},
 	"dissolve": {
 		"_doc": "Dissolution des corps (BSDissolve) : durées, liseré et braises viennent de feedback.json > enemy_dissolve ; ici, couleur du corps par ennemi (enemy_base.gd > BODY_COLORS), matériau (setup_materials.py) et gain du liseré à l'écran dans Unreal.",
