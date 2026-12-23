@@ -442,6 +442,7 @@ FBSMenuAvailability BSMenuCatalog::ShortRun(int32 FinalWave)
 	A.HiddenEntries.Add(TEXT("practice"));
 	A.HiddenEntries.Add(TEXT("court"));
 	A.HiddenEntries.Add(TEXT("online"));
+	A.HiddenEntries.Add(TEXT("versus"));
 	return A;
 }
 
