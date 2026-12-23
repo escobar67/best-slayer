@@ -18,8 +18,12 @@ class BESTSLAYER_API UBSMenuTextures : public UObject
 public:
 	/** Pinceau d'une image (chemin relatif à assets/ui) ; nullptr si elle manque (signalé une fois au journal). */
 	const FSlateBrush* Find(const FString& Path);
+	/** Lit et décode l'image hors du fil de jeu, pour un écran qui va s'ouvrir. Sans effet si elle est connue ou en route. */
+	void LoadAhead(const FString& Path);
 
 private:
+	const FSlateBrush* Keep(const FString& Path, UTexture2D* Texture);
+	TArray<FString> OnTheWay;
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<UTexture2D>> Loaded;
 	TMap<FString, TSharedPtr<FSlateBrush>> Brushes;
 };

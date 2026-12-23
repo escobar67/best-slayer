@@ -16,7 +16,7 @@ namespace BSMenuHubLayoutDetail
 	constexpr float PortalR = 3.5f;
 	constexpr float PortalK = PortalR / 5.4f;
 	/** Lumières chaudes au plus : elles se recouvrent, et chacune coûte à l'image. */
-	constexpr int32 MaxWarm = 16;
+	constexpr int32 MaxWarm = 18;
 
 	/** Repère local : origine et axes (rotations d'Euler de Godot, ordre YXZ). */
 	struct FFrame
@@ -585,14 +585,15 @@ namespace BSMenuHubLayoutDetail
 		K.Block(Stand + FVector(0, 0.9f, 0), {0.6f, 1.8f, 0.6f});
 		K.Box(W, {0.6f, 0.1f, 0.6f}, Stand + FVector(0, 0.05f, 0), EMat::Wood);
 		K.Box(W, {0.1f, 1.f, 0.1f}, Stand + FVector(0, 0.55f, 0), EMat::Wood);
-		K.Cone(W, Stand + FVector(0, 0.98f, 0), 0.2f, 0.3f, 0.6f, 8, EMat::Iron);
+		K.Cone(W, Stand + FVector(0, 0.98f, 0), 0.2f, 0.3f, 0.6f, 8, EMat::Bronze);
 		for (const float S : {-1.f, 1.f})
 		{
-			K.Cone(W, Stand + FVector(0, 1.46f, S * 0.32f), 0.17f, 0.08f, 0.2f, 8, EMat::Iron);
+			K.Cone(W, Stand + FVector(0, 1.46f, S * 0.32f), 0.17f, 0.08f, 0.2f, 8, EMat::Bronze);
 		}
-		K.Cone(W, Stand + FVector(0, 1.66f, 0), 0.14f, 0.1f, 0.3f, 8, EMat::Iron);
+		K.Cone(W, Stand + FVector(0, 1.66f, 0), 0.14f, 0.1f, 0.3f, 8, EMat::Bronze);
 		// Une lanterne éclaire l'armoire : sans elle la station disparaît dans la galerie
 		K.LanternPost(W, A + FVector(0.7f, 0, -1.7f));
+		K.Warm(A + FVector(2.4f, 2.6f, 1.6f), 8.f, 8.f);
 
 		// Stèle des records : ardoise gravée de lignes de bronze
 		const FVector R(14.1f, 0, 3.f);
@@ -611,7 +612,7 @@ namespace BSMenuHubLayoutDetail
 			K.Candelabra(East, {S * 1.75f, 0, 0.1f}, S > 0.f);
 		}
 		// La stèle se lit de loin : une flamme la prend de face, l'autre côté de l'établi sort de la nuit
-		K.Warm(R + FVector(-2.2f, 2.9f, 0), 5.5f, 9.f);
+		K.Warm(R + FVector(-2.2f, 2.9f, 0), 11.f, 10.f);
 
 		// Établi : enclume, marteau, coffret, meule
 		const FVector B(13.9f, 0, -6.f);
@@ -634,7 +635,7 @@ namespace BSMenuHubLayoutDetail
 		K.Disc(W, B + FVector(0.3f, 0.75f, -2.f), 0.42f, 0.14f, 16, EMat::Mid, Pi * 0.5f);
 		K.Box(W, {0.6f, 0.5f, 0.3f}, B + FVector(0.3f, 0.25f, -2.f), EMat::Wood);
 		K.LanternPost(W, B + FVector(0.6f, 0, 1.9f));
-		K.Warm(B + FVector(-1.f, 2.6f, -1.2f), 4.5f, 8.f);
+		K.Warm(B + FVector(-1.f, 2.6f, -1.2f), 9.f, 9.f);
 	}
 
 	// ------------------------------------------------------------------------------------------- Lointain

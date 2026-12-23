@@ -386,7 +386,7 @@ void ABSMatchPlayerController::WatchDevice()
 	static const FKey PadKeys[] = {EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_FaceButton_Left,
 		EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_DPad_Up,
 		EKeys::Gamepad_DPad_Down, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_RightTrigger, EKeys::Gamepad_LeftTrigger};
-	static const FKey BoardKeys[] = {EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::Z, EKeys::Q, EKeys::SpaceBar, EKeys::Left,
+	static const FKey BoardKeys[] = {EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::Z, EKeys::Q, EKeys::F, EKeys::E, EKeys::R, EKeys::SpaceBar, EKeys::Left,
 		EKeys::Right, EKeys::Up, EKeys::Down, EKeys::LeftMouseButton};
 	for (const FKey& Key : PadKeys)
 	{

@@ -149,6 +149,31 @@ BS_TEST(FBSForgeEnchantTest, "BestSlayer.Forge.Renforts")
 	BS_PASS;
 }
 
+BS_TEST(FBSForgeSharedItemsTest, "BestSlayer.Forge.TransformationUneSeuleFois")
+{
+	// La partie et la forge entendent toutes deux « objet pris » : la troisième pièce d'une famille ne compte qu'une fois
+	FForgeRun R(TEXT("fantassin"));
+	FBSHeroStats Alone = R.Shipped.FreshStats();
+	FBSHeroInventory Only;
+	Only.Configure(ForgeData().Items.StatMap, ForgeData().Items.Transformations, TEXT("fantassin"));
+	int32 Gained = 0;
+	int32 Expected = 0;
+	for (const TCHAR* Id : {TEXT("lame_aiguisee"), TEXT("puissance_rare"), TEXT("puissance_super_rare"), TEXT("puissance_epique")})
+	{
+		Gained += R.Take(Id);
+		const FBSItemDef Item = R.Shipped.Item(Id);
+		ForgeData().Items.StatMap.Apply(Alone, Item.Stats, FString(TEXT("item:")) + Id);
+		Expected += Only.Add(Item, Alone, true).Gained.Num();
+	}
+	BS_TRUE("une transformation gagnée", Gained > 0 && Gained == Expected);
+	for (const TCHAR* Stat : {TEXT("damage_mult"), TEXT("attack_speed_mult"), TEXT("max_health"), TEXT("armor"), TEXT("crit_chance")})
+	{
+		BS_NEAR("aucune stat doublée", R.Stats.Get(Stat), Alone.Get(Stat), 0.0001f);
+	}
+	BS_EQ("la forge connaît tous les objets", R.Build().Items.Num(), 4);
+	BS_PASS;
+}
+
 BS_TEST(FBSForgeReattachTest, "BestSlayer.Forge.Reapparition")
 {
 	FForgeRun R(TEXT("severe"));

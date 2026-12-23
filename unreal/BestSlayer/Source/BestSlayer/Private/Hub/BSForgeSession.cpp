@@ -32,9 +32,10 @@ FBSForgeSession::FBSForgeSession(const FBSForgeData& InData, const FString& InHe
 	Items.Configure(Data.Items.StatMap, Data.Items.Transformations, HeroId);
 }
 
-TArray<FBSTransformationDef> FBSForgeSession::TakeItem(const FBSItemDef& Item, FBSHeroStats& Stats)
+void FBSForgeSession::NoteItem(const FBSItemDef& Item)
 {
-	return Items.Add(Item, Stats, true).Gained;
+	FBSHeroStats Elsewhere;
+	Items.Add(Item, Elsewhere, true);
 }
 
 void FBSForgeSession::Reattach(FBSHeroStats& Stats)

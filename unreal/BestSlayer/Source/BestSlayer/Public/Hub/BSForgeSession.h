@@ -38,8 +38,11 @@ public:
 	FBSForgeSession(const FBSForgeSession&) = delete;
 	FBSForgeSession& operator=(const FBSForgeSession&) = delete;
 
-	/** Objet pris, ses propres stats déjà posées par la progression ; renvoie les transformations gagnées, posées sur Stats. */
-	TArray<FBSTransformationDef> TakeItem(const FBSItemDef& Item, FBSHeroStats& Stats);
+	/**
+	 * Objet pris : la forge le connaît, pour l'enchanter. Ses stats et celles des transformations sont déjà posées par la partie
+	 * (progression, puis FBSMatchLoot) : rien n'est posé ici, sinon tout compterait deux fois.
+	 */
+	void NoteItem(const FBSItemDef& Item);
 	/** Stats recréées (réapparition) : repose transformations et forge sans rien racheter. */
 	void Reattach(FBSHeroStats& Stats);
 

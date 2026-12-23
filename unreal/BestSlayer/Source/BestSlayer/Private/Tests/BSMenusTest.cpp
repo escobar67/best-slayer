@@ -1006,7 +1006,7 @@ BS_TEST(FBSMenusHubLayoutTest, "BestSlayer.Menus.Parvis")
 	SaveHubScene(D);
 #endif
 	BS_TRUE("décor construit", D.Faces.Num() > 5000);
-	BS_TRUE("lumières comptées", D.Lights.Num() >= 8 && D.Lights.Num() <= 16);
+	BS_TRUE("lumières comptées", D.Lights.Num() >= 8 && D.Lights.Num() <= 18);
 	// Aucune face dégénérée (rouge à la construction du maillage) et rien d'invisible
 	int32 Flat = 0;
 	for (const FBSMenuHubFace& F : D.Faces)

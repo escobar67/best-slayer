@@ -477,7 +477,7 @@ void UBSMenuSubsystem::Preload(const FString& Image)
 {
 	if (EnsureReady())
 	{
-		Textures->Find(Image);
+		Textures->LoadAhead(Image);
 	}
 }
 
@@ -833,7 +833,6 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		if (Overlay.IsValid())
 		{
 			Overlay->Workshop.Start(HeroId());
-			FillUltimate();
 			Moves = FBSHubMoves();
 		}
 	}
@@ -1045,14 +1044,6 @@ FBSUltimateGauge* UBSMenuSubsystem::Ultimate() const
 	return F != nullptr ? &F->MutableKit().GetGauge() : nullptr;
 }
 
-void UBSMenuSubsystem::FillUltimate()
-{
-	if (FBSUltimateGauge* Gauge = Ultimate())
-	{
-		Gauge->SetCharge(UltFull);
-	}
-}
-
 void UBSMenuSubsystem::HandleDummyHit(int32 Damage, const FString& Tag)
 {
 	if (!Overlay.IsValid())
@@ -1108,11 +1099,10 @@ void UBSMenuSubsystem::TickHub()
 	{
 		Dummy->SetPractice(Overlay->Workshop.IsOpen() && Stack.Num() == 0);
 	}
-	// L'ultime parti se recharge aussitôt : au hub on s'entraîne (hero_ultimate.gd > hub_mode)
+	// Dès l'arrivée, après un échange de héros et après chaque ultime : au hub on s'entraîne (hero_ultimate.gd > hub_mode)
 	if (FBSUltimateGauge* Gauge = Ultimate())
 	{
-		if (bUltWasFull && !Gauge->IsFull()) { Gauge->SetCharge(UltFull); }
-		bUltWasFull = Gauge->IsFull();
+		if (!Gauge->IsFull()) { Gauge->SetCharge(UltFull); }
 	}
 	Overlay->Env.bReduceMotion = Settings.bReduceMotion;
 	if (const ABSMatchPlayerController* MatchPC = Cast<ABSMatchPlayerController>(PC))

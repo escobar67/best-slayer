@@ -79,7 +79,6 @@ private:
 	int32 Slot() const;
 	FBSForgeAccess Access() const;
 	void HandleItem(int32 TakenSlot, const FBSItemDef& Item);
-	void Announce(const FBSTransformationDef& Gained);
 	void HandleEvent(const FBSMenuEvent& Event);
 	void PushSheet(FBSForgeSession& Forge);
 	void SyncHero() const;

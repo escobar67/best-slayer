@@ -1,13 +1,16 @@
 #include "UI/Menus/BSMenuWidget.h"
 
+#include "Async/Async.h"
 #include "BSMenuSlateCanvas.h"
 #include "BestSlayer.h"
 #include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/Texture2D.h"
+#include "ImageCore.h"
 #include "ImageUtils.h"
 #include "InputCoreTypes.h"
 #include "Misc/Paths.h"
+#include "Modules/ModuleManager.h"
 #include "UI/Menus/BSMenuHub.h"
 #include "UI/Menus/BSMenuTransit.h"
 
@@ -67,9 +70,50 @@ const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
 	{
 		return nullptr; // écran de chargement : ses images ont été lues avant
 	}
-	TSharedPtr<FSlateBrush> Brush;
 	const FString Full = FPaths::ConvertRelativePathToFull(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), Path));
 	UTexture2D* Texture = !Path.IsEmpty() && FPaths::FileExists(Full) ? FImageUtils::ImportFileAsTexture2D(Full) : nullptr;
+	if (Texture == nullptr)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Menus : image absente : %s"), *Full);
+	}
+	return Keep(Path, Texture);
+}
+
+void UBSMenuTextures::LoadAhead(const FString& Path)
+{
+	const FString Full = FPaths::ConvertRelativePathToFull(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), Path));
+	if (Brushes.Contains(Path) || OnTheWay.Contains(Path) || Path.IsEmpty() || !FPaths::FileExists(Full))
+	{
+		return;
+	}
+	OnTheWay.Add(Path);
+	// Le module se charge sur le fil de jeu ; la lecture et le décodage n'y touchent plus
+	FModuleManager::LoadModuleChecked<IModuleInterface>(TEXT("ImageWrapper"));
+	const TWeakObjectPtr<UBSMenuTextures> Weak(this);
+	AsyncTask(ENamedThreads::AnyBackgroundThreadNormalTask, [Weak, Path, Full]()
+	{
+		const TSharedPtr<FImage> Pixels = MakeShared<FImage>();
+		const bool bRead = FImageUtils::LoadImage(*Full, *Pixels);
+		AsyncTask(ENamedThreads::GameThread, [Weak, Path, Pixels, bRead]()
+		{
+			UBSMenuTextures* Self = Weak.Get();
+			if (Self == nullptr)
+			{
+				return;
+			}
+			Self->OnTheWay.Remove(Path);
+			// L'écran a pu s'ouvrir avant et la lire lui-même
+			if (bRead && !Self->Brushes.Contains(Path))
+			{
+				if (UTexture2D* Texture = FImageUtils::CreateTexture2DFromImage(*Pixels)) { Self->Keep(Path, Texture); }
+			}
+		});
+	});
+}
+
+const FSlateBrush* UBSMenuTextures::Keep(const FString& Path, UTexture2D* Texture)
+{
+	TSharedPtr<FSlateBrush> Brush;
 	if (Texture != nullptr)
 	{
 		Loaded.Add(Path, Texture);
@@ -77,10 +121,6 @@ const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
 		Brush->SetResourceObject(Texture);
 		Brush->ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
 		Brush->DrawAs = ESlateBrushDrawType::Image;
-	}
-	else
-	{
-		UE_LOG(LogBestSlayer, Warning, TEXT("Menus : image absente : %s"), *Full);
 	}
 	Brushes.Add(Path, Brush);
 	return Brush.Get();

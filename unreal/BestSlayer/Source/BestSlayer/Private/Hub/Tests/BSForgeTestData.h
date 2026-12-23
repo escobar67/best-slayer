@@ -80,6 +80,7 @@ namespace BSForgeTestUtil
 		explicit FForgeRun(const TCHAR* HeroId)
 			: Stats(Shipped.FreshStats()), Purse(ForgeData().Wallet), Craft(4242), Session(ForgeData(), HeroId, HeroJson(HeroId), 2.5f)
 		{
+			Match.Configure(ForgeData().Items.StatMap, ForgeData().Items.Transformations, HeroId);
 		}
 		void Give(int32 Gold, int32 Ferrite, int32 Bones, int32 Sap)
 		{
@@ -88,12 +89,16 @@ namespace BSForgeTestUtil
 			Purse.SetAmount(TEXT("bones"), Bones);
 			Purse.SetAmount(TEXT("sap"), Sap);
 		}
-		/** Comme la partie : la progression pose les stats de l'objet, la session ses transformations. */
+		/** Inventaire de la partie (FBSMatchLoot) : lui seul pose les transformations. */
+		FBSHeroInventory Match;
+		/** Comme la partie : la progression pose les stats de l'objet, son inventaire les transformations ; la forge note l'objet. */
 		int32 Take(const TCHAR* Id)
 		{
 			const FBSItemDef Item = Shipped.Item(Id);
 			ForgeData().Items.StatMap.Apply(Stats, Item.Stats, FString(TEXT("item:")) + Id);
-			return Session.TakeItem(Item, Stats).Num();
+			const int32 Gained = Match.Add(Item, Stats, true).Gained.Num();
+			Session.NoteItem(Item);
+			return Gained;
 		}
 		FBSForgeSheet Build() { return Session.Build(Access, Stats, Purse, &Craft); }
 		FBSForgeAnswer Buy(const TCHAR* Action)

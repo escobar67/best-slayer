@@ -131,9 +131,7 @@ private:
 	FBSHubMoves Moves;
 	/** Au hub, l'ultime se recharge dès qu'il part ; SetCharge borne la valeur au plafond du héros. */
 	static constexpr float UltFull = 1000000.f;
-	bool bUltWasFull = false;
 	class FBSUltimateGauge* Ultimate() const;
-	void FillUltimate();
 
 	bool EnsureReady();
 	APlayerController* Player() const;

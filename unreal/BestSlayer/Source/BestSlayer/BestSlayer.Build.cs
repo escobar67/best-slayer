@@ -18,6 +18,8 @@ public class BestSlayer : ModuleRules
 
 		// Écran de chargement animé pendant l'ouverture d'une carte (UI/Menus/BSMenuTransit)
 		PrivateDependencyModuleNames.Add("MoviePlayer");
+		// Images des menus décodées hors du fil de jeu (UBSMenuTextures::LoadAhead)
+		PrivateDependencyModuleNames.Add("ImageCore");
 
 		// Arène (La Fonderie) : maillages procéduraux, navigation, IA de la scène de validation
 		PublicDependencyModuleNames.AddRange(new string[] { "ProceduralMeshComponent", "NavigationSystem", "AIModule" });

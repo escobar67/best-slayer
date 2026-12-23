@@ -257,57 +257,11 @@ void UBSForgeSubsystem::SyncHero() const
 
 void UBSForgeSubsystem::HandleItem(int32 TakenSlot, const FBSItemDef& Item)
 {
-	FBSForgeSession* Forge = TakenSlot == Slot() ? Session() : nullptr;
-	const FBSPlayerProgress* Player = LocalPlayer();
-	if (Forge == nullptr || Player == nullptr)
+	// ABSMatchDirector::TakeItem pose les stats et annonce les transformations ; la forge tient seulement la liste à jour
+	if (FBSForgeSession* Forge = TakenSlot == Slot() ? Session() : nullptr)
 	{
-		return;
+		Forge->NoteItem(Item);
 	}
-	const TArray<FBSTransformationDef> Gained = Forge->TakeItem(Item, *Player->Stats);
-	if (Gained.Num() == 0)
-	{
-		return;
-	}
-	SyncHero();
-	for (const FBSTransformationDef& T : Gained)
-	{
-		Announce(T);
-	}
-}
-
-void UBSForgeSubsystem::Announce(const FBSTransformationDef& Gained)
-{
-	ABSMatchDirector* D = Director();
-	UBSMatchHeroRig* Rig = D != nullptr ? D->GetRig() : nullptr;
-	if (Rig == nullptr)
-	{
-		return;
-	}
-	if (!Gained.Special.IsEmpty())
-	{
-		// Même chemin que l'effet d'un objet : le volant sait où chaque kit l'attend
-		FBSItemDef Effect;
-		Effect.Id = Gained.Source();
-		Effect.Name = Gained.Name;
-		Effect.Special = Gained.Special;
-		Rig->TakeItem(Effect);
-	}
-	const ACharacter* Hero = Cast<ACharacter>(Rig->GetOwner());
-	if (Hero != nullptr && !FMath::IsNearlyEqual(Gained.Scale, 1.f))
-	{
-		// Le modèle grandit depuis ses pieds ; la capsule, donc les règles, ne changent pas
-		TArray<USkeletalMeshComponent*> Bodies;
-		Hero->GetComponents(Bodies);
-		for (USkeletalMeshComponent* Body : Bodies)
-		{
-			if (Body->GetAttachParent() == Hero->GetRootComponent())
-			{
-				Body->SetRelativeScale3D(Body->GetRelativeScale3D() * Gained.Scale);
-			}
-		}
-	}
-	D->Announce(Gained.Name, Gained.Sub, FLinearColor(FColor::FromHex(Gained.Color)));
-	UBSAudioSubsystem::Cue(this, FString(TEXT("transformation")), Rig->GetOwner()->GetActorLocation());
 }
 
 void UBSForgeSubsystem::FillPurse()
@@ -505,6 +459,11 @@ void UBSForgeSubsystem::TickNotice(float DeltaTime)
 		Notice.bCanPay = Forge != nullptr && Player != nullptr && Forge->CanAffordSomething(Now, *Player->Stats, Player->Wallet);
 	}
 	Notice.bWanted = bOpen && bDataOk;
+	if (Notice.bWanted && !Notice.IsShown())
+	{
+		// Relu à chaque apparition : le réglage peut changer pendant la partie
+		Notice.bReduceMotion = BSMenuDataLoader::LoadSettings().bReduceMotion;
+	}
 	if (!Notice.bWanted && !Notice.IsShown())
 	{
 		return;
@@ -516,7 +475,6 @@ void UBSForgeSubsystem::TickNotice(float DeltaTime)
 	Notice.Tick(DeltaTime);
 	if (NoticeWidget == nullptr && PC != nullptr)
 	{
-		Notice.bReduceMotion = BSMenuDataLoader::LoadSettings().bReduceMotion;
 		NoticeWidget = CreateWidget<UBSForgeNoticeWidget>(GetWorld()->GetFirstPlayerController(), UBSForgeNoticeWidget::StaticClass());
 		if (NoticeWidget != nullptr)
 		{

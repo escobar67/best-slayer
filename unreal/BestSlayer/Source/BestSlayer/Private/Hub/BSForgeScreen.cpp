@@ -154,8 +154,6 @@ namespace BSForgeScreenDetail
 	}
 }
 
-using namespace BSMenuDraw;
-
 FBSForgeScreen::FBSForgeScreen(const FBSMenuTexts& InTexts, const FBSForgeSheet& InSheet) : FBSMenuScreen(InTexts), Sheet(InSheet)
 {
 	ItemIndex = Sheet.PickItem(FString());
@@ -398,6 +396,7 @@ void FBSForgeScreen::OnAccept(const FBSMenuItem& Item)
 void FBSForgeScreen::PaintHeader(IBSMenuCanvas& C, const FLayout& L) const
 {
 	using namespace BSForgeScreenDetail;
+	using namespace BSMenuDraw;
 	C.Text(L.Left - 3.f, 100.f, BSMenuFormat::Upper(T(TEXT("forge.screen_title"))), Title(64.f, Ink));
 
 	// Bourse : une dépense se voit descendre
@@ -448,6 +447,7 @@ void FBSForgeScreen::PaintHeader(IBSMenuCanvas& C, const FLayout& L) const
 void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 {
 	using namespace BSForgeScreenDetail;
+	using namespace BSMenuDraw;
 	const TArray<FBSForgeSheetRow>& List = Rows();
 	if (List.IsEmpty())
 	{
@@ -536,6 +536,7 @@ FString FBSForgeScreen::WeaponImage(const FString& HeroId)
 void FBSForgeScreen::PaintSparks(IBSMenuCanvas& C, float X, float Y) const
 {
 	using namespace BSForgeScreenDetail;
+	using namespace BSMenuDraw;
 	const float Age = Time - StrikeAt;
 	if (Age < 0.f || Age > StrikeS || Env.bReduceMotion)
 	{
@@ -565,6 +566,7 @@ void FBSForgeScreen::PaintSparks(IBSMenuCanvas& C, float X, float Y) const
 void FBSForgeScreen::PaintWeapon(IBSMenuCanvas& C, const FLayout& L) const
 {
 	using namespace BSForgeScreenDetail;
+	using namespace BSMenuDraw;
 	const float MidX = L.Show.X + L.Show.W * 0.5f;
 	const float Floor = L.Show.Y + 486.f;
 	const float Pulse = Env.bReduceMotion ? 0.85f : 0.85f + 0.15f * FMath::Sin(Time * 1.7f);
@@ -613,6 +615,7 @@ void FBSForgeScreen::PaintWeapon(IBSMenuCanvas& C, const FLayout& L) const
 void FBSForgeScreen::PaintItem(IBSMenuCanvas& C, const FLayout& L) const
 {
 	using namespace BSForgeScreenDetail;
+	using namespace BSMenuDraw;
 	const FBSForgeSheetItem* Item = ShownItem();
 	if (Item == nullptr)
 	{
@@ -632,8 +635,14 @@ void FBSForgeScreen::PaintItem(IBSMenuCanvas& C, const FLayout& L) const
 	PaintSparks(C, MidX, 756.f);
 	const bool bArrows = Sheet.Items.Num() > 1;
 	const float NameW = L.Show.W - 116.f;
-	const FBSMenuTextStyle Name = Title(28.f, Rarity).Aligned(EBSMenuAlign::Center);
-	const TArray<FString> Lines = C.Wrap(Item->Name, Name, NameW);
+	FBSMenuTextStyle Name = Title(28.f, Rarity).Aligned(EBSMenuAlign::Center);
+	TArray<FString> Lines = C.Wrap(Item->Name, Name, NameW);
+	// Un nom long (Uniques) se resserre jusqu'à tenir en deux lignes, jamais coupé
+	while (Lines.Num() > 2 && Name.Px > 18.f)
+	{
+		Name = Name.At(Name.Px - 1.f);
+		Lines = C.Wrap(Item->Name, Name, NameW);
+	}
 	const float First = Lines.Num() > 1 ? 824.f : 846.f;
 	for (int32 I = 0; I < FMath::Min(Lines.Num(), 2); ++I) { C.Text(MidX, First + 30.f * static_cast<float>(I), Lines[I], Name); }
 	FString Sub = Item->RarityLabel;
@@ -658,6 +667,7 @@ void FBSForgeScreen::PaintItem(IBSMenuCanvas& C, const FLayout& L) const
 void FBSForgeScreen::PaintDetail(IBSMenuCanvas& C, const FLayout& L) const
 {
 	using namespace BSForgeScreenDetail;
+	using namespace BSMenuDraw;
 	const FBSForgeSheetRow* Row = SelectedRow();
 	if (Row == nullptr)
 	{
@@ -783,6 +793,7 @@ void FBSForgeScreen::PaintDetail(IBSMenuCanvas& C, const FLayout& L) const
 void FBSForgeScreen::PaintFooter(IBSMenuCanvas& C, const FLayout& L) const
 {
 	using namespace BSForgeScreenDetail;
+	using namespace BSMenuDraw;
 	Rule(C, L.Left, 990.f, L.Right - L.Left, 0.3f);
 	float X = KeyHintRight(C, L.Right, 1030.f, Env.bPad ? TEXT("B") : TEXT("F"), T(TEXT("forge.sheet.resume")));
 	if (const FBSForgeSheetRow* Row = SelectedRow(); Row != nullptr && Row->CanBuy())
@@ -804,7 +815,7 @@ void FBSForgeScreen::PaintFooter(IBSMenuCanvas& C, const FLayout& L) const
 void FBSForgeScreen::OnPaint(IBSMenuCanvas& C) const
 {
 	// Le jeu reste derrière, flouté par UBSForgeBackdrop, sombre et froid pour que l'or et la braise portent seuls la couleur
-	const FBSMenuLayer Whole(C, Env.bReduceMotion ? 1.f : Ease(Time, 0.f, 0.16f));
+	const FBSMenuLayer Whole(C, Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(Time, 0.f, 0.16f));
 	const float W = C.Width();
 	C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, FBSMenuColor{0.02f, 0.025f, 0.035f, 0.76f});
 	C.Gradient({0.f, 0.f, W, 300.f}, false, {{0.f, FBSMenuColor{0.f, 0.f, 0.f, 0.5f}}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.f}}});
