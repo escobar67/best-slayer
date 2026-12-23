@@ -1,0 +1,195 @@
+#include "Net/BSNetBossFx.h"
+
+namespace BSNetBossFxImpl
+{
+	constexpr int32 ZoneFields = 12;
+	constexpr int32 ShockFields = 10;
+	/** Nombre d'un effet lisible : fini, positif et à l'échelle d'une arène. */
+	bool Sane(float V, float Top) { return V >= 0.f && V <= Top; }
+
+	bool Kinds(const FBSNetEvent& E, const TCHAR* Letters, int32 Count)
+	{
+		if (E.Type != EBSNetEvent::Fx || E.Fields.Num() != Count)
+		{
+			return false;
+		}
+		for (int32 I = 0; I < Count; ++I)
+		{
+			if (E.Fields[I].Kind != Letters[I])
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	float Clamp01(float V) { return FMath::Clamp(V, 0.f, 1.f); }
+}
+
+FBSNetEvent FBSNetZone::ToEvent() const
+{
+	return FBSNetEvent(EBSNetEvent::Fx).Text(TEXT("disc")).Int(Boss).Int(Id).Int(Shape).Int(Seed).Vec(Center).Vec(Dir)
+		.Vec(FVector(SizeA, SizeB, 0.0)).Color(Color).Text(Attack).Num(Progress).Num(Rate);
+}
+
+bool FBSNetZone::FromEvent(const FBSNetEvent& Event, FBSNetZone& Out)
+{
+	if (!BSNetBossFxImpl::Kinds(Event, TEXT("tiiiivvvctff"), BSNetBossFxImpl::ZoneFields) || Event.TextAt(0) != FString(TEXT("disc")))
+	{
+		return false;
+	}
+	Out.Boss = Event.IntAt(1);
+	Out.Id = Event.IntAt(2);
+	Out.Shape = Event.IntAt(3);
+	Out.Seed = Event.IntAt(4);
+	Out.Center = Event.VecAt(5);
+	Out.Dir = Event.VecAt(6);
+	const FVector Size = Event.VecAt(7);
+	Out.SizeA = static_cast<float>(Size.X);
+	Out.SizeB = static_cast<float>(Size.Y);
+	Out.Color = Event.ColorAt(8);
+	Out.Attack = Event.TextAt(9);
+	Out.Progress = BSNetBossFxImpl::Clamp01(Event.NumAt(10));
+	Out.Rate = FMath::Clamp(Event.NumAt(11), 0.f, 60.f);
+	return Out.Shape >= Removed && Out.Shape <= LastShape && BSNetBossFxImpl::Sane(Out.SizeA, BSNetEvents::SizeMax)
+		&& BSNetBossFxImpl::Sane(Out.SizeB, BSNetEvents::SizeMax);
+}
+
+FBSNetEvent FBSNetShock::ToEvent() const
+{
+	return FBSNetEvent(EBSNetEvent::Fx).Text(TEXT("shock")).Int(Id).Vec(Center).Num(R0).Num(R1).Num(Width).Num(Crest).Num(DurationS)
+		.Num(AgeS).Flag(bEnd);
+}
+
+bool FBSNetShock::FromEvent(const FBSNetEvent& Event, FBSNetShock& Out)
+{
+	if (!BSNetBossFxImpl::Kinds(Event, TEXT("tivffffffb"), BSNetBossFxImpl::ShockFields) || Event.TextAt(0) != FString(TEXT("shock")))
+	{
+		return false;
+	}
+	Out.Id = Event.IntAt(1);
+	Out.Center = Event.VecAt(2);
+	Out.R0 = Event.NumAt(3);
+	Out.R1 = Event.NumAt(4);
+	Out.Width = Event.NumAt(5);
+	Out.Crest = Event.NumAt(6);
+	Out.DurationS = Event.NumAt(7);
+	Out.AgeS = Event.NumAt(8);
+	Out.bEnd = Event.FlagAt(9);
+	return BSNetBossFxImpl::Sane(Out.R0, BSNetEvents::SizeMax) && BSNetBossFxImpl::Sane(Out.R1, BSNetEvents::SizeMax)
+		&& BSNetBossFxImpl::Sane(Out.Width, BSNetEvents::SizeMax) && BSNetBossFxImpl::Sane(Out.Crest, BSNetEvents::SizeMax)
+		&& BSNetBossFxImpl::Sane(Out.DurationS, 60.f) && BSNetBossFxImpl::Sane(Out.AgeS, 60.f);
+}
+
+void FBSNetZoneFeed::Scan(int64 Tick, const TArray<FBSNetZone>& Present, TArray<FBSNetEvent>& Out)
+{
+	for (int32 I = Known.Num() - 1; I >= 0; --I)
+	{
+		bool bStill = false;
+		for (const FBSNetZone& Z : Present)
+		{
+			bStill |= Z.Boss == Known[I].Sent.Boss && Z.Id == Known[I].Sent.Id;
+		}
+		if (!bStill)
+		{
+			FBSNetZone Gone = Known[I].Sent;
+			Gone.Shape = FBSNetZone::Removed;
+			Out.Add(Gone.ToEvent());
+			Known.RemoveAt(I);
+		}
+	}
+	for (const FBSNetZone& Z : Present)
+	{
+		FKnown* K = nullptr;
+		for (FKnown& Each : Known)
+		{
+			if (Each.Sent.Boss == Z.Boss && Each.Sent.Id == Z.Id)
+			{
+				K = &Each;
+			}
+		}
+		if (K == nullptr)
+		{
+			FKnown Fresh;
+			Fresh.Sent = Z;
+			Fresh.Sent.Rate = 0.f;
+			Fresh.SentTick = Fresh.FirstTick = Tick;
+			Fresh.FirstProgress = Z.Progress;
+			Known.Add(Fresh);
+			Out.Add(Fresh.Sent.ToEvent());
+			continue;
+		}
+		const float Rate = Tick > K->FirstTick
+			? FMath::Max(Z.Progress - K->FirstProgress, 0.f) * 60.f / static_cast<float>(Tick - K->FirstTick) : 0.f;
+		const float Expected = BSNetBossFxImpl::Clamp01(K->Sent.Progress + K->Sent.Rate * static_cast<float>(Tick - K->SentTick) / 60.f);
+		const bool bFirstRate = !K->bRated && Rate > 0.f && Tick - K->FirstTick >= RateTicks;
+		const bool bMoved = (Z.Center - K->Sent.Center).Size() > MoveM || (Z.Dir - K->Sent.Dir).Size() > 0.03
+			|| FMath::Abs(Z.SizeA - K->Sent.SizeA) > 0.05f || FMath::Abs(Z.SizeB - K->Sent.SizeB) > 0.05f;
+		const bool bDrifts = K->bRated && FMath::Abs(Z.Progress - Expected) > ProgressSlack;
+		if ((!bFirstRate && !bMoved && !bDrifts) || Tick - K->SentTick < SendEvery)
+		{
+			continue;
+		}
+		if (bDrifts)
+		{
+			// La préparation a changé d'allure : la vitesse se mesure de nouveau à partir d'ici
+			K->FirstTick = K->SentTick;
+			K->FirstProgress = K->Sent.Progress;
+		}
+		K->bRated |= bFirstRate;
+		K->Sent = Z;
+		K->Sent.Rate = K->bRated && Tick > K->FirstTick
+			? FMath::Max(Z.Progress - K->FirstProgress, 0.f) * 60.f / static_cast<float>(Tick - K->FirstTick) : 0.f;
+		K->SentTick = Tick;
+		Out.Add(K->Sent.ToEvent());
+	}
+}
+
+bool FBSNetZoneBoard::Apply(const FBSNetEvent& Event)
+{
+	FBSNetZone Z;
+	if (!FBSNetZone::FromEvent(Event, Z))
+	{
+		return false;
+	}
+	for (int32 I = 0; I < Zones.Num(); ++I)
+	{
+		if (Zones[I].Boss == Z.Boss && Zones[I].Id == Z.Id)
+		{
+			if (Z.Shape == FBSNetZone::Removed)
+			{
+				Zones.RemoveAt(I);
+			}
+			else
+			{
+				Zones[I] = Z;
+			}
+			return true;
+		}
+	}
+	// Un hôte sain n'en montre qu'une poignée : au-delà, l'invité se protège
+	if (Z.Shape != FBSNetZone::Removed && Zones.Num() < 64)
+	{
+		Zones.Add(Z);
+	}
+	return true;
+}
+
+void FBSNetZoneBoard::Advance(float DeltaSeconds)
+{
+	for (FBSNetZone& Z : Zones)
+	{
+		Z.Progress = BSNetBossFxImpl::Clamp01(Z.Progress + Z.Rate * DeltaSeconds);
+	}
+}
+
+void FBSNetZoneBoard::Forget(int32 Boss)
+{
+	for (int32 I = Zones.Num() - 1; I >= 0; --I)
+	{
+		if (Zones[I].Boss == Boss)
+		{
+			Zones.RemoveAt(I);
+		}
+	}
+}

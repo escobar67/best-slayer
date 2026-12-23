@@ -56,6 +56,8 @@ public:
 
 	/** Prend un héros (UBSMatchHeroRig posé, BeginPlay passé) ; faux s'il n'est pas jouable. */
 	bool Take(ACharacter& Hero);
+	/** Observe un héros que son joueur pilote sur ce poste : lecture seule, ses ticks ne changent pas. */
+	bool Watch(ACharacter& Hero);
 	/** Rend le héros à ses propres ticks. */
 	void Release();
 	bool IsReady() const;
@@ -123,6 +125,8 @@ public:
 	virtual void Step(const FVector& Pre, const FVector& VelIn, const FVector& Post, float Dt, FVector& Pos, FVector& Vel, bool& bOnFloor) override;
 
 private:
+	/** Retrouve le volant, le mouvement et le kit du héros. */
+	bool Resolve(ACharacter& Body);
 	FBSHeroBody* RosterBody() const;
 	FBSHeroCombat* Combat() const;
 	FBSUltimateGauge* Gauge() const;
@@ -150,6 +154,8 @@ private:
 	/** Place exacte (centre de capsule, cm) après le dernier tick et après le précédent. */
 	FVector ExactCm = FVector::ZeroVector;
 	FVector BeforeCm = FVector::ZeroVector;
+	/** Le pilote tient le héros ; faux : il ne fait que l'observer. */
+	bool bDrives = false;
 	/** Le corps est montré ailleurs qu'à sa place exacte. */
 	bool bPresented = false;
 	int32 StaggerLeft = 0;

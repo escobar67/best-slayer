@@ -48,7 +48,7 @@ FBSNetHeroDriver::~FBSNetHeroDriver()
 	Release();
 }
 
-bool FBSNetHeroDriver::Take(ACharacter& Body)
+bool FBSNetHeroDriver::Resolve(ACharacter& Body)
 {
 	Release();
 	Rig = UBSMatchHeroRig::Of(&Body);
@@ -66,12 +66,28 @@ bool FBSNetHeroDriver::Take(ACharacter& Body)
 		return false;
 	}
 	Hero = &Body;
+	bDrives = false;
+	bPresented = false;
+	ExactCm = BeforeCm = Body.GetActorLocation();
+	return true;
+}
+
+bool FBSNetHeroDriver::Watch(ACharacter& Body)
+{
+	return Resolve(Body);
+}
+
+bool FBSNetHeroDriver::Take(ACharacter& Body)
+{
+	if (!Resolve(Body))
+	{
+		return false;
+	}
+	bDrives = true;
 	Kit->SetComponentTickEnabled(false);
 	Move->SetComponentTickEnabled(false);
 	// Un héros sans joueur doit quand même se déplacer
 	Move->bRunPhysicsWithNoController = true;
-	ExactCm = BeforeCm = Body.GetActorLocation();
-	bPresented = false;
 	StaggerLeft = 0;
 	bWasStaggered = false;
 	bStaggerPending = false;
@@ -81,7 +97,7 @@ bool FBSNetHeroDriver::Take(ACharacter& Body)
 
 void FBSNetHeroDriver::Release()
 {
-	if (Hero.IsValid())
+	if (Hero.IsValid() && bDrives)
 	{
 		Settle();
 		if (Kit.IsValid()) { Kit->SetComponentTickEnabled(true); }
@@ -89,6 +105,7 @@ void FBSNetHeroDriver::Release()
 	}
 	Hero = nullptr;
 	Kit = nullptr;
+	bDrives = false;
 }
 
 bool FBSNetHeroDriver::IsReady() const
@@ -196,7 +213,7 @@ void FBSNetHeroDriver::Present(double Alpha, const FVector& Offset)
 
 void FBSNetHeroDriver::Play(const FBSNetInputFrame& Frame, FBSNetPredictedStep* Out)
 {
-	if (!IsReady())
+	if (!IsReady() || !bDrives)
 	{
 		if (Out)
 		{

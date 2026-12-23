@@ -1,0 +1,144 @@
+#include "../../Tests/BSTestMacros.h"
+#include "BSNetTestKit.h"
+#include "Net/BSNetBossFx.h"
+
+#if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
+
+namespace BSNetBossFxTests
+{
+	FBSNetZone MakeZone(int32 Id, float Progress)
+	{
+		FBSNetZone Z;
+		Z.Boss = 7;
+		Z.Id = Id;
+		Z.Shape = 1;
+		Z.Seed = 42;
+		Z.Center = FVector(3.0, 0.0, -4.0);
+		Z.Dir = FVector(1.0, 0.0, 0.0);
+		Z.SizeA = 12.f;
+		Z.SizeB = 1.5f;
+		Z.Attack = FString(TEXT("charge"));
+		Z.Progress = Progress;
+		return Z;
+	}
+
+	/** Passe par les octets du réseau, comme un vrai lot. */
+	bool Travel(const TArray<FBSNetEvent>& Events, TArray<FBSNetEvent>& Out)
+	{
+		const FVector Lo(-64.0, -16.0, -64.0);
+		const FVector Hi(64.0, 48.0, 64.0);
+		FBSNetBatch Batch;
+		Batch.Events = Events;
+		FBSNetBatch Read;
+		int32 Rejected = 0;
+		const bool bOk = BSNetEvents::DecodeBatch(BSNetEvents::EncodeBatch(Batch, Lo, Hi), Lo, Hi, Read, Rejected);
+		Out = Read.Events;
+		return bOk && Rejected == 0;
+	}
+}
+
+BS_TEST(FBSNetZoneFeedTest, "BestSlayer.Net.BossZones")
+{
+	using namespace BSNetBossFxTests;
+	FBSNetZoneFeed Feed;
+	FBSNetZoneBoard Board;
+	int32 Sent = 0;
+	float Worst = 0.f;
+	// Une charge préparée en 1 s : l'invité suit le remplissage sans qu'on lui envoie chaque tick
+	for (int32 Tick = 0; Tick <= 60; ++Tick)
+	{
+		TArray<FBSNetZone> Present;
+		Present.Add(MakeZone(1, static_cast<float>(Tick) / 60.f));
+		TArray<FBSNetEvent> Out;
+		Feed.Scan(100 + Tick, Present, Out);
+		Sent += Out.Num();
+		TArray<FBSNetEvent> Got;
+		BS_TRUE("lot lisible", Travel(Out, Got));
+		if (Tick > 0) { Board.Advance(1.f / 60.f); }
+		for (const FBSNetEvent& E : Got)
+		{
+			BS_TRUE("zone reconnue", Board.Apply(E));
+		}
+		BS_EQ("une zone montrée", Board.All().Num(), 1);
+		Worst = FMath::Max(Worst, FMath::Abs(Board.All()[0].Progress - static_cast<float>(Tick) / 60.f));
+	}
+	BS_EQ("deux envois : apparition, puis vitesse", Sent, 2);
+	BS_TRUE("remplissage fidèle", Worst < 0.12f);
+	BS_NEAR("longueur du couloir", Board.All()[0].SizeA, 12.f, 1.e-4f);
+	BS_EQ("graine du bord", Board.All()[0].Seed, 42);
+
+	// Elle suit le héros : envoyée, mais pas à chaque tick
+	Sent = 0;
+	for (int32 Tick = 0; Tick < 30; ++Tick)
+	{
+		FBSNetZone Z = MakeZone(1, 1.f);
+		Z.Center.X += 0.2 * Tick;
+		TArray<FBSNetZone> Present;
+		Present.Add(Z);
+		TArray<FBSNetEvent> Out;
+		Feed.Scan(200 + Tick, Present, Out);
+		Sent += Out.Num();
+		for (const FBSNetEvent& E : Out) { Board.Apply(E); }
+	}
+	BS_TRUE("mouvement envoyé", Sent >= 8);
+	BS_TRUE("mouvement bridé", Sent <= 11);
+	BS_TRUE("place suivie", FMath::Abs(Board.All()[0].Center.X - (3.0 + 0.2 * 29)) <= 0.61);
+
+	TArray<FBSNetEvent> Out;
+	Feed.Scan(300, TArray<FBSNetZone>(), Out);
+	BS_EQ("retrait envoyé", Out.Num(), 1);
+	BS_TRUE("retrait appliqué", Board.Apply(Out[0]));
+	BS_EQ("plus de zone", Board.All().Num(), 0);
+	BS_EQ("plus rien de connu", Feed.Num(), 0);
+
+	Board.Apply(MakeZone(4, 0.f).ToEvent());
+	Board.Forget(6);
+	BS_EQ("autre boss : gardée", Board.All().Num(), 1);
+	Board.Forget(7);
+	BS_EQ("boss parti : zones parties", Board.All().Num(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSNetBossFxGuardTest, "BestSlayer.Net.BossFxGuards")
+{
+	using namespace BSNetBossFxTests;
+	FBSNetZone Z = MakeZone(1, 0.f);
+	FBSNetZone Read;
+	Z.Shape = 9;
+	BS_FALSE("forme inconnue", FBSNetZone::FromEvent(Z.ToEvent(), Read));
+	Z = MakeZone(1, 0.f);
+	Z.SizeA = 5000.f;
+	BS_FALSE("taille folle", FBSNetZone::FromEvent(Z.ToEvent(), Read));
+	BS_FALSE("autre effet", FBSNetZone::FromEvent(FBSNetEvent(EBSNetEvent::Fx).Text(TEXT("ring")), Read));
+
+	FBSNetShock Wave;
+	Wave.Id = 3;
+	Wave.Center = FVector(1.0, 0.0, 2.0);
+	Wave.R0 = 1.f;
+	Wave.R1 = 14.f;
+	Wave.Width = 1.2f;
+	Wave.Crest = 0.6f;
+	Wave.DurationS = 1.1f;
+	Wave.AgeS = 0.05f;
+	TArray<FBSNetEvent> Events;
+	Events.Add(Wave.ToEvent());
+	TArray<FBSNetEvent> Got;
+	BS_TRUE("onde lisible", Travel(Events, Got));
+	FBSNetShock Back;
+	BS_EQ("une onde", Got.Num(), 1);
+	BS_TRUE("onde reconnue", FBSNetShock::FromEvent(Got[0], Back));
+	BS_NEAR("portée", Back.R1, 14.f, 1.e-4f);
+	BS_NEAR("durée", Back.DurationS, 1.1f, 1.e-4f);
+	BS_FALSE("en cours", Back.bEnd);
+	Wave.DurationS = 600.f;
+	BS_FALSE("durée folle", FBSNetShock::FromEvent(Wave.ToEvent(), Back));
+	FBSNetZoneBoard Board;
+	for (int32 I = 0; I < 200; ++I)
+	{
+		Board.Apply(MakeZone(I, 0.f).ToEvent());
+	}
+	BS_EQ("nombre borné", Board.All().Num(), 64);
+	BS_PASS;
+}
+
+#endif

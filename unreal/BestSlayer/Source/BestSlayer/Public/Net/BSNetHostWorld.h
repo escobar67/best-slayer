@@ -1,0 +1,209 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Match/BSMatchState.h"
+#include "Net/BSNetBossFx.h"
+#include "Net/BSNetConfig.h"
+#include "Net/BSNetHeroDriver.h"
+#include "Net/BSNetHostSession.h"
+
+class ABSBossBase;
+class ABSEnemyBase;
+class ABSMatchDirector;
+class ACharacter;
+class APlayerController;
+class UBSMatchHeroRig;
+class UBSProgressionSubsystem;
+class UWorld;
+struct FBSItemDef;
+struct FBSMatchHit;
+
+/** Ce que le monde de l'hôte demande au jeu autour de lui (cartes, menus). Rempli par UBSNetSubsystem. */
+class IBSNetHostHooks
+{
+public:
+	virtual ~IBSNetHostHooks() = default;
+	/** Ouvre l'arène de cette partie, avec le héros de l'hôte. */
+	virtual void OpenHostArena(const FBSNetSetup& Setup) = 0;
+	/** La partie est finie : le salon est de nouveau ouvert. L'hôte garde son écran de fin. */
+	virtual void HostLobbyReady() = 0;
+	/** Signal d'équipe d'un joueur, à montrer à l'hôte. */
+	virtual void ShowTeamSignal(const FBSNetSignal& Signal) = 0;
+};
+
+/**
+ * Monde de l'hôte (portage de host_world.gd et de coop_match.gd). L'hôte joue sa partie normale, avec le directeur, les
+ * ennemis et les objets du jeu ; cette classe y assoit les héros des invités, leur fait jouer leurs trames, et raconte ce
+ * qu'elle voit au réplicateur. Elle n'impose rien aux systèmes du jeu : elle s'abonne, lit et appelle leurs entrées
+ * publiques.
+ *
+ * Un tick : session.BeginTick fait jouer les invités (SubmitInput), le monde avance, Scan relève les changements, puis
+ * session.EndTick les envoie.
+ */
+class BESTSLAYER_API FBSNetHostWorld : public IBSNetHostGame
+{
+public:
+	/** Emplacement du joueur de l'hôte. */
+	static constexpr int32 LocalSlot = 1;
+
+	explicit FBSNetHostWorld(IBSNetHostHooks& InHooks);
+	virtual ~FBSNetHostWorld() override;
+
+	void Bind(FBSNetHostSession* InSession) { Session = InSession; }
+	/** S'attache à la partie de ce monde dès que son directeur l'a lancée ; faux tant qu'il faut attendre. */
+	bool Attach(UWorld& World, const FBSNetSetup& Setup);
+	/** Quitte le monde : abonnements retirés, héros des invités retirés s'il existe encore. */
+	void Detach();
+	bool IsAttached() const { return bAttached; }
+	UWorld* GetWorld() const { return World.Get(); }
+
+	/** Relève le monde avant EndTick. Faux si la partie est finie : la session l'a annoncé et le monde est quitté. */
+	bool Scan(int64 Tick);
+	/** Montre les héros des invités à la part Alpha du tick en cours. */
+	void Present(double Alpha);
+
+	// --- IBSNetHostGame ---
+	virtual void LoadArena(const FBSNetSetup& Setup) override;
+	virtual void ShowLobby() override;
+	virtual TArray<int32> HeroSlots() const override;
+	virtual FString HeroOf(int32 Slot) const override;
+	virtual TArray<FString> Mutators() const override;
+	virtual void SubmitInput(int32 Slot, const FBSNetHostInputs& Inputs) override;
+	virtual void SetAbsent(int32 Slot, bool bAbsent) override;
+	virtual bool ReliefFrame(int32 Slot, FBSNetInputFrame& Out) override { return false; }
+	virtual void LeaveMatch(int32 Slot) override;
+	virtual void ReadWorld(TArray<FBSNetHeroState>& Heroes, TArray<FBSNetEntityState>& Entities) override;
+	virtual bool ReadAck(int32 Slot, FBSNetAck& Out) override;
+	virtual FBSNetSlotState ReadSlot(int32 Slot) override;
+	virtual TArray<FBSNetMark> ReadMarks(int32 Slot) override;
+	virtual FBSNetRun ReadRun(int32 Slot) override;
+	virtual FBSNetHeroSave SaveHero(int32 Slot) override;
+	virtual TArray<FBSNetOffer> OpenOffers(int32 Slot) override;
+	virtual FString ChooseOffer(int32 Slot, int32 OfferId, int32 Index) override;
+	virtual FString Reroll(int32 Slot, int32 OfferId) override;
+	virtual void RefreshOffer(int32 Slot, int32 OfferId) override;
+	virtual FBSNetShop ReadShop(int32 Slot) override { return FBSNetShop(); }
+	// Marchand, forge et [Interagir] : le directeur ne connaît encore qu'un joueur, les invités reçoivent ce motif
+	virtual FString BuyAtMerchant(int32 Slot, int32 Index) override { return FString(TEXT("host_only")); }
+	virtual FString BuyAtForge(int32 Slot, const FString& Action) override { return FString(TEXT("host_only")); }
+	virtual void SetScreenOpen(int32 Slot, bool bForge, bool bOpen) override {}
+	virtual void PressInteract(int32 Slot) override {}
+	virtual FString SendPvp(int32 Slot, const FString& Kind, const FString& Affix) override { return FString(TEXT("unknown")); }
+	virtual void ShowSignal(const FBSNetSignal& Signal) override;
+
+	/** Carte envoyée à un invité d'après l'objet du jeu. */
+	static FBSNetCard CardOf(const FBSItemDef& Item);
+
+private:
+	/** Un joueur assis dans la partie. */
+	struct FSeat
+	{
+		int32 Slot = 0;
+		FString HeroId;
+		TWeakObjectPtr<ACharacter> Body;
+		TWeakObjectPtr<APlayerController> Holder;
+		FBSNetHeroDriver Driver;
+		/** Dernière trame jouée : elle se répète, sans ses appuis, quand la suivante manque. */
+		FBSNetInputFrame Last;
+		bool bAbsent = false;
+		bool bDown = false;
+		float SeenHealth = -1.f;
+		FVector HurtFrom = FVector::ZeroVector;
+		int32 Kills = 0;
+		int32 Damage = 0;
+		int32 Returns = 0;
+		TArray<int32> KnownOffers;
+		FDelegateHandle HitHandle;
+		FDelegateHandle FantassinHandle;
+		FDelegateHandle HurtHandle;
+		// Gestes de l'hôte, reconnus à leurs effets
+		float SeenAttackAge = 1000.f;
+		float SeenSkillCd = 0.f;
+		float SeenUlt = 0.f;
+		bool bSeenDash = false;
+		bool bSeenAir = false;
+	};
+	struct FFoe
+	{
+		int32 Id = 0;
+		TWeakObjectPtr<ABSEnemyBase> Enemy;
+		int32 LastHitter = 0;
+		bool bDead = false;
+	};
+	struct FBoss
+	{
+		int32 Id = 0;
+		TWeakObjectPtr<ABSBossBase> Actor;
+		int32 LastHitter = 0;
+		int32 State = -1;
+		FName Attack;
+		int64 StateTick = 0;
+		float WindupS = 0.f;
+		bool bDead = false;
+	};
+	/** Objet du monde qui n'est ni un ennemi ni un boss. */
+	struct FThing
+	{
+		int32 Id = 0;
+		TWeakObjectPtr<AActor> Actor;
+		EBSNetEvent Type = EBSNetEvent::None;
+		int64 BornTick = 0;
+		bool bReflected = false;
+	};
+	struct FTomb
+	{
+		int32 Slot = 0;
+		int32 Id = 0;
+		int32 ShownStep = -1;
+	};
+
+	FSeat* FindSeat(int32 Slot);
+	const FSeat* FindSeat(int32 Slot) const;
+	UBSProgressionSubsystem* Progress() const;
+	bool SeatGuest(UWorld& InWorld, const FBSNetPlayer& Player);
+	void Subscribe(FSeat& Seat);
+	void Unsubscribe(FSeat& Seat);
+	void HandleSpawned(AActor* Actor);
+	void NoteHit(int32 Slot, AActor* Struck, int32 Amount, bool bCrit, bool bArea, const FString& DamageType);
+	void HandleItem(int32 Slot, const FBSItemDef& Item);
+
+	void ScanNewActors(int64 Tick);
+	void ScanFoes();
+	void ScanBosses(int64 Tick);
+	void ScanThings(int64 Tick);
+	void ScanHeroes(int64 Tick);
+	void ScanHostGestures(FSeat& Seat);
+	/** À terre, relevés, revenus : mêmes règles coop que le jeu (FBSMatchState), pour les invités. */
+	void StepRescue();
+	void ReturnGuest(FSeat& Seat, const FVector& FeetCm, float ProtectionS, float HealthRatio);
+	void ScanOffers();
+	void PublishMatch(int64 Tick);
+	/** Événement de création d'un objet ; faux s'il ne se réplique pas, ou pas encore (bLater). */
+	bool Describe(const FThing& Thing, int64 Tick, FBSNetEvent& Out, bool& bLater) const;
+	void MoveProp(const FThing& Thing);
+	FVector SafeFeet(int32 Slot) const;
+	void EndMatch(bool bWon, const FString& Reason);
+
+	IBSNetHostHooks& Hooks;
+	FBSNetHostSession* Session = nullptr;
+	TWeakObjectPtr<UWorld> World;
+	TWeakObjectPtr<ABSMatchDirector> Director;
+	FBSNetSetup Setup;
+	bool bAttached = false;
+	TArray<TUniquePtr<FSeat>> Seats;
+	TArray<FFoe> Foes;
+	TArray<FBoss> Bosses;
+	TArray<FThing> Things;
+	TArray<FTomb> Tombs;
+	/** Acteurs apparus depuis le dernier relevé : décrits une fois leur mise en place finie. */
+	TArray<TWeakObjectPtr<AActor>> Arrivals;
+	FDelegateHandle SpawnHandle;
+	FDelegateHandle ItemHandle;
+	FBSNetZoneFeed Zones;
+	TArray<int32> ShownWaves;
+	/** Règles coop des chutes ; ne décide jamais de la phase de la partie, qui reste au directeur. */
+	FBSMatchState Rescue;
+	/** Dernière offre de boss du joueur 1 déjà donnée aux invités. */
+	int32 SeenBossOffer = 0;
+	double SeenToastAt = -1.0;
+};

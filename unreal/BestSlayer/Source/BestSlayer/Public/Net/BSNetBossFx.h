@@ -1,0 +1,96 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Net/BSNetEvents.h"
+
+/** Zone de danger d'un boss telle qu'elle voyage : mètres et repère du protocole. */
+struct BESTSLAYER_API FBSNetZone
+{
+	/** Forme d'une zone retirée. */
+	static constexpr int32 Removed = -1;
+	/** Dernière forme connue (EBSBossZoneShape : disque, couloir, anneau). */
+	static constexpr int32 LastShape = 2;
+
+	/** Identifiant réseau du boss, puis identifiant de la zone chez lui. */
+	int32 Boss = 0;
+	int32 Id = 0;
+	int32 Shape = 0;
+	int32 Seed = 0;
+	FVector Center = FVector::ZeroVector;
+	FVector Dir = FVector(0.0, 0.0, -1.0);
+	float SizeA = 0.f;
+	float SizeB = 0.f;
+	FLinearColor Color = FLinearColor(1.f, 0.f, 0.f, 1.f);
+	FString Attack;
+	/** Remplissage (0 à 1) et sa vitesse (par seconde) : l'invité le fait avancer seul entre deux envois. */
+	float Progress = 0.f;
+	float Rate = 0.f;
+
+	FBSNetEvent ToEvent() const;
+	/** Faux si l'événement n'est pas une zone de boss bien formée. */
+	static bool FromEvent(const FBSNetEvent& Event, FBSNetZone& Out);
+};
+
+/** Onde de choc d'un boss : l'invité la rejoue avec le même effet. Mètres et repère du protocole. */
+struct BESTSLAYER_API FBSNetShock
+{
+	int32 Id = 0;
+	FVector Center = FVector::ZeroVector;
+	float R0 = 0.f;
+	float R1 = 0.f;
+	float Width = 0.f;
+	float Crest = 0.f;
+	float DurationS = 0.f;
+	float AgeS = 0.f;
+	/** L'onde s'arrête avant l'heure (boss vaincu). */
+	bool bEnd = false;
+
+	FBSNetEvent ToEvent() const;
+	static bool FromEvent(const FBSNetEvent& Event, FBSNetShock& Out);
+};
+
+/**
+ * Hôte : compare les zones présentes à ce que les invités savent déjà et n'envoie que ce qui change. Une zone part à son
+ * apparition, une fois quand sa vitesse de remplissage est connue, puis seulement si elle bouge ou s'écarte de la prévision.
+ */
+class BESTSLAYER_API FBSNetZoneFeed
+{
+public:
+	/** Écart toléré (m, part de remplissage), ticks pour mesurer la vitesse, et ticks au moins entre deux envois d'une zone. */
+	static constexpr double MoveM = 0.1;
+	static constexpr float ProgressSlack = 0.08f;
+	static constexpr int64 RateTicks = 6;
+	static constexpr int64 SendEvery = 3;
+
+	/** Zones présentes à ce tick ; ajoute à Out les événements à envoyer. */
+	void Scan(int64 Tick, const TArray<FBSNetZone>& Present, TArray<FBSNetEvent>& Out);
+	void Reset() { Known.Reset(); }
+	int32 Num() const { return Known.Num(); }
+
+private:
+	struct FKnown
+	{
+		FBSNetZone Sent;
+		int64 SentTick = 0;
+		int64 FirstTick = 0;
+		float FirstProgress = 0.f;
+		bool bRated = false;
+	};
+	TArray<FKnown> Known;
+};
+
+/** Invité : zones de danger à montrer, remplies au rythme annoncé. */
+class BESTSLAYER_API FBSNetZoneBoard
+{
+public:
+	/** Vrai si l'événement était une zone (ajoutée, changée ou retirée). */
+	bool Apply(const FBSNetEvent& Event);
+	void Advance(float DeltaSeconds);
+	/** Le boss a disparu : ses zones aussi. */
+	void Forget(int32 Boss);
+	void Reset() { Zones.Reset(); }
+	const TArray<FBSNetZone>& All() const { return Zones; }
+
+private:
+	TArray<FBSNetZone> Zones;
+};
