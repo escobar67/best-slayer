@@ -31,7 +31,8 @@ bool FBSNetForeseen::IsGesture(const FString& Tag)
 {
 	static const TCHAR* const Tags[] = { TEXT("combo"), TEXT("finisher"), TEXT("moulinet"), TEXT("dash_attack"), TEXT("plunge"),
 		TEXT("estoc_charge"), TEXT("lame_montante"), TEXT("estoc_devorant"), TEXT("couronne"), TEXT("elan"), TEXT("poussee"),
-		TEXT("breche_belier"), TEXT("belier_blinde"), TEXT("faille_ligne"), TEXT("remparts"), TEXT("remparts_charges") };
+		TEXT("breche_belier"), TEXT("belier_blinde"), TEXT("faille_ligne"), TEXT("remparts"), TEXT("remparts_charges"),
+		TEXT("eventail"), TEXT("aller"), TEXT("retour"), TEXT("retour_marque") };
 	for (const TCHAR* const Each : Tags)
 	{
 		if (Tag == FString(Each))

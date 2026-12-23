@@ -383,6 +383,12 @@ void FBSNetHostWorld::Detach(bool bKeepAllies)
 				Rig->SetMove(FVector::ZeroVector);
 				Rig->SetAttackHeld(false);
 				S->Driver.Release();
+				// Sans contrôleur, son mouvement continue seul : pris en plein saut, il retombe
+				if (S->Holder.IsValid())
+				{
+					S->Holder->UnPossess();
+					S->Holder->Destroy();
+				}
 				continue;
 			}
 			S->Driver.Release();

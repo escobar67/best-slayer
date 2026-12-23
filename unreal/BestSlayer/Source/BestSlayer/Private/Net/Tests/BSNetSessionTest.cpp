@@ -379,6 +379,24 @@ BS_TEST(FBSNetLaunchDroppedTest, "BestSlayer.Net.LaunchDropped")
 	BS_PASS;
 }
 
+/** Le dernier invité, prêt, s'en va pendant que l'hôte charge son arène : pas de partie seul. */
+BS_TEST(FBSNetLaunchDroppedLateTest, "BestSlayer.Net.LaunchDroppedLate")
+{
+	BSNetTestKit::FTable T;
+	BS_TRUE("salon", T.Gather(1));
+	T.bHostLoads = false;
+	T.Host.Session.Start(9);
+	BS_TRUE("arène de l'hôte en route", T.Until([&T]() { return T.Host.Game.Loads == 1; }, 5.0));
+	T.Host.Session.TakeNotices();
+	T.A.Session.Leave();
+	T.Run(1.0);
+	BS_TRUE("l'hôte charge encore", T.Host.Session.GetState() == EBSNetState::Loading);
+	T.Host.Session.ArenaReady(0);
+	BS_TRUE("salon rouvert", T.Host.Session.GetState() == EBSNetState::Hosting);
+	BS_TRUE("dit à l'hôte", BSNetTestKit::HasNotice(T.Host.Session.TakeNotices(), FBSNetNotice::EKind::LaunchDropped, TEXT("")));
+	BS_PASS;
+}
+
 BS_TEST(FBSNetPvpSessionTest, "BestSlayer.Net.PvpSession")
 {
 	BSNetTestKit::FTable T;

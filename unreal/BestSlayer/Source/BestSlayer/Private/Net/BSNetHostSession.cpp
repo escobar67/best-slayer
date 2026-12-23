@@ -281,11 +281,8 @@ void FBSNetHostSession::CheckAllReady()
 	{
 		return;
 	}
-	if (Slots.Guests().Num() == 0 && Setup.Players.Num() > 1 && !Setup.Options.IsPvp())
+	if (DropLaunch())
 	{
-		// Tous partis pendant leur chargement : le salon rouvre, l'hôte ne part pas seul sans l'avoir voulu
-		Note(FBSNetNotice::EKind::LaunchDropped);
-		BackToLobby();
 		return;
 	}
 	for (const int32 Slot : Slots.Guests())
@@ -299,6 +296,18 @@ void FBSNetHostSession::CheckAllReady()
 	bLaunched = true;
 	DropGhosts();
 	Game.LoadArena(Setup);
+}
+
+bool FBSNetHostSession::DropLaunch()
+{
+	if (Slots.Guests().Num() > 0 || Setup.Players.Num() <= 1 || Setup.Options.IsPvp())
+	{
+		return false;
+	}
+	// Tous partis avant le départ : le salon rouvre, l'hôte ne part pas seul sans l'avoir voulu
+	Note(FBSNetNotice::EKind::LaunchDropped);
+	BackToLobby();
+	return true;
 }
 
 TArray<int32> FBSNetHostSession::DropGhosts()
@@ -514,7 +523,7 @@ void FBSNetHostSession::FinishCold(int32 Slot)
 
 void FBSNetHostSession::ArenaReady(int64 Tick)
 {
-	if (State != EBSNetState::Loading || !bLaunched)
+	if (State != EBSNetState::Loading || !bLaunched || DropLaunch())
 	{
 		return;
 	}

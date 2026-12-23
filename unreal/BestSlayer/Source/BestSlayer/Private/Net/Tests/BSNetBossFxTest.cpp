@@ -344,7 +344,7 @@ BS_TEST(FBSNetForeseenTest, "BestSlayer.Net.Foreseen")
 		for (int32 I = 0; I < 200; ++I) { Book.Note(1, Combo); }
 	}
 	BS_EQ("borné", Book.Num(), FBSNetForeseen::Max);
-	BS_TRUE("geste", FBSNetForeseen::IsGesture(FString(TEXT("dash_attack"))));
+	for (const TCHAR* Tag : { TEXT("dash_attack"), TEXT("eventail"), TEXT("retour_marque") }) { BS_TRUE("geste", FBSNetForeseen::IsGesture(FString(Tag))); }
 	BS_FALSE("écho", FBSNetForeseen::IsGesture(FString(TEXT("echo"))));
 	// Chaque geste deviné garde un nom que le réseau sait redire
 	for (const TCHAR* Tag : { TEXT("breche_belier"), TEXT("faille_ligne"), TEXT("remparts_charges"), TEXT("couronne"), TEXT("poussee"), TEXT("elan") })

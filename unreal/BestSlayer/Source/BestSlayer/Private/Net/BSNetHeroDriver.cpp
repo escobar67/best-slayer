@@ -10,6 +10,7 @@
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Match/BSMatchHeroRig.h"
+#include "Net/BSNetForeseen.h"
 #include "Net/BSNetSpace.h"
 
 namespace BSNetDriverImpl
@@ -24,7 +25,8 @@ namespace BSNetDriverImpl
 	constexpr double FloorProbeCm = 6.0;
 	/** Écart de PV (points) sous lequel l'arrondi du réseau suffit à l'expliquer. */
 	constexpr float HealthSlack = 0.5f;
-	constexpr float GaugeSlack = 0.02f;
+	constexpr float GaugeSlack = 0.001f;
+	constexpr float GaugeNeverFull = 1000.f;
 	constexpr int32 GaugeHoldTicks = 45;
 	const TCHAR* const MotionSource = TEXT("net");
 	const TCHAR* const HealthSource = TEXT("net_hp");
@@ -264,7 +266,17 @@ void FBSNetHeroDriver::Play(const FBSNetInputFrame& Frame, FBSNetPredictedStep* 
 	Spot.Before = Body->GetActorLocation();
 	const FVector FeetBefore = FeetCm();
 	// Même ordre que dans l'image : le kit décide de la vitesse, le mouvement la joue
+	FBSUltimateGauge* Ult = FBSNetForeseen::IsGuessing() ? Gauge() : nullptr;
+	const float ChargeBefore = Ult ? Ult->Charge : 0.f;
+	const float ChargeMax = Ult ? Ult->MaxCharge : 0.f;
+	const bool bCharging = Ult && !Ult->IsFull();
+	if (bCharging) { Ult->MaxCharge = ChargeMax * BSNetDriverImpl::GaugeNeverFull; } // seul l'hôte la remplit : pas de faux « prêt »
 	Kit->TickComponent(BSNetDriverImpl::TickS, LEVELTICK_All, nullptr);
+	if (bCharging)
+	{
+		Ult->MaxCharge = ChargeMax;
+		Ult->SetCharge(FMath::Min(Ult->Charge, ChargeBefore));
+	}
 	const FVector FeetKit = FeetCm();
 	FVector Wanted = Cmc->Velocity;
 	const bool bFalling = !Cmc->IsMovingOnGround();
@@ -478,13 +490,13 @@ void FBSNetHeroDriver::FollowHost(const FBSNetHeroState& State, bool bLocal)
 		}
 	}
 	FollowHealth(bHostDead ? 0.f : FMath::Max(State.Hp, 0.01f));
-	if (FBSUltimateGauge* G = Gauge(); G && GaugeHold <= 0 && FMath::Abs(G->Ratio() - State.Ult) > BSNetDriverImpl::GaugeSlack)
+	if (FBSUltimateGauge* G = Gauge(); G && GaugeHold <= 0)
 	{
-		G->SetCharge(State.Ult * G->MaxCharge);
-	}
-	else if (G && State.Ult >= 1.f && GaugeHold <= 0 && !G->IsFull())
-	{
-		G->SetCharge(G->MaxCharge);
+		if (State.Ult >= 1.f)
+		{
+			if (!G->IsFull()) { G->Add(G->MaxCharge); } // Add et non SetCharge : le kit annonce « ultime prêt »
+		}
+		else if (FMath::Abs(G->Ratio() - State.Ult) > BSNetDriverImpl::GaugeSlack) { G->SetCharge(State.Ult * G->MaxCharge); }
 	}
 	if (!bLocal)
 	{

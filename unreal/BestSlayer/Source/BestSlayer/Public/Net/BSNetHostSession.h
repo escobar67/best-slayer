@@ -234,6 +234,8 @@ private:
 	void ResumeGuest(int32 Slot, bool bCold);
 	/** Retire de Setup les joueurs dont la place n'est plus tenue, et les nomme. */
 	TArray<int32> DropGhosts();
+	/** Plus un invité alors que la partie en attendait : retour au salon ; vrai si le départ est annulé. */
+	bool DropLaunch();
 	/** En partie : place rendue tout de suite, héros retiré. */
 	void ReleaseSeat(int32 Slot, const TCHAR* Code);
 	void BeginCold(int32 Slot);

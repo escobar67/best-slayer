@@ -64,6 +64,10 @@ FString BSMenuOnline::NoticeText(const FBSMenuTexts& Texts, const FBSMenuOnlineN
 	{
 		return FString(TEXT("Pas de réponse. Réessaie."));
 	}
+	if (Notice.Key == FString(TEXT("notice.launch_dropped")) && !Texts.Has(TEXT("net.notice.launch_dropped")))
+	{
+		return FString(TEXT("Tous les invités sont partis : départ annulé."));
+	}
 	const FString Net = FString(TEXT("net."));
 	FString Key = Net + Notice.Key;
 	TArray<FBSMenuOnlineArg> Args = Notice.Args;

@@ -445,6 +445,7 @@ void UBSNetSubsystem::TakeNotices()
 			const FString Key = BSNetPlay::TextKey(Notice.Code, bRefused);
 			Tell(GetTexts().Has(Key) ? Key : FString(TEXT("net.notice.refused")), {Mine, Theirs});
 		}
+		if (Notice.Kind == FBSNetNotice::EKind::LaunchDropped) { Tell(TEXT("net.notice.launch_dropped")); } // lu dans le salon rouvert
 		UE_LOG(LogBestSlayer, Log, TEXT("Réseau : avis %d, joueur %d, « %s »"), static_cast<int32>(Notice.Kind), Notice.Slot, *Notice.Code);
 		if (UBSNetOverlayWidget* Shown = Overlay.Get()) { Shown->Say(Said, Notice.Slot); }
 	}
@@ -463,14 +464,16 @@ FString UBSNetSubsystem::Phrase(const FBSNetNotice& Notice)
 {
 	using EKind = FBSNetNotice::EKind;
 	const FString Who = NameOf(Notice.Slot);
+	// Clés à ajouter à fr.po et en.po ; d'ici là, la phrase écrite ici
+	const auto Say = [this](const TCHAR* Key, const TCHAR* Text) { return GetTexts().Has(Key) ? GetTexts().Get(Key) : FString(Text); };
 	switch (Notice.Kind)
 	{
-	case EKind::PlayerJoined: return Who + TEXT(" rejoint le salon");
-	case EKind::PlayerBack: return Who + TEXT(" est de retour");
+	case EKind::PlayerJoined: return Who + Say(TEXT("net.say.joined"), TEXT(" rejoint le salon"));
+	case EKind::PlayerBack: return Who + Say(TEXT("net.say.back"), TEXT(" est de retour"));
 	case EKind::PlayerCut: return Who + TEXT(" · ") + GetTexts().Get(TEXT("hud.ally.absent"));
-	case EKind::PlayerLeft: return Who + TEXT(" quitte la partie");
-	case EKind::Resumed: return FString(TEXT("Connexion rétablie"));
-	case EKind::LaunchDropped: return FString(TEXT("Plus aucun invité : départ annulé"));
+	case EKind::PlayerLeft: return Who + Say(TEXT("net.say.left"), TEXT(" quitte la partie"));
+	case EKind::Resumed: return Say(TEXT("net.say.resumed"), TEXT("Connexion rétablie"));
+	case EKind::LaunchDropped: return FString(); // dit par le salon
 	case EKind::Refused:
 	case EKind::Closed:
 	{
@@ -698,7 +701,7 @@ void UBSNetSubsystem::HandleWorldCleanup(UWorld* World, bool bSessionEnded, bool
 			// Parti jouer autre chose pendant que l'équipe charge : elle repart sans lui, et l'arène ne l'arrache pas à son choix
 			if (!bOurs) { Leave(); }
 		}
-		else if (!IsOnlineMatch())
+		else
 		{
 			// Le joueur quitte l'accueil pour autre chose (tutoriel, partie reprise) : le groupe ne l'emporte plus par surprise
 			bStartDue = false;
@@ -742,6 +745,12 @@ void UBSNetSubsystem::HandlePreTick(UWorld* World, ELevelTick TickType, float De
 		HostTick = 0;
 		Clock.Reset();
 		HostSession->ArenaReady(HostTick);
+		if (HostSession->GetState() != EBSNetState::Running)
+		{
+			// Le dernier invité est parti pendant que cette arène se chargeait : retour au salon, avec la raison
+			HostWorld->Detach();
+			bHomeDue = true;
+		}
 		return;
 	}
 	if (HostWorld->GetWorld() != World || HostSession->GetState() != EBSNetState::Running) { return; }
@@ -867,6 +876,20 @@ bool UBSNetSubsystem::HandleMenuLaunch(const FBSMenuLaunch& Choice)
 	DueSeed = static_cast<int32>(Choice.Seed & 0x7FFFFFFF);
 	bStartDue = true;
 	StartWhenReady();
+	if (bStartDue)
+	{
+		// Le salon s'ouvre et dit qui manque ; toucher à un réglage, ou « online.start » avec 0, annule l'attente
+		const FBSNetLobby& Table = HostSession->GetLobby();
+		int32 Ready = 0;
+		for (const FBSNetPlayer& P : Table.Players) { Ready += P.bReady || P.Slot == FBSNetSlots::HostSlot ? 1 : 0; }
+		FBSMenuOnlineArg Have;
+		Have.Name = TEXT("ready");
+		Have.Value = FString::FromInt(Ready);
+		FBSMenuOnlineArg Of;
+		Of.Name = TEXT("count");
+		Of.Value = FString::FromInt(Table.Players.Num());
+		Tell(TEXT("net.lobby.wait_ready"), {Have, Of});
+	}
 	return true;
 }
 
@@ -889,12 +912,13 @@ void UBSNetSubsystem::HandleOnlineRequest(const FString& Id, const FString& Arg)
 		const FString Now = UBSMenuSubsystem::GetLaunch().Hero;
 		return Now.IsEmpty() ? BSMenuDataLoader::LoadProfile().Last.Hero : Now;
 	};
+	bStartDue = false; // tout geste au salon reprend la main : la partie ne part plus d'elle-même
 	if (Is(TEXT("host"))) { Host(0, LastHero()); }
 	else if (Is(TEXT("join"))) { Join(Arg, LastHero()); }
 	else if (Is(TEXT("leave")) || Is(TEXT("give_up"))) { Leave(); } // en partie, l'écran de fin garde le bilan
 	else if (Is(TEXT("hero"))) { ChooseHero(Arg); }
 	else if (Is(TEXT("ready"))) { SetReady(Arg == TEXT("1")); }
-	else if (Is(TEXT("start"))) { StartMatch(); }
+	else if (Is(TEXT("start"))) { if (!(Arg == TEXT("0"))) { StartMatch(); } }
 	else if (Is(TEXT("name"))) // avant host ou join ; l'hôte peut aussi le changer dans son salon
 	{
 		MyName = BSNetName::Clean(Arg);
