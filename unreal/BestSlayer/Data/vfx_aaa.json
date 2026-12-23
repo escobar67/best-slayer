@@ -1,0 +1,76 @@
+{
+	"_doc": "Effets AAA (module Vfx/, ABSAaaWorld) : ce que Godot gardait en constantes de code (src/vfx/aaa, laser_beam_fx.gd, weapon_aura.gd, screen_punch.gd). Tailles en m, durées en s, couleurs sRGB. Les réglages des planches, des coups, de l'occlusion et du laser restent dans assets/data.",
+	"flip": {
+		"_doc": "gain = brillance d'une planche additive (énergie 1) ; mix_glow = part propre de lumière d'une fumée ; skip = planches en anneau, remplacées par une onde d'air (règle « ni cercle ni anneau au sol »).",
+		"gain": 1.5,
+		"mix_glow": 0.12,
+		"skip": ["shockwave"],
+		"zone_skip": ["lightning_ring"],
+		"underglow": "#FF7A24",
+		"_effects": "Planches propres à Unreal, mêmes champs que feedback.json > flipbooks.effects ; un nom déjà pris par Godot le remplace. Les coups perdent spark_burst et la mort perd death_burst (bâtonnets et carrés visibles de près) : leurs éclats viennent de BSAaaRecipes::Struck et Death, selon la matière.",
+		"effects": {
+			"hit_light": [{"sheet": "impact_star", "life_s": 0.11, "size": [0.7, 0.8], "energy": 1.7, "flash": true, "erode": [0.0, 0.5]}],
+			"hit_heavy": [{"sheet": "impact_star", "life_s": 0.17, "size": [1.35, 1.5], "energy": 2.1, "flash": true, "erode": [0.0, 0.5]}],
+			"hit_area": [{"sheet": "impact_star", "life_s": 0.12, "size": [0.8, 0.9], "energy": 1.5, "flash": true, "erode": [0.0, 0.5]}],
+			"hit_crit": [{"sheet": "impact_star", "life_s": 0.2, "size": [1.5, 1.6], "energy": 2.2, "white": 0.35, "flash": true, "erode": [0.0, 0.5]}],
+			"hit_finisher": [{"sheet": "shockwave", "life_s": 0.36, "size": [2.8, 3.0], "up": -0.8, "energy": 1.6}, {"sheet": "impact_star", "life_s": 0.22, "size": [1.9, 2.1], "energy": 2.2, "flash": true, "erode": [0.0, 0.5]}, {"sheet": "ember_cluster", "life_s": 0.6, "size": [1.1, 1.2], "energy": 1.5, "rot": false}],
+			"death": [{"sheet": "impact_star", "life_s": 0.16, "size": [1.4, 1.5], "energy": 1.5, "flash": true, "erode": [0.0, 0.5]}, {"sheet": "dust_burst", "life_s": 0.7, "size": [2.2, 2.5], "up": -0.7, "color": "#5E5952", "alpha": 0.5, "rot": false}],
+			"hero_dust": [{"sheet": "dust_burst", "life_s": 0.75, "size": [2.6, 2.9], "up": 0.25, "color": "#6A625A", "alpha": 0.6, "grow": [0.5, 1.3], "rot": false}, {"sheet": "dust_kick", "count": 3, "life_s": 0.6, "size": [0.9, 1.2], "up": 0.3, "speed": [0.6, 1.6], "spread": 80, "radius": 0.5, "color": "#8E887E", "alpha": 0.6, "rot": false}],
+			"hero_rift": [{"sheet": "energy_wisp", "count": 9, "life_s": 0.8, "size": [0.5, 0.8], "speed": [0.8, 2.2], "spread": 40, "radius": 0.6, "gravity": 0.6, "energy": 1.6}, {"sheet": "smoke_puff", "count": 3, "life_s": 1.0, "size": [1.0, 1.4], "up": -0.6, "speed": [0.4, 1.0], "spread": 80, "radius": 0.5, "color": "#2E2A33", "alpha": 0.6, "grow": [0.6, 1.4]}],
+			"hero_rise": [{"sheet": "energy_wisp", "count": 7, "life_s": 0.9, "size": [0.4, 0.65], "up": -0.6, "speed": [1.0, 2.4], "spread": 18, "radius": 0.45, "gravity": 0.8, "energy": 1.5}, {"sheet": "ember_cluster", "life_s": 0.9, "size": [1.3, 1.4], "energy": 1.4, "rot": false}]
+		}
+	},
+	"shock": {
+		"_doc": "Onde d'air (fx_shock.gd, fx_shock.gdshader) : front 1 − (1 − t)^front_pow, anneau de largeur width (part du rayon), décalage d'image max (part de l'écran), voile de poussière.",
+		"front_pow": 2.2,
+		"width": 0.16,
+		"distortion": 0.03,
+		"dust_mix": 0.08,
+		"life": 0.45,
+		"max": 8,
+		"boss": {"radius_mult": 1.0, "life": 0.35, "strength": 1.2},
+		"petard": {"radius_mult": 1.3, "life": 0.4, "strength": 1.0},
+		"fantassin_finisher": {"radius": 3.2, "life": 0.42, "strength": 1.0},
+		"fantassin_plunge": {"radius_mult": 1.6, "life": 0.45, "strength": 1.2},
+		"fantassin_moulinet": {"radius_mult": 1.25, "life": 0.4, "strength": 1.0},
+		"hero_slam": {"radius": 3.4, "life": 0.5, "strength": 1.1},
+		"severe_eruption": {"radius_mult": 1.3, "life": 0.5, "strength": 1.2},
+		"severe_split": {"radius": 1.8, "life": 0.36, "strength": 0.7},
+		"severe_cast": {"radius": 2.0, "life": 0.35, "strength": 0.6},
+		"severe_fan": {"radius": 3.5, "life": 0.5, "strength": 1.3},
+		"breche_wave": {"radius_mult": 1.1, "life": 0.4, "strength": 1.1},
+		"breche_hit": {"radius": 1.6, "life": 0.3, "strength": 0.7},
+		"demain_dive": {"radius_mult": 1.0, "life": 0.32, "strength": 0.65},
+		"demain_finisher": {"radius": 1.8, "life": 0.3, "strength": 0.7},
+		"demain_echo": {"radius_mult": 1.0, "life": 0.32, "strength": 0.7},
+		"flip_ring": {"radius_mult": 0.5, "life": 0.36, "strength": 0.6}
+	},
+	"aura": {
+		"_doc": "Aura d'arme (weapon_aura.gd) ; elle ne monte presque pas pendant les coups (feedback.json > hero_light).",
+		"energy": 1.6,
+		"pulse_s": 0.3,
+		"fantassin": {"color": "#299EFF", "core": "#DBFAFF", "width": 0.012, "intensity": 0.8, "speed": 2.2, "density": 9.0, "swell": 0.2, "glint": 1.6, "glint_from": 0.32, "glint_to": 1.17, "glint_speed": 0.55, "glint_width": 0.07, "mask_from": 0.14, "mask_to": 0.34},
+		"breche": {"color": "#9442FF", "core": "#EDCCFF", "width": 0.012, "intensity": 0.3, "speed": 0.7, "density": 4.5, "swell": 0.3},
+		"severe": {"color": "#FF6B1F", "core": "#FFDB8C", "width": 0.012, "intensity": 1.15, "speed": 1.4, "density": 14.0, "swell": 0.35, "glint": 1.8, "glint_from": -0.28, "glint_to": 0.28, "glint_speed": 0.85, "glint_width": 0.06},
+		"_blade": "Lame du Fantassin dans l'os de sa main (chr_fantassin_tripo.tscn, axes glTF x, z, y) : origine et sens, longueur et rayon du masque.",
+		"blade": {"bone": "mixamorig_RightHand", "origin": [-0.009, -0.0136, 0.1112], "axis": [0.6717, 0.1554, 0.7243], "length": 1.2, "radius": 0.16}
+	},
+	"heat_stars": {
+		"_doc": "Étoiles d'un ennemi sonné : hauteur au-dessus de la capsule.",
+		"above_m": 0.25,
+		"energy": 1.3
+	},
+	"pickup": {
+		"_doc": "Objet ramassé (item_pickup_fx.gd) : colonne, braises et lumière ; l'anneau au sol de Godot n'est pas repris.",
+		"embers": 14,
+		"light_energy": 2.4,
+		"light_range": 3.5,
+		"pillar_width": 0.34
+	},
+	"xray": {
+		"_doc": "Contour et silhouette du héros : masque de profondeur propre (CustomDepth). bias_m = marge avant de se dire caché.",
+		"stencil": 201,
+		"bias_m": 0.12,
+		"energy": 1.0
+	}
+}

@@ -9,6 +9,7 @@
 #include "BSEnemySpecialsGolden.h"
 #include "BSEnemyTestData.h"
 #include "Combat/BSCombatMath.h"
+#include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemyRules.h"
 #include "Enemies/BSEnemySpecialBrains.h"
 
@@ -412,6 +413,192 @@ BS_TEST(FBSFlyerBodyClipTest, "BestSlayer.Enemies.Specials.FlyerLiesOnTheGround"
 	BS_TRUE("il remonte", Is(S::Climb, true, false, false, TEXT("climb")) && Is(S::Climb, false, true, false, TEXT("")) && Body.bHold);
 	BS_TRUE("puis rend la main en vol", Is(S::Orbit, false, false, false, TEXT("idle")) && !Body.bHold);
 	BS_TRUE("une seule fois", Is(S::Orbit, false, false, false, TEXT("")));
+	BS_PASS;
+}
+
+BS_TEST(FBSFissureurCorpseTest, "BestSlayer.Enemies.Specials.BurrowerDiesAboveGround")
+{
+	FBSFissureurBody Body;
+	Body.Enter();
+	Body.Step(EBSEnemyPhase::Windup, 0.4f, 0.8f, 0.45f);
+	BS_NEAR("à mi-préparation, il est à moitié enfoui", Body.Depth, 0.5, 1e-4);
+	Body.Enter();
+	Body.StepCorpse(0.f);
+	BS_NEAR("tué là, il ne bouge pas pendant l'arrêt sur image", Body.Depth, 0.5, 1e-4);
+	for (int32 I = 0; I < 6; ++I) { Body.StepCorpse(BSEnemySpecialsTest::Dt); }
+	BS_NEAR("un dixième de seconde plus tard, il est posé au sol", Body.Depth, 0.0, 1e-4);
+	Body.Step(EBSEnemyPhase::Active, 0.1f, 0.8f, 0.45f);
+	Body.Enter();
+	Body.Step(EBSEnemyPhase::Recover, 0.225f, 0.8f, 0.45f);
+	BS_NEAR("vivant, il ressort au rythme de la fiche", Body.Depth, 0.5, 1e-4);
+	BS_PASS;
+}
+
+BS_TEST(FBSReflectedOrbTypeTest, "BestSlayer.Enemies.Rules.ReflectedOrbIgnoresPhysicalResist")
+{
+	// Orbe « faille » du Tireur renvoyé (ABSEnemyProjectile::ReflectedHit donne ce type) : ni armure, ni résistance physique du Tank
+	auto Hit = [](const TCHAR* Type, const TCHAR* Key)
+	{
+		return BSCombatMath::ResolveDamage(100.f, 1.f, false, 2.f, BSEnemyTestData::Number(Type, Key, 0.f), BSEnemyTestData::Number(Type, TEXT("armor"), 0.f), false);
+	};
+	BS_EQ("Tank : dégâts entiers", Hit(TEXT("tank"), TEXT("resist.faille")), 100);
+	BS_EQ("Soigneur : 20 % de plus", Hit(TEXT("soigneur"), TEXT("resist.faille")), 120);
+	BS_PASS;
+}
+
+BS_TEST(FBSFloorPatchTest, "BestSlayer.Enemies.Fx.OmensFollowTheGround")
+{
+	int32 Probes = 0;
+	// Rampe de 20 % vers +X, estrade de 60 cm au-delà de Y = 100, vide au-delà de X = 200
+	const FBSFloorPatch::FProbe Probe = [&Probes](const FVector& P, float& OutZ)
+	{
+		++Probes;
+		OutZ = P.Y > 100.0 ? 60.f : static_cast<float>(P.X) * 0.2f;
+		return P.X <= 200.0;
+	};
+	FBSFloorPatch Floor;
+	BS_NEAR("fermé : la hauteur du point", Floor.Z(FVector(5, 5, 7)), 7.0, 1e-4);
+	Floor.Open(FVector::ZeroVector, 270.f, Probe);
+	BS_NEAR("rampe suivie", Floor.Z(FVector(90, -60, 0)), 18.0, 0.01);
+	BS_NEAR("posé trois centimètres au-dessus", Floor.On(FVector(-50, 0, 0), 3.f).Z, -7.0, 0.01);
+	BS_NEAR("estrade", Floor.Z(FVector(0, 170, 0)), 60.0, 0.01);
+	bool bBuried = false;
+	for (int32 Y = -200; Y <= 200; Y += 5) { bBuried |= Floor.Z(FVector(0, Y, 0)) < (Y > 100 ? 59.9f : -0.1f); }
+	BS_FALSE("jamais sous le sol au bord d'une marche", bBuried);
+	BS_NEAR("rien ne flotte au pied de la marche", Floor.Z(FVector(0, 90, 0)), 0.0, 0.01);
+	BS_NEAR("et le dessus commence à son bord", Floor.Z(FVector(0, 112, 0)), 60.0, 0.01);
+	FBSVfxMesh Cone;
+	BSEnemyFx::SlamCone(Cone, Floor, FVector::ZeroVector, FVector(0, 1, 0), 180.f, 30.f, 0.5f, 0.f, FLinearColor(1.f, 0.f, 0.f), 4.f);
+	bool bAcross = false;
+	for (int32 I = 0; I + 2 < Cone.Vertices.Num(); I += 3)
+	{
+		const double Za = Cone.Vertices[I].Z, Zb = Cone.Vertices[I + 1].Z, Zc = Cone.Vertices[I + 2].Z;
+		bAcross |= FMath::Max(Za, FMath::Max(Zb, Zc)) > 55.0 && FMath::Min(Za, FMath::Min(Zb, Zc)) < 50.0;
+	}
+	BS_FALSE("aucun voile tendu en travers de la marche", bAcross);
+	BS_NEAR("au-dessus du vide, la hauteur des pieds", Floor.Z(FVector(255, -60, 0)), 0.0, 0.01);
+	const int32 Before = Probes;
+	Floor.Z(FVector(90, -60, 0));
+	BS_EQ("aucun point sondé deux fois", Probes, Before);
+	BS_TRUE("relu s'il est poussé d'un pas", Floor.IsAround(FVector(10, 0, 0)) && !Floor.IsAround(FVector(30, 0, 0)));
+	BS_PASS;
+}
+
+BS_TEST(FBSConeShareTest, "BestSlayer.Enemies.Fx.NextSlamStandsOut")
+{
+	auto Cone = [](double Y, float LeftS)
+	{
+		BSEnemyFx::FConeOmen C;
+		C.Feet = FVector(0, Y, 0);
+		C.ReachCm = 280.f;
+		C.LeftS = LeftS;
+		return C;
+	};
+	TArray<BSEnemyFx::FConeOmen> Cones;
+	Cones.Add(Cone(0.0, 0.4f));
+	BS_NEAR("seul : pleine force", BSEnemyFx::ShareCones(Cones, 0).Veil, 1.0, 1e-4);
+	Cones.Add(Cone(60.0, 0.2f));
+	Cones.Add(Cone(-60.0, 0.6f));
+	Cones.Add(Cone(2000.0, 0.f));
+	const BSEnemyFx::FConeShare Late = BSEnemyFx::ShareCones(Cones, 0), First = BSEnemyFx::ShareCones(Cones, 1), Last = BSEnemyFx::ShareCones(Cones, 2);
+	BS_NEAR("le prochain coup garde son front entier", First.Front, 1.0, 1e-4);
+	BS_TRUE("les suivants s'effacent", Late.Front < 0.3f && Last.Front < 0.3f && First.Veil > 3.f * Late.Veil);
+	BS_TRUE("voiles superposés : jamais plus qu'un seul", First.Veil + Late.Veil + Last.Veil < 1.001f);
+	BS_NEAR("un Tank au loin ne compte pas", BSEnemyFx::ShareCones(Cones, 3).Veil, 1.0, 1e-4);
+	for (BSEnemyFx::FConeOmen& C : Cones) { C.LeftS = 0.3f; }
+	BS_NEAR("en même temps : chacun sa part de voile", BSEnemyFx::ShareCones(Cones, 1).Veil, 1.0 / 3.0, 1e-3);
+	BS_PASS;
+}
+
+/** Surface couverte et sommets : le voile suit le front sans trou ni doublon, et le bord d'un socle reste léger. */
+BS_TEST(FBSConeCostTest, "BestSlayer.Enemies.Fx.SlamConeStaysLight")
+{
+	const FLinearColor Red(1.f, 0.f, 0.f);
+	auto Count = [&Red](const FBSFloorPatch::FProbe& Probe)
+	{
+		FBSFloorPatch Floor;
+		Floor.Open(FVector::ZeroVector, 280.f, Probe);
+		FBSVfxMesh Cone;
+		BSEnemyFx::SlamCone(Cone, Floor, FVector::ZeroVector, FVector(1, 0, 0), 280.f, 50.f, 0.55f, 0.f, Red, 4.f);
+		return Cone.Vertices.Num();
+	};
+	const int32 Flat = Count([](const FVector&, float& OutZ) { OutZ = 0.f; return true; });
+	const int32 Ramp = Count([](const FVector& P, float& OutZ) { OutZ = static_cast<float>(P.X) * 0.4f; return true; });
+	const int32 Step = Count([](const FVector& P, float& OutZ) { OutZ = P.X > 130.0 ? 40.f : 0.f; return true; });
+	BS_EQ("une rampe régulière ne coûte pas plus que le plat", Ramp, Flat);
+	BS_TRUE("au bord d'un socle, quatre fois le plat au plus", Step > Flat && Step < 4 * Flat);
+	BS_PASS;
+}
+
+BS_TEST(FBSFissureSlabsTest, "BestSlayer.Enemies.Fx.FissureLiftsSlabsWithoutBranches")
+{
+	auto Get = [](const TCHAR* Key, float Default) { return BSEnemyTestData::Number(TEXT("fissureur"), Key, Default); };
+	BSEnemyFx::FFissureLook Look;
+	Look.Read(Get);
+	BS_NEAR("réglages lus dans la fiche", Look.SlabSize.X, BSEnemyTestData::Number(TEXT("fissureur"), TEXT("fissure_look.slab_size_0"), -1.f) * 100.f, 1e-3);
+	FBSFissure Zone = FBSFissure::Make(FBSFissureurTuning::FromData(Get), FVector::ZeroVector, FVector(1, 0, 0));
+	FBSFloorPatch Floor;
+	BS_NEAR("rien avant l'annonce", BSEnemyFx::SlabUp(Zone, 0.5f, Look), 0.0, 1e-4);
+	Zone.Age = Zone.Telegraph * 0.99f;
+	const float Warned = BSEnemyFx::SlabUp(Zone, 0.5f, Look);
+	BS_TRUE("soulevées à la fin de l'annonce, pas dressées", Warned > 0.5f && Warned < 0.9f);
+	int32 Count = 0;
+	float Low = 0.f, High = 0.f, Top = 0.f;
+	bool bInward = false;
+	auto Look3 = [&]()
+	{
+		FBSVfxMesh Rock;
+		BSEnemyFx::FissureSlabs(&Rock, nullptr, Zone, Floor, 5, 1.f, Look);
+		Count = Rock.Vertices.Num();
+		Low = High = Top = 0.f;
+		for (const FVector& V : Rock.Vertices)
+		{
+			Low = FMath::Min(Low, static_cast<float>(V.Y));
+			High = FMath::Max(High, static_cast<float>(V.Y));
+			Top = FMath::Max(Top, static_cast<float>(V.Z));
+		}
+		for (int32 S = 0; S + 35 < Count; S += 36)
+		{
+			FVector Heart = FVector::ZeroVector;
+			for (int32 I = 0; I < 36; ++I) { Heart += Rock.Vertices[S + I] / 36.0; }
+			for (int32 I = S; I < S + 36; I += 3)
+			{
+				const FVector A = Rock.Vertices[I], B = Rock.Vertices[I + 1], C = Rock.Vertices[I + 2];
+				bInward |= FVector::DotProduct(FVector::CrossProduct(B - A, C - A), (A + B + C) / 3.0 - Heart) < -1.0;
+			}
+		}
+	};
+	Look3();
+	const int32 First = Count;
+	BS_TRUE("elles montrent la largeur du couloir", Low < -0.7f * Zone.HalfWidthCm && High > 0.7f * Zone.HalfWidthCm);
+	BS_TRUE("sans déborder d'une main", Low > -1.2f * Zone.HalfWidthCm && High < 1.2f * Zone.HalfWidthCm);
+	BS_TRUE("elles sortent du sol", Top > 5.f);
+	BS_FALSE("faces tournées vers l'extérieur", bInward);
+	// Aucune branche : pendant l'annonce, rien ne brille entre l'axe et les bords au ras du sol
+	FBSVfxMesh Glow, Dust;
+	BSEnemyFx::Fissure(Glow, Dust, Zone, Floor, 5, BSEnemyFx::FView(), Look);
+	bool bBranch = false;
+	for (const FVector& V : Glow.Vertices)
+	{
+		const double Off = FMath::Abs(V.Y) / Zone.HalfWidthCm;
+		bBranch |= Off > 0.5 && Off < 0.9 && V.X > Zone.Origin.X + 10.0 && V.X < Zone.Origin.X + Zone.LengthCm - 10.0;
+	}
+	BS_FALSE("aucun rameau lumineux au sol", bBranch);
+	Zone.Age = Zone.Telegraph + Zone.Rush + 0.1f;
+	BS_TRUE("dressées après le front", BSEnemyFx::SlabUp(Zone, 0.5f, Look) > 0.95f);
+	Glow.Vertices.Reset();
+	Glow.Colors.Reset();
+	BSEnemyFx::Fissure(Glow, Dust, Zone, Floor, 5, BSEnemyFx::FView(), Look);
+	float Burning = 0.f;
+	for (int32 I = 0; I < Glow.Vertices.Num(); ++I)
+	{
+		if (Glow.Colors[I].A > 0.05f) { Burning = FMath::Max(Burning, static_cast<float>(FMath::Abs(Glow.Vertices[I].Y))); }
+	}
+	BS_TRUE("tant qu'il brûle, le couloir se voit sur toute sa largeur", Burning > 0.88f * Zone.HalfWidthCm);
+	Look3();
+	BS_EQ("toujours le même nombre de sommets", Count, First);
+	Zone.Age = Zone.Telegraph + Zone.Rush + Zone.BurnTime;
+	BS_NEAR("retombées à la fin de la brûlure", BSEnemyFx::SlabUp(Zone, 0.5f, Look), 0.0, 1e-4);
 	BS_PASS;
 }
 

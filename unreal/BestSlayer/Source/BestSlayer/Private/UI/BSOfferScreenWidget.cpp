@@ -258,7 +258,10 @@ void UBSOfferScreenWidget::TryReroll()
 	}
 	if (!Queue.IsUnlocked())
 	{
+		// Relance demandée pendant le verrou : même « non » que pour une carte (S35)
 		Queue.NotePress();
+		RerollDeniedAge = 0.f;
+		UBSAudioSubsystem::Cue(this, TEXT("ui.refuse"), FVector::ZeroVector, FString(), false, false);
 		return;
 	}
 	// La partie répond par SetCards (nouvelles cartes) avant de rendre la main

@@ -2,6 +2,7 @@
 
 #include "Components/ActorComponent.h"
 #include "CoreMinimal.h"
+#include "Vfx/BSAaaZone.h"
 #include "BSMatchBody.generated.h"
 
 class USceneComponent;
@@ -89,8 +90,9 @@ private:
 		float FlightFrom = -1.f;
 		bool bSeen = false;
 	};
-	FMark& MarkOf(int32 Key, float Shape);
-	void Place(FMark& Mark, const FVector& Center, float YawDeg, const FVector& Extent, const FLinearColor& Color, float Progress);
+	FMark& MarkOf(int32 Key);
+	/** Décalque de la zone et, si elle va frapper, son rideau de lumière. */
+	void Place(FMark& Mark, FBSAaaZoneMark Zone);
 
 	TArray<FMark> Marks;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ZoneMaterial;

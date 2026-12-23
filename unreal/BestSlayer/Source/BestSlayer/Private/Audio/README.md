@@ -123,8 +123,18 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - S25 : les secousses des boss prennent le maximum de l'image (plus d'addition). S22 : la mort du boss en mode
   « son seul » a son propre verrou (`bSoundDeathPlayed`).
 - S27 : au menu (`ABSMenuHubGameMode`), ni ambiance ni réverbération de la Fonderie.
-- Non fait : S28 (renvoi d'orbe joué à la position de chaque orbe) : les kits du Fantassin et de Demain-9 n'émettent
-  qu'un compte, la position des orbes est à ajouter dans leurs événements (fils des héros).
+- S28 : le son de renvoi est joué par chaque orbe, à sa place (`ABSEnemyProjectile::ReceiveHeroHit`, `projectile.gd:169`) ;
+  plus de son groupé aux pieds du héros (Fantassin, Demain-9, Sévère).
+
+## Contrôle AAA n° 4 du 2026-12-23 (`/mnt/project-files/unreal/controle-aaa-tour2/24-sons.md`)
+
+- S32 : secousses des boss au plancher (`ABSVfxWorld::OnBossFeltShake`), celles des ennemis et objets s'additionnent
+  (`OnFeltShake`), comme `raise_shake` / `add_shake` de Godot.
+- S30 : verrou du laser = `mere_crachat_lock` (prise du jeu + déclic et tintement aigus, P1). S31 : obus suivants de la
+  salve = attaques courtes et claires (`ue_mc_mortar_quiet_*`). Les sons des chutes, du verrou et de la gorgée viennent
+  de `BSCrapaud` seul (ABSAaaWorld::Toad ne les joue plus).
+- S34 : voix et mort du Soigneur remontées dans le médium. S35 : relance demandée pendant le verrou des cartes → refus.
+  S36 : plus aucun fichier écrêté. S37 : soin sous les annonces d'attaque.
 
 ## Reste à faire (hors de ce dossier)
 

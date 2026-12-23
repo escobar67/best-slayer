@@ -1,5 +1,6 @@
 #include "Enemies/BSEnemyProjectile.h"
 
+#include "Audio/BSAudioSubsystem.h"
 #include "Combat/BSEnemyHit.h"
 #include "Components/SphereComponent.h"
 #include "Data/BSGameDataSubsystem.h"
@@ -149,21 +150,28 @@ void ABSEnemyProjectile::HitEnemies(const FVector& From, const FVector& To)
 		{
 			continue;
 		}
-		FBSHitPacket Packet;
-		Packet.BaseDamage = Orb.Damage;
-		Packet.Knockback = FBSOrbState::EnemyKnockback;
-		Packet.From = GetActorLocation() / BSUnits::CmPerMeter; // les coups du héros sont en mètres (FBSHitPacket)
-		Packet.Direction = Orb.Direction;
-		Packet.DamageStat = ReflectorDamageStat;
-		Packet.bCrit = false; // F8 : pas de critique sur un renvoi
-		Packet.bPhysical = DamageType == TEXT("physique");
-		Packet.Source = Reflector;
-		if (Target->ReceiveHeroHit(Packet) > 0)
+		if (Target->ReceiveHeroHit(ReflectedHit()) > 0)
 		{
 			Pop(true);
 			return;
 		}
 	}
+}
+
+FBSHitPacket ABSEnemyProjectile::ReflectedHit() const
+{
+	FBSHitPacket Packet;
+	Packet.BaseDamage = Orb.Damage;
+	Packet.Knockback = FBSOrbState::EnemyKnockback;
+	Packet.From = GetActorLocation() / BSUnits::CmPerMeter; // les coups du héros sont en mètres (FBSHitPacket)
+	Packet.Direction = Orb.Direction;
+	Packet.DamageStat = ReflectorDamageStat;
+	Packet.bCrit = false; // F8 : pas de critique sur un renvoi
+	Packet.TagName = TEXT("reflect"); // projectile.gd > _check_enemies : un orbe renvoyé remplit la jauge des boss (gain_reflect)
+	Packet.DamageType = DamageType; // la résistance ou la faiblesse de la cible compte
+	Packet.bPhysical = DamageType.IsNone() || DamageType == TEXT("physique");
+	Packet.Source = Reflector;
+	return Packet;
 }
 
 int32 ABSEnemyProjectile::ReceiveHeroHit(const FBSHitPacket& Packet)
@@ -188,6 +196,9 @@ int32 ABSEnemyProjectile::ReceiveHeroHit(const FBSHitPacket& Packet)
 	Orb.Reflect(Aim);
 	SetActorRotation(Orb.Direction.Rotation());
 	BP_OnReflected(ReflectedColor, Reflector.Get());
+	// Son de renvoi joué par l'orbe, à sa place (`projectile.gd:169`) : deux orbes, deux sons, chacun où il est (S28).
+	// Les héros ne jouent plus de son de renvoi groupé (BSMatchHeroRig, UBSAudioSubsystem::HandleOrbsReflected).
+	UBSAudioSubsystem::Cue(this, TEXT("hero.reflect"), GetActorLocation());
 	// Aucun dégât sur l'orbe : rien à compter côté héros (pas de chiffre de dégâts).
 	return 0;
 }

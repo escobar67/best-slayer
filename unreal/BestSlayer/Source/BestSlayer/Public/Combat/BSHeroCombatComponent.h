@@ -428,6 +428,8 @@ private:
 	TArray<FCandidate> GatherCandidates(const FVector& CenterMeters, float RadiusMeters) const;
 	float AssistedAimYaw() const;
 	void HandleCombatEvent(const FBSCombatEventData& Event);
+	/** Coup d'épée en cours : renvoie les orbes de tout son arc (`hero_attack.gd > deal_hits`). */
+	void ReflectOrbs();
 	FBSKitHitResult ApplyMelee(const FCandidate& Target, const FBSHitSpec& Spec, const FVector& FromMeters);
 	/** Annonce un coup qui a porté (effets, sons, objets, relevé). */
 	void AnnounceHit(AActor* Target, const FBSHitPacket& Packet, int32 Final, bool bFirstEmpowered);

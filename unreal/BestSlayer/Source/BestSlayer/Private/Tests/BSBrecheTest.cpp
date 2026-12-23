@@ -351,6 +351,7 @@ BS_TEST(FBSBrecheGuardTest, "BestSlayer.Breche.Guard.ParryStockAndThrow")
 	BS_TRUE("Riposte de faille (relance juste après le coup)", S.Last(EBSBrecheEvent::SkillThrow)->bFlag);
 	S.Run(30);
 	BS_EQ("Les deux remparts traversants touchent chacun", S.World.Get(Enemy).Damages.Num(), 2);
+	BS_TRUE("Étiquette lue par la jauge des boss", S.World.Get(Enemy).Tags[0] == FString(TEXT("remparts_charges")));
 	BS_NEAR("42 + stock (40), × skill_damage_mult", S.World.Get(Enemy).Damages[0], 82.0, 1e-3);
 	BS_NEAR("Riposte : étourdit", S.World.Get(Enemy).StunS, S.Config.RiposteStunS, 1e-5);
 	BS_PASS;

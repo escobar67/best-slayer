@@ -65,9 +65,10 @@ for v in 1 2; do
 		-ac 1 -c:a pcm_s16le "$out/ue_soigneur_soin_$v.wav"
 	lufs "$out/ue_soigneur_soin_$v.wav" -17
 done
-# Voix : Tireur très transposé (0,72) et modulé : hors de la plage de hauteur du Tireur (0,91-1,09)
+# Voix : Tireur transposé (0,84 ± 6 %, hors de la plage du Tireur 0,91-1,09), modulé, formant de gorge vers 1,1 kHz
+# (S34 : plus rien d'utile sous 250 Hz, lisible sur de petits haut-parleurs)
 for i in 1 2 3; do
-	ff -i "$src/enemy_tireur_voc_$i.ogg" -af "$trim,$(pitch 0.72),vibrato=f=9:d=0.45,lowpass=f=2600,aecho=0.5:0.3:18:0.2" -ac 1 "$out/ue_soigneur_voc_$i.wav"
+	ff -i "$src/enemy_tireur_voc_$i.ogg" -af "$trim,$(pitch 0.84),vibrato=f=9:d=0.45,highpass=f=200,equalizer=f=1100:t=q:w=1:g=7,lowpass=f=3400,aecho=0.5:0.3:18:0.2" -ac 1 "$out/ue_soigneur_voc_$i.wav"
 	lufs "$out/ue_soigneur_voc_$i.wav" -16
 done
 # Touché : claque grave (Tank 0,8) + écrasement mouillé (bruit filtré 40 ms) ; masse : coup sourd du Tank adouci
@@ -82,9 +83,24 @@ done
 # Mort : râle grave qui retombe dans un souffle qui se vide (bruit rose descendant)
 for i in 1 2; do
 	ff -i "$src/enemy_tireur_death_$i.ogg" -f lavfi -i "anoisesrc=d=0.9:c=pink:r=48000:a=0.5:seed=$((40+i))" -filter_complex \
-		"[0:a]$trim,$(pitch 0.74),lowpass=f=2400[a];[1:a]lowpass=f=900,afade=t=in:d=0.15,afade=t=out:st=0.35:d=0.5,adelay=200|200[b];[a][b]amix=inputs=2:duration=longest:normalize=0" \
+		"[0:a]$trim,$(pitch 0.86),highpass=f=170,equalizer=f=1000:t=q:w=1:g=6,lowpass=f=3200[a];[1:a]bandpass=f=1100:w=1.2,afade=t=in:d=0.15,afade=t=out:st=0.35:d=0.5,adelay=200|200[b];[a][b]amix=inputs=2:duration=longest:normalize=0" \
 		-ac 1 -c:a pcm_s16le "$out/ue_soigneur_death_$i.wav"
-	lufs "$out/ue_soigneur_death_$i.wav" -16
+	lufs "$out/ue_soigneur_death_$i.wav" -17
+done
+
+# --- Mère-Crachat (S30, S31) ---------------------------------------------------------------------------------------------
+# Verrou du laser : la prise du jeu (-24 LUFS, grave) noyée sous la charge ; on y ajoute un déclic métallique et un tintement
+# aigu (2,5-5 kHz, au-dessus de la charge) : « la cible est figée » s'entend pendant la charge
+ff -i "$src/bos_mere_crachat_lock_1.wav" -f lavfi -i "aevalsrc='min(t/0.002\,1)*exp(-t*9)*(sin(2*PI*2960*t)+0.6*sin(2*PI*4440*t)+0.3*sin(2*PI*5920*t))*(1+0.2*sin(2*PI*23*t))':s=48000:d=0.45" \
+	-f lavfi -i "anoisesrc=d=0.03:c=white:r=48000:a=0.9:seed=61" -filter_complex \
+	"[0:a]aresample=48000,highpass=f=120[a];[1:a]highpass=f=2000,volume=0.8[p];[2:a]bandpass=f=3800:w=1,afade=t=out:d=0.03[c];[a][p][c]amix=inputs=3:duration=longest:normalize=0" \
+	-ac 1 -c:a pcm_s16le "$out/ue_mc_lock_1.wav"
+lufs "$out/ue_mc_lock_1.wav" -14
+# Obus suivants de la salve : attaque courte et claire de chaque prise d'impact (0,3 s, sans le grave de queue),
+# pour que la salve s'entende comme des impacts distincts et non comme un seul coup
+for i in 1 2 3; do
+	ff -i "$src/boss_impact_mere_crachat_$i.ogg" -af "aresample=48000,$trim,atrim=0:0.32,highpass=f=280,equalizer=f=2500:t=q:w=1:g=4,afade=t=out:st=0.18:d=0.14" -ac 1 -c:a pcm_s16le "$out/ue_mc_mortar_quiet_$i.wav"
+	lufs "$out/ue_mc_mortar_quiet_$i.wav" -15
 done
 
 # --- Volant : léger, aigu, rapide ; cri d'oiseau-machine ---------------------------------------------------------------

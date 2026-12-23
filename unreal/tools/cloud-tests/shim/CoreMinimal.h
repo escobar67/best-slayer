@@ -16,6 +16,9 @@
 /** Référence de fonction d'Unreal (Templates/Function.h) : ici une std::function, le comportement est le même. */
 template <typename Sig>
 using TFunctionRef = std::function<Sig>;
+/** Fonction possédée : même std::function (vide au départ, testable comme un booléen). */
+template <typename Sig>
+using TFunction = std::function<Sig>;
 
 
 #define BESTSLAYER_API
@@ -133,6 +136,7 @@ struct FLinearColor
 	float R = 0.f, G = 0.f, B = 0.f, A = 1.f;
 	FLinearColor() = default;
 	FLinearColor(float InR, float InG, float InB, float InA = 1.f) : R(InR), G(InG), B(InB), A(InA) {}
+	FLinearColor operator*(float S) const { return {R * S, G * S, B * S, A * S}; }
 	static const FLinearColor Red;
 	static const FLinearColor White;
 };

@@ -61,7 +61,7 @@
 		"mere_crachat.mortar_lob": "explosion",
 		"mere_crachat.mortar_land": "boss_impact_mere_crachat",
 		"mere_crachat.mortar_land_quiet": "boss_impact_mere_crachat_quiet",
-		"mere_crachat.jet_lock": "bos_mere_crachat_lock",
+		"mere_crachat.jet_lock": "mere_crachat_lock",
 		"mere_crachat.gulp_spit": "explosion",
 		"ui.card_hover": "card_hover",
 		"ui.card_pick": "card_pick",
@@ -100,10 +100,11 @@
 			},
 			"soigneur_soin": {
 				"pitch_var": 0.05,
-				"volume_db": -5.0,
+				"volume_db": -9.0,
 				"bus": "Effets",
 				"priority": 2,
-				"files": ["ue_soigneur_soin_1.wav", "ue_soigneur_soin_2.wav"]
+				"files": ["ue_soigneur_soin_1.wav", "ue_soigneur_soin_2.wav"],
+				"_doc": "Soin : sous toutes les annonces d'attaque (-26 effectif ; Tireur -24) (S37)."
 			},
 			"enemy_soigneur_voc": {
 				"pitch_var": 0.06,
@@ -170,12 +171,20 @@
 				"files": ["ue_volant_body_1.wav", "ue_volant_body_2.wav", "ue_volant_body_3.wav"]
 			},
 			"boss_impact_mere_crachat_quiet": {
-				"_doc": "Obus suivants de la salve du mortier (rang > 0, l'image joue « mortar_quiet ») : mêmes prises, plus bas, sans compression latérale, pour que 8 impacts en 0,36 s n'écrasent pas le reste.",
-				"volume_db": -18.0,
+				"_doc": "Obus suivants de la salve du mortier (rang > 0) : attaques courtes et claires des prises d'impact, sans compression latérale : des impacts distincts, pas un seul coup (S31).",
+				"volume_db": -13.0,
 				"pitch_var": 0.1,
 				"bus": "Effets",
 				"priority": 2,
-				"files": ["boss_impact_mere_crachat_1.ogg", "boss_impact_mere_crachat_2.ogg", "boss_impact_mere_crachat_3.ogg"]
+				"files": ["ue_mc_mortar_quiet_1.wav", "ue_mc_mortar_quiet_2.wav", "ue_mc_mortar_quiet_3.wav"]
+			},
+			"mere_crachat_lock": {
+				"_doc": "S30 : verrou du laser audible pendant la charge (prise du jeu + déclic et tintement aigus au-dessus de la charge).",
+				"volume_db": -2.0,
+				"bus": "Effets",
+				"priority": 1,
+				"duck": true,
+				"files": ["ue_mc_lock_1.wav"]
 			}
 		},
 		"enemy_vocals": {

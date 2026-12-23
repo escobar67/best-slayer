@@ -25,11 +25,16 @@ void FBSHeroKeyWatch::Tick(const float DeltaTime, FSlateApplication& SlateApp, T
 
 uint32 FBSHeroKeyWatch::ButtonOf(const FKey& Key)
 {
-	static const TPair<const TCHAR*, uint32> Actions[] = {{TEXT("attack"), BSHeroButton::Attack}, {TEXT("jump"), BSHeroButton::Jump},
-		{TEXT("dash"), BSHeroButton::Dash}, {TEXT("skill"), BSHeroButton::Skill}, {TEXT("ultimate"), BSHeroButton::Ultimate}};
-	for (const TPair<const TCHAR*, uint32>& One : Actions)
+	struct FKeyAction
 	{
-		if (UBSInputBinder::IsKeyOf(Key, One.Key)) { return One.Value; }
+		const TCHAR* Id;
+		uint32 Button;
+	};
+	static const FKeyAction Actions[] = {{TEXT("attack"), BSHeroButton::Attack}, {TEXT("jump"), BSHeroButton::Jump},
+		{TEXT("dash"), BSHeroButton::Dash}, {TEXT("skill"), BSHeroButton::Skill}, {TEXT("ultimate"), BSHeroButton::Ultimate}};
+	for (const FKeyAction& One : Actions)
+	{
+		if (UBSInputBinder::IsKeyOf(Key, One.Id)) { return One.Button; }
 	}
 	return 0;
 }

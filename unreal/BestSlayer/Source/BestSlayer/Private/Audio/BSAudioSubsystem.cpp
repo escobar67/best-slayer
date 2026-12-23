@@ -24,7 +24,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWave.h"
-#include "SubmixEffects/SubmixEffectDynamicsProcessor.h"
+#include "SubmixEffects/AudioMixerSubmixEffectDynamicsProcessor.h"
 #include "Waves/BSMatchFeed.h"
 
 namespace
@@ -422,12 +422,10 @@ void UBSAudioSubsystem::HandleHeroDied()
 	}
 }
 
-void UBSAudioSubsystem::HandleOrbsReflected(int32 Count, FName SoundEvent)
+void UBSAudioSubsystem::HandleOrbsReflected(int32 /*Count*/, FName /*SoundEvent*/)
 {
-	if (Count > 0)
-	{
-		PlayCueInternal(SoundEvent.IsNone() ? FString(TEXT("hero.reflect")) : SoundEvent.ToString(), true, HeroLocation(), HeroId, false);
-	}
+	// S28 : chaque orbe renvoyée joue son son à sa place (ABSEnemyProjectile::ReceiveHeroHit, `projectile.gd:169`) ;
+	// ce compte groupé ne sonne plus (sinon doublon, et un seul son aux pieds du héros pour plusieurs orbes).
 }
 
 void UBSAudioSubsystem::HandleEnemyPhase(ABSEnemyBase* Enemy, EBSEnemyPhase NewPhase)

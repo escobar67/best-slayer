@@ -39,6 +39,8 @@ public:
 	virtual TStatId GetStatId() const override;
 	virtual void Deinitialize() override;
 
+	/** Faux avec « bs.Boss.Staging 0 » : les boss apparaissent sans mise en scène. */
+	static bool IsStagingOn();
 	/** Instant de la carte-titre et de la barre du boss (s depuis son apparition) ; Fallback sans mise en scène. */
 	static float RevealOf(const ABSBossBase* InBoss, float Fallback);
 	/** Le corps de ce boss mort est tenu par sa mise en scène (morceaux projetés) : ne pas le cacher. */
@@ -56,6 +58,7 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	friend struct FBSHeroLensProbe; // test : un boss tient la vue
 	/** Un boss suivi. */
 	struct FShow
 	{
@@ -128,9 +131,11 @@ private:
 
 	TWeakObjectPtr<ABSVfxWorld> BoundVfx;
 	FDelegateHandle FeltHandle;
+	FDelegateHandle BossFeltHandle;
 
 	UFUNCTION() void HandleBossShake(float Amount);
 	void HandleFelt(float Trauma, const FVector& Direction, float KickM);
+	void HandleBossFelt(float Trauma, const FVector& Direction, float KickM);
 
 	void LoadTuning();
 	void Watch(ABSBossBase& Actor);

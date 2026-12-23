@@ -974,9 +974,9 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	}
 	OnBossSpawned.Broadcast(Spawned);
 	const FString Arrival = BossJson.TextOr(Order.Id + TEXT(".arrival.style"), FString());
-	if (Order.bTwin || Arrival.IsEmpty() || (Arrival == TEXT("door") && !bDoor))
+	if (Order.bTwin || Arrival.IsEmpty() || !UBSBossStage::IsStagingOn())
 	{
-		// UBSBossStage met en scène la porte, le saut et la Faille ; sans mise en scène, le boss perce l'arène dans une gerbe d'éclats
+		// UBSBossStage met en scène la porte, le saut, la Faille et la sortie de terre ; sans mise en scène, le boss perce l'arène dans une gerbe d'éclats
 		if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, Look.Rotation().Yaw + 35.f, 0.f, false, MatchBossMarkScale)) { Mark->Leave(1.4f); }
 	}
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this)) { Feed->NotifyBoss(Spawned); } // cri d'arrivée compris

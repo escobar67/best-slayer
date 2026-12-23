@@ -1,0 +1,58 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Vfx/BSVfxTypes.h"
+
+/**
+ * Zone de danger au sol telle qu'elle est montrée (cm). Le matériau M_DangerZone et le rideau de lumière lisent les
+ * mêmes tailles que le coup : ce qui est montré est ce qui frappe, au bord ondulé près (moins de 30 cm).
+ */
+struct BESTSLAYER_API FBSAaaZoneMark
+{
+	/** 0 disque, 1 couloir, 2 couronne (EBSBossZoneShape). */
+	int32 Shape = 0;
+	FVector Center = FVector::ZeroVector;
+	FVector Dir = FVector(1, 0, 0);
+	/** Demi-largeur en travers de Dir et demi-longueur selon Dir ; rayon pour un disque. */
+	float HalfAcross = 100.f, HalfAlong = 100.f;
+	/** Rayon intérieur d'une couronne. */
+	float InnerCm = 0.f;
+	FLinearColor Color = FLinearColor(1.f, 0.1f, 0.05f);
+	/** 0 = annoncé, 1 = le coup tombe (ou zone active). */
+	float Progress = 0.f;
+	/** 0 = vivante ; au-delà, elle se consume (1 = disparue). */
+	float Release = 0.f;
+	/** Éclat au moment du coup ; 0 = elle s'éteint sans éclat (flaque qui sèche). */
+	float Flash = 1.6f;
+	int32 Seed = 0;
+	/** Danger installé (flaque, broyeur) : il ne bat jamais comme l'annonce d'un coup. */
+	bool bPersistent = false;
+
+	/** Vrai si un point à plat est dans la zone qui frappe. */
+	bool Covers(const FVector& Point) const;
+};
+
+/** Zones au sol (`telegraph_decal.gd`), sans moteur : rideau de lumière, battement final, broyeurs du Grand Recycleur. */
+namespace BSAaaZone
+{
+	/** Marge du décalque autour de la zone : le bord ondulé ne se coupe pas net. */
+	constexpr float PadCm = 30.f;
+	/** Âge auquel une zone interrompue commence à s'éteindre : plus vite qu'une zone qui a frappé. */
+	constexpr float CancelledFromS = 0.12f;
+	constexpr float ReleaseS = 0.4f;
+	constexpr float PulseFrom = 0.72f;
+	constexpr float PulseHz = 6.f;
+
+	/** Matière du sol : 0 braise (rouge, orange), 1 bulles d'acide (vert), 2 nappes d'énergie (bleu, violet). */
+	BESTSLAYER_API int32 PatternOf(const FLinearColor& Color);
+	/** Battement « maintenant » : 0 avant PulseFrom, puis il bat de plus en plus fort jusqu'au coup. bCalm (photosensible) : montée lisse. */
+	BESTSLAYER_API float Pulse(float Progress, float TimeS, bool bCalm = false);
+	/** Une zone retirée a-t-elle frappé ? LastStep : avance de sa jauge à sa dernière image. Sinon elle a été interrompue. */
+	BESTSLAYER_API bool Struck(float Progress, float LastStep);
+	/** Rideau de lumière vertical sur le pourtour, coupé en langues irrégulières (couche Glow). */
+	BESTSLAYER_API void Curtain(const FBSAaaZoneMark& Mark, float TimeS, FBSVfxMesh& Glow, bool bCalm = false);
+	/** Les quatre bandes des broyeurs, exactement là où InGrinder blesse, sans recouvrement. */
+	BESTSLAYER_API void GrinderBands(const FVector& SafeCenter, float InnerEdgeCm, float MarginCm, const FLinearColor& Color, TArray<FBSAaaZoneMark>& Out);
+	/** Rouleau denté à demi enterré (couche Solid) : axe selon X, centré, longueur LengthCm. */
+	BESTSLAYER_API void GrinderDrum(float LengthCm, float RadiusCm, FBSVfxMesh& Solid);
+}

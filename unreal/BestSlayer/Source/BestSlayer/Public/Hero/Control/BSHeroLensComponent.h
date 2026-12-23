@@ -53,6 +53,7 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
+	friend struct FBSHeroLensProbe; // test : un plan coupé par l'entrée d'un boss
 	APlayerController* LocalPlayer() const;
 	void HandlePhase(EBSHeroPhase Phase);
 	FBSHeroShotInput Read(const APlayerController& Player) const;

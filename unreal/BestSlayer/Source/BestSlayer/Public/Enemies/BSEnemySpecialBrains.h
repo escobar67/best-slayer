@@ -133,6 +133,24 @@ private:
 	bool bOpen = false;
 };
 
+/** Enfoncement du corps du Fissureur (présentation) : 0 posé au sol, 1 sous terre. */
+struct BESTSLAYER_API FBSFissureurBody
+{
+	/** Tué à mi-enfouissement, il remonte d'un coup : la chute et la dépouille se voient toujours en entier. */
+	static constexpr float CorpseRise = 0.1f;
+
+	float Depth = 0.f;
+
+	/** À l'entrée d'une phase. */
+	void Enter() { RiseFrom = Depth; }
+	void Step(EBSEnemyPhase Phase, float PhaseTime, float WindupS, float RiseS);
+	/** Mort : à appeler à chaque image, Dt nul pendant l'arrêt sur image. */
+	void StepCorpse(float Dt) { Depth = FMath::Max(Depth - Dt / CorpseRise, 0.f); }
+
+private:
+	float RiseFrom = 0.f;
+};
+
 // ---------------------------------------------------------------- Soigneur
 
 /** enemies.json > types > soigneur (m → cm). */

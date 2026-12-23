@@ -76,6 +76,7 @@ void UBSBossStage::Deinitialize()
 	if (ABSVfxWorld* Vfx = BoundVfx.Get())
 	{
 		Vfx->OnFeltShake.Remove(FeltHandle);
+		Vfx->OnBossFeltShake.Remove(BossFeltHandle);
 	}
 	Shows.Reset();
 	Super::Deinitialize();
@@ -130,6 +131,11 @@ void UBSBossStage::RepairDoor()
 	if (!FindDoor()) { return; }
 	Door.Repair();
 	bDoorMoving = true; // les battants reprennent leur place à la prochaine image
+}
+
+bool UBSBossStage::IsStagingOn()
+{
+	return BSBossStageDetail::CVarBossStaging.GetValueOnGameThread() > 0;
 }
 
 float UBSBossStage::RevealOf(const ABSBossBase* InBoss, float Fallback)
@@ -198,6 +204,7 @@ void UBSBossStage::Tick(float DeltaTime)
 	{
 		BoundVfx = Vfx;
 		FeltHandle = Vfx->OnFeltShake.AddUObject(this, &UBSBossStage::HandleFelt);
+		BossFeltHandle = Vfx->OnBossFeltShake.AddUObject(this, &UBSBossStage::HandleBossFelt);
 	}
 	TickDoor(DeltaTime);
 	TickRift(Rift);
@@ -231,7 +238,7 @@ void UBSBossStage::Watch(ABSBossBase& Actor)
 	if (Actor.GetBossState() == EBSBossState::Intro)
 	{
 		Show.bFocus = Tuning.bEnabled;
-		if (BSBossStageDetail::CVarBossStaging.GetValueOnGameThread() > 0)
+		if (IsStagingOn())
 		{
 			BeginStage(Show, Actor);
 		}
@@ -734,7 +741,18 @@ void UBSBossStage::HandleBossShake(float Amount)
 
 void UBSBossStage::HandleFelt(float Trauma, const FVector& Direction, float KickM)
 {
-	// Ressenti d'un choc (`boss_impact_fx.gd > _feel` → `raise_shake`) : un plancher, jamais une somme (S25)
+	// Ennemis, objets (`add_shake`) : s'additionne comme dans Godot (S32)
+	AddShake(Trauma);
+	const APlayerController* PC = LocalPlayer();
+	if (PC && PC->GetPawn())
+	{
+		AddKick(KickM, PC->GetPawn()->GetActorLocation() - Direction * 100.0);
+	}
+}
+
+void UBSBossStage::HandleBossFelt(float Trauma, const FVector& Direction, float KickM)
+{
+	// Choc de boss (`boss_impact_fx.gd > _feel` → `raise_shake`) : un plancher, jamais une somme (S25)
 	FrameFelt = FMath::Max(FrameFelt, Trauma);
 	const APlayerController* PC = LocalPlayer();
 	if (PC && PC->GetPawn())

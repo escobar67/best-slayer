@@ -341,6 +341,16 @@ EBSVolantStage BSVolantRules::StageOf(EBSEnemyPhase Phase, float PhaseTime, floa
 	}
 }
 
+void FBSFissureurBody::Step(EBSEnemyPhase Phase, float PhaseTime, float WindupS, float RiseS)
+{
+	switch (Phase)
+	{
+	case EBSEnemyPhase::Windup: Depth = FMath::Clamp(PhaseTime / FMath::Max(WindupS, 0.01f), 0.f, 1.f); break;
+	case EBSEnemyPhase::Active: Depth = 1.f; break;
+	default: Depth = RiseFrom * FMath::Clamp(1.f - PhaseTime / FMath::Max(RiseS, 0.01f), 0.f, 1.f); break;
+	}
+}
+
 FString FBSVolantBody::Play(const TCHAR* Name)
 {
 	Clip = Name;
