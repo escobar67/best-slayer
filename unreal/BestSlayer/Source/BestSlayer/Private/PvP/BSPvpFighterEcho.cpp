@@ -3,6 +3,7 @@
 #include "Audio/BSAudioSubsystem.h"
 #include "Bosses/BSBossBase.h"
 #include "Combat/BSHeroCombat.h"
+#include "Combat/BSHittable.h"
 #include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
@@ -23,6 +24,8 @@ namespace BSPvpFighterEchoImpl
 
 	BSAaaRecipes::EMatter MatterOf(const AActor& Target)
 	{
+		const IBSHittable* Hittable = Cast<IBSHittable>(&Target);
+		if (Hittable && Hittable->IsStone()) { return BSAaaRecipes::EMatter::Stone; }
 		FName Id;
 		if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(&Target)) { Id = Enemy->EnemyId; }
 		else if (const ABSBossBase* Boss = Cast<ABSBossBase>(&Target)) { Id = Boss->BossId; }
@@ -147,8 +150,9 @@ void UBSPvpFighterEcho::ShowHit(const FBSMatchHit& Hit)
 	HitFrame = GFrameCounter;
 	const FVector From = GetOwner()->GetActorLocation();
 	const FVector Body = Target->GetActorLocation();
-	const FVector At = Body + (From - Body).GetSafeNormal2D() * (Target->GetSimpleCollisionRadius() * 0.8)
+	FVector At = Body + (From - Body).GetSafeNormal2D() * (Target->GetSimpleCollisionRadius() * 0.8)
 		+ FVector(0, 0, FMath::Min(Target->GetSimpleCollisionHalfHeight() * 0.15f, 30.f));
+	if (const IBSHittable* Hittable = Cast<IBSHittable>(Target)) { Hittable->GetStrikePoint(From, At); }
 	const FVector Along = Hit.Direction.IsNearlyZero() ? (Body - From).GetSafeNormal2D() : Hit.Direction.GetSafeNormal();
 	const BSAaaRecipes::EWeight Weight = Hit.Tag == TEXT("finisher") ? BSAaaRecipes::EWeight::Heavy : BSAaaRecipes::EWeight::Light;
 	const BSAaaRecipes::EMatter Matter = MatterOf(*Target);

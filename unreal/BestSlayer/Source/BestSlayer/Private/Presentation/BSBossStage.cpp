@@ -34,6 +34,8 @@
 
 namespace BSBossStageDetail
 {
+	/** Hors de la fosse, les secousses du boss s'éteignent en tant de fois son rayon. */
+	constexpr float FeltReach = 1.5f;
 	TAutoConsoleVariable<int32> CVarBossStaging(TEXT("bs.Boss.Staging"), 1,
 		TEXT("Arrivée des boss : 1 = mise en scène complète (défaut), 0 = entrée simple."), ECVF_Default);
 
@@ -480,8 +482,8 @@ void UBSBossStage::PlayEvent(const FShow& Show, const FBSArrivalEvent& Event)
 		}
 		return;
 	case EBSArrivalBeat::Shake:
-		AddShake(Event.Trauma);
-		AddKick(Event.KickM, Event.At);
+		AddShake(Felt(Event.Trauma, Event.At));
+		AddKick(Felt(Event.KickM, Event.At), Event.At);
 		return;
 	case EBSArrivalBeat::DoorStrike:
 		Door.Strike(Event.Bomb1, Event.Bomb2, Event.OpenDeg, Event.Glow);
@@ -726,7 +728,29 @@ void UBSBossStage::TickRift(const FShow* Rift)
 
 void UBSBossStage::HandleBossShake(float Amount)
 {
-	AddShake(Amount);
+	AddShake(FeltFromBoss(Amount));
+}
+
+float UBSBossStage::Felt(float Trauma, const FVector& At) const
+{
+	const APlayerController* PC = LocalPlayer();
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (FocusWithinCm <= 0.f || !Pawn)
+	{
+		return Trauma;
+	}
+	const float AwayCm = static_cast<float>(FVector::Dist2D(Pawn->GetActorLocation(), At)) - FocusWithinCm;
+	return FBSVfxConfig::FeltTrauma(Trauma, FocusWithinCm * BSBossStageDetail::FeltReach, FMath::Max(AwayCm, 0.f), 0.f);
+}
+
+float UBSBossStage::FeltFromBoss(float Trauma) const
+{
+	float Most = -1.f;
+	for (const FShow& Show : Shows)
+	{
+		if (Show.Actor.IsValid()) { Most = FMath::Max(Most, Felt(Trauma, Show.Actor->GetActorLocation())); }
+	}
+	return Most < 0.f ? Trauma : Most;
 }
 
 void UBSBossStage::HandleFelt(float Trauma, const FVector& Direction, float KickM)

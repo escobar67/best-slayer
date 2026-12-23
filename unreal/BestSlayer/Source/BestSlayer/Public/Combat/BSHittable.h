@@ -63,4 +63,13 @@ public:
 
 	/** Faux si la cible ne peut pas être touchée maintenant (mort, apparition). */
 	virtual bool CanReceiveHeroHit() const { return true; }
+
+	/**
+	 * Cible plus large qu'une capsule (Fanal du PvP) : point de sa surface face à From (cm), où poser l'impact.
+	 * Faux, sans toucher à OutAt : la présentation le déduit de la capsule.
+	 */
+	virtual bool GetStrikePoint(const FVector& From, FVector& OutAt) const { return false; }
+
+	/** Vrai pour une construction : l'impact donne de la pierre, jamais du sang. */
+	virtual bool IsStone() const { return false; }
 };

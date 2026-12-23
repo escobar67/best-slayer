@@ -330,6 +330,16 @@ int32 BSPvpText::Letters(const FString& Text)
 	return N;
 }
 
+FString BSPvpText::Head(const FString& Text)
+{
+	const TCHAR* const P = *Text;
+	int32 N = 0;
+	while (P[N] != 0 && P[N] != TEXT(':')) { ++N; }
+	if (P[N] == 0) { return Text; }
+	while (N > 0 && P[N - 1] == TEXT(' ')) { --N; }
+	return Text.Mid(0, N);
+}
+
 FString BSPvpText::Fill(const FString& Template, const TArray<FBSPvpArg>& Args)
 {
 	FString Out;

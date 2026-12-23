@@ -14,6 +14,7 @@ namespace BSPvpVitalsImpl
 	constexpr float FrameH = 31.f;
 	constexpr float HurtLifeS = 0.9f;
 	constexpr float BossTopPx = 58.f;
+	constexpr float BossNamePx = 28.f;
 	constexpr float MonsterTrailHoldS = 0.25f;
 	constexpr float MonsterTrailSpeed = 1.4f;
 
@@ -75,14 +76,22 @@ namespace BSPvpVitalsImpl
 	}
 }
 
+void FBSPvpVitalsConfig::SetFoeBars(const FBSMenuColor& Fill, const FBSMenuColor& Trail, const FBSMenuColor& Empty)
+{
+	BarFill = Fill;
+	BarTrail = Trail;
+	BarEmpty = Empty;
+	BossFill = Fill;
+	BossTop = BSPvpDraw::Mix(Fill, Trail, 0.45f);
+	BossTrail = Trail;
+}
+
 FBSPvpVitalsConfig FBSPvpVitalsConfig::Load(const IBSPvpNumbers& Hud, const FBSHudTuning& InTuning)
 {
 	using namespace BSPvpVitalsImpl;
 	FBSPvpVitalsConfig C;
 	C.Tuning = InTuning;
-	ReadColor(Hud, TEXT("boss_bar.color_fill"), C.BossFill);
-	ReadColor(Hud, TEXT("boss_bar.color_fill_top"), C.BossTop);
-	ReadColor(Hud, TEXT("boss_bar.color_trail"), C.BossTrail);
+	C.SetFoeBars(C.BarFill, C.BarTrail, C.BarEmpty);
 	ReadColor(Hud, TEXT("boss_bar.color_back"), C.BossBack);
 	ReadColor(Hud, TEXT("boss_bar.color_frame"), C.BossFrame);
 	ReadNumber(Hud, TEXT("forged_hud.ability_gap_px"), C.AbilityGapPx);
@@ -334,6 +343,10 @@ void FBSPvpVitals::DrawBoss(IBSPvpCanvas& C) const
 	const FBSHudTuning& T = Cfg.Tuning;
 	const FBSMenuRect R{C.Width() * 0.5f - T.BossBarWidthPx * 0.5f, BossTopPx, T.BossBarWidthPx, T.BossBarHeightPx};
 	const FBSMenuRect Inner = R.Grow(-3.f);
+	if (!Frame.BossName.IsEmpty())
+	{
+		C.Text(R.X, R.Y - BossNamePx * 1.42f, BSPvpDraw::Fit(C, EBSMenuFont::Title, Frame.BossName, BossNamePx, R.W), EBSMenuFont::Title, BossNamePx, Cfg.Pal.Ink, EBSMenuAlign::Center, R.W);
+	}
 	const float Low = Boss.IsLow() && !bReduceMotion ? 0.5f + 0.5f * FMath::Sin(TimeS * 2.f * PI * T.BossLowPulseHz) : 0.f;
 	C.Fill(Spike(R, 1.f), Cfg.BossBack.WithA(0.94f));
 	if (Boss.TrailRatio() > Boss.Shown() + 0.001f) { C.Fill(Spike(Inner, Boss.TrailRatio()), Cfg.BossTrail); }

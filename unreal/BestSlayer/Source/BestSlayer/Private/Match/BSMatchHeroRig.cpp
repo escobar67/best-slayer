@@ -31,6 +31,7 @@
 #include "Items/BSHeroItemsComponent.h"
 #include "Match/BSMatchLoot.h"
 #include "Match/BSMatchPlayerController.h"
+#include "Presentation/BSBossStage.h"
 #include "Presentation/BSPresentationData.h"
 #include "Progression/BSItemCatalog.h"
 #include "Waves/BSMatchFeed.h"
@@ -500,7 +501,8 @@ void UBSMatchHeroRig::SetReduceMotion(bool bOn)
 
 void UBSMatchHeroRig::HandleBossShake(float Trauma)
 {
-	RumbleBy(Trauma);
+	const UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>();
+	RumbleBy(Stage ? Stage->FeltFromBoss(Trauma) : Trauma);
 }
 
 void UBSMatchHeroRig::WatchUltimate()

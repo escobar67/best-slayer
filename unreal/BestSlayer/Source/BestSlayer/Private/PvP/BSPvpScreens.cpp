@@ -97,9 +97,7 @@ TSharedRef<FBSPvpScreenData> FBSPvpScreenData::Read()
 	D->Enemy = BSPvpDraw::Hex(Match.EnemyColor, D->Enemy);
 	D->Hud = FBSPvpHudConfig::Load(HudJson);
 	D->Vitals = FBSPvpVitalsConfig::Load(HudJson, D->Tuning);
-	D->Vitals.BarFill = BSPvpDraw::Hex(Match.BarFill, D->Vitals.BarFill);
-	D->Vitals.BarTrail = BSPvpDraw::Hex(Match.BarTrail, D->Vitals.BarTrail);
-	D->Vitals.BarEmpty = BSPvpDraw::Hex(Match.BarEmpty, D->Vitals.BarEmpty);
+	D->Vitals.SetFoeBars(BSPvpDraw::Hex(Match.BarFill, D->Vitals.BarFill), BSPvpDraw::Hex(Match.BarTrail, D->Vitals.BarTrail), BSPvpDraw::Hex(Match.BarEmpty, D->Vitals.BarEmpty));
 	D->Lobby = FBSPvpLobbyConfig::Load(HudJson);
 	D->End = FBSPvpEndConfig::Load(HudJson);
 	D->Band = FBSPvpBandConfig::Load(From(TEXT("progression.json")), D->Tuning);
@@ -515,6 +513,7 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 		Out.bBoss = true;
 		Out.BossHealth = Boss->GetHealth();
 		Out.BossMaxHealth = Boss->GetMaxHealth();
+		Out.BossName = Boss->GetBossData().Name;
 	}
 	Out.HurtAgeS = HurtAge;
 	const APlayerController* PC = GetOwningPlayer();

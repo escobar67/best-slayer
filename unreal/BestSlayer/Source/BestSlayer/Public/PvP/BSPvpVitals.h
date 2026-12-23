@@ -59,6 +59,7 @@ struct BESTSLAYER_API FBSPvpVitalsFrame
 	bool bBoss = false;
 	float BossHealth = 0.f;
 	float BossMaxHealth = 1.f;
+	FString BossName;
 	TArray<FBSPvpMonsterBar> Monsters;
 	/** Viseur montré ; ennemi visé et à portée ; secondes depuis la dernière attaque. */
 	bool bAim = true;
@@ -91,6 +92,8 @@ struct BESTSLAYER_API FBSPvpVitalsConfig
 	} Aim;
 	/** Réglages lus dans hud.json ; les couleurs des vies de monstres viennent de pvp.json (FBSPvpMatchConfig). */
 	static FBSPvpVitalsConfig Load(const IBSPvpNumbers& Hud, const FBSHudTuning& InTuning);
+	/** Vies des monstres et du boss commun : une seule famille ivoire, le rouge reste au danger et à la vie du héros. */
+	void SetFoeBars(const FBSMenuColor& Fill, const FBSMenuColor& Trail, const FBSMenuColor& Empty);
 	/** Icône d'une capacité (« dash », « skill », « ult ») d'un héros ; vide si hud.json n'en donne pas. */
 	static FString IconOf(const IBSPvpNumbers& Hud, const FString& HeroId, const FString& Ability);
 };

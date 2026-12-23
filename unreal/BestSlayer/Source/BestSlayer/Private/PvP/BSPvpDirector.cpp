@@ -972,7 +972,7 @@ void ABSPvpDirector::HandleBossDied()
 {
 	// Le coup fatal est relevé après cet appel : la partie n'est prévenue qu'au pas suivant
 	bBossFell = true;
-	if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(0.7f); }
+	if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(Stage->Felt(0.7f, FloorAt(FVector2D::ZeroVector))); }
 	if (ABSBossBase* Dead = Boss.Get()) { Dead->SetLifeSpan(6.f); }
 }
 

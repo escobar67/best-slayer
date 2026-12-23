@@ -296,6 +296,8 @@ void ABSCombatFx::HandleHitLanded(AActor* Target, const FBSHitPacket& Packet, in
 	// Point de contact : bord du corps face au héros, à hauteur de lame
 	FVector At = Center + ToHero * (Radius + 12.f);
 	At.Z = FMath::Clamp(H->GetActorLocation().Z + 25.0, Center.Z - Half * 0.6, Center.Z + Half * 0.8);
+	const IBSHittable* Hittable = Cast<IBSHittable>(Target);
+	const bool bOwnPoint = Hittable && Hittable->GetStrikePoint(H->GetActorLocation(), At);
 
 	const bool bFinisher = Packet.Tag == EBSHitTag::Finisher;
 	const bool bHeavy = bFinisher || Packet.bCrit || Packet.Tag == EBSHitTag::DashAttack || Packet.Tag == EBSHitTag::PlungeStab
@@ -310,7 +312,7 @@ void ABSCombatFx::HandleHitLanded(AActor* Target, const FBSHitPacket& Packet, in
 
 	// Au-dessus de la tête des petits, à hauteur de regard sur un boss
 	FVector Label = At;
-	Label.Z = FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
+	Label.Z = bOwnPoint ? At.Z + 110.0 : FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
 	Numbers.Add(static_cast<int32>(Target->GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()),
 		static_cast<float>(FinalDamage), Packet.bCrit, Label);
 }

@@ -204,6 +204,13 @@ BS_TEST(FBSPvpHudPlayTest, "BestSlayer.PvP.HudEnPartie")
 	BS_TRUE("notre envoi annoncé", S.Hud.Feed.Lines(TEXT("feed")).Num() == 2);
 	BS_TRUE("son d'envoi reçu", S.Sounds.Contains(S.Hud.Cfg.SendInSound));
 	BS_TRUE("envoi : tout tient", Check(S.Hud, "hud_menu"));
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		BSPvpRec::FCanvas C(W);
+		const FBSMenuRect Line = BSPvpHudView::ZoneRect(C, S.Hud, TEXT("feed"), 0);
+		const FBSMenuRect Gauge = BSPvpHudView::GaugeRect(W, S.Hud, 1);
+		BS_TRUE("le fil ne couvre pas la jauge adverse", Line.X >= Gauge.Right() || Line.Y >= Gauge.Bottom());
+	}
 	BS_PASS;
 }
 
@@ -242,6 +249,7 @@ BS_TEST(FBSPvpHudBossTest, "BestSlayer.PvP.HudBoss")
 	FStage S(686.f);
 	S.Run(6.f);
 	BS_TRUE("boss commun présent", S.Hud.bBoss);
+	BS_TRUE("annonce courte, règle dans la consigne", BSPvpText::Head(TEXT("Il surgit : à vous")) == TEXT("Il surgit") && BSPvpText::Head(TEXT("Rien")) == TEXT("Rien"));
 	S.World.Match.OnBossDamaged(EBSPvpTeam::Rouge, 600.f);
 	S.World.Match.OnBossDamaged(EBSPvpTeam::Bleu, 200.f);
 	S.Run(0.5f);

@@ -269,3 +269,7 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 - **V-23. « Victoire » ou « Défaite » reste seul à l'écran** pendant que le HUD s'efface, jusqu'au bilan.
 - **V-24. Barre de vie des Élites :** visible jusqu'à 48 m, 32 m pour les autres, et jamais à travers le décor.
 - **V-25. Un coup sur un Fanal sonne la pierre** (`wall_slam`) : il n'a pas de son à lui dans Godot.
+- **V-26. Un coup sur le Fanal frappe son mur et projette de la pierre.** L'effet se pose sur la surface touchée, du côté du héros, jamais au cœur de la tour (`IBSHittable::GetStrikePoint`, `IsStone`).
+- **V-27. Les secousses du boss commun se sentent dans la fosse et s'éteignent autour.** Entières à l'intérieur, nulles à une fois et demie son rayon du bord : celui qui défend son Fanal garde une image stable. Le solo ne change pas.
+- **V-28. Barre du boss commun : ivoire, avec son nom au-dessus.** Le rouge du solo se confondait avec la vie du joueur et les dangers. Son annonce ne dit que son arrivée ; la règle est dans la consigne.
+- **V-29. En 4:3, le fil des événements passe sous la jauge adverse** au lieu de la couvrir.

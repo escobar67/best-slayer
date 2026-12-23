@@ -108,6 +108,8 @@ namespace BSPvpText
 	BESTSLAYER_API FString Fill(const FString& Template, const TArray<FBSPvpArg>& Args);
 	/** Mots séparés par des espaces (espaces insécables gardées). */
 	BESTSLAYER_API TArray<FString> Words(const FString& Text);
+	/** Ce qui précède le premier « : » (tout le texte s'il n'y en a pas). */
+	BESTSLAYER_API FString Head(const FString& Text);
 }
 
 /** Palette du HUD PvP (`hud.json > pvp_hud`). */

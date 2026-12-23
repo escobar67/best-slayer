@@ -7,6 +7,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Engine/HitResult.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -21,6 +22,11 @@ namespace BSPvpFanalImpl
 	const TCHAR* const RiftColor = TEXT("#9B4DFF");
 	const TCHAR* const FillColor = TEXT("#8A96A8");
 	const TCHAR* const RimColor = TEXT("#9FB4D8");
+
+	/** Impact d'un coup : hauteur de lame au-dessus du centre du héros, plancher, écart au mur (cm). */
+	constexpr double BladeUpCm = 25.0;
+	constexpr double LowestCm = 40.0;
+	constexpr double OffWallCm = 12.0;
 
 	/** Matière du modèle → matière de la Fonderie. */
 	const TCHAR* MaterialFor(const FString& Name)
@@ -104,7 +110,11 @@ void ABSPvpFanal::AddColliders(const FBSDebordementLayout& Layout)
 	FVector Foot = FVector::ZeroVector;
 	for (const FBSPvpCollider& C : Layout.Colliders)
 	{
-		if (C.Fanal == Side && C.Radius > 0.f) { Foot = BSArenaSpace::ToUnreal(FVector(C.Center.X, 0.0, C.Center.Z)); }
+		if (C.Fanal == Side && C.Radius > 0.f)
+		{
+			Foot = BSArenaSpace::ToUnreal(FVector(C.Center.X, 0.0, C.Center.Z));
+			DrumCm = C.Radius * 100.f;
+		}
 	}
 	// L'axe −X du modèle regarde le centre de l'arène
 	SetActorLocationAndRotation(Foot, FRotator(0.f, static_cast<float>(Foot.Rotation().Yaw), 0.f));
@@ -147,6 +157,19 @@ void ABSPvpFanal::AddColliders(const FBSDebordementLayout& Layout)
 			BSPvpFanalImpl::Solidify(*Box);
 		}
 	}
+}
+
+bool ABSPvpFanal::GetStrikePoint(const FVector& From, FVector& OutAt) const
+{
+	const FVector Axis = GetActorLocation();
+	const FVector ToHero = (From - Axis).GetSafeNormal2D();
+	const double Z = FMath::Max(From.Z + BSPvpFanalImpl::BladeUpCm, Axis.Z + BSPvpFanalImpl::LowestCm);
+	// Contreforts et socle dépassent du fût : la surface vraiment touchée d'abord, le fût sinon (héros collé au mur)
+	FHitResult Hit;
+	const bool bWall = ActorLineTraceSingle(Hit, FVector(From.X, From.Y, Z), FVector(Axis.X, Axis.Y, Z), ECC_WorldDynamic, FCollisionQueryParams());
+	OutAt = bWall && !Hit.bStartPenetrating ? Hit.ImpactPoint : FVector(Axis.X, Axis.Y, Z) + ToHero * DrumCm;
+	OutAt += ToHero * BSPvpFanalImpl::OffWallCm;
+	return true;
 }
 
 void ABSPvpFanal::AddMeshes()

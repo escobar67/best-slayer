@@ -44,6 +44,8 @@ public:
 
 	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
 	virtual bool CanReceiveHeroHit() const override { return bOpen && !bFallen; }
+	virtual bool GetStrikePoint(const FVector& From, FVector& OutAt) const override;
+	virtual bool IsStone() const override { return true; }
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
@@ -52,6 +54,8 @@ private:
 	bool bFallen = false;
 	bool bCrumbled = false;
 	float LastPressure = 0.f;
+	/** Rayon du fût (cm). */
+	float DrumCm = 0.f;
 	FBSFanalLookConfig Look;
 	FBSFanalModel Model;
 	FBSFanalAnimator Animator;

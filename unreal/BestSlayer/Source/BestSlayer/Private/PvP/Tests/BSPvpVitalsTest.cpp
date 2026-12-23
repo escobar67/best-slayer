@@ -114,6 +114,7 @@ BS_TEST(FBSPvpVitalsPlayTest, "BestSlayer.PvP.CombatAffichage")
 	F.bBoss = true;
 	F.BossMaxHealth = 4000.f;
 	F.BossHealth = 2300.f;
+	F.BossName = TEXT("Le Contremaître");
 	F.HurtAgeS = 100.f;
 	F.Abilities[2].Ready = 1.f;
 	Hud.bBoss = true;
@@ -121,6 +122,11 @@ BS_TEST(FBSPvpVitalsPlayTest, "BestSlayer.PvP.CombatAffichage")
 	Hud.bBoss = true;
 	BS_EQ("deux marques de phase", V.Boss.Anchors().Num(), 2);
 	BS_TRUE("boss : tout tient", BSPvpVitalsUtil::Fits(V, Hud, "combat_boss"));
+	BSPvpRec::FCanvas BossBar;
+	V.DrawScreen(BossBar);
+	BS_TRUE("le boss est nommé", BossBar.HasText(TEXT("Le Contremaître")));
+	const FBSPvpVitalsConfig Look = FBSPvpVitalsConfig::Load(BSPvpTestData::Hud(), FBSHudTuning());
+	BS_TRUE("sa vie n'est pas rouge", Look.BossFill.R - Look.BossFill.B < 0.12f && Look.BossTop.R - Look.BossTop.B < 0.12f);
 	// À terre, puis question d'abandon
 	F.bDown = true;
 	F.BackS = 6.4f;

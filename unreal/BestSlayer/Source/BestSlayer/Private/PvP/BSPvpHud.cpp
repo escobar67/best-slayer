@@ -664,7 +664,8 @@ void FBSPvpHud::OnEvent(const FBSPvpEvent& E, const FBSPvpMatch& Match, const FB
 		else if (bMine) { Feed.Push(TEXT("gift"), TrF(TEXT("pvp.msg.gift_petards"), {{TEXT("n"), Number(E.Count)}}), FString(), EBSPvpTone::Enemy); }
 		break;
 	case EBSPvpEventType::BossSpawned:
-		Feed.Push(TEXT("boss"), TrF(TEXT("pvp.msg.boss_appeared"), {{TEXT("boss"), Frame.BossName}}));
+		// La règle (« l'équipe qui inflige… ») est déjà dans la consigne : l'annonce ne garde que l'événement
+		Feed.Push(TEXT("boss"), BSPvpText::Head(TrF(TEXT("pvp.msg.boss_appeared"), {{TEXT("boss"), Frame.BossName}})));
 		break;
 	case EBSPvpEventType::BossWithdrawn:
 		Feed.Push(TEXT("boss"), Tr(TEXT("pvp.msg.boss_withdrew")));
@@ -1416,8 +1417,10 @@ FBSMenuRect BSPvpHudView::ZoneRect(const IBSPvpCanvas& C, const FBSPvpHud& Hud, 
 	const float Line = Z.LinePx * static_cast<float>(Row);
 	if (Zone == TEXT("feed"))
 	{
-		const float Top = Hud.bBoss ? FMath::Max(Z.TopPx, Stack + 10.f) : Z.TopPx;
-		return FBSMenuRect{W - Z.RightPx - Z.WidthPx, Top + Line, Z.WidthPx, Z.LinePx};
+		// Écran étroit ou boss : le fil passe sous la jauge adverse au lieu de la couvrir
+		const float Left = W - Z.RightPx - Z.WidthPx;
+		const bool bUnder = Hud.bBoss || Left < GaugeRect(W, Hud, 1).Right() + 10.f;
+		return FBSMenuRect{Left, (bUnder ? FMath::Max(Z.TopPx, Stack + 10.f) : Z.TopPx) + Line, Z.WidthPx, Z.LinePx};
 	}
 	if (Zone == TEXT("refusal"))
 	{
