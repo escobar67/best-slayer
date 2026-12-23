@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **écran de réaffectation des touches** dans l'onglet Commandes des options
+  (`UI/Menus/BSMenuKeys`, `BSMenuOptions`, `BSMenuWidget`), au-dessus de `FBSRebindSession`. Capture, échange annoncé, touche perdue en rouge, remise
+  d'une case ou de toutes (D-36). Test `BestSlayer.Menus.Touches` sur trois largeurs. Relecteurs neufs : 7,5/10 deux fois, remarques corrigées depuis, pas renoté.
+  **ATTEND LE PC** : compilation MSVC, puis à la manette : stick choisi comme touche, L3 sans prendre le stick, B et Menu pour annuler.
+  Reste : passer un seul sens de stick sur un bouton retire l'analogique aux trois autres (`Core/BSSettingsModel`, `BSInputBinder`) ; vider une case.
 - 2026-12-23 (Claude, fil « Réécrire Best Slayer sous Unreal », intégration) : **lots 498 à 516 réunis et branchés** sur
   `claude/project-thread-4xk2a2-cloud` : caméra, visée, arrivées et plans des héros, clavier du joueur, interface de partie, sept ennemis,
   Radôme, sons, sauvegarde et réglages, tutoriel et entraînement (ouverts depuis l'accueil, retour à l'accueil, porte réparée à chaque appel).

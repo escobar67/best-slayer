@@ -15,6 +15,8 @@ struct FBSMenuKeyRow
 	FString Keys[2];
 	/** L'action avait une touche ici au départ et n'en a plus : à signaler au joueur. */
 	bool bLost[2] = {false, false};
+	/** Touches fixes qui répondent en plus de celle affichée (« B » pour le dash), vide sinon. */
+	FString Also[2];
 };
 
 /** Touches du joueur pour l'écran des options : lignes, capture d'une touche, échange, retour aux touches d'origine. Sans moteur. */
@@ -27,6 +29,8 @@ public:
 	/** Les commandes que le jeu lit, dans l'ordre et les groupes des réglages. */
 	TArray<FBSMenuKeyRow> Rows() const;
 	void Begin(const FString& Id, bool bPad);
+	/** Propose la touche d'origine d'une case ; faux si elle l'a déjà ou n'en avait pas. */
+	bool Restore(const FString& Id, bool bPad);
 	/** Touche enfoncée, en nom de FKey. */
 	void Press(const FString& KeyName);
 	void Answer(bool bSwap) { Session.Answer(bSwap); }
@@ -37,7 +41,14 @@ public:
 	bool IsAsking() const { return Session.GetState() == FBSRebindSession::EState::AskSwap; }
 	bool IsForPad() const { return Session.GetSlot() == EBSBindSlot::Gamepad; }
 	FString ActionLabel() const;
-	const FString& Message() const { return Session.GetMessage(); }
+	/** Touche actuelle de l'action en cours, « — » sans touche. */
+	FString CurrentLabel() const;
+	/** Bouton réservé qui annule à la manette, nommé comme partout dans les réglages. */
+	FString PadCancelLabel() const;
+	/** L'échange proposé laisserait une autre action sans rien. */
+	bool IsLossy() const { return bLossy; }
+	/** Consigne, refus expliqué, ou ce que l'échange donnera à chaque action. */
+	const FString& Message() const { return Note.IsEmpty() ? Session.GetMessage() : Note; }
 	/** Temps restant pour choisir, de 1 à 0. */
 	float TimeShare() const { return Session.GetTimeLeft() / FBSRebindSession::TimeoutS; }
 	void ResetAll() { Store.Reset(EBSSettingsPart::Bindings); }
@@ -46,4 +57,10 @@ private:
 	FBSSettingsStore& Store;
 	std::function<FBSKeyLayout()> Layout;
 	FBSRebindSession Session;
+	bool bLossy = false;
+	FString Note;
+
+	void PressPhysical(const std::string& Key, const FBSKeyLayout& Now);
+	/** « Saut prendra E. Ultime prendra J. » */
+	FString Outcome(const std::string& Key) const;
 };

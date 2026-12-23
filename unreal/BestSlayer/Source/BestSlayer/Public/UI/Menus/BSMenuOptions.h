@@ -134,8 +134,17 @@ private:
 	TArray<FKeyGroup> KeyGroups;
 	/** Depuis quand la fenêtre de choix est ouverte (s). */
 	float CaptureTime = 0.f;
+	/** Touches qui viennent de changer, et depuis quand (s). */
+	TArray<FString> Fresh;
+	float FreshAge = 100.f;
+	/** Mot affiché un moment à la place de l'aide (« Aucun appui… »). */
+	FString Notice;
+	bool bPadShown = false;
 	void LayKeys(TArray<FBSMenuItem>& Out);
-	void AfterKey();
+	/** bAnswered : la confirmation a déjà sonné. */
+	void AfterKey(bool bAnswered);
+	/** Fenêtre d'échange, fin ou refus, selon l'état de la capture. */
+	void FollowKey();
 	void PaintKeys(IBSMenuCanvas& C) const;
 	void PaintCapture(IBSMenuCanvas& C) const;
 

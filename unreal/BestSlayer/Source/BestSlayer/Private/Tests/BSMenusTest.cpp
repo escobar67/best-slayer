@@ -1019,10 +1019,42 @@ BS_TEST(FBSMenusKeysTest, "BestSlayer.Menus.Touches")
 		BS_TRUE("échange", Label(TEXT("key:jump")) == FString(TEXT("E")) && Label(TEXT("key:ultimate")) == FString(TEXT("J")));
 		// Une action peut finir sans touche : la case le dit
 		Click(TEXT("key:look_left"));
+		S.KeyPressed(TEXT("F11"));
+		BS_TRUE("touche réservée refusée", S.WantsKey());
 		S.KeyPressed(TEXT("F"));
+		BS_TRUE("la perte se dit", S.GetConfirm().Page.Items[0].Label == FString(TEXT("Remplacer")));
+		Wait(S, 0.4f);
+		BS_TRUE("longue question propre", PaintFlaws(S, bMain ? "options_perte" : "options_perte_autre", W).IsEmpty());
 		S.Input(EBSMenuInput::Left);
 		S.Input(EBSMenuInput::Accept);
 		BS_TRUE("plus rien pour Interagir", Label(TEXT("key:interact")) == FString(TEXT("—")));
+		// Mauvais appareil : expliqué, et le temps repart
+		Click(TEXT("key:jump"));
+		Wait(S, 6.f);
+		S.KeyPressed(TEXT("Gamepad_FaceButton_Bottom"));
+		Wait(S, 3.f);
+		BS_TRUE("attend toujours le clavier", S.WantsKey() && S.Keys->Message().Contains(TEXT("clavier")));
+		S.KeyPressed(TEXT("Gamepad_FaceButton_Right"));
+		BS_TRUE("B annule une case du clavier", !S.WantsKey() && Label(TEXT("key:jump")) == FString(TEXT("E")));
+		// Double-clic sur la case : le second clic ne choisit rien
+		Click(TEXT("key:jump"));
+		S.KeyPressed(TEXT("LeftMouseButton"));
+		BS_TRUE("double-clic ignoré", S.WantsKey() && !S.GetConfirm().bOpen);
+		Wait(S, 0.4f);
+		S.KeyPressed(TEXT("LeftMouseButton"));
+		BS_TRUE("clic posé accepté", S.GetConfirm().bOpen);
+		S.Input(EBSMenuInput::Back);
+		Wait(S, 0.1f);
+		// Une case reprend sa touche d'origine, une autre qui l'a déjà refuse
+		Click(TEXT("key:jump"));
+		S.KeyPressed(TEXT("Escape"));
+		S.Input(EBSMenuInput::Details);
+		BS_TRUE("touche d'origine de la case", Label(TEXT("key:jump")) == FString(TEXT("Espace")));
+		S.Input(EBSMenuInput::Details);
+		BS_TRUE("déjà d'origine", Label(TEXT("key:jump")) == FString(TEXT("Espace")) && !S.WantsKey());
+		Click(TEXT("pad:jump"));
+		S.KeyPressed(TEXT("Gamepad_LeftThumbstick"));
+		BS_TRUE("bouton de manette posé", !S.WantsKey() && Label(TEXT("pad:jump")) == FString(TEXT("L3")));
 		Click(TEXT("pad:dash"));
 		Wait(S, 8.2f);
 		BS_FALSE("sans appui, la capture s'arrête", S.WantsKey());

@@ -16,6 +16,17 @@ namespace BSMenuWidgetDetail
 {
 	constexpr float StickOn = 0.55f;
 	constexpr float StickOff = 0.35f;
+	/** Stick revenu au centre, et le temps qu'il doit y passer. */
+	constexpr float StickRest = 0.2f;
+	constexpr float StickRestS = 0.15f;
+	/** Temps pendant lequel un stick doit rester poussé pour être choisi. */
+	constexpr float StickHoldS = 0.12f;
+
+	bool IsStickKey(const FKey& Key)
+	{
+		return Key == EKeys::Gamepad_LeftStick_Up || Key == EKeys::Gamepad_LeftStick_Down || Key == EKeys::Gamepad_LeftStick_Left || Key == EKeys::Gamepad_LeftStick_Right
+			|| Key == EKeys::Gamepad_RightStick_Up || Key == EKeys::Gamepad_RightStick_Down || Key == EKeys::Gamepad_RightStick_Left || Key == EKeys::Gamepad_RightStick_Right;
+	}
 	constexpr float FirstRepeatS = 0.38f;
 	constexpr float NextRepeatS = 0.12f;
 
@@ -162,6 +173,12 @@ void UBSMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		return; // l'entrée de l'écran se joue une fois le voile levé
 	}
+	if (StickWish.IsValid())
+	{
+		StickWishS -= Dt;
+		if (!Screen->WantsKey()) { StickWish = FKey(); }
+		else if (StickWishS <= 0.f) { Take(StickWish); }
+	}
 	TickStick(Dt);
 	Screen->Tick(Dt);
 }
@@ -193,6 +210,12 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 		return FReply::Handled(); // un écran que le voile cache ne répond pas à l'aveugle
 	}
 	const FKey Key = InKeyEvent.GetKey();
+	if (Key == Taken)
+	{
+		// Encore tenue depuis qu'elle a été choisie : sa répétition ne pilote pas le menu
+		if (InKeyEvent.IsRepeat()) { return FReply::Handled(); }
+		Taken = FKey();
+	}
 	if (Screen->WantsKey())
 	{
 		// La touche qui a ouvert la capture se répète tant qu'elle est tenue : seul un nouvel appui compte
@@ -223,6 +246,13 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
+FReply UBSMenuWidget::NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == StickWish) { StickWish = FKey(); }
+	if (InKeyEvent.GetKey() == Taken) { Taken = FKey(); }
+	return Super::NativeOnKeyUp(InGeometry, InKeyEvent);
+}
+
 FReply UBSMenuWidget::NativeOnAnalogValueChanged(const FGeometry& InGeometry, const FAnalogInputEvent& InAnalogEvent)
 {
 	const FKey Key = InAnalogEvent.GetKey();
@@ -236,13 +266,40 @@ FReply UBSMenuWidget::NativeOnAnalogValueChanged(const FGeometry& InGeometry, co
 
 void UBSMenuWidget::Capture(const FKey& Key)
 {
+	if (BSMenuWidgetDetail::IsStickKey(Key))
+	{
+		StickWish = Key;
+		StickWishS = BSMenuWidgetDetail::StickHoldS;
+		return;
+	}
+	Take(Key);
+}
+
+void UBSMenuWidget::Take(const FKey& InKey)
+{
+	const FKey Key = InKey; // InKey peut être StickWish, vidé ici
+	StickWish = FKey();
 	Screen->Env.bPad = Key.IsGamepadKey();
+	Taken = Key;
+	if (Key == EKeys::Gamepad_LeftStick_Up || Key == EKeys::Gamepad_LeftStick_Down || Key == EKeys::Gamepad_LeftStick_Left || Key == EKeys::Gamepad_LeftStick_Right)
+	{
+		Stick.bLocked = true;
+		Stick.Wait = BSMenuWidgetDetail::StickRestS;
+	}
 	Screen->KeyPressed(Key.GetFName().ToString());
 }
 
 void UBSMenuWidget::TickStick(float Dt)
 {
 	using namespace BSMenuWidgetDetail;
+	if (Stick.bLocked)
+	{
+		// Unreal annonce le stick bien avant la butée : il doit rester au centre un moment avant de piloter de nouveau
+		Stick.Wait = FMath::Max(FMath::Abs(Stick.X), FMath::Abs(Stick.Y)) < StickRest ? Stick.Wait - Dt : StickRestS;
+		Stick.bLocked = Stick.Wait > 0.f;
+		Stick.Held = -1;
+		return;
+	}
 	const float Threshold = Stick.Held >= 0 ? StickOff : StickOn;
 	int32 Dir = -1;
 	if (FMath::Max(FMath::Abs(Stick.X), FMath::Abs(Stick.Y)) > Threshold)
@@ -256,13 +313,7 @@ void UBSMenuWidget::TickStick(float Dt)
 		Stick.Held = -1;
 		return;
 	}
-	if (Screen->WantsKey())
-	{
-		// Un stick poussé pour être choisi ne déplace pas le menu ensuite
-		Stick.Held = Dir;
-		Stick.Wait = FirstRepeatS;
-		return;
-	}
+	if (Screen->WantsKey()) { return; }
 	Stick.Wait -= Dt;
 	if (Dir != Stick.Held || Stick.Wait <= 0.f)
 	{
@@ -315,6 +366,12 @@ FReply UBSMenuWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const
 	// Un clic dans le vide ne fait pas perdre le clavier au menu
 	SetKeyboardFocus();
 	return FReply::Handled();
+}
+
+FReply UBSMenuWidget::NativeOnMouseButtonDoubleClick(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	// Deux clics rapides : le second compte comme un appui, il peut être la touche choisie
+	return NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 }
 
 FReply UBSMenuWidget::NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)

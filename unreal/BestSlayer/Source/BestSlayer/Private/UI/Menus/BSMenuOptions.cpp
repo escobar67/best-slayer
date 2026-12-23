@@ -354,38 +354,51 @@ void FBSMenuOptionsScreen::LayKeys(TArray<FBSMenuItem>& Out)
 void FBSMenuOptionsScreen::KeyPressed(const FString& KeyName)
 {
 	if (!WantsKey()) { return; }
-	const FString Before = Keys->Message();
+	// Second clic d'un double-clic sur la case : il ouvrait la capture, il ne choisit rien
+	if (CaptureTime < 0.25f && KeyName.Contains(TEXT("MouseButton"))) { return; }
 	Keys->Press(KeyName);
+	FollowKey();
+}
+
+void FBSMenuOptionsScreen::FollowKey()
+{
 	if (Keys->IsAsking())
 	{
-		Ask(FString(TEXT("Touche déjà prise")), Keys->Message(), FString(TEXT("Échanger")), T(TEXT("confirm.cancel")), {TEXT("swap_key"), FString()});
+		Ask(FString(Keys->IsForPad() ? TEXT("Bouton déjà pris") : TEXT("Touche déjà prise")), Keys->Message(), FString(Keys->IsLossy() ? TEXT("Remplacer") : TEXT("Échanger")), T(TEXT("confirm.cancel")), {TEXT("swap_key"), FString()});
 	}
-	else if (!Keys->IsWaiting()) { AfterKey(); }
-	else if (!(Keys->Message() == Before)) { Sound(EBSMenuSound::Refuse); }
+	else if (!Keys->IsWaiting()) { AfterKey(false); }
+	else { Sound(EBSMenuSound::Refuse); }
 }
 
 /** La capture vient de finir, avec ou sans nouvelle touche. */
-void FBSMenuOptionsScreen::AfterKey()
+void FBSMenuOptionsScreen::AfterKey(bool bAnswered)
 {
 	const TArray<FKeyLine> Old = KeyLines;
 	Rebuild();
-	bool bNew = false;
+	Fresh.Reset();
 	for (int32 I = 0; I < KeyLines.Num() && I < Old.Num(); ++I)
 	{
 		for (int32 Slot01 = 0; Slot01 < 2; ++Slot01)
 		{
 			if (KeyLines[I].Row.Keys[Slot01] == Old[I].Row.Keys[Slot01]) { continue; }
-			bNew = true;
 			// Les touches changées s'allument un instant : un échange se voit des deux côtés
-			if (FBSMenuItem* Item = Page.Find(BSMenuOptionsDetail::KeyId(KeyLines[I].Row.Id, Slot01 == 1))) { Item->Press = 1.f; }
+			Fresh.Add(BSMenuOptionsDetail::KeyId(KeyLines[I].Row.Id, Slot01 == 1));
 		}
 	}
-	Sound(bNew ? EBSMenuSound::Accept : EBSMenuSound::Back);
+	FreshAge = 0.f;
+	Notice = FString();
+	if (!bAnswered) { Sound(Fresh.Num() > 0 ? EBSMenuSound::Accept : EBSMenuSound::Back); }
 }
 
 void FBSMenuOptionsScreen::OnTick(float Dt)
 {
+	if (bPadShown != Env.bPad)
+	{
+		bPadShown = Env.bPad;
+		Rebuild(); // les pastilles suivent l'appareil en main
+	}
 	if (!Keys) { return; }
+	FreshAge += Dt;
 	if (Keys->IsAsking() && !Confirm.bOpen)
 	{
 		// « Annuler », Échap ou B dans la fenêtre d'échange
@@ -395,7 +408,11 @@ void FBSMenuOptionsScreen::OnTick(float Dt)
 	if (!Keys->IsWaiting()) { return; }
 	CaptureTime += Dt;
 	Keys->Tick(Dt);
-	if (!Keys->IsWaiting()) { AfterKey(); }
+	if (!Keys->IsWaiting())
+	{
+		AfterKey(false);
+		Notice = TEXT("Aucun appui : rien n'a changé.");
+	}
 }
 
 void FBSMenuOptionsScreen::SetTab(int32 Next)
@@ -473,6 +490,13 @@ void FBSMenuOptionsScreen::OnBack()
 
 bool FBSMenuOptionsScreen::OnInput(EBSMenuInput In)
 {
+	const FBSMenuItem* const Cell = Page.Focused();
+	if (In == EBSMenuInput::Details && Keys != nullptr && Cell != nullptr && Cell->Kind == EBSMenuItemKind::Custom)
+	{
+		if (Keys->Restore(Cell->Id.Mid(4, 64), Cell->Id.StartsWith(TEXT("pad:")))) { FollowKey(); }
+		else { Sound(EBSMenuSound::Refuse); }
+		return true;
+	}
 	if (In == EBSMenuInput::PrevTab || In == EBSMenuInput::NextTab)
 	{
 		SetTab(Tab + (In == EBSMenuInput::NextTab ? 1 : -1));
@@ -545,7 +569,7 @@ void FBSMenuOptionsScreen::OnConfirmed(const FBSMenuEvent& E)
 	{
 		if (E.Id == FString(TEXT("swap_key"))) { Keys->Answer(true); }
 		else { Keys->ResetAll(); }
-		AfterKey();
+		AfterKey(true);
 		return;
 	}
 	Events.Add(E);
@@ -595,9 +619,25 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 		FString Help = BSMenuOptions::HelpOf(Now->Id);
 		if (Now->Kind == EBSMenuItemKind::Custom)
 		{
-			Help = FString(Env.bPad ? TEXT("A") : TEXT("Entrée ou clic")) + FString(TEXT(" : choisir une autre touche. Échap, F11 et Start ne changent pas, et les menus gardent les leurs."));
+			bool bLost = false;
+			FString Also;
+			for (const FKeyLine& L : KeyLines)
+			{
+				for (int32 Slot01 = 0; Slot01 < 2; ++Slot01)
+				{
+					if (!(KeyId(L.Row.Id, Slot01 == 1) == Now->Id)) { continue; }
+					bLost = L.Row.bLost[Slot01];
+					Also = L.Row.Also[Slot01];
+				}
+			}
+			const FString How = FString(Env.bPad ? TEXT("A : changer. Y : touche d'origine.") : TEXT("Entrée ou clic : changer. Tab : touche d'origine."));
+			if (bLost) { Help = FString(TEXT("Cette action ne répond plus ici. ")) + How; }
+			else if (!Also.IsEmpty()) { Help = FString(TEXT("Répond aussi à ")) + Also + FString(TEXT(". ")) + How; }
+			else { Help = How + FString(TEXT(" Échap, F11 et ")) + Keys->PadCancelLabel() + FString(TEXT(" restent fixes.")); }
+			if (!Notice.IsEmpty() && FreshAge < 3.f) { Help = Notice; }
 		}
-		C.TextFit(F.X + 72.f, F.Bottom() - 112.f, F.W - 144.f, Help, BSMenuDraw::Body(20.f, Soft), 18.f);
+		const float Inset = Tab == CommandsTab ? 48.f : 72.f; // au bord des libellés de la page
+		C.TextFit(F.X + Inset, F.Bottom() - 112.f, F.W - 2.f * Inset, Help, BSMenuDraw::Body(20.f, Soft), 18.f);
 	}
 	if (WantsKey()) { PaintCapture(C); }
 }
@@ -635,7 +675,8 @@ void FBSMenuOptionsScreen::PaintKeys(IBSMenuCanvas& C) const
 			const FBSMenuRect& R = It->Rect;
 			const bool bLost = L.Row.bLost[Slot01];
 			C.Box(R, InkGround.WithA(0.7f));
-			C.Box(R, Steel.WithA(0.08f + 0.2f * It->Glow + (Env.bPhotosensitive ? 0.15f : 0.4f) * It->Press));
+			const float Flash = Fresh.Contains(It->Id) ? 1.f - BSMenuDraw::Ease(FreshAge, 0.25f, 0.65f) : 0.f;
+			C.Box(R, Steel.WithA(0.08f + 0.2f * It->Glow + (Env.bPhotosensitive ? 0.2f : 0.45f) * Flash));
 			C.Frame(R, 1.f, bOn ? Ink : (bLost ? Red : Steel.WithA(0.28f)));
 			const FBSMenuTextStyle Style = BSMenuDraw::Strong(20.f, bLost ? Red : (L.Row.Keys[Slot01] == FString(TEXT("—")) ? Dim : Ink)).Aligned(EBSMenuAlign::Center);
 			C.TextFit(R.X + R.W * 0.5f, Base, R.W - 16.f, L.Row.Keys[Slot01], Style, 16.f);
@@ -656,7 +697,10 @@ void FBSMenuOptionsScreen::PaintCapture(IBSMenuCanvas& C) const
 	C.Text(B.X + 48.f, B.Y + 52.f, FString(Keys->IsForPad() ? TEXT("MANETTE") : TEXT("CLAVIER ET SOURIS")), BSMenuDraw::Label(18.f, Steel));
 	C.TextFit(B.X + 48.f, B.Y + 108.f, B.W - 96.f, Keys->ActionLabel(), BSMenuDraw::Title(44.f), 30.f);
 	(void)C.Paragraph(B.X + 48.f, B.Y + 166.f, B.W - 96.f, Keys->Message(), BSMenuDraw::Body(22.f), 31.f, 3);
-	const FBSMenuRect Left{B.X + 48.f, B.Bottom() - 56.f, B.W - 96.f, 4.f};
+	const float KeyY = B.Bottom() - 74.f;
+	C.Text(B.X + 48.f, KeyY, FString(TEXT("Actuelle : ")) + Keys->CurrentLabel(), BSMenuDraw::Body(20.f, Dim));
+	BSMenuDraw::KeyHintRight(C, B.Right() - 48.f, KeyY, Env.bPad ? (Keys->IsForPad() ? Keys->PadCancelLabel() : FString(TEXT("B"))) : FString(TEXT("Échap")), T(TEXT("confirm.cancel")));
+	const FBSMenuRect Left{B.X + 48.f, B.Bottom() - 44.f, B.W - 96.f, 4.f};
 	C.Box(Left, Steel.WithA(0.18f));
 	C.Box({Left.X, Left.Y, Left.W * FMath::Clamp(Keys->TimeShare(), 0.f, 1.f), Left.H}, SteelLight);
 }
