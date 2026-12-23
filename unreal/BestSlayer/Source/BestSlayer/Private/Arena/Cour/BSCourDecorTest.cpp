@@ -6,8 +6,10 @@
 
 #include "Arena/Cour/BSCourDecor.h"
 
+#include <array>
 #include <cmath>
 #include <memory>
+#include <set>
 
 namespace BSCourDecorTest
 {
@@ -28,6 +30,11 @@ namespace BSCourDecorTest
 			N += Li.Kind == Kind ? 1 : 0;
 		}
 		return N;
+	}
+
+	bool CourIsSprite(EBSCourMat Mat)
+	{
+		return Mat == EBSCourMat::Flamme || Mat == EBSCourMat::Bougie || Mat == EBSCourMat::Poussiere || Mat == EBSCourMat::Escarbille || Mat == EBSCourMat::Brume || Mat == EBSCourMat::Ciel || Mat == EBSCourMat::Drap;
 	}
 
 	double Dot(const FVector& A, const FVector& B) { return A.X * B.X + A.Y * B.Y + A.Z * B.Z; }
@@ -281,11 +288,82 @@ BS_TEST(FBSCourBossPathTest, "BestSlayer.Arena.Cour.BossDoorReachesCourt")
 {
 	using namespace BSCourDecorTest;
 	bool bOk = false;
-	const FBSCourLayout L = Laid(EBSCourPlace::Nuit, 12, bOk);
-	BS_TRUE("porte de forge présente", L.Door.bPresent);
 	constexpr double BossBody = 2.55;
-	const FVector2D Fight = L.BossEntry();
-	BS_TRUE("le boss tient devant le mur", Fight.X + BossBody <= L.InnerHalf() + 1e-6 && L.IsOpen(Fight, BossBody));
-	BS_TRUE("la place de combat est loin du seuil", L.Door.SillX - L.Door.FightX > 7.5);
+	int32 Bad = 0, Blocked = 0, Rough = 0;
+	double Nearest = 99.0;
+	for (uint64 Seed = 1; Seed <= 200; ++Seed)
+	{
+		const FBSCourLayout L = Laid(EBSCourPlace::Nuit, Seed, bOk);
+		const FVector2D Fight = L.BossEntry();
+		// au sol de la cour, debout : ni sur les marches de la terrasse, ni sur une estrade, ni contre un obstacle
+		Bad += L.Door.bPresent && L.IsOpen(Fight, BossBody) && L.CanStand(Fight, 1.2) ? 0 : 1;
+		Nearest = FMath::Min(Nearest, Fight.X);
+		// trajet de sortie sur la vraie disposition : rien de solide dans la cour, aucune marche qu'il ne puisse suivre
+		bool bThrough = false;
+		double Was = L.WalkHeight(FVector2D(29.0, L.Door.AlongM));
+		for (double X = 29.0; X > Fight.X; X -= 0.4)
+		{
+			const FVector2D P(X, L.Door.AlongM);
+			const double Z = L.WalkHeight(P);
+			bThrough = bThrough || (X < 27.0 && !L.IsOpen(P, 0.4));
+			Rough += Z - Was > 0.25 ? 1 : 0;
+			Was = Z;
+		}
+		Blocked += bThrough ? 1 : 0;
+	}
+	// le relief vient de Godot et ne connaît pas cette place : une graine sur cent peut poser un tronçon devant la porte
+	BS_TRUE("place du boss plate et libre", Bad <= 2);
+	BS_TRUE("rien de solide sur sa sortie", Blocked <= 2);
+	std::printf("places du boss : %d prises, %d sorties barrées sur 200, au plus près x = %.1f m\n", Bad, Blocked, Nearest);
+	BS_EQ("aucune marche montante sur sa sortie", Rough, 0);
+	BS_TRUE("il combat du côté de la porte", Nearest > 13.0);
+	BS_PASS;
+}
+
+BS_TEST(FBSCourNoTwinTest, "BestSlayer.Arena.Cour.NoTwinFaces")
+{
+	using namespace BSCourDecorTest;
+	for (const EBSCourPlace Place : AllPlaces)
+	{
+		bool bOk = false;
+		const FBSCourLayout L = Laid(Place, 12, bOk);
+		const std::unique_ptr<FBSCourDecor> D = std::make_unique<FBSCourDecor>();
+		FBSCourDecor::Build(L, *D);
+		// deux faces au même endroit, tournées du même côté : elles scintillent en jeu
+		std::set<std::array<long long, 6>> Seen;
+		int32 Twins = 0;
+		for (const FBSCourBlock& B : D->Blocks)
+		{
+			for (int32 m = 0; m < static_cast<int32>(EBSCourMat::Count); ++m)
+			{
+				const FBSCourSection& S = B.Section(static_cast<EBSCourMat>(m));
+				if (B.bShadowOnly || CourIsSprite(static_cast<EBSCourMat>(m)))
+				{
+					continue;
+				}
+				for (int32 t = 0; t + 2 < S.Triangles.Num(); t += 3)
+				{
+					const FVector& P0 = S.Vertices[S.Triangles[t]], & P1 = S.Vertices[S.Triangles[t + 1]], & P2 = S.Vertices[S.Triangles[t + 2]];
+					const FVector N = Cross(P1 - P0, P2 - P0);
+					if (Dot(N, N) < 1.0)
+					{
+						continue;
+					}
+					const FVector G = B.Origin + B.AxisX * ((P0.X + P1.X + P2.X) / 3.0) + B.AxisY * ((P0.Y + P1.Y + P2.Y) / 3.0) + B.AxisZ * ((P0.Z + P1.Z + P2.Z) / 3.0);
+					const FVector W = B.AxisX * N.X + B.AxisY * N.Y + B.AxisZ * N.Z;
+					const double Len = std::sqrt(Dot(W, W));
+					const std::array<long long, 6> Key = {std::llround(G.X * 20.0), std::llround(G.Y * 20.0), std::llround(G.Z * 20.0),
+						std::llround(W.X / Len * 20.0), std::llround(W.Y / Len * 20.0), std::llround(W.Z / Len * 20.0)};
+					if (!Seen.insert(Key).second)
+					{
+						++Twins;
+						if (Twins < 12) { std::printf("jumelle : %s matière %d en (%.2f, %.2f, %.2f) m\n", *B.Name, m, G.X / 100.0, G.Y / 100.0, G.Z / 100.0); }
+					}
+				}
+			}
+		}
+		std::printf("lieu %d : %d faces jumelles\n", static_cast<int>(Place), Twins);
+		BS_EQ("aucune face en double", Twins, 0);
+	}
 	BS_PASS;
 }

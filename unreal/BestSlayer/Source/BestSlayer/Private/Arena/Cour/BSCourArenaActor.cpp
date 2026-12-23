@@ -35,6 +35,7 @@ namespace BSCourActorImpl
 	constexpr float CourForgeRangeCm = 1100.f;
 	/** Lueur des galeries : gris-bleu de la nuit. */
 	const FBSRadomeRgb CourGalleryColor = {0.72f, 0.79f, 0.92f};
+	const FBSRadomeRgb CourDayGalleryColor = {1.f, 0.9f, 0.77f};
 	/** Appoint : nuit presque neutre ; jour, pierre chaude qui renvoie le soleil. */
 	const FBSRadomeRgb CourFillNight = {0.80f, 0.83f, 0.90f};
 	const FBSRadomeRgb CourFillDay = {1.f, 0.93f, 0.84f};
@@ -509,9 +510,9 @@ void ABSCourArenaActor::BuildLighting(const FBSCourDecor& Source, bool bPaintedS
 			break;
 		case EBSCourLight::Gallery:
 			Name = TEXT("LueurGalerie");
-			Cd = L.bDay ? 0.f : Calib.GalleryCd;
+			Cd = L.bDay ? Calib.DayGalleryCd : Calib.GalleryCd;
 			Range = CourGalleryRangeCm;
-			Tint = CourGalleryColor;
+			Tint = L.bDay ? CourDayGalleryColor : CourGalleryColor;
 			Specular = 0.f;
 			break;
 		default:

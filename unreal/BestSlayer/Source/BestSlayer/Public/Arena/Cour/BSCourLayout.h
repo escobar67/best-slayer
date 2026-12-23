@@ -142,7 +142,7 @@ struct FBSCourDoor
 	double AlongM = 0.0;
 	/** Seuil au nu du mur du fond et place de combat, devant (x de Godot, m). */
 	double SillX = 39.3;
-	double FightX = 26.9;
+	double FightX = 23.6;
 };
 
 /** Disposition complète d'une des trois cartes. */
@@ -192,6 +192,9 @@ struct BESTSLAYER_API FBSCourLayout
 	/** Points de porte qui reçoivent une dalle gravée : au bord, sur sol plat (jamais au-dessus d'un bassin). */
 	TArray<FVector2D> SlabPoints() const;
 	/** Place de combat du boss à son arrivée, tourné vers le centre. */
+	/** Vrai si un corps de Radius (m) tient debout au niveau de la cour : pieds (1,2 m) à plat, rien qui monte de plus de 25 cm sous lui ; un creux au bord est permis. */
+	bool CanStand(const FVector2D& P, double Radius) const;
+	/** Place de combat du boss : devant la porte, sur la première aire libre où il tient debout, selon le relief tiré. */
 	FVector2D BossEntry() const;
 
 	/** Identifiant de `arena_maps.json` ; « astres_morts » pour l'observatoire. */
@@ -223,7 +226,7 @@ struct BESTSLAYER_API FBSCourCalibration
 	float NightSkyGain = 5.f;
 	float DaySkyGain = 2.f;
 	/** Part du reflet de l'astre sur les surfaces : entier, il blanchit le sol à contre-jour (vers le sud). */
-	float StarSpecular = 0.4f;
+	float StarSpecular = 0.2f;
 	/** Teinte de la SkyLight de jour : compense le bleu du ciel capté. */
 	FLinearColor DaySkyTint = FLinearColor(1.15f, 1.f, 0.78f);
 	/** Appoint sans ombre ni reflet, la nuit : il révèle les faces à l'ombre de l'astre (lux). */
@@ -232,6 +235,8 @@ struct BESTSLAYER_API FBSCourCalibration
 	float DayFillLux = 1.6f;
 	/** Lueurs froides sans reflet au fond des galeries, la nuit (cd). */
 	float GalleryCd = 110.f;
+	/** Les mêmes de jour : rebond chaud de la cour ensoleillée sous les voûtes. */
+	float DayGalleryCd = 90.f;
 	/** Hauteur de l'appoint sur l'horizon (degrés) : presque rasant, il touche les murs, peu le sol. */
 	float FillElevationDeg = 14.f;
 	float FogDensityScale = 10.f;

@@ -322,7 +322,7 @@ lamp("POINT", linear(look["hero_light_color"]), math.pi * look["hero_light_energ
      at=godot_to_blender(*look["hero_light_offset"]), shadow=False, specular=.2)
 CD = {0: ((1, .62, .32), look["candle_energy"] * render["candle_cd_per_energy"]), 1: (linear(look["brazier_color"]), look["brazier_energy"] * render["brazier_cd_per_energy"]),
       2: (linear(look["focal_color"]), look["focal_energy"] * render["focal_cd_per_energy"]), 3: ((1, .32, .08), render["door_spill_cd"]),
-      4: (linear((.72, .79, .92)), 0 if DAY else render["gallery_cd"])}
+      4: (linear((1, .9, .77) if DAY else (.72, .79, .92)), render["day_gallery_cd" if DAY else "gallery_cd"])}
 for kind, p in lights:
     lamp("POINT", CD[kind][0], math.pi * CD[kind][1], {2: 1.2, 4: .6}.get(kind, .14), at=p * UE2B, shadow=kind == 1, specular=0 if kind in (0, 4) else .5)
 

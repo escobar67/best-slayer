@@ -24,7 +24,7 @@ namespace BSCourPieces
 	/** Statue d'astronome encapuchonné (3 m) qui tient un disque de bronze. */
 	void Astronomer(FCourBuilder& M, const FCourFrame& F, const FVector& Foot);
 	/** Voûte d'arêtes sur un rectangle, ogives et clef : X0..X1, Z0..Z1, de Spring à Spring + Rise. */
-	void Vault(FCourBuilder& M, const FCourFrame& F, double X0, double X1, double Z0, double Z1, double Spring, double Rise);
+	void Vault(FCourBuilder& M, const FCourFrame& F, double X0, double X1, double Z0, double Z1, double Spring, double Rise, bool bFirstRib = true);
 	/** Anneau d'astrolabe appareillé (rayon, largeur, épaisseur, de A0 à A0 + Sweep), graduations et rotules de bronze. */
 	void OrbitRing(FCourBuilder& M, const FCourFrame& F, double Radius, double Width, double Thick, double A0, double Sweep, int32 Joints,
 		EBSCourMat Stone, EBSCourMat Metal);

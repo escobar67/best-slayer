@@ -156,12 +156,15 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **A-14. Bord des bassins ondulé et margelle disjointe : à l'œil seulement.** La collision reste celle de Godot, à 5 cm près. L'eau est peinte, elle ne ralentit personne.
 - **A-15. Étoffes sans ombre portée** : elles bougent, et forceraient le recalcul des ombres de toute la galerie à chaque image.
 - **A-16. Décor en maillage procédural (environ 600 000 triangles, sans Nanite).** À convertir en Static Mesh Nanite dans l'éditeur, bloc par bloc, sauf « Relief » qui suit la graine. Attend le PC, avec la mesure du temps d'image.
+  À faire AVANT tout réglage de lumière : sans carte de surface Lumen, ce décor ne rebondit pas la lumière comme dans l'aperçu.
 - **A-17. Le boss suit le sol en sortant de la forge.** Sur la Cour, sa sortie est 1,5 fois plus longue qu'à la Fonderie : 6 pas au lieu de 4, 0,6 s de plus.
   La Fonderie ne change pas.
-- **A-18. Reflet de l'astre à 40 %.** Entier, il blanchissait le sol face au sud, à contre-jour.
-- **A-19. Galerie sud : ombre portée par un toit bas invisible.** L'intérieur reste à l'ombre, la cour n'est assombrie que sur 3 m.
+  Il combat au pied de la terrasse (x = 23,6 m), plus sur ses marches ; si le relief tiré occupe la place, il s'arrête plus près du centre.
+  Sur 200 reliefs, 1 laisse un tronçon contre lui et 2 un obstacle sur sa sortie : le relief est celui de Godot, je ne le change pas.
+- **A-18. Reflet de l'astre à 20 %.** Entier, il blanchissait le sol face au sud, à contre-jour.
+- **A-19. Galerie sud : ombre portée par un toit bas et un mur invisibles.** L'intérieur reste à l'ombre, la cour n'est assombrie que sur 3 m.
 - **A-20. Anneaux de l'astrolabe sans ombre portée** : ils tournent, et leur ombre tombe dans le vide.
-- **A-21. Ambiante de jour réchauffée** : le ciel bleu peignait toute la pierre à l'ombre.
+- **A-21. Ambiante de jour réchauffée** : le ciel bleu peignait toute la pierre à l'ombre. Des lueurs chaudes sous les voûtes tiennent lieu de rebond.
 
 ### Sauvegarde, réglages et touches
 

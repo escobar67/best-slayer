@@ -423,7 +423,7 @@ namespace BSCourCourtImpl
 					}
 				}
 				M.Open = 0.3;
-				Vault(M, G, B.X0, B.X1, ZFront + 0.6, GalleryOut, Spring, std::min(2.7, W * 0.5 - 0.3));
+				Vault(M, G, B.X0, B.X1, ZFront + 0.6, GalleryOut, Spring, std::min(2.7, W * 0.5 - 0.3), i == 0 || Bays[static_cast<size_t>(i - 1)].bPortal);
 			}
 			if (B.bPortal)
 			{
@@ -583,9 +583,8 @@ namespace BSCourCourtImpl
 		M.Stone(EMat::Milieu, W, FVector(0, -0.25, -WallLine - 1.0), FVector(66.0, 0.5, 2.6), 0.06, 0.45);
 		M.Stone(EMat::Pale, W, FVector(0, 0.17, -WallLine - 0.35), FVector(66.0, 0.35, 0.9), 0.06, 0.5);
 		// garde-corps rompu devant l'astrolabe : le vide s'ouvre par une brèche
-		Balustrade(M, W, FVector(-27.0, 0.35, -WallLine - 0.35), FVector(-4.2, 0.35, -WallLine - 0.35), 1.05);
+		Balustrade(M, W, FVector(-27.0, 0.35, -WallLine - 0.35), FVector(-1.3, 0.35, -WallLine - 0.35), 1.05);
 		Balustrade(M, W, FVector(5.6, 0.35, -WallLine - 0.35), FVector(27.0, 0.35, -WallLine - 0.35), 1.05);
-		Balustrade(M, W, FVector(-4.2, 0.35, -WallLine - 0.35), FVector(-1.3, 0.35, -WallLine - 0.35), 1.05);
 		for (int32 k = 0; k < 5; ++k)
 		{
 			const double S = 0.24 + 0.2 * CourHash(k * 2.3);
@@ -829,7 +828,9 @@ void FBSCourDecor::BuildCourt(const FBSCourLayout& L, FBSCourDecor& Out)
 		FBSCourBlock& Shade = Add(TEXT("OmbreSud"), true);
 		Shade.bShadowOnly = true;
 		FCourBuilder M(Shade);
-		M.Box(EMat::Sombre, FCourFrame(), FVector(0, 3.6, 38.0), FVector(74.0, 0.2, 12.6), 0.5);
+		M.Box(EMat::Sombre, FCourFrame(), FVector(0, 3.6, 38.0), FVector(104.0, 0.2, 12.6), 0.5);
+		// mur du fond : le soleil ne passe plus par-dessus pour rayer colonnes et voûtes
+		M.Box(EMat::Sombre, FCourFrame(), FVector(0, 5.0, 39.6), FVector(104.0, 10.0, 0.3), 0.5);
 	}
 	FCourBuilder NorthSide(Add(TEXT("Nord"), true));
 	North(NorthSide, Fire, Out.Lights);

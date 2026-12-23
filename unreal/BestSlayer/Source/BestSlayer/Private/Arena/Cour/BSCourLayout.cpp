@@ -573,7 +573,43 @@ TArray<FVector2D> FBSCourLayout::SlabPoints() const
 
 FVector2D FBSCourLayout::BossEntry() const
 {
-	return Door.bPresent ? FVector2D(Door.FightX, Door.AlongM) : FVector2D(0.0, -InnerHalf() + 8.0);
+	if (!Door.bPresent)
+	{
+		return FVector2D(0.0, -InnerHalf() + 8.0);
+	}
+	// corps entier d'abord ; si une estrade serre trop la terrasse, les pieds au moins à plat
+	constexpr double Body = 2.55, Feet = 1.2, StepM = 0.25;
+	for (const double Clear : {Body, Feet})
+	{
+		for (int32 k = 0; k < 40; ++k)   // au pire 10 m plus près du centre
+		{
+			const FVector2D P(Door.FightX - k * StepM, Door.AlongM);
+			if (IsOpen(P, Body) && CanStand(P, Clear))
+			{
+				return P;
+			}
+		}
+	}
+	return FVector2D(Door.FightX, Door.AlongM);
+}
+
+bool FBSCourLayout::CanStand(const FVector2D& P, double Radius) const
+{
+	constexpr double Feet = 1.2, Slack = 0.05, Rim = 0.25;   // au bord du corps, un bas de rampe passe sous lui
+	if (std::fabs(WalkHeight(P)) > Slack)
+	{
+		return false;
+	}
+	for (int32 k = 0; k < 24; ++k)
+	{
+		const double A = 6.283185307179586 * k / 24.0;
+		const FVector2D Dir(std::cos(A), std::sin(A));
+		if (std::fabs(WalkHeight(P + Dir * Feet)) > Slack || WalkHeight(P + Dir * (Radius * 0.7)) > Slack || WalkHeight(P + Dir * Radius) > Rim)
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 // --- Lecture ----------------------------------------------------------------------------------------------------------
@@ -651,7 +687,7 @@ bool FBSCourLayout::Parse(EBSCourPlace InPlace, const FBSFlatJson& Arena, const 
 		// repère de la galerie Est (tournée de +90°) : x local de Godot = −z du monde
 		Out.Door.AlongM = -(-GalleryM * 0.5 + (Arena.IntOr(TEXT("boss_door.bay"), 0) + 0.5) * BayM);
 		Out.Door.SillX = CourExact(Render.NumberOr(TEXT("door.sill_x"), 39.3f));
-		Out.Door.FightX = CourExact(Render.NumberOr(TEXT("door.fight_x"), 26.9f));
+		Out.Door.FightX = CourExact(Render.NumberOr(TEXT("door.fight_x"), 23.6f));
 	}
 	else if (!Gallery.IsEmpty())
 	{
@@ -681,6 +717,7 @@ FBSCourCalibration FBSCourCalibration::Parse(const FBSFlatJson& Json)
 	C.DayFillLux = Json.NumberOr(TEXT("day_fill_lux"), C.DayFillLux);
 	C.FillElevationDeg = Json.NumberOr(TEXT("fill_elevation_deg"), C.FillElevationDeg);
 	C.GalleryCd = Json.NumberOr(TEXT("gallery_cd"), C.GalleryCd);
+	C.DayGalleryCd = Json.NumberOr(TEXT("day_gallery_cd"), C.DayGalleryCd);
 	C.FogDensityScale = Json.NumberOr(TEXT("fog_density_scale"), C.FogDensityScale);
 	C.FogHeightFalloff = Json.NumberOr(TEXT("fog_height_falloff"), C.FogHeightFalloff);
 	C.VolumetricExtinctionScale = Json.NumberOr(TEXT("volumetric_extinction_scale"), C.VolumetricExtinctionScale);

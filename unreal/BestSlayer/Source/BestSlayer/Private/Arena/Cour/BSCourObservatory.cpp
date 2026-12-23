@@ -37,18 +37,18 @@ namespace BSCourObservatoryImpl
 	{
 		const FCourFrame F = FCourFrame().Moved(P.X, 0, P.Y);
 		M.Lathe(EMat::Milieu, F, {{R, 0.0}, {R, H * 0.22}, {R - 0.06, H * 0.28}, {R - 0.1, H * 0.34}, {R - 0.12, H * 0.72}, {R - 0.02, H * 0.8}, {R, H * 0.86}, {R - 0.01, H * 0.96}, {R - 0.05, H}},
-			40, true, 0.45);
+			12, true, 0.45);
 		// dessus d'une seule pierre fendue de joints rayonnants : la maçonnerie projetée y dessinait un plancher
-		M.Lathe(EMat::Fut, F, {{R - 0.05, H}, {R - 0.3, H}, {0.0, H}}, 40, true, 0.5);
-		for (int32 k = 0; k < 12; ++k)
+		M.Lathe(EMat::Fut, F, {{R - 0.05, H}, {R - 0.3, H}, {0.0, H}}, 12, true, 0.5);
+		for (int32 k = 0; k < 6; ++k)
 		{
-			M.Box(EMat::Sombre, F.Turned(CourTau * (k + 0.5) / 12.0), FVector(R * 0.5 + 0.12, H + 0.001, 0), FVector(R - 0.36, 0.004, 0.022), 0.1);
+			M.Box(EMat::Sombre, F.Turned(CourTau * (k + 0.25) / 6.0), FVector(R * 0.5 + 0.12, H + 0.001, 0), FVector(R - 0.36, 0.004, 0.022), 0.1);
 		}
-		for (int32 k = 0; k < 24; ++k)   // rayons d'heure en bronze encastrés sur le dessus, tambour cannelé
+		for (int32 k = 0; k < 12; ++k)   // repères d'heure en bronze, courts : vus de haut, de longs rayons passaient pour une zone de danger
 		{
-			const FCourFrame G = F.Turned(CourTau * k / 24.0);
-			const double L = k % 6 == 0 ? 0.9 : 0.4;
-			M.Box(EMat::Bronze, G, FVector(R - 0.35 - L * 0.5, H + 0.002, 0), FVector(L, 0.012, k % 6 == 0 ? 0.08 : 0.04));
+			const FCourFrame G = F.Turned(CourTau * k / 12.0);
+			const double L = k % 3 == 0 ? 0.5 : 0.22;
+			M.Box(EMat::Bronze, G, FVector(R - 0.35 - L * 0.5, H + 0.002, 0), FVector(L, 0.012, k % 3 == 0 ? 0.08 : 0.04));
 			M.Stone(EMat::Milieu, G, FVector(R - 0.09, H * 0.53, 0), FVector(0.1, H * 0.36, 0.2), 0.02, 0.55);
 		}
 	}
@@ -134,11 +134,23 @@ namespace BSCourObservatoryImpl
 			{
 				const double H = 8.0 + ((i * 5) % 11);
 				const FCourFrame F = FCourFrame().Moved(Side * (23.0 + i * 5.2), -9.0, -57.0 - (i % 3) * 4.0);
-				M.Lathe(EMat::Lointain, F, {{2.6, 0.0}, {1.7, 6.0}, {1.5, H + 4.0}, {1.95, H + 4.4}, {1.95, H + 5.2}}, 14, false, 0.4);
+				M.Lathe(EMat::Lointain, F, {{2.6, 0.0}, {1.7, 6.0}, {1.85, 6.1}, {1.85, 6.5}, {1.66, 6.6}, {1.6, H * 0.5 + 5.0}, {1.74, H * 0.5 + 5.1}, {1.74, H * 0.5 + 5.4}, {1.56, H * 0.5 + 5.5},
+					{1.5, H + 4.0}, {1.95, H + 4.4}, {1.95, H + 5.2}}, 14, false, 0.4);
 				Crown(M, F, 1.95, H + 5.2, 0.55, 8);
 				M.Spire(EMat::Lointain, F.Moved(0, H + 5.2, 0), 1.55, 6.0, 12, 0, 0.35);
 				M.Box(EMat::Lointain, F, FVector(2.4, (H + 6.0) * 0.35, 0), FVector(4.4, (H + 6.0) * 0.7, 2.6), 0.4);
-				M.Box(EMat::Fenetre, F, FVector(0.3, H + 2.0, 1.55), FVector(0.3, 0.9, 0.12), CourHash(i + Side));
+				if ((i + (Side > 0 ? 1 : 0)) % 2 == 0)   // une tour sur deux est habitée : une lancette au fond de son embrasure
+				{
+					const FCourFrame Win = F.Moved(0.2, H + 2.0, 1.5);
+					M.Box(EMat::Fenetre, Win, FVector(0, 0, 0.02), FVector(0.15, 0.5, 0.06), CourHash(i + Side));
+					M.Box(EMat::Fenetre, Win, FVector(0, 0.29, 0.02), FVector(0.08, 0.1, 0.06), CourHash(i + Side));
+					for (const double K : {-1.0, 1.0})
+					{
+						M.Box(EMat::Lointain, Win, FVector(K * 0.14, 0.02, 0.06), FVector(0.12, 0.74, 0.2), 0.3);
+					}
+					M.Box(EMat::Lointain, Win, FVector(0, 0.44, 0.06), FVector(0.42, 0.14, 0.26), 0.3);
+					M.Box(EMat::Lointain, Win, FVector(0, -0.34, 0.08), FVector(0.46, 0.1, 0.3), 0.3);
+				}
 			}
 		}
 		Island(M, FVector(-46, 2, -92), 9.0, 2, true);

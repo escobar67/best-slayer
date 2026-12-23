@@ -245,7 +245,7 @@ namespace BSCourPieces
 		M.Ball(EMat::Bronze, B, FVector(0, 1.38, -0.52), 0.08, 8);
 	}
 
-	void Vault(FCourBuilder& M, const FCourFrame& F, double X0, double X1, double Z0, double Z1, double Spring, double Rise)
+	void Vault(FCourBuilder& M, const FCourFrame& F, double X0, double X1, double Z0, double Z1, double Spring, double Rise, bool bFirstRib)
 	{
 		constexpr int32 N = 12;
 		auto Height = [&](double U, double V)
@@ -284,7 +284,10 @@ namespace BSCourPieces
 		}
 		M.Sweep(EMat::Pale, RibA, 0.13, 6, false, 0.45);
 		M.Sweep(EMat::Pale, RibB, 0.13, 6, false, 0.45);
-		M.Sweep(EMat::Pale, WallA, 0.16, 6, false, 0.4);
+		if (bFirstRib)   // sinon la travée d'avant l'a déjà posée
+		{
+			M.Sweep(EMat::Pale, WallA, 0.16, 6, false, 0.4);
+		}
 		M.Sweep(EMat::Pale, WallB, 0.16, 6, false, 0.4);
 		const FCourFrame Key = F.Moved((X0 + X1) * 0.5, Spring + Rise - 0.42, (Z0 + Z1) * 0.5);
 		M.Lathe(EMat::Pale, Key, {{0.0, 0.0}, {0.16, 0.03}, {0.34, 0.14}, {0.36, 0.26}, {0.26, 0.42}}, 12, true, 0.5);

@@ -394,6 +394,9 @@ col *= lerp(0.78, 1.18, m_big) * lerp(0.92, 1.06, m_mid);
 float slab = rd.noise(float3(G.x * 0.55, 3.0, G.z * 0.55));
 col *= lerp(0.88, 1.12, slab);
 float r = length(G.xz);
+// usure large : passages polis et plaques sombres, hors du centre où l'on se bat
+float worn = smoothstep(0.32, 0.68, 0.6 * Texture2DSample(Mac, MacSampler, G.zx / 29.0 + float2(0.61, 0.17)).r + 0.4 * m_mid);
+col *= lerp(1.0, lerp(0.66, 1.16, worn), Patch * smoothstep(5.0, 14.0, r));
 float edge = smoothstep(DustEdge, DustEdge + 8.0, max(abs(G.x), abs(G.z)));
 col = lerp(col, DUST_C * Tint * (0.6 + 0.4 * m_mid) * 0.5, edge * 0.35 * smoothstep(0.3, 0.7, m_mid));
 // humidité : film diffus et flaques dans les creux des dalles, loin du centre ; fond des bassins
@@ -869,7 +872,7 @@ def build_materials(arena, waves, grade, render):
                     {"Tile": st["tile_m"], "Value": st["stone_value"], "AoStrength": st["ao_strength"], "JointLevel": st["joint_level"], "JointDark": st["joint_dark"],
                      "JointRough": st["joint_rough"], "WearLevel": st["wear_level"], "WearPolish": st["wear_polish"], "Relief": st["normal_strength"],
                      "Wet": 0.55, "WetRough": 0.22, "WetCenter": wet["center"], "WetInner": wet["inner"], "WetOuter": wet["outer"],
-                     "CenterDark": 0.82, "CenterRadius": 16.0, "DustEdge": 22.0},
+                     "CenterDark": 0.82, "CenterRadius": 16.0, "DustEdge": 22.0, "Patch": 0.25},
                     {"Tint": (0.82, 0.83, 0.85)}, {"A": "SolA", "Nm": "SolN", "R": "SolR", "O": "SolO", "Hm": "SolH", "Mac": "Bruit"})
     metal = surface("M_Cour_Metal", BODY_METAL, {"Rough": 0.5, "Metal": 0.75, "Wear": 0.5, "GlowGain": 0.0},
                     {"Tint": (0.32, 0.25, 0.17), "Patina": (0.24, 0.29, 0.27), "Glow": (1.0, 0.65, 0.35)}, glow=True)
@@ -897,7 +900,7 @@ def build_materials(arena, waves, grade, render):
         def make(name, parent, scalars=None, vectors=None, keep_sat=True):
             make_instance("{}_{}".format(place, name), parent, dict(sat, **(scalars or {})) if keep_sat else scalars, vectors)
 
-        make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 1.45), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4}, {"Tint": look["floor_tint"]})
+        make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 1.45), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.8}, {"Tint": look["floor_tint"]})
         pale, mid = look["stone_pale_tint"], look["stone_mid_tint"]
         make("Pale", stone, vectors={"Tint": pale})
         make("Milieu", stone, {"Dust": 0.1}, {"Tint": mid})
@@ -915,7 +918,7 @@ def build_materials(arena, waves, grade, render):
         make("Drap", cloth)
         make("Lointain", far, {"MistGain": 0.18 if lit else 0.45}, {"Tint": look["far"], "Mist": look["fog"]})
         make("Braise", furnace)
-        make("Fenetre", window, {"Gain": 2.2 if lit else 0.35})
+        make("Fenetre", window, {"Gain": {"Nuit": 2.2, "Jour": 0.35, "Obs": 1.3}[place]})
         make("Lune", moon, {"Gain": 1.4 if lit else 0.12})
         for name, parent in sprites.items():
             make(name, parent, keep_sat=False)
