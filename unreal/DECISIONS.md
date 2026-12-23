@@ -151,3 +151,21 @@ Tranché le 2026-12-23 par le fil « Finir le héros vers Unreal ». Code dans `
 - **H-08. Bots : le motif de Godot, sans rien de plus.** C'est un outil d'essai ; l'équilibrage ne s'y mesure pas.
 - **H-09. Coup de lentille de l'ultime (`screen_punch`)** : pas dans ce lot, il revient au fil des effets AAA avec les autres effets d'écran.
 - **H-10. Touche gardée enfoncée pendant un menu (H39)** : elle ne compte plus à la reprise, il faut la relâcher puis la presser. Vaut pour toutes les actions du héros.
+
+## 6. PvP Débordement
+
+Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code dans `PvP/`. Les règles et les chiffres sont ceux de Godot ; seuls les points ci-dessous s'en écartent ou restent provisoires.
+
+- **V-01. Le duel tourne contre des bots, salon et partie dans la même carte.** Adresse : `L_Fonderie?game=/Script/BestSlayer.BSPvpGameMode`. Le jeu en ligne revient au fil réseau.
+- **V-02. Cartes en réserve, jamais de pause.** C ou LB les ouvre, la mort aussi. Les cartes propres au PvP de Godot ne sont pas reprises : ce sont celles du solo.
+- **V-03. Mini-boss envoyé : un Tank Élite plus grand.** Il attend le vrai Fissureur dans cette vague.
+- **V-04. Un monstre ne voit que les héros de sa moitié**, le boss commun les voit tous. Une Brèche ouverte ne laisse passer que les héros.
+- **V-05. Coup de héros sur héros : dégâts jugés par le directeur**, puis subis par le kit de la victime (esquive, garde et armure restent les siennes). Le bonus « coup après une esquive » ne compte pas en duel : le paquet de dégâts ne le dit pas.
+- **V-06. Fin de partie publiée « Pause », jamais « Victoire » ni « Défaite ».** Sinon la musique et l'écran de fin du solo s'ouvriraient. Accueil, pause et fin automatiques du solo sont éteints pendant le PvP, puis rendus.
+- **V-07. Échap ouvre « Quitter la partie ? » sans arrêter le jeu.** Quitter donne la victoire à l'équipe adverse.
+- **V-08. Une touche prise par un menu du PvP n'arrive pas au héros** : A ne fait pas sauter en confirmant un envoi.
+- **V-09. « Rejouer » garde les mêmes quatre héros**, bots tirés au sort compris, avec une nouvelle graine. « Salon » rend les choix d'origine.
+- **V-10. Pas d'or dans la barre de vie et les envois** (l'or est aux récompenses) ; il ne sert qu'aux meilleures valeurs de l'écran de fin.
+- **V-11. Bot encore tiré au sort : silhouette** faite avec la matière du héros, noircie, liseré à la couleur de son équipe. Révélé au lancement.
+- **V-12. Fanal : la flèche du modèle `prp_fanal.glb` est posée au sol** dans le fichier (visible aussi dans Godot). Unreal la remet en haut de la tour ; le fichier est à corriger.
+- **V-13. XP partagée à 15 m sans regarder l'équipe**, comme la progression du solo. Le mur sépare les moitiés : l'effet est limité à la Brèche ouverte.

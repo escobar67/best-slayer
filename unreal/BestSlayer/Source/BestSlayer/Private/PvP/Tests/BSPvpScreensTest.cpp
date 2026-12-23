@@ -9,6 +9,7 @@
 #include "BSPvpRecorder.h"
 #include "PvP/BSPvpEnd.h"
 #include "PvP/BSPvpLobby.h"
+#include "PvP/BSPvpLobbyShow.h"
 
 namespace BSPvpScreensUtil
 {
@@ -204,6 +205,58 @@ BS_TEST(FBSPvpLobbyScreenTest, "BestSlayer.PvP.SalonEcran")
 	BS_TRUE("la partie s'ouvre", L.IsLaunched());
 	const TArray<FString> Sounds = L.TakeSounds();
 	BS_TRUE("mèche puis cor", Sounds.Contains(TEXT("pvp_lobby_fuse")) && Sounds.Last() == TEXT("pvp_lobby_horn"));
+	BS_PASS;
+}
+
+/** Décor du salon : cadrage de Godot, lumières qui suivent le choix, plongée du lancement, adresse relue. */
+BS_TEST(FBSPvpLobbyShowTest, "BestSlayer.PvP.SalonDecor")
+{
+	const FBSPvpLobbyShowConfig Cfg = FBSPvpLobbyShowConfig::Load(BSPvpTestData::Hud());
+	FBSPvpLobbyShow Show(Cfg);
+	const FBSPvpLobbyShow::FView Home = Show.View();
+	BS_NEAR("caméra : avant d'Unreal = -z de Godot", Home.Eye.X, -80.0, 0.01);
+	BS_NEAR("caméra : droite d'Unreal = x de Godot", Home.Eye.Y, -2700.0, 0.01);
+	BS_NEAR("caméra : hauteur", Home.Eye.Z, 135.0, 0.01);
+	BS_TRUE("elle regarde le Fanal adverse", Home.Forward.Y > 0.99);
+	for (int32 Slot = 1; Slot <= 4; ++Slot)
+	{
+		// Dans le cadre : moins que le demi-champ horizontal d'un écran 4:3
+		const FVector To = (Show.Feet(Slot) + FVector(0.0, 0.0, 110.0) - Home.Eye).GetSafeNormal();
+		BS_TRUE("héros dans le cadre", FVector::DotProduct(To, Home.Forward) > 0.9);
+		const FBSPvpLobbySpot Key = Show.FocusSpot(Slot);
+		BS_TRUE("projecteur à portée", (Key.To - Key.From).Size() < static_cast<double>(Key.RangeM) * 100.0);
+	}
+	BS_TRUE("les miens se tournent vers la caméra", FVector::DotProduct(Show.Facing(1), (Home.Eye - Show.Feet(1)).GetSafeNormal()) > 0.5);
+	BS_TRUE("les adversaires regardent le centre", Show.Facing(2).Y < -0.9);
+	for (int32 I = 0; I < 120; ++I) { Show.Update(1.f / 60.f, 0.f, 3); }
+	BS_NEAR("emplacement choisi en pleine lumière", Show.FocusEnergy(3), Cfg.FocusLight, 0.01f);
+	BS_NEAR("les autres baissent", Show.FocusEnergy(1), Cfg.FocusLight * Cfg.UnfocusK, 0.01f);
+	Show.NoteSwap(3);
+	BS_NEAR("nouveau héros un peu plus petit", Show.Scale(3), 0.9f, 0.001f);
+	float Peak = 0.f;
+	for (int32 I = 0; I < 60; ++I) { Show.Update(1.f / 60.f, 0.f, 3); Peak = FMath::Max(Peak, Show.FocusEnergy(3)); }
+	BS_TRUE("rehaut borné", Peak <= Cfg.FocusLight + Cfg.SwapFlash + 0.01f);
+	BS_NEAR("il retombe", Show.FocusEnergy(3), Cfg.FocusLight, 0.01f);
+	BS_NEAR("taille rendue", Show.Scale(3), 1.f, 0.001f);
+	Show.Update(1.f / 60.f, 1.f, 3);
+	const FBSPvpLobbyShow::FView Before = Show.View();
+	Show.Ignite();
+	BS_TRUE("aucun saut au lancement", (Show.View().Eye - Before.Eye).Size() < 1.0);
+	for (int32 I = 0; I < 60; ++I) { Show.Update(1.f / 60.f, 1.f, 3); }
+	BS_NEAR("plongée de 14 m", (Show.View().Eye - Home.Eye).Y, 1400.0, 20.0);
+	BS_NEAR("champ élargi", Show.View().VerticalFovDeg, Cfg.FovDeg + Cfg.DiveFovDeg, 0.01f);
+	FBSPvpLobbyShow Calm(Cfg);
+	Calm.SetMotion(false);
+	Calm.Ignite();
+	Calm.Update(1.f, 1.f, 1);
+	BS_TRUE("mouvements réduits : caméra fixe", (Calm.View().Eye - Home.Eye).Size() < 0.01);
+
+	const TArray<FString> Heroes = {TEXT("fantassin"), TEXT("breche"), TEXT("severe"), TEXT("demain_9")};
+	const TArray<FString> Choices = {TEXT("severe"), TEXT("random"), TEXT("breche"), TEXT("random")};
+	const TArray<FString> Back = BSPvpLobbyModel::Read(BSPvpLobbyModel::Join(Choices), Heroes);
+	BS_TRUE("choix relus de l'adresse", Back.Num() == 4 && Back[0] == Choices[0] && Back[1] == Choices[1] && Back[2] == Choices[2] && Back[3] == Choices[3]);
+	BS_TRUE("héros inconnu refusé", BSPvpLobbyModel::Read(TEXT("severe,random,truc,random"), Heroes).Num() == 0);
+	BS_TRUE("compte faux refusé", BSPvpLobbyModel::Read(TEXT("severe,random"), Heroes).Num() == 0);
 	BS_PASS;
 }
 

@@ -30,6 +30,12 @@ namespace BSPvpSlateImpl
 		Style.Tracking = Px > 0.f ? Gap / Px * 1000.f : 0.f;
 		return FBSMenuSlateCanvas::FontFor(Style, Px);
 	}
+
+	/** Largeur d'une ligne en px de la base, à l'échelle S de l'écran. */
+	float Wide(const FString& Text, EBSMenuFont Family, float Px, float S)
+	{
+		return Text.IsEmpty() ? 0.f : static_cast<float>(BSHudPaint::Measure(FText::FromString(Text), Font(Family, Px * S, 0.f)).X) / S;
+	}
 }
 
 FBSPvpSlateCanvas::FBSPvpSlateCanvas(FSlateWindowElementList& InOut, int32 InLayer, const FGeometry& InGeo, UBSMenuTextures* InTextures)
@@ -51,7 +57,18 @@ void FBSPvpSlateCanvas::Enter(EKind Kind)
 
 float FBSPvpSlateCanvas::TextWidth(const FString& Text, EBSMenuFont Font, float Px) const
 {
-	return Text.IsEmpty() ? 0.f : BSHudPaint::Measure(FText::FromString(Text), BSPvpSlateImpl::Font(Font, Px * S, 0.f)).X / S;
+	return BSPvpSlateImpl::Wide(Text, Font, Px, S);
+}
+
+FBSPvpMeasureCanvas::FBSPvpMeasureCanvas(const FGeometry& InGeo)
+{
+	S = FMath::Max(static_cast<float>(InGeo.GetLocalSize().Y) / Height, 0.1f);
+	ScreenW = static_cast<float>(InGeo.GetLocalSize().X) / S;
+}
+
+float FBSPvpMeasureCanvas::TextWidth(const FString& Text, EBSMenuFont Font, float Px) const
+{
+	return BSPvpSlateImpl::Wide(Text, Font, Px, S);
 }
 
 void FBSPvpSlateCanvas::EmitMesh(const FBSPvpMesh& Mesh)

@@ -63,6 +63,8 @@ public:
 
 	/** Quitte la partie complète pour une autre (ou pour l'accueil) derrière le fondu commun. */
 	void LeaveMatch(const FBSMenuLaunch& Launch, bool bToHome, const FString& Level, const FString& Options);
+	/** Rouvre l'accueil depuis un mode qui tient ses propres écrans (Débordement). */
+	void GoHome();
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;

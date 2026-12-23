@@ -2,4 +2,4 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "UnrealClient.h"
-class SWidget; class UGameViewportClient : public UObject, public FCommonViewportClient { public: static UClass* StaticClass(); FViewport* Viewport; void GetViewportSize(FVector2D&) const; void AddViewportWidgetContent(TSharedRef<SWidget>, const int32 = 0); void RemoveViewportWidgetContent(TSharedRef<SWidget>); bool GetMousePosition(FVector2D&) const; float GetDPIScale() const; UWorld* GetWorld() const override; };
+class SWidget; class UGameViewportClient : public UObject, public FCommonViewportClient { public: static UClass* StaticClass(); FViewport* Viewport; TObjectPtr<class UConsole> ViewportConsole; void GetViewportSize(FVector2D&) const; void AddViewportWidgetContent(TSharedRef<SWidget>, const int32 = 0); void RemoveViewportWidgetContent(TSharedRef<SWidget>); bool GetMousePosition(FVector2D&) const; float GetDPIScale() const; UWorld* GetWorld() const override; };

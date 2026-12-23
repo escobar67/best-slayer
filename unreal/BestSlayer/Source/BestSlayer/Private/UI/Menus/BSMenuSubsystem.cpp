@@ -807,6 +807,16 @@ void UBSMenuSubsystem::GoBehind(const FBSMenuLoadCard& Card, TFunction<void()> O
 	UBSMenuTransit::Go(GetWorld(), Shown, Catalog.Texts, MoveTemp(OpenMap));
 }
 
+void UBSMenuSubsystem::GoHome()
+{
+	BSMenuSubsystemDetail::FSession& Session = BSMenuSubsystemDetail::Session();
+	Session.bSkipHome = false;
+	Session.bOpenHome = true;
+	Session.bFullGame = true;
+	EnsureReady();
+	Leave(BSMenuLoading::ForPlace(TEXT("Best Slayer")), UGameplayStatics::GetCurrentLevelName(GetWorld(), true), BSMenuTravel::WaitingOptions());
+}
+
 void UBSMenuSubsystem::LeaveMatch(const FBSMenuLaunch& Launch, bool bToHome, const FString& Level, const FString& Options)
 {
 	EnsureReady();

@@ -41,6 +41,10 @@ namespace BSPvpLobbyModel
 	BESTSLAYER_API FString Cycle(const FString& Current, int32 Slot, int32 Step, const TArray<FString>& Heroes, const TArray<FString>& Playable);
 	/** Joueurs de la partie : les « aléatoire » tirés d'après la graine, parmi les héros pas encore pris tant qu'il en reste. */
 	BESTSLAYER_API TArray<FBSPvpSeat> Resolve(const TArray<FString>& Choices, int64 Seed, const TArray<FString>& Heroes);
+	/** Choix écrits dans une adresse de carte : « fantassin,random,severe,random ». */
+	BESTSLAYER_API FString Join(const TArray<FString>& Choices);
+	/** Relit Join ; vide si le compte n'est pas de quatre ou si un héros est inconnu. */
+	BESTSLAYER_API TArray<FString> Read(const FString& Text, const TArray<FString>& Heroes);
 	/** Tirage stable d'une machine à l'autre. */
 	BESTSLAYER_API int32 Pick(int64 Seed, int32 Slot, int32 Count);
 }

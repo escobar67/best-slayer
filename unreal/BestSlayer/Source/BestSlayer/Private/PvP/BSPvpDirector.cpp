@@ -21,6 +21,9 @@
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Kismet/GameplayStatics.h"
+#include "Hero/Control/BSHeroControlSeat.h"
+#include "Hero/Control/BSHeroEntranceComponent.h"
+#include "Hero/Control/BSHeroViewComponent.h"
 #include "Match/BSMatchBody.h"
 #include "Match/BSMatchBosses.h"
 #include "Match/BSMatchHeroRig.h"
@@ -38,6 +41,7 @@
 #include "PvP/BSPvpHeroes.h"
 #include "PvP/BSPvpJsonNumbers.h"
 #include "Vfx/BSVfxWorld.h"
+#include "UI/Menus/BSMenuTransit.h"
 #include "Waves/BSMatchFeed.h"
 #include "Waves/BSWaveWorld.h"
 
@@ -264,6 +268,8 @@ void ABSPvpDirector::SeatFighters()
 			F.Kit.AttackRangeM = Sheet.NumberOr(TEXT("attack.range"), Setup.Match.Bots.DefaultRange);
 			F.Kit.SkillRangeM = Sheet.NumberOr(TEXT("skill.range"), F.Kit.AttackRangeM);
 		}
+		// Regard, plans de caméra, arrivée, mort et relève
+		BSHeroControl::Seat(*Hero);
 		F.Body = Hero;
 		F.Rig = UBSMatchHeroRig::Of(Hero);
 		Arena->LetThrough(Hero->GetCapsuleComponent());
@@ -297,7 +303,7 @@ bool ABSPvpDirector::TryStart()
 	if (UBSProgressionSubsystem* P = Progress.Get())
 	{
 		P->LocalSlot = LocalSlot;
-		P->bHoldLevelOffers = !bAutoLocal; // aucune pause en duel : le joueur ouvre ses cartes quand il veut, ou à sa mort
+		P->SetOfferReserve(!bAutoLocal); // aucune pause en duel : le joueur ouvre ses cartes quand il veut, ou à sa mort
 		P->bAutoPick = bAutoLocal;
 		if (!P->BeginRun(Seed, TEXT("debordement")))
 		{
@@ -360,6 +366,7 @@ void ABSPvpDirector::WireFighter(FBSPvpFighter& F)
 	{
 		if (const FBSHeroStats* Stats = P->StatsOf(Slot)) { Rig->SyncStats(*Stats); }
 	}
+	if (UBSHeroEntranceComponent* Show = F.Body->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->BeginEntrance(); }
 	if (Slot == LocalSlot) { UBSAudioSubsystem::Cue(this, TEXT("hero.arrival"), F.Body->GetActorLocation(), F.HeroId); }
 }
 
@@ -370,7 +377,7 @@ void ABSPvpDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		P->OnItemTaken.RemoveAll(this);
 		P->EndRun();
-		P->bHoldLevelOffers = false;
+		P->SetOfferReserve(false);
 		P->bAutoPick = false;
 	}
 	if (SlowUntil >= 0.0) { UGameplayStatics::SetGlobalTimeDilation(this, 1.f); }
@@ -391,6 +398,10 @@ void ABSPvpDirector::Tick(float DeltaSeconds)
 	if (!bRulesRead || !Failure.IsEmpty())
 	{
 		return;
+	}
+	if (!Match && UBSMenuTransit::IsHiding(GetWorld()))
+	{
+		return; // le voile cache la cour : la partie attend qu'on la voie
 	}
 	if (!Match && !TryStart())
 	{
@@ -555,7 +566,7 @@ void ABSPvpDirector::WatchDeaths()
 		F.BackAt = Match->Clock() + Match->RespawnSeconds(F.Slot);
 		Match->OnHeroKilled(F.Slot, F.Badge.IsValid() ? F.Badge->LastFoe(BSPvpDirectorImpl::KoCreditS) : 0);
 		if (Run) { Run->SetAlive(F.Slot, false); }
-		if (F.Slot == LocalSlot && Progress.IsValid() && !bAutoLocal) { Progress->OpenPending(); }
+		if (F.Slot == LocalSlot && Progress.IsValid() && !bAutoLocal) { Progress->OpenReserve(); }
 	}
 }
 
@@ -976,6 +987,7 @@ void ABSPvpDirector::ReturnHome(FBSPvpFighter& F, const FVector2D& At)
 	Body->GetCharacterMovement()->StopMovementImmediately();
 	Body->SetActorLocationAndRotation(Feet + FVector(0.f, 0.f, BSPvpDirectorImpl::HalfHeight(*Body) + 2.f), FRotator(0.f, Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 	if (AController* Hand = Body->GetController()) { Hand->SetControlRotation(FRotator(F.Rig.IsValid() ? F.Rig->GetStartPitchDeg() : 0.f, Yaw, 0.f)); }
+	if (UBSHeroViewComponent* Look = Body->FindComponentByClass<UBSHeroViewComponent>()) { Look->NotePlacedLook(); }
 	if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Return, Feet, 0.f, 1.f)) { Mark->AttachToActor(Body, FAttachmentTransformRules::KeepWorldTransform); }
 	UBSAudioSubsystem::Cue(this, TEXT("hero.arrival"), Feet, F.HeroId);
 }

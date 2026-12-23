@@ -44,6 +44,32 @@ FString BSPvpLobbyModel::Cycle(const FString& Current, int32 Slot, int32 Step, c
 	return List[0];
 }
 
+FString BSPvpLobbyModel::Join(const TArray<FString>& Choices)
+{
+	FString Out;
+	for (int32 I = 0; I < Choices.Num(); ++I)
+	{
+		if (I > 0) { Out = Out + TEXT(","); }
+		Out = Out + Choices[I];
+	}
+	return Out;
+}
+
+TArray<FString> BSPvpLobbyModel::Read(const FString& Text, const TArray<FString>& Heroes)
+{
+	TArray<FString> Out;
+	int32 From = 0;
+	for (int32 I = 0; I <= Text.Len(); ++I)
+	{
+		if (I < Text.Len() && Text.Mid(I, 1) != TEXT(",")) { continue; }
+		const FString Id = Text.Mid(From, I - From);
+		From = I + 1;
+		if (Id != Random() && !Heroes.Contains(Id)) { return TArray<FString>(); }
+		Out.Add(Id);
+	}
+	return Out.Num() == 4 ? Out : TArray<FString>();
+}
+
 int32 BSPvpLobbyModel::Pick(int64 Seed, int32 Slot, int32 Count)
 {
 	// Même mélange que Godot : entiers de 64 bits, produit qui déborde sans erreur

@@ -1,0 +1,197 @@
+#pragma once
+
+#include "Blueprint/UserWidget.h"
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Input/Events.h"
+#include "PvP/BSPvpEnd.h"
+#include "PvP/BSPvpHud.h"
+#include "PvP/BSPvpJsonNumbers.h"
+#include "PvP/BSPvpLobby.h"
+#include "PvP/BSPvpVitals.h"
+#include "UI/Menus/BSMenuCatalog.h"
+#include "UI/Menus/BSMenuOptions.h"
+#include "UI/Menus/BSMenuWidget.h"
+#include "BSPvpScreens.generated.h"
+
+class ABSBossBase;
+class ABSMatchPlayerController;
+class ABSPvpDirector;
+class APlayerCameraManager;
+class UBSMatchHeroRig;
+struct FBSPvpFighter;
+
+/** Données communes aux écrans du PvP, lues une fois par ABSPvpHud et partagées : les écrans gardent des pointeurs dedans. */
+struct FBSPvpScreenData
+{
+	FBSMenuCatalog Catalog;
+	FBSHudTuning Tuning;
+	FBSMenuSettings Options;
+	FBSPvpHudConfig Hud;
+	FBSPvpVitalsConfig Vitals;
+	FBSPvpLobbyConfig Lobby;
+	FBSPvpEndConfig End;
+	/** Icônes des capacités par héros (dash, compétence, ultime), dans l'ordre de BSMenuCatalog::HeroIds. */
+	TArray<FString> Icons;
+	/** « id d'affixe → nom affiché » (enemies.json > elite.affixes). */
+	TArray<FBSPvpArg> Affixes;
+	FBSMenuColor Ally = FBSMenuColor::Hex(0xBCD0E6);
+	FBSMenuColor Enemy = FBSMenuColor::Hex(0xE8A25A);
+
+	/** Lit hud.json, pvp.json, fr.po, les héros et les options du joueur ; les manques vont au journal. */
+	static TSharedRef<FBSPvpScreenData> Read();
+	FString HeroName(const FString& HeroId) const;
+};
+
+/** HUD de la partie : bandeau des Fanaux, envois, vie, capacités, boss, viseur. Lit le directeur, ne décide de rien. */
+UCLASS()
+class BESTSLAYER_API UBSPvpHudWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	void Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, ABSPvpDirector* InDirector);
+	/** Touche du menu des envois, des cartes ou de l'abandon ; vrai si elle est prise (le héros ne la reçoit pas). */
+	bool TakeKey(const FKey& Key, bool bRepeat);
+	/** Relit les options du joueur : regard, mouvements réduits, plans, aide à la visée. */
+	void ApplyOptions();
+	/** Efface ou rend le HUD, en fondu. */
+	void SetShown(bool bShow) { bShown = bShow; }
+
+protected:
+	virtual void NativeOnInitialized() override;
+	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+
+private:
+	/** Point du monde vers la base 1080p ; faux derrière la caméra. OutFarM : distance à l'objectif. */
+	bool Project(const FVector& World, FBSMenuPoint& Out, float& OutFarM) const;
+	bool IsClearTo(const FVector& World, const AActor* Skip) const;
+	bool IsFoeAimed(const UBSMatchHeroRig& Rig) const;
+	bool ArePadKeys() const;
+	void ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out);
+	void ReadMonsters(FBSPvpVitalsFrame& Out) const;
+	void ReadPlayers(FBSPvpHudFrame& Out, float Dt);
+	void WatchBoss();
+	void WatchRig(UBSMatchHeroRig* Rig);
+	void HandleHurt(const FVector& From);
+	void PlaySounds();
+	void KeepGuides();
+	UFUNCTION() void HandleStagger(float Value, float Maximum);
+	UFUNCTION() void HandleStaggered();
+
+	TSharedPtr<FBSPvpScreenData> Data;
+	TUniquePtr<FBSPvpHud> Hud;
+	TUniquePtr<FBSPvpVitals> Vitals;
+	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
+	TWeakObjectPtr<ABSPvpDirector> Director;
+	TWeakObjectPtr<ABSBossBase> SeenBoss;
+	TWeakObjectPtr<UBSMatchHeroRig> HurtRig;
+	/** Étiquettes des autres joueurs : relevées toutes les 0,1 s pour le décor, chaque image pour la place. */
+	TArray<int32> HiddenSlots;
+	float LookWait = 0.f;
+	FVector HurtFrom = FVector::ZeroVector;
+	float HurtAge = 100.f;
+	float BaseWidth = 1920.f;
+	float ShownK = 0.f;
+	bool bShown = true;
+	bool bOptionsDue = true;
+	bool bQuitAsk = false;
+	bool bQuitYes = false;
+};
+
+/** Écran plein du PvP (salon, fin) : traduit clavier, manette et souris, dessine avec IBSPvpCanvas. */
+UCLASS(Abstract)
+class BESTSLAYER_API UBSPvpPageWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+protected:
+	enum class EMove : uint8 { Up, Down, Left, Right };
+
+	virtual void NativeOnInitialized() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+	virtual FReply NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+	virtual FReply NativeOnAnalogValueChanged(const FGeometry& InGeometry, const FAnalogInputEvent& InAnalogEvent) override;
+	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+
+	virtual bool HasPage() const { return false; }
+	virtual void PageTick(float Dt) {}
+	virtual void PageDraw(IBSPvpCanvas& C) const {}
+	virtual void PageMove(EMove Way) {}
+	/** Entrée / A / Start, enfoncé ou relâché. */
+	virtual void PageAccept(bool bPressed, bool bStart) {}
+	virtual void PageCancel() {}
+	virtual void PagePad(bool bPad) {}
+	virtual void PageHover(const IBSPvpCanvas& C, const FBSMenuPoint& P) {}
+	virtual void PageClick(const IBSPvpCanvas& C, const FBSMenuPoint& P, bool bPressed) {}
+
+	void PlaySound(const FString& EventId) const;
+
+	TSharedPtr<FBSPvpScreenData> Data;
+	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
+
+private:
+	/** Le voile d'un changement de carte cache l'écran : il ne répond pas à l'aveugle. */
+	bool IsVeiled() const;
+	FBSMenuPoint ToBase(const FGeometry& Geo, const FPointerEvent& Event) const;
+	void TickStick(float Dt);
+	FBSMenuStickRepeat Stick;
+};
+
+/** Salon : choix des quatre héros et mèche à maintenir. Le décor derrière est ABSPvpLobbyStage. */
+UCLASS()
+class BESTSLAYER_API UBSPvpLobbyWidget : public UBSPvpPageWidget
+{
+	GENERATED_BODY()
+
+public:
+	void Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, const FString& LocalHero, int64 InSeed, const TArray<FString>& Choices);
+	const FBSPvpLobby* GetLobby() const { return Lobby.Get(); }
+
+protected:
+	virtual bool HasPage() const override { return Lobby.IsValid(); }
+	virtual void PageTick(float Dt) override;
+	virtual void PageDraw(IBSPvpCanvas& C) const override;
+	virtual void PageMove(EMove Way) override;
+	virtual void PageAccept(bool bPressed, bool bStart) override;
+	virtual void PageCancel() override;
+	virtual void PagePad(bool bPad) override;
+	virtual void PageHover(const IBSPvpCanvas& C, const FBSMenuPoint& P) override;
+	virtual void PageClick(const IBSPvpCanvas& C, const FBSMenuPoint& P, bool bPressed) override;
+
+private:
+	TUniquePtr<FBSPvpLobby> Lobby;
+};
+
+/** Bilan de la partie : résultat, deux équipes, Rejouer, Salon, Accueil. */
+UCLASS()
+class BESTSLAYER_API UBSPvpEndWidget : public UBSPvpPageWidget
+{
+	GENERATED_BODY()
+
+public:
+	void Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuTextures* InTextures, const ABSPvpDirector& Director);
+	EBSPvpEndAnswer GetAnswer() const { return Screen.IsValid() ? Screen->GetAnswer() : EBSPvpEndAnswer::None; }
+
+protected:
+	virtual bool HasPage() const override { return Screen.IsValid(); }
+	virtual void PageTick(float Dt) override;
+	virtual void PageDraw(IBSPvpCanvas& C) const override;
+	virtual void PageMove(EMove Way) override;
+	virtual void PageAccept(bool bPressed, bool bStart) override;
+	virtual void PageCancel() override;
+	virtual void PagePad(bool bPad) override;
+	virtual void PageHover(const IBSPvpCanvas& C, const FBSMenuPoint& P) override;
+	virtual void PageClick(const IBSPvpCanvas& C, const FBSMenuPoint& P, bool bPressed) override;
+
+private:
+	TUniquePtr<FBSPvpEndScreen> Screen;
+};

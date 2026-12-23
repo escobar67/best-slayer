@@ -39,3 +39,21 @@ private:
 	float ScreenW = 1920.f;
 	EKind Last = EKind::None;
 };
+
+/** Surface qui mesure sans rien dessiner : où tombe un clic, hors de l'image en cours. */
+class FBSPvpMeasureCanvas : public IBSPvpCanvas
+{
+public:
+	explicit FBSPvpMeasureCanvas(const FGeometry& InGeo);
+	virtual float Width() const override { return ScreenW; }
+	virtual float TextWidth(const FString& Text, EBSMenuFont Font, float Px) const override;
+
+protected:
+	virtual void EmitMesh(const FBSPvpMesh& Mesh) override {}
+	virtual void EmitText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C, float Gap) override {}
+	virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha) override {}
+
+private:
+	float S = 1.f;
+	float ScreenW = 1920.f;
+};

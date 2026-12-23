@@ -20,6 +20,7 @@ Private/PvP/BSPvpHud.cpp
 Private/PvP/BSPvpVitals.cpp
 Private/PvP/BSPvpEnd.cpp
 Private/PvP/BSPvpLobby.cpp
+Private/PvP/BSPvpLobbyShow.cpp
 Private/PvP/BSPvpModel.cpp
 Private/PvP/BSPvpFanalModel.cpp
 Private/PvP/BSPvpFx.cpp
