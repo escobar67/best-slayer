@@ -25,7 +25,6 @@ namespace BSNetReplicaImpl
 	constexpr float BossGlowRamp = 4.f;
 
 	/** Cadence de la terre soulevée, extinction du soin (BSEnemySpecials.cpp) et cosinus du cône où un Volant vise. */
-	constexpr float CrustEvery = 0.15f;
 	constexpr float HealFadeS = 0.35f;
 	constexpr double AimCone = 0.7;
 
@@ -220,16 +219,13 @@ void ABSNetFissureur::Prepare(bool bInElite, const FString& Affix, const FString
 void ABSNetFissureur::SetupFromData(const FBSEnemyData& InData)
 {
 	FBSNetFoeRun::SetupFromData<ABSNetFissureur, ABSEliteFissureur, ABSPlayFissureur>(*this, InData);
-	CrackLook.Omen = TelegraphColor;
-	CrackLook.Molten = BSNetReplicaImpl::ColorOf(Data, TEXT("molten_color"), CrackLook.Molten);
-	CrackLook.Hot = BSNetReplicaImpl::ColorOf(Data, TEXT("lava_hot_color"), CrackLook.Hot);
 }
 void ABSNetFissureur::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetFissureur, ABSEliteFissureur>(*this); }
 void ABSNetFissureur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
 void ABSNetFissureur::FollowPhase(EBSEnemyPhase Wanted) { FBSNetFoeRun::FollowPhase(*this, Wanted); }
 void ABSNetFissureur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
 void ABSNetFissureur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
-void ABSNetFissureur::OnDeath(bool bByDamage) { Cracks.Reset(); FBSNetFoeRun::OnDeath(*this, bByDamage); }
+void ABSNetFissureur::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
 
 void ABSNetSoigneur::Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) { FBSNetFoeRun::Prepare(*this, bInElite, Affix, Affix2, InMaxHealth, InScale); }
 void ABSNetSoigneur::SetupFromData(const FBSEnemyData& InData)
@@ -290,77 +286,25 @@ void ABSNetFissureur::EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After)
 
 void ABSNetFissureur::ShowFissure(const FBSNetFissure& Crack)
 {
-	if (IsDead() || Cracks.Num() >= MaxCracks)
+	if (IsDead() || GetFissureCount() >= MaxCracks)
 	{
 		return;
 	}
-	FCrack Open;
-	Open.Seed = FMath::Abs(Crack.Seed);
-	Open.Zone.Origin = BSNetSpace::ToCm(Crack.Origin);
-	Open.Zone.Dir = BSNetSpace::DirToUnreal(Crack.Dir).GetSafeNormal();
-	Open.Zone.LengthCm = static_cast<float>(Crack.Length * BSNetSpace::CmPerM);
-	Open.Zone.HalfWidthCm = static_cast<float>(Crack.Width * BSNetSpace::CmPerM * 0.5);
-	Open.Zone.Telegraph = Crack.WarnS;
-	Open.Zone.Rush = Brain.T.FissureRush;
-	Open.Zone.BurnTime = Brain.T.BurnTime;
-	Open.Zone.BurnTick = Brain.T.BurnTick;
-	Cracks.Add(Open);
-	ShowOmen();
-	UBSAudioSubsystem::Cue(this, TEXT("fissureur.warn"), Open.Zone.Origin + Open.Zone.Dir * (Open.Zone.LengthCm * 0.5f), EnemyId.ToString());
+	FBSFissure Zone;
+	Zone.Origin = BSNetSpace::ToCm(Crack.Origin);
+	Zone.Dir = BSNetSpace::DirToUnreal(Crack.Dir).GetSafeNormal();
+	Zone.LengthCm = static_cast<float>(Crack.Length * BSNetSpace::CmPerM);
+	Zone.HalfWidthCm = static_cast<float>(Crack.Width * BSNetSpace::CmPerM * 0.5);
+	Zone.Telegraph = Crack.WarnS;
+	Zone.Rush = Brain.T.FissureRush;
+	Zone.BurnTime = Brain.T.BurnTime;
+	Zone.BurnTick = Brain.T.BurnTick;
+	OpenFissure(Zone, FMath::Abs(Crack.Seed), true);
 }
 
 void ABSNetFissureur::StepShow(float Dt)
 {
-	OnStep(Dt); // corps qui s'enfonce, bosse de terre, sortie
-	if (Cracks.Num() == 0)
-	{
-		return;
-	}
-	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
-	for (int32 I = Cracks.Num() - 1; I >= 0; --I)
-	{
-		FCrack& Open = Cracks[I];
-		const FBSFissure::FEvents Events = Open.Zone.Step(Dt);
-		const FBSFissure& Zone = Open.Zone;
-		const FVector Centre = Zone.Origin + Zone.Dir * (Zone.LengthCm * 0.5f);
-		if (Zone.Age < Zone.Telegraph)
-		{
-			Open.CrustLeft -= Dt;
-			if (Open.CrustLeft <= 0.f && Vfx)
-			{
-				Open.CrustLeft = BSNetReplicaImpl::CrustEvery;
-				const float Along = FMath::Frac(Zone.Age * 3.1f) * Zone.Age / FMath::Max(Zone.Telegraph, 0.01f);
-				Vfx->Play(Centre, 0.6f, [&Zone, Along](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::FissureCrust(Sim, Cfg, Zone, Along); });
-			}
-			continue;
-		}
-		if (Events.bOpened)
-		{
-			UBSAudioSubsystem::Cue(this, TEXT("fissureur.erupt"), Centre, EnemyId.ToString());
-			BSEnemyCues::ShakeNear(this, TEXT("fissureur_eruption"), Centre);
-			if (Vfx)
-			{
-				Vfx->Play(Centre, 1.6f, [&Zone, this](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::FissureErupt(Sim, Cfg, Zone, CrackLook); });
-			}
-		}
-		if (Events.bDone)
-		{
-			Cracks.RemoveAt(I);
-		}
-	}
-	if (Cracks.Num() == 0)
-	{
-		HideOmen();
-	}
-}
-
-void ABSNetFissureur::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
-{
-	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
-	for (const FCrack& Open : Cracks)
-	{
-		BSEnemyFx::Fissure(Glow, Dust, Open.Zone, Open.Seed, View, CrackLook);
-	}
+	OnStep(Dt); // corps qui s'enfonce, bosse de terre, sortie, fissures
 }
 
 void ABSNetSoigneur::EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After)

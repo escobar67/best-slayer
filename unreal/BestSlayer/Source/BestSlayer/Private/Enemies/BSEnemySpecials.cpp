@@ -97,9 +97,15 @@ void ABSFissureur::PerformAction(const FBSEnemyIntent& Intent)
 	{
 		return;
 	}
+	OpenFissure(FBSFissure::Make(Brain.T, GetFeet(), Intent.ActionDir), static_cast<int32>(GetUniqueID() % 97u) + 7 * FissuresMade++, false);
+}
+
+void ABSFissureur::OpenFissure(const FBSFissure& Zone, int32 Seed, bool bShowOnly)
+{
 	FOpenFissure Open;
-	Open.Zone = FBSFissure::Make(Brain.T, GetFeet(), Intent.ActionDir);
-	Open.Seed = static_cast<int32>(GetUniqueID() % 97u) + 7 * FissuresMade++;
+	Open.Zone = Zone;
+	Open.Seed = Seed;
+	Open.bShowOnly = bShowOnly;
 	Open.Floor.Open(Open.Zone.Origin + Open.Zone.Dir * (Open.Zone.LengthCm * 0.5f), Open.Zone.LengthCm * 0.5f + Open.Zone.HalfWidthCm, FloorProbe());
 	DressSlabs();
 	Fissures.Add(Open);
@@ -389,7 +395,7 @@ void ABSFissureur::StepFissures(float Dt)
 			const int32 Beat = Open.EmberBeat++;
 			Vfx->Play(Middle, 0.6f, [&Zone, &Open, Beat, this](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::FissureEmber(Sim, Cfg, Zone, Open.Floor, Open.Seed, Beat, Look); });
 		}
-		if (Events.StrikeReach <= 0.f && !Events.bBurn)
+		if (Open.bShowOnly || (Events.StrikeReach <= 0.f && !Events.bBurn))
 		{
 			continue;
 		}

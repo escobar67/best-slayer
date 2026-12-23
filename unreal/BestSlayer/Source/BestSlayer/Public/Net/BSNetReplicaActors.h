@@ -184,18 +184,9 @@ protected:
 	virtual void SetupFromData(const FBSEnemyData& InData) override;
 	virtual void OnEmerged() override {} // la flaque d'une Élite vient de l'hôte
 	virtual void OnDeath(bool bByDamage) override;
-	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
 
 private:
-	struct FCrack
-	{
-		FBSFissure Zone;
-		int32 Seed = 0;
-		float CrustLeft = 0.f;
-	};
 	static constexpr int32 MaxCracks = 16;
-	TArray<FCrack> Cracks;
-	BSEnemyFx::FFissureLook CrackLook;
 };
 
 /** Soigneur : les filaments vont aux plus blessés, choisis par la règle du jeu sur les PV reçus. */
