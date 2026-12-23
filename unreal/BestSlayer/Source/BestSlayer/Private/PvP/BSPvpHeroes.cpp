@@ -75,7 +75,7 @@ int32 UBSPvpHeroTag::Take(const FBSHitPacket& Packet)
 	Hit.VictimHero = Mine ? Mine->HeroId.ToString() : FString();
 	Hit.Tag = Packet.TagName.IsNone() ? FString(BSHeroTags::Name(Packet.Tag)) : Packet.TagName.ToString();
 	Hit.bUltimate = BSPvpHeroesImpl::IsUltimate(Packet, Hit.Tag);
-	Hit.PveDamage = BSCombatMath::ResolveDamageExact(Packet.BaseDamage, Packet.DamageStat, Packet.bCrit, Packet.CritDamage, 0.f, 0.f, Packet.bPhysical);
+	Hit.PveDamage = Weigh ? Weigh(Packet, Foe->Slot, Hit.bUltimate) : BSCombatMath::ResolveDamageExact(Packet.BaseDamage, Packet.DamageStat, Packet.bCrit, Packet.CritDamage, 0.f, 0.f, Packet.bPhysical);
 	Hit.KnockbackMS = Packet.Knockback;
 	Hit.BaseStaggerTicks = 1; // le kit de la victime connaît la durée de sa réaction ; la partie dit s'il réagit
 

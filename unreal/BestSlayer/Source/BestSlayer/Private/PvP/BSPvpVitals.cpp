@@ -1,0 +1,464 @@
+#include "PvP/BSPvpVitals.h"
+
+namespace BSPvpVitalsImpl
+{
+	constexpr float ViewH = IBSPvpCanvas::Height;
+	constexpr EBSMenuFont Tech = EBSMenuFont::Label;
+	constexpr EBSMenuFont Number = EBSMenuFont::Number;
+	/** Teintes de la vie (combat_hud_model.gd) : jade mat, ivoire chaud, rouge d'alerte. */
+	const FBSMenuColor HpHigh = FBSMenuColor::Hex(0x4CB88A);
+	const FBSMenuColor HpMid = FBSMenuColor::Hex(0xE8DFC6);
+	const FBSMenuColor HpTrail = FBSMenuColor::Hex(0x8F8676);
+	const FBSMenuColor Steel = FBSMenuColor::Hex(0x9EC6CE);
+	const FBSMenuColor Well{0.03f, 0.025f, 0.02f, 0.92f};
+	constexpr float FrameH = 31.f;
+	constexpr float HurtLifeS = 0.9f;
+	constexpr float BossTopPx = 58.f;
+	constexpr float MonsterTrailHoldS = 0.25f;
+	constexpr float MonsterTrailSpeed = 1.4f;
+
+	FBSMenuColor Black(float A) { return FBSMenuColor{0.f, 0.f, 0.f, A}; }
+	FBSMenuColor White(float A) { return FBSMenuColor{1.f, 1.f, 1.f, A}; }
+
+	/** Barre en relief : reflet clair en haut, ombre en bas. */
+	void Relief(IBSPvpCanvas& C, const FBSMenuRect& R, const FBSMenuColor& Color)
+	{
+		if (R.W <= 0.f) { return; }
+		C.Rect(R, Color);
+		C.RectV(FBSMenuRect{R.X, R.Y, R.W, R.H * 0.45f}, White(0.22f), White(0.f));
+		C.RectV(FBSMenuRect{R.X, R.Y + R.H * 0.55f, R.W, R.H * 0.45f}, Black(0.f), Black(0.35f));
+	}
+
+	/** Bande à deux pointes de la barre du boss, coupée à la part Share depuis la gauche. */
+	TArray<FBSMenuPoint> Spike(const FBSMenuRect& R, float Share)
+	{
+		const float Cap = R.H * 0.5f;
+		const float Mid = R.Y + Cap;
+		const float End = R.X + R.W * FMath::Clamp(Share, 0.f, 1.f);
+		TArray<FBSMenuPoint> P;
+		const float L = FMath::Min(R.X + Cap, End);
+		const float Open = Cap * (L - R.X) / FMath::Max(Cap, 0.01f);
+		P.Add(FBSMenuPoint{R.X, Mid});
+		P.Add(FBSMenuPoint{L, Mid - Open});
+		const float Turn = R.Right() - Cap;
+		if (End > Turn)
+		{
+			const float Left = FMath::Max(R.Right() - End, 0.f);
+			P.Add(FBSMenuPoint{Turn, R.Y});
+			P.Add(FBSMenuPoint{End, Mid - Left});
+			if (Left > 0.5f) { P.Add(FBSMenuPoint{End, Mid + Left}); }
+			P.Add(FBSMenuPoint{Turn, R.Bottom()});
+		}
+		else if (End > L + 0.01f)
+		{
+			P.Add(FBSMenuPoint{End, R.Y});
+			P.Add(FBSMenuPoint{End, R.Bottom()});
+		}
+		P.Add(FBSMenuPoint{L, Mid + Open});
+		return P;
+	}
+
+	void Diamond(IBSPvpCanvas& C, const FBSMenuPoint& At, float R, const FBSMenuColor& Color)
+	{
+		C.Fill(TArray<FBSMenuPoint>{FBSMenuPoint{At.X, At.Y - R}, FBSMenuPoint{At.X + R, At.Y}, FBSMenuPoint{At.X, At.Y + R}, FBSMenuPoint{At.X - R, At.Y}}, Color);
+	}
+
+	void ReadNumber(const IBSPvpNumbers& N, const TCHAR* Key, float& Out)
+	{
+		double V = 0.0;
+		if (N.Number(Key, V)) { Out = static_cast<float>(V); }
+	}
+	void ReadColor(const IBSPvpNumbers& N, const TCHAR* Key, FBSMenuColor& Out)
+	{
+		FString T;
+		if (N.Text(Key, T)) { Out = BSPvpDraw::Hex(T, Out); }
+	}
+}
+
+FBSPvpVitalsConfig FBSPvpVitalsConfig::Load(const IBSPvpNumbers& Hud, const FBSHudTuning& InTuning)
+{
+	using namespace BSPvpVitalsImpl;
+	FBSPvpVitalsConfig C;
+	C.Tuning = InTuning;
+	ReadColor(Hud, TEXT("boss_bar.color_fill"), C.BossFill);
+	ReadColor(Hud, TEXT("boss_bar.color_fill_top"), C.BossTop);
+	ReadColor(Hud, TEXT("boss_bar.color_trail"), C.BossTrail);
+	ReadColor(Hud, TEXT("boss_bar.color_back"), C.BossBack);
+	ReadColor(Hud, TEXT("boss_bar.color_frame"), C.BossFrame);
+	ReadNumber(Hud, TEXT("forged_hud.ability_gap_px"), C.AbilityGapPx);
+	FAim& A = C.Aim;
+	ReadNumber(Hud, TEXT("aim_cursor.size"), A.Size);
+	ReadNumber(Hud, TEXT("aim_cursor.fade_s"), A.FadeS);
+	ReadNumber(Hud, TEXT("aim_cursor.crosshair.alpha"), A.Alpha);
+	ReadNumber(Hud, TEXT("aim_cursor.crosshair.dot_px"), A.DotPx);
+	ReadNumber(Hud, TEXT("aim_cursor.crosshair.tick_px"), A.TickPx);
+	ReadNumber(Hud, TEXT("aim_cursor.crosshair.gap_px"), A.GapPx);
+	ReadNumber(Hud, TEXT("aim_cursor.crosshair.width_px"), A.WidthPx);
+	ReadNumber(Hud, TEXT("aim_cursor.crosshair.outline_px"), A.OutlinePx);
+	ReadNumber(Hud, TEXT("aim_cursor.crosshair.outline_alpha"), A.OutlineAlpha);
+	ReadNumber(Hud, TEXT("aim_cursor.crosshair.spread_px"), A.SpreadPx);
+	ReadNumber(Hud, TEXT("aim_cursor.crosshair.spread_hold_s"), A.SpreadHoldS);
+	ReadNumber(Hud, TEXT("aim_cursor.crosshair.spread_back_s"), A.SpreadBackS);
+	ReadNumber(Hud, TEXT("aim_cursor.crosshair.target_px"), A.TargetPx);
+	ReadNumber(Hud, TEXT("aim_cursor.crosshair.target_width_px"), A.TargetWidthPx);
+	ReadNumber(Hud, TEXT("aim_cursor.crosshair.target_alpha"), A.TargetAlpha);
+	ReadNumber(Hud, TEXT("aim_cursor.crosshair.target_fade_s"), A.TargetFadeS);
+	ReadNumber(Hud, TEXT("aim_cursor.crosshair.target_range_m"), A.TargetRangeM);
+	return C;
+}
+
+FString FBSPvpVitalsConfig::IconOf(const IBSPvpNumbers& Hud, const FString& HeroId, const FString& Ability)
+{
+	FString Path;
+	const FString Root = TEXT("forged_hud.icons.");
+	if (!Hud.Text(Root + HeroId + TEXT(".") + Ability, Path) && !Hud.Text(Root + Ability, Path))
+	{
+		return FString();
+	}
+	const FString Prefix = TEXT("res://assets/ui/");
+	return Path.StartsWith(Prefix) ? Path.Mid(Prefix.Len(), Path.Len() - Prefix.Len()) : Path;
+}
+
+FBSPvpVitals::FBSPvpVitals(const FBSPvpVitalsConfig& InCfg, const FBSMenuTexts& InTexts, const FBSMenuColor& InAlly, const FBSMenuColor& InEnemy)
+	: Cfg(InCfg), Texts(&InTexts), Ally(InAlly), Enemy(InEnemy)
+{
+	Health.Configure(Cfg.Tuning);
+	Boss.Configure(Cfg.Tuning);
+}
+
+void FBSPvpVitals::Update(float Dt, const FBSPvpVitalsFrame& InFrame)
+{
+	using namespace BSPvpVitalsImpl;
+	const bool bLevelUp = InFrame.Level > Frame.Level && TimeS > 0.f;
+	TimeS += Dt;
+	LevelFlash = bLevelUp ? 1.f : FMath::Max(LevelFlash - Dt / 0.8f, 0.f);
+	for (int32 I = 0; I < 3; ++I)
+	{
+		FCell& K = Cells[I];
+		const FBSPvpAbility& New = InFrame.Abilities[I];
+		const bool bWasReady = K.Now.Ready >= 1.f || K.Now.Ready < 0.f;
+		K.SinceReadyS = !bWasReady && New.Ready >= 1.f ? 0.f : K.SinceReadyS + Dt;
+		// Vitesse de recharge lue d'une image à l'autre : les secondes suivent la hâte et les réductions
+		const float Gain = New.Ready - K.Now.Ready;
+		if (New.Ready >= 1.f || New.Ready < 0.f || New.bGauge) { K.LeftS = 0.f; }
+		else if (Gain > 0.f && Dt > 0.f)
+		{
+			const float Raw = (1.f - New.Ready) * Dt / Gain;
+			K.LeftS = K.LeftS <= 0.f ? Raw : FMath::Lerp(FMath::Max(K.LeftS - Dt, 0.f), Raw, 0.25f);
+		}
+		K.Now = New;
+	}
+	TArray<FMonster> Next;
+	for (const FBSPvpMonsterBar& B : InFrame.Monsters)
+	{
+		FMonster M;
+		for (const FMonster& Old : Monsters)
+		{
+			if (Old.Now.Id == B.Id) { M = Old; }
+		}
+		M.SinceHitS = B.Ratio < M.Now.Ratio - 0.0005f ? 0.f : M.SinceHitS + Dt;
+		M.bTouched = M.bTouched || B.Ratio < 0.999f;
+		M.Now = B;
+		if (M.SinceHitS > MonsterTrailHoldS) { M.Trail -= MonsterTrailSpeed * Dt; }
+		M.Trail = FMath::Max(M.Trail, B.Ratio);
+		Next.Add(M);
+	}
+	Monsters = Next;
+	Health.Update(InFrame.bDown ? 0.f : InFrame.Health, InFrame.MaxHealth, Dt);
+	if (InFrame.bBoss) { Boss.Update(InFrame.BossHealth, InFrame.BossMaxHealth, Dt); }
+	else if (Boss.IsActive()) { Boss.Stop(); }
+	const auto Toward = [Dt](float Now, bool bOn, float S) { return FMath::Clamp(Now + (bOn ? Dt : -Dt) / FMath::Max(S, 0.01f), 0.f, 1.f); };
+	AimShown = Toward(AimShown, InFrame.bAim && !InFrame.bDown && !InFrame.bQuitAsk, Cfg.Aim.FadeS);
+	AimTarget = Toward(AimTarget, InFrame.bAimed && InFrame.bAim, Cfg.Aim.TargetFadeS);
+	DownShown = Toward(DownShown, InFrame.bDown, 0.2f);
+	QuitShown = Toward(QuitShown, InFrame.bQuitAsk, 0.15f);
+	Frame = InFrame;
+}
+
+FBSMenuRect FBSPvpVitals::VitalsRect() const
+{
+	const FBSHudTuning& T = Cfg.Tuning;
+	return FBSMenuRect{T.VitalsLeftPx + 7.f, BSPvpVitalsImpl::ViewH + T.VitalsTopPx + 7.f, T.VitalsWidthPx - 14.f, 17.f};
+}
+
+FBSMenuRect FBSPvpVitals::AbilityRect(float W, int32 Index) const
+{
+	const float Px = Cfg.Tuning.AbilityPx;
+	const float X = W - Cfg.Tuning.AbilityRightPx - Px - static_cast<float>(2 - Index) * (Px + Cfg.AbilityGapPx);
+	// La touche tient dessous
+	return FBSMenuRect{X, BSPvpVitalsImpl::ViewH - Cfg.Tuning.AbilityBottomPx - 34.f - Px, Px, Px};
+}
+
+FBSMenuRect FBSPvpVitals::SkillsRect(float W) const
+{
+	const FBSMenuRect A = AbilityRect(W, 0);
+	const FBSMenuRect B = AbilityRect(W, 2);
+	return FBSMenuRect{A.X, A.Y, B.Right() - A.X, A.H};
+}
+
+void FBSPvpVitals::DrawWorld(IBSPvpCanvas& C) const
+{
+	using namespace BSPvpVitalsImpl;
+	C.SetLayer(1.f, 0.f);
+	for (const FMonster& M : Monsters)
+	{
+		if (!IsBarShown(M.Now.Ratio, M.bTouched, M.Now.bElite)) { continue; }
+		const float H = M.Now.bElite ? 7.f : 5.f;
+		const FBSMenuRect R{M.Now.At.X - M.Now.WidthPx * 0.5f, M.Now.At.Y - H * 0.5f, M.Now.WidthPx, H};
+		const FBSMenuColor Fill = M.Now.bSent ? (M.Now.bSentByAlly ? Ally : Enemy) : Cfg.BarFill;
+		C.Rect(R.Grow(1.5f), Black(0.7f));
+		C.Rect(R, Cfg.BarEmpty.WithA(0.9f));
+		if (M.Trail > M.Now.Ratio + 0.001f) { C.Rect(FBSMenuRect{R.X, R.Y, R.W * M.Trail, R.H}, Cfg.BarTrail); }
+		C.Rect(FBSMenuRect{R.X, R.Y, R.W * FMath::Clamp(M.Now.Ratio, 0.f, 1.f), R.H}, Fill);
+		if (M.Now.bElite)
+		{
+			// Deux pointes : l'Élite se reconnaît aussi sans la couleur
+			Diamond(C, FBSMenuPoint{R.X - 3.f, R.Y + H * 0.5f}, H * 0.8f, Fill);
+			Diamond(C, FBSMenuPoint{R.Right() + 3.f, R.Y + H * 0.5f}, H * 0.8f, Fill);
+		}
+	}
+	DrawAim(C);
+	DrawHurt(C);
+	C.Flush();
+}
+
+void FBSPvpVitals::DrawScreen(IBSPvpCanvas& C) const
+{
+	C.SetLayer(1.f, 0.f);
+	DrawHealth(C);
+	for (int32 I = 0; I < 3; ++I)
+	{
+		if (Cells[I].Now.Ready >= 0.f) { DrawAbility(C, I); }
+	}
+	C.SetLayer(1.f, 0.f);
+	DrawBoss(C);
+	DrawDown(C);
+	DrawQuit(C);
+	C.SetLayer(1.f, 0.f);
+	C.Flush();
+}
+
+void FBSPvpVitals::DrawHealth(IBSPvpCanvas& C) const
+{
+	using namespace BSPvpVitalsImpl;
+	const FBSHudTuning& T = Cfg.Tuning;
+	const FBSMenuRect R = VitalsRect();
+	const float Left = T.VitalsLeftPx;
+	const float Top = ViewH + T.VitalsTopPx;
+	const EBSHpBand Band = Health.Band();
+	const FBSMenuColor Fill = Band == EBSHpBand::High ? HpHigh : (Band == EBSHpBand::Mid ? HpMid : Cfg.Pal.Alert);
+	if (Health.LowPulse() > 0.f)
+	{
+		// Vie basse : les deux bords de l'écran rougissent, le centre reste net
+		const FBSMenuColor Hot = Cfg.Pal.Alert.WithA(0.55f * Health.LowPulse());
+		C.RectH(FBSMenuRect{0.f, 0.f, 130.f, ViewH}, Hot, Hot.WithA(0.f));
+		C.RectH(FBSMenuRect{C.Width() - 130.f, 0.f, 130.f, ViewH}, Hot.WithA(0.f), Hot);
+	}
+	C.Rect(R, Well);
+	if (Health.HasTrail()) { C.Rect(FBSMenuRect{R.X, R.Y, R.W * Health.TrailRatio(), R.H}, HpTrail); }
+	const FBSMenuRect Now{R.X, R.Y, R.W * Health.Ratio(), R.H};
+	Relief(C, Now, Fill);
+	const float Flash = FMath::Max(Health.HitFlash(), Health.HealFlash());
+	if (Flash > 0.f && Now.W > 0.f) { C.Rect(Now, White(0.5f * Flash)); }
+	C.NineSlice(TEXT("v3/hp_frame_1x.png"), FBSMenuRect{Left, Top, T.VitalsWidthPx, FrameH}, 12.f, 6.f, 480.f, 26.f);
+	const FString Hp = FString::FromInt(Health.ShownCurrent()) + TEXT(" / ") + FString::FromInt(Health.ShownMax());
+	C.Text(Left, Top - 32.f, Hp, Number, 24.f, Cfg.Pal.Ink);
+	// XP : filet d'acier sous la vie, éclat au passage de niveau
+	const FBSMenuRect Xp{Left + 10.f, Top + FrameH + 8.f, T.VitalsWidthPx - 20.f, 4.f};
+	C.Rect(Xp.Grow(1.f), Black(0.55f));
+	C.Rect(FBSMenuRect{Xp.X, Xp.Y, Xp.W * FMath::Clamp(Frame.XpShare, 0.f, 1.f), Xp.H}, BSPvpDraw::Mix(Steel, White(1.f), LevelFlash));
+	if (LevelFlash > 0.f) { C.Rect(Xp.Grow(2.f), White(0.35f * LevelFlash)); }
+	const FString Rank = BSPvpText::Fill(Texts->Get(TEXT("hud.ally.level")), {{TEXT("level"), FString::FromInt(Frame.Level)}});
+	C.Text(Left, Top - 28.f, Rank, Tech, 20.f, BSPvpDraw::Mix(Cfg.Pal.Ink, White(1.f), LevelFlash), EBSMenuAlign::Right, T.VitalsWidthPx - 6.f);
+	if (Frame.Offers <= 0)
+	{
+		return;
+	}
+	// Cartes en réserve : elles s'ouvrent quand le joueur le veut (aucune pause en duel) ; un losange par carte
+	const float Beat = bReduceMotion ? 0.5f : 0.5f + 0.5f * FMath::Sin(TimeS * 2.f * PI * 0.8f);
+	const float Y = Top + FrameH + 23.f;
+	const int32 Shown = FMath::Min(Frame.Offers, 5);
+	float X = Left + 18.f;
+	for (int32 I = 0; I < Shown; ++I)
+	{
+		Diamond(C, FBSMenuPoint{X, Y + 14.f}, 9.f, Steel.WithA(0.25f + 0.25f * Beat));
+		Diamond(C, FBSMenuPoint{X, Y + 14.f}, 6.f, Cfg.Pal.Ink);
+		X += 21.f;
+	}
+	const FString Label = Frame.Offers > 1 ? TEXT("cartes à choisir") : TEXT("carte à choisir");
+	const FString Said = FString::FromInt(Frame.Offers) + TEXT(" ") + Label;
+	C.Text(X + 2.f, Y + 1.f, Said, Tech, 20.f, Cfg.Pal.Ink);
+	BSPvpDraw::Keycap(C, X + 14.f + C.TextWidth(Said, Tech, 20.f), Y + 1.f, Frame.OfferKey, 18.f, Cfg.Pal, 1.f, &Steel);
+}
+
+void FBSPvpVitals::DrawAbility(IBSPvpCanvas& C, int32 Index) const
+{
+	using namespace BSPvpVitalsImpl;
+	const FCell& K = Cells[Index];
+	const FBSMenuRect R = AbilityRect(C.Width(), Index);
+	const bool bReady = K.Now.Ready >= 1.f;
+	C.SetLayer(Frame.bDown ? 0.35f : 1.f, 0.f);
+	const FBSMenuRect Inner = BSPvpDraw::Bezel(C, R);
+	if (!K.Now.Icon.IsEmpty()) { C.Image(K.Now.Icon, Inner.Grow(-Inner.W * 0.1f), bReady ? 1.f : 0.45f); }
+	if (!bReady) { BSPvpDraw::Sector(C, Inner, 1.f - K.Now.Ready, Black(0.62f)); }
+	else if (K.Now.bGauge)
+	{
+		// Ultime prêt : liseré clair qui respire, visible du coin de l'œil
+		const float Beat = bReduceMotion ? 0.7f : 0.7f + 0.3f * FMath::Sin(TimeS * 2.f * PI * 1.2f);
+		const FBSMenuRect F = Inner.Grow(-1.f);
+		C.Outline(TArray<FBSMenuPoint>{FBSMenuPoint{F.X, F.Y}, FBSMenuPoint{F.Right(), F.Y}, FBSMenuPoint{F.Right(), F.Bottom()}, FBSMenuPoint{F.X, F.Bottom()}}, 3.f, Cfg.Pal.Ink.WithA(Beat));
+	}
+	const float Flash = BSHudMath::FlashAlpha(K.SinceReadyS, Cfg.Tuning.ReadyFlash);
+	if (Flash > 0.f)
+	{
+		C.Rect(Inner, White(0.4f * Flash));
+		const FBSMenuRect F = R.Grow(bReduceMotion ? 0.f : 10.f * (1.f - Flash));
+		C.Outline(TArray<FBSMenuPoint>{FBSMenuPoint{F.X, F.Y}, FBSMenuPoint{F.Right(), F.Y}, FBSMenuPoint{F.Right(), F.Bottom()}, FBSMenuPoint{F.X, F.Bottom()}}, 2.f, Cfg.Pal.Ink.WithA(Flash));
+	}
+	FString Inside;
+	if (!bReady && K.Now.bGauge) { Inside = FString::FromInt(FMath::FloorToInt(K.Now.Ready * 100.f)) + TEXT(" %"); }
+	else if (!bReady && K.LeftS > Cfg.Tuning.AbilitySecondsMin) { Inside = FString::FromInt(FMath::CeilToInt(K.LeftS)); }
+	const float Px = K.Now.bGauge ? 22.f : 28.f;
+	if (!Inside.IsEmpty()) { C.Text(Inner.X, Inner.Y + Inner.H * 0.5f - Px * 0.66f, Inside, Number, Px, Cfg.Pal.Ink, EBSMenuAlign::Center, Inner.W); }
+	const float Kw = BSPvpDraw::KeycapWidth(C, K.Now.Key, 18.f);
+	BSPvpDraw::Keycap(C, R.X + (R.W - Kw) * 0.5f, R.Bottom() + 6.f, K.Now.Key, 18.f, Cfg.Pal, bReady ? 1.f : 0.55f);
+}
+
+void FBSPvpVitals::DrawBoss(IBSPvpCanvas& C) const
+{
+	using namespace BSPvpVitalsImpl;
+	if (!Boss.IsRevealed())
+	{
+		return;
+	}
+	const FBSHudTuning& T = Cfg.Tuning;
+	const FBSMenuRect R{C.Width() * 0.5f - T.BossBarWidthPx * 0.5f, BossTopPx, T.BossBarWidthPx, T.BossBarHeightPx};
+	const FBSMenuRect Inner = R.Grow(-3.f);
+	const float Low = Boss.IsLow() && !bReduceMotion ? 0.5f + 0.5f * FMath::Sin(TimeS * 2.f * PI * T.BossLowPulseHz) : 0.f;
+	C.Fill(Spike(R, 1.f), Cfg.BossBack.WithA(0.94f));
+	if (Boss.TrailRatio() > Boss.Shown() + 0.001f) { C.Fill(Spike(Inner, Boss.TrailRatio()), Cfg.BossTrail); }
+	if (Boss.Shown() > 0.f)
+	{
+		const TArray<FBSMenuPoint> Shape = Spike(Inner, Boss.Shown());
+		TArray<FBSMenuColor> Tones;
+		const FBSMenuColor Base = BSPvpDraw::Mix(Cfg.BossFill, Cfg.BossTop, 0.5f * Low);
+		for (const FBSMenuPoint& P : Shape) { Tones.Add(BSPvpDraw::Mix(Cfg.BossTop, Base, FMath::Clamp((P.Y - Inner.Y) / Inner.H, 0.f, 1.f))); }
+		C.Fill(Shape, Tones);
+		if (Boss.HitFlash() > 0.f) { C.Fill(Shape, White(0.55f * Boss.HitFlash())); }
+	}
+	C.Outline(Spike(R, 1.f), 2.f, Cfg.BossFrame);
+	for (int32 I = 0; I < Boss.Anchors().Num(); ++I)
+	{
+		const FBSMenuPoint At{Inner.X + Inner.W * Boss.Anchors()[I], R.Y + R.H * 0.5f};
+		const float Burst = Boss.MarkerBurst(I);
+		Diamond(C, At, 8.f + (bReduceMotion ? 0.f : 14.f * (1.f - Burst) * (Burst > 0.f ? 1.f : 0.f)), Cfg.BossBack.WithA(Burst > 0.f ? 0.f : 1.f));
+		Diamond(C, At, Burst > 0.f ? 6.f + 14.f * (1.f - Burst) : 5.f, Cfg.BossTrail.WithA(Burst > 0.f ? Burst : (Boss.Shown() < Boss.Anchors()[I] ? 0.4f : 1.f)));
+	}
+}
+
+void FBSPvpVitals::DrawAim(IBSPvpCanvas& C) const
+{
+	using namespace BSPvpVitalsImpl;
+	const FBSPvpVitalsConfig::FAim& A = Cfg.Aim;
+	const float Alpha = AimShown * A.Alpha;
+	if (Alpha <= 0.01f)
+	{
+		return;
+	}
+	const FBSMenuPoint Mid{C.Width() * 0.5f, ViewH * 0.5f};
+	const float K = A.Size;
+	const float Rim = A.OutlinePx * K;
+	const FBSMenuColor Light = A.Color.WithA(Alpha);
+	const FBSMenuColor Dark = Black(Alpha * A.OutlineAlpha);
+	const auto Bar = [&](float X, float Y, float W, float H)
+	{
+		const FBSMenuRect R{X - W * 0.5f, Y - H * 0.5f, W, H};
+		C.Rect(R.Grow(Rim), Dark);
+		C.Rect(R, Light);
+	};
+	const float Dot = FMath::Max(2.f * A.DotPx * K, 2.f);
+	Bar(Mid.X, Mid.Y, Dot, Dot);
+	const float Spread = 1.f - FMath::Clamp((Frame.SinceAttackS - A.SpreadHoldS) / FMath::Max(A.SpreadBackS, 0.01f), 0.f, 1.f);
+	const float Long = A.TickPx * K;
+	const float Wide = FMath::Max(A.WidthPx * K, 1.f);
+	const float Off = (A.GapPx + A.SpreadPx * Spread) * K + Long * 0.5f;
+	for (const float Side : {-1.f, 1.f})
+	{
+		Bar(Mid.X + Side * Off, Mid.Y, Long, Wide);
+		Bar(Mid.X, Mid.Y + Side * Off, Wide, Long);
+	}
+	if (AimTarget > 0.01f)
+	{
+		// Ennemi à portée : quatre coins
+		const float R = A.TargetPx * K;
+		const float Leg = R * 0.45f;
+		for (const float X : {-1.f, 1.f})
+		{
+			for (const float Y : {-1.f, 1.f})
+			{
+				const FBSMenuPoint Tip{Mid.X + X * R, Mid.Y + Y * R};
+				const TArray<FBSMenuPoint> Corner{FBSMenuPoint{Tip.X, Tip.Y - Y * Leg}, Tip, FBSMenuPoint{Tip.X - X * Leg, Tip.Y}};
+				C.Outline(Corner, A.TargetWidthPx * K + 2.f * Rim, Dark.Fade(AimTarget * A.TargetAlpha), false);
+				C.Outline(Corner, FMath::Max(A.TargetWidthPx * K, 1.f), Light.Fade(AimTarget * A.TargetAlpha), false);
+			}
+		}
+	}
+}
+
+void FBSPvpVitals::DrawHurt(IBSPvpCanvas& C) const
+{
+	using namespace BSPvpVitalsImpl;
+	if (Frame.HurtAgeS >= HurtLifeS || Frame.bDown)
+	{
+		return;
+	}
+	// Arc du côté du coup ; 0 = devant, donc en haut de l'écran
+	const float A = FMath::Square(1.f - Frame.HurtAgeS / HurtLifeS);
+	const FBSMenuPoint Mid{C.Width() * 0.5f, ViewH * 0.5f};
+	const float At = Frame.HurtRad - PI * 0.5f;
+	constexpr float Half = 0.42f;
+	C.Arc(Mid, 210.f, At - Half, At + Half, 9.f, Black(0.5f * A));
+	C.Arc(Mid, 210.f, At - Half, At + Half, 5.f, Cfg.Pal.Alert.WithA(A));
+}
+
+void FBSPvpVitals::DrawDown(IBSPvpCanvas& C) const
+{
+	using namespace BSPvpVitalsImpl;
+	if (DownShown <= 0.01f)
+	{
+		return;
+	}
+	const float W = C.Width();
+	C.SetLayer(DownShown, 0.f);
+	const float Top = ViewH * 0.40f;
+	const FBSMenuColor Ink = Black(0.62f);
+	C.RectH(FBSMenuRect{W * 0.5f - 460.f, Top, 460.f, 132.f}, Ink.WithA(0.f), Ink);
+	C.RectH(FBSMenuRect{W * 0.5f, Top, 460.f, 132.f}, Ink, Ink.WithA(0.f));
+	C.Text(0.f, Top + 6.f, Texts->Get(TEXT("hud.ko_title")), EBSMenuFont::Title, 62.f, BSPvpDraw::Mix(Cfg.Pal.Alert, Cfg.Pal.Ink, 0.2f), EBSMenuAlign::Center, W);
+	const FString Back = BSPvpText::Fill(Texts->Get(TEXT("hud.ally.down")), {{TEXT("seconds"), FString::FromInt(FMath::Max(FMath::CeilToInt(Frame.BackS), 0))}});
+	C.Text(0.f, Top + 88.f, Back, Tech, 24.f, Cfg.Pal.Ink, EBSMenuAlign::Center, W);
+}
+
+void FBSPvpVitals::DrawQuit(IBSPvpCanvas& C) const
+{
+	using namespace BSPvpVitalsImpl;
+	if (QuitShown <= 0.01f)
+	{
+		return;
+	}
+	const float W = C.Width();
+	C.SetLayer(QuitShown, 0.f);
+	C.Rect(FBSMenuRect{0.f, 0.f, W, ViewH}, Black(0.45f));
+	const FBSMenuRect R{W * 0.5f - 360.f, 372.f, 720.f, 300.f};
+	BSPvpDraw::Plate(C, R, 18.f, Cfg.Pal);
+	C.Text(R.X, R.Y + 24.f, Texts->Get(TEXT("pause.abandon_title")), EBSMenuFont::Title, 46.f, Cfg.Pal.Ink, EBSMenuAlign::Center, R.W);
+	C.Text(R.X, R.Y + 92.f, Texts->Get(TEXT("pause.abandon_warning")), Tech, 22.f, Cfg.Pal.Ink.WithA(0.85f), EBSMenuAlign::Center, R.W);
+	C.Text(R.X, R.Y + 124.f, TEXT("La partie continue pendant ce choix."), Tech, 20.f, Cfg.Pal.Ink.WithA(0.7f), EBSMenuAlign::Center, R.W);
+	for (int32 I = 0; I < 2; ++I)
+	{
+		const bool bChosen = (I == 1) == Frame.bQuitYes;
+		const FBSMenuRect B{R.X + 40.f + static_cast<float>(I) * 330.f, R.Bottom() - 98.f, 310.f, 58.f};
+		BSPvpDraw::Plate(C, B, 10.f, Cfg.Pal, 1.f, bChosen ? &Cfg.Pal.Ink : nullptr);
+		C.Text(B.X, B.Y + 14.f, Texts->Get(I == 0 ? TEXT("pause.abandon_no") : TEXT("pause.abandon_yes")), Tech, 22.f, Cfg.Pal.Ink.WithA(bChosen ? 1.f : 0.65f), EBSMenuAlign::Center, B.W);
+	}
+}

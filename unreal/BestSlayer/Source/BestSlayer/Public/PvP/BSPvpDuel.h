@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Hero/Common/BSHeroStats.h"
 #include "PvP/BSDebordementRules.h"
 #include "PvP/BSPvpCombatRules.h"
 #include "PvP/BSPvpMatchConfig.h"
@@ -75,4 +76,13 @@ namespace BSPvpDuel
 	BESTSLAYER_API bool IsDuel(bool bDuelsOpen, EBSPvpTeam Attacker, EBSPvpTeam Victim);
 	/** Multiplicateur d'un critique entre héros : 1 + κ × (C − 1). Exemple : ×2, κ 0,5 → ×1,5. */
 	BESTSLAYER_API float CritDamage(float PveCritDamage, const FBSPvpMatchConfig& Match);
+	/**
+	 * Tous les bonus de dégâts de l'attaquant additionnés (pvp_hero_combat.gd > duel_damage_stat) : couche add telle
+	 * quelle, couche mult en m − 1. Exemple : +0,20 et ×1,5 → 0,70.
+	 */
+	BESTSLAYER_API float PowerBonus(const FBSHeroStats& Stats);
+	/** Coup dont la cadence suit la vitesse d'attaque : les coups du combo seulement. */
+	BESTSLAYER_API bool IsCadenced(const FString& Tag);
+	/** Stat de dégâts d'un coup entre héros : remplace celle du paquet. */
+	BESTSLAYER_API float DamageStat(const FBSHeroStats& Stats, const FString& Tag, bool bUltimate, const FBSPvpCombatConfig& Cfg);
 }

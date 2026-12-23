@@ -30,6 +30,8 @@ public:
 	/** Brèches ouvertes et adversaire proche : le directeur le tient à jour. */
 	bool bDuelNear = false;
 	FBSOnPvpDuel OnDuel;
+	/** Dégâts d'un coup de l'emplacement donné aux règles du duel (bonus rabotés, critique plafonné) ; vide : ceux du paquet. */
+	TFunction<float(const FBSHitPacket& Packet, int32 AttackerSlot, bool bUltimate)> Weigh;
 
 	/** Coup d'un autre héros ; rend les dégâts à afficher (0 : même équipe, Brèches fermées, esquivé ou plafonné). */
 	int32 Take(const FBSHitPacket& Packet);

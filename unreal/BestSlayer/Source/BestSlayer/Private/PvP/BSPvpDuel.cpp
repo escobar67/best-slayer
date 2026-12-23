@@ -83,3 +83,28 @@ float BSPvpDuel::CritDamage(float PveCritDamage, const FBSPvpMatchConfig& Match)
 {
 	return 1.f + Match.CritDamageRatio * (PveCritDamage - 1.f);
 }
+
+float BSPvpDuel::PowerBonus(const FBSHeroStats& Stats)
+{
+	float B = 0.f;
+	if (const FBSStatValue* Power = Stats.Find(TEXT("damage_mult")))
+	{
+		for (const FBSStatValue::FMod& M : Power->Mods)
+		{
+			if (M.Layer == EBSStatLayer::Add) { B += M.Value; }
+			else if (M.Layer == EBSStatLayer::Mult) { B += M.Value - 1.f; }
+		}
+	}
+	return B;
+}
+
+bool BSPvpDuel::IsCadenced(const FString& Tag)
+{
+	return Tag == TEXT("combo") || Tag == TEXT("finisher");
+}
+
+float BSPvpDuel::DamageStat(const FBSHeroStats& Stats, const FString& Tag, bool bUltimate, const FBSPvpCombatConfig& Cfg)
+{
+	const float BCad = IsCadenced(Tag) ? Stats.GetOr(TEXT("attack_speed_mult"), 1.f) - 1.f : 0.f;
+	return BSPvpCombatRules::PowerFactor(PowerBonus(Stats), BCad, Cfg) * BSPvpCombatRules::ExecutionFactor(false, bUltimate, Cfg);
+}
