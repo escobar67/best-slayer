@@ -5068,5 +5068,5 @@
 - Tests : fin de partie avec lames, Tempête, éclats, Sceau, Couronne, bûcher et écho en cours. Pause : `BSMenuPauseWorldTest.cpp` (`BestSlayer.Menus.World.*`), qui ne tourne QUE sur le PC et appelle la prise de commandes du menu, pas l'ouverture de l'écran.
 - Preuve : `production/qa/evidence/unreal-severe-charge-2026-12-22/` (`geste-lancer.png` : pose simulée dans Godot, dos et profil ; `charge-zoom.png` : aperçu logiciel). PAS une capture Unreal.
 - Relecture par un agent neuf : 7/10. Corrigés ensuite, pas renotés : effets qui restaient, disparitions sèches, geste trop bref de dos, front en retard, bûcher non testé.
-- OUVERT, H39 : à la manette, gâchette ou A tenue pendant la pause ou les cartes, un coup ou un saut simple peut partir à la reprise (répétition de touche après `FlushPressedKeys`). Piste : ignorer attaque et saut jusqu'à un vrai relâché ; à écrire avec le PC, l'API d'entrée ne se vérifie pas au cloud.
+- H39 (touche de manette tenue pendant la pause ou les cartes) : hors de cette PR, la règle vient de la PR 506 (verrou de touche), posée au branchement par le fil d'intégration.
 - ATTEND LE PC : compilation MSVC, les deux tests de pause, victoire en pleine salve, lancer vu en jeu. De dos, les mains passent devant le corps entre 0,1 et 0,3 s : un vrai clip de lancer ferait mieux.
