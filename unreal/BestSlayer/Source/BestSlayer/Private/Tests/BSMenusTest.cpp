@@ -822,14 +822,27 @@ BS_TEST(FBSMenusOptionsTest, "BestSlayer.Menus.Options")
 	const FBSMenuSettings Fixed = BSMenuOptions::Clamp(Broken);
 	BS_NEAR("volume borné", Fixed.Master, 1.f, 1e-4);
 	BS_TRUE("HUD borné", Fixed.HudScale > 0.4f);
+	// Bornes de hud.json, les mêmes que le HUD de la partie : aucun cran ne reste sans effet
+	BSMenuOptions::SetHudBounds(LoadFiles().Hud);
+	BS_NEAR("taille au plus bas", Fixed.HudScale, 0.75f, 1e-4);
+	Broken.HudScale = 9.f;
+	Broken.HudOpacity = 0.f;
+	BS_NEAR("taille au plus haut", BSMenuOptions::Clamp(Broken).HudScale, 1.25f, 1e-4);
+	BS_NEAR("opacité au plus bas", BSMenuOptions::Clamp(Broken).HudOpacity, 0.5f, 1e-4);
+	BS_TRUE("chaque réglage s'explique", !BSMenuOptions::HelpOf(TEXT("reserve")).IsEmpty() && BSMenuOptions::HelpOf(TEXT("close")).IsEmpty());
 	BS_TRUE("daltonien borné", Fixed.Colorblind >= 0 && Fixed.Colorblind <= 3);
-	FBSMenuOptionsScreen S(Slice().Texts, FBSMenuSettings(), false, false);
+	FBSMenuOptionsScreen S(Slice().Texts, FBSMenuSettings(), true, false);
 	S.Resize(1920.f);
 	const char* Names[] = {"options_audio", "options_video", "options_jeu", "options_commandes"};
 	for (int32 I = 0; I < 4; ++I)
 	{
 		Wait(S, 0.5f);
 		BS_EQ("onglet", S.GetTab(), I);
+		if (I < 3)
+		{
+			S.Input(EBSMenuInput::Down);
+			Wait(S, 0.3f);
+		}
 		BS_TRUE("onglet lisible", PaintFlaws(S, Names[I]).IsEmpty());
 		S.Input(EBSMenuInput::NextTab);
 	}

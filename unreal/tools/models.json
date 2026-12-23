@@ -1,5 +1,5 @@
 {
-	"_doc": "Modèles du jeu (import_models.py, prepare-models.ps1). source = fichier de assets/models/ (sans .glb) préparé tel quel, ou « godot_export » : scène Godot exportée en GLB par export_fantassin_glb.gd (le Fantassin du jeu = modèle Tripo + épée + lames + clips des bibliothèques Godot). native_height_m = hauteur du GLB à l'échelle 1 (mesurée dans le glTF), contrôlée à l'import à ±5 %. game_scale = où le jeu lit l'échelle appliquée au modèle (une seule source : les JSON ; Unreal l'applique au composant, jamais dans l'asset). required_clips = clips que le jeu joue (enemy_animator.gd, boss_model.gd, hero_animator.gd > KIT_CLIPS) : un clip absent à l'import est une erreur. look = bloc JSON des réglages de rendu repris par setup_materials.py. relief = réglages de bake_relief.py (cartes de normales et de rugosité cuites dans tools/relief/ pour les ennemis Tripo qui n'ont qu'une texture de couleur, ajoutées au GLB par glb_add_relief.py). Héros du roster (Sévère, Demain-9, Brèche) : godot_export par godot_script (export_roster_glb.gd, godot_args = id du héros) ; leurs armes sont des pièces StaticMesh à part (kind « static », parts = nœuds du GLB) que le jeu place lui-même : éclats d'obsidienne de Sévère (construits par obsidian_shard.gd, exportés par export_severe_shards.gd ; le croissant du GLB est caché en jeu), remparts de Brèche (look du héros, albedo forcé). Boss Tripo (Mère-Crachat, Grand Recycleur, Astrarique) : GLB du jeu (bosses.json > <boss> > model > scene). Accessoires de boss (bosses.json > <boss> > props : poids, œuf, cube, scie, crochet) : kind « prop », un os, sans clip ; pivot_bottom_m = bas du maillage quand le pivot est au centre. look.file « aucun » = matériaux du GLB tels quels. tag = nom des assets (SK_<tag>, = presentation.json > models > tag ; par défaut l'id avec une majuscule).",
+	"_doc": "Modèles du jeu (import_models.py, prepare-models.ps1). source = fichier de assets/models/ (sans .glb) préparé tel quel, ou « godot_export » : scène Godot exportée en GLB par export_fantassin_glb.gd (le Fantassin du jeu = modèle Tripo + épée + lames + clips des bibliothèques Godot). native_height_m = hauteur du GLB à l'échelle 1 (mesurée dans le glTF), contrôlée à l'import à ±5 %. game_scale = où le jeu lit l'échelle appliquée au modèle (une seule source : les JSON ; Unreal l'applique au composant, jamais dans l'asset). required_clips = clips que le jeu joue (enemy_animator.gd, boss_model.gd, hero_animator.gd > KIT_CLIPS) : un clip absent à l'import est une erreur. look = bloc JSON des réglages de rendu repris par setup_materials.py. relief = réglages de bake_relief.py (cartes de normales et de rugosité cuites dans tools/relief/ pour les ennemis Tripo qui n'ont qu'une texture de couleur, ajoutées au GLB par glb_add_relief.py). Héros du roster (Sévère, Demain-9, Brèche) : godot_export par godot_script (export_roster_glb.gd, godot_args = id du héros) ; leurs armes sont des pièces StaticMesh à part (kind « static », parts = nœuds du GLB) que le jeu place lui-même : éclats d'obsidienne de Sévère (construits par obsidian_shard.gd, exportés par export_severe_shards.gd ; le croissant du GLB est caché en jeu), remparts de Brèche (look du héros, albedo forcé). Soigneur et Volant : pas de GLB dans le jeu Godot (primitives) ; export_enemy_shapes_glb.gd les sculpte, texture et anime aux mêmes proportions (Volant : visual_scale déjà cuit autour du centre du corps). Boss Tripo (Mère-Crachat, Grand Recycleur, Astrarique) : GLB du jeu (bosses.json > <boss> > model > scene). Accessoires de boss (bosses.json > <boss> > props : poids, œuf, cube, scie, crochet) : kind « prop », un os, sans clip ; pivot_bottom_m = bas du maillage quand le pivot est au centre. look.file « aucun » = matériaux du GLB tels quels. tag = nom des assets (SK_<tag>, = presentation.json > models > tag ; par défaut l'id avec une majuscule).",
 	"models": [
 		{
 			"id": "fantassin",
@@ -243,6 +243,73 @@
 				"file": "enemies.json",
 				"key": "look > default + types > fissureur ; materials > fissureur (veines de lave : warm_glow)"
 			}
+		},
+		{
+			"id": "soigneur",
+			"path": "enemies/enm_soigneur_jeu",
+			"lods": 1,
+			"source": "godot_export",
+			"godot_scene": "res://src/gameplay/enemies/soigneur.tscn",
+			"godot_script": "unreal/tools/export_enemy_shapes_glb.gd",
+			"godot_args": [
+				"soigneur"
+			],
+			"native_height_m": 2.86,
+			"game_scale": {
+				"file": "enemies.json",
+				"key": "1 (échelle native) × feedback.json > crowd_variety > looks",
+				"value_at_export": 1.0
+			},
+			"game_height_m": 2.86,
+			"required_clips": [
+				"idle",
+				"move",
+				"attack_windup",
+				"attack",
+				"hit",
+				"death"
+			],
+			"look": {
+				"file": "enemies.json",
+				"key": "look > default + types > soigneur"
+			},
+			"tag": "Soigneur"
+		},
+		{
+			"id": "volant",
+			"path": "enemies/enm_volant_jeu",
+			"lods": 1,
+			"source": "godot_export",
+			"godot_scene": "res://src/gameplay/enemies/volant.tscn",
+			"godot_script": "unreal/tools/export_enemy_shapes_glb.gd",
+			"godot_args": [
+				"volant"
+			],
+			"native_height_m": 1.96,
+			"pivot_bottom_m": -0.425,
+			"game_scale": {
+				"file": "enemies.json",
+				"key": "1 (échelle native) × feedback.json > crowd_variety > looks",
+				"value_at_export": 1.0
+			},
+			"game_height_m": 1.96,
+			"required_clips": [
+				"idle",
+				"move",
+				"attack_windup",
+				"attack",
+				"land",
+				"grounded",
+				"grounded_hit",
+				"climb",
+				"hit",
+				"death"
+			],
+			"look": {
+				"file": "enemies.json",
+				"key": "look > default + types > volant"
+			},
+			"tag": "Volant"
 		},
 		{
 			"id": "contremaitre",

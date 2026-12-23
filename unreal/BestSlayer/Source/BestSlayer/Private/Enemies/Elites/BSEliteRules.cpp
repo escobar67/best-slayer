@@ -89,6 +89,11 @@ bool FBSEliteTables::Build(const FBSFlatJson& Enemies, FBSEliteTables& Out, TArr
 		M.LungeSpeedMult = EliteNumber(Enemies, ModsKey, TEXT("lunge_speed_mult"), 1.0);
 		M.SpeedMult = EliteNumber(Enemies, ModsKey, TEXT("speed_mult"), 1.0);
 		M.RadiusMult = EliteNumber(Enemies, ModsKey, TEXT("radius_mult"), 1.0);
+		M.LengthMult = EliteNumber(Enemies, ModsKey, TEXT("length_mult"), 1.0);
+		M.WidthMult = EliteNumber(Enemies, ModsKey, TEXT("width_mult"), 1.0);
+		M.GroundTimeMult = EliteNumber(Enemies, ModsKey, TEXT("ground_time_mult"), 1.0);
+		M.ZonesBonus = FMath::RoundToInt(EliteNumber(Enemies, ModsKey, TEXT("zones_bonus"), 0.0));
+		M.TargetsBonus = FMath::RoundToInt(EliteNumber(Enemies, ModsKey, TEXT("targets_bonus"), 0.0));
 		Out.Mods.Add(M);
 	}
 	return true;
@@ -168,6 +173,29 @@ void BSEliteRules::Tune(FBSPetardTuning& Brain, const FBSEliteTypeMods& Mods, co
 void BSEliteRules::Tune(FBSTireurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T)
 {
 	EliteScale(Brain.Windup, Mods.WindupMult * PrepMult(Worn, T));
+}
+
+void BSEliteRules::Tune(FBSFissureurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T)
+{
+	EliteScale(Brain.Burrow, Mods.WindupMult * PrepMult(Worn, T));
+	EliteScale(Brain.ZoneLength, Mods.LengthMult);
+	EliteScale(Brain.ZoneWidth, Mods.WidthMult);
+	Brain.ZoneCount += Mods.ZonesBonus;
+}
+
+void BSEliteRules::Tune(FBSSoigneurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T)
+{
+	EliteScale(Brain.Windup, Mods.WindupMult * PrepMult(Worn, T));
+	EliteScale(Brain.HealRadius, Mods.RadiusMult);
+	Brain.MaxTargets += Mods.TargetsBonus;
+}
+
+void BSEliteRules::Tune(FBSVolantTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T)
+{
+	EliteScale(Brain.Windup, Mods.WindupMult * PrepMult(Worn, T));
+	EliteScale(Brain.HitRadius, Mods.HitRadiusMult);
+	EliteScale(Brain.GroundTime, Mods.GroundTimeMult);
+	EliteScale(Brain.CenterOffset, T.Scale); // volant.gd : center_offset × _visual_scale
 }
 
 FBSEliteZoneSpec BSEliteRules::AtWave(const FBSEliteZoneSpec& Zone, double WaveDamageScale)

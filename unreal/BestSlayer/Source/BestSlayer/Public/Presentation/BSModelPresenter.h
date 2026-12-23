@@ -59,6 +59,12 @@ public:
 	void SetStagedClip(const FString& Name, float DurationS, const FString& Key, bool bLoop);
 	void ClearStagedClip();
 
+	/**
+	 * Vrai : UBSEnemyBody tient les clips de cet ennemi (Volant au sol) ; l'animateur garde sa pose et son suivi, mais ne
+	 * change plus de clip, sauf à la mort. Sans effet sur les autres personnages.
+	 */
+	void HoldClips(bool bHeld) { bClipsHeld = bHeld; }
+
 	/** Clip joué en ce moment (nom du jeu), vide sans modèle. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Présentation")
 	FString GetPlayingClip() const { return Playing; }
@@ -102,6 +108,7 @@ private:
 	TObjectPtr<UBSBladePresenter> BladeProps;
 
 	bool bHasModel = false;
+	bool bClipsHeld = false;
 	/** Clé du clip de mise en scène en cours ; vide : aucun. */
 	FString StagedKey;
 	FString Playing;

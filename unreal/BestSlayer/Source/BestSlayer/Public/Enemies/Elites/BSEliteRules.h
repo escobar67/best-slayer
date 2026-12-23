@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Enemies/BSEnemyBrains.h"
+#include "Enemies/BSEnemySpecialBrains.h"
 #include "Hero/Common/BSFlatJson.h"
 
 class FBSGameRng;
@@ -61,6 +62,13 @@ struct BESTSLAYER_API FBSEliteTypeMods
 	double LungeSpeedMult = 1.0;
 	double SpeedMult = 1.0;
 	double RadiusMult = 1.0;
+	/** Fissures plus longues et plus larges (Fissureur), temps au sol (Volant). */
+	double LengthMult = 1.0;
+	double WidthMult = 1.0;
+	double GroundTimeMult = 1.0;
+	/** En plus : fissures par plongée (Fissureur), alliés soignés (Soigneur). */
+	int32 ZonesBonus = 0;
+	int32 TargetsBonus = 0;
 };
 
 struct BESTSLAYER_API FBSEliteTables
@@ -123,6 +131,9 @@ namespace BSEliteRules
 	BESTSLAYER_API void Tune(FBSTankTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
 	BESTSLAYER_API void Tune(FBSPetardTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
 	BESTSLAYER_API void Tune(FBSTireurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
+	BESTSLAYER_API void Tune(FBSFissureurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
+	BESTSLAYER_API void Tune(FBSSoigneurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
+	BESTSLAYER_API void Tune(FBSVolantTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
 
 	/** Zone d'affixe à la montée des dégâts de la vague (sans le × 1,5 de l'Élite, comme Godot). */
 	BESTSLAYER_API FBSEliteZoneSpec AtWave(const FBSEliteZoneSpec& Zone, double WaveDamageScale);

@@ -307,12 +307,18 @@ void UBSAudioSubsystem::HandleFantassinEvent(const FBSFantassinEventData& Event)
 	case EBSFantassinEvent::SpinThrow: Cue = TEXT("hero.blade_throw"); break;
 	case EBSFantassinEvent::BladeRecall: Cue = TEXT("hero.blade_recall"); break;
 	case EBSFantassinEvent::BladeCatch: Cue = Event.bEmpowered ? TEXT("hero.return_ready") : TEXT("hero.blade_catch"); break;
+	case EBSFantassinEvent::BladeTurn: Cue = Event.bSecondary ? nullptr : TEXT("hero.blade_turn"); break;
+	case EBSFantassinEvent::EmpriseMark: Cue = Event.bEmpowered ? TEXT("hero.emprise_full") : nullptr; break;
 	case EBSFantassinEvent::EmpriseRip: Cue = TEXT("hero.emprise_rip"); break;
 	case EBSFantassinEvent::EmpriseBurst: Cue = TEXT("hero.emprise_burst"); break;
 	case EBSFantassinEvent::UltWindup: Cue = TEXT("hero.ult_windup"); break;
 	case EBSFantassinEvent::UltRelease: Cue = TEXT("hero.ult_release"); break;
 	case EBSFantassinEvent::UltCaught: Cue = TEXT("hero.ult_caught"); break;
 	default: return;
+	}
+	if (!Cue)
+	{
+		return;
 	}
 	PlayCueInternal(Cue, true, Event.At * 100.0, HeroId, false); // positions du kit en mètres
 }

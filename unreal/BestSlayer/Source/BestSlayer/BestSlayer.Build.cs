@@ -11,7 +11,9 @@ public class BestSlayer : ModuleRules
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
 			"Json", "JsonUtilities",
 			// HUD de combat et écran des cartes (UI/, dessinés en C++ dans NativePaint)
-			"UMG", "Slate", "SlateCore"
+			"UMG", "Slate", "SlateCore",
+			// Emblèmes réduits au chargement (FImage::ResizeTo)
+			"ImageCore"
 		});
 
 		// Écran de chargement animé pendant l'ouverture d'une carte (UI/Menus/BSMenuTransit)

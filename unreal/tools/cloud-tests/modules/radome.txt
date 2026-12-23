@@ -3,4 +3,5 @@
 Private/Hero/Common/BSFlatJson.cpp
 Private/Arena/Radome/BSRadomeLayout.cpp
 Private/Arena/Radome/BSRadomeDecor.cpp
+Private/Arena/Radome/BSRadomeDust.cpp
 Private/Arena/Radome/BSRadomeLogicTest.cpp

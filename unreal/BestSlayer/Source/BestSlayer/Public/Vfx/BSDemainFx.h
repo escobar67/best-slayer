@@ -3,6 +3,14 @@
 #include "CoreMinimal.h"
 #include "Vfx/BSVfxConfig.h"
 
+/** Corps touché par un coup (cm). */
+struct BESTSLAYER_API FBSDemainTarget
+{
+	FVector Feet = FVector::ZeroVector;
+	float RadiusCm = 40.f;
+	float HeightCm = 180.f;
+};
+
 /** Ce que les effets de Demain-9 lisent du kit à chaque image. */
 struct BESTSLAYER_API FBSDemainFxFrame
 {
@@ -42,12 +50,22 @@ public:
 	void Leap(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Start, const FVector& Finish);
 	/** Départ d'une ruée : dès cette image, la lance s'étire entre ce point et l'héroïne. bHeavy : Élan ; RadiusCm : rayon frappé ; bLeft : la lance maîtresse passe à gauche (voir PassLeft). */
 	void LungeStart(const FVector& From, const FVector& Dir, bool bHeavy, float RadiusCm = 90.f, bool bLeft = false, float RightCm = 100000.f, float LeftCm = 100000.f);
-	/** Une cible touchée par la ruée : l'étoile éclate sur elle, au contact ; une seule par ruée, des éclats pour les suivantes. */
-	void LungeHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, bool bHeavy);
+	/**
+	 * Une cible touchée par la ruée, l'héroïne étant en Feet : l'étoile éclate sur elle, au contact (voir Contact), avec la
+	 * seule lumière de la ruée ; les cibles suivantes ont une étoile plus petite, sans lumière. C'est le seul éclat du coup :
+	 * ABSMatchFx pose le sien pour tous les autres. HitDir et RadiusCm : axe et rayon du coup, si la ruée n'est pas encore annoncée.
+	 */
+	void LungeHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& HitDir, const FBSDemainTarget& Target, const FVector& Eye, float RadiusCm, bool bHeavy, bool bCrit = false);
+	/** Une cible touchée par un écho : des éclats de temps sur elle, là où l'œil les voit. */
+	static void EchoHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& HitDir, const FBSDemainTarget& Target, const FVector& Eye);
+	/** Où la lance entre dans ce corps : à hauteur du pied, du côté de la lance et vers l'œil, pour que l'héroïne ne le cache pas. */
+	FVector Contact(const FBSVfxConfig& Cfg, const FVector& Feet, const FBSDemainTarget& Target, const FVector& Eye) const;
+	/** Coups dont LungeHit dessine l'éclat à la place de l'impact commun. */
+	static bool OwnsImpact(const FString& Tag) { return Tag == TEXT("dash_attack") || Tag == TEXT("elan"); }
 	/** Arrivée : la lance se dissout ; rien ne marque le bout, seule une touche se voit (LungeHit). */
 	void LungeEnd(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& To, float ClearCm = 100000.f);
 	/** Écho de l'Élan : la même lance rejouée, plus pâle. */
-	void Echo(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, float RadiusCm, bool bHit, float ClearCm = 100000.f,
+	void Echo(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, float RadiusCm, float ClearCm = 100000.f,
 		float RightCm = 100000.f, float LeftCm = 100000.f) const;
 	/** Chaque image, entre Sim.BeginFrame et Sim.Step. */
 	void Step(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSDemainFxFrame& Frame, float Dt);
