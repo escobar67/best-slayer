@@ -125,6 +125,10 @@ private:
 	int32 NextOrbKey = 100000;
 	int32 FurnaceLanes = 0;
 	bool bReady = false;
+	/** Temps restant avant le prochain battement de la charge de Sévère. */
+	float ChargeBeatS = 0.f;
+	/** Temps depuis la pleine charge ; négatif avant. */
+	float ChargeFullS = -1.f;
 
 	TWeakObjectPtr<APawn> HeroPawn;
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
@@ -147,10 +151,12 @@ private:
 	FVector FloorUnder(const FVector& At) const;
 	FVector HeroFeet() const;
 	FVector HeroFacing() const;
+	/** Main de Sévère qui charge l'Éventail, sur le corps en lévitation. */
+	FVector SevereHand() const;
 	void Eye(FVector& OutAt) const;
 
 	void FeedOrbs(float Dt);
-	void FeedHero();
+	void FeedHero(float Dt);
 	void PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, int32& Tier) const;
 	void PushLights();
 	void PushCraters();

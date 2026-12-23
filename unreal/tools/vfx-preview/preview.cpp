@@ -387,6 +387,21 @@ int main(int Argc, char** Argv)
 		{"severe_crown", {.15f, .4f, .6f, .75f}, [&](FBSVfxSim& S) { SevereCrown(S, C, Z0, F, .6f); }, {}},
 		{"severe_wave", {.08f, .2f, .4f, .6f}, [&](FBSVfxSim& S) { SevereWave(S, C, Z0, F, 1000.f, 40.f, .4f, false); }, {}},
 		{"severe_fan", {.04f, .1f, .18f, .28f}, [&](FBSVfxSim& S) { SevereFan(S, C, FVector(40, 0, 120), F, 1.f, 6); }, {}},
+		// Clic maintenu : braises seules, prête à 0,3 s, pleine à 1 s (18 et 60 images, severe.json > combos > charge)
+		{"severe_charge", {.25f, .4f, 1.1f, 1.9f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			const int Tick = static_cast<int>(T * 60.f + .5f);
+			const float Ratio = Tick < 18 ? -1.f : std::min((Tick - 18) / 42.f, 1.f);
+			const FVector Hand = SevereChargeHand(C, Z0, F);
+			if (Tick % 10 == 1) { SevereChargeBeat(S, C, Hand, Ratio); }
+			if (Tick == 18 || Tick == 60) { SevereChargeMark(S, C, Hand, Tick == 60); }
+			SevereChargeHold(S, C, Hand, F, Ratio, 2, T, Tick / 60.f - 1.f); }},
+		{"severe_charge_5", {.25f, .4f, 1.1f, 1.9f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			const int Tick = static_cast<int>(T * 60.f + .5f);
+			const float Ratio = Tick < 18 ? -1.f : std::min((Tick - 18) / 42.f, 1.f);
+			const FVector Hand = SevereChargeHand(C, Z0, F);
+			if (Tick % 10 == 1) { SevereChargeBeat(S, C, Hand, Ratio); }
+			if (Tick == 18 || Tick == 60) { SevereChargeMark(S, C, Hand, Tick == 60); }
+			SevereChargeHold(S, C, Hand, F, Ratio, 5, T, Tick / 60.f - 1.f); }},
 		{"severe_crescents", {.1f, .3f, .5f, .7f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			SevereCrescent(S, C, 21, FVector(80 + T * 900, 120, 110), F, 1.f, true, false, T);
 			SevereCrescent(S, C, 22, FVector(80 + T * 900, -140, 110), F, 1.f, true, true, T);
