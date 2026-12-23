@@ -401,6 +401,20 @@ BS_TEST(FBSMatchEventsConfigTest, "BestSlayer.Match.Events.Config")
 	BS_PASS;
 }
 
+BS_TEST(FBSMatchEventsConvoyModelTest, "BestSlayer.Match.Events.ConvoyModel")
+{
+	// Arrange / Act : events.json du jeu
+	const FBSEventsConfig Cfg = MatchTestEvents();
+	// Assert : l'épave modélisée du convoi est lue (repère ABSMatchMarker), les autres événements n'en ont pas
+	const FBSEventDef* Convoy = Cfg.Find(TEXT("convoi_ecrase"));
+	const FBSEventDef* Altar = Cfg.Find(TEXT("autel_pacte"));
+	BS_TRUE("convoi et autel lus", Convoy && Altar);
+	if (!Convoy || !Altar) { BS_PASS; }
+	BS_TRUE("épave du convoi", Convoy->Model == TEXT("res://assets/models/props/prp_convoi_epave.glb"));
+	BS_TRUE("autel sans modèle", Altar->Model.IsEmpty());
+	BS_PASS;
+}
+
 BS_TEST(FBSMatchEventsFormulaTest, "BestSlayer.Match.Events.Formulas")
 {
 	const FBSEventsConfig Cfg = MatchTestEvents();
