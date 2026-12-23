@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **écran de réaffectation des touches** dans l'onglet Commandes des options
+  (`UI/Menus/BSMenuKeys`, `BSMenuOptions`, `BSMenuWidget`), au-dessus de `FBSRebindSession`. Capture, échange annoncé, touche perdue en rouge, remise
+  d'une case ou de toutes (D-36). Test `BestSlayer.Menus.Touches` sur trois largeurs. Relecteurs neufs : 7,5/10 deux fois, remarques corrigées depuis, pas renoté.
+  **ATTEND LE PC** : compilation MSVC, puis à la manette : stick choisi comme touche, L3 sans prendre le stick, B et Menu pour annuler.
+  Reste : passer un seul sens de stick sur un bouton retire l'analogique aux trois autres (`Core/BSSettingsModel`, `BSInputBinder`) ; vider une case.
 - 2026-12-23 (Claude, fil « Porter les élites et vagues complètes vers Unreal ») : **ennemis Unreal, reprise du tour 5 du contrôle
   AAA** (E05, E24, E25, E26, E28, E29). L'orbe renvoyé garde son type de dégât ; un Fissureur tué en plongeant remonte à la surface ;
   sa fissure soulève les dalles du sol, sans rameau lumineux, et son couloir rougeoie sur toute sa largeur tant qu'il brûle ; le cône
@@ -118,6 +123,13 @@
   **Attend le PC** : compilation, éblouissement réel, lecture en mêlée et sur sol clair, vrai modèle, murs et pentes.
   Limite : après un Retour lancé vers l'avant, l'ancre est derrière la caméra ; le décompte du HUD (H09) reste nécessaire.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 14`.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 7** : arrivées de boss 6,5, morts de boss 5,5, tutoriel 5,5,
+  entraînement 6,5, annonces des ennemis 6,5, écran des touches 7 ; effets de combat 5,
+  zones, effets des boss et des objets 6. Le plus grave : le Fantassin n'a pas ses nouveaux impacts en partie (V26). Caméra figée (C46) et chaîne du Contremaître (B25) corrigées puis relues.
+  Pour le retour du PC, suivre dans l'ordre `production/qa/a-juger-sur-pc.md`. Preuves : dossier `-tour7/`. Rien vu en jeu.
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 6** : caméra branchée 7, Fantassin 7, interface 7,
+  sons 6 (interface sonore 7), sauvegarde 6,5, réglages 6. Ne pas appliquer `branchement.patch` (PR 516) avant la correction de C43
+  et U28. Les plus graves : touches non modifiables (C13), pas de reprise de partie (E33). Preuves : `-tour6/`. Rien vu en jeu.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tours 4 et 5** : Sévère, Demain-9, Brèche, matières et
   écran des cartes à 7 (maximum sans Unreal) ; Radôme 6,5, HUD 6,5, pause et fiche 6, caméra et commandes 6,5, ennemis 7 (annonces 6, sons 5). À savoir avant de brancher
   la caméra (PR 506) : le héros reste commandé par le contrôleur (Source = None, C26) ; étapes et risques dans `2-camera.md`. Rappel de lame du Fantassin
@@ -5134,3 +5146,15 @@
 - B27 en partie : seules les cinq plus grosses pièces de l'Astrarique portent une ombre. Reste à préparer de vraies pièces statiques à l'import.
 - ATTEND LE PC : `Automation RunTests BestSlayer.HeroSequence.World` (nouveau, C46) ; chaîne dans la main pendant toute la mort ; temps d'image à l'éclatement de l'Astrarique. Si MSVC refuse `GetBoneTransform(FName)` (`BSRecyclerShow.cpp`), prendre `GetSocketTransform` ; si `DSP/…` manque, ajouter `SignalProcessing` à `Build.cs`.
 - Ce qui reste à réécrire, dossier par dossier : `unreal/RESTE-A-REECRIRE.md`.
+
+## 2026-12-23 — Unreal : cônes des Tanks et Tempête (E30, E36, E37, C42)
+- Cône du Tank : voile et remplissage en un seul maillage, rampes dessinées d'un tenant, coins jamais relus. Mesuré hors moteur : 0,02 ms à plat, 0,13 ms au bord d'un socle, 0,09 ms devant un bloc (avant : 0,6 à 1,5 ms).
+- Plusieurs Tanks : le prochain coup garde toute sa force, les autres s'effacent, les voiles ne s'additionnent plus (`BSEnemyFx::ShareCones`). Front rouge, moins vif.
+- Tempête et Moulinet du Fantassin : étincelles vers le dehors, plus de gerbe blanche sur la tête.
+- `enemy-fx-preview/preview.sh` se construit de nouveau. Images : `production/qa/evidence/unreal-integration-2026-12-23/`.
+- ATTEND LE PC : temps d'image avec 60 ennemis dont 8 Tanks près d'un îlot ; rouge des cônes sous l'éclairage de l'arène.
+
+## 2026-12-23 — Unreal : mort de l'Astrarique, vraies pièces (B27)
+- `unreal/tools/glb_shatter_pieces.py` découpe les 21 pièces de l'Astrarique dans son GLB (37 285 triangles en tout, au lieu de 21 copies du boss entier). `prepare-models.ps1` la lance (modèle `astrarique_pieces` de `models.json`), `import_models.py` les importe, `BSBossRemains` les charge une par image pendant l'agonie et leur donne le matériau du boss. Sans elles, l'ancienne copie sert de repli.
+- `check_models.py` vérifie que chaque pièce tombe dans sa boîte de `depouilles.json`.
+- ATTEND LE PC : `prepare-models.ps1` puis `import_models.py` (dans `matin.ps1 -Retour`) ; à la mort de l'Astrarique, pièces à leur place au premier instant, pas d'image au-delà de 16,6 ms.

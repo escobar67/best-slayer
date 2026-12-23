@@ -922,7 +922,12 @@ namespace BSVfxRecipes
 			Sim.Add(B);
 			Spear(Sim, R, At + D * 70.0, D, FMath::Clamp(RadiusCm * 0.4f, 120.f, 260.f), 0.09f, 0.2f, 0.9f, 0.22f, 0.f, 420.f);
 		}
-		Sim.Burst(Cfg.Bursts.Sparks, Emit(14.f, 1.f, 0.9f), At, UpZ, Mix(R.Core, R.Body, 0.4f));
+		for (int32 I = 0; I < 4; ++I)
+		{
+			// Vers le dehors, avec les lames : jamais une gerbe blanche sur la tête
+			const FVector D = Yaw(FVector(1, 0, 0), 90.f * static_cast<float>(I) + 20.f);
+			Sim.Burst(Cfg.Bursts.Sparks, Emit(4.f, 1.f, 0.9f), At + D * 60.0, (D + UpZ * 0.3).GetSafeNormal(), Mix(R.Core, R.Body, 0.7f));
+		}
 		Light(Sim, At, R.Body, 1.8f, 420.f, 0.18f);
 	}
 
@@ -1315,7 +1320,12 @@ namespace BSVfxRecipes
 		}
 		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("ultimate.dust")), 1.3f, 0.9f, 0.9f, 0.9f, S.N(TEXT("ultimate.dust_radius")) * CmPerM), Floor + UpZ * 15.0, UpZ, S.Color(TEXT("dust.tint")));
 		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("ultimate.debris")), 1.f, 1.f, 1.f, 1.f, Star * 0.4f), Floor + UpZ * 10.0, UpZ, Cfg.Stone);
-		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("ultimate.sparks")), 1.3f), Chest, UpZ, Mix(R.Core, R.Body, 0.3f));
+		// Les étincelles partent avec les lames, vers le dehors : en gerbe serrée, elles blanchissaient la tête du héros
+		for (int32 I = 0; I < 6; ++I)
+		{
+			const FVector D = Yaw(FVector(1, 0, 0), 60.f * static_cast<float>(I) + 22.f);
+			Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("ultimate.sparks")) / 6.f, 1.3f), Chest + D * 70.0, (D + UpZ * 0.35).GetSafeNormal(), Mix(R.Core, R.Body, 0.75f));
+		}
 		Sim.Burst(Cfg.Bursts.Embers, Emit(20.f, 2.f, 1.3f, 1.f, 1.f, 60.f), Chest, UpZ, R.Body);
 		Light(Sim, Feet + UpZ * 150.0, R.Body, S.N(TEXT("ultimate.light_energy")), 900.f, 0.35f);
 	}

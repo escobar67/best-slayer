@@ -534,6 +534,8 @@ def main():
     except Exception as error:  # noqa: BLE001 — sans lui le corps reste entier jusqu'à son retrait ; les modèles passent d'abord
         report["errors"].append("{} : {}".format(MASTER_DISSOLVE, error))
     for model in config["models"]:
+        if model.get("shatter_of"):
+            continue  # pièces d'un boss brisé : BSBossRemains leur donne le matériau du boss
         folder, name = os.path.split(model["path"])
         root = "/Game/BestSlayer/Models/{}/{}".format(folder, name)
         look = readable(model["id"], look_for(model["id"], model.get("look")))
