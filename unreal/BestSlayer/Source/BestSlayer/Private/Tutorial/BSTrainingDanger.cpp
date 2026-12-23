@@ -117,7 +117,7 @@ void FBSTrainingDanger::PaintOver(IBSMenuCanvas& C, const FBSMenuEnv& Env, float
 		const bool bWindup = T.Kind == FBSTrainingThreat::EKind::Windup;
 		const float Near = FMath::Clamp(1.f - T.DistM / FarM, 0.25f, 1.f);
 		const float A = bNow ? FMath::Max(Near, 0.75f) : FMath::Max(0.85f * Near, 0.7f);
-		const float Reach = FMath::Min(Room * 0.36f / FMath::Max(FMath::Abs(T.Way.X), 0.001f), H * 0.33f / FMath::Max(FMath::Abs(T.Way.Y), 0.001f));
+		const float Reach = FMath::Min(Room * 0.36f / FMath::Max(FMath::Abs(T.Way.X), 0.001f), H * 0.33f / FMath::Max(1.f, 0.87f * Zoom) / FMath::Max(FMath::Abs(T.Way.Y), 0.001f));
 		const FBSMenuPoint At{Mid.X + T.Way.X * Reach, Mid.Y + T.Way.Y * Reach};
 		const float Beat = bWindup && !Env.bReduceMotion ? 1.f + 0.18f * FMath::Abs(FMath::Sin(Clock * 9.f)) : 1.f;
 		const float Px = (T.Kind == FBSTrainingThreat::EKind::Boss ? 58.f : (bNow ? 46.f : 40.f)) * Beat * Zoom;

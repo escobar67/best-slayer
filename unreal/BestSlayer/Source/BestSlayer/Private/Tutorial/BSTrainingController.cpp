@@ -101,7 +101,12 @@ void ABSTrainingController::MapFrenchKeys()
 {
 #if PLATFORM_WINDOWS
 	// Lettre gravée à la place du W américain (code matériel 0x11) : Z sur un clavier français
-	BSTutorial::SetAzerty(::MapVirtualKeyW(0x11, 1 /* MAPVK_VSC_TO_VK */) == 'Z');
+	const bool bAzerty = ::MapVirtualKeyW(0x11, 1 /* MAPVK_VSC_TO_VK */) == 'Z';
+	BSTutorial::SetAzerty(bAzerty);
+	if (!bAzerty)
+	{
+		return; // ailleurs, Q est voisine de l'ultime : elle ne doit pas faire marcher
+	}
 #endif
 	const UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(InputComponent);
 	UEnhancedInputLocalPlayerSubsystem* Inputs = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());

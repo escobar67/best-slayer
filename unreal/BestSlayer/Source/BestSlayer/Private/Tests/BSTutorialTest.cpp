@@ -330,12 +330,13 @@ BS_TEST(FBSTutorialOverlayTest, "BestSlayer.Tutorial.Affichage")
 			Wait(End, 1.5f);
 			BS_TRUE("écran de fin lisible", PaintFlaws(End, FString(TEXT("hub_tuto_termine")) + Tail, Size.W).IsEmpty());
 			End.Input(EBSMenuInput::Accept);
-			BS_TRUE("retour à l'accueil d'abord", End.HasEvent(TEXT("home")));
-			End.Input(EBSMenuInput::Right);
+			BS_TRUE("un saut de trop : on reste", End.HasEvent(TEXT("close")) && !End.HasEvent(TEXT("home")));
+			End.Input(EBSMenuInput::Left);
 			End.Input(EBSMenuInput::Accept);
-			BS_TRUE("puis un autre héros", End.HasEvent(TEXT("wardrobe")));
-			End.Input(EBSMenuInput::Back);
-			BS_TRUE("ou rester", End.HasEvent(TEXT("close")));
+			BS_TRUE("un autre héros", End.HasEvent(TEXT("wardrobe")));
+			End.Input(EBSMenuInput::Left);
+			End.Input(EBSMenuInput::Accept);
+			BS_TRUE("ou l'accueil", End.HasEvent(TEXT("home")));
 			O.Scale = 1.3f;
 			O.Opacity = 0.4f;
 			BS_TRUE("HUD agrandi et pâle lisible", OverlayFlaws(O, FString(TEXT("hub_tuto_grand")) + Tail, Size.W).IsEmpty());

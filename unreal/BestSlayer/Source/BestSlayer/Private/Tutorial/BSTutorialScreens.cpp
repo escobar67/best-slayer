@@ -470,7 +470,7 @@ void FBSTutorialEnd::Rebuild()
 	const float X = R.X + 56.f;
 	const float Y = R.Bottom() - 108.f;
 	Page.Set({Button(TEXT("home"), Texts.Get(TEXT("pause.back_home")), X, W, Y), Button(TEXT("wardrobe"), FString(TEXT("Autre héros")), X + W + Gap, W, Y),
-		Button(TEXT("close"), FString(TEXT("Rester ici")), X + 2.f * (W + Gap), W, Y)}, TEXT("home"));
+		Button(TEXT("close"), FString(TEXT("Rester ici")), X + 2.f * (W + Gap), W, Y)}, TEXT("close")); // un saut de trop ne doit pas quitter le mode
 }
 
 void FBSTutorialEnd::OnAccept(const FBSMenuItem& Item)
