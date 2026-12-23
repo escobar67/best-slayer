@@ -599,8 +599,8 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 	const FBSMenuRect F = Frame();
 	BSMenuDraw::Panel(C, F, Steel.WithA(0.8f), 0.9f);
 	C.Text(F.X + 48.f, F.Y + 84.f, FString(TEXT("Options")), BSMenuDraw::Title(60.f));
-	const float TabX = BSMenuDraw::KeyHintRight(C, F.Right() - 48.f, F.Y + 80.f, FString(Env.bPad ? TEXT("RB") : TEXT("E")), FString(TEXT("Onglets")));
-	BSMenuDraw::KeyHintRight(C, TabX - 4.f, F.Y + 80.f, FString(Env.bPad ? TEXT("LB") : TEXT("Q")), FString());
+	const float TabX = BSMenuDraw::KeyHintRight(C, F.Right() - 48.f, F.Y + 80.f, FString(Env.bPad ? TEXT("RB") : *Env.NextTabKey), FString(TEXT("Onglets")));
+	BSMenuDraw::KeyHintRight(C, TabX - 4.f, F.Y + 80.f, FString(Env.bPad ? TEXT("LB") : *Env.PrevTabKey), FString());
 	if (Tab == CommandsTab && Keys != nullptr) { PaintKeys(C); }
 	else if (Tab == CommandsTab)
 	{

@@ -24,7 +24,7 @@ bool ABSMatchDirector::IsSuspendable() const
 {
 	const UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get();
 	// En réseau, la partie appartient à plusieurs joueurs
-	return IsRunning() && !bFinished && GetWorld()->GetNetMode() == NM_Standalone && Profile && !Profile->GetStore().IsReadOnly();
+	return IsRunning() && !bFinished && GetWorld()->GetNetMode() == NM_Standalone && Profile;
 }
 
 EBSSuspendBar ABSMatchDirector::SuspendBar() const
@@ -33,6 +33,10 @@ EBSSuspendBar ABSMatchDirector::SuspendBar() const
 	if (!IsSuspendable() || !P || !P->IsRunning() || !Rig.IsValid())
 	{
 		return EBSSuspendBar::Never;
+	}
+	if (UBSProfileSubsystem::Get()->GetStore().IsReadOnly())
+	{
+		return EBSSuspendBar::Locked;
 	}
 	const EBSSuspendBar Bar = Run->SuspendBar();
 	if (Bar != EBSSuspendBar::None)
@@ -98,7 +102,7 @@ bool ABSMatchDirector::ReadSuspended()
 	{
 		return false;
 	}
-	// Une copie : l'original reste au profil tant que la partie n'est pas lancée
+	// Une copie : le profil garde la sienne tant que la partie n'est pas lancée
 	Suspended = MakeUnique<FBSRunSave>(*Found);
 	Mode = BSSaveJson::FromUtf8(Suspended->Mode);
 	Map = BSSaveJson::FromUtf8(Suspended->Map);
@@ -130,7 +134,7 @@ bool ABSMatchDirector::ResumeProgress()
 
 void ABSMatchDirector::CancelResume()
 {
-	UE_LOG(LogBestSlayer, Error, TEXT("Partie reprise : progression non rendue, la partie retourne sur le disque"));
+	UE_LOG(LogBestSlayer, Error, TEXT("Partie reprise : non lancée, elle reste sur le disque"));
 	if (UBSProgressionSubsystem* P = Progress.Get())
 	{
 		P->OnItemTaken.Remove(ItemHandle);
@@ -183,10 +187,8 @@ void ABSMatchDirector::ResumeMatch()
 		}
 	}
 	if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>()) { Menus->ResumeRun(Save->Kills, static_cast<float>(Run->GetState().Clock())); }
-	if (Save->Waves.Wave > 0)
-	{
-		Say(TEXT("Partie reprise"), FString(TEXT("Vague ")) + FString::FromInt(Save->Waves.Wave) + TEXT(" passée"), MatchResumeColor, true);
-	}
+	Say(TEXT("Partie reprise"), Save->Waves.Wave > 0 ? FString(TEXT("Vague ")) + FString::FromInt(Save->Waves.Wave) + TEXT(" passée")
+		: FString(TEXT("Avant la première vague")), MatchResumeColor, true);
 	UE_LOG(LogBestSlayer, Log, TEXT("Partie reprise après la vague %d"), Save->Waves.Wave);
 }
 

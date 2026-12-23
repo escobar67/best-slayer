@@ -211,11 +211,12 @@ FBSMenuProfile BSCoreMenuBridge::ToMenu(const FBSProfileStore& Store, const std:
 		Out.Recent.Add(FString(Outcome(Entry["result"].AsText())) + FString(Dot) + HeroName(Entry["hero"].AsText()) + FString(Dot)
 			+ Clock(Entry["duration"].AsDouble()));
 	}
-	if (Store.HasSuspend())
+	if (Store.HasSuspend() && !Store.IsReadOnly()) // tenue ailleurs : ni reprise ni avertissement de perte
 	{
 		const FBSSaveValue Info = Store.SuspendInfo();
 		Out.Suspended = Info.IsObject()
-			? HeroName(Info["hero"].AsText()) + FString(Dot) + FString(TEXT("vague ")) + FString::FromInt(static_cast<int32>(Info["wave"].AsInt()))
+			? HeroName(Info["hero"].AsText()) + FString(Dot) + (Info["wave"].AsInt() > 0
+				? FString(TEXT("vague ")) + FString::FromInt(static_cast<int32>(Info["wave"].AsInt())) : FString(TEXT("avant la première vague")))
 			: FString(TEXT("Partie illisible"));
 	}
 	Out.Last = LaunchFromSave(Store.Get()["last_launch"]);

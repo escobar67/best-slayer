@@ -40,11 +40,11 @@ struct FBSRunOfferSave
 
 /**
  * Partie solo suspendue entre deux vagues (wave_manager.gd suspend, GDD Profil R10 à R12) : tout ce qu'il faut pour la
- * reprendre à l'identique, tirages compris. FBSProfileStore::SaveSuspend garde le texte, TakeSuspend le rend une seule fois.
+ * reprendre à l'identique, tirages compris. FBSProfileStore::SaveSuspend garde le texte, ReadSuspend le rend, StartSuspend l'efface au premier pas.
  *
  *   Store.SaveSuspend(BSRunSave::Encode(Save));
  *   FBSRunSave Save;
- *   if (BSRunSave::Decode(Store.TakeSuspend(), Save)) { ... }
+ *   if (BSRunSave::Decode(Store.ReadSuspend(), Save)) { ... }
  */
 struct FBSRunSave
 {

@@ -76,8 +76,8 @@ Dans l'éditeur, deux joueurs PIE partagent `Get()` (le dernier ouvert) et le m�
 
 1. Pause, « Suspendre et quitter » (solo, entre deux vagues) : `ABSMatchDirector::Suspend` relève l'état (`FBSRunSave`), `UBSProfileSubsystem::SuspendRun`
    l'écrit, `UBSCoreWorldLink::LetGo` évite de compter un abandon.
-2. Accueil, « Reprendre la partie » : `PrepareResume` prend le fichier, la carte s'ouvre avec `?BSResume=1`, le directeur (`BSMatchDirectorSuspend.cpp`)
-   repose tout avant le premier pas. Monde fermé avant : `GiveBackPrepared` rend le fichier.
+2. Accueil, « Reprendre la partie » : `PrepareResume` lit le fichier sans l'effacer, la carte s'ouvre avec `?BSResume=1`, le directeur (`BSMatchDirectorSuspend.cpp`)
+   repose tout avant le premier pas. Le fichier part à ce premier pas (`StartPrepared`) : monde fermé, plantage ou échec avant, rien n'est perdu.
 3. Test de fond : une partie coupée à chaque pause et reprise finit exactement comme la même partie d'un trait (`run.sh match_deroule`).
 
 `FBSRunSave::Forge` est prêt mais vide : la forge en partie (PR 492) doit le remplir et le relire dans `BSMatchDirectorSuspend.cpp`.

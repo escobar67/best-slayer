@@ -44,6 +44,9 @@ struct FBSMenuEnv
 {
 	/** Dernière commande venue d'une manette : pastilles A / B / Y au lieu de Entrée / Échap / Tab. */
 	bool bPad = false;
+	/** Touches d'onglets au clavier : les places Q et E d'un QWERTY, donc A et E en AZERTY. */
+	FString PrevTabKey = TEXT("Q");
+	FString NextTabKey = TEXT("E");
 	/** Animations réduites : tout est posé d'emblée, aucun glissement. */
 	bool bReduceMotion = false;
 	/** Mode photosensible : pas d'éclair. */

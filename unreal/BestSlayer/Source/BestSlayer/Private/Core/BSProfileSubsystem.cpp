@@ -136,7 +136,6 @@ void UBSProfileSubsystem::Deinitialize()
 	}
 	FTSTicker::GetCoreTicker().RemoveTicker(Heartbeat);
 	OnClosing.Broadcast();
-	if (Store.IsValid()) { GiveBackPrepared(); }
 	if (Store.IsValid())
 	{
 		Store->Close();
@@ -182,7 +181,7 @@ bool UBSProfileSubsystem::PrepareResume()
 	{
 		return true;
 	}
-	const FBSSaveValue Data = Store->TakeSuspend();
+	const FBSSaveValue Data = Store->ReadSuspend();
 	if (!Data.IsObject())
 	{
 		return false; // le profil l'a dit au joueur
@@ -191,10 +190,7 @@ bool UBSProfileSubsystem::PrepareResume()
 	if (!BSRunSave::Decode(Data, *Read))
 	{
 		Say(TEXT("La partie suspendue est illisible : elle compte comme un abandon."));
-		FBSMatchMeasures Nothing;
-		Nothing.Hero = Data["hero"].AsText();
-		Nothing.Seed = Data["seed"].AsInt();
-		RecordMatch(EBSMatchResult::Abandoned, Nothing);
+		Store->AbandonSuspend();
 		return false;
 	}
 	if (Read->Mode.rfind(BSProfileSubsystemDetail::SoloPrefix, 0) == 0)
@@ -205,35 +201,22 @@ bool UBSProfileSubsystem::PrepareResume()
 	return true;
 }
 
-void UBSProfileSubsystem::GiveBackPrepared()
+bool UBSProfileSubsystem::StartPrepared()
 {
-	if (const TUniquePtr<FBSRunSave> Kept = MoveTemp(Prepared))
-	{
-		SuspendRun(*Kept);
-	}
+	Prepared.Reset();
+	return Store->StartSuspend();
 }
 
 void UBSProfileSubsystem::ReturnPrepared()
 {
-	const TUniquePtr<FBSRunSave> Kept = MoveTemp(Prepared);
-	if (!Kept)
-	{
-		Say(TEXT("La partie suspendue n'a pas pu être reprise."));
-	}
-	else if (SuspendRun(*Kept)) // sinon le profil a déjà dit pourquoi
-	{
-		Say(TEXT("La partie n'a pas pu reprendre. Elle est gardée : réessaie depuis l'accueil."));
-	}
+	const bool bKept = Prepared.IsValid() || Store->HasSuspend();
+	Prepared.Reset();
+	Say(bKept ? TEXT("La partie n'a pas pu reprendre. Elle est gardée : réessaie depuis l'accueil.")
+		: TEXT("La partie suspendue n'a pas pu être reprise."));
 }
 
 void UBSProfileSubsystem::AbandonSuspend()
 {
-	if (const TUniquePtr<FBSRunSave> Kept = MoveTemp(Prepared))
-	{
-		FBSMatchMeasures Nothing;
-		Nothing.Hero = Kept->Hero;
-		Nothing.Seed = Kept->Seed;
-		RecordMatch(EBSMatchResult::Abandoned, Nothing);
-	}
+	Prepared.Reset();
 	Store->AbandonSuspend();
 }

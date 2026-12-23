@@ -173,7 +173,7 @@ private:
 	bool ResumeProgress();
 	/** Progression impossible à rendre : la partie n'est pas lancée, le profil la garde. */
 	void CancelResume();
-	/** Reprise ratée, voile levé : la partie retourne sur le disque, le joueur à l'accueil, prévenu. */
+	/** Reprise ratée, voile levé : la partie reste sur le disque, le joueur revient à l'accueil, prévenu. */
 	void LeaveFailedResume();
 	/** Reprise, à la fin du lancement : vagues et compteurs, puis pactes et état du héros. */
 	void ResumeMatch();
@@ -341,7 +341,7 @@ private:
 	/** Offres gardées par la suspension : rouvertes une fois l'arène visible. */
 	TArray<FBSRunOfferSave> KeptOffers;
 	float ReopenIn = -1.f;
-	/** Le profil ne tient plus la partie reprise : elle se joue, ou il l'a remise sur le disque. */
+	/** La partie reprise a quitté le disque et se joue, ou la reprise est abandonnée. */
 	bool bResumeTaken = false;
 	bool bResumeLeft = false;
 	/** Suspension refusée par le disque : les cartes gagnées avec le butin ramassé attendent la fin de la pause. */

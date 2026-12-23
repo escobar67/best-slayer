@@ -358,6 +358,7 @@ FString BSMatchPlay::SuspendText(EBSSuspendBar Bar)
 	case EBSSuspendBar::FinalBoss: return TEXT("Impossible pendant le boss final");
 	case EBSSuspendBar::HeroDown: return TEXT("Impossible pendant un K.O.");
 	case EBSSuspendBar::Offer: return TEXT("Choisis d'abord ta carte");
+	case EBSSuspendBar::Locked: return TEXT("Impossible : sauvegarde inaccessible");
 	case EBSSuspendBar::Never: break;
 	}
 	return TEXT("Indisponible");

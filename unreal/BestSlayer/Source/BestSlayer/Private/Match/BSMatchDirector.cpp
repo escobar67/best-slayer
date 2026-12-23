@@ -304,8 +304,8 @@ void ABSMatchDirector::WatchHabits(UBSMatchHeroRig& Hero)
 
 void ABSMatchDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	// Carte quittée avant le premier pas de la partie reprise, voile compris : elle retourne sur le disque
-	if (UBSProfileSubsystem* Profile = bResume && !bResumeTaken ? UBSProfileSubsystem::Get() : nullptr) { Profile->GiveBackPrepared(); }
+	// Carte quittée avant le premier pas de la partie reprise, voile compris : elle est toujours sur le disque
+	if (UBSProfileSubsystem* Profile = bResume && !bResumeTaken ? UBSProfileSubsystem::Get() : nullptr) { Profile->ForgetPrepared(); }
 	if (SpawnHandle.IsValid() && GetWorld()) { GetWorld()->RemoveOnActorSpawnedHandler(SpawnHandle); }
 	if (UBSBossObserver* Observer = UBSBossObserver::Of(this)) { Observer->OnHabitAnnounced.Remove(HabitHandle); }
 	if (UBSMatchHeroRig* R = Rig.Get()) { R->OnDodge.Remove(DodgeHandle); }
@@ -490,9 +490,14 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	}
 	if (bResume && !bResumeTaken)
 	{
-		// Vue par le joueur : le profil n'a plus à la rendre. Une coupure la comptera comme un abandon, sans la rejouer sans fin
+		// Vue par le joueur : elle quitte le disque. Une coupure la comptera comme un abandon, sans la rejouer sans fin
+		UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get();
+		if (Profile && !Profile->StartPrepared())
+		{
+			CancelResume();
+			return;
+		}
 		bResumeTaken = true;
-		if (UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get()) { Profile->TakePrepared(); }
 	}
 	if (bArrivalDue)
 	{

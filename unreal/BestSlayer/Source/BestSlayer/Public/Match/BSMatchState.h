@@ -48,6 +48,8 @@ enum class EBSSuspendBar : uint8
 	HeroDown,
 	/** Un choix de cartes est à l'écran. */
 	Offer,
+	/** Profil tenu par un autre jeu ou un autre programme. */
+	Locked,
 	/** Partie finie, en réseau ou sans profil : jamais. */
 	Never
 };

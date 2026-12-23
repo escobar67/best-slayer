@@ -2,6 +2,7 @@
 
 #include "Core/BSCoreMenuBridge.h"
 #include "Core/BSInputBinder.h"
+#include "Core/BSKeyboardLayout.h"
 #include "Core/BSProfileSubsystem.h"
 #include "Core/BSRunSave.h"
 #include "Core/BSSettingsSubsystem.h"
@@ -567,6 +568,9 @@ void UBSMenuSubsystem::Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScre
 	}
 	Screen->Env.bReduceMotion = Settings.bReduceMotion;
 	Screen->Env.bPhotosensitive = Settings.bPhotosensitive;
+	const FBSKeyLayout Letters = BSKeyboardLayout::Current();
+	Screen->Env.PrevTabKey = BSSaveJson::FromUtf8(Letters.ToShown("Q"));
+	Screen->Env.NextTabKey = BSSaveJson::FromUtf8(Letters.ToShown("E"));
 	FEntry Entry;
 	Entry.Kind = Kind;
 	Entry.Screen = Screen;

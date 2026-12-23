@@ -1066,11 +1066,13 @@ BS_TEST(FBSCoreSuspend, "BestSlayer.Core.Suspension.RepriseUneFois")
 		FGame Game(Disk);
 		BS_EQ("pas un abandon", Game.Stat("played"), static_cast<int64>(0));
 		BS_EQ("vague affichée", Game.Store.SuspendInfo()["wave"].AsInt(), static_cast<int64>(7));
-		const FBSSaveValue Back = Game.Store.TakeSuspend();
+		const FBSSaveValue Back = Game.Store.ReadSuspend();
+		BS_TRUE("plantage au chargement : toujours là", Game.Store.HasSuspend() && !Disk.Exists("match_in_progress.json"));
+		BS_TRUE("premier pas", Game.Store.StartSuspend());
 		BS_EQ("graine exacte", Back["seed"].AsInt(), BigSeed);
 		BS_FALSE("supprimée", Game.Store.HasSuspend());
 		BS_TRUE("de nouveau en cours", Disk.Exists("match_in_progress.json"));
-		BS_TRUE("une seule fois", Game.Store.TakeSuspend().IsNull());
+		BS_TRUE("une seule fois", Game.Store.ReadSuspend().IsNull() && !Game.Store.StartSuspend());
 	}
 	FGame Game(Disk);
 	BS_EQ("plantage après reprise : abandon", Game.Stat("abandoned"), static_cast<int64>(1));
@@ -1092,7 +1094,7 @@ BS_TEST(FBSCoreSuspendRefused, "BestSlayer.Core.Suspension.Refusee")
 		std::string& Text = Disk.Files["suspend.json"];
 		Text.replace(Text.find("\"wave\":7"), 8, "\"wave\":19");
 		FGame Game(Disk);
-		BS_TRUE("modifiée", Game.Store.TakeSuspend().IsNull());
+		BS_TRUE("modifiée", Game.Store.ReadSuspend().IsNull());
 		BS_EQ("défaite", Game.Stat("abandoned"), static_cast<int64>(1));
 		BS_EQ("graine du fichier", Game.Store.Get()["history"].At(0)["seed"].AsInt(), BigSeed);
 		BS_EQ("expliquée", static_cast<int32>(Game.Said.size()), 1);
@@ -1104,7 +1106,7 @@ BS_TEST(FBSCoreSuspendRefused, "BestSlayer.Core.Suspension.Refusee")
 		Other.ContentHash = "autres données";
 		FBSProfileStore Store(Disk, Other);
 		Store.Load();
-		BS_TRUE("autres données", Store.TakeSuspend().IsNull());
+		BS_TRUE("autres données", Store.ReadSuspend().IsNull());
 		BS_EQ("défaite aussi", Store.Get()["stats"]["abandoned"].AsInt(), static_cast<int64>(1));
 	}
 	{
@@ -1112,8 +1114,8 @@ BS_TEST(FBSCoreSuspendRefused, "BestSlayer.Core.Suspension.Refusee")
 		Prepare(Disk);
 		Disk.FailRemove = {"suspend.json"};
 		FGame Game(Disk);
-		BS_TRUE("fichier bloqué : pas de reprise sans fin", Game.Store.TakeSuspend().IsNull());
-		BS_EQ("signalé", Game.Failures, 1);
+		BS_TRUE("fichier bloqué : pas de reprise sans fin", !Game.Store.StartSuspend());
+		BS_TRUE("toujours là", Game.Store.HasSuspend() && !Disk.Exists("match_in_progress.json"));
 		BS_EQ("pas comptée", Game.Stat("played"), static_cast<int64>(0));
 		Disk.FailRemove.clear();
 		Game.Store.AbandonSuspend();
@@ -1127,6 +1129,7 @@ BS_TEST(FBSCoreSuspendRefused, "BestSlayer.Core.Suspension.Refusee")
 		Disk.FailRename = {"suspend.json"};
 		BS_FALSE("échec annoncé", Game.Store.SaveSuspend(Suspended()));
 		BS_TRUE("la partie continue", Disk.Exists("match_in_progress.json") && Game.Store.IsMatchOpen());
+		BS_TRUE("dit tel quel, sans promettre un nouvel essai", Game.Said.size() == 1 && Game.Failures == 0);
 	}
 	BS_PASS;
 }
@@ -1219,7 +1222,7 @@ BS_TEST(FBSCoreRunSave, "BestSlayer.Core.Suspension.PartieEntiere")
 	Game.Store.BeginMatch(Run.Seed, Run.Mode, Run.Hero);
 	BS_TRUE("gardée", Game.Store.SaveSuspend(BSRunSave::Encode(Run)));
 	FBSRunSave Back;
-	BS_TRUE("relue", BSRunSave::Decode(Game.Store.TakeSuspend(), Back));
+	BS_TRUE("relue", BSRunSave::Decode(Game.Store.ReadSuspend(), Back));
 	BS_TRUE("identique", Sorted(BSRunSave::Encode(Back)) == Sorted(BSRunSave::Encode(Run)));
 	BS_TRUE("hasard exact", Back.Rng.Master == Run.Rng.Master && Back.Rng.Streams[0].State == Run.Rng.Streams[0].State);
 	BS_TRUE("nom d'Unique", Back.Rng.Uniques[0].State.UsedNames[0] == FString(TEXT("Éclat")));
