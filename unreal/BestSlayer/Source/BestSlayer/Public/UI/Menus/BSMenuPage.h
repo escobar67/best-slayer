@@ -157,6 +157,10 @@ public:
 	virtual void Typed(const FString&) {}
 	/** Vrai pendant une saisie : les lettres vont au champ, pas aux raccourcis. */
 	virtual bool IsTyping() const { return false; }
+	/** Vrai pendant le choix d'une touche : clavier, souris et manette vont à KeyPressed, plus à la navigation. */
+	virtual bool WantsKey() const { return false; }
+	/** Touche enfoncée, en nom de FKey (« SpaceBar », « Gamepad_RightTrigger »). */
+	virtual void KeyPressed(const FString&) {}
 	void Paint(IBSMenuCanvas& Canvas) const;
 
 	float GetWidth() const { return Width; }

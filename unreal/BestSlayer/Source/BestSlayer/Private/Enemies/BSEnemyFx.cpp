@@ -107,25 +107,37 @@ namespace BSEnemyFxDetail
 		}
 	}
 
-	/** Même règle pour un pan (U, V de 0 à 1). Point(U, V) ; Draw(U0, V0, U1, V1). */
+	/** Même règle pour un pan de sol (U, V de 0 à 1), coins déjà lus. Point(U, V) ; Draw(A, B, C, D, U0, V0, U1, V1). */
 	template <typename FPoint, typename FDraw>
-	void Pave(const FPoint& Point, float U0, float V0, float U1, float V1, const FDraw& Draw, int32 Depth = 0)
+	void Pave(const FPoint& Point, const FVector& A, const FVector& B, const FVector& C, const FVector& D, float U0, float V0, float U1, float V1, const FDraw& Draw,
+		int32 Depth = 0)
 	{
-		const FVector A = Point(U0, V0), B = Point(U1, V0), C = Point(U1, V1), D = Point(U0, V1);
 		const double Top = FMath::Max(FMath::Max(A.Z, B.Z), FMath::Max(C.Z, D.Z)), Low = FMath::Min(FMath::Min(A.Z, B.Z), FMath::Min(C.Z, D.Z));
 		if (Top - Low > SplitCm && Depth < SplitMax)
 		{
 			const float Um = (U0 + U1) * 0.5f, Vm = (V0 + V1) * 0.5f;
-			Pave(Point, U0, V0, Um, Vm, Draw, Depth + 1);
-			Pave(Point, Um, V0, U1, Vm, Draw, Depth + 1);
-			Pave(Point, U0, Vm, Um, V1, Draw, Depth + 1);
-			Pave(Point, Um, Vm, U1, V1, Draw, Depth + 1);
-			return;
+			const FVector M = Point(Um, Vm), Ab = Point(Um, V0), Cd = Point(Um, V1), Ad = Point(U0, Vm), Bc = Point(U1, Vm);
+			// Une rampe régulière se dessine d'un seul tenant : seules les marches sont recoupées
+			auto IsMid = [](const FVector& P, const FVector& Q, const FVector& R) { return FMath::Abs((P.Z + Q.Z) * 0.5 - R.Z) < 2.0; };
+			if (!(IsMid(A, B, Ab) && IsMid(C, D, Cd) && IsMid(A, D, Ad) && IsMid(B, C, Bc) && IsMid(A, C, M)))
+			{
+				Pave(Point, A, Ab, M, Ad, U0, V0, Um, Vm, Draw, Depth + 1);
+				Pave(Point, Ab, B, Bc, M, Um, V0, U1, Vm, Draw, Depth + 1);
+				Pave(Point, Ad, M, Cd, D, U0, Vm, Um, V1, Draw, Depth + 1);
+				Pave(Point, M, Bc, C, Cd, Um, Vm, U1, V1, Draw, Depth + 1);
+				return;
+			}
 		}
 		if (!IsCliff(A, B) && !IsCliff(B, C) && !IsCliff(C, D) && !IsCliff(D, A) && !IsCliff(A, C))
 		{
-			Draw(U0, V0, U1, V1);
+			Draw(A, B, C, D, U0, V0, U1, V1);
 		}
+	}
+
+	template <typename FPoint, typename FDraw>
+	void Pave(const FPoint& Point, float U0, float V0, float U1, float V1, const FDraw& Draw)
+	{
+		Pave(Point, Point(U0, V0), Point(U1, V0), Point(U1, V1), Point(U0, V1), U0, V0, U1, V1, Draw);
 	}
 
 	FVector Between(const FVector& A, const FVector& B, float K) { return A + (B - A) * static_cast<double>(K); }
@@ -271,52 +283,81 @@ namespace BSEnemyFx
 
 	// --- Tank --------------------------------------------------------------------------------------------------------
 
+	FConeShare ShareCones(const TArray<FConeOmen>& Cones, int32 Self)
+	{
+		auto Meets = [&Cones, Self](int32 I)
+		{
+			const FConeOmen& A = Cones[Self];
+			const FConeOmen& B = Cones[I];
+			return (A.Feet + A.Fwd * (A.ReachCm * 0.6f) - B.Feet - B.Fwd * (B.ReachCm * 0.6f)).Size() < static_cast<double>(0.5f * (A.ReachCm + B.ReachCm));
+		};
+		float First = Cones[Self].LeftS;
+		for (int32 I = 0; I < Cones.Num(); ++I)
+		{
+			if (I != Self && Meets(I)) { First = FMath::Min(First, Cones[I].LeftS); }
+		}
+		auto Lead = [First](const FConeOmen& Cone) { return 1.f - 0.75f * FMath::Clamp((Cone.LeftS - First) / 0.15f, 0.f, 1.f); };
+		float Sum = 0.f;
+		for (int32 I = 0; I < Cones.Num(); ++I)
+		{
+			if (I == Self || Meets(I)) { Sum += Lead(Cones[I]); }
+		}
+		FConeShare Share;
+		Share.Front = Lead(Cones[Self]);
+		Share.Veil = Share.Front / FMath::Max(Sum, 1.f);
+		return Share;
+	}
+
 	void SlamCone(FBSVfxMesh& Glow, const FBSFloorPatch& Floor, const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, float Progress, float TimeS,
-		const FLinearColor& Color, float Ref)
+		const FLinearColor& Color, float Ref, const FConeShare& Share)
 	{
 		const float K = FMath::Clamp(Progress, 0.f, 1.f);
 		const float Beat = 0.85f + 0.15f * FMath::Sin(TimeS * (10.f + 16.f * K));
 		auto On = [&](const FVector& Dir, float R) { return Floor.On(Feet + Dir * R, 3.f); };
-		const FLinearColor Hot = BSVfxMath::Mix(Color, FLinearColor(1.f, 0.55f, 0.3f), 0.35f);
+		// Le front reste rouge « corps à corps » : à peine réchauffé, jamais pêche ni blanc
+		const FLinearColor Hot = BSVfxMath::Mix(Color, FLinearColor(1.f, 0.35f, 0.12f), 0.06f);
 		constexpr int32 Slices = 14;
 		constexpr int32 Rings = 6;
 		auto Ray = [&](int32 I) { return BSVfxMath::Yaw(Fwd, HalfDeg * (2.f * static_cast<float>(I) / Slices - 1.f)); };
 
 		const float Front = ReachCm * K;
+		// La limite reste lisible même quand un autre coup part avant : elle dit où ne pas être
+		const float Limit = FMath::Lerp(0.5f, 1.f, Share.Front);
+		// Voile : toute la zone d'emblée, à peine ; la part remplie, franche et mouvante. Un seul voile porte les deux
+		const float Veil = 0.045f * FMath::Lerp(0.6f, 1.f, Share.Veil), Full = Veil + (0.16f + 0.16f * K) * Beat * Share.Veil;
 		for (int32 I = 0; I < Slices; ++I)
 		{
 			const FVector D0 = Ray(I), D1 = Ray(I + 1);
-			// Voile : toute la zone d'emblée, à peine ; la part remplie, franche et mouvante
 			for (int32 J = 0; J < Rings; ++J)
 			{
+				// U : d'un rayon à l'autre ; V : du Tank vers le bord. Plus dense vers le bord : le pied du Tank reste lisible
 				const float R0 = ReachCm * static_cast<float>(J) / Rings, R1 = ReachCm * static_cast<float>(J + 1) / Rings;
-				auto Fill = [&](float A, float B, float Energy)
+				auto Tex = [&](float U, float R) { return Between(Uv(0.25f, R / ReachCm, I), Uv(0.25f, R / ReachCm, I + 1), U); };
+				auto Piece = [&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, float U0, float U1, float Ra, float Rb, float Energy)
 				{
-					if (B - A < 0.5f)
-					{
-						return;
-					}
-					// U : d'un rayon à l'autre ; V : du Tank vers le bord. Plus dense vers le bord : le pied du Tank reste lisible
-					auto Spot = [&](float U, float V) { return On(Between(D0, D1, U), FMath::Lerp(A, B, V)); };
-					auto Shade = [&](float V) { return Lit(Color, Energy * (0.35f + 0.65f * FMath::Lerp(A, B, V) / ReachCm), Ref); };
-					auto Tex = [&](float U, float V)
-					{
-						const float R = FMath::Lerp(A, B, V) / ReachCm;
-						return Between(Uv(0.25f, R, I), Uv(0.25f, R, I + 1), U);
-					};
-					Pave(Spot, 0.f, 0.f, 1.f, 1.f, [&](float U0, float V0, float U1, float V1)
-					{
-						Glow.Quad(Spot(U0, V0), Spot(U1, V0), Spot(U1, V1), Spot(U0, V1), Shade(V0), Shade(V0), Shade(V1), Shade(V1),
-							Tex(U0, V0), Tex(U1, V0), Tex(U1, V1), Tex(U0, V1));
-					});
+					const FLinearColor Ca = Lit(Color, Energy * (0.35f + 0.65f * Ra / ReachCm), Ref), Cb = Lit(Color, Energy * (0.35f + 0.65f * Rb / ReachCm), Ref);
+					Glow.Quad(A, B, C, D, Ca, Ca, Cb, Cb, Tex(U0, Ra), Tex(U1, Ra), Tex(U1, Rb), Tex(U0, Rb));
 				};
-				Fill(R0, R1, 0.045f);
-				Fill(R0, FMath::Min(R1, Front), (0.16f + 0.16f * K) * Beat);
+				Pave([&](float U, float V) { return On(Between(D0, D1, U), FMath::Lerp(R0, R1, V)); }, 0.f, 0.f, 1.f, 1.f,
+					[&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, float U0, float V0, float U1, float V1)
+					{
+						const float Ra = FMath::Lerp(R0, R1, V0), Rb = FMath::Lerp(R0, R1, V1);
+						if (Front > Ra + 0.5f && Front < Rb - 0.5f)
+						{
+							// Le front passe ici : le pan est partagé exactement sous lui
+							const float Cut = (Front - Ra) / (Rb - Ra);
+							const FVector Ad = Between(A, D, Cut), Bc = Between(B, C, Cut);
+							Piece(A, B, Bc, Ad, U0, U1, Ra, Front, Full);
+							Piece(Ad, Bc, C, D, U0, U1, Front, Rb, Veil);
+							return;
+						}
+						Piece(A, B, C, D, U0, U1, Ra, Rb, Front >= Rb - 0.5f ? Full : Veil);
+					});
 			}
 			// Front qui avance : braises debout, plus hautes à l'approche du coup
 			if (Front > 12.f)
 			{
-				const FLinearColor C = Lit(Hot, (0.55f + 0.9f * K) * Beat, Ref);
+				const FLinearColor C = Lit(Hot, (0.42f + 0.3f * K) * Beat * Share.Front, Ref);
 				const float V0 = static_cast<float>(I) / Slices, V1 = static_cast<float>(I + 1) / Slices;
 				Trace([&](float T) { return On(Between(D0, D1, T), Front); }, 0.f, 1.f, [&](const FVector& A, const FVector& B, float Ta, float Tb)
 				{
@@ -325,7 +366,7 @@ namespace BSEnemyFx
 				});
 			}
 			// Limite exacte de la portée
-			const FLinearColor Edge = Lit(Color, 0.55f + 0.5f * K, Ref);
+			const FLinearColor Edge = Lit(Color, (0.45f + 0.3f * K) * Limit, Ref);
 			Trace([&](float T) { return On(Between(D0, D1, T), ReachCm); }, 0.f, 1.f,
 				[&](const FVector& A, const FVector& B, float, float) { GroundLine(Glow, A, B, 3.5f, 3.5f, Edge, Edge); });
 		}
@@ -335,8 +376,8 @@ namespace BSEnemyFx
 			constexpr int32 Bits = 6;
 			for (int32 I = 0; I < Bits; ++I)
 			{
-				auto Line = [&](float T) { return Lit(Color, FMath::Lerp(0.25f, 0.8f + 0.5f * K, T), Ref); };
-				auto Flame = [&](float T) { return BSVfxMath::Mix(Lit(Color, 0.2f, Ref), Lit(Hot, 0.5f + 0.5f * K, Ref), T); };
+				auto Line = [&](float T) { return Lit(Color, FMath::Lerp(0.25f, 0.6f + 0.25f * K, T) * Limit, Ref); };
+				auto Flame = [&](float T) { return BSVfxMath::Mix(Lit(Color, 0.2f * Limit, Ref), Lit(Hot, (0.4f + 0.25f * K) * Limit, Ref), T); };
 				Trace([&](float T) { return On(D, FMath::Lerp(25.f, ReachCm, T)); }, static_cast<float>(I) / Bits, static_cast<float>(I + 1) / Bits,
 					[&](const FVector& A, const FVector& B, float T0, float T1)
 					{
@@ -453,9 +494,9 @@ namespace BSEnemyFx
 				const float Uq = 0.5f * static_cast<float>(Q % 2), Vq = 0.5f * static_cast<float>(Q / 2);
 				auto P = [&](float U, float V) { return At(Mid + (2.f * U - 1.f) * Zone.HalfWidthCm * 1.15f / Zone.LengthCm, (2.f * V - 1.f) * Zone.HalfWidthCm * 1.12f, 1.5f); };
 				auto T = [&](float U, float V) { return FVector2D(U * 0.999f, Cell + V * 0.999f); };
-				Pave(P, Uq, Vq, Uq + 0.5f, Vq + 0.5f, [&](float U0, float V0, float U1, float V1)
+				Pave(P, Uq, Vq, Uq + 0.5f, Vq + 0.5f, [&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, float U0, float V0, float U1, float V1)
 				{
-					Dust.Quad(P(U0, V0), P(U1, V0), P(U1, V1), P(U0, V1), Soot, Soot, Soot, Soot, T(U0, V0), T(U1, V0), T(U1, V1), T(U0, V1));
+					Dust.Quad(A, B, C, D, Soot, Soot, Soot, Soot, T(U0, V0), T(U1, V0), T(U1, V1), T(U0, V1));
 				});
 			}
 		}
@@ -524,10 +565,10 @@ namespace BSEnemyFx
 				auto End = [&C](float T) { return BSVfxMath::WithAlpha(C, C.A * FMath::Clamp(7.f * FMath::Min(T, 1.f - T), 0.f, 1.f)); };
 				// Ku en travers (0 à 1), Kv le long du tronçon
 				auto Spot = [&](float Ku, float Kv) { return At(FMath::Lerp(T0, T1, Kv), FMath::Lerp(X0, X1, Kv) + H * (2.f * Ku - 1.f), 4.f); };
-				Pave(Spot, 0.f, 0.f, 1.f, 1.f, [&](float Ua, float Va, float Ub, float Vb)
+				Pave(Spot, 0.f, 0.f, 1.f, 1.f, [&](const FVector& A, const FVector& B, const FVector& C1, const FVector& D, float Ua, float Va, float Ub, float Vb)
 				{
 					const float Ta = FMath::Lerp(T0, T1, Va), Tb = FMath::Lerp(T0, T1, Vb), Wa = U * (2.f * Ua - 1.f), Wb = U * (2.f * Ub - 1.f);
-					Glow.Quad(Spot(Ua, Va), Spot(Ub, Va), Spot(Ub, Vb), Spot(Ua, Vb), End(Ta), End(Ta), End(Tb), End(Tb),
+					Glow.Quad(A, B, C1, D, End(Ta), End(Ta), End(Tb), End(Tb),
 						Uv(Wa, Ta, Cell), Uv(Wb, Ta, Cell), Uv(Wb, Tb, Cell), Uv(Wa, Tb, Cell));
 				});
 			};

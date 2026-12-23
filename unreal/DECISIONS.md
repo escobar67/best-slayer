@@ -125,6 +125,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-33. Vie des héros et des coéquipiers : vert au-dessus de 60 %, ivoire au milieu, rouge sous 30 %** (seuils de `hud.json`), sur le HUD, la pause et la fiche.
 - **D-34. Pause d'une longue partie : une liste à parcourir.** Tant que tous les effets tiennent en clair, rien ne change ; sinon objets, augments, transformations et mutateurs deviennent des cases nommées, et l'effet entier de la case choisie s'écrit dessous (souris, molette, clavier, manette). Godot coupe la liste.
 - **D-35. La pause écrit les stats comme la fiche du héros** : mêmes libellés, mêmes valeurs, prises au même endroit. Les pourcentages de Godot (« +24 % ») disparaissent de la pause.
+- **D-36. Réaffectation des touches : une page de deux colonnes, sans défilement**, clavier et manette côte à côte. Avant un échange, l'écran dit ce que chaque action recevra (« Saut prendra E. Ultime prendra J. ») ; « Remplacer » au lieu d'« Échanger » quand une action y perd sa touche, et sa case passe au rouge. Tab ou Y rend sa touche d'origine à une seule case (absent de Godot).
 
 ### Partie, son et PvP
 
@@ -208,8 +209,12 @@ Décidé par le fil « Porter le tutoriel et l'entraînement » (2026-12-23), co
 - **T-22. Ce qui est caché attend.** La réussite d'une carte ou d'une Faille se valide quand son panneau est fermé ; un niveau demandé à terre est donné à la relance ; le HUD s'efface pendant l'entrée du boss, sauf panneau ouvert.
 - **T-23. Le rouge de danger est celui des options de couleurs** partout (zone, cran, bandeau « TOUCHÉ », vie basse, barre du boss).
 - **T-24. Le tutoriel a un écran de fin** (absent de Godot) : portrait, actions apprises, « Retour à l'accueil », « Autre héros », « Rester ici ». Il vient après la bannière et n'écoute pas la première demi-seconde et vise « Rester ici » d'abord.
-- **T-25. Les consignes montrent les lettres du clavier réel** (ZQSD ou WASD, disposition lue sous Windows) ; les deux jeux de touches sont liés par `ABSMatchPlayerController`.
+- **T-25. Les consignes et l'interaction suivent les touches réglées par le joueur** (`BSTutorialKeys`, `UBSInputBinder`), dans sa disposition ; F1, Ctrl 1 à 4 et Échap restent fixes. Action laissée sans touche : « à régler » ; l'interaction garde F (X à la manette), sinon l'autel et la Faille seraient hors d'atteinte.
 - **T-26. Les cartes de niveau passent avant le panneau d'Entraînement**, qui se retire. Sans la matière des zones, la zone rouge du tutoriel est montrée par une lumière et le journal le dit.
+- **T-27. À l'Entraînement, la dépouille d'un boss suit sa mise en scène** (dissolution après 8 à 10 s) au lieu de s'enfoncer à 4,4 s. Un nouveau boss la retire aussitôt, sans choc ni secousse.
+- **T-28. Le troisième coup lancé vers un mannequin à moins de 8 m finit l'étape « combo »**, qu'il touche ou non, pour les quatre héros, une fois « Frapper un mannequin » validé. Dos tourné, il ne compte pas. Le finisher de Sévère s'écarte et rate la cible de près (portée gardée, D-03) : l'étape restait bloquée, et la zone rouge derrière elle.
+- **T-29. La leçon des cartes suit le réglage « niveaux en réserve »** : touche à presser (C, LB ou celle du joueur) s'il est allumé, pause s'il est éteint.
+- **T-30. Quelques textes propres à Unreal** (`BSTutorial::Phrase`) : « Tutoriel · héros », « Tutoriel terminé ! », récompense de la Faille, « dégâts/s · 5 s ». `fr.po`, commun avec Godot, ne change pas.
 
 ## 7. Effets visuels (`Vfx/BSAaa*`)
 

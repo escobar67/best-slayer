@@ -8,10 +8,13 @@
 #include "Components/PointLightComponent.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/HitResult.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/PackageName.h"
 #include "Presentation/BSClipAnimInstance.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Vfx/BSVfxWorld.h"
@@ -121,33 +124,34 @@ void FBSBossRemains::Begin(ABSBossBase& Boss, const FBSFlatJson& BossJson, const
 	}
 }
 
-bool FBSBossRemains::AddPart(ABSBossBase& Boss, int32 Index, const FVector& Heart)
+void FBSBossRemains::LoadNextPiece()
+{
+	if (!PieceBones.IsValidIndex(PieceMeshes.Num()))
+	{
+		return;
+	}
+	const FString Asset = TEXT("SM_") + PieceBones[PieceMeshes.Num()].ToString();
+	const FString Package = FString::Printf(TEXT("/Game/BestSlayer/Models/bosses/bos_%s_pieces/%s"), *Id, *Asset);
+	UStaticMesh* Mesh = FPackageName::DoesPackageExist(Package) ? LoadObject<UStaticMesh>(nullptr, *(Package + TEXT(".") + Asset)) : nullptr;
+	PieceMeshes.Add(TStrongObjectPtr<UStaticMesh>(Mesh));
+}
+
+UPoseableMeshComponent* FBSBossRemains::CopyOnly(ABSBossBase& Boss, int32 Bone, const TArray<FTransform>& Rest) const
 {
 	using namespace BSBossRemainsDetail;
 	USkeletalMeshComponent* Mesh = Boss.GetMesh();
 	const FReferenceSkeleton& Bones = Mesh->GetSkeletalMeshAsset()->GetRefSkeleton();
-	const FName Name = PieceBones[Index];
-	const int32 Bone = Mesh->GetBoneIndex(Name);
-	const TArray<FTransform> Rest = RestPose(Bones);
-	if (!Rest.IsValidIndex(Bone) || Bone == 0)
-	{
-		return false;
-	}
 	UPoseableMeshComponent* Copy = NewObject<UPoseableMeshComponent>(&Boss);
 	Copy->SetSkinnedAssetAndUpdate(Mesh->GetSkeletalMeshAsset());
 	Copy->SetBoundsScale(3.f); // sa boîte reste celle du boss entier, posée sur l'articulation
 	Copy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Copy->RegisterComponent();
-	for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
-	{
-		Copy->SetMaterial(Slot, Mesh->GetMaterial(Slot));
-	}
 	Copy->CopyPoseFromSkeletalComponent(Mesh);
 	TArray<FTransform>& Pose = Copy->BoneSpaceTransforms;
 	if (Pose.Num() < Bones.GetNum())
 	{
 		Copy->DestroyComponent();
-		return false;
+		return nullptr;
 	}
 	// La racine se réduit à un point posé sur l'articulation ; seule la pièce y reprend sa taille, tournée comme au repos
 	TArray<bool> Above;
@@ -167,9 +171,48 @@ bool FBSBossRemains::AddPart(ABSBossBase& Boss, int32 Index, const FVector& Hear
 			Pose[Gone].SetScale3D(FVector(SpeckScale));
 		}
 	}
+	return Copy;
+}
+
+bool FBSBossRemains::AddPart(ABSBossBase& Boss, int32 Index, const FVector& Heart)
+{
+	using namespace BSBossRemainsDetail;
+	USkeletalMeshComponent* Mesh = Boss.GetMesh();
+	const FName Name = PieceBones[Index];
+	const int32 Bone = Mesh->GetBoneIndex(Name);
+	const TArray<FTransform> Rest = RestPose(Mesh->GetSkeletalMeshAsset()->GetRefSkeleton());
+	if (!Rest.IsValidIndex(Bone) || Bone == 0)
+	{
+		return false;
+	}
+	// Le morceau préparé a son articulation à l'origine et garde la pose de repos : même place, même tour que la copie
+	UPoseableMeshComponent* Copy = nullptr;
+	UMeshComponent* Shown = nullptr;
+	if (UStaticMesh* Solid = PieceMeshes.IsValidIndex(Index) ? PieceMeshes[Index].Get() : nullptr)
+	{
+		UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(&Boss);
+		Piece->SetMobility(EComponentMobility::Movable);
+		Piece->SetStaticMesh(Solid);
+		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Piece->RegisterComponent();
+		Shown = Piece;
+	}
+	else
+	{
+		Copy = CopyOnly(Boss, Bone, Rest);
+		Shown = Copy;
+	}
+	if (!Shown)
+	{
+		return false;
+	}
+	for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+	{
+		Shown->SetMaterial(Slot, Mesh->GetMaterial(Slot));
+	}
 
 	FPart Part;
-	Part.Mesh = Copy;
+	Part.Mesh = Shown;
 	Part.Scale = Mesh->GetComponentScale();
 	const FBSRemainBox& Box = PieceBoxes[Index];
 	const double Scale = Part.Scale.Z;
@@ -191,8 +234,11 @@ bool FBSBossRemains::AddPart(ABSBossBase& Boss, int32 Index, const FVector& Hear
 	const FVector2D Spin = Range(Cfg, TEXT("piece_spin_deg"), 200.0, 720.0);
 	Part.Move.Spin = FMath::DegreesToRadians(static_cast<float>(FMath::Lerp(Spin.X, Spin.Y, static_cast<double>(BSVfxMath::Hash(Seed, 5)))));
 	Part.Move.Axis = FVector(static_cast<double>(BSVfxMath::Hash(Seed, 6) - 0.5f), static_cast<double>(BSVfxMath::Hash(Seed, 7) - 0.5f), static_cast<double>(BSVfxMath::Hash(Seed, 8) - 0.5f)).GetSafeNormal();
-	Copy->SetWorldTransform(FTransform(Turn, Joint.GetLocation(), Part.Scale));
-	Copy->RefreshBoneTransforms(nullptr);
+	Shown->SetWorldTransform(FTransform(Turn, Joint.GetLocation(), Part.Scale));
+	if (Copy)
+	{
+		Copy->RefreshBoneTransforms(nullptr);
+	}
 	Parts.Add(Part);
 	return true;
 }
@@ -216,14 +262,14 @@ void FBSBossRemains::Burst(ABSBossBase& Boss)
 			Torn.Add(PieceBones[I]);
 		}
 	}
-	// Chaque pièce est une copie du boss entier : seules les plus grosses portent une ombre
+	// Une copie coûte le boss entier : seules les plus grosses portent une ombre. Les morceaux préparés la portent tous
 	TArray<float> Sizes;
 	for (const FPart& Part : Parts) { Sizes.Add(Part.SizeCm); }
 	Sizes.Sort([](float A, float B) { return A > B; });
 	const float Shade = Sizes.Num() > ShadowPieces ? Sizes[ShadowPieces - 1] : 0.f;
 	for (const FPart& Part : Parts)
 	{
-		if (UPoseableMeshComponent* Copy = Part.Mesh.Get(); Copy && Part.SizeCm < Shade) { Copy->SetCastShadow(false); }
+		if (UPoseableMeshComponent* Copy = Cast<UPoseableMeshComponent>(Part.Mesh.Get()); Copy && Part.SizeCm < Shade) { Copy->SetCastShadow(false); }
 	}
 	for (const FName& Bone : Torn)
 	{
@@ -280,7 +326,7 @@ void FBSBossRemains::TickParts(ABSBossBase& Boss, float Dt)
 	};
 	for (FPart& Part : Parts)
 	{
-		UPoseableMeshComponent* Mesh = Part.Mesh.Get();
+		UMeshComponent* Mesh = Part.Mesh.Get();
 		if (!Mesh || Part.Move.bRest)
 		{
 			continue;
@@ -527,7 +573,7 @@ bool FBSBossRemains::TickVanish(ABSBossBase& Boss)
 		{
 			for (const FPart& Part : Parts)
 			{
-				UPoseableMeshComponent* Copy = Part.Mesh.Get();
+				UMeshComponent* Copy = Part.Mesh.Get();
 				for (int32 Slot = 0; Copy && Slot < Mesh->GetNumMaterials(); ++Slot)
 				{
 					Copy->SetMaterial(Slot, Mesh->GetMaterial(Slot));
@@ -552,6 +598,7 @@ bool FBSBossRemains::TickVanish(ABSBossBase& Boss)
 bool FBSBossRemains::Tick(ABSBossBase& Boss, float Dt)
 {
 	Age += Dt;
+	LoadNextPiece();
 	if (!bBurst && Age >= Cfg.N(TEXT("at_s"), 1.3f))
 	{
 		Burst(Boss);
