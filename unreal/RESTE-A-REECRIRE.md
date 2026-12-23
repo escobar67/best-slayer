@@ -13,7 +13,7 @@ fichiers et recherche de noms, pas par relecture ligne à ligne : l'écart fin e
 | `src/ui` hors PvP | HUD, cartes, fiche, pause, fin de partie, options, crédits, chargement, accueil, sauvegarde | Forge (492) ; salon en ligne, reconnexion et dessin du signal de coop (écrans prêts, à relier par la PR 520) | — |
 | `src/ui/pvp` | — | HUD, salon, fin (497) | — |
 | `src/core` | Sauvegarde, suspension et reprise de partie, réglages, touches, sons, musique, retours de coup | — | — |
-| `src/vfx` | Effets des héros, des ennemis, des boss et effets AAA (PR 493, 523) | Suite de 523 : V36 à V39 et points partiels | — (`src/vfx` revu fichier par fichier : le reste est porté sous d'autres noms, ou vient avec 497 et les portails de vague) |
+| `src/vfx` | Effets des héros, des ennemis, des boss et effets AAA (PR 493, 523, 526) | — | — (`src/vfx` revu fichier par fichier : le reste est porté sous d'autres noms, ou vient avec 497 et les portails de vague) |
 
 ## La réécriture est complète quand
 
