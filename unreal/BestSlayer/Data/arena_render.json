@@ -14,8 +14,10 @@
 	"_fog": "Brouillard exponentiel : densité d'Unreal = fog_density de Godot × fog_density_scale ; fog_height_falloff = chute avec la hauteur ; extinction du brouillard volumétrique.",
 	"fog_density_scale": 16.0,
 	"fog_height_falloff": 0.2,
+	"_fog_color": "Teinte du brouillard (cendre froide). fog_sky_distance_m : au-delà, le brouillard du moteur s'arrête ; le ciel peint (dôme de 900 m) porte déjà le sien.",
 	"fog_color": "#4B525D",
 	"fog_sky_distance_m": 850.0,
+	"_grade": "Étalonnage de la Fonderie : mêmes valeurs que arena_grade.json > profiles.fonderie, multipliées par grade_saturation et grade_contrast ; grade_curve = part de la courbe de couleur (0 = aucune, le ciel et les matières portent déjà la palette). bloom_scale multiplie le halo.",
 	"grade_saturation": 1.0,
 	"grade_contrast": 1.0,
 	"grade_curve": 0.0,
@@ -48,5 +50,5 @@
 	"bay_fill_color": "#8CA0C4",
 	"_backdrop": "Silhouettes de la forteresse derrière les murs (tours à flèche, cheminées d'usine) : nombre (0 = aucune).",
 	"backdrop_towers": 14,
-	"_sky_note": "sky_light_per_energy 6 → 8 et fog_density_scale 4 → 5,5 (22/12) : flancs des socles et arcades sans feu au noir pur, ciel vide derrière les murs."
+	"_kit_note": "Valeurs réglées le 2026-12-23 sur l'aperçu du décor modélisé (tools/arena/fonderie/preview.py), pas encore vues dans le moteur : fog_density_scale 16, sky_light 3,6 (le ciel peint éclaire plus que l'ancien ciel vide), brazier 5, focal 12, door 18, alcove 14, bay_fill 42, furnace_mouth 0,2. Les réglages floor_* et backdrop_towers ne servent plus qu'au décor de repli."
 }

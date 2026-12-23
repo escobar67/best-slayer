@@ -124,6 +124,16 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-26. Convoi : solo seulement**, avec les règles du 03/12. En coop, il n'apparaît pas.
 - **D-27. PvP : on ne porte que ce qui est dans `main`.** Les Manches de la Faille (PR 455) attendent : Juan David a refusé cette version et la refonte n'est pas validée. La Cape de fumée (PR 452) attend sa fusion.
 
+### Décor de la Fonderie (visuel, aucune règle de jeu changée)
+
+- **F-01. Sol : grandes dalles irrégulières sombres, fissurées, satinées, flaques rares vers les bords (J-12).** Le centre reste sombre, mais n'est plus mat. Les reflets restent sous les télégraphes.
+- **F-02. Machines sans collision propre, toutes derrière le muret.** Les tours d'angle, socles et îlots gardent les collisions de Godot. Un test vérifie que rien ne dépasse à hauteur d'homme.
+- **F-03. Deux machines voisines ne sont jamais du même modèle** ; quatre familles (presse, chaudière, cuves, machine à volant), plus le haut-fourneau et la porte du boss.
+- **F-04. Lampes des arcades ambrées, jamais de barre blanche** ; chaque lumière a une source visible.
+- **F-05. Ciel peint (nuages, lueur basse, château) sur un dôme**, sans atmosphère ni nuages volumétriques du moteur : rendu fixe, moins cher et réglable.
+- **F-06. Les noirs se débouchent par le ciel et un appoint froid**, pas par une exposition plus forte : l'orange reste réservé au feu.
+- **F-07. Sonde de navigation : héros, effets et décor sans collision ne percent plus la navigation**, le héros est garé hors de la cour pendant le contrôle des trajets. Cause probable des 13 trajets refusés, à confirmer sur le PC.
+
 ## 4. Poser une question
 
 Écrire au fil « Trancher le game design de la version Unreal » : ce que fait Godot (fichier et fonction), ce que dit le GDD, ce qui bloque.

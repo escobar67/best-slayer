@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Améliorer le décor de la Fonderie ») : **décor de la Fonderie refait sous Unreal**
+  (`design/art/art-bible.md`, `moodboard/arene-industrielle.png`, `unreal/DECISIONS.md` F-01 à F-07). Kit de 34 modules
+  (`unreal/tools/arena/fonderie/build_kit.py` → `SourceAssets/Fonderie/kit_fonderie.glb.gz`) : quatre machines, haut-fourneau,
+  murs, tours, forges, îlots, château, ciel peint, sol en grandes dalles ; matières et import par
+  `build_fonderie_kit.py`, pose par `BSFonderieKit`, sonde de navigation corrigée. Si le kit n'est pas importé, l'ancien
+  décor revient. **Jamais compilé avec MSVC ni vu dans le moteur** : les images viennent de `preview.py` (Blender).
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh fonderie`, `python3 unreal/tools/arena/fonderie/check_fonderie.py`,
+  `python3 unreal/tools/arena/fonderie/preview.py <dossier>`.
+  **Attend le PC** : `powershell -ExecutionPolicy Bypass -File unreal\tools\arena\validate-fonderie.ps1` (compilation, import,
+  carte, sonde, captures), puis luminance, grain MegaLights, images par seconde avec une vague.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 2, trois lots relus avant fusion** : Sévère 6/10
   (PR 495), matières 5/10 (PR 499), sons 5 à 6/10 (PR 496). 8 corrections tenues dans le code, 11 rouvertes, 15 nouveaux écarts.
   À savoir au retour du PC : `matin.ps1` allume les animateurs, le jeu normal les éteint (C16), donc il masque les sons de boss muets (S01).
