@@ -9,6 +9,7 @@ Private/UI/Menus/BSMenuEnd.cpp
 Private/UI/Menus/BSMenuHome.cpp
 Private/UI/Menus/BSMenuHub.cpp
 Private/UI/Menus/BSMenuHubLayout.cpp
+Private/UI/Menus/BSMenuLoading.cpp
 Private/UI/Menus/BSMenuOptions.cpp
 Private/UI/Menus/BSMenuPage.cpp
 Private/UI/Menus/BSMenuPause.cpp

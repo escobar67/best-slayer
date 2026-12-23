@@ -13,7 +13,7 @@ struct FBSHeroPoseSetup
 {
 	FBSHeroEntranceConfig Entrance;
 	FBSHeroCapeConfig Cape;
-	/** Clips des mises en scène ; gardés en vie par UBSHeroPoseAnimInstance::ClipRefs. */
+	/** Clips des mises en scène ; gardés en vie par UBSHeroPoseAnimInstance::EntranceClips. */
 	TMap<FString, const UAnimSequence*> Clips;
 	/** Bras gauche tenu sous la cape (Fantassin). */
 	bool bCapeArm = false;
@@ -102,7 +102,7 @@ protected:
 
 private:
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UAnimSequence>> ClipRefs;
+	TArray<TObjectPtr<UAnimSequence>> EntranceClips;
 
 	TSharedPtr<const FBSHeroPoseSetup> Setup;
 	FBSHeroPoseStage Stage;

@@ -2,3 +2,4 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "EngineGlobals.h"
+bool IsInGameThread();

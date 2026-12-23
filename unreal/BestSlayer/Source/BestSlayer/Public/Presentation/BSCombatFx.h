@@ -68,7 +68,8 @@ private:
 	FBSFxMesh Buffer;
 	TArray<FLightState> LightStates;
 	TWeakObjectPtr<ABSHeroCharacter> Hero;
-	TWeakObjectPtr<ABSBossBase> Boss;
+	/** Boss encore debout. */
+	TArray<TWeakObjectPtr<ABSBossBase>> Bosses;
 	FDelegateHandle EventHandle;
 	FDelegateHandle HitHandle;
 	FDelegateHandle SpawnHandle;

@@ -12,6 +12,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Presentation/BSPresentationData.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "Waves/BSWaveDirector.h"
 
 ABSPlayerController::ABSPlayerController()
@@ -216,6 +217,12 @@ void ABSPlayerController::OnRestart(const FInputActionValue& Value)
 	const ABSWaveDirector* Director = Mode ? Mode->GetDirector() : nullptr;
 	if (Director && (Director->GetMatchPhase() == EBSMatchPhase::Victory || Director->GetMatchPhase() == EBSMatchPhase::Defeat))
 	{
+		// Même départ que « Rejouer » dans les menus : derrière le voile de chargement
+		if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>())
+		{
+			Menus->Replay();
+			return;
+		}
 		BSRestart();
 	}
 }

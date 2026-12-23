@@ -181,15 +181,19 @@ bool FBSHeroPoseProxy::Evaluate(FPoseContext& Output)
 
 void UBSHeroPoseAnimInstance::Configure(const TSharedPtr<const FBSHeroPoseSetup>& InSetup, const TArray<UAnimSequence*>& InClips)
 {
-	ClipRefs.Reset();
-	for (UAnimSequence* Clip : InClips) { ClipRefs.Add(Clip); }
+	EntranceClips.Reset();
+	for (UAnimSequence* Clip : InClips) { EntranceClips.Add(Clip); }
 	Setup = InSetup;
 }
 
 void UBSHeroPoseAnimInstance::TakeOver(const UBSClipAnimInstance& Other)
 {
-	const FBSClipPlayback& Now = Other.GetTo();
-	if (Now.Sequence) { PlayClip(Now.Sequence, Now.bLoop, 0.f, Now.Rate, Now.Time, true); }
+	if (Other.GetClips().Num() > 0)
+	{
+		const FBSClipPlayback Now = Other.GetClips().Last();
+		PlayClip(Now.Sequence, Now.bLoop, 0.f, Now.Rate, Now.Time, true);
+		if (Now.bMirrorArms) { SetMirrorArms(true); }
+	}
 	SetFlinchBones(Other.GetFlinchBones());
 	SetSpins(Other.GetSpins());
 }
