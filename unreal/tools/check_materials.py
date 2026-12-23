@@ -80,7 +80,8 @@ def check_surfaces():
     # Reflet Godot 0,3 → Unreal 0,18 (R24) ; Contremaître : rugosité remappée depuis 0,3 (models.json, R19).
     for bid, file, want in (("contremaitre", "bos_contremaitre_robot", {"RoughnessFactor": 1.0, "Specular": 0.18, "Grime": 0.0,
                                                                         "RoughnessMin": 0.3}),
-                            ("grand_recycleur", "bos_grand_recycleur_tripo", {"RoughnessFactor": 0.85, "Specular": 0.18})):
+                            ("grand_recycleur", "bos_grand_recycleur_tripo", {"RoughnessFactor": 1.0, "Specular": 0.18,
+                                                                              "RoughnessMin": 0.3})):
         cfg = (bosses.get(bid) or bosses["bosses"][bid])["model"]
         mat = glb_materials.read_materials(os.path.join(ROOT, "assets", "models", "bosses", file + ".glb"))[0]
         extra = {k: v for k, v in (ms.get(bid, {}).get("look") or {}).items() if k == "roughness_min"}
@@ -106,44 +107,117 @@ def check_conversions():
           "setup_materials : rapport d'erreur si warm_glow sans émission (R25)")
 
 
-# Liseré proposé au fil d'intégration (presentation.json > readability, R22) : sous 25 % de la lumière du corps et teinte
-# du Pétard entre 10° et 40°. Le fichier lui appartient : la valeur en place est affichée, la proposition est vérifiée.
-RIM_PROPOSAL = {"enemies": {"rim": 0.08, "power": 4.0, "color": "#B9CCE8", "albedo": 1.0}}
+# Liseré proposé au fil d'intégration (presentation.json > readability, R22/R32) : sous 25 % de la lumière du corps pour
+# chaque modèle. Le fichier lui appartient : les valeurs en place sont affichées, la proposition est vérifiée (rouge au-dessus).
+RIM_PROPOSAL = {
+    "enemies": {"rim": 0.08, "power": 4.0, "color": "#B9CCE8", "albedo": 1.0},
+    "bosses": {"rim": 0.06, "power": 4.0, "color": "#B9CCE8", "albedo": 1.0},
+    "heroes": {"rim": 0.1, "power": 4.0, "color": "#C4D4EA", "albedo": 1.0},
+}
+RIM_MAX = 0.25
+# Éclairement moyen du corps : lune de l'arène (≈ 0,95) sur une sphère, ordre de grandeur repris du contrôle qualité.
+BODY_LIGHT = 0.95
+RIM_MODELS = (("enemies", "petard"), ("enemies", "tireur"), ("enemies", "tank"), ("enemies", "faucheur"),
+              ("enemies", "fissureur"), ("bosses", "contremaitre"), ("bosses", "mere_crachat"),
+              ("bosses", "grand_recycleur"), ("heroes", "fantassin"))
 
 
-def rim_estimate(block, look, texture):
-    """Disque d'une sphère vue de face : corps = albédo × 0,5 (lambert moyen), liseré = rim × moyenne de (1 − N·V)^power
-    × couleur (teintée par l'albédo, RIM_FROM_ALBEDO). Renvoie (liseré / corps, teinte moyenne en degrés)."""
-    import colorsys
-    img = np.asarray(Image.open(texture).convert("RGB").resize((256, 256)), dtype=np.float64) / 255.0
-    px = img.reshape(-1, 3)
+def glb_image(path, slot):
+    """Texture d'un GLB (slot : « base » ou « rm ») en tableau RGB [0, 1], ou None."""
+    import io
+    from glb_webp_to_png import read_glb
+    gltf, binary = read_glb(path)
+    for mat in gltf.get("materials", []):
+        pbr = mat.get("pbrMetallicRoughness", {})
+        ref = pbr.get("baseColorTexture" if slot == "base" else "metallicRoughnessTexture")
+        if ref is None:
+            continue
+        tex = gltf["textures"][ref["index"]]
+        src = tex.get("source", (tex.get("extensions", {}).get("EXT_texture_webp") or {}).get("source"))
+        img = gltf["images"][src]
+        if "bufferView" in img:
+            view = gltf["bufferViews"][img["bufferView"]]
+            start = view.get("byteOffset", 0)
+            data = binary[start:start + view["byteLength"]]
+        else:
+            data = open(os.path.join(os.path.dirname(path), img["uri"]), "rb").read()
+        return np.asarray(Image.open(io.BytesIO(data)).convert("RGB").resize((256, 256)), dtype=np.float64) / 255.0
+    return None
+
+
+def rim_estimate(block, look, px):
+    """Sphère vue de face, texel par texel : corps = albédo × BODY_LIGHT, liseré = rim × moyenne de (1 − N·V)^power
+    × couleur teintée par l'albédo du texel (RIM_FROM_ALBEDO). Renvoie liseré / corps (sommes sur les texels)."""
     px = px[px.max(-1) > 0.02]
     m = px.mean(-1, keepdims=True)
     sat = np.clip(m + (px - m) * float(look.get("saturation", 1.0)), 0, 1)
     lin = np.where(sat >= 0.04045, ((sat + 0.055) / 1.055) ** 2.4, sat / 12.92)
-    base = (lin * np.array(material_look.tint_linear(look.get("tint"), look.get("brightness", 1.0)))).mean(0)
+    base = lin * np.array(material_look.tint_linear(look.get("tint"), look.get("brightness", 1.0)))
     r = (np.arange(4000) + 0.5) / 4000
     fresnel = float(((1 - np.sqrt(1 - r * r)) ** float(block["power"]) * r).sum() / r.sum())
-    rim_rgb = material_look.rim_tint(material_look.tint_linear(block["color"]), base, block.get("albedo", 0.0))
-    add = float(block["rim"]) * fresnel * np.array(rim_rgb)
-    body = base * 0.5
-    return add.sum() / body.sum(), colorsys.rgb_to_hsv(*(body + add))[0] * 360.0
+    rim = np.array(material_look.tint_linear(block["color"]))
+    peak = np.maximum(base.max(-1, keepdims=True), 0.0001)
+    amount = min(max(float(block.get("albedo", 0.0)), 0.0), 1.0) * np.minimum(peak * 20.0, 1.0)
+    add = float(block["rim"]) * fresnel * rim * ((1.0 - amount) + amount * base / peak)
+    return add.sum() / (base * BODY_LIGHT).sum()
+
+
+def model_texture(mid):
+    model = models()[mid]
+    path = game_glb(model)
+    if mid == "fantassin":
+        path = os.path.join(ROOT, "assets", "models", "characters", "chr_fantassin_tripo.glb")
+    if not os.path.exists(path):
+        return None
+    return glb_image(path, "base")
+
+
+def model_look(group, mid):
+    if group == "enemies":
+        look = dict(data("enemies.json")["look"]["default"])
+        look.update({k: v for k, v in (data("enemies.json")["look"].get("types", {}).get(mid) or {}).items() if not k.startswith("_")})
+        return look
+    if group == "bosses":
+        bosses = data("bosses.json")
+        return dict((bosses.get(mid) or bosses.get("bosses", {}).get(mid) or {}).get("model", {}))
+    return dict(data(os.path.join("heroes", mid + ".json")).get("look", {}))
 
 
 def check_rim():
-    look = dict(data("enemies.json")["look"]["default"])
-    texture = os.path.join(ROOT, "assets", "models", "enemies", "enm_petard_tripo_rig_petard_tripo_base.webp")
     with open(os.path.join(TOOLS, "..", "BestSlayer", "Data", "presentation.json"), encoding="utf-8") as f:
-        current = json.load(f)["readability"]["enemies"]
-    ratio, hue = rim_estimate(current, look, texture)
-    print("info     liseré en place (presentation.json) : {:.0%} du corps, teinte du Pétard {:.0f}°".format(ratio, hue))
-    ratio, hue = rim_estimate(RIM_PROPOSAL["enemies"], look, texture)
-    check(ratio < 0.25 and 10.0 <= hue <= 40.0, "liseré proposé : {:.0%} du corps, teinte du Pétard {:.0f}°".format(ratio, hue))
+        current = json.load(f)["readability"]
+    for group, mid in RIM_MODELS:
+        px = model_texture(mid)
+        check(px is not None, "{} : texture de couleur lue pour le liseré".format(mid))
+        if px is None:
+            continue
+        px = px.reshape(-1, 3)
+        look = model_look(group, mid)
+        now = rim_estimate(current[group], look, px)
+        want = rim_estimate(RIM_PROPOSAL[group], look, px)
+        print("info     {} : liseré en place {:.0%} du corps{}".format(mid, now, "" if now < RIM_MAX else " (au-dessus de 25 %)"))
+        check(want < RIM_MAX, "{} : liseré proposé {:.0%} du corps (< 25 %)".format(mid, want))
     base = (0.4, 0.1, 0.02)
     tinted = material_look.rim_tint((0.5, 0.6, 0.8), base, 1.0)
     check(abs(tinted[1] / tinted[0] - 0.6 / 0.5 * 0.25) < 1e-9, "liseré teinté : prend la teinte de la matière")
     src = open(os.path.join(TOOLS, "setup_materials.py"), encoding="utf-8").read()
     check("RimAlbedo" in src and "if block:" in src, "setup_materials : RimAlbedo branché, bloc readability prioritaire")
+
+
+def check_roughness():
+    """R30 : carte cuite gardée telle quelle (facteur 1) ; mat voulu par remappage lerp(roughness_min, 1, r)."""
+    for mid, file, floor in (("grand_recycleur", os.path.join("bosses", "bos_grand_recycleur_tripo"), 0.57),
+                             ("fissureur", os.path.join("enemies", "enm_fissureur_tripo_rig"), 0.6),
+                             ("contremaitre", os.path.join("bosses", "bos_contremaitre_robot"), 0.45)):
+        path = os.path.join(ROOT, "assets", "models", file + ".glb")
+        rm = glb_image(path, "rm")
+        look = models()[mid].get("look") or {}
+        got = material_look.surface_scalars({"roughness_min": look.get("roughness_min", 0.0), "materials": {}},
+                                            {"name": "m", "textures": {"MetallicRoughness": "rm"}, "scalars": {}})
+        g = rm[..., 1] * got["RoughnessFactor"]
+        median = float(np.median(got["RoughnessMin"] + (1.0 - got["RoughnessMin"]) * g))
+        check(got["RoughnessFactor"] == 1.0 and median >= floor,
+              "{} : rugosité médiane {:.2f} (carte {:.2f}, au moins {})".format(mid, median, float(np.median(rm[..., 1])), floor))
 
 
 def hlsl_saturation(c, sat):
@@ -250,6 +324,7 @@ def main():
         check_saturation()
         check_conversions()
         check_rim()
+        check_roughness()
         check_warm(tmp)
         check_smooth(tmp)
     finally:

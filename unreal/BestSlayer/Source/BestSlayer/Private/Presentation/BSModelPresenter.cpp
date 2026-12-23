@@ -842,6 +842,8 @@ void UBSModelPresenter::ApplyClipCommand(const FBSClipCommand& Command)
 		return;
 	}
 	Instance->PlayClip(Sequence, Command.bLoop, Command.Blend, Command.Rate, Command.Start, Command.bRestart);
+	const FBSModelEntry* Entry = FBSPresentationData::Get().FindModel(ModelId);
+	Instance->SetMirrorArms(Entry && !Command.Clip.IsEmpty() && Command.Clip == Entry->Roster.MirrorArmsClip);
 	Playing = Command.Clip;
 }
 
@@ -858,6 +860,18 @@ void UBSModelPresenter::HandleFantassinEvent(const FBSFantassinEventData& Event)
 	else if (Event.Type == EBSFantassinEvent::UltWindup)
 	{
 		HeroAnimator->OnUltimate();
+	}
+	else if (Event.Type == EBSFantassinEvent::BladeRecall)
+	{
+		HeroAnimator->OnRecall();
+	}
+	else if (Event.Type == EBSFantassinEvent::BladeCatch || Event.Type == EBSFantassinEvent::UltCaught)
+	{
+		HeroAnimator->OnCatch(GetOwner()->GetActorForwardVector() * -1.0);
+	}
+	else if (Event.Type == EBSFantassinEvent::UltCancel)
+	{
+		HeroAnimator->OnAttackCancelled(); // la pose tenue se relâche
 	}
 	else
 	{

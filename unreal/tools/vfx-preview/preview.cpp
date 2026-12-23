@@ -8,6 +8,7 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include "Hero/Breche/BSBrecheKit.h"
 #include "BSVfxTestData.h"
 #include "Items/BSItemCueFx.h"
 #include "Presentation/BSArrivalFx.h"
@@ -414,6 +415,7 @@ int main(int Argc, char** Argv)
 				const float A = TimeS * 2.6f + I * 0.62f;
 				Box(FVector(std::cos(A) * 85, std::sin(A) * 95, 167 + 22 * std::sin(A)), 4.f, 4.f, -28.f, 28.f, FLinearColor(.045f, .035f, .055f));
 			}
+			for (int I = 0; I <= 8; ++I) { const double K = I / 8.; Box(FVector(53 * K, -26 + 17 * K, BodyLift + 142 + 58 * K), 5.f, 5.f, -6.f, 6.f, FLinearColor(0.12f, 0.14f, 0.17f)); } // bras gauche levé, mesuré sur le modèle
 			Box(FVector(600, 110, 0), 20.f, 28.f, 0.f, 150.f, FLinearColor(.16f, .05f, .05f));
 			Box(FVector(600, 110, 0), 12.f, 12.f, 152.f, 180.f, FLinearColor(.16f, .05f, .05f));
 		};
@@ -430,6 +432,28 @@ int main(int Argc, char** Argv)
 		if (Tick % 10 == 1) { SevereChargeBeat(S, C, Hand, Ratio); }
 		if (Tick == 18 || Tick == 60) { SevereChargeMark(S, C, Hand, Tick == 60); }
 		SevereChargeHold(S, C, Hand, F, Ratio, Shards, T, Tick / 60.f - 1.f);
+	};
+	// Brèche : ses deux remparts au repos (BSBrecheConst), un ennemi à 2,5 m, la même caméra de jeu
+	// Au repos, ou en garde : la charge impose la pose de garde (FBSBrecheKit::HoldsGuardPose)
+	bool bBrecheGuard = false;
+	const auto BrecheWall = [&bBrecheGuard](int Side) { using namespace BSBrecheConst; return bBrecheGuard ? FVector(WallGuardFront * 100., Side * WallGuardSide * 100., WallHeight * 100.) : FVector(-WallRestBack * 100., Side * WallRestSide * 100., WallHeight * 100.); };
+	const auto BrecheBegin = [&]
+	{
+		HeroAt = FVector(0, 0, 0);
+		bBrecheGuard = false;
+		Props = [BrecheWall] {
+			for (int Side = -1; Side <= 1; Side += 2) { Box(HeroAt + BrecheWall(Side), 5.f, 24.f, -62.f, 62.f, FLinearColor(.3f, .28f, .25f)); }
+			Box(FVector(250, 60, 0), 20.f, 28.f, 0.f, 150.f, FLinearColor(.16f, .05f, .05f));
+			Box(FVector(250, 60, 0), 12.f, 12.f, 152.f, 180.f, FLinearColor(.16f, .05f, .05f));
+		};
+	};
+	const auto BrecheCam = [&](const FVector& Hero)
+	{
+		HeroAt = Hero;
+		const FVector Aim(.9848, 0, -.1736);
+		Cam = Hero + FVector(0, 110, 160) - Aim * 390.0;
+		Look(Cam + Aim * 100.0);
+		Focal = (H * 0.5f) / std::tan(70.f * 0.5f * 3.14159f / 180.f);
 	};
 	const std::vector<Shot> Shots = {
 		{"boss_disc", {.03f, .12f, .3f, .7f}, [&](FBSVfxSim& S) { BossDisc(S, C, L, Boss, 350.f, true); }, {}},
@@ -482,21 +506,28 @@ int main(int Argc, char** Argv)
 			const FVector At(T < .45f ? 80 + T * 1500 : 755 - (T - .45f) * 2600, 0, 115);
 			if (T >= .45f && T < .467f) { FantassinBladeTurn(S, C, At, F); }
 			if (T < .68f) { FantassinBladeCross(S, C, At, FantassinBladeAxis(C, F), FantassinBladeSpin(1, T), 1.f, 1.f); if (std::fmod(T, .075f) < 1 / 60.f) { FantassinBladeEmbers(S, C, At); } }
-			else if (T < .697f) { FantassinBladeCatch(S, C, FVector(0, 0, 110), true); } }},
+			else if (T < .697f) { FantassinBladeCatch(S, C, FVector(0, 0, 110), F, true); } }},
 		{"fantassin_emprise", {.1f, .3f, .45f, .6f}, [&](FBSVfxSim& S) { S.FloorZ = 0; }, [&](FBSVfxSim& S, float T) {
 			const FVector Chest(0, T * 200, 110);
 			S.AimWisps(Chest);
 			const float Half = std::tan(40.f * PI / 180.f) * 9.f / 16.f;
 			FantassinMarks(S, C, FVector(450, 250, 175), Cam, 2, 3, 3, Half);
+			FantassinCracks(S, C, FVector(450, 250, 90), 34.f, 180.f, Cam, 2, 3, 3);
+			FantassinCracks(S, C, FVector(650, 60, 90), 34.f, 180.f, Cam, 3, 3, 8);
+			if (T < 1 / 50.f) { FantassinMarkSet(S, C, FVector(450, 250, 0), Chest, 2); }
+			if (T < .2f) { FantassinCracks(S, C, FVector(450, -150, 90), 34.f, 180.f, Cam, 3, 3, 5); }
 			if (T < .2f) { FantassinMarks(S, C, FVector(450, -150, 175), Cam, 3, 3, 3, Half); }
 			if (std::fmod(T, .2f) < 1 / 60.f) { FantassinEmpriseSeep(S, C, FVector(450, 250, 0), 45.f, 170.f, 2); }
 			if (T >= .2f && T < .217f) { FantassinEmpriseRip(S, C, FVector(450, -150, 0), Chest, 3); } }},
 		{"fantassin_emprise_eclat", {.03f, .1f, .2f, .4f}, [&](FBSVfxSim& S) { FantassinEmpriseBurst(S, C, FVector(400, 0, 0), FVector(400, 0, 0), 300.f); }, {}},
-		{"fantassin_tempete", {.2f, .48f, .56f, .8f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
-			if (T < .5f) { FantassinStormGather(S, C, Z0, 8, T / .5f); }
-			else if (T < .517f) { FantassinStormRelease(S, C, Z0, 8); }
-			if (T >= .5f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + (T - .5f) * 2200), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .8f); } } }},
-		{"fantassin_moulinet_lame", {.04f, .1f, .16f, .24f}, [&](FBSVfxSim& S) { FantassinSpinThrow(S, C, FVector(0, 0, 90), F, 8, 500.f); }, {}},
+		{"fantassin_tempete", {.15f, .28f, .36f, .6f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			if (T < .3f) { FantassinStormGather(S, C, Z0, 8, T / .3f); }
+			else if (T < .317f) { FantassinStormRelease(S, C, Z0, 8); }
+			if (T >= .3f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + (T - .3f) * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .8f); } } }},
+		{"fantassin_moulinet_lame", {.04f, .1f, .16f, .24f}, [&](FBSVfxSim& S) { FantassinSpinThrow(S, C, FVector(0, 0, 90), F, 8, 500.f); }, [&](FBSVfxSim& S, float T) {
+			for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + T * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .8f); } }},
+		{"fantassin_tempete_fin", {.05f, .1f, .16f, .25f}, [&](FBSVfxSim& S) { FantassinStormCaught(S, C, FVector(0, 0, 110)); }, {}},
+		{"fantassin_tranche_moulinet", {.05f, .1f, .16f, .25f}, [&](FBSVfxSim& S) { FantassinMoulinet(S, C, Z0, 300.f); FantassinReturnSpin(S, C, FVector(0, 0, 115), F, 300.f); }, {}},
 		{"fantassin_tranche_prete", {.05f, .15f, .25f, .3f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { FantassinSwordLit(S, C, FVector(20, 45, 95), FVector(60, 60, 190), 1.f - T, T); }},
 		{"fantassin_tranche_coup", {.05f, .1f, .18f, .28f}, [&](FBSVfxSim& S) { FantassinReturnSlash(S, C, FVector(0, 0, 115), F, 280.f, 50.f, 1.f, 20.f); }, {}},
 		{"fantassin_rattrapage_ruee", {.04f, .1f, .18f, .28f}, [&](FBSVfxSim& S) { FantassinDashCatch(S, C, FVector(0, 0, 110), F); }, {}},
@@ -513,8 +544,9 @@ int main(int Argc, char** Argv)
 		{"severe_charge_depart", {.9f, 1.13f, 1.18f, 1.28f}, [&](FBSVfxSim&) { ChargeBegin(6); }, [&](FBSVfxSim& S, float T) {
 			const int Tick = static_cast<int>(T * 60.f + .5f);
 			if (Tick < 66) { ChargeStep(S, T, 5); }
-			if (Tick == 66) { SevereChargeLaunch(S, C, SevereChargeHand(C, FVector(0, 0, BodyLift), F), F, 1.f, 5, FVector(140, 0, 105)); SevereFan(S, C, FVector(0, 0, 105), F, 1.f, 5); }
-			if (Tick >= 66 && Tick < 88) { for (int I = -2; I <= 2; ++I) { const FVector D(std::cos(I * .14f), std::sin(I * .14f), 0); SevereBolt(S, C, 40 + I, FVector(0, 0, 105) + D * (60. + (Tick - 66) * 40.), D); } } }, {}, true},
+			const FVector Palm = SevereChargeHand(C, FVector(0, 0, BodyLift), F), Muzzle(60, 0, 120);
+			if (Tick == 66) { SevereChargeLaunch(S, C, Palm, F); SevereFan(S, C, FVector(0, 0, 105), F, 1.f, 5); }
+			if (Tick >= 66 && Tick < 88) { for (int I = -2; I <= 2; ++I) { const FVector D(std::cos(I * .14f), std::sin(I * .14f), 0); SevereBolt(S, C, 40 + I, SevereFanPath(C, Muzzle + D * ((Tick - 66) * 40.), Muzzle, Palm), D); } } }, {}, true},
 		{"severe_charge_5", {.25f, .4f, 1.1f, 1.9f}, [&](FBSVfxSim&) { ChargeBegin(6); }, [&](FBSVfxSim& S, float T) { ChargeStep(S, T, 5); }, {}, true},
 		{"severe_crescents", {.1f, .3f, .5f, .7f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			SevereCrescent(S, C, 21, FVector(80 + T * 900, 120, 110), F, 1.f, true, false, T);
@@ -524,10 +556,22 @@ int main(int Argc, char** Argv)
 		{"severe_comet", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { SevereComet(S, C, Z0, FVector(.5, 1, 0), 450.f); }, {}},
 		{"breche_swing", {.03f, .08f, .15f, .25f}, [&](FBSVfxSim& S) { BrecheSwing(S, C, Z0, F, 2); }, {}},
 		{"breche_disc", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BrecheDisc(S, C, Z0, F, 400.f, .3f, 1.f); }, {}},
-		{"breche_leap", {.03f, .09f, .18f, .32f}, [&](FBSVfxSim& S) { BrecheLeap(S, C, Z0, F); }, {}},
-		{"breche_charge", {.47f, .67f, .87f, 1.07f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
-			const int Tick = int(std::lround(T * 60.f)); // cadence du kit : 12 ticks, pleine à 60
-			if (Tick > 0 && Tick % 12 == 0) { BrecheCharge(S, C, Z0, std::max(0.f, float(Tick - 18) / 42.f), Tick == 60); } }},
+		// Vus de la caméra de jeu : le Bond emporte Brèche à 11 m/s, son onde reste au départ ; un coup, à la même échelle, pour comparer
+		{"breche_leap", {.03f, .09f, .15f, .3f}, [&](FBSVfxSim& S) { BrecheBegin(); BrecheLeap(S, C, Z0, F); }, [&](FBSVfxSim&, float T) { BrecheCam(FVector(T * 1100., 0, std::max(0., 620. * T - 1100. * T * T))); }, {}, true},
+		{"breche_leap_coup", {.03f, .09f, .15f, .3f}, [&](FBSVfxSim& S) { BrecheBegin(); BrecheSwing(S, C, Z0, F, 0); BrecheHit(S, C, FVector(250, 60, 0), F, false); }, [&](FBSVfxSim&, float) { BrecheCam(Z0); }, {}, true},
+		{"breche_charge", {.22f, .35f, .7f, 1.07f}, [&](FBSVfxSim&) { BrecheBegin(); bBrecheGuard = true; }, [&](FBSVfxSim& S, float T) {
+			const FVector At(T * 150., 0, 0); // il avance en chargeant
+			BrecheCam(At);
+			const int Tick = int(std::lround(T * 60.f)); // cadence du kit : 12 ticks, prête à 18, pleine à 60
+			const float Ratio = Tick < 18 ? -1.f : std::min((Tick - 18) / 42.f, 1.f);
+			if (Tick > 0 && Tick % 12 == 0) { BrecheCharge(S, C, At, std::max(0.f, Ratio), Tick == 60); }
+			for (int Side = -1; Side <= 1; Side += 2)
+			{
+				const FVector Wall = At + BrecheWall(Side);
+				if (Tick == 18) { BrecheChargeReady(S, C, Wall); }
+				const float Left = 1.f - std::min((Tick - (Tick >= 60 ? 60 : 18)) / 60.f / C.BrecheMoves.N(TEXT("edge_pop_s")), 1.f);
+				BrecheChargeEdge(S, C, Wall, F, Side, -Side * BSBrecheConst::WallGuardOpenRad * 57.29578f, Ratio, Left * Left);
+			} }, {}, true},
 		{"breche_pull", {.1f, .25f, .4f, .55f}, [&](FBSVfxSim& S) { BrechePull(S, C, Z0, 600.f, .5f); }, {}},
 		{"breche_wave", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BrecheWave(S, C, Z0, F, 500.f, .35f, 1.f); }, {}},
 		{"breche_line", {.08f, .2f, .35f, .6f}, [&](FBSVfxSim& S) { BrecheLine(S, C, Z0, F, 900.f, 200.f); }, {}},
@@ -617,6 +661,21 @@ int main(int Argc, char** Argv)
 		Props = nullptr;
 		HeroAt = FVector(0, 0, 0);
 		BodyLift = 0.f;
+		if (Sh.Name.rfind("fantassin", 0) == 0)
+		{
+			// Vraie caméra de jeu (3,9 m, épaule 1,1 m, -10°, 70° vertical) et un petit groupe d'ennemis devant
+			const FVector Aim(.9848, 0, -.1736);
+			Fov = 102.f;
+			Cam = FVector(0, 110, 160) - Aim * 390.0;
+			Look(Cam + Aim * 100.0);
+			Props = [] {
+				for (const FVector& At : {FVector(450, 250, 0), FVector(450, -150, 0), FVector(650, 60, 0), FVector(300, -380, 0), FVector(900, -260, 0)})
+				{
+					Box(At, 20.f, 28.f, 0.f, 150.f, FLinearColor(.16f, .05f, .05f));
+					Box(At, 12.f, 12.f, 152.f, 180.f, FLinearColor(.16f, .05f, .05f));
+				}
+			};
+		}
 		Sh.Go(S);
 		size_t Next = 0;
 		for (int I = 1; Next < Sh.Times.size(); ++I)

@@ -40,6 +40,11 @@ namespace BSClipRules
 	/** Poids du clip entrant pendant un fondu de BlendS secondes, Elapsed après son départ (0 → 1). */
 	BESTSLAYER_API float BlendAlpha(float Elapsed, float BlendS);
 
+	/** Axe d'une rotation vue dans un miroir posé en travers du corps (Side : gauche-droite, unitaire). */
+	BESTSLAYER_API FVector MirrorAxis(const FVector& Axis, const FVector& Side);
+	/** Os du bras d'en face (mixamorig_LeftHand → mixamorig_RightHand) ; vide si ce n'est pas un os de bras. */
+	BESTSLAYER_API FString OtherArmBone(const FString& Bone);
+
 	/** Clips gardés sous le clip en cours ; au-delà, le plus ancien (presque recouvert) est lâché. */
 	inline constexpr int32 MaxFadeLayers = 6;
 

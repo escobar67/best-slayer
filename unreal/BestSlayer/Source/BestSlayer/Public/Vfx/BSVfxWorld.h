@@ -146,6 +146,15 @@ private:
 	float SevereBeatS = 0.f;
 	/** Temps depuis la pleine charge ; négatif avant. */
 	float SevereFullS = -1.f;
+	/** Dernier Éventail : main et point de départ de ses projectiles. */
+	FVector FanHand = FVector::ZeroVector;
+	FVector FanFrom = FVector::ZeroVector;
+	/** Os de la main qui porte la charge (presentation.json) ; lu une fois. */
+	mutable FName SevereHandBone;
+	/** Brèche : temps depuis que sa charge est prête, puis pleine (sursaut du bord des remparts). */
+	float BrecheEdgeS = 0.f;
+	/** Part du sursaut permise par le quota de flashs. */
+	float BrecheEdgeFlash = 1.f;
 
 	TWeakObjectPtr<APawn> HeroPawn;
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;

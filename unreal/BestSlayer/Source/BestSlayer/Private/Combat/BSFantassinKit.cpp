@@ -154,6 +154,15 @@ FBSFantassinEventData& FBSFantassinKit::Emit(EBSFantassinEvent Type, const FVect
 	return E;
 }
 
+void FBSFantassinKit::StandDown()
+{
+	if (UltWindupTicks >= 0)
+	{
+		UltWindupTicks = -1;
+		Emit(EBSFantassinEvent::UltCancel, FVector(0, 0, 0));
+	}
+}
+
 float FBSFantassinKit::CooldownRatio() const
 {
 	if (HasBladeOut())
@@ -367,6 +376,7 @@ void FBSFantassinKit::StartReturn(FBSBlade& Blade)
 		FBSFantassinEventData& E = Emit(EBSFantassinEvent::BladeTurn, Blade.Position);
 		E.Dir = Blade.Direction;
 		E.BladeId = Blade.Id;
+		E.bSecondary = !Blade.bPrimary;
 	}
 }
 
@@ -415,6 +425,8 @@ void FBSFantassinKit::TickBlades(const FVector& Feet, FBSHeroCombat& Combat, IBS
 	}
 	const FVector Hand = Feet + FVector(0.0, 0.0, HandHeight);
 	bool bCaught = false;
+	bool bUltCaught = false;
+	int32 UltLeft = 0;
 	for (int32 I = 0; I < Blades.Num();)
 	{
 		FBSBlade& B = Blades[I];
@@ -445,6 +457,7 @@ void FBSFantassinKit::TickBlades(const FVector& Feet, FBSHeroCombat& Combat, IBS
 			if (Left < BladeCatchDistance)
 			{
 				bCaught |= B.bPrimary;
+				bUltCaught |= B.bFromUlt;
 				bGone = true;
 			}
 			else
@@ -466,8 +479,13 @@ void FBSFantassinKit::TickBlades(const FVector& Feet, FBSHeroCombat& Combat, IBS
 			continue;
 		}
 		B.Velocity = (B.Position - Prev) / TickS;
+		UltLeft += B.bFromUlt ? 1 : 0;
 		HitWithBlade(B, Prev, Feet, Combat, World);
 		++I;
+	}
+	if (bUltCaught && UltLeft == 0)
+	{
+		Emit(EBSFantassinEvent::UltCaught, Hand).bFromUlt = true;
 	}
 	if (bCaught)
 	{

@@ -87,6 +87,15 @@ namespace
 			Out.Clips.Add(FString::Printf(TEXT("attack_%d"), I + 1), Combo[I]);
 		}
 		Num(Json, TEXT("run_speed_ref_ms"), Out.RunSpeedRefMS);
+		if (const TSharedPtr<FJsonObject> Pose = Child(Json, TEXT("charge_pose")))
+		{
+			bool bMirror = false;
+			Pose->TryGetStringField(TEXT("hand"), Out.ChargeHand);
+			if (Pose->TryGetBoolField(TEXT("mirror_arms"), bMirror) && bMirror)
+			{
+				Out.MirrorArmsClip = Out.Clips.FindRef(TEXT("charge"));
+			}
+		}
 		if (const TSharedPtr<FJsonObject> Hold = Child(Json, TEXT("hold_s")))
 		{
 			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Hold->Values)
