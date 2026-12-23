@@ -280,7 +280,8 @@ void FBSRunHudBoard::PaintItems(IBSMenuCanvas& C) const
 	PaintOffer(C, X0, Y - 24.f);
 	if (ItemsAlpha <= 0.005f) { return; }
 	const FBSMenuLayer Row(C, ItemsAlpha);
-	const int32 Shown7 = View.Items.Num() > MaxItems ? MaxItems - 1 : View.Items.Num();
+	const int32 Places = FMath::Clamp(FMath::FloorToInt((C.Width() - Tuning.SlotsW - X0 + 8.f) / (ItemSide + 8.f)), 1, MaxItems);
+	const int32 Shown7 = View.Items.Num() > Places ? Places - 1 : View.Items.Num();
 	// Les plus rares d'abord (l'appelant trie) : ce sont eux qui décident de la façon de jouer
 	for (int32 I = 0; I < Shown7; ++I)
 	{

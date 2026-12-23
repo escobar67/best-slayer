@@ -51,6 +51,8 @@ public:
 	void SetOpen(bool bInOpen, bool bRift);
 	/** Le repère s'efface en FadeS puis se détruit. */
 	void Leave(float FadeS = 0.25f);
+	/** Retour du héros : seulement les éclats de la protection, sans le trait de lumière (sa mise en scène se voit en entier). */
+	void HideBeam() { bBeam = false; }
 	EBSMatchMark GetKind() const { return Kind; }
 
 	virtual void Tick(float DeltaSeconds) override;
@@ -90,6 +92,7 @@ private:
 	float Age = 0.f;
 	float Opening = 0.f;
 	bool bOpen = false;
+	bool bBeam = true;
 	float FadeLeft = -1.f;
 	float FadeTime = 0.25f;
 };

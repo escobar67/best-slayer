@@ -247,10 +247,11 @@ def module_usage(mat):
         optional_property(mat, key, True)
 
 
-def surface(name, body, textures=None, scalars=None, vectors=None, extra=None, two_sided=False, masked=False, uses_uv1=False):
+def surface(name, body, textures=None, scalars=None, vectors=None, extra=None, two_sided=False, masked=False, uses_uv1=False, sheen=None):
     """
     Matière opaque écrite en HLSL. `body` (après FRAME) doit définir col, tex_r, tilt, metal, spec, et mask_out si
-    masked. Trois nœuds partagent le même texte (couleur, normale, rugosité / métal / spéculaire).
+    masked. Trois nœuds partagent le même texte (couleur, normale, rugosité / métal / spéculaire). `sheen` = (code,
+    teinte, force) : un quatrième nœud, émissif, qui reçoit aussi SkyTint, Sheen et CamVec.
     """
     mat = fresh_material(name)
     mat.set_editor_property("tangent_space_normal", False)
@@ -295,6 +296,17 @@ def surface(name, body, textures=None, scalars=None, vectors=None, extra=None, t
     mel.connect_material_property(channel(mat, misc, "r", -150, 300), "", MP.MP_ROUGHNESS)
     mel.connect_material_property(channel(mat, misc, "g", -150, 380), "", MP.MP_METALLIC)
     mel.connect_material_property(channel(mat, misc, "b", -150, 460), "", MP.MP_SPECULAR)
+    if sheen:
+        tint = expr(mat, unreal.MaterialExpressionVectorParameter, -900, 1100)
+        tint.set_editor_property("parameter_name", "SkyTint")
+        tint.set_editor_property("default_value", color(sheen[1]))
+        force = expr(mat, unreal.MaterialExpressionScalarParameter, -900, 1300)
+        force.set_editor_property("parameter_name", "Sheen")
+        force.set_editor_property("default_value", float(sheen[2]))
+        view = expr(mat, unreal.MaterialExpressionCameraVectorWS, -900, 1400)
+        glow = custom(mat, name + "_reflet", code + sheen[0], inputs + [("SkyTint", tint, ""), ("Sheen", force, ""), ("CamVec", view, "")], F3, -400, 900)
+        if not mel.connect_material_property(glow, "", MP.MP_EMISSIVE_COLOR):
+            report["errors"].append(name + " : reflet non branché")
     if masked:
         cut = custom(mat, name + "_decoupe", code + "\nreturn float3(mask_out, mask_out, mask_out);", inputs, F3, -400, 600)
         mel.connect_material_property(channel(mat, cut, "r", -150, 600), "", MP.MP_OPACITY_MASK)
@@ -317,6 +329,14 @@ def soot_code(islands):
         lines.append("  float e = length(q) + 1.5 * (rd.fbm(p * 0.9 + 5.0) - 0.5); soot = max(soot, e < 0.55 ? lerp(1.0, 0.55, saturate(e / 0.55)) : 0.55 * saturate((1.0 - e) / 0.45)); }")
     lines.append("col = lerp(col, {}, soot * {:.3f});".format(f3(islands.get("soot_color", "#000000")), float(islands.get("soot_alpha", 0.55))))
     return "\n".join(lines) + "\n"
+
+
+# Flaques : seul le ciel doré s'y reflète, en rasant. Les lumières froides (contre-jour, projecteurs) y laisseraient une
+# traînée blanc-violet, couleur réservée à la Faille, et le soleil une tache dorée qui concurrence les récompenses.
+TRACK_SHEEN = """
+float graze = pow(1.0 - saturate(CamVec.z), 3.0);
+return SkyTint * Sheen * pud * graze * (0.65 + 0.5 * rd.fbm(p * 0.9 + 3.0));
+"""
 
 
 def body_track(paver_inner, paver_width, track):
@@ -401,7 +421,7 @@ col *= (1.0 - 0.38 * damp) * (1.0 - 0.45 * pud);
 tilt *= 1.0 - pud;
 tex_r = lerp(lerp(tex_r, tex_r * 0.6, damp), WetRough, pud);
 float metal = 0.0;
-float spec = lerp(SPEC_DRY, 0.06, pud);   // asphalte sec presque sans reflet : le contre-jour ne dore pas le centre
+float spec = SPEC_DRY * (1.0 - max(damp, pud));   // asphalte sec presque sans reflet : le contre-jour ne dore pas le centre
 """.replace("GAIN", "{:.4f}".format(float(track.get("albedo_gain", 1.0)))).replace("MATTE", "{:.4f}".format(float(track.get("matte", 0.0)))) \
         .replace("SPEC_DRY", "{:.4f}".format(float(track.get("specular", 0.3)))) \
         .replace("CRACKS", "{:.4f}".format(float(track.get("cracks", 0.45)))) \
@@ -874,7 +894,8 @@ def build_materials(arena, look, profile, render):
 
     make_instance("Piste", surface("M_Radome_Piste", body_track(float(pavers.get("inner", 30.0)), float(pavers.get("width", 0.0)), track) + soot_code(arena["islands"]), tex["asphalt"],
         {"Tile": 5.0, "WetAmount": puddles["amount"], "WetLevel": puddles["level"], "WetRough": puddles["rough"] + float(track.get("puddle_rough_offset", 0.0)),
-         "WetCenter": puddles["center"] * float(track.get("puddle_center_scale", 1.0)), "WetInner": puddles["inner"], "WetOuter": puddles["outer"]}))
+         "WetCenter": puddles["center"] * float(track.get("puddle_center_scale", 1.0)), "WetInner": puddles["inner"], "WetOuter": puddles["outer"]},
+        sheen=(TRACK_SHEEN, look.get("sky", {}).get("horizon", "#808080"), track.get("puddle_sky", 0.0))))
     make_instance("Toundra", surface("M_Radome_Toundra", BODY_TUNDRA, tex["tundra"],
         {"Tile": 7.0}, extra={"Depth": unreal.MaterialExpressionPixelDepth}))
     make_instance("Beton", surface("M_Radome_Beton", BODY_CONCRETE, tex["concrete"], {"Tile": 3.0}))

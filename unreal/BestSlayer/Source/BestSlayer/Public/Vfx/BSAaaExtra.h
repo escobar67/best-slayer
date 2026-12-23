@@ -72,8 +72,4 @@ namespace BSAaaRecipes
 	// --- Objets ---
 	/** Objet ramassé : colonne à la couleur de la rareté, braises et lumière (loot_items.json > pickup_fx). */
 	BESTSLAYER_API void ItemPickup(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color, float PillarM, float Seconds, int32 Embers, float LightEnergy, float LightRangeCm, float WidthCm);
-	/** Transformation gagnée : gerbe qui monte. */
-	BESTSLAYER_API void TransformBirth(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
-	/** Braises tenues autour du héros, une couleur par transformation (couche Glow). */
-	BESTSLAYER_API void TransformAura(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& Feet, const TArray<FLinearColor>& Colors, float TimeS, float EnergyRef);
 }

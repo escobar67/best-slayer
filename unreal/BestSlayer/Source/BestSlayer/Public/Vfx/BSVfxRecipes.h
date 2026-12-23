@@ -228,6 +228,8 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void ItemHeldRiposte(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, const FLinearColor& Color);
 
 	/** Temps fort d'une arrivée, d'une mort ou d'une relève (slam, embers, rift, echo, rise, fall, dust) ; bFull faux : allié, version allégée. */
+	/** Traînée du balancier et du laser de l'Astrarique : dalles brisées de part et d'autre de la ligne, braises violettes entre elles, jamais un trait continu. */
+	BESTSLAYER_API void AstralLine(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, float LengthCm, float Power);
 	BESTSLAYER_API void HeroStage(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Kind, const FVector& Feet, const FVector& Dir, const FLinearColor& Color, bool bFull);
 
 	/** Traîne qui suit le corps pendant un déplacement rapide (dash, bélier, comète). */

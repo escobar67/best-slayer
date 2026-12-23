@@ -22,6 +22,22 @@ struct FBSMenuPicked
 	bool bAugment = false;
 };
 
+/** Une stat mise en avant, écrite comme dans la fiche du héros. Sign : 1 aide le héros, −1 le gêne, 0 inchangée. */
+struct FBSMenuStat
+{
+	FString Label;
+	FString Value;
+	int32 Sign = 0;
+};
+
+/** Transformation gagnée ou mutateur de la partie : nom et effet. */
+struct FBSMenuNote
+{
+	FString Name;
+	FString Effect;
+	FBSMenuColor Color;
+};
+
 /** État de la partie au moment de la pause. Une valeur négative n'est pas connue du jeu : elle ne s'affiche pas. */
 struct FBSMenuRun
 {
@@ -32,9 +48,10 @@ struct FBSMenuRun
 	float Time = 0.f;
 	float Health = 0.f;
 	float MaxHealth = 0.f;
-	float DamageMult = 1.f;
-	float SpeedMult = 1.f;
-	float CooldownMult = 1.f;
+	/** Trois au plus ; vide : la vie prend tout le bandeau. */
+	TArray<FBSMenuStat> Headline;
+	TArray<FBSMenuNote> Forms;
+	TArray<FBSMenuNote> Mutators;
 	int32 Kills = -1;
 	int64 Gold = -1;
 	int64 Taken = -1;
@@ -61,20 +78,73 @@ namespace BSMenuRarity
 class BESTSLAYER_API FBSMenuPause : public FBSMenuScreen
 {
 public:
-	FBSMenuPause(const FBSMenuCatalog& InCatalog, const FBSMenuRun& InRun) : FBSMenuScreen(InCatalog.Texts), Catalog(InCatalog), Run(InRun) {}
+	FBSMenuPause(const FBSMenuCatalog& InCatalog, const FBSMenuRun& InRun);
 	bool ShowsCombos() const { return bCombos; }
+	/** Longue partie : tout passe en cases à parcourir, l'effet de la case choisie s'écrit en entier dessous. */
+	bool IsDense() const { return bDense; }
+	int32 ChosenTile() const { return Chosen; }
+	FString ChosenName() const { return Tiles.IsValidIndex(Chosen) ? Tiles[Chosen].Name : FString(); }
+	FString ChosenEffect() const { return Tiles.IsValidIndex(Chosen) ? Tiles[Chosen].Effect : FString(); }
 
 protected:
 	virtual void Rebuild() override;
 	virtual void OnAccept(const FBSMenuItem& Item) override;
 	virtual void OnBack() override;
 	virtual bool OnInput(EBSMenuInput In) override;
+	virtual void OnFocus(const FBSMenuItem& Item) override;
+	virtual void OnWheel(float Delta) override;
 	virtual void OnPaint(IBSMenuCanvas& C) const override;
 
 private:
 	const FBSMenuCatalog& Catalog;
 	FBSMenuRun Run;
 	bool bCombos = false;
+
+	/** Une case de la liste dense. */
+	struct FTile
+	{
+		FString Name;
+		FString Effect;
+		FString Emblem;
+		FString Kind;
+		FBSMenuColor Tint;
+		int32 Count = 1;
+		int32 Row = 0;
+		int32 Column = 0;
+	};
+	struct FHead
+	{
+		FString Title;
+		int32 Row = 0;
+	};
+	TArray<FTile> Tiles;
+	TArray<FHead> Heads;
+	bool bDense = false;
+	int32 Chosen = 0;
+	/** Première rangée visible de la liste dense. */
+	int32 TopRow = 0;
+	int32 RowTotal = 0;
+	/** Colonnes de la dernière mise en page : si elles changent, la case choisie revient à l'écran. */
+	int32 LaidWide = 0;
+	/** Les combos ont été ouverts depuis la liste : on y revient en les fermant. */
+	bool bFromList = false;
+	/** Dernière entrée du menu quittée pour la liste : « gauche » y revient. */
+	FString MenuFocus;
+
+	float SheetW() const { return FMath::Min(Width - 96.f - SheetX(), 1080.f); }
+	int32 Columns() const { return SheetW() < 900.f ? 2 : 3; }
+	void BuildTiles();
+	bool FitsOpen() const;
+	int32 TotalOf(bool bAugment) const;
+	FBSMenuRect TileRect(int32 Index) const;
+	bool TileVisible(int32 Index) const;
+	int32 TileOf(const FString& Id) const;
+	void Reveal(int32 Index);
+	void Choose(int32 Index);
+	void SetCombos(bool bOpen);
+	bool MoveInList(EBSMenuInput In);
+	void PaintNotes(IBSMenuCanvas& C, float X, float Y, float W) const;
+	void PaintDense(IBSMenuCanvas& C, float X, float W) const;
 	float SheetX() const { return FMath::Max(FMath::Max(Width * 0.4f, 690.f), Width - 96.f - 1080.f); }
 	void PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, float W) const;
 	void PaintCombos(IBSMenuCanvas& C, const FBSMenuHero& H, float X, float W) const;

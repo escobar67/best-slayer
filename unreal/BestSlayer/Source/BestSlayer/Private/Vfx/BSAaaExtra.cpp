@@ -595,18 +595,20 @@ void BSAaaRecipes::Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter
 	R.Body = Color;
 	R.Deep = BSVfxMath::Mix(Color, FLinearColor(0.f, 0.f, 0.f), 0.75f);
 	R.Dust = R.Deep;
-	const int32 Threads = FMath::Clamp(N(12.f), 8, 18);
+	// Tous tournent dans le même sens et montent : une énergie qui s'en va, jamais un gribouillis
+	Sim.Burst(Cfg.Bursts.Embers, Some(N(16.f), 1.f, 1.f, 1.1f, Tall * 0.6f), At, Up, Color);
+	const int32 Threads = FMath::Clamp(N(7.f), 5, 11);
 	for (int32 I = 0; I < Threads; ++I)
 	{
 		const float H = BSVfxMath::Hash(Serial + I, 93);
 		const FVector D = BSVfxMath::Yaw(FVector(1, 0, 0), 360.f * (static_cast<float>(I) + 0.7f * H) / static_cast<float>(Threads));
 		FBSVfxWisp W;
 		W.From = At + D * static_cast<double>(Tall * 0.3f) + Up * static_cast<double>(Tall * (1.7f * H - 0.95f));
-		W.To = At + BSVfxMath::Yaw(D, 110.f) * static_cast<double>(Tall * FMath::Lerp(0.3f, 0.8f, H)) + Up * static_cast<double>(Tall * FMath::Lerp(1.f, 1.9f, BSVfxMath::Hash(Serial + I, 94)));
-		W.Lift = D * static_cast<double>(Tall * 0.8f) + Up * static_cast<double>(Tall * 0.3f);
+		W.To = At + BSVfxMath::Yaw(D, 48.f) * static_cast<double>(Tall * FMath::Lerp(0.12f, 0.5f, H)) + Up * static_cast<double>(Tall * FMath::Lerp(1.f, 1.9f, BSVfxMath::Hash(Serial + I, 94)));
+		W.Lift = BSVfxMath::Yaw(D, 24.f) * static_cast<double>(Tall * 0.42f) + Up * static_cast<double>(Tall * 0.3f);
 		W.Life = FMath::Lerp(0.42f, 0.8f, H);
 		W.Tail = 0.62f;
-		W.RadiusCm = FMath::Lerp(4.f, 9.f, BSVfxMath::Hash(Serial + I, 95));
+		W.RadiusCm = FMath::Lerp(2.5f, 8.f, BSVfxMath::Hash(Serial + I, 95));
 		W.Energy = 1.5f;
 		W.DelayS = 0.08f * H;
 		W.bFree = true;
@@ -665,14 +667,30 @@ void BSAaaRecipes::StunStars(FBSVfxMesh& Glow, const FBSVfxSheet& Slam, const FB
 		const float Front = 0.6f - 0.4f * static_cast<float>(FVector::DotProduct((C - Above).GetSafeNormal(), View.Fwd));
 		const FLinearColor In = BSVfxMath::WithAlpha(BSVfxMath::Mix(Gold, FLinearColor(1.f, 1.f, 1.f), 0.4f), FMath::Clamp(Energy / EnergyRef * Front, 0.f, 1.f));
 		const FLinearColor Out = BSVfxMath::WithAlpha(Gold, In.A * 0.55f);
+		// Éclat à quatre branches fines, plus haut que large, et sa traînée le long de la ronde : une lueur, pas une étoile de dessin animé
+		const float Beat = 0.8f + 0.2f * FMath::Sin(TimeS * 9.f + 2.1f * static_cast<float>(I));
 		const auto Corner = [&](int32 K)
 		{
-			const float B = PI * static_cast<float>(K) / 5.f + PI * 0.5f + 0.35f * FMath::Sin(TimeS * 6.f + static_cast<float>(I));
-			return C + (View.Right * FMath::Cos(B) + View.Up * FMath::Sin(B)) * (K % 2 == 0 ? Size : Size * 0.46f);
+			const float B = PI * 0.25f * static_cast<float>(K);
+			const float Reach = K % 2 != 0 ? 0.13f : (K % 4 == 0 ? 0.62f : 1.25f) * Beat;
+			return C + (View.Right * FMath::Cos(B) + View.Up * FMath::Sin(B)) * (Size * Reach);
 		};
-		for (int32 K = 0; K < 10; ++K)
+		for (int32 K = 0; K < 8; ++K)
 		{
 			Glow.Tri(C, Corner(K), Corner(K + 1), In, Out, Out, Sharp, Sharp, Sharp);
+		}
+		constexpr int32 Steps = 7;
+		const auto Along = [&](int32 K)
+		{
+			const float B = A - 1.25f * static_cast<float>(K) / static_cast<float>(Steps);
+			return Above + FVector(FMath::Cos(B), FMath::Sin(B), FMath::Sin(B) * FMath::Tan(Tilt)) * Orbit;
+		};
+		for (int32 K = 0; K < Steps; ++K)
+		{
+			const float K0 = 1.f - static_cast<float>(K) / static_cast<float>(Steps), K1 = 1.f - static_cast<float>(K + 1) / static_cast<float>(Steps);
+			const FVector P0 = Along(K), P1 = Along(K + 1), W0 = View.Up * (Size * 0.1f * K0), W1 = View.Up * (Size * 0.1f * K1);
+			const FLinearColor T0 = BSVfxMath::WithAlpha(Gold, In.A * 0.7f * K0), T1 = BSVfxMath::WithAlpha(Gold, In.A * 0.7f * K1);
+			Glow.Quad(P0 - W0, P0 + W0, P1 + W1, P1 - W1, T0, T0, T1, T1, Sharp, Sharp, Sharp, Sharp);
 		}
 	}
 }
@@ -709,50 +727,21 @@ void BSAaaRecipes::ItemPickup(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVe
 	{
 		return;
 	}
-	// Colonne : trois jets serrés décalés, plus fins vers le haut ; elle ne cache pas le héros
-	for (int32 I = 0; I < 3; ++I)
+	// Colonne : un grand jet, deux moyens, puis quatre courts qui gardent le pied allumé jusqu'au bout ; elle ne cache pas le héros
+	for (int32 I = 0; I < 7; ++I)
 	{
-		const FVector D = BSVfxMath::Yaw(FVector(1, 0, 0), 120.f * static_cast<float>(I) + 20.f);
+		const FVector D = BSVfxMath::Yaw(FVector(1, 0, 0), 137.f * static_cast<float>(I) + 20.f);
 		FBSVfxSpear S;
 		S.From = Feet + D * (WidthCm * 0.9f) + Up * 5.0;
 		S.Dir = Up;
-		S.LengthCm = PillarM * 100.f * (1.f - 0.18f * static_cast<float>(I));
+		S.LengthCm = I < 3 ? PillarM * 100.f * (1.f - 0.18f * static_cast<float>(I)) : 90.f + 28.f * static_cast<float>(I % 3);
 		S.WidthCm = WidthCm * (I == 0 ? 0.55f : 0.35f);
-		S.Life = Seconds;
-		S.Sweep = 0.35f;
-		S.DelayS = 0.05f * static_cast<float>(I);
+		S.Life = I < 3 ? Seconds : Seconds * 0.55f;
+		S.Sweep = I < 3 ? 0.45f : 0.6f;
+		S.DelayS = I < 3 ? 0.05f * static_cast<float>(I) : Seconds * (0.12f * static_cast<float>(I) - 0.24f);
 		S.Energy = 1.7f;
 		S.Ramp.Core = BSVfxMath::Mix(Color, FLinearColor(1.f, 1.f, 1.f), 0.5f);
 		S.Ramp.Body = S.Ramp.Deep = Color;
 		Sim.Add(S);
-	}
-}
-
-void BSAaaRecipes::TransformBirth(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color)
-{
-	using namespace BSAaaExtraDetail;
-	Sim.Burst(Cfg.Bursts.Flare, Some(1, 1.f, 1.4f), Feet + Up * 110.0, Up, Color);
-	Sim.Burst(Cfg.Bursts.Embers, Some(16, 1.2f, 1.4f, 1.3f, 50.f), Feet + Up * 40.0, Up, Color);
-	Flash(Sim, Feet + Up * 120.0, Color, 3.f, 450.f, 0.5f);
-}
-
-void BSAaaRecipes::TransformAura(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& Feet, const TArray<FLinearColor>& Colors, float TimeS, float EnergyRef)
-{
-	const FVector2D Sharp(0.0, -1.0);
-	for (int32 C = 0; C < Colors.Num(); ++C)
-	{
-		for (int32 I = 0; I < 18; ++I)
-		{
-			const int32 Id = C * 100 + I;
-			const float Run = TimeS / 1.8f + BSVfxMath::Hash(Id, 1);
-			const int32 Turn = FMath::FloorToInt(Run);
-			const float T = Run - static_cast<float>(Turn);
-			const float R = (55.f + 10.f * static_cast<float>(C)) * FMath::Lerp(0.6f, 1.f, BSVfxMath::Hash(Id + Turn * 31, 2));
-			const FVector P = Feet + BSVfxMath::Yaw(FVector(1, 0, 0), 360.f * BSVfxMath::Hash(Id + Turn * 31, 3) + 50.f * T) * R + FVector(0, 0, 10.f + 150.f * T * FMath::Lerp(0.4f, 1.f, BSVfxMath::Hash(Id, 4)));
-			const float A = 1.8f / EnergyRef * FMath::Sin(T * PI) * (0.7f + 0.3f * FMath::Sin(TimeS * 21.f + static_cast<float>(I)));
-			const FLinearColor Tint = BSVfxMath::WithAlpha(Colors[C], FMath::Clamp(A, 0.f, 1.f)), Off = BSVfxMath::WithAlpha(Colors[C], 0.f);
-			const FVector Tall = FVector(0, 0, 7), Wide = View.Right * 2.4;
-			Glow.Quad(P - Tall, P + Wide, P + Tall, P - Wide, Off, Tint, Tint, Tint, Sharp, Sharp, Sharp, Sharp);
-		}
 	}
 }

@@ -12,6 +12,7 @@
 #include "BSVfxTestData.h"
 #include "Items/BSItemCueFx.h"
 #include "Presentation/BSArrivalFx.h"
+#include "Presentation/BSRemains.h"
 #include "Presentation/BSBossArrival.h"
 #include "Presentation/BSEndShot.h"
 #include "Presentation/BSForgeDoorModel.h"
@@ -285,7 +286,13 @@ int main(int Argc, char** Argv)
 	};
 	FBSFlatJson Bosses;
 	BSVfxTestData::Load(TEXT("bosses.json"), Bosses);
-	FBSVfxSheet RiftCfg, LeapCfg, DoorCfg;
+	FBSVfxSheet ToadCfg, ScrapCfg;
+	ToadCfg.Take(Bosses, TEXT("mere_crachat.model.shatter"), TEXT("ventre"));
+	ScrapCfg.Take(Bosses, TEXT("grand_recycleur.model.shatter"), TEXT("ferraille"));
+	FBSVfxSheet RiftCfg, LeapCfg, DoorCfg, RisenCfg;
+	FBSFlatJson Feel;
+	BSVfxTestData::Load(TEXT("feedback.json"), Feel);
+	RisenCfg.Take(Feel, TEXT("boss_arrival"), TEXT("sortie"));
 	RiftCfg.Take(Bosses, TEXT("astrarique.arrival"), TEXT("faille"));
 	LeapCfg.Take(Bosses, TEXT("mere_crachat.arrival"), TEXT("saut"));
 	DoorCfg.Take(Bosses, TEXT("contremaitre.arrival.door"), TEXT("porte"));
@@ -528,9 +535,9 @@ int main(int Argc, char** Argv)
 		{"fantassin_tempete", {.15f, .28f, .36f, .6f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			if (T < .3f) { FantassinStormGather(S, C, Z0, 8, T / .3f); }
 			else if (T < .317f) { FantassinStormRelease(S, C, FVector(0, 0, 50), Z0, 8); }
-			if (T >= .3f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + (T - .3f) * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .8f); } } }},
+			if (T >= .3f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + (T - .3f) * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .4f); } } }},
 		{"fantassin_moulinet_lame", {.04f, .1f, .16f, .24f}, [&](FBSVfxSim& S) { FantassinSpinThrow(S, C, FVector(0, 0, 90), F, 8, 500.f); }, [&](FBSVfxSim& S, float T) {
-			for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + T * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .8f); } }},
+			for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + T * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .4f); } }},
 		{"fantassin_tempete_fin", {.05f, .1f, .16f, .25f}, [&](FBSVfxSim& S) { FantassinStormCaught(S, C, FVector(0, 0, 110)); }, {}},
 		{"fantassin_tranche_moulinet", {.05f, .1f, .16f, .25f}, [&](FBSVfxSim& S) { FantassinMoulinet(S, C, Z0, 300.f); FantassinReturnSpin(S, C, FVector(0, 0, 115), F, 300.f); }, {}},
 		{"fantassin_tranche_prete", {.05f, .15f, .25f, .3f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { FantassinSwordLit(S, C, FVector(20, 45, 95), FVector(60, 60, 190), 1.f - T, T); }},
@@ -617,6 +624,19 @@ int main(int Argc, char** Argv)
 				BSArrivalFx::DrawRift(G, D, RiftCfg, R, Cam); }, true, FVector(-620, 90, 260), FVector(1500, 0, 620)},
 		{"arrivee_saut", {.24f, .4f, .8f, 1.4f}, [&](FBSVfxSim& S) { BSArrivalFx::LeapGust(S, C, LeapCfg, FVector(1000, 0, 0)); }, [&](FBSVfxSim& S, float T) {
 			if (T >= .18f && T < .196f) { BSArrivalFx::LeapImpact(S, C, LeapCfg, FVector(1000, 0, 0)); } }, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
+		{"mort_ventre", {.06f, .3f, .7f, 1.6f}, [&](FBSVfxSim& S) { BSRemains::Splash(S, C, ToadCfg, FVector(1100, 0, 180), FVector(1100, 0, 0), 12.f); }, {}, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
+		{"mort_cratere", {.06f, .3f, .7f, 1.6f}, [&](FBSVfxSim& S) { BSRemains::Crash(S, C, ScrapCfg, FVector(1100, 0, 0), 12.f); }, {}, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
+		{"mort_arrachement", {.05f, .15f, .35f, .7f}, [&](FBSVfxSim& S) { for (int32 I = 0; I < 4; ++I) { BSRemains::Tear(S, C, C.SignatureOf(TEXT("grand_recycleur")), FVector(900, I < 2 ? 150 : -150, 320 + 40 * (I % 2)), FVector(0, I < 2 ? 1 : -1, .7).GetSafeNormal()); } }, {}, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
+		{"mort_choc", {.05f, .15f, .35f, .7f}, [&](FBSVfxSim& S) { BSRemains::Thud(S, C, C.SignatureOf(TEXT("astrarique")), FVector(500, 100, 0), 320.f); BSRemains::Thud(S, C, C.SignatureOf(TEXT("grand_recycleur")), FVector(500, -250, 0), 160.f); }, {}},
+		{"mort_fumee", {.4f, 1.2f, 2.4f, 3.4f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			const int32 Beat = static_cast<int32>(T / .2f);
+			if (Beat != static_cast<int32>((T - 1.f / 60.f) / .2f)) { BSRemains::Puff(S, C, ScrapCfg, TEXT("smoke.2"), FVector(900, 0, 200), T / 9.f); if (T > 1.5f) { BSRemains::Veil(S, C, ScrapCfg, FVector(900, 0, 0), Beat); } } }, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
+		{"astral_ligne", {.05f, .12f, .4f, .8f}, [&](FBSVfxSim& S) { AstralLine(S, C, FVector(250, 200, 0), FVector(1, -.25, 0).GetSafeNormal(), 1400.f, 1.f); }, {}},
+		{"astral_laser", {.05f, .12f, .4f, .8f}, [&](FBSVfxSim& S) { AstralLine(S, C, FVector(900, 0, 0), FVector(-.3, 1, 0).GetSafeNormal(), 900.f, 1.5f); }, {}},
+		{"arrivee_terre", {.3f, 1.3f, 1.62f, 2.1f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			const int32 Beat = static_cast<int32>(T / .3f);
+			if (T < 1.5f && Beat != static_cast<int32>((T - 1.f / 60.f) / .3f)) { BSArrivalFx::GroundPulse(S, C, RisenCfg, FVector(1100, 0, 0), Beat, T / 1.5f); }
+			if (T >= 1.5f && T < 1.517f) { BSArrivalFx::GroundBreak(S, C, RisenCfg, FVector(1100, 0, 0)); } }, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
 		{"arrivee_porte", {.05f, 1.05f, 1.3f, 1.95f}, [&](FBSVfxSim& S) { DoorModel.Strike(.35f, 0, .8f, 4.f); BSArrivalFx::DoorStrike(S, C, DoorCfg, DoorAt, 0); }, [&](FBSVfxSim& S, float T) {
 			DoorModel.Step(1.f / 60.f);
 			if (T >= 1.f && T < 1.017f) { DoorModel.Burst(.7f); BSArrivalFx::DoorBurst(S, C, DoorCfg, DoorAt); }

@@ -463,7 +463,12 @@ void UBSRosterPresenter::TickProps()
 		const float Stature = Body->GetMesh() ? static_cast<float>(Body->GetMesh()->GetRelativeScale3D().X) : 1.f;
 		float Spread = 1.f;
 		float Drop = 0.f;
-		if (const UBSHeroEntranceComponent* Show = Body->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->GetWalls(Spread, Drop); }
+		FVector Carry = FVector::ZeroVector; // le corps quitte sa capsule pendant une séquence : les boucliers tenus le suivent
+		if (const UBSHeroEntranceComponent* Show = Body->FindComponentByClass<UBSHeroEntranceComponent>())
+		{
+			Show->GetWalls(Spread, Drop);
+			Carry = Show->GetBodyOffsetM() * 100.0;
+		}
 		const double Feet = Body->GetActorLocation().Z - Body->GetSimpleCollisionHalfHeight();
 		const FVector Ahead = Body->GetActorForwardVector().GetSafeNormal2D();
 		const FVector Right(-Ahead.Y, Ahead.X, 0.0);
@@ -486,6 +491,7 @@ void UBSRosterPresenter::TickProps()
 				Spin += Hand * 27.f * (1.f - Spread);
 				Roll = Hand * 77.f * Drop;
 			}
+			if (!bFlying) { At += Carry; }
 			PlaceProp(Side, At, FRotator(0.f, static_cast<float>(Body->GetActorRotation().Yaw) + Spin, Roll), Stature);
 		}
 		return;

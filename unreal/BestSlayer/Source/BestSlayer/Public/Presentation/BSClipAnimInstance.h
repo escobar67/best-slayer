@@ -28,6 +28,13 @@ struct FBSBoneSpin
 	float Angle = 0.f;
 };
 
+/** Chaîne posée par la physique (BSBossRemains) : os du poing au crochet, et leurs articulations plus le bout, dans le repère du maillage. */
+struct FBSBoneRope
+{
+	TArray<FName> Bones;
+	TArray<FVector> Points;
+};
+
 /** Côté évaluation (fils de travail) : copie de l'état du jeu à chaque image, pile de clips et leurs poids. */
 struct FBSClipAnimProxy : public FAnimInstanceProxy
 {
@@ -42,6 +49,7 @@ struct FBSClipAnimProxy : public FAnimInstanceProxy
 	float FlinchAngle = 0.f;
 	TArray<TPair<FName, float>> FlinchBones;
 	TArray<FBSBoneSpin> Spins;
+	FBSBoneRope Rope;
 	/** Os de bras → os d'en face, parents d'abord. */
 	TArray<TPair<FName, FName>> ArmPairs;
 
@@ -94,6 +102,10 @@ public:
 	void SetSpins(const TArray<FBSBoneSpin>& InSpins) { Spins = InSpins; }
 	const TArray<FBSBoneSpin>& GetSpins() const { return Spins; }
 
+	/** Chaîne couchée par la physique, à la place du clip ; vide : aucune. */
+	void SetRope(const FBSBoneRope& InRope) { Rope = InRope; }
+	const FBSBoneRope& GetRope() const { return Rope; }
+
 	/** État lu par le proxy (fil du jeu). */
 	const TArray<FBSClipPlayback>& GetClips() const { return Clips; }
 	const TArray<BSClipRules::FFadeLayer>& GetFades() const { return Fades; }
@@ -114,6 +126,7 @@ private:
 	FVector FlinchAxis = FVector::ZeroVector;
 	float FlinchAngle = 0.f;
 	TArray<FBSBoneSpin> Spins;
+	FBSBoneRope Rope;
 	TArray<TPair<FName, FName>> ArmPairs;
 
 	/** Lâche les Count clips les plus anciens. */

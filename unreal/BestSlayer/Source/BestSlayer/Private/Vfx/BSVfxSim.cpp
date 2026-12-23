@@ -1255,9 +1255,8 @@ void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Came
 	const FVector Center = B.Center + F * (bHeld ? 0.f : Go);
 	// Le front s'affine en grandissant ; une lame garde son corps
 	const float Slim = B.R1 > B.R0 * 1.5f ? FMath::Lerp(1.f, 0.6f, L) : 1.f;
-	// Un tour complet demande plus de facettes qu'un coup de face
-	constexpr int32 MaxN = 44;
-	const int32 N = B.HalfDeg > 90.f ? MaxN : 18;
+	constexpr int32 MaxN = 48;
+	const int32 N = FMath::Clamp(FMath::CeilToInt(B.HalfDeg / 3.5f), 16, MaxN); // un grand arc garde sa courbe
 	FVector P[MaxN + 1][4];
 	FLinearColor C[MaxN + 1][4];
 	for (int32 I = 0; I <= N; ++I)

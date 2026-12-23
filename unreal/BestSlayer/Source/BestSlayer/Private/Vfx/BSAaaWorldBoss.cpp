@@ -68,9 +68,7 @@ void ABSAaaWorld::Toad(const ABSCrapaud* Boss, EBSAaaToad Moment, const FVector&
 	}
 	case EBSAaaToad::HopLand:
 		Fx->Play(At, 1.f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::HopLand(Sim, Cfg, At, BodyCm); });
-		W->Air.Play(TEXT("boss"), At, BodyCm * 2.2f, W->DustUnder());
-		W->Sound(TEXT("crachat_atterrissage"), At);
-		break;
+		break; // disque, souffle d'air, secousse et son : ABSVfxWorld::BossImpact, appelé au même endroit
 	case EBSAaaToad::EggLaid:
 		Fx->Play(At, 0.5f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::AcidSplash(Sim, Cfg, At, 70.f, false); });
 		break;

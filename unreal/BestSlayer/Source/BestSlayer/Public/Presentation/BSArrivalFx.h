@@ -35,6 +35,9 @@ namespace BSArrivalFx
 	/** Impact du saut : dalles et poussière loin autour, bile, éclair, cratère. */
 	BESTSLAYER_API void LeapImpact(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& Ground);
 	/** Le sol tremble au pied de la Faille (K de 0 à 1). Side : travers de la Faille. */
+	/** Sortie de terre : le sol se soulève (K de 0 à 1), puis cède. */
+	BESTSLAYER_API void GroundPulse(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& Ground, int32 Index, float K);
+	BESTSLAYER_API void GroundBreak(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& Ground);
 	BESTSLAYER_API void RiftTremor(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& Foot, const FVector& Side, float K);
 	/** Le boss franchit la Faille : éclat et gerbe vers le héros. */
 	BESTSLAYER_API void RiftEmerge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Arrival, const FVector& Foot, const FVector& Toward);
