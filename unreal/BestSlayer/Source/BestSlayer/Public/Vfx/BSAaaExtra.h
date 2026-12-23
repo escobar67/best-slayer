@@ -33,6 +33,8 @@ namespace BSAaaRecipes
 	/** Chaîne de From à To (couche Solid) : maillons alternés, ventre SagCm au milieu. */
 	BESTSLAYER_API void Chain(FBSVfxMesh& Solid, const FVector& From, const FVector& To, float SagCm, float LinkCm);
 	/** Crochet à trois dents au bout de la chaîne, tourné vers Dir. */
+	/** Arête chaude le long de la chaîne lancée : elle se lit de loin sur un sol gris. Heat 0..1. */
+	BESTSLAYER_API void ChainHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& From, const FVector& To, float SagCm, float TimeS, float Heat, float EnergyRef);
 	BESTSLAYER_API void Hook(FBSVfxMesh& Solid, const FVector& At, const FVector& Dir, float SizeCm);
 	/** Masse du moulinet au bout de la chaîne. */
 	BESTSLAYER_API void Weight(FBSVfxMesh& Solid, const FVector& At, float SizeCm, float SpinDeg);
@@ -61,13 +63,20 @@ namespace BSAaaRecipes
 	/** Coup porté : entaille à la taille du coup, puis gerbe de limaille (métal), giclée sombre (chair) ou blocs et poussière (pierre). */
 	BESTSLAYER_API void Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, EWeight Weight, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial);
 	/** Mort : le corps se défait selon sa matière, son énergie remonte. SizeM : hauteur du corps. */
-	BESTSLAYER_API void Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, const FVector& At, float SizeM, const FLinearColor& Color, int32 Serial);
+	BESTSLAYER_API void Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, const FVector& At, float SizeM, const FLinearColor& Color, int32 Serial, const FVector& Push = FVector::ZeroVector);
 	/** Choc d'un ennemi projeté contre le décor (feedback.json > wall_slam). Normal sort du mur ; SpeedMS = vitesse du recul. */
 	BESTSLAYER_API void WallSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Slam, const FVector& Point, const FVector& Normal, float FloorZ, float SpeedMS);
 	/** Étoiles d'un ennemi sonné, en couronne penchée au-dessus de lui (couche Glow). */
 	BESTSLAYER_API void StunStars(FBSVfxMesh& Glow, const FBSVfxSheet& Slam, const FBSAaaView& View, const FVector& Above, float TimeS, float EnergyRef, float Energy);
 	/** Coup paré par le bouclier du Tank : étincelles franches et éclat froid, sans la gerbe d'un coup qui porte. */
 	BESTSLAYER_API void ShieldBlock(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& ToHero);
+
+	// --- Héros ---
+	/** Clé de feedback.json et couleur propre à chaque héros. */
+	BESTSLAYER_API FString HeroColorKey(const FString& HeroId);
+	BESTSLAYER_API FLinearColor HeroColor(const FBSFlatJson& Feedback, const FString& HeroId, const FLinearColor& Fallback);
+	/** Esquive au dernier moment : deux gerbes dorées en travers de la course, jamais un cercle au sol. */
+	BESTSLAYER_API void ReadDodge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Along);
 
 	// --- Objets ---
 	/** Objet ramassé : colonne à la couleur de la rareté, braises et lumière (loot_items.json > pickup_fx). */

@@ -43,6 +43,31 @@ BS_TEST(FBSCoreMenuSettingsTest, "BestSlayer.Core.Menus.Reglages")
 	BS_TRUE("axe vertical", Store.Get().bInvertY);
 	BS_NEAR("champ de vision gardé", Store.Get().Fov, 95.0, 1e-9);
 	BS_NEAR("vibrations gardées", Store.Get().Vibration, 0.3, 1e-9);
+	Screen.bAimCursor = false;
+	Screen.bHitstop = false;
+	Screen.NumberSize = 1.5f;
+	Store.Change(BSCoreMenuBridge::FromMenu(Screen, Store.Get()));
+	BS_TRUE("viseur et arrêt sur image", !Store.Get().bAimCursor && !Store.Get().bHitstop);
+	BS_NEAR("chiffres", Store.Get().NumberSize, 1.5, 1e-9);
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreMenuMasteryTest, "BestSlayer.Core.Menus.MaitriseDeFin")
+{
+	BS_FALSE("rien de compté, rien à montrer", BSCoreMenuBridge::ToMenu(FBSMetaReport()).bKnown);
+	FBSMetaReport Report;
+	Report.bValid = true;
+	Report.Pm.Gained = 70;
+	Report.Pm.bCapped = true;
+	Report.PmTotal = 680;
+	Report.Accomplished.push_back(FBSMetaObjective{"kills_100", "Vaincs 100 ennemis à l'épée", 20});
+	Report.Unlocked.push_back(FBSMetaUnlock{"breche", "hero", "Brèche"});
+	const FBSMenuMasteryReport Out = BSCoreMenuBridge::ToMenu(Report);
+	BS_TRUE("connu, plafonné", Out.bKnown && Out.bCapped);
+	BS_EQ("gagné", Out.Gained, 70);
+	BS_EQ("la barre part d'avant la partie", Out.PmBefore, 610);
+	BS_TRUE("objectif", Out.Done.Num() == 1 && Out.Done[0].Pm == 20 && Out.Done[0].Label == FString(TEXT("Vaincs 100 ennemis à l'épée")));
+	BS_TRUE("déblocage", Out.Unlocked.Num() == 1 && Out.Unlocked[0] == FString(TEXT("Brèche")));
 	BS_PASS;
 }
 
@@ -65,7 +90,11 @@ BS_TEST(FBSCoreMenuCommandsTest, "BestSlayer.Core.Menus.PageDesCommandes")
 {
 	FBSBindings Keys = BSSettingsModel::DefaultBindings();
 	TArray<BSCoreMenuBridge::FCommandLine> Page = BSCoreMenuBridge::Commands(Keys, FBSKeyLayout::Azerty());
-	BS_EQ("lignes", Page.Num(), 11);
+	BS_EQ("lignes", Page.Num(), 12);
+	BS_TRUE("étal", Page[10].Keys == FString(TEXT("1  2  3")) && Page[10].Pad == FString(TEXT("Croix ←  Croix ↑  Croix →")));
+	BS_TRUE("pause", Page[11].Keys == FString(TEXT("Échap, P")) && Page[11].Pad == FString(TEXT("Start")));
+	BS_TRUE("bouton de souris des cartes", Page[8].Keys == FString(TEXT("C, Souris 4")) && Page[8].Id == "open_offer");
+	BS_TRUE("dash à deux boutons", Page[6].Pad == FString(TEXT("RB, B")));
 	BS_TRUE("déplacement", Page[0].Keys == FString(TEXT("Z Q S D")) && Page[0].Pad == FString(TEXT("Stick gauche")));
 	BS_TRUE("caméra", Page[1].Keys == FString(TEXT("Souris")) && Page[1].Pad == FString(TEXT("Stick droit")));
 	BS_TRUE("attaque", Page[2].Keys == FString(TEXT("Clic gauche")) && Page[2].Pad == FString(TEXT("RT")));
@@ -74,6 +103,11 @@ BS_TEST(FBSCoreMenuCommandsTest, "BestSlayer.Core.Menus.PageDesCommandes")
 	Page = BSCoreMenuBridge::Commands(Keys, FBSKeyLayout());
 	BS_TRUE("suit les touches du joueur", Page[2].Keys == FString(TEXT("K")) && Page[0].Keys == FString(TEXT("W A S D")));
 	BS_TRUE("stick coupé en quatre", Page[0].Pad.Contains(FString(TEXT("Croix"))));
+	BSSettingsModel::Assign(Keys, "dash", "P");
+	BSSettingsModel::Assign(Keys, "skill", "Ampersand");
+	Page = BSCoreMenuBridge::Commands(Keys, FBSKeyLayout::Azerty());
+	BS_TRUE("P prise par le dash", Page[11].Keys == FString(TEXT("Échap")));
+	BS_TRUE("1 prise par la compétence", Page[10].Keys == FString(TEXT("Pavé 1  2  3")));
 	BS_PASS;
 }
 
@@ -147,7 +181,23 @@ BS_TEST(FBSCoreMenuSuspendTest, "BestSlayer.Core.Menus.Reprendre")
 	Data.Set("wave", 7);
 	BS_TRUE("suspendue", Store.SaveSuspend(Data));
 	BS_TRUE("héros et vague", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).Suspended == FString(TEXT("Fantassin  ·  vague 7")));
-	Disk.Files["suspend.json"] = "{ casse";
+	FBSSaveValue Hero = FBSSaveValue::Object();
+	Hero.Set("level", 12);
+	Data.Set("player", Hero);
+	Data.Set("map", "radome");
+	Store.SaveSuspend(Data);
+	const FBSMenuProfile Full = BSCoreMenuBridge::ToMenu(Store, &NameOfHero);
+	BS_TRUE("niveau et arène", Full.Suspended == FString(TEXT("Fantassin  ·  niveau 12  ·  vague 7")) && Full.SuspendedMap == FString(TEXT("radome")) && Full.CanResume());
+	FBSProfileConfig Later = SaveConfig();
+	Later.DataVersion += 1;
+	FBSProfileStore Updated(Disk, Later);
+	Updated.Load();
+	BS_FALSE("jeu mis à jour", BSCoreMenuBridge::ToMenu(Updated, &NameOfHero).CanResume());
+	std::string& Kept = Disk.Files["suspend.json"];
+	Kept.replace(Kept.find("radome"), 6, "radame"); // se lit encore, mais la somme de contrôle est fausse
+	BS_FALSE("fichier modifié", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).CanResume());
+	Kept = "{ casse";
+	BS_FALSE("ni proposé", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).CanResume());
 	BS_TRUE("fichier abîmé", BSCoreMenuBridge::ToMenu(Store, &NameOfHero).Suspended == FString(TEXT("Partie illisible")));
 	BS_PASS;
 }

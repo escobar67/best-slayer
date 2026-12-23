@@ -24,12 +24,16 @@ public:
 	/** Commence à écouter ; jamais nul, muet sans Slate (serveur, tests). */
 	static TSharedPtr<FBSHeroKeyWatch> Start();
 	static void Stop(TSharedPtr<FBSHeroKeyWatch>& Watch);
+	/** Le joueur tient la manette : dernier appareil touché, menus compris ; gardé d'une carte à l'autre. */
+	static bool IsOnPad();
 
 	virtual void Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor) override;
 	virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent) override;
 	virtual bool HandleKeyUpEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent) override;
 	virtual bool HandleMouseButtonDownEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent) override;
 	virtual bool HandleMouseButtonUpEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent) override;
+	virtual bool HandleMouseMoveEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent) override;
+	virtual bool HandleAnalogInputEvent(FSlateApplication& SlateApp, const FAnalogInputEvent& InAnalogInputEvent) override;
 
 private:
 	/** Bouton du héros d'une touche, 0 si elle ne le concerne pas (mêmes touches que BSMatchPlayerController). */

@@ -7,6 +7,8 @@
 #include "Progression/BSGameRng.h"
 #include "Waves/BSWaveFlow.h"
 
+struct FBSRunSave;
+
 /**
  * Une partie complète en logique pure : l'état (FBSMatchState), les vagues (FBSWaveFlow, dossier Waves/), les événements,
  * la Faille et le choix des boss, joués dans l'ordre du jeu Godot (match_server.gd, wave_manager.gd). Le moteur
@@ -114,6 +116,8 @@ public:
 	/** Contact d'un point d'intérêt ou d'un portail (event_poi.gd), et d'un coffre (breach_chest.gd), en mètres. */
 	static constexpr double PoiRadius = 2.2;
 	static constexpr double ChestRadius = 1.1;
+	/** Emplacement du joueur d'une partie solo. */
+	static constexpr int32 SoloSlot = 1;
 
 	FBSMatchRun() = default;
 	// Les directeurs gardent l'adresse des flux et de la partie
@@ -122,6 +126,20 @@ public:
 
 	/** Lance une partie ; faux (erreurs nommées) si une donnée manque : la partie ne démarre pas à moitié réglée. */
 	bool Begin(const FBSMatchFiles& Files, const FBSMatchChoice& InChoice, IBSMatchHost& InHost, TArray<FString>& OutErrors);
+	/**
+	 * Suspension possible (wave_manager.gd > can_suspend) : solo, entre deux vagues, aucun boss, héros debout. Un
+	 * événement ou une Faille en cours ne la bloque pas, mais n'est pas gardé.
+	 */
+	bool CanSuspend() const { return SuspendBar() == EBSSuspendBar::None; }
+	/** Ce qui l'empêche ; l'hôte y ajoute ce qu'il est seul à voir (héros à terre, cartes à l'écran). */
+	EBSSuspendBar SuspendBar() const;
+	/** Part de la partie : graine, réglages, flux, vagues, compteurs, pactes, Faille. */
+	void FillSave(FBSRunSave& Out) const;
+	/**
+	 * Reprise, juste après un Begin fait avec les mêmes réglages : pause qui suivait la vague, tirages suivants
+	 * identiques. Repose les pactes par l'hôte : le héros doit déjà avoir ses stats.
+	 */
+	void Resume(const FBSRunSave& Save);
 	bool IsStarted() const { return Host != nullptr; }
 	/** Mutateur Double Boss (`mutators.json > hooks`) : boss par combat, et part des PV de chacun. À poser après Begin. */
 	void SetBossRules(int32 Count, float HealthMult);

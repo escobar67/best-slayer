@@ -1,6 +1,7 @@
 #include "Core/BSInputBinder.h"
 
 #include "Core/BSSettingsSubsystem.h"
+#include "Core/BSStickSideModifier.h"
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/PlayerController.h"
@@ -56,17 +57,15 @@ FString UBSInputBinder::LabelOf(const UInputAction* Action, bool bGamepad) const
 {
 	const UBSSettingsSubsystem* Settings = UBSSettingsSubsystem::Get();
 	const FBSKeyLayout Layout = Settings != nullptr ? Settings->GetKnownLayout() : FBSKeyLayout();
+	std::vector<std::string> Mine;
 	if (Context != nullptr)
 	{
 		for (const FEnhancedActionKeyMapping& Line : Context->GetMappings())
 		{
-			if (Line.Action == Action && Line.Key.IsGamepadKey() == bGamepad)
-			{
-				return BSSettingsModel::LabelOf(Layout.ToPhysical(NameOf(Line.Key)), Layout);
-			}
+			if (Line.Action == Action) { Mine.push_back(NameOf(Line.Key)); }
 		}
 	}
-	return BSSettingsModel::LabelOf(std::string(), Layout);
+	return BSSettingsModel::LabelOf(Layout.ToPhysical(BSSettingsModel::BestKey(Mine, bGamepad ? EBSBindSlot::Gamepad : EBSBindSlot::Keyboard)), Layout);
 }
 
 void UBSInputBinder::Setup(APlayerController* InPlayer, UInputMappingContext* InContext, const TArray<FBSBoundAction>& InBound,
@@ -117,7 +116,6 @@ void UBSInputBinder::Rebuild()
 	{
 		Context->UnmapAllKeysFromAction(Entry.Action);
 	}
-	TSet<FKey> Taken;
 	for (const FBSMappedKey& Line : Lines)
 	{
 		const FKey Key(FName(*BSSaveJson::FromUtf8(Line.Key)));
@@ -125,12 +123,11 @@ void UBSInputBinder::Rebuild()
 		if (Action != nullptr && Key.IsValid())
 		{
 			Map(Action, Key, Line.Kind);
-			Taken.Add(Key);
 		}
 	}
 	for (int32 i = 0; i < Yielding.Num(); ++i)
 	{
-		if (!Taken.Contains(YieldingKeys[i]))
+		if (!BSSettingsModel::FreeKeys({NameOf(YieldingKeys[i])}, Lines).empty())
 		{
 			Context->MapKey(Yielding[i].Action, YieldingKeys[i]);
 		}
@@ -156,14 +153,24 @@ UInputAction* UBSInputBinder::Find(const FString& Id) const
 
 void UBSInputBinder::Map(UInputAction* Action, const FKey& Key, EBSMapKind Kind)
 {
-	FEnhancedActionKeyMapping& Line = Context->MapKey(Action, Key);
-	if (Kind == EBSMapKind::Stick)
+	std::string Stick;
+	EBSMapKind Side = EBSMapKind::Button;
+	// Un seul sens du stick sert à cet axe : lu sur le stick entier, il reste progressif, avec la même zone morte ronde
+	const bool bSide = Kind != EBSMapKind::Button && Kind != EBSMapKind::Stick && BSSettingsModel::StickSideOf(NameOf(Key), Stick, Side);
+	FEnhancedActionKeyMapping& Line = Context->MapKey(Action, bSide ? FKey(FName(*BSSaveJson::FromUtf8(Stick))) : Key);
+	if (Kind == EBSMapKind::Stick || bSide)
 	{
 		UInputModifierDeadZone* Dead = NewObject<UInputModifierDeadZone>(Context);
 		Dead->LowerThreshold = BSInputBinderDetail::StickDeadZone;
 		Dead->UpperThreshold = 1.f;
 		Dead->Type = EDeadZoneType::Radial;
 		Line.Modifiers.Add(Dead);
+		if (bSide)
+		{
+			UBSStickSideModifier* Only = NewObject<UBSStickSideModifier>(Context);
+			Only->Set(Side, Kind);
+			Line.Modifiers.Add(Only);
+		}
 		return;
 	}
 	if (Kind == EBSMapKind::Up || Kind == EBSMapKind::Down)

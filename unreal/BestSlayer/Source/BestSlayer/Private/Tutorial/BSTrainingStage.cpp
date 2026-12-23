@@ -4,6 +4,7 @@
 #include "BestSlayer.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -87,6 +88,7 @@ void ABSTrainingStage::ReadHero(IBSTrainingOverlay& View) const
 	View.Opacity = PC->GetSettings().HudOpacity;
 	View.Scale = PC->GetSettings().HudScale;
 	View.Aim = Aim;
+	View.Aim.bOn = Aim.bOn && UBSSettingsSubsystem::Current().bAimCursor;
 	View.Aim.Size *= View.Scale;
 	FBSTrainingHero& Out = View.Hero;
 	if (Out.Id.IsEmpty())

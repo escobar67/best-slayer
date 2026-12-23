@@ -1,9 +1,22 @@
 #include "Hero/Control/BSHeroKeyWatch.h"
 
 #include "Core/BSInputBinder.h"
+#include "Core/BSLastDevice.h"
 #include "Framework/Application/SlateApplication.h"
+#include "HAL/PlatformTime.h"
 #include "Hero/Control/BSHeroInput.h"
 #include "Input/Events.h"
+
+namespace BSHeroKeyWatchDetail
+{
+	FBSLastDevice& Device()
+	{
+		static FBSLastDevice Last;
+		return Last;
+	}
+}
+
+bool FBSHeroKeyWatch::IsOnPad() { return BSHeroKeyWatchDetail::Device().IsPad(); }
 
 TSharedPtr<FBSHeroKeyWatch> FBSHeroKeyWatch::Start()
 {
@@ -41,6 +54,7 @@ uint32 FBSHeroKeyWatch::ButtonOf(const FKey& Key)
 
 bool FBSHeroKeyWatch::HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent)
 {
+	BSHeroKeyWatchDetail::Device().NoteKey(UBSInputBinder::NameOf(InKeyEvent.GetKey()));
 	const uint32 Button = ButtonOf(InKeyEvent.GetKey());
 	if (Button != 0) { Gate.Down(InKeyEvent.GetKey().GetFName().ToString(), Button, InKeyEvent.IsRepeat()); }
 	return false;
@@ -54,6 +68,7 @@ bool FBSHeroKeyWatch::HandleKeyUpEvent(FSlateApplication& SlateApp, const FKeyEv
 
 bool FBSHeroKeyWatch::HandleMouseButtonDownEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent)
 {
+	BSHeroKeyWatchDetail::Device().NoteKey(UBSInputBinder::NameOf(MouseEvent.GetEffectingButton()));
 	const uint32 Button = ButtonOf(MouseEvent.GetEffectingButton());
 	if (Button != 0) { Gate.Down(MouseEvent.GetEffectingButton().GetFName().ToString(), Button, false); }
 	return false;
@@ -62,5 +77,18 @@ bool FBSHeroKeyWatch::HandleMouseButtonDownEvent(FSlateApplication& SlateApp, co
 bool FBSHeroKeyWatch::HandleMouseButtonUpEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent)
 {
 	Gate.Up(MouseEvent.GetEffectingButton().GetFName().ToString());
+	return false;
+}
+
+bool FBSHeroKeyWatch::HandleMouseMoveEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent)
+{
+	const FVector2D Moved(MouseEvent.GetCursorDelta());
+	BSHeroKeyWatchDetail::Device().NoteMouse(Moved.X, Moved.Y, FPlatformTime::Seconds());
+	return false;
+}
+
+bool FBSHeroKeyWatch::HandleAnalogInputEvent(FSlateApplication& SlateApp, const FAnalogInputEvent& InAnalogInputEvent)
+{
+	BSHeroKeyWatchDetail::Device().NoteAxis(UBSInputBinder::NameOf(InAnalogInputEvent.GetKey()), InAnalogInputEvent.GetAnalogValue());
 	return false;
 }

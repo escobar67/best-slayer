@@ -1,5 +1,6 @@
 #include "Progression/BSRunProgression.h"
 
+#include "Core/BSRunSave.h"
 #include "Progression/BSProgressionNum.h"
 
 namespace BSRunProgressionDetail
@@ -388,6 +389,52 @@ TArray<FBSStatDelta> FBSRunProgression::PreviewCard(int32 Slot, const FBSItemDef
 {
 	const FBSPlayerProgress* P = Player(Slot);
 	return P && P->Stats ? BSStatTools::Preview(*P->Stats, Data->Stats, Item) : TArray<FBSStatDelta>();
+}
+
+void FBSRunProgression::FillSave(int32 Slot, FBSRunSave& Out) const
+{
+	const FBSPlayerProgress* P = Player(Slot);
+	if (!P)
+	{
+		return;
+	}
+	Out.Hero = BSSaveJson::ToUtf8(P->HeroId);
+	Out.Player.Level = P->Level;
+	Out.Player.Xp = P->Xp;
+	Out.Player.PityMisses = P->PityMisses;
+	Out.Player.Items = P->Picked;
+	Out.Wallet = P->Wallet.Snapshot();
+	Out.RerollsUsed = Data->Offers.RerollsPerGame - Rerolls.Remaining(Slot, false);
+	Out.Mutators.clear();
+	for (const FBSMutatorDef& M : ActiveMutators.Active()) { Out.Mutators.push_back(BSSaveJson::ToUtf8(M.Id)); }
+	Out.LootRng = Rng.Snapshot();
+}
+
+bool FBSRunProgression::Resume(int32 Slot, const FBSRunSave& Save)
+{
+	FBSPlayerProgress* P = FindPlayer(Slot);
+	if (!bRunning || !P)
+	{
+		return false;
+	}
+	TArray<FString> Ids;
+	for (const std::string& Id : Save.Mutators) { Ids.Add(BSSaveJson::FromUtf8(Id)); }
+	SetMutators(Ids);
+	P->Level = FMath::Max(Save.Player.Level, 1);
+	P->Xp = FMath::Max(Save.Player.Xp, 0);
+	P->PityMisses = FMath::Max(Save.Player.PityMisses, 0);
+	for (int32 L = 2; L <= P->Level; ++L) { ApplyLevelBonus(*P, L); }
+	P->Wallet.Restore(Save.Wallet);
+	Rerolls.SetRemaining(Slot, Data->Offers.RerollsPerGame - Save.RerollsUsed);
+	// Take et non GiveItem : un maximum abaissé depuis ne retire rien au joueur
+	for (const FBSItemDef& Item : Save.Player.Items)
+	{
+		if (Item.IsValid()) { Take(*P, Item); }
+	}
+	Rng.Restore(Save.LootRng);
+	if (Events.XpChanged) { Events.XpChanged(Slot); }
+	if (Events.WalletChanged) { Events.WalletChanged(Slot); }
+	return true;
 }
 
 FBSGrantResult FBSRunProgression::Grant(int32 Slot, const TArray<FBSResourceAmount>& Gains)
