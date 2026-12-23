@@ -11,6 +11,8 @@
 
 DECLARE_DELEGATE_RetVal_TwoParams(FBSPvpDuelOutcome, FBSOnPvpDuel, int32 /*Victime*/, const FBSPvpDuelHit&);
 
+class ABSMatchMarker;
+
 /**
  * Ce qu'un héros du Débordement porte en plus de son kit : son emplacement, son équipe, et le chemin d'un coup de héros
  * adverse (portage de `pvp_hero_combat.gd`). Le directeur juge le coup (OnDuel) ; le kit de la victime le subit ensuite
@@ -36,6 +38,8 @@ public:
 
 	/** Règles du duel, posées par le directeur. */
 	FBSPvpCombatConfig Rules;
+	/** Éclats de la protection au retour : ils s'éteignent avec elle. */
+	TWeakObjectPtr<ABSMatchMarker> GuardMark;
 	/** Un pas de partie : protections, jauge, recharge du dash et soins de ce mode. */
 	void Watch(int32 InTick);
 
@@ -52,6 +56,9 @@ public:
 	void Fall();
 
 private:
+	/** Gerbe grise, à cadence bornée : le coup a touché, mais n'a rien pris. */
+	void ShowDenied(const FVector& FromCm);
+
 	/** Fraction de PV pas encore retirée : les kits comptent en entiers. */
 	float Residue = 0.f;
 	/** Dégâts bruts qui l'accompagnent : la garde de Brèche en remplit son rempart. */

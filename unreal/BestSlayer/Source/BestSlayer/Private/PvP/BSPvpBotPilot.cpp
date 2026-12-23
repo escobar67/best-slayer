@@ -80,7 +80,7 @@ float FBSPvpBotPilot::Roll(int32 Slot)
 	return static_cast<float>(X % 10000u) / 10000.f;
 }
 
-bool FBSPvpBotPilot::Dodge(const FBSPvpSensedHero& Me, const FBSPvpSensed& World, const FBSPvpBotConfig& Cfg, int32 Tps, FVector2D& OutDir)
+bool FBSPvpBotPilot::Dodge(const FBSPvpSensedHero& Me, const FBSPvpSensed& World, const FBSPvpBotConfig& Cfg, bool bFog, int32 Tps, FVector2D& OutDir)
 {
 	bool bThreat = World.bBoss && World.bBossStriking && BSPvpBotBrain::Distance(World.BossAt, Me.At) <= World.BossRadiusM + Cfg.DodgeRadius;
 	FVector2D From = World.BossAt;
@@ -95,7 +95,7 @@ bool FBSPvpBotPilot::Dodge(const FBSPvpSensedHero& Me, const FBSPvpSensed& World
 	// Un seul choix par coup, à son départ
 	if (bThreat && !bThreatened && DodgeIn <= 0 && Tick >= DodgeReadyTick)
 	{
-		const bool bWill = Roll(Me.Slot) < Cfg.DodgeChance;
+		const bool bWill = Roll(Me.Slot) < Cfg.DodgeChance * (bFog ? Cfg.FogDodge : 1.f);
 		DodgeReadyTick = Tick + Ticks(bWill ? Cfg.DodgeEveryS : Cfg.DodgeRetryS, Tps);
 		if (bWill)
 		{
@@ -179,10 +179,13 @@ FBSPvpBotFrame FBSPvpBotPilot::NextFrame(int32 Slot, const FBSPvpSensed& World, 
 		Yaw = BSDebordementRules::FacingWallYaw(Me->Team);
 	}
 
+	// Le brouillard aveugle le bot comme il aveugle un joueur : il hésite avant chaque coup et voit mal venir les autres
+	const bool bFog = World.bFog[BSPvpTeams::Index(Me->Team)] && BSDebordementRules::ZoneOf(Pos, Deb) == BSPvpBotPilotImpl::HomeZone(Me->Team);
+	const float Slow = bFog ? Cfg.FogSlow : 1.f;
 	if (bInReach)
 	{
 		const bool bWorth = Target.Kind == ETargetKind::Boss || Target.Kind == ETargetKind::Hero || MonstersNear >= Cfg.UltimateMinMonsters;
-		Frame.bAttack = Every(Cfg.AttackEveryS, Slot, Tps);
+		Frame.bAttack = Every(Cfg.AttackEveryS * Slow, Slot, Tps);
 		if (Target.Kind == ETargetKind::Hero)
 		{
 			// Une série, puis un souffle à tourner autour de lui : l'ouverture se lit et se punit
@@ -203,14 +206,14 @@ FBSPvpBotFrame FBSPvpBotPilot::NextFrame(int32 Slot, const FBSPvpSensed& World, 
 				}
 			}
 		}
-		Frame.bSkill = Dist <= Kit.SkillRangeM + Target.RadiusM && Every(Cfg.SkillEveryS, Slot, Tps);
+		Frame.bSkill = Dist <= Kit.SkillRangeM + Target.RadiusM && Every(Cfg.SkillEveryS * Slow, Slot, Tps);
 		Frame.bUltimate = bWorth && Every(Cfg.UltimateEveryS, Slot, Tps);
 	}
 	else if (bMoving && BSPvpBotBrain::Distance(Pos, Waypoint) >= Cfg.DashGap)
 	{
 		Frame.bDash = Every(Cfg.DashEveryS, Slot, Tps);
 	}
-	if (FVector2D Aside; Dodge(*Me, World, Cfg, Tps, Aside))
+	if (FVector2D Aside; Dodge(*Me, World, Cfg, bFog, Tps, Aside))
 	{
 		Dir = Aside;
 		Frame.bDash = true;

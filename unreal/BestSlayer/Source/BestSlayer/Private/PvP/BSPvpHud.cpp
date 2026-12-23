@@ -696,18 +696,18 @@ void FBSPvpHud::OnEvent(const FBSPvpEvent& E, const FBSPvpMatch& Match, const FB
 		const FString By = E.Id > 0 ? NameOf(Frame, E.Id) : FString();
 		if (E.Id == Slot && E.Slot != Slot)
 		{
-			Feed.Push(TEXT("ko_mine"), BSPvpText::Fill(TEXT("Vous mettez {who} à terre"), {{TEXT("who"), Who}}), FString(), EBSPvpTone::Ally);
+			Feed.Push(TEXT("ko_mine"), TrF(TEXT("pvp.msg.ko_mine"), {{TEXT("who"), Who}}), FString(), EBSPvpTone::Ally);
 			if (!Cfg.KoSound.IsEmpty()) { Sounds.Add(Cfg.KoSound); }
 		}
 		else if (E.Slot == Slot)
 		{
 			// Tué par un monstre : son propre K.O. est déjà écrit au centre
-			if (!By.IsEmpty()) { Feed.Push(TEXT("ko"), BSPvpText::Fill(TEXT("{by} vous met à terre"), {{TEXT("by"), By}}), FString(), EBSPvpTone::Enemy); }
+			if (!By.IsEmpty()) { Feed.Push(TEXT("ko"), TrF(TEXT("pvp.msg.ko_me"), {{TEXT("by"), By}}), FString(), EBSPvpTone::Enemy); }
 		}
 		else
 		{
-			Feed.Push(TEXT("ko"), By.IsEmpty() ? BSPvpText::Fill(TEXT("{who} est à terre"), {{TEXT("who"), Who}})
-				: BSPvpText::Fill(TEXT("{by} met {who} à terre"), {{TEXT("by"), By}, {TEXT("who"), Who}}), FString(), bMine ? EBSPvpTone::Enemy : EBSPvpTone::Ally);
+			Feed.Push(TEXT("ko"), By.IsEmpty() ? TrF(TEXT("pvp.msg.ko_alone"), {{TEXT("who"), Who}})
+				: TrF(TEXT("pvp.msg.ko_other"), {{TEXT("by"), By}, {TEXT("who"), Who}}), FString(), bMine ? EBSPvpTone::Enemy : EBSPvpTone::Ally);
 		}
 		break;
 	}

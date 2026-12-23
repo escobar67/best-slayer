@@ -1016,7 +1016,7 @@ void ABSPvpDirector::SinkBoss(float Dt)
 
 // --- Retours et fin -------------------------------------------------------------------------------------------------
 
-void ABSPvpDirector::ReturnHome(FBSPvpFighter& F, const FVector2D& At)
+void ABSPvpDirector::ReturnHome(FBSPvpFighter& F, const FVector2D& At, float GuardS)
 {
 	ACharacter* Body = F.Body.Get();
 	if (!Body || F.bDown)
@@ -1029,7 +1029,14 @@ void ABSPvpDirector::ReturnHome(FBSPvpFighter& F, const FVector2D& At)
 	Body->SetActorLocationAndRotation(Feet + FVector(0.f, 0.f, BSPvpDirectorImpl::HalfHeight(*Body) + 2.f), FRotator(0.f, Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 	if (AController* Hand = Body->GetController()) { Hand->SetControlRotation(FRotator(F.Rig.IsValid() ? F.Rig->GetStartPitchDeg() : 0.f, Yaw, 0.f)); }
 	if (UBSHeroViewComponent* Look = Body->FindComponentByClass<UBSHeroViewComponent>()) { Look->NotePlacedLook(); }
-	if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Return, Feet, 0.f, 1.f)) { Mark->AttachToActor(Body, FAttachmentTransformRules::KeepWorldTransform); }
+	if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Return, Feet, 0.f, FMath::Max(GuardS, 1.f)))
+	{
+		Mark->AttachToActor(Body, FAttachmentTransformRules::KeepWorldTransform);
+		// Le héros a sa propre séquence de retour : le trait commun la cacherait
+		const UBSHeroEntranceComponent* Show = Body->FindComponentByClass<UBSHeroEntranceComponent>();
+		if (Show && Show->GetShow().IsPlaying()) { Mark->HideBeam(); }
+		if (GuardS > 0.f && F.Badge.IsValid()) { F.Badge->GuardMark = Mark; }
+	}
 	UBSAudioSubsystem::Cue(this, TEXT("hero.arrival"), Feet, F.HeroId);
 }
 
@@ -1048,7 +1055,7 @@ void ABSPvpDirector::Revive(FBSPvpFighter& F)
 	if (F.Badge.IsValid()) { F.Badge->Forget(); }
 	if (FBSRunProgression* Run = Progress.IsValid() ? Progress->GetRun() : nullptr) { Run->SetAlive(F.Slot, true); }
 	Match->OnHeroRespawned(F.Slot);
-	ReturnHome(F, At); // regard, trait de lumière et son d'arrivée
+	ReturnHome(F, At, RespawnGuardS); // regard, trait de lumière et son d'arrivée
 	if (Match->CurseLeft(F.Team, TEXT("curse_heavy")) > 0.f) { Burden(F, true); }
 	if (UBSMatchFeed* Feed = F.Slot == LocalSlot ? UBSMatchFeed::Of(this) : nullptr) { Feed->NotifyHeroReturn(); }
 }

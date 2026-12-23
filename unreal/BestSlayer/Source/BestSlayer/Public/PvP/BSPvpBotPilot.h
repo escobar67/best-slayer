@@ -43,6 +43,8 @@ struct BESTSLAYER_API FBSPvpSensed
 	float BreachLeftS = 0.f;
 	/** Pression de chaque moitié (BSPvpTeams::Index). */
 	float Pressure[2] = {0.f, 0.f};
+	/** Brouillard sur chaque moitié. */
+	bool bFog[2] = {false, false};
 	/** Identifiant de chaque Fanal. */
 	int32 FanalId[2] = {-1, -1};
 	bool bBoss = false;
@@ -116,7 +118,7 @@ private:
 	/** Prochain nombre de la suite du bot, dans [0, 1[. */
 	float Roll(int32 Slot);
 	/** Esquive d'un coup annoncé : vrai à l'image où le dash part, OutDir = pas de côté. */
-	bool Dodge(const FBSPvpSensedHero& Me, const FBSPvpSensed& World, const FBSPvpBotConfig& Cfg, int32 Tps, FVector2D& OutDir);
+	bool Dodge(const FBSPvpSensedHero& Me, const FBSPvpSensed& World, const FBSPvpBotConfig& Cfg, bool bFog, int32 Tps, FVector2D& OutDir);
 
 	EBSPvpGoal Goal = EBSPvpGoal::Defend;
 	FTarget Target;

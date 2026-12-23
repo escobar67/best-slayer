@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/Menus/BSMenuCanvas.h"
+#include "UI/Menus/BSMenuTexts.h"
 
 /** Maillage de triangles, une couleur sRGB par sommet. */
 struct BESTSLAYER_API FBSPvpMesh
@@ -110,6 +111,8 @@ namespace BSPvpText
 	BESTSLAYER_API TArray<FString> Words(const FString& Text);
 	/** Ce qui précède le premier « : » (tout le texte s'il n'y en a pas). */
 	BESTSLAYER_API FString Head(const FString& Text);
+	/** Phrases propres à Unreal, absentes de fr.po, et trois fautes de fr.po ; une traduction déjà donnée est gardée. */
+	BESTSLAYER_API void Complete(FBSMenuTexts& Texts);
 }
 
 /** Palette du HUD PvP (`hud.json > pvp_hud`). */

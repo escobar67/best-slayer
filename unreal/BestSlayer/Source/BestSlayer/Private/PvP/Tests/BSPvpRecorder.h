@@ -17,7 +17,7 @@ namespace BSPvpRec
 {
 	inline const FBSMenuTexts& Texts()
 	{
-		static const FBSMenuTexts T = [] { FBSMenuTexts X; X.ParsePo(FString(BSMenuFixture::Po())); return X; }();
+		static const FBSMenuTexts T = [] { FBSMenuTexts X; X.ParsePo(FString(BSMenuFixture::Po())); BSPvpText::Complete(X); return X; }();
 		return T;
 	}
 

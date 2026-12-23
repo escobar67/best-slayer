@@ -126,6 +126,7 @@ BS_TEST(FBSPvpMatchSendsTest, "BestSlayer.PvP.PartieEnvois")
 	if (Fog.bOk)
 	{
 		BS_TRUE("brouillard sur le bleu", W.Match.CurseLeft(EBSPvpTeam::Bleu, TEXT("curse_fog")) > 5.f);
+		BS_TRUE("les bots le savent", W.Match.Sense(FVector2D::ZeroVector, 1.f).bFog[BSPvpTeams::Index(EBSPvpTeam::Bleu)]);
 		BS_NEAR("pas sur le rouge", W.Match.CurseLeft(EBSPvpTeam::Rouge, TEXT("curse_fog")), 0.0, 0.0);
 		W.Run(W.Match.CurseLeft(EBSPvpTeam::Bleu, TEXT("curse_fog")) + 0.1f);
 		BS_NEAR("levé", W.Match.CurseLeft(EBSPvpTeam::Bleu, TEXT("curse_fog")), 0.0, 0.0);
@@ -314,6 +315,7 @@ BS_TEST(FBSPvpPilotDuelTest, "BestSlayer.PvP.PiloteDuel")
 	const FBSPvpMatchSetup S = Setup();
 	const FBSDebordementLayout Arena = FBSDebordementLayout::Build(BSPvpTestData::Arena(), S.Debordement, 6);
 	// Le bot bleu face à un rouge entré chez lui, qui frappe une fois par seconde pendant 60 s
+	bool bFog = false;
 	const auto Duel = [&](bool bStrikes, int32& OutDashes, int32& OutPauses, int32& OutHits, double& OutSide)
 	{
 		FBSPvpBotPilot Pilot;
@@ -326,6 +328,7 @@ BS_TEST(FBSPvpPilotDuelTest, "BestSlayer.PvP.PiloteDuel")
 			World.bBreachOpen = true;
 			World.BreachLeftS = 30.f;
 			World.Pressure[BSPvpTeams::Index(EBSPvpTeam::Bleu)] = 1.f; // il reste défendre
+			World.bFog[BSPvpTeams::Index(EBSPvpTeam::Bleu)] = bFog;
 			FBSPvpSensedHero Me;
 			Me.Id = 102; Me.Slot = 2; Me.Team = EBSPvpTeam::Bleu; Me.At = FVector2D(20.0, 0.0); Me.bBot = true;
 			FBSPvpSensedHero Foe;
@@ -351,6 +354,12 @@ BS_TEST(FBSPvpPilotDuelTest, "BestSlayer.PvP.PiloteDuel")
 	BS_TRUE("il esquive parfois, jamais toujours", Dashes >= 6 && Dashes <= 22);
 	BS_TRUE("sur le côté", Side > 0.8);
 	BS_TRUE("il frappe par séries", Hits > 80 && Pauses >= 10);
+	int32 FogDashes = 0;
+	int32 FogHits = 0;
+	bFog = true;
+	Duel(true, FogDashes, Pauses, FogHits, Side);
+	BS_TRUE("dans le brouillard, il esquive et frappe moins", FogDashes < Dashes && FogHits * 4 < Hits * 3);
+	bFog = false;
 	int32 Again = 0;
 	Duel(true, Again, Pauses, Hits, Side);
 	BS_EQ("même suite à chaque partie", Again, Dashes);

@@ -1255,6 +1255,7 @@ FBSPvpSensed FBSPvpMatch::Sense(const FVector2D& BossAt, float BossRadiusM) cons
 	for (int32 I = 0; I < 2; ++I)
 	{
 		Out.Pressure[I] = Pressure(BSPvpTeams::At(I));
+		Out.bFog[I] = CurseLeft(BSPvpTeams::At(I), TEXT("curse_fog")) > 0.f;
 		Out.FanalId[I] = Fanals[I].FellAt < 0.f ? FanalIdBase + I : -1;
 	}
 	Out.bBoss = bBoss;

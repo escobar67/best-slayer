@@ -83,6 +83,9 @@ struct BESTSLAYER_API FBSPvpBotConfig
 	/** Un héros vient d'attaquer si son coup a moins de DodgeSeeS s ; le boss prépare le sien à partir de cette part. */
 	float DodgeSeeS = 0.12f;
 	float DodgeBossWindup = 0.6f;
+	/** Pris dans le brouillard : part des esquives gardée, et délai allongé entre ses coups et ses compétences. */
+	float FogDodge = 0.25f;
+	float FogSlow = 2.f;
 	/** Face à un héros : coups d'une série, puis souffle (s) pendant lequel il tourne autour de lui. */
 	int32 BurstMin = 3;
 	int32 BurstMax = 6;

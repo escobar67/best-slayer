@@ -6,6 +6,7 @@
 #include "GameFramework/Character.h"
 #include "Hero/Common/BSUltimateGauge.h"
 #include "Match/BSMatchHeroRig.h"
+#include "Match/BSMatchMarker.h"
 #include "PvP/BSPvpCombatRules.h"
 #include "PvP/BSPvpEffects.h"
 
@@ -51,7 +52,11 @@ void UBSPvpHeroTag::Watch(int32 InTick)
 	{
 		return;
 	}
-	if (Guard.Watch(State, Tick, Rules)) { Rig->DropProtection(); }
+	if (Guard.Watch(State, Tick, Rules))
+	{
+		Rig->DropProtection();
+		if (GuardMark.IsValid()) { GuardMark->Leave(); }
+	}
 	Rig->SetDuelRules(Rules.UltMonsterMult, Rules.DashCooldownFloorMult, Guard.HealShare(Tick, Rules));
 }
 
@@ -72,6 +77,18 @@ void UBSPvpHeroTag::Fall()
 {
 	UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(GetOwner());
 	if (FBSUltimateGauge* Gauge = Rig ? Rig->MutableGauge() : nullptr) { Gauge->SetCharge(Gauge->Charge * Rules.UltKeepOnDeath); }
+}
+
+void UBSPvpHeroTag::ShowDenied(const FVector& FromCm)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now - CappedAt < BSPvpHeroesImpl::CappedEveryS)
+	{
+		return;
+	}
+	CappedAt = Now;
+	const FVector At = GetOwner()->GetActorLocation();
+	if (ABSPvpEffects* Fx = ABSPvpEffects::Ensure(*GetWorld())) { Fx->PlayCapped(At + FVector(0.f, 0.f, 20.f), FromCm - At); }
 }
 
 int32 UBSPvpHeroTag::Take(const FBSHitPacket& Packet)
@@ -116,18 +133,12 @@ int32 UBSPvpHeroTag::Take(const FBSHitPacket& Packet)
 		// Son kit voit passer le coup pour l'esquive lue, seulement s'il l'ignore lui aussi
 		Blow.Damage = Hit.PveDamage;
 		if (State.bSoloInvulnerable) { Body->ReceiveEnemyHit(Blow); }
+		ShowDenied(Blow.From);
 		return 0;
 	}
 	const FBSPvpDuelOutcome Outcome = OnDuel.Execute(Slot, Hit);
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (Outcome.bCapped && Now - CappedAt >= BSPvpHeroesImpl::CappedEveryS)
-	{
-		CappedAt = Now;
-		if (ABSPvpEffects* Fx = ABSPvpEffects::Ensure(*GetWorld()))
-		{
-			Fx->PlayCapped(Hero->GetActorLocation() + FVector(0.f, 0.f, 20.f), Blow.From - Hero->GetActorLocation());
-		}
-	}
+	if (Outcome.bCapped) { ShowDenied(Blow.From); }
 	if (Outcome.Damage <= 0.f)
 	{
 		return 0;

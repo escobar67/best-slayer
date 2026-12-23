@@ -289,3 +289,6 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 - **V-33. Écran de fin : cadres et jauges aux couleurs des équipes.** L'or est gardé pour les meilleures valeurs et la victoire.
 - **V-34. Le partage du boss n'apparaît qu'au premier coup**, et le chrono comme les pourcentages ont des chiffres de hauteur égale.
 - **V-35. Bots moins mécaniques en duel.** Ils esquivent de côté environ 4 coups annoncés sur 10 (héros adverse ou boss), et frappent un héros par séries de 3 à 6 avant un souffle où ils tournent autour de lui. Contre les monstres, rien ne change. Écart volontaire avec Godot ; réglages dans `FBSPvpBotConfig`, clés `bots.duel` prévues.
+- **V-36. Le brouillard gêne aussi les bots.** Dans leur moitié embrumée, ils frappent deux fois moins souvent et n'esquivent presque plus. Dans Godot, cet envoi ne leur faisait rien : le joueur payait pour rien.
+- **V-37. Un coup annulé se voit.** Dash, ultime ou protection au retour : la même gerbe grise que le coup plafonné. Les éclats du retour durent exactement le temps de la protection.
+- **V-38. Trois phrases de `fr.po` sont corrigées à la lecture** (`BSPvpText::Complete`) : « Votre équipe » partout, « Envoi dans leur moitié : Meute ». Sans effet dès que le fichier sera repris (V-17).

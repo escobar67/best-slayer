@@ -471,7 +471,7 @@ void FBSPvpVitals::DrawQuit(IBSPvpCanvas& C) const
 	BSPvpDraw::Plate(C, R, 18.f, Cfg.Pal);
 	C.Text(R.X, R.Y + 24.f, Texts->Get(TEXT("pause.abandon_title")), EBSMenuFont::Title, 46.f, Cfg.Pal.Ink, EBSMenuAlign::Center, R.W);
 	C.Text(R.X, R.Y + 92.f, Texts->Get(TEXT("pause.abandon_warning")), Tech, 22.f, Cfg.Pal.Ink.WithA(0.85f), EBSMenuAlign::Center, R.W);
-	C.Text(R.X, R.Y + 124.f, TEXT("La partie continue pendant ce choix."), Tech, 20.f, Cfg.Pal.Ink.WithA(0.7f), EBSMenuAlign::Center, R.W);
+	C.Text(R.X, R.Y + 124.f, Texts->Get(TEXT("pvp.quit.running")), Tech, 20.f, Cfg.Pal.Ink.WithA(0.7f), EBSMenuAlign::Center, R.W);
 	for (int32 I = 0; I < 2; ++I)
 	{
 		const bool bChosen = (I == 1) == Frame.bQuitYes;
@@ -479,15 +479,17 @@ void FBSPvpVitals::DrawQuit(IBSPvpCanvas& C) const
 		BSPvpDraw::Plate(C, B, 10.f, Cfg.Pal, 1.f, bChosen ? &Cfg.Pal.Ink : nullptr);
 		C.Text(B.X, B.Y + 14.f, Texts->Get(I == 0 ? TEXT("pause.abandon_no") : TEXT("pause.abandon_yes")), Tech, 22.f, Cfg.Pal.Ink.WithA(bChosen ? 1.f : 0.65f), EBSMenuAlign::Center, B.W);
 	}
-	// Touches, dans le même ordre que les réponses ; la souris clique aussi
-	const FString Keys[2] = {Frame.bPad ? TEXT("B") : TEXT("ÉCHAP"), Frame.bPad ? TEXT("A") : TEXT("ENTRÉE")};
-	const FString Words[2] = {TEXT("continuer"), TEXT("valider")};
+	// Touches au milieu, sous les deux réponses : « valider » vaut pour celle qui est entourée
+	const FString Keys[2] = {Frame.bPad ? TEXT("A") : TEXT("ENTRÉE"), Frame.bPad ? TEXT("B") : TEXT("ÉCHAP")};
+	const FString Words[2] = {Texts->Get(TEXT("pvp.quit.accept")), Texts->Get(TEXT("pvp.quit.stay"))};
+	float Widths[2];
+	for (int32 I = 0; I < 2; ++I) { Widths[I] = BSPvpDraw::KeycapWidth(C, Keys[I], 18.f) + 10.f + C.TextWidth(Words[I], Tech, 18.f); }
+	const float KeyY = QuitButton(W, 0).Bottom() + 24.f;
+	float X = (W - Widths[0] - 36.f - Widths[1]) * 0.5f;
 	for (int32 I = 0; I < 2; ++I)
 	{
-		const FBSMenuRect B = QuitButton(W, I);
-		const float Kw = BSPvpDraw::KeycapWidth(C, Keys[I], 18.f);
-		const float X = B.X + (B.W - Kw - 10.f - C.TextWidth(Words[I], Tech, 18.f)) * 0.5f;
-		BSPvpDraw::Keycap(C, X, B.Bottom() + 24.f, Keys[I], 18.f, Cfg.Pal);
-		C.Text(X + Kw + 10.f, B.Bottom() + 26.f, Words[I], Tech, 18.f, Cfg.Pal.Ink.WithA(0.7f));
+		BSPvpDraw::Keycap(C, X, KeyY, Keys[I], 18.f, Cfg.Pal);
+		C.Text(X + BSPvpDraw::KeycapWidth(C, Keys[I], 18.f) + 10.f, KeyY + 2.f, Words[I], Tech, 18.f, Cfg.Pal.Ink.WithA(0.7f));
+		X += Widths[I] + 36.f;
 	}
 }

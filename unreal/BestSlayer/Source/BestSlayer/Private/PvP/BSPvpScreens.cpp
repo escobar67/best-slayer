@@ -117,6 +117,7 @@ TSharedRef<FBSPvpScreenData> FBSPvpScreenData::Read()
 	FBSMenuFiles Files;
 	BSMenuDataLoader::LoadFiles(Files, Errors);
 	BSMenuCatalog::Build(Files, BSMenuCatalog::FullGame(TArray<FString>()), D->Catalog, Errors);
+	BSPvpText::Complete(D->Catalog.Texts);
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Écrans du PvP : %s"), *Error); }
 	return D;
 }
@@ -447,7 +448,15 @@ bool UBSPvpHudWidget::IsClearTo(const FVector& World, const AActor* Skip) const
 	Without.AddIgnoredActor(Skip);
 	Without.AddIgnoredActor(PC->GetPawn());
 	FHitResult Hit;
-	return !GetWorld()->LineTraceSingleByObjectType(Hit, Camera->GetCameraLocation(), World, FCollisionObjectQueryParams(ECC_WorldStatic), Without);
+	if (GetWorld()->LineTraceSingleByObjectType(Hit, Camera->GetCameraLocation(), World, FCollisionObjectQueryParams(ECC_WorldStatic), Without))
+	{
+		return false;
+	}
+	for (TActorIterator<ABSPvpFanal> It(GetWorld()); It; ++It)
+	{
+		if (It->ActorLineTraceSingle(Hit, Camera->GetCameraLocation(), World, ECC_WorldDynamic, Without)) { return false; }
+	}
+	return true;
 }
 
 bool UBSPvpHudWidget::IsFoeAimed(const UBSMatchHeroRig& Rig) const
@@ -469,13 +478,13 @@ bool UBSPvpHudWidget::IsFoeAimed(const UBSMatchHeroRig& Rig) const
 	const FVector End = From + Camera->GetCameraRotation().Vector() * Data->Vitals.Aim.TargetRangeM * 100.f;
 	const bool bHit = GetWorld()->LineTraceSingleByObjectType(Hit, From, End, Solid, Without);
 	const float ReachCm = (Rig.GetReachM() + BSPvpScreensImpl::AimMarginM) * 100.f;
-	// Le Fanal adverse, Brèches ouvertes : ses murs ne sont ni du décor fixe ni un corps
+	// Les murs d'un Fanal ne sont ni du décor fixe ni un corps : ils cachent ce qui est derrière, et seul l'adverse se vise
 	for (TActorIterator<ABSPvpFanal> It(GetWorld()); It; ++It)
 	{
 		FHitResult Wall;
-		if (It->CanReceiveHitFrom(*Hero) && It->ActorLineTraceSingle(Wall, From, End, ECC_WorldDynamic, Without) && (!bHit || Wall.Distance < Hit.Distance))
+		if (It->ActorLineTraceSingle(Wall, From, End, ECC_WorldDynamic, Without) && (!bHit || Wall.Distance < Hit.Distance))
 		{
-			return FVector::Dist(Hero->GetActorLocation(), Wall.ImpactPoint) <= ReachCm;
+			return It->CanReceiveHitFrom(*Hero) && FVector::Dist(Hero->GetActorLocation(), Wall.ImpactPoint) <= ReachCm;
 		}
 	}
 	if (!bHit)

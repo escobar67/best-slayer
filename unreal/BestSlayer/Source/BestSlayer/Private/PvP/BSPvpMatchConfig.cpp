@@ -175,6 +175,8 @@ FBSPvpMatchConfig BSPvpMatchConfig::Load(const IBSPvpNumbers& Pvp, const IBSPvpN
 	B.F(TEXT("duel.dodge_radius"), T.DodgeRadius);
 	B.F(TEXT("duel.dodge_see_s"), T.DodgeSeeS);
 	B.F(TEXT("duel.dodge_boss_windup"), T.DodgeBossWindup);
+	B.F(TEXT("duel.fog_dodge"), T.FogDodge);
+	B.F(TEXT("duel.fog_slow"), T.FogSlow);
 	B.I(TEXT("duel.burst_min"), T.BurstMin);
 	B.I(TEXT("duel.burst_max"), T.BurstMax);
 	B.F(TEXT("duel.breathe_min_s"), T.BreatheMinS);

@@ -128,7 +128,8 @@ private:
 	void Burden(FBSPvpFighter& F, bool bOn);
 	void SpawnBoss(const FBSPvpEvent& E);
 	void SinkBoss(float Dt);
-	void ReturnHome(FBSPvpFighter& F, const FVector2D& At);
+	/** GuardS : protection de la nouvelle vie, que les éclats autour de lui montrent (0 : simple retour chez lui). */
+	void ReturnHome(FBSPvpFighter& F, const FVector2D& At, float GuardS = 0.f);
 	void Revive(FBSPvpFighter& F);
 	void Finish(const FBSPvpEvent& E);
 	void Publish();

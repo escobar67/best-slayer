@@ -340,6 +340,31 @@ FString BSPvpText::Head(const FString& Text)
 	return Text.Mid(0, N);
 }
 
+void BSPvpText::Complete(FBSMenuTexts& Texts)
+{
+	const TCHAR* const Added[][2] = {
+		{TEXT("pvp.msg.ko_mine"), TEXT("Vous mettez {who} à terre")},
+		{TEXT("pvp.msg.ko_me"), TEXT("{by} vous met à terre")},
+		{TEXT("pvp.msg.ko_other"), TEXT("{by} met {who} à terre")},
+		{TEXT("pvp.msg.ko_alone"), TEXT("{who} est à terre")},
+		{TEXT("pvp.quit.running"), TEXT("La partie continue pendant ce choix.")},
+		{TEXT("pvp.quit.stay"), TEXT("continuer")},
+		{TEXT("pvp.quit.accept"), TEXT("valider")}};
+	for (const TCHAR* const* Line : Added)
+	{
+		if (!Texts.Has(Line[0])) { Texts.Put(Line[0], Line[1]); }
+	}
+	// Accord et vouvoiement : seulement si la faute est encore là (DECISIONS V-17)
+	const TCHAR* const Fixed[][3] = {
+		{TEXT("pvp.lobby.team_mine"), TEXT("Ton équipe"), TEXT("Votre équipe")},
+		{TEXT("pvp.msg.send_out"), TEXT("{send} envoyé dans leur moitié"), TEXT("Envoi dans leur moitié : {send}")},
+		{TEXT("pvp.msg.champion_out"), TEXT("{send} ({affix}) envoyé dans leur moitié"), TEXT("Envoi dans leur moitié : {send} ({affix})")}};
+	for (const TCHAR* const* Line : Fixed)
+	{
+		if (Texts.Get(Line[0]) == Line[1]) { Texts.Put(Line[0], Line[2]); }
+	}
+}
+
 FString BSPvpText::Fill(const FString& Template, const TArray<FBSPvpArg>& Args)
 {
 	FString Out;
