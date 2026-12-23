@@ -110,10 +110,12 @@ def glb_mesh_nodes(path):
 
 # Repères avant / arrière (os du squelette) : (arrière, avant). L'avant doit être en +Z glTF.
 # Humanoïdes : orteil devant la cheville ; Mère-Crachat, Tireur : pattes avant ; corps sans jambes utiles : Grand
-# Recycleur (aimant devant le buste), Astrarique (lune avant / lune arrière), Tank (pagne devant le torse). Le Pétard,
+# Recycleur (aimant devant le buste), Astrarique (lune avant / lune arrière), Tank (pagne devant le torse), Soigneur (pans de robe), Volant et Fissureur
+# (tête devant la queue). Le Pétard,
 # rond et symétrique, n'a pas de repère.
 FORWARD_MARKS = [(r"leftfoot$", r"lefttoe(base|_end)?$"), (r"^foot_b_l$", r"^foot_f_l$"), (r"^leg_bl$", r"^leg_fl$"),
-                 (r"^chest$", r"^magnet$"), (r"^moon_b$", r"^moon_f$"), (r"^torso$", r"^rag$")]
+                 (r"^chest$", r"^magnet$"), (r"^moon_b$", r"^moon_f$"), (r"^torso$", r"^rag$"),
+                 (r"^robe_back$", r"^robe_front$"), (r"^tail(_1)?$", r"^head$")]
 
 
 def _node_matrix(node):
