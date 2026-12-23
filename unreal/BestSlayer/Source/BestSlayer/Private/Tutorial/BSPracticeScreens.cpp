@@ -32,29 +32,32 @@ void FBSPracticeOverlay::Paint(IBSMenuCanvas& C) const
 	}
 	const FBSMenuLayer Seen(C, Opacity);
 	BSTrainingDraw::Crosshair(C, Aim, Hero.Spread);
-	BSTrainingDraw::Vitals(C, Hero, Env.bPad, bShield, Room);
+	const float Zoom = FMath::Clamp(Scale, 0.8f, 1.3f);
+	FBSTrainingScaled Low(C, Zoom, true);
+	BSTrainingDraw::Vitals(Low, Hero, Env.bPad, bShield, Room / Zoom);
 	if (!Boss.IsEmpty() && Danger.BarAlpha() > 0.01f)
 	{
-		const FBSMenuLayer BarIn(C, Danger.BarAlpha());
-		const float W = FMath::Min(780.f, Room - 120.f);
-		const float X = (Room - W) * 0.5f;
-		C.Gradient({X - 60.f, 26.f, W + 120.f, 84.f}, true, {{0.f, InkGround.WithA(0.f)}, {0.15f, InkGround.WithA(0.62f)}, {0.85f, InkGround.WithA(0.62f)}, {1.f, InkGround.WithA(0.f)}});
-		C.TextFit(X, 66.f, W - 130.f, Boss, BSMenuDraw::Title(34.f), 24.f);
-		C.Text(X + W, 66.f, FString(TEXT("Phase ")) + FString::FromInt(BossPhase), BSMenuDraw::Strong(20.f, Soft).Aligned(EBSMenuAlign::Right));
+		FBSTrainingScaled High(C, Zoom, false);
+		const FBSMenuLayer BarIn(High, Danger.BarAlpha());
+		const float W = FMath::Min(780.f, Room / Zoom - 120.f);
+		const float X = (Room / Zoom - W) * 0.5f;
+		High.Gradient({X - 60.f, 26.f, W + 120.f, 84.f}, true, {{0.f, InkGround.WithA(0.f)}, {0.15f, InkGround.WithA(0.62f)}, {0.85f, InkGround.WithA(0.62f)}, {1.f, InkGround.WithA(0.f)}});
+		High.TextFit(X, 66.f, W - 130.f, Boss, BSMenuDraw::Title(34.f), 24.f);
+		High.Text(X + W, 66.f, FString(TEXT("Phase ")) + FString::FromInt(BossPhase), BSMenuDraw::Strong(20.f, Soft).Aligned(EBSMenuAlign::Right));
 		const FBSMenuRect Bar{X, 80.f, W, 14.f};
-		C.Box(Bar, FBSMenuColor{0.f, 0.f, 0.f, 0.6f});
-		C.Box({Bar.X, Bar.Y, W * FMath::Clamp(BossTrail, 0.f, 1.f), Bar.H}, FBSMenuColor{1.f, 0.82f, 0.62f, 0.75f});
-		C.Gradient({Bar.X, Bar.Y, W * FMath::Clamp(BossRatio, 0.f, 1.f), Bar.H}, true, {{0.f, Red.WithA(0.7f)}, {1.f, Red}});
-		C.Frame(Bar, 1.f, Steel.WithA(0.3f));
+		High.Box(Bar, FBSMenuColor{0.f, 0.f, 0.f, 0.6f});
+		High.Box({Bar.X, Bar.Y, W * FMath::Clamp(BossTrail, 0.f, 1.f), Bar.H}, FBSMenuColor{1.f, 0.82f, 0.62f, 0.75f});
+		High.Gradient({Bar.X, Bar.Y, W * FMath::Clamp(BossRatio, 0.f, 1.f), Bar.H}, true, {{0.f, Red.WithA(0.7f)}, {1.f, Red}});
+		High.Frame(Bar, 1.f, Steel.WithA(0.3f));
 	}
 	if (!bPanel)
 	{
 		const FString KeyName(Env.bPad ? TEXT("Vue") : TEXT("F1"));
-		const float KeyW = BSMenuDraw::KeyWidth(C, KeyName);
-		BSMenuDraw::Key(C, 48.f, 1032.f, KeyName);
-		C.Text(48.f + KeyW + 12.f, 1032.f, FString(TEXT("Boss et réglages")), BSMenuDraw::Body(20.f));
-		C.Text(48.f, 988.f, BSMenuFormat::GroupDigits(Dps), BSMenuDraw::Number(34.f, Dps > 0 ? Ink : Dim));
-		C.Text(48.f + C.TextWidth(BSMenuFormat::GroupDigits(Dps), BSMenuDraw::Number(34.f)) + 10.f, 988.f, Catalog.T(TEXT("practice.sheet.dps")), BSMenuDraw::Body(19.f, Dim));
+		const float KeyW = BSMenuDraw::KeyWidth(Low, KeyName);
+		BSMenuDraw::Key(Low, 48.f, 1032.f, KeyName);
+		Low.Text(48.f + KeyW + 12.f, 1032.f, FString(TEXT("Boss et réglages")), BSMenuDraw::Body(20.f));
+		Low.Text(48.f, 988.f, BSMenuFormat::GroupDigits(Dps), BSMenuDraw::Number(34.f, Dps > 0 ? Ink : Dim));
+		Low.Text(48.f + Low.TextWidth(BSMenuFormat::GroupDigits(Dps), BSMenuDraw::Number(34.f)) + 10.f, 988.f, Catalog.T(TEXT("practice.sheet.dps")), BSMenuDraw::Body(19.f, Dim));
 	}
 	if (bDown)
 	{

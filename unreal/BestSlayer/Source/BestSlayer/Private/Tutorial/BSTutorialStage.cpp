@@ -2,6 +2,7 @@
 
 #include "Arena/BSArenaLayout.h"
 #include "BestSlayer.h"
+#include "Combat/BSHeroCombatComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/DecalComponent.h"
@@ -55,8 +56,7 @@ namespace BSTutorialStageDetail
 	constexpr float CardBackS = 1.6f;
 
 	static FLinearColor Srgb(int32 R, int32 G, int32 B) { return FLinearColor(FColor(static_cast<uint8>(R), static_cast<uint8>(G), static_cast<uint8>(B))); }
-	/** Rouge du corps à corps (E0331F) : même teinte que les annonces du Faucheur. */
-	static FLinearColor MeleeRed() { return Srgb(224, 51, 31); }
+	static FLinearColor Srgb(const FBSMenuColor& C) { return Srgb(FMath::RoundToInt(C.R * 255.f), FMath::RoundToInt(C.G * 255.f), FMath::RoundToInt(C.B * 255.f)); }
 	static FLinearColor RewardGold() { return Srgb(255, 201, 92); }
 	static FLinearColor EmberOrange() { return Srgb(255, 122, 40); }
 }
@@ -154,7 +154,7 @@ bool ABSTutorialStage::Begin(ABSTrainingController& InPlayer)
 		ZoneInk = UMaterialInstanceDynamic::Create(Ink, Zone);
 		ZoneInk->SetScalarParameterValue(TEXT("Seed"), 0.37f);
 		ZoneInk->SetScalarParameterValue(TEXT("Shape"), 0.f);
-		ZoneInk->SetVectorParameterValue(TEXT("Color"), BSTutorialStageDetail::MeleeRed());
+		ZoneInk->SetVectorParameterValue(TEXT("Color"), BSTutorialStageDetail::Srgb(ZoneTint));
 		Zone->SetDecalMaterial(ZoneInk);
 	}
 	const float RadiusCm = Config.ZoneRadius * 100.f;
@@ -164,6 +164,7 @@ bool ABSTutorialStage::Begin(ABSTrainingController& InPlayer)
 	BSTrainingHeroes::SetShield(InPlayer.GetPawn(), true);
 	Overlay = MakeShared<FBSTutorialOverlay>(Catalog, Config, Model);
 	ReadHero(*Overlay);
+	OnSettings();
 	InPlayer.SetOverlay(Overlay);
 	BindCombos();
 	PlayCue(TEXT("hero.arrival"));
@@ -332,12 +333,33 @@ void ABSTutorialStage::HandleStruck(int32 Damage, const FString& Tag, int32 Inde
 	}
 }
 
+void ABSTutorialStage::OnSettings()
+{
+	ZoneTint = Adapted(FBSMenuColor::Hex(0xE0331F)); // rouge du corps à corps, comme les annonces du Faucheur
+	if (ZoneInk != nullptr) { ZoneInk->SetVectorParameterValue(TEXT("Color"), BSTutorialStageDetail::Srgb(ZoneTint)); }
+}
+
 void ABSTutorialStage::BindCombos()
 {
 	const ACharacter* Body = Hero();
 	if (Body == nullptr)
 	{
 		return;
+	}
+	if (UBSHeroCombatComponent* Fantassin = Body->FindComponentByClass<UBSHeroCombatComponent>())
+	{
+		FantassinMoves = Fantassin->OnCombatEvent.AddWeakLambda(this, [this](const FBSCombatEventData& Event)
+		{
+			switch (Event.Type)
+			{
+			case EBSCombatEvent::LungeStart: Opening = Event.bCharge ? TEXT("charge_followup") : TEXT("dash_followup"); break;
+			case EBSCombatEvent::PlungeDive: Opening = TEXT("plunge_followup"); break;
+			case EBSCombatEvent::FollowUpOpened: ShowCombo(Opening); break;
+			case EBSCombatEvent::ChargeReady: ShowCombo(TEXT("charge_ready")); break;
+			case EBSCombatEvent::ChargeFull: ShowCombo(TEXT("charge_full")); break;
+			default: break;
+			}
+		});
 	}
 	if (UBSSevereKitComponent* Severe = Body->FindComponentByClass<UBSSevereKitComponent>())
 	{
@@ -442,12 +464,13 @@ void ABSTutorialStage::Strike()
 {
 	const FVector At = DrillFeet;
 	const float RadiusCm = Config.ZoneRadius * 100.f;
+	const FLinearColor Tint = BSTutorialStageDetail::Srgb(ZoneTint);
 	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
 	{
-		Vfx->Play(At, 0.6f, [&At, RadiusCm](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
+		Vfx->Play(At, 0.6f, [&At, &Tint, RadiusCm](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
 		{
 			FBSVfxZoneKind Red = Cfg.Fire;
-			Red.Color = BSTutorialStageDetail::MeleeRed();
+			Red.Color = Tint;
 			Red.Hot = BSTutorialStageDetail::Srgb(255, 150, 120);
 			BSVfxRecipes::ZoneStrike(Sim, Cfg, Red, At, RadiusCm);
 		});
@@ -600,7 +623,7 @@ void ABSTutorialStage::OnInteract()
 	{
 		PlayAt(TEXT("rift_open"), PointAt(Config.Rift, 1.2f));
 		PC->ShowScreen(MakeShared<FBSTutorialInfo>(Catalog, FBSTutorialInfo::ETopic::Rift, Config.RiftLines, HeroId), EBSTrainingHold::Hero);
-		Record(TEXT("rift_opened"));
+		bRiftPanel = true;
 	}
 }
 
@@ -614,6 +637,11 @@ void ABSTutorialStage::OnScreenEvent(const FBSMenuEvent& Event)
 	if (Event.Id == TEXT("close"))
 	{
 		PC->CloseScreen();
+		if (bRiftPanel)
+		{
+			bRiftPanel = false;
+			Record(TEXT("rift_opened"));
+		}
 	}
 	else if (Event.Id == TEXT("card"))
 	{

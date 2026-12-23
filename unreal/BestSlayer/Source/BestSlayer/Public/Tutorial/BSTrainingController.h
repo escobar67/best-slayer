@@ -68,6 +68,10 @@ private:
 	bool bPauseScreen = false;
 	/** Les options du jeu sont ouvertes par-dessus la pause. */
 	bool bOptions = false;
+	/** La dernière touche d'ouverture venait de la manette. */
+	bool bOpenedByPad = false;
+	/** Périphérique pour lequel l'écran est construit. */
+	bool bScreenPad = false;
 
 	void OpenPause();
 	void OnPauseEvent(const FString& Id);

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Tutorial/BSTrainingDraw.h"
+#include "UI/BSHudModels.h"
 #include "UI/Menus/BSMenuPage.h"
 #include "BSTrainingStage.generated.h"
 
@@ -33,6 +34,8 @@ public:
 	virtual void OnScreenEvent(const FBSMenuEvent& Event) {}
 	/** Ce que la pause montre du héros : cartes prises, bonus, temps. */
 	virtual void FillPause(FBSMenuRun& Run) const {}
+	/** Réglages du joueur relus (départ, retour des options) : teintes de danger à refaire. */
+	virtual void OnSettings() {}
 	/** Niveau affiché par la pause. */
 	virtual int32 GetHeroLevel() const { return 1; }
 
@@ -46,6 +49,8 @@ protected:
 	void ReadHero(IBSTrainingOverlay& View) const;
 	/** La jauge d'ultime remonte seule en RefillS secondes : elle se voit, et le signal « prêt » tombe au bon moment. */
 	void RefillUltimate(float Dt) const;
+	/** Teinte de danger vue par ce joueur (ui.json > daltonisme). */
+	FBSMenuColor Adapted(const FBSMenuColor& Color) const;
 	void PlayCue(const TCHAR* CueName) const;
 	/** Événement d'audio.json posé dans le monde. */
 	void PlayAt(const TCHAR* EventId, const FVector& At) const;
@@ -55,4 +60,5 @@ private:
 	float SpreadHoldS = 0.08f;
 	float SpreadBackS = 0.15f;
 	FBSTrainingAim Aim;
+	FBSDangerPalette Palette;
 };

@@ -53,12 +53,43 @@ public:
 	FBSTrainingHero Hero;
 	/** Option « Opacité du HUD » du joueur ; les alertes de danger ne s'effacent pas avec elle. */
 	float Opacity = 1.f;
+	/** Option « Taille du HUD » du joueur (0,8 à 1,3). */
+	float Scale = 1.f;
 	float Time = 0.f;
 	void Tick(float Dt) { Time += Dt; OnTick(Dt); }
 	virtual void Paint(IBSMenuCanvas& C) const = 0;
 
 protected:
 	virtual void OnTick(float) {}
+};
+
+/**
+ * Surface agrandie (option « Taille du HUD ») : l'écran paraît plus étroit d'autant, et le dessin reste accroché en haut
+ * ou en bas. Tout ce qui se centre sur Width() reste centré.
+ */
+class BESTSLAYER_API FBSTrainingScaled : public IBSMenuCanvas
+{
+public:
+	FBSTrainingScaled(IBSMenuCanvas& InOut, float InScale, bool bFromBottom) : Out(InOut), K(InScale), Hook(bFromBottom ? Height : 0.f) {}
+	virtual float Width() const override { return Out.Width() / K; }
+	virtual float TextWidth(const FString& Text, const FBSMenuTextStyle& Style) const override { return Out.TextWidth(Text, Style.At(TextPx(Style.Px))) / K; }
+	virtual FBSMenuPoint ImageSize(const FString& Path) const override { return Out.ImageSize(Path); }
+
+protected:
+	virtual void DrawBox(const FBSMenuRect& R, const FBSMenuColor& C) override { Out.Box(Big(R), C); }
+	virtual void DrawGradient(const FBSMenuRect& R, bool bAlongX, const TArray<FBSMenuStop>& Stops) override { Out.Gradient(Big(R), bAlongX, Stops); }
+	virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override { Out.Image(Path, Big(R), Uv, Tint); }
+	virtual void DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float TextScale) override;
+	virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override { Out.Glow(Big(R), Spread * K, C); }
+
+private:
+	IBSMenuCanvas& Out;
+	float K;
+	float Hook;
+	/** HUD réduit : le texte s'arrête à 18 px, sous quoi il ne se lit plus. */
+	float TextPx(float Px) const { return FMath::Max(Px * K, FMath::Min(Px, 18.f)); }
+	float DownY(float Y) const { return Hook + (Y - Hook) * K; }
+	FBSMenuRect Big(const FBSMenuRect& R) const { return FBSMenuRect{R.X * K, DownY(R.Y), R.W * K, R.H * K}; }
 };
 
 namespace BSTrainingDraw

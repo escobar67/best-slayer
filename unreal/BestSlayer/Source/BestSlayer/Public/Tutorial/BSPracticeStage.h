@@ -33,6 +33,7 @@ public:
 	virtual void OnHotkey(int32 Index) override;
 	virtual void OnScreenEvent(const FBSMenuEvent& Event) override;
 	virtual int32 GetHeroLevel() const override;
+	virtual void OnSettings() override;
 	virtual void FillPause(FBSMenuRun& Run) const override;
 
 	/** Appelle un boss (bosses.json) ; celui qui est là disparaît d'abord. */
@@ -119,7 +120,8 @@ private:
 	/** Le boss présent s'en va dans une gerbe d'éclats, sans butin. */
 	void Dismiss();
 	/** Point libre de l'arène à DistM du héros, devant sa caméra d'abord ; le centre si tout est pris. */
-	FVector FreePoint(float DistM) const;
+	/** Sol libre à DistM m du héros, devant lui (ou dos au premier point évité si bAway), à AvoidM m au moins de chaque point évité. */
+	FVector FreePoint(float DistM, const TArray<FVector2D>& Avoid = TArray<FVector2D>(), float AvoidM = 0.f, bool bAway = false) const;
 	FVector FloorAt(const FVector2D& Point) const;
 
 	UFUNCTION() void HandleBossDied();

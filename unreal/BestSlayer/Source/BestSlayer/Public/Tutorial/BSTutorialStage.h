@@ -81,6 +81,13 @@ private:
 	int32 NearStation = -1;
 	float Clock = 0.f;
 	FDelegateHandle BrecheMoves;
+	FDelegateHandle FantassinMoves;
+	/** Fantassin : technique dont la touche ouvrira la suite. */
+	FString Opening;
+	/** Panneau de la Faille ouvert : l'étape se valide à sa fermeture, pour que la réussite se voie. */
+	bool bRiftPanel = false;
+	/** Rouge de la zone, tel que ce joueur le voit. */
+	FBSMenuColor ZoneTint = FBSMenuColor::Hex(0xE0331F);
 
 	FVector DrillFeet = FVector::ZeroVector;
 	/** Dernière image du héros, pour compter les gestes. */
@@ -95,6 +102,7 @@ private:
 	void HandleStruck(int32 Damage, const FString& Tag, int32 Index);
 	void WatchHero(float Dt);
 	void BindCombos();
+	virtual void OnSettings() override;
 	void ShowCombo(const FString& Kind);
 	UFUNCTION() void HandleSevereMove(const FBSSevereEventInfo& Event);
 	UFUNCTION() void HandleDemain9Move(const FBSDemain9EventInfo& Event);

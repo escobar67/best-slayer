@@ -131,7 +131,7 @@ void ABSTrainingController::ShowScreen(const TSharedPtr<FBSMenuScreen>& InScreen
 	}
 	Screen = InScreen;
 	Hold = InHold;
-	Screen->Env.bPad = IsOnGamepad();
+	Screen->Env.bPad = bScreenPad = bOpenedByPad;
 	Screen->Env.bReduceMotion = Settings.bReduceMotion;
 	Screen->Env.bPhotosensitive = Settings.bPhotosensitive;
 	bShowMouseCursor = true;
@@ -260,6 +260,14 @@ void ABSTrainingController::Dispatch()
 	{
 		return;
 	}
+	if (Screen->Env.bPad != bScreenPad)
+	{
+		// Le joueur a changé de périphérique : les touches écrites se refont, le focus reste
+		bScreenPad = Screen->Env.bPad;
+		const float Wide = Screen->GetWidth();
+		Screen->Resize(Wide + 1.f);
+		Screen->Resize(Wide);
+	}
 	// Copie : une demande peut fermer ou remplacer l'écran qui l'a émise
 	const TSharedPtr<FBSMenuScreen> Shown = Screen;
 	const TArray<EBSMenuSound> Sounds = Shown->Sounds;
@@ -291,6 +299,7 @@ void ABSTrainingController::ReadKeys()
 	{
 		return;
 	}
+	bOpenedByPad = WasInputKeyJustPressed(EKeys::Gamepad_Special_Left) || WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Left) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Right);
 	if (WasInputKeyJustPressed(EKeys::F1) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Left))
 	{
 		S->OnPanelKey();
@@ -349,8 +358,8 @@ void ABSTrainingController::PlaySound(EBSMenuSound Sound) const
 	{
 	case EBSMenuSound::Focus: break;
 	case EBSMenuSound::Accept: Name = TEXT("ui.card_pick"); break;
-	case EBSMenuSound::Back:
-	case EBSMenuSound::Refuse: Name = TEXT("skill_hover"); break;
+	case EBSMenuSound::Back: Name = TEXT("skill_hover"); break;
+	case EBSMenuSound::Refuse: Name = TEXT("hero_lock"); break;
 	case EBSMenuSound::Open: Name = TEXT("ui.offer_open"); break;
 	case EBSMenuSound::HeroFocus: Name = TEXT("hero_hover"); break;
 	case EBSMenuSound::HeroLock: Name = TEXT("hero_lock"); break;
@@ -378,4 +387,5 @@ void ABSTrainingController::ApplySettings()
 		Audio->SetBusVolume(TEXT("Voix"), BSMenuOptions::BusVolume(Settings, Settings.Voices));
 		Audio->SetBusVolume(TEXT("Interface"), BSMenuOptions::BusVolume(Settings, Settings.Interface));
 	}
+	if (ABSTrainingStage* S = Stage.Get()) { S->OnSettings(); }
 }

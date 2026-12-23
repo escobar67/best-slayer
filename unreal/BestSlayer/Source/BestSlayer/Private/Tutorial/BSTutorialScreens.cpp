@@ -80,18 +80,25 @@ void FBSTutorialOverlay::NoteDone(const FString& GoalId)
 void FBSTutorialOverlay::Paint(IBSMenuCanvas& C) const
 {
 	using namespace BSTutorialScreensDetail;
-	const FBSMenuLayer Seen(C, Opacity);
 	const float BannerIn = Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(BannerAge, 0.f, 0.35f);
 	const float Banner = BannerAge < BannerS ? BannerIn * FMath::Clamp((BannerS - BannerAge) / 0.6f, 0.f, 1.f) : 0.f;
 	{
+		const FBSMenuLayer Seen(C, Opacity);
 		// Le bandeau de fin est seul à parler : les noms s'effacent dessous, puis reviennent
 		const FBSMenuLayer Layer(C, 1.f - Banner);
 		BSTrainingDraw::Labels(C, Labels, Env.bPad, Catalog.StationMarginPx);
 	}
-	PaintGuide(C);
-	BSTrainingDraw::Crosshair(C, Aim, Hero.Spread);
-	PaintKeys(C);
-	PaintPlate(C);
+	{
+		const FBSMenuLayer Seen(C, Opacity);
+		const float Zoom = FMath::Clamp(Scale, 0.8f, 1.3f);
+		PaintGuide(C);
+		BSTrainingDraw::Crosshair(C, Aim, Hero.Spread);
+		FBSTrainingScaled Low(C, Zoom, true);
+		PaintKeys(Low);
+		FBSTrainingScaled High(C, Zoom, false);
+		PaintPlate(High);
+	}
+	// Reproche, technique et réussite gardent toute leur force : l'opacité du HUD ne les efface pas
 	if (ComboAge < ComboS && HitAge >= CueS && !Combo.IsEmpty())
 	{
 		// Au même endroit que le reproche, qui passe avant elle
@@ -107,7 +114,7 @@ void FBSTutorialOverlay::Paint(IBSMenuCanvas& C) const
 	if (BannerAge < BannerS)
 	{
 		const FBSMenuLayer Layer(C, Banner, 0.f, -16.f * (1.f - BannerIn));
-		BSTrainingDraw::Ribbon(C, 350.f, Catalog.T(TEXT("tuto.done")), BSMenuDraw::Title(76.f, GoldLight), Gold);
+		BSTrainingDraw::Ribbon(C, 350.f + 450.f * FMath::Max(Scale - 1.f, 0.f), Catalog.T(TEXT("tuto.done")), BSMenuDraw::Title(76.f, GoldLight), Gold);
 	}
 }
 

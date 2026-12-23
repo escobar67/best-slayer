@@ -195,7 +195,7 @@ BS_TEST(FBSTutorialChecklistTest, "BestSlayer.Tutorial.Liste")
 	BS_EQ("changer de héros recommence", M.NumDone(), 0);
 	FBSTutorialModel Empty;
 	BS_FALSE("une liste vide n'est pas réussie", Empty.IsComplete());
-	// Le Fantassin d'Unreal n'a ni compétence ni ultime : ces étapes ne le bloquent pas
+	// Héros sans compétence ni ultime : ces étapes ne le bloquent pas
 	FBSTutorialKit Kit;
 	Kit.bSkill = false;
 	Kit.bUltimate = false;
@@ -314,6 +314,9 @@ BS_TEST(FBSTutorialOverlayTest, "BestSlayer.Tutorial.Affichage")
 			O.Paint(R);
 			BS_TRUE("bannière de fin", R.HasText(Catalog().T(TEXT("tuto.done"))));
 			BS_TRUE("fin lisible", OverlayFlaws(O, FString(TEXT("hub_tuto_fin")) + Tail, Size.W).IsEmpty());
+			O.Scale = 1.3f;
+			O.Opacity = 0.4f;
+			BS_TRUE("HUD agrandi et pâle lisible", OverlayFlaws(O, FString(TEXT("hub_tuto_grand")) + Tail, Size.W).IsEmpty());
 		}
 	}
 	// Le Fantassin n'a ni compétence ni ultime : ni touches ni cases
@@ -467,6 +470,11 @@ BS_TEST(FBSPracticeScreensTest, "BestSlayer.Practice.Ecrans")
 		Threat(FBSTrainingThreat::EKind::Foe, -0.7f, 0.7f, 15.f);
 		O.Tick(0.05f);
 		BS_TRUE("dangers lisibles", OverlayFlaws(O, FString(TEXT("hub_entrainement_danger")) + Tail, W).IsEmpty());
+		for (const float Zoom : {0.8f, 1.3f})
+		{
+			O.Scale = Zoom;
+			BS_TRUE("HUD réduit ou agrandi lisible", OverlayFlaws(O, FString(Zoom > 1.f ? TEXT("hub_entrainement_grand") : TEXT("hub_entrainement_petit")) + Tail, W).IsEmpty());
+		}
 		O.Danger.Clear();
 		BS_TRUE("terrain vidé", O.Danger.Threats.Num() == 0 && !O.Danger.bIntro);
 	}

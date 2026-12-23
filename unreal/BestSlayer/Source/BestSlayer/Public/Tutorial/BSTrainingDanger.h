@@ -44,6 +44,8 @@ public:
 
 	/** Coup reçu ; TurnDeg : côté d'où il vient, relatif au regard (0 devant, 90 à droite). */
 	void NoteHurt(float TurnDeg);
+	/** Coup sans origine connue : tout le cadre rougit. */
+	void NoteHurtAround() { NoteHurt(0.f); bAround = true; }
 	/** Le boss se découvre : son nom, son épithète et un éclat à sa couleur. */
 	void NoteReveal(const FString& Name, const FString& Epithet, const FBSMenuColor& Accent);
 	void NotePhase() { Flash(Show.PhaseFlash); }
@@ -63,6 +65,7 @@ private:
 	float Clock = 0.f;
 	float HurtAge = 99.f;
 	float HurtTurn = 0.f;
+	bool bAround = false;
 	float Bands = 0.f;
 	float FlashAge = 99.f;
 	float FlashA = 0.f;

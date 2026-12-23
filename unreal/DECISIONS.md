@@ -133,15 +133,15 @@ En attendant la réponse, coder le comportement de Godot. Pas de carte de décis
 
 Décidé par le fil « Porter le tutoriel et l'entraînement » (2026-12-23), codé dans `Tutorial/`, jamais vu en jeu.
 
-- **T-01. Une action que le héros n'a pas est retirée de la liste.** Le Fantassin n'a ni compétence ni ultime dans Unreal : sa liste est plus courte au lieu de rester bloquée.
+- **T-01. Une action que le héros n'a pas est retirée de la liste**, au lieu de la bloquer. Depuis que le Fantassin a sa compétence et son ultime, les quatre héros ont la liste complète.
 - **T-02. Protection : des classes de héros protégées, pas un réglage de dégâts.** `damage_taken_mult` a un plancher de 0,25, donc un réglage à 0 laisse passer un quart des dégâts. Le coup est annulé à sa réception. Les récompenses d'une esquive parfaite ne se déclenchent donc pas sous protection.
 - **T-03. Ultime toujours plein** dans le tutoriel, et à l'Entraînement quand « Invincible » est allumé. C'est la jauge du kit qui est remplie, sans toucher aux données.
 - **T-04. Un repère montre où aller** (mannequin, autel, Faille), au bord de l'écran quand la cible est hors champ. Il n'existe pas dans Godot, où l'on cherche la station.
 - **T-05. Les dix crans de la liste prennent la couleur de ce que l'action apprend** : rouge pour la zone à esquiver, or pour la carte, violet pour la Faille, acier pour les gestes du héros.
 - **T-06. Le nom d'un mannequin n'apparaît que lorsqu'on le frappe**, avec le dernier coup et les dégâts par seconde.
 - **T-07. Changer de héros au vestiaire recommence la liste**, parce que les gestes changent.
-- **T-08. Manette : X pour interagir, Affichage pour ouvrir le panneau d'Entraînement.** Godot n'a pas de touche de manette pour ce panneau.
-- **T-09. Le panneau d'Entraînement tient le héros, le monde continue** (`LocalInput.hold` dans Godot). F1 ou Affichage le referme, et Ctrl 1 à 4 appellent un boss même panneau ouvert.
+- **T-08. Manette : X pour interagir, Vue pour ouvrir le panneau d'Entraînement.** Godot n'a pas de touche de manette pour ce panneau.
+- **T-09. Le panneau d'Entraînement tient le héros, le monde continue** (`LocalInput.hold` dans Godot). F1 ou Vue le referme, et Ctrl 1 à 4 appellent un boss même panneau ouvert.
 - **T-10. Entraînement absent des versions publiées**, comme dans Godot. L'adresse y ramène à l'accueil.
 - **T-11. Une enclume et un brasero marquent la station de forge.** Dans Godot, la station n'a qu'un nom.
 - **T-12. L'Entraînement a ses propres alertes de danger** (bords rouges du côté du coup, vie basse, flèches vers ce qui menace hors de l'image, carte du boss, bandes de cinéma) : `ABSMatchHud` ne dessine rien sans directeur de partie. Valeurs lues dans `feedback.json > boss_show`, teintes adaptées au mode daltonien.
@@ -150,3 +150,7 @@ Décidé par le fil « Porter le tutoriel et l'entraînement » (2026-12-23), co
 - **T-15. Renforts de boss à l'Entraînement** : annoncés au sol 0,9 s, jamais à moins de 5 m du héros.
 - **T-16. L'ultime du tutoriel remonte en 1,6 s** au lieu d'être plein d'un coup : la jauge se voit se remplir et le signal « prêt » veut dire quelque chose. Précise T-03.
 - **T-17. L'Entraînement publie ses moments à la musique** (préparation, boss) mais jamais une fin de partie : rien n'est enregistré. `bs.Menu.Auto` est mis à 0 le temps de lancer cette carte, sinon l'accueil s'ouvre par-dessus.
+- **T-18. L'étape de la Faille se valide à la fermeture de son panneau.** Dans Godot, « Entraînement réussi ! » s'affiche derrière le texte et passe inaperçu.
+- **T-19. À terre, le héros revient dos au boss, à 9 m au moins.**
+- **T-20. Taille et opacité du HUD suivent les options**, mais l'opacité n'efface pas les alertes (coup reçu, reproche de la zone rouge, réussite).
+- **T-21. Quelques textes restent dans le code** (« À terre… », « Terrain vidé », sous-titre du vestiaire, « Mannequin ») : `assets/i18n/fr.po` est hors du périmètre de ce fil. À y ajouter quand Unreal chargera une autre langue.

@@ -212,3 +212,10 @@ void BSTrainingDraw::Shell(IBSMenuCanvas& C, const FBSMenuRect& R, float K, cons
 	C.TextFit(R.X + 56.f, R.Y + 78.f, R.W - 112.f, Title, BSMenuDraw::Title(56.f), 36.f);
 	BSMenuDraw::Rule(C, R.X + 56.f, R.Y + 104.f, R.W - 112.f, Accent.WithA(0.6f));
 }
+
+void FBSTrainingScaled::DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float TextScale)
+{
+	FBSMenuTextStyle Grown = Style.At(TextPx(Style.Px));
+	Grown.Shadow = Style.Shadow * K;
+	Out.Text(X * K, DownY(BaselineY), Text, Grown, TextScale);
+}

@@ -23,6 +23,7 @@ void FBSTrainingDanger::NoteHurt(float TurnDeg)
 {
 	HurtTurn = TurnDeg;
 	HurtAge = 0.f;
+	bAround = false;
 }
 
 void FBSTrainingDanger::NoteReveal(const FString& Name, const FString& Epithet, const FBSMenuColor& Accent)
@@ -78,7 +79,7 @@ void FBSTrainingDanger::PaintUnder(IBSMenuCanvas& C, const FBSMenuEnv& Env) cons
 	const float Low = Health > 0.f && Health < LowHealth ? 0.3f + (Env.bReduceMotion ? 0.f : 0.12f * FMath::Sin(Clock * 5.f)) : 0.f;
 	const float Hit = HurtAge < HurtS ? FMath::Square(1.f - HurtAge / HurtS) * (Env.bPhotosensitive ? 0.3f : 0.75f) : 0.f;
 	const float Rad = HurtTurn * FullTurn / 360.f;
-	const auto Side = [Low, Hit](float Facing) { return FMath::Clamp(FMath::Max(Low, Hit * FMath::Max(Facing, 0.f)), 0.f, 1.f); };
+	const auto Side = [this, Low, Hit](float SideFacing) { const float Facing = bAround ? 0.7f : SideFacing; return FMath::Clamp(FMath::Max(Low, Hit * FMath::Max(Facing, 0.f)), 0.f, 1.f); };
 	const float D = H * 0.17f;
 	const FBSMenuColor Off = Melee.WithA(0.f);
 	const float Right = Side(FMath::Sin(Rad));

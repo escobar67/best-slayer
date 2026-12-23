@@ -2,7 +2,9 @@
 
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
+#include "Combat/BSHeroCombatComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Data/BSGameDataSubsystem.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Hero/Breche/BSBrecheComponent.h"
@@ -11,6 +13,7 @@
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Tutorial/BSTrainingController.h"
+#include "UI/BSHudDataLoader.h"
 
 namespace BSTrainingStageDetail
 {
@@ -43,6 +46,7 @@ bool ABSTrainingStage::Begin(ABSTrainingController& InPlayer)
 	Player = &InPlayer;
 	FBSFlatJson Hud;
 	TArray<FString> Errors;
+	FBSHudDataLoader::LoadPalette(UBSGameDataSubsystem::ResolveDataDirectory(), Palette, Errors); // absente : teintes du jeu
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Hud, Errors))
 	{
 		Aim.Read(Hud);
@@ -81,7 +85,9 @@ void ABSTrainingStage::ReadHero(IBSTrainingOverlay& View) const
 	View.Env.bReduceMotion = PC->GetSettings().bReduceMotion;
 	View.Env.bPhotosensitive = PC->GetSettings().bPhotosensitive;
 	View.Opacity = PC->GetSettings().HudOpacity;
+	View.Scale = PC->GetSettings().HudScale;
 	View.Aim = Aim;
+	View.Aim.Size *= View.Scale;
 	FBSTrainingHero& Out = View.Hero;
 	if (Out.Id.IsEmpty())
 	{
@@ -108,9 +114,17 @@ void ABSTrainingStage::RefillUltimate(float Dt) const
 	{
 		return;
 	}
+	BSTrainingStageDetail::Fill(Body->FindComponentByClass<UBSHeroCombatComponent>(), Dt);
 	BSTrainingStageDetail::Fill(Body->FindComponentByClass<UBSSevereKitComponent>(), Dt);
 	BSTrainingStageDetail::Fill(Body->FindComponentByClass<UBSDemain9KitComponent>(), Dt);
 	BSTrainingStageDetail::Fill(Body->FindComponentByClass<UBSBrecheComponent>(), Dt);
+}
+
+FBSMenuColor ABSTrainingStage::Adapted(const FBSMenuColor& Color) const
+{
+	const int32 Mode = Player.IsValid() ? FMath::Clamp(Player->GetSettings().Colorblind, 0, 3) : 0;
+	const FBSRgb Seen = Palette.Adapt(FBSRgb{Color.R, Color.G, Color.B}, static_cast<EBSColorblindMode>(Mode));
+	return FBSMenuColor{Seen.R, Seen.G, Seen.B, Color.A};
 }
 
 void ABSTrainingStage::PlayCue(const TCHAR* CueName) const
