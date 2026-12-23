@@ -156,16 +156,26 @@ if (Shape > 1.5)
     edge = min(edge, r - Size.z + wob);
 }
 // Échancrures : sur un tiers du tour, la matière recule et le bord se fond ; ailleurs, la limite exacte est vive
-float notch = smoothstep(0.47, 0.60, N.Fbm(p * 0.75 + s * 2.9));
+// Une petite flaque a autant de ruptures qu'une grande zone : la fréquence suit sa taille
+float fine = clamp(2.6 / max(min(Size.x, Size.y), 0.3), 1.0, 2.6);
+float notch = smoothstep(0.45, 0.58, N.Fbm(p * 0.75 * fine + s * 2.9));
 float inside = smoothstep(0.0, lerp(0.05, 0.42, notch), edge);
 // Plaques qui allument et éteignent le bord : jamais un cercle tracé
-float crackle = smoothstep(0.53, 0.68, N.Fbm(p * 0.8 + s * 1.7 + float2(-T * 0.10, T * 0.13)));
-crackle *= 1.0 - 0.85 * notch;
+// Grandes baies : un bon tiers du tour, deux à quatre par zone
+float2 way = corridor > 0.5 ? float2(p.x * 0.40, p.y > 0.0 ? 6.0 : -6.0) : p / max(r, 0.01) * 1.0;
+float open = smoothstep(0.44, 0.56, 0.75 * N.Value(way * 1.3 + s * 5.3) + 0.25 * N.Value(way * 4.1 - s * 3.7));
+float crackle = (1.0 - open) * smoothstep(0.53, 0.68, N.Fbm(p * 0.8 * fine + s * 1.7 + float2(-T * 0.10, T * 0.13)));
+// Tant qu'elle dure, c'est la matière qui dit la limite ; le trait vif est pour l'annonce
+crackle *= (1.0 - 0.85 * notch) * (1.0 - 0.6 * step(0.999, Progress));
 float torn = N.Fbm(p * 4.3 + s * 0.7 + float2(T * 0.3, 0.0));
 float rim = inside * (1.0 - smoothstep(0.02, 0.05 + 0.16 * torn, edge)) * crackle;
-float halo = inside * (1.0 - smoothstep(0.0, 0.7, edge)) * (0.06 + 0.94 * crackle) * (0.4 + 0.9 * torn) * (1.0 - 0.7 * notch);
+float halo = inside * (1.0 - smoothstep(0.0, 0.7, edge)) * (0.06 + 0.94 * crackle) * (0.4 + 0.9 * torn) * (1.0 - 0.7 * notch) * (1.0 - 0.9 * open);
 // Le bord de la matière est rongé : elle prend dès la limite ici, 60 cm plus loin là. Aucune découpe nette au compas
-float gnaw = smoothstep(0.0, 1.0, (edge - 0.75 * smoothstep(0.35, 0.65, torn) - 0.8 * notch * smoothstep(0.25, 0.6, torn)) / 0.22) * inside;
+// Trois à cinq grandes baies par tour, creusées jusqu'à un tiers du rayon : la lumière n'y est plus un disque.
+// La zone qui blesse ne change pas : la pierre y reste noircie jusqu'à la limite (scorch, inside).
+float bay = open * min(0.42 * (corridor > 0.5 ? Size.y : (Shape > 1.5 ? Size.x - Size.z : Size.x)), 2.4);
+bay *= 0.55 + 0.9 * N.Fbm(p * 2.1 + s * 1.1);
+float gnaw = smoothstep(0.0, 1.0, (edge - 0.75 * smoothstep(0.35, 0.65, torn) - 0.8 * notch * smoothstep(0.25, 0.6, torn) - bay) / 0.22) * inside;
 float scorch = inside * (1.0 - smoothstep(0.05, 0.35 + 0.7 * torn, edge)) * smoothstep(0.30, 0.60, torn);
 float live = step(0.999, Progress);
 float grain = smoothstep(0.24, 0.76, N.Fbm(p * 0.9 + s * 2.3));
@@ -250,7 +260,7 @@ return lerp(Color, float3(1.0, 1.0, 1.0) * max(Color.x, max(Color.y, Color.z)), 
 """
 
 ZONE_COVER = ZONE_SHAPE + r"""
-float cover = 0.05 * inside + 0.12 * gnaw + 0.30 * fill + 0.40 * scorch + 0.20 * body + 0.55 * rim + 0.10 * halo + 0.25 * front + 0.12 * chevron
+float cover = (0.05 + 0.16 * open) * inside + 0.12 * gnaw + 0.30 * fill + 0.40 * scorch + 0.20 * body + 0.55 * rim + 0.10 * halo + 0.25 * front + 0.12 * chevron
     + 0.06 * live * gnaw + 0.05 * Pulse * gnaw + 0.35 * ember + 0.25 * flash;
 return ground * keep * min(cover, 0.85);
 """
