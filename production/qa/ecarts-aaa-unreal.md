@@ -90,6 +90,13 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Effets des boss, `32a9c4a0` | **6** | B07, B10 à B17 tenus ; V33 à reprendre |
 | Effets d'ambiance et d'objets, `32a9c4a0` | **6** | V20, V21, V23, V24 tenus ; E19 ouvert ; V35 à reprendre |
 
+**Tour 12, 2026-12-23** (`unreal-aaa-2026-12-23-tour12/`) :
+
+| Lot | Note | Résultat |
+|---|---|---|
+| Fonderie, `c352c588` (PR 529) | inchangée | R36, R37 tenus, fusion conseillée |
+| Coffre, Marchand, `bff4818e` (PR 530) | **6,5 / 6** | E45, E47 tenus ; E46 partiel ; E61 |
+
 **Tour 11, 2026-12-23** (`unreal-aaa-2026-12-23-tour11/`) :
 
 | Lot | Note | Résultat |
@@ -297,14 +304,11 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C07](unreal-aaa-2026-12-22/2-combat.md) | Corps rigide à la ruée, au saut et à l'atterrissage | Effets | certain |  | partiel : Sévère n'a que l'élan, écrasement de l'ultime de Demain-9 non vu (7e50dad6) |
 | [E31](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Statistiques déjà acquises sous Unreal perdues | Sauvegarde et réglages | certain |  | clos par décision S-28 : anciennes statistiques de test non importées (7b118dec) |
 | [E39](unreal-aaa-2026-12-23-tour9/1-reprise.md) | Plantage après une reprise : la partie est perdue | Sauvegarde et réglages | certain |  | accepté : même règle que Godot, une copie de vague permettrait de rejouer un échec en tuant le jeu (7b118dec) |
-| [E45](unreal-aaa-2026-12-23-tour11/1-modeles.md) | Autel, étal et coffre traversables : aucun volume pour le héros | Modèles | certain |  | ouvert |
-| [E46](unreal-aaa-2026-12-23-tour11/1-modeles.md) | Marchand encore en blocs, bras et balance peu lisibles | Modèles | certain |  | ouvert |
+| [E46](unreal-aaa-2026-12-23-tour11/1-modeles.md) | Marchand encore en blocs, bras et balance peu lisibles | Modèles | certain |  | partiel : bras de la balance par-dessus le chapeau, buste lisse (bff4818e) |
 | [E48](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Coop : la vague n'attend pas le joueur qui forge, pas de forge pour un invité | Hub et forge | certain |  | ouvert |
 | [R06](unreal-aaa-2026-12-22/1-rendu.md) | Grain en blocs | Fonderie | certain |  | partiel : réglé, à juger sur PC (aa729757) |
 | [R11](unreal-aaa-2026-12-22/1-rendu.md) | Alcôves éclairées sans source visible | Fonderie | certain |  | partiel : lampes là, mais blanches (R42) (aa729757) |
 | [R20](unreal-aaa-2026-12-22/1-rendu.md) | Jambes du héros perdues dans le sol | Fonderie | probable |  | partiel : bottes encore proches du sol en clarté (aa729757) |
-| [R36](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Mutateur Nuit Néon : le ciel et la brume de la Fonderie ne s'éteignent plus | Fonderie | certain |  | ouvert |
-| [R37](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Dalles soulevées par le Fissureur en gris uni dans la Fonderie | Fonderie | certain |  | ouvert |
 | [R38](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Sans le kit, ancien décor avec les réglages du nouveau | Fonderie | certain |  | ouvert |
 | [R39](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Matière manquante sans repli ni alerte | Fonderie | certain |  | ouvert |
 | [R40](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Aperçu sans les reflets des lampes que le jeu garde | Fonderie | certain |  | ouvert |
@@ -389,6 +393,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E40](unreal-aaa-2026-12-23-tour9/1-reprise.md) | Suspendre fait perdre l'étal et la Faille sans prévenir | Sauvegarde et réglages | certain |  | revérifié dans le code, à voir en jeu (48262e1e) |
 | [E43](unreal-aaa-2026-12-23-tour10/1-coop.md) | Délai de reconnexion passé ou hôte parti : l'écran ne se ferme pas | Interface | certain |  | revérifié dans le code, à voir en jeu (f06c3b22) |
 | [E44](unreal-aaa-2026-12-23-tour10/1-coop.md) | Un invité absent bloque le salon, l'hôte ne peut pas le retirer | Interface | certain |  | revérifié dans le code, à voir en jeu (f06c3b22) |
+| [E45](unreal-aaa-2026-12-23-tour11/1-modeles.md) | Autel, étal et coffre traversables : aucun volume pour le héros | Modèles | certain |  | revérifié dans le code, à voir en jeu (bff4818e) |
 | [H04](unreal-aaa-2026-12-22/3-heros.md) | Projectiles doublés par une sphère étirée | Sévère | certain |  | revérifié dans le code, à voir en jeu (656150b4) |
 | [H05](unreal-aaa-2026-12-22/3-heros.md) | État des croissants absent du HUD | Interface | certain |  | revérifié dans le code, à voir en jeu (27d5b90f) |
 | [H06](unreal-aaa-2026-12-22/3-heros.md) | Impact de croissant générique | Effets | certain |  | revérifié dans le code, à voir en jeu (5a08bca6) |
@@ -421,6 +426,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R27](unreal-aaa-2026-12-23/2-matieres.md) | Luminosité multipliée en linéaire : Fantassin plus sombre que dans Godot | Modèles | probable |  | revérifié dans le code, à voir en jeu (d8d5c918) |
 | [R29](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Échecs d'import non nommés dans le résumé du PC | Modèles | certain |  | revérifié dans le code, à voir en jeu (061ccdac + 0e09c2ef) |
 | [R30](unreal-aaa-2026-12-23-tour3/4-matieres.md) | « Fer mat » et « roche mate » rendus plus lisses que la carte | Modèles | certain |  | revérifié dans le code, à voir en jeu (0e09c2ef) |
+| [R36](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Mutateur Nuit Néon : le ciel et la brume de la Fonderie ne s'éteignent plus | Fonderie | certain |  | revérifié dans le code, à voir en jeu (c352c588) |
+| [R37](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Dalles soulevées par le Fissureur en gris uni dans la Fonderie | Fonderie | certain |  | revérifié dans le code, à voir en jeu (c352c588) |
 | [S04](unreal-aaa-2026-12-22/7-sons.md) | Pas de couche élémentaire | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
 | [S05](unreal-aaa-2026-12-22/7-sons.md) | La Sévère renvoie une orbe en silence | Son | certain |  | revérifié dans le code, à voir en jeu (33417912) |
 | [S06](unreal-aaa-2026-12-22/7-sons.md) | Scie du Recycleur importée sans boucle | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
@@ -478,10 +485,10 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
-| [E47](unreal-aaa-2026-12-23-tour11/1-modeles.md) | Fissures du coffre identiques en miroir et trop fines | Modèles | certain |  | ouvert |
 | [E49](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Rang de forge posé avant le paiement | Hub et forge | certain |  | ouvert |
 | [E50](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Commande bs.Forge riche présente dans la version finale | Hub et forge | probable |  | ouvert |
 | [E60](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Crédit de K.O. donné sur un coup fatal de monstre | PvP | probable |  | ouvert |
+| [E61](unreal-aaa-2026-12-23-tour12/1-fonderie-modeles.md) | L'épave du convoi n'arrête pas le héros | Modèles | certain |  | ouvert |
 | [H61](unreal-aaa-2026-12-23-tour11/4-pvp.md) | Coup sans effet sur un héros à plus de 14 m | PvP | probable |  | ouvert |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
 | [R46](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Kit hors LFS et fichiers générés non ignorés par git | Fonderie | certain |  | ouvert |
@@ -523,6 +530,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E35](unreal-aaa-2026-12-23-tour6/3-reglages-sauvegarde.md) | Réglages perdus après deux pannes de suite | Sauvegarde et réglages | certain |  | revérifié dans le code, à voir en jeu (7b118dec) |
 | [E36](unreal-aaa-2026-12-23-tour7/3-ennemis.md) | L'outil d'aperçu des ennemis ne se construit plus | Élites et vagues | certain |  | revérifié dans le code, à voir en jeu (1d25f7cd) |
 | [E41](unreal-aaa-2026-12-23-tour9/1-reprise.md) | Partie d'une ancienne version : l'accueil l'annonce trop tard et compte un abandon | Sauvegarde et réglages | certain |  | revérifié dans le code, à voir en jeu (48262e1e) |
+| [E47](unreal-aaa-2026-12-23-tour11/1-modeles.md) | Fissures du coffre identiques en miroir et trop fines | Modèles | certain |  | revérifié dans le code, à voir en jeu (bff4818e) |
 | [H13](unreal-aaa-2026-12-22/3-heros.md) | Charge peu entretenue | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (2315a0c2) |
 | [H17](unreal-aaa-2026-12-22/3-heros.md) | Charge du Mur d'acier sans pulsation régulière | Brèche | certain |  | revérifié dans le code, à voir en jeu (86bcd8ee) |
 | [H21](unreal-aaa-2026-12-23/1-severe.md) | Partie finie clic tenu : l'Éventail part tout seul | Sévère | certain |  | revérifié dans le code, à voir en jeu (f13e75e4) |

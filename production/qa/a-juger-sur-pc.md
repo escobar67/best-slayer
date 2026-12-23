@@ -58,6 +58,8 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P29 | Musique : accueil, vague, boss, victoire, défaite | passages sans trou ni saut, tempo suivi | S06, S09, S20 |
 | P30 | Volumes à 50 %, en partie et au tutoriel | mêmes niveaux partout | U16, T08 |
 | P33 | Soigneur et Volant en vague | on les reconnaît à l'oreille, sans les confondre avec un autre ennemi | E27, S34, S37 |
+| P34 | Nuit Néon à la Fonderie, puis Fissureur au milieu de l'arène | ciel et brume du château s'éteignent puis reviennent ; les dalles levées ont la pierre du sol | R36, R37 |
+| P35 | Tourner et foncer autour de l'autel, du Marchand et du coffre, avec des ennemis | le héros s'arrête net sans rester coincé, les ennemis passent | E45, E61 |
 
 ## Rang 5 : tutoriel et entraînement
 
