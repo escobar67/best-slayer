@@ -206,7 +206,7 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 		{
 			for (int32 k = -1; k <= 1; ++k)
 			{
-				Light(EBSFonderieLight::CourtFill, W(k * Half * 0.62f + 2.5, 6.0, -1.5));
+				Light(EBSFonderieLight::CourtFill, W(k * Half * 0.62f + 2.5, 6.0, -4.0));
 			}
 		}
 		for (const float Fx : Layout.ForgeX)
