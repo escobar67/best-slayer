@@ -125,11 +125,17 @@ namespace BSTutorial
 	BESTSLAYER_API TArray<FString> EventsOfHit(const FString& Tag);
 	/** Distance (m) à laquelle un combo lancé compte pour un mannequin : les croissants de Sévère portent jusque-là. */
 	inline constexpr float ComboNearM = 8.f;
+	/** Écart (degrés) toléré entre la visée et le mannequin : l'épaule de la caméra décale la visée de près. */
+	inline constexpr float ComboAimDeg = 60.f;
 	/**
-	 * Le coup lancé finit un combo près d'un mannequin. Le finisher de Sévère s'écarte et rate la cible de près (choix D-03) :
+	 * Le coup lancé finit un combo vers un mannequin proche. Le finisher de Sévère s'écarte et rate la cible de près (choix D-03) :
 	 * attendre qu'il touche bloquait la leçon.
 	 */
-	BESTSLAYER_API bool ClosesCombo(int32 Step, bool bFinisher, double NearestM);
+	BESTSLAYER_API bool ClosesCombo(int32 Step, bool bFinisher, double DistanceM, float AimOffDeg);
+	/** Ce nom de touche dit que l'action n'en a pas (« à régler »). */
+	BESTSLAYER_API bool IsUnset(const FString& KeyLabel);
+	/** Bandeau « TOUCHÉ » : la touche du dash, ou le seul conseil s'il n'en a pas. */
+	BESTSLAYER_API FString MissedPhrase(const FBSMenuTexts& Texts, bool bPad);
 	/**
 	 * Texte de la leçon. Quelques clés ont ici une phrase propre à Unreal, sans toucher à fr.po, commun avec le jeu Godot.
 	 */

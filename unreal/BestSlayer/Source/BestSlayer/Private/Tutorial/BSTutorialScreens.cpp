@@ -113,8 +113,7 @@ void FBSTutorialOverlay::Paint(IBSMenuCanvas& C) const
 	if (HitAge < CueS)
 	{
 		const FBSMenuLayer Layer(Cues, FMath::Clamp((CueS - HitAge) / 0.4f, 0.f, 1.f));
-		const TArray<FString> Keys = BSTutorial::KeyNames({TEXT("dash")}, Env.bPad);
-		BSTrainingDraw::Ribbon(Cues, CueY, Catalog.Texts.Format(TEXT("cue.telegraph_missed"), Keys), BSMenuDraw::Strong(28.f), Danger.Melee);
+		BSTrainingDraw::Ribbon(Cues, CueY, BSTutorial::MissedPhrase(Catalog.Texts, Env.bPad), BSMenuDraw::Strong(28.f), Danger.Melee);
 	}
 	if (BannerAge < BannerS)
 	{

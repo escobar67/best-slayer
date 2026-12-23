@@ -281,7 +281,18 @@ TArray<FString> BSTutorial::EventsOfHit(const FString& Tag)
 	return Out;
 }
 
-bool BSTutorial::ClosesCombo(int32 Step, bool bFinisher, double NearestM) { return (bFinisher || Step == 2) && NearestM <= static_cast<double>(ComboNearM); }
+bool BSTutorial::ClosesCombo(int32 Step, bool bFinisher, double DistanceM, float AimOffDeg)
+{
+	return (bFinisher || Step == 2) && DistanceM <= static_cast<double>(ComboNearM) && FMath::Abs(AimOffDeg) <= ComboAimDeg;
+}
+
+bool BSTutorial::IsUnset(const FString& KeyLabel) { return KeyLabel == FString(TEXT("à régler")); }
+
+FString BSTutorial::MissedPhrase(const FBSMenuTexts& Texts, bool bPad)
+{
+	const FString Dash = KeyName(TEXT("dash"), bPad);
+	return IsUnset(Dash) ? FString(TEXT("TOUCHÉ  ·  sors de la zone rouge avant l'impact")) : Texts.Format(TEXT("cue.telegraph_missed"), {Dash});
+}
 
 FString BSTutorial::Phrase(const FBSMenuTexts& Texts, const FString& Key)
 {
@@ -306,8 +317,13 @@ FString BSTutorial::CardPhrase(const FBSMenuTexts& Texts, const FString& Key, bo
 {
 	if (bReserve && Key == FString(TEXT("tuto.cards.what")))
 	{
+		const FString Open = KeyName(TEXT("open_offer"), bPad);
+		if (IsUnset(Open))
+		{
+			return FString(TEXT("Chaque niveau gagné met 3 cartes en réserve, mais aucune touche ne les ouvre. Le cadre et les losanges donnent la rareté."));
+		}
 		return FBSMenuTexts::Fill(TEXT("Chaque niveau gagné met 3 cartes en réserve. Appuie sur [%s] quand tu veux : tu en gardes une. Le cadre et les losanges donnent la rareté."),
-			{KeyName(TEXT("open_offer"), bPad)});
+			{Open});
 	}
 	return Phrase(Texts, Key);
 }

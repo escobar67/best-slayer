@@ -354,15 +354,23 @@ void ABSTutorialStage::HandleStruck(int32 Damage, const FString& Tag, int32 Inde
 
 void ABSTutorialStage::NoteSwing(int32 Step, bool bFinisher)
 {
-	const ABSMenuHubActor* Place = Hub.Get();
-	if (Place == nullptr || !Overlay.IsValid())
+	const ABSTrainingController* PC = Player.Get();
+	if (PC == nullptr || !Overlay.IsValid() || !Model.IsCurrent(TEXT("combo")))
 	{
-		return;
+		return; // « Frapper un mannequin » vient d'abord : le vide n'apprend rien
 	}
-	const FVector2D At = Place->WorldToPlan(HeroFeet());
-	double Nearest = TNumericLimits<double>::Max();
-	for (const FTarget& Target : Targets) { Nearest = FMath::Min(Nearest, FVector2D::Distance(At, Target.At)); }
-	if (BSTutorial::ClosesCombo(Step, bFinisher, Nearest)) { Record(TEXT("combo_finisher")); }
+	const FVector Feet = HeroFeet();
+	const double ViewYaw = PC->GetControlRotation().Yaw;
+	for (const FTarget& Target : Targets)
+	{
+		const FVector To = PointAt(Target.At, 0.f) - Feet;
+		const float Off = static_cast<float>(FRotator::NormalizeAxis(To.Rotation().Yaw - ViewYaw));
+		if (BSTutorial::ClosesCombo(Step, bFinisher, To.Size2D() * 0.01, Off))
+		{
+			Record(TEXT("combo_finisher"));
+			return;
+		}
+	}
 }
 
 void ABSTutorialStage::OnSettings()

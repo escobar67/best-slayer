@@ -279,9 +279,10 @@ BS_TEST(FBSTutorialKeysTest, "BestSlayer.Tutorial.Touches")
 	BS_TRUE("marche au stick droit", Label(TEXT("move_forward"), true) == FString(TEXT("Stick D")));
 	BS_EQ("un seul stick à la manette", BSTutorial::KeyNames(Walk, true).Num(), 1);
 	BS_TRUE("action inconnue : rien", BSTutorial::KeyName(TEXT("voler"), false).IsEmpty());
-	BS_TRUE("3e coup au contact : combo validé, même s'il s'écarte", BSTutorial::ClosesCombo(2, false, 1.0) && BSTutorial::ClosesCombo(0, true, 2.5));
-	BS_FALSE("2e coup : pas encore", BSTutorial::ClosesCombo(1, false, 1.0));
-	BS_FALSE("3e coup loin de tout mannequin", BSTutorial::ClosesCombo(2, true, 9.0));
+	BS_TRUE("3e coup au contact : combo validé, même s'il s'écarte", BSTutorial::ClosesCombo(2, false, 1.0, 40.f) && BSTutorial::ClosesCombo(0, true, 2.5, -10.f));
+	BS_FALSE("2e coup : pas encore", BSTutorial::ClosesCombo(1, false, 1.0, 0.f));
+	BS_FALSE("3e coup trop loin", BSTutorial::ClosesCombo(2, true, 9.0, 0.f));
+	BS_FALSE("3e coup dos au mannequin", BSTutorial::ClosesCombo(2, true, 2.0, 170.f));
 	BS_EQ("un coup simple", BSTutorial::EventsOfHit(TEXT("attack_1")).Num(), 1);
 	BS_EQ("un finisher vaut aussi le combo", BSTutorial::EventsOfHit(TEXT("finisher")).Num(), 2);
 	BS_EQ("le Moulinet aussi", BSTutorial::EventsOfHit(TEXT("moulinet")).Num(), 2);
@@ -319,6 +320,10 @@ BS_TEST(FBSTutorialCardsTest, "BestSlayer.Tutorial.Cartes")
 	const FBSMenuTexts& Texts = Catalog().Texts;
 	const FString What = TEXT("tuto.cards.what");
 	BS_TRUE("réserve allumée : la touche, au clavier et à la manette", BSTutorial::CardPhrase(Texts, What, true, false).Contains(TEXT("[C]")) && BSTutorial::CardPhrase(Texts, What, true, true).Contains(TEXT("[LB]")));
+	BSTutorial::SetKeySource([](const FString&, bool) { return FString(TEXT("à régler")); });
+	BS_FALSE("sans touche : pas « appuie sur »", BSTutorial::CardPhrase(Texts, What, true, false).Contains(TEXT("[")) || BSTutorial::MissedPhrase(Texts, false).Contains(TEXT("[")));
+	BSTutorial::SetKeySource(nullptr);
+	BS_TRUE("bandeau avec la touche", BSTutorial::MissedPhrase(Texts, false).Contains(TEXT("[Maj]")));
 	BS_TRUE("réserve éteinte : la pause", BSTutorial::CardPhrase(Texts, What, false, false).Contains(TEXT("pause")));
 	for (const bool bReserve : {true, false})
 	{
