@@ -68,6 +68,9 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	/** Le test du menu pause (BSMenuPauseWorldTest) passe par la vraie prise de commandes. */
+	friend struct FBSMenuPauseProbe;
+
 	struct FEntry
 	{
 		EBSMenuScreenKind Kind = EBSMenuScreenKind::Home;

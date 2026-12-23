@@ -232,6 +232,20 @@ void UBSMatchHeroRig::AbandonCharge()
 	WithKit([](auto& K) { K.AbandonCharge(); });
 }
 
+void UBSMatchHeroRig::ReleaseAttack(const AActor* Actor)
+{
+	if (UBSMatchHeroRig* Rig = Of(Actor))
+	{
+		Rig->AbandonCharge();
+		Rig->SetAttackHeld(false);
+	}
+	else if (UBSHeroCombatComponent* Combat = Actor ? Actor->FindComponentByClass<UBSHeroCombatComponent>() : nullptr)
+	{
+		Combat->AbandonCharge();
+		Combat->SetAttackHeld(false);
+	}
+}
+
 void UBSMatchHeroRig::SetInputLocked(bool bLocked)
 {
 	bInputLocked = bLocked;

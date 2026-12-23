@@ -543,14 +543,14 @@ int main(int Argc, char** Argv)
 		{"severe_split", {.04f, .1f, .2f, .35f}, [&](FBSVfxSim& S) { SevereCast(S, C, Z0, F, true); SevereSplit(S, C, FVector(350, 0, 100), F); }, {}},
 		{"severe_crown", {.15f, .4f, .6f, .75f}, [&](FBSVfxSim& S) { SevereCrown(S, C, Z0, F, .6f); }, {}},
 		{"severe_wave", {.08f, .2f, .4f, .6f}, [&](FBSVfxSim& S) { SevereWave(S, C, Z0, F, 1000.f, 40.f, .4f, false); }, {}},
-		{"severe_fan", {.04f, .1f, .18f, .28f}, [&](FBSVfxSim& S) { SevereFan(S, C, FVector(40, 0, 120), F, 1.f, 6); }, {}},
+		{"severe_fan", {.04f, .1f, .18f, .28f}, [&](FBSVfxSim& S) { SevereFan(S, C, FVector(53, -9, 204), FVector(60, 0, 120), F, 40.f, 1.f, 6); }, {}},
 		// Clic maintenu, vu de la caméra de jeu : braises, prête à 0,3 s, pleine à 1 s (18 et 60 images, severe.json > combos > charge)
 		{"severe_charge", {.25f, .4f, 1.1f, 1.9f}, [&](FBSVfxSim&) { ChargeBegin(3); }, [&](FBSVfxSim& S, float T) { ChargeStep(S, T, 2); }, {}, true},
 		{"severe_charge_depart", {.9f, 1.13f, 1.18f, 1.28f}, [&](FBSVfxSim&) { ChargeBegin(6); }, [&](FBSVfxSim& S, float T) {
 			const int Tick = static_cast<int>(T * 60.f + .5f);
 			if (Tick < 66) { ChargeStep(S, T, 5); }
 			const FVector Palm = SevereChargeHand(C, FVector(0, 0, BodyLift), F), Muzzle(60, 0, 120);
-			if (Tick == 66) { SevereChargeLaunch(S, C, Palm, F); SevereFan(S, C, FVector(0, 0, 105), F, 1.f, 5); }
+			if (Tick == 66) { SevereChargeLaunch(S, C, Palm, F); SevereFan(S, C, Palm, Muzzle, F, 32.f, 1.f, 5); }
 			if (Tick >= 66 && Tick < 88) { for (int I = -2; I <= 2; ++I) { const FVector D(std::cos(I * .14f), std::sin(I * .14f), 0); SevereBolt(S, C, 40 + I, SevereFanPath(C, Muzzle + D * ((Tick - 66) * 40.), Muzzle, Palm), D); } } }, {}, true},
 		{"severe_charge_5", {.25f, .4f, 1.1f, 1.9f}, [&](FBSVfxSim&) { ChargeBegin(6); }, [&](FBSVfxSim& S, float T) { ChargeStep(S, T, 5); }, {}, true},
 		{"severe_crescents", {.1f, .3f, .5f, .7f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {

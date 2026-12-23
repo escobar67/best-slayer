@@ -589,11 +589,7 @@ void UBSMenuSubsystem::TakeInput()
 		// Une direction tenue à l'ouverture ne doit pas rester enfoncée pour le héros
 		PC->FlushPressedKeys();
 		// Ni une charge partir toute seule à la reprise
-		if (UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(PC->GetPawn()))
-		{
-			Rig->AbandonCharge();
-			Rig->SetAttackHeld(false);
-		}
+		UBSMatchHeroRig::ReleaseAttack(PC->GetPawn());
 	}
 	ShowHud(false);
 }

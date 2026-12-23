@@ -169,6 +169,13 @@ void FBSRosterAnimator::OnMove(EBSRosterAnim Move, float HoldS)
 		Play(Move, HoldTime, RosterStrike, 0.f, RosterJumpBlend);
 		break;
 	case EBSRosterAnim::ChargeRelease:
+	{
+		const FBSAnimClip& Clip = Config.Get(Move);
+		const float Lead = Config.ReleaseLeadS >= 0.f ? Config.ReleaseLeadS : Config.LeadS;
+		Play(Move, HoldTime, RosterStrike, FMath::Clamp(Clip.Impact - Lead, 0.f, Clip.Length),
+			Config.ReleaseBlendS >= 0.f ? Config.ReleaseBlendS : Config.Blend);
+		break;
+	}
 	case EBSRosterAnim::JumpCancel:
 	case EBSRosterAnim::DashAttack:
 	case EBSRosterAnim::Skill:

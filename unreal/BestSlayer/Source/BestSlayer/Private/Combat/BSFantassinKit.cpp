@@ -156,6 +156,13 @@ FBSFantassinEventData& FBSFantassinKit::Emit(EBSFantassinEvent Type, const FVect
 
 void FBSFantassinKit::StandDown()
 {
+	// Les lames déjà parties ne touchent plus personne (Godot refuse tout coup dès la fin)
+	for (const FBSBlade& Blade : Blades)
+	{
+		Emit(EBSFantassinEvent::BladeFizzle, Blade.Position);
+	}
+	Blades.Reset();
+	bManualRecall = false;
 	if (UltWindupTicks >= 0)
 	{
 		UltWindupTicks = -1;

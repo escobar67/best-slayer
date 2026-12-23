@@ -84,7 +84,7 @@ namespace BSVfxTestKit
 		case 24: SevereDash(S, C, Zero, Fwd); SevereComet(S, C, Zero, Fwd, 500.f); return true;
 		case 25: SevereLift(S, C, Zero, true); return true;
 		case 26: SevereBoltHit(S, C, Zero); SevereHit(S, C, P, Fwd, true); return true;
-		case 27: SevereFan(S, C, P, Fwd, 1.f, 6); return true;
+		case 27: SevereFan(S, C, P + FVector(0, -10, 80), P, Fwd, 40.f, 1.f, 6); return true;
 		case 28: SevereCrown(S, C, Zero, Fwd, 0.6f); return true;
 		case 29: SevereWave(S, C, Zero, Fwd, 1000.f, 45.f, 0.4f, false); return true;
 		case 30: SevereCrescent(S, C, 8, P, Fwd, 1.f, true, true, 0.3f); SevereCrescent(S, C, 9, P, Fwd, 1.f, false, false, 0.3f); SevereBolt(S, C, 10, P, Fwd); return true;
@@ -396,6 +396,15 @@ BS_TEST(FBSVfxSevereChargeTest, "BestSlayer.Vfx.Severe.ChargeReadsInThreeSteps")
 	BS_TRUE("Trajectoire rejointe", (SevereFanPath(C, Far, From, Hand) - Far).Size() < 0.01);
 	const FVector Near = From + FVector(1, 0, 0) * 100.0;
 	BS_TRUE("Cible à 1 m du départ : l'éclat montré passe par elle", (SevereFanPath(C, Near, From, Hand) - Near).Size() < 40.0);
+	// Fin de partie : zone annoncée et front de la Couronne s'éteignent, même ce qui n'était pas encore sorti
+	FBSVfxSim Ended = BSVfxTestKit::Sim(C);
+	SevereOmen(Ended, C, BSVfxTestKit::Zero, 300.f, 1.f);
+	SevereWave(Ended, C, BSVfxTestKit::Zero, FVector(1, 0, 0), 1000.f, 45.f, 0.4f, false);
+	Ended.Step(0.05f);
+	Ended.EndOmen(SevereOmenMark);
+	Ended.EndOmen(SevereWaveMark);
+	for (int32 I = 0; I < 10; ++I) { Ended.Step(1.f / 60.f); }
+	BS_EQ("Plus aucune flamme annoncée", Ended.GetTongues().Num(), 0);
 	// Ultime annulé : la couronne s'éteint
 	FBSVfxSim Crown = BSVfxTestKit::Sim(C);
 	SevereCrown(Crown, C, BSVfxTestKit::Zero, FVector(1, 0, 0), 0.7f);
