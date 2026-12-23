@@ -2,6 +2,7 @@
 
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Presentation/BSBossStage.h"
 #include "Presentation/BSDangerZoneDecals.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSPresentationData.h"
@@ -16,5 +17,17 @@ ABSPlayAstrarique::ABSPlayAstrarique()
 
 void ABSPlayAstrarique::OnShattered()
 {
-	GetMesh()->SetVisibility(false, true);
+	if (!UBSBossStage::HoldsBody(this))
+	{
+		GetMesh()->SetVisibility(false, true);
+		return;
+	}
+	// Le corps part en morceaux (UBSBossStage) : seuls ses astres et son halo s'éteignent
+	for (USceneComponent* Part : GetMesh()->GetAttachChildren())
+	{
+		if (Part)
+		{
+			Part->SetVisibility(false, true);
+		}
+	}
 }

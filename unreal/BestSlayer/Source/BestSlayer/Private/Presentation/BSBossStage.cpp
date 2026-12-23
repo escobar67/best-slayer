@@ -20,12 +20,14 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/Paths.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Common/BSRosterKitComponent.h"
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Match/BSMatchDirector.h"
+#include "Presentation/BSBossRemains.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSRecyclerScraps.h"
 #include "Vfx/BSVfxWorld.h"
@@ -89,6 +91,7 @@ void UBSBossStage::LoadTuning()
 	FBSFlatJson Feedback;
 	BSFlatJsonLoader::LoadDataFile(TEXT("bosses.json"), BossJson, Errors);
 	BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feedback, Errors);
+	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/depouilles.json"), RemainBoxes, Errors);
 	for (const FString& Error : Errors)
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Arrivée des boss : %s"), *Error);
@@ -105,6 +108,14 @@ void UBSBossStage::LoadTuning()
 	Shake.MaxOffset = Feedback.NumberOr(TEXT("shake_max_offset"), Shake.MaxOffset);
 	Shake.MaxRollDeg = Feedback.NumberOr(TEXT("shake_max_roll_deg"), Shake.MaxRollDeg);
 	Shake.Decay = Feedback.NumberOr(TEXT("shake_decay_per_s"), Shake.Decay);
+}
+
+bool UBSBossStage::HoldsBody(const ABSBossBase* InBoss)
+{
+	const UWorld* W = InBoss ? InBoss->GetWorld() : nullptr;
+	const UBSBossStage* Stage = W ? W->GetSubsystem<UBSBossStage>() : nullptr;
+	const FShow* Show = Stage ? Stage->Shows.FindByPredicate([InBoss](const FShow& One) { return One.Actor.Get() == InBoss; }) : nullptr;
+	return Show && Show->Remains.IsValid() && Show->Remains->ThrowsPieces();
 }
 
 float UBSBossStage::RevealOf(const ABSBossBase* InBoss, float Fallback)
@@ -335,6 +346,19 @@ void UBSBossStage::TickShow(FShow& Show, ABSBossBase& Actor, float Dt)
 		if (Recycleur->IsDead())
 		{
 			Show.Recycler->TickDeath(Show.LastAt, Dt);
+		}
+	}
+	if (Actor.IsDead())
+	{
+		if (!Show.Remains.IsValid())
+		{
+			Show.Remains = MakeShared<FBSBossRemains>();
+			Show.Remains->Begin(Actor, BossJson, RemainBoxes, static_cast<float>(FeetOf(Actor).Z));
+		}
+		if (Show.Remains->Tick(Actor, Dt))
+		{
+			Actor.Destroy();
+			return;
 		}
 	}
 	const bool bIntro = Actor.GetBossState() == EBSBossState::Intro;

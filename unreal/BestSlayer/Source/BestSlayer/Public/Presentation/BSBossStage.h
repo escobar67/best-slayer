@@ -6,6 +6,7 @@
 #include "Presentation/BSArrivalFx.h"
 #include "Presentation/BSBossArrival.h"
 #include "Presentation/BSForgeDoorModel.h"
+#include "Presentation/BSBossRemains.h"
 #include "Presentation/BSRecyclerShow.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "BSBossStage.generated.h"
@@ -40,6 +41,8 @@ public:
 
 	/** Instant de la carte-titre et de la barre du boss (s depuis son apparition) ; Fallback sans mise en scène. */
 	static float RevealOf(const ABSBossBase* InBoss, float Fallback);
+	/** Le corps de ce boss mort est tenu par sa mise en scène (morceaux projetés) : ne pas le cacher. */
+	static bool HoldsBody(const ABSBossBase* InBoss);
 	/** Secousse 0..1 de la caméra du joueur local ; deux demandes d'une même image ne s'additionnent pas. */
 	void AddShake(float Trauma);
 	/** Coup de caméra de AmountM mètres depuis From. */
@@ -63,6 +66,8 @@ private:
 		bool bHidden = false;
 		/** Grand Recycleur seulement : corps en pièces, scies, morceaux. */
 		TSharedPtr<FBSRecyclerShow> Recycler;
+		/** Mort : morceaux projetés, fumées, dépouille qui se défait. */
+		TSharedPtr<FBSBossRemains> Remains;
 		FVector LastAt = FVector::ZeroVector;
 	};
 	TArray<FShow> Shows;
@@ -90,6 +95,8 @@ private:
 
 	/** bosses.json et réglages du verrou. */
 	FBSFlatJson BossJson;
+	/** Data/depouilles.json : boîte de chaque morceau. */
+	FBSFlatJson RemainBoxes;
 	/** `feedback.json > boss_arrival` : sortie de terre. */
 	FBSVfxSheet Risen;
 	bool bLoaded = false;

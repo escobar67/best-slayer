@@ -12,6 +12,7 @@
 #include "BSVfxTestData.h"
 #include "Items/BSItemCueFx.h"
 #include "Presentation/BSArrivalFx.h"
+#include "Presentation/BSRemains.h"
 #include "Presentation/BSBossArrival.h"
 #include "Presentation/BSEndShot.h"
 #include "Presentation/BSForgeDoorModel.h"
@@ -285,6 +286,9 @@ int main(int Argc, char** Argv)
 	};
 	FBSFlatJson Bosses;
 	BSVfxTestData::Load(TEXT("bosses.json"), Bosses);
+	FBSVfxSheet ToadCfg, ScrapCfg;
+	ToadCfg.Take(Bosses, TEXT("mere_crachat.model.shatter"), TEXT("ventre"));
+	ScrapCfg.Take(Bosses, TEXT("grand_recycleur.model.shatter"), TEXT("ferraille"));
 	FBSVfxSheet RiftCfg, LeapCfg, DoorCfg, RisenCfg;
 	FBSFlatJson Feel;
 	BSVfxTestData::Load(TEXT("feedback.json"), Feel);
@@ -620,6 +624,13 @@ int main(int Argc, char** Argv)
 				BSArrivalFx::DrawRift(G, D, RiftCfg, R, Cam); }, true, FVector(-620, 90, 260), FVector(1500, 0, 620)},
 		{"arrivee_saut", {.24f, .4f, .8f, 1.4f}, [&](FBSVfxSim& S) { BSArrivalFx::LeapGust(S, C, LeapCfg, FVector(1000, 0, 0)); }, [&](FBSVfxSim& S, float T) {
 			if (T >= .18f && T < .196f) { BSArrivalFx::LeapImpact(S, C, LeapCfg, FVector(1000, 0, 0)); } }, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
+		{"mort_ventre", {.06f, .3f, .7f, 1.6f}, [&](FBSVfxSim& S) { BSRemains::Splash(S, C, ToadCfg, FVector(1100, 0, 180), FVector(1100, 0, 0), 12.f); }, {}, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
+		{"mort_cratere", {.06f, .3f, .7f, 1.6f}, [&](FBSVfxSim& S) { BSRemains::Crash(S, C, ScrapCfg, FVector(1100, 0, 0), 12.f); }, {}, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
+		{"mort_arrachement", {.05f, .15f, .35f, .7f}, [&](FBSVfxSim& S) { for (int32 I = 0; I < 4; ++I) { BSRemains::Tear(S, C, C.SignatureOf(TEXT("grand_recycleur")), FVector(900, I < 2 ? 150 : -150, 320 + 40 * (I % 2)), FVector(0, I < 2 ? 1 : -1, .7).GetSafeNormal()); } }, {}, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
+		{"mort_choc", {.05f, .15f, .35f, .7f}, [&](FBSVfxSim& S) { BSRemains::Thud(S, C, C.SignatureOf(TEXT("astrarique")), FVector(500, 100, 0), 320.f); BSRemains::Thud(S, C, C.SignatureOf(TEXT("grand_recycleur")), FVector(500, -250, 0), 160.f); }, {}},
+		{"mort_fumee", {.4f, 1.2f, 2.4f, 3.4f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			const int32 Beat = static_cast<int32>(T / .2f);
+			if (Beat != static_cast<int32>((T - 1.f / 60.f) / .2f)) { BSRemains::Puff(S, C, ScrapCfg, TEXT("smoke.2"), FVector(900, 0, 200), T / 9.f); if (T > 1.5f) { BSRemains::Veil(S, C, ScrapCfg, FVector(900, 0, 0), Beat); } } }, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
 		{"astral_ligne", {.05f, .12f, .4f, .8f}, [&](FBSVfxSim& S) { AstralLine(S, C, FVector(250, 200, 0), FVector(1, -.25, 0).GetSafeNormal(), 1400.f, 1.f); }, {}},
 		{"astral_laser", {.05f, .12f, .4f, .8f}, [&](FBSVfxSim& S) { AstralLine(S, C, FVector(900, 0, 0), FVector(-.3, 1, 0).GetSafeNormal(), 900.f, 1.5f); }, {}},
 		{"arrivee_terre", {.3f, 1.3f, 1.62f, 2.1f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
