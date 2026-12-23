@@ -386,7 +386,7 @@ namespace BSRunOfferBoardDetail
 		if (bUnique) { RunningLight(C, Shell.Grow(-1.5f), V.bReduceMotion ? 0.12f : V.Clock, 1.f); }
 		// Carte visée : le même filet ivoire pour toutes les raretés, et les autres cartes en retrait
 		if (Aim > 0.01f) { C.Frame(Shell.Grow(6.f), 2.f, BSMenuTint::Ink.WithA(Aim)); }
-		else if (!bOut && V.bUnlocked) { C.Box(Shell, FBSMenuColor{0.f, 0.f, 0.f, 0.22f}); }
+		else if (!bOut && V.bUnlocked) { C.Box(Shell, FBSMenuColor{0.f, 0.f, 0.f, 0.12f}); }
 		if (!bOut && !V.bUnlocked) { C.Box(Shell, FBSMenuColor{0.f, 0.f, 0.f, 0.42f}); }
 		if (bChosen) { C.Box(Shell, OfferWhite.WithA((V.bPhotosensitive ? 0.12f : 0.5f) * FMath::Max(1.f - V.Exit * 2.f, 0.f))); }
 		return bCut;

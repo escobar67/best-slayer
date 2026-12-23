@@ -264,7 +264,7 @@ void FBSRunHudBoard::PaintProgress(IBSMenuCanvas& C) const
 		const FBSMenuLayer L(C, InOut(OverflowAge, 0.15f, Tuning.OverflowS, 0.4f));
 		FBSMenuTextStyle Say = BSMenuDraw::Strong(19.f, BSMenuTint::Ink);
 		Say.Shadow = 2.f;
-		const FString Line = FString(TEXT("Ressource au maximum : +")) + FString::FromInt(OverflowXp) + FString(TEXT(" XP"));
+		const FString Line = FString(TEXT("Plein : +")) + FString::FromInt(OverflowXp) + FString(TEXT(" XP"));
 		C.Box({At, Base - 23.f, C.TextWidth(Line, Say) + 20.f, 33.f}, Ink.WithA(0.82f)); // lisible aussi sur un sol clair
 		C.Text(At + 10.f, Base, Line, Say);
 	}

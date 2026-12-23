@@ -165,11 +165,46 @@ namespace BSRunHudSheetDetail
 		return Y + Step * static_cast<float>((At + Columns - 1) / Columns) + 30.f;
 	}
 
+	FString PartWord(const FBSRunHudStatPart& P)
+	{
+		return (P.Name.StartsWith(TEXT("Rendements")) ? FString(TEXT("Rendement réduit")) : P.Name) + FString(TEXT(" ")) + P.Text;
+	}
+
+	/** Sources nommées en entier, à la ligne quand il le faut ; Draw nul : mesure seule. Renvoie le nombre de lignes. */
+	int32 PartLines(const IBSMenuCanvas& C, IBSMenuCanvas* Draw, const FBSRunHudStatRow& R, float X, float Base, float W)
+	{
+		constexpr int32 MaxPartLines = 3;
+		float Tx = X;
+		int32 Line = 0;
+		for (int32 I = 0; I < R.Parts.Num(); ++I)
+		{
+			const FBSRunHudStatPart& P = R.Parts[I];
+			const FBSMenuTextStyle S = BSMenuDraw::Body(18.f, P.bGood ? PartColor(P) : Worse);
+			const FString Word = PartWord(P);
+			const float Ww = C.TextWidth(Word, S);
+			if (Tx > X && Tx + Ww > X + W)
+			{
+				Tx = X;
+				++Line;
+				if (Line + 1 == MaxPartLines && I + 1 < R.Parts.Num())
+				{
+					const int32 Left = R.Parts.Num() - I;
+					if (Draw) { Draw->Text(X, Base + 22.f * static_cast<float>(Line), FString(TEXT("+")) + FString::FromInt(Left) + FString(TEXT(" autres")), BSMenuDraw::Body(18.f, BSMenuTint::Dim)); }
+					break;
+				}
+			}
+			if (Draw) { Draw->TextFit(Tx, Base + 22.f * static_cast<float>(Line), X + W - Tx, Word, S); }
+			Tx += Ww + 16.f;
+		}
+		return Line + 1;
+	}
+
 	/** Hauteur d'une ligne de stat ; Detail 2 : sources nommées, 1 : barre seule, 0 : valeur seule. */
-	float RowHeight(const FBSRunHudStatRow& R, int32 Detail)
+	float RowHeight(const IBSMenuCanvas& C, const FBSRunHudStatRow& R, int32 Detail, float W)
 	{
 		if (!R.bChanged || R.Parts.Num() == 0) { return R.Note.IsEmpty() ? 31.f : 52.f; }
-		return 31.f + (R.Note.IsEmpty() ? 0.f : 21.f) + (Detail >= 1 && R.Parts.Num() > 1 ? 11.f : 0.f) + (Detail >= 2 ? 26.f : 0.f);
+		return 31.f + (R.Note.IsEmpty() ? 0.f : 21.f) + (Detail >= 1 && R.Parts.Num() > 1 ? 11.f : 0.f)
+			+ (Detail >= 2 ? 4.f + 22.f * static_cast<float>(PartLines(C, nullptr, R, 0.f, 0.f, W)) : 0.f);
 	}
 
 	void StatRow(IBSMenuCanvas& C, const FBSRunHudStatRow& R, float X, float Y, float W, int32 Detail)
@@ -205,34 +240,7 @@ namespace BSRunHudSheetDetail
 			Px += Pw + 3.f;
 		}
 		if (Detail < 2) { return; }
-		float Tx = X;
-		for (int32 I = 0; I < R.Parts.Num(); ++I)
-		{
-			const FBSRunHudStatPart& P = R.Parts[I];
-			const FBSMenuTextStyle S = BSMenuDraw::Body(18.f, P.bGood ? PartColor(P) : Worse);
-			// « Rendements décroissants » ne tient nulle part en entier : le même mot court sur toutes les lignes
-			const FString Name = P.Name.StartsWith(TEXT("Rendements")) ? FString(TEXT("Cumul")) : P.Name;
-			const FString Word = Name + FString(TEXT(" ")) + P.Text;
-			const FString Rest = FString(TEXT("+")) + FString::FromInt(R.Parts.Num() - I) + FString(R.Parts.Num() - I > 1 ? TEXT(" autres") : TEXT(" autre"));
-			const float Reserve = I + 1 < R.Parts.Num() ? C.TextWidth(Rest, S) + 16.f : 0.f;
-			const float Ww = C.TextWidth(Word, S);
-			if (Tx + Ww + Reserve > X + W)
-			{
-				if (I == 0) { C.TextFit(Tx, At + 24.f, W, Word, S); }
-				else if (I + 1 == R.Parts.Num())
-				{
-					// Dernière source trop longue : son premier mot et sa valeur suffisent
-					const TArray<FString> Words = C.Wrap(P.Name, S, 1.f);
-					const FString Brief = (Words.Num() > 0 ? Words[0] : P.Name) + FString(TEXT(" ")) + P.Text;
-					// Plus la place du nom : la valeur, elle, reste
-					C.Text(Tx, At + 24.f, Tx + C.TextWidth(Brief, S) <= X + W ? Brief : P.Name.Mid(0, 4) + FString(TEXT(". ")) + P.Text, S);
-				}
-				else { C.Text(Tx, At + 24.f, Rest, BSMenuDraw::Body(18.f, BSMenuTint::Dim)); }
-				break;
-			}
-			C.Text(Tx, At + 24.f, Word, S);
-			Tx += Ww + 16.f;
-		}
+		(void)PartLines(C, &C, R, X, At + 24.f, W);
 	}
 
 	/** Bonus nul et sans intérêt à lire ligne par ligne : « 0 % », « ×1,00 », « +0 % ». */
@@ -252,7 +260,7 @@ namespace BSRunHudSheetDetail
 			float Need = 2.f * 42.f + 20.f + 110.f; // les stats sans bonus, repliées en bas
 			for (const FBSRunHudStatRow& R : V.Stats)
 			{
-				if ((R.Group == A || R.Group == B) && !IsNeutral(R)) { Need += RowHeight(R, Detail); }
+				if ((R.Group == A || R.Group == B) && !IsNeutral(R)) { Need += RowHeight(C, R, Detail, W); }
 			}
 			if (Need <= Bottom - Top + 16.f) { break; }
 			if (Detail == 0)
@@ -276,7 +284,7 @@ namespace BSRunHudSheetDetail
 					bAny = true;
 				}
 				StatRow(C, R, X, Y, W, Detail);
-				Y += RowHeight(R, Detail);
+				Y += RowHeight(C, R, Detail, W);
 			}
 			if (bAny) { Y += 44.f; }
 		}

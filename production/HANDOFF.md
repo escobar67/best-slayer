@@ -14,7 +14,7 @@
 - 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **HUD de partie, cartes et fiche du héros portés**
   (`UI/Hud/`) : niveau, XP, ressources, objets, coéquipiers, barres d'ennemis, cartes avec relance (R / Y) et gain réel avant → après,
   fiche tenue (Tab / Vue), offres en réserve (D-06 : C, Souris 4, LB). Écarts AAA codés : E01, E10, E12, U01 à U09, U14, U19, U20, H05,
-  H09, H14 ; U21 pour la fiche seulement. Relecteurs neufs successifs : 7, 7, 7,6, 7,5, 7,7 et 7,6/10 (points bloquants corrigés ensuite, pas renotés) hors illustrations d'objets.
+  H09, H14 ; U21 pour la fiche seulement. Relecteurs neufs successifs : 7, 7, 7,6, 7,5, 7,7, 7,6, 7,5 et 7,7/10 (sous le seuil de 8) hors illustrations d'objets.
   534/534 tests au cloud, `check-engine.sh` 267 .cpp à 0 erreur. **Jamais compilé avec MSVC ni vu en jeu.**
   À savoir : les cartes annoncent les transformations, mais **la partie Unreal ne les accorde pas** (`FBSHeroInventory` n'a pas d'appelant
   dans `Match/`). La fiche ne montre que celles vraiment posées sur le héros.

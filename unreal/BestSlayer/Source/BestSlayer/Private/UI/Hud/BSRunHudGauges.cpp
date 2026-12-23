@@ -14,6 +14,27 @@ namespace BSRunHudGaugesDetail
 		return FBSMenuColor{A.R + (B.R - A.R) * K, A.G + (B.G - A.G) * K, A.B + (B.B - A.B) * K, A.A};
 	}
 
+	/** Fenêtre ouverte (second appui, croissants dehors) : une seule couleur, distincte de l'ivoire « prêt ». */
+	constexpr FBSMenuColor OpenWindow{1.f, 0.72f, 0.42f, 1.f};
+
+	/** Contour octogonal d'épaisseur T, posé sur les pans coupés du cadre forgé ; Cut : côté d'un coin coupé. */
+	void Octagon(IBSMenuCanvas& C, const FBSMenuRect& R, float Cut, float T, const FBSMenuColor& Tint)
+	{
+		C.Box({R.X + Cut, R.Y, R.W - 2.f * Cut, T}, Tint);
+		C.Box({R.X + Cut, R.Bottom() - T, R.W - 2.f * Cut, T}, Tint);
+		C.Box({R.X, R.Y + Cut, T, R.H - 2.f * Cut}, Tint);
+		C.Box({R.Right() - T, R.Y + Cut, T, R.H - 2.f * Cut}, Tint);
+		// Pans à 45° : marches d'un pixel, sans maillage ; Slate n'offre pas de ligne sur cette surface
+		for (float D = 0.f; D < Cut; D += 1.f)
+		{
+			const float Up = Cut - D - 1.f;
+			C.Box({R.X + D, R.Y + Up, T, 1.f}, Tint);
+			C.Box({R.Right() - D - T, R.Y + Up, T, 1.f}, Tint);
+			C.Box({R.X + D, R.Bottom() - Up - 1.f, T, 1.f}, Tint);
+			C.Box({R.Right() - D - T, R.Bottom() - Up - 1.f, T, 1.f}, Tint);
+		}
+	}
+
 	/** Plaque d'encre centrée sur un texte, éteinte sur les bords. */
 	void Shade(IBSMenuCanvas& C, float X, float Y, float W, float H)
 	{
@@ -78,7 +99,7 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 	const FBSMenuLayer Fade(Full, Alpha);
 	FBSRunHudZoom C(Full, Zoom, 0.f, IBSMenuCanvas::Height * (1.f - Zoom));
 	const float Px = L.SlotPx;
-	const float Y = IBSMenuCanvas::Height - L.SlotBottom - Px - 30.f;
+	const float Y = IBSMenuCanvas::Height - L.SlotBottom - Px - 36.f;
 	const float RightEdge = C.Width() - L.SlotRight;
 	float X = RightEdge - Px;
 	float Above = Y - 22.f;
@@ -91,7 +112,7 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		const FBSMenuColor Tone = S.bGauge ? BSMenuTint::Ink : BSMenuTint::Steel;
 		const FBSMenuRect R{X, Y, Px, Px};
 		const float Mid = X + Px * 0.5f;
-		if (bAgain && !L.bPhotosensitive) { C.Glow(R, 20.f, BSMenuTint::SteelLight.WithA(0.45f)); }
+		if (bAgain && !L.bPhotosensitive) { C.Glow(R, 20.f, OpenWindow.WithA(0.35f)); }
 		if (C.ImageSize(TEXT("v3/slot.png")).X > 0.f) { C.Image(TEXT("v3/slot.png"), R, {0.f, 0.f, 1.f, 1.f}, GaugeWhite); }
 		else { C.Box(R, Ink.WithA(0.82f)); }
 		// En recharge, l'icône baisse mais se reconnaît ; le chiffre se pose dans le bas de la case
@@ -115,7 +136,7 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		const bool bUltimate = bReady && S.bGauge;
 		if (bUltimate)
 		{
-			C.Frame(R.Grow(4.f), 3.f, BSMenuTint::Ink);
+			Octagon(C, R.Grow(Px * 0.06f + 3.f), Px * 0.16f, 3.f, BSMenuTint::Ink);
 		}
 		if (S.Flash > 0.f)
 		{
@@ -138,9 +159,10 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		if (bAgain)
 		{
 			// Case allumée, ce que fera le second appui juste au-dessus, et le temps qui fond sous la case
-			C.Frame(R.Grow(4.f), 2.f, BSMenuTint::SteelLight);
-			C.Box({X, Y + Px + 1.f, Px, 5.f}, Ink.WithA(0.85f));
-			C.Box({X, Y + Px + 1.f, Px * FMath::Clamp(S.AgainShare, 0.f, 1.f), 5.f}, BSMenuTint::SteelLight);
+			Octagon(C, R.Grow(Px * 0.06f + 3.f), Px * 0.16f, 3.f, OpenWindow);
+			const FBSMenuRect Melt{X, Y + Px + 11.f, Px, 6.f};
+			C.Box(Melt.Grow(1.f), Ink.WithA(0.9f));
+			C.Box({Melt.X, Melt.Y, Px * FMath::Clamp(S.AgainShare, 0.f, 1.f), Melt.H}, OpenWindow);
 			const FBSMenuTextStyle Word = BSMenuDraw::Strong(22.f, GaugeWhite).Aligned(EBSMenuAlign::Center);
 			const float W = C.TextWidth(S.Again, Word);
 			const float At = FMath::Min(Mid, C.Width() - 24.f - W * 0.5f);
@@ -150,14 +172,15 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		}
 		FBSMenuTextStyle Key = BSMenuDraw::Number(20.f, bReady ? BSMenuTint::Ink : BSMenuTint::Soft).Aligned(EBSMenuAlign::Center);
 		Key.Shadow = 2.f;
+		// La touche garde sa place, que la barre du second appui soit là ou non
 		const float Kw = FMath::Max(C.TextWidth(S.Key, Key) + 18.f, 34.f);
-		C.Box({Mid - Kw * 0.5f, Y + Px + 7.f, Kw, 24.f}, bReady ? BSMenuTint::Ink : Ink.WithA(0.72f));
+		C.Box({Mid - Kw * 0.5f, Y + Px + 21.f, Kw, 24.f}, bReady ? BSMenuTint::Ink : Ink.WithA(0.72f));
 		if (bReady)
 		{
 			Key.Color = Ink;
 			Key.Shadow = 0.f;
 		}
-		C.Text(Mid, Y + Px + 25.f, S.Key, Key);
+		C.Text(Mid, Y + Px + 39.f, S.Key, Key);
 		X -= Px + 26.f;
 	}
 	const FString Line = CrescentLine(Crescents);
