@@ -488,7 +488,7 @@ def make_lods(destination, count=LOD_COUNT):
 
 def main():
     config = json.load(open(os.path.join(TOOLS, "models.json"), encoding="utf-8"))
-    report = {"engine": unreal.SystemLibrary.get_engine_version(), "models": []}
+    report = {"engine": unreal.SystemLibrary.get_engine_version(), "models": [], "errors": []}
 
     for model in config["models"]:
         source = os.path.join(SOURCE_ART, model["path"] + ".glb")
@@ -496,30 +496,45 @@ def main():
         entry = {"id": model["id"], "source": source, "destination": destination, "assets": []}
         if not os.path.exists(source):
             entry["error"] = "GLB introuvable (lancer prepare-models.ps1)"
+            report["errors"].append("{} : {}".format(model["id"], entry["error"]))
             report["models"].append(entry)
             continue
-        import_glb(source, destination, model)
-        entry["renommages"] = tidy_names(model, destination)
-        entry["lods"] = make_lods(destination, int(model.get("lods", LOD_COUNT)))
-        for path in unreal.EditorAssetLibrary.list_assets(destination, recursive=True, include_folder=False):
-            asset = unreal.load_asset(str(path))
-            if asset:
-                entry["assets"].append(describe(asset))
-        fixed = {}
-        for info in entry["assets"]:
-            change = fix_texture(info, budget(model)[1])
-            if change:
-                fixed[info["name"]] = change
-        entry["textures_corrigees"] = fixed
-        entry["checks"] = check(model, entry)
-        entry["verdict"] = "ok" if all(c["verdict"] == "ok" for c in entry["checks"].values()) else "a_verifier"
+        # Un modèle en échec n'arrête pas les suivants : l'erreur est nommée dans le rapport (contrôle AAA R29).
+        try:
+            import_one(model, source, destination, entry)
+        except Exception as error:  # noqa: BLE001 — nommé dans le rapport, l'import continue
+            entry["error"] = "import en échec : {}".format(error)
+            entry["verdict"] = "erreur"
+            report["errors"].append("{} : {}".format(model["id"], entry["error"]))
+            unreal.log_error("Best Slayer : {} non importé ({})".format(model["id"], error))
         report["models"].append(entry)
-        unreal.log("Best Slayer : {} importé ({} assets, {})".format(model["id"], len(entry["assets"]), entry["verdict"]))
 
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)
     with open(REPORT, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
     unreal.log("Best Slayer : rapport d'import écrit dans " + REPORT)
+    if report["errors"]:
+        unreal.log_error("Best Slayer : import en échec pour " + ", ".join(e.split(" :")[0] for e in report["errors"]))
+
+
+def import_one(model, source, destination, entry):
+    """Importe un modèle, LOD, contrôles ; remplit entry (rapport)."""
+    import_glb(source, destination, model)
+    entry["renommages"] = tidy_names(model, destination)
+    entry["lods"] = make_lods(destination, int(model.get("lods", LOD_COUNT)))
+    for path in unreal.EditorAssetLibrary.list_assets(destination, recursive=True, include_folder=False):
+        asset = unreal.load_asset(str(path))
+        if asset:
+            entry["assets"].append(describe(asset))
+    fixed = {}
+    for info in entry["assets"]:
+        change = fix_texture(info, budget(model)[1])
+        if change:
+            fixed[info["name"]] = change
+    entry["textures_corrigees"] = fixed
+    entry["checks"] = check(model, entry)
+    entry["verdict"] = "ok" if all(c["verdict"] == "ok" for c in entry["checks"].values()) else "a_verifier"
+    unreal.log("Best Slayer : {} importé ({} assets, {})".format(model["id"], len(entry["assets"]), entry["verdict"]))
 
 
 main()

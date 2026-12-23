@@ -595,6 +595,9 @@ def main():
                 if not got or got.get_path_name() != want:
                     report["errors"].append("{} / {} : l'emplacement pointe sur {} au lieu de {}".format(
                         model["id"], slot_name, got.get_path_name() if got else None, want))
+        if not entry["slots"]:
+            # Modèle absent ou import en échec : aucun maillage n'a reçu de matériau (contrôle AAA R29)
+            report["errors"].append("{} : aucun maillage dans {} (import_models.py en échec ?)".format(model["id"], root))
         report["models"].append(entry)
         unreal.log("Best Slayer : matériaux de {} posés ({} emplacements)".format(model["id"], len(entry["slots"])))
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)
