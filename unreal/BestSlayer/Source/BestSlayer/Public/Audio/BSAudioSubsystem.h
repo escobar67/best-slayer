@@ -11,6 +11,7 @@
 #include "Waves/BSWaveDirector.h"
 #include "BSAudioSubsystem.generated.h"
 
+struct FBSFantassinEventData;
 class ABSBossBase;
 class UBSMatchFeed;
 class ABSEnemyBase;
@@ -96,6 +97,7 @@ private:
 	// Écoute des acteurs du jeu
 	void BindActor(AActor* Actor);
 	void HandleActorSpawned(AActor* Actor);
+	void HandleFantassinEvent(const FBSFantassinEventData& Event);
 	UFUNCTION() void HandleCombatEvent(const FBSCombatEventInfo& Info);
 	UFUNCTION() void HandleHitLanded(const FBSHitLandedInfo& Hit);
 	UFUNCTION() void HandleHeroHurt(const FBSHeroHurtInfo& Hurt);

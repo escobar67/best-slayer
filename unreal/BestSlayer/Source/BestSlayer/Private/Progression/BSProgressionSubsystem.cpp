@@ -138,7 +138,6 @@ bool UBSProgressionSubsystem::LoadData()
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("mutators.json"), MutatorsJson, Errors);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), StatsJson, Errors);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("arena_waves.json"), Waves, Errors);
-	FBSItemCatalog::NotePortGaps(Items);
 	bOk = bOk && Data.Load(Items, Progression, Currencies, MutatorsJson, StatsJson, Errors);
 	Data.CoopScalePerPlayer = BSProgressionNum::Exact(Waves.NumberOr(TEXT("coop_scale_per_player"), 0.6f));
 	for (const FString& E : Errors)

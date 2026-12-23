@@ -14,7 +14,8 @@
 			"tag": "Fantassin",
 			"scale_from": "hero_stature",
 			"body": { "radius": 0.38, "height": 1.8 },
-			"clips_sidecar": "SourceArt/characters/chr_fantassin_tripo_jeu.clips.json"
+			"clips_sidecar": "SourceArt/characters/chr_fantassin_tripo_jeu.clips.json",
+			"props": { "lames": "fantassin_lames" }
 		},
 		"faucheur": {
 			"path": "enemies/enm_faucheur_tripo_rig",
@@ -274,6 +275,12 @@
 			"props": {
 				"weight": "prop_weight"
 			}
+		},
+		"fantassin_lames": {
+			"path": "characters/chr_fantassin_lames",
+			"tag": "Fantassin_lames",
+			"scale": 1.35,
+			"parts": ["Lames"]
 		},
 		"severe_eclats": {
 			"path": "weapons/wpn_severe_eclats",

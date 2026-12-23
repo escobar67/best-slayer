@@ -67,21 +67,21 @@ namespace BSMenuSubsystemDetail
 	/** Coups que le combat Unreal sait nommer aujourd'hui (EBSHitTag). */
 	const TArray<FString>& KnownTags()
 	{
-		static const TArray<FString> Tags = {FString(TEXT("finisher")), FString(TEXT("moulinet"))};
+		static const TArray<FString> Tags = []
+		{
+			TArray<FString> Names;
+			for (uint8 I = 0; I <= static_cast<uint8>(EBSHitTag::RustBurst); ++I)
+			{
+				Names.AddUnique(FString(BSHeroTags::Name(static_cast<EBSHitTag>(I))));
+			}
+			return Names;
+		}();
 		return Tags;
 	}
 
 	FString TagOf(EBSHitKind Kind)
 	{
-		switch (Kind)
-		{
-		case EBSHitKind::Finisher: return FString(TEXT("finisher"));
-		case EBSHitKind::Moulinet: return FString(TEXT("moulinet"));
-		case EBSHitKind::DashAttack: return FString(TEXT("dash_attack"));
-		case EBSHitKind::PlungeStab:
-		case EBSHitKind::PlungeWave: return FString(TEXT("plunge"));
-		default: return FString(TEXT("combo"));
-		}
+		return FString(BSHeroTags::Name(static_cast<EBSHitTag>(Kind))); // même ordre, vérifié dans BSHeroCombatComponent.h
 	}
 
 	bool JustPressed(const APlayerController* PC, const FKey& Keyboard, const FKey& Pad)
