@@ -16,7 +16,7 @@
   d'intégration : `git apply --3way unreal/BestSlayer/Source/BestSlayer/Private/Core/branchement.patch` (options en cinq onglets, touches du joueur
   au hub, en partie et dans le HUD). Décisions S-01 à S-20 dans `unreal/DECISIONS.md`. **Jamais compilé avec MSVC ni lancé.** Reste : écran de
   remappage, partie suspendue côté `Match/`. **Attend le PC** : liste en bas de `Private/Core/README.md`.
-  Reproduire : `bash unreal/tools/cloud-tests/run.sh core` (63 tests) et `bash unreal/tools/cloud-tests/check-engine.sh`.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh core` (66 tests) et `bash unreal/tools/cloud-tests/check-engine.sh`.
 - 2026-12-23 (Claude, fil « Porter Demain-9 vers Unreal ») : **percée et Élan de Demain-9, second tour AAA (H28 à H32)** : la lance
   part de côté et finit au bout du pied, dans l'axe du coup ; l'étoile éclate sur la cible au contact (`OnDemain9HitBP`), rien
   si le coup rate ; deux lances de bord au rayon frappé, lu dans le kit ; l'écho de l'Élan rejoue la même lance, plus pâle ;

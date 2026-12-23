@@ -450,7 +450,9 @@ std::vector<std::string> BSSettingsModel::LeftWithout(const FBSBindings& B, cons
 	const EBSBindSlot Slot = SlotOf(Key);
 	for (const std::string& Other : Assign(After, Action, Key))
 	{
-		if (After.Get(Other, Slot).empty() && EffectiveExtras(After, Other).empty() && FindAction(Other)->bWired)
+		const std::vector<std::string> Extras = EffectiveExtras(After, Other);
+		const bool bExtra = std::any_of(Extras.begin(), Extras.end(), [Slot](const std::string& Extra) { return SlotOf(Extra) == Slot; });
+		if (After.Get(Other, Slot).empty() && !bExtra && FindAction(Other)->bWired)
 		{
 			Out.push_back(Other);
 		}

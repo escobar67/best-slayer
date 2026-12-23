@@ -338,6 +338,41 @@ BS_TEST(FBSCoreSettingsHeld, "BestSlayer.Core.Reglages.FichierTenuJamaisEcrase")
 	Store.Set("audio/music", 0.9);
 	BS_TRUE("dit au joueur", Told == 1);
 	BS_TRUE("fichier intact", Disk.Files["settings.json"] == Before);
+	// Libéré pendant la session : les changements s'ajoutent aux choix gardés
+	int32 All = 0;
+	Store.OnChanged = [&All](EBSSettingsPart Part) { All += Part == EBSSettingsPart::All ? 1 : 0; };
+	Disk.FailRead.clear();
+	Store.Set("audio/sfx", 0.3);
+	FBSSettingsStore Next(Disk);
+	Next.Load();
+	BS_TRUE("repris", !Store.IsLocked() && All == 1 && Next.Get().Music == 0.9 && Next.Get().Sfx == 0.3);
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreSettingsHeldUntouched, "BestSlayer.Core.Reglages.FichierLibereGardeLesChoix")
+{
+	FBSMemoryDisk Disk;
+	{
+		FBSSettingsStore Store(Disk);
+		Store.Load();
+		Store.Set("audio/music", 0.2);
+		Store.Rebind("jump", "J");
+	}
+	Disk.FailRead = {"settings.json"};
+	FBSSettingsStore Store(Disk);
+	Store.Load();
+	Disk.FailRead.clear();
+	Store.BeginEdit();
+	BS_TRUE("relus à l'ouverture des options", Store.Get().Music == 0.2 && Store.GetBindings().Get("jump", EBSBindSlot::Keyboard) == "J");
+	Store.EndEdit();
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreDashLoss, "BestSlayer.Core.Touches.SecondBoutonDuDash")
+{
+	const FBSBindings B = BSSettingsModel::DefaultBindings();
+	const std::vector<std::string> Lost = BSSettingsModel::LeftWithout(B, "look_left", "LeftShift");
+	BS_TRUE("le bouton B ne remplace pas une touche du clavier", Lost.size() == 1 && Lost[0] == "dash");
 	BS_PASS;
 }
 

@@ -897,7 +897,9 @@ void FBSProfileStore::RememberLaunch(const FBSSaveValue& Launch)
 
 void FBSProfileStore::BeginMatch(int64 Seed, const std::string& Mode, const std::string& Hero)
 {
-	RetrySave();   // une victoire encore en attente s'écrit avant que la suivante commence
+	// Profil redevenu libre, ou victoire encore en attente : tout s'écrit avant que la partie suivante commence
+	Retake();
+	RetrySave();
 	MatchMode = Mode;
 	MatchId.clear();
 	OpenMarker = FBSSaveValue();

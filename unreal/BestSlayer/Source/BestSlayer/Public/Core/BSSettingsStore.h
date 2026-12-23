@@ -27,10 +27,10 @@ public:
 	bool Load();
 	/** Vrai après Load si le fichier présent était illisible. */
 	bool WasDamaged() const { return bDamaged; }
-	/** Vrai si le fichier existe mais n'a pas pu être lu (tenu par un autre programme) : il n'est alors jamais réécrit. */
+	/** Vrai si le fichier existe mais n'a pas pu être lu (tenu par un autre programme) : relu et complété dès qu'il est libre, jamais écrasé. */
 	bool IsLocked() const { return bLocked; }
 	bool Save();
-	void BeginEdit() { bHold = true; }
+	void BeginEdit();
 	void EndEdit();
 	int32 GetWriteCount() const { return WriteCount; }
 
@@ -60,6 +60,8 @@ private:
 	int32 WriteCount = 0;
 
 	void Changed(EBSSettingsPart Part);
+	/** Fichier tenu au lancement et libre maintenant : le relit, en gardant ce que le joueur a changé entre-temps. */
+	void Reclaim();
 };
 
 /**

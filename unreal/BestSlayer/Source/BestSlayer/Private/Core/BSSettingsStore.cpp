@@ -62,15 +62,60 @@ bool FBSSettingsStore::Load()
 	return bRead || bLocked;
 }
 
+void FBSSettingsStore::Reclaim()
+{
+	std::string Bytes;
+	FBSSaveValue OnDisk;
+	if (!bLocked || !Disk.Read(BSSettingsStoreDetail::File, Bytes) || !BSSaveJson::Parse(Bytes, OnDisk) || !OnDisk.IsObject())
+	{
+		return;
+	}
+	// Seul ce que le joueur a changé depuis le lancement, donc par rapport aux valeurs de départ, passe devant le fichier
+	bLocked = false;
+	FBSSaveValue Start = FBSSaveValue::Object();
+	FBSSaveValue Mine = FBSSaveValue::Object();
+	BSSettingsModel::Write(FBSGameSettings(), Start);
+	BSSettingsModel::Write(Settings, Mine);
+	Root = OnDisk;
+	for (int32 I = 0; I < Mine.Num(); ++I)
+	{
+		const std::string Section = Mine.KeyAt(I);
+		for (int32 K = 0; K < Mine.At(I).Num(); ++K)
+		{
+			const std::string& Key = Mine.At(I).KeyAt(K);
+			if (Mine.At(I).At(K) != Start[Section][Key])
+			{
+				Root.Edit(Section).Set(Key, Mine.At(I).At(K));
+			}
+		}
+	}
+	Settings = BSSettingsModel::Read(Root);
+	if (Bindings == BSSettingsModel::DefaultBindings())
+	{
+		Bindings = BSSettingsModel::ReadBindings(Root["bindings"]);
+	}
+	if (OnChanged)
+	{
+		OnChanged(EBSSettingsPart::All);
+	}
+}
+
+void FBSSettingsStore::BeginEdit()
+{
+	bHold = true;
+	Reclaim();
+}
+
 bool FBSSettingsStore::Save()
 {
-	bDirty = false;
+	Reclaim();
+	bDirty = bLocked;   // tenu : EndEdit réessaie
 	if (bLocked)
 	{
 		// Ce sont les valeurs de départ qui partiraient à la place des choix du joueur
 		if (OnSaveFailed)
 		{
-			OnSaveFailed(TEXT("Tes options sont tenues par un autre programme : elles reviendront au prochain lancement."));
+			OnSaveFailed(TEXT("Tes options sont tenues par un autre programme : le jeu réessaiera à la fermeture."));
 		}
 		return false;
 	}
@@ -189,7 +234,7 @@ bool FBSRebindSession::Begin(const std::string& InAction, EBSBindSlot InSlot)
 	Pending.clear();
 	State = EState::Waiting;
 	Left = TimeoutS;
-	Message = Slot == EBSBindSlot::Gamepad ? TEXT("Appuie sur un bouton de la manette. Start ou Échap pour annuler.")
+	Message = Slot == EBSBindSlot::Gamepad ? TEXT("Appuie sur un bouton de la manette. Menu ou Échap pour annuler.")
 		: TEXT("Appuie sur une touche ou un bouton de la souris. Échap pour annuler.");
 	return true;
 }

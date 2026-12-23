@@ -18,6 +18,13 @@
 
 namespace BSSettingsSubsystemDetail
 {
+	/** Niveau Unreal d'un choix « Basse, Moyenne, Haute » ; −1 : celui de la qualité d'ensemble. */
+	int32 LevelOf(int32 Choice, int32 Quality)
+	{
+		constexpr int32 Levels[] = {0, 1, 3};
+		return Choice < 0 ? Quality : Levels[FMath::Min(Choice, 2)];
+	}
+
 	/** Silence après lequel un changement part sur le disque (s). */
 	constexpr float WriteDelayS = 0.5f;
 	constexpr float LayoutCheckS = 1.f;
@@ -225,12 +232,19 @@ void UBSSettingsSubsystem::ApplyAudio(const UWorld& World) const
 	}
 	const FBSGameSettings& S = Store->Get();
 	const auto Bus = [Audio](const TCHAR* Name, double Volume) { Audio->SetBusVolume(Name, static_cast<float>(Volume)); };
-	Bus(TEXT("Musique"), S.Master * S.Music);
-	Bus(TEXT("Effets"), S.Master * S.Sfx);
+	const double General = S.Master * SoundShare;
+	Bus(TEXT("Musique"), General * S.Music);
+	Bus(TEXT("Effets"), General * S.Sfx);
 	// L'Ambiance passe par les Effets (UBSAudioSubsystem::BusLinear) : le volume général y est déjà
 	Bus(TEXT("Ambiance"), S.Ambience);
-	Bus(TEXT("Voix"), S.Master * S.Voices);
-	Bus(TEXT("Interface"), S.Master * S.Interface);
+	Bus(TEXT("Voix"), General * S.Voices);
+	Bus(TEXT("Interface"), General * S.Interface);
+}
+
+void UBSSettingsSubsystem::SetSoundShare(const UWorld& World, float Share)
+{
+	SoundShare = FMath::Clamp(Share, 0.f, 1.f);
+	ApplyAudio(World);
 }
 
 void UBSSettingsSubsystem::HandleWorldReady(const UWorld& World)
@@ -245,11 +259,9 @@ void UBSSettingsSubsystem::HandleWorldReady(const UWorld& World)
 		bWindowBound = true;
 		ResizeHandle = FViewport::ViewportResizedEvent.AddUObject(this, &UBSSettingsSubsystem::HandleResized);
 		FullscreenHandle = GEngine->GameViewport->OnToggleFullscreen().AddUObject(this, &UBSSettingsSubsystem::HandleFullscreen);
-		// Fenêtre, synchronisation et qualité sont déjà gardées par Unreal : seul le reste se repose à chaque lancement
 		ApplyRendering();
-		// Alt+Entrée ou F11 à la session d'avant : Unreal n'a pas forcément gardé ce changement, les options si
-		const UGameUserSettings* Video = UGameUserSettings::GetGameUserSettings();
-		if (bVideoPending || (Video != nullptr && Video->GetFullscreenMode() != BSSettingsSubsystemDetail::ToWindowMode(Store->Get().WindowMode)))
+		// Unreal garde aussi ces choix, mais les siens peuvent différer (Alt+Entrée, fichier effacé) : l'écran des options a raison
+		if (bVideoPending || !IsVideoApplied())
 		{
 			bVideoPending = false;
 			ApplyVideo();
@@ -259,6 +271,20 @@ void UBSSettingsSubsystem::HandleWorldReady(const UWorld& World)
 			HandleResized(nullptr, 0);
 		}
 	}
+}
+
+bool UBSSettingsSubsystem::IsVideoApplied() const
+{
+	const UGameUserSettings* Video = UGameUserSettings::GetGameUserSettings();
+	if (Video == nullptr)
+	{
+		return true;
+	}
+	const FBSGameSettings& S = Store->Get();
+	return Video->GetFullscreenMode() == BSSettingsSubsystemDetail::ToWindowMode(S.WindowMode) && Video->IsVSyncEnabled() == S.bVSync
+		&& FMath::IsNearlyEqual(Video->GetFrameRateLimit(), static_cast<float>(S.FpsCap), 0.5f) && Video->GetTextureQuality() == S.Quality
+		&& Video->GetShadowQuality() == BSSettingsSubsystemDetail::LevelOf(S.Shadows, S.Quality)
+		&& Video->GetVisualEffectQuality() == BSSettingsSubsystemDetail::LevelOf(S.Effects, S.Quality);
 }
 
 bool UBSSettingsSubsystem::OwnsWindow()
@@ -304,15 +330,8 @@ void UBSSettingsSubsystem::ApplyVideo()
 	Video->SetFrameRateLimit(static_cast<float>(S.FpsCap));
 	// La qualité d'ensemble règle aussi les ombres, les effets et l'échelle de rendu : les choix du joueur passent après
 	Video->SetOverallScalabilityLevel(S.Quality);
-	constexpr int32 Levels[] = {0, 1, 3};
-	if (S.Shadows >= 0)
-	{
-		Video->SetShadowQuality(Levels[FMath::Min(S.Shadows, 2)]);
-	}
-	if (S.Effects >= 0)
-	{
-		Video->SetVisualEffectQuality(Levels[FMath::Min(S.Effects, 2)]);
-	}
+	Video->SetShadowQuality(BSSettingsSubsystemDetail::LevelOf(S.Shadows, S.Quality));
+	Video->SetVisualEffectQuality(BSSettingsSubsystemDetail::LevelOf(S.Effects, S.Quality));
 	AppliedScale = BSSettingsModel::EffectiveRenderScale(Height, S.RenderScale, S.bNativeResolution);
 	Video->SetResolutionScaleValueEx(static_cast<float>(AppliedScale * 100.0));
 	Video->ApplySettings(false);

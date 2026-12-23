@@ -147,12 +147,25 @@ TArray<BSCoreMenuBridge::FCommandLine> BSCoreMenuBridge::Commands(const FBSBindi
 	TArray<FCommandLine> Out;
 	Out.Add(FCommandLine{TEXT("Se déplacer"), Four(Keys, Layout, EBSBindSlot::Keyboard, Move, "move"), Four(Keys, Layout, EBSBindSlot::Gamepad, Move, "move")});
 	Out.Add(FCommandLine{TEXT("Viser"), TEXT("Souris"), Four(Keys, Layout, EBSBindSlot::Gamepad, Look, "look")});
+	// Le second bouton du dash compte aussi, tant qu'aucune action ne le prend
+	const auto PadLabel = [&Keys, &Layout](const char* Id)
+	{
+		FString Text = BSSettingsModel::LabelOf(Keys.Get(Id, EBSBindSlot::Gamepad), Layout);
+		for (const std::string& Extra : BSSettingsModel::EffectiveExtras(Keys, Id))
+		{
+			if (BSSettingsModel::SlotOf(Extra) == EBSBindSlot::Gamepad)
+			{
+				Text = Text + FString(TEXT(", ")) + BSSettingsModel::LabelOf(Extra, Layout);
+			}
+		}
+		return Text;
+	};
 	for (const char* Id : {"attack", "skill", "ultimate", "jump", "dash", "interact"})
 	{
 		Out.Add(FCommandLine{FString(BSSettingsModel::FindAction(Id)->Label), BSSettingsModel::LabelOf(Keys.Get(Id, EBSBindSlot::Keyboard), Layout),
-			BSSettingsModel::LabelOf(Keys.Get(Id, EBSBindSlot::Gamepad), Layout)});
+			PadLabel(Id)});
 	}
-	Out.Add(FCommandLine{TEXT("Pause"), TEXT("Échap"), TEXT("Start")});
+	Out.Add(FCommandLine{TEXT("Pause"), TEXT("Échap"), BSSettingsModel::LabelOf("Gamepad_Special_Right", Layout)});
 	return Out;
 }
 

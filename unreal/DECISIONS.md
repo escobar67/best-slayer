@@ -134,7 +134,7 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-04. Partie suspendue de Godot : jamais reprise dans Unreal.** Le hasard et le contenu diffèrent. Le profil Godot, lui, est repris une fois, au premier lancement, sans être modifié. Les réglages Godot ne le sont pas.
 - **S-05. Échange de touches : chaque action touchée reçoit l'ancienne touche si elle est libre.** Si une action y perd sa seule touche, l'écran le dit avant de confirmer. Godot pouvait laisser deux actions sur la même touche.
 - **S-06. Touches gardées par position.** Sur un clavier AZERTY, avancer reste sous le même doigt et s'affiche Z.
-- **S-07. Échap, F11 et Start ne se remappent pas** ; les menus gardent des touches fixes. Le bouton B reste un second dash tant qu'aucune action ne le prend.
+- **S-07. Échap, F11 et Menu (manette) ne se remappent pas** ; les menus gardent des touches fixes. Le bouton B reste un second dash tant qu'aucune action ne le prend.
 - **S-08. Réglages Godot non repris** : style de rendu, MSAA, style d'interface. Ils n'ont pas de sens dans Unreal.
 - **S-09. Quitter une partie en cours compte un abandon ; fermer le jeu ou planter aussi.** Un boss final déjà vaincu compte une victoire, même si on quitte pendant sa chute.
 - **S-10. Seules les parties complètes comptent dans le profil.** Ni la partie courte, ni le hub, ni le pilote automatique.

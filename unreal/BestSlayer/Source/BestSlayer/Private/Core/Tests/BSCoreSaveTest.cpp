@@ -690,6 +690,34 @@ BS_TEST(FBSCoreRetake, "BestSlayer.Core.Profil.LectureSeulePassagere")
 	BS_PASS;
 }
 
+BS_TEST(FBSCoreRetakeBeforeNext, "BestSlayer.Core.Profil.LibereJusteAvantLaPartieSuivante")
+{
+	for (const bool bLock : {true, false})
+	{
+		FBSMemoryDisk Disk;
+		{
+			FGame First(Disk);
+			First.Store.Close();
+		}
+		Disk.AlivePids = {300};
+		if (bLock) { Disk.Files["profile.lock"] = "300 " + std::to_string(Disk.Now); }
+		else { Disk.FailRead = {"profile.json"}; }
+		{
+			FGame Game(Disk);
+			Game.Store.BeginMatch(1, "arena_solo", "severe");
+			Game.Store.RecordMatch(EBSMatchResult::Won, Measures("severe"));
+			Disk.AlivePids.clear();
+			Disk.FailRead.clear();
+			Disk.Now += 10;
+			Game.Store.BeginMatch(2, "arena_solo", "severe");   // puis plantage
+		}
+		FGame Next(Disk);
+		BS_EQ("victoire gardée", Next.Stat("won"), static_cast<int64>(1));
+		BS_EQ("partie coupée comptée", Next.Stat("abandoned"), static_cast<int64>(1));
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSCoreLateImport, "BestSlayer.Core.Profil.ImportGodotRattrape")
 {
 	FBSMemoryDisk Other;

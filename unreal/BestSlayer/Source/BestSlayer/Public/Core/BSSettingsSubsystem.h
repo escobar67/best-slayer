@@ -76,8 +76,11 @@ public:
 
 	/** Appelé par UBSCoreWorldLink quand un monde de jeu s'ouvre. */
 	void HandleWorldReady(const UWorld& World);
+	/** Part des volumes du joueur que l'on entend, de 0 (muet) à 1 : le voile entre deux cartes baisse le son. */
+	void SetSoundShare(const UWorld& World, float Share);
 
 private:
+	float SoundShare = 1.f;
 	TUniquePtr<FBSEngineDisk> Disk;
 	TUniquePtr<FBSSettingsStore> Store;
 	/** Premier lancement : l'image attend que la fenêtre existe. */
@@ -108,6 +111,8 @@ private:
 	/** Touches ou clavier changés : ce qui en est gardé est refait. */
 	void RefreshKeys();
 	void ApplyVideo();
+	/** Les options vidéo du joueur sont déjà celles d'Unreal. */
+	bool IsVideoApplied() const;
 	/** Réglages d'image qu'Unreal ne garde pas : lissage, lueur, ombres de contact. */
 	void ApplyRendering() const;
 };
