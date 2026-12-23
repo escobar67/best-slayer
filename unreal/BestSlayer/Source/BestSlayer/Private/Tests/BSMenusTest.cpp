@@ -780,6 +780,17 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 		BS_TRUE("ligne présente", Item != nullptr && Item->bEnabled == bNow);
 		BS_TRUE("pause avec suspension lisible", PaintFlaws(Pause, bNow ? "pause_suspendre" : "pause_suspendre_plus_tard").IsEmpty());
 	}
+	{
+		// Touches changées par le joueur : les combos les écrivent, plus celles d'origine
+		FBSMenuRun Mine = Run();
+		Mine.AttackKey[0] = TEXT("K");
+		FBSMenuPause Pause(Slice(), Mine);
+		Pause.Input(EBSMenuInput::Details);
+		Wait(Pause, 1.f);
+		FRecorder R;
+		Pause.Paint(R);
+		BS_TRUE("combos aux touches du joueur", R.HasText(TEXT("K")) && !R.HasText(TEXT("Clic G")));
+	}
 	// Longue partie : 20 objets, 8 augments, transformations et mutateurs ; chaque nom et chaque effet se lit
 	for (const float W : {1440.f, 1920.f, 2520.f})
 	{

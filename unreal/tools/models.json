@@ -698,6 +698,48 @@
 			"tag": "Astrarique"
 		},
 		{
+			"id": "astrarique_pieces",
+			"path": "bosses/bos_astrarique_pieces",
+			"kind": "static",
+			"shatter_of": "astrarique",
+			"_doc": "Pièces que l'Astrarique perd à sa mort, tirées de son GLB par glb_shatter_pieces.py. Géométrie seule : le jeu leur donne le matériau du boss.",
+			"parts": [
+				"arm_low_L",
+				"arm_low_R",
+				"arm_up_L",
+				"arm_up_R",
+				"chain_1",
+				"crown",
+				"ring",
+				"moon_B",
+				"moon_F",
+				"moon_L",
+				"moon_R",
+				"petal_1",
+				"petal_2",
+				"petal_3",
+				"petal_4",
+				"petal_5",
+				"petal_6",
+				"petal_7",
+				"petal_8",
+				"petal_9",
+				"petal_10"
+			],
+			"owner": "astrarique",
+			"game_scale": {
+				"file": "bosses.json",
+				"key": "astrarique.model.scale",
+				"value_at_export": 2.4
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "matériau du boss, posé par BSBossRemains"
+			},
+			"tag": "AstrariquePieces"
+		},
+		{
 			"id": "prop_weight",
 			"path": "bosses/props/bos_prop_weight",
 			"kind": "static",

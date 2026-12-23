@@ -3,6 +3,7 @@
 #include "Core/BSInputBinder.h"
 #include "Core/BSLastDevice.h"
 #include "Framework/Application/SlateApplication.h"
+#include "HAL/PlatformTime.h"
 #include "Hero/Control/BSHeroInput.h"
 #include "Input/Events.h"
 

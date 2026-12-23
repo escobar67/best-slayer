@@ -46,7 +46,7 @@ namespace BSMenuPauseDetail
 	}
 
 	/** Commande d'un combo en mots simples (« Saut + clic ») dessinée en touches ; faux si c'est une phrase, à écrire telle quelle. */
-	bool Keycaps(IBSMenuCanvas& C, const FString& Input, float X, float BaselineY, bool bPad)
+	bool Keycaps(IBSMenuCanvas& C, const FString& Input, float X, float BaselineY, const FString& Attack, const FString& Jump)
 	{
 		struct FStep { FString Text; bool bKey; };
 		TArray<FStep> Steps;
@@ -58,8 +58,8 @@ namespace BSMenuPauseDetail
 			const FString Word = Input.Mid(From, I - From);
 			From = I + 1;
 			if (Word.IsEmpty()) { continue; }
-			if (Word == FString(TEXT("Clic")) || Word == FString(TEXT("clic"))) { Steps.Add(FStep{FString(bPad ? TEXT("RT") : TEXT("Clic G")), true}); }
-			else if (Word == FString(TEXT("Saut")) || Word == FString(TEXT("saut"))) { Steps.Add(FStep{FString(bPad ? TEXT("A") : TEXT("Espace")), true}); }
+			if (Word == FString(TEXT("Clic")) || Word == FString(TEXT("clic"))) { Steps.Add(FStep{Attack, true}); }
+			else if (Word == FString(TEXT("Saut")) || Word == FString(TEXT("saut"))) { Steps.Add(FStep{Jump, true}); }
 			else if (Word == FString(TEXT("maintenu")) || Word == FString(TEXT("puis")) || Word == FString(TEXT("+")) || Word == FString(TEXT("pause")) || Word == FString(TEXT("relâcher")))
 			{
 				Steps.Add(FStep{Word, false});
@@ -462,12 +462,12 @@ void FBSMenuPause::OnAccept(const FBSMenuItem& Item)
 	}
 	else if (Is(TEXT("home")))
 	{
-		Ask(FString(TEXT("Revenir à l'accueil ?")), Run.bTraining ? FString(TEXT("L'entraînement s'arrête ici.")) : T(TEXT("pause.abandon_warning")), T(TEXT("pause.home_yes")),
+		Ask(FString(TEXT("Revenir à l'accueil ?")), Run.bTraining ? FString(TEXT("Tu quittes la séance en cours.")) : T(TEXT("pause.abandon_warning")), T(TEXT("pause.home_yes")),
 			T(TEXT("pause.abandon_no")), {TEXT("home"), FString()});
 	}
 	else if (Is(TEXT("quit")))
 	{
-		Ask(FString(TEXT("Quitter le jeu ?")), FString(Run.bTraining ? TEXT("L'entraînement s'arrête ici.") : TEXT("La partie en cours sera perdue.")), T(TEXT("pause.quit_yes")), T(TEXT("pause.abandon_no")), {TEXT("quit"), FString()});
+		Ask(FString(TEXT("Quitter le jeu ?")), FString(Run.bTraining ? TEXT("Tu quittes la séance en cours.") : TEXT("La partie en cours sera perdue.")), T(TEXT("pause.quit_yes")), T(TEXT("pause.abandon_no")), {TEXT("quit"), FString()});
 	}
 	else
 	{
@@ -800,7 +800,7 @@ void FBSMenuPause::PaintCombos(IBSMenuCanvas& C, const FBSMenuHero& H, float X, 
 		const FBSMenuTextStyle Keys = BSMenuDraw::Strong(19.f, SteelLight);
 		const bool bLong = C.TextWidth(Combo.Input, Keys) > Mid - X - 56.f; // une commande longue passe sur deux lignes, loin de la phrase
 		C.TextFit(X + 26.f, Y + (bLong ? 29.f : 38.f), Mid - X - 46.f, Combo.Name, BSMenuDraw::Title(29.f), 22.f);
-		if (!Keycaps(C, Combo.Input, X + 26.f, Y + 69.f, Env.bPad))
+		if (!Keycaps(C, Combo.Input, X + 26.f, Y + 69.f, Run.AttackKey[Env.bPad ? 1 : 0], Run.JumpKey[Env.bPad ? 1 : 0]))
 		{
 			C.Paragraph(X + 26.f, Y + (bLong ? 54.f : 68.f), Mid - X - 56.f, Combo.Input, BSMenuDraw::Strong(bLong ? 18.f : 19.f, SteelLight), 21.f, 2);
 		}
