@@ -1012,7 +1012,13 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 	{
 		bVeiled = bHidden;
 		// Rien ne se joue sans être vu : le héros n'obéit qu'une fois l'image revenue
-		if (bHidden) { PC->DisableInput(PC); }
+		if (bHidden)
+		{
+			// Une touche tenue à cet instant ne doit pas continuer sous le voile
+			PC->FlushPressedKeys();
+			if (ABSMatchPlayerController* MatchPC = Cast<ABSMatchPlayerController>(PC)) { MatchPC->ReleaseHero(); }
+			PC->DisableInput(PC);
+		}
 		else
 		{
 			PC->EnableInput(PC);
