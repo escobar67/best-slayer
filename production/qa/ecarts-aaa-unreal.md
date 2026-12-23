@@ -34,6 +34,15 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Choix du héros, `ca919721` | **7** | U13 tenu ; maximum sans Unreal |
 | Transitions, `ca919721` | **6,5** | U10 tenu |
 
+**Tour 4, 2026-12-23** (`unreal-aaa-2026-12-23-tour4/`) :
+
+| Lot | Note | Résultat |
+|---|---|---|
+| Sévère et charges des quatre héros, `02487bd7` (PR 504) | **7** | H23 à H27 tenus ; maximum sans Unreal |
+| Demain-9, `300ccf4a` | **7** | H28 à H32 tenus ; maximum sans Unreal |
+| Brèche, `64ae101c` (PR 505) | **7** | H33, H34, H36 tenus, relus par ce fil ; maximum sans Unreal |
+| Matières, `0e09c2ef` et `061ccdac` | **7** | 9 reprises tenues, relues par ce fil ; maximum sans Unreal |
+
 Tour 1 :
 
 | Bloc | Note | Base |
@@ -98,7 +107,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [U08](unreal-aaa-2026-12-22/8-interface.md) | Page Commandes fausse en partie complète | Sauvegarde et réglages | certain | oui | ouvert |
 | [B01](unreal-aaa-2026-12-22/4-boss.md) (= S01) | Les sons propres à chaque attaque ne sont jamais joués (Contremaître, Crapaud, Recycleur) | Son | certain | oui | **rouvert** (c41ffce8) |
 | [B02](unreal-aaa-2026-12-22/4-boss.md) (= S02) | Les coups au sol sont muets (Contremaître, Crapaud, Recycleur) | Son | certain | oui | **rouvert** (c41ffce8) |
-| [R17](unreal-aaa-2026-12-22/1-rendu.md) | Ennemis gris plâtre | Modèles | certain |  | corrigé, attend les valeurs de presentation.json (d8d5c918) |
 | [R01](unreal-aaa-2026-12-22/1-rendu.md) | Ciel bleu saturé et vide | Fonderie | certain |  | ouvert |
 | [R02](unreal-aaa-2026-12-22/1-rendu.md) | Air immobile | Fonderie | certain |  | ouvert |
 | [R08](unreal-aaa-2026-12-22/1-rendu.md) | Vasques sans flamme | Fonderie | certain |  | ouvert |
@@ -119,14 +127,11 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E20](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Le Fissureur n'apparaît jamais en partie | Élites et vagues | certain | oui | en cours (lot non livré) |
 | [H09](unreal-aaa-2026-12-22/3-heros.md) | « Retour » non signalé | Interface | certain |  | ouvert |
 | [H14](unreal-aaa-2026-12-22/3-heros.md) | « Lancer les remparts » non signalé | Interface | certain |  | ouvert |
-| [H23](unreal-aaa-2026-12-23-tour3/1-severe.md) | Coup chargé lancé tout seul après les cartes et en fin de partie (Fantassin, Demain-9, Brèche) | Sévère | certain | oui | ouvert |
 | [R04](unreal-aaa-2026-12-22/1-rendu.md) | Pas de lumière rebondie par le décor | Fonderie | probable |  | ouvert |
 | [R05](unreal-aaa-2026-12-22/1-rendu.md) | Matériau par défaut à la première attaque du boss | Fonderie | certain |  | ouvert |
 | [R13](unreal-aaa-2026-12-22/1-rendu.md) | Aucune capture prévue | Intégration | certain |  | ouvert |
 | [R14](unreal-aaa-2026-12-22/1-rendu.md) | Piste trop sombre | Radôme | probable |  | ouvert |
 | [R18](unreal-aaa-2026-12-22/1-rendu.md) | Lueurs de rôle absentes | Modèles | certain |  | modèle prêt, attend E20 (d8d5c918) |
-| [R22](unreal-aaa-2026-12-23/2-matieres.md) | Le liseré repeint Tireur, Tank et Pétard en bleu-gris | Modèles | certain | oui | **rouvert** : boss et Fantassin (d8d5c918) |
-| [R28](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Les héros restent en maillage réduit, toujours à l'écran | Modèles | probable |  | ouvert |
 | [S08](unreal-aaa-2026-12-22/7-sons.md) | La musique ne monte jamais en intensité | Son | certain |  | ouvert |
 | [U04](unreal-aaa-2026-12-22/8-interface.md) | Losanges à la place des illustrations | Interface | certain |  | ouvert |
 | [U05](unreal-aaa-2026-12-22/8-interface.md) | Pas de « avant → après » | Interface | certain |  | ouvert |
@@ -145,13 +150,17 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C16](unreal-aaa-2026-12-22/2-combat.md) | Animateurs portés coupés dans le jeu normal | Intégration | certain | oui | revérifié dans le code, à voir en jeu (f1ef76a1) |
 | [E15](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Mutateurs tirés mais jamais annoncés, et appliqués à moitié | Déroulé de partie | certain | oui | revérifié dans le code, à voir en jeu (ca919721) |
 | [E17](unreal-aaa-2026-12-22/5-ennemis-partie.md) | Transformations et Éveils jamais déclenchés | Déroulé de partie | certain | oui | revérifié dans le code, à voir en jeu (ca919721) |
+| [R17](unreal-aaa-2026-12-22/1-rendu.md) | Ennemis gris plâtre | Modèles | certain |  | revérifié dans le code, à voir en jeu (061ccdac + 0e09c2ef) |
 | [H02](unreal-aaa-2026-12-22/3-heros.md) | Le Sceau est entouré de 9 cônes orange qui tournent | Sévère | certain |  | revérifié dans le code, à voir en jeu (656150b4) |
 | [H03](unreal-aaa-2026-12-22/3-heros.md) | Charge de l'Éventail sans signal visuel | Sévère | certain |  | revérifié dans le code, à voir en jeu (f13e75e4) |
 | [H08](unreal-aaa-2026-12-22/3-heros.md) | Dash sans aucun effet propre | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (2315a0c2) |
 | [H10](unreal-aaa-2026-12-22/3-heros.md) | Ancre affichée en sablier de deux cônes | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (2315a0c2) |
 | [H18](unreal-aaa-2026-12-23/1-severe.md) | Les croissants en feu au repos noient le signal « prête » de la charge de Sévère | Sévère | certain | oui | revérifié dans le code, à voir en jeu (f13e75e4) |
+| [H23](unreal-aaa-2026-12-23-tour3/1-severe.md) | Coup chargé lancé tout seul après les cartes et en fin de partie (Fantassin, Demain-9, Brèche) | Sévère | certain | oui | revérifié dans le code, à voir en jeu (02487bd7) |
+| [R22](unreal-aaa-2026-12-23/2-matieres.md) | Le liseré repeint Tireur, Tank et Pétard en bleu-gris | Modèles | certain | oui | revérifié dans le code, à voir en jeu (061ccdac + 0e09c2ef) |
 | [R23](unreal-aaa-2026-12-23/2-matieres.md) | Ennemis affichés en maillage réduit à distance de combat | Modèles | probable | oui | revérifié dans le code, à voir en jeu (d8d5c918) |
 | [R25](unreal-aaa-2026-12-23/2-matieres.md) | Le passage court du PC laisse les lueurs et soudures non faites, sans alerte | Modèles | certain | oui | revérifié dans le code, à voir en jeu (d8d5c918) |
+| [R28](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Les héros restent en maillage réduit, toujours à l'écran | Modèles | probable |  | revérifié dans le code, à voir en jeu (0e09c2ef) |
 | [S09](unreal-aaa-2026-12-22/7-sons.md) | Le thème de vague repart quand le boss final tombe | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
 | [S12](unreal-aaa-2026-12-22/7-sons.md) | Aucun compresseur ni limiteur du projet sur la sortie | Son | certain | oui | revérifié dans le code, à voir en jeu (c41ffce8) |
 | [U10](unreal-aaa-2026-12-22/8-interface.md) | Changements de lieu sans transition | Déroulé de partie | certain |  | revérifié dans le code, à voir en jeu (ca919721) |
@@ -192,12 +201,12 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [H07](unreal-aaa-2026-12-22/3-heros.md) | Arrivée, mort et relève non mises en scène | Héros (caméra, entrées) | certain |  | ouvert |
 | [H12](unreal-aaa-2026-12-22/3-heros.md) | Arrivée, mort et relève non mises en scène | Héros (caméra, entrées) | certain |  | ouvert |
 | [H16](unreal-aaa-2026-12-22/3-heros.md) | Arrivée, mort et relève non mises en scène | Héros (caméra, entrées) | certain |  | ouvert |
-| [H24](unreal-aaa-2026-12-23-tour3/1-severe.md) | Pause en pleine charge : le coup part à la reprise (tous les héros) | Sévère | probable |  | ouvert |
-| [H25](unreal-aaa-2026-12-23-tour3/1-severe.md) | L'éventail de Sévère flotte à gauche alors qu'elle lève le bras droit | Sévère | probable |  | ouvert |
-| [H28](unreal-aaa-2026-12-23-tour3/3-demain9.md) | Sans matériau lumineux, l'ancre de Demain-9 est invisible | Demain-9 | certain |  | ouvert |
-| [H29](unreal-aaa-2026-12-23-tour3/3-demain9.md) | Percée ratée et percée réussie finissent par la même étoile | Demain-9 | certain |  | ouvert |
-| [H30](unreal-aaa-2026-12-23-tour3/3-demain9.md) | Lance et étoile de la percée loin de l'axe du coup de pied | Demain-9 | certain | oui | ouvert |
-| [H33](unreal-aaa-2026-12-23-tour3/6-breche.md) | L'onde du Bond, sans dégâts, se voit plus qu'un vrai coup | Brèche | certain | oui | ouvert |
+| [H37](unreal-aaa-2026-12-23-tour4/1-severe.md) | À la victoire, lames, Éventail et Sceau déjà partis touchent encore les ennemis figés | Sévère | certain |  | ouvert |
+| [H38](unreal-aaa-2026-12-23-tour4/1-severe.md) | À l'entraînement, l'Estoc part encore après la pause | Sévère | certain |  | ouvert |
+| [H39](unreal-aaa-2026-12-23-tour4/1-severe.md) | Manette : attaque gardée pendant la pause, un coup part à la reprise | Héros (caméra, entrées) | probable |  | ouvert |
+| [H41](unreal-aaa-2026-12-23-tour4/2-demain9.md) | Sur les grands boss, l'étoile éclate loin au-dessus du pied qui frappe | Demain-9 | certain |  | ouvert |
+| [H42](unreal-aaa-2026-12-23-tour4/2-demain9.md) | L'impact commun s'ajoute à l'étoile de la percée : trop de blanc | Demain-9 | certain |  | ouvert |
+| [H43](unreal-aaa-2026-12-23-tour4/2-demain9.md) | Vue de dos, l'héroïne cache l'étoile qui dit « touché » | Demain-9 | probable |  | ouvert |
 | [R06](unreal-aaa-2026-12-22/1-rendu.md) | Grain en blocs | Fonderie | certain |  | ouvert |
 | [R09](unreal-aaa-2026-12-22/1-rendu.md) | Cylindres creux et à facettes | Fonderie | certain |  | ouvert |
 | [R10](unreal-aaa-2026-12-22/1-rendu.md) | Sol uniforme | Fonderie | certain |  | ouvert |
@@ -205,9 +214,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R15](unreal-aaa-2026-12-22/1-rendu.md) | Poussière dorée absente | Radôme | certain |  | ouvert |
 | [R16](unreal-aaa-2026-12-22/1-rendu.md) | Ciel et piste pauvres en détail | Radôme | probable |  | ouvert |
 | [R20](unreal-aaa-2026-12-22/1-rendu.md) | Jambes du héros perdues dans le sol | Fonderie | probable |  | ouvert |
-| [R26](unreal-aaa-2026-12-23/2-matieres.md) | Un échec de préparation d'un modèle n'arrête pas `-Retour` et garde les anciens fichiers | Intégration | certain |  | moitié modèles faite, reste matin.ps1 (d8d5c918) |
-| [R29](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Échecs d'import non nommés dans le résumé du PC | Modèles | certain |  | ouvert |
-| [R30](unreal-aaa-2026-12-23-tour3/4-matieres.md) | « Fer mat » et « roche mate » rendus plus lisses que la carte | Modèles | certain |  | ouvert |
 | [S05](unreal-aaa-2026-12-22/7-sons.md) | La Sévère renvoie une orbe en silence | Son | certain |  | **rouvert** (c41ffce8) |
 | [S07](unreal-aaa-2026-12-22/7-sons.md) | Compétence, ultime et Emprise du Fantassin sans son | Intégration | certain |  | ouvert |
 | [S13](unreal-aaa-2026-12-22/7-sons.md) | Le moteur peut couper des sons que le jeu croit protégés | Son | probable |  | **rouvert** (c41ffce8) |
@@ -246,9 +252,18 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [H15](unreal-aaa-2026-12-22/3-heros.md) | Bond du bélier sans effet | Brèche | certain |  | revérifié dans le code, à voir en jeu (86bcd8ee) |
 | [H19](unreal-aaa-2026-12-23/1-severe.md) | À pleine charge, l'éclat de droite couvre la tête de la cible à 6 m | Sévère | probable |  | revérifié dans le code, à voir en jeu (f13e75e4) |
 | [H20](unreal-aaa-2026-12-23/1-severe.md) | La planche de preuve de la charge n'est pas prise depuis la caméra de jeu | Sévère | certain |  | revérifié dans le code, à voir en jeu (f13e75e4) |
+| [H24](unreal-aaa-2026-12-23-tour3/1-severe.md) | Pause en pleine charge : le coup part à la reprise (tous les héros) | Sévère | probable |  | revérifié dans le code, à voir en jeu (02487bd7) |
+| [H25](unreal-aaa-2026-12-23-tour3/1-severe.md) | L'éventail de Sévère flotte à gauche alors qu'elle lève le bras droit | Sévère | probable |  | revérifié dans le code, à voir en jeu (02487bd7) |
+| [H28](unreal-aaa-2026-12-23-tour3/3-demain9.md) | Sans matériau lumineux, l'ancre de Demain-9 est invisible | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (300ccf4a) |
+| [H29](unreal-aaa-2026-12-23-tour3/3-demain9.md) | Percée ratée et percée réussie finissent par la même étoile | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (300ccf4a) |
+| [H30](unreal-aaa-2026-12-23-tour3/3-demain9.md) | Lance et étoile de la percée loin de l'axe du coup de pied | Demain-9 | certain | oui | revérifié dans le code, à voir en jeu (300ccf4a) |
+| [H33](unreal-aaa-2026-12-23-tour3/6-breche.md) | L'onde du Bond, sans dégâts, se voit plus qu'un vrai coup | Brèche | certain | oui | revérifié dans le code, à voir en jeu (64ae101c) |
 | [R19](unreal-aaa-2026-12-22/1-rendu.md) | Contremaître trop brillant | Modèles | certain |  | revérifié dans le code, à voir en jeu (d8d5c918) |
 | [R24](unreal-aaa-2026-12-23/2-matieres.md) | Reflet recopié de Godot sans conversion : matières trop brillantes | Modèles | probable |  | revérifié dans le code, à voir en jeu (d8d5c918) |
+| [R26](unreal-aaa-2026-12-23/2-matieres.md) | Un échec de préparation d'un modèle n'arrête pas `-Retour` et garde les anciens fichiers | Intégration | certain |  | revérifié dans le code, à voir en jeu (061ccdac + 0e09c2ef) |
 | [R27](unreal-aaa-2026-12-23/2-matieres.md) | Luminosité multipliée en linéaire : Fantassin plus sombre que dans Godot | Modèles | probable |  | revérifié dans le code, à voir en jeu (d8d5c918) |
+| [R29](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Échecs d'import non nommés dans le résumé du PC | Modèles | certain |  | revérifié dans le code, à voir en jeu (061ccdac + 0e09c2ef) |
+| [R30](unreal-aaa-2026-12-23-tour3/4-matieres.md) | « Fer mat » et « roche mate » rendus plus lisses que la carte | Modèles | certain |  | revérifié dans le code, à voir en jeu (0e09c2ef) |
 | [S04](unreal-aaa-2026-12-22/7-sons.md) | Pas de couche élémentaire | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
 | [S06](unreal-aaa-2026-12-22/7-sons.md) | Scie du Recycleur importée sans boucle | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
 | [S10](unreal-aaa-2026-12-22/7-sons.md) | Pas de réverbération d'arène | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
@@ -264,16 +279,11 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [C23](unreal-aaa-2026-12-23-tour3/2-fantassin.md) | La charge de l'Estoc ne se voit pas pendant 0,3 s | Intégration | certain |  | ouvert |
 | [C25](unreal-aaa-2026-12-23-tour3/2-fantassin.md) | Boss figé sur la fin de son cri d'entrée | Intégration | probable |  | ouvert |
 | [E23](unreal-aaa-2026-12-23-tour3/5-partie.md) | Partie courte : Rejouer sans voile | Intégration | certain |  | ouvert |
-| [H26](unreal-aaa-2026-12-23-tour3/1-severe.md) | Le corps de Sévère cache le départ des éclats | Sévère | certain |  | ouvert |
-| [H27](unreal-aaa-2026-12-23-tour3/1-severe.md) | Un ultime en préparation part encore après la fin de partie | Sévère | probable |  | ouvert |
-| [H31](unreal-aaa-2026-12-23-tour3/3-demain9.md) | Même largeur affichée pour la percée et l'Élan | Demain-9 | certain |  | ouvert |
-| [H32](unreal-aaa-2026-12-23-tour3/3-demain9.md) | L'écho de l'Élan ne suit pas la nouvelle lance | Demain-9 | certain |  | ouvert |
-| [H34](unreal-aaa-2026-12-23-tour3/6-breche.md) | Rien ne montre que la charge de Brèche est prête | Brèche | certain |  | ouvert |
-| [H36](unreal-aaa-2026-12-23-tour3/6-breche.md) | Planches de Brèche non prises depuis la caméra de jeu | Brèche | certain |  | ouvert |
+| [H40](unreal-aaa-2026-12-23-tour4/1-severe.md) | Aucun geste de la main ne lance l'Éventail | Sévère | certain |  | ouvert |
+| [H44](unreal-aaa-2026-12-23-tour4/2-demain9.md) | Éclats de l'écho au bout du trajet, pas sur la cible | Demain-9 | certain |  | ouvert |
+| [H45](unreal-aaa-2026-12-23-tour4/2-demain9.md) | La lance de l'Élan couvre l'ennemi au contact | Demain-9 | probable |  | ouvert |
 | [R12](unreal-aaa-2026-12-22/1-rendu.md) | Lointain et piliers simplifiés | Fonderie | certain |  | ouvert |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
-| [R32](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Contrôle automatique du liseré trop optimiste | Modèles | certain |  | ouvert |
-| [R33](unreal-aaa-2026-12-23-tour3/2-fantassin.md) | Clip de course non contrôlé à l'import | Modèles | certain |  | ouvert |
 | [S11](unreal-aaa-2026-12-22/7-sons.md) | Portail de Faille sans bourdonnement | Son | certain |  | ouvert |
 | [S18](unreal-aaa-2026-12-23/3-sons.md) | La présence des boss monte trop peu quand ils marchent | Son | certain |  | ouvert |
 | [S19](unreal-aaa-2026-12-23/3-sons.md) | Le boss gronde et crie encore sur l'écran de défaite | Son | probable |  | ouvert |
@@ -289,14 +299,23 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [H17](unreal-aaa-2026-12-22/3-heros.md) | Charge du Mur d'acier sans pulsation régulière | Brèche | certain |  | revérifié dans le code, à voir en jeu (86bcd8ee) |
 | [H21](unreal-aaa-2026-12-23/1-severe.md) | Partie finie clic tenu : l'Éventail part tout seul | Sévère | certain |  | revérifié dans le code, à voir en jeu (f13e75e4) |
 | [H22](unreal-aaa-2026-12-23/1-severe.md) | Sans matériau lumineux, Sceau et éclats deviennent invisibles | Sévère | probable |  | revérifié dans le code, à voir en jeu (f13e75e4) |
+| [H26](unreal-aaa-2026-12-23-tour3/1-severe.md) | Le corps de Sévère cache le départ des éclats | Sévère | certain |  | revérifié dans le code, à voir en jeu (02487bd7) |
+| [H27](unreal-aaa-2026-12-23-tour3/1-severe.md) | Un ultime en préparation part encore après la fin de partie | Sévère | probable |  | revérifié dans le code, à voir en jeu (02487bd7) |
+| [H31](unreal-aaa-2026-12-23-tour3/3-demain9.md) | Même largeur affichée pour la percée et l'Élan | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (300ccf4a) |
+| [H32](unreal-aaa-2026-12-23-tour3/3-demain9.md) | L'écho de l'Élan ne suit pas la nouvelle lance | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (300ccf4a) |
+| [H34](unreal-aaa-2026-12-23-tour3/6-breche.md) | Rien ne montre que la charge de Brèche est prête | Brèche | certain |  | revérifié dans le code, à voir en jeu (64ae101c) |
+| [H36](unreal-aaa-2026-12-23-tour3/6-breche.md) | Planches de Brèche non prises depuis la caméra de jeu | Brèche | certain |  | revérifié, planches regardées (64ae101c) |
 | [R21](unreal-aaa-2026-12-22/1-rendu.md) | Facettes visibles de près sur Tireur et Tank | Modèles | certain |  | revérifié dans le code, à voir en jeu (d8d5c918) |
+| [R32](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Contrôle automatique du liseré trop optimiste | Modèles | certain |  | revérifié, contrôle relancé (0e09c2ef) |
+| [R33](unreal-aaa-2026-12-23-tour3/2-fantassin.md) | Clip de course non contrôlé à l'import | Modèles | certain |  | revérifié dans le code, à voir en jeu (0e09c2ef) |
 
 ## Notes de vérification
 
 - **E13** : la recherche confirme que le filet de la partie complète ne teste que la position au sol et qu'aucune hauteur mortelle n'est réglée dans le
   dépôt. Qu'un ennemi traverse vraiment le sol n'est pas établi. La correction est petite, donc à faire sans attendre.
 - **S08** : la musique sans couches d'intensité n'est pas un écart de portage, Godot a la même limite. Elle reste sous la référence AAA.
-- **R22** : le critère de teinte du Pétard est abandonné, la lumière froide l'empêche à elle seule. Seule compte la part du liseré, moins de 25 %.
+- **R22** : le critère de teinte du Pétard est abandonné, la lumière froide l'empêche à elle seule. Seule compte la part du liseré, moins de 25 %. Risque inverse à regarder au retour du PC : le liseré avait été ajouté parce que
+  les ennemis étaient noirs sur des arcades noires ; à 0,08 leur silhouette dépend maintenant de la lumière de l'arène (R01 à R08).
 - **C16** (tour 1) : les captures du matin montrent les animateurs allumés, le jeu normal les a éteints. Les images flattent donc le jeu réel.
 
 ## Au retour du PC
