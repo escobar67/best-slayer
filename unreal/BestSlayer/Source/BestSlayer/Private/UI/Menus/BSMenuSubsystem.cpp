@@ -841,6 +841,12 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 	{
 		OnOnlineRequest().Broadcast(Id.RightChop(FCString::Strlen(BSMenuOnline::Prefix())), Event.Arg);
 	}
+	else if (Id == TEXT("paste"))
+	{
+		FString Pasted;
+		FPlatformApplicationMisc::ClipboardPaste(Pasted);
+		if (FBSMenuScreen* Screen = Shown(EBSMenuScreenKind::Online)) { Screen->Pasted(Pasted); }
+	}
 	else if (Id == TEXT("copy"))
 	{
 		FPlatformApplicationMisc::ClipboardCopy(*Event.Arg);

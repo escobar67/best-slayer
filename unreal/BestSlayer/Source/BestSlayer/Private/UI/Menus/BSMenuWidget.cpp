@@ -232,7 +232,7 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 		{
 			FString Pasted;
 			FPlatformApplicationMisc::ClipboardPaste(Pasted);
-			Screen->Typed(Pasted);
+			Screen->Pasted(Pasted);
 		}
 		bCharTaken = true;
 		return FReply::Handled();
@@ -240,7 +240,8 @@ FReply UBSMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 	EBSMenuInput Command = EBSMenuInput::Accept;
 	if (BSMenuWidgetDetail::Translate(Key, Screen->IsTyping(), Command))
 	{
-		if (!InKeyEvent.IsRepeat() || BSMenuWidgetDetail::Repeats(Command))
+		// Au pavé de la manette, Y tenu efface toute l'adresse
+		if (!InKeyEvent.IsRepeat() || BSMenuWidgetDetail::Repeats(Command) || (Command == EBSMenuInput::Details && Screen->IsTyping()))
 		{
 			Screen->Input(Command);
 		}

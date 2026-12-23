@@ -56,7 +56,7 @@ namespace BSRunHudSignalsDetail
 	/** Place prise par une marque et sa légende ; largeur du texte estimée, sans canevas. */
 	FBSMenuRect Room(const FBSRunHudSignalSpot& S, const FBSRunHudSignalMark& M, const FBSRunHudSignalTuning& T, float Width)
 	{
-		const float Words = static_cast<float>(BSRunHudSignals::Caption(M, T).Len()) * T.DistanceFontPx * U * 0.55f;
+		const float Words = static_cast<float>(BSRunHudSignals::Caption(M, T).Len()) * T.DistanceFontPx * U * 0.44f;
 		if (S.bOff)
 		{
 			const float Ring = T.EdgeRadiusPx * U;

@@ -100,7 +100,7 @@ namespace BSMenuOnline
 /**
  * Écran de la coop en ligne.
  * Demandes au réseau (Id « online.… ») : host, join (adresse), leave, hero (id), ready (0 ou 1), mode, difficulty, map (id), start.
- * Demandes au jeu : « copy » (texte à mettre dans le presse-papiers), « close ».
+ * Demandes au jeu : « copy » (texte à mettre dans le presse-papiers), « paste » (à rendre par Pasted), « close ».
  */
 class BESTSLAYER_API FBSMenuOnline : public FBSMenuScreen
 {
@@ -118,6 +118,8 @@ public:
 	const FString& GetAddress() const { return Address; }
 
 	virtual void Typed(const FString& Text) override;
+	/** Un collage remplace l'adresse entière, déjà remplie par la dernière partie. */
+	virtual void Pasted(const FString& Text) override;
 	virtual bool IsTyping() const override { return bTyping; }
 
 protected:
@@ -131,6 +133,7 @@ protected:
 	virtual bool OnInput(EBSMenuInput In) override;
 	/** Une demande est partie : rien ne bouge avant la réponse du réseau, ou un court délai. */
 	virtual bool AcceptsInput() const override { return WaitS <= 0.f; }
+	virtual bool IgnoresHover() const override { return bTyping && !bKeypad; }
 	virtual void OnPaint(IBSMenuCanvas& C) const override;
 
 private:
@@ -155,7 +158,7 @@ private:
 	TArray<FString> AskedHeroes;
 	float AskedHeroS = 0.f;
 	float WaitS = 0.f;
-	/** Demande sans réponse (« host », « join », « ready », « start », « leave ») ; gardée après l'attente : partir l'annule d'abord. */
+	/** Demande sans réponse (« host », « join », « ready », « start », « leave », « unready ») ; gardée après l'attente : partir l'annule d'abord. */
 	FString Pending;
 	float StepT = 0.f;
 	float Slide = 0.f;
@@ -171,7 +174,8 @@ private:
 	void GoTeam(bool bNext);
 	void ShowHero(int32 Index, bool bTell);
 	void TellHero();
-	void AskAndWait(const FString& Id, const FString& Arg = FString());
+	/** Name : nom de l'attente, quand ce n'est pas celui de la demande. */
+	void AskAndWait(const FString& Id, const FString& Arg = FString(), const TCHAR* Name = nullptr);
 	bool IsWaiting(const TCHAR* Id) const { return WaitS > 0.f && Pending == FString(Id); }
 	/** Adresses montrées (3 au plus) : une par portée d'abord. */
 	TArray<int32> SharedAddresses() const;

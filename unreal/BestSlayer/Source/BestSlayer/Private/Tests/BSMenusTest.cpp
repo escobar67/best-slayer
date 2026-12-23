@@ -837,7 +837,11 @@ BS_TEST(FBSMenusOnlineTest, "BestSlayer.Menus.CoopEnLigne")
 	BS_TRUE("message d'adresse vide", PaintFlaws(Door, "coop_porte_vide").IsEmpty());
 	Door.Input(EBSMenuInput::Accept);
 	BS_TRUE("saisie ouverte", Door.IsTyping());
-	Door.Typed(TEXT(" 82.64.10.7:24680\r\n"));
+	Door.Typed(TEXT("192"));
+	Door.PointerMove({5.f, 5.f});
+	Door.PointerMove({200.f, 370.f});
+	BS_TRUE("survoler ne coupe pas la saisie", Door.IsTyping() && Door.GetPage().FocusId() == FString(TEXT("address")));
+	Door.Pasted(TEXT(" 82.64.10.7:24680\r\n"));
 	BS_TRUE("collage nettoyé", Door.GetAddress() == FString(TEXT("82.64.10.7:24680")));
 	Door.Input(EBSMenuInput::Accept);
 	BS_TRUE("entrée : connexion", Door.HasEvent(TEXT("online.join")) && !Door.IsTyping());
@@ -894,6 +898,12 @@ BS_TEST(FBSMenusOnlineTest, "BestSlayer.Menus.CoopEnLigne")
 	BS_TRUE("colonne de droite du pavé atteinte", Pad.GetPage().FocusId() == FString(TEXT("join")));
 	Pad.Input(EBSMenuInput::Up);
 	BS_TRUE("effacer au-dessus", Pad.GetPage().FocusId() == FString(TEXT("erase")));
+	Pad.Input(EBSMenuInput::Up);
+	Pad.Input(EBSMenuInput::Accept);
+	BS_TRUE("tout effacer", Pad.GetAddress().IsEmpty() && Pad.IsTyping());
+	Pad.Input(EBSMenuInput::Up);
+	Pad.Input(EBSMenuInput::Accept);
+	BS_TRUE("coller demandé", Pad.HasEvent(TEXT("paste")));
 	Pad.Input(EBSMenuInput::Back);
 	BS_TRUE("B ferme le pavé, pas l'écran", !Pad.IsTyping() && !Pad.HasEvent(TEXT("close")));
 	BS_PASS;

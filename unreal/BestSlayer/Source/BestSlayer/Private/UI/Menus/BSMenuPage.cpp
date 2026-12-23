@@ -340,7 +340,7 @@ void FBSMenuScreen::PointerMove(const FBSMenuPoint& P)
 		SlideTo(P);
 		return;
 	}
-	if (!Confirm.bOpen && !AcceptsInput())
+	if (!Confirm.bOpen && (!AcceptsInput() || IgnoresHover()))
 	{
 		return;
 	}
