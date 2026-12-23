@@ -196,6 +196,8 @@ public:
 	bool IsAttacking() const { return bAttacking; }
 	int32 ComboStep() const { return CurrentStep; }
 	bool IsCharging() const { return bCharging; }
+	/** Perd la charge sans rien lancer ; il faut relâcher puis rappuyer pour recharger. */
+	void AbandonCharge() { CancelCharge(); }
 	/** Part de charge (0..1), −1 sous le seuil (`current_ratio`). */
 	float ChargeRatio() const;
 	bool IsLunging() const { return StrikeTicksLeft > 0; }
@@ -222,6 +224,8 @@ public:
 	static float ChargeRatioOf(int32 Ticks, int32 MinTicks, int32 FullTicks);
 	/** `hero_moves.gd > fan_count`. */
 	static int32 FanCount(const FBSSevereConfig& C, int32 Bonus);
+	/** Éclats que lancerait l'Éventail maintenant. */
+	int32 FanShards() const { return FanCount(Config, Stats.GetInt(TEXT("crescent_count_add"))); }
 	/** `AimRules.ground_distance` (tangage en degrés, positif = vers le haut). */
 	static float GroundDistance(float PitchDeg, float Height, float MinM, float MaxM);
 

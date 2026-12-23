@@ -1,5 +1,7 @@
 #include "Vfx/BSVfxWorld.h"
 
+#include "Audio/BSAudioSubsystem.h"
+
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
 #include "Combat/BSHeroCombat.h"
@@ -20,7 +22,9 @@
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Presentation/BSModelPresenter.h"
 #include "Misc/Paths.h"
+#include "Presentation/BSModelPresenter.h"
 #include "ProceduralMeshComponent.h"
 #include "Vfx/BSVfxRecipes.h"
 
@@ -173,7 +177,7 @@ void ABSVfxWorld::BeginPlay()
 	Sim.Budget = Config.Budget;
 	Sim.FlashGate = &FlashGate;
 
-	Dress(GlowMesh, BSVfxActor::GlowPath, BSVfxActor::GlowFallback);
+	bFireShown = Dress(GlowMesh, BSVfxActor::GlowPath, BSVfxActor::GlowFallback) != nullptr;
 	Dress(DustMesh, BSVfxActor::DustPath, nullptr);
 	Dress(SolidMesh, BSVfxActor::SolidPath, nullptr);
 
@@ -272,6 +276,7 @@ void ABSVfxWorld::BindHero()
 	{
 		Fantassin = Combat;
 		FantassinHandle = Combat->OnCombatEvent.AddUObject(this, &ABSVfxWorld::OnFantassin);
+		FantassinKitHandle = Combat->OnFantassinEvent.AddUObject(this, &ABSVfxWorld::OnFantassinKit);
 	}
 	if (UBSSevereKitComponent* SevereKit = Pawn->FindComponentByClass<UBSSevereKitComponent>())
 	{
@@ -295,6 +300,7 @@ void ABSVfxWorld::UnbindHero()
 	if (UBSHeroCombatComponent* Combat = Fantassin.Get())
 	{
 		Combat->OnCombatEvent.Remove(FantassinHandle);
+		Combat->OnFantassinEvent.Remove(FantassinKitHandle);
 	}
 	if (UBSSevereKitComponent* SevereKit = Severe.Get())
 	{
@@ -309,6 +315,8 @@ void ABSVfxWorld::UnbindHero()
 		BrecheKit->OnBrecheEvent.Remove(BrecheHandle);
 	}
 	// Ce qui dure appartenait à l'ancien héros
+	StormBlades = 0;
+	bChargeFull = false;
 	FVector Unused = FVector::ZeroVector;
 	Sim.StopZone(BSVfxActor::SealZone);
 	Sim.ClearAnchor(BSVfxActor::AnchorKey, Unused);
@@ -367,6 +375,12 @@ FVector ABSVfxWorld::HeroFacing() const
 	return Pawn ? BSVfxMath::Flat(Pawn->GetActorForwardVector()) : FVector(1, 0, 0);
 }
 
+FVector ABSVfxWorld::SevereHand() const
+{
+	const UBSSevereKitComponent* Kit = Severe.Get();
+	return BSVfxRecipes::SevereChargeHand(Config, HeroFeet() + FVector(0, 0, Kit ? Kit->GetHoverHeightCm() : 0.f), HeroFacing());
+}
+
 bool ABSVfxWorld::Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS)
 {
 	const float Scale = Readability.Register(Priority, GetWorld()->GetTimeSeconds(), DurationS);
@@ -403,6 +417,8 @@ void ABSVfxWorld::BossImpact(const ABSBossBase* Boss, FName Feel, const FVector&
 	const FString Id = Boss->BossId.ToString();
 	const FBSVfxBossAttack* Attack = W->Config.AttackOf(Id, Feel.ToString());
 	const FVector Ground = W->FloorUnder(Center);
+	// Fracas du choc (`boss_impact_fx.gd > _feel`) : son de l'attaque, sinon celui de la signature ; "" = silence voulu
+	UBSAudioSubsystem::BossSound(Boss, Id, Attack && Attack->bOwnSound ? Attack->Sound : W->Config.SignatureOf(Id).Sound, Ground);
 	if (W->Begin(Ground, static_cast<float>(Ground.Z), 1, 1.f))
 	{
 		BSVfxRecipes::BossDisc(W->Sim, W->Config, W->Config.SignatureOf(Id), Ground, RadiusCm, Attack && Attack->bCrater);
@@ -592,17 +608,26 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 		BSVfxRecipes::FantassinDash(Sim, Config, Feet, Event.Dir, C.DashSpeed * static_cast<float>(C.DashDurationTicks) * PerTick * MeterCm);
 		break;
 	case EBSCombatEvent::LungeStart:
-		BSVfxRecipes::FantassinThrust(Sim, Config, Feet, Event.Dir, C.DashAttackStrikeSpeed * static_cast<float>(C.DashAttackStrikeTicks) * PerTick * MeterCm);
+		BSVfxRecipes::FantassinThrust(Sim, Config, Feet, Event.Dir,
+			Event.bCharge ? Event.Reach * MeterCm : C.DashAttackStrikeSpeed * static_cast<float>(C.DashAttackStrikeTicks) * PerTick * MeterCm,
+			Event.bCharge ? Event.Ratio : 0.f);
 		break;
 	case EBSCombatEvent::SwingActive:
-		if (Event.ActiveIndex == 0 && Event.bMoulinet)
+		if (Event.IsFirstActive() && Event.bMoulinet)
 		{
 			BSVfxRecipes::FantassinMoulinet(Sim, Config, Feet, Event.Reach * MeterCm);
 		}
-		else if (Event.ActiveIndex == 0 && Event.bFinisher && !Event.bDisc)
+		else if (Event.IsFirstActive() && Event.bFinisher && !Event.bDisc)
 		{
-			BSVfxRecipes::FantassinFinisher(Sim, Config, Feet, Event.Dir, Event.Reach * MeterCm);
+			BSVfxRecipes::FantassinFinisher(Sim, Config, Feet, Combat->GetCombat().AttackDir(), Event.Reach * MeterCm);
 		}
+		break;
+	case EBSCombatEvent::RisingSlash:
+		BSVfxRecipes::FantassinRising(Sim, Config, Feet, Event.Dir, Event.Reach * MeterCm, Event.bFinisher);
+		break;
+	case EBSCombatEvent::ChargeFull:
+		bChargeFull = true;
+		ChargePulseAt = 0.f;
 		break;
 	case EBSCombatEvent::PlungeDive:
 		BSVfxRecipes::FantassinPlungeDive(Sim, Config, Feet, Event.Dir);
@@ -612,6 +637,141 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 		break;
 	default:
 		break;
+	}
+}
+
+void ABSVfxWorld::OnFantassinKit(const FBSFantassinEventData& Event)
+{
+	const FVector At = Event.At * BSVfxActor::CmPerMeter;
+	const FVector Ground = FloorUnder(At);
+	const float MeterCm = static_cast<float>(BSVfxActor::CmPerMeter);
+	if (!Begin(At, static_cast<float>(Ground.Z), 1, 0.4f))
+	{
+		return;
+	}
+	switch (Event.Type)
+	{
+	case EBSFantassinEvent::BladeThrow:
+	case EBSFantassinEvent::SpinThrow:
+		BSVfxRecipes::FantassinBladeThrow(Sim, Config, At, Event.Dir, Event.Type == EBSFantassinEvent::SpinThrow);
+		break;
+	case EBSFantassinEvent::BladeTurn:
+		if (!Event.bFromUlt)
+		{
+			BSVfxRecipes::FantassinBladeTurn(Sim, Config, At, Event.Dir);
+		}
+		break;
+	case EBSFantassinEvent::BladeCatch:
+		BSVfxRecipes::FantassinBladeCatch(Sim, Config, At, Event.bEmpowered);
+		break;
+	case EBSFantassinEvent::EmpriseRip:
+		BSVfxRecipes::FantassinEmpriseRip(Sim, Config, At, HeroFeet() + FVector(0, 0, 110), Event.Count);
+		break;
+	case EBSFantassinEvent::EmpriseBurst:
+		BSVfxRecipes::FantassinEmpriseBurst(Sim, Config, Ground, Event.Radius * MeterCm);
+		break;
+	case EBSFantassinEvent::UltWindup:
+		StormAt = static_cast<float>(GetWorld()->GetTimeSeconds());
+		StormS = Event.Radius; // durée de la préparation (s)
+		StormBlades = Event.Count;
+		break;
+	case EBSFantassinEvent::UltRelease:
+		StormBlades = 0;
+		BSVfxRecipes::FantassinStormRelease(Sim, Config, HeroFeet(), Event.Count);
+		break;
+	default:
+		break;
+	}
+}
+
+void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS)
+{
+	constexpr float PulseEveryS = 0.13f;
+	constexpr float BladeEmberS = 0.075f;
+	constexpr float SeepBeatS = 0.2f;
+	const FVector Feet = HeroFeet();
+	Sim.AimWisps(Feet + FVector(0, 0, 110)); // l'Emprise rejoint le héros où qu'il coure
+
+	const FBSHeroCombat& Logic = Combat.GetCombat();
+	const float Charge = Logic.IsCharging() ? Logic.ChargeRatio() : -1.f;
+	if (Charge >= 0.f && NowS >= ChargePulseAt)
+	{
+		ChargePulseAt = NowS + PulseEveryS;
+		BSVfxRecipes::FantassinCharge(Sim, Config, Feet, HeroFacing(), Charge, bChargeFull);
+		bChargeFull = false;
+	}
+	if (StormBlades > 0)
+	{
+		const float K = StormS > 0.f ? (NowS - StormAt) / StormS : 1.f;
+		if (K > 1.5f || Combat.IsDead())
+		{
+			StormBlades = 0; // préparation coupée (mort, réapparition)
+		}
+		else
+		{
+			BSVfxRecipes::FantassinStormGather(Sim, Config, Feet, StormBlades, FMath::Min(K, 1.f));
+		}
+	}
+
+	TArray<FBSBladeView> Views;
+	Combat.GetBladeViews(Views);
+	const APawn* Body = HeroPawn.Get();
+	const UBSModelPresenter* Presenter = Body ? Body->FindComponentByClass<UBSModelPresenter>() : nullptr;
+	const bool bRealBlade = Presenter && Presenter->ShowsKitProps();
+	const bool bEmbers = NowS >= BladeEmberAt;
+	for (const FBSBladeView& View : Views)
+	{
+		if (View.bEnergy || !bRealBlade)
+		{
+			BSVfxRecipes::FantassinBladeCross(Sim, Config, View.Location, BSVfxRecipes::FantassinBladeAxis(Config, View.Course),
+				BSVfxRecipes::FantassinBladeSpin(View.Id, NowS), 1.f, View.bEnergy ? 0.8f : 1.f);
+		}
+		if (!View.bEnergy && bEmbers)
+		{
+			BSVfxRecipes::FantassinBladeEmbers(Sim, Config, View.Location);
+		}
+	}
+	if (bEmbers)
+	{
+		BladeEmberAt = NowS + BladeEmberS;
+	}
+
+	TArray<AActor*> Marked;
+	TArray<int32> Marks;
+	Combat.GetMarkedTargets(Marked, Marks);
+	if (Marked.Num() == 0)
+	{
+		return;
+	}
+	FVector Camera;
+	Eye(Camera);
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const float FovDeg = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetFOVAngle() : 80.f;
+	int32 ViewX = 16;
+	int32 ViewY = 9;
+	if (PC)
+	{
+		PC->GetViewportSize(ViewX, ViewY);
+	}
+	// Le champ d'Unreal est horizontal : ramené à la hauteur de l'écran
+	const float HalfScreen = FMath::Tan(FMath::DegreesToRadians(0.5f * FovDeg)) * static_cast<float>(ViewY) / static_cast<float>(FMath::Max(ViewX, 1));
+	const bool bSeep = NowS >= SeepAt;
+	for (int32 I = 0; I < Marked.Num(); ++I)
+	{
+		FVector Middle;
+		FVector Extent;
+		Marked[I]->GetActorBounds(true, Middle, Extent);
+		if (bSeep)
+		{
+			BSVfxRecipes::FantassinEmpriseSeep(Sim, Config, Middle - FVector(0, 0, Extent.Z), BSVfxActor::BodyRadius(Marked[I]),
+				static_cast<float>(2.0 * Extent.Z), Marks[I]);
+		}
+		BSVfxRecipes::FantassinMarks(Sim, Config, Middle + FVector(0, 0, Extent.Z), Camera, Marks[I], Combat.GetKit().MarkLimit(),
+			Combat.GetKit().GetConfig().MaxMarks, HalfScreen);
+	}
+	if (bSeep)
+	{
+		SeepAt = NowS + SeepBeatS;
 	}
 }
 
@@ -640,6 +800,16 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 			BSVfxRecipes::SevereComet(Sim, Config, HeroFeet(), HeroFacing(),
 				C.DashAttackStrikeSpeed * static_cast<float>(C.DashAttackStrikeTicks) / 60.f * static_cast<float>(BSVfxActor::CmPerMeter));
 		}
+		else if (Event.Name == TEXT("charge_cancel"))
+		{
+			BSVfxRecipes::SevereChargeCancel(Sim, Config, SevereHand());
+		}
+		break;
+	case EBSSevereEventKind::ComboCue:
+		if (Event.Name == TEXT("charge_ready") || Event.Name == TEXT("charge_full"))
+		{
+			BSVfxRecipes::SevereChargeMark(Sim, Config, SevereHand(), Event.Name == TEXT("charge_full"));
+		}
 		break;
 	case EBSSevereEventKind::AirCastTelegraph:
 	case EBSSevereEventKind::PyrePlanted:
@@ -665,6 +835,8 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 		BSVfxRecipes::SevereBoltHit(Sim, Config, At);
 		break;
 	case EBSSevereEventKind::FanRelease:
+		BSVfxRecipes::SevereChargeLaunch(Sim, Config, SevereHand(), HeroFacing(), Event.Strength, Event.Count,
+			HeroFeet() + FVector(0, 0, 105) + BSVfxMath::Flat(Event.Direction) * (Config.SevereCharge.N(TEXT("launch_ahead")) * BSVfxActor::CmPerMeter));
 		BSVfxRecipes::SevereFan(Sim, Config, HeroFeet() + FVector(0, 0, 105), Event.Direction, Event.Strength, Event.Count);
 		break;
 	case EBSSevereEventKind::DashStart:
@@ -702,9 +874,11 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 	switch (Event.Kind)
 	{
 	case EBSDemain9EventKind::SwingActive:
-		if (Event.ActiveIndex == 0 && !Event.bDisc)
+		if (Event.IsFirstActive() && !Event.bDisc)
 		{
-			BSVfxRecipes::DemainKick(Sim, Config, Feet, Event.Direction, Event.Step, Event.bFinisher);
+			// L'axe du coup : Direction n'est que la première tranche balayée
+			const FVector Axis = Demain.IsValid() ? Demain->GetKit().AttackDir() : Event.Direction;
+			BSVfxRecipes::DemainKick(Sim, Config, Feet, Axis, Event.Step, Event.bFinisher);
 		}
 		break;
 	case EBSDemain9EventKind::LungeEnd:
@@ -882,17 +1056,27 @@ void ABSVfxWorld::FeedOrbs(float Dt)
 	}
 }
 
-void ABSVfxWorld::FeedHero()
+void ABSVfxWorld::FeedHero(float Dt)
 {
 	const float NowS = static_cast<float>(GetWorld()->GetTimeSeconds());
+	if (const UBSHeroCombatComponent* Combat = Fantassin.Get(); Combat && Combat->HasKit())
+	{
+		FeedFantassin(*Combat, NowS);
+	}
 	if (const UBSSevereKitComponent* Kit = Severe.Get())
 	{
 		TArray<FBSSevereCrescentView> Views;
 		Kit->GetCrescents(Views);
+		const UBSModelPresenter* Model = Kit->GetOwner()->FindComponentByClass<UBSModelPresenter>();
+		const bool bRealShards = Model && Model->ShowsKitProps();
 		for (int32 I = 0; I < Views.Num(); ++I)
 		{
 			const FBSSevereCrescentView& V = Views[I];
 			const bool bFlying = V.Phase != EBSSevereCrescentPhase::Orbit && V.Phase != EBSSevereCrescentPhase::Charging;
+			if (V.Phase == EBSSevereCrescentPhase::Orbit && bRealShards)
+			{
+				continue; // au repos, l'obsidienne est nue (severe_crescents.gd) : son feu se confondrait avec la charge
+			}
 			const FVector Heading = V.Heading.IsNearlyZero() ? HeroFacing() : V.Heading;
 			BSVfxRecipes::SevereCrescent(Sim, Config, BSVfxActor::CrescentKey + I, V.Location, Heading, V.Size, bFlying, V.bBurning, NowS);
 		}
@@ -901,6 +1085,24 @@ void ABSVfxWorld::FeedHero()
 		for (const FBSSevereBoltView& B : Bolts)
 		{
 			BSVfxRecipes::SevereBolt(Sim, Config, BSVfxActor::BoltKey + B.Id % 80000, B.Location, B.Heading);
+		}
+		if (Kit->IsCharging())
+		{
+			const FVector Hand = SevereHand();
+			const float Ratio = Kit->GetChargeRatio();
+			SevereFullS = Ratio < 1.f ? -1.f : FMath::Max(SevereFullS, 0.f) + Dt;
+			SevereBeatS -= Dt;
+			if (SevereBeatS <= 0.f)
+			{
+				SevereBeatS = FMath::Max(SevereBeatS, -Dt) + Config.SevereCharge.N(TEXT("beat_ticks")) / 60.f;
+				BSVfxRecipes::SevereChargeBeat(Sim, Config, Hand, Ratio);
+			}
+			BSVfxRecipes::SevereChargeHold(Sim, Config, Hand, HeroFacing(), Ratio, Kit->GetKit().FanShards(), NowS, SevereFullS);
+		}
+		else
+		{
+			SevereBeatS = 0.f;
+			SevereFullS = -1.f;
 		}
 	}
 	if (const UBSBrecheComponent* Kit = Breche.Get())
@@ -935,7 +1137,7 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	Sim.Density = 1.f;
 	Sim.OpenFlash(GetWorld()->GetTimeSeconds());
 	FeedOrbs(DeltaSeconds);
-	FeedHero();
+	FeedHero(DeltaSeconds);
 	Sim.Step(DeltaSeconds);
 
 	FVector Camera;

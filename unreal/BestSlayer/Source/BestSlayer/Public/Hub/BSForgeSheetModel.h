@@ -76,12 +76,6 @@ namespace BSForgeSheetModel
 	BESTSLAYER_API FBSForgeStatLine Preview(const FBSItemStatMap& StatMap, const FBSHeroStats& Stats, const TArray<FBSItemStat>& ItemStats,
 		const FBSForgeStatScales& Scales, const FBSMenuTexts& Texts);
 
-	/**
-	 * Vrai si le kit Unreal de ce héros ne lit AUCUNE de ces stats. Aujourd'hui : la compétence du Fantassin (lame
-	 * boomerang) n'est pas portée, comme le note FBSItemCatalog::NotePortGaps. À retirer avec le portage.
-	 */
-	BESTSLAYER_API bool IsPortGap(const FString& HeroId, const FBSItemStatMap& StatMap, const TArray<FBSItemStat>& ItemStats);
-
 	/** Emblème d'un objet (chemin d'assets/ui) d'après `cards/card_art.json` : Unique, objet, pièce du kit, famille, repli. */
 	BESTSLAYER_API FString ItemEmblem(const FBSFlatJson& CardArt, const FBSItemDef& Item);
 }

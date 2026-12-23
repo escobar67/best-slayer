@@ -137,15 +137,7 @@ int32 ABSMenuHubDummy::ReceiveHeroHit(const FBSHitPacket& Packet)
 	FString Label = Packet.TagName.IsNone() ? FString() : Packet.TagName.ToString();
 	if (Label.IsEmpty())
 	{
-		switch (Packet.Tag)
-		{
-		case EBSHitTag::Finisher: Label = TEXT("finisher"); break;
-		case EBSHitTag::Moulinet: Label = TEXT("moulinet"); break;
-		case EBSHitTag::DashAttack: Label = TEXT("dash_attack"); break;
-		case EBSHitTag::PlungeStab:
-		case EBSHitTag::PlungeWave: Label = TEXT("plunge"); break;
-		default: Label = TEXT("combo"); break;
-		}
+		Label = BSHeroTags::Name(Packet.Tag);
 	}
 	FlashAge = 0.f;
 	if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>())

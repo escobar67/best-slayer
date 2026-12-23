@@ -1,4 +1,11 @@
 # Base des boss : logique pure (BSBossLogic) et non-régression du tirage, des phases et du déséquilibre.
 # Fixture : modules/boss.fixture.sh (bosses.json). Shim : shim/BSGameDataTypes.generated.h.
 Private/Bosses/BSBossLogic.cpp
+# Étiquettes des coups du Fantassin (BSHeroTags) et leur gain sur la jauge
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSAttackRunner.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSFeedbackModels.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Combat/BSHeroCombat.cpp
 Private/Tests/BSBossSharedTest.cpp

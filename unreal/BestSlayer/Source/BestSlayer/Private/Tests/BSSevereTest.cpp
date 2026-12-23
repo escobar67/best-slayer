@@ -191,6 +191,28 @@ BS_TEST(FBSSevereComboTest, "BestSlayer.Severe.Combo.LeftRightThenFinisher")
 	BS_PASS;
 }
 
+BS_TEST(FBSSevereStraightAheadTest, "BestSlayer.Severe.Crescents.HitTargetStraightAhead")
+{
+	// Cible immobile dans l'axe, de 1 à 6,5 m, à plusieurs moments de l'orbite : les deux premiers coups touchent toujours
+	for (int32 HalfMeters = 2; HalfMeters <= 13; ++HalfMeters)
+	{
+		for (int32 Phase = 0; Phase < 8; ++Phase)
+		{
+			FRig R;
+			const uint64 E = R.World.AddTarget(FVector(HalfMeters * 0.5, 0, 0));
+			R.Wait(Phase * 7);
+			for (int32 Hit = 0; Hit < 2; ++Hit)
+			{
+				R.Click();
+				while (R.Kit.IsAttacking()) { R.Step(); }
+			}
+			R.Wait(60);
+			BS_EQ("Gauche et droite touchent", R.World.CountTag(TEXT("combo"), E), 2);
+		}
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSSevereWallTest, "BestSlayer.Severe.Crescents.WallsStopThem")
 {
 	FRig R;
@@ -337,6 +359,23 @@ BS_TEST(FBSSevereSealAugmentsTest, "BestSlayer.Severe.Augments.EmbersContainedAn
 }
 
 // --- Éventail d'éclats --------------------------------------------------------------------------------------------
+
+BS_TEST(FBSSevereAbandonTest, "BestSlayer.Severe.Charge.AbandonThrowsNothing")
+{
+	FRig R;
+	R.Next.bAttackHeld = true;
+	R.Next.bAttackPressed = true;
+	R.Step();
+	for (int32 I = 0; I < 200 && R.Kit.ChargeRatio() < 1.f; ++I) { R.Step(); }
+	BS_TRUE("Charge pleine", R.Kit.IsCharging());
+	R.Kit.AbandonCharge();
+	R.Next.bAttackHeld = false;
+	R.Step();
+	BS_FALSE("Charge perdue", R.Kit.IsCharging());
+	BS_EQ("Aucun éclat", R.Kit.GetBolts().Num(), 0);
+	BS_EQ("Annulation annoncée", R.Count(EBSSevereEvent::Special, TEXT("charge_cancel")), 1);
+	BS_PASS;
+}
 
 BS_TEST(FBSSevereFanTest, "BestSlayer.Severe.Charge.FullFanPiercesAndBlastsOnce")
 {

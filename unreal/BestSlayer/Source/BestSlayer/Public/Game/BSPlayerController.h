@@ -46,6 +46,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> AttackAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> JumpAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> DashAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> SkillAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> UltimateAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> RestartAction;
 
 	FVector2D MoveValue = FVector2D::ZeroVector;
@@ -62,6 +64,9 @@ private:
 	void OnLookStick(const FInputActionValue& Value);
 	void OnLookStickStop(const FInputActionValue& Value);
 	void OnAttack(const FInputActionValue& Value);
+	void OnAttackStop(const FInputActionValue& Value);
+	void OnSkill(const FInputActionValue& Value);
+	void OnUltimate(const FInputActionValue& Value);
 	void OnJump(const FInputActionValue& Value);
 	void OnDash(const FInputActionValue& Value);
 	void OnRestart(const FInputActionValue& Value);

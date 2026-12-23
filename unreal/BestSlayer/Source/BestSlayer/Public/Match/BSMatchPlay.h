@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Combat/BSCombatConfig.h"
+#include "Combat/BSFantassinKit.h"
 #include "Combat/BSHeroCombat.h"
 #include "CoreMinimal.h"
 #include "Hero/Common/BSHeroStats.h"
@@ -114,6 +115,8 @@ namespace BSMatchPlay
 	BESTSLAYER_API void SeatFantassin(FBSHeroStats& Stats, const FBSCombatConfig& Base);
 	/** Réglages de combat du Fantassin avec ses stats (player.gd > stat). Stats doit être passé par SeatFantassin. */
 	BESTSLAYER_API FBSCombatConfig TuneFantassin(const FBSCombatConfig& Base, const FBSHeroStats& Stats);
+	/** Stats de la compétence du Fantassin (lame boomerang, Emprise) d'après ses cartes et objets. */
+	BESTSLAYER_API FBSFantassinStats FantassinKitStats(const FBSHeroStats& Stats);
 
 	/** XP d'un ennemi : valeur du type × Élite × palier de temps, au moins 1. Exemple : 2 × 8 × 1,5 → 24. */
 	BESTSLAYER_API int32 KillXp(double TypeXp, int32 XpMult, double XpScale);

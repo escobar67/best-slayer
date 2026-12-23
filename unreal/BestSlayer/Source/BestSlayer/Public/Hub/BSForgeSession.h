@@ -65,6 +65,6 @@ private:
 	FBSWeaponForge Forge;
 
 	TArray<FBSForgeCost> CostRows(const TArray<FBSResourceAmount>& Cost) const;
-	FString RefusalOf(EBSForgeRefusal Reason, const TArray<FBSResourceAmount>& Cost, bool bGap) const;
+	FString RefusalOf(EBSForgeRefusal Reason, const TArray<FBSResourceAmount>& Cost) const;
 	FString EnchantRefusalOf(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access) const;
 };

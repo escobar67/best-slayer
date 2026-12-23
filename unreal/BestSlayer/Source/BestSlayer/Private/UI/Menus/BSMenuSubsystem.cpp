@@ -72,26 +72,9 @@ namespace BSMenuSubsystemDetail
 	/** Parties gardées dans l'historique. */
 	constexpr int32 KeptRuns = 20;
 
-	/**
-	 * Objectifs d'atelier proposés ; vide : tous. Le combat du Fantassin ne nomme que deux de ses coups (EBSHitTag), les
-	 * trois autres kits les nomment tous.
-	 */
-	TArray<FString> KnownTags(const FString& Hero)
-	{
-		return Hero == TEXT("fantassin") ? TArray<FString>{FString(TEXT("finisher")), FString(TEXT("moulinet"))} : TArray<FString>();
-	}
-
 	FString TagOf(EBSHitKind Kind)
 	{
-		switch (Kind)
-		{
-		case EBSHitKind::Finisher: return FString(TEXT("finisher"));
-		case EBSHitKind::Moulinet: return FString(TEXT("moulinet"));
-		case EBSHitKind::DashAttack: return FString(TEXT("dash_attack"));
-		case EBSHitKind::PlungeStab:
-		case EBSHitKind::PlungeWave: return FString(TEXT("plunge"));
-		default: return FString(TEXT("combo"));
-		}
+		return FString(BSHeroTags::Name(static_cast<EBSHitTag>(Kind))); // même ordre, vérifié dans BSHeroCombatComponent.h
 	}
 
 	bool JustPressed(const APlayerController* PC, const FKey& Keyboard, const FKey& Pad)
@@ -828,7 +811,8 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		CloseAll();
 		if (Overlay.IsValid())
 		{
-			Overlay->Workshop.Start(HeroId(), BSMenuSubsystemDetail::KnownTags(HeroId()));
+			Overlay->Workshop.Start(HeroId());
+			Moves = FBSHubMoves();
 		}
 	}
 	else if (Id == TEXT("replay"))
@@ -919,7 +903,7 @@ void UBSMenuSubsystem::PlaySound(EBSMenuSound Sound)
 	case EBSMenuSound::Focus: break;
 	case EBSMenuSound::Accept: Name = TEXT("ui.card_pick"); break;
 	case EBSMenuSound::Back: Name = TEXT("skill_hover"); break;
-	case EBSMenuSound::Refuse: Name = TEXT("skill_hover"); break;
+	case EBSMenuSound::Refuse: Name = TEXT("hero_lock"); break;   // un « non » audible, comme un refus en partie
 	case EBSMenuSound::Open: Name = TEXT("ui.offer_open"); break;
 	case EBSMenuSound::HeroFocus: Name = TEXT("hero_hover"); break;
 	case EBSMenuSound::HeroLock: Name = TEXT("hero_lock"); break;
@@ -995,7 +979,17 @@ void UBSMenuSubsystem::HandleDummyHit(int32 Damage, const FString& Tag)
 		return;
 	}
 	Meter.Hit(Overlay->Time, Damage, BSMenuHub::MoveName(Catalog.Texts, Tag));
-	if (Overlay->Workshop.Hit(Tag, Overlay->Time))
+	bool bNew = Overlay->Workshop.Hit(Tag, Overlay->Time);
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const UBSHeroCombatComponent* Combat = PC != nullptr && PC->GetPawn() != nullptr ? PC->GetPawn()->FindComponentByClass<UBSHeroCombatComponent>() : nullptr;
+	if (Combat != nullptr && HeroId() == TEXT("fantassin"))
+	{
+		for (const FString& Goal : Moves.Read(Tag, Combat->GetCombat().IsReturnCutActive(), Overlay->Time))
+		{
+			bNew = Overlay->Workshop.Hit(Goal, Overlay->Time) || bNew;
+		}
+	}
+	if (bNew)
 	{
 		PlaySound(Overlay->Workshop.IsComplete() ? EBSMenuSound::Victory : EBSMenuSound::Mode);
 	}

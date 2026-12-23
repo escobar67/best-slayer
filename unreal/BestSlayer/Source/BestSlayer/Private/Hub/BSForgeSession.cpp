@@ -2,13 +2,6 @@
 
 namespace BSForgeSessionDetail
 {
-	/** Affiché sur un service que le kit Unreal ne sait pas encore jouer (BSForgeSheetModel::IsPortGap). */
-	const FString& SoonText()
-	{
-		static const FString S(TEXT("Bientôt disponible"));
-		return S;
-	}
-
 	/** Illustration d'un bonus : icônes peintes du jeu, choisies pour ce que le bonus change. */
 	FString EnchantArt(const FString& Id)
 	{
@@ -77,16 +70,8 @@ TArray<FBSForgeCost> FBSForgeSession::CostRows(const TArray<FBSResourceAmount>& 
 	return Out;
 }
 
-FString FBSForgeSession::RefusalOf(EBSForgeRefusal Reason, const TArray<FBSResourceAmount>& Cost, bool bGap) const
+FString FBSForgeSession::RefusalOf(EBSForgeRefusal Reason, const TArray<FBSResourceAmount>& Cost) const
 {
-	if (Reason == EBSForgeRefusal::MutationActive || Reason == EBSForgeRefusal::TrackMax || Reason == EBSForgeRefusal::Enchanted)
-	{
-		return Forge.RefusalText(Reason, Cost);
-	}
-	if (bGap)
-	{
-		return BSForgeSessionDetail::SoonText();
-	}
 	if (Reason == EBSForgeRefusal::RankRequired)
 	{
 		return Data.Texts.Format(TEXT("forge.mutation_requires"), {FString::FromInt(Forge.GetConfig().MutationRankFor(Forge.Mutations().Num()))});
@@ -97,9 +82,7 @@ FString FBSForgeSession::RefusalOf(EBSForgeRefusal Reason, const TArray<FBSResou
 FString FBSForgeSession::EnchantRefusalOf(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access) const
 {
 	const FBSEnchantments& Rules = Forge.GetConfig().Enchants;
-	const FBSEnchantDef* Def = Rules.Find(EnchantId);
-	const bool bGap = Def != nullptr && BSForgeSheetModel::IsPortGap(HeroId, Data.Items.StatMap, Def->Stats);
-	return RefusalOf(Forge.EnchantRefusal(ItemId, EnchantId, Access, Items), Rules.Cost, bGap);
+	return RefusalOf(Forge.EnchantRefusal(ItemId, EnchantId, Access, Items), Rules.Cost);
 }
 
 FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHeroStats& Stats, const FBSWallet& Purse, FBSGameRng* Craft)
@@ -141,11 +124,10 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			Row.Rank = Forge.TrackRank(Track.Id);
 			Row.Max = Track.MaxRank;
 			Row.bDone = Row.Rank >= Row.Max;
-			const bool bGap = BSForgeSheetModel::IsPortGap(HeroId, StatMap, Track.Stats);
-			if (!bGap) { Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Track.Stats, Scales, Data.Texts); }
+			Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Track.Stats, Scales, Data.Texts);
 			const TArray<FBSResourceAmount> Price = Forge.CostOf(Row.Action);
 			Row.Cost = CostRows(Price);
-			Row.Refusal = Row.bDone ? FString() : RefusalOf(Forge.BuyRefusal(Row.Action, Access, HeroId, Stats), Price, bGap);
+			Row.Refusal = Row.bDone ? FString() : RefusalOf(Forge.BuyRefusal(Row.Action, Access, HeroId, Stats), Price);
 			Out.Rows.Add(Row);
 		}
 	}
@@ -173,11 +155,10 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			Row.Art = FString(TEXT("v3/forge_mut_")) + Mutation.Id + TEXT(".png");
 			Row.Required = Required;
 			Row.bDone = Forge.Mutations().Contains(Mutation.Id);
-			const bool bGap = BSForgeSheetModel::IsPortGap(HeroId, StatMap, Mutation.Stats);
-			if (!bGap) { Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Mutation.Stats, Scales, Data.Texts); }
+			Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Mutation.Stats, Scales, Data.Texts);
 			const TArray<FBSResourceAmount> Price = Forge.CostOf(Row.Action);
 			Row.Cost = CostRows(Price);
-			Row.Refusal = Row.bDone ? FString() : RefusalOf(Forge.BuyRefusal(Row.Action, Access, HeroId, Stats), Price, bGap);
+			Row.Refusal = Row.bDone ? FString() : RefusalOf(Forge.BuyRefusal(Row.Action, Access, HeroId, Stats), Price);
 			Out.Rows.Add(Row);
 		}
 	}
@@ -215,10 +196,7 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			Row.Art = BSForgeSessionDetail::EnchantArt(Id);
 			Row.bDone = Item.bEnchanted;
 			const TArray<FBSItemStat> Gain = Config.Enchants.StatsFor(Id, Owned.Rarity);
-			if (!BSForgeSheetModel::IsPortGap(HeroId, StatMap, Gain))
-			{
-				Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Gain, Scales, Data.Texts);
-			}
+			Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Gain, Scales, Data.Texts);
 			Row.Cost = CostRows(Config.Enchants.Cost);
 			Row.Refusal = Row.bDone ? FString() : EnchantRefusalOf(Owned.Id, Id, Access);
 			Item.Rows.Add(Row);
@@ -234,19 +212,10 @@ FBSForgeAnswer FBSForgeSession::Buy(const FString& Action, const FBSForgeAccess&
 	FBSForgeAnswer Out;
 	const TArray<FBSResourceAmount> Price = Forge.CostOf(Action);
 	const FBSForgeMutation* Mutation = Forge.GetConfig().FindMutation(Action);
-	const TArray<FBSItemStat>* Gain = Mutation != nullptr ? &Mutation->Stats : nullptr;
-	if (const FBSForgeHero* Hero = Forge.GetConfig().FindHero(HeroId))
-	{
-		for (const FBSForgeTrack& Track : Hero->Tracks)
-		{
-			if (Track.Action() == Action) { Gain = &Track.Stats; }
-		}
-	}
-	const bool bGap = Gain != nullptr && BSForgeSheetModel::IsPortGap(HeroId, Data.Items.StatMap, *Gain);
-	Out.Reason = bGap ? EBSForgeRefusal::NoEffect : Forge.Buy(Action, Access, HeroId, Stats);
+	Out.Reason = Forge.Buy(Action, Access, HeroId, Stats);
 	Out.bOk = Out.Reason == EBSForgeRefusal::None;
 	if (Out.bOk) { Out.Paid = Price; }
-	Out.Text = Out.bOk ? Data.Texts.Get(Mutation != nullptr ? TEXT("forge.mutated") : TEXT("forge.bought")) : RefusalOf(Out.Reason, Price, bGap);
+	Out.Text = Out.bOk ? Data.Texts.Get(Mutation != nullptr ? TEXT("forge.mutated") : TEXT("forge.bought")) : RefusalOf(Out.Reason, Price);
 	return Out;
 }
 
@@ -255,12 +224,10 @@ FBSForgeAnswer FBSForgeSession::Enchant(const FString& ItemId, const FString& En
 	Mirror.Restore(Purse.Snapshot());
 	FBSForgeAnswer Out;
 	const FBSEnchantments& Rules = Forge.GetConfig().Enchants;
-	const FBSEnchantDef* Def = Rules.Find(EnchantId);
-	const bool bGap = Def != nullptr && BSForgeSheetModel::IsPortGap(HeroId, Data.Items.StatMap, Def->Stats);
-	Out.Reason = bGap ? EBSForgeRefusal::NoEffect : Forge.BuyEnchant(ItemId, EnchantId, Access, Items, Stats);
+	Out.Reason = Forge.BuyEnchant(ItemId, EnchantId, Access, Items, Stats);
 	Out.bOk = Out.Reason == EBSForgeRefusal::None;
 	if (Out.bOk) { Out.Paid = Rules.Cost; }
-	Out.Text = Out.bOk ? Data.Texts.Get(TEXT("forge.enchanted")) : RefusalOf(Out.Reason, Rules.Cost, bGap);
+	Out.Text = Out.bOk ? Data.Texts.Get(TEXT("forge.enchanted")) : RefusalOf(Out.Reason, Rules.Cost);
 	return Out;
 }
 

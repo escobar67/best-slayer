@@ -287,22 +287,6 @@ FBSForgeStatLine BSForgeSheetModel::Preview(const FBSItemStatMap& StatMap, const
 	return Out;
 }
 
-bool BSForgeSheetModel::IsPortGap(const FString& HeroId, const FBSItemStatMap& StatMap, const TArray<FBSItemStat>& ItemStats)
-{
-	if (!(HeroId == TEXT("fantassin")) || ItemStats.IsEmpty())
-	{
-		return false;
-	}
-	static const TArray<FString> Unread = {FString(TEXT("skill_damage_mult")), FString(TEXT("skill_cooldown_mult")), FString(TEXT("recall_cut_mult")),
-		FString(TEXT("recall_rust_marks")), FString(TEXT("rust_marks_add")), FString(TEXT("blade_range_mult")), FString(TEXT("blade_return_mult")),
-		FString(TEXT("blade_count_add"))};
-	for (const FBSItemStat& S : ItemStats)
-	{
-		if (!Unread.Contains(StatMap.StatOf(S.Key))) { return false; }
-	}
-	return true;
-}
-
 FString BSForgeSheetModel::ItemEmblem(const FBSFlatJson& CardArt, const FBSItemDef& Item)
 {
 	const FString Fallback = CardArt.TextOr(TEXT("fallback"), TEXT("defaut"));

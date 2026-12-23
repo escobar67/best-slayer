@@ -3,6 +3,7 @@
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
+#include "Bosses/BSBossObserver.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "Data/BSGameDataSubsystem.h"
@@ -102,6 +103,18 @@ void ABSMatchDirector::Say(const FString& Title, const FString& Sub, const FLine
 	}
 }
 
+void ABSMatchDirector::SayNow(const FString& Title, const FString& Sub, const FLinearColor& Color)
+{
+	Say(Title, Sub, Color, true);
+	// Le HUD montre la dernière ajoutée : elle passe devant celle à l'écran
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (FBSMatchToast& T : Toasts)
+	{
+		if (T.bBig && T.At > Now) { T.At += FBSMatchToast::BigLifeS; }
+	}
+	Toasts.Last().At = Now;
+}
+
 void ABSMatchDirector::Sound(const TCHAR* Name, const FVector& At, const FString& Who, bool bBoss) const
 {
 	UBSAudioSubsystem::Cue(this, Name, At, Who, bBoss, true);
@@ -183,6 +196,7 @@ bool ABSMatchDirector::TryStart()
 		return false;
 	}
 	BossJson = Files.Bosses;
+	WatchHabits(*Found);
 	FBSFlatJson Feel;
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feel, Errors))
 	{
@@ -237,8 +251,36 @@ bool ABSMatchDirector::TryStart()
 	return true;
 }
 
+void ABSMatchDirector::WatchHabits(UBSMatchHeroRig& Hero)
+{
+	UBSBossObserver* Observer = UBSBossObserver::Of(this);
+	if (!Observer)
+	{
+		return;
+	}
+	Observer->Begin(BossJson);
+	Observer->RegisterHero(MatchSlot, Hero.GetOwner());
+	DodgeHandle = Hero.OnDodge.AddWeakLambda(this, [this](const FVector2D& Move)
+	{
+		UBSBossObserver* Memory = UBSBossObserver::Of(this);
+		if (Memory && !bFinished) { Memory->RecordDodge(MatchSlot, Move); }
+	});
+	HabitHandle = Observer->OnHabitAnnounced.AddWeakLambda(this, [this](int32 Slot, const FString& BossName, const FString& Line)
+	{
+		if (Slot != MatchSlot || bFinished)
+		{
+			return;
+		}
+		SayNow(BossName, Line, MatchSayCopper);
+		// « Il a compris » : la voix du boss accompagne sa réplique
+		if (const ABSBossBase* B = Boss.Get()) { Sound(TEXT("boss.vocal"), B->GetActorLocation(), B->BossId.ToString(), true); }
+	});
+}
+
 void ABSMatchDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (UBSBossObserver* Observer = UBSBossObserver::Of(this)) { Observer->OnHabitAnnounced.Remove(HabitHandle); }
+	if (UBSMatchHeroRig* R = Rig.Get()) { R->OnDodge.Remove(DodgeHandle); }
 	if (UBSProgressionSubsystem* P = Progress.Get())
 	{
 		P->OnItemTaken.Remove(ItemHandle);
@@ -379,17 +421,19 @@ void ABSMatchDirector::TickBossDeath(float Dt)
 		ChimeAt = -1.f;
 		Chime(TEXT("boss_victory"));
 	}
-	if (HeldOffers > 0 && (bFinished || DeathAge >= OfferDelayS))
+	if (HeldOffers.Num() > 0 && (bFinished || DeathAge >= OfferDelayS))
 	{
 		UBSProgressionSubsystem* P = Progress.Get();
 		if (P) { P->bHoldLevelOffers = false; }
-		for (; HeldOffers > 0; --HeldOffers)
+		const TArray<FString> Due = MoveTemp(HeldOffers);
+		HeldOffers.Reset();
+		for (const FString& MinRarity : Due)
 		{
-			if (P && !bFinished) { P->OpenReward(MatchSlot); }
+			if (P && !bFinished) { P->OpenReward(MatchSlot, MinRarity); }
 		}
 		if (P && !bFinished) { P->OpenPending(); } // niveaux gagnés avec le butin du boss
 	}
-	if (CorpseHits.Num() == 0 && ChimeAt < 0.f && HeldOffers == 0) { DeathAge = -1.f; }
+	if (CorpseHits.Num() == 0 && ChimeAt < 0.f && HeldOffers.Num() == 0) { DeathAge = -1.f; }
 }
 
 void ABSMatchDirector::Tick(float DeltaSeconds)
@@ -449,6 +493,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 			}
 		}
 		Run->Tick(World);
+		if (UBSBossObserver* Observer = UBSBossObserver::Of(this)) { Observer->Advance(FBSMatchRun::StepSeconds); }
 		PlayMatchEvents();
 		PlayWaveEvents();
 		PlayNotices();
@@ -880,7 +925,7 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 		Spawned->IntroTimeOverride = Data->GetData().Slice.BossIntroTime; // entrée par la porte de forge, comme la partie courte
 	}
 	Spawned->bFinalBoss = Order.bFinal;
-	Spawned->bAllowPhaseTimer = Order.bFinal;
+	Spawned->bAllowPhaseTimer = false; // éteint aussi en partie complète : choix de Juan David (unreal/DECISIONS.md, D-01)
 	if (UBSMatchBody* Stand = Spawned->FindComponentByClass<UBSMatchBody>())
 	{
 		Stand->WantedHealth = Order.Health;
@@ -928,7 +973,7 @@ void ABSMatchDirector::HandleBossDied()
 		bHoldOffers = true;
 		Run->NoteBossKilled(MatchSlot);
 		bHoldOffers = false;
-		if (P && HeldOffers == 0) { P->bHoldLevelOffers = false; }
+		if (P && HeldOffers.Num() == 0) { P->bHoldLevelOffers = false; }
 		// La dépouille d'un boss de mi-parcours libère l'arène une fois tombée ; celle du boss final reste
 		if (Boss.IsValid() && !Boss->bFinalBoss)
 		{
@@ -1262,13 +1307,14 @@ void ABSMatchDirector::RemoveModifiers(int32 Slot, const FString& Source)
 
 void ABSMatchDirector::OpenRewardOffer(int32 Slot, const FString& MinRarity)
 {
-	// Toutes les récompenses ouvrent une offre épique, comme le jeu Godot (wave_manager.gd > _grant_reward_offer ignore min_rarity)
+	// Faille : « rare » ou mieux ; Autel, Convoi et boss : « épique » ou mieux (unreal/DECISIONS.md, D-02). Godot ignore
+	// min_rarity (wave_manager.gd > _grant_reward_offer) et ouvre toujours de l'épique
 	if (bHoldOffers)
 	{
-		++HeldOffers;
+		HeldOffers.Add(MinRarity);
 		return;
 	}
-	if (UBSProgressionSubsystem* P = Progress.Get()) { P->OpenReward(Slot); }
+	if (UBSProgressionSubsystem* P = Progress.Get()) { P->OpenReward(Slot, MinRarity); }
 }
 
 TArray<FBSItemDef> ABSMatchDirector::DrawMerchantItems(int32 Slot, const FString& MinRarity, int32 Count, FBSGameRng& Rng)

@@ -11,6 +11,7 @@
 #include "BSForgeTestData.h"
 #include "Hub/BSForgeNotice.h"
 #include "Hub/BSForgeScreen.h"
+#include "Hub/BSHubMoves.h"
 #include "Hub/BSHubPractice.h"
 
 /** BS_EQ compare des nombres ; ceci compare des textes. */
@@ -93,10 +94,9 @@ BS_TEST(FBSForgeRefusalTest, "BestSlayer.Forge.Refus")
 	R.Access.bBetweenWaves = false;
 	BS_FALSE("fermée pendant une vague", R.Buy(TEXT("track:rallonge")).bOk);
 	R.Access.bBetweenWaves = true;
-	const FBSForgeAnswer Gap = R.Buy(TEXT("track:lame"));
-	BS_FALSE("lame boomerang pas encore portée : jamais vendue", Gap.bOk);
-	BS_SAME("et dite telle quelle", Gap.Text, FString(TEXT("Bientôt disponible")));
-	BS_EQ("bourse intacte", R.Purse.Amount(TEXT("gold")), 500);
+	const FBSForgeAnswer Blade = R.Buy(TEXT("track:lame"));
+	BS_TRUE("la voie de la lame boomerang se vend", Blade.bOk);
+	BS_TRUE("et la bourse baisse", R.Purse.Amount(TEXT("gold")) < 500);
 	BS_FALSE("action inconnue", R.Buy(TEXT("n'importe quoi")).bOk);
 	BS_PASS;
 }
@@ -199,13 +199,11 @@ BS_TEST(FBSForgeScreenInputTest, "BestSlayer.Forge.Ecran.Commandes")
 	S.Input(EBSMenuInput::Accept);
 	BS_SAME("achat demandé", FirstEvent(S, Arg), FString(TEXT("forge_buy")));
 	BS_SAME("bonne voie", Arg, FString(TEXT("track:rallonge")));
-	S.Input(EBSMenuInput::Down);
-	S.Input(EBSMenuInput::Accept);
-	BS_TRUE("voie pas encore portée : refus local", S.Events.IsEmpty());
-	BS_TRUE("le refus s'entend", S.Sounds.Contains(EBSMenuSound::Refuse));
-	S.Input(EBSMenuInput::Up);
 	S.Input(EBSMenuInput::Up);
 	BS_TRUE("la liste boucle", S.SelectedRow()->Kind == EBSForgeRowKind::Locked);
+	S.Input(EBSMenuInput::Accept);
+	BS_TRUE("ligne verrouillée : refus local", S.Events.IsEmpty());
+	BS_TRUE("le refus s'entend", S.Sounds.Contains(EBSMenuSound::Refuse));
 	S.Input(EBSMenuInput::NextTab);
 	BS_TRUE("onglet Objets", S.IsOnItems());
 	const FString One = S.ShownItem()->Id;
@@ -412,6 +410,31 @@ BS_TEST(FBSHubPracticeTest, "BestSlayer.Hub.OndeEntrainement")
 	BS_TRUE("sans garde, l'onde passe sans blesser", Missed >= 1);
 	P.Tick(Dt, false, false);
 	BS_NEAR("loin : l'élan retombe", P.Windup(), 0.f, 1e-6f);
+	BS_PASS;
+}
+
+/** hub.gd > _record_training_hit : reprise, finisher de plongée, tranche et percée au rappel. */
+BS_TEST(FBSHubMovesTest, "BestSlayer.Hub.Enchainements")
+{
+	const FString Combo(TEXT("combo"));
+	const FString Finisher(TEXT("finisher"));
+	const FString Rush(TEXT("dash_attack"));
+	const FString Plunge(TEXT("plunge"));
+	FBSHubMoves M;
+	BS_EQ("coup simple", M.Read(Combo, false, 0.5f).Num(), 0);
+	BS_EQ("percée seule", M.Read(Rush, false, 1.f).Num(), 0);
+	TArray<FString> Out = M.Read(Combo, false, 1.6f);
+	BS_TRUE("reprise après percée", Out.Num() == 1 && Out[0] == FString(TEXT("dash")));
+	BS_EQ("la reprise ne compte qu'une fois", M.Read(Combo, false, 1.9f).Num(), 0);
+	M.Read(Rush, false, 3.f);
+	BS_EQ("trop tard", M.Read(Combo, false, 3.f + FBSHubMoves::LinkS + 0.1f).Num(), 0);
+	M.Read(Plunge, false, 5.f);
+	Out = M.Read(Finisher, false, 5.7f);
+	BS_TRUE("finisher après plongée", Out.Num() == 1 && Out[0] == FString(TEXT("plunge_finisher")));
+	Out = M.Read(Combo, true, 8.f);
+	BS_TRUE("tranche au rappel", Out.Num() == 1 && Out[0] == FString(TEXT("return_cut")));
+	Out = M.Read(Rush, true, 9.f);
+	BS_TRUE("percée au rappel", Out.Num() == 1 && Out[0] == FString(TEXT("return_dash")));
 	BS_PASS;
 }
 

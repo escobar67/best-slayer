@@ -4,6 +4,7 @@
 // Types complets exigés par le code généré (paramètres d'UFUNCTION)
 #include "Combat/BSHeroCombatComponent.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Hub/BSHubMoves.h"
 #include "Hub/BSHubPractice.h"
 #include "UI/Menus/BSMenuEnd.h"
 #include "UI/Menus/BSMenuHome.h"
@@ -112,6 +113,8 @@ private:
 	TWeakObjectPtr<ABSMenuHubActor> Hub;
 	TSharedPtr<FBSMenuHubOverlay> Overlay;
 	FBSMenuDummyMeter Meter;
+	/** Enchaînements du Fantassin pour l'atelier. */
+	FBSHubMoves Moves;
 
 	bool EnsureReady();
 	APlayerController* Player() const;

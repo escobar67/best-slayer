@@ -158,7 +158,6 @@ bool UBSForgeSubsystem::LoadForgeData()
 		Errors.Add(PoPath + TEXT(" illisible"));
 		bOk = false;
 	}
-	FBSItemCatalog::NotePortGaps(Loot);
 	bOk = bOk && Data.Items.Load(Loot, ForgeJson, StatsJson, Errors);
 	bOk = bOk && Data.Wallet.Load(Currencies, Errors);
 	bDataOk = bOk && Errors.IsEmpty();
