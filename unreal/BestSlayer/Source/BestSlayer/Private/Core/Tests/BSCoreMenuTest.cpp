@@ -65,7 +65,7 @@ BS_TEST(FBSCoreMenuCommandsTest, "BestSlayer.Core.Menus.PageDesCommandes")
 {
 	FBSBindings Keys = BSSettingsModel::DefaultBindings();
 	TArray<BSCoreMenuBridge::FCommandLine> Page = BSCoreMenuBridge::Commands(Keys, FBSKeyLayout::Azerty());
-	BS_EQ("lignes", Page.Num(), 9);
+	BS_EQ("lignes", Page.Num(), 11);
 	BS_TRUE("déplacement", Page[0].Keys == FString(TEXT("Z Q S D")) && Page[0].Pad == FString(TEXT("Stick gauche")));
 	BS_TRUE("caméra", Page[1].Keys == FString(TEXT("Souris")) && Page[1].Pad == FString(TEXT("Stick droit")));
 	BS_TRUE("attaque", Page[2].Keys == FString(TEXT("Clic gauche")) && Page[2].Pad == FString(TEXT("RT")));

@@ -32,6 +32,8 @@ namespace BSCoreMenuBridgeDetail
 		Link(M.MouseSensitivity, G.MouseSensitivity);
 		Link(M.PadSensitivity, G.PadSensitivity);
 		Link(M.bInvertY, G.bInvertY);
+		Link(M.bAimAssist, G.bAimAssist);
+		Link(M.bOfferReserve, G.bOfferReserve);
 		// Lignes que branchement.patch ajoute à l'écran des options ; sans lui, elles n'existent pas encore
 		if constexpr (requires { M.Fov; })
 		{
@@ -44,7 +46,6 @@ namespace BSCoreMenuBridgeDetail
 			Link(M.EffectsQuality, G.Effects);
 			Link(M.ScreenShake, G.ScreenShake);
 			Link(M.Vibration, G.Vibration);
-			Link(M.bAimAssist, G.bAimAssist);
 		}
 	}
 
@@ -160,7 +161,7 @@ TArray<BSCoreMenuBridge::FCommandLine> BSCoreMenuBridge::Commands(const FBSBindi
 		}
 		return Text;
 	};
-	for (const char* Id : {"attack", "skill", "ultimate", "jump", "dash", "interact"})
+	for (const char* Id : {"attack", "skill", "ultimate", "jump", "dash", "interact", "open_offer", "sheet"})
 	{
 		Out.Add(FCommandLine{FString(BSSettingsModel::FindAction(Id)->Label), BSSettingsModel::LabelOf(Keys.Get(Id, EBSBindSlot::Keyboard), Layout),
 			PadLabel(Id)});

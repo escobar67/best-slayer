@@ -35,6 +35,7 @@ git apply unreal/BestSlayer/Source/BestSlayer/Private/Core/branchement.patch
 | `Game/BSPlayerController`, `BSPlayableHero.cpp` | hub et partie courte : touches, sensibilité, axe inversé, champ de vision, secousses et aide à la visée du joueur. À la manette, l'attaque passe de X à RT, comme dans la partie complète |
 | `Match/BSMatchPlayerController` | touches du joueur (`UBSInputBinder`) ; P et les touches 1, 2, 3 de l'étal cèdent la leur si le joueur la prend (les flèches restent) |
 | `Match/BSMatchHud`, `UI/BSCombatHudWidget` | touches affichées sous les compétences, dans les invites et à l'étal |
+| `Hero/Control/BSHeroKeyWatch.cpp`, `UI/Hud/BSRunHudWidget.cpp` | touches tenues, cartes en réserve et fiche du héros : celles du joueur |
 | `Match/BSMatchHeroRig.cpp` | champ de vision, force des secousses et des vibrations, aide à la visée |
 
 Libellés sans clé de traduction (« Confort », « Selon la qualité », « Échelle de rendu 3D… ») : à ajouter à `assets/i18n` avec les autres textes en
@@ -70,7 +71,7 @@ Les menus eux-mêmes gardent des touches fixes : un joueur ne peut pas s'enferme
 ## Réglages gardés, sans effet pour l'instant (et donc sans ligne à l'écran)
 
 `UBSSettingsSubsystem::Current()` et `OnChanged(Part)`. À lire par leur propriétaire : `bHitstop` (aucun kit n'a d'interrupteur),
-`NumberSize`, `UiScale`, `bAimCursor`, `bOfferReserve` (décision D-06), `bDamageCap`, `Language`.
+`NumberSize`, `UiScale`, `bAimCursor`, `bDamageCap`, `Language`.
 
 ## Écritures et à-coups
 
@@ -96,9 +97,6 @@ bash unreal/tools/cloud-tests/check-engine.sh
 ```
 
 Références Godot : `modules/core.golden.gd`, à relancer si `meta.json` ou `progression.json` change.
-
-**À brancher avec la caméra du héros (PR 506)**, au départ puis à chaque `UBSSettingsSubsystem::OnChanged`, avec `S = UBSSettingsSubsystem::Current()` :
-`UBSHeroViewComponent::bAimAssist = S.bAimAssist` ; `UBSHeroLensComponent::Shots = static_cast<EBSHeroShotChoice>(S.Cinematic)` (même ordre).
 
 **Attend le PC** : compilation MSVC ; effet de « Occlusion ambiante » avec Lumen ; Alt+Entrée gardé au lancement suivant ; touches sur un clavier AZERTY, chiffres 1 à 3 de l'étal et des cartes compris (`bs.Core.KeyLayout` 0 QWERTY, 1 Windows, 2 AZERTY) ; coupure du jeu
 en pleine partie puis relance (une défaite de plus) ; deux jeux ouverts à la fois ; premier lancement en 4K ; Alt+Entrée puis options ; place et lisibilité de l'indicateur de sauvegarde ; Maj+Alt (changement de clavier) en jeu.

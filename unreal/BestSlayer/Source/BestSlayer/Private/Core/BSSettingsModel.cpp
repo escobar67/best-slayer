@@ -315,7 +315,7 @@ std::string BSSettingsModel::LanguageOf(int32 Setting, const std::string& System
 const std::vector<FBSInputActionDef>& BSSettingsModel::Actions()
 {
 	using namespace BSSettingsModelDetail;
-	// Dernier champ à false : écran ou mode pas encore porté (tableau de bord, offres en réserve, signal, PvP)
+	// Dernier champ à false : écran ou mode pas encore porté (choix d'une carte sans quitter le combat, signal, PvP)
 	static const std::vector<FBSInputActionDef> All = {
 		{"move_forward", TEXT("Avancer"), Moving, "W", "Gamepad_LeftStick_Up", {}, false},
 		{"move_back", TEXT("Reculer"), Moving, "S", "Gamepad_LeftStick_Down", {}, false},
@@ -327,13 +327,13 @@ const std::vector<FBSInputActionDef>& BSSettingsModel::Actions()
 		{"attack", TEXT("Attaque (combo)"), Fight, "LeftMouseButton", "Gamepad_RightTrigger", {}, false},
 		{"skill", TEXT("Compétence"), Fight, "RightMouseButton", "Gamepad_LeftTrigger", {}, false},
 		{"ultimate", TEXT("Ultime"), Fight, "E", "Gamepad_FaceButton_Top", {}, false},
-		{"sheet", TEXT("Tableau de bord (maintenir)"), Screen, "Tab", "Gamepad_Special_Left", {}, false, false},
+		{"sheet", TEXT("Fiche du héros (tenir)"), Screen, "Tab", "Gamepad_Special_Left", {}, false},
 		{"interact", TEXT("Interagir"), Screen, "F", "Gamepad_FaceButton_Left", {}, false},
 		{"look_left", TEXT("Caméra gauche"), Camera, "", "Gamepad_RightStick_Left", {}, false},
 		{"look_right", TEXT("Caméra droite"), Camera, "", "Gamepad_RightStick_Right", {}, false},
 		{"look_up", TEXT("Caméra haut"), Camera, "", "Gamepad_RightStick_Up", {}, false},
 		{"look_down", TEXT("Caméra bas"), Camera, "", "Gamepad_RightStick_Down", {}, false},
-		{"open_offer", TEXT("Ouvrir puis prendre"), Offers, "C", "Gamepad_LeftShoulder", {"ThumbMouseButton"}, false, false},
+		{"open_offer", TEXT("Ouvrir les cartes en réserve"), Offers, "C", "Gamepad_LeftShoulder", {"ThumbMouseButton"}, false},
 		{"offer_prev", TEXT("Carte précédente"), Offers, "MouseScrollUp", "Gamepad_RightStick_Left", {"Left", "Gamepad_DPad_Left"}, true, false},
 		{"offer_next", TEXT("Carte suivante"), Offers, "MouseScrollDown", "Gamepad_RightStick_Right", {"Right", "Gamepad_DPad_Right"}, true, false},
 		{"offer_reroll", TEXT("Relancer (maintenir)"), Offers, "R", "Gamepad_DPad_Up", {}, true, false},

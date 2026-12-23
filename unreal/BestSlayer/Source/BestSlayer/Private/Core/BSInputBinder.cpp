@@ -18,42 +18,38 @@ std::string UBSInputBinder::NameOf(const FKey& Key) { return BSSaveJson::ToUtf8(
 
 namespace BSInputBinderDetail
 {
-	const TCHAR* const TopRow[9][2] = {{TEXT("One"), TEXT("Ampersand")}, {TEXT("Two"), TEXT("E_AccentAigu")}, {TEXT("Three"), TEXT("Quote")},
-		{TEXT("Four"), TEXT("Apostrophe")}, {TEXT("Five"), TEXT("LeftParantheses")}, {TEXT("Six"), TEXT("Hyphen")},
-		{TEXT("Seven"), TEXT("E_AccentGrave")}, {TEXT("Eight"), TEXT("Underscore")}, {TEXT("Nine"), TEXT("C_Cedille")}};
-}
-
-int32 UBSInputBinder::DigitOf(const FKey& Key)
-{
-	for (int32 i = 0; i < 9; ++i)
+	/** Une des touches de l'action, dans la disposition du joueur, répond à Test. */
+	template <typename TTest>
+	bool AnyKey(const TCHAR* Id, bool bKeyboardOnly, const TTest& Test)
 	{
-		if (Key == FKey(BSInputBinderDetail::TopRow[i][0]) || Key == FKey(BSInputBinderDetail::TopRow[i][1]))
+		const UBSSettingsSubsystem* Settings = UBSSettingsSubsystem::Get();
+		static const std::vector<FBSMappedKey> Start = BSSettingsModel::Resolve(BSSettingsModel::DefaultBindings(), FBSKeyLayout());
+		const std::string Wanted = BSSaveJson::ToUtf8(Id);
+		for (const FBSMappedKey& Line : Settings != nullptr ? Settings->GetMappedKeys() : Start)
 		{
-			return i + 1;
+			if (Line.Action == Wanted && !(bKeyboardOnly && BSSettingsModel::SlotOf(Line.Key) == EBSBindSlot::Gamepad)
+				&& Test(FKey(FName(*BSSaveJson::FromUtf8(Line.Key)))))
+			{
+				return true;
+			}
 		}
+		return false;
 	}
-	return 0;
-}
-
-FKey UBSInputBinder::AzertyDigit(int32 Digit)
-{
-	return FKey(BSInputBinderDetail::TopRow[FMath::Clamp(Digit, 1, 9) - 1][1]);
 }
 
 bool UBSInputBinder::WasJustPressed(const APlayerController& From, const TCHAR* Id, bool bKeyboardOnly)
 {
-	const UBSSettingsSubsystem* Settings = UBSSettingsSubsystem::Get();
-	static const std::vector<FBSMappedKey> Start = BSSettingsModel::Resolve(BSSettingsModel::DefaultBindings(), FBSKeyLayout());
-	const std::string Wanted = BSSaveJson::ToUtf8(Id);
-	for (const FBSMappedKey& Line : Settings != nullptr ? Settings->GetMappedKeys() : Start)
-	{
-		if (Line.Action == Wanted && !(bKeyboardOnly && BSSettingsModel::SlotOf(Line.Key) == EBSBindSlot::Gamepad)
-			&& From.WasInputKeyJustPressed(FKey(FName(*BSSaveJson::FromUtf8(Line.Key)))))
-		{
-			return true;
-		}
-	}
-	return false;
+	return BSInputBinderDetail::AnyKey(Id, bKeyboardOnly, [&From](const FKey& Key) { return From.WasInputKeyJustPressed(Key); });
+}
+
+bool UBSInputBinder::IsDown(const APlayerController& From, const TCHAR* Id)
+{
+	return BSInputBinderDetail::AnyKey(Id, false, [&From](const FKey& Key) { return From.IsInputKeyDown(Key); });
+}
+
+bool UBSInputBinder::IsKeyOf(const FKey& Key, const TCHAR* Id)
+{
+	return BSInputBinderDetail::AnyKey(Id, false, [&Key](const FKey& Mine) { return Mine == Key; });
 }
 
 FString UBSInputBinder::LabelOf(const UInputAction* Action, bool bGamepad) const
