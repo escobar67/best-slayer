@@ -23,7 +23,6 @@ void FBSHeroAimConfig::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors)
 	OriginHeightM = R.Num(TEXT("aim.origin_height"));
 	MaxRangeM = R.Num(TEXT("aim.max_range_m"));
 	MinPointM = R.Num(TEXT("aim.min_point_m"));
-	GroundMinM = R.Num(TEXT("aim.ground_min_m"));
 	bAssist = Json.HasObject(TEXT("aim.assist"));
 	if (!bAssist)
 	{
@@ -62,29 +61,6 @@ FVector FBSHeroAimRules::Direction(const FBSAimAngles& Aim)
 	const float Yaw = FMath::DegreesToRadians(Aim.YawDeg);
 	const float Pitch = FMath::DegreesToRadians(Aim.PitchDeg);
 	return FVector(FMath::Cos(Pitch) * FMath::Cos(Yaw), FMath::Cos(Pitch) * FMath::Sin(Yaw), FMath::Sin(Pitch));
-}
-
-FVector FBSHeroAimRules::ClampAboveFloor(const FVector& Origin, const FVector& Dir, float Reach, float FloorZ, float Clearance)
-{
-	FVector P = Origin + Dir * static_cast<double>(Reach);
-	const double Lowest = static_cast<double>(FloorZ + Clearance);
-	if (P.Z < Lowest && Dir.Z < -0.0001)
-	{
-		const double T = FMath::Clamp((Origin.Z - Lowest) / -Dir.Z, 0.0, static_cast<double>(Reach));
-		P = Origin + Dir * T;
-		P.Z = FMath::Max(P.Z, Lowest);
-	}
-	return P;
-}
-
-float FBSHeroAimRules::GroundDistance(float PitchDeg, float Height, float MinDist, float MaxDist)
-{
-	// « > » faux aussi pour un tangage non défini (NaN) : portée pleine
-	if (!(PitchDeg < -0.0057f) || Height <= 0.f)
-	{
-		return MaxDist;
-	}
-	return FMath::Clamp(Height / FMath::Tan(FMath::DegreesToRadians(-PitchDeg)), MinDist, MaxDist);
 }
 
 float FBSHeroAimRules::AngleDeg(const FVector& A, const FVector& B)

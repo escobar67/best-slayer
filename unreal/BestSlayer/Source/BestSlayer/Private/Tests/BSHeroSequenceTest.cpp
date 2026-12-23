@@ -468,9 +468,11 @@ BS_TEST(FBSHeroDeathCameraTest, "BestSlayer.HeroSequence.MortPuisRelance")
 	BS_TRUE("jamais sous le sol", Cam.GetView().PosM.Z >= 0.29);
 	FBSHeroShotView Near = Cam.GetView();
 	Near.PosM.X += 0.7; // dash de 20 m/s à 30 i/s
-	BS_FALSE("un dash n'est pas une coupe", FBSHeroShotRules::IsCut(Cam.GetView(), Near));
+	BS_FALSE("un dash n'est pas une coupe", FBSHeroShotRules::IsCut(Cam.GetView(), Near, 1.f / 30.f));
+	Near.PosM.X += 1.7;
+	BS_FALSE("ni le recul d'ultime à 30 i/s", FBSHeroShotRules::IsCut(Cam.GetView(), Near, 1.f / 30.f));
 	Near.PosM.X += 3.0;
-	BS_TRUE("coupe franche signalée", FBSHeroShotRules::IsCut(Cam.GetView(), Near));
+	BS_TRUE("coupe franche signalée", FBSHeroShotRules::IsCut(Cam.GetView(), Near, 1.f / 30.f));
 	BS_PASS;
 }
 

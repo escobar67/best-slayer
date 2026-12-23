@@ -103,17 +103,6 @@ BS_TEST(FBSHeroControlAssistTest, "BestSlayer.HeroControl.AideALaVisee")
 	BS_PASS;
 }
 
-BS_TEST(FBSHeroControlGroundTest, "BestSlayer.HeroControl.ViseeAuSol")
-{
-	BS_NEAR("à 45°", FBSHeroAimRules::GroundDistance(-45.f, 3.f, 1.5f, 20.f), 3.0, 0.001);
-	BS_NEAR("jamais sous le minimum", FBSHeroAimRules::GroundDistance(-89.f, 3.f, 1.5f, 20.f), 1.5, 0.001);
-	BS_NEAR("vers le haut : au plus loin", FBSHeroAimRules::GroundDistance(10.f, 3.f, 1.5f, 20.f), 20.0, 0.001);
-	const FVector End = FBSHeroAimRules::ClampAboveFloor(FVector(0.0, 0.0, 1.2), FBSHeroAimRules::Direction({0.f, -45.f}), 10.f, 0.f, 0.5f);
-	BS_NEAR("arrêté au ras du sol", End.Z, 0.5, 0.001);
-	BS_NEAR("à la bonne distance", End.X, 0.7, 0.001);
-	BS_PASS;
-}
-
 BS_TEST(FBSHeroControlShoulderTest, "BestSlayer.HeroControl.EpauleDevantUnMur")
 {
 	BS_NEAR("place libre", FBSHeroCameraRules::ShoulderTarget(1.1f, 1.f, 9.f, 0.3f), 1.1, 0.0001);

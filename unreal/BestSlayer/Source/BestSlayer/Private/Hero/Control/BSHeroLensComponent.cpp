@@ -201,7 +201,7 @@ void UBSHeroLensComponent::GiveBack()
 		return;
 	}
 	bOwnsView = false;
-	APlayerController* Player = LocalPlayer();
+	APlayerController* Player = Watcher.Get(); // celui à qui la vue a été prise, même s'il a quitté ce héros depuis
 	if (Player && Player->GetViewTarget() == ShotCamera.Get()) { Player->SetViewTarget(GetOwner()); }
 }
 
@@ -209,8 +209,10 @@ void UBSHeroLensComponent::CancelShot()
 {
 	Asked = EBSHeroPhase::None;
 	Sequence.Cancel();
+	Sequence.ClearGrade();
 	bGradeMuted = true;
 	GiveBack();
+	ShowGrade();
 }
 
 void UBSHeroLensComponent::ShowGrade()
@@ -227,8 +229,12 @@ void UBSHeroLensComponent::ShowGrade()
 		Made->Settings.ColorSaturation = FVector4(1.0, 1.0, 1.0, static_cast<double>(Look.Saturation));
 		Made->Settings.bOverride_VignetteIntensity = true;
 		Made->Settings.VignetteIntensity = Look.Vignette * 2.f;
-		Made->Settings.bOverride_SceneColorTint = true;
-		Made->Settings.SceneColorTint = FMath::Lerp(FLinearColor::White, FLinearColor(FColor::FromHex(Look.Tint)), Look.TintMix);
+		// Teinte des ombres seules : le corps éclairé reste lisible (fx_death_grade.gdshader)
+		const FLinearColor Cold = FLinearColor(FColor::FromHex(Look.Tint)) * Look.TintMix;
+		Made->Settings.bOverride_ColorGainShadows = true;
+		Made->Settings.ColorGainShadows = FVector4(1.0, 1.0, 1.0, static_cast<double>(1.f - Look.TintMix));
+		Made->Settings.bOverride_ColorOffsetShadows = true;
+		Made->Settings.ColorOffsetShadows = FVector4(static_cast<double>(Cold.R), static_cast<double>(Cold.G), static_cast<double>(Cold.B), 0.0);
 		Made->RegisterComponent();
 		DeathGrade = Made;
 	}
@@ -268,6 +274,7 @@ void UBSHeroLensComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 	if (!bLoaded || !Player || !Eye.IsValid() || !Cast<ACharacter>(GetOwner()))
 	{
 		Asked = EBSHeroPhase::None; // héros d'un allié : ses séquences ne prennent pas cette image
+		if (bOwnsView || Sequence.IsGrading()) { CancelShot(); } // contrôleur parti en plein plan : rien ne reste affiché
 		return;
 	}
 	if (Arm.IsValid()) { KeepLensClear(DeltaTime); }
@@ -276,7 +283,7 @@ void UBSHeroLensComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 	{
 		// Coupe franche ou héros replacé ailleurs : sans ce signal, le flou de mouvement traîne une image entière
 		const FBSHeroShotView Now = Sequence.IsActive() ? Sequence.GetView() : GameView(*Player);
-		if (bShownBefore && FBSHeroShotRules::IsCut(LastShown, Now) && Player->PlayerCameraManager) { Player->PlayerCameraManager->SetGameCameraCutThisFrame(); }
+		if (bShownBefore && FBSHeroShotRules::IsCut(LastShown, Now, DeltaTime) && Player->PlayerCameraManager) { Player->PlayerCameraManager->SetGameCameraCutThisFrame(); }
 		LastShown = Now;
 	}
 	bShownBefore = MayTakeView(*Player);
@@ -349,6 +356,7 @@ void UBSHeroLensComponent::TickShot(float DeltaTime, APlayerController& Viewer)
 	if (!bOwnsView)
 	{
 		bOwnsView = true;
+		Watcher = Player;
 		Player->SetViewTarget(Shot);
 	}
 }

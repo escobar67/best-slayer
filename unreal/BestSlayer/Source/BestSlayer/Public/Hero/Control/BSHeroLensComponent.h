@@ -84,6 +84,7 @@ private:
 	EBSHeroPhase Asked = EBSHeroPhase::None;
 	bool bLoaded = false;
 	bool bOwnsView = false;
+	TWeakObjectPtr<APlayerController> Watcher;
 
 	UPROPERTY(Transient) TObjectPtr<ACameraActor> ShotCamera;
 	UPROPERTY(Transient) TObjectPtr<UPostProcessComponent> DeathGrade;

@@ -120,6 +120,13 @@ void FBSHeroKitPort::Release() const
 	if (UBSHeroCombatComponent* F = Fantassin.Get()) { F->SetAttackHeld(false); }
 }
 
+bool FBSHeroKitPort::SetBlink(bool bOn) const
+{
+	bool bBefore = false;
+	WithKit([&bBefore, bOn](auto& K) { bBefore = K.bBlinkOnHurt; K.bBlinkOnHurt = bOn; });
+	return bBefore;
+}
+
 void FBSHeroKitPort::SetLocked(bool bLocked) const
 {
 	if (UBSMatchHeroRig* R = Rig.Get()) { R->SetInputLocked(bLocked); }

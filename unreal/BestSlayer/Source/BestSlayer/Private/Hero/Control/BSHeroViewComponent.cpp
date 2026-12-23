@@ -127,15 +127,17 @@ bool UBSHeroViewComponent::Lens(FVector& OutAt, FVector& OutAxis) const
 	const FRotator Tilt = Cam->GetRelativeRotation();
 	if (const USpringArmComponent* Boom = Arm.Get())
 	{
+		// La prise du bras, pas l'objectif : une secousse ou un recul de caméra ne dévie pas le tir (hero_camera.gd)
+		OutAt = Boom->GetSocketLocation(USpringArmComponent::SocketName);
 		// Le bras n'a pas encore suivi le geste de cette image : l'objectif est tourné autour du pivot, sans retard
 		const FRotator Old = Boom->GetComponentRotation();
 		const FRotator Now = Player->GetControlRotation();
 		const FVector Pivot = Boom->GetComponentLocation();
-		const FVector Local = Cam->GetComponentQuat().UnrotateVector(OutAt - Pivot);
+		const FVector Local = Boom->GetSocketRotation(USpringArmComponent::SocketName).UnrotateVector(OutAt - Pivot);
 		const FQuat Turned = Now.Quaternion() * FRotator(Tilt.Pitch, 0.f, 0.f).Quaternion();
 		if (FMath::Abs(FRotator::NormalizeAxis(Now.Yaw - Old.Yaw)) < 90.f)
 		{
-			OutAt = Pivot + Turned.RotateVector(Local);
+			OutAt = Pivot + Now.Quaternion().RotateVector(Local);
 		}
 		OutAxis = Turned.GetForwardVector();
 		return true;
@@ -214,6 +216,12 @@ void UBSHeroViewComponent::AssistStick(float& YawDeg, float& PitchDeg, float Sti
 	const FBSAimAngles Pull = FBSHeroAimRules::Pull(FBSHeroAimRules::ErrorTo(At, Axis, Points[Best]), Stick, AimConfig.PullDegS, Dt);
 	YawDeg = YawDeg * Slow + Pull.YawDeg;
 	PitchDeg = PitchDeg * Slow + Pull.PitchDeg;
+}
+
+void UBSHeroViewComponent::NotePlacedLook()
+{
+	PitchAddDeg = 0.f;
+	PitchLeftDeg = 0.f;
 }
 
 TArray<FVector> UBSHeroViewComponent::Foes(double RangeCm, double HeightCm, bool bBosses) const

@@ -89,12 +89,14 @@ void UBSHeroEntranceComponent::SyncLife()
 {
 	if (!Kit.IsBound() || !Kit.IsReady()) { return; }
 	WatchLife();
+	HoldBlink(Show.IsPlaying());
 	PushPose(0.f);
 }
 
 void UBSHeroEntranceComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	SetLocked(false);
+	HoldBlink(false);
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -258,6 +260,25 @@ void UBSHeroEntranceComponent::SendFx()
 	}
 }
 
+void UBSHeroEntranceComponent::HoldBlink(bool bHold)
+{
+	if (bHold == bBlinkHeld)
+	{
+		return;
+	}
+	bBlinkHeld = bHold;
+	if (!bHold)
+	{
+		Kit.SetBlink(bBlinkBefore);
+		return;
+	}
+	bBlinkBefore = Kit.SetBlink(false);
+	// Le kit a pu s'arrêter sur une image cachée
+	const ACharacter* Hero = Cast<ACharacter>(GetOwner());
+	USkeletalMeshComponent* Mesh = Hero ? Hero->GetMesh() : nullptr;
+	if (bBlinkBefore && Mesh && Mesh->bHiddenInGame) { Mesh->SetHiddenInGame(false, true); }
+}
+
 void UBSHeroEntranceComponent::PushPose(float Dt)
 {
 	UBSHeroPoseAnimInstance* Pose = Body.Get();
@@ -272,6 +293,7 @@ void UBSHeroEntranceComponent::PushPose(float Dt)
 	{
 		PoseTimeS = Show.GetTimeS();
 		PoseWeight = 1.f;
+		PoseOffsetM = Show.BodyOffsetM();
 	}
 	else
 	{
@@ -285,7 +307,7 @@ void UBSHeroEntranceComponent::PushPose(float Dt)
 	Stage.TimeS = PoseTimeS;
 	Stage.In = PoseInS > 0.f ? FMath::Clamp(PoseSinceS / PoseInS, 0.f, 1.f) : 1.f;
 	Stage.Weight = PoseWeight;
-	Stage.OffsetM = Show.BodyOffsetM();
+	Stage.OffsetM = PoseOffsetM * static_cast<double>(PoseWeight);
 	Stage.LeanDeg = Lean.GetLeanDeg() * static_cast<double>(1.f - PoseWeight);
 	Pose->SetStage(Stage);
 
@@ -316,5 +338,6 @@ void UBSHeroEntranceComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 	if (!bWasLocked) { bSkipAsked = false; }
 	if (bHolding && !Show.IsLocked()) { SetLocked(false); }
 	SendFx();
+	HoldBlink(Show.IsPlaying());
 	PushPose(DeltaTime);
 }

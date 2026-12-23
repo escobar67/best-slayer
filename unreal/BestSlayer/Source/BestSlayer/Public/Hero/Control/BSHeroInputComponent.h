@@ -64,6 +64,9 @@ public:
 	/** Visée du joueur local (degrés) ; sans elle, il vise dans l'axe de la caméra. */
 	TFunction<bool(float& /*YawDeg*/, float& /*PitchDeg*/)> SolveAim;
 
+	/** Vrai : le héros attend sur place, les trames partent quand même (l'arrivée retient les commandes). */
+	TFunction<bool()> IsHeldBack;
+
 	/** Une trame par pas de 60 Hz, numéros sans trou ni doublon : envoi au serveur, enregistrement d'un rejeu. */
 	FBSOnHeroFrame OnFrame;
 
@@ -73,6 +76,7 @@ public:
 private:
 	FBSHeroInputFrame BotFrame();
 	void StepLocal(int32 Steps);
+	void DriveKit(const FBSHeroInputFrame& Frame);
 	/** Lit les commandes de cette image, pas de la précédente : passe après le contrôleur du moment. */
 	void FollowController();
 	TWeakObjectPtr<class AController> Followed;

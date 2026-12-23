@@ -33,6 +33,7 @@ void BSHeroControl::Seat(ACharacter& Hero)
 	{
 		// Attaque ou dash du joueur pendant l'arrivée : elle se passe (H-04) ; un bot, lui, va au bout (hero_life.gd)
 		const TWeakObjectPtr<UBSHeroEntranceComponent> Show = Entrance;
+		Input->IsHeldBack = [Show]() { return Show.IsValid() && Show->IsLocked(); };
 		const TWeakObjectPtr<UBSHeroInputComponent> Hands = Input;
 		Input->OnFrame.AddLambda([Show, Hands](const FBSHeroInputFrame& Frame)
 		{

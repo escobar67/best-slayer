@@ -187,9 +187,10 @@ FBSHeroShotView FBSHeroShotRules::Blend(const FBSHeroShotView& A, const FBSHeroS
 	return Out;
 }
 
-bool FBSHeroShotRules::IsCut(const FBSHeroShotView& Before, const FBSHeroShotView& Now)
+bool FBSHeroShotRules::IsCut(const FBSHeroShotView& Before, const FBSHeroShotView& Now, float Dt)
 {
-	constexpr double JumpM = 2.0;
+	// Le recul d'ultime de Sévère, mouvement le plus vif du jeu, fait environ 85 m/s
+	const double JumpM = static_cast<double>(FMath::Max(2.f, 110.f * Dt));
 	return (Now.PosM - Before.PosM).SizeSquared() > JumpM * JumpM;
 }
 

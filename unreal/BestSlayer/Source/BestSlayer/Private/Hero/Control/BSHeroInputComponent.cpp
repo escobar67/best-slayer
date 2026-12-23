@@ -62,11 +62,17 @@ void UBSHeroInputComponent::Submit(const FBSHeroInputFrame& Frame)
 	}
 }
 
+void UBSHeroInputComponent::DriveKit(const FBSHeroInputFrame& Frame)
+{
+	if (IsHeldBack && IsHeldBack()) { Kit.Release(); }
+	else { Kit.Apply(Frame); }
+}
+
 void UBSHeroInputComponent::ApplyFrame(const FBSHeroInputFrame& Frame)
 {
 	MissedTicks = 0;
 	TickIndex = Frame.Tick;
-	Kit.Apply(Frame);
+	DriveKit(Frame);
 	OnFrame.Broadcast(Frame);
 }
 
@@ -98,7 +104,7 @@ void UBSHeroInputComponent::StepLocal(int32 Steps)
 	float AimPitch = 0.f;
 	if (SolveAim && SolveAim(AimYaw, AimPitch)) { Frame.SetAim(AimYaw, AimPitch); }
 	else if (Pawn) { Frame.SetAim(ViewYaw, static_cast<float>(Pawn->GetControlRotation().GetNormalized().Pitch)); }
-	Kit.Apply(Frame);
+	DriveKit(Frame);
 	for (const FBSHeroInputFrame& One : FrameClock.Emit(Frame, Steps)) { OnFrame.Broadcast(One); }
 	TickIndex = FrameClock.GetTick();
 }

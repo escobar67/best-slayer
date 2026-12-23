@@ -38,6 +38,8 @@ public:
 	void Apply(const FBSHeroInputFrame& Frame) const;
 	/** Aucune commande : déplacement nul, attaque relâchée. */
 	void Release() const;
+	/** Clignotement d'invulnérabilité du kit ; rend le réglage d'avant. */
+	bool SetBlink(bool bOn) const;
 	/** Verrou d'entrée du volant (arrivée) ; sans volant, l'appelant ne transmet simplement rien. */
 	void SetLocked(bool bLocked) const;
 

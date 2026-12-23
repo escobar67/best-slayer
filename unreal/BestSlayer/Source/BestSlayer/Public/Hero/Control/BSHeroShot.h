@@ -100,7 +100,7 @@ struct BESTSLAYER_API FBSHeroShotRules
 	static FVector Orbit(const FVector& Aim, float RefYawDeg, float YawDeg, float ElevDeg, float Dist);
 	static FBSPoseQuat Look(const FVector& From, const FVector& To, float RollDeg);
 	/** Saut d'image entre deux vues qui se suivent : plus que ce qu'un dash ou un coup de souris peut faire. */
-	static bool IsCut(const FBSHeroShotView& Before, const FBSHeroShotView& Now);
+	static bool IsCut(const FBSHeroShotView& Before, const FBSHeroShotView& Now, float Dt);
 	static FBSHeroShotView Blend(const FBSHeroShotView& A, const FBSHeroShotView& B, float W);
 	/** Lacet (degrés, sens des plans) qui écarte la caméra d'un allié placé entre elle et le corps ; 0 si l'angle suffit. */
 	static float AllyClearYaw(const FVector& CamDir, const FVector& AllyDir, float ClearDeg, float Prefer);
@@ -155,6 +155,8 @@ public:
 	void Cancel() { Phase = EBSHeroPhase::None; }
 	/** Étalonnage de mort voulu à cette image, quel que soit le plan ou la caméra qui tient l'image. */
 	void HoldGrade(bool bDead) { GradeTarget = bDead && Config.Grade.bValid ? 1.f : 0.f; }
+	/** Couleurs rendues d'un coup (fin de partie). */
+	void ClearGrade() { Grade = GradeTarget = 0.f; }
 	bool IsGrading() const { return Grade > 0.f || GradeTarget > 0.f; }
 
 	bool IsActive() const { return Phase != EBSHeroPhase::None; }

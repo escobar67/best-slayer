@@ -38,6 +38,8 @@ public:
 	 * caméra à l'épaule. L'aimant de mêlée reste celui des kits (`bMeleeAimAssist`), réservé à la frappe. Faux sans caméra.
 	 */
 	bool SolveAim(float& OutYawDeg, float& OutPitchDeg) const;
+	/** Le jeu vient d'imposer le regard (cadrage d'un boss, téléportation) : il est pris tel quel, sans retirer l'aide de foule. */
+	void NotePlacedLook();
 	/** Rotation demandée au stick (degrés de cette image) : freinée sur une cible et collée à elle. Stick : 0 à 1. */
 	void AssistStick(float& YawDeg, float& PitchDeg, float Stick, float Dt) const;
 

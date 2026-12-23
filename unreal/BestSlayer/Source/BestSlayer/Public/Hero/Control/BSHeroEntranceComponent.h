@@ -91,6 +91,8 @@ private:
 	bool Start(EBSHeroPhase Phase);
 	void WatchLife();
 	void SetLocked(bool bLocked);
+	/** Pendant une séquence, le corps ne clignote pas : une relève se voit en entier (hero_tick.gd > _sequence_playing). */
+	void HoldBlink(bool bHold);
 	void PushPose(float Dt);
 	void SendFx();
 	/** Remplace le lecteur de clips du corps par celui qui sait jouer les séquences. */
@@ -118,4 +120,8 @@ private:
 	float PoseWeight = 0.f;
 	int32 PoseSerial = 0;
 	bool bWideBounds = false;
+	bool bBlinkHeld = false;
+	bool bBlinkBefore = false;
+	/** Dernier décalage du corps montré : il s'efface avec la pose, pas d'un coup. */
+	FVector2D PoseOffsetM = FVector2D::ZeroVector;
 };

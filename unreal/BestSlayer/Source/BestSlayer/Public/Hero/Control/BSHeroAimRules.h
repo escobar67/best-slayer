@@ -19,8 +19,6 @@ struct BESTSLAYER_API FBSHeroAimConfig
 	float MaxRangeM = 80.f;
 	/** Sous cette distance à l'horizontale, on vise dans l'axe de la caméra. */
 	float MinPointM = 2.f;
-	/** Zone posée au sol : jamais plus près. */
-	float GroundMinM = 1.5f;
 
 	/** Aide à la visée à la manette (`aim > assist`) ; bAssist faux : absente des données. */
 	bool bAssist = false;
@@ -52,10 +50,6 @@ struct BESTSLAYER_API FBSHeroAimRules
 	static float BodyDepth(const FVector& From, const FVector& Dir, const FVector& Center, float Radius, float HitDist);
 	/** Direction unitaire d'un lacet et d'un tangage (inverse d'AimFrom). */
 	static FVector Direction(const FBSAimAngles& Aim);
-	/** Arrivée d'un tir de Reach vers Dir, jamais sous FloorZ + Clearance : un tir vers le sol s'arrête à son ras. */
-	static FVector ClampAboveFloor(const FVector& Origin, const FVector& Dir, float Reach, float FloorZ, float Clearance);
-	/** Distance à plat où un regard parti de Height touche un sol plat, bornée à [MinDist, MaxDist] ; vers le haut : MaxDist. */
-	static float GroundDistance(float PitchDeg, float Height, float MinDist, float MaxDist);
 
 	/** Angle (degrés) entre deux directions. */
 	static float AngleDeg(const FVector& A, const FVector& B);
