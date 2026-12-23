@@ -149,7 +149,7 @@ int32 FBSNetReplicator::Announce(FBSNetEvent Create)
 	}
 	const int32 Id = Ids.Take();
 	Create.Fields[0] = FBSNetValue::Int(Id);
-	if (Id == 0 || !BSNetEvents::Valid(Create))
+	if (Id == 0 || !Check(Create))
 	{
 		Ids.Release(Id);
 		return 0;
@@ -168,7 +168,7 @@ void FBSNetReplicator::Refresh(int32 Id, FBSNetEvent Create)
 	if (E && Create.Fields.Num() > 0 && Create.Type == E->Create.Type)
 	{
 		Create.Fields[0] = FBSNetValue::Int(Id);
-		if (BSNetEvents::Valid(Create))
+		if (Check(Create))
 		{
 			E->Create = Create;
 		}
@@ -235,7 +235,22 @@ void FBSNetReplicator::MoveProp(const FBSNetPropState& State)
 
 void FBSNetReplicator::Push(const FBSNetEvent& Event)
 {
-	Pending.Add(Event);
+	if (Check(Event))
+	{
+		Pending.Add(Event);
+	}
+}
+
+bool FBSNetReplicator::Check(const FBSNetEvent& Event)
+{
+	if (BSNetEvents::Valid(Event))
+	{
+		return true;
+	}
+	++DroppedEvents;
+	DroppedType = static_cast<int32>(Event.Type);
+	DroppedName = Event.TextAt(0);
+	return false;
 }
 
 void FBSNetReplicator::AddHit(const FBSNetHit& Hit)

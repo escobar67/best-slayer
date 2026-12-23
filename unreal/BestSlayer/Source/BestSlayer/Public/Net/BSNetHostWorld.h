@@ -202,6 +202,8 @@ private:
 	void ShowForm(FSeat& Seat, const FBSTransformationDef& Form);
 	/** Ce qui dure et doit figurer dans l'image d'un joueur qui revient : zones, ondes, transformations. */
 	void PublishLasting(int64 Tick);
+	/** Dit dans le journal qu'un événement mal formé n'est pas parti. */
+	void TellDrops();
 
 	void ScanNewActors(int64 Tick);
 	void ScanFoes();
@@ -235,6 +237,7 @@ private:
 	TWeakObjectPtr<ABSMatchDirector> Director;
 	FBSNetSetup Setup;
 	bool bAttached = false;
+	bool bDropsTold = false;
 	TArray<TUniquePtr<FSeat>> Seats;
 	TArray<FFoe> Foes;
 	TArray<FBoss> Bosses;

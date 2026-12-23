@@ -29,3 +29,6 @@ Private/Net/BSNetPlay.cpp
 Private/Net/Tests/BSNetPlayTest.cpp
 Private/Net/BSNetUpnp.cpp
 Private/Net/Tests/BSNetUpnpTest.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Net/BSNetMotion.cpp
+Private/Net/Tests/BSNetMotionTest.cpp

@@ -93,9 +93,15 @@ public:
 	int32 Tracked() const { return Entries.Num(); }
 	/** Mesures : coups et entités laissés de côté. */
 	int32 DroppedHits = 0;
+	/** Événements refusés parce que mal formés : toujours un défaut de l'hôte. Le dernier : son type et son premier texte. */
+	int32 DroppedEvents = 0;
+	int32 DroppedType = 0;
+	FString DroppedName;
 	int32 CutEntities = 0;
 
 private:
+	/** L'événement partirait-il ? Sinon il est compté. */
+	bool Check(const FBSNetEvent& Event);
 	struct FEntry
 	{
 		int32 Id = 0;

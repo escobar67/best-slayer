@@ -99,6 +99,65 @@ BS_TEST(FBSNetZoneFeedTest, "BestSlayer.Net.BossZones")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetBossFxRealTest, "BestSlayer.Net.BossFxRealIds")
+{
+	using namespace BSNetBossFxTests;
+	// Les vraies valeurs de l'hôte : familles d'identifiants au-delà du million, graine tirée d'un hachage, longue partie
+	for (const int32 Id : { 1, 1000001, 3000042, 5000007, 9000000, 2147483647 })
+	{
+		FBSNetZone Z = MakeZone(Id, 0.25f);
+		Z.Boss = 65535;
+		Z.Seed = -1893021457;
+		TArray<FBSNetEvent> Sent;
+		Sent.Add(Z.ToEvent());
+		TArray<FBSNetEvent> Got;
+		BS_TRUE("zone lisible", Travel(Sent, Got));
+		BS_EQ("zone arrivée", Got.Num(), 1);
+		FBSNetZone Back;
+		BS_TRUE("zone reconnue", FBSNetZone::FromEvent(Got[0], Back));
+		BS_TRUE("identifiants entiers", Back.Boss == 65535 && Back.Id == Id && Back.Seed == Z.Seed);
+	}
+	FBSNetShock Wave;
+	Wave.Id = 4000012;
+	Wave.R1 = 14.f;
+	Wave.DurationS = 1.f;
+	FBSNetFissure Crack;
+	Crack.Foe = 1001;
+	Crack.Seed = 1777216001;
+	Crack.Dir = FVector(0.0, 0.0, 1.0);
+	Crack.Length = 9.f;
+	Crack.Width = 1.4f;
+	Crack.WarnS = 0.8f;
+	TArray<FBSNetEvent> Others;
+	Others.Add(Wave.ToEvent());
+	Others.Add(Crack.ToEvent());
+	TArray<FBSNetEvent> Read;
+	BS_TRUE("onde et fissure lisibles", Travel(Others, Read));
+	BS_EQ("arrivées", Read.Num(), 2);
+	FBSNetShock WaveBack;
+	FBSNetFissure CrackBack;
+	BS_TRUE("onde", FBSNetShock::FromEvent(Read[0], WaveBack) && WaveBack.Id == Wave.Id);
+	BS_TRUE("fissure", FBSNetFissure::FromEvent(Read[1], CrackBack) && CrackBack.Foe == 1001 && CrackBack.Seed == Crack.Seed);
+
+	FBSNetZone Wrong = MakeZone(1, 0.f);
+	FBSNetZone Refused;
+	Wrong.Boss = 0;
+	BS_FALSE("sans boss", FBSNetZone::FromEvent(Wrong.ToEvent(), Refused));
+	Wrong.Boss = 65536;
+	BS_FALSE("boss hors du réseau", FBSNetZone::FromEvent(Wrong.ToEvent(), Refused));
+
+	// Un événement mal formé ne part pas, mais il se voit
+	FBSNetReplicator Sender(BSNetTestKit::Config());
+	Sender.Push(MakeZone(1000001, 0.f).ToEvent());
+	BS_EQ("rien d'écarté", Sender.DroppedEvents, 0);
+	FBSNetZone Endless = MakeZone(1, 0.f);
+	Endless.Rate = 1.e9f;
+	Sender.Push(Endless.ToEvent());
+	BS_EQ("compté", Sender.DroppedEvents, 1);
+	BS_TRUE("nommé", Sender.DroppedName == FString(TEXT("disc")));
+	BS_PASS;
+}
+
 BS_TEST(FBSNetBossFxGuardTest, "BestSlayer.Net.BossFxGuards")
 {
 	using namespace BSNetBossFxTests;

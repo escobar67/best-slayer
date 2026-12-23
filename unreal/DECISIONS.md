@@ -284,3 +284,7 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-19. Achat, coffre, pacte et transformation ne s'affichent que chez leur joueur.** Vagues, événements, Faille et boss s'affichent chez tous. Les autres voient l'aura d'une transformation, sans le bandeau.
 - **N-20. Les boss apprennent des esquives de chaque joueur.** La réplique n'apparaît que chez celui qu'elle vise.
 - **N-21. À la reconnexion, l'hôte renvoie la liste des objets.** Elle fait foi : un choix dont la réponse s'est perdue n'est ni doublé ni oublié.
+- **N-22. Changer les options du salon garde le « prêt » des invités**, comme dans Godot : ils voient la nouvelle carte et peuvent se retirer.
+- **N-23. Une partie finie pendant qu'un joueur y revient lui rend le salon.** Il voit le résultat s'il a déjà l'arène, sinon il retrouve le salon à l'accueil.
+- **N-24. Au retour refusé, le joueur lit le vrai motif** (place plus gardée, version différente), pas « l'hôte a quitté ». Ses gains restent.
+- **N-25. La partie d'un invité compte dans son profil**, avec le temps et les éliminations de l'hôte. Il n'y a pas de suspension en ligne.

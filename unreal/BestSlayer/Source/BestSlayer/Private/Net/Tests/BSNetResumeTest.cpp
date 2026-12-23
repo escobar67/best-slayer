@@ -86,6 +86,50 @@ BS_TEST(FBSNetLeaveTest, "BestSlayer.Net.LeaveOrCut")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetEndWhileLoadingTest, "BestSlayer.Net.EndWhileRejoining")
+{
+	// A relance son jeu et charge l'arène ; la partie finit avant qu'il soit prêt
+	BSNetTestKit::FTable T;
+	BS_TRUE("partie", T.Play(2));
+	T.Run(7.0);
+	const FBSNetTicket Ticket = T.A.Game.Ticket;
+	T.A.bOn = false;
+	T.Run(17.0);
+	T.C.bLoads = false;
+	T.C.Session.Join(FString(TEXT("10.0.0.1")), FString(TEXT("severe")), &Ticket, T.Net.Now, 1700000000 + T.Net.Now / 1000);
+	BS_TRUE("arène en cours", T.Until([&T]() { return T.C.Session.GetState() == EBSNetState::Loading; }, 20.0));
+	FBSNetEnded End;
+	End.Result = FBSNetEnded::EResult::Won;
+	T.Host.Session.MatchEnded(End);
+	T.Run(1.0);
+	BS_TRUE("au salon, pas bloqué", T.C.Session.GetState() == EBSNetState::Lobby);
+	BS_TRUE("résultat reçu, une seule fois", T.C.Game.Ends == 1 && T.C.Game.Lobbies == 1);
+	BS_FALSE("billet soldé", T.C.Game.bTicket);
+	T.C.bLoads = true;
+	BS_TRUE("il joue la suivante", T.Host.Session.Start(5) && T.Until([&T]() { return T.C.Session.GetState() == EBSNetState::Running; }, 20.0));
+	BS_PASS;
+}
+
+BS_TEST(FBSNetLateReturnTest, "BestSlayer.Net.LateReturn")
+{
+	// Câble débranché pendant que l'hôte finit la partie et en lance une autre : le vrai motif, et ses gains
+	BSNetTestKit::FTable T;
+	BS_TRUE("partie", T.Play(2));
+	T.Net.Unplugged = T.A.Port.Address;
+	T.Run(17.0);
+	T.Host.Session.MatchEnded(FBSNetEnded());
+	T.Run(0.5);
+	BS_TRUE("nouvelle partie sans lui", T.Host.Session.Start(5) && T.Until([&T]() { return T.B.Session.GetState() == EBSNetState::Running; }, 20.0));
+	BS_TRUE("il rappelle encore", T.A.Session.IsReconnecting());
+	T.Net.Unplugged = FString();
+	BS_TRUE("refusé", T.Until([&T]() { return T.A.Session.GetState() == EBSNetState::Offline; }, 20.0));
+	const TArray<FBSNetNotice> Told = T.A.Session.TakeNotices();
+	BS_TRUE("vrai motif", BSNetTestKit::HasNotice(Told, FBSNetNotice::EKind::Refused, TEXT("bad_rejoin")));
+	BS_FALSE("pas « l'hôte est parti »", BSNetTestKit::HasNotice(Told, FBSNetNotice::EKind::Closed, TEXT("host_left")));
+	BS_EQ("gains gardés, une fois", T.A.Game.Settled, 1);
+	BS_PASS;
+}
+
 BS_TEST(FBSNetResumeStateTest, "BestSlayer.Net.ResumeState")
 {
 	BSNetTestKit::FTable T;

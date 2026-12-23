@@ -728,6 +728,12 @@ void UBSNetSubsystem::GuestFrame(UWorld& World, float DeltaSeconds)
 
 void UBSNetSubsystem::GuestLobbyReady()
 {
+	// Partie finie pendant son chargement : aucune arène à montrer, le salon se retrouve à l'accueil
+	if (bArenaDue || (GuestWorld.IsValid() && !GuestWorld->IsAttached()))
+	{
+		bArenaDue = false;
+		bHomeDue = IsMatchWorld(PlayWorld());
+	}
 	OnLobby.Broadcast();
 }
 

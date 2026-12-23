@@ -186,14 +186,16 @@ namespace BSNetEvents
 			return true;
 		}
 
-		/** Bornes des paramètres d'un impact de boss : nombres jusqu'à 1 000, textes courts. */
+		/**
+		 * Bornes des paramètres d'un impact de boss : mesures jusqu'à 1 000, textes courts. Les entiers sont des identifiants et
+		 * des graines, sans borne commune : chaque effet vérifie les siens (BSNetBossFx).
+		 */
 		bool FxParams(const FBSNetEvent& E)
 		{
 			for (int32 I = 1; I < E.Fields.Num(); ++I)
 			{
 				const FBSNetValue& V = E.Fields[I];
-				if ((V.Kind == TEXT('f') && !Between(V.F, -1000.f, 1000.f)) || (V.Kind == TEXT('i') && (V.I < -1000 || V.I > 1000))
-					|| (V.Kind == TEXT('t') && V.T.Len() > 32))
+				if ((V.Kind == TEXT('f') && !Between(V.F, -1000.f, 1000.f)) || (V.Kind == TEXT('t') && V.T.Len() > 32))
 				{
 					return false;
 				}

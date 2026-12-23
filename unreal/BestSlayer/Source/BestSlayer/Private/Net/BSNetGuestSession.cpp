@@ -310,7 +310,9 @@ void FBSNetGuestSession::OnRefuse(FBSNetReader& R)
 			RetryMs = Now + static_cast<int64>(Config.ReconnectRetryS * 1000.f);
 			return;
 		}
-		Drop(FString(TEXT("host_left")));
+		// Place plus gardée, partie finie, autre version : le joueur lit le vrai motif ; Leave solde ses gains
+		Note(FBSNetNotice::EKind::Refused, Code, Guest, Host);
+		Leave();
 		return;
 	}
 	Note(FBSNetNotice::EKind::Refused, Code, Guest, Host);
@@ -678,7 +680,8 @@ void FBSNetGuestSession::OnPeerMessage(int32 Peer, EBSNetChannel Channel, const 
 	case EBSNetMsg::Ended:
 	{
 		FBSNetEnded Ended;
-		if (State != EBSNetState::Running || !Ended.Read(R))
+		// En chargement : il revenait dans une partie qui vient de finir. Sans cela il attendrait un départ qui ne viendra plus
+		if ((State != EBSNetState::Running && State != EBSNetState::Loading) || !Ended.Read(R))
 		{
 			++Counters.Unexpected;
 			break;

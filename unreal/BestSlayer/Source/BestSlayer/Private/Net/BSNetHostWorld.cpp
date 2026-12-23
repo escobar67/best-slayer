@@ -27,6 +27,7 @@
 #include "Match/BSMatchMarker.h"
 #include "Match/BSMatchRun.h"
 #include "Net/BSNetBossDangers.h"
+#include "Net/BSNetMotion.h"
 #include "Net/BSNetReplicator.h"
 #include "Net/BSNetSpace.h"
 #include "Net/BSNetTomb.h"
@@ -160,6 +161,7 @@ bool FBSNetHostWorld::Attach(UWorld& InWorld, const FBSNetSetup& InSetup)
 	Director = Found;
 	Setup = InSetup;
 	bAttached = true;
+	bDropsTold = false;
 	LoadLoot();
 
 	TUniquePtr<FSeat> Host = MakeUnique<FSeat>();
@@ -748,6 +750,17 @@ void FBSNetHostWorld::PublishLasting(int64 Tick)
 		}
 	}
 	Session->World()->SetLasting(Lasting);
+	TellDrops();
+}
+
+void FBSNetHostWorld::TellDrops()
+{
+	const FBSNetReplicator& R = *Session->World();
+	if (R.DroppedEvents > 0 && !bDropsTold)
+	{
+		bDropsTold = true; // une fois par partie : le même défaut reviendrait à chaque tick
+		UE_LOG(LogBestSlayer, Error, TEXT("Réseau : événement de type %d (« %s ») refusé, les invités ne le verront pas"), R.DroppedType, *R.DroppedName);
+	}
 }
 
 bool FBSNetHostWorld::Describe(const FThing& Thing, int64 Tick, FBSNetEvent& Out, bool& bLater) const
@@ -1497,9 +1510,11 @@ FBSNetSlotState FBSNetHostWorld::ReadSlot(int32 Slot)
 		Out.RerollsLeft = Run->RerollsLeft(Slot);
 		if (const FBSHeroStats* Stats = P->StatsOf(Slot))
 		{
+			const FSeat* Seat = FindSeat(Slot);
+			const bool bKitReadsItems = Seat && Seat->HeroId == TEXT("breche"); // comme UBSMatchHeroRig::SyncStats
 			for (int32 I = 0; I < FBSNetSlotState::MotionStats; ++I)
 			{
-				Out.MotionValues[I] = Stats->GetOr(FBSNetHeroDriver::MotionStat(I), 1.f);
+				Out.MotionValues[I] = BSNetMotion::Share(*Stats, FString(FBSNetHeroDriver::MotionStat(I)), bKitReadsItems);
 			}
 		}
 	}

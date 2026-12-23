@@ -32,6 +32,7 @@
 #include "Progression/BSGroundPickup.h"
 #include "Progression/BSStatTools.h"
 #include "Vfx/BSVfxTypes.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSMatchFeed.h"
 
@@ -886,6 +887,9 @@ void FBSNetGuestWorld::ShowEnd(bool bWon, const FString& Cause)
 	Run.Cause = Cause;
 	Run.Level = FMath::Max(Run.Level, Board.Result.Run.Level);
 	Feed->SetRun(Run);
+	// Temps et éliminations de l'hôte : un joueur revenu en cours de partie n'en a vu que la fin, et son record serait faux
+	UBSMenuSubsystem* Menus = World.IsValid() ? World->GetSubsystem<UBSMenuSubsystem>() : nullptr;
+	if (Menus && Board.Result.Run.DurationS > 0.f) { Menus->ResumeRun(FMath::Max(Board.Kills, Board.Result.Run.Kills), Board.Result.Run.DurationS); }
 	Feed->SetPhase(bWon ? EBSMatchPhase::Victory : EBSMatchPhase::Defeat, FMath::Max(Board.Wave, Board.Result.Run.Wave));
 }
 

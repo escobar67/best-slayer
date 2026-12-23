@@ -5,6 +5,8 @@ namespace BSNetBossFxImpl
 	constexpr int32 ZoneFields = 12;
 	constexpr int32 ShockFields = 10;
 	constexpr int32 FissureFields = 8;
+	/** Dernier identifiant d'une entité du réseau (16 bits). */
+	constexpr int32 LastEntity = 65535;
 	/** Nombre d'un effet lisible : fini, positif et à l'échelle d'une arène. */
 	bool Sane(float V, float Top) { return V >= 0.f && V <= Top; }
 
@@ -61,7 +63,7 @@ bool FBSNetZone::FromEvent(const FBSNetEvent& Event, FBSNetZone& Out)
 	Out.Attack = Event.TextAt(9);
 	Out.Progress = BSNetBossFxImpl::Clamp01(Event.NumAt(10));
 	Out.Rate = FMath::Clamp(Event.NumAt(11), 0.f, 60.f);
-	return Out.Shape >= Removed && Out.Shape <= LastShape && BSNetBossFxImpl::Sane(Out.SizeA, BSNetEvents::SizeMax)
+	return Out.Boss > 0 && Out.Boss <= BSNetBossFxImpl::LastEntity && Out.Shape >= Removed && Out.Shape <= LastShape && BSNetBossFxImpl::Sane(Out.SizeA, BSNetEvents::SizeMax)
 		&& BSNetBossFxImpl::Sane(Out.SizeB, BSNetEvents::SizeMax);
 }
 
@@ -109,7 +111,7 @@ bool FBSNetFissure::FromEvent(const FBSNetEvent& Event, FBSNetFissure& Out)
 	Out.Length = Event.NumAt(5);
 	Out.Width = Event.NumAt(6);
 	Out.WarnS = Event.NumAt(7);
-	return Out.Foe > 0 && BSNetBossFxImpl::Sane(Out.Length, 60.f) && BSNetBossFxImpl::Sane(Out.Width, 20.f) && BSNetBossFxImpl::Sane(Out.WarnS, 20.f)
+	return Out.Foe > 0 && Out.Foe <= BSNetBossFxImpl::LastEntity && BSNetBossFxImpl::Sane(Out.Length, 60.f) && BSNetBossFxImpl::Sane(Out.Width, 20.f) && BSNetBossFxImpl::Sane(Out.WarnS, 20.f)
 		&& FMath::Abs(Out.Dir.Size() - 1.0) < 0.05;
 }
 
