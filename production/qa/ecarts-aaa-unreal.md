@@ -98,6 +98,10 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Hub, `0e6366ef` (PR 492) | **6** | U15, U16, U17 tenus, U18 à confirmer ; U45 à U47, U53 à reprendre |
 | Forge en partie, `0e6366ef` | **7** | E16, E38 tenus, règles égales à Godot ; maximum sans Unreal |
 | Enchantement, `0e6366ef` | **6,5** | U50 à reprendre |
+| Fonderie, décor et composition, `41dc7535` (PR 529) | **7** | R01, R07 à R10, R12 tenus ; R43, R44 à reprendre |
+| Fonderie, lumière et ciel | **6** | R35 tenu ; R36, R42 à reprendre |
+| Fonderie, lisibilité du combat | **6** | R41 à reprendre |
+| Fonderie, solidité technique | **6** | R37 à R39 à reprendre |
 
 **Tour 10, 2026-12-23** (`unreal-aaa-2026-12-23-tour10/`), écrans de coop en ligne, `8ae5c776` (PR 528), cachés tant que le réseau n'est pas branché :
 
@@ -190,15 +194,12 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | N° | Défaut | Fil propriétaire | Certitude | Vérifié | État |
 |---|---|---|---|---|---|
 | [B03](unreal-aaa-2026-12-22/4-boss.md) (= V09) | Les zones au sol restent des cercles plats | Effets | certain | oui | partiel : disque plein et anneau encore lisibles (V30) (7e50dad6) |
-| [R01](unreal-aaa-2026-12-22/1-rendu.md) | Ciel bleu saturé et vide | Fonderie | certain |  | ouvert |
-| [R02](unreal-aaa-2026-12-22/1-rendu.md) | Air immobile | Fonderie | certain |  | ouvert |
-| [R08](unreal-aaa-2026-12-22/1-rendu.md) | Vasques sans flamme | Fonderie | certain |  | ouvert |
-| [R07](unreal-aaa-2026-12-22/1-rendu.md) | Modèles existants non utilisés | Fonderie | certain |  | ouvert |
-| [R03](unreal-aaa-2026-12-22/1-rendu.md) | Aucun étalonnage en Fonderie | Fonderie | certain |  | ouvert |
+| [R02](unreal-aaa-2026-12-22/1-rendu.md) | Air immobile | Fonderie | certain |  | partiel : cendres et vapeur presque invisibles (aa729757) |
+| [R03](unreal-aaa-2026-12-22/1-rendu.md) | Aucun étalonnage en Fonderie | Fonderie | certain |  | partiel : étalonnage branché, valeurs neutres (aa729757) |
 | [V03](unreal-aaa-2026-12-22/6-effets.md) | La lumière turquoise du coup noie le sol et les corps | Effets | certain |  | partiel : portée réduite, force inchangée (32a9c4a0) |
 | [C17](unreal-aaa-2026-12-22/2-combat.md) | Cape rigide | Héros (caméra, entrées) | certain |  | partiel, cape rigide (bfc5dc1a) |
 | [E42](unreal-aaa-2026-12-23-tour10/1-coop.md) | Pause et fin de partie ignorent la partie en ligne (dès que la PR 520 l'ouvre) | Interface | certain |  | ouvert |
-| [R04](unreal-aaa-2026-12-22/1-rendu.md) | Pas de lumière rebondie par le décor | Fonderie | probable |  | ouvert |
+| [R04](unreal-aaa-2026-12-22/1-rendu.md) | Pas de lumière rebondie par le décor | Fonderie | probable |  | partiel : réglé, à juger sur PC (aa729757) |
 | [R05](unreal-aaa-2026-12-22/1-rendu.md) | Matériau par défaut à la première attaque du boss | Fonderie | certain |  | ouvert |
 | [R18](unreal-aaa-2026-12-22/1-rendu.md) | Lueurs de rôle absentes | Modèles | certain |  | modèle prêt, attend E20 (d8d5c918) |
 | [S08](unreal-aaa-2026-12-22/7-sons.md) | La musique ne monte jamais en intensité | Son | certain |  | ouvert, relu (886bfaeb) |
@@ -228,6 +229,9 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [B01](unreal-aaa-2026-12-22/4-boss.md) (= S01) | Les sons propres à chaque attaque ne sont jamais joués (Contremaître, Crapaud, Recycleur) | Son | certain | oui | revérifié dans le code, à voir en jeu (33417912) |
 | [B02](unreal-aaa-2026-12-22/4-boss.md) (= S02) | Les coups au sol sont muets (Contremaître, Crapaud, Recycleur) | Son | certain | oui | revérifié dans le code, à voir en jeu (2678c834) |
 | [R17](unreal-aaa-2026-12-22/1-rendu.md) | Ennemis gris plâtre | Modèles | certain |  | revérifié dans le code, à voir en jeu (061ccdac + 0e09c2ef) |
+| [R01](unreal-aaa-2026-12-22/1-rendu.md) | Ciel bleu saturé et vide | Fonderie | certain |  | revérifié dans le code, à voir en jeu (aa729757) |
+| [R08](unreal-aaa-2026-12-22/1-rendu.md) | Vasques sans flamme | Fonderie | certain |  | revérifié dans le code, à voir en jeu (aa729757) |
+| [R07](unreal-aaa-2026-12-22/1-rendu.md) | Modèles existants non utilisés | Fonderie | certain |  | revérifié dans le code, à voir en jeu (aa729757) |
 | [B11](unreal-aaa-2026-12-22/4-boss.md) (= V10) | Aucun effet propre à ses attaques | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [B13](unreal-aaa-2026-12-22/4-boss.md) | L'aspiration (16 m) est invisible | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
 | [B12](unreal-aaa-2026-12-22/4-boss.md) | Le joueur visé par le laser n'est pas prévenu | Effets | certain |  | revérifié dans le code, à voir en jeu (32a9c4a0) |
@@ -259,6 +263,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R23](unreal-aaa-2026-12-23/2-matieres.md) | Ennemis affichés en maillage réduit à distance de combat | Modèles | probable | oui | revérifié dans le code, à voir en jeu (d8d5c918) |
 | [R25](unreal-aaa-2026-12-23/2-matieres.md) | Le passage court du PC laisse les lueurs et soudures non faites, sans alerte | Modèles | certain | oui | revérifié dans le code, à voir en jeu (d8d5c918) |
 | [R28](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Les héros restent en maillage réduit, toujours à l'écran | Modèles | probable |  | revérifié dans le code, à voir en jeu (0e09c2ef) |
+| [R35](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Contre-lumière à 7 lux dans toutes les arènes | Fonderie | certain |  | revérifié dans le code, à voir en jeu (41dc7535) |
 | [S09](unreal-aaa-2026-12-22/7-sons.md) | Le thème de vague repart quand le boss final tombe | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
 | [S12](unreal-aaa-2026-12-22/7-sons.md) | Aucun compresseur ni limiteur du projet sur la sortie | Son | certain | oui | revérifié dans le code, à voir en jeu (c41ffce8) |
 | [T01](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Sévère : l'étape du combo ne se valide pas de près | Tutoriel | certain |  | revérifié dans le code, à voir en jeu (0b2bb173) |
@@ -288,11 +293,19 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E45](unreal-aaa-2026-12-23-tour11/1-modeles.md) | Autel, étal et coffre traversables : aucun volume pour le héros | Modèles | certain |  | ouvert |
 | [E46](unreal-aaa-2026-12-23-tour11/1-modeles.md) | Marchand encore en blocs, bras et balance peu lisibles | Modèles | certain |  | ouvert |
 | [E48](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Coop : la vague n'attend pas le joueur qui forge, pas de forge pour un invité | Hub et forge | certain |  | ouvert |
-| [R06](unreal-aaa-2026-12-22/1-rendu.md) | Grain en blocs | Fonderie | certain |  | ouvert |
-| [R09](unreal-aaa-2026-12-22/1-rendu.md) | Cylindres creux et à facettes | Fonderie | certain |  | ouvert |
-| [R10](unreal-aaa-2026-12-22/1-rendu.md) | Sol uniforme | Fonderie | certain |  | ouvert |
-| [R11](unreal-aaa-2026-12-22/1-rendu.md) | Alcôves éclairées sans source visible | Fonderie | certain |  | ouvert |
-| [R20](unreal-aaa-2026-12-22/1-rendu.md) | Jambes du héros perdues dans le sol | Fonderie | probable |  | ouvert |
+| [R06](unreal-aaa-2026-12-22/1-rendu.md) | Grain en blocs | Fonderie | certain |  | partiel : réglé, à juger sur PC (aa729757) |
+| [R11](unreal-aaa-2026-12-22/1-rendu.md) | Alcôves éclairées sans source visible | Fonderie | certain |  | partiel : lampes là, mais blanches (R42) (aa729757) |
+| [R20](unreal-aaa-2026-12-22/1-rendu.md) | Jambes du héros perdues dans le sol | Fonderie | probable |  | partiel : bottes encore proches du sol en clarté (aa729757) |
+| [R36](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Mutateur Nuit Néon : le ciel et la brume de la Fonderie ne s'éteignent plus | Fonderie | certain |  | ouvert |
+| [R37](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Dalles soulevées par le Fissureur en gris uni dans la Fonderie | Fonderie | certain |  | ouvert |
+| [R38](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Sans le kit, ancien décor avec les réglages du nouveau | Fonderie | certain |  | ouvert |
+| [R39](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Matière manquante sans repli ni alerte | Fonderie | certain |  | ouvert |
+| [R40](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Aperçu sans les reflets des lampes que le jeu garde | Fonderie | certain |  | ouvert |
+| [R41](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Face à la lune, Tank et Faucheur se confondent avec le sol | Fonderie | certain |  | ouvert |
+| [R42](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Tubes blancs, refusés par la charte | Fonderie | certain |  | ouvert |
+| [R43](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Porte du boss nue | Fonderie | certain |  | ouvert |
+| [R44](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Arcades répétées et nuages flous | Fonderie | certain |  | ouvert |
+| [R45](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Coût du matériau du sol jamais mesuré | Fonderie | probable |  | ouvert |
 | [S14](unreal-aaa-2026-12-22/7-sons.md) | Survoler, choisir et ouvrir les cartes utilisent le même fichier | Son | certain |  | ouvert |
 | [S16](unreal-aaa-2026-12-22/7-sons.md) | Aucune alerte sonore de vie basse | Son | certain |  | ouvert |
 | [T05](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Images de cartes inégales | Interface | certain |  | ouvert |
@@ -390,6 +403,8 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [H41](unreal-aaa-2026-12-23-tour4/2-demain9.md) | Sur les grands boss, l'étoile éclate loin au-dessus du pied qui frappe | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (39f5b1b3) |
 | [H42](unreal-aaa-2026-12-23-tour4/2-demain9.md) | L'impact commun s'ajoute à l'étoile de la percée : trop de blanc | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (39f5b1b3) |
 | [H43](unreal-aaa-2026-12-23-tour4/2-demain9.md) | Vue de dos, l'héroïne cache l'étoile qui dit « touché » | Demain-9 | probable |  | revérifié dans le code, à voir en jeu (39f5b1b3) |
+| [R09](unreal-aaa-2026-12-22/1-rendu.md) | Cylindres creux et à facettes | Fonderie | certain |  | revérifié dans le code, à voir en jeu (aa729757) |
+| [R10](unreal-aaa-2026-12-22/1-rendu.md) | Sol uniforme | Fonderie | certain |  | revérifié dans le code, à voir en jeu (aa729757) |
 | [R15](unreal-aaa-2026-12-22/1-rendu.md) | Poussière dorée absente | Radôme | certain |  | revérifié dans le code, à voir en jeu (8829cbf3) |
 | [R16](unreal-aaa-2026-12-22/1-rendu.md) | Ciel et piste pauvres en détail | Radôme | probable |  | revérifié dans le code, à voir en jeu (8829cbf3) |
 | [R19](unreal-aaa-2026-12-22/1-rendu.md) | Contremaître trop brillant | Modèles | certain |  | revérifié dans le code, à voir en jeu (d8d5c918) |
@@ -454,8 +469,10 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [E47](unreal-aaa-2026-12-23-tour11/1-modeles.md) | Fissures du coffre identiques en miroir et trop fines | Modèles | certain |  | ouvert |
 | [E49](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Rang de forge posé avant le paiement | Hub et forge | certain |  | ouvert |
 | [E50](unreal-aaa-2026-12-23-tour11/2-hub-forge.md) | Commande bs.Forge riche présente dans la version finale | Hub et forge | probable |  | ouvert |
-| [R12](unreal-aaa-2026-12-22/1-rendu.md) | Lointain et piliers simplifiés | Fonderie | certain |  | ouvert |
 | [R31](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Coût de 60 ennemis en maillage plein jamais mesuré | Modèles | probable |  | ouvert |
+| [R46](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Kit hors LFS et fichiers générés non ignorés par git | Fonderie | certain |  | ouvert |
+| [R47](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Teintes saumon et rouge orangé près des feux | Fonderie | certain |  | ouvert |
+| [R48](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Textes en retard sur les valeurs | Fonderie | certain |  | ouvert |
 | [S11](unreal-aaa-2026-12-22/7-sons.md) | Portail de Faille sans bourdonnement | Son | certain |  | ouvert |
 | [U41](unreal-aaa-2026-12-23-tour10/1-coop.md) | L'avis du salon reste affiché trop longtemps | Interface | certain |  | ouvert |
 | [U44](unreal-aaa-2026-12-23-tour10/1-coop.md) | Aucun aperçu ne montre une case de touche vidée | Interface | certain |  | ouvert |
@@ -503,6 +520,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [H40](unreal-aaa-2026-12-23-tour4/1-severe.md) | Aucun geste de la main ne lance l'Éventail | Sévère | certain |  | revérifié dans le code, à voir en jeu (dede0d77) |
 | [H44](unreal-aaa-2026-12-23-tour4/2-demain9.md) | Éclats de l'écho au bout du trajet, pas sur la cible | Demain-9 | certain |  | revérifié dans le code, à voir en jeu (39f5b1b3) |
 | [H45](unreal-aaa-2026-12-23-tour4/2-demain9.md) | La lance de l'Élan couvre l'ennemi au contact | Demain-9 | probable |  | revérifié dans le code, à voir en jeu (39f5b1b3) |
+| [R12](unreal-aaa-2026-12-22/1-rendu.md) | Lointain et piliers simplifiés | Fonderie | certain |  | revérifié dans le code, à voir en jeu (aa729757) |
 | [R21](unreal-aaa-2026-12-22/1-rendu.md) | Facettes visibles de près sur Tireur et Tank | Modèles | certain |  | revérifié dans le code, à voir en jeu (d8d5c918) |
 | [R32](unreal-aaa-2026-12-23-tour3/4-matieres.md) | Contrôle automatique du liseré trop optimiste | Modèles | certain |  | revérifié, contrôle relancé (0e09c2ef) |
 | [R33](unreal-aaa-2026-12-23-tour3/2-fantassin.md) | Clip de course non contrôlé à l'import | Modèles | certain |  | revérifié dans le code, à voir en jeu (0e09c2ef) |
