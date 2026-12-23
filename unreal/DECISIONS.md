@@ -239,3 +239,24 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-17. L'éclat d'une zone tombe au début du coup.** Pour le laser, le couloir reste ensuite allumé tant qu'il touche.
 - **FX-18. Coulées du fourneau : une nappe de lave continue**, croûte sombre et veines vives, au lieu de rochers alignés.
 - **FX-19. Atterrissage de la Mère-Crachat : un seul choc, un seul son.** Le disque commun donne le choc, ce lot n'ajoute que la boue projetée. L'aura des transformations reste celle de `Match/BSMatchAura`.
+
+## 8. Réseau et coop (`Net/`)
+
+Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la coop vers Unreal ». Référence : `src/net`, ADR-0015 et ADR-0016.
+
+- **N-01. Liaison UDP maison** (`FBSNetUdpLink`, port 24680), pas la réplication d'Unreal ni ENet. Chaque joueur garde son propre monde, la liaison survit aux chargements et tout se teste sans moteur. Pas de chiffrement, comme dans Godot. Un relais Steam ou EOS pourra remplacer la prise derrière `IBSNetTransport`.
+- **N-02. Protocole 100.** Le jeu Unreal et le jeu Godot (protocoles 1 à 6) ne se parlent pas. Contenu différent : connexion refusée, avec la phrase qui dit pourquoi.
+- **N-03. L'hôte décide de tout.** Un invité n'envoie que ses commandes et ses choix. Emplacement, dégâts et gains lui viennent de l'hôte.
+- **N-04. Le héros d'un invité joue son vrai kit chez lui**, sans attendre l'hôte. Position, PV et jauge suivent l'hôte ; enchaînement et préparation de l'ultime ne sont pas corrigés.
+- **N-05. Pas de pause, de gel ni de ralenti** tant qu'un invité est là. L'hôte resté seul retrouve la pause.
+- **N-06. Règles de coop de Godot pour tout le monde, hôte compris** : relève par un allié ou retour après un délai, défaite quand tous sont à terre. Vagues, événements et boss suivent le nombre de joueurs présents (`arena_waves.json`, `bosses.json > coop`).
+- **N-07. Le nombre de joueurs d'un boss est lu à son apparition.** Un départ en plein combat ne change pas ses PV, comme dans Godot.
+- **N-08. Marchand, forge et interactions : l'hôte seul**, pour l'instant. L'invité le lit à l'écran.
+- **N-09. L'offre d'un boss va à chaque joueur.** Chacun choisit la sienne, sans arrêter les autres.
+- **N-10. Chacun voit ses propres dégâts et son butin**, plus le butin partagé.
+- **N-11. L'hôte qui part ou relance ferme la partie des invités**, avec un message. Leur résumé garde la dernière vague reçue.
+- **N-12. Reconnexion : 60 s**, héros immobile et intouchable. Le secret de reprise (128 bits, aléa du système) n'est jamais écrit au journal.
+- **N-13. Ouverture du port (UPnP)** : durée finie renouvelée à mi-vie, supprimée en quittant. Le jeu ne parle qu'à la box qui a répondu, sur le réseau local. Un salon ouvert par une option de lancement ne touche pas à la box.
+- **N-14. Débordement refusé en ligne** tant que son directeur n'est pas dans la version commune.
+- **N-15. Fissures montrées chez l'invité par le même code que chez l'hôte** (`ABSFissureur::OpenFissure`), sans dégâts.
+- **N-16. Cibles du signal d'équipe** : ennemi, puis objet, puis point au sol, comme `team_signal_rules.gd`.
