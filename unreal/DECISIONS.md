@@ -142,3 +142,4 @@ Tranché le 2026-12-23 par le fil « Finir le héros vers Unreal ». Code dans `
 - **H-07. Cape du Fantassin : simulation prête, endormie.** Le modèle en jeu n'a pas d'os de cape, dans Godot non plus. Seul le bras tenu sous la cape agit.
 - **H-08. Bots : le motif de Godot, sans rien de plus.** C'est un outil d'essai ; l'équilibrage ne s'y mesure pas.
 - **H-09. Coup de lentille de l'ultime (`screen_punch`)** : pas dans ce lot, il revient au fil des effets AAA avec les autres effets d'écran.
+- **H-10. Touche gardée enfoncée pendant un menu (H39)** : elle ne compte plus à la reprise, il faut la relâcher puis la presser. Vaut pour toutes les actions du héros.

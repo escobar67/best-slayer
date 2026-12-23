@@ -35,6 +35,8 @@ struct BESTSLAYER_API FBSHeroInputFrame
 	float AimPitchDeg = 0.f;
 
 	static FBSHeroInputFrame Make(int32 InTick, const FVector2D& InMove, float InYawDeg, uint32 InButtons, uint32 InHeld = 0);
+	/** Même trame un pas plus tard, sans ses appuis : déplacement, visée et boutons tenus continuent. */
+	static FBSHeroInputFrame Repeat(const FBSHeroInputFrame& Last);
 	void SetAim(float InYawDeg, float InPitchDeg);
 	bool Has(uint32 Button) const { return (Buttons & Button) != 0; }
 	bool IsHeld(uint32 Button) const { return (Held & Button) != 0; }

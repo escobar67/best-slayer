@@ -15,7 +15,7 @@
   `camera`), dans `Hero/Control/` : regard et épaule, recul dans la foule, visée corrigée de la parallaxe, aide au stick,
   commandes en trames (joueur, bot, réseau), arrivées, morts, réapparitions et relèves des 4 héros avec leurs plans de
   caméra, penché du corps, bras et cape. Corrige C03, C09, C11, C14, C15, C18, H07, H12 et H16 du contrôle AAA ; C17 en partie (le
-  modèle du Fantassin n'a pas d'os de cape). Décisions H-01 à H-09 : `unreal/DECISIONS.md`, section 5.
+  modèle du Fantassin n'a pas d'os de cape). Décisions H-01 à H-10 : `unreal/DECISIONS.md`, section 5.
   **Pas encore branché** : un appel `BSHeroControl::Seat(*Hero)` pose tout ; le reste du branchement est dans la PR.
   **Attend le PC** : compilation MSVC, plans de caméra dans les vraies arènes, poses sur les vrais squelettes, manette.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh heros_controle` et `bash unreal/tools/cloud-tests/check-engine.sh`.

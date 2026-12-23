@@ -6,6 +6,7 @@
 #include "Hero/Control/BSHeroAimRules.h"
 #include "Hero/Control/BSHeroCameraRules.h"
 #include "Hero/Control/BSHeroInput.h"
+#include "Hero/Control/BSHeroKeyGate.h"
 #include "Hero/Control/BSHeroLean.h"
 
 // Visée, aide à la manette, caméra, entrées, bots et penché (GDD controleur-heros, feedback-et-juice). Valeurs attendues
@@ -100,6 +101,32 @@ BS_TEST(FBSHeroControlAssistTest, "BestSlayer.HeroControl.AideALaVisee")
 	BS_NEAR("collage borné", Pull.YawDeg, 14.0 / 60.0, 0.0001);
 	BS_NEAR("jamais au-delà de la cible", FBSHeroAimRules::Pull({0.05f, 0.f}, 1.f, 14.f, 1.f / 60.f).YawDeg, 0.05, 0.0001);
 	BS_NEAR("stick lâché : rien", FBSHeroAimRules::Pull({4.f, 0.f}, 0.f, 14.f, 1.f / 60.f).YawDeg, 0.0, 0.0001);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroControlKeyGateTest, "BestSlayer.HeroControl.ToucheGardeeDansUnMenu")
+{
+	const FString Trigger(TEXT("Gamepad_RightTrigger"));
+	const FString Mouse(TEXT("LeftMouseButton"));
+	const FString Bottom(TEXT("Gamepad_FaceButton_Bottom"));
+	FBSHeroKeyGate Gate;
+	Gate.Down(Trigger, BSHeroButton::Attack, false);
+	BS_TRUE("en jeu : rien n'est retenu", Gate.Allows(BSHeroButton::Attack));
+	Gate.Down(Bottom, BSHeroButton::Jump, false); // « Reprendre »
+	Gate.Resume();
+	Gate.Down(Trigger, BSHeroButton::Attack, true);
+	BS_FALSE("gâchette gardée : pas de coup à la reprise", Gate.Allows(BSHeroButton::Attack));
+	BS_FALSE("A gardé sur Reprendre : pas de saut", Gate.Allows(BSHeroButton::Jump));
+	BS_TRUE("les autres boutons restent libres", Gate.Allows(BSHeroButton::Dash));
+	Gate.Up(Trigger);
+	Gate.Down(Trigger, BSHeroButton::Attack, false);
+	BS_TRUE("relâchée puis pressée : elle frappe", Gate.Allows(BSHeroButton::Attack));
+	Gate.Resume();
+	Gate.Down(Trigger, BSHeroButton::Attack, false);
+	BS_TRUE("relâchement perdu : le nouvel appui compte quand même", Gate.Allows(BSHeroButton::Attack));
+	Gate.Up(Mouse); // jamais pressée : sans effet
+	Gate.Up(Bottom);
+	BS_TRUE("saut rendu au relâchement", Gate.Allows(BSHeroButton::Jump));
 	BS_PASS;
 }
 
@@ -198,6 +225,15 @@ BS_TEST(FBSHeroControlInputTest, "BestSlayer.HeroControl.AppuisJamaisPerdus")
 	BS_NEAR("menu ouvert : héros immobile", Buffer.Build(9, 0.f).Move.Size(), 0.0, 0.0001);
 	Buffer.ReleaseHold();
 	BS_EQ("rien ne part à la fermeture", static_cast<int32>(Buffer.Build(10, 0.f).Buttons), 0);
+	// Trame en retard : la charge tient, le héros court toujours, aucun appui ne se répète
+	FBSHeroInputFrame Late = FBSHeroInputFrame::Make(41, FVector2D(0.0, 1.0), 30.f, BSHeroButton::Dash, BSHeroButton::Attack);
+	Late.SetAim(12.f, -5.f);
+	const FBSHeroInputFrame Again = FBSHeroInputFrame::Repeat(Late);
+	BS_TRUE("attaque toujours tenue", Again.IsHeld(BSHeroButton::Attack));
+	BS_FALSE("dash pas répété", Again.Has(BSHeroButton::Dash));
+	BS_NEAR("déplacement gardé", Again.Move.Y, 1.0, 1e-6);
+	BS_NEAR("visée gardée", Again.AimYawDeg, 12.0, 1e-6);
+	BS_EQ("pas suivant", Again.Tick, 42);
 	// 144 i/s : 24 images pour 10 pas ; 30 i/s : 2 pas par image. Numéros sans trou ni doublon, un appui parti une seule fois
 	for (const bool bFast : {true, false})
 	{

@@ -54,7 +54,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Mise en scène") void RequestSkip() { bSkipAsked = true; }
 	/** La prochaine réapparition est une relève par un allié. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Mise en scène") void MarkRevived() { bReviveNext = true; }
-	/** Arrête tout et rend le corps aux clips du jeu. */
+	/** Coupe franche (fin de partie, retour au menu) : arrête tout et rend le corps aux clips du jeu. */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Mise en scène") void StopSequence();
 
 	/** Vrai tant que l'arrivée retient les commandes ; elles sont rendues au pas même où le plan de caméra se raccorde. */

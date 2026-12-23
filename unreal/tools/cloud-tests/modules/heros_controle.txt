@@ -4,6 +4,7 @@ Private/Hero/Common/BSFlatJson.cpp
 Private/Hero/Control/BSHeroAimRules.cpp
 Private/Hero/Control/BSHeroCameraRules.cpp
 Private/Hero/Control/BSHeroInput.cpp
+Private/Hero/Control/BSHeroKeyGate.cpp
 Private/Hero/Control/BSHeroLean.cpp
 Private/Hero/Control/BSHeroPoseMath.cpp
 Private/Hero/Control/BSHeroEntranceRules.cpp

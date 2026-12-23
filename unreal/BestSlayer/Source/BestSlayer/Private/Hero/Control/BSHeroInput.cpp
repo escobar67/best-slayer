@@ -39,6 +39,14 @@ FVector FBSHeroInputFrame::WorldMove() const
 	return FVector(C * Move.Y - S * Move.X, S * Move.Y + C * Move.X, 0.0);
 }
 
+FBSHeroInputFrame FBSHeroInputFrame::Repeat(const FBSHeroInputFrame& Last)
+{
+	FBSHeroInputFrame Out = Last;
+	++Out.Tick;
+	Out.Buttons = 0;
+	return Out;
+}
+
 void FBSHeroInputBuffer::Press(uint32 Button)
 {
 	if (Blocked > 0)

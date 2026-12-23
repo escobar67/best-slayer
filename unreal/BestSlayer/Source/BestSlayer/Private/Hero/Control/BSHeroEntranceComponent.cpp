@@ -58,6 +58,13 @@ void UBSHeroEntranceComponent::BeginPlay()
 	AActor* Hero = GetOwner();
 	Kit.Bind(Hero);
 	ResolveHeroId();
+	// Après le kit : une mort ou une réapparition se voit dans l'image même où elle arrive
+	TArray<UActorComponent*> Others;
+	Hero->GetComponents(Others);
+	for (UActorComponent* Other : Others)
+	{
+		if (Kit.IsKit(Other)) { AddTickPrerequisiteComponent(Other); }
+	}
 
 	FBSFlatJson HeroJson;
 	FBSFlatJson Feedback;

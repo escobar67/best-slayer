@@ -57,8 +57,10 @@ void UBSHeroInputComponent::Submit(const FBSHeroInputFrame& Frame)
 	{
 		// Un appui d'une trame sautée n'est jamais perdu : il passe à la suivante
 		const uint32 Kept = Queue[0].Buttons;
+		const uint32 KeptHeld = Queue[0].Held;
 		Queue.RemoveAt(0);
 		Queue[0].Buttons |= Kept;
+		Queue[0].Held |= KeptHeld;
 	}
 }
 
@@ -71,6 +73,7 @@ void UBSHeroInputComponent::DriveKit(const FBSHeroInputFrame& Frame)
 void UBSHeroInputComponent::ApplyFrame(const FBSHeroInputFrame& Frame)
 {
 	MissedTicks = 0;
+	LastFrame = Frame;
 	TickIndex = Frame.Tick;
 	DriveKit(Frame);
 	OnFrame.Broadcast(Frame);
@@ -79,7 +82,7 @@ void UBSHeroInputComponent::ApplyFrame(const FBSHeroInputFrame& Frame)
 void UBSHeroInputComponent::ApplyMissing()
 {
 	++MissedTicks;
-	Kit.Release();
+	DriveKit(FBSHeroInputFrame::Repeat(LastFrame));
 }
 
 FBSHeroInputFrame UBSHeroInputComponent::BotFrame()

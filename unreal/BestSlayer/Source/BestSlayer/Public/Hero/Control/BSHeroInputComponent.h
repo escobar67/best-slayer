@@ -47,7 +47,10 @@ public:
 	void Submit(const FBSHeroInputFrame& Frame);
 	/** Applique Frame au kit tout de suite, pour un pas ; le réseau peut l'appeler lui-même, 0, 1 ou 2 fois par image. */
 	void ApplyFrame(const FBSHeroInputFrame& Frame);
-	/** Aucune trame n'est arrivée pour ce pas : le héros attend sur place, sans répéter le dernier appui. */
+	/**
+	 * Aucune trame n'est arrivée pour ce pas : la dernière continue sans ses appuis (player.gd). Une charge ne part pas
+	 * toute seule pour 17 ms de retard. Le gel d'un invité prédit (ADR-0015) reste au réseau : il n'appelle rien.
+	 */
 	void ApplyMissing();
 
 	/** Tampon du joueur local : Press, SetAttackHeld, SetMove, Hold (menu ouvert), CanStickLook. */
@@ -87,6 +90,7 @@ private:
 	FBSHeroKitPort Kit;
 	FBSHeroInputBuffer Buffer;
 	FBSHeroFrameClock FrameClock;
+	FBSHeroInputFrame LastFrame;
 	FBSHeroBotScript Bot;
 	TArray<FBSHeroInputFrame> Queue;
 	int32 BotSlot = 1;

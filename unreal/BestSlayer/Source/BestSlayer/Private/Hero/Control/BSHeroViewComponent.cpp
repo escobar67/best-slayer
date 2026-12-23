@@ -220,7 +220,7 @@ void UBSHeroViewComponent::AssistStick(float& YawDeg, float& PitchDeg, float Sti
 
 void UBSHeroViewComponent::NotePlacedLook()
 {
-	PitchAddDeg = 0.f;
+	// L'aide de foule déjà ajoutée est réputée comprise dans le regard imposé : l'image ne bouge pas, puis la foule retombe
 	PitchLeftDeg = 0.f;
 }
 
@@ -285,7 +285,7 @@ void UBSHeroViewComponent::TickCrowd(float Dt, USpringArmComponent& Boom, APlaye
 	else if (FBSHeroCameraRules::NeedsScan(ScanFrame, FBSHeroCameraRules::ScanEvery, ScanAt, HeroM, CameraConfig.RescanMoveM))
 	{
 		ScanAt = HeroM;
-		TArray<FVector> Near = Foes(static_cast<double>(CameraConfig.CrowdRadiusM) * HeroViewCm * 1.5, 0.0, false);
+		TArray<FVector> Near = Foes(static_cast<double>(CameraConfig.CrowdRadiusM) * HeroViewCm * 1.5, 0.0, true);
 		for (FVector& P : Near) { P = P * (1.0 / HeroViewCm); }
 		CrowdTarget = FBSHeroCameraRules::CrowdWeight(HeroM, Near, CameraConfig.CrowdRadiusM, CameraConfig.CrowdStart, CameraConfig.CrowdFull);
 	}
