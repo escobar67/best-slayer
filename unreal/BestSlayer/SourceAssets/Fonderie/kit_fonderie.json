@@ -1,0 +1,727 @@
+{
+ "_doc": "Écrit par unreal/tools/arena/fonderie/build_kit.py : cotes du jeu au moment de l'export (relues par les tests cloud) et modules.",
+ "half": 24.0,
+ "bays": 6,
+ "plinths": [
+  {
+   "pos": [
+    -9.0,
+    2.0
+   ],
+   "radius": 2.6,
+   "height": 0.6
+  },
+  {
+   "pos": [
+    9.0,
+    -10.0
+   ],
+   "radius": 2.6,
+   "height": 0.6
+  }
+ ],
+ "furnace": {
+  "width": 4.6,
+  "height": 5.4,
+  "mouth_height": 1.8,
+  "run_width": 0.45
+ },
+ "islands": [
+  {
+   "kind": "lingots",
+   "size": [
+    3.0,
+    0.8,
+    2.0
+   ]
+  },
+  {
+   "kind": "creuset",
+   "size": [
+    2.6,
+    0.9,
+    2.2
+   ]
+  },
+  {
+   "kind": "poutrelles",
+   "size": [
+    4.0,
+    0.5,
+    1.6
+   ]
+  },
+  {
+   "kind": "caisses",
+   "size": [
+    2.4,
+    1.0,
+    2.4
+   ]
+  }
+ ],
+ "modules": {
+  "travee_a": {
+   "materials": [
+    "Pierre",
+    "PierreTaille",
+    "Rouille",
+    "PierreSombre"
+   ],
+   "box": [
+    [
+     -4.002,
+     5.639,
+     0.215
+    ],
+    [
+     4.021,
+     13.819,
+     2.624
+    ]
+   ]
+  },
+  "travee_b": {
+   "materials": [
+    "Pierre",
+    "PierreTaille",
+    "Rouille",
+    "PierreSombre"
+   ],
+   "box": [
+    [
+     -4.023,
+     5.639,
+     0.216
+    ],
+    [
+     4.0,
+     13.819,
+     2.625
+    ]
+   ]
+  },
+  "garde_corps": {
+   "materials": [
+    "PierreTaille",
+    "Rouille"
+   ],
+   "box": [
+    [
+     -3.998,
+     -0.005,
+     -0.014
+    ],
+    [
+     3.997,
+     1.27,
+     0.715
+    ]
+   ]
+  },
+  "pilier": {
+   "materials": [
+    "PierreTaille",
+    "Rouille"
+   ],
+   "box": [
+    [
+     -1.0,
+     0.0,
+     0.346
+    ],
+    [
+     1.0,
+     15.79,
+     2.72
+    ]
+   ]
+  },
+  "tour_angle": {
+   "materials": [
+    "PierreTaille",
+    "Pierre",
+    "Vide"
+   ],
+   "box": [
+    [
+     -2.53,
+     0.0,
+     -2.53
+    ],
+    [
+     2.53,
+     16.065,
+     2.53
+    ]
+   ]
+  },
+  "fond_a": {
+   "materials": [
+    "PierreSombre",
+    "PierreTaille",
+    "Vide",
+    "Cuivre",
+    "Rouille",
+    "Acier"
+   ],
+   "box": [
+    [
+     -4.07,
+     0.0,
+     0.8
+    ],
+    [
+     4.07,
+     12.5,
+     6.8
+    ]
+   ]
+  },
+  "fond_b": {
+   "materials": [
+    "PierreSombre",
+    "PierreTaille",
+    "Vide",
+    "Cuivre",
+    "Rouille",
+    "Acier"
+   ],
+   "box": [
+    [
+     -4.07,
+     0.0,
+     0.8
+    ],
+    [
+     4.07,
+     12.5,
+     6.8
+    ]
+   ]
+  },
+  "lampe_droite": {
+   "materials": [
+    "Acier",
+    "Tube"
+   ],
+   "box": [
+    [
+     -1.05,
+     -0.06,
+     -0.1
+    ],
+    [
+     1.05,
+     2.2,
+     0.1
+    ]
+   ]
+  },
+  "lampe_pendante": {
+   "materials": [
+    "Acier",
+    "Tube"
+   ],
+   "box": [
+    [
+     -0.39,
+     -0.967,
+     -0.1
+    ],
+    [
+     0.669,
+     2.4,
+     0.1
+    ]
+   ]
+  },
+  "presse": {
+   "materials": [
+    "PierreTaille",
+    "Acier",
+    "Rouille",
+    "Cuivre",
+    "Cadran"
+   ],
+   "box": [
+    [
+     -2.59,
+     -0.004,
+     -1.355
+    ],
+    [
+     2.855,
+     10.7,
+     1.355
+    ]
+   ]
+  },
+  "chaudiere": {
+   "materials": [
+    "PierreTaille",
+    "Acier",
+    "Rouille",
+    "Braise",
+    "Vide",
+    "Cuivre",
+    "Cadran",
+    "Charbon"
+   ],
+   "box": [
+    [
+     -2.463,
+     -0.005,
+     -1.69
+    ],
+    [
+     2.465,
+     10.55,
+     1.7
+    ]
+   ]
+  },
+  "cuves": {
+   "materials": [
+    "PierreTaille",
+    "Acier",
+    "Rouille",
+    "Cuivre",
+    "Cadran",
+    "Verdi"
+   ],
+   "box": [
+    [
+     -2.397,
+     -0.006,
+     -1.625
+    ],
+    [
+     2.859,
+     8.772,
+     1.543
+    ]
+   ]
+  },
+  "machine_volant": {
+   "materials": [
+    "PierreTaille",
+    "Acier",
+    "Rouille",
+    "Cuivre"
+   ],
+   "box": [
+    [
+     -2.73,
+     -0.005,
+     -1.355
+    ],
+    [
+     2.767,
+     7.758,
+     1.839
+    ]
+   ]
+  },
+  "haut_fourneau": {
+   "materials": [
+    "PierreTaille",
+    "Rouille",
+    "Acier",
+    "Cuivre",
+    "Charbon"
+   ],
+   "box": [
+    [
+     -3.364,
+     0.0,
+     -2.969
+    ],
+    [
+     3.364,
+     12.1,
+     2.122
+    ]
+   ]
+  },
+  "gueule": {
+   "materials": [
+    "Gueule"
+   ],
+   "box": [
+    [
+     -1.15,
+     0.0,
+     0.0
+    ],
+    [
+     1.15,
+     1.8,
+     0.3
+    ]
+   ]
+  },
+  "coulee": {
+   "materials": [
+    "Coulee",
+    "Acier"
+   ],
+   "box": [
+    [
+     -0.365,
+     -0.005,
+     -1.0
+    ],
+    [
+     0.365,
+     0.125,
+     -0.0
+    ]
+   ]
+  },
+  "forge": {
+   "materials": [
+    "PierreTaille",
+    "Acier",
+    "Rouille",
+    "Charbon",
+    "Braise"
+   ],
+   "box": [
+    [
+     -0.89,
+     0.0,
+     -0.789
+    ],
+    [
+     0.89,
+     1.871,
+     0.789
+    ]
+   ]
+  },
+  "flamme": {
+   "materials": [
+    "Flamme"
+   ],
+   "box": [
+    [
+     -0.55,
+     0.0,
+     -0.476
+    ],
+    [
+     0.55,
+     1.7,
+     0.476
+    ]
+   ]
+  },
+  "vapeur": {
+   "materials": [
+    "Vapeur"
+   ],
+   "box": [
+    [
+     -1.2,
+     0.0,
+     0.0
+    ],
+    [
+     1.2,
+     4.2,
+     0.8
+    ]
+   ]
+  },
+  "conduite": {
+   "materials": [
+    "Rouille",
+    "Cuivre",
+    "Acier"
+   ],
+   "box": [
+    [
+     -2.113,
+     1.664,
+     -0.216
+    ],
+    [
+     2.464,
+     13.736,
+     3.481
+    ]
+   ]
+  },
+  "socle": {
+   "materials": [
+    "PierreTaille",
+    "Dalle",
+    "Rouille",
+    "Vide"
+   ],
+   "box": [
+    [
+     -2.646,
+     0.0,
+     -2.646
+    ],
+    [
+     2.646,
+     0.631,
+     2.646
+    ]
+   ]
+  },
+  "ilot_lingots": {
+   "materials": [
+    "Acier",
+    "Fonte",
+    "Rouille"
+   ],
+   "box": [
+    [
+     -1.5,
+     0.0,
+     -0.985
+    ],
+    [
+     1.5,
+     0.795,
+     0.985
+    ]
+   ]
+  },
+  "ilot_creuset": {
+   "materials": [
+    "Acier",
+    "Fonte",
+    "Rouille",
+    "Charbon"
+   ],
+   "box": [
+    [
+     -1.4,
+     -0.012,
+     -0.965
+    ],
+    [
+     1.315,
+     1.02,
+     0.973
+    ]
+   ]
+  },
+  "ilot_caisses": {
+   "materials": [
+    "Acier",
+    "Fonte",
+    "Rouille"
+   ],
+   "box": [
+    [
+     -1.182,
+     0.0,
+     -1.191
+    ],
+    [
+     1.219,
+     1.12,
+     1.243
+    ]
+   ]
+  },
+  "ilot_poutrelles": {
+   "materials": [
+    "Acier",
+    "Fonte",
+    "Rouille",
+    "Charbon"
+   ],
+   "box": [
+    [
+     -1.94,
+     0.0,
+     -0.52
+    ],
+    [
+     1.94,
+     0.573,
+     0.841
+    ]
+   ]
+  },
+  "sol": {
+   "materials": [
+    "Joint",
+    "Dalle",
+    "Rouille",
+    "Vide"
+   ],
+   "box": [
+    [
+     -32.0,
+     -0.18,
+     -32.0
+    ],
+    [
+     32.0,
+     0.007,
+     32.0
+    ]
+   ]
+  },
+  "chateau_donjon": {
+   "materials": [
+    "Pierre",
+    "PierreTaille",
+    "Vide",
+    "Fenetre",
+    "Ardoise",
+    "Rouille"
+   ],
+   "box": [
+    [
+     -11.812,
+     0.0,
+     -8.936
+    ],
+    [
+     12.027,
+     50.85,
+     8.182
+    ]
+   ]
+  },
+  "chateau_ruine": {
+   "materials": [
+    "Pierre",
+    "PierreTaille",
+    "Vide"
+   ],
+   "box": [
+    [
+     -18.294,
+     0.0,
+     -3.591
+    ],
+    [
+     13.4,
+     31.93,
+     3.288
+    ]
+   ]
+  },
+  "chateau_tours": {
+   "materials": [
+    "Pierre",
+    "PierreTaille",
+    "Ardoise",
+    "Rouille",
+    "Vide",
+    "Fenetre"
+   ],
+   "box": [
+    [
+     -13.055,
+     0.0,
+     -4.474
+    ],
+    [
+     13.475,
+     52.85,
+     4.788
+    ]
+   ]
+  },
+  "cheminee": {
+   "materials": [
+    "Pierre",
+    "PierreTaille",
+    "Brique",
+    "Rouille"
+   ],
+   "box": [
+    [
+     -3.6,
+     0.0,
+     -3.6
+    ],
+    [
+     3.6,
+     40.6,
+     3.6
+    ]
+   ]
+  },
+  "eboulis": {
+   "materials": [
+    "PierreTaille",
+    "Rouille"
+   ],
+   "box": [
+    [
+     -1.863,
+     -0.052,
+     -0.804
+    ],
+    [
+     1.699,
+     0.163,
+     0.112
+    ]
+   ]
+  },
+  "cendres": {
+   "materials": [
+    "Cendres"
+   ],
+   "box": [
+    [
+     -25.987,
+     0.043,
+     -25.656
+    ],
+    [
+     25.93,
+     11.996,
+     25.802
+    ]
+   ]
+  },
+  "escarbilles": {
+   "materials": [
+    "Escarbilles"
+   ],
+   "box": [
+    [
+     -0.255,
+     -0.001,
+     -0.346
+    ],
+    [
+     0.321,
+     0.001,
+     0.285
+    ]
+   ]
+  },
+  "ciel": {
+   "materials": [
+    "Ciel"
+   ],
+   "box": [
+    [
+     -0.999,
+     -0.343,
+     -0.999
+    ],
+    [
+     0.999,
+     1.0,
+     0.999
+    ]
+   ]
+  }
+ }
+}

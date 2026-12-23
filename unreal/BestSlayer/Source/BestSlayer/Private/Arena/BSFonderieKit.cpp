@@ -1,0 +1,207 @@
+#include "Arena/BSFonderieKit.h"
+
+using namespace BSArenaDecor;
+
+namespace BSFonderieKitImpl
+{
+	/** Axe des machines, derrière le muret et les feux de forge (m depuis la face du muret). */
+	constexpr float MachineZ = 3.95f;
+	constexpr float FurnaceZ = 4.35f;
+	/** Lampes des alcôves : devant la machine, sous la naissance de l'arc. */
+	constexpr float LampY = 6.6f;
+	constexpr float LampZ = 2.75f;
+
+	/** Un élément de la forteresse, dans le repère d'un côté (m). */
+	struct FFarPiece
+	{
+		const TCHAR* Module;
+		int32 Side;
+		float X;
+		float Z;
+		float YawDeg;
+		float Scale;
+	};
+
+	// Forteresse derrière les murs. Depuis la caméra de jeu, seul ce qui dépasse ≈ 25 m à 50 m se voit : silhouettes hautes,
+	// inégales, avec de larges trouées de ciel. Le nord (porte du boss, haut-fourneau) porte le donjon et la nef en ruine.
+	const FFarPiece FarPieces[] = {
+		{TEXT("chateau_donjon"), 2, -13.f, 27.f, 6.f, 1.05f}, {TEXT("chateau_ruine"), 2, 21.f, 25.f, -7.f, 1.05f},
+		{TEXT("cheminee"), 2, 4.5f, 31.f, 0.f, 0.95f},        {TEXT("chateau_tours"), 2, -44.f, 34.f, 14.f, 1.15f},
+		{TEXT("chateau_tours"), 1, -10.f, 27.f, -5.f, 1.1f},  {TEXT("cheminee"), 1, 11.f, 24.f, 20.f, 0.85f},
+		{TEXT("chateau_donjon"), 1, 27.f, 33.f, -12.f, 1.1f}, {TEXT("chateau_ruine"), 0, -9.f, 25.f, 4.f, 1.05f},
+		{TEXT("chateau_tours"), 0, 20.f, 30.f, -8.f, 1.1f},   {TEXT("cheminee"), 3, -13.f, 24.f, 0.f, 0.9f},
+		{TEXT("cheminee"), 3, -7.f, 30.f, 0.f, 1.05f},        {TEXT("chateau_donjon"), 3, 13.f, 28.f, 9.f, 1.05f},
+	};
+
+	/** Lacet (degrés) qui amène le X du maillage sur la direction D. */
+	float YawAlong(const FVector& D)
+	{
+		return FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(D.Y), static_cast<float>(D.X)));
+	}
+}
+
+const TArray<const TCHAR*>& FBSFonderieKit::Modules()
+{
+	static const TArray<const TCHAR*> Names = {
+		TEXT("travee_a"), TEXT("travee_b"), TEXT("garde_corps"), TEXT("pilier"), TEXT("tour_angle"), TEXT("fond_a"), TEXT("fond_b"),
+		TEXT("lampe_droite"), TEXT("lampe_pendante"), TEXT("presse"), TEXT("chaudiere"), TEXT("cuves"), TEXT("machine_volant"),
+		TEXT("haut_fourneau"), TEXT("gueule"), TEXT("coulee"), TEXT("forge"), TEXT("flamme"), TEXT("vapeur"), TEXT("conduite"),
+		TEXT("eboulis"), TEXT("socle"), TEXT("ilot_lingots"), TEXT("ilot_creuset"), TEXT("ilot_caisses"), TEXT("ilot_poutrelles"),
+		TEXT("sol"), TEXT("cendres"), TEXT("escarbilles"), TEXT("chateau_donjon"), TEXT("chateau_ruine"), TEXT("chateau_tours"),
+		TEXT("cheminee"), TEXT("ciel")};
+	return Names;
+}
+
+const TCHAR* FBSFonderieKit::MachineOf(int32 Side, int32 Bay)
+{
+	static const TCHAR* const Kinds[4] = {TEXT("presse"), TEXT("cuves"), TEXT("machine_volant"), TEXT("chaudiere")};
+	return Kinds[(Bay + Side * 2 + (Bay / 4)) % 4];
+}
+
+bool FBSFonderieKit::IsEffect(const FString& Module)
+{
+	return Module == TEXT("flamme") || Module == TEXT("vapeur") || Module == TEXT("cendres") || Module == TEXT("escarbilles") || Module == TEXT("ciel");
+}
+
+bool FBSFonderieKit::CastsShadow(const FString& Module)
+{
+	return !IsEffect(Module) && Module != TEXT("gueule") && Module != TEXT("coulee") && !Module.StartsWith(TEXT("chateau")) && Module != TEXT("cheminee");
+}
+
+void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFonderieKit& Out)
+{
+	using namespace BSFonderieKitImpl;
+	Out = FBSFonderieKit();
+	const float Half = Layout.Half;
+	const int32 Bays = Layout.BayCount();
+	const float Bay = Layout.BayWidth();
+
+	auto Put = [&Out](const TCHAR* Module, const FVector& Location, float Yaw, const FVector& Scale)
+	{
+		FBSFonderiePlacement P;
+		P.Module = Module;
+		P.Location = Location;
+		P.YawDeg = FMath::UnwindDegrees(Yaw);
+		P.Scale = Scale;
+		Out.Placements.Add(P);
+	};
+	const FVector One(1, 1, 1);
+	// repère de la cour : x de Godot → Y d'Unreal
+	const float CourtYaw = YawAlong(BSArenaSpace::ToUnreal(FVector(1, 0, 0)));
+
+	Put(TEXT("sol"), FVector(0, 0, 0), CourtYaw, One);
+	Put(TEXT("ciel"), FVector(0, 0, 0), CourtYaw, FVector(1, 1, 1) * 900.0);
+	Put(TEXT("cendres"), FVector(0, 0, 0), CourtYaw, One);
+
+	for (const FBSArenaPlinth& P : Layout.Plinths)
+	{
+		const double S = P.Radius / 2.6;   // rayon modélisé
+		Put(TEXT("socle"), BSArenaSpace::GroundToUnreal(P.Pos), CourtYaw, FVector(S, S, P.Height / 0.6));
+	}
+	for (const FBSArenaIsland& I : Layout.Islands)
+	{
+		const float Yaw = CourtYaw + BSArenaSpace::YawToUnreal(I.RotDeg);
+		const TCHAR* Module = I.Kind == TEXT("lingots") ? TEXT("ilot_lingots")
+			: (I.Kind == TEXT("creuset") ? TEXT("ilot_creuset") : (I.Kind == TEXT("poutrelles") ? TEXT("ilot_poutrelles") : TEXT("ilot_caisses")));
+		Put(Module, BSArenaSpace::GroundToUnreal(I.Pos), Yaw, One);
+	}
+
+	for (int32 Side = 0; Side < 4; ++Side)
+	{
+		auto W = [Side, Half](double X, double Y, double Z) { return BSArenaSpace::ToUnreal(BSArenaSpace::SidePointGodot(Side, Half, FVector(X, Y, Z))); };
+		const float Yaw = YawAlong(W(1, 0, 0) - W(0, 0, 0));
+		auto Light = [&Out, Side](EBSFonderieLight Kind, const FVector& Location)
+		{
+			FBSFonderieLight L;
+			L.Kind = Kind;
+			L.Location = Location;
+			L.Side = Side;
+			Out.Lights.Add(L);
+		};
+		for (int32 i = 0; i <= Bays; ++i)
+		{
+			const float X = -Half + i * Bay;
+			if (i > 0 && i < Bays)
+			{
+				Put(TEXT("pilier"), W(X, 0, 0), Yaw, One);
+				// une grosse conduite sur un pilier sur trois, jamais contre la porte du boss ni le haut-fourneau
+				const bool bNearDoor = Layout.BossDoorSide == Side && (i == Layout.BossDoorBay || i == Layout.BossDoorBay + 1);
+				const bool bNearFurnace = Layout.FurnaceSide == Side && (i == Layout.FurnaceBay || i == Layout.FurnaceBay + 1);
+				if ((i + Side) % 3 == 0 && !bNearDoor && !bNearFurnace)
+				{
+					Put(TEXT("conduite"), W(X, 0, 0), Yaw, One);
+				}
+			}
+		}
+		Put(TEXT("tour_angle"), W(Half + PierZ, 0, PierZ), Yaw, One);
+
+		for (int32 i = 0; i < Bays; ++i)
+		{
+			const float X = -Half + Bay * (i + 0.5f);
+			const double Wide = Bay / 8.0;   // travée modélisée : 8 m
+			const FVector Fit(Wide, 1, 1);
+			const bool bDoor = Layout.BossDoorSide == Side && i == Layout.BossDoorBay;
+			const bool bFurnace = Layout.FurnaceSide == Side && i == Layout.FurnaceBay;
+			Put((i * 3 + Side) % 4 == 1 ? TEXT("travee_b") : TEXT("travee_a"), W(X, 0, 0), Yaw, Fit);
+			Put((i + Side) % 2 == 0 ? TEXT("fond_a") : TEXT("fond_b"), W(X, 0, 0), Yaw, Fit);
+			if (bDoor)
+			{
+				Light(EBSFonderieLight::Door, W(X, Spring + 0.4 - Layout.AlcoveLightDrop, Layout.AlcoveLightZ));
+				Light(EBSFonderieLight::DoorSill, W(X, 0.35, Layout.BossDoorDepth - 0.7));
+				continue;
+			}
+			Put(TEXT("garde_corps"), W(X, 0, 0), Yaw, Fit);
+			if (bFurnace)
+			{
+				const float MouthZ = FurnaceZ - Layout.FurnaceWidth * 0.5f * FMath::Cos(PI / 8.f);
+				Put(TEXT("haut_fourneau"), W(X, 0, FurnaceZ), Yaw, One);
+				Put(TEXT("gueule"), W(X, 0.45, MouthZ + 0.02), Yaw, One);
+				Put(TEXT("coulee"), W(X, 0.4, MouthZ - 0.35), Yaw, FVector(1, FMath::Max(MouthZ - 0.35f - Layout.FurnaceRunTo, 0.1f), 1));
+				Light(EBSFonderieLight::Focal, W(X, Layout.FurnaceLightHeight, Layout.FurnaceLightZ));
+				continue;
+			}
+			// machines décalées et tournées de quelques degrés : pas de vitrine alignée
+			const float Wobble = static_cast<float>((i * 7 + Side * 5) % 5 - 2);
+			Put(MachineOf(Side, i), W(X + 0.08 * Wobble, 0, MachineZ), Yaw + 1.5f * Wobble, One);
+			// une lampe visible par alcôve éclairée ; une sur trois a lâché d'un côté
+			const bool bHanging = (i + Side * 2) % 3 == 2;
+			const float LampX = X + (bHanging ? 1.7f : -0.3f);
+			Put(bHanging ? TEXT("lampe_pendante") : TEXT("lampe_droite"), W(LampX, LampY, LampZ), Yaw, One);
+			Light(EBSFonderieLight::Alcove, W(LampX, LampY - 0.5, LampZ - 0.25));
+			Light(EBSFonderieLight::BayFill, W(X, 2.6, 1.1));
+			if ((i + Side) % 2 == 0)
+			{
+				Put(TEXT("vapeur"), W(X + (i % 4 < 2 ? 2.1 : -2.2), 0.4, 2.2), Yaw, FVector(1, 1, 0.8 + 0.12 * ((i + Side * 2) % 4)));
+			}
+		}
+		for (const float Fx : Layout.ForgeX)
+		{
+			const float Bh = Layout.ForgeBaseHeight;
+			Put(TEXT("forge"), W(Fx, 0, Layout.ForgeZ), Yaw, One);
+			Put(TEXT("flamme"), W(Fx, Bh + 0.5, Layout.ForgeZ), Yaw, One);
+			Put(TEXT("escarbilles"), W(Fx, Bh + 0.6, Layout.ForgeZ), Yaw, One);
+			Light(EBSFonderieLight::Brazier, W(Fx, Layout.ForgeLightHeight, Layout.ForgeZ - Layout.ForgeLightForward));
+		}
+		// éboulis au pied du muret, côté cour : bas (≤ 25 cm) et collés au mur, hors des trajets
+		for (int32 k = 0; k < 4; ++k)
+		{
+			const float X = -Half + Half * 2.f * (k + 0.5f + 0.22f * static_cast<float>((k * 5 + Side * 3) % 3 - 1)) / 4.f;
+			const float DoorX = -Half + Bay * (Layout.BossDoorBay + 0.5f);
+			if (Layout.BossDoorSide == Side && FMath::Abs(X - DoorX) < Bay * 0.6f)
+			{
+				continue;
+			}
+			Put(TEXT("eboulis"), W(X, 0, 0), Yaw + (k % 2 == 0 ? 0.f : 4.f), One);
+		}
+	}
+
+	if (bBackdrop)
+	{
+		for (const FFarPiece& F : FarPieces)
+		{
+			auto W = [&F, Half](double X, double Z) { return BSArenaSpace::ToUnreal(BSArenaSpace::SidePointGodot(F.Side, Half, FVector(X, 0, Z))); };
+			// posée assez bas pour ne jamais flotter derrière les murs
+			Put(F.Module, W(F.X, F.Z) - FVector(0, 0, 50), YawAlong(W(1, 0) - W(0, 0)) + F.YawDeg, FVector(1, 1, 1) * F.Scale);
+		}
+	}
+}
