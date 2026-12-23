@@ -7,6 +7,7 @@
 #include "Enemies/BSEnemyCues.h"
 #include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemyProjectile.h"
+#include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxWorld.h"
 
 // Valeurs : enemies.json > types > <id>, lues par les FromData des cerveaux (BSEnemyBrains.h) ; les valeurs par défaut
@@ -129,6 +130,7 @@ float ABSTank::IncomingMultiplier(const FVector& From, bool bArea) const
 	if (Mult < 1.f)
 	{
 		BP_OnShieldBlock(From);
+		ABSAaaWorld::ShieldBlock(this, From);
 		UBSAudioSubsystem::Cue(this, TEXT("tank.shield_block"), GetActorLocation(), EnemyId.ToString());
 	}
 	return Mult;

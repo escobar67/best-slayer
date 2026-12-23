@@ -268,11 +268,38 @@ BS_TEST(FBSVfxItemLookTest, "BestSlayer.Vfx.Items.LookAndCrowd")
 		Full += Density >= 1.f ? 1 : 0;
 		Shown += Density > 0.f ? 1 : 0;
 	}
-	BS_EQ("mort de masse : trois explosions entières au plus", Full, 2);
-	BS_EQ("neuf dessinées au plus", Shown, 8);
+	BS_EQ("mort de masse : deux explosions entières au plus", Full, 1);
+	BS_EQ("six dessinées au plus", Shown, 5);
 	BS_NEAR("tout redevient entier ensuite", Gate.Ask(Death, 2.0).Density, 1.0, 1e-6);
+	// En pleine foule, les états du héros passent toujours ; un soin répété à chaque coup ne s'empile pas
+	for (int32 I = 1; I <= 20; ++I)
+	{
+		Death.From = FVector(3.0 * I, 0.0, 0.0);
+		Gate.Ask(Death, 5.0);
+	}
+	for (const EBSItemCue State : {EBSItemCue::Broken, EBSItemCue::Pulse, EBSItemCue::Ready})
+	{
+		FBSItemCue Vital;
+		Vital.Effect = TEXT("skill_ward");
+		Vital.Shape = State;
+		BS_NEAR("état du héros entier", Gate.Ask(Vital, 5.0).Density, 1.0, 1e-6);
+		BS_NEAR("sa répétition immédiate : rien de plus", Gate.Ask(Vital, 5.05).Density, 0.0, 1e-6);
+	}
+	FBSItemCue Breath;
+	Breath.Effect = TEXT("last_breath");
+	Breath.Radius = 6.f;
+	BS_NEAR("second souffle entier", Gate.Ask(Breath, 5.0).Density, 1.0, 1e-6);
+	// Trois zones de 5 m couvrent déjà l'arène : la surface cumulée allège, même sous le plafond de nombre
+	FBSItemCueGate Wide;
+	FBSItemCue Big = Death;
+	Big.Radius = 5.f;
+	Big.From = FVector(0.0, 0.0, 0.0);
+	BS_NEAR("première grande zone entière", Wide.Ask(Big, 1.0).Density, 1.0, 1e-6);
+	Big.From = FVector(8.0, 0.0, 0.0);
+	BS_TRUE("deuxième allégée", Wide.Ask(Big, 1.0).Density < 0.5f);
+	Death.From = FVector(0.0, 0.0, 0.0);
 	Death.Shape = EBSItemCue::Line;
-	BS_NEAR("un trait est toujours montré", Gate.Ask(Death, 2.0).Density, 1.0, 1e-6);
+	BS_NEAR("un trait juste après une explosion est montré", Gate.Ask(Death, 5.5).Density, 1.0, 1e-6);
 	BS_PASS;
 }
 
@@ -1070,6 +1097,21 @@ BS_TEST(FBSVfxReadabilityTest, "BestSlayer.Vfx.Feedback.Readability")
 	BS_NEAR("Secondaire à moitié", R.ScaleFor(3), 0.5f, 1e-6);
 	BS_NEAR("Vital jamais réduit", R.ScaleFor(2), 1.f, 1e-6);
 	BS_EQ("Retour au calme", R.Update(1.5), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxPriorityTest, "BestSlayer.Vfx.Feedback.VitalCompte")
+{
+	FBSFlatJson J;
+	TArray<FString> E;
+	FBSVfxReadability R;
+	BS_TRUE("Réglages", BSVfxTestData::Load(TEXT("feedback.json"), J) && R.Load(J, E));
+	for (int32 I = 0; I < 60; ++I)
+	{
+		BS_NEAR("Un effet vital sort toujours plein", R.Register(1, 0.0, 1.f), 1.f, 1e-6);
+	}
+	BS_EQ("Il compte pourtant dans la charge", R.Update(0.0), 2);
+	BS_NEAR("L'ambiance se tait la première", R.ScaleFor(4), 0.f, 1e-6);
 	BS_PASS;
 }
 

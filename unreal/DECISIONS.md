@@ -210,3 +210,27 @@ Décidé par le fil « Porter le tutoriel et l'entraînement » (2026-12-23), co
 - **T-24. Le tutoriel a un écran de fin** (absent de Godot) : portrait, actions apprises, « Retour à l'accueil », « Autre héros », « Rester ici ». Il vient après la bannière et n'écoute pas la première demi-seconde et vise « Rester ici » d'abord.
 - **T-25. Les consignes montrent les lettres du clavier réel** (ZQSD ou WASD, disposition lue sous Windows) ; les deux jeux de touches sont liés par `ABSMatchPlayerController`.
 - **T-26. Les cartes de niveau passent avant le panneau d'Entraînement**, qui se retire. Sans la matière des zones, la zone rouge du tutoriel est montrée par une lumière et le journal le dit.
+
+## 7. Effets visuels (`Vfx/BSAaa*`)
+
+Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants ».
+
+- **FX-01. Images fantômes du dash : éteintes.** Juan David les a retirées de Godot le 14/12. Rien n'est porté, pas même en réserve.
+- **FX-02. Aucun anneau dessiné.** Les anneaux des planches Godot deviennent une déformation de l'air, sans trait ni aplat au sol.
+- **FX-03. Occultation : le héros se voit à travers l'obstacle, le décor ne se perce pas.** Godot faisait les deux ; percer le décor clignotait dans la foule.
+- **FX-04. Lumière clé et liseré du héros : portés mais éteints**, comme dans les données Godot. Seules les lames et les gemmes éclairent.
+- **FX-05. Zone de danger : la limite est exacte, tout ce qui déborde est de la lumière.** Bord rongé, jamais un trait parfait. Une zone annulée s'efface sans éclat : l'éclat veut dire « le coup est parti ».
+- **FX-06. Les objets quittent les couleurs de danger.** Turquoise pour l'onde du héros, acier pour la lame, fer mat pour la garde, ivoire pour le soin. Le second souffle n'est plus doré : l'or reste aux récompenses.
+- **FX-07. États vitaux du héros : toujours montrés** (garde brisée, garde prête, second souffle), même quand la foule d'effets allège le reste.
+- **FX-08. Coups et morts : chair, métal ou pierre, et quatre poids.** Remplace la même gerbe pour tous. Un coup élémentaire garde la couleur de son élément.
+- **FX-09. Coup paré : la parade seule**, sans effet de blessure.
+- **FX-10. Mode photosensible : aucun battement au-dessus de 1,5 par seconde**, et pas d'éclat plein écran.
+- **FX-11. Vagues de la presse et du Bélier : les gravats restent entre les secteurs**, parce que la bande y frappe encore.
+- **FX-12. Sons de boss : jamais doublés.** L'animateur joue déjà ceux des attaques ; ce lot n'ajoute que le crochet, la vapeur, la scie, la ferraille et la bouche du laser.
+- **FX-13. Brume de chaleur autour du laser : pas dessinée.** Elle troublait la limite de la zone qui touche.
+- **FX-14. Foule : deux effets d'objet complets à la fois, six visibles.** Au-delà, l'effet est réduit puis retiré. Les états vitaux passent toujours.
+- **FX-15. Tour complet de lame : un arc ouvert de 140°, jamais un anneau fermé.** Le mouvement se lit et le sol reste libre.
+- **FX-16. Dégâts qui durent : un éclat au plus toutes les 0,22 s par ennemi.** Sinon la gerbe devient continue.
+- **FX-17. L'éclat d'une zone tombe au début du coup.** Pour le laser, le couloir reste ensuite allumé tant qu'il touche.
+- **FX-18. Coulées du fourneau : une nappe de lave continue**, croûte sombre et veines vives, au lieu de rochers alignés.
+- **FX-19. Atterrissage de la Mère-Crachat : un seul choc, un seul son.** Le disque commun donne le choc, ce lot n'ajoute que la boue projetée. L'aura des transformations reste celle de `Match/BSMatchAura`.

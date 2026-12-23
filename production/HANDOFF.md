@@ -21,6 +21,16 @@
   Reste : trois cônes de Tank superposés se confondent un peu.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh ennemis`, `bash unreal/tools/enemy-fx-preview/preview.sh <dossier> relief`.
   Images : `production/qa/evidence/unreal-ennemis-2026-12-23/`.
+- 2026-12-23 (Claude, fil « Finir les effets AAA restants ») : **effets AAA restants portés en C++ Unreal** (`Vfx/BSAaa*`,
+  acteur `ABSAaaWorld`) : planches animées, déformation de l'air, laser et bile de la Mère-Crachat, crochet et cœur ouvert du
+  Recycleur, zones de danger, coups et morts par matière, choc au mur, silhouette du héros derrière un obstacle, contour, auras,
+  coup de lentille d'ultime, arrivées des héros. Réglages : `unreal/BestSlayer/Data/vfx_aaa.json`. Matériaux :
+  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-19 : `unreal/DECISIONS.md`, section 7.
+  Relecteur neuf : 6/10 au premier tour, remarques corrigées ensuite ; second tour en cours.
+  **Jamais compilé avec MSVC ni vu en jeu.** **Attend le PC** : sens des décalques de zone, mode de réfraction, place du
+  coup de lentille dans la chaîne d'image, intensité des lueurs, coût avec 60 ennemis.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh aaa`, `bash unreal/tools/cloud-tests/check-engine.sh`,
+  `bash unreal/tools/aaa-preview/preview.sh <dossier> [filtre]` et `python3 unreal/tools/aaa-preview/check_materials.py`.
 - 2026-12-23 (Claude, fil « Réécrire Best Slayer sous Unreal », intégration) : **lots 498 à 516 réunis et branchés** sur
   `claude/project-thread-4xk2a2-cloud` : caméra, visée, arrivées et plans des héros, clavier du joueur, interface de partie, sept ennemis,
   Radôme, sons, sauvegarde et réglages, tutoriel et entraînement (ouverts depuis l'accueil, retour à l'accueil, porte réparée à chaque appel).

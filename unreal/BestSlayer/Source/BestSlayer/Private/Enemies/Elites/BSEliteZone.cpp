@@ -12,6 +12,8 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSPresentationData.h"
+#include "Vfx/BSAaaWorld.h"
+#include "Vfx/BSAaaZoneDecal.h"
 
 namespace
 {
@@ -101,13 +103,10 @@ void ABSEliteZone::BeginPlay()
 {
 	Super::BeginPlay();
 	const float RadiusCm = GetRadiusCm();
-	Decal->DecalSize = FVector(FBSPresentationData::Get().DecalDepthM * 50.f, RadiusCm, RadiusCm);
 	const FString& Path = FBSPresentationData::Get().ZoneMaterial;
 	if (UMaterialInterface* Material = Path.IsEmpty() ? nullptr : LoadObject<UMaterialInterface>(nullptr, *Path))
 	{
 		ZoneInstance = UMaterialInstanceDynamic::Create(Material, this);
-		ZoneInstance->SetScalarParameterValue(TEXT("Shape"), 0.f); // disque (EBSBossZoneShape)
-		ZoneInstance->SetScalarParameterValue(TEXT("Seed"), static_cast<float>(GetUniqueID() % 1000) / 1000.f);
 		Decal->SetDecalMaterial(ZoneInstance);
 	}
 	else
@@ -236,10 +235,26 @@ void ABSEliteZone::Paint()
 	const float Progress = static_cast<float>(Clock.Progress());
 	if (ZoneInstance)
 	{
-		FLinearColor Shown = ZoneColor * Fade;
-		Shown.A = Fade;
-		ZoneInstance->SetVectorParameterValue(TEXT("Color"), Shown);
-		ZoneInstance->SetScalarParameterValue(TEXT("Progress"), Progress);
+		FBSAaaZoneMark Mark; // disque
+		Mark.Center = GetActorLocation();
+		Mark.HalfAcross = Mark.HalfAlong = GetRadiusCm();
+		Mark.Color = ZoneColor;
+		// Éteinte avant de frapper, elle se retire par plaques sans éclat ; après l'explosion, elle se consume
+		Mark.Release = 1.f - Fade;
+		Mark.Flash = bStruck && !GetSpec().IsBurst() ? 0.f : Mark.Flash;
+		Mark.bPersistent = bStruck;
+		Mark.Progress = Progress;
+		Mark.Seed = static_cast<int32>(GetUniqueID() % 1000);
+		BSAaaZoneDecal::Apply(*Decal, ZoneInstance, Mark, FBSPresentationData::Get().DecalDepthM * 50.f, GetWorld()->GetTimeSeconds());
+		// ABSAaaWorld joue seul la fin de la zone (éclat du coup ou retrait) : le décalque d'ici se tait alors
+		if (FadeClock >= 0.f && ABSAaaWorld::Find(this))
+		{
+			Decal->SetVisibility(false);
+		}
+		else if (FadeClock < 0.f && !(bStruck && GetSpec().IsBurst()))
+		{
+			ABSAaaWorld::FeedZone(this, 0, Mark);
+		}
 	}
 	// Alerte : la lumière monte avec la jauge ; éclat : flash, puis extinction ; flaque : léger vacillement
 	float Candelas = GlowCandelas * 0.5f * Progress;
