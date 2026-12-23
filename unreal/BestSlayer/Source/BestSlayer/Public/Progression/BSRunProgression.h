@@ -15,6 +15,8 @@
 
 #include <functional>
 
+struct FBSRunSave;
+
 /** Toutes les données de la progression, lues une fois dans `assets/data/`. */
 struct BESTSLAYER_API FBSProgressionData
 {
@@ -157,6 +159,14 @@ public:
 	TArray<FBSItemDef> RollStock(int32 Slot, FBSGameRng& Stream, int32 Count, const FString& MinRarity) const;
 	/** Donne un objet sans offre (Marchand, coffre). */
 	bool GiveItem(int32 Slot, const FBSItemDef& Item);
+
+	/** Partie suspendue : niveau, objets, portefeuille, relances, mutateurs et flux de ce joueur. */
+	void FillSave(int32 Slot, FBSRunSave& Out) const;
+	/**
+	 * Reprise, juste après Begin et AddPlayer : rejoue les objets dans l'ordre (Events.ItemTaken compris) sans rouvrir
+	 * d'offre de niveau. Faux si le joueur est inconnu.
+	 */
+	bool Resume(int32 Slot, const FBSRunSave& Save);
 
 	/** Crédite ; le surplus au plafond devient de l'XP. */
 	FBSGrantResult Grant(int32 Slot, const TArray<FBSResourceAmount>& Gains);

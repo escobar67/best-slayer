@@ -2,6 +2,8 @@
 
 #include "Match/BSMatchRun.h"
 
+#include "Core/BSRunSave.h"
+
 namespace
 {
 	/** Ennemis d'une Faille Instable : budget de vague × danger_budget_mult (event_rules.gd > breach_danger). */
@@ -76,6 +78,71 @@ bool FBSMatchRun::Begin(const FBSMatchFiles& Files, const FBSMatchChoice& InChoi
 	BossOrders.Reset();
 	Notices.Reset();
 	return true;
+}
+
+bool FBSMatchRun::CanSuspend() const
+{
+	const EBSMatchStage Stage = State.GetStage();
+	if (!Host || bFinished || !State.IsSolo() || BossesUp > 0 || (Stage != EBSMatchStage::Prep && Stage != EBSMatchStage::Break))
+	{
+		return false;
+	}
+	for (const FBSEventHero& H : Heroes)
+	{
+		if (!H.bAlive || State.IsDown(H.Slot)) { return false; }
+	}
+	return true;
+}
+
+void FBSMatchRun::FillSave(FBSRunSave& Out) const
+{
+	const FBSMatchRunStats& Stats = State.GetRunStats();
+	Out.Seed = static_cast<int64>(Choice.Seed);
+	Out.Mode = BSSaveJson::ToUtf8(Choice.Mode);
+	Out.Map = BSSaveJson::ToUtf8(Choice.Map);
+	Out.Difficulty = BSSaveJson::ToUtf8(Choice.Difficulty);
+	Out.FinalBoss = BSSaveJson::ToUtf8(FinalBoss);
+	Out.Rng = Rng.Snapshot();
+	Out.Waves = Flow.MakeSave();
+	Out.Ticks = State.GetTick();
+	Out.Kills = State.GetKills();
+	Out.DamageDealt = State.GetDamageDealt();
+	Out.RespawnsUsed = State.GetRespawnsUsed();
+	Out.MaxStreak = Stats.MaxStreak;
+	Out.BossesKilled = Stats.BossesKilled;
+	Out.BestBossTime = Stats.BestBossTime;
+	Out.UsedBosses.clear();
+	for (const FString& Id : UsedMidBosses) { Out.UsedBosses.push_back(BSSaveJson::ToUtf8(Id)); }
+	Out.Pacts = Events.Pacts();
+	Out.Rift = Rift.Counters();
+}
+
+void FBSMatchRun::Resume(const FBSRunSave& Save)
+{
+	if (!Host || bFinished)
+	{
+		return;
+	}
+	const auto Whole = [](int64 V) { return static_cast<int32>(FMath::Clamp<int64>(V, 0, 2147483647LL)); };
+	FBSMatchStateSave Counters;
+	Counters.Tick = Whole(Save.Ticks);
+	Counters.Kills = Save.Kills;
+	Counters.DamageDealt = Whole(Save.DamageDealt);
+	Counters.DamageTaken = Whole(Save.DamageTaken);
+	Counters.RespawnsUsed = Save.RespawnsUsed;
+	Counters.Wave = Save.Waves.Wave;
+	Counters.MaxStreak = Save.MaxStreak;
+	Counters.BossesKilled = Save.BossesKilled;
+	Counters.BestBossTime = Save.BestBossTime;
+	State.Restore(Counters, SoloSlot);
+	const FBSWaveTables Tables = Flow.GetTables(); // copie : Restore vide le déroulé avant de la relire
+	Flow.Restore(Tables, Save.Waves);
+	UsedMidBosses.Reset();
+	for (const std::string& Id : Save.UsedBosses) { UsedMidBosses.Add(BSSaveJson::FromUtf8(Id)); }
+	Rift.RestoreCounters(Save.Rift);
+	Events.RestorePacts(Save.Pacts);
+	// En dernier : rien de ce qui précède ne doit décaler un flux
+	Rng.Restore(Save.Rng);
 }
 
 void FBSMatchRun::FillWaveInput(const FBSMatchWorldInput& World)

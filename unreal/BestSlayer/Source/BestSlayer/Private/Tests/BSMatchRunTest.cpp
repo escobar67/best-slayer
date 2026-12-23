@@ -4,6 +4,7 @@
 #include "BSMatchTestData.h"
 #include "BSTestMacros.h"
 
+#include "Core/BSRunSave.h"
 #include "Match/BSMatchRun.h"
 #include "Progression/BSRunProgression.h"
 
@@ -222,7 +223,10 @@ namespace
 				Note(N.What);
 				EventsStarted += N.What == TEXT("started") ? 1 : 0;
 			}
-			for (const FBSMatchEvent& E : Run.TakeMatchEvents()) { Note(static_cast<uint64>(E.Kind)); }
+			for (const FBSMatchEvent& E : Run.TakeMatchEvents())
+			{
+				if (E.Kind != EBSMatchEventKind::StreakChanged) { Note(static_cast<uint64>(E.Kind)); } // une reprise perd la série en cours
+			}
 			MaxAlive = FMath::Max(MaxAlive, Enemies.Num());
 			if (Run.GetState().GetStage() == EBSMatchStage::Boss)
 			{
@@ -442,5 +446,81 @@ BS_TEST(FBSMatchRunCoop, "BestSlayer.MatchRun.Coop")
 	Solo.Begin(MatchRunChoice(11));
 	Solo.Play();
 	BS_TRUE("plus d'ennemis à trois", S.Spawned > Solo.Spawned);
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchRunResume, "BestSlayer.MatchRun.SuspendreEtReprendre")
+{
+	FMatchRunSim A;
+	A.bInteract = false;
+	BS_TRUE("la partie démarre", A.Begin(MatchRunChoice(20261222)));
+	BS_TRUE("possible dès la préparation", A.Run.CanSuspend());
+	A.Economy.Progress->AddXp(1, 60);
+	A.Economy.Progress->Choose(1, A.Economy.Progress->OpenOffer(1, false, 2), 0);
+	int32 Rerolled = A.Economy.Progress->OpenOffer(1, false, 3);
+	A.Economy.Progress->Reroll(1, Rerolled);
+	A.Economy.Progress->Choose(1, Rerolled, 1);
+	// Un moment sans événement ni Faille (Godot ne les garde pas), juste au début de la pause, après un boss
+	int32 InWave = 0;
+	int32 Guard = 0;
+	do
+	{
+		const EBSMatchStage Before = A.Run.GetState().GetStage();
+		A.Step();
+		const EBSMatchStage Now = A.Run.GetState().GetStage();
+		if (Now == EBSMatchStage::Wave || Now == EBSMatchStage::Boss) { InWave += A.Run.CanSuspend() ? 1 : 0; }
+		if (Before != Now && Now == EBSMatchStage::Break && A.Run.GetFlow().GetWave() >= 8 && A.Bosses.Num() > 0 && A.Enemies.Num() == 0
+			&& !A.Run.GetEvents().IsActive() && !A.Run.GetRift().IsPortalOpen()) { break; }
+	} while (++Guard < 60 * 3600);
+	BS_TRUE("une pause trouvée", Guard < 60 * 3600);
+	BS_EQ("jamais pendant une vague ou un boss", InWave, 0);
+	BS_TRUE("possible entre deux vagues", A.Run.CanSuspend());
+
+	FBSRunSave Out;
+	A.Run.FillSave(Out);
+	A.Economy.Progress->FillSave(1, Out);
+	FBSRunSave In;
+	BS_TRUE("relue", BSRunSave::Decode(BSRunSave::Encode(Out), In));
+
+	FMatchRunSim B;
+	B.bInteract = false;
+	FBSMatchChoice Again = MatchRunChoice(static_cast<uint64>(In.Seed));
+	Again.FinalBoss = BSSaveJson::FromUtf8(In.FinalBoss);
+	BS_TRUE("relancée", B.Begin(Again));
+	int32 Taken = 0;
+	int32 Levels = 0;
+	B.Economy.Progress->Events.ItemTaken = [&Taken](int32, const FBSItemDef&) { ++Taken; };
+	B.Economy.Progress->Events.LeveledUp = [&Levels](int32, int32) { ++Levels; };
+	BS_TRUE("progression rendue", B.Economy.Progress->Resume(1, In));
+	B.Run.Resume(In);
+
+	const FBSPlayerProgress* Pa = A.Economy.Progress->Player(1);
+	const FBSPlayerProgress* Pb = B.Economy.Progress->Player(1);
+	BS_TRUE("dans la pause", B.Run.GetState().GetStage() == EBSMatchStage::Break);
+	BS_EQ("même vague", B.Run.GetFlow().GetWave(), A.Run.GetFlow().GetWave());
+	BS_EQ("même horloge", B.Run.GetState().GetTick(), A.Run.GetState().GetTick());
+	BS_EQ("mêmes éliminations", B.Run.GetState().GetKills(), A.Run.GetState().GetKills());
+	BS_EQ("même niveau", Pb->Level, Pa->Level);
+	BS_EQ("objets rejoués, chacun annoncé", Taken, Pa->Picked.Num());
+	BS_EQ("aucune offre de niveau en double", Levels, 0);
+	BS_EQ("une relance dépensée", B.Economy.Progress->RerollsLeft(1), A.Economy.Progress->RerollsLeft(1));
+	BS_EQ("même or", B.Economy.Amount(1, TEXT("gold")), A.Economy.Amount(1, TEXT("gold")));
+	for (const FBSStatValue& S : A.Economy.Stats[0].All()) { BS_NEAR("même stat", B.Economy.Stats[0].Get(S.Def.Name), S.Get(), 0.0001f); }
+	BS_TRUE("mêmes mutateurs", B.Economy.Progress->Mutators().Active().Num() == A.Economy.Progress->Mutators().Active().Num());
+
+	// Reprise après le chargement : la même partie, au tirage près, jusqu'à la victoire
+	A.Trace = B.Trace = 7;
+	A.Run.TakeMatchEvents();
+	B.Run.TakeMatchEvents();
+	A.Bosses.Reset();
+	const int32 WavesA = A.Waves;
+	A.Play();
+	B.Play();
+	BS_TRUE("victoire", B.Run.GetState().GetOutcome() == EBSMatchOutcome::Victory);
+	BS_EQ("mêmes vagues restantes", B.Waves, A.Waves - WavesA);
+	BS_TRUE("mêmes boss", A.Bosses.Num() == B.Bosses.Num() && A.Bosses.Num() > 0 && A.Bosses[0] == B.Bosses[0]);
+	BS_TRUE("mêmes ennemis, mêmes points, mêmes événements", A.Trace == B.Trace);
+	BS_EQ("mêmes objets", Pb->Picked.Num(), Pa->Picked.Num());
+	BS_FALSE("partie finie : plus de suspension", B.Run.CanSuspend());
 	BS_PASS;
 }

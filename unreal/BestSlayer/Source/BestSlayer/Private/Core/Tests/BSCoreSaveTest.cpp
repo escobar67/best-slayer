@@ -1144,6 +1144,7 @@ BS_TEST(FBSCoreRunSave, "BestSlayer.Core.Suspension.PartieEntiere")
 	Run.Waves.Streak.NormalStreak = 3;
 	Run.Waves.Streak.bLastSpecial = true;
 	Run.Waves.AnchorCursor = 5;
+	Run.Waves.NextGroup = 41;
 	Run.Waves.PreviousGates = {1, 3};
 	Run.Waves.NextGates = {0, 2};
 	Run.Ticks = 18123;
@@ -1164,6 +1165,23 @@ BS_TEST(FBSCoreRunSave, "BestSlayer.Core.Suspension.PartieEntiere")
 	Run.Player.SkillCooldown = 2.75;
 	Run.Player.BreathKillsLeft = 12;
 	Run.Player.GuardArmor = 15.0;
+	Run.Player.PityMisses = 3;
+	Run.FinalBoss = "grand_recycleur";
+	Run.DamageTaken = 712;
+	Run.LootRng = Run.Rng;
+	Run.LootRng.Streams[1].Key = TEXT("drops:1");
+	FBSRunOfferSave Card;
+	Card.Level = 9;
+	Run.Offers.Add(Card);
+	Card.Level = 0;
+	Card.MinRarity = TEXT("rare");
+	Run.Offers.Add(Card);
+	Run.Habits.Clock = 301.5;
+	FBSBossMemorySave::FSeat Seat;
+	Seat.Slot = 1;
+	Seat.Counts = {0.0, 4.25, 0.0, 0.0, 1.0};
+	Seat.Announced = {1};
+	Run.Habits.Seats.Add(Seat);
 	FBSItemDef Item;
 	Item.Id = TEXT("unique:1:1");
 	Item.Name = TEXT("Éclat");
@@ -1199,10 +1217,16 @@ BS_TEST(FBSCoreRunSave, "BestSlayer.Core.Suspension.PartieEntiere")
 	BS_NEAR("PV", Back.Player.Health, 83.25, 0.0);
 	BS_NEAR("stat d'objet", Back.Player.Items[0].Stats[0].Value, 0.1, 0.0);
 	BS_EQ("portes", Back.Waves.NextGates[1], 2);
+	BS_EQ("prochain groupe", Back.Waves.NextGroup, 41);
 	BS_EQ("horloge", Back.Ticks, static_cast<int64>(18123));
+	BS_TRUE("offres en attente", Back.Offers.Num() == 2 && Back.Offers[0].Level == 9 && Back.Offers[1].MinRarity == TEXT("rare"));
+	BS_NEAR("esquives retenues", Back.Habits.Seats[0].Counts[1], 4.25, 0.0);
 	FBSSaveValue Holed = BSRunSave::Encode(Run);
 	Holed.Remove("rng");
 	BS_FALSE("sans hasard : refusée", BSRunSave::Decode(Holed, Back));
+	Holed = BSRunSave::Encode(Run);
+	Holed.Remove("loot_rng");
+	BS_FALSE("sans le hasard du butin : refusée", BSRunSave::Decode(Holed, Back));
 	BS_FALSE("rien", BSRunSave::Decode(FBSSaveValue(), Back));
 	BS_PASS;
 }
