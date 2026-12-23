@@ -36,6 +36,13 @@
   Preuve : `production/qa/evidence/unreal-demain9-aaa-2026-12-22/tour3-touche-boss-echo.png` (aperçu hors moteur).
   Attend le PC : étoile sur les vrais maillages de boss, halo réel, critique assez distinct.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 17`.
+- 2026-12-23 (Claude, fil « Porter les élites et vagues complètes vers Unreal ») : **les sept types d'ennemis existent sous Unreal**
+  (écarts E03, E04, E05, E06, E13, E14, E20 du contrôle AAA). Fissureur, Soigneur et Volant, plus leurs Élites, règles comparées au
+  jeu Godot ; cône du Tank égal à la zone touchée ; choc au mur (1 s, Élite 0,5 s ; événement `BSEnemyCues::OnCue`, effet à dessiner) ;
+  résistances par type ; contournement des obstacles bas ; retrait en 2 s hors de l'arène.
+  Soigneur et Volant sculptés par script : `unreal/tools/export_enemy_shapes_glb.gd` (`prepare-models.ps1` les exporte).
+  Le Volant au sol et la dépouille qui tombe passent par `UBSEnemyBody`, après `UBSModelPresenter` (ajout : `HoldClips`).
+  Preuves en rendu logiciel : `production/qa/evidence/unreal-ennemis-2026-12-23/`. Jamais compilé avec MSVC ni vu en jeu.
 - 2026-12-23 (Claude, fil « Porter Demain-9 vers Unreal ») : **percée et Élan de Demain-9, second tour AAA (H28 à H32)** : la lance
   part de côté et finit au bout du pied, dans l'axe du coup ; l'étoile éclate sur la cible au contact (`OnDemain9HitBP`), rien
   si le coup rate ; deux lances de bord au rayon frappé, lu dans le kit ; l'écho de l'Élan rejoue la même lance, plus pâle ;

@@ -19,12 +19,16 @@ for k, v in d.items():
 for k, v in d.get("ai", {}).items():
     if num(v) and not k.startswith("_"):
         root[k] = float(v)
+    elif isinstance(v, dict) and not k.startswith("_"):   # réglages groupés : « wall_slam.stun_s »
+        root.update({f"{k}.{q}": float(x) for q, x in v.items() if num(x)})
 for t, fiche in d["types"].items():
     for k, v in fiche.items():
         if k.startswith("_"):
             continue
         if num(v):
             types[f"{t}.{k}"] = float(v)
+        elif isinstance(v, dict) and k in ("resist", "look"):   # « petard.resist.feu »
+            types.update({f"{t}.{k}.{q}": float(x) for q, x in v.items() if num(x)})
         elif isinstance(v, list):
             for i, x in enumerate(v):
                 if num(x):
