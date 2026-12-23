@@ -261,8 +261,8 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-05. Pas de pause, de gel ni de ralenti** tant qu'un invité est là. L'hôte resté seul retrouve la pause.
 - **N-06. Règles de coop de Godot pour tout le monde, hôte compris** : relève par un allié ou retour après un délai, défaite quand tous sont à terre. Vagues, événements et boss suivent le nombre de joueurs présents (`arena_waves.json`, `bosses.json > coop`).
 - **N-07. Le nombre de joueurs d'un boss est lu à son apparition.** Un départ en plein combat ne change pas ses PV, comme dans Godot.
-- **N-08. Marchand, forge et interactions : l'hôte seul**, pour l'instant. L'invité le lit à l'écran.
-- **N-09. L'offre d'un boss va à chaque joueur.** Chacun choisit la sienne, sans arrêter les autres.
+- **N-08. Marchand, autel, coffres et portail : chaque joueur**, aux mêmes règles. L'hôte vérifie portée, prix et bourse. Seule la **forge en partie** reste à l'hôte tant que la PR 492 n'est pas dans la version commune ; l'invité le lit à l'écran.
+- **N-09. L'offre d'un boss va à chaque joueur.** Chacun choisit la sienne, sans arrêter les autres. Un joueur coupé à cet instant trouve la sienne à son retour.
 - **N-10. Chacun voit ses propres dégâts et son butin**, plus le butin partagé.
 - **N-11. L'hôte qui part ou relance ferme la partie des invités**, avec un message. Leur résumé garde la dernière vague reçue.
 - **N-12. Reconnexion : 60 s**, héros immobile et intouchable. Le secret de reprise (128 bits, aléa du système) n'est jamais écrit au journal.
@@ -270,3 +270,8 @@ Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la co
 - **N-14. Débordement refusé en ligne** tant que son directeur n'est pas dans la version commune.
 - **N-15. Fissures montrées chez l'invité par le même code que chez l'hôte** (`ABSFissureur::OpenFissure`), sans dégâts.
 - **N-16. Cibles du signal d'équipe** : ennemi, puis objet, puis point au sol, comme `team_signal_rules.gd`.
+- **N-17. Bonus de série à toute l'équipe, soin d'élimination à l'auteur du coup.** La série se compte ensemble ; le pacte et le soin sont personnels.
+- **N-18. La pause entre deux vagues attend les choix de cartes de tous**, hôte compris, jusqu'à la limite de `arena_waves.json`. Un joueur coupé ou à terre ne retient personne.
+- **N-19. Achat, coffre, pacte et transformation ne s'affichent que chez leur joueur.** Vagues, événements, Faille et boss s'affichent chez tous. Les autres voient l'aura d'une transformation, sans le bandeau.
+- **N-20. Les boss apprennent des esquives de chaque joueur.** La réplique n'apparaît que chez celui qu'elle vise.
+- **N-21. À la reconnexion, l'hôte renvoie la liste des objets.** Elle fait foi : un choix dont la réponse s'est perdue n'est ni doublé ni oublié.
