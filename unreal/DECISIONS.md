@@ -166,6 +166,8 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **HF-21. Au vestiaire, le nouveau héros fait son arrivée** (celle du début de partie) au lieu d'apparaître d'un coup.
 - **HF-22. Confort : avec « flashs réduits », la forge et le mannequin s'éclairent moins fort** et jamais plus de deux fois et demie par seconde.
 - **HF-23. L'état de la forge suit la partie suspendue** : rangs, mutations, renforts et propositions reviennent, rien n'est repayé ni retiré au sort.
+- **HF-24. Bannières et auvent du hub en drap bleu ardoise** au lieu du rouge : le rouge ne dit plus que le corps à corps, l'onde d'exercice comprise.
+- **HF-25. La forge se referme seule dès qu'elle n'est plus permise** (vague lancée, héros à terre, partie finie). Faire attendre la vague tant qu'un joueur forge, comme Godot, reste à brancher avec la coop.
 - **HF-5. Historique : 20 parties gardées, 5 affichées**, avec « Copier » et « Rejouer » la graine.
 
 ### Sauvegarde, réglages et touches

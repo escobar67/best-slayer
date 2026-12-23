@@ -55,11 +55,11 @@ namespace BSMenuHubActorDetail
 			{TEXT("Fonderie/MI_Fonderie_Pierre"), FColor(150, 152, 156), 0.f},    // Pale
 			{TEXT("Fonderie/MI_Fonderie_Pierre"), FColor(104, 108, 116), 0.f},    // Mid
 			{TEXT("Fonderie/MI_Fonderie_PierreSombre"), FColor(58, 62, 70), 0.f}, // Dark
-			{TEXT("Hub/MI_Hub_Drap"), FColor(76, 32, 35), 0.f},                   // Cloth
+			{TEXT("Hub/MI_Hub_Drap"), FColor(50, 58, 72), 0.f},                   // Cloth
 			{TEXT("Fonderie/MI_Fonderie_Acier"), FColor(48, 50, 54), 0.f},        // Iron
 			{TEXT("Hub/MI_Hub_Bronze"), FColor(128, 98, 62), 0.f},                // Bronze
-			{TEXT("Hub/MI_Hub_Bois"), FColor(74, 54, 40), 0.f},                   // Wood
-			{TEXT("Hub/MI_Hub_Paille"), FColor(168, 140, 92), 0.f},               // Straw
+			{TEXT("Hub/MI_Hub_Bois"), FColor(66, 56, 48), 0.f},                   // Wood
+			{TEXT("Hub/MI_Hub_Paille"), FColor(148, 134, 104), 0.f},               // Straw
 			{TEXT("Hub/MI_Hub_Ardoise"), FColor(38, 46, 60), 0.f},                // Slate
 			{nullptr, FColor(255, 118, 18), 0.24f},                                 // Flame
 			{nullptr, FColor(126, 206, 220), 1.4f},                               // Cold

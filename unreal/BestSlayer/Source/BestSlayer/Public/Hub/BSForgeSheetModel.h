@@ -22,6 +22,8 @@ struct BESTSLAYER_API FBSForgeShown
 	FString Unit;
 	/** Faux pour un multiplicateur « ×1,25 » : un écart « +0,25 » n'y dirait rien. */
 	bool bHasDelta = false;
+	/** Multiplicateur : l'écart se lit en part du gain. */
+	bool bMult = false;
 };
 
 /** Effet d'un achat sur une stat. */

@@ -13,7 +13,8 @@ public:
 	static constexpr float RangeM = 4.f;
 	static constexpr float FirstS = 1.8f;
 	static constexpr float WindupS = 0.85f;
-	static constexpr float PeriodS = 2.6f;
+	/** Repos après chaque onde (hub.gd > _practice_next), puis l'élan recommence. */
+	static constexpr float RestS = 2.6f;
 	static constexpr float Damage = 8.f;
 
 	enum class EBeat : uint8 { None, Windup, Blocked, Missed };

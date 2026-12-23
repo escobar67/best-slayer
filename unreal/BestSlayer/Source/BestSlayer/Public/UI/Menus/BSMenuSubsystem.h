@@ -65,6 +65,8 @@ public:
 	bool OpenGuest(const TSharedPtr<FBSMenuScreen>& Screen, TFunction<void(const FBSMenuEvent&)> Handler);
 	/** Cet écran est encore ouvert (au-dessus ou sous un autre). */
 	bool HasScreen(const FBSMenuScreen* Screen) const;
+	/** Referme l'écran d'un autre système, même sous une pause ou un avis. */
+	void CloseGuest() { Remove(EBSMenuScreenKind::Guest); }
 	/** Lit une image d'écran à l'avance (chemin relatif à assets/ui) : l'écran s'ouvre sans à-coup. */
 	void Preload(const FString& Image);
 	void RunCommand(const FString& Name);

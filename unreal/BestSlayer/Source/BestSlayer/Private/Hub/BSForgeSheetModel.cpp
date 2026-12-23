@@ -120,6 +120,7 @@ FBSForgeShown BSForgeSheetModel::Show(const FString& Format, double Value)
 	{
 		Out.Number = RoundTo(Value, 2);
 		Out.Text = FString(TEXT("×")) + Digits(Value, 2);
+		Out.bMult = true;
 		return Out;
 	}
 	Out.bHasDelta = true;
@@ -156,6 +157,12 @@ FBSForgeShown BSForgeSheetModel::Show(const FString& Format, double Value)
 FString BSForgeSheetModel::Delta(const FBSForgeShown& Before, const FBSForgeShown& After)
 {
 	using namespace BSForgeSheetModelDetail;
+	if (Before.bMult && After.bMult && Before.Number > 0.0)
+	{
+		// ×1,2 → ×1,5 : le joueur gagne 25 %, ce que ni l'un ni l'autre nombre ne dit
+		const double Share = RoundTo((After.Number / Before.Number - 1.0) * 100.0, 0);
+		return std::fabs(Share) < 0.5 ? FString() : (Share > 0.0 ? FString(TEXT("+")) : FString()) + Digits(Share, 0) + Nbsp() + TEXT("%");
+	}
 	const double Gap = RoundTo(After.Number - Before.Number, 2);
 	if (!Before.bHasDelta || !After.bHasDelta || !(Before.Unit == After.Unit) || std::fabs(Gap) < 0.005)
 	{

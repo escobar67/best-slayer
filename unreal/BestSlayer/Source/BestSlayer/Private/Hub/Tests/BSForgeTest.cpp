@@ -54,7 +54,8 @@ BS_TEST(FBSForgeSheetNumbersTest, "BestSlayer.Forge.Nombres")
 	const FBSForgeShown A = BSForgeSheetModel::Show(TEXT("mult"), 1.0);
 	const FBSForgeShown B = BSForgeSheetModel::Show(TEXT("mult"), 1.25);
 	BS_SAME("multiplicateur", B.Text, FString(TEXT("×1,25")));
-	BS_TRUE("pas d'écart entre multiplicateurs", BSForgeSheetModel::Delta(A, B).IsEmpty());
+	BS_SAME("écart entre multiplicateurs, en part du gain", BSForgeSheetModel::Delta(A, B), FString(TEXT("+25\u00A0%")));
+	BS_TRUE("sans gain, pas d'écart", BSForgeSheetModel::Delta(B, B).IsEmpty());
 	BS_PASS;
 }
 
@@ -581,7 +582,7 @@ BS_TEST(FBSHubPracticeTest, "BestSlayer.Hub.OndeEntrainement")
 	}
 	BS_NEAR("première onde", FirstWindup, FBSHubPractice::FirstS, 0.03f);
 	BS_NEAR("élan", FirstHit - FirstWindup, FBSHubPractice::WindupS, 0.03f);
-	BS_NEAR("rythme", SecondHit - FirstHit, FBSHubPractice::PeriodS, 0.05f);
+	BS_NEAR("rythme", SecondHit - FirstHit, FBSHubPractice::RestS + FBSHubPractice::WindupS, 0.05f);
 	BS_TRUE("sans garde, l'onde passe sans blesser", Missed >= 1);
 	P.Tick(Dt, false, false);
 	BS_NEAR("loin : l'élan retombe", P.Windup(), 0.f, 1e-6f);

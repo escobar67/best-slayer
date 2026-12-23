@@ -762,10 +762,6 @@ void UBSMenuSubsystem::Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScre
 {
 	if (Stack.Num() == 0)
 	{
-		if (const ABSMatchPlayerController* PC = Cast<ABSMatchPlayerController>(Player()))
-		{
-			Screen->Env.bPad = PC->IsOnGamepad();
-		}
 		TakeInput();
 		Screen->Env.bPad = FBSHeroKeyWatch::IsOnPad(); // premier écran : le dernier appareil touché en jeu
 	}
@@ -1356,20 +1352,14 @@ void UBSMenuSubsystem::HandlePractice(FBSHubPractice::EBeat Beat)
 	{
 		return;
 	}
-	if (Beat == FBSHubPractice::EBeat::None)
+	if (Beat == FBSHubPractice::EBeat::None || Beat == FBSHubPractice::EBeat::Missed)
 	{
-		Overlay->EndCue(); // élan abandonné : plus rien à parer
+		Overlay->EndCue(); // élan abandonné ou onde encaissée : plus rien à parer, et aucun reproche (hub.gd)
 		return;
 	}
 	const bool bWindup = Beat == FBSHubPractice::EBeat::Windup;
 	const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get();
 	const FString Skill = Mine != nullptr ? Mine->KeyLabel(TEXT("skill"), Overlay->Env.bPad) : FString(Overlay->Env.bPad ? TEXT("LT") : TEXT("Clic droit"));
-	if (Beat == FBSHubPractice::EBeat::Missed)
-	{
-		Overlay->ShowCue(FString(TEXT("ONDE MANQUÉE  ·  [")) + Skill + FString(TEXT("] avant qu’elle parte")), BSMenuTint::Dim, 1.1f);
-		PlaySound(EBSMenuSound::Refuse);
-		return;
-	}
 	const FString Text = Catalog.T(bWindup ? TEXT("hub.onde_d_entrainement_pour") : TEXT("hub.onde_bloquee_pour_relancer")).Replace(TEXT("%s"), *Skill);
 	Overlay->ShowCue(Text, bWindup ? BSMenuTint::SteelLight : BSMenuTint::Gold, bWindup ? FBSHubPractice::WindupS : 1.1f);
 	PlaySound(bWindup ? EBSMenuSound::Mode : EBSMenuSound::Accept);

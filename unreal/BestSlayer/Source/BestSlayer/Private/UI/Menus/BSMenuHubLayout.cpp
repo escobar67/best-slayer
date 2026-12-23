@@ -670,7 +670,7 @@ namespace BSMenuHubLayoutDetail
 			const float Radii[] = {0.55f, 0.42f, 0.3f, 0.14f};
 			for (int32 I = 0; I < 4; ++I)
 			{
-				K.Disc(W, P + FVector(-0.05f, 1.15f, 0), Radii[I], 0.12f + 0.01f * static_cast<float>(I), 16, I % 2 == 0 ? EMat::Straw : EMat::Cloth, 0.f, Pi * 0.5f - 0.18f);
+				K.Disc(W, P + FVector(-0.05f, 1.15f, 0), Radii[I], 0.12f + 0.01f * static_cast<float>(I), 16, I % 2 == 0 ? EMat::Straw : EMat::Iron, 0.f, Pi * 0.5f - 0.18f);
 			}
 		}
 		// Râtelier d'armes

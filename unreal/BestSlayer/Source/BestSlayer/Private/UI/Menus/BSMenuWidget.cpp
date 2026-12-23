@@ -192,6 +192,8 @@ void UBSMenuWidget::NativeOnInitialized()
 
 void UBSMenuWidget::SetScreen(const TSharedPtr<FBSMenuScreen>& InScreen)
 {
+	// Une touche relâchée après la fermeture part au jeu : ne pas la croire encore tenue à la prochaine station
+	if (!Screen.IsValid() || !InScreen.IsValid()) { HeldKey = FKey(); }
 	Screen = InScreen;
 	Stick = FBSMenuStickRepeat();
 	SetVisibility(Screen.IsValid() ? ESlateVisibility::Visible : ESlateVisibility::HitTestInvisible);

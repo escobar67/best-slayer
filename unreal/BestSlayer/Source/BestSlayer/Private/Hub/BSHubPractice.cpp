@@ -21,6 +21,6 @@ FBSHubPractice::EBeat FBSHubPractice::Tick(float Dt, bool bNear, bool bGuarding)
 		return EBeat::Windup;
 	}
 	bWinding = false;
-	Left = PeriodS - WindupS;
+	Left = RestS;
 	return bGuarding ? EBeat::Blocked : EBeat::Missed;
 }

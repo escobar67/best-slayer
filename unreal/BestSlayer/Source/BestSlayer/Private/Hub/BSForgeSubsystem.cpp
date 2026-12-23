@@ -497,7 +497,12 @@ void UBSForgeSubsystem::Tick(float DeltaTime)
 	{
 		return;
 	}
-	const UBSMenuSubsystem* Menus = World->GetSubsystem<UBSMenuSubsystem>();
+	UBSMenuSubsystem* Menus = World->GetSubsystem<UBSMenuSubsystem>();
+	if (Screen.IsValid() && Menus != nullptr && !Access().IsOpen())
+	{
+		// En ligne rien ne s'arrête : la vague part, le héros tombe ou la partie finit, et le jeu rend la main aussitôt (forge_shop.gd)
+		Menus->CloseGuest();
+	}
 	if (Screen.IsValid() && (Menus == nullptr || !Menus->HasScreen(Screen.Get())))
 	{
 		Close();

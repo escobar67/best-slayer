@@ -240,7 +240,7 @@ void FBSForgeScreen::Answer(const FString& Text, bool bOk)
 		return;
 	}
 	StrikeAt = Time;
-	if (JustUnlocked()) { Status = T(TEXT("forge.mutations_open")); }
+	if (JustUnlocked()) { Status = FString(TEXT("Forgé. Les mutations sont ouvertes : un bonus permanent, payé en or et en os")); }
 	const FBSForgeSheetRow* Row = SelectedRow();
 	StruckAction = Row != nullptr ? Row->Action : FString();
 	StruckRank = Row != nullptr ? Row->Rank : 0;
@@ -541,21 +541,24 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 		else if (Row.bBarred) { Effect = Row.Refusal; }
 		else if (Row.Line.bValid) { Effect = Row.bDone ? Row.Line.Before : Row.Line.Before + TEXT("  →  ") + Row.Line.After; }
 		else if (!Row.Refusal.IsEmpty()) { Effect = Row.Refusal; }
-		C.TextFit(X, R.Y + 80.f, Row.Kind == EBSForgeRowKind::Track ? Room : R.W - 150.f, Effect, Body(22.f, InkDim));
-
 		const FBSMenuTextStyle Tag = Label(20.f, GoldLight).Aligned(EBSMenuAlign::Right);
+		float EffectRight = R.Right() - 32.f;
 		if (Row.Kind == EBSForgeRowKind::Track)
 		{
 			DrawNotches(C, R.Right() - 32.f - NW, R.Y + 34.f, {NotchW, 8.f}, Row.Rank, Row.Max, Hot > 0.f ? StruckRank - 1 : -1, Hot);
-			C.Text(R.Right() - 28.f, R.Y + 73.f, Row.bDone ? BSMenuFormat::Upper(T(TEXT("forge.mastered"))) : FString::FromInt(Row.Rank) + TEXT(" / ") + FString::FromInt(Row.Max),
+			C.Text(R.Right() - 28.f, R.Y + 80.f, Row.bDone ? BSMenuFormat::Upper(T(TEXT("forge.mastered"))) : FString::FromInt(Row.Rank) + TEXT(" / ") + FString::FromInt(Row.Max),
 				Tag.Tint(Row.bDone ? GoldLight : InkDim));
-			if (!Row.bDone && !Row.bBarred) { PaintPrice(C, R.Right() - 28.f - C.TextWidth(TEXT("0 / 0"), Tag) - 16.f, R.Y + 73.f, Row); }
+			EffectRight = R.Right() - 28.f - C.TextWidth(Row.bDone ? BSMenuFormat::Upper(T(TEXT("forge.mastered"))) : FString(TEXT("0 / 0")), Tag) - 16.f;
+			if (!Row.bDone && !Row.bBarred) { EffectRight -= PaintPrice(C, EffectRight, R.Y + 80.f, Row); }
 		}
-		else if (!Row.bDone && !bLocked && !Row.bBarred) { PaintPrice(C, R.Right() - 32.f, R.Y + 60.f, Row); }
+		else if (!Row.bDone && !bLocked && !Row.bBarred) { EffectRight -= PaintPrice(C, EffectRight, R.Y + 60.f, Row); }
 		else if (Row.bDone)
 		{
 			C.Text(R.Right() - 28.f, R.Y + 60.f, BSMenuFormat::Upper(T(Row.Kind == EBSForgeRowKind::Mutation ? TEXT("forge.mutation_on") : TEXT("forge.sheet.enchanted"))), Tag);
+			EffectRight -= 110.f;
 		}
+		// L'effet s'arrête au prix, à toute largeur d'écran
+		C.TextFit(X, R.Y + 80.f, EffectRight - 12.f - X, Effect, Body(22.f, InkDim));
 	}
 	if (bItems)
 	{

@@ -265,7 +265,11 @@ bool FBSForgeSession::CanAffordSomething(const FBSForgeAccess& Access, const FBS
 	if (!Mirror.CanAfford(Forge.GetConfig().Enchants.Cost)) { return false; }
 	for (const FBSForgeSheetItem& Item : Sheet.Items)
 	{
-		if (!Item.bEnchanted) { return true; }
+		if (Item.bEnchanted) { continue; }
+		// Propositions pas encore tirées : l'une d'elles au moins peut servir. Tirées : il en faut une qui change quelque chose
+		bool bUseful = Item.Rows.IsEmpty();
+		for (const FBSForgeSheetRow& Row : Item.Rows) { bUseful = bUseful || Row.CanBuy(); }
+		if (bUseful) { return true; }
 	}
 	return false;
 }
