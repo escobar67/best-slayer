@@ -11,6 +11,8 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 12** : Fonderie (PR 529), modèles (PR 530, puis abed6dbd) et
+  PvP (PR 497) tenus, fusion conseillée ; effets (PR 531) de 5,5 à 6,5, V61 (feu de la Fonte devenu rouge) à corriger avant fusion.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 11** : autel 7, coffre 6,5, Marchand 6 (PR 530) ; forge 7,
   enchantement 6,5, hub 6 (PR 492) ; Fonderie : décor 7, lumière et lisibilité 6 (PR 529, R36 et R37 avant fusion) ; PvP 6 à 7 (PR 497, H60 avant
   fusion) ; coop reprise 6,5 à 7 (PR 532, fusion conseillée). Rien vu en jeu.
