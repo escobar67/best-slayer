@@ -4,6 +4,7 @@
 // Types complets exigés par le code généré (paramètres d'UFUNCTION)
 #include "Combat/BSHeroCombatComponent.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Hub/BSHubComboCue.h"
 #include "Hub/BSHubMoves.h"
 #include "Hub/BSHubPractice.h"
 #include "UI/Menus/BSMenuEnd.h"
@@ -136,6 +137,9 @@ private:
 	FBSMenuDummyMeter Meter;
 	/** Enchaînements du Fantassin pour l'atelier. */
 	FBSHubMoves Moves;
+	/** Repères d'enchaînement du héros porté. */
+	UPROPERTY(Transient) TObjectPtr<UBSHubComboCue> ComboCue;
+	void HandleComboCue(const FString& Kind);
 	/** Au hub, l'ultime se recharge dès qu'il part ; SetCharge borne la valeur au plafond du héros. */
 	static constexpr float UltFull = 1000000.f;
 	class FBSUltimateGauge* Ultimate() const;

@@ -131,6 +131,8 @@ public:
 	float Time = 0.f;
 	/** Consigne brève au centre bas (« ONDE D'ENTRAÎNEMENT · [clic droit]… »). */
 	void ShowCue(const FString& Text, const FBSMenuColor& Tint, float Seconds);
+	/** La consigne s'efface tout de suite. */
+	void EndCue() { CueS = FMath::Min(CueS, Time - CueAt); }
 	void Paint(IBSMenuCanvas& C) const;
 
 private:

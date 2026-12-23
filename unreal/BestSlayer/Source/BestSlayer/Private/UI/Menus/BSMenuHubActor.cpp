@@ -59,9 +59,10 @@ namespace BSMenuHubActorDetail
 			{TEXT("Hub/MI_Hub_Bois"), FColor(74, 54, 40), 0.f},                   // Wood
 			{TEXT("Hub/MI_Hub_Paille"), FColor(168, 140, 92), 0.f},               // Straw
 			{TEXT("Hub/MI_Hub_Ardoise"), FColor(38, 46, 60), 0.f},                // Slate
-			{nullptr, FColor(255, 170, 84), 2.2f},                                // Flame
+			{nullptr, FColor(255, 118, 36), 1.2f},                                // Flame
 			{nullptr, FColor(126, 206, 220), 1.4f},                               // Cold
-			{nullptr, FColor(44, 54, 70), 0.f}};                                  // Far
+			{nullptr, FColor(44, 54, 70), 0.f},                                   // Far
+			{nullptr, FColor(255, 200, 112), 1.8f}};                              // Core
 		static_assert(UE_ARRAY_COUNT(Looks) == static_cast<int32>(EBSMenuHubMat::Count), "Une apparence par matière du hub");
 		return Looks[static_cast<int32>(Mat)];
 	}
@@ -131,6 +132,7 @@ int32 ABSMenuHubDummy::ReceiveHeroHit(const FBSHitPacket& Packet)
 {
 	const int32 Damage = FMath::RoundToInt(Packet.BaseDamage * Packet.DamageStat * (Packet.bCrit ? Packet.CritDamage : 1.f));
 	SwingAge = 0.f;
+	Lean = 0.f;
 	Swing = FMath::Clamp(4.f + static_cast<float>(Damage) * 0.12f, 4.f, 14.f);
 	// Penche dans la direction du coup : axe de rotation perpendiculaire, à plat
 	const FVector Push = FVector(Packet.Direction.X, Packet.Direction.Y, 0.0).GetSafeNormal();
@@ -182,6 +184,7 @@ void ABSMenuHubDummy::TickPractice(float DeltaSeconds)
 	if (bWasWinding && Practice.Windup() <= 0.f && Beat == FBSHubPractice::EBeat::None)
 	{
 		ABSVfxWorld::ZoneEnd(this); // le héros s'est éloigné : l'annonce s'éteint avec l'élan
+		OnPractice.Broadcast(FBSHubPractice::EBeat::None); // et la consigne aussi
 	}
 	if (Beat == FBSHubPractice::EBeat::None)
 	{
@@ -213,6 +216,7 @@ void ABSMenuHubDummy::TickPractice(float DeltaSeconds)
 		SwingAxis = FVector::CrossProduct(FVector::UpVector, ToHero);
 		Swing = 13.f;
 		SwingAge = 0.f;
+		Lean = 0.f;
 	}
 	if (Beat == FBSHubPractice::EBeat::Blocked)
 	{
@@ -241,8 +245,16 @@ void ABSMenuHubDummy::Tick(float DeltaSeconds)
 		const APawn* Hero = GetWorld()->GetFirstPlayerController() != nullptr ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
 		const FVector Away = Hero != nullptr ? (GetActorLocation() - Hero->GetActorLocation()).GetSafeNormal2D() : FVector::ForwardVector;
 		const float W = Practice.Windup();
-		const float Lean = 15.f * W * W * (3.f - 2.f * W) + 0.7f * W * FMath::Sin(W * 60.f);
-		Body->SetWorldRotation(FQuat(FVector::CrossProduct(FVector::UpVector, Away), FMath::DegreesToRadians(Lean)) * GetActorQuat());
+		Lean = 15.f * W * W * (3.f - 2.f * W) + 0.7f * W * FMath::Sin(W * 60.f);
+		LeanAxis = FVector::CrossProduct(FVector::UpVector, Away);
+		Body->SetWorldRotation(FQuat(LeanAxis, FMath::DegreesToRadians(Lean)) * GetActorQuat());
+		return;
+	}
+	if (Lean > 0.f && SwingAge > 1.2f)
+	{
+		// Élan abandonné ou héros parti : il se redresse, sans rester penché
+		Lean = Lean > 0.1f ? Lean * FMath::Exp(-8.f * DeltaSeconds) : 0.f;
+		Body->SetWorldRotation(FQuat(LeanAxis, FMath::DegreesToRadians(Lean)) * GetActorQuat());
 		return;
 	}
 	if (SwingAge > 1.2f)
@@ -267,6 +279,10 @@ ABSMenuHubActor::ABSMenuHubActor()
 	Veil->SetupAttachment(Decor);
 	Veil->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Veil->SetCastShadow(false);
+	Fires = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Feux"));
+	Fires->SetupAttachment(Decor);
+	Fires->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Fires->SetCastShadow(false);
 }
 
 namespace BSMenuHubActorDetail
@@ -307,9 +323,10 @@ namespace BSMenuHubActorDetail
 	}
 }
 
-void ABSMenuHubActor::BuildMesh(UProceduralMeshComponent* Mesh, const TArray<FBSMenuHubFace>& Faces)
+namespace BSMenuHubActorDetail
 {
-	TArray<FBSArenaMeshBuilder> Builders;
+static void Gather(const TArray<FBSMenuHubFace>& Faces, TArray<FBSArenaMeshBuilder>& Builders)
+{
 	Builders.SetNum(static_cast<int32>(EBSMenuHubMat::Count));
 	for (const FBSMenuHubFace& F : Faces)
 	{
@@ -327,8 +344,15 @@ void ABSMenuHubActor::BuildMesh(UProceduralMeshComponent* Mesh, const TArray<FBS
 		{
 			B.AddQuad(PA, BSArenaSpace::ToUnreal(F.D), PC, PB);
 		}
-		BSMenuHubActorDetail::OrientUV(B, First, F.Mat);
+		OrientUV(B, First, F.Mat);
 	}
+}
+}
+
+void ABSMenuHubActor::BuildMesh(UProceduralMeshComponent* Mesh, const TArray<FBSMenuHubFace>& Faces)
+{
+	TArray<FBSArenaMeshBuilder> Builders;
+	BSMenuHubActorDetail::Gather(Faces, Builders);
 	for (int32 I = 0; I < Builders.Num(); ++I)
 	{
 		if (!Builders[I].IsEmpty())
@@ -360,6 +384,10 @@ void ABSMenuHubActor::BeginPlay()
 		}
 		Disc.Commit(Veil, 0, VeilGlow);
 	}
+	Hearths = Plan.Fires;
+	TArray<FBSMenuHubFace> Burning;
+	BSMenuHubLayout::BuildFires(Hearths, 0.f, Burning);
+	BuildMesh(Fires, Burning);
 	auto AddBlock = [this](const FVector& Center, const FVector& Size, bool bWall)
 	{
 		UBoxComponent* Box = NewObject<UBoxComponent>(this);
@@ -410,10 +438,27 @@ void ABSMenuHubActor::BeginPlay()
 		FTransform(PointToWorld(BSMenuHub::DummyX, 0.95f, BSMenuHub::DummyZ)), Params);
 }
 
+void ABSMenuHubActor::TickFires()
+{
+	TArray<FBSMenuHubFace> Burning;
+	BSMenuHubLayout::BuildFires(Hearths, Clock, Burning);
+	TArray<FBSArenaMeshBuilder> Builders;
+	BSMenuHubActorDetail::Gather(Burning, Builders);
+	for (int32 I = 0; I < Builders.Num(); ++I)
+	{
+		// Même nombre de sommets à chaque image (vérifié dans les tests) : seules les positions changent
+		if (!Builders[I].IsEmpty())
+		{
+			Fires->UpdateMeshSection(I, Builders[I].Vertices, Builders[I].Normals, Builders[I].UV0, TArray<FColor>(), Builders[I].Tangents);
+		}
+	}
+}
+
 void ABSMenuHubActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Clock += DeltaSeconds;
+	TickFires();
 	if (VeilGlow != nullptr)
 	{
 		VeilGlow->SetScalarParameterValue(TEXT("Intensity"), 0.5f + 0.1f * FMath::Sin(Clock * 0.9f));

@@ -7,7 +7,7 @@
 
 #include "CoreMinimal.h"
 
-enum class EBSMenuHubMat : uint8 { Floor, Pale, Mid, Dark, Cloth, Iron, Bronze, Wood, Straw, Slate, Flame, Cold, Far, Count };
+enum class EBSMenuHubMat : uint8 { Floor, Pale, Mid, Dark, Cloth, Iron, Bronze, Wood, Straw, Slate, Flame, Cold, Far, Core, Count };
 
 struct FBSMenuHubFace
 {
@@ -33,6 +33,14 @@ struct FBSMenuHubLight
 	bool bFlicker = false;
 };
 
+/** Feu vivant : pied des flammes, rayon du foyer, hauteur de la plus haute langue (m). */
+struct FBSMenuHubFire
+{
+	FVector At = FVector(0, 0, 0);
+	float R = 0.3f;
+	float H = 0.6f;
+};
+
 struct FBSMenuHubBlock
 {
 	FVector Center = FVector(0, 0, 0);
@@ -46,6 +54,7 @@ struct FBSMenuHubDecor
 	TArray<FBSMenuHubFace> Faces;
 	TArray<FBSMenuHubLight> Lights;
 	TArray<FBSMenuHubBlock> Blocks;
+	TArray<FBSMenuHubFire> Fires;
 	/** Centre et rayon du voile du portail. */
 	FVector PortalCenter = FVector(0, 0, 0);
 	float PortalRadius = 0.f;
@@ -57,6 +66,8 @@ namespace BSMenuHubLayout
 	inline constexpr float HalfX = 15.f;
 	inline constexpr float HalfZ = 10.f;
 	BESTSLAYER_API FBSMenuHubDecor Build();
+	/** Langues de feu et braises à l'instant Clock (s) : toujours le même nombre de faces, dans le même ordre. */
+	BESTSLAYER_API void BuildFires(const TArray<FBSMenuHubFire>& Fires, float Clock, TArray<FBSMenuHubFace>& Faces);
 	/** Mannequin d'entraînement, pied à l'origine, face au sud (+z) ; la cible est à part pour l'éclat au coup. */
 	BESTSLAYER_API void BuildDummy(TArray<FBSMenuHubFace>& Body, TArray<FBSMenuHubFace>& Target);
 }

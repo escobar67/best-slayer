@@ -16,7 +16,7 @@ from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
-NAMES = ["Floor", "Pale", "Mid", "Dark", "Cloth", "Iron", "Bronze", "Wood", "Straw", "Slate", "Flame", "Cold", "Far"]
+NAMES = ["Floor", "Pale", "Mid", "Dark", "Cloth", "Iron", "Bronze", "Wood", "Straw", "Slate", "Flame", "Cold", "Far", "Core"]
 HUB = {"Cloth": "MI_Hub_Drap", "Bronze": "MI_Hub_Bronze", "Wood": "MI_Hub_Bois", "Straw": "MI_Hub_Paille", "Slate": "MI_Hub_Ardoise"}
 PBR = "assets/textures/pbr/"
 # Matières de la Fonderie, telles que build_fonderie.py les règle (valeurs lues dans arena_fonderie.json, arrondies)
@@ -53,11 +53,13 @@ def material(name, spec):
     n, link = mat.node_tree.nodes, mat.node_tree.links.new
     bsdf = n["Principled BSDF"]
     if spec is None:
-        color = {"Flame": (1.0, 0.4, 0.09), "Cold": (0.21, 0.62, 0.71), "Far": linear("#2c3646")}[name]
+        color = {"Flame": (1.0, 0.2, 0.015), "Core": (1.0, 0.5, 0.12), "Cold": (0.21, 0.62, 0.71), "Far": linear("#2c3646")}[name]
         bsdf.inputs["Base Color"].default_value = (*color, 1)
         if name != "Far":
             bsdf.inputs["Emission Color"].default_value = (*color, 1)
-            bsdf.inputs["Emission Strength"].default_value = 6.0 if name == "Flame" else 1.4
+            bsdf.inputs["Emission Strength"].default_value = {"Flame": 1.1, "Core": 2.6}.get(name, 1.4)
+        if name == "Flame":  # M_Orb est additive : le cœur se lit au travers
+            bsdf.inputs["Alpha"].default_value = 0.55
         return mat
     folder = os.path.join(REPO, spec["dossier"])
     uv = n.new("ShaderNodeUVMap")
@@ -170,7 +172,7 @@ def main():
     if len(sys.argv) > 4:
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=sys.argv[4])
-        place = {"depart": (0.0, 0.0, 6.0), "mannequin": (-8.0, 0.0, -3.7)}.get(view, (0.0, 0.0, 6.0))
+        place = {"depart": (0.0, 0.0, 6.0), "mannequin": (-7.3, 0.0, -4.3)}.get(view, (0.0, 0.0, 6.0))
         for o in set(bpy.data.objects) - before:
             if o.parent is None:
                 o.matrix_world = Matrix.Translation(to_blender(place)) @ Matrix.Rotation(math.pi, 4, "Z") @ o.matrix_world

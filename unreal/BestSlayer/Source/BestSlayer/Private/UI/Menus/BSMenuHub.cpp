@@ -556,7 +556,7 @@ void FBSMenuGuide::Rebuild()
 	const FBSMenuRect R = BSMenuHubDetail::Shell(Width);
 	FBSMenuItem Go;
 	Go.Id = TEXT("workshop");
-	Go.Label = FString(bTraining ? TEXT("Arrêter l'entraînement") : TEXT("S'entraîner sur le mannequin"));
+	Go.Label = FString(bTraining ? TEXT("Arrêter l’entraînement") : TEXT("S’entraîner sur le mannequin"));
 	Go.Kind = EBSMenuItemKind::Primary;
 	Go.Rect = {R.Right() - 56.f - 400.f, R.Bottom() - 82.f, 400.f, 52.f};
 	FBSMenuItem Close;

@@ -18,7 +18,7 @@ namespace BSForgeNoticeDetail
 
 FString FBSForgeNotice::SubLine(const FBSMenuTexts& Texts) const
 {
-	return bCanPay ? FString(TEXT("Tu as de quoi payer")) : Texts.Get(TEXT("forge.screen_title"));
+	return bCanPay ? FString(TEXT("Forger maintenant")) : Texts.Get(TEXT("forge.screen_title"));
 }
 
 void FBSForgeNotice::Tick(float Dt)

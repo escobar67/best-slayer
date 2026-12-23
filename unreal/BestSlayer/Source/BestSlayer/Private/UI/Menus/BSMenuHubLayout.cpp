@@ -16,7 +16,7 @@ namespace BSMenuHubLayoutDetail
 	constexpr float PortalR = 3.5f;
 	constexpr float PortalK = PortalR / 5.4f;
 	/** Lumières chaudes au plus : elles se recouvrent, et chacune coûte à l'image. */
-	constexpr int32 MaxWarm = 20;
+	constexpr int32 MaxWarm = 21;
 
 	/** Repère local : origine et axes (rotations d'Euler de Godot, ordre YXZ). */
 	struct FFrame
@@ -48,6 +48,7 @@ namespace BSMenuHubLayoutDetail
 		TArray<FBSMenuHubLight> Lights;
 		TArray<FBSMenuHubLight> Moons;
 		TArray<FBSMenuHubBlock> Blocks;
+		TArray<FBSMenuHubFire> Fires;
 
 		void Quad(const FVector& A, const FVector& B, const FVector& C, const FVector& D, EMat M)
 		{
@@ -273,7 +274,9 @@ namespace BSMenuHubLayoutDetail
 
 		void Flame(const FFrame& F, const FVector& P, float R = 0.05f, float H = 0.16f)
 		{
-			Cone(F, P, R, 0.f, H, 5, EMat::Flame);
+			// Goutte plutôt que cône : ventre bas, puis pointe
+			Cone(F, P, R * 0.55f, R, H * 0.3f, 6, EMat::Flame);
+			Cone(F, P + FVector(0, H * 0.3f, 0), R, 0.f, H * 0.9f, 6, EMat::Flame);
 		}
 
 		void Warm(const FVector& P, float Energy, float Range)
@@ -449,6 +452,13 @@ namespace BSMenuHubLayoutDetail
 		}
 	}
 
+	/** Tirage fixe entre 0 et 1 : le décor est le même à chaque partie. */
+	float Chance(int32 I, int32 Salt)
+	{
+		const float X = FMath::Sin(static_cast<float>(I) * 12.9898f + static_cast<float>(Salt) * 78.233f) * 43758.547f;
+		return X - static_cast<float>(FMath::FloorToInt(X));
+	}
+
 	void Portal(FKit& K, const FFrame& W, FBSMenuHubDecor& Out)
 	{
 		const FVector Centre(0, Terrace + PortalR + 0.9f, PortalZ);
@@ -490,14 +500,18 @@ namespace BSMenuHubLayoutDetail
 		{
 			K.Disc(Root, {0.6f * S, -0.3f, -0.42f - 0.01f * S}, PortalR - 0.45f * PortalK, 0.05f, 48, EMat::Iron, Pi * 0.5f);
 		}
-		for (int32 I = 0; I < 46; ++I)
+		for (int32 I = 0; I < 110; ++I)
 		{
-			// Angle d'or : semis régulier, sans hasard ; plus gros et plus serré vers le cœur
-			const float F = (static_cast<float>(I) + 0.5f) / 46.f;
-			const float A = 2.39996f * static_cast<float>(I);
-			const float R = Out.PortalRadius * 0.94f * FMath::Sqrt(F);
-			const float Size = 0.03f + 0.07f * (1.f - F) * (I % 3 == 0 ? 1.f : 0.45f);
-			K.Box(Root, {Size, Size, 0.02f}, {FMath::Cos(A) * R * 1.16f, FMath::Sin(A) * R - 0.25f, -0.37f}, EMat::Cold, 0.f, 0.f, Pi * 0.25f);
+			// Semis inégal comme un vrai ciel : beaucoup de poussières, quelques astres, une traînée plus dense en travers
+			const float F = Chance(I, 1);
+			const bool bBand = I % 5 < 2;
+			const float Along = (Chance(I, 2) * 2.f - 1.f) * Out.PortalRadius * 0.9f;
+			const float Across = (Chance(I, 3) + Chance(I, 4) - 1.f) * 0.55f;
+			const float A = Chance(I, 2) * Pi * 2.f;
+			const float R = Out.PortalRadius * 0.92f * FMath::Sqrt(F);
+			const FVector P = bBand ? FVector(Along * 0.8f - Across * 0.6f, Along * 0.6f + Across * 0.8f, 0) : FVector(FMath::Cos(A) * R * 1.12f, FMath::Sin(A) * R, 0);
+			const float Size = I % 17 == 0 ? 0.13f : 0.022f + 0.04f * Chance(I, 5) * Chance(I, 6);
+			K.Box(Root, {Size, Size, 0.02f}, P + FVector(0, -0.25f, -0.37f), EMat::Cold, 0.f, 0.f, Pi * 0.25f);
 		}
 		FBSMenuHubLight L;
 		L.At = Centre + FVector(0, -PortalR * 0.4f, 2.f);
@@ -528,13 +542,7 @@ namespace BSMenuHubLayoutDetail
 				K.Cone(W, Foot + FVector(0, 0.8f, 0), 0.16f, 0.46f, 0.26f, 12, EMat::Bronze);
 				K.Cone(W, Foot + FVector(0, 1.06f, 0), 0.49f, 0.49f, 0.05f, 12, EMat::Bronze);
 				K.Cone(W, Foot + FVector(0, 1.1f, 0), 0.4f, 0.3f, 0.06f, 10, EMat::Iron);
-				for (int32 I = 0; I < 5; ++I)
-				{
-					const float A = 1.2566f * static_cast<float>(I) + Z;
-					const float High = I % 2 == 0 ? 0.34f : 0.24f;
-					K.Cone(W, Foot + FVector(FMath::Sin(A) * 0.17f, 1.13f, FMath::Cos(A) * 0.17f), 0.11f, 0.f, High, 5, EMat::Flame);
-				}
-				K.Cone(W, Foot + FVector(0, 1.13f, 0), 0.15f, 0.f, 0.5f, 6, EMat::Flame);
+				K.Fires.Add({Foot + FVector(0, 1.11f, 0), 0.3f, 0.72f});
 			}
 			// Deux lumières pour six vasques : une par côté, entre les deux premières
 			K.Warm({S * 3.8f, 2.1f, 1.7f}, 14.f, 8.f);
@@ -680,7 +688,7 @@ namespace BSMenuHubLayoutDetail
 		// Une lanterne éclaire l'armoire : sans elle la station disparaît dans la galerie
 		K.LanternPost(W, A + FVector(0.7f, 0, -1.7f));
 		K.Warm(A + FVector(2.4f, 2.6f, 1.6f), 20.f, 9.f);
-		K.Moon(A + FVector(5.f, 5.2f, -1.5f), 110.f, 18.f);
+		K.Moon(A + FVector(5.f, 5.2f, -1.5f), 165.f, 20.f);
 
 		// Stèle des records : ardoise gravée de lignes de bronze
 		const FVector R(14.1f, 0, 3.f);
@@ -719,7 +727,7 @@ namespace BSMenuHubLayoutDetail
 		}
 		// La stèle se lit de loin : une flamme la prend de face, l'autre côté de l'établi sort de la nuit
 		K.Warm(R + FVector(-2.2f, 2.9f, 0), 24.f, 11.f);
-		K.Moon(R + FVector(-5.f, 5.2f, 2.f), 110.f, 18.f);
+		K.Moon(R + FVector(-5.f, 5.2f, 2.f), 165.f, 20.f);
 
 		// Établi : enclume, marteau, coffret, meule
 		const FVector B(13.9f, 0, -6.f);
@@ -771,7 +779,44 @@ namespace BSMenuHubLayoutDetail
 		}
 		K.LanternPost(W, B + FVector(0.6f, 0, 1.9f));
 		K.Warm(B + FVector(-1.f, 2.6f, -1.2f), 22.f, 10.f);
-		K.Moon(B + FVector(-5.f, 5.2f, -1.5f), 110.f, 18.f);
+		K.Moon(B + FVector(-5.f, 5.2f, -1.5f), 165.f, 20.f);
+		// Foyer de forge adossé au mur de la terrasse : il remplit l'angle et nomme l'établi de loin
+		const FVector H(10.9f, 0, -9.15f);
+		K.Block(H + FVector(0, 1.6f, 0), {2.5f, 3.2f, 1.5f});
+		K.Box(W, {2.4f, 0.86f, 1.4f}, H + FVector(0, 0.43f, 0), EMat::Dark);
+		K.Box(W, {2.56f, 0.14f, 1.52f}, H + FVector(0, 0.9f, 0.02f), EMat::Pale);
+		K.Box(W, {2.4f, 1.1f, 0.22f}, H + FVector(0, 1.5f, -0.6f), EMat::Dark);
+		for (const float S : {-1.f, 1.f})
+		{
+			K.Box(W, {0.3f, 1.12f, 1.f}, H + FVector(S * 1.03f, 1.52f, -0.15f), EMat::Pale);
+		}
+		K.Box(W, {2.6f, 0.2f, 1.5f}, H + FVector(0, 2.16f, 0), EMat::Iron);
+		K.Cone(W, H + FVector(0, 2.26f, -0.05f), 1.45f, 0.55f, 1.15f, 4, EMat::Dark, Pi * 0.25f);
+		K.Cone(W, H + FVector(0, 3.4f, -0.05f), 0.55f, 0.5f, 1.7f, 4, EMat::Pale, Pi * 0.25f);
+		K.Box(W, {1.02f, 0.14f, 1.02f}, H + FVector(0, 5.1f, -0.05f), EMat::Mid);
+		K.Box(W, {1.5f, 0.1f, 0.9f}, H + FVector(0, 1.f, 0), EMat::Iron);
+		K.Fires.Add({H + FVector(0, 1.05f, 0), 0.42f, 0.85f});
+		K.Warm(H + FVector(0, 1.7f, 1.3f), 18.f, 8.f);
+		// Bac de trempe cerclé, charbon et lingots : l'outillage du forgeron au pied du feu
+		const FVector Tub = H + FVector(-1.95f, 0, 0.35f);
+		K.Block(Tub + FVector(0, 0.4f, 0), {0.9f, 0.8f, 0.9f});
+		K.Cone(W, Tub, 0.36f, 0.44f, 0.72f, 12, EMat::Wood);
+		for (const float Y : {0.12f, 0.52f})
+		{
+			K.Cone(W, Tub + FVector(0, Y, 0), 0.39f + 0.1f * Y, 0.4f + 0.1f * Y, 0.06f, 12, EMat::Iron);
+		}
+		K.Cone(W, Tub + FVector(0, 0.66f, 0), 0.4f, 0.4f, 0.08f, 12, EMat::Slate);
+		K.Box(W, {0.05f, 1.1f, 0.05f}, Tub + FVector(0.18f, 0.9f, 0.05f), EMat::Iron, 0.f, 0.f, 0.3f);
+		const FVector Coal = H + FVector(1.75f, 0, 0.3f);
+		K.Block(Coal + FVector(0, 0.3f, 0), {0.9f, 0.6f, 0.9f});
+		for (int32 I = 0; I < 14; ++I)
+		{
+			const float Rank = Chance(I, 7);
+			const float Turn = 2.4f * static_cast<float>(I);
+			const float Far = 0.36f * FMath::Sqrt(Rank);
+			const float Lump = 0.16f + 0.12f * Chance(I, 8);
+			K.Box(W, {Lump, Lump, Lump}, Coal + FVector(FMath::Cos(Turn) * Far, 0.34f - 0.7f * Far, FMath::Sin(Turn) * Far), EMat::Iron, Turn, 0.6f * Rank, 0.4f);
+		}
 	}
 
 	// ------------------------------------------------------------------------------------------- Lointain
@@ -871,7 +916,68 @@ FBSMenuHubDecor BSMenuHubLayout::Build()
 		Out.Lights.Add(Moon);
 	}
 	Out.Blocks = K.Blocks;
+	Out.Fires = K.Fires;
 	return Out;
+}
+
+void BSMenuHubLayout::BuildFires(const TArray<FBSMenuHubFire>& Fires, float Clock, TArray<FBSMenuHubFace>& Faces)
+{
+	using namespace BSMenuHubLayoutDetail;
+	using BSMenuHubLayoutDetail::FFrame; // le FFrame global d'UE (UObject/Stack.h) rend le nom ambigu
+	constexpr int32 Sides = 5;
+	constexpr int32 Rings = 5;
+	// Silhouette d'une langue : pied étroit, ventre bas, longue pointe
+	constexpr float Shape[Rings] = {0.62f, 1.f, 0.78f, 0.4f, 0.f};
+	constexpr float Rise[Rings] = {0.f, 0.2f, 0.46f, 0.74f, 1.f};
+	FKit K(Faces);
+	const FFrame W;
+	for (int32 N = 0; N < Fires.Num(); ++N)
+	{
+		const FBSMenuHubFire& Fire = Fires[N];
+		for (int32 T = 0; T < 7; ++T)
+		{
+			const int32 Seed = N * 16 + T;
+			const bool bCore = T >= 5;
+			const float Phase = Chance(Seed, 11) * Pi * 2.f;
+			const float Speed = 5.f + 4.f * Chance(Seed, 12);
+			const float Turn = 2.51f * static_cast<float>(T) + Phase * 0.2f;
+			const float Off = T == 0 || bCore ? 0.12f : 0.6f;
+			const float Tall = T == 0 ? 1.f : (bCore ? 0.52f : 0.5f + 0.25f * Chance(Seed, 13));
+			const float High = Fire.H * Tall * (1.f + 0.16f * FMath::Sin(Clock * Speed + Phase) + 0.08f * FMath::Sin(Clock * Speed * 2.3f + Phase * 3.f));
+			const float Wide = Fire.R * (T == 0 ? 0.55f : (bCore ? 0.32f : 0.42f));
+			auto Point = [&](int32 Ring, int32 Side)
+			{
+				const float Up = Rise[Ring];
+				const float Sway = Fire.H * 0.2f * Up * Up;
+				const float Angle = Pi * 2.f * static_cast<float>(Side) / static_cast<float>(Sides) + Turn;
+				const float Rad = Wide * Shape[Ring];
+				const float Lean = Off * Fire.R * (1.f - 0.65f * Up);
+				return Fire.At + FVector(FMath::Cos(Turn) * Lean + FMath::Cos(Angle) * Rad + Sway * FMath::Sin(Clock * 4.7f + Phase - Up * 3.f), High * Up,
+					FMath::Sin(Turn) * Lean - FMath::Sin(Angle) * Rad + Sway * 0.7f * FMath::Sin(Clock * 3.9f + Phase * 1.7f - Up * 2.6f));
+			};
+			for (int32 Ring = 0; Ring + 1 < Rings; ++Ring)
+			{
+				for (int32 Side = 0; Side < Sides; ++Side)
+				{
+					const FVector Tip = Point(Ring + 1, Side + 1);
+					K.Quad(Point(Ring, Side), Point(Ring, Side + 1), Tip, Ring + 2 == Rings ? Tip : Point(Ring + 1, Side), bCore ? EMat::Core : EMat::Flame);
+				}
+			}
+		}
+		// Braises : elles montent en dérivant, puis s'éteignent en rétrécissant
+		for (int32 I = 0; I < 9; ++I)
+		{
+			const int32 Seed = N * 32 + I;
+			const float Life = 1.6f + 1.2f * Chance(Seed, 21);
+			const float Age = Clock / Life + Chance(Seed, 22);
+			const float Part = Age - static_cast<float>(FMath::FloorToInt(Age));
+			const float Side = Chance(Seed, 23) * Pi * 2.f;
+			const float Drift = Fire.R * (0.4f + 1.1f * Part);
+			const float Size = 0.006f + 0.02f * (1.f - Part);
+			const FVector At = Fire.At + FVector(FMath::Cos(Side) * Drift + 0.09f * FMath::Sin(Clock * 3.1f + Side * 5.f) * Part, Fire.H * (0.35f + 2.3f * Part), FMath::Sin(Side) * Drift);
+			K.Box(W, {Size, Size, Size}, At, EMat::Core, Side, Part * 4.f, 0.7f);
+		}
+	}
 }
 
 void BSMenuHubLayout::BuildDummy(TArray<FBSMenuHubFace>& Body, TArray<FBSMenuHubFace>& Target)

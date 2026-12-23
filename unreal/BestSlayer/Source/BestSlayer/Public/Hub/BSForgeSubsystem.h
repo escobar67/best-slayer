@@ -11,6 +11,7 @@
 
 class ABSMatchDirector;
 class FBSRunProgression;
+class UBackgroundBlur;
 class UBSMenuTextures;
 struct FBSPlayerProgress;
 
@@ -36,8 +37,22 @@ class BESTSLAYER_API UBSForgeBackdrop : public UUserWidget
 {
 	GENERATED_BODY()
 
+public:
+	/** Le flou monte avec l'écran. */
+	void Enter() { bLeaving = false; }
+	/** Le flou et l'ombre se retirent, puis le widget s'enlève seul. */
+	void Leave() { bLeaving = true; }
+
 protected:
 	virtual void NativeOnInitialized() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+
+private:
+	UPROPERTY(Transient) TObjectPtr<UBackgroundBlur> Blur;
+	float Share = 0.f;
+	bool bLeaving = false;
 };
 
 /**

@@ -1,3 +1,4 @@
+#include "Tutorial/BSTutorialModel.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 
 #include "Core/BSCoreMenuBridge.h"
@@ -282,6 +283,10 @@ void UBSMenuSubsystem::BindWorld()
 				Dummy->OnPractice.AddUObject(this, &UBSMenuSubsystem::HandlePractice);
 				Overlay = MakeShared<FBSMenuHubOverlay>(Catalog);
 				Widget->SetOverlay(Overlay);
+				if (UBSAudioSubsystem* Audio = World->GetSubsystem<UBSAudioSubsystem>())
+				{
+					Audio->PlayAmbience(TEXT("amb_cour")); // le Parvis des Astres, pas l'arène chargée dessous
+				}
 			}
 			break;
 		}
@@ -1078,7 +1083,7 @@ void UBSMenuSubsystem::HandleDummyHit(int32 Damage, const FString& Tag)
 	{
 		return;
 	}
-	Meter.Hit(Overlay->Time, Damage, BSMenuHub::MoveName(Catalog.Texts, Tag));
+	FString Named = Tag;
 	bool bNew = Overlay->Workshop.Hit(Tag, Overlay->Time);
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const UBSHeroCombatComponent* Combat = PC != nullptr && PC->GetPawn() != nullptr ? PC->GetPawn()->FindComponentByClass<UBSHeroCombatComponent>() : nullptr;
@@ -1087,8 +1092,11 @@ void UBSMenuSubsystem::HandleDummyHit(int32 Damage, const FString& Tag)
 		for (const FString& Goal : Moves.Read(Tag, Combat->GetCombat().IsReturnCutActive(), Overlay->Time))
 		{
 			bNew = Overlay->Workshop.Hit(Goal, Overlay->Time) || bNew;
+			// Un enchaînement porte son propre nom ; le rappel de lame, lu en premier, l'emporte (training_dummy.gd > _move_name)
+			if (Named == Tag) { Named = Goal; }
 		}
 	}
+	Meter.Hit(Overlay->Time, Damage, BSMenuHub::MoveName(Catalog.Texts, Named));
 	if (bNew)
 	{
 		PlaySound(Overlay->Workshop.IsComplete() ? EBSMenuSound::Victory : EBSMenuSound::Mode);
@@ -1097,8 +1105,13 @@ void UBSMenuSubsystem::HandleDummyHit(int32 Damage, const FString& Tag)
 
 void UBSMenuSubsystem::HandlePractice(FBSHubPractice::EBeat Beat)
 {
-	if (!Overlay.IsValid() || Beat == FBSHubPractice::EBeat::None)
+	if (!Overlay.IsValid())
 	{
+		return;
+	}
+	if (Beat == FBSHubPractice::EBeat::None)
+	{
+		Overlay->EndCue(); // élan abandonné : plus rien à parer
 		return;
 	}
 	const bool bWindup = Beat == FBSHubPractice::EBeat::Windup;
@@ -1115,6 +1128,24 @@ void UBSMenuSubsystem::HandlePractice(FBSHubPractice::EBeat Beat)
 	PlaySound(bWindup ? EBSMenuSound::Mode : EBSMenuSound::Accept);
 }
 
+void UBSMenuSubsystem::HandleComboCue(const FString& Kind)
+{
+	if (!Overlay.IsValid() || Stack.Num() > 0)
+	{
+		return;
+	}
+	const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get();
+	const FString Attack = Mine != nullptr ? Mine->KeyLabel(TEXT("attack"), Overlay->Env.bPad) : FString(Overlay->Env.bPad ? TEXT("RT") : TEXT("Clic gauche"));
+	const FString Text = BSTutorial::ComboTextFor(Catalog.Texts, Kind, Attack);
+	if (Text.IsEmpty())
+	{
+		return;
+	}
+	const bool bSpent = Kind == TEXT("return_cut_spent");
+	// hub.gd > _show_combo_cue : la lame rattrapée se joue aussitôt, sa consigne ne traîne pas
+	Overlay->ShowCue(Text, bSpent ? BSMenuTint::Dim : BSMenuTint::Gold, Kind == TEXT("return_cut_ready") ? 0.5f : 1.f);
+}
+
 void UBSMenuSubsystem::TickHub()
 {
 	APlayerController* PC = Player();
@@ -1123,6 +1154,12 @@ void UBSMenuSubsystem::TickHub()
 	{
 		return;
 	}
+	if (ComboCue == nullptr)
+	{
+		ComboCue = NewObject<UBSHubComboCue>(this);
+		ComboCue->OnCue.BindUObject(this, &UBSMenuSubsystem::HandleComboCue);
+	}
+	ComboCue->Follow(Pawn);
 	Meter.Tick(Overlay->Time);
 	Overlay->Workshop.Tick(Overlay->Time);
 	if (ABSMenuHubDummy* Dummy = Hub->GetDummy())

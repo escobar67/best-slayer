@@ -27,6 +27,8 @@ public:
 
 	/** Touche Interagir du joueur au clavier : elle referme aussi l'écran. */
 	FString InteractKey = TEXT("F");
+	/** La même à la manette. */
+	FString InteractPad = TEXT("X");
 	virtual bool ClosesOnInteract() const override { return true; }
 	/** Fermé par la touche qui l'avait ouvert. */
 	bool IsClosedByInteract() const { return bClosedByInteract; }
@@ -66,6 +68,10 @@ private:
 		FBSMenuRect Detail;
 	};
 
+	/** Touches d'onglet encore libres. */
+	TArray<FString> TabKeys() const;
+	/** Prix hors de portée, en rouille, alignés à droite : la ligne dit d'elle-même ce qui manque. Renvoie la largeur prise. */
+	float PaintMissing(IBSMenuCanvas& C, float Right, float Y, const FBSForgeSheetRow& Row) const;
 	/** Phrase de l'onglet Objets. */
 	FString ItemsHint() const;
 

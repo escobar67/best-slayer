@@ -1,5 +1,7 @@
 #include "Hub/BSForgeSubsystem.h"
 
+#include "Hero/Control/BSHeroEntranceComponent.h"
+
 #include "../UI/Menus/BSMenuSlateCanvas.h"
 #include "Core/BSInputBinder.h"
 #include "Core/BSSettingsSubsystem.h"
@@ -80,11 +82,40 @@ void UBSForgeBackdrop::NativeOnInitialized()
 	Super::NativeOnInitialized();
 	if (WidgetTree != nullptr && WidgetTree->RootWidget == nullptr)
 	{
-		UBackgroundBlur* Blur = WidgetTree->ConstructWidget<UBackgroundBlur>();
-		Blur->SetBlurStrength(BSForgeSubsystemDetail::BlurStrength);
+		Blur = WidgetTree->ConstructWidget<UBackgroundBlur>();
+		Blur->SetBlurStrength(0.f);
 		WidgetTree->RootWidget = Blur;
 	}
 	SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+void UBSForgeBackdrop::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	// Net en 0,16 s à l'ouverture comme l'écran ; à la fermeture, l'arène revient en 0,2 s au lieu de claquer
+	Share = FMath::Clamp(Share + (bLeaving ? -InDeltaTime / 0.2f : InDeltaTime / 0.16f), 0.f, 1.f);
+	if (Blur != nullptr)
+	{
+		Blur->SetBlurStrength(BSForgeSubsystemDetail::BlurStrength * Share);
+	}
+	if (bLeaving && Share <= 0.f)
+	{
+		RemoveFromParent();
+	}
+}
+
+int32 UBSForgeBackdrop::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const int32 Top = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
+	if (!bLeaving)
+	{
+		return Top;
+	}
+	// Le voile sombre de l'écran s'éteint avec le flou
+	FBSMenuSlateCanvas Canvas(OutDrawElements, Top, AllottedGeometry, nullptr);
+	Canvas.Box({0.f, 0.f, Canvas.Width(), IBSMenuCanvas::Height}, FBSMenuColor{0.02f, 0.025f, 0.035f, 0.76f * Share * Share});
+	return Canvas.LastLayer();
 }
 
 // --- Vie du sous-système -----------------------------------------------------------------------------------------------
@@ -301,6 +332,12 @@ bool UBSForgeSubsystem::TryOpen()
 	{
 		return false;
 	}
+	const APlayerController* Local = GetWorld()->GetFirstPlayerController();
+	const UBSHeroEntranceComponent* Show = Local != nullptr && Local->GetPawn() != nullptr ? Local->GetPawn()->FindComponentByClass<UBSHeroEntranceComponent>() : nullptr;
+	if (Show != nullptr && Show->IsLocked())
+	{
+		return true; // l'arrivée du héros se joue jusqu'au bout
+	}
 	const double Clock = GetWorld()->GetRealTimeSeconds();
 	if (!Now.IsOpen())
 	{
@@ -333,15 +370,17 @@ bool UBSForgeSubsystem::TryOpen()
 		{
 			bBusy = bBusy || UBSInputBinder::IsKeyOf(Core, TEXT("interact"));
 		}
+		Made->InteractPad = Mine->KeyLabel(TEXT("interact"), true);
 		Made->InteractKey = bBusy ? FString(TEXT("Échap")) : Mine->KeyLabel(TEXT("interact"), false);
 	}
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC != nullptr && Backdrop == nullptr)
 	{
 		Backdrop = CreateWidget<UBSForgeBackdrop>(PC, UBSForgeBackdrop::StaticClass());
 	}
-	if (Backdrop != nullptr && !Backdrop->IsInViewport())
+	if (Backdrop != nullptr)
 	{
-		Backdrop->AddToViewport(BSForgeSubsystemDetail::BackdropZ);
+		if (!Backdrop->IsInViewport()) { Backdrop->AddToViewport(BSForgeSubsystemDetail::BackdropZ); }
+		Backdrop->Enter();
 	}
 	return true;
 }
@@ -402,11 +441,13 @@ void UBSForgeSubsystem::PushSheet(FBSForgeSession& Forge)
 void UBSForgeSubsystem::Close()
 {
 	// Fermé par la touche qui ouvre : attendre qu'elle remonte, sinon elle rouvrirait aussitôt
-	bWaitRelease = Screen.IsValid() && Screen->IsClosedByInteract();
+	// (ou qu'elle soit tenue, réglée sur B, qui ferme par « Retour »)
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	bWaitRelease = (Screen.IsValid() && Screen->IsClosedByInteract()) || (PC != nullptr && UBSInputBinder::IsDown(*PC, TEXT("interact")));
 	Screen.Reset();
 	if (Backdrop != nullptr)
 	{
-		Backdrop->RemoveFromParent();
+		Backdrop->Leave();
 	}
 	ClosedAt = GetWorld()->GetRealTimeSeconds();
 }

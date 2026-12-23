@@ -1192,6 +1192,39 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenusHubFiresTest, "BestSlayer.Menus.Hub.FeuxVivants")
+{
+	const FBSMenuHubDecor D = BSMenuHubLayout::Build();
+	BS_EQ("six vasques et un foyer", D.Fires.Num(), 7);
+	TArray<FBSMenuHubFace> First;
+	BSMenuHubLayout::BuildFires(D.Fires, 0.f, First);
+	for (const float Clock : {0.4f, 7.3f, 612.9f})
+	{
+		TArray<FBSMenuHubFace> Next;
+		BSMenuHubLayout::BuildFires(D.Fires, Clock, Next);
+		BS_EQ("même nombre de faces", Next.Num(), First.Num());
+		int32 Swapped = 0;
+		int32 Away = 0;
+		double Moved = 0.0;
+		for (int32 I = 0; I < Next.Num(); ++I)
+		{
+			Swapped += Next[I].Mat != First[I].Mat || (FVector::DotProduct(Next[I].C - Next[I].D, Next[I].C - Next[I].D) < 1e-12) != (FVector::DotProduct(First[I].C - First[I].D, First[I].C - First[I].D) < 1e-12) ? 1 : 0;
+			Moved = FMath::Max(Moved, FMath::Abs(Next[I].C.Y - First[I].C.Y));
+			bool bHome = false;
+			for (const FBSMenuHubFire& Fire : D.Fires)
+			{
+				const FVector Off = Next[I].A - Fire.At;
+				bHome = bHome || (FMath::Abs(Off.X) < 0.9 && FMath::Abs(Off.Z) < 0.9 && Off.Y > -0.05 && Off.Y < 2.7);
+			}
+			Away += bHome ? 0 : 1;
+		}
+		BS_EQ("même matière et même forme, face à face", Swapped, 0);
+		BS_EQ("le feu reste sur son foyer", Away, 0);
+		BS_TRUE("il bouge", Moved > 0.02);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSMenusHubWorkshopKeysTest, "BestSlayer.Menus.Hub.AtelierTouchesEtFin")
 {
 	const FString Mill(TEXT("le Moulinet (clic, clic, pause, clic)"));
@@ -1248,6 +1281,9 @@ static void SaveHubScene(const FBSMenuHubDecor& D)
 		}
 	};
 	Put(D.Faces, FVector(0, 0, 0));
+	TArray<FBSMenuHubFace> Burning;
+	BSMenuHubLayout::BuildFires(D.Fires, 3.1f, Burning);
+	Put(Burning, FVector(0, 0, 0));
 	Put(Dummy, FVector(BSMenuHub::DummyX, 0, BSMenuHub::DummyZ));
 	Put(Target, FVector(BSMenuHub::DummyX, 0, BSMenuHub::DummyZ));
 	for (const FBSMenuHubLight& L : D.Lights)
@@ -1266,7 +1302,7 @@ BS_TEST(FBSMenusHubLayoutTest, "BestSlayer.Menus.Parvis")
 	SaveHubScene(D);
 #endif
 	BS_TRUE("décor construit", D.Faces.Num() > 5000);
-	BS_TRUE("lumières comptées", D.Lights.Num() >= 8 && D.Lights.Num() <= 23);
+	BS_TRUE("lumières comptées", D.Lights.Num() >= 8 && D.Lights.Num() <= 24);
 	// Aucune face dégénérée (rouge à la construction du maillage) et rien d'invisible
 	int32 Flat = 0;
 	for (const FBSMenuHubFace& F : D.Faces)

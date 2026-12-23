@@ -245,6 +245,7 @@ void FBSForgeScreen::Choose(int32 Index, bool bSilent)
 	}
 	Selected = Index;
 	ChangeAt = Time;
+	Status = FString(); // la réponse parlait d'une autre ligne
 	Page.SetFocus(FString(TEXT("row:")) + FString::FromInt(Index));
 	if (!bSilent) { Sound(EBSMenuSound::Focus); }
 }
@@ -269,6 +270,7 @@ void FBSForgeScreen::StepItem(int32 Way)
 	ItemIndex = (ItemIndex + Way + Num) % Num;
 	Selected = FBSForgeSheet::Pick(Rows(), FString());
 	ChangeAt = Time;
+	Status = FString();
 	Sound(EBSMenuSound::Focus);
 	Rebuild();
 }
@@ -415,7 +417,7 @@ void FBSForgeScreen::PaintHeader(IBSMenuCanvas& C, const FLayout& L) const
 		W += 32.f + 8.f + C.TextWidth(Numbers[I], Count) + 26.f;
 	}
 	const FBSMenuRect Plate{L.Right - W, 62.f, W, 56.f};
-	C.TextFit(L.Left, 146.f, Plate.X - L.Left - 24.f, T(TEXT("forge.intro")), Body(22.f, Ink.WithA(0.7f)));
+	C.TextFit(L.Left, 146.f, Plate.X - L.Left - 24.f, bItems ? FString(TEXT("Vulcain 2.0 grave un effet de plus dans tes objets. Garanti sans fuite de sève.")) : T(TEXT("forge.intro")), Body(22.f, Ink.WithA(0.7f)));
 	C.Box(Plate, IronDark.WithA(0.85f));
 	C.Frame(Plate, 1.f, Gold.WithA(0.3f));
 	float X = Plate.X + 22.f;
@@ -442,8 +444,13 @@ void FBSForgeScreen::PaintHeader(IBSMenuCanvas& C, const FLayout& L) const
 		if (bOn) { C.Box({TX, 226.f, TW, 3.f}, Gold); }
 		End = TX + TW;
 	}
-	Key(C, End + 30.f, 211.f, Env.bPad ? TEXT("LB") : TEXT("Q"));
-	Key(C, End + 36.f + KeyWidth(C, Env.bPad ? TEXT("LB") : TEXT("Q")), 211.f, Env.bPad ? TEXT("RB") : TEXT("E"));
+	// Une touche que le joueur a donnée à Interagir ferme l'écran : elle ne s'annonce pas pour changer d'onglet
+	float KeyX = End + 30.f;
+	for (const FString& Name : TabKeys())
+	{
+		Key(C, KeyX, 211.f, Name);
+		KeyX += KeyWidth(C, Name) + 6.f;
+	}
 	Rule(C, L.Left, 238.f, L.Right - L.Left, 0.45f);
 }
 
@@ -519,7 +526,9 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 			DrawNotches(C, R.Right() - 32.f - NW, R.Y + 34.f, {NotchW, 8.f}, Row.Rank, Row.Max, Hot > 0.f ? StruckRank - 1 : -1, Hot);
 			C.Text(R.Right() - 28.f, R.Y + 73.f, Row.bDone ? BSMenuFormat::Upper(T(TEXT("forge.mastered"))) : FString::FromInt(Row.Rank) + TEXT(" / ") + FString::FromInt(Row.Max),
 				Tag.Tint(Row.bDone ? GoldLight : InkDim));
+			if (!Row.bDone) { PaintMissing(C, R.Right() - 28.f - C.TextWidth(TEXT("0 / 0"), Tag) - 16.f, R.Y + 73.f, Row); }
 		}
+		else if (!Row.bDone && !bLocked) { PaintMissing(C, R.Right() - 32.f, R.Y + 60.f, Row); }
 		else if (Row.bDone)
 		{
 			C.Text(R.Right() - 28.f, R.Y + 60.f, BSMenuFormat::Upper(T(Row.Kind == EBSForgeRowKind::Mutation ? TEXT("forge.mutation_on") : TEXT("forge.sheet.enchanted"))), Tag);
@@ -529,6 +538,37 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 	{
 		C.Paragraph(L.List.X, RowTop + RowStep * static_cast<float>(List.Num()) + 40.f, L.List.W - 20.f, ItemsHint(), Body(20.f, InkDim.WithA(0.85f)), 28.f, 3);
 	}
+}
+
+TArray<FString> FBSForgeScreen::TabKeys() const
+{
+	const FString& Taken = Env.bPad ? InteractPad : InteractKey;
+	TArray<FString> Out;
+	for (const TCHAR* Name : {Env.bPad ? TEXT("LB") : TEXT("Q"), Env.bPad ? TEXT("RB") : TEXT("E")})
+	{
+		if (FString(Name) != Taken) { Out.Add(FString(Name)); }
+	}
+	return Out;
+}
+
+float FBSForgeScreen::PaintMissing(IBSMenuCanvas& C, float Right, float Y, const FBSForgeSheetRow& Row) const
+{
+	using namespace BSForgeScreenDetail;
+	using namespace BSMenuDraw;
+	const FBSMenuTextStyle Style = Number(22.f, Rust);
+	float X = Right;
+	for (int32 I = Row.Cost.Num() - 1; I >= 0; --I)
+	{
+		const FBSForgeCost& Cost = Row.Cost[I];
+		if (!Cost.IsMissing()) { continue; }
+		const FString Need = FString::FromInt(Cost.Need);
+		X -= C.TextWidth(Need, Style);
+		C.Text(X, Y, Need, Style);
+		X -= 28.f;
+		DrawFitted(C, Cost.Icon, {X, Y - 20.f, 22.f, 24.f}, FBSMenuColor{});
+		X -= 14.f;
+	}
+	return Right - X;
 }
 
 FString FBSForgeScreen::ItemsHint() const
@@ -633,6 +673,8 @@ void FBSForgeScreen::PaintItem(IBSMenuCanvas& C, const FLayout& L) const
 	}
 	const float MidX = L.Show.X + L.Show.W * 0.5f;
 	const FBSMenuColor Rarity = ParseHex(Item->RarityColor);
+	// Le gris des objets communs se lisait comme un nom désactivé
+	const FBSMenuColor NameTint = Mix(Rarity, Ink, 0.35f);
 	const float In = Env.bReduceMotion ? 1.f : Ease(Time, ChangeAt, 0.22f);
 	const float Side = FMath::Min(300.f, L.Show.W - 40.f);
 	const float Float = Env.bReduceMotion ? 0.f : 4.f * FMath::Sin(Time * 0.9f);
@@ -645,7 +687,7 @@ void FBSForgeScreen::PaintItem(IBSMenuCanvas& C, const FLayout& L) const
 	PaintSparks(C, MidX, 756.f);
 	const bool bArrows = Sheet.Items.Num() > 1;
 	const float NameW = L.Show.W - 116.f;
-	FBSMenuTextStyle Name = Title(28.f, Rarity).Aligned(EBSMenuAlign::Center);
+	FBSMenuTextStyle Name = Title(28.f, NameTint).Aligned(EBSMenuAlign::Center);
 	TArray<FString> Lines = C.Wrap(Item->Name, Name, NameW);
 	// Un nom long (Uniques) se resserre jusqu'à tenir en deux lignes, jamais coupé
 	while (Lines.Num() > 2 && Name.Px > 18.f)
@@ -812,7 +854,7 @@ void FBSForgeScreen::PaintFooter(IBSMenuCanvas& C, const FLayout& L) const
 	}
 	if (bItems && Sheet.Items.Num() > 1)
 	{
-		X = KeyHintRight(C, X - 36.f, 1030.f, Env.bPad ? TEXT("Croix ← →") : TEXT("← →"), TEXT("Changer d'objet"));
+		X = KeyHintRight(C, X - 36.f, 1030.f, Env.bPad ? TEXT("Croix ← →") : TEXT("← →"), TEXT("Changer d’objet"));
 	}
 	// Un refus déjà écrit sous le bouton ne se répète pas ici
 	const FBSForgeSheetRow* Shown = SelectedRow();

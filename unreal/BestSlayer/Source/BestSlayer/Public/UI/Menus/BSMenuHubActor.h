@@ -42,6 +42,9 @@ private:
 	float Swing = 0.f;
 	float SwingAge = 10.f;
 	FVector SwingAxis = FVector::RightVector;
+	/** Cabré de l'élan (degrés) et son axe : il se redresse en douceur si l'élan est abandonné. */
+	float Lean = 0.f;
+	FVector LeanAxis = FVector::RightVector;
 	/** Éclat clair du coup reçu, posé par-dessus les matières. */
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> FlashGlow;
 	float FlashAge = 10.f;
@@ -85,6 +88,10 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> Decor;
 	/** Voile de la Porte de l'Arène, qui respire lentement. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> Veil;
+	/** Flammes et braises des vasques et du foyer, redessinées à chaque image. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> Fires;
+	TArray<FBSMenuHubFire> Hearths;
+	void TickFires();
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> VeilGlow;
 	UPROPERTY(Transient) TObjectPtr<ABSMenuHubDummy> Dummy;
 	TArray<FFlame> Flames;
