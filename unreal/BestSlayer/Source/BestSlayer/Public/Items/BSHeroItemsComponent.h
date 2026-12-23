@@ -77,6 +77,8 @@ public:
 	int32 CountOf(const FString& Special) const { return Specials.Count(Special); }
 	/** État des effets (HUD, suspension) ; nullptr avant Ensure. */
 	const FBSItemEffects* GetEffects() const { return Effects.Get(); }
+	/** Partie reprise : éliminations à faire avant que la Cape du Dernier Souffle se réarme. */
+	void RestoreBreath(int32 KillsLeft);
 
 	/** Coups des effets : le volant les compte et les montre comme ceux du héros. */
 	FBSOnItemHit OnItemHit;

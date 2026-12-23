@@ -1081,7 +1081,12 @@ void FBSBrecheKit::TrySkill(const FBSBrecheTickInput& In)
 	OpenGuard(Config.GuardTime);
 	WallSwing = 0.f;
 	EmitSound(TEXT("guard"), TEXT("breche_garde"), Position);
-	Body.StartSkillCooldown(FMath::Max(Config.SkillCooldown * StatOr(TEXT("skill_cooldown_mult"), 1.f), 0.f));
+	Body.StartSkillCooldown(SkillCooldownTotal());
+}
+
+float FBSBrecheKit::SkillCooldownTotal() const
+{
+	return FMath::Max(Config.SkillCooldown * StatOr(TEXT("skill_cooldown_mult"), 1.f), 0.f);
 }
 
 void FBSBrecheKit::OpenGuard(float Seconds)

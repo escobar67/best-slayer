@@ -12,6 +12,7 @@
 #include "UI/Menus/BSMenuHub.h"
 #include "UI/Menus/BSMenuHubLayout.h"
 #include "UI/Menus/BSMenuLoading.h"
+#include "UI/Menus/BSMenuOnline.h"
 #include "UI/Menus/BSMenuOptions.h"
 #include "UI/Menus/BSMenuPause.h"
 #include "UI/Menus/BSMenuSeed.h"
@@ -193,8 +194,20 @@ namespace BSMenusTestUtil
 			Put(FString());
 #endif
 		}
+		virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override { Shape("poly", Points, 0.f, C); }
+		virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override { Shape("stroke", Points, T, C); }
 
 	private:
+#if defined(BS_CLOUD_TESTS)
+		void Shape(const char* Kind, const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C)
+		{
+			std::string S;
+			for (const FBSMenuPoint& P : Points) { S += (S.empty() ? "[" : ",[") + N(P.X) + "," + N(P.Y) + "]"; }
+			Put(std::string("\"k\":\"") + Kind + "\",\"p\":[" + S + "],\"w\":" + N(T) + ",\"c\":" + C4(C));
+		}
+#else
+		void Shape(const char*, const TArray<FBSMenuPoint>&, float, const FBSMenuColor&) { Put(FString()); }
+#endif
 		float ScreenW;
 	};
 
@@ -372,13 +385,15 @@ namespace BSMenusTestUtil
 				return FString(TEXT("hors écran : ")) + L.Text;
 			}
 #if defined(BS_CLOUD_TESTS)
-			if (L.Text.EndsWith(TEXT("…")))
+			// Attentes écrites avec « … » dans fr.po : pas une coupure
+			const bool bWaiting = L.Text == Full().T(TEXT("lobby.state.choosing")) || L.Text == Full().T(TEXT("net.status.loading")) || L.Text == FString(TEXT("Lancement…")) || L.Text.StartsWith(TEXT("Connexion à"));
+			if (L.Text.EndsWith(TEXT("…")) && !bWaiting)
 			{
 				return FString(TEXT("coupé : ")) + L.Text;
 			}
 #endif
 			// Une clé brute (« pause.resume ») à l'écran : texte manquant dans fr.po
-			if (L.Text.Contains(TEXT(".")) && !L.Text.Contains(TEXT(" ")) && !L.Text.EndsWith(TEXT(".")) && L.Text.Len() > 8)
+			if (L.Text.Contains(TEXT(".")) && !L.Text.Contains(TEXT(" ")) && !L.Text.EndsWith(TEXT(".")) && !L.Text.Contains(TEXT(":")) && L.Text.Len() > 8)
 			{
 				return FString(TEXT("clé sans texte : ")) + L.Text;
 			}
@@ -482,6 +497,8 @@ BS_TEST(FBSMenusTravelTest, "BestSlayer.Menus.Lancement")
 		== FString(TEXT("game=/Script/BestSlayer.BSMatchGameMode?BSHero=severe?BSMode=tranche?BSMap=radome?BSDifficulty=normal")));
 	L.Seed = 42;
 	BS_TRUE("graine écrite", BSMenuTravel::Options(L).EndsWith(FString(TEXT("?BSSeed=")) + FString::FromInt(BSMenuSeed::ToRunSeed(42))));
+	const FString Resumed = BSMenuTravel::ResumeOptions(L);
+	BS_TRUE("reprise : la graine vient de la partie", Resumed.EndsWith(TEXT("?BSResume=1")) && !Resumed.Contains(TEXT("BSSeed")) && Resumed.Contains(TEXT("BSHero=severe?")));
 	L.Mode = TEXT("mini");
 	BS_TRUE("partie courte : son mode de jeu, sans option", BSMenuTravel::Options(L) == FString(TEXT("game=/Script/BestSlayer.BSGameMode")));
 	BS_PASS;
@@ -560,7 +577,32 @@ BS_TEST(FBSMenusHomeTest, "BestSlayer.Menus.Accueil")
 	}
 	// Une partie suspendue n'est jamais écrasée d'un appui distrait
 	FBSMenuProfile Kept = Profile();
-	Kept.Suspended = TEXT("Vague 2");
+	Kept.Suspended = TEXT("Le Fantassin Consumé  ·  niveau 14  ·  vague 12");
+	Kept.SuspendedMap = TEXT("fonderie");
+	Kept.SuspendedDifficulty = TEXT("difficile");
+	FBSMenuHome Back(Slice(), Kept);
+	Back.Resize(1920.f);
+	Wait(Back, 2.f);
+	BS_TRUE("la reprise passe devant", Back.GetPage().FocusId() == FString(TEXT("resume")));
+	BS_TRUE("accueil avec reprise lisible", PaintFlaws(Back, "accueil_reprise").IsEmpty());
+	Back.Input(EBSMenuInput::Accept);
+	Wait(Back, 1.f);
+	BS_TRUE("reprise demandée", Back.HasEvent(TEXT("resume")));
+	{
+		// Partie d'une ancienne version : expliquée sans clic, ni proposée ni confirmée
+		FBSMenuProfile Old = Kept;
+		Old.SuspendedWhy = TEXT("Jeu mis à jour : perdue, sans abandon compté");
+		FBSMenuHome Stale(Slice(), Old);
+		Stale.Resize(1920.f);
+		Wait(Stale, 2.f);
+		BS_TRUE("jouer passe devant", Stale.GetPage().FocusId() == FString(TEXT("play")) && !Stale.GetPage().Find(TEXT("resume"))->bEnabled);
+		BS_TRUE("accueil périmé lisible", PaintFlaws(Stale, "accueil_reprise_perimee").IsEmpty());
+		Old.SuspendedWhy = TEXT("Fichier abîmé : perdue, comptée en abandon");
+		FBSMenuHome Broken(Slice(), Old);
+		Broken.Resize(1920.f);
+		Wait(Broken, 2.f);
+		BS_TRUE("fichier abîmé lisible", PaintFlaws(Broken, "accueil_reprise_abimee").IsEmpty());
+	}
 	FBSMenuHome Warn(Slice(), Kept, EBSMenuHomePhase::Hero);
 	Warn.Resize(1920.f);
 	Wait(Warn, 0.5f);
@@ -739,6 +781,467 @@ BS_TEST(FBSMenusPassageTest, "BestSlayer.Menus.Passage")
 	BS_PASS;
 }
 
+namespace BSMenusTestUtil
+{
+	inline bool ShowsText(const FBSMenuScreen& S, const TCHAR* Text)
+	{
+		FRecorder R;
+		S.Paint(R);
+		for (const FRecorder::FLine& L : R.Lines)
+		{
+			if (L.Text.Contains(Text)) { return true; }
+		}
+		return false;
+	}
+}
+
+BS_TEST(FBSMenusOnlineTest, "BestSlayer.Menus.CoopEnLigne")
+{
+	using namespace BSMenusTestUtil;
+	// Textes : arguments nommés, bilan de fin de partie, motif inconnu
+	const FBSMenuTexts& Texts = Full().Texts;
+	FBSMenuOnlineNotice Note;
+	Note.Key = TEXT("refuse.full");
+	Note.Args = {{TEXT("host"), TEXT("4")}};
+	BS_TRUE("argument posé", BSMenuOnline::NoticeText(Texts, Note).Contains(TEXT("4 joueurs")));
+	BS_TRUE("refus = échec", BSMenuOnline::IsFailure(Note));
+	Note.Key = TEXT("notice.host_left");
+	Note.Args = {{TEXT("wave"), TEXT("4")}, {TEXT("kills"), TEXT("88")}, {TEXT("pm"), TEXT("35")}};
+	BS_TRUE("bilan de la partie quittée", BSMenuOnline::NoticeText(Texts, Note).Contains(TEXT("88 éliminations")));
+	Note.Key = TEXT("notice.match_over");
+	Note.Args = {{TEXT("result"), TEXT("won")}};
+	BS_TRUE("résultat traduit", BSMenuOnline::NoticeText(Texts, Note).Contains(TEXT("victoire")));
+	BS_TRUE("fin de partie : pas un échec", !BSMenuOnline::IsFailure(Note));
+	Note.Key = TEXT("refuse.motif_du_futur");
+	BS_TRUE("motif inconnu : phrase quand même", BSMenuOnline::NoticeText(Texts, Note).Contains(TEXT("Refusé")));
+	BS_TRUE("quatre couleurs de joueur", Full().PlayerColors.Num() == 4);
+
+	// Accueil : l'entrée n'existe que si la partie en ligne est possible
+	FBSMenuHome Way(Full(), Profile());
+	Way.Resize(1920.f);
+	BS_TRUE("entrée de l'accueil", Way.GetPage().Find(TEXT("online")) != nullptr);
+	Way.Input(EBSMenuInput::Down);
+	Way.Input(EBSMenuInput::Accept);
+	BS_TRUE("porte demandée", Way.HasEvent(TEXT("online")));
+	FBSMenuHome Alone(Slice(), Profile());
+	Alone.Resize(1920.f);
+	BS_TRUE("cachée dans la partie courte", Alone.GetPage().Find(TEXT("online")) == nullptr);
+
+	// Porte : ouvrir, adresse vide, saisie, connexion, échec
+	FBSMenuOnline Door(Full(), FBSMenuOnlineView());
+	Door.Resize(1920.f);
+	Wait(Door, 1.f);
+	BS_TRUE("porte propre", PaintFlaws(Door, "coop_porte").IsEmpty());
+	BS_TRUE("ouvrir d'abord", Door.GetPage().FocusId() == FString(TEXT("host")));
+	Door.Input(EBSMenuInput::Accept);
+	BS_TRUE("demande d'ouverture", Door.HasEvent(TEXT("online.host")));
+	const int32 Sent = Door.Events.Num();
+	Door.Input(EBSMenuInput::Accept);
+	BS_TRUE("second appui sans effet", Door.Events.Num() == Sent);
+	Door.Input(EBSMenuInput::Back);
+	BS_TRUE("Échap annule l'ouverture sans fermer", Door.HasEvent(TEXT("online.leave")) && !Door.HasEvent(TEXT("close")));
+	Door.Input(EBSMenuInput::Accept);
+	FBSMenuOnlineView Busy;
+	Busy.Notice.Key = TEXT("status.host_failed");
+	Busy.Notice.Serial = 1;
+	Door.SetView(Busy);
+	Door.Input(EBSMenuInput::Accept);
+	Busy.Notice.Serial = 2;
+	Door.SetView(Busy);
+	const int32 Before = Door.Events.Num();
+	Door.Input(EBSMenuInput::Accept);
+	BS_TRUE("même échec deux fois : la main revient aussitôt", Door.Events.Num() == Before + 1);
+	Wait(Door, 2.1f);
+	BS_TRUE("silence du réseau : dit à l'écran", PaintFlaws(Door, "coop_silence").IsEmpty() && ShowsText(Door, TEXT("Pas de réponse")));
+	Door.Events.Reset();
+	Door.Input(EBSMenuInput::Down);
+	Door.Pasted(TEXT("10.0.0.9"));
+	BS_TRUE("coller sur le champ ouvre la saisie", Door.IsTyping() && Door.GetAddress() == FString(TEXT("10.0.0.9")));
+	Door.Input(EBSMenuInput::Accept);
+	BS_TRUE("ouverture muette annulée avant de rejoindre", Door.Events.Num() == 2 && Door.Events[0].Id == FString(TEXT("online.leave")) && Door.Events[1].Id == FString(TEXT("online.join")));
+	Busy.Notice.Serial = 3;
+	Door.SetView(Busy);
+	Door.SetView(FBSMenuOnlineView());
+	Door.Input(EBSMenuInput::Accept);
+	while (!Door.GetAddress().IsEmpty()) { Door.Input(EBSMenuInput::Erase); }
+	Door.Input(EBSMenuInput::Back);
+	Door.Input(EBSMenuInput::Up);
+	Door.Events.Reset();
+	Door.Input(EBSMenuInput::Down);
+	BS_TRUE("champ sous l'entrée", Door.GetPage().FocusId() == FString(TEXT("address")));
+	Door.Input(EBSMenuInput::Down);
+	Door.Input(EBSMenuInput::Accept);
+	BS_TRUE("adresse vide : rien n'est demandé", !Door.HasEvent(TEXT("online.join")) && Door.GetPage().FocusId() == FString(TEXT("address")));
+	Wait(Door, 0.4f);
+	BS_TRUE("message d'adresse vide", PaintFlaws(Door, "coop_porte_vide").IsEmpty());
+	Door.Input(EBSMenuInput::Accept);
+	BS_TRUE("saisie ouverte", Door.IsTyping());
+	Door.Typed(TEXT("192"));
+	Door.PointerMove({5.f, 5.f});
+	Door.PointerMove({200.f, 370.f});
+	BS_TRUE("survoler ne coupe pas la saisie", Door.IsTyping() && Door.GetPage().FocusId() == FString(TEXT("address")));
+	Door.Pasted(TEXT(" 82.64.10.7:24680\r\n"));
+	BS_TRUE("collage nettoyé", Door.GetAddress() == FString(TEXT("82.64.10.7:24680")));
+	Door.Input(EBSMenuInput::Accept);
+	BS_TRUE("entrée : connexion", Door.HasEvent(TEXT("online.join")) && !Door.IsTyping());
+	BS_TRUE("adresse transmise", Door.Events[Door.Events.Num() - 1].Arg == FString(TEXT("82.64.10.7:24680")));
+	FBSMenuOnlineView Joining;
+	Joining.Stage = EBSMenuOnlineStage::Joining;
+	Door.SetView(Joining);
+	Wait(Door, 0.7f);
+	BS_TRUE("connexion en cours propre", PaintFlaws(Door, "coop_connexion").IsEmpty());
+	BS_TRUE("on peut annuler", Door.GetPage().FocusId() == FString(TEXT("leave")));
+	Door.Input(EBSMenuInput::Back);
+	BS_TRUE("retour annule la connexion", Door.HasEvent(TEXT("online.leave")) && !Door.HasEvent(TEXT("close")));
+	FBSMenuOnlineView Failed;
+	Failed.Notice.Key = TEXT("fail.connect_timeout");
+	Door.SetView(Failed);
+	Wait(Door, 0.4f);
+	BS_TRUE("adresse gardée après l'échec", Door.GetAddress() == FString(TEXT("82.64.10.7:24680")));
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		Door.Resize(W);
+		BS_TRUE("échec lisible", PaintFlaws(Door, W < 1500.f ? "coop_echec_4_3" : (W > 2000.f ? "coop_echec_21_9" : "coop_echec"), W).IsEmpty());
+	}
+	Door.Resize(1920.f);
+	BS_TRUE("échec affiché", ShowsText(Door, TEXT("L'hôte ne répond pas")));
+	Door.Input(EBSMenuInput::Accept);
+	BS_TRUE("nouvel essai : l'ancien échec s'efface", !ShowsText(Door, TEXT("L'hôte ne répond pas")) && ShowsText(Door, TEXT("Connexion…")));
+	Failed.Notice.Serial = 1;
+	Door.SetView(Failed);
+	BS_TRUE("nouvel échec affiché", ShowsText(Door, TEXT("L'hôte ne répond pas")));
+	Door.Input(EBSMenuInput::Back);
+	BS_TRUE("retour ferme la porte", Door.HasEvent(TEXT("close")));
+
+	// Manette : l'adresse se compose au pavé
+	FBSMenuOnline Pad(Full(), FBSMenuOnlineView());
+	Pad.Env.bPad = true;
+	Pad.Resize(1920.f);
+	Pad.Input(EBSMenuInput::Down);
+	Pad.Input(EBSMenuInput::Accept);
+	BS_TRUE("pavé ouvert sur le 1", Pad.GetPage().FocusId() == FString(TEXT("key:1")));
+	Pad.Input(EBSMenuInput::Accept);
+	Pad.Input(EBSMenuInput::Right);
+	Pad.Input(EBSMenuInput::Accept);
+	Pad.Input(EBSMenuInput::Down);
+	Pad.Input(EBSMenuInput::Down);
+	Pad.Input(EBSMenuInput::Down);
+	Pad.Input(EBSMenuInput::Accept);
+	BS_TRUE("chiffres au pavé", Pad.GetAddress() == FString(TEXT("120")));
+	Pad.Input(EBSMenuInput::Details);
+	BS_TRUE("Y efface", Pad.GetAddress() == FString(TEXT("12")));
+	Wait(Pad, 0.6f);
+	BS_TRUE("pavé propre", PaintFlaws(Pad, "coop_pave").IsEmpty());
+	Pad.Input(EBSMenuInput::Right);
+	Pad.Input(EBSMenuInput::Right);
+	BS_TRUE("colonne de droite du pavé atteinte", Pad.GetPage().FocusId() == FString(TEXT("join")));
+	Pad.Input(EBSMenuInput::Up);
+	BS_TRUE("effacer au-dessus", Pad.GetPage().FocusId() == FString(TEXT("erase")));
+	Pad.Input(EBSMenuInput::Up);
+	Pad.Input(EBSMenuInput::Accept);
+	BS_TRUE("tout effacer", Pad.GetAddress().IsEmpty() && Pad.IsTyping());
+	Pad.Input(EBSMenuInput::Up);
+	Pad.Input(EBSMenuInput::Accept);
+	BS_TRUE("coller demandé", Pad.HasEvent(TEXT("paste")));
+	Pad.Input(EBSMenuInput::Back);
+	BS_TRUE("B ferme le pavé, pas l'écran", !Pad.IsTyping() && !Pad.HasEvent(TEXT("close")));
+	BS_PASS;
+}
+
+namespace BSMenusTestUtil
+{
+	inline FBSMenuOnlineView Lobby(bool bHost, int32 Players)
+	{
+		const TCHAR* Heroes[] = {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")};
+		FBSMenuOnlineView V;
+		V.Stage = EBSMenuOnlineStage::Lobby;
+		V.bHost = bHost;
+		V.MySlot = bHost ? 1 : 2;
+		for (int32 I = 0; I < Players; ++I)
+		{
+			FBSMenuOnlinePlayer P;
+			P.Slot = I + 1;
+			P.Hero = Full().HeroIndex(FString(Heroes[I])) >= 0 ? FString(Heroes[I]) : Full().Heroes[I % Full().Heroes.Num()].Id;
+			P.bReady = I == 0 || I == 2;
+			V.Players.Add(P);
+		}
+		V.Mode = Full().DefaultMode;
+		V.Difficulty = Full().DefaultDifficulty;
+		V.Map = Full().Maps[0].Id;
+		V.Modes = {TEXT("complete"), TEXT("tranche")};
+		V.Addresses = {{TEXT("192.168.1.20:24680"), EBSMenuOnlineReach::Local}, {TEXT("100.94.12.7:24680"), EBSMenuOnlineReach::Tunnel}, {TEXT("82.64.10.7:24680"), EBSMenuOnlineReach::Public}};
+		V.Nat = TEXT("cgnat");
+		V.PingMs = 38;
+		return V;
+	}
+	inline FString LastArg(const FBSMenuScreen& S, const TCHAR* Id)
+	{
+		FString Out = TEXT("(rien)");
+		for (const FBSMenuEvent& E : S.Events)
+		{
+			if (E.Id == FString(Id)) { Out = E.Arg; }
+		}
+		return Out;
+	}
+}
+
+BS_TEST(FBSMenusLobbyOrderTest, "BestSlayer.Menus.SalonDesordre")
+{
+	using namespace BSMenusTestUtil;
+	FBSMenuOnlineView V = Lobby(true, 2);
+	FBSMenuOnline S(Full(), V);
+	S.Resize(1920.f);
+	Wait(S, 1.f);
+	const FString First = S.CurrentHero().Id;
+	S.Input(EBSMenuInput::Down);
+	Wait(S, 0.3f);
+	const FString Second = LastArg(S, TEXT("online.hero"));
+	S.Input(EBSMenuInput::Up);
+	Wait(S, 0.3f);
+	BS_TRUE("aller et retour demandés", !(Second == First) && LastArg(S, TEXT("online.hero")) == First);
+	V.PingMs = 50;
+	S.SetView(V); // vue sans rapport, encore au premier héros
+	V.Players[0].Hero = Second;
+	S.SetView(V); // réponse à la première demande
+	BS_TRUE("la réponse dépassée ne change pas le héros montré", S.CurrentHero().Id == First);
+	V.Players[0].Hero = First;
+	S.SetView(V);
+	V.Players[0].Hero = Second;
+	S.SetView(V);
+	BS_TRUE("demandes réglées : un choix venu de l'hôte s'affiche", S.CurrentHero().Id == Second);
+	// Départ : une seule demande, et l'écran le dit
+	V.Players.RemoveAt(1);
+	S.SetView(V);
+	S.Input(EBSMenuInput::Back);
+	S.Input(EBSMenuInput::Back);
+	int32 Leaves = 0;
+	for (const FBSMenuEvent& E : S.Events) { Leaves += E.Id == FString(TEXT("online.leave")) ? 1 : 0; }
+	BS_TRUE("départ demandé une fois", Leaves == 1 && ShowsText(S, TEXT("Départ…")));
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusLobbyTest, "BestSlayer.Menus.Salon")
+{
+	using namespace BSMenusTestUtil;
+	// Hôte : héros, puis équipe
+	FBSMenuOnlineView V = Lobby(true, 1);
+	FBSMenuOnline Host(Full(), V);
+	Host.Resize(1920.f);
+	Wait(Host, 1.f);
+	BS_TRUE("le héros d'abord", !Host.IsOnTeam());
+	BS_TRUE("rien annoncé sans bouger", !Host.HasEvent(TEXT("online.hero")));
+	V = Lobby(true, 4);
+	Host.SetView(V);
+	BS_TRUE("arrivée : un son", Host.Sounds.Contains(EBSMenuSound::Open));
+	Wait(Host, 0.6f);
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		Host.Resize(W);
+		BS_TRUE("choix du héros propre", PaintFlaws(Host, W < 1500.f ? "coop_heros_4_3" : (W > 2000.f ? "coop_heros_21_9" : "coop_heros"), W).IsEmpty());
+	}
+	Host.Resize(1920.f);
+	// Un défilement rapide n'annonce que le héros sur lequel il s'arrête
+	Host.Input(EBSMenuInput::Down);
+	Host.Input(EBSMenuInput::Down);
+	Wait(Host, 0.1f);
+	BS_TRUE("pas encore annoncé", !Host.HasEvent(TEXT("online.hero")));
+	Wait(Host, 0.3f);
+	BS_TRUE("héros annoncé", LastArg(Host, TEXT("online.hero")) == Host.CurrentHero().Id);
+	const FString Watched = Host.CurrentHero().Id;
+	// Une réponse en retard (l'ancien héros) ne ramène pas la liste ; la bonne la confirme
+	Host.SetView(V);
+	BS_TRUE("réponse en retard ignorée", Host.CurrentHero().Id == Watched);
+	Host.Input(EBSMenuInput::Accept);
+	BS_TRUE("étape équipe", Host.IsOnTeam() && Host.CurrentHero().Id == Watched);
+	V.Players[0].Hero = Watched;
+	Host.SetView(V);
+	Wait(Host, 0.8f);
+	BS_TRUE("bouton en attente, expliqué", Host.GetPage().FocusId() == FString(TEXT("start")) && !Host.GetPage().Focused()->bEnabled);
+	Host.Input(EBSMenuInput::Accept);
+	BS_TRUE("pas de départ sans les autres", !Host.HasEvent(TEXT("online.start")));
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		Host.Resize(W);
+		BS_TRUE("équipe propre", PaintFlaws(Host, W < 1500.f ? "coop_equipe_4_3" : (W > 2000.f ? "coop_equipe_21_9" : "coop_equipe"), W).IsEmpty());
+	}
+	Host.Resize(1920.f);
+	// Tout s'atteint à la manette
+	TArray<FString> Seen;
+	for (const EBSMenuInput Dir : {EBSMenuInput::Up, EBSMenuInput::Up, EBSMenuInput::Up, EBSMenuInput::Up})
+	{
+		Host.Input(Dir);
+		Seen.Add(Host.GetPage().FocusId());
+	}
+	BS_TRUE("réglages atteints en montant", Seen.Contains(FString(TEXT("map"))) && Seen.Contains(FString(TEXT("difficulty"))));
+	Host.Input(EBSMenuInput::Up);
+	while (!(Host.GetPage().FocusId() == FString(TEXT("mode"))))
+	{
+		Host.Input(EBSMenuInput::Up);
+	}
+	Host.Input(EBSMenuInput::Right);
+	const FString Mode = LastArg(Host, TEXT("online.mode"));
+	BS_TRUE("mode en ligne seulement", !(Mode == V.Mode) && V.Modes.Contains(Mode));
+	BS_TRUE("le réseau décide : rien ne change avant sa réponse", Host.GetView().Mode == V.Mode);
+	// Adresses : la publique reste masquée jusqu'à l'appui, puis se copie en clair
+	auto Shows = [&Host](const TCHAR* Text)
+	{
+		FRecorder R;
+		Host.Paint(R);
+		for (const FRecorder::FLine& L : R.Lines)
+		{
+			if (L.Text.Contains(Text)) { return true; }
+		}
+		return false;
+	};
+	BS_TRUE("adresse locale en clair", Shows(TEXT("192.168.1.20")));
+	BS_TRUE("adresse publique masquée", !Shows(TEXT("82.64.10.7")));
+	V.Nat = TEXT("open");
+	Host.SetView(V);
+	const FBSMenuRect Public = Host.GetPage().Find(TEXT("address:2"))->Rect;
+	Host.PointerMove({Public.X + 5.f, Public.Y + 5.f});
+	Host.PointerDown({Public.X + 5.f, Public.Y + 5.f});
+	BS_TRUE("adresse copiée", LastArg(Host, TEXT("copy")) == FString(TEXT("82.64.10.7:24680")));
+	Wait(Host, 0.2f);
+	BS_TRUE("copie confirmée", Shows(TEXT("Copiée")) && PaintFlaws(Host, "coop_equipe_copie").IsEmpty());
+	Wait(Host, 3.f);
+	BS_TRUE("de nouveau masquée", !Shows(TEXT("82.64.10.7")));
+	V.Nat = TEXT("cgnat");
+	Host.SetView(V);
+	BS_TRUE("Internet injoignable : rien à copier", !Host.GetPage().Find(TEXT("address:2"))->bEnabled && Shows(TEXT("injoignable")));
+	// Tous prêts
+	for (FBSMenuOnlinePlayer& P : V.Players) { P.bReady = true; }
+	V.bCanStart = true;
+	V.Nat = TEXT("open");
+	Host.SetView(V);
+	V.Players[1].Hero = TEXT("breche");
+	Host.SetView(V);
+	BS_TRUE("prêt des autres : un son", Host.Sounds.Contains(EBSMenuSound::HeroLock));
+	Wait(Host, 0.8f);
+	BS_TRUE("équipe prête propre", PaintFlaws(Host, "coop_prets").IsEmpty());
+	const FBSMenuRect Go = Host.GetPage().Find(TEXT("start"))->Rect;
+	Host.PointerDown({Go.X + 5.f, Go.Y + 5.f});
+	BS_TRUE("départ demandé", Host.HasEvent(TEXT("online.start")));
+	const int32 Starts = Host.Events.Num();
+	Host.PointerDown({Go.X + 5.f, Go.Y + 5.f});
+	BS_TRUE("double clic : un seul départ", Host.Events.Num() == Starts);
+	Wait(Host, 2.1f);
+	// Beaucoup de cartes réseau : chaque portée garde sa place
+	V.Addresses = {{TEXT("10.0.0.2:24680"), EBSMenuOnlineReach::Local}, {TEXT("10.0.0.3:24680"), EBSMenuOnlineReach::Local}, {TEXT("10.0.0.4:24680"), EBSMenuOnlineReach::Local}, {TEXT("100.94.12.7:24680"), EBSMenuOnlineReach::Tunnel}, {TEXT("82.64.10.7:24680"), EBSMenuOnlineReach::Public}};
+	Host.SetView(V);
+	BS_TRUE("une adresse par portée", Host.GetPage().Find(TEXT("address:3")) != nullptr && Host.GetPage().Find(TEXT("address:4")) != nullptr);
+	// Retour : héros, puis question avant de renvoyer tout le monde
+	Host.Input(EBSMenuInput::Back);
+	BS_TRUE("retour au héros", !Host.IsOnTeam() && !Host.HasEvent(TEXT("online.leave")));
+	Host.Input(EBSMenuInput::Back);
+	BS_TRUE("question avant de fermer le salon", Host.GetConfirm().bOpen && !Host.HasEvent(TEXT("online.leave")));
+	Wait(Host, 0.5f);
+	BS_TRUE("question propre", PaintFlaws(Host, "coop_quitter").IsEmpty());
+	V.Stage = EBSMenuOnlineStage::Loading;
+	Host.SetView(V);
+	BS_TRUE("chargement : équipe à l'écran", Host.IsOnTeam());
+
+	// Invité : le prêt passe par l'hôte
+	V = Lobby(false, 3);
+	FBSMenuOnline Guest(Full(), V);
+	Guest.Resize(1920.f);
+	Wait(Guest, 0.8f);
+	BS_TRUE("mon héros montré", Guest.CurrentHero().Id == V.Players[1].Hero);
+	// Aller et retour plus rapide que l'hôte : le héros verrouillé est bien celui à l'écran
+	Guest.Input(EBSMenuInput::Down);
+	Wait(Guest, 0.3f);
+	Guest.Input(EBSMenuInput::Up);
+	Guest.Input(EBSMenuInput::Accept);
+	BS_TRUE("dernier héros redemandé avant le prêt", LastArg(Guest, TEXT("online.hero")) == V.Players[1].Hero);
+	int32 AtHero = -1;
+	int32 AtReady = -1;
+	for (int32 I = 0; I < Guest.Events.Num(); ++I)
+	{
+		if (Guest.Events[I].Id == FString(TEXT("online.hero"))) { AtHero = I; }
+		if (Guest.Events[I].Id == FString(TEXT("online.ready"))) { AtReady = I; }
+	}
+	BS_TRUE("héros avant prêt", AtHero >= 0 && AtHero < AtReady);
+	Guest.Input(EBSMenuInput::Down);
+	BS_TRUE("liste bloquée en attendant la réponse", Guest.CurrentHero().Id == V.Players[1].Hero);
+	Wait(Guest, 2.2f);
+	Guest.Events.Reset();
+	Guest.Input(EBSMenuInput::Accept);
+	BS_TRUE("prêt demandé", LastArg(Guest, TEXT("online.ready")) == FString(TEXT("1")));
+	BS_TRUE("l'étape attend l'hôte", !Guest.IsOnTeam());
+	V.Players[1].bReady = true;
+	Guest.SetView(V);
+	BS_TRUE("étape équipe", Guest.IsOnTeam());
+	Guest.Input(EBSMenuInput::Accept);
+	BS_TRUE("double appui sans effet", LastArg(Guest, TEXT("online.ready")) == FString(TEXT("1")));
+	Wait(Guest, 0.8f);
+	BS_TRUE("attente propre", PaintFlaws(Guest, "coop_invite").IsEmpty());
+	BS_TRUE("réglages de l'hôte en lecture seule", Guest.GetPage().Find(TEXT("mode")) == nullptr);
+	Guest.Input(EBSMenuInput::Accept);
+	BS_TRUE("plus prêt", LastArg(Guest, TEXT("online.ready")) == FString(TEXT("0")));
+	V.Players[1].bReady = false;
+	Guest.SetView(V);
+	BS_TRUE("retour au choix", !Guest.IsOnTeam());
+	V.Stage = EBSMenuOnlineStage::Loading;
+	V.PingMs = 180;
+	Guest.SetView(V);
+	Wait(Guest, 0.8f);
+	BS_TRUE("chargement propre", PaintFlaws(Guest, "coop_chargement").IsEmpty());
+	V.Stage = EBSMenuOnlineStage::Lobby;
+	Guest.SetView(V);
+	BS_TRUE("lancement annulé : l'invité pas prêt retrouve son choix", !Guest.IsOnTeam());
+	// Retour d'une partie : tout le monde revalide
+	V = Lobby(false, 3);
+	V.Notice.Key = TEXT("status.back_in_lobby");
+	FBSMenuOnline Again(Full(), V);
+	Again.Resize(1920.f);
+	Wait(Again, 0.8f);
+	BS_TRUE("retour au salon propre", PaintFlaws(Again, "coop_retour").IsEmpty());
+	V.Notice.Key = TEXT("notice.start_timeout");
+	Again.SetView(V);
+	Wait(Again, 0.3f);
+	BS_TRUE("avis visible au salon", PaintFlaws(Again, "coop_avis_salon").IsEmpty());
+	// L'hôte ferme : retour à la porte, avec la raison
+	V = FBSMenuOnlineView();
+	V.Notice.Key = TEXT("notice.host_left");
+	Again.SetView(V);
+	Wait(Again, 0.5f);
+	BS_TRUE("porte et raison", !Again.IsOnTeam() && Again.GetPage().Find(TEXT("host")) != nullptr && PaintFlaws(Again, "coop_hote_parti").IsEmpty());
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusReconnectTest, "BestSlayer.Menus.Reconnexion")
+{
+	using namespace BSMenusTestUtil;
+	FBSMenuReconnect S(Full().Texts);
+	S.Resize(1920.f);
+	S.SetSeconds(30.f);
+	S.Input(EBSMenuInput::Back);
+	BS_TRUE("appui de combat ignoré", !S.GetConfirm().bOpen);
+	Wait(S, 1.5f);
+	BS_EQ("secondes arrondies au-dessus", S.ShownSeconds(), 29);
+	S.SetSeconds(18.2f);
+	BS_EQ("le réseau recale le temps", S.ShownSeconds(), 19);
+	BS_TRUE("écran propre", PaintFlaws(S, "reconnexion").IsEmpty());
+	S.Input(EBSMenuInput::Back);
+	BS_TRUE("question d'abord", S.GetConfirm().bOpen && !S.HasEvent(TEXT("online.give_up")));
+	Wait(S, 0.4f);
+	BS_TRUE("question propre", PaintFlaws(S, "reconnexion_quitter").IsEmpty());
+	S.Input(EBSMenuInput::Accept);
+	BS_TRUE("Attendre par défaut", !S.GetConfirm().bOpen && !S.HasEvent(TEXT("online.give_up")));
+	S.Input(EBSMenuInput::Back);
+	Wait(S, 0.4f);
+	S.Input(EBSMenuInput::Left);
+	if (S.GetConfirm().Page.FocusId() == FString(TEXT("no"))) { S.Input(EBSMenuInput::Right); }
+	S.Input(EBSMenuInput::Accept);
+	BS_TRUE("abandon confirmé", S.HasEvent(TEXT("online.give_up")));
+	S.Events.Reset();
+	S.Input(EBSMenuInput::Back);
+	S.Input(EBSMenuInput::Accept);
+	BS_TRUE("départ demandé une fois", S.Events.Num() == 0 && !S.GetConfirm().bOpen);
+	Wait(S, 25.f);
+	BS_EQ("jamais négatif", S.ShownSeconds(), 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 {
 	using namespace BSMenusTestUtil;
@@ -755,6 +1258,29 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 		BS_FALSE("Retour ferme d'abord les combos", Pause.HasEvent(TEXT("resume")));
 		Pause.Input(EBSMenuInput::Back);
 		BS_TRUE("puis reprend la partie", Pause.HasEvent(TEXT("resume")));
+	}
+	// Suspendre : proposé tout de suite entre deux vagues, annoncé pour la fin de la vague pendant un combat
+	for (const bool bNow : {true, false})
+	{
+		FBSMenuRun Held = Run();
+		Held.bSuspendExists = true;
+		Held.bSuspendNow = bNow;
+		Held.SuspendWhy = bNow ? TEXT("") : TEXT("Disponible une fois le boss vaincu");
+		FBSMenuPause Pause(Slice(), Held);
+		Pause.Resize(1920.f);
+		Wait(Pause, 1.f);
+		const FBSMenuItem* Item = Pause.GetPage().Find(TEXT("suspend"));
+		BS_TRUE("ligne présente", Item != nullptr && Item->bEnabled == bNow);
+		BS_TRUE("pause avec suspension lisible", PaintFlaws(Pause, bNow ? "pause_suspendre" : "pause_suspendre_plus_tard").IsEmpty());
+		if (!bNow) { continue; }
+		Held.SuspendLoss = TEXT("La reprise ne rendra pas « Marchand Louche » ni « Portail de la Faille ». Ta partie, elle, est gardée.");
+		FBSMenuPause Risk(Slice(), Held);
+		Risk.Resize(1920.f);
+		for (int32 I = 0; I < 3; ++I) { Risk.Input(EBSMenuInput::Down); }
+		Risk.Input(EBSMenuInput::Accept);
+		Wait(Risk, 0.6f);
+		BS_TRUE("perte annoncée", Risk.GetConfirm().bOpen && !Risk.HasEvent(TEXT("suspend")));
+		BS_TRUE("annonce lisible", PaintFlaws(Risk, "pause_suspendre_perte").IsEmpty());
 	}
 	{
 		// Touches changées par le joueur : les combos les écrivent, plus celles d'origine
@@ -903,6 +1429,17 @@ BS_TEST(FBSMenusEndTest, "BestSlayer.Menus.FinDePartie")
 			BS_TRUE("Rejouer", EndScreen.HasEvent(TEXT("replay")));
 		}
 	}
+	// Clavier posé, manette prise : la pastille du bouton change aussitôt, le focus reste
+	FBSMenuEnd Swap(Slice(), End(true));
+	Swap.Resize(1920.f);
+	Wait(Swap, 5.f);
+	Swap.Input(EBSMenuInput::Right);
+	const FString Held = Swap.GetPage().FocusId();
+	BS_TRUE("clavier", Swap.GetPage().Find(TEXT("replay"))->Tag == FString(TEXT("Entrée")));
+	Swap.Env.bPad = true;
+	Swap.Tick(1.f / 60.f);
+	BS_TRUE("manette", Swap.GetPage().Find(TEXT("replay"))->Tag == FString(TEXT("A")));
+	BS_TRUE("focus gardé", Swap.GetPage().FocusId() == Held);
 	// Dégâts : les coups inconnus du kit finissent dans « autres », la somme des parts fait 1
 	const TArray<FBSMenuSource> Rows = BSMenuEndModel::Sources(Slice(), End(true));
 	float Sum = 0.f;
@@ -1063,6 +1600,10 @@ BS_TEST(FBSMenusKeysTest, "BestSlayer.Menus.Touches")
 		BS_TRUE("touche d'origine de la case", Label(TEXT("key:jump")) == FString(TEXT("Espace")));
 		S.Input(EBSMenuInput::Details);
 		BS_TRUE("déjà d'origine", Label(TEXT("key:jump")) == FString(TEXT("Espace")) && !S.WantsKey());
+		S.Input(EBSMenuInput::Erase);
+		BS_TRUE("case vidée", Label(TEXT("key:jump")) == FString(TEXT("—")) && !S.WantsKey());
+		S.Input(EBSMenuInput::Details);
+		BS_TRUE("case vidée puis rendue", Label(TEXT("key:jump")) == FString(TEXT("Espace")));
 		Click(TEXT("pad:jump"));
 		S.KeyPressed(TEXT("Gamepad_LeftThumbstick"));
 		BS_TRUE("bouton de manette posé", !S.WantsKey() && Label(TEXT("pad:jump")) == FString(TEXT("L3")));

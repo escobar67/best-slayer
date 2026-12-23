@@ -33,6 +33,12 @@ struct FBSMenuProfile
 	TArray<FString> Recent;
 	/** Partie suspendue à reprendre (vide : aucune). */
 	FString Suspended;
+	/** Son arène et sa difficulté, en identifiants. */
+	FString SuspendedMap;
+	FString SuspendedDifficulty;
+	/** Pourquoi elle n'est plus jouable (jeu mis à jour, fichier abîmé) ; vide : jouable. */
+	FString SuspendedWhy;
+	bool CanResume() const { return !Suspended.IsEmpty() && SuspendedWhy.IsEmpty(); }
 	FBSMenuLaunch Last;
 	/** « Alpha 0.1 · build 12 ». */
 	FString Version;
@@ -98,14 +104,8 @@ private:
 	void PaintHero(IBSMenuCanvas& C) const;
 	void PaintSetup(IBSMenuCanvas& C) const;
 	void PaintArt(IBSMenuCanvas& C) const;
-	void PaintSheet(IBSMenuCanvas& C, const FBSMenuRect& R) const;
 	void PaintHints(IBSMenuCanvas& C) const;
 	float EntryAlpha(int32 Index) const;
-	/** Écran plus étroit que 5:3 (4:3, 5:4) : les héros deviennent des vignettes, pour laisser sa place au portrait. */
-	bool IsNarrow() const { return Width < 1600.f; }
-	/** Bord droit de la liste des héros. */
-	float ListRight() const { return IsNarrow() ? 72.f + 148.f : 72.f + 380.f; }
-	FBSMenuRect SheetRect() const { return FBSMenuRect{Width - 72.f - 640.f, 0.f, 640.f, 1080.f}; }
 };
 
 /** Crédits et licences (credits_screen.gd) : liste défilante. Événement : « close ». */

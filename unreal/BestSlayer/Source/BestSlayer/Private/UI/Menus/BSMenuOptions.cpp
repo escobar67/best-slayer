@@ -88,6 +88,7 @@ FBSMenuSettings BSMenuOptions::Clamp(const FBSMenuSettings& In)
 	S.EffectsQuality = FMath::Clamp(S.EffectsQuality, -1, 2);
 	S.ScreenShake = FMath::Clamp(S.ScreenShake, 0.f, 1.f);
 	S.Vibration = FMath::Clamp(S.Vibration, 0.f, 1.f);
+	S.NumberSize = FMath::Clamp(S.NumberSize, 0.5f, 2.f);
 	return S;
 }
 
@@ -144,6 +145,9 @@ FString BSMenuOptions::HelpOf(const FString& Id)
 		{TEXT("pad"), TEXT("Vitesse de la caméra au stick droit.")},
 		{TEXT("invert"), TEXT("Pousser vers le haut fait regarder vers le bas.")},
 		{TEXT("assist"), TEXT("Le stick ralentit près d'un ennemi et les coups se tournent vers lui.")},
+		{TEXT("aim_cursor"), TEXT("Petit viseur au centre : il s'écarte à chaque attaque et cerne l'ennemi à portée.")},
+		{TEXT("hitstop"), TEXT("L'image se fige un court instant quand un coup porte.")},
+		{TEXT("numbers"), TEXT("Taille des dégâts affichés au-dessus des ennemis.")},
 		{TEXT("hud_scale"), TEXT("Taille de la vie, des capacités, de l'or et des objets pendant la partie.")},
 		{TEXT("hud_opacity"), TEXT("Rend l'affichage de la partie plus discret.")},
 		{TEXT("colorblind"), TEXT("Change les couleurs de danger pour qu'elles restent faciles à distinguer.")},
@@ -183,6 +187,7 @@ float* FBSMenuOptionsScreen::SliderOf(const FString& Id, float& Lo, float& Hi, f
 	if (Is(TEXT("pad"))) { Lo = 0.1f; Hi = 3.f; Step = 0.1f; return &Settings.PadSensitivity; }
 	if (Is(TEXT("fov"))) { Lo = 60.f; Hi = 110.f; Step = 1.f; return &Settings.Fov; }
 	if (Is(TEXT("shake"))) { return &Settings.ScreenShake; }
+	if (Is(TEXT("numbers"))) { Lo = 0.5f; Hi = 2.f; Step = 0.1f; return &Settings.NumberSize; }
 	if (Is(TEXT("vibration"))) { return &Settings.Vibration; }
 	return nullptr;
 }
@@ -271,15 +276,18 @@ void FBSMenuOptionsScreen::Rebuild()
 			Switch(TEXT("invert"), T(TEXT("options.inverser_l_axe_vertical")), Settings.bInvertY);
 		}
 		Switch(TEXT("assist"), T(TEXT("options.aim_assist")), Settings.bAimAssist);
+		Switch(TEXT("aim_cursor"), T(TEXT("options.aim_cursor")), Settings.bAimCursor);
 		Switch(TEXT("reserve"), T(TEXT("options.offer_reserve")), Settings.bOfferReserve);
 		Slide(TEXT("vibration"), T(TEXT("options.vibrations")));
 		Slide(TEXT("shake"), T(TEXT("options.secousse_de_l_ecran")));
+		Switch(TEXT("hitstop"), T(TEXT("options.arret_sur_image_a")), Settings.bHitstop);
 	}
 	else if (Tab == 3)
 	{
 		const TCHAR* Blind[] = {TEXT("options.colorblind.none"), TEXT("options.colorblind.protanopia"), TEXT("options.colorblind.deuteranopia"), TEXT("options.colorblind.tritanopia")};
 		Slide(TEXT("hud_scale"), T(TEXT("options.hud_scale")));
 		Slide(TEXT("hud_opacity"), T(TEXT("options.hud_opacity")));
+		Slide(TEXT("numbers"), T(TEXT("options.taille_des_chiffres_de")));
 		Pick(TEXT("colorblind"), T(TEXT("options.colorblind_mode")), T(Blind[Settings.Colorblind]));
 		const TCHAR* Shots[] = {TEXT("options.cinematic_camera.full"), TEXT("options.cinematic_camera.reduced"), TEXT("options.cinematic_camera.off")};
 		Pick(TEXT("cinematic"), T(TEXT("options.cinematic_camera")), T(Shots[Settings.Cinematic]));
@@ -392,11 +400,6 @@ void FBSMenuOptionsScreen::AfterKey(bool bAnswered)
 
 void FBSMenuOptionsScreen::OnTick(float Dt)
 {
-	if (bPadShown != Env.bPad)
-	{
-		bPadShown = Env.bPad;
-		Rebuild(); // les pastilles suivent l'appareil en main
-	}
 	if (!Keys) { return; }
 	FreshAge += Dt;
 	if (Keys->IsAsking() && !Confirm.bOpen)
@@ -497,6 +500,13 @@ bool FBSMenuOptionsScreen::OnInput(EBSMenuInput In)
 		else { Sound(EBSMenuSound::Refuse); }
 		return true;
 	}
+	if (In == EBSMenuInput::Erase && Keys != nullptr && Cell != nullptr && Cell->Kind == EBSMenuItemKind::Custom)
+	{
+		const bool bDone = Keys->Clear(Cell->Id.Mid(4, 64), Cell->Id.StartsWith(TEXT("pad:")));
+		Sound(bDone ? EBSMenuSound::Accept : EBSMenuSound::Refuse);
+		if (bDone) { Rebuild(); }
+		return true;
+	}
 	if (In == EBSMenuInput::PrevTab || In == EBSMenuInput::NextTab)
 	{
 		SetTab(Tab + (In == EBSMenuInput::NextTab ? 1 : -1));
@@ -534,6 +544,8 @@ void FBSMenuOptionsScreen::OnAdjust(const FBSMenuItem& Item, int32 Step)
 	else if (Is(TEXT("taa"))) { Settings.bTemporalAA = !Settings.bTemporalAA; }
 	else if (Is(TEXT("ssao"))) { Settings.bAmbientOcclusion = !Settings.bAmbientOcclusion; }
 	else if (Is(TEXT("glow"))) { Settings.bGlow = !Settings.bGlow; }
+	else if (Is(TEXT("aim_cursor"))) { Settings.bAimCursor = !Settings.bAimCursor; }
+	else if (Is(TEXT("hitstop"))) { Settings.bHitstop = !Settings.bHitstop; }
 	else if (Is(TEXT("assist"))) { Settings.bAimAssist = !Settings.bAimAssist; }
 	else { return; }
 	Changed(true);
@@ -594,8 +606,8 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 	const FBSMenuRect F = Frame();
 	BSMenuDraw::Panel(C, F, Steel.WithA(0.8f), 0.9f);
 	C.Text(F.X + 48.f, F.Y + 84.f, FString(TEXT("Options")), BSMenuDraw::Title(60.f));
-	const float TabX = BSMenuDraw::KeyHintRight(C, F.Right() - 48.f, F.Y + 80.f, FString(Env.bPad ? TEXT("RB") : TEXT("E")), FString(TEXT("Onglets")));
-	BSMenuDraw::KeyHintRight(C, TabX - 4.f, F.Y + 80.f, FString(Env.bPad ? TEXT("LB") : TEXT("Q")), FString());
+	const float TabX = BSMenuDraw::KeyHintRight(C, F.Right() - 48.f, F.Y + 80.f, FString(Env.bPad ? TEXT("RB") : *Env.NextTabKey), FString(TEXT("Onglets")));
+	BSMenuDraw::KeyHintRight(C, TabX - 4.f, F.Y + 80.f, FString(Env.bPad ? TEXT("LB") : *Env.PrevTabKey), FString());
 	if (Tab == CommandsTab && Keys != nullptr) { PaintKeys(C); }
 	else if (Tab == CommandsTab)
 	{
@@ -630,7 +642,7 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 					Also = L.Row.Also[Slot01];
 				}
 			}
-			const FString How = FString(Env.bPad ? TEXT("A : changer. Y : touche d'origine.") : TEXT("Entrée ou clic : changer. Tab : touche d'origine."));
+			const FString How = FString(Env.bPad ? TEXT("A : changer. Y : origine. X : vider.") : TEXT("Entrée ou clic : changer. Tab : origine. Retour arrière : vider."));
 			if (bLost) { Help = FString(TEXT("Cette action ne répond plus ici. ")) + How; }
 			else if (!Also.IsEmpty()) { Help = FString(TEXT("Répond aussi à ")) + Also + FString(TEXT(". ")) + How; }
 			else { Help = How + FString(TEXT(" Échap, F11 et ")) + Keys->PadCancelLabel() + FString(TEXT(" restent fixes.")); }

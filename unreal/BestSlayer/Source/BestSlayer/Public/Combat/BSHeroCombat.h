@@ -312,6 +312,8 @@ public:
 	void SurviveLethalHit(float HealthLeft, float InvulnerabilitySeconds);
 	/** Soin borné aux PV max ; renvoie le soin réel (0 pour un mort). */
 	float Heal(float Amount);
+	/** Partie reprise : PV exacts d'avant (1 au moins, sans dépasser le maximum) ; sans effet sur un mort. */
+	void RestoreHealth(float Value) { if (!bDead) { Health = FMath::Clamp(Value, 1.f, FMath::Max(Config.MaxHealth, 1.f)); } }
 
 	/** Super-armure : vrai si un coup de ce type d'ennemi coupe l'attaque (`hero_hurt.gd > keeps_attack`). */
 	static bool Interrupts(const FBSCombatConfig& Config, const FString& EnemyId, bool bBoss);

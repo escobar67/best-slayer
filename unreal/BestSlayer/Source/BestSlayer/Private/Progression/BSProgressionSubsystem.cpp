@@ -4,6 +4,7 @@
 #include "BestSlayer.h"
 #include "Combat/BSEnemyHit.h"
 #include "Components/CapsuleComponent.h"
+#include "Core/BSRunSave.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Engine/GameInstance.h"
@@ -202,7 +203,7 @@ void UBSProgressionSubsystem::BindRunEvents()
 {
 	Run->Events.LeveledUp = [this](int32 Slot, int32 Level)
 	{
-		if (Slot == LocalSlot) { UBSAudioSubsystem::Cue(this, TEXT("hero.level_up"), FVector::ZeroVector, FString(), false, false); }
+		if (Slot == LocalSlot && !bQuiet) { UBSAudioSubsystem::Cue(this, TEXT("hero.level_up"), FVector::ZeroVector, FString(), false, false); }
 		OnLeveledUp.Broadcast(Slot, Level);
 		QueueOffer(Slot, EBSOfferKind::Level, Level);
 	};
@@ -211,7 +212,7 @@ void UBSProgressionSubsystem::BindRunEvents()
 	Run->Events.ItemTaken = [this](int32 Slot, const FBSItemDef& Item)
 	{
 		const FString* Sound = TakeSounds.Find(Item.Rarity);
-		if (Slot == LocalSlot && Sound && !Sound->IsEmpty()) { UBSAudioSubsystem::Cue(this, *Sound, FVector::ZeroVector, FString(), false, false); }
+		if (Slot == LocalSlot && !bQuiet && Sound && !Sound->IsEmpty()) { UBSAudioSubsystem::Cue(this, *Sound, FVector::ZeroVector, FString(), false, false); }
 		OnItemTaken.Broadcast(Slot, Item);
 	};
 	Run->Events.ResourceGained = [this](int32 Slot, const TArray<FBSResourceAmount>& Gains, int32 OverflowXp)
@@ -459,6 +460,64 @@ void UBSProgressionSubsystem::FinishWave(int32 Wave, bool bPayPrime)
 	}
 }
 
+// --- Partie suspendue ------------------------------------------------------------------------------------------------
+
+void UBSProgressionSubsystem::CollectAll()
+{
+	if (!IsRunning())
+	{
+		return;
+	}
+	bQuiet = true;
+	const TArray<TObjectPtr<ABSGroundPickup>> Lying = MoveTemp(Pickups);
+	Pickups.Reset();
+	for (ABSGroundPickup* P : Lying)
+	{
+		if (!IsValid(P)) { continue; }
+		if (P->PulledBy == 0) { P->PulledBy = P->OwnerSlot > 0 ? P->OwnerSlot : LocalSlot; }
+		Collect(P);
+		P->Destroy();
+	}
+	bQuiet = false;
+}
+
+void UBSProgressionSubsystem::FillSave(FBSRunSave& Out) const
+{
+	if (!Run.IsValid())
+	{
+		return;
+	}
+	Run->FillSave(LocalSlot, Out);
+	for (const FQueuedOffer& Q : Queued)
+	{
+		FBSRunOfferSave Kept;
+		Kept.Level = Q.Kind == EBSOfferKind::Boss ? 0 : FMath::Max(Q.Level, 1);
+		Kept.MinRarity = Q.MinRarity;
+		Out.Offers.Add(Kept);
+	}
+}
+
+bool UBSProgressionSubsystem::Resume(const FBSRunSave& Save)
+{
+	if (!IsRunning())
+	{
+		return false;
+	}
+	bQuiet = true;
+	const bool bOk = Run->Resume(LocalSlot, Save);
+	bQuiet = false;
+	PlayedS = static_cast<double>(Save.Ticks) / 60.0;
+	return bOk;
+}
+
+void UBSProgressionSubsystem::ReopenOffers(const TArray<FBSRunOfferSave>& Kept)
+{
+	for (const FBSRunOfferSave& O : Kept)
+	{
+		if (IsRunning()) { QueueOffer(LocalSlot, O.Level > 0 ? EBSOfferKind::Level : EBSOfferKind::Boss, O.Level, O.MinRarity); }
+	}
+}
+
 // --- Butin au sol ---------------------------------------------------------------------------------------------------
 
 void UBSProgressionSubsystem::DropForKill(const FVector& Feet, const FBSKillLoot& Loot, int32 Wave)
@@ -655,7 +714,7 @@ void UBSProgressionSubsystem::TickPickups(float Dt)
 
 void UBSProgressionSubsystem::Collect(ABSGroundPickup* Pickup)
 {
-	if (Pickup->PulledBy == LocalSlot) { PlayCollectSound(*Pickup); }
+	if (Pickup->PulledBy == LocalSlot && !bQuiet) { PlayCollectSound(*Pickup); }
 	if (!Pickup->Resource.IsEmpty())
 	{
 		Run->Grant(Pickup->OwnerSlot, {{Pickup->Resource, Pickup->Value}});
@@ -711,9 +770,9 @@ void UBSProgressionSubsystem::QueueOffer(int32 Slot, EBSOfferKind Kind, int32 Le
 	}
 	if (Slot == LocalSlot && (!bNow || Offer.OfferId > 0))
 	{
-		Offer.bHeld = Reserve.Holds(bHoldLevelOffers, bBoss);
+		Offer.bHeld = bQuiet || Reserve.Holds(bHoldLevelOffers, bBoss);
 		Queued.Add(Offer);
-		SendQueued();
+		if (!bQuiet) { SendQueued(); }
 	}
 }
 

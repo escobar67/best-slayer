@@ -4,12 +4,16 @@
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
 #include "Bosses/BSBossObserver.h"
+#include "Combat/BSFeedbackModels.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
+#include "Core/BSProfileSubsystem.h"
+#include "Data/BSAssetPaths.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
@@ -166,6 +170,12 @@ bool ABSMatchDirector::TryStart()
 	{
 		return false;
 	}
+	if (bResume && !Suspended.IsValid() && !ReadSuspended())
+	{
+		bFailed = true;
+		Failure = TEXT("la partie suspendue n'est plus là");
+		return false;
+	}
 	TArray<FString> Errors;
 	FBSMatchFiles Files;
 	const bool bRead = BSFlatJsonLoader::LoadDataFile(TEXT("arena_waves.json"), Files.ArenaWaves, Errors)
@@ -197,6 +207,15 @@ bool ABSMatchDirector::TryStart()
 		return false;
 	}
 	BossJson = Files.Bosses;
+	// Modèles des événements chargés ici, pas dans l'image où ils apparaissent ; absent : le repère garde ses formes
+	EventModels.Reset();
+	for (const FBSEventDef& Def : Run->GetEvents().GetConfig().Events)
+	{
+		const FString Path = BSAssetPaths::PropMesh(Def.Model);
+		UStaticMesh* Mesh = Path.IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (Mesh) { EventModels.Add(Def.Id, Mesh); }
+		else if (!Path.IsEmpty()) { UE_LOG(LogBestSlayer, Warning, TEXT("Partie : modèle %s absent (formes simples)"), *Path); }
+	}
 	TArray<FString> ArtErrors;
 	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), CardArt, ArtErrors); // sans lui : emblème par défaut
 	WatchHabits(*Found);
@@ -222,6 +241,7 @@ bool ABSMatchDirector::TryStart()
 		OfferDelayS = Feel.NumberOr(TEXT("boss_death.offer_delay_s"), OfferDelayS);
 	}
 	Ground = MakeUnique<FBSWaveWorldGround>(GetWorld(), GetActorLocation(), Run->GetFlow().GetTables());
+	bool bGivenBack = !bResume;
 	if (UBSProgressionSubsystem* P = Progress.Get())
 	{
 		if (P->BeginRun(Seed, Run->GetChoice().Mode) && P->RegisterHero(MatchSlot, Pawn, Found->HeroId.ToString()))
@@ -239,12 +259,18 @@ bool ABSMatchDirector::TryStart()
 				&& BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), Stats, LootErrors) && Loot.Load(LootItems, Forge, Stats, LootErrors);
 			if (bLoot) { Loot.Begin(*P->GetRun(), Found->HeroId.ToString()); }
 			for (const FString& Error : LootErrors) { UE_LOG(LogBestSlayer, Error, TEXT("Partie, objets : %s"), *Error); }
-			StartMutators();
+			bGivenBack = ResumeProgress();
+			if (bGivenBack) { StartMutators(); }
 		}
 		else
 		{
 			UE_LOG(LogBestSlayer, Error, TEXT("Partie : progression non lancée, ni XP ni butin"));
 		}
+	}
+	if (!bGivenBack)
+	{
+		CancelResume();
+		return false;
 	}
 	Facts = FBSMatchFeedRun();
 	Facts.HeroId = Found->HeroId.ToString();
@@ -254,6 +280,7 @@ bool ABSMatchDirector::TryStart()
 	SyncStats();
 	Found->TakeDamageDealt();
 	Found->TakeHealthLost();
+	ResumeMatch();
 	bArrivalDue = true;
 	UE_LOG(LogBestSlayer, Log, TEXT("Partie lancée : héros %s, mode %s, boss final %s, graine %d"), *Found->HeroId.ToString(),
 		*Run->GetChoice().Mode, *Run->GetFinalBoss(), Seed);
@@ -288,6 +315,8 @@ void ABSMatchDirector::WatchHabits(UBSMatchHeroRig& Hero)
 
 void ABSMatchDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	// Carte quittée avant le premier pas de la partie reprise, voile compris : elle est toujours sur le disque
+	if (UBSProfileSubsystem* Profile = bResume && !bResumeTaken ? UBSProfileSubsystem::Get() : nullptr) { Profile->ForgetPrepared(); }
 	if (SpawnHandle.IsValid() && GetWorld()) { GetWorld()->RemoveOnActorSpawnedHandler(SpawnHandle); }
 	if (UBSBossObserver* Observer = UBSBossObserver::Of(this)) { Observer->OnHabitAnnounced.Remove(HabitHandle); }
 	if (UBSMatchHeroRig* R = Rig.Get()) { R->OnDodge.Remove(DodgeHandle); }
@@ -379,7 +408,7 @@ void ABSMatchDirector::PlayFinale()
 void ABSMatchDirector::Freeze(float StopMs)
 {
 	const double Until = GetWorld()->GetRealTimeSeconds() + static_cast<double>(StopMs) / 1000.0;
-	if (StopMs > 0.f && !bFinished && Until > SlowUntil)
+	if (StopMs > 0.f && FBSHitstopModel::bAllowed && !bFinished && Until > SlowUntil)
 	{
 		UGameplayStatics::SetGlobalTimeDilation(this, MatchFinaleSlow);
 		SlowUntil = Until;
@@ -463,11 +492,23 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 			Failure = TEXT("le héros n'est pas prêt");
 			UE_LOG(LogBestSlayer, Error, TEXT("Partie : héros jamais prêt, voir les erreurs de lecture de son kit"));
 		}
+		if (bFailed && bResume) { LeaveFailedResume(); }
 		return;
 	}
 	if (UBSMenuTransit::IsHiding(GetWorld()))
 	{
 		return; // écran de chargement : la première vague et l'annonce des mutateurs attendent d'être vues
+	}
+	if (bResume && !bResumeTaken)
+	{
+		// Vue par le joueur : elle quitte le disque. Une coupure la comptera comme un abandon, sans la rejouer sans fin
+		UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get();
+		if (Profile && !Profile->StartPrepared())
+		{
+			CancelResume();
+			return;
+		}
+		bResumeTaken = true;
 	}
 	if (bArrivalDue)
 	{
@@ -547,6 +588,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		}
 	}
 	TickMutators(DeltaSeconds);
+	TickResume(DeltaSeconds);
 	TickTwins(DeltaSeconds);
 	WatchBoss();
 	FollowBoss();
@@ -1147,7 +1189,8 @@ void ABSMatchDirector::DropMarks(int32 Group, float FadeS)
 	}
 }
 
-ABSMatchMarker* ABSMatchDirector::KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward)
+ABSMatchMarker* ABSMatchDirector::KeepMark(int32 Id, EBSMatchMark Kind, bool bWanted, const FVector2D& Point, const FVector2D& Toward,
+	UStaticMesh* Model)
 {
 	const int32 At = Marks.IndexOfByPredicate([Id](const FMarkEntry& M) { return M.Group == MatchEventGroup && M.Id == Id; });
 	if (!bWanted)
@@ -1165,7 +1208,8 @@ ABSMatchMarker* ABSMatchDirector::KeepMark(int32 Id, EBSMatchMark Kind, bool bWa
 		FMarkEntry Entry;
 		Entry.Group = MatchEventGroup;
 		Entry.Id = Id;
-		Entry.Mark = ABSMatchMarker::Drop(*GetWorld(), Kind, Feet, (BSWaveWorld::ToWorld(Toward, GetActorLocation()) - Feet).Rotation().Yaw);
+		Entry.Mark = ABSMatchMarker::Drop(*GetWorld(), Kind, Feet, (BSWaveWorld::ToWorld(Toward, GetActorLocation()) - Feet).Rotation().Yaw,
+			0.f, false, 1.f, Model);
 		Marks.Add(Entry);
 		return Entry.Mark.Get();
 	}
@@ -1192,7 +1236,7 @@ void ABSMatchDirector::RefreshMarks()
 	}
 	const FVector2D Middle = FVector2D::ZeroVector;
 	ABSMatchMarker* Place = KeepMark(MatchPoiMark, Shape, Events.HasPoi(), Events.PoiPos(),
-		Shape == EBSMatchMark::Convoy ? Events.ConvoyTarget() : Middle);
+		Shape == EBSMatchMark::Convoy ? Events.ConvoyTarget() : Middle, EventModels.FindRef(Events.Active().Id));
 	if (Place && Events.IsBreachOpen()) { Place->SetOpen(true, true); }
 	KeepMark(MatchRiftMark, EBSMatchMark::Rift, Rift.IsPortalOpen(), Rift.PortalPos(), Middle);
 	if (Rift.IsPortalOpen())

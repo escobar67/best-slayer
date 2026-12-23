@@ -448,6 +448,9 @@ public:
 	 * les ondes et les alertes ne s'arrêtent jamais : elles disent ce qui touche.
 	 */
 	void SetFrozen(bool bOn);
+	/** 0 à 1 : un danger est annoncé tout près. Les lames gardent leur tranchant, puis s'amincissent et s'effacent. */
+	void SetBladeCalm(float K) { BladeCalm = K; }
+	float GetBladeCalm() const { return BladeCalm; }
 	void Step(float Dt);
 	/** Tout s'arrête (changement de partie). */
 	void Clear();
@@ -483,6 +486,7 @@ public:
 private:
 	float TakeFlash();
 	double FlashNowS = 0.0;
+	float BladeCalm = 0.f;
 	float FlashScale = 1.f;
 	bool bFlashAsked = false;
 

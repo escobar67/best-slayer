@@ -104,6 +104,29 @@ void FBSMatchState::Start(const FBSMatchConfig& InConfig, EBSTeamMode InTeam)
 	Emit(EBSMatchEventKind::StageChanged);
 }
 
+void FBSMatchState::Restore(const FBSMatchStateSave& Save, int32 Slot)
+{
+	TickCount = FMath::Max(Save.Tick, 0);
+	Kills = FMath::Max(Save.Kills, 0);
+	DamageDealt = FMath::Max(Save.DamageDealt, 0);
+	RespawnsUsed = FMath::Clamp(Save.RespawnsUsed, 0, Config.SoloRespawns);
+	Stats = FBSMatchRunStats();
+	Stats.Wave = FMath::Max(Save.Wave, 0);
+	Stats.MaxStreak = FMath::Max(Save.MaxStreak, 0);
+	Stats.BossesKilled = FMath::Max(Save.BossesKilled, 0);
+	Stats.BestBossTime = Save.BestBossTime > 0.0 ? Save.BestBossTime : 0.0;
+	FBSMatchPlayerStats& Mine = StatsOf(Slot);
+	Mine.Kills = Kills;
+	Mine.Damage = DamageDealt;
+	Mine.Taken = FMath::Max(Save.DamageTaken, 0);
+	if (Stats.Wave > 0)
+	{
+		// Pas de vague rejouée : la partie reprend dans la pause qui suivait
+		Stage = EBSMatchStage::Break;
+		Emit(EBSMatchEventKind::StageChanged);
+	}
+}
+
 FBSMatchEvent& FBSMatchState::Emit(EBSMatchEventKind Kind, int32 Slot)
 {
 	FBSMatchEvent& E = Events.AddDefaulted_GetRef();

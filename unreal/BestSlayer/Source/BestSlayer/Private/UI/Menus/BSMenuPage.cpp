@@ -187,6 +187,11 @@ void FBSMenuScreen::Resize(float NewWidth)
 void FBSMenuScreen::Tick(float Dt)
 {
 	Time += Dt;
+	if (bTagsForPad != Env.bPad)
+	{
+		bTagsForPad = Env.bPad;
+		Rebuild();   // les pastilles suivent l'appareil en main ; le focus est gardé
+	}
 	Page.Tick(Dt, Env.bReduceMotion);
 	if (Confirm.bOpen)
 	{
@@ -340,7 +345,7 @@ void FBSMenuScreen::PointerMove(const FBSMenuPoint& P)
 		SlideTo(P);
 		return;
 	}
-	if (!Confirm.bOpen && !AcceptsInput())
+	if (!Confirm.bOpen && (!AcceptsInput() || IgnoresHover()))
 	{
 		return;
 	}

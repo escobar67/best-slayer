@@ -65,6 +65,8 @@ private:
 	FBSArenaStage Stage;
 	/** Héros donné dans l'adresse : les menus du jeu ont déjà choisi. */
 	bool bHeroInAddress = false;
+	/** L'accueil reprend une partie suspendue (BSMenuTravel::ResumeOptions). */
+	bool bResume = false;
 	int32 MatchSeed = 0;
 	/** Graine demandée (et non tirée au sort) : une relance rejoue la même partie. */
 	bool bSeedAsked = false;

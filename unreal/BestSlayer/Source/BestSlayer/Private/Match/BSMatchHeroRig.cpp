@@ -559,6 +559,7 @@ void UBSMatchHeroRig::HandleItemHit(const FBSItemHitInfo& Hit)
 	Landed.Tag = Hit.Tag;
 	Landed.DamageType = Hit.DamageType;
 	Landed.Direction = Hit.Direction;
+	Landed.bItem = true;
 	NoteDealt(Hit.Tag.ToString(), Hit.Damage);
 	PlayImpact(Landed);
 	OnHit.Broadcast(Landed);
@@ -785,6 +786,61 @@ void UBSMatchHeroRig::Heal(float Amount)
 	ACharacter* Hero = Body.Get();
 	UBSHeroItemsComponent* Items = Hero && Amount > 0.f && IsReady() && !IsDead() ? UBSHeroItemsComponent::Ensure(*Hero, HeroId) : nullptr;
 	if (Items) { Items->HealHero(Amount); }
+}
+
+FBSMatchVitals UBSMatchHeroRig::GetVitals() const
+{
+	FBSMatchVitals Out;
+	Out.Health = GetHealth();
+	const auto Read = [&Out](const auto& Kit)
+	{
+		Out.Ultimate = Kit.GetGauge().Charge;
+		Out.SkillCooldown = Kit.GetBody().SkillCooldownLeft();
+	};
+	if (const UBSSevereKitComponent* S = Severe.Get()) { Read(S->GetKit()); }
+	if (const UBSDemain9KitComponent* D = Demain9.Get()) { Read(D->GetKit()); }
+	if (const UBSBrecheComponent* B = Breche.Get())
+	{
+		Read(B->GetKit());
+		Out.GuardArmor = B->GetKit().GuardArmor();
+	}
+	if (const UBSHeroCombatComponent* F = Fantassin.Get())
+	{
+		Out.Ultimate = F->GetKit().GetGauge().Charge;
+		Out.SkillCooldown = F->GetKit().CooldownLeft();
+	}
+	const UBSHeroItemsComponent* Items = Body.IsValid() ? Body->FindComponentByClass<UBSHeroItemsComponent>() : nullptr;
+	if (Items && Items->GetEffects()) { Out.BreathKillsLeft = Items->GetEffects()->GetState().BreathKillsLeft; }
+	return Out;
+}
+
+void UBSMatchHeroRig::RestoreVitals(const FBSMatchVitals& Kept)
+{
+	ApplyFantassinStats(); // les PV max d'abord : ils bornent les PV rendus
+	const auto Give = [&Kept](auto& Kit)
+	{
+		Kit.GetBody().RestoreHealth(Kept.Health);
+		Kit.GetGauge().SetCharge(Kept.Ultimate);
+		if (Kept.SkillCooldown > 0.f) { Kit.GetBody().RestoreSkillCooldown(Kept.SkillCooldown, Kit.SkillCooldownTotal()); }
+	};
+	if (UBSSevereKitComponent* S = Severe.Get()) { Give(S->MutableKit()); }
+	if (UBSDemain9KitComponent* D = Demain9.Get()) { Give(D->MutableKit()); }
+	if (UBSBrecheComponent* B = Breche.Get())
+	{
+		B->MutableKit().RestoreGuardArmor(Kept.GuardArmor);
+		Give(B->MutableKit());
+	}
+	if (UBSHeroCombatComponent* F = Fantassin.Get())
+	{
+		F->MutableCombat().RestoreHealth(Kept.Health);
+		F->MutableKit().GetGauge().SetCharge(Kept.Ultimate);
+		F->MutableKit().RestoreCooldown(Kept.SkillCooldown);
+	}
+	if (UBSHeroItemsComponent* Items = Body.IsValid() ? Body->FindComponentByClass<UBSHeroItemsComponent>() : nullptr) { Items->RestoreBreath(Kept.BreathKillsLeft); }
+	DamageDealt = 0;
+	HealthLost = 0.f;
+	LastHealth = -1.f;
+	SeenUltimate = GetUltimate(); // une jauge rendue pleine ne sonne pas
 }
 
 void UBSMatchHeroRig::TakeSpecial(const FString& Special, const FString& SourceId, bool bKitKnows)

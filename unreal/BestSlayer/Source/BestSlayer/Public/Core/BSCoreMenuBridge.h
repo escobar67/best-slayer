@@ -2,6 +2,7 @@
 
 #include "Core/BSProfileStore.h"
 #include "Core/BSSettingsModel.h"
+#include "UI/Menus/BSMenuEnd.h"
 #include "UI/Menus/BSMenuHome.h"
 #include "UI/Menus/BSMenuOptions.h"
 #include <functional>
@@ -28,11 +29,15 @@ namespace BSCoreMenuBridge
 		FString Action;
 		FString Keys;
 		FString Pad;
+		/** Action des réglages que la ligne règle ; vide : ligne fixe, ou à plusieurs actions. */
+		std::string Id{};
 	};
 	/** Commandes du joueur, dans l'ordre de la page ; déplacement et caméra tiennent en une ligne chacun. */
 	BESTSLAYER_API TArray<FCommandLine> Commands(const FBSBindings& Keys, const FBSKeyLayout& Layout);
 	/** HeroName : nom affiché d'un héros d'après son identifiant. */
 	BESTSLAYER_API FBSMenuProfile ToMenu(const FBSProfileStore& Store, const std::function<FString(const std::string&)>& HeroName);
+	/** Bilan de maîtrise de la partie finie, pour l'écran de fin ; bKnown faux si rien n'a été compté (Entraînement). */
+	BESTSLAYER_API FBSMenuMasteryReport ToMenu(const FBSMetaReport& Report);
 	BESTSLAYER_API FBSSaveValue LaunchToSave(const FBSMenuLaunch& Launch);
 	BESTSLAYER_API FBSMenuLaunch LaunchFromSave(const FBSSaveValue& Saved);
 

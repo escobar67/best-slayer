@@ -472,12 +472,14 @@ void UBSMatchCrapaudFx::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		Acid.Center = Pool.Center;
 		Acid.HalfAcross = Acid.HalfAlong = Pool.RadiusCm;
 		Acid.Color = FLinearColor(0.11f, 0.34f, 0.03f);
-		// Installée, elle ne bat pas comme une annonce ; elle se retire par plaques sur la fin, sans éclat
+		// Installée, elle ne bat pas comme une annonce ; elle garde toute sa matière jusqu'à son dernier dégât
 		Acid.bPersistent = true;
 		Acid.Progress = 0.95f;
-		Acid.Release = 0.6f * FMath::Clamp((Pool.Progress - 0.72f) / 0.28f, 0.f, 1.f);
 		Acid.Flash = 0.f;
-		Place(MarkOf(PuddleKey + Pool.Id), Acid);
+		FMark& M = MarkOf(PuddleKey + Pool.Id);
+		M.DryS = 0.f;
+		M.Last = Acid;
+		Place(M, Acid);
 	}
 	const EBSCrapaudJetStep Step = Toad->GetJetStep();
 	const FVector Dir = Toad->GetJetDirection().GetSafeNormal();
@@ -522,6 +524,15 @@ void UBSMatchCrapaudFx::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	{
 		if (Marks[i].bSeen)
 		{
+			continue;
+		}
+		if (Marks[i].DryS >= 0.f && Marks[i].DryS < DryingS)
+		{
+			// Elle ne blesse plus : alors seulement elle se retire par plaques
+			Marks[i].DryS += DeltaTime;
+			FBSAaaZoneMark Dry = Marks[i].Last;
+			Dry.Release = FMath::Clamp(Marks[i].DryS / DryingS, 0.02f, 1.f);
+			Place(Marks[i], Dry);
 			continue;
 		}
 		if (UDecalComponent* Decal = Marks[i].Decal.Get()) { Decal->DestroyComponent(); }

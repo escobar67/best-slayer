@@ -31,6 +31,8 @@ protected:
 	virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override;
 	virtual void DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float Scale) override;
 	virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override;
+	virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override;
+	virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override;
 
 private:
 	FSlateWindowElementList& Out;

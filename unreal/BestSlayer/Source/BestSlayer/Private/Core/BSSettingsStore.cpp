@@ -5,6 +5,30 @@
 namespace BSSettingsStoreDetail
 {
 	const char* const File = "settings.json";
+	const char* const Temp = "settings.json.tmp";
+	/** Dernière bonne version, le temps d'une écriture qui part d'un fichier définitif absent. */
+	const char* const Spare = "settings.json.prev";
+
+	bool ReadWhole(const IBSSaveDisk& Disk, const char* Name, FBSSaveValue& Out)
+	{
+		std::string Bytes;
+		return Disk.Read(Name, Bytes) && BSSaveJson::Parse(Bytes, Out) && Out.IsObject();
+	}
+
+	/**
+	 * Remplacement resté à moitié fait (renommage refusé) : la copie d'attente est la seule bonne, et la prochaine écriture
+	 * commence par l'écraser. La remet en place, ou la double. Faux : ni l'un ni l'autre, ne rien écrire.
+	 */
+	bool SaveTempCopy(IBSSaveDisk& Disk)
+	{
+		FBSSaveValue Kept;
+		FBSSaveValue Copied;
+		if (Disk.Exists(File) || !ReadWhole(Disk, Temp, Kept) || BSSaveFile::RecoverTemp(Disk, File, false))
+		{
+			return true;
+		}
+		return Disk.Copy(Temp, Spare) && ReadWhole(Disk, Spare, Copied) && Copied == Kept;
+	}
 
 	/** Sections dont le contenu écrit diffère. */
 	EBSSettingsPart Differences(const FBSGameSettings& A, const FBSGameSettings& B)
@@ -57,9 +81,16 @@ bool FBSSettingsStore::Load()
 			Root = Loaded;
 		}
 	}
+	FBSSaveValue Other;
+	const bool bOther = !bLocked && (!bRead || bDamaged)
+		&& (BSSettingsStoreDetail::ReadWhole(Disk, BSSettingsStoreDetail::Temp, Other) || BSSettingsStoreDetail::ReadWhole(Disk, BSSettingsStoreDetail::Spare, Other));
+	if (bOther)
+	{
+		Root = Other;
+	}
 	Settings = BSSettingsModel::Read(Root);
 	Bindings = BSSettingsModel::ReadBindings(Root["bindings"]);
-	return bRead || bLocked;
+	return bRead || bLocked || bOther;
 }
 
 void FBSSettingsStore::Reclaim()
@@ -128,7 +159,7 @@ bool FBSSettingsStore::Save()
 	{
 		Lines.Set(Written.KeyAt(I), Written.At(I));
 	}
-	if (!BSSaveFile::WriteAtomic(Disk, BSSettingsStoreDetail::File, BSSaveJson::Write(Root, true)))
+	if (!BSSettingsStoreDetail::SaveTempCopy(Disk) || !BSSaveFile::WriteAtomic(Disk, BSSettingsStoreDetail::File, BSSaveJson::Write(Root, true)))
 	{
 		if (OnSaveFailed)
 		{
@@ -136,6 +167,10 @@ bool FBSSettingsStore::Save()
 		}
 		bDirty = true;   // EndEdit, à la fermeture, réessaie
 		return false;
+	}
+	if (Disk.Exists(BSSettingsStoreDetail::Spare))
+	{
+		Disk.Remove(BSSettingsStoreDetail::Spare);
 	}
 	return true;
 }
@@ -221,6 +256,17 @@ std::vector<std::string> FBSSettingsStore::Rebind(const std::string& Action, con
 	return Swapped;
 }
 
+bool FBSSettingsStore::Clear(const std::string& Action, EBSBindSlot Slot)
+{
+	if (BSSettingsModel::FindAction(Action) == nullptr || Bindings.Get(Action, Slot).empty())
+	{
+		return false;
+	}
+	Bindings.Keys[Action].Of(Slot).clear();
+	Changed(EBSSettingsPart::Bindings);
+	return true;
+}
+
 // --- Capture -----------------------------------------------------------------------------------------------------------
 
 bool FBSRebindSession::Begin(const std::string& InAction, EBSBindSlot InSlot)
@@ -234,7 +280,7 @@ bool FBSRebindSession::Begin(const std::string& InAction, EBSBindSlot InSlot)
 	Pending.clear();
 	State = EState::Waiting;
 	Left = TimeoutS;
-	Message = Slot == EBSBindSlot::Gamepad ? TEXT("Appuie sur un bouton de la manette. Menu ou Échap pour annuler.")
+	Message = Slot == EBSBindSlot::Gamepad ? TEXT("Appuie sur un bouton de la manette. Start ou Échap pour annuler.")
 		: TEXT("Appuie sur une touche ou un bouton de la souris. Échap pour annuler.");
 	return true;
 }
@@ -262,6 +308,11 @@ bool FBSRebindSession::Press(const std::string& ShownKey, const FBSKeyLayout& La
 	if (!BSSettingsModel::IsBindable(Key))
 	{
 		Message = TEXT("Cette touche ne peut pas être choisie. Essaie-en une autre.");
+		return true;
+	}
+	if (!BSSettingsModel::CanServe(Action, Key))
+	{
+		Message = TEXT("La molette ne se maintient pas. Choisis une autre touche.");
 		return true;
 	}
 	Pending = Key;

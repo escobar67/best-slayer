@@ -126,6 +126,12 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-34. Pause d'une longue partie : une liste à parcourir.** Tant que tous les effets tiennent en clair, rien ne change ; sinon objets, augments, transformations et mutateurs deviennent des cases nommées, et l'effet entier de la case choisie s'écrit dessous (souris, molette, clavier, manette). Godot coupe la liste.
 - **D-35. La pause écrit les stats comme la fiche du héros** : mêmes libellés, mêmes valeurs, prises au même endroit. Les pourcentages de Godot (« +24 % ») disparaissent de la pause.
 - **D-36. Réaffectation des touches : une page de deux colonnes, sans défilement**, clavier et manette côte à côte. Avant un échange, l'écran dit ce que chaque action recevra (« Saut prendra E. Ultime prendra J. ») ; « Remplacer » au lieu d'« Échanger » quand une action y perd sa touche, et sa case passe au rouge. Tab ou Y rend sa touche d'origine à une seule case (absent de Godot).
+- **D-37. L'adresse publique de l'hôte reste masquée** jusqu'à ce qu'il la copie, puis se montre 2,5 s. Un hôte qui diffuse son écran ne la donne pas à tout le monde. Godot l'affiche en clair.
+- **D-38. Adresse à la manette : un pavé à l'écran** (chiffres, point, deux-points). Godot demandait un clavier.
+- **D-39. Quitter un salon à plusieurs, ou la partie pendant une coupure, demande confirmation.** Seul dans son salon, on part sans question.
+- **D-40. En ligne, seuls les modes joués à plusieurs sont proposés** : partie complète et tranche. Le même héros peut servir à plusieurs joueurs, comme dans Godot.
+- **D-41. Signal de coop : une cible près d'une autre ne cache jamais sa marque.** Les marques et leurs légendes s'empilent, puis se décalent. Un boss dont la tête sort de l'image garde sa marque au bord, sans pastille.
+- **D-42. Une case de touche peut rester vide** : Retour arrière au clavier, X à la manette. Elle passe au rouge si l'action en avait une au départ.
 
 ### Partie, son et PvP
 
@@ -190,6 +196,18 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-18. Profil Godot illisible au premier lancement : repris plus tard**, tant qu'aucune partie n'a été jouée sous Unreal.
 - **S-19. Profil et secours tous abîmés : la copie d'attente, si elle est bonne, est reprise** avant de créer un profil neuf.
 - **S-20. Chiffres du haut sur un AZERTY : la touche marquée « 1 & » vaut 1** à l'étal et pour les cartes, sans Maj.
+- **S-21. Suspendre : en solo, entre deux vagues, comme Godot.** « Suspendre et quitter » reste visible pendant un combat, avec « Disponible à la fin de la vague ». Une partie suspendue ne sert qu'une fois ; en lancer une neuve la compte comme un abandon, après confirmation. Le refus dit sa raison (vague, boss, K.O., carte à choisir). La partie quitte le disque au premier pas de la reprise : un échec, un plantage ou une sortie pendant le chargement ne la perd pas.
+- **S-22. Ce qu'une reprise ne rend pas**, comme Godot : série d'éliminations en cours, portail ou Faille acceptée mais pas finie, étal du marchand. Les cartes en attente se rouvrent 1,2 s après la reprise.
+- **S-23. Reprise ratée au chargement : la partie est rendue**, pas perdue. Godot la détruisait dès l'ouverture.
+- **S-24. Stick partiellement remappé : les sens restés sur le stick gardent leur progressivité** (marche lente, visée fine). Dans Godot aussi, chaque sens est lu à part.
+- **S-25. La molette ne sert pas aux actions qui se tiennent** (se déplacer, tourner la caméra, fiche, relance). Un échange qui l'y mettrait laisse la case vide et le dit.
+- **S-26. Viseur, arrêt sur image et taille des chiffres ont leur ligne et leur effet**, comme Godot. Le viseur existe dans la partie complète et à l'Entraînement, pas dans la partie courte, amenée à disparaître.
+- **S-27. Trois réglages de Godot abandonnés sous Unreal**, gardés dans le fichier mais sans ligne. *Échelle d'interface* : « Taille du HUD » suffit, les menus suivent la hauteur de l'écran. *Plafond de dégâts* : essai de comparaison, éteint par défaut. *Langue* : tous les textes d'Unreal sont en français ; la ligne reviendra avec la traduction.
+- **S-28. Les parties jouées sous Unreal avant la sauvegarde ne sont pas reprises.** L'ancien compteur ne gardait ni mode, ni héros, ni date : l'importer aurait faussé records et maîtrise. Le profil Godot, lui, est repris en entier.
+- **S-29. L'écran de fin montre la maîtrise gagnée** (points, objectifs, rang, déblocages) après une partie complète. La partie courte et l'Entraînement ne comptent pas.
+- **S-30. Une partie suspendue d'une ancienne version ne compte pas comme un abandon.** L'accueil la montre grisée et dit pourquoi ; la partie suivante l'efface sans confirmation. Godot la comptait comme une défaite. Un fichier abîmé reste un abandon, annoncé lui aussi avant tout appui.
+- **S-31. Suspendre avec un événement ou un portail ouvert demande confirmation** et nomme ce qui aura disparu (S-22). Godot ne disait rien.
+- **S-32. La forge entre dans la partie suspendue par `UBSProfileSubsystem::OnRunSuspending` et `OnRunResuming`** : le directeur ne dépend pas du dossier Hub/. À brancher par la PR 492.
 
 ## 4. Poser une question
 
@@ -264,7 +282,7 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-12. Sons de boss : jamais doublés.** L'animateur joue déjà ceux des attaques ; ce lot n'ajoute que le crochet, la vapeur, la scie, la ferraille et la bouche du laser.
 - **FX-13. Brume de chaleur autour du laser : pas dessinée.** Elle troublait la limite de la zone qui touche.
 - **FX-14. Foule : deux effets d'objet complets à la fois, six visibles.** Au-delà, l'effet est réduit puis retiré. Les états vitaux passent toujours.
-- **FX-15. Tour complet de lame : un arc ouvert de 140°, jamais un anneau fermé.** Le mouvement se lit et le sol reste libre.
+- **FX-15. Tour complet de lame : un arc de 190° en tout, presque la moitié du tour reste ouverte, jamais un anneau fermé.** Le mouvement se lit et le sol reste libre.
 - **FX-16. Dégâts qui durent : un éclat au plus toutes les 0,22 s par ennemi.** Sinon la gerbe devient continue.
 - **FX-17. L'éclat d'une zone tombe au début du coup.** Pour le laser, le couloir reste ensuite allumé tant qu'il touche.
 - **FX-18. Coulées du fourneau : une nappe de lave continue**, croûte sombre et veines vives, au lieu de rochers alignés.
@@ -279,3 +297,16 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-27. Chaîne du Contremaître : acier à arête rouge chaude, crochet et poids agrandis.** Elle blesse au contact, donc rouge.
 - **FX-28. Un coup paré ne montre plus de blessure**, et les anciennes étincelles s'éteignent quand la nouvelle matière d'impact est là. Une seule réponse à l'image par coup.
 - **FX-29. Coups des héros : chacun sa couleur d'éclat, comme Godot. L'esquive lue garde l'or**, seule exception à « or = récompense », parce que Godot la traite comme une récompense.
+- **FX-30. Coup paré : tous les bloqueurs de l'image sont retenus.** Deux Tanks qui bloquent le même balayage ne montrent ni l'un ni l'autre une blessure.
+- **FX-31. Flaque de la Mère-Crachat : la matière reste entière jusqu'au dernier dégât**, puis sèche en 0,7 s sans plus rien blesser.
+- **FX-32. Zones de danger : le bord est fait de plaques de pierre cassées qui débordent de 2 à 26 cm vers l'extérieur.** Jamais vers l'intérieur : tout ce qui paraît propre l'est.
+- **FX-33. Coups venus d'un objet : acier neutre**, sans l'entaille du héros. Les objets de foudre restent bleus.
+- **FX-34. Mort : la matière du corps donne la couleur** (12 % seulement du héros). La chair, le fer et la pierre ne meurent pas pareil.
+- **FX-35. Crochet et masse du Contremaître rouges de chaleur**, comme sa chaîne : ils blessent.
+- **FX-36. Près d'un danger ennemi, la lame du héros baisse d'éclat.** Le rouge et le vert gardent la priorité à l'œil.
+- **FX-37. Orbe du Tireur grossie de loin (jusqu'à 1,5 fois), à l'image seulement, et toujours plus grande à l'écran en approchant.** Le rayon qui touche ne change pas.
+- **FX-38. Écrasement du corps au saut, au piqué et à l'ultime ; les remparts de Brèche gardent la taille au repos.**
+- **FX-39. Faille de partie : la déchirure des boss à taille de héros (environ 4 m), tournée lentement vers le joueur.** Violette, sans rien à plat au sol. Les deux corps simples ne servent que si le dessin des effets est absent.
+- **FX-40. Onde de choc des boss : le rang de pierres du front est complet, aucun trou de plus de 80 cm.** Tout l'anneau blesse, l'image ne promet pas de passage. Test `BestSlayer.Vfx.Wave.NoFalseGap`.
+- **FX-41. Un balayage dans une foule : un éclat plein, les suivants réduits de moitié.** On garde les ennemis et le sol lisibles.
+- **FX-42. Limite des zones de danger : une braise cassée qui ne s'éteint jamais**, et les creux se referment à l'approche du coup.

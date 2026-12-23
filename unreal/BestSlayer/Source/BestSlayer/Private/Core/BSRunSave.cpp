@@ -62,6 +62,7 @@ namespace BSRunSaveDetail
 		void Texts(const char* K, std::vector<std::string>& Items) { FBSSaveValue& Out = O.EditArray(K); for (const std::string& T : Items) { Out.Add(FBSSaveValue(T)); } }
 		void Texts(const char* K, TArray<FString>& Items) { FBSSaveValue& Out = O.EditArray(K); for (const FString& T : Items) { Out.Add(FBSSaveValue(BSSaveJson::ToUtf8(T))); } }
 		void Wholes(const char* K, TArray<int32>& Items) { FBSSaveValue& Out = O.EditArray(K); for (const int32 N : Items) { Out.Add(FBSSaveValue(N)); } }
+		void Reals(const char* K, TArray<double>& Items) { FBSSaveValue& Out = O.EditArray(K); for (const double N : Items) { Out.Add(FBSSaveValue(N)); } }
 		void Table(const char* K, std::map<std::string, double>& Items) { FBSSaveValue& Out = O.Edit(K); for (const auto& Pair : Items) { Out.Set(Pair.first, Pair.second); } }
 	};
 
@@ -99,6 +100,7 @@ namespace BSRunSaveDetail
 		void Texts(const char* K, std::vector<std::string>& Items) { const FBSSaveValue& In = O[K]; Items.clear(); for (int32 I = 0; In.IsArray() && I < In.Num(); ++I) { Items.push_back(In.At(I).AsText()); } }
 		void Texts(const char* K, TArray<FString>& Items) { const FBSSaveValue& In = O[K]; Items.Reset(); for (int32 I = 0; In.IsArray() && I < In.Num(); ++I) { Items.Add(BSSaveJson::FromUtf8(In.At(I).AsText())); } }
 		void Wholes(const char* K, TArray<int32>& Items) { const FBSSaveValue& In = O[K]; Items.Reset(); for (int32 I = 0; In.IsArray() && I < In.Num(); ++I) { Items.Add(Narrow(In.At(I), 0)); } }
+		void Reals(const char* K, TArray<double>& Items) { const FBSSaveValue& In = O[K]; Items.Reset(); for (int32 I = 0; In.IsArray() && I < In.Num(); ++I) { Items.Add(In.At(I).AsDouble()); } }
 		void Table(const char* K, std::map<std::string, double>& Items) { const FBSSaveValue& In = O[K]; Items.clear(); for (int32 I = 0; In.IsObject() && I < In.Num(); ++I) { Items[In.KeyAt(I)] = In.At(I).AsDouble(); } }
 	};
 
@@ -119,6 +121,22 @@ namespace BSRunSaveDetail
 	}
 
 	template <typename TSide>
+	void Streams(TSide& S, const char* K, FBSRngSnapshot& V)
+	{
+		S.Group(K, [&V](auto& In)
+		{
+			In.Field("master", V.Master);
+			In.Each("streams", V.Streams, [](auto& One, FBSRngSnapshot::FStreamState& X) { One.Field("key", X.Key); One.Field("state", X.State); });
+			In.Each("uniques", V.Uniques, [](auto& One, FBSRngSnapshot::FUniqueEntry& X)
+			{
+				One.Field("key", X.Key);
+				One.Field("count", X.State.Count);
+				One.Texts("names", X.State.UsedNames);
+			});
+		});
+	}
+
+	template <typename TSide>
 	void Walk(TSide& S, FBSRunSave& V)
 	{
 		const auto Resource = [](auto& In, FBSResourceAmount& R) { In.Field("id", R.Id); In.Field("n", R.Amount); };
@@ -128,11 +146,13 @@ namespace BSRunSaveDetail
 		S.Field("hero", V.Hero);
 		S.Field("map", V.Map);
 		S.Field("difficulty", V.Difficulty);
+		S.Field("final_boss", V.FinalBoss);
 		// « wave » et « kills » en tête : l'accueil les montre (« Reprendre : vague 7 ») sans décoder la partie
 		S.Field("wave", V.Waves.Wave);
 		S.Field("kills", V.Kills);
 		S.Field("ticks", V.Ticks);
 		S.Field("damage_dealt", V.DamageDealt);
+		S.Field("damage_taken", V.DamageTaken);
 		S.Table("damage_sources", V.DamageSources);
 		S.Field("respawns_used", V.RespawnsUsed);
 		S.Field("rerolls_used", V.RerollsUsed);
@@ -142,17 +162,8 @@ namespace BSRunSaveDetail
 		S.Texts("mutators", V.Mutators);
 		S.Texts("used_bosses", V.UsedBosses);
 
-		S.Group("rng", [&V](auto& In)
-		{
-			In.Field("master", V.Rng.Master);
-			In.Each("streams", V.Rng.Streams, [](auto& One, FBSRngSnapshot::FStreamState& X) { One.Field("key", X.Key); One.Field("state", X.State); });
-			In.Each("uniques", V.Rng.Uniques, [](auto& One, FBSRngSnapshot::FUniqueEntry& X)
-			{
-				One.Field("key", X.Key);
-				One.Field("count", X.State.Count);
-				One.Texts("names", X.State.UsedNames);
-			});
-		});
+		Streams(S, "rng", V.Rng);
+		Streams(S, "loot_rng", V.LootRng);
 		S.Group("waves", [&V](auto& In)
 		{
 			In.Field("mid_index", V.Waves.MidIndex);
@@ -161,6 +172,7 @@ namespace BSRunSaveDetail
 			In.Field("normal_streak", V.Waves.Streak.NormalStreak);
 			In.Field("last_special", V.Waves.Streak.bLastSpecial);
 			In.Field("anchor_cursor", V.Waves.AnchorCursor);
+			In.Field("next_group", V.Waves.NextGroup);
 			In.Wholes("gates_prev", V.Waves.PreviousGates);
 			In.Wholes("gates_next", V.Waves.NextGates);
 		});
@@ -174,6 +186,7 @@ namespace BSRunSaveDetail
 			In.Field("skill_cd", P.SkillCooldown);
 			In.Field("breath_kills_left", P.BreathKillsLeft);
 			In.Field("guard_armor", P.GuardArmor);
+			In.Field("pity", P.PityMisses);
 			In.Each("items", P.Items, [](auto& One, FBSItemDef& D) { Item(One, D); });
 		});
 		S.Group("wallet", [&V, &Resource](auto& In)
@@ -200,6 +213,17 @@ namespace BSRunSaveDetail
 			In.Field("dry", V.Rift.Dry);
 			In.Field("last_wave", V.Rift.LastWave);
 		});
+		S.Each("offers", V.Offers, [](auto& One, FBSRunOfferSave& X) { One.Field("level", X.Level); One.Field("rarity", X.MinRarity); });
+		S.Group("habits", [&V](auto& In)
+		{
+			In.Field("clock", V.Habits.Clock);
+			In.Each("seats", V.Habits.Seats, [](auto& One, FBSBossMemorySave::FSeat& X)
+			{
+				One.Field("slot", X.Slot);
+				One.Reals("counts", X.Counts);
+				One.Wholes("announced", X.Announced);
+			});
+		});
 	}
 }
 
@@ -216,7 +240,8 @@ bool BSRunSave::Decode(const FBSSaveValue& V, FBSRunSave& Out)
 {
 	Out = FBSRunSave();
 	if (!V["mode"].IsText() || V["hero"].AsText().empty() || !V["seed"].IsNumber() || !V["wave"].IsNumber()
-		|| !V["rng"]["master"].IsNumber() || !V["rng"]["streams"].IsArray() || !V["player"].IsObject())
+		|| !V["rng"]["master"].IsNumber() || !V["rng"]["streams"].IsArray()
+		|| !V["loot_rng"]["streams"].IsArray() || !V["player"].IsObject())
 	{
 		return false;
 	}

@@ -249,6 +249,8 @@ public:
 	float CooldownLeft() const { return static_cast<float>(CooldownTicks) / 60.f; }
 	/** Retire Seconds à la recharge (objets, cartes) ; Seconds ≥ recharge = prête. */
 	void CutCooldown(float Seconds);
+	/** Partie reprise : recharge restante d'avant (s). */
+	void RestoreCooldown(float Seconds) { CooldownTicks = FMath::Max(FMath::RoundToInt(Seconds * 60.f), 0); }
 	float CooldownTotal() const { return Config.Cooldown * Stats.SkillCooldownMult; }
 	int32 MarksOn(uint64 TargetId) const;
 	int32 MarkLimit() const { return FMath::Max(Config.MaxMarks + FMath::RoundToInt(Stats.RustMarksAdd), 1); }
