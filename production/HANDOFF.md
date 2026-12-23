@@ -11,6 +11,8 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 10** : écrans de coop en ligne (PR 528) entre 5,5 et 6,5 ;
+  U34, U35, E42, E43 à corriger avant que la PR 520 ouvre la coop.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 9** : PR 525 tenue avec sa suite 527 (reprise de partie,
   sauvegarde, réglages 7 ; reste E38, forge) ; PR 526 à 366f2ed3 : Faille de partie 7, boss 6,5, V40 tenu, fusion conseillée.
 - 2026-12-23 (Claude, fil « Contrôler la qualité AAA de la version Unreal ») : **tour 8** : cônes des Tanks et Tempête tenus (7) ; sons de la PR 518 :
