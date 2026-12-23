@@ -385,7 +385,7 @@
 	},
 	"character_fill": {
 		"_doc": "Contre-lumière de nuit pour les personnages seulement (canal d'éclairage 1) : fixe, sans ombre, opposée à la lune ; elle ne suit ni la caméra ni le héros et n'éclaire pas le décor. Sans elle, héros et boss vus à contre-jour sont des silhouettes noires (captures du 2026-12-21). lux 0 = coupée.",
-		"lux": 7.0,
+		"lux": 2.0,
 		"pitch_deg": -20.0,
 		"color": "#A9BCD6"
 	},

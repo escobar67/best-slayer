@@ -58,6 +58,8 @@ struct BESTSLAYER_API FBSArenaRenderCalibration
 	float MoonSpecularScale = 1.f;
 	/** Azimut de la lune avec le décor modélisé (degrés, repère de Godot) ; hors de [-360, 360] : celui de arena_<carte>.json. */
 	float MoonYawDeg = 1000.f;
+	/** Contre-lumière des personnages dans cette arène (lux) ; négatif : valeur commune de presentation.json > character_fill. */
+	float CharacterFillLux = -1.f;
 	/** Teinte des lampes d'arcade avec le décor modélisé (`alcove_color`) ; alpha 0 = celle de arena_<carte>.json. */
 	FLinearColor AlcoveColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	/** Silhouettes de la forteresse derrière les murs (tours, flèches, cheminées) : 0 = aucune. */
@@ -127,6 +129,8 @@ public:
 	/** Forme lue dans les JSON (repère de Godot). */
 	const FBSArenaLayout& GetLayout() const { return Layout; }
 	bool IsBuilt() const { return bBuilt; }
+	/** Contre-lumière des personnages propre à cette arène (lux) ; négatif : valeur commune. */
+	float GetCharacterFillLux() const { return Calib.CharacterFillLux; }
 
 	/** Erreurs de la dernière construction (JSON manquant…). */
 	const TArray<FString>& GetBuildErrors() const { return BuildErrors; }

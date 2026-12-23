@@ -519,7 +519,8 @@ def lights(sc, plan):
     # contre-lumière des personnages seulement (presentation.json > character_fill, BSArenaStage::SpawnCharacterFill)
     cf = json.load(open(os.path.join(REPO, "unreal", "BestSlayer", "Data", "presentation.json"), encoding="utf-8"))["character_fill"]
     fill = bpy.data.lights.new("Personnages", "SUN")
-    fill.energy, fill.color, fill.angle, fill.use_shadow = cf["lux"], rgb(cf["color"]), 0.01, False
+    own = RENDER.get("character_fill_lux", -1.0)   # réglage de l'arène, sinon valeur commune (FBSArenaStage::ResolveCharacterFillLux)
+    fill.energy, fill.color, fill.angle, fill.use_shadow = own if own >= 0 else cf["lux"], rgb(cf["color"]), 0.01, False
     q = bpy.data.objects.new("Personnages", fill)
     pitch = math.radians(cf["pitch_deg"])
     flat = Vector((g.z, g.x, 0)).normalized()   # opposée à la lune

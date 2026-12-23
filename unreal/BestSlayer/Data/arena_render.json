@@ -56,6 +56,8 @@
 	"moon_specular_scale": 0.46,
 	"_moon_yaw": "Azimut de la lune avec le décor modélisé (Godot : 35). 75 = presque plein est : les ombres tombent de côté, visibles quand la caméra regarde le nord ou le sud (relecture du 2026-12-23).",
 	"moon_yaw_deg": 75.0,
+	"_character_fill": "Contre-lumière des personnages dans cette arène seulement (lux) : remplace presentation.json > character_fill.lux, commun à toutes. Clé absente ou négative = valeur commune.",
+	"character_fill_lux": 7.0,
 	"_backdrop": "Silhouettes de la forteresse derrière les murs (tours à flèche, cheminées d'usine) : nombre (0 = aucune).",
 	"backdrop_towers": 14,
 	"_kit_note": "Valeurs réglées le 2026-12-23 sur l'aperçu du décor modélisé (tools/arena/fonderie/preview.py), pas encore vues dans le moteur : fog_density_scale 16, sky_light 6 (le ciel peint éclaire plus que l'ancien ciel vide), brazier 2,8, focal 6,5, door 12, alcove 9,5, bay_fill 42, furnace_mouth 0,2. Les réglages floor_* et backdrop_towers ne servent plus qu'au décor de repli."

@@ -78,6 +78,7 @@ bool FBSArenaRenderCalibration::Load(const FString& Path, FBSArenaRenderCalibrat
 	Read(TEXT("court_fill_range_m"), Out.CourtFillRangeM);
 	Read(TEXT("moon_specular_scale"), Out.MoonSpecularScale);
 	Read(TEXT("moon_yaw_deg"), Out.MoonYawDeg);
+	Read(TEXT("character_fill_lux"), Out.CharacterFillLux);
 	FString FillHex;
 	if (Root->TryGetStringField(TEXT("bay_fill_color"), FillHex))
 	{
