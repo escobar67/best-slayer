@@ -319,6 +319,8 @@ def main():
                 continue
         else:
             glb = os.path.join(REPO, "assets", "models", model["path"] + ".glb")
+            if model.get("source") == "unreal_props":   # event_props.py : GLB propres à Unreal
+                glb = os.path.join(TOOLS, "props", os.path.basename(model["path"]) + ".glb")
             if not os.path.exists(glb):
                 errors.append("{} : {} introuvable".format(mid, glb))
                 continue
@@ -336,6 +338,15 @@ def main():
                     continue
                 if (entry.get("props") or {}).get(role) != by_path.get(res):
                     errors.append("{} > props > {} : {} non importé ou mal relié".format(mid, role, res))
+
+    # Repères de la partie propres à Unreal (Data/match_models.json) : chaque chemin désigne un modèle de models.json
+    match_models = os.path.join(REPO, "unreal", "BestSlayer", "Data", "match_models.json")
+    if os.path.exists(match_models):
+        table = load(match_models)
+        paths = [(k, v) for k, v in (table.get("events") or {}).items()] + [("breach_chest", table.get("breach_chest", ""))]
+        for key, res in paths:
+            if res and res not in by_path:
+                errors.append("match_models.json > {} : {} absent de models.json".format(key, res))
 
     for line in errors:
         print("ÉCHEC   modèles : " + line)

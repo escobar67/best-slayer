@@ -28,6 +28,7 @@
 #include "Match/BSMatchGameMode.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchMarker.h"
+#include "Misc/Paths.h"
 #include "Match/BSMatchPlay.h"
 #include "Presentation/BSBossStage.h"
 #include "Progression/BSProgressionSubsystem.h"
@@ -208,14 +209,25 @@ bool ABSMatchDirector::TryStart()
 	}
 	BossJson = Files.Bosses;
 	// Modèles des événements chargés ici, pas dans l'image où ils apparaissent ; absent : le repère garde ses formes
+	// (convoi : events.json ; autel, marchand et coffre : Data/match_models.json, propre à Unreal)
 	EventModels.Reset();
+	ChestModel = nullptr;
+	FBSFlatJson ModelJson;
+	TArray<FString> ModelErrors;
+	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/match_models.json"), ModelJson, ModelErrors); // sans lui : formes simples
+	const FBSMatchModels Models = FBSMatchModels::Read(ModelJson);
+	auto LoadModel = [](const FString& GodotPath) -> UStaticMesh*
+	{
+		const FString Path = BSAssetPaths::PropMesh(GodotPath);
+		UStaticMesh* Mesh = Path.IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Mesh && !Path.IsEmpty()) { UE_LOG(LogBestSlayer, Warning, TEXT("Partie : modèle %s absent (formes simples)"), *Path); }
+		return Mesh;
+	};
 	for (const FBSEventDef& Def : Run->GetEvents().GetConfig().Events)
 	{
-		const FString Path = BSAssetPaths::PropMesh(Def.Model);
-		UStaticMesh* Mesh = Path.IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
-		if (Mesh) { EventModels.Add(Def.Id, Mesh); }
-		else if (!Path.IsEmpty()) { UE_LOG(LogBestSlayer, Warning, TEXT("Partie : modèle %s absent (formes simples)"), *Path); }
+		if (UStaticMesh* Mesh = LoadModel(Models.ForEvent(Def))) { EventModels.Add(Def.Id, Mesh); }
 	}
+	ChestModel = LoadModel(Models.BreachChest);
 	TArray<FString> ArtErrors;
 	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), CardArt, ArtErrors); // sans lui : emblème par défaut
 	WatchHabits(*Found);
@@ -1256,7 +1268,7 @@ void ABSMatchDirector::RefreshMarks()
 	}
 	for (const FBSBreachChest& Chest : Events.Chests())
 	{
-		KeepMark(Chest.Id, EBSMatchMark::Chest, true, Chest.Pos, Middle);
+		KeepMark(Chest.Id, EBSMatchMark::Chest, true, Chest.Pos, Middle, ChestModel);
 	}
 	for (int32 i = Marks.Num() - 1; i >= 0; --i)
 	{
