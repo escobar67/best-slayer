@@ -249,7 +249,6 @@ void BSAaaRecipes::Chain(FBSVfxMesh& Solid, const FVector& From, const FVector& 
 	const int32 Links = FMath::Clamp(FMath::RoundToInt(Len / FMath::Max(LinkCm, 5.f)), 1, 90);
 	const auto At = [&](float T) { return From + (To - From) * T - Up * (SagCm * 4.f * T * (1.f - T)); };
 	const FLinearColor Steel(0.17f, 0.17f, 0.18f), Worn(0.10f, 0.075f, 0.06f);
-	const FVector2D N(0.0, 0.0);
 	for (int32 I = 0; I < Links; ++I)
 	{
 		const FVector A = At(static_cast<float>(I) / static_cast<float>(Links)), B = At(static_cast<float>(I + 1) / static_cast<float>(Links));

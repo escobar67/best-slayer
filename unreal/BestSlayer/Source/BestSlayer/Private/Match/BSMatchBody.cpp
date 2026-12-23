@@ -7,6 +7,7 @@
 #include "Components/DecalComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
@@ -16,6 +17,8 @@
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSPresentationData.h"
+#include "Vfx/BSAaaWorld.h"
+#include "Vfx/BSAaaZoneDecal.h"
 
 namespace
 {
@@ -364,7 +367,7 @@ void UBSMatchCrapaudFx::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-UBSMatchCrapaudFx::FMark& UBSMatchCrapaudFx::MarkOf(int32 Key, float Shape)
+UBSMatchCrapaudFx::FMark& UBSMatchCrapaudFx::MarkOf(int32 Key)
 {
 	for (FMark& M : Marks)
 	{
@@ -386,8 +389,6 @@ UBSMatchCrapaudFx::FMark& UBSMatchCrapaudFx::MarkOf(int32 Key, float Shape)
 		Decal->SetFadeScreenSize(0.f);
 		Decal->RegisterComponent();
 		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(ZoneMaterial, Decal);
-		Mid->SetScalarParameterValue(TEXT("Seed"), static_cast<float>((Key * 37) % 1000) / 1000.f);
-		Mid->SetScalarParameterValue(TEXT("Shape"), Shape);
 		Decal->SetDecalMaterial(Mid);
 		M.Decal = Decal;
 	}
@@ -395,23 +396,17 @@ UBSMatchCrapaudFx::FMark& UBSMatchCrapaudFx::MarkOf(int32 Key, float Shape)
 	return Marks[Marks.Num() - 1];
 }
 
-void UBSMatchCrapaudFx::Place(FMark& Mark, const FVector& Center, float YawDeg, const FVector& Extent, const FLinearColor& Color, float Progress)
+void UBSMatchCrapaudFx::Place(FMark& Mark, FBSAaaZoneMark Zone)
 {
-	UDecalComponent* Decal = Mark.Decal.Get();
-	if (!Decal)
+	Zone.Seed = (Mark.Key * 37) % 1000;
+	if (UDecalComponent* Decal = Mark.Decal.Get())
 	{
-		return;
+		BSAaaZoneDecal::Apply(*Decal, Cast<UMaterialInstanceDynamic>(Decal->GetDecalMaterial()), Zone, FBSPresentationData::Get().DecalDepthM * 50.f,
+			GetWorld()->GetTimeSeconds());
 	}
-	if (!Decal->DecalSize.Equals(Extent, 0.5))
+	if (Zone.Flash > 0.f)
 	{
-		Decal->DecalSize = Extent;
-		Decal->MarkRenderStateDirty();
-	}
-	Decal->SetWorldLocationAndRotation(Center, FRotator(-90.f, YawDeg, 0.f));
-	if (UMaterialInstanceDynamic* Mid = Cast<UMaterialInstanceDynamic>(Decal->GetDecalMaterial()))
-	{
-		Mid->SetVectorParameterValue(TEXT("Color"), Color);
-		Mid->SetScalarParameterValue(TEXT("Progress"), FMath::Clamp(Progress, 0.f, 1.f));
+		ABSAaaWorld::FeedZone(GetOwner(), Mark.Key, Zone); // une flaque sèche sans rideau ni éclat
 	}
 }
 
@@ -426,7 +421,8 @@ void UBSMatchCrapaudFx::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	constexpr int32 MortarKey = 100000;
 	constexpr int32 PuddleKey = 200000;
 	constexpr int32 JetKey = 300000;
-	const float Depth = FBSPresentationData::Get().DecalDepthM * 50.f;
+	// Les effets AAA dessinent laser, crachats en vol et chaîne : les formes simples ne servent que sans eux
+	const bool bRich = ABSAaaWorld::Find(this) != nullptr;
 	const FVector Mouth = Toad->GetActorLocation() + Toad->GetActorForwardVector() * 150.f;
 	for (FMark& M : Marks)
 	{
@@ -434,9 +430,14 @@ void UBSMatchCrapaudFx::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	}
 	for (const FBSCrapaudGroundMark& Spit : Toad->GetMortarMarks())
 	{
-		FMark& M = MarkOf(MortarKey + Spit.Id, 0.f);
-		Place(M, Spit.Center, 0.f, FVector(Depth, Spit.RadiusCm, Spit.RadiusCm), MatchAcid, Spit.Progress);
-		if (Spit.bInFlight)
+		FMark& M = MarkOf(MortarKey + Spit.Id);
+		FBSAaaZoneMark Fall;
+		Fall.Center = Spit.Center;
+		Fall.HalfAcross = Fall.HalfAlong = Spit.RadiusCm;
+		Fall.Color = MatchAcid;
+		Fall.Progress = Spit.Progress;
+		Place(M, Fall);
+		if (Spit.bInFlight && !bRich)
 		{
 			if (M.FlightFrom < 0.f)
 			{
@@ -457,8 +458,13 @@ void UBSMatchCrapaudFx::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	for (const FBSCrapaudGroundMark& Pool : Toad->GetPuddles())
 	{
 		// Flaque : même vert, plus sombre que l'annonce, qui pâlit en séchant
-		Place(MarkOf(PuddleKey + Pool.Id, 0.f), Pool.Center, 0.f, FVector(Depth, Pool.RadiusCm, Pool.RadiusCm),
-			FLinearColor(0.11f, 0.34f, 0.03f), 1.f - 0.6f * Pool.Progress);
+		FBSAaaZoneMark Acid;
+		Acid.Center = Pool.Center;
+		Acid.HalfAcross = Acid.HalfAlong = Pool.RadiusCm;
+		Acid.Color = FLinearColor(0.11f, 0.34f, 0.03f);
+		Acid.Progress = 1.f - 0.6f * Pool.Progress;
+		Acid.Flash = 0.f;
+		Place(MarkOf(PuddleKey + Pool.Id), Acid);
 	}
 	const EBSCrapaudJetStep Step = Toad->GetJetStep();
 	const FVector Dir = Toad->GetJetDirection().GetSafeNormal();
@@ -467,12 +473,22 @@ void UBSMatchCrapaudFx::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	if (bLine && Step != EBSCrapaudJetStep::Aim)
 	{
 		const FVector Foot(Toad->GetActorLocation().X, Toad->GetActorLocation().Y, Toad->GetLockPoint().Z);
-		Place(MarkOf(JetKey, 1.f), Foot + Dir.GetSafeNormal2D() * Length * 0.5f, Dir.Rotation().Yaw,
-			FVector(Depth, Toad->GetReticleRadiusCm(), Length * 0.5f), MatchAcid, Step == EBSCrapaudJetStep::Fire ? 1.f : Toad->GetCorridorProgress());
+		// Couloir à la largeur exacte du coup, depuis le front du boss (BSLaserLock::Hits)
+		const FVector Flat = Dir.GetSafeNormal2D();
+		const float Front = FMath::Min(Toad->GetJetFrontCm(), Length * 0.5f);
+		FBSAaaZoneMark Lane;
+		Lane.Shape = 1;
+		Lane.Dir = Flat;
+		Lane.Center = Foot + Flat * ((Length + Front) * 0.5f);
+		Lane.HalfAcross = Toad->GetJetWidthCm() * 0.5f;
+		Lane.HalfAlong = (Length - Front) * 0.5f;
+		Lane.Color = MatchAcid;
+		Lane.Progress = Step == EBSCrapaudJetStep::Fire ? 1.f : Toad->GetCorridorProgress();
+		Place(MarkOf(JetKey), Lane);
 	}
-	Beam->SetVisibility(bLine);
-	BeamCore->SetVisibility(bLine && Step == EBSCrapaudJetStep::Fire);
-	if (bLine)
+	Beam->SetVisibility(bLine && !bRich);
+	BeamCore->SetVisibility(bLine && !bRich && Step == EBSCrapaudJetStep::Fire);
+	if (bLine && !bRich)
 	{
 		// Trait fin qui s'épaissit avec la chauffe, puis colonne de laser
 		const float Width = Step == EBSCrapaudJetStep::Fire ? 95.f * FMath::Max(Toad->GetJetFire(), 0.08f) : 5.f + 11.f * Toad->GetJetCharge();

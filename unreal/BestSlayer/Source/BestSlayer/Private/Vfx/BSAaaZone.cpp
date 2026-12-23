@@ -19,6 +19,8 @@ namespace BSAaaZoneDetail
 		float Alpha;
 		FBSVfxMesh& Glow;
 
+		float Wander(float S) const { return 1.f + 26.f * Drift(S / 90.f, Mark.Seed + 3); }
+
 		void Side(const FVector& A, const FVector& B, float S0, float S1) const
 		{
 			const float N0 = Drift(S0 / 85.f + TimeS * 0.9f, Mark.Seed + 7), N1 = Drift(S1 / 85.f + TimeS * 0.9f, Mark.Seed + 7);
@@ -38,15 +40,16 @@ namespace BSAaaZoneDetail
 			Glow.Quad(A + UpA * 0.35, B + UpB * 0.35, B + UpB, A + UpA, Mid0, Mid1, Top, Top, Sharp, Sharp, Sharp, Sharp);
 		}
 
-		void Arc(float RadiusCm) const
+		/** Out : +1 bord extérieur, -1 bord intérieur d'une couronne. */
+		void Arc(float RadiusCm, float Out) const
 		{
 			const int32 Steps = FMath::Clamp(FMath::RoundToInt(RadiusCm * 0.21f), 16, 96);
 			for (int32 I = 0; I < Steps; ++I)
 			{
 				const float D0 = 360.f * static_cast<float>(I) / static_cast<float>(Steps), D1 = 360.f * static_cast<float>(I + 1) / static_cast<float>(Steps);
 				const float Arc0 = 2.f * PI * RadiusCm * D0 / 360.f, Arc1 = 2.f * PI * RadiusCm * D1 / 360.f;
-				// Le pied suit le bord ondulé du sol : jamais un cercle tracé au compas
-				const float R0 = RadiusCm - 26.f * Drift(Arc0 / 90.f, Mark.Seed + 3), R1 = RadiusCm - 26.f * Drift(I + 1 == Steps ? 0.f : Arc1 / 90.f, Mark.Seed + 3);
+				// Le pied ondule hors de la zone seulement : jamais un cercle tracé au compas, jamais en deçà de ce qui frappe
+				const float R0 = RadiusCm + Out * Wander(Arc0), R1 = RadiusCm + Out * Wander(I + 1 == Steps ? 0.f : Arc1);
 				Side(Mark.Center + BSVfxMath::Yaw(Mark.Dir, D0) * R0, Mark.Center + BSVfxMath::Yaw(Mark.Dir, D1) * R1, Arc0, Arc1);
 			}
 		}
@@ -99,10 +102,10 @@ void BSAaaZone::Curtain(const FBSAaaZoneMark& Mark, float TimeS, FBSVfxMesh& Glo
 	const BSAaaZoneDetail::FVeil Veil{Mark, TimeS, 95.f * FMath::Lerp(0.35f, 1.f, Mark.Progress) * (1.f - 0.6f * Mark.Release), Alpha, Glow};
 	if (Mark.Shape != 1)
 	{
-		Veil.Arc(Mark.HalfAlong);
+		Veil.Arc(Mark.HalfAlong, 1.f);
 		if (Mark.Shape == 2 && Mark.InnerCm > 40.f)
 		{
-			Veil.Arc(Mark.InnerCm + 26.f);
+			Veil.Arc(Mark.InnerCm, -1.f);
 		}
 		return;
 	}
@@ -110,13 +113,14 @@ void BSAaaZone::Curtain(const FBSAaaZoneMark& Mark, float TimeS, FBSVfxMesh& Glo
 	const FVector N(-D.Y, D.X, 0.0);
 	for (int32 S = -1; S <= 1; S += 2)
 	{
-		const FVector Edge = Mark.Center + N * (Mark.HalfAcross * static_cast<float>(S)) - D * Mark.HalfAlong;
+		const FVector Aside = N * static_cast<float>(S);
+		const FVector Edge = Mark.Center + Aside * Mark.HalfAcross - D * Mark.HalfAlong;
 		const int32 Steps = FMath::Clamp(FMath::RoundToInt(Mark.HalfAlong * 2.f / 45.f), 2, 90);
 		const float Len = Mark.HalfAlong * 2.f / static_cast<float>(Steps);
 		for (int32 I = 0; I < Steps; ++I)
 		{
 			const float S0 = Len * static_cast<float>(I), S1 = Len * static_cast<float>(I + 1), Shift = S > 0 ? 5000.f : 0.f;
-			Veil.Side(Edge + D * S0, Edge + D * S1, S0 + Shift, S1 + Shift);
+			Veil.Side(Edge + D * S0 + Aside * Veil.Wander(S0 + Shift), Edge + D * S1 + Aside * Veil.Wander(S1 + Shift), S0 + Shift, S1 + Shift);
 		}
 	}
 }

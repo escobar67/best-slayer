@@ -11,6 +11,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Vfx/BSAaaWorld.h"
 
 namespace
 {
@@ -248,6 +249,7 @@ void ABSCrapaud::CleanupEffects()
 		HopLeft = 0.f;
 		ShoveHeroesOut();
 		BP_OnHopLanded(GroundAt(HopTo));
+		ABSAaaWorld::Toad(this, EBSAaaToad::HopLand, GroundAt(HopTo));
 	}
 	HopLeft = 0.f;
 	if (ForcedClip == CrpHop)
@@ -312,6 +314,7 @@ void ABSCrapaud::TickAcid(float Dt)
 		}
 		BP_OnMortarSplash(Shot.Id, Shot.At, SplashR, Shot.Order == 0 ? FName(TEXT("mortar")) : FName(TEXT("mortar_quiet")),
 			static_cast<float>(Shot.Order) * AttackNumber(CrpMortar, TEXT("sound_stagger_s"), 0.045f));
+		ABSAaaWorld::Toad(this, EBSAaaToad::Splash, Shot.At, SplashR, Shot.Order == 0, static_cast<float>(Shot.Order) * AttackNumber(CrpMortar, TEXT("sound_stagger_s"), 0.045f));
 		if (IsDead())
 		{
 			continue;
@@ -445,6 +448,7 @@ void ABSCrapaud::LockJet()
 	const float Front = CrpM(N(TEXT("front"), 1.f));
 	BP_OnJetLocked(GroundAt(GetActorLocation()) + JetDir * Front, JetDir, FMath::Max(JetLen - Front, CrpM(0.5f)), CrpM(N(TEXT("width"), 4.5f)),
 		FMath::Max(BSLaserLock::DodgeWindow(WindupSeconds(), N(TEXT("lock_time"), 1.f)), 0.f));
+	ABSAaaWorld::Toad(this, EBSAaaToad::Lock, LockPoint);
 }
 
 void ABSCrapaud::TickJet(float Dt)
@@ -526,6 +530,21 @@ float ABSCrapaud::GetReticleRadiusCm() const
 		AttackNumber(CrpJet, TEXT("reticle.radius_start"), 3.4f), AttackNumber(CrpJet, TEXT("reticle.radius_lock"), 1.5f)));
 }
 
+float ABSCrapaud::GetJetWidthCm() const
+{
+	return CrpM(AttackNumber(CrpJet, TEXT("width"), 4.5f));
+}
+
+float ABSCrapaud::GetJetFrontCm() const
+{
+	return CrpM(AttackNumber(CrpJet, TEXT("front"), 1.f));
+}
+
+float ABSCrapaud::GetGulpRadiusCm() const
+{
+	return CrpM(AttackNumber(CrpGulp, TEXT("pull_radius"), 16.f));
+}
+
 float ABSCrapaud::GetCorridorProgress() const
 {
 	if (JetStep != EBSCrapaudJetStep::Locked)
@@ -562,6 +581,7 @@ void ABSCrapaud::LayEgg(const FVector& Spot)
 	Egg->FinishSpawning(Xf);
 	Eggs.Add(Egg);
 	BP_OnEggLaid(Egg);
+	ABSAaaWorld::Toad(this, EBSAaaToad::EggLaid, GroundAt(Egg->GetActorLocation()));
 }
 
 void ABSCrapaud::HandleEggEnded(ABSCrapaudEgg* Egg, bool bBroken)
@@ -572,6 +592,7 @@ void ABSCrapaud::HandleEggEnded(ABSCrapaudEgg* Egg, bool bBroken)
 	{
 		// Brisé, il l'éclabousse : déséquilibre (Étourdi si la jauge se remplit).
 		BP_OnEggBroken(Spot);
+		ABSAaaWorld::Toad(this, EBSAaaToad::EggBroken, Spot);
 		AddStaggerAmount(AttackNumber(CrpBrood, TEXT("egg_stagger"), 20.f));
 		return;
 	}
@@ -642,6 +663,7 @@ void ABSCrapaud::TickGulp(float Dt)
 	}
 	Shake(GulpSpitShake);
 	BP_OnGulpSpit(GulpOrbCount);
+	ABSAaaWorld::Toad(this, EBSAaaToad::GulpSpit, GetActorLocation());
 	EndGulp(false);
 	FinishActive();
 }
@@ -716,6 +738,7 @@ void ABSCrapaud::TickHop(float Dt)
 			}
 			// Atterrissage d'un crapaud géant : aucun dégât, la zone ne change pas.
 			BP_OnHopLanded(GroundAt(HopTo));
+			ABSAaaWorld::Toad(this, EBSAaaToad::HopLand, GroundAt(HopTo));
 		}
 		return;
 	}

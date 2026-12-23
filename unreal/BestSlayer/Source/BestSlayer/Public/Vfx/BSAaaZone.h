@@ -22,6 +22,8 @@ struct BESTSLAYER_API FBSAaaZoneMark
 	float Progress = 0.f;
 	/** 0 = vivante ; au-delà, elle se consume (1 = disparue). */
 	float Release = 0.f;
+	/** Éclat au moment du coup ; 0 = elle s'éteint sans éclat (flaque qui sèche). */
+	float Flash = 1.6f;
 	int32 Seed = 0;
 
 	/** Vrai si un point à plat est dans la zone qui frappe. */

@@ -194,8 +194,8 @@ void ABSAstrarique::OnWindupStart(FName AttackId)
 	if (AttackId == AstraOrbits)
 	{
 		TArray<FBSAstrariqueRing> Rings = AstralData.RingsOf(Phases.Phase);
-		// Bandes au sol dessinées par UBSAstrariqueVisuals, à la portée exacte des orbes : le bord du décalque commun
-		// (M_DangerZone) se casse en proportion du rayon et effacerait par endroits un anneau de 13 m.
+		// Bandes au sol dessinées par UBSAstrariqueVisuals, à la portée exacte des orbes : chaque
+		// anneau tourne avec les siennes, ce que le décalque commun (M_DangerZone) ne sait pas montrer.
 		for (FBSAstrariqueRing& Ring : Rings)
 		{
 			Ring.Radius = AstraM(Ring.Radius);

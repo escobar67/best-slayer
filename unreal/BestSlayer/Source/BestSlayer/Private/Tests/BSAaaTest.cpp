@@ -52,14 +52,14 @@ BS_TEST(FBSAaaFlipDataTest, "BestSlayer.Aaa.Planches.Donnees")
 	TArray<FString> E;
 	BS_TRUE("Données", D.bOk);
 	BS_TRUE("Réglages complets", C.Load(D.Feedback, D.Aaa, E));
-	for (const FString& Text : E) { BS_TRUE(*Text, false); }
+	BS_EQ("Aucun réglage manquant", E.Num(), 0);
 	BS_EQ("Dix-neuf planches", C.Sheets.Num(), 19);
 	BS_EQ("Quatorze effets", C.Effects.Num(), 14);
 	for (const TCHAR* Name : {TEXT("hit_light"), TEXT("hit_heavy"), TEXT("hit_area"), TEXT("hit_crit"), TEXT("hit_finisher"), TEXT("death"), TEXT("dash"), TEXT("explosion"),
 		TEXT("elem_foudre"), TEXT("elem_feu"), TEXT("elem_faille"), TEXT("zone_foudre"), TEXT("zone_feu"), TEXT("boss_shatter")})
 	{
 		const FBSAaaFlipConfig::FEffect* Fx = C.Find(Name);
-		BS_TRUE(Name, Fx && Fx->Layers.Num() > 0);
+		BS_TRUE("Effet présent", Fx && Fx->Layers.Num() > 0);
 		if (!Fx) { continue; }
 		for (const FBSAaaLayer& L : Fx->Layers)
 		{
@@ -266,6 +266,7 @@ BS_TEST(FBSAaaZoneTest, "BestSlayer.Aaa.Zones.RideauEtBattement")
 		{
 			const FVector& V = Glow.Vertices[I];
 			BS_TRUE("Jamais hors de la zone de plus de 30 cm", FMath::Sqrt(V.X * V.X + V.Y * V.Y) <= (Shape == 1 ? FMath::Sqrt(400.f * 400.f + 150.f * 150.f) : 400.f) + 30.f);
+			BS_TRUE("Jamais en deçà de la limite qui frappe", !M.Covers(V));
 			if (V.Z < 0.5) { Lit += Glow.Colors[I].A > 0.01f ? 1.f : 0.f; All += 1.f; }
 		}
 		BS_TRUE("Pied interrompu : pas un trait continu", All > 0.f && Lit / All < 0.97f);
@@ -283,7 +284,7 @@ BS_TEST(FBSAaaHitTest, "BestSlayer.Aaa.Coups.EclatEtEcrasement")
 	FBSAaaHitConfig C;
 	TArray<FString> E;
 	BS_TRUE("Réglages", C.Load(D.Feedback, D.Enemies, E));
-	for (const FString& Text : E) { BS_TRUE(*Text, false); }
+	BS_EQ("Aucun réglage manquant", E.Num(), 0);
 	const FLinearColor Blue(0.05f, 0.3f, 1.f);
 	FBSAaaFlash F = FBSAaaFlash::Hit(C, Blue, false, 1.f, true, false);
 	BS_NEAR("Pic plein pendant 33 ms", FBSAaaFlash::Level(0.02f, C.HoldS, C.DecayS), 1.f, 0.0001f);
@@ -392,7 +393,7 @@ BS_TEST(FBSAaaHeroLightTest, "BestSlayer.Aaa.Heros.LumieresEtAura")
 	for (const TCHAR* Id : {TEXT("fantassin"), TEXT("breche"), TEXT("severe")})
 	{
 		FBSAaaAura A;
-		BS_TRUE(Id, A.Load(D.Aaa, D.Feedback, Id, E));
+		BS_TRUE("Aura chargée", A.Load(D.Aaa, D.Feedback, Id, E));
 		const float Rest = A.Now();
 		A.Pulse(A.FinisherPeak);
 		BS_TRUE("Le coup se voit à peine sur la lame", A.Now() > Rest && A.Now() < Rest * 1.15f);
@@ -446,6 +447,6 @@ BS_TEST(FBSAaaRecipesTest, "BestSlayer.Aaa.Recettes")
 	BSAaaRecipes::Weight(Solid, FVector(1000, 0, 60), 70.f, 30.f);
 	BS_TRUE("Chaîne et crochet en volume", Solid.Vertices.Num() > Before + 1000);
 	BS_TRUE("Maillages sains", Sane(Glow) && Sane(Dust) && Sane(Solid));
-	for (const FString& Key : Slam.Missing) { BS_TRUE(*Key, false); }
+	BS_EQ("Aucune gerbe manquante", Slam.Missing.Num(), 0);
 	BS_PASS;
 }

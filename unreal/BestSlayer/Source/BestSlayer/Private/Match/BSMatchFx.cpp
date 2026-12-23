@@ -14,6 +14,7 @@
 #include "Presentation/BSCombatFx.h"
 #include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace
@@ -69,7 +70,7 @@ void ABSMatchFx::BeginPlay()
 		Light->SetupAttachment(RootComponent);
 		Light->SetIntensityUnits(ELightUnits::Candelas);
 		Light->SetIntensity(0.f);
-		Light->SetAttenuationRadius(Config.LightRangeM * 100.f);
+		Light->SetAttenuationRadius(FMath::Min(Config.LightRangeM * 100.f, ABSAaaWorld::HitLightRangeCm));
 		Light->SetCastShadows(false);
 		Light->SetLightingChannels(true, true, false);
 		Light->SetVisibility(false);
@@ -142,9 +143,12 @@ void ABSMatchFx::ShowHit(const FBSMatchHit& Hit)
 	const bool bHeavy = Hit.bCrit || MatchHeavyTag(Hit.Tag);
 	const FBSImpactTier& Tier = Hit.bArea ? Config.Area
 		: (Hit.bCrit ? Config.Crit : (bFinisher ? Config.Finisher : (bHeavy ? Config.Heavy : Config.Light)));
-	const FLinearColor Color = MatchDamageColor(Hit.DamageType);
+	// Un coup physique garde la couleur de son héros
+	const bool bPhysical = Hit.DamageType.IsNone() || Hit.DamageType == TEXT("physique");
+	const FLinearColor Color = bPhysical ? ABSAaaWorld::HeroTint(this, MatchDamageColor(Hit.DamageType)) : MatchDamageColor(Hit.DamageType);
+	Sim.bFlares = !ABSAaaWorld::ReplacesFlares(this);
 	Sim.AddImpact(Config, Tier, bHeavy && !Hit.bArea, At, Hit.Direction, Color);
-	Flash(At + ToHero * 40.f, Tier.LightEnergy, Color);
+	Flash(At + ToHero * 15.f, Tier.LightEnergy, Color);
 	FVector Label = At;
 	Label.Z = FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
 	Numbers.Add(static_cast<int32>(Target->GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()),
@@ -179,7 +183,7 @@ void ABSMatchFx::ShowHurt(const FVector& From)
 
 void ABSMatchFx::Flash(const FVector& At, float Energy, const FLinearColor& Color)
 {
-	if (Lights.Num() == 0)
+	if (ABSAaaWorld::IsPhotosensitive(this) || Lights.Num() == 0)
 	{
 		return;
 	}

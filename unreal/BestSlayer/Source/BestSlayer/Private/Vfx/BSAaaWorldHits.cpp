@@ -1,0 +1,619 @@
+// ABSAaaWorld, côté combat : ennemis touchés (éclat, écrasement, liseré), planches d'impact et de mort, gestes des quatre
+// héros (ondes d'air, planches, coup de poing à l'écran de Sévère), objets ramassés et orbes.
+
+#include "Vfx/BSAaaWorld.h"
+
+#include "Bosses/BSBossBase.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Combat/BSHeroCombat.h"
+#include "Combat/BSHeroCombatComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Enemies/BSEnemyBase.h"
+#include "Enemies/BSEnemyProjectile.h"
+#include "Enemies/Elites/BSEliteComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
+#include "Hero/Breche/BSBrecheComponent.h"
+#include "Hero/Demain9/BSDemain9KitComponent.h"
+#include "Hero/Severe/BSSevereKitComponent.h"
+#include "Match/BSMatchHeroRig.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Progression/BSItemCatalog.h"
+#include "Progression/BSProgressionSubsystem.h"
+#include "Vfx/BSAaaExtra.h"
+#include "Vfx/BSAaaHeroLook.h"
+#include "Vfx/BSVfxWorld.h"
+
+namespace BSAaaHitDetail
+{
+	/** En dessous, le télégraphe ne se voit pas : le liseré peut prendre la surbrillance. */
+	constexpr float TelegraphFrom = 0.01f;
+	/** Deux morts si proches jouent une seule planche, plus grande. */
+	constexpr double MergeDeathCm = 250.0;
+	constexpr float MergeDeathS = 0.15f;
+	constexpr float ElementEveryS = 0.12f;
+	const FLinearColor Silver(0.80f, 0.86f, 0.95f);
+
+	enum class EMatter : uint8 { Flesh, Metal, Stone };
+
+	FName IdOf(const AActor* Target)
+	{
+		if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Target)) { return Enemy->EnemyId; }
+		if (const ABSBossBase* Boss = Cast<ABSBossBase>(Target)) { return Boss->BossId; }
+		return NAME_None;
+	}
+
+	EMatter MatterOf(const FName Id)
+	{
+		if (Id == TEXT("tank") || Id == TEXT("tireur") || Id == TEXT("contremaitre") || Id == TEXT("grand_recycleur")) { return EMatter::Metal; }
+		return Id == TEXT("astrarique") || Id == TEXT("fissureur") ? EMatter::Stone : EMatter::Flesh;
+	}
+
+	/** Point touché : sur le corps, du côté du héros, à hauteur de torse. */
+	FVector Contact(const AActor& Target, const FVector& Hero)
+	{
+		const FVector At = Target.GetActorLocation();
+		return At + (Hero - At).GetSafeNormal2D() * (Target.GetSimpleCollisionRadius() * 0.8) + FVector(0, 0, FMath::Min(Target.GetSimpleCollisionHalfHeight() * 0.15f, 30.f));
+	}
+
+	float TelegraphOf(const AActor* Actor)
+	{
+		if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Actor)) { return Enemy->GetTelegraphAmount(); }
+		if (const ABSBossBase* Boss = Cast<ABSBossBase>(Actor)) { return Boss->GetWindupAmount(); }
+		return 0.f;
+	}
+}
+
+// --- Corps touchés --------------------------------------------------------------------------------------------------
+
+ABSAaaWorld::FBody* ABSAaaWorld::BodyOf(AActor* Actor)
+{
+	for (FBody& Body : Bodies)
+	{
+		if (Body.Actor.Get() == Actor)
+		{
+			return &Body;
+		}
+	}
+	const ACharacter* Character = Cast<ACharacter>(Actor);
+	UMeshComponent* Mesh = Character ? Character->GetMesh() : nullptr;
+	if (!Mesh)
+	{
+		return nullptr;
+	}
+	FBody& Body = Bodies.AddDefaulted_GetRef();
+	Body.Actor = Actor;
+	Body.Mesh = Mesh;
+	Body.Original = Mesh->GetOverlayMaterial();
+	// Un corps de métal rigide et un boss ne s'écrasent jamais (feedback.json > hit_common.squash.rigid)
+	Body.bRigid = !Actor->IsA<ABSEnemyBase>() || HitConfig.Rigid.Contains(BSAaaHitDetail::IdOf(Actor).ToString());
+	return &Body;
+}
+
+void ABSAaaWorld::Release(FBody& Body)
+{
+	if (UMeshComponent* Mesh = Body.Mesh.Get())
+	{
+		if (Body.bWearing && Body.Rim != INDEX_NONE && Mesh->GetOverlayMaterial() == RimMaterials[Body.Rim])
+		{
+			Mesh->SetOverlayMaterial(Body.Original.Get());
+		}
+		if (Body.bScaled && Mesh->GetRelativeScale3D().Equals(Body.SetScale, 0.0001))
+		{
+			Mesh->SetRelativeScale3D(Body.BaseScale);
+		}
+	}
+	Body.bWearing = Body.bScaled = false;
+	Body.Rim = INDEX_NONE;
+}
+
+void ABSAaaWorld::StepBodies(float Dt)
+{
+	// Une Élite porte son liseré sans avoir été touchée
+	for (const TWeakObjectPtr<ABSEnemyBase>& Alive : Enemies)
+	{
+		ABSEnemyBase* Enemy = Alive.Get();
+		const bool bStunned = Enemy && Enemy->GetPhase() == EBSEnemyPhase::Stunned;
+		const UBSEliteComponent* Elite = Enemy ? Enemy->FindComponentByClass<UBSEliteComponent>() : nullptr;
+		if (Enemy && !Enemy->IsDead() && (bStunned || (Elite && Elite->IsPromoted())))
+		{
+			BodyOf(Enemy);
+		}
+	}
+	Enemies.RemoveAll([](const TWeakObjectPtr<ABSEnemyBase>& E) { return !E.IsValid(); });
+
+	for (int32 I = Bodies.Num() - 1; I >= 0; --I)
+	{
+		FBody& Body = Bodies[I];
+		AActor* Actor = Body.Actor.Get();
+		UMeshComponent* Mesh = Body.Mesh.Get();
+		const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Actor);
+		const ABSBossBase* Boss = Cast<ABSBossBase>(Actor);
+		if (!Actor || !Mesh || (Enemy && Enemy->IsDead()) || (Boss && Boss->IsDead()))
+		{
+			Release(Body);
+			Bodies.RemoveAt(I);
+			continue;
+		}
+		Body.Flash.Age += Dt;
+		Body.Squash.Age += Dt;
+
+		const UBSEliteComponent* Elite = Enemy ? Enemy->FindComponentByClass<UBSEliteComponent>() : nullptr;
+		const bool bElite = Elite && Elite->IsPromoted();
+		const bool bFlash = Body.Flash.IsAlive();
+		// Le pic blanc d'un coup passe devant tout (deux images) ; ensuite l'annonce d'une attaque l'emporte toujours
+		const bool bPeak = bFlash && Body.Flash.Age < Body.Flash.HoldS;
+		const bool bWear = RimMaster && (bPeak || ((bFlash || bElite) && BSAaaHitDetail::TelegraphOf(Actor) <= BSAaaHitDetail::TelegraphFrom));
+		if (bWear)
+		{
+			if (Body.Rim == INDEX_NONE)
+			{
+				for (int32 M = 0; M < RimMaterials.Num() && Body.Rim == INDEX_NONE; ++M)
+				{
+					Body.Rim = Bodies.ContainsByPredicate([M](const FBody& B) { return B.Rim == M; }) ? INDEX_NONE : M;
+				}
+				if (Body.Rim == INDEX_NONE)
+				{
+					Body.Rim = RimMaterials.Add(UMaterialInstanceDynamic::Create(RimMaster, this));
+				}
+			}
+			UMaterialInstanceDynamic* Mid = RimMaterials[Body.Rim];
+			if (Mesh->GetOverlayMaterial() != Mid)
+			{
+				Body.Original = Mesh->GetOverlayMaterial();
+				Mesh->SetOverlayMaterial(Mid);
+			}
+			Body.bWearing = true;
+			const float Level = bFlash ? Body.Flash.Now() : 0.f;
+			const float Idle = bElite ? HitConfig.EliteRim : 0.f;
+			const bool bHit = Level * Body.Flash.Strength > Idle;
+			Mid->SetVectorParameterValue(TEXT("Color"), bHit ? Body.Flash.Color() : BSAaaHitDetail::Silver);
+			Mid->SetScalarParameterValue(TEXT("Strength"), FMath::Max(Level * Body.Flash.Strength, Idle));
+			Mid->SetScalarParameterValue(TEXT("Core"), bHit ? Level * Body.Flash.Emission : 0.f);
+			Mid->SetScalarParameterValue(TEXT("Sharpness"), bHit ? HitConfig.Sharpness : 3.2f);
+		}
+		else if (Body.bWearing)
+		{
+			if (Body.Rim != INDEX_NONE && Mesh->GetOverlayMaterial() == RimMaterials[Body.Rim])
+			{
+				Mesh->SetOverlayMaterial(Body.Original.Get());
+			}
+			Body.bWearing = false;
+		}
+
+		if (Body.Squash.IsAlive())
+		{
+			// Le corps enfle aussi pendant une préparation : une échelle qui n'est plus la nôtre devient la référence
+			const FVector Now = Mesh->GetRelativeScale3D();
+			if (!Body.bScaled || !Now.Equals(Body.SetScale, 0.0001))
+			{
+				Body.BaseScale = Now;
+			}
+			Body.SetScale = Body.BaseScale * FBSAaaSquash::ScaleFor(Body.Squash.Now());
+			Mesh->SetRelativeScale3D(Body.SetScale);
+			Body.bScaled = true;
+		}
+		else if (Body.bScaled)
+		{
+			if (Mesh->GetRelativeScale3D().Equals(Body.SetScale, 0.0001))
+			{
+				Mesh->SetRelativeScale3D(Body.BaseScale);
+			}
+			Body.bScaled = false;
+		}
+
+		const bool bStunned = Enemy && Enemy->GetPhase() == EBSEnemyPhase::Stunned;
+		if (!bElite && !bStunned && !bFlash && !Body.bScaled)
+		{
+			Release(Body);
+			Bodies.RemoveAt(I);
+		}
+	}
+}
+
+void ABSAaaWorld::Strike(AActor* Target, const FLinearColor& Color, bool bCrit, bool bHeavy)
+{
+	FBody* Body = BodyOf(Target);
+	if (!Body)
+	{
+		return;
+	}
+	if (Body->Flash.Age > 0.f)
+	{
+		// Un seul éclat demandé par coup, même quand le critique est connu après les dégâts
+		const double NowS = GetWorld()->GetTimeSeconds();
+		Body->Show = Gate.Resolve(Gate.Request(NowS), NowS);
+	}
+	if (Body->Show.Mix > 0.f)
+	{
+		Body->Flash = FBSAaaFlash::Hit(HitConfig, Color, bCrit, Body->Show.Mix, Body->Show.bPeak, Body->Show.bRimOnly);
+	}
+	if (!Body->bRigid)
+	{
+		Body->Squash.Hit(bHeavy ? HitConfig.SquashHeavy : HitConfig.SquashLight, HitConfig.SquashInS, HitConfig.SquashBackS);
+	}
+}
+
+void ABSAaaWorld::EnemyHit(ABSEnemyBase* Enemy, const FVector&, float Applied, bool bReduced)
+{
+	ABSAaaWorld* W = Find(Enemy);
+	if (W && Applied > 0.f && !bReduced && !Enemy->IsDead())
+	{
+		W->Strike(Enemy, W->HeroColor, false, false);
+	}
+}
+
+void ABSAaaWorld::ShieldBlock(const AActor* Tank, const FVector& From)
+{
+	ABSAaaWorld* W = Find(Tank);
+	if (!W || !W->Vfx.IsValid())
+	{
+		return;
+	}
+	const FVector At = Tank->GetActorLocation();
+	const FVector Out = (From - At).GetSafeNormal2D();
+	const FVector Face = At + Out * (Tank->GetSimpleCollisionRadius() + 25.0);
+	W->Vfx->Play(Face, 0.4f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::ShieldBlock(Sim, Cfg, Face, Out); });
+}
+
+void ABSAaaWorld::WallSlam(const AActor* Enemy, const FVector& Point, const FVector& Normal, float SpeedMS)
+{
+	ABSAaaWorld* W = Find(Enemy);
+	if (!W || !W->Vfx.IsValid())
+	{
+		return;
+	}
+	const float FloorZ = static_cast<float>(Enemy->GetActorLocation().Z) - Enemy->GetSimpleCollisionHalfHeight();
+	W->Vfx->Play(Point, 0.7f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::WallSlam(Sim, Cfg, W->SlamSheet, Point, Normal, FloorZ, SpeedMS); });
+	if (AActor* Body = const_cast<AActor*>(Enemy))
+	{
+		W->Strike(Body, FLinearColor(1.f, 0.95f, 0.85f), false, true);
+	}
+}
+
+void ABSAaaWorld::HandleEnemyDied(ABSEnemyBase* Enemy, bool)
+{
+	if (!Enemy)
+	{
+		return;
+	}
+	const float SizeM = Enemy->GetSimpleCollisionHalfHeight() * 2.f * 0.01f;
+	const FVector At = Enemy->GetActorLocation();
+	const bool bMerged = Clock - LastDeathS < BSAaaHitDetail::MergeDeathS && FVector::Dist(At, LastDeathAt) < BSAaaHitDetail::MergeDeathCm;
+	if (!bMerged)
+	{
+		// Une mort par grappe : les suivantes gardent leur dissolution, sans empiler les gerbes
+		PlayFlip(TEXT("death"), At, FVector(0, 0, 1), HeroColor, 1.f, FMath::Clamp(SizeM * 0.55f, 0.7f, 1.6f));
+		LastDeathS = Clock;
+		LastDeathAt = At;
+	}
+}
+
+// --- Ondes et explosions --------------------------------------------------------------------------------------------
+
+void ABSAaaWorld::Shock(const UObject* Context, const TCHAR* Name, const FVector& At, float HitRadiusCm, float DelayS)
+{
+	if (ABSAaaWorld* W = Find(Context))
+	{
+		W->Air.Play(Name, At, HitRadiusCm, W->DustUnder(), DelayS);
+	}
+}
+
+void ABSAaaWorld::Explosion(const UObject* Context, const FVector& At, float RadiusCm)
+{
+	if (ABSAaaWorld* W = Find(Context))
+	{
+		const FVector Up(0, 0, 1);
+		W->PlayFlip(TEXT("explosion"), At, Up, W->Flip.Config.ExplosionColor, 1.f, RadiusCm / W->Flip.Config.ExplosionRef);
+		W->Air.Play(TEXT("petard"), At, RadiusCm, W->DustUnder());
+	}
+}
+
+// --- Héros ----------------------------------------------------------------------------------------------------------
+
+FVector ABSAaaWorld::HeroFeet() const
+{
+	const APawn* Pawn = HeroPawn.Get();
+	return Pawn ? Pawn->GetActorLocation() - FVector(0, 0, Pawn->GetSimpleCollisionHalfHeight()) : FVector::ZeroVector;
+}
+
+bool ABSAaaWorld::IsFrozen() const
+{
+	return (Fantassin.IsValid() && Fantassin->IsHitstopFrozen()) || (Severe.IsValid() && Severe->IsHitstopFrozen())
+		|| (Demain.IsValid() && Demain->IsHitstopFrozen()) || (Breche.IsValid() && Breche->IsHitstopFrozen());
+}
+
+void ABSAaaWorld::BindHero()
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Pawn || HeroPawn.Get() == Pawn)
+	{
+		return;
+	}
+	UnbindHero();
+	HeroPawn = Pawn;
+	if (UBSSevereKitComponent* SevereKit = Pawn->FindComponentByClass<UBSSevereKitComponent>())
+	{
+		Severe = SevereKit;
+		HeroId = TEXT("severe");
+		SevereKit->OnSevereEventBP.AddUniqueDynamic(this, &ABSAaaWorld::OnSevere);
+	}
+	if (UBSDemain9KitComponent* DemainKit = Pawn->FindComponentByClass<UBSDemain9KitComponent>())
+	{
+		Demain = DemainKit;
+		HeroId = TEXT("demain_9");
+		DemainKit->OnDemain9EventBP.AddUniqueDynamic(this, &ABSAaaWorld::OnDemain);
+	}
+	if (UBSBrecheComponent* BrecheKit = Pawn->FindComponentByClass<UBSBrecheComponent>())
+	{
+		Breche = BrecheKit;
+		HeroId = TEXT("breche");
+		BrecheHandle = BrecheKit->OnBrecheEvent.AddUObject(this, &ABSAaaWorld::OnBreche);
+	}
+	UBSMatchHeroRig* MatchRig = UBSMatchHeroRig::Of(Pawn);
+	if (UBSHeroCombatComponent* Combat = Pawn->FindComponentByClass<UBSHeroCombatComponent>())
+	{
+		Fantassin = Combat;
+		HeroId = TEXT("fantassin");
+		FantassinHandle = Combat->OnCombatEvent.AddUObject(this, &ABSAaaWorld::OnFantassin);
+		if (!MatchRig)
+		{
+			FantassinHitHandle = Combat->OnHitLanded.AddUObject(this, &ABSAaaWorld::OnFantassinHit);
+		}
+	}
+	if (MatchRig)
+	{
+		Rig = MatchRig;
+		HitHandle = MatchRig->OnHit.AddUObject(this, &ABSAaaWorld::OnRigHit);
+	}
+	if (UBSProgressionSubsystem* Run = GetWorld()->GetSubsystem<UBSProgressionSubsystem>())
+	{
+		ItemHandle = Run->OnItemTaken.AddUObject(this, &ABSAaaWorld::OnItem);
+	}
+	const FString ColorKey = FString(TEXT("combat_fx.hero_colors.")) + HeroId.ToString();
+	HeroColor = BSVfxMath::HexToLinear(Feedback.TextOr(ColorKey, FString()), FLinearColor(0.9f, 0.9f, 0.95f));
+}
+
+void ABSAaaWorld::UnbindHero()
+{
+	if (UBSHeroCombatComponent* Combat = Fantassin.Get())
+	{
+		Combat->OnCombatEvent.Remove(FantassinHandle);
+		Combat->OnHitLanded.Remove(FantassinHitHandle);
+	}
+	if (UBSSevereKitComponent* SevereKit = Severe.Get()) { SevereKit->OnSevereEventBP.RemoveDynamic(this, &ABSAaaWorld::OnSevere); }
+	if (UBSDemain9KitComponent* DemainKit = Demain.Get()) { DemainKit->OnDemain9EventBP.RemoveDynamic(this, &ABSAaaWorld::OnDemain); }
+	if (UBSBrecheComponent* BrecheKit = Breche.Get()) { BrecheKit->OnBrecheEvent.Remove(BrecheHandle); }
+	if (UBSMatchHeroRig* MatchRig = Rig.Get()) { MatchRig->OnHit.Remove(HitHandle); }
+	if (UBSProgressionSubsystem* Run = GetWorld() ? GetWorld()->GetSubsystem<UBSProgressionSubsystem>() : nullptr)
+	{
+		Run->OnItemTaken.Remove(ItemHandle);
+	}
+	Punch.Cancel();
+	Fantassin.Reset();
+	Severe.Reset();
+	Demain.Reset();
+	Breche.Reset();
+	Rig.Reset();
+	HeroPawn.Reset();
+	HeroId = NAME_None;
+}
+
+void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinisher, bool bHeavy, FName DamageType, const FVector& Dir)
+{
+	using namespace BSAaaHitDetail;
+	if (!Target || !HeroPawn.IsValid())
+	{
+		return;
+	}
+	const FVector At = Contact(*Target, HeroPawn->GetActorLocation());
+	const FVector Along = Dir.IsNearlyZero() ? (Target->GetActorLocation() - HeroPawn->GetActorLocation()).GetSafeNormal2D() : Dir.GetSafeNormal();
+	const bool bBig = bCrit || bFinisher || bHeavy;
+	Strike(Target, HeroColor, bCrit, bBig);
+	PlayFlip(FBSAaaFlipConfig::HitEffect(bArea, bCrit, bFinisher, bHeavy), At, Along, HeroColor);
+	const FString Element = Flip.Config.Elements.Json.TextOr(DamageType.ToString(), FString());
+	if (!Element.IsEmpty() && Clock - LastElementS > ElementEveryS)
+	{
+		LastElementS = Clock;
+		PlayFlip(*Element, At, Along, HeroColor);
+	}
+	if (!Vfx.IsValid())
+	{
+		return;
+	}
+	const EMatter Matter = MatterOf(IdOf(Target));
+	Vfx->Play(At, 0.5f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
+	{
+		// Chaque matière répond : le métal crache, la pierre s'écaille, la chair fume sombre
+		const FVector Spray = (Along + FVector(0, 0, 0.45)).GetSafeNormal();
+		FBSVfxEmit E;
+		E.Speed = bBig ? 1.2f : 0.8f;
+		E.Size = bBig ? 1.1f : 0.8f;
+		E.Life = 0.8f;
+		E.Count = Matter == EMatter::Metal ? (bBig ? 16 : 7) : (bBig ? 6 : 2);
+		if (Matter == EMatter::Metal)
+		{
+			Sim.Burst(Cfg.Bursts.Sparks, E, At, (Spray - Along * 1.4).GetSafeNormal(), Cfg.Fire.Hot);
+		}
+		else
+		{
+			Sim.Burst(Matter == EMatter::Stone ? Cfg.Bursts.Rock : Cfg.Bursts.Debris, E, At, Spray, Matter == EMatter::Stone ? Cfg.Stone : Cfg.Soot);
+		}
+		if (bBig)
+		{
+			FBSVfxEmit Slow = E;
+			Slow.Count = 8;
+			Sim.Burst(Cfg.Bursts.Embers, Slow, At, Spray, HeroColor);
+			Slow.Count = 2;
+			Slow.Alpha = 0.6f;
+			Sim.Burst(Cfg.Bursts.Smoke, Slow, At, Spray, Cfg.Soot);
+		}
+	});
+}
+
+void ABSAaaWorld::OnRigHit(const FBSMatchHit& Hit)
+{
+	const bool bFinisher = Hit.Tag == TEXT("finisher");
+	const bool bHeavy = Hit.Tag == TEXT("dash_attack") || Hit.Tag == TEXT("plunge") || Hit.Tag == TEXT("plunge_stab") || Hit.Tag == TEXT("ultimate");
+	HeroStruck(Hit.Target.Get(), Hit.bCrit, Hit.bArea, bFinisher, bHeavy, Hit.DamageType, Hit.Direction);
+}
+
+void ABSAaaWorld::OnFantassinHit(AActor* Target, const FBSHitPacket& Packet, int32)
+{
+	const bool bHeavy = Packet.Tag == EBSHitTag::DashAttack || Packet.Tag == EBSHitTag::PlungeStab;
+	HeroStruck(Target, Packet.bCrit, Packet.bArea, Packet.Tag == EBSHitTag::Finisher, bHeavy, NAME_None, Packet.Direction);
+}
+
+void ABSAaaWorld::OnFantassin(const FBSCombatEventData& Event)
+{
+	const FVector Feet = HeroFeet();
+	constexpr float M = BSVfxMath::CmPerM;
+	switch (Event.Type)
+	{
+	case EBSCombatEvent::SwingStart:
+		HeroLook->Swing(Event.bFinisher || Event.bMoulinet);
+		break;
+	case EBSCombatEvent::SwingActive:
+		if (Event.ActiveIndex == 0 && Event.bMoulinet)
+		{
+			Air.Play(TEXT("fantassin_moulinet"), Feet, Event.Reach * M, DustUnder(), 0.1f);
+		}
+		else if (Event.ActiveIndex == 0 && Event.bFinisher)
+		{
+			Air.Play(TEXT("fantassin_finisher"), Feet + Event.Dir * (Event.Reach * M * 0.6f), Event.Reach * M, DustUnder());
+		}
+		break;
+	case EBSCombatEvent::DashStart:
+		PlayFlip(TEXT("dash"), Feet, Event.Dir, HeroColor);
+		break;
+	case EBSCombatEvent::PlungeLand:
+		Air.Play(TEXT("fantassin_plunge"), Event.From * M, Event.Reach * M, DustUnder());
+		break;
+	default:
+		break;
+	}
+}
+
+void ABSAaaWorld::OnSevere(const FBSSevereEventInfo& Event)
+{
+	const FVector Feet = HeroFeet();
+	switch (Event.Kind)
+	{
+	case EBSSevereEventKind::Attacked:
+		HeroLook->Swing(Event.Step >= 2);
+		break;
+	case EBSSevereEventKind::CrescentThrown:
+		if (Event.Step >= 2) { Air.Play(TEXT("severe_cast"), Feet, 0.f, DustUnder()); }
+		break;
+	case EBSSevereEventKind::CrescentSplit:
+		Air.Play(TEXT("severe_split"), Event.Location, 0.f, DustUnder());
+		break;
+	case EBSSevereEventKind::Eruption:
+		Air.Play(TEXT("severe_eruption"), Event.Location, Event.RadiusCm, DustUnder());
+		PlayFlip(TEXT("explosion"), Event.Location, FVector(0, 0, 1), Flip.Config.ExplosionColor, 1.f, Event.RadiusCm / Flip.Config.ExplosionRef);
+		break;
+	case EBSSevereEventKind::FanRelease:
+		Air.Play(TEXT("severe_fan"), Feet, 0.f, DustUnder());
+		break;
+	case EBSSevereEventKind::DashStart:
+		PlayFlip(TEXT("dash"), Feet, Event.Direction, HeroColor);
+		break;
+	case EBSSevereEventKind::UltimateWindup:
+		Punch.Charge(Event.Seconds);
+		break;
+	case EBSSevereEventKind::UltimateWave:
+		if (Event.Name != TEXT("echo")) { Punch.Release(); }
+		break;
+	case EBSSevereEventKind::Died:
+		Punch.Cancel();
+		break;
+	default:
+		break;
+	}
+}
+
+void ABSAaaWorld::OnDemain(const FBSDemain9EventInfo& Event)
+{
+	switch (Event.Kind)
+	{
+	case EBSDemain9EventKind::SwingActive:
+		if (Event.ActiveIndex == 0 && Event.bFinisher) { Air.Play(TEXT("demain_finisher"), Event.From + Event.Direction * 120.0, 0.f, DustUnder()); }
+		break;
+	case EBSDemain9EventKind::DashStart:
+		PlayFlip(TEXT("dash"), Event.From, Event.Direction, HeroColor);
+		break;
+	case EBSDemain9EventKind::DiveLand:
+		Air.Play(TEXT("demain_dive"), Event.From, FMath::Max(Event.RadiusCm, 160.f), DustUnder());
+		break;
+	case EBSDemain9EventKind::EchoFired:
+		Air.Play(TEXT("demain_echo"), Event.From, FMath::Max(Event.ReachCm, 120.f), DustUnder());
+		break;
+	default:
+		break;
+	}
+}
+
+void ABSAaaWorld::OnBreche(const FBSBrecheEventInfo& Event)
+{
+	switch (Event.Kind)
+	{
+	case EBSBrecheEventKind::SwingStart:
+		HeroLook->Swing(Event.Step >= 2);
+		break;
+	case EBSBrecheEventKind::Wave:
+	case EBSBrecheEventKind::GuardBurst:
+	case EBSBrecheEventKind::PlungeLand:
+		Air.Play(TEXT("breche_wave"), Event.From, Event.RadiusCm, DustUnder());
+		break;
+	case EBSBrecheEventKind::RempartHit:
+	case EBSBrecheEventKind::RamHit:
+		Air.Play(TEXT("breche_hit"), Event.From, 0.f, DustUnder());
+		break;
+	case EBSBrecheEventKind::RamStart:
+		PlayFlip(TEXT("dash"), Event.From, Event.Direction, HeroColor);
+		break;
+	default:
+		break;
+	}
+}
+
+void ABSAaaWorld::OnItem(int32 Slot, const FBSItemDef& Item)
+{
+	const UBSProgressionSubsystem* Run = GetWorld()->GetSubsystem<UBSProgressionSubsystem>();
+	if (!Run || Slot != Run->LocalSlot || !Vfx.IsValid())
+	{
+		return;
+	}
+	FLinearColor Tint(0.7f, 0.72f, 0.75f);
+	for (const FBSRarityDef& Rarity : Run->GetData().Items.Rarities)
+	{
+		if (Rarity.Id == Item.Rarity) { Tint = BSVfxMath::HexToLinear(Rarity.Color, Tint); }
+	}
+	const float PillarM = Pickup.Json.NumberOr(Item.Rarity + TEXT(".pillar"), 0.f);
+	const float Seconds = Pickup.Json.NumberOr(Item.Rarity + TEXT(".seconds"), 0.45f);
+	const FVector Feet = HeroFeet();
+	Vfx->Play(Feet, Seconds, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
+	{
+		BSAaaRecipes::ItemPickup(Sim, Cfg, Feet, Tint, PillarM, Seconds, Aaa.IntOr(TEXT("pickup.embers"), 14), Aaa.NumberOr(TEXT("pickup.light_energy"), 2.4f),
+			Aaa.NumberOr(TEXT("pickup.light_range"), 3.5f) * BSVfxMath::CmPerM, Aaa.NumberOr(TEXT("pickup.pillar_width"), 0.34f) * BSVfxMath::CmPerM);
+	});
+}
+
+// --- Orbes ----------------------------------------------------------------------------------------------------------
+
+void ABSAaaWorld::StepOrbs(float Dt)
+{
+	for (int32 I = Orbs.Num() - 1; I >= 0; --I)
+	{
+		const ABSEnemyProjectile* Shot = Orbs[I].Actor.Get();
+		const bool bLive = Shot && !Shot->IsActorBeingDestroyed() && (Shot->IsReflected() ? Shot->IsActorTickEnabled() : Shot->CanReceiveHeroHit());
+		if (!bLive)
+		{
+			Orbs.RemoveAt(I);
+			continue;
+		}
+		Flip.FeedOrb(Orbs[I].Key, Shot->GetActorLocation(), Flip.Config.OrbRef, Shot->IsReflected() ? OrbReflected : OrbColor, Dt);
+	}
+}

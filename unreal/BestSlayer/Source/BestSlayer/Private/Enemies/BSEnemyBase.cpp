@@ -13,6 +13,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Vfx/BSAaaWorld.h"
 
 namespace
 {
@@ -517,7 +518,8 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 	{
 		return 0.f;
 	}
-	const float Applied = FMath::Min(Damage * IncomingMultiplier(From, bArea), Health);
+	const float Mult = IncomingMultiplier(From, bArea); // lu une fois : un coup paré ne sonne qu'une fois (E07)
+	const float Applied = FMath::Min(Damage * Mult, Health);
 	Health -= Applied;
 
 	const float KR = Data.KnockbackResist;
@@ -530,7 +532,8 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 		LastPushAt = AIClock();
 	}
 	const bool bKilled = Health <= 0.f;
-	BP_OnDamaged(Applied, From, IncomingMultiplier(From, bArea) < 1.f, bKilled);
+	BP_OnDamaged(Applied, From, Mult < 1.f, bKilled);
+	ABSAaaWorld::EnemyHit(this, From, Applied, Mult < 1.f);
 	if (bKilled)
 	{
 		Killer = Source;

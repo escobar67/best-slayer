@@ -1,0 +1,239 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Hero/Breche/BSBrecheComponent.h"
+#include "Hero/Demain9/BSDemain9KitComponent.h"
+#include "Hero/Severe/BSSevereKitComponent.h"
+#include "Vfx/BSAaaAir.h"
+#include "Vfx/BSAaaFlip.h"
+#include "Vfx/BSAaaHit.h"
+#include "Vfx/BSAaaLaser.h"
+#include "Vfx/BSAaaZone.h"
+#include "Vfx/BSVfxFeedback.h"
+#include "BSAaaWorld.generated.h"
+
+class ABSBossBase;
+class ABSContremaitre;
+class ABSCrapaud;
+class ABSEnemyBase;
+class ABSEnemyProjectile;
+class ABSGrandRecycleur;
+class ABSVfxWorld;
+class UBSAaaHeroLook;
+class UBSHeroCombatComponent;
+class UBSMatchHeroRig;
+class UDecalComponent;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class UMeshComponent;
+class UPointLightComponent;
+class UPostProcessComponent;
+class UProceduralMeshComponent;
+struct FBSCombatEventData;
+struct FBSHitPacket;
+struct FBSItemDef;
+struct FBSMatchHit;
+
+/** Moment de la Mère-Crachat que rien ne laisse deviner de l'extérieur (`BSCrapaud.cpp`, à côté des BP_* du même nom). */
+enum class EBSAaaToad : uint8 { Splash, Lock, GulpSpit, HopLand, EggLaid, EggBroken };
+
+/**
+ * Deuxième couche d'effets, à côté d'ABSVfxWorld qui la crée : planches animées, ondes d'air, zones de danger qui se
+ * consument, laser et bile de la Mère-Crachat, chaîne du Contremaître, broyeurs du Grand Recycleur, éclat et écrasement
+ * des ennemis, objets ramassés et lisibilité du héros (UBSAaaHeroLook). Ne change rien au jeu.
+ *
+ * Toute la logique est dans les classes BSAaa* sans moteur (testées dans le cloud) ; ici on lit l'état public des acteurs
+ * et on affiche. Matériaux : unreal/tools/setup_aaa_materials.py ; un matériau absent coupe son effet, jamais le jeu.
+ */
+UCLASS()
+class BESTSLAYER_API ABSAaaWorld : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ABSAaaWorld();
+
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** L'acteur du monde de Context ; nul s'il n'y en a pas (serveur, tests). */
+	static ABSAaaWorld* Find(const UObject* Context);
+	/** Le crée une fois à côté des effets du module Vfx/. */
+	static void Attach(ABSVfxWorld& Vfx);
+
+	/**
+	 * Zone de danger de cette image : à redonner tant qu'elle existe. Key : unique dans la partie (ZoneKey). Rideau de
+	 * lumière sur son bord ; quand elle cesse d'être nourrie au moment du coup, elle éclate puis se consume.
+	 */
+	static void FeedZone(const UObject* Owner, int32 ZoneId, const FBSAaaZoneMark& Mark);
+
+	/** Ennemi touché : éclat blanc, liseré, écrasement (`enemy_base.gd > _flash, play_hit_squash`). */
+	static void EnemyHit(ABSEnemyBase* Enemy, const FVector& From, float Applied, bool bReduced);
+	/** Coup paré par le bouclier d'un Tank. */
+	static void ShieldBlock(const AActor* Tank, const FVector& From);
+	/** Ennemi projeté contre le décor : Point de contact, Normal sort du mur, SpeedMS = vitesse du recul. */
+	static void WallSlam(const AActor* Enemy, const FVector& Point, const FVector& Normal, float SpeedMS);
+	static void Toad(const ABSCrapaud* Boss, EBSAaaToad Moment, const FVector& At, float RadiusCm = 0.f, bool bFirst = false, float SoundDelayS = 0.f);
+	/** Onde d'air nommée de vfx_aaa.json > shock ; HitRadiusCm : rayon du coup. */
+	static void Shock(const UObject* Context, const TCHAR* Name, const FVector& At, float HitRadiusCm = 0.f, float DelayS = 0.f);
+	/** Explosion de rayon exact RadiusCm : planche de feu et onde d'air. */
+	static void Explosion(const UObject* Context, const FVector& At, float RadiusCm);
+
+	void SetPhotosensitive(bool bOn);
+	/** Option « photosensible » : aucune lumière brève à l'impact. */
+	static bool IsPhotosensitive(const UObject* Context);
+	/** Couleur du héros local (feedback.json > combat_fx.hero_colors), sinon Fallback. */
+	static FLinearColor HeroTint(const UObject* Context, const FLinearColor& Fallback);
+	/** Portée de la lumière d'un coup : elle éclaire la cible, pas le sol de l'arène. */
+	static constexpr float HitLightRangeCm = 210.f;
+	/** Vrai si les planches animées remplacent les étoiles d'impact dessinées par ABSCombatFx et ABSMatchFx. */
+	static bool ReplacesFlares(const UObject* Context);
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+private:
+	// --- Affichage ---
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> FlipAdd;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> FlipMix;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> AirMesh;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> SolidMesh;
+	UPROPERTY() TObjectPtr<UBSAaaHeroLook> HeroLook;
+	UPROPERTY() TObjectPtr<UPostProcessComponent> PunchView;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PunchMaterial;
+	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Beams;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> BeamMaterials;
+	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Drums;
+	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps;
+	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> ZoneDecals;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> ZoneMaterials;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> RimMaterials;
+	/** Une par planche ; nulle si sa texture manque. */
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> FlipMaterials;
+	UPROPERTY() TObjectPtr<UMaterialInterface> AirMaterial;
+	UPROPERTY() TObjectPtr<UMaterialInterface> RimMaster;
+	UPROPERTY() TObjectPtr<UMaterialInterface> SolidMaster;
+
+	TArray<int32> FlipTiers;
+	int32 AirTier = 0, SolidTier = 0;
+
+	// --- État ---
+	TWeakObjectPtr<ABSVfxWorld> Vfx;
+	FBSFlatJson Aaa, Feedback;
+	FBSAaaFlip Flip;
+	FBSAaaAir Air;
+	FBSAaaPunch Punch;
+	FBSAaaLaser Laser;
+	FBSAaaHitConfig HitConfig;
+	FBSVfxFlashGate Gate;
+	FBSVfxSheet SlamSheet, Pickup;
+	FBSAaaView View;
+	/** Tangente du demi-champ vertical de la caméra. */
+	float TanHalf = 0.6f;
+	TArray<FBSAaaQuads> FlipBuffers;
+	FBSAaaQuads AirBuffer;
+	FBSVfxMesh SolidBuffer;
+	bool bReady = false;
+	float Clock = 0.f;
+	float LastDeathS = -10.f, LastElementS = -10.f;
+	FVector LastDeathAt = FVector::ZeroVector;
+
+	// --- Zones ---
+	struct FZone { uint64 Key = 0; FBSAaaZoneMark Mark; bool bFed = false; };
+	struct FBurn { FBSAaaZoneMark Mark; float Age = 0.f; };
+	TArray<FZone> Zones;
+	TArray<FBurn> Burns;
+	int32 ZoneDecalsUsed = 0;
+	void StepZones(float Dt);
+	/** Décalque libre de cette image, réglé sur Mark. */
+	void ShowDecal(const FBSAaaZoneMark& Mark);
+
+	// --- Boss ---
+	TWeakObjectPtr<ABSCrapaud> ToadBoss;
+	TWeakObjectPtr<ABSContremaitre> Foreman;
+	TWeakObjectPtr<ABSGrandRecycleur> Recycler;
+	struct FPool { int32 Id = 0; float Debt = 0.f; int32 Serial = 0; bool bSeen = false; };
+	/** Crachat en vol : part de la jauge à son départ. */
+	struct FSpit { int32 Id = 0; float From = 0.f; bool bSeen = false; };
+	struct FLateSound { FString Event; FVector At = FVector::ZeroVector; float Left = 0.f; };
+	TArray<FPool> Pools;
+	TArray<FSpit> Spits;
+	TArray<FLateSound> LateSounds;
+	float GulpK = 0.f, SawSoundIn = 0.f, HeatDebt = 0.f, DrumDeg = 0.f;
+	int32 DrumSerial = 0;
+	int32 HookStepSeen = 0;
+	bool bWhirlSeen = false, bLaserSeen = false;
+	FVector HookSeen = FVector::ZeroVector;
+	void StepToad(float Dt);
+	void StepForeman(float Dt);
+	void StepRecycler(float Dt);
+	void ShowBeams();
+	void ShowDrums(const TArray<FBSAaaZoneMark>& Bands);
+	void Sound(const TCHAR* Event, const FVector& At) const;
+	static FVector ToadMouth(const ABSCrapaud& Boss);
+
+	// --- Ennemis ---
+	struct FBody
+	{
+		TWeakObjectPtr<AActor> Actor;
+		TWeakObjectPtr<UMeshComponent> Mesh;
+		TWeakObjectPtr<UMaterialInterface> Original;
+		int32 Rim = INDEX_NONE;
+		FBSAaaFlash Flash;
+		FBSAaaSquash Squash;
+		FVector BaseScale = FVector::OneVector, SetScale = FVector::ZeroVector;
+		FBSVfxFlashGate::FShow Show;
+		bool bRigid = false, bWearing = false, bScaled = false;
+	};
+	TArray<FBody> Bodies;
+	TArray<TWeakObjectPtr<ABSEnemyBase>> Enemies;
+	FBody* BodyOf(AActor* Actor);
+	void Release(FBody& Body);
+	void StepBodies(float Dt);
+	void Strike(AActor* Target, const FLinearColor& Color, bool bCrit, bool bHeavy);
+	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
+
+	// --- Héros ---
+	TWeakObjectPtr<APawn> HeroPawn;
+	TWeakObjectPtr<UBSMatchHeroRig> Rig;
+	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
+	TWeakObjectPtr<UBSSevereKitComponent> Severe;
+	TWeakObjectPtr<UBSDemain9KitComponent> Demain;
+	TWeakObjectPtr<UBSBrecheComponent> Breche;
+	FDelegateHandle SpawnHandle, HitHandle, FantassinHandle, FantassinHitHandle, BrecheHandle, ItemHandle;
+	FLinearColor HeroColor = FLinearColor::White;
+	FName HeroId;
+	void BindHero();
+	void UnbindHero();
+	bool IsFrozen() const;
+	FVector HeroFeet() const;
+	void HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinisher, bool bHeavy, FName DamageType, const FVector& Dir);
+	void OnRigHit(const FBSMatchHit& Hit);
+	void OnFantassinHit(AActor* Target, const FBSHitPacket& Packet, int32 Damage);
+	void OnFantassin(const FBSCombatEventData& Event);
+	void OnBreche(const FBSBrecheEventInfo& Event);
+	UFUNCTION() void OnSevere(const FBSSevereEventInfo& Event);
+	UFUNCTION() void OnDemain(const FBSDemain9EventInfo& Event);
+	void OnItem(int32 Slot, const FBSItemDef& Item);
+
+	// --- Orbes ---
+	struct FOrb { TWeakObjectPtr<ABSEnemyProjectile> Actor; int32 Key = 0; };
+	TArray<FOrb> Orbs;
+	int32 NextOrb = 1;
+	FLinearColor OrbColor, OrbReflected;
+	void StepOrbs(float Dt);
+
+	void WatchSpawn(AActor* Spawned);
+	void ReadView();
+	/** Couche Glow : rideaux, laser, aspiration, ennemis sonnés. Appelée par ABSVfxWorld à son affichage. */
+	void DrawGlow(FBSVfxMesh& Glow);
+	void PushFlips();
+	void PushAir();
+	void PushSolid();
+	void PushLamps(const TArray<FBSVfxLight>& Wanted);
+	void PushPunch(float Dt);
+	FLinearColor DustUnder() const { return FLinearColor(0.35f, 0.32f, 0.30f); }
+	/** Joue une planche et l'onde d'air de ses anneaux. */
+	void PlayFlip(const TCHAR* Effect, const FVector& At, const FVector& Dir, const FLinearColor& Color, float Scale = 1.f, float SizeMult = 1.f);
+};

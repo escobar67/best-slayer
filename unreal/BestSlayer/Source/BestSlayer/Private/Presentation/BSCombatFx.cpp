@@ -20,6 +20,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSAaaWorld.h"
 
 namespace BSCombatFxActor
 {
@@ -119,7 +120,7 @@ void ABSCombatFx::BeginPlay()
 		Light->SetupAttachment(RootComponent);
 		Light->SetIntensityUnits(ELightUnits::Candelas);
 		Light->SetIntensity(0.f);
-		Light->SetAttenuationRadius(Config.LightRangeM * 100.f);
+		Light->SetAttenuationRadius(FMath::Min(Config.LightRangeM * 100.f, ABSAaaWorld::HitLightRangeCm));
 		Light->SetCastShadows(false);
 		Light->SetLightingChannels(true, true, false);
 		Light->SetVisibility(false);
@@ -280,8 +281,9 @@ void ABSCombatFx::HandleHitLanded(AActor* Target, const FBSHitPacket& Packet, in
 	const bool bHeavy = bFinisher || Packet.bCrit || Packet.Tag == EBSHitTag::DashAttack || Packet.Tag == EBSHitTag::PlungeStab;
 	const FBSImpactTier& Tier = Packet.bArea ? Config.Area
 		: (Packet.bCrit ? Config.Crit : (bFinisher ? Config.Finisher : (bHeavy ? Config.Heavy : Config.Light)));
+	Sim.bFlares = !ABSAaaWorld::ReplacesFlares(this);
 	Sim.AddImpact(Config, Tier, bHeavy && !Packet.bArea, At, Packet.Direction, Config.HeroColor);
-	Flash(At + ToHero * 40.f, Tier.LightEnergy, Config.HeroColor);
+	Flash(At + ToHero * 15.f, Tier.LightEnergy, Config.HeroColor);
 
 	// Au-dessus de la tête des petits, à hauteur de regard sur un boss
 	FVector Label = At;
