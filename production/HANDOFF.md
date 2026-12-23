@@ -23,6 +23,13 @@
   **ATTEND LE PC** : compilation MSVC, puis une partie à deux machines : `-BSNet=host -BSNetExpect=1` et `-BSNet=join:<adresse>`.
   Reste : forge en partie pour les invités (PR 492), Débordement en ligne (PR 497).
   Reproduire : `bash unreal/tools/cloud-tests/run.sh net match match_deroule boss` et `bash unreal/tools/cloud-tests/check-engine.sh`.
+- 2026-12-23 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **reprise du contrôle AAA de la sauvegarde et des réglages**
+  (C43, C44, C45, U12, U28 à U31, E31 à E35), après la PR 516. Suspendre une partie entre deux vagues et la reprendre depuis l'accueil
+  (`Match/BSMatchDirectorSuspend.cpp`) ; maîtrise gagnée sur l'écran de fin ; viseur, arrêt sur image et taille des chiffres réglables ; stick
+  progressif même remappé en partie ; case de touche à vider ; boutons A ou Entrée justes dès l'ouverture d'un menu. Décisions S-21 à S-29.
+  **Attend le PC** : compilation MSVC ; suspendre puis reprendre avec chaque héros ; stick partiellement remappé.
+  Reste : la forge en partie doit remplir `FBSRunSave::Forge` quand la PR 492 arrive.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh` et `bash unreal/tools/cloud-tests/check-engine.sh`.
 - 2026-12-23 (Claude, fil « Porter les modèles 3D vers Unreal ») : **matières, tour 2 et reprise du contrôle AAA** (R18 à R33)
   et **épave du convoi** (E19). Liseré teinté par la matière (RimAlbedo), reflet Godot converti (2 × s²), luminosité
   avant le passage en linéaire, rugosité des cartes cuites remappée (Contremaître, Recycleur, Fissureur), ennemis et héros

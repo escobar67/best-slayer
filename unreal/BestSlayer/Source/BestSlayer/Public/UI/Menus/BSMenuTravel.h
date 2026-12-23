@@ -19,6 +19,9 @@ namespace BSMenuTravel
 	 */
 	BESTSLAYER_API FString Options(const FBSMenuLaunch& Launch);
 
+	/** Adresse qui reprend une partie suspendue : héros et arène pour ouvrir la bonne carte, le reste vient de la partie. */
+	BESTSLAYER_API FString ResumeOptions(const FBSMenuLaunch& Launch);
+
 	/** Adresse de la partie complète sans héros : elle attend, derrière l'accueil. */
 	BESTSLAYER_API FString WaitingOptions();
 }

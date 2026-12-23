@@ -353,6 +353,22 @@ bool BSMatchPlay::IsPersonalNotice(const FString& What)
 	return What == TEXT("bought") || What == TEXT("chest") || What == TEXT("pact") || What == TEXT("looted") || What == TEXT("escorted");
 }
 
+FString BSMatchPlay::SuspendText(EBSSuspendBar Bar)
+{
+	switch (Bar)
+	{
+	case EBSSuspendBar::None: return FString();
+	case EBSSuspendBar::Wave: return TEXT("Disponible à la fin de la vague");
+	case EBSSuspendBar::Boss: return TEXT("Disponible une fois le boss vaincu");
+	case EBSSuspendBar::FinalBoss: return TEXT("Impossible pendant le boss final");
+	case EBSSuspendBar::HeroDown: return TEXT("Impossible pendant un K.O.");
+	case EBSSuspendBar::Offer: return TEXT("Choisis d'abord ta carte");
+	case EBSSuspendBar::Locked: return TEXT("Impossible : sauvegarde inaccessible");
+	case EBSSuspendBar::Never: break;
+	}
+	return TEXT("Indisponible");
+}
+
 FString BSMatchPlay::RefusalText(const FString& Code)
 {
 	if (Code == TEXT("already_open")) { return TEXT("Déjà ouverte"); }

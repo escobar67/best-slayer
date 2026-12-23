@@ -4,8 +4,10 @@
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
 #include "Bosses/BSBossObserver.h"
+#include "Combat/BSFeedbackModels.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
+#include "Core/BSProfileSubsystem.h"
 #include "Data/BSAssetPaths.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
@@ -168,6 +170,12 @@ bool ABSMatchDirector::TryStart()
 	{
 		return false;
 	}
+	if (bResume && !Suspended.IsValid() && !ReadSuspended())
+	{
+		bFailed = true;
+		Failure = TEXT("la partie suspendue n'est plus là");
+		return false;
+	}
 	TArray<FString> Errors;
 	FBSMatchFiles Files;
 	const bool bRead = BSFlatJsonLoader::LoadDataFile(TEXT("arena_waves.json"), Files.ArenaWaves, Errors)
@@ -234,6 +242,7 @@ bool ABSMatchDirector::TryStart()
 		OfferDelayS = Feel.NumberOr(TEXT("boss_death.offer_delay_s"), OfferDelayS);
 	}
 	Ground = MakeUnique<FBSWaveWorldGround>(GetWorld(), GetActorLocation(), Run->GetFlow().GetTables());
+	bool bGivenBack = !bResume;
 	if (UBSProgressionSubsystem* P = Progress.Get())
 	{
 		if (P->BeginRun(Seed, Run->GetChoice().Mode) && P->RegisterHero(MatchSlot, Pawn, Found->HeroId.ToString()))
@@ -251,12 +260,18 @@ bool ABSMatchDirector::TryStart()
 				&& BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), Stats, LootErrors) && Loot.Load(LootItems, Forge, Stats, LootErrors);
 			if (bLoot) { Loot.Begin(*P->GetRun(), Found->HeroId.ToString()); }
 			for (const FString& Error : LootErrors) { UE_LOG(LogBestSlayer, Error, TEXT("Partie, objets : %s"), *Error); }
-			StartMutators();
+			bGivenBack = ResumeProgress();
+			if (bGivenBack) { StartMutators(); }
 		}
 		else
 		{
 			UE_LOG(LogBestSlayer, Error, TEXT("Partie : progression non lancée, ni XP ni butin"));
 		}
+	}
+	if (!bGivenBack)
+	{
+		CancelResume();
+		return false;
 	}
 	Facts = FBSMatchFeedRun();
 	Facts.HeroId = Found->HeroId.ToString();
@@ -266,6 +281,7 @@ bool ABSMatchDirector::TryStart()
 	SyncStats();
 	Found->TakeDamageDealt();
 	Found->TakeHealthLost();
+	ResumeMatch();
 	bArrivalDue = true;
 	UE_LOG(LogBestSlayer, Log, TEXT("Partie lancée : héros %s, mode %s, boss final %s, graine %d"), *Found->HeroId.ToString(),
 		*Run->GetChoice().Mode, *Run->GetFinalBoss(), Seed);
@@ -301,6 +317,8 @@ void ABSMatchDirector::WatchHabits(UBSMatchHeroRig& Hero)
 
 void ABSMatchDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	// Carte quittée avant le premier pas de la partie reprise, voile compris : elle est toujours sur le disque
+	if (UBSProfileSubsystem* Profile = bResume && !bResumeTaken ? UBSProfileSubsystem::Get() : nullptr) { Profile->ForgetPrepared(); }
 	if (SpawnHandle.IsValid() && GetWorld()) { GetWorld()->RemoveOnActorSpawnedHandler(SpawnHandle); }
 	if (UBSBossObserver* Observer = UBSBossObserver::Of(this)) { Observer->OnHabitAnnounced.Remove(HabitHandle); }
 	if (UBSMatchHeroRig* R = Rig.Get()) { R->OnDodge.Remove(DodgeHandle); }
@@ -437,7 +455,7 @@ void ABSMatchDirector::PlayFinale()
 void ABSMatchDirector::Freeze(float StopMs)
 {
 	const double Until = GetWorld()->GetRealTimeSeconds() + static_cast<double>(StopMs) / 1000.0;
-	if (StopMs > 0.f && !bFinished && Until > SlowUntil)
+	if (StopMs > 0.f && FBSHitstopModel::bAllowed && !bFinished && Until > SlowUntil)
 	{
 		UGameplayStatics::SetGlobalTimeDilation(this, MatchFinaleSlow);
 		SlowUntil = Until;
@@ -521,11 +539,23 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 			Failure = TEXT("le héros n'est pas prêt");
 			UE_LOG(LogBestSlayer, Error, TEXT("Partie : héros jamais prêt, voir les erreurs de lecture de son kit"));
 		}
+		if (bFailed && bResume) { LeaveFailedResume(); }
 		return;
 	}
 	if (UBSMenuTransit::IsHiding(GetWorld()))
 	{
 		return; // écran de chargement : la première vague et l'annonce des mutateurs attendent d'être vues
+	}
+	if (bResume && !bResumeTaken)
+	{
+		// Vue par le joueur : elle quitte le disque. Une coupure la comptera comme un abandon, sans la rejouer sans fin
+		UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get();
+		if (Profile && !Profile->StartPrepared())
+		{
+			CancelResume();
+			return;
+		}
+		bResumeTaken = true;
 	}
 	if (bArrivalDue)
 	{
@@ -612,6 +642,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		}
 	}
 	TickMutators(DeltaSeconds);
+	TickResume(DeltaSeconds);
 	TickTwins(DeltaSeconds);
 	WatchBoss();
 	FollowBoss();

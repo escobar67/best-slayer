@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "Hero/Common/BSHeroStats.h"
 #include "Match/BSMatchEvents.h"
+#include "Match/BSMatchState.h"
 
 /**
  * Petites règles de la partie jouable, sans moteur (testées dans le cloud) : noms acceptés en ligne de commande, report
@@ -116,6 +117,8 @@ namespace BSMatchPlay
 	BESTSLAYER_API FString BossLabel(const FString& Id);
 	/** Refus d'une interaction, pour le joueur (codes `already_open`, `floor`…) ; une phrase déjà lisible reste telle quelle. */
 	BESTSLAYER_API FString RefusalText(const FString& Code);
+	/** Sous « Suspendre et quitter », quand c'est refusé ; vide si c'est possible. */
+	BESTSLAYER_API FString SuspendText(EBSSuspendBar Bar);
 
 	/** Tous les modificateurs posés, stat par stat. */
 	BESTSLAYER_API TArray<FBSMatchStatMod> ModsOf(const FBSHeroStats& Stats);

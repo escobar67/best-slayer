@@ -1,5 +1,6 @@
 #include "../../Tests/BSTestMacros.h"
 #include "BSCoreGodotGolden.h"
+#include "Core/BSLastDevice.h"
 #include "Core/BSSaveNotice.h"
 #include "Core/BSSettingsStore.h"
 
@@ -234,6 +235,60 @@ BS_TEST(FBSCoreResolve, "BestSlayer.Core.Touches.LignesDEntree")
 	BS_PASS;
 }
 
+BS_TEST(FBSCoreStickSide, "BestSlayer.Core.Touches.SensDeStickProgressif")
+{
+	std::string Stick;
+	EBSMapKind Side = EBSMapKind::Button;
+	BS_TRUE("sens de stick", BSSettingsModel::StickSideOf("Gamepad_RightStick_Left", Stick, Side));
+	BS_TRUE("stick et sens", Stick == "Gamepad_Right2D" && Side == EBSMapKind::Left);
+	BS_FALSE("bouton", BSSettingsModel::StickSideOf("Gamepad_LeftThumbstick", Stick, Side));
+	float X = -0.4f;
+	float Y = 0.3f;
+	BSSettingsModel::StickSide(EBSMapKind::Left, EBSMapKind::Left, X, Y);
+	BS_NEAR("à mi-course, à mi-vitesse", X, -0.4f, 1e-6);
+	BS_NEAR("autre axe laissé", Y, 0.f, 1e-6);
+	X = 0.f;
+	Y = 0.7f;
+	BSSettingsModel::StickSide(EBSMapKind::Down, EBSMapKind::Down, X, Y);
+	BS_NEAR("le sens déplacé ne répond plus au stick", Y, 0.f, 1e-6);
+	// Haut et bas échangés
+	Y = 0.7f;
+	BSSettingsModel::StickSide(EBSMapKind::Up, EBSMapKind::Down, X, Y);
+	BS_NEAR("inversé, toujours progressif", Y, -0.7f, 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreClearAndWheel, "BestSlayer.Core.Touches.ViderEtMolette")
+{
+	FBSMemoryDisk Disk;
+	FBSSettingsStore Store(Disk);
+	Store.Load();
+	Store.Rebind("look_up", "I");
+	BS_TRUE("vidé", Store.Clear("look_up", EBSBindSlot::Keyboard));
+	BS_FALSE("déjà vide", Store.Clear("look_up", EBSBindSlot::Keyboard));
+	BS_FALSE("action inconnue", Store.Clear("voler", EBSBindSlot::Keyboard));
+	BS_TRUE("manette gardée", Store.GetBindings().Get("look_up", EBSBindSlot::Gamepad) == "Gamepad_RightStick_Up");
+	Store.Clear("jump", EBSBindSlot::Keyboard);
+	FBSSettingsStore Again(Disk);
+	Again.Load();
+	BS_TRUE("vide au lancement suivant", Again.GetBindings().Get("jump", EBSBindSlot::Keyboard).empty());
+	// Molette : impossible à maintenir
+	FBSRebindSession Session(Store);
+	Session.Begin("sheet", EBSBindSlot::Keyboard);
+	Session.Press("MouseScrollUp", FBSKeyLayout());
+	BS_TRUE("refusée, en attente d'une autre", Session.GetState() == FBSRebindSession::EState::Waiting && !Session.GetMessage().IsEmpty());
+	BS_TRUE("fiche inchangée", Store.GetBindings().Get("sheet", EBSBindSlot::Keyboard) == "Tab");
+	Session.Cancel();
+	Session.Begin("attack", EBSBindSlot::Keyboard);
+	Session.Press("MouseScrollUp", FBSKeyLayout());
+	BS_TRUE("acceptée pour un coup", Store.GetBindings().Get("attack", EBSBindSlot::Keyboard) == "MouseScrollUp");
+	// L'échange ne la glisse pas non plus sous une action à tenir
+	BS_EQ("annoncé", static_cast<int32>(BSSettingsModel::LeftWithout(Store.GetBindings(), "attack", "Tab").size()), 1);
+	Store.Rebind("attack", "Tab");
+	BS_TRUE("fiche sans touche plutôt que sur la molette", Store.GetBindings().Get("sheet", EBSBindSlot::Keyboard).empty());
+	BS_PASS;
+}
+
 BS_TEST(FBSCoreSettingsStore, "BestSlayer.Core.Reglages.Fichier")
 {
 	FBSMemoryDisk Disk;
@@ -449,5 +504,102 @@ BS_TEST(FBSCoreRebind, "BestSlayer.Core.Touches.Capture")
 	S.Press("B", Fr);
 	BS_TRUE("échange sans bruit", S.GetState() == EState::Done && Store.GetBindings().Get("jump", KbSlot) == "B");
 	BS_FALSE("rien de perdu pour elle", Store.GetBindings().Get("pvp_sends", KbSlot).empty());
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreShopKeys, "BestSlayer.Core.Touches.Etal")
+{
+	const auto Shown = [](const FBSBindings& B, const FBSKeyLayout& Layout, int32 Slot)
+	{
+		return BSSettingsModel::BestKey(BSSettingsModel::FreeKeys(BSSettingsModel::ShopKeys(Slot), BSSettingsModel::Resolve(B, Layout)), EBSBindSlot::Keyboard);
+	};
+	for (const FBSKeyLayout& Layout : {FBSKeyLayout(), FBSKeyLayout::Azerty()})
+	{
+		FBSBindings B = BSSettingsModel::DefaultBindings();
+		BS_TRUE("1 2 3", Shown(B, Layout, 0) == "One" && Shown(B, Layout, 1) == "Two" && Shown(B, Layout, 2) == "Three");
+		// « 1 » choisie pour une action : Unreal l'annonce One en QWERTY, Ampersand en AZERTY ; les deux noms cèdent
+		for (const char* Name : {"One", "Ampersand"})
+		{
+			B = BSSettingsModel::DefaultBindings();
+			BSSettingsModel::Assign(B, "skill", Name);
+			BS_TRUE("1 prise", Shown(B, Layout, 0) == "NumPadOne" && Shown(B, Layout, 1) == "Two");
+		}
+	}
+	// L'ordre des touches du contexte ne compte pas : l'AZERTY venait la première et s'affichait « & É " »
+	BS_TRUE("jamais &", BSSettingsModel::BestKey({"Ampersand", "NumPadOne", "One", "Left"}, EBSBindSlot::Keyboard) == "One");
+	BS_TRUE("AZERTY seule", BSSettingsModel::BestKey({"Quote"}, EBSBindSlot::Keyboard) == "Three");
+	BS_TRUE("manette", BSSettingsModel::BestKey(BSSettingsModel::ShopKeys(1), EBSBindSlot::Gamepad) == "Gamepad_DPad_Up");
+	BS_TRUE("plus rien", BSSettingsModel::BestKey({}, EBSBindSlot::Keyboard).empty());
+	BS_TRUE("hors étal", BSSettingsModel::ShopKeys(3).empty());
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreLastDevice, "BestSlayer.Core.Touches.DernierAppareil")
+{
+	FBSLastDevice Last;
+	BS_FALSE("clavier au départ", Last.IsPad());
+	for (const char* Key : {"Gamepad_LeftShoulder", "Gamepad_Special_Left", "Gamepad_DPad_Up", "Gamepad_RightThumbstick"})
+	{
+		Last.NoteKey(Key);
+		BS_TRUE("bouton de manette", Last.IsPad());
+		for (const char* Board : {"E", "F", "LeftShift", "Tab", "One", "ThumbMouseButton"})
+		{
+			Last.NoteKey(Key);
+			Last.NoteKey(Board);
+			BS_FALSE("touche de clavier ou de souris", Last.IsPad());
+		}
+	}
+	Last.NoteAxis("Gamepad_LeftX", 0.15f);
+	BS_FALSE("stick usé", Last.IsPad());
+	Last.NoteAxis("Gamepad_LeftX", -0.8f);
+	BS_TRUE("stick poussé", Last.IsPad());
+	Last.NoteMouse(2.0, 1.0, 10.0);
+	BS_TRUE("table bousculée", Last.IsPad());
+	Last.NoteMouse(-9.0, 4.0, 11.0);
+	BS_FALSE("souris", Last.IsPad());
+	Last.NoteAxis("Gamepad_LeftX", 1.f);
+	for (int32 I = 0; I < 200; ++I) { Last.NoteMouse(I % 2 == 0 ? 2.0 : -2.0, 0.0, 12.0 + I * 0.001); }
+	BS_TRUE("vibration de la table : ses allers-retours s'annulent", Last.IsPad());
+	for (int32 I = 0; I < 100; ++I) { Last.NoteMouse(0.1, 0.0, 13.0 + I * 0.001); }
+	BS_FALSE("geste lent d'une souris à 1000 Hz", Last.IsPad());
+	Last.NoteKey("Gamepad_FaceButton_Bottom");
+	Last.NoteMouse(1.0, 0.0, 13.11);
+	BS_TRUE("la manette reprise ne repart pas du geste d'avant", Last.IsPad());
+	for (int32 I = 0; I < 20; ++I) { Last.NoteMouse(1.0, 0.0, 14.0 + I); }
+	BS_TRUE("dérive d'un pixel par seconde", Last.IsPad());
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreSettingsHalfReplaced, "BestSlayer.Core.Reglages.RenommageRefuse")
+{
+	for (const int32 Cut : {-1, 0, 20})
+	{
+		FBSMemoryDisk Disk;
+		{
+			FBSSettingsStore Store(Disk);
+			Store.Load();
+			Store.Set("video/fov", FBSSaveValue(95.0));
+			Disk.FailRename = {"settings.json"};
+			Store.Set("audio/music", FBSSaveValue(0.1));
+			BS_FALSE("fichier définitif parti", Disk.Exists("settings.json"));
+			Disk.TruncateAt = Cut;
+			for (int32 i = 0; i < 3; ++i)
+			{
+				Store.Set("audio/music", FBSSaveValue(0.2 + 0.1 * i));
+			}
+		}
+		{
+			FBSSettingsStore Stuck(Disk);
+			Stuck.Load();
+			BS_NEAR("relu même si le renommage échoue encore", Stuck.Get().Fov, 95.0, 1e-9);
+		}
+		Disk.FailRename.clear();
+		Disk.TruncateAt = -1;
+		FBSSettingsStore Next(Disk);
+		Next.Load();
+		BS_NEAR("champ de vision gardé", Next.Get().Fov, 95.0, 1e-9);
+		Next.Set("audio/music", FBSSaveValue(0.5));
+		BS_TRUE("tout est rangé", Disk.Exists("settings.json") && !Disk.Exists("settings.json.prev") && !Disk.Exists("settings.json.tmp"));
+	}
 	BS_PASS;
 }

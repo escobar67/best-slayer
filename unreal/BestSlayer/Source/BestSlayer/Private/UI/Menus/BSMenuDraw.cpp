@@ -17,12 +17,12 @@ namespace BSMenuDrawDetail
 		const FBSMenuColor Tint = !It.bEnabled ? Dim.WithA(0.55f) : (G > 0.5f ? FBSMenuColor{1.f, 0.99f, 0.965f, 1.f} : Ink.WithA(0.86f));
 		const float X = R.X + 24.f + 6.f * G;
 		const float Px = FMath::Min(R.H * 0.62f, 34.f);
-		const float Base = R.Y + R.H * 0.5f + Px * (It.Note.IsEmpty() ? 0.31f : 0.08f);
+		const float Base = R.Y + R.H * 0.5f + Px * (It.Note.IsEmpty() ? 0.31f : 0.f);
 		const FBSMenuTextStyle Style = BSMenuDraw::Title(Px, Tint);
 		C.TextFit(X, Base, R.W - 48.f, It.Label, Style, 22.f);
 		if (!It.Note.IsEmpty())
 		{
-			C.TextFit(X, Base + 23.f, R.W - 48.f, It.Note, BSMenuDraw::Body(18.f, Dim), 18.f);
+			C.TextFit(X, Base + 26.f, R.W - 48.f, It.Note, BSMenuDraw::Body(18.f, Dim), 18.f);
 		}
 		if (!It.Tag.IsEmpty())
 		{

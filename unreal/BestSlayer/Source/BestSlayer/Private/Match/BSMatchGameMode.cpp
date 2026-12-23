@@ -69,6 +69,7 @@ void ABSMatchGameMode::InitGame(const FString& MapName, const FString& Options, 
 	Mutators = ReadChoice(Options, TEXT("BSMutators"));
 	bTeamPlay = UGameplayStatics::HasOption(Options, TEXT("BSTeam"));
 	bHeroInAddress = UGameplayStatics::HasOption(Options, TEXT("BSHero"));
+	bResume = UGameplayStatics::HasOption(Options, TEXT("BSResume"));
 	bMenu = bMenu && !ABSAutoPilot::Requested(); // le pilote de contrôle n'a personne pour choisir
 	if (!bSeedAsked)
 	{
@@ -133,6 +134,7 @@ void ABSMatchGameMode::StartPlay()
 	Spawned->Seed = MatchSeed;
 	Spawned->Mutators = Mutators;
 	Spawned->bTeamPlay = bTeamPlay;
+	Spawned->bResume = bResume;
 	// Accueil du jeu ouvert : la partie attend ; il recharge la carte avec les choix
 	Spawned->bHold = MenusInCharge(this) ? !bHeroInAddress && !ABSAutoPilot::Requested() : bMenu;
 	Spawned->BossDoor = BSArenaStage::FindOrSpawnBossDoor(*World, Stage);

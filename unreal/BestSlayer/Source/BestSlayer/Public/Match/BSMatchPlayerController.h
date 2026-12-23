@@ -29,7 +29,7 @@ class BESTSLAYER_API ABSMatchPlayerController : public APlayerController
 public:
 	virtual void PlayerTick(float DeltaTime) override;
 	/** Dernière entrée venue d'une manette : le HUD montre ses boutons. */
-	bool IsOnGamepad() const { return bGamepad; }
+	bool IsOnGamepad() const;
 	/** Touche du moment pour acheter l'article Index de l'étal. */
 	FString KeyOfBuy(int32 Index) const;
 	ABSMatchDirector* FindDirector() const;
@@ -79,8 +79,8 @@ private:
 	bool Confirm(EConfirm What);
 	void NewGameFromPause();
 	void PlayTick();
-	/** Clavier ou manette, d'après la dernière touche : les touches affichées suivent. */
-	void WatchDevice();
+	/** Action d'achat de l'article Index, 0 à 2. */
+	UInputAction* BuyAction(int32 Index) const;
 	void OnAttackHold(const FInputActionValue& Value);
 	/** Écran des cartes ouvert ou fermé : aucune touche tenue ne doit survivre au changement. */
 	UFUNCTION() void HandleOfferOpen(bool bOpen);
@@ -145,5 +145,4 @@ private:
 	TSharedPtr<FBSHeroKeyWatch> Keys;
 	FVector2D MoveValue = FVector2D::ZeroVector;
 	FVector2D StickLook = FVector2D::ZeroVector;
-	bool bGamepad = false;
 };

@@ -355,6 +355,10 @@ BS_TEST(FBSCoreMigrations, "BestSlayer.Core.Profil.Migrations")
 	Game.Store.RecordMatch(EBSMatchResult::Won, Measures());
 	BS_TRUE("lecture seule", Game.Store.IsReadOnly());
 	BS_TRUE("fichier intact", Disk.Files["profile.json"] == Text);
+	BS_EQ("dit au lancement et à la fin de la partie", static_cast<int32>(Game.Said.size()), 2);
+	Game.Store.BeginMatch(2, "arena_solo", "severe");
+	Game.Store.RecordMatch(EBSMatchResult::Lost, Measures());
+	BS_EQ("redit à chaque partie", static_cast<int32>(Game.Said.size()), 3);
 	BS_PASS;
 }
 
@@ -756,9 +760,14 @@ BS_TEST(FBSCoreMissingMeta, "BestSlayer.Core.Profil.DonneesDuJeuManquantes")
 	}
 	const std::string Good = Disk.Files["profile.json"];
 	FBSProfileStore Bare(Disk, FBSProfileConfig());
+	std::vector<FString> Told;
+	Bare.OnNotice = [&Told](const FString& Line) { Told.push_back(Line); };
 	Bare.Load();
 	Bare.SelectHero("severe");
 	Bare.TouchLock();
+	Bare.BeginMatch(1, "arena_solo", "severe");
+	Bare.RecordMatch(EBSMatchResult::Won, Measures("severe"));
+	BS_TRUE("dit au lancement et en fin de partie", Told.size() == 2 && Told.back().Contains(TEXT("non enregistrée")));
 	BS_TRUE("objectifs du joueur protégés", Bare.IsReadOnly() && Disk.Files["profile.json"] == Good);
 	BS_PASS;
 }
@@ -1057,11 +1066,13 @@ BS_TEST(FBSCoreSuspend, "BestSlayer.Core.Suspension.RepriseUneFois")
 		FGame Game(Disk);
 		BS_EQ("pas un abandon", Game.Stat("played"), static_cast<int64>(0));
 		BS_EQ("vague affichée", Game.Store.SuspendInfo()["wave"].AsInt(), static_cast<int64>(7));
-		const FBSSaveValue Back = Game.Store.TakeSuspend();
+		const FBSSaveValue Back = Game.Store.ReadSuspend();
+		BS_TRUE("plantage au chargement : toujours là", Game.Store.HasSuspend() && !Disk.Exists("match_in_progress.json"));
+		BS_TRUE("premier pas", Game.Store.StartSuspend());
 		BS_EQ("graine exacte", Back["seed"].AsInt(), BigSeed);
 		BS_FALSE("supprimée", Game.Store.HasSuspend());
 		BS_TRUE("de nouveau en cours", Disk.Exists("match_in_progress.json"));
-		BS_TRUE("une seule fois", Game.Store.TakeSuspend().IsNull());
+		BS_TRUE("une seule fois", Game.Store.ReadSuspend().IsNull() && !Game.Store.StartSuspend());
 	}
 	FGame Game(Disk);
 	BS_EQ("plantage après reprise : abandon", Game.Stat("abandoned"), static_cast<int64>(1));
@@ -1083,7 +1094,7 @@ BS_TEST(FBSCoreSuspendRefused, "BestSlayer.Core.Suspension.Refusee")
 		std::string& Text = Disk.Files["suspend.json"];
 		Text.replace(Text.find("\"wave\":7"), 8, "\"wave\":19");
 		FGame Game(Disk);
-		BS_TRUE("modifiée", Game.Store.TakeSuspend().IsNull());
+		BS_TRUE("modifiée", Game.Store.ReadSuspend().IsNull());
 		BS_EQ("défaite", Game.Stat("abandoned"), static_cast<int64>(1));
 		BS_EQ("graine du fichier", Game.Store.Get()["history"].At(0)["seed"].AsInt(), BigSeed);
 		BS_EQ("expliquée", static_cast<int32>(Game.Said.size()), 1);
@@ -1095,7 +1106,7 @@ BS_TEST(FBSCoreSuspendRefused, "BestSlayer.Core.Suspension.Refusee")
 		Other.ContentHash = "autres données";
 		FBSProfileStore Store(Disk, Other);
 		Store.Load();
-		BS_TRUE("autres données", Store.TakeSuspend().IsNull());
+		BS_TRUE("autres données", Store.ReadSuspend().IsNull());
 		BS_EQ("défaite aussi", Store.Get()["stats"]["abandoned"].AsInt(), static_cast<int64>(1));
 	}
 	{
@@ -1103,13 +1114,28 @@ BS_TEST(FBSCoreSuspendRefused, "BestSlayer.Core.Suspension.Refusee")
 		Prepare(Disk);
 		Disk.FailRemove = {"suspend.json"};
 		FGame Game(Disk);
-		BS_TRUE("fichier bloqué : pas de reprise sans fin", Game.Store.TakeSuspend().IsNull());
-		BS_EQ("signalé", Game.Failures, 1);
+		BS_TRUE("fichier bloqué : pas de reprise sans fin", !Game.Store.StartSuspend());
+		BS_TRUE("toujours là", Game.Store.HasSuspend() && !Disk.Exists("match_in_progress.json"));
 		BS_EQ("pas comptée", Game.Stat("played"), static_cast<int64>(0));
 		Disk.FailRemove.clear();
 		Game.Store.AbandonSuspend();
 		BS_EQ("renoncer : défaite", Game.Stat("lost"), static_cast<int64>(1));
 		BS_FALSE("fichier parti", Game.Store.HasSuspend());
+	}
+	{
+		// Fichier tenu par un antivirus : ni abîmé, ni perdu
+		FBSMemoryDisk Disk;
+		Prepare(Disk);
+		FGame Game(Disk);
+		Disk.FailRead = {"suspend.json"};
+		BS_TRUE("illisible pour l'instant", Game.Store.ReadSuspend().IsNull() && Game.Store.HasSuspend());
+		BS_EQ("pas comptée", Game.Stat("abandoned"), static_cast<int64>(0));
+		Disk.FailRead.clear();
+		BS_TRUE("puis rendue", Game.Store.ReadSuspend().IsObject());
+		// Une seconde partie suspendue par-dessus : la première compte
+		Game.Store.BeginMatch(3, "arena_solo", "severe");
+		BS_TRUE("remplacée", Game.Store.SaveSuspend(Suspended()));
+		BS_EQ("l'ancienne est un abandon", Game.Stat("abandoned"), static_cast<int64>(1));
 	}
 	{
 		FBSMemoryDisk Disk;
@@ -1118,6 +1144,7 @@ BS_TEST(FBSCoreSuspendRefused, "BestSlayer.Core.Suspension.Refusee")
 		Disk.FailRename = {"suspend.json"};
 		BS_FALSE("échec annoncé", Game.Store.SaveSuspend(Suspended()));
 		BS_TRUE("la partie continue", Disk.Exists("match_in_progress.json") && Game.Store.IsMatchOpen());
+		BS_TRUE("dit tel quel, sans promettre un nouvel essai", Game.Said.size() == 1 && Game.Failures == 0);
 	}
 	BS_PASS;
 }
@@ -1144,6 +1171,7 @@ BS_TEST(FBSCoreRunSave, "BestSlayer.Core.Suspension.PartieEntiere")
 	Run.Waves.Streak.NormalStreak = 3;
 	Run.Waves.Streak.bLastSpecial = true;
 	Run.Waves.AnchorCursor = 5;
+	Run.Waves.NextGroup = 41;
 	Run.Waves.PreviousGates = {1, 3};
 	Run.Waves.NextGates = {0, 2};
 	Run.Ticks = 18123;
@@ -1164,6 +1192,23 @@ BS_TEST(FBSCoreRunSave, "BestSlayer.Core.Suspension.PartieEntiere")
 	Run.Player.SkillCooldown = 2.75;
 	Run.Player.BreathKillsLeft = 12;
 	Run.Player.GuardArmor = 15.0;
+	Run.Player.PityMisses = 3;
+	Run.FinalBoss = "grand_recycleur";
+	Run.DamageTaken = 712;
+	Run.LootRng = Run.Rng;
+	Run.LootRng.Streams[1].Key = TEXT("drops:1");
+	FBSRunOfferSave Card;
+	Card.Level = 9;
+	Run.Offers.Add(Card);
+	Card.Level = 0;
+	Card.MinRarity = TEXT("rare");
+	Run.Offers.Add(Card);
+	Run.Habits.Clock = 301.5;
+	FBSBossMemorySave::FSeat Seat;
+	Seat.Slot = 1;
+	Seat.Counts = {0.0, 4.25, 0.0, 0.0, 1.0};
+	Seat.Announced = {1};
+	Run.Habits.Seats.Add(Seat);
 	FBSItemDef Item;
 	Item.Id = TEXT("unique:1:1");
 	Item.Name = TEXT("Éclat");
@@ -1192,17 +1237,23 @@ BS_TEST(FBSCoreRunSave, "BestSlayer.Core.Suspension.PartieEntiere")
 	Game.Store.BeginMatch(Run.Seed, Run.Mode, Run.Hero);
 	BS_TRUE("gardée", Game.Store.SaveSuspend(BSRunSave::Encode(Run)));
 	FBSRunSave Back;
-	BS_TRUE("relue", BSRunSave::Decode(Game.Store.TakeSuspend(), Back));
+	BS_TRUE("relue", BSRunSave::Decode(Game.Store.ReadSuspend(), Back));
 	BS_TRUE("identique", Sorted(BSRunSave::Encode(Back)) == Sorted(BSRunSave::Encode(Run)));
 	BS_TRUE("hasard exact", Back.Rng.Master == Run.Rng.Master && Back.Rng.Streams[0].State == Run.Rng.Streams[0].State);
 	BS_TRUE("nom d'Unique", Back.Rng.Uniques[0].State.UsedNames[0] == FString(TEXT("Éclat")));
 	BS_NEAR("PV", Back.Player.Health, 83.25, 0.0);
 	BS_NEAR("stat d'objet", Back.Player.Items[0].Stats[0].Value, 0.1, 0.0);
 	BS_EQ("portes", Back.Waves.NextGates[1], 2);
+	BS_EQ("prochain groupe", Back.Waves.NextGroup, 41);
 	BS_EQ("horloge", Back.Ticks, static_cast<int64>(18123));
+	BS_TRUE("offres en attente", Back.Offers.Num() == 2 && Back.Offers[0].Level == 9 && Back.Offers[1].MinRarity == TEXT("rare"));
+	BS_NEAR("esquives retenues", Back.Habits.Seats[0].Counts[1], 4.25, 0.0);
 	FBSSaveValue Holed = BSRunSave::Encode(Run);
 	Holed.Remove("rng");
 	BS_FALSE("sans hasard : refusée", BSRunSave::Decode(Holed, Back));
+	Holed = BSRunSave::Encode(Run);
+	Holed.Remove("loot_rng");
+	BS_FALSE("sans le hasard du butin : refusée", BSRunSave::Decode(Holed, Back));
 	BS_FALSE("rien", BSRunSave::Decode(FBSSaveValue(), Back));
 	BS_PASS;
 }

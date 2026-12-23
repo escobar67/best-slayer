@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Bosses/BSBossAdaptive.h"
 #include "Core/BSSaveJson.h"
 #include "Items/BSWeaponForge.h"
 #include "Match/BSMatchEvents.h"
@@ -24,17 +25,26 @@ struct FBSRunHeroSave
 	int32 BreathKillsLeft = 0;
 	/** Garde de Brèche. */
 	double GuardArmor = 0.0;
+	/** Offres complètes de suite sans carte rare (garantie). */
+	int32 PityMisses = 0;
 	/** Dans l'ordre de prise : les rejouer recalcule les stats. Entiers, car un Unique n'est pas dans le catalogue. */
 	TArray<FBSItemDef> Items;
 };
 
+/** Offre gagnée et pas encore ouverte. Niveau 0 : récompense de boss ou d'événement, de rareté MinRarity au moins. */
+struct FBSRunOfferSave
+{
+	int32 Level = 0;
+	FString MinRarity;
+};
+
 /**
  * Partie solo suspendue entre deux vagues (wave_manager.gd suspend, GDD Profil R10 à R12) : tout ce qu'il faut pour la
- * reprendre à l'identique, tirages compris. FBSProfileStore::SaveSuspend garde le texte, TakeSuspend le rend une seule fois.
+ * reprendre à l'identique, tirages compris. FBSProfileStore::SaveSuspend garde le texte, ReadSuspend le rend, StartSuspend l'efface au premier pas.
  *
  *   Store.SaveSuspend(BSRunSave::Encode(Save));
  *   FBSRunSave Save;
- *   if (BSRunSave::Decode(Store.TakeSuspend(), Save)) { ... }
+ *   if (BSRunSave::Decode(Store.ReadSuspend(), Save)) { ... }
  */
 struct FBSRunSave
 {
@@ -44,13 +54,20 @@ struct FBSRunSave
 	std::string Map;
 	std::string Difficulty = "normal";
 
+	/** Boss final tiré au lancement : ne change pas si le mode change de liste. */
+	std::string FinalBoss;
+
+	/** Flux de la partie (vagues, événements, boss), et ceux de la progression (butin, cartes, Uniques). */
 	FBSRngSnapshot Rng;
+	FBSRngSnapshot LootRng;
 	FBSWaveSave Waves;
 	/** Horloge de la partie, en ticks de 60 Hz : pas d'arrondi. */
 	int64 Ticks = 0;
 
 	int32 Kills = 0;
 	int64 DamageDealt = 0;
+	/** Dégâts reçus par le héros. */
+	int64 DamageTaken = 0;
 	/** Dégâts par source, pour l'écran de fin. */
 	std::map<std::string, double> DamageSources;
 	int32 RespawnsUsed = 0;
@@ -68,6 +85,10 @@ struct FBSRunSave
 	std::vector<std::string> UsedBosses;
 	TArray<FBSPactCount> Pacts;
 	FBSRiftCounters Rift;
+	/** Dans l'ordre où elles s'ouvriront. */
+	TArray<FBSRunOfferSave> Offers;
+	/** Esquives que les boss ont retenues. */
+	FBSBossMemorySave Habits;
 };
 
 namespace BSRunSave

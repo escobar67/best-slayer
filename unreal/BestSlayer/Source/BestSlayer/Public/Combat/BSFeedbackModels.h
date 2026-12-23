@@ -16,6 +16,8 @@
 class BESTSLAYER_API FBSHitstopModel
 {
 public:
+	/** Option « Arrêt sur image » du joueur, posée par les réglages : éteinte, aucun gel n'est accordé, à aucun héros. */
+	static bool bAllowed;
 	int32 BudgetMs = 160;
 	int32 WindowMs = 1000;
 	/** Instant (ms) où l'affichage se libère ; 0 = rien de gelé. */
