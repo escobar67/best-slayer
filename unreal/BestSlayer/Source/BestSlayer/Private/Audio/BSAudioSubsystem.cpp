@@ -1043,6 +1043,18 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 			Layers[2] = T.Layers[2];
 		}
 	}
+	else if (F->HasDuel() && F->GetDuel().bOver)
+	{
+		// Fin du Débordement : la piste de victoire ou de défaite, une fois ; silence à égalité
+		const FBSMatchFeedDuel& Duel = F->GetDuel();
+		const FString End = FBSMusicModel::EndThemeFor(M, Duel.bWon ? 1 : 2, Duel.bDraw);
+		EnsureTheme(End, false);
+		if (Mixer.ModeOf(End) != EBSMusicMode::None)
+		{
+			Theme = End;
+			Layers[0] = 1.f;
+		}
+	}
 	else if (F->HasDuel())
 	{
 		// `music_service.gd > _follow_pvp` : thème du boss commun tant qu'il vit, sinon celui des vagues ; les couches suivent la tension
@@ -1248,7 +1260,7 @@ void UBSAudioSubsystem::TickPresence(float Dt)
 		FPresence& P = Presences[I];
 		ABSBossBase* Boss = P.Boss.Get();
 		// Écran de fin (S19) : le boss figé ne gronde plus, ses boucles s'éteignent comme à sa mort
-		const bool bMatchOver = Feed.IsValid() && Feed->IsOver();
+		const bool bMatchOver = Feed.IsValid() && (Feed->IsOver() || (Feed->HasDuel() && Feed->GetDuel().bOver));
 		const bool bAlive = IsValid(Boss) && !Boss->IsDead() && !bMatchOver;
 		if (!bAlive && !P.bFading)
 		{

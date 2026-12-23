@@ -279,6 +279,19 @@ BS_TEST(FBSPvpHudKoTest, "BestSlayer.PvP.HudMiseATerre")
 	S.Run(0.3f);
 	BS_TRUE("le joueur le lit au centre", S.Says(TEXT("breach"), TEXT("Vous mettez")));
 	BS_TRUE("et l'entend", S.Sounds.Contains(S.Hud.Cfg.KoSound));
+	// Son Fanal frappé pendant qu'il est ailleurs : une alerte, pas une par coup
+	S.Sounds.Reset();
+	FBSPvpEvent Blow;
+	Blow.Type = EBSPvpEventType::FanalHit;
+	Blow.Team = EBSPvpTeam::Rouge;
+	S.Run(2.5f);
+	S.Hud.Update(BSPvpMatchUtil::Dt, S.World.Match, {Blow}, S.F);
+	S.Hud.Update(BSPvpMatchUtil::Dt, S.World.Match, {Blow}, S.F);
+	int32 Rings = 0;
+	for (const FString& Name : S.Hud.TakeSounds()) { Rings += Name == S.Hud.Cfg.DangerSound ? 1 : 0; }
+	BS_TRUE("alerte du Fanal", S.Says(TEXT("breach"), TEXT("Votre Fanal")) && Rings == 1);
+	S.Run(0.5f);
+	BS_TRUE("alerte du Fanal : tout tient", Check(S.Hud, "hud_alerte"));
 	S.World.Match.OnHeroKilled(3, 4);
 	S.World.Match.OnHeroKilled(1, 2);
 	S.Run(0.3f);

@@ -30,6 +30,10 @@ struct BESTSLAYER_API FBSMatchFeedDuel
 	float Theirs = 0.f;
 	bool bBreachOpen = false;
 	bool bSudden = false;
+	/** Partie finie : musique de fin, boss figé muet. bDraw : égalité. */
+	bool bOver = false;
+	bool bWon = false;
+	bool bDraw = false;
 };
 
 DECLARE_MULTICAST_DELEGATE_TwoParams(FBSMatchFeedPhase, EBSMatchPhase /*Phase*/, int32 /*Vague*/);

@@ -292,3 +292,6 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 - **V-36. Le brouillard gêne aussi les bots.** Dans leur moitié embrumée, ils frappent deux fois moins souvent et n'esquivent presque plus. Dans Godot, cet envoi ne leur faisait rien : le joueur payait pour rien.
 - **V-37. Un coup annulé se voit.** Dash, ultime ou protection au retour : la même gerbe grise que le coup plafonné. Les éclats du retour durent exactement le temps de la protection.
 - **V-38. Trois phrases de `fr.po` sont corrigées à la lecture** (`BSPvpText::Complete`) : « Votre équipe » partout, « Envoi dans leur moitié : Meute ». Sans effet dès que le fichier sera repris (V-17).
+- **V-39. « Votre Fanal est attaqué »** s'affiche au centre avec le son de danger, au plus toutes les 10 s, quand un héros adverse le frappe. Le bruit du coup ne porte pas jusqu'à la fosse.
+- **V-40. La fin du Débordement joue la musique de victoire ou de défaite**, silence à égalité, et le boss figé se tait. Godot laissait courir la musique de combat.
+- **V-41. Bande de cartes d'un tiers moins haute**, cartes non choisies plus transparentes : le héros et le sol restent visibles pendant le choix, puisque la partie continue.

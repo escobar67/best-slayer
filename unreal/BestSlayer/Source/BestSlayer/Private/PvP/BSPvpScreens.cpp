@@ -147,7 +147,7 @@ void UBSPvpHudWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuT
 	Hud = MakeUnique<FBSPvpHud>(Data->Hud, Data->Catalog.Texts, Data->Ally, Data->Enemy, Seen);
 	Vitals = MakeUnique<FBSPvpVitals>(Data->Vitals, Data->Catalog.Texts, Data->Ally, Data->Enemy);
 	Vitals->SetComfort(Data->Options.bReduceMotion);
-	Band = MakeUnique<FBSPvpOfferBand>(Data->Band);
+	Band = MakeUnique<FBSPvpOfferBand>(Data->Band, Data->Catalog.Texts);
 	Band->SetComfort(Data->Options.bReduceMotion);
 }
 

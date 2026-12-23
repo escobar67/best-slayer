@@ -85,6 +85,8 @@ struct BESTSLAYER_API FBSPvpHudConfig
 	struct FConfirm { float WidthPx = 540.f, HeightPx = 46.f, TextPx = 22.f, KeyPx = 18.f; } Confirm;
 	float FadeS = 0.35f;
 	float OverflowRearmS = 12.f;
+	/** Repos entre deux alertes « Votre Fanal est attaqué » (propre à Unreal, DECISIONS V-39). */
+	float FanalAlertS = 10.f;
 	float AnnounceSlidePxS = 400.f;
 	TArray<FBSPvpZoneConfig> Zones;
 	TArray<FBSPvpKindConfig> Kinds;
@@ -348,6 +350,8 @@ private:
 	float OverShown[2] = {-1.0e9f, -1.0e9f};
 	float DangerT = 0.f;
 	bool bLowWarned = false;
+	/** Dernière alerte « Fanal attaqué » (s). */
+	float FanalAlertAt = -1000.f;
 	float MinibossAt = -1.0e9f;
 	float MinibossDue = -1.f;
 	TArray<FString> Sounds;

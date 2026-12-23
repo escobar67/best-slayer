@@ -1136,5 +1136,8 @@ void ABSPvpDirector::Publish()
 	Duel.Theirs = Match->Pressure(BSDebordementRules::Other(LocalTeam()));
 	Duel.bBreachOpen = Match->Breach().bOpen;
 	Duel.bSudden = Match->IsSudden();
+	Duel.bOver = bEnded;
+	Duel.bDraw = Match->GetWinner() == EBSPvpWinner::Nul;
+	Duel.bWon = Match->GetWinner() == (LocalTeam() == EBSPvpTeam::Rouge ? EBSPvpWinner::Rouge : EBSPvpWinner::Bleu);
 	Feed->SetDuel(Duel);
 }

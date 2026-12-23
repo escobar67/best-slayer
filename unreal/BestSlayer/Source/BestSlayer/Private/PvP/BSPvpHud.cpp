@@ -180,6 +180,7 @@ FBSPvpHudConfig FBSPvpHudConfig::Load(const IBSPvpNumbers& Hud)
 	}
 	// Mise à terre : absente de Godot, donc de hud.json
 	C.Kinds.Add(FBSPvpKindConfig{TEXT("ko"), TEXT("feed"), 3, 3.f});
+	C.Kinds.Add(FBSPvpKindConfig{TEXT("fanal_hit"), TEXT("breach"), 8, 2.5f});
 	C.Kinds.Add(FBSPvpKindConfig{TEXT("ko_mine"), TEXT("breach"), 7, 2.f});
 	const FHudReader D = H.At(TEXT("guide"));
 	int32 Enabled = 1;
@@ -688,6 +689,15 @@ void FBSPvpHud::OnEvent(const FBSPvpEvent& E, const FBSPvpMatch& Match, const FB
 			Gains.Add(FGain{E.Amount, 0.f});
 			if (Gains.Num() > 4) { Gains.RemoveAt(0); }
 			Pulse = Cfg.Rancune.PulseS;
+		}
+		break;
+	case EBSPvpEventType::FanalHit:
+		// Le coup s'entend de près seulement : au loin, c'est cette ligne qui rappelle le joueur chez lui
+		if (bMine && TimeS - FanalAlertAt >= Cfg.FanalAlertS)
+		{
+			FanalAlertAt = TimeS;
+			Feed.Push(TEXT("fanal_hit"), Tr(TEXT("pvp.msg.fanal_hit")), FString(), EBSPvpTone::Alert);
+			if (!Cfg.DangerSound.IsEmpty()) { Sounds.Add(Cfg.DangerSound); }
 		}
 		break;
 	case EBSPvpEventType::HeroDown:

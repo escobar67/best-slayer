@@ -49,7 +49,8 @@ public:
 		bool bReroll = false;
 	};
 
-	explicit FBSPvpOfferBand(const FBSPvpBandConfig& InCfg);
+	/** InTexts doit vivre autant que la bande. */
+	FBSPvpOfferBand(const FBSPvpBandConfig& InCfg, const FBSMenuTexts& InTexts);
 	void SetComfort(bool bInReduceMotion) { bReduceMotion = bInReduceMotion; }
 
 	/** Montre une offre ; bContinuing : à la suite d'un choix, sans refaire l'entrée. */
@@ -85,6 +86,7 @@ public:
 	const FBSPvpBandConfig Cfg;
 
 private:
+	const FBSMenuTexts* Texts;
 	void Move(int32 Step);
 	void DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 Index, bool bPad) const;
 	void DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, bool bPad) const;

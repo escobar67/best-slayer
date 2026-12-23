@@ -69,7 +69,7 @@ BS_TEST(FBSPvpOfferBandChoiceTest, "BestSlayer.PvP.CartesEnBande")
 {
 	using namespace BSPvpOfferBandUtil;
 	// Arrange
-	FBSPvpOfferBand B(Config());
+	FBSPvpOfferBand B(Config(), BSPvpRec::Texts());
 	B.Open(Offer(41, 1), false);
 	// Act / Assert : l'appui qui ouvre ne prend rien
 	B.Press(EBSPvpBandKey::Take);
@@ -100,7 +100,7 @@ BS_TEST(FBSPvpOfferBandRerollTest, "BestSlayer.PvP.CartesRelance")
 	using namespace BSPvpOfferBandUtil;
 	// Arrange
 	const FBSPvpBandConfig Cfg = Config();
-	FBSPvpOfferBand B(Cfg);
+	FBSPvpOfferBand B(Cfg, BSPvpRec::Texts());
 	B.Open(Offer(7, 1), false);
 	Wait(B, 1.5f);
 	// Act / Assert : un appui bref ne relance pas, le maintien si, une seule fois
@@ -132,7 +132,7 @@ BS_TEST(FBSPvpOfferBandDrawTest, "BestSlayer.PvP.CartesAffichage")
 	using namespace BSPvpOfferBandUtil;
 	// Arrange
 	const FBSPvpPalette Pal = FBSPvpHudConfig::Load(BSPvpTestData::Hud()).Pal;
-	FBSPvpOfferBand B(Config());
+	FBSPvpOfferBand B(Config(), BSPvpRec::Texts());
 	B.Open(Offer(3, 2), false);
 	B.SetWaiting(2);
 	Wait(B, 1.5f);

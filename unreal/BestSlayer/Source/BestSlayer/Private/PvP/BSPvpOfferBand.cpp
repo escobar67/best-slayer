@@ -11,14 +11,14 @@ namespace BSPvpOfferBandImpl
 	/** Au-dessus de la vie et des capacités, comme le menu des envois (levelup_ui.gd > BAND_BOTTOM). */
 	constexpr float BottomPx = 190.f;
 	constexpr float CardW = 264.f;
-	constexpr float CardH = 176.f;
+	constexpr float CardH = 112.f;
 	constexpr float GapPx = 12.f;
 	constexpr float ColumnW = 290.f;
 	constexpr float ColumnMinW = 252.f;
 	constexpr float ColumnGap = 14.f;
 	constexpr float SideMargin = 16.f;
 	constexpr float PadPx = 14.f;
-	constexpr float ArtPx = 72.f;
+	constexpr float ArtPx = 50.f;
 	constexpr float LiftPx = 8.f;
 	constexpr float FadeS = 0.15f;
 	constexpr float AppearS = 0.2f;
@@ -26,7 +26,9 @@ namespace BSPvpOfferBandImpl
 	/** Cartes non choisies, et cartes sous verrou. */
 	constexpr float DimK = 0.8f;
 	constexpr float LockedK = 0.5f;
-	constexpr float NamePx = 24.f;
+	/** Fond des cartes non choisies : le sol se devine derrière. */
+	constexpr float RestPlate = 0.72f;
+	constexpr float NamePx = 23.f;
 	constexpr float SmallPx = 18.f;
 	constexpr float EffectPx = 20.f;
 	constexpr float Leading = 1.28f;
@@ -59,7 +61,7 @@ FBSPvpBandConfig FBSPvpBandConfig::Load(const IBSPvpNumbers& Progression, const 
 	return C;
 }
 
-FBSPvpOfferBand::FBSPvpOfferBand(const FBSPvpBandConfig& InCfg) : Cfg(InCfg) { Queue.Configure(Cfg.Tuning); }
+FBSPvpOfferBand::FBSPvpOfferBand(const FBSPvpBandConfig& InCfg, const FBSMenuTexts& InTexts) : Cfg(InCfg), Texts(&InTexts) { Queue.Configure(Cfg.Tuning); }
 
 void FBSPvpOfferBand::Open(const FBSPvpBandOffer& InOffer, bool bContinuing)
 {
@@ -239,7 +241,7 @@ void FBSPvpOfferBand::DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 
 	const FBSMenuColor Rarity = BSMenuRarity::Color(BSRunOfferBoard::RarityId(Card.Rarity)).WithA(K);
 	const FBSMenuRect R = CardRect(C.Width(), Index, FMath::Min(Offer.Cards.Num(), 3));
 	const FBSMenuColor Line = Pal.Ink.WithA(Up);
-	BSPvpDraw::Plate(C, R, 10.f, Pal, 1.f, Up > 0.01f ? &Line : nullptr);
+	BSPvpDraw::Plate(C, R, 10.f, Pal, FMath::Lerp(RestPlate, 1.f, Up), Up > 0.01f ? &Line : nullptr);
 	// Rareté : filet de couleur, mot et nombre de crans, jamais la couleur seule
 	C.Rect(FBSMenuRect{R.X + 10.f, R.Y, R.W - 20.f, 4.f}, Rarity);
 	const FString Id = BSRunOfferBoard::RarityId(Card.Rarity);
@@ -252,7 +254,7 @@ void FBSPvpOfferBand::DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 
 	}
 	if (!bPad) { BSPvpDraw::Keycap(C, R.Right() - PadPx - BSPvpDraw::KeycapWidth(C, FString::FromInt(Index + 1), SmallPx), R.Y + 12.f, FString::FromInt(Index + 1), SmallPx, Pal, K); }
 
-	const FBSMenuRect Art = BSPvpDraw::Bezel(C, FBSMenuRect{R.X + PadPx, R.Y + 52.f, ArtPx, ArtPx}, 1.f);
+	const FBSMenuRect Art = BSPvpDraw::Bezel(C, FBSMenuRect{R.X + PadPx, R.Y + 50.f, ArtPx, ArtPx}, 1.f);
 	const FString Emblem = Offer.Extras.IsValidIndex(Index) ? Offer.Extras[Index].Emblem : FString();
 	if (!Emblem.IsEmpty()) { C.Image(Emblem, Art, K); }
 	const float Tx = R.X + PadPx + ArtPx + 12.f;
@@ -260,19 +262,20 @@ void FBSPvpOfferBand::DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 
 	TArray<FString> Name = BSPvpDraw::Wrap(C, EBSMenuFont::Title, Card.Name, NamePx, Tw);
 	if (Name.Num() > 2) { Name = {Name[0], BSPvpDraw::Fit(C, EBSMenuFont::Title, Name[1] + TEXT(" ") + Name[2], NamePx, Tw)}; }
 	const float Row = NamePx * 1.16f;
-	float Y = R.Y + 52.f + (ArtPx - Row * static_cast<float>(Name.Num())) * 0.5f;
+	float Y = R.Y + 50.f + (ArtPx - Row * static_cast<float>(Name.Num())) * 0.5f;
 	for (const FString& L : Name)
 	{
 		C.Text(Tx, Y, L, EBSMenuFont::Title, NamePx, Pal.Ink.WithA(K));
 		Y += Row;
 	}
-	const FString Owned = Card.Owned <= 0 ? FString(TEXT("Nouveau")) : FString(TEXT("Déjà ×")) + FString::FromInt(Card.Owned);
-	C.Text(R.X + PadPx, R.Bottom() - 36.f, Owned, Tech, SmallPx, (Card.Owned <= 0 ? Steel : Pal.Ink).WithA(0.9f * K));
+	const FString Owned = Card.Owned <= 0 ? Texts->Get(TEXT("pvp.band.new")) : BSPvpText::Fill(Texts->Get(TEXT("pvp.band.owned")), {{TEXT("n"), FString::FromInt(Card.Owned)}});
+	const float KeyW = bPad ? 0.f : BSPvpDraw::KeycapWidth(C, FString::FromInt(Index + 1), SmallPx) + 10.f;
+	C.Text(R.X + PadPx, R.Y + 13.f, Owned, Tech, SmallPx, (Card.Owned <= 0 ? Steel : Pal.Ink).WithA(0.9f * K), EBSMenuAlign::Right, R.W - 2.f * PadPx - KeyW);
 	if (Offer.Extras.IsValidIndex(Index) && !Offer.Extras[Index].Progress.IsEmpty())
 	{
 		// Un losange : la carte avance une transformation (détail à droite)
-		const FBSMenuPoint At{R.Right() - PadPx - 8.f, R.Bottom() - 24.f};
-		const float D = Offer.Extras[Index].bCompletes ? 9.f : 6.f;
+		const FBSMenuPoint At{R.Right() - PadPx - 4.f, R.Y + 42.f};
+		const float D = Offer.Extras[Index].bCompletes ? 7.f : 5.f;
 		C.Fill(TArray<FBSMenuPoint>{{At.X, At.Y - D}, {At.X + D, At.Y}, {At.X, At.Y + D}, {At.X - D, At.Y}}, Offer.Extras[Index].ProgressColor.WithA(K));
 	}
 }
@@ -282,10 +285,10 @@ void FBSPvpOfferBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, bool b
 	using namespace BSPvpOfferBandImpl;
 	struct FHelp { FString Key; FString Words; };
 	const TArray<FHelp> Helps = {
-		{bPad ? TEXT("STICK D") : TEXT("MOLETTE"), TEXT("changer")},
-		{TakeKey.IsEmpty() ? FString(bPad ? TEXT("LB") : TEXT("C")) : TakeKey, TEXT("prendre")},
-		{RerollKey.IsEmpty() ? FString(bPad ? TEXT("CROIX HAUT") : TEXT("R")) : RerollKey, Offer.Rerolls > 0 ? FString(TEXT("tenir : relancer (")) + FString::FromInt(Offer.Rerolls) + TEXT(")") : FString(TEXT("plus de relance"))},
-		{bPad ? TEXT("B") : TEXT("ÉCHAP"), TEXT("plus tard")}};
+		{Texts->Get(bPad ? TEXT("pvp.band.stick") : TEXT("pvp.band.wheel")), Texts->Get(TEXT("pvp.band.change"))},
+		{TakeKey.IsEmpty() ? FString(bPad ? TEXT("LB") : TEXT("C")) : TakeKey, Texts->Get(TEXT("pvp.band.take"))},
+		{RerollKey.IsEmpty() ? (bPad ? Texts->Get(TEXT("pvp.band.pad_up")) : FString(TEXT("R"))) : RerollKey, Offer.Rerolls > 0 ? BSPvpText::Fill(Texts->Get(TEXT("pvp.band.hold_reroll")), {{TEXT("n"), FString::FromInt(Offer.Rerolls)}}) : Texts->Get(TEXT("pvp.band.no_reroll"))},
+		{Texts->Get(bPad ? TEXT("end.pad_hub") : TEXT("end.key_hub")), Texts->Get(TEXT("pvp.band.later"))}};
 	const float RowH = BSPvpDraw::KeycapHeight(SmallPx) + 5.f;
 	const float WaitH = Waiting > 0 ? 26.f : 0.f;
 	const float H = PadPx * 2.f + 36.f + WaitH + 8.f + RowH * static_cast<float>(Helps.Num());
@@ -293,12 +296,12 @@ void FBSPvpOfferBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, bool b
 	const FBSMenuRect R{CardRect(C.Width(), 0, 3).X - ColumnGap - W, IBSPvpCanvas::Height - BottomPx - H, W, H};
 	BSPvpDraw::Plate(C, R, 10.f, Pal, 0.92f);
 	float Y = R.Y + PadPx - 4.f;
-	const FString Title = Offer.bBoss ? FString(TEXT("Butin du boss")) : FString(TEXT("Niveau ")) + FString::FromInt(Offer.Level);
+	const FString Title = Offer.bBoss ? Texts->Get(TEXT("pvp.band.boss")) : BSPvpText::Fill(Texts->Get(TEXT("pvp.band.level")), {{TEXT("n"), FString::FromInt(Offer.Level)}});
 	C.Text(R.X + PadPx, Y, Title, EBSMenuFont::Title, 28.f, Pal.Ink);
 	Y += 38.f;
 	if (Waiting > 0)
 	{
-		C.Text(R.X + PadPx, Y, FString(TEXT("Encore ")) + FString::FromInt(Waiting) + TEXT(" après"), Tech, SmallPx, Steel);
+		C.Text(R.X + PadPx, Y, BSPvpText::Fill(Texts->Get(TEXT("pvp.band.waiting")), {{TEXT("n"), FString::FromInt(Waiting)}}), Tech, SmallPx, Steel);
 		Y += WaitH;
 	}
 	// Verrou anti-clic, puis maintien de la relance : la même jauge fine sous le titre
@@ -366,7 +369,7 @@ void FBSPvpOfferBand::DrawDetail(IBSPvpCanvas& C, const FBSPvpPalette& Pal) cons
 	{
 		const FBSRunHudPreview& P = More.Previews[I];
 		C.Text(R.X + PadPx, Y, BSPvpDraw::Fit(C, Tech, P.Label, SmallPx, In), Tech, SmallPx, Pal.Ink.WithA(0.7f));
-		const FString After = P.bSame ? P.After + TEXT("  (plafond)") : P.After;
+		const FString After = P.bSame ? P.After + TEXT("  ") + Texts->Get(TEXT("pvp.band.capped")) : P.After;
 		const float Aw = C.TextWidth(After, EBSMenuFont::Number, 22.f);
 		C.Text(R.X + PadPx, Y + 20.f, After, EBSMenuFont::Number, 22.f, P.bSame ? Pal.Ink.WithA(0.7f) : (P.bBetter ? Better : Worse), EBSMenuAlign::Right, In);
 		if (!P.bSame) { C.Text(R.X + PadPx, Y + 22.f, P.Before + TEXT("  →  "), Tech, SmallPx, Pal.Ink.WithA(0.7f), EBSMenuAlign::Right, In - Aw); }

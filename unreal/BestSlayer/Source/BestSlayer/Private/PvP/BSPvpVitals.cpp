@@ -294,7 +294,7 @@ void FBSPvpVitals::DrawHealth(IBSPvpCanvas& C) const
 		Diamond(C, FBSMenuPoint{X, Y + 14.f}, 6.f, Cfg.Pal.Ink);
 		X += 21.f;
 	}
-	const FString Label = Frame.Offers > 1 ? TEXT("cartes à choisir") : TEXT("carte à choisir");
+	const FString Label = Texts->Get(Frame.Offers > 1 ? TEXT("pvp.vitals.offers") : TEXT("pvp.vitals.offer"));
 	const FString Said = FString::FromInt(Frame.Offers) + TEXT(" ") + Label;
 	C.Text(X + 2.f, Y + 1.f, Said, Tech, 20.f, Cfg.Pal.Ink);
 	BSPvpDraw::Keycap(C, X + 14.f + C.TextWidth(Said, Tech, 20.f), Y + 1.f, Frame.OfferKey, 18.f, Cfg.Pal, 1.f, &Steel);
@@ -480,7 +480,7 @@ void FBSPvpVitals::DrawQuit(IBSPvpCanvas& C) const
 		C.Text(B.X, B.Y + 14.f, Texts->Get(I == 0 ? TEXT("pause.abandon_no") : TEXT("pause.abandon_yes")), Tech, 22.f, Cfg.Pal.Ink.WithA(bChosen ? 1.f : 0.65f), EBSMenuAlign::Center, B.W);
 	}
 	// Touches au milieu, sous les deux réponses : « valider » vaut pour celle qui est entourée
-	const FString Keys[2] = {Frame.bPad ? TEXT("A") : TEXT("ENTRÉE"), Frame.bPad ? TEXT("B") : TEXT("ÉCHAP")};
+	const FString Keys[2] = {Texts->Get(Frame.bPad ? TEXT("end.pad_replay") : TEXT("end.key_replay")), Texts->Get(Frame.bPad ? TEXT("end.pad_hub") : TEXT("end.key_hub"))};
 	const FString Words[2] = {Texts->Get(TEXT("pvp.quit.accept")), Texts->Get(TEXT("pvp.quit.stay"))};
 	float Widths[2];
 	for (int32 I = 0; I < 2; ++I) { Widths[I] = BSPvpDraw::KeycapWidth(C, Keys[I], 18.f) + 10.f + C.TextWidth(Words[I], Tech, 18.f); }
