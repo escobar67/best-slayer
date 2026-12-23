@@ -160,6 +160,8 @@ enum class EBSFantassinEvent : uint8
 	/** Tempête dévorante : préparation (Radius = durée en s), puis départ des lames (Count). */
 	UltWindup,
 	UltRelease,
+	/** Dernière lame de la Tempête revenue au héros (At = main). */
+	UltCaught,
 };
 
 struct BESTSLAYER_API FBSFantassinEventData
@@ -173,6 +175,8 @@ struct BESTSLAYER_API FBSFantassinEventData
 	float Radius = 0.f;
 	bool bFromUlt = false;
 	bool bEmpowered = false;
+	/** Lame d'accompagnement (éventail, Moulinet-Lame) : effet allégé. */
+	bool bSecondary = false;
 	/** Ressenti à jouer avec l'événement. */
 	int32 HitstopMs = 0;
 	float Trauma = 0.f;

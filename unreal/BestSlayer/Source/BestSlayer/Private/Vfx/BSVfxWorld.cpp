@@ -649,6 +649,10 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 		{
 			BSVfxRecipes::FantassinFinisher(Sim, Config, Feet, Combat->GetCombat().AttackDir(), Event.Reach * MeterCm);
 		}
+		if (Event.IsFirstActive() && Event.bMoulinet && Combat->GetCombat().IsReturnCutActive())
+		{
+			BSVfxRecipes::FantassinReturnSpin(Sim, Config, Feet + FVector(0, 0, 115), HeroFacing(), Event.Reach * MeterCm);
+		}
 		if (Event.IsFirstActive() && !Event.bMoulinet && !Event.bDisc && Combat->GetCombat().IsReturnCutActive())
 		{
 			// Même côté que l'entaille d'ABSCombatFx
@@ -706,11 +710,17 @@ void ABSVfxWorld::OnFantassinKit(const FBSFantassinEventData& Event)
 	case EBSFantassinEvent::BladeTurn:
 		if (!Event.bFromUlt)
 		{
-			BSVfxRecipes::FantassinBladeTurn(Sim, Config, At, Event.Dir);
+			BSVfxRecipes::FantassinBladeTurn(Sim, Config, At, Event.Dir, Event.bSecondary);
 		}
 		break;
 	case EBSFantassinEvent::BladeCatch:
-		BSVfxRecipes::FantassinBladeCatch(Sim, Config, At, Event.bEmpowered);
+		BSVfxRecipes::FantassinBladeCatch(Sim, Config, At, HeroFacing(), Event.bEmpowered);
+		break;
+	case EBSFantassinEvent::EmpriseMark:
+		BSVfxRecipes::FantassinMarkSet(Sim, Config, At, HeroFeet() + FVector(0, 0, 110), Event.Count);
+		break;
+	case EBSFantassinEvent::UltCaught:
+		BSVfxRecipes::FantassinStormCaught(Sim, Config, At);
 		break;
 	case EBSFantassinEvent::EmpriseRip:
 		BSVfxRecipes::FantassinEmpriseRip(Sim, Config, At, HeroFeet() + FVector(0, 0, 110), Event.Count);
@@ -779,13 +789,14 @@ void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS
 		}
 		BSVfxRecipes::FantassinSwordLit(Sim, Config, Guard, Tip, 0.5f + 0.5f * static_cast<float>(Logic.ReturnCutLeft()) / static_cast<float>(CutTicks), NowS);
 	}
+	int32 Lit = 0;
 	for (const FBSBladeView& View : Views)
 	{
 		// Voile d'énergie léger sur la vraie lame : l'acier seul se perd dans le décor sombre
 		const float Power = View.bEnergy ? 0.8f : (bRealBlade ? 0.35f : 1.f);
 		BSVfxRecipes::FantassinBladeCross(Sim, Config, View.Location, BSVfxRecipes::FantassinBladeAxis(Config, View.Course),
 			BSVfxRecipes::FantassinBladeSpin(View.Id, NowS), 1.f, Power);
-		if (!View.bEnergy)
+		if (!View.bEnergy && Lit++ < 2) // le Moulinet-Lame en lance huit : deux suffisent à éclairer
 		{
 			BSVfxRecipes::FantassinBladeLight(Sim, Config, View.Location);
 		}
@@ -819,6 +830,8 @@ void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS
 	// Le champ d'Unreal est horizontal : ramené à la hauteur de l'écran
 	const float HalfScreen = FMath::Tan(FMath::DegreesToRadians(0.5f * FovDeg)) * static_cast<float>(ViewY) / static_cast<float>(FMath::Max(ViewX, 1));
 	const bool bSeep = NowS >= SeepAt;
+	const int32 MaxCracked = Config.Fantassin.I(TEXT("emprise.overlay_max_meshes"));
+	int32 Cracked = 0;
 	for (int32 I = 0; I < Marked.Num(); ++I)
 	{
 		FVector Middle;
@@ -828,6 +841,12 @@ void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS
 		{
 			BSVfxRecipes::FantassinEmpriseSeep(Sim, Config, Middle - FVector(0, 0, Extent.Z), BSVfxActor::BodyRadius(Marked[I]),
 				static_cast<float>(2.0 * Extent.Z), Marks[I]);
+		}
+		if (Cracked < MaxCracked && (Middle - Camera).SizeSquared() < 1800.0 * 1800.0)
+		{
+			++Cracked;
+			BSVfxRecipes::FantassinCracks(Sim, Config, Middle, BSVfxActor::BodyRadius(Marked[I]), static_cast<float>(2.0 * Extent.Z), Camera, Marks[I],
+				Combat.GetKit().MarkLimit(), static_cast<int32>(Marked[I]->GetUniqueID() % 997));
 		}
 		BSVfxRecipes::FantassinMarks(Sim, Config, Middle + FVector(0, 0, Extent.Z), Camera, Marks[I], Combat.GetKit().MarkLimit(),
 			Combat.GetKit().GetConfig().MaxMarks, HalfScreen);

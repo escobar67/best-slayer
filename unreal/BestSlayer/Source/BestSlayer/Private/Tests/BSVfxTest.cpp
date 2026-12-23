@@ -131,7 +131,7 @@ namespace BSVfxTestKit
 		case 70: FantassinCharge(S, C, Zero, Fwd, 0.5f, false); FantassinCharge(S, C, Zero, Fwd, 1.f, true); return true;
 		case 71: FantassinRising(S, C, Zero, Fwd, 300.f, true); return true;
 		case 72: FantassinBladeThrow(S, C, P, Fwd); FantassinBladeTurn(S, C, P, Fwd); return true;
-		case 73: FantassinBladeCatch(S, C, P, true); FantassinBladeEmbers(S, C, P); FantassinBladeCross(S, C, P, FantassinBladeAxis(C, Fwd), FantassinBladeSpin(3, 0.4f), 1.f, 1.f); return true;
+		case 73: FantassinBladeCatch(S, C, P, Fwd, true); FantassinBladeEmbers(S, C, P); FantassinBladeCross(S, C, P, FantassinBladeAxis(C, Fwd), FantassinBladeSpin(3, 0.4f), 1.f, 1.f); return true;
 		case 74: FantassinEmpriseRip(S, C, FVector(500, 0, 0), P, 3); FantassinEmpriseSeep(S, C, Zero, 40.f, 180.f, 2); return true;
 		case 75: FantassinEmpriseBurst(S, C, FVector(0, 0, 80), Zero, 300.f); return true;
 		case 76: FantassinStormGather(S, C, Zero, 8, 0.7f); FantassinStormRelease(S, C, Zero, 8); FantassinMarks(S, C, FVector(400, 0, 190), FVector(-600, 0, 300), 2, 3, 3, 0.5f); return true;
@@ -143,10 +143,12 @@ namespace BSVfxTestKit
 		case 81: FantassinDashCatch(S, C, P, Fwd); return true;
 		case 82: FantassinSwordLit(S, C, P, P + FVector(70, 0, 60), 1.f, 0.3f); FantassinBladeLight(S, C, P); return true;
 		case 84: BrecheLeap(S, C, Zero, Fwd); return true;
+		case 85: FantassinReturnSpin(S, C, P, Fwd, 280.f); FantassinStormCaught(S, C, P); return true;
+		case 86: FantassinMarkSet(S, C, Zero, P, 3); FantassinCracks(S, C, P, 40.f, 180.f, FVector(-400, 100, 200), 3, 3, 7); return true;
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 85;
+	const int32 RecipeCount = 87;
 }
 
 BS_TEST(FBSVfxMarksLayerTest, "BestSlayer.Vfx.Fantassin.MarksHaveTheirOwnLayer")

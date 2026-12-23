@@ -289,6 +289,30 @@ void FBSHeroAnimator::OnSkill()
 	KitAction(EBSHeroAnim::Skill, Config.HoldSkill);
 }
 
+void FBSHeroAnimator::OnRecall()
+{
+	const FBSAnimClip& Clip = Config.Get(EBSHeroAnim::Skill);
+	if (bSuspended || bDead || Lock > 0.f || !Clip.IsValid())
+	{
+		return;
+	}
+	constexpr float PullS = 0.25f;
+	constexpr float PullRate = 1.6f;
+	Variant = FString();
+	Current = Clip.Clip;
+	Emit(Clip, -PullRate, FMath::Min(PullS * PullRate, Clip.Length), Config.Blend * 0.6f, true);
+	Lock = PullS;
+	Tail = 0.f;
+}
+
+void FBSHeroAnimator::OnCatch(const FVector& PushWorld)
+{
+	if (!bSuspended && !bDead)
+	{
+		Flinch.Push(PushWorld, 0.45f);
+	}
+}
+
 void FBSHeroAnimator::OnUltimate()
 {
 	KitAction(EBSHeroAnim::Ultimate, Config.HoldUltimate);

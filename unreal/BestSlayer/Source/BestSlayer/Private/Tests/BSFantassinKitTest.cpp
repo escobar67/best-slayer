@@ -321,6 +321,22 @@ BS_TEST(FBSFantassinKitStormTest, "BestSlayer.Fantassin.TempeteDevorante")
 	BS_PASS;
 }
 
+BS_TEST(FBSFantassinKitStormEndTest, "BestSlayer.Fantassin.FinDeLaTempete")
+{
+	FFantassinRig R;
+	R.Kit.GetGauge().Charge = 1000.f;
+	R.Ultimate();
+	bool bSeen = false;
+	for (int32 I = 0; I < 600 && !(bSeen && R.Kit.GetBlades().Num() == 0); ++I)
+	{
+		R.Step();
+		bSeen = bSeen || R.Kit.GetBlades().Num() > 0;
+	}
+	BS_EQ("Les lames sont toutes revenues", R.Kit.GetBlades().Num(), 0);
+	BS_EQ("La fin s'annonce une seule fois", R.Count(EBSFantassinEvent::UltCaught), 1);
+	BS_PASS;
+}
+
 BS_TEST(FBSFantassinKitStormItemsTest, "BestSlayer.Fantassin.ObjetsDeLaTempete")
 {
 	FFantassinRig R;

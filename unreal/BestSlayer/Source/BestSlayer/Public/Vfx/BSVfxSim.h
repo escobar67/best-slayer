@@ -71,6 +71,8 @@ struct BESTSLAYER_API FBSVfxBlade
 	float TiltDeg = 0.f;
 	float Life = 0.25f;
 	float Sweep = 0.3f;
+	/** Atténuée en deçà de cette distance de l'œil (cm) ; 0 = jamais. */
+	float NearCm = 0.f;
 	float Energy = 2.f;
 	/** Course du centre vers Dir, atteinte en TravelS. */
 	float TravelCm = 0.f;
@@ -467,7 +469,7 @@ private:
 
 	void BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const;
 	void BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfxMesh& Glow) const;
-	void BuildBlade(const FBSVfxBlade& B, bool bHeld, FBSVfxMesh& Glow) const;
+	void BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
 	void BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;

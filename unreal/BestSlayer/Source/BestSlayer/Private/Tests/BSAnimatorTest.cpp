@@ -300,6 +300,23 @@ BS_TEST(FBSAnimHeroChargeHurtTest, "BestSlayer.Animation.HeroHurtSurvivesChargeC
 	BS_PASS;
 }
 
+BS_TEST(FBSAnimHeroRecallTest, "BestSlayer.Animation.HeroPullsBladeBackWithoutCuttingASwing")
+{
+	FBSHeroAnimConfig C = AnimTestHeroConfig();
+	C.Edit(EBSHeroAnim::Skill) = AnimTestClip("kit__skill_throw", 0.6f);
+	FBSHeroAnimator A(C);
+	A.ConsumeCommands();
+	A.OnRecall();
+	TArray<FBSClipCommand> Commands = A.ConsumeCommands();
+	BS_EQ("Un geste", Commands.Num(), 1);
+	BS_TRUE("Le lancer à l'envers", Commands[0].Rate < 0.f && Commands[0].Start > 0.1f);
+	A.OnSwing(0, false, 0.1f, 0.4f);
+	A.ConsumeCommands();
+	A.OnRecall();
+	BS_EQ("Rien par-dessus un coup", A.ConsumeCommands().Num(), 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSAnimHeroTailTest, "BestSlayer.Animation.HeroClipTailFadesWhenMoving")
 {
 	FBSHeroAnimator Still(AnimTestHeroConfig());

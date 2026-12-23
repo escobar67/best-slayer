@@ -94,6 +94,6 @@
 	},
 	"budget": {
 		"_doc": "Plafonds d'une image : particules, langues, lames, lumières simultanées. candela_per_energy = conversion d'une énergie de lumière Godot ; gain = force du matériau additif ; energy_ref = énergie qui donne l'opacité pleine ; far_m = au-delà, la moitié des particules.",
-		"particles": 900, "tongues": 128, "blades": 40, "spears": 64, "spikes": 112, "lights": 6, "craters": 6, "candela_per_energy": 12, "gain": 8, "energy_ref": 4.0, "far_m": 45
+		"particles": 900, "tongues": 128, "blades": 40, "spears": 128, "spikes": 112, "lights": 6, "craters": 6, "candela_per_energy": 12, "gain": 8, "energy_ref": 4.0, "far_m": 45
 	}
 }

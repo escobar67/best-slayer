@@ -859,6 +859,14 @@ void UBSModelPresenter::HandleFantassinEvent(const FBSFantassinEventData& Event)
 	{
 		HeroAnimator->OnUltimate();
 	}
+	else if (Event.Type == EBSFantassinEvent::BladeRecall)
+	{
+		HeroAnimator->OnRecall();
+	}
+	else if (Event.Type == EBSFantassinEvent::BladeCatch || Event.Type == EBSFantassinEvent::UltCaught)
+	{
+		HeroAnimator->OnCatch(GetOwner()->GetActorForwardVector() * -1.0);
+	}
 	else
 	{
 		return;

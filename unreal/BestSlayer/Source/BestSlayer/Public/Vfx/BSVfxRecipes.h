@@ -73,8 +73,16 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void FantassinSwordLit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Guard, const FVector& Tip, float Left, float TimeS);
 	/** Lumière portée par la lame en vol. À appeler à chaque image. */
 	BESTSLAYER_API void FantassinBladeLight(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At);
-	BESTSLAYER_API void FantassinBladeTurn(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir);
-	BESTSLAYER_API void FantassinBladeCatch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, bool bCut);
+	BESTSLAYER_API void FantassinBladeTurn(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, bool bLight = false);
+	BESTSLAYER_API void FantassinBladeCatch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, bool bCut);
+	/** Tranche de retour dépensée dans le Moulinet : deux grands tranchants décalés, jamais un anneau. */
+	BESTSLAYER_API void FantassinReturnSpin(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm);
+	/** Dernière lame de la Tempête absorbée : les autres convergent sur la main, une seule fois. */
+	BESTSLAYER_API void FantassinStormCaught(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand);
+	/** Marque d'Emprise posée : la fissure s'ouvre d'un coup sur le corps. */
+	BESTSLAYER_API void FantassinMarkSet(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& TargetFeet, const FVector& From, int32 Marks);
+	/** Fissures d'énergie tenues sur le corps marqué, une de plus par marque, du côté de l'œil. */
+	BESTSLAYER_API void FantassinCracks(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Middle, float BodyRadiusCm, float BodyHeightCm, const FVector& Camera, int32 Marks, int32 BurstAt, int32 Seed);
 	/** Tour de la lame en vol (rad), partagé avec son modèle 3D. */
 	BESTSLAYER_API float FantassinBladeSpin(int32 Key, float TimeS);
 	/** Axe de rotation de la lame : la verticale, penchée de bank_deg autour de la course. */

@@ -969,8 +969,8 @@ void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust,
 	}
 	BuildParticles(Camera, Glow, Dust, Solid);
 	for (const FBSVfxTongue& T : Tongues) { BuildTongue(T, Camera, Glow); }
-	for (const FBSVfxBlade& B : Blades) { BuildBlade(B, false, Glow); }
-	for (const FBSVfxBlade& B : Held) { BuildBlade(B, true, Glow); }
+	for (const FBSVfxBlade& B : Blades) { BuildBlade(B, false, Camera, Glow); }
+	for (const FBSVfxBlade& B : Held) { BuildBlade(B, true, Camera, Glow); }
 	for (const FBSVfxTongue& T : HeldTongues) { BuildTongue(T, Camera, Glow); }
 	for (const FBSVfxSpear& S : Spears) { BuildSpear(S, Camera, Glow); }
 	for (const FBSVfxSpear& S : HeldSpears) { BuildSpear(S, Camera, Glow); }
@@ -1179,7 +1179,7 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 	}
 }
 
-void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, FBSVfxMesh& Glow) const
+void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Camera, FBSVfxMesh& Glow) const
 {
 	using namespace BSVfxSimDetail;
 	const float L = bHeld ? 0.f : Phase(B.Age, B.Life);
@@ -1231,6 +1231,7 @@ void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, FBSVfxMesh& Glow) c
 				Show = Behind * Tear * (1.f - L * L) * (0.45f + 0.55f * SmoothStep(Head - 0.7f, Head, T));
 			}
 		}
+		Show *= FarFrom(P[I][1], Camera, B.NearCm);
 		C[I][0] = BSVfxMath::WithAlpha(B.Ramp.Core, Alpha(B.Energy * 1.6f, Show));
 		C[I][1] = BSVfxMath::WithAlpha(B.Ramp.Body, Alpha(B.Energy, Show));
 		C[I][2] = BSVfxMath::WithAlpha(B.Ramp.Deep, Alpha(B.Energy * 0.35f, Show));
