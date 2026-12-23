@@ -33,6 +33,8 @@ namespace BSCourPieces
 	/** Dalle gravée d'une porte de vagues, tournée vers le centre. */
 	void GateSlab(FCourBuilder& M, const FVector2D& P, double Ground, const FVector& Size);
 	/** Île flottante : roche, château et fenêtres allumées. */
+	/** Créneaux d'une tour lointaine : Count merlons de côté Size au rayon Radius, posés à la hauteur Y. */
+	void Crown(FCourBuilder& M, const FCourFrame& F, double Radius, double Y, double Size, int32 Count);
 	void Island(FCourBuilder& M, const FVector& At, double R, int32 Index, bool bLitWindows);
 	/** Pose d'un bloc mobile : vertices dans le repère local, axes de F. */
 	void PlaceBlock(FBSCourBlock& Block, const FCourFrame& F, double SpinRad);

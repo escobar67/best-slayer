@@ -21,6 +21,8 @@ enum class EBSCourMat : uint8
 	Brume, Ciel,
 	/** Croissant au cœur de l'astrolabe : pierre pâle qui luit. */
 	Lune,
+	/** Fûts ronds : même pierre que Pale, sans joints verticaux. */
+	Fut,
 	Count
 };
 
@@ -59,7 +61,8 @@ struct BESTSLAYER_API FBSCourBlock
 	int32 TriangleCount() const;
 };
 
-enum class EBSCourLight : uint8 { Candle, Brazier, Focal, Door };
+/** Gallery : lueur froide sans reflet au fond des galeries, la nuit. */
+enum class EBSCourLight : uint8 { Candle, Brazier, Focal, Door, Gallery };
 
 /** Lumière locale (position en cm). Couleur, énergie, portée : FBSCourLook. */
 struct FBSCourLight
@@ -104,6 +107,8 @@ struct BESTSLAYER_API FBSCourDecor
 
 	/** Construit le décor. Déterministe : même disposition, même décor. */
 	static void Build(const FBSCourLayout& Layout, FBSCourDecor& Out);
+	/** Le seul bloc qui dépend de la graine de la partie (« Relief »), identique à celui de Build ; vide pour l'observatoire. */
+	static void BuildRelief(const FBSCourLayout& Layout, FBSCourDecor& Out);
 
 	const FBSCourBlock* Find(const TCHAR* Name) const;
 	int32 TriangleCount() const;
@@ -119,6 +124,7 @@ struct BESTSLAYER_API FBSCourDecor
 	static float BrazierFlicker(float Time, int32 Index);
 
 private:
+	static void FillRelief(const FBSCourLayout& Layout, FBSCourBlock& Block);
 	static void BuildCourt(const FBSCourLayout& Layout, FBSCourDecor& Out);
 	static void BuildObservatory(const FBSCourLayout& Layout, FBSCourDecor& Out);
 };

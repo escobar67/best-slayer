@@ -127,6 +127,10 @@ struct BESTSLAYER_API FBSCourLook
 	FBSRadomeRgb VolFogAlbedo;
 	float VolFogAnisotropy = 0.55f;
 	float VolFogLength = 56.f;
+	/** Distance de la caméra où la brume commence (m). */
+	float FogStartM = 0.f;
+	/** Part de la brume volumétrique gardée (le jour l'allège : sinon les ombres portées y dessinent des rais). */
+	float VolFogScale = 1.f;
 	float VignetteAlpha = 0.42f;
 };
 
@@ -215,9 +219,17 @@ struct BESTSLAYER_API FBSCourCalibration
 	float FocalCdPerEnergy = 60.f;
 	float CandleCdPerEnergy = 6.3f;
 	float SkyLightPerEnergy = 3.f;
-	/** Un ciel de nuit capté est bien plus sombre que l'ambiante de Godot : ce gain rend l'éclairement et garde lisibles les murs à l'ombre (nuit, observatoire). */
-	float NightSkyGain = 13.f;
+	/** Un ciel de nuit capté est plus sombre que l'ambiante de Godot : ce gain en rend une part, sans blanchir les reflets (nuit, observatoire). */
+	float NightSkyGain = 5.f;
 	float DaySkyGain = 2.f;
+	/** Appoint sans ombre ni reflet, la nuit : il révèle les faces à l'ombre de l'astre (lux). */
+	float NightFillLux = 2.4f;
+	/** Le même, le jour : rebond chaud de la cour ensoleillée (lux). */
+	float DayFillLux = 1.6f;
+	/** Lueurs froides sans reflet au fond des galeries, la nuit (cd). */
+	float GalleryCd = 110.f;
+	/** Hauteur de l'appoint sur l'horizon (degrés) : presque rasant, il touche les murs, peu le sol. */
+	float FillElevationDeg = 14.f;
 	float FogDensityScale = 10.f;
 	float FogHeightFalloff = 0.2f;
 	float VolumetricExtinctionScale = 1.f;

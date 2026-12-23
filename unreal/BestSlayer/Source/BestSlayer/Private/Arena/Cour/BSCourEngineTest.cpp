@@ -109,6 +109,7 @@ bool FBSCourEngineCollisionTest::RunTest(const FString& Parameters)
 		TestEqual(Label + TEXT(" : reconstruction sans double"), CountPrimitives(Arena), Before);
 		const uint64 Relief = L.ReliefSeed;
 		Arena->SetMatchSeed(13);
+		TestEqual(Label + TEXT(" : la nouvelle graine ne laisse aucun double"), CountPrimitives(Arena) > Before + 8, false);
 		TestTrue(Label + TEXT(" : relief tiré de la graine"), L.IsObservatory() || Arena->GetLayout().ReliefSeed != Relief);
 	}
 

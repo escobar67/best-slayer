@@ -33,6 +33,12 @@ namespace BSCourActorImpl
 	/** Lueur de la forge sous la porte (`forge_door.gd`), quand ses pièces manquent. */
 	const FBSRadomeRgb CourForgeColor = {1.f, 0.48f, 0.2f};
 	constexpr float CourForgeRangeCm = 1100.f;
+	/** Lueur des galeries : gris-bleu de la nuit. */
+	const FBSRadomeRgb CourGalleryColor = {0.72f, 0.79f, 0.92f};
+	/** Appoint : nuit presque neutre ; jour, pierre chaude qui renvoie le soleil. */
+	const FBSRadomeRgb CourFillNight = {0.80f, 0.83f, 0.90f};
+	const FBSRadomeRgb CourFillDay = {1.f, 0.93f, 0.84f};
+	constexpr float CourGalleryRangeCm = 1000.f;
 
 	FLinearColor CourLinear(const FBSRadomeRgb& C)
 	{
@@ -99,6 +105,10 @@ ABSCourArenaActor::ABSCourArenaActor()
 	Rim = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("ContreJour"));
 	Rim->SetupAttachment(Root);
 	Rim->SetMobility(EComponentMobility::Movable);
+	Fill = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Appoint"));
+	Fill->SetupAttachment(Root);
+	Fill->SetMobility(EComponentMobility::Movable);
+	Fill->SetVisibility(false);
 	HeroLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("LumiereHeros"));
 	HeroLight->SetupAttachment(Root);
 	HeroLight->SetMobility(EComponentMobility::Movable);
@@ -146,9 +156,42 @@ void ABSCourArenaActor::SetMatchSeed(int32 Seed)
 		return;
 	}
 	MatchSeed = Seed;
-	if (!bBuilt || !Layout.IsObservatory())
+	if (!bBuilt)
 	{
 		Rebuild();
+	}
+	else if (!Layout.IsObservatory())
+	{
+		RebuildRelief();
+	}
+}
+
+void ABSCourArenaActor::RebuildRelief()
+{
+	for (USceneComponent* C : SeedBound)
+	{
+		if (IsValid(C))
+		{
+			Built.Remove(C);
+			C->DestroyComponent();
+		}
+	}
+	SeedBound.Reset();
+	Layout.Generate(FBSCourLayout::ReliefSeedOf(static_cast<uint64>(static_cast<uint32>(MatchSeed))));
+	const int32 First = Built.Num();
+	BuildCollisions();
+	const TUniquePtr<FBSCourDecor> Source = MakeUnique<FBSCourDecor>();
+	FBSCourDecor::BuildRelief(Layout, *Source);
+	BuildDecor(*Source);
+	BuildMarkers();
+	MarkSeedBound(First);
+}
+
+void ABSCourArenaActor::MarkSeedBound(int32 First)
+{
+	for (int32 i = First; i < Built.Num(); ++i)
+	{
+		SeedBound.AddUnique(Built[i]);
 	}
 }
 
@@ -179,11 +222,12 @@ void ABSCourArenaActor::Rebuild()
 	Layout.Generate(FBSCourLayout::ReliefSeedOf(static_cast<uint64>(static_cast<uint32>(MatchSeed))));
 
 	BuildCollisions();
+	BuildMarkers();
+	MarkSeedBound(0);
 	const TUniquePtr<FBSCourDecor> Source = MakeUnique<FBSCourDecor>();   // plusieurs Mo : pas sur la pile
 	FBSCourDecor::Build(Layout, *Source);
 	const bool bPaintedSky = BuildDecor(*Source);
 	BuildLighting(*Source, bPaintedSky);
-	BuildMarkers();
 	bBuilt = true;
 }
 
@@ -197,6 +241,7 @@ void ABSCourArenaActor::ClearBuilt()
 		}
 	}
 	Built.Reset();
+	SeedBound.Reset();
 	Braziers.Reset();
 	Spinners.Reset();
 	SpinRest.Reset();
@@ -257,10 +302,13 @@ void ABSCourArenaActor::BuildCollisions()
 			Triangles.Append({i, i + 1, i + 2});
 		}
 		Ramps->CreateMeshSection_LinearColor(0, Points, Triangles, Up, NoUV, NoColor, NoTangent, false, false);
+		// tous d'un coup : chaque appel recalcule la physique du composant
+		TArray<TArray<FVector>> Convex;
 		for (const FBSCourHull& H : Shapes.Hulls)
 		{
-			Ramps->AddCollisionConvexMesh(H.Points);
+			Convex.Add(H.Points);
 		}
+		Ramps->SetCollisionConvexMeshes(Convex);
 	}
 }
 
@@ -315,6 +363,10 @@ bool ABSCourArenaActor::BuildDecor(const FBSCourDecor& Source)
 					Mesh->bAffectDistanceFieldLighting = false;
 				}
 				Adopt(Mesh);
+				if (Block.Name == TEXT("Relief"))
+				{
+					SeedBound.AddUnique(Mesh);
+				}
 				if (Block.SpinRad != 0.0)
 				{
 					Spinners.Add(Mesh);
@@ -366,6 +418,21 @@ void ABSCourArenaActor::BuildLighting(const FBSCourDecor& Source, bool bPaintedS
 	Rim->SetIndirectLightingIntensity(0.f);
 	Rim->MarkRenderStateDirty();
 
+	// l'astre laisse les galeries et les faces nord dans le noir : l'appoint les révèle sans charger les reflets du sol mouillé
+	const FVector StarDir = BSArenaSpace::GodotLightDirectionToUnreal(L.StarRotationDeg);
+	const float FillLux = L.bDay ? Calib.DayFillLux : Calib.NightFillLux;
+	Fill->SetVisibility(FillLux > 0.f);
+	Fill->SetRelativeRotation(FRotator(-Calib.FillElevationDeg, FVector(-StarDir.X, -StarDir.Y, 0.0).Rotation().Yaw, 0.f));
+	Fill->SetIntensity(FillLux);
+	Fill->SetLightColor(CourLinear(L.bDay ? CourFillDay : CourFillNight), true);
+	Fill->SpecularScale = 0.f;
+	Fill->SetAtmosphereSunLight(false);
+	Fill->ForwardShadingPriority = -2;
+	Fill->SetCastShadows(false);
+	Fill->SetVolumetricScatteringIntensity(0.f);
+	Fill->SetIndirectLightingIntensity(0.f);
+	Fill->MarkRenderStateDirty();
+
 	HeroLight->SetIntensityUnits(ELightUnits::Candelas);
 	HeroLight->SetIntensity(L.HeroEnergy * Calib.HeroCdPerEnergy);
 	HeroLight->SetLightColor(CourLinear(L.HeroColor), true);
@@ -388,6 +455,7 @@ void ABSCourArenaActor::BuildLighting(const FBSCourDecor& Source, bool bPaintedS
 	Fog->SetFogHeightFalloff(Calib.FogHeightFalloff);
 	Fog->SetFogInscatteringColor(CourLinear(L.FogColor));
 	Fog->SetFogMaxOpacity(0.85f);
+	Fog->SetStartDistance(L.FogStartM * 100.f);
 	Fog->SetFogCutoffDistance(bPaintedSky ? 60000.f : 0.f);   // le ciel peint garde ses couleurs
 	// mer de brume : tout le vide sous FogTopM, presque rien à la hauteur où l'on se bat
 	Fog->SecondFogData.FogDensity = L.bDay ? 0.12f : 0.4f;
@@ -397,7 +465,7 @@ void ABSCourArenaActor::BuildLighting(const FBSCourDecor& Source, bool bPaintedS
 	Fog->SetVolumetricFogDistance(L.VolFogLength * 100.f);
 	Fog->SetVolumetricFogAlbedo(CourLinear(L.VolFogAlbedo).ToFColor(true));
 	Fog->SetVolumetricFogScatteringDistribution(FMath::Clamp(L.VolFogAnisotropy, -0.9f, 0.9f));
-	Fog->SetVolumetricFogExtinctionScale(Calib.VolumetricExtinctionScale);
+	Fog->SetVolumetricFogExtinctionScale(Calib.VolumetricExtinctionScale * L.VolFogScale);
 	Fog->MarkRenderStateDirty();
 
 	const bool bDoor = !Layout.Door.bPresent || BuildForgeDoor();
@@ -431,6 +499,13 @@ void ABSCourArenaActor::BuildLighting(const FBSCourDecor& Source, bool bPaintedS
 			Range = CourForgeRangeCm;
 			Tint = CourForgeColor;
 			break;
+		case EBSCourLight::Gallery:
+			Name = TEXT("LueurGalerie");
+			Cd = L.bDay ? 0.f : Calib.GalleryCd;
+			Range = CourGalleryRangeCm;
+			Tint = CourGalleryColor;
+			Specular = 0.f;
+			break;
 		default:
 			Cd = L.CandleEnergy * Calib.CandleCdPerEnergy;
 			Range = CourCandleRangeCm;
@@ -448,9 +523,9 @@ void ABSCourArenaActor::BuildLighting(const FBSCourDecor& Source, bool bPaintedS
 		P->SetIntensity(Cd);
 		P->SetLightColor(CourLinear(Tint), true);
 		P->SetAttenuationRadius(Range);
-		P->SetCastShadows(false);   // comme Godot : seul l'astre porte ombre, le budget va aux personnages
+		P->SetCastShadows(Li.Kind == EBSCourLight::Brazier);   // sans ombre, un brasero éclaire à travers sa colonne ; les autres sont trop faibles pour se trahir
 		P->SpecularScale = Specular;
-		P->SourceRadius = Li.Kind == EBSCourLight::Focal ? 120.f : 14.f;
+		P->SourceRadius = Li.Kind == EBSCourLight::Focal ? 120.f : (Li.Kind == EBSCourLight::Gallery ? 60.f : 14.f);
 		Adopt(P);
 		if (Li.Kind == EBSCourLight::Brazier)
 		{

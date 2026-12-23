@@ -123,6 +123,18 @@ def optional_property(obj, name, value):
         return False
 
 
+def link(source, out, target, pin):
+    """Branche deux nœuds ; un refus du moteur (nom de broche changé) devient une erreur du rapport."""
+    if not mel.connect_material_expressions(source, out, target, pin):
+        report["errors"].append("{} : broche {} non branchée".format(target.get_name(), pin or "par défaut"))
+
+
+def result(source, prop):
+    """Branche un nœud sur une sortie de la matière."""
+    if not mel.connect_material_property(source, "", prop):
+        report["errors"].append("{} : sortie {} non branchée".format(source.get_name(), prop))
+
+
 def custom(mat, desc, code, inputs, output, x, y):
     """Nœud HLSL. inputs = [(nom, expression, sortie)] ; une texture « T » se lit avec T et TSampler."""
     e = expr(mat, unreal.MaterialExpressionCustom, x, y)
@@ -145,7 +157,7 @@ def channel(mat, source, name, x, y):
     m = expr(mat, unreal.MaterialExpressionComponentMask, x, y)
     for c in "rgba":
         m.set_editor_property(c, c == name)
-    mel.connect_material_expressions(source, "", m, "")
+    link(source, "", m, "")
     return m
 
 
@@ -155,7 +167,7 @@ def turned(mat, source, start, end, x, y):
     t.set_editor_property("transform_source_type", getattr(unreal.MaterialVectorCoordTransformSource, "TRANSFORMSOURCE_" + start))
     t.set_editor_property("transform_type", getattr(unreal.MaterialVectorCoordTransform, "TRANSFORM_" + end))
     if source is not None:
-        mel.connect_material_expressions(source, "", t, "")
+        link(source, "", t, "")
     return t
 
 
@@ -175,7 +187,7 @@ def make_instance(name, parent, scalars=None, vectors=None):
     for key, value in (scalars or {}).items():
         mel.set_material_instance_scalar_parameter_value(mi, key, float(value))
     for key, value in (vectors or {}).items():
-        mel.set_material_instance_vector_parameter_value(mi, key, color(value))
+        mel.set_material_instance_vector_parameter_value(mi, key, color(value) if isinstance(value, (str, tuple, list)) else value)
     mel.update_material_instance(mi)
     eal.save_loaded_asset(mi)
     report["materials"].append(mi.get_path_name())
@@ -255,7 +267,7 @@ OUT = {"couleur": "\ncol = lerp(dot(col, float3(0.2126, 0.7152, 0.0722)).xxx, co
        "normale": "\nreturn normalize(VN + rd.toUE(tilt));",
        "matiere": "\nreturn float3(saturate(tex_r), saturate(metal), saturate(spec));",
        "lueur": "\nreturn max(emit, 0.0);",
-       "creux": "\nreturn float3(ao, ao, ao) * lerp(0.22, 1.0, open_sky);"}
+       "creux": "\nreturn float3(ao, ao, ao) * lerp(0.40, 1.0, open_sky);"}
 
 
 def surface(name, body, scalars=None, vectors=None, maps=None, uv1=False, time=False, two_sided=False, sway=False, glow=False):
@@ -289,18 +301,18 @@ def surface(name, body, scalars=None, vectors=None, maps=None, uv1=False, time=F
     def node(kind, y):
         return custom(mat, "{}_{}".format(name, kind), code + OUT[kind], inputs, F3, -400, y)
 
-    mel.connect_material_property(node("couleur", -300), "", MP.MP_BASE_COLOR)
-    mel.connect_material_property(turned(mat, node("normale", 0), "LOCAL", "WORLD", -150, 0), "", MP.MP_NORMAL)
+    result(node("couleur", -300), MP.MP_BASE_COLOR)
+    result(turned(mat, node("normale", 0), "LOCAL", "WORLD", -150, 0), MP.MP_NORMAL)
     misc = node("matiere", 300)
-    mel.connect_material_property(channel(mat, misc, "r", -150, 300), "", MP.MP_ROUGHNESS)
-    mel.connect_material_property(channel(mat, misc, "g", -150, 380), "", MP.MP_METALLIC)
-    mel.connect_material_property(channel(mat, misc, "b", -150, 460), "", MP.MP_SPECULAR)
-    mel.connect_material_property(channel(mat, node("creux", 600), "r", -150, 600), "", MP.MP_AMBIENT_OCCLUSION)
+    result(channel(mat, misc, "r", -150, 300), MP.MP_ROUGHNESS)
+    result(channel(mat, misc, "g", -150, 380), MP.MP_METALLIC)
+    result(channel(mat, misc, "b", -150, 460), MP.MP_SPECULAR)
+    result(channel(mat, node("creux", 600), "r", -150, 600), MP.MP_AMBIENT_OCCLUSION)
     if glow:
-        mel.connect_material_property(node("lueur", 900), "", MP.MP_EMISSIVE_COLOR)
+        result(node("lueur", 900), MP.MP_EMISSIVE_COLOR)
     if sway:
         wind = custom(mat, name + "_vent", SWAY, [("Pos", pos, ""), ("VC", vertex_color, ""), ("TimeS", clock, "")], F3, -400, 1200)
-        mel.connect_material_property(wind, "", MP.MP_WORLD_POSITION_OFFSET)
+        result(wind, MP.MP_WORLD_POSITION_OFFSET)
     return finish(mat)
 
 
@@ -329,6 +341,15 @@ float2 nx = Texture2DSample(Nm, NmSampler, ux).xy * 2.0 - 1.0;
 float2 ny = Texture2DSample(Nm, NmSampler, uy).xy * 2.0 - 1.0;
 float2 nz = Texture2DSample(Nm, NmSampler, uz).xy * 2.0 - 1.0;
 float3 tilt = (float3(0, nx.y, nx.x) * w.x + float3(ny.x, 0, ny.y) * w.y + float3(nz.x, nz.y, 0) * w.z) * Relief;
+if (Plain > 0.5)
+{
+    // fûts et anneaux : la photo d'appareil y dessinerait un carrelage ; même teinte, grain taillé, joints modelés
+    float grain = rd.fbm(G * 5.0);
+    float chisel = rd.noise(G * float3(9.0, 46.0, 9.0));
+    col = Texture2DSampleLevel(A, ASampler, ux, 10.0).rgb * (0.72 + 0.5 * grain) * (0.93 + 0.14 * chisel);
+    tex_r = 0.86 - 0.12 * grain;
+    tilt = (float3(rd.noise(G * 21.0), rd.noise(G * 21.0 + 5.0), rd.noise(G * 21.0 + 9.0)) - 0.5) * 0.3 + float3(0.0, (chisel - 0.5) * 0.22, 0.0);
+}
 float m_big = Texture2DSample(Mac, MacSampler, G.xz / 31.0 + float2(G.y / 47.0, 0.0)).r;
 float m_mid = Texture2DSample(Mac, MacSampler, (G.xy + G.zy) / 13.0).b;
 float m_fine = Texture2DSample(Mac, MacSampler, (G.xy + G.zy * float2(1.0, 0.0)) / 2.3).b;
@@ -378,18 +399,29 @@ col = lerp(col, DUST_C * Tint * (0.6 + 0.4 * m_mid) * 0.5, edge * 0.35 * smooths
 // humidité : film diffus et flaques dans les creux des dalles, loin du centre ; fond des bassins
 float wet_here = lerp(min(Wet, WetCenter), Wet, smoothstep(WetInner, WetOuter, r));
 float film = smoothstep(0.52, 0.72, m_wet) * wet_here;
-film = max(film, smoothstep(-0.05, -0.25, G.y) * 0.9 * smoothstep(0.05, 0.3, Wet));
 float pool = smoothstep(0.62, 0.8, film) * (1.0 - smoothstep(0.45, 0.75, height));
 col *= lerp(1.0, 0.62, film);
+// bassins : berge humide, dépôt clair au niveau de l'eau, puis une nappe d'eau franche qui reflète le ciel
+float bank = smoothstep(-0.03, -0.14, G.y);
+float ripple = 0.012 * (rd.noise(float3(G.x * 1.7, 0.0, G.z * 1.7)) - 0.5);
+float water = smoothstep(-0.155, -0.175, G.y + ripple);
+float shore = bank * smoothstep(-0.185, -0.155, G.y + ripple);
+col *= lerp(1.0, 0.8, bank);
+col = lerp(col, col * 1.55 + 0.012, shore * smoothstep(0.3, 0.7, rd.noise(G * 6.0)) * 0.7);
+col = lerp(col, col * 0.7 + float3(0.006, 0.010, 0.012), water);
 tex_r = lerp(tex_r, WetRough, film);
-tex_r = lerp(max(tex_r, min(0.4, WetRough + (1.0 - film) * 0.4)), 0.09, pool * 0.8);
+tex_r = lerp(max(tex_r, min(0.4, WetRough + (1.0 - film) * 0.4)), 0.25, pool * 0.8);
+tex_r = lerp(lerp(tex_r, min(tex_r, 0.45), bank), 0.14, water);
 tn *= lerp(1.0, 0.3, film) * (1.0 - 0.85 * pool);
 col *= lerp(CenterDark, 1.0, smoothstep(CenterRadius * 0.5, CenterRadius, r));
 col *= lerp(0.8, 1.0, open_sky);
 float3 tilt = float3(tn.x, 0.0, tn.y) * Relief * smoothstep(0.5, 0.9, N.y);
-ao = hollow;
+float2 lap = float2(rd.noise(G * 3.1), rd.noise(G * 3.1 + 7.0)) - 0.5;
+tilt = lerp(tilt, float3(lap.x * 0.05, 1.0, lap.y * 0.05) - N, water);   // l'eau est plate, pas la cuve
+ao = lerp(hollow, 1.0, water);
 float metal = 0.0;
-float spec = lerp(0.35, 0.5, film);
+float spec = lerp(0.3, 0.38, film);
+spec = lerp(spec, 0.5, water);
 """
 
 # Bronze, fer, cire : jamais un aplat ; usure sur les arêtes de bruit, patine dans les creux
@@ -441,6 +473,8 @@ BODY_FAR = """
 float course = smoothstep(0.42, 0.5, abs(frac(G.y / 3.1) - 0.5));
 float block = rd.noise(float3(floor((G.x + G.z) / 4.6), floor(G.y / 3.1), 1.0) * 5.3);
 float3 col = Tint * lerp(0.7, 1.3, shade) * (0.82 + 0.3 * block) * (1.0 - 0.2 * course) * (0.75 + 0.5 * rd.fbm(G * 0.13));
+float cleft = rd.fbm(G * float3(0.55, 1.5, 0.55) + 3.0);
+col *= lerp(0.55, 1.1, smoothstep(0.34, 0.56, cleft));
 float up = smoothstep(0.55, 0.9, N.y);
 col = lerp(col, col * 1.5, up);
 float sink = smoothstep(14.0, -14.0, G.y);
@@ -448,7 +482,7 @@ col = lerp(col, Mist, sink * 0.75);
 emit = Mist * MistGain * sink;
 float tex_r = 0.95;
 float metal = 0.0;
-float3 tilt = float3(rd.fbm(G * 0.6) - 0.5, 0.0, rd.fbm(G * 0.6 + 7.0) - 0.5) * 0.7;
+float3 tilt = float3(rd.fbm(G * 0.6) - 0.5, (cleft - 0.5) * 0.8, rd.fbm(G * 0.6 + 7.0) - 0.5) * 1.6;
 float spec = 0.2;
 """
 
@@ -579,9 +613,9 @@ def sprite(name, gain, tint=None):
         c.set_editor_property("constant", unreal.LinearColor(value[0], value[1], value[2], 0.0))
         axes.append((pin, turned(mat, c, "VIEW", "WORLD", -1400, 300 + i * 150), ""))
     look = custom(mat, "M_Cour_{}_couleur".format(name), NOISE + SPRITE_LOOK[name], base + parameters(mat, {"Gain": gain}, {"Tint": tint} if tint else {}, {}), F3, -400, 0)
-    mel.connect_material_property(look, "", MP.MP_EMISSIVE_COLOR)
+    result(look, MP.MP_EMISSIVE_COLOR)
     move = custom(mat, "M_Cour_{}_geste".format(name), SPRITE_MOVE[name], base + axes, F3, -400, 400)
-    mel.connect_material_property(move, "", MP.MP_WORLD_POSITION_OFFSET)
+    result(move, MP.MP_WORLD_POSITION_OFFSET)
     return finish(mat)
 
 
@@ -608,12 +642,12 @@ def build_mist():
             ("TimeS", expr(mat, unreal.MaterialExpressionTime, -1400, 0), "")]
     params = parameters(mat, {"Density": 0.75}, {"Low": "#1A2130", "High": "#4A5675"}, {})
     look = custom(mat, "M_Cour_Brume_couleur", MIST_CODE + "return lerp(Low, High, crest * 0.8 + 0.2 * n);", base + params, F3, -500, 0)
-    mel.connect_material_property(look, "", MP.MP_EMISSIVE_COLOR)
+    result(look, MP.MP_EMISSIVE_COLOR)
     veil = custom(mat, "M_Cour_Brume_voile", MIST_CODE + "return saturate(cover * Density).xxx;", base + params, F3, -500, 300)
     soft = expr(mat, unreal.MaterialExpressionDepthFade, -200, 300)
     soft.set_editor_property("fade_distance_default", 400.0)
-    mel.connect_material_expressions(channel(mat, veil, "r", -350, 300), "", soft, "InOpacity")
-    mel.connect_material_property(soft, "", MP.MP_OPACITY)
+    link(channel(mat, veil, "r", -350, 300), "", soft, "InOpacity")
+    result(soft, MP.MP_OPACITY)
     return finish(mat)
 
 
@@ -632,7 +666,7 @@ float2 warp = float2(rd.fbm(float3(cuv * 0.8, 2.0)), rd.fbm(float3(cuv * 0.8, 6.
 float c = rd.fbm(float3(cuv * 0.9 + warp * 0.9, 1.0));
 float c2 = rd.fbm(float3(cuv * 2.7 + warp * 1.6 + 3.1, 4.0));
 float cover = smoothstep(0.42, 0.7, c * 0.8 + c2 * 0.32) * Clouds;
-float3 md = normalize(float3(-0.15, 0.42, -0.9));
+float3 md = MoonDir;   // le halo est là d'où vient la lumière : ombres et ciel disent la même chose
 float moon = max(dot(d, md), 0.0);
 // dessous des nuages : bord éclairé du côté de la lune
 float2 toward = normalize(md.xz) * 0.14;
@@ -641,6 +675,9 @@ float lit = saturate((c - thick) * 5.0 + 0.45);
 float3 cloud = lerp(CloudDark, CloudLit, saturate(lit * 0.55 + smoothstep(0.4, 0.9, c2) * 0.35 + pow(moon, 6.0) * 0.8));
 col = lerp(col, cloud, cover * smoothstep(-0.02, 0.08, alt));
 col += MoonGlow * (pow(moon, 40.0) * 0.6 + pow(moon, 6.0) * 0.12) * (1.0 - cover * 0.6);
+// l'astrolabe a sa propre lueur, au nord, dans la brume haute
+float dead = max(dot(d, normalize(float3(0.0, 0.25, -0.97))), 0.0);
+col += MoonGlow * (pow(dead, 60.0) * 0.22 + pow(dead, 9.0) * 0.07) * (1.0 - cover * 0.4);
 // voie d'astres morts : un ruban de poussière gris-bleu, sans violet (réservé à la Faille)
 float2 sph = float2(atan2(d.x, -d.z), asin(clamp(alt, -1.0, 1.0)));
 float field = rd.fbm(float3(sph * float2(6.0, 9.0), 3.0));
@@ -737,7 +774,7 @@ def sun_direction(rotation_deg):
     return (math.cos(rx) * math.sin(ry), -math.sin(rx), math.cos(rx) * math.cos(ry))
 
 
-def sky_material(name, code, scalars, vectors, sun=None):
+def sky_material(name, code, scalars, vectors, sun=None, sun_pin="SunDir"):
     """Coque lointaine non éclairée, captée par la SkyLight (is_sky)."""
     mat = fresh_material(name)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
@@ -747,27 +784,29 @@ def sky_material(name, code, scalars, vectors, sun=None):
               ("TimeS", expr(mat, unreal.MaterialExpressionTime, -1400, -200), "")]
     if sun is not None:
         v = expr(mat, unreal.MaterialExpressionVectorParameter, -1400, -100)
-        v.set_editor_property("parameter_name", "SunDir")
+        v.set_editor_property("parameter_name", sun_pin)
         v.set_editor_property("default_value", unreal.LinearColor(sun[0], sun[1], sun[2], 1.0))
-        inputs.append(("SunDir", v, ""))
+        inputs.append((sun_pin, v, ""))
     inputs += parameters(mat, scalars, vectors, {})
-    mel.connect_material_property(custom(mat, name + "_couleur", code, inputs, F3, -300, 0), "", MP.MP_EMISSIVE_COLOR)
+    result(custom(mat, name + "_couleur", code, inputs, F3, -300, 0), MP.MP_EMISSIVE_COLOR)
     return finish(mat)
 
 
-def build_skies(day):
+def build_skies(day, moon, obs_moon, sun):
     night = sky_material("M_Cour_CielNuit", NIGHT_CODE, {"Clouds": 1.0, "Ribbon": 0.35},
                          {"Zenith": (0.025, 0.03, 0.05), "Horizon": (0.13, 0.15, 0.2), "CloudLit": (0.24, 0.27, 0.34),
-                          "CloudDark": (0.05, 0.055, 0.075), "MoonGlow": (0.45, 0.5, 0.62), "Nebula": (0.3, 0.33, 0.42)})
+                          "CloudDark": (0.05, 0.055, 0.075), "MoonGlow": (0.45, 0.5, 0.62), "Nebula": (0.3, 0.33, 0.42)},
+                         moon, "MoonDir")
     make_instance("Nuit_Ciel", night)
     # observatoire : trouée plus large, ruban d'astres franc ; mêmes valeurs de fond que nebuleuse.gdshader
-    make_instance("Obs_Ciel", night, {"Clouds": 0.45, "Ribbon": 1.0}, {"Zenith": (0.029, 0.035, 0.058), "Horizon": (0.12, 0.135, 0.17)})
+    make_instance("Obs_Ciel", night, {"Clouds": 0.45, "Ribbon": 1.0}, {"Zenith": (0.029, 0.035, 0.058), "Horizon": (0.12, 0.135, 0.17),
+                                                                             "MoonDir": unreal.LinearColor(*obs_moon, 1.0)})
     sky = day["sky"]
     vectors = {"Zenith": sky["zenith"], "Horizon": sky["horizon"], "Ground": sky["ground"], "CloudLit": sky["cloud_lit"],
                "CloudShade": sky["cloud_shade"], "LightTint": day["sun_color"]}
     scalars = {"CloudGain": sky["cloud_gain"], "Coverage": sky["coverage"], "Sharpness": sky["sharpness"], "Cirrus": sky["cirrus"],
                "Rays": sky["rays"], "Halo": 0.25, "DiscPower": 1200.0, "DiscGain": 6.0, "Stars": 0.0}
-    make_instance("Jour_Ciel", sky_material("M_Cour_CielJour", SKY_CODE, scalars, vectors, sun_direction(day["sun_rotation_deg"])))
+    make_instance("Jour_Ciel", sky_material("M_Cour_CielJour", SKY_CODE, scalars, vectors, sun_direction(sun)))
 
 
 def srgb(hex_color):
@@ -798,8 +837,10 @@ def build_grade(place, profile):
     scene = expr(mat, unreal.MaterialExpressionSceneTexture, -700, 0)
     scene.set_editor_property("scene_texture_id", unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0)
     stops = profile.get("s_stops") or [[0.0, profile["shadow"]], [profile.get("mid_at", 0.5), profile["mid"]], [1.0, profile["highlight"]]]
+    if place == "Jour":
+        stops = [[stops[0][0], "#0A161F"]] + stops[1:]   # le bleu du profil commun voile les ombres de cette cour claire
     e = custom(mat, name + "_couleur", grade_code(stops), [("Scene", scene, "Color")], F3, -300, 0)
-    mel.connect_material_property(e, "", MP.MP_EMISSIVE_COLOR)
+    result(e, MP.MP_EMISSIVE_COLOR)
     make_instance(place + "_Etalonnage", finish(mat))
 
 
@@ -821,7 +862,7 @@ def build_materials(arena, waves, grade, render):
     import_textures()
 
     stone_maps = {"A": "PierreA", "Nm": "PierreN", "R": "PierreR", "Mac": "Bruit"}
-    stone = surface("M_Cour_Pierre", BODY_STONE, {"Tile": 6.0, "Relief": 0.7, "Base": 0.0, "Moss": 0.12, "Dust": 0.15, "Weather": 1.0},
+    stone = surface("M_Cour_Pierre", BODY_STONE, {"Tile": 6.0, "Relief": 0.7, "Base": 0.0, "Moss": 0.12, "Dust": 0.15, "Weather": 1.0, "Plain": 0.0},
                     {"Tint": (0.55, 0.54, 0.55)}, stone_maps)
     st, wet = arena["floor_stone"], arena["floor_wet_mask"]
     floor = surface("M_Cour_Sol", BODY_FLOOR,
@@ -846,7 +887,7 @@ def build_materials(arena, waves, grade, render):
     day, obs = arena["lighting_jour"], render["observatoire"]
     looks = {
         "Nuit": dict(arena["lighting_peint"], fog=render["nuit"]["fog_color"], far=(0.12, 0.122, 0.13), cap=grade["profiles"]["night"].get("saturation_cap", 1.0)),
-        "Jour": dict(arena["lighting_peint_jour"], fog=day["fog_color"], far=(0.3, 0.32, 0.38), cap=grade["profiles"]["day"].get("saturation_cap", 1.0)),
+        "Jour": dict(arena["lighting_peint_jour"], fog=day["fog_color"], far=(0.20, 0.22, 0.27), cap=grade["profiles"]["day"].get("saturation_cap", 1.0)),
         "Obs": dict(arena["lighting_peint"], fog=obs["fog_color"], far=(0.13, 0.135, 0.15), cap=1.0),
     }
     for place, look in looks.items():
@@ -863,7 +904,8 @@ def build_materials(arena, waves, grade, render):
         make("Sombre", stone, {"Moss": 0.05}, {"Tint": (0.42, 0.41, 0.43) if lit else (0.58, 0.58, 0.66)})
         make("Maconnerie", stone, {"Tile": 5.0}, {"Tint": (0.6, 0.55, 0.51)})
         make("Basalte", stone, {"Tile": 9.0, "Relief": 1.2, "Moss": 0.0}, {"Tint": (0.4, 0.4, 0.45) if lit else (0.56, 0.56, 0.64)})
-        make("PaleMobile", stone, {"Tile": 5.0, "Base": -40.0, "Moss": 0.0, "Dust": 0.0}, {"Tint": pale})
+        make("Fut", stone, {"Plain": 1.0}, {"Tint": (0.6, 0.55, 0.51) if place == "Obs" else pale})
+        make("PaleMobile", stone, {"Plain": 1.0, "Tile": 5.0, "Base": -40.0, "Moss": 0.0, "Dust": 0.0}, {"Tint": pale})
         make("Dalle", stone, {"Tile": 2.4, "Base": -40.0, "Moss": 0.0, "Relief": 0.5, "Weather": 0.0}, {"Tint": slabs["tint"]})
         make("Incrustation", metal, {"Rough": 0.55, "Metal": 0.6, "Wear": 0.35}, {"Tint": slabs["inlay_color"]})
         make("Bronze", metal)
@@ -871,7 +913,7 @@ def build_materials(arena, waves, grade, render):
         make("Fer", metal, {"Rough": 0.6, "Metal": 0.6, "Wear": 0.45}, {"Tint": (0.09, 0.09, 0.1), "Patina": (0.17, 0.12, 0.09)})
         make("Cire", metal, {"Rough": 0.55, "Metal": 0.0, "Wear": 0.1, "GlowGain": 0.25 if lit else 0.08}, {"Tint": (0.75, 0.70, 0.6), "Patina": (0.6, 0.54, 0.44)})
         make("Drap", cloth)
-        make("Lointain", far, {"MistGain": 0.18 if lit else 0.35}, {"Tint": look["far"], "Mist": look["fog"]})
+        make("Lointain", far, {"MistGain": 0.18 if lit else 0.6}, {"Tint": look["far"], "Mist": look["fog"]})
         make("Braise", furnace)
         make("Fenetre", window, {"Gain": 2.2 if lit else 0.35})
         make("Lune", moon, {"Gain": 1.4 if lit else 0.12})
@@ -881,7 +923,8 @@ def build_materials(arena, waves, grade, render):
              {"Low": "#1A2130", "High": "#4A5675"} if place == "Nuit" else ({"Low": "#8F9CCB", "High": "#E4E2EC"} if place == "Jour" else {"Low": "#1C222E", "High": "#4E586C"}),
              keep_sat=False)
         build_grade(place, grade["profiles"]["day" if place == "Jour" else "night"])
-    build_skies(day)
+    build_skies(day, sun_direction(arena["lighting_peint"]["moon_rotation_deg"]), sun_direction(obs["moon_rotation_deg"]),
+                render["jour"]["sun_rotation_deg"])
 
 
 # --------------------------------------------------------------------------------------------------------------------

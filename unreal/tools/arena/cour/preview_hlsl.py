@@ -38,7 +38,7 @@ os.makedirs(TMP, exist_ok=True)
 layout = json.load(open(os.path.join(REPO, "assets/data/arena_layout.json"), encoding="utf-8"))
 render = json.load(open(os.path.join(REPO, "unreal/BestSlayer/Data/arena_render_cour.json"), encoding="utf-8"))
 grade = json.load(open(os.path.join(REPO, "assets/data/arena_grade.json"), encoding="utf-8"))
-look = {**layout["lighting_peint"], **(({**layout["lighting_jour"], **layout["lighting_peint_jour"]}) if DAY else render["observatoire"] if PLACE == "obs" else render["nuit"])}
+look = {**layout["lighting_peint"], **(({**layout["lighting_jour"], **layout["lighting_peint_jour"], **render["jour"]}) if DAY else render["observatoire"] if PLACE == "obs" else render["nuit"])}
 linear = built.script["rgb"]
 
 
@@ -277,7 +277,7 @@ for _ in range(reader.i()):
         me.color_attributes.new("alpha", "FLOAT_COLOR", "POINT")
         me.materials.append(mats[name])
         ob = bpy.data.objects.new(block + "_" + name, me)
-        ob.visible_shadow = bool(shadow)
+        ob.visible_shadow = bool(shadow) and name != "Drap"
         ob["alpha"] = float(col[0, 3])
         scene.collection.objects.link(ob)
         if name == "Drap":   # motif tissé : la quatrième voie voyage dans le bleu de la normale locale, inutile ici
@@ -313,13 +313,15 @@ def godot_to_blender(x, y, z):
 sun = built.script["sun_direction"](look["moon_rotation_deg"] if not DAY else look["sun_rotation_deg"])
 lamp("SUN", linear(look["moon_color"]), look["moon_energy"] * render["star_lux_per_energy"], math.radians(look.get("moon_soft_deg", .9)),
      direction=[-c for c in godot_to_blender(*sun)])
+lamp("SUN", linear((1, .93, .84) if DAY else (.80, .83, .90)), render["day_fill_lux" if DAY else "night_fill_lux"], .01, direction=godot_to_blender(sun[0], -math.hypot(sun[0], sun[2]) * math.tan(math.radians(render["fill_elevation_deg"])), sun[2]), shadow=False, specular=0)
 rim = lamp("SUN", linear(look["rim_color"]), look["rim_energy"] * render["rim_lux_per_energy"], .01, direction=(1, 0, 0), shadow=False, specular=0)
 lamp("POINT", linear(look["hero_light_color"]), math.pi * look["hero_light_energy"] * render["hero_cd_per_energy"], .1,
      at=godot_to_blender(*look["hero_light_offset"]), shadow=False, specular=.2)
 CD = {0: ((1, .62, .32), look["candle_energy"] * render["candle_cd_per_energy"]), 1: (linear(look["brazier_color"]), look["brazier_energy"] * render["brazier_cd_per_energy"]),
-      2: (linear(look["focal_color"]), look["focal_energy"] * render["focal_cd_per_energy"]), 3: ((1, .32, .08), render["door_spill_cd"])}
+      2: (linear(look["focal_color"]), look["focal_energy"] * render["focal_cd_per_energy"]), 3: ((1, .32, .08), render["door_spill_cd"]),
+      4: (linear((.72, .79, .92)), 0 if DAY else render["gallery_cd"])}
 for kind, p in lights:
-    lamp("POINT", CD[kind][0], math.pi * CD[kind][1], 1.2 if kind == 2 else .14, at=p * UE2B, shadow=False, specular=.5)
+    lamp("POINT", CD[kind][0], math.pi * CD[kind][1], {2: 1.2, 4: .6}.get(kind, .14), at=p * UE2B, shadow=kind == 1, specular=0 if kind == 4 else .5)
 
 
 def sky(directions):
@@ -413,7 +415,7 @@ def fog(eye, points):
     for k in range(24):
         h = eye[2] + path[:, 2] * (k + .5) / 24
         total += (d1 * np.exp2(-render["fog_height_falloff"] * .1 * h) + d2 * np.exp2(-.2 * np.maximum(h - off, 0))) / 24
-    return np.maximum(np.exp(-total * length), .15)
+    return np.maximum(np.exp(-total * np.maximum(length - look.get("fog_start_m", 0), 0)), .15)
 
 
 def draw_sprites(rgb, depth, eye, basis, focal):

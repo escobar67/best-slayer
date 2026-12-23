@@ -135,6 +135,7 @@ const TCHAR* FBSCourDecor::MaterialName(EBSCourMat Mat)
 	case EBSCourMat::Brume: return TEXT("Brume");
 	case EBSCourMat::Ciel: return TEXT("Ciel");
 	case EBSCourMat::Lune: return TEXT("Lune");
+	case EBSCourMat::Fut: return TEXT("Fut");
 	default: return TEXT("Pale");
 	}
 }
@@ -154,6 +155,7 @@ bool FBSCourDecor::CastsShadow(EBSCourMat Mat)
 	switch (Mat)
 	{
 	case EBSCourMat::Sol:
+	case EBSCourMat::Drap:   // les étoffes bougent (WPO) : dans l'ombre, elles invalideraient chaque image la carte d'ombre de toute la galerie
 	case EBSCourMat::Lointain:
 	case EBSCourMat::Fenetre:
 	case EBSCourMat::Braise:
@@ -195,6 +197,23 @@ void FBSCourDecor::Build(const FBSCourLayout& Layout, FBSCourDecor& Out)
 		{
 			S.Weld();
 		}
+	}
+}
+
+void FBSCourDecor::BuildRelief(const FBSCourLayout& Layout, FBSCourDecor& Out)
+{
+	Out.Blocks.Reset();
+	Out.Lights.Reset();
+	if (Layout.IsObservatory())
+	{
+		return;
+	}
+	Out.Blocks.AddDefaulted();
+	Out.Blocks[0].Name = TEXT("Relief");
+	FillRelief(Layout, Out.Blocks[0]);
+	for (FBSCourSection& S : Out.Blocks[0].Sections)
+	{
+		S.Weld();
 	}
 }
 

@@ -128,8 +128,9 @@ namespace BSCourObservatoryImpl
 			{
 				const double H = 8.0 + ((i * 5) % 11);
 				const FCourFrame F = FCourFrame().Moved(Side * (23.0 + i * 5.2), -9.0, -57.0 - (i % 3) * 4.0);
-				M.Lathe(EMat::Lointain, F, {{2.6, 0.0}, {1.7, 6.0}, {1.5, H + 4.0}, {1.95, H + 4.4}, {1.95, H + 5.2}}, 7, false, 0.4);
-				M.Spire(EMat::Lointain, F.Moved(0, H + 5.2, 0), 1.7, 6.0, 7, 0, 0.35);
+				M.Lathe(EMat::Lointain, F, {{2.6, 0.0}, {1.7, 6.0}, {1.5, H + 4.0}, {1.95, H + 4.4}, {1.95, H + 5.2}}, 14, false, 0.4);
+				Crown(M, F, 1.95, H + 5.2, 0.55, 8);
+				M.Spire(EMat::Lointain, F.Moved(0, H + 5.2, 0), 1.55, 6.0, 12, 0, 0.35);
 				M.Box(EMat::Lointain, F, FVector(2.4, (H + 6.0) * 0.35, 0), FVector(4.4, (H + 6.0) * 0.7, 2.6), 0.4);
 				M.Box(EMat::Fenetre, F, FVector(0.3, H + 2.0, 1.55), FVector(0.3, 0.9, 0.12), CourHash(i + Side));
 			}

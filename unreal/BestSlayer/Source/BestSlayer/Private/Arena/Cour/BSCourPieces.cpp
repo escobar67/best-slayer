@@ -12,11 +12,12 @@ namespace BSCourPieces
 	{
 		const FCourFrame C = F.Moved(Foot.X, Foot.Y, Foot.Z);
 		const double W = Width;
+		const EMat Round = Mat == EMat::Basalte ? Mat : EMat::Fut;   // fûts sans joints verticaux : les assises sont modelées
 		const double Tone = 0.4 + 0.25 * CourHash(C.O.X * 1.3 + C.O.Z * 0.7);
 		M.Stone(Mat, C, FVector(0, 0.2, 0), FVector(W * 1.38, 0.4, W * 1.38), 0.05, Tone * 0.85);
 		M.Stone(Mat, C, FVector(0, 0.5, 0), FVector(W * 1.2, 0.2, W * 1.2), 0.03, Tone);
 		// tore, gorge, tore : la base attique prend la lumière rasante des braseros
-		M.Lathe(Mat, C, {{W * 0.62, 0.6}, {W * 0.67, 0.66}, {W * 0.62, 0.73}, {W * 0.53, 0.78}, {W * 0.56, 0.85}, {W * 0.46, 0.92}}, bFar ? 10 : 16, true, Tone);
+		M.Lathe(Round, C, {{W * 0.62, 0.6}, {W * 0.67, 0.66}, {W * 0.62, 0.73}, {W * 0.53, 0.78}, {W * 0.56, 0.85}, {W * 0.46, 0.92}}, bFar ? 10 : 16, true, Tone);
 		const double Neck = bBroken ? Height : Height - 0.95;
 		// noyau à huit pans, assises de hauteurs inégales
 		double Y = 0.9;
@@ -26,7 +27,7 @@ namespace BSCourPieces
 			const double H = std::min(Neck - Y, 0.75 + 0.5 * CourHash(Course * 2.3 + C.O.X + C.O.Z * 0.3));
 			const double R = W * (0.43 + 0.012 * CourHash(Course * 5.1 + C.O.Z));
 			const double Sh = Tone + 0.18 * (CourHash(Course * 1.9 + C.O.X) - 0.5);
-			M.Lathe(Mat, C, {{R - 0.018, Y}, {R, Y + 0.02}, {R, Y + H - 0.02}, {R - 0.018, Y + H}}, 8, false, Sh, 0.0, 0.5);
+			M.Lathe(Round, C, {{R - 0.018, Y}, {R, Y + 0.02}, {R, Y + H - 0.02}, {R - 0.018, Y + H}}, 8, false, Sh, 0.0, 0.5);
 			Y += H;
 			++Course;
 		}
@@ -34,10 +35,14 @@ namespace BSCourPieces
 		{
 			const double A = CourTau * k / 8.0;
 			const bool bMain = k % 2 == 0;
+			if (bFar && !bMain)
+			{
+				continue;   // à dix mètres, seules les quatre grosses colonnettes se lisent
+			}
 			const double R = W * (bMain ? 0.45 : 0.42), S = W * (bMain ? 0.105 : 0.06);
 			const double Top = bBroken ? Neck - 0.5 * CourHash(k * 1.3 + C.O.X) : Neck;
 			const FCourFrame Shaft = C.Moved(std::cos(A) * R, 0, std::sin(A) * R);
-			M.Lathe(Mat, Shaft, {{S * 1.5, 0.9}, {S * 1.5, 0.98}, {S, 1.05}, {S, Height * 0.52}, {S * 1.35, Height * 0.52 + 0.04},
+			M.Lathe(Round, Shaft, {{S * 1.5, 0.9}, {S * 1.5, 0.98}, {S, 1.05}, {S, Height * 0.52}, {S * 1.35, Height * 0.52 + 0.04},
 				{S * 1.35, Height * 0.52 + 0.12}, {S, Height * 0.52 + 0.16}, {S * 0.94, Top}}, bMain && !bFar ? 8 : 5, true, Tone + 0.08);
 		}
 		if (bBroken)
@@ -47,7 +52,7 @@ namespace BSCourPieces
 			return;
 		}
 		// chapiteau : corbeille évasée, rang de feuilles, tailloir
-		M.Lathe(Mat, C, {{W * 0.5, Neck - 0.06}, {W * 0.55, Neck}, {W * 0.5, Neck + 0.05}, {W * 0.52, Neck + 0.22}, {W * 0.72, Neck + 0.5}}, bFar ? 10 : 16, true, Tone);
+		M.Lathe(Round, C, {{W * 0.5, Neck - 0.06}, {W * 0.55, Neck}, {W * 0.5, Neck + 0.05}, {W * 0.52, Neck + 0.22}, {W * 0.72, Neck + 0.5}}, bFar ? 10 : 16, true, Tone);
 		for (int32 k = 0; k < (bFar ? 0 : 8); ++k)
 		{
 			const double A = CourTau * (k + 0.5) / 8.0;
@@ -184,19 +189,19 @@ namespace BSCourPieces
 			const double A = CourTau * k / 8.0;
 			M.Sweep(EMat::Fer, {C.At(std::cos(A) * 0.52, 1.8, std::sin(A) * 0.52), C.At(std::cos(A) * 0.68, 1.98, std::sin(A) * 0.68), C.At(std::cos(A) * 0.6, 2.16, std::sin(A) * 0.6)}, 0.022, 5);
 		}
-		// lit de braises bosselé, une seule grande flamme faite de quatre langues
+		// lit de braises bosselé, une seule grande flamme faite de quatre langues ; la matière part du PIED de la flamme
 		Fire.Lathe(EMat::Braise, C, {{0.5, 1.84}, {0.38, 1.94}, {0.18, 1.99}, {0.0, 2.02}}, 12, false, 0.5, 0.18);
 		const double Phase = CourHash(C.O.X * 0.7 + C.O.Z * 1.9);
 		for (int32 k = 0; k < 4; ++k)
 		{
-			const double A = CourTau * k / 4.0 + Phase * 5.0, R = k == 0 ? 0.0 : 0.2;
-			Fire.Sprite(EMat::Flamme, C.At(std::cos(A) * R, k == 0 ? 2.62 : 2.4, std::sin(A) * R), std::fmod(Phase + k * 0.27, 1.0), (k == 0 ? 1.0 : 0.66) / 4.0);
+			const double A = CourTau * k / 4.0 + Phase * 5.0, R = k == 0 ? 0.0 : 0.12;
+			Fire.Sprite(EMat::Flamme, C.At(std::cos(A) * R, k == 0 ? 2.02 : 1.97, std::sin(A) * R), std::fmod(Phase + k * 0.27, 1.0), (k == 0 ? 1.0 : 0.66) / 4.0);
 		}
 		for (int32 k = 0; k < 9; ++k)
 		{
 			Fire.Sprite(EMat::Escarbille, C.At(0.3 * (CourHash(k * 1.7) - 0.5), 2.2, 0.3 * (CourHash(k * 2.9) - 0.5)), CourHash(k * 5.3 + Phase), 0.05 / 4.0);
 		}
-		M.Light(EBSCourLight::Brazier, C.At(0, 2.7, 0), Lights);
+		M.Light(EBSCourLight::Brazier, C.At(0, 2.4, 0), Lights);
 	}
 
 	void Astronomer(FCourBuilder& M, const FCourFrame& F, const FVector& Foot)
@@ -416,19 +421,46 @@ namespace BSCourPieces
 		// +Z local vers le centre de la cour
 		const FCourFrame F = FCourFrame().Moved(P.X, Ground, P.Y).Turned(std::atan2(-P.X, -P.Y));
 		const double W = Size.X, H = Size.Y, D = Size.Z;
-		M.Stone(EMat::Dalle, F, FVector(0, H * 0.5 - 0.01, 0), FVector(W, H, D), 0.02);
+		auto World = [&F](double X, double Z) { const FVector Q = F.At(X, 0, Z); return FVector2D(Q.X, Q.Z); };
+		// contour aux angles ébréchés, chacun à sa façon ; la pierre s'use, la dalle appartient au sol
+		auto Outline = [&](double Grow, double Key)
+		{
+			TArray<FVector2D> Pts;
+			const double Sx[4] = {-1, 1, 1, -1}, Sz[4] = {-1, -1, 1, 1};
+			for (int32 k = 0; k < 4; ++k)
+			{
+				const double Cx = 0.04 + 0.14 * CourHash(k * 2.3 + P.X + Key), Cz = 0.03 + 0.11 * CourHash(k * 3.9 + P.Y + Key);
+				const double X = Sx[k] * (W * 0.5 + Grow), Z = Sz[k] * (D * 0.5 + Grow);
+				const FVector2D Along = World(X, Z - Sz[k] * Cz), Across = World(X - Sx[k] * Cx, Z);
+				Pts.Add(k % 2 == 0 ? Along : Across);
+				Pts.Add(k % 2 == 0 ? Across : Along);
+			}
+			return Pts;
+		};
+		// bordure scellée dans le dallage, joint creux, puis la dalle chanfreinée
+		M.Prism(EMat::Milieu, Outline(0.14, 1.0), Ground - 0.05, Ground + H * 0.45, 0.02, 0.75);
+		M.Prism(EMat::Sombre, Outline(0.025, 0.0), Ground - 0.02, Ground + H * 0.45 + 0.004, 0.0, 0.05);
+		M.Prism(EMat::Dalle, Outline(0.0, 0.0), Ground - 0.02, Ground + H - 0.01, 0.04, 0.5);
 		const double Top = H - 0.004;
-		M.Box(EMat::Incrustation, F, FVector(0, Top, 0), FVector(W * 0.72, 0.012, 0.07));
+		M.Box(EMat::Incrustation, F, FVector(0, Top, -D * 0.12), FVector(W * 0.72, 0.012, 0.07));
 		for (const double S : {-1.0, 1.0})
 		{
-			M.Box(EMat::Incrustation, F.Moved(S * W * 0.42, Top, 0).Turned(CourPi * 0.25), FVector(0, 0, 0), FVector(0.22, 0.012, 0.22));
-			// chevrons gravés vers la cour : le sens d'entrée se lit sans texte
+			M.Box(EMat::Incrustation, F.Moved(S * W * 0.41, Top, -D * 0.12).Turned(CourPi * 0.25), FVector(0, 0, 0), FVector(0.2, 0.012, 0.2));
+			// deux grands chevrons gravés vers la cour : le sens d'entrée se lit de loin, sans texte
 			for (const double K : {-1.0, 1.0})
 			{
-				M.Box(EMat::Incrustation, F.Moved(S * W * 0.2 + K * 0.1, Top, D * 0.24).Turned(K * 0.7), FVector(0, 0, 0), FVector(0.26, 0.012, 0.04));
+				M.Box(EMat::Incrustation, F.Moved(S * W * 0.2 + K * 0.2, Top, D * 0.2).Turned(K * 0.7), FVector(0, 0, 0), FVector(0.55, 0.012, 0.075));
 			}
 		}
-		M.Box(EMat::Incrustation, F, FVector(0, Top, -D * 0.38), FVector(W * 0.9, 0.012, 0.04));
+		M.Box(EMat::Incrustation, F, FVector(0, Top, -D * 0.38), FVector(W * 0.84, 0.012, 0.04));
+	}
+
+	void Crown(FCourBuilder& M, const FCourFrame& F, double Radius, double Y, double Size, int32 Count)
+	{
+		for (int32 k = 0; k < Count; ++k)
+		{
+			M.Box(EMat::Lointain, F.Turned(CourTau * k / Count).Moved(Radius - Size * 0.35, Y + Size * 0.5, 0), FVector(0, 0, 0), FVector(Size * 0.7, Size, Size * 0.9), 0.5);
+		}
 	}
 
 	void Island(FCourBuilder& M, const FVector& At, double R, int32 Index, bool bLitWindows)
@@ -450,11 +482,11 @@ namespace BSCourPieces
 		}
 		Rock.push_back({R * 0.86, 0.14});
 		Rock.push_back({0.0, 0.3});
-		M.Lathe(Far, F, Rock, 20, true, 0.35, 0.07, Index * 0.3);
+		M.Lathe(Far, F, Rock, 48, true, 0.35, 0.15, Index * 0.3);
 		for (int32 k = 0; k < 4; ++k)   // stalactites de roche
 		{
 			const double A = CourTau * (k + CourHash(Index * 2.0 + k)) / 4.0, D = R * 0.5;
-			M.Lathe(Far, F.Moved(std::cos(A) * D, 0, std::sin(A) * D), {{0.1, -R * (1.0 + 0.5 * CourHash(k * 3.0 + Index))}, {R * 0.13, -R * 0.6}, {R * 0.2, -R * 0.2}}, 11, false, 0.3, 0.25);
+			M.Lathe(Far, F.Moved(std::cos(A) * D, 0, std::sin(A) * D), {{0.1, -R * (1.0 + 0.5 * CourHash(k * 3.0 + Index))}, {R * 0.13, -R * 0.6}, {R * 0.2, -R * 0.2}}, 14, true, 0.3, 0.2);
 		}
 		const int32 Towers = 2 + Index % 3;
 		for (int32 k = 0; k < Towers; ++k)
@@ -462,13 +494,15 @@ namespace BSCourPieces
 			const double Ox = (k - (Towers - 1) * 0.5) * R * 0.42, Oz = (k % 2) * R * 0.3 - R * 0.1;
 			const double Th = R * (1.0 + 0.45 * ((Index + k) % 3)), W = R * (0.14 + 0.05 * CourHash(k * 2.2 + Index));
 			const FCourFrame T = F.Moved(Ox, 0, Oz);
-			M.Lathe(Far, T, {{W * 1.35, 0.0}, {W * 1.1, Th * 0.12}, {W, Th * 0.2}, {W * 0.96, Th * 0.86}, {W * 1.22, Th * 0.9}, {W * 1.22, Th * 0.98}, {W * 0.9, Th}}, 12, false, 0.45);
+			M.Lathe(Far, T, {{W * 1.35, 0.0}, {W * 1.1, Th * 0.12}, {W, Th * 0.2}, {W * 0.96, Th * 0.86}, {W * 1.22, Th * 0.9}, {W * 1.22, Th * 0.98}, {W * 0.9, Th}}, 16, false, 0.45);
+			M.Lathe(Far, T, {{W * 1.0, Th * 0.52}, {W * 1.12, Th * 0.535}, {W * 1.12, Th * 0.555}, {W * 1.0, Th * 0.57}}, 16, false, 0.6);
+			Crown(M, T, W * 1.18, Th * 0.98, W * 0.34, 9);
 			M.Spire(Far, T.Moved(0, Th, 0), W * 1.05, R * (0.75 + 0.3 * CourHash(k + Index * 1.1)), 12, 0, 0.35);
 			for (int32 w = 0; w < 3; ++w)
 			{
 				const double A = CourTau * (w + CourHash(Index + k * 1.7)) / 3.0, Y = Th * (0.45 + 0.14 * w);
 				const FCourFrame Win = T.Turned(-A).Moved(W * 0.955, Y, 0);
-				M.Box(bLitWindows && CourHash(w * 3.3 + k + Index * 0.7) > 0.35 ? EMat::Fenetre : Far, Win, FVector(0, 0, 0), FVector(0.1, R * 0.07, R * 0.022));
+				M.Box(bLitWindows && CourHash(w * 3.3 + k + Index * 0.7) > 0.35 ? EMat::Fenetre : EMat::Sombre, Win, FVector(0, 0, 0), FVector(0.1, R * 0.07, R * 0.022));
 			}
 		}
 		for (int32 k = 0; k < 5; ++k)   // courtine crénelée

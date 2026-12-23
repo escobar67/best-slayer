@@ -224,6 +224,9 @@ namespace BSCourLayoutImpl
 		if (L.bDay)
 		{
 			CourColor(Grade, Id + TEXT("fog_color"), TEXT("#86A9CC"), L.FogColor);
+			L.StarRotationDeg = CourVec3(Render, TEXT("jour.sun_rotation_deg"), L.StarRotationDeg);
+			L.FogStartM = Render.NumberOr(TEXT("jour.fog_start_m"), L.FogStartM);
+			L.VolFogScale = Render.NumberOr(TEXT("jour.vol_fog_scale"), L.VolFogScale);
 			L.FogDensity = FMath::Max(R.Opt(TEXT("lighting_jour.fog_density"), 0.0018f), Grade.NumberOr(Id + TEXT("fog_density_min"), 0.f));
 		}
 		else
@@ -670,6 +673,10 @@ FBSCourCalibration FBSCourCalibration::Parse(const FBSFlatJson& Json)
 	C.SkyLightPerEnergy = Json.NumberOr(TEXT("sky_light_per_energy"), C.SkyLightPerEnergy);
 	C.DaySkyGain = Json.NumberOr(TEXT("day_sky_gain"), C.DaySkyGain);
 	C.NightSkyGain = Json.NumberOr(TEXT("night_sky_gain"), C.NightSkyGain);
+	C.NightFillLux = Json.NumberOr(TEXT("night_fill_lux"), C.NightFillLux);
+	C.DayFillLux = Json.NumberOr(TEXT("day_fill_lux"), C.DayFillLux);
+	C.FillElevationDeg = Json.NumberOr(TEXT("fill_elevation_deg"), C.FillElevationDeg);
+	C.GalleryCd = Json.NumberOr(TEXT("gallery_cd"), C.GalleryCd);
 	C.FogDensityScale = Json.NumberOr(TEXT("fog_density_scale"), C.FogDensityScale);
 	C.FogHeightFalloff = Json.NumberOr(TEXT("fog_height_falloff"), C.FogHeightFalloff);
 	C.VolumetricExtinctionScale = Json.NumberOr(TEXT("volumetric_extinction_scale"), C.VolumetricExtinctionScale);

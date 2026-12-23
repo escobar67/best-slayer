@@ -24,6 +24,7 @@ namespace BSCourCourtImpl
 	constexpr double Upper = 11.0;          // sol de la galerie haute
 	constexpr double DoorHalf = 3.4;        // demi-ouverture du mur du fond devant la porte de forge (3,25 m + jeu)
 	constexpr double DoorTop = 12.0;
+	constexpr double PortalBack = GalleryIn + 1.95;   // la voûte du portail monte derrière la corniche, sous un caisson
 	constexpr double PortalHalf = 4.5;      // le portail élargit sa travée : la porte de 11 m se voit depuis la cour
 
 	// --- Relief -----------------------------------------------------------------------------------------------------------
@@ -32,7 +33,11 @@ namespace BSCourCourtImpl
 	{
 		const double Half = L.Rules.HalfSize + 1.0, Step = L.Rules.GridStep;
 		const int32 N = static_cast<int32>(std::ceil(Half * 2.0 / Step));
-		auto H = [&](double X, double Z) { return L.GroundHeight(FVector2D(X, Z)); };
+		// bord des bassins ondulé de ±15 cm, à l'œil seulement : la pente douce garde l'écart avec la collision sous 5 cm
+		auto H = [&](double X, double Z)
+		{
+			return L.GroundHeight(FVector2D(X + 0.15 * std::sin(Z * 1.9 + X * 0.6), Z + 0.15 * std::sin(X * 2.3 + 1.7)));
+		};
 		auto P = [&](int32 i, int32 j) { const double X = -Half + i * Step, Z = -Half + j * Step; return FVector(X, H(X, Z), Z); };
 		auto Nm = [&](const FVector& Q)
 		{
@@ -60,6 +65,28 @@ namespace BSCourCourtImpl
 		Flat(Half, -Half, Outer, Half);
 		Flat(-Outer, Half, Outer, Outer);
 		Flat(-Outer, -WallLine - 2.3, Outer, -Half);   // au nord, le rebord s'arrête au vide
+	}
+
+	/** Margelle disjointe d'un bassin : dalles de longueurs inégales, déplacées, quelques-unes manquent. */
+	void Basin(FCourBuilder& M, const FBSCourFeature& F)
+	{
+		const double Lip = F.Radius + F.Rim, Key = F.Pos.X * 1.7 + F.Pos.Y;
+		double A = CourTau * CourHash(Key);
+		const double End = A + CourTau;
+		for (int32 k = 0; A < End - 0.12; ++k)
+		{
+			const double Arc = std::min((0.65 + 0.75 * CourHash(k * 2.3 + Key)) / Lip, End - A);
+			const double Mid = A + Arc * 0.5, Wide = 0.25 + 0.12 * CourHash(k * 5.9 + Key);
+			A += Arc;
+			if (CourHash(k * 3.7 + Key) < 0.2)
+			{
+				continue;
+			}
+			const double R = Lip - 0.12 + 0.16 * std::sin(Mid * 3.0 + Key) + 0.1 * (CourHash(k * 7.3 + Key) - 0.5);
+			const FCourFrame S = FCourFrame().Moved(F.Pos.X + std::cos(Mid) * R, 0, F.Pos.Y + std::sin(Mid) * R)
+				.Turned(-Mid - CourPi * 0.5 + 0.16 * (CourHash(k * 1.1 + Key) - 0.5)).Pitched(0.05);
+			M.Stone(EMat::Milieu, S, FVector(0, -0.02, 0), FVector(Arc * Lip * 0.95, 0.1, Wide), 0.025, 0.35 + 0.35 * CourHash(k * 9.1 + Key));
+		}
 	}
 
 	void Dais(FCourBuilder& M, const FBSCourFeature& F)
@@ -340,7 +367,7 @@ namespace BSCourCourtImpl
 		for (size_t i = 0; i < Lines.size(); ++i)
 		{
 			M.Open = 0.92;
-			Column(M, G, FVector(Lines[i], GalleryFloor, ZFront), ColumnH, 1.3);
+			Column(M, G, FVector(Lines[i], GalleryFloor, ZFront), ColumnH, 1.3, EMat::Pale, false, bSouth);   // le sud est dans le dos de la caméra
 			M.Open = 0.42;
 			Column(M, G, FVector(Lines[i], GalleryFloor, ZBack), ColumnH, 1.0, EMat::Pale, false, true);
 			M.Open = 1.0;
@@ -407,7 +434,14 @@ namespace BSCourCourtImpl
 				{
 					const double T0 = CourPi * k / Seg, T1 = CourPi * (k + 1) / Seg;
 					auto Q = [&](double T, double Z) { return G.At(X + std::cos(T) * W * 0.5, 9.3 + std::sin(T) * 3.1, Z); };
-					M.Quad(EMat::Sombre, Q(T0, ZFront + 0.6), Q(T1, ZFront + 0.6), Q(T1, GalleryOut), Q(T0, GalleryOut), G.At(X, 9.3, 35.0) - Q((T0 + T1) * 0.5, 35.0), 0.5);
+					M.Quad(EMat::Sombre, Q(T0, PortalBack), Q(T1, PortalBack), Q(T1, GalleryOut), Q(T0, GalleryOut), G.At(X, 9.3, 35.0) - Q((T0 + T1) * 0.5, 35.0), 0.5);
+				}
+				// caisson au-dessus du plancher, que la voûte traverse : rien ne se croise, vu d'en haut ou d'en bas
+				M.Stone(EMat::Sombre, G, FVector(X, 12.52, (PortalBack + GalleryOut) * 0.5), FVector(W + 0.5, 0.16, GalleryOut - PortalBack + 0.4), 0.04, 0.45);
+				M.Box(EMat::Sombre, G, FVector(X, 11.95, PortalBack - 0.08), FVector(W + 0.3, 1.1, 0.16), 0.4);
+				for (const double S : {-1.0, 1.0})
+				{
+					M.Box(EMat::Sombre, G, FVector(X + S * (W * 0.5 + 0.07), 11.95, (PortalBack + GalleryOut) * 0.5), FVector(0.16, 1.1, GalleryOut - PortalBack), 0.4);
 				}
 				for (const double S : {-1.0, 1.0})
 				{
@@ -431,6 +465,7 @@ namespace BSCourCourtImpl
 				M.Open = 0.5;
 				if (i % 2 == 0)
 				{
+					M.Light(EBSCourLight::Gallery, G.At(X, GalleryFloor + 4.4, (GalleryIn + GalleryOut) * 0.5 + 0.4), Lights);
 					Candelabra(M, Fire, G, FVector(X, GalleryFloor, GalleryOut - 2.2), i % 4 == 0, Lights);
 				}
 				else if (i > 1 || bSouth)
@@ -471,7 +506,20 @@ namespace BSCourCourtImpl
 			M.Box(EMat::Pale, G, FVector(-(Length + 3.6) * 0.5 + (k + 0.5) * 0.62, Upper - 0.1, GalleryIn - 0.36), FVector(0.28, 0.2, 0.26), 0.6);
 		}
 		// plancher de la galerie haute, derrière la corniche
-		M.Box(EMat::Sombre, G, FVector(0, Upper + 0.42, (GalleryIn + GalleryOut) * 0.5 + 1.2), FVector(Length + 4.0, 0.12, GalleryOut - GalleryIn - 1.6), 0.4);
+		auto Planks = [&](double X0, double X1)
+		{
+			M.Box(EMat::Sombre, G, FVector((X0 + X1) * 0.5, Upper + 0.42, (GalleryIn + GalleryOut) * 0.5 + 1.2), FVector(X1 - X0, 0.12, GalleryOut - GalleryIn - 1.6), 0.4);
+		};
+		const double Tip = (Length + 4.0) * 0.5;
+		if (DoorBay >= 0)   // la voûte du portail monte plus haut que le plancher : il s'arrête de part et d'autre
+		{
+			Planks(-Tip, DoorX - PortalHalf);
+			Planks(DoorX + PortalHalf, Tip);
+		}
+		else
+		{
+			Planks(-Tip, Tip);
+		}
 		Balustrade(M, G, FVector(-Half - 1.5, Upper + 0.5, GalleryIn - 0.1), FVector(Half + 1.5, Upper + 0.5, GalleryIn - 0.1), 1.0);
 		// architrave par tronçons : absente au-dessus des arcs tombés
 		for (int32 i = 0; i < N; ++i)
@@ -660,19 +708,26 @@ namespace BSCourCourtImpl
 			F = F.Turned(CourHash(i * 1.7) * 1.2);
 			const double H = 30.0 + ((i * 13) % 18);
 			const EMat Far = EMat::Lointain;
-			M.Lathe(Far, F, {{7.0, 0.0}, {5.4, H * 0.3}, {4.8, H * 0.86}, {6.0, H * 0.9}, {6.0, H}, {4.6, H + 0.5}}, 8, false, 0.45);
-			M.Spire(Far, F.Moved(0, H + 0.5, 0), 5.2, 17.0 + 6.0 * CourHash(i * 2.2), 8, 0, 0.35);
+			M.Lathe(Far, F, {{7.0, 0.0}, {5.4, H * 0.3}, {4.8, H * 0.86}, {6.0, H * 0.9}, {6.0, H}, {4.6, H + 0.5}}, 16, false, 0.45);
+			for (const double Y : {0.34, 0.6})   // bandeaux
+			{
+				const double Rr = CourMix(5.4, 4.8, (Y - 0.3) / 0.56);
+				M.Lathe(Far, F, {{Rr - 0.1, H * Y - 0.5}, {Rr + 0.45, H * Y - 0.3}, {Rr + 0.45, H * Y + 0.3}, {Rr - 0.1, H * Y + 0.5}}, 16, false, 0.6);
+			}
+			Crown(M, F, 6.0, H, 1.3, 12);
+			M.Spire(Far, F.Moved(0, H + 0.5, 0), 5.2, 17.0 + 6.0 * CourHash(i * 2.2), 12, 0, 0.35);
 			for (int32 k = 0; k < 3; ++k)
 			{
 				const double Tx = 9.0 + k * 6.0, Th = H * (0.62 - 0.12 * k + 0.1 * CourHash(i + k * 2.0));
 				M.Box(Far, F, FVector(Tx - 2.0, Th * 0.4, 1.5), FVector(7.0, Th * 0.8, 4.0), 0.4);
-				M.Lathe(Far, F.Moved(Tx, 0, 1.0), {{2.6, 0.0}, {2.2, Th * 0.9}, {2.8, Th * 0.94}, {2.8, Th}}, 7, false, 0.45);
-				M.Spire(Far, F.Moved(Tx, Th, 1.0), 2.6, 7.5, 7, 0, 0.35);
+				M.Lathe(Far, F.Moved(Tx, 0, 1.0), {{2.6, 0.0}, {2.2, Th * 0.9}, {2.8, Th * 0.94}, {2.8, Th}}, 12, false, 0.45);
+				Crown(M, F.Moved(Tx, 0, 1.0), 2.8, Th, 0.8, 8);
+				M.Spire(Far, F.Moved(Tx, Th, 1.0), 2.4, 7.5, 12, 0, 0.35);
 			}
-			for (int32 w = 0; bLit && w < 6; ++w)
+			for (int32 w = 0; w < 6; ++w)
 			{
 				const double Wa = CourTau * CourHash(w * 3.1 + i), Y = H * (0.35 + 0.5 * CourHash(w * 1.3 + i * 2.0));
-				M.Box(EMat::Fenetre, F.Turned(-Wa).Moved(5.0, Y, 0), FVector(0, 0, 0), FVector(0.5, 1.3, 0.45), CourHash(w + i));
+				M.Box(bLit ? EMat::Fenetre : EMat::Sombre, F.Turned(-Wa).Moved(5.0, Y, 0), FVector(0, 0, 0), bLit ? FVector(0.5, 1.3, 0.45) : FVector(0.5, 2.2, 0.7), bLit ? CourHash(w + i) : 0.0);
 			}
 		}
 	}
@@ -721,6 +776,30 @@ namespace BSCourCourtImpl
 	}
 }
 
+void FBSCourDecor::FillRelief(const FBSCourLayout& L, FBSCourBlock& Block)
+{
+	using namespace BSCourCourtImpl;
+	FCourBuilder Relief(Block);
+	Ground(Relief, L);
+	for (const FBSCourFeature& F : L.Features)
+	{
+		switch (F.Kind)
+		{
+		case EBSCourFeature::Pit: Basin(Relief, F); break;
+		case EBSCourFeature::Dais: Dais(Relief, F); break;
+		case EBSCourFeature::Plinth: Plinth(Relief, F); break;
+		case EBSCourFeature::Stump: Stump(Relief, F); break;
+		case EBSCourFeature::Terrace: Terrace(Relief, F, L.Rules.HalfSize); break;
+		default: break;
+		}
+	}
+	Rubble(Relief, L);
+	for (const FVector2D& P : L.SlabPoints())
+	{
+		GateSlab(Relief, P, L.WalkHeight(P), L.SlabSize);
+	}
+}
+
 void FBSCourDecor::BuildCourt(const FBSCourLayout& L, FBSCourDecor& Out)
 {
 	using namespace BSCourCourtImpl;
@@ -736,25 +815,7 @@ void FBSCourDecor::BuildCourt(const FBSCourLayout& L, FBSCourDecor& Out)
 	};
 	FCourBuilder Fire(Add(TEXT("Feux"), false));
 
-	FCourBuilder Relief(Add(TEXT("Relief"), true));
-	Ground(Relief, L);
-	for (const FBSCourFeature& F : L.Features)
-	{
-		switch (F.Kind)
-		{
-		case EBSCourFeature::Dais: Dais(Relief, F); break;
-		case EBSCourFeature::Plinth: Plinth(Relief, F); break;
-		case EBSCourFeature::Stump: Stump(Relief, F); break;
-		case EBSCourFeature::Terrace: Terrace(Relief, F, L.Rules.HalfSize); break;
-		default: break;
-		}
-	}
-	Rubble(Relief, L);
-	for (const FVector2D& P : L.SlabPoints())
-	{
-		GateSlab(Relief, P, L.WalkHeight(P), L.SlabSize);
-	}
-
+	FillRelief(L, Add(TEXT("Relief"), true));
 	const TCHAR* const Sides[3] = {TEXT("Est"), TEXT("Ouest"), TEXT("Sud")};
 	for (int32 i = 0; i < 3; ++i)
 	{

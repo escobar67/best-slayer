@@ -109,6 +109,7 @@ BS_TEST(FBSCourDecorBudgetTest, "BestSlayer.Arena.Cour.DecorBudgetAndLights")
 		{
 			BS_EQ("huit braseros, comme Godot", CountLights(*D, EBSCourLight::Brazier), 8);
 			BS_EQ("dix candélabres éclairés, comme Godot", CountLights(*D, EBSCourLight::Candle), 10);
+			BS_TRUE("lueurs froides réparties dans les galeries", CountLights(*D, EBSCourLight::Gallery) >= 10 && CountLights(*D, EBSCourLight::Gallery) <= 16);
 			BS_EQ("une lueur de forge", CountLights(*D, EBSCourLight::Door), 1);
 		}
 	}
@@ -155,6 +156,32 @@ BS_TEST(FBSCourDecorSameSeedTest, "BestSlayer.Arena.Cour.DecorFollowsSeed")
 	}
 	BS_TRUE("même graine, même décor", bSame);
 	BS_TRUE("autre graine, autre relief", bOther);
+
+	// la nouvelle graine ne refait que « Relief » : il doit être celui de la construction complète, et tout le reste identique
+	const std::unique_ptr<FBSCourDecor> Only = std::make_unique<FBSCourDecor>();
+	FBSCourDecor::BuildRelief(B, *Only);
+	BS_EQ("un seul bloc refait", Only->Blocks.Num(), 1);
+	BS_TRUE("même nom", Only->Blocks[0].Name == R2->Name);
+	bool bWhole = true, bRest = D0->Blocks.Num() == D2->Blocks.Num();
+	for (int32 m = 0; m < static_cast<int32>(EBSCourMat::Count); ++m)
+	{
+		bWhole = bWhole && Only->Blocks[0].Sections[m].Vertices.Num() == R2->Sections[m].Vertices.Num();
+		for (int32 b = 0; bRest && b < D0->Blocks.Num(); ++b)
+		{
+			const FBSCourSection &P0 = D0->Blocks[b].Sections[m], &P2 = D2->Blocks[b].Sections[m];
+			if (D0->Blocks[b].Name == R0->Name)
+			{
+				continue;
+			}
+			bRest = P0.Vertices.Num() == P2.Vertices.Num();
+			for (int32 i = 0; bRest && i < P0.Vertices.Num(); ++i)
+			{
+				bRest = P0.Vertices[i].X == P2.Vertices[i].X && P0.Vertices[i].Y == P2.Vertices[i].Y && P0.Vertices[i].Z == P2.Vertices[i].Z;
+			}
+		}
+	}
+	BS_TRUE("relief seul = relief complet", bWhole);
+	BS_TRUE("rien d'autre ne dépend de la graine", bRest);
 	BS_PASS;
 }
 

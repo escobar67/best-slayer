@@ -278,7 +278,37 @@ namespace BSCourMesh
 			{
 				return R;
 			}
-			return R * (1.0 + Jitter * (CourHash(static_cast<double>(Row) * 7.31 + (k % Sides) * 3.77 + F.O.X + F.O.Z) * 2.0 - 1.0));
+			auto Bump = [&](int32 Lobe) { return CourHash(static_cast<double>(Row) * 7.31 + Lobe * 3.77 + F.O.X + F.O.Z) * 2.0 - 1.0; };
+			if (!bSmooth)
+			{
+				return R * (1.0 + Jitter * Bump(k % Sides));
+			}
+			// roche lissée : bosses larges, une tous les quatre pans, plus un grain
+			const int32 Lobes = std::max(5, Sides / 4);
+			const double At = static_cast<double>(k % Sides) * Lobes / Sides, T = At - std::floor(At), S = T * T * (3.0 - 2.0 * T);
+			const int32 L0 = static_cast<int32>(At);
+			return R * (1.0 + Jitter * (0.85 * CourMix(Bump(L0), Bump((L0 + 1) % Lobes), S) + 0.3 * (CourHash(static_cast<double>(Row) * 2.9 + (k % Sides) * 1.71 + F.O.X) - 0.5)));
+		};
+		auto At = [&](size_t Row, int32 k)
+		{
+			const double A = CourTau * (k + PhaseTurns) / Sides;
+			return F.O + F.Y * Profile[Row].second + (F.X * std::cos(A) + F.Z * std::sin(A)) * Radius(Row, k);
+		};
+		// normale d'un sommet bosselé : tangentes vers ses quatre voisins, tournée comme le profil
+		auto Bumped = [&](size_t Row, int32 k)
+		{
+			const FVector Around = At(Row, k + 1) - At(Row, k + Sides - 1);
+			const FVector Along = At(std::min(Row + 1, Rows - 1), k) - At(Row == 0 ? 0 : Row - 1, k);
+			const double A = CourTau * (k + PhaseTurns) / Sides;
+			const auto Side = Seg[std::min(Row, Rows - 2)];
+			const FVector Out = (F.X * std::cos(A) + F.Z * std::sin(A)) * Side.first + F.Y * Side.second;
+			FVector N = CourCross(Around, Along);
+			if (N.SizeSquared() < 1.0e-12)
+			{
+				return Out;   // pointe : les voisins se confondent
+			}
+			N = N.GetSafeNormal();
+			return FVector::DotProduct(N, Out) < 0.0 ? N * -1.0 : N;
 		};
 		for (size_t i = 0; i + 1 < Rows; ++i)
 		{
@@ -289,6 +319,12 @@ namespace BSCourMesh
 				const FVector D0 = F.X * std::cos(A0) + F.Z * std::sin(A0), D1 = F.X * std::cos(A1) + F.Z * std::sin(A1);
 				const FVector B0 = F.O + F.Y * Profile[i].second, B1 = F.O + F.Y * Profile[i + 1].second;
 				const FVector P[4] = {B0 + D0 * Radius(i, k), B0 + D1 * Radius(i, k + 1), B1 + D1 * Radius(i + 1, k + 1), B1 + D0 * Radius(i + 1, k)};
+				if (Jitter > 0.0 && bSmooth)
+				{
+					const FVector N[4] = {Bumped(i, k), Bumped(i, k + 1), Bumped(i + 1, k + 1), Bumped(i + 1, k)};
+					QuadN(Mat, P, N, Shade);
+					continue;
+				}
 				if (Jitter > 0.0 || Sides < 6)
 				{
 					const FVector Out = (D0 + D1) * Seg[i].first + F.Y * Seg[i].second * 2.0;

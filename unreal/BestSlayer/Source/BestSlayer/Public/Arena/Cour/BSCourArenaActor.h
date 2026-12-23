@@ -102,6 +102,9 @@ protected:
 	TObjectPtr<UDirectionalLightComponent> Star;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Cour")
 	TObjectPtr<UDirectionalLightComponent> Rim;
+	/** Appoint à l'opposé de l'astre : ni ombre ni reflet. */
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Cour")
+	TObjectPtr<UDirectionalLightComponent> Fill;
 	/** Accompagne le héros local, au-dessus de lui, côté caméra. */
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Cour")
 	TObjectPtr<UPointLightComponent> HeroLight;
@@ -120,6 +123,9 @@ protected:
 	/** Composants créés à la construction (collisions, décor, lumières locales, porte, repères). */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USceneComponent>> Built;
+	/** Ceux de Built que la graine de la partie change. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USceneComponent>> SeedBound;
 	/** Braseros, dans l'ordre de leur vacillement. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UPointLightComponent>> Braziers;
@@ -129,9 +135,13 @@ protected:
 
 private:
 	void ClearBuilt();
+	/** Relief, collisions et repères d'une nouvelle graine ; le reste de l'arène ne bouge pas. */
+	void RebuildRelief();
 	void BuildCollisions();
 	/** Pose les blocs ; vrai si le ciel peint a sa matière. */
 	bool BuildDecor(const FBSCourDecor& Source);
+	/** Range dans SeedBound les composants posés depuis First. */
+	void MarkSeedBound(int32 First);
 	void BuildLighting(const FBSCourDecor& Source, bool bPaintedSky);
 	/** Porte de forge du Contremaître (pièces de la Fonderie) ; faux si une pièce n'est pas importée. */
 	bool BuildForgeDoor();
