@@ -1,0 +1,343 @@
+// Tests de la forge en jeu : fiche, achats, renforts, transformations, écran (navigation, textes qui tiennent, images).
+// Unreal : UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -ExecCmds="Automation RunTests BestSlayer.Forge; Quit" -unattended -nullrhi
+// Cloud : bash unreal/tools/cloud-tests/run.sh hub_forge
+// Aperçus : BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh hub_forge ; python3 unreal/tools/menu_previews.py <dossier> <sortie>
+
+#include "BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
+
+#include "BSForgeTestCanvas.h"
+#include "BSForgeTestData.h"
+#include "Hub/BSForgeScreen.h"
+
+/** BS_EQ compare des nombres ; ceci compare des textes. */
+#define BS_SAME(What, A, B) BS_TRUE(What, (A) == (B))
+
+using namespace BSForgeTestUtil;
+
+namespace BSForgeTestUtil
+{
+	inline const FBSForgeSheetRow* FindRow(const FBSForgeSheet& S, const TCHAR* Action)
+	{
+		for (const FBSForgeSheetRow& R : S.Rows)
+		{
+			if (R.Action == Action) { return &R; }
+		}
+		return nullptr;
+	}
+	/** Laisse l'écran se poser, puis le dessine. */
+	inline void Settle(FBSForgeScreen& S, float Seconds)
+	{
+		for (float T = 0.f; T < Seconds; T += 1.f / 60.f) { S.Tick(1.f / 60.f); }
+	}
+	inline FString FirstEvent(FBSForgeScreen& S, FString& OutArg)
+	{
+		if (S.Events.IsEmpty()) { return FString(); }
+		const FBSMenuEvent E = S.Events[0];
+		S.Events.Reset();
+		OutArg = E.Arg;
+		return E.Id;
+	}
+}
+
+BS_TEST(FBSForgeSheetNumbersTest, "BestSlayer.Forge.Nombres")
+{
+	BS_SAME("entier", FString(BSForgeSheetModel::Digits(32.0)), FString(TEXT("32")));
+	BS_SAME("virgule", FString(BSForgeSheetModel::Digits(7.8)), FString(TEXT("7,8")));
+	BS_SAME("zéro intercalé", FString(BSForgeSheetModel::Digits(3.08)), FString(TEXT("3,08")));
+	BS_SAME("négatif", FString(BSForgeSheetModel::Digits(-0.25)), FString(TEXT("−0,25")));
+	BS_SAME("jamais −0", FString(BSForgeSheetModel::Digits(-0.001)), FString(TEXT("0")));
+	const FBSForgeShown A = BSForgeSheetModel::Show(TEXT("mult"), 1.0);
+	const FBSForgeShown B = BSForgeSheetModel::Show(TEXT("mult"), 1.25);
+	BS_SAME("multiplicateur", B.Text, FString(TEXT("×1,25")));
+	BS_TRUE("pas d'écart entre multiplicateurs", BSForgeSheetModel::Delta(A, B).IsEmpty());
+	BS_PASS;
+}
+
+BS_TEST(FBSForgeTrackTest, "BestSlayer.Forge.AchatVoie")
+{
+	FRun R(TEXT("fantassin"));
+	R.Give(100, 3, 0, 0);
+	const FBSForgeSheet Before = R.Build();
+	const FBSForgeSheetRow* Row = FindRow(Before, TEXT("track:rallonge"));
+	BS_TRUE("la voie est là", Row != nullptr);
+	BS_TRUE("achetable", Row->CanBuy());
+	BS_TRUE("l'écran annonce une portée", Row->Line.bValid && !(Row->Line.Before == Row->Line.After));
+	BS_EQ("prix en deux ressources", Row->Cost.Num(), 2);
+	const float Reach = R.Stats.Get(TEXT("sword_reach_mult"));
+	const FBSForgeAnswer A = R.Buy(TEXT("track:rallonge"));
+	BS_TRUE("acheté", A.bOk);
+	BS_EQ("or retiré de la bourse de la partie", R.Purse.Amount(TEXT("gold")), 60);
+	BS_EQ("ferrite retirée", R.Purse.Amount(TEXT("ferrite")), 2);
+	BS_TRUE("la stat du héros monte", R.Stats.Get(TEXT("sword_reach_mult")) > Reach + 0.05f);
+	const FBSForgeSheet After = R.Build();
+	BS_EQ("rang d'arme", After.WeaponRank, 1);
+	BS_SAME("« avant » est l'ancien « après »", FindRow(After, TEXT("track:rallonge"))->Line.Before, Row->Line.After);
+	BS_FALSE("trop cher ensuite", FindRow(After, TEXT("track:rallonge"))->CanBuy() && R.Purse.Amount(TEXT("gold")) < 56);
+	BS_PASS;
+}
+
+BS_TEST(FBSForgeRefusalTest, "BestSlayer.Forge.Refus")
+{
+	FRun R(TEXT("fantassin"));
+	R.Give(10, 0, 0, 0);
+	const FBSForgeAnswer Poor = R.Buy(TEXT("track:rallonge"));
+	BS_FALSE("sans argent", Poor.bOk);
+	BS_FALSE("le motif est écrit", Poor.Text.IsEmpty());
+	BS_EQ("rien n'est pris", R.Purse.Amount(TEXT("gold")), 10);
+	BS_TRUE("le prix manquant est signalé", FindRow(R.Build(), TEXT("track:rallonge"))->Cost[0].IsMissing());
+	R.Give(500, 20, 5, 5);
+	R.Access.bBetweenWaves = false;
+	BS_FALSE("fermée pendant une vague", R.Buy(TEXT("track:rallonge")).bOk);
+	R.Access.bBetweenWaves = true;
+	const FBSForgeAnswer Gap = R.Buy(TEXT("track:lame"));
+	BS_FALSE("lame boomerang pas encore portée : jamais vendue", Gap.bOk);
+	BS_SAME("et dite telle quelle", Gap.Text, FString(TEXT("Bientôt disponible")));
+	BS_EQ("bourse intacte", R.Purse.Amount(TEXT("gold")), 500);
+	BS_FALSE("action inconnue", R.Buy(TEXT("n'importe quoi")).bOk);
+	BS_PASS;
+}
+
+BS_TEST(FBSForgeMutationTest, "BestSlayer.Forge.Mutations")
+{
+	FRun R(TEXT("severe"));
+	R.Give(900, 20, 9, 0);
+	FBSForgeSheet S = R.Build();
+	BS_TRUE("verrouillées au début", S.Rows.Last().Kind == EBSForgeRowKind::Locked);
+	BS_FALSE("une ligne verrouillée ne se paie pas", S.Rows.Last().CanBuy());
+	const FString First = S.Rows[0].Action;
+	BS_TRUE("rang 1", R.Buy(*First).bOk);
+	BS_TRUE("rang 2", R.Buy(*First).bOk);
+	S = R.Build();
+	BS_TRUE("ouvertes au rang 2", FindRow(S, TEXT("tranchant")) != nullptr);
+	const float Speed = R.Stats.Get(TEXT("attack_speed_mult"));
+	BS_TRUE("mutation achetée", R.Buy(TEXT("tranchant")).bOk);
+	BS_TRUE("cadence plus haute", R.Stats.Get(TEXT("attack_speed_mult")) > Speed);
+	S = R.Build();
+	BS_TRUE("active", FindRow(S, TEXT("tranchant"))->bDone);
+	BS_FALSE("la seconde attend le rang 4", FindRow(S, TEXT("resonance"))->CanBuy());
+	BS_PASS;
+}
+
+BS_TEST(FBSForgeEnchantTest, "BestSlayer.Forge.Renforts")
+{
+	FRun R(TEXT("fantassin"));
+	R.Give(0, 0, 0, 3);
+	R.Take(TEXT("lame_aiguisee"));
+	R.Take(TEXT("vitalite_rare"));
+	const FBSForgeSheet S = R.Build();
+	BS_EQ("deux objets", S.Items.Num(), 2);
+	BS_EQ("trois propositions", S.Items[0].Rows.Num(), 3);
+	const FBSForgeSheet Again = R.Build();
+	for (int32 I = 0; I < 3; ++I) { BS_SAME("rouvrir ne relance pas", Again.Items[0].Rows[I].Action, S.Items[0].Rows[I].Action); }
+	const FBSForgeSheetRow* Pick = nullptr;
+	for (const FBSForgeSheetRow& Row : S.Items[0].Rows)
+	{
+		BS_FALSE("chaque bonus a son image", Row.Art.IsEmpty());
+		if (Pick == nullptr && Row.CanBuy()) { Pick = &Row; }
+	}
+	BS_TRUE("un bonus au moins est utile", Pick != nullptr);
+	BS_TRUE("posé", R.Enchant(S.Items[0].Id, Pick->Action).bOk);
+	BS_TRUE("sève retirée", R.Purse.Amount(TEXT("sap")) < 3);
+	const FBSForgeSheet Done = R.Build();
+	BS_TRUE("l'objet garde son bonus", Done.Items[0].bEnchanted && Done.Items[0].Rows.Num() == 1);
+	BS_FALSE("un seul bonus par objet", R.Enchant(S.Items[0].Id, Pick->Action).bOk);
+	BS_EQ("l'écran passe à l'objet suivant", Done.PickItem(FString()), 1);
+	BS_PASS;
+}
+
+BS_TEST(FBSForgeReattachTest, "BestSlayer.Forge.Reapparition")
+{
+	FRun R(TEXT("severe"));
+	R.Give(900, 20, 9, 9);
+	const FString First = R.Build().Rows[0].Action;
+	BS_TRUE("rang 1", R.Buy(*First).bOk);
+	BS_TRUE("rang 2", R.Buy(*First).bOk);
+	BS_TRUE("mutation", R.Buy(TEXT("tranchant")).bOk);
+	int32 Gained = 0;
+	for (const TCHAR* Id : {TEXT("lame_aiguisee"), TEXT("puissance_rare"), TEXT("puissance_super_rare"), TEXT("puissance_epique")}) { Gained += R.Take(Id); }
+	const float Speed = R.Stats.Get(TEXT("attack_speed_mult"));
+	const FBSWallet::FSnapshot Money = R.Purse.Snapshot();
+	FBSHeroStats Fresh = R.Shipped.FreshStats();
+	R.Session.Reattach(Fresh);
+	BS_NEAR("la forge revient", Fresh.Get(TEXT("attack_speed_mult")), Speed, 0.0001f);
+	R.Session.Reattach(Fresh);
+	BS_NEAR("jamais deux fois", Fresh.Get(TEXT("attack_speed_mult")), Speed, 0.0001f);
+	BS_EQ("rien n'est racheté", R.Purse.Amount(TEXT("gold")), Money.Amounts[0].Amount);
+	BS_EQ("transformations suivies", R.Session.GetItems().Transformations().Num(), Gained);
+	BS_PASS;
+}
+
+BS_TEST(FBSForgeNoticeTest, "BestSlayer.Forge.Abordable")
+{
+	FRun R(TEXT("breche"));
+	R.Give(0, 0, 0, 0);
+	BS_FALSE("bourse vide", R.Session.CanAffordSomething(R.Access, R.Stats, R.Purse));
+	R.Give(40, 1, 0, 0);
+	BS_TRUE("premier rang payable", R.Session.CanAffordSomething(R.Access, R.Stats, R.Purse));
+	R.Access.bBetweenWaves = false;
+	BS_FALSE("jamais pendant une vague", R.Session.CanAffordSomething(R.Access, R.Stats, R.Purse));
+	BS_PASS;
+}
+
+BS_TEST(FBSForgeScreenInputTest, "BestSlayer.Forge.Ecran.Commandes")
+{
+	FRun R(TEXT("fantassin"));
+	R.Give(500, 9, 2, 4);
+	R.Take(TEXT("lame_aiguisee"));
+	R.Take(TEXT("vitalite_rare"));
+	FBSForgeScreen S(Data().Texts, R.Build());
+	S.Resize(1920.f);
+	FString Arg;
+	S.Input(EBSMenuInput::Accept);
+	BS_TRUE("la touche d'ouverture n'achète pas", S.Events.IsEmpty());
+	Settle(S, 0.4f);
+	BS_SAME("première voie choisie", S.SelectedRow()->Action, FString(TEXT("track:rallonge")));
+	S.Input(EBSMenuInput::Accept);
+	BS_SAME("achat demandé", FirstEvent(S, Arg), FString(TEXT("forge_buy")));
+	BS_SAME("bonne voie", Arg, FString(TEXT("track:rallonge")));
+	S.Input(EBSMenuInput::Down);
+	S.Input(EBSMenuInput::Accept);
+	BS_TRUE("voie pas encore portée : refus local", S.Events.IsEmpty());
+	BS_TRUE("le refus s'entend", S.Sounds.Contains(EBSMenuSound::Refuse));
+	S.Input(EBSMenuInput::Up);
+	S.Input(EBSMenuInput::Up);
+	BS_TRUE("la liste boucle", S.SelectedRow()->Kind == EBSForgeRowKind::Locked);
+	S.Input(EBSMenuInput::NextTab);
+	BS_TRUE("onglet Objets", S.IsOnItems());
+	const FString One = S.ShownItem()->Id;
+	S.Input(EBSMenuInput::Right);
+	BS_FALSE("objet suivant", S.ShownItem()->Id == One);
+	S.Input(EBSMenuInput::Right);
+	BS_SAME("les objets bouclent", S.ShownItem()->Id, One);
+	S.Input(EBSMenuInput::PrevTab);
+	BS_TRUE("retour à la même ligne", S.SelectedRow()->Kind == EBSForgeRowKind::Locked);
+	S.Events.Reset();
+	S.Input(EBSMenuInput::Back);
+	BS_SAME("Échap ferme", FirstEvent(S, Arg), FString(TEXT("close")));
+	BS_PASS;
+}
+
+BS_TEST(FBSForgeScreenMouseTest, "BestSlayer.Forge.Ecran.Souris")
+{
+	FRun R(TEXT("severe"));
+	R.Give(500, 9, 2, 4);
+	FBSForgeScreen S(Data().Texts, R.Build());
+	S.Resize(1920.f);
+	Settle(S, 0.4f);
+	S.PointerMove({300.f, 290.f});
+	S.PointerMove({300.f, 430.f});
+	BS_SAME("survoler ne change pas la fiche", S.SelectedRow()->Action, S.GetSheet().Rows[0].Action);
+	S.PointerDown({300.f, 430.f});
+	S.PointerUp();
+	BS_SAME("un clic choisit", S.SelectedRow()->Action, S.GetSheet().Rows[1].Action);
+	BS_TRUE("et ne paie jamais", S.Events.IsEmpty());
+	S.Tick(0.05f);
+	const FBSMenuItem* Pay = S.GetPage().Find(TEXT("pay"));
+	BS_TRUE("le bouton existe", Pay != nullptr);
+	S.PointerMove({Pay->Rect.X + 30.f, Pay->Rect.Y + 20.f});
+	S.PointerDown({Pay->Rect.X + 30.f, Pay->Rect.Y + 20.f});
+	BS_EQ("le bouton paie", S.Events.Num(), 1);
+	BS_PASS;
+}
+
+BS_TEST(FBSForgeScreenLayoutTest, "BestSlayer.Forge.Ecran.MiseEnPage")
+{
+	// 4:3, 16:10, 16:9, 21:9 ; quatre héros ; bourse garnie ; tout doit tenir et chaque image exister
+	for (const float W : {1440.f, 1728.f, 1920.f, 2520.f})
+	{
+		for (const TCHAR* Hero : {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
+		{
+			FRun R(Hero);
+			R.Give(99999, 9999, 999, 999);
+			for (const TCHAR* Id : {TEXT("coeur_reacteur_maudit"), TEXT("cape_dernier_souffle"), TEXT("lame_aiguisee")}) { R.Take(Id); }
+			const FString First = R.Build().Rows[0].Action;
+			R.Buy(*First);
+			R.Buy(*First);
+			FBSForgeScreen S(Data().Texts, R.Build());
+			S.Resize(W);
+			for (int32 Tab = 0; Tab < 2; ++Tab)
+			{
+				for (int32 K = 0; K < 6; ++K)
+				{
+					Settle(S, 0.3f);
+					FForgeRecorder C(W);
+					S.Paint(C);
+					BS_EQ("aucune image absente", C.MissingImages.Num(), 0);
+					for (const FForgeRecorder::FLine& L : C.Lines)
+					{
+						BS_TRUE("texte dans l'écran", L.X >= -1.f && L.X + L.W <= W + 1.f && L.Y <= 1080.f);
+						BS_FALSE("aucune clé brute", L.Text.StartsWith(TEXT("forge.")) || L.Text.StartsWith(TEXT("FORGE.")) || L.Text.StartsWith(TEXT("sheet.")));
+					}
+					S.Input(EBSMenuInput::Down);
+				}
+				S.Input(EBSMenuInput::NextTab);
+			}
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSForgeScreenPreviewTest, "BestSlayer.Forge.Ecran.Apercus")
+{
+	const auto Shot = [](FBSForgeScreen& S, float W, const char* Name)
+	{
+		FForgeRecorder C(W);
+		S.Paint(C);
+		C.Save(Name);
+		return C.Calls;
+	};
+	{
+		FRun R(TEXT("fantassin"));
+		R.Give(248, 5, 1, 2);
+		for (const TCHAR* Id : {TEXT("lame_aiguisee"), TEXT("reflexes_vifs"), TEXT("cape_dernier_souffle")}) { R.Take(Id); }
+		R.Buy(TEXT("track:rallonge"));
+		FBSForgeScreen S(Data().Texts, R.Build());
+		S.Resize(1920.f);
+		Settle(S, 1.f);
+		BS_TRUE("dessine", Shot(S, 1920.f, "forge-arme") > 100);
+		const FBSForgeAnswer A = R.Buy(TEXT("track:rallonge"));
+		S.Refresh(R.Build());
+		S.Answer(A.Text, A.bOk);
+		Settle(S, 0.14f);
+		Shot(S, 1920.f, "forge-frappe");
+		Settle(S, 1.f);
+		S.Input(EBSMenuInput::Down);
+		Settle(S, 0.5f);
+		S.Input(EBSMenuInput::Accept);
+		Settle(S, 0.4f);
+		Shot(S, 1920.f, "forge-refus");
+		S.Input(EBSMenuInput::NextTab);
+		Settle(S, 0.6f);
+		Shot(S, 1920.f, "forge-objets");
+		FBSForgeScreen Pad(Data().Texts, R.Build());
+		Pad.Env.bPad = true;
+		Pad.Resize(1440.f);
+		Settle(Pad, 1.f);
+		Shot(Pad, 1440.f, "forge-4-3-manette");
+	}
+	for (const TCHAR* Hero : {TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
+	{
+		FRun R(Hero);
+		R.Give(640, 12, 3, 0);
+		const FString First = R.Build().Rows[0].Action;
+		R.Buy(*First);
+		R.Buy(*First);
+		R.Buy(TEXT("tranchant"));
+		FBSForgeScreen S(Data().Texts, R.Build());
+		S.Resize(1920.f);
+		Settle(S, 2.3f);
+#ifdef BS_CLOUD_TESTS
+		Shot(S, 1920.f, (std::string("forge-") + Hero).c_str());
+#endif
+		S.Input(EBSMenuInput::NextTab);
+		Settle(S, 0.5f);
+		FForgeRecorder C(1920.f);
+		S.Paint(C);
+		BS_TRUE("onglet vide expliqué", C.HasText(Data().Texts.Get(R.Build().ItemsHint()).Mid(0, 12)));
+	}
+	BS_PASS;
+}
+
+#endif
