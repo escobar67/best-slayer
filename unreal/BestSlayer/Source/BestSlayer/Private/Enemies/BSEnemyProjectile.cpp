@@ -1,5 +1,6 @@
 #include "Enemies/BSEnemyProjectile.h"
 
+#include "Audio/BSAudioSubsystem.h"
 #include "Combat/BSEnemyHit.h"
 #include "Components/SphereComponent.h"
 #include "Data/BSGameDataSubsystem.h"
@@ -195,6 +196,9 @@ int32 ABSEnemyProjectile::ReceiveHeroHit(const FBSHitPacket& Packet)
 	Orb.Reflect(Aim);
 	SetActorRotation(Orb.Direction.Rotation());
 	BP_OnReflected(ReflectedColor, Reflector.Get());
+	// Son de renvoi joué par l'orbe, à sa place (`projectile.gd:169`) : deux orbes, deux sons, chacun où il est (S28).
+	// Les héros ne jouent plus de son de renvoi groupé (BSMatchHeroRig, UBSAudioSubsystem::HandleOrbsReflected).
+	UBSAudioSubsystem::Cue(this, TEXT("hero.reflect"), GetActorLocation());
 	// Aucun dégât sur l'orbe : rien à compter côté héros (pas de chiffre de dégâts).
 	return 0;
 }

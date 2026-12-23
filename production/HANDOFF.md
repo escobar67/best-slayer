@@ -43,8 +43,8 @@
   acteur `ABSAaaWorld`) : planches animées, déformation de l'air, laser et bile de la Mère-Crachat, crochet et cœur ouvert du
   Recycleur, zones de danger, coups et morts par matière, choc au mur, silhouette du héros derrière un obstacle, contour, auras,
   coup de lentille d'ultime, arrivées des héros. Réglages : `unreal/BestSlayer/Data/vfx_aaa.json`. Matériaux :
-  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-19 : `unreal/DECISIONS.md`, section 7.
-  Relecteur neuf : 6/10 au premier tour, remarques corrigées ensuite ; second tour en cours.
+  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-29 : `unreal/DECISIONS.md`, section 7.
+  Relecteurs neufs : 6, 6,5 puis 6,7/10, remarques corrigées après chaque tour ; retours du contrôle qualité (V26 à V35) repris.
   **Jamais compilé avec MSVC ni vu en jeu.** **Attend le PC** : sens des décalques de zone, mode de réfraction, place du
   coup de lentille dans la chaîne d'image, intensité des lueurs, coût avec 60 ennemis.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh aaa`, `bash unreal/tools/cloud-tests/check-engine.sh`,
@@ -5173,3 +5173,8 @@
 - `unreal/tools/glb_shatter_pieces.py` découpe les 21 pièces de l'Astrarique dans son GLB (37 285 triangles en tout, au lieu de 21 copies du boss entier). `prepare-models.ps1` la lance (modèle `astrarique_pieces` de `models.json`), `import_models.py` les importe, `BSBossRemains` les charge une par image pendant l'agonie et leur donne le matériau du boss. Sans elles, l'ancienne copie sert de repli.
 - `check_models.py` vérifie que chaque pièce tombe dans sa boîte de `depouilles.json`.
 - ATTEND LE PC : `prepare-models.ps1` puis `import_models.py` (dans `matin.ps1 -Retour`) ; à la mort de l'Astrarique, pièces à leur place au premier instant, pas d'image au-delà de 16,6 ms.
+
+## 2026-12-23 — Unreal : sons n° 3 (PR 518) et accueil sans la forge (S33)
+- PR 518 fusionnée : sons propres de la Mère-Crachat, du Soigneur et du Volant ; le renvoi d'une orbe est joué par l'orbe elle-même (`ABSEnemyProjectile::ReceiveHeroHit`), plus par les héros.
+- S33 : l'accueil partage le monde de la partie ; l'ambiance et la réverbération de l'arène attendent que la partie commence (`FBSAudioRules::ArenaSounds`, `UBSAudioSubsystem::SoundArena`).
+- ATTEND LE PC : relancer `import_audio.py` ; à l'accueil, seule la musique du menu ; au départ de la partie, la Fonderie monte en fondu.

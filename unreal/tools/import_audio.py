@@ -8,6 +8,8 @@ Source unique : assets/audio/ du dépôt Godot (rien n'est copié dans le dépô
 - assets/audio/music/<nom>.<wav|ogg|mp3> → /Game/BestSlayer/Audio/music/<nom>
 C'est le chemin que lit UBSAudioSubsystem (BSAssetPaths : res://assets/audio/<dossier>/<nom>.<ext>).
 assets/audio/music/_local/ (musiques privées, non versionnées) est ignoré.
+Sons propres à Unreal : unreal/BestSlayer/Audio/sfx/ue_*.wav (unreal/tools/derive_sounds.sh) → /Game/BestSlayer/Audio/sfx/ ;
+leurs événements sont dans unreal/BestSlayer/Data/audio_cues.json > audio_overlay (même format qu'audio.json, prioritaires).
 
 Priorité moteur : celle de l'événement (P1 → 4 … P4 → 1 ; musique 5), pour que le moteur coupe d'abord les P4.
 Boucles : la musique boucle sauf les pistes de fin (audio.json > music.end_themes) ; un son boucle si son événement d'audio.json
@@ -33,6 +35,8 @@ REPORT = os.path.join(PROJECT, "Saved", "import-audio.json")
 FOLDERS = ("sfx", "music")
 EXTENSIONS = (".wav", ".ogg", ".mp3")
 ARENA_MAPS_JSON = os.path.join(REPO, "assets", "data", "arena_maps.json")
+UNREAL_AUDIO = os.path.join(PROJECT, "Audio")   # sons propres à Unreal (sfx seulement)
+CUES_JSON = os.path.join(PROJECT, "Data", "audio_cues.json")
 
 
 def destination(folder):
@@ -42,8 +46,8 @@ def destination(folder):
 def sources():
     """(dossier, nom, chemin absolu) de chaque fichier son, un seul par nom (wav avant ogg avant mp3)."""
     found = {}
-    for folder in FOLDERS:
-        root = os.path.join(AUDIO, folder)
+    roots = [(folder, os.path.join(AUDIO, folder)) for folder in FOLDERS] + [("sfx", os.path.join(UNREAL_AUDIO, "sfx"))]
+    for folder, root in roots:
         if not os.path.isdir(root):
             continue
         for entry in sorted(os.listdir(root)):
@@ -68,8 +72,11 @@ def referenced_files():
     # Boucles de présence des boss (boss_soundscape.gd les force en boucle quel que soit l'événement)
     presence = {lp.get("event") for b in data.get("boss_soundscape", {}).values() if isinstance(b, dict)
                 for lp in b.get("loops", []) if isinstance(lp, dict)}
+    events = dict(data.get("events", {}))
+    with open(CUES_JSON, encoding="utf-8") as handle:
+        events.update(json.load(handle).get("audio_overlay", {}).get("events", {}))   # même règle que le jeu : l'overlay remplace
     names, looping, priority, presence_files = set(), set(), {}, set()
-    for event_id, event in data.get("events", {}).items():
+    for event_id, event in events.items():
         if event_id.startswith("_") or not isinstance(event, dict):
             continue
         files = event.get("files", [event["file"]] if "file" in event else [])

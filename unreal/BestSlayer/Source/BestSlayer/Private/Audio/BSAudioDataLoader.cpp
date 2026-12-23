@@ -132,6 +132,7 @@ namespace
 		Out.FloorDb = static_cast<float>(Floor);
 		Out.LengthS = NumOr(Ev, TEXT("length_s"), 0.f);
 		Out.FadeS = NumOr(Ev, TEXT("fade_s"), 0.05f);
+		Out.MinIntervalS = FMath::Max(0.f, NumOr(Ev, TEXT("min_interval_s"), 0.f));
 		Out.bUi = BoolOr(Ev, TEXT("ui"), false);
 		Out.bLoop = BoolOr(Ev, TEXT("loop"), true);
 		Out.bLocalOnly = BoolOr(Ev, TEXT("local_only"), false);
@@ -376,6 +377,49 @@ bool FBSAudioDataLoader::LoadCues(const FString& Path, FBSCueTable& Out, TArray<
 {
 	const TSharedPtr<FJsonObject> Json = FBSGameDataLoader::ReadJsonFile(Path, OutErrors);
 	return Json.IsValid() && ParseCues(Json, Out, OutErrors);
+}
+
+void FBSAudioDataLoader::LoadOverlay(const FString& CuesPath, FBSAudioConfig& Out, TArray<FString>& OutErrors)
+{
+	const TSharedPtr<FJsonObject> Json = FBSGameDataLoader::ReadJsonFile(CuesPath, OutErrors);
+	if (Json.IsValid())
+	{
+		ApplyOverlay(ObjOf(Json, TEXT("audio_overlay")), Out);
+	}
+}
+
+void FBSAudioDataLoader::ApplyOverlay(const TSharedPtr<FJsonObject>& Overlay, FBSAudioConfig& Out)
+{
+	if (!Overlay.IsValid())
+	{
+		return;
+	}
+	if (const TSharedPtr<FJsonObject> Events = ObjOf(Overlay, TEXT("events")))
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Events->Values)
+		{
+			const TSharedPtr<FJsonObject>* Ev = nullptr;
+			if (Pair.Key.StartsWith(TEXT("_")) || !Pair.Value.IsValid() || !Pair.Value->TryGetObject(Ev) || Ev == nullptr)
+			{
+				continue;
+			}
+			FBSSoundEventDef Def;
+			ParseEvent(Pair.Key, *Ev, Def);
+			const int32 Existing = Out.Events.IndexOfByPredicate([&Pair](const FBSSoundEventDef& E) { return E.Id == Pair.Key; });
+			if (Existing != INDEX_NONE)
+			{
+				Out.Events[Existing] = Def;
+			}
+			else
+			{
+				Out.Events.Add(Def);
+			}
+		}
+	}
+	StringTable(ObjOf(Overlay, TEXT("enemy_telegraphs")), Out.EnemyTelegraphs);
+	StringTable(ObjOf(Overlay, TEXT("enemy_vocals")), Out.EnemyVocals);
+	StringTable(ObjOf(Overlay, TEXT("enemy_deaths")), Out.EnemyDeaths);
+	ListTable(ObjOf(Overlay, TEXT("enemy_impacts")), Out.EnemyImpacts);
 }
 
 bool FBSAudioDataLoader::ParseCues(const TSharedPtr<FJsonObject>& Json, FBSCueTable& Out, TArray<FString>& OutErrors)
