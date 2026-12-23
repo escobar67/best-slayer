@@ -48,6 +48,17 @@ FBSAimAngles FBSHeroAimRules::AimFrom(const FVector& Origin, const FVector& Poin
 	return D.IsNearlyZero(1e-4) ? FBSAimAngles() : AimAnglesOf(D);
 }
 
+float FBSHeroAimRules::BodyDepth(const FVector& From, const FVector& Dir, const FVector& Center, float Radius, float HitDist)
+{
+	const double Flat = Dir.X * Dir.X + Dir.Y * Dir.Y;
+	if (Flat < 0.01)
+	{
+		return HitDist; // regard presque vertical : la peau suffit
+	}
+	const double Along = ((Center.X - From.X) * Dir.X + (Center.Y - From.Y) * Dir.Y) / Flat;
+	return FMath::Clamp(static_cast<float>(Along), HitDist, HitDist + 2.f * Radius);
+}
+
 FVector FBSHeroAimRules::Direction(const FBSAimAngles& Aim)
 {
 	const float Yaw = FMath::DegreesToRadians(Aim.YawDeg);

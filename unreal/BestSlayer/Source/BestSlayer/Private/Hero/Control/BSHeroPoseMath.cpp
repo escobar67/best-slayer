@@ -40,15 +40,15 @@ FBSPoseQuat FBSPoseQuat::Arc(const FVector& From, const FVector& To)
 
 FBSPoseQuat FBSPoseQuat::LookAlong(const FVector& Front, const FVector& Top)
 {
-	const FVector X = Front.GetSafeNormal();
-	FVector Y = FVector::CrossProduct(Top, X);
-	Y = Y.Size() < 0.00001 ? FVector::CrossProduct(FVector(1.0, 0.0, 0.0), X).GetSafeNormal() : Y.GetSafeNormal();
-	const FVector Z = FVector::CrossProduct(X, Y);
-	const FBSPoseQuat First = Arc(FVector(1.0, 0.0, 0.0), X);
+	const FVector AxisX = Front.GetSafeNormal();
+	FVector AxisY = FVector::CrossProduct(Top, AxisX);
+	AxisY = AxisY.Size() < 0.00001 ? FVector::CrossProduct(FVector(1.0, 0.0, 0.0), AxisX).GetSafeNormal() : AxisY.GetSafeNormal();
+	const FVector AxisZ = FVector::CrossProduct(AxisX, AxisY);
+	const FBSPoseQuat First = Arc(FVector(1.0, 0.0, 0.0), AxisX);
 	// Puis roulis autour de X pour amener l'axe Y à sa place
 	const FVector HasY = First.Rotate(FVector(0.0, 1.0, 0.0));
-	const double Roll = std::atan2(FVector::DotProduct(HasY, Z), FVector::DotProduct(HasY, Y));
-	return (AroundAxis(X, -Roll) * First).Normalized();
+	const double Roll = std::atan2(FVector::DotProduct(HasY, AxisZ), FVector::DotProduct(HasY, AxisY));
+	return (AroundAxis(AxisX, -Roll) * First).Normalized();
 }
 
 FBSPoseQuat FBSPoseQuat::Slerp(const FBSPoseQuat& A, const FBSPoseQuat& B, double T)

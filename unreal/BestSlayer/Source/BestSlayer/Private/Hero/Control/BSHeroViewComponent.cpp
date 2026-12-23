@@ -1,0 +1,373 @@
+#include "Hero/Control/BSHeroViewComponent.h"
+
+#include "BestSlayer.h"
+#include "Bosses/BSBossBase.h"
+#include "Camera/CameraComponent.h"
+#include "CollisionQueryParams.h"
+#include "CollisionShape.h"
+#include "Components/CapsuleComponent.h"
+#include "Enemies/BSEnemyBase.h"
+#include "Engine/HitResult.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroLensComponent.h"
+#include "Hero/Severe/BSSevereKitComponent.h"
+#include "Match/BSMatchHeroRig.h"
+#include "Presentation/BSPresentationData.h"
+
+namespace
+{
+	constexpr double HeroViewCm = 100.0;
+	/** Après une demande d'attaque, l'aimant de mêlée reste prêt le temps que le coup parte (tampon d'entrée compris). */
+	constexpr float HeroStrikeWindowS = 0.25f;
+	/** Un ennemi se vise jusqu'à cette distance à plat (cm) ; un mur, seulement au-delà de min_point_m. */
+	constexpr float HeroFoeNearestCm = 50.f;
+	/** Retour du regard et du bras après une mort. */
+	constexpr float HeroReturnS = 0.6f;
+	constexpr float HeroReturnK = 7.f;
+	/** Raccourcissement du bras en une image (cm) qui n'est pas un mouvement de caméra. */
+	constexpr float HeroArmJumpCm = 20.f;
+
+	FVector HeroFeet(const AActor& Hero)
+	{
+		const ACharacter* Body = Cast<ACharacter>(&Hero);
+		const float Half = Body && Body->GetCapsuleComponent() ? Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.f;
+		return Hero.GetActorLocation() - FVector(0.0, 0.0, static_cast<double>(Half));
+	}
+}
+
+UBSHeroViewComponent::UBSHeroViewComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	// Après le volant (longueur du bras et champ de l'image), avant le bras à ressort
+	PrimaryComponentTick.TickGroup = TG_PostPhysics;
+}
+
+void UBSHeroViewComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	AActor* Hero = GetOwner();
+	Kit.Bind(Hero);
+	Arm = Hero->FindComponentByClass<USpringArmComponent>();
+	Eye = Hero->FindComponentByClass<UCameraComponent>();
+
+	FBSFlatJson Controller;
+	FBSFlatJson Feedback;
+	TArray<FString> Errors;
+	bLoaded = BSFlatJsonLoader::LoadDataFile(TEXT("hero_controller.json"), Controller, Errors)
+		&& BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feedback, Errors);
+	if (bLoaded)
+	{
+		AimConfig.Load(Controller, Errors);
+		CameraConfig.Load(Controller, Feedback, Errors);
+	}
+	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("Regard du héros : %s"), *Error); }
+
+	if (UBSSevereKitComponent* Severe = Kit.GetSevere())
+	{
+		// Demain-9 : son plan d'ultime est déjà dans le volant
+		FBSFlatJson HeroJson;
+		if (BSFlatJsonLoader::LoadDataFile(TEXT("heroes/severe.json"), HeroJson, Errors)) { CastConfig.Load(HeroJson); }
+		Severe->OnSevereEventBP.AddUniqueDynamic(this, &UBSHeroViewComponent::HandleSevereCast);
+	}
+	if (UBSMatchHeroRig* Rig = Kit.GetRig()) { AddTickPrerequisiteComponent(Rig); }
+	if (USpringArmComponent* Boom = Arm.Get())
+	{
+		Boom->AddTickPrerequisiteComponent(this);
+		ShoulderCm = static_cast<float>(Boom->SocketOffset.Y);
+		LastArmCm = Boom->TargetArmLength;
+	}
+}
+
+void UBSHeroViewComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UBSSevereKitComponent* Severe = Kit.GetSevere())
+	{
+		Severe->OnSevereEventBP.RemoveDynamic(this, &UBSHeroViewComponent::HandleSevereCast);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+APlayerController* UBSHeroViewComponent::LocalPlayer() const
+{
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	APlayerController* Player = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
+	return Player && Player->IsLocalController() ? Player : nullptr;
+}
+
+// --- Visée ----------------------------------------------------------------------------------------------------------
+
+bool UBSHeroViewComponent::Lens(FVector& OutAt, FVector& OutAxis) const
+{
+	const UCameraComponent* Cam = Eye.Get();
+	const APlayerController* Player = LocalPlayer();
+	if (!Cam || !Player)
+	{
+		return false;
+	}
+	OutAt = Cam->GetComponentLocation();
+	const FRotator Tilt = Cam->GetRelativeRotation();
+	if (const USpringArmComponent* Boom = Arm.Get())
+	{
+		// Le bras n'a pas encore suivi le geste de cette image : l'objectif est tourné autour du pivot, sans retard
+		const FRotator Old = Boom->GetComponentRotation();
+		const FRotator Now = Player->GetControlRotation();
+		const FVector Pivot = Boom->GetComponentLocation();
+		const FVector Local = Cam->GetComponentQuat().UnrotateVector(OutAt - Pivot);
+		const FQuat Turned = Now.Quaternion() * FRotator(Tilt.Pitch, 0.f, 0.f).Quaternion();
+		if (FMath::Abs(FRotator::NormalizeAxis(Now.Yaw - Old.Yaw)) < 90.f)
+		{
+			OutAt = Pivot + Turned.RotateVector(Local);
+		}
+		OutAxis = Turned.GetForwardVector();
+		return true;
+	}
+	OutAxis = Cam->GetForwardVector();
+	return true;
+}
+
+bool UBSHeroViewComponent::SolveScreenAim(float& OutYawDeg, float& OutPitchDeg) const
+{
+	FVector At;
+	FVector Axis;
+	if (!bLoaded || !GetWorld() || !Lens(At, Axis))
+	{
+		return false;
+	}
+	const FVector Chest = HeroFeet(*GetOwner()) + FVector(0.0, 0.0, static_cast<double>(AimConfig.OriginHeightM) * HeroViewCm);
+	// Le rayon part à la hauteur du héros : un ennemi entre la caméra et son dos ne retourne pas la visée
+	const FVector From = At + Axis * FMath::Max(FVector::DotProduct(Chest - At, Axis), 0.0);
+	FVector Point = At + Axis * (static_cast<double>(AimConfig.MaxRangeM) * HeroViewCm);
+	float NearestCm = AimConfig.MinPointM * 100.f;
+	FCollisionObjectQueryParams Types(ECC_WorldStatic);
+	Types.AddObjectTypesToQuery(ECC_Pawn);
+	FCollisionQueryParams Query(FName(TEXT("BSHeroAim")), false, GetOwner());
+	TArray<FHitResult> Hits;
+	GetWorld()->LineTraceMultiByObjectType(Hits, From, Point, Types, Query);
+	for (const FHitResult& Hit : Hits)
+	{
+		// Un allié ou un mort ne dévie pas la visée
+		const AActor* Struck = Hit.GetActor();
+		const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Struck);
+		const ABSBossBase* Boss = Cast<ABSBossBase>(Struck);
+		const bool bBody = Cast<APawn>(Struck) != nullptr;
+		if (Hit.bStartPenetrating || (bBody && !(Foe && !Foe->IsDead()) && !(Boss && !Boss->IsDead())))
+		{
+			continue;
+		}
+		Point = Hit.ImpactPoint;
+		if (const ACharacter* Body = Cast<ACharacter>(Struck))
+		{
+			// Un ennemi collé se vise aussi (l'axe de la caméra passerait à 1 m de lui), en son milieu et pas sur sa peau
+			const float Depth = FBSHeroAimRules::BodyDepth(From, Axis, Body->GetActorLocation(), Body->GetCapsuleComponent()->GetScaledCapsuleRadius(), Hit.Distance);
+			Point = From + Axis * static_cast<double>(Depth);
+			NearestCm = HeroFoeNearestCm;
+		}
+		break;
+	}
+	const FBSAimAngles Aim = FBSHeroAimRules::AimFrom(Chest, Point, Axis, NearestCm);
+	OutYawDeg = Aim.YawDeg;
+	OutPitchDeg = Aim.PitchDeg;
+	return true;
+}
+
+bool UBSHeroViewComponent::SolveAim(float& OutYawDeg, float& OutPitchDeg) const
+{
+	if (!SolveScreenAim(OutYawDeg, OutPitchDeg))
+	{
+		return false;
+	}
+	const bool bStriking = Kit.IsAttacking() || Kit.SinceAttackS() < HeroStrikeWindowS;
+	if (bAimAssist && AimConfig.bAssist && AimConfig.MeleeSnapDeg > 0.f && bStriking && !Kit.IsRanged())
+	{
+		const double Range = static_cast<double>(AimConfig.MeleeSnapRangeM) * HeroViewCm;
+		OutYawDeg = FBSHeroAimRules::MeleeSnapYaw(GetOwner()->GetActorLocation(), OutYawDeg, Foes(Range * 2.0, 0.0, true),
+			AimConfig.MeleeSnapDeg, static_cast<float>(Range));
+	}
+	return true;
+}
+
+void UBSHeroViewComponent::AssistStick(float& YawDeg, float& PitchDeg, float Stick, float Dt) const
+{
+	FVector At;
+	FVector Axis;
+	if (!bAimAssist || !AimConfig.bAssist || !bLoaded || Stick <= 0.f || !GetWorld() || !Lens(At, Axis))
+	{
+		return;
+	}
+	const double Range = static_cast<double>(AimConfig.AssistRangeM) * HeroViewCm;
+	const TArray<FVector> Points = Foes(Range, static_cast<double>(AimConfig.TargetHeightM) * HeroViewCm, true);
+	const float Reach = static_cast<float>(Range + 200.0) + (Arm.IsValid() ? Arm->TargetArmLength : 0.f);
+	const int32 Best = FBSHeroAimRules::Pick(At, Axis, Points, AimConfig.ConeDeg, Reach);
+	if (Best < 0)
+	{
+		return;
+	}
+	// Pas d'aide à travers un mur
+	const FCollisionQueryParams Query(FName(TEXT("BSHeroAssist")), false, GetOwner());
+	if (GetWorld()->LineTraceTestByObjectType(At, Points[Best], FCollisionObjectQueryParams(ECC_WorldStatic), Query))
+	{
+		return;
+	}
+	const float Off = FBSHeroAimRules::AngleDeg(Axis, Points[Best] - At);
+	const float Slow = FBSHeroAimRules::Slowdown(Off, AimConfig.ConeDeg, AimConfig.SlowFactor);
+	const FBSAimAngles Pull = FBSHeroAimRules::Pull(FBSHeroAimRules::ErrorTo(At, Axis, Points[Best]), Stick, AimConfig.PullDegS, Dt);
+	YawDeg = YawDeg * Slow + Pull.YawDeg;
+	PitchDeg = PitchDeg * Slow + Pull.PitchDeg;
+}
+
+TArray<FVector> UBSHeroViewComponent::Foes(double RangeCm, double HeightCm, bool bBosses) const
+{
+	TArray<FVector> Out;
+	const FVector Hero = HeroFeet(*GetOwner());
+	const auto Note = [&Out, &Hero, RangeCm, HeightCm](const ACharacter& Foe)
+	{
+		const FVector Feet = HeroFeet(Foe);
+		if (FVector::DistSquared(Feet, Hero) <= RangeCm * RangeCm) { Out.Add(Feet + FVector(0.0, 0.0, HeightCm)); }
+	};
+	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsDead()) { Note(**It); }
+	}
+	if (bBosses)
+	{
+		for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
+		{
+			if (!It->IsDead()) { Note(**It); }
+		}
+	}
+	return Out;
+}
+
+// --- Caméra ---------------------------------------------------------------------------------------------------------
+
+void UBSHeroViewComponent::TickShoulder(float Dt, USpringArmComponent& Boom)
+{
+	const float Part = 1.f - FMath::Clamp(CameraConfig.CrowdShoulderCenter, 0.f, 1.f) * Crowd.Weight;
+	const float Want = CameraConfig.ShoulderOffsetM * Part;
+	const float Reach = Want + CameraConfig.ShoulderMarginM;
+	float Free = 1000.f;
+	if (Want > 0.f)
+	{
+		// Une sphère, pas un rayon : en biais contre un mur, un rayon laissait le bras partir de l'autre côté
+		const FVector From = Boom.GetComponentLocation();
+		const FVector Side = FRotationMatrix(FRotator(0.f, Boom.GetTargetRotation().Yaw, 0.f)).GetUnitAxis(EAxis::Y);
+		FHitResult Hit;
+		const FCollisionQueryParams Query(FName(TEXT("BSHeroShoulder")), false, GetOwner());
+		if (GetWorld()->SweepSingleByObjectType(Hit, From, From + Side * (static_cast<double>(Reach) * HeroViewCm), FQuat::Identity,
+			FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(CameraConfig.ProbeRadiusM * 100.f), Query)
+			&& !Hit.bStartPenetrating)
+		{
+			Free = Reach * Hit.Time;
+		}
+	}
+	const float Target = FBSHeroCameraRules::ShoulderTarget(CameraConfig.ShoulderOffsetM, Part, Free, CameraConfig.ShoulderMarginM);
+	ShoulderCm = FBSHeroCameraRules::ShoulderStep(ShoulderCm, Target * 100.f, CameraConfig.ShoulderK, Dt);
+	Boom.SocketOffset.Y = static_cast<double>(ShoulderCm);
+}
+
+void UBSHeroViewComponent::TickCrowd(float Dt, USpringArmComponent& Boom, APlayerController& Player)
+{
+	const bool bOn = bCrowdPull && CameraConfig.bCrowd && !Kit.IsDead();
+	const FVector HeroM = GetOwner()->GetActorLocation() * (1.0 / HeroViewCm);
+	if (!bOn)
+	{
+		CrowdTarget = 0.f;
+	}
+	else if (FBSHeroCameraRules::NeedsScan(ScanFrame, FBSHeroCameraRules::ScanEvery, ScanAt, HeroM, CameraConfig.RescanMoveM))
+	{
+		ScanAt = HeroM;
+		TArray<FVector> Near = Foes(static_cast<double>(CameraConfig.CrowdRadiusM) * HeroViewCm * 1.5, 0.0, false);
+		for (FVector& P : Near) { P = P * (1.0 / HeroViewCm); }
+		CrowdTarget = FBSHeroCameraRules::CrowdWeight(HeroM, Near, CameraConfig.CrowdRadiusM, CameraConfig.CrowdStart, CameraConfig.CrowdFull);
+	}
+	++ScanFrame;
+	Crowd.Step(CrowdTarget, CameraConfig, Dt);
+	Boom.TargetArmLength += CameraConfig.CrowdExtraDistanceM * 100.f * Crowd.Weight;
+
+	// La plongée s'ajoute au regard du joueur et s'en retire exactement : il garde son tangage
+	const FBSPresentationData& P = FBSPresentationData::Get();
+	FRotator Look = Player.GetControlRotation();
+	const float User = static_cast<float>(FRotator::NormalizeAxis(Look.Pitch)) - PitchAddDeg;
+	PitchAddDeg = FBSHeroCameraRules::PitchAssist(User, -CameraConfig.CrowdExtraPitchDeg * Crowd.Weight, P.PitchMinDeg, P.PitchMaxDeg);
+	const float Total = User + PitchAddDeg;
+	if (!FMath::IsNearlyEqual(Total, static_cast<float>(FRotator::NormalizeAxis(Look.Pitch)), 0.0005f))
+	{
+		Look.Pitch = Total;
+		Player.SetControlRotation(Look);
+	}
+}
+
+void UBSHeroViewComponent::TickRevival(float Dt, USpringArmComponent& Boom, APlayerController& Player)
+{
+	const bool bDead = Kit.IsDead();
+	const float Pitch = static_cast<float>(FRotator::NormalizeAxis(Player.GetControlRotation().Pitch));
+	if (bDead && !bWasDead)
+	{
+		KeptPitchDeg = Pitch - PitchAddDeg;
+	}
+	if (!bDead && bWasDead)
+	{
+		// Le volant raccourcit son bras d'un coup : l'écart est gardé puis rendu en douceur
+		ReturnS = HeroReturnS;
+	}
+	bWasDead = bDead;
+	const float Drop = LastArmCm - Boom.TargetArmLength;
+	LastArmCm = Boom.TargetArmLength;
+	if (ReturnS > 0.f)
+	{
+		ReturnS -= Dt;
+		// Vu au saut lui-même : le volant ne raccourcit parfois qu'une image après la réapparition
+		if (Drop > HeroArmJumpCm) { ArmCarryCm += Drop; }
+		FRotator Look = Player.GetControlRotation();
+		Look.Pitch = FMath::FInterpTo(Pitch, KeptPitchDeg + PitchAddDeg, Dt, HeroReturnK);
+		Player.SetControlRotation(Look);
+	}
+	ArmCarryCm = FMath::FInterpTo(ArmCarryCm, 0.f, Dt, HeroReturnK);
+	Boom.TargetArmLength += ArmCarryCm;
+}
+
+void UBSHeroViewComponent::HandleSevereCast(const FBSSevereEventInfo& CastEvent)
+{
+	if (!CastConfig.bValid || !LocalPlayer())
+	{
+		return;
+	}
+	if (CastEvent.Kind == EBSSevereEventKind::UltimateWindup) { CastShot.Begin(CastEvent.Seconds, CastConfig); }
+	else if (CastEvent.Kind == EBSSevereEventKind::UltimateWave && CastEvent.Name.IsNone()) { CastShot.Release(); }
+	else if (CastEvent.Kind == EBSSevereEventKind::Died) { CastShot.Cancel(); }
+}
+
+void UBSHeroViewComponent::TickCast(float Dt, USpringArmComponent& Boom)
+{
+	UCameraComponent* Cam = Eye.Get();
+	if (!CastShot.IsActive() || !Cam)
+	{
+		return;
+	}
+	const FVector2D Add = CastShot.Tick(Dt) * static_cast<double>(Kit.MotionScale());
+	Boom.TargetArmLength += static_cast<float>(Add.Y) * 100.f;
+	// Le volant repose son champ à chaque image : l'écart (degrés verticaux) s'y ajoute sans s'accumuler
+	const float Aspect = UBSHeroLensComponent::ScreenAspect(LocalPlayer());
+	const float Vertical = UBSHeroLensComponent::VerticalFov(Cam->FieldOfView, Aspect) + static_cast<float>(Add.X);
+	Cam->SetFieldOfView(UBSHeroLensComponent::HorizontalFov(Vertical, Aspect));
+}
+
+void UBSHeroViewComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	USpringArmComponent* Boom = Arm.Get();
+	APlayerController* Player = LocalPlayer();
+	if (!bLoaded || !Boom || !Player || !GetWorld())
+	{
+		return;
+	}
+	TickRevival(DeltaTime, *Boom, *Player);
+	TickCrowd(DeltaTime, *Boom, *Player);
+	TickCast(DeltaTime, *Boom);
+	TickShoulder(DeltaTime, *Boom);
+}

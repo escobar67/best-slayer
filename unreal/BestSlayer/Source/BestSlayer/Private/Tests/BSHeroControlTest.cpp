@@ -66,14 +66,21 @@ BS_TEST(FBSHeroControlParallaxTest, "BestSlayer.HeroControl.ErreurSousDeuxDegres
 {
 	const FVector Chest(0.0, 0.0, 120.0);
 	const FVector Lens(-390.0, 110.0, 230.0);
-	for (const double Dist : {200.0, 300.0, 450.0})
+	constexpr double Radius = 40.0;
+	for (const double Dist : {120.0, 200.0, 300.0, 450.0})
 	{
-		const FVector Target(Dist, 0.0, 110.0);
-		const FVector Axis = (Target - Lens).GetSafeNormal();
-		const FBSAimAngles Aim = FBSHeroAimRules::AimFrom(Chest, Target, Axis, 200.f);
-		BS_TRUE("visée du point sous 2°", FBSHeroAimRules::AngleDeg(FBSHeroAimRules::Direction(Aim), Target - Chest) < 2.f);
-		BS_TRUE("l'axe brut de la caméra se trompait", FBSHeroAimRules::AngleDeg(Axis, Target - Chest) > 8.f);
+		// L'écran est centré sur le corps : le rayon touche sa peau, devant son axe et de côté
+		const FVector Body(Dist, 0.0, 110.0);
+		const FVector Axis = (Body - Lens).GetSafeNormal();
+		const float Skin = static_cast<float>((Body - Lens).Size() - Radius);
+		const float Depth = FBSHeroAimRules::BodyDepth(Lens, Axis, Body, static_cast<float>(Radius), Skin);
+		const FVector Point = Lens + Axis * static_cast<double>(Depth);
+		const FBSAimAngles Aim = FBSHeroAimRules::AimFrom(Chest, Point, Axis, 50.f);
+		BS_TRUE("visée du corps sous 0,5°", FBSHeroAimRules::AngleDeg(FBSHeroAimRules::Direction(Aim), Body - Chest) < 0.5f);
+		BS_TRUE("l'axe brut de la caméra se trompait", FBSHeroAimRules::AngleDeg(Axis, Body - Chest) > 8.f);
 	}
+	BS_NEAR("jamais devant la peau", FBSHeroAimRules::BodyDepth(FVector::ZeroVector, FVector(1.0, 0.0, 0.0), FVector(10.0, 0.0, 0.0), 40.f, 60.f), 60.0, 0.001);
+	BS_NEAR("jamais derrière le corps", FBSHeroAimRules::BodyDepth(FVector::ZeroVector, FVector(1.0, 0.0, 0.0), FVector(900.0, 0.0, 0.0), 40.f, 60.f), 140.0, 0.001);
 	BS_PASS;
 }
 

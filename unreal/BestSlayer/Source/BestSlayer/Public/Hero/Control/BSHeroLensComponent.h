@@ -1,0 +1,82 @@
+#pragma once
+
+#include "Components/ActorComponent.h"
+#include "CoreMinimal.h"
+#include "Hero/Control/BSHeroShot.h"
+#include "BSHeroLensComponent.generated.h"
+
+class ACameraActor;
+class APlayerController;
+class UBSHeroEntranceComponent;
+class UCameraComponent;
+class UPostProcessComponent;
+class USpringArmComponent;
+
+/** Option « Plans cinématiques » (Options > Jeu). */
+UENUM(BlueprintType)
+enum class EBSHeroShotChoice : uint8 { Full, Reduced, Off };
+
+/**
+ * Dernier mot sur l'image du joueur local, une fois le bras à ressort posé : la secousse ne pousse jamais l'objectif dans
+ * un mur, et les plans des mises en scène (arrivée, mort, réapparition, relève) prennent l'image avec leur propre caméra
+ * puis la rendent par un raccord exact (sequence_camera.gd, ADR-0017). Étalonnage désaturé pendant la mort.
+ * Suit tout seul UBSHeroEntranceComponent, posé sur le même héros.
+ */
+UCLASS(ClassGroup = (BestSlayer), meta = (BlueprintSpawnableComponent))
+class BESTSLAYER_API UBSHeroLensComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UBSHeroLensComponent();
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Plans") EBSHeroShotChoice Shots = EBSHeroShotChoice::Full;
+
+	/** Vrai quand un plan tient l'image : le volant n'a pas à jouer son propre plan de mort. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Plans") bool IsShotActive() const { return Sequence.IsActive(); }
+	/** Rend l'image tout de suite (fin de partie, retour à l'accueil). */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Plans") void CancelShot();
+
+	/** Largeur sur hauteur de l'écran du joueur ; 16/9 sans écran. */
+	static float ScreenAspect(const APlayerController* Player);
+	/** Champs de vision en degrés : les données sont verticales, Unreal est horizontal. */
+	static float VerticalFov(float HorizontalDeg, float Aspect);
+	static float HorizontalFov(float VerticalDeg, float Aspect);
+
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+private:
+	APlayerController* LocalPlayer() const;
+	void HandlePhase(EBSHeroPhase Phase);
+	FBSHeroShotInput Read(const APlayerController& Player) const;
+	/** Distance (m) au premier décor entre deux points (m) ; négative : rien. */
+	float TraceDecor(const FVector& FromM, const FVector& ToM) const;
+	/** La vue est la nôtre ou celle du héros : ni entrée de boss, ni écran de fin. */
+	bool MayTakeView(const APlayerController& Player) const;
+	void GiveBack();
+	void KeepLensClear(float Dt);
+	void ShowGrade();
+	/** Nombre d'alliés dans la partie, et le plus proche encore debout. */
+	int32 FindAlly(FVector& OutAtM, bool& bOutFound) const;
+
+	FBSHeroSequenceCamera Sequence;
+	/** Termes de la caméra de jeu, repris par les plans qui ne disent pas tout. */
+	FBSHeroShotValues GameValues;
+	float ProbeRadiusM = 0.25f;
+	/** Fraction de la secousse permise par le décor ; se rouvre en douceur. */
+	float LensPart = 1.f;
+
+	TWeakObjectPtr<UBSHeroEntranceComponent> Entrance;
+	TWeakObjectPtr<USpringArmComponent> Arm;
+	TWeakObjectPtr<UCameraComponent> Eye;
+	FDelegateHandle PhaseHandle;
+	/** Séquence annoncée, prise en compte une fois le bras posé. */
+	EBSHeroPhase Asked = EBSHeroPhase::None;
+	bool bLoaded = false;
+	bool bOwnsView = false;
+
+	UPROPERTY(Transient) TObjectPtr<ACameraActor> ShotCamera;
+	UPROPERTY(Transient) TObjectPtr<UPostProcessComponent> DeathGrade;
+};

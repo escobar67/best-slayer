@@ -47,6 +47,11 @@ struct BESTSLAYER_API FBSHeroAimRules
 {
 	/** Angles pour viser Point depuis Origin ; un point trop proche à l'horizontale rend l'axe Fallback. */
 	static FBSAimAngles AimFrom(const FVector& Origin, const FVector& Point, const FVector& Fallback, float MinDist);
+	/**
+	 * Distance le long du rayon où il passe à hauteur du milieu d'un corps touché à HitDist : viser ce point plutôt que la
+	 * peau garde le coup dans l'axe du corps, même à bout portant. Bornée à l'épaisseur du corps.
+	 */
+	static float BodyDepth(const FVector& From, const FVector& Dir, const FVector& Center, float Radius, float HitDist);
 	/** Direction unitaire d'un lacet et d'un tangage (inverse d'AimFrom). */
 	static FVector Direction(const FBSAimAngles& Aim);
 	/** Arrivée d'un tir de Reach vers Dir, jamais sous FloorZ + Clearance : un tir vers le sol s'arrête à son ras. */
