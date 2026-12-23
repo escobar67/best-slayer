@@ -92,6 +92,8 @@ $Groupes = [ordered]@{
     "Radome"     = @{ motif = "BSRadome"; fichiers = @("*\Arena\Radome\*"); garder = "" }
     "Astrarique" = @{ motif = "BSAstrarique"; fichiers = @("*\Bosses\Astrarique\*", "*\Tests\BSAstrarique*"); garder = "" }
     "objets"     = @{ motif = "\\Items\\"; fichiers = @("*\Items\*"); garder = "" }
+    # Forge en partie et hub : les menus et la partie complete les appellent, ils suivent a l'essai suivant
+    "Hub"        = @{ motif = "\\Hub\\"; fichiers = @("*\Hub\*"); garder = "" }
 }
 $Ecartes = @()
 
@@ -195,6 +197,12 @@ if (Test-Path $matReport) {
     $gris = @((Get-Content $matReport -Raw -Encoding UTF8 | ConvertFrom-Json).errors)
     if ($gris.Count) { $Resume["materiaux"] += " ; SANS TEXTURE : " + ($gris -join " | ") }
 } else { $Resume["materiaux"] += " ; ROUGE : pas de rapport des materiaux, setup_materials.py n'est pas alle au bout" }
+$hubReport = Join-Path $Saved "hub-build.json"
+if (Test-Path $hubReport) {
+    $hub = Get-Content $hubReport -Raw -Encoding UTF8 | ConvertFrom-Json
+    $manques = @($hub.errors | Where-Object { $_ })
+    $Resume["hub"] = if ($manques.Count) { "ROUGE : " + ($manques -join " | ") } else { "$(@($hub.materials).Count) matieres pretes" }
+} elseif ($Retour) { $Resume["hub"] = "ROUGE : pas de rapport, build_hub.py n'est pas alle au bout" }
 Get-ChildItem $Saved -Include $Rapports -Recurse -Depth 0 -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
 
 # --- 4. Partie de contrôle : captures, mesures, animateurs actifs -------------------------------------------------------

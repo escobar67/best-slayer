@@ -26,6 +26,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Progression/BSProgressionSubsystem.h"
+#include "Progression/BSRunProgression.h"
 #include "Stats/Stats.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuSubsystem.h"
@@ -37,12 +38,25 @@ namespace BSForgeSubsystemDetail
 	constexpr int32 NoticeZ = 15;
 	constexpr float BlurStrength = 9.f;
 	constexpr float AffordEveryS = 0.25f;
+	/** Réponse de l'hôte attendue au plus ce temps. */
+	constexpr double AskS = 2.0;
+
+	/** La bourse de la partie. */
+	struct FRunTill : IBSForgeTill
+	{
+		FBSRunProgression& Run;
+		int32 Seat;
+		FRunTill(FBSRunProgression& InRun, int32 InSeat) : Run(InRun), Seat(InSeat) {}
+		virtual const FBSWallet& Held() const override { return Run.Player(Seat)->Wallet; }
+		virtual bool Pay(const TArray<FBSResourceAmount>& Price) override { return Run.Spend(Seat, Price); }
+	};
 
 	void Cue(const UObject* Context, const TCHAR* Name)
 	{
 		UBSAudioSubsystem::Cue(Context, FString(Name), FVector::ZeroVector, FString(), false, false);
 	}
 
+#if !UE_BUILD_SHIPPING
 	void ForgeCommand(const TArray<FString>& Args, UWorld* World)
 	{
 		UBSForgeSubsystem* Forge = World != nullptr ? World->GetSubsystem<UBSForgeSubsystem>() : nullptr;
@@ -62,6 +76,7 @@ namespace BSForgeSubsystemDetail
 	FAutoConsoleCommandWithWorldAndArgs GForgeCommand(TEXT("bs.Forge"),
 		TEXT("Ouvre le Forgeron de la partie. « bs.Forge riche » remplit d'abord la bourse."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&ForgeCommand));
+#endif
 }
 
 // --- Widgets -----------------------------------------------------------------------------------------------------------
@@ -170,7 +185,9 @@ void UBSForgeSubsystem::Deinitialize()
 		Backdrop = nullptr;
 	}
 	Screen.Reset();
-	Forged.Reset();
+	Seats.Reset();
+	Remote = FBSForgeRemote();
+	SyncSeat = nullptr;
 	Super::Deinitialize();
 }
 
@@ -233,48 +250,105 @@ int32 UBSForgeSubsystem::Slot() const
 	return Progress != nullptr ? Progress->LocalSlot : 1;
 }
 
-const FBSPlayerProgress* UBSForgeSubsystem::LocalPlayer() const
+const FBSPlayerProgress* UBSForgeSubsystem::PlayerOf(int32 Seat) const
 {
+	if (IsRemote())
+	{
+		return Remote.Player();
+	}
 	const FBSRunProgression* R = Run();
-	return R != nullptr ? R->Player(Slot()) : nullptr;
+	return R != nullptr ? R->Player(Seat) : nullptr;
 }
 
-FBSForgeSession* UBSForgeSubsystem::Session()
+FBSGameRng* UBSForgeSubsystem::CraftOf(int32 Seat) const
 {
+	FBSRunProgression* R = IsRemote() ? nullptr : Run();
+	return R != nullptr ? R->Rng.Stream(TEXT("craft"), Seat) : nullptr;
+}
+
+TUniquePtr<FBSForgeSession> UBSForgeSubsystem::MakeSession(const FString& HeroId)
+{
+	TArray<FString> Errors;
+	FBSFlatJson HeroJson;
+	FBSFlatJson Progression;
+	BSFlatJsonLoader::LoadDataFile(FString::Printf(TEXT("heroes/%s.json"), *HeroId), HeroJson, Errors);
+	BSFlatJsonLoader::LoadDataFile(TEXT("progression.json"), Progression, Errors);
+	for (const FString& Error : Errors)
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("Forge : %s"), *Error);
+	}
+	return MakeUnique<FBSForgeSession>(Data, HeroId, HeroJson, Progression.NumberOr(TEXT("pickup_radius"), 3.f));
+}
+
+FBSForgeSession* UBSForgeSubsystem::RemoteSession()
+{
+	const FBSPlayerProgress* Player = Remote.Player();
+	if (Player == nullptr || Player->Stats == nullptr || !bTold || !LoadForgeData())
+	{
+		return nullptr;
+	}
+	FSeat& Mine = Seats.FindOrAdd(Slot());
+	if (!Mine.Forge.IsValid() || Mine.Forge->GetHeroId() != Player->HeroId || RemoteItems > Player->Picked.Num())
+	{
+		Mine.Forge = MakeSession(Player->HeroId);
+		Mine.Forge->Follow(Told.Forge);
+		RemoteItems = 0;
+	}
+	for (; RemoteItems < Player->Picked.Num(); ++RemoteItems)
+	{
+		Mine.Forge->NoteItem(Player->Picked[RemoteItems]);
+		bPreloadListed = false;
+	}
+	return Mine.Forge.Get();
+}
+
+FBSForgeSession* UBSForgeSubsystem::SessionOf(int32 Seat)
+{
+	if (IsRemote())
+	{
+		return RemoteSession();
+	}
 	const FBSRunProgression* R = Run();
-	const FBSPlayerProgress* Player = LocalPlayer();
+	const FBSPlayerProgress* Player = PlayerOf(Seat);
 	if (Player == nullptr || Player->Stats == nullptr || Director() == nullptr || !LoadForgeData())
 	{
 		return nullptr;
 	}
-	if (!Forged.IsValid() || SeenRun != R || Forged->GetHeroId() != Player->HeroId)
+	if (SeenRun != R)
 	{
-		TArray<FString> Errors;
-		FBSFlatJson HeroJson;
-		FBSFlatJson Progression;
-		BSFlatJsonLoader::LoadDataFile(FString::Printf(TEXT("heroes/%s.json"), *Player->HeroId), HeroJson, Errors);
-		BSFlatJsonLoader::LoadDataFile(TEXT("progression.json"), Progression, Errors);
-		for (const FString& Error : Errors)
-		{
-			UE_LOG(LogBestSlayer, Error, TEXT("Forge : %s"), *Error);
-		}
-		Forged = MakeUnique<FBSForgeSession>(Data, Player->HeroId, HeroJson, Progression.NumberOr(TEXT("pickup_radius"), 3.f));
 		SeenRun = R;
-		SeenStats = Player->Stats;
+		Seats.Reset();
+		Bench.Clear();
 	}
-	else if (SeenStats != Player->Stats)
+	FSeat& Held = Seats.FindOrAdd(Seat);
+	if (!Held.Forge.IsValid() || Held.Forge->GetHeroId() != Player->HeroId)
+	{
+		Held.Forge = MakeSession(Player->HeroId);
+		Held.Stats = Player->Stats;
+	}
+	else if (Held.Stats != Player->Stats)
 	{
 		// Héros recréé : ses stats sont neuves, ce qu'il avait forgé lui est rendu sans rien repayer
-		SeenStats = Player->Stats;
-		Forged->Reattach(*Player->Stats);
-		SyncHero();
+		Held.Stats = Player->Stats;
+		Held.Forge->Reattach(*Player->Stats);
+		SyncHero(Seat);
 	}
-	return Forged.Get();
+	return Held.Forge.Get();
 }
 
-FBSForgeAccess UBSForgeSubsystem::Access() const
+FBSForgeAccess UBSForgeSubsystem::AccessOf(int32 Seat) const
 {
 	FBSForgeAccess A;
+	// Seul l'écran des cartes affiché bloque, comme Godot : des cartes en réserve n'empêchent pas de forger
+	const ABSMatchPlayerController* PC = Cast<ABSMatchPlayerController>(GetWorld()->GetFirstPlayerController());
+	const bool bCards = Seat == Slot() && PC != nullptr && PC->IsOfferShown();
+	if (IsRemote())
+	{
+		A = Told.Access;
+		A.bForgeInMatch = A.bForgeInMatch && bTold;
+		A.bOfferOpen = bCards;
+		return A;
+	}
 	const ABSMatchDirector* D = Director();
 	const FBSRunProgression* R = Run();
 	A.bForgeInMatch = D != nullptr && D->IsRunning() && R != nullptr;
@@ -283,17 +357,22 @@ FBSForgeAccess UBSForgeSubsystem::Access() const
 		return A;
 	}
 	const EBSMatchStage Stage = D->GetRun().GetState().GetStage();
+	const FBSPlayerProgress* Player = PlayerOf(Seat);
 	A.bMatchOver = D->IsOver();
 	A.bBetweenWaves = Stage == EBSMatchStage::Prep || Stage == EBSMatchStage::Break;
-	A.bHeroAlive = !D->IsHeroDown();
-	// Seul l'écran des cartes affiché bloque, comme Godot : des cartes en réserve n'empêchent pas de forger
-	const ABSMatchPlayerController* PC = Cast<ABSMatchPlayerController>(GetWorld()->GetFirstPlayerController());
-	A.bOfferOpen = PC != nullptr && PC->IsOfferShown();
+	A.bHeroAlive = Seat == Slot() ? !D->IsHeroDown() : Player != nullptr && Player->bAlive;
+	A.bSolo = D->GetRun().GetState().IsSolo();
+	A.bOfferOpen = bCards;
 	return A;
 }
 
-void UBSForgeSubsystem::SyncHero() const
+void UBSForgeSubsystem::SyncHero(int32 Seat) const
 {
+	if (Seat != Slot())
+	{
+		if (SyncSeat) { SyncSeat(Seat); }
+		return;
+	}
 	const ABSMatchDirector* D = Director();
 	const FBSPlayerProgress* Player = LocalPlayer();
 	if (D != nullptr && D->GetRig() != nullptr && Player != nullptr && Player->Stats != nullptr)
@@ -302,19 +381,101 @@ void UBSForgeSubsystem::SyncHero() const
 	}
 }
 
+// --- À plusieurs -------------------------------------------------------------------------------------------------------
+
+bool UBSForgeSubsystem::IsAnyoneBusy() const
+{
+	const FBSForgeAccess Mine = Access();
+	if (Mine.bHeroAlive && (Screen.IsValid() || Mine.bOfferOpen))
+	{
+		return true;
+	}
+	for (const int32 Seat : Bench.Seats())
+	{
+		// À terre ou parti : il ne retient plus personne
+		if (AccessOf(Seat).bHeroAlive) { return true; }
+	}
+	return false;
+}
+
+void UBSForgeSubsystem::SetSeatOpen(int32 Seat, bool bOpen)
+{
+	if (Seat != Slot()) { Bench.Set(Seat, bOpen); }
+}
+
+bool UBSForgeSubsystem::SeatView(int32 Seat, FBSForgeSeatView& OutView)
+{
+	FBSForgeSession* Forge = IsRemote() ? nullptr : SessionOf(Seat);
+	const FBSPlayerProgress* Player = Forge != nullptr ? PlayerOf(Seat) : nullptr;
+	if (Player == nullptr)
+	{
+		return false;
+	}
+	OutView.Access = AccessOf(Seat);
+	// Comme sur ce poste : les propositions se tirent quand l'écran s'ouvre, et la partie reste rejouable à l'identique
+	if (Bench.Has(Seat)) { Forge->Build(OutView.Access, *Player->Stats, Player->Wallet, CraftOf(Seat)); }
+	OutView.Forge = Forge->GetForge().Snapshot();
+	return true;
+}
+
+FBSForgeAnswer UBSForgeSubsystem::BuyHere(int32 Seat, const FString& Order)
+{
+	FBSForgeSession* Forge = SessionOf(Seat);
+	const FBSPlayerProgress* Player = PlayerOf(Seat);
+	FBSRunProgression* R = Run();
+	FBSForgeAnswer Answer;
+	if (Forge == nullptr || Player == nullptr || R == nullptr)
+	{
+		Answer.Reason = EBSForgeRefusal::Unavailable;
+		return Answer;
+	}
+	BSForgeSubsystemDetail::FRunTill Till(*R, Seat);
+	Answer = Forge->Buy(Order, AccessOf(Seat), *Player->Stats, Till);
+	if (Answer.bOk) { SyncHero(Seat); }
+	return Answer;
+}
+
+FString UBSForgeSubsystem::BuyAs(int32 Seat, const FString& Order)
+{
+	return BSForgeOrder::Reply(IsRemote() ? EBSForgeRefusal::Unavailable : BuyHere(Seat, Order).Reason);
+}
+
+void UBSForgeSubsystem::HearView(const FBSForgeSeatView& View)
+{
+	Told = View;
+	bTold = true;
+	if (FBSForgeSession* Forge = Session())
+	{
+		Forge->Follow(Told.Forge);
+		AffordWait = 0.f;
+		if (Screen.IsValid()) { PushSheet(*Forge); }
+	}
+}
+
+void UBSForgeSubsystem::HearAnswer(const FString& Order, const FString& Reply)
+{
+	AskedAt = -10.0;
+	const FBSForgeSession* Forge = Session();
+	if (Forge != nullptr && Screen.IsValid()) { ShowAnswer(Order, Forge->Word(Order, BSForgeOrder::ReadReply(Reply))); }
+}
+
 void UBSForgeSubsystem::HandleItem(int32 TakenSlot, const FBSItemDef& Item)
 {
 	// ABSMatchDirector::TakeItem pose les stats et annonce les transformations ; la forge tient seulement la liste à jour
-	if (FBSForgeSession* Forge = TakenSlot == Slot() ? Session() : nullptr)
+	if (IsRemote())
+	{
+		return; // l'invité lit la liste de l'hôte
+	}
+	if (FBSForgeSession* Forge = SessionOf(TakenSlot))
 	{
 		Forge->NoteItem(Item);
-		bPreloadListed = false; // son image part devant, avant qu'il ouvre l'écran
+		bPreloadListed = bPreloadListed && TakenSlot != Slot(); // son image part devant, avant qu'il ouvre l'écran
 	}
 }
 
 void UBSForgeSubsystem::HandleSuspending(UWorld* World, FBSRunSave& Save)
 {
-	const FBSForgeSession* Forge = World == GetWorld() ? Session() : nullptr;
+	const FBSForgeSession* Forge = World == GetWorld() && !IsRemote() ? Session() : nullptr;
 	if (Forge != nullptr)
 	{
 		Save.Forge = Forge->GetForge().Snapshot();
@@ -324,7 +485,7 @@ void UBSForgeSubsystem::HandleSuspending(UWorld* World, FBSRunSave& Save)
 void UBSForgeSubsystem::HandleResuming(UWorld* World, const FBSRunSave& Save)
 {
 	// Les objets viennent d'être rejoués (HandleItem) et la partie relit les stats juste après : rien d'autre à synchroniser
-	FBSForgeSession* Forge = World == GetWorld() ? Session() : nullptr;
+	FBSForgeSession* Forge = World == GetWorld() && !IsRemote() ? Session() : nullptr;
 	if (Forge != nullptr)
 	{
 		Forge->Restore(Save.Forge, *LocalPlayer()->Stats);
@@ -335,6 +496,7 @@ void UBSForgeSubsystem::HandleResuming(UWorld* World, const FBSRunSave& Save)
 	}
 }
 
+#if !UE_BUILD_SHIPPING
 void UBSForgeSubsystem::FillPurse()
 {
 	FBSRunProgression* R = Run();
@@ -353,6 +515,7 @@ void UBSForgeSubsystem::FillPurse()
 	}
 	R->Grant(Slot(), Gains);
 }
+#endif
 
 // --- Écran -------------------------------------------------------------------------------------------------------------
 
@@ -362,7 +525,7 @@ bool UBSForgeSubsystem::TryOpen()
 	FBSForgeSession* Forge = Session();
 	UBSMenuSubsystem* Menus = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSMenuSubsystem>() : nullptr;
 	const FBSForgeAccess Now = Access();
-	if (D == nullptr || Forge == nullptr || Menus == nullptr || Menus->IsMenuOpen() || bWaitRelease || !Now.bForgeInMatch || Now.bMatchOver
+	if ((D == nullptr && !IsRemote()) || Forge == nullptr || Menus == nullptr || Menus->IsMenuOpen() || bWaitRelease || !Now.bForgeInMatch || Now.bMatchOver
 		|| !Now.bHeroAlive || Now.bOfferOpen)
 	{
 		return false;
@@ -380,14 +543,15 @@ bool UBSForgeSubsystem::TryOpen()
 		if (Clock - RefusedAt > 3.0)
 		{
 			RefusedAt = Clock;
-			D->Announce(Data.Texts.Get(TEXT("forge.unavailable")), FString(), FLinearColor(FColor(236, 230, 218)), false);
+			const FString Words = Data.Texts.Get(TEXT("forge.unavailable"));
+			if (D != nullptr) { D->Announce(Words, FString(), FLinearColor(FColor(236, 230, 218)), false); }
+			else if (Remote.Say) { Remote.Say(Words); }
 		}
 		return true;
 	}
 	const FBSPlayerProgress* Player = LocalPlayer();
-	FBSRunProgression* R = Run();
 	const TSharedPtr<FBSForgeScreen> Made = MakeShared<FBSForgeScreen>(Data.Texts,
-		Forge->Build(Now, *Player->Stats, Player->Wallet, R->Rng.Stream(TEXT("craft"), Slot())));
+		Forge->Build(Now, *Player->Stats, Player->Wallet, CraftOf(Slot())));
 	const TWeakObjectPtr<UBSForgeSubsystem> Weak(this);
 	if (!Menus->OpenGuest(Made, [Weak](const FBSMenuEvent& Event)
 		{
@@ -397,6 +561,8 @@ bool UBSForgeSubsystem::TryOpen()
 		return false;
 	}
 	Screen = Made;
+	AskedAt = -10.0;
+	if (IsRemote()) { Remote.Shown(true); }
 	if (const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get())
 	{
 		// Une flèche, Entrée ou un clic choisi pour Interagir garde son rôle de menu : l'écran annonce alors Échap
@@ -423,55 +589,46 @@ bool UBSForgeSubsystem::TryOpen()
 void UBSForgeSubsystem::HandleEvent(const FBSMenuEvent& Event)
 {
 	FBSForgeSession* Forge = Session();
-	const FBSPlayerProgress* Player = LocalPlayer();
-	FBSRunProgression* R = Run();
-	if (Forge == nullptr || Player == nullptr || R == nullptr || !Screen.IsValid())
+	if (Forge == nullptr || !Screen.IsValid() || Event.Id != TEXT("forge_buy"))
 	{
 		return;
 	}
-	FBSForgeAnswer Answer;
-	const bool bEnchant = Event.Id == TEXT("forge_enchant");
-	if (bEnchant)
+	if (IsRemote())
 	{
-		FString Item;
-		FString Bonus;
-		if (!Event.Arg.Split(TEXT("|"), &Item, &Bonus))
+		// Deux appuis rapides ne font qu'une demande
+		const double Now = GetWorld()->GetRealTimeSeconds();
+		if (Now - AskedAt > BSForgeSubsystemDetail::AskS)
 		{
-			return;
+			AskedAt = Now;
+			Remote.Ask(Event.Arg);
 		}
-		Answer = Forge->Enchant(Item, Bonus, Access(), *Player->Stats, Player->Wallet);
-	}
-	else if (Event.Id == TEXT("forge_buy"))
-	{
-		Answer = Forge->Buy(Event.Arg, Access(), *Player->Stats, Player->Wallet);
-	}
-	else
-	{
 		return;
 	}
-	if (Answer.bOk)
-	{
-		FString Reason;
-		// La session vient de vérifier la même bourse : un refus ici est un défaut du jeu, pas du joueur
-		if (!ensureMsgf(R->Spend(Slot(), Answer.Paid, &Reason), TEXT("Forge : achat accordé mais non payé")))
-		{
-			UE_LOG(LogBestSlayer, Error, TEXT("Forge : achat accordé mais non payé (%s)"), *Reason);
-		}
-		SyncHero();
-		// Le marteau, puis la voix de la matière : métal forgé, ou sève qui prend
-		BSForgeSubsystemDetail::Cue(this, TEXT("forge.strike"));
-		BSForgeSubsystemDetail::Cue(this, bEnchant ? TEXT("item_gain_high") : TEXT("item_gain"));
-		AffordWait = 0.f;
-	}
+	const FBSForgeAnswer Answer = BuyHere(Slot(), Event.Arg);
 	PushSheet(*Forge);
-	Screen->Answer(Answer.Text, Answer.bOk);
-	if (Answer.bOk && Screen->JustUnlocked()) { BSForgeSubsystemDetail::Cue(this, TEXT("transformation")); }
+	ShowAnswer(Event.Arg, Answer);
+}
+
+void UBSForgeSubsystem::ShowAnswer(const FString& Order, const FBSForgeAnswer& Answer)
+{
+	Screen->Answer(Answer.Text, Answer.bOk, Order);
+	if (!Answer.bOk)
+	{
+		return;
+	}
+	// Le marteau, puis la voix de la matière : métal forgé, ou sève qui prend
+	FString Item;
+	FString Bonus;
+	BSForgeSubsystemDetail::Cue(this, TEXT("forge.strike"));
+	BSForgeSubsystemDetail::Cue(this, BSForgeOrder::ReadEnchant(Order, Item, Bonus) ? TEXT("item_gain_high") : TEXT("item_gain"));
+	AffordWait = 0.f;
+	if (Screen->JustUnlocked()) { BSForgeSubsystemDetail::Cue(this, TEXT("transformation")); }
 }
 
 void UBSForgeSubsystem::PushSheet(FBSForgeSession& Forge)
 {
 	const FBSPlayerProgress* Player = LocalPlayer();
-	Screen->Refresh(Forge.Build(Access(), *Player->Stats, Player->Wallet, Run()->Rng.Stream(TEXT("craft"), Slot())));
+	Screen->Refresh(Forge.Build(Access(), *Player->Stats, Player->Wallet, CraftOf(Slot())));
 }
 
 void UBSForgeSubsystem::Close()
@@ -481,6 +638,7 @@ void UBSForgeSubsystem::Close()
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	bWaitRelease = (Screen.IsValid() && Screen->IsClosedByInteract()) || (PC != nullptr && UBSInputBinder::IsDown(*PC, TEXT("interact")));
 	Screen.Reset();
+	if (IsRemote()) { Remote.Shown(false); }
 	if (Backdrop != nullptr)
 	{
 		Backdrop->Leave();
@@ -563,7 +721,7 @@ void UBSForgeSubsystem::TickNotice(float DeltaTime)
 	const UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>();
 	const bool bMenu = Menus != nullptr && Menus->IsMenuOpen();
 	const FBSForgeAccess Now = Access();
-	const bool bOpen = D != nullptr && !bMenu && Now.IsOpen() && D->GetStall() == nullptr;
+	const bool bOpen = (D != nullptr || IsRemote()) && !bMenu && Now.IsOpen() && (D == nullptr || D->GetStall() == nullptr);
 	AffordWait -= DeltaTime;
 	if (bOpen && AffordWait <= 0.f)
 	{

@@ -5,11 +5,12 @@
 // les objets détenus et leurs bonus. L'écran ne décide rien : il demande, puis on lui redonne l'état (Refresh).
 
 #include "CoreMinimal.h"
+#include "Hub/BSForgeSeat.h"
 #include "Hub/BSForgeSheetModel.h"
 #include "UI/Menus/BSMenuPage.h"
 
 /**
- * Événements : « forge_buy » (action), « forge_enchant » (« <objet>|<bonus> »), « close ».
+ * Événements : « forge_buy » (demande : voir BSForgeOrder), « close ».
  * Clavier et manette : haut / bas choisit, gauche / droite change d'objet, Q et E (LB, RB) change d'onglet, Entrée achète.
  * Souris : un clic sur une ligne la choisit, seul le bouton paie.
  */
@@ -20,8 +21,8 @@ public:
 
 	/** Nouvel état après un achat, un refus ou un gain. */
 	void Refresh(const FBSForgeSheet& NewSheet);
-	/** Réponse à une demande : phrase du pied d'écran ; un achat réussi fait frapper le marteau. */
-	void Answer(const FString& Text, bool bOk);
+	/** Réponse à une demande : phrase du pied d'écran ; un achat réussi fait frapper le marteau sur la ligne d'Order (vide : la ligne choisie). */
+	void Answer(const FString& Text, bool bOk, const FString& Order = FString());
 	/** Ferme avec le son de retour (touche Interagir). */
 	void Close() { OnBack(); }
 

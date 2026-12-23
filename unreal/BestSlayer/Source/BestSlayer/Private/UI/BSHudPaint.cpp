@@ -1,5 +1,6 @@
 #include "BSHudPaint.h"
 
+#include "UI/Menus/BSMenuTexts.h"
 #include "UI/BSHudModels.h"
 
 #include "Fonts/CompositeFont.h"
@@ -213,6 +214,16 @@ TArray<FVector2f> BSHudPaint::BossShape(float X0, float Y0, float W, float H, fl
 		FVector2f(X0 + W - Inset, M), FVector2f(X0 + W - Cap - Inset * 0.4f, B), FVector2f(X0 + Cap + Inset * 0.4f, B)};
 }
 
+namespace BSHudPaintType
+{
+	/** Apostrophe typographique, comme dans les menus (BSMenuFormat::Curly). */
+	FText Curled(const FText& Raw)
+	{
+		const FString& Line = Raw.ToString();
+		return Line.Contains(TEXT("'")) ? FText::FromString(BSMenuFormat::Curly(Line)) : Raw;
+	}
+}
+
 FVector2f BSHudPaint::Measure(const FText& Text, const FSlateFontInfo& Font)
 {
 	if (!FSlateApplication::IsInitialized())
@@ -220,16 +231,17 @@ FVector2f BSHudPaint::Measure(const FText& Text, const FSlateFontInfo& Font)
 		return FVector2f::ZeroVector;
 	}
 	const TSharedRef<FSlateFontMeasure> M = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-	return FVector2f(M->Measure(Text, Font));
+	return FVector2f(M->Measure(BSHudPaintType::Curled(Text), Font));
 }
 
-void BSHudPaint::Text(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2f& Pos, const FText& InText,
+void BSHudPaint::Text(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2f& Pos, const FText& Raw,
 	const FSlateFontInfo& Font, const FLinearColor& Color, float ShadowPx)
 {
-	if (Color.A <= 0.001f || InText.IsEmpty())
+	if (Color.A <= 0.001f || Raw.IsEmpty())
 	{
 		return;
 	}
+	const FText InText = BSHudPaintType::Curled(Raw);
 	const FVector2f Size = Measure(InText, Font) + FVector2f(4.f, 4.f);
 	if (ShadowPx > 0.f)
 	{
@@ -250,13 +262,14 @@ FVector2f BSHudPaint::TextCentered(FSlateWindowElementList& Out, int32 Layer, co
 	return Size;
 }
 
-void BSHudPaint::TextCenteredScaled(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float CenterX, float Top, const FText& InText,
+void BSHudPaint::TextCenteredScaled(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float CenterX, float Top, const FText& Raw,
 	const FSlateFontInfo& Font, const FLinearColor& Color, float Scale, float ShadowPx)
 {
-	if (Color.A <= 0.001f || InText.IsEmpty())
+	if (Color.A <= 0.001f || Raw.IsEmpty())
 	{
 		return;
 	}
+	const FText InText = BSHudPaintType::Curled(Raw);
 	const FVector2f Size = Measure(InText, Font) + FVector2f(4.f, 4.f);
 	const FVector2f Pos(CenterX - Size.X * 0.5f, Top);
 	const FSlateRenderTransform Grow(Scale);

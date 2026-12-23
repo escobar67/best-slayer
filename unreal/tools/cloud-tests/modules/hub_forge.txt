@@ -25,6 +25,7 @@ Private/UI/Menus/BSMenuDraw.cpp
 Private/UI/Menus/BSMenuPage.cpp
 Private/UI/Menus/BSMenuTexts.cpp
 Private/Hub/BSForgeSheetModel.cpp
+Private/Hub/BSForgeSeat.cpp
 Private/Hub/BSForgeSession.cpp
 Private/Hub/BSForgeScreen.cpp
 Private/Hub/BSForgeNotice.cpp

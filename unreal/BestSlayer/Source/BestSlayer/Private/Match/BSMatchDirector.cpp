@@ -543,6 +543,8 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	World.Ground = Ground.Get();
 	const UBSProgressionSubsystem* P = Progress.Get();
 	World.XpTier = P && P->IsRunning() ? P->GetData().Xp.ValueTier(static_cast<float>(Run->GetState().PaceClock() / 60.0)) : 1.0;
+	// En coop, la vague attend qui forge ou choisit une carte (FBSWaveFlow, coop_break.hold_max)
+	if (const UBSForgeSubsystem* Forge = GetWorld()->GetSubsystem<UBSForgeSubsystem>()) { World.bPlayersBusy = World.bPlayersBusy || Forge->IsAnyoneBusy(); }
 
 	Accumulator += FMath::Min(static_cast<double>(DeltaSeconds), MatchMaxFrame);
 	while (Accumulator >= FBSMatchRun::StepSeconds && !bFinished)

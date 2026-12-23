@@ -2,19 +2,15 @@
 
 namespace BSForgeSessionDetail
 {
-	struct FEnchantArt { const TCHAR* Id; const TCHAR* Path; };
-	/** Illustration de chaque bonus : icônes peintes du jeu, choisies pour ce que le bonus change. */
-	static const FEnchantArt EnchantArts[] = {{TEXT("fil_astre"), TEXT("cards/emblem_puissance.png")}, {TEXT("foudre"), TEXT("cards/emblem_cadence.png")},
-		{TEXT("vif_argent"), TEXT("cards/emblem_mobilite.png")}, {TEXT("oeil_faille"), TEXT("v3/forge_mut_tranchant.png")},
-		{TEXT("braise"), TEXT("cards/emblem_item_finisher_explosif.png")}, {TEXT("acier_rouille"), TEXT("cards/emblem_armure.png")},
-		{TEXT("seve_vive"), TEXT("cards/emblem_vitalite.png")}, {TEXT("echo"), TEXT("cards/emblem_recharge.png")},
-		{TEXT("dash_vif"), TEXT("v3/icon_dash.png")}, {TEXT("competence_forte"), TEXT("cards/emblem_canalisation.png")}};
+	/** Bonus qui ont leur icône peinte, à la couleur de ce qu'elle dit (unreal/tools/enchant_icons.py). */
+	const TCHAR* const PaintedEnchants[] = {TEXT("fil_astre"), TEXT("foudre"), TEXT("vif_argent"), TEXT("oeil_faille"), TEXT("braise"), TEXT("acier_rouille"),
+		TEXT("seve_vive"), TEXT("echo"), TEXT("dash_vif"), TEXT("competence_forte")};
 
 	FString EnchantArt(const FString& Id)
 	{
-		for (const FEnchantArt& A : EnchantArts)
+		for (const TCHAR* Known : PaintedEnchants)
 		{
-			if (Id == A.Id) { return A.Path; }
+			if (Id == Known) { return FString(TEXT("../../unreal/BestSlayer/Data/forge/enchant_")) + Id + TEXT(".png"); }
 		}
 		return TEXT("astral/res_seve.png");
 	}
@@ -36,9 +32,9 @@ FBSForgeSession::FBSForgeSession(const FBSForgeData& InData, const FString& InHe
 TArray<FString> FBSForgeSession::EnchantArtFiles()
 {
 	TArray<FString> Out;
-	for (const BSForgeSessionDetail::FEnchantArt& A : BSForgeSessionDetail::EnchantArts)
+	for (const TCHAR* Id : BSForgeSessionDetail::PaintedEnchants)
 	{
-		Out.Add(A.Path);
+		Out.Add(BSForgeSessionDetail::EnchantArt(Id));
 	}
 	return Out;
 }
@@ -229,28 +225,41 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 	return Out;
 }
 
-FBSForgeAnswer FBSForgeSession::Buy(const FString& Action, const FBSForgeAccess& Access, FBSHeroStats& Stats, const FBSWallet& Purse)
+FBSForgeAnswer FBSForgeSession::Buy(const FString& Action, const FBSForgeAccess& Access, FBSHeroStats& Stats, IBSForgeTill& Till)
 {
-	Mirror.Restore(Purse.Snapshot());
-	FBSForgeAnswer Out;
-	const TArray<FBSResourceAmount> Price = Forge.CostOf(Action);
-	const FBSForgeMutation* Mutation = Forge.GetConfig().FindMutation(Action);
-	Out.Reason = Forge.Buy(Action, Access, HeroId, Stats);
-	Out.bOk = Out.Reason == EBSForgeRefusal::None;
-	if (Out.bOk) { Out.Paid = Price; }
-	Out.Text = Out.bOk ? Data.Texts.Get(Mutation != nullptr ? TEXT("forge.mutated") : TEXT("forge.bought")) : RefusalOf(Out.Reason, Price);
+	Mirror.Restore(Till.Held().Snapshot());
+	FString Item;
+	FString Bonus;
+	const bool bEnchant = BSForgeOrder::ReadEnchant(Action, Item, Bonus);
+	EBSForgeRefusal Reason = bEnchant ? Forge.EnchantBuyRefusal(Item, Bonus, Access, Items, Stats) : Forge.BuyRefusal(Action, Access, HeroId, Stats);
+	if (Reason != EBSForgeRefusal::None)
+	{
+		return Word(Action, Reason);
+	}
+	const TArray<FBSResourceAmount> Price = bEnchant ? Forge.GetConfig().Enchants.Cost : Forge.CostOf(Action);
+	// L'argent d'abord : la vraie bourse a le dernier mot, et un refus ne laisse aucune trace
+	if (!Till.Pay(Price))
+	{
+		return Word(Action, EBSForgeRefusal::Cost);
+	}
+	// Mêmes règles, même copie de bourse qu'à l'instant : cet achat ne peut plus être refusé
+	Reason = bEnchant ? Forge.BuyEnchant(Item, Bonus, Access, Items, Stats) : Forge.Buy(Action, Access, HeroId, Stats);
+	FBSForgeAnswer Out = Word(Action, Reason);
+	Out.Paid = Price;
 	return Out;
 }
 
-FBSForgeAnswer FBSForgeSession::Enchant(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access, FBSHeroStats& Stats, const FBSWallet& Purse)
+FBSForgeAnswer FBSForgeSession::Word(const FString& Action, EBSForgeRefusal Reason) const
 {
-	Mirror.Restore(Purse.Snapshot());
+	FString Item;
+	FString Bonus;
+	const bool bEnchant = BSForgeOrder::ReadEnchant(Action, Item, Bonus);
 	FBSForgeAnswer Out;
-	const FBSEnchantments& Rules = Forge.GetConfig().Enchants;
-	Out.Reason = Forge.BuyEnchant(ItemId, EnchantId, Access, Items, Stats);
-	Out.bOk = Out.Reason == EBSForgeRefusal::None;
-	if (Out.bOk) { Out.Paid = Rules.Cost; }
-	Out.Text = Out.bOk ? Data.Texts.Get(TEXT("forge.enchanted")) : RefusalOf(Out.Reason, Rules.Cost);
+	Out.Reason = Reason;
+	Out.bOk = Reason == EBSForgeRefusal::None;
+	if (!Out.bOk) { Out.Text = RefusalOf(Reason, bEnchant ? Forge.GetConfig().Enchants.Cost : Forge.CostOf(Action)); }
+	else if (bEnchant) { Out.Text = Data.Texts.Get(TEXT("forge.enchanted")); }
+	else { Out.Text = Data.Texts.Get(Forge.GetConfig().FindMutation(Action) != nullptr ? TEXT("forge.mutated") : TEXT("forge.bought")); }
 	return Out;
 }
 

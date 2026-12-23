@@ -30,6 +30,8 @@ struct FBSMenuHubLabel
 	bool bInside = false;
 	/** Éloignement du héros (m) : une station lointaine s'efface un peu. */
 	float Distance = 0.f;
+	/** Le mannequin, et non une station. */
+	bool bTarget = false;
 	FBSMenuColor Tint;
 };
 
@@ -96,6 +98,10 @@ namespace BSMenuHub
 	inline constexpr float LabelHeight = 2.2f;
 	inline constexpr float DummyLabelHeight = 2.6f;
 	inline constexpr float LabelGapPx = 10.f;
+	/** Plus près que cela du mannequin, le héros s'entraîne : aucun nom de station ne passe devant sa cible (m). */
+	inline constexpr float TargetNearM = 6.f;
+	/** Une autre station que la plus proche n'est nommée que de loin (m). */
+	inline constexpr float FarNameM = 9.f;
 	inline constexpr float DummyX = -9.f;
 	inline constexpr float DummyZ = -5.f;
 	inline constexpr float SpawnX = 0.f;
@@ -108,6 +114,11 @@ namespace BSMenuHub
 	BESTSLAYER_API FBSMenuPoint ClampCenter(const FBSMenuPoint& Center, const FBSMenuPoint& Half, float ScreenW, float ScreenH, float Margin);
 	/** De combien monter R pour qu'il ne touche aucun des autres rectangles (écart Gap). */
 	BESTSLAYER_API float LiftToClear(const FBSMenuRect& R, const TArray<FBSMenuRect>& Others, float Gap);
+	/**
+	 * Noms à montrer, dans l'ordre où les poser (rangs dans Labels) : aucun pendant l'atelier ; près du mannequin, lui seul ;
+	 * dans une station, elle seule ; sinon la plus proche d'abord, puis les lointaines.
+	 */
+	BESTSLAYER_API TArray<int32> NamesToShow(const TArray<FBSMenuHubLabel>& Labels, bool bTraining);
 	/** Objectif de l'atelier avec les touches du joueur : « (clic maintenu) » devient « (RT maintenu) » à la manette. */
 	BESTSLAYER_API FString GoalText(const FString& Text, const FString& Attack, const FString& Jump);
 	/** Nom français d'un coup d'après son étiquette (training_dummy.gd > _move_name) ; vide si inconnu. */
@@ -119,7 +130,7 @@ class BESTSLAYER_API FBSMenuHubOverlay
 {
 public:
 	explicit FBSMenuHubOverlay(const FBSMenuCatalog& InCatalog) : Catalog(InCatalog) {}
-	/** Stations d'abord, mannequin en dernier (il s'écarte des noms déjà posés). */
+	/** Stations et mannequin ; BSMenuHub::NamesToShow choisit ceux que l'on voit. */
 	TArray<FBSMenuHubLabel> Labels;
 	FBSMenuWorkshop Workshop;
 	FBSMenuEnv Env;
@@ -133,6 +144,8 @@ public:
 	void ShowCue(const FString& Text, const FBSMenuColor& Tint, float Seconds);
 	/** La consigne s'efface tout de suite. */
 	void EndCue() { CueS = FMath::Min(CueS, Time - CueAt); }
+	/** Fait paraître et s'effacer les noms en douceur ; à appeler à chaque image une fois Labels rempli. */
+	void Settle(float Dt);
 	void Paint(IBSMenuCanvas& C) const;
 
 private:
@@ -141,6 +154,12 @@ private:
 	FBSMenuColor CueTint;
 	float CueAt = -10.f;
 	float CueS = 0.f;
+	/** Présence de chaque nom (0 à 1), par texte ; vide tant que Settle n'a pas servi. */
+	struct FPresence { FString Text; float Share = 0.f; };
+	TArray<FPresence> Presences;
+	float Share(const FBSMenuHubLabel& Label, bool bWanted) const;
+	/** Dégâts mesurés, à lire dans l'atelier quand le mannequin n'a plus d'étiquette. */
+	FString TargetLine() const;
 	FBSMenuRect WorkshopRect(const IBSMenuCanvas& C) const;
 	void PaintWorkshop(IBSMenuCanvas& C) const;
 };

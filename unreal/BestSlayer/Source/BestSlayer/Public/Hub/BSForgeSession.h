@@ -5,6 +5,7 @@
 // (UBSForgeSubsystem) donne l'état de la partie et répercute le résultat sur le héros.
 
 #include "CoreMinimal.h"
+#include "Hub/BSForgeSeat.h"
 #include "Hub/BSForgeSheetModel.h"
 #include "Items/BSHeroInventory.h"
 #include "Items/BSWeaponForge.h"
@@ -26,7 +27,7 @@ struct BESTSLAYER_API FBSForgeAnswer
 	EBSForgeRefusal Reason = EBSForgeRefusal::Unknown;
 	/** Phrase du pied d'écran : confirmation ou motif du refus. */
 	FString Text;
-	/** À retirer de la bourse de la partie (vide si refus). */
+	/** Déjà retiré de la bourse (vide si refus). */
 	TArray<FBSResourceAmount> Paid;
 };
 
@@ -47,14 +48,22 @@ public:
 	void Reattach(FBSHeroStats& Stats);
 	/** Partie reprise : rangs, mutations, renforts et tirages retrouvés, puis posés une seule fois sur le héros. Rien n'est racheté. */
 	void Restore(const FBSForgeSnapshot& Saved, FBSHeroStats& Stats);
+	/** Invité : reprend l'état dit par l'hôte. Ses stats, reçues de l'hôte, comptent déjà la forge : rien n'est posé. */
+	void Follow(const FBSForgeSnapshot& Told) { Forge.Restore(Told); }
 
 	/** Illustrations de tous les bonus, pour les lire avant l'ouverture. */
 	static TArray<FString> EnchantArtFiles();
 
 	/** Écran à montrer. Craft : flux « craft:<emplacement> », tiré une fois par objet puis gardé ; nul : aucun tirage. */
 	FBSForgeSheet Build(const FBSForgeAccess& Access, const FBSHeroStats& Stats, const FBSWallet& Purse, FBSGameRng* Craft);
-	FBSForgeAnswer Buy(const FString& Action, const FBSForgeAccess& Access, FBSHeroStats& Stats, const FBSWallet& Purse);
-	FBSForgeAnswer Enchant(const FString& ItemId, const FString& EnchantId, const FBSForgeAccess& Access, FBSHeroStats& Stats, const FBSWallet& Purse);
+	/**
+	 * Vérifie, encaisse sur Till, puis seulement pose le rang, la mutation ou le renfort (Action : voir BSForgeOrder). Un paiement
+	 * refusé laisse rang, stats et bourse intacts.
+	 */
+	FBSForgeAnswer Buy(const FString& Action, const FBSForgeAccess& Access, FBSHeroStats& Stats, IBSForgeTill& Till);
+
+	/** Phrase d'une réponse déjà jugée, ici ou chez l'hôte. */
+	FBSForgeAnswer Word(const FString& Action, EBSForgeRefusal Reason) const;
 
 	/** Un service au moins est payable avec cette bourse : l'avis entre les vagues le dit. */
 	bool CanAffordSomething(const FBSForgeAccess& Access, const FBSHeroStats& Stats, const FBSWallet& Purse);

@@ -91,6 +91,7 @@ class Painter:
 		return self.fonts[key]
 
 	def text(self, d):
+		d = dict(d, t=d["t"].replace("'", "\u2019")) # comme FBSMenuSlateCanvas
 		f = self.font(d["f"], d["px"] * d["sc"])
 		gap = d["tr"] * d["px"] * d["sc"] * SS / 1000
 		width = sum(f.getlength(c) + gap for c in d["t"]) if gap else f.getlength(d["t"])

@@ -427,6 +427,9 @@ namespace BSMenusTestUtil
 BS_TEST(FBSMenusTextsTest, "BestSlayer.Menus.Textes")
 {
 	FBSMenuTexts T;
+	FBSMenuTexts Quotes;
+	Quotes.ParsePo(FString(TEXT("msgid \"a.b\"\nmsgstr \"L'arme de l’hôte\"\n")));
+	BS_TRUE("une seule sorte d'apostrophe à l'écran", Quotes.Get(TEXT("a.b")) == FString(TEXT("L’arme de l’hôte")));
 	T.ParsePo(FString(TEXT("msgid \"\"\nmsgstr \"entête\"\n\nmsgid \"a.b\"\nmsgstr \"Vague %d sur %d\"\n\nmsgid \"a.long\"\nmsgstr \"\"\n\"Une \"\n\"suite\"\n\nmsgid \"Mot simple\"\nmsgstr \"x\"\n")));
 	BS_EQ("entrées à points", T.Num(), 2);
 	BS_TRUE("arguments", T.Format(TEXT("a.b"), {TEXT("2"), TEXT("3")}) == FString(TEXT("Vague 2 sur 3")));
@@ -911,12 +914,12 @@ BS_TEST(FBSMenusOnlineTest, "BestSlayer.Menus.CoopEnLigne")
 		BS_TRUE("échec lisible", PaintFlaws(Door, W < 1500.f ? "coop_echec_4_3" : (W > 2000.f ? "coop_echec_21_9" : "coop_echec"), W).IsEmpty());
 	}
 	Door.Resize(1920.f);
-	BS_TRUE("échec affiché", ShowsText(Door, TEXT("L'hôte ne répond pas")));
+	BS_TRUE("échec affiché", ShowsText(Door, TEXT("L’hôte ne répond pas")));
 	Door.Input(EBSMenuInput::Accept);
-	BS_TRUE("nouvel essai : l'ancien échec s'efface", !ShowsText(Door, TEXT("L'hôte ne répond pas")) && ShowsText(Door, TEXT("Connexion…")));
+	BS_TRUE("nouvel essai : l'ancien échec s'efface", !ShowsText(Door, TEXT("L’hôte ne répond pas")) && ShowsText(Door, TEXT("Connexion…")));
 	Failed.Notice.Serial = 1;
 	Door.SetView(Failed);
-	BS_TRUE("nouvel échec affiché", ShowsText(Door, TEXT("L'hôte ne répond pas")));
+	BS_TRUE("nouvel échec affiché", ShowsText(Door, TEXT("L’hôte ne répond pas")));
 	Door.Input(EBSMenuInput::Back);
 	BS_TRUE("retour ferme la porte", Door.HasEvent(TEXT("close")));
 
@@ -1729,19 +1732,57 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 		L.Anchor = {960.f + List[I].X * 60.f, 560.f + List[I].Z * 8.f};
 		O.Labels.Add(L);
 	}
+	FBSMenuHubLabel Dummy;
+	Dummy.Text = TEXT("Mannequin");
+	Dummy.Sub = TEXT("312  ·  Finisher  ·  118 dégâts/s");
+	Dummy.bTarget = true;
+	Dummy.bInFront = true;
+	Dummy.Distance = 14.f;
+	Dummy.Anchor = {960.f + BSMenuHub::DummyX * 60.f, 560.f};
+	O.Labels.Add(Dummy);
+	// Dans une station, elle seule est nommée
+	BS_TRUE("station seule nommée", BSMenuHub::NamesToShow(O.Labels, false).Num() == 1 && BSMenuHub::NamesToShow(O.Labels, false)[0] == 0);
+	O.Labels[0].bInside = false;
+	O.Labels[0].Distance = 14.f;
+	for (int32 I = 1; I < List.Num(); ++I) { O.Labels[I].Distance = I == 1 ? 5.f : 6.f + 2.f * static_cast<float>(I); }
+	const TArray<int32> Roam = BSMenuHub::NamesToShow(O.Labels, false);
+	BS_TRUE("la plus proche d'abord", Roam.Num() > 1 && Roam[0] == 1);
+	for (const int32 I : Roam) { BS_TRUE("les autres de loin", I == 1 || O.Labels[I].Distance >= BSMenuHub::FarNameM); }
 	FRecorder R;
 	O.Paint(R);
 	R.Save("hub_etiquettes");
 	BS_TRUE("étiquettes lisibles", Flaws(R).IsEmpty());
+	// Au mannequin : son nom seul, puis plus rien dès que l'atelier s'ouvre
+	O.Labels.Last().Distance = 3.f;
+	BS_TRUE("mannequin seul nommé", BSMenuHub::NamesToShow(O.Labels, false).Num() == 1 && BSMenuHub::NamesToShow(O.Labels, false)[0] == O.Labels.Num() - 1);
+	BS_EQ("rien pendant l'atelier", BSMenuHub::NamesToShow(O.Labels, true).Num(), 0);
 	O.Workshop.Start(TEXT("fantassin"));
 	O.Workshop.Hit(TEXT("finisher"), 1.f);
 	O.Workshop.Hit(TEXT("dash"), 2.9f);
-	O.ShowCue(FString(TEXT("ONDE D’ENTRAÎNEMENT  ·  [Clic droit] pour lever la garde")), BSMenuTint::SteelLight, 0.85f);
 	O.Time += 0.3f;
 	FRecorder R2;
 	O.Paint(R2);
 	R2.Save("hub_atelier");
 	BS_TRUE("atelier lisible", Flaws(R2).IsEmpty());
+	// L'onde n'est jouée qu'avec Brèche (BSHubPractice)
+	O.Workshop.Start(TEXT("breche"));
+	O.ShowCue(FString(TEXT("ONDE D’ENTRAÎNEMENT  ·  [Clic droit] pour lever la garde")), BSMenuTint::SteelLight, 0.85f);
+	O.Time += 0.3f;
+	FRecorder R3;
+	O.Paint(R3);
+	R3.Save("hub_atelier_breche");
+	BS_TRUE("onde lisible", Flaws(R3).IsEmpty());
+	// Un nom s'efface en douceur au lieu de disparaître d'un coup
+	O.Workshop.Stop();
+	O.Settle(0.f);
+	O.Workshop.Start(TEXT("breche"));
+	O.Settle(0.09f);
+	FRecorder Half;
+	O.Paint(Half);
+	O.Settle(1.f);
+	FRecorder Gone;
+	O.Paint(Gone);
+	BS_TRUE("effacement progressif", Half.Lines.Num() > Gone.Lines.Num());
 	BS_PASS;
 }
 

@@ -229,7 +229,7 @@ void FBSForgeScreen::Refresh(const FBSForgeSheet& NewSheet)
 	Rebuild();
 }
 
-void FBSForgeScreen::Answer(const FString& Text, bool bOk)
+void FBSForgeScreen::Answer(const FString& Text, bool bOk, const FString& Order)
 {
 	Status = Text;
 	bStatusOk = bOk;
@@ -242,6 +242,13 @@ void FBSForgeScreen::Answer(const FString& Text, bool bOk)
 	StrikeAt = Time;
 	if (JustUnlocked()) { Status = FString(TEXT("Forgé. Les mutations sont ouvertes : un bonus permanent, payé en or et en os")); }
 	const FBSForgeSheetRow* Row = SelectedRow();
+	FString Item;
+	FString Struck = Order;
+	BSForgeOrder::ReadEnchant(Order, Item, Struck);
+	for (const FBSForgeSheetRow& R : Rows())
+	{
+		if (!Struck.IsEmpty() && R.Action == Struck) { Row = &R; }
+	}
 	StruckAction = Row != nullptr ? Row->Action : FString();
 	StruckRank = Row != nullptr ? Row->Rank : 0;
 }
@@ -315,14 +322,7 @@ void FBSForgeScreen::Pay()
 		Answer(Why, false);
 		return;
 	}
-	if (Row->Kind == EBSForgeRowKind::Enchant)
-	{
-		Emit(TEXT("forge_enchant"), ShownItem()->Id + TEXT("|") + Row->Action);
-	}
-	else
-	{
-		Emit(TEXT("forge_buy"), Row->Action);
-	}
+	Emit(TEXT("forge_buy"), Row->Kind == EBSForgeRowKind::Enchant ? BSForgeOrder::Enchant(ShownItem()->Id, Row->Action) : Row->Action);
 }
 
 void FBSForgeScreen::Rebuild()
@@ -514,13 +514,17 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 		}
 		if (Row.Kind == EBSForgeRowKind::Mutation && !Row.bDone && !Row.bBarred && Time - UnlockAt < UnlockS)
 		{
-			// Mutation qui s'ouvre : l'or parcourt la ligne, puis son liseré s'éteint
+			// Mutation qui s'ouvre : l'or court sur le liseré, jamais sous le texte, qui garde son contraste
 			const float Age = (Time - UnlockAt) / UnlockS;
 			const float Gone = 1.f - Age;
-			const float At = Env.bReduceMotion ? 0.5f : FMath::Min(Age * 2.2f, 1.f);
-			C.Frame(R, 2.f, GoldLight.WithA(0.9f * Gone));
-			C.Glow(R, 22.f, Gold.WithA(0.4f * Gone * (Env.bPhotosensitive ? 0.4f : 1.f)));
-			C.Gradient(R, true, {{0.f, Gold.WithA(0.f)}, {FMath::Clamp(At, 0.02f, 0.98f), GoldLight.WithA(0.34f * Gone)}, {1.f, Gold.WithA(0.f)}});
+			const float At = Env.bReduceMotion ? 0.5f : FMath::Clamp(Age * 1.6f, 0.02f, 0.98f);
+			C.Glow({R.X, R.Y - 3.f, R.W, 3.f}, 16.f, Gold.WithA(0.34f * Gone * (Env.bPhotosensitive ? 0.4f : 1.f)));
+			C.Glow({R.X, R.Bottom(), R.W, 3.f}, 16.f, Gold.WithA(0.34f * Gone * (Env.bPhotosensitive ? 0.4f : 1.f)));
+			C.Frame(R, 2.f, Gold.WithA(0.75f * Gone));
+			for (const float Edge : {R.Y - 1.f, R.Bottom() - 3.f})
+			{
+				C.Gradient({R.X, Edge, R.W, 4.f}, true, {{0.f, GoldLight.WithA(0.f)}, {At, HotWhite.WithA(Gone)}, {1.f, GoldLight.WithA(0.f)}});
+			}
 		}
 		const FBSMenuRect Medal{R.X + 22.f, R.Y + 17.f, 72.f, 72.f};
 		DrawMedallion(C, Medal);

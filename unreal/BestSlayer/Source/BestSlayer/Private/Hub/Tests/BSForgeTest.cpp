@@ -284,6 +284,94 @@ BS_TEST(FBSForgeResumeTest, "BestSlayer.Forge.PartieReprise")
 	BS_PASS;
 }
 
+BS_TEST(FBSForgePayFirstTest, "BestSlayer.Forge.PaiementRefuse")
+{
+	// La bourse affichée suffit, mais l'encaissement échoue : rang, stats, renfort et bourse restent tels quels
+	FForgeRun R(TEXT("fantassin"));
+	R.Give(500, 9, 2, 4);
+	R.Take(TEXT("lame_aiguisee"));
+	const FBSForgeSheet Before = R.Build();
+	const FString Track = Before.Rows[0].Action;
+	const FString Item = Before.Items[0].Id;
+	const FString Bonus = Before.Items[0].Rows[0].Action;
+	const FString TrackBefore = Before.Rows[0].Line.Before;
+	const FString BonusBefore = Before.Items[0].Rows[0].Line.Before;
+	FTestTill Broken(R.Purse);
+	Broken.bRefuse = true;
+	for (const FString& Order : {Track, BSForgeOrder::Enchant(Item, Bonus)})
+	{
+		const FBSForgeAnswer A = R.Session.Buy(Order, R.Access, R.Stats, Broken);
+		BS_FALSE("achat refusé", A.bOk);
+		BS_TRUE("motif : le prix", A.Reason == EBSForgeRefusal::Cost);
+		BS_TRUE("rien de payé", A.Paid.IsEmpty());
+	}
+	const FBSForgeSheet After = R.Build();
+	BS_EQ("rang intact", After.WeaponRank, 0);
+	BS_SAME("stat de l'arme intacte", After.Rows[0].Line.Before, TrackBefore);
+	BS_FALSE("aucun renfort posé", After.Items[0].bEnchanted);
+	BS_SAME("stat du renfort intacte", After.Items[0].Rows[0].Line.Before, BonusBefore);
+	BS_EQ("or intact", R.Purse.Amount(TEXT("gold")), 500);
+	BS_EQ("sève intacte", R.Purse.Amount(TEXT("sap")), 4);
+	BS_TRUE("la même demande passe ensuite", R.Buy(*Track).bOk);
+	BS_PASS;
+}
+
+BS_TEST(FBSForgeTwoPlayersTest, "BestSlayer.Forge.Coop.DeuxJoueurs")
+{
+	// L'hôte (Fantassin, siège 1) et un invité (Brèche, siège 2) : l'invité demande, l'hôte juge, encaisse et répond
+	FForgeRun Host(TEXT("fantassin"));
+	FForgeRun Seat(TEXT("breche"));
+	Host.Give(500, 9, 0, 0);
+	Seat.Give(500, 9, 0, 3);
+	Host.Access.bSolo = false;
+	Seat.Access.bSolo = false;
+	Seat.Take(TEXT("lame_aiguisee"));
+	// Écran de l'invité : même héros, mêmes objets, ses propres copies ; il ne tire et ne paie rien
+	FForgeRun Guest(TEXT("breche"));
+	Guest.Take(TEXT("lame_aiguisee"));
+	Guest.Purse.Restore(Seat.Purse.Snapshot());
+	const auto Tell = [&Seat]() { FBSForgeSeatView V; V.Access = Seat.Access; V.Forge = Seat.Session.GetForge().Snapshot(); return V; };
+	(void)Seat.Build(); // l'hôte tire les propositions du siège
+	FBSForgeSeatView Told = Tell();
+	Guest.Session.Follow(Told.Forge);
+	const FBSForgeSheet Shown = Guest.Session.Build(Told.Access, Guest.Stats, Guest.Purse, nullptr);
+	BS_TRUE("l'invité voit les mêmes propositions", Shown.Items.Num() == 1 && Shown.Items[0].Rows.Num() == Seat.Build().Items[0].Rows.Num());
+	BS_SAME("la première aussi", Shown.Items[0].Rows[0].Action, Seat.Build().Items[0].Rows[0].Action);
+
+	const FString Order = BSForgeOrder::Enchant(Shown.Items[0].Id, Shown.Items[0].Rows[0].Action);
+	FTestTill Till(Seat.Purse);
+	const FBSForgeAnswer Judged = Seat.Session.Buy(Order, Seat.Access, Seat.Stats, Till);
+	BS_TRUE("l'hôte accorde", Judged.bOk && BSForgeOrder::Reply(Judged.Reason).IsEmpty());
+	BS_EQ("la bourse de l'invité paie", Seat.Purse.Amount(TEXT("sap")), 2);
+	BS_EQ("celle de l'hôte non", Host.Purse.Amount(TEXT("gold")), 500);
+	BS_FALSE("l'état du siège a changé", Tell() == Told);
+	Told = Tell();
+	Guest.Session.Follow(Told.Forge);
+	BS_TRUE("l'écran de l'invité suit", Guest.Session.Build(Told.Access, Guest.Stats, Guest.Purse, nullptr).Items[0].bEnchanted);
+	BS_SAME("même phrase chez l'invité", Guest.Session.Word(Order, BSForgeOrder::ReadReply(BSForgeOrder::Reply(Judged.Reason))).Text, Judged.Text);
+
+	// La vague part pendant qu'il hésite : refus de l'hôte, compris de l'invité
+	Seat.Access.bBetweenWaves = false;
+	const FBSForgeAnswer Late = Seat.Session.Buy(Shown.Rows[0].Action, Seat.Access, Seat.Stats, Till);
+	BS_FALSE("trop tard", Late.bOk);
+	BS_TRUE("motif transmis", BSForgeOrder::ReadReply(BSForgeOrder::Reply(Late.Reason)) == EBSForgeRefusal::Unavailable);
+	BS_TRUE("réponse illisible : refus", BSForgeOrder::ReadReply(TEXT("???")) == EBSForgeRefusal::Unavailable);
+	FString Item;
+	FString Bonus;
+	for (const TCHAR* Bad : {TEXT("enchant|"), TEXT("enchant|a"), TEXT("enchant||b"), TEXT("enchant|a|"), TEXT("enchant|a|b|c"), TEXT("track:a")})
+	{
+		BS_FALSE("demande mal formée", BSForgeOrder::ReadEnchant(Bad, Item, Bonus));
+	}
+
+	FBSForgeBench Bench;
+	Bench.Set(2, true);
+	Bench.Set(2, true);
+	BS_TRUE("un siège forge", Bench.Has(2) && Bench.Seats().Num() == 1);
+	Bench.Set(2, false);
+	BS_TRUE("plus personne", Bench.Seats().IsEmpty());
+	BS_PASS;
+}
+
 BS_TEST(FBSForgeNoticeTest, "BestSlayer.Forge.Abordable")
 {
 	FForgeRun R(TEXT("breche"));
@@ -503,7 +591,13 @@ BS_TEST(FBSForgeUnlockTest, "BestSlayer.Forge.Ecran.MutationsOuvertes")
 	BS_FALSE("rang 1 : rien ne s'ouvre", Forge(First));
 	Settle(S, 1.f);
 	BS_TRUE("rang 2 : les mutations s'ouvrent", Forge(First));
-	Settle(S, 1.f);
+	Settle(S, 0.35f);
+	{
+		FForgeRecorder C(1920.f);
+		S.Paint(C);
+		C.Save("forge-ouverture");
+	}
+	Settle(S, 0.65f);
 	BS_FALSE("l'annonce ne se répète pas", S.JustUnlocked());
 	BS_FALSE("ni au rang suivant", Forge(R.Build().Rows[1].Action));
 	BS_PASS;

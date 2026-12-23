@@ -1447,9 +1447,11 @@ void UBSMenuSubsystem::TickHub()
 	}
 	FBSMenuHubLabel Target;
 	Target.Text = TEXT("Mannequin");
+	Target.bTarget = true;
 	Target.Sub = Meter.Line(Overlay->Time);
 	Project(Target, BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ);
 	Overlay->Labels.Add(Target);
+	Overlay->Settle(GetWorld()->GetDeltaSeconds());
 
 	if (Near < 0 || bVeiled || !UBSInputBinder::WasJustPressed(*PC, TEXT("interact")) || UBSInputBinder::IsKeyOf(ClosingKey, TEXT("interact")))
 	{

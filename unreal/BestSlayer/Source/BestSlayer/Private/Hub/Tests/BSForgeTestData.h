@@ -67,6 +67,16 @@ namespace BSForgeTestUtil
 		return J;
 	}
 
+	/** Bourse d'essai ; bRefuse : le paiement échoue alors que la bourse affichée suffit. */
+	struct FTestTill : IBSForgeTill
+	{
+		FBSWallet& Purse;
+		bool bRefuse = false;
+		explicit FTestTill(FBSWallet& In) : Purse(In) {}
+		virtual const FBSWallet& Held() const override { return Purse; }
+		virtual bool Pay(const TArray<FBSResourceAmount>& Price) override { return !bRefuse && Purse.Spend(Price); }
+	};
+
 	/** Un joueur entre deux vagues. */
 	struct FForgeRun
 	{
@@ -103,15 +113,13 @@ namespace BSForgeTestUtil
 		FBSForgeSheet Build() { return Session.Build(Access, Stats, Purse, &Craft); }
 		FBSForgeAnswer Buy(const TCHAR* Action)
 		{
-			const FBSForgeAnswer A = Session.Buy(Action, Access, Stats, Purse);
-			if (A.bOk) { Purse.Spend(A.Paid); }
-			return A;
+			FTestTill Till(Purse);
+			return Session.Buy(Action, Access, Stats, Till);
 		}
 		FBSForgeAnswer Enchant(const FString& Item, const FString& Id)
 		{
-			const FBSForgeAnswer A = Session.Enchant(Item, Id, Access, Stats, Purse);
-			if (A.bOk) { Purse.Spend(A.Paid); }
-			return A;
+			FTestTill Till(Purse);
+			return Session.Buy(BSForgeOrder::Enchant(Item, Id), Access, Stats, Till);
 		}
 	};
 }
