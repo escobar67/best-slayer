@@ -99,6 +99,9 @@ struct BESTSLAYER_API FBSVfxSpear
 	int32 Seed = 0;
 	/** Plus près de l'œil que ceci (cm), elle s'affine et s'efface ; 0 : jamais. */
 	float NearCm = 0.f;
+	/** Fin effilée : sur ses derniers TipCm, sa largeur et sa force tombent à TipThin ; 0 : non. */
+	float TipCm = 0.f;
+	float TipThin = 1.f;
 };
 
 /** Pointe qui jaillit du sol, tient, puis se rétracte (éclats de temps du Talon, améthystes de Brèche). */

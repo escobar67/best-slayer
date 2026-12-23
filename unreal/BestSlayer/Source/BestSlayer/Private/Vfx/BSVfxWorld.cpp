@@ -1029,14 +1029,28 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 
 void ABSVfxWorld::OnDemainHit(const FBSDemain9HitInfo& Hit)
 {
-	const bool bHeavy = Hit.Tag == TEXT("elan");
-	if (!Hit.Target || !(bHeavy || Hit.Tag == TEXT("dash_attack")))
+	const bool bLunge = FBSDemainFx::OwnsImpact(Hit.Tag.ToString());
+	const bool bEcho = Hit.Tag == TEXT("elan_echo") || Hit.Tag == TEXT("elan_inverse") || Hit.Tag == TEXT("paradoxe");
+	if (!Hit.Target || !(bLunge || bEcho))
 	{
 		return;
 	}
 	const FVector Feet = HeroFeet();
 	Begin(Feet, static_cast<float>(FloorUnder(Feet).Z), 1, 0.4f);
-	DemainFx.LungeHit(Sim, Config, Hit.ImpactPoint, bHeavy);
+	FBSDemainTarget Body;
+	Body.Feet = Hit.TargetFeet;
+	Body.RadiusCm = Hit.TargetRadius;
+	Body.HeightCm = Hit.TargetHeight;
+	FVector View;
+	Eye(View);
+	if (bEcho)
+	{
+		FBSDemainFx::EchoHit(Sim, Config, Hit.Direction, Body, View);
+		return;
+	}
+	const bool bHeavy = Hit.Tag == TEXT("elan");
+	const FVector Along = Demain.IsValid() ? Demain->GetKit().AttackDir() : Hit.Direction;
+	DemainFx.LungeHit(Sim, Config, Feet, Along, Body, View, DemainRadius(bHeavy), bHeavy, Hit.bCrit);
 }
 
 void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
@@ -1098,7 +1112,7 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 			const FVector Right = BSVfxMath::Yaw(Along, 90.f);
 			const FVector Start = Event.From + FVector(0, 0, 100);
 			const FVector End = Event.To + FVector(0, 0, 100);
-			DemainFx.Echo(Sim, Config, Event.From, Event.To, DemainRadius(true), Event.Count > 0, ClearAhead(End, Along),
+			DemainFx.Echo(Sim, Config, Event.From, Event.To, DemainRadius(true), ClearAhead(End, Along),
 				FMath::Min(ClearAhead(Start, Right), ClearAhead(End, Right)), FMath::Min(ClearAhead(Start, Right * -1.0), ClearAhead(End, Right * -1.0)));
 		}
 		else

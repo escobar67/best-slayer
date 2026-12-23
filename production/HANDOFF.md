@@ -27,6 +27,15 @@
   **Attend le PC** : compilation (nouveau module `ImageCore` dans `BestSlayer.Build.cs`), place des barres d'ennemis à l'écran, clavier AZERTY.
   Reste : réaffectation des touches et résolution, U12, illustrations d'objets schématiques ou en double.
   Reproduire : `BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus interface hud`, puis `unreal/tools/menu_previews.py <dossier> <sortie>`.
+- 2026-12-23 (Claude, fil « Porter Demain-9 vers Unreal ») : **touche de la percée et de l'Élan de Demain-9, troisième tour AAA
+  (H41 à H45)** : étoile à hauteur du pied, là où la lance entre dans le corps, visible de dos comme de profil ; une seule étoile
+  et une seule lumière par touche (`ABSMatchFx::ShowHit` laisse la place pour `dash_attack` et `elan`, chiffres gardés) ;
+  éclats de l'écho sur la cible ; lance de l'Élan effilée au contact ; corps mesuré avant les dégâts (œuf ou cube détruit) ;
+  l'éclair d'une touche passe même au plafond de particules. 523/523 tests au cloud, `check-engine.sh` sans erreur. Relecteur
+  neuf : 7,5/10, ses remarques corrigées ensuite, pas renotées. **Jamais compilé avec MSVC ni vu en jeu.**
+  Preuve : `production/qa/evidence/unreal-demain9-aaa-2026-12-22/tour3-touche-boss-echo.png` (aperçu hors moteur).
+  Attend le PC : étoile sur les vrais maillages de boss, halo réel, critique assez distinct.
+  Reproduire : `bash unreal/tools/cloud-tests/run.sh vfx` et `bash unreal/tools/vfx-preview/preview.sh <dossier> demain_ 17`.
 - 2026-12-23 (Claude, fil « Porter Demain-9 vers Unreal ») : **percée et Élan de Demain-9, second tour AAA (H28 à H32)** : la lance
   part de côté et finit au bout du pied, dans l'axe du coup ; l'étoile éclate sur la cible au contact (`OnDemain9HitBP`), rien
   si le coup rate ; deux lances de bord au rayon frappé, lu dans le kit ; l'écho de l'Élan rejoue la même lance, plus pâle ;
