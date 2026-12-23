@@ -2,6 +2,7 @@
 
 #include "Arena/BSArenaActor.h"
 #include "Arena/BSArenaLayout.h"
+#include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -28,6 +29,8 @@ namespace BSPvpFanalImpl
 	constexpr double BladeUpCm = 25.0;
 	constexpr double LowestCm = 40.0;
 	constexpr double OffWallCm = 12.0;
+	/** Coup au-delà du plafond : un choc de masse, sans la claque de wall_slam. */
+	const TCHAR* const DullSound = TEXT("imp_tank_masse");
 
 	/** Matière du modèle → matière de la Fonderie. */
 	const TCHAR* MaterialFor(const FString& Name)
@@ -243,7 +246,18 @@ int32 ABSPvpFanal::ReceiveHeroHit(const FBSHitPacket& Packet)
 		return 0;
 	}
 	// Un coup vaut le même prix quel que soit le build (F-P10) : le chiffre affiché reste 1
-	return OnStruck.Execute(Team, Attacker) > 0.f ? 1 : 0;
+	if (OnStruck.Execute(Team, Attacker) > 0.f)
+	{
+		return 1;
+	}
+	// Au-delà du plafond de coups par seconde (F-P10) : rien n'est perdu, mais la pierre répond quand même, en plus sourd
+	FVector At;
+	if (CanReceiveHitFrom(*Attacker) && GetStrikePoint(Attacker->GetActorLocation(), At))
+	{
+		if (ABSPvpEffects* Fx = Effects.Get()) { Fx->PlayCapped(At, Attacker->GetActorLocation() - At); }
+		if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayEvent(BSPvpFanalImpl::DullSound, At); }
+	}
+	return 0;
 }
 
 void ABSPvpFanal::Tick(float DeltaSeconds)

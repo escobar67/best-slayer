@@ -1031,6 +1031,7 @@ void ABSPvpDirector::ReturnHome(FBSPvpFighter& F, const FVector2D& At, float Gua
 	if (UBSHeroViewComponent* Look = Body->FindComponentByClass<UBSHeroViewComponent>()) { Look->NotePlacedLook(); }
 	if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Return, Feet, 0.f, FMath::Max(GuardS, 1.f)))
 	{
+		Mark->Tint(TeamColor(F.Team)); // on sait d'un coup d'œil si celui qui revient protégé est des siens
 		Mark->AttachToActor(Body, FAttachmentTransformRules::KeepWorldTransform);
 		// Le héros a sa propre séquence de retour : le trait commun la cacherait
 		const UBSHeroEntranceComponent* Show = Body->FindComponentByClass<UBSHeroEntranceComponent>();

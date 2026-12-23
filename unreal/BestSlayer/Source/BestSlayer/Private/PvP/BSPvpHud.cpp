@@ -982,7 +982,7 @@ namespace BSPvpHudViewImpl
 		const float Slant = bWide ? 5.f : 2.f;
 		const int32 Level = BSPvpHudModel::PressureLevel(N, H.Cfg.Gauge);
 		const float Beat = Level >= 2 ? Wave(H.TimeS, Level == 3 ? H.Cfg.Gauge.OverPulseHz : H.Cfg.Gauge.BeatHz) : 0.f;
-		const FBSMenuColor Full = Level == 0 ? TeamColor : Pal.Alert;
+		const FBSMenuColor Full = Level == 0 || !bMine ? TeamColor : Pal.Alert; // le rouge n'annonce que son propre danger
 		// Plaque pleine : les dents vides se lisent aussi devant un ciel clair
 		C.Rect(FBSMenuRect{R.X - 3.f, R.Y - 3.f, R.W + 6.f, R.H + 6.f}, FBSMenuColor{0.03f, 0.025f, 0.02f, 0.92f});
 		C.Line(FBSMenuPoint{R.X, R.Bottom() + 1.f}, FBSMenuPoint{R.Right(), R.Bottom() + 1.f}, 2.f, Pal.IronLight);
@@ -1042,7 +1042,7 @@ namespace BSPvpHudViewImpl
 		{
 			const FString Over = H.TrF(TEXT("pvp.hud.over"), {{TEXT("n"), FString::FromInt(S.Notches.Over)}});
 			const float X = bMine ? Shape.Right() + 10.f : Shape.X - 10.f - C.TextWidth(Over, Num, D.Value);
-			C.Text(X, R.Y - 4.f, Over, Num, D.Value, BSPvpDraw::Mix(Pal.Alert, Pal.Ink, 0.15f + 0.25f * Wave(H.TimeS, H.Cfg.Gauge.OverPulseHz)));
+			C.Text(X, R.Y - 4.f, Over, Num, D.Value, BSPvpDraw::Mix(bMine ? Pal.Alert : TeamColor, Pal.Ink, 0.15f + 0.25f * Wave(H.TimeS, H.Cfg.Gauge.OverPulseHz)));
 		}
 		C.Text(R.X, R.Y - 4.f, PercentText(H, BSPvpHudImpl::Percent(S.Ratio)), Num, D.Value, Pal.Ink, bMine ? EBSMenuAlign::Right : EBSMenuAlign::Left, R.W);
 	}

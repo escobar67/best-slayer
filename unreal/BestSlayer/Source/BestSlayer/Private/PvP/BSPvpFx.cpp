@@ -426,7 +426,7 @@ void BSPvpFx::Gift(FBSVfxMesh& Solid, FBSVfxMesh& Glow, const FVector& Eye, cons
 	using namespace BSPvpFxImpl;
 	const double K = L.Scale;
 	const FBSPvpFrame F = Feet.Moved(0, 0, 5.0 + 3.0 * FMath::Sin(L.Time * 2.2f));
-	const FLinearColor Band = Shade(L.Ribbon, 0.62f);
+	const FLinearColor Team = Burnt(L.Ribbon), Band = Shade(Team, 0.36f);
 	const auto B = [&](double Cx, double Cy, double Cz, double Hx, double Hy, double Hz, const FLinearColor& C) { BSPvpShapes::Box(Solid, F, FVector(Cx, Cy, Cz) * K, FVector(Hx, Hy, Hz) * K, C); };
 	// coffre : corps de fer noirci, montants, bandes et rivets
 	B(0, 0, 25, 32, 44, 24, DarkIron);
@@ -493,8 +493,8 @@ void BSPvpFx::Gift(FBSVfxMesh& Solid, FBSVfxMesh& Glow, const FVector& Eye, cons
 	// le liseré du ruban luit : l'équipe se lit de loin
 	for (const double S : {-1.0, 1.0})
 	{
-		Flat4(Glow, F.P(33.6 * K, S * 7.4 * K, 0), F.P(33.6 * K, S * 6.2 * K, 0), F.P(33.6 * K, S * 6.2 * K, 50 * K), F.P(33.6 * K, S * 7.4 * K, 50 * K), WithAlpha(L.Ribbon, 0.3f));
-		Flat4(Glow, F.P(-33.6 * K, S * 7.4 * K, 0), F.P(-33.6 * K, S * 6.2 * K, 0), F.P(-33.6 * K, S * 6.2 * K, 50 * K), F.P(-33.6 * K, S * 7.4 * K, 50 * K), WithAlpha(L.Ribbon, 0.3f));
+		Flat4(Glow, F.P(33.6 * K, S * 7.4 * K, 0), F.P(33.6 * K, S * 6.2 * K, 0), F.P(33.6 * K, S * 6.2 * K, 50 * K), F.P(33.6 * K, S * 7.4 * K, 50 * K), WithAlpha(Team, 0.16f));
+		Flat4(Glow, F.P(-33.6 * K, S * 7.4 * K, 0), F.P(-33.6 * K, S * 6.2 * K, 0), F.P(-33.6 * K, S * 6.2 * K, 50 * K), F.P(-33.6 * K, S * 7.4 * K, 50 * K), WithAlpha(Team, 0.16f));
 	}
 }
 
@@ -574,20 +574,26 @@ void BSPvpFx::Fog(FBSVfxMesh& Dust, const FVector& Eye, const FVector& Center, f
 	}
 }
 
+FLinearColor BSPvpFx::Burnt(const FLinearColor& C)
+{
+	return C.R > C.B ? FLinearColor(C.R * 0.9f, C.G * 0.5f, C.B * 0.3f, C.A) : C;
+}
+
 float BSPvpFx::RiftLight(float T, float DelayS, float FadeS)
 {
 	const float K = FMath::Clamp(T / FMath::Max(DelayS, 0.01f), 0.f, 1.f);
 	return (0.6f + 4.4f * K * K) * (1.f - FMath::Clamp((T - DelayS) / FMath::Max(FadeS, 0.01f), 0.f, 1.f));
 }
 
-void BSPvpFx::Rift(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& Eye, const FVector& Feet, const FLinearColor& Col, float T, float DelayS, float FadeS)
+void BSPvpFx::Rift(FBSVfxMesh& Solid, FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& Eye, const FVector& Feet, const FLinearColor& TeamCol, float T, float DelayS, float FadeS)
 {
 	using namespace BSPvpFxImpl;
 	const float K = FMath::Clamp(T / FMath::Max(DelayS, 0.01f), 0.f, 1.f);
 	const float Out = 1.f - FMath::Clamp((T - DelayS) / FMath::Max(FadeS, 0.01f), 0.f, 1.f);
 	if (Out <= 0.f) { return; }
 	const float R = (35.f + 115.f * K * K) * (0.35f + 0.65f * Out);
-	const FLinearColor Core = Mix(Col, FLinearColor(1.f, 1.f, 1.f), 0.4f);
+	// Neuf lames s'additionnent : on part plus sombre que la braise voulue, sinon le cœur vire à l'or
+	const FLinearColor Core = Burnt(TeamCol), Col = Burnt(Core);
 	// colonne de lames de lumière qui vrillent ; large au sol, elle s'éteint à 14 m
 	for (int32 I = 0; I < 9; ++I)
 	{
@@ -601,9 +607,19 @@ void BSPvpFx::Rift(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& Eye, const
 			Points.Add(Feet + FVector(FMath::Cos(A), FMath::Sin(A), 0) * (R * 0.55f * (1.f - 0.45f * V)) + FVector(0, 0, 6.0 + 1400.0 * V * V * (0.6 + 0.4 * Hash(I, 123))));
 			Widths.Add(R * 0.34f * (1.f - 0.7f * V));
 		}
-		BSPvpShapes::Ribbon(Glow, Eye, Points, Widths, WithAlpha(I % 3 == 0 ? Core : Col, (0.035f + 0.1f * K) * Out), WithAlpha(Col, 0.f), Hash(I, 125));
+		BSPvpShapes::Ribbon(Glow, Eye, Points, Widths, WithAlpha(I % 3 == 0 ? Core : Col, (0.03f + 0.07f * K) * Out), WithAlpha(Col, 0.f), Hash(I, 125));
 	}
 	BSPvpShapes::Soft(Glow, Eye, Feet + FVector(0, 0, 110), R * 1.5f, Col, (0.02f + 0.05f * K) * Out, 1.5f);
+	// dalles soulevées en couronne : le sol casse, ce n'est pas la lumière d'un butin
+	for (int32 I = 0; I < 11; ++I)
+	{
+		const float A = 6.28f * (I + 0.6f * Hash(I, 141)) / 11.f;
+		const FVector Dir(FMath::Cos(A), FMath::Sin(A), 0);
+		const float High = (30.f + 75.f * Hash(I, 143)) * K * Out;
+		if (High < 2.f) { continue; }
+		const FVector Foot = Feet + Dir * (R * (0.75 + 0.35 * Hash(I, 145))) - FVector(0, 0, 8);
+		BSPvpShapes::Tube(Solid, Foot, Foot + Dir * (High * 0.45) + FVector(0, 0, High), 13.f + 12.f * Hash(I, 147), 3.f, 5, Shade(DarkIron, 0.8f + 0.7f * Hash(I, 149)));
+	}
 	// gravats aspirés vers le haut et poussière au pied
 	for (int32 I = 0; I < 14; ++I)
 	{

@@ -140,11 +140,11 @@ void ABSPvpEffects::PlayArrival(const FVector& Feet, const FLinearColor& Color, 
 {
 	FMoment& M = Moments.AddDefaulted_GetRef();
 	M.Life = DelayS + BSPvpEffectsImpl::RiftFadeS;
-	M.Draw = [Feet, Color, DelayS](const FVector& Eye, float Now, FBSVfxMesh&, FBSVfxMesh& G, FBSVfxMesh& D)
+	M.Draw = [Feet, Color, DelayS](const FVector& Eye, float Now, FBSVfxMesh& S, FBSVfxMesh& G, FBSVfxMesh& D)
 	{
-		BSPvpFx::Rift(G, D, Eye, Feet, Color, Now, DelayS, BSPvpEffectsImpl::RiftFadeS);
+		BSPvpFx::Rift(S, G, D, Eye, Feet, Color, Now, DelayS, BSPvpEffectsImpl::RiftFadeS);
 	};
-	UPointLightComponent* Lamp = AddLamp(*this, Color, 9.f);
+	UPointLightComponent* Lamp = AddLamp(*this, BSPvpFx::Burnt(Color), 9.f);
 	Lamp->SetWorldLocation(Feet + FVector(0.f, 0.f, 140.f));
 	M.Lamp = Lamp;
 	M.Energy = [DelayS](float Age) { return BSPvpFx::RiftLight(Age, DelayS, BSPvpEffectsImpl::RiftFadeS); };

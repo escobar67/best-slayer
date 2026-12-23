@@ -206,7 +206,7 @@ int main(int Argc, char** Argv)
 		L.Time = T;
 		const FBSPvpFrame F = FBSPvpFrame::Upright(FVector(0, 0, 0), -150.f);
 		Lamp(BSPvpFx::GiftSpark(F, L), FLinearColor(1.f, .4f, .08f), 1.1f, 240.f);
-		Lamp(FVector(0, 0, 140), Foe, .5f, 300.f);
+		Lamp(FVector(0, 0, 140), BSPvpFx::Burnt(Foe), .5f, 300.f);
 		BSPvpFx::Gift(So, G, Cam, F, L);
 		Hero(So, FBSPvpFrame::Upright(FVector(60, 170, 0), 200.f), Rgb("#3E5470"));
 	};
@@ -224,8 +224,8 @@ int main(int Argc, char** Argv)
 	};
 	const auto Rift = [&](float T, FBSVfxMesh& So, FBSVfxMesh& G, FBSVfxMesh& D)
 	{
-		Lamp(FVector(0, 0, 140), Foe, BSPvpFx::RiftLight(T, 2.5f, .4f) * .5f, 900.f);
-		BSPvpFx::Rift(G, D, Cam, FVector(0, 0, 0), Foe, T, 2.5f, .4f);
+		Lamp(FVector(0, 0, 140), BSPvpFx::Burnt(Foe), BSPvpFx::RiftLight(T, 2.5f, .4f) * .5f, 900.f);
+		BSPvpFx::Rift(So, G, D, Cam, FVector(0, 0, 0), Foe, T, 2.5f, .4f);
 		Hero(So, FBSPvpFrame::Upright(FVector(-300, 160, 0), 0.f), Rgb("#3E5470"));
 	};
 	const auto Fog = [&](float T, FBSVfxMesh& So, FBSVfxMesh& G, FBSVfxMesh& D)

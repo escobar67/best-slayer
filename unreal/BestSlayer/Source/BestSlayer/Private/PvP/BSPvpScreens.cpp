@@ -46,6 +46,8 @@ namespace BSPvpScreensImpl
 	constexpr float BarEliteK = 1.45f;
 	/** Marge de portée du viseur (m), celle du HUD de la partie solo. */
 	constexpr float AimMarginM = 0.5f;
+	/** Hauteur visible des murs du Débordement : leur collision monte bien plus haut. */
+	constexpr double SeenWallCm = 140.0;
 	const TCHAR* const GuideSection = TEXT("BestSlayer.Profil");
 	const TCHAR* const GuideKey = TEXT("PvpConsignesVues");
 	const TCHAR* const AbilityIds[3] = {TEXT("dash"), TEXT("skill"), TEXT("ult")};
@@ -448,9 +450,15 @@ bool UBSPvpHudWidget::IsClearTo(const FVector& World, const AActor* Skip) const
 	Without.AddIgnoredActor(Skip);
 	Without.AddIgnoredActor(PC->GetPawn());
 	FHitResult Hit;
-	if (GetWorld()->LineTraceSingleByObjectType(Hit, Camera->GetCameraLocation(), World, FCollisionObjectQueryParams(ECC_WorldStatic), Without))
+	TArray<FHitResult> Hits;
+	GetWorld()->LineTraceMultiByObjectType(Hits, Camera->GetCameraLocation(), World, FCollisionObjectQueryParams(ECC_WorldStatic), Without);
+	for (const FHitResult& Block : Hits)
 	{
-		return false;
+		// Un mur du Débordement arrête les corps jusqu'à 6 m mais se voit à 1,4 m : au-dessus, l'œil passe comme la caméra
+		const UPrimitiveComponent* Part = Block.GetComponent();
+		const bool bUnseen = Part && Part->GetCollisionResponseToChannel(ECC_Camera) == ECR_Ignore
+			&& (Block.bStartPenetrating || Block.ImpactPoint.Z > Director->GetActorLocation().Z + BSPvpScreensImpl::SeenWallCm);
+		if (!bUnseen) { return false; }
 	}
 	for (TActorIterator<ABSPvpFanal> It(GetWorld()); It; ++It)
 	{
@@ -468,14 +476,17 @@ bool UBSPvpHudWidget::IsFoeAimed(const UBSMatchHeroRig& Rig) const
 	{
 		return false;
 	}
-	const FVector From = Camera->GetCameraLocation();
+	// Même départ que la visée des coups (SolveAim) : à hauteur du héros, jamais derrière le mur où passe la caméra
+	const FVector Lens = Camera->GetCameraLocation();
+	const FVector Axis = Camera->GetCameraRotation().Vector();
+	const FVector From = Lens + Axis * FMath::Max(FVector::DotProduct(Hero->GetActorLocation() - Lens, Axis), 0.0);
 	FCollisionObjectQueryParams Solid;
 	Solid.AddObjectTypesToQuery(ECC_WorldStatic);
 	Solid.AddObjectTypesToQuery(ECC_Pawn);
 	FCollisionQueryParams Without;
 	Without.AddIgnoredActor(Hero);
 	FHitResult Hit;
-	const FVector End = From + Camera->GetCameraRotation().Vector() * Data->Vitals.Aim.TargetRangeM * 100.f;
+	const FVector End = From + Axis * Data->Vitals.Aim.TargetRangeM * 100.f;
 	const bool bHit = GetWorld()->LineTraceSingleByObjectType(Hit, From, End, Solid, Without);
 	const float ReachCm = (Rig.GetReachM() + BSPvpScreensImpl::AimMarginM) * 100.f;
 	// Les murs d'un Fanal ne sont ni du décor fixe ni un corps : ils cachent ce qui est derrière, et seul l'adverse se vise
@@ -617,7 +628,8 @@ void UBSPvpHudWidget::ReadPlayers(FBSPvpHudFrame& Out, float Dt)
 		if (!Body || F.bDown || F.Slot == D->LocalSlot) { continue; }
 		const FVector Feet = Body->GetActorLocation() - FVector(0.f, 0.f, Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 		const FVector Tag = Feet + FVector(0.f, 0.f, Data->Hud.Markers.HeightM * 100.f);
-		if (bLook && !IsClearTo(Tag, Body)) { HiddenSlots.Add(F.Slot); }
+		// Un allié reste repéré à travers le décor, comme dans Godot : seul l'adversaire se cache
+		if (bLook && F.Team != D->LocalTeam() && !IsClearTo(Tag, Body)) { HiddenSlots.Add(F.Slot); }
 		float FarM = 0.f;
 		P.bOnScreen = Project(Tag, P.Screen, FarM) && !HiddenSlots.Contains(F.Slot) && P.Screen.X >= 0.f && P.Screen.X <= BaseWidth && P.Screen.Y <= IBSPvpCanvas::Height;
 	}

@@ -320,3 +320,8 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 - **V-39. « Votre Fanal est attaqué »** s'affiche au centre avec le son de danger, au plus toutes les 10 s, quand un héros adverse le frappe. Le bruit du coup ne porte pas jusqu'à la fosse.
 - **V-40. La fin du Débordement joue la musique de victoire ou de défaite**, silence à égalité, et le boss figé se tait. Godot laissait courir la musique de combat.
 - **V-41. Bande de cartes d'un tiers moins haute**, cartes non choisies plus transparentes : le héros et le sol restent visibles pendant le choix, puisque la partie continue.
+- **V-42. Chaque coup sur le Fanal répond.** Au-delà de 3 coups par seconde, les dégâts restent nuls (F-P10), mais la pierre fait une gerbe grise et un choc sourd. Dans Godot, ces coups étaient muets.
+- **V-43. L'ambre adverse brûle vers la braise sur le coffre piégé et l'arrivée du mini-boss**, dont les dalles du sol se soulèvent. L'ambre clair passait pour l'or d'un butin légendaire.
+- **V-44. Rouge de la jauge de pression : seulement pour sa propre moitié.** Quand l'adversaire déborde, sa crémaillère bat dans sa couleur. Godot rougissait les deux.
+- **V-45. Barres, noms et viseur ignorent la partie invisible des murs.** Les murs se voient à 1,4 m mais arrêtent jusqu'à 6 m : dos au mur, tout s'éteignait. L'allié reste repéré à travers le décor.
+- **V-46. Les éclats de retour prennent la couleur de l'équipe** : on sait si le héros protégé est un adversaire.
