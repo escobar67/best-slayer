@@ -73,6 +73,10 @@ namespace BSMenuSubsystemDetail
 		bool bOpenHome = false;
 		/** Dernière partie lancée : la partie complète. Le parvis garde ainsi le bon catalogue. */
 		bool bFullGame = false;
+		/** Session en ligne : elle continue pendant les changements de carte. */
+		FBSMenuOnlineView Online;
+		/** Dernier message du réseau lu avant de fermer l'écran. */
+		FBSMenuOnlineNotice OnlineRead;
 	};
 	FSession& Session()
 	{
@@ -100,13 +104,13 @@ namespace BSMenuSubsystemDetail
 		UBSMenuSubsystem* Menus = World != nullptr ? World->GetSubsystem<UBSMenuSubsystem>() : nullptr;
 		if (Menus == nullptr || Args.Num() == 0)
 		{
-			UE_LOG(LogBestSlayer, Display, TEXT("bs.Menu accueil | heros | pause | victoire | defaite | options | credits | records | guide | hub | fermer"));
+			UE_LOG(LogBestSlayer, Display, TEXT("bs.Menu accueil | heros | pause | victoire | defaite | options | credits | records | guide | hub | coop | reconnexion | fermer"));
 			return;
 		}
 		Menus->RunCommand(Args[0]);
 	}
 	FAutoConsoleCommandWithWorldAndArgs GMenuCommand(TEXT("bs.Menu"),
-		TEXT("Ouvre un menu : accueil, heros, pause, victoire, defaite, options, credits, records, guide, hub, fermer."),
+		TEXT("Ouvre un menu : accueil, heros, pause, victoire, defaite, options, credits, records, guide, hub, coop, reconnexion, fermer."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&MenuCommand));
 }
 
@@ -211,6 +215,7 @@ bool UBSMenuSubsystem::EnsureReady()
 		const int32 FinalWave = Feed != nullptr && Feed->GetFinalWave() > 0 ? Feed->GetFinalWave() : 3;
 		FBSMenuAvailability Open = IsFullGame() ? BSMenuCatalog::FullGame(BSArenaStage::Known()) : BSMenuCatalog::ShortRun(FinalWave);
 		if (!BSPractice::Available(UE_BUILD_SHIPPING != 0)) { Open.HiddenEntries.AddUnique(TEXT("practice")); }
+		if (!OnOnlineRequest().IsBound()) { Open.HiddenEntries.AddUnique(TEXT("online")); }
 		bCatalogOk = bFiles && BSMenuCatalog::Build(Files, Open, Catalog, Errors);
 		for (const FString& Error : Errors)
 		{
@@ -436,6 +441,92 @@ void UBSMenuSubsystem::OpenHome(EBSMenuHomePhase Phase)
 	const TSharedPtr<FBSMenuHome> Home = MakeShared<FBSMenuHome>(Catalog, Profile, Phase);
 	Home->bWardrobe = Hub.IsValid() && Phase == EBSMenuHomePhase::Hero;
 	Push(EBSMenuScreenKind::Home, Home);
+	const FBSMenuOnlineView& Online = BSMenuSubsystemDetail::Session().Online;
+	const FBSMenuOnlineNotice& Read = BSMenuSubsystemDetail::Session().OnlineRead;
+	const bool bNews = Online.Stage == EBSMenuOnlineStage::Offline && !Online.Notice.Key.IsEmpty() && !(Online.Notice.Serial == Read.Serial && Online.Notice.Key == Read.Key);
+	if (Phase == EBSMenuHomePhase::Main && (Online.Stage == EBSMenuOnlineStage::Lobby || bNews))
+	{
+		OpenOnline(); // salon toujours ouvert : l'équipe s'y retrouve ; ou avis à lire (l'hôte est parti)
+	}
+}
+
+// --- Coop en ligne -------------------------------------------------------------------------------------------------
+
+UBSMenuSubsystem::FOnOnlineRequest& UBSMenuSubsystem::OnOnlineRequest()
+{
+	static FOnOnlineRequest Request;
+	return Request;
+}
+
+void UBSMenuSubsystem::SetOnlineView(const FBSMenuOnlineView& View)
+{
+	BSMenuSubsystemDetail::Session().Online = View;
+	FBSMenuScreen* Screen = Shown(EBSMenuScreenKind::Online);
+	if (View.Stage == EBSMenuOnlineStage::Playing)
+	{
+		// Ni salon ni accueil devant la partie ; la pause et les options, elles, restent
+		bHomeWanted = false;
+		if (Screen != nullptr || Shown(EBSMenuScreenKind::Home) != nullptr) { CloseAll(); }
+		return;
+	}
+	if (Screen != nullptr) { static_cast<FBSMenuOnline*>(Screen)->SetView(View); }
+}
+
+void UBSMenuSubsystem::OpenOnline()
+{
+	if (Shown(EBSMenuScreenKind::Online) != nullptr || !EnsureReady())
+	{
+		return;
+	}
+	const FBSMenuOnlineView& View = BSMenuSubsystemDetail::Session().Online;
+	const FBSMenuOnlineNotice& Read = BSMenuSubsystemDetail::Session().OnlineRead;
+	const TSharedRef<FBSMenuOnline> Screen = MakeShared<FBSMenuOnline>(Catalog, View);
+	if (View.Notice.Serial == Read.Serial && View.Notice.Key == Read.Key) { Screen->MarkRead(); }
+	Push(EBSMenuScreenKind::Online, Screen);
+}
+
+void UBSMenuSubsystem::SetReconnect(bool bLost, float Seconds)
+{
+	if (!bLost)
+	{
+		Remove(EBSMenuScreenKind::Reconnect);
+		return;
+	}
+	if (Shown(EBSMenuScreenKind::Reconnect) == nullptr)
+	{
+		if (!EnsureReady())
+		{
+			return;
+		}
+		Push(EBSMenuScreenKind::Reconnect, MakeShared<FBSMenuReconnect>(Catalog.Texts));
+		// Ouvert sans geste du joueur : ses touches sont celles qu'il tenait en combat
+		if (const ABSMatchPlayerController* MatchPC = Cast<ABSMatchPlayerController>(Player())) { Shown(EBSMenuScreenKind::Reconnect)->Env.bPad = MatchPC->IsOnGamepad(); }
+	}
+	static_cast<FBSMenuReconnect*>(Shown(EBSMenuScreenKind::Reconnect))->SetSeconds(Seconds);
+}
+
+FBSMenuScreen* UBSMenuSubsystem::Shown(EBSMenuScreenKind Kind) const
+{
+	for (const FEntry& Entry : Stack)
+	{
+		if (Entry.Kind == Kind) { return Entry.Screen.Get(); }
+	}
+	return nullptr;
+}
+
+void UBSMenuSubsystem::Remove(EBSMenuScreenKind Kind)
+{
+	for (int32 I = Stack.Num() - 1; I >= 0; --I)
+	{
+		if (Stack[I].Kind != Kind) { continue; }
+		if (Stack.Num() == 1)
+		{
+			CloseAll();
+			return;
+		}
+		Stack.RemoveAt(I);
+		Widget->SetScreen(Stack.Last().Screen);
+	}
 }
 
 void UBSMenuSubsystem::ReplayRun(int32 Row)
@@ -445,9 +536,9 @@ void UBSMenuSubsystem::ReplayRun(int32 Row)
 		return;
 	}
 	const FBSMenuLaunch& Past = Profile.RecentRuns[Row];
-	FBSMenuProfile Shown = Profile;
-	Shown.Last = Past;
-	const TSharedPtr<FBSMenuHome> Home = MakeShared<FBSMenuHome>(Catalog, Shown, EBSMenuHomePhase::Setup);
+	FBSMenuProfile Filled = Profile;
+	Filled.Last = Past;
+	const TSharedPtr<FBSMenuHome> Home = MakeShared<FBSMenuHome>(Catalog, Filled, EBSMenuHomePhase::Setup);
 	Home->PresetSeed(Past.SeedText);
 	Push(EBSMenuScreenKind::Home, Home);
 }
@@ -661,6 +752,8 @@ void UBSMenuSubsystem::Open(EBSMenuScreenKind Kind)
 	case EBSMenuScreenKind::Credits: Push(Kind, MakeShared<FBSMenuCredits>(Catalog)); break;
 	case EBSMenuScreenKind::Records: Push(Kind, MakeShared<FBSMenuRecords>(Catalog, Profile)); break;
 	case EBSMenuScreenKind::Guide: Push(Kind, MakeShared<FBSMenuGuide>(Catalog, HeroId(), Overlay.IsValid() && Overlay->Workshop.IsOpen())); break;
+	case EBSMenuScreenKind::Online: OpenOnline(); break;
+	case EBSMenuScreenKind::Reconnect: SetReconnect(true, 30.f); break;
 	case EBSMenuScreenKind::Guest: break; // seul son système sait le construire (OpenGuest)
 	}
 }
@@ -689,8 +782,10 @@ void UBSMenuSubsystem::Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScre
 	Entry.Kind = Kind;
 	Entry.Screen = Screen;
 	Stack.Add(Entry);
-	// L'écran de fin laisse vivre le décor ; les autres figent la partie
-	if (Kind != EBSMenuScreenKind::End && !bPausedByMenu && !UGameplayStatics::IsGamePaused(this))
+	// L'écran de fin laisse vivre le décor, une partie en ligne n'attend personne ; ailleurs, le menu fige la partie
+	const EBSMenuOnlineStage Stage = BSMenuSubsystemDetail::Session().Online.Stage;
+	const bool bRuns = Kind == EBSMenuScreenKind::End || Kind == EBSMenuScreenKind::Reconnect || Stage == EBSMenuOnlineStage::Loading || Stage == EBSMenuOnlineStage::Playing;
+	if (!bRuns && !bPausedByMenu && !UGameplayStatics::IsGamePaused(this))
 	{
 		bPausedByMenu = UGameplayStatics::SetGamePaused(this, true);
 	}
@@ -896,6 +991,7 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 	}
 	else if (Id == TEXT("resume") || Id == TEXT("close"))
 	{
+		if (Shown(EBSMenuScreenKind::Online) != nullptr) { BSMenuSubsystemDetail::Session().OnlineRead = BSMenuSubsystemDetail::Session().Online.Notice; }
 		Pop();
 	}
 	else if (Id == TEXT("options"))
@@ -921,6 +1017,24 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 		{
 			FPlatformApplicationMisc::ClipboardCopy(*Profile.RecentRuns[Row].SeedText);
 		}
+	}
+	else if (Id == TEXT("online"))
+	{
+		OpenOnline();
+	}
+	else if (Id.StartsWith(BSMenuOnline::Prefix()))
+	{
+		OnOnlineRequest().Broadcast(Id.RightChop(FCString::Strlen(BSMenuOnline::Prefix())), Event.Arg);
+	}
+	else if (Id == TEXT("paste"))
+	{
+		FString Pasted;
+		FPlatformApplicationMisc::ClipboardPaste(Pasted);
+		if (FBSMenuScreen* Screen = Shown(EBSMenuScreenKind::Online)) { Screen->Pasted(Pasted); }
+	}
+	else if (Id == TEXT("copy"))
+	{
+		FPlatformApplicationMisc::ClipboardCopy(*Event.Arg);
 	}
 	else if (Id == TEXT("workshop"))
 	{
@@ -1389,8 +1503,13 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 	{
 		ApplyVolumes(Heard);
 	}
-	if (World == nullptr || PC == nullptr || PC->GetPawn() == nullptr)
+	if (World == nullptr || PC == nullptr)
 	{
+		return;
+	}
+	if (PC->GetPawn() == nullptr)
+	{
+		Dispatch(); // liaison coupée, héros parti : les écrans répondent quand même
 		return;
 	}
 	BindWorld();
@@ -1443,6 +1562,8 @@ void UBSMenuSubsystem::Tick(float DeltaTime)
 	TickClosingKey(*PC);
 	TickHub();
 	const bool bAuto = BSMenuSubsystemDetail::AutoMenus();
+	const EBSMenuOnlineStage Stage = BSMenuSubsystemDetail::Session().Online.Stage;
+	if (Stage == EBSMenuOnlineStage::Loading || Stage == EBSMenuOnlineStage::Playing) { bHomeWanted = false; } // carte ouverte pour une partie en ligne
 	// La partie complète attend le choix du joueur : rien n'y est encore publié
 	if (bHomeWanted && (Feed != nullptr || IsFullGame()))
 	{
@@ -1500,6 +1621,14 @@ void UBSMenuSubsystem::RunCommand(const FString& Name)
 	else if (Name == TEXT("guide"))
 	{
 		Open(EBSMenuScreenKind::Guide);
+	}
+	else if (Name == TEXT("coop"))
+	{
+		OpenOnline();
+	}
+	else if (Name == TEXT("reconnexion"))
+	{
+		SetReconnect(true, 30.f);
 	}
 	else if (Name == TEXT("hub"))
 	{

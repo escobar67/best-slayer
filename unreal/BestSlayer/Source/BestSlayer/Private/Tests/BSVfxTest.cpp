@@ -583,6 +583,61 @@ BS_TEST(FBSVfxWaveTest, "BestSlayer.Vfx.Wave.ShowsExactHitBand")
 	BS_PASS;
 }
 
+BS_TEST(FBSVfxWaveHoleTest, "BestSlayer.Vfx.Wave.NoFalseGap")
+{
+	// V40 : tout l'anneau blesse, donc aucun passage de plus de 80 cm entre deux pierres du front, et rien de plus haut que la règle
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	float Widest = 0.f, Top = 0.f;
+	for (int32 Id = 1; Id <= 12; ++Id)
+	{
+		for (int32 Shot = 2; Shot <= 9; ++Shot)
+		{
+			FBSVfxSim S = BSVfxTestKit::Sim(C);
+			FBSVfxWave W = BSVfxRecipes::MakeWave(C, C.SignatureOf(TEXT("contremaitre")), Id, BSVfxTestKit::Zero, 100.f, 1300.f, 1.f, 110.f, 45.f);
+			W.DebrisPerS = W.DustPerS = W.SparksPerS = 0.f;
+			S.StartWave(W);
+			S.Step(0.1f * static_cast<float>(Shot));
+			const float R = S.GetWaves()[0].Radius();
+			FBSVfxMesh Glow, Dust, Solid;
+			S.Build(FVector(-900, 0, 400), Glow, Dust, Solid);
+			// Tour découpé en cases d'un quart de degré, cochées par l'arc que couvre chaque triangle du front
+			constexpr int32 Cells = 1440;
+			TArray<uint8> Full;
+			for (int32 I = 0; I < Cells; ++I) { Full.Add(0); }
+			for (int32 I = 0; I + 2 < Solid.Triangles.Num(); I += 3)
+			{
+				float From = 0.f, Lo = 0.f, Hi = 0.f, High = 0.f;
+				bool bFront = true;
+				for (int32 K = 0; K < 3; ++K)
+				{
+					const FVector& V = Solid.Vertices[Solid.Triangles[I + K]];
+					const float A = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(V.Y), static_cast<float>(V.X)));
+					bFront = bFront && V.X * V.X + V.Y * V.Y > static_cast<double>(R * R);
+					High = FMath::Max(High, static_cast<float>(V.Z));
+					if (K == 0) { From = A; }
+					const float Off = BSVfxMath::Wrap(A - From + 180.f, 360.f) - 180.f;
+					Lo = FMath::Min(Lo, Off);
+					Hi = FMath::Max(Hi, Off);
+				}
+				Top = FMath::Max(Top, High);
+				if (!bFront || High < 8.f) { continue; } // moins de 8 cm : invisible de la caméra de jeu
+				for (int32 Cell = FMath::FloorToInt((From + Lo) * 4.f); Cell <= FMath::FloorToInt((From + Hi) * 4.f); ++Cell) { Full[((Cell % Cells) + Cells) % Cells] = 1; }
+			}
+			int32 Run = 0, Worst = 0;
+			for (int32 I = 0; I < Cells * 2; ++I)
+			{
+				Run = Full[I % Cells] != 0 ? 0 : Run + 1;
+				Worst = FMath::Max(Worst, Run);
+			}
+			Widest = FMath::Max(Widest, 2.f * PI * R * static_cast<float>(FMath::Min(Worst, Cells)) / static_cast<float>(Cells));
+		}
+	}
+	BS_TRUE("Aucun trou de plus de 80 cm", Widest < 80.f);
+	BS_TRUE("Aucune pierre plus haute qu'avant", Top < 45.f * 1.35f * 1.2f + 1.f);
+	BS_PASS;
+}
+
 BS_TEST(FBSVfxZoneTest, "BestSlayer.Vfx.Zone.EnvelopeAndLanes")
 {
 	FBSVfxZoneLayer L;

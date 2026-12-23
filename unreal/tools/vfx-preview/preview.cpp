@@ -17,6 +17,7 @@
 #include "Presentation/BSBossArrival.h"
 #include "Presentation/BSEndShot.h"
 #include "Presentation/BSForgeDoorModel.h"
+#include "Vfx/BSAaaRift.h"
 #include "Vfx/BSDemainFx.h"
 #include "Vfx/BSVfxRecipes.h"
 
@@ -495,7 +496,7 @@ int main(int Argc, char** Argv)
 			if (T >= .6f && T < .617f) { ZoneStrike(S, C, ZoneKindOf(C, TEXT("feu")), FVector(400, 0, 0), 260.f); S.StartZone(MakeZone(ZoneKindOf(C, TEXT("feu")), 7, FVector(400, 0, 0), 260.f, -1.f)); } }},
 		{"elite_foudre", {.25f, .5f, .66f, .74f}, [&](FBSVfxSim& S) { ZoneOmen(S, C, ZoneKindOf(C, TEXT("foudre")), FVector(400, 0, 0), 260.f, .6f); }, [&](FBSVfxSim& S, float T) {
 			if (T >= .6f && T < .617f) { ZoneStrike(S, C, ZoneKindOf(C, TEXT("foudre")), FVector(400, 0, 0), 260.f); } }},
-		{"melee", {.3f, .55f, .66f, .9f}, [&](FBSVfxSim& S) { ZoneOmen(S, C, ZoneKindOf(C, TEXT("feu")), FVector(450, -330, 0), 260.f, .6f, 1); ZoneOmen(S, C, ZoneKindOf(C, TEXT("foudre")), FVector(450, 330, 0), 260.f, .6f, 2); }, [&](FBSVfxSim& S, float T) {
+		{"melee", {.3f, .55f, .66f, .9f}, [&](FBSVfxSim& S) { S.SetBladeCalm(1.f); ZoneOmen(S, C, ZoneKindOf(C, TEXT("feu")), FVector(450, -330, 0), 260.f, .6f, 1); ZoneOmen(S, C, ZoneKindOf(C, TEXT("foudre")), FVector(450, 330, 0), 260.f, .6f, 2); }, [&](FBSVfxSim& S, float T) {
 			if (T >= .25f && T < .266f) { TankSlam(S, C, FVector(500, 0, 0), FVector(-1, 0, 0), 300.f, 60.f); }
 			if (T >= .5f && T < .516f) { BrecheDisc(S, C, Z0, F, 400.f, .3f, 1.f); }
 			if (T >= .6f && T < .617f) { ZoneStrike(S, C, ZoneKindOf(C, TEXT("feu")), FVector(450, -330, 0), 260.f); ZoneStrike(S, C, ZoneKindOf(C, TEXT("foudre")), FVector(450, 330, 0), 260.f); S.StartZone(MakeZone(ZoneKindOf(C, TEXT("feu")), 7, FVector(450, -330, 0), 260.f, -1.f)); } }},
@@ -625,6 +626,11 @@ int main(int Argc, char** Argv)
 				BSArrivalFx::FRift R;
 				R.Foot = RiftAt; R.Toward = FVector(-1, 0, 0); R.TimeS = TimeS; R.Open = BSBossArrival::Opening(TimeS, RiftCfg); R.EnergyRef = C.Budget.EnergyRef;
 				BSArrivalFx::DrawRift(G, D, RiftCfg, R, Cam); }, true, FVector(-620, 90, 260), FVector(1500, 0, 620)},
+		// Faille de partie (E19) : à la distance du combat, puis de loin
+		{"faille_partie", {.18f, .45f, 1.6f, 3.2f}, [](FBSVfxSim&) {}, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) {
+			BSAaaRift::FTear R; R.Foot = FVector(500, 0, 0); R.Toward = FVector(-1, 0, 0); R.AgeS = TimeS; R.EnergyRef = C.Budget.EnergyRef; BSAaaRift::Draw(G, D, C.MatchRift, R, Cam); }, true, FVector(-420, 60, 260), FVector(500, 0, 190)},
+		{"faille_partie_loin", {.45f, 1.6f, 3.2f, 3.4f}, [](FBSVfxSim&) {}, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) {
+			BSAaaRift::FTear R; R.Foot = FVector(2600, 200, 0); R.Toward = FVector(-1, 0, 0); R.AgeS = TimeS; R.EnergyRef = C.Budget.EnergyRef; R.Fade = TimeS > 3.3f ? .5f : 1.f; BSAaaRift::Draw(G, D, C.MatchRift, R, Cam); }, true, FVector(-420, 60, 260), FVector(900, 0, 120)},
 		{"arrivee_saut", {.24f, .4f, .8f, 1.4f}, [&](FBSVfxSim& S) { BSArrivalFx::LeapGust(S, C, LeapCfg, FVector(1000, 0, 0)); }, [&](FBSVfxSim& S, float T) {
 			if (T >= .18f && T < .196f) { BSArrivalFx::LeapImpact(S, C, LeapCfg, FVector(1000, 0, 0)); } }, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},
 		{"mort_ventre", {.06f, .3f, .7f, 1.6f}, [&](FBSVfxSim& S) { BSRemains::Splash(S, C, ToadCfg, FVector(1100, 0, 180), FVector(1100, 0, 0), 12.f); }, {}, {}, true, FVector(-560, 60, 330), FVector(900, 0, 200)},

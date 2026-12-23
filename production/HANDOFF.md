@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-23 (Claude, fil « Porter le reste de l'interface vers Unreal ») : **coop en ligne, côté écran** : porte (ouvrir, rejoindre), salon
+  (héros, puis équipe, réglages et adresses), reconnexion (`UI/Menus/BSMenuOnline`), dessin des signaux (`UI/Hud/BSRunHudSignals`), entrée
+  « Coop en ligne » à l'accueil (cachée tant que le réseau n'est pas lié). Décisions D-37 à D-41. Tests `BestSlayer.Menus.Salon*`,
+  `BestSlayer.Interface.TeamSignals`. **Reste au fil réseau** : se lier à `UBSMenuSubsystem::OnOnlineRequest()`, appeler `SetOnlineView` et
+  `SetReconnect`, peindre `BSRunHudSignals::Paint` dans son widget. **ATTEND LE PC** : compilation MSVC (module ApplicationCore), saisie et
+  collage de l'adresse sur AZERTY, pavé à la manette, deux vraies machines.
 - 2026-12-23 (Claude, fil « Porter la sauvegarde et les réglages vers Unreal ») : **retouches de la reprise** (U32, U33, E40, E41, C47), après la PR 525.
   La pause dit que la partie est gardée et sépare les sorties qui la perdent ; événement, portail ou Faille en cours annoncés avant de suspendre ;
   partie d'une ancienne version ou fichier abîmé expliqués dès l'accueil ; souris bousculée sans effet dans les menus ; niveau, arène et difficulté
@@ -55,8 +61,9 @@
   acteur `ABSAaaWorld`) : planches animées, déformation de l'air, laser et bile de la Mère-Crachat, crochet et cœur ouvert du
   Recycleur, zones de danger, coups et morts par matière, choc au mur, silhouette du héros derrière un obstacle, contour, auras,
   coup de lentille d'ultime, arrivées des héros. Réglages : `unreal/BestSlayer/Data/vfx_aaa.json`. Matériaux :
-  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-29 : `unreal/DECISIONS.md`, section 7.
-  Relecteurs neufs : 6, 6,5 puis 6,7/10, remarques corrigées après chaque tour ; retours du contrôle qualité (V26 à V35) repris.
+  `unreal/tools/setup_aaa_materials.py` (lancé par `matin.ps1`). Décisions FX-01 à FX-42 : `unreal/DECISIONS.md`, section 7.
+  Relecteurs neufs : 6, 6,5, 6,7, 6 puis 7/10, remarques corrigées après chaque tour ; retours du contrôle qualité (V04 à V39) repris.
+  Faille de partie (E19) : vraie déchirure violette (`Vfx/BSAaaRift`) à la place des deux sphères.
   **Jamais compilé avec MSVC ni vu en jeu.** **Attend le PC** : sens des décalques de zone, mode de réfraction, place du
   coup de lentille dans la chaîne d'image, intensité des lueurs, coût avec 60 ennemis.
   Reproduire : `bash unreal/tools/cloud-tests/run.sh aaa`, `bash unreal/tools/cloud-tests/check-engine.sh`,

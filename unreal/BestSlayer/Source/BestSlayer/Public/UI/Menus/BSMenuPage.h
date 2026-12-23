@@ -162,6 +162,10 @@ public:
 	void Wheel(float Delta) { OnWheel(Delta); }
 	/** Caractères tapés ou collés dans le champ en cours de saisie. */
 	virtual void Typed(const FString&) {}
+	/** Texte collé : par défaut comme s'il était tapé. */
+	virtual void Pasted(const FString& Text) { Typed(Text); }
+	/** Vrai quand un collage a une destination. */
+	virtual bool WantsPaste() const { return IsTyping(); }
 	/** Vrai pendant une saisie : les lettres vont au champ, pas aux raccourcis. */
 	virtual bool IsTyping() const { return false; }
 	/** Vrai pendant le choix d'une touche : clavier, souris et manette vont à KeyPressed, plus à la navigation. */
@@ -211,6 +215,8 @@ protected:
 	virtual void OnPaint(IBSMenuCanvas& Canvas) const = 0;
 	/** Faux pendant une entrée en scène : les commandes sont ignorées (ou la font sauter). */
 	virtual bool AcceptsInput() const { return true; }
+	/** Vrai pendant une saisie au clavier : survoler un autre élément ne la coupe pas. */
+	virtual bool IgnoresHover() const { return false; }
 
 	FString T(const FString& Key) const { return Texts.Get(Key); }
 	void Emit(const FString& Id, const FString& Arg = FString()) { Events.Add(FBSMenuEvent{Id, Arg}); }
