@@ -133,6 +133,56 @@ struct BESTSLAYER_API FBSMusicConfig
 	float PvpBossLayers[3] = {1.f, 1.f, 1.f};
 };
 
+/** Boucle de présence d'un boss (`audio.json > boss_soundscape > <id> > loops`, `boss_soundscape.gd`). */
+struct BESTSLAYER_API FBSPresenceLoop
+{
+	FString Event;
+	/** Niveau au repos (dB) et ajout à pleine vitesse de marche. */
+	float Db = -10.f;
+	float MovingDb = 0.f;
+	/** Hauteur qui suit la vitesse des rouages (`pitch_from = "rpm"`) : rpm / RpmRef, bornée. */
+	bool bPitchFromRpm = false;
+	float RpmRef = 600.f;
+	float PitchMin = 0.8f;
+	float PitchMax = 1.6f;
+};
+
+/** Présence sonore continue d'un boss : boucles collées à lui et voix au repos (`boss_soundscape.gd`). */
+struct BESTSLAYER_API FBSBossPresence
+{
+	FString BossId;
+	TArray<FBSPresenceLoop> Loops;
+	/** Voix au repos (`boss_vocals`) toutes les [Min, Max] s ; absent = aucune. */
+	bool bIdleVocal = false;
+	float IdleVocalMinS = 6.f;
+	float IdleVocalMaxS = 11.f;
+};
+
+/** Réverbération d'une carte sur les Effets (`arena_maps.json > maps.<id>.reverb`, champs d'AudioEffectReverb). */
+struct BESTSLAYER_API FBSArenaReverb
+{
+	bool bOn = false;
+	float RoomSize = 0.8f;
+	float Damping = 0.5f;
+	float Spread = 1.f;
+	float Hipass = 0.f;
+	float Wet = 0.5f;
+	float PredelayMs = 150.f;
+	float PredelayFeedback = 0.4f;
+};
+
+/** Traitement de la sortie (`default_bus_layout.tres`, bus Master) : compresseur puis limiteur. */
+struct BESTSLAYER_API FBSMasterDynamics
+{
+	float CompThresholdDb = -12.f;
+	float CompRatio = 3.f;
+	/** Défauts d'AudioEffectCompressor (attack_us 20, release_ms 250) et d'AudioEffectHardLimiter (ceiling −0,3 dB). */
+	float CompAttackMs = 0.02f;
+	float CompReleaseMs = 250.f;
+	float LimiterCeilingDb = -0.3f;
+	float LimiterReleaseMs = 100.f;
+};
+
 /** Réglages des sons (`audio.json`, défauts = ceux de `audio_service.gd` quand une clé manque). */
 struct BESTSLAYER_API FBSAudioConfig
 {
@@ -168,7 +218,12 @@ struct BESTSLAYER_API FBSAudioConfig
 	float DuckDb = -4.f;
 	float DuckHoldS = 1.f;
 	FBSMusicConfig Music;
+	/** Présence continue de chaque boss (`boss_soundscape`). */
+	TArray<FBSBossPresence> Presence;
+	FBSMasterDynamics Master;
 
+	/** Présence d'un boss ; nullptr s'il n'en a pas. */
+	const FBSBossPresence* FindPresence(const FString& BossId) const;
 	/** Événement déclaré ; nullptr sinon. */
 	const FBSSoundEventDef* FindEvent(const FString& Id) const;
 	bool HasEvent(const FString& Id) const { return FindEvent(Id) != nullptr; }

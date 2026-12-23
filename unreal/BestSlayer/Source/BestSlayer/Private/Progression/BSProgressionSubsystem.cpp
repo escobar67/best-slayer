@@ -684,12 +684,12 @@ void UBSProgressionSubsystem::PlayCollectSound(const ABSGroundPickup& Pickup) co
 
 // --- Cartes ---------------------------------------------------------------------------------------------------------
 
-void UBSProgressionSubsystem::OpenReward(int32 Slot)
+void UBSProgressionSubsystem::OpenReward(int32 Slot, const FString& MinRarity)
 {
-	if (IsRunning()) { QueueOffer(Slot, EBSOfferKind::Boss, 0); }
+	if (IsRunning()) { QueueOffer(Slot, EBSOfferKind::Boss, 0, MinRarity); }
 }
 
-void UBSProgressionSubsystem::QueueOffer(int32 Slot, EBSOfferKind Kind, int32 Level)
+void UBSProgressionSubsystem::QueueOffer(int32 Slot, EBSOfferKind Kind, int32 Level, const FString& MinRarity)
 {
 	const bool bBoss = Kind == EBSOfferKind::Boss;
 	// Coop : tirée tout de suite, les cartes ne dépendent pas du moment où le joueur les regarde. Solo : à l'ouverture
@@ -697,7 +697,8 @@ void UBSProgressionSubsystem::QueueOffer(int32 Slot, EBSOfferKind Kind, int32 Le
 	FQueuedOffer Offer;
 	Offer.Kind = Kind;
 	Offer.Level = Level;
-	Offer.OfferId = bNow ? Run->OpenOffer(Slot, bBoss, Level) : -1;
+	Offer.MinRarity = MinRarity;
+	Offer.OfferId = bNow ? Run->OpenOffer(Slot, bBoss, Level, MinRarity) : -1;
 	if (bAutoPick)
 	{
 		if (Offer.OfferId > 0) { Run->Choose(Slot, Offer.OfferId, 0); }
@@ -787,7 +788,7 @@ void UBSProgressionSubsystem::HandleCardsNeeded(EBSOfferKind Kind, int32 Level)
 	}
 	else
 	{
-		ShownOffer = Run->OpenOffer(LocalSlot, Kind == EBSOfferKind::Boss, Level);
+		ShownOffer = Run->OpenOffer(LocalSlot, Kind == EBSOfferKind::Boss, Level, Offer.MinRarity);
 	}
 	if (UBSOfferScreenWidget* S = Screen.Get(); S && ShownOffer > 0) { S->SetCards(Run->Cards(ShownOffer)); }
 }

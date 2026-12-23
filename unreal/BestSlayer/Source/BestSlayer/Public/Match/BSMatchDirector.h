@@ -166,6 +166,8 @@ private:
 	void DropMarks(int32 Group, float FadeS);
 	FVector FloorAt(const FVector2D& Point) const;
 	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig);
+	/** Réplique d'un boss : grande annonce affichée tout de suite, celles qui attendent passent après. */
+	void SayNow(const FString& Title, const FString& Sub, const FLinearColor& Color);
 	/** Son d'interface de la partie, sans place dans l'arène. */
 	void Chime(const TCHAR* EventId) const;
 	void Refuse(const FString& Code);
@@ -217,9 +219,11 @@ private:
 	/** Instant du carillon de victoire ; négatif : déjà joué. */
 	float ChimeAt = -1.f;
 	float CorpseShake = 0.9f, ChimeDelayS = 0.45f, OfferDelayS = 3.6f;
-	/** Offres retenues le temps de voir tomber le boss. */
+	/** Boss adaptatifs : ouvre la mémoire des esquives, y inscrit le héros et relaie la réplique du boss au HUD. */
+	void WatchHabits(UBSMatchHeroRig& Hero);
+	/** Offres retenues le temps de voir tomber le boss : rareté minimale de chacune, dans l'ordre. */
 	bool bHoldOffers = false;
-	int32 HeldOffers = 0;
+	TArray<FString> HeldOffers;
 	double LastKillAt = -1.0;
 	FVector LastKillFeet = FVector::ZeroVector;
 	bool bEnraged = false;
@@ -229,6 +233,8 @@ private:
 	TWeakObjectPtr<UBSMatchHeroRig> Rig;
 	TWeakObjectPtr<UBSProgressionSubsystem> Progress;
 	FDelegateHandle ItemHandle;
+	FDelegateHandle HabitHandle;
+	FDelegateHandle DodgeHandle;
 	/** Au moins une image du héros écoulée : ses PV de départ sont connus. */
 	float BaseMaxHealth = 0.f;
 	/** Dernier relevé envoyé aux menus : niveau et or restent lisibles une fois la progression fermée. */
