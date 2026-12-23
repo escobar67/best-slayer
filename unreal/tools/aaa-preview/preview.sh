@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Planches d'aperçu des effets AAA, sans moteur :
+#   bash unreal/tools/aaa-preview/preview.sh <dossier de sortie> [filtre] [effets par planche]
+# Les formules des matériaux sont celles de setup_aaa_materials.py et setup_play_materials.py, compilées telles quelles.
+# Rendu logiciel approché (pas une capture Unreal) : juge formes, tailles, couleurs et rythme avant le PC.
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export BS_REPO="$(cd "$HERE/../../.." && pwd)" BS_HERE="$HERE/../cloud-tests" BS_SRC="$HERE/../../BestSlayer/Source/BestSlayer"
+DEST="${1:?dossier de sortie}"
+BS_OUT="$(mktemp -d)"
+export BS_OUT
+trap 'rm -rf "${BS_OUT:?}"' EXIT
+mkdir "$BS_OUT/raw" "$BS_OUT/sheets"
+bash "$BS_HERE/modules/vfx.fixture.sh"
+python3 "$HERE/extract.py" "$BS_OUT/formulas.h"
+python3 - "$BS_REPO/assets/vfx/flipbooks" "$BS_OUT/sheets" <<'PY'
+import glob, os, sys
+from PIL import Image
+for path in glob.glob(os.path.join(sys.argv[1], "*.png")):
+    with open(os.path.join(sys.argv[2], os.path.basename(path)[:-4] + ".rgba"), "wb") as f:
+        f.write(Image.open(path).convert("RGBA").tobytes())
+PY
+g++ -std=c++20 -O2 -DBS_CLOUD_TESTS -I"$BS_HERE/shim" -I"$BS_SRC/Public" -I"$BS_SRC/Private/Tests" -I"$BS_OUT" -I"$HERE" -o "$BS_OUT/preview" "$HERE/preview.cpp" \
+	"$BS_SRC"/Private/Hero/Common/BSFlatJson.cpp "$BS_SRC"/Private/UI/BSHudModels.cpp "$BS_SRC"/Private/Vfx/BSVfx{Types,Sim,Config,Recipes,Feedback}.cpp \
+	"$BS_SRC"/Private/Bosses/BS{Crapaud,Recycleur}Logic.cpp "$BS_SRC"/Private/Vfx/BSAaa{Flip,Air,Laser,Hit,Extra,Hero,Zone}.cpp
+N="$(nproc)"
+PIDS=()
+for ((I = 0; I < N; ++I)); do "$BS_OUT/preview" "$BS_OUT/raw" "${2:-}" "$I" "$N" "$BS_OUT/sheets" & PIDS+=($!); done
+for P in "${PIDS[@]}"; do wait "$P"; done
+python3 "$HERE/../vfx-preview/sheet.py" "$BS_OUT/raw" "$DEST" "${3:-4}"

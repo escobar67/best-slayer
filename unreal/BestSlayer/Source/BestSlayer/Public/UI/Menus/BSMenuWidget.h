@@ -38,6 +38,8 @@ struct FBSMenuStickRepeat
 	float Y = 0.f;
 	int32 Held = -1;
 	float Wait = 0.f;
+	/** Stick qui vient d'être choisi comme touche : muet jusqu'à son retour au centre. */
+	bool bLocked = false;
 };
 
 /**
@@ -63,9 +65,11 @@ protected:
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+	virtual FReply NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 	virtual FReply NativeOnAnalogValueChanged(const FGeometry& InGeometry, const FAnalogInputEvent& InAnalogEvent) override;
 	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseButtonDoubleClick(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual FReply NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual FReply NativeOnMouseWheel(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
@@ -74,8 +78,16 @@ private:
 	TSharedPtr<FBSMenuScreen> Screen;
 	TSharedPtr<FBSMenuHubOverlay> Overlay;
 	FBSMenuStickRepeat Stick;
+	/** Dernière touche choisie dans la page des commandes, peut-être encore tenue. */
+	FKey Taken;
+	/** Stick poussé pendant la capture : choisi seulement s'il le reste un instant, sans bouton (L3 l'incline souvent). */
+	FKey StickWish;
+	float StickWishS = 0.f;
 	float BaseWidth = 1920.f;
 
 	FBSMenuPoint ToBase(const FGeometry& Geo, const FPointerEvent& Event) const;
 	void TickStick(float Dt);
+	/** Donne la touche à l'écran qui en attend une. */
+	void Capture(const FKey& Key);
+	void Take(const FKey& Key);
 };

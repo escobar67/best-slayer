@@ -53,8 +53,12 @@ public:
 	const FBSVfxConfig& GetConfig() const { return Config; }
 
 	// --- Mise en scène (Presentation/) ---
-	/** Joue une recette à At : Emit reçoit la simulation et ses réglages. Priorité d'un effet de boss. */
-	void Play(const FVector& At, float DurationS, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit);
+	/** Compte un effet dessiné ailleurs (coups d'ABSCombatFx et ABSMatchFx) dans la charge de l'image ; rend sa densité (0 : à taire). */
+	static float Count(const UObject* Context, int32 Priority, float DurationS);
+	/** Joue une recette à At : Emit reçoit la simulation et ses réglages. Priority : 1 vital (défaut, jamais réduit) … 4 ambiance. */
+	void Play(const FVector& At, float DurationS, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit, int32 Priority = 1);
+	/** Nourrit un effet continu (laser, flaques, crachats en vol) ; à appeler à chaque image, avant le tick de cet acteur. */
+	void Sustain(float GroundZ, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Feed);
 	/** Décor de lumière redessiné à chaque image (Faille, fond de forge) dans les couches Glow et Dust. Draw vide : retiré. */
 	using FOverlay = TFunction<void(const FVector& /*Camera*/, FBSVfxMesh& /*Glow*/, FBSVfxMesh& /*Dust*/)>;
 	void SetOverlay(FName Key, FOverlay Draw);

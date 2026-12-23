@@ -28,6 +28,7 @@
 #include "Misc/Paths.h"
 #include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxRecipes.h"
 
 namespace BSVfxActor
@@ -114,13 +115,21 @@ ABSVfxWorld* ABSVfxWorld::Ensure(UWorld& InWorld)
 	return Find(&InWorld);
 }
 
-void ABSVfxWorld::Play(const FVector& At, float DurationS, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit)
+void ABSVfxWorld::Play(const FVector& At, float DurationS, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit, int32 Priority)
 {
 	const FVector Ground = FloorUnder(At);
-	if (Begin(At, static_cast<float>(Ground.Z), 1, DurationS))
+	if (Begin(At, static_cast<float>(Ground.Z), Priority, DurationS))
 	{
 		Emit(Sim, Config);
 	}
+}
+
+void ABSVfxWorld::Sustain(float GroundZ, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Feed)
+{
+	Sim.Density = 1.f;
+	Sim.OpenFlash(GetWorld()->GetTimeSeconds());
+	Sim.FloorZ = GroundZ;
+	Feed(Sim, Config);
 }
 
 void ABSVfxWorld::SetOverlay(FName Key, FOverlay Draw)
@@ -249,6 +258,7 @@ void ABSVfxWorld::BeginPlay()
 	});
 	bReady = true;
 	BindHero();
+	ABSAaaWorld::Attach(*this);
 }
 
 void ABSVfxWorld::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -453,6 +463,12 @@ FVector ABSVfxWorld::SevereHand() const
 	return BSVfxRecipes::SevereChargeHand(Config, HeroFeet() + FVector(0, 0, Kit ? Kit->GetHoverHeightCm() : 0.f), HeroFacing());
 }
 
+float ABSVfxWorld::Count(const UObject* Context, int32 Priority, float DurationS)
+{
+	ABSVfxWorld* W = Find(Context);
+	return W ? W->Readability.Register(Priority, W->GetWorld()->GetTimeSeconds(), DurationS) : 1.f;
+}
+
 bool ABSVfxWorld::Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS)
 {
 	const float Scale = Readability.Register(Priority, GetWorld()->GetTimeSeconds(), DurationS);
@@ -512,6 +528,7 @@ void ABSVfxWorld::BossImpact(const ABSBossBase* Boss, FName Feel, const FVector&
 	if (W->Begin(Ground, static_cast<float>(Ground.Z), 1, 1.f))
 	{
 		BSVfxRecipes::BossDisc(W->Sim, W->Config, W->Config.SignatureOf(Id), Ground, RadiusCm, Attack && Attack->bCrater);
+		ABSAaaWorld::Shock(Boss, TEXT("boss"), Ground, RadiusCm);
 	}
 	BossFeel(Boss, Feel, Ground);
 }
@@ -607,6 +624,7 @@ void ABSVfxWorld::PetardExplode(const AActor* Petard, const FVector& At, float R
 	if (W->Begin(At, static_cast<float>(Ground.Z), 2, 0.8f))
 	{
 		BSVfxRecipes::PetardExplosion(W->Sim, W->Config, At, static_cast<float>(Ground.Z), RadiusCm);
+		ABSAaaWorld::Explosion(Petard, At, RadiusCm);
 	}
 	if (W->HeroPawn.IsValid())
 	{
@@ -662,6 +680,7 @@ void ABSVfxWorld::SetPhotosensitive(const UObject* Context, bool bOn)
 	if (ABSVfxWorld* W = Find(Context))
 	{
 		W->FlashGate.bPhotosensitive = bOn;
+		if (ABSAaaWorld* Extra = ABSAaaWorld::Find(Context)) { Extra->SetPhotosensitive(bOn); }
 	}
 }
 
@@ -1537,10 +1556,16 @@ void ABSVfxWorld::PushCraters()
 			UDecalComponent* Decal = CraterDecals[Slot];
 			Decal->DecalSize = FVector(60.f, C.RadiusCm, C.RadiusCm);
 			Decal->SetWorldLocationAndRotation(C.At, FRotator(-90.f, C.YawDeg, 0.f));
+			Decal->SetRelativeScale3D(FVector::OneVector);
 			Decal->MarkRenderStateDirty();
 			Decal->SetVisibility(true);
 			CraterMaterials[Slot]->SetVectorParameterValue(TEXT("Color"), C.Color);
 			CraterMaterials[Slot]->SetScalarParameterValue(TEXT("Seed"), static_cast<float>(C.Id % 17));
+		}
+		if (C.GrowS > 0.f)
+		{
+			const double Part = static_cast<double>(C.Radius() / FMath::Max(C.RadiusCm, 1.f));
+			CraterDecals[Slot]->SetRelativeScale3D(FVector(1.0, Part, Part));
 		}
 		CraterMaterials[Slot]->SetScalarParameterValue(TEXT("Opacity"), C.Opacity());
 		CraterMaterials[Slot]->SetScalarParameterValue(TEXT("Heat"), C.Heat * FMath::Exp(-C.Age * 1.6f));

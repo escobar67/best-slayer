@@ -8,7 +8,9 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "Presentation/BSPresentationData.h"
+#include "ProceduralMeshComponent.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace
@@ -45,6 +47,10 @@ namespace
 	constexpr float SpecialsCorpseGravity = 1200.f;
 	/** En dessous, il meurt déjà au sol : pas de choc. */
 	constexpr float SpecialsCorpseMinFall = 20.f;
+	/** Matières du sol des deux arènes : motif lu dans la position, une dalle soulevée garde le dessin du sol d'où elle sort. */
+	const TCHAR* const SpecialsFloorSkins[] = {TEXT("MI_Fonderie_Sol"), TEXT("MI_Radome_Piste")};
+	/** Pierre unie des effets, si l'arène n'a pas de matière connue. */
+	const TCHAR* const SpecialsSlabFallback = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxSolid.M_VfxSolid");
 	/** Pieds à moins de ça du sol : le Volant y est (cm). */
 	constexpr float SpecialsTouchdown = 25.f;
 }
@@ -55,6 +61,22 @@ ABSFissureur::ABSFissureur()
 {
 	EnemyId = TEXT("fissureur");
 	CreateDefaultSubobject<UBSEnemyBody>(TEXT("Body"));
+	Slabs = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Slabs"));
+	Slabs->SetupAttachment(GetRootComponent());
+	Slabs->SetUsingAbsoluteLocation(true); // les dalles restent où le sol a cassé
+	Slabs->SetUsingAbsoluteRotation(true);
+	Slabs->SetUsingAbsoluteScale(true);
+	Slabs->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Slabs->SetCanEverAffectNavigation(false);
+}
+
+float ABSFissureur::StepBodyLift(float Dt)
+{
+	if (IsDead())
+	{
+		Ground.StepCorpse(Dt);
+	}
+	return -Brain.T.DigDepth * Ground.Depth;
 }
 
 void ABSFissureur::SetupFromData(const FBSEnemyData& D)
@@ -65,6 +87,8 @@ void ABSFissureur::SetupFromData(const FBSEnemyData& D)
 	Look.Omen = TelegraphColor;
 	Look.Molten = SpecialsColor(D, TEXT("molten_color"), Look.Molten);
 	Look.Hot = SpecialsColor(D, TEXT("lava_hot_color"), Look.Hot);
+	Look.Read(SpecialsGetter(D));
+	Look.Rock = SpecialsColor(D, TEXT("fissure_look.rock_tint"), Look.Rock);
 }
 
 void ABSFissureur::PerformAction(const FBSEnemyIntent& Intent)
@@ -76,6 +100,8 @@ void ABSFissureur::PerformAction(const FBSEnemyIntent& Intent)
 	FOpenFissure Open;
 	Open.Zone = FBSFissure::Make(Brain.T, GetFeet(), Intent.ActionDir);
 	Open.Seed = static_cast<int32>(GetUniqueID() % 97u) + 7 * FissuresMade++;
+	Open.Floor.Open(Open.Zone.Origin + Open.Zone.Dir * (Open.Zone.LengthCm * 0.5f), Open.Zone.LengthCm * 0.5f + Open.Zone.HalfWidthCm, FloorProbe());
+	DressSlabs();
 	Fissures.Add(Open);
 	ShowOmen();
 	const FVector Middle = Open.Zone.Origin + Open.Zone.Dir * (Open.Zone.LengthCm * 0.5f);
@@ -110,6 +136,7 @@ void ABSFissureur::OnPhaseEntered(EBSEnemyPhase NewPhase)
 {
 	Super::OnPhaseEntered(NewPhase);
 	const bool bWasBuried = bBuriedNow;
+	Ground.Enter();
 	switch (NewPhase)
 	{
 	case EBSEnemyPhase::Windup:
@@ -123,9 +150,9 @@ void ABSFissureur::OnPhaseEntered(EBSEnemyPhase NewPhase)
 	case EBSEnemyPhase::Dead:
 		SetBuried(false);
 		Fissures.Reset(); // ses fissures s'éteignent avec lui ; Die retire l'annonce
+		DrawSlabs();
 		break;
 	default:
-		RiseFrom = Depth;
 		SetBuried(false);
 		if (bWasBuried && NewPhase == EBSEnemyPhase::Recover)
 		{
@@ -176,13 +203,12 @@ void ABSFissureur::SlipOut()
 
 void ABSFissureur::OnStep(float Dt)
 {
+	Ground.Step(Phase, PhaseTime, WindupDuration, Brain.T.EmergeRise);
 	switch (Phase)
 	{
 	case EBSEnemyPhase::Windup:
-		Depth = FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f);
 		break;
 	case EBSEnemyPhase::Active:
-		Depth = 1.f;
 		TrailLeft -= Dt;
 		if (TrailLeft <= 0.f)
 		{
@@ -196,7 +222,6 @@ void ABSFissureur::OnStep(float Dt)
 		}
 		break;
 	default:
-		Depth = RiseFrom * FMath::Clamp(1.f - PhaseTime / FMath::Max(Brain.T.EmergeRise, 0.01f), 0.f, 1.f);
 		if (bSlippingOut)
 		{
 			SlipOut();
@@ -204,6 +229,105 @@ void ABSFissureur::OnStep(float Dt)
 		break;
 	}
 	StepFissures(Dt);
+}
+
+void ABSFissureur::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	// Une fois par image, pas à chaque pas fixe
+	if (!IsActorBeingDestroyed())
+	{
+		DrawSlabs();
+	}
+}
+
+void ABSFissureur::DressSlabs()
+{
+	UMaterialInterface* Skin = nullptr;
+	FTransform Frame = FTransform::Identity;
+	FHitResult Hit;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSFissureurFloor), false, this);
+	const FVector Feet = GetFeet();
+	const FVector Reach(0.0, 0.0, BSEnemyFx::FloorProbeUpCm);
+	if (GetWorld()->LineTraceSingleByObjectType(Hit, Feet + Reach, Feet - Reach, FCollisionObjectQueryParams(ECC_WorldStatic), Params) && Hit.GetActor())
+	{
+		TArray<UProceduralMeshComponent*> Surfaces;
+		Hit.GetActor()->GetComponents<UProceduralMeshComponent>(Surfaces);
+		for (const UProceduralMeshComponent* Surface : Surfaces)
+		{
+			for (int32 i = 0; !Skin && i < Surface->GetNumMaterials(); ++i)
+			{
+				UMaterialInterface* Found = Surface->GetMaterial(i);
+				for (const TCHAR* Name : SpecialsFloorSkins)
+				{
+					if (Found && Found->GetName() == Name)
+					{
+						Skin = Found;
+						Frame = Surface->GetComponentTransform();
+					}
+				}
+			}
+		}
+	}
+	// Une matière change au vol si les dalles précédentes sont retombées : jamais deux repères dans le même maillage
+	if (SlabVertices > 0)
+	{
+		return;
+	}
+	Slabs->SetWorldTransform(Frame);
+	Slabs->SetMaterial(0, Skin ? Skin : LoadObject<UMaterialInterface>(nullptr, SpecialsSlabFallback, nullptr, LOAD_NoWarn | LOAD_Quiet));
+}
+
+void ABSFissureur::DrawSlabs()
+{
+	if (Fissures.Num() == 0)
+	{
+		if (SlabVertices > 0)
+		{
+			Slabs->ClearAllMeshSections();
+			SlabVertices = 0;
+		}
+		return;
+	}
+	FBSVfxMesh Rock;
+	for (const FOpenFissure& Open : Fissures)
+	{
+		BSEnemyFx::FissureSlabs(&Rock, nullptr, Open.Zone, Open.Floor, Open.Seed, 1.f, Look);
+	}
+	const FTransform Frame = Slabs->GetComponentTransform();
+	TArray<FVector> Normals;
+	TArray<FColor> Colors;
+	Normals.Reserve(Rock.Vertices.Num());
+	Colors.Reserve(Rock.Vertices.Num());
+	for (int32 i = 0; i + 2 < Rock.Vertices.Num(); i += 3)
+	{
+		FVector P[3];
+		for (int32 k = 0; k < 3; ++k)
+		{
+			P[k] = Frame.InverseTransformPosition(Rock.Vertices[i + k]);
+			Rock.Vertices[i + k] = P[k];
+			Colors.Add(Rock.Colors[i + k].ToFColor(false));
+		}
+		const FVector Face = FVector::CrossProduct(P[1] - P[0], P[2] - P[0]).GetSafeNormal();
+		Normals.Add(Face);
+		Normals.Add(Face);
+		Normals.Add(Face);
+	}
+	const TArray<FProcMeshTangent> NoTangents;
+	if (SlabVertices == Rock.Vertices.Num())
+	{
+		Slabs->UpdateMeshSection(0, Rock.Vertices, Normals, Rock.UVs, Colors, NoTangents);
+		return;
+	}
+	SlabVertices = Rock.Vertices.Num();
+	// Unreal montre l'autre côté des triangles (voir BSArenaMeshBuilder) : sens inversé, normales toujours vers l'extérieur
+	for (int32 i = 0; i + 2 < Rock.Triangles.Num(); i += 3)
+	{
+		const int32 Second = Rock.Triangles[i + 1];
+		Rock.Triangles[i + 1] = Rock.Triangles[i + 2];
+		Rock.Triangles[i + 2] = Second;
+	}
+	Slabs->CreateMeshSection(0, Rock.Vertices, Rock.Triangles, Normals, Rock.UVs, Colors, NoTangents, false);
 }
 
 void ABSFissureur::StepFissures(float Dt)
@@ -226,7 +350,7 @@ void ABSFissureur::StepFissures(float Dt)
 			{
 				Open.CrustLeft = SpecialsCrustEvery;
 				const float Along = FMath::Frac(Zone.Age * 3.1f) * Zone.Age / FMath::Max(Zone.Telegraph, 0.01f);
-				Vfx->Play(Middle, 0.6f, [&Zone, Along](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::FissureCrust(Sim, Cfg, Zone, Along); });
+				Vfx->Play(Middle, 0.6f, [&Zone, &Open, Along](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::FissureCrust(Sim, Cfg, Zone, Open.Floor, Along); });
 			}
 			continue;
 		}
@@ -236,7 +360,7 @@ void ABSFissureur::StepFissures(float Dt)
 			BSEnemyCues::ShakeNear(this, TEXT("fissureur_eruption"), Middle);
 			if (Vfx)
 			{
-				Vfx->Play(Middle, 1.6f, [&Zone, this](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::FissureErupt(Sim, Cfg, Zone, Look); });
+				Vfx->Play(Middle, 1.6f, [&Zone, &Open, this](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::FissureErupt(Sim, Cfg, Zone, Open.Floor, Look); });
 			}
 			FBSEnemyCue Cue;
 			Cue.Kind = EBSEnemyCue::FissureOpen;
@@ -257,6 +381,13 @@ void ABSFissureur::StepFissures(float Dt)
 			SendCue(Cue);
 			Fissures.RemoveAt(i);
 			continue;
+		}
+		Open.EmberLeft -= Dt;
+		if (Open.EmberLeft <= 0.f && Vfx)
+		{
+			Open.EmberLeft = Look.EmberEvery;
+			const int32 Beat = Open.EmberBeat++;
+			Vfx->Play(Middle, 0.6f, [&Zone, &Open, Beat, this](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::FissureEmber(Sim, Cfg, Zone, Open.Floor, Open.Seed, Beat, Look); });
 		}
 		if (Events.StrikeReach <= 0.f && !Events.bBurn)
 		{
@@ -295,7 +426,8 @@ void ABSFissureur::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& 
 	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
 	for (const FOpenFissure& Open : Fissures)
 	{
-		BSEnemyFx::Fissure(Glow, Dust, Open.Zone, Open.Seed, View, Look);
+		BSEnemyFx::Fissure(Glow, Dust, Open.Zone, Open.Floor, Open.Seed, View, Look);
+		BSEnemyFx::FissureSlabs(nullptr, &Glow, Open.Zone, Open.Floor, Open.Seed, EnergyRef, Look);
 	}
 }
 

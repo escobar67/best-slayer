@@ -341,9 +341,11 @@ void UBSHeroLensComponent::TickShot(float DeltaTime, APlayerController& Viewer)
 	}
 	if (bOwnsView && !MayTakeView(*Player))
 	{
-		// Une entrée de boss ou l'écran de fin a pris l'image : le plan s'efface sans la reprendre
-		bOwnsView = false;
+		// Une entrée de boss ou l'écran de fin a pris l'image : le plan s'efface sans la reprendre. L'entrée d'un boss
+		// tourne la caméra du héros : la vue lui est rendue si elle est encore à celle du plan.
 		Sequence.Cancel();
+		if (Player->GetViewTarget() == ShotCamera.Get() && Player->PlayerCameraManager) { Player->PlayerCameraManager->SetGameCameraCutThisFrame(); }
+		GiveBack();
 	}
 	const FBSHeroShotInput In = Read(*Player);
 	const auto Trace = [this](const FVector& FromM, const FVector& ToM) { return TraceDecor(FromM, ToM); };

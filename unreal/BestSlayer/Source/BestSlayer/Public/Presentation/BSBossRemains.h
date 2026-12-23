@@ -63,6 +63,9 @@ private:
 	bool bGlowsFound = false;
 	FBSRemainRope Rope;
 	TArray<FName> RopeBones;
+	FBSRopeGrip Grip;
+	/** Os qui porte le premier maillon (la main). */
+	int32 GripBone = INDEX_NONE;
 	bool bRopeTried = false;
 	TWeakObjectPtr<UPointLightComponent> Residue;
 	float ResidueAge = 0.f;

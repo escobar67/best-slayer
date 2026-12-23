@@ -227,7 +227,7 @@ namespace
 					FLinearColor C(Tone, Tone * 0.97f, Tone * 0.95f);
 					for (const FBSVfxCrater& K : S.GetCraters())
 					{
-						const float D = static_cast<float>((FVector(X0 + 12, Y0 + 12, 0) - FVector(K.At.X, K.At.Y, 0)).Size()) / K.RadiusCm;
+						const float D = static_cast<float>((FVector(X0 + 12, Y0 + 12, 0) - FVector(K.At.X, K.At.Y, 0)).Size()) / K.Radius();
 						const float M = (1.f - Smooth(0.35f, 0.95f, D + (Fbm(X0 * 0.02f, Y0 * 0.02f) - 0.5f) * 0.7f)) * K.Opacity();
 						C.R += (K.Color.R - C.R) * M; C.G += (K.Color.G - C.G) * M; C.B += (K.Color.B - C.B) * M;
 					}
