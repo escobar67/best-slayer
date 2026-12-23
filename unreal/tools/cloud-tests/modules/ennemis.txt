@@ -5,6 +5,13 @@ Private/Combat/BSCombatMath.cpp
 Private/Enemies/BSEnemyRules.cpp
 Private/Enemies/BSEnemyBrains.cpp
 Private/Enemies/BSEnemySpecialBrains.cpp
+Private/Enemies/BSEnemyFx.cpp
+# Dépendance : images des ennemis (dédoublonné avec le module vfx).
+Private/Vfx/BSVfxTypes.cpp
+Private/Vfx/BSVfxSim.cpp
+Private/Vfx/BSVfxFeedback.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/UI/BSHudModels.cpp
 Private/Tests/BSEnemyRulesTest.cpp
 Private/Tests/BSEnemyBrainsTest.cpp
 Private/Tests/BSEnemyWindupTest.cpp

@@ -69,12 +69,16 @@ void FBSCombatFxSim::AddImpact(const FBSCombatFxConfig& Cfg, const FBSImpactTier
 	const FVector Flat = FVector(Dir.X, Dir.Y, 0.0).GetSafeNormal();
 	AddSparks(At, Flat + FVector(0, 0, 0.45), bHeavy ? Cfg.SpreadHeavyDeg : Cfg.SpreadLightDeg, Tier.Sparks,
 		Cfg.SparkSpeedMS * Tier.SparkSpeed * 100.f, Cfg.SparkLifeS, Color);
+	if (!bFlares)
+	{
+		return;
+	}
 	FFlash F;
 	F.Pos = At;
 	F.Dir = Flat;
 	F.Age = 0.f;
 	F.Life = FMath::Max(Cfg.FlareLifeS, 0.02f);
-	F.Color = BSCombatFxDetail::Hot(Color, Cfg.FlareWhite);
+	F.Color = BSCombatFxDetail::Hot(Color, Cfg.FlareWhite) * Cfg.FlareAlpha; // additif : l'opacité est la force
 	if (Flashes.Num() < MaxFlashes)
 	{
 		F.SizeCm = Tier.FlareM * 50.f;

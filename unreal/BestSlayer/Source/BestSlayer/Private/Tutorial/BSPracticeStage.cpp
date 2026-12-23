@@ -366,7 +366,7 @@ void ABSPracticeStage::Summon(const FString& InBossId)
 	BossId = InBossId;
 	Spawned->FinishSpawning(Xf);
 	const FString Arrival = BossJson.TextOr(InBossId + TEXT(".arrival.style"), FString());
-	if (Arrival.IsEmpty() || (Arrival == TEXT("door") && !bDoor))
+	if (Arrival.IsEmpty() || !UBSBossStage::IsStagingOn())
 	{
 		// Sans mise en scène propre, le boss perce le sol dans une gerbe d'éclats
 		if (ABSMatchMarker* Mark = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Spawn, Feet, YawDeg + 35.f, 0.f, false, BossMarkScale)) { Mark->Leave(1.4f); }
