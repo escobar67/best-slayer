@@ -29,6 +29,12 @@ for cue, val in cues["cues"].items():
     CU.append("\t}")
 for key, name in [("boss_own_sounds","BossOwnSounds"),("boss_clips_played_elsewhere","BossClipsElsewhere"),("boss_clips_always_here","BossClipsAlwaysHere"),("shockwave_feels_with_sound","ShockwaveFeelsWithSound"),("presence_loops_played_elsewhere","PresenceLoopsElsewhere")]:
     for x in cues.get(key, []): CU.append(f"\tC.{name}.Add({json.dumps(x, ensure_ascii=False)});")
+# Sons propres à Unreal (audio_cues.json > audio_overlay), fusionnés comme FBSAudioDataLoader::ApplyOverlay
+ov = cues.get("audio_overlay", {})
+for eid, ev in ov.get("events", {}).items():
+    if not eid.startswith("_") and isinstance(ev, dict): a["events"][eid] = ev
+for key in ("enemy_telegraphs", "enemy_vocals", "enemy_deaths", "enemy_impacts"):
+    if isinstance(ov.get(key), dict): a.setdefault(key, {}).update(ov[key])
 L = []
 def s(v): return json.dumps(str(v), ensure_ascii=False)
 def f(v): return repr(float(v)) + "f"
@@ -55,7 +61,7 @@ for eid, ev in a["events"].items():
     rule = "Always" if duck is True else ("BossOnly" if duck == "boss" else "None")
     L.append("\t{ FBSSoundEventDef& E = C.Events.AddDefaulted_GetRef();")
     L.append(f"\t\tE.Id = {s(eid)}; E.Bus = {s(ev.get('bus',''))}; E.VolumeDb = {f(num(ev,'volume_db',0))}; E.Priority = {round(num(ev,'priority',3))};")
-    L.append(f"\t\tE.Pitch = {f(num(ev,'pitch',1))}; E.PitchVar = {f(num(ev,'pitch_var',-1))}; E.LengthS = {f(num(ev,'length_s',0))}; E.FadeS = {f(num(ev,'fade_s',0.05))};")
+    L.append(f"\t\tE.Pitch = {f(num(ev,'pitch',1))}; E.PitchVar = {f(num(ev,'pitch_var',-1))}; E.LengthS = {f(num(ev,'length_s',0))}; E.FadeS = {f(num(ev,'fade_s',0.05))}; E.MinIntervalS = {f(max(0.0, num(ev,'min_interval_s',0)))};")
     if isinstance(ev.get("floor_db"), (int, float)): L.append(f"\t\tE.bHasFloorDb = true; E.FloorDb = {f(ev['floor_db'])};")
     L.append(f"\t\tE.Duck = EBSDuckRule::{rule}; E.bUi = {str(bool(ev.get('ui', False))).lower()}; E.bLoop = {str(bool(ev.get('loop', True))).lower()}; E.bLocalOnly = {str(bool(ev.get('local_only', False))).lower()};")
     for x in files: L.append(f"\t\tE.Files.Add({s(x)});")
