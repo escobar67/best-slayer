@@ -28,6 +28,12 @@ public:
 	/** Déclencheurs du jeu Unreal : `unreal/BestSlayer/Data/audio_cues.json` (propre au projet Unreal). */
 	static FString DefaultCuesFile();
 	static bool LoadCues(const FString& Path, FBSCueTable& Out, TArray<FString>& OutErrors);
+	/**
+	 * Sons propres à Unreal (`audio_cues.json > audio_overlay`) ajoutés à la config d'audio.json : un événement de même
+	 * nom remplace l'original, les tables enemy_* s'ajoutent clé par clé. Sans effet si la clé manque.
+	 */
+	static void LoadOverlay(const FString& CuesPath, FBSAudioConfig& Out, TArray<FString>& OutErrors);
+	static void ApplyOverlay(const TSharedPtr<FJsonObject>& Overlay, FBSAudioConfig& Out);
 	/** `cues` : « a+b », « @sfx:clé|repli », « @telegraph »… analysés une fois en termes. */
 	static bool ParseCues(const TSharedPtr<FJsonObject>& Json, FBSCueTable& Out, TArray<FString>& OutErrors);
 

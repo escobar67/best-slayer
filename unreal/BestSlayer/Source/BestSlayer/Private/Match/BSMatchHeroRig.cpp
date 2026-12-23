@@ -32,6 +32,7 @@
 #include "Match/BSMatchLoot.h"
 #include "Match/BSMatchPlayerController.h"
 #include "Presentation/BSBossStage.h"
+#include "Vfx/BSAaaWorld.h"
 #include "Presentation/BSPresentationData.h"
 #include "Progression/BSItemCatalog.h"
 #include "Waves/BSMatchFeed.h"
@@ -605,15 +606,17 @@ void UBSMatchHeroRig::HandleSevereEvent(const FBSSevereEventInfo& Info)
 	}
 	else if (Info.Kind == EBSSevereEventKind::ProjectileReflected)
 	{
-		// `projectile.gd:169` : à l'orbe renvoyée (deux orbes, deux sons, chacun à sa place), sinon aux pieds de la Sévère
-		PlaySound(TEXT("hero.reflect"), Info.TargetActor ? Info.TargetActor->GetActorLocation() : Info.Location);
+		// Son : joué par l'orbe elle-même, à sa place (ABSEnemyProjectile::ReceiveHeroHit, `projectile.gd:169`)
 	}
 }
 
 void UBSMatchHeroRig::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 {
 	if (Info.Kind == EBSDemain9EventKind::DashStart) { NoteDodge(); }
-	PlaySound(Info.SoundEvent, GetOwner()->GetActorLocation());
+	if (Info.Kind != EBSDemain9EventKind::OrbReflected)   // renvoi : l'orbe joue son son à sa place (S28)
+	{
+		PlaySound(Info.SoundEvent, GetOwner()->GetActorLocation());
+	}
 	if (Info.Kind == EBSDemain9EventKind::SwingActive && Info.IsFirstActive() && !Info.bDisc)
 	{
 		NoteAttack();
@@ -638,6 +641,7 @@ void UBSMatchHeroRig::NoteHurt(bool bLanded, bool bReadDodge, const AActor* Sour
 	// Le Fantassin a déjà ses sons (UBSAudioSubsystem écoute son combat)
 	const bool bSounds = !Fantassin.IsValid();
 	if (bReadDodge && bSounds) { PlaySound(TEXT("hero.read_dodge"), GetOwner()->GetActorLocation()); }
+	if (bReadDodge) { ABSAaaWorld::ReadDodge(GetOwner()); }
 	if (!bLanded)
 	{
 		return;

@@ -153,9 +153,9 @@ void ABSMatchFx::ShowHit(const FBSMatchHit& Hit)
 	Sim.bFlares = !ABSAaaWorld::ReplacesFlares(this);
 	// Percée et Élan de Demain-9 : ABSVfxWorld pose déjà l'étoile et sa lumière sur la cible, une seule par touche
 	const ABSVfxWorld* Vfx = FBSDemainFx::OwnsImpact(Hit.Tag.ToString()) ? ABSVfxWorld::Find(this) : nullptr;
-	if (!(Vfx && Vfx->ShowsFire() && Vfx->Follows(Hero)))
+	if (!(Vfx && Vfx->ShowsFire() && Vfx->Follows(Hero)) && !ABSAaaWorld::WasBlocked(Target)) // paré : le bouclier répond seul (FX-09)
 	{
-		Sim.AddImpact(Config, Tier, bHeavy && !Hit.bArea, At, Hit.Direction, Color);
+		if (Sim.bFlares) { Sim.AddImpact(Config, Tier, bHeavy && !Hit.bArea, At, Hit.Direction, Color); } // sinon ABSAaaWorld montre la matière du coup
 		// Écran chargé : la lumière d'un petit coup baisse la première, jamais celle d'un gros coup
 		Flash(At + ToHero * 15.f, Tier.LightEnergy * ABSVfxWorld::Count(this, bHeavy ? 2 : 4, 0.2f), Color);
 	}
@@ -215,11 +215,12 @@ void ABSMatchFx::Tick(float DeltaSeconds)
 	{
 		Bind();
 	}
-	Sim.Step(DeltaSeconds);
+	const float FxS = ABSAaaWorld::IsHitstop(this) ? 0.f : DeltaSeconds;
+	Sim.Step(FxS);
 	Numbers.Prune(static_cast<float>(GetWorld()->GetTimeSeconds()));
 	for (int32 i = 0; i < Lights.Num(); ++i)
 	{
-		LightAges[i] += DeltaSeconds;
+		LightAges[i] += FxS;
 		const float Left = FMath::Max(1.f - LightAges[i] / FMath::Max(Config.LightLifeS, 0.02f), 0.f);
 		Lights[i]->SetIntensity(LightPeaks[i] * Left * Left);
 		Lights[i]->SetVisibility(Left > 0.f);

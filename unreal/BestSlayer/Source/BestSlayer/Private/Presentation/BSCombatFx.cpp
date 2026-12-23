@@ -306,9 +306,10 @@ void ABSCombatFx::HandleHitLanded(AActor* Target, const FBSHitPacket& Packet, in
 	const FBSImpactTier& Tier = Packet.bArea ? Config.Area
 		: (Packet.bCrit ? Config.Crit : (bFinisher ? Config.Finisher : (bHeavy ? Config.Heavy : Config.Light)));
 	Sim.bFlares = !ABSAaaWorld::ReplacesFlares(this);
-	Sim.AddImpact(Config, Tier, bHeavy && !Packet.bArea, At, Packet.Direction, Config.HeroColor);
+	// Paré : le bouclier répond seul (FX-09). Matière et planche d'ABSAaaWorld remplacent les étincelles simples.
+	if (Sim.bFlares && !ABSAaaWorld::WasBlocked(Target)) { Sim.AddImpact(Config, Tier, bHeavy && !Packet.bArea, At, Packet.Direction, Config.HeroColor); }
 	// Écran chargé : la lumière d'un petit coup baisse la première, jamais celle d'un gros coup
-	Flash(At + ToHero * 15.f, Tier.LightEnergy * ABSVfxWorld::Count(this, bHeavy ? 2 : 4, 0.2f), Config.HeroColor);
+	if (!ABSAaaWorld::WasBlocked(Target)) { Flash(At + ToHero * 15.f, Tier.LightEnergy * ABSVfxWorld::Count(this, bHeavy ? 2 : 4, 0.2f), Config.HeroColor); }
 
 	// Au-dessus de la tête des petits, à hauteur de regard sur un boss
 	FVector Label = At;
@@ -332,8 +333,12 @@ void ABSCombatFx::HandleHeroHurt(const FBSHeroHurtInfo& Hurt)
 void ABSCombatFx::DeathBurst(const FVector& At, float Mult)
 {
 	const FLinearColor C = Config.DeathColor;
-	Sim.AddSparks(At, FVector(0, 0, 1), 110.f, FMath::RoundToInt(Config.DeathSparks * Mult), Config.DeathSpeedMS * 100.f * Mult,
-		Config.DeathLifeS * Mult, C);
+	// ABSAaaWorld montre déjà la mort d'un ennemi par sa matière : la gerbe ne reste que pour un boss
+	if (Mult > 1.5f || !ABSAaaWorld::ReplacesFlares(this))
+	{
+		Sim.AddSparks(At, FVector(0, 0, 1), 110.f, FMath::RoundToInt(Config.DeathSparks * Mult), Config.DeathSpeedMS * 100.f * Mult,
+			Config.DeathLifeS * Mult, C);
+	}
 	Flash(At, Config.Heavy.LightEnergy * Mult, C);
 }
 
@@ -406,7 +411,9 @@ void ABSCombatFx::Tick(float DeltaSeconds)
 			WarmLeftS = 0.f;
 		}
 	}
-	Sim.Step(DeltaSeconds);
+	// Arrêt sur image : étincelles et lumières tiennent la pose avec le héros
+	const float FxS = ABSAaaWorld::IsHitstop(this) ? 0.f : DeltaSeconds;
+	Sim.Step(FxS);
 	Numbers.Prune(static_cast<float>(GetWorld()->GetTimeSeconds()));
 	for (int32 I = 0; I < Lights.Num(); ++I)
 	{
@@ -415,7 +422,7 @@ void ABSCombatFx::Tick(float DeltaSeconds)
 		{
 			continue;
 		}
-		State.Age += DeltaSeconds;
+		State.Age += FxS;
 		const float Left = 1.f - State.Age / State.Life;
 		if (Left <= 0.f)
 		{

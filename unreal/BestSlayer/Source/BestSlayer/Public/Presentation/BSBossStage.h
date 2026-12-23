@@ -127,6 +127,8 @@ private:
 	FBSShakeModel Shake;
 	FBSCameraKickModel Kick;
 	float FrameTrauma = 0.f;
+	/** Plus fort ressenti de choc de l'image (plancher de la secousse, pas une somme). */
+	float FrameFelt = 0.f;
 	double LastRealS = 0.0;
 	bool bHolding = false;
 	float HeldYaw = 0.f;
@@ -141,9 +143,11 @@ private:
 
 	TWeakObjectPtr<ABSVfxWorld> BoundVfx;
 	FDelegateHandle FeltHandle;
+	FDelegateHandle BossFeltHandle;
 
 	UFUNCTION() void HandleBossShake(float Amount);
 	void HandleFelt(float Trauma, const FVector& Direction, float KickM);
+	void HandleBossFelt(float Trauma, const FVector& Direction, float KickM);
 
 	void LoadTuning();
 	void Watch(ABSBossBase& Actor);

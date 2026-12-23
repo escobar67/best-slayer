@@ -14,7 +14,9 @@
 #include "Enemies/BSEnemyProjectile.h"
 #include "Enemies/Elites/BSEliteComponent.h"
 #include "Engine/World.h"
+#include "BestSlayer.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
@@ -26,6 +28,7 @@
 #include "Progression/BSProgressionSubsystem.h"
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaHeroLook.h"
+#include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace BSAaaHitDetail
@@ -211,7 +214,7 @@ void ABSAaaWorld::StepBodies(float Dt)
 		}
 
 		const bool bStunned = Enemy && Enemy->GetPhase() == EBSEnemyPhase::Stunned;
-		if (!bElite && !bStunned && !bFlash && !Body.bScaled)
+		if (!bElite && !bStunned && !bFlash && !Body.bScaled && Clock - Body.SoftAt >= SoftEveryS) // gardé le temps de sa cadence
 		{
 			Release(Body);
 			Bodies.RemoveAt(I);
@@ -249,7 +252,7 @@ void ABSAaaWorld::EnemyHit(ABSEnemyBase* Enemy, const FVector&, float Applied, b
 	{
 		// Brûlure, flaque, broyeur : des dégâts en continu ne font pas clignoter le corps à chaque battement
 		FBody* Body = W->BodyOf(Enemy);
-		if (Body && W->Clock - Body->SoftAt < 0.22) { return; }
+		if (Body && W->Clock - Body->SoftAt < SoftEveryS) { return; }
 		if (Body) { Body->SoftAt = W->Clock; }
 		W->Strike(Enemy, W->HeroColor, false, false);
 	}
@@ -268,6 +271,12 @@ void ABSAaaWorld::ShieldBlock(const AActor* Tank, const FVector& From)
 	const FVector Out = (From - At).GetSafeNormal2D();
 	const FVector Face = At + Out * (Tank->GetSimpleCollisionRadius() + 25.0);
 	W->Vfx->Play(Face, 0.4f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::ShieldBlock(Sim, Cfg, Face, Out); });
+}
+
+bool ABSAaaWorld::WasBlocked(const AActor* Target)
+{
+	const ABSAaaWorld* W = Find(Target);
+	return W && Target && W->BlockedBy.Get() == Target && W->BlockedAt == W->Clock;
 }
 
 void ABSAaaWorld::WallSlam(const AActor* Enemy, const FVector& Point, const FVector& Normal, float SpeedMS, float TopCm)
@@ -311,7 +320,8 @@ void ABSAaaWorld::HandleEnemyDied(ABSEnemyBase* Enemy, bool)
 		++HitSerial;
 		const int32 Serial = HitSerial;
 		const BSAaaHitDetail::EMatter Matter = BSAaaHitDetail::MatterOf(Enemy->EnemyId);
-		Vfx->Play(At, 0.8f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Death(Sim, Cfg, Matter, At, SizeM, HeroColor, Serial); }, 3);
+		const FVector Push = HeroPawn.IsValid() ? (At - HeroPawn->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
+		Vfx->Play(At, 0.8f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Death(Sim, Cfg, Matter, At, SizeM, HeroColor, Serial, Push); }, 3);
 	}
 	const bool bMerged = Clock - LastDeathS < BSAaaHitDetail::MergeDeathS && FVector::Dist(At, LastDeathAt) < BSAaaHitDetail::MergeDeathCm;
 	if (!bMerged)
@@ -361,6 +371,12 @@ FVector ABSAaaWorld::HeroFeet() const
 	return Pawn ? Pawn->GetActorLocation() - FVector(0, 0, Pawn->GetSimpleCollisionHalfHeight()) : FVector::ZeroVector;
 }
 
+bool ABSAaaWorld::IsHitstop(const UObject* Context)
+{
+	const ABSAaaWorld* W = Find(Context);
+	return W && W->IsFrozen();
+}
+
 bool ABSAaaWorld::IsFrozen() const
 {
 	return (Fantassin.IsValid() && Fantassin->IsHitstopFrozen()) || (Severe.IsValid() && Severe->IsHitstopFrozen())
@@ -371,10 +387,14 @@ void ABSAaaWorld::BindHero()
 {
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
-	if (!Pawn || HeroPawn.Get() == Pawn)
+	if (Pawn && HeroPawn.Get() != Pawn)
 	{
-		return;
+		WatchHero(Pawn);
 	}
+}
+
+void ABSAaaWorld::WatchHero(APawn* Pawn)
+{
 	UnbindHero();
 	HeroPawn = Pawn;
 	if (UBSSevereKitComponent* SevereKit = Pawn->FindComponentByClass<UBSSevereKitComponent>())
@@ -406,10 +426,8 @@ void ABSAaaWorld::BindHero()
 		Fantassin = Combat;
 		HeroId = TEXT("fantassin");
 		FantassinHandle = Combat->OnCombatEvent.AddUObject(this, &ABSAaaWorld::OnFantassin);
-		if (!MatchRig)
-		{
-			FantassinHitHandle = Combat->OnHitLanded.AddUObject(this, &ABSAaaWorld::OnFantassinHit);
-		}
+		// Toujours ici, volant ou non : UBSMatchHeroRig ne diffuse pas les coups du Fantassin par OnHit
+		FantassinHitHandle = Combat->OnHitLanded.AddUObject(this, &ABSAaaWorld::OnFantassinHit);
 	}
 	if (MatchRig)
 	{
@@ -420,8 +438,11 @@ void ABSAaaWorld::BindHero()
 	{
 		ItemHandle = Run->OnItemTaken.AddUObject(this, &ABSAaaWorld::OnItem);
 	}
-	const FString ColorKey = FString(TEXT("combat_fx.hero_colors.")) + HeroId.ToString();
-	HeroColor = BSVfxMath::HexToLinear(Feedback.TextOr(ColorKey, FString()), FLinearColor(0.9f, 0.9f, 0.95f));
+	HeroColor = BSAaaRecipes::HeroColor(Feedback, HeroId.ToString(), FLinearColor(0.9f, 0.9f, 0.95f));
+	if (Feedback.TextOr(BSAaaRecipes::HeroColorKey(HeroId.ToString()), FString()).IsEmpty())
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Effets : couleur absente pour le héros %s (feedback.json > impact.hero_colors)"), *HeroId.ToString());
+	}
 }
 
 void ABSAaaWorld::UnbindHero()
@@ -442,6 +463,12 @@ void ABSAaaWorld::UnbindHero()
 		Run->OnItemTaken.Remove(ItemHandle);
 	}
 	Punch.Cancel();
+	if (const ACharacter* Hero = Cast<ACharacter>(HeroPawn.Get()))
+	{
+		if (bHeroSquashed && Hero->GetMesh()) { Hero->GetMesh()->SetRelativeScale3D(HeroBaseScale); }
+	}
+	bHeroSquashed = bHeroAirborne = false;
+	HeroSquashAge = 9.f;
 	Fantassin.Reset();
 	Severe.Reset();
 	Demain.Reset();
@@ -487,6 +514,7 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 	{
 		return;
 	}
+	++HitsHeard;
 	if (BlockedBy.Get() == Target && BlockedAt == Clock)
 	{
 		return; // paré à cette image : le bouclier a déjà répondu
@@ -519,11 +547,73 @@ void ABSAaaWorld::OnRigHit(const FBSMatchHit& Hit)
 	const bool bFinisher = Hit.Tag == TEXT("finisher");
 	const bool bHeavy = Hit.Tag == TEXT("dash_attack") || Hit.Tag == TEXT("plunge") || Hit.Tag == TEXT("plunge_stab") || Hit.Tag == TEXT("ultimate");
 	HeroStruck(Hit.Target.Get(), Hit.bCrit, Hit.bArea, bFinisher, bHeavy, Hit.DamageType, Hit.Direction);
+	if (HeroId == TEXT("severe") && !Hit.bArea && (bFinisher || Hit.Tag == TEXT("combo")) && Hit.Target.IsValid() && HeroPawn.IsValid() && Vfx.IsValid())
+	{
+		// Croissant de Sévère (`roster_kit.gd > crescent_hit`) : langue de feu dans le sens du coup, plus haute au final
+		const FVector At = BSAaaHitDetail::Contact(*Hit.Target, HeroPawn->GetActorLocation());
+		Vfx->Play(At, 0.4f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSVfxRecipes::SevereHit(Sim, Cfg, At, Hit.Direction, bFinisher); }, bFinisher ? 1 : 3);
+	}
+}
+
+// --- Gestes du héros ------------------------------------------------------------------------------------------------
+
+void ABSAaaWorld::ReadDodge(const AActor* Hero)
+{
+	ABSAaaWorld* W = Find(Hero);
+	if (!W || !W->Vfx.IsValid() || !Hero || Hero != W->HeroPawn.Get())
+	{
+		return;
+	}
+	const FVector Chest = Hero->GetActorLocation() + FVector(0, 0, 20);
+	const FVector Along = Hero->GetVelocity().IsNearlyZero() ? Hero->GetActorForwardVector() : Hero->GetVelocity().GetSafeNormal2D();
+	W->Vfx->Play(Chest, 0.4f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::ReadDodge(Sim, Cfg, Chest, Along); });
+}
+
+void ABSAaaWorld::SquashHero(float Wide, float Tall)
+{
+	HeroSquash = FVector(Wide, Wide, Tall);
+	HeroSquashAge = 0.f;
+}
+
+void ABSAaaWorld::StepHeroBody(float Dt)
+{
+	const ACharacter* Hero = Cast<ACharacter>(HeroPawn.Get());
+	USkeletalMeshComponent* Mesh = Hero ? Hero->GetMesh() : nullptr;
+	if (!Mesh)
+	{
+		bHeroSquashed = bHeroAirborne = false;
+		return;
+	}
+	const bool bAir = Hero->GetCharacterMovement() && Hero->GetCharacterMovement()->IsFalling();
+	if (bHeroAirborne && !bAir && HeroId != TEXT("severe")) // elle lévite et se pose sans s'écraser
+	{
+		SquashHero(1.2f, 0.8f);
+	}
+	bHeroAirborne = bAir;
+	HeroSquashAge += Dt;
+	const FVector Now = Mesh->GetRelativeScale3D();
+	if (!bHeroSquashed)
+	{
+		HeroBaseScale = Now;
+	}
+	else if (!Now.Equals(HeroSetScale, 0.0001))
+	{
+		// Une transformation a grandi le corps pendant le geste : la taille de repos grandit d'autant
+		HeroBaseScale = HeroBaseScale * (Now / HeroSetScale);
+	}
+	const bool bOn = HeroSquashAge < FBSAaaSquash::HeroBackS;
+	if (bOn || bHeroSquashed)
+	{
+		HeroSetScale = HeroBaseScale * FBSAaaSquash::HeroScale(HeroSquash, HeroSquashAge);
+		Mesh->SetRelativeScale3D(HeroSetScale);
+	}
+	bHeroSquashed = bOn;
 }
 
 void ABSAaaWorld::OnFantassinHit(AActor* Target, const FBSHitPacket& Packet, int32)
 {
-	const bool bHeavy = Packet.Tag == EBSHitTag::DashAttack || Packet.Tag == EBSHitTag::PlungeStab;
+	const bool bHeavy = Packet.Tag == EBSHitTag::DashAttack || Packet.Tag == EBSHitTag::PlungeStab || Packet.Tag == EBSHitTag::ChargeThrust
+		|| Packet.Tag == EBSHitTag::RisingSlash || Packet.Tag == EBSHitTag::Devour || Packet.Tag == EBSHitTag::RustBurst;
 	HeroStruck(Target, Packet.bCrit, Packet.bArea, Packet.Tag == EBSHitTag::Finisher, bHeavy, NAME_None, Packet.Direction);
 }
 
@@ -547,6 +637,7 @@ void ABSAaaWorld::OnFantassin(const FBSCombatEventData& Event)
 		}
 		break;
 	case EBSCombatEvent::DashStart:
+		SquashHero(1.25f, 0.8f);
 		PlayFlip(TEXT("dash"), Feet, Event.Dir, HeroColor);
 		break;
 	case EBSCombatEvent::PlungeLand:
@@ -579,6 +670,7 @@ void ABSAaaWorld::OnSevere(const FBSSevereEventInfo& Event)
 		Air.Play(TEXT("severe_fan"), Feet, 0.f, DustUnder());
 		break;
 	case EBSSevereEventKind::DashStart:
+		SquashHero(1.25f, 0.8f);
 		PlayFlip(TEXT("dash"), Feet, Event.Direction, HeroColor);
 		break;
 	case EBSSevereEventKind::UltimateWindup:
@@ -603,6 +695,7 @@ void ABSAaaWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		if (Event.ActiveIndex == 0 && Event.bFinisher) { Air.Play(TEXT("demain_finisher"), Event.From + Event.Direction * 120.0, 0.f, DustUnder()); }
 		break;
 	case EBSDemain9EventKind::DashStart:
+		SquashHero(1.25f, 0.8f);
 		PlayFlip(TEXT("dash"), Event.From, Event.Direction, HeroColor);
 		break;
 	case EBSDemain9EventKind::DiveLand:
@@ -633,6 +726,7 @@ void ABSAaaWorld::OnBreche(const FBSBrecheEventInfo& Event)
 		Air.Play(TEXT("breche_hit"), Event.From, 0.f, DustUnder());
 		break;
 	case EBSBrecheEventKind::RamStart:
+		SquashHero(1.25f, 0.8f);
 		PlayFlip(TEXT("dash"), Event.From, Event.Direction, HeroColor);
 		break;
 	default:
@@ -675,6 +769,6 @@ void ABSAaaWorld::StepOrbs(float Dt)
 			Orbs.RemoveAt(I);
 			continue;
 		}
-		Flip.FeedOrb(Orbs[I].Key, Shot->GetActorLocation(), Flip.Config.OrbRef, Shot->IsReflected() ? OrbReflected : OrbColor, Dt);
+		Flip.FeedOrb(Orbs[I].Key, Shot->GetActorLocation(), Flip.Config.OrbRef * 1.35f, Shot->IsReflected() ? OrbReflected : OrbColor, Dt);
 	}
 }

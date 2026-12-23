@@ -123,6 +123,7 @@ private:
 	/** Clip simulé de l'animateur pour le son : temps restant (s) et boucle. */
 	float SoundClipLeftS = 0.f;
 	bool bSoundClipLoop = true;
+	bool bSoundDeathPlayed = false;
 	/** Temps depuis la mort (s) ; négatif : en vie. Fin : corps disparu, négatif : pas de dépouille. */
 	float CorpseAge = -1.f, CorpseStart = 0.f, CorpseEnd = -1.f;
 	int32 LastLivePhase = 0;

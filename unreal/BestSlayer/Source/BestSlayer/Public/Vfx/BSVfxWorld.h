@@ -100,6 +100,8 @@ public:
 	 * avec ABSBossBase::OnShake, sans les additionner dans une même image.
 	 */
 	FBSOnFeltShake OnFeltShake;
+	/** Choc de boss ressenti (`boss_impact_fx.gd > _feel` → `raise_shake`) : plancher, jamais additionné aux autres. */
+	FBSOnFeltShake OnBossFeltShake;
 
 	/** Les effets de ce héros sont-ils montrés, ici ou par un compagnon (Accompany) ? */
 	bool Follows(const AActor* Body) const;
@@ -203,7 +205,7 @@ private:
 
 	/** Prépare la simulation pour un effet : sol, densité (budget de lisibilité, distance). Faux = ne rien montrer. */
 	bool Begin(const FVector& At, float GroundZ, int32 Priority, float DurationS);
-	void Felt(const FVector& At, float Trauma, float KickM);
+	void Felt(const FVector& At, float Trauma, float KickM, bool bBossFloor = false);
 	FVector FloorUnder(const FVector& At) const;
 	/** Garde et pointe de l'épée du Fantassin (cm, monde). */
 	void SwordLine(FVector& OutGuard, FVector& OutTip) const;
