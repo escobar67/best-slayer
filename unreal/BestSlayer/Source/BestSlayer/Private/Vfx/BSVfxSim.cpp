@@ -511,6 +511,14 @@ void FBSVfxSim::Hold(const FBSVfxBlade& B)
 	}
 }
 
+void FBSVfxSim::Hold(const FBSVfxTongue& T)
+{
+	if (HeldTongues.Num() < Budget.Tongues)
+	{
+		HeldTongues.Add(T);
+	}
+}
+
 // --- Avancée --------------------------------------------------------------------------------------------------------
 
 void FBSVfxSim::Step(float Dt)
@@ -853,6 +861,7 @@ void FBSVfxSim::Clear()
 	Tongues.Reset();
 	Blades.Reset();
 	Held.Reset();
+	HeldTongues.Reset();
 	Spears.Reset();
 	Spikes.Reset();
 	Lights.Reset();
@@ -868,7 +877,7 @@ void FBSVfxSim::Clear()
 
 bool FBSVfxSim::IsEmpty() const
 {
-	return Particles.Num() == 0 && Tongues.Num() == 0 && Blades.Num() == 0 && Held.Num() == 0 && Spears.Num() == 0 && Spikes.Num() == 0
+	return Particles.Num() == 0 && Tongues.Num() == 0 && Blades.Num() == 0 && Held.Num() == 0 && HeldTongues.Num() == 0 && Spears.Num() == 0 && Spikes.Num() == 0
 		&& Waves.Num() == 0 && Trails.Num() == 0 && Anchors.Num() == 0 && Clocks.Num() == 0 && Wisps.Num() == 0;
 }
 
@@ -894,6 +903,7 @@ void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust,
 	for (const FBSVfxTongue& T : Tongues) { BuildTongue(T, Camera, Glow); }
 	for (const FBSVfxBlade& B : Blades) { BuildBlade(B, false, Glow); }
 	for (const FBSVfxBlade& B : Held) { BuildBlade(B, true, Glow); }
+	for (const FBSVfxTongue& T : HeldTongues) { BuildTongue(T, Camera, Glow); }
 	for (const FBSVfxSpear& S : Spears) { BuildSpear(S, Camera, Glow); }
 	for (const FBSVfxSpike& S : Spikes) { BuildSpike(S, Glow, Solid); }
 	for (const FBSVfxWave& W : Waves) { BuildWave(W, Glow, Solid); }

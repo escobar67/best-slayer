@@ -32,6 +32,28 @@ namespace BSVfxRecipesDetail
 		Sim.Add(L);
 	}
 
+	/** Valeur donnée en deux bornes dans les données : prête, pleine. */
+	float ChargePart(const FBSVfxSheet& Sheet, const TCHAR* Key, float K)
+	{
+		return FMath::Lerp(Sheet.N(FString(Key) + TEXT(".0")), Sheet.N(FString(Key) + TEXT(".1")), K);
+	}
+
+	/** Écart d'un éclat de la charge avec la verticale (radians), de gauche à droite. */
+	float ChargeAngle(const FBSVfxSheet& Sheet, float K, int32 I, int32 N)
+	{
+		const float Open = FMath::DegreesToRadians(ChargePart(Sheet, TEXT("shard_open_deg"), K));
+		return N > 1 ? FMath::Lerp(-Open, Open, static_cast<float>(I) / static_cast<float>(N - 1)) : 0.f;
+	}
+
+	/** Roulis qui couche une lame dressée vers Dir dans le plan perpendiculaire à Across (même repère que BuildBlade). */
+	float TiltAcross(const FVector& Dir, const FVector& Across)
+	{
+		const FVector Ref = FMath::Abs(Dir.Z) > 0.95 ? FVector(1, 0, 0) : UpZ;
+		const FVector Lat = FVector::CrossProduct(Ref, Dir).GetSafeNormal();
+		const FVector Want = FVector::CrossProduct(Across, Dir);
+		return FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(FVector::DotProduct(Want, FVector::CrossProduct(Dir, Lat))), static_cast<float>(FVector::DotProduct(Want, Lat))));
+	}
+
 	void Flare(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FLinearColor& Color, float SizeM, float LifeMult = 1.f)
 	{
 		Sim.Burst(Cfg.Bursts.Flare, Emit(1.f, 1.f, SizeM, LifeMult), At, UpZ, Color);
@@ -1244,6 +1266,111 @@ namespace BSVfxRecipes
 		Flare(Sim, Cfg, Origin, R.Core, FMath::Lerp(1.4f, 2.2f, Ratio));
 		Sim.Burst(Cfg.Bursts.Sparks, Emit(8.f + static_cast<float>(N)), Origin, F, Mix(R.Core, R.Body, 0.3f));
 		Light(Sim, Origin + F * 150.0 - UpZ * 40.0, R.Body, 1.8f + Ratio, 400.f, 0.14f);
+	}
+
+	FVector SevereChargeHand(const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing)
+	{
+		const FBSVfxSheet& S = Cfg.SevereCharge;
+		const FVector F = Flat(Facing);
+		return Feet + UpZ * (S.N(TEXT("hand_up")) * CmPerM) + FVector(-F.Y, F.X, 0.0) * (S.N(TEXT("hand_side")) * CmPerM) + F * (S.N(TEXT("hand_ahead")) * CmPerM);
+	}
+
+	void SevereChargeBeat(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, float Ratio)
+	{
+		const FBSVfxSheet& S = Cfg.SevereCharge;
+		const FBSVfxRamp& R = Cfg.SevereRamp;
+		const float K = FMath::Clamp(Ratio, 0.f, 1.f);
+		Sim.Burst(Cfg.Bursts.Embers, Emit(S.N(TEXT("embers")) + static_cast<float>(FMath::FloorToInt(K * S.N(TEXT("embers_gain")))), S.N(TEXT("ember_speed")), 1.f, S.N(TEXT("ember_life"))),
+			Hand, UpZ, Mix(R.Body, R.Core, 0.25f));
+	}
+
+	void SevereChargeHold(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Facing, float Ratio, int32 Shards, float TimeS, float FullAgeS)
+	{
+		if (Ratio < 0.f)
+		{
+			return;
+		}
+		const FBSVfxSheet& S = Cfg.SevereCharge;
+		const float K = FMath::Clamp(Ratio, 0.f, 1.f);
+		const bool bFull = Ratio >= 1.f;
+		const float Beat = bFull ? 1.f + S.N(TEXT("full_beat")) * FMath::Sin(Wrap(TimeS * S.N(TEXT("full_beat_hz")), 1.f) * 2.f * PI) : 1.f;
+		const float Size = ChargePart(S, TEXT("shard_size"), K) * CmPerM * (bFull ? S.N(TEXT("full_size")) * Beat : 1.f);
+		const float Reach = ChargePart(S, TEXT("shard_reach"), K) * CmPerM * (bFull ? S.N(TEXT("full_reach")) : 1.f);
+		const FVector F = Flat(Facing);
+		const FVector Side(-F.Y, F.X, 0.0);
+		const int32 N = FMath::Clamp(Shards, 1, 9);
+		// Flammes de la main : figées au milieu de leur vie, elles dansent encore (l'âge boucle sur un tour entier, sans saut)
+		FBSVfxTongue T;
+		T.Ramp = Cfg.SevereRamp;
+		T.Base = Hand;
+		T.Life = 100.f;
+		T.Age = 35.f + Wrap(TimeS, 2.f * PI);
+		T.RadiusCm = ChargePart(S, TEXT("flame_width"), K) * CmPerM;
+		T.Energy = ChargePart(S, TEXT("flame_energy"), K);
+		if (bFull && FullAgeS >= 0.f && FullAgeS < S.N(TEXT("full_flame_life_s")))
+		{
+			// La grande flamme de Godot, au moment où la charge devient pleine
+			FBSVfxTongue Big = T;
+			Big.Base = Hand - UpZ * (S.N(TEXT("full_flame_drop")) * CmPerM);
+			Big.HeightCm = S.N(TEXT("full_flame_height")) * CmPerM;
+			Big.RadiusCm = S.N(TEXT("full_flame_width")) * CmPerM;
+			Big.Life = S.N(TEXT("full_flame_life_s"));
+			Big.Age = FullAgeS;
+			Big.Energy = S.N(TEXT("full_flame_energy"));
+			Sim.Hold(Big);
+		}
+		for (int32 I = 0; I < N; ++I)
+		{
+			const float A = ChargeAngle(S, K, I, N);
+			FBSVfxBlade B;
+			B.Ramp = Cfg.SevereRamp;
+			// Lame dressée dans l'axe de son départ, ventre vers l'extérieur : l'éventail reste ajouré même à cinq éclats
+			const float Belly = A < 0.f ? -1.f : 1.f;
+			B.Dir = (Side * FMath::Cos(A) - UpZ * FMath::Sin(A)) * Belly;
+			B.Center = Hand + (UpZ * FMath::Cos(A) + Side * FMath::Sin(A)) * Reach - B.Dir * Size;
+			B.R0 = B.R1 = Size;
+			B.HalfDeg = S.N(TEXT("shard_half_deg"));
+			B.WidthCm = Size * S.N(TEXT("shard_width"));
+			B.ThickCm = Size * S.N(TEXT("shard_thickness"));
+			B.Energy = bFull ? S.N(TEXT("full_energy")) : ChargePart(S, TEXT("shard_energy"), K);
+			B.TiltDeg = TiltAcross(B.Dir, F);
+			B.Seed = I + 3;
+			Sim.Hold(B);
+			T.HeightCm = ChargePart(S, TEXT("flame_height"), K) * CmPerM * FMath::Cos(A);
+			T.Lean = Side * FMath::Tan(A);
+			T.Seed = I + 1;
+			Sim.Hold(T);
+		}
+	}
+
+	void SevereChargeMark(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, bool bFull)
+	{
+		const FBSVfxSheet& S = Cfg.SevereCharge;
+		const FBSVfxRamp& R = Cfg.SevereRamp;
+		Flare(Sim, Cfg, Hand, R.Core, S.N(bFull ? TEXT("full_flare") : TEXT("ready_flare")));
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(bFull ? TEXT("full_sparks") : TEXT("ready_sparks")), S.N(TEXT("spark_speed"))), Hand, UpZ, Mix(R.Core, R.Body, 0.3f));
+		Light(Sim, Hand, R.Body, S.N(bFull ? TEXT("full_light") : TEXT("ready_light")), S.N(TEXT("light_range")) * CmPerM, S.N(TEXT("light_life_s")));
+	}
+
+	void SevereChargeLaunch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand, const FVector& Facing, float Ratio, int32 Shards, const FVector& To)
+	{
+		const FBSVfxSheet& S = Cfg.SevereCharge;
+		const float K = FMath::Clamp(Ratio, 0.f, 1.f);
+		const FVector F = Flat(Facing);
+		const FVector Side(-F.Y, F.X, 0.0);
+		const int32 N = FMath::Clamp(Shards, 1, 9);
+		for (int32 I = 0; I < N; ++I)
+		{
+			const float A = ChargeAngle(S, K, I, N);
+			const FVector From = Hand + (UpZ * FMath::Cos(A) + Side * FMath::Sin(A)) * (ChargePart(S, TEXT("shard_reach"), K) * CmPerM);
+			Spear(Sim, Cfg.SevereRamp, From, (To - From).GetSafeNormal(), static_cast<float>((To - From).Size()), S.N(TEXT("launch_width")), S.N(TEXT("launch_life_s")), S.N(TEXT("launch_energy")));
+		}
+	}
+
+	void SevereChargeCancel(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Hand)
+	{
+		const FBSVfxSheet& S = Cfg.SevereCharge;
+		Sim.Burst(Cfg.Bursts.Embers, Emit(S.N(TEXT("cancel_embers")), S.N(TEXT("cancel_speed")), 1.f, S.N(TEXT("cancel_life"))), Hand, UpZ, Cfg.SevereRamp.Body);
 	}
 
 	void SevereCrown(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Facing, float Seconds)
